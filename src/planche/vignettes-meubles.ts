@@ -96,6 +96,35 @@ function neufs(titre: string, hauteurM: number, dalles: string, ids: readonly st
 
 type PoseMeuble = readonly [id: string, x: number, y: number, angle: number, modele: number, options?: { l?: number; h?: number; teinte?: string }];
 
+/** Pour chaque meuble des niveaux 4 à 8, une ligne : tel quel, amélioré d'un niveau, puis le neuf du niveau suivant. */
+function ameliorerOuAcheter(famille: string, dalles: string, ids: readonly string[], modele = 0): Vignette {
+  const jeu = 0.3;
+  const fiches = ids.map((id) => MEUBLES[id]!);
+  const pas = Math.max(...fiches.map((f) => f.l)) + jeu;
+  const largeurM = pas * 3 + jeu;
+  const hauteurs = fiches.slice(1).map((f, i) => Math.max(f.h, fiches[i]!.h) + 0.42);
+  const hauteurM = hauteurs.reduce((a, b) => a + b, 0.2);
+  return {
+    titre: `${famille} : tel quel, amélioré, neuf du niveau suivant`,
+    largeurM,
+    hauteurM,
+    echelle: 1.9,
+    construire: () => {
+      let y = 0.1;
+      const objets = hauteurs.flatMap((h, i) => {
+        const [a, neuf] = [fiches[i]!, fiches[i + 1]!];
+        const finition = Object.values(FINITIONS).find((f) => f.niveau === a.niveau + 1)!.id;
+        const cy = y + h / 2;
+        y += h;
+        return ([[a.id, undefined], [a.id, finition], [neuf.id, undefined]] as const).flatMap(([id, f], k) =>
+          creerMeuble(id, jeu / 2 + pas * (k + 0.5), cy, 0, { modele, graine: k === 2 ? 12 : 7, finition: f }).map((o) => confiner(o, largeurM, hauteurM)),
+        );
+      });
+      return [sol(largeurM, hauteurM, dalles, 3), ambiance(objets, largeurM, hauteurM), ...objets];
+    },
+  };
+}
+
 /** Une pièce de maison, murs et fenêtres compris, meublée ; les meubles l'éclairent eux-mêmes la nuit. */
 function piece(titre: string, l: number, h: number, dalles: string, mur: string, poses: readonly PoseMeuble[]): Vignette {
   return {
@@ -353,6 +382,16 @@ export const vignettes: Vignette[] = [
       return [sol(15, 2.1, 'pierre', 3), ambiance(lampes, 15, 2.1), ...objets, ...lampes];
     },
   },
+
+  // ---- Améliorer (le même, embelli) ou acheter (un autre meuble).
+  ameliorerOuAcheter('Lits', 'parquet', ['lit_sculpte', 'lit_colonnes', 'lit_rideaux', 'lit_courtines', 'baldaquin', 'baldaquin_dore']),
+  ameliorerOuAcheter('Rangements', 'pierre', ['armoire', 'buffet', 'commode', 'cabinet_tiroirs', 'armoire_marquetee', 'armoire_joyaux']),
+  ameliorerOuAcheter('Cuisson', 'pierre', ['four_double', 'fourneau_brique', 'cuisiniere_pierre', 'cheminee_tournebroche', 'grande_cheminee', 'cuisine_marbre']),
+  ameliorerOuAcheter('Tables', 'pierre', ['table_ciree', 'table_ronde', 'table_sculptee', 'table_marquetee', 'table_marbre', 'table_banquet']),
+  ameliorerOuAcheter('Sièges', 'pierre', ['banc_coussins', 'chaise_haut_dossier', 'fauteuil', 'canape', 'fauteuil_brode', 'trone']),
+  ameliorerOuAcheter('Bureaux', 'pierre', ['comptoir', 'bureau_casiers', 'secretaire', 'table_ecriture', 'bureau_marbre', 'cabinet_royal']),
+  ameliorerOuAcheter('Bains', 'pierre', ['baignoire_bois', 'cuve_drap', 'baignoire_cuivre', 'baignoire_etain', 'bain_pierre', 'bassin_marbre']),
+  ameliorerOuAcheter('Lumières', 'pierre', ['chandelier', 'lampe_huile', 'candelabre', 'torchere', 'lustre', 'lustre_diamants']),
 
   // ---- Deux pièces entières, pour juger de l'ensemble.
   piece('Une chambre royale', 8.4, 6.6, 'marbre', 'marbre', [

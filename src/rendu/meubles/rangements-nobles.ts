@@ -6,9 +6,9 @@ import { PALETTE, alpha, assombrir, eclaircir } from '../palette';
 import { biseau, bomber, ombreContact, ombreInterne } from '../volume';
 import { candelabre } from './luminaires';
 import { coffret, coffretOuvert, collier, coquille, couronneSurCoussin, flacon, mappemonde, pendule, porcelaine, sablier, statuette } from './objets';
-import { borderFini, matieres, metalDe } from './finir';
+import { boiseries, borderFini, essences, matieres, metalBati, metalDe, sertir } from './finir';
 import { baguette, bouquet, dorure, etoile, frange, gemme, losanges, marbre, metal, perles, profil, rinceau, rosaceIncrustee, velours } from './ornements';
-import { type Ctx, type Plan, boule, etoffe, filet, latte, lustre, objetMeuble, onduler, patine, plateau } from './outils';
+import { type Ctx, type Plan, type PlanFiche, boule, etoffe, filet, latte, lustre, objetMeuble, onduler, patine, plateau } from './outils';
 import { pieces } from './papeterie';
 import { bouteille, coupeDeFruits, lingePlie, pichet, planchePain } from './vaisselle';
 
@@ -16,7 +16,7 @@ import { bouteille, coupeDeFruits, lingePlie, pichet, planchePain } from './vais
 
 /** Dessus de bois encadré : planches, moulure, puis le décor de bord propre à la finition. */
 function dessusDeBois(ctx: Ctx, p: Plan, forme: readonly Vec[], bois: string, moulure: string, metalClair: string, marge: number): void {
-  const { l, h, graine, finition: f } = p;
+  const { l, h, graine, bati: f } = p;
   const usure = f.id === 'brut' ? 0.9 : 0;
   ombreContact(ctx, forme, 0.04, 0.55);
   const dedans = decaler(forme, -marge);
@@ -36,7 +36,7 @@ function dessusDeBois(ctx: Ctx, p: Plan, forme: readonly Vec[], bois: string, mo
 }
 
 export function meubleBas(p: Plan) {
-  const { l, h, modele, graine, finition: f } = p;
+  const { l, h, modele, graine, bati: f } = p;
   // La forme vient de la fiche, le décor de la finition.
   const galbe = p.fiche.id === 'commode';
   const m = matieres(p);
@@ -50,7 +50,7 @@ export function meubleBas(p: Plan) {
   const contour = [{ x: l / 2, y: y0 }, { x: -l / 2, y: y0 }, ...front].reverse();
   return [
     objetMeuble(p, contour, (ctx, env) => {
-      const laiton = metalDe(p, env, 3);
+      const laiton = metalBati(p, env, 3);
       if (ouvert) soieries(ctx, p, bas - 0.02, bas + ouvert, bois, laiton);
       // Tiroirs ou vantaux qui dépassent sous le plateau, avec leurs boutons.
       const n = galbe ? 2 : 3;
@@ -70,8 +70,8 @@ export function meubleBas(p: Plan) {
       patine(ctx, contour, p, 0.04);
       contourEncre(ctx, contour, { ep: 0.036, graine });
       const cy = (y0 + bas) / 2 + (galbe ? -0.012 : 0);
-      if (galbe) garnirCommode(ctx, p, cy, laiton);
-      else garnirBuffet(ctx, p, cy, laiton);
+      if (galbe) garnirCommode(ctx, p, cy, metalDe(p, env, 3));
+      else garnirBuffet(ctx, p, cy, metalDe(p, env, 3));
     }),
   ];
 }
@@ -94,7 +94,7 @@ function plat(ctx: Ctx, x: number, y: number, r: number, teinte: string, graine:
 }
 
 /** Buffet du négociant : la bonne vaisselle, serrée sur le plateau. */
-function garnirBuffet(ctx: Ctx, p: Plan, cy: number, laiton: string): void {
+function garnirBuffet(ctx: Ctx, p: PlanFiche, cy: number, laiton: string): void {
   const { l, h, modele, graine } = p;
   if (modele === 0) {
     const etain = p.nuance('#b4b9c1', 11, 0.04);
@@ -131,7 +131,7 @@ function gobelet(ctx: Ctx, x: number, y: number, r: number, teinte: string, grai
 }
 
 /** Commode du bourgeois : la toilette de la dame, sur un chemin de soie. */
-function garnirCommode(ctx: Ctx, p: Plan, cy: number, laiton: string): void {
+function garnirCommode(ctx: Ctx, p: PlanFiche, cy: number, laiton: string): void {
   const { l, h, modele, graine } = p;
   const soie = p.nuance(['#e9b9ae', '#a9c4dc', '#b9d0a4'][modele]!, 14, 0.04);
   const W = h * 0.44;
@@ -154,7 +154,7 @@ function garnirCommode(ctx: Ctx, p: Plan, cy: number, laiton: string): void {
 }
 
 /** Tiroir tiré, plein d'étoffes pliées. */
-function soieries(ctx: Ctx, p: Plan, y0: number, y1: number, bois: string, laiton: string): void {
+function soieries(ctx: Ctx, p: PlanFiche, y0: number, y1: number, bois: string, laiton: string): void {
   const { l, graine } = p;
   const [x, w] = [(p.modele === 1 ? -1 : 1) * l * 0.23, l * 0.42];
   const caisse = rectangle(x, (y0 + y1) / 2, w, y1 - y0);
@@ -172,9 +172,12 @@ function soieries(ctx: Ctx, p: Plan, y0: number, y1: number, bois: string, laito
 export function meubleHaut(p: Plan) {
   const { l, h, modele, graine, finition: f } = p;
   const rang = Math.max(3, f.ornement);
-  const bois = p.nuance(p.teinte ?? f.bois, 1, 0.07);
-  const moulure = p.nuance(f.moulure, 2, 0.06);
-  const [clair, sombre, accent] = f.marqueterie ?? [eclaircir(bois, 0.5), assombrir(bois, 0.4), f.metal];
+  // Bâti : bois, moulures, marqueterie, dorures ; `orne` suit la finition offerte, `rang` la forme du meuble.
+  const orne = Math.max(3, p.bati.ornement);
+  const boise = boiseries(p, [1, 2], [0.07, 0.06]);
+  const bois = p.teinte ? p.nuance(p.teinte, 1, 0.07) : boise.bois;
+  const { moulure } = boise;
+  const [clair, sombre, accent] = essences(p);
   const avant = rang === 5 ? 0.2 : rang === 3 ? 0.15 : 0.055;
   const y0 = -h / 2;
   const bas = h / 2 - avant;
@@ -184,8 +187,9 @@ export function meubleHaut(p: Plan) {
   const pierre = f.pierres?.[modele] ?? accent;
   return [
     objetMeuble(p, corps, (ctx, env) => {
-      const or = metalDe(p, env, 3);
-      if (rang === 5) ecrin(ctx, p, bas - 0.05, h / 2 - 0.035, or);
+      const orFiche = metalDe(p, env, 3);
+      const or = metalBati(p, env, 3);
+      if (rang === 5) ecrin(ctx, p, bas - 0.05, h / 2 - 0.035, orFiche, p.bati.moulure, or);
       else if (rang === 3) curiosites(ctx, p, bas, h / 2, moulure, or);
       else for (const s of [-1, 1]) {
         latte(ctx, (s * (l - 0.12)) / 4, bas - 0.035, (l - 0.12) / 2 - 0.02, 0.08, s > 0 ? bois : moulure, { graine: graine + s, usure: 0, ep: 0.02 });
@@ -197,7 +201,7 @@ export function meubleHaut(p: Plan) {
       ctx.clip();
       plateau(ctx, 0, 0, l + 0.1, h + 0.1, 3, moulure, { graine: graine + 1, usure: 0 });
       ctx.restore();
-      if (rang >= 4) {
+      if (orne >= 4) {
         baguette(ctx, 0, y0 + 0.032, l, 0.064, or, graine, { motif: 'feuilles' });
         for (const s of [-1, 1]) baguette(ctx, s * (l / 2 - 0.032), (y0 + bas - 0.02) / 2, bas - 0.02 - y0, 0.064, or, graine + s, { angle: Math.PI / 2, motif: 'feuilles' });
       } else dorure(ctx, decaler(corps, -0.025), or, 0.013, true);
@@ -219,7 +223,7 @@ export function meubleHaut(p: Plan) {
       for (let i = 0; i < n; i++) {
         const x = (i + 0.5 - n / 2) * w;
         const cadre = rectangleArrondi(x, cy, w - 0.045, H, 0.012);
-        if (rang === 5) marbre(ctx, cadre, assombrir(pierre, modele === 2 ? 0.08 : 0.2), modele === 1 ? or : eclaircir(pierre, 0.6), graine + i, { relief: 0.018, ep: 0.018, n: 5 });
+        if (rang === 5) marbre(ctx, cadre, assombrir(pierre, modele === 2 ? 0.08 : 0.2), modele === 1 ? orFiche : eclaircir(pierre, 0.6), graine + i, { relief: 0.018, ep: 0.018, n: 5 });
         else if (rang === 3) {
           // Champ de velours sous les objets, bordé de losanges.
           losanges(ctx, cadre, H / 5, clair, sombre);
@@ -243,7 +247,7 @@ export function meubleHaut(p: Plan) {
           for (const sx of [-1, 1]) for (const sy of [-1, 1]) gemme(ctx, x + sx * (w / 2 - 0.06), cy + sy * (H / 2 - 0.045), 0.015, f.pierres![(modele + 1) % 3]!, or);
         }
         if (rang === 3 && i === 1) rosaceIncrustee(ctx, x, cy, r * 1.12, clair, sombre, accent, 1.2);
-        dorure(ctx, cadre, or, rang >= 4 ? 0.016 : 0.014, true);
+        dorure(ctx, cadre, or, orne >= 4 ? 0.016 : 0.014, true);
       }
       lustre(ctx, table, graine, f.lustre * 0.8);
       // Fronton du milieu.
@@ -252,7 +256,9 @@ export function meubleHaut(p: Plan) {
       biseau(ctx, corps, 0.022, 1);
       patine(ctx, corps, p, 0.03);
       contourEncre(ctx, corps, { ep: 0.036, graine });
-      garnirHaut(ctx, env, p, cy, w, or);
+      garnirHaut(ctx, env, p, cy, w, orFiche);
+      // Pierres apportées par la finition : sur les baguettes, jamais sur ce que porte le meuble.
+      sertir(ctx, p, rectangle(0, (y0 + bas - 0.02) / 2, l - 0.064, bas - 0.02 - y0 - 0.064), 0.26, 0.026, or);
       if (rang === 3) for (const s of [-1, 1]) for (const y of [y0 + 0.036, bas - 0.036]) boule(ctx, s * (l / 2 - 0.036), y, 0.027, or, graine);
       if (rang >= 4) {
         etoile(ctx, 0, bas - 0.055, 0.052, 8, 0.55, or, assombrir(or, 0.4), -Math.PI / 2, 1.3);
@@ -268,7 +274,7 @@ export function meubleHaut(p: Plan) {
 }
 
 /** Objets rares sur la corniche : le savant (7), le collectionneur (8), le trésor (9). */
-function garnirHaut(ctx: Ctx, env: Env, p: Plan, cy: number, w: number, or: string): void {
+function garnirHaut(ctx: Ctx, env: Env, p: PlanFiche, cy: number, w: number, or: string): void {
   const { l, h, modele, graine, finition: f } = p;
   const s = modele & 1 ? -1 : 1;
   if (f.ornement <= 3) {
@@ -309,7 +315,7 @@ function garnirHaut(ctx: Ctx, env: Env, p: Plan, cy: number, w: number, or: stri
 }
 
 /** Cinq petits tiroirs entrouverts du cabinet : coquillage, pièces, minéraux, papillon, pierres gravées. */
-function curiosites(ctx: Ctx, p: Plan, y0: number, y1: number, moulure: string, or: string): void {
+function curiosites(ctx: Ctx, p: PlanFiche, y0: number, y1: number, moulure: string, or: string): void {
   const { l, modele, graine } = p;
   const w = (l - 0.1) / 5;
   const H = y1 - 0.035 - y0;
@@ -333,7 +339,7 @@ function curiosites(ctx: Ctx, p: Plan, y0: number, y1: number, moulure: string, 
 }
 
 /** Tiroir-écrin doublé de velours : collier de perles, bagues, broche et pièces d'or. */
-function ecrin(ctx: Ctx, p: Plan, y0: number, y1: number, or: string): void {
+function ecrin(ctx: Ctx, p: PlanFiche, y0: number, y1: number, or: string, moulure: string, orBati: string): void {
   const { l, graine, finition: f } = p;
   const w = l * 0.8;
   const cy = (y0 + y1) / 2;
@@ -353,7 +359,7 @@ function ecrin(ctx: Ctx, p: Plan, y0: number, y1: number, or: string): void {
     dorure(ctx, bague, or, 0.009, true);
     gemme(ctx, u * w, y - 0.026 + (i & 1 ? 0.016 : -0.008), 0.013, [c, a, '#bf2440', b, c][i]!, or);
   }
-  for (const s of [-1, 1]) latte(ctx, s * (w / 2), cy, y1 - y0, 0.03, f.moulure, { angle: Math.PI / 2, graine: graine + s, usure: 0, ep: 0.016 });
-  baguette(ctx, 0, y1, w + 0.03, 0.055, or, graine, { motif: 'perles' });
-  boule(ctx, 0, y1 + 0.012, 0.024, eclaircir(or, 0.15), graine);
+  for (const s of [-1, 1]) latte(ctx, s * (w / 2), cy, y1 - y0, 0.03, moulure, { angle: Math.PI / 2, graine: graine + s, usure: 0, ep: 0.016 });
+  baguette(ctx, 0, y1, w + 0.03, 0.055, orBati, graine, { motif: 'perles' });
+  boule(ctx, 0, y1 + 0.012, 0.024, eclaircir(orBati, 0.15), graine);
 }

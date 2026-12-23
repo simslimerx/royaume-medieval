@@ -7,6 +7,7 @@ import { PALETTE, alpha, assombrir, eclaircir, melanger } from '../palette';
 import { ombreContact, ombreInterne, ombreSuspendue } from '../volume';
 import { braises, flammes } from './feux';
 import { allumage, candelabre as branches, coupelle, meche, porteBougie } from './luminaires';
+import { matieres } from './finir';
 import { dorure, etoile, gemme, metal, perles } from './ornements';
 import { type Ctx, type Plan, boule, eclairage, filet, objetMeuble } from './outils';
 
@@ -164,14 +165,18 @@ export function torchere(p: Plan) {
 
 /**
  * Lustre pendu au plafond : couche haute, au-dessus des meubles, ombre détachée sur le sol.
- * Le même dessin sert aux deux niveaux ; la finition change la roue de bois en couronne d'or chargée de diamants.
+ * Le même dessin sert aux deux niveaux ; la fiche royale change la roue en couronne d'or chargée de diamants.
  */
 export function lustre(p: Plan): ObjetScene[] {
   const { l, h, modele, graine, finition: f } = p;
   const serti = !!f.pierres;
   const R = Math.min(l, h) / 2 - 0.02;
   const dore = serti || modele === 1;
-  const orJour = p.nuance(p.teinte ?? f.metal, 1, 0.04);
+  const orJour = p.nuance(p.teinte ?? p.bati.metal, 1, 0.04);
+  // Bois de la roue et cabochons : selon la finition offerte. La forme, elle, vient de la fiche.
+  const offert = p.bati !== f;
+  const jante = offert ? matieres(p).bois : p.nuance('#7d4a28', 6);
+  const rayons = offert ? matieres(p).moulure : p.nuance('#8a5630', 5);
   const n = serti ? 12 : dore ? 10 : 8;
   const rc = serti ? 0.064 : 0.076;
   const rang = R - rc;
@@ -207,11 +212,11 @@ export function lustre(p: Plan): ObjetScene[] {
           boule(ctx, m.x, m.y, 0.024, or, graine);
         } else {
           filet(ctx, [a, b], PALETTE.encre, 0.062);
-          filet(ctx, [a, b], p.nuance('#8a5630', 5), 0.042);
+          filet(ctx, [a, b], rayons, 0.042);
           filet(ctx, [a, b], alpha(PALETTE.jour, 0.3), 0.01);
         }
       }
-      anneau(rang, dore ? 0.042 : 0.075, dore ? undefined : p.nuance('#7d4a28', 6));
+      anneau(rang, dore ? 0.042 : 0.075, dore ? undefined : jante);
       if (dore) anneau(dedans, 0.034);
       else {
         for (const s of [-1, 1]) dorure(ctx, disque(rang + s * 0.03, graine, 60), or, 0.012, true);
@@ -251,6 +256,10 @@ export function lustre(p: Plan): ObjetScene[] {
           gemme(ctx, q.x, q.y, 0.032, i & 1 ? dia : second, or);
         }
       }
+      if (offert && p.bati.pierres) for (let i = 0; i < n; i++) {
+        const q = tour(n, i, rang);
+        gemme(ctx, q.x, q.y, 0.03, p.bati.pierres[i % 3]!, or);
+      }
       // Moyeu.
       const moyeu = disque(R * (serti ? 0.24 : 0.19), graine);
       ombreContact(ctx, moyeu, 0.06, 0.5);
@@ -260,7 +269,8 @@ export function lustre(p: Plan): ObjetScene[] {
         gemme(ctx, 0, 0, R * 0.115, dia, eclaircir(or, 0.15), { cotes: 10 });
       } else {
         perles(ctx, disque(R * 0.145), 0.03, 0.007, eclaircir(or, 0.3));
-        boule(ctx, 0, 0, R * 0.075, or, graine);
+        if (offert && p.bati.pierres) gemme(ctx, 0, 0, R * 0.08, p.bati.pierres[0], or);
+        else boule(ctx, 0, 0, R * 0.075, or, graine);
       }
       if (serti) eclats(ctx, env, n, rang, dedans, graine);
       ctx.restore();

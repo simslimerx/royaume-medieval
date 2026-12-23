@@ -7,7 +7,7 @@ import { PALETTE, alpha, assombrir, eclaircir, melanger, varierDe } from '../pal
 import { tissu, voilePeint } from '../textures';
 import { biseau, bomber, ombreContact, ombreInterne, versLumiere } from '../volume';
 import { flacon, serviettes } from './objets';
-import { metalDe } from './finir';
+import { boiseries, couronneFinie, metalDe } from './finir';
 import { baguette, bouquet, dorure, etoile, galonner, gemme, lys, marbre, metal, perles, rinceau } from './ornements';
 import { type Ctx, type Plan, boule, etoffe, filet, latte, leLong, moellon, objetMeuble, onduler, patine } from './outils';
 import { couronne, cuve, douelles, drapDeBain, eau, mousse, savon, vapeur } from './tonnellerie';
@@ -29,9 +29,9 @@ function petales(ctx: Ctx, rx: number, ry: number, n: number, teintes: readonly 
 }
 
 export function cuveDrap(p: Plan) {
-  const { l, h, modele, graine, finition: f } = p;
-  const bois = p.nuance(f.bois, 1, 0.07);
-  const cuivre = p.nuance(f.metal, 2, 0.05);
+  const { l, h, modele, graine } = p;
+  const { bois } = boiseries(p, [1, 1], [0.07, 0.07]);
+  const cuivre = p.nuance(p.bati.metal, 2, 0.05);
   const [rx, ry] = [l / 2 - 0.01, h / 2 - 0.01];
   const bord = couronne(rx, ry, 0, graine, CARRURE);
   const toile = p.nuance(['#f3ecdb', '#e2d2a8'][modele]!, 3, 0.03);
@@ -40,6 +40,7 @@ export function cuveDrap(p: Plan) {
     objetMeuble(p, bord, (ctx, env) => {
       cuve(ctx, p, rx, ry, bois, cuivre, 46, CARRURE);
       douelles(ctx, rx, ry, 0, 0.05, 46, eclaircir(bois, 0.05), graine, 1, CARRURE);
+      if (p.bati !== p.finition) couronneFinie(ctx, p, couronne(rx, ry, 0.024, graine, CARRURE), 0.044, cuivre);
       // Drap rabattu tout autour du bord, froncé, lié par quatre rubans.
       const exterieur = couronne(rx, ry, 0.052, graine, CARRURE).map((q, i) => {
         const k = 1 + 0.022 * Math.sin(i * 1.9) + 0.012 * bruit1(i * 0.7, graine);

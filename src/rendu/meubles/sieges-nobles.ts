@@ -4,10 +4,10 @@ import { contourEncre, remplir, tracer } from '../encre';
 import { decaler, rectangle, rectangleArrondi } from '../formes';
 import { PALETTE, alpha, assombrir, eclaircir } from '../palette';
 import { biseau, bomber, ombreContact, ombreInterne } from '../volume';
-import { matieres, metalDe } from './finir';
+import { decorTraverse, essences, matieres, metalBati, metalDe } from './finir';
 import { plaid } from './objets';
 import { baguette, capitons, couronneRoyale, damas, dorure, etoile, frange, galonner, gemme, gland, hermine, losanges, lys, marbre, metal, perles, profil, rinceau, velours } from './ornements';
-import { type Ctx, type Plan, boule, couture, coussin, filet, fleuron, latte, leLong, lustre, objetMeuble, onduler, patine, poteau, rivet } from './outils';
+import { type Ctx, type Plan, type PlanFiche, boule, couture, coussin, filet, fleuron, latte, leLong, lustre, objetMeuble, onduler, patine, poteau, rivet } from './outils';
 
 /** Sièges des niveaux 5 à 9 : chaise à haut dossier, un même siège rembourré (fauteuil, canapé, fauteuil brodé), trône. Le dossier est en y négatif. */
 
@@ -29,32 +29,34 @@ function rembourrage(ctx: Ctx, forme: readonly Vec[], teinte: string, graine: nu
 }
 
 export function chaiseHautDossier(p: Plan) {
-  const { l, h, modele, graine, finition: f } = p;
+  const { l, h, modele, graine, bati: f } = p;
   const orne = f.ornement;
-  const m = matieres(p);
-  const bois = f.id === 'cire' ? p.nuance(['#7d4a2c', '#8a5632'][modele]!, 1, 0.08) : m.bois;
+  const bois = f.id === 'cire' ? p.nuance(['#7d4a2c', '#8a5632'][modele]!, 1, 0.08) : matieres(p).bois;
   const etoffe = p.nuance(p.teinte ?? ['#a4542c', '#2f6b4c'][modele]!, 3, 0.08);
   const [a, b] = [l / 2, h / 2];
   const dos = 0.13;
   const contour = rectangleArrondi(0, 0, l, h, 0.02);
   return [
     objetMeuble(p, contour, (ctx, env) => {
-      const laiton = metalDe(p, env, 2);
+      const laiton = metalBati(p, env, 2);
       const usure = f.id === 'brut' ? 0.9 : 0.05;
       // Assise à cadre de bois, galette clouée.
       for (const s of [-1, 1]) latte(ctx, s * (a - 0.045), 0.04, h - 0.1, 0.07, bois, { angle: Math.PI / 2, graine: graine + s, usure, ep: 0.024 });
       latte(ctx, 0, b - 0.04, l - 0.04, 0.07, eclaircir(bois, 0.1), { graine: graine + 3, usure, ep: 0.024 });
-      if (orne >= 4) for (const s of [-1, 1]) baguette(ctx, s * (a - 0.045), 0.04, h - 0.1, 0.06, laiton, graine, { angle: Math.PI / 2, motif: 'feuilles' });
-      if (orne >= 4) baguette(ctx, 0, b - 0.04, l - 0.04, 0.06, laiton, graine, { motif: 'feuilles' });
       const assise = rectangleArrondi(0, 0.045, l - 0.13, h - 0.2, 0.04);
       rembourrage(ctx, assise, etoffe, graine, eclaircir(etoffe, 0.35), () => {
         if (modele) {
           fleuron(ctx, 0, 0.1, 0.09, 8, '#e6cf94', '#b8433a');
-          fleuron(ctx, 0, 0.1, 0.05, 8, laiton, '#b8433a', 0.39);
+          fleuron(ctx, 0, 0.1, 0.05, 8, metalDe(p, env, 2), '#b8433a', 0.39);
         } else for (const s of [-1, 1]) filet(ctx, [{ x: s * 0.1, y: -0.12 }, { x: s * 0.02, y: 0.05 }, { x: s * 0.13, y: 0.2 }], alpha(assombrir(etoffe, 0.6), 0.4), 0.012);
       });
       if (modele) frange(ctx, { x: -l * 0.36, y: b - 0.075 }, { x: l * 0.36, y: b - 0.075 }, 0.03, '#e6cf94', -1);
-      else if (orne > 0 || f.id === 'huile') leLong(decaler(assise, -0.01), 0.052, (x, y) => rivet(ctx, x, y, 0.0095, laiton));
+      else leLong(decaler(assise, -0.01), 0.052, (x, y) => rivet(ctx, x, y, 0.0095, laiton));
+      // Le décor de la finition court sur les trois barres du cadre ; l'étoffe n'en dépend jamais.
+      if (orne >= 2 || f.peinture) {
+        for (const s of [-1, 1]) decorTraverse(ctx, p, s * (a - 0.042), 0.04, h - 0.12, 0.062, laiton, Math.PI / 2);
+        decorTraverse(ctx, p, 0, b - 0.04, l - 0.05, 0.062, laiton);
+      }
       // Haut dossier : bandeau cintré, étoffe tendue entre deux montants à pommes.
       const bord = profil(l - 0.04, [[0, -b + dos], [0.5, -b + dos - 0.008], [1, -b + dos - 0.03]]);
       const dossier = [{ x: a - 0.02, y: -b + 0.008 }, { x: -a + 0.02, y: -b + 0.008 }, ...bord].reverse();
@@ -68,17 +70,12 @@ export function chaiseHautDossier(p: Plan) {
       }
       const y = -b + dos * 0.52;
       const bandeau = rectangleArrondi(0, y, l - 0.2, 0.062, 0.02);
-      if (orne === 3) losanges(ctx, rectangle(0, y, l - 0.2, 0.066), 0.055, f.marqueterie![0], f.marqueterie![1]);
-      else if (orne === 2) rinceau(ctx, -l * 0.3, y, l * 0.3, y, 0.026, 6, eclaircir(bois, 0.45), eclaircir(bois, 0.6));
-      else {
-        remplir(ctx, bandeau, etoffe);
-        bomber(ctx, bandeau, 0.5);
-        filet(ctx, bandeau, PALETTE.encre, 0.014, true);
-        if (f.peinture) for (const u of [-0.12, 0, 0.12]) fleuron(ctx, u, y, 0.026, 6, m.filet, '#d9a441');
-        else if (modele) rinceau(ctx, -l * 0.26, y, l * 0.26, y, 0.016, 7, '#e6cf94', '#e6cf94', false);
-        else for (let i = 0; i < 6; i++) rivet(ctx, ((i + 0.5) / 6 - 0.5) * (l - 0.24), y, 0.0085, laiton);
-      }
-      if (f.pierres) f.pierres.forEach((c, i) => gemme(ctx, (i - 1) * 0.12, y, 0.024, c, laiton));
+      remplir(ctx, bandeau, etoffe);
+      bomber(ctx, bandeau, 0.5);
+      filet(ctx, bandeau, PALETTE.encre, 0.014, true);
+      if (modele) rinceau(ctx, -l * 0.26, y, l * 0.26, y, 0.016, 7, '#e6cf94', '#e6cf94', false);
+      else for (let i = 0; i < 6; i++) rivet(ctx, ((i + 0.5) / 6 - 0.5) * (l - 0.24), y, 0.0085, laiton);
+      if (orne === 2 || orne === 3) etoile(ctx, 0, -b + 0.022, 0.03, 8, 0.5, laiton, assombrir(laiton, 0.4), -Math.PI / 2, 1.4);
       for (const s of [-1, 1]) {
         poteau(ctx, s * (a - 0.056), -b + 0.062, 0.108, eclaircir(bois, 0.18), graine + s, f.id !== 'brut');
         if (f.id !== 'brut') boule(ctx, s * (a - 0.056), -b + 0.062, orne >= 4 ? 0.042 : 0.03, orne === 0 ? eclaircir(bois, 0.3) : laiton, graine);
@@ -99,9 +96,12 @@ const TONS: Record<number, readonly string[]> = { 2: ['#a92f2c', '#93562f', '#3f
 export function siegeRembourre(p: Plan) {
   const { l, h, modele, graine, finition: f } = p;
   const rang = f.ornement;
-  const dore = rang >= 4;
+  // `rang` et `soie` : le siège lui-même. `orne` et `dore` : son bâti, selon la finition offerte.
+  const soie = rang >= 4;
+  const orne = p.bati.ornement;
+  const dore = orne >= 4;
   const long = l > 1.4;
-  const bois = p.nuance(eclaircir(f.moulure, 0.1), 1, 0.07);
+  const bois = p.bati.peinture || p.bati.teintes ? matieres(p).bois : p.nuance(eclaircir(p.bati.moulure, 0.1), 1, 0.07);
   const teinte = p.nuance(p.teinte ?? TONS[rang]?.[modele] ?? '#a92f2c', 3, 0.06);
   const passe = rang === 2 ? eclaircir(teinte, 0.4) : f.metal;
   const [a, b] = [l / 2, h / 2];
@@ -113,7 +113,8 @@ export function siegeRembourre(p: Plan) {
   const contour = [...dosHaut, { x: a - 0.005, y: -b + dos * 0.75 }, { x: a, y: b - 0.1 }, { x: a - 0.03, y: b - 0.045 }, { x: -a + 0.03, y: b - 0.045 }, { x: -a, y: b - 0.1 }, { x: -a + 0.005, y: -b + dos * 0.75 }];
   return [
     objetMeuble(p, contour, (ctx, env) => {
-      const or = metalDe(p, env, 2);
+      const orFiche = metalDe(p, env, 2);
+      const or = metalBati(p, env, 2);
       const cadre = dore ? or : bois;
       // Traverse avant et pieds : ce qui dépasse sous les coussins.
       const base = rectangleArrondi(0, 0.03, l - 0.04, h - 0.1, 0.04);
@@ -128,15 +129,16 @@ export function siegeRembourre(p: Plan) {
       if (dore) baguette(ctx, 0, y1, l - 0.24, 0.075, or, graine, { motif: 'feuilles' });
       else {
         latte(ctx, 0, y1, l - 0.24, 0.075, eclaircir(bois, 0.1), { graine, usure: 0, ep: 0.022 });
-        if (rang === 3) {
-          const [clair, , accent] = f.marqueterie!;
+        if (orne === 3) {
+          const [clair, , accent] = essences(p);
           const n = Math.round((l - 0.4) / 0.08);
           for (let i = 0; i <= n; i++) {
             const x = (i / n - 0.5) * (l - 0.4);
             remplir(ctx, [{ x: x - 0.032, y: y1 }, { x, y: y1 - 0.021 }, { x: x + 0.032, y: y1 }, { x, y: y1 + 0.021 }], i & 1 ? accent : clair);
           }
-        } else rinceau(ctx, -l / 2 + 0.2, y1, l / 2 - 0.2, y1, 0.022, 7, eclaircir(bois, 0.45), eclaircir(bois, 0.55));
-        lustre(ctx, traverse, graine, f.lustre);
+        } else if (orne < 2) decorTraverse(ctx, p, 0, y1, l - 0.34, 0.07, or);
+        else rinceau(ctx, -l / 2 + 0.2, y1, l / 2 - 0.2, y1, 0.022, 7, eclaircir(bois, 0.45), eclaircir(bois, 0.55));
+        lustre(ctx, traverse, graine, p.bati.lustre);
       }
 
       // Assise : un gros coussin, ou trois pour le canapé.
@@ -149,12 +151,12 @@ export function siegeRembourre(p: Plan) {
         const x = (i - (n - 1) / 2) * w;
         const carreau = onduler(rectangleArrondi(x, cy, w - 0.012, ch, 0.06), 0.004, graine + i);
         rembourrage(ctx, carreau, teinte, graine + i, passe, () => {
-          if (dore) broderie(ctx, p, x, cy, w * 0.86, ch * 0.86, teinte, or);
-          else if (rang === 3) capitons(ctx, x, cy, w - 0.08, ch - 0.07, 0.17, teinte, or);
+          if (soie) broderie(ctx, p, x, cy, w * 0.86, ch * 0.86, teinte, orFiche);
+          else if (rang === 3) capitons(ctx, x, cy, w - 0.08, ch - 0.07, 0.17, teinte, orFiche);
           else if (modele === 1) capitons(ctx, x, cy, w - 0.08, ch - 0.08, 0.2, teinte, assombrir(teinte, 0.4));
           else for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) filet(ctx, [{ x: x + dx * w * 0.42, y: cy + dy * ch * 0.4 }, { x: x + dx * w * 0.27, y: cy + dy * ch * 0.22 }], alpha(assombrir(teinte, 0.6), 0.5), 0.012);
         });
-        if (rang === 2 && modele !== 1) boule(ctx, x, cy, 0.016, or, graine);
+        if (rang === 2 && modele !== 1) boule(ctx, x, cy, 0.016, orFiche, graine);
       }
 
       // Dossier capitonné dans son cadre.
@@ -164,16 +166,16 @@ export function siegeRembourre(p: Plan) {
       if (dore) metal(ctx, dossier, or, graine + 3, { ep: 0.028 });
       else {
         remplir(ctx, dossier, cadre);
-        lustre(ctx, dossier, graine, f.lustre);
+        lustre(ctx, dossier, graine, p.bati.lustre);
         contourEncre(ctx, dossier, { ep: 0.028, graine });
       }
-      const toile = decaler(dossier, dore ? -0.04 : -0.03);
+      const toile = decaler(dossier, soie ? -0.04 : -0.03);
       rembourrage(ctx, toile, eclaircir(teinte, 0.05), graine + 5, passe, () => {
         const [y, H] = [-b + dos * 0.55, dos];
-        if (dore) {
-          for (const s of [-1, 1]) rinceau(ctx, s * 0.06, y, s * l * 0.38, y, 0.036, 4, modele === 0 ? '#5f8f5a' : or, modele === 0 ? '#7fae6a' : eclaircir(or, 0.3), false);
-          fleuron(ctx, 0, y, 0.055, 8, modele === 0 ? '#c9546a' : eclaircir(or, 0.3), or);
-        } else capitons(ctx, 0, y, l, H, long ? 0.2 : 0.17, teinte, rang === 3 ? or : assombrir(teinte, 0.35));
+        if (soie) {
+          for (const s of [-1, 1]) rinceau(ctx, s * 0.06, y, s * l * 0.38, y, 0.036, 4, modele === 0 ? '#5f8f5a' : orFiche, modele === 0 ? '#7fae6a' : eclaircir(orFiche, 0.3), false);
+          fleuron(ctx, 0, y, 0.055, 8, modele === 0 ? '#c9546a' : eclaircir(orFiche, 0.3), orFiche);
+        } else capitons(ctx, 0, y, l, H, long ? 0.2 : 0.17, teinte, rang === 3 ? orFiche : assombrir(teinte, 0.35));
       }, 0.3, 0.02);
 
       // Accoudoirs : manchette rembourrée, crosse sculptée.
@@ -185,15 +187,20 @@ export function siegeRembourre(p: Plan) {
         if (dore) metal(ctx, corps, or, graine + s, { ep: 0.026 });
         else {
           latte(ctx, x, (ya + yb) / 2, yb - ya, bras, eclaircir(bois, 0.08), { angle: Math.PI / 2, graine: graine + 6 + s, usure: 0, ep: 0.026, arrondi: 0.055 });
-          lustre(ctx, corps, graine + s, f.lustre);
+          lustre(ctx, corps, graine + s, p.bati.lustre);
         }
-        const manche = rectangleArrondi(x, (ya + yb) / 2 - 0.045, bras - (dore ? 0.075 : 0.065), yb - ya - 0.17, 0.045);
+        const manche = rectangleArrondi(x, (ya + yb) / 2 - 0.045, bras - (soie ? 0.075 : 0.065), yb - ya - 0.17, 0.045);
         rembourrage(ctx, manche, teinte, graine + 9 + s, passe, undefined, 0.45, 0.02);
+        // Marqueterie offerte : filets de laiton et étoile incrustée sur la crosse.
+        const incruste = orne === 3 && p.bati !== f;
+        if (incruste) dorure(ctx, decaler(corps, -0.013), or, 0.012, true);
         boule(ctx, x, yb - 0.052, 0.05, dore ? or : eclaircir(bois, 0.2), graine);
         const volute = Array.from({ length: 16 }, (_, i) => ({ x: x + Math.cos(i * 0.62) * 0.036 * (1 - i / 17), y: yb - 0.052 + Math.sin(i * 0.62) * 0.036 * (1 - i / 17) }));
-        filet(ctx, volute, alpha(PALETTE.encre, 0.7), 0.009);
+        if (p.bati.pierres) gemme(ctx, x, yb - 0.052, 0.027, p.bati.pierres[0], or);
+        else if (incruste) etoile(ctx, x, yb - 0.052, 0.042, 8, 0.45, essences(p)[0], essences(p)[2]);
+        else filet(ctx, volute, alpha(PALETTE.encre, 0.7), 0.009);
       }
-      if (!long && !dore) {
+      if (!long && !soie) {
         // Bourgeois : un bon coussin, et un plaid jeté sur l'accoudoir.
         coussin(ctx, -0.03, -b + dos + 0.11, 0.34, 0.25, p.nuance(['#d9a441', '#3f7a6a', '#b8433a'][modele]!, 7), graine + 12, { angle: -0.14 + p.tirage(8) * 0.2, bouton: true });
         plaid(ctx, a - bras / 2 - 0.005, 0.1, bras + 0.05, 0.3, 0.02, p.nuance(['#2f5d7c', '#a3452f', '#d9b56a'][modele]!, 8), '#f0dda8', graine);
@@ -201,10 +208,10 @@ export function siegeRembourre(p: Plan) {
         // Noble : coussin de velours à glands d'or.
         const y = -b + dos + 0.12;
         const c = p.nuance(['#8e1f33', '#e9dcc0', '#7c1c5c'][modele]!, 7);
-        for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) gland(ctx, sx * 0.15, y + sy * 0.095, 0.04, Math.atan2(sy, sx), or);
+        for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) gland(ctx, sx * 0.15, y + sy * 0.095, 0.04, Math.atan2(sy, sx), orFiche);
         coussin(ctx, 0, y, 0.34, 0.24, c, graine + 12);
-        filet(ctx, rectangleArrondi(0, y, 0.27, 0.17, 0.02), or, 0.014, true);
-        lys(ctx, 0, y, 0.055, or);
+        filet(ctx, rectangleArrondi(0, y, 0.27, 0.17, 0.02), orFiche, 0.014, true);
+        lys(ctx, 0, y, 0.055, orFiche);
       }
       if (long) {
         const deux = ['#d9a441', '#e2cf9c', '#d9a441'][modele]!;
@@ -212,17 +219,25 @@ export function siegeRembourre(p: Plan) {
           const [x, y, t] = [s * (li / 2 - 0.15), -b + dos + 0.12, s * -0.32 + (p.tirage(9 + s) - 0.5) * 0.14];
           coussin(ctx, x, y, 0.33, 0.27, p.nuance(deux, 7 + s), graine + 12 + s, { angle: t });
           couture(ctx, rectangleArrondi(x, y, 0.25, 0.19, 0.02, t), teinte, true, 0.022);
-          fleuron(ctx, x, y, 0.055, 8, teinte, or, t);
+          fleuron(ctx, x, y, 0.055, 8, teinte, orFiche, t);
         }
       }
-      if (long) plaid(ctx, 0.03, 0.06, li / 3 - 0.06, h * 0.5, 0.04, p.nuance(['#e2cf9c', '#8e2b38', '#d9a441'][modele]!, 10), or, graine);
+      if (long) plaid(ctx, 0.03, 0.06, li / 3 - 0.06, h * 0.5, 0.04, p.nuance(['#e2cf9c', '#8e2b38', '#d9a441'][modele]!, 10), orFiche, graine);
       // Fronton sculpté au milieu du dossier.
-      if (rang === 3) etoile(ctx, 0, haut + 0.032, 0.038, 8, 0.5, or, assombrir(or, 0.4), -Math.PI / 2, 1.5);
+      if (orne === 3 && p.bati !== f) for (const s of [-1, 1]) rinceau(ctx, s * 0.07, haut + 0.028, s * l * 0.34, haut + 0.05, 0.018, 4, or);
+      if (orne === 3) etoile(ctx, 0, haut + 0.032, 0.038, 8, 0.5, or, assombrir(or, 0.4), -Math.PI / 2, 1.5);
       if (dore) {
         etoile(ctx, 0, haut + 0.026, 0.058, 8, 0.55, eclaircir(or, 0.2), assombrir(or, 0.35), -Math.PI / 2, 1.4);
         for (const s of [-1, 1]) {
           rinceau(ctx, s * 0.075, haut + 0.026, s * l * 0.36, haut + 0.05, 0.02, 4, eclaircir(or, 0.3));
           boule(ctx, s * (a - 0.085), -b + 0.12, 0.034, or, graine);
+        }
+      }
+      if (p.bati.pierres) {
+        gemme(ctx, 0, haut + 0.026, 0.028, p.bati.pierres[1], or);
+        for (const s of [-1, 1]) {
+          gemme(ctx, s * (a - 0.085), -b + 0.12, 0.023, p.bati.pierres[2], or);
+          gemme(ctx, s * l * 0.2, haut + 0.032, 0.017, p.bati.pierres[0], or);
         }
       }
       patine(ctx, contour, p, 0.03);
@@ -231,7 +246,7 @@ export function siegeRembourre(p: Plan) {
 }
 
 /** Broderie d'un carreau de soie : roses, lys ou rinceaux, dans un cadre de fil d'or. */
-function broderie(ctx: Ctx, p: Plan, x: number, y: number, w: number, h: number, teinte: string, or: string): void {
+function broderie(ctx: Ctx, p: PlanFiche, x: number, y: number, w: number, h: number, teinte: string, or: string): void {
   const { modele } = p;
   filet(ctx, rectangleArrondi(x, y, w - 0.06, h - 0.06, 0.05), or, 0.014, true);
   if (modele === 0) {

@@ -7,9 +7,9 @@ import { biseau, bomber, ombreContact, ombreInterne } from '../volume';
 import { cochon, volaille } from './cuissons-nobles';
 import { candelabre } from './luminaires';
 import { plateauDe, porcelaine } from './objets';
-import { metalDe } from './finir';
+import { boiseries, borderFini, couronneFinie, decorTraverse, essences, matieres, metalBati, metalDe, sertir } from './finir';
 import { bouquet, damas, dorure, etoile, frange, galonner, gemme, gland, losanges, marbre, metal, perles, rinceau, rosaceIncrustee, velours } from './ornements';
-import { type Ctx, type Plan, boule, etoffe, filet, latte, lustre, objetMeuble, onduler, patine, plateau } from './outils';
+import { type Ctx, type Plan, type PlanFiche, boule, etoffe, filet, latte, lustre, objetMeuble, onduler, patine, plateau } from './outils';
 import { coupe, coupeDeFruits, couteau, cuillere, miche, pain, pichet, planchePain } from './vaisselle';
 
 /** Tables des niveaux 5 à 9 : la table ronde, puis un même long plateau sculpté, marqueté, taillé dans le marbre, enfin dressé pour un banquet. */
@@ -39,14 +39,15 @@ function couvert(ctx: Ctx, x: number, y: number, angle: number, plat: string, go
 }
 
 export function tableRonde(p: Plan) {
-  const { l, modele, graine, finition: f } = p;
+  const { l, modele, graine, bati: f } = p;
   const R = l / 2 - 0.008;
-  const bois = p.nuance((modele === 0 && p.teinte) || ['#a5673a', '#96592f', '#ab6e40'][modele]!, 1, 0.07);
+  const bois = f === p.finition ? p.nuance((modele === 0 && p.teinte) || ['#a5673a', '#96592f', '#ab6e40'][modele]!, 1, 0.07) : matieres(p).bois;
   const rond = (k: number): Vec[] => ovale(0, 0, R * k, R * k, graine, 0.004, 0, 72);
   const contour = rond(1);
   return [
     objetMeuble(p, contour, (ctx, env) => {
       const laiton = metalDe(p, env, 2);
+      const ferrures = metalBati(p, env, 2);
       ctx.save();
       tracer(ctx, contour);
       ctx.clip();
@@ -62,12 +63,13 @@ export function tableRonde(p: Plan) {
       plateau(ctx, 0, 0, l, l, 7, bois, { graine, usure: 0.05 });
       ctx.restore();
       ombreInterne(ctx, rond(0.86), 0.03, 0.4);
-      dorure(ctx, rond(0.86), laiton, 0.014, true);
+      couronneFinie(ctx, p, rond(0.93), R * 0.13, ferrures);
+      dorure(ctx, rond(0.86), ferrures, 0.014, true);
       if (modele === 0) {
-        dorure(ctx, rond(0.62), laiton, 0.011, true);
+        dorure(ctx, rond(0.62), ferrures, 0.011, true);
         etoile(ctx, 0, 0, R * 0.56, 8, 0.36, '#c98a48', '#6b3520', -Math.PI / 2 + Math.PI / 8);
         etoile(ctx, 0, 0, R * 0.58, 4, 0.24, '#e8bd74', '#7c4022');
-        boule(ctx, 0, 0, 0.04, laiton, graine);
+        boule(ctx, 0, 0, 0.04, ferrures, graine);
       }
       lustre(ctx, contour, graine, f.lustre);
       biseau(ctx, contour, 0.03, 1);
@@ -141,20 +143,23 @@ function silhouette(l: number, h: number, rang: number): Vec[] {
 export function tableRiche(p: Plan) {
   const { l, h, modele, graine, finition: f } = p;
   const rang = Math.max(2, f.ornement);
-  const bois = p.nuance((modele !== 1 && p.teinte) || f.bois, 1, 0.07);
-  const moulure = p.nuance(f.moulure, 2, 0.05);
-  const [clair, sombre, accent] = f.marqueterie ?? [eclaircir(bois, 0.45), assombrir(bois, 0.4), f.metal];
+  // Le bord et les bois suivent la finition offerte (`orne`) ; la silhouette, la dalle et le motif central restent ceux de la fiche (`rang`).
+  const orne = p.bati.ornement;
+  const boise = boiseries(p, [1, 2], [0.07, 0.05]);
+  const bois = modele !== 1 && p.teinte ? p.nuance(p.teinte, 1, 0.07) : boise.bois;
+  const { moulure } = boise;
+  const [clair, sombre, accent] = essences(p);
   const contour = silhouette(l, h, rang);
   const m = rang >= 4 ? 0.09 : 0.12;
   const fond = rang === 2 ? rectangleArrondi(0, 0, l - 2 * m, h - 2 * m, 0.03) : decaler(contour, -m);
   return [
     objetMeuble(p, contour, (ctx, env) => {
-      const or = metalDe(p, env, 3);
+      const orFiche = metalDe(p, env, 3);
+      const or = metalBati(p, env, 3);
       ombreContact(ctx, contour, 0.04, 0.5);
       if (rang >= 4) {
-        // Ceinture dorée, puis la dalle.
-        metal(ctx, contour, or, graine, { ep: 0.03, relief: 0.026 });
-        perles(ctx, decaler(contour, -0.032), 0.052, 0.012, eclaircir(or, 0.2));
+        // Ceinture du bâti, puis la dalle.
+        ceinture(ctx, p, contour, bois, or, 0.026);
         const [t, v] = ([['#efe9dc', '#8f8a99'], ['#2f7a60', '#d8ecc8'], ['#cf9486', '#f6e4d2']] as const)[modele]!;
         const dalle = decaler(contour, -0.062);
         marbre(ctx, dalle, p.nuance(p.teinte ?? t, 4, 0.03), v, graine, { reflet: 0.5 });
@@ -173,7 +178,7 @@ export function tableRiche(p: Plan) {
         plateau(ctx, 0, 0, l, h, 4, bois, { graine, usure: 0 });
         ctx.restore();
         ombreInterne(ctx, fond, 0.03, 0.5);
-        if (rang === 2) {
+        if (orne === 2) {
           // Rinceaux taillés dans la bordure, une palmette à chaque coin.
           const c = eclaircir(moulure, 0.38);
           for (const s of [-1, 1]) {
@@ -181,6 +186,18 @@ export function tableRiche(p: Plan) {
             rinceau(ctx, s * (l / 2 - m / 2), -h / 2 + 0.18, s * (l / 2 - m / 2), h / 2 - 0.18, 0.036, 7, c, eclaircir(c, 0.25));
             etoile(ctx, 0, s * (h / 2 - m / 2), 0.045, 8, 0.5, or, assombrir(or, 0.4));
             for (const t of [-1, 1]) etoile(ctx, s * (l / 2 - 0.075), t * (h / 2 - 0.075), 0.052, 8, 0.5, eclaircir(c, 0.15), assombrir(moulure, 0.3));
+          }
+        } else if (orne >= 4) {
+          // Bandeaux d'or arrêtés aux coins, une étoile à chaque angle ; pierres au sommet de l'échelle.
+          for (const s of [-1, 1]) {
+            decorTraverse(ctx, p, 0, s * (h / 2 - m / 2), l - 0.34, m * 0.74, or);
+            decorTraverse(ctx, p, s * (l / 2 - m / 2), 0, h - 0.34, m * 0.74, or, Math.PI / 2);
+            for (const t of [-1, 1]) etoile(ctx, s * (l / 2 - 0.105), t * (h / 2 - 0.105), 0.05, 8, 0.5, eclaircir(or, 0.2), assombrir(or, 0.4));
+          }
+        } else if (orne < 2) {
+          for (const s of [-1, 1]) {
+            decorTraverse(ctx, p, 0, s * (h / 2 - m / 2), l - 0.3, m * 0.7, or);
+            decorTraverse(ctx, p, s * (l / 2 - m / 2), 0, h - 0.3, m * 0.7, or, Math.PI / 2);
           }
         } else {
           for (const s of [-1, 1]) {
@@ -190,18 +207,31 @@ export function tableRiche(p: Plan) {
         }
         dorure(ctx, fond, or, 0.014, true);
       }
-      garnir(ctx, env, p, or, clair, sombre, accent, bois);
-      lustre(ctx, contour, graine, f.lustre * (rang >= 4 ? 0.3 : 0.8));
+      incrustations(ctx, p, orFiche, or, clair, sombre, accent, bois);
+      lustre(ctx, contour, graine, p.bati.lustre * (rang >= 4 ? 0.3 : 0.8));
       biseau(ctx, contour, 0.026, 1);
       patine(ctx, contour, p, 0.03);
       contourEncre(ctx, contour, { ep: 0.038, graine });
-      objets(ctx, env, p, or);
+      if (rang >= 4) sertir(ctx, p, decaler(contour, -0.034), 0.38, 0.032, or);
+      objets(ctx, env, p, orFiche);
     }),
   ];
 }
 
+/** Tranche visible autour d'une dalle de marbre ou d'une nappe : d'or et de perles, ou de bois orné selon la finition offerte. */
+function ceinture(ctx: Ctx, p: Plan, contour: readonly Vec[], bois: string, or: string, relief: number): void {
+  if (p.bati.ornement >= 4) {
+    metal(ctx, contour, or, p.graine, { ep: 0.03, relief });
+    perles(ctx, decaler(contour, -0.032), 0.052, 0.012, eclaircir(or, 0.2));
+    return;
+  }
+  remplir(ctx, contour, bois);
+  biseau(ctx, contour, relief, 1);
+  borderFini(ctx, p, contour, 0.062, or);
+}
+
 /** Ce qui est incrusté ou taillé dans le plateau. */
-function garnir(ctx: Ctx, _env: Env, p: Plan, or: string, clair: string, sombre: string, accent: string, bois: string): void {
+function incrustations(ctx: Ctx, p: PlanFiche, orFiche: string, or: string, clair: string, sombre: string, accent: string, bois: string): void {
   const { l, h, modele, finition: f } = p;
   const rang = Math.max(2, f.ornement);
   if (rang === 2 && modele === 0) {
@@ -235,17 +265,17 @@ function garnir(ctx: Ctx, _env: Env, p: Plan, or: string, clair: string, sombre:
     }
   } else if (rang >= 4 && modele === 0) {
     // Médaillon de pierres dures.
-    rosaceIncrustee(ctx, 0, 0, h * 0.27, or, '#27549a', '#8e1f33', 1.35);
-    dorure(ctx, ovale(0, 0, h * 0.27 * 1.35 + 0.035, h * 0.305, 1, 0, 0, 60), or, 0.016, true);
+    rosaceIncrustee(ctx, 0, 0, h * 0.27, orFiche, '#27549a', '#8e1f33', 1.35);
+    dorure(ctx, ovale(0, 0, h * 0.27 * 1.35 + 0.035, h * 0.305, 1, 0, 0, 60), orFiche, 0.016, true);
     for (const s of [-1, 1]) {
-      etoile(ctx, s * l * 0.32, 0, 0.12, 8, 0.45, or, '#8e1f33');
-      for (const t of [-1, 1]) rinceau(ctx, s * l * 0.2, t * h * 0.2, s * l * 0.41, t * h * 0.25, 0.042, 5, or, '#2f7a60');
+      etoile(ctx, s * l * 0.32, 0, 0.12, 8, 0.45, orFiche, '#8e1f33');
+      for (const t of [-1, 1]) rinceau(ctx, s * l * 0.2, t * h * 0.2, s * l * 0.41, t * h * 0.25, 0.042, 5, orFiche, '#2f7a60');
     }
   }
 }
 
 /** Ce qui est posé dessus. */
-function objets(ctx: Ctx, env: Env, p: Plan, or: string): void {
+function objets(ctx: Ctx, env: Env, p: PlanFiche, or: string): void {
   const { l, h, modele, graine, finition: f } = p;
   const rang = Math.max(2, f.ornement);
   const argent = p.nuance(ARGENT, 8, 0.03);
@@ -371,11 +401,13 @@ export function tableBanquet(p: Plan) {
   return [
     objetMeuble(p, contour, (ctx, env) => {
       const or = metalDe(p, env, 3);
-      metal(ctx, contour, or, graine, { ep: 0.032, relief: 0.028 });
-      const bord = decaler(contour, -0.032);
-      perles(ctx, bord, 0.055, 0.012, eclaircir(or, 0.2));
-      for (let i = 0; i < 9; i++) for (const s of [-1, 1]) gemme(ctx, (i / 8 - 0.5) * (l - 0.5), s * (h / 2 - 0.032), 0.021, pierres[i % 3]!, or);
-      for (const s of [-1, 1]) for (const v of [-0.22, 0, 0.22]) gemme(ctx, s * (l / 2 - 0.032), v * h, 0.021, pierres[v ? 1 : 0]!, or);
+      if (p.bati !== f) ceinture(ctx, p, contour, matieres(p).bois, metalBati(p, env, 3), 0.028);
+      else {
+        metal(ctx, contour, or, graine, { ep: 0.032, relief: 0.028 });
+        perles(ctx, decaler(contour, -0.032), 0.055, 0.012, eclaircir(or, 0.2));
+      }
+      if (p.bati === f) for (let i = 0; i < 9; i++) for (const s of [-1, 1]) gemme(ctx, (i / 8 - 0.5) * (l - 0.5), s * (h / 2 - 0.032), 0.021, pierres[i % 3]!, or);
+      if (p.bati === f) for (const s of [-1, 1]) for (const v of [-0.22, 0, 0.22]) gemme(ctx, s * (l / 2 - 0.032), v * h, 0.021, pierres[v ? 1 : 0]!, or);
       const nappe = onduler(decaler(contour, -0.075), 0.004, graine);
       const [L, H] = [l - 0.15, h - 0.15];
       etoffe(ctx, nappe, { graine, teinte, plis: 0.35, usure: 0, epaisseur: 0.03 }, () => {

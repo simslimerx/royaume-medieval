@@ -4,9 +4,9 @@ import { ovale, rectangle, rectangleArrondi } from '../formes';
 import { PALETTE, alpha, assombrir, eclaircir, melanger } from '../palette';
 import { tissu } from '../textures';
 import { bomber, ombreContact, ombreInterne } from '../volume';
-import { metalDe } from './finir';
+import { boiseries, metalBati, metalDe } from './finir';
 import { baguette, capitons, couronneRoyale, damas, dorure, etoile, frange, galonner, gemme, gland, hermine, lys, metal, perles, rideau, rinceau, rosaceIncrustee, velours } from './ornements';
-import { type Ctx, type Plan, boule, couture, coussin, cylindre, etoffe, filet, fleuron, latte, objetMeuble, onduler, patine } from './outils';
+import { type Ctx, type Plan, type PlanFiche, boule, couture, coussin, cylindre, etoffe, filet, fleuron, latte, objetMeuble, onduler, patine } from './outils';
 
 /**
  * Lits à ciel, niveaux 5 à 9 : un seul dessin, que la finition enrichit. Quatre colonnes portent un cadre ; vu du dessus,
@@ -32,8 +32,7 @@ export function litACiel(p: Plan) {
   const { l, h, modele, graine, finition: f } = p;
   const rang = Math.max(1, f.ornement);
   const tons = ETOFFES[rang - 1]![modele]!;
-  const bois = p.nuance(f.bois, 1, 0.07);
-  const moulure = p.nuance(f.moulure, 1, 0.07);
+  const { bois, moulure } = boiseries(p, [1, 1], [0.07, 0.07]);
   const couvre = p.nuance(p.teinte ?? tons.couvre, 3, 0.07);
   const tenture = p.nuance(p.teinte ?? tons.rideau, 3, 0.07);
   const drap = p.nuance('#f0e7d0', 4, 0.03);
@@ -47,6 +46,7 @@ export function litACiel(p: Plan) {
   return [
     objetMeuble(p, contour, (ctx, env) => {
       const or = metalDe(p, env, 2);
+      const orBati = metalBati(p, env, 2);
       remplir(ctx, rectangle(0, 0, l - 0.03, h - 0.03), assombrir(bois, 0.6));
       const matelas = onduler(rectangleArrondi(0, (haut + bas) / 2, lm, bas - haut, 0.05), 0.004, graine);
       tissu(ctx, matelas, { graine, teinte: drap, plis: 0.35, usure: 0 });
@@ -70,15 +70,17 @@ export function litACiel(p: Plan) {
       if (rang >= 4) ciel(ctx, p, rang, l - 2 * e, h - 2 * e, tenture, tons.accent, or);
       else if (rang === 3) lambrequin(ctx, p, l - 2 * e, -h / 2 + e, tenture, or);
 
-      cadre(ctx, p, rang, e, bois, moulure, or);
-      for (const sx of [-1, 1]) for (const sy of [-1, 1]) colonne(ctx, p, rang, sx * (l / 2 - col / 2), sy * (h / 2 - col / 2), col, moulure, or);
+      // Le bâti seul suit la finition offerte : traverses et colonnes. Leur taille reste celle du lit.
+      const orne = Math.max(1, p.bati.ornement);
+      cadre(ctx, p, orne, e, bois, moulure, orBati);
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) colonne(ctx, p, orne, sx * (l / 2 - col / 2), sy * (h / 2 - col / 2), col, moulure, orBati);
       patine(ctx, contour, p, 0.03);
       if (rang === 5) couronneRoyale(ctx, 0, -h / 2 + 0.085, 0.13, eclaircir(or, 0.12), f.pierres![0]);
     }),
   ];
 }
 
-function oreillers(ctx: Ctx, p: Plan, rang: number, haut: number, lm: number, couvre: string, drap: string, or: string): void {
+function oreillers(ctx: Ctx, p: PlanFiche, rang: number, haut: number, lm: number, couvre: string, drap: string, or: string): void {
   const { graine } = p;
   // Traversin d'étoffe assortie, embouts froncés.
   const boudin = onduler(rectangleArrondi(0, haut + 0.09, lm * 0.96, 0.17, 0.06), 0.004, graine + 2);
@@ -107,7 +109,7 @@ function oreillers(ctx: Ctx, p: Plan, rang: number, haut: number, lm: number, co
 }
 
 /** Couvre-lit : courtepointe en carreaux, ramages, velours capitonné, damas, puis semis de lys bordé d'hermine. */
-function couverture(ctx: Ctx, p: Plan, rang: number, y0: number, y1: number, l: number, couleur: string, accent: string, drap: string, or: string): void {
+function couverture(ctx: Ctx, p: PlanFiche, rang: number, y0: number, y1: number, l: number, couleur: string, accent: string, drap: string, or: string): void {
   const { graine } = p;
   const H = y1 - y0;
   const cy = (y0 + y1) / 2;
@@ -191,7 +193,7 @@ function couverture(ctx: Ctx, p: Plan, rang: number, y0: number, y1: number, l: 
 
 /** Cadre du ciel de lit : traverses de bois, de bois incrusté, puis dorées et serties. */
 function cadre(ctx: Ctx, p: Plan, rang: number, e: number, bois: string, moulure: string, or: string): void {
-  const { l, h, graine, finition: f } = p;
+  const { l, h, graine, bati: f } = p;
   const cotes = [[0, -h / 2 + e / 2, l, 0], [0, h / 2 - e / 2, l, 0], [-l / 2 + e / 2, 0, h, Math.PI / 2], [l / 2 - e / 2, 0, h, Math.PI / 2]] as const;
   cotes.forEach(([x, y, L, a], i) => {
     if (rang >= 4) {
@@ -231,7 +233,7 @@ function cadre(ctx: Ctx, p: Plan, rang: number, e: number, bois: string, moulure
 
 /** Tête de colonne : bague de bois tourné, collier de métal, pomme de pin ou pierre. */
 function colonne(ctx: Ctx, p: Plan, rang: number, x: number, y: number, t: number, bois: string, or: string): void {
-  const { graine, finition: f } = p;
+  const { graine, bati: f } = p;
   const r = t / 2;
   const disque = (k: number): Vec[] => ovale(x, y, r * k, r * k, graine, 0.008, 0, 34);
   ombreContact(ctx, disque(1), 0.06, 0.55);
@@ -258,7 +260,7 @@ function colonne(ctx: Ctx, p: Plan, rang: number, x: number, y: number, t: numbe
 }
 
 /** Bandeau de velours festonné qui retombe du ciel, à la tête. */
-function lambrequin(ctx: Ctx, p: Plan, l: number, y: number, teinte: string, or: string): void {
+function lambrequin(ctx: Ctx, p: PlanFiche, l: number, y: number, teinte: string, or: string): void {
   const n = 7;
   const t = 0.115;
   const bord = Array.from({ length: n * 8 + 1 }, (_, i) => {
@@ -274,7 +276,7 @@ function lambrequin(ctx: Ctx, p: Plan, l: number, y: number, teinte: string, or:
 }
 
 /** Ciel ajouré : volants festonnés autour du cadre, voile léger froncé vers un médaillon. Le couvre-lit reste visible au travers. */
-function ciel(ctx: Ctx, p: Plan, rang: number, l: number, h: number, teinte: string, accent: string, or: string): void {
+function ciel(ctx: Ctx, p: PlanFiche, rang: number, l: number, h: number, teinte: string, accent: string, or: string): void {
   const { graine, finition: f } = p;
   const zone = rectangle(0, 0, l, h);
   ctx.save();

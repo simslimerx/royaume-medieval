@@ -30,6 +30,8 @@ export interface FicheMeuble {
   suspendu?: boolean;
   /** Matières et ornements (voir `finitions.ts`) ; absent : le dessin a les siens. */
   finition?: IdFinition;
+  /** `false` : meuble de pierre ou de métal, sans bâti à embellir ; une autre finition n'y change rien, ne pas proposer de l'améliorer. */
+  finitionVisible?: boolean;
 }
 
 export interface Eclairage {
@@ -90,11 +92,11 @@ const FICHES = {
   cabinet_tiroirs: { nom: 'Cabinet à tiroirs', categorie: 'rangement', niveau: 7, finition: 'marquete', l: 1.5, h: 0.65, hauteur: 1.5, modeles: ['Sablier et aigle de bronze', 'Mappemonde et coquillage'], contreMur: true },
   armoire_marquetee: { nom: 'Armoire marquetée', categorie: 'rangement', niveau: 8, finition: 'dore', l: 1.65, h: 0.72, hauteur: 2.2, modeles: ['Rosaces, porcelaine bleue', 'Soleils, porcelaine rouge', 'Rinceaux, porcelaine verte'], contreMur: true },
   armoire_joyaux: { nom: 'Armoire à joyaux', categorie: 'rangement', niveau: 9, finition: 'serti', l: 1.8, h: 0.78, hauteur: 2.3, modeles: ['Émeraudes', 'Lapis-lazuli', 'Diamants'], contreMur: true },
-  fourneau_brique: { nom: 'Fourneau de brique', categorie: 'cuisson', niveau: 5, finition: 'cire', l: 1.8, h: 0.95, hauteur: 0.95, modeles: ['Marmite et poêle', 'Chaudron et bouilloire'], contreMur: true, lumiere: true, eclairage: { rayon: 3.6, intensite: 1.05 } },
-  cuisiniere_pierre: { nom: 'Cuisinière en pierre', categorie: 'cuisson', niveau: 6, finition: 'sculpte', l: 2.1, h: 1.0, hauteur: 1, modeles: ['Pierre blonde et cuivres', 'Pierre grise et cuivres'], contreMur: true, lumiere: true, eclairage: { rayon: 3.8, intensite: 1.1 } },
-  cheminee_tournebroche: { nom: 'Cheminée à tournebroche', categorie: 'cuisson', niveau: 7, finition: 'marquete', l: 2.3, h: 1.0, hauteur: 2.2, modeles: ['Cochon à la broche', 'Volailles à la broche'], contreMur: true, lumiere: true, eclairage: { rayon: 4.5, intensite: 1.15 } },
-  grande_cheminee: { nom: 'Grande cheminée', categorie: 'cuisson', niveau: 8, finition: 'dore', l: 2.6, h: 1.0, hauteur: 2.6, modeles: ['Marbre blanc et écu', 'Marbre vert et écu'], contreMur: true, lumiere: true, eclairage: { rayon: 5, intensite: 1.2 } },
-  cuisine_marbre: { nom: 'Cuisine en marbre', categorie: 'cuisson', niveau: 9, finition: 'serti', l: 3.0, h: 1.1, hauteur: 1.1, modeles: ['Marbre blanc et or', 'Marbre vert et or'], contreMur: true, lumiere: true, eclairage: { rayon: 5.2, intensite: 1.2 } },
+  fourneau_brique: { nom: 'Fourneau de brique', categorie: 'cuisson', niveau: 5, finition: 'cire', finitionVisible: false, l: 1.8, h: 0.95, hauteur: 0.95, modeles: ['Marmite et poêle', 'Chaudron et bouilloire'], contreMur: true, lumiere: true, eclairage: { rayon: 3.6, intensite: 1.05 } },
+  cuisiniere_pierre: { nom: 'Cuisinière en pierre', categorie: 'cuisson', niveau: 6, finition: 'sculpte', finitionVisible: false, l: 2.1, h: 1.0, hauteur: 1, modeles: ['Pierre blonde et cuivres', 'Pierre grise et cuivres'], contreMur: true, lumiere: true, eclairage: { rayon: 3.8, intensite: 1.1 } },
+  cheminee_tournebroche: { nom: 'Cheminée à tournebroche', categorie: 'cuisson', niveau: 7, finition: 'marquete', finitionVisible: false, l: 2.3, h: 1.0, hauteur: 2.2, modeles: ['Cochon à la broche', 'Volailles à la broche'], contreMur: true, lumiere: true, eclairage: { rayon: 4.5, intensite: 1.15 } },
+  grande_cheminee: { nom: 'Grande cheminée', categorie: 'cuisson', niveau: 8, finition: 'dore', finitionVisible: false, l: 2.6, h: 1.0, hauteur: 2.6, modeles: ['Marbre blanc et écu', 'Marbre vert et écu'], contreMur: true, lumiere: true, eclairage: { rayon: 5, intensite: 1.2 } },
+  cuisine_marbre: { nom: 'Cuisine en marbre', categorie: 'cuisson', niveau: 9, finition: 'serti', finitionVisible: false, l: 3.0, h: 1.1, hauteur: 1.1, modeles: ['Marbre blanc et or', 'Marbre vert et or'], contreMur: true, lumiere: true, eclairage: { rayon: 5.2, intensite: 1.2 } },
   table_ronde: { nom: 'Table ronde', categorie: 'table', niveau: 5, finition: 'cire', l: 1.5, h: 1.5, hauteur: 0.78, modeles: ['Rose des vents et goûter', 'Napperon et fruits', 'Dressée pour quatre'] },
   table_sculptee: { nom: 'Table sculptée', categorie: 'table', niveau: 6, finition: 'sculpte', l: 2.2, h: 1.1, hauteur: 0.8, modeles: ['Argenterie et volaille', 'Chemin à glands', 'Chandelier et coupes'] },
   table_marquetee: { nom: 'Table marquetée', categorie: 'table', niveau: 7, finition: 'marquete', l: 2.4, h: 1.15, hauteur: 0.8, modeles: ['Rosaces et porcelaine', 'Échiquier', 'Bouquet et coupes'] },
@@ -104,22 +106,22 @@ const FICHES = {
   fauteuil: { nom: 'Fauteuil', categorie: 'siege', niveau: 6, finition: 'sculpte', l: 0.8, h: 0.8, hauteur: 1.1, modeles: ['Rouge', 'Cuir brun', 'Vert et coussin'] },
   canape: { nom: 'Canapé', categorie: 'siege', niveau: 7, finition: 'marquete', l: 2.0, h: 0.85, hauteur: 1, modeles: ['Velours cramoisi', 'Velours bleu nuit', 'Velours prune'] },
   fauteuil_brode: { nom: 'Fauteuil brodé', categorie: 'siege', niveau: 8, finition: 'dore', l: 0.9, h: 0.9, hauteur: 1.25, modeles: ['Soie ivoire aux roses', 'Soie bleue aux lys', 'Soie verte aux rinceaux'] },
-  trone: { nom: 'Trône', categorie: 'siege', niveau: 9, finition: 'serti', l: 1.25, h: 1.25, hauteur: 1.9, modeles: ['Pourpre', 'Lapis', 'Émeraude'] },
+  trone: { nom: 'Trône', categorie: 'siege', niveau: 9, finition: 'serti', finitionVisible: false, l: 1.25, h: 1.25, hauteur: 1.9, modeles: ['Pourpre', 'Lapis', 'Émeraude'] },
   bureau_casiers: { nom: 'Bureau à casiers', categorie: 'bureau', niveau: 5, finition: 'cire', l: 1.5, h: 0.85, hauteur: 1.2, modeles: ['Rouleaux et registres', 'Lettres et bourse'], contreMur: true },
   secretaire: { nom: 'Secrétaire', categorie: 'bureau', niveau: 6, finition: 'sculpte', l: 1.55, h: 0.88, hauteur: 1.4, modeles: ['Cuir vert', 'Cuir rouge'], contreMur: true },
   table_ecriture: { nom: 'Table d’écriture marquetée', categorie: 'bureau', niveau: 7, finition: 'marquete', l: 1.8, h: 0.9, hauteur: 0.8, modeles: ['Losanges et longue-vue', 'Étoiles et mappemonde'] },
   bureau_marbre: { nom: 'Bureau en marbre', categorie: 'bureau', niveau: 8, finition: 'dore', l: 2.0, h: 1.0, hauteur: 0.82, modeles: ['Marbre blanc et chartes', 'Marbre vert et carte'] },
   cabinet_royal: { nom: 'Cabinet royal', categorie: 'bureau', niveau: 9, finition: 'serti', l: 2.4, h: 1.2, hauteur: 1.6, modeles: ['Lapis et chartes royales', 'Émeraude et carte du royaume'], contreMur: true },
   cuve_drap: { nom: 'Cuve doublée de drap', categorie: 'bain', niveau: 5, finition: 'cire', l: 1.7, h: 0.95, hauteur: 0.75, modeles: ['Drap blanc à liseré rouge', 'Drap écru à liseré bleu'] },
-  baignoire_cuivre: { nom: 'Baignoire en cuivre', categorie: 'bain', niveau: 6, finition: 'sculpte', l: 1.8, h: 0.95, hauteur: 0.75, modeles: ['Cuivre martelé', 'Cuivre rouge et serviette'] },
-  baignoire_etain: { nom: 'Baignoire d’étain', categorie: 'bain', niveau: 7, finition: 'marquete', l: 1.9, h: 1.0, hauteur: 0.78, modeles: ['Bord à perles', 'Frise gravée et pétales'] },
-  bain_pierre: { nom: 'Bain en pierre', categorie: 'bain', niveau: 8, finition: 'dore', l: 2.1, h: 1.45, hauteur: 0.7, modeles: ['Pierre blonde', 'Pierre grise et mosaïque'] },
-  bassin_marbre: { nom: 'Bassin en marbre', categorie: 'bain', niveau: 9, finition: 'serti', l: 2.5, h: 1.85, hauteur: 0.6, modeles: ['Fond de lapis', 'Fond d’émeraude'] },
-  lampe_huile: { nom: 'Lampe à huile', categorie: 'lumiere', niveau: 5, finition: 'cire', l: 0.36, h: 0.36, hauteur: 0.3, modeles: ['À un bec', 'À trois becs'], lumiere: true, eclairage: { rayon: 3.1, intensite: 0.92 } },
-  candelabre: { nom: 'Candélabre', categorie: 'lumiere', niveau: 6, finition: 'sculpte', l: 0.7, h: 0.7, hauteur: 1.6, modeles: ['À sept bougies', 'À neuf bougies'], lumiere: true, eclairage: { rayon: 4, intensite: 0.85 } },
-  torchere: { nom: 'Torchère', categorie: 'lumiere', niveau: 7, finition: 'marquete', l: 0.6, h: 0.6, hauteur: 1.8, modeles: ['Vasque de bronze', 'Vasque d’argent'], lumiere: true, eclairage: { rayon: 4.4, intensite: 1 } },
+  baignoire_cuivre: { nom: 'Baignoire en cuivre', categorie: 'bain', niveau: 6, finition: 'sculpte', finitionVisible: false, l: 1.8, h: 0.95, hauteur: 0.75, modeles: ['Cuivre martelé', 'Cuivre rouge et serviette'] },
+  baignoire_etain: { nom: 'Baignoire d’étain', categorie: 'bain', niveau: 7, finition: 'marquete', finitionVisible: false, l: 1.9, h: 1.0, hauteur: 0.78, modeles: ['Bord à perles', 'Frise gravée et pétales'] },
+  bain_pierre: { nom: 'Bain en pierre', categorie: 'bain', niveau: 8, finition: 'dore', finitionVisible: false, l: 2.1, h: 1.45, hauteur: 0.7, modeles: ['Pierre blonde', 'Pierre grise et mosaïque'] },
+  bassin_marbre: { nom: 'Bassin en marbre', categorie: 'bain', niveau: 9, finition: 'serti', finitionVisible: false, l: 2.5, h: 1.85, hauteur: 0.6, modeles: ['Fond de lapis', 'Fond d’émeraude'] },
+  lampe_huile: { nom: 'Lampe à huile', categorie: 'lumiere', niveau: 5, finition: 'cire', finitionVisible: false, l: 0.36, h: 0.36, hauteur: 0.3, modeles: ['À un bec', 'À trois becs'], lumiere: true, eclairage: { rayon: 3.1, intensite: 0.92 } },
+  candelabre: { nom: 'Candélabre', categorie: 'lumiere', niveau: 6, finition: 'sculpte', finitionVisible: false, l: 0.7, h: 0.7, hauteur: 1.6, modeles: ['À sept bougies', 'À neuf bougies'], lumiere: true, eclairage: { rayon: 4, intensite: 0.85 } },
+  torchere: { nom: 'Torchère', categorie: 'lumiere', niveau: 7, finition: 'marquete', finitionVisible: false, l: 0.6, h: 0.6, hauteur: 1.8, modeles: ['Vasque de bronze', 'Vasque d’argent'], lumiere: true, eclairage: { rayon: 4.4, intensite: 1 } },
   lustre: { nom: 'Lustre', categorie: 'lumiere', niveau: 8, finition: 'dore', l: 1.2, h: 1.2, hauteur: 2.2, modeles: ['Roue de bois et laiton', 'Couronne dorée'], lumiere: true, eclairage: { rayon: 6, intensite: 0.9 }, suspendu: true },
-  lustre_diamants: { nom: 'Lustre à diamants', categorie: 'lumiere', niveau: 9, finition: 'serti', l: 1.5, h: 1.5, hauteur: 2.2, modeles: ['Diamants', 'Diamants et saphirs'], lumiere: true, eclairage: { rayon: 7.5, intensite: 1 }, suspendu: true },
+  lustre_diamants: { nom: 'Lustre à diamants', categorie: 'lumiere', niveau: 9, finition: 'serti', finitionVisible: false, l: 1.5, h: 1.5, hauteur: 2.2, modeles: ['Diamants', 'Diamants et saphirs'], lumiere: true, eclairage: { rayon: 7.5, intensite: 1 }, suspendu: true },
 } satisfies Record<string, Fiche>;
 
 export type IdMeuble = keyof typeof FICHES;

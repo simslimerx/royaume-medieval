@@ -21,8 +21,13 @@ export interface Plan {
   graine: number;
   modele: number;
   teinte?: string;
-  /** Matières et ornements, dans les dessins paramétrés des niveaux 5 à 9. */
+  /**
+   * Finition d'origine, celle de la fiche : elle fait partie du meuble. Formes, tissus, motifs, pierre et objets posés s'y
+   * réfèrent, et ne changent donc jamais.
+   */
   finition: Finition;
+  /** Finition offerte à cet exemplaire (à défaut, celle d'origine) : seulement le bois, le métal et les ornements du bâti. */
+  bati: Finition;
   /** Usure propre à cet exemplaire, 0..1. */
   usure: number;
   /** Tirage 0..1 stable, un `k` par usage. */
@@ -30,6 +35,9 @@ export interface Plan {
   /** Teinte légèrement propre à cet exemplaire. */
   nuance(couleur: string, k: number, force?: number): string;
 }
+
+/** Ce que voient les fonctions de literie et de contenu : le meuble, sans la finition offerte. Le compilateur y veille. */
+export type PlanFiche = Omit<Plan, 'bati'>;
 
 export type Dessinateur = (p: Plan) => ObjetScene[];
 
