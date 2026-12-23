@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { envDuJeu } from '../../src/jeu/moteur/heure';
-import { Cadence, Jeu, UTILE, retardSoleil } from '../../src/jeu/moteur/blocs';
+import { Cadence, Jeu, UTILE, autourDesBlocs, retardSoleil, trousSous } from '../../src/jeu/moteur/blocs';
 import { Chronometre, Finesse, NIVEAUX } from '../../src/jeu/moteur/diagnostic';
 import type { Surface } from '../../src/jeu/moteur/gl';
 
@@ -125,5 +125,19 @@ describe('ombres du soir', () => {
     for (const h of [20.6, 21, 23, 0, 3]) expect(envDuJeu(h).ombre.force).toBeLessThan(0.02);
     expect(envDuJeu(14)).toEqual(envDuJeu(14, {}));
     for (let h = 0; h < 24; h += 0.05) expect(Math.abs(envDuJeu(h + 0.05).ombre.force - envDuJeu(h).ombre.force)).toBeLessThan(0.08);
+  });
+});
+
+describe('blocs du bord de l’écran', () => {
+  const zone = { x0: 0, y0: 0, x1: 35, y1: 70 };
+  it('un sol qui ne manque qu’à côté de l’écran ne retient pas le bloc à cheval sur le bord', () => {
+    const bloc = { x0: 30, y0: 20, x1: 41, y1: 31 };
+    expect(trousSous([{ x0: 35, y0: 0, x1: 99, y1: 64 }], bloc, zone)).toBe(false);
+    expect(trousSous([{ x0: 32, y0: 0, x1: 99, y1: 64 }], bloc, zone)).toBe(true);
+    expect(trousSous([{ x0: 0, y0: 0, x1: 20, y1: 70 }], bloc, zone)).toBe(false);
+    expect(trousSous([], bloc, zone)).toBe(false);
+  });
+  it('le sol demandé en premier couvre ces blocs en entier', () => {
+    expect(autourDesBlocs({ x0: 3, y0: -2, x1: 35, y1: 70 }, 11)).toEqual({ x0: 0, y0: -11, x1: 44, y1: 77 });
   });
 });

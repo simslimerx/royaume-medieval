@@ -15,7 +15,7 @@ import { PALETTE, lireCouleur, melanger } from '../../rendu/palette';
 import { PALEUR_APRES, PALEUR_AVANT, VOILE_NUIT, vacillement } from '../../rendu/pipeline';
 import type { Affichage, Camera, EtatJeu, Marque, Moteur } from '../contrat';
 import { type Fiche, type Livraison, type OmbreFaite, type Partie, type Variante, cleImage } from './atelier';
-import { BLOC, type Bloc, Cadence, Jeu, Reserve, type Soleil, UTILE, retardSoleil, unir } from './blocs';
+import { BLOC, type Bloc, Cadence, Jeu, Reserve, type Soleil, UTILE, autourDesBlocs, retardSoleil, trousSous, unir } from './blocs';
 import { CacheBorne } from './cache';
 import { PALIERS_CARTE, TUILE, choisirPalier, ecranVersMonde, grilleDe, mondeVersEcran, seTouchent, seuilsVueLointaine, zoneVisible } from './camera';
 import { Chantier, PRIORITE } from './chantier';
@@ -469,7 +469,7 @@ export class MoteurGl implements MoteurJeu {
     const m = this.monde;
     if (m && (m.bouge || !m.voilePret || m.saisons.presse || (m.saisons.part > 0 && !m.voisinePrete) || (m.cible === 'loin' && !m.loinPret))) return false;
     // Le jeu de blocs complet n'a pas encore remplacé l'ancien : ce qu'on voit n'est pas fini.
-    if (m && m.cible !== 'loin' && this.ancien) return false;
+    if (m && m.cible !== 'loin' && (this.ancien || (this.jeu && !this.complet(this.jeu, this.zone)))) return false;
     return !this.manque && !this.remuant && !this.toitAttend && !(m ? this.aFinirIci : this.aFinir) && !this.etiquettesBougent && this.net && !(m ? this.chantier.attend(PRIORITE.nettete + 0.3) : this.chantier.enAttente) && (m ? this.chantier.attendues : this.chantier.livrees) === 0 && this.image > 0;
   }
 
@@ -1389,6 +1389,8 @@ export class MoteurGl implements MoteurJeu {
     const voisine = s.part ? m.voisine : null;
     // Ce qui se voit passe avant les environs.
     const vues = m.pavage.couvrir('sol', this.zone, niveau, m.etape, PRIORITE.visible + 0.2, cacher);
+    // Les blocs du bord dépassent de l'écran : leur sol passe avant tout préparatif.
+    if (this.jeu) m.pavage.couvrir('sol', autourDesBlocs(this.zone, this.jeu.cote), niveau, m.etape, PRIORITE.nettete + 0.31, cacher);
     if (vues.inexactes) this.manque = true;
     // Jamais de damier : tout l'écran garde la même finesse, et change de finesse d'un seul geste.
     const deja = m.sol.voulu === niveau ? m.sol.montre : 0;
@@ -1990,7 +1992,8 @@ export class MoteurGl implements MoteurJeu {
         if (monde && !b?.peint) {
           // Pas de bloc sans son sol, ni à cheval sur le bord de la scène.
           const e = j.emprise({ i, j: k });
-          if (!dansBoite(e, s.zone) || s.trous.some((q) => seTouchent(q, e))) continue;
+          // Un trou hors de l'écran, lui, peut attendre : sa tuile, en arrivant, fera repeindre ce coin.
+          if (!dansBoite(e, s.zone) || trousSous(s.trous, e, zone)) continue;
         }
         const retard = b?.peint ? retardSoleil(b.soleil, soleil, j.px) : 0;
         const distance = Math.hypot(i - cx, k - cy) * 0.01;

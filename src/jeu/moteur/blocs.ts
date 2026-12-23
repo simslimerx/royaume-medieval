@@ -84,6 +84,18 @@ export class Jeu {
   }
 }
 
+const croise = (a: Boite, b: Boite): boolean => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+
+/**
+ * Le sol manque-t-il sous la partie VISIBLE de ce bloc ? S'il ne manque qu'à côté de l'écran, on peint sans attendre : un bloc
+ * retenu laisse voir l'herbe nue, et la maison qui le traverse paraît tranchée.
+ */
+export const trousSous = (trous: readonly Boite[], bloc: Boite, zone: Boite): boolean =>
+  trous.some((q) => croise(q, zone) && croise({ x0: Math.max(q.x0, zone.x0), y0: Math.max(q.y0, zone.y0), x1: Math.min(q.x1, zone.x1), y1: Math.min(q.y1, zone.y1) }, bloc));
+
+/** Tout ce que couvrent les blocs qui touchent cette zone. */
+export const autourDesBlocs = (z: Boite, cote: number): Boite => ({ x0: Math.floor(z.x0 / cote) * cote, y0: Math.floor(z.y0 / cote) * cote, x1: Math.ceil(z.x1 / cote) * cote, y1: Math.ceil(z.y1 / cote) * cote });
+
 /** Réserve de blocs : les textures sont réutilisées, jamais recréées pendant un geste. */
 export class Reserve {
   private readonly libres: Surface[] = [];
