@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import { MURS, SOLS, TOITS } from '../../src/donnees/materiaux';
+import { METIERS } from '../../src/donnees/metiers';
+import { PLANS } from '../../src/donnees/plans';
+import { RECETTES_MURS, RECETTES_OUVERTURES, RECETTES_SOLS, RECETTES_TOITS, type Recette } from '../../src/donnees/recettes';
+import { coutExterieur, coutMeuble, coutRecette, coutRessource, devisMaison, recetteExterieur, recetteMeuble } from '../../src/economie';
+import { exterieurs, meubles, niveauRequis } from './outils';
+
+/** Prix exprimé en jours de salaire d'un paysan. */
+const enJours = (total: number): number => total / METIERS.paysan.salaire;
+const maison = (id: string): number => devisMaison(PLANS.find((p) => p.id === id)!.maison).total;
+
+describe('équilibre des meubles', () => {
+  it('dans une famille, le coût monte strictement avec le niveau', () => {
+    for (const a of meubles) for (const b of meubles) {
+      if (a.famille === b.famille && a.niveau < b.niveau) expect(coutMeuble(b.id).total, `${b.id} doit coûter plus que ${a.id}`).toBeGreaterThan(coutMeuble(a.id).total);
+    }
+  });
+
+  it('un meuble ne demande aucune ressource débloquée après son niveau', () => {
+    for (const m of meubles) expect(niveauRequis(recetteMeuble(m.id).materiaux), m.id).toBeLessThanOrEqual(m.niveau);
+  });
+
+  it('un paysan s’offre une paillasse en quelques jours, un lit en bois en plusieurs semaines', () => {
+    expect(enJours(coutMeuble('paillasse').total)).toBeGreaterThanOrEqual(2);
+    expect(enJours(coutMeuble('paillasse').total)).toBeLessThanOrEqual(7);
+    expect(enJours(coutMeuble('lit_bois').total)).toBeGreaterThanOrEqual(14);
+    expect(enJours(coutMeuble('lit_bois').total)).toBeLessThanOrEqual(60);
+  });
+
+  it('à un même niveau, l’écart du moins cher au plus cher reste raisonnable', () => {
+    for (const niveau of new Set(meubles.map((m) => m.niveau))) {
+      const c = meubles.filter((m) => m.niveau === niveau).map((m) => coutMeuble(m.id).total);
+      expect(Math.max(...c) / Math.min(...c), `niveau ${niveau}`).toBeLessThan(15);
+    }
+  });
+});
+
+describe('équilibre de l’extérieur', () => {
+  it('un objet ne demande aucune ressource débloquée après son niveau', () => {
+    for (const e of exterieurs) expect(niveauRequis(recetteExterieur(e.id).materiaux), e.id).toBeLessThanOrEqual(e.niveau);
+  });
+
+  it('à un même niveau, l’écart entre objets posés, ou entre objets tracés, reste sous 100', () => {
+    for (const niveau of new Set(exterieurs.map((e) => e.niveau))) for (const par of ['objet', 'metre']) {
+      const c = exterieurs.filter((e) => e.niveau === niveau && recetteExterieur(e.id).par === par).map((e) => coutExterieur(e.id).total);
+      if (c.length) expect(Math.max(...c) / Math.min(...c), `niveau ${niveau}, par ${par}`).toBeLessThan(100);
+    }
+  });
+});
+
+describe('équilibre des maisons', () => {
+  const croit = (fiches: Readonly<Record<string, { id: string; niveau: number }>>, recettes: Readonly<Record<string, Recette>>): void => {
+    for (const a of Object.values(fiches)) {
+      expect(niveauRequis(recettes[a.id]!.materiaux), a.id).toBeLessThanOrEqual(a.niveau);
+      for (const b of Object.values(fiches)) if (a.niveau < b.niveau) expect(coutRecette(recettes[b.id]!).total, `${b.id} / ${a.id}`).toBeGreaterThan(coutRecette(recettes[a.id]!).total);
+    }
+  };
+
+  it('murs, sols et toits coûtent plus cher en montant de niveau, avec des ressources déjà débloquées', () => {
+    croit(MURS, Object.fromEntries(Object.entries(RECETTES_MURS).map(([id, r]) => [id, r.exterieur])));
+    croit(MURS, Object.fromEntries(Object.entries(RECETTES_MURS).map(([id, r]) => [id, r.cloison])));
+    croit(SOLS, RECETTES_SOLS);
+    croit(TOITS, RECETTES_TOITS);
+    for (const [id, r] of Object.entries(RECETTES_MURS)) expect(coutRecette(r.cloison).total, id).toBeLessThan(coutRecette(r.exterieur).total);
+    // Une porte se fait dès le départ ; la fenêtre, elle, demande du verre (voir les questions au créateur).
+    expect(niveauRequis(RECETTES_OUVERTURES.porte.materiaux)).toBe(1);
+  });
+
+  it('une chaumière vaut quelques semaines à quelques mois de salaire de paysan', () => {
+    expect(enJours(maison('chaumiere_simple'))).toBeGreaterThanOrEqual(21);
+    expect(enJours(maison('chaumiere_simple'))).toBeLessThanOrEqual(120);
+  });
+
+  it('la chaumière double coûte plus que la simple, la maison d’artisan plusieurs fois plus', () => {
+    expect(maison('chaumiere_double')).toBeGreaterThan(maison('chaumiere_simple'));
+    expect(maison('maison_artisan') / maison('chaumiere_simple')).toBeGreaterThanOrEqual(3);
+    expect(maison('maison_artisan') / maison('chaumiere_simple')).toBeLessThanOrEqual(15);
+  });
+
+  it('une famille de paysans mange avec une partie d’un salaire', () => {
+    expect(2 * coutRessource('pain') + coutRessource('legumes')).toBeLessThan(METIERS.paysan.salaire);
+  });
+});
