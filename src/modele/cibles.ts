@@ -6,7 +6,7 @@ import { contoursMonde, maisonDe, poseMonde, tailleMeuble } from './etat';
 import { aire, boite, contient, cote, distance, distancePolygone, fois, milieu, plus, projeter, rectangle, versMonde } from './geometrie';
 import { centreMaison } from './maisons';
 import { type PlanMaison, contoursExterieurs, placerOuvertures, segmentsMur } from './plan';
-import { rayonPied, rayonTotal, segmentsTrace } from './regles';
+import { empriseObjet, estGrand, rayonPied, rayonTotal, segmentsTrace } from './regles';
 
 /** Trouver ce qu'on touche, et de quoi dessiner la sélection. */
 
@@ -35,6 +35,9 @@ export interface OptionsRecherche {
 
 /** Portée maximale d'un coin ou d'un mur (m) : au-delà, on ne pourrait plus toucher le milieu d'une pièce. */
 export const TOLERANCE_MUR_MAX = 0.4;
+
+/** Marge du doigt autour d'un grand objet du dehors (m) : elle ne doit pas mordre sur l'herbe voisine. */
+const MARGE_GRAND = 0.3;
 
 /** Tout ce qui se trouve sous un point du monde, du plus précis au plus large. */
 export function quoiSous(etat: EtatJeu, point: Vec, options: OptionsRecherche): Cible[] {
@@ -93,6 +96,13 @@ export function quoiSous(etat: EtatJeu, point: Vec, options: OptionsRecherche): 
   });
   if (!options.maisonId) {
     for (const e of etat.exterieurs) {
+      if (estGrand(e)) {
+        const bord = distancePolygone(empriseObjet(e)!, point);
+        if (bord > Math.min(tObjet, MARGE_GRAND)) continue;
+        // Après les petites choses posées dessus ou dedans ; sous un toit fermé, après la maison.
+        ajouter(sousToit ? 7 : 3.5, bord || distance(e, point) * 1e-3, { genre: 'exterieur', exterieurId: e.id });
+        continue;
+      }
       const d = distance(e, point);
       // Un toit fermé cache la couronne d'un arbre, mais pas son tronc à côté de la maison.
       if (d <= Math.max(rayonPied(e), 0.3) + tObjet && !sousToit) ajouter(3, d, { genre: 'exterieur', exterieurId: e.id });
@@ -138,6 +148,7 @@ export function contourCible(etat: EtatJeu, cible: Cible): { points: Vec[]; ferm
   }
   if (cible.genre === 'exterieur') {
     const e = etat.exterieurs.find((x) => x.id === cible.exterieurId);
+    if (e && estGrand(e)) return ferme(empriseObjet(e)!);
     return e ? ferme(polygoneRegulier(e.x, e.y, rayonTotal(e), 28)) : null;
   }
   if (cible.genre === 'trace') {

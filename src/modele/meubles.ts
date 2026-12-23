@@ -2,6 +2,8 @@ import { MEUBLES } from '../donnees/meubles';
 import type { Cible, EtatJeu, MeublePose } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { type EtatModele, numeros, pieceSous, poseMonde, rattacherA, tailleMeuble } from './etat';
+import { aimanterMeuble } from './aimants';
+import { NE_TOURNE_PAS, PORTEE_MURALE, estMeubleMural } from './muraux';
 import { estPoint, normaliserAngle, rectangle } from './geometrie';
 import { calerMeuble } from './regles';
 import { IMMOBILE, INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec, surPlace } from './resultat';
@@ -20,6 +22,11 @@ const zoneDe = (p: Vec, angle: number, t: { l: number; h: number }): Vec[] => re
 function installer(etat: EtatJeu, m: MeublePose, point: Vec, angle: number): MeublePose | { raison: string; zone?: Vec[] } {
   if (!estPoint(point) || !Number.isFinite(angle)) return { raison: POSITION_ILLISIBLE };
   const t = tailleMeuble(m);
+  if (estMeubleMural(m)) {
+    const a = aimanterMeuble(etat, m, point, angle, { aimant: true, distance: PORTEE_MURALE, contreMur: true });
+    if (!a.aimants.length) return { raison: 'Ce meuble s’accroche à un mur : approche-le d’un mur.', zone: zoneDe(point, angle, t) };
+    ({ point, angle } = a);
+  }
   const c = calerMeuble(etat, point, angle, t.l, t.h);
   if (!c) return { raison: 'Ce meuble ne tient pas ici : il traverserait un mur.', zone: zoneDe(point, angle, t) };
   // Le centre peut toucher l'axe d'un mur au millionième près : on demande la pièce sous le point visé d'abord.
@@ -92,7 +99,10 @@ export function deplacerMeuble(etat: EtatJeu, meubleId: string, point: Vec, angl
 /** Donne à un meuble un angle (monde). Contre un mur, il s'écarte juste ce qu'il faut. */
 export function tournerMeuble(etat: EtatJeu, meubleId: string, angle: number): ResultatDetaille {
   const m = trouver(etat, meubleId);
-  return m ? reinstaller(etat, m, m, poseMonde(etat, m), angle) : echec(INTROUVABLE.meuble);
+  if (!m) return echec(INTROUVABLE.meuble);
+  const pose = poseMonde(etat, m);
+  if (estMeubleMural(m) && Math.abs(normaliserAngle(angle - pose.angle)) > IMMOBILE) return surPlace(etat, cible(m.id), { raison: NE_TOURNE_PAS });
+  return reinstaller(etat, m, m, pose, angle);
 }
 
 /** Change le modèle visuel ; pour un tapis, aussi la taille et la couleur. */
@@ -102,7 +112,8 @@ export function changerMeuble(etat: EtatJeu, meubleId: string, choix: ApparenceM
   const erreur = erreurApparence(m.type, choix);
   if (erreur) return echec(erreur);
   const nouveau = { ...m, ...propre(choix) };
-  if (choix.l === undefined && choix.h === undefined) return { ok: true, etat: remplacer(etat, nouveau), cible: cible(m.id) };
+  const accroche = estMeubleMural(nouveau) && !estMeubleMural(m);
+  if (choix.l === undefined && choix.h === undefined && !accroche) return { ok: true, etat: remplacer(etat, nouveau), cible: cible(m.id) };
   const pose = poseMonde(etat, m);
   return reinstaller(etat, m, nouveau, pose, pose.angle);
 }
@@ -130,6 +141,8 @@ export function dupliquerMeuble(etat: EtatJeu, meubleId: string, decalage?: Vec)
       // Au premier tour, on veut une vraie place à côté, pas une copie repoussée sur l'original.
       const p = poseMonde(etat, r);
       if (strict && Math.hypot(p.x - point.x, p.y - point.y) > 0.05) continue;
+      // Raccroché au même endroit du mur que l'original : ce n'est pas une place.
+      if (estMeubleMural(m) && Math.hypot(p.x - pose.x, p.y - pose.y) < t.l * 0.9) continue;
       const suivant: EtatModele = { ...etat, meubles: [...etat.meubles, r], compteur: n.compteur };
       return { ok: true, etat: suivant, cible: cible(id) };
     }

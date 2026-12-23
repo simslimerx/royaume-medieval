@@ -19,7 +19,7 @@ import { herbe } from '../../rendu/textures';
 import { placer } from '../../rendu/volume';
 import { TUILE, grilleDe, palierEntier } from './camera';
 import { type Maillage, type Tampon, enregistrerOmbre, enregistrerPastilles } from './enregistreur';
-import { MARGE_SOL, type Sujet, clePlan, groupeOmbre, suffixeLumiere } from './sujets';
+import { MARGE_SOL, type Sujet, angleDe, clePlan, groupeOmbre, suffixeLumiere } from './sujets';
 
 /**
  * L'atelier fabrique les images et les mesures d'un sujet. Il tourne dans un ouvrier (Web Worker), donc
@@ -76,6 +76,8 @@ export interface Pastille {
 }
 
 export interface Fiche {
+  /** Angle auquel tout a été peint. Il voyage avec les images : le deviner à l'arrivée les ferait tourner deux fois. */
+  angle: number;
   parties: Partie[];
   ombres: OmbreFaite[];
   /** Lumières toit ouvert (ou sans toit), autour de l'origine du sujet. */
@@ -479,5 +481,5 @@ export function fabriquer(d: Demande): Livraison {
     }
   }
   const { lumieres, lumieresFermees, pastilles } = contenu;
-  return { cle: d.cle, fiche: { parties, ombres, lumieres, lumieresFermees, pastilles }, images, ms: performance.now() - debut };
+  return { cle: d.cle, fiche: { angle: angleDe(d.sujet), parties, ombres, lumieres, lumieresFermees, pastilles }, images, ms: performance.now() - debut };
 }

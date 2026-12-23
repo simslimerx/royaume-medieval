@@ -30,6 +30,9 @@ figcaption b { font: 700 15px/1.2 var(--serif); overflow-wrap: break-word; hyphe
 .terrains figcaption b { font-size: 17px; }
 
 .carte { margin-top: 12px; padding: 10px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); min-width: 0; }
+/* Loin de l'écran, le navigateur ne met plus la carte en page ; sa hauteur est réservée par `page.ts`. */
+.carte.de-cote { content-visibility: auto; }
+.capture .carte.de-cote { content-visibility: visible; }
 .carte h3 { padding-bottom: 8px; font-size: 17px; }
 .carte h3 small { margin-left: 6px; font: 13px system-ui, sans-serif; color: var(--encre-douce); }
 .cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; padding-top: 12px; }

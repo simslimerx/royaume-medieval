@@ -2,9 +2,11 @@ import { type DefExterieur, ficheExterieur } from '../donnees/exterieur';
 import type { Cible, EtatJeu, ExterieurPose, TracePose } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { type EtatModele, numeros } from './etat';
-import { boite, estPoint, normaliserAngle, plus } from './geometrie';
+import { aimanterExterieur } from './aimants';
+import { boite, distance, estPoint, normaliserAngle, plus, tourner } from './geometrie';
+import { NE_TOURNE_PAS, PORTEE_MURALE } from './muraux';
 import { type OptionsGeste } from './pieces';
-import { borner, calerExterieur, calerPied, fauteEmprise, fauteExterieur, fauteTrace, rayonTotal } from './regles';
+import { borner, calerExterieur, calerPied, dansTerrain, empriseObjet, estGrand, estMural, fauteEmprise, fauteExterieur, fauteTrace, placeFranche, rayonTotal, tailleObjet } from './regles';
 import { type Faute, IMMOBILE, INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec, glisser, refuser, surPlace } from './resultat';
 import { PAS_DE_TEXTE, type TraceEcrite, champTexte, texteRefuse } from './texte';
 import { LONGUEUR_TRACE_MIN, lisserTrace, longueurTrace } from './trace';
@@ -25,9 +27,18 @@ function erreurType(type: string, mode: DefExterieur['mode'], modele?: number): 
 const cibleObjet = (exterieurId: string): Cible => ({ genre: 'exterieur', exterieurId });
 const objetDe = (etat: EtatJeu, id: string): ExterieurPose | undefined => etat.exterieurs.find((e) => e.id === id);
 
+const SANS_MUR = 'Cet objet s’accroche à un mur : approche-le de la façade d’une maison.';
+
+/** Un objet mural collé à la façade à sa portée ; null s'il n'y en a pas. */
+function accrocher(etat: EtatJeu, e: ExterieurPose): ExterieurPose | null {
+  const a = aimanterExterieur(etat, e, e, e.angle, { aimant: true, distance: PORTEE_MURALE });
+  return a.aimants.length && dansTerrain(etat.terrain, a.point) ? { ...e, ...a.point, angle: a.angle } : null;
+}
+
 /** L'objet à la place valable la plus proche de celle qu'il demande. */
 function caler(etat: EtatJeu, e: ExterieurPose, rentrer = true): ExterieurPose | Faute {
   if (!estPoint(e) || !Number.isFinite(e.angle)) return { raison: POSITION_ILLISIBLE };
+  if (estMural(e.type)) return accrocher(etat, e) ?? { raison: SANS_MUR, zone: [{ x: e.x, y: e.y }] };
   const p = calerExterieur(etat, e, rentrer);
   return p ? { ...e, ...p } : (fauteExterieur(etat, e) ?? { raison: 'Il n’y a pas de place ici.' });
 }
@@ -69,14 +80,16 @@ function modifier(etat: EtatJeu, id: string, faire: (e: ExterieurPose) => Exteri
       cible: cibleObjet(id),
       ...(faute && { bloque: true, avis: faute.raison, zone: faute.zone }),
     };
-  const e = caler(etat, voulu, rentrer);
+  // Changer de modèle ne redemande pas de mur à une enseigne dont la maison est partie.
+  const immobile = estMural(avant.type) && memePlace({ ...voulu, modele: avant.modele, echelle: avant.echelle }, avant);
+  const e = immobile ? voulu : caler(etat, voulu, rentrer);
   if (!('raison' in e)) return finir(e);
   // Déjà mal placé (ancienne partie, maison bâtie contre lui) : on le laisse bouger, pour pouvoir l'en sortir.
   if (fauteEmprise(etat, avant)) {
     const pied = calerPied(etat, voulu);
     if (pied) return finir({ ...voulu, ...pied });
   }
-  const proche = approcher?.(avant, (x) => !fauteExterieur(etat, x));
+  const proche = estMural(avant.type) ? undefined : approcher?.(avant, (x) => !fauteExterieur(etat, x));
   return finir(proche && !fauteExterieur(etat, proche) ? proche : avant, e);
 }
 
@@ -96,6 +109,7 @@ export function tournerExterieur(etat: EtatJeu, id: string, angle: number): Resu
   if (!avant) return echec(INTROUVABLE.exterieur);
   if (!Number.isFinite(angle)) return echec(POSITION_ILLISIBLE);
   const voulu = { ...avant, angle: normaliserAngle(angle) };
+  if (estMural(avant.type) && !memePlace(avant, voulu)) return surPlace(etat, cibleObjet(id), { raison: NE_TOURNE_PAS });
   const faute = memePlace(avant, voulu) || fauteEmprise(etat, avant) ? null : fauteEmprise(etat, voulu);
   return faute ? refuser(faute) : modifier(etat, id, () => voulu, undefined, false);
 }
@@ -107,16 +121,43 @@ export function changerExterieur(etat: EtatJeu, id: string, choix: { modele?: nu
   return modifier(etat, id, (x) => ({ ...x, ...(choix.modele !== undefined && { modele: choix.modele }), ...(choix.echelle !== undefined && { echelle: borneEchelle(choix.echelle) }) }));
 }
 
-/** Duplique un objet au décalage donné ; sans décalage, juste à côté. */
+/** Cherche une place pour une copie : bord à bord avec l'original, puis en anneaux de plus en plus larges, jusqu'au bout du terrain. */
+function placeCopie(etat: EtatJeu, e: ExterieurPose, poser: (d: Vec) => ExterieurPose): ExterieurPose | Faute {
+  const aucune: Faute = { raison: 'Pas de place libre pour la copie.', zone: empriseObjet(e) ?? undefined };
+  const { largeur, hauteur } = etat.terrain;
+  const portee = Math.hypot(largeur, hauteur);
+  const mural = estMural(e.type);
+  const t = estGrand(e) ? tailleObjet(e) : null;
+  const pas = mural ? 2 * rayonTotal(e) + 0.1 : rayonTotal(e) * 1.2 + 0.3;
+  const angle = t || mural ? e.angle : 0;
+  const [l, h] = t ? [t.l + 0.3, t.h + 0.3] : [pas, pas];
+  const essais = [[l, 0], [0, h], [-l, 0], [0, -h]].map(([x, y]) => tourner({ x: x!, y: y! }, angle));
+  for (let r = Math.min(l, h); r <= portee; r += 0.5) {
+    const n = Math.max(12, Math.ceil((2 * Math.PI * r) / 1));
+    for (let k = 0; k < n; k++) essais.push({ x: r * Math.cos(angle + (2 * Math.PI * k) / n), y: r * Math.sin(angle + (2 * Math.PI * k) / n) });
+  }
+  // Le jeu permis entre deux grands objets ne sert que s'il n'y a pas mieux.
+  for (const franche of [true, false]) {
+    for (const d of essais) {
+      const x = poser(d);
+      if (x.x < 0 || x.y < 0 || x.x > largeur || x.y > hauteur) continue;
+      if (mural) {
+        const m = accrocher(etat, x);
+        if (m && etat.exterieurs.every((y) => !estMural(y.type) || distance(y, m) > pas - 0.15)) return m;
+      } else if (franche ? placeFranche(etat, x) : !fauteExterieur(etat, x)) return x;
+    }
+  }
+  return aucune;
+}
+
+/** Duplique un objet au décalage donné ; sans décalage, à la place libre la plus proche. */
 export function dupliquerExterieur(etat: EtatJeu, id: string, decalage?: Vec): ResultatDetaille {
   const e = objetDe(etat, id);
   if (!e) return echec(INTROUVABLE.exterieur);
-  const pas = rayonTotal(e) * 1.2 + 0.3;
   const n = numeros(etat);
   const nouvel = n.id('objet');
   const poser = (d: Vec): ExterieurPose => ({ ...e, id: nouvel, graine: n.graine(nouvel), ...plus(e, d) });
-  const essais = (decalage ? [decalage] : [[pas, 0], [0, pas], [-pas, 0], [0, -pas]].map(([x, y]) => ({ x: x!, y: y! }))).map(poser);
-  const copie = essais.find((x) => !fauteExterieur(etat, x)) ?? caler(etat, essais[0]!);
+  const copie = decalage ? caler(etat, poser(decalage)) : placeCopie(etat, e, poser);
   if ('raison' in copie) return echec(copie.raison, copie.zone);
   const suivant: EtatModele = { ...etat, exterieurs: [...etat.exterieurs, copie], compteur: n.compteur };
   return { ok: true, etat: suivant, cible: cibleObjet(nouvel) };

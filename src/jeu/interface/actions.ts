@@ -9,6 +9,7 @@ import {
 import type { Cible } from '../contrat';
 import { QUART, changerModele, modelesDe, tournerDe } from './edition';
 import type { NomIcone } from './icones';
+import { estAccroche, estMural } from './outils/mural';
 import { estEnSerie } from './outils/poser';
 import type { Main } from './outils/types';
 import type { Session } from './session';
@@ -50,7 +51,7 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
       actions: [
         a('terminer', 'Terminer', 'valider', () => s.prendre(null, true), { principal: true }),
         ...(estEnSerie(main) && nb > 1 ? [a('modeles', main.fixe ? 'Modèle choisi' : 'Modèle varié', 'modele', () => s.ouvrir(s.tiroir === 'modele' ? null : 'modele'), { actif: s.tiroir === 'modele' })] : []),
-        ...(main.genre === 'meuble' || main.genre === 'exterieur' ? [a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART))] : []),
+        ...((main.genre === 'meuble' || main.genre === 'exterieur') && !estMural(main) ? [a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART))] : []),
         ...(main.genre === 'ouverture' ? [arme('porte', 'Porte'), arme('fenetre', 'Fenêtre')] : []),
       ],
     };
@@ -79,7 +80,7 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
         titre: nomComplet(f.nom, f.modeles[m.modele]),
         actions: [
           a('modele', 'Modèle suivant', 'modele', () => changerModele(s, 1)),
-          a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART)),
+          ...(estAccroche(etat, c) ? [] : [a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART))]),
           ...(m.type === 'tapis' ? [tiroir('teinte', 'Couleur', 'teinte')] : []),
           a('dupliquer', 'Dupliquer', 'dupliquer', () => s.appliquer(dupliquerMeuble(etat, m.id))),
           a('supprimer', 'Supprimer', 'supprimer', () => s.appliquer(supprimerMeuble(etat, m.id)), { danger: true }),
@@ -95,7 +96,7 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
         actions: [
           ...plume(c),
           a('modele', 'Modèle suivant', 'modele', () => changerModele(s, 1)),
-          a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART)),
+          ...(estAccroche(etat, c) ? [] : [a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART))]),
           a('dupliquer', 'Dupliquer', 'dupliquer', () => s.appliquer(dupliquerExterieur(etat, e.id))),
           a('supprimer', 'Supprimer', 'supprimer', () => s.appliquer(supprimerExterieur(etat, e.id)), { danger: true }),
         ],
@@ -188,6 +189,7 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
 
 /** Consigne montrée tant qu'un objet est en main. */
 export function consigne(m: Main): string {
+  if (estEnSerie(m) && estMural(m)) return `${(m.genre === 'meuble' ? MEUBLES[m.type] : ficheExterieur(m.type))?.nom ?? 'Objet'} en main : touche un mur pour l’accrocher.`;
   switch (m.genre) {
     case 'meuble': return `${MEUBLES[m.type]?.nom ?? 'Meuble'} en main : touche la carte pour poser.`;
     case 'exterieur': {

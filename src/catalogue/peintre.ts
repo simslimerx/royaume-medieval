@@ -32,6 +32,8 @@ interface Dessin extends OptionsPose {
   peindre: Peindre;
   guet: Element;
   proche: boolean;
+  /** Trop loin pour garder son image. */
+  eloigne?: boolean;
   /** Ce qui est peint (moment et taille), vide si rien. */
   etat: string;
   /** Ce qu'un ouvrier est en train de peindre. */
@@ -42,14 +44,18 @@ interface Dessin extends OptionsPose {
 const BUDGET = 6;
 /** Sans défilement depuis ce temps (ms), la page est au repos : c'est là que l'on dessine. */
 const REPOS = 90;
+/** Le même délai quand la page dessine elle-même : plus long que la pause entre deux coups de doigt, car un dessin la fige un instant. */
+const REPOS_ICI = 280;
 /** Pendant un défilement, au plus un dessin par période (ms), et seulement pour combler une case vide à l'écran. */
-const SECOURS = 220;
+const SECOURS = 120;
 /** Distance à l'écran (px) où une case vide mérite d'être comblée sans attendre le repos. */
 const PRES = 500;
+/** Distance (px) au-delà de laquelle un dessin rend sa mémoire : une quinzaine d'écrans, pour revenir en arrière sans attendre. */
+const GARDE = 12000;
 
 /**
  * `avance` : pour les longues pages. Rien ne se dessine pendant le défilement, sauf une case restée vide ; au repos, les dessins
- * se préparent un à un jusqu'à cette distance de l'écran (px). Absent : seulement ce qui approche, sans attendre le repos.
+ * se préparent un à un jusqu'à cette distance de l'écran (px), et ceux qui s'en éloignent rendent leur mémoire. Absent : seulement ce qui approche, sans attendre le repos.
  * `atelier` (avec `avance`) : des ouvriers font les dessins qui ont une `demande` ; la page ne fait que poser leurs images.
  */
 export function creerPeintre(nuit: boolean, signaler: (message: string) => void, { avance, atelier }: { avance?: number; atelier?: Atelier<never> } = {}): Peintre {
@@ -62,6 +68,9 @@ export function creerPeintre(nuit: boolean, signaler: (message: string) => void,
   let prevu = false;
   let dernierDefilement = -Infinity;
   let dernierSecours = -Infinity;
+  /** Une distance finie : seuls les canevas proches sont examinés, les autres sont vidés au repos. */
+  const borne = avance !== undefined && Number.isFinite(avance);
+  const aVider = new Set<HTMLCanvasElement>();
   if (avance !== undefined) document.addEventListener('scroll', () => { dernierDefilement = performance.now(); }, { passive: true, capture: true });
 
   const recopier = (canevas: HTMLCanvasElement, cle: string): boolean => {
@@ -74,8 +83,8 @@ export function creerPeintre(nuit: boolean, signaler: (message: string) => void,
   };
 
   /** Moment et taille que doit avoir un dessin ; rien si le canevas n'a pas de place. */
-  const viser = (canevas: HTMLCanvasElement, d: Dessin): { l: number; haut: number; deNuit: boolean; etat: string } | undefined => {
-    const ratio = Math.min(2, window.devicePixelRatio || 1);
+  const viser = (canevas: HTMLCanvasElement, d: Dessin, ratioMax = 2): { l: number; haut: number; deNuit: boolean; etat: string } | undefined => {
+    const ratio = Math.min(ratioMax, window.devicePixelRatio || 1);
     const l = Math.round(canevas.clientWidth * ratio);
     const haut = Math.round(canevas.clientHeight * ratio);
     const deNuit = d.toujours ? d.toujours === 'nuit' : nuit;
@@ -88,8 +97,8 @@ export function creerPeintre(nuit: boolean, signaler: (message: string) => void,
     canevas.height = v.haut;
   };
 
-  const peindre = (canevas: HTMLCanvasElement, d: Dessin): void => {
-    const v = viser(canevas, d);
+  const peindre = (canevas: HTMLCanvasElement, d: Dessin, ratioMax?: number): void => {
+    const v = viser(canevas, d, ratioMax);
     if (!v || v.etat === d.etat) return;
     const { deNuit } = v;
     tailler(canevas, d, v);
@@ -113,9 +122,25 @@ export function creerPeintre(nuit: boolean, signaler: (message: string) => void,
   };
 
   /** Pixels entre un canevas et l'écran ; 0 s'il est visible. */
-  const eloignement = (canevas: HTMLCanvasElement): number => {
-    const r = canevas.getBoundingClientRect();
-    return Math.max(0, r.top - innerHeight, -r.bottom) + Math.max(0, r.left - innerWidth, -r.right) / 4;
+  const eloignement = (canevas: HTMLCanvasElement, guet: Element = canevas): number => {
+    const distance = (e: Element): number => {
+      const r = e.getBoundingClientRect();
+      return Math.max(0, r.top - innerHeight, -r.bottom) + Math.max(0, r.left - innerWidth, -r.right) / 4;
+    };
+    // De loin, l'élément guetté suffit : mesurer le canevas obligerait le navigateur à mettre en page une carte qu'il a mise de côté.
+    const large = guet === canevas ? 0 : distance(guet);
+    return large > PRES ? large : distance(canevas);
+  };
+  /** Rend la mémoire des dessins éloignés ; ils seront refaits à leur retour. Leur place vient de la feuille de style : rien ne bouge. */
+  const vider = (): void => {
+    for (const canevas of aVider) {
+      const d = dessins.get(canevas);
+      if (!d?.eloigne || !d.etat) continue;
+      canevas.width = canevas.height = 1;
+      montre.delete(canevas);
+      d.etat = '';
+    }
+    aVider.clear();
   };
 
   /** Donne aux ouvriers les dessins les plus proches de l'écran ; ce qui existe déjà est simplement recopié. */
@@ -168,11 +193,17 @@ export function creerPeintre(nuit: boolean, signaler: (message: string) => void,
     prevu = false;
     const debut = performance.now();
     const aPeindre: { canevas: HTMLCanvasElement; d: Dessin; loin: number }[] = [];
+    const enMouvement = debut - dernierDefilement < REPOS;
+    if (aVider.size && !enMouvement) vider();
     for (const canevas of attente) {
       const d = dessins.get(canevas);
+      if (borne && !d?.proche) {
+        attente.delete(canevas);
+        continue;
+      }
       if (d && avance !== undefined) {
         // Une vue rangée de côté garde ses dessins en attente : le guetteur relance le travail à son retour.
-        const loin = canevas.isConnected && canevas.clientWidth ? eloignement(canevas) : Infinity;
+        const loin = canevas.isConnected && (d.guet !== canevas || canevas.clientWidth) ? eloignement(canevas, d.guet) : Infinity;
         if (!d.enCours && loin <= avance && loin < Infinity) aPeindre.push({ canevas, d, loin });
         continue;
       }
@@ -181,7 +212,7 @@ export function creerPeintre(nuit: boolean, signaler: (message: string) => void,
       else aPeindre.push({ canevas, d, loin: eloignement(canevas) });
     }
     aPeindre.sort((a, b) => a.loin - b.loin);
-    if (!aPeindre.length) return;
+    if (!aPeindre.length) return aVider.size ? planifier(REPOS) : undefined;
     if (atelier && atelier.etat !== 'absent') {
       const confies = aPeindre.filter((x) => x.d.demande);
       if (confies.length && debut - dernierDefilement >= REPOS) return confier(confies);
@@ -192,11 +223,13 @@ export function creerPeintre(nuit: boolean, signaler: (message: string) => void,
         return planifier(REPOS / 2);
       }
     }
-    if (avance !== undefined && debut - dernierDefilement < REPOS) {
+    if (avance !== undefined && debut - dernierDefilement < REPOS_ICI) {
       const vide = aPeindre.find((x) => x.loin === 0 && !x.d.etat);
       if (!vide || debut - dernierSecours < SECOURS) return planifier(REPOS / 2);
+      // Vite fait, à demi-finesse : il reste en attente, et sera affiné au repos.
       dernierSecours = debut;
-      aPeindre.splice(0, aPeindre.length, vide);
+      peindre(vide.canevas, vide.d, 1);
+      return planifier(REPOS / 2);
     }
     // Le tri ne compte pas dans le budget : sur une page très longue, il l'épuiserait à lui seul et rien ne serait jamais peint.
     const depart = performance.now();
@@ -218,7 +251,7 @@ export function creerPeintre(nuit: boolean, signaler: (message: string) => void,
   };
   /** `delai` : attendre un peu (ms) au lieu de la prochaine image. */
   const planifier = (delai = 0): void => {
-    if (prevu || !attente.size) return;
+    if (prevu || (!attente.size && !aVider.size)) return;
     prevu = true;
     if (delai) setTimeout(suite, delai);
     else requestAnimationFrame(suite);
@@ -239,8 +272,18 @@ export function creerPeintre(nuit: boolean, signaler: (message: string) => void,
       }
       planifier();
     },
-    { rootMargin: '500px 0px' },
+    { rootMargin: `${borne ? avance : 500}px 0px` },
   );
+  const gardien = borne ? new IntersectionObserver((vus) => {
+    const etats = new Map(vus.map((v) => [v.target, v.isIntersecting]));
+    for (const [canevas, d] of dessins) {
+      const garde = etats.get(d.guet);
+      if (garde === undefined) continue;
+      d.eloigne = !garde;
+      if (!garde && d.etat) aVider.add(canevas);
+    }
+    planifier();
+  }, { rootMargin: `${GARDE}px 0px` }) : undefined;
   window.addEventListener('resize', toutRevoir);
   if (atelier) atelier.auChangement = () => planifier();
 
@@ -249,6 +292,7 @@ export function creerPeintre(nuit: boolean, signaler: (message: string) => void,
       const guet = o.guet ?? canevas;
       dessins.set(canevas, { ...o, peindre: f, guet, proche: dessins.get(canevas)?.proche ?? false, etat: '' });
       guetteur.observe(guet);
+      gardien?.observe(guet);
       attente.add(canevas);
       planifier();
     },
@@ -256,6 +300,7 @@ export function creerPeintre(nuit: boolean, signaler: (message: string) => void,
       for (const [canevas, d] of dessins) {
         if (!racine.contains(canevas)) continue;
         guetteur.unobserve(d.guet);
+        gardien?.unobserve(d.guet);
         dessins.delete(canevas);
       }
     },

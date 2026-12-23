@@ -18,6 +18,9 @@ export type Sujet =
   | { genre: 'cheminee'; angle: number; graine: number }
   | { genre: 'fumee'; angle: number; graine: number };
 
+/** Angle auquel un sujet est peint : ses images le portent déjà. */
+export const angleDe = (s: Sujet): number => ('angle' in s ? s.angle : s.genre === 'maison' ? s.plan.angle : 0);
+
 export interface Pose {
   /** Identifiant stable dans l'état : c'est lui qui relie l'ancienne image à la nouvelle. */
   id: string;

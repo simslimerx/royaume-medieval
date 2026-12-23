@@ -20,7 +20,7 @@ import { type Etiquette, type ModeEtiquettes, DESSOUS, HAUTEUR_PIED, LARGEUR_PIE
 import { ligne, marquer, peindreTexte, placeTexte } from './guides';
 import { FLAMMES_MAX, type LumierePosee, ecrireLumiere, porteeDe, versRvb } from './lumieres-gl';
 import { type Repartition, contient, enveloppe, repartir, versMonde } from './placement';
-import { CRANS_HEURE, type Pose, type Sujet, poseExterieur, poseMaison, poseMeuble, poseSol, poseTrace, posesCheminee, zoneModifiee } from './sujets';
+import { CRANS_HEURE, type Pose, type Sujet, angleDe, poseExterieur, poseMaison, poseMeuble, poseSol, poseTrace, posesCheminee, zoneModifiee } from './sujets';
 
 export interface OptionsMoteur {
   /** Plafond de mémoire des images en cache, en Mo. Par défaut 96, ou 64 sur un appareil modeste. */
@@ -226,7 +226,7 @@ export class MoteurGl implements MoteurJeu {
 
   private readonly suivis = new Map<string, Suivi>();
   /** Fiches demandées : pour quel objet, et dans quel ordre. */
-  private readonly demandees = new Map<string, { id: string; serie: number; angle: number; sansAngle: string; brouillon: boolean; debut: number; sujet: Sujet }>();
+  private readonly demandees = new Map<string, { id: string; serie: number; sansAngle: string; brouillon: boolean; debut: number; sujet: Sujet }>();
   private readonly toits = new Map<string, { t: number; attente: number }>();
   private readonly pieces = new WeakMap<PlanMaison, Vec[][]>();
 
@@ -277,6 +277,8 @@ export class MoteurGl implements MoteurJeu {
   private lot: { jeu: Jeu; reste: { j: Jeu; bloc: Bloc }[]; faits: { bloc: Bloc; neuf: Bloc }[]; images: number } | null = null;
   /** Le contenu vient de changer (geste, toit) : tout ce qu'on en voit doit changer dans la même image. */
   private contenuChange = false;
+  /** Dernières images reçues : ce qu'elles changent se peint à plein débit, même sans geste (au chargement). */
+  private arriveeA = -Infinity;
   /** Un toit attend que l'intérieur soit peint. */
   private toitAttend = false;
   /** Il manquait un morceau de terrain à l'écran dans la scène précédente ; et dans celle qu'on monte. */
@@ -407,7 +409,7 @@ export class MoteurGl implements MoteurJeu {
   }
 
   pret(): boolean {
-    return !this.manque && !this.remuant && !this.toitAttend && (!this.aFinir || this.repos) && !this.etiquettesBougent && this.net && this.chantier.enAttente === 0 && this.chantier.arrivees.length === 0 && this.image > 0;
+    return !this.manque && !this.remuant && !this.toitAttend && !this.aFinir && !this.etiquettesBougent && this.net && this.chantier.enAttente === 0 && this.chantier.livrees === 0 && this.image > 0;
   }
 
   diagnostic(): Diagnostic {
@@ -516,8 +518,8 @@ export class MoteurGl implements MoteurJeu {
     this.avant = { etat, cx: c.cx, cy: c.cy, e: c.echelle, affichage: { ...a } };
     if (!pareil || this.retaille || this.fondu) this.activite = t;
     // Ce qu'un geste a laissé à faire se termine à plein débit : images attendues, blocs à peindre, retour à la pleine densité.
-    const reste = this.etiquettesBougent || this.remuant || this.aRefaire || !!this.lot || this.chantier.arrivees.length > 0 || !this.net || !!this.prochain;
-    this.repos = !reste && t - this.activite >= REPOS_APRES && !(this.aFinir && t - this.activite < 3000);
+    const reste = this.etiquettesBougent || this.remuant || this.aRefaire || !!this.lot || this.chantier.livrees > 0 || !this.net || !!this.prochain;
+    this.repos = !reste && t - this.activite >= REPOS_APRES && !(this.aFinir && t - Math.max(this.activite, this.arriveeA) < 3000);
     // Un toit attend ses meubles et rien d'autre ne bouge : sans carte graphique, chaque image volerait du temps aux ouvriers.
     if (this.toitAttend && !this.fondu && t - this.activite >= CALME) return t - this.dessineA >= CADENCE_ATTENTE;
     if (!this.repos) return true;
@@ -612,14 +614,17 @@ export class MoteurGl implements MoteurJeu {
   // ---------------------------------------------------------------- Images et fiches
 
   private recevoir(t: number): boolean {
-    const { arrivees } = this.chantier;
     let octets = 0;
     let n = 0;
-    while (n < arrivees.length && octets < BUDGET_ENVOI) octets += this.ranger(arrivees[n++]!, t);
-    if (n) arrivees.splice(0, n);
+    for (let l; octets < BUDGET_ENVOI && (l = this.chantier.prendre()); n++) octets += this.ranger(l, t);
+    if (n) this.arriveeA = t;
     return n > 0;
   }
 
+  /**
+   * Range une livraison. La demande peut avoir été oubliée entre-temps (trop vieille, carte graphique perdue) : la
+   * livraison se suffit alors à elle-même, et `suivre` l'adoptera s'il la veut toujours.
+   */
   private ranger(l: Livraison, t: number): number {
     let octets = 0;
     const d = this.demandees.get(l.cle);
@@ -636,15 +641,15 @@ export class MoteurGl implements MoteurJeu {
       octets += i.l * i.h * 4;
     }
     if (!l.fiche || perime) return octets;
-    this.fiches.ecrire(l.cle, this.ficheGl(l.cle, l.fiche, d?.angle ?? 0), 1, this.image);
+    this.fiches.ecrire(l.cle, this.ficheGl(l.cle, l.fiche), 1, this.image);
     if (d && s && d.serie > s.serie) {
       if (d.brouillon) this.retard += (t - d.debut - this.retard) * 0.2;
-      this.adopter(s, l.cle, d.angle, d.sansAngle, d.serie, d.brouillon, d.sujet);
+      this.adopter(s, l.cle, d.sansAngle, d.serie, d.brouillon, d.sujet);
     }
     return octets;
   }
 
-  private ficheGl(cle: string, fiche: Fiche, angle: number): FicheGl {
+  private ficheGl(cle: string, fiche: Fiche): FicheGl {
     const { gl } = this;
     const vaoDe = (donnees: Float32Array): [WebGLVertexArrayObject, WebGLBuffer] => {
       const vao = gl.createVertexArray();
@@ -664,10 +669,10 @@ export class MoteurGl implements MoteurJeu {
       return { o, hauteur, vao, vbo, vaoPochoir, vboPochoir };
     });
     const b = fiche.parties.reduce<Boite>((q, p) => ({ x0: Math.min(q.x0, p.boite.x0), y0: Math.min(q.y0, p.boite.y0), x1: Math.max(q.x1, p.boite.x1), y1: Math.max(q.y1, p.boite.y1) }), { x0: 0, y0: 0, x1: 0, y1: 0 });
-    return { cle, fiche, angle, ombres, boite: b };
+    return { cle, fiche, angle: fiche.angle, ombres, boite: b };
   }
 
-  private adopter(s: Suivi, cle: string, angle: number, sansAngle: string, serie: number, brouillon: boolean, sujet: Sujet): void {
+  private adopter(s: Suivi, cle: string, sansAngle: string, serie: number, brouillon: boolean, sujet: Sujet): void {
     if (s.brouillon && s.courante !== cle) {
       const vieille = this.fiches.lire(s.courante, this.image);
       const garder = new Set(this.fiches.lire(cle, this.image)?.fiche.parties.flatMap((p) => Object.values(p.cles)) ?? []);
@@ -681,7 +686,7 @@ export class MoteurGl implements MoteurJeu {
     let retouche = brouillon && s.courante && s.sujet?.genre === 'maison' && sujet.genre === 'maison' ? zoneModifiee(s.sujet.plan, sujet.plan) : null;
     // Deux images arrivées coup sur coup : leurs retouches s'ajoutent.
     if (s.neuve) retouche = retouche && s.retouche ? unir(retouche, s.retouche) : null;
-    Object.assign(s, { courante: cle, angle, sansAngle, serie, brouillon, sujet, retouche, neuve: true, paliers: [] });
+    Object.assign(s, { courante: cle, angle: angleDe(sujet), sansAngle, serie, brouillon, sujet, retouche, neuve: true, paliers: [] });
   }
 
   /** Suit une chose de l'état : rend de quoi la dessiner, et commande ce qui manque. */
@@ -699,10 +704,9 @@ export class MoteurGl implements MoteurJeu {
     // Le doigt s'est arrêté : le brouillon devient l'image de base, la version fine suivra.
     else if (s.courante === pose.cle) s.brouillon = false;
     const { sujet } = pose;
-    const angle = 'angle' in sujet ? sujet.angle : sujet.genre === 'maison' ? sujet.plan.angle : 0;
     if (s.courante !== pose.cle) {
       const prete = this.fiches.lire(pose.cle, this.image);
-      if (prete && this.basesPretes(prete)) this.adopter(s, pose.cle, angle, pose.cleSansAngle, ++this.serie, false, sujet);
+      if (prete && this.basesPretes(prete)) this.adopter(s, pose.cle, pose.cleSansAngle, ++this.serie, false, sujet);
       // On ne fait que la tourner : l'image en place tourne avec elle, la vraie viendra au calme.
       else if (!(geste && s.courante && s.sansAngle === pose.cleSansAngle)) {
         if (!this.chantier.aRate(pose.cle)) this.manque = true;
@@ -717,7 +721,7 @@ export class MoteurGl implements MoteurJeu {
           const variantes = this.variantes;
           this.chantier.vouloir(pose.cle, geste ? PRIORITE.geste : priorite, () => {
             s.commande = performance.now();
-            this.demandees.set(pose.cle, { id: pose.id, serie: ++this.serie, angle, sansAngle: pose.cleSansAngle, brouillon, debut: performance.now(), sujet });
+            this.demandees.set(pose.cle, { id: pose.id, serie: ++this.serie, sansAngle: pose.cleSansAngle, brouillon, debut: performance.now(), sujet });
             const deja = sujet.genre === 'maison' && s.courante ? this.clesPresentes(s.courante) : [];
             return { type: 'fiche', cle: pose.cle, sujet, palier, variantes, deja, roles };
           });
@@ -1254,8 +1258,9 @@ export class MoteurGl implements MoteurJeu {
     };
     examiner(jeu, zone, 1);
     const visibles = file.length;
-    // La carte d'ensemble passe devant tant qu'elle n'existe pas, derrière ensuite.
-    examiner(this.ensemble, limite, this.ensemble.blocs.size ? 10 : 0);
+    // La carte d'ensemble passe devant tant qu'elle n'existe pas. Ensuite, derrière tout pendant un geste ; au calme, avant
+    // les ombres que l'heure fait avancer : sinon son tour ne vient jamais, et un recul montre un terrain sans ses maisons.
+    examiner(this.ensemble, limite, !this.ensemble.blocs.size ? 0 : this.remuant ? 10 : 1.5);
     if (this.prochain) examiner(this.prochain, zone, 0.4);
     this.ombresEnRetard = retards > 0;
     if (retards) this.ombresA = t;

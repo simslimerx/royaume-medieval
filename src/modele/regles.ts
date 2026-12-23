@@ -148,7 +148,8 @@ export function empriseObjet(e: Place): Vec[] | null {
   }
   return res;
 }
-const estGrand = (e: Place): boolean => {
+/** Objet du dehors d'au moins `GRAND_OBJET` mètres de long : il compte par son rectangle, pas par son pied. */
+export const estGrand = (e: Place): boolean => {
   const t = tailleObjet(e);
   return !!t && Math.max(t.l, t.h) >= GRAND_OBJET - EPS;
 };
@@ -234,6 +235,13 @@ export function fauteEmprise(etat: EtatJeu, e: ExterieurPose): Faute | null {
 const voisinsGrands = (etat: EtatJeu, e: ExterieurPose): Vec[][] => (estGrand(e) ? etat.exterieurs.filter((x) => x.id !== e.id && estGrand(x)).map((x) => empriseObjet(x)!) : []);
 
 export const fauteExterieur = (etat: EtatJeu, e: ExterieurPose): Faute | null => fauteEmprise(etat, e) ?? fautePied(etat, e);
+
+/** Place franche : rien ne gêne, l'objet entier est sur le terrain et ne touche aucun autre grand objet, sans profiter du jeu. */
+export function placeFranche(etat: EtatJeu, e: ExterieurPose): boolean {
+  const c = empriseObjet(e);
+  if (fauteExterieur(etat, e)) return false;
+  return !c || (c.every((p) => dansTerrain(etat.terrain, p)) && !voisinsGrands(etat, e).some((v) => penetration(v, c).profondeur > EPS));
+}
 
 /**
  * Position valable la plus proche pour un objet d'extérieur, ou null : son pied s'écarte des maisons, et l'objet entier

@@ -1,8 +1,7 @@
 import { ficheExterieur } from '../../../donnees/exterieur';
 import { MEUBLES } from '../../../donnees/meubles';
-import { ficheMobilier } from '../../../donnees/mobilier';
 import {
-  aimanterContours, aimanterMeuble, changerMur, changerSol, changerToit, contoursPlan, couperCoin, creerTraceObjet, memeCible, murSous, pieceSous, porteUnTexte, poserExterieur, poserMeuble, poserOuvertureAuPoint, poserPlan,
+  aimanterContours, aimanterMeuble, changerMur, changerSol, changerToit, contoursPlan, couperCoin, creerTraceObjet, empriseObjet, memeCible, murSous, pieceSous, porteUnTexte, poserExterieur, poserMeuble, poserOuvertureAuPoint, poserPlan,
   quoiSous, tailleMeuble,
 } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
@@ -10,6 +9,7 @@ import { polygoneRegulier } from '../../../rendu/formes';
 import type { EtatJeu } from '../../contrat';
 import type { Session } from '../session';
 import { deplacer } from './deplacer';
+import { estMural } from './mural';
 import { cadreMeuble } from './poignees';
 import { Suivi } from './suivi';
 import type { EnSerie, Essai, GesteOutil, Main } from './types';
@@ -17,14 +17,6 @@ import type { EnSerie, Essai, GesteOutil, Main } from './types';
 /** Tout ce qu'on pose avec un objet « en main » : d'un toucher, ou en glissant jusqu'à la bonne place. */
 
 const rayonMur = (s: Session): number => Math.min(1.2, Math.max(0.35, s.camera.metres(30)));
-
-/** Angle d'un objet qui s'adosse à un mur, dos contre lui, ou 0. */
-function angleAdosse(etat: EtatJeu, type: string, p: Vec): number {
-  const f = ficheMobilier(type);
-  if (!f || f.mode !== 'pose' || !f.contreMur) return 0;
-  const m = murSous(etat, p, 2);
-  return m && m.distance > 1e-3 ? Math.atan2(m.point.x - p.x, p.y - m.point.y) : 0;
-}
 
 /** L'objet reste en main, avec un autre modèle si le joueur n'en a pas choisi un. Une pancarte, elle, attend son texte. */
 function apresPose(s: Session, m: Main): void {
@@ -62,11 +54,10 @@ function essai(s: Session, base: EtatJeu, m: Posable, p: Vec): Essai | null {
     }
     case 'exterieur': {
       const f = ficheExterieur(m.type);
-      const fantomes = [polygoneRegulier(p.x, p.y, f?.mode === 'pose' ? Math.min(f.rayon, 1) : 0.5, 20)];
+      const angle = m.angle ?? 0;
+      const fantomes = [empriseObjet({ type: m.type, ...p, angle }) ?? polygoneRegulier(p.x, p.y, f?.mode === 'pose' ? Math.min(f.rayon, 1) : 0.5, 20)];
       // Une enseigne ou une lanterne se vise sur le mur même ; le reste, touché dans une maison, n'a rien à y faire.
-      const mural = ficheMobilier(m.type);
-      if (pieceSous(base, p) && !(mural?.mode === 'pose' && mural.contreMur)) return { r: { ok: false, raison: f?.categorie === 'arbre' ? 'Un arbre se plante dehors, pas dans une maison.' : 'Cet objet se pose dehors, pas dans une maison.' }, fantomes };
-      const angle = angleAdosse(base, m.type, p) || (m.angle ?? 0);
+      if (pieceSous(base, p) && !estMural(m)) return { r: { ok: false, raison: f?.categorie === 'arbre' ? 'Un arbre se plante dehors, pas dans une maison.' : 'Cet objet se pose dehors, pas dans une maison.' }, fantomes };
       const r = poserExterieur(base, { type: m.type, modele: m.modele, point: p, angle });
       return { r, fantomes };
     }

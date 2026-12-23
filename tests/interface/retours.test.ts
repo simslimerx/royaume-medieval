@@ -204,6 +204,40 @@ it('terrain entier affiché : une pièce s’accole encore, le doigt posé un pe
   }
 });
 
+describe.each([[390, 844], [360, 640]])('vue de départ réelle, téléphone de %i × %i', (l, h) => {
+  // Pièce, puis départs tout autour de son coin bas droit et le long de deux murs (écarts en px, vers le dehors).
+  const essayer = (cote: number, ecart: number, long: number, bas: boolean) => {
+    const t = telephone();
+    const { camera } = t.s;
+    camera.tailler(l, h, { haut: 52, bas: 64, gauche: 0, droite: 0 });
+    camera.recadrerTerrain(false);
+    t.s.changerOutil('batir');
+    t.glisser([[4, 4], [4 + cote, 4 + cote]]);
+    const contour = (): string => JSON.stringify(t.s.partie.etat.maisons.flatMap((m) => m.pieces.map((p) => p.contour))[0]);
+    const avant = contour();
+    const [d, k] = [4 + cote + camera.metres(ecart), 4 + cote - camera.metres(long)];
+    t.glisser(bas ? [[k, d], [k + 4, d + 4]] : [[d, k], [d + 4, k + 4]]);
+    return { intacte: contour() === avant, pieces: t.s.partie.etat.maisons.reduce((n, m) => n + m.pieces.length, 0) };
+  };
+  it('un départ sur le mur, même près d’un coin, ne déforme jamais la première pièce', () => {
+    const rates: string[] = [];
+    let essais = 0;
+    for (const cote of [3, 4, 5, 7, 9]) for (const bas of [false, true]) for (const ecart of [-5, -3, 0, 4, 9]) for (const long of [0, 6, 12, 18, 24, 32]) {
+      const r = essayer(cote, ecart, long, bas);
+      essais++;
+      if (!r.intacte || r.pieces !== 2) rates.push(`${cote} m, ${ecart} px, à ${long} px du coin : ${r.intacte ? 'intacte' : 'déformée'}, ${r.pieces} pièces`);
+    }
+    expect(essais).toBe(300);
+    expect(rates).toEqual([]);
+  });
+  it('un départ franc sur le rond du coin l’étire toujours', () => {
+    for (const cote of [4, 5, 7, 9]) {
+      const px = Math.min(26.4, cote * ((l - 0) / 21) * 0.28) * Math.SQRT1_2;
+      expect(essayer(cote, -px, px, false), `${cote} m`).toEqual({ intacte: false, pieces: 1 });
+    }
+  });
+});
+
 it('G2 : valider un texte ou quitter la page enregistre sans attendre', () => {
   const finir = vi.fn(async () => true);
   const t = telephone();

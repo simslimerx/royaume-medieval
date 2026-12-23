@@ -25,7 +25,9 @@ export class Chantier {
   private attente = new Map<string, Attente>();
   private readonly enCours = new Set<string>();
   private readonly rates = new Map<string, string>();
-  readonly arrivees: Livraison[] = [];
+  private readonly arrivees: Livraison[] = [];
+  /** Clés livrées que le moteur n'a pas encore rangées : elles ne sont plus en cours, mais les redemander ferait double emploi. */
+  private readonly aRanger = new Set<string>();
   /** Temps moyen d'une fabrication, ms (pour le diagnostic). */
   msMoyen = 0;
   /** Sans ouvrier (navigateur ancien) : l'atelier travaille dans la page, une demande par image. */
@@ -81,7 +83,22 @@ export class Chantier {
       // On ne redemande pas ce qui échoue : l'objet reste invisible, le jeu continue.
       this.rates.set(l.cle, l.erreur);
       console.error(`Moteur, fabrication ratée : ${l.erreur}`);
-    } else this.arrivees.push(l);
+    } else {
+      this.arrivees.push(l);
+      this.aRanger.add(l.cle);
+    }
+  }
+
+  /** Livraisons qui attendent d'être rangées. */
+  get livrees(): number {
+    return this.arrivees.length;
+  }
+
+  /** Prend la plus ancienne livraison ; le moteur la range aussitôt. */
+  prendre(): Livraison | undefined {
+    const l = this.arrivees.shift();
+    if (l) this.aRanger.delete(l.cle);
+    return l;
   }
 
   aRate(cle: string): boolean {
@@ -98,7 +115,7 @@ export class Chantier {
   }
 
   vouloir(cle: string, priorite: number, creer: () => Demande): void {
-    if (this.enCours.has(cle) || this.rates.has(cle)) return;
+    if (this.enCours.has(cle) || this.aRanger.has(cle) || this.rates.has(cle)) return;
     const deja = this.attente.get(cle);
     if (!deja || deja.priorite > priorite) this.attente.set(cle, { priorite, creer });
   }
@@ -150,6 +167,7 @@ export class Chantier {
     for (const { w } of this.ouvriers.splice(0)) w.terminate();
     this.attente.clear();
     this.arrivees.length = 0;
+    this.aRanger.clear();
     this.local = null;
   }
 }

@@ -37,7 +37,7 @@
 .lecture { min-width: 62px; font: 600 17px var(--serif); font-variant-numeric: tabular-nums; }
 .curseur { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--accent); touch-action: none; }
 .segments { display: flex; border: 1px solid var(--trait); border-radius: 10px; overflow: hidden; }
-.segments button { flex: 1; height: 44px; font-weight: 600; background: var(--carte); }
+.segments button { flex: 1; min-width: 44px; height: 44px; font-weight: 600; background: var(--carte); }
 .segments button + button { border-left: 1px solid var(--trait); }
 .segments button[aria-pressed='true'] { background: var(--actif); color: var(--actif-texte); }
 .grille-menu { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding-top: 8px; }
@@ -80,8 +80,9 @@
   .etagere { flex: 1; display: grid; grid-template-columns: 1fr 1fr; align-content: start; min-height: 0; padding: 6px 10px 12px; overflow: hidden auto; touch-action: pan-y; }
   .carte, .teinte { touch-action: pan-y; }
   .teintes { grid-template-columns: repeat(3, 1fr); }
-  .menu { overflow: hidden auto; touch-action: pan-y; }
+  .menu { padding-inline: 6px; overflow: hidden auto; touch-action: pan-y; }
   .temps label { flex-wrap: wrap; gap: 0 10px; }
+  .segments button { font-size: 13.5px; }
   .curseur { flex: 1 0 100%; }
   .grille-menu, .grille-menu.plus { grid-template-columns: repeat(3, 1fr); }
   .grille-menu.plus { flex: none; }

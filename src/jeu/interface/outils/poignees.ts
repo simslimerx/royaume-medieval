@@ -5,6 +5,7 @@ import { boite, rectangle, tourner } from '../../../rendu/formes';
 import type { Cible, EtatJeu, Marque } from '../../contrat';
 import type { Choisie } from '../selection';
 import type { Session } from '../session';
+import { estAccroche } from './mural';
 import { Suivi, enMetres } from './suivi';
 import { rotationAuDoigt } from './tourner';
 import type { GesteOutil } from './types';
@@ -40,6 +41,7 @@ export function prises(s: Session, etat: EtatJeu, cible: Choisie): Prise[] {
     return { x: p.x + d.x * k, y: p.y + d.y * k };
   };
   for (const p of poignees(etat, cible, 36 / e)) {
+    if (p.genre === 'rotation' && estAccroche(etat, cible)) continue;
     if (p.genre === 'rotation') res.push({ genre: 'rotation', pivot: p.pivot, point: ramenerAlEcran(s, etat, cible, p.point) });
     else if (!etirable) continue;
     else if (p.genre === 'sommet') res.push({ genre: 'sommet', point: p.point, vue: rentrer(p.point, RETRAIT * 1.2), cible: p.cible });
@@ -83,6 +85,9 @@ const DEHORS = 14;
 const ROND = 15;
 const loin2 = (s: Session, a: Vec, b: Vec): number => Math.hypot(a.x - b.x, a.y - b.y) * s.camera.vue.echelle;
 
+/** Distance au mur le plus proche (m), dedans comme dehors. */
+const auMur = (contour: readonly Vec[], p: Vec): number => Math.min(...contour.map((a, i) => projeter(p, a, contour[(i + 1) % contour.length]!).d));
+
 /**
  * Poignée sous le doigt (px), ou null. Quand un glissement dehors trace une pièce, les poignées ne s'attrapent
  * que de l'intérieur : sinon la pièce voisine déformerait la première. `toucher` : simple toucher, plus tolérant.
@@ -113,6 +118,8 @@ export function attraper(s: Session, doigt: Vec, toucher = false): Prise | null 
     if (!murs && q.genre !== 'rotation') continue;
     // Outil Tracer armé : un coin ou un mur ne se tire que par son rond, tout le reste du bord sert à accoler.
     if (strict && 'vue' in q) {
+      // Près du mur, c'est le tracé qui l'emporte : vu de loin, le rond est si petit et si serré qu'il le touche.
+      if (contour && auMur(contour, p) < auMur(contour, q.vue) / 2) continue;
       const d = loin(q.vue);
       const rond = Math.max(9, Math.min(ROND, loin2(s, q.vue, q.point) * 0.85));
       if (d <= rond && (!mieux || d < mieux.d)) mieux = { q, d };

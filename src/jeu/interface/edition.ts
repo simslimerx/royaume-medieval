@@ -3,6 +3,7 @@ import { MEUBLES } from '../../donnees/meubles';
 import { changerExterieur, changerMeuble, changerTrace } from '../../modele';
 import type { Vec } from '../../rendu/contrat';
 import { essaiDeplacer } from './outils/deplacer';
+import { estAccroche, estMural } from './outils/mural';
 import { estEnSerie } from './outils/poser';
 import { angleDe, appliquerRotation } from './outils/tourner';
 import type { EnSerie } from './outils/types';
@@ -21,6 +22,10 @@ export function tournerDe(s: Session, delta: number): boolean {
   const { etat } = s.partie;
   const c = s.selection.cible;
   const { main } = s;
+  if (main ? estEnSerie(main) && estMural(main) : c && estAccroche(etat, c)) {
+    s.avis('Cet objet est accroché au mur : il ne tourne pas.', 'limite');
+    return true;
+  }
   const pose = !!c && seTourne(etat, c);
   if (main) {
     if (main.genre !== 'meuble' && main.genre !== 'exterieur') return false;

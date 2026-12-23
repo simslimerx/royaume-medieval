@@ -1,5 +1,6 @@
 import type { Cible, EtatJeu } from '../contrat';
 import { contourCible, maisonDe } from '../../modele';
+import { estAccroche } from './outils/mural';
 
 /** Ce que le joueur a choisi. Un coin ou un mur touché est une « partie » de la pièce choisie, pas une sélection à part. */
 export type Choisie = Exclude<Cible, { genre: 'sommet' | 'mur' }>;
@@ -44,9 +45,9 @@ export function maisonDeCible(etat: EtatJeu, c: Cible | null): string | null {
   return c.genre === 'meuble' ? (etat.meubles.find((m) => m.id === c.meubleId)?.maisonId ?? null) : null;
 }
 
-/** Se tourne-t-elle à deux doigts ? Une pièce seulement si elle est seule dans sa maison. */
+/** Se tourne-t-elle à deux doigts ? Une pièce seulement si elle est seule dans sa maison, et rien de ce qui est accroché à un mur. */
 export function seTourne(etat: EtatJeu, c: Choisie | null): boolean {
   if (!c) return false;
   if (c.genre === 'piece') return maisonDe(etat, c.maisonId)?.pieces.length === 1;
-  return c.genre === 'maison' || c.genre === 'meuble' || c.genre === 'exterieur';
+  return c.genre === 'maison' || ((c.genre === 'meuble' || c.genre === 'exterieur') && !estAccroche(etat, c));
 }

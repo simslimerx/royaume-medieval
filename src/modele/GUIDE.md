@@ -98,6 +98,8 @@ const r = poserExterieur(base, { type, point: m.point, angle: m.angle }); // ou 
 ```
 Pour tout autre objet, la fonction rend le point et l'angle tels quels : on peut l'appeler toujours. Une fois posé, l'objet ne suit pas le mur si la maison bouge.
 
+Un objet mural **exige un mur** : enseigne et lanterne murale une façade, trophée de chasse et torche à support mural (`estMeubleMural`) n'importe quel mur. Les commandes les collent elles-mêmes au mur à 0,5 m au plus (`PORTEE_MURALE`), même aimant coupé, et refusent sinon. Ils ne tournent pas. Un meuble seulement `contreMur` (coffre, armoire) se pose aussi au milieu.
+
 **Tracer une clôture** : accumule les points du doigt, puis `creerTraceObjet(base, { type: 'cloture_piquets', points })`. Le tracé est lissé, et fermé si le doigt revient à moins de `rayonFermeture` (0,6 m) du départ. Pour l'aperçu, appelle la même commande pendant le geste.
 
 **Écrire sur une pancarte.** Certains objets (pancartes, banderole) portent un texte du joueur. Montre l'action « Écrire » si `porteUnTexte(etat, cible)` :
@@ -246,7 +248,7 @@ Un plan personnel se pose avec la même commande `poserPlan`. La liste vit hors 
 | Pièce tracée autour d'un meuble de jardin | le meuble entre dans la maison |
 | Mur devenu trop court pour sa porte | porte retirée, `avis` le dit |
 
-**Emprise des objets du dehors.** Un objet dont la fiche donne `l` et `h` occupe ce rectangle, tourné et mis à l'échelle avec lui : `empriseObjet(objet)` le rend dans le monde (`null` pour un arbre, dont la couronne surplombe, et pour un objet mural). Il peut mordre de 0,35 m (`JEU_OBJET`) sur une maison. Entre eux, seuls les objets d'au moins 2 m de long s'évitent : une lanterne se pose dans une serre. Posé ou déplacé, l'objet entier rentre sur le terrain. `tournerExterieur` est la seule rotation refusée en cours de route : garde alors le dernier angle accepté. Ce qui se chevauchait déjà dans une ancienne partie se charge tel quel et reste déplaçable.
+**Emprise des objets du dehors.** Un objet dont la fiche donne `l` et `h` occupe ce rectangle, tourné et mis à l'échelle avec lui : `empriseObjet(objet)` le rend dans le monde (`null` pour un arbre, dont la couronne surplombe, et pour un objet mural). Il peut mordre de 0,35 m (`JEU_OBJET`) sur une maison. Entre eux, seuls les objets d'au moins 2 m de long s'évitent : une lanterne se pose dans une serre. Posé ou déplacé, l'objet entier rentre sur le terrain. Pour un objet d'au moins 2 m, `contourCible` rend ce rectangle (4 points) et `quoiSous` le touche avec 0,3 m de marge ; les autres gardent leur rond. `tournerExterieur` est la seule rotation refusée en cours de route : garde alors le dernier angle accepté. Ce qui se chevauchait déjà dans une ancienne partie se charge tel quel et reste déplaçable.
 
 Une pièce : 1 m de large au moins dans tous les sens, 2 m², murs de 0,4 m au moins (pour les pans coupés), coins de 30° au moins.
 

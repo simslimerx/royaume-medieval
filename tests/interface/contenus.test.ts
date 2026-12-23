@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { MEUBLES } from '../../src/donnees/meubles';
 import { SOLS } from '../../src/donnees/materiaux';
-import { contexte } from '../../src/jeu/interface/actions';
+import { consigne, contexte } from '../../src/jeu/interface/actions';
+import { tournerDe } from '../../src/jeu/interface/edition';
+import { estMural } from '../../src/jeu/interface/outils/mural';
+import { prises } from '../../src/jeu/interface/outils/poignees';
 import type { Session } from '../../src/jeu/interface/session';
 import { RAYONS_JARDIN, entrees } from '../../src/jeu/interface/tiroirs/contenus';
 import { poseMonde } from '../../src/modele';
@@ -69,6 +72,35 @@ describe('peau de bête', () => {
     const m = poseMonde(t.s.partie.etat, t.s.partie.etat.meubles[0]!);
     expect(m.angle).toBeCloseTo(0, 5);
     expect(m.y - MEUBLES['trophee_chasse']!.h / 2 - 7).toBeLessThan(0.25);
+    // Le mur décide de son sens : ni bouton, ni rond pour le tourner, et la touche le dit.
+    const { s } = t;
+    expect(contexte(s).actions.map((a) => a.id)).not.toContain('tourner');
+    expect(prises(s, s.partie.etat, s.selection.cible!)).toEqual([]);
+    tournerDe(s, 1);
+    expect(s.message?.texte).toBe('Cet objet est accroché au mur : il ne tourne pas.');
+    expect(poseMonde(s.partie.etat, s.partie.etat.meubles[0]!).angle).toBeCloseTo(0, 5);
+  });
+  it('un trophée au milieu de la pièce est refusé, avec la raison', () => {
+    const t = avecPiece();
+    t.s.changerOutil('meubler');
+    t.s.prendre({ genre: 'meuble', type: 'trophee_chasse', modele: 0 });
+    expect(consigne(t.s.main!)).toMatch(/touche un mur/);
+    t.toucher(8.5, 9);
+    expect(t.s.partie.etat.meubles).toHaveLength(0);
+    expect(t.s.message?.texte).toMatch(/mur/);
+  });
+  it('une lanterne murale s’accroche à la façade ; en main, un grand objet montre son rectangle quand il est refusé', () => {
+    const t = avecPiece();
+    t.s.changerOutil('jardin');
+    const murale = entrees.find((e) => (e.source === 'exterieur' || e.source === 'mobilier') && estMural({ genre: 'exterieur', type: e.id, modele: 0 }))!;
+    t.s.prendre({ genre: 'exterieur', type: murale.id, modele: 0, fixe: true });
+    t.toucher(8.5, 11.2);
+    expect(t.s.partie.etat.exterieurs).toHaveLength(1);
+    expect(contexte(t.s).actions.map((a) => a.id)).not.toContain('tourner');
+    t.s.prendre({ genre: 'exterieur', type: 'grande_serre', modele: 0, fixe: true });
+    let fantomes: number[] = [];
+    t.glisser([[8.2, 9], [8.5, 9]], () => { fantomes = t.s.guides.marques.filter((m) => m.style === 'erreur').map((m) => m.points.length); });
+    expect(fantomes).toContain(4);
   });
 });
 
