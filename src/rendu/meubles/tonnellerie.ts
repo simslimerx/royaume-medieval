@@ -9,17 +9,27 @@ import { fruit } from './vaisselle';
 
 /** Ouvrages de tonnelier : douelles serrées par des cercles de fer. Tonneaux et baquets. */
 
-const FER = '#5f5e68';
+export const FER = '#5f5e68';
 
 /** Ovale centré, en retrait de `d` mètres. Même graine = même tremblement : les couronnes restent parallèles. */
-const couronne = (rx: number, ry: number, d: number, graine: number): Vec[] => ovale(0, 0, rx - d, ry - d, graine, 0.007, 0, 72);
+export const couronne = (rx: number, ry: number, d: number, graine: number, carrure = 2): Vec[] => carrer(ovale(0, 0, rx - d, ry - d, graine, 0.007, 0, 72), carrure);
+
+/** Pousse un ovale vers le rectangle : `carrure` 2 = ovale, 3 = baignoire aux longs côtés presque droits. */
+const pousser = (a: number, carrure: number): number => (carrure === 2 ? 1 : (Math.abs(Math.cos(a)) ** carrure + Math.abs(Math.sin(a)) ** carrure) ** (-1 / carrure));
+const carrer = (poly: Vec[], carrure: number): Vec[] =>
+  carrure === 2
+    ? poly
+    : poly.map((q, i) => {
+        const k = pousser((i / poly.length) * Math.PI * 2, carrure);
+        return { x: q.x * k, y: q.y * k };
+      });
 
 /** Couronne de douelles vues par le bout ou de biais. `pente` : 1 = flanc extérieur, -1 = paroi intérieure, 0 = tranche à plat. */
-function douelles(ctx: Ctx, rx: number, ry: number, d0: number, d1: number, n: number, teinte: string, graine: number, pente: number): void {
+export function douelles(ctx: Ctx, rx: number, ry: number, d0: number, d1: number, n: number, teinte: string, graine: number, pente: number, carrure = 2): void {
   const L = versLumiere(ctx);
   const joint = (i: number): number => ((i + (hacher(graine, i % n, 61) - 0.5) * 0.3) / n) * Math.PI * 2;
-  const pt = (a: number, d: number): Vec => ({ x: Math.cos(a) * (rx - d), y: Math.sin(a) * (ry - d) });
-  remplir(ctx, couronne(rx, ry, d0, graine), assombrir(teinte, 0.55));
+  const pt = (a: number, d: number): Vec => ({ x: Math.cos(a) * (rx - d) * pousser(a, carrure), y: Math.sin(a) * (ry - d) * pousser(a, carrure) });
+  remplir(ctx, couronne(rx, ry, d0, graine, carrure), assombrir(teinte, 0.55));
   for (let i = 0; i < n; i++) {
     const a0 = joint(i);
     const a1 = joint(i + 1) + (i === n - 1 ? Math.PI * 2 : 0);
@@ -45,15 +55,15 @@ function douelles(ctx: Ctx, rx: number, ry: number, d0: number, d1: number, n: n
 }
 
 /** Cercle de fer entre les retraits `d` et `d + w`, clair face à la lumière, avec sa rivure. */
-function cercle(ctx: Ctx, rx: number, ry: number, d: number, w: number, fer: string, graine: number): void {
+export function cercle(ctx: Ctx, rx: number, ry: number, d: number, w: number, fer: string, graine: number, carrure = 2): void {
   const L = versLumiere(ctx);
-  const bords = [couronne(rx, ry, d, graine), couronne(rx, ry, d + w, graine)] as const;
+  const bords = [couronne(rx, ry, d, graine, carrure), couronne(rx, ry, d + w, graine, carrure)] as const;
   ctx.beginPath();
   ajouter(ctx, bords[0]);
   ajouter(ctx, bords[1]);
   ctx.fillStyle = fer;
   ctx.fill('evenodd');
-  const milieu = couronne(rx, ry, d + w * 0.42, graine);
+  const milieu = couronne(rx, ry, d + w * 0.42, graine, carrure);
   ctx.lineCap = 'butt';
   milieu.forEach((p, i) => {
     const q = milieu[(i + 1) % milieu.length]!;
@@ -63,13 +73,14 @@ function cercle(ctx: Ctx, rx: number, ry: number, d: number, w: number, fer: str
   });
   for (const b of bords) contourEncre(ctx, b, { ep: 0.014, graine });
   const a = 0.9 + hacher(graine, 71) * 1.2;
-  for (const e of [-0.07, 0.07]) rivet(ctx, Math.cos(a + e) * (rx - d - w / 2), Math.sin(a + e) * (ry - d - w / 2), Math.min(0.009, w * 0.26), fer);
+  for (const e of [-0.07, 0.07]) rivet(ctx, Math.cos(a + e) * (rx - d - w / 2) * pousser(a + e, carrure), Math.sin(a + e) * (ry - d - w / 2) * pousser(a + e, carrure), Math.min(0.009, w * 0.26), fer);
 }
 
 /** Eau calme : fond sombre au bord, clair au milieu, rides et éclats de ciel. */
-function eau(ctx: Ctx, x: number, y: number, rx: number, ry: number, graine: number): void {
+export function eau(ctx: Ctx, x: number, y: number, rx: number, ry: number, graine: number, carrure = 2): void {
   const L = versLumiere(ctx);
-  const forme = ovale(x, y, rx, ry, graine, 0.007, 0, 72);
+  const bord = (dx: number, dy: number): Vec[] => couronne(rx, ry, 0, graine, carrure).map((q) => ({ x: q.x + dx, y: q.y + dy }));
+  const forme = bord(x, y);
   const petit = Math.min(rx, ry);
   const base = varierDe('#3d93ae', hacher(graine, 81), hacher(graine, 82), 0.06);
   remplir(ctx, forme, melanger(base, PALETTE.eau, 0.45));
@@ -105,7 +116,7 @@ function eau(ctx: Ctx, x: number, y: number, rx: number, ry: number, graine: num
   // Ombre de la paroi, du côté d'où vient la lumière.
   ctx.beginPath();
   ajouter(ctx, rectangle(x, y, rx * 3, ry * 3));
-  ajouter(ctx, ovale(x - L.x * petit * 0.16, y - L.y * petit * 0.16, rx, ry, graine, 0.007, 0, 60));
+  ajouter(ctx, bord(x - L.x * petit * 0.16, y - L.y * petit * 0.16));
   ctx.fillStyle = alpha(PALETTE.fondOmbre, 0.36);
   ctx.fill('evenodd');
   // Éclats : deux croissants de ciel au bord opposé.
@@ -122,7 +133,7 @@ function eau(ctx: Ctx, x: number, y: number, rx: number, ry: number, graine: num
 }
 
 /** Paquet de mousse : bulles serrées, cernées ensemble. */
-function mousse(ctx: Ctx, x: number, y: number, r: number, graine: number, n = 9): void {
+export function mousse(ctx: Ctx, x: number, y: number, r: number, graine: number, n = 9): void {
   const L = versLumiere(ctx);
   const bulles = Array.from({ length: n }, (_, i) => {
     const a = i * 2.4 + graine;
@@ -152,7 +163,7 @@ function mousse(ctx: Ctx, x: number, y: number, r: number, graine: number, n = 9
 }
 
 /** Volutes de vapeur, très légères, qui dérivent avec le temps. */
-function vapeur(ctx: Ctx, env: Env, r: number, graine: number): void {
+export function vapeur(ctx: Ctx, env: Env, r: number, graine: number): void {
   ctx.save();
   ctx.lineCap = ctx.lineJoin = 'round';
   for (let i = 0; i < 3; i++) {
@@ -330,25 +341,24 @@ function robinet(ctx: Ctx, y0: number, y1: number, laiton: string): void {
 // ---------------------------------------------------------------- Baquets
 
 /** Baquet centré en (0, 0), plein d'eau. Renvoie les rayons de l'eau. */
-function cuve(ctx: Ctx, p: Plan, rx: number, ry: number, bois: string, fer: string, n: number): { x: number; y: number } {
+export function cuve(ctx: Ctx, p: Plan, rx: number, ry: number, bois: string, fer: string, n: number, carrure = 2): { x: number; y: number } {
   const { graine } = p;
-  const dehors = couronne(rx, ry, 0, graine);
-  douelles(ctx, rx, ry, 0, 0.056, n, eclaircir(bois, 0.08), graine, 1);
-  cercle(ctx, rx, ry, 0.018, 0.034, fer, graine + 1);
-  const levre = couronne(rx, ry, 0.052, graine);
-  douelles(ctx, rx, ry, 0.052, 0.116, n, eclaircir(bois, 0.26), graine, 0.3);
-  const dedans = couronne(rx, ry, 0.116, graine);
+  const dehors = couronne(rx, ry, 0, graine, carrure);
+  douelles(ctx, rx, ry, 0, 0.056, n, eclaircir(bois, 0.08), graine, 1, carrure);
+  cercle(ctx, rx, ry, 0.018, 0.034, fer, graine + 1, carrure);
+  douelles(ctx, rx, ry, 0.052, 0.116, n, eclaircir(bois, 0.26), graine, 0.3, carrure);
+  const dedans = couronne(rx, ry, 0.116, graine, carrure);
   // Paroi intérieure mouillée, sombre.
-  douelles(ctx, rx, ry, 0.116, 0.15, n, assombrir(bois, 0.34), graine, -0.9);
+  douelles(ctx, rx, ry, 0.116, 0.15, n, assombrir(bois, 0.34), graine, -0.9, carrure);
   const d = { x: rx - 0.142, y: ry - 0.142 };
-  eau(ctx, 0, 0, d.x, d.y, graine);
-    contourEncre(ctx, dedans, { ep: 0.02, graine: graine + 2 });
+  eau(ctx, 0, 0, d.x, d.y, graine, carrure);
+  contourEncre(ctx, dedans, { ep: 0.02, graine: graine + 2 });
   contourEncre(ctx, dehors, { ep: 0.03, graine });
   return d;
 }
 
 /** Douelle plus haute que les autres, percée d'un trou : la poignée du baquet. */
-function oreille(ctx: Ctx, x: number, y: number, angle: number, bois: string, graine: number): void {
+export function oreille(ctx: Ctx, x: number, y: number, angle: number, bois: string, graine: number): void {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
@@ -361,7 +371,7 @@ function oreille(ctx: Ctx, x: number, y: number, angle: number, bois: string, gr
   ctx.restore();
 }
 
-function savon(ctx: Ctx, x: number, y: number, angle: number, graine: number): void {
+export function savon(ctx: Ctx, x: number, y: number, angle: number, graine: number): void {
   const forme = rectangleArrondi(x, y, 0.1, 0.062, 0.022, angle);
   ombreContact(ctx, forme, 0.02, 0.5);
   remplir(ctx, forme, '#e9d8a4');
@@ -417,7 +427,7 @@ function seau(ctx: Ctx, x: number, y: number, r: number, bois: string, fer: stri
 }
 
 /** Drap de bain à cheval sur le bord ; `y` local va de l'eau vers le sol, le bord du baquet passe en y = 0. */
-function drapDeBain(ctx: Ctx, p: Plan, x: number, y: number, angle: number, l: number, dedans: number, dehors: number): void {
+export function drapDeBain(ctx: Ctx, p: Plan, x: number, y: number, angle: number, l: number, dedans: number, dehors: number): void {
   const g = p.graine + 12;
   const toile = p.nuance('#e8dcc0', 6, 0.05);
   const bande = p.nuance(p.teinte ?? PALETTE.tissuRouge, 7, 0.1);

@@ -1,15 +1,16 @@
 import { bruit1 } from '../alea';
 import type { Env, Vec } from '../contrat';
 import { TRAIT, contourEncre, polyligneEncre, remplir } from '../encre';
-import { ovale, polygoneRegulier, rectangleArrondi } from '../formes';
+import { courbe, ovale, polygoneRegulier, rectangleArrondi } from '../formes';
 import { PALETTE, alpha, assombrir, eclaircir, melanger } from '../palette';
 import { biseau, bomber, ombreContact, ombreInterne, versLumiere } from '../volume';
-import { type Ctx, type Plan, eclairage, filet, objetMeuble, rivet } from './outils';
+import { flammes } from './feux';
+import { type Ctx, type Plan, boule, eclairage, filet, latte, objetMeuble, rivet } from './outils';
 
-/** Bougies et lanternes : éteintes le jour, allumées à la tombée de la nuit (sauf si `env.eteint`). */
+/** Bougies, torches, lanternes et chandeliers : éteintes le jour, allumées à la tombée de la nuit (sauf si `env.eteint`). */
 
 const CIRE = '#f4e4ba';
-const allumage = (env: Env): number => (env.eteint ? 0 : Math.min(1, env.nuit * 3));
+export const allumage = (env: Env): number => (env.eteint ? 0 : Math.min(1, env.nuit * 3));
 
 /** Mèche noire le jour ; la nuit, une petite langue de feu qui se couche et se redresse. */
 function meche(ctx: Ctx, env: Env, x: number, y: number, t: number, graine: number): void {
@@ -148,6 +149,141 @@ export function lanterne(p: Plan) {
         polyligneEncre(ctx, anse, { ep: 0.026, graine });
         polyligneEncre(ctx, anse, { ep: TRAIT.detail, graine, couleur: eclaircir(metal, 0.4), tremblement: 0 });
         rivet(ctx, 0, 0, 0.014, PALETTE.or);
+      },
+      () => [eclairage(p, 0, 0)],
+    ),
+  ];
+}
+
+/** Tête de torche : étoffe goudronnée serrée par du fil ; noire le jour, en feu la nuit. */
+function teteDeTorche(ctx: Ctx, env: Env, x: number, y: number, r: number, graine: number): void {
+  const feu = allumage(env);
+  const tete = ovale(x, y, r, r, graine, 0.07, 0, 24);
+  ombreContact(ctx, tete, 0.02, 0.5);
+  remplir(ctx, tete, melanger('#4b3a36', '#8a3a1c', feu * 0.8));
+  for (const k of [-0.5, 0, 0.5]) filet(ctx, courbe([{ x: x - r * 0.8, y: y + k * r - r * 0.25 }, { x, y: y + k * r + r * 0.12 }, { x: x + r * 0.8, y: y + k * r - r * 0.2 }], 5), alpha('#b59a6a', 0.75), 0.009);
+  bomber(ctx, tete, 0.65);
+  contourEncre(ctx, tete, { ep: 0.02, graine });
+  // Cœur de poix, avec un peu de cendre.
+  remplir(ctx, ovale(x, y, r * 0.42, r * 0.4, graine + 1, 0.12, 0, 16), '#1f1518');
+  remplir(ctx, ovale(x - r * 0.12, y - r * 0.1, r * 0.14, r * 0.1, graine, 0.1, 0.4, 10), '#a8988c');
+  if (feu > 0.02) flammes(ctx, x, y, r * 1.35 * feu, r * 1.35 * feu, graine, env.temps);
+}
+
+export function torche(p: Plan) {
+  const { l, h, graine, modele } = p;
+  const R = Math.min(l, h) / 2;
+  const fer = p.nuance(p.teinte ?? '#5a5962', 1, 0.08);
+  if (modele === 1) {
+    // Support mural : platine au mur, bras de fer, torche penchée vers la pièce.
+    const tete = { x: 0, y: h * 0.18 };
+    const contour = [{ x: -0.06, y: -h / 2 }, { x: 0.06, y: -h / 2 }, { x: R * 0.6, y: tete.y }, { x: 0, y: h / 2 - 0.02 }, { x: -R * 0.6, y: tete.y }];
+    return [
+      objetMeuble(
+        p,
+        contour,
+        (ctx, env) => {
+          const platine = rectangleArrondi(0, -h / 2 + 0.018, 0.17, 0.036, 0.01);
+          ombreContact(ctx, platine, 0.02, 0.5);
+          remplir(ctx, platine, fer);
+          biseau(ctx, platine, 0.012, 1);
+          contourEncre(ctx, platine, { ep: 0.018, graine });
+          for (const s of [-1, 1]) {
+            rivet(ctx, s * 0.062, -h / 2 + 0.018, 0.009, fer);
+            const bras = courbe([{ x: s * 0.03, y: -h / 2 + 0.03 }, { x: s * 0.062, y: -h * 0.12 }, { x: s * 0.05, y: tete.y - 0.02 }], 6);
+            filet(ctx, bras, PALETTE.encre, 0.026);
+            filet(ctx, bras, eclaircir(fer, 0.25), 0.012);
+          }
+          latte(ctx, 0, -h * 0.13, h * 0.5, 0.045, p.nuance('#8a5f3a', 2), { angle: Math.PI / 2, graine, ep: 0.02, arrondi: 0.012 });
+          filet(ctx, ovale(0, tete.y, R * 0.6, R * 0.6, graine, 0.02), PALETTE.encre, 0.034, true);
+          filet(ctx, ovale(0, tete.y, R * 0.6, R * 0.6, graine, 0.02), eclaircir(fer, 0.2), 0.016, true);
+          teteDeTorche(ctx, env, tete.x, tete.y, R * 0.48, graine);
+        },
+        () => [eclairage(p, tete.x, tete.y)],
+      ),
+    ];
+  }
+  // Trépied de fer forgé, couronne à griffes.
+  return [
+    objetMeuble(
+      p,
+      ovale(0, 0, R * 0.6, R * 0.6, graine, 0.02),
+      (ctx, env) => {
+        const tour = Math.PI / 6 + (p.tirage(3) - 0.5) * 0.3;
+        for (let i = 0; i < 3; i++) {
+          const a = tour + (i / 3) * Math.PI * 2;
+          const bout = { x: Math.cos(a) * (R - 0.018), y: Math.sin(a) * (R - 0.018) };
+          const pied = courbe([{ x: Math.cos(a) * R * 0.3, y: Math.sin(a) * R * 0.3 }, { x: Math.cos(a + 0.16) * R * 0.7, y: Math.sin(a + 0.16) * R * 0.7 }, bout], 6);
+          filet(ctx, pied, PALETTE.encre, 0.034);
+          filet(ctx, pied, eclaircir(fer, 0.18), 0.016);
+          boule(ctx, bout.x, bout.y, 0.015, fer, graine);
+        }
+        coupelle(ctx, 0, 0, R * 0.62, fer, graine);
+        for (let i = 0; i < 6; i++) {
+          const a = tour + (i / 6) * Math.PI * 2;
+          filet(ctx, [{ x: Math.cos(a) * R * 0.66, y: Math.sin(a) * R * 0.66 }, { x: Math.cos(a) * R * 0.4, y: Math.sin(a) * R * 0.4 }], PALETTE.encre, 0.022);
+          filet(ctx, [{ x: Math.cos(a) * R * 0.64, y: Math.sin(a) * R * 0.64 }, { x: Math.cos(a) * R * 0.42, y: Math.sin(a) * R * 0.42 }], eclaircir(fer, 0.4), 0.009);
+        }
+        teteDeTorche(ctx, env, 0, 0, R * 0.42, graine);
+      },
+      () => [eclairage(p, 0, 0)],
+    ),
+  ];
+}
+
+/** Chandelier à `n` branches galbées, centré en (x, y), de rayon `R`. Sert aussi, éteint, sur les tables. */
+export function candelabre(ctx: Ctx, env: Env, x: number, y: number, R: number, n: number, laiton: string, graine: number): void {
+  ctx.save();
+  ctx.translate(x, y);
+  // Pied : disque mouluré, sous les branches.
+  const pied = ovale(0, 0, R * 0.56, R * 0.56, graine, 0.012, 0, 32);
+  ombreContact(ctx, pied, 0.04, 0.55);
+  remplir(ctx, pied, melanger(laiton, '#8a4f22', 0.3));
+  bomber(ctx, pied, 0.45);
+  contourEncre(ctx, pied, { ep: 0.022, graine });
+  filet(ctx, ovale(0, 0, R * 0.43, R * 0.43, graine, 0.01, 0, 28), alpha(PALETTE.encre, 0.6), 0.01, true);
+  filet(ctx, ovale(0, 0, R * 0.47, R * 0.47, graine, 0.01, 0, 28), alpha(PALETTE.jour, 0.55), 0.008, true);
+  const rc = R * (n > 3 ? 0.27 : 0.3);
+  const tour = -Math.PI / 2;
+  const branche = n > 3 ? n - 1 : n;
+  const bouts = Array.from({ length: branche }, (_, i) => tour + (n > 3 ? Math.PI / 4 : 0) + (i / branche) * Math.PI * 2);
+  const ep = Math.max(0.016, R * 0.085);
+  for (const a of bouts) {
+    const pt = (r: number, d: number): Vec => ({ x: Math.cos(a + d) * r, y: Math.sin(a + d) * r });
+    const bras = courbe([pt(0, 0), pt(R * 0.3, 0.42), pt(R * 0.55, 0.12), pt(R - rc, 0)], 8);
+    filet(ctx, bras.map((q) => ({ x: q.x + 0.012, y: q.y + 0.016 })), alpha(PALETTE.fondOmbre, 0.4), ep * 2);
+    filet(ctx, bras, PALETTE.encre, ep * 2);
+    filet(ctx, bras, laiton, ep * 1.15);
+    filet(ctx, bras.map((q) => ({ x: q.x - ep * 0.2, y: q.y - ep * 0.25 })), alpha('#fff6cf', 0.75), ep * 0.35);
+    // Volute à mi-bras.
+    const v = pt(R * 0.46, -0.16);
+    boule(ctx, v.x, v.y, R * 0.055, laiton, graine);
+  }
+  for (const [i, a] of bouts.entries()) porteBougie(ctx, env, Math.cos(a) * (R - rc), Math.sin(a) * (R - rc), rc, laiton, graine + i);
+  if (n > 3) porteBougie(ctx, env, 0, 0, rc * 1.12, laiton, graine + 9);
+  else boule(ctx, 0, 0, R * 0.15, eclaircir(laiton, 0.12), graine);
+  ctx.restore();
+}
+
+function porteBougie(ctx: Ctx, env: Env, x: number, y: number, r: number, laiton: string, graine: number): void {
+  ombreContact(ctx, ovale(x, y, r, r, graine, 0.02, 0, 20), 0.025, 0.5);
+  coupelle(ctx, x, y, r, eclaircir(laiton, 0.08), graine);
+  cire(ctx, env, x, y, r * 0.6, graine);
+}
+
+export function chandelier(p: Plan) {
+  const { l, h, graine, modele } = p;
+  const R = Math.min(l, h) / 2 - 0.006;
+  const laiton = p.nuance(p.teinte ?? '#efb545', 1, 0.07);
+  return [
+    objetMeuble(
+      p,
+      ovale(0, 0, R * 0.56, R * 0.56, graine, 0.012, 0, 32),
+      (ctx, env) => {
+        ctx.save();
+        ctx.rotate((p.tirage(2) - 0.5) * 0.3);
+        candelabre(ctx, env, 0, 0, R, modele ? 5 : 3, laiton, graine);
+        ctx.restore();
       },
       () => [eclairage(p, 0, 0)],
     ),

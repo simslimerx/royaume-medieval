@@ -240,6 +240,29 @@ export function planchePain(ctx: Ctx, x: number, y: number, angle: number, grain
   ctx.restore();
 }
 
+/** Miche ronde, incisée en croix et farinée. */
+export function miche(ctx: Ctx, x: number, y: number, r: number, graine: number): void {
+  const forme = ovale(x, y, r, r * 0.95, graine, 0.05);
+  ombreContact(ctx, forme, 0.03, 0.5);
+  remplir(ctx, forme, varierDe('#bf7c3a', hacher(graine), hacher(graine, 1), 0.12));
+  bomber(ctx, forme, 0.65);
+  const a = hacher(graine, 2) * 1.5;
+  for (const t of [a, a + Math.PI / 2]) {
+    const q = [{ x: x - Math.cos(t) * r * 0.62, y: y - Math.sin(t) * r * 0.62 }, { x: x + Math.cos(t) * r * 0.62, y: y + Math.sin(t) * r * 0.62 }];
+    filet(ctx, q, '#7d4522', r * 0.24);
+    filet(ctx, q, '#f0d49a', r * 0.14);
+  }
+  contourEncre(ctx, forme, { ep: fin * 1.2, graine });
+}
+
+/** Coupe à pied, en métal, pleine de vin. */
+export function coupe(ctx: Ctx, x: number, y: number, r: number, metal: string, graine: number): void {
+  rond(ctx, x, y, r, metal, graine, 0.75);
+  filet(ctx, ovale(x, y, r * 0.86, r * 0.86, graine, 0.01), alpha(PALETTE.jour, 0.7), 0.009, true);
+  contenu(ctx, x, y, r * 0.7, '#8c2436', graine);
+  remplir(ctx, ovale(x - r * 0.18, y - r * 0.1, r * 0.2, r * 0.09, graine, 0.05, -0.6, 10), alpha('#f3c9b4', 0.7));
+}
+
 /** Mouches de cire, taches, ronds de chope sur un plateau de bois. */
 export function rondDeChope(ctx: Ctx, x: number, y: number, r: number): void {
   ovaleEncre(ctx, x, y, r, r, alpha(PALETTE.encre, 0.05), { ep: 0.012, couleur: alpha(PALETTE.encre, 0.35), graine: x * 10 });

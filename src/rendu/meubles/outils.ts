@@ -434,3 +434,64 @@ export function rectangleRond(l: number, h: number, r: number): Vec[] {
     }),
   );
 }
+
+/** Bois ciré : larges reflets en biais, comme une fenêtre qui s'y mire, et arête brillante. */
+export function lustre(ctx: Ctx, forme: readonly Vec[], graine: number, force = 0.3): void {
+  const L = versLumiere(ctx);
+  const b = boite(forme);
+  const [cx, cy] = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
+  const d = Math.hypot(b.x1 - b.x0, b.y1 - b.y0);
+  ctx.save();
+  tracer(ctx, forme);
+  ctx.clip();
+  // Repère local : x en travers du reflet, y le long.
+  ctx.translate(cx, cy);
+  ctx.rotate(Math.atan2(L.y, L.x));
+  for (const [u, w, a] of [[0.17, 0.13, 1], [0.06, 0.035, 0.8], [-0.2, 0.08, 0.6]] as const) {
+    const x = (u + (hacher(graine, u * 100, 77) - 0.5) * 0.08) * d;
+    for (const k of [1, 0.7, 0.4]) {
+      ctx.fillStyle = alpha(PALETTE.jour, (force * a) / 3);
+      ctx.fillRect(x - (w * d * k) / 2, -d, w * d * k, d * 2);
+    }
+  }
+  ctx.restore();
+}
+
+/** Veines pâles de la pierre polie. */
+export function veines(ctx: Ctx, forme: readonly Vec[], teinte: string, graine: number, n = 6): void {
+  const b = boite(forme);
+  ctx.save();
+  tracer(ctx, forme);
+  ctx.clip();
+  for (let i = 0; i < n; i++) {
+    const [u, v] = [b.x0 + (hacher(graine, i, 31) * 1.1 - 0.1) * (b.x1 - b.x0), b.y0 + (hacher(graine, i, 32) * 1.1 - 0.15) * (b.y1 - b.y0)];
+    const d = hacher(graine, i, 33) * 0.05;
+    filet(ctx, [{ x: u, y: v }, { x: u + 0.09, y: v + 0.05 }, { x: u + 0.15, y: v + 0.035 + d }, { x: u + 0.26, y: v + 0.11 + d }], alpha(i % 2 ? assombrir(teinte, 0.35) : PALETTE.jour, i % 2 ? 0.35 : 0.7), 0.01);
+  }
+  ctx.restore();
+}
+
+/** Petite fleur à pétales, brodée, peinte ou incrustée. */
+export function fleuron(ctx: Ctx, x: number, y: number, r: number, n: number, petale: string, coeur: string, tour = 0): void {
+  ctx.fillStyle = petale;
+  ctx.beginPath();
+  for (let k = 0; k < n; k++) {
+    const a = tour + (k / n) * Math.PI * 2;
+    ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+    ctx.ellipse(x + Math.cos(a) * r * 0.6, y + Math.sin(a) * r * 0.6, r * 0.42, r * 0.22, a, 0, 7);
+  }
+  ctx.fill();
+  ctx.fillStyle = coeur;
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.24, 0, 7);
+  ctx.fill();
+}
+
+/** Boule ou bouton de laiton. */
+export function boule(ctx: Ctx, x: number, y: number, r: number, metal: string, graine: number): void {
+  const forme = ovale(x, y, r, r, graine, 0.01, 0, 20);
+  ombreContact(ctx, forme, r * 0.5, 0.5);
+  remplir(ctx, forme, metal);
+  bomber(ctx, forme, 0.85);
+  contourEncre(ctx, forme, { ep: Math.min(0.018, r * 0.45), graine });
+}

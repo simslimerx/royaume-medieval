@@ -12,7 +12,7 @@ const TOILE = '#c9b083';
 const LAINE = '#7d6450';
 
 /** Pièce de tissu cousue, un peu de travers. */
-function rapiecage(ctx: Ctx, x: number, y: number, l: number, h: number, angle: number, teinte: string, graine: number, motif: 'uni' | 'carreaux' | 'rayures' = 'uni'): void {
+export function rapiecage(ctx: Ctx, x: number, y: number, l: number, h: number, angle: number, teinte: string, graine: number, motif: 'uni' | 'carreaux' | 'rayures' = 'uni'): void {
   const forme = onduler(rectangle(x, y, l, h, angle), 0.008, graine, 0.05);
   tissu(ctx, forme, { teinte, graine, plis: 0, motif, pas: 0.035, angle });
   contourEncre(ctx, forme, { ep: 0.013, graine, couleur: assombrir(teinte, 0.65) });

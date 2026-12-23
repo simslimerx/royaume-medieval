@@ -8,7 +8,7 @@ import { bougie, chope, coupeDeFruits, cuillere, ecuelle, pichet, planchePain, r
 
 /** Tables et souches. */
 
-function plateauDeTable(ctx: Ctx, p: Plan, bois: string): void {
+export function plateauDeTable(ctx: Ctx, p: Plan, bois: string): void {
   const { l, h, graine } = p;
   const about = 0.12;
   plateau(ctx, 0, 0, l - 2 * about + 0.03, h - 0.03, 4, bois, { graine, usure: p.usure });

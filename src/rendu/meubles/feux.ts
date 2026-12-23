@@ -10,7 +10,7 @@ import { type Ctx, type Plan, eclairage, ferrure, filet, moellon, objetMeuble, o
 /** Foyers : le feu brûle et éclaire la nuit, sauf dans une pièce où personne ne veille (`env.eteint`) : il ne reste que cendres et bûches. */
 
 /** Langues de feu vues du dessus ; elles ondulent avec le temps. */
-function flammes(ctx: Ctx, x: number, y: number, rx: number, ry: number, graine: number, temps: number): void {
+export function flammes(ctx: Ctx, x: number, y: number, rx: number, ry: number, graine: number, temps: number): void {
   // Plusieurs touffes de langues qui tournent toutes dans le même sens, comme un feu qui tourbillonne.
   const touffes = [
     { x: -0.42, y: 0.12, r: 0.62, g: 1 },
@@ -53,7 +53,7 @@ function flammes(ctx: Ctx, x: number, y: number, rx: number, ry: number, graine:
 }
 
 /** Cendres et charbons rougeoyants. */
-function braises(ctx: Ctx, zone: readonly Vec[], x: number, y: number, rx: number, ry: number, graine: number, n: number, eteint = false): void {
+export function braises(ctx: Ctx, zone: readonly Vec[], x: number, y: number, rx: number, ry: number, graine: number, n: number, eteint = false): void {
   ctx.save();
   tracer(ctx, zone);
   ctx.clip();
@@ -96,24 +96,25 @@ function chaudron(ctx: Ctx, x: number, y: number, r: number, graine: number): vo
   contourEncre(ctx, soupe, { ep: 0.018, graine: graine + 1 });
 }
 
+/** Rangée de blocs dans une bande horizontale. `g` : numéro de la rangée, pour qu'elles soient toutes différentes. */
+export function rangee(ctx: Ctx, graine: number, x0: number, x1: number, y0: number, y1: number, n: number, g: number, teinte: string, suie = 0): void {
+  const jeu = 0.005;
+  const parts = Array.from({ length: n }, (_, i) => 1 + (hacher(graine, i, g) - 0.5) * 0.5);
+  const somme = parts.reduce((a, b) => a + b);
+  let u = x0;
+  parts.forEach((q, i) => {
+    const w = (q / somme) * (x1 - x0);
+    moellon(ctx, onduler(rectangleArrondi(u + w / 2, (y0 + y1) / 2, w - 2 * jeu, y1 - y0 - 2 * jeu, 0.022), 0.006, graine + i + g), teinte, graine * 3 + i + g * 10, { suie });
+    u += w;
+  });
+}
+
 export function atrePierre(p: Plan) {
   const { l, h, modele, graine } = p;
   const x = l / 2;
   const y = h / 2;
   const pierre = p.nuance(p.teinte ?? (modele ? '#b3a48e' : PALETTE.pierre), 1, 0.07);
   const contour = rectangleArrondi(0, 0, l, h, 0.02);
-  const jeu = 0.005;
-  /** Rangée de blocs dans une bande horizontale. */
-  const rangee = (ctx: Ctx, x0: number, x1: number, y0: number, y1: number, n: number, g: number, teinte: string, suie = 0): void => {
-    const parts = Array.from({ length: n }, (_, i) => 1 + (hacher(graine, i, g) - 0.5) * 0.5);
-    const somme = parts.reduce((a, b) => a + b);
-    let u = x0;
-    parts.forEach((q, i) => {
-      const w = (q / somme) * (x1 - x0);
-      moellon(ctx, onduler(rectangleArrondi(u + w / 2, (y0 + y1) / 2, w - 2 * jeu, y1 - y0 - 2 * jeu, 0.022), 0.006, graine + i + g), teinte, graine * 3 + i + g * 10, { suie });
-      u += w;
-    });
-  };
   const feuY = modele ? 0.02 : 0.03;
   const feuX = modele ? -0.13 : 0;
 
@@ -147,7 +148,7 @@ export function atrePierre(p: Plan) {
             const am = (a0 + a1) / 2;
             moellon(ctx, onduler([arc(a0, 0.005), arc(am, 0), arc(a1, 0.005), arc(a1, ep), arc(am, ep), arc(a0, ep)], 0.007, graine + i), pierre, graine * 5 + i, {});
           }
-          rangee(ctx, -x, x, -y, -y + 0.2, 6, 3, eclaircir(pierre, 0.08));
+          rangee(ctx, graine, -x, x, -y, -y + 0.2, 6, 3, eclaircir(pierre, 0.08));
           suieDuFond(ctx, feuX, -y + 0.2, 0.3);
           patine(ctx, forme, p, 0.1);
           contourEncre(ctx, forme, { ep: 0.042, graine });
@@ -176,9 +177,9 @@ export function atrePierre(p: Plan) {
         buche(ctx, -0.02, feuY + 0.09, 0.64, -0.07, graine + 2, 0.095);
         buche(ctx, 0.02, feuY + 0.01, 0.52, 0.42, graine + 3, 0.08);
         if (!env.eteint) flammes(ctx, 0, feuY, 0.23, 0.15, graine, env.temps);
-        rangee(ctx, -x, x, seuil, y, 4, 5, assombrir(eclaircir(pierre, 0.1), 0.06));
+        rangee(ctx, graine, -x, x, seuil, y, 4, 5, assombrir(eclaircir(pierre, 0.1), 0.06));
         ombreInterne(ctx, rectangle(0, seuil + 0.03, l - 2 * pilier, 0.06), 0.03, 0.3);
-        rangee(ctx, -x, x, -y, fond, 5, 6, eclaircir(pierre, 0.06));
+        rangee(ctx, graine, -x, x, -y, fond, 5, 6, eclaircir(pierre, 0.06));
         for (const s of [-1, 1]) {
           const cx = s * (x - pilier / 2);
           const haut = rectangleArrondi(cx, (fond + seuil + 0.05) / 2, pilier + 0.02, seuil + 0.05 - fond, 0.02);

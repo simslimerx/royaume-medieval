@@ -3,16 +3,24 @@ import { hacher } from '../alea';
 import type { ObjetScene } from '../contrat';
 import { varierDe } from '../palette';
 import { placer } from '../volume';
+import { armoire } from './armoires';
+import { bancCoussins, buche, tabouret } from './assises';
+import { baignoireBois, bassine, seau } from './bains';
+import { bureauSimple, comptoir, ecritoire, tablette } from './bureaux';
 import { atrePierre, foyer } from './feux';
+import { fourDouble, fourPain } from './fours';
 import { litBois, paillasse } from './lits';
-import { bougie, lanterne } from './luminaires';
+import { litPlanches, litSculpte } from './lits-ouvrages';
+import { bougie, chandelier, lanterne, torche } from './luminaires';
 import type { Dessinateur, Plan } from './outils';
 import { plantePot } from './plantes';
 import { coffre, etagere } from './rangements';
 import { banc, chaise } from './sieges';
 import { souche, tableBois } from './tables';
+import { tableCiree, treteaux } from './tables-ouvrages';
 import { tapis } from './tapis';
 import { baquet, tonneau } from './tonnellerie';
+import { panier } from './vannerie';
 
 /** Registre : une fonction de dessin par fiche du catalogue (TypeScript signale les oublis). */
 const DESSINS: Record<IdMeuble, Dessinateur> = {
@@ -32,6 +40,26 @@ const DESSINS: Record<IdMeuble, Dessinateur> = {
   banc,
   baquet,
   plante_pot: plantePot,
+  lit_planches: litPlanches,
+  lit_sculpte: litSculpte,
+  panier,
+  armoire,
+  four_pain: fourPain,
+  four_double: fourDouble,
+  treteaux,
+  table_ciree: tableCiree,
+  buche,
+  tabouret,
+  banc_coussins: bancCoussins,
+  tablette,
+  ecritoire,
+  bureau_simple: bureauSimple,
+  comptoir,
+  seau,
+  bassine,
+  baignoire_bois: baignoireBois,
+  torche,
+  chandelier,
 };
 
 export interface OptionsMeuble {

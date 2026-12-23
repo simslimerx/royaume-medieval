@@ -76,7 +76,14 @@ describe('meubles', () => {
       expect(f.niveau).toBeLessThanOrEqual(9);
       expect(!!f.eclairage, id).toBe(f.lumiere);
     }
-    expect(listerMeubles('lit').map((f) => f.id)).toEqual(['paillasse', 'lit_bois']);
+    expect(listerMeubles('lit').map((f) => f.id)).toEqual(['paillasse', 'lit_planches', 'lit_bois', 'lit_sculpte']);
+  });
+
+  it('fait monter chaque famille du niveau 1 au niveau 4, sans trou', () => {
+    for (const c of ['lit', 'rangement', 'cuisson', 'table', 'siege', 'bureau', 'bain', 'lumiere'] as const) {
+      const niveaux = new Set(listerMeubles(c).map((f) => f.niveau));
+      for (const n of [1, 2, 3, 4]) expect(niveaux.has(n), `${c}, niveau ${n}`).toBe(true);
+    }
   });
 
   it('accepte un modèle hors limites, une taille de tapis libre, et refuse un type inconnu', () => {
@@ -103,6 +110,10 @@ describe('clarté des pièces', () => {
     expect(clair('bougie')).toBeLessThan(clair('lanterne'));
     expect(clair('lanterne')).toBeLessThanOrEqual(clair('foyer'));
     expect(clair('foyer')).toBeLessThan(clair('atre_pierre'));
+    expect(clair('bougie')).toBeLessThan(clair('torche'));
+    expect(clair('torche')).toBeLessThan(clair('chandelier'));
+    expect(clair('four_pain')).toBeLessThan(clair('four_double'));
+    expect(clair('four_double')).toBeLessThan(clair('atre_pierre'));
     expect(clair('atre_pierre', 'lanterne', 'lanterne')).toBeGreaterThan(0.85);
     expect(clair(...Array<string>(30).fill('atre_pierre'))).toBeLessThanOrEqual(1);
   });

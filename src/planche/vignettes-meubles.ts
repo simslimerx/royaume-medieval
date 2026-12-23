@@ -39,6 +39,14 @@ function source(type: 'bougie' | 'lanterne', x: number, y: number, l: number, h:
   return [ambiance, ...objets];
 }
 
+type Pose = readonly [id: string, x: number, modele: number];
+
+/** Meubles alignés à la même hauteur `y`, chacun avec sa graine. */
+const rang = (y: number, poses: readonly Pose[], graine: number): ObjetScene[] => poses.flatMap(([id, x, modele], i) => creerMeuble(id, x, y, 0, { modele, graine: graine + i }));
+
+/** Les trois modèles d'un même meuble, tous les `pas` mètres. */
+const trois = (id: string, x: number, pas: number): Pose[] => [0, 1, 2].map((modele) => [id, x + modele * pas, modele] as const);
+
 export const vignettes: Vignette[] = [
   {
     titre: 'Paillasse : 3 modèles',
@@ -145,5 +153,109 @@ export const vignettes: Vignette[] = [
       ]),
       ...source('lanterne', 2.88, 1.72, 4.4, 2.3, 1),
     ],
+  },
+
+  // ---- Une vignette par famille, du niveau 1 au niveau 4.
+  {
+    titre: 'Lits : de la paillasse au lit sculpté',
+    largeurM: 11.6,
+    hauteurM: 2.7,
+    echelle: 2,
+    construire: () => [
+      fond(11.6, 2.7, 'bois', 21),
+      ...rang(1.32, [['paillasse', 0.75, 0], ...trois('lit_planches', 2.0, 1.28), ['lit_bois', 5.95, 0], ...trois('lit_sculpte', 7.5, 1.62)], 31),
+      ...source('bougie', 5.18, 0.42, 11.6, 2.7),
+      ...source('bougie', 8.31, 0.42, 11.6, 2.7),
+    ],
+  },
+  {
+    titre: 'Rangements : du panier à l’armoire',
+    largeurM: 5.2,
+    hauteurM: 3.1,
+    echelle: 2.1,
+    construire: () => [
+      fond(5.2, 3.1, 'bois', 22),
+      ...rang(0.5, trois('panier', 0.75, 0.85), 47),
+      ...rang(1.4, [['coffre', 0.8, 0], ['coffre', 2.15, 1], ['etagere', 3.95, 0]], 44),
+      ...rang(2.5, trois('armoire', 0.95, 1.65), 41),
+      ...source('lanterne', 3.35, 0.5, 5.2, 3.1, 1),
+      ...source('bougie', 2.98, 1.62, 5.2, 3.1),
+    ],
+  },
+  {
+    titre: 'Cuisson : du foyer au four double',
+    largeurM: 6.4,
+    hauteurM: 4.4,
+    echelle: 2,
+    construire: () => [
+      fond(6.4, 4.4, 'terre', 23),
+      ...rang(1.0, [['foyer', 0.75, 0], ['atre_pierre', 2.1, 0], ['four_pain', 3.8, 0], ['four_pain', 5.45, 1]], 54),
+      ...rang(3.2, [['four_double', 1.7, 0], ['four_double', 4.7, 1]], 51),
+    ].map((o) => confiner(o, 6.4, 4.4)),
+  },
+  {
+    titre: 'Tables : de la souche à la table cirée',
+    largeurM: 7.2,
+    hauteurM: 2.9,
+    echelle: 2.05,
+    construire: () => [
+      fond(7.2, 2.9, 'bois', 24),
+      ...rang(0.72, [['souche', 0.55, 0], ...trois('treteaux', 1.85, 2.0)], 61),
+      ...rang(2.12, trois('table_ciree', 1.25, 2.35), 64),
+      ...source('lanterne', 6.95, 0.75, 7.2, 2.9),
+      ...source('bougie', 2.43, 2.3, 7.2, 2.9),
+    ],
+  },
+  {
+    titre: 'Sièges : de la bûche au banc à coussins',
+    largeurM: 5.8,
+    hauteurM: 2.1,
+    echelle: 2.4,
+    construire: () => [
+      fond(5.8, 2.1, 'bois', 25),
+      ...rang(0.55, [...trois('buche', 0.6, 0.62), ...trois('tabouret', 2.55, 0.62), ['chaise', 4.55, 0], ['chaise', 5.25, 1]], 71),
+      ...rang(1.5, trois('banc_coussins', 1.05, 1.85), 74),
+      ...source('bougie', 1.98, 1.02, 5.8, 2.1),
+      ...source('bougie', 4.0, 1.02, 5.8, 2.1, 1),
+    ],
+  },
+  {
+    titre: 'Bureaux : de la tablette au comptoir',
+    largeurM: 6.9,
+    hauteurM: 3.1,
+    echelle: 2.2,
+    construire: () => [
+      fond(6.9, 3.1, 'bois', 26),
+      ...rang(0.42, [['tablette', 0.65, 0], ['tablette', 1.75, 1], ['ecritoire', 2.95, 0], ['ecritoire', 4.05, 1]], 81),
+      ...rang(1.38, trois('bureau_simple', 1.0, 1.7), 84),
+      ...rang(2.5, trois('comptoir', 1.2, 2.25), 87),
+      ...source('lanterne', 5.4, 0.55, 6.9, 3.1, 1),
+      ...source('bougie', 1.86, 1.3, 6.9, 3.1),
+    ],
+  },
+  {
+    titre: 'Bains : du seau à la baignoire',
+    largeurM: 5.8,
+    hauteurM: 2.9,
+    echelle: 2.2,
+    construire: () => [
+      fond(5.8, 2.9, 'bois', 27),
+      ...rang(0.75, [...trois('seau', 0.42, 0.52), ...trois('bassine', 2.2, 0.78), ['baquet', 4.95, 0]], 91),
+      ...rang(2.05, trois('baignoire_bois', 1.05, 1.85), 94),
+      ...source('bougie', 0.94, 1.32, 5.8, 2.9),
+      ...source('lanterne', 4.0, 1.38, 5.8, 2.9),
+    ],
+  },
+  {
+    titre: 'Lumières : de la bougie au chandelier',
+    largeurM: 4.3,
+    hauteurM: 1.3,
+    echelle: 3.4,
+    construire: () =>
+      [
+        fond(4.3, 1.3, 'bois', 28),
+        ...rang(0.72, [['bougie', 0.4, 0], ['torche', 0.95, 0], ['lanterne', 2.05, 1], ['chandelier', 2.8, 0], ['chandelier', 3.65, 1]], 101),
+        ...rang(0.145, [['torche', 1.45, 1]], 104),
+      ].map((o) => confiner(o, 4.3, 1.3)),
   },
 ];
