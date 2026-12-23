@@ -22,6 +22,13 @@ export type Sol = (typeof SOLS)[number];
 export const EAUX = ['aucune', 'riviere', 'lac', 'ocean'] as const;
 export type Eau = (typeof EAUX)[number];
 
+/** Types de forêt. L'ordre fixe l'indice stocké dans `Carte.varietes`. */
+export const ESSENCES = ['feuillus', 'coniferes', 'bouleaux', 'mixte', 'vieille_foret'] as const;
+export type Essence = (typeof ESSENCES)[number];
+/** Types de montagne. L'ordre fixe l'indice stocké dans `Carte.varietes`. */
+export const ROCHES = ['granit', 'calcaire', 'ardoise', 'gres_rouge'] as const;
+export type Roche = (typeof ROCHES)[number];
+
 /** Curiosité placée par la carte, à découvrir en explorant (décision du créateur). */
 export const TYPES_LIEU = ['ruines', 'vieux_pont', 'cercle_pierres', 'grotte', 'cascade', 'arbre_ancien', 'source', 'tour_effondree'] as const;
 export type TypeLieu = (typeof TYPES_LIEU)[number];
@@ -74,6 +81,12 @@ export interface Carte {
   eaux: Uint8Array;
   /** Altitude 0..255 (0 = niveau de l'eau la plus basse). */
   relief: Uint8Array;
+  /**
+   * Variété du paysage par case (demande du créateur : plusieurs types de forêt et de montagne).
+   * Pour une case de forêt : indice dans ESSENCES. Pour une case de montagne : indice dans ROCHES. 0 ailleurs.
+   * Les variétés forment de grandes zones cohérentes (un bois de sapins, une hêtraie, un massif calcaire).
+   */
+  varietes: Uint8Array;
   /** Coin haut-gauche du terrain de départ (COTE_DEPART × COTE_DEPART), sur un sol constructible. */
   depart: { x: number; y: number };
   lieux: readonly Lieu[];
