@@ -15,15 +15,19 @@ export interface Touche {
   alt?: boolean;
 }
 
-export type Groupe = 'Outils' | 'Carte' | 'La chose choisie ou en main' | 'Bâtir' | 'Temps et aides';
+export type Groupe = 'Outils' | 'Carte' | 'La chose choisie ou en main' | 'Bâtir' | 'Terrain' | 'Temps et aides';
 
 export interface Raccourci {
   commande: string;
   libelle: string;
+  /** Autre libellé, dans une partie sur la carte. */
+  libelleCarte?: string;
   groupe: Groupe;
   /** Outil où il agit ; absent : partout. */
   outil?: NomOutil;
   touches: readonly Touche[];
+  /** Seulement dans une partie sur la carte. */
+  carte?: true;
   /** Se répète tant que la touche est tenue. */
   repete?: boolean;
   /** Agit tant que la touche est tenue : la commande reçoit l'appui, puis le relâchement. */
@@ -47,6 +51,7 @@ export const RACCOURCIS: readonly Raccourci[] = [
   { commande: 'outil.meubler', libelle: 'Meubler', groupe: 'Outils', touches: [c('Digit3'), c('Numpad3')] },
   { commande: 'outil.jardin', libelle: 'Jardin', groupe: 'Outils', touches: [c('Digit4'), c('Numpad4')] },
   { commande: 'catalogue', libelle: 'Catalogue', groupe: 'Outils', touches: [c('Digit5'), c('Numpad5')] },
+  { commande: 'outil.terrain', libelle: 'Terrain', groupe: 'Outils', touches: [c('Digit6'), c('Numpad6')], carte: true },
   { commande: 'menu', libelle: 'Menu', groupe: 'Outils', touches: [l('m')] },
   { commande: 'echapper', libelle: 'Annuler le geste, lâcher, désélectionner, fermer ; puis Menu', groupe: 'Outils', touches: [l('escape')] },
 
@@ -56,7 +61,8 @@ export const RACCOURCIS: readonly Raccourci[] = [
   { commande: 'carte.droite', libelle: 'Aller à droite', groupe: 'Carte', touches: [c('KeyD'), c('ArrowRight')], tenu: true },
   { commande: 'zoom.plus', libelle: 'S’approcher', groupe: 'Carte', touches: [l('+'), l('=')], repete: true },
   { commande: 'zoom.moins', libelle: 'S’éloigner', groupe: 'Carte', touches: [l('-')], repete: true },
-  { commande: 'cadrer.terrain', libelle: 'Voir tout le terrain', groupe: 'Carte', touches: [c('Digit0'), c('Numpad0'), c('Home')] },
+  { commande: 'cadrer.terrain', libelle: 'Voir tout le terrain', groupe: 'Carte', touches: [c('Digit0'), c('Numpad0'), c('Home')], libelleCarte: 'Revenir à la maison' },
+  { commande: 'miniCarte', libelle: 'Mini-carte', groupe: 'Carte', touches: [l('c')], carte: true },
   { commande: 'cadrer.selection', libelle: 'Cadrer la chose choisie', groupe: 'Carte', touches: [l('f')] },
 
   { commande: 'annuler', libelle: 'Annuler', groupe: 'La chose choisie ou en main', touches: [l('z', { ctrl: true })], repete: true },
@@ -76,6 +82,11 @@ export const RACCOURCIS: readonly Raccourci[] = [
   { commande: 'coin', libelle: 'Pan coupé', groupe: 'Bâtir', outil: 'batir', touches: [l('k')] },
   { commande: 'basculerTracer', libelle: 'Tracer, ou bouger la carte', groupe: 'Bâtir', outil: 'batir', touches: [l('b')] },
   { commande: 'voirToit', libelle: 'Montrer ou cacher le toit de la maison choisie', groupe: 'Bâtir', touches: [l('t')] },
+
+  { commande: 'travail', libelle: 'Agrandir, rendre, débroussailler', groupe: 'Terrain', outil: 'terrain', touches: [l('v')], carte: true },
+  { commande: 'largeur', libelle: 'Largeur du pinceau', groupe: 'Terrain', outil: 'terrain', touches: [l('l')], carte: true },
+  { commande: 'gomme', libelle: 'Gomme', groupe: 'Terrain', outil: 'terrain', touches: [l('x')], carte: true },
+  { commande: 'valider-zone', libelle: 'Valider la zone peinte', groupe: 'Terrain', outil: 'terrain', touches: [l('enter')], carte: true },
 
   { commande: 'pause', libelle: 'Pause, reprise', groupe: 'Temps et aides', touches: [c('Space')], tenu: true },
   { commande: 'ralentir', libelle: 'Ralentir le temps', groupe: 'Temps et aides', touches: [c('Comma')] },
@@ -116,9 +127,9 @@ function correspond(t: Touche, e: Appui): boolean {
   return t.cle === cle && (!/^[a-z]/.test(cle) || /^f\d/.test(cle) || !!t.maj === e.shiftKey);
 }
 
-/** Raccourci de cet appui dans cet outil, ou null. */
-export const trouverRaccourci = (e: Appui, outil: NomOutil): Raccourci | null =>
-  RACCOURCIS.find((r) => (!r.outil || r.outil === outil) && r.touches.some((t) => correspond(t, e))) ?? null;
+/** Raccourci de cet appui dans cet outil, ou null. Celui d'un outil passe avant celui de tout le jeu. */
+export const trouverRaccourci = (e: Appui, outil: NomOutil, carte = false): Raccourci | null =>
+  [...RACCOURCIS.filter((r) => r.outil === outil), ...RACCOURCIS.filter((r) => !r.outil)].find((r) => (carte || !r.carte) && r.touches.some((t) => correspond(t, e))) ?? null;
 
 const GRAVEES: Readonly<Record<string, string>> = { KeyW: 'Z', KeyA: 'Q', KeyS: 'S', KeyD: 'D', Comma: ';', Period: ':' };
 const NOMS: Readonly<Record<string, string>> = {

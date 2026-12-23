@@ -7,6 +7,8 @@ import { ecranVersMonde, mondeVersEcran } from '../moteur/camera';
 
 export const ECHELLE_MAX = 120;
 const DUREE_RECADRAGE = 0.28;
+/** Un long trajet : on s'élève, on voyage, on redescend. */
+const DUREE_VOYAGE = 1.1;
 
 export interface Marges {
   haut: number;
@@ -25,14 +27,15 @@ export class CameraJeu {
   /** Place prise par les barres, puis par le tiroir ouvert (px). */
   marges: Marges = SANS;
   masque: Marges = SANS;
-  private trajet: { de: Camera; vers: Camera; t: number } | null = null;
+  private trajet: { de: Camera; vers: Camera; t: number; duree: number; recul: number } | null = null;
 
-  constructor(private terrain: Pick<Terrain, 'largeur' | 'hauteur'>) {}
+  /** `chezSoi` : la partie du monde qu'on montre d'abord ; sans elle, tout le terrain. */
+  constructor(private terrain: Pick<Terrain, 'largeur' | 'hauteur'>, private chezSoi: () => Boite = () => ({ x0: 0, y0: 0, x1: terrain.largeur, y1: terrain.hauteur })) {}
 
   /** Échelle à laquelle le terrain entier tient entre les barres. */
   get echelleMin(): number {
     const { marges: m } = this;
-    return borne(Math.min((this.largeur - m.gauche - m.droite) / (this.terrain.largeur + 1), (this.hauteur - m.haut - m.bas) / (this.terrain.hauteur + 1)), 8, ECHELLE_MAX);
+    return borne(Math.min((this.largeur - m.gauche - m.droite) / (this.terrain.largeur + 1), (this.hauteur - m.haut - m.bas) / (this.terrain.hauteur + 1)), this.terrain.largeur > 100 ? 0.2 : 8, ECHELLE_MAX);
   }
 
   /** Partie de la carte que rien ne cache, en pixels. */
@@ -104,7 +107,7 @@ export class CameraJeu {
     this.aller(this.cadre(b, o.marge ?? 0.5, o.echelleMax ?? ECHELLE_MAX), o.anime !== false);
   }
   recadrerTerrain(anime = true): void {
-    this.recadrer({ x0: 0, y0: 0, x1: this.terrain.largeur, y1: this.terrain.hauteur }, { anime });
+    this.recadrer(this.chezSoi(), { anime, marge: this.terrain.largeur > 100 ? 2 : 0.5 });
   }
 
   /** Glisse juste assez pour que `b` sorte de derrière un tiroir ; ne fait rien si on la voit déjà. */
@@ -138,8 +141,12 @@ export class CameraJeu {
   }
 
   private aller(vers: Camera, anime: boolean): void {
-    if (anime) this.trajet = { de: { ...this.vue }, vers, t: 0 };
-    else {
+    if (anime) {
+      // Distance en écrans, à la plus éloignée des deux vues.
+      const loin = (Math.hypot(vers.cx - this.vue.cx, vers.cy - this.vue.cy) * Math.min(vers.echelle, this.vue.echelle)) / Math.min(this.largeur, this.hauteur);
+      const voyage = loin > 1.2;
+      this.trajet = { de: { ...this.vue }, vers, t: 0, duree: voyage ? DUREE_VOYAGE : DUREE_RECADRAGE, recul: voyage ? Math.min(1.8, Math.log(loin) + 0.3) : 0 };
+    } else {
       this.trajet = null;
       Object.assign(this.vue, vers);
       this.borner();
@@ -150,9 +157,9 @@ export class CameraJeu {
   avancer(dt: number): void {
     const j = this.trajet;
     if (!j) return;
-    j.t = Math.min(1, j.t + dt / DUREE_RECADRAGE);
-    const k = 1 - (1 - j.t) ** 3;
-    this.vue.echelle = Math.exp(Math.log(j.de.echelle) + (Math.log(j.vers.echelle) - Math.log(j.de.echelle)) * k);
+    j.t = Math.min(1, j.t + dt / j.duree);
+    const k = j.recul ? j.t * j.t * (3 - 2 * j.t) : 1 - (1 - j.t) ** 3;
+    this.vue.echelle = Math.exp(Math.log(j.de.echelle) + (Math.log(j.vers.echelle) - Math.log(j.de.echelle)) * k - j.recul * 4 * k * (1 - k));
     this.vue.cx = j.de.cx + (j.vers.cx - j.de.cx) * k;
     this.vue.cy = j.de.cy + (j.vers.cy - j.de.cy) * k;
     if (j.t >= 1) this.trajet = null;

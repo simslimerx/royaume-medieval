@@ -27,16 +27,24 @@ function schema(dessin: string): HTMLElement {
   return e;
 }
 
+/** Gestes propres à une partie sur la carte. */
+const GESTES_CARTE: readonly [string, string, string][] = [
+  ['Agrandir ton terrain', 'Outil Terrain : peins les cases à ajouter, en partant de chez toi, puis touche Valider. La gomme efface, deux doigts bougent la carte.', `<rect x="16" y="18" width="34" height="34" class="piece"/><path d="M50 26h14v8h8v10H50z" class="piece vive"/>${doigt(70, 44)}`],
+  ['Débroussailler', 'Touche un buisson sauvage, ou peins toute une zone avec l’outil Terrain. Les arbres et les rochers attendront un bûcheron et un carrier.', `<circle cx="36" cy="38" r="12" class="onde"/><circle cx="58" cy="30" r="12" class="onde"/>${doigt(48, 48)}`],
+  ['Tracer une route', 'Outil Jardin, rayon Routes : dessine-la d’un trait sur ton terrain. Au-dessus de l’eau, un pont se bâtit tout seul.', `<path d="M12 52C34 50 60 30 88 22" class="cloture"/><path d="M50 8v54" class="fleche"/>${doigt(86, 22)}`],
+  ['Se repérer', 'Le bouton Maison ramène chez toi. La mini-carte montre ce que tu as découvert : touche un endroit pour t’y rendre.', `<rect x="28" y="12" width="44" height="46" class="piece vive"/>${fleche('M40 46L58 26')}${doigt(60, 24)}`],
+];
 /** Deux doigts qui glissent ensemble. */
 export const schemaDeuxDoigts = (): HTMLElement => schema(`${fleche('M34 44L58 24')}${fleche('M52 54L76 34')}${doigt(32, 46)}${doigt(50, 56)}`);
 
 /** Le panneau des touches, tiré de la table des raccourcis. */
-function touches(): HTMLElement {
-  const groupes = [...new Set(RACCOURCIS.map((r) => r.groupe))];
+function touches(carte: boolean): HTMLElement {
+  const montres = RACCOURCIS.filter((r) => !r.discret && (carte || !r.carte));
+  const groupes = [...new Set(montres.map((r) => r.groupe))];
   const nom = (t: Touche): string => nomTouche(t, dispositionClavier(), surMac());
   const ligne = (noms: string[], libelle: string): HTMLElement => h('div', 'raccourci', h('span', 'noms', ...noms.map((n) => h('kbd', '', n))), h('span', '', libelle));
   return h('div', 'groupes',
-    ...groupes.map((g) => h('section', '', h('h2', '', g), ...RACCOURCIS.filter((r) => r.groupe === g && !r.discret).map((r) => ligne(r.affiche ? [r.affiche] : [...new Set(r.touches.map(nom))], r.libelle)))),
+    ...groupes.map((g) => h('section', '', h('h2', '', g), ...montres.filter((r) => r.groupe === g).map((r) => ligne(r.affiche ? [r.affiche] : [...new Set(r.touches.map(nom))], (carte && r.libelleCarte) || r.libelle)))),
     h('section', '', h('h2', '', 'Souris'), ...SOURIS.map(([geste, effet]) => ligne([geste], effet))));
 }
 
@@ -46,9 +54,9 @@ export interface Aide {
 }
 
 /** Au doigt, les gestes ; au clavier, les touches et la souris. */
-export function creerAide(fermer: () => void, perdue: () => boolean): Aide {
+export function creerAide(fermer: () => void, perdue: () => boolean, carte = false): Aide {
   const garde = h('p', 'phrase');
-  const fiches = GESTES.map(([titre, texte, dessin]) => h('div', 'geste', schema(dessin), h('div', '', h('h2', '', titre), h('p', '', texte))));
+  const fiches = [...(carte ? GESTES_CARTE : []), ...GESTES].map(([titre, texte, dessin]) => h('div', 'geste', schema(dessin), h('div', '', h('h2', '', titre), h('p', '', texte))));
   const auClavier = h('div', 'si-clavier');
   const retour = bouton('retour', fermer, icone('retour'), h('span', '', 'Carte'));
   const element = h('div', 'plein aide',
@@ -59,7 +67,7 @@ export function creerAide(fermer: () => void, perdue: () => boolean): Aide {
     element,
     ouvrir() {
       // Refait à chaque fois : la disposition du clavier a pu être lue entre-temps.
-      auClavier.replaceChildren(touches());
+      auClavier.replaceChildren(touches(carte));
       garde.textContent = `Tu peux toujours revenir en arrière avec Annuler. ${perdue() ? 'Ici, ta partie ne s’enregistre pas : avant de fermer la page, ouvre le Menu, puis « Copier ou reprendre ».' : 'Ta partie s’enregistre toute seule.'}`;
       element.hidden = false;
       retour.focus({ preventScroll: true });

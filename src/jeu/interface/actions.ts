@@ -9,8 +9,10 @@ import {
 import type { Cible } from '../contrat';
 import { QUART, changerModele, modelesDe, tournerDe } from './edition';
 import type { NomIcone } from './icones';
+import { direNature } from './nature';
 import { estAccroche, estMural } from './outils/mural';
 import { estEnSerie } from './outils/poser';
+import type { Travail } from './outils/pinceau';
 import type { Main } from './outils/types';
 import type { Session } from './session';
 
@@ -57,6 +59,9 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
     };
   }
   if (!c) {
+    const dit = s.nature && direNature(etat, s.nature);
+    if (dit) return { titre: dit.titre, actions: dit.buisson ? [a('couper', 'Débroussailler', 'serpe', () => s.couperBuisson())] : [] };
+    if (s.outil === 'terrain') return { titre: '', actions: outilTerrain(s, a) };
     if (s.outil !== 'batir' || !etat.maisons.length) return { titre: '', actions: [] };
     return {
       titre: '',
@@ -186,6 +191,27 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
     }
   }
 }
+
+type Faire = (id: string, libelle: string, icone: NomIcone, faire: () => void, plus?: Partial<Action>) => Action;
+/** Le pinceau du terrain : ce qu'on fait des cases peintes, sa largeur, la gomme, et Valider dès qu'il y a de quoi. */
+function outilTerrain(s: Session, a: Faire): Action[] {
+  const { pinceau: p } = s;
+  const travail = (t: Travail, libelle: string, icone: NomIcone): Action => a(t, libelle, icone, () => p.choisirTravail(t), { actif: p.travail === t });
+  return [
+    ...(p.vide ? [] : [a('valider-zone', 'Valider', 'valider', () => s.validerPinceau(), { principal: true })]),
+    travail('agrandir', 'Agrandir', 'agrandir'), travail('rendre', 'Rendre', 'rendre'), travail('debroussailler', 'Débroussailler', 'serpe'),
+    a('largeur', `Pinceau ${p.largeur} m`, 'pinceau', () => p.largeurSuivante()),
+    a('gomme', 'Gomme', 'gomme', () => { p.gomme = !p.gomme; }, { actif: p.gomme }),
+  ];
+}
+
+const CONSIGNES: Record<Travail, string> = {
+  agrandir: 'Peins les cases à ajouter, en partant de ton terrain.',
+  rendre: 'Peins les cases de ton terrain que tu veux rendre.',
+  debroussailler: 'Peins les buissons à couper sur ton terrain.',
+};
+/** Ce que dit le bandeau du pinceau : quoi faire, puis ce que donnerait la zone peinte. */
+export const consignePinceau = (s: Session): string => (s.pinceau.vide ? (s.pinceau.gomme ? 'La gomme efface ce que tu as peint.' : CONSIGNES[s.pinceau.travail]) : s.pinceau.apercu.resume);
 
 /** Consigne montrée tant qu'un objet est en main. */
 export function consigne(m: Main): string {

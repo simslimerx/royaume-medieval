@@ -3,7 +3,8 @@ import type { Vec } from '../../../rendu/contrat';
 import type { Cible, Marque } from '../../contrat';
 import type { Session } from '../session';
 
-export type NomOutil = 'regarder' | 'batir' | 'meubler' | 'jardin';
+/** `terrain` : seulement dans une partie sur la carte. */
+export type NomOutil = 'regarder' | 'batir' | 'meubler' | 'jardin' | 'terrain';
 
 /** Objet qui reste en main après la pose. `fixe` : le joueur a choisi ce modèle ; sinon il change à chaque pose. */
 interface Serie<G> {

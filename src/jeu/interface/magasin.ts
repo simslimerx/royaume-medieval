@@ -20,6 +20,8 @@ export class Partie {
   stockagePerdu = false;
   /** Faux tant que le joueur n'a pas décidé du sort d'une sauvegarde illisible : rien n'est écrit. */
   ecritureAutorisee = true;
+  /** Un pays qu'on vient de créer : ses premiers lieux s'annoncent. */
+  neuve = false;
   private readonly abonnes: (() => void)[] = [];
 
   constructor(etat: EtatJeu = etatInitial(1), private rangement: Rangement | null = null) {

@@ -189,7 +189,9 @@ function sceneNature(e: EntreeCatalogue, modele: number, graine: number, rapport
   const animal: ObjetScene = { couche: 'exterieurBas', dessiner: (ctx, env) => dessinerAnimal(ctx, espece, POSE_REPOS, env, options) };
   const dansLeau = ['nageur', 'poisson'].includes(ANIMAUX[espece].allure);
   if (ANIMAUX[espece].allure !== 'poisson') animal.dessinerOmbre = (ctx, env) => ombreAnimal(ctx, espece, POSE_REPOS, env, options);
-  const eau: ObjetScene = { couche: 'sol', dessiner: (ctx, env) => nappeEau(ctx, env, { forme: zone, graine: 4 }, climat) };
+  // Les rives restent loin du cadre : on est au milieu de l'eau.
+  const large = rectangle(0, 0, cadre.hauteur * 3 + 4, cadre.hauteur * 3 + 4);
+  const eau: ObjetScene = { couche: 'sol', dessiner: (ctx, env) => nappeEau(ctx, env, { forme: large, graine: 4 }, climat) };
   return { cadre, objets: [dansLeau ? eau : gazon(zone, graine), placer(animal, 0, 0, -0.35)] };
 }
 

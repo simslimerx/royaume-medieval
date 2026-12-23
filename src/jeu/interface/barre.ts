@@ -1,11 +1,12 @@
-import { ALLURES } from '../../modele';
-import { type Action, consigne, contexte } from './actions';
+import { ALLURES, climatDe } from '../../modele';
+import type { Climat } from '../../carte/contrat';
+import { type Action, consigne, consignePinceau, contexte } from './actions';
 import type { Peintre } from '../../catalogue/peintre';
 import type { Commandes } from './commandes';
 import { indiquerSuite } from './defilement';
 import { bouton, boutonIcone, h, habillerBouton, presser } from './dom';
 import { type NomIcone, icone } from './icones';
-import { type ModeDeJeu, selonMode } from './mode';
+import { type ModeDeJeu, insecables, selonMode } from './mode';
 import { estEnSerie } from './outils/poser';
 import type { NomOutil } from './outils/types';
 import { entrees } from './tiroirs/contenus';
@@ -21,6 +22,10 @@ const ICONES_VITESSE: readonly NomIcone[] = ['pause', 'lecture', 'vite', 'vite']
 export const texteVitesse = (v: 0 | 1 | 2 | 3): string => (v ? `×${String(ALLURES[v]).replace('.', ',')}` : 'Pause');
 
 export const texteHeure = (heure: number): string => `${Math.floor(heure)} h ${String(Math.floor((heure % 1) * 60)).padStart(2, '0')}`;
+
+const SAISONS_DITES: Record<Climat['saison'], string> = { printemps: 'Printemps', ete: 'Été', automne: 'Automne', hiver: 'Hiver' };
+/** « Printemps, jour 3 ». */
+export const texteJour = (c: Climat): string => `${SAISONS_DITES[c.saison]}, jour ${c.jourDeSaison}`;
 
 export interface Barres {
   haut: HTMLElement;
@@ -39,6 +44,8 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
   // ── En haut
   const aiguille = h('span', 'aiguille');
   const lecture = h('span', '');
+  // Le calendrier n'existe que sur la carte.
+  const date = s.surLaCarte ? h('span', 'date') : null;
   /** Bouton d'une commande : le clic et la touche font la même chose. */
   const cmd = (commande: string, ic: NomIcone, libelle: string, classe = ''): HTMLButtonElement => marquer(boutonIcone(classe, ic, libelle, () => commandes[commande]!()), commande, libelle);
   // Cinq touchers rapides sur l'heure : le panneau de mesures, pour qui sait qu'il existe.
@@ -51,7 +58,7 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
     touchers = [];
     s.ouvrir(null);
     commandes['diagnostic']!();
-  }, h('span', 'cadran', aiguille), lecture), 'heure', 'Régler l’heure');
+  }, h('span', 'cadran', aiguille), date ? h('span', 'moment', lecture, date) : lecture), 'heure', 'Régler l’heure');
   heure.setAttribute('aria-label', 'Régler l’heure');
   const vitesse = marquer(boutonIcone('', 'lecture', '', () => commandes['basculerVitesse']!()), 'pause', 'Changer la vitesse du temps ; Espace : pause ou reprise');
   vitesse.classList.add('vitesse');
@@ -70,7 +77,8 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
   const boutons = OUTILS.map(([nom, ic, libelle]) => cmd(`outil.${nom}`, ic, libelle));
   // Le menu est aussi en bas : sur un grand téléphone, le pouce n'atteint pas le haut.
   const menuBas = cmd('menu', 'menu', 'Menu');
-  const outils = h('nav', 'outils', ...boutons, cmd('catalogue', 'catalogue', 'Catalogue'), menuBas);
+  const boutonTerrain = s.surLaCarte ? cmd('outil.terrain', 'terrain', 'Terrain') : null;
+  const outils = h('nav', `outils${boutonTerrain ? ' sept' : ''}`, ...boutons, boutonTerrain, cmd('catalogue', 'catalogue', 'Catalogue'), menuBas);
   outils.setAttribute('aria-label', 'Outils');
 
   // ── Un doigt : tracer, ou bouger la carte
@@ -117,6 +125,15 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
   let imageDe = '';
   const montrerMain = (): void => {
     const m = s.main;
+    if (s.outil === 'terrain') {
+      // Le pinceau : quoi peindre, puis ce que ça donnerait.
+      bandeau.hidden = false;
+      image.hidden = true;
+      bandeau.classList.toggle('refus', !s.pinceau.vide && !s.pinceau.apercu.possible);
+      texteConsigne.textContent = insecables(consignePinceau(s));
+      return;
+    }
+    bandeau.classList.remove('refus');
     bandeau.hidden = !m;
     if (!m) return;
     texteConsigne.textContent = selonMode(consigne(m), mode());
@@ -135,18 +152,20 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
   const annonces = h('div', 'annonces', bulle);
 
   let minute = -1;
+  let jour = '';
   let dit: string | null = '';
   return {
     haut, outils, contexte: barreContexte, annonces, doigt,
     rafraichir() {
       OUTILS.forEach(([nom], i) => presser(boutons[i]!, s.outil === nom));
+      if (boutonTerrain) presser(boutonTerrain, s.outil === 'terrain');
       const v = s.partie.etat.horloge.vitesse;
       // Une pause voulue par le jeu se distingue d'une pause voulue par le joueur.
       vitesse.classList.toggle('chantier', s.partie.enChantier);
       habillerBouton(vitesse, ICONES_VITESSE[v]!, s.partie.enChantier ? 'Pause chantier' : v ? `Temps ${texteVitesse(v)}` : 'Pause');
       vitesse.setAttribute('aria-label', s.partie.enChantier ? 'Temps en pause pendant la construction ; toucher pour le relancer' : vitesse.textContent!);
-      annuler.disabled = !s.partie.peutAnnuler;
-      refaire.disabled = !s.partie.peutRefaire;
+      annuler.disabled = !s.peutAnnuler;
+      refaire.disabled = !s.peutRefaire;
       presser(aimant, s.aimant);
       presser(menu, s.tiroir === 'menu');
       presser(menuBas, s.tiroir === 'menu');
@@ -163,6 +182,15 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
         minute = m;
         lecture.textContent = texteHeure(maintenant);
         aiguille.style.transform = `rotate(${(maintenant / 12) * 360}deg)`;
+        if (date) {
+          const c = climatDe(s.partie.etat);
+          const dit = `${texteJour(c)}, année ${c.annee}`;
+          if (dit !== jour) {
+            jour = dit;
+            date.replaceChildren(texteJour(c), h('span', 'annee', `, an ${c.annee}`));
+            heure.setAttribute('aria-label', `${dit}. Régler l’heure`);
+          }
+        }
       }
       const texte = s.message?.texte ?? null;
       if (texte !== dit) {

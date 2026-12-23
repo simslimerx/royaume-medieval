@@ -1,6 +1,7 @@
 import type { Vec } from '../../rendu/contrat';
 import { contexte } from './actions';
 import { changerModele, decalerDe, tournerDe } from './edition';
+import { TRAVAUX } from './outils/pinceau';
 import type { NomOutil } from './outils/types';
 import { seTourne } from './selection';
 import type { NomTiroir, Session } from './session';
@@ -61,7 +62,7 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
   };
 
   return {
-    'outil.regarder': outil('regarder'), 'outil.batir': outil('batir'), 'outil.meubler': outil('meubler'), 'outil.jardin': outil('jardin'),
+    'outil.regarder': outil('regarder'), 'outil.batir': outil('batir'), 'outil.meubler': outil('meubler'), 'outil.jardin': outil('jardin'), 'outil.terrain': outil('terrain'),
     catalogue: o.catalogue,
     menu: () => s.ouvrir(s.tiroir === 'menu' ? null : 'menu'),
     aide: o.aide,
@@ -98,6 +99,15 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
       s.tracer = !s.tracer;
       s.version++;
     },
+    miniCarte: () => {
+      s.miniCarte = !s.miniCarte;
+      s.version++;
+    },
+    travail: () => {
+      s.pinceau.choisirTravail(TRAVAUX[(TRAVAUX.indexOf(s.pinceau.travail) + 1) % TRAVAUX.length]!);
+      s.version++;
+    },
+    largeur: action('largeur'), gomme: action('gomme'), 'valider-zone': () => s.validerPinceau(),
     voirToit: () => s.basculerToit(),
     pause: (appui = true) => s.tenirEspace(appui),
     basculerVitesse: () => s.partie.reglerVitesse((s.partie.etat.horloge.vitesse + 1) % 4),

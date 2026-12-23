@@ -1,22 +1,25 @@
-import { type ResultatDetaille, changerTexte, contourCible, contourMaison, maisonDe, memeCible, quoiSous } from '../../modele';
+import { type ResultatDetaille, boiteTerrain, changerTexte, contourCible, contourMaison, contourNature, debroussailler, lieuxDecouverts, maisonDe, memeCible, natureSous, quoiSous } from '../../modele';
 import type { Vec } from '../../rendu/contrat';
 import { type Boite, boite } from '../../rendu/formes';
-import type { Affichage, Cible, EtatJeu, Marque } from '../contrat';
+import type { Affichage, Cible, CibleNature, EtatJeu, Marque } from '../contrat';
 import { CameraJeu } from './camera';
 import type { DeuxDoigts, EcouteurGestes } from './gestes';
 import { Partie } from './magasin';
+import { direDecouverte, direNature } from './nature';
 import { batir } from './outils/batir';
 import { deplacer } from './outils/deplacer';
 import { jardin } from './outils/jardin';
 import { meubler } from './outils/meubler';
 import { attraper, prises, tirer, vuePrise } from './outils/poignees';
+import { Pinceau, rondPinceau } from './outils/pinceau';
 import { gestePoser, toucherAvec } from './outils/poser';
 import { regarder } from './outils/regarder';
+import { terrain } from './outils/terrain';
 import { RotationDeux } from './outils/tourner';
 import type { GesteOutil, Main, NomOutil, Outil } from './outils/types';
 import { type Choisie, Selection, enChoisie, maisonDeCible, seTourne } from './selection';
 
-export type NomTiroir = 'meubles' | 'jardin' | 'sol' | 'mur' | 'toit' | 'ouverture' | 'teinte' | 'menu' | 'plans' | 'plus' | 'modele';
+export type NomTiroir = 'meubles' | 'jardin' | 'sol' | 'mur' | 'toit' | 'ouverture' | 'teinte' | 'menu' | 'plans' | 'plus' | 'modele' | 'decouvertes';
 
 export interface Guides {
   marques: readonly Marque[];
@@ -36,7 +39,9 @@ export interface Avis {
 /** Première phrase d'un message qui en colle plusieurs. */
 export const unePhrase = (texte: string): string => /^.*?[.!?](?=\s+\p{Lu})/u.exec(texte)?.[0] ?? texte;
 
-const OUTILS: Record<NomOutil, Outil> = { regarder, batir, meubler, jardin };
+const OUTILS: Record<NomOutil, Outil> = { regarder, batir, meubler, jardin, terrain };
+/** En deçà (px par mètre), un arbre est trop petit pour être touché. */
+const ECHELLE_NATURE = 6;
 /** Une pancarte en cours d'écriture. Le texte n'est enregistré qu'à la validation : un seul pas. */
 export interface Ecriture {
   cible: Choisie;
@@ -73,6 +78,11 @@ export class Session implements EcouteurGestes {
   readonly styles: { porte: string; fenetre: string } = { porte: 'porte_planches', fenetre: 'volet_bois' };
   readonly selection = new Selection();
   readonly camera: CameraJeu;
+  readonly pinceau = new Pinceau();
+  /** Arbre, rocher, buisson sauvage ou lieu touché : on le montre et on l'explique, rien de plus. */
+  nature: CibleNature | null = null;
+  /** Mini-carte ouverte. */
+  miniCarte = false;
   guides: Guides = { marques: [] };
   message: Avis | null = null;
   vibrer: (ms: number) => void = () => {};
@@ -94,11 +104,56 @@ export class Session implements EcouteurGestes {
   private memoMarques: { cle: string; apercu: EtatJeu; marques: readonly Marque[] } | null = null;
 
   constructor(readonly partie: Partie = new Partie()) {
-    this.camera = new CameraJeu(partie.etat.terrain);
+    this.camera = new CameraJeu(partie.etat.terrain, () => boiteTerrain(partie.etat));
+    this.connus = new Set(partie.neuve ? [] : lieuxDecouverts(partie.etat).map((l) => l.id));
+    this.guetter();
     partie.ecouter(() => {
+      this.guetter();
+      if (this.nature && !contourNature(partie.etat, this.nature)) this.nature = null;
       this.selection.revalider(partie.etat);
       this.version++;
     });
+  }
+
+  /** Partie sur la carte, et non dans l'Atelier. */
+  get surLaCarte(): boolean {
+    return !!this.partie.etat.carte;
+  }
+  /** Lieux déjà annoncés au joueur. */
+  private readonly connus: Set<string>;
+  private brume: unknown = null;
+  /** Annonce les lieux que le brouillard vient de rendre. */
+  private guetter(): void {
+    const { etat } = this.partie;
+    if (!etat.carte || etat.carte.decouvert === this.brume) return;
+    this.brume = etat.carte.decouvert;
+    const neufs = lieuxDecouverts(etat).filter((l) => !this.connus.has(l.id));
+    if (!neufs.length) return;
+    neufs.forEach((l) => this.connus.add(l.id));
+    this.aDire.push(direDecouverte(neufs.map((l) => l.type)));
+  }
+  /** Ce qui sera dit quand la bulle sera libre. */
+  private readonly aDire: string[] = [];
+
+  /** Applique ce qui est peint : un seul pas d'annulation. */
+  validerPinceau(): void {
+    const { pinceau } = this;
+    if (pinceau.vide) return this.avis('Peins d’abord une zone sur la carte.');
+    if (!this.appliquer(pinceau.resultat(this.partie.etat), false)) return;
+    pinceau.vider();
+    pinceau.suivre(this.partie.etat);
+  }
+  couperBuisson(): void {
+    if (this.nature?.genre !== 'sauvage') return;
+    const { sauvageId } = this.nature;
+    this.nature = null;
+    this.appliquer(debroussailler(this.partie.etat, sauvageId), false);
+  }
+  get peutAnnuler(): boolean {
+    return this.partie.peutAnnuler || (this.outil === 'terrain' && this.pinceau.peutReculer);
+  }
+  get peutRefaire(): boolean {
+    return this.partie.peutRefaire && !(this.outil === 'terrain' && this.pinceau.peutReculer);
   }
 
   // ───────────────────────────── Commandes des boutons ─────────────────────────────
@@ -116,12 +171,13 @@ export class Session implements EcouteurGestes {
     this.arreterGeste();
     this.entrerDans(o);
     this.main = null;
+    this.nature = null;
     this.duTiroir = null;
     this.maisonEntiere = false;
     this.tracer = true;
     this.tiroir = o === 'meubler' ? 'meubles' : o === 'jardin' ? 'jardin' : null;
     const c = this.selection.cible;
-    const garder = !!c && (o === 'regarder' ? c.genre !== 'ouverture' : o === 'batir' ? 'maisonId' in c : o === 'meubler' ? c.genre === 'meuble' : c.genre === 'exterieur' || c.genre === 'trace');
+    const garder = !!c && (o === 'regarder' ? c.genre !== 'ouverture' : o === 'batir' ? 'maisonId' in c : o === 'terrain' ? false : o === 'meubler' ? c.genre === 'meuble' : c.genre === 'exterieur' || c.genre === 'trace');
     if (!garder) this.selection.choisir(null);
     else if (o === 'batir' && c.genre === 'maison') {
       // Une maison d'une seule pièce : ses poignées sont tout de suite là.
@@ -143,6 +199,7 @@ export class Session implements EcouteurGestes {
     if (fini && this.duTiroir) this.tiroir = this.duTiroir;
     this.duTiroir = null;
     this.main = m;
+    this.nature = null;
     if (m) this.selection.choisir(null);
     this.version++;
   }
@@ -226,13 +283,14 @@ export class Session implements EcouteurGestes {
     this.finirEcriture(false);
     this.arreterGeste();
     this.nouvelleAction();
+    if (this.outil === 'terrain' && this.pinceau.reculer()) return void this.version++;
     this.partie.annuler();
   }
   refaire(): void {
     this.finirEcriture(false);
     this.arreterGeste();
     this.nouvelleAction();
-    this.partie.refaire();
+    if (this.peutRefaire) this.partie.refaire();
   }
 
   private dejaDit = '';
@@ -268,10 +326,10 @@ export class Session implements EcouteurGestes {
       this.main = null;
     }
     const p = this.camera.versMonde(ecran);
-    if (double) {
+    if (double && this.outil !== 'terrain') {
       const [c] = quoiSous(this.partie.etat, p, { tolerance: this.camera.metres(22) });
-      if (!c) return this.camera.recadrerTerrain();
-      const maison = maisonDeCible(this.partie.etat, c);
+      if (!c && !this.natureEn(p)) return this.camera.recadrerTerrain();
+      const maison = maisonDeCible(this.partie.etat, c ?? null);
       if (maison && this.outil === 'regarder') {
         this.selection.choisir({ genre: 'maison', maisonId: maison });
         return this.camera.recadrer(this.boiteDe(this.selection.cible)!, { marge: 0.9 });
@@ -280,11 +338,17 @@ export class Session implements EcouteurGestes {
     // Toucher la carte referme le tiroir ; l'outil peut en rouvrir un.
     this.tiroir = null;
     OUTILS[this.outil].toucher(this, ecran);
+    this.nature = this.selection.cible || this.outil === 'terrain' || this.outil === 'meubler' ? null : this.natureEn(p);
+    const dit = this.nature && direNature(this.partie.etat, this.nature);
+    if (dit) this.avis(dit.phrase);
+  }
+  private natureEn(p: Vec): CibleNature | null {
+    return this.surLaCarte && this.camera.vue.echelle >= ECHELLE_NATURE ? (natureSous(this.partie.etat, p, { tolerance: this.camera.metres(22) })[0] ?? null) : null;
   }
 
   /** Doigt maintenu : prend la chose qui est dessous, quel que soit l'outil. */
   toucherLong(ecran: Vec): void {
-    if (this.main || this.ecriture) return;
+    if (this.main || this.ecriture || this.outil === 'terrain') return;
     const [c] = quoiSous(this.partie.etat, this.camera.versMonde(ecran), {
       tolerance: this.camera.metres(20), genres: ['meuble', 'exterieur', 'trace', 'ouverture', 'piece', 'maison'], toitsOuverts: this.toitsOuverts(), preferer: this.selection.cible,
     });
@@ -463,6 +527,8 @@ export class Session implements EcouteurGestes {
   /** Un cran en arrière : l'objet en main, puis la sélection, puis le tiroir. Faux s'il n'y a rien à lâcher. */
   lacher(): boolean {
     if (this.main) this.prendre(null, true);
+    else if (this.outil === 'terrain' && !this.pinceau.vide) this.pinceau.vider();
+    else if (this.nature) this.nature = null;
     else if (this.selection.cible) this.selection.choisir(null);
     else if (this.tiroir) this.tiroir = null;
     else return false;
@@ -479,6 +545,11 @@ export class Session implements EcouteurGestes {
 
   /** La souris passe ici (px), ou s'en va : retient ce qu'un clic choisirait, et rend le pointeur à montrer. */
   survoler(p: Vec | null): string {
+    if (this.outil === 'terrain' && !this.geste) {
+      this.pinceau.ici = p && this.camera.versMonde(p);
+      this.memoMarques = null;
+      return p ? 'crosshair' : '';
+    }
     const avant = this.survol;
     const { curseur, cible } = this.viser(p);
     this.survol = cible && !(this.selection.cible && memeCible(cible, this.selection.cible)) ? cible : null;
@@ -517,6 +588,12 @@ export class Session implements EcouteurGestes {
     this.deriver(dt);
     this.rebond = Math.max(0, this.rebond - dt);
     if (this.message && (this.message.reste -= dt) <= 0) this.message = null;
+    if (!this.message && this.aDire.length) this.avis(this.aDire.shift()!);
+    if (this.outil === 'terrain') {
+      const { version } = this.pinceau;
+      this.pinceau.suivre(this.partie.etat, dt);
+      if (version !== this.pinceau.version && !this.geste) this.version++;
+    }
     if (this.geste?.defile && this.auLarge) this.defiler(dt);
   }
   private defiler(dt: number): void {
@@ -557,7 +634,7 @@ export class Session implements EcouteurGestes {
   private marques(): readonly Marque[] {
     const etat = this.guides.apercu ?? this.partie.etat;
     const { vue } = this.camera;
-    const cle = [this.partie.version, this.selection.version, this.version, vue.echelle, vue.cx, vue.cy, this.rebond, this.outil].join();
+    const cle = [this.partie.version, this.selection.version, this.version, vue.echelle, vue.cx, vue.cy, this.rebond, this.outil, this.pinceau.version].join();
     if (this.memoMarques?.cle === cle && !this.guides.marques.length && !this.guides.apercu) return this.memoMarques.marques;
     const marques = this.composer(etat);
     this.memoMarques = { cle, apercu: etat, marques };
@@ -585,6 +662,9 @@ export class Session implements EcouteurGestes {
       const c = this.survol;
       if (c.genre !== 'sommet' && c.genre !== 'mur') for (const points of this.contours(etat, c)) res.push({ style: 'fantome', points, ferme: true });
     }
+    const nature = !cible && this.nature && contourNature(etat, this.nature);
+    if (nature) res.push({ style: 'selection', points: this.rebondi(nature.points), ferme: true });
+    if (this.outil === 'terrain' && this.pinceau.ici) res.push({ style: 'aimant', points: rondPinceau(this.pinceau), ferme: true });
     if (this.main?.genre === 'coin') {
       for (const m of etat.maisons) for (const p of m.pieces) for (let index = 0; index < p.contour.length; index++) {
         const c = contourCible(etat, { genre: 'sommet', maisonId: m.id, pieceId: p.id, index });

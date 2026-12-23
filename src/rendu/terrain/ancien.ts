@@ -18,9 +18,11 @@ const RECUL = TABLE * 64;
 
 /** Écart entre deux symboles, en mètres : une puissance de deux, pour que la grille reste ancrée au monde. */
 const ecartSymboles = (e: number): number => 2 ** Math.round(Math.log2(13 / e));
+/** Traits et symboles se règlent sur `e / gros` : `gros` vaut le nombre de pixels de canevas par pixel d'écran. */
 
 /** Fond en aplats, pixel par pixel. Mêmes règles de raccord que `peindreSol`. */
-export function peindreAplats(ch: Champs, px0: number, py0: number, l: number, h: number, e: number, climat: Climat): Uint8ClampedArray<ArrayBuffer> {
+export function peindreAplats(ch: Champs, px0: number, py0: number, l: number, h: number, e: number, climat: Climat, gros = 1): Uint8ClampedArray<ArrayBuffer> {
+  const vue = e / gros;
   const image = new Uint8ClampedArray(l * h * 4);
   const { taches } = tablesDeBruit();
   const { canaux, pas, nx, presentes } = ch;
@@ -30,13 +32,13 @@ export function peindreAplats(ch: Champs, px0: number, py0: number, l: number, h
   const eauLarge = parSaison(['#4f8fae', '#5291ae', '#4a87a3', '#50829d'], climat);
   const glace: Rvb = [208, 224, 230];
   const neige: Rvb = [244, 243, 238];
-  const trait = Math.max(0.06, 0.62 / e);
+  const trait = Math.max(0.06, 0.62 / vue);
   // Traits de côte : l'écart suit l'échelle, par puissances de deux.
-  const pasCote = 2 ** Math.round(Math.log2(5 / e));
+  const pasCote = 2 ** Math.round(Math.log2(5 / vue));
   const pasHachure = pasCote;
 
   // Motifs d'autant plus larges qu'on est loin, sinon ils grésillent.
-  const recul = 2 ** Math.min(0, Math.round(Math.log2(e / 4)));
+  const recul = 2 ** Math.min(0, Math.round(Math.log2(vue / 4)));
   const [fA, fB] = [14 * recul, 47 * recul];
 
   // Chaque ligne de pixels lit ses champs d'avance, déjà interpolés.
@@ -129,7 +131,7 @@ export function peindreAplats(ch: Champs, px0: number, py0: number, l: number, h
           b += (encre[2] - b) * p;
         }
         // Léger lavis d'encre le long des côtes.
-        const bord = borner01(1 + d / (4 / e + 0.4)) * 0.18;
+        const bord = borner01(1 + d / (4 / vue + 0.4)) * 0.18;
         r += (encre[0] - r) * bord;
         g += (encre[1] - g) * bord;
         b += (encre[2] - b) * bord;
@@ -172,7 +174,8 @@ export function peindreAplats(ch: Champs, px0: number, py0: number, l: number, h
 }
 
 /** Arbres, monts, joncs et vagues, à la plume. `ctx` est en mètres du monde. */
-export function peindreSymboles(ctx: Toile, ch: Champs, z: Boite, e: number, climat: Climat, graine: number): void {
+export function peindreSymboles(ctx: Toile, ch: Champs, z: Boite, echelle: number, climat: Climat, graine: number, gros = 1): void {
+  const e = echelle / gros;
   const g = (graine % 100003) * 7 + 500;
   const G = ecartSymboles(e);
   const encre = css(lireCouleur(PALETTE.encre), 0.85);

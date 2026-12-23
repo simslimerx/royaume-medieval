@@ -21,7 +21,7 @@ export class Clavier {
 
   /** Vrai si le jeu a pris la touche (il faut alors empêcher le navigateur d'agir). */
   appuyer(e: Appui & { repeat?: boolean }, o: Situation): boolean {
-    const r = trouverRaccourci(e, this.s.outil);
+    const r = trouverRaccourci(e, this.s.outil, this.s.surLaCarte);
     if (!r || o.champ) return false;
     const { commande } = r;
     if (o.couche) {
@@ -30,7 +30,7 @@ export class Clavier {
       return permis;
     }
     // Entrée et Espace appuient sur le bouton qui a le focus ; les flèches règlent le curseur.
-    if (o.commande && (commande === 'valider' || commande === 'pause')) return false;
+    if (o.commande && (commande === 'valider' || commande === 'valider-zone' || commande === 'pause')) return false;
     if (o.commande === 'curseur' && /^(Arrow|Home|End|Page)/.test(e.code)) return false;
     if ((commande === 'modele' || commande === 'modelePrecedent') && (o.commande || !aUnModele(this.s))) return false;
     if (r.tenu) {
