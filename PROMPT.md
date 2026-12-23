@@ -15,6 +15,8 @@ Travaille par étapes (section 14). À la fin de chaque étape, le jeu doit êtr
 
 **Toute la construction se fait par des sous-agents Opus.** Toi, Fable, tu raisonnes, tu délègues et tu assembles. Je demande explicitement l'usage de sous-agents : lance-les avec le modèle `opus`, et délègue le plus possible.
 
+**Économie de moyens (décision du créateur, en cours de projet) :** pour les tâches simples (textes, petites retouches d'interface ou de catalogue, données, mises en page, vérifications courantes), utilise un modèle moins puissant. Si le résultat ne te satisfait pas, refais la tâche avec un modèle plus puissant. Garde `opus` pour ce qui est difficile : moteur, règles du jeu, dessins de style, vérifications indépendantes. Découpe le travail en petits morceaux livrés et vérifiés un à un.
+
 **Fable fait seulement ceci :**
 
 - comprendre la demande, trancher les choix d'architecture et de design
