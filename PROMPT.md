@@ -235,12 +235,14 @@ Accessoires par pièce :
 
 **Plans de travail de cuisine** (demande du créateur) : une famille de plus, du billot à l'office royal. Ils ont tous la même profondeur et s'alignent le long d'un mur pour former une cuisine, même en mélangeant les niveaux. Usage validé par le créateur, à construire à l'étape 3 : une cuisine complète réunit un feu, un plan de travail et une réserve ; chaque plan de travail offre des postes, et plus il y a de postes, plus les repas sont vite prêts ou meilleurs, ce qui compte pour le bonheur de la famille, et pour la production d'une taverne ou d'une boulangerie.
 
-**À lancer dès que le prototype de l'étape 1 est livré** (décidé par le créateur) : trois lots de dessin.
+**À lancer dès que le prototype de l'étape 1 est livré** (décidé par le créateur) : quatre lots de dessin.
 
 1. Les accessoires de décor de la liste ci-dessous (« Accessoires par pièce »), chat et chien compris.
 2. Les ruches (cire et miel), la serre, et les réserves de plein air : bûcher, meule de foin, tas de pierres.
 
 3. Des sols haut de gamme en bois et en pierre pour les derniers niveaux (demande du créateur) : parquet à panneaux (7), parquet marqueté en bois précieux (8), parquet royal à filets d'or (9) ; dalles de pierre polie à cabochons de marbre (7), marbre de couleurs en motifs (9). Ils s'ajoutent au marbre (8) et à la mosaïque de lapis-lazuli (9).
+
+4. Une image pour chacune des 61 ressources (demande du créateur) : une bûche, une gerbe de blé, une barre de fer, un pain de cire… dans le style du jeu. Elles remplacent les pastilles à initiales du catalogue et serviront aux stocks, aux recettes et au marché.
 
 Gardés pour après l'essai du prototype : animaux de cour, meubles d'atelier, détails de toit (lucarnes, lierre, balcons).
 
