@@ -141,11 +141,12 @@ export class Animaux {
       let ecart = i.ou.angle - i.angle;
       ecart -= Math.round(ecart / (2 * Math.PI)) * 2 * Math.PI;
       if (i.case >= 0 && attitude === i.peint && Math.abs(ecart) < 0.2) continue;
+      if (performance.now() - debut > BUDGET) break;
       if (i.case < 0) {
         const c = this.libres.pop();
         if (c === undefined) continue;
         i.case = c;
-      } else if (performance.now() - debut > BUDGET) break;
+      }
       const t = this.taille;
       const c = this.toile.canvas;
       if (c.width !== t) c.width = c.height = t;

@@ -5,7 +5,7 @@ import { type Affichage, type Camera, DUREE_JOUR_S, type EtatJeu } from '../cont
 import { ETE } from '../moteur/scene';
 import { type TailleCarte, climatPour } from '../../carte';
 import { carteDe } from '../../modele';
-import { chargerCarte, creerMoteur } from '../moteur';
+import { chargerCarte, creerMoteur, preparerOuvriers } from '../moteur';
 import { sceneVillage } from './scene-carte';
 import { zoneVisible } from '../moteur/camera';
 import { sceneReference } from '../moteur/scene';
@@ -26,6 +26,11 @@ const bouton = (id: string): HTMLButtonElement => document.querySelector<HTMLBut
 
 const SCENES: Readonly<Record<string, EtatJeu>> = { fete: ETAT_FETE, riche: ETAT_RICHE, pancartes: ETAT_PANCARTES };
 const surCarte = adresse.get('carte') as TailleCarte | null;
+/** ?accueil=4 : secondes passées sur l'écran d'accueil avant de lancer la partie. */
+if (adresse.has('accueil')) {
+  preparerOuvriers();
+  await new Promise((r) => setTimeout(r, nombre('accueil', 4) * 1000));
+}
 if (surCarte) await chargerCarte({ graine: nombre('graine', 12), taille: surCarte }, (p) => { document.body.dataset.progres = p.toFixed(2); });
 let etat: EtatJeu = surCarte
   ? ((e) => ({ ...e, horloge: { heure: nombre('heure', 13), vitesse: 0 as const, jour: nombre('jour', 20) } }))(sceneVillage(surCarte, nombre('graine', 12), nombre('maisons', 30), adresse.get('tout') === '1'))

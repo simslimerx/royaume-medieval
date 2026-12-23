@@ -213,6 +213,37 @@ export interface BlocForet {
   vu: number;
 }
 
+/** Sommets en cours d'écriture : gardés d'un bloc à l'autre, pour ne rien allouer. */
+interface Plume {
+  v: Float32Array;
+  n: number;
+}
+const PLUMES: readonly [Plume, Plume, Plume] = [{ v: new Float32Array(65536), n: 0 }, { v: new Float32Array(16384), n: 0 }, { v: new Float32Array(16384), n: 0 }];
+
+/** Deux triangles pour un morceau d'atlas posé en (x, y), agrandi `k` fois, à la hauteur `h`. */
+function coller(p: Plume, x: number, y: number, k: number, m: Morceau, h: number, fa = 1, fb = 1): void {
+  if (p.n + 6 * PAS > p.v.length) {
+    const plus = new Float32Array(p.v.length * 2);
+    plus.set(p.v);
+    p.v = plus;
+  }
+  const { b: r, u } = m;
+  const { v } = p;
+  let n = p.n;
+  for (let i = 0; i < 6; i++) {
+    const droite = i === 1 || i === 2 || i === 4;
+    const dessous = i === 2 || i === 4 || i === 5;
+    v[n++] = x + (droite ? r.x1 : r.x0) * k;
+    v[n++] = y + (dessous ? r.y1 : r.y0) * k;
+    v[n++] = droite ? u.x1 : u.x0;
+    v[n++] = dessous ? u.y1 : u.y0;
+    v[n++] = h;
+    v[n++] = fa;
+    v[n++] = fb;
+  }
+  p.n = n;
+}
+
 export class Foret {
   private plan: Plan | null = null;
   /** Plan du palier suivant, montré quand il est complet. */
@@ -258,7 +289,8 @@ export class Foret {
       if (q.de !== sauvages || q.decouvert !== decouvert) {
         const liste = sauvages.filter(estVu);
         if (liste.length !== q.liste.length || q.de !== sauvages) {
-          q.liste = liste;
+          // Du fond vers le devant : celui du bas passe devant.
+          q.liste = liste.sort((p, r) => p.y - r.y);
           q.plan = null;
         }
         q.de = sauvages;
@@ -320,19 +352,15 @@ export class Foret {
 
   private composer(q: BlocForet, plan: Plan, a: number, b: number): void {
     const { gl } = this.outils;
-    const [ombres, bas, hauts]: [number[], number[], number[]] = [[], [], []];
     const faits = plan.etapes.get(a)?.faits;
     const voisins = plan.etapes.get(b)?.faits;
-    const coller = (v: number[], x: number, y: number, k: number, m: Morceau, h: number, fa = 1, fb = 1): void => {
-      const { b: r, u } = m;
-      const [x0, y0, x1, y1] = [x + r.x0 * k, y + r.y0 * k, x + r.x1 * k, y + r.y1 * k];
-      for (const [px, py, pu, pv] of [[x0, y0, u.x0, u.y0], [x1, y0, u.x1, u.y0], [x1, y1, u.x1, u.y1], [x0, y0, u.x0, u.y0], [x1, y1, u.x1, u.y1], [x0, y1, u.x0, u.y1]] as const) v.push(px, py, pu, pv, h, fa, fb);
-    };
+    for (const p of PLUMES) p.n = 0;
+    const [ombres, bas, hauts] = PLUMES;
     const boite = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
     const meme = q.plan === plan && q.a >= 0 && !q.manque;
     q.manque = false;
     q.hauteur = 0;
-    for (const s of [...q.liste].sort((p, r) => p.y - r.y)) {
+    for (const s of q.liste) {
       const pose = poseSauvage(s);
       const places = plan.places.get(pose.cle);
       const o = faits?.get(pose.cle);
@@ -364,9 +392,14 @@ export class Foret {
       }
     }
     if (boite.x1 > boite.x0) q.boite = boite;
-    [q.ombres, q.bas, q.hauts] = [ombres.length / PAS, bas.length / PAS, hauts.length / PAS];
+    [q.ombres, q.bas, q.hauts] = [ombres.n / PAS, bas.n / PAS, hauts.n / PAS];
     gl.bindBuffer(gl.ARRAY_BUFFER, q.tampon);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([...ombres, ...bas, ...hauts]), gl.STATIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, (ombres.n + bas.n + hauts.n) * 4, gl.STATIC_DRAW);
+    let d = 0;
+    for (const p of PLUMES) {
+      if (p.n) gl.bufferSubData(gl.ARRAY_BUFFER, d * 4, p.v, 0, p.n);
+      d += p.n;
+    }
     q.plan = plan;
     q.a = a;
     q.b = b;

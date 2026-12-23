@@ -12,7 +12,7 @@
 /* Une touche longue (Ctrl+Z, Espace) prend de la place : le bouton s'élargit et son dessin se range à gauche. */
 .mode-clavier .haut .bi.longue { flex-basis: 88px; min-width: 80px; }
 .mode-clavier .haut .bi.longue .icone { margin-left: 11px; }
-.mode-clavier .rangee .bi.longue .icone { align-self: flex-start; margin-left: 12px; }
+.mode-clavier .rangee .bi.longue .icone { align-self: flex-start; margin-left: 5px; }
 .mode-clavier .haut > .heure + .vitesse.longue { flex-basis: 128px; }
 .mode-clavier .haut .vitesse.longue::after { content: 'Espace : pause'; }
 .mode-clavier .haut > .heure + .bi.chantier { flex-basis: 74px; min-width: 70px; }

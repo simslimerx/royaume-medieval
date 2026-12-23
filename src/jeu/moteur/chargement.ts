@@ -10,6 +10,20 @@ import type { Reponse } from './ouvrier';
 
 const pretes = new Map<string, Carte>();
 const nom = (graine: number, taille: TailleCarte): string => `${taille}:${graine}`;
+/** À appeler dès l'accueil : les ouvriers se préparent pendant que le joueur choisit sa partie. Sans effet s'ils le sont déjà. */
+export function preparerOuvriers(): void {
+  try {
+    if (enService.size) return;
+    const liste = Array.from({ length: nombreOuvriers() }, () => embaucher().w);
+    for (const w of liste) {
+      w.postMessage({ type: 'chauffer' });
+      garder(w);
+    }
+  } catch {
+    // Pas d'ouvriers sur cette page : le moteur s'en passera.
+  }
+}
+
 /** Durée d'une carte, comparée à celle d'une petite. */
 const RAPPORT: Record<TailleCarte, number> = { petite: 1, moyenne: 3.2, grande: 9.5 };
 

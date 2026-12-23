@@ -21,6 +21,8 @@ export class Monde {
 
   /** Étapes de l'année affichées, et leur mélange. */
   readonly saisons: Saisons;
+  /** Blocs de nature déjà semés par le modèle : les relire ne coûte rien. */
+  readonly semes = new Set<number>();
   /** L'étape voisine est entièrement peinte. */
   voisinePrete = false;
 

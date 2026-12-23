@@ -97,7 +97,7 @@
 .haut .bi.chantier span { white-space: nowrap; font-size: 10px; letter-spacing: -0.02em; }
 .bi.terminer { background: var(--accent); color: #fff6e0; font-weight: 600; }
 :root[data-moment='nuit'] .bi.terminer { color: #1c1410; }
-.rangee .bi.terminer { flex-grow: 1.5; }
+@media (orientation: portrait) { .rangee .bi.terminer { flex-grow: 1.5; } }
 
 .espace { min-width: 0; height: 48px; display: flex; justify-content: center; }
 .consigne { display: flex; align-items: center; gap: 10px; max-width: 100%; min-height: 48px; padding: 4px 16px 4px 6px; border-radius: 24px; background: color-mix(in srgb, var(--actif) 92%, transparent); color: var(--actif-texte); font-size: 14px; font-weight: 500; line-height: 1.2; text-wrap: balance; }

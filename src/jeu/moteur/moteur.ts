@@ -1,5 +1,5 @@
 import { climatPour } from '../../carte/saisons';
-import { COTE_CELLULE_BROUILLARD, type AnimalSauvage, type Sauvage } from '../../carte/contrat';
+import { COTE_BLOC_SAUVAGES, COTE_CELLULE_BROUILLARD, type AnimalSauvage, type Sauvage } from '../../carte/contrat';
 import { TOITS } from '../../donnees/materiaux';
 import { animauxDuBloc, carteDe, estDecouvert, lieuxDecouverts, sauvagesDuBloc } from '../../modele';
 import { contientCase } from '../../modele/masque';
@@ -465,7 +465,7 @@ export class MoteurGl implements MoteurJeu {
   pret(): boolean {
     const m = this.monde;
     if (m && (m.bouge || !m.voilePret || m.saisons.presse || (m.saisons.part > 0 && !m.voisinePrete) || (m.cible === 'loin' && !m.loinPret))) return false;
-    return !this.manque && !this.remuant && !this.toitAttend && !this.aFinir && !this.etiquettesBougent && this.net && !(m ? this.chantier.attend(PRIORITE.dessous) : this.chantier.enAttente) && this.chantier.livrees === 0 && this.image > 0;
+    return !this.manque && !this.remuant && !this.toitAttend && !this.aFinir && !this.etiquettesBougent && this.net && !(m ? this.chantier.attend(PRIORITE.nettete + 0.3) : this.chantier.enAttente) && this.chantier.livrees === 0 && this.image > 0;
   }
 
   diagnostic(): Diagnostic {
@@ -679,6 +679,11 @@ export class MoteurGl implements MoteurJeu {
       this.imagesJetees.vider(new Set());
     }
     this.afficherEcran(env, etat, t);
+    // On sème d'avance les environs du centre : c'est là qu'on se rapprochera.
+    const pres = seuilsVueLointaine(this.largeur, this.hauteur).pres;
+    const [dx, dy] = [this.largeur / 2 / pres, this.hauteur / 2 / pres];
+    this.blocsConnus(m, etat, { x0: camera.cx - dx, y0: camera.cy - dy, x1: camera.cx + dx, y1: camera.cy + dy }, 1.5);
+    this.aRefaire = this.manque = false;
     this.releverEtiquettes(etat);
     this.peindreGuides(etat, affichage, env, dt);
     if (this.image % 120 === 0) this.balayer();
@@ -1341,10 +1346,32 @@ export class MoteurGl implements MoteurJeu {
     }
     for (const tr of etat.traces) {
       const b = tr.trace.reduce<Boite>((q, p) => ({ x0: Math.min(q.x0, p.x), y0: Math.min(q.y0, p.y), x1: Math.max(q.x1, p.x), y1: Math.max(q.y1, p.y) }), { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity });
-      if (envue(b.x0, b.y0, b.x1, b.y1)) ajouter(sous(poseTrace(tr)), b);
+      if (envue(b.x0, b.y0, b.x1, b.y1)) ajouter(sous(poseTrace(tr)), monde ? { x0: b.x0 - 4, y0: b.y0 - 4, x1: b.x1 + 4, y1: b.y1 + 4 } : b);
     }
     if (monde) this.rassemblerNature(monde, etat, scene, acteurs, (p, r) => ajouter(sous(p), autour(p, r)));
     return acteurs;
+  }
+
+  /**
+   * Blocs de nature d'une zone, du centre vers les bords. Semer un bloc prend un à trois millièmes de seconde la première
+   * fois : quand il en manque beaucoup (on arrive de loin), quelques-uns par image suffisent, les autres suivent.
+   */
+  private blocsConnus(m: Monde, etat: EtatJeu, zone: Boite, budget = 5): { bx: number; by: number; sauvages: readonly Sauvage[] }[] {
+    const debut = performance.now();
+    const [cx, cy] = [(zone.x0 + zone.x1) / 2 / COTE_BLOC_SAUVAGES - 0.5, (zone.y0 + zone.y1) / 2 / COTE_BLOC_SAUVAGES - 0.5];
+    const res = [];
+    for (const b of blocsNature(zone, m.cote).sort((p, q) => Math.hypot(p.bx - cx, p.by - cy) - Math.hypot(q.bx - cx, q.by - cy))) {
+      const cle = b.by * 4096 + b.bx;
+      if (!m.semes.has(cle)) {
+        if (performance.now() - debut > budget) {
+          this.aRefaire = this.manque = true;
+          continue;
+        }
+        m.semes.add(cle);
+      }
+      res.push({ ...b, sauvages: sauvagesDuBloc(etat, b.bx, b.by) });
+    }
+    return res;
   }
 
   /** Arbres, rochers, lieux et animaux des environs. Rien de ce que le brouillard cache n'est ni demandé, ni dessiné. */
@@ -1353,7 +1380,7 @@ export class MoteurGl implements MoteurJeu {
     const LARGE = 9;
     const large = { x0: zone.x0 - LARGE, y0: zone.y0 - LARGE, x1: zone.x1 + LARGE, y1: zone.y1 + LARGE };
     for (const l of lieuxDecouverts(etat)) if (seTouchent({ x0: l.x - l.rayon, y0: l.y - l.rayon, x1: l.x + l.rayon, y1: l.y + l.rayon }, large)) ajouter(poseLieu(l), l.rayon);
-    const blocs = blocsNature(large, m.cote).map((b) => ({ ...b, sauvages: sauvagesDuBloc(etat, b.bx, b.by) }));
+    const blocs = this.blocsConnus(m, etat, large);
     const estVu = (s: { x: number; y: number }): boolean => estDecouvert(etat, s.x, s.y);
     scene.animaux = blocs.flatMap((b) => animauxDuBloc(etat, b.bx, b.by)).filter(estVu);
     const pres = this.palier > PALIER_FORET;

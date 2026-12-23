@@ -1,6 +1,7 @@
 import type { Carte, TailleCarte } from '../../carte/contrat';
 import { genererCarte } from '../../carte';
 import { type Demande, type Livraison, fabriquer, poserCarte } from './atelier';
+import { ETAPES } from './etapes';
 import { TUILE_SOL } from './pavage';
 
 /** Ce que l'ouvrier comprend : une demande d'image, la carte à garder sous la main, ou une carte à fabriquer. */
@@ -10,19 +11,29 @@ export type Reponse = Livraison | 'pret' | { type: 'essai'; ms: number } | { typ
 /** Ouvrier : reçoit des demandes, renvoie des images. Il ne garde que ses propres brouillons. */
 const moi = self as unknown as { onmessage: ((e: MessageEvent<Message>) => void) | null; postMessage(m: Reponse, transferts?: Transferable[]): void };
 
-/** Tuiles peintes pour rien, le temps que le navigateur compile le dessin. S'arrête dès qu'un vrai travail arrive. */
+/** Dessins faits pour rien, le temps que le navigateur compile les pinceaux. S'arrête dès qu'un vrai travail arrive. */
 let chauffe = 0;
+const PLANTES = ['chene', 'sapin', 'bouleau', 'buisson', 'rocher_sauvage', 'fougere', 'hetre'];
+const PIECE = [[0, 0], [5, 0], [5, 4], [0, 4]].map(([x, y]) => ({ x: x!, y: y! }));
+
+function essais(k: number, cote: number): Demande {
+  const niveau = [32, 16, 8][k % 3]!;
+  const n = Math.max(1, Math.floor((cote * niveau) / TUILE_SOL));
+  if (k % 2 === 0) return { type: 'tuile', cle: '', famille: 'sol', niveau, i: (k * 7) % n, j: (k * 11) % n };
+  const climat = ETAPES[(k * 5) % ETAPES.length]!.climat;
+  const commun = { type: 'fiche', cle: `essai${k}`, palier: 16, variantes: ['jour'], deja: [] } as const;
+  if (k % 6 === 5) return { ...commun, variantes: ['jour'], deja: [], sujet: { genre: 'maison', plan: { id: 'essai', x: 0, y: 0, angle: 0.1 * k, toit: ['chaume', 'tuiles', 'ardoise', 'bardeaux'][k % 4]!, graine: k, pieces: [{ id: 'p', contour: PIECE, sol: 'bois', mur: 'pierre' }], ouvertures: [] }, puissances: [0], climat } };
+  return { ...commun, variantes: ['jour'], deja: [], sujet: { genre: 'sauvage', type: PLANTES[k % PLANTES.length]!, modele: k % 3, graine: k, angle: 1, echelle: 1.25, climat } };
+}
+
 function chauffer(): void {
   const tour = ++chauffe;
   const essai = genererCarte(1, 'petite');
   let k = 0;
   const suite = (): void => {
-    if (tour !== chauffe || k >= 36) return;
-    const niveau = [32, 16, 8][k % 3]!;
-    const n = Math.max(1, Math.floor((essai.cote * niveau) / TUILE_SOL));
+    if (tour !== chauffe || k >= 90) return;
     poserCarte(essai);
-    for (const i of fabriquer({ type: 'tuile', cle: '', famille: 'sol', niveau, i: (k * 7) % n, j: (k * 11) % n }).images) if ('close' in i.image) i.image.close();
-    k++;
+    for (const i of fabriquer(essais(k++, essai.cote)).images) if ('close' in i.image) i.image.close();
     setTimeout(suite);
   };
   suite();

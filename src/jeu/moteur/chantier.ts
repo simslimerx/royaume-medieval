@@ -163,6 +163,8 @@ export class Chantier {
         if (!o.pret || o.enVol > place) continue;
         const s = this.suivante();
         if (!s) return;
+        // Le travail de fond ne prend jamais la seconde place : ce qu'on attend à l'écran passerait derrière.
+        if (place > 0 && s[1].priorite > PRIORITE.nettete + 0.3) return;
         this.attente.delete(s[0]);
         this.enCours.set(s[0], s[1].priorite);
         o.enVol++;
