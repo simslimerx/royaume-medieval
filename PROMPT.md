@@ -111,6 +111,12 @@ C'est la partie la plus importante. Elle doit être agréable au doigt.
 
 Le toit se génère seul à partir du plan, et s'efface quand on touche le bâtiment.
 
+### Gestes décidés avec le créateur
+
+- Deux doigts sur une chose sélectionnée : tourner les doigts la fait tourner, les écarter zoome la carte. Sans sélection, deux doigts zooment et déplacent la carte. La carte ne tourne jamais.
+- Après la pose, l'objet reste en main, pour en poser plusieurs à la suite (planter une rangée d'arbres). On le lâche en touchant un autre outil ou un bouton « Terminer ».
+- Le temps se met en pause tout seul quand on bâtit, et reprend quand on quitte l'outil Bâtir.
+
 ### Limites
 
 - Rester dans la parcelle.
