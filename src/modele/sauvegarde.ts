@@ -1,0 +1,185 @@
+import { ficheExterieur } from '../donnees/exterieur';
+import { MURS, SOLS, TOITS } from '../donnees/materiaux';
+import { MEUBLES } from '../donnees/meubles';
+import { type EtatJeu, type ExterieurPose, type MeublePose, type TracePose, VERSION_ETAT } from '../jeu/contrat';
+import type { Vec } from '../rendu/contrat';
+import { normaliser } from './assemblage';
+import { type EtatModele, compteurDe, etatInitial, numeros, pieceSous, poseMonde, rattacherA } from './etat';
+import { estPoint } from './geometrie';
+import { TAILLE_TAPIS } from './meubles';
+import type { Ouverture, Piece, PlanMaison } from './plan';
+import { borner, calerExterieur, fauteTrace, verifierPieces } from './regles';
+
+/** Sauvegarde en texte. La lecture ne lève jamais d'erreur : elle répare ce qui peut l'être, ou explique le refus. */
+
+export const serialiser = (etat: EtatJeu): string => JSON.stringify({ ...etat, version: VERSION_ETAT, compteur: compteurDe(etat) });
+
+type Brut = Record<string, unknown>;
+/** Transforme une sauvegarde de la version N (la clé) en version N + 1. */
+export type Migrations = Readonly<Record<number, (brut: Brut) => Brut>>;
+/** Vide tant que le format n'a pas changé. Au premier changement : augmenter VERSION_ETAT et ajouter ici la clé de l'ancienne version. */
+export const MIGRATIONS: Migrations = {};
+
+export type Lecture = { ok: true; etat: EtatJeu; reparations: string[] } | { ok: false; raison: string };
+
+const estObjet = (v: unknown): v is Brut => typeof v === 'object' && v !== null && !Array.isArray(v);
+const nombre = (v: unknown, defaut: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : defaut);
+const texte = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
+const liste = (v: unknown): Brut[] => (Array.isArray(v) ? v.filter(estObjet) : []);
+const points = (v: unknown): Vec[] => (liste(v) as unknown[]).filter(estPoint).map((p) => ({ x: p.x, y: p.y }));
+const modele = (v: unknown, nb: number): number => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < nb ? (v as number) : 0);
+const connu = (table: object, id: unknown, defaut: string): string => (typeof id === 'string' && Object.hasOwn(table, id) ? id : defaut);
+
+/** Applique les migrations une à une. */
+export function migrer(brut: Brut, migrations: Migrations, cible: number): Brut | string {
+  let v = brut['version'];
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) return 'Cette sauvegarde n’a pas de numéro de version.';
+  if (v > cible) return 'Cette sauvegarde vient d’une version plus récente du jeu.';
+  let courant = brut;
+  while ((v as number) < cible) {
+    const etape = Object.hasOwn(migrations, v as number) ? migrations[v as number] : undefined;
+    if (!etape) return 'Cette sauvegarde est trop ancienne pour être lue.';
+    try {
+      courant = etape(courant);
+    } catch {
+      return 'Cette ancienne sauvegarde n’a pas pu être convertie.';
+    }
+    if (!estObjet(courant)) return 'Cette ancienne sauvegarde n’a pas pu être convertie.';
+    v = (v as number) + 1;
+    courant = { ...courant, version: v };
+  }
+  return courant;
+}
+
+/** Lit une partie sauvegardée. Un champ ajouté au contrat doit être lu ici, sinon il est perdu au rechargement. */
+export function deserialiser(source: string, migrations: Migrations = MIGRATIONS, version = VERSION_ETAT): Lecture {
+  let brut: unknown;
+  try {
+    brut = JSON.parse(source);
+  } catch {
+    return { ok: false, raison: 'Cette sauvegarde est abîmée : elle est illisible.' };
+  }
+  if (!estObjet(brut)) return { ok: false, raison: 'Ce fichier n’est pas une sauvegarde du jeu.' };
+  const migre = migrer(brut, migrations, version);
+  if (typeof migre === 'string') return { ok: false, raison: migre };
+  if (!estObjet(migre['terrain']) || !Array.isArray(migre['maisons'])) return { ok: false, raison: 'Ce fichier n’est pas une sauvegarde du jeu.' };
+  try {
+    return lire(migre, version);
+  } catch {
+    return { ok: false, raison: 'Cette sauvegarde est abîmée : elle n’a pas pu être réparée.' };
+  }
+}
+
+function lire(b: Brut, version: number): Lecture {
+  const reparations: string[] = [];
+  const reparer = (quoi: string): void => void (reparations.includes(quoi) || reparations.push(quoi));
+  const defaut = etatInitial();
+  const t = b['terrain'] as Brut;
+  const h = estObjet(b['horloge']) ? b['horloge'] : {};
+  const cote = (v: unknown): number => Math.max(5, Math.min(1000, nombre(v, 20)));
+  let etat: EtatModele = {
+    ...defaut,
+    version,
+    terrain: { largeur: cote(t['largeur']), hauteur: cote(t['hauteur']), graine: nombre(t['graine'], 1) },
+    horloge: { heure: ((nombre(h['heure'], 10) % 24) + 24) % 24, vitesse: ([0, 1, 2, 3] as const).find((v) => v === h['vitesse']) ?? 1 },
+  };
+
+  // Un seul usage par identifiant : les doublons et les absents en reçoivent un neuf, pris au-dessus de tous les autres.
+  const numero = (source: unknown): number => Number(/-(\d+)$/.exec(typeof source === 'string' ? source : '')?.[1] ?? 0);
+  const maisonsBrutes = liste(b['maisons']);
+  const elements = [...maisonsBrutes.flatMap((m) => [m, ...liste(m['pieces']), ...liste(m['ouvertures'])]), ...liste(b['meubles']), ...liste(b['exterieurs']), ...liste(b['traces'])];
+  const n = numeros(etat, Math.max(Math.trunc(nombre(b['compteur'], 0)), 0, ...elements.map((e) => numero(e['id'])).filter(Number.isSafeInteger)));
+  const pris = new Set<string>();
+  const identifier = (v: unknown, genre: string): string => {
+    let id = texte(v);
+    if (!id || pris.has(id)) {
+      reparer('Des identifiants manquants ou en double ont été refaits.');
+      id = n.id(genre);
+    }
+    pris.add(id);
+    return id;
+  };
+
+  for (const m of maisonsBrutes) {
+    const id = identifier(m['id'], 'maison');
+    const maison: PlanMaison = { id, x: nombre(m['x'], 0), y: nombre(m['y'], 0), angle: nombre(m['angle'], 0), pieces: [], ouvertures: [], toit: connu(TOITS, m['toit'], 'chaume'), graine: nombre(m['graine'], 1) };
+    for (const p of liste(m['pieces'])) {
+      const piece: Piece = { id: identifier(p['id'], 'piece'), contour: points(p['contour']), sol: connu(SOLS, p['sol'], 'terre_battue'), mur: connu(MURS, p['mur'], 'bois') };
+      const essai = { ...maison, pieces: [...maison.pieces, piece] };
+      if (piece.contour.length < 3 || verifierPieces(etat, [...etat.maisons, essai], new Set([piece.id]))) reparer('Une pièce impossible a été retirée.');
+      else maison.pieces.push(piece);
+    }
+    if (!maison.pieces.length) continue;
+    for (const o of liste(m['ouvertures'])) {
+      const piece = maison.pieces.find((p) => p.id === o['pieceId']);
+      const cote = o['cote'];
+      if (!piece || (o['type'] !== 'porte' && o['type'] !== 'fenetre') || !Number.isInteger(cote) || !piece.contour[cote as number]) {
+        reparer('Une ouverture sans mur a été retirée.');
+        continue;
+      }
+      const ouverture: Ouverture = {
+        id: identifier(o['id'], 'ouverture'), type: o['type'], pieceId: piece.id, cote: cote as number,
+        position: Math.max(0, Math.min(1, nombre(o['position'], 0.5))), largeur: Math.max(0.3, Math.min(3, nombre(o['largeur'], 0.9))),
+      };
+      maison.ouvertures.push(ouverture);
+    }
+    etat = { ...etat, maisons: [...etat.maisons, maison] };
+  }
+
+  const meubles: MeublePose[] = [];
+  for (const m of liste(b['meubles'])) {
+    const type = texte(m['type']) ?? '';
+    if (!Object.hasOwn(MEUBLES, type) || !estPoint(m)) {
+      reparer('Un meuble inconnu a été retiré.');
+      continue;
+    }
+    const taille = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? Math.max(TAILLE_TAPIS.min, Math.min(TAILLE_TAPIS.max, v)) : undefined);
+    const [l, prof, teinte] = [taille(m['l']), taille(m['h']), texte(m['teinte'])];
+    const meuble: MeublePose = {
+      id: identifier(m['id'], 'meuble'), type, modele: modele(m['modele'], MEUBLES[type]!.modeles.length), graine: nombre(m['graine'], 1),
+      maisonId: texte(m['maisonId']), x: m.x, y: m.y, angle: nombre(m['angle'], 0),
+      ...(l !== undefined && { l }), ...(prof !== undefined && { h: prof }), ...(teinte && { teinte }),
+    };
+    const existe = etat.maisons.some((x) => x.id === meuble.maisonId);
+    const pose = poseMonde(etat, meuble);
+    const lieu = pieceSous(etat, pose);
+    if ((existe ? meuble.maisonId : null) !== (lieu?.maison.id ?? null) || (!existe && meuble.maisonId !== null)) {
+      reparer('Un meuble a été rattaché à une autre maison.');
+      meubles.push(rattacherA(meuble, lieu?.maison ?? null, lieu ? pose : { ...pose, ...borner(etat.terrain, pose) }));
+    } else meubles.push(meuble);
+  }
+
+  const exterieurs: ExterieurPose[] = [];
+  for (const e of liste(b['exterieurs'])) {
+    const type = texte(e['type']) ?? '';
+    const fiche = ficheExterieur(type);
+    if (fiche?.mode !== 'pose' || !estPoint(e)) {
+      reparer('Un objet inconnu a été retiré.');
+      continue;
+    }
+    const objet: ExterieurPose = {
+      id: identifier(e['id'], 'objet'), type, modele: modele(e['modele'], fiche.modeles.length), graine: nombre(e['graine'], 1), x: e.x, y: e.y, angle: nombre(e['angle'], 0),
+      ...(e['echelle'] !== undefined && { echelle: Math.max(0.2, Math.min(3, nombre(e['echelle'], 1))) }),
+    };
+    const place = calerExterieur(etat, objet);
+    if (!place) reparer('Un objet mal placé a été retiré.');
+    else {
+      if (place.x !== objet.x || place.y !== objet.y) reparer('Un objet mal placé a été déplacé.');
+      exterieurs.push({ ...objet, ...place });
+    }
+  }
+
+  const traces: TracePose[] = [];
+  for (const x of liste(b['traces'])) {
+    const type = texte(x['type']) ?? '';
+    const fiche = ficheExterieur(type);
+    const trace = points(x['trace']);
+    const ferme = x['ferme'] === true && trace.length > 2;
+    if (fiche?.mode !== 'trace' || trace.length < 2 || fauteTrace(etat, { trace, ferme })) {
+      reparer('Un tracé impossible a été retiré.');
+      continue;
+    }
+    traces.push({ id: identifier(x['id'], 'trace'), type, modele: modele(x['modele'], fiche.modeles.length), graine: nombre(x['graine'], 1), trace, ferme });
+  }
+  return { ok: true, etat: normaliser({ ...etat, meubles, exterieurs, traces, compteur: n.compteur } as EtatModele, n), reparations };
+}

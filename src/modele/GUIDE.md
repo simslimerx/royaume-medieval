@@ -1,0 +1,194 @@
+# Notice du modèle
+
+Le modèle est de la logique pure : aucun écran, aucun DOM (sauf `stockage.ts`). Tout s'importe depuis `src/modele` (`index.ts`). Les types partagés (`EtatJeu`, `Cible`…) viennent de `src/jeu/contrat.ts`.
+
+## Les cinq règles à connaître
+
+1. **L'état ne se modifie jamais.** Une commande reçoit un état et renvoie un résultat ; si `ok` est vrai, `etat` est le nouvel état. Ce qui n'a pas changé garde la même référence.
+2. **Pendant un geste, repars toujours de l'état du début du geste** (`base`), jamais de l'aperçu précédent. Les déplacements sont donnés par rapport à ce départ. Les identifiants restent alors les mêmes d'une image à l'autre, et ce qui a été poussé ou retiré par un mur revient si le doigt recule.
+3. **Tout est dans le monde** : points, déplacements et angles passés aux commandes, zones et contours rendus. Le modèle convertit seul dans le repère des maisons. Pour lire la position d'un meuble, utilise `poseMonde`, pas `m.x` / `m.y`.
+4. **On aimante d'abord, on commande ensuite.** Les fonctions `aimanter…` ne changent rien : elles rendent une valeur corrigée et les `aimants` à dessiner.
+5. **Après chaque commande, garde la `cible` rendue.** Une pièce accolée ou détachée change de maison : son `maisonId` peut changer (son `pieceId`, jamais).
+
+## Le résultat d'une commande : `ResultatDetaille`
+
+- `{ ok: false, raison, zone? }` : refusé. Affiche la phrase et la zone (marque « erreur »), garde le dernier aperçu valable.
+- `{ ok: true, etat, cible?, avis?, zone?, bloque?, ouverturesRetirees? }` : accepté.
+  - `bloque: true` : le geste a été **arrêté à la limite** (il glisse le long de l'obstacle) ; `avis` dit laquelle, `zone` la montre. L'état rendu est valable.
+  - `avis` sans `bloque` : quelque chose d'autre a changé (« Une porte n’avait plus de place, elle est retirée. », « La maison est maintenant en plusieurs parties séparées. »).
+
+Les gestes d'étirement et de déplacement acceptent `{ bloquer: false }` pour refuser au lieu d'arrêter.
+
+`zone` est un polygone (3 points ou plus), un trait (2 points) ou un point.
+
+## Gestes types
+
+`h` est l'historique, `aimant = { aimant: boutonAimant, distance: 14 / camera.echelle }`. Un geste entier fait un seul pas si on n'appelle `pousser` qu'au lever du doigt ; l'aperçu va dans `affichage.apercu`.
+
+```ts
+let h = creerHistorique((await partie.charger()).valeur ?? etatInitial(graine));
+```
+
+**Tracer une pièce** (de `depart` au doigt)
+```ts
+const base = h.present;                                     // doigt posé
+const angle = angleDeTrace(base, depart);                   // s'aligne sur une maison de biais toute proche
+const a = aimanterPoint(base, depart, { ...aimant, angle });
+// à chaque mouvement :
+const b = aimanterPoint(base, doigt, { ...aimant, angle });
+const r = creerPiece(base, a.point, b.point, { angle, sol, mur });
+// r.ok ? apercu = r.etat : montrer rectangleTrace(a.point, b.point, angle) en « erreur » avec r.raison
+if (r.ok) h = pousser(h, r.etat);                           // doigt levé ; r.cible est la nouvelle pièce
+```
+
+**Accoler deux pièces** : rien de spécial. `aimanterPoint` attrape les coins et les murs voisins ; si la nouvelle pièce partage un bout de mur, elle rejoint la maison toute seule. Pour une pièce ou une maison déjà là :
+```ts
+const { d, aimants } = aimanterDeplacement(base, { maisonId, pieceId }, glissement, aimant); // sans pieceId : toute la maison
+const r = deplacerPiece(base, maisonId, pieceId, d);        // ou deplacerMaison(base, maisonId, d)
+```
+
+**Tirer un coin, pousser un mur**
+```ts
+const { point } = aimanterSommet(base, maisonId, pieceId, index, doigt, aimant);
+const r = deplacerSommet(base, maisonId, pieceId, index, point);
+
+const brut = distanceAuMur(base, maisonId, pieceId, cote, doigt); // vers l'extérieur : positif
+const { distance } = aimanterArete(base, maisonId, pieceId, cote, brut, aimant);
+const r2 = deplacerArete(base, maisonId, pieceId, cote, distance);
+```
+Les pièces voisines qui partagent ce coin ou ce mur suivent (`{ lie: false }` pour ne bouger que celle-ci).
+
+**Poser une porte** : `poserOuvertureAuPoint(etat, 'porte', point, 30 / camera.echelle)`. Pour la faire glisser : `deplacerOuverture(base, maisonId, ouvertureId, doigt)`. Elle passe seule d'un mur à l'autre.
+
+**Poser puis tourner un meuble**
+```ts
+const m = aimanterMeuble(base, { type: 'coffre' }, doigt, angle, { aimant: true, distance: 0.4 });
+const r = poserMeuble(base, { type: 'coffre', modele: 1, point: m.point, angle: m.angle }); // angle dans le monde
+// déplacer : deplacerMeuble(base, meubleId, point, angle?)   tourner : tournerMeuble(base, meubleId, angleMonde)
+```
+Seuls les meubles `contreMur` du catalogue se collent ; `{ contreMur: true }` force les autres.
+
+Pour déplacer un meuble sans saut, garde l'écart entre le doigt et `poseMonde(base, meuble)` au début du geste.
+
+**Tourner une maison à deux doigts** : `tournerMaison(base, maisonId, aimanterAngle(base, maisonId, delta, { aimant }).delta)`, `delta` étant l'angle parcouru depuis le début du geste.
+
+**Tracer une clôture** : accumule les points du doigt, puis `creerTraceObjet(base, { type: 'cloture_piquets', points })`. Le tracé est lissé, et fermé si le doigt revient à moins de `rayonFermeture` (0,6 m) du départ. Pour l'aperçu, appelle la même commande pendant le geste.
+
+**Annuler, refaire** : `h = annuler(h)`, `h = refaire(h)` ; grise les boutons avec `peutAnnuler(h)` et `peutRefaire(h)`. Vérifie ensuite que la sélection existe encore (`contourCible(h.present, cible) !== null`).
+
+Si tu préfères pousser à chaque mouvement : `h = debutGeste(h)`, des `pousser`, puis `finGeste(h)` (un seul pas) ou `annulerGeste(h)`. Attention : dans ce cas `h.present` est l'aperçu ; la base à utiliser reste `h.geste`.
+
+**Le temps**, à chaque image : `h = pousser(h, avancer(h.present, dt))`. Cela ne crée pas de pas. Avec un `apercu` calculé sur `base`, reprends l'horloge courante : `{ ...r.etat, horloge: h.present.horloge }`.
+
+**Trouver ce qu'on touche**
+```ts
+const [premiere] = quoiSous(etat, doigt, { tolerance: 22 / camera.echelle, toitsOuverts });
+```
+Ordre : coin, ouverture, meuble sous le doigt (le plus petit d'abord), objet ou tracé, mur, meuble proche, couronne d'arbre, pièce, maison. Toucher plusieurs fois au même endroit peut parcourir la liste. Avec `toitsOuverts`, une maison au toit fermé ne répond que par « maison ». Conseil : hors du mode construction, passe `genres` sans `sommet` ni `mur`.
+
+**Sauvegarder**
+```ts
+const partie = magasinPartie();
+const { valeur, erreur, reparations } = await partie.charger();
+void partie.sauver(h.present);                              // aussi souvent qu'on veut : une écriture toutes les 2 s au plus
+document.addEventListener('visibilitychange', () => document.hidden && void partie.finir());
+```
+Si `valeur` est null **et** `erreur` présente, une sauvegarde existe mais n'a pas pu être lue : préviens le joueur avant de la remplacer. Si `partie.support()` vaut `'memoire'`, la partie sera perdue en fermant l'onglet.
+
+## Toutes les fonctions
+
+Sauf mention, `→ R` veut dire `ResultatDetaille`.
+
+### État et lecture
+- `etatInitial(graine = 1) → EtatJeu` · `etatDeDemonstration() → EtatJeu`
+- `maisonDe(etat, id)` · `pieceDe(etat, maisonId, pieceId)` · `pieceSous(etat, point) → { maison, piece, index } | null`
+- `contoursMonde(maison) → Vec[][]` (une entrée par pièce, même ordre que `maison.pieces`)
+- `poseMonde(etat, meuble) → { x, y, angle }` · `tailleMeuble(meuble) → { l, h }` · `pieceDuMeuble(etat, meubleId) → { maisonId, pieceId } | null`
+- `versMonde(repere, p)` · `versLocal(repere, p)` · `tousLesIds(etat)` · `segmentsMur(maison)` · `placerOuvertures(maison)`
+- Limites : `LARGEUR_MIN`, `SURFACE_MIN`, `ARETE_MIN`, `ANGLE_MIN`, `LARGEURS` (ouvertures), `TAILLE_TAPIS`, `ECHELLES`
+
+### Aimants (`OptionsAimant = { aimant, distance, pas?, maisonId?, angle?, ignorer? }`)
+- `aimanterPoint(etat, point, o) → { point, aimants }`
+- `aimanterSommet(etat, maisonId, pieceId, index, point, o) → { point, aimants }`
+- `aimanterArete(etat, maisonId, pieceId, cote, distanceM, o) → { distance, aimants }`
+- `aimanterDeplacement(etat, { maisonId, pieceId? }, d, o) → { d, aimants }`
+- `aimanterContours(etat, contours, d, o) → { d, aimants }` (pour un plan : `contoursPlan(plan, point, angle)`)
+- `aimanterAngle(etat, maisonId, delta, { aimant, tolerance? }) → { delta, aimants }`
+- `aimanterMeuble(etat, { type, l?, h? }, point, angle, { aimant, distance, contreMur? }) → { point, angle, aimants }`
+
+`Aimant = { genre, points }` : un point ou un trait, prêt pour une `Marque` de style « aimant ».
+
+### Pièces
+- `creerPiece(etat, a, b, { sol?, mur?, toit?, angle? }) → R` · `angleDeTrace(etat, depart, rayon?) → number` · `rectangleTrace(a, b, angle?) → Vec[]`
+- `deplacerSommet(etat, maisonId, pieceId, index, point, { lie?, bloquer? }) → R`
+- `deplacerArete(etat, maisonId, pieceId, cote, distanceM, { lie?, bloquer? }) → R` · `distanceAuMur(etat, maisonId, pieceId, cote, point) → number`
+- `deplacerPiece(etat, maisonId, pieceId, d, { bloquer? }) → R` · `tournerPiece(etat, maisonId, pieceId, delta, { bloquer? }) → R` (seule dans sa maison)
+- `couperCoin(etat, maisonId, pieceId, index, recul = 1) → R` · `insererSommet(etat, maisonId, pieceId, cote, position = 0.5) → R` · `supprimerSommet(etat, maisonId, pieceId, index) → R`
+- `changerSol(etat, maisonId, pieceId, sol) → R` · `changerMur(…, mur) → R` · `changerPiece(…, { sol?, mur? }) → R`
+- `supprimerPiece(etat, maisonId, pieceId) → R` (avec ses meubles) · `dupliquerPiece(etat, maisonId, pieceId, decalage?) → R`
+
+### Maisons
+- `deplacerMaison(etat, maisonId, d, { bloquer? }) → R` · `tournerMaison(etat, maisonId, delta, { bloquer?, pivot? }) → R` · `centreMaison(maison) → Vec`
+- `changerToit(etat, maisonId, toit) → R` · `supprimerMaison(etat, maisonId) → R` · `dupliquerMaison(etat, maisonId, decalage?) → R`
+
+Sans `decalage`, une copie se pose au premier endroit libre à côté.
+
+### Portes et fenêtres
+- `poserOuverture(etat, { type, maisonId, pieceId, cote, ou, largeur? }) → R` (`ou` : point du monde ou position 0..1)
+- `poserOuvertureAuPoint(etat, type, point, rayon, largeur?) → R` · `murSous(etat, point, rayon, maisonId?) → EndroitMur | null`
+- `deplacerOuverture(etat, maisonId, ouvertureId, point, rayon?) → R` · `changerOuverture(etat, maisonId, ouvertureId, { largeur?, type? }) → R` · `supprimerOuverture(etat, maisonId, ouvertureId) → R`
+
+### Meubles
+- `poserMeuble(etat, { type, point, angle?, modele?, l?, h?, teinte?, graine? }) → R`
+- `deplacerMeuble(etat, id, point, angle?) → R` · `tournerMeuble(etat, id, angleMonde) → R`
+- `changerMeuble(etat, id, { modele?, l?, h?, teinte? }) → R` (taille et teinte : tapis seulement)
+- `dupliquerMeuble(etat, id, decalage?) → R` · `supprimerMeuble(etat, id) → R`
+
+### Extérieur
+- `poserExterieur(etat, { type, point, angle?, modele?, echelle?, graine? }) → R` · `deplacerExterieur(etat, id, point) → R` · `tournerExterieur(etat, id, angle) → R`
+- `changerExterieur(etat, id, { modele?, echelle? }) → R` · `dupliquerExterieur(etat, id, decalage?) → R` · `supprimerExterieur(etat, id) → R`
+- `creerTraceObjet(etat, { type, points, modele?, ferme?, rayonFermeture?, graine? }) → R` · `lisserTrace(points, { ferme?, rayonFermeture? }) → { trace, ferme }`
+- `deplacerTrace(etat, id, d, { bloquer? }) → R` · `changerTrace(etat, id, { modele?, ferme? }) → R` · `dupliquerTrace(etat, id, decalage?) → R` · `supprimerTrace(etat, id) → R`
+
+### Toucher et sélection
+- `quoiSous(etat, point, { tolerance, toleranceSommet?, toleranceMur?, toleranceObjet?, genres?, toitsOuverts?, maisonId? }) → Cible[]`
+- `contourCible(etat, cible) → { points, ferme } | null` · `contourMaison(maison) → Vec[][]` · `centreCible(etat, cible) → Vec | null`
+- `poignees(etat, cible, recul = 0.8) → Poignee[]` (`sommet`, `arete` avec sa longueur, `rotation` avec son pivot ; chacune porte la `cible` à déplacer)
+- `mesuresPiece(etat, maisonId, pieceId) → { surface, cotes: { milieu, longueur }[] } | null`
+
+### Temps
+- `avancer(etat, dtSecondes) → EtatJeu` · `reglerHeure(etat, heure) → R` · `reglerVitesse(etat, 0 | 1 | 2 | 3) → R` · `ALLURES` (×0, ×1, ×3, ×8)
+
+### Historique (100 pas ; l'heure n'en fait pas partie)
+- `creerHistorique(etat, limite = 100)` · `pousser(h, etat)` · `annuler(h)` · `refaire(h)` · `peutAnnuler(h)` · `peutRefaire(h)`
+- `debutGeste(h)` · `finGeste(h)` · `annulerGeste(h)`
+
+### Plans
+- `PLANS` (plans tout faits) · `planToutFait(id)` · `poserPlan(etat, plan, point, angle = 0) → R` (centre du plan en `point`) · `contoursPlan(plan, point, angle?) → Vec[][]`
+- `enregistrerPlan(plans, etat, maisonId, nom) → { ok, plans, planId } | { ok: false, raison }` · `supprimerPlan(plans, planId)`
+
+Un plan personnel se pose avec la même commande `poserPlan`. La liste vit hors de `EtatJeu` : garde-la à part et range-la avec `magasinPlans()`.
+
+### Sauvegarde
+- `serialiser(etat) → string` · `deserialiser(texte) → { ok, etat, reparations } | { ok: false, raison }` · `serialiserPlans` · `deserialiserPlans`
+- `magasinPartie()` · `magasinPlans()` → `Magasin` : `charger()`, `sauver(valeur)`, `finir()`, `effacer()`, `support()`
+
+## Ce que font les limites
+
+| Situation | Effet |
+|---|---|
+| Coin, mur, pièce ou maison tirés trop loin | arrêtés à la limite (`bloque`) |
+| Pièce tracée sur une autre, trop petite, ou sur un arbre | refusée, avec la zone |
+| Point tracé hors du terrain | ramené au bord |
+| Meuble dans un mur, arbre dans une maison | rangé à la place valable la plus proche |
+| Mur poussé sur un meuble | le meuble est repoussé dans la pièce |
+| Pièce tracée autour d'un meuble de jardin | le meuble entre dans la maison |
+| Mur devenu trop court pour sa porte | porte retirée, `avis` le dit |
+
+Une pièce : 1 m de large au moins dans tous les sens, 2 m², murs de 0,4 m au moins (pour les pans coupés), coins de 30° au moins.
+
+## Pour qui modifie le modèle
+
+- Toute commande de construction finit par `conclure` (`assemblage.ts`) : regrouper les pièces en maisons, ranger les ouvertures, rattacher les meubles.
+- Un champ ajouté à l'état doit être lu dans `sauvegarde.ts`, sinon il est perdu au rechargement. Un changement incompatible : augmenter `VERSION_ETAT` et ajouter une entrée à `MIGRATIONS`.
+- L'état porte un `compteur` facultatif (type `EtatModele`) : garde-le en copiant l'état avec `{ ...etat }`.

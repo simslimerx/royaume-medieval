@@ -1,0 +1,136 @@
+import { MEUBLES } from '../donnees/meubles';
+import type { Cible, EtatJeu, MeublePose } from '../jeu/contrat';
+import type { Vec } from '../rendu/contrat';
+import { type EtatModele, numeros, pieceSous, poseMonde, rattacherA, tailleMeuble } from './etat';
+import { estPoint, normaliserAngle, rectangle } from './geometrie';
+import { calerMeuble } from './regles';
+import { INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec } from './resultat';
+
+/**
+ * Commandes sur les meubles. Positions et angles sont TOUJOURS donnés dans le monde ;
+ * le modèle les convertit dans le repère de la maison où le meuble est lâché.
+ */
+
+export const TAILLE_TAPIS = { min: 0.4, max: 8 } as const;
+
+const cible = (meubleId: string): Cible => ({ genre: 'meuble', meubleId });
+const zoneDe = (p: Vec, angle: number, t: { l: number; h: number }): Vec[] => rectangle(p.x, p.y, t.l, t.h, angle);
+
+/** Pose le meuble (monde) à la place valable la plus proche, et le rattache à la maison sous lui. */
+function installer(etat: EtatJeu, m: MeublePose, point: Vec, angle: number): MeublePose | { raison: string; zone?: Vec[] } {
+  if (!estPoint(point) || !Number.isFinite(angle)) return { raison: POSITION_ILLISIBLE };
+  const t = tailleMeuble(m);
+  const c = calerMeuble(etat, point, angle, t.l, t.h);
+  if (!c) return { raison: 'Ce meuble ne tient pas ici : il traverserait un mur.', zone: zoneDe(point, angle, t) };
+  // Le centre peut toucher l'axe d'un mur au millionième près : on demande la pièce sous le point visé d'abord.
+  const lieu = pieceSous(etat, point) ?? pieceSous(etat, c);
+  return rattacherA(m, lieu?.maison ?? null, { ...c, angle: normaliserAngle(angle) });
+}
+
+function erreurApparence(type: string, o: ApparenceMeuble): string | null {
+  const f = Object.hasOwn(MEUBLES, type) ? MEUBLES[type] : undefined;
+  if (!f) return 'Ce meuble n’existe pas.';
+  if (o.modele !== undefined && (!Number.isInteger(o.modele) || o.modele < 0 || o.modele >= f.modeles.length)) return 'Ce modèle n’existe pas.';
+  if (type !== 'tapis' && (o.l !== undefined || o.h !== undefined || o.teinte !== undefined)) return 'Seuls les tapis changent de taille et de couleur.';
+  if ([o.l, o.h].some((v) => v !== undefined && !Number.isFinite(v))) return POSITION_ILLISIBLE;
+  return null;
+}
+
+export interface ApparenceMeuble {
+  modele?: number;
+  /** Tapis seulement. */
+  l?: number;
+  h?: number;
+  teinte?: string;
+}
+
+const propre = (o: ApparenceMeuble): ApparenceMeuble => {
+  const taille = (v: number): number => Math.max(TAILLE_TAPIS.min, Math.min(TAILLE_TAPIS.max, v));
+  return {
+    ...(o.modele !== undefined && { modele: o.modele }),
+    ...(o.l !== undefined && { l: taille(o.l) }),
+    ...(o.h !== undefined && { h: taille(o.h) }),
+    ...(o.teinte !== undefined && { teinte: o.teinte }),
+  };
+};
+
+/** Pose un nouveau meuble, centré sur `point`. */
+export function poserMeuble(etat: EtatJeu, demande: { type: string; point: Vec; angle?: number; graine?: number } & ApparenceMeuble): ResultatDetaille {
+  const { type, point, angle = 0 } = demande;
+  const erreur = erreurApparence(type, demande);
+  if (erreur) return echec(erreur);
+  const n = numeros(etat);
+  const id = n.id('meuble');
+  const base: MeublePose = { id, type, modele: 0, graine: demande.graine ?? n.graine(id), maisonId: null, x: 0, y: 0, angle: 0, ...propre(demande) };
+  const m = installer(etat, base, point, angle);
+  if ('raison' in m) return echec(m.raison, m.zone);
+  const suivant: EtatModele = { ...etat, meubles: [...etat.meubles, m], compteur: n.compteur };
+  return { ok: true, etat: suivant, cible: cible(id) };
+}
+
+const remplacer = (etat: EtatJeu, m: MeublePose): EtatJeu => ({ ...etat, meubles: etat.meubles.map((x) => (x.id === m.id ? m : x)) });
+const trouver = (etat: EtatJeu, id: string): MeublePose | undefined => etat.meubles.find((m) => m.id === id);
+
+function reinstaller(etat: EtatJeu, m: MeublePose, point: Vec, angle: number): ResultatDetaille {
+  const r = installer(etat, m, point, angle);
+  return 'raison' in r ? echec(r.raison, r.zone) : { ok: true, etat: remplacer(etat, r), cible: cible(m.id) };
+}
+
+/** Déplace un meuble : `point` est la nouvelle position de son centre (monde), `angle` son nouvel angle (monde, facultatif). */
+export function deplacerMeuble(etat: EtatJeu, meubleId: string, point: Vec, angle?: number): ResultatDetaille {
+  const m = trouver(etat, meubleId);
+  return m ? reinstaller(etat, m, point, angle ?? poseMonde(etat, m).angle) : echec(INTROUVABLE.meuble);
+}
+
+/** Donne à un meuble un angle (monde). Contre un mur, il s'écarte juste ce qu'il faut. */
+export function tournerMeuble(etat: EtatJeu, meubleId: string, angle: number): ResultatDetaille {
+  const m = trouver(etat, meubleId);
+  return m ? reinstaller(etat, m, poseMonde(etat, m), angle) : echec(INTROUVABLE.meuble);
+}
+
+/** Change le modèle visuel ; pour un tapis, aussi la taille et la couleur. */
+export function changerMeuble(etat: EtatJeu, meubleId: string, choix: ApparenceMeuble): ResultatDetaille {
+  const m = trouver(etat, meubleId);
+  if (!m) return echec(INTROUVABLE.meuble);
+  const erreur = erreurApparence(m.type, choix);
+  if (erreur) return echec(erreur);
+  const nouveau = { ...m, ...propre(choix) };
+  if (choix.l === undefined && choix.h === undefined) return { ok: true, etat: remplacer(etat, nouveau), cible: cible(m.id) };
+  const pose = poseMonde(etat, m);
+  return reinstaller(etat, nouveau, pose, pose.angle);
+}
+
+/** Duplique un meuble au décalage donné (monde) ; sans décalage, juste à côté. */
+export function dupliquerMeuble(etat: EtatJeu, meubleId: string, decalage?: Vec): ResultatDetaille {
+  const m = trouver(etat, meubleId);
+  if (!m) return echec(INTROUVABLE.meuble);
+  const pose = poseMonde(etat, m);
+  const t = tailleMeuble(m);
+  const [c, s] = [Math.cos(pose.angle), Math.sin(pose.angle)];
+  const [l, h] = [t.l + 0.1, t.h + 0.1];
+  const essais = decalage ? [decalage] : [[l, 0], [-l, 0], [0, h], [0, -h]].map(([x, y]) => ({ x: x! * c - y! * s, y: x! * s + y! * c }));
+  const n = numeros(etat);
+  const id = n.id('meuble');
+  let dernier: ResultatDetaille = echec('Il n’y a pas de place à côté pour la copie.');
+  for (const strict of decalage ? [false] : [true, false]) {
+    for (const d of essais) {
+      const point = { x: pose.x + d.x, y: pose.y + d.y };
+      const r = installer(etat, { ...m, id, graine: n.graine(id) }, point, pose.angle);
+      if ('raison' in r) {
+        dernier = echec(r.raison, r.zone);
+        continue;
+      }
+      // Au premier tour, on veut une vraie place à côté, pas une copie repoussée sur l'original.
+      const p = poseMonde(etat, r);
+      if (strict && Math.hypot(p.x - point.x, p.y - point.y) > 0.05) continue;
+      const suivant: EtatModele = { ...etat, meubles: [...etat.meubles, r], compteur: n.compteur };
+      return { ok: true, etat: suivant, cible: cible(id) };
+    }
+  }
+  return dernier;
+}
+
+export function supprimerMeuble(etat: EtatJeu, meubleId: string): ResultatDetaille {
+  if (!trouver(etat, meubleId)) return echec(INTROUVABLE.meuble);
+  return { ok: true, etat: { ...etat, meubles: etat.meubles.filter((m) => m.id !== meubleId) } };
+}

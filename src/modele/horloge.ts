@@ -1,0 +1,27 @@
+import { DUREE_JOUR_S, type EtatJeu, type Horloge } from '../jeu/contrat';
+import { type ResultatDetaille, echec } from './resultat';
+
+/** Combien de fois plus vite que la vitesse 1. */
+export const ALLURES: Record<Horloge['vitesse'], number> = { 0: 0, 1: 1, 2: 3, 3: 8 };
+
+const boucler = (h: number): number => {
+  const r = ((h % 24) + 24) % 24;
+  return r >= 24 ? 0 : r;
+};
+
+export function reglerHeure(etat: EtatJeu, heure: number): ResultatDetaille {
+  if (!Number.isFinite(heure)) return echec('Cette heure n’existe pas.');
+  return { ok: true, etat: { ...etat, horloge: { ...etat.horloge, heure: boucler(heure) } } };
+}
+
+export function reglerVitesse(etat: EtatJeu, vitesse: number): ResultatDetaille {
+  if (vitesse !== 0 && vitesse !== 1 && vitesse !== 2 && vitesse !== 3) return echec('Cette vitesse n’existe pas.');
+  return { ok: true, etat: etat.horloge.vitesse === vitesse ? etat : { ...etat, horloge: { ...etat.horloge, vitesse } } };
+}
+
+/** Avance le temps de `dt` secondes réelles. En pause, renvoie l'état lui-même. À appeler à chaque image. */
+export function avancer(etat: EtatJeu, dt: number): EtatJeu {
+  const heures = ((dt * 24) / DUREE_JOUR_S) * ALLURES[etat.horloge.vitesse];
+  if (!(heures > 0) || !Number.isFinite(heures)) return etat;
+  return { ...etat, horloge: { ...etat.horloge, heure: boucler(etat.horloge.heure + heures) } };
+}

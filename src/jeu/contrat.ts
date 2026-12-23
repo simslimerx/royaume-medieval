@@ -92,6 +92,8 @@ export interface EtatJeu {
   exterieurs: readonly ExterieurPose[];
   traces: readonly TracePose[];
   horloge: Horloge;
+  /** Compteur d'identifiants, tenu par le modèle : ne jamais le modifier, toujours copier l'état avec `{ ...etat }`. */
+  compteur?: number;
 }
 
 // ───────────────────────────── Désigner une chose ─────────────────────────────
@@ -115,7 +117,19 @@ export type Cible =
  * et `zone` montre l'endroit fautif, en mètres dans le monde.
  */
 export type Resultat =
-  | { ok: true; etat: EtatJeu; cible?: Cible }
+  | {
+      ok: true;
+      etat: EtatJeu;
+      cible?: Cible;
+      /** Vrai si le geste a été arrêté à une limite (la pièce glisse le long de l'obstacle). */
+      bloque?: boolean;
+      /** Phrase à montrer au joueur quand le geste a été limité ou qu'une chose a été retirée. */
+      avis?: string;
+      /** Endroit concerné par l'avis, en mètres dans le monde. */
+      zone?: Vec[];
+      /** Portes et fenêtres retirées parce que leur mur a disparu ou est devenu trop court. */
+      ouverturesRetirees?: string[];
+    }
   | { ok: false; raison: string; zone?: Vec[] };
 
 // ───────────────────────────── Affichage (interface → moteur) ─────────────────────────────

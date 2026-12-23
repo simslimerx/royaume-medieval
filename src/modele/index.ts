@@ -1,2 +1,46 @@
-// La logique du jeu (sans aucun dessin) viendra ici à l'étape 1.
-export {};
+/** API publique du modèle. Mode d'emploi : GUIDE.md. */
+export type { EtatModele } from './etat';
+export { contoursMonde, etatInitial, maisonDe, pieceDe, pieceDuMeuble, pieceSous, poseMonde, tailleMeuble, tousLesIds } from './etat';
+export { etatDeDemonstration } from './demonstration';
+export type { Faute, ResultatDetaille } from './resultat';
+export type { Ouverture, OuverturePlacee, Piece, PlanMaison, SegmentMur } from './plan';
+export { placerOuvertures, segmentsMur } from './plan';
+export { versLocal, versMonde } from './geometrie';
+export { LARGEURS } from './assemblage';
+export { ANGLE_MIN, ARETE_MIN, LARGEUR_MIN, SURFACE_MIN } from './regles';
+
+export type { Aimant, OptionsAimant } from './aimants';
+export { PAS_GRILLE, aimanterAngle, aimanterArete, aimanterContours, aimanterDeplacement, aimanterMeuble, aimanterPoint, aimanterSommet } from './aimants';
+
+export type { OptionsEtirement, OptionsGeste } from './pieces';
+export {
+  angleDeTrace, changerMur, changerPiece, changerSol, couperCoin, creerPiece, deplacerArete, deplacerPiece, deplacerSommet, distanceAuMur, dupliquerPiece,
+  insererSommet, rectangleTrace, supprimerPiece, supprimerSommet,
+} from './pieces';
+export { centreMaison, changerToit, deplacerMaison, dupliquerMaison, supprimerMaison, tournerMaison, tournerPiece } from './maisons';
+export type { DemandeOuverture, EndroitMur } from './ouvertures';
+export { changerOuverture, deplacerOuverture, murSous, poserOuverture, poserOuvertureAuPoint, supprimerOuverture } from './ouvertures';
+export type { ApparenceMeuble } from './meubles';
+export { TAILLE_TAPIS, changerMeuble, deplacerMeuble, dupliquerMeuble, poserMeuble, supprimerMeuble, tournerMeuble } from './meubles';
+export {
+  ECHELLES, changerExterieur, changerTrace, creerTraceObjet, deplacerExterieur, deplacerTrace, dupliquerExterieur, dupliquerTrace, poserExterieur,
+  supprimerExterieur, supprimerTrace, tournerExterieur,
+} from './exterieur';
+export { lisserTrace } from './trace';
+
+export type { OptionsRecherche, Poignee } from './cibles';
+export { centreCible, contourCible, contourMaison, mesuresPiece, poignees, quoiSous } from './cibles';
+
+export type { Historique } from './historique';
+export { annuler, annulerGeste, creerHistorique, debutGeste, finGeste, peutAnnuler, peutRefaire, pousser, refaire } from './historique';
+export { ALLURES, avancer, reglerHeure, reglerVitesse } from './horloge';
+
+export type { PlanTout } from '../donnees/plans';
+export { PLANS } from '../donnees/plans';
+export type { PlanPersonnel, ResultatPlans } from './plans';
+export { contoursPlan, deserialiserPlans, enregistrerPlan, planToutFait, poserPlan, serialiserPlans, supprimerPlan } from './plans';
+
+export type { Lecture, Migrations } from './sauvegarde';
+export { MIGRATIONS, deserialiser, serialiser } from './sauvegarde';
+export type { Magasin, Support } from './stockage';
+export { creerMagasin, magasinPartie, magasinPlans, supportIndexedDB, supportLocal, supportMemoire, supportsDisponibles } from './stockage';
