@@ -39,7 +39,7 @@ describe('sauvegarde', () => {
     b.maisons[0].pieces.push({ ...b.maisons[0].pieces[0] });
     b.maisons[0].toit = 'or';
     b.maisons[0].ouvertures.push({ id: 'o', type: 'porte', pieceId: 'absente', cote: 0 });
-    b.meubles.push({ id: 'q', type: 'trone', x: 1, y: 1 }, { ...b.meubles[0], maisonId: 'nulle-part', x: 50 }, null, 4);
+    b.meubles.push({ id: 'q', type: 'meuble_inconnu', x: 1, y: 1 }, { ...b.meubles[0], maisonId: 'nulle-part', x: 50 }, null, 4);
     b.exterieurs.push({ id: 'e', type: 'haie', x: 1, y: 1 });
     b.traces.push({ id: 't', type: 'haie', trace: [p(0, 0), p(30, 0)] });
     b.horloge = { heure: 99, vitesse: 12 };

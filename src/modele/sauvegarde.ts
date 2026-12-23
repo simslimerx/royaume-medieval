@@ -7,6 +7,7 @@ import { normaliser } from './assemblage';
 import { type EtatModele, compteurDe, compteurValable, contoursMonde, etatInitial, numeroDe, numeros, pieceSous, poseMonde, rattacherA, tailleMeuble } from './etat';
 import { estPoint } from './geometrie';
 import { TAILLE_TAPIS } from './meubles';
+import { type TraceEcrite, champTexte } from './texte';
 import type { Ouverture, Piece, PlanMaison } from './plan';
 import { erreurStyle } from './styles';
 import { borner, calerExterieur, calerMeuble, enTravers, fauteTrace, verifierPieces } from './regles';
@@ -163,6 +164,13 @@ function lire(b: Brut, version: number): Lecture {
     if (libre) meubles.push(rattacherA(dernier, pieceSous(etat, libre)?.maison ?? null, { ...place, ...libre }));
   }
 
+  /** Le texte du joueur, nettoyé et borné comme à la saisie : on ne fait pas confiance au fichier. */
+  const lireTexte = (type: string, brut: unknown): { texte?: string } => {
+    const champ = champTexte(type, brut);
+    if (brut !== undefined && champ.texte !== brut) reparer('Le texte d’une pancarte a été corrigé ou retiré.');
+    return champ;
+  };
+
   const exterieurs: ExterieurPose[] = [];
   for (const e of liste(b['exterieurs'])) {
     const type = texte(e['type']) ?? '';
@@ -174,6 +182,7 @@ function lire(b: Brut, version: number): Lecture {
     const objet: ExterieurPose = {
       id: identifier(e['id'], 'objet'), type, modele: modele(e['modele'], fiche.modeles.length), graine: nombre(e['graine'], 1), x: e.x, y: e.y, angle: nombre(e['angle'], 0),
       ...(e['echelle'] !== undefined && { echelle: Math.max(0.2, Math.min(3, nombre(e['echelle'], 1))) }),
+      ...lireTexte(type, e['texte']),
     };
     const place = calerExterieur(etat, objet);
     if (!place) reparer('Un objet mal placé a été retiré.');
@@ -193,7 +202,7 @@ function lire(b: Brut, version: number): Lecture {
       reparer('Un tracé impossible a été retiré.');
       continue;
     }
-    traces.push({ id: identifier(x['id'], 'trace'), type, modele: modele(x['modele'], fiche.modeles.length), graine: nombre(x['graine'], 1), trace, ferme });
+    traces.push({ id: identifier(x['id'], 'trace'), type, modele: modele(x['modele'], fiche.modeles.length), graine: nombre(x['graine'], 1), trace, ferme, ...lireTexte(type, x['texte']) } satisfies TraceEcrite);
   }
   return { ok: true, etat: normaliser({ ...etat, meubles, exterieurs, traces, compteur: n.compteur } as EtatModele, n), reparations };
 }

@@ -28,6 +28,8 @@ export {
   supprimerExterieur, supprimerTrace, tournerExterieur,
 } from './exterieur';
 export { lisserTrace } from './trace';
+export type { TraceEcrite } from './texte';
+export { changerTexte, longueurTexte, nettoyerTexte, porteUnTexte, texteDe } from './texte';
 
 export type { OptionsRecherche, Poignee } from './cibles';
 export { TOLERANCE_MUR_MAX, centreCible, contourCible, contourMaison, memeCible, mesuresPiece, poignees, quoiSous } from './cibles';

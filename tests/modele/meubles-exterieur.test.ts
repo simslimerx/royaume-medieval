@@ -65,7 +65,7 @@ describe('meubles', () => {
     e = ok(poserMeuble(e, { type: 'coffre', point: p(4, 4) })).etat;
     expect(refus(changerMeuble(e, dernier(e).id, { l: 2 })).raison).toContain('tapis');
     refus(changerMeuble(e, dernier(e).id, { modele: 7 }));
-    refus(poserMeuble(e, { type: 'trone', point: p(4, 4) }));
+    refus(poserMeuble(e, { type: 'meuble_inconnu', point: p(4, 4) }));
     refus(poserMeuble(e, { type: 'coffre', point: p(NaN, 4) }));
   });
   it('se duplique et se supprime', () => {

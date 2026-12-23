@@ -90,6 +90,15 @@ Pour déplacer un meuble sans saut, garde l'écart entre le doigt et `poseMonde(
 
 **Tracer une clôture** : accumule les points du doigt, puis `creerTraceObjet(base, { type: 'cloture_piquets', points })`. Le tracé est lissé, et fermé si le doigt revient à moins de `rayonFermeture` (0,6 m) du départ. Pour l'aperçu, appelle la même commande pendant le geste.
 
+**Écrire sur une pancarte.** Certains objets (pancartes, banderole) portent un texte du joueur. Montre l'action « Écrire » si `porteUnTexte(etat, cible)` :
+```ts
+champ.value = texteDe(etat, cible) ?? '';
+champ.maxLength = longueurTexte(objet.type);                // 60 au plus, moins si la fiche le dit
+const r = changerTexte(h.present, cible, champ.value);      // à la validation, pas à chaque lettre
+if (r.ok) h = pousser(h, r.etat);                           // même texte : aucun pas d'historique
+```
+Le modèle nettoie seul : une seule ligne, blancs réduits, texte trop long coupé sans casser un accent ni un émoji (un émoji compte pour plusieurs caractères, comme dans `maxLength`). Un texte vide efface. Aucun mot n'est filtré. `poserExterieur` et `creerTraceObjet` acceptent aussi `texte`. Le texte suit l'objet partout. Affiche-le toujours avec `textContent` ou sur le canvas, jamais avec `innerHTML`.
+
 **Annuler, refaire** : `h = annuler(h)`, `h = refaire(h)` ; grise les boutons avec `peutAnnuler(h)` et `peutRefaire(h)`. Vérifie ensuite que la sélection existe encore (`contourCible(h.present, cible) !== null`).
 
 Si tu préfères pousser à chaque mouvement : `h = debutGeste(h)`, des `pousser`, puis `finGeste(h)` (un seul pas) ou `annulerGeste(h)`. Attention : dans ce cas `h.present` est l'aperçu ; la base à utiliser reste `h.geste`.
@@ -170,10 +179,11 @@ Sans `decalage`, une copie se pose au premier endroit libre à côté.
 - `dupliquerMeuble(etat, id, decalage?) → R` · `supprimerMeuble(etat, id) → R`
 
 ### Extérieur
-- `poserExterieur(etat, { type, point, angle?, modele?, echelle?, graine? }) → R` · `deplacerExterieur(etat, id, point) → R` · `tournerExterieur(etat, id, angle) → R`
+- `poserExterieur(etat, { type, point, angle?, modele?, echelle?, graine?, texte? }) → R` · `deplacerExterieur(etat, id, point) → R` · `tournerExterieur(etat, id, angle) → R`
 - `changerExterieur(etat, id, { modele?, echelle? }) → R` · `dupliquerExterieur(etat, id, decalage?) → R` · `supprimerExterieur(etat, id) → R`
-- `creerTraceObjet(etat, { type, points, modele?, ferme?, rayonFermeture?, graine? }) → R` · `lisserTrace(points, { ferme?, rayonFermeture? }) → { trace, ferme }`
+- `creerTraceObjet(etat, { type, points, modele?, ferme?, rayonFermeture?, graine?, texte? }) → R` · `lisserTrace(points, { ferme?, rayonFermeture? }) → { trace, ferme }`
 - `deplacerTrace(etat, id, d, { bloquer? }) → R` · `changerTrace(etat, id, { modele?, ferme? }) → R` · `dupliquerTrace(etat, id, decalage?) → R` · `supprimerTrace(etat, id) → R`
+- `changerTexte(etat, cible, texte) → R` · `porteUnTexte(etat, cible) → boolean` · `texteDe(etat, cible) → string | undefined` · `longueurTexte(type) → number` (0 : pas de texte) · `nettoyerTexte(brut, max?) → string`
 
 ### Toucher et sélection
 - `quoiSous(etat, point, { tolerance, toleranceSommet?, toleranceMur?, toleranceObjet?, genres?, toitsOuverts?, maisonId?, preferer? }) → Cible[]` · `memeCible(a, b) → boolean`

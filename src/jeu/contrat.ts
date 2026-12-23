@@ -79,6 +79,8 @@ export interface TracePose {
   graine: number;
   trace: Vec[]; // déjà lissé et simplifié par le modèle
   ferme: boolean;
+  /** Texte écrit par le joueur, pour les tracés qui en portent un (banderole). */
+  texte?: string;
 }
 
 /** Le temps du jeu. */

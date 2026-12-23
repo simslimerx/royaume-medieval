@@ -6,6 +6,7 @@ import { boite, estPoint, normaliserAngle, plus } from './geometrie';
 import { type OptionsGeste } from './pieces';
 import { borner, calerExterieur, fauteExterieur, fauteTrace, rayonTotal } from './regles';
 import { IMMOBILE, INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec, glisser, refuser, surPlace } from './resultat';
+import { PAS_DE_TEXTE, type TraceEcrite, champTexte, texteRefuse } from './texte';
 import { LONGUEUR_TRACE_MIN, lisserTrace, longueurTrace } from './trace';
 
 /** Commandes sur les objets d'extérieur posés (arbres, buissons…) et tracés (clôtures, haies…). Tout est dans le monde. */
@@ -32,15 +33,17 @@ function caler(etat: EtatJeu, e: ExterieurPose): ExterieurPose | { raison: strin
 }
 
 /** Pose un arbre, un buisson, un lampadaire… Trop près d'une maison ou du bord, il se range à côté. */
-export function poserExterieur(etat: EtatJeu, demande: { type: string; point: Vec; angle?: number; modele?: number; echelle?: number; graine?: number }): ResultatDetaille {
+export function poserExterieur(etat: EtatJeu, demande: { type: string; point: Vec; angle?: number; modele?: number; echelle?: number; graine?: number; texte?: string }): ResultatDetaille {
   const erreur = erreurType(demande.type, 'pose', demande.modele);
   if (erreur) return echec(erreur);
+  if (texteRefuse(demande.type, demande.texte)) return echec(PAS_DE_TEXTE);
   if (!estPoint(demande.point)) return echec(POSITION_ILLISIBLE);
   const n = numeros(etat);
   const id = n.id('objet');
   const e = caler(etat, {
     id, type: demande.type, modele: demande.modele ?? 0, graine: demande.graine ?? n.graine(id), x: demande.point.x, y: demande.point.y, angle: demande.angle ?? 0,
     ...(demande.echelle !== undefined && { echelle: borneEchelle(demande.echelle) }),
+    ...champTexte(demande.type, demande.texte),
   });
   if ('raison' in e) return echec(e.raison, e.zone);
   const suivant: EtatModele = { ...etat, exterieurs: [...etat.exterieurs, e], compteur: n.compteur };
@@ -98,14 +101,15 @@ const cibleTrace = (traceId: string): Cible => ({ genre: 'trace', traceId });
 const traceDe = (etat: EtatJeu, id: string): TracePose | undefined => etat.traces.find((t) => t.id === id);
 
 /** Crée une clôture, un muret ou une haie à partir des points bruts du doigt : ils sont lissés, simplifiés, et refermés si le geste revient au départ. */
-export function creerTraceObjet(etat: EtatJeu, demande: { type: string; points: readonly Vec[]; modele?: number; ferme?: boolean; rayonFermeture?: number; graine?: number }): ResultatDetaille {
+export function creerTraceObjet(etat: EtatJeu, demande: { type: string; points: readonly Vec[]; modele?: number; ferme?: boolean; rayonFermeture?: number; graine?: number; texte?: string }): ResultatDetaille {
   const erreur = erreurType(demande.type, 'trace', demande.modele);
   if (erreur) return echec(erreur);
+  if (texteRefuse(demande.type, demande.texte)) return echec(PAS_DE_TEXTE);
   const { trace, ferme } = lisserTrace(demande.points.filter(estPoint).map((p) => borner(etat.terrain, p)), demande);
   if (trace.length < 2 || longueurTrace(trace, ferme) < LONGUEUR_TRACE_MIN) return echec('Ce tracé est trop court.', trace);
   const n = numeros(etat);
   const id = n.id('trace');
-  const t: TracePose = { id, type: demande.type, modele: demande.modele ?? 0, graine: demande.graine ?? n.graine(id), trace, ferme };
+  const t: TraceEcrite = { id, type: demande.type, modele: demande.modele ?? 0, graine: demande.graine ?? n.graine(id), trace, ferme, ...champTexte(demande.type, demande.texte) };
   const faute = fauteTrace(etat, t);
   if (faute) return refuser(faute);
   const suivant: EtatModele = { ...etat, traces: [...etat.traces, t], compteur: n.compteur };
