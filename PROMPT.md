@@ -110,6 +110,9 @@ Printemps, été, automne et hiver changent le feuillage, les champs, la neige s
 - **Mini-carte** : ouverte par un bouton, cachée par défaut. Elle ne montre que ce qui est découvert.
 - **Animaux sauvages** : cerfs, lapins, oiseaux, poissons ; simple décor vivant pour l'instant.
 - **Lieux à découvrir** : ruines, vieux pont, cercle de pierres, grotte, cascade…, placés par la carte.
+- **Variété** : cinq types de forêt (feuillus, conifères, bouleaux, mixte, vieille forêt) et quatre types de montagne (granit, calcaire, ardoise, grès rouge), en grandes zones cohérentes.
+- **Creuser la montagne (étape 3)** : le terrain dégagé par une carrière devient constructible. La façon de creuser (carrière à ciel ouvert, entrée de mine, les deux, mine à intérieur visible) sera choisie par le créateur sur une maquette interactive.
+- **Aperçu de la carte** : avant de brancher la carte dans le jeu, le créateur veut une page où naviguer et zoomer pour juger les textures, les forêts, les montagnes, les océans et un pont.
 - **Mode « Atelier »** : le petit terrain libre du prototype reste disponible à côté de la carte, pour dessiner une maison, la garder comme plan et la poser sur la grande carte.
 - **Vitesses du temps** : inchangées (×1, ×2, ×3).
 
