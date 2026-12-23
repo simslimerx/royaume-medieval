@@ -1,5 +1,5 @@
 import type { Vec } from '../rendu/contrat';
-import { croix, distance, estPoint, moins, projeter, scalaire } from './geometrie';
+import { aire, boite, croix, distance, estPoint, moins, projeter, scalaire } from './geometrie';
 
 /** Nettoyage d'un tracé au doigt : le tremblement disparaît, les coins francs restent, les points s'espacent. */
 
@@ -8,6 +8,9 @@ const BRAS = 5; // on mesure le virage 0,5 m avant et après chaque point
 const COIN = 0.75; // radians : au-delà, c'est un coin voulu
 const DROIT = 0.11; // une portion qui s'écarte moins que cela de sa corde est une ligne droite (m)
 export const PAS_COURBE = 0.45; // écart entre deux points d'une courbe (m)
+/** Surface minimale entourée par un tracé fermé (m²). */
+export const SURFACE_BOUCLE = 0.5;
+const RETOUR = 0.3; // un retour à moins de cela de l'aller se confond avec lui (m)
 /** Longueur minimale d'un tracé (m). */
 export const LONGUEUR_TRACE_MIN = 0.6;
 
@@ -96,6 +99,32 @@ function portion(pts: Vec[]): Vec[] {
   return alleger(repartir(doux, Math.max(2, Math.round(longueurTrace(doux) / PAS_COURBE))));
 }
 
+/** Les deux points les plus éloignés d'un petit gribouillis, dans l'ordre du geste. */
+function extremes(pts: readonly Vec[]): Vec[] {
+  let res = [pts[0]!, pts[pts.length - 1]!];
+  let loin = -1;
+  const pas = Math.max(1, Math.floor(pts.length / 200));
+  for (let i = 0; i < pts.length; i += pas) for (let j = i + 1; j < pts.length; j += pas) if (distance(pts[i]!, pts[j]!) > loin) [loin, res] = [distance(pts[i]!, pts[j]!), [pts[i]!, pts[j]!]];
+  return res;
+}
+
+/** Un doigt qui revient sur ses pas ne trace pas deux clôtures l'une sur l'autre : on ne garde que l'aller. */
+function sansRetour(pts: Vec[]): Vec[] {
+  const loin = pts.reduce((k, p, i) => (distance(p, pts[0]!) > distance(pts[k]!, pts[0]!) ? i : k), 0);
+  const virages = pts.flatMap((p, i) => {
+    if (i < BRAS || i >= pts.length - BRAS) return [];
+    const u = moins(p, pts[i - BRAS]!);
+    const v = moins(pts[i + BRAS]!, p);
+    return Math.abs(Math.atan2(croix(u, v), scalaire(u, v))) > 2.4 ? [i] : [];
+  });
+  for (const k of [loin, ...virages].sort((a, b) => a - b)) {
+    if (k < BRAS || k >= pts.length - BRAS) continue;
+    const aller = pts.slice(0, k + 1);
+    if (pts.slice(k + 1).every((p) => aller.some((q) => distance(p, q) < RETOUR))) return aller;
+  }
+  return pts;
+}
+
 /**
  * Lisse et simplifie les points bruts du doigt.
  * `ferme` : vrai ou faux impose le choix ; absent, le tracé se ferme si son dernier point revient à moins de `rayonFermeture` du premier.
@@ -108,9 +137,14 @@ export function lisserTrace(bruts: readonly Vec[], options: { ferme?: boolean; r
   const long = longueurTrace(pts);
   const rayon = options.rayonFermeture ?? 0.6;
   const loin = Math.max(...pts.map((p) => distance(p, debut)));
-  const ferme = pts.length > 2 && loin > 0.5 && (options.ferme ?? (distance(debut, fin) <= rayon && long > Math.max(2, 3 * rayon)));
+  // Une boucle entoure une vraie surface : un aller-retour ou un gribouillis n'en est pas une.
+  const surface = Math.abs(aire(pts));
+  const entoure = surface >= SURFACE_BOUCLE && surface >= 0.01 * (long + distance(debut, fin)) ** 2;
+  const ferme = entoure && pts.length > 2 && loin > 0.5 && (options.ferme ?? (distance(debut, fin) <= rayon && long > Math.max(2, 3 * rayon)));
   if (!ferme) {
-    const p = repartir(pts, Math.max(2, Math.round(long / PAS)));
+    const b = boite(pts);
+    if (Math.max(b.x1 - b.x0, b.y1 - b.y0) < 1) return { trace: extremes(pts), ferme: false };
+    const p = sansRetour(repartir(pts, Math.max(2, Math.round(long / PAS))));
     const bornes = [0, ...coins(p, false), p.length - 1];
     const trace = bornes.slice(1).flatMap((b, k) => portion(p.slice(bornes[k]!, b + 1)).slice(k ? 1 : 0));
     return { trace, ferme: false };

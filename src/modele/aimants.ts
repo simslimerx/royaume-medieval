@@ -5,7 +5,7 @@ import type { Vec } from '../rendu/contrat';
 import { decalerCotes } from '../rendu/maison/geometrie-toit';
 import { contoursMonde, maisonDe, pieceSous, tailleMeuble } from './etat';
 import { type Repere, contient, cote, croiser, distance, fois, moins, normaliserAngle, plus, projeter, scalaire, tourner, versLocal, versMonde } from './geometrie';
-import { memeMur } from './pieces';
+import { JOUR_MIN, memeMur } from './pieces';
 import { type PlanMaison, TOLERANCE, segmentsMur } from './plan';
 import { calerDansPiece } from './regles';
 
@@ -23,7 +23,10 @@ export interface Aimant {
 export interface OptionsAimant {
   /** Faux : aucun aimant, dessin totalement libre. */
   aimant: boolean;
-  /** Distance de capture en mètres (dépend du zoom : par exemple 14 px / échelle). */
+  /**
+   * Distance de capture en mètres (dépend du zoom : par exemple 14 px / échelle).
+   * Elle est plafonnée par genre d'aimant (`PORTEES`), pour qu'un réglage fin reste possible en vue large.
+   */
   distance: number;
   /** Pas de la grille (m). */
   pas?: number;
@@ -55,7 +58,15 @@ const COUT: Record<Aimant['genre'], number> = { sommet: 0, arete: 0, mur: 0, ang
 /** Surcoût d'un aimant qui ne fixe qu'une direction : deux valent mieux qu'un. */
 const SEUL = 1;
 
-function resoudre(p: Vec, fixes: readonly Fixe[], lignes: readonly Ligne[], d: number): { point: Vec; aimants: Aimant[] } {
+/**
+ * Portée maximale de chaque aimant (m). La grille de 0,5 m reste sous 0,25 : sinon elle capturerait partout.
+ * Les murs ont aussi une portée minimale : un jour plus étroit que `JOUR_MIN` entre deux pièces se comble toujours.
+ */
+export const PORTEES: Record<Aimant['genre'], number> = { sommet: 0.35, arete: 0.35, mur: 0.35, angle: 0.25, alignement: 0.25, grille: 0.2 };
+const portee = (genre: Aimant['genre'], distance: number): number => Math.max(genre === 'arete' ? JOUR_MIN : 0, Math.min(PORTEES[genre], distance));
+
+function resoudre(p: Vec, fixes: readonly Fixe[], lignes: readonly Ligne[], capture: number): { point: Vec; aimants: Aimant[] } {
+  const d = portee('sommet', capture);
   const proche = fixes.map((f) => ({ f, e: distance(f.p, p) })).filter((x) => x.e <= d).sort((x, y) => x.e - y.e)[0];
   if (proche) return { point: { ...proche.f.p }, aimants: [{ genre: 'sommet', points: proche.f.guide }] };
   const surBouts = (l: Ligne, q: Vec): boolean => !l.bouts || projeter(q, ...l.bouts).d < 1e-6;
@@ -64,7 +75,7 @@ function resoudre(p: Vec, fixes: readonly Fixe[], lignes: readonly Ligne[], d: n
       const q = l.bouts ? projeter(p, ...l.bouts).point : plus(l.p, fois(l.u, scalaire(moins(p, l.p), l.u)));
       return { l, q, e: distance(p, q), cout: distance(p, q) + COUT[l.genre] * d };
     })
-    .filter((c) => c.e <= d)
+    .filter((c) => c.e <= portee(c.l.genre, capture))
     .sort((x, y) => x.cout - y.cout)
     .slice(0, 14);
   if (!candidates.length) return { point: p, aimants: [] };
@@ -76,7 +87,7 @@ function resoudre(p: Vec, fixes: readonly Fixe[], lignes: readonly Ligne[], d: n
     for (const y of candidates) {
       if (x === y) continue;
       const q = croiser(x.l.p, x.l.u, y.l.p, y.l.u, 0.25);
-      if (!q || distance(q, p) > d || !surBouts(x.l, q) || !surBouts(y.l, q)) continue;
+      if (!q || distance(q, p) > Math.max(d, portee(x.l.genre, capture)) || !surBouts(x.l, q) || !surBouts(y.l, q)) continue;
       const cout = distance(q, p) + (COUT[x.l.genre] + COUT[y.l.genre]) * d;
       if (cout < mieux.cout - 1e-9) mieux = { q, cout, lignes: [x.l, y.l] };
     }
@@ -201,10 +212,23 @@ export function aimanterArete(etat: EtatJeu, maisonId: string, pieceId: string, 
   let mieux = { d: distanceM, cout: options.distance, aimant: null as Aimant | null };
   const essayer = (d: number, genre: Aimant['genre'], points: (a: Vec, b: Vec) => Vec[]): void => {
     const ecart = Math.abs(d - distanceM);
-    const cout = ecart + COUT[genre] * options.distance * 0.99;
-    if (ecart > options.distance || (mieux.aimant && cout >= mieux.cout - 1e-9)) return;
+    // Le mur d'en face l'emporte sur tout : la grille ne doit pas laisser un jour devant lui.
+    const cout = ecart + COUT[genre] * options.distance * 0.99 - (genre === 'arete' ? 1000 : 0);
+    if (ecart > portee(genre, options.distance) || (mieux.aimant && cout >= mieux.cout - 1e-9)) return;
     mieux = { d, cout, aimant: { genre, points: points(plus(e.a, fois(e.n, d)), plus(e.b, fois(e.n, d))) } };
   };
+  // Un mur d'en face, même tout près : les deux se collent plutôt que de laisser un jour.
+  for (const m of etat.maisons) {
+    contoursMonde(m).forEach((c, k) => {
+      if ((m === maison && bloc.has(m.pieces[k]!.id)) || options.ignorer?.includes(m.pieces[k]!.id)) return;
+      c.forEach((_, v) => {
+        const f = cote(c, v);
+        if (scalaire(e.n, f.n) > -0.99999) return;
+        const [t0, t1] = [f.a, f.b].map((p) => scalaire(moins(p, e.a), e.u)).sort((x, y) => x - y) as [number, number];
+        if (Math.min(t1, e.l) - Math.max(t0, 0) > TOLERANCE) essayer(scalaire(moins(f.a, e.a), e.n), 'arete', () => [f.a, f.b]);
+      });
+    });
+  }
   for (const s of fixes) {
     essayer(scalaire(moins(s, e.a), e.n), 'alignement', (a, b) => {
       const q = projeter(s, a, b).point;
@@ -229,7 +253,7 @@ export function aimanterContours(etat: EtatJeu, contours: readonly (readonly Vec
   const r = repereDe(etat, options);
   // Tout se passe dans l'espace des déplacements : un coin sur un coin fixe `d`, un mur contre un mur le laisse glisser.
   const fixes: Fixe[] = [];
-  for (const v of miens) for (const s of autres.sommets) if (distance(moins(s, v), d) <= options.distance) fixes.push({ p: moins(s, v), guide: [s] });
+  for (const v of miens) for (const s of autres.sommets) if (distance(moins(s, v), d) <= portee('sommet', options.distance)) fixes.push({ p: moins(s, v), guide: [s] });
   const lignes: Ligne[] = [];
   for (const c of contours) {
     c.forEach((_, i) => {
@@ -240,7 +264,7 @@ export function aimanterContours(etat: EtatJeu, contours: readonly (readonly Vec
           if (scalaire(e.n, f.n) > -0.99999) return;
           const ecart = scalaire(moins(plus(e.a, d), f.a), f.n);
           const [t0, t1] = [e.a, e.b].map((p) => scalaire(moins(plus(p, d), f.a), f.u)).sort((x, y) => x - y) as [number, number];
-          if (Math.abs(ecart) > options.distance || Math.min(t1, f.l) - Math.max(t0, 0) < 0.2) return;
+          if (Math.abs(ecart) > portee('arete', options.distance) || Math.min(t1, f.l) - Math.max(t0, 0) < 0.2) return;
           lignes.push({ genre: 'arete', p: moins(d, fois(f.n, ecart)), u: f.u, guide: () => [f.a, f.b] });
         });
       }

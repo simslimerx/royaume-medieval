@@ -45,6 +45,7 @@ const COMMANDES: Record<string, Commande> = {
   tourner: surMaison((e, a, m) => M.tournerMaison(e, m.id, M.aimanterAngle(e, m.id, a.entre(-3, 3), { aimant: a.chance(0.5) }).delta)),
   tournerPiece: surPiece((e, a, m, q) => M.tournerPiece(e, m, q, a.entre(-1, 1))),
   couper: surPiece((e, a, m, q, n) => M.couperCoin(e, m, q, a.entier(0, n - 1), a.entre(0.1, 3))),
+  detacher: surPiece((e, _a, m, q) => M.detacherPiece(e, m, q)),
   inserer: surPiece((e, a, m, q, n) => M.insererSommet(e, m, q, a.entier(0, n - 1), a.suivant())),
   oterSommet: surPiece((e, a, m, q, n) => M.supprimerSommet(e, m, q, a.entier(0, n - 1))),
   materiaux: surPiece((e, a, m, q) => M.changerPiece(e, m, q, { sol: a.choix(['bois', 'pierre', 'brique']), mur: a.choix(['bois', 'pierre']) })),
@@ -66,7 +67,7 @@ const COMMANDES: Record<string, Commande> = {
 };
 
 describe('au hasard, à graine fixe', () => {
-  it.each([1, 2, 3, 4, 5, 6])('400 commandes enchaînées gardent un état sain (graine %i)', (graine) => {
+  it.each([1, 2, 3, 4, 5, 6, 33, 324, 886, 1055])('400 commandes enchaînées gardent un état sain (graine %i)', (graine) => {
     const a = creerAlea(graine);
     const noms = Object.keys(COMMANDES);
     let etat = geler(M.etatInitial(graine));

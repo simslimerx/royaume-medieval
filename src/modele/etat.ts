@@ -5,13 +5,8 @@ import { MEUBLES } from '../donnees/meubles';
 import { contient, versLocal, versMonde } from './geometrie';
 import type { Piece, PlanMaison } from './plan';
 
-/**
- * L'état porte en plus un compteur d'identifiants, facultatif (absent : il se recalcule).
- * Un identifiant n'est donc jamais réutilisé, même après une suppression.
- */
-export interface EtatModele extends EtatJeu {
-  compteur?: number;
-}
+/** Ancien nom de l'état avec compteur : `EtatJeu` le porte maintenant lui-même. */
+export type EtatModele = EtatJeu;
 
 /** Le terrain de l'étape 1 : 20 × 20 m, vide, à 10 h du matin. */
 export function etatInitial(graine = 1): EtatJeu {
@@ -38,9 +33,19 @@ export function tousLesIds(etat: EtatJeu): string[] {
   ];
 }
 
-export function compteurDe(etat: EtatModele): number {
-  if (etat.compteur !== undefined) return etat.compteur;
-  return Math.max(0, ...tousLesIds(etat).map((id) => Number(/-(\d+)$/.exec(id)?.[1] ?? 0)));
+/** Au-delà, compter de un en un ne serait plus exact : un tel nombre ne peut venir que d'une sauvegarde abîmée. */
+const COMPTEUR_MAX = Number.MAX_SAFE_INTEGER / 2;
+export const compteurValable = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0 && (v as number) < COMPTEUR_MAX;
+
+/** Numéro à la fin d'un identifiant (« piece-12 » → 12), ou 0. */
+export function numeroDe(id: string): number {
+  const n = Number(/-(\d+)$/.exec(id)?.[1] ?? 0);
+  return compteurValable(n) ? n : 0;
+}
+
+export function compteurDe(etat: EtatJeu): number {
+  if (compteurValable(etat.compteur)) return etat.compteur;
+  return Math.max(0, ...tousLesIds(etat).map(numeroDe));
 }
 
 /** Distributeur d'identifiants : mêmes entrées, mêmes identifiants (un geste rejoué donne le même résultat). */

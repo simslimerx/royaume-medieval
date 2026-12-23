@@ -93,7 +93,10 @@ const avecPatience = <T>(p: Promise<T>): Promise<T> =>
   });
 
 export interface Magasin<T> {
-  /** Dernière valeur sauvegardée. `valeur` est null s'il n'y en a pas ; `erreur` dit pourquoi si elle est illisible. */
+  /**
+   * Dernière valeur lisible, ou null s'il n'y en a pas. `erreur` dit ce qui n'a pas pu être lu ; elle peut
+   * accompagner une valeur : la sauvegarde la plus récente est perdue, et c'est une plus ancienne qui est rendue.
+   */
   charger(): Promise<{ valeur: T | null; erreur?: string; reparations?: string[] }>;
   /** Demande une sauvegarde. L'écriture est différée et groupée ; la promesse dit si elle a réussi. Inutile de l'attendre. */
   sauver(valeur: T): Promise<boolean>;
@@ -102,6 +105,16 @@ export interface Magasin<T> {
   effacer(): Promise<void>;
   /** Où la dernière écriture a eu lieu (« memoire » : la partie sera perdue en fermant l'onglet, il faut le dire au joueur). */
   support(): Support['nom'] | null;
+}
+
+/** Enveloppe d'une sauvegarde, ou null si le texte n'en est pas une. */
+function ouvrirEnveloppe(texte: string): { date?: unknown; contenu?: unknown } | null {
+  try {
+    const v: unknown = JSON.parse(texte);
+    return typeof v === 'object' ? v : null;
+  } catch {
+    return null;
+  }
 }
 
 type Decodage<T> = { ok: true; valeur: T; reparations?: string[] } | { ok: false; raison: string };
@@ -163,23 +176,26 @@ export function creerMagasin<T>(cle: string, coder: (v: T) => string, decoder: (
       enFile(async () => {
         const copies: { date: number; contenu: string }[] = [];
         let erreur: string | undefined;
+        let abimee: string | undefined;
         for (const s of supports) {
           try {
             const texte = await avecPatience(s.lire(cle));
             if (texte === null) continue;
-            const c = JSON.parse(texte) as { date?: unknown; contenu?: unknown } | null;
+            const c = ouvrirEnveloppe(texte);
             if (c && typeof c.contenu === 'string') copies.push({ date: typeof c.date === 'number' ? c.date : 0, contenu: c.contenu });
-            else erreur ??= 'La sauvegarde est abîmée : elle est illisible.';
+            else abimee ??= 'La sauvegarde est abîmée : elle est illisible.';
           } catch {
+            // Support en panne (navigation privée…) : on ne sait pas s'il contenait quelque chose.
             erreur ??= 'La sauvegarde n’a pas pu être lue.';
           }
         }
         for (const c of copies.sort((a, b) => b.date - a.date)) {
           numero = Math.max(numero, c.date);
           const d = decoder(c.contenu);
-          if (d.ok) return { valeur: d.valeur, ...(d.reparations?.length && { reparations: d.reparations }) };
-          erreur = d.raison;
+          if (d.ok) return { valeur: d.valeur, ...(abimee && { erreur: `${abimee} Une sauvegarde plus ancienne a été retrouvée.` }), ...(d.reparations?.length && { reparations: d.reparations }) };
+          abimee ??= d.raison;
         }
+        erreur = abimee ?? erreur;
         return { valeur: null, ...(erreur && { erreur }) };
       }),
     sauver: (valeur) =>

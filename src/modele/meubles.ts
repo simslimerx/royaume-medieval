@@ -4,7 +4,7 @@ import type { Vec } from '../rendu/contrat';
 import { type EtatModele, numeros, pieceSous, poseMonde, rattacherA, tailleMeuble } from './etat';
 import { estPoint, normaliserAngle, rectangle } from './geometrie';
 import { calerMeuble } from './regles';
-import { INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec } from './resultat';
+import { IMMOBILE, INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec, surPlace } from './resultat';
 
 /**
  * Commandes sur les meubles. Positions et angles sont TOUJOURS donnés dans le monde ;
@@ -71,21 +71,28 @@ export function poserMeuble(etat: EtatJeu, demande: { type: string; point: Vec; 
 const remplacer = (etat: EtatJeu, m: MeublePose): EtatJeu => ({ ...etat, meubles: etat.meubles.map((x) => (x.id === m.id ? m : x)) });
 const trouver = (etat: EtatJeu, id: string): MeublePose | undefined => etat.meubles.find((m) => m.id === id);
 
-function reinstaller(etat: EtatJeu, m: MeublePose, point: Vec, angle: number): ResultatDetaille {
+const memePose = (a: MeublePose, b: MeublePose): boolean =>
+  a.maisonId === b.maisonId && Math.hypot(a.x - b.x, a.y - b.y) < IMMOBILE && Math.abs(normaliserAngle(a.angle - b.angle)) < IMMOBILE;
+
+/** Repose `m` (peut-être modifié) à un endroit. `avant` : le meuble tel qu'il est dans l'état. */
+function reinstaller(etat: EtatJeu, avant: MeublePose, m: MeublePose, point: Vec, angle: number): ResultatDetaille {
+  if (!estPoint(point) || !Number.isFinite(angle)) return echec(POSITION_ILLISIBLE);
   const r = installer(etat, m, point, angle);
-  return 'raison' in r ? echec(r.raison, r.zone) : { ok: true, etat: remplacer(etat, r), cible: cible(m.id) };
+  // Aucune place ici : le meuble reste où il était, le geste continue.
+  if ('raison' in r) return m === avant ? surPlace(etat, cible(m.id), r) : echec(r.raison, r.zone);
+  return m === avant && memePose(avant, r) ? surPlace(etat, cible(m.id)) : { ok: true, etat: remplacer(etat, r), cible: cible(m.id) };
 }
 
 /** Déplace un meuble : `point` est la nouvelle position de son centre (monde), `angle` son nouvel angle (monde, facultatif). */
 export function deplacerMeuble(etat: EtatJeu, meubleId: string, point: Vec, angle?: number): ResultatDetaille {
   const m = trouver(etat, meubleId);
-  return m ? reinstaller(etat, m, point, angle ?? poseMonde(etat, m).angle) : echec(INTROUVABLE.meuble);
+  return m ? reinstaller(etat, m, m, point, angle ?? poseMonde(etat, m).angle) : echec(INTROUVABLE.meuble);
 }
 
 /** Donne à un meuble un angle (monde). Contre un mur, il s'écarte juste ce qu'il faut. */
 export function tournerMeuble(etat: EtatJeu, meubleId: string, angle: number): ResultatDetaille {
   const m = trouver(etat, meubleId);
-  return m ? reinstaller(etat, m, poseMonde(etat, m), angle) : echec(INTROUVABLE.meuble);
+  return m ? reinstaller(etat, m, m, poseMonde(etat, m), angle) : echec(INTROUVABLE.meuble);
 }
 
 /** Change le modèle visuel ; pour un tapis, aussi la taille et la couleur. */
@@ -97,7 +104,7 @@ export function changerMeuble(etat: EtatJeu, meubleId: string, choix: ApparenceM
   const nouveau = { ...m, ...propre(choix) };
   if (choix.l === undefined && choix.h === undefined) return { ok: true, etat: remplacer(etat, nouveau), cible: cible(m.id) };
   const pose = poseMonde(etat, m);
-  return reinstaller(etat, nouveau, pose, pose.angle);
+  return reinstaller(etat, m, nouveau, pose, pose.angle);
 }
 
 /** Duplique un meuble au décalage donné (monde) ; sans décalage, juste à côté. */

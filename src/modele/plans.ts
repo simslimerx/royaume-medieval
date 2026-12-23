@@ -8,7 +8,9 @@ import { maisonDe, numeros } from './etat';
 import { boite, estPoint, moins, plus, versMonde } from './geometrie';
 import { cibleMaisonDe, copier } from './pieces';
 import type { Ouverture, Piece, PlanMaison } from './plan';
-import { fauteDeForme, ramener, verifierPieces } from './regles';
+import { verifierProjet } from './rangement';
+import { fauteDeForme, ramener } from './regles';
+import { erreurStyle } from './styles';
 import { INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec, refuser } from './resultat';
 
 /** Plans tout faits (`donnees/plans.ts`) et plans personnels. Un plan personnel a la même forme qu'un plan tout fait. */
@@ -34,7 +36,7 @@ export function poserPlan(etat: EtatJeu, plan: PlanTout, point: Vec, angle = 0):
   const source: PlanMaison = { id: '', graine: 0, ...reperePlan(plan, place, angle), ...plan.maison };
   const { maison, meubles } = copier(source, source.pieces, plan.meubles.map((m): MeublePose => ({ ...m, id: '', graine: 0, maisonId: null })), n, { x: source.x, y: source.y, angle });
   const maisons = [...etat.maisons, maison];
-  const faute = verifierPieces(etat, maisons, new Set(maison.pieces.map((p) => p.id)));
+  const faute = verifierProjet(etat, { maisons, meubles: etat.meubles }, new Set(maison.pieces.map((p) => p.id)));
   if (faute) return refuser(faute);
   return conclure(etat, { maisons, meubles: [...etat.meubles, ...meubles], n }, new Set([maison.id]), { cible: cibleMaisonDe(maison.pieces[0]!.id) });
 }
@@ -97,7 +99,8 @@ function lirePlan(brut: unknown): PlanPersonnel | null {
       && pieces.every((q) => q.contour.every(estPoint) && !fauteDeForme(q.contour) && Object.hasOwn(SOLS, q.sol) && Object.hasOwn(MURS, q.mur));
     if (typeof p.id !== 'string' || typeof p.nom !== 'string' || !bonnes || !Object.hasOwn(TOITS, p.maison.toit)) return null;
     const ouvertures: Ouverture[] = p.maison.ouvertures.filter((o) =>
-      (o.type === 'porte' || o.type === 'fenetre') && !!pieces.find((q) => q.id === o.pieceId)?.contour[o.cote] && o.position >= 0 && o.position <= 1 && o.largeur > 0 && o.largeur < 5);
+      (o.type === 'porte' || o.type === 'fenetre') && !!pieces.find((q) => q.id === o.pieceId)?.contour[o.cote] && o.position >= 0 && o.position <= 1 && o.largeur > 0 && o.largeur < 5)
+      .map(({ style, ...o }) => (typeof style === 'string' && !erreurStyle(o.type, style) ? { ...o, style } : o));
     const meubles = p.meubles.filter((m) => Object.hasOwn(MEUBLES, m.type) && Number.isInteger(m.modele) && estPoint(m) && Number.isFinite(m.angle));
     return { id: p.id, nom: p.nom, niveau: Number.isFinite(p.niveau) ? p.niveau : 1, maison: { pieces, ouvertures, toit: p.maison.toit }, meubles };
   } catch {

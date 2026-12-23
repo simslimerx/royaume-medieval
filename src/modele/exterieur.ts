@@ -5,7 +5,7 @@ import { type EtatModele, numeros } from './etat';
 import { boite, estPoint, normaliserAngle, plus } from './geometrie';
 import { type OptionsGeste } from './pieces';
 import { borner, calerExterieur, fauteExterieur, fauteTrace, rayonTotal } from './regles';
-import { INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec, glisser, refuser } from './resultat';
+import { IMMOBILE, INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec, glisser, refuser, surPlace } from './resultat';
 import { LONGUEUR_TRACE_MIN, lisserTrace, longueurTrace } from './trace';
 
 /** Commandes sur les objets d'extérieur posés (arbres, buissons…) et tracés (clôtures, haies…). Tout est dans le monde. */
@@ -52,8 +52,12 @@ const borneEchelle = (v: number): number => (Number.isFinite(v) ? Math.max(ECHEL
 function modifier(etat: EtatJeu, id: string, faire: (e: ExterieurPose) => ExterieurPose): ResultatDetaille {
   const avant = objetDe(etat, id);
   if (!avant) return echec(INTROUVABLE.exterieur);
-  const e = caler(etat, faire(avant));
-  if ('raison' in e) return echec(e.raison, e.zone);
+  const voulu = faire(avant);
+  if (!estPoint(voulu) || !Number.isFinite(voulu.angle)) return echec(POSITION_ILLISIBLE);
+  const e = caler(etat, voulu);
+  if ('raison' in e) return surPlace(etat, cibleObjet(id), e);
+  const { x, y, angle, modele, echelle } = avant;
+  if (Math.hypot(e.x - x, e.y - y) < IMMOBILE && Math.abs(e.angle - angle) < IMMOBILE && e.modele === modele && e.echelle === echelle) return surPlace(etat, cibleObjet(id));
   return { ok: true, etat: { ...etat, exterieurs: etat.exterieurs.map((x) => (x.id === id ? e : x)) }, cible: cibleObjet(id) };
 }
 
@@ -115,12 +119,13 @@ export function deplacerTrace(etat: EtatJeu, id: string, d: Vec, options: Option
   const t = traceDe(etat, id);
   if (!t) return echec(INTROUVABLE.trace);
   if (!estPoint(d)) return echec(POSITION_ILLISIBLE);
+  if (Math.hypot(d.x, d.y) < IMMOBILE) return surPlace(etat, cibleTrace(id));
   const avec = (v: Vec): TracePose => ({ ...t, trace: t.trace.map((p) => plus(p, v)) });
   const faute = fauteTrace(etat, avec(d));
   if (!faute) return remplacerTrace(etat, avec(d));
   if (options.bloquer === false) return refuser(faute);
   const v = glisser(d, (x) => !fauteTrace(etat, avec(x)));
-  if (Math.hypot(v.x, v.y) < 1e-3 || fauteTrace(etat, avec(v))) return refuser(faute);
+  if (Math.hypot(v.x, v.y) < 1e-3 || fauteTrace(etat, avec(v))) return surPlace(etat, cibleTrace(id), faute);
   const r = remplacerTrace(etat, avec(v));
   return r.ok ? { ...r, bloque: true, avis: faute.raison, zone: faute.zone } : r;
 }

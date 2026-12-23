@@ -113,7 +113,7 @@ describe('portes et fenêtres', () => {
     const r = ok(deplacerOuverture(e, 'maison-1', id, p(12, 4)));
     expect(r.cible).toMatchObject({ maisonId: r.etat.maisons[1]!.id });
     expect([maison(r.etat).ouvertures.length, r.etat.maisons[1]!.ouvertures.length]).toEqual([0, 1]);
-    refus(deplacerOuverture(e, 'maison-1', id, p(18, 18), 1));
+    expect(ok(deplacerOuverture(e, 'maison-1', id, p(18, 18), 1))).toMatchObject({ bloque: true, etat: e });
   });
   it('change de largeur dans les limites, se supprime', () => {
     let e = ok(poser()).etat;

@@ -24,8 +24,8 @@ function noter(h: Historique, avant: EtatJeu, present: EtatJeu): Historique {
   return { ...h, present, passe: [...h.passe, avant].slice(-h.limite), futur: [], geste: null };
 }
 
-/** Enregistre un nouvel état. Un simple changement d'heure ne crée pas de pas ; pendant un geste non plus. */
-export const pousser = (h: Historique, etat: EtatJeu): Historique => (h.geste ? { ...h, present: etat } : noter(h, h.present, etat));
+/** Enregistre un nouvel état. Le même état ne fait rien ; un simple changement d'heure ne crée pas de pas ; pendant un geste non plus. */
+export const pousser = (h: Historique, etat: EtatJeu): Historique => (etat === h.present ? h : h.geste ? { ...h, present: etat } : noter(h, h.present, etat));
 
 /** Début d'un geste continu : tout ce qui est poussé jusqu'à `finGeste` ne fera qu'UN pas. */
 export const debutGeste = (h: Historique): Historique => (h.geste ? h : { ...h, geste: h.present });

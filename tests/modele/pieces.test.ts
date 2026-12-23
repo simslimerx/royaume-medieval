@@ -182,7 +182,7 @@ describe('ajouter et retirer des coins', () => {
   });
   it('les ouvertures gardent leur place dans le monde', () => {
     for (const cote of [0, 1, 2, 3]) {
-      const e0 = ok(poserOuverture(base(), { type: 'porte', maisonId: 'maison-1', pieceId: 'piece-2', cote, ou: 0.7 })).etat;
+      const e0 = ok(poserOuverture(base(), { type: 'porte', maisonId: 'maison-1', pieceId: 'piece-2', cote, ou: 0.6 })).etat;
       const ou = (e: typeof e0): { x: number; y: number } => {
         const o = maison(e).ouvertures[0]!;
         const c = monde(e);

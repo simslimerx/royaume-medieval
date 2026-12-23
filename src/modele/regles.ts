@@ -1,7 +1,7 @@
 import { type ExterieurPose as DefPose, ficheExterieur } from '../donnees/exterieur';
 import type { EtatJeu, ExterieurPose, Terrain, TracePose } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
-import { polygoneRegulier } from '../rendu/formes';
+import { type Boite, polygoneRegulier } from '../rendu/formes';
 import { contoursMonde } from './etat';
 import { aire, boite, cote, croix, distance, distancePolygone, enfoncement, intersection, largeurMin, moins, penetration, plus, rectangle, scalaire, segmentDans } from './geometrie';
 import { type PlanMaison, TOLERANCE, estConvexe } from './plan';
@@ -54,7 +54,10 @@ export function ramener(t: Terrain, points: readonly Vec[]): Vec {
 export function fauteDeForme(contour: readonly Vec[]): Faute | null {
   const n = contour.length;
   const zone = [...contour];
-  if (n < 3 || !estConvexe(contour)) return { raison: RAISONS.convexe, zone };
+  if (n < 3) return { raison: RAISONS.convexe, zone };
+  // La taille d'abord : un trait plat est « trop petit », pas « creux ».
+  if (Math.abs(aire(contour)) < SURFACE_MIN - EPS) return { raison: RAISONS.petite, zone };
+  if (!estConvexe(contour)) return { raison: RAISONS.convexe, zone };
   const s = Math.sign(aire(contour));
   let tour = 0;
   let pointu: Vec | null = null;
@@ -67,7 +70,7 @@ export function fauteDeForme(contour: readonly Vec[]): Faute | null {
   }
   // Un contour qui fait deux tours sur lui-même (étoile) n'a que des virages du même côté, mais n'est pas une pièce.
   if (Math.abs(tour - 2 * Math.PI) > 0.01) return { raison: RAISONS.convexe, zone };
-  if (Math.abs(aire(contour)) < SURFACE_MIN - EPS || largeurMin(contour) < LARGEUR_MIN - EPS) return { raison: RAISONS.petite, zone };
+  if (largeurMin(contour) < LARGEUR_MIN - EPS) return { raison: RAISONS.petite, zone };
   if (pointu) return { raison: RAISONS.aigu, zone: [pointu] };
   for (let i = 0; i < n; i++) {
     const c = cote(contour, i);
@@ -83,16 +86,26 @@ export function rayonPied(e: Pick<ExterieurPose, 'type' | 'echelle'>): number {
 }
 export const rayonTotal = (e: Pick<ExterieurPose, 'type' | 'echelle'>): number => (ficheExterieur(e.type) as DefPose).rayon * (e.echelle ?? 1);
 
-/** Rejet rapide : le point ou la ligne est-il loin de la boîte du contour ? */
+/** Rejet rapide : deux ensembles de points sont-ils loin l'un de l'autre, à en juger par leurs boîtes (gardées en mémoire) ? */
+const boites = new WeakMap<readonly Vec[], Boite>();
+const boiteDe = (c: readonly Vec[]): Boite => {
+  let b = boites.get(c);
+  if (!b) boites.set(c, (b = boite(c)));
+  return b;
+};
 const loin = (contour: readonly Vec[], points: readonly Vec[], marge: number): boolean => {
-  const a = boite(contour);
-  const b = boite(points);
+  const a = boiteDe(contour);
+  const b = boiteDe(points);
   return Math.max(a.x0 - b.x1, b.x0 - a.x1, a.y0 - b.y1, b.y0 - a.y1) > marge;
 };
 
+export const eloignes = (a: readonly Vec[], b: readonly Vec[]): boolean => loin(a, b, 0);
+
 const touchePied = (contour: readonly Vec[], e: ExterieurPose): boolean => {
   const r = rayonPied(e) - TOLERANCE;
-  return !loin(contour, [e], r) && distancePolygone(contour, e) < r;
+  const a = boiteDe(contour);
+  if (e.x < a.x0 - r || e.x > a.x1 + r || e.y < a.y0 - r || e.y > a.y1 + r) return false;
+  return distancePolygone(contour, e) < r;
 };
 
 /** Segments d'un tracé, y compris celui qui le ferme. */
@@ -114,20 +127,21 @@ function traverse(contour: readonly Vec[], t: Pick<TracePose, 'trace' | 'ferme'>
 /**
  * Vérifie les pièces `touchees` (identifiants) d'un ensemble de maisons : terrain, forme, chevauchements, arbres, clôtures.
  * Les autres pièces ne servent que d'obstacles : un défaut ancien ailleurs ne bloque jamais un geste.
- * `tolerance` : chevauchement accepté (m).
+ * `tolerance` : chevauchement accepté (m). `rigide` : simple déplacement, la forme n'a pas à être revue.
  */
-export function verifierPieces(etat: EtatJeu, maisons: readonly PlanMaison[], touchees: ReadonlySet<string>, tolerance = TOLERANCE): Faute | null {
+export function verifierPieces(etat: EtatJeu, maisons: readonly PlanMaison[], touchees: ReadonlySet<string>, tolerance = TOLERANCE, rigide = false): Faute | null {
   const toutes = maisons.flatMap((m) => contoursMonde(m).map((contour, i) => ({ contour, id: m.pieces[i]!.id, maison: m.id })));
   const actives = toutes.filter((p) => touchees.has(p.id));
   for (const { contour } of actives) {
     const dehors = contour.filter((p) => !dansTerrain(etat.terrain, p));
     if (dehors.length) return { raison: RAISONS.terrain, zone: contour };
-    const f = fauteDeForme(contour);
+    const f = rigide ? null : fauteDeForme(contour);
     if (f) return f;
   }
   for (const p of actives) {
     for (const q of toutes) {
       if (q.id === p.id || (touchees.has(q.id) && q.id < p.id)) continue;
+      if (loin(p.contour, q.contour, -tolerance)) continue;
       if (penetration(p.contour, q.contour).profondeur > tolerance) {
         return { raison: q.maison === p.maison || actives.length === 1 ? RAISONS.voisine : RAISONS.maison, zone: intersection(p.contour, q.contour) };
       }
@@ -203,23 +217,41 @@ export function calerDansPiece(contour: readonly Vec[], centre: Vec, angle: numb
   return tientDans(contour, c, angle, l, h) ? c : null;
 }
 
+/** Vrai si un mur de la pièce passe à travers le meuble (qu'il soit dedans ou dehors). */
+export const mordSur = (contour: readonly Vec[], c: Vec, angle: number, l: number, h: number): boolean =>
+  penetration(contour, noyau(c, angle, l, h)).profondeur > EPS && !tientDans(contour, c, angle, l, h);
+
+/**
+ * Vrai si le meuble est en travers d'un mur : il doit tenir dans une pièce qui contient son centre, ou rester dehors.
+ * (Deux pièces accolées peuvent se recouvrir de quelques centimètres : seuls les murs de SA pièce comptent.)
+ */
+export function enTravers(contours: readonly (readonly Vec[])[], c: Vec, angle: number, l: number, h: number): boolean {
+  const siennes = contours.filter((k) => enfoncement(k, c) <= EPS);
+  return siennes.length ? !siennes.some((k) => tientDans(k, c, angle, l, h)) : contours.some((k) => mordSur(k, c, angle, l, h));
+}
+
 /** Position valable la plus proche pour un meuble (monde), dans la pièce sous son centre ou dehors ; null s'il ne tient pas. */
 export function calerMeuble(etat: EtatJeu, centre: Vec, angle: number, l: number, h: number): Vec | null {
   const contours = etat.maisons.flatMap((m) => contoursMonde(m));
   const piece = contours.find((c) => enfoncement(c, centre) <= 0);
-  if (piece) return calerDansPiece(piece, centre, angle, l, h);
-  const depart = plus(centre, ramener(etat.terrain, rectangle(centre.x, centre.y, l, h, angle)));
+  return piece ? calerDansPiece(piece, centre, angle, l, h) : calerDehors(etat.terrain, contours, centre, angle, l, h);
+}
+
+/** Pousse un meuble hors des maisons, sans quitter le terrain ; null s'il faudrait l'emmener trop loin. */
+export function calerDehors(terrain: Terrain, contours: readonly (readonly Vec[])[], centre: Vec, angle: number, l: number, h: number): Vec | null {
+  const depart = plus(centre, ramener(terrain, rectangle(centre.x, centre.y, l, h, angle)));
   let c = depart;
+  const proches = contours.filter((p) => !loin(p, [centre], Math.max(l, h) * 2 + 2));
   for (let k = 0; k < 12; k++) {
-    c = plus(c, ramener(etat.terrain, rectangle(c.x, c.y, l, h, angle)));
+    c = plus(c, ramener(terrain, rectangle(c.x, c.y, l, h, angle)));
     let bouge = false;
-    for (const p of contours) {
+    for (const p of proches) {
       const { profondeur, sortie } = penetration(p, noyau(c, angle, l, h));
       if (profondeur <= EPS) continue;
       c = plus(c, { x: sortie.x * (1 + 1e-6), y: sortie.y * (1 + 1e-6) });
       bouge = true;
     }
-    if (!bouge) return rectangle(c.x, c.y, l, h, angle).every((p) => dansTerrain(etat.terrain, p)) && distance(c, depart) < Math.max(l, h) + 1 ? c : null;
+    if (!bouge) return rectangle(c.x, c.y, l, h, angle).every((p) => dansTerrain(terrain, p)) && distance(c, depart) < Math.max(l, h) + 1 ? c : null;
   }
   return null;
 }

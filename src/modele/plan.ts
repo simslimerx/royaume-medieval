@@ -25,6 +25,8 @@ export interface Ouverture {
   position: number;
   /** En mètres. */
   largeur: number;
+  /** Id d'un style de `src/donnees/ouvertures.ts`, du même type que l'ouverture. Absent : dessin par défaut. */
+  style?: string;
 }
 
 export interface PlanMaison {

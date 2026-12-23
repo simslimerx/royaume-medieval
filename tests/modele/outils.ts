@@ -1,9 +1,9 @@
 import { expect } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
-import { type ResultatDetaille, contoursMonde, creerPiece, etatInitial, tousLesIds } from '../../src/modele';
+import { type ResultatDetaille, contoursMonde, creerPiece, etatInitial, poseMonde, tailleMeuble, tousLesIds } from '../../src/modele';
 import { contient, penetration } from '../../src/modele/geometrie';
 import { type PlanMaison, estConvexe, segmentsMur } from '../../src/modele/plan';
-import { tientDans } from '../../src/modele/regles';
+import { enTravers } from '../../src/modele/regles';
 import type { Vec } from '../../src/rendu/contrat';
 
 export const p = (x: number, y: number): Vec => ({ x, y });
@@ -51,10 +51,12 @@ export function verifierInvariants(e: EtatJeu, contexte = ''): void {
     for (const d of toutes.slice(i + 1)) expect(penetration(c, d).profondeur, `chevauchement ${contexte}`).toBeLessThanOrEqual(0.05 + 1e-6);
   });
   for (const m of e.meubles) {
+    const { x, y, angle } = poseMonde(e, m);
+    const t = tailleMeuble(m);
+    expect(enTravers(toutes, { x, y }, angle, t.l, t.h), `meuble en travers d’un mur ${contexte}`).toBe(false);
     if (m.maisonId === null) continue;
     const h = e.maisons.find((x) => x.id === m.maisonId);
     expect(h, `meuble rattaché ${contexte}`).toBeDefined();
     expect(h!.pieces.some((q) => contient(q.contour, m, 1e-6)), `meuble dans sa maison ${contexte}`).toBe(true);
   }
 }
-export { tientDans };

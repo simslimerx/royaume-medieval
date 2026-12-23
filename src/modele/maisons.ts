@@ -1,5 +1,5 @@
 import { TOITS } from '../donnees/materiaux';
-import type { EtatJeu } from '../jeu/contrat';
+import type { Cible, EtatJeu } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { tourner } from '../rendu/formes';
 import { conclure } from './assemblage';
@@ -7,8 +7,8 @@ import { contoursMonde, maisonDe, numeros } from './etat';
 import { centreDeGravite, estPoint, normaliserAngle } from './geometrie';
 import { type OptionsGeste, STRICT, bornerDeplacement, cibleMaisonDe, ciblePiece, poserCopie, remplacerMaison } from './pieces';
 import type { PlanMaison } from './plan';
-import { verifierPieces } from './regles';
-import { INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec, limiter, refuser } from './resultat';
+import { type Projet, verifierProjet } from './rangement';
+import { IMMOBILE, INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec, limiter, refuser, surPlace } from './resultat';
 
 /** Commandes sur une maison entière. */
 
@@ -20,10 +20,11 @@ export function deplacerMaison(etat: EtatJeu, maisonId: string, d: Vec, options:
   const maison = maisonDe(etat, maisonId);
   if (!maison) return echec(INTROUVABLE.maison);
   if (!estPoint(d)) return echec(POSITION_ILLISIBLE);
-  const avec = (v: Vec): PlanMaison[] => remplacerMaison(etat, { ...maison, x: maison.x + v.x, y: maison.y + v.y });
+  const avec = (v: Vec): Projet => ({ maisons: remplacerMaison(etat, { ...maison, x: maison.x + v.x, y: maison.y + v.y }), meubles: etat.meubles });
   const r = bornerDeplacement(etat, avec, new Set(maison.pieces.map((p) => p.id)), d, options);
-  if ('raison' in r) return refuser(r);
-  return conclure(etat, { maisons: avec(r.d), meubles: etat.meubles, n: numeros(etat) }, new Set([maisonId]), { cible: cibleMaisonDe(maison.pieces[0]!.id), ...r.options });
+  if (r.refus) return refuser(r.refus);
+  if (!r.d) return surPlace(etat, { genre: 'maison', maisonId }, r.faute);
+  return conclure(etat, { ...avec(r.d), n: numeros(etat) }, new Set([maisonId]), { cible: cibleMaisonDe(maison.pieces[0]!.id), ...r.options });
 }
 
 /** Tourne une maison de `delta` radians autour de son centre (ou de `pivot`, dans le monde), meubles compris. */
@@ -33,20 +34,22 @@ export function tournerMaison(etat: EtatJeu, maisonId: string, delta: number, op
   if (!Number.isFinite(delta) || (options.pivot && !estPoint(options.pivot))) return echec(POSITION_ILLISIBLE);
   const c = options.pivot ?? centreMaison(maison);
   const voulu = normaliserAngle(delta);
-  const avec = (a: number): PlanMaison[] => {
+  const cible: Cible = { genre: 'maison', maisonId };
+  if (Math.abs(voulu) < IMMOBILE) return surPlace(etat, cible);
+  const avec = (a: number): Projet => {
     const o = tourner({ x: maison.x - c.x, y: maison.y - c.y }, a);
-    return remplacerMaison(etat, { ...maison, x: c.x + o.x, y: c.y + o.y, angle: normaliserAngle(maison.angle + a) });
+    return { maisons: remplacerMaison(etat, { ...maison, x: c.x + o.x, y: c.y + o.y, angle: normaliserAngle(maison.angle + a) }), meubles: etat.meubles };
   };
   const ids = new Set(maison.pieces.map((p) => p.id));
-  const faute = verifierPieces(etat, avec(voulu), ids);
+  const faute = verifierProjet(etat, avec(voulu), ids);
   let a = voulu;
   if (faute) {
     if (options.bloquer === false) return refuser(faute);
-    const strict = verifierPieces(etat, etat.maisons, ids, STRICT) ? undefined : STRICT;
-    a = voulu * limiter((t) => !verifierPieces(etat, avec(voulu * t), ids, strict));
-    if (Math.abs(a) < 1e-3) return refuser(faute);
+    const strict = verifierProjet(etat, etat, ids, STRICT) ? undefined : STRICT;
+    a = voulu * limiter((t) => !verifierProjet(etat, avec(voulu * t), ids, strict));
+    if (Math.abs(a) < 1e-3) return surPlace(etat, cible, faute);
   }
-  return conclure(etat, { maisons: avec(a), meubles: etat.meubles, n: numeros(etat) }, new Set([maisonId]), {
+  return conclure(etat, { ...avec(a), n: numeros(etat) }, new Set([maisonId]), {
     cible: cibleMaisonDe(maison.pieces[0]!.id),
     ...(faute && { avis: faute.raison, zone: faute.zone, bloque: true }),
   });

@@ -32,6 +32,17 @@ export const INTROUVABLE = {
 } as const;
 export const POSITION_ILLISIBLE = 'Cette position n’est pas valable.';
 
+/** En dessous, un geste n'a pas bougé : la commande rend l'état d'origine lui-même (m ou radians). */
+export const IMMOBILE = 1e-9;
+
+/** Geste arrêté dès le départ : l'état ne change pas, mais le joueur sait pourquoi. */
+export const surPlace = (etat: EtatJeu, cible: Cible | undefined, faute?: Faute | null): ResultatDetaille => ({
+  ok: true,
+  etat,
+  ...(cible && { cible }),
+  ...(faute && { avis: faute.raison, bloque: true, ...(faute.zone?.length && { zone: faute.zone }) }),
+});
+
 /** Plus grand `t` de 0 à 1 qui reste valable (à la recherche depuis la fin) ; 0 si aucun. */
 export function limiter(valable: (t: number) => boolean, pas = 12, finesse = 9): number {
   if (valable(1)) return 1;

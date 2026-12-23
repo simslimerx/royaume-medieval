@@ -1,5 +1,5 @@
 /** API publique du modèle. Mode d'emploi : GUIDE.md. */
-export type { EtatModele } from './etat';
+export type { EtatModele } from './etat'; // = EtatJeu, gardé pour compatibilité
 export { contoursMonde, etatInitial, maisonDe, pieceDe, pieceDuMeuble, pieceSous, poseMonde, tailleMeuble, tousLesIds } from './etat';
 export { etatDeDemonstration } from './demonstration';
 export type { Faute, ResultatDetaille } from './resultat';
@@ -10,16 +10,17 @@ export { LARGEURS } from './assemblage';
 export { ANGLE_MIN, ARETE_MIN, LARGEUR_MIN, SURFACE_MIN } from './regles';
 
 export type { Aimant, OptionsAimant } from './aimants';
-export { PAS_GRILLE, aimanterAngle, aimanterArete, aimanterContours, aimanterDeplacement, aimanterMeuble, aimanterPoint, aimanterSommet } from './aimants';
+export { PAS_GRILLE, PORTEES, aimanterAngle, aimanterArete, aimanterContours, aimanterDeplacement, aimanterMeuble, aimanterPoint, aimanterSommet } from './aimants';
 
 export type { OptionsEtirement, OptionsGeste } from './pieces';
 export {
-  angleDeTrace, changerMur, changerPiece, changerSol, couperCoin, creerPiece, deplacerArete, deplacerPiece, deplacerSommet, distanceAuMur, dupliquerPiece,
+  JOUR_MIN, angleDeTrace, changerMur, changerPiece, changerSol, couperCoin, creerPiece, deplacerArete, deplacerPiece, deplacerSommet, detacherPiece, distanceAuMur, dupliquerPiece,
   insererSommet, rectangleTrace, supprimerPiece, supprimerSommet,
 } from './pieces';
 export { centreMaison, changerToit, deplacerMaison, dupliquerMaison, supprimerMaison, tournerMaison, tournerPiece } from './maisons';
 export type { DemandeOuverture, EndroitMur } from './ouvertures';
-export { changerOuverture, deplacerOuverture, murSous, poserOuverture, poserOuvertureAuPoint, supprimerOuverture } from './ouvertures';
+export { typeDuStyle } from './styles';
+export { changerOuverture, changerStyleOuverture, deplacerOuverture, murSous, poserOuverture, poserOuvertureAuPoint, supprimerOuverture } from './ouvertures';
 export type { ApparenceMeuble } from './meubles';
 export { TAILLE_TAPIS, changerMeuble, deplacerMeuble, dupliquerMeuble, poserMeuble, supprimerMeuble, tournerMeuble } from './meubles';
 export {
@@ -29,7 +30,7 @@ export {
 export { lisserTrace } from './trace';
 
 export type { OptionsRecherche, Poignee } from './cibles';
-export { centreCible, contourCible, contourMaison, mesuresPiece, poignees, quoiSous } from './cibles';
+export { TOLERANCE_MUR_MAX, centreCible, contourCible, contourMaison, memeCible, mesuresPiece, poignees, quoiSous } from './cibles';
 
 export type { Historique } from './historique';
 export { annuler, annulerGeste, creerHistorique, debutGeste, finGeste, peutAnnuler, peutRefaire, pousser, refaire } from './historique';

@@ -4,11 +4,12 @@ import { MEUBLES } from '../donnees/meubles';
 import { type EtatJeu, type ExterieurPose, type MeublePose, type TracePose, VERSION_ETAT } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { normaliser } from './assemblage';
-import { type EtatModele, compteurDe, etatInitial, numeros, pieceSous, poseMonde, rattacherA } from './etat';
+import { type EtatModele, compteurDe, compteurValable, contoursMonde, etatInitial, numeroDe, numeros, pieceSous, poseMonde, rattacherA, tailleMeuble } from './etat';
 import { estPoint } from './geometrie';
 import { TAILLE_TAPIS } from './meubles';
 import type { Ouverture, Piece, PlanMaison } from './plan';
-import { borner, calerExterieur, fauteTrace, verifierPieces } from './regles';
+import { erreurStyle } from './styles';
+import { borner, calerExterieur, calerMeuble, enTravers, fauteTrace, verifierPieces } from './regles';
 
 /** Sauvegarde en texte. La lecture ne lève jamais d'erreur : elle répare ce qui peut l'être, ou explique le refus. */
 
@@ -85,10 +86,10 @@ function lire(b: Brut, version: number): Lecture {
   };
 
   // Un seul usage par identifiant : les doublons et les absents en reçoivent un neuf, pris au-dessus de tous les autres.
-  const numero = (source: unknown): number => Number(/-(\d+)$/.exec(typeof source === 'string' ? source : '')?.[1] ?? 0);
+  const numero = (source: unknown): number => numeroDe(typeof source === 'string' ? source : '');
   const maisonsBrutes = liste(b['maisons']);
   const elements = [...maisonsBrutes.flatMap((m) => [m, ...liste(m['pieces']), ...liste(m['ouvertures'])]), ...liste(b['meubles']), ...liste(b['exterieurs']), ...liste(b['traces'])];
-  const n = numeros(etat, Math.max(Math.trunc(nombre(b['compteur'], 0)), 0, ...elements.map((e) => numero(e['id'])).filter(Number.isSafeInteger)));
+  const n = numeros(etat, Math.max(compteurValable(b['compteur']) ? b['compteur'] : 0, ...elements.map((e) => numero(e['id']))));
   const pris = new Set<string>();
   const identifier = (v: unknown, genre: string): string => {
     let id = texte(v);
@@ -117,9 +118,13 @@ function lire(b: Brut, version: number): Lecture {
         reparer('Une ouverture sans mur a été retirée.');
         continue;
       }
+      const style = texte(o['style']);
+      const bonStyle = style !== null && !erreurStyle(o['type'], style);
+      if (style !== null && !bonStyle) reparer('Un style de porte ou de fenêtre inconnu a été retiré.');
       const ouverture: Ouverture = {
         id: identifier(o['id'], 'ouverture'), type: o['type'], pieceId: piece.id, cote: cote as number,
-        position: Math.max(0, Math.min(1, nombre(o['position'], 0.5))), largeur: Math.max(0.3, Math.min(3, nombre(o['largeur'], 0.9))),
+        position: Math.max(0, Math.min(1, nombre(o['position'], 0.5))), largeur: Math.max(0.25, Math.min(3, nombre(o['largeur'], 0.9))),
+        ...(bonStyle && { style }),
       };
       maison.ouvertures.push(ouverture);
     }
@@ -147,6 +152,15 @@ function lire(b: Brut, version: number): Lecture {
       reparer('Un meuble a été rattaché à une autre maison.');
       meubles.push(rattacherA(meuble, lieu?.maison ?? null, lieu ? pose : { ...pose, ...borner(etat.terrain, pose) }));
     } else meubles.push(meuble);
+    // En travers d'un mur : on le range à côté, ou on le retire s'il ne tient nulle part.
+    const dernier = meubles[meubles.length - 1]!;
+    const place = poseMonde(etat, dernier);
+    const { l: large, h: long } = tailleMeuble(dernier);
+    if (!enTravers(etat.maisons.flatMap((x) => contoursMonde(x)), place, place.angle, large, long)) continue;
+    meubles.pop();
+    const libre = calerMeuble(etat, place, place.angle, large, long);
+    reparer(libre ? 'Un meuble en travers d’un mur a été rangé à côté.' : 'Un meuble en travers d’un mur a été retiré.');
+    if (libre) meubles.push(rattacherA(dernier, pieceSous(etat, libre)?.maison ?? null, { ...place, ...libre }));
   }
 
   const exterieurs: ExterieurPose[] = [];

@@ -3,10 +3,11 @@ import type { Cible, EtatJeu, MeublePose } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { type Brouillon, conclure } from './assemblage';
 import { contoursMonde, maisonDe, numeros } from './etat';
-import { aire, boite, contient, cote, croiser, croix, distance, distancePolygone, estPoint, fois, moins, plus, projeter, scalaire, versLocal, versMonde } from './geometrie';
-import { type Ouverture, type Piece, type PlanMaison, TOLERANCE } from './plan';
-import { ARETE_MIN, RAISONS, borner, verifierPieces } from './regles';
-import { type Faute, INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec, glisser, limiter, refuser } from './resultat';
+import { aire, boite, contient, cote, croiser, croix, distance, distancePolygone, estPoint, fois, moins, penetration, plus, projeter, scalaire, versLocal, versMonde } from './geometrie';
+import { type Ouverture, type Piece, type PlanMaison, TOLERANCE, placerOuvertures } from './plan';
+import { type Projet, rangerMeubles, verifierProjet } from './rangement';
+import { ARETE_MIN, RAISONS, borner, eloignes, rayonPied, verifierPieces } from './regles';
+import { type Faute, IMMOBILE, INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec, glisser, limiter, refuser, surPlace } from './resultat';
 
 /** Commandes sur les pièces : créer, étirer, couper, déplacer, changer de matériau, supprimer, dupliquer. */
 
@@ -56,14 +57,57 @@ export function rectangleTrace(a: Vec, b: Vec, angle = 0): Vec[] {
   return [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }].map((p) => versMonde(r, p));
 }
 
-/** Crée une pièce rectangulaire en glissant du point `a` au point `b` (monde). Accolée à une maison, elle la rejoint. */
-export function creerPiece(etat: EtatJeu, a: Vec, b: Vec, options: { sol?: string; mur?: string; toit?: string; angle?: number } = {}): ResultatDetaille {
+/** Dépassement chez une voisine (m) que l'on rattrape en ramenant le mur contre elle, au lieu de refuser. */
+const MORSURE = 0.6;
+/** Jour (m) comblé entre deux murs face à face : plus étroit, les deux murs se recouvriraient à l'écran. */
+export const JOUR_MIN = 0.2;
+
+/**
+ * Ajuste un rectangle qu'on trace contre ses voisines : un côté qui mord un peu recule jusqu'à leur mur,
+ * un côté qui laisse un jour étroit avance (si `combler`). Un voisin de biais repousse tout le rectangle.
+ */
+function epouser(etat: EtatJeu, trace: Vec[], angle: number, combler: boolean): Vec[] {
+  const repere = { ...trace[0]!, angle };
+  const c = versLocal(repere, trace[2]!);
+  /** Côtés : gauche, haut, droite, bas. */
+  const r: [number, number, number, number] = [0, 0, c.x, c.y];
+  const coins = (q: readonly number[]): Vec[] => [{ x: q[0]!, y: q[1]! }, { x: q[2]!, y: q[1]! }, { x: q[2]!, y: q[3]! }, { x: q[0]!, y: q[3]! }];
+  let decalage: Vec = { x: 0, y: 0 };
+  for (const voisine of etat.maisons.flatMap((m) => contoursMonde(m).map((k) => k.map((p) => versLocal(repere, p))))) {
+    // Murs de la voisine parallèles à un côté du rectangle et tournés vers lui : [côté du rectangle, position].
+    const faces = voisine.flatMap((_, i): { k: number; pos: number; commun: number }[] => {
+      const e = cote(voisine, i);
+      const k = e.n.x > 0.99999 ? 0 : e.n.y > 0.99999 ? 1 : e.n.x < -0.99999 ? 2 : e.n.y < -0.99999 ? 3 : -1;
+      if (k < 0) return [];
+      const [x, y] = k % 2 ? [e.a.x, e.b.x] : [e.a.y, e.b.y];
+      const autre = k % 2 ? 0 : 1;
+      return [{ k, pos: k % 2 ? e.a.y : e.a.x, commun: Math.min(r[autre + 2]!, Math.max(x, y)) - Math.max(r[autre]!, Math.min(x, y)) }];
+    });
+    /** Avancée du côté `k` au-delà du mur : positive s'il mord. */
+    const mord = (f: { k: number; pos: number }): number => (f.k < 2 ? f.pos - r[f.k]! : r[f.k]! - f.pos);
+    const { profondeur, sortie } = penetration(voisine, coins(r));
+    if (profondeur > 1e-6) {
+      const f = faces.filter((x) => mord(x) > 0 && mord(x) <= MORSURE).sort((x, y) => mord(x) - mord(y))[0];
+      if (f) r[f.k] = f.pos;
+      else if (profondeur > TOLERANCE && profondeur <= MORSURE) decalage = plus(decalage, fois(sortie, 1 + 1e-6));
+    } else if (combler) {
+      for (const f of faces) if (f.commun > TOLERANCE && mord(f) < 0 && mord(f) > -JOUR_MIN) r[f.k] = f.pos;
+    }
+  }
+  return coins(r).map((p) => versMonde(repere, plus(p, decalage)));
+}
+
+/**
+ * Crée une pièce rectangulaire en glissant du point `a` au point `b` (monde). Accolée à une maison, elle la rejoint.
+ * `aimant: false` : un jour étroit entre deux murs n'est pas comblé.
+ */
+export function creerPiece(etat: EtatJeu, a: Vec, b: Vec, options: { sol?: string; mur?: string; toit?: string; angle?: number; aimant?: boolean } = {}): ResultatDetaille {
   if (!estPoint(a) || !estPoint(b)) return echec(POSITION_ILLISIBLE);
   const { sol = 'terre_battue', mur = 'bois', toit = 'chaume' } = options;
   const inconnu = materiauInconnu({ sol, mur });
   if (inconnu) return echec(inconnu);
   const angle = options.angle ?? angleDeTrace(etat, a);
-  const contour = rectangleTrace(borner(etat.terrain, a), borner(etat.terrain, b), angle);
+  const contour = epouser(etat, rectangleTrace(borner(etat.terrain, a), borner(etat.terrain, b), angle), angle, options.aimant !== false);
   const n = numeros(etat);
   const id = n.id('maison');
   const pieceId = n.id('piece');
@@ -73,7 +117,7 @@ export function creerPiece(etat: EtatJeu, a: Vec, b: Vec, options: { sol?: strin
     pieces: [{ id: pieceId, sol, mur, contour: contour.map((p) => versLocal(origine, p)) }],
   };
   const maisons = [...etat.maisons, maison];
-  const faute = verifierPieces(etat, maisons, new Set([pieceId]));
+  const faute = verifierProjet(etat, { maisons, meubles: etat.meubles }, new Set([pieceId]));
   if (faute) return refuser(faute);
   return conclure(etat, { maisons, meubles: etat.meubles, n }, new Set([id]), { cible: ciblePiece(pieceId) });
 }
@@ -87,12 +131,24 @@ export function materiauInconnu(o: { sol?: string; mur?: string }): string | nul
 // ───────────────────────────── Étirer ─────────────────────────────
 
 /** Remplace des contours dans une maison ; null si une pièce s'est retournée comme un gant. */
-function avecContours(maison: PlanMaison, contours: ReadonlyMap<string, Vec[]>): PlanMaison | null {
+function avecContours(maison: PlanMaison, contours: ReadonlyMap<string, Vec[]>, placees: ReadonlyMap<string, Vec>): PlanMaison | null {
   for (const p of maison.pieces) {
     const c = contours.get(p.id);
     if (c && Math.sign(aire(c)) !== Math.sign(aire(p.contour))) return null;
   }
-  return { ...maison, pieces: maison.pieces.map((p) => (contours.has(p.id) ? { ...p, contour: contours.get(p.id)! } : p)) };
+  const ouvertures = maison.ouvertures.map((o): Ouverture => {
+    const contour = contours.get(o.pieceId);
+    if (!contour) return o;
+    // Une porte reste au même endroit du monde quand son mur s'allonge ou raccourcit : on recalcule sa place le long de lui.
+    const avant = maison.pieces.find((p) => p.id === o.pieceId)!.contour;
+    const [a, b] = [avant[o.cote]!, avant[(o.cote + 1) % avant.length]!];
+    const [c, d] = [contour[o.cote]!, contour[(o.cote + 1) % contour.length]!];
+    if (distance(a, c) < IMMOBILE && distance(b, d) < IMMOBILE) return o;
+    const { t } = projeter(placees.get(o.id) ?? plus(a, fois(moins(b, a), o.position)), c, d);
+    return Math.abs(t - o.position) < IMMOBILE ? o : { ...o, position: t };
+  });
+  const pieces = maison.pieces.map((p) => (contours.has(p.id) ? { ...p, contour: contours.get(p.id)! } : p));
+  return { ...maison, pieces, ouvertures: ouvertures.some((o, i) => o !== maison.ouvertures[i]) ? ouvertures : maison.ouvertures };
 }
 
 /** Essaie un étirement ; s'il dépasse une limite, cherche la position permise la plus proche. */
@@ -100,10 +156,12 @@ function etirer(
   etat: EtatJeu, maison: PlanMaison, touchees: ReadonlySet<string>, voulu: Vec, options: OptionsEtirement,
   faire: (d: Vec) => ReadonlyMap<string, Vec[]>, cible: Cible, angle = maison.angle,
 ): ResultatDetaille {
+  if (Math.hypot(voulu.x, voulu.y) < IMMOBILE) return surPlace(etat, cible);
+  const placees = new Map(maison.ouvertures.length ? placerOuvertures(maison).map((o) => [o.ouverture.id, o.centre]) : []);
   const essayer = (d: Vec, tolerance?: number): { maison: PlanMaison } | Faute => {
-    const m = avecContours(maison, faire(d));
+    const m = avecContours(maison, faire(d), placees);
     if (!m) return { raison: RAISONS.convexe, zone: contoursMonde(maison)[maison.pieces.findIndex((p) => touchees.has(p.id))] };
-    return verifierPieces(etat, remplacerMaison(etat, m), touchees, tolerance) ?? { maison: m };
+    return verifierProjet(etat, { maisons: remplacerMaison(etat, m), meubles: etat.meubles }, touchees, tolerance) ?? { maison: m };
   };
   let r = essayer(voulu);
   let faute: Faute | null = null;
@@ -112,9 +170,9 @@ function etirer(
     if (options.bloquer === false) return refuser(faute);
     const strict = 'maison' in essayer({ x: 0, y: 0 }, STRICT) ? STRICT : undefined;
     const d = glisser(voulu, (v) => 'maison' in essayer(v, strict), angle);
-    if (Math.hypot(d.x, d.y) < 1e-3) return refuser(faute);
+    if (Math.hypot(d.x, d.y) < 1e-3) return surPlace(etat, cible, faute);
     r = essayer(d);
-    if ('raison' in r) return refuser(faute);
+    if ('raison' in r) return surPlace(etat, cible, faute);
   }
   const n = numeros(etat);
   return conclure(etat, { maisons: remplacerMaison(etat, r.maison), meubles: etat.meubles, n }, new Set([maison.id]), {
@@ -216,7 +274,7 @@ function refaireContour(etat: EtatJeu, maison: PlanMaison, piece: Piece, contour
   });
   const nouvelle: PlanMaison = { ...maison, ouvertures, pieces: maison.pieces.map((p) => (p === piece ? { ...p, contour } : p)) };
   const maisons = remplacerMaison(etat, nouvelle);
-  const faute = verifierPieces(etat, maisons, new Set([piece.id]));
+  const faute = verifierProjet(etat, { maisons, meubles: etat.meubles }, new Set([piece.id]));
   if (faute) return refuser(faute);
   return conclure(etat, { maisons, meubles: etat.meubles, n: numeros(etat) }, new Set([maison.id]), {
     cible: (de) => ({ ...cible, maisonId: de(piece.id) }) as Cible,
@@ -243,7 +301,7 @@ export function couperCoin(etat: EtatJeu, maisonId: string, pieceId: string, ind
   const demiAngle = Math.acos(Math.max(-1, Math.min(1, scalaire(avant, apres) / (la * lb)))) / 2;
   const voulu = Math.min(Math.max(recul, (ARETE_MIN + 1e-6) / (2 * Math.sin(demiAngle))), max);
   if (voulu <= 0) return refuser(trop);
-  const valable = (d: number): boolean => !verifierPieces(etat, remplacerMaison(etat, { ...maison, pieces: maison.pieces.map((p) => (p === piece ? { ...p, contour: contourAvec(d) } : p)) }), new Set([pieceId]));
+  const valable = (d: number): boolean => !verifierProjet(etat, { maisons: remplacerMaison(etat, { ...maison, pieces: maison.pieces.map((p) => (p === piece ? { ...p, contour: contourAvec(d) } : p)) }), meubles: etat.meubles }, new Set([pieceId]));
   // Trop petit, le pan serait un mur trop court ; trop grand, la pièce serait trop petite.
   const d = valable(voulu) ? voulu : voulu * limiter((k) => valable(voulu * k));
   if (!valable(d)) return refuser(trop);
@@ -282,33 +340,90 @@ export function supprimerSommet(etat: EtatJeu, maisonId: string, pieceId: string
 /** Meubles d'une maison posés dans une pièce. */
 export const meublesDe = (etat: EtatJeu, maisonId: string, piece: Piece): MeublePose[] => etat.meubles.filter((m) => m.maisonId === maisonId && contient(piece.contour, m, 1e-6));
 
-/** Déplace une pièce entière de `d` (monde) avec ses ouvertures et ses meubles. Elle quitte sa maison si plus aucun mur ne les relie. */
+/**
+ * Déplace une pièce entière de `d` (monde) avec ses ouvertures et ses meubles.
+ * Elle quitte sa maison dès que plus aucun mur ne les relie ; posée contre une autre maison, elle la rejoint.
+ */
 export function deplacerPiece(etat: EtatJeu, maisonId: string, pieceId: string, d: Vec, options: OptionsGeste = {}): ResultatDetaille {
   const t = chercher(etat, maisonId, pieceId);
   if (!t) return echec(INTROUVABLE.piece);
   if (!estPoint(d)) return echec(POSITION_ILLISIBLE);
   const { maison, piece } = t;
-  const local = (v: Vec): Vec => moins(versLocal(maison, v), versLocal(maison, { x: 0, y: 0 }));
-  const avec = (v: Vec): PlanMaison[] => remplacerMaison(etat, { ...maison, pieces: maison.pieces.map((p) => (p === piece ? { ...p, contour: p.contour.map((q) => plus(q, local(v))) } : p)) });
-  const ids = new Set([pieceId]);
-  const r = bornerDeplacement(etat, avec, ids, d, options, maison.angle);
-  if ('raison' in r) return refuser(r);
-  const dl = local(r.d);
   const suivent = new Set(meublesDe(etat, maisonId, piece).map((m) => m.id));
-  const meubles = suivent.size ? etat.meubles.map((m) => (suivent.has(m.id) ? { ...m, x: m.x + dl.x, y: m.y + dl.y } : m)) : etat.meubles;
-  return conclure(etat, { maisons: avec(r.d), meubles, n: numeros(etat) }, new Set([maisonId]), { cible: ciblePiece(pieceId), annoncerScission: false, ...r.options });
+  const avec = (v: Vec): Projet => {
+    const l = moins(versLocal(maison, v), versLocal(maison, { x: 0, y: 0 }));
+    return {
+      maisons: remplacerMaison(etat, { ...maison, pieces: maison.pieces.map((p) => (p === piece ? { ...p, contour: p.contour.map((q) => plus(q, l)) } : p)) }),
+      meubles: suivent.size ? etat.meubles.map((m) => (suivent.has(m.id) ? { ...m, x: m.x + l.x, y: m.y + l.y } : m)) : etat.meubles,
+    };
+  };
+  const cible: Cible = { genre: 'piece', maisonId, pieceId };
+  const r = bornerDeplacement(etat, avec, new Set([pieceId]), d, options, maison.angle);
+  if (r.refus) return refuser(r.refus);
+  if (!r.d) return surPlace(etat, cible, r.faute);
+  return conclure(etat, { ...avec(r.d), n: numeros(etat) }, new Set([maisonId]), { cible: ciblePiece(pieceId), ...r.options });
 }
 
+/**
+ * Détache une pièce de sa maison : la pose, seule, à la place libre la plus proche (1 m d'écart au moins).
+ * Au doigt, il suffit de la tirer franchement : voir `deplacerPiece`.
+ */
+export function detacherPiece(etat: EtatJeu, maisonId: string, pieceId: string): ResultatDetaille {
+  const t = chercher(etat, maisonId, pieceId);
+  if (!t) return echec(INTROUVABLE.piece);
+  const { maison, piece } = t;
+  const contour = contoursMonde(maison)[maison.pieces.indexOf(piece)]!;
+  if (maison.pieces.length === 1) return echec('Cette pièce est déjà une maison à part.', contour);
+  const autres = etat.maisons.flatMap((m) => contoursMonde(m).filter((_, i) => m.pieces[i] !== piece));
+  for (let l = 1; l <= Math.hypot(etat.terrain.largeur, etat.terrain.hauteur); l += 0.5) {
+    for (let k = 0; k < 8; k++) {
+      const a = maison.angle + (k * Math.PI) / 4;
+      const d = { x: Math.cos(a) * l, y: Math.sin(a) * l };
+      const ici = contour.map((p) => plus(p, d));
+      // Assez d'écart avec toutes les autres pièces : ni coin contre coin, ni passage trop étroit.
+      if (autres.some((c) => penetration(c, ici).profondeur > -0.99)) continue;
+      const r = deplacerPiece(etat, maisonId, pieceId, d, { bloquer: false });
+      if (r.ok) return r;
+    }
+  }
+  return echec('Il n’y a pas de place autour pour détacher cette pièce.', contour);
+}
+
+type Bornage =
+  | { refus: Faute; d?: undefined; faute?: undefined }
+  /** Rien n'a bougé : geste nul, ou arrêté dès le départ par `faute`. */
+  | { refus?: undefined; d: null; faute: Faute | null }
+  | { refus?: undefined; d: Vec; faute?: undefined; options: { avis?: string; zone?: Vec[]; bloque?: boolean } };
+
+const rectangleDe = (points: readonly Vec[]): Vec[] => {
+  const b = boite(points);
+  return [{ x: b.x0, y: b.y0 }, { x: b.x1, y: b.y1 }];
+};
+const carre = (c: Vec, r: number): Vec[] => [{ x: c.x - r, y: c.y - r }, { x: c.x + r, y: c.y + r }];
+
 /** Arrête un déplacement d'ensemble à la première limite. */
-export function bornerDeplacement(
-  etat: EtatJeu, avec: (d: Vec) => PlanMaison[], ids: ReadonlySet<string>, voulu: Vec, options: OptionsGeste, angle = 0,
-): { d: Vec; options: { avis?: string; zone?: Vec[]; bloque?: boolean } } | Faute {
-  const faute = verifierPieces(etat, avec(voulu), ids);
+export function bornerDeplacement(etat: EtatJeu, avec: (d: Vec) => Projet, ids: ReadonlySet<string>, voulu: Vec, options: OptionsGeste, angle = 0): Bornage {
+  if (Math.hypot(voulu.x, voulu.y) < IMMOBILE) return { d: null, faute: null };
+  const faute = verifierProjet(etat, avec(voulu), ids);
   if (!faute) return { d: voulu, options: {} };
-  if (options.bloquer === false) return faute;
-  const strict = verifierPieces(etat, avec({ x: 0, y: 0 }), ids, STRICT) ? undefined : STRICT;
-  const d = glisser(voulu, (v) => !verifierPieces(etat, avec(v), ids, strict), angle);
-  if (Math.hypot(d.x, d.y) < 1e-3 || verifierPieces(etat, avec(d), ids)) return faute;
+  if (options.bloquer === false) return { refus: faute };
+  const strict = verifierProjet(etat, avec({ x: 0, y: 0 }), ids, STRICT) ? undefined : STRICT;
+  // La recherche teste des dizaines de positions, toutes entre le départ et le but : on écarte d'avance ce qui est hors du trajet.
+  const actifs = (p: Projet): Vec[] => p.maisons.flatMap((m) => contoursMonde(m).filter((_, i) => ids.has(m.pieces[i]!.id)).flat());
+  const trajet = rectangleDe([...actifs(etat), ...actifs(avec(voulu))]);
+  const surTrajet = (contours: readonly (readonly Vec[])[]): boolean => contours.some((c) => !eloignes(trajet, c));
+  const utiles = new Set(etat.maisons.filter((m) => m.pieces.some((p) => ids.has(p.id)) || surTrajet(contoursMonde(m))).map((m) => m.id));
+  const allege: EtatJeu = {
+    ...etat,
+    exterieurs: etat.exterieurs.filter((e) => surTrajet([carre(e, rayonPied(e))])),
+    traces: etat.traces.filter((t) => surTrajet([t.trace])),
+  };
+  const permis = (v: Vec): boolean => {
+    const projet = avec(v);
+    return !verifierPieces(allege, projet.maisons.filter((m) => utiles.has(m.id)), ids, strict, true) && !rangerMeubles(etat, projet, true).faute;
+  };
+  const d = glisser(voulu, permis, angle);
+  if (Math.hypot(d.x, d.y) < 1e-3 || verifierProjet(etat, avec(d), ids)) return { d: null, faute };
   return { d, options: { avis: faute.raison, zone: faute.zone, bloque: true } };
 }
 
@@ -336,7 +451,7 @@ export function supprimerPiece(etat: EtatJeu, maisonId: string, pieceId: string)
   const meubles = partis.size ? etat.meubles.filter((m) => !partis.has(m.id)) : etat.meubles;
   const reste = { ...maison, pieces: maison.pieces.filter((p) => p !== piece), ouvertures: maison.ouvertures.filter((o) => o.pieceId !== pieceId) };
   const maisons = reste.pieces.length ? remplacerMaison(etat, reste) : etat.maisons.filter((m) => m !== maison);
-  return conclure(etat, { maisons, meubles, n: numeros(etat) }, new Set([maisonId]));
+  return conclure(etat, { maisons, meubles, n: numeros(etat) }, new Set([maisonId]), { suppression: true });
 }
 
 /** Décalages essayés quand l'appelant n'en donne pas : à côté, à 1 m, dans les quatre directions puis en diagonale. */
@@ -372,7 +487,7 @@ export function poserCopie(etat: EtatJeu, source: PlanMaison, pieces: readonly P
     const n = numeros(etat);
     const copie = copier(source, pieces, meubles, n, { x: source.x + d.x, y: source.y + d.y, angle: source.angle });
     const maisons = [...etat.maisons, copie.maison];
-    const f = verifierPieces(etat, maisons, new Set(copie.maison.pieces.map((p) => p.id)));
+    const f = verifierProjet(etat, { maisons, meubles: [...etat.meubles, ...copie.meubles] }, new Set(copie.maison.pieces.map((p) => p.id)));
     faute ??= f;
     if (f) continue;
     const premiere = copie.maison.pieces[0]!.id;

@@ -13,7 +13,10 @@ import { rayonPied, rayonTotal, segmentsTrace } from './regles';
 export interface OptionsRecherche {
   /** Tolérance du doigt en mètres (par exemple 22 px / échelle). */
   tolerance: number;
-  /** Tolérances particulières ; à défaut, `tolerance` pour les coins et les ouvertures, sa moitié pour le reste. */
+  /**
+   * Tolérances particulières ; à défaut, `tolerance` pour les coins, sa moitié pour le reste.
+   * Celles des coins et des murs ne dépassent jamais `TOLERANCE_MUR_MAX`, même en vue très large.
+   */
   toleranceSommet?: number;
   toleranceMur?: number;
   toleranceObjet?: number;
@@ -23,13 +26,21 @@ export interface OptionsRecherche {
   toitsOuverts?: readonly string[];
   /** Ne chercher que dans cette maison. */
   maisonId?: string;
+  /**
+   * La chose déjà sélectionnée, qui passe devant si elle est sous le doigt. Pour une pièce (ou une maison),
+   * ce sont ses coins, ses murs et ses ouvertures qui passent devant ceux des voisines.
+   */
+  preferer?: Cible | null;
 }
+
+/** Portée maximale d'un coin ou d'un mur (m) : au-delà, on ne pourrait plus toucher le milieu d'une pièce. */
+export const TOLERANCE_MUR_MAX = 0.4;
 
 /** Tout ce qui se trouve sous un point du monde, du plus précis au plus large. */
 export function quoiSous(etat: EtatJeu, point: Vec, options: OptionsRecherche): Cible[] {
   const tol = options.tolerance;
-  const tSommet = options.toleranceSommet ?? tol;
-  const tMur = options.toleranceMur ?? tol / 2;
+  const tSommet = Math.min(TOLERANCE_MUR_MAX, options.toleranceSommet ?? tol);
+  const tMur = Math.min(TOLERANCE_MUR_MAX, options.toleranceMur ?? tol / 2);
   const tObjet = options.toleranceObjet ?? tol / 2;
   const trouvees: { cible: Cible; rang: number; ecart: number }[] = [];
   const ajouter = (rang: number, ecart: number, cible: Cible): void => {
@@ -52,12 +63,13 @@ export function quoiSous(etat: EtatJeu, point: Vec, options: OptionsRecherche): 
     if (!ouvert(maisonId)) continue;
     contours.forEach((c, i) => {
       const pieceId = maison.pieces[i]!.id;
+      // À égale distance (coin ou mur commun), la pièce du côté du doigt passe devant.
+      const cote = contient(c, point) ? 0 : 1e-3;
       c.forEach((p, index) => {
         const d = distance(p, point);
-        if (d <= tSommet) ajouter(0, d, { genre: 'sommet', maisonId, pieceId, index });
+        if (d <= tSommet) ajouter(0, d + cote, { genre: 'sommet', maisonId, pieceId, index });
         const m = projeter(point, p, c[(index + 1) % c.length]!).d;
-        // À égale distance (mur commun), la pièce du côté du doigt passe devant.
-        if (m <= tMur) ajouter(4, m + (contient(c, point) ? 0 : 1e-3), { genre: 'mur', maisonId, pieceId, cote: index });
+        if (m <= tMur) ajouter(4, m + cote, { genre: 'mur', maisonId, pieceId, cote: index });
       });
       if (contient(c, point)) ajouter(8, 0, { genre: 'piece', maisonId, pieceId });
     });
@@ -77,7 +89,7 @@ export function quoiSous(etat: EtatJeu, point: Vec, options: OptionsRecherche): 
     const { l, h } = tailleMeuble(m);
     const d = distancePolygone(rectangle(p.x, p.y, l, h, p.angle), point);
     // Dedans : le plus petit d'abord (la bougie avant la table, la table avant le tapis) ; à taille égale, le dernier posé.
-    if (d <= tObjet) ajouter(d === 0 ? 2 : 5, d === 0 ? l * h - i * 1e-6 : d, { genre: 'meuble', meubleId: m.id });
+    if (d <= tObjet) ajouter(d === 0 ? -1 : 5, d === 0 ? l * h - i * 1e-6 : d, { genre: 'meuble', meubleId: m.id });
   });
   if (!options.maisonId) {
     for (const e of etat.exterieurs) {
@@ -92,8 +104,22 @@ export function quoiSous(etat: EtatJeu, point: Vec, options: OptionsRecherche): 
       if (d <= tObjet && !sousToit) ajouter(d <= 0 ? 3 : 5, Math.max(0, d), { genre: 'trace', traceId: t.id });
     }
   }
-  return trouvees.sort((a, b) => a.rang - b.rang || a.ecart - b.ecart).map((t) => t.cible);
+  const { preferer } = options;
+  // La chose sélectionnée devant tout ; une partie de la pièce sélectionnée, devant ses pareilles seulement.
+  const faveur = (c: Cible): number => (preferer && preferer.genre !== 'piece' && preferer.genre !== 'maison' && memeCible(c, preferer) ? 0 : 1);
+  const partie = (c: Cible): number => (preferer && estPartie(c, preferer) ? 0 : 1);
+  return trouvees.sort((a, b) => faveur(a.cible) - faveur(b.cible) || a.rang - b.rang || partie(a.cible) - partie(b.cible) || a.ecart - b.ecart).map((t) => t.cible);
 }
+
+/** Deux cibles désignent-elles la même chose ? */
+export function memeCible(a: Cible, b: Cible): boolean {
+  const [x, y] = [a, b].map((c) => c as unknown as Record<string, unknown>) as [Record<string, unknown>, Record<string, unknown>];
+  return Object.keys({ ...x, ...y }).every((k) => x[k] === y[k]);
+}
+
+/** `c` est-elle un morceau de la pièce ou de la maison de `tout` ? */
+const estPartie = (c: Cible, tout: Cible): boolean =>
+  'maisonId' in c && 'maisonId' in tout && c.maisonId === tout.maisonId && (tout.genre === 'maison' || ('pieceId' in tout && 'pieceId' in c && c.pieceId === tout.pieceId));
 
 const largeurTrace = (type: string): number => (ficheExterieur(type) as ExterieurTrace).largeur;
 
