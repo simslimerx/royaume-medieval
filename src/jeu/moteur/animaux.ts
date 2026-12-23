@@ -1,0 +1,204 @@
+import type { AnimalSauvage } from '../../carte/contrat';
+import { ANIMAUX } from '../../donnees/nature';
+import { graineTexte } from '../../rendu/alea';
+import type { Env } from '../../rendu/contrat';
+import type { Boite } from '../../rendu/formes';
+import { type PoseAnimal, type PositionAnimal, dessinerAnimal, positionAnimal } from '../../rendu/nature';
+import { seTouchent } from './camera';
+import type { Cran } from './climat';
+import { type Atelier3D, Flux } from './gl';
+import { unir } from './blocs';
+
+/**
+ * Les animaux bougent sans cesse : ils ne passent pas par les ouvriers. Chacun a sa case dans une petite image, repeinte
+ * seulement quand son attitude change ; entre deux, la case glisse et tourne avec lui. Dix pas par seconde au plus,
+ * et rien du tout pour ceux qu'on ne voit pas ou qui seraient trop petits.
+ */
+
+/** Plus petit qu'un doigt de fourmi (px CSS), un animal n'est pas dessiné. */
+const LISIBLE = 6;
+const COTE = 1024;
+/** Temps de peinture accordé par pas, ms. */
+const BUDGET = 3;
+const PAS_MS = 95;
+
+export type CoucheAnimal = 'eau' | 'sol' | 'air';
+
+interface Individu {
+  animal: AnimalSauvage;
+  rang: number;
+  ou: PositionAnimal;
+  /** Case de l'image, ou -1 s'il n'en a pas encore. */
+  case: number;
+  /** Attitude et angle peints dans la case. */
+  peint: string;
+  angle: number;
+  zone: Boite;
+  vu: number;
+}
+
+/** Ce qui change l'aspect d'un animal, à gros grains : sans changement ici, on ne repeint pas. */
+const allure = (p: PoseAnimal, marcheur: boolean): string =>
+  [Math.round(p.marche * 4), p.marche > 0.06 || p.vol > 0.05 ? Math.floor((((marcheur ? p.phase : p.t * 4) % 1) + 1) * 8) : 0, Math.round(p.broute * 4), Math.round(p.regard * 5), Math.round(p.vol * 5), Math.round(p.altitude * 2)].join();
+
+export class Animaux {
+  readonly flux: Flux;
+  private readonly surface;
+  private readonly toile: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
+  private taille = 0;
+  private libres: number[] = [];
+  private readonly individus = new Map<string, Individu>();
+  private pas = 0;
+  private dernier = -Infinity;
+  private climat = '';
+  /** Sommets : d'abord les ombres, puis les animaux de l'eau, du sol et de l'air. */
+  readonly parts: Record<'ombres' | CoucheAnimal, [number, number]> = { ombres: [0, 0], eau: [0, 0], sol: [0, 0], air: [0, 0] };
+  zones: Boite[] = [];
+
+  constructor(private readonly outils: Atelier3D) {
+    this.flux = new Flux(outils.gl, 5, [4, 1]);
+    this.surface = outils.surface(false);
+    outils.viser(this.surface, COTE, COTE);
+    const c = document.createElement('canvas');
+    this.toile = c.getContext('2d', { willReadFrequently: true })!;
+  }
+
+  get tex(): WebGLTexture {
+    return this.surface.tex;
+  }
+  get nombre(): number {
+    return this.individus.size;
+  }
+  get octets(): number {
+    return COTE * COTE * 4;
+  }
+
+  /**
+   * Fait un pas s'il est temps. `groupes` : ceux des blocs visibles. Renvoie les zones à repeindre, ou null si rien n'a bougé.
+   */
+  avancer(groupes: readonly AnimalSauvage[], estVu: (x: number, y: number) => boolean, zone: Boite, echelle: number, ratio: number, temps: number, t: number, env: Env, climat: Cran, lent: boolean): Boite[] | null {
+    if (t - this.dernier < (lent ? PAS_MS * 2 : PAS_MS)) return null;
+    this.dernier = t;
+    this.pas++;
+    const salies: Boite[] = [];
+    const px = Math.min(96, echelle * ratio);
+    // Une case tient le plus grand animal lisible, bois et ailes compris.
+    const taille = Math.max(16, Math.ceil((2.9 * px) / 16) * 16);
+    if (taille !== this.taille || climat.cle !== this.climat) {
+      this.taille = taille;
+      this.climat = climat.cle;
+      const n = Math.floor(COTE / taille);
+      this.libres = Array.from({ length: Math.min(160, n * n) }, (_, i) => Math.min(160, n * n) - 1 - i);
+      for (const i of this.individus.values()) Object.assign(i, { case: -1, peint: '' });
+    }
+    for (const animal of groupes) {
+      const f = ANIMAUX[animal.espece];
+      if (f.longueur * echelle < LISIBLE) continue;
+      const d = animal.domaine + 3;
+      if (!seTouchent({ x0: animal.x - d, y0: animal.y - d, x1: animal.x + d, y1: animal.y + d }, zone)) continue;
+      for (let k = 0; k < animal.nombre; k++) {
+        const ou = positionAnimal(animal, k, temps);
+        const r = f.longueur * 0.95 + ou.pose.altitude * 0.1;
+        const place = { x0: ou.x - r, y0: ou.y - r, x1: ou.x + r, y1: ou.y + r };
+        if (!seTouchent(place, zone) || !estVu(ou.x, ou.y)) continue;
+        const cle = `${animal.id}#${k}`;
+        let i = this.individus.get(cle);
+        if (!i) this.individus.set(cle, (i = { animal, rang: k, ou, case: -1, peint: '', angle: 0, zone: place, vu: 0 }));
+        // L'ombre est comprise dans la zone à repeindre.
+        const h = ou.pose.altitude + f.hauteur * 0.5;
+        const [sx, sy] = [env.ombre.dx * h, env.ombre.dy * h];
+        const z = { x0: place.x0 + Math.min(0, sx), y0: place.y0 + Math.min(0, sy), x1: place.x1 + Math.max(0, sx), y1: place.y1 + Math.max(0, sy) };
+        const bouge = Math.hypot(ou.x - i.ou.x, ou.y - i.ou.y) * px > 0.35;
+        const neuf = i.vu < this.pas - 1 || i.vu === 0;
+        if (bouge || neuf) salies.push(neuf ? z : unir(i.zone, z));
+        if (bouge || neuf) i.ou = ou;
+        else i.ou = { ...ou, x: i.ou.x, y: i.ou.y };
+        i.zone = z;
+        i.vu = this.pas;
+      }
+    }
+    for (const [cle, i] of this.individus) {
+      if (i.vu === this.pas) continue;
+      salies.push(i.zone);
+      if (i.case >= 0) this.libres.push(i.case);
+      this.individus.delete(cle);
+    }
+    this.repeindre(env, climat, salies);
+    if (salies.length) this.composer();
+    this.zones = salies;
+    return salies.length ? salies : null;
+  }
+
+  private repeindre(env: Env, climat: Cran, salies: Boite[]): void {
+    const { gl } = this.outils;
+    const debut = performance.now();
+    const n = Math.floor(COTE / this.taille);
+    const jour: Env = { ...env, nuit: 0, climat: climat.climat };
+    // Les moins récemment peints d'abord : sur un appareil lent, chacun a son tour.
+    for (const i of [...this.individus.values()].sort((a, b) => Number(a.case >= 0) - Number(b.case >= 0) || ((a.rang + this.pas) % 7) - ((b.rang + this.pas) % 7))) {
+      const f = ANIMAUX[i.animal.espece];
+      const attitude = allure(i.ou.pose, f.allure === 'marcheur' || f.allure === 'bondissant');
+      let ecart = i.ou.angle - i.angle;
+      ecart -= Math.round(ecart / (2 * Math.PI)) * 2 * Math.PI;
+      if (i.case >= 0 && attitude === i.peint && Math.abs(ecart) < 0.2) continue;
+      if (i.case < 0) {
+        const c = this.libres.pop();
+        if (c === undefined) continue;
+        i.case = c;
+      } else if (performance.now() - debut > BUDGET) break;
+      const t = this.taille;
+      const c = this.toile.canvas;
+      if (c.width !== t) c.width = c.height = t;
+      this.toile.setTransform(1, 0, 0, 1, 0, 0);
+      this.toile.clearRect(0, 0, t, t);
+      const k = this.echelleCase(f.longueur);
+      this.toile.setTransform(k * Math.cos(i.ou.angle), k * Math.sin(i.ou.angle), -k * Math.sin(i.ou.angle), k * Math.cos(i.ou.angle), t / 2, t / 2);
+      dessinerAnimal(this.toile as CanvasRenderingContext2D, i.animal.espece, i.ou.pose, jour, { graine: graineTexte(i.animal.id) + i.rang * 7, climat: climat.climat });
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.surface.tex);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, (i.case % n) * t, Math.floor(i.case / n) * t, gl.RGBA, gl.UNSIGNED_BYTE, c as HTMLCanvasElement);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      i.peint = attitude;
+      i.angle = i.ou.angle;
+      salies.push(i.zone);
+    }
+  }
+
+  /** Pixels par mètre dans la case : un lapin y est peint aussi grand qu'un cerf, il n'en est que plus net. */
+  private echelleCase(longueur: number): number {
+    return Math.min(this.taille / (longueur * 1.75), 2.2 * (this.taille / 2.9));
+  }
+
+  private composer(): void {
+    const n = Math.floor(COTE / this.taille);
+    const f = this.flux;
+    f.vider();
+    const quad = (i: Individu, haut: number): void => {
+      const demi = this.taille / 2 / this.echelleCase(ANIMAUX[i.animal.espece].longueur);
+      const d = i.ou.angle - i.angle;
+      const [c, s] = [Math.cos(d) * demi, Math.sin(d) * demi];
+      const [u, v, e] = [((i.case % n) * this.taille) / COTE, (Math.floor(i.case / n) * this.taille) / COTE, this.taille / COTE];
+      const p = (a: number, b: number): void => f.ajouter(i.ou.x + a * c - b * s, i.ou.y + a * s + b * c, u + ((a + 1) / 2) * e, v + ((b + 1) / 2) * e, haut);
+      p(-1, -1); p(1, -1); p(1, 1);
+      p(-1, -1); p(1, 1); p(-1, 1);
+    };
+    const peints = [...this.individus.values()].filter((i) => i.case >= 0 && i.peint);
+    const couche = (i: Individu): CoucheAnimal => (i.animal.espece === 'poisson' ? 'eau' : i.ou.pose.altitude > 0.6 ? 'air' : 'sol');
+    for (const i of peints) if (couche(i) !== 'eau') quad(i, i.ou.pose.altitude + ANIMAUX[i.animal.espece].hauteur * 0.5);
+    this.parts.ombres = [0, f.sommets];
+    for (const q of ['eau', 'sol', 'air'] as const) {
+      const debut = f.sommets;
+      for (const i of peints) if (couche(i) === q) quad(i, 0);
+      this.parts[q] = [debut, f.sommets - debut];
+    }
+    f.envoyer();
+  }
+
+  /** Plus rien à montrer (vue lointaine). */
+  oublier(): void {
+    this.individus.clear();
+    this.taille = 0;
+    for (const k of Object.keys(this.parts) as (keyof typeof this.parts)[]) this.parts[k] = [0, 0];
+  }
+}

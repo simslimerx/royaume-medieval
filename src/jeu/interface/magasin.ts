@@ -161,10 +161,8 @@ export class Partie {
     const { compteur = 0 } = this.etat;
     this.valider({ ...lu.etat, compteur: Math.max(compteur, lu.etat.compteur ?? 0) });
     this.reglerHeure(lu.etat.horloge.heure);
-    const miens = new Set(this.plans.map((p) => JSON.stringify([p.nom, p.maison])));
-    let n = Math.max(0, ...this.plans.map((p) => Number(/^perso-(\d+)$/.exec(p.id)?.[1] ?? 0)));
-    const neufs = (lu.plans ?? []).filter((p) => !miens.has(JSON.stringify([p.nom, p.maison]))).map((p) => ({ ...p, id: `perso-${++n}` }));
-    if (neufs.length) this.changerPlans([...this.plans, ...neufs]);
+    const tous = unirPlans(this.plans, lu.plans ?? []);
+    if (tous !== this.plans) this.changerPlans(tous);
     this.finir();
   }
 
@@ -172,6 +170,14 @@ export class Partie {
   instantane(): string {
     return JSON.stringify({ partie: serialiser(this.aRanger), plans: serialiserPlans(this.plans) });
   }
+}
+
+/** Les plans du joueur, et ceux d'une copie qu'il n'a pas encore. */
+export function unirPlans(miens: readonly PlanPersonnel[], siens: readonly PlanPersonnel[]): readonly PlanPersonnel[] {
+  const connus = new Set(miens.map((p) => JSON.stringify([p.nom, p.maison])));
+  let n = Math.max(0, ...miens.map((p) => Number(/^perso-(\d+)$/.exec(p.id)?.[1] ?? 0)));
+  const neufs = siens.filter((p) => !connus.has(JSON.stringify([p.nom, p.maison]))).map((p) => ({ ...p, id: `perso-${++n}` }));
+  return neufs.length ? [...miens, ...neufs] : miens;
 }
 
 /** Relit une partie copiée par le joueur : un instantané, ou la partie seule. */

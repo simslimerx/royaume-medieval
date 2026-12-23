@@ -8,6 +8,7 @@ import { biseau, ombreContact, ombreInterne, ombreVolume, versLumiere } from '..
 import { CADUC, type Dome, type TeintesFeuillage, creerFeuillage, ombreFeuillage, peindreFeuillage, teintesDepuis, varierTeintes } from './feuillage';
 import { type EspeceFleur, peindreFleur } from './fleurs';
 import { feuillesMortes } from './feuilles-mortes';
+import { type PortSec, cernerPlanche, planterSec } from './plantes-seches';
 import type { DessinPose } from './registre';
 import { FEUILLES, FLORAISON, auMoment, etatDe, etatPropre, faner, hauteurPlantee, verdure } from './saisons';
 
@@ -154,6 +155,13 @@ export const massifFleurs: DessinPose = ({ fiche, graine, modele, teinte }) => {
         }
         for (const q of plants) rosette(ctx, q.x, q.y, q.r * 1.55, q.feuille, q.g);
         for (const q of plants) peindreFleur(ctx, q.espece, q.x + q.dx, q.y + q.dy, q.r, q.couleur, q.g);
+      },
+      surNeige(ctx, env) {
+        cernerPlanche(ctx, env, terre, graine);
+        const de = (sec: PortSec, especes: readonly EspeceFleur[]): void => planterSec(ctx, env, plants.filter((q) => especes.includes(q.espece)), sec, graine);
+        de('coussins', ['lavande']);
+        de('epines', ['rose']);
+        de('tetes', ['marguerite', 'souci', 'pavot']);
       },
       dessinerOmbre: (ctx, env) => ombreVolume(ctx, bord, fiche.hauteur * 0.7 * hauteurPlantee(env), env),
     },

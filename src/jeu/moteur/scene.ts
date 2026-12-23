@@ -1,4 +1,9 @@
+import type { Carte, Climat, OptionsTerrain } from '../../carte/contrat';
+import { estDecouvert, lieuxDecouverts, sauvagesDuBloc } from '../../modele';
 import type { ObjetScene } from '../../rendu/contrat';
+import { estRocherSauvage, creerLieu, creerRocherSauvage } from '../../rendu/nature';
+import { dessinerTerrain } from '../../rendu/terrain';
+import type { Boite } from '../../rendu/formes';
 import { creerExterieur, creerTrace } from '../../rendu/exterieur';
 import { creerMaison } from '../../rendu/maison';
 import { creerMeuble } from '../../rendu/meubles';
@@ -6,28 +11,66 @@ import { placer } from '../../rendu/volume';
 import type { EtatJeu } from '../contrat';
 import { objetSol } from './atelier';
 import { repartir } from './placement';
-import { poseTrace } from './sujets';
+import { seTouchent } from './camera';
+import { blocsNature } from './nature';
+import { poseSauvage, poseTrace } from './sujets';
+
+export const ETE: Climat = { saison: 'ete', jourDeSaison: 7, annee: 1, poids: { printemps: 0, ete: 1, automne: 0, hiver: 0 }, neige: 0, gel: 0 };
+
+/** Partie sur la carte : seulement ce qui touche `zone`. */
+export interface MorceauDeCarte {
+  carte: Carte;
+  zone: Boite;
+  options: OptionsTerrain;
+}
 
 /**
  * L'état du jeu sous forme d'objets pour `rendreScene` : le rendu de RÉFÉRENCE, lent mais exact.
  * Sert au banc d'essai (comparaison) et de secours si WebGL 2 manque.
  */
-export function sceneReference(etat: EtatJeu, opaciteToit: (maisonId: string) => number): ObjetScene[] {
+export function sceneReference(etat: EtatJeu, opaciteToit: (maisonId: string) => number, morceau?: MorceauDeCarte): ObjetScene[] {
   const { places } = repartir(etat);
   const { largeur, hauteur, graine } = etat.terrain;
-  const objets: ObjetScene[] = [objetSol(largeur, hauteur, graine)];
+  const objets: ObjetScene[] = morceau ? nature(etat, morceau) : [objetSol(largeur, hauteur, graine)];
+  const loin = (x: number, y: number, r: number): boolean => !!morceau && !seTouchent({ x0: x - r, y0: y - r, x1: x + r, y1: y + r }, morceau.zone);
   for (const plan of etat.maisons) {
+    if (loin(plan.x, plan.y, 25)) continue;
     const dedans = places.filter((p) => p.maison === plan);
     const meubles: Record<string, ObjetScene[]> = {};
     for (const p of dedans) if (p.pieceId) (meubles[p.pieceId] ??= []).push(...creerMeuble(p.meuble.type, p.meuble.x, p.meuble.y, p.meuble.angle, p.meuble));
     const cheminees = dedans.filter((p) => p.meuble.type === 'atre_pierre').map(({ meuble: m }) => ({ x: m.x - Math.sin(m.angle) * 0.2, y: m.y + Math.cos(m.angle) * 0.2, fume: true }));
     objets.push(...creerMaison(plan, { opaciteToit: opaciteToit(plan.id), piecesEclairees: plan.pieces.map((p) => p.id), meubles, cheminees }));
   }
-  for (const p of places) if (!p.pieceId) objets.push(...creerMeuble(p.meuble.type, p.x, p.y, p.angle, p.meuble));
-  for (const e of etat.exterieurs) objets.push(...creerExterieur(e.type, e.x, e.y, e.angle, { graine: e.graine, modele: e.modele, echelle: e.echelle }));
+  for (const p of places) if (!p.pieceId && !loin(p.x, p.y, 6)) objets.push(...creerMeuble(p.meuble.type, p.x, p.y, p.angle, p.meuble));
+  for (const e of etat.exterieurs) if (!loin(e.x, e.y, 12)) objets.push(...creerExterieur(e.type, e.x, e.y, e.angle, { graine: e.graine, modele: e.modele, echelle: e.echelle }));
   for (const t of etat.traces) {
     const pose = poseTrace(t);
     if (pose.sujet.genre === 'trace') objets.push(...creerTrace(t.type, pose.sujet.trace, { graine: t.graine, modele: t.modele, ferme: t.ferme }).map((o) => placer(o, pose.x, pose.y)));
   }
+  return objets;
+}
+
+function nature(etat: EtatJeu, m: MorceauDeCarte): ObjetScene[] {
+  const { zone: z, carte, options } = m;
+  const objets: ObjetScene[] = [{
+    couche: 'sol',
+    dessiner(ctx) {
+      ctx.save();
+      ctx.translate(z.x0, z.y0);
+      dessinerTerrain(ctx, carte, z.x0, z.y0, z.x1 - z.x0, z.y1 - z.y0, options);
+      ctx.restore();
+    },
+  }];
+  const { climat } = options;
+  const large = { x0: z.x0 - 6, y0: z.y0 - 6, x1: z.x1 + 6, y1: z.y1 + 6 };
+  for (const { bx, by } of blocsNature(large, carte.cote)) {
+    for (const s of sauvagesDuBloc(etat, bx, by)) {
+      if (!estDecouvert(etat, s.x, s.y) || s.x < large.x0 || s.x > large.x1 || s.y < large.y0 || s.y > large.y1) continue;
+      const { sujet } = poseSauvage(s);
+      if (sujet.genre !== 'sauvage') continue;
+      objets.push(...(estRocherSauvage(s.type) ? creerRocherSauvage({ ...s, id: `g${sujet.graine}`, angle: sujet.angle }, { climat }) : creerExterieur(s.type, s.x, s.y, sujet.angle, { graine: sujet.graine, modele: s.modele, echelle: s.echelle })));
+    }
+  }
+  for (const l of lieuxDecouverts(etat)) if (seTouchent({ x0: l.x - 9, y0: l.y - 9, x1: l.x + 9, y1: l.y + 9 }, z)) objets.push(...creerLieu(l, { climat }));
   return objets;
 }

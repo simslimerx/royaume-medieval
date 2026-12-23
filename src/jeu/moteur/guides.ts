@@ -1,7 +1,9 @@
 import type { Vec } from '../../rendu/contrat';
 import { lireCouleur } from '../../rendu/palette';
-import type { Marque, StyleMarque } from '../contrat';
+import type { Boite } from '../../rendu/formes';
+import type { Marque, StyleMarque, ZonePeinte } from '../contrat';
 import { trianguler } from './enregistreur';
+import { traitsVus, zoneDe } from './limites';
 
 /**
  * Guides posés par-dessus la scène, après l'éclairage. Tout est en pixels de canevas :
@@ -69,6 +71,37 @@ export function disque(f: Plume, c: Vec, r: number, couleur: Rvba): void {
 
 function surface(f: Plume, poly: readonly Vec[], c: Rvba, forme: number): void {
   for (const i of trianguler(poly)) f.ajouter(poly[i]!.x, poly[i]!.y, 0, 0, forme, 0, 0, ...c);
+}
+
+export function remplirForme(f: Plume, poly: readonly Vec[], c: Rvba): void {
+  surface(f, poly, c, PLEIN);
+}
+
+/** Cases peintes au doigt : dorées si elles rejoindront le terrain, bleutées si on les rend, rouges et hachurées si c'est refusé. */
+export function peindreZone(f: Plume, z: ZonePeinte, vue: Boite, versPx: (p: Vec) => Vec, k: number): void {
+  const pris = z.sens === 'ajout' ? OR : teinte('#9fc4d8', 1);
+  for (const [cases, c, refus] of [[z.acceptees, pris, false], [z.refusees, ROUGE, true]] as const) {
+    if (!cases.length) continue;
+    const { plages, contour } = zoneDe(cases);
+    for (const q of plages) {
+      if (q.y > vue.y1 || q.y + 1 < vue.y0 || q.x0 > vue.x1 || q.x1 < vue.x0) continue;
+      const a = versPx({ x: q.x0, y: q.y });
+      const b = versPx({ x: q.x1, y: q.y + 1 });
+      for (const [forme, force] of refus ? ([[PLEIN, 0.24], [HACHURE, 0.7]] as const) : ([[PLEIN, 0.38]] as const)) {
+        const p = (x: number, y: number): void => f.ajouter(x, y, 0, 0, forme, 0, 0, c[0], c[1], c[2], force);
+        p(a.x, a.y); p(b.x, a.y); p(b.x, b.y);
+        p(a.x, a.y); p(b.x, b.y); p(a.x, b.y);
+      }
+    }
+    const traits = [...traitsVus(contour, vue)];
+    for (const [demi, q] of [[1.6 * k, SOMBRE], [0.8 * k, c]] as const) {
+      for (const [x0, y0, x1, y1] of traits) {
+        const [a, b] = [versPx({ x: x0, y: y0 }), versPx({ x: x1, y: y1 })];
+        const [dx, dy] = x0 === x1 ? [0, demi] : [demi, 0];
+        ligne(f, { x: a.x - dx, y: a.y - dy }, { x: b.x + dx, y: b.y + dy }, demi, q);
+      }
+    }
+  }
 }
 
 function trajet(f: Plume, pts: readonly Vec[], ferme: boolean, demi: number, c: Rvba, tiret = 0): void {

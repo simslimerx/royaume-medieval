@@ -2,7 +2,12 @@ import { creerAlea } from '../../rendu/alea';
 import { envPourHeure } from '../../rendu/env';
 import { rendreScene } from '../../rendu/pipeline';
 import { type Affichage, type Camera, DUREE_JOUR_S, type EtatJeu } from '../contrat';
-import { creerMoteur } from '../moteur';
+import { ETE } from '../moteur/scene';
+import { type TailleCarte, climatPour } from '../../carte';
+import { carteDe } from '../../modele';
+import { chargerCarte, creerMoteur } from '../moteur';
+import { sceneVillage } from './scene-carte';
+import { zoneVisible } from '../moteur/camera';
 import { sceneReference } from '../moteur/scene';
 import { ETAT_ESSAI, ETAT_FETE, ETAT_PANCARTES, ETAT_RICHE, MARQUES_ESSAI } from './scene-essai';
 
@@ -11,6 +16,7 @@ import { ETAT_ESSAI, ETAT_FETE, ETAT_PANCARTES, ETAT_RICHE, MARQUES_ESSAI } from
  *   ?heure=23 &toits=1 (ouverts) &grille=1 &marques=1 &nu=1 (sans commandes) &fixe=1 (densité constante)
  *   ?scene=fete (beaucoup de lumières) riche (toits d'or et de cuivre), pancartes (quarante, écrites)
  *   ?etiquettes=toujours, jamais ou auto
+ *   ?carte=grande (ou moyenne, petite) &graine=12 &maisons=30 &jour=20 &tout=1 (sans brouillard) : un village sur la carte ; cx et cy en mètres depuis le départ
  *   ?cx=10&cy=10&echelle=40   ?reference=1 (dessine avec rendreScene)   ?local=1 (sans ouvrier)
  */
 const adresse = new URLSearchParams(location.search);
@@ -19,8 +25,13 @@ const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
 const bouton = (id: string): HTMLButtonElement => document.querySelector<HTMLButtonElement>(`#${id}`)!;
 
 const SCENES: Readonly<Record<string, EtatJeu>> = { fete: ETAT_FETE, riche: ETAT_RICHE, pancartes: ETAT_PANCARTES };
-let etat: EtatJeu = { ...(SCENES[adresse.get('scene') ?? ''] ?? ETAT_ESSAI), horloge: { heure: nombre('heure', 15), vitesse: 0 } };
-const camera: Camera = { cx: nombre('cx', 10), cy: nombre('cy', 10), echelle: nombre('echelle', Math.min(innerWidth, innerHeight) / 21) };
+const surCarte = adresse.get('carte') as TailleCarte | null;
+if (surCarte) await chargerCarte({ graine: nombre('graine', 12), taille: surCarte }, (p) => { document.body.dataset.progres = p.toFixed(2); });
+let etat: EtatJeu = surCarte
+  ? ((e) => ({ ...e, horloge: { heure: nombre('heure', 13), vitesse: 0 as const, jour: nombre('jour', 20) } }))(sceneVillage(surCarte, nombre('graine', 12), nombre('maisons', 30), adresse.get('tout') === '1'))
+  : { ...(SCENES[adresse.get('scene') ?? ''] ?? ETAT_ESSAI), horloge: { heure: nombre('heure', 15), vitesse: 0 } };
+const depart = carteDe(etat)?.depart;
+const camera: Camera = { cx: nombre('cx', 10) + (depart ? depart.x + 10 : 0), cy: nombre('cy', 10) + (depart ? depart.y + 10 : 0), echelle: nombre('echelle', Math.min(innerWidth, innerHeight) / 21) };
 let affichage: Affichage = { etiquettes: (adresse.get('etiquettes') as 'auto' | null) ?? 'auto', grille: adresse.get('grille') === '1', toitsOuverts: adresse.get('toits') === '1' ? ['chaumiere', 'artisan'] : [], marques: adresse.get('marques') === '1' ? MARQUES_ESSAI : [] };
 document.body.classList.toggle('nu', adresse.get('nu') === '1');
 
@@ -130,8 +141,9 @@ function reference(): void {
   ctx.fillStyle = etat.horloge.heure > 21 || etat.horloge.heure < 5 ? '#15141f' : '#2b2420';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   const echelle = camera.echelle * k;
+  const climat = etat.carte ? climatPour((etat.horloge.jour ?? 0) + etat.horloge.heure / 24) : ETE;
   const debut = performance.now();
-  rendreScene(ctx, sceneReference(etat, (id) => (affichage.toitsOuverts.includes(id) ? 0 : 1)), envPourHeure(etat.horloge.heure, { pxParM: echelle, temps: 1.3 }), { ...camera, echelle, px: 0, py: 0, largeur: canvas.width, hauteur: canvas.height });
+  rendreScene(ctx, sceneReference(etat, (id) => (affichage.toitsOuverts.includes(id) ? 0 : 1), carteDe(etat) ? { carte: carteDe(etat)!, zone: zoneVisible(camera, innerWidth, innerHeight), options: { echelle, climat } } : undefined), envPourHeure(etat.horloge.heure, { pxParM: echelle, temps: 1.3, climat: etat.carte && climat.poids.ete < 1 ? climat : undefined }), { ...camera, echelle, px: 0, py: 0, largeur: canvas.width, hauteur: canvas.height });
   console.info(`référence : ${Math.round(performance.now() - debut)} ms`);
   document.body.dataset.pret = 'oui';
 }
@@ -248,6 +260,7 @@ const banc = {
   afficher,
   torturer,
   camera: (c: Partial<Camera>) => Object.assign(camera, c),
+  lire: () => ({ etat, camera, moteur }),
   etat: (f: (e: EtatJeu) => EtatJeu) => { etat = f(etat); },
   diagnostic: () => moteur!.diagnostic(),
   gestes: () => gestes,

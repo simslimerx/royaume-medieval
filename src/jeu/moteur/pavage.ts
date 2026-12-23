@@ -1,0 +1,177 @@
+import type { Masque } from '../contrat';
+import type { Boite } from '../../rendu/formes';
+import { COTE_CELLULE_BROUILLARD } from '../../carte/contrat';
+import { contientPlage } from '../../modele/masque';
+import type { Demande } from './atelier';
+import type { Image } from './gl';
+
+/**
+ * Le sol de la carte, en tuiles carrées attachées au monde. Chaque niveau double la finesse du précédent : une tuile
+ * manquante est remplacée par le morceau correspondant d'une tuile plus grossière. Seul ce qui est visible est demandé.
+ */
+
+/** Côté utile d'une tuile, en pixels ; un pixel de bord en plus tout autour, pour des raccords invisibles. */
+export const TUILE_SOL = 256;
+const PLEINE = TUILE_SOL + 2;
+
+/** Pixels par mètre des tuiles, par famille : dessin détaillé, carte ancienne vue de loin, voile du brouillard. */
+export const NIVEAUX = {
+  sol: [2, 4, 8, 16, 32, 64, 128, 256],
+  ancien: [0.5, 1, 2, 4],
+  voile: [0.5, 1, 2, 4, 8, 16, 32],
+} as const;
+export type Famille = keyof typeof NIVEAUX;
+
+/** Premier niveau assez fin : une tuile n'est jamais étirée de plus d'un quart (sauf au-delà du dernier niveau). */
+export function niveauPour(famille: Famille, px: number): number {
+  const liste: readonly number[] = NIVEAUX[famille];
+  return liste.find((n) => n >= px / 1.25) ?? liste[liste.length - 1]!;
+}
+
+export interface TuilePosee {
+  /** Case voulue, stable d'une image à l'autre : `niveau/i,j`. */
+  id: string;
+  image: Image;
+  /** Place dans le monde (m) et dans l'image (0..1). */
+  r: Boite;
+  u: Boite;
+  /** Vrai si l'image est au niveau demandé. */
+  exacte: boolean;
+}
+
+/** Tuiles d'un niveau qui recouvrent une zone, sans sortir de la carte. */
+export function casesTuiles(zone: Boite, niveau: number, cote: number): { i: number; j: number; r: Boite }[] {
+  const c = TUILE_SOL / niveau;
+  const res: { i: number; j: number; r: Boite }[] = [];
+  const [x1, y1] = [Math.min(zone.x1, cote), Math.min(zone.y1, cote)];
+  for (let j = Math.floor(Math.max(0, zone.y0) / c); j * c < y1; j++) {
+    for (let i = Math.floor(Math.max(0, zone.x0) / c); i * c < x1; i++) res.push({ i, j, r: { x0: i * c, y0: j * c, x1: Math.min(cote, (i + 1) * c), y1: Math.min(cote, (j + 1) * c) } });
+  }
+  return res;
+}
+
+/** Morceau de la tuile (i, j) d'un niveau qui correspond à une place du monde. */
+export function morceau(r: Boite, niveau: number, i: number, j: number): Boite {
+  const c = TUILE_SOL / niveau;
+  const u = (v: number, o: number): number => ((v - o) * niveau + 1) / PLEINE;
+  return { x0: u(r.x0, i * c), y0: u(r.y0, j * c), x1: u(r.x1, i * c), y1: u(r.y1, j * c) };
+}
+
+/** Le bord du voile ondule et s'adoucit sur un peu plus d'une cellule. */
+const PORTEE_VOILE = 2;
+
+/** Cellules découvertes autour d'une place : 'tout', 'rien', ou leur dessin exact (il sert de clé). */
+export function etatVoile(m: Masque, r: Boite): string {
+  const c = COTE_CELLULE_BROUILLARD;
+  const borne = (v: number, max: number): number => Math.max(0, Math.min(max, v));
+  const x0 = borne(Math.floor(r.x0 / c) - PORTEE_VOILE, m.largeur - 1);
+  const x1 = borne(Math.ceil(r.x1 / c) + PORTEE_VOILE, m.largeur);
+  const y0 = borne(Math.floor(r.y0 / c) - PORTEE_VOILE, m.hauteur - 1);
+  const y1 = borne(Math.ceil(r.y1 / c) + PORTEE_VOILE, m.hauteur);
+  let tout = true;
+  let cle = '';
+  for (let y = y0; y < y1; y++) {
+    if (tout && !contientPlage(m, y, x0, x1)) tout = false;
+    const l = m.lignes[y]!;
+    for (let k = 0; k < l.length; k += 2) if (l[k]! < x1 && l[k + 1]! > x0) cle += `${y - y0}:${Math.max(l[k]!, x0) - x0}-${Math.min(l[k + 1]!, x1) - x0},`;
+  }
+  return tout ? 'tout' : cle || 'rien';
+}
+
+export interface Sources {
+  /** Image en mémoire, et retenue pour l'image en cours ; ou undefined. */
+  lire(cle: string): Image | undefined;
+  voir(cle: string): Image | undefined;
+  vouloir(cle: string, priorite: number, creer: () => Demande): void;
+}
+
+export class Pavage {
+  /** État du voile par tuile, tant que le brouillard ne change pas. */
+  private voiles: { de: Masque; etats: Map<string, string> } | null = null;
+
+  constructor(
+    private readonly cote: number,
+    /** Distingue deux cartes dans une même mémoire. */
+    private readonly nom: string,
+    private readonly sources: Sources,
+  ) {}
+
+  cle(famille: 'sol' | 'ancien', niveau: number, i: number, j: number, climat: string): string {
+    return `T${this.nom}|${famille}|${niveau}|${i}|${j}|${climat}`;
+  }
+
+  /** Tuiles à poser pour couvrir une zone ; ce qui manque est demandé. `ignorer` : place entièrement sous le brouillard. */
+  couvrir(famille: 'sol' | 'ancien', zone: Boite, niveau: number, climat: { cle: string; climat?: Extract<Demande, { type: 'tuile' }>['climat'] }, priorite: number, ignorer: (r: Boite) => boolean): { poses: TuilePosee[]; manquent: Boite[]; inexactes: number } {
+    const poses: TuilePosee[] = [];
+    const manquent: Boite[] = [];
+    let inexactes = 0;
+    const demander = (n: number, i: number, j: number, p: number): Image | undefined => {
+      const cle = this.cle(famille, n, i, j, climat.cle);
+      const image = this.sources.lire(cle);
+      if (!image) this.sources.vouloir(cle, p, () => ({ type: 'tuile', cle, famille, niveau: n, i, j, climat: climat.climat }));
+      return image;
+    };
+    const plusBas = NIVEAUX[famille][0]!;
+    for (const { i, j, r } of casesTuiles(zone, niveau, this.cote)) {
+      if (ignorer(r)) continue;
+      const id = `${niveau}/${i},${j}`;
+      const image = demander(niveau, i, j, priorite);
+      if (image) {
+        poses.push({ id, image, r, u: morceau(r, niveau, i, j), exacte: true });
+        continue;
+      }
+      inexactes++;
+      let trouve = false;
+      for (let n = niveau / 2, a = i, b = j; n >= plusBas; n /= 2) {
+        a = Math.floor(a / 2);
+        b = Math.floor(b / 2);
+        // Une tuile huit fois plus grossière arrive vite et bouche tout l'écran.
+        const parent = n === Math.max(plusBas, niveau / 8) ? demander(n, a, b, priorite - 0.3) : this.sources.lire(this.cle(famille, n, a, b, climat.cle));
+        if (!parent) continue;
+        poses.push({ id, image: parent, r, u: morceau(r, n, a, b), exacte: false });
+        trouve = true;
+        break;
+      }
+      if (!trouve) manquent.push(r);
+    }
+    return { poses, manquent, inexactes };
+  }
+
+  private etat(m: Masque, r: Boite, id: string): string {
+    if (this.voiles?.de !== m) this.voiles = { de: m, etats: new Map() };
+    let e = this.voiles.etats.get(id);
+    if (e === undefined) this.voiles.etats.set(id, (e = etatVoile(m, r)));
+    return e;
+  }
+
+  /** Cette place est-elle entièrement cachée ? */
+  cachee(m: Masque, r: Boite): boolean {
+    return this.etat(m, r, `${r.x0},${r.y0},${r.x1}`) === 'rien';
+  }
+
+  /** Voile à poser par-dessus la scène. Une tuile change de clé seulement si des cellules voisines ont changé. */
+  voiler(m: Masque, zone: Boite, niveau: number, priorite: number): { poses: TuilePosee[]; manquent: Boite[] } {
+    const poses: TuilePosee[] = [];
+    const manquent: Boite[] = [];
+    for (const { i, j, r } of casesTuiles(zone, niveau, this.cote)) {
+      const id = `v${niveau}/${i},${j}`;
+      const etat = this.etat(m, r, id);
+      if (etat === 'tout') continue;
+      const cle = `V${this.nom}|${niveau}|${i}|${j}|${etat}`;
+      const image = this.sources.lire(cle);
+      if (image) poses.push({ id, image, r, u: morceau(r, niveau, i, j), exacte: true });
+      else {
+        manquent.push(r);
+        this.sources.vouloir(cle, priorite, () => ({ type: 'voile', cle, niveau, i, j, decouvert: extrait(m, r) }));
+      }
+    }
+    return { poses, manquent };
+  }
+}
+
+/** Seules les lignes utiles partent chez l'ouvrier ; les autres sont vides (elles ne sont pas lues). */
+function extrait(m: Masque, r: Boite): Masque {
+  const c = COTE_CELLULE_BROUILLARD;
+  const [a, b] = [Math.floor(r.y0 / c) - 5, Math.ceil(r.y1 / c) + 5];
+  return { largeur: m.largeur, hauteur: m.hauteur, lignes: m.lignes.map((l, y) => (y >= a && y <= b ? l : [])) };
+}

@@ -25,7 +25,7 @@ for (const s of solutions) {
   const images = [];
   for (const nuit of ['', '&nuit']) for (const a of [0, 35, 70, 100]) {
     await page.goto('about:blank');
-    await page.goto(`${page0}#solution=${s}&avancement=${a}${nuit}`);
+    await page.goto(`${page0}#solution=${s}&avancement=${a}${nuit}${['mine', 'galeries', 'demeure'].includes(s) ? '&interieur' : ''}`);
     await page.waitForSelector('body[data-pret]');
     await page.waitForTimeout(150);
     images.push(await page.evaluate(() => document.querySelector('canvas').toDataURL('image/png')));
@@ -50,7 +50,7 @@ for (const s of solutions) {
 }
 for (const [nom, width, height, d] of [['portrait', 390, 844, 2], ['paysage', 844, 390, 2], ['ordinateur', 1280, 800, 1]]) {
   const p = await navigateur.newPage({ viewport: { width, height }, deviceScaleFactor: d });
-  await p.goto(`${page0}#solution=demeure&avancement=100&roche=calcaire`);
+  await p.goto(`${page0}#solution=demeure&avancement=100&roche=calcaire&interieur`);
   await p.waitForSelector('body[data-pret]');
   await p.waitForTimeout(200);
   await p.screenshot({ path: join(sortie, `maquette-page-${nom}.png`), fullPage: nom !== 'ordinateur' });

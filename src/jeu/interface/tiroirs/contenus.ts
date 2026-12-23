@@ -3,7 +3,7 @@ import type { Peintre } from '../../../catalogue/peintre';
 import { ficheExterieur } from '../../../donnees/exterieur';
 import { ficheMobilier } from '../../../donnees/mobilier';
 import { MEUBLES } from '../../../donnees/meubles';
-import { changerMeuble, changerMur, changerSol, changerStyleOuverture, changerToit, longueurTexte, maisonDe, pieceDe, typeDuStyle } from '../../../modele';
+import { changerMeuble, estRoute, changerMur, changerSol, changerStyleOuverture, changerToit, longueurTexte, maisonDe, pieceDe, typeDuStyle } from '../../../modele';
 import { contexte } from '../actions';
 import { indiquerSuite } from '../defilement';
 import { bouton, boutonIcone, h, presser } from '../dom';
@@ -44,7 +44,8 @@ export function rayonsMeubles(): [string, string][] {
   return ordre.map((cat) => [cat, titre(cat)]);
 }
 
-type Rayon = { titre: string; prend(e: EntreeCatalogue): boolean };
+/** `carte` : seulement dans une partie sur la carte. */
+type Rayon = { titre: string; carte?: true; prend(e: EntreeCatalogue): boolean };
 const dehors = (e: EntreeCatalogue): string | null => (e.source === 'exterieur' || e.source === 'mobilier' ? (ficheExterieur(e.id)?.categorie ?? null) : null);
 const trace = (e: EntreeCatalogue): boolean => e.taille?.forme === 'trace';
 /** Ce sur quoi le joueur écrit ; montré aussi dans le rayon des tracés s'il se trace. */
@@ -54,6 +55,7 @@ const reserve = (e: EntreeCatalogue): boolean => { const f = dehors(e) === 'mobi
 /** Rien dans les fiches ne distingue ruches et serres du reste du mobilier : on les reconnaît à leur id. */
 const eleve = (e: EntreeCatalogue): boolean => dehors(e) === 'mobilier' && /(^|_)(ruche|rucher|serre)(_|$)/.test(e.id);
 export const RAYONS_JARDIN: readonly Rayon[] = [
+  { titre: 'Routes', carte: true, prend: (e) => !!dehors(e) && estRoute(e.id) },
   { titre: 'Arbres', prend: (e) => dehors(e) === 'arbre' },
   { titre: 'Végétation', prend: (e) => dehors(e) === 'vegetation' && !trace(e) },
   { titre: 'Fleurs', prend: (e) => dehors(e) === 'fleurs' && !trace(e) },
@@ -62,7 +64,7 @@ export const RAYONS_JARDIN: readonly Rayon[] = [
   { titre: 'Réserves', prend: (e) => reserve(e) && !eleve(e) },
   { titre: 'Pancartes', prend: pancarte },
   { titre: 'Lumières', prend: (e) => dehors(e) === 'lumiere' },
-  { titre: 'Clôtures et tracés', prend: (e) => !!dehors(e) && trace(e) },
+  { titre: 'Clôtures et tracés', prend: (e) => !!dehors(e) && trace(e) && !estRoute(e.id) },
 ];
 
 /** Contenu d'un tiroir, et comment le remettre à jour quand la sélection change. */
@@ -94,7 +96,7 @@ export function tiroirObjets(s: Session, peintre: Peintre, quoi: 'meubles' | 'ja
     return c;
   };
   const rayons: readonly Rayon[] = quoi === 'jardin' ? RAYONS_JARDIN : rayonsMeubles().map(([cat, titre]) => ({ titre, prend: (e) => e.source === 'meuble' && MEUBLES[e.id]?.categorie === cat }));
-  const { element } = onglets(rayons.filter((r) => entrees.some((e) => r.prend(e))).map((r) => ({ titre: r.titre, cartes: () => entrees.filter((e) => r.prend(e)).sort((a, b) => (a.niveau ?? 0) - (b.niveau ?? 0)).map(faire) })));
+  const { element } = onglets(rayons.filter((r) => (s.surLaCarte || !r.carte) && entrees.some((e) => r.prend(e))).map((r) => ({ titre: r.titre, cartes: () => entrees.filter((e) => r.prend(e)).sort((a, b) => (a.niveau ?? 0) - (b.niveau ?? 0)).map(faire) })));
   return {
     titre: quoi === 'jardin' ? 'Jardin' : 'Meubles',
     corps: element,

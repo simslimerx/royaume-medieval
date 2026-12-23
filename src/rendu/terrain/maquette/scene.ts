@@ -17,7 +17,7 @@ import { rendreScene } from '../../pipeline';
 import { borner01, palier } from '../bruit';
 import { type Taille, dessinerCarriere } from '../carriere';
 import { C, Champs, ROCHE } from '../champs';
-import { dessinerTerrain } from '../index';
+import { dessinerRepousse, dessinerTerrain } from '../index';
 import { dessinerDeblais, dessinerEntreeMine, dessinerRails, dessinerWagonnet } from '../mine';
 import { MATIERES } from '../teintes';
 import { SEUIL_MINE, dessinerGaleries, lumieresGaleries, peindreCreux } from './galeries';
@@ -169,6 +169,17 @@ function carriere(e: Etat, cx: number, max: number, dx: number): ObjetScene[] {
       const c = tampon(l, h);
       c.setTransform(u, 0, 0, u, 0, 0);
       dessinerCarriere(c, cartes.get(e.roche)!, taille(cx, cy, r), x0, y0, l / u, h / u, { echelle: u, climat: CLIMAT, gradins: 3, largeurGradin: 1.35 });
+      // Le sol dégagé ne reste pas nu : passé 85 %, l'herbe le regagne depuis ses bords.
+      const repousse = 0.5 * palier(0.85, 1, e.avancement);
+      if (repousse > 0) {
+        const t = taille(cx, cy, r);
+        const FOND = 3 * 1.35 + 0.35;
+        c.setTransform(u, 0, 0, u, 0, 0);
+        dessinerRepousse(c, {
+          part: (x, y) => t.part(x, y) * palier(FOND - 0.2, FOND + 0.3, t.front(x, y)),
+          bord: (x, y) => Math.max(0, Math.min(t.front(x, y) - FOND, cy + 2.2 - y)),
+        }, repousse, x0, y0, l / u, h / u, { echelle: u, climat: CLIMAT, graine: 17, terre: false, portee: 6 });
+      }
       ctx.drawImage(c.canvas, 0, 0, l, h, x0, y0, l / u, h / u);
     }),
     objet('exterieurBas', (ctx) => {
@@ -210,7 +221,8 @@ function maisonNeuve(avancement: number): ObjetScene[] {
 }
 
 /** Entrée de mine, sa voie, ses tas de déblais. `voie` : longueur de rails dehors. */
-function mine(e: Etat, a: number, interieurVisible: number): ObjetScene[] {
+function mine(e: Etat, a: number, interieurVisible: number, ampleur = 1): ObjetScene[] {
+  const creusement = borner01((a - 0.05) / 0.93) * ampleur;
   const { x, y } = SEUIL_MINE;
   const ouverte = palier(0, 0.07, a);
   if (ouverte <= 0) return [];
@@ -256,9 +268,9 @@ function mine(e: Etat, a: number, interieurVisible: number): ObjetScene[] {
           objet('sol', (ctx) => {
             ctx.save();
             ctx.globalAlpha *= interieurVisible;
-            dessinerGaleries(ctx, borner01((a - 0.05) / 0.93), e.roche, e.temps);
+            dessinerGaleries(ctx, creusement, e.roche, e.temps);
             ctx.restore();
-          }, { lumieres: () => lumieresGaleries(borner01((a - 0.05) / 0.93), interieurVisible) }),
+          }, { lumieres: () => lumieresGaleries(creusement, interieurVisible) }),
         ]
       : []),
   ];
@@ -401,7 +413,8 @@ export function objetsDe(e: Etat): ObjetScene[] {
   const decor = [sol(e.roche), ...figer('voisinage', VOISINAGE)];
   switch (e.solution) {
     case 'carriere': return [...decor, ...carriere(e, 12, 11.4, 7.6), ...maisonNeuve(e.avancement)];
-    case 'mine': return [...decor, ...mine(e, e.avancement, 0)];
+    // Une simple entrée : derrière elle, un seul boyau et son amorce.
+    case 'mine': return [...decor, ...mine(e, e.avancement, e.interieur, 0.42)];
     case 'deux': return [...decor, ...carriere(e, 6.6, 6.8, 5.2), ...mine(e, e.avancement, 0)];
     case 'galeries': return [...decor, ...mine(e, e.avancement, e.interieur)];
     case 'demeure': return [...decor, ...demeure(e)];

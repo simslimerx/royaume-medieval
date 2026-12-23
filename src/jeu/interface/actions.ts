@@ -60,7 +60,7 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
   }
   if (!c) {
     const dit = s.nature && direNature(etat, s.nature);
-    if (dit) return { titre: dit.titre, actions: dit.buisson ? [a('couper', 'Débroussailler', 'serpe', () => s.couperBuisson())] : [] };
+    if (dit) return { titre: dit.titre, actions: dit.buisson ? [a('couper', 'Couper', 'serpe', () => s.couperBuisson())] : [] };
     if (s.outil === 'terrain') return { titre: '', actions: outilTerrain(s, a) };
     if (s.outil !== 'batir' || !etat.maisons.length) return { titre: '', actions: [] };
     return {
@@ -199,8 +199,8 @@ function outilTerrain(s: Session, a: Faire): Action[] {
   const travail = (t: Travail, libelle: string, icone: NomIcone): Action => a(t, libelle, icone, () => p.choisirTravail(t), { actif: p.travail === t });
   return [
     ...(p.vide ? [] : [a('valider-zone', 'Valider', 'valider', () => s.validerPinceau(), { principal: true })]),
-    travail('agrandir', 'Agrandir', 'agrandir'), travail('rendre', 'Rendre', 'rendre'), travail('debroussailler', 'Débroussailler', 'serpe'),
-    a('largeur', `Pinceau ${p.largeur} m`, 'pinceau', () => p.largeurSuivante()),
+    travail('agrandir', 'Agrandir', 'agrandir'), travail('rendre', 'Rendre', 'rendre'), travail('debroussailler', 'Buissons', 'serpe'),
+    a('largeur', `Pinceau ${p.largeur}\u00a0m`, 'pinceau', () => p.largeurSuivante()),
     a('gomme', 'Gomme', 'gomme', () => { p.gomme = !p.gomme; }, { actif: p.gomme }),
   ];
 }

@@ -2,7 +2,7 @@ import type { Climat } from '../../carte/contrat';
 import { PALETTE, lireCouleur } from '../palette';
 import { TABLE, borner01, tablesDeBruit } from './bruit';
 import { BOIS, C, type Champs, M, NB_MATIERES, ROCHE } from './champs';
-import { BERGE, DEMI, EAUX_TONS, GLACE, MATIERES, NEIGE, gammeAnnee, gammeFixe } from './teintes';
+import { BERGE, DEMI, EAUX_TONS, GLACE, MATIERES, NEIGE, RETENUE, gammeAnnee, gammeFixe } from './teintes';
 
 /**
  * Fond peint du terrain, pixel par pixel : tons, mélange des sols, berges, eau, neige et glace.
@@ -55,6 +55,8 @@ export function glaceEn(champs: Champs, x: number, y: number, gel: number): numb
   return couverture(gel, rangGlace(a, b, champs.lire(C.large, x, y)));
 }
 
+/** Direction du vent d'hiver, qui couche les congères. */
+const VENT = [Math.cos(0.5), Math.sin(0.5)] as const;
 /** Écart d'altitude entre deux ressauts de rocher. */
 const RESSAUT = 15;
 /**
@@ -332,12 +334,23 @@ export function peindreSol(champs: Champs, px0: number, py0: number, l: number, 
           if (neige > 0) {
             const cov = couverture(neige, rangNeige(A, B, plage));
             if (cov > 0) {
+              // Congères : de longues vagues couchées par le vent, éclairées d'un côté, bleues dans leurs creux.
+              const vx = X * VENT[0] + Y * VENT[1];
+              const vy = Y * VENT[0] - X * VENT[1];
+              const lireVague = (e1: number, e2: number): number => taches[((((vy + e2) * 34 + 90 + RECUL) & MASQUE) << 9) | (((vx + e1) * 9 + 40 + RECUL) & MASQUE)]!;
+              const vague = lireVague(0, 0);
+              const pli = (vague - lireVague(-0.3, 0.22)) * 1.15;
               // Le bord d'une plaque est bleuté : la neige a une épaisseur.
               const bordure = cov * (1 - cov) * 4;
-              let ton = 0.2 - B * 0.2 - A * 0.24 - A2 * 0.1 + (lum > 0 ? lum * 0.6 : lum * 1.3) - bordure * 0.5 - foret * 0.3;
+              // La couche s'amincit par endroits, plus ou moins selon ce qu'il y a dessous.
+              const mince = borner01(0.5 + A2 * 0.75 + B * 0.45 + vague * 0.3);
+              let garde = 0;
+              for (let s = 0; s < nb; s++) garde += (parts[s]! / total) * RETENUE[actifs[s]!]!;
+              const epais = garde + (0.97 - garde) * (1 - mince);
+              let ton = 0.18 - pli - vague * 0.16 - B * 0.1 - A * 0.14 + (lum > 0 ? lum * 0.6 : lum * 1.3) - bordure * 0.5 - (1 - epais) * 0.3;
               ton = ton < -1 ? -1 : ton > 1 ? 1 : ton;
               const q = (((ton + 1) * DEMI) | 0) * 3;
-              const p = cov * (0.96 - roche * (0.08 + (lum < 0 ? -lum : 0) * 0.45) - foret * 0.06 - (d > -0.3 ? borner01((d + 0.3) / 0.3) * 0.3 : 0));
+              const p = cov * epais * (1 - roche * (lum < 0 ? -lum : 0) * 0.5 - (d > -0.45 ? borner01((d + 0.45) / 0.45) * 0.45 : 0));
               r += (gNeige[q]! - r) * p;
               v += (gNeige[q + 1]! - v) * p;
               b += (gNeige[q + 2]! - b) * p;
@@ -404,25 +417,36 @@ export function peindreSol(champs: Champs, px0: number, py0: number, l: number, 
             }
             if (glace > 0) {
               const bordure = glace * (1 - glace) * 4;
-              let ton = 0.1 + A * 0.35 + B * 0.3 - bordure * 0.7;
-              // Fêlures claires, très fines.
-              const fel = Math.abs(A2 - 0.12);
-              if (fel < 0.035) ton += (1 - fel / 0.035) * 0.9 * fin2;
+              // Reflets : de longues traînées lisses, en biais, comme le ciel sur un parquet ciré.
+              const reflet = taches[((((X * 0.45 + Y * 0.89) * 46 + 160 + RECUL) & MASQUE) << 9) | (((X * 0.89 - Y * 0.45) * 7 + 20 + RECUL) & MASQUE)]!;
+              let ton = -0.12 + A * 0.2 + B * 0.12 - bordure * 0.7 - larg * 0.3;
+              if (reflet < -0.25) ton += (reflet < -0.75 ? 0.5 : -reflet - 0.25) * 1.7;
+              // Fissures : un trait clair doublé d'un filet sombre.
+              const fel = A2 - 0.12;
+              if (fel > -0.03 && fel < 0.03) ton += (1 - Math.abs(fel) / 0.03) * 1.2 * fin2;
+              else if (fel >= 0.03 && fel < 0.075) ton -= (1 - (fel - 0.03) / 0.045) * 0.45 * fin2;
               ton = ton < -1 ? -1 : ton > 1 ? 1 : ton;
               const qg = (((ton + 1) * DEMI) | 0) * 3;
               const s = glace * 0.93;
               er += (gGlace[qg]! - er) * s;
               ev += (gGlace[qg + 1]! - ev) * s;
               eb += (gGlace[qg + 2]! - eb) * s;
-              // Neige soufflée par plaques sur la glace, jamais sur l'eau libre.
-              const n = neige > 0 ? couverture(neige * 0.5, rangNeige(A, B, plage)) * glace : 0;
+              // Un peu de neige soufflée sur la glace, jamais sur l'eau libre.
+              const n = neige > 0 ? couverture(neige * 0.36, rangNeige(A, B, plage)) * glace : 0;
               if (n > 0) {
-                const tn = 0.15 - B * 0.4 - n * (1 - n) * 2;
+                const tn = 0.1 - B * 0.3 - n * (1 - n) * 2;
                 const qn = (((tn < -1 ? 0 : tn > 1 ? 2 : tn + 1) * DEMI) | 0) * 3;
-                const sn = n * 0.88;
+                const sn = n * 0.8;
                 er += (gNeige[qn]! - er) * sn;
                 ev += (gNeige[qn + 1]! - ev) * sn;
                 eb += (gNeige[qn + 2]! - eb) * sn;
+              }
+              // Bord sombre : la glace est prise plus bas que la rive enneigée.
+              if (dd < 0.6) {
+                const o = (1 - dd / 0.6) * 0.5 * glace;
+                er += (ombre[0] + 14 - er) * o;
+                ev += (ombre[1] + 34 - ev) * o;
+                eb += (ombre[2] + 50 - eb) * o;
               }
             }
             // Passage de la terre à l'eau sur un pixel.

@@ -62,7 +62,7 @@ export type Allure = 'marcheur' | 'bondissant' | 'oiseau' | 'nageur' | 'poisson'
 export interface FicheAnimal {
   nom: string;
   allure: Allure;
-  /** Longueur du museau à la croupe (m). Les plus petits sont un peu grossis pour rester lisibles. */
+  /** Longueur du corps (m), à sa vraie taille : décor vivant, jamais grossi (décision du créateur). */
   longueur: number;
   /** Hauteur au garrot (m), pour l'ombre. */
   hauteur: number;
@@ -77,10 +77,10 @@ export interface FicheAnimal {
 export const ANIMAUX: Record<Espece, FicheAnimal> = {
   cerf: { nom: 'Cerf', allure: 'marcheur', longueur: 2, hauteur: 1.2, vitesse: 0.9, foulee: 1.3, halte: 14 },
   biche: { nom: 'Biche', allure: 'marcheur', longueur: 1.7, hauteur: 1, vitesse: 0.85, foulee: 1.15, halte: 12 },
-  lapin: { nom: 'Lapin', allure: 'bondissant', longueur: 0.55, hauteur: 0.25, vitesse: 1.1, foulee: 0.6, halte: 7 },
-  renard: { nom: 'Renard', allure: 'marcheur', longueur: 1.05, hauteur: 0.45, vitesse: 1.1, foulee: 0.7, halte: 6 },
+  lapin: { nom: 'Lapin', allure: 'bondissant', longueur: 0.45, hauteur: 0.2, vitesse: 1.1, foulee: 0.5, halte: 7 },
+  renard: { nom: 'Renard', allure: 'marcheur', longueur: 0.95, hauteur: 0.4, vitesse: 1.1, foulee: 0.7, halte: 6 },
   sanglier: { nom: 'Sanglier', allure: 'marcheur', longueur: 1.45, hauteur: 0.8, vitesse: 0.7, foulee: 0.8, halte: 10 },
-  oiseau: { nom: 'Oiseau', allure: 'oiseau', longueur: 0.42, hauteur: 0.18, vitesse: 4, foulee: 0.22, halte: 9 },
-  canard: { nom: 'Canard', allure: 'nageur', longueur: 0.62, hauteur: 0.25, vitesse: 0.45, foulee: 0.5, halte: 6 },
-  poisson: { nom: 'Poisson', allure: 'poisson', longueur: 0.62, hauteur: 0, vitesse: 0.4, foulee: 0.5, halte: 0 },
+  oiseau: { nom: 'Oiseau', allure: 'oiseau', longueur: 0.17, hauteur: 0.08, vitesse: 4, foulee: 0.12, halte: 9 },
+  canard: { nom: 'Canard', allure: 'nageur', longueur: 0.44, hauteur: 0.18, vitesse: 0.45, foulee: 0.4, halte: 6 },
+  poisson: { nom: 'Poisson', allure: 'poisson', longueur: 0.35, hauteur: 0, vitesse: 0.4, foulee: 0.35, halte: 0 },
 };

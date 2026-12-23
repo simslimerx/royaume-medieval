@@ -121,6 +121,23 @@ in vec2 vUv; in vec2 vCible;
 out vec4 sortie;
 void main() { sortie = uCouleur * texture(uA, vUv).a; }`;
 
+/** Forêts vues de loin et animaux : la silhouette même du dessin, glissée selon sa hauteur (attribut 1). */
+const VS_SILHOUETTE = `${ENTETE}
+layout(location=0) in vec4 aPos; layout(location=1) in float aHaut;
+uniform vec4 uCamera; uniform vec2 uSoleil;
+out vec2 vUv; out vec2 vCible;
+void main() {
+  gl_Position = vec4((aPos.xy + uSoleil * aHaut) * uCamera.xy + uCamera.zw, 0., 1.);
+  vUv = aPos.zw; vCible = vec2(0.);
+}`;
+
+/** Brouillard : son parchemin s'assombrit la nuit comme le reste, sans recevoir les lampes. */
+const FS_VOILE = `${ENTETE}
+uniform sampler2D uA; uniform vec3 uAmbiance;
+in vec2 vUv; in vec2 vCarte;
+out vec4 sortie;
+void main() { vec4 c = texture(uA, vUv); sortie = vec4(c.rgb * uAmbiance, c.a); }`;
+
 // ---------------------------------------------------------------- Lumières
 
 /** Sommet : voir `ecrireLumiere`. */
@@ -348,16 +365,24 @@ export class Atelier3D {
   readonly ecran: { jour: Programme; sombre: Programme; eclaire: Programme };
   readonly ombre: Programme;
   readonly tampon: Programme;
+  readonly silhouette: Programme;
+  readonly voile: Programme;
   readonly lumiere: Record<Passe, Programme>;
   readonly guide: Programme;
   readonly grille: Programme;
   readonly surfaces: { ombres: Surface; lumiere: Surface };
 
+  /** Tampon de service pour lire une image et la recopier ailleurs. */
+  readonly copieur: WebGLFramebuffer;
+
   constructor(readonly gl: GL) {
+    this.copieur = gl.createFramebuffer();
     this.image = compiler(gl, VS_IMAGE, FS_IMAGE);
     this.ecran = { jour: compiler(gl, VS_ECRAN, FS_ECRAN('jour')), sombre: compiler(gl, VS_ECRAN, FS_ECRAN('sombre')), eclaire: compiler(gl, VS_ECRAN, FS_ECRAN('eclaire')) };
     this.ombre = compiler(gl, VS_OMBRE, FS_OMBRE);
     this.tampon = compiler(gl, VS_IMAGE, FS_TAMPON);
+    this.silhouette = compiler(gl, VS_SILHOUETTE, FS_TAMPON);
+    this.voile = compiler(gl, VS_ECRAN, FS_VOILE);
     this.lumiere = {
       lumiere: compiler(gl, VS_LUMIERE('lumiere'), FS_LUMIERE('lumiere')),
       paleurPlus: compiler(gl, VS_LUMIERE('paleurPlus'), FS_LUMIERE('paleurPlus')),

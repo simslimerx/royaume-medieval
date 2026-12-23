@@ -1,14 +1,12 @@
 import type { Vec } from '../../rendu/contrat';
 import type { Boite } from '../../rendu/formes';
 import type { Camera, Terrain } from '../contrat';
-import { ecranVersMonde, mondeVersEcran } from '../moteur/camera';
+import { ecranVersMonde, mondeVersEcran, trajet } from '../moteur/camera';
 
 /** Caméra du jeu : zoom autour des doigts, bornes, recadrages animés. Aucun écran ici. */
 
 export const ECHELLE_MAX = 120;
 const DUREE_RECADRAGE = 0.28;
-/** Un long trajet : on s'élève, on voyage, on redescend. */
-const DUREE_VOYAGE = 1.1;
 
 export interface Marges {
   haut: number;
@@ -19,6 +17,17 @@ export interface Marges {
 const SANS: Marges = { haut: 0, bas: 0, gauche: 0, droite: 0 };
 const borne = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 
+function glissement(depart: Camera, vers: Camera): { duree: number; en(t: number): Camera } {
+  const de = { ...depart };
+  return {
+    duree: DUREE_RECADRAGE,
+    en(t) {
+      const k = 1 - (1 - t / DUREE_RECADRAGE) ** 3;
+      return { cx: de.cx + (vers.cx - de.cx) * k, cy: de.cy + (vers.cy - de.cy) * k, echelle: Math.exp(Math.log(de.echelle) + (Math.log(vers.echelle) - Math.log(de.echelle)) * k) };
+    },
+  };
+}
+
 export class CameraJeu {
   /** La caméra passée au moteur : toujours le même objet, modifié sur place. */
   readonly vue: Camera = { cx: 10, cy: 10, echelle: 20 };
@@ -27,7 +36,7 @@ export class CameraJeu {
   /** Place prise par les barres, puis par le tiroir ouvert (px). */
   marges: Marges = SANS;
   masque: Marges = SANS;
-  private trajet: { de: Camera; vers: Camera; t: number; duree: number; recul: number } | null = null;
+  private trajet: { duree: number; en(t: number): Camera; t: number } | null = null;
 
   /** `chezSoi` : la partie du monde qu'on montre d'abord ; sans elle, tout le terrain. */
   constructor(private terrain: Pick<Terrain, 'largeur' | 'hauteur'>, private chezSoi: () => Boite = () => ({ x0: 0, y0: 0, x1: terrain.largeur, y1: terrain.hauteur })) {}
@@ -142,10 +151,9 @@ export class CameraJeu {
 
   private aller(vers: Camera, anime: boolean): void {
     if (anime) {
-      // Distance en écrans, à la plus éloignée des deux vues.
       const loin = (Math.hypot(vers.cx - this.vue.cx, vers.cy - this.vue.cy) * Math.min(vers.echelle, this.vue.echelle)) / Math.min(this.largeur, this.hauteur);
-      const voyage = loin > 1.2;
-      this.trajet = { de: { ...this.vue }, vers, t: 0, duree: voyage ? DUREE_VOYAGE : DUREE_RECADRAGE, recul: voyage ? Math.min(1.8, Math.log(loin) + 0.3) : 0 };
+      // D'un bout à l'autre d'un pays, on s'élève, on voyage, on redescend ; ailleurs, un glissement bref suffit.
+      this.trajet = { ...(loin > 1.2 ? trajet(this.vue, vers, this.largeur, this.hauteur, this.echelleMin) : glissement(this.vue, vers)), t: 0 };
     } else {
       this.trajet = null;
       Object.assign(this.vue, vers);
@@ -157,12 +165,9 @@ export class CameraJeu {
   avancer(dt: number): void {
     const j = this.trajet;
     if (!j) return;
-    j.t = Math.min(1, j.t + dt / j.duree);
-    const k = j.recul ? j.t * j.t * (3 - 2 * j.t) : 1 - (1 - j.t) ** 3;
-    this.vue.echelle = Math.exp(Math.log(j.de.echelle) + (Math.log(j.vers.echelle) - Math.log(j.de.echelle)) * k - j.recul * 4 * k * (1 - k));
-    this.vue.cx = j.de.cx + (j.vers.cx - j.de.cx) * k;
-    this.vue.cy = j.de.cy + (j.vers.cy - j.de.cy) * k;
-    if (j.t >= 1) this.trajet = null;
+    j.t = Math.min(j.duree, j.t + dt);
+    Object.assign(this.vue, j.en(j.t));
+    if (j.t >= j.duree) this.trajet = null;
     this.borner();
   }
 
@@ -172,7 +177,10 @@ export class CameraJeu {
     v.echelle = borne(v.echelle, this.echelleMin, ECHELLE_MAX);
     const z = this.zone;
     const [dx, dy] = [((z.x0 + z.x1) / 2 - this.largeur / 2) / v.echelle, ((z.y0 + z.y1) / 2 - this.hauteur / 2) / v.echelle];
-    v.cx = borne(v.cx, -dx, this.terrain.largeur - dx);
-    v.cy = borne(v.cy, -dy, this.terrain.hauteur - dy);
+    const { largeur, hauteur } = this.terrain;
+    // Un pays vu en entier dans un sens reste au milieu : rien à montrer au-delà de ses bords.
+    const tient = (cote: number, place: number): boolean => largeur > 100 && cote * v.echelle <= place;
+    v.cx = tient(largeur, z.x1 - z.x0) ? largeur / 2 - dx : borne(v.cx, -dx, largeur - dx);
+    v.cy = tient(hauteur, z.y1 - z.y0) ? hauteur / 2 - dy : borne(v.cy, -dy, hauteur - dy);
   }
 }

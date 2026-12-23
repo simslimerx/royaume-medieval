@@ -12,7 +12,7 @@ moi.onmessage = ({ data }) => {
   try {
     if (data.genre === 'creer') {
       const p = fabriquerPays(data.graine, data.taille);
-      const pays: Pays = { ...p, lumieres: lueurs(p.carte) };
+      const pays: Pays = { ...p, lumieres: lueurs(p.village) };
       peintre = new PeintreCarte(pays);
       moi.postMessage({ genre: 'pays', pays });
     } else if (data.genre === 'pays') peintre = new PeintreCarte(data.pays);

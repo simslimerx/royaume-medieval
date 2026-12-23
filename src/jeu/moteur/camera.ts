@@ -24,15 +24,17 @@ export const seTouchent = (a: Boite, b: Boite): boolean => a.x0 < b.x1 && a.x1 >
 
 /** Résolutions des images en cache, en pixels par mètre : chaque palier est environ 1,41 fois le précédent. */
 export const PALIERS = [16, 22, 32, 45, 64, 90, 128, 180, 256] as const;
+/** Sur la carte, on regarde d'assez haut pour que des images plus petites suffisent. */
+export const PALIERS_CARTE = [4, 6, 8, 11, ...PALIERS] as const;
 
 /**
  * Palier à utiliser pour une échelle réelle (pixels de canevas par mètre). On prend le premier palier assez fin.
  * `courant` évite les allers-retours : tant que le palier en place reste net et pas trop gros, on le garde.
  */
-export function choisirPalier(echelle: number, courant = 0): number {
+export function choisirPalier(echelle: number, courant = 0, paliers: readonly number[] = PALIERS): number {
   const net = echelle * 0.92;
   if (courant >= net && courant <= echelle * 1.7) return courant;
-  return PALIERS.find((p) => p >= net) ?? PALIERS[PALIERS.length - 1]!;
+  return paliers.find((p) => p >= net) ?? paliers[paliers.length - 1]!;
 }
 
 /** Côté d'une tuile, en pixels. Une image à peine plus grande reste d'un seul morceau. */
@@ -57,7 +59,60 @@ export function grilleDe(b: Boite, palier: number): Grille {
 
 /** Plus grand palier pour lequel l'image tient en un seul morceau. */
 export function palierEntier(b: Boite, voulu: number): number {
-  let res: number = PALIERS[0];
-  for (const p of PALIERS) if (p <= voulu && Math.max(b.x1 - b.x0, b.y1 - b.y0) * p <= ENTIERE_MAX) res = p;
+  let res: number = voulu >= PALIERS[0] ? PALIERS[0] : PALIERS_CARTE[0];
+  for (const p of PALIERS_CARTE) if (p <= voulu && Math.max(b.x1 - b.x0, b.y1 - b.y0) * p <= ENTIERE_MAX) res = p;
   return res;
+}
+
+// ---------------------------------------------------------------- La grande carte
+
+/** Échelle (pixels CSS par mètre) à laquelle la carte entière tient dans la zone libre de l'écran : le plus loin qu'on puisse reculer. */
+export function echelleCarteEntiere(cote: number, largeur: number, hauteur: number, marges = { haut: 0, droite: 0, bas: 0, gauche: 0 }): number {
+  return Math.min(Math.max(50, largeur - marges.gauche - marges.droite), Math.max(50, hauteur - marges.haut - marges.bas)) / cote;
+}
+
+/**
+ * En dessous de cette échelle, la carte devient un dessin simplifié ; elle redevient détaillée un peu plus haut, pour ne
+ * pas hésiter quand le doigt tremble. Un grand écran bascule plus tôt : il montrerait sinon des milliers d'arbres.
+ */
+export function seuilsVueLointaine(largeur: number, hauteur: number): { loin: number; pres: number } {
+  const loin = Math.max(2.4, Math.min(5, Math.max(largeur, hauteur) / 320));
+  return { loin, pres: loin * 1.18 };
+}
+
+/** Caméra qui montre une boîte entière au milieu de la zone libre, sans grossir au-delà de `echelleMax`. */
+export function cadrer(b: Boite, largeur: number, hauteur: number, options: { marges?: { haut: number; droite: number; bas: number; gauche: number }; echelleMax?: number } = {}): Camera {
+  const m = options.marges ?? { haut: 0, droite: 0, bas: 0, gauche: 0 };
+  const [l, h] = [Math.max(50, largeur - m.gauche - m.droite), Math.max(50, hauteur - m.haut - m.bas)];
+  const echelle = Math.min(options.echelleMax ?? 40, (l * 0.92) / Math.max(1, b.x1 - b.x0), (h * 0.92) / Math.max(1, b.y1 - b.y0));
+  return { cx: (b.x0 + b.x1) / 2 - (m.gauche - m.droite) / 2 / echelle, cy: (b.y0 + b.y1) / 2 - (m.haut - m.bas) / 2 / echelle, echelle };
+}
+
+const doux = (t: number): number => t * t * t * (t * (t * 6 - 15) + 10);
+
+/**
+ * Trajet en douceur d'une caméra à une autre : on recule un peu pour un long voyage, puis on redescend.
+ * `en(t)` donne la caméra après `t` secondes ; au-delà de `duree`, l'arrivée exacte.
+ */
+export function trajet(de: Camera, vers: Camera, largeur: number, hauteur: number, echelleMin = 0): { duree: number; en(t: number): Camera } {
+  const depart = { ...de };
+  const vue = Math.min(largeur, hauteur);
+  const distance = Math.hypot(vers.cx - de.cx, vers.cy - de.cy);
+  const base = Math.min(de.echelle, vers.echelle);
+  /** Nombre d'écrans à traverser, à l'échelle la plus large des deux. */
+  const ecrans = (distance * base) / vue;
+  const creux = Math.max(Math.min(base, echelleMin), Math.min(base, (1.4 * vue) / Math.max(1e-6, distance)));
+  // Creux du recul, en logarithme : nul pour un petit déplacement.
+  const recul = ecrans > 1.4 ? Math.log(base / creux) : 0;
+  const duree = Math.min(2.2, 0.35 + 0.3 * Math.min(2, ecrans) + 0.22 * recul + 0.12 * Math.abs(Math.log(vers.echelle / de.echelle)));
+  return {
+    duree,
+    en(t) {
+      const u = Math.max(0, Math.min(1, t / duree));
+      if (u >= 1) return { ...vers };
+      const k = doux(u);
+      const e = Math.exp(Math.log(depart.echelle) * (1 - k) + Math.log(vers.echelle) * k - recul * Math.sin(Math.PI * u) ** 2);
+      return { cx: depart.cx + (vers.cx - depart.cx) * k, cy: depart.cy + (vers.cy - depart.cy) * k, echelle: e };
+    },
+  };
 }

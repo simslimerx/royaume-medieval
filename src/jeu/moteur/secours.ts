@@ -1,11 +1,16 @@
 import type { Vec } from '../../rendu/contrat';
+import { carteDe } from '../../modele';
 import { envPourHeure } from '../../rendu/env';
 import { rendreScene } from '../../rendu/pipeline';
+import { dessinerBrouillard, dessinerTerrain } from '../../rendu/terrain';
 import type { Affichage, Camera, EtatJeu } from '../contrat';
-import { ecranVersMonde, mondeVersEcran } from './camera';
+import { ecranVersMonde, mondeVersEcran, seuilsVueLointaine, zoneVisible } from './camera';
+import { cranClimat } from './climat';
 import { Chronometre, type Diagnostic } from './diagnostic';
+import { contourMasque } from './limites';
+import { MiniCarte } from './mini-carte';
 import type { MoteurJeu } from './moteur';
-import { sceneReference } from './scene';
+import { ETE, sceneReference } from './scene';
 
 /**
  * Sans WebGL 2 (très rare en 2026) : le rendu de référence, repeint au calme, étiré pendant les gestes.
@@ -20,6 +25,8 @@ export class MoteurSecours implements MoteurJeu {
   private etatPeint: EtatJeu | null = null;
   private change = 0;
   private readonly chrono = new Chronometre();
+  private mini: MiniCarte | null = null;
+  vueLointaine = false;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -48,15 +55,28 @@ export class MoteurSecours implements MoteurJeu {
     this.chrono.debut(t);
     const vu = affichage.apercu ?? etat;
     const { width: L, height: H } = this.canvas;
-    const cle = [camera.cx, camera.cy, camera.echelle, Math.round(etat.horloge.heure * 4), affichage.toitsOuverts.join()].join('|');
+    const carte = carteDe(vu);
+    const cran = cranClimat((etat.horloge.jour ?? 0) + etat.horloge.heure / 24);
+    this.vueLointaine = !!carte && camera.echelle < seuilsVueLointaine(L, H).loin;
+    const cle = [carte ? cran.cle : '', camera.cx, camera.cy, camera.echelle, Math.round(etat.horloge.heure * 4), affichage.toitsOuverts.join()].join('|');
     if (cle !== this.peint || vu !== this.etatPeint) {
       if (!this.change) this.change = t;
       if (!this.vueFond || t - this.change > 250) {
-        const objets = sceneReference(vu, (id) => (affichage.toitsOuverts.includes(id) ? 0 : 1));
+        const zone = zoneVisible(camera, L, H);
+        const options = { echelle: camera.echelle, climat: cran.climat ?? ETE, simplifie: this.vueLointaine };
+        const objets = this.vueLointaine ? [] : sceneReference(vu, (id) => (affichage.toitsOuverts.includes(id) ? 0 : 1), carte ? { carte, zone, options } : undefined);
         const f = this.fond.getContext('2d')!;
         f.fillStyle = '#2b2420';
         f.fillRect(0, 0, L, H);
-        rendreScene(f, objets, envPourHeure(etat.horloge.heure, { pxParM: camera.echelle }), { ...camera, px: 0, py: 0, largeur: L, hauteur: H });
+        rendreScene(f, objets, envPourHeure(etat.horloge.heure, { pxParM: camera.echelle, climat: carte ? cran.climat : undefined }), { ...camera, px: 0, py: 0, largeur: L, hauteur: H });
+        if (carte) {
+          const [l, h] = [zone.x1 - zone.x0, zone.y1 - zone.y0];
+          f.save();
+          f.setTransform(camera.echelle, 0, 0, camera.echelle, 0, 0);
+          if (this.vueLointaine) dessinerTerrain(f, carte, zone.x0, zone.y0, l, h, options);
+          dessinerBrouillard(f, vu.carte!.decouvert, zone.x0, zone.y0, l, h, { echelle: camera.echelle, graine: carte.graine });
+          f.restore();
+        }
         this.vueFond = { ...camera };
         this.peint = cle;
         this.etatPeint = vu;
@@ -72,6 +92,18 @@ export class MoteurSecours implements MoteurJeu {
       const coin = this.mondeVersEcran(camera, ecranVersMonde(v, L, H, { x: 0, y: 0 }));
       ctx.drawImage(this.fond, coin.x, coin.y, L * e, H * e);
     }
+    if (vu.carte) {
+      const t = contourMasque(vu.carte.possede);
+      ctx.beginPath();
+      for (let i = 0; i < t.length; i += 4) {
+        const [a, b] = [this.mondeVersEcran(camera, { x: t[i]!, y: t[i + 1]! }), this.mondeVersEcran(camera, { x: t[i + 2]!, y: t[i + 3]! })];
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+      }
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#ffe49a';
+      ctx.stroke();
+    }
     for (const m of affichage.marques) {
       const pts = m.points.map((p) => this.mondeVersEcran(camera, p));
       ctx.beginPath();
@@ -83,6 +115,13 @@ export class MoteurSecours implements MoteurJeu {
       ctx.stroke();
     }
     this.chrono.fin(performance.now() - t);
+  }
+
+  miniCarte(etat: EtatJeu, cote = 200): HTMLCanvasElement | null {
+    const carte = carteDe(etat);
+    if (!carte) return null;
+    if (this.mini?.carte !== carte || this.mini.cote !== cote) this.mini = new MiniCarte(carte, cote);
+    return this.mini.lire(etat, cranClimat((etat.horloge.jour ?? 0) + etat.horloge.heure / 24));
   }
 
   pret(): boolean {

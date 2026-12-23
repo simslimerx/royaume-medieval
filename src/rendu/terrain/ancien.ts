@@ -4,7 +4,7 @@ import { PALETTE, lireCouleur } from '../palette';
 import { TABLE, borner01, palier, tablesDeBruit, tirer } from './bruit';
 import { BOIS, C, type Champs, M, ROCHE } from './champs';
 import { neigeEn } from './sol';
-import { MATIERES, type Rvb, css, dosage, parSaison, plusClair, plusSombre, teinte, vers } from './teintes';
+import { MATIERES, RETENUE, type Rvb, css, dosage, parSaison, plusClair, plusSombre, teinte, vers } from './teintes';
 import type { Toile } from './toile';
 
 /**
@@ -30,7 +30,7 @@ export function peindreAplats(ch: Champs, px0: number, py0: number, l: number, h
   const tons = MATIERES.map((m, i): Rvb => vers(teinte(m, i >= BOIS && i < ROCHE ? 2 : 1, climat), PARCHEMIN, i >= ROCHE ? 0.34 : i === M.rive ? 0.45 : 0.3));
   const eauDouce = parSaison(['#79b0ba', '#7eb2b6', '#78a5ab', '#7da0ac'], climat);
   const eauLarge = parSaison(['#4f8fae', '#5291ae', '#4a87a3', '#50829d'], climat);
-  const glace: Rvb = [208, 224, 230];
+  const glace: Rvb = [150, 192, 210];
   const neige: Rvb = [244, 243, 238];
   const trait = Math.max(0.06, 0.62 / vue);
   // Traits de côte : l'écart suit l'échelle, par puissances de deux.
@@ -69,7 +69,7 @@ export function peindreAplats(ch: Champs, px0: number, py0: number, l: number, h
   const de = (q: number): Float32Array => lignes.get(q)!;
   const [lGx, lGy, lPlage, lBerge, lLarge, lOcean, lLac, lJour, lMont] = [de(C.glisseX), de(C.glisseY), de(C.plage), de(C.berge), de(C.large), de(C.ocean), de(C.lac), de(C.jour), de(C.montagne)];
   const lCoteau = new Float32Array(l);
-  const tousSols = presentes.map((m) => ({ m, part: m === M.coteau ? lCoteau : new Float32Array(l), ton: tons[m]!, signe: m & 1 ? 0.3 : -0.3 }));
+  const tousSols = presentes.map((m) => ({ m, part: m === M.coteau ? lCoteau : new Float32Array(l), ton: tons[m]!, tient: 0.3 + 0.6 * RETENUE[m]!, signe: m & 1 ? 0.3 : -0.3 }));
   const poids = new Float32Array(tousSols.length);
 
   for (let j = 0; j < h; j++) {
@@ -113,9 +113,12 @@ export function peindreAplats(ch: Champs, px0: number, py0: number, l: number, h
         const mont = lMont[i]!;
         const jour = lJour[i]!;
         const cov = climat.neige > 0 ? borner01((climat.neige * 1.26 - 0.13 - borner01(0.5 + A * 0.3 + B * 0.11 + plage * 0.12)) / 0.26 + 0.5) : 0;
-        r += (neige[0] - r) * cov * 0.84;
-        g += (neige[1] - g) * cov * 0.86;
-        b += (neige[2] - b) * cov * 0.86;
+        // Forêts, marais et rochers gardent un peu de leur couleur : de loin aussi, on doit les reconnaître.
+        let tient = 0;
+        if (cov > 0) for (let q = 0; q < lSols.length; q++) tient += (Math.max(0, poids[q]! - max + 0.2) / total) * lSols[q]!.tient;
+        r += (neige[0] - r) * cov * tient;
+        g += (neige[1] - g) * cov * tient;
+        b += (neige[2] - b) * cov * tient;
         // Ombre des pentes, puis hachures couchées dans l'ombre des monts.
         const fort = 0.12 + mont * 0.5 + lCoteau[i]! * 0.2;
         const lum = 1 + (jour > 0 ? jour * 0.22 : jour * 0.55) * fort + (A * 0.05 + B * 0.035 + plage * 0.04);

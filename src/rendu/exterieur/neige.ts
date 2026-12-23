@@ -4,6 +4,7 @@ import type { Env, ObjetScene, Vec } from '../contrat';
 import { ajouter, angleCtx } from '../encre';
 import type { Boite } from '../formes';
 import { lireCouleur, melanger } from '../palette';
+import type { ObjetDehors } from './registre';
 import { etatDe, pendant } from './saisons';
 
 /**
@@ -25,6 +26,8 @@ const CORPS = '#e4ebf6';
 const LUMIERE = '#fffdf7';
 const NOCTURNE = '#74829f';
 const PART_NUIT = 0.42;
+/** Trait qui cerne les objets sur la neige. */
+export const ENCRE_HIVER = '#33262f';
 
 /** 0 = creux bleuté, 0.6 = corps, 1 = pleine lumière. */
 export function blanc(k: number, nuit: number): string {
@@ -153,8 +156,10 @@ export interface OptionsNeige {
   epargne?: (env: Env) => readonly Epargne[];
   /** Voile de givre sur toute la surface, 0..1 (verre). */
   givre?: number;
-  /** Force des traits qui transparaissent (0,78). Moins sur une matière sombre et plate : la terre salirait la neige. */
+  /** Force des traits qui transparaissent (0,92). Moins sur une matière sombre et plate : la terre salirait la neige. */
   trace?: number;
+  /** Faux : pas de cerne d'encre ajouté (herbes, brindilles). */
+  cerne?: boolean;
 }
 
 const brouillons: Ctx[] = [];
@@ -172,6 +177,29 @@ function brouillon(k: number, l: number, h: number): Ctx {
   c.globalCompositeOperation = 'source-over';
   c.clearRect(0, 0, l, h);
   return c;
+}
+
+/**
+ * Peint sur un calque à part, dans le repère de `ctx`, puis pose le calque : pour retirer de la neige là où elle a
+ * glissé sans toucher au dessin du dessous. `boite` : emprise, dans le repère courant.
+ */
+export function surCalque(ctx: Ctx, { x0, y0, x1, y1 }: Boite, peindre: (c: Ctx) => void): void {
+  const m = ctx.getTransform();
+  const coins = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => [m.a * x! + m.c * y! + m.e, m.b * x! + m.d * y! + m.f] as const);
+  const px = Math.max(0, Math.floor(Math.min(...coins.map((c) => c[0]))));
+  const py = Math.max(0, Math.floor(Math.min(...coins.map((c) => c[1]))));
+  const l = Math.min(ctx.canvas.width, Math.ceil(Math.max(...coins.map((c) => c[0])))) - px;
+  const h = Math.min(ctx.canvas.height, Math.ceil(Math.max(...coins.map((c) => c[1])))) - py;
+  if (l <= 0 || h <= 0) return;
+  const c = brouillon(5, l, h);
+  c.save();
+  c.setTransform(m.a, m.b, m.c, m.d, m.e - px, m.f - py);
+  peindre(c);
+  c.restore();
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(c.canvas, 0, 0, l, h, px, py, l, h);
+  ctx.restore();
 }
 
 /** Peint l'objet à part, le couvre de neige en gardant ses traits d'encre, puis le pose. */
@@ -199,6 +227,9 @@ function peindreEnneige(ctx: Ctx, env: Env, dessiner: (c: Ctx) => void, n: numbe
   // Le verre, transparent, compte au contraire pour plein.
   place.globalCompositeOperation = o.givre ? 'source-over' : 'destination-in';
   for (let i = 0; i < 3; i++) copier(place, place);
+
+  const cerne = o.givre || o.cerne === false ? null : brouillon(4, l, h);
+  if (cerne) copier(place, cerne);
 
   const encre = brouillon(2, l, h);
   if (!o.givre) {
@@ -256,7 +287,7 @@ function peindreEnneige(ctx: Ctx, env: Env, dessiner: (c: Ctx) => void, n: numbe
   remplir();
   neige.setTransform(1, 0, 0, 1, 0, 0);
   neige.globalCompositeOperation = 'multiply';
-  neige.globalAlpha = o.trace ?? 0.78;
+  neige.globalAlpha = o.trace ?? 0.92;
   copier(encre, neige);
   neige.globalAlpha = 1;
   neige.globalCompositeOperation = 'destination-in';
@@ -275,6 +306,17 @@ function peindreEnneige(ctx: Ctx, env: Env, dessiner: (c: Ctx) => void, n: numbe
     objet.globalAlpha = 1;
   }
   copier(neige, objet);
+
+  // Cerne d'encre autour de l'objet : blanc sur blanc, c'est lui qui le détache du sol.
+  if (cerne) {
+    cerne.globalCompositeOperation = 'source-in';
+    cerne.fillStyle = ENCRE_HIVER;
+    cerne.fillRect(0, 0, l, h);
+    objet.globalCompositeOperation = 'destination-over';
+    objet.globalAlpha = Math.min(1, n * 1.15);
+    const d = Math.max(0.8, Math.hypot(m.a, m.b) * 0.016);
+    for (let i = 0; i < 8; i++) objet.drawImage(cerne.canvas, 0, 0, l, h, Math.cos((i * Math.PI) / 4) * d, Math.sin((i * Math.PI) / 4) * d, l, h);
+  }
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(objet.canvas, 0, 0, l, h, px, py, l, h);
@@ -284,15 +326,18 @@ function peindreEnneige(ctx: Ctx, env: Env, dessiner: (c: Ctx) => void, n: numbe
 let enCours = false;
 
 /** Le même objet, couvert de neige selon `env.climat`. Sans neige, son dessin est appelé tel quel. */
-export function enneiger(objet: ObjetScene, o: OptionsNeige): ObjetScene {
+export function enneiger(objet: ObjetDehors, o: OptionsNeige): ObjetScene {
   const res = Object.create(objet) as ObjetScene;
   res.dessiner = (ctx, env) => {
     const t = etatDe(env);
     if (!t) return objet.dessiner(ctx, env);
     // Même au cœur de l'hiver, un peu de matière reste à nu : l'objet garde sa couleur et se reconnaît.
-    const n = t.neige ** 0.9 * 0.86 * (o.force ?? 1);
+    const n = t.neige ** 0.9 * 0.8 * (o.force ?? 1);
     pendant(t, () => {
-      if (n <= 0.004 || enCours) return objet.dessiner(ctx, env);
+      if (n <= 0.004 || enCours) {
+        objet.dessiner(ctx, env);
+        return objet.surNeige?.(ctx, env);
+      }
       const chaleurs = (objet.lumieres?.(env) ?? []).map((q) => ({ x: q.x, y: q.y, rayon: Math.min(0.5, q.rayon * 0.11) }));
       enCours = true;
       try {
@@ -300,6 +345,7 @@ export function enneiger(objet: ObjetScene, o: OptionsNeige): ObjetScene {
       } finally {
         enCours = false;
       }
+      objet.surNeige?.(ctx, env);
     });
   };
   return res;

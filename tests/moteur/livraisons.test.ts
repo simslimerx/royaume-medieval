@@ -25,7 +25,7 @@ const { ouvriers, FauxOuvrier } = vi.hoisted(() => {
 vi.mock('../../src/jeu/moteur/ouvrier?worker&inline', () => ({ default: FauxOuvrier }));
 
 /** Ce que l'atelier répondrait, sans rien peindre. */
-const livrer = (d: Demande): Livraison => ({
+const livrer = (d: Demande & { type: 'fiche' }): Livraison => ({
   cle: d.cle, images: [], ms: 1,
   fiche: { angle: d.sujet.genre === 'maison' ? d.sujet.plan.angle : 'angle' in d.sujet ? d.sujet.angle : 0, parties: [], ombres: [], lumieres: [], lumieresFermees: [], pastilles: [] },
 });
@@ -50,7 +50,7 @@ function moteur() {
     },
     /** L'ouvrier rend tout ce qu'il a reçu ; renvoie le nombre de livraisons. */
     travailler(): number {
-      const l = ouvrier.recues.splice(0) as Demande[];
+      const l = ouvrier.recues.splice(0) as (Demande & { type: 'fiche' })[];
       for (const d of l) ouvrier.onmessage!({ data: livrer(d) });
       return l.length;
     },

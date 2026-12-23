@@ -1,7 +1,7 @@
 import { type ResultatDetaille, boiteTerrain, changerTexte, contourCible, contourMaison, contourNature, debroussailler, lieuxDecouverts, maisonDe, memeCible, natureSous, quoiSous } from '../../modele';
 import type { Vec } from '../../rendu/contrat';
 import { type Boite, boite } from '../../rendu/formes';
-import type { Affichage, Cible, CibleNature, EtatJeu, Marque } from '../contrat';
+import type { Affichage, Cible, CibleNature, EtatJeu, Marque, ZonePeinte } from '../contrat';
 import { CameraJeu } from './camera';
 import type { DeuxDoigts, EcouteurGestes } from './gestes';
 import { Partie } from './magasin';
@@ -283,7 +283,10 @@ export class Session implements EcouteurGestes {
     this.finirEcriture(false);
     this.arreterGeste();
     this.nouvelleAction();
-    if (this.outil === 'terrain' && this.pinceau.reculer()) return void this.version++;
+    if (this.outil === 'terrain' && this.pinceau.reculer()) {
+      this.pinceau.suivre(this.partie.etat);
+      return void this.version++;
+    }
     this.partie.annuler();
   }
   refaire(): void {
@@ -628,7 +631,15 @@ export class Session implements EcouteurGestes {
     const z = this.camera.zone;
     const m = { haut: z.y0, gauche: z.x0, bas: this.camera.hauteur - z.y1, droite: this.camera.largeur - z.x1 };
     if (JSON.stringify(m) !== JSON.stringify(this.margesUtiles)) this.margesUtiles = m;
-    return { margesUtiles: this.margesUtiles, grille, toitsOuverts: this.toitsOuverts(), marques: this.marques(), ...(etiquettes && { etiquettes }), ...(apercu && { apercu: { ...apercu, horloge: this.partie.etat.horloge } }) };
+    return { margesUtiles: this.margesUtiles, grille, toitsOuverts: this.toitsOuverts(), marques: this.marques(), ...(etiquettes && { etiquettes }), ...(this.outil === 'terrain' && !this.pinceau.vide && { zonePeinte: this.zonePeinte() }), ...(apercu && { apercu: { ...apercu, horloge: this.partie.etat.horloge } }) };
+  }
+
+  private zone: ZonePeinte | null = null;
+  /** Les cases du pinceau ; le même objet tant que le devis n'a pas changé. */
+  private zonePeinte(): ZonePeinte {
+    const { apercu: a, travail } = this.pinceau;
+    if (this.zone?.acceptees !== a.acceptees || this.zone.refusees !== a.refusees) this.zone = { sens: travail === 'rendre' ? 'retrait' : 'ajout', acceptees: a.acceptees, refusees: a.refusees };
+    return this.zone;
   }
 
   private marques(): readonly Marque[] {

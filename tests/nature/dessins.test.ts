@@ -59,7 +59,7 @@ describe('lieux à découvrir', () => {
 describe('animaux', () => {
   it('ont tous une fiche, et un objet par individu', () => {
     for (const espece of ESPECES) {
-      expect(ANIMAUX[espece].longueur).toBeGreaterThan(0.3);
+      expect(ANIMAUX[espece].longueur).toBeGreaterThan(0.1);
       const objets = creerAnimaux({ id: 'a:0:0:1', espece, x: 5, y: 5, domaine: 6, nombre: 3 }, 12.5);
       expect(objets.length).toBe(3);
       expect(objets.every((o) => !!o.dessinerOmbre === (espece !== 'poisson'))).toBe(true);

@@ -15,7 +15,7 @@ import { coquelicots, lavande, marguerites, roses, tournesols, tulipes } from '.
 import { bacFleurs, potager } from './potager';
 import { type OptionsNeige, enneiger } from './neige';
 import { pin } from './pin';
-import type { DessinPose, DessinTrace } from './registre';
+import type { DessinPose, DessinTrace, ObjetDehors } from './registre';
 import { rocher } from './rochers';
 import { routeGravier, routePavee, routeTerre } from './routes';
 import { cloturePiquets, haie, muretPierre } from './traces';
@@ -66,16 +66,19 @@ const TRACES: Record<Ids<'trace'>, DessinTrace> = {
 /** Leur dessin porte déjà sa neige : touffe par touffe, ou dans les ornières. */
 const NEIGE_PROPRE: ReadonlySet<string> = new Set(['buisson', 'haie', 'bordure_fleurs', 'route_terre', 'route_gravier', 'route_pavee']);
 /** Ce que retiennent les plantes trop fines pour garder un manteau, et le fer. */
-const FORCE_NEIGE: Record<string, number> = { herbes_hautes: 0.72, roseaux: 0.6, fougere: 0.85, rang_vigne: 0.8, lampadaire: 0.9, cloture_piquets: 0.92, muret_pierre: 0.95 };
+const FORCE_NEIGE: Record<string, number> = { herbes_hautes: 0.72, roseaux: 0.6, fougere: 0.85, rang_vigne: 0.8, potager: 0.84, massif_fleurs: 0.74, roses: 0.74, tulipes: 0.7, lavande: 0.74, tournesols: 0.74, marguerites: 0.8, coquelicots: 0.8, lampadaire: 0.9, cloture_piquets: 0.92, muret_pierre: 0.95 };
 
 /** Planches de terre : la neige y reste blanche, les sillons s'y devinent à peine. */
 const TERREUX: ReadonlySet<string> = new Set(['potager', 'massif_fleurs', 'roses', 'tulipes', 'lavande', 'tournesols', 'marguerites', 'coquelicots', 'bac_fleurs']);
 
-function sousLaNeige(type: string, objets: ObjetScene[], o: OptionsNeige): ObjetScene[] {
+/** Trop fins pour un cerne : il en ferait des taches d'encre. */
+const SANS_CERNE: ReadonlySet<string> = new Set(['herbes_hautes', 'roseaux', 'fougere', 'rang_vigne', 'marguerites', 'coquelicots']);
+
+function sousLaNeige(type: string, objets: ObjetDehors[], o: OptionsNeige): ObjetScene[] {
   if (NEIGE_PROPRE.has(type)) return objets;
   // La couronne des arbres s'en charge elle-même ; seul leur pied passe par ici.
   const arbre = ficheExterieur(type)?.categorie === 'arbre';
-  return objets.map((q) => (arbre && q.couche === 'exterieurHaut' ? q : enneiger(q, { ...o, force: FORCE_NEIGE[type] ?? 1, ...(TERREUX.has(type) ? { trace: 0.24 } : {}) })));
+  return objets.map((q) => (arbre && q.couche === 'exterieurHaut' ? q : enneiger(q, { ...o, force: FORCE_NEIGE[type] ?? 1, ...(TERREUX.has(type) ? { trace: 0.4 } : {}), cerne: !SANS_CERNE.has(type) })));
 }
 
 /** Modèle demandé, ou tiré de la graine s'il n'est pas précisé. */

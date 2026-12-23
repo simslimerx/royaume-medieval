@@ -85,7 +85,7 @@ export const PLANCHES: Record<string, Planche> = {
       for (const espece of ESPECES) {
         const k = ANIMAUX[espece].longueur;
         // Les petits sont grossis sur la planche, pour les juger de près.
-        const zoom = k < 0.7 ? 2.2 : k < 1.2 ? 1.6 : 1;
+        const zoom = k < 0.3 ? 5.5 : k < 0.6 ? 2.7 : k < 1.2 ? 1.7 : 1;
         const pas = Math.max(1.5, k * zoom * 0.95);
         y += pas / 2;
         (espece === 'oiseau' ? VOLS : POSES).forEach((p, i) => {

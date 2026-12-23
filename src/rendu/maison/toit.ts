@@ -402,7 +402,7 @@ export function dessinerToit(ctx: Ctx, toit: Toit, m: ToitDuMoment, graine: numb
   });
   if (m.texture === 'chaume') rapiecer(ctx, m, visibles, graine + 80);
   const hiver = m.hiver && m.hiver.neige > 0.002 ? m.hiver : null;
-  if (hiver) enneigerPans(ctx, plans, hiver, graine);
+  if (hiver) enneigerPans(ctx, plans, toit.lignes.filter((l) => l.type === 'faitage' || l.type === 'aretier'), hiver, graine);
 
   // Bords d'abord, puis les noues en creux, puis arêtiers et faîtages par-dessus.
   const bords = toit.lignes.filter((l) => l.type === 'egout' || l.type === 'rive');
@@ -469,6 +469,8 @@ export function dessinerCheminee(ctx: Ctx, env: Env, p: Vec, angle: number, grai
   ctx.rotate(angle);
   // Solin sombre au pied, couronne, conduit.
   const pied = rectangle(0, 0, 0.86, 0.66);
+  const saison = etatDe(env);
+  if (saison) fondreAutour(ctx, saison.neige, graine);
   ombreContact(ctx, pied, 0.12, 0.5);
   ctx.save();
   ctx.translate(-0.43, -0.33);
@@ -483,6 +485,18 @@ export function dessinerCheminee(ctx: Ctx, env: Env, p: Vec, angle: number, grai
   // La couronne blanchit, sauf au bord du conduit, que la fumée tient au chaud.
   if (etat) neigeSur(ctx, [rectangle(0, 0, 0.82, 0.62), rectangle(0, 0, 0.54, 0.36)], etat.neige * 0.8, env.nuit, { graine, taille: 0.45, regle: 'evenodd' });
   ctx.restore();
+}
+
+/** Neige fondue autour de la souche : une auréole mouillée, déchirée, où le toit se devine. */
+function fondreAutour(ctx: Ctx, neige: number, graine: number): void {
+  if (neige <= 0.004) return;
+  for (const [k, a] of [[0.8, 0.3], [0.66, 0.4]] as const) {
+    const bord = ovale(0, 0, k, k * 0.88, graine + k * 9, 0.22, 0, 40).map((p, i) => {
+      const e = 0.86 + 0.28 * hacher(i, graine, 907);
+      return { x: p.x * e, y: p.y * e };
+    });
+    remplir(ctx, bord, alpha('#5f5254', a * neige));
+  }
 }
 
 /** Fumée légère, emportée vers le haut à droite. */

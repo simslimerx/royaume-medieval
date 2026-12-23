@@ -71,7 +71,7 @@ export const vacillement = (l: Lumiere, temps: number): number =>
   l.scintille ? 1 + 0.09 * bruit1(temps * 7 + l.x * 3.7, 5) + 0.05 * bruit1(temps * 17 + l.y * 5.3, 9) : 1;
 
 /** Couleur des ombres portées : violette sur l'herbe, plus claire et plus bleue à mesure que la neige couvre le sol. */
-export const teinteOmbre = (env: Env): string => (env.climat && env.climat.neige > 0 ? melanger(PALETTE.ombre, '#94a5d2', 0.85 * Math.min(1, env.climat.neige)) : PALETTE.ombre);
+export const teinteOmbre = (env: Env): string => (env.climat && env.climat.neige > 0 ? melanger(PALETTE.ombre, '#7086c4', 0.9 * Math.min(1, env.climat.neige)) : PALETTE.ombre);
 
 const calques = new Map<string, CanvasRenderingContext2D>();
 

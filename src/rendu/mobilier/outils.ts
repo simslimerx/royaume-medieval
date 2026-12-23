@@ -50,8 +50,9 @@ export function ombreEntre(ctx: Ctx, poly: readonly Vec[], bas: number, haut: nu
 
 /** Touffes d'herbe au pied d'une forme, par paquets. `part` 0..1 : longueur du contour garnie. */
 export function herbes(ctx: Ctx, forme: readonly Vec[], graine: number, part = 0.4, longueur = 0.085): void {
+  const t = etatCourant(); // enfouies à moitié sous la neige
   const points = bords(forme, 0.045).filter((_, i) => hacher(Math.floor(i / 5), graine, 71) < part * 0.8 && hacher(i, graine, 72) < 0.7);
-  brins(ctx, points, verdure(melanger(PALETTE.herbe, PALETTE.herbeClaire, 0.35), etatCourant()), graine, longueur);
+  brins(ctx, points, verdure(melanger(PALETTE.herbe, PALETTE.herbeClaire, 0.35), t), graine, t ? longueur * (1 - 0.5 * t.neige) : longueur);
 }
 
 /**

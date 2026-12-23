@@ -3,6 +3,7 @@
 @import './tiroirs.css';
 @import './vues.css';
 @import './clavier.css';
+@import './carte.css';
 
 /* Le jour et la nuit du jeu se fondent doucement dans l'interface. */
 :root { transition-duration: 1.2s; --serif: 'Palatino Linotype', Palatino, 'Book Antiqua', 'Iowan Old Style', Georgia, 'Noto Serif', serif; --verre: color-mix(in srgb, var(--carte) 90%, transparent); }

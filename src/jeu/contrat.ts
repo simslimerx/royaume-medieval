@@ -212,6 +212,14 @@ export interface Marque {
   texte?: string;
 }
 
+/** Zone peinte au doigt. Donner les mêmes listes tant qu'elles n'ont pas changé : le moteur ne les relit alors pas. */
+export interface ZonePeinte {
+  sens: 'ajout' | 'retrait';
+  /** Cases de 1 m, par leur coin haut-gauche. */
+  acceptees: readonly { x: number; y: number }[];
+  refusees: readonly { x: number; y: number }[];
+}
+
 /** Tout ce qui s'affiche sans faire partie de l'état sauvegardé. */
 export interface Affichage {
   /** Grille discrète, seulement pendant la construction. */
@@ -231,6 +239,8 @@ export interface Affichage {
   margesUtiles?: { haut: number; droite: number; bas: number; gauche: number };
   /** Bulles de texte des pancartes : selon le zoom (défaut), toujours, ou jamais. */
   etiquettes?: 'auto' | 'toujours' | 'jamais';
+  /** Partie sur la carte : cases en cours de peinture au doigt, à ajouter au terrain ou à rendre (voir `devisTerrain`). */
+  zonePeinte?: ZonePeinte;
 }
 
 /** Le moteur de rendu du jeu. Créé une fois par canvas. */

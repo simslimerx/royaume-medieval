@@ -21,7 +21,9 @@ export interface ApercuZone {
 }
 
 const nombre = (n: number): string => n.toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0');
-export const texteSurface = (n: number): string => `${nombre(n)} m²`;
+export const texteSurface = (n: number): string => `${nombre(n)}\u00a0m²`;
+/** Milieu de la case touchée : un pinceau de 3 m en couvre alors toujours trois de large. */
+const auMilieu = (p: Vec): Vec => ({ x: Math.floor(p.x) + 0.5, y: Math.floor(p.y) + 0.5 });
 const RIEN: ApercuZone = { acceptees: [], refusees: [], resume: '', possible: false };
 
 export class Pinceau {
@@ -69,7 +71,7 @@ export class Pinceau {
     this.ici = b;
     this.version++;
     const { largeur } = etat.terrain;
-    for (const c of casesDuPinceau(etat, [a, b], this.largeur / 2)) {
+    for (const c of casesDuPinceau(etat, [auMilieu(a), auMilieu(b)], this.largeur / 2)) {
       const k = c.y * largeur + c.x;
       // Ce qui ne change rien ne se peint pas : son propre terrain quand on agrandit, celui des autres sinon.
       if (!t.gomme && estAMoi(etat, c.x, c.y) === (this.travail === 'agrandir')) continue;
@@ -127,7 +129,7 @@ export class Pinceau {
     if (this.travail === 'agrandir') {
       const d = devisTerrain(etat, cases);
       const n = d.acceptees.length;
-      return { ...d, possible: n > 0, resume: n ? `${texteSurface(n)} en plus · ${nombre(d.prix)} pièce${d.prix > 1 ? 's' : ''}, gratuit pour l’instant` : 'Rien à ajouter ici' };
+      return { ...d, possible: n > 0, resume: n ? `${texteSurface(n)} en plus · ${nombre(d.prix)}\u00a0pièce${d.prix > 1 ? 's' : ''}, gratuit pour l’instant` : 'Rien à ajouter ici' };
     }
     if (this.travail === 'rendre') {
       const r = rendreTerrain(etat, cases);

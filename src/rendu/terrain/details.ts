@@ -108,7 +108,7 @@ function herbes(s: Semis): void {
     }
     if (!touffe) return;
     const nb = 3 + Math.floor(tirer(i, j, 25) * 4);
-    const taille = (0.09 + 0.11 * tirer(i, j, 26)) * k * (0.3 + 0.7 * nu) * (1 + 0.8 * Math.max(lisiere, rive));
+    const taille = (0.09 + 0.11 * tirer(i, j, 26)) * k * (0.55 + 0.45 * nu) * (1 + 0.8 * Math.max(lisiere, rive));
     const p = brins.de(lot[h < 0.4 ? 0 : h < 0.75 ? 1 : 2]);
     for (let q = 0; q < nb; q++) {
       const u = q / (nb - 1) - 0.5;
@@ -123,6 +123,38 @@ function herbes(s: Semis): void {
   });
   mousses.remplir(ctx);
   if (e >= 12) brins.remplir(ctx);
+}
+
+/** Tiges sèches qui percent la neige : elles grandissent avec elle, et disent où sont l'herbe, le coteau et le marais. */
+function tigesSeches(s: Semis): void {
+  const { ctx, ch, e, g } = s;
+  const [tiges, tetes, pieds] = [new Path2D(), new Path2D(), new Path2D()];
+  semer(s, 0.5, 0.6, 210, 0.75, (x, y, h, i, j) => {
+    const cov = 1 - s.nu(x, y);
+    if (cov < 0.05) return;
+    const pre = ch.lire(M.plaine, x, y) * 0.62 + ch.lire(M.coteau, x, y) * 0.95 + ch.lire(M.humide, x, y) + ch.lire(M.bouleaux, x, y) * 0.7 + (ch.lire(M.feuillus, x, y) + ch.lire(M.mixte, x, y) + ch.lire(M.vieilleForet, x, y)) * 0.4;
+    // Par bouquets, avec de grandes nappes vides entre eux.
+    const amas = bruitDoux(x / 4.2, y / 3.1, g + 214);
+    const k = borner01((pre * (amas * 1.7 - 0.45) - h * 0.75) * 4) * cov * palier(-0.35, -0.75, ch.lire(C.berge, x, y));
+    if (k < 0.1) return;
+    rond(pieds, x + 0.03, y + 0.02, 0.15 * k, 0.07 * k);
+    const nb = 2 + Math.floor(tirer(i, j, g + 215) * 3);
+    for (let q = 0; q < nb; q++) {
+      const a = -1.57 + (q - (nb - 1) / 2) * 0.5 + (tirer(i, j, g + 216 + q) - 0.5) * 0.5;
+      const l = (0.16 + 0.22 * tirer(i, j, g + 220 + q)) * k;
+      const [fx, fy] = [x + Math.cos(a) * l, y + Math.sin(a) * l];
+      tiges.moveTo(x + (q - 1) * 0.02, y);
+      tiges.quadraticCurveTo(x + Math.cos(a) * l * 0.3, y + Math.sin(a) * l * 0.7, fx, fy);
+      if (q === 0) rond(tetes, fx, fy, 0.032 * k, 0.05 * k, a);
+    }
+  });
+  ctx.fillStyle = 'rgba(110,132,180,0.45)';
+  ctx.fill(pieds);
+  ctx.lineWidth = Math.max(0.026, 0.6 / e);
+  ctx.strokeStyle = 'rgba(104,78,44,0.95)';
+  ctx.stroke(tiges);
+  ctx.fillStyle = '#8a6335';
+  ctx.fill(tetes);
 }
 
 function fleurs(s: Semis): void {
@@ -424,7 +456,7 @@ function galets(s: Semis): void {
     // Des nappes de galets, plus serrées près de l'eau douce.
     const nappe = bruitDoux(x / 2.6, y / 2.6, g + 95);
     const c = (rive * 0.55 + palier(-1, -0.2, d) * 0.4) * (0.25 + nappe * 1.1) * (1 - oc * 0.55);
-    const k = borner01((c - h * 0.8) * 5) * palier(0.6, 0.1, d) * (0.4 + 0.6 * s.nu(x, y));
+    const k = borner01((c - h * 0.8) * 5) * palier(0.6, 0.1, d) * (0.7 + 0.3 * s.nu(x, y));
     if (k < 0.1) return;
     const r = (0.045 + 0.1 * tirer(i, j, g + 93) ** 2.5 + 0.03 * nappe) * k;
     pierres.poser(x, y, r, 0.72, h * 20, i * 91 + j * 7, tons[Math.floor(tirer(i, j, g + 94) * 4)]!, neigeEn(ch, x, y, climat.neige) * palier(0.1, -0.2, d));
@@ -605,6 +637,35 @@ function eaux(s: Semis): void {
   ctx.strokeStyle = 'rgba(226,241,236,0.5)';
   ctx.stroke(clair);
 
+  if (climat.gel > 0) {
+    const [blanches, sombres] = [new Path2D(), new Path2D()];
+    semer(s, 2.6, 2.6, 230, 0.7, (x, y, h, i, j) => {
+      const k = glaceEn(ch, x, y, climat.gel) * palier(0.5, 1.2, ch.lire(C.berge, x, y));
+      if (k < 0.1) return;
+      // Une étoile de fêlures qui bifurquent, tant qu'elles restent sur la glace.
+      for (let q = 0; q < 3; q++) {
+        let a = h * 6.28 + q * 2.1;
+        let [u, v] = [x, y];
+        blanches.moveTo(u, v);
+        sombres.moveTo(u + 0.03, v + 0.04);
+        for (let n = 0; n < 5; n++) {
+          a += (tirer(i * 5 + n, j * 3 + q, g + 233) - 0.5) * 1.1;
+          const l = (0.22 + 0.3 * tirer(i + n, j - q, g + 234)) * k;
+          u += Math.cos(a) * l;
+          v += Math.sin(a) * l;
+          if (ch.lire(C.berge, u, v) < 0.25) break;
+          blanches.lineTo(u, v);
+          sombres.lineTo(u + 0.03, v + 0.04);
+        }
+      }
+    });
+    ctx.lineWidth = Math.max(0.03, 0.6 / e);
+    ctx.strokeStyle = 'rgba(32,72,104,0.4)';
+    ctx.stroke(sombres);
+    ctx.strokeStyle = 'rgba(244,250,252,0.85)';
+    ctx.stroke(blanches);
+  }
+
   // Nénuphars des lacs et des mares.
   const pousse = dosage([0.75, 1, 0.55, 0], climat);
   if (pousse <= 0.01) return;
@@ -692,6 +753,7 @@ export function peindreDetails(ctx: Toile, ch: Champs, z: Boite, e: number, clim
   if (ch.contient(C.foret) || ch.contient(M.humide)) sousBois(s);
   if (verts && e >= 10) herbes(s);
   if (verts) fleurs(s);
+  if (verts && climat.neige > 0) tigesSeches(s);
   if (ch.contient(M.coteau)) coteaux(s);
   if (ch.contient(C.berge, -4.1)) galets(s);
   if (ch.contient(C.montagne)) montagne(s);

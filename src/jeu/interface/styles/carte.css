@@ -1,0 +1,75 @@
+/* Partie sur la carte : calendrier, pinceau du terrain, repères, mini-carte ; et l'écran de départ. */
+.moment { display: grid; line-height: 1.12; text-align: left; }
+.moment .date { font: 600 10.5px/1.2 system-ui, sans-serif; letter-spacing: -0.015em; }
+.moment .annee { display: none; }
+.heure:has(.moment) { gap: 5px; padding: 0 5px 0 7px; }
+.heure:has(.moment) .cadran { width: 17px; height: 17px; }
+.heure:has(.moment) .aiguille { height: 5.5px; }
+.calendrier { font: 600 16px var(--serif); padding-top: 4px; }
+@media (orientation: portrait) { .calendrier { padding-right: 44px; } }
+@media (min-width: 760px) { .moment .annee { display: inline; } .moment .date { font-size: 11.5px; } }
+/* Sept boutons au pouce. */
+.outils.sept .bi { padding-inline: 1px; min-width: 44px; }
+@media (orientation: portrait) and (max-width: 420px) { .outils.sept .bi span { font-size: 11px; letter-spacing: -0.02em; } }
+@media (orientation: portrait) and (max-width: 345px) { .outils.sept { padding-inline: 1px; gap: 0; } .outils.sept .bi span { font-size: 9.5px; letter-spacing: -0.04em; } }
+@media (orientation: landscape) and (max-height: 365px) { .outils.sept { padding-block: 2px; gap: 0; } .outils.sept .bi { min-height: 44px; } .outils.sept .icone { width: 22px; height: 22px; } .outils.sept .bi span { font-size: 11px; } }
+
+.consigne.refus { background: color-mix(in srgb, var(--accent) 94%, transparent); color: #fff6e0; }
+:root[data-moment='nuit'] .consigne.refus { color: #1c1410; }
+
+.reperes { position: absolute; right: calc(var(--cote, 0px) + 8px); bottom: calc(var(--bas, 68px) + 8px); display: flex; border-radius: 12px; background: var(--verre); }
+.reperes .bi { width: 54px; border-radius: 12px; }
+.mode-clavier .reperes .bi { width: 66px; }
+@media (orientation: portrait) { .reperes { right: 8px; } }
+@media (orientation: landscape) { .reperes { bottom: 8px; } }
+
+.mini-carte { position: absolute; right: 8px; bottom: calc(var(--bas, 68px) + 64px); width: min(264px, 68vw); padding: 0 8px 8px; border-radius: 14px; background: var(--fond); border: 1px solid var(--trait); box-shadow: 0 4px 18px rgb(20 10 5 / 0.3); }
+.mini-carte .tete { padding: 0 0 0 4px; }
+.mini-carte .fermer { margin-right: -8px; }
+.pays { display: block; width: 100%; aspect-ratio: 1; border-radius: 8px; border: 1px solid var(--bord-fort); cursor: pointer; touch-action: manipulation; }
+@media (orientation: landscape) {
+  .mini-carte { right: calc(var(--cote, 74px) + 8px); bottom: 64px; width: min(300px, calc(100dvh - 180px)); }
+}
+
+.grille-menu.six { grid-template-columns: repeat(6, 1fr); }
+.grille-menu.six .bi { min-width: 44px; }
+.liste { padding: 0 12px 12px; overflow: hidden auto; }
+.ligne-lieu { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 4px 6px; border-top: 1px solid var(--trait); text-align: left; }
+.ligne-lieu:first-child { border-top: 0; }
+.ligne-lieu .icone { color: var(--accent); }
+@media (orientation: portrait) { .liste { touch-action: pan-y; } .liste * { touch-action: pan-y; } }
+@media (orientation: landscape) {
+  .grille-menu.six { grid-template-columns: repeat(3, 1fr); }
+  .liste, .liste * { touch-action: pan-y; }
+  .ligne-lieu { grid-template-columns: 26px 1fr; gap: 0 8px; }
+  .ligne-lieu .icone { grid-row: span 2; }
+}
+
+/* Écran de départ. */
+.accueil header { min-height: 60px; padding-left: 16px; }
+.accueil header .retour { margin-left: -10px; }
+.accueil header h1 { font-size: 23px; }
+.entrees { display: grid; gap: 12px; max-width: 520px !important; padding-top: 8px; }
+.entrees .mot { font: 17px/1.4 var(--serif); }
+.entree { display: grid; grid-template-columns: 40px 1fr; align-items: center; gap: 14px; min-height: 84px; padding: 14px 16px; border: 1px solid var(--trait); border-radius: 14px; background: var(--carte); text-align: left; }
+.entree .icone { width: 34px; height: 34px; justify-self: center; color: var(--accent); }
+.entree b { display: block; font: 700 19px/1.25 var(--serif); color: var(--titre); }
+.entree em { margin-left: 10px; padding: 2px 8px; border-radius: 9px; background: var(--accent); color: #fff6e0; font: 600 12px system-ui, sans-serif; vertical-align: 2px; }
+.entree .sous { display: block; padding-top: 3px; font-size: 14px; line-height: 1.35; }
+.entree.vive { border: 2px solid var(--accent); }
+.entree.discrete { min-height: 60px; padding-block: 8px; background: none; }
+.entree.discrete b { font-size: 16px; }
+.entree.discrete .icone { width: 24px; height: 24px; }
+@media (orientation: landscape) and (min-width: 640px) { .entrees { max-width: 860px !important; grid-template-columns: 1fr 1fr; } .entrees .mot { grid-column: 1 / -1; } }
+.patience { place-content: center; align-items: center; justify-content: center; gap: 18px; z-index: 6; font: 20px var(--serif); color: var(--titre); }
+.boussole { width: 64px; height: 64px; display: grid; place-items: center; border-radius: 50%; border: 3px solid var(--trait); border-top-color: var(--accent); animation: tourner-boussole 1.4s linear infinite; }
+@keyframes tourner-boussole { to { transform: rotate(1turn); } }
+.avance { width: min(240px, 70vw); height: 8px; border-radius: 4px; background: var(--trait); overflow: hidden; }
+.avance span { display: block; height: 100%; background: var(--accent); transform-origin: 0 50%; transform: scaleX(0); transition: transform 0.2s; }
+@media (prefers-reduced-motion: reduce) { .boussole { animation-duration: 6s; } }
+@media (max-width: 345px) {
+  .heure:has(.moment) { padding: 0 3px 0 5px; }
+  .moment .date { font-size: 9.5px; letter-spacing: -0.03em; }
+  .rangee .bi { flex-basis: 46px; min-width: 46px; }
+  .rangee .bi span { letter-spacing: -0.02em; }
+}

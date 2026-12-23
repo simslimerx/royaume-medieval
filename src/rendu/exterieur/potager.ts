@@ -1,5 +1,5 @@
 import { type Alea, creerAlea, hacher } from '../alea';
-import type { ObjetScene, Vec } from '../contrat';
+import type { Vec } from '../contrat';
 import { TRAIT, ajouter, contourEncre, polygoneEncre, remplir, tracer } from '../encre';
 import { contourDentele, ovale, rectangle, rectangleArrondi } from '../formes';
 import { PALETTE, alpha, assombrir, eclaircir, melanger, varier } from '../palette';
@@ -7,7 +7,8 @@ import { blocsPierre, planches, terreBattue } from '../textures';
 import { biseau, bomber, ombreContact, ombreInterne, ombreVolume, versLumiere } from '../volume';
 import { feuilleLobee, gerbeLavande, paquerette, peindreFeuilleLobee, pensee } from './corolles';
 import { axeCourbe, face, lame, peindreLame } from './pinceaux';
-import type { DessinPose } from './registre';
+import { cernerPlanche, planterSec, rangsHiver } from './plantes-seches';
+import type { DessinPose, ObjetDehors } from './registre';
 import { type Etat, FEUILLES, FLORAISON, auMoment, etatDe, etatPropre, faner, hauteurPlantee, pousse, verdure } from './saisons';
 import { rosette } from './vegetation';
 
@@ -271,6 +272,10 @@ export const potager: DessinPose = ({ fiche, graine, modele }) => {
         for (const p of plants) p(ctx, L, etat);
         ctx.restore();
       },
+      surNeige(ctx, env) {
+        if (modele !== 1) cernerPlanche(ctx, env, terre, graine);
+        rangsHiver(ctx, env, { l: l * (modele === 1 ? 0.9 : 0.97), h: h * 0.9, rangs, modele, graine });
+      },
       dessinerOmbre: (ctx, env) => ombreVolume(ctx, planche, fiche.hauteur * 0.6 * hauteurPlantee(env), env),
     },
   ];
@@ -302,7 +307,7 @@ function peindreOsier(ctx: Ctx, bord: readonly Vec[], e: number, matiere: string
   }
 }
 
-export const bacFleurs: DessinPose = ({ fiche, graine, modele, teinte }): ObjetScene[] => {
+export const bacFleurs: DessinPose = ({ fiche, graine, modele, teinte }): ObjetDehors[] => {
   const alea = creerAlea(graine + modele * 83);
   const l = fiche.rayon * 1.86;
   const h = fiche.rayon * 0.72;
@@ -354,6 +359,7 @@ export const bacFleurs: DessinPose = ({ fiche, graine, modele, teinte }): ObjetS
         }
         ctx.restore();
       },
+      surNeige: (ctx, env) => planterSec(ctx, env, pieds.map((p) => ({ ...p, r: h * 0.19 })), modele === 1 ? 'coussins' : 'tetes', graine),
       dessinerOmbre: (ctx, env) => ombreVolume(ctx, bord, fiche.hauteur, env),
     },
   ];

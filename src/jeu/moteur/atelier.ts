@@ -3,6 +3,12 @@ import { MURS, TOITS } from '../../donnees/materiaux';
 import { FENETRES, PORTES } from '../../donnees/ouvertures';
 import type { PlanMaison } from '../../modele/plan';
 import { creerCanevas } from '../../rendu/canevas';
+import type { Carte, Climat } from '../../carte/contrat';
+import { estRocherSauvage } from '../../donnees/nature';
+import { creerLieu, creerRocherSauvage } from '../../rendu/nature';
+import { dessinerBrouillard, dessinerPont, dessinerTerrain } from '../../rendu/terrain';
+import type { Masque, Pont } from '../contrat';
+import { TUILE_SOL } from './pavage';
 import type { Couche, Env, Lumiere, ObjetScene, Vec } from '../../rendu/contrat';
 import { envPourHeure } from '../../rendu/env';
 import { creerExterieur, creerTrace } from '../../rendu/exterieur';
@@ -101,7 +107,11 @@ export type Demande =
   /** Mesure le sujet et peint ses parties d'un seul morceau, au plus fin possible jusqu'à `palier`. */
   | { type: 'fiche'; cle: string; sujet: Sujet; palier: number; variantes: Variante[]; deja: string[]; roles?: Couche[] }
   /** Peint une case d'une partie déjà mesurée. */
-  | { type: 'image'; cle: string; sujet: Sujet; partie: Partie; variante: Variante; phase: number; palier: number; colonne: number; ligne: number };
+  | { type: 'image'; cle: string; sujet: Sujet; partie: Partie; variante: Variante; phase: number; palier: number; colonne: number; ligne: number }
+  /** Peint une tuile du sol de la carte (détaillée ou « carte ancienne »). La carte est arrivée avant, par `poserCarte`. */
+  | { type: 'tuile'; cle: string; famille: 'sol' | 'ancien'; niveau: number; i: number; j: number; climat?: Climat }
+  /** Peint une tuile du brouillard. */
+  | { type: 'voile'; cle: string; niveau: number; i: number; j: number; decouvert: Masque };
 
 export interface Livraison {
   cle: string;
@@ -117,7 +127,7 @@ export const cleImage = (p: Pick<Partie, 'cles'>, variante: Variante, phase: num
 
 const JOUR = envPourHeure(13);
 /** Environnement de peinture : l'ombre au sol n'est jamais peinte dans l'image (elle tourne avec l'heure). */
-const envPeinture = (palier: number, variante: Variante, temps: number, heure = JOUR.heure): Env => ({ ...JOUR, heure, ombre: { ...JOUR.ombre, force: 0 }, nuit: variante === 'nuit' ? 1 : 0, pxParM: palier, temps });
+const envPeinture = (palier: number, variante: Variante, temps: number, heure = JOUR.heure, climat?: Climat): Env => ({ ...JOUR, ...(climat ? { climat } : {}), heure, ombre: { ...JOUR.ombre, force: 0 }, nuit: variante === 'nuit' ? 1 : 0, pxParM: palier, temps });
 
 const NUIT_NOIRE: Env = { ...JOUR, nuit: 1 };
 
@@ -128,6 +138,7 @@ interface Contenu {
   groupes: { cle: string; objets: ObjetScene[]; boite?: Boite; pas?: number; phases?: number; palierMax?: number; nuit?: boolean;
     /** Reflet nocturne des métaux du groupe précédent. */ reflet?: boolean; /** Suit le toit : visible toit fermé, s'efface avec lui. */ avecToit?: boolean; /** La nuit, dépend de la clarté des pièces. */ clarte?: boolean }[];
   heure?: number;
+  climat?: Climat;
   ombres: { groupe: 'A' | 'B'; role: OmbreFaite['role']; objets: ObjetScene[] }[];
   lumieres: Lumiere[];
   lumieresFermees: Lumiere[];
@@ -160,6 +171,61 @@ const PHASES = 8;
 const PERIODE_FUMEE = 1 / 0.35;
 const PHASES_FUMEE = 12;
 
+/** Durée d'un tour de l'eau des cascades : celui de leurs filets. */
+const PERIODE_CASCADE = 1 / 0.75;
+
+type SujetTrace = Extract<Sujet, { genre: 'trace' }>;
+
+/** Portion d'un tracé entre deux distances depuis son premier point. */
+export function portion(trace: readonly Vec[], debut: number, fin: number): Vec[] {
+  const res: Vec[] = [];
+  let s = 0;
+  for (let i = 0; i + 1 < trace.length; i++) {
+    const [a, b] = [trace[i]!, trace[i + 1]!];
+    const l = Math.hypot(b.x - a.x, b.y - a.y);
+    const en = (d: number): Vec => ({ x: a.x + ((b.x - a.x) * (d - s)) / l, y: a.y + ((b.y - a.y) * (d - s)) / l });
+    if (l > 1e-9 && s + l > debut && s < fin) {
+      if (!res.length) res.push(en(Math.max(debut, s)));
+      res.push(en(Math.min(fin, s + l)));
+    }
+    s += l;
+  }
+  return res;
+}
+
+function contenuTrace(cle: string, s: SujetTrace): Contenu {
+  const fiche = ficheExterieur(s.type);
+  const route = fiche?.mode === 'trace' && fiche.categorie === 'route' ? fiche : null;
+  if (!route) return { ...regrouper(cle, creerTrace(s.type, s.trace, s)), climat: s.climat };
+  // Une route enjambe l'eau : elle s'arrête sur les rives, un pont tient le milieu.
+  const ligne = s.ferme && s.trace.length > 2 ? [...s.trace, s.trace[0]!] : s.trace;
+  const total = ligne.reduce((l, p, i) => (i ? l + Math.hypot(p.x - ligne[i - 1]!.x, p.y - ligne[i - 1]!.y) : 0), 0);
+  const ponts: readonly Pont[] = s.ponts ?? [];
+  const objets: ObjetScene[] = [];
+  if (!ponts.length) objets.push(...creerTrace(s.type, s.trace, s));
+  else {
+    let d = 0;
+    for (const p of [...ponts, { debut: total, fin: total }]) {
+      const terre = portion(ligne, d, p.debut);
+      if (terre.length > 1 && p.debut - d > 0.2) objets.push(...creerTrace(s.type, terre, { graine: s.graine, modele: s.modele }));
+      d = p.fin;
+    }
+    const materiau = s.type === 'route_pavee' || s.type === 'route_gravier' ? 'pierre' : 'bois';
+    ponts.forEach((p, i) => {
+      const passage = portion(ligne, p.debut, p.fin);
+      const [a, b] = [passage[0], passage[passage.length - 1]];
+      if (a && b) objets.push({ couche: 'sol', dessiner: (ctx, env) => dessinerPont(ctx, { a, b }, route.largeur, materiau, { graine: s.graine + i * 13, climat: env.climat, nuit: env.nuit }) });
+    });
+  }
+  return { ...fixer(regrouper(cle, objets, { boite: agrandir(boite(ligne), route.largeur / 2 + 2) })), climat: s.climat };
+}
+
+/** Rien n'y bouge ni n'y luit : inutile de le vérifier. */
+function fixer(c: Contenu): Contenu {
+  for (const g of c.groupes) Object.assign(g, { nuit: false, phases: 1 });
+  return c;
+}
+
 const solsBrillants = new Map<string, boolean>();
 
 /**
@@ -179,7 +245,7 @@ export function solBrillant(sol: string): boolean {
   return brillant;
 }
 
-function contenuMaison(plan: PlanMaison, puissances: readonly number[]): Contenu {
+function contenuMaison(plan: PlanMaison, puissances: readonly number[], climat?: Climat, cleClimat = ''): Contenu {
   const base = clePlan(plan).cle;
   const source = (p: number): ObjetScene => ({ couche: 'meuble', dessiner() {}, lumieres: () => [{ x: 0, y: 0, rayon: 1, couleur: '#fff', intensite: p }] });
   // Seule la puissance compte pour la clarté : les vrais meubles sont peints à part.
@@ -198,14 +264,15 @@ function contenuMaison(plan: PlanMaison, puissances: readonly number[]): Contenu
       { cle: `${base}/plancher`, objets: [de(ouverte, 'plancher')], boite: agrandir(b, 1.55), nuit: plan.pieces.some((p) => solBrillant(p.sol)) },
       { cle: `${base}/mur`, objets: [de(ouverte, 'mur')], boite: agrandir(b, saillies ? 1 : 0.45), clarte: true, nuit: plan.ouvertures.some((o) => o.type === 'fenetre' || porteBrillante(PORTES[o.style ?? ''])) || plan.pieces.some((p) => !!MURS[p.mur]?.filet) },
       // De jour, sous un toit fermé, les murs ne montrent que les petits toits des avancées.
-      ...(saillies ? [{ cle: `${base}/saillies`, objets: [de(fermee, 'mur')], boite: agrandir(b, 1), nuit: false, avecToit: true }] : []),
-      { cle: `${base}/toit`, objets: [de(fermee, 'toit')], boite: agrandir(b, debord + 0.35), nuit: toitBrillant(TOITS[plan.toit]!) },
-      ...(de(fermee, 'toit').brille ? [{ cle: `${base}/reflet`, objets: [de(fermee, 'toit')], boite: agrandir(b, debord + 0.35), nuit: false, reflet: true }] : []),
+      ...(saillies ? [{ cle: `${base}/saillies${cleClimat}`, objets: [de(fermee, 'mur')], boite: agrandir(b, 1), nuit: false, avecToit: true }] : []),
+      { cle: `${base}/toit${cleClimat}`, objets: [de(fermee, 'toit')], boite: agrandir(b, debord + 0.35), nuit: toitBrillant(TOITS[plan.toit]!) },
+      ...(de(fermee, 'toit').brille ? [{ cle: `${base}/reflet${cleClimat}`, objets: [de(fermee, 'toit')], boite: agrandir(b, debord + 0.35), nuit: false, reflet: true }] : []),
     ],
     ombres: [
       { groupe: 'B', role: 'mur', objets: [de(ouverte, 'mur')] },
       { groupe: 'B', role: 'toit', objets: [de(fermee, 'toit')] },
     ],
+    climat,
     lumieres: de(ouverte, 'mur').lumieres!(NUIT_NOIRE),
     lumieresFermees: de(fermee, 'mur').lumieres!(NUIT_NOIRE),
     pastilles: enregistrerPastilles(de(sansSaillie, 'mur'), NUIT_NOIRE).map((p) => ({ poly: p.poly, couleur: p.couleur, force: Number(p.couleur.match(/,([\d.]+)\)$/)?.[1] ?? 1) })),
@@ -257,11 +324,20 @@ function preparer(cle: string, s: Sujet): Contenu {
     case 'meuble':
       return regrouper(cle, creerMeuble(s.type, 0, 0, s.angle, s), { pas: s.type === 'baquet' ? 0.9 : PAS_FLAMME });
     case 'exterieur':
-      return { ...regrouper(cle, creerExterieur(s.type, 0, 0, s.angle, s)), heure: s.heure };
+      return { ...regrouper(cle, creerExterieur(s.type, 0, 0, s.angle, s)), heure: s.heure, climat: s.climat };
     case 'trace':
-      return regrouper(cle, creerTrace(s.type, s.trace, s));
+      return contenuTrace(cle, s);
     case 'maison':
-      return contenuMaison(s.plan, s.puissances);
+      return contenuMaison(s.plan, s.puissances, s.climat, cle.includes('~') ? cle.slice(cle.lastIndexOf('~')) : '');
+    case 'sauvage':
+      return { ...fixer(regrouper(cle, estRocherSauvage(s.type) ? creerRocherSauvage({ id: `g${s.graine}`, type: s.type, modele: s.modele, x: 0, y: 0, angle: s.angle, echelle: s.echelle }, { climat: s.climat }) : creerExterieur(s.type, 0, 0, s.angle, s))), climat: s.climat };
+    case 'lieu': {
+      const eau = s.lieu.type === 'cascade' || s.lieu.type === 'source';
+      const c = regrouper(cle, creerLieu(s.lieu, { climat: s.climat }), eau ? { pas: PERIODE_CASCADE / PHASES } : {});
+      // L'eau qui tombe reboucle en une période ; gelée, elle s'arrête.
+      for (const g of c.groupes) Object.assign(g, { nuit: false, phases: eau && (s.climat?.gel ?? 0) < 0.8 ? PHASES : 1 });
+      return { ...c, climat: s.climat };
+    }
     case 'cheminee': {
       const o: ObjetScene = { couche: 'toit', dessiner: (ctx, env) => dessinerCheminee(ctx, env, { x: 0, y: 0 }, 0, s.graine) };
       return regrouper(cle, [placer(o, 0, 0, s.angle)], { boite: { x0: -0.85, y0: -0.85, x1: 0.85, y1: 0.85 } });
@@ -319,10 +395,10 @@ function peindrePartie(ctx: CanvasRenderingContext2D, p: Partie, objets: readonl
   peindreReflet(ctx, contexte(ctx.canvas.width, ctx.canvas.height), (c, metal) => peindre(c, objets, p.boite, palier, px, py, { ...env, nuit: 1, metal }));
 }
 
-function peindreCase(p: Partie, objets: readonly ObjetScene[], heure: number | undefined, variante: Variante, phase: number, palier: number, colonne: number, ligne: number): ImageFaite {
+function peindreCase(p: Partie, objets: readonly ObjetScene[], heure: number | undefined, variante: Variante, phase: number, palier: number, colonne: number, ligne: number, climat?: Climat): ImageFaite {
   const g = grilleDe(p.boite, palier);
   const cle = cleImage(p, variante, phase, palier, colonne, ligne);
-  const env = envPeinture(palier, variante, phase * p.pas + 0.4, heure);
+  const env = envPeinture(palier, variante, phase * p.pas + 0.4, heure, climat);
   if (g.colonnes * g.lignes === 1) {
     const ctx = contexte(g.l, g.h);
     peindrePartie(ctx, p, objets, palier, 0, 0, env);
@@ -347,6 +423,11 @@ function rayonEssai(s: Sujet): Boite {
     const r = f?.mode === 'pose' ? Math.max(1.7, f.rayon * 1.7 + (f.portee ?? 0)) : 2;
     return agrandir({ x0: 0, y0: 0, x1: 0, y1: 0 }, r * s.echelle);
   }
+  if (s.genre === 'lieu') return agrandir({ x0: 0, y0: 0, x1: 0, y1: 0 }, s.lieu.rayon * 1.6 + 2);
+  if (s.genre === 'sauvage') {
+    const f = ficheExterieur(s.type);
+    return agrandir({ x0: 0, y0: 0, x1: 0, y1: 0 }, (f?.mode === 'pose' ? f.rayon * 1.7 : 3.4) * s.echelle + 0.4);
+  }
   if (s.genre === 'meuble') return agrandir({ x0: 0, y0: 0, x1: 0, y1: 0 }, Math.hypot(s.l ?? 0, s.h ?? 0) / 2 + 1.5);
   return { x0: -2, y0: -2, x1: 2, y1: 2 };
 }
@@ -365,11 +446,11 @@ function espionner(vrai: Env): { env: Env; lu: { nuit: boolean; temps: boolean }
  * Peint un petit essai et rend les pixels. Il note aussi ce que le dessin a consulté : un dessin qui n'a lu ni la nuit
  * ni le temps n'en dépend pas, inutile de le repeindre cinq fois pour s'en assurer.
  */
-function essai(objets: readonly ObjetScene[], b: Boite, palier: number, variante: Variante, temps: number): { data: Uint8ClampedArray; l: number; h: number; litNuit: boolean; litTemps: boolean } {
+function essai(objets: readonly ObjetScene[], b: Boite, palier: number, variante: Variante, temps: number, climat?: Climat): { data: Uint8ClampedArray; l: number; h: number; litNuit: boolean; litTemps: boolean } {
   const l = Math.max(1, Math.ceil((b.x1 - b.x0) * palier));
   const h = Math.max(1, Math.ceil((b.y1 - b.y0) * palier));
   const ctx = contexte(l, h);
-  const { env, lu } = espionner(envPeinture(palier, variante, temps));
+  const { env, lu } = espionner(envPeinture(palier, variante, temps, undefined, climat));
   peindre(ctx, objets, b, palier, 0, 0, env);
   return { data: ctx.getImageData(0, 0, l, h).data, l, h, litNuit: lu.nuit, litTemps: lu.temps };
 }
@@ -383,13 +464,15 @@ const differents = (a: Uint8ClampedArray, b: Uint8ClampedArray): boolean => {
 const habitudes = new Map<string, { nuit: boolean; phases: Record<Variante, number> }>();
 
 function mesurer(s: Sujet, contenu: Contenu, voulu: number): Partie[] {
+  // L'eau d'une fontaine gèle, un arbre perd ses feuilles : ce qui bouge ou luit se vérifie pour chaque climat.
+  const cleClimat = contenu.climat ? JSON.stringify([contenu.climat.poids, contenu.climat.neige, contenu.climat.gel]) : '';
   return contenu.groupes.map((g, rang) => {
     const couche = g.objets[0]!.couche;
     const palier = s.genre === 'trace' ? 12 : 20;
     let b = g.boite;
     if (!b) {
       const zone = rayonEssai(s);
-      const { data, l, h } = essai(g.objets, zone, palier, 'jour', 0.4);
+      const { data, l, h } = essai(g.objets, zone, palier, 'jour', 0.4, contenu.climat);
       let [x0, y0, x1, y1] = [l, h, 0, 0];
       for (let y = 0, i = 3; y < h; y++) {
         for (let x = 0; x < l; x++, i += 4) {
@@ -403,12 +486,12 @@ function mesurer(s: Sujet, contenu: Contenu, voulu: number): Partie[] {
       if (x1 <= x0) [x0, y0, x1, y1] = [0, 0, 1, 1];
       b = { x0: zone.x0 + (x0 - 1.5) / palier, y0: zone.y0 + (y0 - 1.5) / palier, x1: zone.x0 + (x1 + 1.5) / palier, y1: zone.y0 + (y1 + 1.5) / palier };
     }
-    const famille = s.genre === 'meuble' || s.genre === 'exterieur' ? `${s.type}|${s.modele}|${s.genre === 'meuble' ? (s.teinte ?? '') : ''}|${rang}` : s.genre;
+    const famille = s.genre === 'meuble' || s.genre === 'exterieur' ? `${s.type}|${s.modele}|${s.genre === 'meuble' ? (s.teinte ?? '') : ''}|${rang}|${cleClimat}` : s.genre;
     let habitude = g.nuit === undefined || g.phases === undefined ? habitudes.get(famille) : undefined;
     if (!habitude) {
       if (g.phases !== undefined || s.genre === 'maison') habitude = { nuit: !!g.nuit, phases: { jour: g.phases ?? 1, nuit: g.phases ?? 1 } };
       else {
-        const voir = (v: Variante, t: number): ReturnType<typeof essai> => essai(g.objets, b!, Math.min(32, 200 / Math.max(b!.x1 - b!.x0, b!.y1 - b!.y0)), v, t);
+        const voir = (v: Variante, t: number): ReturnType<typeof essai> => essai(g.objets, b!, Math.min(32, 200 / Math.max(b!.x1 - b!.x0, b!.y1 - b!.y0)), v, t, contenu.climat);
         const jour = voir('jour', 0.4);
         const nuit = jour.litNuit ? voir('nuit', 0.4) : jour;
         // Seuls les meubles et les feux du dehors ont des flammes ou de la vapeur.
@@ -428,10 +511,10 @@ function mesurer(s: Sujet, contenu: Contenu, voulu: number): Partie[] {
   });
 }
 
-function silhouettes(cle: string, objets: ObjetScene[], palier: number, images: ImageFaite[], deja: ReadonlySet<string>): { maillage: Maillage | null; tampons: TamponFait[] } {
+function silhouettes(cle: string, objets: ObjetScene[], palier: number, images: ImageFaite[], deja: ReadonlySet<string>, climat?: Climat): { maillage: Maillage | null; tampons: TamponFait[] } {
   let releve: ReturnType<typeof enregistrerOmbre>;
   try {
-    releve = enregistrerOmbre(objets, JOUR);
+    releve = enregistrerOmbre(objets, climat ? { ...JOUR, climat } : JOUR);
   } catch (e) {
     // Mieux vaut un objet sans ombre qu'un objet invisible ; les tests, eux, refusent.
     console.error(`Moteur, ombre incomprise (${cle}) : ${String(e)}`);
@@ -459,25 +542,49 @@ function silhouettes(cle: string, objets: ObjetScene[], palier: number, images: 
   };
 }
 
+// ---------------------------------------------------------------- Sol de la carte
+
+let carte: Carte | null = null;
+
+/** Donne à l'atelier la carte dont il peindra les tuiles. Elle voyage une seule fois. */
+export function poserCarte(c: Carte): void {
+  carte = c;
+}
+
+const ETE: Climat = { saison: 'ete', jourDeSaison: 7, annee: 1, poids: { printemps: 0, ete: 1, automne: 0, hiver: 0 }, neige: 0, gel: 0 };
+
+function peindreTuile(d: Extract<Demande, { type: 'tuile' | 'voile' }>): ImageFaite[] {
+  if (!carte) throw new Error('Tuile demandée avant la carte.');
+  const e = d.niveau;
+  const n = TUILE_SOL + 2;
+  const [x, y] = [(d.i * TUILE_SOL - 1) / e, (d.j * TUILE_SOL - 1) / e];
+  const ctx = contexte(n, n);
+  ctx.setTransform(e, 0, 0, e, 0, 0);
+  if (d.type === 'voile') dessinerBrouillard(ctx, d.decouvert, x, y, n / e, n / e, { echelle: e, graine: carte.graine });
+  else dessinerTerrain(ctx, carte, x, y, n / e, n / e, { echelle: e, climat: d.climat ?? ETE, simplifie: d.famille === 'ancien' });
+  return [{ cle: d.cle, image: enImage(ctx), l: n, h: n, bord: 1 }];
+}
+
 /** Exécute une demande. Seul point d'entrée de l'atelier. */
 export function fabriquer(d: Demande): Livraison {
   const debut = performance.now();
+  if (d.type === 'tuile' || d.type === 'voile') return { cle: d.cle, images: peindreTuile(d), ms: performance.now() - debut };
   const contenu = contenuDe(d.cle.split('§')[0]!, d.sujet);
   const cleSujet = d.cle.split('§')[0]!;
   const images: ImageFaite[] = [];
   if (d.type === 'image') {
-    images.push(peindreCase(d.partie, contenu.groupes[d.partie.rang]!.objets, contenu.heure, d.variante, d.phase, d.palier, d.colonne, d.ligne));
+    images.push(peindreCase(d.partie, contenu.groupes[d.partie.rang]!.objets, contenu.heure, d.variante, d.phase, d.palier, d.colonne, d.ligne, contenu.climat));
     return { cle: d.cle, images, ms: performance.now() - debut };
   }
   const deja = new Set(d.deja);
   const parties = mesurer(d.sujet, contenu, d.palier);
-  const ombres = contenu.ombres.map((o, i): OmbreFaite => ({ groupe: o.groupe, role: o.role, ...silhouettes(`${cleSujet}/${i}`, o.objets, d.palier, images, deja) }));
+  const ombres = contenu.ombres.map((o, i): OmbreFaite => ({ groupe: o.groupe, role: o.role, ...silhouettes(`${cleSujet}/${i}`, o.objets, d.palier, images, deja, contenu.climat) }));
   for (const p of parties) {
     if (d.roles && !d.roles.includes(p.couche)) continue;
     if (p.reflet && !d.variantes.includes('nuit')) continue;
     for (const v of p.nuit ? d.variantes : (['jour'] as const)) {
       const cle = cleImage(p, v, 0, p.palierBase, 0, 0);
-      if (!deja.has(cle)) images.push(peindreCase(p, contenu.groupes[p.rang]!.objets, contenu.heure, v, 0, p.palierBase, 0, 0));
+      if (!deja.has(cle)) images.push(peindreCase(p, contenu.groupes[p.rang]!.objets, contenu.heure, v, 0, p.palierBase, 0, 0, contenu.climat));
     }
   }
   const { lumieres, lumieresFermees, pastilles } = contenu;

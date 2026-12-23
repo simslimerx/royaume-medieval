@@ -6,7 +6,7 @@ import { dallesIrregulieres, herbe, lisiere } from '../../src/rendu/textures';
 import { peindreAplats, peindreSymboles } from '../../src/rendu/terrain/ancien';
 import { Champs, pasDuReseau } from '../../src/rendu/terrain/champs';
 import { bruitDoux } from '../../src/rendu/terrain/bruit';
-import { dessinerBrouillard, dessinerCarriere, dessinerDeblais, dessinerEntreeMine, dessinerPont, dessinerTerrain, dessinerWagonnet } from '../../src/rendu/terrain';
+import { dessinerBrouillard, dessinerCarriere, dessinerDeblais, dessinerEntreeMine, dessinerPont, dessinerRepousse, dessinerTerrain, dessinerWagonnet } from '../../src/rendu/terrain';
 import { type CaseEssai, carteEssai, climatEssai, paysage } from './cartes';
 
 /** Planches de contrôle, regardées à l'œil (scripts/apercu-terrain.mjs). */
@@ -194,6 +194,24 @@ export const PLANCHES: Record<string, () => HTMLCanvasElement | null> = {
     const c = genererCarte(3, 'moyenne');
     const v = (x: number, y: number, titre: string): Vue => ({ carte: c, x, y, e: 24, titre });
     return planche([v(116, 28, 'océan, plage, bois'), v(284, 58, 'côte'), v(196, 200, 'rivière et marais'), v(255, 335, 'coteau et bois'), v(162, 380, 'torrent'), v(268, 368, 'pied de montagne'), v(45, 215, 'calcaire et conifères'), v(405, 330, 'vieille forêt'), v(250, 140, 'terrain humide')], 3, 560, 560);
+  },
+  hiver() {
+    const c = genererCarte(3, 'moyenne');
+    const v = (x: number, y: number, titre: string, climat = CLIMATS.hiver): Vue => ({ carte: c, x, y, e: 24, titre, climat });
+    return planche([v(116, 28, 'océan, plage, bois'), v(284, 85, 'prairie'), v(196, 200, 'rivière et marais'), v(255, 335, 'coteau, prairie, conifères'), v(162, 380, 'torrent'), v(405, 330, 'vieille forêt'), v(45, 215, 'calcaire, conifères, bouleaux'), v(173, 300, 'rivière'), v(173, 300, 'à moitié pris', climatEssai({ automne: 0.35, hiver: 0.65 }, 0.5, 0.5))], 3, 560, 560);
+  },
+  repousse() {
+    const c = plat({ sol: 'plaine' });
+    const zone = masqueEssai(48, (x, y) => ((x - 21) / 9) ** 2 + ((y - 20) / 7) ** 2 < 1);
+    return planche([0, 0.2, 0.4, 0.6, 0.8, 1].map((r) => ({ carte: c, x: 9, y: 10, e: 22, titre: `repousse ${r}`, apres: (ctx: CanvasRenderingContext2D, e: number) => {
+      const cote = 254 / e;
+      for (let j = 0; j * cote < 40; j++) for (let i = 0; i * cote < 40; i++) {
+        ctx.save();
+        ctx.translate(i * cote, j * cote);
+        dessinerRepousse(ctx, zone, r, i * cote, j * cote, cote, cote, { echelle: e, climat: CLIMATS.printemps, graine: 7 });
+        ctx.restore();
+      }
+    } })), 3, 540, 440);
   },
   mesures() {
     const pays = paysage();

@@ -3,6 +3,8 @@ import { peindreAplats, peindreSymboles } from './ancien';
 import { Champs, pasDuReseau } from './champs';
 import { peindreDetails } from './details';
 import { peindreSol } from './sol';
+import { type OptionsRepousse, type ZoneNue, peindreRepousse } from './repousse';
+import type { Masque } from '../../jeu/contrat';
 import { type Toile, grille, poserImage } from './toile';
 
 /** Ce que les plus grands détails (blocs de roche) débordent de leur point d'ancrage, en mètres. */
@@ -41,3 +43,11 @@ export { type OptionsBrouillard, dessinerBrouillard } from './brouillard';
 export { type OptionsCarriere, type Taille, dessinerCarriere, tailleDepuisMasque } from './carriere';
 export { type OptionsMine, dessinerDeblais, dessinerEntreeMine, dessinerRails, dessinerWagonnet } from './mine';
 export { APPUI_PONT, type MateriauPont, type OptionsPont, dessinerPont } from './pont';
+export { type OptionsRepousse, type ZoneNue, zoneDepuisMasque } from './repousse';
+
+/**
+ * Terre nue que l'herbe regagne : `repousse` va de 0 (nue) à 1 (prairie). `zone` : cases mises à nu, ou une forme libre.
+ * À peindre par-dessus `dessinerTerrain`, dans le même repère. Voir repousse.ts.
+ */
+export const dessinerRepousse = (ctx: Toile, zone: ZoneNue | Masque, repousse: number, x: number, y: number, largeur: number, hauteur: number, options: OptionsRepousse): void =>
+  peindreRepousse(dessinerTerrain, ctx, zone, repousse, x, y, largeur, hauteur, options);

@@ -1,4 +1,5 @@
-import { type Demande, type Livraison, fabriquer } from './atelier';
+import type { Carte } from '../../carte/contrat';
+import { type Demande, type Livraison, fabriquer, poserCarte } from './atelier';
 import Ouvrier from './ouvrier?worker&inline';
 
 /**
@@ -23,7 +24,8 @@ const EN_VOL_MAX = 2;
 export class Chantier {
   private readonly ouvriers: { w: Worker; enVol: number; pret: boolean }[] = [];
   private attente = new Map<string, Attente>();
-  private readonly enCours = new Set<string>();
+  /** Demandes parties chez un ouvrier, avec leur priorité. */
+  private readonly enCours = new Map<string, number>();
   private readonly rates = new Map<string, string>();
   private readonly arrivees: Livraison[] = [];
   /** Clés livrées que le moteur n'a pas encore rangées : elles ne sont plus en cours, mais les redemander ferait double emploi. */
@@ -48,6 +50,12 @@ export class Chantier {
   get enAttente(): number {
     return this.attente.size + this.enCours.size;
   }
+  /** Reste-t-il une demande plus pressée que `priorite` ? */
+  attend(priorite: number): boolean {
+    for (const a of this.attente.values()) if (a.priorite < priorite) return true;
+    for (const p of this.enCours.values()) if (p < priorite) return true;
+    return false;
+  }
   get erreurs(): string[] {
     return [...this.rates.values()];
   }
@@ -70,7 +78,17 @@ export class Chantier {
     this.ouvriers.push(o);
   }
 
+  private carte: Carte | null = null;
+
+  /** Donne la carte à chaque ouvrier : ses tuiles se peignent chez eux. */
+  poserCarte(carte: Carte): void {
+    this.carte = carte;
+    for (const { w } of this.ouvriers) w.postMessage({ type: 'carte', carte });
+    if (this.local) poserCarte(carte);
+  }
+
   private passerEnLocal(): void {
+    if (this.carte) poserCarte(this.carte);
     for (const { w } of this.ouvriers.splice(0)) w.terminate();
     this.enCours.clear();
     this.local = fabriquer;
@@ -140,7 +158,7 @@ export class Chantier {
         const s = this.suivante();
         if (!s) return;
         this.attente.delete(s[0]);
-        this.enCours.add(s[0]);
+        this.enCours.set(s[0], s[1].priorite);
         o.enVol++;
         o.w.postMessage(s[1].creer());
       }

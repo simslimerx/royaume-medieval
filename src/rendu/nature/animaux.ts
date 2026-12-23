@@ -2,7 +2,7 @@ import type { Climat, Espece } from '../../carte/contrat';
 import { ANIMAUX } from '../../donnees/nature';
 import { hacher } from '../alea';
 import type { Env, Vec } from '../contrat';
-import { ajouter, tracer } from '../encre';
+import { ajouter, echelleCtx, tracer } from '../encre';
 import { boite, courbe, normaleEn, ovale, tourner } from '../formes';
 import { PALETTE, alpha, assombrir, eclaircir, melanger, varierDe } from '../palette';
 import { ombreSuspendue, ombreVolume, versLumiere } from '../volume';
@@ -30,6 +30,9 @@ interface Piece {
 }
 
 const TOUR = Math.PI * 2;
+/** Cerne brun plutôt que noir, et couleurs rapprochées du sous-bois : les bêtes se fondent dans le décor. */
+const ENCRE = melanger(PALETTE.encre, '#6b5a44', 0.3);
+const sourdine = (c: string, force = 0.22): string => melanger(c, '#7f7a5e', force);
 
 /** Corps fuselé le long d'un axe, d'après des demi-largeurs [x, w] de la croupe au museau. */
 function fuseau(profil: readonly (readonly [number, number])[], plier: (p: Vec) => Vec = (p) => p): Vec[] {
@@ -39,7 +42,7 @@ function fuseau(profil: readonly (readonly [number, number])[], plier: (p: Vec) 
 }
 
 function peindrePieces(ctx: Ctx, env: Env, pieces: readonly Piece[], L: number): void {
-  cerner(ctx, pieces.map((p) => p.f), Math.max(0.012, 0.55 / env.pxParM) / L);
+  cerner(ctx, pieces.map((p) => p.f), Math.max(0.0055, 0.4 / env.pxParM) / L);
   const V = versLumiere(ctx);
   for (const p of pieces) {
     tracer(ctx, p.f);
@@ -90,8 +93,8 @@ const tete = (x: number, pose: PoseAnimal, allonge: number) => {
 
 const v = (pts: readonly (readonly [number, number])[]): Vec[] => pts.map(([x, y]) => ({ x, y }));
 
-/** Épaisseur du cerne, en unités de l'animal : celle des chats et des chiens, jamais moins d'un pixel. */
-const cerne = (env: Env, espece: Espece): number => Math.max(ANIMAUX[espece].longueur < 0.7 ? 0.01 : 0.014, 0.55 / env.pxParM) / ANIMAUX[espece].longueur;
+/** Épaisseur du cerne, en unités de l'animal : fin, pour que l'animal reste discret, mais jamais imperceptible. */
+const cerne = (env: Env, espece: Espece): number => Math.max(ANIMAUX[espece].longueur < 0.7 ? 0.0055 : 0.0085, 0.4 / env.pxParM) / ANIMAUX[espece].longueur;
 
 /** Contour symétrique et lissé, d'après des demi-largeurs [x, w] : la taille se creuse, les hanches ressortent. */
 const symetrique = (profil: readonly (readonly [number, number])[]): Vec[] => {
@@ -119,7 +122,7 @@ function effile(points: readonly Vec[], w0: number, w1: number, n = 5): Vec[] {
 function cerner(ctx: Ctx, formes: readonly (readonly Vec[])[], ep: number): void {
   const V = versLumiere(ctx);
   ctx.lineJoin = ctx.lineCap = 'round';
-  ctx.strokeStyle = PALETTE.encre;
+  ctx.strokeStyle = ENCRE;
   ctx.lineWidth = ep * 2;
   for (const k of [0, 0.4]) {
     ctx.beginPath();
@@ -156,7 +159,8 @@ function pelage(ctx: Ctx, forme: readonly Vec[], teinte: string, graine: number,
     for (const [w, a] of [[0.34, 0.22], [0.2, 0.32], [0.09, 0.4]] as const) trait(ctx, forme, alpha(o.flancs, a), h * w, true);
   }
   o.motif?.();
-  if (meches) {
+  // De loin, les mèches ne feraient que salir la robe.
+  if (meches && echelleCtx(ctx) > 24) {
     ctx.lineWidth = Math.min(0.012, h * 0.05);
     for (const [c, k] of [[alpha(assombrir(teinte, 0.6), 0.42), 0], [alpha(eclaircir(teinte, 0.6), 0.45), 50]] as const) {
       ctx.strokeStyle = c;
@@ -285,7 +289,7 @@ const cervide = (male: boolean): Dessin => (ctx, env, pose, g, robe) => {
   const ep = cerne(env, espece);
   const dos = robe(male ? '#96602f' : '#b57a42');
   const sombre = assombrir(dos, 0.45);
-  const creme = '#f0deb6';
+  const creme = sourdine('#f0deb6', 0.16);
   const roulis = pose.marche * Math.sin(pose.phase * TOUR) * 0.01;
   const c = porter(pose, 0.1, 0.225, 0.12);
   pattes(ctx, pose, { attache: [0.03, 0.05], coude: [0.045, 0.115], pied: [0.11, 0.15] }, { attache: [-0.29, 0.06], coude: [-0.375, 0.132], pied: [-0.325, 0.172] }, 0.085, 0.037, eclaircir(dos, 0.06), '#33241f', 0.7, ep);
@@ -330,7 +334,7 @@ const cervide = (male: boolean): Dessin => (ctx, env, pose, g, robe) => {
   }
   dans(ctx, c.x, c.y, c.angle, () => {
     const o = (s: number): number => 0.22 * Math.max(0, Math.sin(pose.t * 1.3 + s * 1.4)) ** 7;
-    oreilles(ctx, -0.012, 0.034, male ? 0.1 : 0.115, male ? 0.046 : 0.056, 1.95, eclaircir(dos, 0.1), '#e7c3a0', ep, o);
+    oreilles(ctx, -0.012, 0.034, male ? 0.1 : 0.115, male ? 0.046 : 0.056, 1.95, eclaircir(dos, 0.1), sourdine('#e7c3a0', 0.2), ep, o);
     const crane = symetrique([[-0.045, 0.022], [-0.015, 0.045], [0.03, 0.05], [0.075, 0.035], [0.125, 0.024], [0.155, 0.024], [0.172, 0.012]]);
     pelage(ctx, crane, eclaircir(dos, 0.08), g + 7, {
       ep,
@@ -374,7 +378,7 @@ function ramure(ctx: Ctx, cors: number, ep: number): void {
   const V = versLumiere(ctx);
   ctx.beginPath();
   for (const f of tout) ajouter(ctx, f);
-  ctx.fillStyle = '#c9a56d';
+  ctx.fillStyle = sourdine('#c9a56d', 0.18);
   ctx.fill();
   for (const s of [-1, 1]) trait(ctx, merrain.slice(2, 27).map((p) => ({ x: p.x + V.x * 0.004, y: p.y * s + V.y * 0.004 })), alpha('#fbeccb', 0.8), 0.007);
   // Meules, à la base.
@@ -412,7 +416,7 @@ const lapin: Dessin = (ctx, env, pose, g, robe, o) => {
   pelage(ctx, corps, dos, g, { ep, flancs: clair, meches: 44, long: 0.07 });
   for (const k of [-1, 1]) masse(ctx, (-0.17 - 0.05 * s) * e, k * 0.118, 0.15 + 0.03 * s, 0.092 - 0.012 * s, k * 0.16, eclaircir(dos, 0.07), g + 2 + k, pli);
   trait(ctx, [{ x: -0.3 * e, y: 0 }, { x: 0.1, y: 0 }], alpha(pli, 0.3), 0.05);
-  pelage(ctx, pompon, '#fdf8ee', g + 4, { ep, force: 0.35, meches: 0 });
+  pelage(ctx, pompon, sourdine('#fdf8ee', 0.12), g + 4, { ep, force: 0.35, meches: 0 });
   dans(ctx, c.x, c.y, c.angle, () => {
     const crane = symetrique([[-0.09, 0.05], [-0.04, 0.098], [0.04, 0.1], [0.11, 0.066], [0.155, 0.042], [0.175, 0.016]]);
     pelage(ctx, crane, eclaircir(dos, 0.06), g + 7, {
@@ -424,7 +428,7 @@ const lapin: Dessin = (ctx, env, pose, g, robe, o) => {
       },
     });
     // Oreilles couchées vers le dos, qui se redressent et pivotent quand il écoute.
-    oreilles(ctx, -0.045, 0.036, 0.29, 0.09, Math.PI - 0.24 + 0.12 * s, eclaircir(dos, 0.1), '#e2a797', ep, (k) => 0.1 * Math.sin(pose.t * 1.3 + k));
+    oreilles(ctx, -0.045, 0.036, 0.29, 0.09, Math.PI - 0.24 + 0.12 * s, eclaircir(dos, 0.1), sourdine('#e2a797', 0.25), ep, (k) => 0.1 * Math.sin(pose.t * 1.3 + k));
     yeux(ctx, 0.05, 0.074, 0.023);
     pois(ctx, [{ x: 0.17, y: 0 }], 0.018, '#c4736e');
     for (const k of [-1, 1]) for (const d of [0.03, 0.075]) trait(ctx, [{ x: 0.14, y: k * 0.035 }, { x: 0.15 + d, y: k * 0.125 }], alpha('#fbf4e4', 0.75), 0.008);
@@ -435,7 +439,7 @@ const renard: Dessin = (ctx, env, pose, g, robe) => {
   const ep = cerne(env, 'renard');
   const roux = robe('#cf6a2c');
   const sombre = assombrir(roux, 0.45);
-  const creme = '#f8ecd4';
+  const creme = sourdine('#f8ecd4', 0.14);
   const noir = '#3b2a2a';
   const p = pose.phase * TOUR;
   const c = porter(pose, 0.13, 0.11, 0.25);
@@ -463,7 +467,7 @@ const renard: Dessin = (ctx, env, pose, g, robe) => {
   const corps = symetrique([[-0.265, 0.025], [-0.225, 0.07], [-0.16, 0.086], [-0.07, 0.066], [0.02, 0.071], [0.085, 0.08], [0.15, 0.06], [0.19, 0.03]]);
   const cou = effile(c.axe, 0.13, 0.115, 4);
   cerner(ctx, [corps, cou], ep);
-  pelage(ctx, corps, roux, g, { flancs: '#f3c48c', meches: 34 });
+  pelage(ctx, corps, roux, g, { flancs: sourdine('#f3c48c', 0.25), meches: 34 });
   for (const s of [-1, 1]) {
     masse(ctx, -0.165, s * 0.044, 0.065, 0.034, s * 0.22, eclaircir(roux, 0.06), g + 2 + s, sombre);
     masse(ctx, 0.07, s * 0.042, 0.052, 0.028, s * 0.25, eclaircir(roux, 0.06), g + 5 + s, sombre);
@@ -541,13 +545,13 @@ const sanglier: Dessin = (ctx, env, pose, g, robe) => {
       const d = effile([{ x: 0.165, y: s * 0.04 }, { x: 0.18, y: s * 0.073 }, { x: 0.215, y: s * 0.082 }], 0.022, 0.006, 4);
       cerner(ctx, [d], ep * 0.8);
       tracer(ctx, d);
-      ctx.fillStyle = '#f9efd6';
+      ctx.fillStyle = sourdine('#f9efd6', 0.12);
       ctx.fill();
     }
     const boutoir = ovale(0.248, 0, 0.018, 0.037, 1, 0, 0, 16);
     cerner(ctx, [boutoir], ep);
     tracer(ctx, boutoir);
-    ctx.fillStyle = '#b57f72';
+    ctx.fillStyle = sourdine('#b57f72', 0.25);
     ctx.fill();
     pois(ctx, [{ x: 0.252, y: -0.014 }, { x: 0.252, y: 0.014 }], 0.0065, noir);
     yeux(ctx, 0.055, 0.056, 0.0115);
@@ -598,11 +602,11 @@ const oiseau: Dessin = (ctx, env, pose, g, robe) => {
   const queue = 0.06 + 0.07 * v;
   peindrePieces(ctx, env, [
     { f: [{ x: -0.25, y: -0.05 }, { x: -0.6, y: -queue }, { x: -0.57, y: 0 }, { x: -0.6, y: queue }, { x: -0.25, y: 0.05 }], c: robe(t.aile) },
-    { f: [T({ x: 0.4, y: -0.045 }), T({ x: 0.56, y: 0 }), T({ x: 0.4, y: 0.045 })], c: '#e0a23a' },
+    { f: [T({ x: 0.4, y: -0.045 }), T({ x: 0.56, y: 0 }), T({ x: 0.4, y: 0.045 })], c: sourdine('#e0a23a', 0.28) },
     { f: fuseau([[-0.34, 0.05], [-0.18, 0.14], [0.04, 0.175], [0.2, 0.13], [0.28, 0.08]]), c: dos, v: 1 },
     { f: aile(-1), c: eclaircir(robe(t.aile), 0.16) },
     { f: aile(1), c: robe(t.aile) },
-    { f: ovale(0.3, 0, 0.13, 0.115, 1, 0, 0, 16).map(T), c: melanger(dos, t.ventre, 0.75), v: 1 },
+    { f: ovale(0.3, 0, 0.13, 0.115, 1, 0, 0, 16).map(T), c: melanger(dos, sourdine(t.ventre), 0.7), v: 1 },
   ], 0.42);
   for (const s of [-1, 1]) {
     const a = aile(s);
@@ -648,9 +652,9 @@ const canard: Dessin = (ctx, env, pose, g, robe, o) => {
     { f: fuseau([[-0.44, 0.06], [-0.3, 0.2], [-0.04, 0.245], [0.16, 0.18], [0.26, 0.08]]), c: dos, v: 1 },
     { f: aile(-1), c: eclaircir(assombrir(dos, 0.18), 0.12) },
     { f: aile(1), c: assombrir(dos, 0.22) },
-    { f: fuseau([[0.12, 0.09], [0.22, 0.095], [0.3, 0.08]], T), c: male ? '#f3ecdc' : eclaircir(dos, 0.15) },
-    { f: fuseau([[0.42, 0.05], [0.5, 0.062], [0.56, 0.05], [0.58, 0.02]], T), c: '#e2a338' },
-    { f: ovale(0.35, 0, 0.125, 0.105, 1, 0, 0, 16).map(T), c: male ? '#2f7a55' : eclaircir(dos, 0.06), v: 1 },
+    { f: fuseau([[0.12, 0.09], [0.22, 0.095], [0.3, 0.08]], T), c: male ? sourdine('#f3ecdc', 0.2) : eclaircir(dos, 0.15) },
+    { f: fuseau([[0.42, 0.05], [0.5, 0.062], [0.56, 0.05], [0.58, 0.02]], T), c: sourdine('#e2a338', 0.28) },
+    { f: ovale(0.35, 0, 0.125, 0.105, 1, 0, 0, 16).map(T), c: male ? sourdine('#2f7a55', 0.3) : eclaircir(dos, 0.06), v: 1 },
   ], 0.62);
   // Plumes en écailles sur le dos, rémiges sur les ailes, miroir bleu bordé de blanc.
   ctx.beginPath();
@@ -666,10 +670,10 @@ const canard: Dessin = (ctx, env, pose, g, robe, o) => {
   ctx.stroke();
   for (const s of [-1, 1]) {
     for (const k of [0, 1, 2]) trait(ctx, courbe([{ x: 0.06 - k * 0.05, y: s * (0.1 + k * 0.035) }, { x: -0.14, y: s * (0.115 + k * 0.03) }, { x: -0.31 + k * 0.03, y: s * (0.125 + k * 0.014) }], 4), alpha(assombrir(dos, 0.65), 0.55), 0.012);
-    trait(ctx, [{ x: -0.21, y: s * 0.178 }, { x: -0.07, y: s * 0.193 }], '#f7f1e2', 0.06);
-    trait(ctx, [{ x: -0.2, y: s * 0.178 }, { x: -0.08, y: s * 0.192 }], '#4a74b8', 0.038);
+    trait(ctx, [{ x: -0.21, y: s * 0.178 }, { x: -0.07, y: s * 0.193 }], sourdine('#f7f1e2', 0.3), 0.06);
+    trait(ctx, [{ x: -0.2, y: s * 0.178 }, { x: -0.08, y: s * 0.192 }], sourdine('#4a74b8', 0.35), 0.038);
   }
-  if (male) trait(ctx, courbe([T({ x: 0.28, y: 0 }), T({ x: 0.36, y: -0.03 }), T({ x: 0.43, y: -0.02 })], 4), alpha('#9ad6a8', 0.6), 0.03);
+  if (male) trait(ctx, courbe([T({ x: 0.28, y: 0 }), T({ x: 0.36, y: -0.03 }), T({ x: 0.43, y: -0.02 })], 4), alpha(sourdine('#9ad6a8', 0.4), 0.6), 0.03);
   else trait(ctx, [T({ x: 0.27, y: 0 }), T({ x: 0.42, y: 0 })], alpha(assombrir(dos, 0.6), 0.6), 0.035);
   pois(ctx, [T({ x: 0.53, y: -0.022 }), T({ x: 0.53, y: 0.022 })], 0.008, alpha(PALETTE.encre, 0.8));
   for (const p of [-0.075, 0.075]) {
@@ -731,7 +735,7 @@ export const longueurIndividu = (espece: Espece, graine: number): number => ANIM
  */
 export function dessinerAnimal(ctx: Ctx, espece: Espece, pose: PoseAnimal, env: Env, options: OptionsAnimal = {}): void {
   const g = options.graine ?? 1;
-  const robe = (c: string): string => varierDe(c, hacher(g, 32), hacher(g, 33), 0.13);
+  const robe = (c: string): string => sourdine(varierDe(c, hacher(g, 32), hacher(g, 33), 0.13));
   const l = longueurIndividu(espece, g) * (1 + 0.06 * pose.altitude);
   ctx.save();
   ctx.scale(l, l);
@@ -745,7 +749,7 @@ export function ombreAnimal(ctx: Ctx, espece: Espece, pose: PoseAnimal, env: Env
   const l = longueurIndividu(espece, options.graine ?? 1);
   const h = ANIMAUX[espece].hauteur;
   const en = (f: readonly Vec[]): Vec[] => f.map((p) => ({ x: p.x * l, y: p.y * l }));
-  const large = espece === 'lapin' || espece === 'canard' ? 0.22 : espece === 'sanglier' ? 0.18 : 0.12;
+  const large = espece === 'lapin' || espece === 'canard' ? 0.19 : espece === 'sanglier' ? 0.15 : 0.095;
   const corps = en(ovale(-0.08, 0, 0.36, large, 1, 0, 0, 16));
   const tetiere = en(ovale(0.24, 0.12 * Math.sin(pose.regard), 0.26, 0.065, 1, 0, pose.regard * 0.5, 14));
   if (pose.altitude > 0.005) {
@@ -754,6 +758,7 @@ export function ombreAnimal(ctx: Ctx, espece: Espece, pose: PoseAnimal, env: Env
     if (pose.vol > 0.01) ombreSuspendue(ctx, en(ovale(0.05, 0, 0.17, 0.15 + 0.85 * pose.vol, 1, 0, 0, 18)), pose.altitude + h * 0.5, env);
     return;
   }
-  ombreVolume(ctx, corps, h * 0.75, env);
-  ombreSuspendue(ctx, tetiere, h * (0.8 - 0.5 * pose.broute), env);
+  // Ombre courte : elle pose la bête au sol sans la souligner.
+  ombreVolume(ctx, corps, h * 0.38, env);
+  ombreSuspendue(ctx, tetiere, h * (0.45 - 0.25 * pose.broute), env);
 }

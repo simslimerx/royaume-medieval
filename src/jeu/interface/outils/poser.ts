@@ -96,6 +96,9 @@ function traceur(s: Session, m: Extract<Main, { genre: 'trace' }>, depart: Vec):
     if (Math.hypot(p.x - der.x, p.y - der.y) > 0.04) points.push(p);
     const r = creerTraceObjet(base, { type: m.type, modele: m.modele, points });
     const debut = !r.ok && points.length < 12 && Math.hypot(p.x - points[0]!.x, p.y - points[0]!.y) < 0.8;
+    // Une route qui franchit l'eau : le pont se bâtit tout seul, on l'annonce.
+    const trace = r.ok && r.cible?.genre === 'trace' ? r.etat.traces.find((t) => t.id === (r.cible as { traceId: string }).traceId) : null;
+    if (trace?.ponts?.length) s.avis('Un pont sera bâti ici.');
     return { r, discret: debut, marques: [{ style: r.ok || debut ? 'fantome' : 'erreur', points: [...points] }] };
   }, { creation: true, apres(r) {
     if (r) apresPose(s, m);

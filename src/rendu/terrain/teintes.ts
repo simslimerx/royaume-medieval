@@ -58,7 +58,12 @@ export const EAUX_TONS = {
 
 /** Mêmes blancs que la neige des toits et des arbres (exterieur/neige.ts). */
 export const NEIGE: Tons = ['#a3b5d6', '#e1e8f4', '#fffdf7'];
-export const GLACE: Tons = ['#86aec4', '#b4d0dc', '#e2eef0'];
+export const GLACE: Tons = ['#3f7d9c', '#7fb2c6', '#d3e9ee'];
+/**
+ * Ce que chaque matière garde de neige quand il y en a partout : part minimale, là où la couche est la plus mince.
+ * Sous les conifères, il en tombe peu ; en prairie, elle cache presque tout. C'est ce qui laisse les sols reconnaissables.
+ */
+export const RETENUE: readonly number[] = [0.88, 0.62, 0.55, 0.6, 0.5, 0.26, 0.74, 0.44, 0.36, 0.66, 0.7, 0.62, 0.62];
 
 export type Rvb = readonly [number, number, number];
 

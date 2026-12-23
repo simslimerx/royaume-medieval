@@ -13,25 +13,37 @@ interface Fiche {
   effort: 1 | 2 | 3;
   travail: string;
   interieur?: string;
+  /** Précision de prix, sous ce que la solution apporte. */
+  remarque?: string;
   /** Ce que montre l'image, selon l'avancement. */
   notes: readonly [string, string, string];
 }
 const EFFORTS = ['', 'peu', 'moyen', 'beaucoup'] as const;
 
 const FICHES: Record<Solution, Fiche> = {
-  carriere: {
-    titre: 'Carrière',
-    jeu: 'Beaucoup de pierre, et de la place : la montagne recule, le sol plat dégagé devient à toi et tu peux y bâtir.',
-    effort: 2,
-    travail: 'la taille en gradins est déjà dessinée. Il reste à la faire avancer mètre par mètre avec les carriers.',
-    notes: ['La montagne est intacte.', 'Les carriers taillent la roche en gradins, de haut en bas.', 'Le sol est plat et dégagé : une maison tient dessus.'],
-  },
   mine: {
     titre: 'Entrée de mine',
     jeu: 'Des métaux, sans abîmer le paysage. On voit l’entrée, les wagonnets, et les tas de déblais qui grandissent.',
     effort: 1,
     travail: 'l’entrée se pose comme un bâtiment. Le reste se passe hors de la vue.',
+    interieur: 'Touche l’entrée ou l’interrupteur pour montrer l’intérieur.',
     notes: ['La montagne est intacte.', 'L’entrée est étayée ; les wagonnets sortent les déblais.', 'La montagne n’a presque pas changé. Les tas racontent le travail.'],
+  },
+  galeries: {
+    titre: 'Galeries visibles',
+    jeu: 'La mine, vue de l’intérieur : tu suis les filons, tu vois les galeries, les étais et les wagonnets.',
+    effort: 3,
+    travail: 'il faut un second plan de jeu sous la montagne : creuser, étayer, éclairer, circuler.',
+    interieur: 'Touche l’entrée ou l’interrupteur pour montrer l’intérieur.',
+    notes: ['Les galeries partiront de l’entrée.', 'Les galeries avancent et rencontrent les premiers filons.', 'Cinq galeries, cinq filons, et des lanternes tout du long.'],
+  },
+  demeure: {
+    titre: 'Demeure creusée',
+    jeu: 'De vraies pièces à vivre dans la roche, avec tes sols et tes meubles, sans toit à construire. Chaque pièce donne aussi de la pierre.',
+    effort: 3,
+    travail: 'il faut une nouvelle façon de bâtir, dans la roche, à relier aux maisons, à la lumière et aux habitants.',
+    interieur: 'Touche la porte ou l’interrupteur pour montrer l’intérieur.',
+    notes: ['Tout commence par une porte dans la falaise.', 'Les pièces se creusent une à une, puis se meublent.', 'Grande salle, cuisine, chambre et cabinet, sous la montagne.'],
   },
   deux: {
     titre: 'Les deux',
@@ -40,28 +52,20 @@ const FICHES: Record<Solution, Fiche> = {
     travail: 'les deux solutions précédentes, qui ne se gênent pas. On peut commencer par l’une et ajouter l’autre.',
     notes: ['La montagne est intacte.', 'À gauche on taille la pierre, à droite on cherche le métal.', 'La carrière a dégagé du terrain ; la mine continue sous la roche.'],
   },
-  galeries: {
-    titre: 'Galeries visibles',
-    jeu: 'La mine, vue de l’intérieur : tu suis les filons, tu vois les galeries, les étais et les wagonnets.',
-    effort: 3,
-    travail: 'il faut un second plan de jeu sous la montagne : creuser, étayer, éclairer, circuler.',
-    interieur: 'Touche l’entrée ou le bouton pour effacer la roche.',
-    notes: ['Les galeries partiront de l’entrée.', 'Les galeries avancent et rencontrent les premiers filons.', 'Cinq galeries, cinq filons, et des lanternes tout du long.'],
-  },
-  demeure: {
-    titre: 'Demeure creusée',
-    jeu: 'De vraies pièces à vivre dans la roche, avec tes sols et tes meubles, sans toit à construire. Chaque pièce donne aussi de la pierre.',
-    effort: 3,
-    travail: 'il faut une nouvelle façon de bâtir, dans la roche, à relier aux maisons, à la lumière et aux habitants.',
-    interieur: 'Touche la porte ou le bouton pour effacer la roche.',
-    notes: ['Tout commence par une porte dans la falaise.', 'Les pièces se creusent une à une, puis se meublent.', 'Grande salle, cuisine, chambre et cabinet, sous la montagne.'],
+  carriere: {
+    titre: 'Carrière',
+    jeu: 'Beaucoup de pierre, et de la place : la montagne recule, le sol plat dégagé devient à toi et tu peux y bâtir.',
+    remarque: 'Plus coûteuse que la mine.',
+    effort: 2,
+    travail: 'la taille en gradins est déjà dessinée. Il reste à la faire avancer mètre par mètre avec les carriers.',
+    notes: ['La montagne est intacte.', 'Les carriers taillent la roche en gradins, de haut en bas.', 'Le sol est plat : on peut y bâtir, et l’herbe revient peu à peu.'],
   },
 };
 const NOMS_ROCHES: Record<Roche, string> = { granit: 'Granit', calcaire: 'Calcaire', ardoise: 'Ardoise', gres_rouge: 'Grès rouge' };
 
-const etat: Etat = { solution: 'carriere', roche: 'granit', avancement: 0.35, nuit: false, interieur: 0, temps: 0, brouillon: false };
+const etat: Etat = { solution: 'mine', roche: 'granit', avancement: 0.35, nuit: false, interieur: 0, temps: 0, brouillon: false };
 /** L'intérieur est-il demandé ? `etat.interieur` y glisse en douceur. */
-let voir = true;
+let voir = false;
 let lecture = false;
 
 function creer<K extends keyof HTMLElementTagNameMap>(balise: K, proprietes: Partial<HTMLElementTagNameMap[K]> & { classe?: string } = {}, ...enfants: (Node | string)[]): HTMLElementTagNameMap[K] {
@@ -85,7 +89,7 @@ const lire = bouton('', () => {
   if (lecture && etat.avancement >= 0.999) etat.avancement = 0;
   actualiser();
 });
-const boutonVoir = bouton('Voir l’intérieur', () => {
+const boutonVoir = bouton('Montrer l’intérieur', () => {
   voir = !voir;
   actualiser();
 }, 'voir');
@@ -135,7 +139,7 @@ function habiller(): void {
   const texte = f.interieur && !voir ? f.interieur : f.notes[p < 3 ? 0 : p < 88 ? 1 : 2];
   if (note.textContent !== texte) note.textContent = texte;
   canevas.setAttribute('aria-label', `${f.titre}, ${NOMS_ROCHES[etat.roche]}, avancement ${p} %. ${texte}`);
-  ddJeu.textContent = f.jeu;
+  ddJeu.replaceChildren(f.jeu, ...(f.remarque ? [creer('strong', { classe: 'remarque' }, f.remarque)] : []));
   ddTravail.textContent = `${EFFORTS[f.effort][0]!.toUpperCase()}${EFFORTS[f.effort].slice(1)} : ${f.travail}`;
   niveau.replaceChildren(...[1, 2, 3].map((n) => creer('i', { classe: n <= f.effort ? 'plein' : '' })));
 }
@@ -251,7 +255,7 @@ const roche = depart.get('roche') as Roche | null;
 if (roche && ROCHES.includes(roche)) etat.roche = roche;
 if (depart.has('avancement')) etat.avancement = borner01(Number(depart.get('avancement')) / 100 || 0);
 etat.nuit = depart.has('nuit');
-voir = !depart.has('cache');
+voir = depart.has('interieur');
 etat.interieur = vise();
 etat.temps = 2.4;
 dimensionner();

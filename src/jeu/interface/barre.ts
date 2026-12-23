@@ -153,6 +153,7 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
 
   let minute = -1;
   let jour = '';
+  let zoneVue = -1;
   let dit: string | null = '';
   return {
     haut, outils, contexte: barreContexte, annonces, doigt,
@@ -191,6 +192,11 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
             heure.setAttribute('aria-label', `${dit}. Régler l’heure`);
           }
         }
+      }
+      // Le devis suit le doigt, sans refaire les barres.
+      if (s.outil === 'terrain' && s.pinceau.version !== zoneVue) {
+        zoneVue = s.pinceau.version;
+        montrerMain();
       }
       const texte = s.message?.texte ?? null;
       if (texte !== dit) {

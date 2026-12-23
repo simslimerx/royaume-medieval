@@ -7,7 +7,7 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { build, preview } from 'vite';
+import { build, createServer, preview } from 'vite';
 import { chargerPlaywright } from './capture-pages.mjs';
 
 const options = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')));
@@ -37,6 +37,13 @@ const terrainEntier = (lire) => lire(() => {
   return marge > 0.35 && marge < 0.65;
 });
 
+/** Passe l'écran de départ. */
+async function entrer(page, quoi = 'Atelier') {
+  await page.waitForSelector('.accueil[data-lu="oui"]', { timeout: 60000 });
+  await page.locator('.entree').filter({ has: page.locator('b', { hasText: quoi }) }).first().click();
+  if (quoi !== 'Nouveau pays') await page.waitForFunction(() => window.jeu?.moteur, null, { timeout: 60000 });
+}
+
 async function ouvrir(vue, cpu = 1) {
   const contexte = await navigateur.newContext({ viewport: VUES[vue], deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'fr-FR' });
   const page = await contexte.newPage();
@@ -46,7 +53,7 @@ async function ouvrir(vue, cpu = 1) {
   const cdp = await contexte.newCDPSession(page);
   if (cpu > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu });
   await page.goto(adresse);
-  await page.waitForFunction(() => window.jeu?.moteur, null, { timeout: 60000 });
+  await entrer(page);
   const t = telephone(page, cdp);
   await t.net();
   return { contexte, page, t };
@@ -399,7 +406,7 @@ async function partie(vue) {
   const contenu = (e) => JSON.stringify(ranger([e.maisons, e.meubles, e.exterieurs, e.traces]));
   const avant = await t.etat();
   await page.reload();
-  await page.waitForFunction(() => window.jeu?.moteur, null, { timeout: 60000 });
+  await entrer(page);
   await t.net();
   const apres = await t.etat();
   verifier(contenu(apres) === contenu(avant), 'la partie revient après rechargement');
@@ -586,7 +593,7 @@ async function emporter() {
     await page.goto(adresse.replace('jeu.html', 'cadre.html'));
     await page.waitForTimeout(500);
     const cadre = page.frames()[1];
-    await cadre.waitForFunction(() => window.jeu?.moteur, null, { timeout: 60000 });
+    await entrer(cadre);
     return { page, cadre };
   };
   const a = await isoler();
@@ -634,6 +641,242 @@ async function emporter() {
   console.log('Partie copiée puis reprise dans un cadre isolé.');
 }
 
+/** Des endroits où chaque geste doit réussir sur le pays d'essai, cherchés avec les règles du jeu elles-mêmes. */
+/** Les cases que couvre le pinceau de 7 m, posé au milieu des cases touchées. */
+const peindre = (m, etat, points) => m.casesDuPinceau(etat, points.map((p) => ({ x: Math.floor(p.x) + 0.5, y: Math.floor(p.y) + 0.5 })), 3.5);
+async function reperer() {
+  const v = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  const [m, c] = [await v.ssrLoadModule('/src/modele/index.ts'), await v.ssrLoadModule('/src/carte/index.ts')];
+  m.brancherCarte(c.generateur, c.climatPour);
+  let trouve = null;
+  for (let graine = 1; graine <= 60 && !trouve; graine++) trouve = essayerPays(m, graine);
+  await v.close();
+  verifier(trouve, 'un pays d’essai où tout peut se faire');
+  return trouve;
+}
+function essayerPays(m, graine) {
+  const etat = m.nouvellePartieCarte({ taille: 'petite', graine });
+  const b = m.boiteTerrain(etat);
+  // Une bande à ajouter le long d'un côté : la première où une pièce tient.
+  let bande = null;
+  for (const [ax, ay, bx, by, dx, dy] of [[4, 3, 36, 3, 0, -6], [4, 37, 36, 37, 0, 6], [3, 4, 3, 36, -6, 0], [37, 4, 37, 36, 6, 0]]) {
+    const depart = { x: b.x0 + ax, y: b.y0 + ay };
+    const traits = [0, 1, 2].map((k) => [{ x: depart.x + (dx * (k + 1)) / 2, y: depart.y + (dy * (k + 1)) / 2 }, { x: b.x0 + bx + (dx * (k + 1)) / 2, y: b.y0 + by + (dy * (k + 1)) / 2 }]);
+    const r = m.agrandirTerrain(etat, traits.flatMap((t) => peindre(m, etat, t)));
+    if (!r.ok) continue;
+    for (let y = b.y0 - 8; y < b.y1 + 4 && !bande; y++) for (let x = b.x0 - 8; x < b.x1 + 4 && !bande; x++) {
+      const [p, q] = [{ x, y }, { x: x + 5, y: y + 4 }];
+      const neuve = [p, q].every((z) => z.x < b.x0 || z.x > b.x1 || z.y < b.y0 || z.y > b.y1);
+      if (neuve && m.creerPiece(r.etat, p, q).ok) bande = { traits, piece: [p, q], apres: r.etat };
+    }
+    if (bande) break;
+  }
+  let route = null;
+  for (let y = b.y0 + 4; y < b.y1 - 4 && !route; y += 2) if (m.creerTraceObjet(etat, { type: 'route_terre', points: [{ x: b.x0 + 8, y }, { x: b.x0 + 28, y: y + 2 }] }).ok) route = [{ x: b.x0 + 8, y }, { x: b.x0 + 28, y: y + 2 }];
+  if (!bande) return null;
+  const { apres, ...lieux } = bande;
+  // Le terrain de départ est dégagé : on va chercher deux buissons voisins en peignant jusqu'à eux.
+  const tous = [];
+  const large = { x0: b.x0 - 30, y0: b.y0 - 30, x1: b.x1 + 30, y1: b.y1 + 30 };
+  for (const { bx, by } of m.blocsVisibles(apres, large)) for (const s of m.sauvagesDuBloc(apres, bx, by)) if (m.estBuisson(s)) tous.push({ id: s.id, x: s.x, y: s.y });
+  const borne = (v, a, c) => Math.max(a, Math.min(c, v));
+  let bosquet = null;
+  for (const s of tous) for (const t of tous) {
+    const d = Math.hypot(s.x - t.x, s.y - t.y);
+    if (bosquet || d < 3 || d > 14) continue;
+    const chemin = [[{ x: borne(s.x, b.x0 + 2, b.x1 - 2), y: borne(s.y, b.y0 + 2, b.y1 - 2) }, s], [s, t]].map((l) => l.map(({ x, y }) => ({ x, y })));
+    const r = m.agrandirTerrain(apres, chemin.flatMap((l) => peindre(m, apres, l)));
+    if (r.ok && [s, t].every((x) => m.estAMoi(r.etat, x.x, x.y) && m.natureSous(r.etat, x, { tolerance: 1 })[0]?.sauvageId === x.id)) bosquet = { chemin, buissons: [s, t] };
+  }
+  const coin = { x: b.x0 + 1, y: b.y1 - 1 };
+  const rendu = m.rendreTerrain(etat, peindre(m, etat, [coin]));
+  if (!bosquet || !route || !rendu.ok || !m.lieuxDecouverts(etat).length) return null;
+  return { graine, boite: b, ...bosquet, ...lieux, route, coin };
+}
+
+/** Une vraie partie sur la carte : créer, agrandir, débroussailler, bâtir, tracer une route, rendre du terrain, recharger. */
+async function pays(vue) {
+  const ou = await reperer();
+  const ordi = vue === 'ordinateur';
+  const contexte = await navigateur.newContext(ordi ? { viewport: { width: 1366, height: 768 }, locale: 'fr-FR' } : { viewport: VUES[vue], deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'fr-FR' });
+  const page = await contexte.newPage();
+  derniere = page;
+  page.on('console', (m) => m.type() === 'error' && erreurs.push(`pays ${vue} : ${m.text()}`));
+  page.on('pageerror', (e) => erreurs.push(`pays ${vue} : ${e.stack}`));
+  const cdp = await contexte.newCDPSession(page);
+  const lire = (f, a) => page.evaluate(f, a);
+  const attendre = (ms) => page.waitForTimeout(ms);
+  let n = 0;
+  const photo = async (nom) => {
+    if (await lire(() => !!window.jeu?.moteur)) await page.waitForFunction(() => window.jeu.moteur.pret(), null, { timeout: 9000 }).catch(() => remarques.add(`Le moteur ne se dit jamais prêt (pays ${vue}, ${nom})`));
+    await attendre(700);
+    if (await lire(() => !!window.jeu?.moteur)) erreurs.push(...(await controlerPlace({ lire }, `pays ${vue}, ${nom}`)));
+    await page.screenshot({ path: join(sortie, `carte-${vue}-${String(++n).padStart(2, '0')}-${nom}.png`) });
+  };
+  const bouton = async (texte, dans) => {
+    const b = page.locator(`${dans} button:visible`).filter({ hasText: new RegExp(`^\\s*${texte}(\\s*Niveau \\d)?\\s*$`) }).first();
+    await b.scrollIntoViewIfNeeded();
+    await attendre(120);
+    await (ordi ? b.click() : b.tap());
+    await attendre(300);
+  };
+  const m = (p) => lire((q) => window.jeu.session.camera.versEcran(q), p);
+  const glisser = async (de, a) => {
+    const [p, q] = [await m(de), await m(a)];
+    const pas = 14;
+    const en = (k) => ({ x: p.x + ((q.x - p.x) * k) / pas, y: p.y + ((q.y - p.y) * k) / pas });
+    if (ordi) {
+      await page.mouse.move(p.x, p.y);
+      await page.mouse.down();
+      for (let k = 1; k <= pas; k++) await page.mouse.move(en(k).x, en(k).y);
+      await page.mouse.up();
+    } else {
+      const envoyer = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((x) => ({ ...x, id: 0 })) });
+      await envoyer('touchStart', [p]);
+      for (let k = 1; k <= pas; k++) { await envoyer('touchMove', [en(k)]); await attendre(12); }
+      await envoyer('touchEnd', []);
+    }
+    await attendre(300);
+  };
+  const toucher = async (p) => { const e = await m(p); await (ordi ? page.mouse.click(e.x, e.y) : page.touchscreen.tap(e.x, e.y)); await attendre(450); };
+  const etat = () => lire(() => window.jeu.session.partie.etat);
+  const surface = async () => (await etat()).carte.possede.lignes.reduce((t, l) => { for (let i = 0; i < l.length; i += 2) t += l[i + 1] - l[i]; return t; }, 0);
+  const cadrer = async (b, marge = 3) => { await lire(([c, k]) => window.jeu.session.camera.recadrer(c, { marge: k, anime: false }), [b, marge]); await attendre(150); };
+
+  await page.goto(`${adresse}#graine=${ou.graine}`);
+  await page.waitForSelector('.accueil[data-lu="oui"]');
+  await photo('accueil');
+  await entrer(page, 'Nouveau pays');
+  await attendre(300);
+  await photo('tailles');
+  await page.locator('.entree').filter({ hasText: 'Petit pays' }).click();
+  await page.waitForFunction(() => window.jeu?.moteur, null, { timeout: 60000 });
+  await photo('arrivee');
+  verifier((await surface()) === 1600, 'un terrain de 40 × 40 m');
+  verifier(await terrainChezSoi(lire), 'le terrain de départ est visible en entier');
+
+  // Agrandir : peindre, gommer, annuler un trait, valider, annuler, refaire.
+  await bouton('Terrain', '.outils');
+  if ((await lire(() => window.jeu.session.pinceau.largeur)) !== 7) await bouton('Pinceau 3\\sm', '.contexte');
+  const b7 = await lire(() => window.jeu.session.pinceau.largeur);
+  verifier(b7 === 7, 'pinceau de 7 m');
+  await cadrer({ x0: ou.boite.x0 - 10, y0: ou.boite.y0 - 10, x1: ou.boite.x1 + 10, y1: ou.boite.y1 + 10 }, 0);
+  for (const [de, a] of ou.traits) await glisser(de, a);
+  verifier((await lire(() => window.jeu.session.pinceau.apercu.acceptees.length)) > 100, 'une bande peinte');
+  verifier(/pièces?, gratuit pour l’instant/.test(await page.locator('.consigne').innerText()), 'le prix se lit, et se dit gratuit');
+  await photo('peindre');
+  const peintes = await lire(() => window.jeu.session.pinceau.apercu.acceptees.length);
+  await bouton('Annuler', '.haut');
+  verifier((await lire(() => window.jeu.session.pinceau.apercu.acceptees.length)) < peintes, 'Annuler reprend le dernier trait');
+  await glisser(...ou.traits.at(-1));
+  await bouton('Valider', '.contexte');
+  const grande = await surface();
+  verifier(grande > 1700, 'le terrain a grandi');
+  await bouton('Annuler', '.haut');
+  verifier((await surface()) === 1600, 'agrandissement annulé d’un seul pas');
+  await bouton('Refaire', '.haut');
+  verifier((await surface()) === grande, 'agrandissement refait');
+
+  for (const [de, a] of ou.chemin) {
+    await cadrer({ x0: Math.min(de.x, a.x) - 6, y0: Math.min(de.y, a.y) - 6, x1: Math.max(de.x, a.x) + 6, y1: Math.max(de.y, a.y) + 6 }, 0);
+    await glisser(de, a);
+  }
+  await bouton('Valider', '.contexte');
+  verifier((await surface()) > grande, 'un deuxième agrandissement');
+
+  // Débroussailler : un buisson d'un toucher, l'autre au pinceau.
+  await bouton('Regarder', '.outils');
+  const [premier, ...autres] = ou.buissons;
+  await cadrer({ x0: premier.x - 5, y0: premier.y - 5, x1: premier.x + 5, y1: premier.y + 5 });
+  await toucher(premier);
+  verifier((await lire(() => window.jeu.session.nature?.sauvageId)) === premier.id, 'le buisson touché est choisi');
+  await photo('buisson');
+  await bouton('Couper', '.contexte');
+  verifier((await etat()).carte.sauvages.some((x) => x.id === premier.id), 'le buisson est coupé');
+  if (autres.length) {
+    await bouton('Terrain', '.outils');
+    await bouton('Buissons', '.contexte');
+    const [a] = autres;
+    await cadrer({ x0: a.x - 9, y0: a.y - 9, x1: a.x + 9, y1: a.y + 9 });
+    await glisser({ x: a.x - 3, y: a.y }, { x: a.x + 3, y: a.y });
+    await photo('serpe');
+    await bouton('Valider', '.contexte');
+    verifier((await etat()).carte.sauvages.some((x) => x.id === a.id), 'un buisson coupé au pinceau');
+  }
+
+  // Une pièce sur le terrain gagné, puis une route.
+  await bouton('Bâtir', '.outils');
+  const [p, q] = ou.piece;
+  await cadrer({ x0: p.x - 4, y0: p.y - 4, x1: q.x + 4, y1: q.y + 4 });
+  await glisser({ x: p.x + 0.02, y: p.y + 0.02 }, { x: q.x, y: q.y });
+  verifier((await etat()).maisons.length === 1, 'une pièce sur le terrain agrandi');
+  await photo('piece');
+  await bouton('Jardin', '.outils');
+  await bouton('Routes', '.tiroir');
+  await bouton('Route de terre', '.tiroir').catch(() => page.locator('.tiroir .carte').first().click());
+  await cadrer({ x0: ou.route[0].x - 3, y0: ou.route[0].y - 6, x1: ou.route[1].x + 3, y1: ou.route[1].y + 6 });
+  await glisser(...ou.route);
+  verifier((await etat()).traces.length === 1, 'une route');
+  await bouton('Terminer', '.contexte');
+  await photo('route');
+
+  // Rendre un coin, d'un toucher.
+  await bouton('Terrain', '.outils');
+  await bouton('Rendre', '.contexte');
+  await cadrer({ x0: ou.coin.x - 6, y0: ou.coin.y - 6, x1: ou.coin.x + 6, y1: ou.coin.y + 6 });
+  const avant = await surface();
+  await toucher(ou.coin);
+  await photo('rendre');
+  await bouton('Valider', '.contexte');
+  verifier((await surface()) < avant, 'du terrain rendu');
+
+  // Se repérer.
+  await bouton('Regarder', '.outils');
+  await bouton('Carte', '.reperes');
+  await attendre(400);
+  await photo('mini-carte');
+  const r = await page.locator('.pays').boundingBox();
+  const cx = await lire(() => window.jeu.session.camera.vue.cx);
+  await (ordi ? page.mouse.click(r.x + r.width * 0.3, r.y + r.height * 0.3) : page.touchscreen.tap(r.x + r.width * 0.3, r.y + r.height * 0.3));
+  await attendre(1500);
+  verifier(Math.abs((await lire(() => window.jeu.session.camera.vue.cx)) - cx) > 10, 'la mini-carte emmène ailleurs');
+  if (await lire(() => window.jeu.session.miniCarte)) await page.locator('.mini-carte .fermer').click();
+  await photo('ailleurs');
+  await bouton('Maison', '.reperes');
+  await attendre(1500);
+  verifier(await terrainChezSoi(lire), 'Maison ramène chez soi');
+  await bouton('Menu', '.outils');
+  await photo('menu');
+  await bouton('Lieux trouvés', '.tiroir');
+  verifier((await page.locator('.ligne-lieu').count()) > 0, 'les lieux découverts se lisent');
+  await photo('decouvertes');
+  await lire(() => window.jeu.session.ouvrir(null));
+  await lire(() => window.jeu.session.camera.zoomer({ x: 200, y: 300 }, 0.01));
+  await photo('de-loin');
+
+  const memoire = async () => { const e = await etat(); return JSON.stringify([e.carte.possede.lignes, e.carte.sauvages, e.maisons[0].pieces.length, e.traces.length]); };
+  const quand = await memoire();
+  await page.reload();
+  await page.waitForSelector('.accueil[data-lu="oui"]');
+  await photo('reprendre');
+  await entrer(page, 'Continuer mon pays');
+  verifier((await memoire()) === quand, 'tout revient après rechargement');
+  await bouton('Menu', '.outils');
+  await bouton('Changer de partie', '.tiroir');
+  await entrer(page, 'Atelier');
+  verifier(!(await etat()).carte && !(await page.locator('.reperes').count()), 'l’Atelier, à part');
+  await photo('atelier');
+  await contexte.close();
+  console.log(`Partie sur la carte jouée et retrouvée (${vue}).`);
+}
+const terrainChezSoi = (lire) => lire(() => {
+  const { camera: c, partie } = window.jeu.session;
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  partie.etat.carte.possede.lignes.forEach((l, y) => { if (l.length) [x0, y0, x1, y1] = [Math.min(x0, l[0]), Math.min(y0, y), Math.max(x1, l.at(-1)), y + 1]; });
+  const [z, a, b] = [c.zone, c.versEcran({ x: x0, y: y0 }), c.versEcran({ x: x1, y: y1 })];
+  return a.x > z.x0 && a.y > z.y0 && b.x < z.x1 && b.y < z.y1 && Math.max((b.x - a.x) / (z.x1 - z.x0), (b.y - a.y) / (z.y1 - z.y0)) > 0.7;
+});
+
 /** Un objet de chaque nouvelle famille : posé, annulé, refait, retrouvé après rechargement. */
 async function familles(vue) {
   const ordi = vue === 'ordinateur';
@@ -643,6 +886,7 @@ async function familles(vue) {
   page.on('console', (m) => m.type() === 'error' && erreurs.push(`familles ${vue} : ${m.text()}`));
   page.on('pageerror', (e) => erreurs.push(`familles ${vue} : ${e.stack}`));
   await page.goto(adresse);
+  await entrer(page);
   const prete = async () => {
     await page.waitForFunction(() => window.jeu?.moteur, null, { timeout: 60000 });
     await page.waitForFunction(() => window.jeu.moteur.pret(), null, { timeout: 9000 }).catch(() => {});
@@ -706,6 +950,7 @@ async function familles(vue) {
   const avant = await contenu();
   await page.waitForTimeout(2300);
   await page.reload();
+  await entrer(page);
   await prete();
   verifier((await contenu()) === avant, `tout revient après rechargement (${vue})`);
   const dessins = await lire(() => window.jeu.moteur.diagnostic().erreurs);
@@ -772,7 +1017,7 @@ async function ordinateur(largeur, hauteur, complet) {
   page.on('console', (m) => m.type() === 'error' && erreurs.push(`${nomVue} : ${m.text()}`));
   page.on('pageerror', (e) => erreurs.push(`${nomVue} : ${e.stack}`));
   await page.goto(adresse);
-  await page.waitForFunction(() => window.jeu?.moteur, null, { timeout: 60000 });
+  await entrer(page);
   const lire = (f, arg) => page.evaluate(f, arg);
   const etat = () => lire(() => window.jeu.session.partie.etat);
   const m = (x, y) => lire(([a, b]) => window.jeu.session.camera.versEcran({ x: a, y: b }), [x, y]);
@@ -912,7 +1157,7 @@ async function ordinateur(largeur, hauteur, complet) {
   const mixte = await navigateur.newContext({ viewport: { width: largeur, height: hauteur }, hasTouch: true, locale: 'fr-FR' });
   const pm = await mixte.newPage();
   await pm.goto(adresse);
-  await pm.waitForFunction(() => window.jeu?.moteur, null, { timeout: 60000 });
+  await entrer(pm);
   const mode = () => pm.evaluate(() => document.documentElement.className.match(/mode-\w+/)[0]);
   await pm.touchscreen.tap(300, 600);
   verifier((await mode()) === 'mode-doigt', 'un toucher passe en mode doigt');
@@ -971,7 +1216,7 @@ async function mesurer() {
 
 let echec = null;
 try {
-  for (const vue of ['ordinateur', 'tailles', 'accoler', 'emporter', 'familles'].includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
+  for (const vue of ['ordinateur', 'tailles', 'accoler', 'emporter', 'familles', 'carte'].includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
     if (!('mesure' in options)) {
       await partie(vue);
       await menus(vue);
@@ -989,9 +1234,10 @@ try {
   }
   if (options.vue === 'tailles') await petitsEcrans();
   if (options.vue === 'accoler') await accoler();
+  if (!options.vue || options.vue === 'carte') for (const v of ['portrait', 'paysage', 'ordinateur']) await pays(v);
   if (options.vue === 'emporter') await emporter();
   if (!options.vue || options.vue === 'familles') for (const v of ['portrait', 'paysage', 'ordinateur']) await familles(v);
-  if (!['ordinateur', 'tailles', 'accoler', 'emporter', 'familles'].includes(options.vue)) await mesurer();
+  if (!['ordinateur', 'tailles', 'accoler', 'emporter', 'familles', 'carte'].includes(options.vue)) await mesurer();
 } catch (e) {
   echec = e;
   await derniere?.screenshot({ path: join(sortie, 'echec.png') }).catch(() => {});

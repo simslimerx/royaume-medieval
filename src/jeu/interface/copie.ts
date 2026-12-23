@@ -1,3 +1,6 @@
+import type { EtatJeu } from '../contrat';
+import type { PlanPersonnel } from '../../modele';
+import { desserrer, serrer } from './compression';
 import { fermerAvec } from './dialogue';
 import { bouton, h } from './dom';
 import { type Partie, lireCopie } from './magasin';
@@ -21,12 +24,13 @@ async function copier(champ: HTMLTextAreaElement): Promise<boolean> {
   }
 }
 
-function fenetre(racine: HTMLElement, titre: string, texte: string, champ: HTMLTextAreaElement, boutons: (fermer: () => void, dire: (t: string) => void) => HTMLElement[]): void {
+function fenetre(racine: HTMLElement, titre: string, texte: string, champ: HTMLTextAreaElement, boutons: (fermer: () => void, dire: (t: string) => void) => HTMLElement[], ferme: () => void = () => {}): void {
   const mot = h('p', 'mot');
   mot.setAttribute('role', 'status');
   const fermer = (): void => {
     voile.remove();
     fermerAvec(null);
+    ferme();
   };
   const boite = h('div', 'dialogue', h('h2', '', titre), h('p', '', texte), champ, mot, h('div', 'choix', ...boutons(fermer, (t) => { mot.textContent = t; })));
   boite.setAttribute('role', 'dialog');
@@ -40,9 +44,9 @@ function fenetre(racine: HTMLElement, titre: string, texte: string, champ: HTMLT
   fermerAvec(fermer);
 }
 
-export function copierPartie(racine: HTMLElement, partie: Partie): void {
+export async function copierPartie(racine: HTMLElement, partie: Partie): Promise<void> {
   const champ = h('textarea');
-  champ.value = partie.instantane();
+  champ.value = await serrer(partie.instantane());
   champ.readOnly = true;
   fenetre(racine, 'Copier ma partie', 'Ce texte contient ton terrain et tes plans. Copie-le et garde-le, dans une note ou un message à toi-même.', champ, (fermer, dire) => [
     bouton('', fermer, 'Fermer'),
@@ -51,25 +55,30 @@ export function copierPartie(racine: HTMLElement, partie: Partie): void {
   champ.select();
 }
 
-export function reprendrePartie(racine: HTMLElement, partie: Partie, fait: () => void): void {
+export interface Copie {
+  etat: EtatJeu;
+  plans: readonly PlanPersonnel[] | null;
+}
+/** `recevoir` met la partie lue en place, une fois la fenêtre fermée. `suite` : ce que deviendra la partie d'avant. */
+export function reprendrePartie(racine: HTMLElement, suite: string, recevoir: (lu: Copie) => void, renoncer: () => void = () => {}): void {
   const champ = h('textarea');
   champ.placeholder = 'Colle ici le texte copié';
-  fenetre(racine, 'Reprendre une partie', 'Colle le texte d’une partie copiée. Elle remplacera ce terrain ; Annuler le fera revenir.', champ, (fermer, dire) => [
+  fenetre(racine, 'Reprendre une partie', 'Colle le texte d’une partie copiée. ' + suite, champ, (fermer, dire) => [
     bouton('', fermer, 'Fermer'),
-    bouton('principal', () => {
+    bouton('principal', () => void (async () => {
       if (!champ.value.trim()) return dire('Colle d’abord le texte de ta partie.');
-      const lu = lireCopie(champ.value);
+      const clair = await desserrer(champ.value);
+      const lu = clair && lireCopie(clair);
       if (!lu) return dire('Ce texte n’est pas une partie entière. Vérifie que tout a été copié.');
-      partie.reprendreCopie(lu);
+      recevoir(lu);
       fermer();
-      fait();
-    }, 'Reprendre'),
-  ]);
+    })(), 'Reprendre'),
+  ], renoncer);
   champ.focus();
 }
 
 /** Le menu n'a qu'un bouton pour les deux. */
-export function copierOuReprendre(racine: HTMLElement, partie: Partie, fait: () => void): void {
+export function copierOuReprendre(racine: HTMLElement, partie: Partie, suite: string, recevoir: (lu: Copie) => void): void {
   const fermer = (): void => {
     voile.remove();
     fermerAvec(null);
@@ -79,7 +88,7 @@ export function copierOuReprendre(racine: HTMLElement, partie: Partie, fait: () 
     f();
   };
   const boite = h('div', 'dialogue', h('h2', '', 'Emporter ma partie'), h('p', '', 'Pour la garder ailleurs, ou la continuer sur un autre appareil.'),
-    h('div', 'choix colonne', bouton('principal', vers(() => copierPartie(racine, partie)), 'Copier ma partie'), bouton('', vers(() => reprendrePartie(racine, partie, fait)), 'Reprendre une partie copiée'), bouton('', fermer, 'Fermer')));
+    h('div', 'choix colonne', bouton('principal', vers(() => void copierPartie(racine, partie)), 'Copier ma partie'), bouton('', vers(() => reprendrePartie(racine, suite, recevoir)), 'Reprendre une partie copiée'), bouton('', fermer, 'Fermer')));
   boite.setAttribute('role', 'dialog');
   boite.setAttribute('aria-label', 'Emporter ma partie');
   const voile = h('div', 'voile', boite);

@@ -43,7 +43,7 @@ export class DetecteurMode {
 export const modeProbable = (selon: (requete: string) => boolean): ModeDeJeu => (selon('(hover: hover) and (pointer: fine)') && !selon('(pointer: coarse)') ? 'clavier' : 'doigt');
 
 /** Suit les événements de la page et pose `mode-doigt` ou `mode-clavier` sur <html>. */
-export function suivreMode(change: (m: ModeDeJeu) => void): DetecteurMode {
+export function suivreMode(change: (m: ModeDeJeu) => void, signal?: AbortSignal): DetecteurMode {
   const habiller = (m: ModeDeJeu): void => {
     document.documentElement.classList.toggle('mode-doigt', m === 'doigt');
     document.documentElement.classList.toggle('mode-clavier', m === 'clavier');
@@ -53,9 +53,9 @@ export function suivreMode(change: (m: ModeDeJeu) => void): DetecteurMode {
     change(m);
   });
   habiller(d.mode);
-  addEventListener('pointerdown', (e) => d.pose(e.pointerType), { capture: true, passive: true });
-  addEventListener('pointermove', (e) => d.bouge(e.pointerType, e.clientX, e.clientY), { capture: true, passive: true });
-  addEventListener('keydown', (e) => d.touche(e.code, estChampTexte(e.target)), { capture: true });
+  addEventListener('pointerdown', (e) => d.pose(e.pointerType), { capture: true, passive: true, ...(signal && { signal }) });
+  addEventListener('pointermove', (e) => d.bouge(e.pointerType, e.clientX, e.clientY), { capture: true, passive: true, ...(signal && { signal }) });
+  addEventListener('keydown', (e) => d.touche(e.code, estChampTexte(e.target)), { capture: true, ...(signal && { signal }) });
   return d;
 }
 

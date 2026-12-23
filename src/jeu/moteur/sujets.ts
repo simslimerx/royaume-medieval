@@ -1,7 +1,9 @@
+import type { Climat, Lieu, Sauvage } from '../../carte/contrat';
 import type { PlanMaison } from '../../modele/plan';
 import type { Couche, Vec } from '../../rendu/contrat';
 import { type Boite, boite, tourner } from '../../rendu/formes';
-import type { ExterieurPose, Terrain, TracePose } from '../contrat';
+import type { ExterieurPose, Pont, Terrain, TracePose } from '../contrat';
+import type { Cran } from './climat';
 import type { PlaceMeuble } from './placement';
 
 /**
@@ -12,9 +14,11 @@ import type { PlaceMeuble } from './placement';
 export type Sujet =
   | { genre: 'sol'; largeur: number; hauteur: number; graine: number }
   | { genre: 'meuble'; type: string; modele: number; graine: number; angle: number; l?: number; h?: number; teinte?: string }
-  | { genre: 'exterieur'; type: string; modele: number; graine: number; angle: number; echelle: number; heure?: number }
-  | { genre: 'trace'; type: string; modele: number; graine: number; ferme: boolean; trace: Vec[] }
-  | { genre: 'maison'; plan: PlanMaison; puissances: number[] }
+  | { genre: 'exterieur'; type: string; modele: number; graine: number; angle: number; echelle: number; heure?: number; climat?: Climat }
+  | { genre: 'trace'; type: string; modele: number; graine: number; ferme: boolean; trace: Vec[]; ponts?: readonly Pont[]; climat?: Climat }
+  | { genre: 'maison'; plan: PlanMaison; puissances: number[]; climat?: Climat }
+  | { genre: 'sauvage'; type: string; modele: number; graine: number; angle: number; echelle: number; climat?: Climat }
+  | { genre: 'lieu'; lieu: Lieu; angle: number; climat?: Climat }
   | { genre: 'cheminee'; angle: number; graine: number }
   | { genre: 'fumee'; angle: number; graine: number };
 
@@ -30,6 +34,10 @@ export interface Pose {
   sujet: Sujet;
   /** Change tout seul avec l'heure : ce n'est pas un geste du joueur. */
   suitHeure?: boolean;
+  /** La même pose sans climat, si celui-ci change son dessin. */
+  nue?: Pose;
+  /** Agrandissement de l'image (1 par défaut) : arbres et rochers sauvages partagent quelques dessins. */
+  taille?: number;
   x: number;
   y: number;
   angle: number;
@@ -71,8 +79,9 @@ export function poseTrace(t: TracePose): Pose {
   if (!p) {
     const o = t.trace[0] ?? { x: 0, y: 0 };
     const trace = t.trace.map((q) => ({ x: m3(q.x - o.x), y: m3(q.y - o.y) }));
-    const cle = `t|${t.type}|${t.modele}|${t.graine}|${t.ferme ? 1 : 0}|${trace.map((q) => `${q.x},${q.y}`).join(' ')}`;
-    p = { id: `t:${t.id}`, cle, cleSansAngle: cle, sujet: { genre: 'trace', type: t.type, modele: t.modele, graine: t.graine, ferme: t.ferme, trace }, x: o.x, y: o.y, angle: 0 };
+    const ponts = t.ponts?.length ? t.ponts : undefined;
+    const cle = `t|${t.type}|${t.modele}|${t.graine}|${t.ferme ? 1 : 0}|${trace.map((q) => `${q.x},${q.y}`).join(' ')}${ponts ? `|${ponts.map((q) => `${m3(q.debut)}-${m3(q.fin)}`).join()}` : ''}`;
+    p = { id: `t:${t.id}`, cle, cleSansAngle: cle, sujet: { genre: 'trace', type: t.type, modele: t.modele, graine: t.graine, ferme: t.ferme, trace, ...(ponts ? { ponts } : {}) }, x: o.x, y: o.y, angle: 0 };
     posesTrace.set(t, p);
   }
   return p;
@@ -139,4 +148,55 @@ export function zoneModifiee(a: PlanMaison, b: PlanMaison): Boite | null {
   // Un mètre de plus : poteaux voisins, portes entrouvertes, marches du perron.
   const z = boite(pts.map((q) => tourner(q, b.angle)));
   return { x0: z.x0 - 1.2, y0: z.y0 - 1.2, x1: z.x1 + 1.2, y1: z.y1 + 1.2 };
+}
+
+// ---------------------------------------------------------------- La carte
+
+/** La même chose sous le climat du moment. En plein été, et pour ce qui vit à l'abri, c'est la pose elle-même. */
+export function saisonner(p: Pose, cran: Cran): Pose {
+  const { genre } = p.sujet;
+  if (!cran.cle || genre === 'meuble' || genre === 'sol' || genre === 'fumee' || genre === 'cheminee') return p;
+  return { ...p, nue: p, cle: `${p.cle}~${cran.cle}`, cleSansAngle: `${p.cleSansAngle}~${cran.cle}`, sujet: { ...p.sujet, climat: cran.climat } as Sujet };
+}
+
+/** Des milliers d'arbres, mais peu de dessins : chaque modèle en a trois (deux pour les buissons et les rochers), posés à des tailles variées. */
+const VARIANTES = { arbre: 3, buisson: 2, rocher: 2 } as const;
+const nombreDe = (id: string): number => {
+  let h = 7;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  return h;
+};
+const posesSauvages = new WeakMap<Sauvage, Pose>();
+
+export function poseSauvage(s: Sauvage): Pose {
+  let p = posesSauvages.get(s);
+  if (!p) {
+    const v = nombreDe(s.id) % VARIANTES[s.sorte];
+    // Deux tailles peintes : le trait garde à peu près son épaisseur, des jeunes pousses aux vieux arbres.
+    const echelle = s.echelle > 1.12 ? 1.25 : 0.95;
+    const angle = 0.6 + v * 2.1;
+    const cle = `w|${s.type}|${s.modele}|${v}|${echelle}`;
+    p = { id: `w:${s.id}`, cle, cleSansAngle: cle, taille: m3(s.echelle / echelle), sujet: { genre: 'sauvage', type: s.type, modele: s.modele, graine: 101 + v * 37, angle, echelle }, x: s.x, y: s.y, angle };
+    posesSauvages.set(s, p);
+  }
+  return p;
+}
+
+/** Vu de haut, une seule taille peinte suffit : deux fois moins de dessins à ranger dans l'atlas des forêts. */
+export function poseForet(s: Sauvage): Pose {
+  const p = poseSauvage(s);
+  if (p.sujet.genre !== 'sauvage' || p.sujet.echelle === TAILLE_FORET) return p;
+  let q = posesForet.get(s);
+  if (!q) {
+    const cle = p.cle.slice(0, p.cle.lastIndexOf('|') + 1) + TAILLE_FORET;
+    posesForet.set(s, (q = { ...p, cle, cleSansAngle: cle, taille: m3(s.echelle / TAILLE_FORET), sujet: { ...p.sujet, echelle: TAILLE_FORET } }));
+  }
+  return q;
+}
+const TAILLE_FORET = 1.25;
+const posesForet = new WeakMap<Sauvage, Pose>();
+
+export function poseLieu(l: Lieu): Pose {
+  const cle = `l|${l.id}|${l.type}|${l.modele}|${m3(l.rayon)}|${l.angle.toFixed(4)}`;
+  return { id: `l:${l.id}`, cle, cleSansAngle: cle, sujet: { genre: 'lieu', lieu: { ...l, x: 0, y: 0 }, angle: l.angle }, x: l.x, y: l.y, angle: l.angle };
 }
