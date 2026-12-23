@@ -363,6 +363,11 @@ Sources de revenus : ventes, magasins, loyers, exportation, impôts.
 - **Départ avec un petit baluchon** : quelques outils, de quoi manger une dizaine de jours, un peu de bois et quelques pièces. Assez pour bâtir un abri, pas plus.
 - **Les gens marchent sur la carte** : chacun se déplace vraiment jusqu'à son travail et rapporte ce qu'il récolte à la réserve. La distance compte.
 - **Qui obéit à qui** (précision du créateur) : au début, le joueur contrôle directement son paysan et lui donne des ordres précis (va couper, récolte, porte). Quand il a une famille ou des ouvriers à sa solde, c'est son personnage qui leur donne des ordres. Sans ordre, ses gens s'occupent d'eux-mêmes selon leur métier. Le reste de la population ne se commande jamais : chacun vit selon sa vocation, avec réalisme.
+- **Portée de voix** : pour donner un ordre à quelqu'un à sa solde, le personnage du joueur doit être près de lui. Un ordre donné de trop loin reste en attente et se transmet à la première rencontre.
+- **Ordres permanents** : un ordre peut valoir chaque jour (« tu coupes du bois ici tous les jours »), ou prendre la forme d'une liste de travaux rangés selon les besoins du joueur. La personne les suit seule jusqu'à nouvel ordre.
+- **Le personnage du joueur travaille toujours de ses mains** tant que le joueur le veut, même devenu employeur.
+- **Obéissance** : quelqu'un à sa solde obéit s'il est payé et pas à bout. Non payé, affamé ou épuisé, il travaille mal, puis s'en va, après avoir prévenu.
+- **Famille du joueur** : aucune au départ. Le personnage reste seul jusqu'à l'arrivée d'autres familles, puis peut se marier dans le village (étape 4).
 - **Je désigne, ils s'organisent** : le joueur marque ce qu'il faut faire (arbres à couper, champ à semer, maison à bâtir) et règle les priorités ; chacun prend la tâche la plus utile selon son métier.
 - **Un chantier qui avance** : une maison tracée apparaît en chantier ; les matériaux y sont apportés et elle se monte en plusieurs jours. Un meuble arrive quand l'artisan l'a fait.
 - **Sommeil et besoins** : sommeil, faim, froid en hiver, repos. Chaque besoin compte et se voit.
