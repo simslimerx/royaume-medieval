@@ -35,18 +35,18 @@ const recettes: [string, Recette][] = [
   ...Object.entries(RECETTES_OUVERTURES),
 ];
 
-describe('les 60 ressources', () => {
+describe('les 61 ressources', () => {
   it('suivent la liste du cahier des charges, groupe par groupe', () => {
-    expect(ressources).toHaveLength(60);
+    expect(ressources).toHaveLength(61);
     expect(groupe('primaire')).toEqual([
-      'bois', 'pierre', 'argile', 'sable', 'charbon', 'fer', 'cuivre', 'or', 'marbre', 'lapis_lazuli', 'emeraude', 'diamant', 'ble', 'riz', 'legumes',
+      'bois', 'pierre', 'argile', 'sable', 'charbon', 'fer', 'cuivre', 'argent', 'or', 'marbre', 'lapis_lazuli', 'emeraude', 'diamant', 'ble', 'riz', 'legumes',
       'fruits', 'laine', 'lait', 'poisson', 'peaux', 'fourrage', 'graines_plants', 'paille', 'osier', 'plomb', 'etain', 'ardoise', 'teinture', 'plumes', 'sel',
     ]);
     expect(groupe('importee')).toEqual(['bois_precieux']);
     expect(groupe('construction')).toEqual(['planches', 'briques', 'tuiles', 'verre', 'pierre_taillee', 'marbre_poli', 'clous', 'chaux']);
     expect(groupe('nourriture')).toEqual(['farine', 'pain', 'fromage', 'biere', 'vin', 'viande', 'poisson_fume', 'legumes_serre', 'miel']);
     expect(groupe('bien')).toEqual(['outils', 'tissu', 'vetements', 'cuir', 'tapis', 'meubles', 'poterie', 'bougies', 'livres', 'bijoux', 'suif', 'cire']);
-    expect(Object.fromEntries(['primaire', 'importee', 'construction', 'nourriture', 'bien'].map((g) => [g, groupe(g).length]))).toEqual({ primaire: 30, importee: 1, construction: 8, nourriture: 9, bien: 12 });
+    expect(Object.fromEntries(['primaire', 'importee', 'construction', 'nourriture', 'bien'].map((g) => [g, groupe(g).length]))).toEqual({ primaire: 31, importee: 1, construction: 8, nourriture: 9, bien: 12 });
   });
 
   it('sont exactement huit au départ : les quatre premières, et de quoi faire chaume, torchis, paniers et jardin', () => {
@@ -84,7 +84,7 @@ describe('les 60 ressources', () => {
 
   it('ont toutes un nom et une unité lisibles', () => {
     for (const r of ressources) for (const t of [r.nom, r.unite, ...r.compte]) expect(t.trim(), r.id).toBeTruthy();
-    expect(new Set(ressources.map((r) => r.nom)).size).toBe(60);
+    expect(new Set(ressources.map((r) => r.nom)).size).toBe(61);
   });
 });
 
@@ -166,6 +166,13 @@ describe('les recettes', () => {
     const marquetes = Object.values(MEUBLES).filter((m) => m.id === 'armoire_marquetee' || (m.finition === 'marquete' && recetteMeuble(m.id).materiaux.planches));
     expect(marquetes.length).toBeGreaterThanOrEqual(5);
     for (const m of marquetes) expect(ids(recetteMeuble(m.id).materiaux), m.id).toContain('bois_precieux');
+  });
+
+  it('mettent de l’argent dans l’argenterie, plus cher que le cuivre et moins que l’or', () => {
+    for (const id of ['commode', 'secretaire', 'table_sculptee', 'table_marquetee', 'baignoire_etain', 'torchere', 'comptoir_marbre', 'office_royal']) expect(ids(recetteMeuble(id).materiaux), id).toContain('argent');
+    expect(ids(RECETTES_GARNITURES.bain.dore.materiaux)).toContain('argent');
+    expect(RESSOURCES.argent.valeur).toBeGreaterThan(2 * RESSOURCES.cuivre.valeur!);
+    expect(RESSOURCES.argent.valeur).toBeLessThan(RESSOURCES.or.valeur! / 2);
   });
 
   it('existent pour chaque matériau de mur, de sol et de toit, sans recette en trop', () => {

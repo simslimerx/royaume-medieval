@@ -114,6 +114,7 @@ try {
   ecrire('## Meubles par famille, du paysan au roi', 'Chaque famille de meubles monte du niveau 1 au niveau 9, et le prix monte à chaque niveau. Le trésor et les réserves ont leurs propres tableaux, plus bas. La dernière colonne dit combien de temps un paysan devrait travailler, sans rien dépenser d’autre.');
   for (const c of montee) {
     ecrire(`### ${FAMILLES[c]}, du niveau 1 au niveau 9`);
+    if (c === 'preparation') ecrire('Les plans de travail vont tous avoir la même profondeur, pour s’aligner le long d’un mur. Leur largeur pourra bouger un peu, mais pas leur prix.');
     tableau(['Meuble', 'Niv.:', 'Coût:', 'Travail d’un paysan:'], Object.values(MEUBLES).filter((f) => f.categorie === c).map((f) => ({ ...f, cout: coutMeuble(f.id).total })).sort(parNiveau).map((f) => [f.nom, f.niveau, pieces(f.cout), duree(f.cout)]));
   }
 
@@ -219,8 +220,7 @@ try {
   ecrire('**Pas de vitres chez les plus pauvres** : la première chaumière a des volets de bois, la seconde des fenêtres de toile cirée. Le verre arrive avec la maison d’artisan.');
 
   // ------------------------------------------------------------ Questions
-  ecrire('## Ce qui reste à décider');
-  ecrire('**L’argent (le métal).** Il apparaît sur quelques dessins, comme la vasque de la torchère et les plateaux de bain, mais il n’est pas dans les 60 ressources. Je le compte pour l’instant en étain poli ou en cuivre. Veux-tu l’ajouter, entre le cuivre et l’or, ou rester ainsi ?');
+  ecrire('## Ce qui reste à décider', 'Rien pour le moment : toutes les questions posées ont reçu une réponse. Les nombres s’ajusteront en jouant.');
 
   mkdirSync('docs', { recursive: true });
   writeFileSync('docs/COUTS.md', `${lignes.join('\n').trim()}\n`);

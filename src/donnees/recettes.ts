@@ -178,7 +178,7 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   armoire: { materiaux: { planches: 20, clous: 4, fer: 2 }, jours: 6, metier: 'menuisier', ouvrage: 1.7 },
   // Avec sa vaisselle d'étain.
   buffet: { materiaux: { planches: 26, clous: 5, cuivre: 2, etain: 2, cire: 2 }, jours: 10, metier: 'menuisier', ouvrage: 2.2 },
-  commode: { materiaux: { planches: 30, clous: 5, cuivre: 4, cire: 3 }, jours: 15, metier: 'ebeniste', ouvrage: 2.4 },
+  commode: { materiaux: { planches: 30, clous: 5, cuivre: 3, argent: 1, cire: 3 }, jours: 14, metier: 'ebeniste', ouvrage: 2.4 },
   cabinet_tiroirs: { materiaux: { planches: 36, bois_precieux: 8, clous: 6, cuivre: 6, cire: 4 }, jours: 24, metier: 'ebeniste', ouvrage: 2.6 },
   armoire_marquetee: { materiaux: { planches: 44, bois_precieux: 14, clous: 8, cuivre: 4, cire: 4, or: 5 }, jours: 34, metier: 'ebeniste', ouvrage: 2.8 },
   armoire_joyaux: { materiaux: { planches: 50, bois_precieux: 8, clous: 8, tissu: 4, teinture: 2, or: 12, lapis_lazuli: 5, emeraude: 4, diamant: 2 }, jours: 32, metier: 'orfevre' },
@@ -198,10 +198,10 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   table_bois: { materiaux: { planches: 10, clous: 2 }, jours: 3, metier: 'menuisier', ouvrage: 1.2 },
   table_ciree: { materiaux: { planches: 14, clous: 3, cire: 2 }, jours: 5.5, metier: 'menuisier', ouvrage: 1.25 },
   table_ronde: { materiaux: { planches: 20, clous: 4, cuivre: 1, cire: 3 }, jours: 8.5, metier: 'menuisier', ouvrage: 2 },
-  table_sculptee: { materiaux: { planches: 28, clous: 4, cuivre: 2, cire: 3 }, jours: 12, metier: 'ebeniste', ouvrage: 2.2 },
-  table_marquetee: { materiaux: { planches: 32, bois_precieux: 7, clous: 4, cuivre: 4, cire: 4 }, jours: 21, metier: 'ebeniste', ouvrage: 2.4 },
+  table_sculptee: { materiaux: { planches: 28, clous: 4, cuivre: 1, argent: 2, cire: 3 }, jours: 9, metier: 'ebeniste', ouvrage: 2.2 },
+  table_marquetee: { materiaux: { planches: 32, bois_precieux: 7, clous: 4, cuivre: 3, argent: 3, cire: 4 }, jours: 16.5, metier: 'ebeniste', ouvrage: 2.4 },
   table_marbre: { materiaux: { marbre_poli: 20, planches: 12, chaux: 2, or: 5 }, jours: 35, metier: 'marbrier', ouvrage: 2.6 },
-  table_banquet: { materiaux: { planches: 50, tissu: 14, teinture: 8, cire: 4, or: 14, lapis_lazuli: 5, emeraude: 3 }, jours: 38, metier: 'orfevre' },
+  table_banquet: { materiaux: { planches: 50, tissu: 14, teinture: 8, cire: 4, argent: 1, or: 14, lapis_lazuli: 5, emeraude: 3 }, jours: 37, metier: 'orfevre' },
 
   buche: { materiaux: { bois: 1 }, jours: 0.1, metier: 'bucheron' },
   tabouret: { materiaux: { planches: 2 }, jours: 0.5, metier: 'menuisier', ouvrage: 0.5 },
@@ -221,7 +221,7 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   bureau_simple: { materiaux: { planches: 10, clous: 2 }, jours: 3.25, metier: 'menuisier', ouvrage: 1.3 },
   comptoir: { materiaux: { planches: 18, clous: 4, fer: 1 }, jours: 5, metier: 'menuisier', ouvrage: 1.4 },
   bureau_casiers: { materiaux: { planches: 26, clous: 5, cuivre: 2, cire: 2 }, jours: 9, metier: 'menuisier', ouvrage: 2.2 },
-  secretaire: { materiaux: { planches: 30, clous: 5, cuivre: 3, cire: 3, cuir: 3 }, jours: 13, metier: 'ebeniste', ouvrage: 2.4 },
+  secretaire: { materiaux: { planches: 30, clous: 5, cuivre: 2, argent: 2, cire: 3, cuir: 3 }, jours: 10, metier: 'ebeniste', ouvrage: 2.4 },
   // Avec sa longue-vue ou sa mappemonde.
   table_ecriture: { materiaux: { planches: 32, bois_precieux: 7, clous: 4, cuivre: 6, cire: 4, verre: 1, teinture: 1 }, jours: 23, metier: 'ebeniste', ouvrage: 2.4 },
   bureau_marbre: { materiaux: { marbre_poli: 18, planches: 16, cire: 2, or: 5 }, jours: 37, metier: 'marbrier', ouvrage: 2.6 },
@@ -233,7 +233,8 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   baignoire_bois: { materiaux: { planches: 18, fer: 4, tissu: 2 }, jours: 5, metier: 'menuisier', ouvrage: 1.5 },
   cuve_drap: { materiaux: { planches: 24, fer: 5, cire: 2, tissu: 5, teinture: 1 }, jours: 7.5, metier: 'menuisier', ouvrage: 2.2 },
   baignoire_cuivre: { materiaux: { cuivre: 28, plomb: 3, charbon: 8 }, jours: 13, metier: 'fondeur', ouvrage: 2.4 },
-  baignoire_etain: { materiaux: { etain: 40, charbon: 10 }, jours: 26, metier: 'fondeur', ouvrage: 2.6 },
+  // Avec son guéridon d'argent.
+  baignoire_etain: { materiaux: { etain: 36, argent: 3, charbon: 10 }, jours: 23, metier: 'fondeur', ouvrage: 2.6 },
   // Le plomb sert aux conduites d'eau.
   bain_pierre: { materiaux: { pierre_taillee: 80, chaux: 20, plomb: 8, cuivre: 4, or: 4 }, jours: 48, metier: 'marbrier', ouvrage: 3 },
   bassin_marbre: { materiaux: { marbre_poli: 70, pierre_taillee: 20, chaux: 20, plomb: 10, or: 10, lapis_lazuli: 10, emeraude: 3 }, jours: 58, metier: 'marbrier' },
@@ -248,8 +249,8 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   lampe_huile: { materiaux: { cuivre: 4, verre: 1, suif: 1 }, jours: 2.25, metier: 'fondeur', ouvrage: 0.6 },
   // Bougies de cire comprises, ici et sur les lustres.
   candelabre: { materiaux: { cuivre: 7, charbon: 2, cire: 5 }, jours: 4, metier: 'fondeur', ouvrage: 0.9 },
-  // Le bronze : du cuivre et un peu d'étain.
-  torchere: { materiaux: { cuivre: 14, etain: 2, charbon: 4, bois: 4 }, jours: 9, metier: 'fondeur', ouvrage: 1.1 },
+  // Vasque de bronze (du cuivre et un peu d'étain) rehaussée d'argent.
+  torchere: { materiaux: { cuivre: 12, etain: 2, argent: 1, charbon: 4, bois: 4 }, jours: 8, metier: 'fondeur', ouvrage: 1.1 },
   lustre: { materiaux: { cuivre: 12, fer: 4, cire: 8, or: 4 }, jours: 13, metier: 'fondeur', ouvrage: 1.6 },
   lustre_diamants: { materiaux: { cuivre: 8, fer: 4, cire: 12, or: 10, diamant: 4 }, jours: 18, metier: 'orfevre' },
 
@@ -289,8 +290,9 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   // Le plomb pour l'évier et son écoulement.
   pierre_eau: { materiaux: { pierre_taillee: 34, planches: 10, chaux: 6, plomb: 2, cuivre: 2 }, jours: 12, metier: 'tailleur_pierre', ouvrage: 2.4 },
   comptoir_patissier: { materiaux: { marbre_poli: 10, planches: 26, bois_precieux: 5, clous: 5, cuivre: 8 }, jours: 20, metier: 'ebeniste', ouvrage: 2.6 },
-  comptoir_marbre: { materiaux: { marbre_poli: 28, planches: 12, chaux: 5, or: 4 }, jours: 40, metier: 'marbrier', ouvrage: 2.8 },
-  office_royal: { materiaux: { marbre_poli: 36, planches: 20, bois_precieux: 4, chaux: 6, cuivre: 8, or: 12, lapis_lazuli: 4, emeraude: 3 }, jours: 60, metier: 'marbrier' },
+  comptoir_marbre: { materiaux: { marbre_poli: 28, planches: 12, chaux: 5, argent: 5, or: 4 }, jours: 31.5, metier: 'marbrier', ouvrage: 2.8 },
+  // Plats sous cloche d'argent.
+  office_royal: { materiaux: { marbre_poli: 36, planches: 20, bois_precieux: 4, chaux: 6, cuivre: 6, argent: 8, or: 12, lapis_lazuli: 4, emeraude: 3 }, jours: 47, metier: 'marbrier' },
 
   tapis: { par: 'metre_carre', materiaux: { tapis: 1 }, jours: 0.1, metier: 'tisserand' },
   plante_pot: { materiaux: { poterie: 2, graines_plants: 1 }, jours: 0.5, metier: 'jardinier' },
@@ -321,7 +323,6 @@ export type RecetteGarniture = Recette & { /** Ce qu'on ajoute, en quelques mots
 
 /**
  * Garniture par famille, pour UNE part d'ouvrage. Chaque cran vaut la finition du même nom : même niveau, même place dans l'échelle.
- * L'argent des dessins est compté en étain poli : l'argent n'est pas dans les ressources.
  */
 export const RECETTES_GARNITURES: Readonly<Record<FamilleGarniture, Readonly<Record<CranGarniture, RecetteGarniture>>>> = {
   cuisson: {
@@ -333,7 +334,7 @@ export const RECETTES_GARNITURES: Readonly<Record<FamilleGarniture, Readonly<Rec
   bain: {
     sculpte: { nom: 'Linge de bain et flacons', materiaux: { tissu: 4, teinture: 2, verre: 2 }, jours: 2, metier: 'tailleur' },
     marquete: { nom: 'Voile brodé, bougies et bouquets', materiaux: { tissu: 4, teinture: 2, cire: 3, graines_plants: 1 }, jours: 5, metier: 'brodeur' },
-    dore: { nom: 'Plateau à parfums, broderies d’or', materiaux: { or: 2, etain: 2, verre: 3, tissu: 3 }, jours: 3, metier: 'brodeur' },
+    dore: { nom: 'Plateau d’argent à parfums, broderies d’or', materiaux: { or: 2, argent: 1, verre: 3, tissu: 3 }, jours: 2.5, metier: 'brodeur' },
     serti: { nom: 'Bord d’or serti de lapis et d’émeraudes', materiaux: { or: 3, lapis_lazuli: 1, emeraude: 1 }, jours: 5.5, metier: 'orfevre' },
   },
   lumiere: {
@@ -357,7 +358,7 @@ export const RECETTES_GARNITURES: Readonly<Record<FamilleGarniture, Readonly<Rec
 export const RECETTES_GARNITURES_ROYALES: Readonly<Record<string, readonly RecetteGarniture[]>> = {
   cuisine_marbre: [
     { nom: 'Grande batterie de cuivre', materiaux: { cuivre: 40, fer: 10, tissu: 4 }, jours: 20, metier: 'forgeron' },
-    { nom: 'Vaisselle de laiton et d’étain, pots d’épices', materiaux: { cuivre: 40, etain: 20, poterie: 12 }, jours: 35, metier: 'fondeur' },
+    { nom: 'Laitons, vaisselle d’argent, pots d’épices', materiaux: { cuivre: 40, argent: 6, poterie: 12 }, jours: 35, metier: 'fondeur' },
     { nom: 'Écu et flambeaux d’or', materiaux: { or: 14, fer: 10, cire: 6 }, jours: 20, metier: 'orfevre' },
     { nom: 'Frise de pierres précieuses', materiaux: { or: 18, lapis_lazuli: 4, emeraude: 3, diamant: 2 }, jours: 20, metier: 'orfevre' },
   ],

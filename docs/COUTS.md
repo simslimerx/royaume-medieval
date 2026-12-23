@@ -30,10 +30,10 @@ En jours de salaire d’un paysan, s’il ne dépensait rien d’autre :
 | Bijou à l’émeraude | 420 | 42 jours |
 | Bijou au diamant | 670 | environ 2 mois |
 
-## Les 60 ressources
+## Les 61 ressources
 La valeur est celle d’**une** unité : une bûche, un sac, une planche…
 
-### Ressources primaires (30)
+### Ressources primaires (31)
 
 Ces valeurs sont choisies à la main : elles représentent le travail de récolte. L’étoile * marque les exceptions, calculées elles aussi par une recette : ce qui sort d’une moisson, et ce que donnent des bêtes à nourrir.
 
@@ -65,6 +65,7 @@ Ces valeurs sont choisies à la main : elles représentent le travail de récolt
 | Plomb (barre) | Montagne | 5 | 10 |
 | Étain (barre) | Montagne | 5 | 14 |
 | Marbre (bloc) | Montagne | 6 | 25 |
+| Argent (barre) | Montagne | 6 | 45 |
 | Or (pépite) | Montagne | 6 | 120 |
 | Lapis-lazuli (pierre) | Montagne | 7 | 90 |
 | Émeraude (gemme) | Montagne | 7 | 180 |
@@ -272,7 +273,7 @@ Chaque famille de meubles monte du niveau 1 au niveau 9, et le prix monte à cha
 | Étagère | 3 | 79 | 8 jours |
 | Armoire | 4 | 181 | 18 jours |
 | Buffet | 5 | 315 | 31 jours |
-| Commode | 6 | 534 | 53 jours |
+| Commode | 6 | 541 | 54 jours |
 | Cabinet à tiroirs | 7 | 1 054 | environ 4 mois |
 | Armoire marquetée | 8 | 2 094 | environ 7 mois |
 | Armoire à joyaux | 9 | 5 012 | environ 17 mois |
@@ -293,6 +294,8 @@ Chaque famille de meubles monte du niveau 1 au niveau 9, et le prix monte à cha
 
 ### Plans de travail de cuisine, du niveau 1 au niveau 9
 
+Les plans de travail vont tous avoir la même profondeur, pour s’aligner le long d’un mur. Leur largeur pourra bouger un peu, mais pas leur prix.
+
 | Meuble | Niv. | Coût | Travail d’un paysan |
 |---|---:|---:|---:|
 | Billot de cuisine | 1 | 8,2 | moins d’un jour |
@@ -302,8 +305,8 @@ Chaque famille de meubles monte du niveau 1 au niveau 9, et le prix monte à cha
 | Plan de travail carrelé | 5 | 280 | 28 jours |
 | Comptoir de pierre à évier | 6 | 521 | 52 jours |
 | Comptoir de pâtissier | 7 | 1 064 | environ 4 mois |
-| Comptoir de marbre | 8 | 2 204 | environ 7 mois |
-| Office royal | 9 | 5 003 | environ 17 mois |
+| Comptoir de marbre | 8 | 2 208 | environ 7 mois |
+| Office royal | 9 | 5 001 | environ 17 mois |
 
 ### Tables, du niveau 1 au niveau 9
 
@@ -315,9 +318,9 @@ Chaque famille de meubles monte du niveau 1 au niveau 9, et le prix monte à cha
 | Table cirée | 4 | 149 | 15 jours |
 | Table ronde | 5 | 237 | 24 jours |
 | Table sculptée | 6 | 425 | 42 jours |
-| Table marquetée | 7 | 906 | environ 3 mois |
+| Table marquetée | 7 | 912 | environ 3 mois |
 | Table en marbre | 8 | 1 997 | environ 7 mois |
-| Table de banquet | 9 | 4 490 | environ 15 mois |
+| Table de banquet | 9 | 4 495 | environ 15 mois |
 
 ### Sièges, du niveau 1 au niveau 9
 
@@ -358,7 +361,7 @@ Chaque famille de meubles monte du niveau 1 au niveau 9, et le prix monte à cha
 | Baignoire en bois | 4 | 178 | 18 jours |
 | Cuve doublée de drap | 5 | 287 | 29 jours |
 | Baignoire en cuivre | 6 | 702 | environ 2 mois |
-| Baignoire d’étain | 7 | 1 214 | environ 4 mois |
+| Baignoire d’étain | 7 | 1 221 | environ 4 mois |
 | Bain en pierre | 8 | 2 398 | environ 8 mois |
 | Bassin en marbre | 9 | 6 045 | environ 1,7 an |
 
@@ -372,7 +375,7 @@ Chaque famille de meubles monte du niveau 1 au niveau 9, et le prix monte à cha
 | Chandelier | 4 | 79 | 8 jours |
 | Lampe à huile | 5 | 114 | 11 jours |
 | Candélabre | 6 | 211 | 21 jours |
-| Torchère | 7 | 432 | 43 jours |
+| Torchère | 7 | 429 | 43 jours |
 | Lustre | 8 | 1 008 | environ 3 mois |
 | Lustre à diamants | 9 | 3 508 | environ 12 mois |
 
@@ -415,7 +418,7 @@ On ne cire pas une cheminée et on ne sculpte pas une baignoire de cuivre. Les m
 | Meuble gardé | Garniture | L’améliorer | Acheter neuf |
 |---|---|---:|---:|
 | Fourneau de brique | Ustensiles de fer et de cuivre, torchons, panier à bûches | 392 (49 %) | 801 (cuisinière en pierre) |
-| Baignoire en cuivre | Voile brodé, bougies et bouquets | 492 (41 %) | 1 214 (baignoire d’étain) |
+| Baignoire en cuivre | Voile brodé, bougies et bouquets | 492 (40 %) | 1 221 (baignoire d’étain) |
 | Coffre-fort | Baguettes de laiton, doublure d’étoffe | 456 (37 %) | 1 241 (coffre-fort scellé) |
 | Torchère | Feuilles et pendeloques d’or | 440 (44 %) | 1 008 (lustre) |
 | Grande cheminée | Cadre d’or serti de pierres | 3 051 (47 %) | 6 517 (cuisine en marbre) |
@@ -437,7 +440,7 @@ Prix à multiplier par la taille du meuble : baignoire en cuivre 2,4, baignoire 
 |---|---:|---|---:|
 | Linge de bain et flacons | 6 | 4 coupons de tissu, 2 pots de teinture, 2 plaques de verre, 2 jours de tailleur | 104 |
 | Voile brodé, bougies et bouquets | 7 | 4 coupons de tissu, 2 pots de teinture, 3 pains de cire, 1 lot de graines et plants, 5 jours de brodeur | 205 |
-| Plateau à parfums, broderies d’or | 8 | 2 pépites d’or, 2 barres d’étain, 3 plaques de verre, 3 coupons de tissu, 3 jours de brodeur | 409 |
+| Plateau d’argent à parfums, broderies d’or | 8 | 2 pépites d’or, 1 barre d’argent, 3 plaques de verre, 3 coupons de tissu, 2,5 jours de brodeur | 412 |
 | Bord d’or serti de lapis et d’émeraudes | 9 | 3 pépites d’or, 1 pierre de lapis-lazuli, 1 émeraude, 5,5 jours d’orfèvre | 850 |
 
 ### Garnitures : lumières
@@ -463,12 +466,12 @@ Prix à multiplier par la taille du meuble : coffre-fort 2,4, coffre-fort scell�
 ### Garnitures royales
 Quatre meubles du roi peuvent encore s’embellir, en quatre fois. C’est un luxe de fin de partie : le meuble reste de niveau 9 et la maison ne monte pas plus haut. Prix pour le meuble entier.
 
-**Cuisine en marbre** (6 517 pièces) : tout ajouter coûte 9 788 pièces de plus.
+**Cuisine en marbre** (6 517 pièces) : tout ajouter coûte 9 778 pièces de plus.
 
 | Embellissement | Recette | Coût |
 |---|---|---:|
 | Grande batterie de cuivre | 40 barres de cuivre, 10 barres de fer, 4 coupons de tissu, 20 jours de forgeron | 996 |
-| Vaisselle de laiton et d’étain, pots d’épices | 40 barres de cuivre, 20 barres d’étain, 12 pots en terre cuite, 35 jours de fondeur | 1 642 |
+| Laitons, vaisselle d’argent, pots d’épices | 40 barres de cuivre, 6 barres d’argent, 12 pots en terre cuite, 35 jours de fondeur | 1 632 |
 | Écu et flambeaux d’or | 14 pépites d’or, 10 barres de fer, 6 pains de cire, 20 jours d’orfèvre | 2 590 |
 | Frise de pierres précieuses | 18 pépites d’or, 4 pierres de lapis-lazuli, 3 émeraudes, 2 diamants, 20 jours d’orfèvre | 4 560 |
 
@@ -558,7 +561,7 @@ Le travail est compté au nom de l’artisan qui en fait la plus grande part. To
 | Étagère | 3 | 10 planches, 2 poignées de clous, 3 pots en terre cuite, 2,25 jours de menuisier | 79 |
 | Armoire | 4 | 20 planches, 4 poignées de clous, 2 barres de fer, 6 jours de menuisier | 181 |
 | Buffet | 5 | 26 planches, 5 poignées de clous, 2 barres de cuivre, 2 barres d’étain, 2 pains de cire, 10 jours de menuisier | 315 |
-| Commode | 6 | 30 planches, 5 poignées de clous, 4 barres de cuivre, 3 pains de cire, 15 jours d’ébéniste | 534 |
+| Commode | 6 | 30 planches, 5 poignées de clous, 3 barres de cuivre, 1 barre d’argent, 3 pains de cire, 14 jours d’ébéniste | 541 |
 | Cabinet à tiroirs | 7 | 36 planches, 8 planches de bois précieux, 6 poignées de clous, 6 barres de cuivre, 4 pains de cire, 24 jours d’ébéniste | 1 054 |
 | Armoire marquetée | 8 | 44 planches, 14 planches de bois précieux, 8 poignées de clous, 4 barres de cuivre, 4 pains de cire, 5 pépites d’or, 34 jours d’ébéniste | 2 094 |
 | Armoire à joyaux | 9 | 50 planches, 8 planches de bois précieux, 8 poignées de clous, 4 coupons de tissu, 2 pots de teinture, 12 pépites d’or, 5 pierres de lapis-lazuli, 4 émeraudes, 2 diamants, 32 jours d’orfèvre | 5 012 |
@@ -588,8 +591,8 @@ Le travail est compté au nom de l’artisan qui en fait la plus grande part. To
 | Plan de travail carrelé | 5 | 20 planches, 4 poignées de clous, 10 piles de briques, 3 sacs de chaux, 1 barre de cuivre, 8 jours de menuisier | 280 |
 | Comptoir de pierre à évier | 6 | 34 blocs de pierre taillée, 10 planches, 6 sacs de chaux, 2 barres de plomb, 2 barres de cuivre, 12 jours de tailleur de pierre | 521 |
 | Comptoir de pâtissier | 7 | 10 dalles de marbre poli, 26 planches, 5 planches de bois précieux, 5 poignées de clous, 8 barres de cuivre, 20 jours d’ébéniste | 1 064 |
-| Comptoir de marbre | 8 | 28 dalles de marbre poli, 12 planches, 5 sacs de chaux, 4 pépites d’or, 40 jours de marbrier | 2 204 |
-| Office royal | 9 | 36 dalles de marbre poli, 20 planches, 4 planches de bois précieux, 6 sacs de chaux, 8 barres de cuivre, 12 pépites d’or, 4 pierres de lapis-lazuli, 3 émeraudes, 60 jours de marbrier | 5 003 |
+| Comptoir de marbre | 8 | 28 dalles de marbre poli, 12 planches, 5 sacs de chaux, 5 barres d’argent, 4 pépites d’or, 31,5 jours de marbrier | 2 208 |
+| Office royal | 9 | 36 dalles de marbre poli, 20 planches, 4 planches de bois précieux, 6 sacs de chaux, 6 barres de cuivre, 8 barres d’argent, 12 pépites d’or, 4 pierres de lapis-lazuli, 3 émeraudes, 47 jours de marbrier | 5 001 |
 
 ### Tables
 
@@ -600,10 +603,10 @@ Le travail est compté au nom de l’artisan qui en fait la plus grande part. To
 | Table en bois | 3 | 10 planches, 2 poignées de clous, 3 jours de menuisier | 82 |
 | Table cirée | 4 | 14 planches, 3 poignées de clous, 2 pains de cire, 5,5 jours de menuisier | 149 |
 | Table ronde | 5 | 20 planches, 4 poignées de clous, 1 barre de cuivre, 3 pains de cire, 8,5 jours de menuisier | 237 |
-| Table sculptée | 6 | 28 planches, 4 poignées de clous, 2 barres de cuivre, 3 pains de cire, 12 jours d’ébéniste | 425 |
-| Table marquetée | 7 | 32 planches, 7 planches de bois précieux, 4 poignées de clous, 4 barres de cuivre, 4 pains de cire, 21 jours d’ébéniste | 906 |
+| Table sculptée | 6 | 28 planches, 4 poignées de clous, 1 barre de cuivre, 2 barres d’argent, 3 pains de cire, 9 jours d’ébéniste | 425 |
+| Table marquetée | 7 | 32 planches, 7 planches de bois précieux, 4 poignées de clous, 3 barres de cuivre, 3 barres d’argent, 4 pains de cire, 16,5 jours d’ébéniste | 912 |
 | Table en marbre | 8 | 20 dalles de marbre poli, 12 planches, 2 sacs de chaux, 5 pépites d’or, 35 jours de marbrier | 1 997 |
-| Table de banquet | 9 | 50 planches, 14 coupons de tissu, 8 pots de teinture, 4 pains de cire, 14 pépites d’or, 5 pierres de lapis-lazuli, 3 émeraudes, 38 jours d’orfèvre | 4 490 |
+| Table de banquet | 9 | 50 planches, 14 coupons de tissu, 8 pots de teinture, 4 pains de cire, 1 barre d’argent, 14 pépites d’or, 5 pierres de lapis-lazuli, 3 émeraudes, 37 jours d’orfèvre | 4 495 |
 
 ### Sièges
 
@@ -629,7 +632,7 @@ Le travail est compté au nom de l’artisan qui en fait la plus grande part. To
 | Bureau simple | 3 | 10 planches, 2 poignées de clous, 3,25 jours de menuisier | 87 |
 | Comptoir | 4 | 18 planches, 4 poignées de clous, 1 barre de fer, 5 jours de menuisier | 150 |
 | Bureau à casiers | 5 | 26 planches, 5 poignées de clous, 2 barres de cuivre, 2 pains de cire, 9 jours de menuisier | 269 |
-| Secrétaire | 6 | 30 planches, 5 poignées de clous, 3 barres de cuivre, 3 pains de cire, 3 pièces de cuir, 13 jours d’ébéniste | 504 |
+| Secrétaire | 6 | 30 planches, 5 poignées de clous, 2 barres de cuivre, 2 barres d’argent, 3 pains de cire, 3 pièces de cuir, 10 jours d’ébéniste | 504 |
 | Table d’écriture marquetée | 7 | 32 planches, 7 planches de bois précieux, 4 poignées de clous, 6 barres de cuivre, 4 pains de cire, 1 plaque de verre, 1 pot de teinture, 23 jours d’ébéniste | 998 |
 | Bureau en marbre | 8 | 18 dalles de marbre poli, 16 planches, 2 pains de cire, 5 pépites d’or, 37 jours de marbrier | 2 011 |
 | Cabinet royal | 9 | 50 planches, 10 planches de bois précieux, 8 poignées de clous, 4 pains de cire, 4 pièces de cuir, 13 pépites d’or, 8 pierres de lapis-lazuli, 3 émeraudes, 37,5 jours d’orfèvre | 4 820 |
@@ -644,7 +647,7 @@ Le travail est compté au nom de l’artisan qui en fait la plus grande part. To
 | Baignoire en bois | 4 | 18 planches, 4 barres de fer, 2 coupons de tissu, 5 jours de menuisier | 178 |
 | Cuve doublée de drap | 5 | 24 planches, 5 barres de fer, 2 pains de cire, 5 coupons de tissu, 1 pot de teinture, 7,5 jours de menuisier | 287 |
 | Baignoire en cuivre | 6 | 28 barres de cuivre, 3 barres de plomb, 8 paniers de charbon, 13 jours de fondeur | 702 |
-| Baignoire d’étain | 7 | 40 barres d’étain, 10 paniers de charbon, 26 jours de fondeur | 1 214 |
+| Baignoire d’étain | 7 | 36 barres d’étain, 3 barres d’argent, 10 paniers de charbon, 23 jours de fondeur | 1 221 |
 | Bain en pierre | 8 | 80 blocs de pierre taillée, 20 sacs de chaux, 8 barres de plomb, 4 barres de cuivre, 4 pépites d’or, 48 jours de marbrier | 2 398 |
 | Bassin en marbre | 9 | 70 dalles de marbre poli, 20 blocs de pierre taillée, 20 sacs de chaux, 10 barres de plomb, 10 pépites d’or, 10 pierres de lapis-lazuli, 3 émeraudes, 58 jours de marbrier | 6 045 |
 
@@ -658,7 +661,7 @@ Le travail est compté au nom de l’artisan qui en fait la plus grande part. To
 | Chandelier | 4 | 2 barres de cuivre, 3 pains de cire, 2 jours de forgeron | 79 |
 | Lampe à huile | 5 | 4 barres de cuivre, 1 plaque de verre, 1 pain de suif, 2,25 jours de fondeur | 114 |
 | Candélabre | 6 | 7 barres de cuivre, 2 paniers de charbon, 5 pains de cire, 4 jours de fondeur | 211 |
-| Torchère | 7 | 14 barres de cuivre, 2 barres d’étain, 4 paniers de charbon, 4 bûches, 9 jours de fondeur | 432 |
+| Torchère | 7 | 12 barres de cuivre, 2 barres d’étain, 1 barre d’argent, 4 paniers de charbon, 4 bûches, 8 jours de fondeur | 429 |
 | Lustre | 8 | 12 barres de cuivre, 4 barres de fer, 8 pains de cire, 4 pépites d’or, 13 jours de fondeur | 1 008 |
 | Lustre à diamants | 9 | 8 barres de cuivre, 4 barres de fer, 12 pains de cire, 10 pépites d’or, 4 diamants, 18 jours d’orfèvre | 3 508 |
 
@@ -962,5 +965,4 @@ Niveau 5, 19 m², chantier de 14 jours.
 **Pas de vitres chez les plus pauvres** : la première chaumière a des volets de bois, la seconde des fenêtres de toile cirée. Le verre arrive avec la maison d’artisan.
 
 ## Ce qui reste à décider
-
-**L’argent (le métal).** Il apparaît sur quelques dessins, comme la vasque de la torchère et les plateaux de bain, mais il n’est pas dans les 60 ressources. Je le compte pour l’instant en étain poli ou en cuivre. Veux-tu l’ajouter, entre le cuivre et l’or, ou rester ainsi ?
+Rien pour le moment : toutes les questions posées ont reçu une réponse. Les nombres s’ajusteront en jouant.

@@ -1,7 +1,7 @@
 import type { IdMetier } from './metiers';
 
 /**
- * Les 60 ressources (cahier des charges, section 8). Aucune logique ici.
+ * Les 61 ressources (cahier des charges, section 8). Aucune logique ici.
  * Seules les ressources simplement RÉCOLTÉES ont une valeur écrite : elle représente le travail de récolte.
  * Les ressources IMPORTÉES ne se trouvent ni ne se fabriquent au village : on les achète aux caravanes, et leur valeur écrite est ce prix d'achat.
  * La valeur des autres se calcule avec leur recette (`recettes.ts`), y compris celle des primaires qui sortent d'un travail
@@ -63,6 +63,8 @@ const PRIMAIRES = {
   charbon: { nom: 'Charbon', unite: 'panier', compte: ['panier de charbon', 'paniers de charbon'], niveau: 2, terrain: 'montagne', metier: 'mineur', valeur: 3 },
   fer: { nom: 'Fer', unite: 'barre', compte: ['barre de fer', 'barres de fer'], niveau: 2, terrain: 'montagne', metier: 'mineur', valeur: 8 },
   cuivre: { nom: 'Cuivre', unite: 'barre', compte: ['barre de cuivre', 'barres de cuivre'], niveau: 4, terrain: 'montagne', metier: 'mineur', valeur: 12 },
+  // Débloqué avec l'argenterie du bourgeois (secrétaire, commode, table sculptée).
+  argent: { nom: 'Argent', unite: 'barre', compte: ['barre d’argent', 'barres d’argent'], niveau: 6, terrain: 'montagne', metier: 'mineur', valeur: 45 },
   or: { nom: 'Or', unite: 'pépite', compte: ['pépite d’or', 'pépites d’or'], niveau: 6, terrain: 'montagne', metier: 'mineur', valeur: 120 },
   marbre: { nom: 'Marbre', unite: 'bloc', compte: ['bloc de marbre', 'blocs de marbre'], niveau: 6, terrain: 'montagne', metier: 'carrier', valeur: 25 },
   lapis_lazuli: { nom: 'Lapis-lazuli', unite: 'pierre', compte: ['pierre de lapis-lazuli', 'pierres de lapis-lazuli'], niveau: 7, terrain: 'montagne', metier: 'mineur', valeur: 90 },
