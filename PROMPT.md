@@ -223,6 +223,12 @@ Accessoires par pièce :
 - Un meuble amélioré compte un peu moins qu'un meuble neuf pour faire monter la maison au niveau suivant : pour monter, une famille doit acheter au moins quelques meubles neufs.
 - Quand une famille achète un meuble neuf, elle choisit ce que devient l'ancien, selon son caractère et la place : le garder dans une autre pièce, le revendre au marché pour une partie de son prix, ou le donner à une famille plus pauvre. Les meubles d'occasion circulent dans le village.
 
+**Meubles de rangement de l'or et des ressources** (demande du créateur) : deux familles de plus, dont la capacité servira à l'économie.
+
+- Trésor, pour l'or de la famille : du pot de terre caché au trésor royal, en passant par la cassette, le coffre à serrure et le coffre-fort.
+- Réserves, pour les ressources : sacs de grain, jarres, caisses, tonneaux, huche à pain, saloir, garde-manger, casier à vin, râtelier à outils, et dehors bûcher, meule de foin et tas de pierres.
+- Chaque meuble de rangement a une capacité (combien d'or, ou combien de quelles ressources). Une famille qui manque de place ne peut pas tout garder.
+
 **Idées de meubles gardées pour plus tard** : table ronde et tabourets, banquette sous la fenêtre, comptoir, métier à tisser, rouet, établi, berceau, peau de bête au sol, sacs de grain, caisses, jarres, bibliothèque haute, canapé, fauteuil rouge.
 
 Chaque meuble se déplace et tourne librement, avec choix du bois, du tissu, de la couleur et du motif. Finitions royales : or, émeraude, lapis-lazuli, diamant.
