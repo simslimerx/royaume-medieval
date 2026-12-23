@@ -361,6 +361,8 @@ Sources de revenus : ventes, magasins, loyers, exportation, impôts.
 
 ### Décisions du créateur pour l'économie de base (étape 3)
 
+**En pause** (décision du créateur) : le chapitre 3 ne reprend que lorsque le chapitre 2 est terminé et validé par lui. Deux briques de règles existent déjà, sans affichage : « Récolter et stocker » et les chantiers (src/simulation). La suite prévue : engager, loger et payer des ouvriers ; vendre ; la montagne.
+
 - **Au début, le joueur est seul** : un seul personnage, le sien. Il engage d'autres gens ensuite.
 - **Départ avec un petit baluchon** : quelques outils, de quoi manger une dizaine de jours, un peu de bois et quelques pièces. Assez pour bâtir un abri, pas plus.
 - **Les gens marchent sur la carte** : chacun se déplace vraiment jusqu'à son travail et rapporte ce qu'il récolte à la réserve. La distance compte.
