@@ -67,13 +67,14 @@ Points en mètres, **dans le monde** (convertir ceux d'une maison : position, pu
 - L'objet dont le point de texte est **dans une marque `selection` fermée** garde toujours son étiquette : rien d'autre à faire que dessiner la sélection.
 - `affichage.etiquettes` (facultatif) : `'auto'` par défaut, `'toujours'`, `'jamais'` (cache tout, même l'objet choisi).
 - Rien sous un toit fermé, ni hors écran.
+- Une bulle est toujours entière : elle glisse de côté, ou passe sous la pancarte, pour rester dans la zone libre. Donner la place prise par les barres dans `affichage.margesUtiles` (facultatif, px CSS : `{ haut, droite, bas, gauche }`). Sans lui, le moteur suppose 60 en haut, 72 en bas, 6 sur les côtés.
 
 ## Ce qui coûte
 
 | Action | Coût |
 |---|---|
-| Rien ne bouge, horloge arrêtée | nul ; avec une flamme ou une fumée à l'écran, 12 images par seconde |
-| Personne ne touche, le temps passe | 12 à 15 images dessinées par seconde, le reste ne coûte rien |
+| Personne ne touche depuis une seconde, de jour | 3 images dessinées par seconde si le temps passe, aucune sinon |
+| De même, la nuit | 9 par seconde si une flamme ou une lampe est visible, aucune sinon |
 | Marques, grille | négligeable |
 | Déplacer la carte | très faible : seuls les blocs qui entrent sont peints |
 | Pincer | faible : la carte s'étire, puis redevient nette quand les doigts s'arrêtent |
@@ -96,9 +97,9 @@ Une barre HTML **entièrement opaque**, collée en haut ou en bas du canevas, pe
 
 `moteur.diagnostic()`, à lire deux fois par seconde au plus :
 
-- `dessinees` : images vraiment dessinées par seconde. Au repos, une douzaine : c'est voulu, pour la batterie.
+- `dessinees` : images vraiment dessinées par seconde. Au repos, 0 à 9 : c'est voulu, pour la batterie. De jour, fumées et flammes s'y figent presque. Tout changement de caméra, de marque, d'aperçu ou d'état ramène aussitôt la pleine cadence.
 - `ips`, `ecartPire` : fluidité réelle. `msMoyen`, `msPire` : part du moteur dans le fil principal (viser moins de 4 ms).
-- `densite` : pixels par pixel CSS. Le moteur la baisse seul si le débit chute, la remonte au calme. Durablement à 1 : appareil à la peine.
+- `densite` : pixels par pixel CSS. Le moteur la baisse seul pendant un geste si le débit chute, jamais sous 1, et repeint la carte à pleine densité dès que le geste s'arrête.
 - `blocsParImage` : effort de peinture que l'appareil supporte. 1 ou 2 : carte graphique à la peine.
 - `retardGesteMs` : entre un changement de plan et son affichage.
 - Sur un appareil lent (`blocsParImage` sous 8), les images d'une maison qu'on tire sont espacées d'environ 85 ms : c'est voulu, la carte et les marques restent fluides.

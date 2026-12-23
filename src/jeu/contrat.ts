@@ -180,6 +180,8 @@ export interface Affichage {
    * s'il est donné, le moteur dessine celui-ci à la place de l'état validé.
    */
   apercu?: EtatJeu;
+  /** Place prise par les barres de l'interface sur chaque bord, en pixels CSS : les bulles restent dans la zone libre. */
+  margesUtiles?: { haut: number; droite: number; bas: number; gauche: number };
   /** Bulles de texte des pancartes : selon le zoom (défaut), toujours, ou jamais. */
   etiquettes?: 'auto' | 'toujours' | 'jamais';
 }

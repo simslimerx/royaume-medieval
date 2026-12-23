@@ -1,3 +1,4 @@
+import { creerAlea } from '../../rendu/alea';
 import { envPourHeure } from '../../rendu/env';
 import { rendreScene } from '../../rendu/pipeline';
 import { type Affichage, type Camera, DUREE_JOUR_S, type EtatJeu } from '../contrat';
@@ -23,8 +24,8 @@ const camera: Camera = { cx: nombre('cx', 10), cy: nombre('cy', 10), echelle: no
 let affichage: Affichage = { etiquettes: (adresse.get('etiquettes') as 'auto' | null) ?? 'auto', grille: adresse.get('grille') === '1', toitsOuverts: adresse.get('toits') === '1' ? ['chaumiere', 'artisan'] : [], marques: adresse.get('marques') === '1' ? MARQUES_ESSAI : [] };
 document.body.classList.toggle('nu', adresse.get('nu') === '1');
 
-/** glisser : la carte seule ; zoom : le zoom seul ; heure : l'horloge seule ; repos : le temps passe à la vitesse du jeu, le joueur ne touche à rien ; camera : les trois ; maison : un mur tiré ; tout : tout à la fois. */
-type Mode = 'aucun' | 'glisser' | 'zoom' | 'heure' | 'repos' | 'camera' | 'maison' | 'tout';
+/** glisser : la carte seule ; zoom : le zoom seul ; heure : l'horloge seule ; repos : le temps passe à la vitesse du jeu, le joueur ne touche à rien ; hasard : gestes au hasard, à graine fixe (chasse aux objets graphiques oubliés) ; camera : les trois ; maison : un mur tiré ; tout : tout à la fois. */
+type Mode = 'aucun' | 'glisser' | 'zoom' | 'heure' | 'repos' | 'hasard' | 'camera' | 'maison' | 'tout';
 let torture: { mode: Mode; debut: number; base: EtatJeu; camera: Camera } | null = null;
 
 /** Tire un angle de la salle d'artisan : son plan change à chaque appel. */
@@ -38,8 +39,64 @@ function tirerMur(base: EtatJeu, t: number): EtatJeu {
   };
 }
 
+/** Un geste au hasard : presque toujours une image nouvelle, pour faire déborder les caches. */
+let des = creerAlea(20260);
+let gestes = 0;
+let durant: ((e: EtatJeu) => EtatJeu) | null = null;
+function gesteAuHasard(): void {
+  gestes++;
+  const a = des;
+  const { maisons, meubles, exterieurs, traces } = etat;
+  const change = <T extends { id: string }>(l: readonly T[], f: (x: T) => T): readonly T[] => {
+    const id = a.choix(l).id;
+    return l.map((x) => (x.id === id ? f(x) : x));
+  };
+  const dx = a.entre(-0.5, 0.5);
+  durant = null;
+  switch (a.entier(0, 9)) {
+    case 0:
+      afficher({ toitsOuverts: maisons.filter(() => a.chance(0.5)).map((m) => m.id) });
+      break;
+    case 1:
+      reglerHeure(a.entre(0, 24));
+      break;
+    case 2:
+      Object.assign(camera, { cx: a.entre(3, 17), cy: a.entre(3, 17), echelle: a.entre(14, 120) });
+      break;
+    case 3:
+      etat = { ...etat, meubles: change(meubles, (m) => ({ ...m, graine: a.entier(1, 1e6), modele: a.entier(0, 2) })) };
+      break;
+    case 4:
+      etat = { ...etat, exterieurs: change(exterieurs, (e) => ({ ...e, graine: a.entier(1, 1e6), angle: a.entre(0, 6) })) };
+      break;
+    case 5:
+      etat = { ...etat, traces: change(traces, (q) => ({ ...q, graine: a.entier(1, 1e6) })) };
+      break;
+    case 6:
+      durant = (e) => ({ ...e, meubles: e.meubles.map((m) => (m.id === meubles[0]!.id ? { ...m, angle: m.angle + 0.2 } : m)) });
+      break;
+    case 7:
+      etat = { ...etat, maisons: change(maisons, (m) => ({ ...m, graine: a.entier(1, 1e6), angle: a.entre(-0.4, 0.4) })) };
+      break;
+    default: {
+      // Un angle tiré : le plan change à chaque image.
+      const id = a.choix(maisons).id;
+      durant = (e) => ({ ...e, maisons: e.maisons.map((m) => (m.id !== id ? m : { ...m, pieces: m.pieces.map((p, i) => (i !== m.pieces.length - 1 ? p : { ...p, contour: p.contour.map((q, k) => (k === 2 || k === 3 ? { x: q.x + dx * 0.05, y: q.y } : q)) })) })) });
+    }
+  }
+}
+
+let prochainGeste = 0;
 function tortiller(t: number): void {
   if (!torture) return;
+  if (torture.mode === 'hasard') {
+    if (t >= prochainGeste) {
+      prochainGeste = t + 0.22;
+      gesteAuHasard();
+    }
+    if (durant) etat = durant(etat);
+    return;
+  }
   const { mode, base } = torture;
   const ensemble = mode === 'camera' || mode === 'tout';
   if (ensemble || mode === 'zoom') camera.echelle = torture.camera.echelle * Math.exp(Math.sin(t * 0.9) * 0.85 + 0.75);
@@ -173,6 +230,8 @@ const torturer = (mode: Mode): void => {
     Object.assign(camera, torture.camera);
     etat = torture.base;
   }
+  prochainGeste = 0;
+  des = creerAlea(20260);
   torture = mode === 'aucun' ? null : { mode, debut: performance.now(), base: etat, camera: { ...camera } };
   presser();
 };
@@ -191,6 +250,7 @@ const banc = {
   camera: (c: Partial<Camera>) => Object.assign(camera, c),
   etat: (f: (e: EtatJeu) => EtatJeu) => { etat = f(etat); },
   diagnostic: () => moteur!.diagnostic(),
+  gestes: () => gestes,
   demarrage: () => ({ premiere, complete }),
   releverDebut: () => { releve = []; avant = 0; },
   releverFin: () => { const r = releve ?? []; releve = null; return r; },

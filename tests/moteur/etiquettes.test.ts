@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { type Etiquette, LARGEUR_MAX, couperTexte, mesurerEtiquette, opaciteZoom, rangerEtiquettes } from '../../src/jeu/moteur/etiquettes';
+import { type Etiquette, DESSOUS, LARGEUR_MAX, MARGES_DEFAUT, PIED, couperTexte, mesurerEtiquette, opaciteZoom, rangerEtiquettes } from '../../src/jeu/moteur/etiquettes';
 import { poseExterieur } from '../../src/jeu/moteur/sujets';
 
 const mesurer = (t: string): number => [...t].length * 7;
 const creer = (id: string, x: number, y: number, texte = 'Le moulin'): Etiquette => ({
-  id, texte, mesure: mesurerEtiquette(texte, mesurer), x, y, haut: 0.1, choisie: false, active: false, placee: false, etage: 0, presence: 0, opacite: 0, gauche: 0, sommet: 0, px: 0, py: 0, distance: 0,
+  id, texte, mesure: mesurerEtiquette(texte, mesurer), x, y, haut: 0.1, choisie: false, active: false, placee: false, etage: 0, presence: 0, opacite: 0, pied: 0, gauche: 0, sommet: 0, px: 0, py: 0, distance: 0,
 });
-const vue = (echelle: number, cx = 0, cy = 0) => ({ cx, cy, echelle, largeur: 390, hauteur: 844 });
+const vue = (echelle: number, cx = 0, cy = 0) => ({ cx, cy, echelle, largeur: 390, hauteur: 844, marges: MARGES_DEFAUT });
 const poses = (l: Etiquette[]) => l.filter((e) => e.placee);
 const gene = (a: Etiquette, b: Etiquette) => a.gauche < b.gauche + b.mesure.l && b.gauche < a.gauche + a.mesure.l && a.sommet < b.sommet + b.mesure.h && b.sommet < a.sommet + a.mesure.h;
 
@@ -69,7 +69,7 @@ describe('étiquettes qui se gênent', () => {
     rangerEtiquettes(l, vue(50), 'auto', 500);
     const avant = new Map(l.map((e) => [e.id, `${e.placee}${e.etage}`]));
     for (let i = 0; i < 60; i++) {
-      rangerEtiquettes(l, vue(50, Math.sin(i / 9) * 2, i * 0.04), 'auto', 16);
+      rangerEtiquettes(l, vue(50, Math.sin(i / 9) * 1.2, i * 0.04), 'auto', 16);
       for (const e of l) expect(`${e.placee}${e.etage}`).toBe(avant.get(e.id));
     }
   });
@@ -86,6 +86,40 @@ describe('étiquettes qui se gênent', () => {
     const l = [creer('a', 30, 0)];
     rangerEtiquettes(l, vue(50), 'toujours', 500);
     expect(l[0]!.opacite).toBe(0);
+  });
+});
+
+describe('bords de l’écran', () => {
+  const long = 'Auberge du Chêne vert, chez Léonie';
+  it('une bulle reste toujours entière dans la zone libre, son pied en face de la pancarte', () => {
+    const l = Array.from({ length: 24 }, (_, i) => creer(`p${i}`, (i % 6) * 1.6 - 4, Math.floor(i / 6) * 4 - 7, i % 2 ? long : 'Puits'));
+    let vues = 0;
+    let dessous = 0;
+    for (let i = 0; i < 400; i++) {
+      const v = vue(50, Math.sin(i / 17) * 5, Math.cos(i / 29) * 9);
+      rangerEtiquettes(l, v, 'auto', 16);
+      for (const e of poses(l)) {
+        vues++;
+        if (e.etage === DESSOUS) dessous++;
+        expect(e.gauche).toBeGreaterThanOrEqual(MARGES_DEFAUT.gauche);
+        expect(e.gauche + e.mesure.l).toBeLessThanOrEqual(390 - MARGES_DEFAUT.droite);
+        expect(e.sommet).toBeGreaterThanOrEqual(MARGES_DEFAUT.haut);
+        expect(e.sommet + e.mesure.h).toBeLessThanOrEqual(844 - MARGES_DEFAUT.bas);
+        expect(e.pied).toBeGreaterThan(e.gauche);
+        expect(e.pied).toBeLessThan(e.gauche + e.mesure.l);
+        expect(Math.abs(e.pied - e.px)).toBeLessThan(45);
+      }
+    }
+    expect(vues).toBeGreaterThan(500);
+    expect(dessous).toBeGreaterThan(0);
+  });
+  it('bascule sous la pancarte quand le haut manque, et suit les marges données', () => {
+    const l = [creer('a', 0, 0, long)];
+    const marges = { haut: 100, droite: 0, bas: 0, gauche: 150 };
+    rangerEtiquettes(l, { ...vue(50, 0, 6.2), marges }, 'auto', 500);
+    expect(l[0]!.etage).toBe(DESSOUS);
+    expect(l[0]!.sommet).toBeGreaterThan(l[0]!.py + PIED);
+    expect(l[0]!.gauche).toBeGreaterThanOrEqual(150);
   });
 });
 

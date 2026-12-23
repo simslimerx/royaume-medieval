@@ -22,8 +22,11 @@ const MARGE_Y = 6;
 export const PIED = 7;
 /** Écart entre deux étiquettes, et entre le pied et la pancarte. */
 const ECART = 4;
-/** Étages possibles au-dessus de la pancarte. */
-const ETAGES = 3;
+export const DESSOUS = -1;
+/** Ordre dans lequel on essaie les places. */
+const PLACES = [0, 1, 2, DESSOUS] as const;
+/** Le pied ne descend pas dans l'arrondi des coins. */
+const COIN = 13;
 
 export interface MesureEtiquette {
   lignes: readonly string[];
@@ -44,7 +47,10 @@ export interface Etiquette {
   /** Prend part au rangement. */
   active: boolean;
   placee: boolean;
+  /** 0 : juste au-dessus ; 1, 2 : plus haut ; `DESSOUS` : sous la pancarte, quand le haut de l'écran manque. */
   etage: number;
+  /** Où le pied touche le cadre (px CSS), pour rester en face de la pancarte. */
+  pied: number;
   /** Fondu dans le temps, 0..1. */
   presence: number;
   /** Opacité finale. */
@@ -109,13 +115,30 @@ function avant(a: Etiquette, b: Etiquette): boolean {
   return a.distance < b.distance;
 }
 
-const poser = (e: Etiquette, echelle: number, etage: number): void => {
+/** Marges de l'écran prises par l'interface, en px CSS. */
+export interface Marges {
+  haut: number;
+  droite: number;
+  bas: number;
+  gauche: number;
+}
+/** Sans indication : de quoi passer sous une barre en haut et au-dessus d'une barre en bas. */
+export const MARGES_DEFAUT: Marges = { haut: 60, droite: 6, bas: 72, gauche: 6 };
+
+/** Pose l'étiquette à un étage, glissée de côté s'il le faut. Vrai si elle tient dans la zone libre. */
+const poser = (e: Etiquette, v: VueEtiquettes, etage: number, jeu = 0): boolean => {
+  const { l, h } = e.mesure;
+  const { marges: m } = v;
   e.etage = etage;
-  e.gauche = e.px - e.mesure.l / 2;
-  e.sommet = e.py - e.haut * echelle - ECART - PIED - e.mesure.h - etage * (INTERLIGNE + 2 * MARGE_Y + PIED + ECART);
+  e.gauche = Math.max(m.gauche, Math.min(v.largeur - m.droite - l, e.px - l / 2));
+  e.pied = Math.max(e.gauche + COIN, Math.min(e.gauche + l - COIN, e.px));
+  const bord = e.haut * v.echelle + ECART + PIED;
+  e.sommet = etage === DESSOUS ? e.py + bord : e.py - bord - h - etage * (INTERLIGNE + 2 * MARGE_Y + PIED + ECART);
+  return etage === DESSOUS ? e.sommet + h <= v.hauteur - m.bas - jeu : e.sommet >= m.haut + jeu;
 };
 
 export interface VueEtiquettes {
+  marges: Marges;
   cx: number;
   cy: number;
   echelle: number;
@@ -133,7 +156,10 @@ export function rangerEtiquettes(liste: Etiquette[], v: VueEtiquettes, mode: Mod
     e.py = v.hauteur / 2 + (e.y - v.cy) * v.echelle;
     e.distance = Math.hypot(e.px - v.largeur / 2, e.py - v.hauteur / 2);
     e.opacite = opaciteZoom(mode, e.choisie, v.echelle);
-    const dehors = e.px < -20 || e.py < -20 || e.px > v.largeur + 20 || e.py > v.hauteur + 20 + e.mesure.h;
+    // Une pancarte cachée par une barre, ou hors de l'écran, n'a pas de bulle. L'objet choisi garde un peu de marge.
+    const g = e.choisie ? 24 : e.active ? 4 : -4;
+    const { marges: m } = v;
+    const dehors = e.px < m.gauche - 6 - g || e.py < m.haut - g || e.px > v.largeur - m.droite + 6 + g || e.py > v.hauteur - m.bas + g;
     e.active = !dehors && e.mesure.lignes.length > 0 && e.opacite > (e.active ? SORTIE : ENTREE);
     if (!e.active) e.placee = false;
   }
@@ -155,14 +181,19 @@ export function rangerEtiquettes(liste: Etiquette[], v: VueEtiquettes, mode: Mod
     e.placee = false;
     if (e.active) {
       // D'abord là où elle est ; sinon l'étage libre le plus bas. Une nouvelle venue exige un peu plus de place.
-      for (let n = deja ? -1 : 0; n < ETAGES && !e.placee; n++) {
-        poser(e, v.echelle, n < 0 ? ancien : n);
-        let libre = true;
-        for (let k = 0; k < i && libre; k++) if (liste[k]!.placee && seGenent(e, liste[k]!, deja && n < 0 ? 0 : ECART)) libre = false;
-        e.placee = libre || (e.choisie && n === ETAGES - 1);
+      for (let n = deja ? -1 : 0; n < PLACES.length && !e.placee; n++) {
+        const garde = n < 0;
+        let libre = poser(e, v, garde ? ancien : PLACES[n]!, garde ? 0 : 6);
+        for (let k = 0; k < i && libre; k++) if (liste[k]!.placee && seGenent(e, liste[k]!, garde ? 0 : ECART)) libre = false;
+        e.placee = libre;
+      }
+      if (!e.placee && e.choisie) {
+        // L'objet choisi passe devant les autres, et tient toujours dans l'écran.
+        if (!poser(e, v, 0) && !poser(e, v, DESSOUS)) e.sommet = Math.max(v.marges.haut, Math.min(v.hauteur - v.marges.bas - e.mesure.h, e.sommet));
+        e.placee = true;
       }
     }
-    if (!e.placee) poser(e, v.echelle, ancien);
+    if (!e.placee) poser(e, v, ancien);
     const but = e.placee ? 1 : 0;
     if (e.presence !== but) {
       e.presence = but ? Math.min(1, e.presence + dt / FONDU_MS) : Math.max(0, e.presence - dt / FONDU_MS);
@@ -173,22 +204,48 @@ export function rangerEtiquettes(liste: Etiquette[], v: VueEtiquettes, mode: Mod
   return bouge;
 }
 
-/** Peint le cadre, son pied et son texte. `k` : pixels de canevas par pixel CSS. Parchemin le jour, bleu nuit la nuit. */
+/** Peint le petit pied, à part : il glisse le long du cadre. Il déborde d'un trait sur le cadre, pour en effacer le filet. */
+export function peindrePied(k: number, nuit: boolean, versLeHaut: boolean): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = Math.ceil(LARGEUR_PIED * k);
+  c.height = Math.ceil(HAUTEUR_PIED * k);
+  const x = c.getContext('2d')!;
+  x.scale(k, k);
+  if (versLeHaut) x.transform(1, 0, 0, -1, 0, HAUTEUR_PIED);
+  const m = LARGEUR_PIED / 2;
+  x.beginPath();
+  x.moveTo(m - 6, 0);
+  x.lineTo(m - 6, 1.6);
+  x.lineTo(m, 1.6 + PIED);
+  x.lineTo(m + 6, 1.6);
+  x.lineTo(m + 6, 0);
+  x.fillStyle = nuit ? '#1f1d2a' : '#f8eed3';
+  x.fill();
+  x.beginPath();
+  x.moveTo(m - 6.4, 1);
+  x.lineTo(m, 1.6 + PIED);
+  x.lineTo(m + 6.4, 1);
+  x.lineWidth = 1.4;
+  x.strokeStyle = nuit ? '#b08a4e' : '#2a1a16';
+  x.stroke();
+  return c;
+}
+export const LARGEUR_PIED = 16;
+export const HAUTEUR_PIED = PIED + 3;
+
+/** Peint le cadre et son texte. `k` : pixels de canevas par pixel CSS. Parchemin le jour, bleu nuit la nuit. */
 export function peindreEtiquette(m: MesureEtiquette, k: number, nuit: boolean): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = Math.ceil((m.l + 2) * k);
-  c.height = Math.ceil((m.h + PIED + 2) * k);
+  c.height = Math.ceil((m.h + 2) * k);
   const x = c.getContext('2d')!;
   x.scale(k, k);
   x.translate(1, 1);
-  const [l, h, r, p] = [m.l, m.h, 5, 6];
+  const [l, h, r] = [m.l, m.h, 5];
   x.beginPath();
   x.moveTo(r, 0);
   x.arcTo(l, 0, l, h, r);
   x.arcTo(l, h, 0, h, r);
-  x.lineTo(l / 2 + p, h);
-  x.lineTo(l / 2, h + PIED);
-  x.lineTo(l / 2 - p, h);
   x.arcTo(0, h, 0, 0, r);
   x.arcTo(0, 0, l, 0, r);
   x.closePath();
