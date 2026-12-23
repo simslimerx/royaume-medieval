@@ -6,7 +6,7 @@ import type { Session } from '../session';
 import type { Contenu } from './contenus';
 
 /** Menu : l'heure, les plans, le terrain, l'aide. */
-export function tiroirMenu(s: Session, o: { enregistrer(maisonId: string): void; nouveau(): void; aide(): void}): Contenu {
+export function tiroirMenu(s: Session, o: { enregistrer(maisonId: string): void; nouveau(): void; aide(): void; emporter(): void }): Contenu {
   const curseur = h('input', 'curseur');
   Object.assign(curseur, { type: 'range', min: '0', max: '24', step: '0.25' });
   curseur.setAttribute('aria-label', 'Heure du jour');
@@ -38,7 +38,7 @@ export function tiroirMenu(s: Session, o: { enregistrer(maisonId: string): void;
       h('div', 'temps', h('label', '', lecture, curseur), choix, note),
       h('div', 'grille-menu',
         boutonIcone('', 'plans', 'Plans tout faits', () => s.ouvrir('plans')), enregistrer,
-        boutonIcone('', 'nouveau', 'Nouveau terrain', o.nouveau), marquer(boutonIcone('', 'aide', 'Aide', o.aide), 'aide'))),
+        boutonIcone('', 'nouveau', 'Nouveau terrain', o.nouveau), boutonIcone('', 'dupliquer', 'Copier ou reprendre', o.emporter), marquer(boutonIcone('', 'aide', 'Aide', o.aide), 'aide'))),
     rafraichir() {
       dire();
       note.hidden = !s.partie.enChantier;

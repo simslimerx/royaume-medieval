@@ -54,7 +54,7 @@ Points en mètres, **dans le monde** (convertir ceux d'une maison : position, pu
 
 ## Toits, grille, lumière
 
-- `toitsOuverts` : le moteur anime le fondu (250 ms). Il attend au plus 0,7 s que l'intérieur soit prêt.
+- `toitsOuverts` : le moteur anime le fondu (250 ms). Avant de s'ouvrir, le toit attend au plus 4 s que tous les meubles soient peints, et jamais il ne s'ouvre sur une maison sans murs (sauf panne : 16 s). Cet intérieur passe devant tout autre travail. Le toit s'ouvre d'un bloc, à toutes les échelles visibles.
 - `grille: true` : 0,5 m, 1 m et 5 m ; les traits fins s'effacent en dézoomant.
 - Chaque `atre_pierre` posé dans une pièce reçoit sa cheminée fumante sur le toit. Rien à faire.
 - Toutes les pièces sont tenues pour habitées : leurs lampes s'allument la nuit.
@@ -114,7 +114,7 @@ Mesurer : `npm run mesure` (options en tête du script). Comparer avec le rendu 
 2. **`atelier.ts`**, dans un ou plusieurs ouvriers (`ouvrier.ts`, distribués par `chantier.ts`), peint chaque sujet avec le kit `src/rendu`, par paliers de résolution (`camera.ts`) et par cases de 512 px. Il note aussi ses lumières et la **forme** de son ombre (`enregistreur.ts`) : la carte graphique la déplace ensuite avec le soleil, sans rien redessiner.
 3. **`moteur.ts`** monte la scène quand quelque chose change, la compare à la précédente et salit les seuls rectangles touchés. Les **blocs** de 256 px (`blocs.ts`) sont repeints à petite dose, selon ce que l'appareil supporte.
 4. À chaque image, les blocs sont posés à l'écran sous deux petites cartes de lumière (`lumieres-gl.ts`, mêmes formules que `src/rendu/pipeline.ts`), puis viennent les halos, les étiquettes (`etiquettes.ts`) et les guides (`guides.ts`). Les lumières ne sont envoyées qu'une fois par scène ; portée, force et vacillement sont calculés par la carte graphique. Hors de portée de toute lampe, un programme plus simple suffit.
-5. Une grande retouche est peinte **en coulisse** sur quelques images, puis montrée d'un coup avec ses lumières : ni à-coup, ni maison à moitié changée.
+5. Une grande retouche est peinte **en coulisse** sur quelques images, puis montrée d'un coup avec ses lumières : ni à-coup, ni maison à moitié changée. Après un geste, la carte à pleine densité se prépare de même, et passe avant les ombres que l'heure fait avancer : la pleine finesse puis le repos reviennent en quelques secondes, à toutes les vitesses.
 
 **Métaux** : un objet qui porte `brille: true` donne une image de plus, son reflet, ajoutée la nuit (`src/rendu/metaux.ts`). **Horloges** : ce qui lit `env.heure` doit figurer dans `SELON_HEURE` (`sujets.ts`).
 

@@ -46,19 +46,21 @@ export interface Aide {
 }
 
 /** Au doigt, les gestes ; au clavier, les touches et la souris. */
-export function creerAide(fermer: () => void): Aide {
+export function creerAide(fermer: () => void, perdue: () => boolean): Aide {
+  const garde = h('p', 'phrase');
   const fiches = GESTES.map(([titre, texte, dessin]) => h('div', 'geste', schema(dessin), h('div', '', h('h2', '', titre), h('p', '', texte))));
   const auClavier = h('div', 'si-clavier');
   const retour = bouton('retour', fermer, icone('retour'), h('span', '', 'Carte'));
   const element = h('div', 'plein aide',
     h('header', '', retour, h('h1', 'si-doigt', 'Les gestes'), h('h1', 'si-clavier', 'Clavier et souris')),
-    h('div', 'contenu', h('div', 'si-doigt gestes', ...fiches), auClavier, h('p', 'phrase', 'Tu peux toujours revenir en arrière avec Annuler. Ta partie s’enregistre toute seule.')));
+    h('div', 'contenu', h('div', 'si-doigt gestes', ...fiches), auClavier, garde));
   element.hidden = true;
   return {
     element,
     ouvrir() {
       // Refait à chaque fois : la disposition du clavier a pu être lue entre-temps.
       auClavier.replaceChildren(touches());
+      garde.textContent = `Tu peux toujours revenir en arrière avec Annuler. ${perdue() ? 'Ici, ta partie ne s’enregistre pas : avant de fermer la page, ouvre le Menu, puis « Copier ou reprendre ».' : 'Ta partie s’enregistre toute seule.'}`;
       element.hidden = false;
       retour.focus({ preventScroll: true });
     },

@@ -1,7 +1,8 @@
 import type { IdRessource } from '../donnees/ressources';
-import { coutRessource, quantiteEnClair, recetteEnClair } from '../economie';
+import { coutRessource } from '../economie';
 import { type Addition, joursDePaysan, prixEnClair } from './couts';
 import { h, icone, lien } from './dom';
+import { quantiteLisible, travailLisible } from './mots';
 import { type EntreeRessource, ressource } from './ressources';
 
 /** Encadrés de coût et pastilles de ressource. Aucun nombre ici. */
@@ -42,9 +43,9 @@ export function encadreCout(a: Addition, balise: 'h3' | 'h4' = 'h3'): HTMLElemen
     h('ul', '',
       ...materiaux.map(([id, q]) => {
         const r = ressource(id);
-        return h('li', '', lien(`#${r.ancre}`, '', pastille(r), h('span', 'nom', quantiteEnClair(id, q)), h('span', 'montant', prixEnClair(q * coutRessource(id)))));
+        return h('li', '', lien(`#${r.ancre}`, '', pastille(r), h('span', 'nom', quantiteLisible(id, q)), h('span', 'montant', prixEnClair(q * coutRessource(id)))));
       }),
-      h('li', '', h('span', 'travail', icone('travail'), h('span', 'nom', recetteEnClair({ ...a.recette, materiaux: {} })), h('span', 'montant', prixEnClair(a.cout.mainDoeuvre))))),
+      h('li', '', h('span', 'travail', icone('travail'), h('span', 'nom', travailLisible(a.recette)), h('span', 'montant', prixEnClair(a.cout.mainDoeuvre))))),
     a.note && h('p', 'sous note', a.note));
 }
 

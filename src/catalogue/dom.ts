@@ -14,6 +14,14 @@ export function lien(href: string, classe: string, ...enfants: Enfant[]): HTMLAn
   return a;
 }
 
+/** Vers une autre page du projet : toujours un nouvel onglet, car dans un cadre isolé elle s'ouvrirait dans le cadre et resterait vide. */
+export function lienPage(adresse: string, classe: string, ...enfants: Enfant[]): HTMLAnchorElement {
+  const a = lien(adresse, classe, ...enfants);
+  a.target = '_blank';
+  a.rel = 'noopener';
+  return a;
+}
+
 export function bouton(classe: string, action: () => void, ...enfants: Enfant[]): HTMLButtonElement {
   const b = h('button', classe, ...enfants);
   b.type = 'button';

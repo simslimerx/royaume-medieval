@@ -66,7 +66,7 @@
   .menu .temps label { padding-right: 44px; }
   .menu .temps { gap: 2px; }
   .menu { padding-bottom: 6px; }
-  .grille-menu { grid-template-columns: repeat(4, 1fr); padding-top: 4px; }
+  .grille-menu { grid-template-columns: repeat(5, 1fr); padding-top: 4px; }
   .grille-menu .bi { min-height: 54px; padding-top: 5px; }
 }
 

@@ -2,9 +2,24 @@
 
 html { scroll-behavior: smooth; }
 .debut { padding-top: 18px; }
-.debut p, section > p { padding-top: 6px; max-width: 70ch; }
-section { padding-top: 34px; scroll-margin-top: 100px; }
-section > h2 { padding-bottom: 5px; border-bottom: 2px solid var(--accent); font-size: 22px; }
+.debut p, .corps > p { padding-top: 6px; max-width: 70ch; }
+.partie { padding-top: 14px; scroll-margin-top: 100px; }
+.partie[open] { padding-bottom: 20px; }
+summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary svg { color: var(--accent); transition: transform 0.15s; }
+details[open] > summary svg { transform: rotate(90deg); }
+.partie > summary { border-bottom: 2px solid var(--accent); }
+.partie h2 { font-size: 22px; }
+.famille { margin-top: 10px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); }
+.famille > summary { padding: 0 12px; }
+.famille > .corps { padding: 0 8px 10px; }
+.famille h3 { font-size: 18px; }
+.famille h3 small { margin-left: 8px; font: 13px system-ui, sans-serif; color: var(--encre-douce); }
+.famille .cartes { padding-top: 0; }
+.famille .carte { background: var(--fond); }
+.sommaire { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 20px; margin-top: 12px; }
+.sommaire a { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; border-bottom: 1px solid var(--trait); color: var(--accent); }
 figcaption { display: flex; flex-direction: column; gap: 1px; padding-top: 6px; line-height: 1.25; text-align: center; }
 figcaption b { font: 700 15px/1.2 var(--serif); overflow-wrap: break-word; hyphens: auto; }
 
@@ -19,7 +34,6 @@ figcaption b { font: 700 15px/1.2 var(--serif); overflow-wrap: break-word; hyphe
 .carte h3 small { margin-left: 6px; font: 13px system-ui, sans-serif; color: var(--encre-douce); }
 .cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; padding-top: 12px; }
 .cartes .carte { margin-top: 0; }
-.sous-titre { padding-top: 22px; font-size: 18px; }
 
 /* Une montée de niveaux : elle défile de côté dans sa carte quand elle est trop large. */
 .montee { position: relative; display: flex; overflow-x: auto; overscroll-behavior-x: contain; margin: 0 -10px; padding: 1px 10px 6px; scrollbar-width: thin; scrollbar-color: var(--trait) transparent; }

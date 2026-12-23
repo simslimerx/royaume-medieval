@@ -6,6 +6,7 @@ import { coutRessource, nombre, quantiteEnClair } from '../economie';
 import { type Addition, chiffrer, coutsDe, prixEnClair } from './couts';
 import { type EntreeFinition, listerFinitions } from './finitions';
 import { type EntreeCatalogue, type SourceCatalogue, filtreTexte } from './index';
+import { accordsDe } from './mots';
 
 /** Les ressources du catalogue : d'où elles viennent, comment on les fabrique, à quoi elles servent. Tout vient des données. */
 export interface EntreeRessource {
@@ -31,7 +32,7 @@ const transformationDe = (id: IdRessource): Transformation | undefined => (TRANS
 const coproductionDe = (id: IdRessource) => Object.values(COPRODUCTIONS).find((c) => c.produits[id]);
 
 function origine(f: FicheRessource, id: IdRessource): string {
-  if (f.groupe === 'importee') return 'Achetée aux caravanes';
+  if (f.groupe === 'importee') return `${majuscule(accordsDe(id).accorder('acheté'))} aux caravanes`;
   if (f.terrain) return majuscule(TERRAINS[f.terrain]);
   return (transformationDe(id) ?? coproductionDe(id))?.atelier ?? '';
 }

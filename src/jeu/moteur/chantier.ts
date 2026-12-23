@@ -7,8 +7,11 @@ import Ouvrier from './ouvrier?worker&inline';
  * (la caméra est partie ailleurs) n'est simplement pas redite, donc jamais exécutée.
  */
 
-/** 0 passe avant tout. */
-export const PRIORITE = { geste: 0, visible: 1, sol: 2, nettete: 3, phases: 5, avance: 6 } as const;
+/**
+ * 0 passe avant tout. `ouverture` : l'intérieur d'une maison dont le joueur attend que le toit s'ouvre ;
+ * `dessous` : l'intérieur d'une maison fermée, au cas où.
+ */
+export const PRIORITE = { geste: 0, ouverture: 0.5, visible: 1, sol: 2, nettete: 3, dessous: 4, phases: 5, avance: 6 } as const;
 
 interface Attente {
   priorite: number;

@@ -143,13 +143,14 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
       const v = s.partie.etat.horloge.vitesse;
       // Une pause voulue par le jeu se distingue d'une pause voulue par le joueur.
       vitesse.classList.toggle('chantier', s.partie.enChantier);
-      habillerBouton(vitesse, ICONES_VITESSE[v]!, s.partie.enChantier ? 'En pause pendant la construction' : v ? `Temps ${texteVitesse(v)}` : 'Pause');
+      habillerBouton(vitesse, ICONES_VITESSE[v]!, s.partie.enChantier ? 'Pause chantier' : v ? `Temps ${texteVitesse(v)}` : 'Pause');
+      vitesse.setAttribute('aria-label', s.partie.enChantier ? 'Temps en pause pendant la construction ; toucher pour le relancer' : vitesse.textContent!);
       annuler.disabled = !s.partie.peutAnnuler;
       refaire.disabled = !s.partie.peutRefaire;
       presser(aimant, s.aimant);
       presser(menu, s.tiroir === 'menu');
       presser(menuBas, s.tiroir === 'menu');
-      doigt.hidden = s.outil !== 'batir' || !!s.main || s.maisonEntiere || !!s.ecriture;
+      doigt.hidden = s.outil !== 'batir' || !!s.main || s.maisonEntiere || !!s.ecriture || !!s.tiroir;
       presser(tracer, s.tracer);
       presser(bouger, !s.tracer);
       montrerMain();

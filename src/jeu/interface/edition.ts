@@ -32,7 +32,16 @@ export function tournerDe(s: Session, delta: number): boolean {
     return true;
   }
   if (c && !pose && c.genre === 'piece') s.avis('Cette pièce est collée à d’autres : tourne la maison entière.');
-  return pose && s.appliquer(appliquerRotation(etat, c, angleDe(etat, c), delta));
+  if (!pose) return false;
+  const r = appliquerRotation(etat, c, angleDe(etat, c), delta);
+  // Un bouton tourne en entier ou pas du tout : l'arrêt en chemin n'a de sens que sous le doigt.
+  if (r.ok && r.bloque) {
+    const maison = c.genre === 'maison' || c.genre === 'piece';
+    const raison = maison && /terrain/.test(r.avis ?? '') ? 'La maison sortirait du terrain.' : (r.avis ?? 'Il n’y a pas la place de tourner.');
+    s.appliquer({ ok: false, raison });
+    return true;
+  }
+  return s.appliquer(r);
 }
 
 /** Modèle suivant (`sens` 1) ou précédent (-1) de la chose choisie ou en main. Faux si elle n'en a pas. */

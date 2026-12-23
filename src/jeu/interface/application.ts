@@ -9,6 +9,7 @@ import { creerBarres } from './barre';
 import { type Boucle, lancerBoucle } from './boucle';
 import { type VueCatalogue, creerCatalogue } from './catalogue';
 import { creerCommandes } from './commandes';
+import { copierOuReprendre, copierPartie } from './copie';
 import { demander, fermerDialogue } from './dialogue';
 import { bouton, h } from './dom';
 import { Clavier } from './ecouteClavier';
@@ -16,7 +17,7 @@ import { creerEcriture } from './ecriture';
 import { incidents, noterIncident } from './incidents';
 import { Gestes, brancher } from './gestes';
 import type { Partie } from './magasin';
-import { estChampTexte, suivreMode } from './mode';
+import { estChampTexte, insecables, suivreMode } from './mode';
 import { etiqueterTout, lireDisposition } from './pastilles';
 import { depiler, empiler } from './retour';
 import { type NomTiroir, Session } from './session';
@@ -38,6 +39,16 @@ export interface Application {
 /** Part de la carte qu'un tiroir peut couvrir, et place prise par autre chose que les images (px). */
 const PART_TIROIR = 0.395;
 const PLACE_TEXTES = 134;
+/** Vrai si ce conseil a déjà été montré, et retient qu'il l'est. Sans stockage, il revient à chaque visite. */
+function dejaVu(cle: string): boolean {
+  try {
+    if (localStorage.getItem(cle)) return true;
+    localStorage.setItem(cle, 'vu');
+  } catch {
+    // Rien à retenir ici.
+  }
+  return false;
+}
 const PAYSAGE = '(orientation: landscape)';
 /** Le thème bascule un peu avant la nuit noire, pour ne jamais éblouir ; deux seuils évitent les va-et-vient. */
 const NUIT_ON = 0.55;
@@ -110,7 +121,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   const ouvrirAide = (): void => {
     if (aide && !aide.element.hidden) return fermerAide();
     s.ouvrir(null);
-    aide ??= creerAide(fermerAide);
+    aide ??= creerAide(fermerAide, () => partie.stockagePerdu);
     if (!aide.element.isConnected) racine.append(aide.element);
     aide.ouvrir();
     empiler(coucheAide);
@@ -156,6 +167,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
 
   // ── Invitation sur un terrain vide
   const invite = h('div', 'invite', h('p', 'si-doigt', 'Touche Bâtir, puis glisse le doigt pour tracer ta première pièce.'), h('p', 'si-clavier', 'Clique sur Bâtir, puis glisse la souris pour tracer ta première pièce.'), bouton('principal', () => s.ouvrir('plans'), 'Poser une maison toute faite'));
+  if (partie.vide && !dejaVu('royaume-conseil-terrain')) invite.append(h('p', 'conseil si-doigt', 'Touche deux fois l’herbe pour voir tout le terrain.'), h('p', 'conseil si-clavier', 'Double clic sur l’herbe : tout le terrain.'));
 
   // ── Diagnostic du moteur
   const diagnostic = h('pre', 'diagnostic');
@@ -179,8 +191,14 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       case 'modele': return tiroirModeles(s, peintre);
       case 'plus': return tiroirPlus(s);
       case 'plans': return tiroirPlans(s, peintre, { tirer: prise.reprendre, supprimer: (p) => void supprimerPlan(p) });
-      case 'menu': return tiroirMenu(s, { enregistrer: (id) => void enregistrerPlan(id), nouveau: () => void nouveauTerrain(), aide: ouvrirAide });
+      case 'menu': return tiroirMenu(s, { enregistrer: (id) => void enregistrerPlan(id), nouveau: () => void nouveauTerrain(), aide: ouvrirAide, emporter: () => { s.ouvrir(null); copierOuReprendre(racine, partie, repris); } });
     }
+  };
+  const repris = (): void => {
+    s.selection.choisir(null);
+    s.changerOutil('regarder');
+    s.camera.remplirTerrain();
+    s.avis('Ta partie est revenue.');
   };
 
   async function enregistrerPlan(maisonId: string): Promise<void> {
@@ -258,20 +276,15 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
 
   let vueAvantEcriture: typeof s.camera.vue | null = null;
   /** Première fois en Bâtir : dire comment bouger la carte, puisqu'un doigt y trace. */
-  const CLE_INDICATION = 'royaume-indication-batir';
   let indiquee = false;
   const indiquerBatir = (): void => {
     if (indiquee) return;
     indiquee = true;
-    try {
-      if (localStorage.getItem(CLE_INDICATION)) return;
-      localStorage.setItem(CLE_INDICATION, 'vue');
-    } catch {
-      // Sans stockage, l'indication revient à chaque visite.
-    }
+    if (dejaVu('royaume-indication-batir')) return;
     const schemaDoigts = schemaDeuxDoigts();
     schemaDoigts.classList.add('si-doigt');
-    const carteIndication = h('div', 'indication', schemaDoigts, h('p', 'si-doigt', h('b', '', 'Un doigt trace une pièce.'), h('b', '', 'Deux doigts déplacent la carte.')), h('p', 'si-clavier', h('b', '', 'Glisser trace une pièce.'), h('b', '', 'Glisser avec le bouton droit déplace la carte.')), bouton('', () => carteIndication.remove(), 'Compris'));
+    // Elle ne prend aucun toucher : un geste commencé dessus trace quand même, et la referme.
+    const carteIndication = h('div', 'indication', schemaDoigts, h('p', 'si-doigt', h('b', '', 'Un doigt trace une pièce.'), h('b', '', 'Deux doigts déplacent la carte.')), h('p', 'si-clavier', h('b', '', 'Glisser trace une pièce.'), h('b', '', 'Glisser avec le bouton droit déplace la carte.')));
     racine.append(carteIndication);
     canvas.addEventListener('pointerdown', () => carteIndication.remove(), { once: true });
   };
@@ -386,7 +399,9 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   canvas.addEventListener('pointerdown', () => canvas.focus({ preventScroll: true }));
 
   const annoncer = (texte: string): void => {
-    const bandeau = h('div', 'bandeau', h('p', '', texte), bouton('', () => bandeau.remove(), 'D’accord'));
+    const bandeau = h('div', 'bandeau', h('p', '', insecables(texte)),
+      // La partie ne sera pas gardée : la façon de l'emporter est là, sous la main.
+      partie.stockagePerdu && bouton('', () => copierPartie(racine, partie), 'Copier ma partie'), bouton('', () => bandeau.remove(), 'D’accord'));
     racine.append(bandeau);
   };
 

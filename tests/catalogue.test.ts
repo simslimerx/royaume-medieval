@@ -111,7 +111,11 @@ describe('catalogue', () => {
     expect(noms('âtre')).toContain('Âtre en pierre');
     expect(noms('tuiles')).toEqual(expect.arrayContaining(['Tuiles plates brunes', 'Tuiles rouges', 'Tuiles vernissées']));
     expect(noms('lits')).toEqual(expect.arrayContaining(['Lit de planches', 'Lit en bois', 'Lit sculpté']));
-    for (const nom of noms('lit')) expect(nom).toMatch(/\bLit\b/);
+    // Toute la famille, même sans le mot « lit » dans le nom ; les noms exacts viennent d'abord.
+    const lits = Object.values(MEUBLES).filter((m) => m.categorie === 'lit').map((m) => m.nom);
+    expect(noms('lit')).toEqual(expect.arrayContaining(lits));
+    for (const nom of noms('lit')) expect(lits).toContain(nom);
+    expect(noms('lit')[0]).toMatch(/\bLit\b/);
     expect(noms('puits')).toContain('Puits');
     expect(noms('vitrail')).toContain('Vitrail');
     expect(noms('dragon')).toEqual([]);

@@ -372,7 +372,8 @@ export function dessinerToit(ctx: Ctx, toit: Toit, m: MateriauToit, graine: numb
     const { angle } = pan;
     const f = face(angle);
     const teinte = ton(melanger(m.teinte, m.teinteClaire, Math.max(0, Math.min(1, 0.5 + f * 0.8))));
-    const b = boite(groupe.flatMap((p) => p.poly).map((p) => tourner(p, -angle)));
+    // L'éclairage doit couvrir tous les morceaux du plan, même ceux que `calculerToit` a rangés dans un autre pan.
+    const b = boite(groupe.flatMap((p) => p.visibles.flat()).map((p) => tourner(p, -angle)));
     const etendue = [{ x: b.x0, y: b.y0 }, { x: b.x1, y: b.y0 }, { x: b.x1, y: b.y1 }, { x: b.x0, y: b.y1 }].map((p) => tourner(p, angle));
     for (const poly of groupe.flatMap((p) => p.visibles)) {
       const large = decaler(poly, 0.012);

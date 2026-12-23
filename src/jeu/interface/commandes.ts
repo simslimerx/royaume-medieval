@@ -45,7 +45,7 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
   };
   const ouverture = (type: 'porte' | 'fenetre') => (): void => {
     if (action(type)()) return;
-    if (s.partie.etat.maisons.length) s.prendre({ genre: 'ouverture', type });
+    if (s.partie.etat.maisons.length) s.prendre({ genre: 'ouverture', type, style: s.styles[type] });
     else s.avis('Trace d’abord une pièce.');
   };
   const vers = (x: number, y: number) => (appui = true): void => s.pousser(`${x},${y}`, appui ? { x, y } : null);

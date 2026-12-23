@@ -62,8 +62,12 @@ function essai(s: Session, base: EtatJeu, m: Posable, p: Vec): Essai | null {
     }
     case 'exterieur': {
       const f = ficheExterieur(m.type);
+      const fantomes = [polygoneRegulier(p.x, p.y, f?.mode === 'pose' ? Math.min(f.rayon, 1) : 0.5, 20)];
+      // Une enseigne ou une lanterne se vise sur le mur même ; le reste, touché dans une maison, n'a rien à y faire.
+      const mural = ficheMobilier(m.type);
+      if (pieceSous(base, p) && !(mural?.mode === 'pose' && mural.contreMur)) return { r: { ok: false, raison: f?.categorie === 'arbre' ? 'Un arbre se plante dehors, pas dans une maison.' : 'Cet objet se pose dehors, pas dans une maison.' }, fantomes };
       const r = poserExterieur(base, { type: m.type, modele: m.modele, point: p, angle: angleAdosse(base, m.type, p) || (m.angle ?? 0) });
-      return { r, fantomes: [polygoneRegulier(p.x, p.y, f?.mode === 'pose' ? f.rayon : 0.5, 20)] };
+      return { r, fantomes };
     }
     case 'ouverture':
       return { r: poserOuvertureAuPoint(base, m.type, p, rayonMur(s), undefined, m.style) };

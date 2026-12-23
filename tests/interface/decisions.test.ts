@@ -161,15 +161,22 @@ describe('le temps pendant la construction', () => {
     expect(s.partie.etat.horloge.vitesse).toBe(2);
     expect(s.partie.enChantier).toBe(false);
   });
-  it('le joueur peut le relancer ; son choix tient jusqu’à la sortie', () => {
+  it('le joueur peut le relancer ; son choix reste en sortant', () => {
     const { s } = telephone();
     s.changerOutil('batir');
     s.partie.reglerVitesse(3);
     s.passerEnMaison();
     expect(s.partie.etat.horloge.vitesse).toBe(3);
     expect(s.partie.enChantier).toBe(false);
+    expect(lireInstantane(s.partie.instantane())?.etat.horloge.vitesse).toBe(3);
     s.changerOutil('jardin');
-    expect(s.partie.etat.horloge.vitesse).toBe(1);
+    expect(s.partie.etat.horloge.vitesse).toBe(3);
+    // Et une pause remise à la main reste une pause.
+    s.changerOutil('batir');
+    s.partie.basculerPause();
+    s.partie.basculerPause();
+    s.changerOutil('regarder');
+    expect(s.partie.etat.horloge.vitesse).toBe(0);
   });
   it('une pause voulue avant la construction reste une pause', () => {
     const { s } = telephone();

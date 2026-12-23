@@ -52,6 +52,6 @@ export interface Outil {
   /** Ce qu'un toucher choisirait ici, ou null ; sert aussi au survol de la souris. */
   viser(s: Session, ecran: Vec): Cible | null;
   toucher(s: Session, ecran: Vec): void;
-  /** Geste à lancer quand le doigt glisse depuis `depart` (px), ou null : la carte bouge. */
-  saisir(s: Session, depart: Vec): GesteOutil | null;
+  /** Geste à lancer quand le doigt glisse depuis `depart` et se trouve déjà en `ici` (px), ou null : la carte bouge. */
+  saisir(s: Session, depart: Vec, ici: Vec): GesteOutil | null;
 }

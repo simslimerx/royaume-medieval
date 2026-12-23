@@ -3,6 +3,7 @@ import { type Appui, RACCOURCIS, nomTouche, toucheDe } from '../../src/jeu/inter
 import { creerCommandes } from '../../src/jeu/interface/commandes';
 import { Clavier } from '../../src/jeu/interface/ecouteClavier';
 import { DetecteurMode, modeProbable, selonMode } from '../../src/jeu/interface/mode';
+import { prises, vuePrise } from '../../src/jeu/interface/outils/poignees';
 import { Rouleau } from '../../src/jeu/interface/souris';
 import { poseMonde } from '../../src/modele';
 import { telephone } from './outils';
@@ -69,8 +70,8 @@ describe('mode de jeu', () => {
   });
   it('les phrases parlent de souris ou de doigt', () => {
     const p = 'Chêne en main : touche le terrain pour planter.';
-    expect(selonMode(p, 'doigt')).toBe(p);
-    expect(selonMode(p, 'clavier')).toBe('Chêne en main : clique pour planter.');
+    expect(selonMode(p, 'doigt')).toBe('Chêne en main\u00a0: touche le terrain pour planter.');
+    expect(selonMode(p, 'clavier')).toBe('Chêne en main\u00a0: clique pour planter.');
     expect(selonMode('Touche un mur pour y poser une porte.', 'clavier')).toBe('Clique sur un mur pour y poser une porte.');
     expect(selonMode('Garde le doigt posé et glisse pour tracer.', 'clavier')).not.toMatch(/doigt/);
   });
@@ -315,7 +316,9 @@ it('le survol annonce ce qu’un clic choisirait, sans rien choisir', () => {
   o.s.changerOutil('batir');
   expect(o.s.survoler(o.px(4, 14))).toBe('crosshair');
   o.toucher(8.5, 8);
-  expect(o.s.survoler(o.px(11, 9))).toBe('ew-resize');
+  const q = prises(o.s, o.s.partie.etat, o.s.selection.cible!).find((x) => x.genre === 'mur' && Math.abs(x.point.x - 11) < 0.01)!;
+  const v = vuePrise(q);
+  expect(o.s.survoler(o.px(v.x, v.y))).toBe('ew-resize');
   o.s.survoler(null);
   expect(o.s.affichage().marques.some((x) => x.style === 'fantome')).toBe(false);
 });

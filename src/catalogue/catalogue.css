@@ -12,7 +12,11 @@
 .barre-fiche a { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin-left: auto; padding: 0 4px; font: 16px var(--serif); }
 .en-fiche .barre-fiche { display: flex; }
 .en-fiche :is(.recherche, .onglets, .marque) { display: none; }
+.barre-fiche .loupe { justify-content: center; padding: 0; }
+.rubriques { padding-top: 14px; }
 .en-fiche { display: flex; }
+/* Au téléphone, « Jouer » laisse sa place à la recherche dans une fiche ; il reste dans les listes. */
+@media (max-width: 480px) { .en-fiche .action { display: none; } }
 .en-fiche .barre-fiche { flex: 1; order: -1; min-width: 0; }
 .en-fiche .rang-titre { padding-left: 0; }
 
@@ -155,7 +159,7 @@
 .carte-finition b { font: 700 17px/1.2 var(--serif); color: var(--titre); }
 .carte-finition .recette { font-size: 14px; line-height: 1.3; }
 .carte-finition strong { font-size: 16px; }
-.intro + .montee { margin-top: 14px; }
+:is(.intro, .mention) + .montee { margin-top: 14px; }
 
 :is(.vignette, .marche, .categorie, .lien, .vers-style, .modele, .ligne-ressource, .jeton, .option, .carte-finition):active { background: var(--fond); }
 @media (hover: hover) { :is(.vignette, .marche, .categorie, .lien, .vers-style, .modele, .ligne-ressource, .jeton, .option, .carte-finition):hover { border-color: var(--accent); } }

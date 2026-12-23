@@ -16,6 +16,8 @@ export class Partie {
   /** Augmente à chaque changement autre que l'heure qui passe. */
   version = 0;
   plans: readonly PlanPersonnel[] = [];
+  /** Vrai si la partie ne tient que dans la page : elle sera perdue en la fermant. */
+  stockagePerdu = false;
   /** Faux tant que le joueur n'a pas décidé du sort d'une sauvegarde illisible : rien n'est écrit. */
   ecritureAutorisee = true;
   private readonly abonnes: (() => void)[] = [];
@@ -96,8 +98,8 @@ export class Partie {
     const p = this.suspension;
     if (!p) return;
     this.suspension = null;
-    // Déjà en pause avant : rien à reprendre, sauf si le joueur a relancé le temps lui-même.
-    if (p.avant > 0) this.poserVitesse(p.avant);
+    // Si le joueur a touché à la vitesse entre-temps, c'est son choix qui vaut.
+    if (!p.relancee) this.poserVitesse(p.avant);
   }
   reglerVitesse(v: number): void {
     if (this.suspension) this.suspension.relancee = true;
@@ -139,7 +141,7 @@ export class Partie {
   /** Ce qui s'enregistre : la pause de la construction ne doit pas survivre à la page. */
   private get aRanger(): EtatJeu {
     const { etat, suspension: p } = this;
-    return p && p.avant > 0 ? { ...etat, horloge: { ...etat.horloge, vitesse: p.avant } } : etat;
+    return p && !p.relancee ? { ...etat, horloge: { ...etat.horloge, vitesse: p.avant } } : etat;
   }
   sauver(): void {
     if (this.ecritureAutorisee) void this.rangement?.partie.sauver(this.aRanger);
@@ -152,10 +154,28 @@ export class Partie {
     void this.rangement.plans.finir();
   }
 
+  /** Reprend une partie copiée : un pas d'annulation, et les plans s'ajoutent à ceux du joueur. */
+  reprendreCopie(lu: { etat: EtatJeu; plans: readonly PlanPersonnel[] | null }): void {
+    const { compteur = 0 } = this.etat;
+    this.valider({ ...lu.etat, compteur: Math.max(compteur, lu.etat.compteur ?? 0) });
+    this.reglerHeure(lu.etat.horloge.heure);
+    const miens = new Set(this.plans.map((p) => JSON.stringify([p.nom, p.maison])));
+    let n = Math.max(0, ...this.plans.map((p) => Number(/^perso-(\d+)$/.exec(p.id)?.[1] ?? 0)));
+    const neufs = (lu.plans ?? []).filter((p) => !miens.has(JSON.stringify([p.nom, p.maison]))).map((p) => ({ ...p, id: `perso-${++n}` }));
+    if (neufs.length) this.changerPlans([...this.plans, ...neufs]);
+    this.finir();
+  }
+
   /** Partie et plans en un seul texte, pour l'instantané d'une page republiée. */
   instantane(): string {
     return JSON.stringify({ partie: serialiser(this.aRanger), plans: serialiserPlans(this.plans) });
   }
+}
+
+/** Relit une partie copiée par le joueur : un instantané, ou la partie seule. */
+export function lireCopie(texte: string): ReturnType<typeof lireInstantane> {
+  const net = texte.trim();
+  return lireInstantane(net) ?? lireInstantane({ partie: net });
 }
 
 /** Relit un instantané ; null s'il ne contient pas de partie lisible. */
@@ -178,6 +198,7 @@ export function surveillerStockage(partie: Partie, magasin: Pick<Magasin<EtatJeu
   partie.ecouter(() => setTimeout(() => {
     if (prevenu || magasin.support() !== 'memoire') return;
     prevenu = true;
+    partie.stockagePerdu = true;
     prevenir('Le navigateur n’a plus de place pour ta partie : elle sera perdue en fermant la page.');
   }, 2500));
 }

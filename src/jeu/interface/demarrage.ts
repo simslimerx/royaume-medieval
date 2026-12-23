@@ -37,11 +37,11 @@ async function rangementInterdit(): Promise<boolean> {
   }
 }
 
-async function charger(racine: HTMLElement, magasin: Magasin<EtatJeu>): Promise<{ etat: EtatJeu | null; ecrire: boolean; annonces: string[] }> {
+async function charger(racine: HTMLElement, magasin: Magasin<EtatJeu>): Promise<{ etat: EtatJeu | null; ecrire: boolean; annonces: string[]; perdue?: boolean }> {
   for (;;) {
     const { valeur, erreur, reparations } = await magasin.charger();
     if (!erreur) return { etat: valeur, ecrire: true, annonces: reparations?.length ? [reparations.join(' ')] : [] };
-    if (!valeur && (await rangementInterdit())) return { etat: null, ecrire: true, annonces: ['Ici, le navigateur ne garde pas ta partie : elle sera perdue en fermant la page.'] };
+    if (!valeur && (await rangementInterdit())) return { etat: null, ecrire: true, annonces: ['Ici, le navigateur ne garde pas ta partie : elle sera perdue en fermant la page.'], perdue: true };
     const reponse = await demander(racine, 'Ta partie est abîmée', valeur ? `${erreur} Veux-tu continuer avec elle ? La plus récente sera remplacée.` : `${erreur} Tu peux réessayer, ou regarder le jeu sans rien écrire dessus. Repartir de zéro efface l’ancienne partie.`, [
       ...(valeur ? [{ texte: 'Continuer avec l’ancienne', valeur: 'continuer', principal: true }] : [{ texte: 'Réessayer', valeur: 'reessayer', principal: true }]),
       { texte: 'Jouer sans enregistrer', valeur: 'lecture' },
@@ -50,7 +50,7 @@ async function charger(racine: HTMLElement, magasin: Magasin<EtatJeu>): Promise<
     if (reponse === 'reessayer') continue;
     if (reponse === 'continuer') return { etat: valeur, ecrire: true, annonces: [] };
     if (reponse === 'zero') return { etat: null, ecrire: true, annonces: [] };
-    return { etat: valeur, ecrire: false, annonces: ['Cette partie ne s’enregistre pas : l’ancienne sauvegarde reste intacte.'] };
+    return { etat: valeur, ecrire: false, annonces: ['Cette partie ne s’enregistre pas : l’ancienne sauvegarde reste intacte.'], perdue: true };
   }
 }
 
@@ -89,13 +89,14 @@ export async function demarrer(racine: HTMLElement): Promise<Application | null>
   try {
     const plans = magasinPlans();
     const garde = lireInstantane(hot()?.data);
-    const lu = garde ? { etat: garde.etat, ecrire: true, annonces: [] } : await charger(racine, magasin);
+    const lu: Awaited<ReturnType<typeof charger>> = garde ? { etat: garde.etat, ecrire: true, annonces: [] } : await charger(racine, magasin);
     const mesPlans = garde?.plans ?? (await plans.charger()).valeur ?? [];
     partie = new Partie(lu.etat ?? etatInitial(1), { partie: magasin, plans });
     partie.plans = mesPlans;
     partie.ecritureAutorisee = lu.ecrire;
+    partie.stockagePerdu = !!lu.perdue;
     const app = creerApplication(racine, partie, enPanne);
-    lu.annonces.forEach(app.annoncer);
+    for (const a of lu.annonces) app.annoncer(a);
     const p = partie;
     if (!lu.annonces.length) surveillerStockage(p, magasin, app.annoncer);
     try {

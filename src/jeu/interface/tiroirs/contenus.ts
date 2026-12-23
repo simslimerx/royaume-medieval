@@ -31,7 +31,7 @@ export function enMain(e: EntreeCatalogue, modele?: number): Main {
 
 /** Noms courts des onglets, dans l'ordre. Une famille nouvelle dans les données s'ajoute d'elle-même à la suite. */
 const NOMS_RAYONS: Readonly<Record<string, string>> = {
-  lit: 'Lits', rangement: 'Rangements', cuisson: 'Cuisson', table: 'Tables', siege: 'Sièges', bureau: 'Bureaux', bain: 'Bain', lumiere: 'Lumière', decor: 'Décor', tresor: 'Trésor', reserve: 'Réserves',
+  lit: 'Lits', rangement: 'Rangements', cuisson: 'Cuisson', preparation: 'Plans de travail', table: 'Tables', siege: 'Sièges', bureau: 'Bureaux', bain: 'Bain', lumiere: 'Lumière', decor: 'Décor', tresor: 'Trésor', reserve: 'Réserves',
 };
 export function rayonsMeubles(): [string, string][] {
   const presentes = new Set(Object.values(MEUBLES).map((f) => f.categorie as string));
@@ -136,7 +136,7 @@ export function tiroirOuvertures(s: Session, peintre: Peintre): Contenu {
       cle: e.id, nom: e.nom, sous: niveauDe(e), dessin: vignette(peintre, e),
       choisir() {
         const x = choisie();
-        if (x) s.appliquer(changerStyleOuverture(s.partie.etat, x.c, e.id));
+        if (x && s.appliquer(changerStyleOuverture(s.partie.etat, x.c, e.id))) s.styles[type] = e.id;
       },
     }));
     return { cartes, corps: etagere(cartes) };

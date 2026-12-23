@@ -329,13 +329,23 @@ function rayonEssai(s: Sujet): Boite {
   return { x0: -2, y0: -2, x1: 2, y1: 2 };
 }
 
-/** Peint un petit essai et rend les pixels. */
-function essai(objets: readonly ObjetScene[], b: Boite, palier: number, variante: Variante, temps: number): { data: Uint8ClampedArray; l: number; h: number } {
+/**
+ * Peint un petit essai et rend les pixels. Il note aussi ce que le dessin a consulté : un dessin qui n'a lu ni la nuit
+ * ni le temps n'en dépend pas, inutile de le repeindre cinq fois pour s'en assurer.
+ */
+function essai(objets: readonly ObjetScene[], b: Boite, palier: number, variante: Variante, temps: number): { data: Uint8ClampedArray; l: number; h: number; litNuit: boolean; litTemps: boolean } {
   const l = Math.max(1, Math.ceil((b.x1 - b.x0) * palier));
   const h = Math.max(1, Math.ceil((b.y1 - b.y0) * palier));
   const ctx = contexte(l, h);
-  peindre(ctx, objets, b, palier, 0, 0, envPeinture(palier, variante, temps));
-  return { data: ctx.getImageData(0, 0, l, h).data, l, h };
+  const env = envPeinture(palier, variante, temps);
+  let litNuit = false;
+  let litTemps = false;
+  const espion = Object.defineProperties({ ...env }, {
+    nuit: { enumerable: true, get: () => ((litNuit = true), env.nuit) },
+    temps: { enumerable: true, get: () => ((litTemps = true), env.temps) },
+  });
+  peindre(ctx, objets, b, palier, 0, 0, espion);
+  return { data: ctx.getImageData(0, 0, l, h).data, l, h, litNuit, litTemps };
 }
 
 const differents = (a: Uint8ClampedArray, b: Uint8ClampedArray): boolean => {
@@ -372,13 +382,14 @@ function mesurer(s: Sujet, contenu: Contenu, voulu: number): Partie[] {
     if (!habitude) {
       if (g.phases !== undefined || s.genre === 'maison') habitude = { nuit: !!g.nuit, phases: { jour: g.phases ?? 1, nuit: g.phases ?? 1 } };
       else {
-        const voir = (v: Variante, t: number): Uint8ClampedArray => essai(g.objets, b!, Math.min(32, 200 / Math.max(b!.x1 - b!.x0, b!.y1 - b!.y0)), v, t).data;
+        const voir = (v: Variante, t: number): ReturnType<typeof essai> => essai(g.objets, b!, Math.min(32, 200 / Math.max(b!.x1 - b!.x0, b!.y1 - b!.y0)), v, t);
         const jour = voir('jour', 0.4);
-        const nuit = voir('nuit', 0.4);
+        const nuit = jour.litNuit ? voir('nuit', 0.4) : jour;
         // Seuls les meubles et les feux du dehors ont des flammes ou de la vapeur.
         const bougePeutEtre = s.genre === 'meuble' || (s.genre === 'exterieur' && couche !== 'sol' && !!ficheExterieur(s.type)?.lumiere);
-        const bouge = (v: Variante, a: Uint8ClampedArray): number => (bougePeutEtre && (differents(a, voir(v, 1.9)) || differents(a, voir(v, 3.1))) ? PHASES : 1);
-        habitude = { nuit: differents(jour, nuit), phases: { jour: bouge('jour', jour), nuit: bouge('nuit', nuit) } };
+        const bouge = (v: Variante, a: ReturnType<typeof essai>): number => (bougePeutEtre && a.litTemps && (differents(a.data, voir(v, 1.9).data) || differents(a.data, voir(v, 3.1).data)) ? PHASES : 1);
+        const phases = bouge('jour', jour);
+        habitude = { nuit: nuit !== jour && differents(jour.data, nuit.data), phases: { jour: phases, nuit: nuit === jour ? phases : bouge('nuit', nuit) } };
         habitudes.set(famille, habitude);
       }
     }

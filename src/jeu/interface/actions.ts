@@ -40,7 +40,7 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
     a(nom, libelle, icone, () => s.ouvrir(s.tiroir === nom ? null : nom), { actif: s.tiroir === nom });
 
   const arme = (type: 'porte' | 'fenetre', libelle: string): Action =>
-    a(type, libelle, type, () => s.prendre(s.main?.genre === 'ouverture' && s.main.type === type ? null : { genre: 'ouverture', type }), { actif: s.main?.genre === 'ouverture' && s.main.type === type });
+    a(type, libelle, type, () => s.prendre(s.main?.genre === 'ouverture' && s.main.type === type ? null : { genre: 'ouverture', type, style: s.styles[type] }), { actif: s.main?.genre === 'ouverture' && s.main.type === type });
 
   const { main } = s;
   if (main) {
@@ -125,7 +125,7 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
           tiroir('ouverture', 'Modèle', 'modele'),
 ...(['porte', 'fenetre'] as const).map((type) => {
             const [seul, autre] = type === 'porte' ? ['Porte', 'Autre porte'] : ['Fenêtre', 'Autre fenêtre'];
-            return a(type, type === o.type ? autre! : seul!, type, () => s.prendre({ genre: 'ouverture', type, ...(type === o.type && o.style && { style: o.style }) }));
+            return a(type, type === o.type ? autre! : seul!, type, () => s.prendre({ genre: 'ouverture', type, style: (type === o.type && o.style) || s.styles[type] }));
           }),
           a('supprimer', 'Supprimer', 'supprimer', () => s.appliquer(supprimerOuverture(etat, c.maisonId, c.ouvertureId)), { danger: true }),
         ],
@@ -159,8 +159,8 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
       const poser = (type: 'porte' | 'fenetre', libelle: string): Action =>
         a(type, libelle, type, () => {
           // Un mur est déjà touché : on pose tout de suite, au milieu.
-          if (partie?.genre === 'mur') s.appliquer(poserOuverture(etat, { type, maisonId: m.id, pieceId: partie.pieceId, cote: partie.cote, ou: 0.5 }));
-          else s.prendre({ genre: 'ouverture', type });
+          if (partie?.genre === 'mur') s.appliquer(poserOuverture(etat, { type, maisonId: m.id, pieceId: partie.pieceId, cote: partie.cote, ou: 0.5, style: s.styles[type] }));
+          else s.prendre({ genre: 'ouverture', type, style: s.styles[type] });
         });
       const coin = (plus: Partial<Action>): Action => a('coin', 'Pan coupé', 'coin', () => {
         if (partie?.genre === 'sommet') s.appliquer(couperCoin(etat, m.id, p.id, partie.index));

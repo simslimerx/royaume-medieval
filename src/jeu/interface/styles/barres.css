@@ -82,9 +82,10 @@
 .suite-avant { --fondu-avant: 34px; }
 .suite-apres { --fondu-apres: 34px; }
 
-.haut .bi.chantier .icone { display: none; }
-.haut > .heure + .bi.chantier { flex: 0 0 70px; }
-.haut .bi.chantier span { white-space: normal; font-size: 10.5px; line-height: 1.12; }
+.haut .bi.chantier { color: var(--accent); }
+.haut > .heure + .bi.chantier { flex: 0 0 78px; }
+@media (max-width: 375px) and (orientation: portrait) { .haut > .heure + .bi.chantier { flex-basis: 62px; } .haut .bi.chantier span { white-space: normal !important; } .haut .bi.chantier .icone { height: 16px; } }
+.haut .bi.chantier span { white-space: nowrap; font-size: 10px; letter-spacing: -0.02em; }
 .bi.terminer { background: var(--accent); color: #fff6e0; font-weight: 600; }
 :root[data-moment='nuit'] .bi.terminer { color: #1c1410; }
 .rangee .bi.terminer { flex-grow: 2; }
@@ -108,11 +109,16 @@
 
 .doigt-seul { position: absolute; left: 8px; bottom: calc(var(--bas, 68px) + 8px); display: flex; border-radius: 12px; background: var(--verre); }
 .doigt-seul .bi { width: 56px; border-radius: 12px; }
-.indication { position: absolute; left: 50%; top: calc(66px + env(safe-area-inset-top)); transform: translateX(-50%); width: min(370px, calc(100% - 24px)); display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 14px; background: var(--carte); border: 1px solid var(--trait); }
+.invite .conseil { font: 13px/1.3 system-ui, sans-serif; color: var(--encre-douce); }
+.indication { pointer-events: none; position: absolute; left: 50%; top: calc(66px + env(safe-area-inset-top)); transform: translateX(-50%); width: min(370px, calc(100% - 24px)); display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 14px; background: var(--carte); border: 1px solid var(--trait); }
 .indication .schema { flex: none; width: 84px; }
 .indication p { flex: 1; font-size: 15px; line-height: 1.35; }
 .indication b { display: block; font-weight: 600; }
-.indication button { min-width: 48px; min-height: 48px; padding: 0 8px; color: var(--accent); font-weight: 600; }
+@media (orientation: landscape) {
+  .indication { left: 8px; top: auto; bottom: 66px; transform: none; width: auto; max-width: 250px; padding: 6px 10px; gap: 8px; }
+  .indication .schema { width: 48px; }
+  .indication p { font-size: 12.5px; line-height: 1.25; }
+}
 .ecrit .doigt-seul { visibility: hidden; }
 @media (orientation: landscape) { .doigt-seul { bottom: 8px; } }
 
@@ -126,7 +132,6 @@
 /* Très petite fenêtre : des icônes seules, leur nom reste lu par les lecteurs d'écran. */
 @media (max-width: 345px) {
   .haut .bi span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .haut .bi.chantier .icone { display: block; }
   .haut > .heure + .bi, .haut > .heure + .bi.chantier { flex: 0 0 44px; }
   .haut .bi { flex: 0 0 44px; }
   .cadran { display: none; }

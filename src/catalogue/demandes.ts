@@ -1,0 +1,18 @@
+import type { IdFinition } from '../donnees/finitions';
+import { entreesDe, listerCatalogue } from './index';
+import { dessinerFinition, dessinerVignette } from './vignette';
+
+/** Un dessin décrit par des données seules : il peut ainsi se faire dans la page ou dans un ouvrier (Web Worker). */
+export type Demande =
+  | { genre: 'vignette'; /** `cle` de la fiche. */ cle: string; modele: number; hauteur?: number; finition?: IdFinition; garniture?: number }
+  | { genre: 'finition'; id: IdFinition };
+
+let parCle: Map<string, ReturnType<typeof entreesDe>[number]> | undefined;
+
+export function executer(canevas: HTMLCanvasElement, d: Demande, nuit: boolean): void {
+  if (d.genre === 'finition') return dessinerFinition(canevas, d.id, nuit);
+  parCle ??= new Map(listerCatalogue().sections.flatMap(entreesDe).map((e) => [e.cle, e]));
+  const e = parCle.get(d.cle);
+  if (!e) throw new Error(`Fiche inconnue : ${d.cle}`);
+  dessinerVignette(canevas, e, d.modele, nuit, d.hauteur, d.finition, d.garniture);
+}

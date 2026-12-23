@@ -176,7 +176,8 @@ async function partie(vue) {
   verifier((await maisons()).length === 1 && maison.pieces.length === 2, 'deux pièces dans la même maison');
 
   // ── Tirer un mur de la pièce choisie
-  await t.glisser([await m(13.75, 8), await m(14.6, 8.1), await m(14.78, 8.1)], () => photo('mur-tire', false));
+  const retrait = 22 / (await echelle());
+  await t.glisser([await m(14 - retrait, 8), await m(14.8 - retrait, 8.1), await m(15.03 - retrait, 8.1)], () => photo('mur-tire', false));
   verifier(Math.max(...(await maisons())[0].pieces[1].contour.map((p) => p.x)) - 9 > -0.02, 'le mur de droite a reculé d’un mètre');
 
   // ── Sol, murs, toit
@@ -438,8 +439,9 @@ async function accoler() {
   const { contexte, t } = await ouvrir('portrait');
   await t.bouton('Bâtir');
   let essais = 0;
-  for (const ecart of [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 18, 21, 24, 26, 30]) {
-    for (const y of [262, 330]) {
+  for (const ecart of [-22, -18, -14, -10, -6, -3, 0, 1, 2, 3, 4, 6, 8, 10, 12, 15, 18, 21, 24, 26, 30]) {
+    // Entre deux ronds : eux seuls tirent un coin ou un mur.
+    for (const y of [297, 353]) {
       await t.glisser([{ x: 80, y: 250 }, { x: 240, y: 400 }]);
       const avant = await t.lire(() => JSON.stringify(window.jeu.session.partie.etat.maisons[0].pieces[0].contour));
       const droite = await t.lire(() => {
@@ -451,7 +453,7 @@ async function accoler() {
       const etat = await t.etat();
       const pieces = etat.maisons.flatMap((m) => m.pieces.map((p) => JSON.stringify(p.contour)));
       verifier(pieces.includes(avant), `à ${ecart} px, la première pièce ne change pas`);
-      verifier(pieces.length === 2, `à ${ecart} px, une deuxième pièce naît (${pieces.length})`);
+      verifier(pieces.length === 2 && etat.maisons.length === 1, `à ${ecart} px, la deuxième pièce est accolée (${pieces.length} pièces, ${etat.maisons.length} maisons)`);
       essais++;
       await t.bouton('Annuler', '.haut');
       await t.bouton('Annuler', '.haut');
@@ -556,6 +558,67 @@ async function petitsEcrans() {
     await page.screenshot({ path: join(sortie, `taille-${largeur}.png`) });
     await contexte.close();
   }
+}
+
+/** Dans un cadre isolé sans stockage : la partie se copie, puis se reprend dans une page neuve. */
+async function emporter() {
+  const contexte = await navigateur.newContext({ viewport: VUES.portrait, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'fr-FR' });
+  const isoler = async () => {
+    const page = await contexte.newPage();
+    derniere = page;
+    page.on('pageerror', (e) => erreurs.push(`cadre isolé : ${e.stack}`));
+    await page.route('**/cadre.html', (r) => r.fulfill({ contentType: 'text/html', body: '<meta name="viewport" content="width=device-width"><body style="margin:0"><iframe sandbox="allow-scripts" src="jeu.html" style="border:0;position:fixed;width:100%;height:100%"></iframe>' }));
+    // Un cadre isolé n'a pas d'origine : le serveur d'essai doit accepter de lui donner les scripts.
+    await page.route('**/*.{js,css}', async (r) => r.fulfill({ response: await r.fetch(), headers: { 'access-control-allow-origin': '*', 'content-type': r.request().url().endsWith('.css') ? 'text/css' : 'text/javascript' } }));
+    await page.goto(adresse.replace('jeu.html', 'cadre.html'));
+    await page.waitForTimeout(500);
+    const cadre = page.frames()[1];
+    await cadre.waitForFunction(() => window.jeu?.moteur, null, { timeout: 60000 });
+    return { page, cadre };
+  };
+  const a = await isoler();
+  verifier(await a.cadre.locator('.bandeau').getByText('Copier ma partie').isVisible(), 'sans stockage, le bandeau propose de copier la partie');
+  await a.page.screenshot({ path: join(sortie, 'cadre-01-bandeau.png') });
+  await a.cadre.evaluate(() => { const { session: s } = window.jeu; s.changerOutil('batir'); });
+  await a.cadre.getByText('D’accord').tap();
+  await a.page.touchscreen.tap(20, 300);
+  await a.cadre.evaluate(() => window.jeu.session.ouvrir('plans'));
+  await a.cadre.locator('.plan .carte').first().tap();
+  await a.page.touchscreen.tap(195, 380);
+  await a.page.waitForTimeout(400);
+  const maisons = await a.cadre.evaluate(() => JSON.stringify(window.jeu.session.partie.etat.maisons));
+  verifier(maisons.length > 10, 'une maison dans le cadre');
+  await a.cadre.locator('.outils').getByText('Menu').tap();
+  await a.cadre.getByText('Copier ou reprendre').tap();
+  await a.cadre.getByText('Copier ma partie').last().tap();
+  const texte = await a.cadre.locator('.dialogue textarea').inputValue();
+  await a.cadre.locator('.dialogue .principal').tap();
+  await a.page.waitForTimeout(300);
+  verifier((await a.cadre.locator('.mot').textContent()).length > 5, 'la copie dit ce qui s’est passé');
+  await a.page.screenshot({ path: join(sortie, 'cadre-02-copier.png') });
+  await a.cadre.getByText('Fermer').tap();
+  await a.cadre.evaluate(() => document.querySelector('.outils button:last-child').click());
+  await a.cadre.evaluate(() => { window.jeu.session.ouvrir('menu'); });
+  await a.cadre.locator('.tiroir').getByText('Aide').tap();
+  verifier(/ne s’enregistre pas/.test(await a.cadre.locator('.aide').innerText()), 'l’aide dit que la partie ne s’enregistre pas');
+  await a.page.close();
+  const b = await isoler();
+  await b.cadre.getByText('D’accord').tap();
+  await b.cadre.locator('.outils').getByText('Menu').tap();
+  await b.cadre.getByText('Copier ou reprendre').tap();
+  await b.cadre.getByText('Reprendre une partie copiée').tap();
+  await b.cadre.locator('.dialogue textarea').fill('n’importe quoi');
+  await b.cadre.locator('.dialogue .principal').tap();
+  verifier(/pas une partie/.test(await b.cadre.locator('.mot').textContent()), 'un mauvais texte est refusé, sans fermer');
+  await b.cadre.locator('.dialogue textarea').fill(texte);
+  await b.cadre.locator('.dialogue .principal').tap();
+  await b.page.waitForTimeout(600);
+  const mettreEnOrdre = (v) => (Array.isArray(v) ? v.map(mettreEnOrdre) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, mettreEnOrdre(v[k])])) : v);
+  const revenues = await b.cadre.evaluate(() => JSON.stringify(window.jeu.session.partie.etat.maisons));
+  verifier(JSON.stringify(mettreEnOrdre(JSON.parse(revenues))) === JSON.stringify(mettreEnOrdre(JSON.parse(maisons))), 'la partie copiée revient dans une page neuve');
+  await b.page.screenshot({ path: join(sortie, 'cadre-03-reprise.png') });
+  await contexte.close();
+  console.log('Partie copiée puis reprise dans un cadre isolé.');
 }
 
 /** L'objet reste en main, le temps s'arrête en Bâtir, la page Niveaux. */
@@ -734,6 +797,11 @@ async function ordinateur(largeur, hauteur, complet) {
   verifier(await lire(() => document.querySelector('.aide').hidden), 'Échap ferme le panneau');
 
   // Écrire dans un champ ne déclenche rien.
+  await touche('Digit3');
+  await touche('Digit3');
+  if (await lire(() => window.jeu.session.tiroir !== 'meubles')) await touche('Digit3');
+  verifier(await lire(() => { const o = document.querySelector('.tiroir .onglets'); return o.scrollWidth <= o.clientWidth + 1 && [...o.children].every((b) => b.getBoundingClientRect().right <= innerWidth); }), 'tous les onglets de Meubler se voient');
+  await photo('onglets');
   await touche('Digit5');
   await page.locator('.catalogue input').fill('');
   await page.locator('.catalogue input').pressSequentially('rm2 lit');
@@ -800,7 +868,8 @@ async function mesurer() {
     const ys = m.pieces[0].contour.map((p) => p.y + m.y);
     return { x: Math.min(...xs), y: (Math.min(...ys) + Math.max(...ys)) / 2 };
   });
-  await va(await t.m(mur.x + 0.25, mur.y), await t.m(mur.x - 1.35, mur.y));
+  const retrait = await t.lire(() => 22 / window.jeu.session.camera.vue.echelle);
+  await va(await t.m(mur.x + retrait, mur.y), await t.m(mur.x + retrait - 1.6, mur.y));
   await relever('mur tiré');
   console.table(lignes);
   await contexte.close();
@@ -808,12 +877,15 @@ async function mesurer() {
 
 let echec = null;
 try {
-  for (const vue of ['ordinateur', 'tailles', 'accoler'].includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
+  for (const vue of ['ordinateur', 'tailles', 'accoler', 'emporter'].includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
     if (!('mesure' in options)) {
       await partie(vue);
       await menus(vue);
       await decisions(vue);
-      if (vue === 'portrait') await accoler();
+      if (vue === 'portrait') {
+        await accoler();
+        await emporter();
+      }
       if (vue === 'paysage') await petitsEcrans();
     }
   }
@@ -823,7 +895,8 @@ try {
   }
   if (options.vue === 'tailles') await petitsEcrans();
   if (options.vue === 'accoler') await accoler();
-  if (!['ordinateur', 'tailles', 'accoler'].includes(options.vue)) await mesurer();
+  if (options.vue === 'emporter') await emporter();
+  if (!['ordinateur', 'tailles', 'accoler', 'emporter'].includes(options.vue)) await mesurer();
 } catch (e) {
   echec = e;
   await derniere?.screenshot({ path: join(sortie, 'echec.png') }).catch(() => {});

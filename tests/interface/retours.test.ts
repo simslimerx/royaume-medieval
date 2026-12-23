@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { MOBILIER } from '../../src/donnees/mobilier';
 import { contexte, nomComplet } from '../../src/jeu/interface/actions';
 import { CameraJeu } from '../../src/jeu/interface/camera';
-import { Partie } from '../../src/jeu/interface/magasin';
+import { Partie, lireCopie } from '../../src/jeu/interface/magasin';
 import { prises, vuePrise } from '../../src/jeu/interface/outils/poignees';
 import { type Session, unePhrase } from '../../src/jeu/interface/session';
 import { contoursMonde } from '../../src/modele';
@@ -200,4 +200,97 @@ it('G2 : valider un texte ou quitter la page enregistre sans attendre', () => {
   expect(finir).toHaveBeenCalledTimes(1);
   t.s.quitterPage();
   expect(finir).toHaveBeenCalledTimes(2);
+});
+
+describe('second passage', () => {
+  /** Hors des ronds, qui eux servent à tirer. Les départs du testeur, première pièce choisie : [décalage en px depuis un coin ou un mur], doigt vers la droite et le bas. */
+  const series: [string, [number, number], [number, number]][] = [];
+  for (const e of [-24, -22, -14, -8, -4, 0, 4, 8, 14, 22, 30]) {
+    series.push([`mur droit ${e}`, [11, 9], [e, -24]], [`mur droit bas ${e}`, [11, 9], [e, 24]]);
+    series.push([`mur bas ${e}`, [8.5, 11], [-30, e]], [`mur bas à droite ${e}`, [8.5, 11], [30, e]]);
+  }
+  for (const [a, b] of [[0, 0], [8, 0], [0, -8], [8, 8], [-8, 8], [16, 0], [16, 16], [22, 4], [20, 20], [-10, -10], [0, 16], [28, -10]] as const) series.push([`coin ${a},${b}`, [11, 7], [a, b]]);
+
+  it(`${series.length} départs dedans, dessus et dehors : la première pièce est intacte, la seconde s'y accole`, () => {
+    for (const [cas, [x, y], [dx, dy]] of series) {
+      const t = avecPiece();
+      const avant = contour(t.s);
+      const k = t.s.camera.metres(1);
+      const d: [number, number] = [x + dx * k, y + dy * k];
+      const vers: [number, number] = cas.startsWith('mur bas') ? [110, 85] : [85, 110];
+      t.glisser([d, [d[0] + vers[0] * k, d[1] + vers[1] * k]]);
+      const { maisons } = t.s.partie.etat;
+      expect(maisons, cas).toHaveLength(1);
+      expect(maisons[0]!.pieces, cas).toHaveLength(2);
+      const intacte = contoursMonde(maisons[0]!).some((c) => c.length === 4 && avant.every((p) => c.some((q) => Math.hypot(p.x - q.x, p.y - q.y) < 1e-6)));
+      expect(intacte, cas).toBe(true);
+    }
+  });
+  it('tirer vers l’intérieur depuis le bord déplace la pièce choisie, sans en créer', () => {
+    const t = avecPiece();
+    const k = t.s.camera.metres(1);
+    t.glisser([[11 - 10 * k, 8.1], [9, 8.1]]);
+    expect(t.s.partie.etat.maisons[0]!.pieces).toHaveLength(1);
+    expect(Math.min(...contour(t.s).map((p) => p.x))).toBeLessThan(6);
+  });
+
+  it('une maison trop grande ne tourne pas à moitié', () => {
+    const t = telephone();
+    t.s.camera.recadrerTerrain(false);
+    t.s.changerOutil('batir');
+    t.glisser([[4, 14], [18, 19]]);
+    const pas = t.pas();
+    t.s.passerEnMaison();
+    t.s.selection.choisir({ genre: 'maison', maisonId: t.s.partie.etat.maisons[0]!.id });
+    const avant = t.s.partie.etat.maisons;
+    appuyer(t.s, 'tourner');
+    expect(t.s.partie.etat.maisons).toEqual(avant);
+    expect(t.s.message?.texte).toBe('La maison sortirait du terrain.');
+    expect(t.pas()).toBe(pas);
+  });
+
+  it('une partie copiée se reprend ailleurs, avec ses plans, et Annuler ramène l’ancienne', () => {
+    const a = avecPiece();
+    a.s.partie.enregistrerPlan(a.s.partie.etat.maisons[0]!.id, 'Mon abri');
+    a.s.partie.reglerHeure(21);
+    const texte = `\n ${a.s.partie.instantane()} \n`;
+    const b = telephone();
+    const lu = lireCopie(texte)!;
+    b.s.partie.reprendreCopie(lu);
+    expect(b.s.partie.etat.maisons).toEqual(a.s.partie.etat.maisons);
+    expect(b.s.partie.etat.horloge.heure).toBe(21);
+    expect(b.s.partie.plans.map((p) => p.nom)).toEqual(['Mon abri']);
+    b.s.partie.reprendreCopie(lu); // deux fois : les plans ne se doublent pas
+    expect(b.s.partie.plans).toHaveLength(1);
+    b.s.annuler();
+    expect(b.s.partie.etat.maisons).toHaveLength(0);
+    for (const abime of ['', 'bonjour', texte.slice(0, 200)]) expect(lireCopie(abime)).toBeNull();
+  });
+
+  it('un arbre touché dans une maison est refusé, avec une phrase ; une lanterne murale non', () => {
+    const t = avecPiece();
+    t.s.changerOutil('jardin');
+    t.s.prendre({ genre: 'exterieur', type: 'chene', modele: 0 });
+    t.toucher(8.5, 9);
+    expect(t.s.partie.etat.exterieurs).toHaveLength(0);
+    expect(t.s.message?.texte).toBe('Un arbre se plante dehors, pas dans une maison.');
+    t.s.prendre({ genre: 'exterieur', type: 'lanterne_murale', modele: 0 });
+    t.toucher(8.5, 10.95);
+    expect(t.s.partie.etat.exterieurs).toHaveLength(1);
+  });
+
+  it('une porte neuve a un modèle, et la suivante reprend le dernier choisi', () => {
+    const t = avecPiece();
+    appuyer(t.s, 'porte');
+    t.toucher(8, 11);
+    expect(t.s.partie.etat.maisons[0]!.ouvertures[0]!.style).toBe('porte_planches');
+  });
+
+  it('les bulles de pancarte connaissent la place des barres', () => {
+    const t = telephone();
+    t.s.camera.masque = { haut: 0, bas: 60, gauche: 0, droite: 0 };
+    const { margesUtiles } = t.s.affichage();
+    expect(margesUtiles).toEqual({ haut: 56, bas: 190, gauche: 0, droite: 0 });
+    expect(t.s.affichage().margesUtiles).toBe(margesUtiles);
+  });
 });

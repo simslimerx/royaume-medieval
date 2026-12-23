@@ -69,6 +69,8 @@ export class Session implements EcouteurGestes {
   aimant = true;
   /** Derniers matériaux choisis : les prochaines pièces les reprennent. */
   materiaux: { sol?: string; mur?: string; toit?: string } = {};
+  /** Derniers modèles de porte et de fenêtre choisis : les prochaines les reprennent. */
+  readonly styles: { porte: string; fenetre: string } = { porte: 'porte_planches', fenetre: 'volet_bois' };
   readonly selection = new Selection();
   readonly camera: CameraJeu;
   guides: Guides = { marques: [] };
@@ -311,7 +313,7 @@ export class Session implements EcouteurGestes {
     else if (this.main) this.geste = gestePoser(this, this.main, depart);
     else {
       const prise = attraper(this, depart);
-      this.geste = prise ? tirer(this, prise, depart) : OUTILS[this.outil].saisir(this, depart);
+      this.geste = prise ? tirer(this, prise, depart) : OUTILS[this.outil].saisir(this, depart, p);
     }
     this.longue = null;
     this.carteAuDoigt = !this.geste;
@@ -537,11 +539,16 @@ export class Session implements EcouteurGestes {
     return this.toitsFermes.size ? ouverts.filter((id) => !this.toitsFermes.has(id)) : ouverts;
   }
 
+  /** Place prise par les barres et le tiroir : les bulles de pancarte restent à côté. */
+  private margesUtiles = { haut: 0, droite: 0, bas: 0, gauche: 0 };
   /** La bulle qu'on écrit se voit à tous les zooms. */
   affichage(): Affichage {
     const { apercu } = this.guides;
     const grille = this.outil === 'batir' || (!!this.geste && !this.carteAuDoigt);
-    return { grille, toitsOuverts: this.toitsOuverts(), marques: this.marques(), ...(this.ecriture && { etiquettes: 'toujours' as const }), ...(apercu && { apercu: { ...apercu, horloge: this.partie.etat.horloge } }) };
+    const z = this.camera.zone;
+    const m = { haut: z.y0, gauche: z.x0, bas: this.camera.hauteur - z.y1, droite: this.camera.largeur - z.x1 };
+    if (JSON.stringify(m) !== JSON.stringify(this.margesUtiles)) this.margesUtiles = m;
+    return { margesUtiles: this.margesUtiles, grille, toitsOuverts: this.toitsOuverts(), marques: this.marques(), ...(this.ecriture && { etiquettes: 'toujours' as const }), ...(apercu && { apercu: { ...apercu, horloge: this.partie.etat.horloge } }) };
   }
 
   private marques(): readonly Marque[] {

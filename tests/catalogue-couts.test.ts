@@ -3,6 +3,7 @@ import { chercher, ecritureDe, entreesDe, familleDe, listerCatalogue, montrees, 
 import { ameliorerOuAcheter, coutsDe, embellissementsDe, joursDePaysan, prixEnClair } from '../src/catalogue/couts';
 import { TEMOIN, chercherFinitions, coutFinition, listerFinitions } from '../src/catalogue/finitions';
 import { chercherRessources, capaciteDe, fabricationsDe, indexerUsages, listerRessources, postesDe, postesEnClair, rangementsDe, ressource } from '../src/catalogue/ressources';
+import { accordsDe, genreConnu, joursLisibles, quantiteLisible, travailLisible } from '../src/catalogue/mots';
 import { FINITIONS } from '../src/donnees/finitions';
 import { METIERS } from '../src/donnees/metiers';
 import { MEUBLES } from '../src/donnees/meubles';
@@ -119,6 +120,29 @@ describe('finitions du catalogue', () => {
     const ouvrages = Object.keys(MEUBLES).flatMap((id) => recetteMeuble(id).ouvrage ?? []).sort((a, b) => a - b);
     const milieu = ouvrages[ouvrages.length >> 1]!;
     expect(Math.abs(recetteMeuble(TEMOIN).ouvrage! - milieu) / milieu).toBeLessThan(0.2);
+  });
+});
+
+describe('mots du catalogue', () => {
+  it('connaît le genre de chaque ressource', () => {
+    for (const r of ressources) expect(genreConnu(r.id), `${r.id} : genre à ajouter dans src/catalogue/mots.ts`).toBe(true);
+    expect(accordsDe('or')).toMatchObject({ sujet: 'il', objet: 'le', utilise: 'l’utilise' });
+    expect(accordsDe('peaux')).toMatchObject({ sujet: 'elles', objet: 'les', utilise: 'les utilise' });
+    expect(accordsDe('planches').accorder('débloqué')).toBe('débloquées');
+  });
+
+  it('écrit des quantités faciles à lire', () => {
+    expect(quantiteLisible('planches', 4)).toBe('4 planches');
+    expect(quantiteLisible('bois', 2.5)).toBe('2,5 bûches');
+    expect(quantiteLisible('graines_plants', 2.2)).toBe('environ 2 lots de graines et plants');
+    expect(quantiteLisible('diamant', 0.55)).toBe('environ une moitié de diamant');
+    expect(quantiteLisible('emeraude', 0.5)).toBe('une moitié d’émeraude');
+    expect(quantiteLisible('emeraude', 0.95)).toBe('environ 1 émeraude');
+    expect(quantiteLisible('verre', 0.1)).toBe('un peu de verre');
+    expect(joursLisibles(0.25)).toBe('¼ de jour');
+    expect(joursLisibles(0.1)).toBe('quelques heures');
+    expect(joursLisibles(12.1)).toBe('environ 12 jours');
+    expect(travailLisible({ materiaux: {}, jours: 7.7, metier: 'ebeniste' })).toBe('environ 7,5 jours d’ébéniste');
   });
 });
 

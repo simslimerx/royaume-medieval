@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { contexte } from '../../src/jeu/interface/actions';
 import { Partie, lireInstantane } from '../../src/jeu/interface/magasin';
+import { prises, vuePrise } from '../../src/jeu/interface/outils/poignees';
 import type { Session } from '../../src/jeu/interface/session';
 import { contoursMonde, planToutFait, poseMonde, tailleMeuble } from '../../src/modele';
 import { telephone } from './outils';
@@ -85,13 +86,19 @@ describe('bâtir', () => {
 
   it('tire un coin, tire un mur, déplace la pièce', () => {
     const t = avecPiece();
-    t.glisser([[11, 11], [12.02, 12.03]]);
+    const rond = (x: number, y: number): [number, number] => {
+      const v = vuePrise(prises(t.s, t.s.partie.etat, t.s.selection.cible!).find((q) => Math.hypot(q.point.x - x, q.point.y - y) < 0.01)!);
+      return [v.x, v.y];
+    };
+    const [cx, cy] = rond(11, 11);
+    t.glisser([[cx, cy], [cx + 1.02, cy + 1.03]]);
     expect(boite(t.s)[2]).toBe(12);
     const [c] = contoursMonde(t.s.partie.etat.maisons[0]!);
     expect(c).toContainEqual({ x: 12, y: 12 });
     t.s.annuler();
     t.s.toucher(t.px(8.5, 9), { double: false });
-    t.glisser([[11, 9], [13.03, 9.2]]);
+    const [mx, my] = rond(11, 9);
+    t.glisser([[mx, my], [mx + 2.03, my + 0.2]]);
     expect(boite(t.s)).toEqual([6, 7, 13, 11]);
     t.glisser([[9, 9], [9, 11.04]]);
     expect(boite(t.s)).toEqual([6, 9, 13, 13]);

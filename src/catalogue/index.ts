@@ -259,21 +259,42 @@ export function filtreTexte(texte: string): (...noms: string[]) => boolean {
   };
 }
 
+/** Mots que l'on peut écrire pour trouver toute une famille : « lit » mène aussi à la paillasse et aux baldaquins. */
+const MOTS_CLES: Readonly<Record<string, string>> = {
+  lit: 'lit dormir chambre', rangement: 'rangement ranger', tresor: 'trésor coffre', reserve: 'réserve provisions ranger', cuisson: 'cuisson cuisine feu cheminée',
+  preparation: 'cuisine plan de travail comptoir', table: 'table', siege: 'siège chaise fauteuil', bureau: 'bureau écrire', bain: 'bain baignoire laver', lumiere: 'lumière lampe éclairage',
+  arbre: 'arbre', fleurs: 'fleur', vegetation: 'plante', cloture: 'clôture barrière', mur: 'mur', sol: 'sol plancher', toit: 'toit toiture', porte: 'porte', fenetre: 'fenêtre',
+};
+function motsCles(e: EntreeCatalogue): string {
+  const rayon = e.source === 'meuble' ? MEUBLES[e.id]?.categorie
+    : e.source === 'ouverture' ? OUVERTURES[e.id]?.type
+    : e.source === 'exterieur' ? (EXTERIEUR as Readonly<Record<string, DefExterieur>>)[e.id]?.categorie
+    : e.source === 'mobilier' ? (MOBILIER as Readonly<Record<string, DefMobilier>>)[e.id]?.categorie : e.source;
+  return MOTS_CLES[rayon ?? ''] ?? '';
+}
+
 export interface Trouvaille {
   e: EntreeCatalogue;
   /** Premier modèle dont le nom correspond, quand celui de l'élément ne suffit pas. */
   modele?: number;
 }
 
-/** Les éléments dont le nom, ou celui d'un modèle, contient un début de mot pour chaque mot cherché. Recherche vide : tout. */
+/** Les éléments dont le nom, celui d'un modèle ou la famille contient un début de mot pour chaque mot cherché, les noms d'abord. Recherche vide : tout. */
 export function chercher(c: Catalogue, texte: string): { section: SectionCatalogue; trouvailles: Trouvaille[] }[] {
   const correspond = filtreTexte(texte);
   return c.sections.flatMap((section) => {
-    const trouvailles = entreesDe(section).flatMap((e): Trouvaille[] => {
-      if (correspond(e.nom)) return [{ e }];
+    const parNom: Trouvaille[] = [];
+    const parFamille: Trouvaille[] = [];
+    for (const e of entreesDe(section)) {
+      if (correspond(e.nom)) {
+        parNom.push({ e });
+        continue;
+      }
       const modele = e.modeles.findIndex((m) => correspond(e.nom, m));
-      return modele < 0 ? [] : [{ e, modele }];
-    });
+      if (modele >= 0) parNom.push({ e, modele });
+      else if (correspond(e.nom, motsCles(e))) parFamille.push({ e });
+    }
+    const trouvailles = [...parNom, ...parFamille];
     return trouvailles.length ? [{ section, trouvailles }] : [];
   });
 }

@@ -40,6 +40,9 @@ kbd { padding: 3px 8px 2px; border-radius: 6px; background: var(--carte); font-s
   .rangee .bi { width: auto; min-width: 80px; min-height: 60px; }
   .tiroir { width: min(340px, var(--tiroir-max, 340px)); }
   .etagere { grid-template-columns: repeat(3, 1fr); }
+  /* La place ne manque pas : tous les onglets se voient. */
+  .tiroir .onglets { flex-wrap: wrap; overflow: visible; }
+  .tiroir .onglets button { min-width: 46px; height: 44px; padding: 0 10px; font-size: 14.5px; }
   .contenu { padding-inline: 24px; }
 }
 @media (orientation: landscape) and (min-width: 1100px) and (min-height: 600px) { .bas > :is(.contexte, .tiroir) { --haut: 64px; } }

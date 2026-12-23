@@ -1,3 +1,4 @@
+import type { Atelier } from './atelier';
 import { h } from './dom';
 
 export interface OptionsPose {
@@ -11,6 +12,8 @@ export interface OptionsPose {
   cle?: string;
   /** Travail préalable, fait morceau par morceau ; rend vrai quand le dessin peut commencer. */
   preparer?: () => boolean;
+  /** Le même dessin décrit par des données, pour le confier à un ouvrier. */
+  demande?: unknown;
 }
 type Peindre = (canevas: HTMLCanvasElement, nuit: boolean) => void;
 
@@ -31,12 +34,25 @@ interface Dessin extends OptionsPose {
   proche: boolean;
   /** Ce qui est peint (moment et taille), vide si rien. */
   etat: string;
+  /** Ce qu'un ouvrier est en train de peindre. */
+  enCours?: string;
 }
 
 /** Temps de dessin accordé à chaque image (ms) ; un dessin commencé va jusqu'au bout. */
 const BUDGET = 6;
+/** Sans défilement depuis ce temps (ms), la page est au repos : c'est là que l'on dessine. */
+const REPOS = 90;
+/** Pendant un défilement, au plus un dessin par période (ms), et seulement pour combler une case vide à l'écran. */
+const SECOURS = 220;
+/** Distance à l'écran (px) où une case vide mérite d'être comblée sans attendre le repos. */
+const PRES = 500;
 
-export function creerPeintre(nuit: boolean, signaler: (message: string) => void): Peintre {
+/**
+ * `avance` : pour les longues pages. Rien ne se dessine pendant le défilement, sauf une case restée vide ; au repos, les dessins
+ * se préparent un à un jusqu'à cette distance de l'écran (px). Absent : seulement ce qui approche, sans attendre le repos.
+ * `atelier` (avec `avance`) : des ouvriers font les dessins qui ont une `demande` ; la page ne fait que poser leurs images.
+ */
+export function creerPeintre(nuit: boolean, signaler: (message: string) => void, { avance, atelier }: { avance?: number; atelier?: Atelier<never> } = {}): Peintre {
   const dessins = new Map<HTMLCanvasElement, Dessin>();
   /** Canevas à examiner à la prochaine image. */
   const attente = new Set<HTMLCanvasElement>();
@@ -44,6 +60,9 @@ export function creerPeintre(nuit: boolean, signaler: (message: string) => void)
   const faits = new Map<string, HTMLCanvasElement>();
   const montre = new WeakMap<HTMLCanvasElement, string>();
   let prevu = false;
+  let dernierDefilement = -Infinity;
+  let dernierSecours = -Infinity;
+  if (avance !== undefined) document.addEventListener('scroll', () => { dernierDefilement = performance.now(); }, { passive: true, capture: true });
 
   const recopier = (canevas: HTMLCanvasElement, cle: string): boolean => {
     const source = faits.get(cle);
@@ -54,17 +73,26 @@ export function creerPeintre(nuit: boolean, signaler: (message: string) => void)
     return true;
   };
 
-  const peindre = (canevas: HTMLCanvasElement, d: Dessin): void => {
+  /** Moment et taille que doit avoir un dessin ; rien si le canevas n'a pas de place. */
+  const viser = (canevas: HTMLCanvasElement, d: Dessin): { l: number; haut: number; deNuit: boolean; etat: string } | undefined => {
     const ratio = Math.min(2, window.devicePixelRatio || 1);
     const l = Math.round(canevas.clientWidth * ratio);
     const haut = Math.round(canevas.clientHeight * ratio);
     const deNuit = d.toujours ? d.toujours === 'nuit' : nuit;
-    const etat = `${deNuit}-${l}x${haut}`;
-    if (!l || !haut || etat === d.etat) return;
-    d.etat = etat;
+    return l && haut ? { l, haut, deNuit, etat: `${deNuit}-${l}x${haut}` } : undefined;
+  };
+  const tailler = (canevas: HTMLCanvasElement, d: Dessin, v: { l: number; haut: number; etat: string }): void => {
+    d.etat = v.etat;
     montre.delete(canevas);
-    canevas.width = l;
-    canevas.height = haut;
+    canevas.width = v.l;
+    canevas.height = v.haut;
+  };
+
+  const peindre = (canevas: HTMLCanvasElement, d: Dessin): void => {
+    const v = viser(canevas, d);
+    if (!v || v.etat === d.etat) return;
+    const { deNuit } = v;
+    tailler(canevas, d, v);
     try {
       const cle = d.cle && `${d.cle}|${deNuit}`;
       if (cle && recopier(canevas, cle)) return;
@@ -90,18 +118,89 @@ export function creerPeintre(nuit: boolean, signaler: (message: string) => void)
     return Math.max(0, r.top - innerHeight, -r.bottom) + Math.max(0, r.left - innerWidth, -r.right) / 4;
   };
 
+  /** Donne aux ouvriers les dessins les plus proches de l'écran ; ce qui existe déjà est simplement recopié. */
+  const confier = (liste: readonly { canevas: HTMLCanvasElement; d: Dessin }[]): void => {
+    const commandes = new Set([...dessins.values()].flatMap((d) => (d.enCours && d.cle ? [`${d.cle}|${d.enCours}`] : [])));
+    for (const { canevas, d } of liste) {
+      const v = viser(canevas, d);
+      if (!v || v.etat === d.etat) {
+        attente.delete(canevas);
+        continue;
+      }
+      const cle = d.cle && `${d.cle}|${v.deNuit}`;
+      if (cle && faits.has(cle)) {
+        const avant = d.etat;
+        tailler(canevas, d, v);
+        if (recopier(canevas, cle)) {
+          attente.delete(canevas);
+          continue;
+        }
+        d.etat = avant;
+      }
+      // Le même dessin est déjà commandé : on le recopiera.
+      if (d.cle && commandes.has(`${d.cle}|${v.etat}`)) continue;
+      if (!atelier!.libre()) return;
+      d.enCours = v.etat;
+      if (d.cle) commandes.add(`${d.cle}|${v.etat}`);
+      atelier!.demander(d.demande as never, v.l, v.haut, v.deNuit).then((image) => {
+        d.enCours = undefined;
+        // Entre-temps, le canevas a pu changer de dessin, de taille ou de moment : l'image ne sert plus.
+        if (image && dessins.get(canevas) === d && (!canevas.isConnected || viser(canevas, d)?.etat === v.etat)) {
+          tailler(canevas, d, v);
+          canevas.getContext('2d')!.drawImage(image, 0, 0);
+          if (cle) {
+            montre.set(canevas, cle);
+            faits.set(cle, canevas);
+          }
+          attente.delete(canevas);
+        }
+        image?.close();
+        planifier();
+      }, (erreur: unknown) => {
+        d.enCours = undefined;
+        if (dessins.get(canevas) === d) signalerEchec(canevas, d, erreur);
+        planifier();
+      });
+    }
+  };
+
   const suite = (): void => {
     prevu = false;
     const debut = performance.now();
     const aPeindre: { canevas: HTMLCanvasElement; d: Dessin; loin: number }[] = [];
     for (const canevas of attente) {
       const d = dessins.get(canevas);
+      if (d && avance !== undefined) {
+        // Une vue rangée de côté garde ses dessins en attente : le guetteur relance le travail à son retour.
+        const loin = canevas.isConnected && canevas.clientWidth ? eloignement(canevas) : Infinity;
+        if (!d.enCours && loin <= avance && loin < Infinity) aPeindre.push({ canevas, d, loin });
+        continue;
+      }
       // Hors de vue : le guetteur le remettra en attente à son retour.
       if (!d?.proche || !canevas.isConnected) attente.delete(canevas);
       else aPeindre.push({ canevas, d, loin: eloignement(canevas) });
     }
     aPeindre.sort((a, b) => a.loin - b.loin);
-    const tropLong = (): boolean => performance.now() - debut > BUDGET;
+    if (!aPeindre.length) return;
+    if (atelier && atelier.etat !== 'absent') {
+      const confies = aPeindre.filter((x) => x.d.demande);
+      if (confies.length && debut - dernierDefilement >= REPOS) return confier(confies);
+      if (confies.length) {
+        // Pendant le défilement, les ouvriers aussi laissent la place : seulement les cases vides à l'écran ou tout près, une à la fois.
+        const vides = confies.filter((x) => !x.d.etat && x.loin < PRES);
+        if (vides.length && ![...dessins.values()].some((d) => d.enCours)) confier(vides.slice(0, 1));
+        return planifier(REPOS / 2);
+      }
+    }
+    if (avance !== undefined && debut - dernierDefilement < REPOS) {
+      const vide = aPeindre.find((x) => x.loin === 0 && !x.d.etat);
+      if (!vide || debut - dernierSecours < SECOURS) return planifier(REPOS / 2);
+      dernierSecours = debut;
+      aPeindre.splice(0, aPeindre.length, vide);
+    }
+    // Le tri ne compte pas dans le budget : sur une page très longue, il l'épuiserait à lui seul et rien ne serait jamais peint.
+    const depart = performance.now();
+    const tropLong = (): boolean => performance.now() - depart > BUDGET;
     for (const { canevas, d } of aPeindre) {
       if (tropLong()) return planifier();
       try {
@@ -115,11 +214,14 @@ export function creerPeintre(nuit: boolean, signaler: (message: string) => void)
       attente.delete(canevas);
       peindre(canevas, d);
     }
+    if (avance !== undefined) planifier();
   };
-  const planifier = (): void => {
+  /** `delai` : attendre un peu (ms) au lieu de la prochaine image. */
+  const planifier = (delai = 0): void => {
     if (prevu || !attente.size) return;
     prevu = true;
-    requestAnimationFrame(suite);
+    if (delai) setTimeout(suite, delai);
+    else requestAnimationFrame(suite);
   };
   const toutRevoir = (): void => {
     for (const canevas of dessins.keys()) attente.add(canevas);
@@ -140,6 +242,7 @@ export function creerPeintre(nuit: boolean, signaler: (message: string) => void)
     { rootMargin: '500px 0px' },
   );
   window.addEventListener('resize', toutRevoir);
+  if (atelier) atelier.auChangement = () => planifier();
 
   return {
     poser(canevas, f, o) {

@@ -65,10 +65,13 @@ export function estChampTexte(e: unknown): boolean {
   return x?.tagName === 'TEXTAREA' || (x?.tagName === 'INPUT' && x.type !== 'range') || !!x?.isContentEditable;
 }
 
+/** Aucun signe double ni guillemet ne se retrouve seul au début d'une ligne. */
+export const insecables = (t: string): string => t.replace(/ ([:;!?»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
+
 /** Les phrases du jeu parlent de doigt ; à la souris, on clique. */
 export function selonMode(texte: string, m: ModeDeJeu): string {
-  if (m === 'doigt') return texte;
-  return texte
+  if (m === 'doigt') return insecables(texte);
+  return insecables(texte)
     .replace(/Garde le doigt posé et glisse/g, 'Garde le bouton enfoncé et glisse')
     .replace(/glisse le doigt/g, 'glisse la souris').replace(/Glisse le doigt/g, 'Glisse la souris')
     .replace(/touche (d’abord )?(la|le|les|un|une) /g, 'clique $1sur $2 ').replace(/Touche (d’abord )?(la|le|les|un|une) /g, 'Clique $1sur $2 ').replace(/Touche Bâtir/g, 'Clique sur Bâtir')

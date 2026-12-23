@@ -1,5 +1,5 @@
 import { ADRESSES, VERSION } from './config';
-import { bouton, h, lien } from './dom';
+import { bouton, h, lien, lienPage } from './dom';
 import { type Moment, habiller, momentAffiche, retenirMoment } from './moment';
 
 /** Première ligne de l'en-tête, commune au catalogue et à la planche de style. */
@@ -21,7 +21,7 @@ export function creerTitre(nom: string, liens: { texte: string; adresse: string 
   groupe.setAttribute('role', 'group');
   groupe.setAttribute('aria-label', 'Moment de la journée');
   return h('div', 'rang-titre', titre, h('div', 'actions', groupe,
-    ...[...liens, { texte: 'Jouer', adresse: ADRESSES.jeu }].filter((l) => l.adresse).map((l) => lien(l.adresse, 'action', l.texte))));
+    ...[...liens, { texte: 'Jouer', adresse: ADRESSES.jeu }].filter((l) => l.adresse).map((l) => lienPage(l.adresse, 'action', l.texte))));
 }
 
 /** Barre d'onglets qui défile de côté. */

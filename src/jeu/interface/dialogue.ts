@@ -8,6 +8,8 @@ export interface Choix {
 }
 
 let fermerDessus: (() => void) | null = null;
+/** Ce qu'Échap doit appeler pour fermer la fenêtre du dessus. */
+export const fermerAvec = (f: (() => void) | null): void => { fermerDessus = f; };
 /** Échap : referme la question ouverte, sauf si elle attend vraiment une réponse. Vrai s'il y en avait une. */
 export function fermerDialogue(): boolean {
   if (!document.querySelector('.voile')) return false;

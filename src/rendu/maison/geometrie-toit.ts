@@ -1,14 +1,17 @@
-import { type Piece, type SegmentMur, arete, estConvexe } from '../../modele/plan';
+import { type Piece, type SegmentMur, TOLERANCE } from '../../modele/plan';
 import type { Vec } from '../contrat';
 import { aire } from '../formes';
 
 /**
  * Géométrie du toit automatique, sans dessin.
  *
- * Chaque pièce porte un toit en croupe : l'altitude d'un point est sa distance à l'égout le plus
- * proche. Le toit de la maison est le PLUS HAUT de tous : les noues sont là où deux toits se croisent.
- * Une arête entièrement commune à deux pièces ne porte pas de pan : le faîtage la traverse, et une
- * aile étroite se prolonge jusque dans le pan de sa voisine.
+ * Un corps de toit est une croupe COMPLÈTE posée sur un polygone convexe : l'altitude d'un point est sa
+ * distance à l'égout le plus proche, donc nulle sur tout le bord. Il y a un corps par pièce, et un par
+ * réunion convexe de pièces accolées (`reunions`) : c'est lui qui fait traverser le faîtage d'une pièce
+ * à l'autre et entrer une aile dans le toit de sa voisine.
+ * Le toit de la maison est le PLUS HAUT de tous. Comme chaque corps descend à zéro sur son bord, cette
+ * surface est continue : deux pans voisins se rejoignent toujours sur une noue, un arêtier ou un faîtage.
+ * Ne jamais couper un corps en pleine hauteur à l'intérieur de la maison : cela ferait une falaise sans trait.
  */
 
 /** Fonction affine a·x + b·y + c. */
@@ -82,7 +85,7 @@ export interface LigneToit {
 export interface Toit {
   pans: Pan[];
   lignes: LigneToit[];
-  /** Emprise de chaque pièce, débord compris (les ailes entrent sous leur voisine). */
+  /** Emprise de chaque corps, débord compris. Elles se recouvrent ; ensemble, elles couvrent toute la maison. */
   emprises: Vec[][];
   /** Hauteur du toit au-dessus de l'égout (m, pente 1), 0 hors du toit. */
   altitude(p: Vec): number;
@@ -158,180 +161,251 @@ export function retirer(poly: Vec[], zone: readonly Affine[]): Vec[][] {
   return res;
 }
 
-/** Intervalle de t (0..1 sur [a, b]) où toutes les contraintes sont vraies. */
-function intervalle(a: Vec, b: Vec, zone: readonly Affine[]): [number, number] | null {
-  let t0 = 0;
-  let t1 = 1;
-  for (const f of zone) {
-    const va = valeur(f, a);
-    const vb = valeur(f, b);
-    if (va < -EPS && vb < -EPS) return null;
-    // Droite posée sur la limite : le bruit de calcul ne doit pas la couper.
-    if (va >= -EPS && vb >= -EPS) continue;
-    if (va < 0 && vb > va) t0 = Math.max(t0, va / (va - vb));
-    else if (vb < 0 && va > vb) t1 = Math.min(t1, va / (va - vb));
-  }
-  return t1 - t0 > 1e-6 ? [t0, t1] : null;
+/** Enveloppe convexe, sans points alignés, dans le sens horaire à l'écran. */
+function enveloppe(points: readonly Vec[]): Vec[] {
+  const tri = [...points].sort((p, q) => p.x - q.x || p.y - q.y);
+  const moitie = (pts: readonly Vec[]): Vec[] => {
+    const res: Vec[] = [];
+    for (const p of pts) {
+      while (res.length > 1) {
+        const a = res[res.length - 2]!;
+        const b = res[res.length - 1]!;
+        if ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x) > 1e-3 * longueur(a, p)) break;
+        res.pop();
+      }
+      res.push(p);
+    }
+    return res.slice(0, -1);
+  };
+  return [...moitie(tri), ...moitie([...tri].reverse())];
 }
 
-export function calculerToit(pieces: readonly Piece[], segments: readonly SegmentMur[], debord = 0.42, forme: 'croupe' | 'pignons' = 'croupe'): Toit {
-  const l = (s: SegmentMur): number => longueur(s.a, s.b);
-  /** Voisine qui couvre toute l'arête, s'il y en a une. */
-  const voisine = (p: Piece, cote: number): string | null => {
-    const e = arete(p, cote);
-    for (const q of pieces) {
-      if (q === p) continue;
-      let couvert = 0;
-      for (const s of segments) {
-        const lies = (s.piece === p.id && s.autre === q.id) || (s.piece === q.id && s.autre === p.id);
-        const ecart = (v: Vec): number => Math.abs((v.x - e.a.x) * e.normale.x + (v.y - e.a.y) * e.normale.y);
-        if (s.type === 'cloison' && lies && ecart(s.a) < 0.08 && ecart(s.b) < 0.08) couvert += l(s);
-      }
-      if (couvert > e.longueur - 0.15) return q.id;
-    }
-    return null;
-  };
-  const jonctions = pieces.map((p) => p.contour.map((_, k) => voisine(p, k)));
-
-  const corps: Corps[] = pieces.map((p, i) => {
-    const jonction = jonctions[i]!;
-    const ouverts = new Set<number>();
-    jonction.forEach((v, k) => v && ouverts.add(k));
-    const cotes = p.contour.map((_, k) => arete(p, k).longueur);
-    if (forme === 'pignons' && p.contour.length === 4 && ouverts.size < 2) {
-      // Pignons sur les deux petits côtés d'une pièce allongée.
-      const k = cotes[0]! + cotes[2]! < cotes[1]! + cotes[3]! ? 0 : 1;
-      if ([k + 1, (k + 3) % 4].every((c) => !ouverts.has(c))) [k, k + 2].forEach((c) => ouverts.add(c));
-    }
-    // Garder toujours au moins deux pans.
-    if (ouverts.size > p.contour.length - 2) ouverts.clear();
-    const saillies = cotes.map((_, k) => (jonction[k] && ouverts.has(k) ? 0 : debord));
-    let emprise = decalerCotes(p.contour, saillies);
-    const haut = Math.max(0, ...pansDePolygone(emprise, p.id, ouverts).flatMap((pan) => pan.poly.map((v) => valeur(pan.altitude, v))));
-    jonction.forEach((id, k) => {
-      if (!id || !ouverts.has(k)) return;
-      const j = pieces.findIndex((q) => q.id === id);
-      // Même largeur des deux côtés : le faîtage continue tout droit, rien à prolonger.
-      if (jonctions[j]!.includes(p.id)) return;
-      const e = arete(p, k);
-      const q = pieces[j]!;
-      const profondeur = Math.max(...q.contour.map((v) => (v.x - e.a.x) * e.normale.x + (v.y - e.a.y) * e.normale.y));
-      saillies[k] = Math.min(haut, profondeur / 2 + 0.01);
-    });
-    emprise = decalerCotes(p.contour, saillies);
-    if (!estConvexe(emprise)) emprise = decalerCotes(p.contour, cotes.map(() => debord));
-    return { emprise, bords: bordsDe(emprise), pans: pansDePolygone(emprise, p.id, ouverts) };
-  });
-
-  const lignes: LigneToit[] = [];
-  const ajouter = (type: LigneToit['type'], a: Vec, b: Vec, f: Affine, moi: readonly number[]): void => {
-    let restes: [number, number][] = [[0, 1]];
-    corps.forEach((c, j) => {
-      if (moi.includes(j)) return;
-      const zone = auDessus(c, f, j < moi[0]!);
-      const cache = zone && intervalle(a, b, zone);
-      if (!cache) return;
-      restes = restes.flatMap(([t0, t1]): [number, number][] => [[t0, Math.min(t1, cache[0])], [Math.max(t0, cache[1]), t1]]).filter(([t0, t1]) => t1 > t0);
-    });
-    const p = (t: number): Vec => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
-    for (const [t0, t1] of restes) if ((t1 - t0) * longueur(a, b) > 0.03) lignes.push({ type, a: p(t0), b: p(t1) });
-  };
-  /** Droite f = 0 réduite à ce que permettent les contraintes. */
-  const croisement = (f: Affine, zone: readonly Affine[]): [Vec, Vec] | null => {
-    const n = Math.hypot(f.a, f.b);
-    if (n < 1e-4) return null;
-    const p = { x: (-f.a * f.c) / (n * n), y: (-f.b * f.c) / (n * n) };
-    const a = { x: p.x - (f.b / n) * 500, y: p.y + (f.a / n) * 500 };
-    const b = { x: p.x + (f.b / n) * 500, y: p.y - (f.a / n) * 500 };
-    const t = intervalle(a, b, zone);
-    if (!t) return null;
-    const q = (u: number): Vec => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u });
-    return [q(t[0]), q(t[1])];
-  };
-  const domaine = (c: Corps, pan: Pan): Affine[] => [...c.bords, ...c.pans.filter((q) => q !== pan).map((q) => moins(q.altitude, pan.altitude))];
-
-  corps.forEach((c, i) => {
-    c.pans.forEach((pan, u) => {
-      corps.forEach((autre, j) => {
-        if (j === i) return;
-        const zone = auDessus(autre, pan.altitude, j < i);
-        if (zone) pan.visibles = pan.visibles.flatMap((v) => retirer(v, zone));
-        if (j < i) return;
-        for (const q of autre.pans) {
-          const s = croisement(moins(pan.altitude, q.altitude), [...domaine(c, pan), ...domaine(autre, q)]);
-          if (s) ajouter('noue', s[0], s[1], pan.altitude, [i, j]);
-        }
-      });
-      for (const q of c.pans.slice(u + 1)) {
-        const s = croisement(moins(pan.altitude, q.altitude), domaine(c, pan));
-        if (!s) continue;
-        const oppose = pan.altitude.a * q.altitude.a + pan.altitude.b * q.altitude.b < -0.94;
-        ajouter(oppose ? 'faitage' : 'aretier', s[0], s[1], pan.altitude, [i]);
-      }
-      pan.poly.forEach((a, k) => {
-        const b = pan.poly[(k + 1) % pan.poly.length]!;
-        const bord = c.bords.findIndex((f) => Math.abs(valeur(f, a)) < 1e-3 && Math.abs(valeur(f, b)) < 1e-3);
-        if (bord < 0 || longueur(a, b) < 1e-3) return;
-        if (bord === pan.cote) ajouter('egout', a, b, pan.altitude, [i]);
-        else if (!jonctions[i]![bord]) ajouter('rive', a, b, pan.altitude, [i]);
-      });
-    });
-  });
-
-  const altitude = (p: Vec): number =>
-    Math.max(0, ...corps.map((c) => (c.bords.every((f) => valeur(f, p) >= 0) ? Math.min(...c.pans.map((q) => valeur(q.altitude, p))) : 0)));
-
-  return {
-    pans: corps.flatMap((c) => c.pans),
-    lignes: relier(lignes.flatMap((l) => (l.type === 'noue' ? vraieNoue(l, altitude) : [l]))),
-    emprises: corps.map((c) => c.emprise),
-    altitude,
-  };
-}
+/** Largeur de passage (m) à partir de laquelle deux pièces accolées partagent un même toit. */
+const PASSAGE = 0.6;
+/** Garde-fou : au-delà, les corps déjà trouvés suffisent (le toit reste continu dans tous les cas). */
+const CORPS_MAX = 120;
 
 /**
- * Deux plans peuvent se croiser sous un troisième qui les prolonge sans pli (deux pièces alignées) :
- * on ne garde que la portion où la surface forme vraiment un creux.
+ * Plus grands polygones convexes à cheval sur le mur commun de `p` et `q` (aucun s'ils ne se touchent pas).
+ * À chaque bout du passage, l'un des deux est rogné dans le prolongement du côté de l'autre.
  */
-function vraieNoue(l: LigneToit, altitude: (p: Vec) => number): LigneToit[] {
-  const n = 60;
-  const t = longueur(l.a, l.b);
-  const d = { x: ((l.b.y - l.a.y) / t) * 0.03, y: (-(l.b.x - l.a.x) / t) * 0.03 };
-  const p = (i: number): Vec => ({ x: l.a.x + ((l.b.x - l.a.x) * i) / n, y: l.a.y + ((l.b.y - l.a.y) * i) / n });
-  const creux = (i: number): boolean => {
-    const m = p(i + 0.5);
-    return altitude({ x: m.x + d.x, y: m.y + d.y }) + altitude({ x: m.x - d.x, y: m.y - d.y }) - 2 * altitude(m) > 0.004;
-  };
-  const res: LigneToit[] = [];
-  for (let i = 0; i < n; ) {
-    if (!creux(i)) {
-      i++;
-      continue;
+function fusionner(p: readonly Vec[], q: readonly Vec[]): Vec[][] {
+  const res: Vec[][] = [];
+  const bp = bordsDe(p);
+  const bq = bordsDe(q);
+  bp.forEach((f, i) => {
+    const a = p[i]!;
+    const b = p[(i + 1) % p.length]!;
+    const l = longueur(a, b);
+    if (l < PASSAGE) return;
+    const u = { x: (b.x - a.x) / l, y: (b.y - a.y) / l };
+    const t = (v: Vec): number => (v.x - a.x) * u.x + (v.y - a.y) * u.y;
+    bq.forEach((g, j) => {
+      const c = q[j]!;
+      const d = q[(j + 1) % q.length]!;
+      if (f.a * g.a + f.b * g.b > -0.999 || Math.abs(valeur(f, c)) > TOLERANCE || Math.abs(valeur(f, d)) > TOLERANCE) return;
+      const [t0, t1] = [Math.max(0, t(d)), Math.min(l, t(c))];
+      if (t1 - t0 < PASSAGE) return;
+      // Côtés qui partent du passage : ceux de `p` si son mur s'arrête là, ceux de `q` si c'est le sien.
+      const n = bp.length;
+      const m = bq.length;
+      const debut = [...(t0 < TOLERANCE ? [bp[(i + n - 1) % n]!] : []), ...(t(d) > -TOLERANCE ? [bq[(j + 1) % m]!] : [])];
+      const fin = [...(t1 > l - TOLERANCE ? [bp[(i + 1) % n]!] : []), ...(t(c) < l + TOLERANCE ? [bq[(j + m - 1) % m]!] : [])];
+      for (const x of debut) {
+        for (const y of fin) {
+          const p2 = couper(couper(p, x), y);
+          const q2 = couper(couper(q, x), y);
+          if (p2.length < 3 || q2.length < 3) continue;
+          const tout = enveloppe([...p2, ...q2]);
+          // L'enveloppe ne doit rien ajouter, sinon la réunion n'est pas convexe.
+          if (tout.length >= 3 && Math.abs(aire(tout)) - Math.abs(aire(p2)) - Math.abs(aire(q2)) < 0.01 + TOLERANCE * (t1 - t0)) res.push(tout);
+        }
+      }
+    });
+  });
+  return res;
+}
+
+/** Les contours donnés, puis toutes leurs réunions convexes, de proche en proche. */
+function reunions(contours: readonly (readonly Vec[])[]): Vec[][] {
+  const res = contours.map((c) => (aire(c) > 0 ? [...c] : [...c].reverse()));
+  const cle = (c: readonly Vec[]): string => c.map((v) => `${Math.round(v.x * 50)},${Math.round(v.y * 50)}`).sort().join(' ');
+  const vus = new Set(res.map(cle));
+  for (let i = 1; i < res.length; i++) {
+    for (let j = 0; j < i; j++) {
+      for (const c of fusionner(res[i]!, res[j]!)) {
+        if (res.length >= CORPS_MAX) return res;
+        const k = cle(c);
+        if (vus.has(k)) continue;
+        vus.add(k);
+        res.push(c);
+      }
     }
-    const debut = i;
-    while (i < n && creux(i)) i++;
-    if (i - debut > 1) res.push({ ...l, a: p(debut), b: p(i) });
   }
   return res;
 }
 
-/** Recolle les morceaux alignés et de même nature : un seul long trait au lieu de deux. */
-function relier(lignes: LigneToit[]): LigneToit[] {
-  const res = [...lignes];
-  for (let i = 0; i < res.length; i++) {
-    for (let j = i + 1; j < res.length; j++) {
-      const p = res[i]!;
-      const q = res[j]!;
-      if (p.type !== q.type) continue;
-      for (const [a, b, c, d] of [[p.a, p.b, q.a, q.b], [p.a, p.b, q.b, q.a], [p.b, p.a, q.a, q.b], [p.b, p.a, q.b, q.a]] as const) {
-        const aligne = ((b.x - a.x) * (d.x - c.x) + (b.y - a.y) * (d.y - c.y)) / (longueur(a, b) * longueur(c, d));
-        if (longueur(b, c) > 0.02 || aligne < 0.999) continue;
-        res[i] = { type: p.type, a, b: d };
-        res.splice(j, 1);
-        j = i;
+const contient = (bords: readonly Affine[], p: Vec, marge = 0): boolean => bords.every((f) => valeur(f, p) >= -marge);
+const memePlan = (f: Affine, g: Affine): boolean => Math.hypot(f.a - g.a, f.b - g.b) < 1e-3 && Math.abs(f.c - g.c) < 1e-3;
+
+/** Fait des morceaux d'un même plan le moins de polygones convexes possible, rangés dans le premier pan. */
+function regrouper(pans: readonly Pan[]): void {
+  const faits = new Set<Pan>();
+  for (const pan of pans) {
+    if (faits.has(pan) || !pan.visibles.length) continue;
+    const groupe = pans.filter((q) => memePlan(q.altitude, pan.altitude));
+    const morceaux = groupe.flatMap((q) => q.visibles);
+    for (const q of groupe) {
+      faits.add(q);
+      q.visibles = [];
+    }
+    for (let i = 0; i < morceaux.length; i++) {
+      for (let j = i + 1; j < morceaux.length; j++) {
+        const p = morceaux[i]!;
+        const q = morceaux[j]!;
+        const tout = enveloppe([...p, ...q]);
+        if (Math.abs(aire(tout)) - Math.abs(aire(p)) - Math.abs(aire(q)) > 1e-3) continue;
+        morceaux[i] = tout;
+        morceaux.splice(j, 1);
+        // Le nouveau morceau peut en rejoindre un autre, déjà écarté.
+        i = -1;
         break;
       }
     }
+    pan.visibles = morceaux;
   }
-  return res;
+}
+
+export function calculerToit(pieces: readonly Piece[], segments: readonly SegmentMur[], debord = 0.42, forme: 'croupe' | 'pignons' = 'croupe'): Toit {
+  const cloisons = segments.some((s) => s.type === 'cloison');
+  const contours = cloisons ? reunions(pieces.map((p) => p.contour)) : pieces.map((p) => p.contour);
+  const deborder = (c: readonly Vec[]): Vec[] => decalerCotes(c, c.map(() => debord));
+  const pourtours = pieces.map((p) => bordsDe(deborder(p.contour)));
+
+  /** Arêtes sans pan : les petits côtés d'un rectangle allongé, s'ils sont un mur entier d'une pièce et donnent dehors. */
+  const pignons = (c: readonly Vec[], emprise: readonly Vec[]): Set<number> => {
+    if (forme !== 'pignons' || c.length !== 4) return new Set();
+    const cotes = c.map((v, k) => longueur(v, c[(k + 1) % 4]!));
+    const k = cotes[0]! + cotes[2]! < cotes[1]! + cotes[3]! ? 0 : 1;
+    return new Set([k, k + 2].filter((i) => {
+      const [a, b] = [c[i]!, c[(i + 1) % 4]!];
+      const proche = (p: Vec, q: Vec): boolean => longueur(p, q) < TOLERANCE;
+      const entier = pieces.some((p) => p.contour.some((v, n) => {
+        const w = p.contour[(n + 1) % p.contour.length]!;
+        return (proche(v, a) && proche(w, b)) || (proche(v, b) && proche(w, a));
+      }));
+      const [p, q] = [emprise[i]!, emprise[(i + 1) % 4]!];
+      const f = bordsDe(emprise)[i]!;
+      const libre = [0.02, 0.2, 0.4, 0.6, 0.8, 0.98].every((t) => {
+        const v = { x: p.x + (q.x - p.x) * t - f.a * 0.03, y: p.y + (q.y - p.y) * t - f.b * 0.03 };
+        return !pourtours.some((bords) => contient(bords, v));
+      });
+      return entier && libre;
+    }));
+  };
+
+  // Un corps entièrement sous un autre ne se voit pas : on l'oublie. Les plus vastes d'abord.
+  const candidats = contours
+    .map((c, i) => ({ c, emprise: deborder(c), id: pieces[i]?.id ?? '' }))
+    .sort((p, q) => (cloisons ? Math.abs(aire(q.emprise)) - Math.abs(aire(p.emprise)) : 0));
+  const gardes: (typeof candidats)[number][] = [];
+  for (const k of candidats) {
+    if (!cloisons || !gardes.some((g) => k.emprise.every((v) => contient(bordsDe(g.emprise), v, 0.01)))) gardes.push(k);
+  }
+  const corps: Corps[] = gardes.map(({ c, emprise, id }) => ({ emprise, bords: bordsDe(emprise), pans: pansDePolygone(emprise, id, pignons(c, emprise)) }));
+
+  /** Altitude de la surface, -1 hors du toit. */
+  const surface = (p: Vec): number => {
+    let h = -1;
+    for (const c of corps) {
+      if (!contient(c.bords, p)) continue;
+      let bas = Infinity;
+      for (const q of c.pans) bas = Math.min(bas, valeur(q.altitude, p));
+      h = Math.max(h, bas);
+    }
+    return h;
+  };
+
+  corps.forEach((c, i) => {
+    for (const pan of c.pans) {
+      corps.forEach((autre, j) => {
+        const zone = j === i ? null : auDessus(autre, pan.altitude, j < i);
+        if (zone) pan.visibles = pan.visibles.flatMap((v) => retirer(v, zone));
+      });
+    }
+  });
+  const pans = corps.flatMap((c) => c.pans);
+  if (corps.length > 1) regrouper(pans);
+
+  return { pans, lignes: tracerLignes(corps, surface), emprises: corps.map((c) => c.emprise), altitude: (p) => Math.max(0, surface(p)) };
+}
+
+/**
+ * Tous les traits du toit, lus sur la surface elle-même : chaque droite où deux plans se croisent (ou qui borde un
+ * corps) est découpée à tous ses croisements, et l'on garde les tronçons où la surface fait vraiment un pli ou un bord.
+ */
+function tracerLignes(corps: readonly Corps[], surface: (p: Vec) => number): LigneToit[] {
+  const uniques = (fs: readonly Affine[]): Affine[] => fs.filter((f, i) => fs.findIndex((g) => memePlan(f, g)) === i);
+  const plans = uniques(corps.flatMap((c) => c.pans.map((p) => p.altitude)));
+  const bords = uniques(corps.flatMap((c) => c.bords));
+  const lignes: LigneToit[] = [];
+  /** Distance (m) à laquelle on regarde la surface de part et d'autre d'un trait. */
+  const D = 0.01;
+
+  /** Parcourt la droite f = 0 ; `reperes` s'annulent là où le trait peut changer de nature. */
+  const suivre = (f: Affine, reperes: readonly Affine[], sens: 1 | -1, nature: (m: Vec, plus: Vec, moins: Vec) => LigneToit['type'] | null): void => {
+    const n = Math.hypot(f.a, f.b);
+    const o = { x: (-f.a * f.c) / (n * n), y: (-f.b * f.c) / (n * n) };
+    const u = { x: (f.b / n) * sens, y: (-f.a / n) * sens };
+    const v = { x: (f.a / n) * D, y: (f.b / n) * D };
+    const point = (t: number): Vec => ({ x: o.x + u.x * t, y: o.y + u.y * t });
+    const coupes = reperes
+      .flatMap((g) => {
+        const pente = g.a * u.x + g.b * u.y;
+        return Math.abs(pente) < 1e-6 ? [] : [-valeur(g, o) / pente];
+      })
+      .sort((a, b) => a - b);
+    const traits: { type: LigneToit['type']; t0: number; t1: number }[] = [];
+    let ouvert = false;
+    for (let i = 0; i + 1 < coupes.length; i++) {
+      const [t0, t1] = [coupes[i]!, coupes[i + 1]!];
+      if (t1 - t0 < 1e-4) continue;
+      const m = point((t0 + t1) / 2);
+      const type = nature(m, { x: m.x + v.x, y: m.y + v.y }, { x: m.x - v.x, y: m.y - v.y });
+      const dernier = traits[traits.length - 1];
+      if (ouvert && dernier && dernier.type === type) dernier.t1 = t1;
+      else if (type) traits.push({ type, t0, t1 });
+      ouvert = type !== null;
+    }
+    for (const t of traits) if (t.t1 - t.t0 > 0.03) lignes.push({ type: t.type, a: point(t.t0), b: point(t.t1) });
+  };
+
+  plans.forEach((p, i) => {
+    for (const q of plans.slice(i + 1)) {
+      const f = moins(p, q);
+      // Presque la même pente : l'œil ne voit pas de pli.
+      if (Math.hypot(f.a, f.b) < 0.03) continue;
+      suivre(f, [...bords, ...plans.filter((g) => g !== p).map((g) => moins(g, p))], 1, (m, plus, autre) => {
+        const h = valeur(p, m);
+        if (Math.abs(surface(m) - h) > 1e-4) return null;
+        const [hp, hq] = [surface(plus), surface(autre)];
+        const porte = (g: Affine, v: Vec, s: number): boolean => Math.abs(valeur(g, v) - s) < 1e-4;
+        // Du côté où f > 0, `p` est le plus haut des deux : en creux c'est lui qu'on voit, en bosse c'est `q`.
+        if (porte(p, plus, hp) && porte(q, autre, hq)) return 'noue';
+        if (porte(q, plus, hp) && porte(p, autre, hq)) return p.a * q.a + p.b * q.b < -0.94 ? 'faitage' : 'aretier';
+        return null;
+      });
+    }
+  });
+  for (const f of bords) {
+    const c = corps.find((k) => k.bords.includes(f))!;
+    suivre(f, [...bords.filter((g) => g !== f), ...plans.flatMap((p, i) => [p, ...plans.slice(i + 1).map((q) => moins(p, q))])], aire(c.emprise) > 0 ? 1 : -1, (_m, dedans, dehors) => {
+      const [h, h2] = [surface(dedans), surface(dehors)];
+      if (h < 0) return null;
+      if (h2 < 0) return h < 3 * D ? 'egout' : 'rive';
+      // Un pignon qui dépasse du toit voisin.
+      return Math.abs(h - h2) > 5 * D ? 'rive' : null;
+    });
+  }
+  return lignes;
 }
