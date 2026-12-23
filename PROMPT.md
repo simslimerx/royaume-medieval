@@ -378,6 +378,14 @@ Sources de revenus : ventes, magasins, loyers, exportation, impôts.
 
 Chaque famille a un nom, des membres, un métier, un caractère, des goûts, une fortune et un niveau de bonheur. Il y a des mariages, des naissances et des héritages. Toucher une famille montre d'où vient son argent, où il va et son prochain achat prévu.
 
+### Décisions du créateur pour les familles (étape 4)
+
+- **Arrivée** : les deux. Des familles se présentent d'elles-mêmes quand le lieu attire (terre libre, travail, nourriture, route), et le joueur les accepte ou les refuse ; il peut aussi en faire venir d'un métier précis en payant.
+- **Installation** : sur une parcelle que le joueur leur vend ou leur loue, où elles bâtissent leur maison elles-mêmes ; ou dans une maison que le joueur a bâtie, louée ou vendue toute faite.
+- **Ce qu'elles font** : paysans, artisans, commerçants, journaliers, gens de passage. Elles travaillent entre elles, achètent et vendent, embauchent, vivent leurs journées (repas, sommeil, marché, taverne, portes barrées, volets).
+- **Liens avec le joueur** : commercer ; leur proposer du travail, qu'elles acceptent ou non ; leur faire des cadeaux, qui augmentent leur bonheur ; l'impôt, puis les règlements en montant en rang. Jamais d'ordres.
+- **Concurrence douce** : elles vendent les mêmes choses que le joueur et font baisser les prix quand l'offre dépasse la demande, sans chercher à le ruiner.
+
 ## 11. Rangs et pouvoirs
 
 Paysan → Fermier libre → Marchand → Bourgmestre → Baron → Comte → Roi **(noms proposés)**.
