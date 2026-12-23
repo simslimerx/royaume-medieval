@@ -1,0 +1,59 @@
+/* Tiroirs : montent du bas en portrait, viennent du côté en paysage. Jamais plus de 40 % de la carte. */
+.tiroir { display: flex; flex-direction: column; background: var(--fond); border-top: 1px solid var(--trait); border-radius: 16px 16px 0 0; box-shadow: 0 -4px 18px rgb(20 10 5 / 0.22); animation: monter 0.18s ease-out; }
+@keyframes monter { from { transform: translateY(40%); opacity: 0; } }
+@keyframes glisser { from { transform: translateX(40%); opacity: 0; } }
+.tete { position: relative; display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 0 0 16px; touch-action: none; }
+.tete h2 { font-size: 17px; }
+.prise { position: absolute; left: 50%; top: 6px; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--trait); }
+.fermer { display: grid; place-items: center; width: 52px; height: 44px; }
+.place { min-height: 0; }
+
+.onglets { display: flex; gap: 2px; padding: 0 8px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-x; }
+.onglets::-webkit-scrollbar { display: none; }
+.onglets button { flex: none; height: 44px; padding: 0 12px; border-bottom: 3px solid transparent; font: 15px var(--serif); white-space: nowrap; touch-action: pan-x; }
+.onglets button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+
+.etagere { display: flex; gap: 8px; padding: 6px 12px 10px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-x; }
+.etagere::-webkit-scrollbar { display: none; }
+.carte, .tuile { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 5px 5px 7px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); text-align: center; }
+.carte { flex: 0 0 98px; touch-action: pan-x; }
+.carte b, .tuile b { font-size: 13px; line-height: 1.2; font-weight: 600; overflow-wrap: break-word; hyphens: auto; }
+.carte[aria-pressed='true'], .tuile[aria-pressed='true'] { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+.vignette { display: block; width: 100%; aspect-ratio: 1; margin-bottom: 5px; border-radius: 6px; background: var(--vignette); pointer-events: none; }
+.sous { color: var(--encre-douce); font-size: 11.5px; line-height: 1.3; }
+.carte .sous { white-space: nowrap; letter-spacing: -0.01em; }
+.plan { position: relative; flex: 0 0 132px; display: flex; }
+.plan .carte { flex: 1; }
+.plan .vignette { aspect-ratio: 1.1; }
+.enlever { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 44px; height: 44px; color: var(--accent); }
+.enlever .icone { width: 22px; height: 22px; padding: 2px; border-radius: 6px; background: var(--carte); }
+.teinte { flex: 0 0 60px; display: grid; justify-items: center; gap: 4px; padding: 6px 2px; border-radius: 10px; font-size: 12px; touch-action: pan-x; }
+.teinte[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--accent); }
+.pastille { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--bord-fort); }
+
+.menu { padding: 0 12px 10px; }
+.temps { display: grid; gap: 6px; }
+.temps label { display: flex; align-items: center; gap: 10px; }
+.lecture { min-width: 62px; font: 600 17px var(--serif); font-variant-numeric: tabular-nums; }
+.curseur { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--accent); touch-action: none; }
+.segments { display: flex; border: 1px solid var(--trait); border-radius: 10px; overflow: hidden; }
+.segments button { flex: 1; height: 44px; font-weight: 600; background: var(--carte); }
+.segments button + button { border-left: 1px solid var(--trait); }
+.segments button[aria-pressed='true'] { background: var(--actif); color: var(--actif-texte); }
+.grille-menu { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding-top: 8px; }
+.grille-menu .bi { min-height: 62px; justify-content: flex-start; padding-top: 8px; }
+
+@media (orientation: landscape) {
+  .tiroir { width: min(248px, 36vw); height: calc(100% - var(--haut)); border-top: 0; border-left: 1px solid var(--trait); border-radius: 16px 0 0 0; animation-name: glisser; order: 0; }
+  .prise { left: 6px; top: 50%; width: 4px; height: 26px; margin: -13px 0 0; }
+  .place { flex: 1; display: flex; flex-direction: column; }
+  .place > *, .rayon { flex: 1; min-height: 0; }
+  .avec-onglets, .rayon { display: flex; flex-direction: column; }
+  .onglets { flex: none; }
+  .etagere { flex: 1; display: grid; grid-template-columns: 1fr 1fr; align-content: start; min-height: 0; padding: 6px 10px 12px; overflow: hidden auto; touch-action: pan-y; }
+  .carte, .teinte { touch-action: pan-y; }
+  .teintes { grid-template-columns: repeat(3, 1fr); }
+  .menu { overflow: hidden auto; touch-action: pan-y; }
+  .grille-menu { grid-template-columns: repeat(3, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .tiroir { animation: none; } }

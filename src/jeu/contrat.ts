@@ -178,6 +178,8 @@ export interface Affichage {
    * s'il est donné, le moteur dessine celui-ci à la place de l'état validé.
    */
   apercu?: EtatJeu;
+  /** Bulles de texte des pancartes : selon le zoom (défaut), toujours, ou jamais. */
+  etiquettes?: 'auto' | 'toujours' | 'jamais';
 }
 
 /** Le moteur de rendu du jeu. Créé une fois par canvas. */

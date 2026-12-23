@@ -1,0 +1,79 @@
+/* Barres : discrètes, sous le pouce. En bas en portrait, à droite en paysage. */
+.bi { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 48px; min-height: 48px; padding: 4px 3px; border-radius: 10px; color: var(--encre); line-height: 1.05; }
+.bi span { font-size: 11.5px; text-align: center; }
+.bi:active { background: color-mix(in srgb, var(--trait) 45%, transparent); }
+.bi:disabled { color: color-mix(in srgb, var(--encre) 38%, transparent); }
+.bi[aria-pressed='true'] { background: var(--actif); color: var(--actif-texte); }
+.bi.danger { color: var(--accent); }
+
+.haut { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: flex-start; gap: 2px; padding: calc(4px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right)) 0 calc(6px + env(safe-area-inset-left)); pointer-events: none; }
+.haut > button { pointer-events: auto; background: var(--verre); border-radius: 0; height: 48px; }
+.haut > button.bi[aria-pressed='true'] { background: var(--actif); }
+.haut .bi { flex: 0 1 52px; min-width: 44px; }
+.haut .bi .icone { width: 20px; height: 20px; }
+.haut .bi span { font-size: 10.5px; white-space: nowrap; }
+.haut > .heure { border-radius: 12px 0 0 12px; }
+.haut > .heure + .bi { flex-basis: 62px; border-radius: 0 12px 12px 0; }
+.haut > .espace { flex: 1; }
+.haut > .espace + .bi { border-radius: 12px 0 0 12px; }
+.haut > .bi:last-child { border-radius: 0 12px 12px 0; }
+.haut { gap: 1px; }
+.heure { display: flex; align-items: center; gap: 6px; padding: 0 8px 0 9px; font: 600 15px var(--serif); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.heure > span:last-child { min-width: 52px; text-align: left; }
+.cadran { position: relative; width: 20px; height: 20px; border: 1.8px solid currentColor; border-radius: 50%; }
+.aiguille { position: absolute; left: calc(50% - 0.9px); bottom: 50%; width: 1.8px; height: 6.5px; background: currentColor; border-radius: 1px; transform-origin: 50% 100%; }
+
+.bas { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; pointer-events: none; }
+.bas > * { pointer-events: auto; }
+/* Jamais tout à fait opaque : Chromium laisse sinon une bande noire en haut du canevas, de la hauteur de cette barre. */
+.outils { display: flex; justify-content: space-around; gap: 2px; padding: 4px 6px calc(5px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--carte) 97%, transparent); border-top: 1px solid var(--trait); }
+.outils .bi { flex: 1 1 0; min-height: 54px; }
+.outils .bi span { font-size: 12.5px; }
+.outils .icone { width: 26px; height: 26px; }
+
+.contexte { position: relative; background: var(--verre); border-top: 1px solid var(--trait); }
+.contexte .titre { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); max-width: 92%; padding: 2px 12px 1px; border-radius: 10px 10px 0 0; background: var(--verre); font: 600 14px/1.5 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.rangee { display: flex; gap: 2px; padding: 3px 6px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-x; }
+.rangee::-webkit-scrollbar { display: none; }
+.rangee .bi { flex: 1 0 57px; min-height: 52px; touch-action: pan-x; }
+.tiroir:not([hidden]) + .contexte .titre { display: none; }
+
+.annonces { position: absolute; left: 0; right: 0; top: calc(58px + env(safe-area-inset-top)); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 12px; pointer-events: none; }
+.consigne { display: flex; align-items: center; max-width: 100%; padding-left: 16px; border-radius: 24px; background: var(--actif); color: var(--actif-texte); font-weight: 600; }
+.quitter { flex: none; display: grid; place-items: center; width: 48px; height: 48px; pointer-events: auto; }
+.bulle { max-width: 420px; padding: 9px 16px; border-radius: 18px; background: var(--carte); border: 1px solid var(--trait); opacity: 0; transform: translateY(-6px); transition: opacity 0.18s, transform 0.18s; text-align: center; text-wrap: balance; }
+.bulle.visible { opacity: 1; transform: none; }
+.bulle.limite { border: 2px solid var(--accent); }
+
+.invite { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); width: min(300px, 80%); display: grid; gap: 14px; padding: 18px; border-radius: 16px; background: var(--verre); border: 1px solid var(--trait); text-align: center; font: 18px/1.35 var(--serif); pointer-events: none; }
+.invite .principal { pointer-events: auto; }
+.invite p { text-wrap: balance; }
+.invite .principal { font: 600 15px system-ui, sans-serif; }
+.diagnostic { position: absolute; left: 6px; top: calc(58px + env(safe-area-inset-top)); margin: 0; padding: 6px 9px; border-radius: 8px; background: rgb(31 22 20 / 0.82); color: #efe0bb; font: 11px/1.4 ui-monospace, monospace; pointer-events: none; }
+
+@media (orientation: landscape) {
+  .bas { left: auto; top: 0; flex-direction: row; align-items: stretch; }
+  .outils { flex-direction: column; justify-content: center; width: calc(74px + env(safe-area-inset-right)); padding: 4px calc(4px + env(safe-area-inset-right)) 4px 4px; border-top: 0; border-left: 1px solid var(--trait); }
+  .outils .bi { flex: 0 1 62px; min-height: 48px; }
+  .bas > :is(.contexte, .tiroir) { --haut: calc(56px + env(safe-area-inset-top)); margin-top: var(--haut); }
+  .contexte { align-self: flex-start; max-height: calc(100% - var(--haut)); border: 1px solid var(--trait); border-right: 0; border-radius: 14px 0 0 14px; }
+  .contexte .titre { display: none; }
+  .rangee { flex-direction: column; max-height: calc(100vh - 58px); max-height: calc(100dvh - 58px); padding: 4px 3px; overflow: hidden auto; touch-action: pan-y; }
+  .rangee .bi { flex: 0 0 auto; width: 68px; min-height: 48px; touch-action: pan-y; }
+  .haut { right: calc(74px + env(safe-area-inset-right)); padding-right: 6px; }
+  .annonces { right: var(--cote, 74px); }
+}
+@media (prefers-reduced-motion: reduce) { .bulle { transition: none; } }
+
+/* Écrire sur une pancarte : tout en haut, le clavier du téléphone prend le bas. */
+.ecriture { position: absolute; top: 0; left: 0; right: 0; display: grid; gap: 8px; max-width: 560px; margin: 0 auto; padding: calc(10px + env(safe-area-inset-top)) 12px 10px; background: var(--fond); border-bottom: 1px solid var(--trait); border-radius: 0 0 16px 16px; box-shadow: 0 4px 18px rgb(20 10 5 / 0.22); z-index: 2; }
+.ecriture .ligne { display: flex; justify-content: space-between; align-items: baseline; font: 16px var(--serif); }
+.ecriture .compteur { color: var(--encre-douce); font: 13px system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.ecriture :is(input, textarea) { display: block; width: 100%; min-height: 48px; padding: 11px 12px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); color: var(--encre); font: 18px/1.35 var(--serif); resize: none; user-select: text; -webkit-user-select: text; }
+.ecriture ::placeholder { color: var(--encre-douce); opacity: 0.75; font-style: italic; }
+.ecrit :is(.haut, .bas, .consigne) { visibility: hidden; }
+.ecrit .annonces { top: auto; bottom: 24px; }
+@media (orientation: landscape) {
+  .ecriture { grid-template-columns: 1fr auto; max-width: none; right: 0; border-radius: 0; padding-top: calc(6px + env(safe-area-inset-top)); padding-bottom: 6px; }
+  .ecriture .ligne { grid-column: 1 / -1; }
+}

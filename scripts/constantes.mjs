@@ -1,8 +1,8 @@
 /** Valeurs fixées à la construction, communes au site (vite.config.ts) et aux pages en un seul fichier (fichier-unique.mjs). */
 import { readFileSync } from 'node:fs';
 
-/** Passer à `true` quand `jeu.html` existera : le bouton « Jouer » apparaîtra dans l'en-tête des pages. */
-export const JEU_PRET = false;
+/** `jeu.html` existe : le bouton « Jouer » apparaît dans l'en-tête des pages. */
+export const JEU_PRET = true;
 
 /** Adresses des pages dans le site ; une adresse vide masque le lien. */
 export const ADRESSES_SITE = { catalogue: './catalogue.html', style: './style.html', jeu: JEU_PRET ? './jeu.html' : '' };

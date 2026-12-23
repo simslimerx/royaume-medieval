@@ -10,8 +10,10 @@
     "couts": "node scripts/tableau-couts.mjs",
     "planche": "node scripts/capture-planche.mjs",
     "catalogue": "node scripts/capture-catalogue.mjs",
+    "essai": "node scripts/essai-jeu.mjs",
     "mesure": "node scripts/mesure-moteur.mjs",
     "catalogue:fichier": "node scripts/fichier-unique.mjs catalogue",
+    "jeu:fichier": "node scripts/fichier-unique.mjs jeu",
     "style": "node scripts/capture-style.mjs",
     "style:fichier": "node scripts/fichier-unique.mjs style"
   },

@@ -4,6 +4,6 @@ import { ADRESSES_SITE, constantes } from './scripts/constantes.mjs';
 export default defineConfig({
   base: './',
   define: constantes(ADRESSES_SITE),
-  build: { rollupOptions: { input: { accueil: 'index.html', planche: 'planche.html', catalogue: 'catalogue.html', style: 'style.html', banc: 'banc.html' } } },
+  build: { rollupOptions: { input: { accueil: 'index.html', jeu: 'jeu.html', planche: 'planche.html', catalogue: 'catalogue.html', style: 'style.html', banc: 'banc.html' } } },
   test: { include: ['tests/**/*.test.ts'] },
 });
