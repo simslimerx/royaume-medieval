@@ -148,6 +148,8 @@ Le créateur trouve trop difficile de glisser un rectangle puis de l'accoler jus
 - **Maison rouverte** : si l'on supprime un mur d'une maison fermée, le toit part ; le sol et les meubles restent en attente et reviennent dès qu'on referme.
 - **L'ancien outil du rectangle est retiré.** Les maisons déjà bâties et les plans tout faits restent valables.
 
+**Idées en réserve, non décidées** (proposées au créateur, qui n'en a retenu aucune pour l'instant) : mesures affichées pendant le tracé ; « pot de peinture » pour habiller pièce par pièce ; pipette pour reprendre l'habillage d'une maison ; styles par niveau de richesse ; ensembles de meubles posés d'un geste ; portes et fenêtres placées d'un toucher ; choix de la forme du toit (quatre pentes ou pignons).
+
 ### Déroulement
 
 1. **Choisir le terrain** : toucher une parcelle à soi affiche taille, sol et prix. On peut aussi tracer une parcelle libre, même de biais.
