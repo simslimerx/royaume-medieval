@@ -1,0 +1,289 @@
+# Prompt : jeu de gestion médiéval vu du dessus
+
+> À donner à Claude Fable avec les 4 images de référence en pièces jointes.
+> Les points marqués **(proposition)** viennent de Claude et peuvent être changés. Le reste vient du créateur du jeu.
+
+## 1. Ta mission
+
+Construis un jeu web de gestion médiéval, en français, jouable au téléphone à la verticale et à l'horizontale. Le joueur commence paysan, propriétaire d'un seul terrain, et devient roi en faisant prospérer son économie. Il n'y a ni ennemi ni combat.
+
+**Le cœur du jeu est la liberté de dessiner, construire et personnaliser ses maisons sur un terrain choisi.** Si un choix technique ou de design nuit à cette liberté, change ce choix.
+
+Travaille par étapes (section 14). À la fin de chaque étape, le jeu doit être jouable. Montre-la et attends mon accord avant la suivante.
+
+### Organisation : Fable dirige, Opus construit
+
+**Toute la construction se fait par des sous-agents Opus.** Toi, Fable, tu raisonnes, tu délègues et tu assembles. Je demande explicitement l'usage de sous-agents : lance-les avec le modèle `opus`, et délègue le plus possible.
+
+**Fable fait seulement ceci :**
+
+- comprendre la demande, trancher les choix d'architecture et de design
+- découper chaque étape en tâches et écrire les contrats entre les parties (types, formats de données, fonctions partagées)
+- assembler les résultats, régler les conflits et contrôler la qualité
+- me présenter l'étape et me poser les questions qui me reviennent
+
+**Les sous-agents Opus font tout le reste :** code, dessins, fichiers de données, interface, tests, corrections, recherches et documentation. Si l'assemblage révèle un défaut, renvoie la correction à un sous-agent au lieu de l'écrire toi-même. Seule exception : un raccord de quelques lignes.
+
+**Découpage conseillé (proposition) :**
+
+| Sous-agent | Responsabilité |
+|---|---|
+| Construction | dessin des pièces, murs, étages, rotation, chantier |
+| Dessin des bâtiments | murs, toits, sols, meubles, accessoires |
+| Dessin de l'extérieur | terrain, arbres, fleurs, clôtures, mobilier urbain |
+| Lumière | jour, nuit, ombres, saisons |
+| Carte | génération, tuiles, routes, gisements |
+| Économie | ressources, production, prix, impôts, rangs |
+| Familles | richesse, dépenses, évolution des maisons |
+| Interface | tactile, menus, catalogue, animations |
+| Vérification | tests et captures, sans avoir écrit le code vérifié |
+
+**Règles de délégation :**
+
+- Écris les contrats partagés avant de lancer des sous-agents en parallèle.
+- Un sous-agent ne connaît pas cette conversation. Donne-lui l'objectif, les extraits utiles de ce prompt, les fichiers qui lui appartiennent, les contrats à respecter et ce qui prouve que c'est fini.
+- Lance en parallèle les tâches indépendantes. Deux sous-agents ne modifient jamais le même fichier en même temps.
+- Demande un compte rendu court : fichiers changés, tests passés, problèmes restants. Pas de code recopié.
+- Pour garder un style unique, fais d'abord valider par moi une planche de référence (une maison, un arbre, un meuble, de jour et de nuit). Tous les sous-agents de dessin la suivent ensuite.
+- Si les sous-agents ou le modèle Opus ne sont pas disponibles, dis-le-moi avant de commencer.
+
+## 2. Direction visuelle
+
+Les 4 images jointes sont des cartes de jeu de rôle sur table. Elles servent de référence de style, dans cet ordre d'importance :
+
+1. **Monastère** : la référence principale. Peint, riche, intérieurs très détaillés.
+2. **Maison sous la colline** : pièces de biais, couloirs, cheminées, tapis, banquettes sous les fenêtres.
+3. **Centre-ville médiéval** : toits, lucarnes, terrasses, étals, fanions.
+4. **Ville fortifiée** : vue large, canaux, remparts, dômes, champs.
+
+Règles de rendu :
+
+- Vue strictement du dessus, jamais isométrique.
+- Contours à l'encre foncée, d'épaisseur légèrement irrégulière.
+- Textures visibles : tuiles, pavés, planches, joints de pierre, herbe, feuillage.
+- Couleurs : toits rouge brique et bleu ardoise, pierre beige, bois brun chaud, verts vifs, eau bleu profond.
+- Ombres portées cohérentes : leur direction et leur longueur suivent l'heure.
+- Grille discrète, affichée seulement pendant la construction.
+- Aucun bâtiment, meuble ou arbre identique collé côte à côte : varie teinte, usure et rotation.
+
+**N'utilise aucune image, texture ou plan tiré de ces cartes : elles appartiennent à leurs auteurs.** Dessine des éléments originaux dans cet esprit. Sépare le dessin de la logique, pour pouvoir remplacer plus tard les dessins par des illustrations sous licence.
+
+### Jour et nuit
+
+- Cycle continu : aube, jour, crépuscule, nuit.
+- La nuit, teinte bleu sombre sur toute la carte, avec des halos chauds : fenêtres, lanternes, torches, foyers, enseignes.
+- Une fenêtre n'est éclairée que si quelqu'un est réveillé dans la pièce.
+- La nuit change les activités : ateliers fermés, taverne ouverte, rues éclairées par les lampadaires posés.
+
+### Saisons
+
+Printemps, été, automne et hiver changent le feuillage, les champs, la neige sur les toits, l'eau gelée et les revenus agricoles.
+
+## 3. La carte
+
+- 500 × 500 cases, 1 case = environ 1 mètre **(proposition)**.
+- Générée à partir d'une graine, différente à chaque partie, avec plaines, forêts et montagnes. Rivière, lac ou océan selon le tirage : aucun n'est obligatoire.
+- Garantis au départ un terrain cultivable, du bois et de la pierre accessibles.
+- Le territoire s'achète par tuiles de 20 × 20 cases **(proposition)**. Le prix dépend du sol, de l'eau et de la distance au village.
+- Le terrain décide de la production :
+  - plaine : blé, légumes, élevage
+  - terrain humide : riz
+  - coteau : vergers et vignes
+  - forêt : bois
+  - rive et côte : poisson, argile, sable
+  - montagne : pierre, charbon, fer, cuivre, or, marbre, lapis-lazuli, émeraude, diamant
+- Les gisements rares doivent être découverts par prospection.
+
+## 4. Construire et personnaliser une maison
+
+C'est la partie la plus importante. Elle doit être agréable au doigt.
+
+### Déroulement
+
+1. **Choisir le terrain** : toucher une parcelle à soi affiche taille, sol et prix. On peut aussi tracer une parcelle libre, même de biais.
+2. **Dessiner** : glisser pour créer une pièce, puis tirer murs et coins. Les pièces s'aimantent entre elles et partagent leurs murs. Des pans coupés et des angles libres sont possibles.
+3. **Tourner** l'ensemble à deux doigts, à n'importe quel angle.
+4. **Ouvrir** : poser portes, fenêtres, cheminées, escaliers.
+5. **Étages** : cave, rez-de-chaussée, étage, grenier, par onglets.
+6. **Personnaliser** : toucher un mur, un sol, un toit ou un meuble ouvre son menu (matériau, couleur, motif).
+7. **Valider** : le coût en argent, matériaux et jours est visible pendant tout le dessin.
+8. **Chantier** : fondations, murs, toit, intérieur, avec échafaudage et livraisons en charrette. S'il manque un matériau, le chantier attend.
+
+Le toit se génère seul à partir du plan, et s'efface quand on touche le bâtiment.
+
+### Limites
+
+- Rester dans la parcelle.
+- Avoir au moins une porte reliée à une route.
+- Avoir un escalier pour chaque étage.
+- Avoir débloqué les matériaux par son rang.
+
+Quand une limite bloque, explique laquelle en une phrase et montre l'endroit fautif.
+
+### Confort obligatoire
+
+Annuler et refaire, dupliquer, supprimer, zoom à deux doigts, plans tout faits à modifier, sauvegarde de ses propres plans pour les replacer ailleurs. Démolir rend une partie des matériaux.
+
+### Matériaux
+
+- **Murs** : bois, pierre, marbre
+- **Planchers** : terre battue, bois, pierre, brique, carreaux, marbre, mosaïque de lapis-lazuli
+- **Toits** : chaume, bardeaux, tuiles, ardoise **(proposition)**
+- **Tapis** : forme, taille, couleurs, motif
+
+### Formes et pièces
+
+- Maisons en L, de biais, à pans coupés, en rangée, autour d'une cour, creusées dans une colline, avec tour octogonale.
+- Détails : lucarnes, faîtage, cheminées fumantes, lierre, terrasses, balcons, auvents, perrons.
+- Pièces : chambre, cuisine, salle, bureau, bain, garde-manger, cave à vin, salon, bibliothèque, atelier d'écriture, chapelle, dortoir d'employés, hall.
+
+## 5. Richesse des familles et évolution des maisons
+
+Sept niveaux : **1 Paysan, 2 Fermier, 3 Artisan, 4 Marchand, 5 Bourgeois, 6 Noble, 7 Royal.**
+
+**Règle centrale : la fortune permet d'évoluer, mais seule la dépense fait évoluer la maison.**
+
+1. La famille gagne de l'argent et atteint le seuil suivant : son rang change, pas sa maison.
+2. Elle achète ensuite un élément à la fois, selon ses besoins, ses goûts et ce que le marché offre.
+3. Chaque achat retire de l'argent et consomme de vrais biens.
+4. La maison change visiblement, petit à petit, sur plusieurs jours.
+5. Une fois assez investi, elle atteint le nouveau niveau.
+
+- Chaque famille garde une réserve. Une famille économe évolue lentement et résiste aux crises. Une famille dépensière évolue vite et risque la dette **(proposition)**.
+- Une famille qui s'appauvrit garde sa maison, mais l'entretien baisse : tuiles cassées, lierre. Elle peut vendre des meubles, puis partir **(proposition)**.
+- Le joueur peut offrir ou changer n'importe quel élément.
+- La maison du joueur suit la même règle, sauf qu'il choisit chaque achat.
+
+Aspect par niveau :
+
+- **1 et 2** : une ou deux pièces, toit rapiécé
+- **3 et 4** : étage, cave, garde-manger, lucarnes
+- **5 et 6** : ailes, salon, bibliothèque, terrasse
+- **7** : cour intérieure, tour, chapelle
+
+## 6. Meubles et accessoires
+
+Meubles, du niveau 1 au niveau 7 :
+
+| Meuble | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|
+| Lit | paillasse | lit de planches | lit en bois | lit sculpté | lit à rideaux | baldaquin | baldaquin doré |
+| Rangement | panier | coffre | étagère | armoire | commode | armoire marquetée | armoire à joyaux |
+| Cuisson | foyer | âtre en pierre | four à pain | four double | cuisinière en pierre | grande cheminée | cuisine en marbre |
+| Table | souche | tréteaux | table en bois | table cirée | table sculptée | table en marbre | table de banquet |
+| Siège | bûche | tabouret | chaise | banc à coussins | fauteuil | fauteuil brodé | trône |
+| Bureau | tablette | écritoire | bureau simple | comptoir | secrétaire | bureau en marbre | cabinet royal |
+| Bain | seau | bassine | baquet | baignoire en bois | baignoire en cuivre | bain en pierre | bassin en marbre |
+| Lumière | bougie | torche | lanterne | chandelier | candélabre | lustre | lustre à diamants |
+
+Accessoires par pièce :
+
+- **Chambre** : oreillers, couverture, édredon, table de chevet, miroir, paravent, berceau, jouets, coffret à bijoux, pantoufles
+- **Cuisine** : chaudron, marmites, planche à découper, couteaux, jarres, sac de farine, herbes séchées, panier de fruits, râtelier à vin, balai
+- **Salle** : nappe, vaisselle, chopes, coupes, coussins, jeu d'échecs, luth, harpe, horloge, bûches
+- **Bureau** : plume et encrier, parchemins, livres, sceau, carte, globe, boulier, balance, coffre-fort, longue-vue
+- **Bain** : serviettes, savon, brosse, cruche, huiles parfumées, tapis de bain, peignoir, paravent
+- **Décor** : plantes, vases, tableaux, tapisseries, bannières, statues, vitraux, rideaux, peaux, armure, chat, chien
+
+Chaque meuble se déplace et tourne librement, avec choix du bois, du tissu, de la couleur et du motif. Finitions royales : or, émeraude, lapis-lazuli, diamant.
+
+## 7. Extérieur et mobilier urbain
+
+Tout se pose librement, avec rotation, comme les meubles. La liste détaillée est une **(proposition)**.
+
+- **Mobilier urbain** : banc, puits, fontaine, statue, étal, kiosque, panneau, enseigne, tonneaux, caisses, charrette, abreuvoir, fanions, horloge publique
+- **Lumière extérieure** : torche, lanterne murale, lampadaire, brasero, guirlande de lanternes, lanterne de jardin
+- **Clôtures** : piquets, palissade, clôture tressée, haie, muret de pierre, grille en fer, portail, arche fleurie
+- **Arbres** : chêne, bouleau, sapin, saule, pommier, cerisier, olivier, arbre à feuillage bleu
+- **Végétation** : buisson, fougère, lierre, roseaux, herbes hautes, potager, tonnelle, bac
+- **Fleurs** : roses, lavande, tulipes, marguerites, tournesols, coquelicots, massif mixte
+- **Sols et routes** : terre, gravier, pavés, dalles, planches, brique, tracés en courbe libre, avec ponts sur l'eau
+
+Clôtures, haies et routes se tracent d'un geste du doigt. Les plantes poussent et changent avec les saisons. Chaque lumière éclaire réellement la nuit. Les beaux aménagements augmentent le bonheur et la valeur des parcelles voisines.
+
+## 8. Les 46 ressources
+
+- **Primaires (21)** : bois, pierre, argile, sable, charbon, fer, cuivre, or, marbre, lapis-lazuli, émeraude, diamant, blé, riz, légumes, légumes de serre, fruits, laine, lait, poisson, peaux
+- **Construction (8)** : planches, briques, tuiles, verre, pierre taillée, marbre poli, clous, chaux
+- **Nourriture et boissons (7)** : farine, pain, fromage, bière, vin, viande, poisson fumé
+- **Biens et outils (10)** : outils, tissu, vêtements, cuir, tapis, meubles, poterie, bougies, livres, bijoux
+
+Exemples de chaînes **(proposition)** : blé → farine → pain ; fruits → vin ; bois → planches → meubles ; fer + charbon → clous et outils ; sable + charbon → verre → serre → légumes de serre ; laine → tissu → vêtements et tapis ; peaux → cuir → livres ; or + pierres précieuses → bijoux.
+
+Les ressources se débloquent progressivement. Au départ : bois, pierre, blé, légumes.
+
+### Outils
+
+Trois niveaux : bois et pierre, fer, fer forgé au charbon. Un meilleur outil accélère le travail et dure plus longtemps.
+
+- **Ferme** : houe, faucille, faux, charrue, arrosoir, sécateur
+- **Forêt et mine** : hache, scie, pioche, pelle, brouette
+- **Ateliers** : marteau, ciseau, rabot, enclume, tour de potier, métier à tisser
+- **Élevage et pêche** : ciseaux à laine, seau à lait, canne, filet
+
+## 9. Économie
+
+Boucle : récolter → engager → produire → vendre → s'agrandir → vendre des parcelles à des familles → percevoir l'impôt → monter en rang.
+
+Sources de revenus : ventes, magasins, loyers, exportation, impôts.
+
+- **Sur ses propriétés**, le joueur est employeur : il fixe prix, loyers et salaires.
+- **Sur les propriétés des autres**, il ne fixe que l'impôt. Les familles décident de leurs bâtiments, de leur métier et de leurs prix.
+- Les prix varient avec l'offre, la demande et la saison.
+- L'argent circule vraiment : chaque pièce dépensée par quelqu'un est reçue par quelqu'un d'autre, sauf échanges avec l'extérieur du village.
+- Quartiers résidentiels, commerçants et industriels.
+- Le joueur peut être **actif** (tout gérer) ou **passif** (déléguer à un intendant, puis régner depuis son château).
+- **Caravanes et villes voisines** : commandes, contrats, prix différents selon la ville. Bateaux si la carte a une côte.
+
+## 10. Familles
+
+Chaque famille a un nom, des membres, un métier, un caractère, des goûts, une fortune et un niveau de bonheur. Il y a des mariages, des naissances et des héritages. Toucher une famille montre d'où vient son argent, où il va et son prochain achat prévu.
+
+## 11. Rangs et pouvoirs
+
+Paysan → Fermier libre → Marchand → Bourgmestre → Baron → Comte → Roi **(noms proposés)**.
+
+On monte selon la production, la richesse et la population. **Les pouvoirs grandissent avec le rang** : au début, aucun droit sur ce que font les autres familles, puis zones, règlements et lois. Devenir roi demande de bâtir un château. La partie continue ensuite sans fin **(proposition)**.
+
+## 12. Difficultés
+
+- Dettes et faillite
+- Familles mécontentes qui partent : impôt trop haut, manque de nourriture ou de travail
+- Hiver rude, incendie, mauvaise récolte
+
+Préviens toujours le joueur assez tôt pour qu'il puisse réagir, et explique la cause.
+
+## 13. Temps, festivals et interface
+
+- Pause et vitesses x1, x2, x3. Le jeu s'arrête quand on le ferme.
+- Festivals : foire de printemps, moissons, marché d'hiver, avec étals, fanions et ventes en hausse.
+- Interface au pouce : barre d'outils en bas à la verticale, sur le côté à l'horizontale. Boutons d'au moins 44 px. La carte occupe la plus grande partie de l'écran.
+- **Catalogue complet** dans le jeu : chaque bâtiment, meuble, accessoire, plante et ressource, avec son dessin, son coût, son niveau et son rang.
+- **Petites animations d'explication** : semer et récolter, engager, produire, vendre, céder une parcelle, percevoir l'impôt.
+- Sauvegarde automatique, plusieurs parties, export et import de la partie.
+
+## 14. Étapes
+
+1. **Prototype de construction** : un terrain, dessin des pièces, rotation, sols, meubles, extérieur (section 7), toit qui s'efface, jour et nuit. C'est le test principal : est-ce agréable au doigt ?
+2. **Carte** : génération, achat de tuiles, routes libres, saisons.
+3. **Économie de base** : récolter, engager, produire, vendre, de paysan à marchand.
+4. **Familles** : parcelles vendues, impôts, richesse, maisons qui évoluent par la dépense.
+5. **Vie du village** : caravanes, festivals, étages, catalogue complet, animations.
+6. **Vers le trône** : bourgmestre à roi, lois, château, gestion passive.
+7. **Plus tard** : lieux de prestige, petites histoires, météo, ambiance sonore.
+
+## 15. Technique (proposition)
+
+- TypeScript et Vite, rendu Canvas 2D ou WebGL. Aucun serveur : le jeu est un site statique publié avec GitHub Pages.
+- Trois parties séparées : simulation, rendu, interface. La simulation doit tourner sans affichage, pour être testée seule.
+- Contenu (ressources, meubles, plantes, recettes, seuils) dans des fichiers de données, jamais écrit en dur dans la logique.
+- Carte dessinée par blocs mis en cache. Vise 60 images par seconde, et jamais sous 30 sur un téléphone moyen.
+- Sauvegarde dans IndexedDB, avec un numéro de version pour garder les anciennes parties lisibles.
+- Tests automatiques sur l'économie : l'argent ne se crée ni ne disparaît sans raison, aucune ressource négative, un village bien géré survit dix ans.
+
+## 16. Une étape est finie quand
+
+- Je peux y jouer sur mon téléphone, dans les deux orientations.
+- Tu as regardé toi-même des captures de jour et de nuit, comparées aux images de référence.
+- Les tests passent et rien n'est simulé par un faux bouton ou un texte « à venir ».
+- Tu me dis en quelques lignes ce qui marche, ce qui manque et ce que tu me demandes de décider.
