@@ -381,6 +381,7 @@ Sources de revenus : ventes, magasins, loyers, exportation, impôts.
 - **Ramasser partout, couper chez soi** : on ramasse à la main sur les terres sauvages (branches, pierres, baies, osier, argile, sable, graines), mais abattre un arbre ou enlever un rocher demande de posséder l'endroit. Le terrain de départ a donc quelques arbres à ses extrémités.
 - **Outils** : ils s'usent dès le début, mais on peut en fabriquer en bois, moins solides et moins efficaces que ceux du forgeron.
 - **Nourriture** : mieux on mange, mieux on va ; le blé et la viande demandent un feu (et un moulin pour la farine) ; au début, on trouve de quoi manger sans feu ni moulin (fruits, baies, légumes crus).
+- **Bon de terrain** (idée du créateur) : au début, un messager arrive chez le joueur avec une lettre lui donnant le droit de prendre gratuitement une certaine surface de terrain. Le bon se dépense avec le pinceau du terrain. D'autres lettres pourront suivre, comme récompenses.
 - **Pays d'essai** : quand la carte change, les anciens pays sont supprimés.
 - **Ordre de construction** : d'abord les règles (inventaire, réserves, récolte, champs, nourriture, journées de travail), testées sans affichage.
 
