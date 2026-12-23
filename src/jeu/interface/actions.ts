@@ -29,6 +29,8 @@ export interface Action {
   principal?: boolean;
   /** Rangée derrière le bouton « Plus » : la barre montre au plus six boutons. */
   second?: boolean;
+  /** Commande dont le bouton montre la touche ; par défaut, celle qui porte le même nom. */
+  commande?: string;
 }
 
 /** Partout le même nom : celui de la fiche, puis celui du modèle. */
@@ -62,14 +64,18 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
     const dit = s.nature && direNature(etat, s.nature);
     if (dit) return { titre: dit.titre, actions: dit.buisson ? [a('couper', 'Couper', 'serpe', () => s.couperBuisson())] : [] };
     if (s.outil === 'terrain') return { titre: '', actions: outilTerrain(s, a) };
-    if (s.outil !== 'batir' || !etat.maisons.length) return { titre: '', actions: [] };
+    if (s.outil !== 'batir') return { titre: '', actions: [] };
     return {
       titre: '',
       actions: [
-        a('entiere', 'Maison entière', 'maison', () => {
+        ...(s.maisonEntiere ? [] : [
+          a('tracer', 'Tracer', 'tracer', () => { s.tracer = true; }, { actif: s.tracer, commande: 'basculerTracer' }),
+          a('bouger', 'Bouger', 'main', () => { s.tracer = false; }, { actif: !s.tracer, commande: 'basculerTracer' }),
+        ]),
+        ...(etat.maisons.length ? [arme('porte', 'Porte'), arme('fenetre', 'Fenêtre'), a('entiere', 'Maison entière', 'maison', () => {
           s.maisonEntiere = !s.maisonEntiere;
-        }, { actif: s.maisonEntiere }),
-        arme('porte', 'Porte'), arme('fenetre', 'Fenêtre'),
+        }, { actif: s.maisonEntiere })] : []),
+        a('aimant', 'Aimant', 'aimant', () => { s.aimant = !s.aimant; }, { actif: s.aimant }),
       ],
     };
   }

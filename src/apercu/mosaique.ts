@@ -1,6 +1,7 @@
 import type { Climat } from '../carte/contrat';
 import type { Vue } from './camera';
 import type { Equipe, ImageTuile } from './equipe';
+import { NUIT } from './heure';
 import { DERNIER_SIMPLE, NIVEAUX, TUILE } from './messages';
 import { cleClimat } from './tuiles';
 
@@ -76,7 +77,7 @@ export class Mosaique {
   }
 
   private etat(n: number, i: number, j: number): string {
-    if (NIVEAUX[n]! <= DERNIER_SIMPLE) return this.saison;
+    if (NIVEAUX[n]! <= DERNIER_SIMPLE) return this.moment.heure === NUIT ? `${this.saison}|nuit` : this.saison;
     const c = TUILE / NIVEAUX[n]!;
     const { centre, rayon } = this.village;
     const pres = Math.hypot((i + 0.5) * c - centre.x, (j + 0.5) * c - centre.y) < rayon + c * 0.71 + 8;

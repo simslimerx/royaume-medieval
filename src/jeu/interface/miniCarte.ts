@@ -1,32 +1,31 @@
 import { lieuxDecouverts } from '../../modele';
-import { bouton, h } from './dom';
+import { bouton, boutonIcone, h } from './dom';
 import { icone } from './icones';
+import { decouvertes } from './nature';
+import { marquer } from './pastilles';
 import type { Session } from './session';
+import type { Contenu } from './tiroirs/contenus';
 
-/** Mini-carte : un petit dessin du pays, voilé là où l'on n'est pas allé. On touche un endroit pour s'y rendre. */
+/** Le tiroir Carte : un petit dessin du pays, voilé là où l'on n'est pas allé, le retour chez soi et les lieux trouvés. */
 
-export interface MiniCarte {
-  element: HTMLElement;
+export interface MiniCarte extends Contenu {
   /** À chaque image : redessine seulement ce qui a changé. */
   suivre(): void;
 }
 
-export function creerMiniCarte(s: Session, image: (cote: number) => HTMLCanvasElement | null, aller: (x: number, y: number) => void): MiniCarte {
+type Boite = { x0: number; y0: number; x1: number; y1: number };
+
+export function creerMiniCarte(s: Session, nom: string | null, image: (cote: number) => HTMLCanvasElement | null, o: { aller(b: Boite): void; maison(): void }): MiniCarte {
   const canevas = h('canvas', 'pays');
   canevas.setAttribute('role', 'img');
   canevas.setAttribute('aria-label', 'Carte du pays : touche un endroit pour t’y rendre');
-  const fermer = bouton('fermer', () => {
-    s.miniCarte = false;
-    s.version++;
-  }, icone('croix'));
-  fermer.setAttribute('aria-label', 'Fermer la mini-carte');
-  const element = h('section', 'mini-carte', h('div', 'tete', h('h2', '', 'Ton pays'), fermer), canevas);
-  element.setAttribute('aria-label', 'Mini-carte');
-  element.hidden = true;
+  const liste = h('div', 'liste');
+  const corps = h('div', 'carte-pays', canevas, h('div', 'cote', marquer(boutonIcone('', 'maison', 'Maison', o.maison), 'cadrer.terrain', 'Revenir à la maison'), liste));
   canevas.addEventListener('click', (e) => {
     const r = canevas.getBoundingClientRect();
     const { largeur, hauteur } = s.partie.etat.terrain;
-    aller(((e.clientX - r.left) / r.width) * largeur, ((e.clientY - r.top) / r.height) * hauteur);
+    const [x, y] = [((e.clientX - r.left) / r.width) * largeur, ((e.clientY - r.top) / r.height) * hauteur];
+    o.aller({ x0: x - 12, y0: y - 12, x1: x + 12, y1: y + 12 });
   });
 
   let vue = '';
@@ -60,11 +59,21 @@ export function creerMiniCarte(s: Session, image: (cote: number) => HTMLCanvasEl
       x.strokeRect(gx, gy, l, t);
     }
   };
+  let sig = '?';
   return {
-    element,
+    titre: nom ?? 'Ton pays',
+    corps,
+    rafraichir() {
+      const lieux = decouvertes(s.partie.etat);
+      const neuve = lieux.map((l) => l.id + l.ou).join();
+      if (neuve === sig) return;
+      sig = neuve;
+      liste.replaceChildren(...(lieux.length
+        ? lieux.map((l) => bouton('ligne-lieu', () => o.aller({ x0: l.x - l.rayon, y0: l.y - l.rayon, x1: l.x + l.rayon, y1: l.y + l.rayon }), icone('lieux'), h('b', '', l.nom), h('span', 'sous', l.ou)))
+        : [h('p', 'sous', 'Aucun lieu trouvé pour l’instant. Agrandis ton terrain : le brouillard recule.')]));
+    },
     suivre() {
-      element.hidden = !s.miniCarte || !!s.ecriture;
-      if (element.hidden) return;
+      if (s.tiroir !== 'carte') return;
       const k = Math.min(2, devicePixelRatio || 1);
       const cote = Math.round(canevas.clientWidth * k);
       const { vue: v, zone: z } = s.camera;

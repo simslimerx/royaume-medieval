@@ -8,44 +8,45 @@
 .calendrier { font: 600 16px var(--serif); padding-top: 4px; }
 @media (orientation: portrait) { .calendrier { padding-right: 44px; } }
 @media (min-width: 760px) { .moment .annee { display: inline; } .moment .date { font-size: 11.5px; } }
-/* Sept boutons au pouce. */
-.outils.sept .bi { padding-inline: 1px; min-width: 44px; }
-@media (orientation: portrait) and (max-width: 420px) { .outils.sept .bi span { font-size: 11px; letter-spacing: -0.02em; } }
-@media (orientation: portrait) and (max-width: 345px) { .outils.sept { padding-inline: 1px; gap: 0; } .outils.sept .bi span { font-size: 9.5px; letter-spacing: -0.04em; } }
-@media (orientation: landscape) and (max-height: 365px) { .outils.sept { padding-block: 2px; gap: 0; } .outils.sept .bi { min-height: 44px; } .outils.sept .icone { width: 22px; height: 22px; } .outils.sept .bi span { font-size: 11px; } }
-
 .consigne.refus { background: color-mix(in srgb, var(--accent) 94%, transparent); color: #fff6e0; }
 :root[data-moment='nuit'] .consigne.refus { color: #1c1410; }
 
-.reperes { position: absolute; right: calc(var(--cote, 0px) + 8px); bottom: calc(var(--bas, 68px) + 8px); display: flex; border-radius: 12px; background: var(--verre); }
-.reperes .bi { width: 54px; border-radius: 12px; }
-.mode-clavier .reperes .bi { width: 66px; }
-@media (orientation: portrait) { .reperes { right: 8px; } }
-@media (orientation: landscape) { .reperes { bottom: 8px; } }
-
-.mini-carte { position: absolute; right: 8px; bottom: calc(var(--bas, 68px) + 64px); width: min(264px, 68vw); padding: 0 8px 8px; border-radius: 14px; background: var(--fond); border: 1px solid var(--trait); box-shadow: 0 4px 18px rgb(20 10 5 / 0.3); }
-.mini-carte .tete { padding: 0 0 0 4px; }
-.mini-carte .fermer { margin-right: -8px; }
-.pays { display: block; width: 100%; aspect-ratio: 1; border-radius: 8px; border: 1px solid var(--bord-fort); cursor: pointer; touch-action: manipulation; }
-@media (orientation: landscape) {
-  .mini-carte { right: calc(var(--cote, 74px) + 8px); bottom: 64px; width: min(300px, calc(100dvh - 180px)); }
-}
-
-.grille-menu.six { grid-template-columns: repeat(6, 1fr); }
-.grille-menu.six .bi { min-width: 44px; }
-.liste { padding: 0 12px 12px; overflow: hidden auto; }
-.ligne-lieu { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 4px 6px; border-top: 1px solid var(--trait); text-align: left; }
+/* Le tiroir Carte : le pays d'un côté, ce qui aide à s'y retrouver de l'autre. */
+.carte-pays { display: grid; grid-template-columns: auto 1fr; gap: 10px; padding: 0 10px 10px; min-height: 0; }
+.pays { display: block; width: min(calc(var(--tiroir-max, 260px) - 58px), 56vw); aspect-ratio: 1; border-radius: 8px; border: 1px solid var(--bord-fort); cursor: pointer; touch-action: manipulation; }
+.cote { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.cote > .bi { flex: none; flex-direction: row; gap: 8px; min-height: 46px; background: var(--carte); border: 1px solid var(--trait); }
+.cote > .bi span { font-size: 14px; font-weight: 600; }
+.liste { flex: 1; min-height: 0; padding: 4px 0 0; overflow: hidden auto; }
+.liste, .liste * { touch-action: pan-y; }
+.ligne-lieu { display: grid; grid-template-columns: 22px 1fr; align-items: center; gap: 0 6px; width: 100%; min-height: 46px; padding: 3px 0; border-top: 1px solid var(--trait); text-align: left; font-size: 14px; line-height: 1.2; }
 .ligne-lieu:first-child { border-top: 0; }
-.ligne-lieu .icone { color: var(--accent); }
-@media (orientation: portrait) { .liste { touch-action: pan-y; } .liste * { touch-action: pan-y; } }
+.ligne-lieu .icone { grid-row: span 2; width: 20px; height: 20px; color: var(--accent); }
+@media (orientation: portrait) { .carte-pays { height: calc(var(--tiroir-max, 260px) - 46px); } }
 @media (orientation: landscape) {
-  .grille-menu.six { grid-template-columns: repeat(3, 1fr); }
-  .liste, .liste * { touch-action: pan-y; }
-  .ligne-lieu { grid-template-columns: 26px 1fr; gap: 0 8px; }
-  .ligne-lieu .icone { grid-row: span 2; }
+  .carte-pays { display: flex; flex-direction: column; overflow: hidden auto; touch-action: pan-y; }
+  .pays { flex: none; width: min(100%, calc(100dvh - 150px)); margin: 0 auto; }
+  .cote { flex: none; }
+  .liste { overflow: visible; }
 }
+
+/* Mesure de la fluidité : petite, en bas, hors du chemin du doigt. */
+.fluidite { position: absolute; left: 8px; bottom: calc(var(--bas, 68px) + 8px); display: flex; gap: 8px; align-items: baseline; padding: 5px 10px; border-radius: 8px; background: rgb(31 22 20 / 0.84); color: #efe0bb; font-size: 12px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.fluidite b { font-size: 13px; }
+.fluidite[data-mot='Fluide'] b { color: #a9d67c; }
+.fluidite[data-mot='Correct'] b { color: #f0c04a; }
+.fluidite[data-mot='Saccadé'] b { color: #ff9a80; }
+@media (orientation: landscape) { .fluidite { bottom: 8px; } }
 
 /* Écran de départ. */
+.avis-accueil { max-width: 860px; margin: 12px auto 0; padding: 10px 16px; border-radius: 10px; background: var(--actif); color: var(--actif-texte); }
+.pays-garde { position: relative; display: grid; }
+.pays-garde .entree { padding-right: 62px; }
+.options { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 48px; height: 48px; border-radius: 10px; color: var(--encre-douce); }
+.options .icone { transform: rotate(90deg); }
+.nom-pays { display: grid; gap: 4px; font: 600 15px system-ui, sans-serif; }
+.nom-pays input { width: 100%; height: 50px; padding: 0 14px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); color: var(--encre); font: 18px var(--serif); user-select: text; -webkit-user-select: text; }
+.choix button.danger { color: var(--accent); }
 .accueil header { min-height: 60px; padding-left: 16px; }
 .accueil header .retour { margin-left: -10px; }
 .accueil header h1 { font-size: 23px; }
@@ -60,7 +61,7 @@
 .entree.discrete { min-height: 60px; padding-block: 8px; background: none; }
 .entree.discrete b { font-size: 16px; }
 .entree.discrete .icone { width: 24px; height: 24px; }
-@media (orientation: landscape) and (min-width: 640px) { .entrees { max-width: 860px !important; grid-template-columns: 1fr 1fr; } .entrees .mot { grid-column: 1 / -1; } }
+@media (orientation: landscape) and (min-width: 640px) { .entrees { max-width: 860px !important; grid-template-columns: 1fr 1fr; } .entrees :is(.mot, .nom-pays) { grid-column: 1 / -1; } }
 .patience { place-content: center; align-items: center; justify-content: center; gap: 18px; z-index: 6; font: 20px var(--serif); color: var(--titre); }
 .boussole { width: 64px; height: 64px; display: grid; place-items: center; border-radius: 50%; border: 3px solid var(--trait); border-top-color: var(--accent); animation: tourner-boussole 1.4s linear infinite; }
 @keyframes tourner-boussole { to { transform: rotate(1turn); } }
@@ -70,6 +71,4 @@
 @media (max-width: 345px) {
   .heure:has(.moment) { padding: 0 3px 0 5px; }
   .moment .date { font-size: 9.5px; letter-spacing: -0.03em; }
-  .rangee .bi { flex-basis: 46px; min-width: 46px; }
-  .rangee .bi span { letter-spacing: -0.02em; }
 }

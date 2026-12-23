@@ -1,15 +1,14 @@
 import { climatDe } from '../../../modele';
 import { texteHeure, texteJour, texteVitesse } from '../barre';
-import { decouvertes } from '../nature';
 import { boutonIcone, bouton, h, presser } from '../dom';
-import { icone } from '../icones';
 import { maisonDeCible } from '../selection';
+import { mesureFluidite } from '../fluidite';
 import { marquer } from '../pastilles';
 import type { Session } from '../session';
 import type { Contenu } from './contenus';
 
 /** Menu : l'heure, les plans, le terrain, l'aide. */
-export function tiroirMenu(s: Session, o: { enregistrer(maisonId: string): void; nouveau(): void; aide(): void; emporter(): void; accueil(): void }): Contenu {
+export function tiroirMenu(s: Session, o: { enregistrer(maisonId: string): void; nouveau(): void; aide(): void; emporter(): void; accueil(): void; catalogue(): void; aimant(): void; mesurer(): boolean }): Contenu {
   const curseur = h('input', 'curseur');
   Object.assign(curseur, { type: 'range', min: '0', max: '24', step: '0.25' });
   curseur.setAttribute('aria-label', 'Heure du jour');
@@ -35,16 +34,21 @@ export function tiroirMenu(s: Session, o: { enregistrer(maisonId: string): void;
     if (id) o.enregistrer(id);
     else s.avis('Touche d’abord la maison à garder, puis reviens ici.');
   });
+  const aimant = marquer(boutonIcone('', 'aimant', 'Aimant', o.aimant), 'aimant');
+  const mesure = boutonIcone('', 'mesure', 'Mesurer la fluidité', () => presser(mesure, o.mesurer()));
+  presser(mesure, mesureFluidite());
   const date = s.surLaCarte ? h('p', 'calendrier') : null;
   let dite = '';
   return {
     titre: 'Menu',
     corps: h('div', 'menu',
       h('div', 'temps', date, h('label', '', lecture, curseur), choix, note),
-      h('div', 'grille-menu six',
+      h('div', 'grille-menu',
+        marquer(boutonIcone('', 'catalogue', 'Catalogue', o.catalogue), 'catalogue'),
         boutonIcone('', 'plans', 'Plans tout faits', () => s.ouvrir('plans')), enregistrer,
-        s.surLaCarte ? boutonIcone('', 'lieux', 'Lieux trouvés', () => s.ouvrir('decouvertes')) : boutonIcone('', 'nouveau', 'Nouveau terrain', o.nouveau), boutonIcone('', 'dupliquer', 'Copier ou reprendre', o.emporter), marquer(boutonIcone('', 'aide', 'Aide', o.aide), 'aide'),
-        boutonIcone('', 'accueil', 'Changer de partie', o.accueil))),
+        s.surLaCarte ? null : boutonIcone('', 'nouveau', 'Nouveau terrain', o.nouveau),
+        boutonIcone('', 'accueil', s.surLaCarte ? 'Changer de pays' : 'Mes pays', o.accueil),
+        boutonIcone('', 'dupliquer', 'Copier ou reprendre', o.emporter), marquer(boutonIcone('', 'aide', 'Aide', o.aide), 'aide'), aimant, mesure)),
     rafraichir() {
       dire();
       if (date) {
@@ -52,27 +56,9 @@ export function tiroirMenu(s: Session, o: { enregistrer(maisonId: string): void;
         const texte = `${texteJour(c)}, année ${c.annee}`;
         if (texte !== dite) date.textContent = dite = texte;
       }
+      presser(aimant, s.aimant);
       note.hidden = !s.partie.enChantier;
       vitesses.forEach((b, v) => presser(b, s.partie.etat.horloge.vitesse === v));
-    },
-  };
-}
-
-/** Lieux que le brouillard a rendus : un toucher y mène. */
-export function tiroirDecouvertes(s: Session, aller: (b: { x0: number; y0: number; x1: number; y1: number }) => void): Contenu {
-  const corps = h('div', 'liste');
-  let sig = '?';
-  return {
-    titre: 'Découvertes',
-    corps,
-    rafraichir() {
-      const liste = decouvertes(s.partie.etat);
-      const neuve = liste.map((l) => l.id + l.ou).join();
-      if (neuve === sig) return;
-      sig = neuve;
-      corps.replaceChildren(...(liste.length
-        ? liste.map((l) => bouton('ligne-lieu', () => aller({ x0: l.x - l.rayon, y0: l.y - l.rayon, x1: l.x + l.rayon, y1: l.y + l.rayon }), icone('lieux'), h('b', '', l.nom), h('span', 'sous', l.ou)))
-        : [h('p', 'sous', 'Rien pour l’instant. Agrandis ton terrain : le brouillard recule, et des lieux anciens apparaissent.')]));
     },
   };
 }

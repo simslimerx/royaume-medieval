@@ -71,7 +71,7 @@
 }
 
 @media (orientation: landscape) {
-  .tiroir { width: min(248px, var(--tiroir-max, 34vw)); height: calc(100% - var(--haut)); border-top: 0; border-left: 1px solid var(--trait); border-radius: 16px 0 0 0; animation-name: glisser; order: 0; }
+  .tiroir { width: calc(min(264px, var(--tiroir-max, 34vw)) + env(safe-area-inset-right)); height: 100%; padding-right: env(safe-area-inset-right); border-top: 0; border-left: 1px solid var(--trait); border-radius: 0; animation-name: glisser; order: 0; }
   .prise { left: 6px; top: 50%; width: 4px; height: 26px; margin: -13px 0 0; }
   .place { flex: 1; display: flex; flex-direction: column; }
   .place > *, .rayon { flex: 1; min-height: 0; }

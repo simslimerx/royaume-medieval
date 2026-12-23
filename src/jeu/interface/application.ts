@@ -1,6 +1,6 @@
 import { habiller, momentAffiche } from '../../catalogue/moment';
 import { type Peintre, creerPeintre } from '../../catalogue/peintre';
-import { type PlanTout, etatInitial, maisonDe } from '../../modele';
+import { type PlanTout, estRoute, etatInitial, maisonDe } from '../../modele';
 import { envPourHeure } from '../../rendu/env';
 import type { EtatJeu } from '../contrat';
 import { type MoteurJeu, creerMoteur } from '../moteur';
@@ -11,20 +11,21 @@ import { type VueCatalogue, creerCatalogue } from './catalogue';
 import { creerCommandes } from './commandes';
 import { type Copie, copierOuReprendre, copierPartie } from './copie';
 import { demander, fermerDialogue } from './dialogue';
-import { bouton, boutonIcone, h, presser } from './dom';
+import { bouton, h } from './dom';
 import { Clavier } from './ecouteClavier';
 import { creerEcriture } from './ecriture';
+import { creerFluidite } from './fluidite';
 import { incidents, noterIncident } from './incidents';
 import { Gestes, brancher } from './gestes';
 import type { Partie } from './magasin';
 import { creerMiniCarte } from './miniCarte';
 import { estChampTexte, insecables, suivreMode } from './mode';
-import { etiqueterTout, lireDisposition, marquer } from './pastilles';
+import { etiqueterTout, lireDisposition } from './pastilles';
 import { depiler, empiler } from './retour';
 import { type NomTiroir, Session } from './session';
 import { brancherSouris } from './souris';
 import { type Contenu, enMain, tiroirMateriaux, tiroirModeles, tiroirObjets, tiroirOuvertures, tiroirPlus, tiroirTeintes } from './tiroirs/contenus';
-import { tiroirDecouvertes, tiroirMenu } from './tiroirs/menu';
+import { tiroirMenu } from './tiroirs/menu';
 import { tiroirPlans } from './tiroirs/plans';
 import { creerTiroir } from './tiroirs/tiroir';
 
@@ -41,6 +42,8 @@ export interface Application {
 
 /** Ce qui se passe hors de la partie. */
 export interface Dehors {
+  /** Nom du pays, ou null en Atelier. */
+  nom: string | null;
   /** Retour à l'écran de départ. */
   accueil(): void;
   /** Ouvre une partie copiée qui ne peut pas prendre place dans celle-ci. */
@@ -100,7 +103,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       poser(e, modele) {
         fermerCatalogue();
         const m = enMain(e, modele);
-        s.changerOutil(m.genre === 'meuble' ? 'meubler' : m.genre === 'exterieur' || m.genre === 'trace' ? 'jardin' : 'batir');
+        s.changerOnglet(m.genre === 'meuble' ? 'meubler' : m.genre === 'trace' && s.surLaCarte && estRoute(m.type) ? 'routes' : m.genre === 'exterieur' || m.genre === 'trace' ? 'jardin' : 'batir');
         s.ouvrir(null);
         s.prendre(m);
       },
@@ -180,56 +183,59 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   });
 
   // ── Invitation sur un terrain vide
-  const invite = h('div', 'invite', h('p', 'si-doigt', 'Touche Bâtir, puis glisse le doigt pour tracer ta première pièce.'), h('p', 'si-clavier', 'Clique sur Bâtir, puis glisse la souris pour tracer ta première pièce.'), bouton('principal', () => s.ouvrir('plans'), 'Poser une maison toute faite'));
+  const invite = h('div', 'invite', h('p', 'si-doigt', 'Touche Construire, puis glisse le doigt pour tracer ta première pièce.'), h('p', 'si-clavier', 'Clique sur Construire, puis glisse la souris pour tracer ta première pièce.'), bouton('principal', () => s.ouvrir('plans'), 'Poser une maison toute faite'));
   if (partie.vide && !dejaVu('royaume-conseil-terrain')) invite.append(h('p', 'conseil si-doigt', 'Écarte deux doigts pour zoomer.'), h('p', 'conseil si-clavier', 'Tourne la molette pour zoomer.'));
 
   // ── Diagnostic du moteur
   const diagnostic = h('pre', 'diagnostic');
   diagnostic.hidden = location.hash !== '#diagnostic';
 
-  const bas = h('div', 'bas', tiroir.element, barres.contexte, barres.outils);
+  const bas = h('div', 'bas', tiroir.element, barres.outils);
   const ecriture = creerEcriture(s);
   // ── Se repérer dans un pays : chez soi, et la mini-carte
   const allerVers = (b: { x0: number; y0: number; x1: number; y1: number }): void => {
     s.camera.recadrer(b, { marge: 8, echelleMax: 30 });
-    if (detecteur.mode === 'doigt') s.miniCarte = false;
-    s.ouvrir(null);
+    // Au doigt, le tiroir couvre une partie de ce qu'on va voir ; à la souris, il y a la place.
+    if (detecteur.mode === 'doigt') s.ouvrir(null);
   };
-  const miniCarte = s.surLaCarte ? creerMiniCarte(s, (cote) => moteur.miniCarte(s.partie.etat, cote), (x, y) => allerVers({ x0: x - 12, y0: y - 12, x1: x + 12, y1: y + 12 })) : null;
-  const boutonMini = marquer(boutonIcone('', 'mini', 'Carte', () => commandes['miniCarte']!()), 'miniCarte', 'Mini-carte');
-  const reperes = s.surLaCarte ? h('div', 'reperes', marquer(boutonIcone('', 'maison', 'Maison', () => {
-    s.miniCarte = false;
-    commandes['cadrer.terrain']!();
-    s.version++;
-  }), 'cadrer.terrain', 'Revenir à la maison'), boutonMini) : null;
+  const miniCarte = s.surLaCarte ? creerMiniCarte(s, dehors.nom, (cote) => moteur.miniCarte(s.partie.etat, cote), {
+    aller: allerVers,
+    maison() {
+      if (detecteur.mode === 'doigt') s.ouvrir(null);
+      cadrerApres = true;
+      s.version++;
+    },
+  }) : null;
   // Le conseil de départ s'efface dès qu'on touche la carte : on est là pour l'explorer.
   let conseilLu = false;
   if (s.surLaCarte) canvas.addEventListener('pointerdown', () => { conseilLu = true; s.version++; }, { once: true });
 
-  racine.append(canvas, barres.haut, barres.annonces, invite, barres.doigt, ...(reperes ? [reperes] : []), bas, ...(miniCarte ? [miniCarte.element] : []), diagnostic, ecriture.element);
+  racine.append(canvas, barres.haut, barres.annonces, invite, bas, diagnostic, ecriture.element);
   etiqueterTout(racine, detecteur.mode);
 
   const moteur = creerMoteur(canvas);
   const prise = brancher(canvas, gestes, souris.prend);
+  const fluidite = creerFluidite(s, moteur);
+  racine.insertBefore(fluidite.element, bas);
 
   // ── Tiroirs
   const contenus = new Map<NomTiroir, Contenu>();
   const creerContenu = (nom: NomTiroir): Contenu => {
     switch (nom) {
-      case 'meubles': case 'jardin': return tiroirObjets(s, peintre, nom, prise.reprendre);
+      case 'meubles': case 'jardin': case 'routes': return tiroirObjets(s, peintre, nom, prise.reprendre);
       case 'sol': case 'mur': case 'toit': return tiroirMateriaux(s, peintre, nom);
       case 'ouverture': return tiroirOuvertures(s, peintre);
       case 'teinte': return tiroirTeintes(s);
       case 'modele': return tiroirModeles(s, peintre);
       case 'plus': return tiroirPlus(s);
       case 'plans': return tiroirPlans(s, peintre, { tirer: prise.reprendre, supprimer: (p) => void supprimerPlan(p) });
-      case 'menu': return tiroirMenu(s, { enregistrer: (id) => void enregistrerPlan(id), nouveau: () => void nouveauTerrain(), aide: ouvrirAide, emporter, accueil: dehors.accueil });
-      case 'decouvertes': return tiroirDecouvertes(s, allerVers);
+      case 'menu': return tiroirMenu(s, { enregistrer: (id) => void enregistrerPlan(id), nouveau: () => void nouveauTerrain(), aide: ouvrirAide, emporter, accueil: dehors.accueil, catalogue: ouvrirCatalogue, aimant: commandes['aimant']!, mesurer: fluidite.basculer });
+      case 'carte': return miniCarte!;
     }
   };
   const emporter = (): void => {
     s.ouvrir(null);
-    copierOuReprendre(racine, partie, s.surLaCarte ? 'Elle prendra la place de la partie du même genre gardée ici.' : 'Elle remplacera ce terrain ; Annuler le fera revenir.', (lu) => {
+    copierOuReprendre(racine, partie, s.surLaCarte ? 'Un pays s’ajoute à ta liste, sans rien remplacer. Un terrain d’Atelier prend la place de celui de l’Atelier.' : 'Un terrain remplace celui-ci ; Annuler le fera revenir. Un pays s’ajoute à ta liste.', (lu) => {
       // Entre deux terrains d'Atelier, tout se passe ici et s'annule. Un pays, lui, s'ouvre comme une partie.
       if (s.surLaCarte || lu.etat.carte) return dehors.ouvrir(lu);
       partie.reprendreCopie(lu);
@@ -274,15 +280,16 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   let montrerApres = false;
   /** Tout le terrain, une fois les tiroirs refermés et leur place rendue à la carte. */
   let cadrerApres = false;
+  let placeBarre = 0;
   const mesurer = (): void => {
     const [l, haut] = [racine.clientWidth, racine.clientHeight];
     const paysage = matchMedia(PAYSAGE).matches;
     const dpr = devicePixelRatio;
     const cle = `${l}x${haut}@${dpr}`;
     const place = (e: HTMLElement): number => (e.hidden ? 0 : paysage ? zone(e).width : zone(e).height);
-    // La barre des actions va et vient avec la sélection : elle compte avec le tiroir, pour que la carte ne saute pas.
-    const reste = paysage ? Math.max(0, l - zone(barres.outils).right) : Math.max(0, haut - zone(barres.outils).bottom);
-    const fixe = place(barres.outils) + reste;
+    // En paysage, un tiroir ouvert prend la place de la barre : on retient la place qu'elle occupe, pour que la carte ne saute pas.
+    if (barres.outils.offsetParent) placeBarre = paysage ? l - zone(barres.outils).left : haut - zone(barres.outils).top;
+    const fixe = placeBarre;
     const m = { haut: zone(barres.haut).bottom, bas: paysage ? 0 : fixe, gauche: 0, droite: paysage ? fixe : 0 };
     if (cle !== taille) {
       const premiere = !taille;
@@ -293,13 +300,13 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       if (premiere) s.camera.recadrerTerrain(false);
     } else s.camera.marges = m;
     // Le tiroir ne couvre jamais plus de 40 % de ce qui reste entre les barres ; ses images s'y ajustent.
-    const carte = paysage ? l - fixe : haut - m.haut - fixe;
+    const carte = paysage ? l : haut - m.haut - fixe;
     racine.style.setProperty('--tiroir-max', `${Math.floor(carte * PART_TIROIR)}px`);
     racine.style.setProperty('--vignette-cote', `${Math.max(40, Math.min(88, Math.floor(carte * PART_TIROIR) - PLACE_TEXTES))}px`);
-    const variable = place(barres.contexte) + place(tiroir.element);
+    const variable = Math.max(0, place(tiroir.element) - (paysage ? fixe : 0));
     s.camera.masque = { haut: 0, gauche: 0, bas: paysage ? 0 : variable, droite: paysage ? variable : 0 };
     // Les annonces restent au-dessus de la partie visible de la carte.
-    racine.style.setProperty('--bas', `${fixe + (paysage ? 0 : variable + (barres.contexte.hidden ? 0 : 30))}px`);
+    racine.style.setProperty('--bas', `${fixe + (paysage ? 0 : variable)}px`);
     racine.style.setProperty('--cote', `${paysage ? fixe + variable : 0}px`);
     if (s.ecriture) {
       const e = ecriture.masque(haut);
@@ -334,6 +341,13 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     canvas.addEventListener('pointerdown', () => carteIndication.remove(), { once: true });
   };
   let tiroirVu: NomTiroir | null = null;
+  const coucheBarre = {
+    reculer: () => {
+      interrompre();
+      s.revenir();
+      return !s.peutRevenir;
+    },
+  };
   const rafraichir = (): void => {
     racine.dataset.outil = s.outil;
     if (s.outil === 'batir') indiquerBatir();
@@ -358,13 +372,12 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     racine.dataset.tiroir = s.tiroir ?? '';
     tiroir.montrer(contenu);
     if (s.tiroir !== tiroirVu) {
-      montrerApres = !!s.tiroir && !['menu', 'plans', 'plus', 'modele'].includes(s.tiroir);
+      montrerApres = !!s.tiroir && !['menu', 'plans', 'plus', 'modele', 'carte'].includes(s.tiroir);
       tiroirVu = s.tiroir;
     }
-    if (reperes) {
-      reperes.hidden = !!s.ecriture;
-      presser(boutonMini, s.miniCarte);
-    }
+    // Le retour du téléphone recule d'un cran, comme le bouton.
+    if (s.peutRevenir) empiler(coucheBarre);
+    else depiler(coucheBarre);
     invite.hidden = !partie.vide || conseilLu || s.outil !== 'regarder' || !!s.tiroir || !!s.main;
     mesurer();
   };
@@ -380,6 +393,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     }
     barres.battre();
     miniCarte?.suivre();
+    fluidite.suivre(performance.now());
     souris.suivre();
     if (s.tiroir === 'menu') contenus.get('menu')?.rafraichir();
     const nuit = nuitDe();
@@ -469,6 +483,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       fermerDialogue();
       if (aide) depiler(coucheAide);
       depiler(coucheCatalogue);
+      depiler(coucheBarre);
       moteur.detruire();
       racine.replaceChildren();
       racine.removeAttribute('style');

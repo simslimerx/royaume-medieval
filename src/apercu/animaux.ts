@@ -5,6 +5,8 @@ import { graineTexte } from '../rendu/alea';
 import { envPourHeure } from '../rendu/env';
 import { dessinerAnimal, ombreAnimal, positionAnimal } from '../rendu/nature';
 
+import { pleineNuit } from './heure';
+
 type Ctx = CanvasRenderingContext2D;
 
 /** Un individu : son image, refaite dix fois par seconde au plus, et où la poser. */
@@ -103,6 +105,13 @@ export class Faune {
       c.save();
       dessinerAnimal(c, a.espece, p.pose, local, o);
       c.restore();
+      if (pleineNuit(heure)) {
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        c.globalCompositeOperation = 'source-atop';
+        c.fillStyle = 'rgba(48,50,92,0.62)';
+        c.fillRect(0, 0, n, n);
+        c.globalCompositeOperation = 'source-over';
+      }
       Object.assign(b, { x: p.x, y: p.y, cote, alpha, enVol });
       suite.set(id, b);
     }

@@ -7,16 +7,17 @@ import { dispositionClavier, surMac } from './pastilles';
 const doigt = (x: number, y: number): string => `<circle cx="${x}" cy="${y}" r="7" class="doigt"/><circle cx="${x}" cy="${y}" r="12" class="onde"/>`;
 const fleche = (d: string): string => `<path d="${d}" class="fleche" marker-end="url(#pointe)"/>`;
 const GESTES: readonly [string, string, string][] = [
-  ['Bouger la carte', 'Glisse un doigt sur un endroit vide. En outil Bâtir, un doigt trace : utilise deux doigts, ou le bouton Bouger.', `<rect x="14" y="14" width="72" height="42" class="sol"/>${fleche('M34 44C44 36 54 32 70 28')}${doigt(32, 45)}`],
+  ['Revenir en arrière', 'Chaque outil prend la place de la barre. Retour, tout au début, recule d’un cran ; le retour du téléphone aussi.', `<rect x="12" y="44" width="76" height="16" class="piece vive"/>${fleche('M34 52H20')}${doigt(30, 52)}`],
+  ['Bouger la carte', 'Glisse un doigt sur un endroit vide. En Construire, onglet Bâtir, un doigt trace : utilise deux doigts, ou touche encore Bâtir, puis Bouger.', `<rect x="14" y="14" width="72" height="42" class="sol"/>${fleche('M34 44C44 36 54 32 70 28')}${doigt(32, 45)}`],
   ['Zoomer', 'Écarte ou rapproche deux doigts. Touche deux fois le vide pour revoir tout le terrain.', `${fleche('M44 40L26 52')}${fleche('M56 30L74 18')}${doigt(42, 41)}${doigt(58, 29)}`],
-  ['Tracer une pièce', 'Outil Bâtir : pose le doigt et glisse. La pièce s’étire avec lui.', `<rect x="20" y="16" width="50" height="36" class="piece"/>${fleche('M20 16L62 46')}${doigt(70, 52)}`],
+  ['Tracer une pièce', 'Construire, onglet Bâtir : pose le doigt et glisse. La pièce s’étire avec lui.', `<rect x="20" y="16" width="50" height="36" class="piece"/>${fleche('M20 16L62 46')}${doigt(70, 52)}`],
   ['Agrandir', 'Touche une pièce, puis tire un rond : au coin ou au milieu d’un mur.', `<rect x="18" y="16" width="44" height="38" class="piece"/><circle cx="18" cy="16" r="4" class="rond"/><circle cx="62" cy="54" r="4" class="rond"/><circle cx="18" cy="54" r="4" class="rond"/>${fleche('M62 35H84')}${doigt(62, 35)}`],
   ['Coller deux pièces', 'Trace la seconde contre la première : elles partagent leur mur.', `<rect x="14" y="16" width="34" height="38" class="piece"/><rect x="48" y="16" width="34" height="38" class="piece vive"/>${doigt(82, 54)}`],
   ['Porte ou fenêtre', 'Touche une pièce, choisis Porte ou Fenêtre, puis touche un mur. Elle glisse le long du mur.', `<rect x="18" y="16" width="64" height="38" class="piece"/><path d="M40 54h18" class="porte"/>${doigt(49, 54)}`],
   ['Poser un meuble', 'Touche son image, puis la carte. L’objet reste en main pour en poser d’autres : touche Terminer pour finir.', `<rect x="10" y="48" width="80" height="18" class="sol"/><rect x="42" y="12" width="16" height="16" class="piece vive"/>${fleche('M50 56V34')}${doigt(50, 57)}`],
   ['Tourner', 'Touche une chose, puis tourne deux doigts autour : l’angle s’affiche. Si tu les écartes, c’est la carte qui zoome. Un seul doigt suffit sur le rond au bout de la tige.', `<rect x="36" y="26" width="28" height="22" class="piece" transform="rotate(18 50 37)"/>${fleche('M24 26A30 30 0 0 1 44 9')}${fleche('M76 48A30 30 0 0 1 56 65')}${doigt(22, 30)}${doigt(78, 44)}`],
-  ['Tracer une clôture', 'Outil Jardin : choisis une clôture et dessine-la d’un trait. Trace les suivantes, puis touche Terminer.', `<path d="M14 48C30 20 50 62 82 26" class="cloture"/>${doigt(82, 26)}`],
-  ['Écrire une pancarte', 'Outil Jardin, rayon Pancartes : pose-la, puis écris. Zoome pour lire les pancartes ; Écrire change le texte.', `<path d="M50 42v22" class="cloture"/><rect x="22" y="14" width="56" height="28" class="piece vive"/><path d="M30 24h40M30 32h26" class="fleche"/>${doigt(76, 40)}`],
+  ['Tracer une clôture', 'Construire, onglet Jardin : choisis une clôture et dessine-la d’un trait. Trace les suivantes, puis touche Terminer.', `<path d="M14 48C30 20 50 62 82 26" class="cloture"/>${doigt(82, 26)}`],
+  ['Écrire une pancarte', 'Construire, onglet Jardin, rayon Pancartes : pose-la, puis écris. Zoome pour lire les pancartes ; Écrire change le texte.', `<path d="M50 42v22" class="cloture"/><rect x="22" y="14" width="56" height="28" class="piece vive"/><path d="M30 24h40M30 32h26" class="fleche"/>${doigt(76, 40)}`],
   ['Le temps', 'Il s’arrête tout seul quand tu construis, et repart ensuite. Règle l’heure dans le Menu.', `<circle cx="50" cy="35" r="22" class="piece vive"/><path d="M50 20v15l10 7" class="fleche"/>`],
   ['Prendre tout de suite', 'Garde le doigt posé sur une chose : tu peux la glisser, quel que soit l’outil.', `<rect x="38" y="24" width="24" height="24" class="piece vive"/><circle cx="50" cy="36" r="18" class="onde"/>${doigt(50, 36)}`],
 ];
@@ -29,10 +30,10 @@ function schema(dessin: string): HTMLElement {
 
 /** Gestes propres à une partie sur la carte. */
 const GESTES_CARTE: readonly [string, string, string][] = [
-  ['Agrandir ton terrain', 'Outil Terrain : peins les cases à ajouter, en partant de chez toi, puis touche Valider. La gomme efface, deux doigts bougent la carte.', `<rect x="16" y="18" width="34" height="34" class="piece"/><path d="M50 26h14v8h8v10H50z" class="piece vive"/>${doigt(70, 44)}`],
-  ['Débroussailler', 'Touche un buisson sauvage, ou peins toute une zone avec l’outil Terrain. Les arbres et les rochers attendront un bûcheron et un carrier.', `<circle cx="36" cy="38" r="12" class="onde"/><circle cx="58" cy="30" r="12" class="onde"/>${doigt(48, 48)}`],
-  ['Tracer une route', 'Outil Jardin, rayon Routes : dessine-la d’un trait sur ton terrain. Au-dessus de l’eau, un pont se bâtit tout seul.', `<path d="M12 52C34 50 60 30 88 22" class="cloture"/><path d="M50 8v54" class="fleche"/>${doigt(86, 22)}`],
-  ['Se repérer', 'Le bouton Maison ramène chez toi. La mini-carte montre ce que tu as découvert : touche un endroit pour t’y rendre.', `<rect x="28" y="12" width="44" height="46" class="piece vive"/>${fleche('M40 46L58 26')}${doigt(60, 24)}`],
+  ['Agrandir ton terrain', 'Construire, onglet Terrain : peins les cases à ajouter, en partant de chez toi, puis touche Valider. La gomme efface, deux doigts bougent la carte.', `<rect x="16" y="18" width="34" height="34" class="piece"/><path d="M50 26h14v8h8v10H50z" class="piece vive"/>${doigt(70, 44)}`],
+  ['Débroussailler', 'Touche un buisson sauvage, ou peins toute une zone avec l’onglet Terrain. Les arbres et les rochers attendront un bûcheron et un carrier.', `<circle cx="36" cy="38" r="12" class="onde"/><circle cx="58" cy="30" r="12" class="onde"/>${doigt(48, 48)}`],
+  ['Tracer une route', 'Construire, onglet Routes : dessine-la d’un trait sur ton terrain. Au-dessus de l’eau, un pont se bâtit tout seul.', `<path d="M12 52C34 50 60 30 88 22" class="cloture"/><path d="M50 8v54" class="fleche"/>${doigt(86, 22)}`],
+  ['Se repérer', 'Le bouton Carte montre ce que tu as découvert : touche un endroit pour t’y rendre, ou Maison pour rentrer chez toi.', `<rect x="28" y="12" width="44" height="46" class="piece vive"/>${fleche('M40 46L58 26')}${doigt(60, 24)}`],
 ];
 /** Deux doigts qui glissent ensemble. */
 export const schemaDeuxDoigts = (): HTMLElement => schema(`${fleche('M34 44L58 24')}${fleche('M52 54L76 34')}${doigt(32, 46)}${doigt(50, 56)}`);

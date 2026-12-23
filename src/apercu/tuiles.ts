@@ -13,6 +13,7 @@ import { creerMeuble } from '../rendu/meubles';
 import { creerLieu, creerRocherSauvage } from '../rendu/nature';
 import { teinteOmbre } from '../rendu/pipeline';
 import { dessinerPont, dessinerTerrain } from '../rendu/terrain';
+import { NUIT, poserHeure } from './heure';
 import { CARREAU, DERNIER_SIMPLE, type DemandeTuile, type Pays, TUILE } from './messages';
 
 /**
@@ -142,7 +143,7 @@ export class PeintreCarte {
   private ombres: Ctx | null = null;
   private readonly zoneRoute: Boite | null;
 
-  constructor(private readonly pays: Omit<Pays, 'lumieres'>) {
+  constructor(private readonly pays: Pays) {
     const { carte } = pays;
     this.carte = carte;
     for (const l of carte.lieux) {
@@ -226,7 +227,7 @@ export class PeintreCarte {
     if (this.zoneRoute && z.x0 < this.zoneRoute.x1 + 4 && z.x1 > this.zoneRoute.x0 - 4 && z.y0 < this.zoneRoute.y1 + 4 && z.y1 > this.zoneRoute.y0 - 4) this.peindreRoute(ctx, env, climat, cc, simplifie, d.i, d.j);
     if (simplifie) {
       toitsDeLoin(ctx, this.pays.village, e, d.gros, climat.neige);
-      return ctx.canvas;
+      return this.finir(ctx, d);
     }
 
     const poses = this.poses(z, d.ouverts);
@@ -276,6 +277,15 @@ export class PeintreCarte {
       });
     }
     for (const couche of DESSUS) for (const p of poses) poser(ctx, p, couche);
+    return this.finir(ctx, d);
+  }
+
+  /** Pose la nuit et ses lumières sur la tuile. Aux autres heures, la page teinte toute l'image elle-même. */
+  private finir(ctx: Ctx, d: DemandeTuile): HTMLCanvasElement {
+    if (d.heure === NUIT) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      poserHeure(ctx, NUIT, d.ouverts ? this.pays.lumieres.ouverts : this.pays.lumieres.fermes, (x) => x * d.e - d.i * TUILE, (y) => y * d.e - d.j * TUILE, d.e, 1);
+    }
     return ctx.canvas;
   }
 
@@ -397,7 +407,7 @@ function morceaux(trace: readonly Vec[]): Vec[][] {
   return res;
 }
 
-function surLaRoute(pays: Omit<Pays, 'lumieres'>, s: Sauvage): boolean {
+function surLaRoute(pays: Pays, s: Sauvage): boolean {
   const l = s.sorte === 'arbre' ? 3 : 2.6;
   const rayon = s.sorte === 'arbre' ? 2.6 : 1.4;
   if (pays.village.pris.some((q) => Math.hypot(q.x - s.x, q.y - s.y) < q.r + rayon)) return true;

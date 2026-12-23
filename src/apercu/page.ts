@@ -2,7 +2,7 @@ import { type Climat, JOURS_ANNEE, type Saison, type TailleCarte, climatPour } f
 import { Faune, Z_ANIMAUX } from './animaux';
 import { type Vue, Z_MAX, ecouterGestes, voyage } from './camera';
 import { type Equipe, reunirEquipe } from './equipe';
-import { poserHeure } from './heure';
+import { NUIT, pleineNuit, poserHeure } from './heure';
 import type { Pays, Raccourci } from './messages';
 import { Mosaique, type Moment } from './mosaique';
 import { Compteur } from './compteur';
@@ -73,8 +73,8 @@ const quantifier = (c: Climat, n: number): Climat => {
 };
 /** Le climat du jour choisi ; pendant qu'on glisse la réglette, par pas un peu plus larges. */
 const climat = (): Climat => quantifier(climatPour(JOURS_ANNEE + etat.jour), reglette ? 10 : 40);
-/** La nuit, la lune ne bouge pas : une seule ombre. */
-const heureOmbre = (): number => (etat.heure < 5.5 || etat.heure > 20.5 ? 0 : Math.round(etat.heure));
+/** La nuit, la lune ne bouge pas : une seule ombre, et la nuit elle-même est dans les tuiles. */
+const heureOmbre = (): number => (pleineNuit(etat.heure) ? NUIT : Math.max(5, Math.min(21, Math.round(etat.heure))));
 const moment = (): Moment => ({ climat: climat(), heure: heureOmbre(), ouverts: etat.ouverts });
 
 // ───────────── Image ─────────────
@@ -106,7 +106,7 @@ function image(t: number): void {
   const Y = (y: number): number => oy + y * s;
   const cote = pays.carte.cote;
   ctx.globalAlpha = 1;
-  ctx.fillStyle = '#cdb888';
+  ctx.fillStyle = pleineNuit(etat.heure) ? '#4d4a63' : '#cdb888';
   ctx.fillRect(0, 0, canevas.width, canevas.height);
   // La dernière rangée de tuiles déborde de la carte : on la coupe au bord.
   ctx.save();
@@ -129,7 +129,7 @@ function image(t: number): void {
     ctx.lineWidth = l * ratio;
     ctx.strokeRect(X(0) - ecart * ratio, Y(0) - ecart * ratio, cote * s + 2 * ecart * ratio, cote * s + 2 * ecart * ratio);
   }
-  poserHeure(ctx, etat.heure, etat.ouverts ? pays.lumieres.ouverts : pays.lumieres.fermes, X, Y, s);
+  if (!pleineNuit(etat.heure)) poserHeure(ctx, etat.heure, etat.ouverts ? pays.lumieres.ouverts : pays.lumieres.fermes, X, Y, s);
   cadreDepart(ctx, pays.carte, X, Y, s, ratio);
   reperes(ctx, pays.carte, X, Y, vue.z, ratio);
   mesurer();
@@ -373,7 +373,7 @@ function visiter(r: Raccourci): void {
 
 const zoom = creer('div', 'zoom', bouton('', '+', () => zoomer(1.8)), bouton('', '−', () => zoomer(1 / 1.8)), bouton('', '⤢', () => aller({ x: (pays?.carte.cote ?? 0) / 2, y: (pays?.carte.cote ?? 0) / 2, z: 0.01 })));
 ['Zoomer', 'Reculer', 'Voir le pays entier'].forEach((n, i) => zoom.children[i]!.setAttribute('aria-label', n));
-document.body.append(canevas, creer('div', 'haut', moments, regle, tableau), legende, zoom, creer('div', 'bas', panneau, creer('nav', 'barre', ...onglets.map((o) => o.b))), attente, alerte);
+document.body.append(canevas, creer('div', 'haut', moments, regle, tableau), legende, creer('div', 'bas', panneau, creer('nav', 'barre', ...onglets.map((o) => o.b))), zoom, attente, alerte);
 deplier(null);
 
 // ───────────── Pays ─────────────

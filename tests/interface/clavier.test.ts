@@ -106,11 +106,11 @@ describe('table des raccourcis', () => {
 describe('raccourcis', () => {
   it('outils par position : la rangée des chiffres d’un clavier AZERTY', () => {
     const o = ordinateur();
-    for (const [key, code, outil] of [['é', 'Digit2', 'batir'], ['"', 'Digit3', 'meubler'], ["'", 'Digit4', 'jardin'], ['&', 'Digit1', 'regarder']] as const) {
+    for (const [key, code, outil] of [['é', 'Digit2', 'batir'], ['"', 'Digit3', 'batir'], ["'", 'Digit4', 'meubler'], ['(', 'Digit5', 'jardin'], ['&', 'Digit1', 'regarder'], ['é', 'Digit2', 'jardin']] as const) {
       expect(o.touche(key, { code })).toBe(true);
       expect(o.s.outil).toBe(outil);
     }
-    o.touche('(', { code: 'Digit5' });
+    o.touche('_', { code: 'Digit8' });
     o.touche('?', { shiftKey: true, code: 'KeyM' });
     o.touche('F1');
     o.touche('h');
@@ -254,8 +254,6 @@ describe('raccourcis', () => {
     expect(o.s.partie.etat.exterieurs).toHaveLength(1);
     o.touche('Escape'); // l'objet en main
     expect(o.s.main).toBeNull();
-    expect(o.s.selection.cible).not.toBeNull();
-    o.touche('Escape'); // la sélection
     expect(o.s.selection.cible).toBeNull();
     expect(o.s.tiroir).toBe('jardin');
     o.touche('Escape'); // le tiroir

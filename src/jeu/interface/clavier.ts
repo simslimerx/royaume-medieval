@@ -47,13 +47,16 @@ const fleche = (sens: string): Raccourci[] => [
 
 export const RACCOURCIS: readonly Raccourci[] = [
   { commande: 'outil.regarder', libelle: 'Regarder', groupe: 'Outils', touches: [c('Digit1'), c('Numpad1')] },
-  { commande: 'outil.batir', libelle: 'Bâtir', groupe: 'Outils', touches: [c('Digit2'), c('Numpad2')] },
-  { commande: 'outil.meubler', libelle: 'Meubler', groupe: 'Outils', touches: [c('Digit3'), c('Numpad3')] },
-  { commande: 'outil.jardin', libelle: 'Jardin', groupe: 'Outils', touches: [c('Digit4'), c('Numpad4')] },
-  { commande: 'catalogue', libelle: 'Catalogue', groupe: 'Outils', touches: [c('Digit5'), c('Numpad5')] },
-  { commande: 'outil.terrain', libelle: 'Terrain', groupe: 'Outils', touches: [c('Digit6'), c('Numpad6')], carte: true },
+  { commande: 'construire', libelle: 'Construire', groupe: 'Outils', touches: [c('Digit2'), c('Numpad2')] },
+  { commande: 'onglet.batir', libelle: 'Construire : Bâtir', groupe: 'Outils', touches: [c('Digit3'), c('Numpad3')] },
+  { commande: 'onglet.meubler', libelle: 'Construire : Meubler', groupe: 'Outils', touches: [c('Digit4'), c('Numpad4')] },
+  { commande: 'onglet.jardin', libelle: 'Construire : Jardin', groupe: 'Outils', touches: [c('Digit5'), c('Numpad5')] },
+  { commande: 'onglet.routes', libelle: 'Construire : Routes', groupe: 'Outils', touches: [c('Digit6'), c('Numpad6')], carte: true },
+  { commande: 'onglet.terrain', libelle: 'Construire : Terrain', groupe: 'Outils', touches: [c('Digit7'), c('Numpad7')], carte: true },
+  { commande: 'catalogue', libelle: 'Catalogue', groupe: 'Outils', touches: [c('Digit8'), c('Numpad8')] },
+  { commande: 'carte', libelle: 'Carte du pays', groupe: 'Outils', touches: [l('c')], carte: true },
   { commande: 'menu', libelle: 'Menu', groupe: 'Outils', touches: [l('m')] },
-  { commande: 'echapper', libelle: 'Annuler le geste, lâcher, désélectionner, fermer ; puis Menu', groupe: 'Outils', touches: [l('escape')] },
+  { commande: 'echapper', libelle: 'Retour : un cran en arrière ; puis Menu', groupe: 'Outils', touches: [l('escape')] },
 
   { commande: 'carte.haut', libelle: 'Monter', groupe: 'Carte', touches: [c('KeyW'), c('ArrowUp')], tenu: true },
   { commande: 'carte.gauche', libelle: 'Aller à gauche', groupe: 'Carte', touches: [c('KeyA'), c('ArrowLeft')], tenu: true },
@@ -62,7 +65,6 @@ export const RACCOURCIS: readonly Raccourci[] = [
   { commande: 'zoom.plus', libelle: 'S’approcher', groupe: 'Carte', touches: [l('+'), l('=')], repete: true },
   { commande: 'zoom.moins', libelle: 'S’éloigner', groupe: 'Carte', touches: [l('-')], repete: true },
   { commande: 'cadrer.terrain', libelle: 'Voir tout le terrain', groupe: 'Carte', touches: [c('Digit0'), c('Numpad0'), c('Home')], libelleCarte: 'Revenir à la maison' },
-  { commande: 'miniCarte', libelle: 'Mini-carte', groupe: 'Carte', touches: [l('c')], carte: true },
   { commande: 'cadrer.selection', libelle: 'Cadrer la chose choisie', groupe: 'Carte', touches: [l('f')] },
 
   { commande: 'annuler', libelle: 'Annuler', groupe: 'La chose choisie ou en main', touches: [l('z', { ctrl: true })], repete: true },

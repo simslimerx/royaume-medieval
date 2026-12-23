@@ -129,7 +129,7 @@ export class Pinceau {
     if (this.travail === 'agrandir') {
       const d = devisTerrain(etat, cases);
       const n = d.acceptees.length;
-      return { ...d, possible: n > 0, resume: n ? `${texteSurface(n)} en plus · ${nombre(d.prix)}\u00a0pièce${d.prix > 1 ? 's' : ''}, gratuit pour l’instant` : 'Rien à ajouter ici' };
+      return { ...d, possible: n > 0, resume: n ? `+${texteSurface(n)} · ${nombre(d.prix)}\u00a0pièce${d.prix > 1 ? 's' : ''}, gratuit pour l’instant` : 'Rien à ajouter ici' };
     }
     if (this.travail === 'rendre') {
       const r = rendreTerrain(etat, cases);

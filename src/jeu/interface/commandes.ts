@@ -2,9 +2,9 @@ import type { Vec } from '../../rendu/contrat';
 import { contexte } from './actions';
 import { changerModele, decalerDe, tournerDe } from './edition';
 import { TRAVAUX } from './outils/pinceau';
-import type { NomOutil } from './outils/types';
+import type { Onglet } from './outils/types';
 import { seTourne } from './selection';
-import type { NomTiroir, Session } from './session';
+import { type Session, TIROIRS } from './session';
 
 /** Tout ce qu'un bouton ou une touche peut demander. Un bouton et son raccourci appellent la même fonction. */
 export type Commandes = Readonly<Record<string, (appui?: boolean) => void>>;
@@ -28,13 +28,26 @@ const CRAN = Math.PI / 12;
 const PAS = 0.5;
 
 export function creerCommandes(s: Session, o: Exterieur): Commandes {
-  const outil = (nom: NomOutil) => (): void => {
-    const t: NomTiroir | null = nom === 'meubler' ? 'meubles' : nom === 'jardin' ? 'jardin' : null;
-    // Redemander le même outil ouvre ou ferme son tiroir.
-    if (s.outil === nom && t) {
+  const onglet = (nom: Onglet) => (): void => {
+    if ((nom === 'routes' || nom === 'terrain') && !s.surLaCarte) return;
+    const t = TIROIRS[nom];
+    // Redemander le même onglet ouvre ou ferme son tiroir.
+    if (s.outil !== 'regarder' && s.onglet === nom && t) {
       s.prendre(null);
       s.ouvrir(s.tiroir === t ? null : t);
-    } else s.changerOutil(nom);
+      return;
+    }
+    s.changerOnglet(nom);
+    // Bâtir et Terrain ont leurs propres actions : elles prennent la place des onglets.
+    s.actionsOutil = !t;
+  };
+  const construire = (): void => {
+    if (s.outil === 'regarder') return s.changerOnglet();
+    // Déjà en train de construire : on retrouve les onglets.
+    s.prendre(null);
+    s.selection.choisir(null);
+    s.actionsOutil = false;
+    s.ouvrir(null);
   };
   /** Bouton de la barre contextuelle, s'il est là en ce moment. */
   const action = (id: string) => (): boolean => {
@@ -62,7 +75,8 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
   };
 
   return {
-    'outil.regarder': outil('regarder'), 'outil.batir': outil('batir'), 'outil.meubler': outil('meubler'), 'outil.jardin': outil('jardin'), 'outil.terrain': outil('terrain'),
+    'outil.regarder': () => s.changerOutil('regarder'), construire,
+    'onglet.batir': onglet('batir'), 'onglet.meubler': onglet('meubler'), 'onglet.jardin': onglet('jardin'), 'onglet.routes': onglet('routes'), 'onglet.terrain': onglet('terrain'),
     catalogue: o.catalogue,
     menu: () => s.ouvrir(s.tiroir === 'menu' ? null : 'menu'),
     aide: o.aide,
@@ -70,7 +84,7 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
     heure: o.heure,
     echapper: () => {
       if (o.fermerCouche() || o.abandonnerGeste()) return;
-      if (!s.lacher()) s.ouvrir('menu');
+      if (!s.revenir()) s.ouvrir('menu');
     },
     'carte.haut': vers(0, -1), 'carte.bas': vers(0, 1), 'carte.gauche': vers(-1, 0), 'carte.droite': vers(1, 0),
     'zoom.plus': () => s.zoomerDoux(0.25), 'zoom.moins': () => s.zoomerDoux(-0.25),
@@ -99,10 +113,7 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
       s.tracer = !s.tracer;
       s.version++;
     },
-    miniCarte: () => {
-      s.miniCarte = !s.miniCarte;
-      s.version++;
-    },
+    carte: () => s.ouvrir(s.tiroir === 'carte' ? null : 'carte'),
     travail: () => {
       s.pinceau.choisirTravail(TRAVAUX[(TRAVAUX.indexOf(s.pinceau.travail) + 1) % TRAVAUX.length]!);
       s.version++;

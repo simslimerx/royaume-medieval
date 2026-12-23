@@ -33,7 +33,7 @@ export class MiniCarte {
   lire(etat: EtatJeu, cran: Cran): HTMLCanvasElement {
     const { decouvert, possede } = etat.carte!;
     const v = this.vu;
-    // Une mini-carte n'a pas besoin de suivre chaque quart de jour : elle change au dixième de saison.
+    // Une mini-carte n'a pas besoin de suivre chaque demi-journée : elle change au dixième de saison.
     const c = cran.climat;
     const cle = c ? [c.neige, c.poids.automne, c.poids.hiver, c.gel].map((q) => Math.round(q * 10)).join() : '';
     if (v && v.fond === cle && v.decouvert === decouvert && v.possede === possede && v.maisons === etat.maisons) return this.canevas;

@@ -15,6 +15,8 @@ export interface Support {
   supprimer(cle: string): Promise<void>;
   /** Écriture immédiate, finie au retour de l'appel : la seule qui aboutit à coup sûr quand la page s'en va. Peut lever une erreur. */
   ecrireAussitot?(cle: string, texte: string): void;
+  /** Clés rangées ici qui commencent par `debut` : de quoi retrouver des parties dont la liste est perdue. */
+  cles?(debut: string): Promise<string[]>;
 }
 
 const BASE = 'royaume-medieval';
@@ -54,6 +56,7 @@ export function supportIndexedDB(usine: IDBFactory): Support {
     },
     ecrire: async (cle, texte) => void (await operer('readwrite', (t) => t.put(texte, cle))),
     supprimer: async (cle) => void (await operer('readwrite', (t) => t.delete(cle))),
+    cles: async (debut) => (await operer('readonly', (t) => t.getAllKeys())).filter((k): k is string => typeof k === 'string' && k.startsWith(debut)),
   };
 }
 
@@ -63,6 +66,7 @@ export const supportLocal = (local: Storage): Support => ({
   ecrire: async (cle, texte) => local.setItem(`${BASE}/${cle}`, texte),
   supprimer: async (cle) => local.removeItem(`${BASE}/${cle}`),
   ecrireAussitot: (cle, texte) => local.setItem(`${BASE}/${cle}`, texte),
+  cles: async (debut) => Array.from({ length: local.length }, (_, i) => local.key(i) ?? '').filter((k) => k.startsWith(`${BASE}/${debut}`)).map((k) => k.slice(BASE.length + 1)),
 });
 
 export function supportMemoire(): Support {
@@ -72,6 +76,7 @@ export function supportMemoire(): Support {
     lire: async (cle) => m.get(cle) ?? null,
     ecrire: async (cle, texte) => void m.set(cle, texte),
     supprimer: async (cle) => void m.delete(cle),
+    cles: async (debut) => [...m.keys()].filter((k) => k.startsWith(debut)),
   };
 }
 
@@ -89,7 +94,7 @@ export function supportsDisponibles(): Support[] {
 
 /** Au-delà, un support qui ne répond pas est considéré comme en panne (certains navigateurs laissent IndexedDB muette). */
 const PATIENCE_MS = 4000;
-const avecPatience = <T>(p: Promise<T>): Promise<T> =>
+export const avecPatience = <T>(p: Promise<T>): Promise<T> =>
   new Promise((oui, non) => {
     const minuteur = setTimeout(() => non(new Error('Le stockage ne répond pas')), PATIENCE_MS);
     p.then(oui, non).finally(() => clearTimeout(minuteur));
@@ -114,6 +119,10 @@ export interface Magasin<T> {
   effacer(): Promise<void>;
   /** Où la dernière écriture a eu lieu (« memoire » : la partie sera perdue en fermant l'onglet, il faut le dire au joueur). */
   support(): Support['nom'] | null;
+  /** Taille de la dernière version mise en forme, en caractères ; 0 avant la première. */
+  taille(): number;
+  /** Retire la copie de secours si le stockage principal en a une au moins aussi récente : quand on quitte cette partie pour une autre. */
+  alleger(): Promise<void>;
 }
 
 /**
@@ -132,7 +141,7 @@ function ouvrirEnveloppe(texte: string): { date?: unknown; contenu?: unknown; ef
   }
 }
 
-type Decodage<T> = { ok: true; valeur: T; reparations?: string[] } | { ok: false; raison: string };
+export type Decodage<T> = { ok: true; valeur: T; reparations?: string[] } | { ok: false; raison: string };
 
 export function creerMagasin<T>(cle: string, coder: (v: T) => string, decoder: (s: string) => Decodage<T>, options: { supports?: Support[]; delaiMs?: number; secoursMax?: number } = {}): Magasin<T> {
   const supports = options.supports ?? supportsDisponibles();
@@ -291,10 +300,21 @@ export function creerMagasin<T>(cle: string, coder: (v: T) => string, decoder: (
       });
     },
     support: () => dernierSupport,
+    taille: () => tailleConnue,
+    alleger: () =>
+      enFile(async () => {
+        const principal = supports[0];
+        if (!secours || !principal || principal === secours || attente) return;
+        try {
+          const [a, b] = await Promise.all([avecPatience(principal.lire(cle)), avecPatience(secours.lire(cle))]);
+          const [da, db] = [a, b].map((x) => (x === null ? undefined : ouvrirEnveloppe(x)?.date));
+          if (typeof da === 'number' && typeof db === 'number' && da >= db && !attente) await secours.supprimer(cle);
+        } catch { /* dans le doute, on garde les deux */ }
+      }),
   };
 }
 
-interface OptionsMagasin {
+export interface OptionsMagasin {
   supports?: Support[];
   /** Écart minimal entre deux écritures principales (ms). */
   delaiMs?: number;

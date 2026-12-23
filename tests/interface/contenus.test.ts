@@ -6,7 +6,7 @@ import { tournerDe } from '../../src/jeu/interface/edition';
 import { estMural } from '../../src/jeu/interface/outils/mural';
 import { prises } from '../../src/jeu/interface/outils/poignees';
 import type { Session } from '../../src/jeu/interface/session';
-import { RAYONS_JARDIN, entrees } from '../../src/jeu/interface/tiroirs/contenus';
+import { RAYONS_JARDIN, ROUTES, entrees } from '../../src/jeu/interface/tiroirs/contenus';
 import { poseMonde } from '../../src/modele';
 import { telephone } from './outils';
 
@@ -30,7 +30,7 @@ describe('nouveaux contenus dans les tiroirs', () => {
     const rayon = (titre: string): string[] => entrees.filter((e) => RAYONS_JARDIN.find((r) => r.titre === titre)!.prend(e)).map((e) => e.id).sort();
     expect(rayon('Ruches et serres')).toEqual(['grande_serre', 'petite_serre', 'ruche_paille', 'ruche_tronc', 'rucher_planches']);
     expect(rayon('Réserves')).toEqual(['bucher', 'grenier_pilotis', 'meule_foin', 'tas_pierres', 'tas_sable']);
-    for (const e of entrees.filter((x) => x.source === 'exterieur' || x.source === 'mobilier')) expect(RAYONS_JARDIN.some((r) => r.prend(e)), e.id).toBe(true);
+    for (const e of entrees.filter((x) => x.source === 'exterieur' || x.source === 'mobilier')) expect([...RAYONS_JARDIN, ROUTES].some((r) => r.prend(e)), e.id).toBe(true);
     expect(rayon('Mobilier urbain')).not.toContain('bucher');
   });
 });

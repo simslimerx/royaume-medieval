@@ -16,10 +16,10 @@ import { gestePoser, toucherAvec } from './outils/poser';
 import { regarder } from './outils/regarder';
 import { terrain } from './outils/terrain';
 import { RotationDeux } from './outils/tourner';
-import type { GesteOutil, Main, NomOutil, Outil } from './outils/types';
+import type { GesteOutil, Main, NomOutil, Onglet, Outil } from './outils/types';
 import { type Choisie, Selection, enChoisie, maisonDeCible, seTourne } from './selection';
 
-export type NomTiroir = 'meubles' | 'jardin' | 'sol' | 'mur' | 'toit' | 'ouverture' | 'teinte' | 'menu' | 'plans' | 'plus' | 'modele' | 'decouvertes';
+export type NomTiroir = 'meubles' | 'jardin' | 'sol' | 'mur' | 'toit' | 'ouverture' | 'teinte' | 'menu' | 'plans' | 'plus' | 'modele' | 'routes' | 'carte';
 
 export interface Guides {
   marques: readonly Marque[];
@@ -40,6 +40,8 @@ export interface Avis {
 export const unePhrase = (texte: string): string => /^.*?[.!?](?=\s+\p{Lu})/u.exec(texte)?.[0] ?? texte;
 
 const OUTILS: Record<NomOutil, Outil> = { regarder, batir, meubler, jardin, terrain };
+/** Tiroir propre à un onglet de Construire. */
+export const TIROIRS: Partial<Record<NomOutil | Onglet, NomTiroir>> = { meubler: 'meubles', jardin: 'jardin', routes: 'routes' };
 /** En deçà (px par mètre), un arbre est trop petit pour être touché. */
 const ECHELLE_NATURE = 6;
 /** Une pancarte en cours d'écriture. Le texte n'est enregistré qu'à la validation : un seul pas. */
@@ -65,6 +67,10 @@ const GLISSER_DEUX = 26;
  */
 export class Session implements EcouteurGestes {
   outil: NomOutil = 'regarder';
+  /** Dernier onglet de Construire : c'est lui que le bouton rouvre. */
+  onglet: Onglet = 'batir';
+  /** Bâtir et Terrain : leurs propres actions ont pris la place des onglets dans la barre. */
+  actionsOutil = false;
   /** Bâtir : glisser trace une pièce ; sinon, glisser sur le vide déplace la carte. */
   tracer = true;
   /** Bâtir : on bouge et on tourne la maison d'un bloc. */
@@ -81,8 +87,6 @@ export class Session implements EcouteurGestes {
   readonly pinceau = new Pinceau();
   /** Arbre, rocher, buisson sauvage ou lieu touché : on le montre et on l'explique, rien de plus. */
   nature: CibleNature | null = null;
-  /** Mini-carte ouverte. */
-  miniCarte = false;
   guides: Guides = { marques: [] };
   message: Avis | null = null;
   vibrer: (ms: number) => void = () => {};
@@ -161,6 +165,8 @@ export class Session implements EcouteurGestes {
   /** Le temps s'arrête pendant la construction, et reprend quand on la quitte. */
   private entrerDans(o: NomOutil): void {
     this.outil = o;
+    this.actionsOutil = o === 'terrain';
+    if (o !== 'regarder') this.onglet = o;
     this.toitsFermes.clear();
     if (o === 'batir') this.partie.suspendre();
     else this.partie.reprendre();
@@ -175,7 +181,7 @@ export class Session implements EcouteurGestes {
     this.duTiroir = null;
     this.maisonEntiere = false;
     this.tracer = true;
-    this.tiroir = o === 'meubler' ? 'meubles' : o === 'jardin' ? 'jardin' : null;
+    this.tiroir = TIROIRS[o] ?? null;
     const c = this.selection.cible;
     const garder = !!c && (o === 'regarder' ? c.genre !== 'ouverture' : o === 'batir' ? 'maisonId' in c : o === 'terrain' ? false : o === 'meubler' ? c.genre === 'meuble' : c.genre === 'exterieur' || c.genre === 'trace');
     if (!garder) this.selection.choisir(null);
@@ -186,9 +192,16 @@ export class Session implements EcouteurGestes {
     } else if (o === 'regarder' && c.genre === 'piece') this.selection.choisir({ genre: 'maison', maisonId: c.maisonId });
     this.version++;
   }
+  /** Ouvre un onglet de Construire ; sans précision, le dernier utilisé. */
+  changerOnglet(o: Onglet = this.onglet): void {
+    this.changerOutil(o === 'routes' ? 'jardin' : o);
+    this.onglet = o;
+    this.tiroir = TIROIRS[o] ?? null;
+  }
   passerEnMaison(): void {
     this.entrerDans('batir');
     this.maisonEntiere = true;
+    this.actionsOutil = true;
     this.version++;
   }
   /** `fini` : le joueur a dit « Terminer » ; ce qu'il a posé en dernier reste choisi. */
@@ -527,14 +540,25 @@ export class Session implements EcouteurGestes {
     this.espaceTenue = false;
   }
 
-  /** Un cran en arrière : l'objet en main, puis la sélection, puis le tiroir. Faux s'il n'y a rien à lâcher. */
-  lacher(): boolean {
-    if (this.main) this.prendre(null, true);
-    else if (this.outil === 'terrain' && !this.pinceau.vide) this.pinceau.vider();
-    else if (this.nature) this.nature = null;
-    else if (this.selection.cible) this.selection.choisir(null);
-    else if (this.tiroir) this.tiroir = null;
-    else return false;
+  /** Y a-t-il quelque chose à quitter ? Sinon la barre principale est là, et la carte seule. */
+  get peutRevenir(): boolean {
+    return !!this.main || !!this.tiroir || !!this.nature || !!this.selection.cible || this.outil !== 'regarder';
+  }
+  /** Le bouton Retour, Échap et le retour du téléphone : un cran en arrière. Faux s'il n'y a rien à quitter. */
+  revenir(): boolean {
+    if (!this.peutRevenir) return false;
+    this.nouvelleAction();
+    if (this.main) {
+      this.prendre(null, true);
+      this.selection.choisir(null);
+    } else if (this.tiroir) this.tiroir = null;
+    else if (this.nature || this.selection.cible) {
+      this.nature = null;
+      this.selection.choisir(null);
+    } else if (this.actionsOutil) {
+      this.actionsOutil = false;
+      this.maisonEntiere = false;
+    } else this.changerOutil('regarder');
     this.version++;
     return true;
   }

@@ -109,6 +109,7 @@ export function trajet(de: Camera, vers: Camera, largeur: number, hauteur: numbe
     duree,
     en(t) {
       const u = Math.max(0, Math.min(1, t / duree));
+      if (u <= 0) return { ...depart };
       if (u >= 1) return { ...vers };
       const k = doux(u);
       const e = Math.exp(Math.log(depart.echelle) * (1 - k) + Math.log(vers.echelle) * k - recul * Math.sin(Math.PI * u) ** 2);

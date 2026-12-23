@@ -5,6 +5,7 @@ export interface Choix {
   texte: string;
   valeur: string;
   principal?: boolean;
+  danger?: boolean;
 }
 
 let fermerDessus: (() => void) | null = null;
@@ -18,7 +19,7 @@ export function fermerDialogue(): boolean {
 }
 
 /** Pose une question ; rend la valeur choisie, ou null si on ferme ou renonce (valeur vide). `saisie` : un champ de texte, rendu à la place de la valeur du bouton principal. */
-export function demander(racine: HTMLElement, titre: string, texte: string, choix: readonly Choix[], o: { saisie?: string; obligatoire?: boolean } = {}): Promise<string | null> {
+export function demander(racine: HTMLElement, titre: string, texte: string, choix: readonly Choix[], o: { saisie?: string; obligatoire?: boolean; colonne?: boolean } = {}): Promise<string | null> {
   return new Promise((repondre) => {
     const fermer = (v: string | null): void => {
       voile.remove();
@@ -35,7 +36,7 @@ export function demander(racine: HTMLElement, titre: string, texte: string, choi
       });
     }
     const boite = h('div', 'dialogue', h('h2', '', titre), h('p', '', texte), champ,
-      h('div', 'choix', ...choix.map((c) => bouton(c.principal ? 'principal' : '', () => fermer(champ && c.principal ? champ.value : c.valeur || null), c.texte))));
+      h('div', o.colonne ? 'choix colonne' : 'choix', ...choix.map((c) => bouton(c.principal ? 'principal' : c.danger ? 'danger' : '', () => fermer(champ && c.principal ? champ.value : c.valeur || null), c.texte))));
     boite.setAttribute('role', 'dialog');
     boite.setAttribute('aria-label', titre);
     const voile = h('div', 'voile', boite);

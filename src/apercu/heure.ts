@@ -4,7 +4,6 @@ import { lireCouleur } from '../rendu/palette';
 import { PALEUR_APRES, VOILE_NUIT } from '../rendu/pipeline';
 
 type Ctx = CanvasRenderingContext2D;
-const REDUIT = 4;
 const calques = new Map<string, Ctx>();
 const calque = (nom: string, l: number, h: number): Ctx => {
   let c = calques.get(nom);
@@ -20,6 +19,11 @@ const calque = (nom: string, l: number, h: number): Ctx => {
 };
 
 const lampes = new Map<string, HTMLCanvasElement>();
+/** En pleine nuit, plus rien ne change avec l'heure : la nuit est peinte dans les tuiles, et la page n'a rien à ajouter. */
+export const pleineNuit = (heure: number): boolean => heure < 5 || heure >= 21.5;
+/** Heure des tuiles de nuit. */
+export const NUIT = 23;
+
 /** Disque de lumière préparé une fois par couleur, puis étiré : le même que celui du jeu. */
 function lampe(couleur: string): HTMLCanvasElement {
   let c = lampes.get(couleur);
@@ -41,9 +45,9 @@ function lampe(couleur: string): HTMLCanvasElement {
 
 /**
  * Couleur de l'heure, posée sur toute l'image comme dans le jeu : la nuit bleue, percée par les fenêtres éclairées et,
- * toits ouverts, par la clarté de chaque pièce.
+ * toits ouverts, par la clarté de chaque pièce. `REDUIT` : finesse de la carte de lumière (1 pour une tuile, qui doit se raccorder).
  */
-export function poserHeure(ctx: Ctx, heure: number, lumieres: readonly Lumiere[], X: (x: number) => number, Y: (y: number) => number, s: number): void {
+export function poserHeure(ctx: Ctx, heure: number, lumieres: readonly Lumiere[], X: (x: number) => number, Y: (y: number) => number, s: number, REDUIT = 4): void {
   const env = envPourHeure(heure, { pxParM: s });
   const [r, v, b] = lireCouleur(env.ambiance);
   if (r + v + b >= 762) return;

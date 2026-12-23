@@ -12,11 +12,9 @@
 /* Une touche longue (Ctrl+Z, Espace) prend de la place : le bouton s'élargit et son dessin se range à gauche. */
 .mode-clavier .haut .bi.longue { flex-basis: 88px; min-width: 80px; }
 .mode-clavier .haut .bi.longue .icone { margin-left: 11px; }
-.mode-clavier .rangee .bi.longue { min-width: 92px; }
 .mode-clavier .rangee .bi.longue .icone { align-self: flex-start; margin-left: 12px; }
 .mode-clavier .haut > .heure + .vitesse.longue { flex-basis: 128px; }
 .mode-clavier .haut .vitesse.longue::after { content: 'Espace : pause'; }
-.mode-clavier .doigt-seul .bi { width: 68px; }
 .mode-clavier .haut > .heure + .bi.chantier { flex-basis: 74px; min-width: 70px; }
 .mode-clavier .haut .bi.chantier span { padding-right: 0; }
 .mode-clavier .haut .bi.chantier::after { display: none; }
@@ -33,11 +31,11 @@ kbd { padding: 3px 8px 2px; border-radius: 6px; background: var(--carte); font-s
 
 /* Grand écran : des panneaux de côté, de largeur raisonnable. */
 @media (orientation: landscape) and (min-width: 1100px) and (min-height: 600px) {
-  .outils { width: 92px; justify-content: flex-start; gap: 6px; padding-top: 14px; }
-  .outils .bi { flex: 0 0 68px; }
+  .outils { width: 92px; }
+  .rangee { gap: 6px; }
   .haut, .annonces { right: 92px; }
   .haut { padding: 8px 10px; }
-  .rangee .bi { width: auto; min-width: 80px; min-height: 60px; }
+  .rangee .bi { flex-basis: 68px; }
   .tiroir { width: min(340px, var(--tiroir-max, 340px)); }
   .etagere { grid-template-columns: repeat(3, 1fr); }
   /* La place ne manque pas : tous les onglets se voient. */
@@ -45,4 +43,3 @@ kbd { padding: 3px 8px 2px; border-radius: 6px; background: var(--carte); font-s
   .tiroir .onglets button { min-width: 46px; height: 44px; padding: 0 10px; font-size: 14.5px; }
   .contenu { padding-inline: 24px; }
 }
-@media (orientation: landscape) and (min-width: 1100px) and (min-height: 600px) { .bas > :is(.contexte, .tiroir) { --haut: 64px; } }

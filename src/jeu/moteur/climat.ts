@@ -2,10 +2,10 @@ import { climatPour } from '../../carte/saisons';
 import type { Climat } from '../../carte/contrat';
 
 /**
- * Le climat avance sans cesse, mais rien ne peut être repeint à chaque instant. On l'arrondit au quart de jour :
- * vingt-quatre petits pas par changement de saison, et chaque pas se fond dans le suivant (voir `Monde`).
+ * Le climat avance sans cesse, mais rien ne peut être repeint à chaque instant. On l’arrondit à la demi-journée :
+ * une douzaine de petits pas par changement de saison, et chaque pas se fond dans le suivant (voir `Monde`).
  */
-export const PAS_CLIMAT = 0.25;
+export const PAS_CLIMAT = 0.5;
 
 export interface Cran {
   /** Vide en plein été et en Atelier : les dessins sont alors ceux de toujours. */

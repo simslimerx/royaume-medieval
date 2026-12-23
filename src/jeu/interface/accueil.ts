@@ -1,19 +1,27 @@
 import { COTE_CARTE, type TailleCarte } from '../../carte/contrat';
-import { climatDe, surfaceTerrain } from '../../modele';
+import { type CollectionPays, type FichePays, PAYS_MAX, nomDePays } from '../../modele';
 import type { EtatJeu } from '../contrat';
 import { texteJour } from './barre';
+import { demander } from './dialogue';
 import { bouton, h } from './dom';
 import { type NomIcone, icone } from './icones';
 import { texteSurface } from './outils/pinceau';
+import { depiler, empiler } from './retour';
 
-/** L'écran de départ : reprendre une partie, dessiner en Atelier, ou créer un pays. */
+/** L'écran de départ : reprendre un pays, en créer un, dessiner en Atelier, ou coller une partie. */
 
-export type Depart = { quoi: 'atelier' } | { quoi: 'pays' } | { quoi: 'nouveau'; taille: TailleCarte } | { quoi: 'copie' };
+export type Depart =
+  | { quoi: 'atelier' }
+  | { quoi: 'pays'; id: string }
+  | { quoi: 'nouveau'; taille: TailleCarte; graine: number; nom?: string }
+  | { quoi: 'village' }
+  | { quoi: 'copie' };
 
 export interface Gardees {
-  /** Parties lues dans l'appareil ; « abimee » : il y en a une, mais elle demande une réponse du joueur. */
+  /** « abimee » : il y a une partie, mais elle demande une réponse du joueur. */
   atelier: EtatJeu | 'abimee' | null;
-  pays: EtatJeu | 'abimee' | null;
+  /** Ce qu'il faut dire au joueur en arrivant (stockage refusé, pays retrouvé…). */
+  avis?: string;
 }
 
 const NOMS: Record<TailleCarte, string> = { petite: 'Petit pays', moyenne: 'Pays moyen', grande: 'Grand pays' };
@@ -23,6 +31,7 @@ const PHRASES: Record<TailleCarte, string> = {
   moyenne: 'De la place pour un beau domaine, et des lieux à découvrir.',
   grande: 'Un vaste pays à explorer. Il demande quelques secondes de plus à créer.',
 };
+const PLEIN = `Tu as ${PAYS_MAX} pays, le plus possible : supprimes-en un pour en ajouter.`;
 
 const entree = (classe: string, ic: NomIcone, titre: string, sous: string, faire: () => void, marque?: string): HTMLButtonElement =>
   bouton(`entree ${classe}`, faire, icone(ic), h('span', '', h('b', '', titre, marque ? h('em', '', marque) : null), h('span', 'sous', sous)));
@@ -31,49 +40,111 @@ const direAtelier = (e: EtatJeu): string => {
   const n = e.maisons.length;
   return n ? `Reprendre ton terrain, avec ${n > 1 ? `ses ${n} maisons` : 'sa maison'}.` : 'Reprendre ton terrain.';
 };
-const direPays = (e: EtatJeu): string => {
-  const c = climatDe(e);
-  return `${NOMS[e.carte!.taille]}. ${texteJour(c)}, année ${c.annee}. Terrain de ${texteSurface(surfaceTerrain(e))}.`;
-};
+const direPays = (f: FichePays): string =>
+  `${texteJour(f)}, année ${f.annee} · ${texteSurface(f.surface)}${f.maisons ? ` · ${f.maisons} maison${f.maisons > 1 ? 's' : ''}` : ''}`;
 
-/** Montre l'écran, et rend ce que le joueur a choisi. `gardees` arrive un peu plus tard : l'écran n'attend pas la lecture. */
-export function montrerAccueil(racine: HTMLElement, gardees: Promise<Gardees>): Promise<Depart> {
+export interface OptionsAccueil {
+  pays: CollectionPays;
+  /** Arrive un peu plus tard : l'écran n'attend pas la lecture. */
+  gardees: Promise<Gardees>;
+  graine(): number;
+  /** Phrase à montrer tout de suite, venue de la partie qu'on vient de quitter. */
+  avis?: string;
+}
+
+/** Montre l'écran, et rend ce que le joueur a choisi. Renommer, copier et supprimer se font ici, sans le quitter. */
+export function montrerAccueil(racine: HTMLElement, o: OptionsAccueil): Promise<Depart> {
   return new Promise((repondre) => {
     const contenu = h('div', 'contenu');
     const retour = bouton('retour', () => accueil(), icone('retour'), h('span', '', 'Retour'));
     const titre = h('h1', '', 'Royaume médiéval');
-    const element = h('div', 'plein accueil', h('header', '', retour, titre), contenu);
+    const avis = h('p', 'avis-accueil');
+    avis.setAttribute('role', 'status');
+    const element = h('div', 'plein accueil', h('header', '', retour, titre), avis, contenu);
     let lues: Gardees | null = null;
+    const dire = (texte = ''): void => {
+      avis.textContent = texte;
+      avis.hidden = !texte;
+    };
+    dire(o.avis);
+    /** Le retour du téléphone ramène du choix de la taille à la liste. */
+    const couche = { reculer: () => { accueil(); return true; } };
     const choisir = (d: Depart): void => {
+      depiler(couche);
       element.remove();
       repondre(d);
     };
-    const tailles = (): void => {
+
+    const creation = (): void => {
+      if (o.pays.lister().length >= PAYS_MAX) return dire(PLEIN);
+      dire();
       retour.hidden = false;
       titre.textContent = 'Nouveau pays';
-      const cartes = (['petite', 'moyenne', 'grande'] as const).map((t) => entree(t === 'moyenne' ? 'vive' : '', 'mini', NOMS[t], `${cote(t)}. ${PHRASES[t]}`, () => choisir({ quoi: 'nouveau', taille: t }), t === 'moyenne' ? 'Conseillé' : undefined));
-      contenu.replaceChildren(h('div', 'entrees', h('p', 'mot', 'Chaque pays est différent : forêts, montagnes, rivières. Tu y commences avec un terrain de 40\u00a0m sur\u00a040.'), ...cartes));
+      empiler(couche);
+      const graine = o.graine();
+      const propose = nomDePays(graine);
+      const champ = h('input');
+      Object.assign(champ, { type: 'text', value: propose, maxLength: 40, autocomplete: 'off', enterKeyHint: 'done', id: 'nom-pays' });
+      champ.addEventListener('keydown', (e) => e.key === 'Enter' && champ.blur());
+      const etiquette = h('label', 'nom-pays', h('span', '', 'Son nom'), champ);
+      const cartes = (['petite', 'moyenne', 'grande'] as const).map((t) => entree(t === 'moyenne' ? 'vive' : '', 'mini', NOMS[t], `${cote(t)}. ${PHRASES[t]}`, () => {
+        const nom = champ.value.trim();
+        choisir({ quoi: 'nouveau', taille: t, graine, ...(nom && nom !== propose && { nom }) });
+      }, t === 'moyenne' ? 'Conseillé' : undefined));
+      contenu.replaceChildren(h('div', 'entrees', etiquette, h('p', 'mot', 'Sa taille ? Tu commences partout avec un terrain de 40\u00a0m sur\u00a040.'), ...cartes,
+        entree('discrete', 'mesure', 'Pays d’essai avec un village', 'Quinze bâtiments meublés, pour voir si le jeu est fluide sur ton appareil.', () => choisir({ quoi: 'village' }))));
       contenu.scrollTo(0, 0);
       cartes[1]!.focus({ preventScroll: true });
     };
+
+    /** Ce qu'on peut faire d'un pays sans l'ouvrir. */
+    const gerer = async (f: FichePays): Promise<void> => {
+      dire();
+      const quoi = await demander(racine, f.nom, `${NOMS[f.taille]}. ${direPays(f)}.`, [
+        { texte: 'Renommer', valeur: 'renommer' }, { texte: 'Faire une copie', valeur: 'copier' }, { texte: 'Supprimer', valeur: 'supprimer', danger: true }, { texte: 'Fermer', valeur: '' },
+      ], { colonne: true });
+      if (quoi === 'renommer') {
+        const nom = await demander(racine, 'Renommer ce pays', 'Quel nouveau nom ?', [{ texte: 'Annuler', valeur: '' }, { texte: 'Renommer', valeur: 'oui', principal: true }], { saisie: f.nom });
+        if (nom === null) return;
+        const r = await o.pays.renommer(f.id, nom);
+        if (!r.ok) dire(r.raison);
+      } else if (quoi === 'copier') {
+        const r = await o.pays.dupliquer(f.id);
+        dire(r.ok ? (r.avis ?? `« ${r.fiche.nom} » est dans ta liste.`) : r.raison);
+      } else if (quoi === 'supprimer') {
+        const sur = await demander(racine, `Supprimer « ${f.nom} » ?`, 'Ce pays et tout ce que tu y as bâti disparaîtront pour de bon. Tes plans gardés restent.', [{ texte: 'Garder ce pays', valeur: '' }, { texte: 'Supprimer', valeur: 'oui', principal: true }]);
+        if (sur !== 'oui') return;
+        const r = await o.pays.supprimer(f.id);
+        dire(r.ok ? `« ${f.nom} » est supprimé.` : r.raison);
+      }
+      accueil();
+    };
+
     const accueil = (): void => {
+      depiler(couche);
       retour.hidden = true;
       titre.textContent = 'Royaume médiéval';
-      const { atelier = null, pays = null } = lues ?? {};
-      const cartes = [
-        pays && entree('vive', 'accueil', 'Continuer mon pays', pays === 'abimee' ? 'Cette partie n’a pas pu être lue en entier.' : direPays(pays), () => choisir({ quoi: 'pays' })),
-        entree(lues && !pays ? 'vive' : '', 'mini', 'Nouveau pays', pays ? 'Une autre carte. Elle prendra la place du pays gardé.' : 'Bâtis ton domaine sur une grande carte, et agrandis ton terrain.', tailles),
+      const { atelier = null } = lues ?? {};
+      const liste = lues ? o.pays.lister() : [];
+      const cartes = liste.map((f, i) => {
+        const options = bouton('options', () => void gerer(f), icone('plus'));
+        options.setAttribute('aria-label', `Renommer, copier ou supprimer ${f.nom}`);
+        return h('div', 'pays-garde', entree(i ? '' : 'vive', i ? 'mini' : 'lecture', f.nom, `${NOMS[f.taille]} · ${direPays(f)}`, () => choisir({ quoi: 'pays', id: f.id }), i ? undefined : 'Reprendre'), options);
+      });
+      contenu.replaceChildren(h('div', 'entrees',
+        ...cartes,
+        entree(lues && !liste.length ? 'vive' : '', 'nouveau', 'Nouveau pays', liste.length ? 'Une autre carte à explorer, à côté des tiens.' : 'Bâtis ton domaine sur une grande carte, et agrandis ton terrain.', creation),
         entree('', 'maison', 'Atelier', atelier === 'abimee' ? 'Cette partie n’a pas pu être lue en entier.' : atelier ? direAtelier(atelier) : 'Dessine une maison tranquillement, sur un petit terrain libre.', () => choisir({ quoi: 'atelier' })),
         entree('discrete', 'dupliquer', 'Reprendre une partie copiée', 'Colle le texte gardé dans une note.', () => choisir({ quoi: 'copie' })),
-      ];
-      contenu.replaceChildren(h('div', 'entrees', ...cartes.filter((x): x is HTMLButtonElement => !!x)));
+      ));
     };
     accueil();
     racine.append(element);
     element.dataset.lu = 'non';
-    void gardees.then((g) => {
+    void o.gardees.then((g) => {
       lues = g;
       element.dataset.lu = 'oui';
+      if (g.avis && avis.hidden) dire(g.avis);
       if (retour.hidden) accueil();
     });
   });

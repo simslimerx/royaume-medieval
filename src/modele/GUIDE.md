@@ -154,9 +154,27 @@ Deux sortes de partie : **Atelier** (`etat.carte` absent, terrain de 20 × 20 m,
 import { climatPour, generateur } from '../carte';
 brancherCarte(generateur, climatPour);                       // UNE fois au démarrage, avant de créer ou de charger une partie
 const etat = nouvellePartieCarte({ taille: 'moyenne', graine });
-const partie = magasinCarte();                               // à part de magasinPartie(), qui garde l'Atelier
+// Pour ranger les pays : creerCollectionPays(), voir « Plusieurs pays ». magasinPartie() garde l'Atelier, à part.
 ```
 La carte générée n'est ni dans l'état ni dans la sauvegarde : `carteDe(etat)` la rend (la même référence à chaque appel).
+
+**Plusieurs pays.** `creerCollectionPays()` garde jusqu'à `PAYS_MAX` (8) pays, chacun dans sa propre sauvegarde.
+```ts
+const pays = creerCollectionPays();                          // une seule par page
+const { dernier, avis } = await pays.charger();              // d'abord ; reprend aussi le pays unique d'avant
+const r = await pays.reprendre();                            // le dernier joué ; null s'il n'y en a pas
+if (r?.ok) partie.remplacer(r.etat);                         // montrer r.avis et r.reparations s'il y en a
+
+pays.lister();                                               // fiches à afficher, du dernier joué au plus ancien, sans rien ouvrir
+await pays.creer({ taille, graine, nom });                   // nom facultatif : nomDePays(graine) sinon ; ouvre le pays
+await pays.ouvrir(id);                                       // range d'abord le pays quitté
+```
+- **Pendant le jeu**, `pays` s'utilise comme un magasin : `pays.sauver(etat)` après chaque action, `pays.sauverMaintenant(etat)` sur `pagehide` et `visibilitychange`, `pays.support()`, `pays.finir()`. Appelle `sauverMaintenant(etat)` juste avant `ouvrir`, `creer` ou `fermer` : ensuite, l'ancien état est ignoré. Un état qui n'est pas celui du pays ouvert rend `false` et n'écrase rien.
+- **Toutes** les autres rendent `{ ok: false, raison }` avec une phrase à montrer : `renommer(id, nom)`, `dupliquer(id)`, `ajouter(etat, nom?)`, `supprimer(id)`. Celle-ci est définitive : demande confirmation avant.
+- **Partie collée** : lis-la avec `deserialiser` ; `modeDe(etat) === 'carte'` → `pays.ajouter(etat)`, qui l'ajoute sans l'ouvrir ni rien écraser ; sinon elle va dans l'Atelier, comme avant.
+- **Atelier** : `await pays.fermer()` en y allant ; il garde `magasinPartie()`.
+- `avis` sur un pays ouvert ou ajouté : stockage plein ou refusé (il sera perdu en fermant la page), ou sauvegarde plus ancienne retrouvée. Ne passe plus par `magasinCarte()` : `charger` vide cette ancienne place.
+- `FichePays` : `{ id, nom, graine, taille, saison, jourDeSaison, annee, jour, surface, maisons, dateJeu, poids }`. `pays.poids()` donne la place totale, en caractères.
 
 **Agrandir son terrain au doigt**
 ```ts
@@ -271,7 +289,8 @@ Un plan personnel se pose avec la même commande `poserPlan`. La liste vit hors 
 
 ### Sauvegarde
 - `serialiser(etat) → string` · `deserialiser(texte) → { ok, etat, reparations } | { ok: false, raison }` · `serialiserPlans` · `deserialiserPlans`
-- `magasinPartie()` (Atelier) · `magasinCarte()` · `magasinPlans()` → `Magasin` : `charger()`, `sauver(valeur)`, `sauverMaintenant(valeur?)`, `finir()`, `effacer()`, `support()`
+- `creerCollectionPays() → CollectionPays` : `charger()`, `lister()`, `ouvert()`, `reprendre()`, `ouvrir(id)`, `creer(…)`, `ajouter(etat, nom?)`, `dupliquer(id)`, `renommer(id, nom)`, `supprimer(id)`, `fermer()`, `sauver(etat)`, `sauverMaintenant(etat?)`, `finir()`, `support()`, `poids()` · `nomDePays(graine) → string` · `PAYS_MAX`
+- `magasinPartie()` (Atelier) · `magasinCarte()` (ancien pays unique) · `magasinPlans()` → `Magasin` : `charger()`, `sauver(valeur)`, `sauverMaintenant(valeur?)`, `finir()`, `effacer()`, `support()`
 
 ## Ce que font les limites
 

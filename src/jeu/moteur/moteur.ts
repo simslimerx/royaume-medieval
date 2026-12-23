@@ -617,7 +617,9 @@ export class MoteurGl implements MoteurJeu {
       m.basculeA = t;
       this.aRefaire = cible === 'pres';
     }
-    if (cible === 'loin') m.loin = Math.min(1, m.loin + dt / FONDU_VUE);
+    if (cible === 'loin') {
+      if (m.loin > 0 || m.loinCouvert || t - m.basculeA > ATTENTE_VUE) m.loin = Math.min(1, m.loin + dt / FONDU_VUE);
+    }
     else if (m.loin > 0) {
       // On ne quitte la carte ancienne que lorsque la vue détaillée est prête derrière elle.
       const prete = !!this.jeu && !!this.scene && !this.scene.trous.some((q) => seTouchent(q, this.zone)) && this.complet(this.jeu, this.zone);
@@ -2113,7 +2115,9 @@ export class MoteurGl implements MoteurJeu {
     const { decouvert } = etat.carte!;
     const cacher = (r: Boite): boolean => m.pavage.cachee(decouvert, r);
     const seuils = seuilsVueLointaine(this.largeur, this.hauteur);
-    // Les tuiles lointaines se préparent dès qu'on s'en approche ; les plus grossières sont toujours là, pour toute la carte.
+    // Quelques tuiles très grossières couvrent toute la carte et restent en mémoire : on peut reculer d'un coup, sans trou.
+    m.pavage.couvrir('ancien', { x0: 0, y0: 0, x1: m.cote, y1: m.cote }, 0.5, m.cran, PRIORITE.phases, cacher);
+    // Les tuiles lointaines se préparent dès qu'on s'en approche .
     if (m.loin > 0 || this.cam.echelle < seuils.pres * 2.2) {
       const niveau = niveauPour('ancien', Math.min(o.reelle, seuils.pres * this.densiteVoulue));
       const visible = m.loin > 0;
@@ -2122,8 +2126,9 @@ export class MoteurGl implements MoteurJeu {
         for (const q of m.pavage.couvrir('ancien', zone, niveau, m.avantLoin.cran, prio, cacher).poses) poser(q);
         if (visible) dessiner(adoucir(m.loin));
       }
-      const { poses, inexactes } = m.pavage.couvrir('ancien', zone, niveau, m.cran, prio, cacher);
+      const { poses, inexactes, manquent } = m.pavage.couvrir('ancien', zone, niveau, m.cran, prio, cacher);
       m.loinPret = !inexactes;
+      m.loinCouvert = !manquent.length;
       if (visible) {
         for (const q of poses) poser(q);
         const saison = m.avantLoin ? Math.min(1, (t - m.avantLoin.a) / FONDU_SAISON) : 1;

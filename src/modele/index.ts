@@ -58,5 +58,7 @@ export { contoursPlan, deserialiserPlans, enregistrerPlan, planToutFait, poserPl
 
 export type { Lecture, Migrations } from './sauvegarde';
 export { MIGRATIONS, deserialiser, serialiser } from './sauvegarde';
+export type { AjoutPays, CollectionPays, FichePays, OuverturePays } from './pays';
+export { PAYS_MAX, creerCollectionPays, nomDePays } from './pays';
 export type { Magasin, Support } from './stockage';
 export { SECOURS_MAX, creerMagasin, magasinCarte, magasinPartie, magasinPlans, supportIndexedDB, supportLocal, supportMemoire, supportsDisponibles } from './stockage';

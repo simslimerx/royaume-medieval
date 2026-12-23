@@ -25,18 +25,17 @@
 
 .bas { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; pointer-events: none; }
 .bas > * { pointer-events: auto; }
+/* Une seule barre, toujours à la même place et à la même taille : la principale, les onglets de Construire, ou les actions du moment. */
 /* Jamais tout à fait opaque : Chromium laisse sinon une bande noire en haut du canevas, de la hauteur de cette barre. */
-.outils { display: flex; justify-content: space-around; gap: 1px; padding: 4px 4px calc(5px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--carte) 97%, transparent); border-top: 1px solid var(--trait); }
-.outils .bi { flex: 1 1 0; min-height: 54px; }
-.outils .bi span { font-size: 12px; }
-.outils .icone { width: 26px; height: 26px; }
-
-.contexte { position: relative; background: var(--verre); border-top: 1px solid var(--trait); }
-.contexte .titre { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); max-width: 92%; padding: 2px 12px 1px; border-radius: 10px 10px 0 0; background: var(--verre); font: 600 14px/1.5 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
-.rangee { display: flex; gap: 2px; padding: 3px 6px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-x; }
+.outils { position: relative; background: color-mix(in srgb, var(--carte) 97%, transparent); border-top: 1px solid var(--trait); }
+.rangee { display: flex; gap: 1px; padding: 4px 4px calc(5px + env(safe-area-inset-bottom)); overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-x; }
 .rangee::-webkit-scrollbar { display: none; }
-.rangee .bi { flex: 1 0 51px; min-height: 52px; touch-action: pan-x; }
-.tiroir:not([hidden]) + .contexte .titre { display: none; }
+.rangee .bi { flex: 1 0 44px; min-width: 44px; height: 54px; padding-inline: 1px; touch-action: pan-x; }
+.rangee .bi span { font-size: 12px; letter-spacing: -0.01em; }
+.rangee .icone { width: 26px; height: 26px; }
+.rangee .bi.revenir { color: var(--encre-douce); }
+.outils .titre { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); max-width: 92%; padding: 2px 12px 1px; border-radius: 10px 10px 0 0; background: var(--verre); font: 600 14px/1.5 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.tiroir:not([hidden]) + .outils .titre { display: none; }
 
 .annonces { position: absolute; left: 0; right: 0; top: calc(58px + env(safe-area-inset-top)); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 12px; pointer-events: none; }
 .bulle { max-width: 420px; padding: 9px 16px; border-radius: 18px; background: var(--carte); border: 1px solid var(--trait); opacity: 0; transform: translateY(-6px); transition: opacity 0.18s, transform 0.18s; text-align: center; text-wrap: balance; }
@@ -51,13 +50,15 @@
 
 @media (orientation: landscape) {
   .bas { left: auto; top: 0; flex-direction: row; align-items: stretch; }
-  .outils { flex-direction: column; justify-content: center; width: calc(74px + env(safe-area-inset-right)); padding: 4px calc(4px + env(safe-area-inset-right)) 4px 4px; border-top: 0; border-left: 1px solid var(--trait); }
-  .outils .bi { flex: 0 1 62px; min-height: 48px; }
-  .bas > :is(.contexte, .tiroir) { --haut: calc(56px + env(safe-area-inset-top)); margin-top: var(--haut); }
-  .contexte { align-self: flex-start; max-height: calc(100% - var(--haut)); border: 1px solid var(--trait); border-right: 0; border-radius: 14px 0 0 14px; }
-  .contexte .titre { display: none; }
-  .rangee { flex-direction: column; max-height: calc(100vh - 58px); max-height: calc(100dvh - 58px); padding: 4px 3px; overflow: hidden auto; touch-action: pan-y; }
-  .rangee .bi { flex: 0 0 auto; width: 68px; min-height: 48px; touch-action: pan-y; }
+  .outils { width: calc(74px + env(safe-area-inset-right)); border-top: 0; border-left: 1px solid var(--trait); }
+  .rangee { flex-direction: column; height: 100%; padding: 4px calc(3px + env(safe-area-inset-right)) 4px 3px; overflow: hidden auto; touch-action: pan-y; }
+  /* Peu de boutons : au milieu, sous le pouce ; beaucoup : ils se serrent, puis défilent. */
+  .rangee .bi { flex: 0 1 62px; width: 100%; height: auto; min-height: 44px; touch-action: pan-y; }
+  .rangee .bi:first-child { margin-top: auto; }
+  .rangee .bi:last-child { margin-bottom: auto; }
+  .outils .titre { display: none; }
+  /* Un tiroir ouvert prend toute la place de la barre : jamais deux colonnes. */
+  .tiroir:not([hidden]) + .outils { display: none; }
   .haut { right: calc(74px + env(safe-area-inset-right)); padding-right: 6px; }
   .annonces { right: var(--cote, 74px); }
   /* Au milieu de la carte visible, donc du terrain. */
@@ -90,7 +91,7 @@
 .haut .bi.chantier span { white-space: nowrap; font-size: 10px; letter-spacing: -0.02em; }
 .bi.terminer { background: var(--accent); color: #fff6e0; font-weight: 600; }
 :root[data-moment='nuit'] .bi.terminer { color: #1c1410; }
-.rangee .bi.terminer { flex-grow: 2; }
+.rangee .bi.terminer { flex-grow: 1.5; }
 
 .espace { min-width: 0; height: 48px; display: flex; justify-content: center; }
 .consigne { display: flex; align-items: center; gap: 10px; max-width: 100%; min-height: 48px; padding: 4px 16px 4px 6px; border-radius: 24px; background: color-mix(in srgb, var(--actif) 92%, transparent); color: var(--actif-texte); font-size: 14px; font-weight: 500; line-height: 1.2; text-wrap: balance; }
@@ -109,8 +110,6 @@
   .espace { padding: 0 4px; }
 }
 
-.doigt-seul { position: absolute; left: 8px; bottom: calc(var(--bas, 68px) + 8px); display: flex; border-radius: 12px; background: var(--verre); }
-.doigt-seul .bi { width: 56px; border-radius: 12px; }
 .invite .conseil { font: 13px/1.3 system-ui, sans-serif; color: var(--encre-douce); }
 .indication { pointer-events: none; position: absolute; left: 50%; top: calc(66px + env(safe-area-inset-top)); transform: translateX(-50%); width: min(370px, calc(100% - 24px)); display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 14px; background: var(--carte); border: 1px solid var(--trait); }
 .indication .schema { flex: none; width: 84px; }
@@ -121,16 +120,15 @@
   .indication .schema { width: 48px; }
   .indication p { font-size: 12.5px; line-height: 1.25; }
 }
-.ecrit .doigt-seul { visibility: hidden; }
-@media (orientation: landscape) { .doigt-seul { bottom: 8px; } }
 
-/* Téléphone couché et bas : six actions tiennent sans défiler. */
+/* Téléphone couché et bas : sept actions tiennent sans défiler. */
 @media (orientation: landscape) and (max-height: 420px) {
-  .rangee { gap: 0; padding: 2px 3px; }
-  .rangee .bi { min-height: 46px; padding: 2px; gap: 1px; }
-  .rangee .bi .icone { width: 21px; height: 21px; }
-  .rangee .bi span { font-size: 11px; line-height: 1; }
+  .rangee { gap: 0; padding-block: 3px; }
+  .rangee .bi { padding: 1px; gap: 0; }
+  .rangee .bi .icone { width: 22px; height: 22px; }
+  .rangee .bi span { font-size: 11.5px; line-height: 1; }
 }
+@media (orientation: landscape) and (max-height: 340px) { .rangee { padding-block: 1px; } }
 /* Très petite fenêtre : des icônes seules, leur nom reste lu par les lecteurs d'écran. */
 @media (max-width: 345px) {
   .haut .bi span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -138,15 +136,11 @@
   .haut .bi { flex: 0 0 44px; }
   .cadran { display: none; }
   .indication .schema { display: none; }
-  .outils .bi { min-width: 44px; }
-  .outils .bi span { font-size: 10px; }
+  .rangee { padding-inline: 1px; gap: 0; }
+  .rangee .bi span { font-size: 10px; letter-spacing: -0.03em; }
 }
 @media (max-width: 305px) {
-  /* Le menu reste dans la barre du bas. */
-  .haut > .bi:last-child { display: none; }
   .haut { padding-inline: 2px; }
   .heure { padding: 0 4px; }
   .heure > span:last-child { min-width: 46px; font-size: 14px; }
-  .outils { padding-inline: 0; }
-  .outils .bi span { display: none; }
 }

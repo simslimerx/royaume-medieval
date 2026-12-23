@@ -8,7 +8,7 @@ import { Pavage, type Sources } from './pavage';
 
 /** Durée du passage entre la vue détaillée et la carte ancienne, et d'un pas de climat au suivant (ms). */
 export const FONDU_VUE = 380;
-export const FONDU_SAISON = 1300;
+export const FONDU_SAISON = 2000;
 /** Au plus, la vue détaillée attend ce temps avant de remplacer la carte ancienne. */
 export const ATTENTE_VUE = 2500;
 
@@ -36,6 +36,8 @@ export class Monde {
   basculeA = 0;
   /** Les tuiles de la vue lointaine sont toutes au bon niveau. */
   loinPret = false;
+  /** L'écran entier a au moins des tuiles grossières : on peut y basculer sans trou. */
+  loinCouvert = false;
   voilePret = false;
 
   constructor(

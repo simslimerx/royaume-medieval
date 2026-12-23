@@ -40,7 +40,7 @@ describe('agrandir et rendre son terrain', () => {
     expect(un).toBeGreaterThan(30);
     t.glisser([[b.x0 + 5, b.y0 - 3], [b.x0 + 20, b.y0 - 3]]);
     expect(s.pinceau.apercu.acceptees.length).toBeGreaterThan(un);
-    expect(consignePinceau(s)).toMatch(/m² en plus · \d+.pièces, gratuit pour l’instant/);
+    expect(consignePinceau(s)).toMatch(/\+\d+.m² · \d+.pièces, gratuit pour l’instant/);
     expect(surfaceTerrain(s.partie.etat)).toBe(1600);
     expect(s.partie.peutAnnuler).toBe(false);
     expect(s.peutAnnuler).toBe(true);
@@ -172,7 +172,7 @@ describe('se repérer', () => {
   it('les touches de la carte n’existent pas en Atelier', () => {
     const six = { code: 'Digit6', key: '6', ctrlKey: false, metaKey: false, shiftKey: false, altKey: false };
     expect(trouverRaccourci(six, 'regarder')).toBeNull();
-    expect(trouverRaccourci(six, 'regarder', true)?.commande).toBe('outil.terrain');
+    expect(trouverRaccourci(six, 'regarder', true)?.commande).toBe('onglet.routes');
     const entree = { ...six, code: 'Enter', key: 'Enter' };
     expect(trouverRaccourci(entree, 'terrain', true)?.commande).toBe('valider-zone');
     expect(trouverRaccourci(entree, 'jardin', true)?.commande).toBe('valider');

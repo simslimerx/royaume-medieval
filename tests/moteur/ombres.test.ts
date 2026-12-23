@@ -24,7 +24,9 @@ describe('enregistrement des ombres', () => {
     const f = { ...EXTERIEUR, ...MOBILIER }[id as keyof typeof EXTERIEUR];
     const objets = f.mode === 'pose' ? creerExterieur(id, 0, 0, 0.7, { graine: 5, modele, echelle: 0.8 }) : creerTrace(id, [{ x: 0, y: 0 }, { x: 2, y: 0.4 }, { x: 4, y: 2 }], { graine: 5, modele });
     const { maillage, tampons } = enregistrerOmbre(objets, env);
-    expect((maillage?.sommets.length ?? 0) + tampons.length).toBeGreaterThan(0);
+    // Ce qui est à plat au sol (une route) n'a pas d'ombre ; tout le reste en a une.
+    if (f.hauteur > 0) expect((maillage?.sommets.length ?? 0) + tampons.length).toBeGreaterThan(0);
+    else expect((maillage?.sommets.length ?? 0) + tampons.length).toBe(0);
     expect(Math.max(maillage?.hauteurMax ?? 0, ...tampons.map((t) => t.haut))).toBeLessThanOrEqual(f.hauteur * 1.1 + 1.1); // un treuil, un jet d'eau dépassent la hauteur de la fiche
   });
 
