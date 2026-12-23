@@ -231,6 +231,8 @@ Accessoires par pièce :
 - Réserves, pour les ressources : sacs de grain, jarres, caisses, tonneaux, huche à pain, saloir, garde-manger, casier à vin, râtelier à outils, et dehors bûcher, meule de foin et tas de pierres.
 - Chaque meuble de rangement a une capacité (combien d'or, ou combien de quelles ressources). Une famille qui manque de place ne peut pas tout garder.
 
+**Plans de travail de cuisine** (demande du créateur) : une famille de plus, du billot à l'office royal. Ils s'alignent le long d'un mur pour former une cuisine. Usage proposé par Claude, à valider à l'étape 3 : une cuisine complète réunit un feu, un plan de travail et une réserve ; chaque plan de travail offre des postes, et plus il y a de postes, plus les repas sont vite prêts ou meilleurs, ce qui compte pour le bonheur de la famille, et pour la production d'une taverne ou d'une boulangerie.
+
 **Idées de meubles gardées pour plus tard** : table ronde et tabourets, banquette sous la fenêtre, comptoir, métier à tisser, rouet, établi, berceau, peau de bête au sol, sacs de grain, caisses, jarres, bibliothèque haute, canapé, fauteuil rouge.
 
 Chaque meuble se déplace et tourne librement, avec choix du bois, du tissu, de la couleur et du motif. Finitions royales : or, émeraude, lapis-lazuli, diamant.
