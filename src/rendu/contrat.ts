@@ -28,6 +28,8 @@ export interface Env {
   temps: number;
   /** Personne ne veille ici : bougies et feux de la pièce sont éteints (posé par la maison). */
   eteint?: boolean;
+  /** Posé par `peindreReflet` pour isoler l'éclat des métaux : à laisser à `eclatMetal`. */
+  metal?: 'vif' | 'noir';
 }
 
 /** Ordre de dessin, du plus bas au plus haut. */
@@ -61,6 +63,8 @@ export interface ObjetScene {
   couche: Couche;
   /** 0..1, par exemple un toit qui s'efface (l'ombre s'efface avec lui). */
   opacite?: number;
+  /** Porte de l'or, du cuivre ou du laiton passés par `eclatMetal` : un léger reflet s'y ajoute la nuit (couches extérieur et toit, hors des pièces éclairées). */
+  brille?: boolean;
   dessiner(ctx: CanvasRenderingContext2D, env: Env): void;
   /** Forme de l'ombre portée au sol, en couleur opaque quelconque : le pipeline la teinte. */
   dessinerOmbre?(ctx: CanvasRenderingContext2D, env: Env): void;

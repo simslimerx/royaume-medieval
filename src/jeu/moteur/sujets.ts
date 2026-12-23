@@ -12,7 +12,7 @@ import type { PlaceMeuble } from './placement';
 export type Sujet =
   | { genre: 'sol'; largeur: number; hauteur: number; graine: number }
   | { genre: 'meuble'; type: string; modele: number; graine: number; angle: number; l?: number; h?: number; teinte?: string }
-  | { genre: 'exterieur'; type: string; modele: number; graine: number; angle: number; echelle: number }
+  | { genre: 'exterieur'; type: string; modele: number; graine: number; angle: number; echelle: number; heure?: number }
   | { genre: 'trace'; type: string; modele: number; graine: number; ferme: boolean; trace: Vec[] }
   | { genre: 'maison'; plan: PlanMaison; puissances: number[] }
   | { genre: 'cheminee'; angle: number; graine: number }
@@ -25,6 +25,8 @@ export interface Pose {
   /** Clé sans l'angle : si elle seule est égale, l'ancienne image tournée convient en attendant. */
   cleSansAngle: string;
   sujet: Sujet;
+  /** Change tout seul avec l'heure : ce n'est pas un geste du joueur. */
+  suitHeure?: boolean;
   x: number;
   y: number;
   angle: number;
@@ -45,11 +47,17 @@ export function poseMeuble(p: PlaceMeuble): Pose {
   return { id: `m:${p.meuble.id}`, cle: `${cleSansAngle}|${angle.toFixed(4)}`, cleSansAngle, sujet: { genre: 'meuble', type, modele, graine, angle, l, h, teinte }, x: p.x, y: p.y, angle: p.angle };
 }
 
-export function poseExterieur(e: ExterieurPose): Pose {
+/** Objets dont le dessin suit l'heure (aiguilles), repeints toutes les cinq minutes de jeu. */
+const SELON_HEURE: ReadonlySet<string> = new Set(['horloge_publique']);
+export const CRANS_HEURE = 12;
+
+export function poseExterieur(e: ExterieurPose, heure = 12): Pose {
+  const h = SELON_HEURE.has(e.type) ? Math.floor(heure * CRANS_HEURE) / CRANS_HEURE : undefined;
   const angle = arrondirAngle(e.angle);
   const echelle = m3(e.echelle ?? 1);
+  // Le texte d'une pancarte n'entre pas dans la clé : il ne se lit que dans sa bulle, écrire ne repeint donc rien.
   const cleSansAngle = `e|${e.type}|${e.modele}|${e.graine}|${echelle}`;
-  return { id: `e:${e.id}`, cle: `${cleSansAngle}|${angle.toFixed(4)}`, cleSansAngle, sujet: { genre: 'exterieur', type: e.type, modele: e.modele, graine: e.graine, angle, echelle }, x: e.x, y: e.y, angle: e.angle };
+  return { id: `e:${e.id}`, cle: `${cleSansAngle}|${angle.toFixed(4)}${h === undefined ? '' : `|${h.toFixed(2)}`}`, cleSansAngle, suitHeure: h !== undefined, sujet: { genre: 'exterieur', type: e.type, modele: e.modele, graine: e.graine, angle, echelle, heure: h }, x: e.x, y: e.y, angle: e.angle };
 }
 
 const posesTrace = new WeakMap<TracePose, Pose>();
@@ -73,7 +81,7 @@ const clesPlan = new WeakMap<PlanMaison, { cle: string; sansAngle: string }>();
 export function clePlan(plan: PlanMaison): { cle: string; sansAngle: string } {
   let c = clesPlan.get(plan);
   if (!c) {
-    const sansAngle = `h|${plan.toit}|${plan.graine}|${JSON.stringify([plan.pieces.map((p) => [p.id, p.sol, p.mur, p.contour.map((q) => [m3(q.x), m3(q.y)])]), plan.ouvertures.map((o) => [o.id, o.type, o.pieceId, o.cote, m3(o.position), m3(o.largeur)])])}`;
+    const sansAngle = `h|${plan.toit}|${plan.graine}|${JSON.stringify([plan.pieces.map((p) => [p.id, p.sol, p.mur, p.contour.map((q) => [m3(q.x), m3(q.y)])]), plan.ouvertures.map((o) => [o.id, o.type, o.pieceId, o.cote, m3(o.position), m3(o.largeur), o.style ?? 0])])}`;
     c = { sansAngle, cle: `${sansAngle}|${arrondirAngle(plan.angle).toFixed(4)}` };
     clesPlan.set(plan, c);
   }

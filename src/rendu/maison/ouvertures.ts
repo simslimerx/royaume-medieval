@@ -52,9 +52,9 @@ export function dessinerPerron(ctx: Ctx, m: MurTrace, o: OuverturePlacee, graine
   });
 }
 
-export function dessinerPorte(ctx: Ctx, m: MurTrace, o: OuverturePlacee, graine: number): void {
+export function dessinerPorte(ctx: Ctx, env: Env, m: MurTrace, o: OuverturePlacee, graine: number): void {
   const style = modelePorte(o);
-  if (style) return porteStyle(ctx, m, o, style, graine);
+  if (style) return porteStyle(ctx, env, m, o, style, graine);
   const e = m.epaisseur;
   const l = o.largeur;
   dansMur(ctx, m, () => {

@@ -1,11 +1,34 @@
 import type { MateriauToit } from '../../donnees/materiaux';
 import { hacher } from '../alea';
-import type { Vec } from '../contrat';
+import type { Env, Vec } from '../contrat';
+import { eclatMetal } from '../metaux';
 import { PALETTE, assombrir, eclaircir, melanger, varierDe } from '../palette';
 import type { Toit } from './geometrie-toit';
 import { dallesDeToit, ecaillesMotif, epi, feuillesMetal } from './textures-riches';
 
 type Ctx = CanvasRenderingContext2D;
+
+/** Toits dont une partie brille : ce sont les seuls dont le dessin change la nuit. */
+export const toitBrillant = (m: MateriauToit): boolean => m.texture === 'cuivre' || m.texture === 'ecailles_dorees' || m.texture === 'vernissees';
+
+/**
+ * Le même toit, avec ses métaux avivés pour la nuit : écailles d'or, faîtages et épis dorés, cuivre à nu.
+ * Le vert-de-gris ne l'est qu'à peine, pour rester un métal verdi et non une lampe. Le jour, rend `m` tel quel.
+ */
+export function toitDeNuit(m: MateriauToit, env: Env): MateriauToit {
+  if ((env.nuit <= 0.004 && !env.metal) || !toitBrillant(m)) return m;
+  const vif = (c: string | undefined): string | undefined => c && eclatMetal(c, env);
+  const patine = (c: string): string => (m.texture === 'cuivre' ? eclatMetal(c, env, 0.15) : c);
+  return {
+    ...m,
+    teinte: patine(m.teinte),
+    teinteClaire: patine(m.teinteClaire),
+    // Tuiles vernissées : l'or des filets, pas le rouge des cœurs ; leurs épis sont en terre émaillée verte.
+    teintes: m.teintes?.map((c, i) => (i === 0 ? vif(c)! : c)),
+    teinteFaitage: vif(m.teinteFaitage),
+    epis: m.texture === 'vernissees' ? m.epis : vif(m.epis),
+  };
+}
 
 const modulo = (a: number, n: number): number => ((a % n) + n) % n;
 

@@ -81,6 +81,10 @@ export class Chantier {
     } else this.arrivees.push(l);
   }
 
+  aRate(cle: string): boolean {
+    return this.rates.has(cle);
+  }
+
   estEnCours(cle: string): boolean {
     return this.enCours.has(cle);
   }
@@ -94,6 +98,11 @@ export class Chantier {
     if (this.enCours.has(cle) || this.rates.has(cle)) return;
     const deja = this.attente.get(cle);
     if (!deja || deja.priorite > priorite) this.attente.set(cle, { priorite, creer });
+  }
+
+  /** Retire une demande que rien n'a encore commencée. */
+  retirer(cle: string): void {
+    this.attente.delete(cle);
   }
 
   private suivante(): [string, Attente] | null {

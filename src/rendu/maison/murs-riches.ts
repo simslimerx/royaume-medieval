@@ -1,8 +1,9 @@
 import type { MateriauMur } from '../../donnees/materiaux';
 import { hacher } from '../alea';
-import type { Vec } from '../contrat';
+import type { Env, Vec } from '../contrat';
 import { TRAIT, contourEncre, ligneEncre, petitsTraits, polyligneEncre, remplir } from '../encre';
 import { contourDentele, ovale, rectangle, rectangleArrondi } from '../formes';
+import { eclatMetal } from '../metaux';
 import { PALETTE, alpha, assombrir, eclaircir, varierDe } from '../palette';
 import { planches, voilePeint } from '../textures';
 import { biseau, bomber, ombreContact, versLumiere } from '../volume';
@@ -128,6 +129,9 @@ function appareil(ctx: Ctx, poly: readonly Vec[], l: number, e: number, m: Mater
 }
 
 /** Corps d'un mur ajouté, dans le repère du morceau (x : 0..l, y : 0..e). Renvoie faux pour les murs d'origine. */
+/** Le même mur, ses filets et bagues d'or avivés pour la nuit, sans reflet : ils sont déjà dans la lueur des pièces. Le jour, ou sans or, rend `m` tel quel. */
+export const murDeNuit = (m: MateriauMur, env: Env): MateriauMur => (m.filet && (env.nuit > 0.004 || env.metal) ? { ...m, filet: eclatMetal(m.filet, env, 0.6) } : m);
+
 export function corpsRiche(ctx: Ctx, poly: readonly Vec[], l: number, e: number, m: MateriauMur, cloison: boolean, graine: number): boolean {
   const mat = cloison ? { ...m, teinte: m.teinteCloison, filet: undefined } : m;
   switch (cloison ? m.cloison : m.texture) {

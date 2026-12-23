@@ -1,6 +1,7 @@
 import { bruit1 } from './alea';
 import type { Couche, Env, Lumiere, ObjetScene, Vec } from './contrat';
 import { tracer } from './encre';
+import { REFLET_METAL, peindreReflet } from './metaux';
 import { PALETTE, alpha, lireCouleur } from './palette';
 
 /**
@@ -11,7 +12,7 @@ import { PALETTE, alpha, lireCouleur } from './palette';
  *   -> ombres B : mur, exterieurBas, exterieurHaut, toit (elles couvrent le sol ET les meubles)
  *   mur, exterieurBas, exterieurHaut, toit
  *   -> la nuit, couleurs pâlies, sauf dans les pièces éclairées et au cœur des flammes
- *   -> carte de lumière multipliée sur tout, puis halos additifs.
+ *   -> carte de lumière multipliée sur tout, reflet des métaux brillants, puis halos additifs.
  * Chaque groupe d'ombres est peint dans un calque puis posé une seule fois :
  * deux ombres qui se croisent n'assombrissent pas deux fois.
  */
@@ -234,6 +235,41 @@ function palir(ctx: CanvasRenderingContext2D, lumieres: readonly LumierePosee[],
   ctx.drawImage(m.canvas, vue.px, vue.py, m.canvas.width / REDUCTION, m.canvas.height / REDUCTION);
 }
 
+/** Ce que les métaux brillants apportent à l'image, une fois cachés par ce qui passe devant ; null s'il n'y en a pas. */
+function refleter(objets: readonly ObjetScene[], env: Env, vue: Vue): CanvasRenderingContext2D | null {
+  const ordre = GROUPE_B.flatMap((nom) => objets.filter((o) => o.couche === nom && (o.opacite ?? 1) > 0.003));
+  const premier = ordre.findIndex((o) => o.brille);
+  if (premier < 0) return null;
+  const total = calque('reflet', vue.largeur, vue.hauteur);
+  total.fillStyle = '#000';
+  total.fillRect(0, 0, total.canvas.width, total.canvas.height);
+  for (const o of ordre.slice(premier)) {
+    // L'objet cache d'abord les reflets de ceux qu'il recouvre : on pose sa silhouette, en noir.
+    const s = calque('silhouette', vue.largeur, vue.hauteur);
+    s.save();
+    repere(s, vue, 1);
+    o.dessiner(s, env);
+    s.restore();
+    s.setTransform(1, 0, 0, 1, 0, 0);
+    s.globalAlpha = 1;
+    s.globalCompositeOperation = 'source-in';
+    s.fillStyle = '#000';
+    s.fillRect(0, 0, s.canvas.width, s.canvas.height);
+    total.globalCompositeOperation = 'source-over';
+    total.globalAlpha = o.opacite ?? 1;
+    total.drawImage(s.canvas, 0, 0);
+    if (!o.brille) continue;
+    const vif = calque('metal-vif', vue.largeur, vue.hauteur);
+    peindreReflet(vif, calque('metal-noir', vue.largeur, vue.hauteur), (x, metal) => {
+      repere(x, vue, 1);
+      o.dessiner(x, { ...env, metal });
+    });
+    total.globalCompositeOperation = 'lighter';
+    total.drawImage(vif.canvas, 0, 0);
+  }
+  return total;
+}
+
 function eclairer(ctx: CanvasRenderingContext2D, objets: readonly ObjetScene[], env: Env, vue: Vue): void {
   const [r, v, b] = lireCouleur(env.ambiance);
   if (r + v + b >= 764) return;
@@ -272,6 +308,20 @@ function eclairer(ctx: CanvasRenderingContext2D, objets: readonly ObjetScene[], 
   ctx.drawImage(c.canvas, vue.px, vue.py, c.canvas.width / REDUCTION, c.canvas.height / REDUCTION);
 
   palir(ctx, lumieres, env.nuit, vue, 'apres');
+
+  // Reflet des métaux : il traverse les mêmes étapes que la scène, puis s'y ajoute. Hors d'une lampe, il reste discret.
+  const reflet = env.nuit > 0.004 ? refleter(objets, env, vue) : null;
+  if (reflet) {
+    const chezLui = { ...vue, px: 0, py: 0 };
+    palir(reflet, lumieres, env.nuit, chezLui, 'avant');
+    reflet.globalCompositeOperation = 'multiply';
+    reflet.globalAlpha = 1;
+    reflet.drawImage(c.canvas, 0, 0, c.canvas.width / REDUCTION, c.canvas.height / REDUCTION);
+    palir(reflet, lumieres, env.nuit, chezLui, 'apres');
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = env.nuit * REFLET_METAL;
+    ctx.drawImage(reflet.canvas, vue.px, vue.py);
+  }
 
   // Voile lavande : la nuit, les noirs tirent vers le bleu-violet au lieu de se boucher.
   ctx.globalCompositeOperation = 'lighter';

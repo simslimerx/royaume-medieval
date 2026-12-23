@@ -4,6 +4,7 @@ import { hacher } from '../alea';
 import type { Env, Vec } from '../contrat';
 import { TRAIT, ajouter, contourEncre, echelleCtx, ligneEncre, petitsTraits, polygoneEncre, remplir, tracer } from '../encre';
 import { ovale, rectangle, rectangleArrondi } from '../formes';
+import { eclatMetal } from '../metaux';
 import { PALETTE, alpha, assombrir, eclaircir, melanger, varierDe } from '../palette';
 import { planches, tissu, voilePeint } from '../textures';
 import { biseau, bomber, ombreContact } from '../volume';
@@ -21,6 +22,9 @@ export const modeleFenetre = (o: OuverturePlacee): ModeleFenetre | undefined => 
   const f = Object.hasOwn(FENETRES, styleDe(o)) ? FENETRES[styleDe(o)] : undefined;
   return f?.garniture === 'croisillons' ? undefined : f;
 };
+/** Portes à ferrures de laiton ou d'or ; le fer, lui, reste terne. */
+export const porteBrillante = (s: ModelePorte | undefined): boolean => s?.decor === 'sculpte' || s?.decor === 'ferrures';
+const porteDeNuit = (s: ModelePorte, env: Env): ModelePorte => (porteBrillante(s) && (env.nuit > 0.004 || env.metal) ? { ...s, ferrures: eclatMetal(s.ferrures, env, 0.6) } : s);
 /** Lumière qui passe la nuit : part (1 par défaut) et teintes éventuelles. */
 export const lueurDe = (o: OuverturePlacee): ModeleFenetre['lueur'] => modeleFenetre(o)?.lueur ?? { part: 1 };
 
@@ -156,7 +160,8 @@ function vantail(ctx: Ctx, L: number, s: ModelePorte, graine: number): void {
   }
 }
 
-export function porteStyle(ctx: Ctx, m: MurTrace, o: OuverturePlacee, s: ModelePorte, graine: number): void {
+export function porteStyle(ctx: Ctx, env: Env, m: MurTrace, o: OuverturePlacee, modele: ModelePorte, graine: number): void {
+  const s = porteDeNuit(modele, env);
   const e = m.epaisseur;
   const l = o.largeur;
   dansMur(ctx, m, () => {

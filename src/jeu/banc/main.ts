@@ -1,13 +1,15 @@
 import { envPourHeure } from '../../rendu/env';
 import { rendreScene } from '../../rendu/pipeline';
-import type { Affichage, Camera, EtatJeu } from '../contrat';
+import { type Affichage, type Camera, DUREE_JOUR_S, type EtatJeu } from '../contrat';
 import { creerMoteur } from '../moteur';
 import { sceneReference } from '../moteur/scene';
-import { ETAT_ESSAI, MARQUES_ESSAI } from './scene-essai';
+import { ETAT_ESSAI, ETAT_FETE, ETAT_PANCARTES, ETAT_RICHE, MARQUES_ESSAI } from './scene-essai';
 
 /**
  * Banc d'essai du moteur. Options d'adresse :
  *   ?heure=23 &toits=1 (ouverts) &grille=1 &marques=1 &nu=1 (sans commandes) &fixe=1 (densité constante)
+ *   ?scene=fete (beaucoup de lumières) riche (toits d'or et de cuivre), pancartes (quarante, écrites)
+ *   ?etiquettes=toujours, jamais ou auto
  *   ?cx=10&cy=10&echelle=40   ?reference=1 (dessine avec rendreScene)   ?local=1 (sans ouvrier)
  */
 const adresse = new URLSearchParams(location.search);
@@ -15,13 +17,14 @@ const nombre = (cle: string, defaut: number): number => (adresse.has(cle) ? Numb
 const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
 const bouton = (id: string): HTMLButtonElement => document.querySelector<HTMLButtonElement>(`#${id}`)!;
 
-let etat: EtatJeu = { ...ETAT_ESSAI, horloge: { heure: nombre('heure', 15), vitesse: 0 } };
+const SCENES: Readonly<Record<string, EtatJeu>> = { fete: ETAT_FETE, riche: ETAT_RICHE, pancartes: ETAT_PANCARTES };
+let etat: EtatJeu = { ...(SCENES[adresse.get('scene') ?? ''] ?? ETAT_ESSAI), horloge: { heure: nombre('heure', 15), vitesse: 0 } };
 const camera: Camera = { cx: nombre('cx', 10), cy: nombre('cy', 10), echelle: nombre('echelle', Math.min(innerWidth, innerHeight) / 21) };
-let affichage: Affichage = { grille: adresse.get('grille') === '1', toitsOuverts: adresse.get('toits') === '1' ? ['chaumiere', 'artisan'] : [], marques: adresse.get('marques') === '1' ? MARQUES_ESSAI : [] };
+let affichage: Affichage = { etiquettes: (adresse.get('etiquettes') as 'auto' | null) ?? 'auto', grille: adresse.get('grille') === '1', toitsOuverts: adresse.get('toits') === '1' ? ['chaumiere', 'artisan'] : [], marques: adresse.get('marques') === '1' ? MARQUES_ESSAI : [] };
 document.body.classList.toggle('nu', adresse.get('nu') === '1');
 
-/** glisser : la carte seule ; zoom : le zoom seul ; heure : l'horloge seule ; camera : les trois ; maison : un mur tiré ; tout : tout à la fois. */
-type Mode = 'aucun' | 'glisser' | 'zoom' | 'heure' | 'camera' | 'maison' | 'tout';
+/** glisser : la carte seule ; zoom : le zoom seul ; heure : l'horloge seule ; repos : le temps passe à la vitesse du jeu, le joueur ne touche à rien ; camera : les trois ; maison : un mur tiré ; tout : tout à la fois. */
+type Mode = 'aucun' | 'glisser' | 'zoom' | 'heure' | 'repos' | 'camera' | 'maison' | 'tout';
 let torture: { mode: Mode; debut: number; base: EtatJeu; camera: Camera } | null = null;
 
 /** Tire un angle de la salle d'artisan : son plan change à chaque appel. */
@@ -45,6 +48,7 @@ function tortiller(t: number): void {
     camera.cx = 10 + Math.cos(t * 0.8) * 4.5;
     camera.cy = 10 + Math.sin(t * 1.1) * 5;
   }
+  if (mode === 'repos') etat = { ...etat, horloge: { ...etat.horloge, heure: (base.horloge.heure + t * (24 / DUREE_JOUR_S)) % 24 } };
   if (ensemble || mode === 'heure') {
     const h = base.horloge.heure + t * 0.1;
     etat = { ...etat, horloge: { ...etat.horloge, heure: h % 24 } };

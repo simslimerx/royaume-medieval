@@ -1,5 +1,6 @@
 import { ficheExterieur } from '../../donnees/exterieur';
-import { TOITS } from '../../donnees/materiaux';
+import { MURS, TOITS } from '../../donnees/materiaux';
+import { FENETRES, PORTES } from '../../donnees/ouvertures';
 import type { PlanMaison } from '../../modele/plan';
 import { creerCanevas } from '../../rendu/canevas';
 import type { Couche, Env, Lumiere, ObjetScene, Vec } from '../../rendu/contrat';
@@ -8,8 +9,11 @@ import { creerExterieur, creerTrace } from '../../rendu/exterieur';
 import { silhouetteFeuillage } from '../../rendu/exterieur/feuillage';
 import { type Boite, boite, rectangle, tourner } from '../../rendu/formes';
 import { creerMaison } from '../../rendu/maison';
+import { porteBrillante } from '../../rendu/maison/ouvertures-styles';
+import { toitBrillant } from '../../rendu/maison/toits-riches';
 import { dessinerCheminee, dessinerFumee } from '../../rendu/maison/toit';
 import { creerMeuble } from '../../rendu/meubles';
+import { peindreReflet } from '../../rendu/metaux';
 import { herbe } from '../../rendu/textures';
 import { placer } from '../../rendu/volume';
 import { TUILE, grilleDe, palierEntier } from './camera';
@@ -30,6 +34,10 @@ export interface Partie {
   /** Rang parmi les parties du sujet. */
   rang: number;
   couche: Couche;
+  /** S'efface avec le toit de la maison. */
+  avecToit: boolean;
+  /** Reflet des métaux : image ajoutée à la précédente, la nuit seulement (voir `src/rendu/metaux.ts`). */
+  reflet: boolean;
   /** Emprise peinte, en mètres autour de l'origine du sujet. */
   boite: Boite;
   /** Le dessin change la nuit (vitres, lanternes, feuillage bleu) : deux images, mélangées selon l'heure. */
@@ -106,7 +114,7 @@ export const cleImage = (p: Pick<Partie, 'cles'>, variante: Variante, phase: num
 
 const JOUR = envPourHeure(13);
 /** Environnement de peinture : l'ombre au sol n'est jamais peinte dans l'image (elle tourne avec l'heure). */
-const envPeinture = (palier: number, variante: Variante, temps: number): Env => ({ ...JOUR, ombre: { ...JOUR.ombre, force: 0 }, nuit: variante === 'nuit' ? 1 : 0, pxParM: palier, temps });
+const envPeinture = (palier: number, variante: Variante, temps: number, heure = JOUR.heure): Env => ({ ...JOUR, heure, ombre: { ...JOUR.ombre, force: 0 }, nuit: variante === 'nuit' ? 1 : 0, pxParM: palier, temps });
 
 const NUIT_NOIRE: Env = { ...JOUR, nuit: 1 };
 
@@ -114,7 +122,9 @@ const NUIT_NOIRE: Env = { ...JOUR, nuit: 1 };
 
 interface Contenu {
   /** Objets à peindre, regroupés : un groupe = une partie. */
-  groupes: { cle: string; objets: ObjetScene[]; boite?: Boite; pas?: number; phases?: number; palierMax?: number; nuit?: boolean }[];
+  groupes: { cle: string; objets: ObjetScene[]; boite?: Boite; pas?: number; phases?: number; palierMax?: number; nuit?: boolean;
+    /** Reflet nocturne des métaux du groupe précédent. */ reflet?: boolean; /** Suit le toit : visible toit fermé, s'efface avec lui. */ avecToit?: boolean; /** La nuit, dépend de la clarté des pièces. */ clarte?: boolean }[];
+  heure?: number;
   ombres: { groupe: 'A' | 'B'; role: OmbreFaite['role']; objets: ObjetScene[] }[];
   lumieres: Lumiere[];
   lumieresFermees: Lumiere[];
@@ -125,8 +135,10 @@ function regrouper(cle: string, objets: ObjetScene[], options: { boite?: Boite; 
   const groupes: Contenu['groupes'] = [];
   for (const o of objets) {
     const dernier = groupes[groupes.length - 1];
-    if (dernier && dernier.objets[0]!.couche === o.couche) dernier.objets.push(o);
+    if (dernier && !dernier.reflet && !o.brille && !dernier.objets[0]!.brille && dernier.objets[0]!.couche === o.couche) dernier.objets.push(o);
     else groupes.push({ cle: `${cle}/${groupes.length}`, objets: [o], ...options });
+    // Le reflet d'un métal se pose juste après l'objet qui le porte.
+    if (o.brille && groupeOmbre(o.couche) === 'B') groupes.push({ cle: `${cle}/${groupes.length}`, objets: [o], ...options, nuit: false, phases: 1, reflet: true });
   }
   return {
     groupes,
@@ -153,14 +165,20 @@ function contenuMaison(plan: PlanMaison, puissances: readonly number[]): Contenu
   const piecesEclairees = plan.pieces.map((p) => p.id);
   const ouverte = creerMaison(plan, { opaciteToit: 0, piecesEclairees, meubles });
   const fermee = creerMaison(plan, { opaciteToit: 1, piecesEclairees, meubles });
+  const saillies = plan.ouvertures.some((o) => !!FENETRES[o.style ?? '']?.saillie);
+  // La lueur sous l'égout est la même pour une avancée : on l'enregistre sans son petit toit, peint à part.
+  const sansSaillie = saillies ? creerMaison({ ...plan, ouvertures: plan.ouvertures.map((o) => (FENETRES[o.style ?? '']?.saillie ? { ...o, style: undefined } : o)) }, { opaciteToit: 1, piecesEclairees, meubles }) : fermee;
   const de = (liste: ObjetScene[], couche: Couche): ObjetScene => liste.find((o) => o.couche === couche)!;
   const b = boite(plan.pieces.flatMap((p) => p.contour.map((q) => tourner(q, plan.angle))));
   const debord = TOITS[plan.toit]?.debord ?? 0.44;
   return {
     groupes: [
-      { cle: `${base}/plancher`, objets: [de(ouverte, 'plancher')], boite: agrandir(b, 1.2), nuit: false },
-      { cle: `${base}/mur`, objets: [de(ouverte, 'mur')], boite: agrandir(b, 0.45), nuit: plan.ouvertures.some((o) => o.type === 'fenetre') },
-      { cle: `${base}/toit`, objets: [de(fermee, 'toit')], boite: agrandir(b, debord + 0.35), nuit: false },
+      { cle: `${base}/plancher`, objets: [de(ouverte, 'plancher')], boite: agrandir(b, 1.55), nuit: false },
+      { cle: `${base}/mur`, objets: [de(ouverte, 'mur')], boite: agrandir(b, saillies ? 1 : 0.45), clarte: true, nuit: plan.ouvertures.some((o) => o.type === 'fenetre' || porteBrillante(PORTES[o.style ?? ''])) || plan.pieces.some((p) => !!MURS[p.mur]?.filet) },
+      // De jour, sous un toit fermé, les murs ne montrent que les petits toits des avancées.
+      ...(saillies ? [{ cle: `${base}/saillies`, objets: [de(fermee, 'mur')], boite: agrandir(b, 1), nuit: false, avecToit: true }] : []),
+      { cle: `${base}/toit`, objets: [de(fermee, 'toit')], boite: agrandir(b, debord + 0.35), nuit: toitBrillant(TOITS[plan.toit]!) },
+      ...(de(fermee, 'toit').brille ? [{ cle: `${base}/reflet`, objets: [de(fermee, 'toit')], boite: agrandir(b, debord + 0.35), nuit: false, reflet: true }] : []),
     ],
     ombres: [
       { groupe: 'B', role: 'mur', objets: [de(ouverte, 'mur')] },
@@ -168,7 +186,7 @@ function contenuMaison(plan: PlanMaison, puissances: readonly number[]): Contenu
     ],
     lumieres: de(ouverte, 'mur').lumieres!(NUIT_NOIRE),
     lumieresFermees: de(fermee, 'mur').lumieres!(NUIT_NOIRE),
-    pastilles: enregistrerPastilles(de(fermee, 'mur'), NUIT_NOIRE).map((p) => ({ poly: p.poly, couleur: p.couleur, force: Number(p.couleur.match(/,([\d.]+)\)$/)?.[1] ?? 1) })),
+    pastilles: enregistrerPastilles(de(sansSaillie, 'mur'), NUIT_NOIRE).map((p) => ({ poly: p.poly, couleur: p.couleur, force: Number(p.couleur.match(/,([\d.]+)\)$/)?.[1] ?? 1) })),
   };
 }
 
@@ -217,7 +235,7 @@ function preparer(cle: string, s: Sujet): Contenu {
     case 'meuble':
       return regrouper(cle, creerMeuble(s.type, 0, 0, s.angle, s), { pas: s.type === 'baquet' ? 0.9 : PAS_FLAMME });
     case 'exterieur':
-      return regrouper(cle, creerExterieur(s.type, 0, 0, s.angle, s));
+      return { ...regrouper(cle, creerExterieur(s.type, 0, 0, s.angle, s)), heure: s.heure };
     case 'trace':
       return regrouper(cle, creerTrace(s.type, s.trace, s));
     case 'maison':
@@ -274,13 +292,18 @@ const enImage = (ctx: CanvasRenderingContext2D): ImageBitmap | HTMLCanvasElement
 /** Marge de sécurité autour d'une case, en mètres : les motifs à cheval sur deux cases y sont peints des deux côtés. */
 const MARGE_CASE = 0.3;
 
-function peindreCase(p: Partie, objets: readonly ObjetScene[], variante: Variante, phase: number, palier: number, colonne: number, ligne: number): ImageFaite {
+function peindrePartie(ctx: CanvasRenderingContext2D, p: Partie, objets: readonly ObjetScene[], palier: number, px: number, py: number, env: Env): void {
+  if (!p.reflet) return peindre(ctx, objets, p.boite, palier, px, py, env);
+  peindreReflet(ctx, contexte(ctx.canvas.width, ctx.canvas.height), (c, metal) => peindre(c, objets, p.boite, palier, px, py, { ...env, nuit: 1, metal }));
+}
+
+function peindreCase(p: Partie, objets: readonly ObjetScene[], heure: number | undefined, variante: Variante, phase: number, palier: number, colonne: number, ligne: number): ImageFaite {
   const g = grilleDe(p.boite, palier);
   const cle = cleImage(p, variante, phase, palier, colonne, ligne);
-  const env = envPeinture(palier, variante, phase * p.pas + 0.4);
+  const env = envPeinture(palier, variante, phase * p.pas + 0.4, heure);
   if (g.colonnes * g.lignes === 1) {
     const ctx = contexte(g.l, g.h);
-    peindre(ctx, objets, p.boite, palier, 0, 0, env);
+    peindrePartie(ctx, p, objets, palier, 0, 0, env);
     return { cle, image: enImage(ctx), l: g.l, h: g.h, bord: 0 };
   }
   const T = TUILE;
@@ -288,7 +311,7 @@ function peindreCase(p: Partie, objets: readonly ObjetScene[], variante: Variant
   const h = Math.min(T, g.h - ligne * T);
   const m = Math.ceil(MARGE_CASE * palier);
   const large = contexte(l + 2 * m, h + 2 * m);
-  peindre(large, objets, p.boite, palier, m - colonne * T, m - ligne * T, env);
+  peindrePartie(large, p, objets, palier, m - colonne * T, m - ligne * T, env);
   const ctx = contexte(l + 2, h + 2);
   ctx.drawImage(large.canvas, 1 - m, 1 - m);
   return { cle, image: enImage(ctx), l: l + 2, h: h + 2, bord: 1 };
@@ -352,23 +375,32 @@ function mesurer(s: Sujet, contenu: Contenu, voulu: number): Partie[] {
         const voir = (v: Variante, t: number): Uint8ClampedArray => essai(g.objets, b!, Math.min(32, 200 / Math.max(b!.x1 - b!.x0, b!.y1 - b!.y0)), v, t).data;
         const jour = voir('jour', 0.4);
         const nuit = voir('nuit', 0.4);
-        // Seuls les meubles ont des flammes ou de la vapeur.
-        const bouge = (v: Variante, a: Uint8ClampedArray): number => (s.genre === 'meuble' && (differents(a, voir(v, 1.9)) || differents(a, voir(v, 3.1))) ? PHASES : 1);
+        // Seuls les meubles et les feux du dehors ont des flammes ou de la vapeur.
+        const bougePeutEtre = s.genre === 'meuble' || (s.genre === 'exterieur' && couche !== 'sol' && !!ficheExterieur(s.type)?.lumiere);
+        const bouge = (v: Variante, a: Uint8ClampedArray): number => (bougePeutEtre && (differents(a, voir(v, 1.9)) || differents(a, voir(v, 3.1))) ? PHASES : 1);
         habitude = { nuit: differents(jour, nuit), phases: { jour: bouge('jour', jour), nuit: bouge('nuit', nuit) } };
         habitudes.set(famille, habitude);
       }
     }
     const palierMax = g.palierMax ?? 256;
     return {
-      cles: { jour: g.cle, nuit: s.genre === 'maison' ? `${g.cle}|${suffixeLumiere(s.puissances)}` : g.cle },
-      rang, couche, boite: b, ...habitude, facteurNuit: couche === 'meuble' ? 3 : 1, pas: g.pas ?? PAS_FLAMME,
+      cles: { jour: g.cle, nuit: s.genre === 'maison' && g.clarte ? `${g.cle}|${suffixeLumiere(s.puissances)}` : g.cle },
+      rang, couche, avecToit: !!g.avecToit || couche === 'toit', reflet: !!g.reflet, boite: b, ...habitude, facteurNuit: couche === 'meuble' ? 3 : 1, pas: g.pas ?? PAS_FLAMME,
       palierMax, palierBase: Math.min(palierEntier(b, voulu), palierMax),
     };
   });
 }
 
 function silhouettes(cle: string, objets: ObjetScene[], palier: number, images: ImageFaite[], deja: ReadonlySet<string>): { maillage: Maillage | null; tampons: TamponFait[] } {
-  const { maillage, tampons } = enregistrerOmbre(objets, JOUR);
+  let releve: ReturnType<typeof enregistrerOmbre>;
+  try {
+    releve = enregistrerOmbre(objets, JOUR);
+  } catch (e) {
+    // Mieux vaut un objet sans ombre qu'un objet invisible ; les tests, eux, refusent.
+    console.error(`Moteur, ombre incomprise (${cle}) : ${String(e)}`);
+    releve = { maillage: null, tampons: [] };
+  }
+  const { maillage, tampons } = releve;
   return {
     maillage,
     tampons: tampons.map(({ feuillage, ...t }, i) => {
@@ -397,7 +429,7 @@ export function fabriquer(d: Demande): Livraison {
   const cleSujet = d.cle.split('§')[0]!;
   const images: ImageFaite[] = [];
   if (d.type === 'image') {
-    images.push(peindreCase(d.partie, contenu.groupes[d.partie.rang]!.objets, d.variante, d.phase, d.palier, d.colonne, d.ligne));
+    images.push(peindreCase(d.partie, contenu.groupes[d.partie.rang]!.objets, contenu.heure, d.variante, d.phase, d.palier, d.colonne, d.ligne));
     return { cle: d.cle, images, ms: performance.now() - debut };
   }
   const deja = new Set(d.deja);
@@ -405,9 +437,10 @@ export function fabriquer(d: Demande): Livraison {
   const ombres = contenu.ombres.map((o, i): OmbreFaite => ({ groupe: o.groupe, role: o.role, ...silhouettes(`${cleSujet}/${i}`, o.objets, d.palier, images, deja) }));
   for (const p of parties) {
     if (d.roles && !d.roles.includes(p.couche)) continue;
+    if (p.reflet && !d.variantes.includes('nuit')) continue;
     for (const v of p.nuit ? d.variantes : (['jour'] as const)) {
       const cle = cleImage(p, v, 0, p.palierBase, 0, 0);
-      if (!deja.has(cle)) images.push(peindreCase(p, contenu.groupes[p.rang]!.objets, v, 0, p.palierBase, 0, 0));
+      if (!deja.has(cle)) images.push(peindreCase(p, contenu.groupes[p.rang]!.objets, contenu.heure, v, 0, p.palierBase, 0, 0));
     }
   }
   const { lumieres, lumieresFermees, pastilles } = contenu;

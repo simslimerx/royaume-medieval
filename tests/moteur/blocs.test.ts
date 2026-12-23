@@ -16,7 +16,7 @@ describe('blocs de carte', () => {
   });
 
   it('ne salissent que ce qui est touché', () => {
-    for (let i = -1; i < 3; i++) jeu.blocs.set(Jeu.cle(i, 0), { i, j: 0, s: {} as Surface, peint: true, sale: null, urgent: false, soleil: { dx: 0, dy: 0, force: 0 }, vu: 0 });
+    for (let i = -1; i < 3; i++) jeu.blocs.set(Jeu.cle(i, 0), { i, j: 0, s: {} as Surface, peint: true, sale: null, urgent: false, soleil: { dx: 0, dy: 0, force: 0 }, gain: 1, vu: 0 });
     jeu.salir({ x0: 5.5, y0: 1, x1: 6, y1: 2 }, true);
     expect(jeu.lire(0, 0)!.sale).toBeNull();
     expect(jeu.lire(1, 0)).toMatchObject({ sale: { x0: 5.5, y0: 1, x1: 6, y1: 2 }, urgent: true });

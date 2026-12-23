@@ -24,10 +24,10 @@ export function sceneReference(etat: EtatJeu, opaciteToit: (maisonId: string) =>
     objets.push(...creerMaison(plan, { opaciteToit: opaciteToit(plan.id), piecesEclairees: plan.pieces.map((p) => p.id), meubles, cheminees }));
   }
   for (const p of places) if (!p.pieceId) objets.push(...creerMeuble(p.meuble.type, p.x, p.y, p.angle, p.meuble));
-  for (const e of etat.exterieurs) objets.push(...creerExterieur(e.type, e.x, e.y, e.angle, e));
+  for (const e of etat.exterieurs) objets.push(...creerExterieur(e.type, e.x, e.y, e.angle, { graine: e.graine, modele: e.modele, echelle: e.echelle }));
   for (const t of etat.traces) {
     const pose = poseTrace(t);
-    if (pose.sujet.genre === 'trace') objets.push(...creerTrace(t.type, pose.sujet.trace, t).map((o) => placer(o, pose.x, pose.y)));
+    if (pose.sujet.genre === 'trace') objets.push(...creerTrace(t.type, pose.sujet.trace, { graine: t.graine, modele: t.modele, ferme: t.ferme }).map((o) => placer(o, pose.x, pose.y)));
   }
   return objets;
 }

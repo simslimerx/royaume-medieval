@@ -19,6 +19,8 @@ export interface Decoupe {
 interface Tache {
   poly: Vec[];
   decoupe: Decoupe | null;
+  /** Largeur du trait, si la forme est une ligne (corde, câble) et non une surface. */
+  trait?: number;
 }
 
 /** Silhouette de feuillage à tamponner du bas au haut de la couronne, dans le repère du monde. */
@@ -42,6 +44,9 @@ class Carnet implements BalayeurFeuillage {
   fillStyle = '#000';
   strokeStyle = '#000';
   globalAlpha = 1;
+  lineWidth = 0.02;
+  lineCap = 'butt';
+  lineJoin = 'miter';
   readonly taches: Tache[] = [];
   readonly tampons: Tampon[] = [];
   /** Rectangles colorés (fenêtres qui luisent sous le toit). */
@@ -90,6 +95,24 @@ class Carnet implements BalayeurFeuillage {
     this.chemin[this.chemin.length - 1]!.push(this.pt(x, y));
   }
   closePath(): void {}
+  rect(x: number, y: number, l: number, h: number): void {
+    this.chemin.push([this.pt(x, y), this.pt(x + l, y), this.pt(x + l, y + h), this.pt(x, y + h)]);
+  }
+  ellipse(x: number, y: number, rx: number, ry: number, tour: number, a0: number, a1: number): void {
+    const n = 24;
+    for (let i = 0; i <= n; i++) {
+      const a = a0 + (Math.max(-6.2832, Math.min(6.2832, a1 - a0)) * i) / n;
+      const [u, v] = [Math.cos(a) * rx, Math.sin(a) * ry];
+      this.lineTo(x + u * Math.cos(tour) - v * Math.sin(tour), y + u * Math.sin(tour) + v * Math.cos(tour));
+    }
+  }
+  arc(x: number, y: number, r: number, a0: number, a1: number): void {
+    this.ellipse(x, y, r, r, 0, a0, a1);
+  }
+  stroke(): void {
+    const [a, b] = this.m;
+    for (const poly of this.chemin) if (poly.length >= 2) this.taches.push({ poly, decoupe: this.decoupe, trait: this.lineWidth * Math.hypot(a, b) });
+  }
   fill(): void {
     for (const poly of this.chemin) if (poly.length >= 3) this.taches.push({ poly, decoupe: this.decoupe });
   }
@@ -174,7 +197,7 @@ export function enregistrerOmbre(objets: readonly ObjetScene[], env: Env): { mai
   /** Les mêmes formes, découpées par une autre pièce : inutile de les garder deux fois. */
   const vus = new Set<string>();
   const decoupes = new Set<Decoupe>();
-  zero.taches.forEach(({ poly, decoupe }, k) => {
+  zero.taches.forEach(({ poly, decoupe, trait }, k) => {
     const px = versX.taches[k]!.poly;
     const py = versY.taches[k]!.poly;
     if (px.length !== poly.length) throw new Error("Ombre : une forme dépend de l'heure.");
@@ -190,6 +213,18 @@ export function enregistrerOmbre(objets: readonly ObjetScene[], env: Env): { mai
       const cle = pts.map((p) => `${p.x.toFixed(4)},${p.y.toFixed(4)},${p.h.toFixed(3)}`).join(';');
       if (vus.has(cle)) return;
       vus.add(cle);
+    }
+    if (trait) {
+      // Chaque tronçon devient un ruban, dont les deux bouts gardent leur propre hauteur.
+      for (let i = 1; i < pts.length; i++) {
+        const [a, b] = [pts[i - 1]!, pts[i]!];
+        const l = Math.hypot(b.x - a.x, b.y - a.y);
+        if (l < 1e-6) continue;
+        const nx = (-(b.y - a.y) / l) * trait * 0.5;
+        const ny = ((b.x - a.x) / l) * trait * 0.5;
+        for (const [p, c] of [[a, -1], [b, -1], [b, 1], [a, -1], [b, 1], [a, 1]] as const) cible.push(p.x + nx * c, p.y + ny * c, p.h);
+      }
+      return;
     }
     // Un parallélogramme balayé est plat quand le soleil est nul : deux triangles suffisent toujours.
     const t = pts.length === 4 ? [0, 1, 2, 0, 2, 3] : trianguler(pts);

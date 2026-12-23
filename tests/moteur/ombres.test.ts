@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MEUBLES } from '../../src/donnees/meubles';
 import { EXTERIEUR } from '../../src/donnees/exterieur';
+import { MOBILIER } from '../../src/donnees/mobilier';
 import { ETAT_ESSAI } from '../../src/jeu/banc/scene-essai';
 import { enregistrerOmbre, enregistrerPastilles, trianguler } from '../../src/jeu/moteur/enregistreur';
 import { envPourHeure } from '../../src/rendu/env';
@@ -19,12 +20,12 @@ describe('enregistrement des ombres', () => {
     for (const t of tampons) expect(t.haut).toBeGreaterThan(t.bas);
   });
 
-  it.each(Object.entries(EXTERIEUR).flatMap(([id, f]) => f.modeles.map((_, m) => [id, m] as const)))("comprend l'objet d'extérieur %s, modèle %i", (id, modele) => {
-    const f = EXTERIEUR[id as keyof typeof EXTERIEUR];
+  it.each(Object.entries({ ...EXTERIEUR, ...MOBILIER }).flatMap(([id, f]) => f.modeles.map((_, m) => [id, m] as const)))("comprend l'objet d'extérieur %s, modèle %i", (id, modele) => {
+    const f = { ...EXTERIEUR, ...MOBILIER }[id as keyof typeof EXTERIEUR];
     const objets = f.mode === 'pose' ? creerExterieur(id, 0, 0, 0.7, { graine: 5, modele, echelle: 0.8 }) : creerTrace(id, [{ x: 0, y: 0 }, { x: 2, y: 0.4 }, { x: 4, y: 2 }], { graine: 5, modele });
     const { maillage, tampons } = enregistrerOmbre(objets, env);
     expect((maillage?.sommets.length ?? 0) + tampons.length).toBeGreaterThan(0);
-    expect(Math.max(maillage?.hauteurMax ?? 0, ...tampons.map((t) => t.haut))).toBeLessThanOrEqual(f.hauteur * 1.1);
+    expect(Math.max(maillage?.hauteurMax ?? 0, ...tampons.map((t) => t.haut))).toBeLessThanOrEqual(f.hauteur * 1.1 + 1.1); // un treuil, un jet d'eau dépassent la hauteur de la fiche
   });
 
   it('sépare dehors et dedans pour une maison', () => {

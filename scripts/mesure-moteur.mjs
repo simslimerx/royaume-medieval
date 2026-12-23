@@ -2,6 +2,7 @@
  * Mesure la vitesse du moteur sur le banc d'essai, en émulation de téléphone (390 × 844, densité 3, tactile).
  *   npm run mesure                      processeur normal puis ralenti 4 fois, jour et nuit
  *   npm run mesure -- --duree=5 --cpu=4 --modes=camera,maison
+ *   npm run mesure -- --tours=5 --scene=fete   (médiane et étendue sur cinq tours ; scène aux trente lampadaires)
  * Modes : camera (déplacement + zoom + heure), glisser, zoom, heure, maison (un mur tiré à chaque image), tout.
  *
  * À savoir : le navigateur d'essai n'a pas de vraie carte graphique, un logiciel l'imite avec le processeur.
@@ -21,6 +22,8 @@ try {
 const options = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')));
 const duree = Number(options.duree ?? 10) * 1000;
 const cpus = (options.cpu ?? '1,4').split(',').map(Number);
+const tours = Number(options.tours ?? 1);
+const moments = [['jour', 13], ['nuit', 22.5]].filter(([nom]) => (options.moments ?? 'jour,nuit').split(',').includes(nom));
 const modes = (options.modes ?? 'camera,maison').split(',');
 /** Temps laissé au réglage automatique de la finesse avant de compter. */
 const MISE_EN_ROUTE = 2000;
@@ -94,33 +97,53 @@ async function temoin(cpu, densite) {
   return resumer(ecarts);
 }
 
+/** « médiane (min à max) » quand il y a plusieurs tours. */
+const dire = (valeurs, chiffres = 0) => {
+  const v = [...valeurs].sort((a, b) => a - b);
+  const milieu = v[Math.floor((v.length - 1) / 2)];
+  return v.length < 2 ? milieu.toFixed(chiffres) : `${milieu.toFixed(chiffres)} (${v[0].toFixed(chiffres)} à ${v[v.length - 1].toFixed(chiffres)})`;
+};
+const resultats = new Map();
+const noter = (cle, valeurs) => {
+  const r = resultats.get(cle) ?? {};
+  for (const [k, v] of Object.entries(valeurs)) (r[k] ??= []).push(v);
+  resultats.set(cle, r);
+};
+
 try {
-  for (const cpu of cpus) {
-    for (const d of [2, 1]) {
-      const r = await temoin(cpu, d);
-      lignes.push({ cas: `témoin, densité ${d}`, processeur: cpu > 1 ? `÷ ${cpu}` : 'normal', 'images/s': r.moyenne.toFixed(1), 'pire 1 %': r.pire.toFixed(1) });
-    }
-    for (const mode of modes) {
-      for (const [nom, heure] of [['jour', 13], ['nuit', 22.5]]) {
-        const { contexte, page } = await ouvrir(cpu);
-        await page.goto(`${adresse}banc.html?nu=1&toits=1&heure=${heure}`);
-        await page.waitForSelector('body[data-pret]', { timeout: 90000 });
-        const demarrage = await page.evaluate(() => window.banc.demarrage());
-        await page.evaluate((m) => window.banc.torturer(m), mode);
-        await page.waitForTimeout(MISE_EN_ROUTE);
-        await page.evaluate(() => window.banc.releverDebut());
-        await page.waitForTimeout(duree);
-        const r = resumer(await page.evaluate(() => window.banc.releverFin()));
-        const d = await page.evaluate(() => window.banc.diagnostic());
-        erreurs += d.erreurs.length;
-        lignes.push({
-          cas: `${mode}, ${nom}`, processeur: cpu > 1 ? `÷ ${cpu}` : 'normal', 'images/s': r.moyenne.toFixed(1), 'pire 1 %': r.pire.toFixed(1),
-          'calcul ms': d.msMoyen.toFixed(1), densité: d.densite.toFixed(2), 'retard geste ms': mode === 'maison' || mode === 'tout' ? d.retardGesteMs.toFixed(0) : '', Mo: d.memoireMo.toFixed(0),
-          '1re image ms': demarrage.premiere.toFixed(0), 'tout net ms': demarrage.complete.toFixed(0),
-        });
-        await contexte.close();
+  // Les cas alternent à chaque tour : une gêne passagère de la machine ne tombe pas toujours sur le même.
+  for (let tour = 0; tour < tours; tour++) {
+    for (const cpu of cpus) {
+      const nomCpu = cpu > 1 ? `÷ ${cpu}` : 'normal';
+      for (const d of tour ? [] : [2, 1]) {
+        const r = await temoin(cpu, d);
+        noter(`témoin, densité ${d}|${nomCpu}`, { moyenne: r.moyenne, pire: r.pire });
+      }
+      for (const mode of modes) {
+        for (const [nom, heure] of moments) {
+          const { contexte, page } = await ouvrir(cpu);
+          await page.goto(`${adresse}banc.html?nu=1&toits=1&heure=${heure}&scene=${options.scene ?? ''}&etiquettes=${options.etiquettes ?? 'auto'}`);
+          await page.waitForSelector('body[data-pret]', { timeout: 90000 });
+          const demarrage = await page.evaluate(() => window.banc.demarrage());
+          await page.evaluate((m) => window.banc.torturer(m), mode);
+          await page.waitForTimeout(MISE_EN_ROUTE);
+          await page.evaluate(() => window.banc.releverDebut());
+          await page.waitForTimeout(duree);
+          const r = resumer(await page.evaluate(() => window.banc.releverFin()));
+          const d = await page.evaluate(() => window.banc.diagnostic());
+          erreurs += d.erreurs.length;
+          noter(`${mode}, ${nom}|${nomCpu}`, { moyenne: r.moyenne, pire: r.pire, calcul: d.msMoyen, densite: d.densite, retard: mode === 'maison' || mode === 'tout' ? d.retardGesteMs : NaN, memoire: d.memoireMo, premiere: demarrage.premiere, complete: demarrage.complete });
+          await contexte.close();
+        }
       }
     }
+  }
+  for (const [cle, r] of resultats) {
+    const [cas, processeur] = cle.split('|');
+    lignes.push({
+      cas, processeur, 'images/s': dire(r.moyenne), 'pire 1 %': dire(r.pire),
+      ...(r.calcul ? { 'calcul ms': dire(r.calcul, 1), densité: dire(r.densite, 2), 'retard geste ms': Number.isNaN(r.retard[0]) ? '' : dire(r.retard), Mo: dire(r.memoire), '1re image ms': dire(r.premiere), 'tout net ms': dire(r.complete) } : {}),
+    });
   }
   console.table(lignes);
 } finally {

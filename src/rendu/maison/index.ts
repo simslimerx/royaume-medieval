@@ -10,7 +10,9 @@ import { bordsDe, calculerToit, decalerCotes, retirer } from './geometrie-toit';
 import { dessinerMur, dessinerPoteau, emprisesMur, epaisseurDe, materiauMur, poteaux, tracerMurs } from './murs';
 import { dessinerFenetre, dessinerLueurFenetre, dessinerPerron, dessinerPorte, devant, lueurs } from './ouvertures';
 import { empriseSaillie, lueurDe, modeleFenetre, toitSaillie } from './ouvertures-styles';
+import { murDeNuit } from './murs-riches';
 import { dessinerSol } from './sols';
+import { toitBrillant, toitDeNuit } from './toits-riches';
 import { dessinerCheminee, dessinerFumee, dessinerToit, materiauToit, ombreToit } from './toit';
 
 export interface OptionsMaison {
@@ -89,14 +91,16 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
     couche: 'mur',
     dessiner(ctx, env) {
       if (!cache) {
-        const ordre = murs.map((m, i) => ({ m, i })).sort((a, b) => Number(a.m.segment.type === 'exterieur') - Number(b.m.segment.type === 'exterieur'));
+        // Les filets d'or des murs de marbre gardent un éclat la nuit.
+        const peints = murs.map((m) => (m.materiau.filet ? { ...m, materiau: murDeNuit(m.materiau, env) } : m));
+        const ordre = peints.map((m, i) => ({ m, i })).sort((a, b) => Number(a.m.segment.type === 'exterieur') - Number(b.m.segment.type === 'exterieur'));
         for (const { m, i } of ordre) dessinerMur(ctx, m, g + i * 5);
         ouvertures.forEach((o, i) => {
-          const m = murs[segments.indexOf(o.segment)]!;
-          if (o.ouverture.type === 'porte') dessinerPorte(ctx, m, o, g + i * 17);
+          const m = peints[segments.indexOf(o.segment)]!;
+          if (o.ouverture.type === 'porte') dessinerPorte(ctx, env, m, o, g + i * 17);
           else dessinerFenetre(ctx, env, m, o, Math.max(clair(o.segment.piece, env), clair(o.segment.autre, env)), g + i * 17);
         });
-        poteaux(noeuds, murs).forEach((p, i) => dessinerPoteau(ctx, p.p, p.angle, p.taille, p.teinte, g + i * 13, p.materiau));
+        poteaux(noeuds, murs).forEach((p, i) => dessinerPoteau(ctx, p.p, p.angle, p.taille, p.teinte, g + i * 13, murDeNuit(p.materiau, env)));
       }
       if (opacite > 0) {
         ctx.save();
@@ -174,9 +178,10 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
   if (opacite > 0) {
     objets.push({
       couche: 'toit',
+      brille: toitBrillant(mat),
       opacite,
       dessiner(ctx, env) {
-        dessinerToit(ctx, toit, mat, g);
+        dessinerToit(ctx, toit, toitDeNuit(mat, env), g);
         for (const [i, c] of (options.cheminees ?? []).entries()) {
           dessinerCheminee(ctx, env, c, 0, g + i);
           if (c.fume) dessinerFumee(ctx, env, c, g + i);

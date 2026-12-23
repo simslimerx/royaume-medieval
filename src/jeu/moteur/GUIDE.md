@@ -36,7 +36,7 @@ requestAnimationFrame(image);
 
 ## Marques
 
-Points en mètres, **dans le monde** (convertir ceux d'une maison : position, puis angle). Dessinées après l'éclairage, taille fixe à l'écran.
+Points en mètres, **dans le monde** (convertir ceux d'une maison : position, puis angle). Dessinées après l'éclairage, taille fixe à l'écran. Les bulles des pancartes passent devant les contours et derrière les poignées.
 
 | Besoin | Marque |
 |---|---|
@@ -59,29 +59,49 @@ Points en mètres, **dans le monde** (convertir ceux d'une maison : position, pu
 - Chaque `atre_pierre` posé dans une pièce reçoit sa cheminée fumante sur le toit. Rien à faire.
 - Toutes les pièces sont tenues pour habitées : leurs lampes s'allument la nuit.
 
+## Pancartes et banderoles
+
+- La pancarte ne porte que de fausses lignes d'écriture. Le champ `texte` de l'objet posé ou tracé s'affiche tout seul dans une **bulle** au-dessus d'elle, à partir d'environ 28 px par mètre, et y reste tant qu'on est près. Sans texte, pas de bulle, même si la pancarte est choisie : à l'interface d'y montrer son champ d'écriture.
+- Changer le texte = un nouvel objet dans l'état. Cela ne repeint pas la pancarte : on peut le faire à chaque lettre tapée, par `apercu`.
+- Deux étiquettes qui se gênent s'étagent ; s'il n'y a plus de place, la plus éloignée du centre se cache. Une étiquette en place y reste pendant que la carte glisse.
+- L'objet dont le point de texte est **dans une marque `selection` fermée** garde toujours son étiquette : rien d'autre à faire que dessiner la sélection.
+- `affichage.etiquettes` (facultatif) : `'auto'` par défaut, `'toujours'`, `'jamais'` (cache tout, même l'objet choisi).
+- Rien sous un toit fermé, ni hors écran.
+
 ## Ce qui coûte
 
 | Action | Coût |
 |---|---|
-| Rien ne bouge, de jour | nul (une flamme visible : une image sur deux) |
+| Rien ne bouge, horloge arrêtée | nul ; avec une flamme ou une fumée à l'écran, 12 images par seconde |
+| Personne ne touche, le temps passe | 12 à 15 images dessinées par seconde, le reste ne coûte rien |
 | Marques, grille | négligeable |
 | Déplacer la carte | très faible : seuls les blocs qui entrent sont peints |
 | Pincer | faible : la carte s'étire, puis redevient nette quand les doigts s'arrêtent |
 | Déplacer un meuble, un arbre, une maison | faible : aucune image à refaire, un rectangle à repeindre |
+| Quarante étiquettes à l'écran | négligeable : textes mesurés et peints une fois |
+| Beaucoup de lampes la nuit | surtout pour la carte graphique : leur scintillement ralentit avant le reste |
 | Tourner | faible pendant le geste, image refaite à l'arrêt |
 | Changer un plan, un tracé, la taille d'un tapis | une image refaite hors du fil principal, 15 à 100 ms |
 | Changer `terrain`, ou toutes les graines à la fois | tout est refait : à éviter en cours de jeu |
 
+L'état peut être un nouvel objet à chaque image quand l'horloge avance, et les marques refaites à chaque appel : le moteur compare leur contenu. En revanche `maisons`, `meubles`, `exterieurs`, `traces` et `terrain` doivent garder leur référence tant qu'ils ne changent pas.
+
 À ne pas faire à chaque image : recopier en profondeur l'état (toutes les références changent, tout est recomparé), appeler `redimensionner`, lire les pixels du canevas, créer un second moteur.
+
+## Bande noire sous une barre opaque
+
+Une barre HTML **entièrement opaque**, collée en haut ou en bas du canevas, peut laisser une bande noire de même hauteur au bord opposé. C'est un défaut de Chromium quand il compose la page sans carte graphique (navigateur d'essai, machine virtuelle) : une page vide avec un simple canevas WebGL le montre aussi, quels que soient `alpha` et `preserveDrawingBuffer`. Laisser la barre à 97 % d'opacité l'évite. L'autre remède, étirer un rien le canevas (`scaleX(1.0001)`), rendrait l'image moins nette sur téléphone : ne pas l'employer.
 
 ## Diagnostic
 
 `moteur.diagnostic()`, à lire deux fois par seconde au plus :
 
+- `dessinees` : images vraiment dessinées par seconde. Au repos, une douzaine : c'est voulu, pour la batterie.
 - `ips`, `ecartPire` : fluidité réelle. `msMoyen`, `msPire` : part du moteur dans le fil principal (viser moins de 4 ms).
 - `densite` : pixels par pixel CSS. Le moteur la baisse seul si le débit chute, la remonte au calme. Durablement à 1 : appareil à la peine.
 - `blocsParImage` : effort de peinture que l'appareil supporte. 1 ou 2 : carte graphique à la peine.
 - `retardGesteMs` : entre un changement de plan et son affichage.
+- Sur un appareil lent (`blocsParImage` sous 8), les images d'une maison qu'on tire sont espacées d'environ 85 ms : c'est voulu, la carte et les marques restent fluides.
 - `enAttente` : images en fabrication ; doit revenir à 0. `erreurs` : dessins qui ont échoué (l'objet reste invisible, le jeu continue).
 - `mode: 'secours'` : pas de WebGL 2, rendu de référence lent, seulement au repos.
 
@@ -92,6 +112,9 @@ Mesurer : `npm run mesure` (options en tête du script). Comparer avec le rendu 
 1. **`sujets.ts`** transforme l'état en sujets : la description d'une chose sans sa position. Même sujet = même image.
 2. **`atelier.ts`**, dans un ou plusieurs ouvriers (`ouvrier.ts`, distribués par `chantier.ts`), peint chaque sujet avec le kit `src/rendu`, par paliers de résolution (`camera.ts`) et par cases de 512 px. Il note aussi ses lumières et la **forme** de son ombre (`enregistreur.ts`) : la carte graphique la déplace ensuite avec le soleil, sans rien redessiner.
 3. **`moteur.ts`** monte la scène quand quelque chose change, la compare à la précédente et salit les seuls rectangles touchés. Les **blocs** de 256 px (`blocs.ts`) sont repeints à petite dose, selon ce que l'appareil supporte.
-4. À chaque image, les blocs sont posés à l'écran sous deux petites cartes de lumière (`lumieres-gl.ts`, mêmes formules que `src/rendu/pipeline.ts`), puis viennent les halos et les guides (`guides.ts`).
+4. À chaque image, les blocs sont posés à l'écran sous deux petites cartes de lumière (`lumieres-gl.ts`, mêmes formules que `src/rendu/pipeline.ts`), puis viennent les halos, les étiquettes (`etiquettes.ts`) et les guides (`guides.ts`). Les lumières ne sont envoyées qu'une fois par scène ; portée, force et vacillement sont calculés par la carte graphique. Hors de portée de toute lampe, un programme plus simple suffit.
+5. Une grande retouche est peinte **en coulisse** sur quelques images, puis montrée d'un coup avec ses lumières : ni à-coup, ni maison à moitié changée.
+
+**Métaux** : un objet qui porte `brille: true` donne une image de plus, son reflet, ajoutée la nuit (`src/rendu/metaux.ts`). **Horloges** : ce qui lit `env.heure` doit figurer dans `SELON_HEURE` (`sujets.ts`).
 
 **Si `pipeline.ts` change ses formules, reporter le changement dans `gl.ts` et `lumieres-gl.ts`.** Un nouvel objet du kit fonctionne sans rien toucher ici, à une condition que les tests vérifient : dans `dessinerOmbre`, chaque point doit valoir « point + hauteur × `env.ombre` » (passer par `ombreVolume`, `ombreSuspendue`, `ombreFeuillage`). Le `rayon` de sa fiche d'extérieur doit aussi être juste : le moteur cherche le dessin jusqu'à 1,7 fois ce rayon.

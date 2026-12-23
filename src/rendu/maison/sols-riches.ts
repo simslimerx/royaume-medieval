@@ -383,7 +383,47 @@ function mosaique(ctx: Ctx, m: MateriauSol, s: Salle): void {
   lustre(ctx, s.pied, graine, 0.24);
 }
 
-const PEINTRES: Partial<Record<MateriauSol['texture'], (ctx: Ctx, m: MateriauSol, s: Salle) => void>> = { parquet, damier, marbre, emailles, mosaique };
+/** Grands carreaux de terre cuite aux angles rabattus, un petit carreau sombre sur la pointe à chaque croisée. */
+function cabochons(ctx: Ctx, m: MateriauSol, s: Salle): void {
+  const { graine } = s;
+  const T = m.taille;
+  const [pierre = PALETTE.encre, mortier = PALETTE.pierreClaire] = m.teintes ?? [];
+  const D = T * 0.225;
+  dansRepere(ctx, s.contour, s.c, s.angle, (b, px) => {
+    const L = versLumiere(ctx);
+    fond(ctx, b, mortier);
+    const e = T / 2 - 0.01;
+    const c = D + 0.004;
+    const pores = new Path2D();
+    for (const [i, j] of cases(b, T)) {
+      const x = i * T;
+      const y = j * T;
+      const h = (k: number): number => hacher(i, j, graine, k);
+      const q = [[-e + c, -e], [e - c, -e], [e, -e + c], [e, e - c], [e - c, e], [-e + c, e], [-e, e - c], [-e, -e + c]].map(([u, w]) => ({ x: x + u!, y: y + w! }));
+      // Cuisson inégale : du brun rouge au rose orangé.
+      const t = varierDe(h(3) > 0.8 ? eclaircir(m.teinte, 0.16) : h(3) < 0.2 ? assombrir(m.teinte, 0.14) : m.teinte, h(1), h(2), 0.12);
+      dallePolie(ctx, q, t, L, px, 0.75);
+      for (let k = 0; k < 7; k++) {
+        const [u, w] = [x + (h(10 + k) - 0.5) * T * 0.7, y + (h(20 + k) - 0.5) * T * 0.7];
+        pores.moveTo(u + 0.009, w);
+        pores.arc(u, w, 0.009, 0, 7);
+      }
+    }
+    if (px > 26) {
+      ctx.fillStyle = alpha(PALETTE.fondOmbre, 0.28);
+      ctx.fill(pores);
+    }
+    for (const [i, j] of cases({ x0: b.x0 - T, y0: b.y0 - T, x1: b.x1, y1: b.y1 }, T)) {
+      const [x, y, r] = [(i + 0.5) * T, (j + 0.5) * T, D - 0.012];
+      dallePolie(ctx, [{ x: x + r, y }, { x, y: y + r }, { x: x - r, y }, { x, y: y - r }], varierDe(pierre, hacher(i, j, graine, 31), hacher(i, j, graine, 32), 0.14), L, px, 0.7);
+    }
+  });
+  bordure(ctx, m, s, assombrir(m.teinte, 0.16), pierre, 0.45, 0.72);
+  voilePeint(ctx, s.contour, { graine, force: 0.2 + m.usure * 0.2, taille: 3.6 });
+  lustre(ctx, s.pied, graine, 0.1);
+}
+
+const PEINTRES: Partial<Record<MateriauSol['texture'], (ctx: Ctx, m: MateriauSol, s: Salle) => void>> = { parquet, damier, marbre, emailles, mosaique, cabochons };
 
 /** Peint le sol si c'est l'un des sols ajoutés ; sinon ne fait rien et renvoie faux. */
 export function dessinerSolRiche(ctx: Ctx, m: MateriauSol, contour: readonly Vec[], pied: readonly Vec[], angle: number, graine: number): boolean {

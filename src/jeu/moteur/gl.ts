@@ -8,11 +8,16 @@
  *     sur l'écran suffit, avec deux petites cartes de lumière.
  */
 
+import { PALEUR_LUEUR } from '../../rendu/pipeline';
+import { FLAMMES_MAX } from './lumieres-gl';
+
 type GL = WebGL2RenderingContext;
 
 export interface Image {
   /** Numéro unique : dit d'un coup d'œil si une image a changé. */
   no: number;
+  /** Chassée de la mémoire : ne plus s'en servir. */
+  morte?: boolean;
   tex: WebGLTexture;
   l: number;
   h: number;
@@ -41,6 +46,8 @@ const FS_IMAGE = `${ENTETE}
 uniform sampler2D uA; uniform sampler2D uB; uniform sampler2D uOmbres;
 /** Part de la 2e image, opacité, puis force des ombres A (meubles) et B (murs, arbres, toits) sur cette couche. */
 uniform vec4 uReglage;
+/** Valeur des couleurs dans le bloc, puis 1 pour une image ordinaire, 0 pour un reflet qui s'ajoute sans rien cacher. */
+uniform vec2 uGain;
 uniform vec3 uTeinteOmbre;
 in vec2 vUv; in vec2 vCible;
 out vec4 sortie;
@@ -52,27 +59,44 @@ void main() {
     vec2 o = texture(uOmbres, vCible).rg * uReglage.zw;
     c.rgb *= mix(vec3(1.), uTeinteOmbre, o.x) * mix(vec3(1.), uTeinteOmbre, o.y);
   }
-  sortie = c;
+  sortie = c * vec4(vec3(uGain.x), uGain.y);
 }`;
 
 // ---------------------------------------------------------------- Blocs posés à l'écran, éclairés
 
-const FS_ECRAN = (mode: 'jour' | 'nuit'): string => `${ENTETE}
-uniform sampler2D uA; uniform vec3 uFond;
-${mode === 'nuit' ? 'uniform sampler2D uLumiere; uniform sampler2D uPaleur; uniform vec3 uVoile;' : 'uniform vec3 uAmbiance;'}
-in vec2 vUv; in vec2 vCible;
+/** Sommet : x, y à l'écran (px), u, v dans le bloc. La carte de lumière, elle, est attachée au monde. */
+const VS_ECRAN = `${ENTETE}
+layout(location=0) in vec4 aPos;
+uniform vec4 uCamera; uniform vec4 uCarte;
+out vec2 vUv; out vec2 vCarte;
+void main() {
+  gl_Position = vec4(aPos.xy * uCamera.xy + uCamera.zw, 0., 1.);
+  vUv = aPos.zw; vCarte = aPos.xy * uCarte.xy + uCarte.zw;
+}`;
+
+const FS_ECRAN = (mode: 'jour' | 'sombre' | 'eclaire'): string => `${ENTETE}
+uniform sampler2D uA; uniform vec3 uFond; uniform float uGain;
+${mode === 'eclaire' ? 'uniform sampler2D uLumiere;' : 'uniform vec3 uAmbiance;'}
+${mode === 'sombre' ? 'uniform vec2 uPale;' : ''} ${mode === 'jour' ? '' : 'uniform vec3 uVoile;'}
+in vec2 vUv; in vec2 vCarte;
 out vec4 sortie;
 const vec3 LUMINANCE = vec3(.3, .59, .11);
 void main() {
   vec4 c = texture(uA, vUv);
+  c.rgb *= uGain;
 ${
-  mode === 'nuit'
-    ? `  vec2 pale = texture(uPaleur, vCible).rg;
-  c.rgb = mix(c.rgb, vec3(dot(c.rgb, LUMINANCE)), pale.r) * texture(uLumiere, vCible).rgb;
+  mode === 'jour'
+    ? '  c.rgb *= uAmbiance;'
+    : `${mode === 'eclaire' ? `  // Les deux cartes sont côte à côte dans la même image : couleur à gauche, pâleur à droite, et le voile des halos dans les canaux restants.
+  float demi = .5 / float(textureSize(uLumiere, 0).x);
+  float x = clamp(vCarte.x * .5, demi, .5 - demi);
+  vec4 gauche = texture(uLumiere, vec2(x, vCarte.y));
+  vec4 droite = texture(uLumiere, vec2(x + .5, vCarte.y));
+  vec3 lumiere = gauche.rgb; vec2 pale = droite.rg;` : '  vec3 lumiere = uAmbiance; vec2 pale = uPale;'}
+  c.rgb = mix(c.rgb, vec3(dot(c.rgb, LUMINANCE)), pale.r) * lumiere;
   c.rgb = mix(c.rgb, vec3(dot(c.rgb, LUMINANCE)), pale.g) + uVoile * c.a;`
-    : '  c.rgb *= uAmbiance;'
 }
-  sortie = vec4(c.rgb + uFond * (1. - c.a), 1.);
+  sortie = vec4(c.rgb + uFond * (1. - c.a)${mode === 'eclaire' ? ' + vec3(gauche.a, droite.ba)' : ''}, 1.);
 }`;
 
 // ---------------------------------------------------------------- Ombres
@@ -99,44 +123,78 @@ void main() { sortie = uCouleur * texture(uA, vUv).a; }`;
 
 // ---------------------------------------------------------------- Lumières
 
-/** Sommet : x, y (écran), distance au bord de la découpe (px), écart au centre x, y (m), rayon et force A, rayon et force B, couleur. */
-export const FLOTTANTS_LUMIERE = 12;
+/** Sommet : voir `ecrireLumiere`. */
+export const ATTRIBUTS_LUMIERE = [2, 2, 2, 4, 4, 4] as const;
+export const FLOTTANTS_LUMIERE = 18;
 
-const VS_LUMIERE = `${ENTETE}
-layout(location=0) in vec3 aPos;
-layout(location=1) in vec2 aCentre;
-layout(location=2) in vec4 aForces;
-layout(location=3) in vec3 aCouleur;
-out float vBord; out vec2 vCentre; flat out vec4 vForces; flat out vec3 vCouleur;
+/** Les quatre passages lisent les MÊMES sommets ; seules changent la portée et la force, calculées ici. */
+const PASSES = {
+  /** Carte de lumière. */
+  lumiere: 'a = vec2(rayon, min(2., force)); plein.x = min(1., force * aNature.x);',
+  /** Couleurs pâlies sous les lumières du dehors. */
+  paleurPlus: `if (dedans) return; a = vec2(rayon * 1.15, min(1., force * 1.6) * ${PALEUR_LUEUR});`,
+  /** Couleurs rendues par les flammes : dehors, seul le feu lui-même garde les siennes avant la teinte de la nuit. */
+  paleurMoins: `float f = min(2., force * 1.5);
+  a = dedans ? vec2(rayon, f) : vec2(rayon * .1, aNature.z >= 0. ? f : 0.);
+  b = vec2(rayon, f); plein = vec2(min(1., force * aNature.x * 1.2));`,
+  /** Halo, première moitié : un voile chaud dans l'air. Large et flou, il tient dans les canaux libres des petites cartes. */
+  voileRouge: 'if (rayon <= 0.) return; a = vec2(rayon * .6, force * .1);',
+  voileVertBleu: 'if (rayon <= 0.) return; a = vec2(rayon * .6, force * .1);',
+  /** Seconde moitié : un cœur brillant, petit et net, peint à pleine finesse. */
+  coeur: 'if (rayon <= 0.) return; a = vec2(min(rayon * .18, .55), force * .42);',
+} as const;
+export type Passe = keyof typeof PASSES;
+
+const VS_LUMIERE = (passe: Passe): string => `${ENTETE}
+layout(location=0) in vec2 aPos;    // sommet (m), ou coin du carré (-1..1)
+layout(location=1) in vec2 aSens;   // de combien pousser le bord, par mètre
+layout(location=2) in vec2 aBord;   // distance au bord (m), forme : 0 carré, 1 découpe
+layout(location=3) in vec4 aLampe;  // centre, rayon, intensité
+layout(location=4) in vec4 aNature; // part qui remplit, dedans, numéro de flamme (-1 : fixe), distance du centre au bord
+layout(location=5) in vec4 aTeinte; // couleur, part qui passe
+uniform vec4 uCamera;
+uniform float uNuit; uniform float uPx;
+uniform vec4 uFlammes[${FLAMMES_MAX / 4}];
+out float vBord; out vec2 vCentre; flat out vec4 vForces; flat out vec2 vPlein; flat out vec3 vCouleur;
 void main() {
-  gl_Position = vec4(aPos.xy, 0., 1.);
-  vBord = aPos.z; vCentre = aCentre; vForces = aForces; vCouleur = aCouleur;
+  gl_Position = vec4(2., 2., 2., 1.); // hors champ : sommet écarté
+  vBord = 0.; vCentre = vec2(0.); vForces = vec4(0.); vPlein = vec2(0.); vCouleur = aTeinte.rgb;
+  int n = int(aNature.z);
+  float v = n < 0 ? 1. : uFlammes[n / 4][n % 4];
+  float rayon = aLampe.z * (.5 + .5 * v);
+  float force = aLampe.w * uNuit * v * aTeinte.w;
+  bool dedans = aNature.y > .5;
+  vec2 a = vec2(0.); vec2 b = vec2(0.); vec2 plein = vec2(0.);
+  ${PASSES[passe]}
+  float portee = max(a.x, b.x);
+  bool decoupe = aBord.y > .5;
+  if (decoupe != (aNature.x > 0. || portee > aNature.w)) return;
+  if (max(max(a.y, b.y), plein.x) <= .004) return;
+  vec2 p = decoupe ? aPos + aSens * (.5 / uPx) : aLampe.xy + aPos * portee;
+  vBord = decoupe ? (aBord.x > 0. ? aBord.x * uPx : -.5) : 99.;
+  vCentre = p - aLampe.xy; vForces = vec4(a, b); vPlein = plein;
+  gl_Position = vec4(p * uCamera.xy + uCamera.zw, 0., 1.);
 }`;
 
-/** Même décroissance que la « lampe » du pipeline ; une force au-dessus de 1 pose la lampe plusieurs fois. Rayon nul : teinte égale partout. */
-const FS_LUMIERE = (mode: 'lumiere' | 'paleurPlus' | 'paleurMoins' | 'halo'): string => `${ENTETE}
-in float vBord; in vec2 vCentre; flat in vec4 vForces; flat in vec3 vCouleur;
+/** Même décroissance que la « lampe » du pipeline ; une force au-dessus de 1 la pose deux fois. */
+const FS_LUMIERE = (passe: Passe): string => `${ENTETE}
+in float vBord; in vec2 vCentre; flat in vec4 vForces; flat in vec2 vPlein; flat in vec3 vCouleur;
 out vec4 sortie;
-float profil(float rayon) {
-  if (rayon <= 0.) return 1.;
-  float t = dot(vCentre, vCentre) / (rayon * rayon);
-  if (t >= 1.) return 0.;
-  return (1. - t) * (1. - t) / (1. + 5. * t);
-}
-float poser(float rayon, float force) {
-  float p = profil(rayon);
-  float reste = (1. - p * clamp(force, 0., 1.)) * (1. - p * clamp(force - 1., 0., 1.));
-  return (1. - reste) * clamp(vBord + .5, 0., 1.);
+float reste(vec2 lampe, float plein) {
+  float t = lampe.x > 0. ? dot(vCentre, vCentre) / (lampe.x * lampe.x) : 1.;
+  float p = t < 1. ? (1. - t) * (1. - t) / (1. + 5. * t) : 0.;
+  return (1. - p * min(1., lampe.y)) * (1. - p * clamp(lampe.y - 1., 0., 1.)) * (1. - plein);
 }
 void main() {
+  float bord = clamp(vBord + .5, 0., 1.);
 ${
-  mode === 'lumiere'
-    ? '  float a = poser(vForces.x, vForces.y); sortie = vec4(vCouleur * a, a);'
-    : mode === 'paleurPlus'
-      ? '  float a = poser(vForces.x, vForces.y); sortie = vec4(a, 0., 0., 0.);'
-      : mode === 'paleurMoins'
-        ? '  sortie = vec4(1. - poser(vForces.x, vForces.y), 1. - poser(vForces.z, vForces.w), 1., 1.);'
-        : '  sortie = vec4(vCouleur * (poser(vForces.x, vForces.y) + poser(vForces.z, vForces.w)), 0.);'
+  passe === 'lumiere'
+    ? '  float a = (1. - reste(vForces.xy, vPlein.x)) * bord; sortie = vec4(vCouleur * a, a);'
+    : passe === 'paleurPlus'
+      ? '  sortie = vec4((1. - reste(vForces.xy, 0.)) * bord, 0., 0., 0.);'
+      : passe === 'paleurMoins'
+        ? '  sortie = vec4(1. - (1. - reste(vForces.xy, vPlein.x)) * bord, 1. - (1. - reste(vForces.zw, vPlein.y)) * bord, 1., 1.);'
+        : `  vec3 c = vCouleur * ((1. - reste(vForces.xy, 0.)) * bord); sortie = ${passe === 'voileRouge' ? 'vec4(0., 0., 0., c.r)' : passe === 'voileVertBleu' ? 'vec4(0., 0., c.gb)' : 'vec4(c, 0.)'};`
 }
 }`;
 
@@ -287,28 +345,30 @@ export class Flux {
 /** Tout ce qui vit dans la carte graphique et doit être recréé si elle l'oublie. */
 export class Atelier3D {
   readonly image: Programme;
-  readonly ecran: { jour: Programme; nuit: Programme };
+  readonly ecran: { jour: Programme; sombre: Programme; eclaire: Programme };
   readonly ombre: Programme;
   readonly tampon: Programme;
-  readonly lumiere: Record<'lumiere' | 'paleurPlus' | 'paleurMoins' | 'halo', Programme>;
+  readonly lumiere: Record<Passe, Programme>;
   readonly guide: Programme;
   readonly grille: Programme;
-  readonly surfaces: { ombres: Surface; lumiere: Surface; paleur: Surface };
+  readonly surfaces: { ombres: Surface; lumiere: Surface };
 
   constructor(readonly gl: GL) {
     this.image = compiler(gl, VS_IMAGE, FS_IMAGE);
-    this.ecran = { jour: compiler(gl, VS_IMAGE, FS_ECRAN('jour')), nuit: compiler(gl, VS_IMAGE, FS_ECRAN('nuit')) };
+    this.ecran = { jour: compiler(gl, VS_ECRAN, FS_ECRAN('jour')), sombre: compiler(gl, VS_ECRAN, FS_ECRAN('sombre')), eclaire: compiler(gl, VS_ECRAN, FS_ECRAN('eclaire')) };
     this.ombre = compiler(gl, VS_OMBRE, FS_OMBRE);
     this.tampon = compiler(gl, VS_IMAGE, FS_TAMPON);
     this.lumiere = {
-      lumiere: compiler(gl, VS_LUMIERE, FS_LUMIERE('lumiere')),
-      paleurPlus: compiler(gl, VS_LUMIERE, FS_LUMIERE('paleurPlus')),
-      paleurMoins: compiler(gl, VS_LUMIERE, FS_LUMIERE('paleurMoins')),
-      halo: compiler(gl, VS_LUMIERE, FS_LUMIERE('halo')),
+      lumiere: compiler(gl, VS_LUMIERE('lumiere'), FS_LUMIERE('lumiere')),
+      paleurPlus: compiler(gl, VS_LUMIERE('paleurPlus'), FS_LUMIERE('paleurPlus')),
+      paleurMoins: compiler(gl, VS_LUMIERE('paleurMoins'), FS_LUMIERE('paleurMoins')),
+      voileRouge: compiler(gl, VS_LUMIERE('voileRouge'), FS_LUMIERE('voileRouge')),
+      voileVertBleu: compiler(gl, VS_LUMIERE('voileVertBleu'), FS_LUMIERE('voileVertBleu')),
+      coeur: compiler(gl, VS_LUMIERE('coeur'), FS_LUMIERE('coeur')),
     };
     this.guide = compiler(gl, VS_GUIDE, FS_GUIDE);
     this.grille = compiler(gl, VS_GRILLE, FS_GRILLE);
-    this.surfaces = { ombres: this.surface(true), lumiere: this.surface(false), paleur: this.surface(false) };
+    this.surfaces = { ombres: this.surface(true), lumiere: this.surface(false) };
   }
 
   private numero = 0;
@@ -384,7 +444,7 @@ export class Atelier3D {
   }
 
   get octetsSurfaces(): number {
-    const { ombres, lumiere, paleur } = this.surfaces;
-    return ombres.l * ombres.h * 36 + (lumiere.l * lumiere.h + paleur.l * paleur.h) * 4;
+    const { ombres, lumiere } = this.surfaces;
+    return ombres.l * ombres.h * 36 + lumiere.l * lumiere.h * 4;
   }
 }

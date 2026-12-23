@@ -123,3 +123,34 @@ export const MARQUES_ESSAI: Marque[] = [
   { style: 'erreur', points: v([8.4, 9.6], [11.4, 9.9], [11.2, 12.1], [8.2, 11.8]), ferme: true },
   { style: 'poignee', points: v([10.4, 1], [13.4, 0.8]), texte: '4,5 m' },
 ];
+
+/** Beaucoup de lumières : trente lampadaires, une guirlande de vingt mètres et un foyer ou une lanterne dans chaque pièce. */
+export const ETAT_FETE: EtatJeu = {
+  ...ETAT_ESSAI,
+  meubles: [...MEUBLES, ...poser('chaumiere', [['lanterne', 6, 1.4, 0, { id: 'fete-1', graine: 31 }]]), ...poser('artisan', [['lanterne', 6.2, 3.2, 0, { id: 'fete-2', graine: 32 }]])],
+  exterieurs: [...ETAT_ESSAI.exterieurs, ...Array.from({ length: 28 }, (_, i) => ext('lampadaire', i < 14 ? 0.7 + i * 1.42 : 0.7 + (i - 14) * 1.42, i < 14 ? 0.5 : 12.6 + 0.5 * Math.sin(i), i % 2, 200 + i, i))],
+  traces: [...ETAT_ESSAI.traces, { id: 'guirlande', type: 'guirlande_lanternes', modele: 1, graine: 77, ferme: false, trace: courbe(v([0.4, 12.3], [7, 11.2], [13.5, 12.6], [19.6, 11.6])) }],
+};
+
+/** Maisons riches : or, cuivre et vernis, pour juger l'éclat des métaux la nuit. */
+export const ETAT_RICHE: EtatJeu = {
+  ...ETAT_ESSAI,
+  maisons: [
+    { ...CHAUMIERE, toit: 'cuivre', pieces: CHAUMIERE.pieces.map((p) => ({ ...p, sol: 'carreaux', mur: 'pierre_taille' })), ouvertures: CHAUMIERE.ouvertures.map((o) => ({ ...o, style: o.type === 'porte' ? 'porte_double' : 'fenetre_saillie', largeur: o.id === 'f1' ? 1.4 : o.largeur })) },
+    { ...ARTISAN, toit: 'toit_dore', pieces: ARTISAN.pieces.map((p) => ({ ...p, sol: p.id === 'atelier' ? 'carreaux' : 'marbre', mur: 'marbre' })), ouvertures: ARTISAN.ouvertures.map((o) => ({ ...o, style: o.type === 'porte' ? 'porte_ferree' : o.id === 'f1' ? 'fenetre_saillie' : 'vitrail' })) },
+  ],
+};
+
+const ECRITS = ['Le moulin', "Auberge de l'Âtre", 'Ferme des Tilleuls', 'Pain frais', 'Défense de nourrir les oies du seigneur après la tombée de la nuit', 'Puits', 'Marché du jeudi', 'Chez Aubin'];
+const PANCARTES = ['pancarte_piquet', 'pancarte_poteaux', 'ecriteau_suspendu', 'ardoise_chevalet', 'pierre_gravee', 'plaque_bronze', 'panneau'];
+
+/** Quarante pancartes écrites, plusieurs assez serrées pour que leurs étiquettes se gênent, et une banderole. */
+export const ETAT_PANCARTES: EtatJeu = {
+  ...ETAT_ESSAI,
+  exterieurs: [
+    ...ETAT_ESSAI.exterieurs,
+    ...Array.from({ length: 40 }, (_, i): ExterieurPose => ({ ...ext(PANCARTES[i % PANCARTES.length]!, 8.3 + (i % 8) * 1.5 + 0.35 * Math.sin(i * 2), 11.6 + Math.floor(i / 8) * 1.6 + 0.3 * Math.cos(i), i % 3, 500 + i, i % 5 === 0 ? 0.25 : 0), texte: ECRITS[i % ECRITS.length] })),
+    { ...ext('pancarte_poteaux', 10.5, 5, 0, 600), texte: 'Sous le toit' },
+  ],
+  traces: [...ETAT_ESSAI.traces, { id: 'banderole', type: 'banderole', modele: 1, graine: 5, ferme: false, trace: v([2, 11.6], [7.4, 11]), texte: 'Fête de la moisson' }],
+};

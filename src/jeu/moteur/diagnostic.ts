@@ -3,6 +3,8 @@
 export interface Diagnostic {
   /** Images par seconde, sur les deux dernières secondes environ. */
   ips: number;
+  /** Images réellement dessinées par seconde : au repos, bien moins que `ips`. */
+  dessinees: number;
   /** Temps de calcul du moteur par image, en ms : moyenne et pire cas récents (hors carte graphique). */
   msMoyen: number;
   msPire: number;
@@ -35,6 +37,7 @@ export class Chronometre {
   private readonly ecarts: number[] = [];
   private readonly couts: number[] = [];
   private avant = 0;
+  private readonly dessins: number[] = [];
 
   /** Début d'une image. Une longue pause (onglet caché) ne compte pas. Renvoie l'écart avec la précédente, ou 0. */
   debut(t: number): number {
@@ -45,13 +48,18 @@ export class Chronometre {
     if (this.ecarts.length > N) this.ecarts.shift();
     return e;
   }
-  fin(cout: number): void {
+  /** Fin d'une image dessinée, commencée à l'heure `t`. */
+  fin(cout: number, t = 0): void {
+    this.dessins.push(t);
+    if (this.dessins.length > N) this.dessins.shift();
     this.couts.push(cout);
     if (this.couts.length > N) this.couts.shift();
   }
-  lire(): Pick<Diagnostic, 'ips' | 'msMoyen' | 'msPire' | 'ecartPire'> {
+  lire(maintenant = 0): Pick<Diagnostic, 'ips' | 'dessinees' | 'msMoyen' | 'msPire' | 'ecartPire'> {
     const somme = (l: number[]): number => l.reduce((a, b) => a + b, 0);
+    const recents = this.dessins.filter((t) => maintenant - t < 2000);
     return {
+      dessinees: recents.length / 2,
       ips: this.ecarts.length ? (1000 * this.ecarts.length) / somme(this.ecarts) : 0,
       msMoyen: this.couts.length ? somme(this.couts) / this.couts.length : 0,
       msPire: Math.max(0, ...this.couts),

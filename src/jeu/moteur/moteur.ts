@@ -1,21 +1,25 @@
 import type { PlanMaison } from '../../modele/plan';
 import type { Couche, Env, Lumiere, Vec } from '../../rendu/contrat';
+import { texteLibreDe } from '../../donnees/mobilier';
+import { ancreTexteTrace } from '../../rendu/mobilier';
 import { envPourHeure } from '../../rendu/env';
 import { type Boite, boite, tourner } from '../../rendu/formes';
+import { REFLET_METAL } from '../../rendu/metaux';
 import { PALETTE, lireCouleur, melanger } from '../../rendu/palette';
 import { PALEUR_APRES, PALEUR_AVANT, VOILE_NUIT, vacillement } from '../../rendu/pipeline';
-import type { Affichage, Camera, EtatJeu, Moteur } from '../contrat';
+import type { Affichage, Camera, EtatJeu, Marque, Moteur } from '../contrat';
 import { type Fiche, type Livraison, type OmbreFaite, type Partie, type Variante, cleImage } from './atelier';
 import { BLOC, type Bloc, Cadence, Jeu, Reserve, type Soleil, UTILE, retardSoleil, unir } from './blocs';
 import { CacheBorne } from './cache';
 import { TUILE, choisirPalier, ecranVersMonde, grilleDe, mondeVersEcran, seTouchent, zoneVisible } from './camera';
 import { Chantier, PRIORITE } from './chantier';
 import { Chronometre, type Diagnostic, Finesse } from './diagnostic';
-import { Atelier3D, FLOTTANTS_GUIDE, FLOTTANTS_IMAGE, FLOTTANTS_LUMIERE, Flux, type Image, type Programme } from './gl';
+import { ATTRIBUTS_LUMIERE, Atelier3D, FLOTTANTS_GUIDE, FLOTTANTS_IMAGE, FLOTTANTS_LUMIERE, Flux, type Image, type Passe, type Programme } from './gl';
+import { type Etiquette, type ModeEtiquettes, POLICE, mesurerEtiquette, peindreEtiquette, rangerEtiquettes } from './etiquettes';
 import { ligne, marquer, peindreTexte, placeTexte } from './guides';
-import { type LumierePosee, type Repere, ecrireHalos, ecrireLumieres, versRvb } from './lumieres-gl';
-import { type Repartition, enveloppe, repartir, versMonde } from './placement';
-import { type Pose, type Sujet, poseExterieur, poseMaison, poseMeuble, poseSol, poseTrace, posesCheminee, zoneModifiee } from './sujets';
+import { FLAMMES_MAX, type LumierePosee, ecrireLumiere, porteeDe, versRvb } from './lumieres-gl';
+import { type Repartition, contient, enveloppe, repartir, versMonde } from './placement';
+import { CRANS_HEURE, type Pose, type Sujet, poseExterieur, poseMaison, poseMeuble, poseSol, poseTrace, posesCheminee, zoneModifiee } from './sujets';
 
 export interface OptionsMoteur {
   /** Plafond de mémoire des images en cache, en Mo. Par défaut 96, ou 64 sur un appareil modeste. */
@@ -56,6 +60,8 @@ interface Suivi {
   neuve: boolean;
   paliers: number[];
   vu: number;
+  /** Dernier brouillon parti : son heure et sa clé. */
+  commande: number;
 }
 
 interface FicheGl {
@@ -97,6 +103,8 @@ interface Collage {
   opacite: number;
   premier: number;
   nombre: number;
+  /** Reflet de métal : s'ajoute à ce qui est dessous. */
+  reflet: boolean;
   /** Chose qui bouge toute seule : ses dessins successifs. */
   film?: { images: Image[]; pas: number; cadence: number; etape: number };
 }
@@ -116,14 +124,29 @@ interface OmbrePosee {
 interface Scene {
   collages: Collage[];
   ombres: OmbrePosee[];
-  lumieres: { l: Lumiere; part: number }[];
+  lumieres: LumierePosee[];
+  /** Ce que chaque lumière peut toucher, et les flammes, dans l'ordre de leur numéro. */
+  portees: Boite[];
+  flammes: Lumiere[];
+  /** Résumé des lumières : s'il n'a pas changé, celles de la scène précédente restent en place. */
+  cleLumieres: string;
   nbActeurs: number;
   zone: Boite;
   palier: number;
   nuit: number;
   soleil: Soleil;
   solPret: boolean;
+  heure: number;
+  /** Une horloge est posée : la scène suit l'heure de plus près. */
+  horloges: boolean;
+  /** Une cheminée est visible : son ombre sur le toit suit le soleil. */
+  cheminees: boolean;
+  /** 1, ou `GAIN_REFLET` s'il y a des métaux qui brillent. */
+  gain: number;
 }
+
+/** Un métal peut dépasser le blanc avant d'être assombri par la nuit : les blocs lui gardent cette marge. */
+const GAIN_REFLET = 1 + REFLET_METAL;
 
 const COUCHES: readonly Couche[] = ['sol', 'plancher', 'tapis', 'meuble', 'mur', 'exterieurBas', 'exterieurHaut', 'toit'];
 const FORCE: Record<Couche, 0 | 1 | 2> = { sol: 2, plancher: 2, tapis: 2, meuble: 1, mur: 0, exterieurBas: 0, exterieurHaut: 0, toit: 0 };
@@ -131,6 +154,8 @@ const FORCE: Record<Couche, 0 | 1 | 2> = { sol: 2, plancher: 2, tapis: 2, meuble
 const PX_ENSEMBLE = 20;
 /** Les cartes de lumière sont petites : une lueur est floue par nature. */
 const REDUCTION_LUMIERE = 4;
+/** Carreaux par côté de bloc, pour séparer ce qu'une lampe touche du reste. */
+const CARREAUX = 4;
 /** Crans de l'heure auxquels vitres et lanternes changent de mélange jour / nuit. */
 const CRANS_NUIT = 32;
 /** Au-delà du terrain, les couronnes d'arbres et la marge d'herbe dépassent encore un peu, en mètres. */
@@ -140,11 +165,28 @@ const FOND_JOUR = '#2b2420';
 const FOND_NUIT = '#15141f';
 /** Pendant un geste sur une maison, images plus légères : elles arrivent plus vite derrière le doigt. */
 const PALIER_GESTE = 45;
+/** Au repos, écart minimal entre deux images, en ms. */
+const CADENCE_REPOS = { nuit: 64, jour: 80 } as const;
+/** Au repos, une ombre peut retarder d'un pixel avant qu'on repeigne. */
+const RETARD_REPOS = 1;
 const CALME = 170;
+/** Blocs par image à partir desquels la carte graphique est jugée à l'aise. */
+const CADENCE_AISEE = 8;
+const ESPACE_BROUILLONS = 85;
+/** Blocs gardés à l'échelle du moment (256 Ko chacun). */
+const BLOCS_GARDES = 110;
 /** Octets envoyés à la carte graphique par image : au-delà, on attend l'image suivante. */
 const BUDGET_ENVOI = 1_300_000;
 
 const adoucir = (t: number): number => t * t * (3 - 2 * t);
+/** Même terrain, à l'horloge près : le temps qui passe donne un nouvel état à chaque image sans rien changer d'autre. */
+const memeEtat = (a: EtatJeu | null, b: EtatJeu): boolean => a === b || (!!a && a.maisons === b.maisons && a.meubles === b.meubles && a.exterieurs === b.exterieurs && a.traces === b.traces && a.terrain === b.terrain);
+/** L'interface refait souvent ses marques à chaque image : on compare ce qu'elles disent. */
+const memesMarques = (a: readonly Marque[], b: readonly Marque[]): boolean =>
+  a === b || (a.length === b.length && a.every((m, i) => {
+    const n = b[i]!;
+    return m === n || (m.style === n.style && m.texte === n.texte && m.ferme === n.ferme && m.points.length === n.points.length && m.points.every((p, k) => p.x === n.points[k]!.x && p.y === n.points[k]!.y));
+  }));
 const memesListes = <T>(a: readonly T[], b: readonly T[]): boolean => a === b || (a.length === b.length && a.every((v, i) => v === b[i]));
 
 export class MoteurGl implements MoteurJeu {
@@ -153,10 +195,8 @@ export class MoteurGl implements MoteurJeu {
   private fluxTampons: Flux;
   private fluxBlocs: Flux;
   private fluxTextes: Flux;
-  private fluxCarte: Flux;
-  private fluxPlus: Flux;
-  private fluxMoins: Flux;
-  private fluxHalos: Flux;
+  private fluxLumieres: Flux;
+  private readonly flammes = new Float32Array(FLAMMES_MAX);
   private fluxGuides: Flux;
   private fluxGrille: Flux;
 
@@ -188,6 +228,11 @@ export class MoteurGl implements MoteurJeu {
   private detruit = false;
 
   private scene: Scene | null = null;
+  /** Étiquettes des pancartes, gardées d'une image à l'autre : c'est ce qui les rend stables. */
+  private etiquettes: Etiquette[] = [];
+  private etiquettesBougent = false;
+  private sourcesEtiquettes: { exterieurs: unknown; traces: unknown; toits: string } | null = null;
+  private regle: CanvasRenderingContext2D | null = null;
   private reserve: Reserve;
   /** Blocs à l'échelle de l'écran, ceux de l'échelle précédente en attendant, et la carte d'ensemble en secours. */
   private jeu: Jeu | null = null;
@@ -200,13 +245,30 @@ export class MoteurGl implements MoteurJeu {
   private aFinir = false;
 
   private repartition: { maisons: unknown; meubles: unknown; r: Repartition } | null = null;
+  /** État de la dernière scène montée. */
   private vuAvant: EtatJeu | null = null;
+  /** La scène ne correspond plus à ce qu'on demande : à remonter dès que possible. */
+  private aRefaire = true;
+  /** Un toit s'ouvre ou se ferme. */
+  private fondu = false;
+  private reporte = false;
+  /** Grande retouche peinte en coulisse sur plusieurs images, puis montrée d'un coup. */
+  private lot: { jeu: Jeu; reste: Bloc[]; faits: { bloc: Bloc; neuf: Bloc }[]; images: number } | null = null;
+  /** Scène dont les lumières sont affichées : elles changent en même temps que les blocs. */
+  private eclairee: Scene | null = null;
+  /** Dernière carte de lumière peinte. Attachée au monde, elle sert plusieurs images de suite si l'appareil peine. */
+  private carte: { zone: Boite; px: number; image: number; nuit: number; cle: string } | null = null;
   private toitsAvant: readonly string[] = [];
-  private avant: { etat: EtatJeu; heure: number; cx: number; cy: number; e: number; affichage: Affichage } | null = null;
+  private avant: { etat: EtatJeu; cx: number; cy: number; e: number; affichage: Affichage } | null = null;
   private anime = false;
   private remuant = false;
   private manque = false;
-  private sauter = false;
+  /** Le joueur ne touche à rien : on ne redessine que ce que l'heure ou les flammes changent vraiment. */
+  private repos = false;
+  private dessineA = -Infinity;
+  private activite = 0;
+  private envDessine: Env | null = null;
+  private ombresEnRetard = false;
   private retard = 0;
   private appels = 0;
   /** Part de nuit de la scène en place, arrondie au cran. */
@@ -222,9 +284,12 @@ export class MoteurGl implements MoteurJeu {
     private readonly options: OptionsMoteur,
   ) {
     const memoireAppareil = (navigator as { deviceMemory?: number }).deviceMemory ?? 8;
-    const supprimer = (i: Image): void => gl.deleteTexture(i.tex);
+    const supprimer = (i: Image): void => {
+      i.morte = true;
+      gl.deleteTexture(i.tex);
+    };
     this.images = new CacheBorne((options.memoireMo ?? (memoireAppareil <= 4 ? 64 : 96)) * 1e6, supprimer);
-    this.textes = new CacheBorne(2e6, supprimer);
+    this.textes = new CacheBorne(16e6, supprimer);
     this.fiches = new CacheBorne(500, (f) => {
       for (const o of f.ombres) {
         gl.deleteVertexArray(o.vao);
@@ -235,17 +300,16 @@ export class MoteurGl implements MoteurJeu {
     });
     this.outils = new Atelier3D(gl);
     this.reserve = new Reserve(this.outils);
-    ({ fluxImages: this.fluxImages, fluxTampons: this.fluxTampons, fluxBlocs: this.fluxBlocs, fluxTextes: this.fluxTextes, fluxCarte: this.fluxCarte, fluxPlus: this.fluxPlus, fluxMoins: this.fluxMoins, fluxHalos: this.fluxHalos, fluxGuides: this.fluxGuides, fluxGrille: this.fluxGrille } = this.creerFlux());
+    ({ fluxImages: this.fluxImages, fluxTampons: this.fluxTampons, fluxBlocs: this.fluxBlocs, fluxTextes: this.fluxTextes, fluxLumieres: this.fluxLumieres, fluxGuides: this.fluxGuides, fluxGrille: this.fluxGrille } = this.creerFlux());
     this.chantier = new Chantier(undefined, options.sansOuvrier);
     canvas.addEventListener('webglcontextlost', this.surPerte);
     canvas.addEventListener('webglcontextrestored', this.surRetour);
   }
 
-  private creerFlux(): Record<'fluxImages' | 'fluxTampons' | 'fluxBlocs' | 'fluxTextes' | 'fluxCarte' | 'fluxPlus' | 'fluxMoins' | 'fluxHalos' | 'fluxGuides' | 'fluxGrille', Flux> {
+  private creerFlux(): Record<'fluxImages' | 'fluxTampons' | 'fluxBlocs' | 'fluxTextes' | 'fluxLumieres' | 'fluxGuides' | 'fluxGrille', Flux> {
     const { gl } = this;
     const images = (): Flux => new Flux(gl, FLOTTANTS_IMAGE, [4]);
-    const lumieres = (): Flux => new Flux(gl, FLOTTANTS_LUMIERE, [3, 2, 4, 3]);
-    return { fluxImages: images(), fluxTampons: images(), fluxBlocs: images(), fluxTextes: images(), fluxCarte: lumieres(), fluxPlus: lumieres(), fluxMoins: lumieres(), fluxHalos: lumieres(), fluxGuides: new Flux(gl, FLOTTANTS_GUIDE, [4, 3, 4]), fluxGrille: new Flux(gl, 4, [4]) };
+    return { fluxImages: images(), fluxTampons: images(), fluxBlocs: images(), fluxTextes: images(), fluxLumieres: new Flux(gl, FLOTTANTS_LUMIERE, ATTRIBUTS_LUMIERE), fluxGuides: new Flux(gl, FLOTTANTS_GUIDE, [4, 3, 4]), fluxGrille: new Flux(gl, 4, [4]) };
   }
 
   private readonly surPerte = (e: Event): void => {
@@ -262,6 +326,9 @@ export class MoteurGl implements MoteurJeu {
     this.unis.clear();
     this.suivis.clear();
     this.demandees.clear();
+    this.lot = null;
+    this.eclairee = this.carte = null;
+    this.aRefaire = true;
     this.outils = new Atelier3D(this.gl);
     this.reserve = new Reserve(this.outils);
     this.jeu = this.ancien = this.scene = null;
@@ -300,12 +367,12 @@ export class MoteurGl implements MoteurJeu {
   }
 
   pret(): boolean {
-    return !this.manque && !this.remuant && !this.aFinir && this.chantier.enAttente === 0 && this.chantier.arrivees.length === 0 && this.image > 0;
+    return !this.manque && !this.remuant && !this.aFinir && !this.etiquettesBougent && this.chantier.enAttente === 0 && this.chantier.arrivees.length === 0 && this.image > 0;
   }
 
   diagnostic(): Diagnostic {
     return {
-      ...this.chrono.lire(),
+      ...this.chrono.lire(performance.now()),
       images: this.images.taille,
       memoireMo: (this.images.poids + this.textes.poids + this.outils.octetsSurfaces + this.reserve.octets + this.canvas.width * this.canvas.height * 8) / 1e6,
       enAttente: this.chantier.enAttente,
@@ -341,7 +408,8 @@ export class MoteurGl implements MoteurJeu {
     if (this.options.finesseAuto !== false && this.finesse.noter(ecart, t)) this.ajusterCanevas();
     const vu = affichage.apercu ?? etat;
     const { heure } = etat.horloge;
-    if (!this.aRedessiner(vu, heure, camera, affichage)) return;
+    if (!this.aRedessiner(vu, heure, camera, affichage, t)) return;
+    this.dessineA = t;
 
     this.image++;
     this.cadence.noter(ecart, this.peints);
@@ -349,17 +417,28 @@ export class MoteurGl implements MoteurJeu {
     this.instant = t;
     this.temps = tempsS;
     this.appels = this.peints = 0;
-    const arrivages = this.recevoir(t);
     const nouveauPalier = this.regler(camera, t);
     const env = envPourHeure(heure, { pxParM: this.palier, temps: tempsS });
     this.soleil = env.ombre;
+    this.envDessine = env;
     const cran = env.nuit <= 0.004 ? 0 : Math.max(1, Math.round(env.nuit * CRANS_NUIT)) / CRANS_NUIT;
 
     const s = this.scene;
     const derive = s ? Math.hypot(s.soleil.dx - env.ombre.dx, s.soleil.dy - env.ombre.dy) + Math.abs(s.soleil.force - env.ombre.force) : 0;
     const z = this.zone;
     const sorti = !s || z.x0 < s.zone.x0 || z.y0 < s.zone.y0 || z.x1 > s.zone.x1 || z.y1 > s.zone.y1;
-    if (sorti || arrivages || nouveauPalier || this.remuant || derive > 0.03 || cran !== s.nuit || this.vuAvant !== vu || !memesListes(this.toitsAvant, affichage.toitsOuverts)) {
+    // Pendant une grande retouche, la scène ne bouge plus : la suivante partira de l'état du moment.
+    if (this.lot && (sorti || this.lot.jeu !== this.jeu)) this.finirLot();
+    const arrivages = !this.lot && this.recevoir(t);
+    this.aRefaire ||= arrivages || nouveauPalier;
+    const memeCadre = !sorti && !this.aRefaire && !this.fondu && derive <= 0.04 && cran === s.nuit && memesListes(this.toitsAvant, affichage.toitsOuverts);
+    // Ranger de grosses images a déjà pris du temps : la scène attendra l'image suivante.
+    const souffler = arrivages && !sorti && !this.reporte && performance.now() - t > 3;
+    this.reporte = souffler;
+    if (this.lot || souffler || (memeCadre && this.remuant && this.suivreGeste(vu, t))) {
+      // Rien à remonter.
+    } else if (sorti || this.aRefaire || this.remuant || derive > (s.cheminees ? 0.04 : 0.08) || cran !== s.nuit || (s.horloges && Math.floor(env.heure * CRANS_HEURE) !== Math.floor(s.heure * CRANS_HEURE)) || !memeEtat(this.vuAvant, vu) || !memesListes(this.toitsAvant, affichage.toitsOuverts)) {
+      this.aRefaire = false;
       this.vuAvant = vu;
       this.toitsAvant = [...affichage.toitsOuverts];
       this.nuit = cran;
@@ -369,25 +448,42 @@ export class MoteurGl implements MoteurJeu {
     this.animer();
     this.peindreBlocs(t);
     this.afficherEcran(env);
-    this.peindreGuides(vu, affichage, env);
+    this.peindreGuides(vu, affichage, env, dt);
     if (this.image % 120 === 0) this.balayer();
     this.chantier.distribuer();
     this.chantier.travaillerIci(4);
-    this.chrono.fin(performance.now() - t);
+    this.chrono.fin(performance.now() - t, t);
   }
 
-  /** Rien n'a bougé : inutile de repeindre. Seules des flammes bougent : une image sur deux suffit. */
-  private aRedessiner(etat: EtatJeu, heure: number, c: Camera, a: Affichage): boolean {
+  /**
+   * Faut-il redessiner ? Rien n'a bougé : non. Seules l'heure ou des flammes avancent : à cadence réduite, et seulement
+   * si la différence se voit. C'est ce qui ménage la batterie quand le joueur regarde sans toucher.
+   */
+  private aRedessiner(etat: EtatJeu, heure: number, c: Camera, a: Affichage, t: number): boolean {
     const v = this.avant;
     const pareil =
-      !!v && v.etat === etat && v.heure === heure && v.cx === c.cx && v.cy === c.cy && v.e === c.echelle &&
-      v.affichage.grille === a.grille && v.affichage.pasGrille === a.pasGrille && memesListes(v.affichage.toitsOuverts, a.toitsOuverts) && memesListes(v.affichage.marques, a.marques);
-    this.avant = { etat, heure, cx: c.cx, cy: c.cy, e: c.echelle, affichage: { ...a } };
-    if (!pareil || this.remuant || this.aFinir || this.chantier.arrivees.length) return true;
-    if (performance.now() - this.zoomA < 400) return true;
-    if (!this.anime) return false;
-    this.sauter = !this.sauter;
-    return !this.sauter;
+      !!v && memeEtat(v.etat, etat) && v.cx === c.cx && v.cy === c.cy && v.e === c.echelle &&
+      v.affichage.grille === a.grille && modeEtiquettes(v.affichage) === modeEtiquettes(a) && v.affichage.pasGrille === a.pasGrille && memesListes(v.affichage.toitsOuverts, a.toitsOuverts) && memesMarques(v.affichage.marques, a.marques);
+    this.avant = { etat, cx: c.cx, cy: c.cy, e: c.echelle, affichage: { ...a } };
+    this.repos = pareil && !this.etiquettesBougent && !this.remuant && !this.aRefaire && !this.lot && !this.chantier.arrivees.length && t - this.zoomA >= 400;
+    if (!this.repos) this.activite = t;
+    // Le reste d'un geste se peint à plein débit ; ensuite, ce qui se salit ne vient que du temps qui passe.
+    if (this.aFinir && t - this.activite < 1200) this.repos = false;
+    if (!this.repos) return true;
+    const depuis = t - this.dessineA;
+    if (depuis < (this.anime && this.nuit > 0 ? CADENCE_REPOS.nuit : CADENCE_REPOS.jour)) return false;
+    return this.anime || this.aFinir || this.ombresEnRetard || this.heureSeVoit(heure);
+  }
+
+  /** L'heure a-t-elle assez avancé pour qu'un œil le remarque : couleur du ciel, ou ombres déplacées d'un pixel ? */
+  private heureSeVoit(heure: number): boolean {
+    const d = this.envDessine;
+    if (!d || !this.jeu) return true;
+    if (heure === d.heure) return false;
+    const e = envPourHeure(heure);
+    if (e.ambiance !== d.ambiance || Math.abs(e.nuit - d.nuit) > 0.004) return true;
+    if (this.scene?.horloges && Math.floor(heure * CRANS_HEURE) !== Math.floor(d.heure * CRANS_HEURE)) return true;
+    return retardSoleil(this.soleil, e.ombre, this.jeu.px) > RETARD_REPOS;
   }
 
   /** Suit la caméra ; vrai si la résolution des images doit changer. */
@@ -402,7 +498,8 @@ export class MoteurGl implements MoteurJeu {
     // Pendant qu'on pince, on étire les blocs en place, sauf si l'écart devient criant.
     const calme = t - this.zoomA > CALME;
     const px = this.jeu?.px ?? 0;
-    if (!this.jeu || px < reelle * 0.6 || px > reelle * 1.7 || (calme && Math.abs(px / reelle - 1) > 1e-6)) {
+    const peine = this.cadence.blocs < 3;
+    if (!this.jeu || px < reelle * (peine ? 0.5 : 0.6) || px > reelle * (peine ? 2.1 : 1.7) || (calme && Math.abs(px / reelle - 1) > 1e-6)) {
       if (this.jeu) {
         this.rendreJeu(this.ancien);
         this.ancien = this.jeu;
@@ -411,7 +508,8 @@ export class MoteurGl implements MoteurJeu {
       this.jeu = new Jeu(!calme && px > reelle * 1.5 ? reelle * 0.8 : reelle);
     }
     // Tant que les doigts bougent, inutile de commander des images qui seront dépassées à l'arrivée.
-    const palier = calme || !this.palier || this.palier < reelle * 0.5 ? choisirPalier(this.jeu.px, this.palier) : this.palier;
+    // Si l'écart devient trop fort en plein geste, on se contente d'un palier moyen : le fin viendra au calme.
+    const palier = calme || !this.palier ? choisirPalier(this.jeu.px, this.palier) : this.palier < reelle * 0.45 ? choisirPalier(reelle * 0.62) : this.palier;
     if (palier === this.palier) return false;
     this.palier = palier;
     return true;
@@ -501,11 +599,11 @@ export class MoteurGl implements MoteurJeu {
   /** Suit une chose de l'état : rend de quoi la dessiner, et commande ce qui manque. */
   private suivre(pose: Pose, priorite: number, t: number, roles?: Couche[]): { s: Suivi; f: FicheGl | undefined } {
     let s = this.suivis.get(pose.id);
-    if (!s) this.suivis.set(pose.id, (s = { voulue: '', change: -Infinity, courante: '', sansAngle: '', angle: 0, serie: 0, brouillon: false, sujet: null, retouche: null, neuve: false, paliers: [], vu: 0 }));
+    if (!s) this.suivis.set(pose.id, (s = { voulue: '', change: -Infinity, courante: '', sansAngle: '', angle: 0, serie: 0, brouillon: false, sujet: null, retouche: null, neuve: false, paliers: [], vu: 0, commande: -Infinity }));
     s.vu = this.image;
     let geste = t - s.change < CALME;
     if (s.voulue !== pose.cle) {
-      geste = s.voulue !== '' && (geste || s.courante !== '');
+      geste = !pose.suitHeure && s.voulue !== '' && (geste || s.courante !== '');
       s.voulue = pose.cle;
       s.change = geste ? t : -Infinity;
     }
@@ -519,14 +617,18 @@ export class MoteurGl implements MoteurJeu {
       if (prete && this.basesPretes(prete)) this.adopter(s, pose.cle, angle, pose.cleSansAngle, ++this.serie, false, sujet);
       // On ne fait que la tourner : l'image en place tourne avec elle, la vraie viendra au calme.
       else if (!(geste && s.courante && s.sansAngle === pose.cleSansAngle)) {
-        this.manque = true;
+        if (!this.chantier.aRate(pose.cle)) this.manque = true;
         const enVol = geste ? [...this.demandees.values()].filter((d) => d.id === pose.id).length : 0;
-        // Appareil à la peine : un seul brouillon à la fois, il arrive plus vite et fait moins repeindre.
-        if (enVol < (this.cadence.blocs < 3 ? 1 : 2)) {
+        // Appareil à la peine : un seul brouillon à la fois, et espacés. La maison suit le doigt par petits pas,
+        // mais la carte et les marques, elles, restent fluides.
+        const aise = this.cadence.blocs >= CADENCE_AISEE;
+        if (enVol < (aise ? 2 : 1) && (!geste || aise || t - s.commande >= ESPACE_BROUILLONS)) {
+
           const brouillon = geste && s.courante !== '';
           const palier = brouillon && sujet.genre === 'maison' ? Math.min(PALIER_GESTE, this.palier) : this.palier;
           const variantes = this.variantes;
           this.chantier.vouloir(pose.cle, geste ? PRIORITE.geste : priorite, () => {
+            s.commande = performance.now();
             this.demandees.set(pose.cle, { id: pose.id, serie: ++this.serie, angle, sansAngle: pose.cleSansAngle, brouillon, debut: performance.now(), sujet });
             const deja = sujet.genre === 'maison' && s.courante ? this.clesPresentes(s.courante) : [];
             return { type: 'fiche', cle: pose.cle, sujet, palier, variantes, deja, roles };
@@ -549,6 +651,15 @@ export class MoteurGl implements MoteurJeu {
 
   /** Oublie ce qui a quitté l'état depuis longtemps. */
   private balayer(): void {
+    // Blocs loin de l'écran depuis deux secondes : on n'en garde qu'une réserve pour revenir en arrière.
+    if (this.jeu && !this.lot && this.jeu.blocs.size > BLOCS_GARDES) {
+      const vieux = [...this.jeu.blocs].filter(([, b]) => this.image - b.vu > 120).sort((a, b) => a[1].vu - b[1].vu);
+      for (const [cle, b] of vieux.slice(0, this.jeu.blocs.size - BLOCS_GARDES)) {
+        this.jeu.blocs.delete(cle);
+        this.reserve.rendre(b.s);
+      }
+    }
+    this.reserve.alleger();
     for (const [id, s] of this.suivis) if (this.image - s.vu > 240) this.suivis.delete(id);
     for (const [cle, d] of this.demandees) if (this.instant - d.debut > 20000) this.demandees.delete(cle);
   }
@@ -557,7 +668,7 @@ export class MoteurGl implements MoteurJeu {
     const cle = cleImage(p, v, phase, palier, c, l);
     const i = this.images.lire(cle, this.image);
     if (i) return i;
-    if (priorite < PRIORITE.phases) this.manque = true;
+    if (priorite < PRIORITE.phases && !this.chantier.aRate(`${cleSujet}§${cle}`)) this.manque = true;
     // L'image demandée est celle de la fiche AFFICHÉE ; si l'état a changé entre-temps, la nouvelle fiche arrive déjà.
     if (cleSujet === pose.cle) this.chantier.vouloir(`${cleSujet}§${cle}`, priorite, () => ({ type: 'image', cle: `${cleSujet}§${cle}`, sujet: pose.sujet, partie: p, variante: v, phase, palier, colonne: c, ligne: l }));
     return undefined;
@@ -598,7 +709,7 @@ export class MoteurGl implements MoteurJeu {
     if (!o) this.toits.set(id, (o = { t: ouvert ? 0 : 1, attente: 0 }));
     const but = ouvert ? 0 : 1;
     if (o.t !== but) {
-      this.remuant = true;
+      this.remuant = this.fondu = true;
       if (ouvert && o.t === 1 && !pret) {
         o.attente ||= t;
         if (t - o.attente < 700) return 1;
@@ -612,21 +723,66 @@ export class MoteurGl implements MoteurJeu {
   /** Refait la scène, puis salit les blocs aux seuls endroits où quelque chose a changé. */
   private monter(etat: EtatJeu, affichage: Affichage, env: Env, dt: number, t: number): void {
     this.chantier.nouvelleListe();
-    this.manque = this.remuant = false;
-    const m = 1 + 0.12 * (this.zone.x1 - this.zone.x0);
+    this.manque = this.remuant = this.fondu = false;
+    const m = 1 + 0.25 * (this.zone.x1 - this.zone.x0);
     const z = this.zone;
     const { largeur, hauteur } = etat.terrain;
     this.limite = { x0: -DEBORD, y0: -DEBORD, x1: largeur + DEBORD, y1: hauteur + DEBORD };
     const avant = this.scene;
-    const s: Scene = { collages: [], ombres: [], lumieres: [], nbActeurs: 0, zone: { x0: z.x0 - m, y0: z.y0 - m, x1: z.x1 + m, y1: z.y1 + m }, palier: this.palier, nuit: this.nuit, soleil: env.ombre, solPret: false };
+    const s: Scene = { collages: [], ombres: [], lumieres: [], portees: [], flammes: [], cleLumieres: '', nbActeurs: 0, zone: { x0: z.x0 - m, y0: z.y0 - m, x1: z.x1 + m, y1: z.y1 + m }, palier: this.palier, nuit: this.nuit, soleil: env.ombre, solPret: false, heure: env.heure, horloges: false, cheminees: false, gain: 1 };
     this.scene = s;
     const acteurs = this.rassembler(etat, affichage, s, dt, t);
     s.nbActeurs = acteurs.length;
     s.solPret = acteurs.some((a) => a.pose.id === 'sol');
     this.composer(acteurs, env, s);
+    this.releverEtiquettes(etat);
+    for (const q of s.lumieres) {
+      if (q.l.scintille) s.flammes.push(q.l);
+      s.portees.push(porteeDe(q.l));
+    }
+    if (!avant) this.poserLumieres(s);
     this.comparer(avant, s);
-    this.images.evincer(this.image);
+    // Des images lointaines sont parties : la scène suivante se rabattra sur leur image de base.
+    if (this.images.evincer(this.image) && s.collages.some((c) => c.a.morte || c.b.morte)) this.aRefaire = true;
     this.fiches.evincer(this.image);
+  }
+
+  /** Envoie les lumières d'une scène à la carte graphique. */
+  private poserLumieres(s: Scene): void {
+    if (this.eclairee === s) return;
+    const pareilles = this.eclairee?.cleLumieres === s.cleLumieres;
+    this.eclairee = s;
+    if (pareilles) return;
+    this.fluxLumieres.vider();
+    let flamme = 0;
+    for (const q of s.lumieres) ecrireLumiere(this.fluxLumieres, q, q.l.scintille ? flamme++ : 0);
+    this.fluxLumieres.envoyer();
+  }
+
+  /**
+   * Un mur qu'on tire change le plan à chaque image, mais rien à l'écran tant que son dessin n'est pas revenu :
+   * on se contente de le commander. Faux si autre chose a changé : il faut remonter la scène.
+   */
+  private suivreGeste(vu: EtatJeu, t: number): boolean {
+    const a = this.vuAvant;
+    if (!a || a.meubles !== vu.meubles || a.exterieurs !== vu.exterieurs || a.traces !== vu.traces || a.terrain !== vu.terrain || a.maisons.length !== vu.maisons.length) return false;
+    const changees = vu.maisons.filter((m, i) => m !== a.maisons[i]);
+    if (!changees.length) return false;
+    for (const m of changees) {
+      const v = a.maisons.find((q) => q.id === m.id);
+      if (!v || v.x !== m.x || v.y !== m.y || v.angle !== m.angle) return false;
+    }
+    this.remuant = false;
+    const { puissances } = this.repartirMeubles(vu);
+    for (const m of changees) {
+      const pose = poseMaison(m, puissances.get(m.id) ?? []);
+      const s = this.suivis.get(pose.id);
+      if (!s?.courante) return false;
+      if (s.voulue !== pose.cle) this.chantier.retirer(s.voulue);
+      this.suivre(pose, PRIORITE.geste, t, ['plancher', this.toits.get(m.id)?.t === 1 ? 'toit' : 'mur']);
+    }
+    // Le doigt s'est arrêté : la vraie scène, avec ses images fines.
+    return this.remuant;
   }
 
   private comparer(avant: Scene | null, s: Scene): void {
@@ -671,6 +827,7 @@ export class MoteurGl implements MoteurJeu {
         const q = a.tourne ? { x: p.x * a.c - p.y * a.sn, y: p.x * a.sn + p.y * a.c } : p;
         return { x: q.x + a.pose.x, y: q.y + a.pose.y };
       };
+      if (liste.length) scene.cleLumieres += `${a.f.cle}:${a.pose.x},${a.pose.y},${a.sn},${part},${piece ? piece.map((q) => `${q.x} ${q.y}`).join() : ''};`;
       for (const l of liste) scene.lumieres.push({ l: { ...l, ...poser(l), decoupe: l.decoupe ? l.decoupe.map(poser) : (piece ?? undefined) }, part });
     };
     const ajouter = (pose: Pose, attendu: Boite, options: { toit?: number; interieur?: boolean; roles?: Couche[]; seulementPreparer?: boolean; piece?: Vec[] | null; part?: number } = {}): boolean => {
@@ -705,7 +862,7 @@ export class MoteurGl implements MoteurJeu {
       const pose = poseMaison(plan, puissances.get(plan.id) ?? []);
       const s = this.suivis.get(pose.id);
       const f = s?.courante ? this.fiches.lire(s.courante, this.image) : undefined;
-      const mur = f?.fiche.parties.find((p) => p.couche === 'mur');
+      const mur = f?.fiche.parties.find((p) => p.couche === 'mur' && !p.avecToit);
       let pret = prets.get(plan.id) !== false && !!mur;
       if (f && mur && this.toits.get(plan.id)?.t === 1) {
         // Prépare les murs et le plancher sous le toit fermé, au calme.
@@ -732,7 +889,11 @@ export class MoteurGl implements MoteurJeu {
         if (toit > 0.003) for (const pose of posesCheminee(p, p.maison, rang)) ajouter(pose, autour(p, 2.5), { toit });
       }
     }
-    for (const e of etat.exterieurs) ajouter(poseExterieur(e), autour(e, 3));
+    for (const e of etat.exterieurs) {
+      const pose = poseExterieur(e, scene.heure);
+      scene.horloges ||= !!pose.suitHeure;
+      ajouter(pose, autour(e, 3));
+    }
     for (const tr of etat.traces) {
       const b = tr.trace.reduce<Boite>((q, p) => ({ x0: Math.min(q.x0, p.x), y0: Math.min(q.y0, p.y), x1: Math.max(q.x1, p.x), y1: Math.max(q.y1, p.y) }), { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity });
       ajouter(poseTrace(tr), b);
@@ -781,8 +942,9 @@ export class MoteurGl implements MoteurJeu {
         if (couche === 'toit' && a.pose.sujet.genre === 'cheminee') this.ombreCheminee(a, env, s);
         if (couche === 'mur' && a.toit > 0.003 && this.nuit > 0) this.pastilles(a, s);
         for (const p of a.f.fiche.parties) {
-          const opacite = couche === 'toit' ? a.toit : 1;
-          if (p.couche === couche && opacite > 0.003 && (couche !== 'mur' || a.interieur)) this.partie(a, p, opacite, s);
+          if (p.reflet && this.nuit <= 0) continue;
+          const opacite = (p.avecToit ? a.toit : 1) * (p.reflet ? this.nuit * REFLET_METAL : 1);
+          if (p.couche === couche && opacite > 0.003 && (couche !== 'mur' || p.avecToit || a.interieur)) this.partie(a, p, opacite, s);
         }
       }
     }
@@ -823,7 +985,9 @@ export class MoteurGl implements MoteurJeu {
         const proche = visible && (seule || seTouchent({ x0: r.x0 + b.x0, y0: r.y0 + b.y0, x1: r.x1 + b.x0, y1: r.y1 + b.y0 }, zoneLocale));
         const prendre = (v: Variante, phase = 0, q = palier): Image | undefined => {
           const [cc, ll] = q === palier ? [c, l] : [0, 0];
-          return proche ? lire(v, phase, q, cc, ll, phase ? PRIORITE.phases : q === p.palierBase && p.couche !== 'sol' ? PRIORITE.visible : priorite) : this.images.voir(cleImage(p, v, phase, q, cc, ll));
+          return proche ? lire(v, phase, q, cc, ll, phase ? PRIORITE.phases : q === p.palierBase && p.couche !== 'sol' ? PRIORITE.visible : priorite)
+            : // Au loin, seule l'image de base est retenue : elle suffit à la carte d'ensemble.
+              q === p.palierBase ? this.images.lire(cleImage(p, v, phase, q, cc, ll), this.image) : this.images.voir(cleImage(p, v, phase, q, cc, ll));
         };
         let q = palier;
         let ia = prendre(voulues[0]!);
@@ -845,14 +1009,15 @@ export class MoteurGl implements MoteurJeu {
           ? { x0: ia.bord / ia.l, y0: ia.bord / ia.h, x1: 1 - ia.bord / ia.l, y1: 1 - ia.bord / ia.h }
           : { x0: (r.x0 * q) / ia.l, y0: (r.y0 * q) / ia.h, x1: Math.min(1, (r.x1 * q) / ia.l), y1: Math.min(1, (r.y1 * q) / ia.h) };
         const zone = coller(this.fluxImages, a.pose, a.c, a.sn, { x0: b.x0 + r.x0, y0: b.y0 + r.y0, x1: b.x0 + r.x1, y1: b.y0 + r.y1 }, u);
-        this.collage(s, a, `${a.pose.id}/${p.rang}/${palier}/${c},${l}`, FORCE[p.couche], ia, ib, melange, opacite, 6, zone, film);
+        if (p.reflet) s.gain = GAIN_REFLET;
+        this.collage(s, a, `${a.pose.id}/${p.rang}/${palier}/${c},${l}`, FORCE[p.couche], ia, ib, melange, opacite, 6, zone, film, p.reflet);
       }
     }
   }
 
-  private collage(s: Scene, acteur: Acteur, id: string, force: 0 | 1 | 2, a: Image, b: Image, melange: number, opacite: number, nombre: number, zone: Boite, film?: Collage['film']): void {
+  private collage(s: Scene, acteur: Acteur, id: string, force: 0 | 1 | 2, a: Image, b: Image, melange: number, opacite: number, nombre: number, zone: Boite, film?: Collage['film'], reflet = false): void {
     const f = (v: number): string => v.toFixed(4);
-    s.collages.push({ id, acteur, empreinte: `${a.no}|${b.no}|${f(melange)}|${f(opacite)}|${f(zone.x0)}|${f(zone.y0)}|${f(zone.x1)}|${f(zone.y1)}|${film ? 'f' : ''}`, force, a, b, melange, opacite, zone, premier: this.fluxImages.sommets - nombre, nombre, film });
+    s.collages.push({ id, acteur, empreinte: `${a.no}|${b.no}|${f(melange)}|${f(opacite)}|${f(zone.x0)}|${f(zone.y0)}|${f(zone.x1)}|${f(zone.y1)}|${film ? 'f' : ''}`, force, a, b, melange, opacite, reflet, zone, premier: this.fluxImages.sommets - nombre, nombre, film });
   }
 
   /** Zone du monde, dans le repère de l'image d'un acteur. */
@@ -871,6 +1036,7 @@ export class MoteurGl implements MoteurJeu {
   }
 
   private ombreCheminee(a: Acteur, env: Env, s: Scene): void {
+    s.cheminees = true;
     const h = 0.95;
     const coins = [[-0.43, -0.33], [0.43, -0.33], [0.43, 0.33], [-0.43, 0.33]].map(([x, y]) => {
       const q = tourner({ x: x!, y: y! }, a.pose.angle);
@@ -891,15 +1057,19 @@ export class MoteurGl implements MoteurJeu {
   /** Fait avancer flammes et fumées : seul leur petit rectangle est repeint. */
   private animer(): void {
     this.anime = false;
+    // Une carte graphique à la peine garde des feux vivants, mais les anime moins souvent, et chacun son tour.
+    const allure = this.cadence.blocs < 4 ? 0.55 : 1;
+    let rang = 0;
     for (const c of this.scene!.collages) {
       const f = c.film;
       if (!f || !seTouchent(c.zone, this.zone)) continue;
       this.anime = true;
-      const etape = Math.floor(this.temps * f.cadence);
+      const cadence = f.cadence * allure;
+      const etape = Math.floor(this.temps * cadence + (rang++ % 5) / 5);
       if (etape === f.etape) continue;
       f.etape = etape;
       const nb = f.images.length;
-      const t = (((etape / f.cadence / f.pas) % nb) + nb) % nb;
+      const t = (((etape / cadence / f.pas) % nb) + nb) % nb;
       const i = Math.floor(t);
       c.a = f.images[i]!;
       c.b = f.images[(i + 1) % nb]!;
@@ -926,8 +1096,28 @@ export class MoteurGl implements MoteurJeu {
     const s = this.scene!;
     this.aFinir = false;
     if (!s.solPret) return;
+    this.preparerTampons();
+    if (this.lot) {
+      this.avancerLot();
+      if (this.lot) {
+        this.aFinir = true;
+        return;
+      }
+    }
+    // Sans retouche en coulisse, les lumières de la nouvelle scène valent tout de suite.
+    const urgents = [...jeu.cases(this.zone, this.limite)].map((c) => jeu.lire(c.i, c.j)).filter((b): b is Bloc => !!b?.peint && !!b.sale && b.urgent);
+    if (urgents.length > this.cadence.blocs * 1.5 && this.eclairee !== s) {
+      this.lot = { jeu, reste: urgents, faits: [], images: 0 };
+      this.avancerLot();
+      this.aFinir = true;
+      return;
+    }
+    this.poserLumieres(s);
     const { zone, limite, soleil } = this;
     const file: { j: Jeu; b: Bloc | null; i: number; k: number; urgent: boolean; prio: number }[] = [];
+    // Au repos, les ombres avancent d'un pixel à la fois ; un passage commencé va jusqu'au bout.
+    const seuil = this.repos && !this.ombresEnRetard ? RETARD_REPOS : 0.6;
+    let retards = 0;
     const examiner = (j: Jeu, z: Boite, base: number): void => {
       const cx = (zone.x0 + zone.x1) / 2 / j.cote - 0.5;
       const cy = (zone.y0 + zone.y1) / 2 / j.cote - 0.5;
@@ -938,14 +1128,18 @@ export class MoteurGl implements MoteurJeu {
         const distance = Math.hypot(i - cx, k - cy) * 0.01;
         if (!b?.peint) file.push({ j, b, i, k, urgent: false, prio: base + distance });
         else if (b.sale) file.push({ j, b, i, k, urgent: b.urgent, prio: base + 1 + distance });
-        else if (retard > 0.6) file.push({ j, b, i, k, urgent: false, prio: base + 2 + 1 / (1 + retard) });
+        else if (retard > seuil || b.gain !== s.gain) {
+          retards++;
+          file.push({ j, b, i, k, urgent: false, prio: base + 2 + 1 / (1 + retard) });
+        }
       }
     };
     examiner(jeu, zone, 1);
     const visibles = file.length;
     // La carte d'ensemble passe devant tant qu'elle n'existe pas, derrière ensuite.
     examiner(this.ensemble, limite, this.ensemble.blocs.size ? 10 : 0);
-    this.aFinir = file.length > 0;
+    this.ombresEnRetard = retards > 0;
+    this.aFinir = file.length > retards;
     if (!visibles && t - this.zoomA > CALME && file.length < 3) {
       const m = jeu.cote * 0.9;
       examiner(jeu, { x0: Math.max(s.zone.x0, zone.x0 - m), y0: Math.max(s.zone.y0, zone.y0 - m), x1: Math.min(s.zone.x1, zone.x1 + m), y1: Math.min(s.zone.y1, zone.y1 + m) }, 20);
@@ -958,21 +1152,66 @@ export class MoteurGl implements MoteurJeu {
     file.sort((a, b) => Number(b.urgent) - Number(a.urgent) || a.prio - b.prio);
     const max = this.cadence.blocs;
     let effort = 0;
-    this.preparerTampons();
     for (const f of file) {
       if (!f.urgent && effort >= max) break;
       let { b } = f;
       if (!b) {
-        b = { i: f.i, j: f.k, s: this.reserve.prendre(), peint: false, sale: null, urgent: false, soleil, vu: this.image };
+        b = { i: f.i, j: f.k, s: this.reserve.prendre(), peint: false, sale: null, urgent: false, soleil, gain: s.gain, vu: this.image };
         f.j.blocs.set(Jeu.cle(f.i, f.k), b);
       }
       effort += this.peindreBloc(f.j, b);
     }
     this.peints = Math.ceil(effort);
+    this.aFinir = file.some(({ j, i, k }) => {
+      const b = j.lire(i, k);
+      return !b?.peint || !!b.sale;
+    });
     if (!jeu.cases(zone, limite).some((c) => !jeu.lire(c.i, c.j)?.peint)) {
       this.rendreJeu(this.ancien);
       this.ancien = null;
     }
+  }
+
+  /** Peint en coulisse la suite de la grande retouche ; la montre quand elle est finie. */
+  private avancerLot(tout = false): void {
+    const lot = this.lot!;
+    const { gl } = this;
+    let effort = 0;
+    // Huit images au plus : au-delà, mieux vaut un à-coup qu'un doigt sans réponse.
+    const max = tout || ++lot.images >= 8 ? Infinity : this.cadence.blocs;
+    while (lot.reste.length && effort < max) {
+      const bloc = lot.reste.pop()!;
+      const neuf: Bloc = { ...bloc, s: this.reserve.prendre() };
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, bloc.s.fbo);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, neuf.s.fbo);
+      gl.blitFramebuffer(0, 0, BLOC, BLOC, 0, 0, BLOC, BLOC, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      bloc.sale = null;
+      bloc.urgent = false;
+      effort += this.peindreBloc(lot.jeu, neuf) + 0.1;
+      lot.faits.push({ bloc, neuf });
+    }
+    this.peints = Math.ceil(Math.min(effort, 40));
+    if (lot.reste.length) return;
+    for (const { bloc, neuf } of lot.faits) {
+      this.reserve.rendre(bloc.s);
+      bloc.s = neuf.s;
+      bloc.soleil = neuf.soleil;
+      bloc.gain = neuf.gain;
+    }
+    this.lot = null;
+    this.poserLumieres(this.scene!);
+  }
+
+  private finirLot(): void {
+    if (this.lot!.jeu === this.jeu) {
+      this.preparerTampons();
+      this.avancerLot(true);
+      return;
+    }
+    // L'échelle vient de changer : ces blocs ne servent plus que d'attente.
+    for (const { neuf } of this.lot!.faits) this.reserve.rendre(neuf.s);
+    this.lot = null;
+    this.poserLumieres(this.scene!);
   }
 
   /** Peint un bloc, ou seulement sa partie salie. Renvoie la part de bloc peinte. */
@@ -983,10 +1222,11 @@ export class MoteurGl implements MoteurJeu {
     const e = jeu.emprise(bloc);
     let r = { x0: 0, y0: 0, x1: BLOC, y1: BLOC };
     // Une retouche ne vaut que si le reste du bloc a (à peu près) le même soleil.
-    if (bloc.peint && bloc.sale && retardSoleil(bloc.soleil, soleil, jeu.px) < 1.5) {
+    if (bloc.peint && bloc.sale && bloc.gain === s.gain && retardSoleil(bloc.soleil, soleil, jeu.px) < 1.5) {
       const q = bloc.sale;
       r = { x0: Math.max(0, Math.floor((q.x0 - e.x0) * jeu.px / 2 - 1) * 2), y0: Math.max(0, Math.floor((q.y0 - e.y0) * jeu.px / 2 - 1) * 2), x1: Math.min(BLOC, Math.ceil((q.x1 - e.x0) * jeu.px / 2 + 1) * 2), y1: Math.min(BLOC, Math.ceil((q.y1 - e.y0) * jeu.px / 2 + 1) * 2) };
     } else bloc.soleil = soleil;
+    bloc.gain = s.gain;
     bloc.peint = true;
     bloc.sale = null;
     bloc.urgent = false;
@@ -1024,7 +1264,7 @@ export class MoteurGl implements MoteurJeu {
     const f = ombres.length ? soleil.force : 0;
     let b: Image | null = null;
     for (const c of s.collages) {
-      if (!seTouchent(c.zone, zone)) continue;
+      if (c.a.morte || c.b.morte || !seTouchent(c.zone, zone)) continue;
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, c.a.tex);
       if (c.melange > 0 ? c.b !== b : !b) {
@@ -1032,6 +1272,7 @@ export class MoteurGl implements MoteurJeu {
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_2D, b.tex);
       }
+      gl.uniform2f(u.uGain!, 1 / s.gain, c.reflet ? 0 : 1);
       gl.uniform4f(u.uReglage!, c.melange, c.opacite, c.force === 2 ? f : 0, c.force ? f : 0);
       this.dessiner(c.premier, c.nombre);
     }
@@ -1139,10 +1380,11 @@ export class MoteurGl implements MoteurJeu {
 
   // ---------------------------------------------------------------- Écran
 
-  private repereDe(px: number): Repere {
+  /** Du monde (m) vers le repère de la carte graphique (-1..1, y vers le haut). */
+  private repere(): [number, number, number, number] {
     const ax = (2 * this.cam.echelle) / this.largeur;
     const ay = (-2 * this.cam.echelle) / this.hauteur;
-    return { ax, ay, bx: -this.cam.cx * ax, by: -this.cam.cy * ay, px };
+    return [ax, ay, -this.cam.cx * ax, -this.cam.cy * ay];
   }
 
   /** Pose les blocs à l'écran, sous la lumière du moment. */
@@ -1150,20 +1392,20 @@ export class MoteurGl implements MoteurJeu {
     const { gl, outils, zone } = this;
     const L = this.canvas.width;
     const H = this.canvas.height;
-    const plein = this.repereDe(this.cam.echelle * this.ratio);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
     gl.enable(gl.BLEND);
     const ambiance = versRvb(env.ambiance);
     const nuit = env.nuit > 0.004;
-    this.fluxHalos.vider();
-    if (nuit) this.peindreLumieres(env, ambiance, plein, Math.ceil(L / REDUCTION_LUMIERE), Math.ceil(H / REDUCTION_LUMIERE));
+    const eclaire = env.nuit > 0.02 && this.fluxLumieres.n > 0;
+    if (eclaire) this.peindreLumieres(env, ambiance);
 
     // Blocs à l'échelle du moment ; là où il en manque, un morceau de l'ancienne échelle, sinon de la carte d'ensemble.
     // Chaque pixel n'est ainsi peint qu'une fois.
     const jeu = this.jeu!;
     this.fluxBlocs.vider();
-    const lots: { tex: WebGLTexture; premier: number }[] = [];
+    const lots: { tex: WebGLTexture; premier: number; nombre: number; eclaire: boolean; gain: number }[] = [];
+    const portees = eclaire ? this.eclairee!.portees.filter((p) => seTouchent(p, zone)) : [];
     const reelle = this.cam.echelle * this.ratio;
     let ox = L / 2 - this.cam.cx * reelle;
     let oy = H / 2 - this.cam.cy * reelle;
@@ -1183,8 +1425,25 @@ export class MoteurGl implements MoteurJeu {
           continue;
         }
         const u = (v: number, o: number): number => ((v - o) * j.px + 1) / BLOC;
-        lots.push({ tex: b.s.tex, premier: this.fluxBlocs.sommets });
-        coller(this.fluxBlocs, { x: ox, y: oy }, 1, 0, { x0: r.x0 * reelle, y0: r.y0 * reelle, x1: r.x1 * reelle, y1: r.y1 * reelle }, { x0: u(r.x0, x), y0: u(r.y0, y), x1: u(r.x1, x), y1: u(r.y1, y) });
+        const poser = (q: Boite, clair: boolean): void => {
+          const d = lots[lots.length - 1];
+          if (d && d.tex === b.s.tex && d.eclaire === clair) d.nombre += 6;
+          else lots.push({ tex: b.s.tex, premier: this.fluxBlocs.sommets, nombre: 6, eclaire: clair, gain: b.gain });
+          coller(this.fluxBlocs, { x: ox, y: oy }, 1, 0, { x0: q.x0 * reelle, y0: q.y0 * reelle, x1: q.x1 * reelle, y1: q.y1 * reelle }, { x0: u(q.x0, x), y0: u(q.y0, y), x1: u(q.x1, x), y1: u(q.y1, y) });
+        };
+        const proches = portees.filter((p) => seTouchent(p, r));
+        if (!proches.length) {
+          poser(r, false);
+          continue;
+        }
+        // Seuls les carreaux touchés par une lampe lisent la carte de lumière ; ailleurs, la nuit est la même partout.
+        const n = CARREAUX;
+        const clairs = Array.from({ length: n * n }, (_, k): Boite => {
+          const [cx, cy] = [k % n, Math.floor(k / n)];
+          return { x0: r.x0 + ((r.x1 - r.x0) * cx) / n, y0: r.y0 + ((r.y1 - r.y0) * cy) / n, x1: r.x0 + ((r.x1 - r.x0) * (cx + 1)) / n, y1: r.y0 + ((r.y1 - r.y0) * (cy + 1)) / n };
+        }).map((q) => ({ q, clair: proches.some((p) => seTouchent(p, q)) }));
+        for (const clair of clairs.every((k) => k.clair) ? [] : [true, false]) for (const k of clairs) if (k.clair === clair) poser(k.q, clair);
+        if (clairs.every((k) => k.clair)) poser(r, true);
       }
     };
     remplir({ x0: zone.x0 - 1 / reelle, y0: zone.y0 - 1 / reelle, x1: zone.x1 + 1 / reelle, y1: zone.y1 + 1 / reelle }, [jeu, this.ancien, this.ensemble]);
@@ -1194,80 +1453,229 @@ export class MoteurGl implements MoteurJeu {
     const fond = versRvb(melanger(FOND_JOUR, FOND_NUIT, Math.round(env.nuit * 64) / 64));
     gl.clearColor(...fond, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    const u = this.utiliser(nuit ? outils.ecran.nuit : outils.ecran.jour);
-    gl.uniform4f(u.uCamera!, 2 / L, -2 / H, -1, 1);
-    gl.uniform1i(u.uA!, 0);
-    gl.uniform3f(u.uFond!, ...fond);
-    if (nuit) {
-      gl.uniform1i(u.uLumiere!, 3);
-      gl.uniform1i(u.uPaleur!, 4);
-      const [vr, vv, vb] = versRvb(VOILE_NUIT);
-      gl.uniform3f(u.uVoile!, vr * env.nuit, vv * env.nuit, vb * env.nuit);
-      gl.activeTexture(gl.TEXTURE3);
-      gl.bindTexture(gl.TEXTURE_2D, outils.surfaces.lumiere.tex);
-      gl.activeTexture(gl.TEXTURE4);
-      gl.bindTexture(gl.TEXTURE_2D, outils.surfaces.paleur.tex);
-    } else gl.uniform3f(u.uAmbiance!, ...ambiance);
     gl.disable(gl.BLEND);
-    gl.activeTexture(gl.TEXTURE0);
     this.fluxBlocs.envoyer();
-    for (const lot of lots) {
-      gl.bindTexture(gl.TEXTURE_2D, lot.tex);
-      this.dessiner(lot.premier, 6);
+    const [vr, vv, vb] = versRvb(VOILE_NUIT);
+    for (const mode of nuit ? (['sombre', 'eclaire'] as const) : (['jour'] as const)) {
+      const siens = lots.filter((q) => q.eclaire === (mode === 'eclaire'));
+      if (!siens.length) continue;
+      const u = this.utiliser(outils.ecran[mode]);
+      gl.uniform4f(u.uCamera!, 2 / L, -2 / H, -1, 1);
+      gl.uniform1i(u.uA!, 0);
+      gl.uniform3f(u.uFond!, ...fond);
+      if (mode === 'eclaire') {
+        const { zone: z } = this.carte!;
+        const [w, h] = [z.x1 - z.x0, z.y1 - z.y0];
+        gl.uniform4f(u.uCarte!, 1 / (reelle * w), 1 / (reelle * h), (-ox / reelle - z.x0) / w, (-oy / reelle - z.y0) / h);
+        gl.uniform1i(u.uLumiere!, 1);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, outils.surfaces.lumiere.tex);
+      } else gl.uniform3f(u.uAmbiance!, ...ambiance);
+      if (mode === 'sombre') gl.uniform2f(u.uPale!, PALEUR_AVANT * env.nuit, PALEUR_APRES * env.nuit);
+      if (mode !== 'jour') gl.uniform3f(u.uVoile!, vr * env.nuit, vv * env.nuit, vb * env.nuit);
+      gl.activeTexture(gl.TEXTURE0);
+      for (const lot of siens) {
+        gl.bindTexture(gl.TEXTURE_2D, lot.tex);
+        gl.uniform1f(u.uGain!, lot.gain);
+        this.dessiner(lot.premier, lot.nombre);
+      }
     }
     gl.enable(gl.BLEND);
     gl.blendEquation(gl.FUNC_ADD);
-    if (this.fluxHalos.n) {
+    if (eclaire) {
       gl.blendFunc(gl.ONE, gl.ONE);
-      this.utiliser(outils.lumiere.halo);
-      this.fluxHalos.envoyer();
-      this.dessiner(0, this.fluxHalos.sommets);
+      this.passeLumiere('coeur', this.repere(), reelle, env.nuit);
     }
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
 
-  private peindreLumieres(env: Env, ambiance: readonly [number, number, number], plein: Repere, l: number, h: number): void {
-    const { gl, outils } = this;
-    const visibles: LumierePosee[] = [];
-    if (env.nuit > 0.02) {
-      for (const { l: lum, part } of this.scene!.lumieres) {
-        const v = vacillement(lum, this.temps);
-        const rayon = lum.rayon * (0.5 + 0.5 * v);
-        if (rayon > 0 && !seTouchent({ x0: lum.x - rayon * 1.2, y0: lum.y - rayon * 1.2, x1: lum.x + rayon * 1.2, y1: lum.y + rayon * 1.2 }, this.zone)) continue;
-        if (lum.scintille) this.anime = true;
-        visibles.push({ l: lum, rayon, force: lum.intensite * env.nuit * v * part });
-      }
-    }
-    this.fluxCarte.vider();
-    this.fluxPlus.vider();
-    this.fluxMoins.vider();
-    ecrireLumieres(visibles, { ...plein, px: plein.px / REDUCTION_LUMIERE }, this.fluxCarte, this.fluxPlus, this.fluxMoins);
-    ecrireHalos(visibles, plein, this.fluxHalos);
-    const passe = (flux: Flux, p: Programme): void => {
-      if (!flux.n) return;
-      this.utiliser(p);
-      flux.envoyer();
-      this.dessiner(0, flux.sommets);
-    };
-    gl.blendEquation(gl.FUNC_ADD);
-    outils.viser(outils.surfaces.lumiere, l, h);
-    gl.clearColor(...ambiance, 1);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    passe(this.fluxCarte, outils.lumiere.lumiere);
+  private passeLumiere(passe: Passe, camera: readonly [number, number, number, number], px: number, nuit: number): void {
+    const { gl } = this;
+    const u = this.utiliser(this.outils.lumiere[passe]);
+    gl.uniform4f(u.uCamera!, ...camera);
+    gl.uniform1f(u.uPx!, px);
+    gl.uniform1f(u.uNuit!, nuit);
+    gl.uniform4fv(u['uFlammes[0]']!, this.flammes);
+    gl.bindVertexArray(this.fluxLumieres.vao);
+    this.dessiner(0, this.fluxLumieres.sommets);
+  }
 
-    outils.viser(outils.surfaces.paleur, l, h);
+  /** Peint, s'il le faut, les deux petites cartes de la nuit, côte à côte dans une même image : la lumière, puis la pâleur des couleurs. */
+  private peindreLumieres(env: Env, ambiance: readonly [number, number, number]): void {
+    const { gl, outils } = this;
+    const { flammes, portees, lumieres } = this.eclairee!;
+    flammes.forEach((f, i) => {
+      if (i < FLAMMES_MAX) this.flammes[i] = vacillement(f, this.temps);
+    });
+    if (!this.anime) this.anime = lumieres.some((q, i) => !!q.l.scintille && seTouchent(portees[i]!, this.zone));
+    const px = (this.cam.echelle * this.ratio) / REDUCTION_LUMIERE;
+    // Beaucoup de lampes sur un appareil lent : les flammes vacillent un peu moins souvent, la carte glisse avec le monde.
+    const { zone: vue } = this;
+    const c = this.carte;
+    const age = this.cadence.blocs < 4 ? 4 : this.cadence.blocs < 10 ? 2 : 1;
+    if (c && this.image - c.image < age && c.cle === this.eclairee!.cleLumieres && Math.abs(c.nuit - env.nuit) < 0.01 && px < c.px * 1.35 && px > c.px * 0.6 && vue.x0 >= c.zone.x0 && vue.y0 >= c.zone.y0 && vue.x1 <= c.zone.x1 && vue.y1 <= c.zone.y1) return;
+    const marge = 0.12 * Math.max(vue.x1 - vue.x0, vue.y1 - vue.y0) * (age > 1 ? 1 : 0) + 2 / px;
+    const zone = { x0: vue.x0 - marge, y0: vue.y0 - marge, x1: vue.x1 + marge, y1: vue.y1 + marge };
+    // Par pas de seize : la texture garde sa taille quand le zoom varie.
+    const l = Math.ceil(((zone.x1 - zone.x0) * px) / 16) * 16;
+    const h = Math.ceil(((zone.y1 - zone.y0) * px) / 16) * 16;
+    zone.x1 = zone.x0 + l / px;
+    zone.y1 = zone.y0 + h / px;
+    this.carte = { zone, px, image: this.image, nuit: env.nuit, cle: this.eclairee!.cleLumieres };
+    const camera = [(2 * px) / l, (2 * px) / h, (-2 * zone.x0 * px) / l - 1, (-2 * zone.y0 * px) / h - 1] as const;
+    gl.blendEquation(gl.FUNC_ADD);
+    outils.viser(outils.surfaces.lumiere, 2 * l, h);
+    gl.enable(gl.SCISSOR_TEST);
+
+    gl.viewport(0, 0, l, h);
+    gl.scissor(0, 0, l, h);
+    gl.clearColor(...ambiance, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.colorMask(true, true, true, false);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    this.passeLumiere('lumiere', camera, px, env.nuit);
+    gl.colorMask(false, false, false, true);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    this.passeLumiere('voileRouge', camera, px, env.nuit);
+    gl.colorMask(true, true, true, true);
+
+    gl.viewport(l, 0, l, h);
+    gl.scissor(l, 0, l, h);
     gl.clearColor(PALEUR_AVANT * env.nuit, PALEUR_APRES * env.nuit, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
-    passe(this.fluxPlus, outils.lumiere.paleurPlus);
+    this.passeLumiere('paleurPlus', camera, px, env.nuit);
     gl.blendFunc(gl.ZERO, gl.SRC_COLOR);
-    passe(this.fluxMoins, outils.lumiere.paleurMoins);
+    gl.colorMask(true, true, false, false);
+    this.passeLumiere('paleurMoins', camera, px, env.nuit);
+    gl.colorMask(false, false, true, true);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    this.passeLumiere('voileVertBleu', camera, px, env.nuit);
+    gl.colorMask(true, true, true, true);
+    gl.disable(gl.SCISSOR_TEST);
   }
 
   // ---------------------------------------------------------------- Guides
 
-  private peindreGuides(etat: EtatJeu, affichage: Affichage, env: Env): void {
+  /** Refait la liste des étiquettes quand une pancarte, son texte ou un toit a changé. Celles qui restent gardent leur place. */
+  private releverEtiquettes(etat: EtatJeu): void {
+    const fermees = etat.maisons.filter((m) => (this.toits.get(m.id)?.t ?? 1) > 0.5);
+    const toits = fermees.map((m) => `${m.id}:${m.x},${m.y},${m.angle}`).join();
+    const v = this.sourcesEtiquettes;
+    if (v && v.exterieurs === etat.exterieurs && v.traces === etat.traces && v.toits === toits) return;
+    this.sourcesEtiquettes = { exterieurs: etat.exterieurs, traces: etat.traces, toits };
+    const anciennes = new Map(this.etiquettes.map((e) => [e.id, e]));
+    this.regle ??= document.createElement('canvas').getContext('2d')!;
+    const regle = this.regle;
+    regle.font = POLICE;
+    const mesurer = (t: string): number => regle.measureText(t).width;
+    const res: Etiquette[] = [];
+    const ajouter = (id: string, texteBrut: string | undefined, x: number, y: number, haut: number): void => {
+      const texte = texteBrut?.trim();
+      if (!texte) return;
+      // Sous un toit fermé, on ne voit pas la pancarte : pas d'étiquette non plus.
+      if (fermees.some((m) => this.piecesMonde(m).some((p) => contient(p, { x, y })))) return;
+      const a = anciennes.get(id);
+      const mesure = a?.texte === texte ? a.mesure : mesurerEtiquette(texte, mesurer);
+      res.push(Object.assign(a ?? { id, choisie: false, active: false, placee: false, etage: 0, presence: 0, opacite: 0, gauche: 0, sommet: 0, px: 0, py: 0, distance: 0 }, { texte, mesure, x, y, haut }) as Etiquette);
+    };
+    for (const e of etat.exterieurs) {
+      if (!e.texte) continue;
+      const s = texteLibreDe(e.type, e.modele);
+      if (!s) continue;
+      const k = e.echelle ?? 1;
+      const p = versMonde(e, { x: s.ancre.x * k, y: s.ancre.y * k });
+      const a = e.angle + (s.angle ?? 0);
+      ajouter(`e:${e.id}`, e.texte, p.x, p.y, ((Math.abs(Math.sin(a)) * s.largeur + Math.abs(Math.cos(a)) * s.hauteur) / 2) * k);
+    }
+    for (const t of etat.traces) {
+      if (!t.texte) continue;
+      const p = ancreTexteTrace(t.type, t.trace, t.ferme);
+      if (p) ajouter(`t:${t.id}`, t.texte, p.x, p.y, 0.25);
+    }
+    this.etiquettes = res;
+  }
+
+  /** Dessine les étiquettes : après l'éclairage, devant les contours, derrière les poignées. */
+  private peindreEtiquettes(affichage: Affichage, env: Env, dt: number): void {
+    const liste = this.etiquettes;
+    this.etiquettesBougent = false;
+    if (!liste.length) return;
+    for (const e of liste) {
+      e.choisie = false;
+      for (const m of affichage.marques) if (m.style === 'selection' && m.points.length > 2 && !e.choisie && contient(m.points, e)) e.choisie = true;
+    }
+    this.vueEtiquettes.cx = this.cam.cx;
+    this.vueEtiquettes.cy = this.cam.cy;
+    this.vueEtiquettes.echelle = this.cam.echelle;
+    this.vueEtiquettes.largeur = this.largeur;
+    this.vueEtiquettes.hauteur = this.hauteur;
+    this.etiquettesBougent = rangerEtiquettes(liste, this.vueEtiquettes, modeEtiquettes(affichage), dt);
+
+    const { gl, outils, ratio: k } = this;
+    const f = this.fluxTextes;
+    f.vider();
+    // Peindre un texte prend du temps : deux nouveaux au plus par image, les autres suivent.
+    let neufs = 0;
+    let nb = 0;
+    const lire = (e: Etiquette, nuit: boolean): Image | null => {
+      const cle = `${nuit ? 'n' : 'j'}|${k}|${e.texte}`;
+      const i = this.textes.lire(cle, this.image);
+      if (i) return i;
+      if (neufs >= 2) {
+        this.etiquettesBougent = true;
+        return null;
+      }
+      neufs++;
+      const c = peindreEtiquette(e.mesure, k, nuit);
+      const image = this.outils.charger(c, c.width, c.height, 0);
+      this.textes.ecrire(cle, image, c.width * c.height * 4, this.image);
+      return image;
+    };
+    // Les fils d'abord, sous toutes les étiquettes ; puis de la moins importante à la première : l'objet choisi passe devant.
+    for (let m = 2 * liste.length - 1; m >= 0; m--) {
+      const fil = m >= liste.length;
+      const e = liste[m % liste.length]!;
+      if (fil && !e.etage) continue;
+      if (e.opacite <= 0.01) continue;
+      const image = lire(e, env.nuit > 0.5);
+      if (!image) continue;
+      const x = Math.round((e.gauche - 1) * k);
+      const y = Math.round((e.sommet - 1) * k);
+      if (!nb) {
+        const v = this.utiliser(outils.image);
+        gl.uniform4f(v.uCamera!, 2 / this.canvas.width, -2 / this.canvas.height, -1, 1);
+        gl.uniform1i(v.uA!, 0);
+        gl.uniform1i(v.uB!, 1);
+        gl.uniform1i(v.uOmbres!, 2);
+        gl.uniform2f(v.uGain!, 1, 1);
+        gl.activeTexture(gl.TEXTURE0);
+      }
+      // Étiquette montée d'un étage : un fil la relie encore à sa pancarte.
+      if (fil) {
+        const bas = e.py - e.haut * this.cam.echelle;
+        coller(f, ORIGINE, 1, 0, { x0: (e.px - 0.8) * k, y0: (e.sommet + e.mesure.h + 6) * k, x1: (e.px + 0.8) * k, y1: bas * k }, PLEIN);
+        this.aColler[nb++] = { image: this.uni(env.nuit > 0.5 ? '#b08a4e' : '#2a1a16'), opacite: e.opacite * 0.8 };
+        continue;
+      }
+      coller(f, ORIGINE, 1, 0, { x0: x, y0: y, x1: x + image.l, y1: y + image.h }, PLEIN);
+      this.aColler[nb++] = { image, opacite: e.opacite };
+    }
+    if (!nb) return;
+    f.envoyer();
+    const v = outils.image.u;
+    for (let n = 0; n < nb; n++) {
+      const { image, opacite } = this.aColler[n]!;
+      gl.bindTexture(gl.TEXTURE_2D, image.tex);
+      gl.uniform4f(v.uReglage!, 0, opacite, 0, 0);
+      this.dessiner(n * 6, 6);
+    }
+  }
+
+  private readonly vueEtiquettes = { cx: 0, cy: 0, echelle: 1, largeur: 1, hauteur: 1 };
+  private readonly aColler: { image: Image; opacite: number }[] = [];
+
+  private peindreGuides(etat: EtatJeu, affichage: Affichage, env: Env, dt: number): void {
     const { gl, outils } = this;
     const { largeur, hauteur } = etat.terrain;
     const px = this.cam.echelle * this.ratio;
@@ -1279,7 +1687,7 @@ export class MoteurGl implements MoteurJeu {
     if (affichage.grille) {
       const pas = Math.max(0.05, affichage.pasGrille ?? 0.5);
       const fondu = (m: number, a: number, b: number): number => adoucir(Math.max(0, Math.min(1, (m * this.cam.echelle - a) / (b - a))));
-      const { ax, ay, bx, by } = this.repereDe(px);
+      const [ax, ay, bx, by] = this.repere();
       this.fluxGrille.vider();
       for (const [x, y] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]] as const) this.fluxGrille.ajouter(x * largeur * ax + bx, y * hauteur * ay + by, x * largeur, y * hauteur);
       const u = this.utiliser(outils.grille);
@@ -1300,19 +1708,31 @@ export class MoteurGl implements MoteurJeu {
     // Les poignées passent toujours devant les traits.
     const etiquettes: { texte: string; p: Vec }[] = [];
     const ordre = [...affichage.marques].sort((a, b) => Number(a.points.length === 1) - Number(b.points.length === 1));
+    let nbTraits = -1;
     for (const m of ordre) {
       const pts = m.points.map(versPx);
       if (!pts.length) continue;
+      if (pts.length === 1 && nbTraits < 0) nbTraits = g.sommets;
       marquer(g, m, pts, k);
       if (m.style === 'selection') this.anime = true;
       if (m.texte) etiquettes.push({ texte: m.texte, p: placeTexte(m, pts, k) });
     }
-    const u = this.utiliser(outils.guide);
-    gl.uniform2f(u.uTaille!, this.canvas.width, this.canvas.height);
-    gl.uniform1f(u.uGlisse!, (this.temps * 9 * k) % (1000 * k));
-    gl.uniform1f(u.uRatio!, k);
+    const guider = (premier: number, nombre: number): void => {
+      if (!nombre) return;
+      const u = this.utiliser(outils.guide);
+      gl.uniform2f(u.uTaille!, this.canvas.width, this.canvas.height);
+      gl.uniform1f(u.uGlisse!, (this.temps * 9 * k) % (1000 * k));
+      gl.uniform1f(u.uRatio!, k);
+      gl.bindVertexArray(g.vao);
+      this.dessiner(premier, nombre);
+    };
     g.envoyer();
-    this.dessiner(0, g.sommets);
+    // Les bulles des pancartes passent devant les contours, derrière les poignées.
+    if (nbTraits < 0) nbTraits = g.sommets;
+    guider(0, nbTraits);
+    this.peindreEtiquettes(affichage, env, dt);
+    guider(nbTraits, g.sommets - nbTraits);
+    this.textes.evincer(this.image);
     if (!etiquettes.length) return;
 
     this.fluxTextes.vider();
@@ -1329,13 +1749,13 @@ export class MoteurGl implements MoteurJeu {
       coller(this.fluxTextes, { x, y }, 1, 0, { x0: 0, y0: 0, x1: i.l, y1: i.h }, { x0: 0, y0: 0, x1: 1, y1: 1 });
       return i.tex;
     });
-    this.textes.evincer(this.image);
     const v = this.utiliser(outils.image);
     gl.uniform4f(v.uCamera!, 2 / this.canvas.width, -2 / this.canvas.height, -1, 1);
     gl.uniform1i(v.uA!, 0);
     gl.uniform1i(v.uB!, 1);
     gl.uniform1i(v.uOmbres!, 2);
     gl.uniform4f(v.uReglage!, 0, 1, 0, 0);
+    gl.uniform2f(v.uGain!, 1, 1);
     this.fluxTextes.envoyer();
     lots.forEach((tex, i) => {
       gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -1343,6 +1763,11 @@ export class MoteurGl implements MoteurJeu {
     });
   }
 }
+
+const ORIGINE: Vec = { x: 0, y: 0 };
+const PLEIN: Boite = { x0: 0, y0: 0, x1: 1, y1: 1 };
+
+const modeEtiquettes = (a: Affichage): ModeEtiquettes => a.etiquettes ?? 'auto';
 
 /** Écrit un rectangle tourné puis posé en `o` ; renvoie la place qu'il occupe. */
 function coller(f: Flux, o: Vec, c: number, s: number, r: Boite, u: Boite): Boite {

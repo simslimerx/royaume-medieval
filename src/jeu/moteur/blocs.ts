@@ -28,6 +28,8 @@ export interface Bloc {
   /** La retouche fait partie d'un geste ou d'une animation : elle passe avant le reste, d'un seul coup. */
   urgent: boolean;
   soleil: Soleil;
+  /** Les couleurs y sont divisées par ce nombre : place laissée au reflet des métaux. */
+  gain: number;
   vu: number;
 }
 
