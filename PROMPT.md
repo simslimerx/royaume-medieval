@@ -233,7 +233,7 @@ Accessoires par pièce :
 
 **Embellissements de prestige** (décidé par le créateur) : il n'y a pas de dixième niveau. Les meubles royaux (trône, cuisine en marbre, bassin en marbre, lustre à diamants) peuvent encore recevoir des garnitures très chères, en plusieurs crans. Elles ne changent pas le rang, mais donnent du prestige ou du bonheur, et de quoi dépenser son or une fois roi. À construire à l'étape 6.
 
-**Plans de travail de cuisine** (demande du créateur) : une famille de plus, du billot à l'office royal. Ils s'alignent le long d'un mur pour former une cuisine. Usage validé par le créateur, à construire à l'étape 3 : une cuisine complète réunit un feu, un plan de travail et une réserve ; chaque plan de travail offre des postes, et plus il y a de postes, plus les repas sont vite prêts ou meilleurs, ce qui compte pour le bonheur de la famille, et pour la production d'une taverne ou d'une boulangerie.
+**Plans de travail de cuisine** (demande du créateur) : une famille de plus, du billot à l'office royal. Ils ont tous la même profondeur et s'alignent le long d'un mur pour former une cuisine, même en mélangeant les niveaux. Usage validé par le créateur, à construire à l'étape 3 : une cuisine complète réunit un feu, un plan de travail et une réserve ; chaque plan de travail offre des postes, et plus il y a de postes, plus les repas sont vite prêts ou meilleurs, ce qui compte pour le bonheur de la famille, et pour la production d'une taverne ou d'une boulangerie.
 
 **À lancer dès que le prototype de l'étape 1 est livré** (décidé par le créateur) : deux lots de dessin.
 
@@ -262,7 +262,7 @@ Tout se pose librement, avec rotation, comme les meubles. La liste détaillée e
 
 Clôtures, haies et routes se tracent d'un geste du doigt. Les plantes poussent et changent avec les saisons. Chaque lumière éclaire réellement la nuit. Les beaux aménagements augmentent le bonheur et la valeur des parcelles voisines.
 
-## 8. Les ressources (46, plus 14 ajoutées)
+## 8. Les ressources (46, plus 15 ajoutées)
 
 - **Primaires (21)** : bois, pierre, argile, sable, charbon, fer, cuivre, or, marbre, lapis-lazuli, émeraude, diamant, blé, riz, légumes, légumes de serre, fruits, laine, lait, poisson, peaux
 - **Construction (8)** : planches, briques, tuiles, verre, pierre taillée, marbre poli, clous, chaux
@@ -275,7 +275,8 @@ Les ressources se débloquent progressivement. Au départ, huit ressources : boi
 
 **Décisions du créateur sur les recettes :**
 
-- Quatorze ressources s'ajoutent aux 46, pour des chaînes plus réalistes. Total : 60.
+- Quinze ressources s'ajoutent aux 46, pour des chaînes plus réalistes. Total : 61.
+  - argent (montagne, entre le cuivre et l'or : encriers, miroirs, plateaux, vaisselle fine) ;
   - étain (montagne : baignoire, vaisselle) et bois précieux (acheté aux caravanes, pour la marqueterie) ;
   - fourrage (nourrit les bêtes), suif (graisse, pour les bougies des pauvres), graines et plants (pour le jardin) ;
   - plomb (toit de plomb, fenêtres à losanges, vitraux) et ardoise (toits), tirés de la montagne ;
