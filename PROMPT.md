@@ -356,6 +356,17 @@ Sources de revenus : ventes, magasins, loyers, exportation, impôts.
 - Le joueur peut être **actif** (tout gérer) ou **passif** (déléguer à un intendant, puis régner depuis son château).
 - **Caravanes et villes voisines** : commandes, contrats, prix différents selon la ville. Bateaux si la carte a une côte.
 
+### Décisions du créateur pour l'économie de base (étape 3)
+
+- **Au début, le joueur est seul** : un seul personnage, le sien. Il engage d'autres gens ensuite.
+- **Départ avec un petit baluchon** : quelques outils, de quoi manger une dizaine de jours, un peu de bois et quelques pièces. Assez pour bâtir un abri, pas plus.
+- **Les gens marchent sur la carte** : chacun se déplace vraiment jusqu'à son travail et rapporte ce qu'il récolte à la réserve. La distance compte.
+- **Je désigne, ils s'organisent** : le joueur marque ce qu'il faut faire (arbres à couper, champ à semer, maison à bâtir) et règle les priorités ; chacun prend la tâche la plus utile selon son métier.
+- **Un chantier qui avance** : une maison tracée apparaît en chantier ; les matériaux y sont apportés et elle se monte en plusieurs jours. Un meuble arrive quand l'artisan l'a fait.
+- **Sommeil et besoins** : sommeil, faim, froid en hiver, repos. Chaque besoin compte et se voit.
+- **Tout le monde mange, dès le début** : il faut des réserves pour passer l'hiver.
+- **Ordre de construction** : d'abord les règles (inventaire, réserves, récolte, champs, nourriture, journées de travail), testées sans affichage.
+
 ## 10. Familles
 
 Chaque famille a un nom, des membres, un métier, un caractère, des goûts, une fortune et un niveau de bonheur. Il y a des mariages, des naissances et des héritages. Toucher une famille montre d'où vient son argent, où il va et son prochain achat prévu.
