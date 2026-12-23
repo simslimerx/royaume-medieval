@@ -117,6 +117,8 @@ Le toit se génère seul à partir du plan, et s'efface quand on touche le bâti
 - Après la pose, l'objet reste en main, pour en poser plusieurs à la suite (planter une rangée d'arbres). On le lâche en touchant un autre outil ou un bouton « Terminer ».
 - Le temps se met en pause tout seul quand on bâtit, et reprend quand on quitte l'outil Bâtir.
 
+- **Ordinateur** (demande du créateur) : le jeu détecte s'il est utilisé au doigt ou au clavier et à la souris. Sur ordinateur, tout se fait aussi au clavier et à la souris, et les touches sont affichées sur les boutons. Sur téléphone, aucune touche n'est montrée.
+
 ### Limites
 
 - Rester dans la parcelle.
