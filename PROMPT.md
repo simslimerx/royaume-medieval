@@ -148,6 +148,16 @@ Le créateur trouve trop difficile de glisser un rectangle puis de l'accoler jus
 - **Maison rouverte** : si l'on supprime un mur d'une maison fermée, le toit part ; le sol et les meubles restent en attente et reviennent dès qu'on referme.
 - **L'ancien outil du rectangle est retiré.** Les maisons déjà bâties et les plans tout faits restent valables.
 
+**Autres structures à bâtir à la main** (décidées par le créateur, à faire après l'outil Mur, dans l'ordre le plus pratique) :
+
+- **Même geste pour tout ce qui est en longueur** : clôtures, haies, murets et routes se tracent de coin en coin, en chaîne, comme les murs.
+- **Mur bas (muret)** : le même outil Mur, avec une hauteur au choix. Un muret ferme un jardin sans créer de pièce ni de toit.
+- **Passage sans porte** : une ouverture libre dans un mur (arche, passage entre deux pièces, porche).
+- **Portes et fenêtres glissantes** : on les fait glisser le long du mur et on règle leur largeur en tirant leurs bords.
+- **Sol au pinceau, même dehors** : peindre une surface de sol sans pièce fermée (terrasse, cour pavée, parvis).
+- **Poteaux et toits sans murs** : des poteaux et un toit tendu entre eux (halle, auvent, galerie, porche, appentis).
+- Non retenus : le mur courbe, et le choix « couvert ou à ciel ouvert » pour une forme fermée (une forme fermée de murs pleins reçoit toujours un toit ; pour un enclos fermé sans toit, on utilise le muret).
+
 **Idées en réserve, non décidées** (proposées au créateur, qui n'en a retenu aucune pour l'instant) : mesures affichées pendant le tracé ; « pot de peinture » pour habiller pièce par pièce ; pipette pour reprendre l'habillage d'une maison ; styles par niveau de richesse ; ensembles de meubles posés d'un geste ; portes et fenêtres placées d'un toucher ; choix de la forme du toit (quatre pentes ou pignons).
 
 ### Déroulement
