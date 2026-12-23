@@ -243,6 +243,8 @@ Boucle : récolter → engager → produire → vendre → s'agrandir → vendre
 
 Sources de revenus : ventes, magasins, loyers, exportation, impôts.
 
+**Calcul des coûts** (décidé avec le créateur) : aucun prix n'est écrit à la main. Chaque chose a une recette, et son coût vaut les matériaux utilisés plus les jours de travail multipliés par le salaire de l'artisan. Un meuble a sa recette dans le catalogue. Une maison se chiffre sur son plan : murs au mètre, sols et toit au mètre carré, portes et fenêtres à la pièce, durée selon la surface et le nombre d'ouvriers. Les modèles d'un même meuble ont le même coût.
+
 - **Sur ses propriétés**, le joueur est employeur : il fixe prix, loyers et salaires.
 - **Sur les propriétés des autres**, il ne fixe que l'impôt. Les familles décident de leurs bâtiments, de leur métier et de leurs prix.
 - Les prix varient avec l'offre, la demande et la saison.

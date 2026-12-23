@@ -1,0 +1,169 @@
+/**
+ * CONTRAT DE L'ÉTAPE 1 — prototype de construction.
+ *
+ * Ce fichier est écrit par le chef d'orchestre. Il fixe ce que les trois
+ * parties du jeu se doivent l'une à l'autre :
+ *   - le MODÈLE   (src/modele/**)    : l'état du jeu et toutes ses règles, sans écran ;
+ *   - le MOTEUR   (src/jeu/moteur/**): dessine un état à l'écran, vite ;
+ *   - l'INTERFACE (src/jeu/interface/**): gestes du doigt, outils, menus.
+ *
+ * Règles communes :
+ *   - Tout est en mètres dans le monde ; l'origine est le coin haut-gauche du terrain,
+ *     x vers la droite, y vers le bas. Les angles sont en radians.
+ *   - L'état est IMMUABLE : une commande renvoie un nouvel état, elle ne modifie jamais
+ *     l'ancien. Les parties non touchées gardent la même référence (le moteur s'en sert
+ *     pour savoir quoi redessiner).
+ *   - Le modèle ne connaît ni le canvas ni le DOM. Le moteur ne modifie jamais l'état.
+ *   - Les types peuvent être complétés par des champs FACULTATIFS ; un champ existant
+ *     ne change ni de nom ni de sens sans l'accord du chef d'orchestre.
+ */
+import type { Vec } from '../rendu/contrat';
+import type { PlanMaison } from '../modele/plan';
+
+// ───────────────────────────── État du jeu ─────────────────────────────
+
+/** Numéro de version du format de sauvegarde. À augmenter à chaque changement incompatible. */
+export const VERSION_ETAT = 1;
+
+/** Le terrain de l'étape 1 : une seule parcelle rectangulaire. */
+export interface Terrain {
+  largeur: number; // m (20 à l'étape 1)
+  hauteur: number; // m (20 à l'étape 1)
+  graine: number; // pour l'herbe, les fleurs, les variations
+}
+
+/**
+ * Un meuble posé. S'il est dans une maison, x/y/angle sont dans le repère de cette
+ * maison (il la suit quand elle bouge ou tourne) ; sinon `maisonId` est null et
+ * x/y/angle sont dans le monde. La pièce qui le contient se calcule, elle n'est pas stockée.
+ */
+export interface MeublePose {
+  id: string;
+  type: string; // id du catalogue src/donnees/meubles.ts
+  modele: number;
+  graine: number;
+  maisonId: string | null;
+  x: number;
+  y: number;
+  angle: number;
+  l?: number; // taille libre (tapis)
+  h?: number;
+  teinte?: string;
+}
+
+/** Un objet d'extérieur posé (arbre, buisson, lampadaire…), dans le monde. */
+export interface ExterieurPose {
+  id: string;
+  type: string; // id du catalogue src/donnees/exterieur.ts, mode « pose »
+  modele: number;
+  graine: number;
+  x: number;
+  y: number;
+  angle: number;
+  echelle?: number;
+}
+
+/** Un objet tracé au doigt (clôture, muret, haie), dans le monde. */
+export interface TracePose {
+  id: string;
+  type: string; // id du catalogue src/donnees/exterieur.ts, mode « trace »
+  modele: number;
+  graine: number;
+  trace: Vec[]; // déjà lissé et simplifié par le modèle
+  ferme: boolean;
+}
+
+/** Le temps du jeu. */
+export interface Horloge {
+  heure: number; // 0..24
+  /** 0 = en pause ; 1 = une journée en `DUREE_JOUR_S` secondes réelles ; 2 et 3 = plus vite. */
+  vitesse: 0 | 1 | 2 | 3;
+}
+
+/** Durée réelle d'une journée de jeu à la vitesse 1, en secondes. */
+export const DUREE_JOUR_S = 240;
+
+export interface EtatJeu {
+  version: number;
+  terrain: Terrain;
+  /** Chaque maison est un groupe de pièces accolées, avec sa position et son angle. */
+  maisons: readonly PlanMaison[];
+  meubles: readonly MeublePose[];
+  exterieurs: readonly ExterieurPose[];
+  traces: readonly TracePose[];
+  horloge: Horloge;
+}
+
+// ───────────────────────────── Désigner une chose ─────────────────────────────
+
+/** Ce qu'on peut sélectionner, toucher, déplacer ou supprimer. */
+export type Cible =
+  | { genre: 'maison'; maisonId: string }
+  | { genre: 'piece'; maisonId: string; pieceId: string }
+  | { genre: 'sommet'; maisonId: string; pieceId: string; index: number }
+  | { genre: 'mur'; maisonId: string; pieceId: string; cote: number }
+  | { genre: 'ouverture'; maisonId: string; ouvertureId: string }
+  | { genre: 'meuble'; meubleId: string }
+  | { genre: 'exterieur'; exterieurId: string }
+  | { genre: 'trace'; traceId: string };
+
+// ───────────────────────────── Résultat d'une commande ─────────────────────────────
+
+/**
+ * Toute commande du modèle renvoie un Resultat. Quand une limite bloque, `ok` est faux,
+ * `raison` est UNE phrase en français simple pour le joueur (« La pièce sort du terrain. »)
+ * et `zone` montre l'endroit fautif, en mètres dans le monde.
+ */
+export type Resultat =
+  | { ok: true; etat: EtatJeu; cible?: Cible }
+  | { ok: false; raison: string; zone?: Vec[] };
+
+// ───────────────────────────── Affichage (interface → moteur) ─────────────────────────────
+
+/** La caméra. La carte ne tourne jamais. */
+export interface Camera {
+  cx: number; // point du monde au centre de l'écran, m
+  cy: number;
+  echelle: number; // pixels CSS par mètre
+}
+
+export type StyleMarque = 'selection' | 'poignee' | 'poigneeActive' | 'fantome' | 'erreur' | 'aimant';
+
+/** Un dessin de guidage par-dessus la scène : contour, ligne, point ou poignée. */
+export interface Marque {
+  style: StyleMarque;
+  /** Polygone fermé, ligne brisée ouverte, ou un seul point (poignée ronde). En mètres, dans le monde. */
+  points: Vec[];
+  ferme?: boolean;
+  /** Petit texte à côté (ex. « 4,5 m »), facultatif. */
+  texte?: string;
+}
+
+/** Tout ce qui s'affiche sans faire partie de l'état sauvegardé. */
+export interface Affichage {
+  /** Grille discrète, seulement pendant la construction. */
+  grille: boolean;
+  /** Pas de la grille en mètres (0,5 par défaut). */
+  pasGrille?: number;
+  /** Maisons dont le toit doit s'effacer (le moteur anime le fondu). Les autres gardent leur toit. */
+  toitsOuverts: readonly string[];
+  /** Guides : sélection, poignées, fantôme de ce qu'on est en train de poser, zone d'erreur, aimants. */
+  marques: readonly Marque[];
+  /**
+   * État provisoire pendant un geste (pièce en cours de tracé, meuble en cours de déplacement) :
+   * s'il est donné, le moteur dessine celui-ci à la place de l'état validé.
+   */
+  apercu?: EtatJeu;
+}
+
+/** Le moteur de rendu du jeu. Créé une fois par canvas. */
+export interface Moteur {
+  /** À appeler à chaque image (requestAnimationFrame). Ne redessine que ce qui a changé. */
+  rendre(etat: EtatJeu, camera: Camera, affichage: Affichage, tempsS: number): void;
+  /** À appeler quand le canvas change de taille ou d'orientation. Tailles en pixels CSS. */
+  redimensionner(largeurCss: number, hauteurCss: number, densite: number): void;
+  ecranVersMonde(camera: Camera, pointEcran: Vec): Vec;
+  mondeVersEcran(camera: Camera, pointMonde: Vec): Vec;
+  /** Libère caches et calques. */
+  detruire(): void;
+}
