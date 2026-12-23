@@ -211,6 +211,8 @@ Accessoires par pièce :
 - Chaque famille de meubles monte de niveau en niveau : le panier laisse la place au coffre, puis à l'étagère, puis à l'armoire. La famille garde, vend ou déplace l'ancien meuble.
 - Chaque meuble peut aussi recevoir une finition plus riche, sans changer de forme : bois brut, puis bois ciré à ferrures de laiton, puis sculpté et doré, puis incrusté de pierres précieuses. Une maison riche garde ainsi ses coffres, bancs et tonneaux, en plus beaux.
 - Une finition coûte de l'argent et des matériaux, comme tout achat. Les finitions arrivent à l'étape 4, avec les familles et leurs dépenses.
+- **Le choix de la famille** (décidé par le créateur) : quand elle peut monter d'un niveau, une famille choisit pour chaque meuble entre acheter un meuble neuf du niveau supérieur, garder le sien et l'améliorer, ou faire les deux (améliorer l'ancien et acheter le neuf). Acheter coûte toujours plus cher qu'améliorer. Une famille économe améliore, une famille dépensière achète. Le joueur fait ce choix lui-même pour sa propre maison.
+- Un niveau n'a pas besoin d'un meuble entièrement nouveau : il peut être le meuble du niveau précédent, en plus beau.
 
 **Idées de meubles gardées pour plus tard** : table ronde et tabourets, banquette sous la fenêtre, comptoir, métier à tisser, rouet, établi, berceau, peau de bête au sol, sacs de grain, caisses, jarres, bibliothèque haute, canapé, fauteuil rouge.
 
