@@ -117,6 +117,7 @@ Printemps, été, automne et hiver changent le feuillage, les champs, la neige s
 - **Hiver** : neige partout, mais lisible : herbes qui percent, congères, ombres marquées, toits, jardins et chemins bien distincts.
 - **Animaux sauvages** : à leur vraie taille, petits et discrets.
 - **Aperçu de la carte** : avant de brancher la carte dans le jeu, le créateur veut une page où naviguer et zoomer pour juger les textures, les forêts, les montagnes, les océans et un pont.
+- **Plusieurs pays** : le joueur peut garder plusieurs pays côte à côte (créer, nommer, reprendre, supprimer), en plus de l'Atelier.
 - **Mode « Atelier »** : le petit terrain libre du prototype reste disponible à côté de la carte, pour dessiner une maison, la garder comme plan et la poser sur la grande carte.
 - **Vitesses du temps** : inchangées (×1, ×2, ×3).
 
