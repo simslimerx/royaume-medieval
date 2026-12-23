@@ -89,6 +89,7 @@ export function ameliorerOuAcheter(c: Catalogue, e: EntreeCatalogue): Choix | un
   if (!suivant) return undefined;
   const acheter = { e: suivant, prix: coutMeuble(suivant.id).total };
   const vers = Object.values(FINITIONS).find((f) => f.niveau === suivant.niveau)?.id;
-  if (recetteMeuble(e.id).ouvrage === undefined || !vers) return { acheter };
+  // Certains meubles n'ont rien à « finir » (pierre, métal) : on ne propose pas de les améliorer.
+  if (recetteMeuble(e.id).ouvrage === undefined || !vers || MEUBLES[e.id]?.finitionVisible === false) return { acheter };
   return { acheter, ameliorer: { finition: vers, prix: coutAmelioration(e.id, finitionNeuve(e.id), vers).total, visible: !!MEUBLES[e.id]!.finition } };
 }

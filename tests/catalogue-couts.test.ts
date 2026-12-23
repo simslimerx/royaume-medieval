@@ -74,7 +74,8 @@ describe('coûts du catalogue', () => {
       }
       expect(choix!.acheter.e.niveau, x.cle).toBe(x.niveau! + 1);
       expect(choix!.acheter.prix).toBe(coutMeuble(choix!.acheter.e.id).total);
-      expect(!!choix!.ameliorer, x.cle).toBe(recetteMeuble(x.id).ouvrage !== undefined);
+      // Pas d'amélioration proposée pour un meuble sans bâti à « finir » (pierre, métal).
+      expect(!!choix!.ameliorer, x.cle).toBe(recetteMeuble(x.id).ouvrage !== undefined && MEUBLES[x.id]?.finitionVisible !== false);
       if (choix!.ameliorer) {
         expect(FINITIONS[choix!.ameliorer.finition].niveau).toBe(x.niveau! + 1);
         // La phrase « améliorer coûte moins cher » de la fiche en dépend.
