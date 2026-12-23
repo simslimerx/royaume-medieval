@@ -11,6 +11,8 @@ export type Commandes = Readonly<Record<string, (appui?: boolean) => void>>;
 export interface Exterieur {
   catalogue(): void;
   aide(): void;
+  /** Panneau de mesures, pour qui sait qu'il existe. */
+  diagnostic(): void;
   /** Ouvre le menu avec le curseur d'heure sous la main. */
   heure(): void;
   /** Dernière position de la souris sur la carte (px), si elle y est. */
@@ -54,6 +56,7 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
   };
   const vitesse = (v: number): void => s.partie.reglerVitesse(Math.max(0, Math.min(3, v)));
   const tourner = (delta: number) => (): void => {
+    s.nouvelleAction();
     if (!tournerDe(s, delta) && !s.message) s.avis('Choisis d’abord une chose à tourner.');
   };
 
@@ -62,6 +65,7 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
     catalogue: o.catalogue,
     menu: () => s.ouvrir(s.tiroir === 'menu' ? null : 'menu'),
     aide: o.aide,
+    diagnostic: o.diagnostic,
     heure: o.heure,
     echapper: () => {
       if (o.fermerCouche() || o.abandonnerGeste()) return;
@@ -100,6 +104,7 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
     ralentir: () => vitesse(s.partie.etat.horloge.vitesse - 1), accelerer: () => vitesse(s.partie.etat.horloge.vitesse + 1),
     aimant: () => {
       s.aimant = !s.aimant;
+      s.nouvelleAction();
       s.avis(s.aimant ? 'Aimant activé : murs et meubles s’alignent.' : 'Aimant coupé : tout se place librement.');
       s.version++;
     },

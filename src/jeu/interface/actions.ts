@@ -28,6 +28,9 @@ export interface Action {
   second?: boolean;
 }
 
+/** Partout le même nom : celui de la fiche, puis celui du modèle. */
+export const nomComplet = (fiche: string, modele?: string): string => (modele && modele !== fiche ? `${fiche} · ${modele}` : fiche);
+
 /** Nom de ce qui est choisi, et ses boutons. */
 export function contexte(s: Session): { titre: string; actions: Action[] } {
   const { etat } = s.partie;
@@ -73,7 +76,7 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
       const f = m && MEUBLES[m.type];
       if (!m || !f) return { titre: '', actions: [] };
       return {
-        titre: `${f.nom} · ${f.modeles[m.modele] ?? ''}`,
+        titre: nomComplet(f.nom, f.modeles[m.modele]),
         actions: [
           a('modele', 'Modèle suivant', 'modele', () => changerModele(s, 1)),
           a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART)),
@@ -88,7 +91,7 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
       const f = e && ficheExterieur(e.type);
       if (!e || !f) return { titre: '', actions: [] };
       return {
-        titre: f.modeles[e.modele]?.nom ?? f.nom,
+        titre: nomComplet(f.nom, f.modeles[e.modele]?.nom),
         actions: [
           ...plume(c),
           a('modele', 'Modèle suivant', 'modele', () => changerModele(s, 1)),
@@ -103,7 +106,7 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
       const f = t && ficheExterieur(t.type);
       if (!t || !f) return { titre: '', actions: [] };
       return {
-        titre: f.modeles[t.modele]?.nom ?? f.nom,
+        titre: nomComplet(f.nom, f.modeles[t.modele]?.nom),
         actions: [
           ...plume(c),
           a('modele', 'Modèle suivant', 'modele', () => changerModele(s, 1)),
@@ -117,10 +120,13 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
       if (!o) return { titre: '', actions: [] };
       const nom = o.type === 'porte' ? 'Porte' : 'Fenêtre';
       return {
-        titre: (o.style && OUVERTURES[o.style]?.nom) || nom,
+        titre: nomComplet(nom, o.style && OUVERTURES[o.style]?.nom),
         actions: [
           tiroir('ouverture', 'Modèle', 'modele'),
-          a('autre', o.type === 'porte' ? 'Autre porte' : 'Autre fenêtre', o.type, () => s.prendre({ genre: 'ouverture', type: o.type, ...(o.style && { style: o.style }) })),
+...(['porte', 'fenetre'] as const).map((type) => {
+            const [seul, autre] = type === 'porte' ? ['Porte', 'Autre porte'] : ['Fenêtre', 'Autre fenêtre'];
+            return a(type, type === o.type ? autre! : seul!, type, () => s.prendre({ genre: 'ouverture', type, ...(type === o.type && o.style && { style: o.style }) }));
+          }),
           a('supprimer', 'Supprimer', 'supprimer', () => s.appliquer(supprimerOuverture(etat, c.maisonId, c.ouvertureId)), { danger: true }),
         ],
       };

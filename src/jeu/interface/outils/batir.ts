@@ -1,4 +1,4 @@
-import { angleDeTrace, aimanterPoint, contourCible, creerPiece, pieceSous, quoiSous, rectangleTrace } from '../../../modele';
+import { angleDeTrace, aimanterPoint, contourCible, creerPiece, memeCible, pieceSous, quoiSous, rectangleTrace } from '../../../modele';
 import { distancePolygone, contient } from '../../../modele/geometrie';
 import type { Vec } from '../../../rendu/contrat';
 import { boite, tourner } from '../../../rendu/formes';
@@ -6,7 +6,7 @@ import type { Marque } from '../../contrat';
 import { enChoisie } from '../selection';
 import type { Session } from '../session';
 import { deplacer } from './deplacer';
-import { attraper, cotes } from './poignees';
+import { attraper, cotes, murTouche } from './poignees';
 import { enMaison } from './regarder';
 import { Suivi, enMetres } from './suivi';
 import type { GesteOutil, Outil } from './types';
@@ -14,11 +14,14 @@ import type { GesteOutil, Outil } from './types';
 /** Bâtir : tracer une pièce, tirer ses coins et ses murs, la déplacer ; ou bouger la maison entière. */
 export const batir: Outil = {
   viser(s, ecran) {
-    const prise = attraper(s, ecran);
+    const prise = attraper(s, ecran, true);
     if (prise?.genre === 'sommet' || prise?.genre === 'mur') return prise.cible;
     const [c] = quoiSous(s.partie.etat, s.camera.versMonde(ecran), {
       tolerance: s.camera.metres(22), toleranceMur: s.camera.metres(16), genres: s.maisonEntiere ? ['piece', 'maison'] : ['ouverture', 'piece'], preferer: s.selection.cible,
     });
+    // Une porte passe avant le mur qui la porte ; une autre pièce aussi.
+    const mur = !s.maisonEntiere && c?.genre !== 'ouverture' && (!c || (s.selection.cible && memeCible(c, s.selection.cible))) ? murTouche(s, ecran) : null;
+    if (mur) return mur;
     return c ? (s.maisonEntiere ? enMaison(enChoisie(c)) : c) : null;
   },
   toucher(s, ecran) {

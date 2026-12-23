@@ -35,6 +35,9 @@ export interface Application {
   annoncer(texte: string): void;
 }
 
+/** Part de la carte qu'un tiroir peut couvrir, et place prise par autre chose que les images (px). */
+const PART_TIROIR = 0.395;
+const PLACE_TEXTES = 134;
 const PAYSAGE = '(orientation: landscape)';
 /** Le thème bascule un peu avant la nuit noire, pour ne jamais éblouir ; deux seuils évitent les va-et-vient. */
 const NUIT_ON = 0.55;
@@ -119,6 +122,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   const commandes = creerCommandes(s, {
     catalogue: ouvrirCatalogue,
     aide: ouvrirAide,
+    diagnostic: () => { diagnostic.hidden = !diagnostic.hidden; },
     heure() {
       s.ouvrir(s.tiroir === 'menu' ? null : 'menu');
       // Le curseur prend les flèches dès que le menu est en place.
@@ -155,7 +159,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
 
   // ── Diagnostic du moteur
   const diagnostic = h('pre', 'diagnostic');
-  diagnostic.hidden = true;
+  diagnostic.hidden = location.hash !== '#diagnostic';
 
   const bas = h('div', 'bas', tiroir.element, barres.contexte, barres.outils);
   const ecriture = creerEcriture(s);
@@ -175,17 +179,20 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       case 'modele': return tiroirModeles(s, peintre);
       case 'plus': return tiroirPlus(s);
       case 'plans': return tiroirPlans(s, peintre, { tirer: prise.reprendre, supprimer: (p) => void supprimerPlan(p) });
-      case 'menu': return tiroirMenu(s, { enregistrer: (id) => void enregistrerPlan(id), nouveau: () => void nouveauTerrain(), aide: ouvrirAide, diagnostic: () => { diagnostic.hidden = !diagnostic.hidden; s.ouvrir(null); } });
+      case 'menu': return tiroirMenu(s, { enregistrer: (id) => void enregistrerPlan(id), nouveau: () => void nouveauTerrain(), aide: ouvrirAide });
     }
   };
 
   async function enregistrerPlan(maisonId: string): Promise<void> {
-    const n = s.partie.plans.length + 1;
-    const nom = await demander(racine, 'Garder ce plan', 'Donne un nom à cette maison. Tu pourras la reposer ailleurs, avec ses meubles.', [{ texte: 'Annuler', valeur: '' }, { texte: 'Garder', valeur: 'oui', principal: true }], { saisie: `Ma maison ${n}` });
-    if (!nom) return;
+    let n = 1;
+    while (s.partie.plans.some((p) => p.nom === `Ma maison ${n}`)) n++;
+    const parDefaut = `Ma maison ${n}`;
+    const saisi = await demander(racine, 'Garder ce plan', 'Donne un nom à cette maison. Tu pourras la reposer ailleurs, avec ses meubles.', [{ texte: 'Annuler', valeur: '' }, { texte: 'Garder', valeur: 'oui', principal: true }], { saisie: parDefaut });
+    if (saisi === null) return;
+    const nom = saisi.trim() || parDefaut;
     const refus = maisonDe(s.partie.etat, maisonId) ? s.partie.enregistrerPlan(maisonId, nom) : 'Cette maison n’existe plus.';
     if (refus) return s.avis(refus, 'limite');
-    s.avis(`« ${nom.trim()} » est dans tes plans.`);
+    s.avis(`« ${nom} » est dans tes plans.`);
     s.ouvrir('plans');
   }
   async function supprimerPlan(p: PlanTout): Promise<void> {
@@ -222,6 +229,10 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       s.camera.tailler(l, haut, m);
       if (premiere) vueDeDepart();
     } else s.camera.marges = m;
+    // Le tiroir ne couvre jamais plus de 40 % de ce qui reste entre les barres ; ses images s'y ajustent.
+    const carte = paysage ? l - fixe : haut - m.haut - fixe;
+    racine.style.setProperty('--tiroir-max', `${Math.floor(carte * PART_TIROIR)}px`);
+    racine.style.setProperty('--vignette-cote', `${Math.max(40, Math.min(88, Math.floor(carte * PART_TIROIR) - PLACE_TEXTES))}px`);
     const variable = place(barres.contexte) + place(tiroir.element);
     s.camera.masque = { haut: 0, gauche: 0, bas: paysage ? 0 : variable, droite: paysage ? variable : 0 };
     // Les annonces restent au-dessus de la partie visible de la carte.
@@ -241,11 +252,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     }
   };
   function vueDeDepart(): void {
-    s.camera.recadrerTerrain(false);
-    // On ouvre d'un peu plus près, l'herbe d'un bord à l'autre : les pièces se tracent et se touchent mieux.
-    const z = s.camera.zone;
-    const plein = Math.max((z.x1 - z.x0) / partie.etat.terrain.largeur, (z.y1 - z.y0) / partie.etat.terrain.hauteur) / s.camera.vue.echelle;
-    s.camera.zoomer({ x: (z.x0 + z.x1) / 2, y: (z.y0 + z.y1) / 2 }, Math.min(1.75, plein));
+    // L'herbe d'un bord à l'autre, sans bande sombre : les pièces se tracent et se touchent mieux ainsi.
+    s.camera.remplirTerrain();
   }
 
   let vueAvantEcriture: typeof s.camera.vue | null = null;

@@ -1,5 +1,5 @@
 import { contoursMonde, contourCible, distanceAuMur, aimanterArete, aimanterSommet, deplacerArete, deplacerSommet, maisonDe, mesuresPiece, poignees, poseMonde, tailleMeuble, changerMeuble, deplacerMeuble } from '../../../modele';
-import { contient, cote } from '../../../modele/geometrie';
+import { contient, cote, distancePolygone, projeter } from '../../../modele/geometrie';
 import type { Vec } from '../../../rendu/contrat';
 import { boite, rectangle, tourner } from '../../../rendu/formes';
 import type { Cible, EtatJeu, Marque } from '../../contrat';
@@ -9,10 +9,14 @@ import { Suivi, enMetres } from './suivi';
 import { rotationAuDoigt } from './tourner';
 import type { GesteOutil } from './types';
 
+/** Un point tiré vers l'intérieur de la pièce (px) : la poignée est dedans, le dehors reste libre pour tracer. */
+const RETRAIT = 9;
+const RETRAIT_COURT = 27;
+
 /** Poignées de la chose choisie : où elles sont, laquelle est sous le doigt, et ce qu'elles font quand on les tire. */
 export type Prise =
-  | { genre: 'sommet'; point: Vec; cible: Extract<Cible, { genre: 'sommet' }> }
-  | { genre: 'mur'; point: Vec; cible: Extract<Cible, { genre: 'mur' }> }
+  | { genre: 'sommet'; point: Vec; vue: Vec; cible: Extract<Cible, { genre: 'sommet' }> }
+  | { genre: 'mur'; point: Vec; vue: Vec; cible: Extract<Cible, { genre: 'mur' }> }
   | { genre: 'rotation'; point: Vec; pivot: Vec }
   /** Coin d'un tapis ; `sens` : de quel côté du centre il se trouve. */
   | { genre: 'taille'; point: Vec; sens: Vec };
@@ -26,11 +30,28 @@ export function prises(s: Session, etat: EtatJeu, cible: Choisie): Prise[] {
   const res: Prise[] = [];
   const e = s.camera.vue.echelle;
   const etirable = s.outil === 'batir' && cible.genre === 'piece';
+  const contour = etirable ? (contourCible(etat, cible)?.points ?? []) : [];
+  const b = contour.length ? boite(contour) : null;
+  const petit = b ? Math.min(b.x1 - b.x0, b.y1 - b.y0) * e : 0;
+  const milieu = b ? { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 } : { x: 0, y: 0 };
+  const rentrer = (p: Vec, px: number): Vec => {
+    const d = { x: milieu.x - p.x, y: milieu.y - p.y };
+    const k = Math.min(px, petit * 0.28) / e / (Math.hypot(d.x, d.y) || 1);
+    return { x: p.x + d.x * k, y: p.y + d.y * k };
+  };
   for (const p of poignees(etat, cible, 36 / e)) {
     if (p.genre === 'rotation') res.push({ genre: 'rotation', pivot: p.pivot, point: ramenerAlEcran(s, etat, cible, p.point) });
     else if (!etirable) continue;
-    else if (p.genre === 'sommet') res.push({ genre: 'sommet', point: p.point, cible: p.cible });
-    else if (p.longueur * e >= MUR_MIN) res.push({ genre: 'mur', point: p.point, cible: p.cible });
+    else if (p.genre === 'sommet') res.push({ genre: 'sommet', point: p.point, vue: rentrer(p.point, RETRAIT * Math.SQRT2), cible: p.cible });
+    else {
+      const choisi = s.selection.partie?.genre === 'mur' && s.selection.partie.cote === p.cible.cote;
+      const court = p.longueur * e < MUR_MIN;
+      // Un mur court (pan coupé) a sa poignée plus loin dans la pièce, à l'écart de celles des coins.
+      if (court && !choisi && petit < 80) continue;
+      const n = contour.length ? cote(contour, p.cible.cote).n : { x: 0, y: 0 };
+      const r = Math.min(court ? RETRAIT_COURT : RETRAIT, petit * (court ? 0.35 : 0.2)) / e;
+      res.push({ genre: 'mur', point: p.point, vue: { x: p.point.x - n.x * r, y: p.point.y - n.y * r }, cible: p.cible });
+    }
   }
   const tapis = cible.genre === 'meuble' && etat.meubles.find((m) => m.id === cible.meubleId && m.type === 'tapis');
   if (tapis) {
@@ -53,27 +74,54 @@ function ramenerAlEcran(s: Session, etat: EtatJeu, cible: Cible, point: Vec): Ve
   return s.camera.versEcran(dessous).y <= z.y1 - 14 ? dessous : point;
 }
 
-/** Poignée sous le doigt (px), ou null. */
-export function attraper(s: Session, doigt: Vec): Prise | null {
+/** Centre dessiné d'une poignée. */
+export const vuePrise = (q: Prise): Vec => ('vue' in q ? q.vue : q.point);
+
+/** Jusqu'où l'on attrape une poignée depuis le dehors de la pièce (px), quand glisser dehors ne trace pas. */
+const DEHORS = 14;
+
+/**
+ * Poignée sous le doigt (px), ou null. Quand un glissement dehors trace une pièce, les poignées ne s'attrapent
+ * que de l'intérieur : sinon la pièce voisine déformerait la première. `toucher` : simple toucher, plus tolérant.
+ */
+export function attraper(s: Session, doigt: Vec, toucher = false): Prise | null {
   const cible = s.selection.cible;
   if (!cible || s.main) return null;
   const { etat } = s.partie;
   const p = s.camera.versMonde(doigt);
-  const contour = cible.genre === 'piece' ? contourCible(etat, cible)?.points : null;
+  const contour = cible.genre === 'piece' && s.outil === 'batir' ? contourCible(etat, cible)?.points : null;
   let portee = PORTEE;
+  let murs = true;
   if (contour) {
     const b = boite(contour);
-    // Le milieu d'une petite pièce reste libre pour la déplacer ; dehors, on doit pouvoir tracer à côté.
-    if (contient(contour, p)) portee = Math.max(11, Math.min(PORTEE, Math.min(b.x1 - b.x0, b.y1 - b.y0) * s.camera.vue.echelle * 0.3));
-    else portee = Math.max(15, Math.min(PORTEE, 0.7 * s.camera.vue.echelle));
+    const e = s.camera.vue.echelle;
+    // Le milieu d'une petite pièce reste libre pour la déplacer.
+    portee = Math.max(11, Math.min(PORTEE, Math.min(b.x1 - b.x0, b.y1 - b.y0) * e * 0.3));
+    murs = contient(contour, p) || ((!s.tracer || toucher) && distancePolygone(contour, p) * e <= DEHORS);
   }
   let mieux: { q: Prise; d: number } | null = null;
+  const loin = (v: Vec): number => {
+    const e = s.camera.versEcran(v);
+    return Math.hypot(e.x - doigt.x, e.y - doigt.y);
+  };
   for (const q of prises(s, etat, cible)) {
-    const e = s.camera.versEcran(q.point);
-    const d = Math.hypot(e.x - doigt.x, e.y - doigt.y);
-    if (d <= (q.genre === 'rotation' ? 28 : q.genre === 'taille' ? 20 : portee) && (!mieux || d < mieux.d)) mieux = { q, d };
+    if (!murs && q.genre !== 'rotation') continue;
+    const d = Math.min(loin(vuePrise(q)), loin(q.point));
+    if (d <= (q.genre === 'rotation' ? (contour ? 22 : 28) : q.genre === 'taille' ? 20 : portee) && (!mieux || d < mieux.d)) mieux = { q, d };
   }
   return mieux?.q ?? null;
+}
+
+/** Mur de la pièce choisie tout près du doigt : le toucher ne doit pas la désélectionner. */
+export function murTouche(s: Session, doigt: Vec): Extract<Cible, { genre: 'mur' }> | null {
+  const { cible } = s.selection;
+  const c = cible?.genre === 'piece' ? contourCible(s.partie.etat, cible)?.points : null;
+  if (!c || cible?.genre !== 'piece') return null;
+  const p = s.camera.versMonde(doigt);
+  const portee = s.camera.metres(contient(c, p) ? 8 : DEHORS);
+  const ecarts = c.map((a, i) => projeter(p, a, c[(i + 1) % c.length]!).d);
+  const i = ecarts.indexOf(Math.min(...ecarts));
+  return ecarts[i]! <= portee ? { genre: 'mur', maisonId: cible.maisonId, pieceId: cible.pieceId, cote: i } : null;
 }
 
 /** Cotes d'une pièce : tous ses murs, ou seulement le haut et la droite d'un rectangle. */

@@ -107,6 +107,18 @@ export class CameraJeu {
     this.recadrer({ x0: 0, y0: 0, x1: this.terrain.largeur, y1: this.terrain.hauteur }, { anime });
   }
 
+  /** Le plus près possible en gardant le terrain d'un bord à l'autre de l'écran, dans les deux sens. */
+  remplirTerrain(): void {
+    const z = { ...this.zone, y0: 0 };
+    const { largeur, hauteur } = this.terrain;
+    const echelle = borne(Math.max((z.x1 - z.x0) / largeur, (z.y1 - z.y0) / hauteur), this.echelleMin, ECHELLE_MAX);
+    this.aller({
+      echelle,
+      cx: largeur / 2 - ((z.x0 + z.x1) / 2 - this.largeur / 2) / echelle,
+      cy: hauteur / 2 - ((z.y0 + z.y1) / 2 - this.hauteur / 2) / echelle,
+    }, false);
+  }
+
   /** Glisse juste assez pour que `b` sorte de derrière un tiroir ; ne fait rien si on la voit déjà. */
   montrer(b: Boite): void {
     const z = this.zone;

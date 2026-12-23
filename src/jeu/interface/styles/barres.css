@@ -35,12 +35,10 @@
 .contexte .titre { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); max-width: 92%; padding: 2px 12px 1px; border-radius: 10px 10px 0 0; background: var(--verre); font: 600 14px/1.5 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .rangee { display: flex; gap: 2px; padding: 3px 6px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-x; }
 .rangee::-webkit-scrollbar { display: none; }
-.rangee .bi { flex: 1 0 57px; min-height: 52px; touch-action: pan-x; }
+.rangee .bi { flex: 1 0 51px; min-height: 52px; touch-action: pan-x; }
 .tiroir:not([hidden]) + .contexte .titre { display: none; }
 
 .annonces { position: absolute; left: 0; right: 0; top: calc(58px + env(safe-area-inset-top)); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 12px; pointer-events: none; }
-.consigne { display: flex; align-items: center; max-width: 100%; padding-left: 16px; border-radius: 24px; background: var(--actif); color: var(--actif-texte); font-weight: 600; }
-.quitter { flex: none; display: grid; place-items: center; width: 48px; height: 48px; pointer-events: auto; }
 .bulle { max-width: 420px; padding: 9px 16px; border-radius: 18px; background: var(--carte); border: 1px solid var(--trait); opacity: 0; transform: translateY(-6px); transition: opacity 0.18s, transform 0.18s; text-align: center; text-wrap: balance; }
 .bulle.visible { opacity: 1; transform: none; }
 .bulle.limite { border: 2px solid var(--accent); }
@@ -91,10 +89,22 @@
 :root[data-moment='nuit'] .bi.terminer { color: #1c1410; }
 .rangee .bi.terminer { flex-grow: 2; }
 
-.consigne { gap: 10px; padding: 5px 18px 5px 6px; font-size: 14px; font-weight: 500; text-wrap: balance; background: color-mix(in srgb, var(--actif) 92%, transparent); }
+.espace { min-width: 0; height: 48px; display: flex; justify-content: center; }
+.consigne { display: flex; align-items: center; gap: 10px; max-width: 100%; min-height: 48px; padding: 4px 16px 4px 6px; border-radius: 24px; background: color-mix(in srgb, var(--actif) 92%, transparent); color: var(--actif-texte); font-size: 14px; font-weight: 500; line-height: 1.2; text-wrap: balance; }
 .consigne .image { flex: none; width: 38px; }
 .consigne .vignette { margin: 0; border-radius: 50%; }
-.consigne:has(.image[hidden]) { min-height: 44px; padding-left: 18px; }
+.consigne:has(.image[hidden]) { padding-left: 16px; }
+@media (orientation: portrait) {
+  .consigne { position: absolute; top: calc(58px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); }
+  .haut:has(.consigne:not([hidden])) ~ .annonces { top: calc(112px + env(safe-area-inset-top)); }
+}
+/* En paysage, la consigne tient dans la barre du haut : elle ne cache rien de la carte. */
+@media (orientation: landscape) and (max-width: 760px) {
+  .consigne { font-size: 12px; line-height: 1.12; padding: 2px 10px; border-radius: 12px; }
+  .consigne .image { display: none; }
+  .haut { gap: 1px; }
+  .espace { padding: 0 4px; }
+}
 
 .doigt-seul { position: absolute; left: 8px; bottom: calc(var(--bas, 68px) + 8px); display: flex; border-radius: 12px; background: var(--verre); }
 .doigt-seul .bi { width: 56px; border-radius: 12px; }
@@ -105,3 +115,31 @@
 .indication button { min-width: 48px; min-height: 48px; padding: 0 8px; color: var(--accent); font-weight: 600; }
 .ecrit .doigt-seul { visibility: hidden; }
 @media (orientation: landscape) { .doigt-seul { bottom: 8px; } }
+
+/* Téléphone couché et bas : six actions tiennent sans défiler. */
+@media (orientation: landscape) and (max-height: 420px) {
+  .rangee { gap: 0; padding: 2px 3px; }
+  .rangee .bi { min-height: 46px; padding: 2px; gap: 1px; }
+  .rangee .bi .icone { width: 21px; height: 21px; }
+  .rangee .bi span { font-size: 11px; line-height: 1; }
+}
+/* Très petite fenêtre : des icônes seules, leur nom reste lu par les lecteurs d'écran. */
+@media (max-width: 345px) {
+  .haut .bi span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .haut .bi.chantier .icone { display: block; }
+  .haut > .heure + .bi, .haut > .heure + .bi.chantier { flex: 0 0 44px; }
+  .haut .bi { flex: 0 0 44px; }
+  .cadran { display: none; }
+  .indication .schema { display: none; }
+  .outils .bi { min-width: 44px; }
+  .outils .bi span { font-size: 10px; }
+}
+@media (max-width: 305px) {
+  /* Le menu reste dans la barre du bas. */
+  .haut > .bi:last-child { display: none; }
+  .haut { padding-inline: 2px; }
+  .heure { padding: 0 4px; }
+  .heure > span:last-child { min-width: 46px; font-size: 14px; }
+  .outils { padding-inline: 0; }
+  .outils .bi span { display: none; }
+}

@@ -31,7 +31,7 @@ export interface EcouteurGestes {
   glisserFin(p: Vec): void;
   /** Le geste à un doigt s'arrête sans lever : un deuxième doigt arrive, ou le système reprend la main. */
   glisserCoupe(cause: 'deuxieme' | 'systeme' | 'abandon'): void;
-  deuxDebut(centre: Vec): void;
+  deuxDebut(centre: Vec, doigts: readonly Vec[]): void;
   deux(g: DeuxDoigts): void;
   deuxFin(): void;
 }
@@ -73,7 +73,7 @@ export class Gestes {
     this.phase = 'deux';
     this.dernier = null;
     this.mesurer(true);
-    this.e.deuxDebut(this.paire.centre);
+    this.e.deuxDebut(this.paire.centre, [...this.doigts.values()].map((d) => ({ ...d })));
   }
 
   /** Reprend un doigt déjà en train de glisser ailleurs (un objet tiré hors d'un tiroir). */

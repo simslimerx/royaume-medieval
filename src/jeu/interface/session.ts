@@ -9,7 +9,7 @@ import { batir } from './outils/batir';
 import { deplacer } from './outils/deplacer';
 import { jardin } from './outils/jardin';
 import { meubler } from './outils/meubler';
-import { attraper, prises, tirer } from './outils/poignees';
+import { attraper, prises, tirer, vuePrise } from './outils/poignees';
 import { gestePoser, toucherAvec } from './outils/poser';
 import { regarder } from './outils/regarder';
 import { RotationDeux } from './outils/tourner';
@@ -33,6 +33,9 @@ export interface Avis {
   reste: number;
 }
 
+/** Première phrase d'un message qui en colle plusieurs. */
+export const unePhrase = (texte: string): string => /^.*?[.!?](?=\s+\p{Lu})/u.exec(texte)?.[0] ?? texte;
+
 const OUTILS: Record<NomOutil, Outil> = { regarder, batir, meubler, jardin };
 /** Une pancarte en cours d'écriture. Le texte n'est enregistré qu'à la validation : un seul pas. */
 export interface Ecriture {
@@ -45,8 +48,10 @@ export interface Ecriture {
 const BORD = 40;
 const DUREE_REBOND = 0.3;
 /** Deux doigts : à partir d'où l'on est sûr qu'ils tournent (rad), s'écartent (logarithme du rapport) ou glissent ensemble (px). */
-const TOURNER = 0.1;
+const TOURNER = (13 * Math.PI) / 180;
 const PINCER = 0.1;
+/** Au-delà (×0,85 ou ×1,18), ce n'est plus une rotation. */
+const ECART_TOURNER = 0.165;
 const GLISSER_DEUX = 26;
 
 /**
@@ -79,7 +84,7 @@ export class Session implements EcouteurGestes {
   private surCarte = false;
   /** Le défilement au bord attend que le doigt soit d'abord passé au large du bord. */
   private auLarge = false;
-  private deuxDoigts: { mode: 'attente' | 'carte'; facteur: number; centre: Vec } | { mode: 'tourner'; r: RotationDeux } | null = null;
+  private deuxDoigts: { mode: 'attente' | 'carte'; facteur: number; centre: Vec } | { mode: 'tourner'; r: RotationDeux; angle: number; retard: number; centre: Vec } | null = null;
   private dernierDeux: 'carte' | 'tourner' = 'carte';
   private duTiroir: NomTiroir | null = null;
   private longue: Choisie | null = null;
@@ -104,6 +109,7 @@ export class Session implements EcouteurGestes {
     else this.partie.reprendre();
   }
   changerOutil(o: NomOutil): void {
+    this.nouvelleAction();
     this.finirEcriture(true);
     this.arreterGeste();
     this.entrerDans(o);
@@ -129,6 +135,7 @@ export class Session implements EcouteurGestes {
   }
   /** `fini` : le joueur a dit « Terminer » ; ce qu'il a posé en dernier reste choisi. */
   prendre(m: Main | null, fini = false): void {
+    this.nouvelleAction();
     if (this.tiroir === 'modele') this.tiroir = null;
     // « Terminer » rend le tiroir d'où venait l'objet, prêt pour le suivant.
     if (fini && this.duTiroir) this.tiroir = this.duTiroir;
@@ -157,6 +164,7 @@ export class Session implements EcouteurGestes {
 
   /** Applique le résultat d'une commande de bouton : un pas d'annulation, une phrase si besoin. */
   appliquer(r: ResultatDetaille, choisir = true): boolean {
+    this.nouvelleAction();
     if (!r.ok) {
       this.avis(r.raison, 'limite');
       this.vibrer(22);
@@ -198,7 +206,10 @@ export class Session implements EcouteurGestes {
     if (!e) return;
     this.ecriture = null;
     this.guides = { marques: [] };
-    if (garder && e.retenu && e.retenu !== e.base) this.partie.valider(e.retenu);
+    if (garder && e.retenu && e.retenu !== e.base) {
+      this.partie.valider(e.retenu);
+      this.partie.finir();
+    }
     this.version++;
   }
 
@@ -212,16 +223,28 @@ export class Session implements EcouteurGestes {
   annuler(): void {
     this.finirEcriture(false);
     this.arreterGeste();
+    this.nouvelleAction();
     this.partie.annuler();
   }
   refaire(): void {
     this.finirEcriture(false);
     this.arreterGeste();
+    this.nouvelleAction();
     this.partie.refaire();
   }
 
-  avis(texte: string, ton: Avis['ton'] = 'info'): void {
-    if (texte) this.message = { texte, ton, reste: Math.min(6, 2 + texte.length * 0.035) };
+  private dejaDit = '';
+  /** Une seule phrase à la fois ; la même ne revient pas tant que le joueur n'a rien fait d'autre. */
+  avis(tout: string, ton: Avis['ton'] = 'info'): void {
+    const texte = unePhrase(tout);
+    if (!texte || texte === this.dejaDit) return;
+    this.dejaDit = texte;
+    this.message = { texte, ton, reste: Math.min(6, 2 + texte.length * 0.035) };
+  }
+  /** Le joueur passe à autre chose : la phrase d'avant n'a plus lieu d'être. */
+  nouvelleAction(): void {
+    this.message = null;
+    this.dejaDit = '';
   }
   rebondir(): void {
     this.rebond = DUREE_REBOND;
@@ -234,6 +257,7 @@ export class Session implements EcouteurGestes {
   // ───────────────────────────── Gestes ─────────────────────────────
 
   toucher(ecran: Vec, { double }: { double: boolean }): void {
+    this.nouvelleAction();
     this.version++;
     // Pendant l'écriture, la carte ne sert qu'à valider.
     if (this.ecriture) return this.finirEcriture(true);
@@ -272,6 +296,7 @@ export class Session implements EcouteurGestes {
   }
 
   glisserDebut(depart: Vec, p: Vec, { long, suite }: { long: boolean; suite: boolean }): void {
+    this.nouvelleAction();
     this.doigt = p;
     this.geste = null;
     this.carteAuDoigt = false;
@@ -328,15 +353,16 @@ export class Session implements EcouteurGestes {
     this.deuxFin();
   }
 
-  deuxDebut(centre: Vec): void {
+  deuxDebut(centre: Vec, doigts: readonly Vec[]): void {
     this.longue = null;
     if (this.ecriture) return;
-    this.deuxDoigts = { mode: this.peutTourner() ? 'attente' : 'carte', facteur: 1, centre };
+    this.nouvelleAction();
+    this.deuxDoigts = { mode: this.peutTourner(doigts) ? 'attente' : 'carte', facteur: 1, centre };
   }
 
   /**
-   * Avec une chose choisie, tourner les doigts la fait tourner ; les écarter ou les glisser ensemble zoome et
-   * déplace la carte. L'intention se décide une fois, dès qu'elle est nette, et vaut jusqu'au lever des doigts.
+   * Avec une chose choisie, tourner franchement les doigts sans les écarter la fait tourner ; tout le reste zoome
+   * et déplace la carte. L'intention se décide une fois, dès qu'elle est nette, et vaut jusqu'au lever des doigts.
    */
   deux(g: DeuxDoigts): void {
     let d = this.deuxDoigts;
@@ -344,28 +370,31 @@ export class Session implements EcouteurGestes {
     if (d.mode === 'attente') {
       d.facteur *= g.facteur;
       const [tourne, ecarte, glisse] = [Math.abs(g.angle), Math.abs(Math.log(d.facteur)), Math.hypot(g.centre.x - d.centre.x, g.centre.y - d.centre.y)];
-      // Tourner et écarter se mesurent pareil : le chemin des doigts rapporté à leur distance. Le plus grand l'emporte, franchement.
-      const franc = Math.max(tourne, ecarte) > 0.35;
-      if (tourne > TOURNER && (franc ? tourne >= ecarte : tourne > ecarte * 1.5)) {
-        this.deuxDoigts = d = { mode: 'tourner', r: new RotationDeux(this, this.selection.cible!) };
+      if (tourne >= TOURNER && ecarte <= ECART_TOURNER) {
+        this.deuxDoigts = d = { mode: 'tourner', r: new RotationDeux(this, this.selection.cible!), angle: g.angle, retard: g.angle, centre: g.centre };
         this.vibrer(10);
-      } else if ((ecarte > PINCER && (franc || ecarte > tourne * 1.5)) || (glisse > GLISSER_DEUX && tourne < TOURNER / 2)) {
+      } else if (ecarte > ECART_TOURNER || (ecarte > PINCER && ecarte > tourne * 0.6) || (glisse > GLISSER_DEUX && tourne < TOURNER / 2)) {
         this.camera.pincer(d.centre, g.avant, d.facteur / g.facteur);
         this.deuxDoigts = d = { ...d, mode: 'carte' };
       } else return;
     }
-    if (d.mode === 'tourner') d.r.tourner(g.angle, g.centre);
-    else this.camera.pincer(g.avant, g.centre, g.facteur);
+    if (d.mode === 'tourner') {
+      [d.angle, d.centre] = [g.angle, g.centre];
+      d.r.tourner(d.angle - d.retard, d.centre);
+    } else this.camera.pincer(g.avant, g.centre, g.facteur);
   }
   deuxFin(): void {
     const d = this.deuxDoigts;
     if (!d) return;
     this.deuxDoigts = null;
     this.dernierDeux = d.mode === 'tourner' ? 'tourner' : 'carte';
-    if (d.mode === 'tourner') d.r.finir();
+    if (d.mode === 'tourner') {
+      if (d.retard) d.r.tourner(d.angle, d.centre);
+      d.r.finir();
+    }
     this.version++;
   }
-  private peutTourner(): boolean {
+  private peutTourner(doigts: readonly Vec[]): boolean {
     const c = this.selection.cible;
     if (this.main || !seTourne(this.partie.etat, c)) return false;
     // Chose sortie de l'écran : on ne la tournerait pas sans le voir.
@@ -373,7 +402,10 @@ export class Session implements EcouteurGestes {
     const z = this.camera.zone;
     if (!b) return false;
     const [p, q] = [this.camera.versEcran({ x: b.x0, y: b.y0 }), this.camera.versEcran({ x: b.x1, y: b.y1 })];
-    return q.x > z.x0 && p.x < z.x1 && q.y > z.y0 && p.y < z.y1;
+    if (q.x <= z.x0 || p.x >= z.x1 || q.y <= z.y0 || p.y >= z.y1) return false;
+    // Des doigts posés loin de la chose s'adressent à la carte.
+    const portee = Math.max(80, 1.5 * Math.max(q.x - p.x, q.y - p.y));
+    return doigts.some((v) => Math.hypot(v.x - (p.x + q.x) / 2, v.y - (p.y + q.y) / 2) <= portee);
   }
 
   // ───────────────────────────── Clavier et souris ─────────────────────────────
@@ -474,6 +506,12 @@ export class Session implements EcouteurGestes {
   avancer(dt: number): void {
     this.partie.avancer(dt);
     this.camera.avancer(dt);
+    // La chose rattrape en douceur l'angle qu'il a fallu pour reconnaître le geste.
+    const d = this.deuxDoigts;
+    if (d?.mode === 'tourner' && d.retard) {
+      d.retard = Math.abs(d.retard) < 0.004 ? 0 : d.retard * Math.exp(-dt * 16);
+      d.r.tourner(d.angle - d.retard, d.centre);
+    }
     this.deriver(dt);
     this.rebond = Math.max(0, this.rebond - dt);
     if (this.message && (this.message.reste -= dt) <= 0) this.message = null;
@@ -529,7 +567,7 @@ export class Session implements EcouteurGestes {
         for (const q of prises(this, etat, c)) {
           if (q.genre === 'rotation') res.push({ style: 'aimant', points: [this.pied(etat, c, q.point), q.point] });
           const active = !!partie && 'cible' in q && q.genre === partie.genre && (q.cible.genre === 'sommet' ? partie.genre === 'sommet' && q.cible.index === partie.index : partie.genre === 'mur' && q.cible.cote === partie.cote);
-          res.push({ style: active ? 'poigneeActive' : 'poignee', points: [q.point] });
+          res.push({ style: active ? 'poigneeActive' : 'poignee', points: [vuePrise(q)] });
         }
       }
     }

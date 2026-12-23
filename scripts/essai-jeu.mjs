@@ -134,7 +134,7 @@ const controlerPlace = (t, ou) => t.lire((nom) => {
     if (!e.offsetParent || getComputedStyle(e).visibility === 'hidden') continue;
     const b = e.getBoundingClientRect();
     if (b.width < 43.5 || b.height < 43.5) fautes.push(`${nom} : bouton « ${e.textContent || e.getAttribute('aria-label')} » de ${b.width.toFixed(0)} × ${b.height.toFixed(0)} px`);
-    for (const s of e.querySelectorAll('span, b')) if (s.clientWidth && (s.scrollWidth > s.clientWidth + 1 || s.getBoundingClientRect().right > b.right + 1)) fautes.push(`${nom} : « ${s.textContent} » est coupé`);
+    for (const s of e.querySelectorAll('span, b')) if (s.clientWidth > 1 && (s.scrollWidth > s.clientWidth + 1 || s.getBoundingClientRect().right > b.right + 1)) fautes.push(`${nom} : « ${s.textContent} » est coupé`);
   }
   return fautes;
 }, ou);
@@ -171,13 +171,12 @@ async function partie(vue) {
   await t.bouton('Plus', '.contexte');
   await photo('plus');
   await t.bouton('Plus', '.contexte');
-  await t.toucher(await m(5, 14.4));
   await t.glisser([await m(11.05, 6.05), await m(14.05, 10.05)]);
   [maison] = await maisons();
   verifier((await maisons()).length === 1 && maison.pieces.length === 2, 'deux pièces dans la même maison');
 
   // ── Tirer un mur de la pièce choisie
-  await t.glisser([await m(14, 8), await m(14.8, 8.1), await m(15.03, 8.1)], () => photo('mur-tire', false));
+  await t.glisser([await m(13.75, 8), await m(14.6, 8.1), await m(14.78, 8.1)], () => photo('mur-tire', false));
   verifier(Math.max(...(await maisons())[0].pieces[1].contour.map((p) => p.x)) - 9 > -0.02, 'le mur de droite a reculé d’un mètre');
 
   // ── Sol, murs, toit
@@ -354,7 +353,8 @@ async function partie(vue) {
     const r = document.querySelector('.curseur').getBoundingClientRect();
     const h = Number(document.querySelector('.curseur').value);
     const px = (v) => r.x + 8 + ((r.width - 16) * v) / 24;
-    return { y: r.y + r.height / 2, de: px(h), a: px(22.5) };
+    // Un trajet assez long pour être un vrai glissement, d'où que l'on parte.
+    return { y: r.y + r.height / 2, de: px(Math.min(h, 12)), a: px(22.5) };
   });
   await t.glisser([{ x: c.de, y: c.y }, { x: c.a, y: c.y }]);
   verifier(Math.abs((await t.etat()).horloge.heure - 22.5) < 1.2, `il est environ 22 h 30 (${(await t.etat()).horloge.heure})`);
@@ -431,6 +431,131 @@ async function menus(vue) {
   await t.bouton('Annuler', '.haut');
   verifier((await t.etat()).maisons.length === 1, 'et retrouvé avec Annuler');
   await contexte.close();
+}
+
+/** Pièces accolées à la suite (G1), puis chaque sélection et chaque tiroir sur de petits écrans (G4, G6). */
+async function accoler() {
+  const { contexte, t } = await ouvrir('portrait');
+  await t.bouton('Bâtir');
+  let essais = 0;
+  for (const ecart of [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 18, 21, 24, 26, 30]) {
+    for (const y of [262, 330]) {
+      await t.glisser([{ x: 80, y: 250 }, { x: 240, y: 400 }]);
+      const avant = await t.lire(() => JSON.stringify(window.jeu.session.partie.etat.maisons[0].pieces[0].contour));
+      const droite = await t.lire(() => {
+        const s = window.jeu.session;
+        const m = s.partie.etat.maisons[0];
+        return s.camera.versEcran({ x: m.x + Math.max(...m.pieces[0].contour.map((p) => p.x)), y: 0 }).x;
+      });
+      await t.glisser([{ x: droite + ecart, y }, { x: 340, y: y + 130 }]);
+      const etat = await t.etat();
+      const pieces = etat.maisons.flatMap((m) => m.pieces.map((p) => JSON.stringify(p.contour)));
+      verifier(pieces.includes(avant), `à ${ecart} px, la première pièce ne change pas`);
+      verifier(pieces.length === 2, `à ${ecart} px, une deuxième pièce naît (${pieces.length})`);
+      essais++;
+      await t.bouton('Annuler', '.haut');
+      await t.bouton('Annuler', '.haut');
+      await t.lire(() => window.jeu.session.selection.choisir(null));
+    }
+  }
+  console.log(`${essais} pièces accolées, aucune ne déforme la première.`);
+  await contexte.close();
+}
+
+async function petitsEcrans() {
+  const lignes = [];
+  for (const [l, haut] of [[360, 640], [360, 560], [390, 844], [640, 360], [844, 390]]) {
+    const { contexte, page, t } = await ouvrir('portrait');
+    await page.setViewportSize({ width: l, height: haut });
+    await t.attendre(300);
+    const nom = `${l}x${haut}`;
+    const placer = (f) => t.lire(f).then(() => t.attendre(120));
+    const controler = async (quoi) => {
+      const r = await t.lire(() => {
+        const b = document.querySelector('.rangee');
+        const cache = b.offsetParent && Math.max(b.scrollWidth - b.clientWidth, b.scrollHeight - b.clientHeight);
+        return { cache, noms: [...b.children].map((x) => x.textContent) };
+      });
+      if (r.cache > 1) erreurs.push(`${nom}, ${quoi} : ${r.cache} px d’actions hors de vue (${r.noms.join(', ')})`);
+      erreurs.push(...(await controlerPlace(t, `${nom}, ${quoi}`)));
+    };
+    await placer(() => {
+      const { session: s } = window.jeu;
+      s.changerOutil('batir');
+      s.ouvrir('plans');
+    });
+    await t.bouton('Maison d’artisan en L', '.tiroir');
+    const centre = await t.lire(() => { const z = window.jeu.session.camera.zone; return { x: (z.x0 + z.x1) / 2, y: (z.y0 + z.y1) / 2 }; });
+    await t.toucher(centre);
+    await controler('maison');
+    const choisir = (genre) => t.lire((g) => {
+      const { session: s } = window.jeu;
+      const m = s.partie.etat.maisons[0];
+      s.changerOutil(g === 'meuble' ? 'meubler' : 'batir');
+      s.ouvrir(null);
+      s.selection.choisir(g === 'piece' ? { genre: g, maisonId: m.id, pieceId: m.pieces[0].id } : g === 'sommet' ? { genre: g, maisonId: m.id, pieceId: m.pieces[0].id, index: 0 } : g === 'mur' ? { genre: g, maisonId: m.id, pieceId: m.pieces[0].id, cote: 0 } : g === 'ouverture' ? { genre: g, maisonId: m.id, ouvertureId: m.ouvertures[0].id } : { genre: g, meubleId: s.partie.etat.meubles.find((x) => x.type === 'tapis')?.id ?? s.partie.etat.meubles[0].id });
+    }, genre).then(() => t.attendre(120));
+    for (const g of ['piece', 'sommet', 'mur', 'ouverture', 'meuble']) {
+      await choisir(g);
+      await controler(g);
+      if (g === 'piece') {
+        await t.bouton('Plus', '.contexte');
+        for (const n of ['Pan coupé', 'Maison entière', 'Dupliquer', 'Supprimer']) verifier(await t.lire((x) => [...document.querySelectorAll('.tiroir button')].some((b) => { const r = b.getBoundingClientRect(); return b.textContent === x && r.bottom <= innerHeight && r.right <= innerWidth && b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), n), `${nom} : ${n} visible dans Plus`);
+      }
+    }
+    for (const main of [{ genre: 'exterieur', type: 'chene', modele: 0 }, { genre: 'exterieur', type: 'pancarte_piquet', modele: 0 }, { genre: 'trace', type: 'haie', modele: 0 }, { genre: 'ouverture', type: 'porte' }]) {
+      await t.lire((m) => { const { session: s } = window.jeu; s.changerOutil(m.genre === 'ouverture' ? 'batir' : 'jardin'); s.ouvrir(null); s.prendre(m); }, main);
+      await t.attendre(120);
+      await controler(`${main.type} en main`);
+      if (main.type === 'porte') await page.screenshot({ path: join(sortie, `taille-${nom}-porte.png`) });
+      if (main.genre === 'ouverture') continue;
+      await t.lire(() => { window.jeu.session.camera.recadrerTerrain(false); });
+      const a = await t.m(2.5, 17.5);
+      if (main.genre === 'trace') await t.glisser([a, await t.m(8, 17.5)]);
+      else await t.toucher(main.type === 'chene' ? await t.m(3, 3.2) : await t.m(16.5, 17));
+      await t.lire(() => { const { session: s } = window.jeu; s.finirEcriture(true); s.prendre(null); s.ouvrir(null); });
+      await t.attendre(120);
+      await controler(`${main.type} choisi`);
+    }
+    // Part de la carte couverte par chaque tiroir.
+    const parts = {};
+    for (const [tiroir, outil] of [['meubles', 'meubler'], ['jardin', 'jardin'], ['menu', 'regarder'], ['plans', 'regarder'], ['sol', 'batir'], ['toit', 'batir'], ['plus', 'batir'], ['ouverture', 'batir']]) {
+      if (outil === 'batir') await choisir(tiroir === 'ouverture' ? 'ouverture' : 'piece');
+      else await t.lire((o) => { window.jeu.session.changerOutil(o); window.jeu.session.selection.choisir(null); }, outil);
+      await t.lire((x) => window.jeu.session.ouvrir(x), tiroir);
+      await t.attendre(260);
+      parts[tiroir] = await t.lire(() => {
+        const r = (s) => document.querySelector(s).getBoundingClientRect();
+        const [d, o, h] = [r('.tiroir'), r('.outils'), r('.haut .heure')];
+        const carte = innerWidth > innerHeight ? o.left * (innerHeight - h.bottom) : innerWidth * (o.top - h.bottom);
+        return Math.round((d.width * d.height * 1000) / carte) / 10;
+      });
+      erreurs.push(...(await controlerPlace(t, `${nom}, tiroir ${tiroir}`)));
+      if (parts[tiroir] > 40) erreurs.push(`${nom} : le tiroir ${tiroir} couvre ${parts[tiroir]} % de la carte`);
+      if (['meubles', 'menu', 'plus'].includes(tiroir)) {
+        await t.attendre(700);
+        await page.screenshot({ path: join(sortie, `taille-${nom}-${tiroir}.png`) });
+      }
+    }
+    lignes.push({ écran: nom, ...parts });
+    await contexte.close();
+  }
+  console.log('Part de la carte couverte par chaque tiroir (%) :');
+  console.table(lignes);
+  // Fenêtres minuscules : rien ne dépasse.
+  for (const largeur of [320, 280]) {
+    const { contexte, page, t } = await ouvrir('portrait');
+    await page.setViewportSize({ width: largeur, height: 568 });
+    await t.attendre(400);
+    erreurs.push(...(await controlerPlace(t, `${largeur} px`)));
+    await t.bouton('Bâtir', '.outils');
+    await t.attendre(300);
+    erreurs.push(...(await controlerPlace(t, `${largeur} px, Bâtir`)));
+    const dehors = await t.lire(() => [...document.querySelectorAll('.haut button, .outils button')].filter((b) => b.offsetParent).filter((b) => { const r = b.getBoundingClientRect(); return r.right > innerWidth + 0.5 || r.left < -0.5 || !b.getAttribute('aria-label') || !b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }).length);
+    verifier(dehors === 0, `à ${largeur} px, tous les boutons du haut et du bas sont entiers, libres et nommés`);
+    await page.screenshot({ path: join(sortie, `taille-${largeur}.png`) });
+    await contexte.close();
+  }
 }
 
 /** L'objet reste en main, le temps s'arrête en Bâtir, la page Niveaux. */
@@ -675,7 +800,7 @@ async function mesurer() {
     const ys = m.pieces[0].contour.map((p) => p.y + m.y);
     return { x: Math.min(...xs), y: (Math.min(...ys) + Math.max(...ys)) / 2 };
   });
-  await va(await t.m(mur.x, mur.y), await t.m(mur.x - 1.6, mur.y));
+  await va(await t.m(mur.x + 0.25, mur.y), await t.m(mur.x - 1.35, mur.y));
   await relever('mur tiré');
   console.table(lignes);
   await contexte.close();
@@ -683,18 +808,22 @@ async function mesurer() {
 
 let echec = null;
 try {
-  for (const vue of options.vue === 'ordinateur' ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
+  for (const vue of ['ordinateur', 'tailles', 'accoler'].includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
     if (!('mesure' in options)) {
       await partie(vue);
       await menus(vue);
       await decisions(vue);
+      if (vue === 'portrait') await accoler();
+      if (vue === 'paysage') await petitsEcrans();
     }
   }
   if (!options.vue || options.vue === 'ordinateur') {
     await ordinateur(1366, 768, true);
     await ordinateur(1920, 1080, false);
   }
-  if (options.vue !== 'ordinateur') await mesurer();
+  if (options.vue === 'tailles') await petitsEcrans();
+  if (options.vue === 'accoler') await accoler();
+  if (!['ordinateur', 'tailles', 'accoler'].includes(options.vue)) await mesurer();
 } catch (e) {
   echec = e;
   await derniere?.screenshot({ path: join(sortie, 'echec.png') }).catch(() => {});

@@ -132,7 +132,7 @@ describe('bâtir', () => {
     t.toucher(8, 11.1);
     expect(t.s.main).toMatchObject({ genre: 'ouverture', type: 'porte' });
     faire(t.s, 'terminer');
-    faire(t.s, 'autre');
+    faire(t.s, 'porte');
     expect(t.s.main).toMatchObject({ genre: 'ouverture', type: 'porte' });
     faire(t.s, 'terminer');
     t.toucher(8, 9);

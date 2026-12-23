@@ -15,7 +15,7 @@ const ordinateur = () => {
   const journal: string[] = [];
   let couche = false;
   const commandes = creerCommandes(t.s, {
-    catalogue: () => journal.push('catalogue'), aide: () => journal.push('aide'), heure: () => journal.push('heure'),
+    catalogue: () => journal.push('catalogue'), aide: () => journal.push('aide'), diagnostic: () => journal.push('diagnostic'), heure: () => journal.push('heure'),
     pointeur: () => t.px(9, 9), fermerCouche: () => couche && ((couche = false), true), abandonnerGeste: () => t.gestes.abandonner(),
   });
   const clavier = new Clavier(t.s, commandes);

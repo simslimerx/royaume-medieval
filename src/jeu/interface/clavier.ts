@@ -82,6 +82,7 @@ export const RACCOURCIS: readonly Raccourci[] = [
   { commande: 'accelerer', libelle: 'Accélérer le temps', groupe: 'Temps et aides', touches: [c('Period')] },
   { commande: 'heure', libelle: 'Régler l’heure', groupe: 'Temps et aides', touches: [l('h')] },
   { commande: 'aimant', libelle: 'Aimant', groupe: 'Temps et aides', touches: [l('g')] },
+  { commande: 'diagnostic', libelle: 'Mesures', groupe: 'Temps et aides', touches: [l('f2')], discret: true },
   { commande: 'aide', libelle: 'Panneau des touches', groupe: 'Temps et aides', touches: [l('?'), l('f1')] },
 ];
 
@@ -112,7 +113,7 @@ function correspond(t: Touche, e: Appui): boolean {
   if (t.code) return t.code === e.code && (!t.alt || !!t.maj === e.shiftKey);
   const cle = e.key.toLowerCase();
   // « ? » et « + » demandent Maj sur certains claviers : là, Maj n'est pas un choix du joueur.
-  return t.cle === cle && (!/^[a-z]/.test(cle) || cle === 'f1' || !!t.maj === e.shiftKey);
+  return t.cle === cle && (!/^[a-z]/.test(cle) || /^f\d/.test(cle) || !!t.maj === e.shiftKey);
 }
 
 /** Raccourci de cet appui dans cet outil, ou null. */

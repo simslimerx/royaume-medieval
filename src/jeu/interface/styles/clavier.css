@@ -14,8 +14,10 @@
 .mode-clavier .haut .bi.longue .icone { margin-left: 11px; }
 .mode-clavier .rangee .bi.longue { min-width: 92px; }
 .mode-clavier .rangee .bi.longue .icone { align-self: flex-start; margin-left: 12px; }
+.mode-clavier .haut > .heure + .vitesse.longue { flex-basis: 128px; }
+.mode-clavier .haut .vitesse.longue::after { content: 'Espace : pause'; }
 .mode-clavier .doigt-seul .bi { width: 68px; }
-.mode-clavier .haut .bi.chantier { flex-basis: 74px; min-width: 70px; }
+.mode-clavier .haut > .heure + .bi.chantier { flex-basis: 74px; min-width: 70px; }
 .mode-clavier .haut .bi.chantier span { padding-right: 0; }
 .mode-clavier .haut .bi.chantier::after { display: none; }
 @media (hover: hover) {
@@ -36,7 +38,7 @@ kbd { padding: 3px 8px 2px; border-radius: 6px; background: var(--carte); font-s
   .haut, .annonces { right: 92px; }
   .haut { padding: 8px 10px; }
   .rangee .bi { width: auto; min-width: 80px; min-height: 60px; }
-  .tiroir { width: 340px; }
+  .tiroir { width: min(340px, var(--tiroir-max, 340px)); }
   .etagere { grid-template-columns: repeat(3, 1fr); }
   .contenu { padding-inline: 24px; }
 }

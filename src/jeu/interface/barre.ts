@@ -1,3 +1,4 @@
+import { ALLURES } from '../../modele';
 import { type Action, consigne, contexte } from './actions';
 import type { Peintre } from '../../catalogue/peintre';
 import type { Commandes } from './commandes';
@@ -15,7 +16,9 @@ import type { Session } from './session';
 /** Les barres : heure et réglages en haut, outils sous le pouce, actions de la chose choisie. */
 
 const OUTILS: readonly [NomOutil, NomIcone, string][] = [['regarder', 'regarder', 'Regarder'], ['batir', 'batir', 'Bâtir'], ['meubler', 'meubler', 'Meubler'], ['jardin', 'jardin', 'Jardin']];
-const VITESSES: readonly [NomIcone, string][] = [['pause', 'Pause'], ['lecture', 'Temps ×1'], ['vite', 'Temps ×2'], ['vite', 'Temps ×3']];
+const ICONES_VITESSE: readonly NomIcone[] = ['pause', 'lecture', 'vite', 'vite'];
+/** Ce que le modèle annonce pour chaque vitesse : aucun chiffre écrit ici. */
+export const texteVitesse = (v: 0 | 1 | 2 | 3): string => (v ? `×${String(ALLURES[v]).replace('.', ',')}` : 'Pause');
 
 export const texteHeure = (heure: number): string => `${Math.floor(heure)} h ${String(Math.floor((heure % 1) * 60)).padStart(2, '0')}`;
 
@@ -38,16 +41,30 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
   const lecture = h('span', '');
   /** Bouton d'une commande : le clic et la touche font la même chose. */
   const cmd = (commande: string, ic: NomIcone, libelle: string, classe = ''): HTMLButtonElement => marquer(boutonIcone(classe, ic, libelle, () => commandes[commande]!()), commande, libelle);
-  const heure = marquer(bouton('heure', () => commandes['heure']!(), h('span', 'cadran', aiguille), lecture), 'heure', 'Régler l’heure');
+  // Cinq touchers rapides sur l'heure : le panneau de mesures, pour qui sait qu'il existe.
+  let touchers: number[] = [];
+  const heure = marquer(bouton('heure', () => {
+    commandes['heure']!();
+    const t = performance.now();
+    touchers = [...touchers.filter((x) => t - x < 2500), t];
+    if (touchers.length < 5) return;
+    touchers = [];
+    s.ouvrir(null);
+    commandes['diagnostic']!();
+  }, h('span', 'cadran', aiguille), lecture), 'heure', 'Régler l’heure');
   heure.setAttribute('aria-label', 'Régler l’heure');
-  const vitesse = marquer(boutonIcone('', 'lecture', '', () => commandes['basculerVitesse']!()), 'pause', 'Pause ou reprise');
+  const vitesse = marquer(boutonIcone('', 'lecture', '', () => commandes['basculerVitesse']!()), 'pause', 'Changer la vitesse du temps ; Espace : pause ou reprise');
+  vitesse.classList.add('vitesse');
   const annuler = cmd('annuler', 'annuler', 'Annuler');
   const refaire = cmd('refaire', 'refaire', 'Refaire');
   const aimant = cmd('aimant', 'aimant', 'Aimant', 'bascule');
   const menu = cmd('menu', 'menu', 'Menu', 'bascule');
   // Seulement à la souris et au clavier.
   const touches = cmd('aide', 'clavier', 'Touches', 'si-clavier');
-  const haut = h('header', 'haut', heure, vitesse, h('span', 'espace'), annuler, refaire, aimant, touches, menu);
+  const image = h('span', 'image');
+  const texteConsigne = h('span', '');
+  const bandeau = h('div', 'consigne', image, texteConsigne);
+  const haut = h('header', 'haut', heure, vitesse, h('div', 'espace', bandeau), annuler, refaire, aimant, touches, menu);
 
   // ── Outils
   const boutons = OUTILS.map(([nom, ic, libelle]) => cmd(`outil.${nom}`, ic, libelle));
@@ -97,9 +114,6 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
   };
 
   // ── Annonces : consigne de l'objet en main, bulle d'avis
-  const texteConsigne = h('span', '');
-  const image = h('span', 'image');
-  const bandeau = h('div', 'consigne', image, texteConsigne);
   let imageDe = '';
   const montrerMain = (): void => {
     const m = s.main;
@@ -118,7 +132,7 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
   };
   const bulle = h('p', 'bulle');
   bulle.setAttribute('role', 'status');
-  const annonces = h('div', 'annonces', bandeau, bulle);
+  const annonces = h('div', 'annonces', bulle);
 
   let minute = -1;
   let dit: string | null = '';
@@ -129,8 +143,7 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
       const v = s.partie.etat.horloge.vitesse;
       // Une pause voulue par le jeu se distingue d'une pause voulue par le joueur.
       vitesse.classList.toggle('chantier', s.partie.enChantier);
-      const [image, libelle] = VITESSES[v]!;
-      habillerBouton(vitesse, image, s.partie.enChantier ? 'En pause pendant la construction' : libelle);
+      habillerBouton(vitesse, ICONES_VITESSE[v]!, s.partie.enChantier ? 'En pause pendant la construction' : v ? `Temps ${texteVitesse(v)}` : 'Pause');
       annuler.disabled = !s.partie.peutAnnuler;
       refaire.disabled = !s.partie.peutRefaire;
       presser(aimant, s.aimant);
