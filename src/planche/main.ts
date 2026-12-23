@@ -15,6 +15,7 @@ const GROUPES: Record<string, () => Promise<{ vignettes: Vignette[] }>> = {
   maison: () => import('./vignettes-maison'),
   meubles: () => import('./vignettes-meubles'),
   exterieur: () => import('./vignettes-exterieur'),
+  mobilier: () => import('./vignettes-mobilier'),
   textures: () => import('./vignettes-textures'),
 };
 

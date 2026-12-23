@@ -1,6 +1,8 @@
 import { EXTERIEUR, ficheExterieur } from '../../donnees/exterieur';
+import { ficheMobilier } from '../../donnees/mobilier';
 import { hacher } from '../alea';
 import type { ObjetScene, Vec } from '../contrat';
+import { creerMobilier, creerTraceMobilier } from '../mobilier';
 import { placer } from '../volume';
 import { arbreBleu, chene } from './arbres';
 import { bouleau, sapin, saule } from './arbres-bois';
@@ -56,7 +58,7 @@ const TRACES: Record<Ids<'trace'>, DessinTrace> = {
 const choisirModele = (demande: number | undefined, graine: number, nb: number): number =>
   demande === undefined ? Math.floor(hacher(graine, 91) * nb) : ((Math.floor(demande) % nb) + nb) % nb;
 
-/** Objet posé ; (x, y) = pied du tronc ou du poteau. Sans graine, elle vient de la position. */
+/** Objet posé, mobilier urbain compris ; (x, y) = pied du tronc ou du poteau. Sans graine, elle vient de la position. */
 export function creerExterieur(
   type: string,
   x: number,
@@ -64,6 +66,7 @@ export function creerExterieur(
   angle: number,
   options: { graine?: number; modele?: number; echelle?: number; teinte?: string } = {},
 ): ObjetScene[] {
+  if (ficheMobilier(type)) return creerMobilier(type, x, y, angle, options);
   const fiche = ficheExterieur(type);
   if (!fiche || fiche.mode !== 'pose') throw new Error(`Objet d'extérieur à poser inconnu : ${type}`);
   const graine = options.graine ?? Math.floor(hacher(x, y, 17) * 100000);
@@ -71,8 +74,9 @@ export function creerExterieur(
   return POSES[type as Ids<'pose'>]({ fiche, graine, modele, teinte: options.teinte }).map((o) => placer(o, x, y, angle, options.echelle ?? 1));
 }
 
-/** Objet tracé le long d'une ligne (m). Un tracé trop court pour exister ne renvoie rien. */
+/** Objet tracé, mobilier urbain compris, le long d'une ligne (m). Un tracé trop court pour exister ne renvoie rien. */
 export function creerTrace(type: string, trace: Vec[], options: { graine?: number; modele?: number; ferme?: boolean } = {}): ObjetScene[] {
+  if (ficheMobilier(type)) return creerTraceMobilier(type, trace, options);
   const fiche = ficheExterieur(type);
   if (!fiche || fiche.mode !== 'trace') throw new Error(`Objet d'extérieur à tracer inconnu : ${type}`);
   const propre = trace.filter((p, i) => i === 0 || Math.hypot(p.x - trace[i - 1]!.x, p.y - trace[i - 1]!.y) > 0.01);

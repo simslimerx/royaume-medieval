@@ -1,4 +1,5 @@
 import { MURS, SOLS, TOITS } from '../donnees/materiaux';
+import { OUVERTURES } from '../donnees/ouvertures';
 import type { PlanMaison } from '../modele/plan';
 import type { ObjetScene, Vec } from '../rendu/contrat';
 import { envPourHeure } from '../rendu/env';
@@ -36,12 +37,13 @@ function objetsDe(e: EntreeCatalogue, modele: number): ObjetScene[] {
 const encombrements = new Map<string, Boite>();
 let mesureur: CanvasRenderingContext2D | null = null;
 
-/** Place réellement peinte par un modèle (m), mesurée sur un petit dessin d'essai : tout objet est ainsi centré, même un lampadaire à potence. */
+/** Place peinte par un modèle (m). Un meuble remplit la place écrite dans sa fiche ; au-dehors, elle est mesurée sur un petit dessin d'essai : tout objet est ainsi centré, même un lampadaire à potence. */
 function encombrement(e: EntreeCatalogue, modele: number): Boite {
   const cle = `${e.cle}-${modele}`;
   const connu = encombrements.get(cle);
   if (connu) return connu;
   const t = e.taille;
+  if (e.source === 'meuble' && t?.forme === 'rectangle') return { x0: -t.l / 2, y0: -t.h / 2, x1: t.l / 2, y1: t.h / 2 };
   const demi = t?.forme === 'rectangle' ? Math.max(t.l, t.h) : t?.forme === 'rond' ? Math.max(1.2, t.diametre) : 2.4;
   const n = 128;
   if (!mesureur) {
@@ -83,13 +85,24 @@ function encombrement(e: EntreeCatalogue, modele: number): Boite {
   return b;
 }
 
+/** Mesure un modèle de plus avant le dessin : un arbre et ses variantes prennent sinon trop de temps d'un coup. Vrai quand tout est prêt. */
+export function preparerVignette(e: EntreeCatalogue): boolean {
+  if (e.source !== 'exterieur' && e.source !== 'mobilier') return true;
+  const manque = e.modeles.findIndex((_, i) => !encombrements.has(`${e.cle}-${i}`));
+  if (manque < 0) return true;
+  encombrement(e, manque);
+  return manque === e.modeles.length - 1;
+}
+
+const borner = (v: number, min: number, max: number): number => Math.min(max, Math.max(min, v));
+
 /** Tous les modèles d'un élément sont montrés à la même échelle. */
 function cadrer(e: EntreeCatalogue, modele: number, impose?: number): Cadre {
   const boites = e.modeles.map((_, i) => encombrement(e, i));
   const b = boites[modele]!;
   const cote = Math.max(...boites.flatMap((q) => [q.x1 - q.x0, q.y1 - q.y0]));
   // Un petit objet garde un peu d'espace ; une lampe en garde davantage, pour qu'on voie son halo.
-  const mini = e.source === 'meuble' ? (e.eclaireLaNuit ? 1.4 : 0.95) : e.eclaireLaNuit ? 2.9 : 1.4;
+  const mini = e.source === 'meuble' ? (e.eclaireLaNuit ? borner(cote * 2.6, 0.75, 1.4) : 0.8) : e.eclaireLaNuit ? borner(cote * 2.6, 1.7, 2.9) : 1.3;
   return { cx: (b.x0 + b.x1) / 2, cy: (b.y0 + b.y1) / 2, hauteur: impose ?? Math.max(mini, cote * 1.24) };
 }
 
@@ -151,8 +164,27 @@ function scene(e: EntreeCatalogue, modele: number, rapport: number, hauteur?: nu
     };
     return { cadre, objets: [gazon(zoneDe(cadre, 0.4), graine), ...maison(plan, 1, { x: 2.4, y: 1.25 })] };
   }
+  if (e.source === 'ouverture') {
+    // Un bout de mur vu de près, le dehors au-dessus, côté soleil, la pièce habitée au-dessous : la nuit, on voit ce qui en sort.
+    const { type, largeur } = OUVERTURES[e.id]!;
+    const cadre = centre(Math.max(2.1, (largeur + 0.9) / Math.min(1, rapport)));
+    const demi = Math.max(3, cadre.hauteur * rapport);
+    const plan: PlanMaison = {
+      id: e.cle, x: 0, y: 0.05 * cadre.hauteur, angle: 0, toit: assorti(TOITS, e.niveau), graine,
+      pieces: [{ id: 'p', contour: [{ x: -demi, y: 0 }, { x: demi, y: 0 }, { x: demi, y: 3 }, { x: -demi, y: 3 }], sol: assorti(SOLS, e.niveau), mur: assorti(MURS, e.niveau) }],
+      ouvertures: [{ id: 'o', type, pieceId: 'p', cote: 0, position: 0.5, largeur, style: e.id }],
+    };
+    return { cadre, objets: [gazon(zoneDe(cadre, 0.4), graine), ...maison(plan, 0, { x: 0, y: 2.6 })] };
+  }
   const cadre = cadrer(e, modele, hauteur);
   const fond = e.source === 'meuble' ? plancher(assorti(SOLS, Math.min(2, e.niveau ?? 1)), zoneDe(cadre), cadre, graine, !e.eclaireLaNuit, zoneDe(cadre, 0.9)) : gazon(zoneDe(cadre, 0.4), graine);
+  // Une enseigne ou une lanterne murale : l'origine est sur la face du mur.
+  if (e.source === 'mobilier' && e.contreMur) {
+    cadre.cy -= 0.12;
+    cadre.hauteur += 0.24;
+    const demi = cadre.hauteur * rapport;
+    return { cadre, objets: [fond, ...creerTrace('muret_pierre', [{ x: cadre.cx - demi, y: -0.25 }, { x: cadre.cx + demi, y: -0.25 }], { graine, modele: 0 }), ...objetsDe(e, modele)] };
+  }
   return { cadre, objets: [fond, ...objetsDe(e, modele)] };
 }
 

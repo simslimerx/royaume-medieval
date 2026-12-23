@@ -1,12 +1,14 @@
 import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { chercher, entreesDe, filtrerCatalogue, listerCatalogue, memeFamille, memeNiveau, texteNiveau, texteTaille } from '../src/catalogue';
+import { chercher, entreesDe, familleDe, filtrerCatalogue, listerCatalogue, memeNiveau, montrees, texteNiveau, texteTaille } from '../src/catalogue';
 import { EXTERIEUR } from '../src/donnees/exterieur';
 import { MURS, SOLS, TOITS } from '../src/donnees/materiaux';
 import { MEUBLES } from '../src/donnees/meubles';
+import { MOBILIER } from '../src/donnees/mobilier';
 import { NIVEAUX } from '../src/donnees/niveaux';
+import { FENETRES, OUVERTURES, PORTES } from '../src/donnees/ouvertures';
 
-const SOURCES = { murs: MURS, sols: SOLS, toits: TOITS, meubles: MEUBLES, exterieur: EXTERIEUR };
+const SOURCES = { murs: MURS, sols: SOLS, toits: TOITS, ouvertures: OUVERTURES, meubles: MEUBLES, exterieur: EXTERIEUR, mobilier: MOBILIER };
 const catalogue = listerCatalogue();
 const entrees = catalogue.sections.flatMap(entreesDe);
 
@@ -16,16 +18,20 @@ describe('catalogue', () => {
       ...Object.keys(MURS).map((id) => `mur-${id}`),
       ...Object.keys(SOLS).map((id) => `sol-${id}`),
       ...Object.keys(TOITS).map((id) => `toit-${id}`),
+      ...[...Object.keys(PORTES), ...Object.keys(FENETRES)].map((id) => `ouverture-${id}`),
       ...Object.keys(MEUBLES).map((id) => `meuble-${id}`),
       ...Object.keys(EXTERIEUR).map((id) => `exterieur-${id}`),
+      ...Object.keys(MOBILIER).map((id) => `mobilier-${id}`),
     ];
     expect(entrees.map((e) => e.cle).sort()).toEqual(attendus.sort());
     expect(catalogue.nbElements).toBe(attendus.length);
   });
 
   it('lit tous les fichiers de données (un nouveau fichier doit être branché dans le catalogue)', () => {
-    // Les plans tout faits assemblent des éléments déjà au catalogue : ils n'y ont pas de fiche.
-    expect(readdirSync('src/donnees').filter((f) => f !== 'plans.ts').sort()).toEqual(['exterieur.ts', 'materiaux.ts', 'meubles.ts', 'niveaux.ts']);
+    // Rien à dessiner dans ceux-là : ressources, recettes et métiers (l'économie), niveaux (l'échelle, montrée à part),
+    // plans tout faits (ils assemblent des éléments déjà au catalogue), finitions (elles habillent les meubles, qui ont leurs fiches).
+    const sansFiche = ['finitions.ts', 'ressources.ts', 'recettes.ts', 'metiers.ts', 'plans.ts', 'niveaux.ts'];
+    expect(readdirSync('src/donnees').filter((f) => !sansFiche.includes(f)).sort()).toEqual(['exterieur.ts', 'materiaux.ts', 'meubles.ts', 'mobilier.ts', 'ouvertures.ts']);
   });
 
   it('nomme chaque élément et chaque modèle', () => {
@@ -39,19 +45,19 @@ describe('catalogue', () => {
 
   it("range les sections dans l'ordre demandé", () => {
     expect(catalogue.sections.map((s) => s.titre)).toEqual([
-      'Murs', 'Sols', 'Toits', 'Meubles', 'Arbres et plantes', 'Clôtures', 'Lumières',
+      'Murs', 'Sols', 'Toits', 'Portes et fenêtres', 'Meubles', 'Arbres et plantes', 'Mobilier urbain', 'Clôtures', 'Lumières',
     ]);
   });
 
   it('montre une ligne ajoutée aux données, même dans une catégorie inconnue, et signale ce qui manque', () => {
     const c = listerCatalogue({
       ...SOURCES,
-      meubles: { ...MEUBLES, trone: { ...MEUBLES.chaise!, id: 'trone', nom: '', categorie: 'apparat' as never } },
-      exterieur: { ...EXTERIEUR, puits: { ...EXTERIEUR.buisson, nom: 'Puits', categorie: 'eau' as never } },
+      meubles: { ...MEUBLES, meuble_essai: { ...MEUBLES.chaise!, id: 'meuble_essai', nom: '', categorie: 'apparat' as never } },
+      exterieur: { ...EXTERIEUR, mare: { ...EXTERIEUR.buisson, nom: 'Mare', categorie: 'eau' as never } },
     });
     const cles = c.sections.flatMap(entreesDe).map((e) => e.cle);
-    expect(cles).toContain('meuble-trone');
-    expect(cles).toContain('exterieur-puits');
+    expect(cles).toContain('meuble-meuble_essai');
+    expect(cles).toContain('exterieur-mare');
     expect(c.nbElements).toBe(catalogue.nbElements + 2);
     expect(c.signalements).toHaveLength(3);
   });
@@ -86,16 +92,19 @@ describe('catalogue', () => {
 
   it('range les meubles par famille', () => {
     expect(catalogue.sections.find((s) => s.id === 'meubles')!.groupes.map((g) => g.titre)).toEqual([
-      'Lits', 'Rangements', 'Cuisson', 'Tables', 'Sièges', 'Bougies et lanternes', 'Bain', 'Plantes et décor',
+      'Lits', 'Rangements', 'Cuisson', 'Tables', 'Sièges', 'Bureaux', 'Bougies et lanternes', 'Bain', 'Plantes et décor',
     ]);
   });
 
   const noms = (texte: string): string[] => chercher(catalogue, texte).flatMap((r) => r.trouvailles.map((t) => t.e.nom));
   it('cherche sans accents ni majuscules, dans les noms et les modèles', () => {
-    expect(noms('CHENE')).toEqual(['Chêne']);
-    expect(noms('âtre')).toEqual(['Âtre en pierre']);
-    expect(noms('tuiles')).toEqual(['Tuiles rouges']);
-    expect(noms('lits')).toEqual(['Lit en bois']);
+    expect(noms('CHENE')).toEqual(expect.arrayContaining(['Porte de chêne', 'Chêne']));
+    expect(noms('âtre')).toContain('Âtre en pierre');
+    expect(noms('tuiles')).toEqual(expect.arrayContaining(['Tuiles plates brunes', 'Tuiles rouges', 'Tuiles vernissées']));
+    expect(noms('lits')).toEqual(expect.arrayContaining(['Lit de planches', 'Lit en bois', 'Lit sculpté']));
+    for (const nom of noms('lit')) expect(nom).toMatch(/\bLit\b/);
+    expect(noms('puits')).toContain('Puits');
+    expect(noms('vitrail')).toContain('Vitrail');
     expect(noms('dragon')).toEqual([]);
     expect(noms('  ')).toHaveLength(catalogue.nbElements);
     const pommes = chercher(catalogue, 'pomme')[0]!.trouvailles[0]!;
@@ -104,10 +113,24 @@ describe('catalogue', () => {
 
   it('relie une fiche à sa famille et à son niveau', () => {
     const e = (cle: string) => entrees.find((x) => x.cle === cle)!;
-    expect(memeFamille(catalogue, e('meuble-paillasse')).map((x) => x.nom)).toEqual(['Lit en bois']);
-    const niveaux = memeFamille(catalogue, e('meuble-coffre')).map((x) => x.niveau!);
-    expect(niveaux).toEqual([...niveaux].sort((a, b) => a - b));
+    const famille = (cle: string) => familleDe(catalogue, e(cle)).map((x) => x.nom);
+    expect(famille('meuble-paillasse').slice(0, 4)).toEqual(['Paillasse', 'Lit de planches', 'Lit en bois', 'Lit sculpté']);
+    expect(famille('toit-tuiles')[0]).toBe('Chaume');
+    expect(famille('toit-tuiles').at(-1)).toBe('Ardoise et or');
+    expect(famille('ouverture-vitrail')).toEqual(Object.values(FENETRES).map((f) => f.nom));
+    for (const x of entrees) {
+      const niveaux = familleDe(catalogue, x).map((y) => y.niveau!);
+      expect(niveaux, x.cle).toEqual([...niveaux].sort((a, b) => a - b));
+    }
     expect(memeNiveau(catalogue, e('meuble-paillasse')).map((x) => x.niveau)).not.toContain(2);
     expect(memeNiveau(catalogue, e('meuble-paillasse')).map((x) => x.cle)).not.toContain('meuble-paillasse');
+  });
+
+  it('range à part ce qui se trace, et rappelle les lumières qui sont aussi ailleurs', () => {
+    const section = (id: string) => catalogue.sections.find((x) => x.id === id)!;
+    const traces = [...Object.entries(EXTERIEUR), ...Object.entries(MOBILIER)].filter(([, f]) => f.mode === 'trace').map(([id]) => id);
+    expect(section('clotures').groupes.flatMap(montrees).map((x) => x.id).sort()).toEqual(traces.sort());
+    const lumieres = section('lumieres').groupes.flatMap(montrees);
+    expect(lumieres.map((x) => x.cle).sort()).toEqual(entrees.filter((x) => x.eclaireLaNuit).map((x) => x.cle).sort());
   });
 });

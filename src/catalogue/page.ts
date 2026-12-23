@@ -3,11 +3,11 @@ import { ADRESSES } from './config';
 import { bouton, h, icone, lien, pluriel } from './dom';
 import { creerOnglets, creerTitre } from './entete';
 import {
-  type EntreeCatalogue, type SectionCatalogue, allureMaison, chercher, entreesDe, filtrerCatalogue, listerCatalogue, memeFamille, memeNiveau, texteNiveau, texteTaille,
+  type EntreeCatalogue, type SectionCatalogue, allureMaison, chercher, entreesDe, familleDe, filtrerCatalogue, listerCatalogue, memeNiveau, montrees, texteNiveau, texteTaille,
 } from './index';
 import { momentAffiche } from './moment';
 import { creerPeintre } from './peintre';
-import { dessinerVignette } from './vignette';
+import { dessinerVignette, preparerVignette } from './vignette';
 
 /**
  * Page « Catalogue du royaume ». Une vue à la fois, choisie par l'ancre de l'adresse :
@@ -32,14 +32,14 @@ const peintre = creerPeintre(momentAffiche() === 'nuit', signaler);
 /** Dernier modèle regardé de chaque fiche, pour le retrouver au retour. */
 const modeleVu = new Map<string, number>();
 
-function dessin(e: EntreeCatalogue, modele = 0): HTMLCanvasElement {
+function dessin(e: EntreeCatalogue, modele = 0, guet?: Element): HTMLCanvasElement {
   const c = h('canvas');
   c.setAttribute('aria-hidden', 'true');
-  montrer(c, e, modele);
+  montrer(c, e, modele, guet);
   return c;
 }
-const montrer = (c: HTMLCanvasElement, e: EntreeCatalogue, modele: number): void =>
-  peintre.poser(c, (canevas, nuit) => dessinerVignette(canevas, e, modele, nuit), { nom: `${e.nom}, ${e.modeles[modele]}` });
+const montrer = (c: HTMLCanvasElement, e: EntreeCatalogue, modele: number, guet?: Element): void =>
+  peintre.poser(c, (canevas, nuit) => dessinerVignette(canevas, e, modele, nuit), { nom: `${e.nom}, ${e.modeles[modele]}`, cle: `${e.cle}-${modele}`, preparer: () => preparerVignette(e), guet });
 
 // ── Morceaux de page ──
 const niveauDe = (e: EntreeCatalogue): string => (e.niveau === undefined ? '' : texteNiveau(e.niveau));
@@ -51,21 +51,19 @@ function vignette(e: EntreeCatalogue, modele?: number): HTMLElement {
 }
 const grille = (liste: readonly EntreeCatalogue[]): HTMLElement => h('div', 'grille', ...liste.map((e) => vignette(e)));
 const petitLien = (e: EntreeCatalogue): HTMLElement =>
-  lien(`#${e.ancre}`, 'lien', dessin(e), h('span', '', h('b', '', e.nom), h('span', 'sous', niveauDe(e))));
+  lien(`#${e.ancre}`, 'lien', dessin(e), h('span', '', h('b', '', e.nom), h('span', 'sous', sectionDe(e).titre)));
 const intro = (titre: string, texte: string): HTMLElement => h('div', 'intro', h('h1', '', titre), h('p', '', texte));
 const groupe = (titre: string, liste: readonly EntreeCatalogue[]): HTMLElement =>
   h('section', 'groupe', h('h2', '', titre, h('small', '', String(liste.length))), grille(liste));
 
-/** Les lumières de la maison, à montrer aussi près de celles du dehors. */
-const lumieresDedans = entrees.filter((e) => e.source === 'meuble' && e.eclaireLaNuit);
-const estLumieres = (s: SectionCatalogue): boolean => entreesDe(s).every((e) => e.eclaireLaNuit);
+const visibles = (s: SectionCatalogue): EntreeCatalogue[] => s.groupes.flatMap(montrees);
 
 /** Trois dessins pris au début, au milieu et à la fin ; une petite section montre aussi ses autres modèles. */
 function exemples(liste: readonly EntreeCatalogue[]): HTMLElement {
   const premiers = liste.map((e) => ({ e, modele: 0 }));
   const autres = liste.flatMap((e) => e.modeles.slice(1).map((_, i) => ({ e, modele: i + 1 })));
   const tous = premiers.length >= 3 ? premiers : [...premiers, ...autres];
-  const choix = tous.length <= 3 ? tous : [0, 1, 2].map((i) => tous[Math.floor((i * tous.length) / 3)]!);
+  const choix = tous.length <= 3 ? tous : [0, 1, 2].map((i) => tous[Math.round((i * (tous.length - 1)) / 2)]!);
   return h('span', 'exemples', ...choix.map((x) => dessin(x.e, x.modele)));
 }
 const carte = (ancre: string, titre: string, phrase: string, compte: string, liste: readonly EntreeCatalogue[]): HTMLElement =>
@@ -76,20 +74,20 @@ function accueil(): HTMLElement[] {
   return [
     intro('Tout ce qui fait un royaume', 'Touche une image pour voir sa fiche, puis suis les liens.'),
     h('div', 'categories',
-      ...catalogue.sections.map((s) => carte(s.id, s.titre, s.phrase, pluriel(entreesDe(s).length, 'fiche'), estLumieres(s) ? [...entreesDe(s), ...lumieresDedans.slice(-2)] : entreesDe(s))),
+      ...catalogue.sections.map((s) => carte(s.id, s.titre, s.phrase, pluriel(visibles(s).length, 'fiche'), visibles(s))),
       carte('niveaux', 'Niveaux', 'Du paysan au roi : ce que la richesse débloque.', `${NIVEAUX.length} niveaux`,
-        NIVEAUX.flatMap((n) => entrees.filter((e) => e.niveau === n.numero && e.source === 'toit').slice(0, 1)).slice(0, 3))),
+        NIVEAUX.flatMap((n) => entrees.filter((e) => e.niveau === n.numero && e.source === 'toit').slice(0, 1)))),
     ...(ADRESSES.style ? [lien(ADRESSES.style, 'vers-style', h('span', '', h('b', '', 'Planche de style'), h('span', 'sous', 'Un terrain entier, les maisons et les meubles qui s’enrichissent.')), icone('suite'))] : []),
     h('footer', 'pied', `${pluriel(catalogue.nbElements, 'élément')}, ${pluriel(catalogue.nbModeles, 'modèle')} dessinés`),
   ];
 }
 
 function pageSection(s: SectionCatalogue): HTMLElement[] {
-  const [seul] = s.groupes;
+  const groupes = s.groupes.filter((g) => montrees(g).length);
+  const n = visibles(s).length;
   return [
-    intro(s.titre, `${s.phrase} ${pluriel(entreesDe(s).length, 'fiche')}${entreesDe(s).length > 1 ? ', du plus modeste au plus riche' : ''}.`),
-    ...(s.groupes.length === 1 && !seul!.titre ? [h('section', 'groupe', grille(seul!.entrees))] : s.groupes.map((g) => groupe(g.titre ?? s.titre, g.entrees))),
-    ...(estLumieres(s) && lumieresDedans.length ? [groupe('Dans la maison aussi', lumieresDedans)] : []),
+    intro(s.titre, `${s.phrase} ${pluriel(n, 'fiche')}${n > 1 ? ', du plus modeste au plus riche' : ''}.`),
+    ...(groupes.length === 1 ? [h('section', 'groupe', grille(montrees(groupes[0]!)))] : groupes.map((g) => groupe(g.titre ?? s.titre, montrees(g)))),
   ];
 }
 
@@ -155,10 +153,9 @@ function pageFiche(e: EntreeCatalogue): HTMLElement[] {
   choisir(modeleVu.get(e.ancre) ?? 0);
 
   const fait = (nom: string, valeur: string | HTMLElement): HTMLElement => h('div', '', h('dt', '', nom), h('dd', '', valeur));
-  const parents = memeFamille(catalogue, e);
+  const parente = familleDe(catalogue, e);
   const voisins = memeNiveau(catalogue, e);
   const bloc = (titre: string, texte: string, contenu: HTMLElement | null): HTMLElement => h('section', 'bloc', h('h2', '', titre), texte && h('p', 'sous', texte), contenu);
-  const liens = (l: EntreeCatalogue[]): HTMLElement => h('div', 'liens', ...l.map(petitLien));
   return [h('article', 'fiche',
     h('div', 'grand', grand, legende),
     h('div', '',
@@ -166,12 +163,34 @@ function pageFiche(e: EntreeCatalogue): HTMLElement[] {
       h('dl', 'faits',
         ...(e.niveau === undefined ? [] : [fait('Débloqué au', lien(`#niveau-${e.niveau}`, '', texteNiveau(e.niveau)))]),
         ...(e.taille ? [fait('Taille', texteTaille(e.taille))] : []),
+        ...(e.contreMur ? [fait('Se place', 'Contre un mur')] : []),
         ...(e.eclaireLaNuit ? [fait('Lumière', 'Éclaire la nuit')] : []),
         fait('Rangé dans', lien(`#${section.id}`, '', famille ? `${section.titre} · ${famille}` : section.titre))),
       ...(boutons.length ? [bloc('Ses modèles', 'Touche un modèle pour le voir en grand. Même prix, même taille : seule l’allure change.', h('div', 'modeles', ...boutons))] : []),
-      parents.length ? bloc('Même famille', 'Du plus modeste au plus riche.', liens(parents)) : bloc('Même famille', 'Seul de sa famille pour l’instant.', null),
-      ...(voisins.length ? [bloc('Même niveau', `Ce que le ${texteNiveau(e.niveau!).replace('N', 'n')} débloque aussi.`, liens(voisins))] : [])))];
+      parente.length > 1 ? bloc('Même famille', 'Du plus modeste au plus riche.', montee(parente, e)) : bloc('Même famille', 'Seul de sa famille pour l’instant.', null),
+      ...(voisins.length ? [bloc('Même niveau', `Ce que le ${texteNiveau(e.niveau!).replace('N', 'n')} débloque aussi.`, h('div', 'liens', ...echantillon(voisins, 6).map(petitLien),
+        voisins.length > 6 && lien(`#niveau-${e.niveau}`, 'lien tout-voir', h('b', '', `Voir les ${voisins.length + 1} fiches de ce niveau`), icone('suite'))))] : [])))];
 }
+
+/** La famille sur une rangée qui défile de côté ; une flèche à chaque changement de niveau, la fiche ouverte est entourée. */
+function montee(famille: readonly EntreeCatalogue[], ici: EntreeCatalogue): HTMLElement {
+  const rangee = h('div', 'montee');
+  famille.forEach((e, i) => {
+    if (i && famille[i - 1]!.niveau !== e.niveau) rangee.append(h('span', 'fleche', icone('fleche')));
+    const a = lien(`#${e.ancre}`, 'marche', dessin(e, 0, rangee), h('b', '', e.nom), h('span', 'sous', `Niveau ${e.niveau ?? '?'}`));
+    if (e === ici) a.setAttribute('aria-current', 'true');
+    rangee.append(a);
+  });
+  requestAnimationFrame(() => {
+    const a = rangee.querySelector<HTMLElement>('[aria-current]')!;
+    rangee.scrollLeft = a.offsetLeft - (rangee.clientWidth - a.offsetWidth) / 2;
+  });
+  return rangee;
+}
+
+/** Quelques éléments pris à intervalles réguliers, pour un choix varié. */
+const echantillon = (liste: readonly EntreeCatalogue[], n: number): EntreeCatalogue[] =>
+  liste.length <= n ? [...liste] : Array.from({ length: n }, (_, i) => liste[Math.floor((i * liste.length) / n)]!);
 const sectionDe = (e: EntreeCatalogue): SectionCatalogue => catalogue.sections.find((s) => entreesDe(s).includes(e))!;
 
 // ── En-tête ──

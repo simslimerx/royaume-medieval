@@ -1,10 +1,10 @@
-import { type EntreeCatalogue, listerCatalogue, texteNiveau } from '../catalogue';
+import { type EntreeCatalogue, type GroupeCatalogue, listerCatalogue, texteNiveau } from '../catalogue';
 import { ADRESSES } from '../catalogue/config';
-import { h, icone, lien } from '../catalogue/dom';
+import { h, icone, lien, pluriel } from '../catalogue/dom';
 import { creerOnglets, creerTitre } from '../catalogue/entete';
 import { momentAffiche } from '../catalogue/moment';
 import { creerPeintre } from '../catalogue/peintre';
-import { dessinerVignette, hauteurCadre, placeReelle } from '../catalogue/vignette';
+import { dessinerVignette, hauteurCadre, placeReelle, preparerVignette } from '../catalogue/vignette';
 import { CADRE_MAISON, type Maison, PIECE, type Source, peindreMaison, peindrePiece, peindreTerrain } from './scenes';
 
 /**
@@ -22,12 +22,12 @@ const catalogue = listerCatalogue();
 catalogue.signalements.forEach(signaler);
 const peintre = creerPeintre(momentAffiche() === 'nuit', signaler);
 
-function toile(nom: string, peindre: (c: HTMLCanvasElement, nuit: boolean) => void, o: { rapport?: number; toujours?: 'jour' | 'nuit'; guet?: Element } = {}): HTMLCanvasElement {
+function toile(nom: string, peindre: (c: HTMLCanvasElement, nuit: boolean) => void, o: { rapport?: number; toujours?: 'jour' | 'nuit'; guet?: Element; cle?: string; preparer?: () => boolean } = {}): HTMLCanvasElement {
   const c = h('canvas');
   c.setAttribute('role', 'img');
   c.setAttribute('aria-label', nom);
   if (o.rapport) c.style.aspectRatio = String(o.rapport);
-  peintre.poser(c, peindre, { nom, toujours: o.toujours, guet: o.guet });
+  peintre.poser(c, peindre, { nom, toujours: o.toujours, guet: o.guet, cle: o.cle, preparer: o.preparer });
   return c;
 }
 const legende = (titre: string, ...lignes: string[]): HTMLElement => h('figcaption', '', h('b', '', titre), ...lignes.map((l) => h('span', 'sous', l)));
@@ -38,13 +38,14 @@ const fleche = (): HTMLElement => h('span', 'fleche', icone('fleche'));
 /** Du plus modeste au plus riche ; une flèche à chaque changement de niveau. `reelle` : ajoute les deux tailles sur téléphone. */
 function montee(liste: readonly EntreeCatalogue[], reelle: boolean): HTMLElement {
   const rangee = h('div', 'montee');
-  // Toute la famille à la même échelle : on voit ce qui est vraiment plus grand.
-  const hauteur = reelle ? Math.max(...liste.map(hauteurCadre)) : undefined;
+  // À mi-chemin entre la même échelle pour tous et un gros plan de chacun : le plus grand reste le plus grand, le plus petit reste lisible.
+  const plusHaut = reelle ? Math.max(...liste.map(hauteurCadre)) : 0;
   liste.forEach((e, i) => {
     const precedent = liste[i - 1];
     if (precedent && precedent.niveau !== e.niveau) rangee.append(fleche());
+    const hauteur = reelle ? Math.sqrt(plusHaut * hauteurCadre(e)) : undefined;
     const dessin = (c: HTMLCanvasElement, nuit: boolean): void => dessinerVignette(c, e, 0, nuit, hauteur);
-    const figure = h('figure', '', toile(e.nom, dessin, { guet: rangee }), legende(e.nom, `Niveau ${e.niveau ?? '?'}`));
+    const figure = h('figure', '', toile(e.nom, dessin, { guet: rangee, cle: `${e.cle}-0-${hauteur ?? ''}` }), legende(e.nom, `Niveau ${e.niveau ?? '?'}`));
     if (reelle) {
       const place = placeReelle(e);
       figure.append(h('div', 'reel', ...[40, 24].map((pxParM) => {
@@ -60,11 +61,15 @@ function montee(liste: readonly EntreeCatalogue[], reelle: boolean): HTMLElement
 }
 const modeles = (e: EntreeCatalogue): HTMLElement =>
   carte(e.nom, e.niveau === undefined ? '' : texteNiveau(e.niveau), h('div', 'modeles', ...e.modeles.map((nom, i) =>
-    h('figure', '', toile(`${e.nom} : ${nom}`, (c, nuit) => dessinerVignette(c, e, i, nuit)), h('figcaption', '', nom)))));
+    h('figure', '', toile(`${e.nom} : ${nom}`, (c, nuit) => dessinerVignette(c, e, i, nuit), { cle: `${e.cle}-${i}-`, preparer: () => preparerVignette(e) }), h('figcaption', '', nom)))));
 
-const materiaux = catalogue.sections.filter((s) => s.groupes.some((g) => g.entrees.some((e) => ['mur', 'sol', 'toit'].includes(e.source))));
+const materiaux = catalogue.sections.filter((s) => s.groupes.some((g) => g.entrees.some((e) => ['mur', 'sol', 'toit', 'ouverture'].includes(e.source))));
 const meubles = catalogue.sections.filter((s) => s.groupes.some((g) => g.entrees.some((e) => e.source === 'meuble'))).flatMap((s) => s.groupes);
-const dehors = catalogue.sections.filter((s) => s.groupes.some((g) => g.entrees.some((e) => e.source === 'exterieur')));
+const dehors = catalogue.sections.filter((s) => s.groupes.some((g) => g.entrees.some((e) => e.source === 'exterieur' || e.source === 'mobilier')));
+const titreDe = (s: { titre: string; groupes: readonly GroupeCatalogue[] }, g: GroupeCatalogue): string => (s.groupes.filter((x) => x.entrees.length).length > 1 && g.titre ? g.titre : s.titre);
+
+/** Le plus haut niveau déjà dessiné. */
+const sommet = (groupes: readonly GroupeCatalogue[]): number => Math.max(...groupes.flatMap((g) => g.entrees).map((e) => e.niveau ?? 1));
 
 // ── Maisons ──
 const maisonEtape = (nom: Maison, titre: string, niveau: string, texte: string): HTMLElement =>
@@ -81,14 +86,14 @@ const terrain = (moment: 'jour' | 'nuit', titre: string): HTMLElement =>
 // ── Page ──
 const SECTIONS: { id: string; onglet: string; titre: string; contenu: (HTMLElement | string)[] }[] = [
   { id: 'terrain', onglet: 'Terrain', titre: 'Un terrain, assemblé comme dans le jeu', contenu: [
-    'Un carré de 20 mètres de côté. En haut à gauche, la maison d’artisan sans son toit, meublée ; en bas à droite, la chaumière sous son chaume. Tout est vu du dessus, le même terrain de jour et de nuit.',
+    'Un carré de 20 mètres de côté. En haut à gauche, la maison d’artisan sans son toit, meublée ; en bas à droite, la chaumière sous son chaume. Entre les deux, un puits, un potager et un pommier ; au bord de la route, un étal et ses fanions. Tout est vu du dessus, le même terrain de jour et de nuit.',
     h('div', 'terrains', terrain('jour', 'De jour'), terrain('nuit', 'De nuit')),
   ] },
   { id: 'maisons', onglet: 'Maisons', titre: 'Les maisons, du paysan à l’artisan', contenu: [
     'Chaque maison avec son toit, puis toit ouvert. Même échelle : la seconde est vraiment plus grande.',
     h('div', 'carte maisons', maisonEtape('chaumiere', 'Chaumière', texteNiveau(1), 'Bois, terre battue et chaume. Une salle et une réserve.'), fleche(),
       maisonEtape('artisan', 'Maison d’artisan', texteNiveau(3), 'Pierre, plancher et tuiles. Salle, chambre et atelier.')),
-    'Les maisons des niveaux suivants ne sont pas encore dessinées : elles viendront aux prochaines étapes.',
+    `Les maisons plus riches viendront aux prochaines étapes. De quoi les bâtir est déjà dessiné : les murs, sols, toits, portes et fenêtres vont jusqu’au niveau ${sommet(materiaux.flatMap((s) => s.groupes))}, les meubles jusqu’au niveau ${sommet(meubles)}.`,
   ] },
   { id: 'meubles', onglet: 'Meubles', titre: 'Les meubles montent avec la richesse', contenu: [
     'Une ligne par famille, du plus modeste au plus riche ; une flèche marque chaque montée de niveau. En petit, la vraie taille sur ton téléphone, de près puis de loin (40 et 24 pixels par mètre).',
@@ -98,17 +103,17 @@ const SECTIONS: { id: string; onglet: string; titre: string; contenu: (HTMLEleme
     'Même prix, même taille : seule l’allure change. De quoi rendre chaque maison différente.',
     h('div', 'cartes', ...meubles.flatMap((g) => g.entrees).map(modeles)),
   ] },
-  { id: 'materiaux', onglet: 'Murs, sols, toits', titre: 'Murs, sols et toits', contenu: [
-    'Du plus modeste au plus riche.',
-    ...materiaux.map((s) => carte(s.titre, '', montee(s.groupes.flatMap((g) => g.entrees), false))),
+  { id: 'materiaux', onglet: 'Matériaux', titre: 'Murs, sols, toits, portes et fenêtres', contenu: [
+    'Du plus modeste au plus riche, de la chaumière au palais. Chaque rangée défile de côté.',
+    ...materiaux.flatMap((s) => s.groupes.map((g) => carte(titreDe(s, g), pluriel(g.entrees.length, 'sorte'), montee(g.entrees, false)))),
   ] },
   { id: 'exterieur', onglet: 'Extérieur', titre: 'L’extérieur', contenu: [
-    'Tout ce qui se pose ou se trace autour des maisons, dans tous ses modèles.',
-    ...dehors.flatMap((s) => [h('h3', 'sous-titre', s.titre), h('div', 'cartes', ...s.groupes.flatMap((g) => g.entrees).map(modeles))]),
+    'Tout ce qui se pose ou se trace autour des maisons, dans tous ses modèles, famille par famille.',
+    ...dehors.flatMap((s) => s.groupes.filter((g) => g.entrees.length).flatMap((g) => [h('h3', 'sous-titre', titreDe(s, g)), h('div', 'cartes', ...g.entrees.map(modeles))])),
   ] },
   { id: 'nuit', onglet: 'Lumière de nuit', titre: 'La lumière de nuit', contenu: [
     'La même pièce, la même nuit : seule la source de lumière change. La clarté vient toujours des objets qui éclairent.',
-    h('div', 'pieces', piece('bougie', 'Une bougie', 'Un petit rond chaud, le reste dans l’ombre.'), piece('lanterne', 'Une lanterne', 'La table et ses abords se voient bien.'), piece('atre_pierre', 'Un âtre', 'Toute la pièce est dorée.')),
+    h('div', 'pieces', piece('bougie', 'Une bougie', 'Un petit rond chaud, le reste dans l’ombre.'), piece('torche', 'Une torche', 'Contre le mur, un halo qui danse.'), piece('lanterne', 'Une lanterne', 'La table et ses abords se voient bien.'), piece('chandelier', 'Un chandelier', 'Trois bougies : la lumière porte plus loin.'), piece('atre_pierre', 'Un âtre', 'Toute la pièce est dorée.')),
   ] },
 ];
 

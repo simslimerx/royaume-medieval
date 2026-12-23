@@ -42,7 +42,7 @@ figcaption b { font: 700 15px/1.2 var(--serif); overflow-wrap: break-word; hyphe
 .modeles canvas { aspect-ratio: 1; }
 .modeles figcaption { font-size: 13px; }
 
-.pieces { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding-top: 12px; }
+.pieces { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 45%), 1fr)); gap: 8px; padding-top: 12px; }
 .pied { padding: 34px 0 8px; text-align: center; font-size: 14px; color: var(--encre-douce); }
 .pied a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 22px; background: var(--actif); color: var(--actif-texte); }
 

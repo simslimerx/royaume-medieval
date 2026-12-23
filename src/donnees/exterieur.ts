@@ -1,8 +1,11 @@
+import { MOBILIER, type IdMobilier } from './mobilier';
+
 /**
  * Catalogue des objets d'extérieur, lu par le dessin et par le jeu.
+ * Le mobilier urbain a son propre fichier, `mobilier.ts` (qui ne lit d'ici que des types) ; `ficheExterieur` cherche dans les deux.
  * Ajouter un objet = une entrée ici + une fonction de dessin dans `src/rendu/exterieur/`.
  */
-export type CategorieExterieur = 'arbre' | 'vegetation' | 'fleurs' | 'lumiere' | 'cloture';
+export type CategorieExterieur = 'arbre' | 'vegetation' | 'fleurs' | 'lumiere' | 'cloture' | 'mobilier';
 
 export interface ModeleExterieur {
   /** Nom français montré au joueur. */
@@ -319,7 +322,8 @@ export const EXTERIEUR = {
 
 export type IdExterieur = keyof typeof EXTERIEUR;
 
-/** Fiche d'un objet, ou `undefined` si l'identifiant est inconnu. */
+/** Fiche d'un objet d'extérieur ou de mobilier urbain, ou `undefined` si l'identifiant est inconnu. */
 export function ficheExterieur(id: string): DefExterieur | undefined {
-  return Object.hasOwn(EXTERIEUR, id) ? EXTERIEUR[id as IdExterieur] : undefined;
+  if (Object.hasOwn(EXTERIEUR, id)) return EXTERIEUR[id as IdExterieur];
+  return Object.hasOwn(MOBILIER, id) ? MOBILIER[id as IdMobilier] : undefined;
 }
