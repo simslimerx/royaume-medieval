@@ -1,3 +1,4 @@
+import type { Finition } from '../../donnees/finitions';
 import type { FicheMeuble } from '../../donnees/meubles';
 import { bruit1, hacher } from '../alea';
 import type { Env, Lumiere, ObjetScene, Vec } from '../contrat';
@@ -20,6 +21,8 @@ export interface Plan {
   graine: number;
   modele: number;
   teinte?: string;
+  /** Matières et ornements, dans les dessins paramétrés des niveaux 5 à 9. */
+  finition: Finition;
   /** Usure propre à cet exemplaire, 0..1. */
   usure: number;
   /** Tirage 0..1 stable, un `k` par usage. */

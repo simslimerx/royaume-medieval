@@ -71,10 +71,10 @@ export function braises(ctx: Ctx, zone: readonly Vec[], x: number, y: number, rx
 }
 
 /** Bûche entamée par le feu. */
-const buche = (ctx: Ctx, x: number, y: number, L: number, angle: number, graine: number, W = 0.085): void => rondin(ctx, x, y, L, W, '#6b4329', { angle, graine, brule: true });
+export const buche = (ctx: Ctx, x: number, y: number, L: number, angle: number, graine: number, W = 0.085): void => rondin(ctx, x, y, L, W, '#6b4329', { angle, graine, brule: true });
 
 /** Marmite de fonte pleine de soupe. */
-function chaudron(ctx: Ctx, x: number, y: number, r: number, graine: number): void {
+export function chaudron(ctx: Ctx, x: number, y: number, r: number, graine: number): void {
   const forme = ovale(x, y, r, r, graine, 0.015);
   ombreContact(ctx, forme, 0.05, 0.6);
   for (const s of [-1, 1]) {
@@ -197,7 +197,7 @@ export function atrePierre(p: Plan) {
 }
 
 /** Traces noires sur les pierres du fond. */
-function suieDuFond(ctx: Ctx, x: number, y: number, r: number): void {
+export function suieDuFond(ctx: Ctx, x: number, y: number, r: number): void {
   for (const k of [1, 0.7, 0.4]) {
     ctx.fillStyle = alpha('#1d1418', 0.2);
     ctx.beginPath();

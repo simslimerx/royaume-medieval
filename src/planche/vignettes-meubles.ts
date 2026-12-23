@@ -1,7 +1,11 @@
+import { MEUBLES } from '../donnees/meubles';
+import type { PlanMaison } from '../modele/plan';
 import type { ObjetScene } from '../rendu/contrat';
 import { contourEncre } from '../rendu/encre';
 import { rectangle } from '../rendu/formes';
 import { clarte, lumiereAmbiance } from '../rendu/lumieres';
+import { creerMaison } from '../rendu/maison';
+import { dessinerSol } from '../rendu/maison/sols';
 import { creerMeuble } from '../rendu/meubles';
 import { planches, terreBattue } from '../rendu/textures';
 import { ombreInterne } from '../rendu/volume';
@@ -46,6 +50,70 @@ const rang = (y: number, poses: readonly Pose[], graine: number): ObjetScene[] =
 
 /** Les trois modèles d'un même meuble, tous les `pas` mètres. */
 const trois = (id: string, x: number, pas: number): Pose[] => [0, 1, 2].map((modele) => [id, x + modele * pas, modele] as const);
+
+/** Sol de la maison, tel qu'on le pose dans le jeu. */
+function sol(l: number, h: number, id: string, graine: number): ObjetScene {
+  const piece = rectangle(l / 2, h / 2, l, h);
+  return {
+    couche: 'plancher',
+    dessiner(ctx) {
+      dessinerSol(ctx, { id: 'v', contour: piece, sol: id, mur: 'pierre' }, piece, graine);
+      contourEncre(ctx, piece, { graine });
+    },
+  };
+}
+
+/** Lueur d'ambiance que répandent les sources d'une vignette (même règle que dans une maison). */
+function ambiance(objets: readonly ObjetScene[], l: number, h: number, part = 1): ObjetScene {
+  return { couche: 'plancher', dessiner: () => undefined, lumieres: (env) => [lumiereAmbiance(rectangle(l / 2, h / 2, l, h), part * clarte(objets.flatMap((o) => o.lumieres?.(env) ?? []), l * h * 1.1))] };
+}
+
+/** Une famille entière, du niveau 1 au niveau 9, puis les mêmes ids avec les autres modèles dans une seconde vignette. */
+function neufs(titre: string, hauteurM: number, dalles: string, ids: readonly string[], pose: 'dos' | 'milieu', eclaire = true): Vignette[] {
+  const jeu = 0.32;
+  const largeurs = ids.map((id) => MEUBLES[id]!.l);
+  const largeurM = largeurs.reduce((a, b) => a + b + jeu, jeu);
+  const vignette = (nom: string, decal: number): Vignette => ({
+    titre: nom,
+    largeurM,
+    hauteurM,
+    echelle: 2,
+    construire: () => {
+      let x = jeu;
+      const objets = ids.flatMap((id, i) => {
+        const f = MEUBLES[id]!;
+        const cx = x + f.l / 2;
+        x += f.l + jeu;
+        return creerMeuble(id, cx, pose === 'dos' ? 0.2 + f.h / 2 : hauteurM / 2, 0, { modele: decal, graine: 7 + i * 3 + decal }).map((o) => confiner(o, largeurM, hauteurM));
+      });
+      const lampes = eclaire ? [0.17, 0.5, 0.83].flatMap((u) => creerMeuble('lanterne', u * largeurM, hauteurM - 0.19, 0.3, { graine: 5 }).map((o) => confiner(o, largeurM, hauteurM))) : [];
+      return [sol(largeurM, hauteurM, dalles, 3), ambiance([...objets, ...lampes], largeurM, hauteurM), ...objets, ...lampes];
+    },
+  });
+  return [vignette(titre, 0), vignette(`${titre} (autres modèles)`, 1)];
+}
+
+type PoseMeuble = readonly [id: string, x: number, y: number, angle: number, modele: number, options?: { l?: number; h?: number; teinte?: string }];
+
+/** Une pièce de maison, murs et fenêtres compris, meublée ; les meubles l'éclairent eux-mêmes la nuit. */
+function piece(titre: string, l: number, h: number, dalles: string, mur: string, poses: readonly PoseMeuble[]): Vignette {
+  return {
+    titre,
+    largeurM: l,
+    hauteurM: h,
+    echelle: 1.9,
+    construire: () => {
+      const m = 0.18;
+      const plan: PlanMaison = {
+        id: 'v', x: 0, y: 0, angle: 0, toit: 'tuiles', graine: 4,
+        pieces: [{ id: 'p', contour: [{ x: m, y: m }, { x: l - m, y: m }, { x: l - m, y: h - m }, { x: m, y: h - m }], sol: dalles, mur }],
+        ouvertures: [0.2, 0.8].map((position, i) => ({ id: `f${i}`, type: 'fenetre', pieceId: 'p', cote: 2, position, largeur: 1.2, style: 'vitrail' })),
+      };
+      const meubles = poses.flatMap(([id, x, y, angle, modele, o], i) => creerMeuble(id, x, y, angle, { modele, graine: 11 + i * 3, ...o }));
+      return creerMaison(plan, { opaciteToit: 0, piecesEclairees: ['p'], meubles: { p: meubles } });
+    },
+  };
+}
 
 export const vignettes: Vignette[] = [
   {
@@ -258,4 +326,47 @@ export const vignettes: Vignette[] = [
         ...rang(0.145, [['torche', 1.45, 1]], 104),
       ].map((o) => confiner(o, 4.3, 1.3)),
   },
+
+  // ---- Les neuf niveaux d'une famille, côte à côte.
+  ...neufs('Lits : du paysan au roi', 2.75, 'parquet', ['paillasse', 'lit_planches', 'lit_bois', 'lit_sculpte', 'lit_colonnes', 'lit_rideaux', 'lit_courtines', 'baldaquin', 'baldaquin_dore'], 'dos'),
+  ...neufs('Rangements : du panier à l’armoire à joyaux', 1.25, 'parquet', ['panier', 'coffre', 'etagere', 'armoire', 'buffet', 'commode', 'cabinet_tiroirs', 'armoire_marquetee', 'armoire_joyaux'], 'dos'),
+  ...neufs('Cuisson : du foyer à la cuisine en marbre', 1.85, 'pierre', ['foyer', 'atre_pierre', 'four_pain', 'four_double', 'fourneau_brique', 'cuisiniere_pierre', 'cheminee_tournebroche', 'grande_cheminee', 'cuisine_marbre'], 'dos', false),
+  ...neufs('Tables : de la souche au banquet', 1.95, 'parquet', ['souche', 'treteaux', 'table_bois', 'table_ciree', 'table_ronde', 'table_sculptee', 'table_marquetee', 'table_marbre', 'table_banquet'], 'milieu'),
+  ...neufs('Sièges : de la bûche au trône', 1.6, 'parquet', ['buche', 'tabouret', 'chaise', 'banc_coussins', 'chaise_haut_dossier', 'fauteuil', 'canape', 'fauteuil_brode', 'trone'], 'milieu'),
+  ...neufs('Bureaux : de la tablette au cabinet royal', 1.7, 'parquet', ['tablette', 'ecritoire', 'bureau_simple', 'comptoir', 'bureau_casiers', 'secretaire', 'table_ecriture', 'bureau_marbre', 'cabinet_royal'], 'dos'),
+  ...neufs('Bains : du seau au bassin de marbre', 2.35, 'carreaux', ['seau', 'bassine', 'baquet', 'baignoire_bois', 'cuve_drap', 'baignoire_cuivre', 'baignoire_etain', 'bain_pierre', 'bassin_marbre'], 'milieu'),
+  ...neufs('Lumières : de la bougie au lustre à diamants', 1.75, 'parquet', ['bougie', 'torche', 'lanterne', 'chandelier', 'lampe_huile', 'candelabre', 'torchere', 'lustre', 'lustre_diamants'], 'milieu', false),
+
+  // ---- Deux pièces entières, pour juger de l'ensemble.
+  piece('Une chambre royale', 8.4, 6.6, 'marbre', 'marbre', [
+    ['tapis', 4.2, 3.9, 0, 0, { l: 4.4, h: 2.7, teinte: '#7c1c3f' }],
+    ['baldaquin_dore', 4.2, 1.65, 0, 0],
+    ['torchere', 2.75, 0.85, 0, 0],
+    ['torchere', 5.65, 0.85, 0, 0],
+    ['armoire_joyaux', 7.0, 0.8, 0, 1],
+    ['commode', 1.35, 0.75, 0, 0],
+    ['grande_cheminee', 0.93, 3.7, -Math.PI / 2, 0],
+    ['canape', 4.2, 5.55, Math.PI, 1],
+    ['fauteuil_brode', 2.55, 4.35, Math.PI / 2 - 0.25 + Math.PI, 1],
+    ['fauteuil_brode', 5.85, 4.35, Math.PI / 2 + 0.25, 1],
+    ['bureau_marbre', 7.45, 3.4, Math.PI / 2, 0],
+    ['fauteuil', 6.5, 3.4, -Math.PI / 2, 2],
+    ['candelabre', 7.55, 5.75, 0, 0],
+    ['lustre_diamants', 4.2, 4.1, 0, 0],
+  ]),
+  piece('Une salle de banquet', 9, 6.8, 'damier', 'pierre_taille', [
+    ['tapis', 4.5, 3.6, 0, 0, { l: 6.4, h: 3.1, teinte: '#8e1f33' }],
+    ['table_banquet', 4.7, 3.6, 0, 0],
+    ...[0, 1, 2, 3, 4].flatMap((i): PoseMeuble[] => [['chaise_haut_dossier', 4.7 + (i - 2) * 0.64, 2.71, 0, 0], ['chaise_haut_dossier', 4.7 + (i - 2) * 0.64, 4.49, Math.PI, 0]]),
+    ['trone', 2.0, 3.6, -Math.PI / 2, 0],
+    ['fauteuil_brode', 7.05, 3.6, Math.PI / 2, 0],
+    ['grande_cheminee', 4.7, 0.86, 0, 1],
+    ['armoire_marquetee', 1.75, 0.76, 0, 1],
+    ['buffet', 7.6, 0.72, 0, 1],
+    ['torchere', 0.75, 6.0, 0, 0],
+    ['torchere', 8.25, 6.0, 0, 0],
+    ['table_marbre', 4.7, 5.72, 0, 1],
+    ['lustre', 3.25, 3.6, 0, 1],
+    ['lustre', 6.15, 3.6, 0, 1],
+  ]),
 ];

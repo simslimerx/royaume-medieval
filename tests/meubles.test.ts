@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { FINITIONS } from '../src/donnees/finitions';
 import { MEUBLES, listerMeubles } from '../src/donnees/meubles';
 import { envPourHeure } from '../src/rendu/env';
 import type { PlanMaison } from '../src/modele/plan';
@@ -56,7 +57,7 @@ describe('meubles', () => {
           expect(objets.length).toBeGreaterThan(0);
           const { ctx, remplissages } = fauxContexte();
           for (const o of objets) {
-            expect(o.couche).toBe(fiche.id === 'tapis' ? 'tapis' : 'meuble');
+            expect(o.couche).toBe(fiche.id === 'tapis' ? 'tapis' : fiche.suspendu ? 'exterieurHaut' : 'meuble');
             o.dessiner(ctx, nuit);
             o.dessinerOmbre?.(ctx, nuit);
           }
@@ -76,13 +77,31 @@ describe('meubles', () => {
       expect(f.niveau).toBeLessThanOrEqual(9);
       expect(!!f.eclairage, id).toBe(f.lumiere);
     }
-    expect(listerMeubles('lit').map((f) => f.id)).toEqual(['paillasse', 'lit_planches', 'lit_bois', 'lit_sculpte']);
+    expect(listerMeubles('lit').map((f) => f.id)).toEqual(['paillasse', 'lit_planches', 'lit_bois', 'lit_sculpte', 'lit_colonnes', 'lit_rideaux', 'lit_courtines', 'baldaquin', 'baldaquin_dore']);
   });
 
-  it('fait monter chaque famille du niveau 1 au niveau 4, sans trou', () => {
+  it('fait monter chaque famille du niveau 1 au niveau 9, sans trou', () => {
     for (const c of ['lit', 'rangement', 'cuisson', 'table', 'siege', 'bureau', 'bain', 'lumiere'] as const) {
       const niveaux = new Set(listerMeubles(c).map((f) => f.niveau));
-      for (const n of [1, 2, 3, 4]) expect(niveaux.has(n), `${c}, niveau ${n}`).toBe(true);
+      for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9]) expect(niveaux.has(n), `${c}, niveau ${n}`).toBe(true);
+    }
+  });
+
+  it('donne aux meubles des niveaux 5 à 9 une finition de leur niveau', () => {
+    for (const f of Object.values(FINITIONS)) expect(f.id in FINITIONS && f.niveau >= 1 && f.niveau <= 9).toBe(true);
+    for (const f of listerMeubles().filter((q) => q.niveau >= 5)) expect(FINITIONS[f.finition!]?.niveau, f.id).toBe(f.niveau);
+  });
+
+  it('suspend les lustres : ombre détachée, qui garde les mêmes formes à toute heure', () => {
+    const suspendus = listerMeubles().filter((f) => f.suspendu);
+    expect(suspendus.map((f) => f.id)).toEqual(['lustre', 'lustre_diamants']);
+    for (const f of suspendus) {
+      const formes = [8, 13, 23].map((h) => {
+        const { ctx, remplissages } = fauxContexte();
+        creerMeuble(f.id, 0, 0, 0).forEach((o) => o.dessinerOmbre?.(ctx, envPourHeure(h)));
+        return remplissages();
+      });
+      expect(new Set(formes).size).toBe(1);
     }
   });
 
@@ -114,6 +133,7 @@ describe('clarté des pièces', () => {
     expect(clair('torche')).toBeLessThan(clair('chandelier'));
     expect(clair('four_pain')).toBeLessThan(clair('four_double'));
     expect(clair('four_double')).toBeLessThan(clair('atre_pierre'));
+    for (const [a, b] of [['lanterne', 'lampe_huile'], ['chandelier', 'candelabre'], ['candelabre', 'torchere'], ['torchere', 'lustre'], ['lustre', 'lustre_diamants']] as const) expect(clair(a)).toBeLessThan(clair(b));
     expect(clair('atre_pierre', 'lanterne', 'lanterne')).toBeGreaterThan(0.85);
     expect(clair(...Array<string>(30).fill('atre_pierre'))).toBeLessThanOrEqual(1);
   });

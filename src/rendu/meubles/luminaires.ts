@@ -13,7 +13,7 @@ const CIRE = '#f4e4ba';
 export const allumage = (env: Env): number => (env.eteint ? 0 : Math.min(1, env.nuit * 3));
 
 /** Mèche noire le jour ; la nuit, une petite langue de feu qui se couche et se redresse. */
-function meche(ctx: Ctx, env: Env, x: number, y: number, t: number, graine: number): void {
+export function meche(ctx: Ctx, env: Env, x: number, y: number, t: number, graine: number): void {
   filet(ctx, [{ x, y }, { x: x + t * 0.35, y: y - t * 0.3 }], PALETTE.encre, t * 0.3);
   const feu = allumage(env);
   if (feu < 0.02) return;
@@ -30,7 +30,7 @@ function meche(ctx: Ctx, env: Env, x: number, y: number, t: number, graine: numb
 }
 
 /** Bout de cire vu du dessus : rebord irrégulier, creux fondu, coulures. */
-function cire(ctx: Ctx, env: Env, x: number, y: number, r: number, graine: number): void {
+export function cire(ctx: Ctx, env: Env, x: number, y: number, r: number, graine: number): void {
   for (const [a, l] of [[2.3, 1.55], [0.7, 1.35]] as const) {
     const bout = { x: x + Math.cos(a) * r * l, y: y + Math.sin(a) * r * l };
     filet(ctx, [{ x, y }, bout], PALETTE.encre, r * 0.62);
@@ -46,7 +46,7 @@ function cire(ctx: Ctx, env: Env, x: number, y: number, r: number, graine: numbe
   meche(ctx, env, x, y, r * 0.75, graine);
 }
 
-function coupelle(ctx: Ctx, x: number, y: number, r: number, teinte: string, graine: number): void {
+export function coupelle(ctx: Ctx, x: number, y: number, r: number, teinte: string, graine: number): void {
   const forme = ovale(x, y, r, r, graine, 0.02, 0, 30);
   remplir(ctx, forme, teinte);
   bomber(ctx, forme, 0.6);
@@ -265,7 +265,7 @@ export function candelabre(ctx: Ctx, env: Env, x: number, y: number, R: number, 
   ctx.restore();
 }
 
-function porteBougie(ctx: Ctx, env: Env, x: number, y: number, r: number, laiton: string, graine: number): void {
+export function porteBougie(ctx: Ctx, env: Env, x: number, y: number, r: number, laiton: string, graine: number): void {
   ombreContact(ctx, ovale(x, y, r, r, graine, 0.02, 0, 20), 0.025, 0.5);
   coupelle(ctx, x, y, r, eclaircir(laiton, 0.08), graine);
   cire(ctx, env, x, y, r * 0.6, graine);

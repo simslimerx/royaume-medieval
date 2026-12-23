@@ -79,7 +79,7 @@ function domeEnduit(ctx: Ctx, x: number, y: number, R: number, chaux: string, br
 }
 
 /** Souche de cheminée : cadre de blocs autour d'un conduit noir de suie. */
-function conduit(ctx: Ctx, x: number, y: number, l: number, h: number, teinte: string, graine: number, cuivre?: string): void {
+export function conduit(ctx: Ctx, x: number, y: number, l: number, h: number, teinte: string, graine: number, cuivre?: string): void {
   const forme = rectangle(x, y, l, h);
   ombreContact(ctx, forme, 0.07, 0.6);
   const e = Math.min(0.085, l * 0.24);
@@ -99,7 +99,7 @@ function conduit(ctx: Ctx, x: number, y: number, l: number, h: number, teinte: s
 }
 
 /** Bouche : braises au ras du seuil, sous une voûte de claveaux. (x, y) = milieu du front de la voûte. */
-function bouche(ctx: Ctx, env: Env, x: number, y: number, l: number, claveau: string, graine: number): void {
+export function bouche(ctx: Ctx, env: Env, x: number, y: number, l: number, claveau: string, graine: number): void {
   const e = 0.15;
   const profond = 0.17;
   const ouverture: Vec[] = [
@@ -315,7 +315,7 @@ function hotte(ctx: Ctx, p: Plan, x: number, y: number, l: number, h: number, te
 }
 
 /** Rouleau à pâtisserie. */
-function rouleau(ctx: Ctx, x: number, y: number, l: number, angle: number, bois: string, graine: number): void {
+export function rouleau(ctx: Ctx, x: number, y: number, l: number, angle: number, bois: string, graine: number): void {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
