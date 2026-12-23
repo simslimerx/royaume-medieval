@@ -1,0 +1,134 @@
+import { creerAlea, hacher } from '../alea';
+import type { ObjetScene, Vec } from '../contrat';
+import { TRAIT, contourEncre } from '../encre';
+import { ovale } from '../formes';
+import { PALETTE, alpha, assombrir, eclaircir, melanger } from '../palette';
+import { bomber, ombreContact, ombreVolume } from '../volume';
+import { type Dome, type TeintesFeuillage, creerFeuillage, ombreFeuillage, peindreFeuillage, teintesDepuis, varierTeintes } from './feuillage';
+import type { DemandePose, DessinPose } from './registre';
+
+/** Silhouettes : dômes en fraction du rayon de la couronne. Tournées et déformées par la graine. */
+type Silhouette = readonly (readonly [x: number, y: number, r: number, h: number])[];
+
+interface Espece {
+  silhouettes: readonly Silhouette[];
+  teintes: readonly TeintesFeuillage[];
+  /** Branches visibles entre les masses, par modèle. */
+  branches: readonly number[];
+}
+
+const CHENE: Espece = {
+  silhouettes: [
+    [[0, 0, 0.86, 0], [0.3, 0.34, 0.5, 0.35], [-0.2, -0.12, 0.56, 0.7]],
+    [[0.46, 0.3, 0.5, 0], [-0.5, 0.26, 0.47, 0.1], [0.02, -0.5, 0.5, 0.2], [0.02, 0.6, 0.36, 0.05], [-0.1, 0.02, 0.4, 0.7]],
+    [[-0.42, -0.3, 0.52, 0.3], [0.47, -0.22, 0.45, 0], [0.12, 0.5, 0.47, 0.12], [-0.56, 0.36, 0.3, 0]],
+  ],
+  teintes: [
+    { creux: '#0f3a33', base: '#2c7a3a', clair: '#8fc24a' },
+    { creux: '#0d353a', base: '#227048', clair: '#74b75a' },
+    { creux: '#20422a', base: '#4d8430', clair: '#b9cf55' },
+  ],
+  branches: [0, 0, 5],
+};
+
+const ARBRE_BLEU: Espece = {
+  silhouettes: [
+    [[0.3, 0.24, 0.62, 0], [-0.44, 0.3, 0.46, 0.1], [0.24, -0.46, 0.45, 0.15], [-0.26, -0.24, 0.55, 0.6]],
+    [[0, 0.02, 0.62, 0.4], [0.56, 0.1, 0.36, 0], [-0.54, 0.22, 0.37, 0.05], [0.1, 0.6, 0.35, 0], [-0.3, -0.52, 0.38, 0.1], [0.32, -0.48, 0.35, 0.02]],
+  ],
+  teintes: [
+    { creux: '#1f2c57', base: '#4a69a6', clair: '#aabfe6' },
+    { creux: '#322a5c', base: '#7269aa', clair: '#cbc0e6' },
+  ],
+  branches: [0, 0],
+};
+
+function arbre(d: DemandePose, espece: Espece): { objets: ObjetScene[]; teintes: TeintesFeuillage; rayon: number } {
+  const { fiche, graine, modele } = d;
+  const alea = creerAlea(graine + modele * 101);
+  const rayon = fiche.rayon * alea.entre(0.93, 1.07);
+  const tour = alea.entre(0, 6.283);
+  const miroir = alea.chance(0.5) ? -1 : 1;
+  const domes: Dome[] = espece.silhouettes[modele]!.map(([x, y, r, h]) => {
+    const u = (x + alea.entre(-0.07, 0.07)) * miroir * rayon;
+    const v = (y + alea.entre(-0.07, 0.07)) * rayon;
+    return { x: u * Math.cos(tour) - v * Math.sin(tour), y: u * Math.sin(tour) + v * Math.cos(tour), r: r * alea.entre(0.92, 1.08) * rayon, h };
+  });
+  const teintes = varierTeintes(d.teinte ? teintesDepuis(d.teinte) : espece.teintes[modele]!, graine);
+  const f = creerFeuillage(domes, graine, { dent: rayon * 0.054, branches: espece.branches[modele] });
+  const pied = fiche.rayonPied ?? rayon * 0.15;
+  const tronc = piedDeTronc(pied, graine);
+  return {
+    teintes,
+    rayon,
+    objets: [
+      {
+        couche: 'exterieurBas',
+        dessiner(ctx) {
+          // L'herbe s'assombrit sous la couronne ; racines et tronc apparaissent si elle s'efface.
+          ombreContact(ctx, tronc, pied * 1.6, 0.5);
+          ctx.fillStyle = PALETTE.bois;
+          contourEncre(ctx, tronc, { ep: TRAIT.moyen, graine });
+          ctx.beginPath();
+          tronc.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+          ctx.fill();
+          bomber(ctx, tronc, 0.6);
+          const coeur = ovale(0, 0, pied * 0.6, pied * 0.6, graine, 0.1);
+          contourEncre(ctx, coeur, { ep: TRAIT.fin, graine, couleur: PALETTE.encreDouce });
+        },
+        dessinerOmbre: (ctx, env) => ombreVolume(ctx, ovale(0, 0, pied * 0.7, pied * 0.7, graine), fiche.hauteur * 0.6, env),
+      },
+      {
+        couche: 'exterieurHaut',
+        dessiner: (ctx, env) => peindreFeuillage(ctx, env, f, teintes),
+        dessinerOmbre: (ctx, env) => ombreFeuillage(ctx, f, fiche.hauteur * 0.25, fiche.hauteur * 0.72, env),
+      },
+    ],
+  };
+}
+
+/** Base du tronc avec ses racines en étoile. */
+function piedDeTronc(r: number, graine: number): Vec[] {
+  const nb = 5 + Math.floor(hacher(graine, 61) * 3);
+  return Array.from({ length: nb * 6 }, (_, i) => {
+    const u = (i % 6) / 6;
+    const a = (i / (nb * 6)) * 6.283 + graine;
+    const racine = hacher(Math.floor(i / 6), graine, 62);
+    const d = r * (0.72 + Math.max(0, Math.cos(u * 6.283)) ** 3 * (0.5 + racine * 0.8));
+    return { x: Math.cos(a) * d, y: Math.sin(a) * d };
+  });
+}
+
+export const chene: DessinPose = (d) => arbre(d, CHENE).objets;
+
+export const arbreBleu: DessinPose = (d) => {
+  const { objets, teintes, rayon } = arbre(d, ARBRE_BLEU);
+  // Feuilles bleues tombées dans l'herbe, tout autour.
+  const alea = creerAlea(d.graine + 7);
+  const feuilles = Array.from({ length: 46 }, () => ({
+    a: alea.entre(0, 6.283),
+    d: rayon * (0.85 + 0.65 * alea.suivant() ** 1.6),
+    tour: alea.entre(0, 6.283),
+    r: rayon * alea.entre(0.02, 0.036),
+    c: melanger(teintes.base, eclaircir(teintes.clair, 0.2), alea.suivant()),
+  }));
+  objets.unshift({
+    couche: 'exterieurBas',
+    dessiner(ctx) {
+      ctx.save();
+      ctx.strokeStyle = alpha(assombrir(teintes.creux, 0.4), 0.7);
+      ctx.lineWidth = TRAIT.detail;
+      for (const f of feuilles) {
+        const x = Math.cos(f.a) * f.d;
+        const y = Math.sin(f.a) * f.d;
+        ctx.beginPath();
+        ctx.ellipse(x, y, f.r * 1.5, f.r * 0.8, f.tour, 0, 7);
+        ctx.fillStyle = f.c;
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    },
+  });
+  return objets;
+};

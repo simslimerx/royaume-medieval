@@ -269,7 +269,7 @@ Préviens toujours le joueur assez tôt pour qu'il puisse réagir, et explique l
 
 ## 14. Étapes
 
-1. **Prototype de construction** : un terrain, dessin des pièces, rotation, sols, meubles, extérieur (section 7), toit qui s'efface, jour et nuit. C'est le test principal : est-ce agréable au doigt ?
+1. **Prototype de construction** : un terrain, dessin des pièces, rotation, sols, meubles, extérieur (section 7), toit qui s'efface, jour et nuit. C'est le test principal : est-ce agréable au doigt ? Le catalogue existe dès cette étape : il montre tout ce qui est déjà construit (matériaux, meubles et leurs modèles, objets d'extérieur), avec son dessin, et s'enrichit à chaque étape.
 2. **Carte** : génération, achat de tuiles, routes libres, saisons.
 3. **Économie de base** : récolter, engager, produire, vendre, de paysan à marchand.
 4. **Familles** : parcelles vendues, impôts, richesse, maisons qui évoluent par la dépense.
