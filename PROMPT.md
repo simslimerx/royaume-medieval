@@ -376,6 +376,12 @@ Sources de revenus : ventes, magasins, loyers, exportation, impôts.
 - **Un chantier qui avance** : une maison tracée apparaît en chantier ; les matériaux y sont apportés et elle se monte en plusieurs jours. Un meuble arrive quand l'artisan l'a fait.
 - **Sommeil et besoins** : sommeil, faim, froid en hiver, repos. Chaque besoin compte et se voit.
 - **Tout le monde mange, dès le début** : il faut des réserves pour passer l'hiver.
+- **Premier abri** : un abri de fortune (hutte de branches, faite en un ou deux jours avec du bois seul, où l'on dort mal et où l'on a froid), et un baluchon assez garni en paille et en pierre pour bâtir une petite cabane dans les premières semaines.
+- **Baluchon** : bûches, outils, rations, pièces, paille, pierre, un sachet de graines (légumes et blé) et un sac qui garde les rations au sec.
+- **Ramasser partout, couper chez soi** : on ramasse à la main sur les terres sauvages (branches, pierres, baies, osier, argile, sable, graines), mais abattre un arbre ou enlever un rocher demande de posséder l'endroit. Le terrain de départ a donc quelques arbres à ses extrémités.
+- **Outils** : ils s'usent dès le début, mais on peut en fabriquer en bois, moins solides et moins efficaces que ceux du forgeron.
+- **Nourriture** : mieux on mange, mieux on va ; le blé et la viande demandent un feu (et un moulin pour la farine) ; au début, on trouve de quoi manger sans feu ni moulin (fruits, baies, légumes crus).
+- **Pays d'essai** : quand la carte change, les anciens pays sont supprimés.
 - **Ordre de construction** : d'abord les règles (inventaire, réserves, récolte, champs, nourriture, journées de travail), testées sans affichage.
 
 ## 10. Familles
