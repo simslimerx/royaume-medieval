@@ -14,7 +14,7 @@ import type { EtatJeu } from '../../contrat';
 const GRAINE_VILLAGE = 2136;
 /** Sur ce pays, un bras de rivière étroit près du village : les deux rives, l'une en face de l'autre. */
 const RIVES: readonly [Vec, Vec] = [{ x: 149, y: 145 }, { x: 156, y: 145 }];
-export const NOM_VILLAGE = 'Village d’essai';
+export const NOM_VILLAGE = 'Pays d’essai';
 
 // ───────────────────────────── Belles demeures, une par rang de richesse ─────────────────────────────
 

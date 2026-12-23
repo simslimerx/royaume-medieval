@@ -3,7 +3,7 @@ import type { PlanMaison } from '../../modele/plan';
 import type { Couche, Vec } from '../../rendu/contrat';
 import { type Boite, boite, tourner } from '../../rendu/formes';
 import type { ExterieurPose, Pont, Terrain, TracePose } from '../contrat';
-import type { Cran } from './climat';
+import type { Etape } from './etapes';
 import type { PlaceMeuble } from './placement';
 
 /**
@@ -152,11 +152,11 @@ export function zoneModifiee(a: PlanMaison, b: PlanMaison): Boite | null {
 
 // ---------------------------------------------------------------- La carte
 
-/** La même chose sous le climat du moment. En plein été, et pour ce qui vit à l'abri, c'est la pose elle-même. */
-export function saisonner(p: Pose, cran: Cran): Pose {
+/** La même chose à une étape de l'année. Ce qui vit à l'abri garde sa pose. */
+export function saisonner(p: Pose, etape: Etape): Pose {
   const { genre } = p.sujet;
-  if (!cran.cle || genre === 'meuble' || genre === 'sol' || genre === 'fumee' || genre === 'cheminee') return p;
-  return { ...p, nue: p, cle: `${p.cle}~${cran.cle}`, cleSansAngle: `${p.cleSansAngle}~${cran.cle}`, sujet: { ...p.sujet, climat: cran.climat } as Sujet };
+  if (genre === 'meuble' || genre === 'sol' || genre === 'fumee' || genre === 'cheminee') return p;
+  return { ...p, nue: p, cle: `${p.cle}${etape.cle}`, cleSansAngle: `${p.cleSansAngle}${etape.cle}`, sujet: { ...p.sujet, climat: etape.climat } as Sujet };
 }
 
 /** Des milliers d'arbres, mais peu de dessins : chaque modèle en a trois (deux pour les buissons et les rochers), posés à des tailles variées. */

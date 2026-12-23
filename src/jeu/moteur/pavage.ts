@@ -3,6 +3,7 @@ import type { Boite } from '../../rendu/formes';
 import { COTE_CELLULE_BROUILLARD } from '../../carte/contrat';
 import { contientPlage } from '../../modele/masque';
 import type { Demande } from './atelier';
+import type { Etape } from './etapes';
 import type { Image } from './gl';
 
 /**
@@ -35,8 +36,19 @@ export interface TuilePosee {
   /** Place dans le monde (m) et dans l'image (0..1). */
   r: Boite;
   u: Boite;
+  /** La même tuile à l'étape de climat voisine (ou `image` si elle manque ; `melee` est alors faux). */
+  seconde: Image;
+  melee: boolean;
   /** Vrai si l'image est au niveau demandé. */
   exacte: boolean;
+}
+
+export interface Couverture {
+  poses: TuilePosee[];
+  /** Places sans aucune image. */
+  manquent: Boite[];
+  /** Nombre de tuiles qui ne sont pas encore à leur niveau. */
+  inexactes: number;
 }
 
 /** Tuiles d'un niveau qui recouvrent une zone, sans sortir de la carte. */
@@ -100,35 +112,58 @@ export class Pavage {
     return `T${this.nom}|${famille}|${niveau}|${i}|${j}|${climat}`;
   }
 
-  /** Tuiles à poser pour couvrir une zone ; ce qui manque est demandé. `ignorer` : place entièrement sous le brouillard. */
-  couvrir(famille: 'sol' | 'ancien', zone: Boite, niveau: number, climat: { cle: string; climat?: Extract<Demande, { type: 'tuile' }>['climat'] }, priorite: number, ignorer: (r: Boite) => boolean): { poses: TuilePosee[]; manquent: Boite[]; inexactes: number } {
+  /**
+   * Tuiles à poser pour couvrir une zone ; ce qui manque est demandé, du centre de `vue` vers les bords.
+   * `ignorer` : place entièrement sous le brouillard. `seconde` : étape voisine, à mêler à la première.
+   */
+  couvrir(famille: 'sol' | 'ancien', zone: Boite, niveau: number, etape: Etape, priorite: number, ignorer: (r: Boite) => boolean, seconde: Etape | null = null): Couverture {
     const poses: TuilePosee[] = [];
     const manquent: Boite[] = [];
     let inexactes = 0;
+    const [cx, cy] = [(zone.x0 + zone.x1) / 2, (zone.y0 + zone.y1) / 2];
+    const portee = Math.max(1, Math.hypot(zone.x1 - zone.x0, zone.y1 - zone.y0) / 2);
     const demander = (n: number, i: number, j: number, p: number): Image | undefined => {
-      const cle = this.cle(famille, n, i, j, climat.cle);
+      const cle = this.cle(famille, n, i, j, etape.cle);
       const image = this.sources.lire(cle);
-      if (!image) this.sources.vouloir(cle, p, () => ({ type: 'tuile', cle, famille, niveau: n, i, j, climat: climat.climat }));
+      if (!image) this.sources.vouloir(cle, p, () => ({ type: 'tuile', cle, famille, niveau: n, i, j, climat: etape.climat }));
       return image;
     };
+    const lire = (n: number, i: number, j: number, e = etape): Image | undefined => this.sources.lire(this.cle(famille, n, i, j, e.cle));
     const plusBas = NIVEAUX[famille][0]!;
+    const plusHaut = NIVEAUX[famille][NIVEAUX[famille].length - 1]!;
+    const poser = (id: string, image: Image, r: Boite, n: number, i: number, j: number, exacte: boolean): void => {
+      const voisine = seconde ? lire(n, i, j, seconde) : undefined;
+      poses.push({ id, image, seconde: voisine ?? image, melee: !!voisine, r, u: morceau(r, n, i, j), exacte });
+    };
     for (const { i, j, r } of casesTuiles(zone, niveau, this.cote)) {
       if (ignorer(r)) continue;
       const id = `${niveau}/${i},${j}`;
-      const image = demander(niveau, i, j, priorite);
+      const loin = Math.hypot((r.x0 + r.x1) / 2 - cx, (r.y0 + r.y1) / 2 - cy) / portee;
+      const image = demander(niveau, i, j, priorite + Math.min(1, loin) * 0.15);
       if (image) {
-        poses.push({ id, image, r, u: morceau(r, niveau, i, j), exacte: true });
+        poser(id, image, r, niveau, i, j, true);
         continue;
       }
       inexactes++;
+      // On vient de reculer : quatre tuiles plus fines valent celle qui manque.
+      if (niveau * 2 <= plusHaut) {
+        const filles = [0, 1, 2, 3].map((k) => ({ i: i * 2 + (k & 1), j: j * 2 + (k >> 1) }));
+        const c = TUILE_SOL / niveau / 2;
+        const places = filles.map((f) => ({ x0: f.i * c, y0: f.j * c, x1: Math.min(this.cote, (f.i + 1) * c), y1: Math.min(this.cote, (f.j + 1) * c) })).map((q, k) => ({ q, f: filles[k]! })).filter(({ q }) => q.x1 > q.x0 && q.y1 > q.y0);
+        const images = places.map(({ f }) => lire(niveau * 2, f.i, f.j));
+        if (images.every(Boolean)) {
+          places.forEach(({ q, f }, k) => poser(`${id}/${k}`, images[k]!, q, niveau * 2, f.i, f.j, false));
+          continue;
+        }
+      }
       let trouve = false;
       for (let n = niveau / 2, a = i, b = j; n >= plusBas; n /= 2) {
         a = Math.floor(a / 2);
         b = Math.floor(b / 2);
-        // Une tuile huit fois plus grossière arrive vite et bouche tout l'écran.
-        const parent = n === Math.max(plusBas, niveau / 8) ? demander(n, a, b, priorite - 0.3) : this.sources.lire(this.cle(famille, n, a, b, climat.cle));
+        // Une tuile quatre fois plus grossière en remplace seize : elle arrive vite et bouche tout l'écran.
+        const parent = n === Math.max(plusBas, niveau / 4) ? demander(n, a, b, priorite - 0.3) : lire(n, a, b);
         if (!parent) continue;
-        poses.push({ id, image: parent, r, u: morceau(r, n, a, b), exacte: false });
+        poser(id, parent, r, n, a, b, false);
         trouve = true;
         break;
       }
@@ -159,7 +194,7 @@ export class Pavage {
       if (etat === 'tout') continue;
       const cle = `V${this.nom}|${niveau}|${i}|${j}|${etat}`;
       const image = this.sources.lire(cle);
-      if (image) poses.push({ id, image, r, u: morceau(r, niveau, i, j), exacte: true });
+      if (image) poses.push({ id, image, seconde: image, melee: false, r, u: morceau(r, niveau, i, j), exacte: true });
       else {
         manquent.push(r);
         this.sources.vouloir(cle, priorite, () => ({ type: 'voile', cle, niveau, i, j, decouvert: extrait(m, r) }));

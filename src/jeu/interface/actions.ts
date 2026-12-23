@@ -159,6 +159,7 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
           tiroir('toit', 'Toit', 'toit'),
           a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART)),
           a('dupliquer', 'Dupliquer', 'dupliquer', () => s.appliquer(dupliquerMaison(etat, m.id))),
+          a('garder', 'Garder le plan', 'enregistrer', () => s.garderPlan(m.id)),
           a('supprimer', 'Supprimer', 'supprimer', () => s.appliquer(supprimerMaison(etat, m.id)), { danger: true }),
         ],
       };

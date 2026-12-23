@@ -307,9 +307,12 @@ function creuserVallees(t: Terrain, rivieres: readonly Riviere[], E: number): vo
   // À mi-chemin de deux eaux d'altitudes différentes, le niveau de référence passe de l'une à l'autre sans marche.
   let flou: Float32Array = niveau;
   for (let passe = 0; passe < 3; passe++) flou = moyenneVoisine(flou, n, 5);
+  // Tout près d'une cascade, la marche s'étale sur les quelques mètres de la berge.
+  const berge = moyenneVoisine(moyenneVoisine(niveau, n, 1), n, 2);
   for (let i = 0; i < hauteur.length; i++) {
     const d = loin[i]!;
-    const eau = niveau[i]! + (flou[i]! - niveau[i]!) * marche(1, 22, d);
+    const proche = niveau[i]! + (berge[i]! - niveau[i]!) * marche(-2, 6, d);
+    const eau = proche + (flou[i]! - proche) * marche(3, 26, d);
     // En montagne la vallée est une gorge étroite ; en plaine, un large fond plat.
     const vallee = (28 + 26 * E) * (1 - 0.6 * marche(0, 0.5, montagne[i]!));
     const h = hauteur[i]!;

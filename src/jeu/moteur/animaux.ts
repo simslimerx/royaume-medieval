@@ -5,7 +5,7 @@ import type { Env } from '../../rendu/contrat';
 import type { Boite } from '../../rendu/formes';
 import { type PoseAnimal, type PositionAnimal, dessinerAnimal, positionAnimal } from '../../rendu/nature';
 import { seTouchent } from './camera';
-import type { Cran } from './climat';
+import type { Etape } from './etapes';
 import { type Atelier3D, Flux } from './gl';
 import { unir } from './blocs';
 
@@ -56,7 +56,7 @@ export class Animaux {
   zones: Boite[] = [];
 
   constructor(private readonly outils: Atelier3D) {
-    this.flux = new Flux(outils.gl, 5, [4, 1]);
+    this.flux = new Flux(outils.gl, 7, [4, 3]);
     this.surface = outils.surface(false);
     outils.viser(this.surface, COTE, COTE);
     const c = document.createElement('canvas');
@@ -76,7 +76,7 @@ export class Animaux {
   /**
    * Fait un pas s'il est temps. `groupes` : ceux des blocs visibles. Renvoie les zones à repeindre, ou null si rien n'a bougé.
    */
-  avancer(groupes: readonly AnimalSauvage[], estVu: (x: number, y: number) => boolean, zone: Boite, echelle: number, ratio: number, temps: number, t: number, env: Env, climat: Cran, lent: boolean): Boite[] | null {
+  avancer(groupes: readonly AnimalSauvage[], estVu: (x: number, y: number) => boolean, zone: Boite, echelle: number, ratio: number, temps: number, t: number, env: Env, climat: Etape, lent: boolean): Boite[] | null {
     if (t - this.dernier < (lent ? PAS_MS * 2 : PAS_MS)) return null;
     this.dernier = t;
     this.pas++;
@@ -129,7 +129,7 @@ export class Animaux {
     return salies.length ? salies : null;
   }
 
-  private repeindre(env: Env, climat: Cran, salies: Boite[]): void {
+  private repeindre(env: Env, climat: Etape, salies: Boite[]): void {
     const { gl } = this.outils;
     const debut = performance.now();
     const n = Math.floor(COTE / this.taille);
@@ -179,7 +179,7 @@ export class Animaux {
       const d = i.ou.angle - i.angle;
       const [c, s] = [Math.cos(d) * demi, Math.sin(d) * demi];
       const [u, v, e] = [((i.case % n) * this.taille) / COTE, (Math.floor(i.case / n) * this.taille) / COTE, this.taille / COTE];
-      const p = (a: number, b: number): void => f.ajouter(i.ou.x + a * c - b * s, i.ou.y + a * s + b * c, u + ((a + 1) / 2) * e, v + ((b + 1) / 2) * e, haut);
+      const p = (a: number, b: number): void => f.ajouter(i.ou.x + a * c - b * s, i.ou.y + a * s + b * c, u + ((a + 1) / 2) * e, v + ((b + 1) / 2) * e, haut, 1, 1);
       p(-1, -1); p(1, -1); p(1, 1);
       p(-1, -1); p(1, 1); p(-1, 1);
     };

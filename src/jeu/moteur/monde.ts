@@ -1,14 +1,12 @@
 import type { Carte } from '../../carte/contrat';
 import { Animaux } from './animaux';
-import type { Jeu } from './blocs';
-import { type Cran, SANS_CLIMAT } from './climat';
+import { ETAPES, type Etape, Saisons, situer } from './etapes';
 import { Foret, type Obtenir } from './foret';
 import type { Atelier3D } from './gl';
 import { Pavage, type Sources } from './pavage';
 
-/** Durée du passage entre la vue détaillée et la carte ancienne, et d'un pas de climat au suivant (ms). */
+/** Durée du passage entre la vue détaillée et la carte ancienne, quand le doigt s'arrête à mi-chemin (ms). */
 export const FONDU_VUE = 380;
-export const FONDU_SAISON = 2000;
 /** Au plus, la vue détaillée attend ce temps avant de remplacer la carte ancienne. */
 export const ATTENTE_VUE = 2500;
 
@@ -21,14 +19,10 @@ export class Monde {
   readonly foret: Foret;
   readonly animaux: Animaux;
 
-  /** Climat affiché, et celui qu'on prépare en coulisse. */
-  cran: Cran = SANS_CLIMAT;
-  futur: Cran | null = null;
-  /** Anciens blocs, le temps que le climat suivant se fonde dans l'image. */
-  fantome: Jeu | null = null;
-  fonduA: number | null = null;
-  /** Climat précédent de la vue lointaine, et début de son fondu. */
-  avantLoin: { cran: Cran; a: number } | null = null;
+  /** Étapes de l'année affichées, et leur mélange. */
+  readonly saisons: Saisons;
+  /** L'étape voisine est entièrement peinte. */
+  voisinePrete = false;
 
   /** Vue voulue ; `loin` : part de la carte ancienne à l'écran, 0 à 1. */
   cible: 'pres' | 'loin' | null = null;
@@ -45,15 +39,33 @@ export class Monde {
     outils: Atelier3D,
     sources: Sources,
     obtenir: Obtenir,
+    jour: number,
   ) {
+    this.saisons = new Saisons(situer(jour));
     this.cote = carte.cote;
     this.pavage = new Pavage(carte.cote, String(++numero), sources);
     this.foret = new Foret(outils, obtenir);
     this.animaux = new Animaux(outils);
   }
 
+  get etape(): Etape {
+    return ETAPES[this.saisons.a]!;
+  }
+  get voisine(): Etape {
+    return ETAPES[this.saisons.b]!;
+  }
+  /** Climat dont l'écran est le plus proche, pour ce qui ne sait pas se mêler. */
+  get dominante(): Etape {
+    return this.saisons.part > 0.5 ? this.voisine : this.etape;
+  }
+  /** Résumé du climat affiché. */
+  get cleSaison(): string {
+    const { a, b, part } = this.saisons;
+    return part ? `${a}>${b}:${part}` : String(a);
+  }
+
   /** Vrai tant qu'un fondu est en cours ou attendu. */
   get bouge(): boolean {
-    return this.loin !== (this.cible === 'loin' ? 1 : 0) || !!this.avantLoin;
+    return this.loin !== (this.cible === 'loin' ? 1 : 0) || (this.saisons.presse && this.voisinePrete);
   }
 }

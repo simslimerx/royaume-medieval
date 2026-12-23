@@ -258,6 +258,8 @@ describe('raccourcis', () => {
     expect(o.s.tiroir).toBe('jardin');
     o.touche('Escape'); // le tiroir
     expect(o.s.tiroir).toBeNull();
+    o.touche('Escape'); // l'outil
+    expect(o.s.outil).toBe('regarder');
     o.touche('Escape'); // plus rien : le menu
     expect(o.s.tiroir).toBe('menu');
   });

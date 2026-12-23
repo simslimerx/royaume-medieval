@@ -19,7 +19,7 @@ export function fermerDialogue(): boolean {
 }
 
 /** Pose une question ; rend la valeur choisie, ou null si on ferme ou renonce (valeur vide). `saisie` : un champ de texte, rendu à la place de la valeur du bouton principal. */
-export function demander(racine: HTMLElement, titre: string, texte: string, choix: readonly Choix[], o: { saisie?: string; obligatoire?: boolean; colonne?: boolean } = {}): Promise<string | null> {
+export function demander(racine: HTMLElement, titre: string, texte: string, choix: readonly Choix[], o: { saisie?: string; longueur?: number; obligatoire?: boolean; colonne?: boolean } = {}): Promise<string | null> {
   return new Promise((repondre) => {
     const fermer = (v: string | null): void => {
       voile.remove();
@@ -28,7 +28,7 @@ export function demander(racine: HTMLElement, titre: string, texte: string, choi
     };
     const champ = o.saisie === undefined ? null : h('input');
     if (champ) {
-      Object.assign(champ, { type: 'text', value: o.saisie, maxLength: 40, autocomplete: 'off', enterKeyHint: 'done' });
+      Object.assign(champ, { type: 'text', value: o.saisie, maxLength: o.longueur ?? 40, autocomplete: 'off', enterKeyHint: 'done' });
       champ.setAttribute('aria-label', titre);
       champ.addEventListener('keydown', (t) => {
         if (t.key === 'Enter') fermer(champ.value);

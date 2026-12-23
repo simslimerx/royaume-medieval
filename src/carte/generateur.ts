@@ -54,7 +54,7 @@ function tenter(graine: number, tirage: number, taille: TailleCarte): Omit<Fabri
   let roche = 0;
   for (let i = 0; i < sols.length; i++) if (sols[i] === S.montagne) roche++;
   if (roche < sols.length * 0.045) return null; // toutes les mines sont en montagne : il en faut une vraie
-  effacerMiettes(sols, cote, taille === 'petite' ? 45 : 90);
+  effacerMiettes(sols, cote, 45);
 
   const depart = { x: centre.x - DEMI, y: centre.y - DEMI };
   for (let y = depart.y; y < depart.y + COTE_DEPART; y++) {
@@ -248,7 +248,37 @@ function champsDuSol(alea: Alea, pays: Pays, dEau: Uint16Array, g: number, taill
       if (versLeBois > 0) coteau[i] = Math.min(coteau[i]!, -versLeBois);
     }
   }
-  return { montagne, coteau, foret, humide };
+  // Lisières : des clairières mordent dans les bois, des bosquets s'en détachent. Seuls les endroits indécis changent de sol.
+  for (let i = 0; i < foret.length; i++) {
+    const x = (i % n) * PAS;
+    const y = Math.floor(i / n) * PAS;
+    if (longueur(x - bois.x, y - bois.y) < 15) continue;
+    foret[i] = foret[i]! - 0.42 * marche(0.2, 0.6, bruit(x / 29, y / 29, g + 35)) + 0.34 * marche(0.3, 0.65, bruit(x / 25, y / 25, g + 36)) * (longueur(x - centre.x, y - centre.y) < 62 ? 0 : 1);
+  }
+  const replis = replisDuSol(n, g);
+  return { montagne: froisser(montagne, n, replis, 1.15), coteau: froisser(coteau, n, replis, 1), foret: froisser(foret, n, replis, -1), humide: froisser(humide, n, replis, 0.9) };
+}
+
+interface Replis {
+  x: Float32Array;
+  y: Float32Array;
+}
+/** Un décalage en mètres pour chaque point : de grands lobes et de petits festons. */
+function replisDuSol(n: number, g: number): Replis {
+  const replis = { x: new Float32Array(n * n), y: new Float32Array(n * n) };
+  for (let i = 0; i < n * n; i++) {
+    const x = (i % n) * PAS;
+    const y = Math.floor(i / n) * PAS;
+    replis.x[i] = 13 * bruit(x / 34, y / 34, g + 60) + 7 * bruit(x / 14, y / 14, g + 61);
+    replis.y[i] = 13 * bruit(x / 34, y / 34, g + 62) + 7 * bruit(x / 14, y / 14, g + 63);
+  }
+  return replis;
+}
+/** Relit un champ à travers les replis : toute frontière se festonne d'autant de mètres, qu'elle soit franche ou floue. */
+function froisser(champ: Float32Array, n: number, replis: Replis, force: number): Float32Array {
+  const sortie = new Float32Array(champ.length);
+  for (let i = 0; i < champ.length; i++) sortie[i] = lireChamp(champ, n, (i % n) * PAS + force * replis.x[i]!, Math.floor(i / n) * PAS + force * replis.y[i]!);
+  return sortie;
 }
 
 function classer(pays: Pays, champs: Champs, eaux: Uint8Array, dEau: Uint16Array, grain: Float32Array): Uint8Array {
@@ -270,9 +300,9 @@ function classer(pays: Pays, champs: Champs, eaux: Uint8Array, dEau: Uint16Array
       if (eaux[i]! > 0) sols[i] = S.eau;
       else if (lm[x]! + 0.07 * v > 0) sols[i] = S.montagne;
       else if (eau <= plage) sols[i] = S.rive;
-      else if (lh[x]! + 0.1 * v > 0) sols[i] = S.humide;
-      else if (lc[x]! + 0.09 * v > 0 && lf[x]! < 0.42 + 0.1 * v) sols[i] = S.coteau;
-      else if (lf[x]! + 0.13 * v > 0) sols[i] = S.foret;
+      else if (lh[x]! + 0.17 * v > 0) sols[i] = S.humide;
+      else if (lc[x]! + 0.16 * v > 0 && lf[x]! < 0.42 + 0.1 * v) sols[i] = S.coteau;
+      else if (lf[x]! + 0.22 * v > 0) sols[i] = S.foret;
       else sols[i] = S.plaine;
     }
   }
@@ -425,7 +455,7 @@ function choisirVarietes(
   });
   const massifDe = new Uint8Array(n * n);
   for (let i = 0; i < massifDe.length; i++) {
-    if (champs.montagne[i]! < -0.3) continue;
+    if (champs.montagne[i]! < -0.8) continue;
     let min = Infinity;
     massifs.forEach((m, k) => {
       const v = eloignement(m.c, (i % n) * PAS, Math.floor(i / n) * PAS);
@@ -441,8 +471,8 @@ function choisirVarietes(
   for (let i = 0; i < ondeX.length; i++) {
     const x = (i % n) * PAS;
     const y = Math.floor(i / n) * PAS;
-    ondeX[i] = 15 * E * bruit(x / (37 * E), y / (37 * E), g + 50);
-    ondeY[i] = 15 * E * bruit(x / (37 * E), y / (37 * E), g + 51);
+    ondeX[i] = 15 * E * bruit(x / (37 * E), y / (37 * E), g + 50) + 8 * bruit(x / 17, y / 17, g + 52);
+    ondeY[i] = 15 * E * bruit(x / (37 * E), y / (37 * E), g + 51) + 8 * bruit(x / 17, y / 17, g + 53);
   }
   const lx = new Float32Array(cote);
   const ly = new Float32Array(cote);

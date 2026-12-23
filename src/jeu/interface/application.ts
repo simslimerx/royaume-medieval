@@ -229,10 +229,11 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       case 'modele': return tiroirModeles(s, peintre);
       case 'plus': return tiroirPlus(s);
       case 'plans': return tiroirPlans(s, peintre, { tirer: prise.reprendre, supprimer: (p) => void supprimerPlan(p) });
-      case 'menu': return tiroirMenu(s, { enregistrer: (id) => void enregistrerPlan(id), nouveau: () => void nouveauTerrain(), aide: ouvrirAide, emporter, accueil: dehors.accueil, catalogue: ouvrirCatalogue, aimant: commandes['aimant']!, mesurer: fluidite.basculer });
+      case 'menu': return tiroirMenu(s, { nouveau: () => void nouveauTerrain(), aide: ouvrirAide, emporter, accueil: dehors.accueil, catalogue: ouvrirCatalogue, aimant: commandes['aimant']!, mesurer: fluidite.basculer });
       case 'carte': return miniCarte!;
     }
   };
+  s.garderPlan = (id) => void enregistrerPlan(id);
   const emporter = (): void => {
     s.ouvrir(null);
     copierOuReprendre(racine, partie, s.surLaCarte ? 'Un pays s’ajoute à ta liste, sans rien remplacer. Un terrain d’Atelier prend la place de celui de l’Atelier.' : 'Un terrain remplace celui-ci ; Annuler le fera revenir. Un pays s’ajoute à ta liste.', (lu) => {

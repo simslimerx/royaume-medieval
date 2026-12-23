@@ -199,7 +199,7 @@ export async function demarrer(racine: HTMLElement, montree: (app: Application |
         const { taille, graine, nom } = choix;
         const r = await patienter(racine, 'Ton pays se dessine…', async (avance) => {
           await chargerCarte({ graine, taille }, avance);
-          return pays.creer({ taille, graine, ...(nom && { nom }) });
+          return pays.creer({ taille, graine, nom });
         });
         suite = r.ok ? await jouer(r.etat, { neuve: true, ...(r.avis && { annonces: [r.avis] }) }) : r.raison;
       } else {

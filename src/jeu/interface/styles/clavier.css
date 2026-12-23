@@ -33,7 +33,6 @@ kbd { padding: 3px 8px 2px; border-radius: 6px; background: var(--carte); font-s
 @media (orientation: landscape) and (min-width: 1100px) and (min-height: 600px) {
   .outils { width: 92px; }
   .rangee { gap: 6px; }
-  .haut, .annonces { right: 92px; }
   .haut { padding: 8px 10px; }
   .rangee .bi { flex-basis: 68px; }
   .tiroir { width: min(340px, var(--tiroir-max, 340px)); }

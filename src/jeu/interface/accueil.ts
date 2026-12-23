@@ -1,9 +1,9 @@
 import { COTE_CARTE, type TailleCarte } from '../../carte/contrat';
-import { type CollectionPays, type FichePays, PAYS_MAX, nomDePays } from '../../modele';
+import { type CollectionPays, type FichePays, PAYS_MAX } from '../../modele';
 import type { EtatJeu } from '../contrat';
 import { texteJour } from './barre';
 import { demander } from './dialogue';
-import { bouton, h } from './dom';
+import { bouton, h, presser } from './dom';
 import { type NomIcone, icone } from './icones';
 import { texteSurface } from './outils/pinceau';
 import { depiler, empiler } from './retour';
@@ -13,7 +13,7 @@ import { depiler, empiler } from './retour';
 export type Depart =
   | { quoi: 'atelier' }
   | { quoi: 'pays'; id: string }
-  | { quoi: 'nouveau'; taille: TailleCarte; graine: number; nom?: string }
+  | { quoi: 'nouveau'; taille: TailleCarte; graine: number; nom: string }
   | { quoi: 'village' }
   | { quoi: 'copie' };
 
@@ -31,6 +31,8 @@ const PHRASES: Record<TailleCarte, string> = {
   moyenne: 'De la place pour un beau domaine, et des lieux à découvrir.',
   grande: 'Un vaste pays à explorer. Il demande quelques secondes de plus à créer.',
 };
+/** Longueur d'un nom de pays, en caractères. */
+const NOM_MAX = 30;
 const PLEIN = `Tu as ${PAYS_MAX} pays, le plus possible : supprimes-en un pour en ajouter.`;
 
 const entree = (classe: string, ic: NomIcone, titre: string, sous: string, faire: () => void, marque?: string): HTMLButtonElement =>
@@ -81,20 +83,27 @@ export function montrerAccueil(racine: HTMLElement, o: OptionsAccueil): Promise<
       retour.hidden = false;
       titre.textContent = 'Nouveau pays';
       empiler(couche);
-      const graine = o.graine();
-      const propose = nomDePays(graine);
+      let taille: TailleCarte = 'moyenne';
+      // Le nom appartient au joueur : rien n'est proposé, et rien ne se crée sans lui.
       const champ = h('input');
-      Object.assign(champ, { type: 'text', value: propose, maxLength: 40, autocomplete: 'off', enterKeyHint: 'done', id: 'nom-pays' });
+      Object.assign(champ, { type: 'text', maxLength: NOM_MAX, autocomplete: 'off', enterKeyHint: 'done', id: 'nom-pays', placeholder: 'Écris son nom' });
+      const nom = (): string => champ.value.trim();
+      const creer = bouton('principal creer', () => { if (nom()) choisir({ quoi: 'nouveau', taille, graine: o.graine(), nom: nom() }); }, 'Créer ce pays');
+      const suivre = (): void => { creer.disabled = !nom(); };
+      champ.addEventListener('input', suivre);
       champ.addEventListener('keydown', (e) => e.key === 'Enter' && champ.blur());
-      const etiquette = h('label', 'nom-pays', h('span', '', 'Son nom'), champ);
-      const cartes = (['petite', 'moyenne', 'grande'] as const).map((t) => entree(t === 'moyenne' ? 'vive' : '', 'mini', NOMS[t], `${cote(t)}. ${PHRASES[t]}`, () => {
-        const nom = champ.value.trim();
-        choisir({ quoi: 'nouveau', taille: t, graine, ...(nom && nom !== propose && { nom }) });
+      suivre();
+      const tailles = ['petite', 'moyenne', 'grande'] as const;
+      const cartes = tailles.map((t) => entree('taille', 'mini', NOMS[t], `${cote(t)}. ${PHRASES[t]}`, () => {
+        taille = t;
+        marquer();
       }, t === 'moyenne' ? 'Conseillé' : undefined));
-      contenu.replaceChildren(h('div', 'entrees', etiquette, h('p', 'mot', 'Sa taille ? Tu commences partout avec un terrain de 40\u00a0m sur\u00a040.'), ...cartes,
+      const marquer = (): void => cartes.forEach((c, i) => presser(c, tailles[i] === taille));
+      marquer();
+      contenu.replaceChildren(h('div', 'entrees', h('label', 'nom-pays', h('span', '', 'Quel nom pour ce pays ?'), champ), h('p', 'mot', 'Sa taille ? Tu commences partout avec un terrain de 40\u00a0m sur\u00a040.'), ...cartes, creer,
         entree('discrete', 'mesure', 'Pays d’essai avec un village', 'Quinze bâtiments meublés, pour voir si le jeu est fluide sur ton appareil.', () => choisir({ quoi: 'village' }))));
       contenu.scrollTo(0, 0);
-      cartes[1]!.focus({ preventScroll: true });
+      champ.focus({ preventScroll: true });
     };
 
     /** Ce qu'on peut faire d'un pays sans l'ouvrir. */
@@ -104,7 +113,7 @@ export function montrerAccueil(racine: HTMLElement, o: OptionsAccueil): Promise<
         { texte: 'Renommer', valeur: 'renommer' }, { texte: 'Faire une copie', valeur: 'copier' }, { texte: 'Supprimer', valeur: 'supprimer', danger: true }, { texte: 'Fermer', valeur: '' },
       ], { colonne: true });
       if (quoi === 'renommer') {
-        const nom = await demander(racine, 'Renommer ce pays', 'Quel nouveau nom ?', [{ texte: 'Annuler', valeur: '' }, { texte: 'Renommer', valeur: 'oui', principal: true }], { saisie: f.nom });
+        const nom = await demander(racine, 'Renommer ce pays', 'Quel nouveau nom ?', [{ texte: 'Annuler', valeur: '' }, { texte: 'Renommer', valeur: 'oui', principal: true }], { saisie: f.nom, longueur: NOM_MAX });
         if (nom === null) return;
         const r = await o.pays.renommer(f.id, nom);
         if (!r.ok) dire(r.raison);

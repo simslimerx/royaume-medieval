@@ -8,6 +8,7 @@ import { estRocherSauvage } from '../../donnees/nature';
 import { creerLieu, creerRocherSauvage } from '../../rendu/nature';
 import { dessinerBrouillard, dessinerPont, dessinerTerrain } from '../../rendu/terrain';
 import type { Masque, Pont } from '../contrat';
+import { ETAPES_EXTREMES } from './etapes';
 import { TUILE_SOL } from './pavage';
 import type { Couche, Env, Lumiere, ObjetScene, Vec } from '../../rendu/contrat';
 import { envPourHeure } from '../../rendu/env';
@@ -105,9 +106,9 @@ export interface ImageFaite {
 
 export type Demande =
   /** Mesure le sujet et peint ses parties d'un seul morceau, au plus fin possible jusqu'à `palier`. */
-  | { type: 'fiche'; cle: string; sujet: Sujet; palier: number; variantes: Variante[]; deja: string[]; roles?: Couche[] }
+  | { type: 'fiche'; /** Clé sans le climat : la place prise par la chose est alors la même toute l'année. */ nue?: string; cle: string; sujet: Sujet; palier: number; variantes: Variante[]; deja: string[]; roles?: Couche[] }
   /** Peint une case d'une partie déjà mesurée. */
-  | { type: 'image'; cle: string; sujet: Sujet; partie: Partie; variante: Variante; phase: number; palier: number; colonne: number; ligne: number }
+  | { type: 'image'; cle: string; sujet: Sujet; partie: Partie; variante: Variante; phase: number; palier: number; colonne: number; ligne: number; /** Côté du carré de cases peintes d'un seul geste (1 par défaut). */ lot?: number }
   /** Peint une tuile du sol de la carte (détaillée ou « carte ancienne »). La carte est arrivée avant, par `poserCarte`. */
   | { type: 'tuile'; cle: string; famille: 'sol' | 'ancien'; niveau: number; i: number; j: number; climat?: Climat }
   /** Peint une tuile du brouillard. */
@@ -415,6 +416,31 @@ function peindreCase(p: Partie, objets: readonly ObjetScene[], heure: number | u
   return { cle, image: enImage(ctx), l: l + 2, h: h + 2, bord: 1 };
 }
 
+/**
+ * Plusieurs cases voisines d'un seul geste. Une longue route se dessine en entier pour chaque case : autant n'en payer
+ * le tracé qu'une fois, puis découper.
+ */
+function peindreLot(p: Partie, objets: readonly ObjetScene[], heure: number | undefined, variante: Variante, phase: number, palier: number, colonne: number, ligne: number, lot: number, climat?: Climat): ImageFaite[] {
+  const g = grilleDe(p.boite, palier);
+  const T = TUILE;
+  const [c0, l0] = [Math.floor(colonne / lot) * lot, Math.floor(ligne / lot) * lot];
+  const [c1, l1] = [Math.min(g.colonnes, c0 + lot), Math.min(g.lignes, l0 + lot)];
+  const m = Math.ceil(MARGE_CASE * palier);
+  const [L, H] = [Math.min(g.l, c1 * T) - c0 * T, Math.min(g.h, l1 * T) - l0 * T];
+  const large = contexte(L + 2 * m, H + 2 * m);
+  peindrePartie(large, p, objets, palier, m - c0 * T, m - l0 * T, envPeinture(palier, variante, phase * p.pas + 0.4, heure, climat));
+  const res: ImageFaite[] = [];
+  for (let l = l0; l < l1; l++) {
+    for (let c = c0; c < c1; c++) {
+      const [w, h] = [Math.min(T, g.l - c * T), Math.min(T, g.h - l * T)];
+      const ctx = contexte(w + 2, h + 2);
+      ctx.drawImage(large.canvas, 1 - m - (c - c0) * T, 1 - m - (l - l0) * T);
+      res.push({ cle: cleImage(p, variante, phase, palier, c, l), image: enImage(ctx), l: w + 2, h: h + 2, bord: 1 });
+    }
+  }
+  return res;
+}
+
 /** Place à explorer pour trouver l'emprise peinte d'un sujet qui ne la connaît pas d'avance. */
 function rayonEssai(s: Sujet): Boite {
   if (s.genre === 'trace') return agrandir(boite(s.trace), 1.2);
@@ -463,35 +489,66 @@ const differents = (a: Uint8ClampedArray, b: Uint8ClampedArray): boolean => {
 /** Pour chaque famille d'objet, ce qui change dans son dessin : trouvé une fois en comparant des essais. */
 const habitudes = new Map<string, { nuit: boolean; phases: Record<Variante, number> }>();
 
-function mesurer(s: Sujet, contenu: Contenu, voulu: number): Partie[] {
-  // L'eau d'une fontaine gèle, un arbre perd ses feuilles : ce qui bouge ou luit se vérifie pour chaque climat.
-  const cleClimat = contenu.climat ? JSON.stringify([contenu.climat.poids, contenu.climat.neige, contenu.climat.gel]) : '';
+/** Place réellement peinte par des objets, trouvée sur un petit essai. */
+function boitePeinte(s: Sujet, objets: readonly ObjetScene[], climat?: Climat): Boite {
+  const palier = s.genre === 'trace' ? 12 : 20;
+  const zone = rayonEssai(s);
+  const { data, l, h } = essai(objets, zone, palier, 'jour', 0.4, climat);
+  let [x0, y0, x1, y1] = [l, h, 0, 0];
+  for (let y = 0, i = 3; y < h; y++) {
+    for (let x = 0; x < l; x++, i += 4) {
+      if (data[i]! < 3) continue;
+      if (x < x0) x0 = x;
+      if (x >= x1) x1 = x + 1;
+      if (y < y0) y0 = y;
+      y1 = y + 1;
+    }
+  }
+  if (x1 <= x0) [x0, y0, x1, y1] = [0, 0, 1, 1];
+  return { x0: zone.x0 + (x0 - 1.5) / palier, y0: zone.y0 + (y0 - 1.5) / palier, x1: zone.x0 + (x1 + 1.5) / palier, y1: zone.y0 + (y1 + 1.5) / palier };
+}
+
+const boitesAnnee = new Map<string, Boite | null>();
+
+/**
+ * Une même place pour toute l'année : deux étapes voisines se superposent alors au pixel près, et se mêlent sans
+ * trembler. `null` si la chose n'a pas les mêmes parties en été et en hiver.
+ */
+function boiteAnnee(s: Sujet, cle: string, rang: number): Boite | undefined {
+  let b = boitesAnnee.get(cle);
+  if (b === undefined) {
+    b = null;
+    for (const { climat } of ETAPES_EXTREMES) {
+      const g = preparer(cle, { ...s, climat } as Sujet).groupes[rang];
+      if (!g) {
+        b = null;
+        break;
+      }
+      const q = boitePeinte(s, g.objets, climat);
+      b = b ? { x0: Math.min(b.x0, q.x0), y0: Math.min(b.y0, q.y0), x1: Math.max(b.x1, q.x1), y1: Math.max(b.y1, q.y1) } : q;
+    }
+    if (boitesAnnee.size > 600) boitesAnnee.delete(boitesAnnee.keys().next().value!);
+    boitesAnnee.set(cle, b);
+  }
+  return b ?? undefined;
+}
+
+function mesurer(s: Sujet, contenu: Contenu, voulu: number, nue?: string): Partie[] {
+  // Ce qui luit se juge en été : la neige du dessin s'assombrit la nuit, mais la teinte de l'écran s'en charge déjà.
+  const ete = contenu.climat ? ETAPES_EXTREMES[0]!.climat : undefined;
+  const gele = (contenu.climat?.gel ?? 0) > 0.8;
   return contenu.groupes.map((g, rang) => {
     const couche = g.objets[0]!.couche;
-    const palier = s.genre === 'trace' ? 12 : 20;
-    let b = g.boite;
+    let b = g.boite ?? (nue ? boiteAnnee(s, `${nue}/${rang}`, rang) : undefined);
     if (!b) {
-      const zone = rayonEssai(s);
-      const { data, l, h } = essai(g.objets, zone, palier, 'jour', 0.4, contenu.climat);
-      let [x0, y0, x1, y1] = [l, h, 0, 0];
-      for (let y = 0, i = 3; y < h; y++) {
-        for (let x = 0; x < l; x++, i += 4) {
-          if (data[i]! < 3) continue;
-          if (x < x0) x0 = x;
-          if (x >= x1) x1 = x + 1;
-          if (y < y0) y0 = y;
-          y1 = y + 1;
-        }
-      }
-      if (x1 <= x0) [x0, y0, x1, y1] = [0, 0, 1, 1];
-      b = { x0: zone.x0 + (x0 - 1.5) / palier, y0: zone.y0 + (y0 - 1.5) / palier, x1: zone.x0 + (x1 + 1.5) / palier, y1: zone.y0 + (y1 + 1.5) / palier };
+      b = boitePeinte(s, g.objets, contenu.climat);
     }
-    const famille = s.genre === 'meuble' || s.genre === 'exterieur' ? `${s.type}|${s.modele}|${s.genre === 'meuble' ? (s.teinte ?? '') : ''}|${rang}|${cleClimat}` : s.genre;
+    const famille = s.genre === 'meuble' || s.genre === 'exterieur' ? `${s.type}|${s.modele}|${s.genre === 'meuble' ? (s.teinte ?? '') : ''}|${rang}|${gele}` : s.genre;
     let habitude = g.nuit === undefined || g.phases === undefined ? habitudes.get(famille) : undefined;
     if (!habitude) {
       if (g.phases !== undefined || s.genre === 'maison') habitude = { nuit: !!g.nuit, phases: { jour: g.phases ?? 1, nuit: g.phases ?? 1 } };
       else {
-        const voir = (v: Variante, t: number): ReturnType<typeof essai> => essai(g.objets, b!, Math.min(32, 200 / Math.max(b!.x1 - b!.x0, b!.y1 - b!.y0)), v, t, contenu.climat);
+        const voir = (v: Variante, t: number): ReturnType<typeof essai> => essai(g.objets, b!, Math.min(32, 200 / Math.max(b!.x1 - b!.x0, b!.y1 - b!.y0)), v, t, gele && t > 1 ? contenu.climat : ete);
         const jour = voir('jour', 0.4);
         const nuit = jour.litNuit ? voir('nuit', 0.4) : jour;
         // Seuls les meubles et les feux du dehors ont des flammes ou de la vapeur.
@@ -573,11 +630,13 @@ export function fabriquer(d: Demande): Livraison {
   const cleSujet = d.cle.split('§')[0]!;
   const images: ImageFaite[] = [];
   if (d.type === 'image') {
-    images.push(peindreCase(d.partie, contenu.groupes[d.partie.rang]!.objets, contenu.heure, d.variante, d.phase, d.palier, d.colonne, d.ligne, contenu.climat));
+    const { objets } = contenu.groupes[d.partie.rang]!;
+    if ((d.lot ?? 1) > 1) images.push(...peindreLot(d.partie, objets, contenu.heure, d.variante, d.phase, d.palier, d.colonne, d.ligne, d.lot!, contenu.climat));
+    else images.push(peindreCase(d.partie, objets, contenu.heure, d.variante, d.phase, d.palier, d.colonne, d.ligne, contenu.climat));
     return { cle: d.cle, images, ms: performance.now() - debut };
   }
   const deja = new Set(d.deja);
-  const parties = mesurer(d.sujet, contenu, d.palier);
+  const parties = mesurer(d.sujet, contenu, d.palier, d.nue);
   const ombres = contenu.ombres.map((o, i): OmbreFaite => ({ groupe: o.groupe, role: o.role, ...silhouettes(`${cleSujet}/${i}`, o.objets, d.palier, images, deja, contenu.climat) }));
   for (const p of parties) {
     if (d.roles && !d.roles.includes(p.couche)) continue;

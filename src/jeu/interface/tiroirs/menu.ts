@@ -1,14 +1,13 @@
 import { climatDe } from '../../../modele';
 import { texteHeure, texteJour, texteVitesse } from '../barre';
 import { boutonIcone, bouton, h, presser } from '../dom';
-import { maisonDeCible } from '../selection';
 import { mesureFluidite } from '../fluidite';
 import { marquer } from '../pastilles';
 import type { Session } from '../session';
 import type { Contenu } from './contenus';
 
 /** Menu : l'heure, les plans, le terrain, l'aide. */
-export function tiroirMenu(s: Session, o: { enregistrer(maisonId: string): void; nouveau(): void; aide(): void; emporter(): void; accueil(): void; catalogue(): void; aimant(): void; mesurer(): boolean }): Contenu {
+export function tiroirMenu(s: Session, o: { nouveau(): void; aide(): void; emporter(): void; accueil(): void; catalogue(): void; aimant(): void; mesurer(): boolean }): Contenu {
   const curseur = h('input', 'curseur');
   Object.assign(curseur, { type: 'range', min: '0', max: '24', step: '0.25' });
   curseur.setAttribute('aria-label', 'Heure du jour');
@@ -29,11 +28,6 @@ export function tiroirMenu(s: Session, o: { enregistrer(maisonId: string): void;
   choix.setAttribute('role', 'group');
   choix.setAttribute('aria-label', 'Vitesse du temps');
   const note = h('p', 'sous', 'En pause pendant la construction. Choisis une vitesse pour relancer le temps.');
-  const enregistrer = boutonIcone('', 'enregistrer', 'Garder ce plan', () => {
-    const id = maisonDeCible(s.partie.etat, s.selection.cible);
-    if (id) o.enregistrer(id);
-    else s.avis('Touche d’abord la maison à garder, puis reviens ici.');
-  });
   const aimant = marquer(boutonIcone('', 'aimant', 'Aimant', o.aimant), 'aimant');
   const mesure = boutonIcone('', 'mesure', 'Mesurer la fluidité', () => presser(mesure, o.mesurer()));
   presser(mesure, mesureFluidite());
@@ -45,7 +39,7 @@ export function tiroirMenu(s: Session, o: { enregistrer(maisonId: string): void;
       h('div', 'temps', date, h('label', '', lecture, curseur), choix, note),
       h('div', 'grille-menu',
         marquer(boutonIcone('', 'catalogue', 'Catalogue', o.catalogue), 'catalogue'),
-        boutonIcone('', 'plans', 'Plans tout faits', () => s.ouvrir('plans')), enregistrer,
+        boutonIcone('', 'plans', 'Plans tout faits', () => s.ouvrir('plans')),
         s.surLaCarte ? null : boutonIcone('', 'nouveau', 'Nouveau terrain', o.nouveau),
         boutonIcone('', 'accueil', s.surLaCarte ? 'Changer de pays' : 'Mes pays', o.accueil),
         boutonIcone('', 'dupliquer', 'Copier ou reprendre', o.emporter), marquer(boutonIcone('', 'aide', 'Aide', o.aide), 'aide'), aimant, mesure)),

@@ -34,9 +34,9 @@ describe('reproductible', () => {
    * Remonter alors VERSION_GENERATEUR (contrat) avant d'écrire la nouvelle valeur ici.
    */
   it.each([
-    [1, 'petite', 'a36a034b27060a31'],
-    [2, 'moyenne', 'de63f811f2edbdf5'],
-    [3, 'grande', '4395bc3ff0e0ccca'],
+    [1, 'petite', 'f21465b24d575a81'],
+    [2, 'moyenne', '2cfe0341c86d1bd8'],
+    [3, 'grande', '13bf5f5cd3e28562'],
   ] as const)('graine %i, %s', (graine, taille, attendue) => {
     const carte = genererCarte(graine, taille);
     expect(empreinte(genererCarte(graine, taille))).toBe(empreinte(carte));

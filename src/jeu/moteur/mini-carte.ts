@@ -1,10 +1,9 @@
-import { COTE_CELLULE_BROUILLARD, type Carte, EAUX, ROCHES, SOLS } from '../../carte/contrat';
+import { COTE_CELLULE_BROUILLARD, type Carte, type Climat, EAUX, ROCHES, SOLS } from '../../carte/contrat';
 import { TOITS } from '../../donnees/materiaux';
 import { lieuxDecouverts } from '../../modele';
 import { contientCase } from '../../modele/masque';
 import { lireCouleur, melanger } from '../../rendu/palette';
 import type { EtatJeu, Masque } from '../contrat';
-import type { Cran } from './climat';
 import { contourMasque } from './limites';
 
 /** Couleurs de la mini-carte : celles de la carte ancienne, en aplats. */
@@ -30,29 +29,25 @@ export class MiniCarte {
     this.canevas.width = this.canevas.height = cote;
   }
 
-  lire(etat: EtatJeu, cran: Cran): HTMLCanvasElement {
+  lire(etat: EtatJeu, c: Climat): HTMLCanvasElement {
     const { decouvert, possede } = etat.carte!;
     const v = this.vu;
-    // Une mini-carte n'a pas besoin de suivre chaque demi-journée : elle change au dixième de saison.
-    const c = cran.climat;
-    const cle = c ? [c.neige, c.poids.automne, c.poids.hiver, c.gel].map((q) => Math.round(q * 10)).join() : '';
+    // Une mini-carte n'a pas besoin de suivre chaque heure : elle change au dixième de saison.
+    const cle = [c.neige, c.poids.automne, c.poids.hiver, c.gel].map((q) => Math.round(q * 10)).join();
     if (v && v.fond === cle && v.decouvert === decouvert && v.possede === possede && v.maisons === etat.maisons) return this.canevas;
     this.vu = { fond: cle, decouvert, possede, maisons: etat.maisons };
-    if (this.fond?.cle !== cle) this.fond = { cle, image: this.peindreFond(cran) };
+    if (this.fond?.cle !== cle) this.fond = { cle, image: this.peindreFond(c) };
     this.poser(etat);
     return this.canevas;
   }
 
-  private peindreFond(cran: Cran): ImageData {
+  private peindreFond(climat: Climat): ImageData {
     const { carte, cote } = this;
-    const climat = cran.climat;
     const saison = (h: string, sol: (typeof SOLS)[number]): [number, number, number] => {
       let q = h;
-      if (climat) {
-        if (sol === 'foret') q = melanger(q, '#b9783a', 0.7 * climat.poids.automne);
-        else if (sol !== 'eau' && sol !== 'montagne') q = melanger(q, '#b8a25c', 0.4 * climat.poids.automne);
-        q = sol === 'eau' ? melanger(q, '#c8dce4', 0.7 * climat.gel) : melanger(q, '#eef1f4', (sol === 'foret' ? 0.55 : 0.85) * climat.neige);
-      }
+      if (sol === 'foret') q = melanger(q, '#b9783a', 0.7 * climat.poids.automne);
+      else if (sol !== 'eau' && sol !== 'montagne') q = melanger(q, '#b8a25c', 0.4 * climat.poids.automne);
+      q = sol === 'eau' ? melanger(q, '#c8dce4', 0.7 * climat.gel) : melanger(q, '#eef1f4', (sol === 'foret' ? 0.55 : 0.85) * climat.neige);
       return lireCouleur(q) as [number, number, number];
     };
     const sols = SOLS.map((s) => saison(TEINTES[s], s));

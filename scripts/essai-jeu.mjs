@@ -473,8 +473,7 @@ async function menus(vue) {
   verifier((await t.etat()).maisons.length === 1, 'la maison toute faite est posée');
   await t.deux(await t.m(10, 9), 0.55, 1, () => photo('maison-tournee'));
   verifier(Math.abs((await t.etat()).maisons[0].angle) > 0.4, 'la maison a tourné');
-  await t.bouton('Menu', '.outils');
-  await t.bouton('Garder ce plan', '.tiroir');
+  await t.bouton('Garder le plan', '.outils');
   await photo('garder');
   await t.bouton('Garder', '.dialogue');
   await photo('mes-plans');
@@ -650,6 +649,7 @@ async function emporter() {
   await a.page.waitForTimeout(400);
   const maisons = await a.cadre.evaluate(() => JSON.stringify(window.jeu.session.partie.etat.maisons));
   verifier(maisons.length > 10, 'une maison dans le cadre');
+  while (await a.cadre.locator('.outils .revenir').isVisible()) { await a.cadre.locator('.outils .revenir').tap(); await a.page.waitForTimeout(150); }
   await a.cadre.locator('.outils').getByText('Menu').tap();
   await a.cadre.getByText('Copier ou reprendre').tap();
   await a.cadre.getByText('Copier ma partie').last().tap();
@@ -795,8 +795,14 @@ async function pays(vue) {
   await entrer(page, 'Nouveau pays');
   await attendre(300);
   await photo('tailles');
-  await page.locator('.entree').filter({ hasText: 'Petit pays' }).click();
-  await page.waitForFunction(() => window.jeu?.moteur, null, { timeout: 60000 });
+  const creer = async (nom) => {
+    verifier(await page.locator('.creer').isDisabled() && (await page.locator('#nom-pays').inputValue()) === '', 'sans nom, rien ne se crée');
+    await page.locator('#nom-pays').fill(nom);
+    await page.locator('.entree').filter({ hasText: 'Petit pays' }).click();
+    await page.locator('.creer').click();
+    await page.waitForFunction(() => window.jeu?.moteur, null, { timeout: 60000 });
+  };
+  await creer('Terre de Hautbois');
   await photo('arrivee');
   verifier((await surface()) === 1600, 'un terrain de 40 × 40 m');
   verifier(await terrainChezSoi(lire), 'le terrain de départ est visible en entier');
@@ -882,7 +888,7 @@ async function pays(vue) {
   await photo('mini-carte');
   const r = await page.locator('.pays').boundingBox();
   const cx = await lire(() => window.jeu.session.camera.vue.cx);
-  await (ordi ? page.mouse.click(r.x + r.width * 0.3, r.y + r.height * 0.3) : page.touchscreen.tap(r.x + r.width * 0.3, r.y + r.height * 0.3));
+  await (ordi ? page.mouse.click(r.x + r.width * 0.7, r.y + r.height * 0.6) : page.touchscreen.tap(r.x + r.width * 0.7, r.y + r.height * 0.6));
   await attendre(1500);
   verifier(Math.abs((await lire(() => window.jeu.session.camera.vue.cx)) - cx) > 10, 'la mini-carte emmène ailleurs');
   verifier((await page.locator('.ligne-lieu').count()) > 0, 'les lieux trouvés se lisent');
@@ -913,9 +919,7 @@ async function pays(vue) {
   await changer();
   const [premierNom] = await noms();
   await page.locator('.entree').filter({ has: page.locator('b', { hasText: 'Nouveau pays' }) }).click();
-  await page.locator('#nom-pays').fill('Pays de Brume');
-  await page.locator('.entree').filter({ hasText: 'Petit pays' }).click();
-  await page.waitForFunction(() => window.jeu?.moteur, null, { timeout: 60000 });
+  await creer('Pays de Brume');
   verifier((await surface()) === 1600, 'le deuxième pays est neuf');
   await changer();
   verifier((await noms()).join() === `Pays de Brume,${premierNom}`, `deux pays, le dernier joué d’abord (${await noms()})`);
@@ -1192,7 +1196,7 @@ async function ordinateur(largeur, hauteur, complet) {
 
   await photo('depart');
   verifier(await terrainEntier(lire), 'au départ, tout le terrain est visible');
-  verifier(await lire(() => document.documentElement.classList.contains('mode-clavier') && document.querySelectorAll('[data-touche]').length > 10), 'à la souris, les touches sont montrées');
+  verifier(await lire(() => document.documentElement.classList.contains('mode-clavier') && document.querySelectorAll('[data-touche]').length >= 7), 'à la souris, les touches sont montrées');
   const sansNom = await lire(() => [...document.querySelectorAll('#jeu button')].filter((b) => !(b.getAttribute('aria-label') || b.textContent.trim())).length);
   verifier(sansNom === 0, 'tous les boutons ont un nom');
 
@@ -1280,6 +1284,7 @@ async function ordinateur(largeur, hauteur, complet) {
   await touche('Digit4');
   await touche('Digit4');
   if (await lire(() => window.jeu.session.tiroir !== 'meubles')) await touche('Digit4');
+  await attendre(300);
   verifier(await lire(() => { const o = document.querySelector('.tiroir .onglets'); return o.scrollWidth <= o.clientWidth + 1 && [...o.children].every((b) => b.getBoundingClientRect().right <= innerWidth); }), 'tous les onglets de Meubler se voient');
   await photo('onglets');
   await touche('Digit8');

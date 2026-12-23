@@ -5,12 +5,12 @@ import { rendreScene } from '../../rendu/pipeline';
 import { dessinerBrouillard, dessinerTerrain } from '../../rendu/terrain';
 import type { Affichage, Camera, EtatJeu } from '../contrat';
 import { ecranVersMonde, mondeVersEcran, seuilsVueLointaine, zoneVisible } from './camera';
-import { cranClimat } from './climat';
+import { climatPour } from '../../carte/saisons';
 import { Chronometre, type Diagnostic } from './diagnostic';
 import { contourMasque } from './limites';
 import { MiniCarte } from './mini-carte';
 import type { MoteurJeu } from './moteur';
-import { ETE, sceneReference } from './scene';
+import { sceneReference } from './scene';
 
 /**
  * Sans WebGL 2 (très rare en 2026) : le rendu de référence, repeint au calme, étiré pendant les gestes.
@@ -56,19 +56,19 @@ export class MoteurSecours implements MoteurJeu {
     const vu = affichage.apercu ?? etat;
     const { width: L, height: H } = this.canvas;
     const carte = carteDe(vu);
-    const cran = cranClimat((etat.horloge.jour ?? 0) + etat.horloge.heure / 24);
+    const climat = climatPour((etat.horloge.jour ?? 0) + etat.horloge.heure / 24);
     this.vueLointaine = !!carte && camera.echelle < seuilsVueLointaine(L, H).loin;
-    const cle = [carte ? cran.cle : '', camera.cx, camera.cy, camera.echelle, Math.round(etat.horloge.heure * 4), affichage.toitsOuverts.join()].join('|');
+    const cle = [carte ? [climat.neige, climat.gel, ...Object.values(climat.poids)].map((q) => q.toFixed(2)).join() : '', camera.cx, camera.cy, camera.echelle, Math.round(etat.horloge.heure * 4), affichage.toitsOuverts.join()].join('|');
     if (cle !== this.peint || vu !== this.etatPeint) {
       if (!this.change) this.change = t;
       if (!this.vueFond || t - this.change > 250) {
         const zone = zoneVisible(camera, L, H);
-        const options = { echelle: camera.echelle, climat: cran.climat ?? ETE, simplifie: this.vueLointaine };
+        const options = { echelle: camera.echelle, climat, simplifie: this.vueLointaine };
         const objets = this.vueLointaine ? [] : sceneReference(vu, (id) => (affichage.toitsOuverts.includes(id) ? 0 : 1), carte ? { carte, zone, options } : undefined);
         const f = this.fond.getContext('2d')!;
         f.fillStyle = '#2b2420';
         f.fillRect(0, 0, L, H);
-        rendreScene(f, objets, envPourHeure(etat.horloge.heure, { pxParM: camera.echelle, climat: carte ? cran.climat : undefined }), { ...camera, px: 0, py: 0, largeur: L, hauteur: H });
+        rendreScene(f, objets, envPourHeure(etat.horloge.heure, { pxParM: camera.echelle, climat: carte ? climat : undefined }), { ...camera, px: 0, py: 0, largeur: L, hauteur: H });
         if (carte) {
           const [l, h] = [zone.x1 - zone.x0, zone.y1 - zone.y0];
           f.save();
@@ -121,7 +121,7 @@ export class MoteurSecours implements MoteurJeu {
     const carte = carteDe(etat);
     if (!carte) return null;
     if (this.mini?.carte !== carte || this.mini.cote !== cote) this.mini = new MiniCarte(carte, cote);
-    return this.mini.lire(etat, cranClimat((etat.horloge.jour ?? 0) + etat.horloge.heure / 24));
+    return this.mini.lire(etat, climatPour((etat.horloge.jour ?? 0) + etat.horloge.heure / 24));
   }
 
   pret(): boolean {

@@ -119,3 +119,31 @@ Mesurer : `npm run mesure` (options en tête du script). Comparer avec le rendu 
 **Métaux** : un objet qui porte `brille: true` donne une image de plus, son reflet, ajoutée la nuit (`src/rendu/metaux.ts`). **Horloges** : ce qui lit `env.heure` doit figurer dans `SELON_HEURE` (`sujets.ts`).
 
 **Si `pipeline.ts` change ses formules, reporter le changement dans `gl.ts` et `lumieres-gl.ts`.** Un nouvel objet du kit fonctionne sans rien toucher ici, à une condition que les tests vérifient : dans `dessinerOmbre`, chaque point doit valoir « point + hauteur × `env.ombre` » (passer par `ombreVolume`, `ombreSuspendue`, `ombreFeuillage`). Le `rayon` de sa fiche d'extérieur doit aussi être juste : le moteur cherche le dessin jusqu'à 1,7 fois ce rayon.
+
+## La grande carte
+
+Le moteur passe tout seul en mode carte quand `etat.carte` est présent. L'Atelier est inchangé.
+
+**Au démarrage**, une fois :
+```ts
+import { chargerCarte, generateurPret } from '../moteur';
+brancherCarte(generateurPret, climatPour);            // à la place de `generateur`
+```
+**Avant de créer ou de relire une partie sur la carte** : `await chargerCarte({ graine, taille }, (part) => …)`. La carte se fabrique dans un ouvrier ; `part` va de 0 à 1 (estimation) pour l'écran d'attente. Sans cet appel, le modèle la fabrique dans la page, qui gèle une à cinq secondes. Ensuite, rien d'autre : `creerMoteur`, puis `rendre(etat, camera, affichage, tempsS)` comme avant. `moteur.pret()` dit quand la vue est nette.
+
+**Caméra** (fonctions pures, dans `moteur/camera.ts` et l'index) :
+- `echelleCarteEntiere(cote, largeur, hauteur, marges?)` : zoom le plus reculé. Bornes conseillées pour `cx`, `cy` : 0 et `cote`.
+- `cadrer(boiteTerrain(etat), largeur, hauteur, { marges, echelleMax })` puis `trajet(de, vers, largeur, hauteur, echelleMin)` : bouton « maison ». `trajet(…).en(t)` donne la caméra après `t` secondes, jusqu'à `duree`.
+- `moteur.vueLointaine` : la carte est un dessin simplifié, on n'y touche ni n'y pose rien. Seuils : `seuilsVueLointaine(largeur, hauteur)`.
+
+**Terrain** : son contour se dessine seul. Pendant qu'on peint des cases : `affichage.zonePeinte = { sens: 'ajout' | 'retrait', acceptees, refusees }`, avec les listes de `devisTerrain`. Garde les mêmes listes tant qu'elles ne changent pas. `affichage.grille` ne couvre que le terrain possédé.
+
+**Mini-carte** : `moteur.miniCarte(etat, 200)` rend toujours le même canevas carré, remis à jour à l'appel si besoin (10 à 30 ms ; rien du tout si rien n'a changé). 1 m = `cote / côté de la carte` pixels. Le cadre de la vue est à dessiner par l'interface.
+
+**Pour qui modifie le moteur**
+- `pavage.ts` : tuiles du sol, de la carte ancienne et du brouillard, par niveaux qui doublent. Une tuile absente est remplacée par un morceau d'une plus grossière. Rien n'est demandé sous le brouillard ; tant que son voile n'est pas peint, un parchemin uni le remplace.
+- `foret.ts` : jusqu'à 32 px/m, arbres et rochers sont posés par paquets de 32 m depuis un atlas. Au-delà, ils deviennent des objets ordinaires. Ils partagent quelques dessins (`poseSauvage`, `poseForet`).
+- La scène ne contient que les environs de l'écran. Un bloc n'est peint que s'il y tient tout entier et si son sol est là. Ce qui sort de la scène ne salit rien ; si l'état change, les blocs restés dehors sont jetés.
+- `climat.ts` : le climat avance par pas d'une demi-journée. Le pas suivant se prépare en coulisse (`preparerSaison`), puis tout l'écran s'échange d'un coup et se fond en 2 s : jamais de damier. Sur un appareil lent, les pas s'espacent d'eux-mêmes.
+- `animaux.ts` : peints dans la page, dix pas par seconde au plus, seulement s'ils sont visibles et mesurent 6 px.
+- Essais : `banc.html?carte=grande&graine=12&maisons=30&echelle=14&jour=30&tout=1`, et `&reference=1` pour le rendu de référence.

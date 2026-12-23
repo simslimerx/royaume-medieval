@@ -90,6 +90,8 @@ export class Session implements EcouteurGestes {
   guides: Guides = { marques: [] };
   message: Avis | null = null;
   vibrer: (ms: number) => void = () => {};
+  /** Garde une maison dans les plans du joueur : demande son nom, donc fourni par la page. */
+  garderPlan: (maisonId: string) => void = () => {};
   /** Augmente quand un bouton ou un tiroir doit être revu. */
   version = 0;
   geste: GesteOutil | null = null;

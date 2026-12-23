@@ -24,8 +24,12 @@ export const seTouchent = (a: Boite, b: Boite): boolean => a.x0 < b.x1 && a.x1 >
 
 /** Résolutions des images en cache, en pixels par mètre : chaque palier est environ 1,41 fois le précédent. */
 export const PALIERS = [16, 22, 32, 45, 64, 90, 128, 180, 256] as const;
-/** Sur la carte, on regarde d'assez haut pour que des images plus petites suffisent. */
-export const PALIERS_CARTE = [4, 6, 8, 11, ...PALIERS] as const;
+/**
+ * Sur la carte, un palier sur deux : on zoome beaucoup, et chaque palier changé fait repeindre tout ce qu'on voit.
+ * On regarde aussi d'assez haut pour que des images plus petites suffisent.
+ */
+export const PALIERS_CARTE = [4, 8, 16, 32, 64, 128, 256] as const;
+const TOUS = [4, 8, ...PALIERS] as const;
 
 /**
  * Palier à utiliser pour une échelle réelle (pixels de canevas par mètre). On prend le premier palier assez fin.
@@ -33,7 +37,8 @@ export const PALIERS_CARTE = [4, 6, 8, 11, ...PALIERS] as const;
  */
 export function choisirPalier(echelle: number, courant = 0, paliers: readonly number[] = PALIERS): number {
   const net = echelle * 0.92;
-  if (courant >= net && courant <= echelle * 1.7) return courant;
+  if (courant >= net && courant <= echelle * 1.7 && paliers === PALIERS) return courant;
+  if (paliers !== PALIERS && courant >= echelle * 0.8 && courant <= echelle * 2.1) return courant;
   return paliers.find((p) => p >= net) ?? paliers[paliers.length - 1]!;
 }
 
@@ -59,8 +64,8 @@ export function grilleDe(b: Boite, palier: number): Grille {
 
 /** Plus grand palier pour lequel l'image tient en un seul morceau. */
 export function palierEntier(b: Boite, voulu: number): number {
-  let res: number = voulu >= PALIERS[0] ? PALIERS[0] : PALIERS_CARTE[0];
-  for (const p of PALIERS_CARTE) if (p <= voulu && Math.max(b.x1 - b.x0, b.y1 - b.y0) * p <= ENTIERE_MAX) res = p;
+  let res: number = voulu >= PALIERS[0] ? PALIERS[0] : TOUS[0];
+  for (const p of TOUS) if (p <= voulu && Math.max(b.x1 - b.x0, b.y1 - b.y0) * p <= ENTIERE_MAX) res = p;
   return res;
 }
 

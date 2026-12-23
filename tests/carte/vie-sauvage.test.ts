@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COTE_BLOC_SAUVAGES, ESPECES, animauxDuBloc, distanceDepart, genererCarte, lieuEn, sauvagesDuBloc, solEn, type AnimalSauvage, type Sauvage } from '../../src/carte';
+import { COTE_BLOC_SAUVAGES, ESPECES, ESSENCES, animauxDuBloc, distanceDepart, genererCarte, lieuEn, sauvagesDuBloc, solEn, type AnimalSauvage, type Sauvage } from '../../src/carte';
 import { SERREMENT } from '../../src/carte/sauvages';
 import { EXTERIEUR } from '../../src/donnees/exterieur';
 import { ROCHERS } from '../../src/donnees/nature';
@@ -64,6 +64,13 @@ describe.each(cartes.map((c) => [`${c.taille} ${c.graine}`, c] as const))('sauva
     expect(densite('plaine')).toBeLessThan(0.012);
   });
 
+  it('la montagne est surtout de la roche nue', () => {
+    const roche = carte.sols.reduce((n, v) => n + (v === S('montagne') ? 1 : 0), 0);
+    const rochers = tous.filter((s) => s.sorte === 'rocher' && solEn(carte, s.x, s.y) === 'montagne').length;
+    expect(rochers / roche).toBeLessThan(0.012); // moins d'un pour 80 m²
+    expect(rochers).toBeGreaterThan(2);
+  });
+
   it('animaux peu nombreux, chacun dans son milieu, jamais sur le départ', () => {
     const animaux: AnimalSauvage[] = [];
     for (let by = 0; by * COTE_BLOC_SAUVAGES < carte.cote; by++) for (let bx = 0; bx * COTE_BLOC_SAUVAGES < carte.cote; bx++) animaux.push(...animauxDuBloc(carte, bx, by));
@@ -82,14 +89,25 @@ describe.each(cartes.map((c) => [`${c.taille} ${c.graine}`, c] as const))('sauva
 });
 
 it('les arbres suivent l’essence de la case', () => {
-  const carte = genererCarte(3, 'moyenne');
-  const compte: Record<number, Record<string, number>> = {};
-  for (const s of sauvagesAutour(carte, 0, 0, 500, 500)) {
-    const i = Math.floor(s.y) * carte.cote + Math.floor(s.x);
-    if (s.sorte !== 'arbre' || carte.sols[i] !== S('foret')) continue;
-    const c = (compte[carte.varietes[i]!] ??= {});
-    c[s.type] = (c[s.type] ?? 0) + 1;
+  const compte = ESSENCES.map(() => new Map<string, number>());
+  for (const graine of [1, 2, 3, 5]) {
+    const carte = genererCarte(graine, 'moyenne');
+    for (const s of sauvagesAutour(carte, 0, 0, 500, 500)) {
+      const i = Math.floor(s.y) * carte.cote + Math.floor(s.x);
+      if (s.sorte !== 'arbre' || carte.sols[i] !== S('foret')) continue;
+      const c = compte[carte.varietes[i]!]!;
+      c.set(s.type, (c.get(s.type) ?? 0) + 1);
+    }
   }
-  const premier = (e: number): string | undefined => Object.entries(compte[e] ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0];
-  for (const [e, attendu] of [[0, 'chene'], [1, 'sapin'], [2, 'bouleau']] as const) if (compte[e]) expect(premier(e)).toBe(attendu);
+  const part = (essence: (typeof ESSENCES)[number], ...types: string[]): number => {
+    const c = compte[ESSENCES.indexOf(essence)]!;
+    return types.reduce((n, t) => n + (c.get(t) ?? 0), 0) / [...c.values()].reduce((a, b) => a + b, 0);
+  };
+  expect(part('feuillus', 'hetre', 'chene')).toBeGreaterThan(0.85);
+  expect(part('feuillus', 'hetre')).toBeGreaterThan(0.25);
+  expect(part('feuillus', 'chene')).toBeGreaterThan(0.2);
+  expect(part('coniferes', 'sapin', 'pin')).toBeGreaterThan(0.85);
+  expect(part('coniferes', 'pin')).toBeGreaterThan(0.15);
+  expect(part('bouleaux', 'bouleau')).toBeGreaterThan(0.8);
+  expect(part('vieille_foret', 'chene', 'hetre')).toBeGreaterThan(0.8);
 });

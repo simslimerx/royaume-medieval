@@ -39,6 +39,9 @@
 @media (orientation: landscape) { .fluidite { bottom: 8px; } }
 
 /* Écran de départ. */
+.entree.taille[aria-pressed='true'] { border: 2px solid var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.creer { font-size: 17px; min-height: 54px; }
+.creer:disabled { background: color-mix(in srgb, var(--accent) 35%, var(--fond)); cursor: default; }
 .avis-accueil { max-width: 860px; margin: 12px auto 0; padding: 10px 16px; border-radius: 10px; background: var(--actif); color: var(--actif-texte); }
 .pays-garde { position: relative; display: grid; }
 .pays-garde .entree { padding-right: 62px; }
@@ -61,7 +64,7 @@
 .entree.discrete { min-height: 60px; padding-block: 8px; background: none; }
 .entree.discrete b { font-size: 16px; }
 .entree.discrete .icone { width: 24px; height: 24px; }
-@media (orientation: landscape) and (min-width: 640px) { .entrees { max-width: 860px !important; grid-template-columns: 1fr 1fr; } .entrees :is(.mot, .nom-pays) { grid-column: 1 / -1; } }
+@media (orientation: landscape) and (min-width: 640px) { .entrees { max-width: 860px !important; grid-template-columns: 1fr 1fr; } .entrees :is(.mot, .nom-pays, .creer) { grid-column: 1 / -1; } }
 .patience { place-content: center; align-items: center; justify-content: center; gap: 18px; z-index: 6; font: 20px var(--serif); color: var(--titre); }
 .boussole { width: 64px; height: 64px; display: grid; place-items: center; border-radius: 50%; border: 3px solid var(--trait); border-top-color: var(--accent); animation: tourner-boussole 1.4s linear infinite; }
 @keyframes tourner-boussole { to { transform: rotate(1turn); } }

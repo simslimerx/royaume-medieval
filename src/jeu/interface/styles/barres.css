@@ -33,7 +33,10 @@
 .rangee .bi { flex: 1 0 44px; min-width: 44px; height: 54px; padding-inline: 1px; touch-action: pan-x; }
 .rangee .bi span { font-size: 12px; letter-spacing: -0.01em; }
 .rangee .icone { width: 26px; height: 26px; }
-.rangee .bi.revenir { color: var(--encre-douce); }
+.rangee .bi.revenir { flex: 0 0 58px; color: var(--encre-douce); }
+@media (max-width: 400px) { .rangee .bi.revenir { flex-basis: 48px; } }
+/* Sept actions sur un téléphone debout : le texte se serre un peu. */
+@media (orientation: portrait) and (max-width: 440px) { .rangee:has(> :nth-child(7)) .bi span { font-size: 11px; letter-spacing: -0.03em; } }
 .outils .titre { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); max-width: 92%; padding: 2px 12px 1px; border-radius: 10px 10px 0 0; background: var(--verre); font: 600 14px/1.5 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .tiroir:not([hidden]) + .outils .titre { display: none; }
 
@@ -56,10 +59,13 @@
   .rangee .bi { flex: 0 1 62px; width: 100%; height: auto; min-height: 44px; touch-action: pan-y; }
   .rangee .bi:first-child { margin-top: auto; }
   .rangee .bi:last-child { margin-bottom: auto; }
+  /* Retour garde sa place en haut, quel que soit le nombre de boutons. */
+  .rangee .bi.revenir { flex: 0 1 62px; margin-top: 0; }
+  .rangee .bi.revenir + .bi { margin-top: auto; }
   .outils .titre { display: none; }
   /* Un tiroir ouvert prend toute la place de la barre : jamais deux colonnes. */
   .tiroir:not([hidden]) + .outils { display: none; }
-  .haut { right: calc(74px + env(safe-area-inset-right)); padding-right: 6px; }
+  .haut { right: var(--cote, 74px); padding-right: 6px; }
   .annonces { right: var(--cote, 74px); }
   /* Au milieu de la carte visible, donc du terrain. */
   .invite { left: calc((100% - var(--cote, 74px)) / 2); top: 54%; }
