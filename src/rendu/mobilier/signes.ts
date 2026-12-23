@@ -2,11 +2,12 @@ import { hacher } from '../alea';
 import type { Vec } from '../contrat';
 import { contourEncre, polyligneEncre, remplir, tracer } from '../encre';
 import { courbe, ovale, polygoneRegulier, rectangle, rectangleArrondi } from '../formes';
-import { ferrure, filet, latte, moellon, plateau, poteau, rivet } from '../meubles/outils';
+import { ferrure, filet, latte, moellon, onduler, plateau, poteau, rivet } from '../meubles/outils';
 import { PALETTE, alpha, assombrir, eclaircir } from '../palette';
 import { ardoises, bardeaux, voilePeint } from '../textures';
 import { biseau, eclairerPan, ombreContact, ombreInterne, ombreSuspendue, ombreVolume } from '../volume';
 import { type Ctx, anneauPierres, bloc, bosse, cadrePierres, dans, herbes, objet, ombreEntre, tige, volute } from './outils';
+import { ecrire } from './ecriture';
 import type { DessinPose } from './registre';
 
 /**
@@ -22,9 +23,8 @@ export const panneau: DessinPose = (d) => {
   const bois = d.nuance(d.teinte ?? '#a87443', 1, 0.14);
 
   if (modele === 0) {
-    const m = d.tirage(2) < 0.5 ? -1 : 1;
     const fleches = [
-      { a: -0.32 + d.tirage(3) * 0.2, L: 0.53, w: 0.17, c: d.nuance(eclaircir(bois, 0.2), 4, 0.1) },
+      { a: -0.26 + d.tirage(3) * 0.12, L: 0.53, w: 0.17, c: d.nuance(eclaircir(bois, 0.2), 4, 0.1) },
       { a: Math.PI - 0.5 + d.tirage(5) * 0.24, L: 0.47, w: 0.155, c: d.nuance(eclaircir(bois, 0.08), 6, 0.12) },
     ];
     const forme = (f: (typeof fleches)[number]): Vec[] => [
@@ -39,8 +39,8 @@ export const panneau: DessinPose = (d) => {
         herbes(ctx, ovale(0, 0, 0.18, 0.17), graine, 0.9);
         pierres.forEach((p, i) => moellon(ctx, p, PALETTE.pierre, graine + i, { rond: true }));
       }, (ctx, env) => ombreVolume(ctx, ovale(0, 0, 0.055, 0.055), H, env)),
-      objet('exterieurHaut', [], (ctx) => {
-        [...fleches].reverse().forEach((f, i) => dans(ctx, 0, 0, m > 0 ? f.a : Math.PI - f.a, () => {
+      objet('exterieurHaut', [], (ctx, env) => {
+        [...fleches].reverse().forEach((f, i) => dans(ctx, 0, 0, f.a, () => {
           const p = forme(f);
           ombreContact(ctx, p, 0.05, 0.5);
           remplir(ctx, p, f.c);
@@ -50,8 +50,9 @@ export const panneau: DessinPose = (d) => {
           for (let k = 0; k < 6; k++) filet(ctx, [{ x: hacher(graine, i, k) * 0.2, y: (k / 5 - 0.5) * f.w }, { x: 0.2 + hacher(graine, i, k, 1) * 0.3, y: (k / 5 - 0.5) * f.w + 0.006 }], alpha(assombrir(f.c, 0.6), 0.5), 0.008);
           ctx.restore();
           biseau(ctx, p, 0.028, 1);
-          // Lettres peintes, réduites à des jambages.
-          for (let k = 0; k < 6; k++) {
+          // La grande flèche porte le texte du joueur ; sinon, des lettres réduites à des jambages.
+          if (i === 1 && d.texte?.trim() && d.surface) ecrire(ctx, env, { ...d.surface, ancre: { x: 0.245, y: 0 }, angle: 0 }, d.texte, graine);
+          else for (let k = 0; k < 6; k++) {
             if (k === 3) continue;
             const x = 0.115 + k * 0.045;
             polyligneEncre(ctx, [{ x, y: -0.035 }, { x: x + (hacher(graine, i, k, 4) - 0.5) * 0.03, y: 0.035 }], { ep: 0.02, graine: k, couleur: PALETTE.encre });
@@ -62,7 +63,7 @@ export const panneau: DessinPose = (d) => {
         poteau(ctx, 0, 0, 0.15, eclaircir(bois, 0.24), graine, true);
         rivet(ctx, 0, 0, 0.016);
       }, (ctx, env) => fleches.forEach((f, i) => {
-        const a = m > 0 ? f.a : Math.PI - f.a;
+        const a = f.a;
         ombreSuspendue(ctx, rectangle((Math.cos(a) * f.L) / 2, (Math.sin(a) * f.L) / 2, f.L, 0.07, a), H * (0.95 - i * 0.15), env);
       })),
     ];
@@ -79,7 +80,7 @@ export const panneau: DessinPose = (d) => {
       for (const p of pieds) ombreVolume(ctx, ovale(p.x, p.y, 0.045, 0.045), H, env);
       ombreEntre(ctx, rectangle(0, 0, l - 0.1, 0.05), H * 0.45, H, env);
     }),
-    objet('exterieurHaut', [], (ctx) => {
+    objet('exterieurHaut', [], (ctx, env) => {
       ombreContact(ctx, planche, 0.06, 0.5);
       plateau(ctx, 0, 0.07, l - 0.12, 0.36, 3, bois, { graine, usure });
       ombreInterne(ctx, planche, 0.05, 0.4);
@@ -101,6 +102,18 @@ export const panneau: DessinPose = (d) => {
           rivet(ctx, 0, -t / 2 + 0.018, 0.009);
         });
       });
+      if (d.texte?.trim() && d.surface) {
+        // L'avis du joueur, en grand par-dessus les autres.
+        const { ancre, largeur, hauteur } = d.surface;
+        const avisJoueur = onduler(rectangle(ancre.x, ancre.y, largeur + 0.08, hauteur + 0.08), 0.005, graine, 0.06);
+        ombreContact(ctx, avisJoueur, 0.035, 0.55);
+        remplir(ctx, avisJoueur, d.nuance('#f1e2b8', 38, 0.05));
+        voilePeint(ctx, avisJoueur, { graine, force: 0.3, taille: 0.8 });
+        biseau(ctx, avisJoueur, 0.014, 0.5);
+        ecrire(ctx, env, d.surface, d.texte, graine);
+        contourEncre(ctx, avisJoueur, { ep: 0.018, graine });
+        for (const s of [-1, 1]) rivet(ctx, ancre.x + s * (largeur / 2 + 0.015), ancre.y - hauteur / 2 - 0.015, 0.011);
+      }
       contourEncre(ctx, planche, { ep: 0.032, graine });
       for (const p of pieds) latte(ctx, p.x, p.y, 0.42, 0.09, eclaircir(bois, 0.16), { angle: Math.PI / 2, graine: graine + p.x, usure, ep: 0.028, relief: 1 });
       ombreContact(ctx, toit, 0.07, 0.5);

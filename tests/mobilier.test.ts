@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { EXTERIEUR } from '../src/donnees/exterieur';
 import { MEUBLES } from '../src/donnees/meubles';
-import { type DefMobilier, MOBILIER, ficheMobilier } from '../src/donnees/mobilier';
+import { type DefMobilier, MOBILIER, ficheMobilier, texteLibreDe } from '../src/donnees/mobilier';
 import { NIVEAUX } from '../src/donnees/niveaux';
+import { LONGUEUR_TEXTE_MAX } from '../src/jeu/contrat';
 import type { Vec } from '../src/rendu/contrat';
 import { envPourHeure } from '../src/rendu/env';
-import { creerMobilier, creerTraceMobilier } from '../src/rendu/mobilier';
+import { ancreTexteTrace, creerMobilier, creerTraceMobilier } from '../src/rendu/mobilier';
+import { mettreEnPage } from '../src/rendu/mobilier/ecriture';
 
 const LIGNE: Vec[] = [{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 4, y: 3 }, { x: 5, y: 3.2 }, { x: 6, y: 3.6 }];
 const CARRE: Vec[] = [{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 4, y: 4 }, { x: 0, y: 4 }];
@@ -56,5 +58,88 @@ describe('catalogue du mobilier', () => {
 
   it('accepte un tracé très court et sans graine', () => {
     for (const [id, fiche] of fiches) if (fiche.mode === 'trace') expect(creerTraceMobilier(id, [{ x: 1, y: 1 }, { x: 1.3, y: 1.1 }]).length).toBeGreaterThan(0);
+  });
+});
+
+describe('pancartes à texte libre', () => {
+  const avecTexte = fiches.filter(([, f]) => f.texteLibre);
+
+  it('couvre toutes les pancartes, mais pas les enseignes à image', () => {
+    expect(avecTexte.map(([id]) => id).sort()).toEqual(['ardoise_chevalet', 'banderole', 'ecriteau_suspendu', 'pancarte_piquet', 'pancarte_poteaux', 'panneau', 'pierre_gravee', 'plaque_bronze']);
+    expect(texteLibreDe('enseigne')).toBeUndefined();
+    expect(texteLibreDe('inconnu')).toBeUndefined();
+  });
+
+  for (const [id, fiche] of avecTexte) {
+    it(`a une surface cohérente : ${id}`, () => {
+      const parModele = fiche.texteLibre!.parModele;
+      if (parModele) expect(parModele.length).toBe(fiche.modeles.length);
+      fiche.modeles.forEach((_, m) => {
+        const t = texteLibreDe(id, m)!;
+        expect(t.longueurMax).toBeLessThanOrEqual(LONGUEUR_TEXTE_MAX);
+        expect(t.exemple.trim().length).toBeGreaterThan(0);
+        expect([...t.exemple].length).toBeLessThanOrEqual(t.longueurMax);
+        expect(t.encre).toMatch(/^#[0-9a-f]{6}$/);
+        if (fiche.mode === 'trace') {
+          expect(t.ancre).toEqual({ x: 0, y: 0 });
+          expect(t.hauteur).toBeLessThanOrEqual(fiche.largeur);
+          expect(t.largeur).toBeLessThan(fiche.ecartPoteaux!);
+          return;
+        }
+        const c = Math.abs(Math.cos(t.angle ?? 0));
+        const s = Math.abs(Math.sin(t.angle ?? 0));
+        expect(Math.abs(t.ancre.x) + (t.largeur * c + t.hauteur * s) / 2).toBeLessThanOrEqual(fiche.l / 2);
+        expect(Math.abs(t.ancre.y) + (t.largeur * s + t.hauteur * c) / 2).toBeLessThanOrEqual(fiche.h / 2);
+      });
+    });
+
+    it(`se construit avec n'importe quel texte : ${id}`, () => {
+      for (const texte of [undefined, '', '   ', "L'Âtre d'Éloïse, à côté", 'mot '.repeat(80), 'x'.repeat(300)]) {
+        fiche.modeles.forEach((_, modele) => {
+          const objets = fiche.mode === 'pose' ? creerMobilier(id, 1, 1, 0.5, { modele, graine: 3, texte }) : creerTraceMobilier(id, LIGNE, { modele, graine: 3, texte });
+          expect(objets.length).toBeGreaterThan(0);
+        });
+      }
+    });
+  }
+
+  it('place le texte de la banderole sur le pan le plus long, jamais tête en bas', () => {
+    const a = ancreTexteTrace('banderole', [{ x: 6, y: 0 }, { x: 3, y: 0 }, { x: 3, y: 1 }])!;
+    expect(a.x).toBeCloseTo(4.5);
+    expect(Math.cos(a.angle)).toBeCloseTo(1);
+    expect(a.y).toBeGreaterThan(0);
+    expect(ancreTexteTrace('banderole', [{ x: 1, y: 1 }])).toBeNull();
+    expect(ancreTexteTrace('palissade', LIGNE)).toBeNull();
+    expect(ancreTexteTrace('banderole', CARRE, true)).not.toBeNull();
+  });
+});
+
+describe('mise en page du texte', () => {
+  const surface = { largeur: 0.7, hauteur: 0.3, lignes: 2 as const, longueurMax: 60 };
+  const mesurer = (t: string): number => [...t].length * 0.5;
+
+  it('tient toujours dans la surface', () => {
+    for (const texte of ['Oui', "Auberge de l'Âtre", 'mot '.repeat(30), 'x'.repeat(200), "L'épicière à côté du château vend du blé et des œufs frais"]) {
+      for (const lignes of [1, 2] as const) {
+        const p = mettreEnPage(texte, { ...surface, lignes }, mesurer)!;
+        expect(p.lignes.length).toBeLessThanOrEqual(lignes);
+        for (const l of p.lignes) expect(mesurer(l) * p.taille).toBeLessThanOrEqual(surface.largeur + 1e-9);
+        expect(p.lignes.length * p.taille).toBeLessThanOrEqual(surface.hauteur);
+      }
+    }
+  });
+
+  it('abrège ce qui dépasse, sans couper les lettres accentuées', () => {
+    expect(mettreEnPage('é'.repeat(80), surface, mesurer)!.lignes.join('')).toMatch(/^é+…$/);
+    expect(mettreEnPage('Attention au chien méchant', { ...surface, longueurMax: 12 }, mesurer)!.lignes.join(' ')).toBe('Attention a…');
+  });
+
+  it('coupe en deux lignes équilibrées et garde la ponctuation avec son mot', () => {
+    expect(mettreEnPage('Marché le mardi et le samedi', surface, mesurer)!.lignes).toEqual(['Marché le mardi', 'et le samedi']);
+    expect(mettreEnPage('Vive les mariés !', surface, mesurer)!.lignes.at(-1)).toMatch(/mariés\u00a0!$/);
+  });
+
+  it('ne renvoie rien pour un texte vide', () => {
+    expect(mettreEnPage('  \n ', surface, mesurer)).toBeNull();
   });
 });

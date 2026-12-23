@@ -1,4 +1,4 @@
-import { MOBILIER, ficheMobilier } from '../../donnees/mobilier';
+import { MOBILIER, ficheMobilier, texteLibreDe } from '../../donnees/mobilier';
 import { hacher } from '../alea';
 import type { ObjetScene, Vec } from '../contrat';
 import { varierDe } from '../palette';
@@ -7,10 +7,14 @@ import { abreuvoir, fontaine, puits } from './eau';
 import { brasero, lanterneJardin, lanterneMurale, torcheJardin } from './lumieres';
 import { charrette, etal, tonneauxCaisses } from './marche';
 import { kiosque, statue } from './monuments';
+import { ardoiseChevalet, banderole, ecriteauSuspendu, pancartePiquet, pancartePoteaux, pierreGravee, plaqueBronze } from './pancartes';
 import type { DessinPose, DessinTrace } from './registre';
 import { bancJardin } from './bancs';
 import { enseigne, horlogePublique, panneau } from './signes';
 import { clotureTressee, fanions, grilleFer, guirlandeLanternes, palissade } from './traces';
+
+/** Où se trouve le texte d'une banderole dans le monde, pour l'étiquette du moteur. */
+export { ancreTexteTrace } from './pancartes';
 
 type Ids<M extends string> = { [K in keyof typeof MOBILIER]: (typeof MOBILIER)[K]['mode'] extends M ? K : never }[keyof typeof MOBILIER];
 
@@ -28,6 +32,12 @@ const POSES: Record<Ids<'pose'>, DessinPose> = {
   statue,
   kiosque,
   horloge_publique: horlogePublique,
+  pancarte_piquet: pancartePiquet,
+  pancarte_poteaux: pancartePoteaux,
+  ecriteau_suspendu: ecriteauSuspendu,
+  ardoise_chevalet: ardoiseChevalet,
+  pierre_gravee: pierreGravee,
+  plaque_bronze: plaqueBronze,
   torche_jardin: torcheJardin,
   brasero,
   lanterne_jardin: lanterneJardin,
@@ -36,6 +46,7 @@ const POSES: Record<Ids<'pose'>, DessinPose> = {
 
 const TRACES: Record<Ids<'trace'>, DessinTrace> = {
   fanions,
+  banderole,
   guirlande_lanternes: guirlandeLanternes,
   palissade,
   cloture_tressee: clotureTressee,
@@ -49,13 +60,14 @@ const choisirModele = (demande: number | undefined, graine: number, nb: number):
 /**
  * Objet posé ; (x, y) = centre au sol, ou point de fixation sur le mur (`contreMur`).
  * Le dos de l'objet est son bord y négatif. Sans graine, elle vient de la position.
+ * `texte` : ce que le joueur a écrit, pour les objets dont la fiche porte `texteLibre` ; ignoré ailleurs.
  */
 export function creerMobilier(
   type: string,
   x: number,
   y: number,
   angle: number,
-  options: { graine?: number; modele?: number; echelle?: number; teinte?: string } = {},
+  options: { graine?: number; modele?: number; echelle?: number; teinte?: string; texte?: string } = {},
 ): ObjetScene[] {
   const fiche = ficheMobilier(type);
   if (!fiche || fiche.mode !== 'pose') throw new Error(`Mobilier à poser inconnu : ${type}`);
@@ -67,6 +79,8 @@ export function creerMobilier(
     graine,
     modele,
     teinte: options.teinte,
+    surface: texteLibreDe(type, modele),
+    texte: options.texte,
     usure: 0.15 + 0.7 * tirage(0),
     tirage,
     nuance: (couleur, k, force = 0.1) => varierDe(couleur, tirage(k + 100), tirage(k + 200), force),
@@ -74,7 +88,7 @@ export function creerMobilier(
 }
 
 /** Objet tracé le long d'une ligne (m). Un tracé trop court pour exister ne renvoie rien. */
-export function creerTraceMobilier(type: string, trace: Vec[], options: { graine?: number; modele?: number; ferme?: boolean } = {}): ObjetScene[] {
+export function creerTraceMobilier(type: string, trace: Vec[], options: { graine?: number; modele?: number; ferme?: boolean; texte?: string } = {}): ObjetScene[] {
   const fiche = ficheMobilier(type);
   if (!fiche || fiche.mode !== 'trace') throw new Error(`Mobilier à tracer inconnu : ${type}`);
   const propre = trace.filter((p, i) => i === 0 || Math.hypot(p.x - trace[i - 1]!.x, p.y - trace[i - 1]!.y) > 0.01);
@@ -85,5 +99,5 @@ export function creerTraceMobilier(type: string, trace: Vec[], options: { graine
   if (!debut || propre.length < 2) return [];
   const graine = options.graine ?? Math.floor(hacher(debut.x, debut.y, 17) * 100000);
   const modele = choisirModele(options.modele, graine, fiche.modeles.length);
-  return TRACES[type as Ids<'trace'>]({ fiche, trace: propre, graine, modele, ferme });
+  return TRACES[type as Ids<'trace'>]({ fiche, trace: propre, graine, modele, ferme, surface: texteLibreDe(type, modele), texte: options.texte });
 }

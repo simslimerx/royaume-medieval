@@ -1,4 +1,4 @@
-import type { MobilierPose, MobilierTrace } from '../../donnees/mobilier';
+import type { MobilierPose, MobilierTrace, TexteLibre } from '../../donnees/mobilier';
 import type { ObjetScene, Vec } from '../contrat';
 
 /** Ce que reçoit une fonction de dessin d'objet posé : elle dessine autour de (0, 0), sans rotation. */
@@ -7,6 +7,9 @@ export interface DemandePose {
   graine: number;
   modele: number;
   teinte?: string;
+  /** Surface à écrire du modèle choisi, si l'objet en a une, et ce que le joueur y a écrit. */
+  surface?: TexteLibre;
+  texte?: string;
   /** Usure propre à cet exemplaire, 0..1. */
   usure: number;
   /** Tirage 0..1 stable, un `k` par usage. */
@@ -22,6 +25,8 @@ export interface DemandeTrace {
   graine: number;
   modele: number;
   ferme: boolean;
+  surface?: TexteLibre;
+  texte?: string;
 }
 
 export type DessinPose = (d: DemandePose) => ObjetScene[];

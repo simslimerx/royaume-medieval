@@ -64,7 +64,7 @@ export function creerExterieur(
   x: number,
   y: number,
   angle: number,
-  options: { graine?: number; modele?: number; echelle?: number; teinte?: string } = {},
+  options: { graine?: number; modele?: number; echelle?: number; teinte?: string; texte?: string } = {},
 ): ObjetScene[] {
   if (ficheMobilier(type)) return creerMobilier(type, x, y, angle, options);
   const fiche = ficheExterieur(type);
@@ -75,7 +75,7 @@ export function creerExterieur(
 }
 
 /** Objet tracé, mobilier urbain compris, le long d'une ligne (m). Un tracé trop court pour exister ne renvoie rien. */
-export function creerTrace(type: string, trace: Vec[], options: { graine?: number; modele?: number; ferme?: boolean } = {}): ObjetScene[] {
+export function creerTrace(type: string, trace: Vec[], options: { graine?: number; modele?: number; ferme?: boolean; texte?: string } = {}): ObjetScene[] {
   if (ficheMobilier(type)) return creerTraceMobilier(type, trace, options);
   const fiche = ficheExterieur(type);
   if (!fiche || fiche.mode !== 'trace') throw new Error(`Objet d'extérieur à tracer inconnu : ${type}`);

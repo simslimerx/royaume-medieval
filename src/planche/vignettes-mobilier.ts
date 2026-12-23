@@ -1,3 +1,4 @@
+import { ficheMobilier } from '../donnees/mobilier';
 import type { ObjetScene, Vec } from '../rendu/contrat';
 import { TRAIT, contourEncre } from '../rendu/encre';
 import { creerExterieur, creerTrace } from '../rendu/exterieur';
@@ -42,6 +43,33 @@ function pre(l: number, h: number): ObjetScene {
 /** Échantillon tracé, ouvert, avec un coin et une courbe. */
 const ligne = (y: number, l: number): Vec[] => [{ x: 0.3, y: y + 1 }, { x: 0.5, y }, ...courbe([{ x: 0.5, y }, { x: l * 0.4, y: y + 0.1 }, { x: l * 0.7, y: y + 0.65 }, { x: l - 0.3, y: y + 0.45 }]).slice(1)];
 
+/** Toutes les pancartes et leurs modèles ; `textes` : avec des exemples, ou vierges. */
+const TEXTES: Record<string, readonly string[]> = {
+  pancarte_piquet: ['Attention au chien', 'Vers le moulin', 'Œufs du jour'],
+  pancarte_poteaux: ['Ferme des Tilleuls', "Bienvenue à Val-d'Ombre", 'Marché le mardi et le samedi'],
+  ecriteau_suspendu: ["Auberge de l'Âtre", 'Chez Mahaut, tissus', 'Le Cerf Blanc'],
+  ardoise_chevalet: ['Pain frais', 'Soupe et cidre, 2 écus', 'Fermé à midi'],
+  pierre_gravee: ['Ici repose Aldric le Juste', 'À nos aïeux', 'Village fondé en 1204'],
+  plaque_bronze: ['Place du Marché, fondée en 1204', 'Don de dame Isabeau'],
+  panneau: ['Le moulin', 'Cherche apprenti forgeron'],
+};
+
+function pancartes(textes: boolean): ObjetScene[] {
+  const res: ObjetScene[] = [];
+  const poser = (type: string, x: number, y: number, pas: number, graine: number): void =>
+    TEXTES[type]!.forEach((t, modele) => res.push(...creerMobilier(type, x + modele * pas, y, 0, { graine: graine + modele * 11, modele, texte: textes ? t : undefined })));
+  poser('pancarte_piquet', 0.7, 0.6, 1.35, 3);
+  poser('panneau', 4.75, 0.6, 1.25, 4);
+  poser('pancarte_poteaux', 1, 1.85, 1.95, 5);
+  poser('ecriteau_suspendu', 0.8, 3.3, 1.5, 2);
+  poser('ardoise_chevalet', 5.15, 3.3, 1.05, 6);
+  poser('pierre_gravee', 0.7, 4.75, 1.3, 7);
+  poser('plaque_bronze', 4.9, 4.75, 1.35, 8);
+  res.push(...creerTraceMobilier('banderole', [{ x: 0.3, y: 5.75 }, { x: 3.6, y: 5.75 }], { graine: 3, modele: 0, texte: textes ? "Fête de l'été" : undefined }));
+  res.push(...creerTraceMobilier('banderole', [{ x: 4.1, y: 5.75 }, { x: 7.4, y: 5.75 }], { graine: 5, modele: 1, texte: textes ? 'Vive les mariés !' : undefined }));
+  return res;
+}
+
 function petitePlace(): ObjetScene[] {
   const L = 14;
   const H = 11;
@@ -72,6 +100,9 @@ function petitePlace(): ObjetScene[] {
     ...creerMobilier('torche_jardin', 8.9, 10.1, 0, { graine: 3, modele: 0 }),
     ...creerMobilier('torche_jardin', 5.9, 9.9, 0, { graine: 8, modele: 1 }),
     ...creerMobilier('panneau', 9.7, 9.9, 0, { graine: 3, modele: 0 }),
+    ...creerMobilier('pancarte_poteaux', 3.7, 10.3, 0.05, { graine: 5, modele: 1, texte: ficheMobilier('pancarte_poteaux')!.texteLibre!.exemple }),
+    ...creerMobilier('ardoise_chevalet', 8.6, 2.85, 0.1, { graine: 6, modele: 0, texte: 'Pain frais' }),
+    ...creerMobilier('pierre_gravee', 9.2, 7.2, 0.15, { graine: 7, modele: 0, texte: 'Puits des Aïeux' }),
     ...creerTraceMobilier('fanions', [{ x: 3, y: 4.3 }, { x: 6.1, y: 3.7 }, { x: 9, y: 3.4 }], { graine: 3, modele: 0 }),
     ...creerTraceMobilier('guirlande_lanternes', [{ x: 3.6, y: 7.3 }, { x: 6.3, y: 8.9 }], { graine: 3, modele: 0 }),
     ...creerTraceMobilier('cloture_tressee', courbe([{ x: 12.9, y: 1.4 }, { x: 13.4, y: 4 }, { x: 13.2, y: 7.8 }]), { graine: 4, modele: 0 }),
@@ -122,5 +153,7 @@ export const vignettes: Vignette[] = [
   { titre: 'Palissade : 2 modèles', largeurM: 6.4, hauteurM: 5, echelle: 1.4, construire: () => [0, 1].flatMap((modele) => creerTraceMobilier('palissade', ligne(0.4 + modele * 2.4, 6.4), { graine: 4 + modele, modele })) },
   { titre: 'Clôture tressée : 2 modèles', largeurM: 6.4, hauteurM: 4.2, echelle: 1.6, construire: () => [0, 1].flatMap((modele) => creerTraceMobilier('cloture_tressee', ligne(0.4 + modele * 2, 6.4), { graine: 4 + modele, modele })) },
   { titre: 'Grille en fer forgé : 2 modèles', largeurM: 7, hauteurM: 5, echelle: 1.5, construire: () => [0, 1].flatMap((modele) => creerTraceMobilier('grille_fer', ligne(0.4 + modele * 2.4, 7), { graine: 4 + modele, modele })) },
+  { titre: "Pancartes : à vous d'écrire", largeurM: 7.7, hauteurM: 6.7, echelle: 2.6, construire: () => pancartes(true) },
+  { titre: "Pancartes à l'échelle du jeu, encore vierges", largeurM: 7.7, hauteurM: 6.7, construire: () => pancartes(false) },
   { titre: 'Une petite place', largeurM: 14, hauteurM: 11, echelle: 1.5, construire: petitePlace },
 ];

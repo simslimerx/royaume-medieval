@@ -22,39 +22,51 @@ function plis(ctx: Ctx, n: number, a0: number, a1: number, r0: number, r1: numbe
 }
 
 function chevalier(ctx: Ctx, pierre: string, graine: number): void {
-  const sombre = assombrir(pierre, 0.16);
-  const clair = eclaircir(pierre, 0.22);
-  // Cape étalée dans le dos.
-  const cape = [...courbe([{ x: -0.3, y: 0.02 }, { x: -0.36, y: -0.2 }, { x: -0.27, y: -0.4 }, { x: -0.1, y: -0.37 }, { x: 0.05, y: -0.42 }, { x: 0.24, y: -0.38 }, { x: 0.35, y: -0.18 }, { x: 0.3, y: 0.02 }], 6)];
-  bosse(ctx, cape, sombre, graine, { ep: 0.032, volume: 0.45, ombre: 0.08 });
-  plis(ctx, 8, Math.PI * 1.1, Math.PI * 1.9, 0.12, 0.38, 1, sombre);
-  // Bras droit tendu sur l'épée plantée devant lui ; écu au bras gauche.
-  const lame = [{ x: -0.185, y: 0.17 }, { x: -0.125, y: 0.17 }, { x: -0.13, y: 0.52 }, { x: -0.155, y: 0.58 }, { x: -0.18, y: 0.52 }];
-  bloc(ctx, lame, clair, graine + 1, { ep: 0.024, biseau: 0.018 });
-  filet(ctx, [{ x: -0.155, y: 0.2 }, { x: -0.155, y: 0.52 }], alpha(PALETTE.encre, 0.5), 0.01);
-  membre(ctx, [{ x: -0.26, y: 0.01 }, { x: -0.27, y: 0.12 }, { x: -0.17, y: 0.15 }], 0.1, pierre);
-  bloc(ctx, rectangleArrondi(-0.155, 0.165, 0.22, 0.05, 0.02), clair, graine + 2, { ep: 0.022, biseau: 0.02 });
-  membre(ctx, [{ x: 0.26, y: 0.01 }, { x: 0.28, y: 0.12 }, { x: 0.2, y: 0.18 }], 0.1, pierre);
-  dans(ctx, 0.23, 0.24, -0.25, () => {
-    const ecu = courbe([{ x: -0.17, y: -0.13 }, { x: 0, y: -0.15 }, { x: 0.17, y: -0.13 }, { x: 0.16, y: 0.05 }, { x: 0, y: 0.24 }, { x: -0.16, y: 0.05 }, { x: -0.17, y: -0.13 }], 5).slice(0, -1);
-    bloc(ctx, ecu, pierre, graine + 4, { ep: 0.03, biseau: 0.035, ombre: 0.06 });
-    for (const [a, b] of [[{ x: 0, y: -0.115 }, { x: 0, y: 0.17 }], [{ x: -0.13, y: -0.02 }, { x: 0.13, y: -0.02 }]] as const) {
-      filet(ctx, [a, b], alpha(PALETTE.encre, 0.75), 0.07);
-      filet(ctx, [a, b], clair, 0.044);
+  const sombre = assombrir(pierre, 0.3);
+  const clair = eclaircir(pierre, 0.34);
+  // Longue cape que le vent rabat d'un côté : elle dit où est le dos.
+  const cape = courbe([{ x: -0.2, y: -0.02 }, { x: -0.25, y: -0.2 }, { x: -0.2, y: -0.42 }, { x: -0.04, y: -0.47 }, { x: 0.1, y: -0.53 }, { x: 0.27, y: -0.47 }, { x: 0.4, y: -0.4 }, { x: 0.33, y: -0.2 }, { x: 0.22, y: -0.02 }], 6);
+  bosse(ctx, cape, sombre, graine, { ep: 0.032, volume: 0.35, ombre: 0.08 });
+  for (const [x, y] of [[-0.14, -0.4], [-0.03, -0.44], [0.09, -0.5], [0.21, -0.46], [0.32, -0.38]] as const) {
+    filet(ctx, [{ x: x * 0.45, y: -0.1 }, { x: x * 0.8, y: y * 0.6 }, { x, y }], alpha(PALETTE.encre, 0.6), 0.014);
+    filet(ctx, [{ x: x * 0.45 + 0.02, y: -0.12 }, { x: x * 0.8 + 0.022, y: y * 0.6 }, { x: x + 0.022, y }], alpha(PALETTE.jour, 0.35), 0.014);
+  }
+  // Bras droit vers l'avant, gantelet fermé sur la poignée ; la longue lame pointe devant.
+  const lame = [{ x: -0.235, y: 0.24 }, { x: -0.165, y: 0.24 }, { x: -0.172, y: 0.52 }, { x: -0.2, y: 0.59 }, { x: -0.228, y: 0.52 }];
+  bloc(ctx, lame, clair, graine + 1, { ep: 0.024, biseau: 0.02 });
+  filet(ctx, [{ x: -0.2, y: 0.26 }, { x: -0.2, y: 0.5 }], alpha(PALETTE.encre, 0.55), 0.011);
+  bloc(ctx, rectangleArrondi(-0.2, 0.235, 0.23, 0.05, 0.02), PALETTE.or, graine + 2, { ep: 0.022, biseau: 0.018 });
+  membre(ctx, [{ x: -0.21, y: 0 }, { x: -0.265, y: 0.09 }, { x: -0.205, y: 0.17 }], 0.095, pierre);
+  bosse(ctx, ovale(-0.2, 0.18, 0.052, 0.045, graine, 0.03), clair, graine, { ep: 0.022, ombre: 0.02 });
+  // Bras gauche, puis l'écu porté sur le côté, tourné vers l'extérieur.
+  membre(ctx, [{ x: 0.21, y: 0 }, { x: 0.29, y: 0.07 }, { x: 0.27, y: 0.16 }], 0.095, pierre);
+  dans(ctx, 0.3, 0.14, -0.62, () => {
+    const ecu = courbe([{ x: -0.15, y: -0.18 }, { x: 0, y: -0.2 }, { x: 0.15, y: -0.18 }, { x: 0.15, y: 0.02 }, { x: 0, y: 0.23 }, { x: -0.15, y: 0.02 }, { x: -0.15, y: -0.18 }], 5).slice(0, -1);
+    bloc(ctx, ecu, eclaircir(pierre, 0.12), graine + 4, { ep: 0.032, biseau: 0.035, ombre: 0.06 });
+    for (const [c, ep] of [[PALETTE.encre, 0.066], [PALETTE.or, 0.038]] as const) {
+      filet(ctx, [{ x: 0, y: -0.145 }, { x: 0, y: 0.15 }], c, ep);
+      filet(ctx, [{ x: -0.105, y: -0.05 }, { x: 0.105, y: -0.05 }], c, ep);
     }
   });
-  // Plastron, spallières, heaume à cimier.
-  bosse(ctx, ovale(0, 0, 0.26, 0.165, graine, 0.01), pierre, graine + 5, { ep: 0.03, ombre: 0.05 });
-  for (const s of [-1, 1]) {
-    bosse(ctx, ovale(s * 0.24, -0.005, 0.115, 0.12, graine + s, 0.02), clair, graine + 6 + s, { ep: 0.028, ombre: 0.05, volume: 0.65 });
-    filet(ctx, ovale(s * 0.24, -0.005, 0.07, 0.075, 1, 0, 0, 20), alpha(PALETTE.encreDouce, 0.7), 0.012, true);
+  // Épaules d'un seul tenant, lames d'acier qui descendent vers chaque bras.
+  bosse(ctx, ovale(0, -0.02, 0.27, 0.125, graine, 0.01), pierre, graine + 5, { ep: 0.032, ombre: 0.06, volume: 0.6 });
+  for (const s of [-1, 1]) for (const x of [0.15, 0.195, 0.235]) {
+    const arc = Array.from({ length: 7 }, (_, i) => ({ x: s * (x + 0.022 * Math.cos((i / 3 - 1) * 1.1)), y: -0.02 + (i / 3 - 1) * 0.118 * Math.sqrt(1 - (x / 0.275) ** 2) }));
+    filet(ctx, arc, alpha(PALETTE.encre, 0.75), 0.014);
+    filet(ctx, arc.map((p) => ({ x: p.x - 0.011, y: p.y })), alpha(PALETTE.jour, 0.5), 0.01);
   }
-  const heaume = ovale(0, 0.015, 0.125, 0.15, graine, 0.01, 0, 30);
-  bosse(ctx, heaume, clair, graine + 8, { ep: 0.032, ombre: 0.07, volume: 0.7 });
-  filet(ctx, [{ x: -0.085, y: 0.1 }, { x: 0, y: 0.13 }, { x: 0.085, y: 0.1 }], PALETTE.encre, 0.024);
-  const cimier = courbe([{ x: 0, y: 0.09 }, { x: 0.02, y: 0 }, { x: 0.036, y: -0.13 }, { x: 0.05, y: -0.27 }, { x: -0.01, y: -0.25 }, { x: -0.03, y: -0.12 }, { x: -0.018, y: 0 }], 5);
-  bosse(ctx, cimier, sombre, graine + 9, { ep: 0.022, ombre: 0.03 });
-  for (let i = 0; i < 5; i++) filet(ctx, [{ x: 0, y: 0.02 - i * 0.055 }, { x: i % 2 ? 0.03 : -0.03, y: -0.02 - i * 0.055 }], alpha(PALETTE.encre, 0.55), 0.01);
+  // Panache couché vers l'arrière, puis le heaume : arête, fente des yeux et trous d'aération à l'avant.
+  const panache = courbe([{ x: -0.02, y: 0 }, { x: -0.065, y: -0.1 }, { x: -0.05, y: -0.22 }, { x: 0.02, y: -0.31 }, { x: 0.09, y: -0.25 }, { x: 0.06, y: -0.12 }, { x: 0.02, y: 0 }], 5);
+  bosse(ctx, panache, '#a4463c', graine + 9, { ep: 0.026, ombre: 0.04 });
+  for (let i = 0; i < 5; i++) for (const s of [-1, 1]) filet(ctx, [{ x: 0.01 + i * 0.004, y: -0.09 - i * 0.04 }, { x: 0.01 + s * 0.045, y: -0.125 - i * 0.04 }], alpha(PALETTE.encre, 0.5), 0.01);
+  const heaume = [...courbe([{ x: -0.118, y: 0.06 }, { x: -0.125, y: -0.03 }, { x: -0.07, y: -0.115 }, { x: 0.07, y: -0.115 }, { x: 0.125, y: -0.03 }, { x: 0.118, y: 0.06 }, { x: 0.06, y: 0.145 }, { x: 0, y: 0.185 }, { x: -0.06, y: 0.145 }, { x: -0.118, y: 0.06 }], 4)].slice(0, -1);
+  bosse(ctx, heaume, clair, graine + 8, { ep: 0.034, ombre: 0.08, volume: 0.65 });
+  filet(ctx, [{ x: 0, y: -0.1 }, { x: 0, y: 0.17 }], alpha(PALETTE.encre, 0.7), 0.03);
+  filet(ctx, [{ x: 0, y: -0.095 }, { x: 0, y: 0.165 }], PALETTE.or, 0.014);
+  for (const s of [-1, 1]) {
+    filet(ctx, [{ x: s * 0.024, y: 0.103 }, { x: s * 0.095, y: 0.068 }], PALETTE.encre, 0.024);
+    for (const [x, y] of [[0.032, 0.138], [0.055, 0.124]] as const) remplir(ctx, ovale(s * x, y, 0.007, 0.007, 1, 0, 0, 7), PALETTE.encre);
+  }
 }
 
 function dame(ctx: Ctx, pierre: string, graine: number): void {
