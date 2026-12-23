@@ -73,8 +73,8 @@ Points en mètres, **dans le monde** (convertir ceux d'une maison : position, pu
 
 | Action | Coût |
 |---|---|
-| Personne ne touche depuis une seconde, de jour | 3 images dessinées par seconde si le temps passe, aucune sinon |
-| De même, la nuit | 9 par seconde si une flamme ou une lampe est visible, aucune sinon |
+| Personne ne touche depuis une seconde, une fumée, une flamme ou (la nuit) une lampe est à l'écran | une dizaine d'images par seconde, horloge en marche ou arrêtée |
+| De même, rien d'animé à l'écran | 3 images par seconde au plus si le temps passe, aucune sinon |
 | Marques, grille | négligeable |
 | Déplacer la carte | très faible : seuls les blocs qui entrent sont peints |
 | Pincer | faible : la carte s'étire, puis redevient nette quand les doigts s'arrêtent |
@@ -97,7 +97,7 @@ Une barre HTML **entièrement opaque**, collée en haut ou en bas du canevas, pe
 
 `moteur.diagnostic()`, à lire deux fois par seconde au plus :
 
-- `dessinees` : images vraiment dessinées par seconde. Au repos, 0 à 9 : c'est voulu, pour la batterie. De jour, fumées et flammes s'y figent presque. Tout changement de caméra, de marque, d'aperçu ou d'état ramène aussitôt la pleine cadence.
+- `dessinees` : images vraiment dessinées par seconde. Au repos, 0 à 10 : c'est voulu, pour la batterie. Tout changement de caméra, de marque, d'aperçu ou d'état ramène aussitôt la pleine cadence.
 - `ips`, `ecartPire` : fluidité réelle. `msMoyen`, `msPire` : part du moteur dans le fil principal (viser moins de 4 ms).
 - `densite` : pixels par pixel CSS. Le moteur la baisse seul pendant un geste si le débit chute, jamais sous 1, et repeint la carte à pleine densité dès que le geste s'arrête.
 - `blocsParImage` : effort de peinture que l'appareil supporte. 1 ou 2 : carte graphique à la peine.

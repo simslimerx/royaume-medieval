@@ -170,8 +170,12 @@ const FOND_NUIT = '#15141f';
 const PALIER_GESTE = 45;
 /** Sans aucun geste depuis ce temps (ms), le moteur se met au repos. */
 const REPOS_APRES = 1000;
-/** Au repos, écart minimal entre deux images, en ms : flammes de nuit visibles (9 par seconde), ou reste (3 au plus). */
-const CADENCE_REPOS = { feux: 110, jour: 330 } as const;
+/**
+ * Au repos, écart minimal entre deux images, en ms. `vivant` : une fumée, une flamme ou une lampe qui scintille est à
+ * l'écran, environ dix images par seconde, sinon le jeu a l'air bloqué. `calme` : rien d'animé, trois au plus.
+ * (Un peu moins de 100 : l'écran bat toutes les 16,7 ms, il ne faut pas manquer le sixième battement.)
+ */
+const CADENCE_REPOS = { vivant: 95, calme: 330 } as const;
 /** Au repos, une ombre peut retarder d'un pixel CSS avant qu'on repeigne, et pas plus souvent que `PASSAGE_OMBRES` (ms). */
 const RETARD_REPOS = 1;
 const PASSAGE_OMBRES = 480;
@@ -273,9 +277,8 @@ export class MoteurGl implements MoteurJeu {
   private carte: { zone: Boite; px: number; image: number; nuit: number; cle: string } | null = null;
   private toitsAvant: readonly string[] = [];
   private avant: { etat: EtatJeu; cx: number; cy: number; e: number; affichage: Affichage } | null = null;
-  private anime = false;
-  /** Une flamme ou une lampe scintille à l'écran (une fumée ne compte pas). */
-  private feux = false;
+  /** Quelque chose bouge tout seul à l'écran : fumée, flamme, lampe qui scintille. */
+  private vivant = false;
   private remuant = false;
   private manque = false;
   /** Le joueur ne touche à rien : on ne redessine que ce que l'heure ou les flammes changent vraiment. */
@@ -505,11 +508,10 @@ export class MoteurGl implements MoteurJeu {
     const reste = this.etiquettesBougent || this.remuant || this.aRefaire || !!this.lot || this.chantier.arrivees.length > 0 || !this.net || !!this.prochain;
     this.repos = !reste && t - this.activite >= REPOS_APRES && !(this.aFinir && t - this.activite < 3000);
     if (!this.repos) return true;
-    // Au repos : la nuit, des flammes qui scintillent doucement ; le jour, à peine plus que les ombres qui avancent.
-    // Tant que le jour l'emporte, le scintillement des lampes ne se voit pas.
-    const feux = this.feux && this.nuit > 0.12;
-    if (t - this.dessineA < (feux ? CADENCE_REPOS.feux : CADENCE_REPOS.jour)) return false;
-    return feux || this.aFinir || this.ombresEnRetard || this.heureSeVoit(heure);
+    // Au repos : ce qui est animé continue de vivre, horloge en marche ou non ; sinon, à peine plus que les ombres qui avancent.
+    const vivant = this.vivant;
+    if (t - this.dessineA < (vivant ? CADENCE_REPOS.vivant : CADENCE_REPOS.calme)) return false;
+    return vivant || this.aFinir || this.ombresEnRetard || this.heureSeVoit(heure);
   }
 
   /** L'heure a-t-elle assez avancé pour qu'un œil le remarque : couleur du ciel, ou ombres déplacées d'un pixel ? */
@@ -1138,17 +1140,17 @@ export class MoteurGl implements MoteurJeu {
 
   /** Fait avancer flammes et fumées : seul leur petit rectangle est repeint. */
   private animer(): void {
-    this.anime = this.feux = false;
+    this.vivant = false;
     // Une carte graphique à la peine garde des feux vivants, mais les anime moins souvent, et chacun son tour.
-    const allure = this.repos ? (this.nuit > 0 ? 0.55 : 0.2) : this.cadence.blocs < 4 ? 0.55 : 1;
+    const allure = this.cadence.blocs < 4 ? 0.55 : 1;
     let rang = 0;
     for (const c of this.scene!.collages) {
       const f = c.film;
       if (!f || !seTouchent(c.zone, this.zone)) continue;
-      this.anime = true;
-      this.feux ||= c.acteur.pose.sujet.genre !== 'fumee';
-      const cadence = f.cadence * allure;
-      const etape = Math.floor(this.temps * cadence + (rang++ % 5) / 5);
+      this.vivant = true;
+      // Au repos, chaque image dessinée compte : le mouvement suit le temps exact, il ne saute pas de cran.
+      const cadence = this.repos ? 1000 : f.cadence * allure;
+      const etape = Math.floor((this.temps + (rang++ % 5) * 0.03) * cadence);
       if (etape === f.etape) continue;
       f.etape = etape;
       const nb = f.images.length;
@@ -1594,8 +1596,8 @@ export class MoteurGl implements MoteurJeu {
     flammes.forEach((f, i) => {
       if (i < FLAMMES_MAX) this.flammes[i] = vacillement(f, this.temps);
     });
-    if (!this.feux) this.feux = lumieres.some((q, i) => !!q.l.scintille && seTouchent(portees[i]!, this.zone));
-    this.anime ||= this.feux;
+    // Tant que le jour l'emporte, le scintillement des lampes ne se voit pas.
+    if (!this.vivant && env.nuit > 0.12) this.vivant = lumieres.some((q, i) => !!q.l.scintille && seTouchent(portees[i]!, this.zone));
     const px = (this.cam.echelle * this.ratio) / REDUCTION_LUMIERE;
     // Beaucoup de lampes sur un appareil lent : les flammes vacillent un peu moins souvent, la carte glisse avec le monde.
     const { zone: vue } = this;
@@ -1812,7 +1814,6 @@ coller(f, ORIGINE, 1, 0, { x0: (e.pied - 0.8) * k, y0: (e.sommet + e.mesure.h + 
       if (!pts.length) continue;
       if (pts.length === 1 && nbTraits < 0) nbTraits = g.sommets;
       marquer(g, m, pts, k);
-      if (m.style === 'selection') this.anime = true;
       if (m.texte) etiquettes.push({ texte: m.texte, p: placeTexte(m, pts, k) });
     }
     const guider = (premier: number, nombre: number): void => {
@@ -1868,8 +1869,8 @@ const ORIGINE: Vec = { x: 0, y: 0 };
 const PLEIN: Boite = { x0: 0, y0: 0, x1: 1, y1: 1 };
 
 const memesMarges = (a: Marges, b: Marges): boolean => a === b || (a.haut === b.haut && a.droite === b.droite && a.bas === b.bas && a.gauche === b.gauche);
-/** Facultatif, pas encore au contrat : la place prise par les barres de l'interface (px CSS). */
-const margesDe = (a: Affichage): Marges => (a as Affichage & { margesUtiles?: Marges }).margesUtiles ?? MARGES_DEFAUT;
+/** La place prise par les barres de l'interface (px CSS). */
+const margesDe = (a: Affichage): Marges => a.margesUtiles ?? MARGES_DEFAUT;
 const modeEtiquettes = (a: Affichage): ModeEtiquettes => a.etiquettes ?? 'auto';
 
 /** Écrit un rectangle tourné puis posé en `o` ; renvoie la place qu'il occupe. */
