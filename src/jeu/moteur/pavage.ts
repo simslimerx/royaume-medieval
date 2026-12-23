@@ -160,8 +160,8 @@ export class Pavage {
       for (let n = niveau / 2, a = i, b = j; n >= plusBas; n /= 2) {
         a = Math.floor(a / 2);
         b = Math.floor(b / 2);
-        // Une tuile quatre fois plus grossière en remplace seize : elle arrive vite et bouche tout l'écran.
-        const parent = n === Math.max(plusBas, niveau / 4) ? demander(n, a, b, priorite - 0.3) : lire(n, a, b);
+        // Une tuile deux fois plus grossière en remplace quatre : l’écran est presque net en quatre fois moins de temps.
+        const parent = n === Math.max(plusBas, niveau / 2) ? demander(n, a, b, priorite - 0.3) : lire(n, a, b);
         if (!parent) continue;
         poser(id, parent, r, n, a, b, false);
         trouve = true;

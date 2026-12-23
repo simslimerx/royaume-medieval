@@ -4,7 +4,7 @@ import { FENETRES, PORTES } from '../../donnees/ouvertures';
 import type { PlanMaison } from '../../modele/plan';
 import { creerCanevas } from '../../rendu/canevas';
 import type { Carte, Climat } from '../../carte/contrat';
-import { estRocherSauvage } from '../../donnees/nature';
+import { ROCHERS, estRocherSauvage } from '../../donnees/nature';
 import { creerLieu, creerRocherSauvage } from '../../rendu/nature';
 import { dessinerBrouillard, dessinerPont, dessinerTerrain } from '../../rendu/terrain';
 import type { Masque, Pont } from '../contrat';
@@ -450,10 +450,6 @@ function rayonEssai(s: Sujet): Boite {
     return agrandir({ x0: 0, y0: 0, x1: 0, y1: 0 }, r * s.echelle);
   }
   if (s.genre === 'lieu') return agrandir({ x0: 0, y0: 0, x1: 0, y1: 0 }, s.lieu.rayon * 1.6 + 2);
-  if (s.genre === 'sauvage') {
-    const f = ficheExterieur(s.type);
-    return agrandir({ x0: 0, y0: 0, x1: 0, y1: 0 }, (f?.mode === 'pose' ? f.rayon * 1.7 : 3.4) * s.echelle + 0.4);
-  }
   if (s.genre === 'meuble') return agrandir({ x0: 0, y0: 0, x1: 0, y1: 0 }, Math.hypot(s.l ?? 0, s.h ?? 0) / 2 + 1.5);
   return { x0: -2, y0: -2, x1: 2, y1: 2 };
 }
@@ -508,6 +504,17 @@ function boitePeinte(s: Sujet, objets: readonly ObjetScene[], climat?: Climat): 
   return { x0: zone.x0 + (x0 - 1.5) / palier, y0: zone.y0 + (y0 - 1.5) / palier, x1: zone.x0 + (x1 + 1.5) / palier, y1: zone.y0 + (y1 + 1.5) / palier };
 }
 
+/**
+ * Place d'un arbre ou d'un rocher sauvage : connue d'avance (mesurée une fois sur tous les modèles, toute l'année),
+ * large d'une part fixe de son rayon. On épargne ainsi un essai par dessin, et les étapes de l'année se superposent.
+ */
+function boiteSauvage(s: Extract<Sujet, { genre: 'sauvage' }>, couche: Couche): Boite {
+  const f = ficheExterieur(s.type);
+  const rayon = estRocherSauvage(s.type) ? ROCHERS[s.type].modeles[s.modele % ROCHERS[s.type].modeles.length]!.rayon : f?.mode === 'pose' ? f.rayon : 2;
+  const r = rayon * s.echelle * (couche === 'exterieurHaut' ? 1.3 : 1.55) + 0.1;
+  return { x0: -r, y0: -r, x1: r, y1: r };
+}
+
 const boitesAnnee = new Map<string, Boite | null>();
 
 /**
@@ -539,7 +546,7 @@ function mesurer(s: Sujet, contenu: Contenu, voulu: number, nue?: string): Parti
   const gele = (contenu.climat?.gel ?? 0) > 0.8;
   return contenu.groupes.map((g, rang) => {
     const couche = g.objets[0]!.couche;
-    let b = g.boite ?? (nue ? boiteAnnee(s, `${nue}/${rang}`, rang) : undefined);
+    let b = g.boite ?? (s.genre === 'sauvage' ? boiteSauvage(s, couche) : nue ? boiteAnnee(s, `${nue}/${rang}`, rang) : undefined);
     if (!b) {
       b = boitePeinte(s, g.objets, contenu.climat);
     }

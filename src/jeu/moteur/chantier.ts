@@ -1,6 +1,6 @@
 import type { Carte } from '../../carte/contrat';
 import { type Demande, type Livraison, fabriquer, poserCarte } from './atelier';
-import Ouvrier from './ouvrier?worker&inline';
+import { embaucher, enService, nombreOuvriers } from './equipe';
 
 /**
  * Le chantier distribue les demandes aux ouvriers, les plus urgentes d'abord.
@@ -35,7 +35,8 @@ export class Chantier {
   /** Sans ouvrier (navigateur ancien) : l'atelier travaille dans la page, une demande par image. */
   private local: ((d: Demande) => Livraison) | null = null;
 
-  constructor(nombre = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 2)), sansOuvrier = false) {
+  constructor(nombre = nombreOuvriers(), sansOuvrier = false) {
+    enService.add(this);
     try {
       if (sansOuvrier || typeof OffscreenCanvas === 'undefined' || !new OffscreenCanvas(1, 1).getContext('2d')) throw new Error('pas de canevas hors écran');
       for (let i = 0; i < nombre; i++) this.embaucher();
@@ -61,8 +62,8 @@ export class Chantier {
   }
 
   private embaucher(): void {
-    const w = new Ouvrier();
-    const o = { w, enVol: 0, pret: false };
+    const { w, pret } = embaucher();
+    const o = { w, enVol: 0, pret };
     w.onmessage = ({ data }: MessageEvent<Livraison | 'pret'>) => {
       if (data === 'pret') o.pret = true;
       else {
@@ -79,6 +80,11 @@ export class Chantier {
   }
 
   private carte: Carte | null = null;
+
+  /** Rien ne presse : les ouvriers s'échauffent. */
+  chauffer(): void {
+    for (const { w } of this.ouvriers) w.postMessage({ type: 'chauffer' });
+  }
 
   /** Donne la carte à chaque ouvrier : ses tuiles se peignent chez eux. */
   poserCarte(carte: Carte): void {
@@ -182,6 +188,7 @@ export class Chantier {
   }
 
   detruire(): void {
+    enService.delete(this);
     for (const { w } of this.ouvriers.splice(0)) w.terminate();
     this.attente.clear();
     this.arrivees.length = 0;

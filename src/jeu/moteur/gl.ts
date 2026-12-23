@@ -420,15 +420,23 @@ export class Atelier3D {
   }
 
   /** Envoie une image finie à la carte graphique. */
-  charger(source: ImageBitmap | HTMLCanvasElement, l: number, h: number, bord: number): Image {
+  charger(source: ImageBitmap | HTMLCanvasElement, l: number, h: number, bord: number, reductions = false): Image {
     const { gl } = this;
     gl.activeTexture(gl.TEXTURE0);
     const tex = this.texture();
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    if (reductions) this.reduire();
     if ('close' in source) source.close();
     return { no: ++this.numero, tex, l, h, bord };
+  }
+
+  /** Réductions de la texture visée : vue de haut, elle ne scintille pas. */
+  reduire(): void {
+    const { gl } = this;
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   }
 
   surface(lisse: boolean): Surface {

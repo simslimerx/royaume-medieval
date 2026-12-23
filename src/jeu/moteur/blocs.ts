@@ -22,6 +22,8 @@ export interface Bloc {
   i: number;
   j: number;
   s: Surface;
+  /** Quand il est apparu (ms). */
+  ne: number;
   peint: boolean;
   /** Zone du monde à repeindre ; null si le bloc est à jour. */
   sale: Boite | null;

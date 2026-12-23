@@ -159,8 +159,10 @@ export function saisonner(p: Pose, etape: Etape): Pose {
   return { ...p, nue: p, cle: `${p.cle}${etape.cle}`, cleSansAngle: `${p.cleSansAngle}${etape.cle}`, sujet: { ...p.sujet, climat: etape.climat } as Sujet };
 }
 
-/** Des milliers d'arbres, mais peu de dessins : chaque modèle en a trois (deux pour les buissons et les rochers), posés à des tailles variées. */
-const VARIANTES = { arbre: 3, buisson: 2, rocher: 2 } as const;
+/** Des milliers d'arbres, mais peu de dessins : deux par modèle, posés à des tailles variées. */
+const VARIANTES = 2;
+/** Taille à laquelle ils sont peints : la carte graphique les réduit ou les agrandit un peu. */
+const TAILLE_PEINTE = 1.25;
 const nombreDe = (id: string): number => {
   let h = 7;
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
@@ -171,30 +173,14 @@ const posesSauvages = new WeakMap<Sauvage, Pose>();
 export function poseSauvage(s: Sauvage): Pose {
   let p = posesSauvages.get(s);
   if (!p) {
-    const v = nombreDe(s.id) % VARIANTES[s.sorte];
-    // Deux tailles peintes : le trait garde à peu près son épaisseur, des jeunes pousses aux vieux arbres.
-    const echelle = s.echelle > 1.12 ? 1.25 : 0.95;
+    const v = nombreDe(s.id) % VARIANTES;
     const angle = 0.6 + v * 2.1;
-    const cle = `w|${s.type}|${s.modele}|${v}|${echelle}`;
-    p = { id: `w:${s.id}`, cle, cleSansAngle: cle, taille: m3(s.echelle / echelle), sujet: { genre: 'sauvage', type: s.type, modele: s.modele, graine: 101 + v * 37, angle, echelle }, x: s.x, y: s.y, angle };
+    const cle = `w|${s.type}|${s.modele}|${v}`;
+    p = { id: `w:${s.id}`, cle, cleSansAngle: cle, taille: m3(s.echelle / TAILLE_PEINTE), sujet: { genre: 'sauvage', type: s.type, modele: s.modele, graine: 101 + v * 37, angle, echelle: TAILLE_PEINTE }, x: s.x, y: s.y, angle };
     posesSauvages.set(s, p);
   }
   return p;
 }
-
-/** Vu de haut, une seule taille peinte suffit : deux fois moins de dessins à ranger dans l'atlas des forêts. */
-export function poseForet(s: Sauvage): Pose {
-  const p = poseSauvage(s);
-  if (p.sujet.genre !== 'sauvage' || p.sujet.echelle === TAILLE_FORET) return p;
-  let q = posesForet.get(s);
-  if (!q) {
-    const cle = p.cle.slice(0, p.cle.lastIndexOf('|') + 1) + TAILLE_FORET;
-    posesForet.set(s, (q = { ...p, cle, cleSansAngle: cle, taille: m3(s.echelle / TAILLE_FORET), sujet: { ...p.sujet, echelle: TAILLE_FORET } }));
-  }
-  return q;
-}
-const TAILLE_FORET = 1.25;
-const posesForet = new WeakMap<Sauvage, Pose>();
 
 export function poseLieu(l: Lieu): Pose {
   const cle = `l|${l.id}|${l.type}|${l.modele}|${m3(l.rayon)}|${l.angle.toFixed(4)}`;

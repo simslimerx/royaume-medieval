@@ -1,0 +1,69 @@
+import { execSync } from 'node:child_process';
+import { readFileSync, readdirSync } from 'node:fs';
+import { type Plugin } from 'vite';
+
+/**
+ * Fait du site une application installable. Sert seulement à la construction du site (vite.config.ts) :
+ * ni `npm run dev`, ni les pages en un seul fichier (fichier-unique.mjs) ne reçoivent quoi que ce soit.
+ */
+
+function commit(): string {
+  const connu = process.env['GITHUB_SHA'];
+  if (connu) return connu.slice(0, 7);
+  try {
+    return execSync('git rev-parse --short=7 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  } catch {
+    return 'local';
+  }
+}
+
+/** Icônes lues par le système au moment d'installer : inutiles hors ligne. */
+const HORS_CACHE = /masque|apple/;
+
+export function application(): Plugin[] {
+  const version = `${new Date().toISOString().slice(0, 19)}Z ${commit()}`;
+  let dossierPublic = '';
+  return [
+    {
+      name: 'royaume-application-script',
+      apply: 'build',
+      transformIndexHtml: {
+        order: 'pre',
+        handler: () => [{ tag: 'script', attrs: { type: 'module', src: '/src/application/page.ts' }, injectTo: 'body' }],
+      },
+    },
+    {
+      name: 'royaume-application',
+      apply: 'build',
+      configResolved(config) {
+        dossierPublic = config.publicDir;
+      },
+      transformIndexHtml: {
+        order: 'post',
+        handler: (html) => ({
+          html: html.replace(/\s*<link rel="icon" href="data:,"\s*\/?>/, ''),
+          tags: [
+            { tag: 'meta', attrs: { name: 'version-royaume', content: version } },
+            { tag: 'link', attrs: { rel: 'manifest', href: './application.webmanifest' } },
+            { tag: 'link', attrs: { rel: 'icon', type: 'image/png', sizes: '48x48', href: './icones/favicon-48.png' } },
+            { tag: 'link', attrs: { rel: 'apple-touch-icon', href: './icones/icone-apple-180.png' } },
+            ...(html.includes('name="theme-color"') ? [] : [{ tag: 'meta', attrs: { name: 'theme-color', content: '#2b2118' } }]),
+          ].map((t) => ({ ...t, injectTo: 'head' as const })),
+        }),
+      },
+      generateBundle: {
+        order: 'post',
+        handler(_, bundle) {
+          const publics = readdirSync(dossierPublic, { recursive: true, withFileTypes: true })
+            .filter((f) => f.isFile())
+            .map((f) => `${f.parentPath}/${f.name}`.slice(dossierPublic.length + 1).replaceAll('\\', '/'));
+          const fichiers = [...Object.keys(bundle), ...publics].filter((f) => !f.endsWith('.map') && !HORS_CACHE.test(f)).sort();
+          const source = readFileSync(new URL('../src/application/service-worker.js', import.meta.url), 'utf8')
+            .replace("'__VERSION__'", () => JSON.stringify(version))
+            .replace("['__FICHIERS__']", () => JSON.stringify(fichiers));
+          this.emitFile({ type: 'asset', fileName: 'sw.js', source });
+        },
+      },
+    },
+  ];
+}

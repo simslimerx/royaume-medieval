@@ -2,23 +2,62 @@
 <html lang="fr">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#2b2118" data-jour="#2b2118" data-nuit="#0e0d16" />
+    <script>
+      // Avant le premier affichage : le dernier choix jour ou nuit, sinon le thème du téléphone.
+      (function () {
+        var moment;
+        try {
+          moment = localStorage.getItem('royaume-moment');
+        } catch (e) {}
+        if (moment !== 'nuit' && moment !== 'jour') moment = matchMedia('(prefers-color-scheme: dark)').matches ? 'nuit' : 'jour';
+        document.documentElement.setAttribute('data-moment', moment);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        meta.setAttribute('content', meta.getAttribute('data-' + moment));
+      })();
+      // Le navigateur peut proposer l'installation avant que la page soit prête : on garde l'invitation pour le bouton.
+      addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        window.invitation = e;
+        dispatchEvent(new Event('invitation'));
+      });
+    </script>
     <link rel="icon" href="data:," />
     <title>Royaume médiéval</title>
-    <style>
-      body { margin: 0; min-height: 100dvh; display: grid; place-content: center; gap: 20px; text-align: center; background: #2a211d; color: #efe0bb; font-family: 'Palatino Linotype', Palatino, Georgia, serif; }
-      .liens { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
-      a { display: inline-block; padding: 14px 22px; min-height: 20px; border-radius: 8px; background: #b04a32; color: #fff6e0; text-decoration: none; }
-    </style>
+    <meta name="description" content="Jeu de gestion médiéval vu du dessus : dessine ta maison, ton jardin et ton pays." />
+    <link rel="stylesheet" href="/src/application/accueil.css" />
   </head>
   <body>
-    <h1>Royaume médiéval</h1>
-    <div class="liens">
-      <a href="./jeu.html">Jouer</a>
-      <a href="./catalogue.html">Voir le catalogue</a>
-      <a href="./style.html">Voir la planche de style</a>
-      <a href="./planche.html">Voir la planche de référence</a>
-      <a href="./banc.html">Banc d'essai du moteur</a>
-    </div>
+    <header>
+      <img src="/icones/icone-512.png" alt="" width="124" height="124" />
+      <h1>Royaume médiéval</h1>
+      <p>Bâtis ta maison, ton jardin et ton pays.</p>
+    </header>
+    <nav aria-label="Pages">
+      <a class="jouer" href="./jeu.html"><b>Jouer</b></a>
+      <a href="./catalogue.html"><b>Catalogue</b>Tout ce qu’on peut construire</a>
+      <a href="./style.html"><b>Planche de style</b>Le royaume, jour et nuit</a>
+      <a href="./apercu-carte.html"><b>Aperçu de la carte</b>Un pays entier à parcourir</a>
+      <a href="./maquette-montagne.html"><b>Maquette de la montagne</b>Cinq façons de creuser</a>
+    </nav>
+    <section id="installation" hidden>
+      <h2>Le jeu sur ton téléphone</h2>
+      <ul>
+        <li>Une icône sur ton écran d’accueil, comme une vraie application.</li>
+        <li>Le jeu s’ouvre sans la barre du navigateur, même sans réseau.</li>
+        <li>Il se met à jour tout seul, et ta partie reste.</li>
+      </ul>
+      <button id="installer" type="button" hidden>Installer l’application</button>
+      <p id="par-menu">Dans Chrome, ouvre le menu <b>⋮</b> en haut à droite, puis choisis <b>Ajouter à l’écran d’accueil</b>.</p>
+      <p id="installee" role="status" hidden>C’est installé. Cherche la petite maison au toit rouge parmi tes applications.</p>
+    </section>
+    <footer>
+      <a href="./planche.html">Planche de référence</a>
+      <a href="./banc.html">Banc d’essai du moteur</a>
+      <p id="version"></p>
+    </footer>
+    <script type="module" src="/src/application/accueil.ts"></script>
   </body>
 </html>

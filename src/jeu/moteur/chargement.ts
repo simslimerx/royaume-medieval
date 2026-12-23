@@ -1,11 +1,11 @@
 import { generateur, genererCarte } from '../../carte';
 import type { Carte, Generateur, TailleCarte } from '../../carte/contrat';
+import { embaucher, enService, garder, nombreOuvriers } from './equipe';
 import type { Reponse } from './ouvrier';
-import Ouvrier from './ouvrier?worker&inline';
 
 /**
- * Fabriquer une grande carte prend de une à cinq secondes : jamais dans la page. Un ouvrier s'en charge, puis la carte
- * est remise toute prête au modèle par `generateurPret`.
+ * Fabriquer une grande carte prend de une à cinq secondes : jamais dans la page. Un ouvrier s'en charge, les autres
+ * s'échauffent ; puis la carte est remise toute prête au modèle par `generateurPret`.
  */
 
 const pretes = new Map<string, Carte>();
@@ -31,41 +31,42 @@ export function chargerCarte(partie: { graine: number; taille: TailleCarte }, su
     surProgres?.(1);
     return Promise.resolve(deja);
   }
-  const garder = (c: Carte): Carte => {
+  const retenir = (c: Carte): Carte => {
     if (pretes.size > 1) pretes.delete(pretes.keys().next().value!);
     pretes.set(cle, c);
     surProgres?.(1);
     return c;
   };
   return new Promise((resoudre, refuser) => {
-    let w: Worker;
     const secours = (): void => {
       // Page sous règles strictes : on fabrique ici, après avoir laissé l'écran d'attente s'afficher.
       setTimeout(() => {
         try {
-          resoudre(garder(genererCarte(graine, taille)));
+          resoudre(retenir(genererCarte(graine, taille)));
         } catch (e) {
           refuser(e instanceof Error ? e : new Error(String(e)));
         }
       }, 50);
     };
+    let w: Worker;
+    /** Ouvriers du futur moteur, qui s'échauffent en attendant. */
+    const autres: Worker[] = [];
     try {
-      w = new Ouvrier();
+      w = embaucher().w;
+      if (enService.size) for (const c of enService) c.chauffer();
+      else for (let i = 1; i < nombreOuvriers(); i++) autres.push(embaucher().w);
     } catch {
       return secours();
     }
+    for (const q of autres) q.postMessage({ type: 'chauffer' });
     let debut = performance.now();
-    let attendu = 1500 * RAPPORT[taille] / RAPPORT.grande;
+    let attendu = (1500 * RAPPORT[taille]) / RAPPORT.grande;
     let part = 0;
     const minuterie = setInterval(() => {
       const t = (performance.now() - debut) / attendu;
       part = Math.max(part, 0.97 * (t < 0.8 ? t * 0.95 : 1 - 0.24 * Math.exp(-(t - 0.8) / 0.25)));
       surProgres?.(part);
     }, 90);
-    const finir = (): void => {
-      clearInterval(minuterie);
-      w.terminate();
-    };
     w.onmessage = ({ data }: MessageEvent<Reponse>) => {
       if (data === 'pret' || !('type' in data)) return;
       if (data.type === 'essai') {
@@ -73,11 +74,18 @@ export function chargerCarte(partie: { graine: number; taille: TailleCarte }, su
         debut = performance.now();
         return;
       }
-      finir();
-      resoudre(garder(data.carte));
+      clearInterval(minuterie);
+      if (enService.size) w.terminate();
+      else {
+        // Celui qui a fait la carte n'a encore rien peint.
+        w.postMessage({ type: 'chauffer' });
+        for (const q of [...autres, w]) garder(q);
+      }
+      resoudre(retenir(data.carte));
     };
     w.onerror = () => {
-      finir();
+      clearInterval(minuterie);
+      for (const q of [w, ...autres]) q.terminate();
       secours();
     };
     w.postMessage({ type: 'generer', graine, taille });

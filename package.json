@@ -8,6 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "couts": "node scripts/tableau-couts.mjs",
+    "icones": "node scripts/icones.mjs",
+    "application:essai": "node scripts/essai-application.mjs",
     "planche": "node scripts/capture-planche.mjs",
     "catalogue": "node scripts/capture-catalogue.mjs",
     "essai": "node scripts/essai-jeu.mjs",

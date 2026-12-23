@@ -4,7 +4,7 @@ import type { Masque } from '../contrat';
 import type { Fiche, Partie } from './atelier';
 import type { Etape } from './etapes';
 import type { Atelier3D, Image, Surface } from './gl';
-import { poseForet, saisonner } from './sujets';
+import { poseSauvage, saisonner } from './sujets';
 
 /**
  * Vue d'un peu haut, une forêt compte des milliers d'arbres. Ils partagent quelques dizaines de dessins : on les range
@@ -15,6 +15,8 @@ import { poseForet, saisonner } from './sujets';
 /** Au-delà de ce palier (pixels par mètre), les arbres sont dessinés un par un, à leur pleine finesse. */
 export const PALIER_FORET = 32;
 const LARGEUR = 2048;
+/** Vide entre deux dessins : les réductions de l'atlas ne débordent pas sur le voisin. */
+const ECART = 8;
 /** Sommet : x, y, u, v, hauteur, force de l'ombre à la première et à la seconde étape. */
 const PAS = 7;
 /** Tranches de silhouette empilées pour faire l'ombre d'un arbre. */
@@ -73,7 +75,10 @@ function ombreDe(f: Fiche): Ombre {
 }
 
 /** De quoi lire un dessin : sa fiche et ses images, ou null (il est alors demandé). */
-export type Obtenir = (sauvage: Sauvage, palier: number, etape: Etape) => { fiche: Fiche; images: Map<Partie, Image> } | null;
+export type Obtenir = (sauvage: Sauvage, palier: number, etape: Etape, visible: boolean) => { fiche: Fiche; images: Map<Partie, Image> } | null;
+
+/** Dessins nécessaires aux blocs de la scène, et si l'un au moins est à l'écran. */
+type Besoins = Map<string, { s: Sauvage; visible: boolean }>;
 
 /** Rangement des dessins dans l'atlas, pour un palier. Toutes les étapes de l'année partagent le même plan. */
 class Plan {
@@ -81,8 +86,8 @@ class Plan {
   /** Images de l'atlas, une par étape. */
   readonly etapes = new Map<number, { surface: Surface; faits: Map<string, Ombre>; vu: number }>();
   plein = false;
-  private x = 2;
-  private y = 2;
+  private x = ECART;
+  private y = ECART;
   private ligne = 0;
 
   constructor(
@@ -112,8 +117,8 @@ class Plan {
     const res: Morceau[] = [];
     let [x, y, ligne] = [this.x, this.y, this.ligne];
     for (const [p, i] of images) {
-      if (x + i.l + 2 > LARGEUR) [x, y, ligne] = [2, y + ligne + 2, 0];
-      if (y + i.h + 2 > this.hauteur || i.l + 4 > LARGEUR) {
+      if (x + i.l + ECART > LARGEUR) [x, y, ligne] = [ECART, y + ligne + ECART, 0];
+      if (y + i.h + ECART > this.hauteur || i.l + 2 * ECART > LARGEUR) {
         this.plein = true;
         return null;
       }
@@ -123,7 +128,7 @@ class Plan {
         u: { x0: x / LARGEUR, y0: y / this.hauteur, x1: (x + i.l) / LARGEUR, y1: (y + i.h) / this.hauteur },
         x, y, l: i.l, h: i.h, haut: p.couche === 'exterieurHaut',
       });
-      x += i.l + 2;
+      x += i.l + ECART;
       ligne = Math.max(ligne, i.h);
     }
     [this.x, this.y, this.ligne] = [x, y, ligne];
@@ -150,15 +155,23 @@ class Plan {
     e.faits.set(nom, ombreDe(d.fiche));
   }
 
-  /** Range ce qui est arrivé pour une étape. Vrai si rien ne manque. */
-  remplir(etape: Etape, besoins: ReadonlyMap<string, Sauvage>, obtenir: Obtenir): boolean {
+  /** Range ce qui est arrivé pour une étape. Vrai si rien de visible ne manque. */
+  remplir(etape: Etape, besoins: Besoins, obtenir: Obtenir): boolean {
     let complet = true;
     const faits = this.etapes.get(etape.rang)?.faits;
-    for (const [nom, s] of besoins) {
+    const avant = faits?.size ?? 0;
+    for (const [nom, { s, visible }] of besoins) {
       if (faits?.has(nom)) continue;
-      const d = obtenir(s, this.palier, etape);
+      const d = obtenir(s, this.palier, etape, visible);
       if (d && !this.plein) this.ajouter(etape.rang, nom, d);
-      if (!this.etapes.get(etape.rang)?.faits.has(nom)) complet = false;
+      if (!this.etapes.get(etape.rang)?.faits.has(nom) && visible) complet = false;
+    }
+    const e = this.etapes.get(etape.rang);
+    if (e && e.faits.size !== avant) {
+      const { gl } = this.outils;
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, e.surface.tex);
+      this.outils.reduire();
     }
     return complet;
   }
@@ -172,7 +185,7 @@ class Plan {
   }
 
   get octets(): number {
-    return this.etapes.size * LARGEUR * this.hauteur * 4;
+    return this.etapes.size * LARGEUR * this.hauteur * 5.3;
   }
 }
 
@@ -205,7 +218,7 @@ export class Foret {
   /** Plan du palier suivant, montré quand il est complet. */
   private futur: Plan | null = null;
   readonly blocs = new Map<number, BlocForet>();
-  private besoins = new Map<string, Sauvage>();
+  private besoins: Besoins = new Map();
   private versions = 0;
   private image = 0;
 
@@ -226,7 +239,7 @@ export class Foret {
   }
 
   private neuf(palier: number, hauteur?: number): Plan {
-    return new Plan(this.outils, palier, hauteur ?? (palier <= 8 ? 512 : palier <= 16 ? 1024 : 2048));
+    return new Plan(this.outils, palier, hauteur ?? (palier <= 16 ? 1024 : 2048));
   }
 
   /** Prépare l'étape voisine sans rien montrer. Vrai quand tout est là. */
@@ -235,9 +248,9 @@ export class Foret {
   }
 
   /** Met à jour les blocs de la scène. Renvoie vrai si tous les dessins voulus sont en place. */
-  monter(voulus: readonly { bx: number; by: number; sauvages: readonly Sauvage[] }[], decouvert: Masque, estVu: (s: Sauvage) => boolean, palier: number, a: Etape, b: Etape): boolean {
+  monter(voulus: readonly { bx: number; by: number; sauvages: readonly Sauvage[] }[], decouvert: Masque, estVu: (s: Sauvage) => boolean, vue: Boite, palier: number, a: Etape, b: Etape): boolean {
     this.image++;
-    const besoins = new Map<string, Sauvage>();
+    const besoins: Besoins = new Map();
     const listes = voulus.map(({ bx, by, sauvages }) => {
       const cle = by * 4096 + bx;
       let q = this.blocs.get(cle);
@@ -253,8 +266,12 @@ export class Foret {
       }
       q.vu = this.image;
       for (const s of q.liste) {
-        const nom = poseForet(s).cle;
-        if (!besoins.has(nom)) besoins.set(nom, s);
+        const nom = poseSauvage(s).cle;
+        const b = besoins.get(nom);
+        if (b?.visible) continue;
+        const visible = s.x > vue.x0 - 5 && s.x < vue.x1 + 5 && s.y > vue.y0 - 5 && s.y < vue.y1 + 5;
+        if (b) b.visible = visible;
+        else besoins.set(nom, { s, visible });
       }
       return q;
     });
@@ -316,7 +333,7 @@ export class Foret {
     q.manque = false;
     q.hauteur = 0;
     for (const s of [...q.liste].sort((p, r) => p.y - r.y)) {
-      const pose = poseForet(s);
+      const pose = poseSauvage(s);
       const places = plan.places.get(pose.cle);
       const o = faits?.get(pose.cle);
       if (!places || !o) {
@@ -369,4 +386,4 @@ export class Foret {
   }
 }
 
-export const cleForet = (s: Sauvage, palier: number, etape: Etape): string => `${saisonner(poseForet(s), etape).cle}@${palier}`;
+export const cleForet = (s: Sauvage, palier: number, etape: Etape): string => `${saisonner(poseSauvage(s), etape).cle}@${palier}`;

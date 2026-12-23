@@ -26,10 +26,9 @@ export const seTouchent = (a: Boite, b: Boite): boolean => a.x0 < b.x1 && a.x1 >
 export const PALIERS = [16, 22, 32, 45, 64, 90, 128, 180, 256] as const;
 /**
  * Sur la carte, un palier sur deux : on zoome beaucoup, et chaque palier changé fait repeindre tout ce qu'on voit.
- * On regarde aussi d'assez haut pour que des images plus petites suffisent.
+ * Le plus petit sert à toutes les vues plus hautes : la carte graphique en garde des réductions (« mipmaps »).
  */
-export const PALIERS_CARTE = [4, 8, 16, 32, 64, 128, 256] as const;
-const TOUS = [4, 8, ...PALIERS] as const;
+export const PALIERS_CARTE = [16, 32, 64, 128, 256] as const;
 
 /**
  * Palier à utiliser pour une échelle réelle (pixels de canevas par mètre). On prend le premier palier assez fin.
@@ -38,7 +37,7 @@ const TOUS = [4, 8, ...PALIERS] as const;
 export function choisirPalier(echelle: number, courant = 0, paliers: readonly number[] = PALIERS): number {
   const net = echelle * 0.92;
   if (courant >= net && courant <= echelle * 1.7 && paliers === PALIERS) return courant;
-  if (paliers !== PALIERS && courant >= echelle * 0.8 && courant <= echelle * 2.1) return courant;
+  if (paliers !== PALIERS && courant >= echelle * 0.8 && (courant <= echelle * 2.1 || courant === paliers[0])) return courant;
   return paliers.find((p) => p >= net) ?? paliers[paliers.length - 1]!;
 }
 
@@ -64,8 +63,8 @@ export function grilleDe(b: Boite, palier: number): Grille {
 
 /** Plus grand palier pour lequel l'image tient en un seul morceau. */
 export function palierEntier(b: Boite, voulu: number): number {
-  let res: number = voulu >= PALIERS[0] ? PALIERS[0] : TOUS[0];
-  for (const p of TOUS) if (p <= voulu && Math.max(b.x1 - b.x0, b.y1 - b.y0) * p <= ENTIERE_MAX) res = p;
+  let res: number = PALIERS[0];
+  for (const p of PALIERS) if (p <= voulu && Math.max(b.x1 - b.x0, b.y1 - b.y0) * p <= ENTIERE_MAX) res = p;
   return res;
 }
 
@@ -77,12 +76,12 @@ export function echelleCarteEntiere(cote: number, largeur: number, hauteur: numb
 }
 
 /**
- * En dessous de cette échelle, la carte devient un dessin simplifié ; elle redevient détaillée un peu plus haut, pour ne
- * pas hésiter quand le doigt tremble. Un grand écran bascule plus tôt : il montrerait sinon des milliers d'arbres.
+ * En dessous de `loin`, la carte est un dessin simplifié ; au-dessus de `pres`, elle est détaillée ; entre les deux, l'un
+ * se fond dans l'autre avec le zoom. Un grand écran bascule plus tôt : il montrerait sinon des milliers d'arbres.
  */
 export function seuilsVueLointaine(largeur: number, hauteur: number): { loin: number; pres: number } {
   const loin = Math.max(2.4, Math.min(5, Math.max(largeur, hauteur) / 320));
-  return { loin, pres: loin * 1.18 };
+  return { loin, pres: loin * 1.5 };
 }
 
 /** Caméra qui montre une boîte entière au milieu de la zone libre, sans grossir au-delà de `echelleMax`. */

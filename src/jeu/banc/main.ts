@@ -126,7 +126,7 @@ function tortiller(t: number): void {
 
 // ---------------------------------------------------------------- Boucle
 
-const moteur = adresse.get('reference') === '1' ? null : creerMoteur(canvas, { finesseAuto: adresse.get('fixe') !== '1', sansOuvrier: adresse.get('local') === '1' });
+const moteur = adresse.get('reference') === '1' ? null : creerMoteur(canvas, { ouvriers: adresse.has('ouvriers') ? nombre('ouvriers', 2) : undefined, finesseAuto: adresse.get('fixe') !== '1', sansOuvrier: adresse.get('local') === '1' });
 const tailler = (): void => moteur?.redimensionner(innerWidth, innerHeight, devicePixelRatio);
 tailler();
 addEventListener('resize', tailler);

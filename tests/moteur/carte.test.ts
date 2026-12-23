@@ -1,34 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { climatPour } from '../../src/carte';
 import type { Sauvage } from '../../src/carte/contrat';
 import type { Masque } from '../../src/jeu/contrat';
 import { portion } from '../../src/jeu/moteur/atelier';
 import { PALIERS, cadrer, choisirPalier, echelleCarteEntiere, palierEntier, seuilsVueLointaine, trajet } from '../../src/jeu/moteur/camera';
-import { PAS_CLIMAT, SANS_CLIMAT, cranClimat } from '../../src/jeu/moteur/climat';
+import { ETAPES } from '../../src/jeu/moteur/etapes';
 import { densiteOmbre, pointeDe } from '../../src/jeu/moteur/foret';
 import type { Image } from '../../src/jeu/moteur/gl';
 import { contourMasque, traitsVus, zoneDe } from '../../src/jeu/moteur/limites';
 import { Pavage, casesTuiles, etatVoile, morceau, niveauPour } from '../../src/jeu/moteur/pavage';
-import { poseForet, poseSauvage, poseTrace, saisonner } from '../../src/jeu/moteur/sujets';
+import { poseSauvage, poseTrace, saisonner } from '../../src/jeu/moteur/sujets';
 import { ajouterPlages, masqueRectangle, masqueVide, plagesDe } from '../../src/modele/masque';
 
 const rect = (x: number, y: number, l: number, h: number, n = 20): Masque => masqueRectangle(n, n, x, y, l, h);
-
-describe('climat par crans', () => {
-  it('ne change rien en plein été, et rend le même cran pour le même climat', () => {
-    expect(cranClimat(19)).toBe(SANS_CLIMAT);
-    expect(cranClimat(20.3)).toBe(SANS_CLIMAT);
-    expect(cranClimat(26.02)).toBe(cranClimat(26.1));
-    expect(cranClimat(26)).not.toBe(cranClimat(26 + PAS_CLIMAT));
-  });
-  it('avance à petits pas : aucune saison ne saute', () => {
-    for (let j = 1; j < 96; j += PAS_CLIMAT) {
-      const [a, b] = [climatPour(j), climatPour(j + PAS_CLIMAT)];
-      for (const s of ['printemps', 'ete', 'automne', 'hiver'] as const) expect(Math.abs(a.poids[s] - b.poids[s])).toBeLessThan(0.17);
-      expect(Math.abs(a.neige - b.neige)).toBeLessThan(0.23);
-    }
-  });
-});
 
 describe('tuiles du sol', () => {
   it('choisit un niveau assez fin, sans excès', () => {
@@ -57,17 +40,34 @@ describe('tuiles du sol', () => {
     const demandes: string[] = [];
     const p = pavage(presentes, demandes);
     const zone = { x0: 0, y0: 0, x1: 20, y1: 20 };
-    expect(p.couvrir('sol', zone, 16, SANS_CLIMAT, 2, () => false).manquent).toHaveLength(4);
-    presentes.add(p.cle('sol', 4, 0, 0, ''));
-    const r = p.couvrir('sol', zone, 16, SANS_CLIMAT, 2, () => false);
+    expect(p.couvrir('sol', zone, 16, ETAPES[2]!, 2, () => false).manquent).toHaveLength(4);
+    presentes.add(p.cle('sol', 4, 0, 0, ETAPES[2]!.cle));
+    const r = p.couvrir('sol', zone, 16, ETAPES[2]!, 2, () => false);
     expect(r.manquent).toHaveLength(0);
     expect(r.poses.every((q) => !q.exacte)).toBe(true);
-    expect(demandes).toContain(p.cle('sol', 16, 1, 1, ''));
+    expect(demandes).toContain(p.cle('sol', 16, 1, 1, ETAPES[2]!.cle));
+  });
+  it('en reculant, se sert des tuiles fines déjà là', () => {
+    const presentes = new Set<string>();
+    const p = pavage(presentes, []);
+    for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) presentes.add(p.cle('sol', 32, i!, j!, ETAPES[2]!.cle));
+    const r = p.couvrir('sol', { x0: 0, y0: 0, x1: 15, y1: 15 }, 16, ETAPES[2]!, 2, () => false);
+    expect(r.poses).toHaveLength(4);
+    expect(r.manquent).toHaveLength(0);
+  });
+  it('mêle deux étapes seulement si les deux sont peintes', () => {
+    const presentes = new Set<string>();
+    const p = pavage(presentes, []);
+    const zone = { x0: 0, y0: 0, x1: 15, y1: 15 };
+    presentes.add(p.cle('sol', 16, 0, 0, ETAPES[2]!.cle));
+    expect(p.couvrir('sol', zone, 16, ETAPES[2]!, 2, () => false, ETAPES[3]!).poses[0]!.melee).toBe(false);
+    presentes.add(p.cle('sol', 16, 0, 0, ETAPES[3]!.cle));
+    expect(p.couvrir('sol', zone, 16, ETAPES[2]!, 2, () => false, ETAPES[3]!).poses[0]!.melee).toBe(true);
   });
   it('ne demande rien sous le brouillard', () => {
     const demandes: string[] = [];
     const p = pavage(new Set(), demandes);
-    p.couvrir('sol', { x0: 0, y0: 0, x1: 20, y1: 20 }, 16, SANS_CLIMAT, 2, () => true);
+    p.couvrir('sol', { x0: 0, y0: 0, x1: 20, y1: 20 }, 16, ETAPES[2]!, 2, () => true);
     expect(demandes).toHaveLength(0);
   });
 });
@@ -115,17 +115,17 @@ describe('contour du terrain', () => {
 describe('nature partagée', () => {
   const s = (id: string, echelle = 1): Sauvage => ({ id, sorte: 'arbre', type: 'chene', modele: 1, x: 3, y: 4, angle: 1, echelle });
   it('fait tenir une forêt dans quelques dessins', () => {
-    const cles = new Set(Array.from({ length: 400 }, (_, i) => poseForet(s(`s:1:2:${i}`, 0.8 + (i % 8) / 10)).cle));
-    expect(cles.size).toBe(3);
+    const cles = new Set(Array.from({ length: 400 }, (_, i) => poseSauvage(s(`s:1:2:${i}`, 0.8 + (i % 8) / 10)).cle));
+    expect(cles.size).toBe(2);
     const p = poseSauvage(s('s:1:2:3', 1.4));
     expect(p.taille! * (p.sujet as { echelle: number }).echelle).toBeCloseTo(1.4, 2);
   });
-  it('ne change une pose qu’avec le climat, et pas sous un toit', () => {
+  it('change de dessin à chaque étape de l’année, sans oublier de quelle chose il s’agit', () => {
     const p = poseSauvage(s('a'));
-    expect(saisonner(p, SANS_CLIMAT)).toBe(p);
-    const h = saisonner(p, cranClimat(43));
-    expect(h.cle).not.toBe(p.cle);
-    expect(h.nue).toBe(p);
+    const [ete, hiver] = [saisonner(p, ETAPES[2]!), saisonner(p, ETAPES[9]!)];
+    expect(ete.cle).not.toBe(hiver.cle);
+    expect(ete.nue).toBe(p);
+    expect(hiver.nue).toBe(p);
   });
   it('distingue un sapin d’un rocher et de branches nues', () => {
     const cone = [0, 0, 5, 1, 0, 0, 0, 1, 0];
