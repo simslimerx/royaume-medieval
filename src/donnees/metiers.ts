@@ -14,6 +14,7 @@ const FICHES = {
   bucheron: { nom: 'bûcheron', salaire: 12 },
   vannier: { nom: 'vannier', salaire: 12 },
   jardinier: { nom: 'jardinier', salaire: 12 },
+  apiculteur: { nom: 'apiculteur', salaire: 12 },
   carrier: { nom: 'carrier', salaire: 13 },
   meunier: { nom: 'meunier', salaire: 14 },
   boulanger: { nom: 'boulanger', salaire: 14 },

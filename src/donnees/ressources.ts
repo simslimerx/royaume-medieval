@@ -1,9 +1,10 @@
 import type { IdMetier } from './metiers';
 
 /**
- * Les 46 ressources (cahier des charges, section 8). Aucune logique ici.
- * Seules les ressources PRIMAIRES ont une valeur écrite : elle représente le travail de récolte.
- * La valeur des autres se calcule avec leur recette (`recettes.ts`).
+ * Les 58 ressources (cahier des charges, section 8). Aucune logique ici.
+ * Seules les ressources simplement RÉCOLTÉES ont une valeur écrite : elle représente le travail de récolte.
+ * La valeur des autres se calcule avec leur recette (`recettes.ts`), y compris celle des primaires qui sortent d'un travail
+ * commun (blé et paille) ou de bêtes à nourrir (lait, laine, peaux, plumes).
  */
 export type GroupeRessource = 'primaire' | 'construction' | 'nourriture' | 'bien';
 
@@ -39,19 +40,21 @@ export interface FicheRessource {
   niveau: number;
   /** Primaires seulement. */
   terrain?: Terrain;
-  /** Primaires seulement : qui la récolte. */
+  /** Ressources récoltées seulement : qui la récolte. */
   metier?: IdMetier;
-  /** Primaires seulement : valeur de base d'une unité, en pièces. */
+  /** Ressources récoltées seulement : valeur de base d'une unité, en pièces. Absente : une recette la fabrique. */
   valeur?: number;
 }
 
 type Recoltee = Omit<Required<FicheRessource>, 'id' | 'groupe'>;
+/** Primaire qui a une recette : son coût se calcule. */
+type Produite = Omit<Recoltee, 'metier' | 'valeur'>;
 type Fabriquee = Omit<FicheRessource, 'id' | 'groupe' | 'terrain' | 'metier' | 'valeur'>;
 
 const PRIMAIRES = {
   bois: { nom: 'Bois', unite: 'bûche', compte: ['bûche', 'bûches'], niveau: 1, terrain: 'foret', metier: 'bucheron', valeur: 2 },
   pierre: { nom: 'Pierre', unite: 'bloc', compte: ['bloc de pierre', 'blocs de pierre'], niveau: 1, terrain: 'montagne', metier: 'carrier', valeur: 2 },
-  argile: { nom: 'Argile', unite: 'panier', compte: ['panier d’argile', 'paniers d’argile'], niveau: 2, terrain: 'rive', metier: 'paysan', valeur: 2 },
+  argile: { nom: 'Argile', unite: 'panier', compte: ['panier d’argile', 'paniers d’argile'], niveau: 1, terrain: 'rive', metier: 'paysan', valeur: 2 },
   sable: { nom: 'Sable', unite: 'seau', compte: ['seau de sable', 'seaux de sable'], niveau: 3, terrain: 'rive', metier: 'paysan', valeur: 1 },
   charbon: { nom: 'Charbon', unite: 'panier', compte: ['panier de charbon', 'paniers de charbon'], niveau: 2, terrain: 'montagne', metier: 'mineur', valeur: 3 },
   fer: { nom: 'Fer', unite: 'barre', compte: ['barre de fer', 'barres de fer'], niveau: 2, terrain: 'montagne', metier: 'mineur', valeur: 8 },
@@ -61,17 +64,27 @@ const PRIMAIRES = {
   lapis_lazuli: { nom: 'Lapis-lazuli', unite: 'pierre', compte: ['pierre de lapis-lazuli', 'pierres de lapis-lazuli'], niveau: 7, terrain: 'montagne', metier: 'mineur', valeur: 90 },
   emeraude: { nom: 'Émeraude', unite: 'gemme', compte: ['émeraude', 'émeraudes'], niveau: 7, terrain: 'montagne', metier: 'mineur', valeur: 180 },
   diamant: { nom: 'Diamant', unite: 'gemme', compte: ['diamant', 'diamants'], niveau: 8, terrain: 'montagne', metier: 'mineur', valeur: 350 },
-  ble: { nom: 'Blé', unite: 'gerbe', compte: ['gerbe de blé', 'gerbes de blé'], niveau: 1, terrain: 'plaine', metier: 'paysan', valeur: 2 },
+  ble: { nom: 'Blé', unite: 'gerbe', compte: ['gerbe de blé', 'gerbes de blé'], niveau: 1, terrain: 'plaine' },
   riz: { nom: 'Riz', unite: 'sac', compte: ['sac de riz', 'sacs de riz'], niveau: 3, terrain: 'humide', metier: 'paysan', valeur: 5 },
   legumes: { nom: 'Légumes', unite: 'panier', compte: ['panier de légumes', 'paniers de légumes'], niveau: 1, terrain: 'plaine', metier: 'paysan', valeur: 3 },
-  // Rangés par le cahier des charges avec les primaires : la serre (en verre) est un bâtiment, pas un ingrédient.
-  legumes_serre: { nom: 'Légumes de serre', unite: 'panier', compte: ['panier de légumes de serre', 'paniers de légumes de serre'], niveau: 5, terrain: 'plaine', metier: 'jardinier', valeur: 10 },
   fruits: { nom: 'Fruits', unite: 'panier', compte: ['panier de fruits', 'paniers de fruits'], niveau: 2, terrain: 'coteau', metier: 'paysan', valeur: 4 },
-  laine: { nom: 'Laine', unite: 'toison', compte: ['toison de laine', 'toisons de laine'], niveau: 2, terrain: 'plaine', metier: 'eleveur', valeur: 5 },
-  lait: { nom: 'Lait', unite: 'seau', compte: ['seau de lait', 'seaux de lait'], niveau: 2, terrain: 'plaine', metier: 'eleveur', valeur: 3 },
+  laine: { nom: 'Laine', unite: 'toison', compte: ['toison de laine', 'toisons de laine'], niveau: 2, terrain: 'plaine' },
+  lait: { nom: 'Lait', unite: 'seau', compte: ['seau de lait', 'seaux de lait'], niveau: 2, terrain: 'plaine' },
   poisson: { nom: 'Poisson', unite: 'panier', compte: ['panier de poisson', 'paniers de poisson'], niveau: 2, terrain: 'rive', metier: 'pecheur', valeur: 5 },
-  peaux: { nom: 'Peaux', unite: 'peau', compte: ['peau', 'peaux'], niveau: 2, terrain: 'plaine', metier: 'eleveur', valeur: 8 },
-} satisfies Record<string, Recoltee>;
+  peaux: { nom: 'Peaux', unite: 'peau', compte: ['peau', 'peaux'], niveau: 2, terrain: 'plaine' },
+
+  // Ajoutées par le créateur.
+  fourrage: { nom: 'Fourrage', unite: 'botte', compte: ['botte de fourrage', 'bottes de fourrage'], niveau: 2, terrain: 'plaine', metier: 'paysan', valeur: 1 },
+  graines_plants: { nom: 'Graines et plants', unite: 'lot', compte: ['lot de graines et plants', 'lots de graines et plants'], niveau: 1, terrain: 'plaine', metier: 'jardinier', valeur: 2 },
+  paille: { nom: 'Paille', unite: 'botte', compte: ['botte de paille', 'bottes de paille'], niveau: 1, terrain: 'plaine' },
+  osier: { nom: 'Osier', unite: 'fagot', compte: ['fagot d’osier', 'fagots d’osier'], niveau: 1, terrain: 'rive', metier: 'vannier', valeur: 1 },
+  plomb: { nom: 'Plomb', unite: 'barre', compte: ['barre de plomb', 'barres de plomb'], niveau: 5, terrain: 'montagne', metier: 'mineur', valeur: 10 },
+  ardoise: { nom: 'Ardoise', unite: 'pile', compte: ['pile d’ardoises', 'piles d’ardoises'], niveau: 5, terrain: 'montagne', metier: 'carrier', valeur: 4 },
+  // Garance, guède, gaude : des plantes de coteau.
+  teinture: { nom: 'Teinture', unite: 'pot', compte: ['pot de teinture', 'pots de teinture'], niveau: 2, terrain: 'coteau', metier: 'paysan', valeur: 6 },
+  plumes: { nom: 'Plumes', unite: 'sac', compte: ['sac de plumes', 'sacs de plumes'], niveau: 4, terrain: 'plaine' },
+  sel: { nom: 'Sel', unite: 'sac', compte: ['sac de sel', 'sacs de sel'], niveau: 2, terrain: 'rive', metier: 'pecheur', valeur: 3 },
+} satisfies Record<string, Recoltee | Produite>;
 
 const CONSTRUCTION = {
   planches: { nom: 'Planches', unite: 'planche', compte: ['planche', 'planches'], niveau: 2 },
@@ -92,6 +105,8 @@ const NOURRITURE = {
   vin: { nom: 'Vin', unite: 'tonnelet', compte: ['tonnelet de vin', 'tonnelets de vin'], niveau: 4 },
   viande: { nom: 'Viande', unite: 'quartier', compte: ['quartier de viande', 'quartiers de viande'], niveau: 2 },
   poisson_fume: { nom: 'Poisson fumé', unite: 'panier', compte: ['panier de poisson fumé', 'paniers de poisson fumé'], niveau: 3 },
+  legumes_serre: { nom: 'Légumes de serre', unite: 'panier', compte: ['panier de légumes de serre', 'paniers de légumes de serre'], niveau: 5 },
+  miel: { nom: 'Miel', unite: 'pot', compte: ['pot de miel', 'pots de miel'], niveau: 2 },
 } satisfies Record<string, Fabriquee>;
 
 const BIENS = {
@@ -99,19 +114,21 @@ const BIENS = {
   tissu: { nom: 'Tissu', unite: 'coupon', compte: ['coupon de tissu', 'coupons de tissu'], niveau: 2 },
   vetements: { nom: 'Vêtements', unite: 'habit', compte: ['habit', 'habits'], niveau: 3 },
   cuir: { nom: 'Cuir', unite: 'pièce', compte: ['pièce de cuir', 'pièces de cuir'], niveau: 4 },
-  tapis: { nom: 'Tapis', unite: 'tapis', compte: ['tapis tissé', 'tapis tissés'], niveau: 2 },
+  tapis: { nom: 'Tapis', unite: 'mètre carré', compte: ['m² de tapis', 'm² de tapis'], niveau: 2 },
   meubles: { nom: 'Meubles', unite: 'meuble', compte: ['meuble', 'meubles'], niveau: 3 },
   poterie: { nom: 'Poterie', unite: 'pot', compte: ['pot en terre cuite', 'pots en terre cuite'], niveau: 2 },
   bougies: { nom: 'Bougies', unite: 'bougie', compte: ['bougie', 'bougies'], niveau: 2 },
   livres: { nom: 'Livres', unite: 'livre', compte: ['livre', 'livres'], niveau: 5 },
   bijoux: { nom: 'Bijoux', unite: 'bijou', compte: ['bijou', 'bijoux'], niveau: 7 },
+  suif: { nom: 'Suif', unite: 'pain', compte: ['pain de suif', 'pains de suif'], niveau: 2 },
+  cire: { nom: 'Cire', unite: 'pain', compte: ['pain de cire', 'pains de cire'], niveau: 2 },
 } satisfies Record<string, Fabriquee>;
 
 export type IdPrimaire = keyof typeof PRIMAIRES;
 export type IdFabriquee = keyof typeof CONSTRUCTION | keyof typeof NOURRITURE | keyof typeof BIENS;
 export type IdRessource = IdPrimaire | IdFabriquee;
 
-const ranger = (groupe: GroupeRessource, fiches: Record<string, Recoltee | Fabriquee>): [string, FicheRessource][] =>
+const ranger = (groupe: GroupeRessource, fiches: Record<string, Recoltee | Produite | Fabriquee>): [string, FicheRessource][] =>
   Object.entries(fiches).map(([id, f]) => [id, { ...f, id, groupe }]);
 
 export const RESSOURCES = Object.fromEntries([

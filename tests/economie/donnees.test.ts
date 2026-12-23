@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { EXTERIEUR } from '../../src/donnees/exterieur';
 import { MURS, SOLS, TOITS } from '../../src/donnees/materiaux';
+import { OUVERTURES } from '../../src/donnees/ouvertures';
 import { METIERS } from '../../src/donnees/metiers';
 import {
-  EN_ATTENTE, OUVRIERS_HABITUELS, RECETTES_EXTERIEUR, RECETTES_MEUBLES, RECETTES_MURS, RECETTES_OUVERTURES, RECETTES_SOLS, RECETTES_TOITS, TAUX_DEMOLITION,
-  TRANSFORMATIONS, type Recette,
+  BATIMENTS, COPRODUCTIONS, EN_ATTENTE, OUVERTURES_PAR_DEFAUT, OUVRIERS_HABITUELS, RECETTES_EXTERIEUR, RECETTES_MEUBLES, RECETTES_MURS, RECETTES_OUVERTURES,
+  RECETTES_SOLS, RECETTES_TOITS, SORTES_BIJOUX, TAUX_DEMOLITION, TRANSFORMATIONS, type Recette,
 } from '../../src/donnees/recettes';
 import { RESSOURCES, type FicheRessource } from '../../src/donnees/ressources';
 import { recetteExterieur, recetteMeuble } from '../../src/economie';
@@ -12,8 +14,14 @@ import { exterieurs, fichesPresentes, ids, meubles, niveauRequis } from './outil
 const ressources = Object.values<FicheRessource>(RESSOURCES);
 const groupe = (g: string): string[] => ressources.filter((r) => r.groupe === g).map((r) => r.id);
 
+/** Ressources qui ont une recette, seules ou avec leurs coproduits. */
+const produites = [...Object.keys(TRANSFORMATIONS), ...Object.values(COPRODUCTIONS).flatMap((c) => Object.keys(c.produits))].sort();
+
 const recettes: [string, Recette][] = [
   ...Object.entries(TRANSFORMATIONS),
+  ...Object.entries(COPRODUCTIONS),
+  ...Object.entries(SORTES_BIJOUX),
+  ...Object.entries(BATIMENTS),
   ...Object.entries(RECETTES_MEUBLES),
   ...Object.entries(EN_ATTENTE.meubles),
   ...Object.entries(RECETTES_EXTERIEUR),
@@ -24,35 +32,48 @@ const recettes: [string, Recette][] = [
   ...Object.entries(RECETTES_OUVERTURES),
 ];
 
-describe('les 46 ressources', () => {
+describe('les 58 ressources', () => {
   it('suivent la liste du cahier des charges, groupe par groupe', () => {
-    expect(ressources).toHaveLength(46);
+    expect(ressources).toHaveLength(58);
     expect(groupe('primaire')).toEqual([
       'bois', 'pierre', 'argile', 'sable', 'charbon', 'fer', 'cuivre', 'or', 'marbre', 'lapis_lazuli', 'emeraude', 'diamant', 'ble', 'riz', 'legumes',
-      'legumes_serre', 'fruits', 'laine', 'lait', 'poisson', 'peaux',
+      'fruits', 'laine', 'lait', 'poisson', 'peaux', 'fourrage', 'graines_plants', 'paille', 'osier', 'plomb', 'ardoise', 'teinture', 'plumes', 'sel',
     ]);
     expect(groupe('construction')).toEqual(['planches', 'briques', 'tuiles', 'verre', 'pierre_taillee', 'marbre_poli', 'clous', 'chaux']);
-    expect(groupe('nourriture')).toEqual(['farine', 'pain', 'fromage', 'biere', 'vin', 'viande', 'poisson_fume']);
-    expect(groupe('bien')).toEqual(['outils', 'tissu', 'vetements', 'cuir', 'tapis', 'meubles', 'poterie', 'bougies', 'livres', 'bijoux']);
+    expect(groupe('nourriture')).toEqual(['farine', 'pain', 'fromage', 'biere', 'vin', 'viande', 'poisson_fume', 'legumes_serre', 'miel']);
+    expect(groupe('bien')).toEqual(['outils', 'tissu', 'vetements', 'cuir', 'tapis', 'meubles', 'poterie', 'bougies', 'livres', 'bijoux', 'suif', 'cire']);
+    expect(Object.fromEntries(['primaire', 'construction', 'nourriture', 'bien'].map((g) => [g, groupe(g).length]))).toEqual({ primaire: 29, construction: 8, nourriture: 9, bien: 12 });
   });
 
-  it('commencent au niveau 1 avec bois, pierre, blé et légumes seulement', () => {
-    expect(ressources.filter((r) => r.niveau === 1).map((r) => r.id).sort()).toEqual(['ble', 'bois', 'legumes', 'pierre']);
+  it('commencent au niveau 1 avec les quatre du départ, et ce qu’il faut pour le chaume, le torchis, l’osier et le jardin', () => {
+    expect(ressources.filter((r) => r.niveau === 1).map((r) => r.id).sort()).toEqual(['argile', 'ble', 'bois', 'graines_plants', 'legumes', 'osier', 'paille', 'pierre']);
     for (const r of ressources) expect(r.niveau >= 1 && r.niveau <= 9 && Number.isInteger(r.niveau), r.id).toBe(true);
   });
 
-  it('ont une valeur de base, un terrain et un récolteur si et seulement si elles sont primaires', () => {
+  it('ont un terrain si et seulement si elles sont primaires', () => {
+    for (const r of ressources) expect(r.terrain !== undefined, r.id).toBe(r.groupe === 'primaire');
+  });
+
+  it('ont soit une valeur et un récolteur, soit une recette, jamais les deux', () => {
     for (const r of ressources) {
-      const primaire = r.groupe === 'primaire';
-      expect(r.valeur !== undefined && r.valeur > 0, r.id).toBe(primaire);
-      expect(r.terrain !== undefined, r.id).toBe(primaire);
-      expect(r.metier !== undefined, r.id).toBe(primaire);
+      const recoltee = !produites.includes(r.id);
+      expect(r.valeur !== undefined && r.valeur > 0, r.id).toBe(recoltee);
+      expect(r.metier !== undefined, r.id).toBe(recoltee);
+      if (recoltee) expect(r.groupe, r.id).toBe('primaire');
     }
+  });
+
+  it('servent toutes à quelque chose, sauf ce qui se mange, se porte ou se vend tel quel', () => {
+    const utiles = new Set(recettes.flatMap(([, r]) => ids(r.materiaux) as string[]));
+    const finales = [...groupe('nourriture'), 'riz', 'legumes', 'outils', 'vetements', 'meubles', 'livres', 'bijoux'];
+    expect(ressources.map((r) => r.id).filter((id) => !utiles.has(id) && !finales.includes(id))).toEqual([]);
+    // Émeraude et diamant ne servent encore qu'aux bijoux.
+    expect(Object.keys(SORTES_BIJOUX)).toEqual(['lapis_lazuli', 'emeraude', 'diamant']);
   });
 
   it('ont toutes un nom et une unité lisibles', () => {
     for (const r of ressources) for (const t of [r.nom, r.unite, ...r.compte]) expect(t.trim(), r.id).toBeTruthy();
-    expect(new Set(ressources.map((r) => r.nom)).size).toBe(46);
+    expect(new Set(ressources.map((r) => r.nom)).size).toBe(58);
   });
 });
 
@@ -68,8 +89,10 @@ describe('les métiers', () => {
 });
 
 describe('les recettes', () => {
-  it('couvrent exactement les ressources non primaires', () => {
-    expect(Object.keys(TRANSFORMATIONS).sort()).toEqual(ressources.filter((r) => r.groupe !== 'primaire').map((r) => r.id).sort());
+  it('couvrent toutes les ressources non primaires, une seule fois chacune', () => {
+    expect(new Set(produites).size).toBe(produites.length);
+    for (const r of ressources) if (r.groupe !== 'primaire') expect(produites, r.id).toContain(r.id);
+    for (const id of produites) expect(Object.hasOwn(RESSOURCES, id), id).toBe(true);
   });
 
   it('demandent des ressources et des métiers connus, en quantités positives, et toujours du travail', () => {
@@ -90,6 +113,14 @@ describe('les recettes', () => {
 
   it('ne débloquent jamais un produit avant ses ingrédients', () => {
     for (const [id, t] of Object.entries(TRANSFORMATIONS)) expect(RESSOURCES[id as 'planches'].niveau, id).toBeGreaterThanOrEqual(niveauRequis(t.materiaux));
+    for (const [nom, c] of Object.entries(COPRODUCTIONS)) for (const p of Object.keys(c.produits)) expect(RESSOURCES[p as 'planches'].niveau, `${nom} : ${p}`).toBeGreaterThanOrEqual(niveauRequis(c.materiaux));
+    for (const f of [...Object.values(BATIMENTS), ...Object.values(SORTES_BIJOUX)]) expect(f.niveau, f.nom).toBeGreaterThanOrEqual(niveauRequis(f.materiaux));
+    // Un produit d'atelier ne se débloque pas avant l'atelier.
+    for (const [id, t] of Object.entries(TRANSFORMATIONS)) if (t.batiment) expect(RESSOURCES[id as 'planches'].niveau, id).toBeGreaterThanOrEqual(BATIMENTS[t.batiment]!.niveau);
+  });
+
+  it('obtiennent ensemble le blé et la paille ; la viande, le suif et les peaux ; la cire et le miel', () => {
+    expect(Object.values(COPRODUCTIONS).map((c) => Object.keys(c.produits))).toEqual([['ble', 'paille'], ['viande', 'suif', 'peaux'], ['cire', 'miel']]);
   });
 
   it('respectent les exemples de chaînes du cahier des charges', () => {
@@ -107,7 +138,9 @@ describe('les recettes', () => {
     contient('tapis', 'tissu');
     contient('cuir', 'peaux');
     contient('livres', 'cuir');
-    contient('bijoux', 'or', 'emeraude');
+    contient('legumes_serre', 'verre');
+    contient('bijoux', 'or');
+    for (const [pierre, r] of Object.entries(SORTES_BIJOUX)) expect(Object.keys(r.materiaux)).toEqual(['or', pierre]);
   });
 
   it('existent pour chaque fiche de meuble et d’extérieur', () => {
@@ -119,14 +152,27 @@ describe('les recettes', () => {
     expect(Object.keys(RECETTES_MURS).sort()).toEqual(Object.keys(MURS).sort());
     expect(Object.keys(RECETTES_SOLS).sort()).toEqual(Object.keys(SOLS).sort());
     expect(Object.keys(RECETTES_TOITS).sort()).toEqual(Object.keys(TOITS).sort());
-    expect(ids(RECETTES_OUVERTURES.fenetre.materiaux)).toContain('verre');
   });
 
-  it('de la liste normale ont une fiche ; les autres patientent dans EN_ATTENTE, sans doublon', () => {
+  it('existent pour chaque modèle de porte et de fenêtre, le verre venant avec la richesse', () => {
+    expect(Object.keys(RECETTES_OUVERTURES).sort()).toEqual(Object.keys(OUVERTURES).sort());
+    for (const o of Object.values(OUVERTURES)) expect(ids(RECETTES_OUVERTURES[o.id]!.materiaux).includes('verre'), o.id).toBe(o.type === 'fenetre' && o.niveau >= 3);
+    for (const id of ['fenetre_losanges', 'vitrail']) expect(ids(RECETTES_OUVERTURES[id]!.materiaux)).toEqual(expect.arrayContaining(['verre', 'plomb']));
+    expect(ids(RECETTES_OUVERTURES.vitrail!.materiaux)).toContain('teinture');
+    for (const [type, id] of Object.entries(OUVERTURES_PAR_DEFAUT)) expect(OUVERTURES[id]!.type).toBe(type);
+  });
+
+  it('plantent toujours avec des graines ou des plants, et ne font rien pousser d’autre', () => {
+    for (const [id, f] of Object.entries(EXTERIEUR)) {
+      const plante = id === 'haie' || (id !== 'rocher' && ['arbre', 'vegetation', 'fleurs'].includes(f.categorie));
+      expect(ids(recetteExterieur(id).materiaux).includes('graines_plants'), id).toBe(plante);
+    }
+  });
+
+  it('ont toutes une fiche : plus rien n’est en attente', () => {
     for (const id of Object.keys(RECETTES_MEUBLES)) expect(Object.hasOwn(fichesPresentes.meubles, id), id).toBe(true);
     for (const id of Object.keys(RECETTES_EXTERIEUR)) expect(Object.hasOwn(fichesPresentes.exterieur, id), id).toBe(true);
-    expect(Object.keys(EN_ATTENTE.meubles).filter((id) => Object.hasOwn(RECETTES_MEUBLES, id))).toEqual([]);
-    expect(Object.keys(EN_ATTENTE.exterieur).filter((id) => Object.hasOwn(RECETTES_EXTERIEUR, id))).toEqual([]);
+    expect(EN_ATTENTE).toEqual({ meubles: {}, exterieur: {} });
   });
 
   it('comptent au mètre ce qui se trace, à l’objet ce qui se pose', () => {

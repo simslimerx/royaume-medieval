@@ -8,11 +8,11 @@ import { createServer } from 'vite';
 const serveur = await createServer({ configFile: false, logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true } });
 try {
   const charger = (chemin) => serveur.ssrLoadModule(chemin);
-  const [eco, { RESSOURCES, GROUPES, TERRAINS }, { METIERS }, R, { MEUBLES }, { EXTERIEUR }, { MOBILIER }, { MURS, SOLS, TOITS }, { PLANS }, { NIVEAUX }] = await Promise.all([
+  const [eco, { RESSOURCES, GROUPES, TERRAINS }, { METIERS }, R, { MEUBLES }, { EXTERIEUR }, { MOBILIER }, { MURS, SOLS, TOITS }, { OUVERTURES }, { PLANS }, { NIVEAUX }] = await Promise.all([
     '/src/economie/index.ts', '/src/donnees/ressources.ts', '/src/donnees/metiers.ts', '/src/donnees/recettes.ts', '/src/donnees/meubles.ts',
-    '/src/donnees/exterieur.ts', '/src/donnees/mobilier.ts', '/src/donnees/materiaux.ts', '/src/donnees/plans.ts', '/src/donnees/niveaux.ts',
+    '/src/donnees/exterieur.ts', '/src/donnees/mobilier.ts', '/src/donnees/materiaux.ts', '/src/donnees/ouvertures.ts', '/src/donnees/plans.ts', '/src/donnees/niveaux.ts',
   ].map(charger));
-  const { pieces, nombre, recetteEnClair, coutRessource, coutRecette, coutMeuble, coutExterieur, devisMaison, additionner, materiauxEnClair, joursEnClair, valeurDemolition } = eco;
+  const { pieces, nombre, recetteEnClair, coutRessource, coutRecette, coutMeuble, coutExterieur, coutBatiment, coutBijou, devisMaison, additionner, materiauxEnClair, joursEnClair, valeurDemolition } = eco;
 
   const lignes = [];
   const ecrire = (...l) => lignes.push(...l, '');
@@ -38,7 +38,8 @@ try {
   ecrire(`**Pour s’y retrouver** : un paysan gagne **${METIERS.paysan.salaire} pièces par jour**. Les coûts sont en pièces, arrondis (un total peut donc sembler décalé d’une pièce) ; « Niv. » est le niveau de richesse, de 1 (${NIVEAUX[0].nom}) à ${NIVEAUX.length} (${NIVEAUX.at(-1).nom}).`);
 
   // ------------------------------------------------------------ Repères
-  const devis = PLANS.map((plan) => ({ plan, d: devisMaison(plan.maison), meubles: additionner(plan.meubles.map((m) => coutMeuble(m.type))) }));
+  const devis = PLANS.map((plan) => ({ plan, d: devisMaison(plan.maison), meubles: additionner(plan.meubles.map((m) => coutMeuble(m.type, m))) }));
+  const bijoux = Object.entries(R.SORTES_BIJOUX).map(([id, b]) => ({ ...b, cout: coutBijou(id).total }));
   ecrire('## Quelques repères', 'En jours de salaire d’un paysan, s’il ne dépensait rien d’autre :');
   const reperes = [
     ['Une miche de pain', coutRessource('pain')],
@@ -46,25 +47,40 @@ try {
     ['Planter un chêne', coutExterieur('chene').total],
     ['Clôture de piquets, 20 m', coutExterieur('cloture_piquets', 20).total],
     ...devis.map(({ plan, d }) => [plan.nom, d.total]),
-    ['Un bijou', coutRessource('bijoux')],
+    ...Object.values(R.BATIMENTS).map((b) => [`${b.nom} de ${b.surface} m²`, coutRecette(b).total]),
+    ...bijoux.map((b) => [b.nom, b.cout]),
   ];
   tableau(['Achat', 'Coût:', 'Travail d’un paysan:'], reperes.map(([nom, c]) => [nom, pieces(c), duree(c)]));
 
   // ------------------------------------------------------------ Ressources
-  ecrire('## Les 46 ressources', 'La valeur est celle d’**une** unité : une bûche, un sac, une planche…');
+  ecrire(`## Les ${Object.keys(RESSOURCES).length} ressources`, 'La valeur est celle d’**une** unité : une bûche, un sac, une planche…');
+  const calcule = (r) => (r.valeur === undefined ? ' *' : '');
   const ressources = Object.values(RESSOURCES).map((r) => ({ ...r, cout: coutRessource(r.id) }));
   for (const [groupe, titre] of Object.entries(GROUPES)) {
     const liste = ressources.filter((r) => r.groupe === groupe).sort(parNiveau);
     ecrire(`### ${titre} (${liste.length})`);
     if (groupe === 'primaire') {
-      ecrire('Ce sont les seules valeurs choisies à la main : elles représentent le travail de récolte.');
-      tableau(['Ressource', 'Vient de', 'Niv.:', 'Valeur:'], liste.map((r) => [`${r.nom} (${r.unite})`, majuscule(TERRAINS[r.terrain]), r.niveau, pieces(r.cout)]));
+      ecrire('Ces valeurs sont les seules choisies à la main : elles représentent le travail de récolte. L’étoile * marque les exceptions, calculées elles aussi par une recette : ce qui sort d’une moisson, et ce que donnent des bêtes à nourrir.');
+      tableau(['Ressource', 'Vient de', 'Niv.:', 'Valeur:'], liste.map((r) => [`${r.nom} (${r.unite})`, majuscule(TERRAINS[r.terrain]), r.niveau, `${pieces(r.cout)}${calcule(r)}`]));
     } else tableau(['Ressource', 'Niv.:', 'Valeur:'], liste.map((r) => [`${r.nom} (${r.unite})`, r.niveau, pieces(r.cout)]));
   }
 
   // ------------------------------------------------------------ Chaînes
   ecrire('## Qui fabrique quoi', 'Ce qu’il faut pour obtenir chaque produit, et où il se fabrique.');
-  tableau(['On obtient', 'Avec', 'Lieu'], Object.entries(R.TRANSFORMATIONS).map(([id, t]) => [eco.quantiteEnClair(id, t.produit), recetteEnClair(t), t.atelier]));
+  tableau(['On obtient', 'Avec', 'Lieu'], Object.entries(R.TRANSFORMATIONS).filter(([id]) => id !== 'bijoux').map(([id, t]) => [eco.quantiteEnClair(id, t.produit), recetteEnClair(t), t.atelier]));
+
+  const pourCent = (part) => `${nombre(part * 100, 0)} %`;
+  ecrire('### Ce qui s’obtient ensemble', 'Certains travaux donnent plusieurs produits à la fois : chacun porte une part fixe de la dépense commune, et les parts font toujours 100 %.');
+  for (const c of Object.values(R.COPRODUCTIONS)) {
+    ecrire(`**${c.nom}** (${c.atelier.toLowerCase()}) : ${recetteEnClair(c)}, soit ${pieces(coutRecette(c).total)} pièces.`);
+    tableau(['On obtient', 'Part:', 'Valeur d’une unité:'], Object.entries(c.produits).map(([id, p]) => [eco.quantiteEnClair(id, p.quantite), pourCent(p.part), pieces(coutRessource(id))]));
+  }
+
+  ecrire('### Les trois sortes de bijoux', 'Quand le jeu parle d’un bijou sans préciser, il compte le moins cher.');
+  tableau(['Bijou', 'Niv.:', 'Recette', 'Coût:'], bijoux.map((b) => [b.nom, b.niveau, recetteEnClair(b), pieces(b.cout)]));
+
+  ecrire('### La serre', 'Un bâtiment en verre à construire une fois ; ensuite, elle donne des légumes toute l’année.');
+  tableau(['Bâtiment', 'Niv.:', 'Recette', 'Coût:'], Object.entries(R.BATIMENTS).map(([id, b]) => [`${b.nom} de ${b.surface} m²`, b.niveau, recetteEnClair(b), pieces(coutBatiment(id).total)]));
 
   ecrire('## Les salaires', 'En pièces par jour.');
   tableau(['Métier', 'Salaire:'], Object.values(METIERS).map((m) => [majuscule(m.nom), m.salaire]));
@@ -82,36 +98,49 @@ try {
       tableau(['Objet', 'Niv.:', 'Recette', 'Coût:'], rangs.map((f) => [f.nom, f.niveau, f.texte, pieces(f.cout)]));
     }
   };
-  ecrire('## Les meubles', 'Tous les modèles d’un même meuble ont le même coût.');
-  familles(Object.values(MEUBLES), (f) => ({ texte: recetteEnClair(eco.recetteMeuble(f.id)), cout: coutMeuble(f.id).total }));
+  ecrire('## Les meubles', 'Tous les modèles d’un même meuble ont le même coût. Un tapis se paie au mètre carré.');
+  familles(Object.values(MEUBLES), (f) => {
+    const r = eco.recetteMeuble(f.id);
+    return r.par === 'metre_carre' ? { nom: `${f.nom} (le m²)`, texte: recetteEnClair(r), cout: coutRecette(r).total } : { texte: recetteEnClair(r), cout: coutMeuble(f.id).total };
+  });
 
-  ecrire('## L’extérieur', 'Les objets marqués « le mètre » se tracent au doigt : leur coût est celui d’un mètre. Pour les plantes, le temps du jardinier comprend celui passé à élever le jeune plant.');
-  familles(Object.entries({ ...EXTERIEUR, ...MOBILIER }).map(([id, f]) => ({ ...f, id })), (f) => {
+  const dehors = (fiches) => familles(Object.entries(fiches).map(([id, f]) => ({ ...f, id })), (f) => {
     const r = eco.recetteExterieur(f.id);
     return { nom: r.par === 'metre' ? `${f.nom} (le mètre)` : f.nom, texte: recetteEnClair(r), cout: coutExterieur(f.id).total };
   });
+  const TRACES = 'Les objets marqués « le mètre » se tracent au doigt : leur coût est celui d’un mètre.';
+  const jardin = ([, f]) => ['arbre', 'vegetation', 'fleurs'].includes(f.categorie);
+  const bati = ([, f]) => !jardin([, f]);
+  const tout = Object.entries({ ...EXTERIEUR, ...MOBILIER });
+  const estHaie = ([id]) => R.RECETTES_EXTERIEUR[id].materiaux.graines_plants && !jardin([id, EXTERIEUR[id] ?? MOBILIER[id]]);
+  ecrire('## La végétation', `Chaque plante posée consomme des graines ou des plants. ${TRACES}`);
+  dehors(Object.fromEntries(tout.filter((e) => jardin(e) || estHaie(e))));
+  ecrire('## Le mobilier urbain, les lumières et les clôtures', TRACES);
+  dehors(Object.fromEntries(tout.filter((e) => bati(e) && !estHaie(e))));
 
   // ------------------------------------------------------------ Maison
   ecrire('## Construire une maison');
   const materiaux = (titre, note, fiches, recettes) => {
     ecrire(`### ${titre}`, note);
-    tableau(['Matériau', 'Niv.:', 'Recette', 'Coût:'], recettes.map(([id, suffixe, r]) => [`${fiches[id].nom}${suffixe}`, fiches[id].niveau, recetteEnClair(r), pieces(coutRecette(r).total)]));
+    tableau([/^(Portes|Fenêtres)$/.test(titre) ? 'Modèle' : 'Matériau', 'Niv.:', 'Recette', 'Coût:'], recettes.map((x) => ({ x, niveau: fiches[x[0]].niveau, cout: coutRecette(x[1]).total })).sort(parNiveau).map(({ x: [id, r] }) => [fiches[id].nom, fiches[id].niveau, recetteEnClair(r), pieces(coutRecette(r).total)]));
   };
-  materiaux('Murs', 'Au mètre. Un mur entre deux pièces est plus mince, et ne se paie qu’une fois.', MURS, Object.entries(R.RECETTES_MURS).flatMap(([id, r]) => [[id, ', dehors', r.exterieur], [id, ', entre deux pièces', r.cloison]]));
-  materiaux('Sols', 'Au mètre carré.', SOLS, Object.entries(R.RECETTES_SOLS).map(([id, r]) => [id, '', r]));
-  materiaux('Toits', 'Au mètre carré de maison couverte, charpente comprise.', TOITS, Object.entries(R.RECETTES_TOITS).map(([id, r]) => [id, '', r]));
-  ecrire('### Portes et fenêtres', 'À la pièce.');
-  tableau(['Ouverture', 'Recette', 'Coût:'], [['Porte', R.RECETTES_OUVERTURES.porte], ['Fenêtre', R.RECETTES_OUVERTURES.fenetre]].map(([nom, r]) => [nom, recetteEnClair(r), pieces(coutRecette(r).total)]));
+  materiaux('Murs extérieurs', 'Au mètre. Le mur se compte plein, même derrière une porte ou une fenêtre.', MURS, Object.entries(R.RECETTES_MURS).map(([id, r]) => [id, r.exterieur]));
+  materiaux('Murs entre deux pièces', 'Au mètre. Ils sont plus minces, et ne se paient qu’une fois pour les deux pièces.', MURS, Object.entries(R.RECETTES_MURS).map(([id, r]) => [id, r.cloison]));
+  materiaux('Sols', 'Au mètre carré.', SOLS, Object.entries(R.RECETTES_SOLS));
+  materiaux('Toits', 'Au mètre carré de maison couverte, charpente comprise.', TOITS, Object.entries(R.RECETTES_TOITS));
+  for (const [type, titre] of [['porte', 'Portes'], ['fenetre', 'Fenêtres']]) {
+    const choix = Object.values(OUVERTURES).filter((o) => o.type === type);
+    materiaux(titre, `À la pièce : un prix fixe par modèle, quelle que soit la largeur. Sans modèle choisi, on compte : ${OUVERTURES[R.OUVERTURES_PAR_DEFAUT[type]].nom.toLowerCase()}.`, OUVERTURES, choix.map((o) => [o.id, R.RECETTES_OUVERTURES[o.id]]));
+  }
 
   // ------------------------------------------------------------ Devis
   ecrire('## Devis des maisons toutes faites', `Durées avec ${R.OUVRIERS_HABITUELS} ouvriers : plus d’ouvriers vont plus vite, pour le même coût. Démolir rend ${nombre(R.TAUX_DEMOLITION * 100)} % des matériaux.`);
-  const NOMS = { porte: ['Porte', 'Portes'], fenetre: ['Fenêtre', 'Fenêtres'] };
   const nomPoste = (p) => {
     if (p.poste === 'mur') return MURS[p.materiau].nom;
     if (p.poste === 'cloison') return `${MURS[p.materiau].nom}, entre pièces`;
     if (p.poste === 'sol') return `Sol : ${SOLS[p.materiau].nom.toLowerCase()}`;
     if (p.poste === 'toit') return `Toit : ${TOITS[p.materiau].nom.toLowerCase()}`;
-    return NOMS[p.poste][p.quantite >= 2 ? 1 : 0];
+    return OUVERTURES[p.materiau].nom;
   };
   for (const { plan, d, meubles } of devis) {
     ecrire(`### ${plan.nom}`, `Niveau ${plan.niveau}, ${nombre(d.surface, 0)} m², chantier de ${joursEnClair(d.joursChantier)}.`);
@@ -124,6 +153,19 @@ try {
     const arrondis = Object.fromEntries(Object.entries(d.materiaux).map(([id, q]) => [id, Math.ceil(q - 1e-6)]));
     ecrire(`**À livrer sur le chantier** (maison vide) : ${materiauxEnClair(arrondis).join(', ')}.`, '', `**Si on la démolit** : ${pieces(valeurDemolition(d).valeur)} pièces de matériaux récupérés.`);
   }
+
+  const { maison: chaumiere } = PLANS.find((p) => p.id === 'chaumiere_simple');
+  const volets = { ...chaumiere, ouvertures: chaumiere.ouvertures.map((o) => (o.type === 'fenetre' ? { ...o, style: 'volet_bois' } : o)) };
+  ecrire(`**Et sans verre ?** Ces plans ont encore des fenêtres à croisillons, même chez le paysan. Avec des volets de bois, la chaumière d’une pièce coûterait ${pieces(devisMaison(volets).total)} pièces au lieu de ${pieces(devisMaison(chaumiere).total)}.`);
+
+  // ------------------------------------------------------------ Questions
+  const serre = coutBatiment('serre').total;
+  ecrire('## Ce qui reste à décider');
+  ecrire(
+    `1. **Les tout premiers matériaux.** Tu avais prévu quatre ressources au départ : bois, pierre, blé et légumes. Le mur de torchis, le panier et le jardin sont aussi au niveau 1 : j’ai donc débloqué dès le départ la paille, l’argile, l’osier, et les graines et plants. Est-ce que cela te va ?`,
+    `2. **Le prix de la serre.** Elle coûte ${pieces(serre)} pièces pour ${R.BATIMENTS.serre.surface} m², et ses légumes ${pieces(coutRessource('legumes_serre'))} pièces le panier, contre ${pieces(coutRessource('legumes'))} pour ceux des champs. Est-ce la bonne échelle ?`,
+    `3. **Le luxe.** Un mètre de mur de marbre coûte ${pieces(coutRecette(R.RECETTES_MURS.marbre.exterieur).total)} pièces, soit ${nombre(coutRecette(R.RECETTES_MURS.marbre.exterieur).total / coutRecette(R.RECETTES_MURS.bois.exterieur).total, 0)} fois un mur de bois. Veux-tu garder cet écart entre le paysan et le roi, ou l’agrandir ?`,
+  );
 
   mkdirSync('docs', { recursive: true });
   writeFileSync('docs/COUTS.md', `${lignes.join('\n').trim()}\n`);

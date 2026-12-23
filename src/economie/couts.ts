@@ -1,10 +1,13 @@
 import { METIERS, type IdMetier } from '../donnees/metiers';
+import { MEUBLES } from '../donnees/meubles';
+import { OUVERTURES } from '../donnees/ouvertures';
 import {
-  EN_ATTENTE, OUVRIERS_HABITUELS, RECETTES_EXTERIEUR, RECETTES_MEUBLES, RECETTES_MURS, RECETTES_OUVERTURES, RECETTES_SOLS, RECETTES_TOITS,
-  TAUX_DEMOLITION, TRANSFORMATIONS, type Quantites, type Recette, type RecetteExterieur, type Transformation,
+  BATIMENTS, COPRODUCTIONS, EN_ATTENTE, OUVERTURES_PAR_DEFAUT, OUVRIERS_HABITUELS, RECETTES_EXTERIEUR, RECETTES_MEUBLES, RECETTES_MURS,
+  RECETTES_OUVERTURES, RECETTES_SOLS, RECETTES_TOITS, SORTES_BIJOUX, TAUX_DEMOLITION, TRANSFORMATIONS, type Coproduction, type Quantites,
+  type Recette, type RecetteExterieur, type RecetteMeuble, type Transformation,
 } from '../donnees/recettes';
 import { RESSOURCES, type FicheRessource, type IdPrimaire, type IdRessource } from '../donnees/ressources';
-import { type PlanMaison, placerOuvertures, segmentsMur } from '../modele/plan';
+import { type Ouverture, type PlanMaison, placerOuvertures, segmentsMur } from '../modele/plan';
 import { aire } from '../rendu/formes';
 
 /**
@@ -12,7 +15,7 @@ import { aire } from '../rendu/formes';
  * Les valeurs rendues sont exactes : on arrondit seulement pour l'affichage.
  */
 
-/** Prix du marché du moment pour des ressources primaires ; ce qui manque garde sa valeur de base. */
+/** Prix du marché du moment pour des ressources primaires ; ce qui manque garde sa valeur de base, ou le coût de sa recette. */
 export type PrixPrimaires = Readonly<Partial<Record<IdPrimaire, number>>>;
 
 export interface Cout {
@@ -25,29 +28,52 @@ export interface Cout {
   total: number;
 }
 
-type Chaines = Readonly<Record<string, Transformation>>;
+/** D'où vient une ressource : son travail, ce qu'on en obtient et la part du coût qu'elle porte (1 si elle sort seule). */
+export interface Source {
+  recette: Recette;
+  quantite: number;
+  part: number;
+}
+type Sources = Readonly<Record<string, Source>>;
 type Fiches = Readonly<Record<string, FicheRessource>>;
 const entrees = (q: Quantites): [IdRessource, number][] => Object.entries(q) as [IdRessource, number][];
 
+/** Range toutes les recettes de ressources par produit. Refuse deux sources pour une même ressource, ou des parts qui ne font pas 1. */
+export function sourcesDe(transformations: Readonly<Record<string, Transformation>>, coproductions: Readonly<Record<string, Coproduction>>): Sources {
+  const res: Record<string, Source> = {};
+  const ranger = (id: string, source: Source): void => {
+    if (Object.hasOwn(res, id)) throw new Error(`Deux recettes pour ${id}`);
+    res[id] = source;
+  };
+  for (const [id, t] of Object.entries(transformations)) ranger(id, { recette: t, quantite: t.produit, part: 1 });
+  for (const [id, c] of Object.entries(coproductions)) {
+    const produits = Object.entries(c.produits);
+    if (Math.abs(produits.reduce((s, [, p]) => s + p.part, 0) - 1) > 1e-9) throw new Error(`Les parts de « ${id} » ne font pas 1`);
+    for (const [produit, p] of produits) ranger(produit, { recette: c, ...p });
+  }
+  return res;
+}
+
+const SOURCES = sourcesDe(TRANSFORMATIONS, COPRODUCTIONS);
+
 /** Fonction `id → coût d'une unité`, qui retient ses résultats. Les tests lui donnent d'autres données pour vérifier les boucles. */
-export function evaluateur(prix: PrixPrimaires = {}, chaines: Chaines = TRANSFORMATIONS, fiches: Fiches = RESSOURCES): (id: string) => number {
+export function evaluateur(prix: PrixPrimaires = {}, sources: Sources = SOURCES, fiches: Fiches = RESSOURCES): (id: string) => number {
   const connus = new Map<string, number>();
   const enCours = new Set<string>();
   const evaluer = (id: string): number => {
     const connu = connus.get(id);
     if (connu !== undefined) return connu;
     if (!Object.hasOwn(fiches, id)) throw new Error(`Ressource inconnue : ${id}`);
-    const base = fiches[id]!.valeur;
-    let cout: number;
-    if (base !== undefined) {
-      cout = prix[id as IdPrimaire] ?? base;
+    let cout = prix[id as IdPrimaire] ?? fiches[id]!.valeur;
+    if (cout !== undefined) {
       if (!Number.isFinite(cout) || cout < 0) throw new Error(`Prix illisible pour ${id} : ${cout}`);
     } else {
-      const r = chaines[id];
-      if (!r) throw new Error(`Aucune recette pour ${id}`);
+      const source = Object.hasOwn(sources, id) ? sources[id]! : undefined;
+      if (!source) throw new Error(`Aucune recette pour ${id}`);
       if (enCours.has(id)) throw new Error(`Boucle dans les recettes : ${[...enCours, id].join(' → ')}`);
       enCours.add(id);
-      cout = (entrees(r.materiaux).reduce((s, [e, q]) => s + q * evaluer(e), 0) + r.jours * METIERS[r.metier].salaire) / r.produit;
+      const { recette: r, quantite, part } = source;
+      cout = ((entrees(r.materiaux).reduce((s, [e, q]) => s + q * evaluer(e), 0) + r.jours * METIERS[r.metier].salaire) * part) / quantite;
       enCours.delete(id);
     }
     connus.set(id, cout);
@@ -92,11 +118,35 @@ function chercher<T>(id: string, quoi: string, ...listes: Readonly<Record<string
   return liste[id]!;
 }
 
-export const recetteMeuble = (id: string): Recette => chercher<Recette>(id, 'meuble', RECETTES_MEUBLES, EN_ATTENTE.meubles);
+export const recetteMeuble = (id: string): RecetteMeuble => chercher<RecetteMeuble>(id, 'meuble', RECETTES_MEUBLES, EN_ATTENTE.meubles);
 export const recetteExterieur = (id: string): RecetteExterieur => chercher<RecetteExterieur>(id, 'extérieur', RECETTES_EXTERIEUR, EN_ATTENTE.exterieur);
 
-/** Coût d'un meuble, le même pour tous ses modèles. */
-export const coutMeuble = (id: string, prix?: PrixPrimaires): Cout => coutRecette(recetteMeuble(id), 1, prix);
+export interface OptionsMeuble {
+  /** Taille au sol en mètres, si elle n'est pas celle du catalogue. Ne compte que pour ce qui se paie au mètre carré (tapis). */
+  l?: number;
+  h?: number;
+  prix?: PrixPrimaires;
+}
+
+/** Coût d'un meuble, le même pour tous ses modèles. Accepte un meuble posé comme options : `coutMeuble(m.type, m)`. */
+export function coutMeuble(id: string, { l, h, prix }: OptionsMeuble = {}): Cout {
+  const r = recetteMeuble(id);
+  if (r.par !== 'metre_carre') return coutRecette(r, 1, prix);
+  const fiche = MEUBLES[id];
+  const surface = (l ?? fiche?.l ?? 1) * (h ?? fiche?.h ?? 1);
+  if (!Number.isFinite(surface) || surface < 0) throw new Error(`Taille illisible pour ${id} : ${l} × ${h}`);
+  return coutRecette(r, surface, prix);
+}
+
+/** Coût d'un bâtiment de production, comme la serre. */
+export const coutBatiment = (id: string, prix?: PrixPrimaires): Cout => coutRecette(chercher<Recette>(id, 'bâtiment', BATIMENTS), 1, prix);
+
+export type SorteBijou = keyof typeof SORTES_BIJOUX;
+/** Coût d'un bijou selon sa pierre. */
+export const coutBijou = (sorte: SorteBijou, prix?: PrixPrimaires): Cout => coutRecette(chercher<Recette>(sorte, 'bijou', SORTES_BIJOUX), 1, prix);
+
+/** Modèle dont une porte ou une fenêtre prend le prix. */
+export const modeleOuverture = (o: Pick<Ouverture, 'type' | 'style'>): string => o.style ?? OUVERTURES_PAR_DEFAUT[o.type];
 
 /** Coût d'un objet d'extérieur ; `longueurM` ne compte que pour un objet tracé (1 mètre par défaut). */
 export function coutExterieur(id: string, longueurM = 1, prix?: PrixPrimaires): Cout {
@@ -107,8 +157,8 @@ export function coutExterieur(id: string, longueurM = 1, prix?: PrixPrimaires): 
 
 export interface PosteDevis extends Cout {
   poste: 'mur' | 'cloison' | 'sol' | 'toit' | 'porte' | 'fenetre';
-  /** Matériau de mur, de sol ou de toit ; absent pour les portes et fenêtres. */
-  materiau?: string;
+  /** Matériau de mur, de sol ou de toit ; modèle de porte ou de fenêtre. */
+  materiau: string;
   quantite: number;
   unite: 'm' | 'm²' | 'pièce';
 }
@@ -126,16 +176,16 @@ export type PlanAChiffrer = Pick<PlanMaison, 'pieces' | 'ouvertures' | 'toit'>;
 
 /**
  * Devis d'une maison sans ses meubles. Les longueurs suivent l'axe des murs ; une cloison entre deux pièces compte une fois,
- * et le mur se compte plein (portes et fenêtres s'ajoutent à la pièce).
+ * et le mur se compte plein. Chaque porte ou fenêtre s'ajoute au prix fixe de son modèle, quelle que soit sa largeur.
  */
 export function devisMaison(plan: PlanAChiffrer, options: { ouvriers?: number; prix?: PrixPrimaires } = {}): Devis {
   const ouvriers = options.ouvriers ?? OUVRIERS_HABITUELS;
   if (!Number.isInteger(ouvriers) || ouvriers < 1) throw new Error(`Il faut au moins un ouvrier (reçu : ${ouvriers})`);
   const segments = segmentsMur(plan);
-  const mesures = new Map<string, { poste: PosteDevis['poste']; materiau?: string; quantite: number }>();
-  const mesurer = (poste: PosteDevis['poste'], quantite: number, materiau?: string): void => {
-    const cle = `${poste}/${materiau ?? ''}`;
-    const m = mesures.get(cle) ?? { poste, ...(materiau !== undefined && { materiau }), quantite: 0 };
+  const mesures = new Map<string, { poste: PosteDevis['poste']; materiau: string; quantite: number }>();
+  const mesurer = (poste: PosteDevis['poste'], quantite: number, materiau: string): void => {
+    const cle = `${poste}/${materiau}`;
+    const m = mesures.get(cle) ?? { poste, materiau, quantite: 0 };
     m.quantite += quantite;
     mesures.set(cle, m);
   };
@@ -152,13 +202,12 @@ export function devisMaison(plan: PlanAChiffrer, options: { ouvriers?: number; p
   if (surface > 0) mesurer('toit', surface, plan.toit);
   const placees = placerOuvertures({ id: '', x: 0, y: 0, angle: 0, graine: 0, ...plan }, segments);
   for (const type of ['porte', 'fenetre'] as const) {
-    const n = placees.filter((o) => o.ouverture.type === type).length;
-    if (n) mesurer(type, n);
+    for (const o of placees) if (o.ouverture.type === type) mesurer(type, 1, modeleOuverture(o.ouverture));
   }
 
   const postes = [...mesures.values()].map((m): PosteDevis => {
     const unite = m.poste === 'mur' || m.poste === 'cloison' ? 'm' : m.poste === 'sol' || m.poste === 'toit' ? 'm²' : 'pièce';
-    return { ...m, unite, ...coutRecette(recettePoste(m.poste, m.materiau ?? ''), m.quantite, options.prix) };
+    return { ...m, unite, ...coutRecette(recettePoste(m.poste, m.materiau), m.quantite, options.prix) };
   });
   const somme = additionner(postes);
   // La marge évite qu'un reste de calcul (12,0000001) ajoute un jour.
@@ -171,7 +220,9 @@ function recettePoste(poste: PosteDevis['poste'], materiau: string): Recette {
     case 'cloison': return chercher(materiau, 'mur', RECETTES_MURS).cloison;
     case 'sol': return chercher(materiau, 'sol', RECETTES_SOLS);
     case 'toit': return chercher(materiau, 'toit', RECETTES_TOITS);
-    default: return RECETTES_OUVERTURES[poste];
+    default:
+      if (Object.hasOwn(OUVERTURES, materiau) && OUVERTURES[materiau]!.type !== poste) throw new Error(`« ${materiau} » n’est pas un modèle de ${poste}`);
+      return chercher(materiau, poste, RECETTES_OUVERTURES);
   }
 }
 
@@ -191,17 +242,20 @@ export interface Deplie {
   travail: Partial<Record<IdMetier, number>>;
 }
 
-/** Remonte les chaînes jusqu'aux ressources primaires, pour n'importe quelle liste de matériaux. */
+/**
+ * Remonte les chaînes jusqu'aux ressources primaires (le blé, la laine… comptent comme récoltes, sans remonter au fourrage).
+ * Un coproduit ne compte que pour sa part du travail commun : c'est une répartition du coût, pas une liste de courses.
+ */
 export function deplier(materiaux: Quantites): Deplie {
   const res: Deplie = { primaires: {}, travail: {} };
   const suivre = (id: IdRessource, q: number): void => {
-    if (RESSOURCES[id].valeur !== undefined) {
+    if (RESSOURCES[id].groupe === 'primaire') {
       const p = id as IdPrimaire;
       res.primaires[p] = (res.primaires[p] ?? 0) + q;
       return;
     }
-    const r = (TRANSFORMATIONS as Chaines)[id]!;
-    const fois = q / r.produit;
+    const { recette: r, quantite, part } = SOURCES[id]!;
+    const fois = (q * part) / quantite;
     res.travail[r.metier] = (res.travail[r.metier] ?? 0) + r.jours * fois;
     for (const [e, n] of entrees(r.materiaux)) suivre(e, n * fois);
   };

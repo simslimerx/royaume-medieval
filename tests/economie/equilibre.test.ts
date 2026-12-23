@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { MURS, SOLS, TOITS } from '../../src/donnees/materiaux';
+import { OUVERTURES } from '../../src/donnees/ouvertures';
 import { METIERS } from '../../src/donnees/metiers';
 import { PLANS } from '../../src/donnees/plans';
-import { RECETTES_MURS, RECETTES_OUVERTURES, RECETTES_SOLS, RECETTES_TOITS, type Recette } from '../../src/donnees/recettes';
-import { coutExterieur, coutMeuble, coutRecette, coutRessource, devisMaison, recetteExterieur, recetteMeuble } from '../../src/economie';
+import { RECETTES_MURS, RECETTES_OUVERTURES, RECETTES_SOLS, RECETTES_TOITS, TRANSFORMATIONS, COPRODUCTIONS, type Recette } from '../../src/donnees/recettes';
+import { coutBatiment, coutExterieur, coutMeuble, coutRecette, coutRessource, devisMaison, recetteExterieur, recetteMeuble, valeurDemolition } from '../../src/economie';
 import { exterieurs, meubles, niveauRequis } from './outils';
 
 /** Prix exprimé en jours de salaire d'un paysan. */
@@ -21,11 +22,11 @@ describe('équilibre des meubles', () => {
     for (const m of meubles) expect(niveauRequis(recetteMeuble(m.id).materiaux), m.id).toBeLessThanOrEqual(m.niveau);
   });
 
-  it('un paysan s’offre une paillasse en quelques jours, un lit en bois en plusieurs semaines', () => {
+  it('un paysan s’offre une paillasse en trois jours environ, un lit en bois en trois semaines', () => {
     expect(enJours(coutMeuble('paillasse').total)).toBeGreaterThanOrEqual(2);
-    expect(enJours(coutMeuble('paillasse').total)).toBeLessThanOrEqual(7);
-    expect(enJours(coutMeuble('lit_bois').total)).toBeGreaterThanOrEqual(14);
-    expect(enJours(coutMeuble('lit_bois').total)).toBeLessThanOrEqual(60);
+    expect(enJours(coutMeuble('paillasse').total)).toBeLessThanOrEqual(4);
+    expect(enJours(coutMeuble('lit_bois').total)).toBeGreaterThanOrEqual(18);
+    expect(enJours(coutMeuble('lit_bois').total)).toBeLessThanOrEqual(25);
   });
 
   it('à un même niveau, l’écart du moins cher au plus cher reste raisonnable', () => {
@@ -63,13 +64,25 @@ describe('équilibre des maisons', () => {
     croit(SOLS, RECETTES_SOLS);
     croit(TOITS, RECETTES_TOITS);
     for (const [id, r] of Object.entries(RECETTES_MURS)) expect(coutRecette(r.cloison).total, id).toBeLessThan(coutRecette(r.exterieur).total);
-    // Une porte se fait dès le départ ; la fenêtre, elle, demande du verre (voir les questions au créateur).
-    expect(niveauRequis(RECETTES_OUVERTURES.porte.materiaux)).toBe(1);
   });
 
-  it('une chaumière vaut quelques semaines à quelques mois de salaire de paysan', () => {
-    expect(enJours(maison('chaumiere_simple'))).toBeGreaterThanOrEqual(21);
-    expect(enJours(maison('chaumiere_simple'))).toBeLessThanOrEqual(120);
+  it('portes et fenêtres aussi, chacune dans sa famille', () => {
+    for (const type of ['porte', 'fenetre']) croit(Object.fromEntries(Object.entries(OUVERTURES).filter(([, o]) => o.type === type)), RECETTES_OUVERTURES);
+  });
+
+  it('aucun gain à construire pour démolir, ni à fabriquer pour revendre au coût', () => {
+    const chantiers = [...Object.values(RECETTES_MURS).flatMap((m) => [m.exterieur, m.cloison]), ...Object.values(RECETTES_SOLS), ...Object.values(RECETTES_TOITS), ...Object.values(RECETTES_OUVERTURES)].map((r) => coutRecette(r));
+    for (const c of [...chantiers, coutBatiment('serre'), ...PLANS.map((p) => devisMaison(p.maison))]) expect(valeurDemolition(c).valeur).toBeLessThan(c.total);
+    const ventes = [
+      ...Object.entries(TRANSFORMATIONS).map(([id, t]): [Recette, number] => [t, t.produit * coutRessource(id as 'bois')]),
+      ...Object.values(COPRODUCTIONS).map((c): [Recette, number] => [c, Object.entries(c.produits).reduce((s, [id, p]) => s + p.quantite * coutRessource(id as 'bois'), 0)]),
+    ];
+    for (const [r, vente] of ventes) expect(vente).toBeCloseTo(coutRecette(r).total);
+  });
+
+  it('une chaumière vide vaut environ deux mois de salaire de paysan', () => {
+    expect(enJours(maison('chaumiere_simple'))).toBeGreaterThanOrEqual(45);
+    expect(enJours(maison('chaumiere_simple'))).toBeLessThanOrEqual(75);
   });
 
   it('la chaumière double coûte plus que la simple, la maison d’artisan plusieurs fois plus', () => {

@@ -1,5 +1,5 @@
 import { METIERS } from '../donnees/metiers';
-import type { Quantites, Recette, RecetteExterieur } from '../donnees/recettes';
+import type { Quantites, Recette } from '../donnees/recettes';
 import { RESSOURCES, type IdRessource } from '../donnees/ressources';
 
 /** Mise en mots des quantités et des recettes, pour le tableau des coûts et plus tard le catalogue. */
@@ -24,6 +24,6 @@ export const materiauxEnClair = (m: Quantites): string[] => (Object.entries(m) a
 const de = (nom: string): string => (/^[aeiouyéèêœ]/i.test(nom) ? `d’${nom}` : `de ${nom}`);
 
 /** « 4 planches, 2 poignées de clous, 1 jour de menuisier » */
-export function recetteEnClair(r: Recette & Pick<RecetteExterieur, 'plant'>): string {
-  return [...(r.plant ? [r.plant] : []), ...materiauxEnClair(r.materiaux), `${joursEnClair(r.jours)} ${de(METIERS[r.metier].nom)}`].join(', ');
+export function recetteEnClair(r: Recette): string {
+  return [...materiauxEnClair(r.materiaux), `${joursEnClair(r.jours)} ${de(METIERS[r.metier].nom)}`].join(', ');
 }

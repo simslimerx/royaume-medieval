@@ -1,25 +1,26 @@
 import { describe, expect, it } from 'vitest';
+import { MEUBLES } from '../../src/donnees/meubles';
 import { METIERS, type IdMetier } from '../../src/donnees/metiers';
-import { RECETTES_EXTERIEUR, RECETTES_MEUBLES, TRANSFORMATIONS, type Transformation } from '../../src/donnees/recettes';
-import { RESSOURCES, type IdFabriquee, type IdPrimaire, type IdRessource } from '../../src/donnees/ressources';
+import { COPRODUCTIONS, RECETTES_EXTERIEUR, RECETTES_MEUBLES, TRANSFORMATIONS } from '../../src/donnees/recettes';
+import { RESSOURCES, type IdPrimaire, type IdRessource } from '../../src/donnees/ressources';
 import {
-  additionner, coutExterieur, coutMeuble, coutRecette, coutRessource, deplier, evaluateur, joursEnClair, nombre, pieces, quantiteEnClair, recetteEnClair, valeurDemolition,
+  additionner, coutBatiment, coutBijou, coutExterieur, coutMeuble, coutRecette, coutRessource, deplier, evaluateur, sourcesDe, joursEnClair, nombre, pieces, quantiteEnClair, recetteEnClair, valeurDemolition,
 } from '../../src/economie';
 import { exterieurs, ids, meubles } from './outils';
 
 const toutes = Object.keys(RESSOURCES) as IdRessource[];
-const fabriquees = Object.keys(TRANSFORMATIONS) as IdFabriquee[];
+const fabriquees = Object.keys(TRANSFORMATIONS) as (keyof typeof TRANSFORMATIONS)[];
 const S = (m: IdMetier): number => METIERS[m].salaire;
 const V = (id: IdPrimaire): number => RESSOURCES[id].valeur!;
 
 describe('coutRessource', () => {
-  it('vaut la valeur de base pour une ressource primaire', () => {
+  it('vaut la valeur de base pour une ressource récoltée', () => {
     for (const id of toutes) if (RESSOURCES[id].valeur !== undefined) expect(coutRessource(id)).toBe(RESSOURCES[id].valeur);
   });
 
   it('se vérifie à la main : planches, puis farine et pain', () => {
     expect(coutRessource('planches')).toBeCloseTo((2 * V('bois') + 0.25 * S('menuisier')) / 4);
-    const farine = 4 * V('ble') + 0.25 * S('meunier');
+    const farine = 4 * coutRessource('ble') + 0.25 * S('meunier');
     expect(coutRessource('farine')).toBeCloseTo(farine);
     expect(coutRessource('pain')).toBeCloseTo((farine + V('bois') + 0.5 * S('boulanger')) / 10);
   });
@@ -53,8 +54,60 @@ describe('coutRessource', () => {
 
   it('se calcule pour toutes les ressources (aucune boucle), et signale une boucle si on en crée une', () => {
     for (const id of toutes) expect(coutRessource(id), id).toBeGreaterThan(0);
-    const boucle: Record<string, Transformation> = { ...TRANSFORMATIONS, farine: { ...TRANSFORMATIONS.farine, materiaux: { pain: 1 } } };
+    const boucle = sourcesDe({ ...TRANSFORMATIONS, farine: { ...TRANSFORMATIONS.farine, materiaux: { pain: 1 } } }, COPRODUCTIONS);
     expect(() => evaluateur({}, boucle)('pain')).toThrow('Boucle dans les recettes : pain → farine → pain');
+  });
+});
+
+describe('les coproduits', () => {
+  it('portent à eux tous exactement ce que le travail commun a coûté', () => {
+    for (const [nom, c] of Object.entries(COPRODUCTIONS)) {
+      const valeur = ids(c.produits as Record<string, never>).reduce((s, id) => s + c.produits[id]!.quantite * coutRessource(id), 0);
+      expect(valeur, nom).toBeCloseTo(coutRecette(c).total, 9);
+      expect(ids(c.produits as Record<string, never>).length, nom).toBeGreaterThan(1);
+    }
+  });
+
+  it('se vérifient à la main : la moisson donne le blé et la paille', () => {
+    const { ble, paille } = COPRODUCTIONS.moisson!.produits;
+    const journee = COPRODUCTIONS.moisson!.jours * S('paysan');
+    expect(coutRessource('ble')).toBeCloseTo((journee * ble!.part) / ble!.quantite);
+    expect(coutRessource('paille')).toBeCloseTo((journee * paille!.part) / paille!.quantite);
+  });
+
+  it('renchérissent ensemble quand le fourrage devient rare', () => {
+    const rare = { fourrage: V('fourrage') * 3 };
+    for (const id of ['viande', 'suif', 'peaux', 'lait', 'laine', 'plumes'] as const) expect(coutRessource(id, rare), id).toBeGreaterThan(coutRessource(id));
+    expect(coutRessource('viande', rare) / coutRessource('viande')).toBeCloseTo(coutRessource('suif', rare) / coutRessource('suif'));
+  });
+
+  it('suivent leur propre prix de marché, sans changer celui de l’autre', () => {
+    expect(coutRessource('farine', { ble: 5 })).toBeGreaterThan(coutRessource('farine'));
+    expect(coutRessource('paille', { ble: 5 })).toBe(coutRessource('paille'));
+  });
+
+  it('refusent des parts qui ne font pas 1, ou une ressource à deux recettes', () => {
+    const moisson = COPRODUCTIONS.moisson!;
+    expect(() => sourcesDe({}, { moisson: { ...moisson, produits: { ble: { quantite: 4, part: 0.8 } } } })).toThrow('ne font pas 1');
+    expect(() => sourcesDe({ ble: TRANSFORMATIONS.farine }, { moisson })).toThrow('Deux recettes pour ble');
+  });
+});
+
+describe('la serre et les bijoux', () => {
+  it('la serre est en verre, et ses légumes coûtent plus que ceux des champs', () => {
+    const serre = coutBatiment('serre');
+    expect(serre.materiaux.verre).toBeGreaterThan(20);
+    expect(serre.total).toBeCloseTo(serre.coutMateriaux + serre.mainDoeuvre);
+    expect(TRANSFORMATIONS.legumes_serre.batiment).toBe('serre');
+    expect(coutRessource('legumes_serre')).toBeGreaterThan(coutRessource('legumes'));
+    expect(() => coutBatiment('igloo')).toThrow('igloo');
+  });
+
+  it('les trois bijoux montent du lapis-lazuli à l’émeraude, puis au diamant', () => {
+    expect(coutBijou('lapis_lazuli').total).toBeCloseTo(V('or') + V('lapis_lazuli') + 2 * S('orfevre'));
+    expect(coutBijou('emeraude').total).toBeGreaterThan(coutBijou('lapis_lazuli').total);
+    expect(coutBijou('diamant').total).toBeGreaterThan(coutBijou('emeraude').total);
+    expect(coutRessource('bijoux')).toBeCloseTo(coutBijou('lapis_lazuli').total);
   });
 });
 
@@ -71,8 +124,8 @@ describe('coût d’un meuble ou d’un objet', () => {
 
   it('tout ce qui est en bois renchérit quand le bois devient rare, pas le reste', () => {
     const rare = { bois: V('bois') * 4 };
-    expect(coutMeuble('table_bois', rare).total).toBeGreaterThan(coutMeuble('table_bois').total);
-    expect(coutMeuble('table_bois', rare).mainDoeuvre).toBe(coutMeuble('table_bois').mainDoeuvre);
+    expect(coutMeuble('table_bois', { prix: rare }).total).toBeGreaterThan(coutMeuble('table_bois').total);
+    expect(coutMeuble('table_bois', { prix: rare }).mainDoeuvre).toBe(coutMeuble('table_bois').mainDoeuvre);
     expect(coutExterieur('muret_pierre', 5, rare).total).toBe(coutExterieur('muret_pierre', 5).total);
   });
 
@@ -82,6 +135,15 @@ describe('coût d’un meuble ou d’un objet', () => {
     expect(coutExterieur('chene', 7.5)).toEqual(coutExterieur('chene'));
     expect(coutExterieur('haie', 0).total).toBe(0);
     expect(() => coutExterieur('haie', NaN)).toThrow('Longueur illisible');
+  });
+
+  it('paie un tapis au mètre carré, les autres meubles à la pièce', () => {
+    const m2 = coutRecette(RECETTES_MEUBLES.tapis!).total;
+    expect(coutMeuble('tapis', { l: 3, h: 2 }).total).toBeCloseTo(6 * m2);
+    expect(coutMeuble('tapis', { l: 6, h: 2 }).total).toBeCloseTo(2 * coutMeuble('tapis', { l: 3, h: 2 }).total);
+    expect(coutMeuble('tapis').total).toBeCloseTo(MEUBLES.tapis!.l * MEUBLES.tapis!.h * m2);
+    expect(coutMeuble('table_bois', { l: 9, h: 9 })).toEqual(coutMeuble('table_bois'));
+    expect(() => coutMeuble('tapis', { l: NaN })).toThrow('Taille illisible');
   });
 
   it('refuse un identifiant sans recette', () => {
@@ -101,12 +163,13 @@ describe('deplier', () => {
   it('remonte jusqu’à la récolte', () => {
     expect(deplier({ pain: 10 }).primaires).toEqual({ ble: 4, bois: 1 });
     expect(deplier({ pain: 10 }).travail).toEqual({ meunier: 0.25, boulanger: 0.5 });
+    expect(deplier({ suif: 2 }).primaires.fourrage).toBeCloseTo(COPRODUCTIONS.abattage!.materiaux.fourrage! * COPRODUCTIONS.abattage!.produits.suif!.part);
     expect(deplier({ bois: 3 })).toEqual({ primaires: { bois: 3 }, travail: {} });
     expect(deplier({})).toEqual({ primaires: {}, travail: {} });
   });
 
   it('explique tout le coût de chaque objet du jeu : récoltes + travail', () => {
-    for (const c of [...meubles.map((m) => coutMeuble(m.id)), ...exterieurs.map((e) => coutExterieur(e.id, 3))]) {
+    for (const c of [...meubles.map((m) => coutMeuble(m.id)), ...exterieurs.map((e) => coutExterieur(e.id, 3)), coutBatiment('serre'), coutBijou('diamant')]) {
       const { primaires, travail } = deplier(c.materiaux);
       const recoltes = ids(primaires).reduce((s, id) => s + primaires[id as IdPrimaire]! * coutRessource(id), 0);
       const ateliers = (Object.keys(travail) as IdMetier[]).reduce((s, m) => s + travail[m]! * S(m), 0);
@@ -133,7 +196,7 @@ describe('valeurDemolition', () => {
 describe('textes', () => {
   it('écrit les recettes en français', () => {
     expect(recetteEnClair({ materiaux: { planches: 4, clous: 2 }, jours: 1, metier: 'menuisier' })).toBe('4 planches, 2 poignées de clous, 1 jour de menuisier');
-    expect(recetteEnClair({ plant: 'jeune chêne', materiaux: { bois: 1 }, jours: 1.5, metier: 'jardinier' })).toBe('jeune chêne, 1 bûche, 1,5 jour de jardinier');
+    expect(recetteEnClair({ materiaux: { graines_plants: 3, bois: 1 }, jours: 1.5, metier: 'jardinier' })).toBe('3 lots de graines et plants, 1 bûche, 1,5 jour de jardinier');
     expect(recetteEnClair({ materiaux: {}, jours: 0.25, metier: 'macon' })).toBe('¼ de jour de maçon');
     expect(recetteEnClair({ materiaux: {}, jours: 3, metier: 'orfevre' })).toBe('3 jours d’orfèvre');
     expect(quantiteEnClair('peaux', 1.5)).toBe('1,5 peau');
