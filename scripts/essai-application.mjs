@@ -15,8 +15,8 @@ const sortie = resolve(options.sortie ?? 'captures/application');
 mkdirSync(sortie, { recursive: true });
 const travail = mkdtempSync(join(tmpdir(), 'essai-application-'));
 const SOUS = '/royaume-medieval/';
-const PAGES = ['index', 'jeu', 'catalogue', 'style', 'planche', 'banc', 'apercu-carte', 'maquette-montagne', 'mode-emploi', 'cahier-des-charges', 'chapitres'];
-const TEXTES = PAGES.slice(-3);
+const PAGES = ['index', 'jeu', 'catalogue', 'style', 'planche', 'banc', 'apercu-carte', 'chapitres'];
+const TEXTES = PAGES.slice(-1);
 
 let faits = 0;
 const verifier = (vrai, quoi) => {
@@ -31,7 +31,7 @@ async function construire(nom) {
   process.env.GITHUB_SHA = nom.padEnd(7, '0');
   await build({ logLevel: 'error', build: { outDir: dossier, emptyOutDir: true }, define: { __DATE_CONSTRUCTION__: JSON.stringify(nom) } });
   // Un texte modifié ne change que sa page HTML, dont le nom reste le même.
-  const texte = join(dossier, 'mode-emploi.html');
+  const texte = join(dossier, 'chapitres.html');
   writeFileSync(texte, readFileSync(texte, 'utf8').replace('</article>', `<p id="marque">${nom}</p></article>`));
   // Deux constructions dans la même seconde auraient la même date ; le commit les distingue de toute façon.
   return dossier;
@@ -148,14 +148,10 @@ try {
     await lecture.locator('.barre a').first().click();
     await lecture.waitForURL('**/index.html');
   }
-  await lecture.goto(`${base}cahier-des-charges.html`);
-  const tableau = lecture.locator('.tableau').nth(1);
-  await tableau.scrollIntoViewIfNeeded();
-  verifier(await tableau.evaluate((t) => { t.scrollLeft = 120; return t.scrollLeft > 0; }), 'un tableau large glisse dans son cadre');
-  await lecture.screenshot({ path: join(sortie, 'cahier-des-charges-tableau.png') });
+  await lecture.goto(`${base}chapitres.html`);
   await lecture.evaluate(() => { document.documentElement.dataset.moment = 'nuit'; });
   await lecture.waitForTimeout(400);
-  await lecture.screenshot({ path: join(sortie, 'cahier-des-charges-nuit.png') });
+  await lecture.screenshot({ path: join(sortie, 'chapitres-nuit.png') });
   await lecture.close();
 
   console.log('Hors ligne après une seule visite (accueil)');
@@ -226,7 +222,7 @@ try {
   await couperReseau();
   coupe = true;
   const relu = surveiller(await contexte.newPage());
-  await relu.goto(`${base}mode-emploi.html`);
+  await relu.goto(`${base}chapitres.html`);
   verifier((await relu.locator('#marque').textContent()) === 'bbbbbbb', "un texte modifié est à jour, même relu sans réseau");
   await relu.close();
   coupe = false;

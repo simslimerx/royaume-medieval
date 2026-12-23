@@ -1,4 +1,4 @@
-# Met le jeu en ligne à chaque modification poussée. Mode d'emploi : docs/APPLICATION.md
+# Met le jeu en ligne à chaque modification poussée.
 name: Mise en ligne du jeu
 
 on:
@@ -10,8 +10,6 @@ on:
       - '**'
       - '!**.md'
       - '!docs/**'
-      - PROMPT.md
-      - docs/APPLICATION.md
       - docs/CHAPITRES.md
       - docs/Royaume-medieval-chapitres.pdf
   workflow_dispatch:

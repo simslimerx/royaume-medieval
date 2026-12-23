@@ -8,8 +8,6 @@ import { convertir, echapper } from './markdown';
  * Le fichier .html à la racine ne sert que d'adresse à Vite ; tout son contenu vient d'ici.
  */
 export const PAGES_TEXTE: Readonly<Record<string, { source: string; titre: string; joints?: readonly string[] }>> = {
-  'mode-emploi.html': { source: 'docs/APPLICATION.md', titre: 'Mode d’emploi' },
-  'cahier-des-charges.html': { source: 'PROMPT.md', titre: 'Cahier des charges' },
   // Les fichiers joints sont copiés à côté de la page, comme ils le sont à côté du texte.
   'chapitres.html': { source: 'docs/CHAPITRES.md', titre: 'Où en est le jeu', joints: ['docs/Royaume-medieval-chapitres.pdf'] },
 };
