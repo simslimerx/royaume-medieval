@@ -1,0 +1,28 @@
+import type { MobilierPose, MobilierTrace } from '../../donnees/mobilier';
+import type { ObjetScene, Vec } from '../contrat';
+
+/** Ce que reçoit une fonction de dessin d'objet posé : elle dessine autour de (0, 0), sans rotation. */
+export interface DemandePose {
+  fiche: MobilierPose;
+  graine: number;
+  modele: number;
+  teinte?: string;
+  /** Usure propre à cet exemplaire, 0..1. */
+  usure: number;
+  /** Tirage 0..1 stable, un `k` par usage. */
+  tirage(k: number): number;
+  /** Teinte légèrement propre à cet exemplaire. */
+  nuance(couleur: string, k: number, force?: number): string;
+}
+
+/** Ce que reçoit une fonction de dessin d'objet tracé : elle dessine directement dans le monde. */
+export interface DemandeTrace {
+  fiche: MobilierTrace;
+  trace: Vec[];
+  graine: number;
+  modele: number;
+  ferme: boolean;
+}
+
+export type DessinPose = (d: DemandePose) => ObjetScene[];
+export type DessinTrace = (d: DemandeTrace) => ObjetScene[];

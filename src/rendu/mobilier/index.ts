@@ -1,0 +1,89 @@
+import { MOBILIER, ficheMobilier } from '../../donnees/mobilier';
+import { hacher } from '../alea';
+import type { ObjetScene, Vec } from '../contrat';
+import { varierDe } from '../palette';
+import { placer } from '../volume';
+import { abreuvoir, fontaine, puits } from './eau';
+import { brasero, lanterneJardin, lanterneMurale, torcheJardin } from './lumieres';
+import { charrette, etal, tonneauxCaisses } from './marche';
+import { kiosque, statue } from './monuments';
+import type { DessinPose, DessinTrace } from './registre';
+import { bancJardin } from './bancs';
+import { enseigne, horlogePublique, panneau } from './signes';
+import { clotureTressee, fanions, grilleFer, guirlandeLanternes, palissade } from './traces';
+
+type Ids<M extends string> = { [K in keyof typeof MOBILIER]: (typeof MOBILIER)[K]['mode'] extends M ? K : never }[keyof typeof MOBILIER];
+
+/** Une entrée par objet du catalogue : TypeScript signale celle qui manquerait. */
+const POSES: Record<Ids<'pose'>, DessinPose> = {
+  banc_jardin: bancJardin,
+  puits,
+  abreuvoir,
+  tonneaux_caisses: tonneauxCaisses,
+  charrette,
+  etal,
+  panneau,
+  enseigne,
+  fontaine,
+  statue,
+  kiosque,
+  horloge_publique: horlogePublique,
+  torche_jardin: torcheJardin,
+  brasero,
+  lanterne_jardin: lanterneJardin,
+  lanterne_murale: lanterneMurale,
+};
+
+const TRACES: Record<Ids<'trace'>, DessinTrace> = {
+  fanions,
+  guirlande_lanternes: guirlandeLanternes,
+  palissade,
+  cloture_tressee: clotureTressee,
+  grille_fer: grilleFer,
+};
+
+/** Modèle demandé, ou tiré de la graine s'il n'est pas précisé. */
+const choisirModele = (demande: number | undefined, graine: number, nb: number): number =>
+  demande === undefined ? Math.floor(hacher(graine, 91) * nb) : ((Math.floor(demande) % nb) + nb) % nb;
+
+/**
+ * Objet posé ; (x, y) = centre au sol, ou point de fixation sur le mur (`contreMur`).
+ * Le dos de l'objet est son bord y négatif. Sans graine, elle vient de la position.
+ */
+export function creerMobilier(
+  type: string,
+  x: number,
+  y: number,
+  angle: number,
+  options: { graine?: number; modele?: number; echelle?: number; teinte?: string } = {},
+): ObjetScene[] {
+  const fiche = ficheMobilier(type);
+  if (!fiche || fiche.mode !== 'pose') throw new Error(`Mobilier à poser inconnu : ${type}`);
+  const graine = options.graine ?? Math.floor(hacher(x, y, 17) * 100000);
+  const modele = choisirModele(options.modele, graine, fiche.modeles.length);
+  const tirage = (k: number): number => hacher(graine, k, 613);
+  return POSES[type as Ids<'pose'>]({
+    fiche,
+    graine,
+    modele,
+    teinte: options.teinte,
+    usure: 0.15 + 0.7 * tirage(0),
+    tirage,
+    nuance: (couleur, k, force = 0.1) => varierDe(couleur, tirage(k + 100), tirage(k + 200), force),
+  }).map((o) => placer(o, x, y, angle, options.echelle ?? 1));
+}
+
+/** Objet tracé le long d'une ligne (m). Un tracé trop court pour exister ne renvoie rien. */
+export function creerTraceMobilier(type: string, trace: Vec[], options: { graine?: number; modele?: number; ferme?: boolean } = {}): ObjetScene[] {
+  const fiche = ficheMobilier(type);
+  if (!fiche || fiche.mode !== 'trace') throw new Error(`Mobilier à tracer inconnu : ${type}`);
+  const propre = trace.filter((p, i) => i === 0 || Math.hypot(p.x - trace[i - 1]!.x, p.y - trace[i - 1]!.y) > 0.01);
+  const debut = propre[0];
+  const fin = propre[propre.length - 1];
+  const ferme = !!options.ferme && propre.length > 2;
+  if (ferme && Math.hypot(debut!.x - fin!.x, debut!.y - fin!.y) < 0.01) propre.pop();
+  if (!debut || propre.length < 2) return [];
+  const graine = options.graine ?? Math.floor(hacher(debut.x, debut.y, 17) * 100000);
+  const modele = choisirModele(options.modele, graine, fiche.modeles.length);
+  return TRACES[type as Ids<'trace'>]({ fiche, trace: propre, graine, modele, ferme });
+}
