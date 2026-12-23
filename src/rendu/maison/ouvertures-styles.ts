@@ -1,4 +1,4 @@
-import { FENETRES, type ModeleFenetre, type ModelePorte, PORTES } from '../../donnees/ouvertures';
+import { FENETRES, type ModeleFenetre, type ModelePorte, PORTES, PORTILLONS } from '../../donnees/ouvertures';
 import type { OuverturePlacee } from '../../modele/plan';
 import { hacher } from '../alea';
 import type { Env, Vec } from '../contrat';
@@ -10,6 +10,7 @@ import { planches, tissu, voilePeint } from '../textures';
 import { biseau, bomber, ombreContact } from '../volume';
 import { type MurTrace, dansMur } from './murs';
 import { estMaconne, peindreMontant, teinteTaille } from './murs-riches';
+import { battantPortillon, cadrePortillon } from './portillons';
 import { losange, veiner } from './textures-riches';
 import { type EtatOuverture, auxGonds, battants } from './vantaux';
 
@@ -17,7 +18,7 @@ import { type EtatOuverture, auxGonds, battants } from './vantaux';
 type Ctx = CanvasRenderingContext2D;
 
 const styleDe = (o: OuverturePlacee): string => o.ouverture.style ?? '';
-export const modelePorte = (o: OuverturePlacee): ModelePorte | undefined => (Object.hasOwn(PORTES, styleDe(o)) ? PORTES[styleDe(o)] : undefined);
+export const modelePorte = (o: OuverturePlacee): ModelePorte | undefined => [PORTES, PORTILLONS].find((x) => Object.hasOwn(x, styleDe(o)))?.[styleDe(o)];
 /** La fenêtre à croisillons est celle d'origine : elle garde son dessin. */
 export const modeleFenetre = (o: OuverturePlacee): ModeleFenetre | undefined => {
   const f = Object.hasOwn(FENETRES, styleDe(o)) ? FENETRES[styleDe(o)] : undefined;
@@ -167,6 +168,7 @@ export function porteStyle(ctx: Ctx, env: Env, m: MurTrace, o: OuverturePlacee, 
   const l = o.largeur;
   dansMur(ctx, m, () => {
     ctx.translate(o.s, 0);
+    if (s.muret) return cadrePortillon(ctx, m, o, s, graine);
     const seuil = rectangle(0, 0, l + 0.04, e + 0.06);
     if (s.seuil === 'pierre') bloc(ctx, seuil, m, graine);
     else if (s.seuil === 'bois') planches(ctx, seuil, { graine, teinte: assombrir(PALETTE.boisClair, 0.12), largeur: (e + 0.06) / 2, longueur: 3 });
@@ -200,7 +202,7 @@ export function vantauxStyle(ctx: Ctx, env: Env, m: MurTrace, o: OuverturePlacee
   battants(m, o, s, graine).forEach((b, k) => {
     ctx.save();
     auxGonds(ctx, m, o, b, etat);
-    vantail(ctx, b.longueur, s, graine + 9 + k);
+    (s.muret ? battantPortillon : vantail)(ctx, b.longueur, s, graine + 9 + k);
     ctx.restore();
   });
 }

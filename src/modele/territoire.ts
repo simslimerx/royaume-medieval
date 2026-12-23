@@ -3,6 +3,7 @@ import type { EtatJeu, Masque, PartieCarte } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { etatInitial } from './etat';
 import { projeter } from './geometrie';
+import { rognerDallages } from './dallage';
 import { batisAutour, meublesDehorsAutour, objetsAutour, tracesAutour } from './index-spatial';
 import { type Case, ajouterPlages, boiteMasque, casesDes, contientCase, difference, garderReferences, masqueRectangle, masqueVide, morceaux, nombreCases, plagesDe, retirerPlages } from './masque';
 import { PHRASES_SAUVAGES, constructible, coteBrouillard, coteDe, estAMoi, estBuisson, genererCarte, sauvageDe, sauvagesPres } from './monde';
@@ -146,7 +147,7 @@ export function agrandirTerrain(etat: EtatJeu, cases: Iterable<Case>): ResultatD
   return { ok: true, etat: { ...etat, carte: suivante }, ...(r.raison && { avis: r.raison, zone: carreau(r.refusees[0]!) }) };
 }
 
-/** Rend des cases. Refusé si le terrain serait coupé en deux ou vidé, ou si quelque chose est posé dessus. */
+/** Rend des cases. Refusé si le terrain serait coupé en deux ou vidé, ou si quelque chose est posé dessus. Le sol peint part avec. */
 export function rendreTerrain(etat: EtatJeu, cases: Iterable<Case>): ResultatDetaille {
   const { carte } = etat;
   if (!carte) return echec(PAS_DE_CARTE);
@@ -167,7 +168,9 @@ export function rendreTerrain(etat: EtatJeu, cases: Iterable<Case>): ResultatDet
     objetsAutour(etat, rendues).map((objet) => horsDeChezSoi(etat, { objet }) ? null : horsDeChezSoi(suivant, { objet })).find(Boolean) ??
     meublesDehorsAutour(etat, rendues).map((meuble) => (meuble.maisonId === null && !horsDeChezSoi(etat, { meuble }) ? horsDeChezSoi(suivant, { meuble }) : null)).find(Boolean) ??
     tracesAutour(etat, rendues).map((trace) => horsDeChezSoi(suivant, { trace })).find(Boolean);
-  return occupant ? echec('Quelque chose est posé sur cette partie du terrain.', occupant) : { ok: true, etat: suivant };
+  if (occupant) return echec('Quelque chose est posé sur cette partie du terrain.', occupant);
+  const rogne = rognerDallages(suivant);
+  return { ok: true, etat: rogne, ...(rogne !== suivant && { avis: 'Le sol peint sur cette partie est parti avec le terrain.' }) };
 }
 const masqueDe = (plages: ReadonlyMap<number, readonly number[]>, hauteur: number): (readonly number[])[] => Array.from({ length: hauteur }, (_, y) => plages.get(y) ?? []);
 

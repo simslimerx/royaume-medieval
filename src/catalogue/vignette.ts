@@ -231,9 +231,19 @@ function scene(e: EntreeCatalogue, modele: number, rapport: number, hauteur?: nu
   }
   if (e.source === 'ouverture') {
     // Un bout de mur vu de près, le dehors au-dessus, côté soleil, la pièce habitée au-dessous : la nuit, on voit ce qui en sort.
-    const { type, largeur } = OUVERTURES[e.id]!;
+    const fiche = OUVERTURES[e.id]!;
+    const { type, largeur } = fiche;
     const cadre = centre(Math.max(2.1, (largeur + 0.9) / Math.min(1, rapport)));
     const demi = Math.max(3, cadre.hauteur * rapport);
+    if (fiche.type === 'porte' && fiche.muret) {
+      // Un portillon ferme un muret : de l'herbe des deux côtés.
+      const muret: PlanMaison = {
+        id: e.cle, x: 0, y: -0.12 * cadre.hauteur, angle: 0, toit: 'chaume', graine, pieces: [], salles: [],
+        coins: [{ id: 'a', x: -demi, y: 0 }, { id: 'b', x: demi, y: 0 }], murs: [{ id: 'm', a: 'a', b: 'b', materiau: assorti(MURS, Math.max(3, e.niveau ?? 1)), genre: 'muret' }],
+        ouvertures: [{ id: 'o', type, pieceId: '', cote: 0, position: 0.5, largeur, style: e.id, murId: 'm', surMur: 0.5 }],
+      };
+      return { cadre, objets: [gazon(zoneDe(cadre, 0.4), graine), ...creerMaison(muret)] };
+    }
     const plan: PlanMaison = {
       id: e.cle, x: 0, y: 0.05 * cadre.hauteur, angle: 0, toit: assorti(TOITS, e.niveau), graine,
       pieces: [{ id: 'p', contour: [{ x: -demi, y: 0 }, { x: demi, y: 0 }, { x: demi, y: 3 }, { x: -demi, y: 3 }], sol: assorti(SOLS, e.niveau), mur: assorti(MURS, e.niveau) }],

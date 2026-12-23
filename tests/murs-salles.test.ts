@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MURS, SOLS } from '../src/donnees/materiaux';
+import { PORTILLONS } from '../src/donnees/ouvertures';
 import { type GenreMur, type Ouverture, type PlanMurs, noeudsMur, placerOuvertures, segmentsMur } from '../src/modele/plan';
 import { accorder } from '../src/modele/pont';
 import type { ObjetScene, Vec } from '../src/rendu/contrat';
@@ -167,5 +168,16 @@ describe('murs tracés un à un', () => {
       dessiner(couche(creerMaison(bati([[L, 'pierre']], 'bois', [{ ...(libre && { libre: true }) }]), { opaciteToit: 0, etats: { o0: { ouverture, barree: true } } }), 'mur'));
     expect(faire(true, 0)).toEqual(faire(true, 1));
     expect(faire(false, 0)).not.toEqual(faire(false, 1));
+  });
+  it.each(Object.keys(PORTILLONS))('portillon %s : dans un muret, son ombre suit le battant', (style) => {
+    for (const materiau of Object.keys(MURS)) {
+      const p = bati([[[[0, 0], [5, 0], [5, 3]], materiau, 'muret']], 'bois', [{ style, largeur: PORTILLONS[style]!.largeur }]);
+      const ombre = (ouverture: number, barree = false): string[] => {
+        const o = couche(creerMaison(p, { etats: { o0: { ouverture, barree } } }), 'mur');
+        return dessiner({ couche: 'mur', dessiner: () => undefined, dessinerOmbre: o.dessinerOmbre!.bind(o) });
+      };
+      expect(ombre(0)).not.toEqual(ombre(1));
+      for (const etat of [{ ouverture: 0 }, { ouverture: 0, barree: true }, { ouverture: 0.3 }, { ouverture: 1 }]) expect(dessiner(couche(creerMaison(p, { etats: { o0: etat } }), 'mur')).length).toBeGreaterThan(40);
+    }
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MEUBLES } from '../../src/donnees/meubles';
 import { MURS, SOLS, TOITS } from '../../src/donnees/materiaux';
-import { OUVERTURES } from '../../src/donnees/ouvertures';
+import { FENETRES, PORTES, PORTILLONS } from '../../src/donnees/ouvertures';
 import { METIERS } from '../../src/donnees/metiers';
 import { PLANS } from '../../src/donnees/plans';
 import { RECETTES_MURS, RECETTES_OUVERTURES, RECETTES_SOLS, RECETTES_TOITS, TRANSFORMATIONS, COPRODUCTIONS, type Recette } from '../../src/donnees/recettes';
@@ -107,7 +107,9 @@ describe('équilibre des maisons', () => {
   });
 
   it('portes et fenêtres aussi, chacune dans sa famille', () => {
-    for (const type of ['porte', 'fenetre']) croit(Object.fromEntries(Object.entries(OUVERTURES).filter(([, o]) => o.type === type)), RECETTES_OUVERTURES);
+    for (const f of [PORTES, PORTILLONS, FENETRES]) croit(f, RECETTES_OUVERTURES);
+    // À niveau égal, un portillon coûte moins cher qu'une porte de maison.
+    for (const p of Object.values(PORTILLONS)) for (const q of Object.values(PORTES)) if (p.niveau === q.niveau) expect(coutRecette(RECETTES_OUVERTURES[p.id]!).total, p.id).toBeLessThan(coutRecette(RECETTES_OUVERTURES[q.id]!).total);
   });
 
   it('aucun gain à construire pour démolir, ni à fabriquer pour revendre au coût', () => {

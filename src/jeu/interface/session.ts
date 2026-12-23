@@ -1,4 +1,4 @@
-import { type ResultatDetaille, basculerBattant, battantDe, boiteTerrain, changerTexte, contourCible, contourMaison, batiDe, contourMur, contourNature, debroussailler, lieuxDecouverts, maisonDe, memeCible, memeTouche, mursSous, natureSous, quoiSous } from '../../modele';
+import { type ResultatDetaille, basculerBattant, battantDe, boiteTerrain, changerTexte, contourCible, contourMaison, batiDe, contourMur, contourNature, debroussailler, lieuxDecouverts, maisonDe, memeCible, memeTouche, mursSous, natureSous, poigneesMurs, quoiSous } from '../../modele';
 import type { Vec } from '../../rendu/contrat';
 import { type Boite, boite } from '../../rendu/formes';
 import type { Affichage, Cible, CibleNature, EtatJeu, Marque, ZonePeinte } from '../contrat';
@@ -93,6 +93,8 @@ export class Session implements EcouteurGestes {
   materiaux: { sol?: string; mur?: string; toit?: string } = {};
   /** Derniers modèles de porte et de fenêtre choisis : les prochaines les reprennent. */
   readonly styles: { porte: string; fenetre: string } = { porte: 'porte_planches', fenetre: 'volet_bois' };
+  /** Dernier portillon choisi : lui ne va que dans un muret. */
+  portillon = 'portillon_lattes';
   readonly selection = new Selection();
   readonly camera: CameraJeu;
   readonly pinceau = new Pinceau();
@@ -507,6 +509,8 @@ export class Session implements EcouteurGestes {
       if (this.muette) this.vibrer(12);
       return;
     }
+    // Un doigt qui hésite sur une poignée la tire quand même : il ne prend pas toute la maison.
+    if (attraper(this, ecran)) return;
     const choisie = this.choseEn(this.camera.versMonde(ecran));
     if (!choisie) return;
     const onglet = ongletDe(this.partie.etat, choisie);
@@ -850,7 +854,8 @@ export class Session implements EcouteurGestes {
       const c = enChoisie(cible);
       const partie = enGeste ? null : this.selection.partie;
       const trait = partie && contourMur(etat, partie)?.points;
-      for (const points of this.contours(etat, c)) res.push({ style: 'selection', points: this.rebondi(points), ferme: true });
+      // Un mur d'enclos choisi se montre lui-même, sans le cadre de tout l'enclos.
+      if (!this.selection.partie || !('maisonId' in c) || maisonDe(etat, c.maisonId)) for (const points of this.contours(etat, c)) res.push({ style: 'selection', points: this.rebondi(points), ferme: true });
       if (!enGeste && !this.main) {
         if (trait && trait.length > 1) res.push({ style: 'selection', points: trait });
         for (const q of prises(this, etat, c)) {
@@ -888,6 +893,8 @@ export class Session implements EcouteurGestes {
   }
   private contours(etat: EtatJeu, c: Choisie): Vec[][] {
     const m = c.genre === 'maison' ? maisonDe(etat, c.maisonId) : null;
+    // Des murs libres : chacun est souligné, plutôt qu'un cadre qui passerait dans le vide.
+    if (c.genre === 'maison' && !m) return poigneesMurs(etat, c.maisonId).flatMap((p) => (p.cible.genre === 'pan' ? [contourMur(etat, p.cible)!.points] : []));
     return m ? contourMaison(m) : [contourCible(etat, c)?.points ?? []].filter((k) => k.length > 1);
   }
   /** Petit rebond du contour à la pose : il part un peu plus grand et se serre. */

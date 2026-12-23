@@ -1,6 +1,6 @@
 # Bâtir mur par mur : note de conception (M1)
 
-But : remplacer le rectangle glissé par des murs tracés un à un (PROMPT.md, « Bâtir mur par mur »), sans réécrire le dessin, le moteur ni la simulation. M2, M3 et M6 à M9 sont codés (`src/modele/graphe.ts`, `faces.ts`, `segments-graphe.ts`, `pont.ts`, `murs.ts`, `anciennes.ts`) ; l'interface ne s'en sert pas encore.
+But : remplacer le rectangle glissé par des murs tracés un à un (PROMPT.md, « Bâtir mur par mur »), sans réécrire le dessin, le moteur ni la simulation. M2, M3, M6 à M9 et la partie modèle de M14 sont codés (`src/modele/graphe.ts`, `faces.ts`, `segments-graphe.ts`, `pont.ts`, `murs.ts`, `anciennes.ts`) ; l'interface ne s'en sert pas encore.
 
 **L'idée en trois phrases.** Les murs deviennent la source de vérité : des coins, et des murs qui les relient. Le modèle en déduit les salles, puis fabrique lui-même les `pieces` convexes et les `ouvertures` d'aujourd'hui, que tous les voisins continuent de lire. Une salle convexe donne exactement une pièce, avec le même identifiant et le même contour qu'avant : les maisons existantes doivent donc se dessiner à l'identique.
 
@@ -166,11 +166,7 @@ Déjà dans `src/modele/plan.ts` : `Coin`, `Mur` (avec `genre?: 'muret' | 'potea
 
 Ajoutés en M6 : `SalleOuverte` (`id`, `sol`, `contour`) et `PlanMaison.souvenirs`, pour les salles rouvertes ; `EtatJeu.enceintes` et `CibleMur` dans `src/jeu/contrat.ts`. Le toit d'une maison rouverte reste simplement dans son champ `toit`.
 
-Reste à ajouter :
-```ts
-/** M14, dans src/jeu/contrat.ts : `EtatJeu.dallages?`. */
-export interface Dallage { id: string; sol: string; graine: number; /** Cases d'un demi-mètre. */ cases: Masque }
-```
+Ajouté en M14 : `Dallage`, `COTE_DALLE` et `EtatJeu.dallages` dans `src/jeu/contrat.ts`.
 
 `position` garde son sens d'aujourd'hui (le long du côté de la pièce) pour les lecteurs actuels ; `surMur` (0..1 de `a` vers `b`) est la valeur vraie. `CibleMur` reste à part de `Cible` jusqu'à M11 : élargir `Cible` plus tôt empêcherait l'interface de compiler. À M12, elle y remplace `sommet` et `mur`.
 
@@ -190,7 +186,7 @@ export interface Dallage { id: string; sol: string; graine: number; /** Cases d'
 - **Portes et volets** gardent leur identifiant, donc leur état, à travers toutes les retouches, même en changeant de maison. Une ouverture qui n'a plus de place est retirée, et le résultat le dit.
 - **Passage sans porte** : `libre: true`. Toujours franchissable (`peutPasser`), compté par `ouvertSurDehors` dans `passages`. Lui donner un modèle de porte lui rend un battant.
 - **Pièce sans entrée** : `poserMur`, `supprimerMur` et les gestes rendent `sansEntree`, une fois, quand une pièce naît sans porte ou perd la sienne. Chaque élément porte une `proposition` à donner telle quelle à `poserOuverture` : sur la cloison d'abord, sinon sur le plus long mur. `piecesSansEntree(etat, maisonId)` les liste à tout moment.
-- **Portillon** : il n'y a pas encore de modèle dessiné pour un muret ; on y met une porte ordinaire ou un passage.
+- **Portillon** : trois modèles (`PORTILLONS`), dans un muret seulement. Portes ordinaires et passages y sont admis aussi. Si le muret devient un mur plein, le portillon devient la porte ordinaire de son niveau.
 - **Prix** (M13) : fixe par modèle, quelle que soit la largeur. Un passage n'a pas encore de prix à lui : il est compté comme une porte.
 
 ## 7. Risques
@@ -219,7 +215,7 @@ Leur place est réservée dans les types. Aucune n'oblige à refaire M2 ni M3.
 | **b. Passage sans porte** | Une ouverture de type `porte` avec `libre: true` : tous les lecteurs la prennent déjà pour une porte | Fait (M8) : `poserOuverture(…, { libre: true })`, ou `changerOuverture(…, { libre })` ; sans battant dans `ouvrirBattant`, `barrerPorte` et `basculerBattant` | M4 : arche ou simple baie, sans battant ; lumière entière | M13 : toujours franchissable, compte comme ouverte pour le froid |
 | **c. Ouvertures glissantes** | Rien de neuf : `surMur` et `largeur` | Fait (M8) : `glisserOuverture`, `reglerLargeur` ; `bornesLargeur` va des deux tiers à une fois et demie la largeur conseillée du modèle | Rien | Le prix reste fixe par modèle, **quelle que soit la largeur** |
 | **d. Même geste pour les tracés** | `TracePose` ne change pas | Fait (M9) : `nouvelleChaine`, `viserChaine`, `avancerChaine`, `reculerChaine` (`src/modele/chaine.ts`), communs aux murs, murets, clôtures, haies et routes ; un pas d'annulation par trait | Rien | M11 : un seul outil « en chaîne ». Notice : `src/modele/GUIDE.md`, « L'outil Mur, de bout en bout » |
-| **e. Sol peint dehors** | Un masque de cases d'un demi-mètre par matériau, comme le terrain possédé | M14 : `peindreSol`, `gommerSol` ; sur son terrain, ni sur l'eau ni sous une maison ; peindre remplace | M14 : contour adouci, bords mangés par l'herbe, neige posée dessus | M14 : couche sous les objets ; les gens y marchent comme sur une route |
+| **e. Sol peint dehors** | Fait (M14) : `EtatJeu.dallages`, un masque de cases d'un demi-mètre par matériau | `peindreSol`, `gommerSol`, `remplirSol`, `devisSol` (`src/modele/dallage.ts`) ; sur son terrain, autour des arbres et des rochers ; peindre remplace. Une maison posée dessus cache le sol sans l'effacer | À faire : contour adouci, bords mangés par l'herbe, neige posée dessus | À faire : couche sous tout le reste, sols des pièces compris ; les gens y marchent comme sur une route |
 | **f. Poteaux et toits sans murs** | `Mur.genre = 'poteaux'`. Une forme fermée par des poteaux, ou par des poteaux et des murs, est déjà une salle, sans sol (`SANS_SOL`) | M15 : même outil Mur ; appentis et porche partent d'un mur existant | M5 : même toit qu'une salle. M15 : une rangée de poteaux au lieu du mur, pas de sol, ombre du toit seul | M15 : on voit dessous quand le toit s'efface ; les gens passent entre les poteaux ; protège de la pluie, pas du froid |
 
 **Pourquoi un masque pour le sol dehors** : on peint, on gomme et on fusionne sans jamais fabriquer de polygone impossible, et le pinceau du terrain existe déjà. Le bord en escalier, contre une maison de biais, est caché par les murs ; ailleurs le dessin l'adoucit.

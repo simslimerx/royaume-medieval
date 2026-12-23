@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { MURS, SOLS, TOITS } from '../src/donnees/materiaux';
-import { FENETRES, OUVERTURES, PORTES } from '../src/donnees/ouvertures';
+import { FENETRES, OUVERTURES, PORTES, PORTILLONS } from '../src/donnees/ouvertures';
 import { type Ouverture, type PlanMaison, noeudsMur, placerOuvertures, segmentsMur } from '../src/modele/plan';
 import { envPourHeure } from '../src/rendu/env';
 import type { Lumiere, ObjetScene, Vec } from '../src/rendu/contrat';
@@ -81,6 +81,7 @@ describe('données des matériaux et des ouvertures', () => {
     ['murs', MURS, 'bois torchis colombages pierre brique pierre_taille marbre'],
     ['toits', TOITS, 'chaume bardeaux lauzes tuiles tuiles_brunes ardoise tuiles_vernissees plomb cuivre toit_dore'],
     ['portes', PORTES, 'porte_planches porte_cloutee porte_chene porte_double porte_ferree'],
+    ['portillons', PORTILLONS, 'portillon_lattes portillon_barreaux grille_forgee'],
     ['fenêtres', FENETRES, 'volet_bois toile_ciree fenetre_croisillons fenetre_losanges fenetre_saillie vitrail'],
   ] as const) {
     it(`${nom} : ids uniques, rangés par niveau de 1 à 9`, () => {
@@ -218,7 +219,7 @@ describe('portes et volets qui bougent', () => {
     return vus;
   };
   const sortie = (o: ObjetScene): number => o.lumieres!(NUIT).filter((l) => !l.remplit).reduce((s, l) => s + l.intensite, 0);
-  const styles = [undefined, ...Object.keys(PORTES)];
+  const styles = [undefined, ...Object.keys(PORTES), ...Object.keys(PORTILLONS)];
 
   it.each(styles)('porte %s : 0,5 est le dessin par défaut, et toute valeur se dessine', (style) => {
     const defaut = journal(faire(plan(style)));

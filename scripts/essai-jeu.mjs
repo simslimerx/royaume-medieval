@@ -363,11 +363,9 @@ async function partie(vue) {
   verifier((await t.etat()).exterieurs.map((x) => x.type).join() === 'pommier,puits,lampadaire', 'pommier, puits, lampadaire');
   await t.bouton('Clôtures et tracés', '.tiroir');
   await t.bouton('Clôture de piquets', '.tiroir').catch(async () => t.bouton((await t.lire(() => document.querySelector('.tiroir .carte b').textContent)), '.tiroir'));
-  for (const [x, y] of [[5, 13.8], [12, 13.8]]) await t.toucher(await m(x, y));
-  // Près du bas de l'écran, la visée redescend vers le doigt : on vise avec la place qu'il reste.
-  const fin = await m(14.6, 13.8);
-  const place = await t.lire(() => window.innerHeight);
-  await t.glisser([{ x: fin.x - 60, y: fin.y - 70 }, { x: fin.x, y: fin.y + Math.min(56, (place - fin.y) / 2) }], () => photo('cloture-visee', false));
+  for (const [x, y] of [[5, 13.8], [12, 13.4]]) await t.toucher(await m(x, y));
+  await t.toucher(await m(14.6, 13.8));
+  await photo('cloture-tracee', false);
   verifier((await t.etat()).traces.length === 1 && (await t.etat()).traces[0].trace.length === 3, 'une clôture de trois coins');
   await t.bouton('Terminer', '.outils');
   await t.bouton('Terminer', '.outils');
@@ -1074,11 +1072,37 @@ async function dispositions() {
       if (fautes.length) erreurs.push(`${ou}, barre ${nom} : hors de la fenêtre, ${[...new Set(fautes)].join(', ')}`);
     }
   };
+  /** Un pays assez grand à l'écran va jusqu'aux barres, même poussé dans un coin : pas de bande vide. */
+  const sansBande = async (ou) => {
+    await page.evaluate(() => window.jeu.session.changerOutil('regarder'));
+    await attendreMs(page, 500);
+    const vides = await page.evaluate(() => {
+      const { session: s } = window.jeu;
+      const { camera: c } = s;
+      const { largeur, hauteur } = s.partie.etat.terrain;
+      const res = [];
+      const barre = document.querySelector('.outils').getBoundingClientRect();
+      const paysage = innerWidth > innerHeight;
+      const [droite, bas] = paysage ? [barre.left, innerHeight] : [innerWidth, barre.top];
+      for (const [dx, dy] of [[0, 0], [-1e5, 0], [0, -1e5], [1e5, 0], [0, 1e5]]) {
+        c.deplacer(dx, dy);
+        const [a, b] = [c.versEcran({ x: 0, y: 0 }), c.versEcran({ x: largeur, y: hauteur })];
+        if (b.x - a.x >= droite && (a.x > 1 || b.x < droite - 1)) res.push(`de côté, ${Math.round(a.x)} à ${Math.round(b.x)} pour ${Math.round(droite)}`);
+        if (b.y - a.y >= bas && b.y < bas - 1) res.push(`en bas, ${Math.round(b.y)} pour ${Math.round(bas)}`);
+      }
+      const r = document.querySelector('.scene').getBoundingClientRect();
+      if (Math.abs(r.width - innerWidth) > 1 || Math.abs(r.height - innerHeight) > 1) res.push('le canevas ne remplit pas la fenêtre');
+      c.recadrerTerrain(false);
+      return res;
+    });
+    if (vides.length) erreurs.push(`${ou} : bande vide au bord du pays, ${vides.join(' ; ')}`);
+  };
   let n = 0;
-  const tailles = [[1880, 1010], [1920, 1080], [2560, 1440]].flatMap(([l, h]) => [0.9, 1, 1.1, 1.25, 1.5].map((z) => [Math.round(l / z), Math.round(h / z), `${l} × ${h} à ${Math.round(z * 100)} %`]));
-  for (const [l, h, nom] of [...tailles, [900, 1000, 'fenêtre étroite'], [420, 900, 'fenêtre très étroite'], [900, 480, 'fenêtre basse']]) {
+  const tailles = [[1366, 768], [1880, 1010], [1920, 1080], [2560, 1440]].flatMap(([l, h]) => [0.9, 1, 1.1, 1.25, 1.5].map((z) => [Math.round(l / z), Math.round(h / z), `${l} × ${h} à ${Math.round(z * 100)} %`]));
+  for (const [l, h, nom] of [...tailles, [900, 1000, 'fenêtre étroite'], [420, 900, 'fenêtre très étroite'], [900, 480, 'fenêtre basse'], [844, 390, 'téléphone couché']]) {
     await page.setViewportSize({ width: l, height: h });
     await controler(nom);
+    await sansBande(nom);
     n++;
   }
   // Un panneau latéral du navigateur s'ouvre et se ferme : la page rétrécit et s'élargit sans se recharger.
@@ -1158,7 +1182,8 @@ const terrainChezSoi = (lire) => lire(() => {
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
   partie.etat.carte.possede.lignes.forEach((l, y) => { if (l.length) [x0, y0, x1, y1] = [Math.min(x0, l[0]), Math.min(y0, y), Math.max(x1, l.at(-1)), y + 1]; });
   const [z, a, b] = [c.zone, c.versEcran({ x: x0, y: y0 }), c.versEcran({ x: x1, y: y1 })];
-  return a.x > z.x0 && a.y > z.y0 && b.x < z.x1 && b.y < z.y1 && Math.max((b.x - a.x) / (z.x1 - z.x0), (b.y - a.y) / (z.y1 - z.y0)) > 0.7;
+  // Un grand domaine peut passer un peu derrière les boutons du haut, qui flottent sur la carte.
+  return a.x > z.x0 - 1 && a.y > 10 && b.x < z.x1 + 1 && b.y < z.y1 + 1 && Math.max((b.x - a.x) / (z.x1 - z.x0), (b.y - a.y) / (z.y1 - z.y0)) > 0.7;
 });
 
 /** Un objet de chaque nouvelle famille : posé, annulé, refait, retrouvé après rechargement. */
@@ -1356,7 +1381,7 @@ async function murs(vue) {
   };
   await toucher(16.2, 12.4);
   await glisser([16.2, 12.4], [16.5, 13.02], 'coin-tire');
-  verifier(await lire(() => window.jeu.session.selection.partie?.genre === 'coin'), 'le coin tiré reste choisi');
+  verifier(await lire(() => window.jeu.session.selection.partie?.genre === 'coin'), `le coin tiré reste choisi (${await lire(() => JSON.stringify([window.jeu.session.selection.cible, window.jeu.session.selection.partie, window.jeu.session.outil, window.jeu.session.camera.vue, window.jeu.session.message]))})`);
   await toucher(8.5, 10.5);
   verifier((await page.locator('.outils .titre').innerText()) === 'Mur, 7 m', 'le mur choisi dit sa longueur');
   await photo('mur-choisi');
@@ -1378,6 +1403,7 @@ async function murs(vue) {
   verifier((await fenetre()).largeur > la.largeur + 0.1, 'la fenêtre est plus large');
 
   // Rouvrir, puis refermer.
+  await lire(() => { const { session: s } = window.jeu; s.changerOutil('meubler'); s.prendre({ genre: 'meuble', type: 'lit_bois', modele: 0 }); s.toucher(s.camera.versEcran({ x: 6.5, y: 7 }), { double: false }); s.prendre(null); s.changerOutil('batir'); s.actionsOutil = true; });
   await toucher(8.5, 10.5);
   await t.bouton('Supprimer', '.outils');
   e = await etat();
@@ -1394,6 +1420,12 @@ async function murs(vue) {
 
   // L'enclos d'un bloc, puis une porte ôtée.
   await toucher(7.5, 16.5);
+  await t.bouton('Portillon', '.outils');
+  verifier((await etat()).enceintes.some((x) => x.ouvertures.some((o) => o.style === 'portillon_lattes')), 'un portillon dans le muret');
+  await t.bouton('Modèle', '.outils');
+  await photo('portillons');
+  await t.bouton('Grille de fer forgé', '.tiroir');
+  await toucher(6, 16.5);
   await t.bouton('Plus', '.outils');
   await photo('plus-du-mur');
   await t.bouton('Tous ces murs', '.tiroir');

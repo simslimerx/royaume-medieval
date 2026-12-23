@@ -11,7 +11,7 @@ import { MEUBLES } from '../src/donnees/meubles';
 import { MOBILIER } from '../src/donnees/mobilier';
 import { ANIMAUX, LIEUX, ROCHERS } from '../src/donnees/nature';
 import { NIVEAUX } from '../src/donnees/niveaux';
-import { FENETRES, OUVERTURES, PORTES } from '../src/donnees/ouvertures';
+import { FENETRES, OUVERTURES, PORTES, PORTILLONS } from '../src/donnees/ouvertures';
 
 const SOURCES = { murs: MURS, sols: SOLS, toits: TOITS, ouvertures: OUVERTURES, meubles: MEUBLES, exterieur: EXTERIEUR, mobilier: MOBILIER };
 const catalogue = listerCatalogue();
@@ -23,7 +23,7 @@ describe('catalogue', () => {
       ...Object.keys(MURS).map((id) => `mur-${id}`),
       ...Object.keys(SOLS).map((id) => `sol-${id}`),
       ...Object.keys(TOITS).map((id) => `toit-${id}`),
-      ...[...Object.keys(PORTES), ...Object.keys(FENETRES)].map((id) => `ouverture-${id}`),
+      ...[...Object.keys(PORTES), ...Object.keys(PORTILLONS), ...Object.keys(FENETRES)].map((id) => `ouverture-${id}`),
       ...Object.keys(MEUBLES).map((id) => `meuble-${id}`),
       ...Object.keys(EXTERIEUR).map((id) => `exterieur-${id}`),
       ...Object.keys(MOBILIER).map((id) => `mobilier-${id}`),

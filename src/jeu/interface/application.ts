@@ -336,6 +336,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       // La bulle du texte a besoin de place au-dessus de la pancarte.
       if (b) s.camera.approcher({ ...b, y0: b.y0 - 0.9 }, ECHELLE_LECTURE);
     }
+    s.camera.recaler();
     if (cadrerApres) {
       cadrerApres = false;
       s.camera.recadrerTerrain();

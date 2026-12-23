@@ -15,7 +15,7 @@ import { murDeNuit } from './murs-riches';
 import { dessinerSol } from './sols';
 import { toitBrillant, toitDeNuit } from './toits-riches';
 import { dessinerCheminee, dessinerFumee, dessinerToit, materiauToit, ombreToit } from './toit';
-import { type EtatOuverture, ombreVantaux, passage } from './vantaux';
+import { type EtatOuverture, emprisesBattants, ombreVantaux, passage } from './vantaux';
 
 export type { EtatOuverture } from './vantaux';
 
@@ -41,6 +41,8 @@ export interface OptionsMaison {
 
 /** Hauteur d'ombre des murs DANS les pièces : courte, pour garder l'intérieur lisible. */
 const OMBRE_INTERIEURE = 0.55;
+/** Hauteur de l'ombre d'un battant dans un muret (m). */
+const OMBRE_PORTILLON = 0.7;
 
 /** Une salle telle qu'on la peint : son contour entier, même en L, et les pièces convexes que lisent le moteur et la simulation. */
 interface SalleRendue {
@@ -192,7 +194,12 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
       ajouter(ctx, [{ x: b.x0 - 20, y: b.y0 - 20 }, { x: b.x1 + 20, y: b.y0 - 20 }, { x: b.x1 + 20, y: b.y1 + 20 }, { x: b.x0 - 20, y: b.y1 + 20 }]);
       for (const p of interieurs) ajouter(ctx, p);
       ctx.clip('evenodd');
-      for (const m of murs) if (m.segment.type !== 'cloison') for (const p of emprisesMur(m, true)) ombreVolume(ctx, p, hauteurDe(m), env);
+      for (const m of murs) if (m.segment.type !== 'cloison') for (const p of emprisesMur(m, m.segment.genre !== 'muret')) ombreVolume(ctx, p, hauteurDe(m), env);
+      // Rien ne passe au-dessus d'un muret : dans une embrasure, seul le battant fait de l'ombre.
+      ouvertures.forEach((o, i) => {
+        if (o.ouverture.type !== 'porte' || o.ouverture.libre || o.segment.genre !== 'muret' || !estLibre(o.segment)) return;
+        for (const p of emprisesBattants(murs[segments.indexOf(o.segment)]!, o, modelePorte(o), g + i * 17, etat(o))) ombreVolume(ctx, p, OMBRE_PORTILLON, env);
+      });
       if (segments.some((s) => s.genre === 'poteaux')) for (const p of piliers) ombreVolume(ctx, emprisePoteau(p), p.materiau.hauteur, env);
       for (const o of ouvertures) {
         const avancee = empriseSaillie(murs[segments.indexOf(o.segment)]!, o);

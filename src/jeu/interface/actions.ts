@@ -3,7 +3,7 @@ import { MEUBLES } from '../../donnees/meubles';
 import { MURS, SOLS, TOITS } from '../../donnees/materiaux';
 import { OUVERTURES } from '../../donnees/ouvertures';
 import {
-  type ResultatMur, barrerPorte, batiDe, batis, battantDe, changerGenreMur, changerOuverture, contourMur, couperMur, debarrerPorte, dupliquerExterieur, dupliquerMaison, dupliquerMeuble, dupliquerTrace, maisonDe, mursSous,
+  type ResultatMur, barrerPorte, batiDe, batis, battantDe, changerGenreMur, changerOuverture, contourMur, couperMur, debarrerPorte, dupliquerExterieur, estPortillon, dupliquerMaison, dupliquerMeuble, dupliquerTrace, maisonDe, mursSous,
   porteUnTexte, poserOuverture, supprimerExterieur, supprimerMaison, supprimerMeuble, supprimerMur, supprimerOuverture, supprimerTrace,
 } from '../../modele';
 import { projeter } from '../../modele/geometrie';
@@ -86,7 +86,7 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
     return {
       titre: '',
       actions: [
-        a('tracer', 'Mur', 'mur', () => s.prendreMur(), { commande: 'mur' }),
+        a('tracer', 'Mur', 'mur', () => s.prendreMur(), { commande: 'outil.mur' }),
         ...(batis(etat).length ? [arme('porte', 'Porte'), arme('fenetre', 'Fenêtre')] : []),
         ...(batis(etat).length ? [a('entiere', 'Maison entière', 'maison', () => {
           s.maisonEntiere = !s.maisonEntiere;
@@ -146,14 +146,15 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
     case 'ouverture': {
       const o = batiDe(etat, c.maisonId)?.ouvertures.find((x) => x.id === c.ouvertureId);
       if (!o) return { titre: '', actions: [] };
-      const nom = o.libre ? 'Passage' : o.type === 'porte' ? 'Porte' : 'Fenêtre';
+      const portillon = estPortillon(o.style);
+      const nom = o.libre ? 'Passage' : portillon ? 'Portillon' : o.type === 'porte' ? 'Porte' : 'Fenêtre';
       const { largeur } = o;
       return {
-        titre: `${nomComplet(nom, o.style && OUVERTURES[o.style]?.nom)}, ${enMetres(largeur)}`,
+        titre: `${portillon ? OUVERTURES[o.style!]!.nom : nomComplet(nom, o.style && OUVERTURES[o.style]?.nom)}, ${enMetres(largeur)}`,
         actions: [
           tiroir('ouverture', 'Modèle', 'modele'),
           ...(['porte', 'fenetre'] as const).map((type) => {
-            const [seul, autre] = type === 'porte' ? ['Porte', 'Autre porte'] : ['Fenêtre', 'Autre fenêtre'];
+            const [seul, autre] = type === 'porte' ? ['Porte', portillon ? 'Autre portillon' : 'Autre porte'] : ['Fenêtre', 'Autre fenêtre'];
             return a(type, type === o.type ? autre! : seul!, type, () => s.prendre({ genre: 'ouverture', type, style: (type === o.type && o.style) || s.styles[type] }), { second: type !== o.type });
           }),
           ...(o.type === 'porte' ? [a('libre', o.libre ? 'Remettre la porte' : 'Sans porte', o.libre ? 'porte' : 'passage', () => s.appliquer(changerOuverture(etat, c.maisonId, o.id, { libre: !o.libre })))] : []),
@@ -228,7 +229,7 @@ function menuMur(s: Session, a: Faire, c: Extract<CibleMur, { genre: 'pan' }>, m
   const milieu = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
   const muret = mur.genre === 'muret';
   const poser = (type: 'porte' | 'fenetre', libre = false) => (): unknown =>
-    s.appliquer(poserOuverture(etat, { type, maisonId: m.id, murId: c.murId, ou: milieu, ...(libre ? { libre } : { style: s.styles[type] }) }));
+    s.appliquer(poserOuverture(etat, { type, maisonId: m.id, murId: c.murId, ou: milieu, ...(libre ? { libre } : { style: muret && type === 'porte' ? s.portillon : s.styles[type] }) }));
   const couper = (): void => {
     // Un mur où s'appuie une cloison est fait de plusieurs morceaux : on coupe celui du milieu.
     const morceau = mursSous(etat, milieu, { tolerance: 0.05, maisonId: m.id }).find((x) => x.genre === 'pan') ?? c;
@@ -249,8 +250,8 @@ function menuMur(s: Session, a: Faire, c: Extract<CibleMur, { genre: 'pan' }>, m
   return {
     titre: `${muret ? 'Muret' : 'Mur'}, ${enMetres(trait.longueur ?? 0)}`,
     actions: [
-      a('couper', 'Couper en deux', 'couper', couper),
-      a('porte', 'Porte', 'porte', poser('porte')),
+      a('couper', 'Couper', 'couper', couper),
+      a('porte', muret ? 'Portillon' : 'Porte', 'porte', poser('porte')),
       ...(muret ? [] : [a('fenetre', 'Fenêtre', 'fenetre', poser('fenetre'))]),
       materiau,
       a('supprimer', 'Supprimer', 'supprimer', () => s.appliquer(supprimerMur(etat, m.id, c.murId)), { danger: true }),
@@ -276,7 +277,7 @@ function menuCoin(s: Session, a: Faire, c: Extract<CibleMur, { genre: 'coin' }>)
         s.ouvrir(null);
         s.trace.partirDe(point);
       }),
-      a('entiere', 'Maison entière', 'maison', () => {
+      a('entiere', maisonDe(s.partie.etat, c.maisonId) ? 'Maison entière' : 'Tous ces murs', 'maison', () => {
         s.passerEnMaison();
         s.selection.choisir({ genre: 'maison', maisonId: c.maisonId });
       }),
@@ -328,8 +329,8 @@ export function consigne(m: Main, coins = 0): string {
       return `${f?.nom ?? 'Objet'} en main : touche le terrain pour ${plante ? 'planter' : 'poser'}.`;
     }
     case 'mur': return 'Touche le premier coin.';
-    case 'trace': return `${ficheExterieur(m.type)?.nom ?? 'Tracé'} : touche le premier coin.`;
-    case 'ouverture': return `${m.libre ? 'Passage' : m.type === 'porte' ? 'Porte' : 'Fenêtre'} en main : touche un mur.`;
+    case 'trace': return `${ficheExterieur(m.type)?.nom ?? 'Tracé'} : touche chaque coin, ou glisse.`;
+    case 'ouverture': return `${m.libre ? 'Passage' : estPortillon(m.style) ? 'Portillon' : m.type === 'porte' ? 'Porte' : 'Fenêtre'} en main : touche un ${estPortillon(m.style) ? 'muret' : 'mur'}.`;
     case 'materiau': return m.source === 'toit' ? `${TOITS[m.id]?.nom ?? 'Toit'} : touche une maison.` : `${(m.source === 'sol' ? SOLS : MURS)[m.id]?.nom ?? 'Matériau'} : touche une pièce.`;
     case 'plan': return `${m.plan.nom} : touche le terrain pour la poser.`;
   }

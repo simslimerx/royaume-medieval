@@ -119,7 +119,7 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
       if (!action('couper')()) s.avis('Choisis d’abord un mur à couper.');
     },
     entiere: action('entiere'),
-    mur: () => {
+    'outil.mur': () => {
       s.arreterGeste();
       s.prendreMur();
     },

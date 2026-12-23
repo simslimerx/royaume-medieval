@@ -297,3 +297,70 @@ describe('au hasard', () => {
     expect(faits.size).toBeGreaterThan(9);
   });
 });
+
+describe('portillons', () => {
+  const HORS = 'Un portillon se pose dans un muret.';
+  const STYLES = [['portillon_lattes', 'porte_planches'], ['portillon_barreaux', 'porte_chene'], ['grille_forgee', 'porte_double']] as const;
+  /** Une maison, et un muret à côté, de (4, 14) à (12, 14). */
+  const decor = () => tracer(tracer(vide(), carre(4, 4, 12, 8)), [[4, 14], [12, 14]], { genre: 'muret' });
+  const pose = (style: string = STYLES[0][0]) => {
+    const r = ok(M.poserOuverture(decor(), { type: 'porte', ...murEn(decor(), 8, 14), ou: 0.5, style }));
+    return { e: geler(r.etat), id: idDe(r), maisonId: r.etat.enceintes![0]!.id };
+  };
+  const styleDe = (e: EtatJeu, id: string) => M.batis(e).flatMap((m) => m.ouvertures).find((o) => o.id === id)!.style;
+
+  it.each(STYLES)('%s : dans un muret, pas dans un mur plein', (style) => {
+    const { e } = pose(style);
+    relire(e);
+    expect(refus(M.poserOuverture(e, { type: 'porte', ...murEn(e, 8, 4), ou: 0.5, style })).raison).toBe(HORS);
+    expect(refus(M.poserOuvertureAuPoint(e, 'porte', p(8, 4), 0.3, undefined, style)).raison).toBe(HORS);
+    ok(M.poserOuvertureAuPoint(e, 'porte', p(5.5, 14), 0.3, undefined, style));
+    // Une maison encore en pièces n'a que des murs pleins.
+    const vieille = ok(M.creerPiece(M.etatInitial(), p(2, 2), p(8, 6))).etat;
+    expect(refus(M.poserOuvertureAuPoint(vieille, 'porte', p(5, 2), 0.3, undefined, style)).raison).toBe(HORS);
+  });
+
+  it('changer de modèle : refusé dans un mur plein, permis dans un muret, dans les deux sens', () => {
+    const { e, id, maisonId } = pose();
+    const cible = { genre: 'ouverture', maisonId, ouvertureId: id } as const;
+    const porte = ok(M.changerStyleOuverture(e, cible, 'porte_cloutee')).etat;
+    expect(styleDe(ok(M.changerStyleOuverture(porte, cible, 'grille_forgee')).etat, id)).toBe('grille_forgee');
+    const passage = ok(M.changerOuverture(e, maisonId, id, { libre: true })).etat;
+    expect(styleDe(passage, id)).toBeUndefined();
+    const r = ok(M.poserOuverture(e, { type: 'porte', ...murEn(e, 8, 4), ou: 0.5 }));
+    expect(refus(M.changerStyleOuverture(r.etat, r.cible as typeof cible, 'portillon_lattes')).raison).toBe(HORS);
+  });
+
+  it('ne quitte pas son muret pour un mur plein, et le dit ; une porte ordinaire, si', () => {
+    const { e, id, maisonId } = pose();
+    expect(ok(M.deplacerOuverture(e, maisonId, id, p(8, 8)))).toMatchObject({ etat: e, bloque: true, avis: HORS });
+    const autre = tracer(e, [[14, 4], [14, 12]], { genre: 'muret' });
+    expect(placeDe(ok(M.deplacerOuverture(autre, maisonId, id, p(14, 8))).etat, id).c.x).toBeCloseTo(14);
+    const porte = ok(M.changerStyleOuverture(e, { genre: 'ouverture', maisonId, ouvertureId: id }, 'porte_cloutee')).etat;
+    expect(placeDe(ok(M.deplacerOuverture(porte, maisonId, id, p(8, 8))).etat, id).c.y).toBeCloseTo(8);
+    expect(placeDe(ok(M.glisserOuverture(e, maisonId, id, p(5, 8))).etat, id).c).toMatchObject({ y: 14 });
+  });
+
+  it.each(STYLES)('%s devient %s quand le muret devient un mur plein, et garde son état', (style, porte) => {
+    const { e, id, maisonId } = pose(style);
+    const ouverte = ok(M.ouvrirBattant(e, id)).etat;
+    const r = bien(M.changerGenreMur(ouverte, maisonId, murEn(e, 5, 14).murId, null));
+    expect([styleDe(r.etat, id), r.avis, r.etat.portes?.[id]]).toEqual([porte, 'Un portillon est devenu une porte.', { ouverte: true }]);
+    relire(r.etat);
+    // Dans l'autre sens, une porte ordinaire reste ce qu'elle est.
+    const s = bien(M.changerGenreMur(r.etat, maisonId, murEn(r.etat, 5, 14).murId, 'muret'));
+    expect([styleDe(s.etat, id), s.avis]).toEqual([porte, undefined]);
+  });
+
+  it('une sauvegarde qui en met un dans un mur plein est réparée', () => {
+    const reparation = 'Un portillon hors d’un muret est devenu une porte.';
+    const r = ok(M.poserOuverture(decor(), { type: 'porte', ...murEn(decor(), 8, 4), ou: 0.5, style: 'porte_cloutee' })).etat;
+    const vieille = ok(M.poserOuvertureAuPoint(ok(M.creerPiece(M.etatInitial(), p(2, 2), p(8, 6))).etat, 'porte', p(5, 2), 0.3, undefined, 'porte_cloutee')).etat;
+    for (const e of [r, vieille]) {
+      const lu = M.deserialiser(M.serialiser(e).replace('porte_cloutee', 'portillon_barreaux'));
+      if (!lu.ok) throw new Error(lu.raison);
+      expect(lu.reparations).toEqual([reparation]);
+      expect(lu.etat.maisons[0]!.ouvertures[0]!.style).toBe('porte_chene');
+    }
+  });
+});

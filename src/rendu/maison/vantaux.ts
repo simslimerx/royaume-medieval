@@ -8,6 +8,7 @@ import { PALETTE, assombrir, eclaircir, melanger } from '../palette';
 import { planches } from '../textures';
 import { biseau, ombreContact } from '../volume';
 import type { MurTrace } from './murs';
+import { targette } from './portillons';
 
 /** Mouvement des portes et des volets : où se trouve le vantail, et ce qu'il laisse passer. */
 type Ctx = CanvasRenderingContext2D;
@@ -83,7 +84,8 @@ export function battants(m: MurTrace, o: OuverturePlacee, s: ModelePorte | undef
 /** Barre posée dans deux crochets, en travers de la porte fermée, côté pièce ; un verrou de fer sur les portes à ferrures. */
 export function dessinerBarre(ctx: Ctx, m: MurTrace, o: OuverturePlacee, s: ModelePorte | undefined, graine: number, etat?: EtatOuverture): void {
   if (!etat?.barree || (etat.ouverture ?? 0.5) > 0.01) return;
-  const { montant, epaisseur } = battants(m, o, s, graine)[0]!;
+  const { montant, epaisseur, cote } = battants(m, o, s, graine)[0]!;
+  if (s?.muret) return targette(ctx, o, s, m.epaisseur * 0.22 + epaisseur / 2 + 0.03, cote, graine);
   const y = m.epaisseur * 0.22 + epaisseur / 2 + 0.045;
   const l = o.largeur + montant * 0.9;
   const riche = s?.decor === 'ferrures';
@@ -105,7 +107,11 @@ export function dessinerBarre(ctx: Ctx, m: MurTrace, o: OuverturePlacee, s: Mode
 /** Ce qu'une porte presque fermée ajoute à l'ombre des murs dans la pièce, dans le repère de la maison ; rien à mi-course et au-delà. */
 export function ombreVantaux(m: MurTrace, o: OuverturePlacee, s: ModelePorte | undefined, graine: number, etat?: EtatOuverture): { poly: Vec[]; part: number }[] {
   const part = 1 - passage(o, etat);
-  if (part <= 0) return [];
+  return part <= 0 ? [] : emprisesBattants(m, o, s, graine, etat).map((poly) => ({ poly, part }));
+}
+
+/** Emprise au sol de chaque battant, dans le repère de la maison. */
+export function emprisesBattants(m: MurTrace, o: OuverturePlacee, s: ModelePorte | undefined, graine: number, etat?: EtatOuverture): Vec[][] {
   return battants(m, o, s, graine).map((b) => {
     const p = pose(m, o, b, etat);
     const poly = rectangle(b.longueur / 2, 0, b.longueur, b.epaisseur).map((q) => {
@@ -113,6 +119,6 @@ export function ombreVantaux(m: MurTrace, o: OuverturePlacee, s: ModelePorte | u
       const r = tourner({ x: o.s + p.x + (b.cote > 0 ? -t.x : t.x), y: p.y + t.y }, m.angle);
       return { x: m.segment.a.x + r.x, y: m.segment.a.y + r.y };
     });
-    return { poly: b.cote > 0 ? poly.reverse() : poly, part };
+    return b.cote > 0 ? poly.reverse() : poly;
   });
 }

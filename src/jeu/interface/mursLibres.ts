@@ -19,6 +19,8 @@ export interface VueSimple {
   nuit: number;
   /** Ce qu'on voit, dans le monde ; absent : tout. */
   fenetre?: Boite;
+  /** Contours des meubles : on les voit à travers le voile d'un sol en attente. */
+  meubles?: () => readonly (readonly Vec[])[];
 }
 
 export function peindreMursLibres(g: CanvasRenderingContext2D, enceintes: EtatJeu['enceintes'], v: VueSimple): void {
@@ -30,14 +32,21 @@ export function peindreMursLibres(g: CanvasRenderingContext2D, enceintes: EtatJe
     // Le sol d'une maison rouverte attend, voilé de gris, avec ses meubles.
     for (const s of m.souvenirs ?? []) {
       g.beginPath();
+      for (const c of [s.contour.map((p) => versMonde(m, p)), ...(v.meubles?.() ?? [])]) {
+        c.map(v.versEcran).forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
+        g.closePath();
+      }
+      g.save();
+      g.clip('evenodd');
+      g.beginPath();
       s.contour.map((p) => v.versEcran(versMonde(m, p))).forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
       g.closePath();
-      for (const [alpha, teinte] of [[0.45, SOLS[s.sol]?.teinte ?? '#8d8478'], [0.3, '#77726c']] as const) {
+      for (const [alpha, teinte] of [[0.8, SOLS[s.sol]?.teinte ?? '#8d8478'], [0.3, '#77726c']] as const) {
         g.globalAlpha = alpha;
         g.fillStyle = teinte;
         g.fill();
       }
-      g.globalAlpha = 1;
+      g.restore();
     }
     peindre(g, m, v);
   }

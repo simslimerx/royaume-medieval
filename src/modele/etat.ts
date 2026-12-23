@@ -51,6 +51,7 @@ export function tousLesIds(etat: EtatJeu): string[] {
     ...etat.meubles.map((m) => m.id),
     ...etat.exterieurs.map((e) => e.id),
     ...etat.traces.map((t) => t.id),
+    ...(etat.dallages ?? []).map((d) => d.id),
   ];
 }
 

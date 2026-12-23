@@ -173,7 +173,7 @@ describe('annuler, refaire, terminer', () => {
   it('au clavier : B, Retour arrière et Échap', () => {
     const t = telephone();
     const c = creerCommandes(t.s, { catalogue() {}, aide() {}, diagnostic() {}, heure() {}, pointeur: () => null, fermerCouche: () => false, abandonnerGeste: () => false });
-    c['mur']!();
+    c['outil.mur']!();
     t.murs([[6, 7], [11, 7], [11, 11]]);
     c['supprimer']!();
     expect([t.s.trace.coins, etat(t).enceintes![0]!.murs!.length]).toEqual([2, 1]);

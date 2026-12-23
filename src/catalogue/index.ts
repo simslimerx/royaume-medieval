@@ -137,9 +137,10 @@ export function listerCatalogue(sources: SourcesCatalogue = SOURCES): Catalogue 
   const sols = Object.entries(sources.sols).map(([id, m]) => entree('sol', id, m.nom, [m.nom], { niveau: m.niveau }));
   const toits = Object.entries(sources.toits).map(([id, m]) => entree('toit', id, m.nom, [m.nom], { niveau: m.niveau }));
 
-  const ouvertures = (['porte', 'fenetre'] as const).map((type): GroupeCatalogue => ({
-    titre: type === 'porte' ? 'Portes' : 'Fenêtres',
-    entrees: Object.entries(sources.ouvertures).filter(([, m]) => m.type === type)
+  const familleOuverture = (m: Modele): string => (m.type === 'fenetre' ? 'Fenêtres' : m.muret ? 'Portillons de muret' : 'Portes');
+  const ouvertures = ['Portes', 'Portillons de muret', 'Fenêtres'].map((titre): GroupeCatalogue => ({
+    titre,
+    entrees: Object.entries(sources.ouvertures).filter(([, m]) => familleOuverture(m) === titre)
       .map(([id, m]) => entree('ouverture', id, m.nom, [m.nom], { niveau: m.niveau, taille: { forme: 'ouverture', largeur: m.largeur } })).sort(parNiveau),
   }));
 
@@ -295,6 +296,7 @@ const MOTS_CLES: Readonly<Record<string, string>> = {
 };
 /** Mots propres à quelques objets, en plus de ceux de leur famille. */
 const MOTS_PROPRES: Readonly<Record<string, string>> = {
+  portillon_lattes: 'muret barrière jardin', portillon_barreaux: 'muret barrière jardin', grille_forgee: 'portillon muret barrière jardin',
   chat: 'animal compagnon adopter', chien: 'animal compagnon adopter', cage_oiseau: 'animal', instrument: 'musique', harpe: 'musique instrument',
   ruche_paille: 'abeille miel cire', ruche_tronc: 'abeille miel cire', rucher_planches: 'ruche abeille miel cire', petite_serre: 'légume verre', grande_serre: 'légume verre',
   cerf: 'animal', biche: 'animal', lapin: 'animal', renard: 'animal', sanglier: 'animal', oiseau: 'animal', canard: 'animal', poisson: 'animal',

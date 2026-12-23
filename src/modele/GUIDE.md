@@ -361,7 +361,7 @@ if (r.ok) { h = pousser(h, r.etat); chaine = r.finie ? nouvelleChaine(chaine.out
 
 Une limite n'annule pas le geste : il s'arrête au plus loin, avec `bloque: true`, la phrase dans `avis` et l'endroit dans `zone`. Pour qu'un mur se plie, propose « Couper en deux » (`couperMur`) avant de tirer.
 
-**5. Menu d'un mur.** `changerMateriauMur(etat, maisonId, materiau, murId?)` (sans `murId` : toute la maison) · `changerGenreMur(etat, maisonId, murId, 'muret' | null)` · `couperMur` · `supprimerMur` · `poserOuverture(etat, { type, maisonId, murId, ou, style?, libre? })` (`libre` : passage sans porte). Pas de fenêtre dans un muret.
+**5. Menu d'un mur.** `changerMateriauMur(etat, maisonId, materiau, murId?)` (sans `murId` : toute la maison) · `changerGenreMur(etat, maisonId, murId, 'muret' | null)` · `couperMur` · `supprimerMur` · `poserOuverture(etat, { type, maisonId, murId, ou, style?, libre? })` (`libre` : passage sans porte). Pas de fenêtre dans un muret. Un portillon (`estPortillon(style)`) ne va que dans un muret : ne le propose que là, à côté des portes ordinaires. Un muret redevenu mur plein change ses portillons en portes du même niveau.
 
 **6. Pièce sans entrée.** `poserMur`, `avancerChaine`, `supprimerMur` et les gestes rendent `sansEntree` quand une pièce naît sans porte ou perd la sienne. Pose la question une fois, puis `poserOuverture(etat, sansEntree[0].proposition)` telle quelle (`proposition` peut manquer si aucun mur n'a la place).
 
@@ -370,6 +370,21 @@ Une limite n'annule pas le geste : il s'arrête au plus loin, avec `bloque: true
 **8. Phrases.** `raison` (refus) et `avis` sont toujours UNE phrase prête à montrer ; `autresAvis` donne les suivantes, à montrer au plus une par une. N'en écris pas d'autres pour ces cas.
 
 À retirer avec l'ancien outil : `creerPiece`, `rectangleTrace`, `deplacerSommet`, `deplacerArete`, `deplacerPiece`, `detacherPiece`, `tournerPiece`, `couperCoin`, et les cibles `sommet` et `mur` de `quoiSous`. D'ici là, elles marchent encore sur une maison dont toutes les pièces sont convexes, et refusent les autres.
+
+## Le sol peint dehors (pour l'interface)
+
+Terrasse, cour pavée, parvis : une surface de sol sans pièce, dans `etat.dallages` (un par matériau). Les cases font un demi-mètre (`COTE_DALLE`) : elles ne se mélangent pas avec celles du pinceau de terrain, qui font un mètre.
+
+```ts
+const cases = casesPinceauSol(base, pointsDuDoigt, largeurM);   // PINCEAUX_SOL : 0,5 · 1 · 2 · 4 m
+const devis = devisSol(base, cases, sol);                       // { acceptees, refusees, surface, cout, raison? } ; sol null : la gomme
+const r = peindreSol(base, cases, sol);                         // au lever du doigt : UN pas d'annulation ; gommerSol(base, cases)
+const z = remplirSol(base, point, sol);                         // zone fermée par des murs, murets ou clôtures ; sol null : l'efface
+```
+- Pendant le geste, garde tous les points et repars de `base`. `devis.cout.total` est le prix, au mètre carré comme dans une pièce. `devisDallages(etat)` donne le total de tout ce qui est peint et visible.
+- Peindre contourne arbres et rochers, sans avis. Hors du terrain ou dans une pièce, ces cases sont laissées, et l'avis le dit. Un sol remplace l'autre.
+- Une maison posée dessus cache le sol peint sans l'effacer. Rendre du terrain emmène son sol peint.
+- `solPeintEn(etat, point)` : le matériau sous le doigt, ou null. À lire après `quoiSous`, qui ne parle pas du sol peint.
 
 ## Portes et volets
 

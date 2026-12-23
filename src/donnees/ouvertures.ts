@@ -19,7 +19,7 @@ export interface ModelePorte extends ModeleOuverture {
   epaisseur: number;
   /** Clous, pentures, anneau. */
   ferrures: string;
-  decor: 'planches' | 'clous' | 'panneaux' | 'sculpte' | 'ferrures';
+  decor: 'planches' | 'clous' | 'panneaux' | 'sculpte' | 'ferrures' | 'lattes' | 'barreaux' | 'grille';
   seuil: 'terre' | 'bois' | 'pierre';
   /** Devant une porte extérieure. */
   perron: 'terre' | 'dalle' | 'marches' | 'marche' | 'arrondi';
@@ -27,6 +27,8 @@ export interface ModelePorte extends ModeleOuverture {
   montant: number;
   /** Encadrement en deux ressauts, avec un filet de la couleur des ferrures. */
   mouluree?: boolean;
+  /** Portillon : battant bas, fait pour un muret et pour lui seul. */
+  muret?: true;
 }
 
 export interface ModeleFenetre extends ModeleOuverture {
@@ -69,6 +71,22 @@ export const PORTES = parId<ModelePorte>([
   },
 ]);
 
+/** Portillons : ils ferment un muret, jamais un mur plein. */
+export const PORTILLONS = parId<ModelePorte>([
+  {
+    id: 'portillon_lattes', type: 'porte', nom: 'Portillon de lattes', niveau: 1, largeur: 0.85, teinte: melanger(PALETTE.boisClair, PALETTE.pierreGrise, 0.25),
+    vantaux: 1, epaisseur: 0.1, ferrures: PALETTE.boisFonce, decor: 'lattes', seuil: 'terre', perron: 'terre', montant: 0.17, muret: true,
+  },
+  {
+    id: 'portillon_barreaux', type: 'porte', nom: 'Portillon à barreaux tournés', niveau: 4, largeur: 0.95, teinte: '#a8703a',
+    vantaux: 1, epaisseur: 0.13, ferrures: PALETTE.fer, decor: 'barreaux', seuil: 'pierre', perron: 'dalle', montant: 0.2, muret: true,
+  },
+  {
+    id: 'grille_forgee', type: 'porte', nom: 'Grille de fer forgé', niveau: 6, largeur: 1.4, teinte: PALETTE.fer,
+    vantaux: 2, epaisseur: 0.07, ferrures: PALETTE.fer, decor: 'grille', seuil: 'pierre', perron: 'dalle', montant: 0.24, muret: true,
+  },
+]);
+
 export const FENETRES = parId<ModeleFenetre>([
   { id: 'volet_bois', type: 'fenetre', nom: 'Baie à volet de bois', niveau: 1, largeur: 0.6, garniture: 'volet', verre: assombrir(PALETTE.boisFonce, 0.45), lueur: { part: 0.9 } },
   { id: 'toile_ciree', type: 'fenetre', nom: 'Fenêtre de toile cirée', niveau: 2, largeur: 0.7, garniture: 'toile', verre: '#d9c48c', lueur: { part: 0.4, teintes: ['#f3dcae'] } },
@@ -82,5 +100,5 @@ export const FENETRES = parId<ModeleFenetre>([
 ]);
 
 export type Modele = ModelePorte | ModeleFenetre;
-/** Tous les modèles, portes puis fenêtres. */
-export const OUVERTURES: Readonly<Record<string, Modele>> = { ...PORTES, ...FENETRES };
+/** Tous les modèles : portillons, portes, fenêtres. À niveau égal, le dernier l'emporte quand le jeu choisit une porte de maison : les portes après les portillons. */
+export const OUVERTURES: Readonly<Record<string, Modele>> = { ...PORTILLONS, ...PORTES, ...FENETRES };

@@ -1,4 +1,5 @@
 import { MURS } from '../../donnees/materiaux';
+import { contourCible } from '../../modele';
 import type { Vec } from '../../rendu/contrat';
 import type { Affichage, Marque } from '../contrat';
 import { h } from './dom';
@@ -76,7 +77,7 @@ export function creerCalque(s: Session): Calque {
     g.fillText(texte, x, y + 1);
   };
 
-  /** Le contour, les ronds et les cotes de la chose choisie, redessinés par-dessus des murs que le moteur ne connaît pas. */
+  /** Le contour et les ronds de la chose choisie, redessinés par-dessus des murs que le moteur ne connaît pas ; les textes, eux, se voient déjà. */
   const marques = (liste: readonly Marque[]): void => {
     for (const m of liste) {
       const teinte = m.style === 'erreur' ? ROUGE : OR;
@@ -85,11 +86,6 @@ export function creerCalque(s: Session): Calque {
         ligne(m.points, SOMBRE, fin ? 3 : 5, { ferme: !!m.ferme });
         ligne(m.points, teinte, fin ? 1.5 : 2.5, { ferme: !!m.ferme });
       } else if (m.points[0]) rond(m.points[0], m.style === 'poigneeActive' ? 10 : m.style === 'poignee' ? 7 : 3.5, m.style === 'poignee' ? CREME : teinte, SOMBRE);
-    }
-    for (const m of liste) {
-      if (!m.texte || !m.points.length) continue;
-      const [a, b] = [m.points[0]!, m.points[m.points.length - 1]!];
-      etiquette({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, m.texte);
     }
   };
 
@@ -156,7 +152,7 @@ export function creerCalque(s: Session): Calque {
       const libres = MURS_LIBRES_ICI ? etat.enceintes : undefined;
       const { cible } = s.selection;
       const dessus = !!cible && 'maisonId' in cible && !!libres?.some((m) => m.id === cible.maisonId);
-      const cle = [libres, dessus && affichage.marques, s.trace.version, vue.cx, vue.cy, vue.echelle, largeur, hauteur, dpr, Math.round(nuit * 20), s.camera.zone.y0, s.muret, s.materiaux, s.main?.genre];
+      const cle = [libres, dessus && affichage.marques, etat.meubles, s.trace.version, vue.cx, vue.cy, vue.echelle, largeur, hauteur, dpr, Math.round(nuit * 20), s.camera.zone.y0, s.muret, s.materiaux, s.main?.genre];
       if (cle.length === vu.length && cle.every((x, i) => x === vu[i])) return;
       vu = cle;
       const [l, ht] = [Math.round(largeur * dpr), Math.round(hauteur * dpr)];
@@ -170,7 +166,7 @@ export function creerCalque(s: Session): Calque {
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (libres?.length) {
         const [a, b] = [s.camera.versMonde({ x: 0, y: 0 }), s.camera.versMonde({ x: largeur, y: hauteur })];
-        peindreMursLibres(g, libres, { versEcran: ecran, echelle: vue.echelle, nuit, fenetre: { x0: a.x, y0: a.y, x1: b.x, y1: b.y } });
+        peindreMursLibres(g, libres, { versEcran: ecran, echelle: vue.echelle, nuit, meubles: () => etat.meubles.flatMap((x) => { const c = contourCible(etat, { genre: 'meuble', meubleId: x.id })?.points; return c && c[0]!.x > a.x - 3 && c[0]!.x < b.x + 3 && c[0]!.y > a.y - 3 && c[0]!.y < b.y + 3 ? [c] : []; }), fenetre: { x0: a.x, y0: a.y, x1: b.x, y1: b.y } });
         if (dessus) marques(affichage.marques);
       }
       tracer();

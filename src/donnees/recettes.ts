@@ -563,6 +563,11 @@ export const RECETTES_OUVERTURES: Readonly<Record<string, Recette>> = {
   porte_double: { materiaux: { planches: 18, clous: 4, fer: 2, cuivre: 2, pierre_taillee: 4 }, jours: 7, metier: 'menuisier' },
   porte_ferree: { materiaux: { planches: 22, clous: 4, fer: 4, or: 1, pierre_taillee: 6 }, jours: 10, metier: 'menuisier' },
 
+  // Portillons, pour les murets : à niveau égal, moins cher qu'une porte de maison.
+  portillon_lattes: { materiaux: { bois: 3 }, jours: 0.5, metier: 'menuisier' },
+  portillon_barreaux: { materiaux: { planches: 6, clous: 1, fer: 1 }, jours: 1.75, metier: 'menuisier' },
+  grille_forgee: { materiaux: { fer: 7, charbon: 3, pierre_taillee: 2 }, jours: 4, metier: 'forgeron' },
+
   volet_bois: { materiaux: { bois: 2 }, jours: 0.4, metier: 'menuisier' },
   toile_ciree: { materiaux: { bois: 2, tissu: 0.5, cire: 0.5 }, jours: 0.5, metier: 'menuisier' },
   fenetre_croisillons: { materiaux: { planches: 3, verre: 1 }, jours: 0.75, metier: 'menuisier' },

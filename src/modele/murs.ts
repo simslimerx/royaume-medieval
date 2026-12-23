@@ -22,6 +22,7 @@ import {
   ANGLE_MIN, ARETE_MIN, JEU_OBJET, LARGEUR_MIN, RAISONS, SURFACE_MIN, calerDansPiece, dansTerrain, empriseObjet, estGrand, estMural, fauteNature, mord, murChezSoi, noyau, rayonPied, segmentsTrace,
   touchePied, traverse,
 } from './regles';
+import { estPortillon, porteOrdinaire } from './styles';
 import { type Faute, INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec, refuser } from './resultat';
 
 /**
@@ -167,7 +168,18 @@ export function fondre(groupe: readonly PlanMurs[]): PlanMurs {
 }
 
 /** Écarte les ouvertures des murs qui ont changé de longueur ; rend à part celles qui n'ont plus de place. */
-function caserOuvertures(g: Graphe, avant: Graphe): { ouvertures: Ouverture[]; retirees: Ouverture[] } {
+function caserOuvertures(net: Graphe, avant: Graphe): { ouvertures: Ouverture[]; retirees: Ouverture[]; portillons: number } {
+  /** Pas de fenêtre dans un muret, pas de portillon ailleurs. */
+  const basses = new Set(net.murs.filter((m) => m.genre === 'muret').map((m) => m.id));
+  let portillons = 0;
+  const g: Graphe = {
+    ...net,
+    ouvertures: net.ouvertures.map((o) => {
+      if (!estPortillon(o.style) || basses.has(o.murId!)) return o;
+      portillons++;
+      return { ...o, style: porteOrdinaire(o.style!) };
+    }),
+  };
   const [ici, la] = [longueurs(g), longueurs(avant)];
   // Un mur se revoit s'il a changé de longueur, ou si une seule de ses ouvertures n'est plus au même endroit.
   const connues = new Map(avant.ouvertures.map((o) => [o.id, o]));
@@ -176,8 +188,6 @@ function caserOuvertures(g: Graphe, avant: Graphe): { ouvertures: Ouverture[]; r
     return v?.murId !== o.murId || Math.abs((v?.surMur ?? 0.5) - (o.surMur ?? 0.5)) > 1e-9 || Math.abs(ici.get(o.murId!)! - (la.get(o.murId!) ?? -1)) > 1e-9;
   }).map((o) => o.murId!));
   const occupes = new Map<string, [number, number][]>();
-  /** Pas de fenêtre dans un muret. */
-  const basses = new Set(g.murs.filter((m) => m.genre === 'muret').map((m) => m.id));
   const retirees: Ouverture[] = [];
   const places = new Map<Ouverture, Ouverture>();
   for (const o of [...g.ouvertures].sort((x, y) => (x.surMur ?? 0.5) - (y.surMur ?? 0.5))) {
@@ -200,7 +210,7 @@ function caserOuvertures(g: Graphe, avant: Graphe): { ouvertures: Ouverture[]; r
     occupes.set(o.murId!, [...prises, [libre.s, libre.largeur]]);
     places.set(o, Math.abs(libre.s - s) < 1e-9 && Math.abs(libre.largeur - o.largeur) < 1e-9 ? o : { ...o, surMur: libre.s / l, largeur: libre.largeur });
   }
-  return { ouvertures: g.ouvertures.flatMap((o) => places.get(o) ?? []), retirees };
+  return { ouvertures: g.ouvertures.flatMap((o) => places.get(o) ?? []), retirees, portillons };
 }
 
 /** Écarte des murs neufs ou déplacés les meubles qu'ils traverseraient, et ramène dans leur pièce ceux qu'un mur a dépassés. */
@@ -260,7 +270,7 @@ const PIECES_REUNIES = 'Les deux maisons n’en font plus qu’une, sous le mêm
 export function conclure({ etat, n, anciens, avant, voulu, trait, neufs = trait ? [trait] : [], tire = false, ferme = false, sol, deja = anciens.flatMap(mursMonde) }: Chantier): ResultatMur {
   const id = numeroteur(n);
   const net = normaliserMurs(voulu, id);
-  const { ouvertures, retirees } = caserOuvertures(net, avant);
+  const { ouvertures, retirees, portillons } = caserOuvertures(net, avant);
   const g: Graphe = { ...net, ouvertures };
   if (trait) {
     const long = (x: Graphe): number => [...longueurs(x).values()].reduce((t, l) => t + l, 0);
@@ -375,6 +385,7 @@ export function conclure({ etat, n, anciens, avant, voulu, trait, neufs = trait 
   const phrases = [
     rouvertes.length ? (closes.length ? PIECE_ROUVERTE : ROUVERTE) : undefined,
     dire(retirees.length, `${nom} n’avait plus de place, elle est retirée.`, 'portes et fenêtres n’avaient plus de place, elles sont retirées.'),
+    dire(portillons, 'Un portillon est devenu une porte.', 'portillons sont devenus des portes.'),
     ...avis,
     etaientMaisons > 1 && closes.length < etaientMaisons ? PIECES_REUNIES : undefined,
     nouveaux.length > 1 ? EN_PARTIES : undefined,

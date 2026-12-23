@@ -115,6 +115,18 @@ export interface Masque {
   lignes: readonly (readonly number[])[];
 }
 
+/** Côté d'une case de sol peint (m). */
+export const COTE_DALLE = 0.5;
+/** Sol peint dehors (terrasse, cour pavée) : toutes les cases d'un même matériau. Une case n'a jamais qu'un seul sol. */
+export interface Dallage {
+  id: string;
+  /** Matériau de sol (`donnees/materiaux.ts`). */
+  sol: string;
+  graine: number;
+  /** Cases de `COTE_DALLE` : la case (x, y) couvre de x × COTE_DALLE à (x + 1) × COTE_DALLE. */
+  cases: Masque;
+}
+
 /** Arbre ou rocher sauvage enlevé (`x` absent) ou déplacé. Toujours vide à l'étape 2 : il faudra un bûcheron ou un carrier. */
 export interface SauvageChange {
   id: string;
@@ -161,6 +173,8 @@ export interface EtatJeu {
    * `maisons` avec le même identifiant, et inversement. Absent : aucune.
    */
   enceintes?: readonly PlanMaison[];
+  /** Sols peints dehors, un par matériau. À dessiner sous tout le reste : là où une maison est posée dessus, c'est son sol qu'on voit. Absent : aucun. */
+  dallages?: readonly Dallage[];
   /** Présent : partie sur la carte (`terrain` couvre alors toute la carte). Absent : Atelier. */
   carte?: PartieCarte;
   /** Étape 3 : les gens, les stocks et le travail (voir `src/simulation`). Jamais en Atelier ; absent d'une partie d'avant l'étape 3. */

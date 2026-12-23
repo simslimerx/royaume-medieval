@@ -65,7 +65,9 @@ export function prises(s: Session, etat: EtatJeu, cible: Choisie): Prise[] {
       }
       if (murs && !murs.has(p.cible.murId)) continue;
       const choisi = !!s.selection.partie && memeTouche(etat, s.selection.partie, p.cible);
-      if (choisi || (p.longueur ?? 0) * e >= MUR_MIN) res.push({ genre: 'pan', point: p.point, cible: p.cible });
+      // Pas deux ronds l'un sur l'autre : le bout d'une cloison tombe souvent au milieu d'un mur.
+      const libre = !res.some((q) => q.genre === 'coin' && distance(q.point, p.point) * e < 24);
+      if (choisi || (libre && (p.longueur ?? 0) * e >= MUR_MIN)) res.push({ genre: 'pan', point: p.point, cible: p.cible });
     }
   }
   // Une maison d'une seule pièce, ou des murs libres, se tournent sans passer par « Maison entière ».

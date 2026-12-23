@@ -116,7 +116,17 @@ export class CameraJeu {
     this.aller(this.cadre(b, o.marge ?? 0.5, o.echelleMax ?? ECHELLE_MAX), o.anime !== false);
   }
   recadrerTerrain(anime = true): void {
-    this.recadrer(this.chezSoi(), { anime, marge: this.terrain.largeur > 100 ? 2 : 0.5 });
+    const pays = this.terrain.largeur > 100;
+    const b = this.chezSoi();
+    const c = this.cadre(b, pays ? 2 : 0.5, ECHELLE_MAX);
+    // Un grand domaine montre presque tout le pays : un peu plus près, il remplit l'écran, sans bande vide de chaque côté. Il reste
+    // entier : son haut peut seulement passer derrière les boutons du haut, qui flottent sur la carte.
+    const z = this.zone;
+    const plein = Math.max((z.x1 - z.x0) / this.terrain.largeur, (z.y1 - z.y0) / this.terrain.hauteur);
+    const tient = (b.x1 - b.x0) * plein <= z.x1 - z.x0 && (b.y1 - b.y0) * plein <= z.y1 - z.y0 + this.marges.haut * 0.5;
+    if (!pays || c.echelle >= plein || !tient) return this.aller(c, anime);
+    const [milieuX, bas] = [(z.x0 + z.x1) / 2 - this.largeur / 2, Math.max((z.y0 + z.y1) / 2 + ((b.y1 - b.y0) * plein) / 2 - z.y1, 0)];
+    this.aller({ echelle: plein, cx: (b.x0 + b.x1) / 2 - milieuX / plein, cy: (b.y0 + b.y1) / 2 - ((z.y0 + z.y1) / 2 - bas - this.hauteur / 2) / plein }, anime);
   }
 
   /** Glisse juste assez pour que `b` sorte de derrière un tiroir ; ne fait rien si on la voit déjà. */
@@ -171,16 +181,33 @@ export class CameraJeu {
     this.borner();
   }
 
-  /** Le milieu de la zone libre reste toujours sur le terrain : on ne peut pas se perdre. */
+  /** Un tiroir s'est fermé ou l'écran a changé : la vue revient en douceur là où aucun bord du pays ne laisse de vide. */
+  recaler(): void {
+    if (this.trajet) return;
+    const avant = { ...this.vue };
+    this.borner();
+    const apres = { ...this.vue };
+    Object.assign(this.vue, avant);
+    if (Math.hypot(apres.cx - avant.cx, apres.cy - avant.cy) * avant.echelle > 0.5 || apres.echelle !== avant.echelle) this.aller(apres, true);
+  }
+
+  /**
+   * Terrain d'Atelier : le milieu de la zone libre reste dessus, on ne peut pas se perdre. Un pays, lui, remplit toujours la zone libre
+   * dès qu'il est assez grand à l'écran : son bord s'arrête contre la barre, sans bande vide.
+   */
   private borner(): void {
     const v = this.vue;
     v.echelle = borne(v.echelle, this.echelleMin, ECHELLE_MAX);
     const z = this.zone;
     const [dx, dy] = [((z.x0 + z.x1) / 2 - this.largeur / 2) / v.echelle, ((z.y0 + z.y1) / 2 - this.hauteur / 2) / v.echelle];
     const { largeur, hauteur } = this.terrain;
-    // Un pays vu en entier dans un sens reste au milieu : rien à montrer au-delà de ses bords.
-    const tient = (cote: number, place: number): boolean => largeur > 100 && cote * v.echelle <= place;
-    v.cx = tient(largeur, z.x1 - z.x0) ? largeur / 2 - dx : borne(v.cx, -dx, largeur - dx);
-    v.cy = tient(hauteur, z.y1 - z.y0) ? hauteur / 2 - dy : borne(v.cy, -dy, hauteur - dy);
+    const pays = largeur > 100;
+    const caler = (c: number, cote: number, place: number, d: number): number => {
+      const demi = pays ? place / v.echelle / 2 : 0;
+      // Vu en entier dans ce sens, un pays reste au milieu : rien à montrer au-delà de ses bords.
+      return pays && cote <= 2 * demi ? cote / 2 - d : borne(c, demi - d, cote - demi - d);
+    };
+    v.cx = caler(v.cx, largeur, z.x1 - z.x0, dx);
+    v.cy = caler(v.cy, hauteur, z.y1 - z.y0, dy);
   }
 }

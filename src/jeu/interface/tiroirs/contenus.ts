@@ -4,7 +4,7 @@ import { ficheExterieur } from '../../../donnees/exterieur';
 import { ficheMobilier } from '../../../donnees/mobilier';
 import { MEUBLES } from '../../../donnees/meubles';
 import type { EtatJeu } from '../../contrat';
-import { HABITUDES, HABITUDES_VOLETS, type PlanMaison, type ResultatDetaille, habitudeDe, habitudeVoletsDe, reglerHabitude, reglerHabitudeVolets, batiDe, changerMateriauMur, changerMeuble, estRoute, changerMur, changerSol, changerStyleOuverture, changerToit, longueurTexte, maisonDe, pieceDe, typeDuStyle } from '../../../modele';
+import { HABITUDES, HABITUDES_VOLETS, type PlanMaison, type ResultatDetaille, habitudeDe, habitudeVoletsDe, reglerHabitude, reglerHabitudeVolets, batiDe, changerMateriauMur, changerMeuble, estRoute, changerMur, changerSol, changerStyleOuverture, changerToit, estPortillon, longueurTexte, maisonDe, pieceDe, typeDuStyle } from '../../../modele';
 import { contexte } from '../actions';
 import { indiquerSuite } from '../defilement';
 import { bouton, boutonIcone, h, presser } from '../dom';
@@ -193,20 +193,26 @@ export function tiroirOuvertures(s: Session, peintre: Peintre): Contenu {
     const c = s.selection.cible;
     if (c?.genre !== 'ouverture') return null;
     const o = batiDe(s.partie.etat, c.maisonId)?.ouvertures.find((x) => x.id === c.ouvertureId);
-    return o ? { c, o } : null;
+    if (!o) return null;
+    const muret = batiDe(s.partie.etat, c.maisonId)?.murs?.find((x) => x.id === o.murId)?.genre === 'muret';
+    return { c, o, muret };
   };
   const faire = (type: 'porte' | 'fenetre'): { cartes: Carte[]; corps: HTMLElement } => {
     const cartes = entrees.filter((e) => e.source === 'ouverture' && typeDuStyle(e.id) === type).map((e) => carte({
       cle: e.id, nom: e.nom, sous: niveauDe(e), dessin: vignette(peintre, e),
       choisir() {
         const x = choisie();
-        if (x && s.appliquer(changerStyleOuverture(s.partie.etat, x.c, e.id))) s.styles[type] = e.id;
+        if (!x || !s.appliquer(changerStyleOuverture(s.partie.etat, x.c, e.id))) return;
+        if (estPortillon(e.id)) s.portillon = e.id;
+        else s.styles[type] = e.id;
       },
     }));
     return { cartes, corps: etagere(cartes) };
   };
   const rayons = { porte: faire('porte'), fenetre: faire('fenetre') };
+  const portillons = rayons.porte.cartes.filter((k) => estPortillon(k.cle));
   const corps = h('div', 'rayon');
+  let muretVu = false;
   const contenu: Contenu = {
     titre: 'Modèle',
     corps,
@@ -216,6 +222,13 @@ export function tiroirOuvertures(s: Session, peintre: Peintre): Contenu {
       const r = rayons[x.o.type];
       contenu.titre = x.o.type === 'porte' ? 'Modèle de porte' : 'Modèle de fenêtre';
       if (corps.firstElementChild !== r.corps) corps.replaceChildren(r.corps);
+      // Un portillon n'existe que dans un muret ; là, il vient en premier.
+      for (const k of portillons) k.element.hidden = !x.muret;
+      if (x.muret !== muretVu) {
+        muretVu = x.muret;
+        const { cartes } = rayons.porte;
+        cartes[0]!.element.parentElement!.append(...(x.muret ? [...portillons, ...cartes.filter((k) => !portillons.includes(k))] : cartes).map((k) => k.element));
+      }
       marquer(r.cartes, x.o.style);
     },
   };

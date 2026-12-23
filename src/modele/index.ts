@@ -36,7 +36,7 @@ export type { DemandeOuverture } from './anciennes';
 export type { DemandeOuvertureMur } from './ouvertures-murs';
 export { RAISONS_OUVERTURE, bordsOuverture, bornesLargeur, glisserOuverture, piecesSansEntree, reglerLargeur } from './ouvertures-murs';
 export type { PieceSansEntree } from './entrees';
-export { typeDuStyle } from './styles';
+export { estPortillon, typeDuStyle } from './styles';
 export { murSous } from './ouvertures';
 export type { BattantLu, EtatsOuvertures, Moment, OuvertSurDehors, Passant } from './portes';
 export {
@@ -66,6 +66,8 @@ export {
 export type { Devis, DevisDebroussaillage } from './territoire';
 export { agrandirTerrain, blocsVisibles, boiteTerrain, casesDuPinceau, debroussailler, deplacerSauvage, devisDebroussaillage, devisTerrain, enleverSauvage, nouvellePartieCarte, rendreTerrain, surfaceTerrain } from './territoire';
 export { prixCase, prixZone } from './prix-terrain';
+export type { DevisSol } from './dallage';
+export { PINCEAUX_SOL, RAISONS_SOL, boiteDallage, casesPinceauSol, casesZone, coutSol, devisDallages, devisSol, gommerSol, peindreSol, remplirSol, solPeintEn } from './dallage';
 export { PONT_MAX, estRoute } from './ponts';
 
 export type { Historique } from './historique';

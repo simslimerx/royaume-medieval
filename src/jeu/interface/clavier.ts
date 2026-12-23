@@ -82,7 +82,7 @@ export const RACCOURCIS: readonly Raccourci[] = [
   { commande: 'porte', libelle: 'Porte', groupe: 'Bâtir', outil: 'batir', touches: [l('p')] },
   { commande: 'fenetre', libelle: 'Fenêtre', groupe: 'Bâtir', outil: 'batir', touches: [l('n')] },
   { commande: 'couper', libelle: 'Couper le mur choisi en deux', groupe: 'Bâtir', outil: 'batir', touches: [l('k')] },
-  { commande: 'mur', libelle: 'Tracer des murs', groupe: 'Bâtir', touches: [l('b')] },
+  { commande: 'outil.mur', libelle: 'Tracer des murs', groupe: 'Bâtir', touches: [l('b')] },
   { commande: 'entiere', libelle: 'Maison entière : la bouger d’un bloc', groupe: 'Bâtir', outil: 'batir', touches: [l('i')] },
   { commande: 'voirToit', libelle: 'Tous les toits en Regarder ; celui de la maison choisie en Bâtir', groupe: 'Temps et aides', touches: [l('t')] },
 

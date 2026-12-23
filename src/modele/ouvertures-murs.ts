@@ -13,7 +13,7 @@ import { accorder } from './pont';
 import { PROPRIETAIRE_JOUEUR, proprietaireDe } from './portes';
 import { remplacerBati } from './retouches';
 import { IMMOBILE, INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec, surPlace } from './resultat';
-import { erreurStyle, largeurDuStyle } from './styles';
+import { PORTILLON_HORS_MURET, erreurStyle, estPortillon, largeurDuStyle } from './styles';
 
 /**
  * Portes, fenêtres et passages d'une maison ou d'une enceinte faite de murs. Une ouverture tient tout entière entre deux jonctions
@@ -52,9 +52,9 @@ const boutsDe = (m: PlanMurs, murId: string): [Vec, Vec] => {
   return [mur.a, mur.b].map((c) => m.coins.find((x) => x.id === c)!) as unknown as [Vec, Vec];
 };
 /** Ce mur peut-il porter cette ouverture ? Une phrase sinon. */
-function refusMur(m: PlanMurs, murId: string, o: Pick<Ouverture, 'type' | 'libre'>): string | null {
+function refusMur(m: PlanMurs, murId: string, o: Pick<Ouverture, 'type' | 'libre' | 'style'>): string | null {
   const { genre } = m.murs.find((x) => x.id === murId)!;
-  return genre === 'poteaux' ? RAISONS_OUVERTURE.poteaux : genre === 'muret' && o.type === 'fenetre' ? RAISONS_OUVERTURE.muret : null;
+  return genre === 'poteaux' ? RAISONS_OUVERTURE.poteaux : genre === 'muret' && o.type === 'fenetre' ? RAISONS_OUVERTURE.muret : genre !== 'muret' && estPortillon(o.style) ? PORTILLON_HORS_MURET : null;
 }
 
 /** Place libre la plus proche de `point` (repère de la maison) sur l'un de ces murs, à la largeur voulue ; à défaut plus étroite, jusqu'à `min`. */
@@ -103,13 +103,13 @@ export function poserSurMur(etat: EtatJeu, demande: DemandeOuvertureMur, parmi?:
   const { avant: m, n } = pris;
   if (!m.murs.some((x) => x.id === demande.murId)) return echec(PAS_DE_MUR);
   const libre = demande.type === 'porte' && !!demande.libre;
-  const erreur = demande.style === undefined || libre ? null : erreurStyle(demande.type, demande.style);
+  const erreur = demande.style === undefined || libre ? null : erreurStyle(demande.type, demande.style, true);
   if (erreur) return echec(erreur);
   const [a, b] = boutsDe(m, demande.murId);
   if (typeof demande.ou === 'number' ? !Number.isFinite(demande.ou) : !estPoint(demande.ou)) return echec(POSITION_ILLISIBLE);
   const point = typeof demande.ou === 'number' ? plus(a, fois(moins(b, a), borner(demande.ou, { min: 0, max: 1 }))) : versLocal(m, demande.ou);
   const zone = [versMonde(m, a), versMonde(m, b)];
-  const refus = refusMur(m, demande.murId, { type: demande.type });
+  const refus = refusMur(m, demande.murId, { type: demande.type, ...(!libre && demande.style !== undefined && { style: demande.style }) });
   if (refus) return echec(refus, zone);
   const style = libre ? undefined : demande.style;
   const nu = { type: demande.type, ...(style !== undefined && { style }), ...(libre && { libre: true as const }) };
@@ -173,9 +173,12 @@ export function emmenerOuverture(etat: EtatJeu, maisonId: string, ouvertureId: s
   if (!estPoint(point)) return echec(POSITION_ILLISIBLE);
   const { m, n, o } = t;
   const cible = cibleDe(maisonId, ouvertureId);
-  const pres = mursPres(etat, point, rayon).filter((x) => proprietaireDe(x.m) === PROPRIETAIRE_JOUEUR && !refusMur(x.m, x.murId, o));
+  const siens = mursPres(etat, point, rayon).filter((x) => proprietaireDe(x.m) === PROPRIETAIRE_JOUEUR);
+  const pres = siens.filter((x) => !refusMur(x.m, x.murId, o));
   const premier = pres[0];
-  if (!premier) return surPlace(etat, cible, { raison: PAS_DE_MUR, zone: [point] });
+  if (!siens[0]) return surPlace(etat, cible, { raison: PAS_DE_MUR, zone: [point] });
+  // Le mur visé ne lui convient pas : on le dit, plutôt que d'envoyer l'ouverture à l'autre bout du terrain.
+  if (!premier || premier.d > siens[0].d + VOISINAGE) return surPlace(etat, cible, { raison: refusMur(siens[0].m, siens[0].murId, o)!, zone: boutsDe(siens[0].m, siens[0].murId).map((p) => versMonde(siens[0]!.m, p)) });
   // Le sien d'abord, à égalité : un mur commun ne fait pas sauter la porte d'une maison à l'autre.
   const but = pres.find((x) => x.m.id === maisonId && x.d < premier.d + 1e-6) ?? premier;
   const chezSoi = but.m.id === maisonId;
@@ -236,7 +239,7 @@ export function transformerOuverture(etat: EtatJeu, maisonId: string, ouvertureI
   const { m, n, o } = t;
   if (choix.largeur !== undefined && !Number.isFinite(choix.largeur)) return echec(POSITION_ILLISIBLE);
   const type = choix.type ?? o.type;
-  const erreur = choix.style ? erreurStyle(type, choix.style) : null;
+  const erreur = choix.style ? erreurStyle(type, choix.style, true) : null;
   if (erreur) return echec(erreur);
   // Donner un modèle de porte à un passage lui rend un battant.
   const libre = type === 'porte' && (choix.libre ?? (choix.style ? false : !!o.libre));

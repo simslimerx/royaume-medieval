@@ -4,7 +4,7 @@ import { estPoint } from './geometrie';
 import type { Numeroteur } from './graphe';
 import { type Coin, type Mur, type Ouverture, type PlanMaison, type PlanMurs, SANS_SOL, type Salle, type SalleOuverte, placerOuvertures } from './plan';
 import { accorder } from './pont';
-import { erreurStyle } from './styles';
+import { PORTILLON_DEVENU, erreurStyle, estPortillon, porteOrdinaire } from './styles';
 
 /**
  * Une maison faite de murs, écrite et relue. On n'écrit que ce qui fait foi : coins, murs, salles, ouvertures. Les pièces se
@@ -57,9 +57,13 @@ export function lireMurs(base: Omit<PlanMaison, 'pieces' | 'ouvertures'>, b: Bru
 
   const ouvertures = [...table(liste(b['ouvertures']), 'ouverture', (x, id): Ouverture | null => {
     const mur = typeof x['murId'] === 'string' ? murs.get(x['murId']) : undefined;
-    const { type, surMur, largeur, style } = x;
+    const { type, surMur, largeur } = x;
     if (!mur || (type !== 'porte' && type !== 'fenetre') || typeof surMur !== 'number' || !(surMur >= 0 && surMur <= 1)) return null;
-    const bonStyle = typeof style === 'string' && !erreurStyle(type, style);
+    const lu = x['style'];
+    const egare = type === 'porte' && typeof lu === 'string' && estPortillon(lu) && mur.genre !== 'muret';
+    if (egare) reparer(PORTILLON_DEVENU);
+    const style = egare ? porteOrdinaire(lu) : lu;
+    const bonStyle = typeof style === 'string' && !erreurStyle(type, style, true);
     if (style !== undefined && !bonStyle) reparer('Un style de porte ou de fenêtre inconnu a été retiré.');
     return {
       id: id(), type, pieceId: typeof x['pieceId'] === 'string' ? x['pieceId'] : '', cote: 0, position: 0, largeur: typeof largeur === 'number' && Number.isFinite(largeur) ? Math.max(0.25, Math.min(3, largeur)) : 0.9,

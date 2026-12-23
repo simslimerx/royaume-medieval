@@ -2,10 +2,11 @@ import { ficheExterieur } from '../donnees/exterieur';
 import { MURS, SOLS, TOITS } from '../donnees/materiaux';
 import { MEUBLES } from '../donnees/meubles';
 import { COTE_CARTE, type TailleCarte, VERSION_GENERATEUR } from '../carte/contrat';
-import { type EtatJeu, type ExterieurPose, type MeublePose, type PartieCarte, type SauvageChange, type TracePose, VERSION_ETAT } from '../jeu/contrat';
+import { type Dallage, type EtatJeu, type ExterieurPose, type MeublePose, type PartieCarte, type SauvageChange, type TracePose, VERSION_ETAT } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { lireSimulation } from '../simulation/sauvegarde';
 import { normaliser } from './assemblage';
+import { avecDallages, grilleSol, rognerDallages } from './dallage';
 import { ecrireMurs, lireMurs } from './lecture-murs';
 import { mursMonde } from './murs-monde';
 import { placerMeuble } from './place-meuble';
@@ -21,7 +22,7 @@ import { type TraceEcrite, champTexte } from './texte';
 import { type Ouverture, type Piece, type PlanMaison, estEnMurs } from './plan';
 import { versMurs } from './pont';
 import { lireBattants, lireHabitudes } from './portes';
-import { erreurStyle } from './styles';
+import { PORTILLON_DEVENU, erreurStyle, estPortillon, porteOrdinaire } from './styles';
 import { borner, calerPied, dansTerrain, enTravers, fauteTrace, horsDeChezSoi, noyau, verifierPieces } from './regles';
 
 /** Sauvegarde en texte. La lecture ne lève jamais d'erreur : elle répare ce qui peut l'être, ou explique le refus. */
@@ -33,6 +34,7 @@ export function serialiser(etat: EtatJeu): string {
     ...etat,
     maisons: etat.maisons.map(ecrire),
     ...(enceintes && { enceintes: enceintes.map(ecrire) }),
+    ...(etat.dallages && { dallages: etat.dallages.map((d) => ({ ...d, cases: coderMasque(d.cases) })) }),
     version: VERSION_ETAT,
     compteur: compteurDe(etat),
     ...(carte && { carte: { ...carte, possede: coderMasque(carte.possede), decouvert: coderMasque(carte.decouvert) } }),
@@ -181,7 +183,7 @@ function lire(b: Brut, version: number): Lecture {
   // Un seul usage par identifiant : les doublons et les absents en reçoivent un neuf, pris au-dessus de tous les autres.
   const numero = (source: unknown): number => numeroDe(typeof source === 'string' ? source : '');
   const maisonsBrutes = [...liste(b['maisons']), ...liste(b['enceintes'])];
-  const elements = [...maisonsBrutes.flatMap((m) => [m, ...['pieces', 'ouvertures', 'coins', 'murs', 'salles', 'souvenirs'].flatMap((k) => liste(m[k]))]), ...liste(b['meubles']), ...liste(b['exterieurs']), ...liste(b['traces'])];
+  const elements = [...maisonsBrutes.flatMap((m) => [m, ...['pieces', 'ouvertures', 'coins', 'murs', 'salles', 'souvenirs'].flatMap((k) => liste(m[k]))]), ...liste(b['meubles']), ...liste(b['exterieurs']), ...liste(b['traces']), ...liste(b['dallages'])];
   const n = numeros(etat, Math.max(compteurValable(b['compteur']) ? b['compteur'] : 0, ...elements.map((e) => numero(e['id']))));
   const pris = new Set<string>();
   const identifier = (v: unknown, genre: string): string => {
@@ -226,7 +228,11 @@ function lire(b: Brut, version: number): Lecture {
         reparer('Une porte ou une fenêtre sans mur a été retirée.');
         continue;
       }
-      const style = texte(o['style']);
+      const lu = texte(o['style']);
+      // Une maison en pièces n'a pas de muret.
+      const egare = o['type'] === 'porte' && lu !== null && estPortillon(lu);
+      if (egare) reparer(PORTILLON_DEVENU);
+      const style = egare ? porteOrdinaire(lu) : lu;
       const bonStyle = style !== null && !erreurStyle(o['type'], style);
       if (style !== null && !bonStyle) reparer('Un style de porte ou de fenêtre inconnu a été retiré.');
       const ouverture: Ouverture = {
@@ -311,6 +317,25 @@ function lire(b: Brut, version: number): Lecture {
       continue;
     }
     traces.push(avecPonts(etat, { id: identifier(x['id'], 'trace'), type, modele: modele(x['modele'], fiche.modeles.length), graine: nombre(x['graine'], 1), trace, ferme, ...lireTexte(type, x['texte']) } satisfies TraceEcrite));
+  }
+  const dallages: Dallage[] = [];
+  const { largeur, hauteur } = grilleSol(etat);
+  for (const d of liste(b['dallages'])) {
+    const cases = decoderMasque(d['cases'], largeur, hauteur);
+    const sol = d['sol'];
+    if (!cases || typeof sol !== 'string' || !Object.hasOwn(SOLS, sol) || dallages.some((x) => x.sol === sol)) {
+      reparer('Un sol peint abîmé a été retiré.');
+      continue;
+    }
+    // Une case n'a qu'un sol : le premier lu la garde.
+    const seul = dallages.reduce((m, x) => retirerPlages(m, new Map(x.cases.lignes.map((l, y) => [y, l] as const).filter(([, l]) => l.length))), cases);
+    if (seul !== cases) reparer('Un sol peint abîmé a été réparé.');
+    dallages.push({ id: identifier(d['id'], 'dallage'), sol, graine: nombre(d['graine'], 1), cases: seul });
+  }
+  if (dallages.length) {
+    const peint = avecDallages(etat, dallages);
+    etat = rognerDallages(peint);
+    if (etat !== peint) reparer('Un sol peint abîmé a été réparé.');
   }
   etat = { ...etat, ...lireBattants(batis(etat), b['portes'], b['volets']) };
   const fini = { ...etat, meubles, exterieurs, traces, compteur: n.compteur } as EtatModele;

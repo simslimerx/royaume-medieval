@@ -63,6 +63,18 @@ describe('un mur libre', () => {
     expect(t.pas()).toBe(5);
   });
 
+  it('un doigt qui hésite avant de tirer tire bien le coin, pas tout l’enclos', () => {
+    const t = libres();
+    t.toucher(11, 13);
+    const [a, b] = [t.px(11, 13), t.px(12, 14)];
+    t.gestes.poser(80, a.x, a.y);
+    vi.advanceTimersByTime(700);
+    t.gestes.bouger(80, b.x, b.y);
+    t.gestes.lever(80);
+    expect(coins(t)).toContainEqual([12, 14]);
+    expect(coins(t)).toContainEqual([6, 13]);
+  });
+
   it('se bouge, se tourne, se copie et se garde comme plan, d’un bloc', () => {
     const t = libres();
     t.toucher(8.5, 13);
@@ -232,6 +244,25 @@ describe('portes, fenêtres et passages', () => {
     expect(etat(t).enceintes![0]!.ouvertures).toHaveLength(1);
     expect(t.s.message?.ton).toBe('limite');
   });
+});
+
+it('un muret reçoit un portillon, sans changer la porte des maisons', () => {
+  const t = telephone();
+  t.s.muret = true;
+  t.murs([[6, 9], [11, 9], [11, 13], [6, 13], [6, 9]]);
+  t.s.prendre(null);
+  t.toucher(8.5, 9);
+  faire(t, 'porte');
+  expect(etat(t).enceintes![0]!.ouvertures[0]!.style).toBe('portillon_lattes');
+  expect(contexte(t.s).titre).toMatch(/^Portillon de lattes/);
+  expect(t.s.styles.porte).toBe('porte_planches');
+  // En main, il est refusé par un mur plein, avec sa phrase.
+  faire(t, 'porte');
+  t.s.muret = false;
+  const u = maison();
+  u.s.prendre({ genre: 'ouverture', type: 'porte', style: 'portillon_lattes' });
+  u.toucher(8.5, 7);
+  expect([etat(u).maisons[0]!.ouvertures.length, u.s.message?.texte]).toEqual([0, 'Un portillon se pose dans un muret.']);
 });
 
 describe('courbes à main levée', () => {

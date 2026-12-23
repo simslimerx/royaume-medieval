@@ -56,3 +56,38 @@ describe('caméra', () => {
     expect(c.versEcran({ x: 6, y: 16 }).y).toBeLessThanOrEqual(474 - 11);
   });
 });
+
+it('un pays ne laisse jamais de bande vide contre la barre, où qu’on aille et quel que soit le tiroir', () => {
+  for (const [l, h, m] of [[1366, 768, { haut: 56, bas: 0, gauche: 0, droite: 92 }], [844, 390, { haut: 52, bas: 0, gauche: 0, droite: 74 }], [390, 844, { haut: 52, bas: 68, gauche: 0, droite: 0 }]] as const) {
+    const c = new CameraJeu({ largeur: 200, hauteur: 200 }, () => ({ x0: 150, y0: 40, x1: 195, y1: 90 }));
+    c.tailler(l, h, m);
+    c.recadrerTerrain(false);
+    const plein = (): void => {
+      const [a, b, z] = [c.versEcran({ x: 0, y: 0 }), c.versEcran({ x: 200, y: 200 }), c.zone];
+      expect(a.x).toBeLessThan(z.x0 + 0.01);
+      expect(b.x).toBeGreaterThan(z.x1 - 0.01);
+      expect(a.y).toBeLessThan(z.y0 + 0.01);
+      expect(b.y).toBeGreaterThan(z.y1 - 0.01);
+    };
+    plein();
+    for (const [dx, dy] of [[-9999, 0], [0, -9999], [9999, 0], [0, 9999]] as const) {
+      c.deplacer(dx, dy);
+      plein();
+    }
+    // Tiroir ouvert, carte poussée au bord, tiroir refermé : la vue revient combler la place.
+    c.masque = { haut: 0, bas: 0, gauche: 0, droite: 200 };
+    c.deplacer(-9999, 0);
+    c.masque = { haut: 0, bas: 0, gauche: 0, droite: 0 };
+    c.recaler();
+    c.avancer(1);
+    plein();
+  }
+});
+
+it('un domaine presque aussi grand que son pays remplit l’écran, sans bandes sur les côtés', () => {
+  const c = new CameraJeu({ largeur: 200, hauteur: 200 }, () => ({ x0: 40, y0: 50, x1: 190, y1: 141 }));
+  c.tailler(844, 390, { haut: 52, bas: 0, gauche: 0, droite: 74 });
+  c.recadrerTerrain(false);
+  expect(c.versEcran({ x: 0, y: 0 }).x).toBeCloseTo(0, 1);
+  expect(c.versEcran({ x: 200, y: 0 }).x).toBeCloseTo(770, 1);
+});
