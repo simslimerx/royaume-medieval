@@ -235,6 +235,13 @@ Accessoires par pièce :
 
 **Plans de travail de cuisine** (demande du créateur) : une famille de plus, du billot à l'office royal. Ils s'alignent le long d'un mur pour former une cuisine. Usage validé par le créateur, à construire à l'étape 3 : une cuisine complète réunit un feu, un plan de travail et une réserve ; chaque plan de travail offre des postes, et plus il y a de postes, plus les repas sont vite prêts ou meilleurs, ce qui compte pour le bonheur de la famille, et pour la production d'une taverne ou d'une boulangerie.
 
+**À lancer dès que le prototype de l'étape 1 est livré** (décidé par le créateur) : deux lots de dessin.
+
+1. Les accessoires de décor de la liste ci-dessous (« Accessoires par pièce »), chat et chien compris.
+2. Les ruches (cire et miel), la serre, et les réserves de plein air : bûcher, meule de foin, tas de pierres.
+
+Gardés pour après l'essai du prototype : animaux de cour, meubles d'atelier, détails de toit (lucarnes, lierre, balcons).
+
 **Idées de meubles gardées pour plus tard** : table ronde et tabourets, banquette sous la fenêtre, comptoir, métier à tisser, rouet, établi, berceau, peau de bête au sol, sacs de grain, caisses, jarres, bibliothèque haute, canapé, fauteuil rouge.
 
 Chaque meuble se déplace et tourne librement, avec choix du bois, du tissu, de la couleur et du motif. Finitions royales : or, émeraude, lapis-lazuli, diamant.
