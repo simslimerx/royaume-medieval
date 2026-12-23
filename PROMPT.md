@@ -81,10 +81,10 @@ Printemps, été, automne et hiver changent le feuillage, les champs, la neige s
 
 ## 3. La carte
 
-- 500 × 500 cases, 1 case = environ 1 mètre **(proposition)**.
+- 200 × 200, 500 × 500 ou 1 000 × 1 000 cases au choix, 1 case = 1 mètre (décision du créateur, voir plus bas).
 - Générée à partir d'une graine, différente à chaque partie, avec plaines, forêts et montagnes. Rivière, lac ou océan selon le tirage : aucun n'est obligatoire.
 - Garantis au départ un terrain cultivable, du bois et de la pierre accessibles.
-- Le territoire s'achète par tuiles de 20 × 20 cases **(proposition)**. Le prix dépend du sol, de l'eau et de la distance au village.
+- Le territoire s'achète case par case, soit mètre par mètre (décision du créateur, voir plus bas). Le prix dépend du sol, de l'eau et de la distance au village.
 - Le terrain décide de la production :
   - plaine : blé, légumes, élevage
   - terrain humide : riz
@@ -96,12 +96,12 @@ Printemps, été, automne et hiver changent le feuillage, les champs, la neige s
 
 ### Décisions du créateur pour la carte (étape 2)
 
-- **Taille** : 200 × 200 mètres d'abord. On agrandira plus tard si le téléphone suit.
-- **Départ** : le joueur commence avec quatre tuiles, soit 40 × 40 mètres.
+- **Taille** : au choix en créant la partie : petite (200 × 200 mètres), moyenne (500 × 500) ou grande (1 000 × 1 000). Le but du créateur est la plus grande carte possible par rapport à une maison ; la case reste de 1 mètre, car les maisons se meublent pièce par pièce.
+- **Départ** : le joueur commence avec un terrain de 40 × 40 mètres.
 - **Se déplacer** : pas de mini-carte. Un bouton ramène à sa maison ; on glisse la carte au doigt.
 - **Vue de loin** : quand on dézoome beaucoup, la carte devient un dessin simplifié façon carte ancienne (forêts, rivières, toits).
 - **Saisons** : printemps 12 jours de jeu, été 14, automne 12, hiver 10. L'année dure 48 jours.
-- **Tuiles** : chaque tuile affiche déjà son prix, mais reste gratuite jusqu'à l'étape 3.
+- **Achat du terrain** : mètre par mètre, et non par blocs de 20 × 20. Le joueur agrandit son terrain en peignant au doigt les cases voulues, voisines de ce qu'il possède déjà. Le prix s'affiche par case (selon le sol, l'eau et la distance) et pour l'ensemble de la zone peinte, mais tout reste gratuit jusqu'à l'étape 3.
 - **Routes** : tracées librement au doigt, comme les chemins du jardin.
 - **Vue de départ au téléphone tenu debout** : le terrain entier, quitte à tout voir plus petit.
 - **Serres** : une seule sorte. Les serres à poser d'un bloc (petite et grande) remplacent la serre « bâtiment à construire » et produisent les légumes de serre.
