@@ -362,6 +362,7 @@ Sources de revenus : ventes, magasins, loyers, exportation, impôts.
 - **Au début, le joueur est seul** : un seul personnage, le sien. Il engage d'autres gens ensuite.
 - **Départ avec un petit baluchon** : quelques outils, de quoi manger une dizaine de jours, un peu de bois et quelques pièces. Assez pour bâtir un abri, pas plus.
 - **Les gens marchent sur la carte** : chacun se déplace vraiment jusqu'à son travail et rapporte ce qu'il récolte à la réserve. La distance compte.
+- **Qui obéit à qui** (précision du créateur) : au début, le joueur contrôle directement son paysan et lui donne des ordres précis (va couper, récolte, porte). Quand il a une famille ou des ouvriers à sa solde, c'est son personnage qui leur donne des ordres. Sans ordre, ses gens s'occupent d'eux-mêmes selon leur métier. Le reste de la population ne se commande jamais : chacun vit selon sa vocation, avec réalisme.
 - **Je désigne, ils s'organisent** : le joueur marque ce qu'il faut faire (arbres à couper, champ à semer, maison à bâtir) et règle les priorités ; chacun prend la tâche la plus utile selon son métier.
 - **Un chantier qui avance** : une maison tracée apparaît en chantier ; les matériaux y sont apportés et elle se monte en plusieurs jours. Un meuble arrive quand l'artisan l'a fait.
 - **Sommeil et besoins** : sommeil, faim, froid en hiver, repos. Chaque besoin compte et se voit.
