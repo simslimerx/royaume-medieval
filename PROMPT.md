@@ -366,6 +366,9 @@ Sources de revenus : ventes, magasins, loyers, exportation, impôts.
 - **Portée de voix** : pour donner un ordre à quelqu'un à sa solde, le personnage du joueur doit être près de lui. Un ordre donné de trop loin reste en attente et se transmet à la première rencontre.
 - **Ordres permanents** : un ordre peut valoir chaque jour (« tu coupes du bois ici tous les jours »), ou prendre la forme d'une liste de travaux rangés selon les besoins du joueur. La personne les suit seule jusqu'à nouvel ordre.
 - **Le babillard** (idée du créateur) : un panneau d'affichage que le joueur pose sur son domaine. Il y affiche ses travaux, ponctuels ou permanents, sans avoir à rejoindre chacun. Les gens à sa solde qui n'ont plus rien à faire, et plus tard ceux qui cherchent du travail (journaliers, familles indépendantes), viennent y lire les avis et prennent celui qui leur convient.
+  - Pour afficher ou changer un avis, le personnage du joueur doit se rendre au babillard, ou en charger quelqu'un de confiance (un intendant, plus tard).
+  - On voit les papiers s'accumuler sur le panneau, et disparaître quand le travail est fait.
+  - Plusieurs babillards possibles, chacun pour sa zone : chacun va au plus proche.
 - **Le personnage du joueur travaille toujours de ses mains** tant que le joueur le veut, même devenu employeur.
 - **Obéissance** : quelqu'un à sa solde obéit s'il est payé et pas à bout. Non payé, affamé ou épuisé, il travaille mal, puis s'en va, après avoir prévenu.
 - **Famille du joueur** : aucune au départ. Le personnage reste seul jusqu'à l'arrivée d'autres familles, puis peut se marier dans le village (étape 4).
