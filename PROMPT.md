@@ -213,6 +213,7 @@ Accessoires par pièce :
 - Une finition coûte de l'argent et des matériaux, comme tout achat. Les finitions arrivent à l'étape 4, avec les familles et leurs dépenses.
 - **Le choix de la famille** (décidé par le créateur) : quand elle peut monter d'un niveau, une famille choisit pour chaque meuble entre acheter un meuble neuf du niveau supérieur, garder le sien et l'améliorer, ou faire les deux (améliorer l'ancien et acheter le neuf). Acheter coûte toujours plus cher qu'améliorer. Une famille économe améliore, une famille dépensière achète. Le joueur fait ce choix lui-même pour sa propre maison.
 - Un niveau n'a pas besoin d'un meuble entièrement nouveau : il peut être le meuble du niveau précédent, en plus beau.
+- Les finitions commencent dès le niveau 2, pour que les familles modestes puissent aussi améliorer : bois raboté et huilé (niveau 2), bois peint (niveau 3), puis ciré à ferrures de laiton (5), sculpté (6), marqueté (7), doré (8), serti de pierres (9).
 - Un meuble amélioré compte un peu moins qu'un meuble neuf pour faire monter la maison au niveau suivant : pour monter, une famille doit acheter au moins quelques meubles neufs.
 - Quand une famille achète un meuble neuf, elle choisit ce que devient l'ancien, selon son caractère et la place : le garder dans une autre pièce, le revendre au marché pour une partie de son prix, ou le donner à une famille plus pauvre. Les meubles d'occasion circulent dans le village.
 
@@ -232,11 +233,11 @@ Tout se pose librement, avec rotation, comme les meubles. La liste détaillée e
 - **Fleurs** : roses, lavande, tulipes, marguerites, tournesols, coquelicots, massif mixte
 - **Sols et routes** : terre, gravier, pavés, dalles, planches, brique, tracés en courbe libre, avec ponts sur l'eau
 
-**Pancartes** (demande du créateur) : plusieurs styles de pancartes à poser. Le joueur écrit lui-même leur texte, et ce texte s'affiche quand on s'approche.
+**Pancartes** (demande du créateur) : plusieurs styles de pancartes à poser. Le joueur écrit lui-même leur texte. Le texte ne se dessine pas sur la pancarte : il apparaît dans une bulle quand on zoome. Sa longueur dépend de la pancarte (30, 40 ou 60 caractères).
 
 Clôtures, haies et routes se tracent d'un geste du doigt. Les plantes poussent et changent avec les saisons. Chaque lumière éclaire réellement la nuit. Les beaux aménagements augmentent le bonheur et la valeur des parcelles voisines.
 
-## 8. Les ressources (46, plus 12 ajoutées)
+## 8. Les ressources (46, plus 14 ajoutées)
 
 - **Primaires (21)** : bois, pierre, argile, sable, charbon, fer, cuivre, or, marbre, lapis-lazuli, émeraude, diamant, blé, riz, légumes, légumes de serre, fruits, laine, lait, poisson, peaux
 - **Construction (8)** : planches, briques, tuiles, verre, pierre taillée, marbre poli, clous, chaux
@@ -249,7 +250,8 @@ Les ressources se débloquent progressivement. Au départ, huit ressources : boi
 
 **Décisions du créateur sur les recettes :**
 
-- Douze ressources s'ajoutent aux 46, pour des chaînes plus réalistes. Total : 58.
+- Quatorze ressources s'ajoutent aux 46, pour des chaînes plus réalistes. Total : 60.
+  - étain (montagne : baignoire, vaisselle) et bois précieux (acheté aux caravanes, pour la marqueterie) ;
   - fourrage (nourrit les bêtes), suif (graisse, pour les bougies des pauvres), graines et plants (pour le jardin) ;
   - plomb (toit de plomb, fenêtres à losanges, vitraux) et ardoise (toits), tirés de la montagne ;
   - paille (chaume, paillasses, torchis), obtenue en même temps que le blé ;
@@ -280,7 +282,7 @@ Sources de revenus : ventes, magasins, loyers, exportation, impôts.
 
 **Calcul des coûts** (décidé avec le créateur) : aucun prix n'est écrit à la main. Chaque chose a une recette, et son coût vaut les matériaux utilisés plus les jours de travail multipliés par le salaire de l'artisan. Un meuble a sa recette dans le catalogue. Une maison se chiffre sur son plan : murs au mètre, sols et toit au mètre carré, portes et fenêtres à la pièce, durée selon la surface et le nombre d'ouvriers. Les modèles d'un même meuble ont le même coût.
 
-**Écart entre pauvre et riche validé par le créateur :** le mur de marbre coûte environ 19 fois le mur de bois, une maison d'artisan vide environ 7 fois une chaumière. On ajustera en jouant.
+**Écart entre pauvre et riche validé par le créateur :** le mur de marbre coûte environ 19 fois le mur de bois, une maison d'artisan vide environ 7 fois une chaumière (à maintenir même quand d'autres prix changent). On ajustera en jouant.
 
 **Échelle validée par le créateur :** un jour de paysan vaut 10 pièces ; une paillasse coûte environ 3 jours, un lit en bois 3 semaines, une chaumière vide 2 mois. Démolir rend la moitié des matériaux, jamais le travail. Un tapis se paie au mètre carré. Une porte ou une fenêtre a un prix fixe selon son modèle, quelle que soit sa largeur, et le mur derrière est compté plein.
 
