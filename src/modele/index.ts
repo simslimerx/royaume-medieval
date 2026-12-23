@@ -7,6 +7,7 @@ export type { Ouverture, OuverturePlacee, Piece, PlanMaison, SegmentMur } from '
 export { placerOuvertures, segmentsMur } from './plan';
 export { versLocal, versMonde } from './geometrie';
 export { LARGEURS } from './assemblage';
+export { JEU_OBJET, empriseObjet } from './regles';
 export { ANGLE_MIN, ARETE_MIN, LARGEUR_MIN, SURFACE_MIN } from './regles';
 
 export type { Aimant, OptionsAimant, OptionsRotation } from './aimants';

@@ -3,7 +3,7 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import { type ResultatDetaille, contoursMonde, creerPiece, etatInitial, poseMonde, tailleMeuble, tousLesIds } from '../../src/modele';
 import { contient, penetration } from '../../src/modele/geometrie';
 import { type PlanMaison, estConvexe, segmentsMur } from '../../src/modele/plan';
-import { enTravers } from '../../src/modele/regles';
+import { empriseObjet, enTravers, tailleObjet } from '../../src/modele/regles';
 import type { Vec } from '../../src/rendu/contrat';
 
 export const p = (x: number, y: number): Vec => ({ x, y });
@@ -50,6 +50,14 @@ export function verifierInvariants(e: EtatJeu, contexte = ''): void {
     for (const v of c) expect(Math.min(v.x, v.y, e.terrain.largeur - v.x, e.terrain.hauteur - v.y), `terrain ${contexte}`).toBeGreaterThan(-1e-5);
     for (const d of toutes.slice(i + 1)) expect(penetration(c, d).profondeur, `chevauchement ${contexte}`).toBeLessThanOrEqual(0.05 + 1e-6);
   });
+  const objets = e.exterieurs.map((x) => ({ x, c: empriseObjet(x), t: tailleObjet(x) })).filter((o) => o.c);
+  for (const [i, o] of objets.entries()) {
+    for (const v of o.c!) expect(Math.min(v.x, v.y, e.terrain.largeur - v.x, e.terrain.hauteur - v.y), `objet sur le terrain ${contexte}`).toBeGreaterThan(-0.351);
+    for (const c of toutes) expect(penetration(c, o.c!).profondeur, `${o.x.type} dans une maison ${contexte}`).toBeLessThanOrEqual(0.351);
+    for (const q of objets.slice(i + 1)) {
+      if (Math.min(Math.max(o.t!.l, o.t!.h), Math.max(q.t!.l, q.t!.h)) >= 2) expect(penetration(o.c!, q.c!).profondeur, `${o.x.type} sur ${q.x.type} ${contexte}`).toBeLessThanOrEqual(0.351);
+    }
+  }
   for (const m of e.meubles) {
     const { x, y, angle } = poseMonde(e, m);
     const t = tailleMeuble(m);

@@ -4,8 +4,8 @@ import type { Vec } from '../rendu/contrat';
 import { type EtatModele, numeros } from './etat';
 import { boite, estPoint, normaliserAngle, plus } from './geometrie';
 import { type OptionsGeste } from './pieces';
-import { borner, calerExterieur, fauteExterieur, fauteTrace, rayonTotal } from './regles';
-import { IMMOBILE, INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec, glisser, refuser, surPlace } from './resultat';
+import { borner, calerExterieur, calerPied, fauteEmprise, fauteExterieur, fauteTrace, rayonTotal } from './regles';
+import { type Faute, IMMOBILE, INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec, glisser, refuser, surPlace } from './resultat';
 import { PAS_DE_TEXTE, type TraceEcrite, champTexte, texteRefuse } from './texte';
 import { LONGUEUR_TRACE_MIN, lisserTrace, longueurTrace } from './trace';
 
@@ -26,9 +26,9 @@ const cibleObjet = (exterieurId: string): Cible => ({ genre: 'exterieur', exteri
 const objetDe = (etat: EtatJeu, id: string): ExterieurPose | undefined => etat.exterieurs.find((e) => e.id === id);
 
 /** L'objet à la place valable la plus proche de celle qu'il demande. */
-function caler(etat: EtatJeu, e: ExterieurPose): ExterieurPose | { raison: string; zone?: Vec[] } {
+function caler(etat: EtatJeu, e: ExterieurPose, rentrer = true): ExterieurPose | Faute {
   if (!estPoint(e) || !Number.isFinite(e.angle)) return { raison: POSITION_ILLISIBLE };
-  const p = calerExterieur(etat, e);
+  const p = calerExterieur(etat, e, rentrer);
   return p ? { ...e, ...p } : (fauteExterieur(etat, e) ?? { raison: 'Il n’y a pas de place ici.' });
 }
 
@@ -52,21 +52,53 @@ export function poserExterieur(etat: EtatJeu, demande: { type: string; point: Ve
 
 const borneEchelle = (v: number): number => (Number.isFinite(v) ? Math.max(ECHELLES.min, Math.min(ECHELLES.max, v)) : 1);
 
-function modifier(etat: EtatJeu, id: string, faire: (e: ExterieurPose) => ExterieurPose): ResultatDetaille {
+const memePlace = (a: ExterieurPose, b: ExterieurPose): boolean =>
+  Math.hypot(a.x - b.x, a.y - b.y) < IMMOBILE && Math.abs(a.angle - b.angle) < IMMOBILE && a.modele === b.modele && a.echelle === b.echelle;
+
+/** `approcher` : ce qu'on peut faire de plus proche quand la demande est impossible, à partir de l'objet d'avant. */
+function modifier(etat: EtatJeu, id: string, faire: (e: ExterieurPose) => ExterieurPose, approcher?: (avant: ExterieurPose, permis: (e: ExterieurPose) => boolean) => ExterieurPose, rentrer = true): ResultatDetaille {
   const avant = objetDe(etat, id);
   if (!avant) return echec(INTROUVABLE.exterieur);
   const voulu = faire(avant);
   if (!estPoint(voulu) || !Number.isFinite(voulu.angle)) return echec(POSITION_ILLISIBLE);
-  const e = caler(etat, voulu);
-  if ('raison' in e) return surPlace(etat, cibleObjet(id), e);
-  const { x, y, angle, modele, echelle } = avant;
-  if (Math.hypot(e.x - x, e.y - y) < IMMOBILE && Math.abs(e.angle - angle) < IMMOBILE && e.modele === modele && e.echelle === echelle) return surPlace(etat, cibleObjet(id));
-  return { ok: true, etat: { ...etat, exterieurs: etat.exterieurs.map((x) => (x.id === id ? e : x)) }, cible: cibleObjet(id) };
+  if (memePlace(avant, voulu)) return surPlace(etat, cibleObjet(id));
+  const finir = (e: ExterieurPose, faute?: Faute): ResultatDetaille =>
+    memePlace(avant, e) ? surPlace(etat, cibleObjet(id), faute) : {
+      ok: true,
+      etat: { ...etat, exterieurs: etat.exterieurs.map((x) => (x.id === id ? e : x)) },
+      cible: cibleObjet(id),
+      ...(faute && { bloque: true, avis: faute.raison, zone: faute.zone }),
+    };
+  const e = caler(etat, voulu, rentrer);
+  if (!('raison' in e)) return finir(e);
+  // Déjà mal placé (ancienne partie, maison bâtie contre lui) : on le laisse bouger, pour pouvoir l'en sortir.
+  if (fauteEmprise(etat, avant)) {
+    const pied = calerPied(etat, voulu);
+    if (pied) return finir({ ...voulu, ...pied });
+  }
+  const proche = approcher?.(avant, (x) => !fauteExterieur(etat, x));
+  return finir(proche && !fauteExterieur(etat, proche) ? proche : avant, e);
 }
 
 /** Déplace un objet : `point` est la nouvelle position de son pied. */
-export const deplacerExterieur = (etat: EtatJeu, id: string, point: Vec): ResultatDetaille => modifier(etat, id, (e) => ({ ...e, x: point.x, y: point.y }));
-export const tournerExterieur = (etat: EtatJeu, id: string, angle: number): ResultatDetaille => modifier(etat, id, (e) => ({ ...e, angle: normaliserAngle(angle) }));
+export const deplacerExterieur = (etat: EtatJeu, id: string, point: Vec): ResultatDetaille =>
+  modifier(etat, id, (e) => ({ ...e, x: point.x, y: point.y }), (avant, permis) => {
+    const vers = (d: Vec): ExterieurPose => ({ ...avant, ...plus(avant, d) });
+    const d = glisser({ x: point.x - avant.x, y: point.y - avant.y }, (v) => permis(vers(v)), avant.angle);
+    return Math.hypot(d.x, d.y) < 1e-3 ? avant : vers(d);
+  });
+/**
+ * Tourne un objet. Refusé si sa longueur ne tient pas à cet angle : il ne se déplace pas de lui-même, et un quart
+ * de tour ne s'arrête pas en chemin. (Au doigt, garder le dernier angle accepté.)
+ */
+export function tournerExterieur(etat: EtatJeu, id: string, angle: number): ResultatDetaille {
+  const avant = objetDe(etat, id);
+  if (!avant) return echec(INTROUVABLE.exterieur);
+  if (!Number.isFinite(angle)) return echec(POSITION_ILLISIBLE);
+  const voulu = { ...avant, angle: normaliserAngle(angle) };
+  const faute = memePlace(avant, voulu) || fauteEmprise(etat, avant) ? null : fauteEmprise(etat, voulu);
+  return faute ? refuser(faute) : modifier(etat, id, () => voulu, undefined, false);
+}
 
 export function changerExterieur(etat: EtatJeu, id: string, choix: { modele?: number; echelle?: number }): ResultatDetaille {
   const e = objetDe(etat, id);

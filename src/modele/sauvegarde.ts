@@ -10,7 +10,7 @@ import { TAILLE_TAPIS } from './meubles';
 import { type TraceEcrite, champTexte } from './texte';
 import type { Ouverture, Piece, PlanMaison } from './plan';
 import { erreurStyle } from './styles';
-import { borner, calerExterieur, calerMeuble, enTravers, fauteTrace, verifierPieces } from './regles';
+import { borner, calerPied, calerMeuble, enTravers, fauteTrace, verifierPieces } from './regles';
 
 /** Sauvegarde en texte. La lecture ne lève jamais d'erreur : elle répare ce qui peut l'être, ou explique le refus. */
 
@@ -184,7 +184,8 @@ function lire(b: Brut, version: number): Lecture {
       ...(e['echelle'] !== undefined && { echelle: Math.max(0.2, Math.min(3, nombre(e['echelle'], 1))) }),
       ...lireTexte(type, e['texte']),
     };
-    const place = calerExterieur(etat, objet);
+    // Deux grands objets qui se chevauchent depuis longtemps restent comme ils sont : on ne vérifie que le pied.
+    const place = calerPied(etat, objet);
     if (!place) reparer('Un objet mal placé a été retiré.');
     else {
       if (place.x !== objet.x || place.y !== objet.y) reparer('Un objet mal placé a été déplacé.');

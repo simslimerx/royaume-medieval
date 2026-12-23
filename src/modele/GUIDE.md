@@ -18,7 +18,7 @@ Le modèle est de la logique pure : aucun écran, aucun DOM (sauf `stockage.ts`)
   - `bloque: true` : le geste a été **arrêté à la limite** (il glisse le long de l'obstacle) ; `avis` dit laquelle, `zone` la montre. L'état rendu est valable.
   - `avis` sans `bloque` : quelque chose d'autre a changé. Montre toujours la phrase : ouverture retirée, déplacée ou qui donne maintenant sur une autre pièce ; meuble rangé parce qu'un mur passait dessus ; meuble du jardin entré dans la maison ; maisons réunies ou coupées.
 
-Les gestes d'étirement, de déplacement et de rotation d'une chose déjà posée ne sont **jamais refusés en cours de route** : collés à une limite dès le départ, ils rendent `ok: true, bloque: true` avec l'état d'origine. `{ bloquer: false }` les fait refuser au lieu de s'arrêter. Seules les créations (pièce, copie, plan, ouverture, tracé) et les changements de réglage peuvent être refusés.
+Les gestes d'étirement, de déplacement et de rotation d'une chose déjà posée ne sont **jamais refusés en cours de route** (sauf `tournerExterieur` pour un grand objet, voir « Ce que font les limites ») : collés à une limite dès le départ, ils rendent `ok: true, bloque: true` avec l'état d'origine. `{ bloquer: false }` les fait refuser au lieu de s'arrêter. Seules les créations (pièce, copie, plan, ouverture, tracé) et les changements de réglage peuvent être refusés.
 
 Un geste sans mouvement rend l'état d'origine **lui-même** (`r.etat === base`), et `pousser` l'ignore : toucher sans bouger ne crée pas de pas et ne vide pas « refaire ».
 
@@ -239,9 +239,14 @@ Un plan personnel se pose avec la même commande `poserPlan`. La liste vit hors 
 | Coin, mur, pièce ou maison déjà collés à la limite | `bloque`, état d'origine : jamais refusé |
 | Mur posé ou poussé sur un meuble, dedans ou au jardin | le meuble est rangé à la place la plus proche, `avis` le dit |
 | Mur poussé sur un meuble qui n'a plus aucune place | le mur s'arrête (`bloque`) ; une création est refusée |
+| Grand objet du dehors (serre, étal, charrette…) posé sur une maison, sur un autre grand objet, ou tourné là où il ne tient pas | refusé, avec son emprise en `zone` |
+| Grand objet poussé contre une maison, un autre grand objet | arrêté à la limite (`bloque`) |
+| Maison bâtie, étirée, déplacée, tournée ou copiée contre un tel objet | comme contre un arbre : refusée ou arrêtée |
 | Aller-retour du doigt en traçant une clôture | une seule ligne ; une boucle doit entourer au moins 0,5 m² |
 | Pièce tracée autour d'un meuble de jardin | le meuble entre dans la maison |
 | Mur devenu trop court pour sa porte | porte retirée, `avis` le dit |
+
+**Emprise des objets du dehors.** Un objet dont la fiche donne `l` et `h` occupe ce rectangle, tourné et mis à l'échelle avec lui : `empriseObjet(objet)` le rend dans le monde (`null` pour un arbre, dont la couronne surplombe, et pour un objet mural). Il peut mordre de 0,35 m (`JEU_OBJET`) sur une maison. Entre eux, seuls les objets d'au moins 2 m de long s'évitent : une lanterne se pose dans une serre. Posé ou déplacé, l'objet entier rentre sur le terrain. `tournerExterieur` est la seule rotation refusée en cours de route : garde alors le dernier angle accepté. Ce qui se chevauchait déjà dans une ancienne partie se charge tel quel et reste déplaçable.
 
 Une pièce : 1 m de large au moins dans tous les sens, 2 m², murs de 0,4 m au moins (pour les pans coupés), coins de 30° au moins.
 

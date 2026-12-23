@@ -19,6 +19,10 @@ export const ARETE_MIN = 0.4;
 export const ANGLE_MIN = Math.PI / 6;
 /** Une clôture peut entrer d'autant dans une maison (l'épaisseur du mur, à peu près). */
 const JEU_TRACE = 0.3;
+/** Un objet du dehors peut dépasser d'autant du terrain, entrer d'autant dans une maison ou dans un autre grand objet. */
+export const JEU_OBJET = 0.35;
+/** À partir de cette longueur (m), un objet du dehors est « grand » : deux grands objets ne se chevauchent pas. */
+export const GRAND_OBJET = 2;
 /** Un meuble peut mordre d'autant sur l'axe d'un mur. */
 const JEU_MEUBLE = 0.05;
 const EPS = 1e-6;
@@ -34,6 +38,7 @@ export const RAISONS = {
   maison: 'Cette maison chevaucherait la maison voisine.',
   arbre: 'Un arbre ou un objet se trouve à cet endroit.',
   trace: 'Une clôture passe à cet endroit.',
+  objet: 'Un autre objet occupe déjà cette place.',
 } as const;
 
 export const dansTerrain = (t: Terrain, p: Vec, marge = 0): boolean =>
@@ -123,6 +128,37 @@ const touchePied = (contour: readonly Vec[], e: ExterieurPose): boolean => {
   return distancePolygone(contour, e) < r;
 };
 
+type Place = Pick<ExterieurPose, 'type' | 'x' | 'y' | 'angle' | 'echelle'>;
+
+/** Longueur et profondeur au sol d'un objet du dehors ; null pour un arbre (sa couronne surplombe) ou un objet fixé à un mur. */
+export function tailleObjet(e: Pick<ExterieurPose, 'type' | 'echelle'>): { l: number; h: number } | null {
+  const f = ficheExterieur(e.type) as (DefPose & { l?: number; h?: number; contreMur?: boolean }) | undefined;
+  if (!f?.l || !f.h || f.contreMur) return null;
+  const k = e.echelle ?? 1;
+  return { l: f.l * k, h: f.h * k };
+}
+
+const emprises = new WeakMap<Place, Vec[] | null>();
+/** Rectangle qu'occupe un objet du dehors, tourné avec lui ; null s'il n'a pas de dimensions (voir `tailleObjet`). */
+export function empriseObjet(e: Place): Vec[] | null {
+  let res = emprises.get(e);
+  if (res === undefined) {
+    const t = tailleObjet(e);
+    emprises.set(e, (res = t && rectangle(e.x, e.y, t.l, t.h, e.angle)));
+  }
+  return res;
+}
+const estGrand = (e: Place): boolean => {
+  const t = tailleObjet(e);
+  return !!t && Math.max(t.l, t.h) >= GRAND_OBJET - EPS;
+};
+/** Rayon du cercle qui contient tout ce qui gêne d'un objet. */
+export function rayonGenant(e: ExterieurPose): number {
+  const t = tailleObjet(e);
+  return Math.max(rayonPied(e), t ? Math.hypot(t.l, t.h) / 2 : 0);
+}
+const mord = (a: readonly Vec[], b: readonly Vec[]): boolean => !loin(a, b, -JEU_OBJET) && penetration(a, b).profondeur > JEU_OBJET;
+
 /** Segments d'un tracé, y compris celui qui le ferme. */
 export function segmentsTrace(t: Pick<TracePose, 'trace' | 'ferme'>): [Vec, Vec][] {
   const res = t.trace.slice(1).map((p, i): [Vec, Vec] => [t.trace[i]!, p]);
@@ -162,7 +198,12 @@ export function verifierPieces(etat: EtatJeu, maisons: readonly PlanMaison[], to
       }
     }
     for (const e of etat.exterieurs) {
-      if (!estMural(e.type) && touchePied(p.contour, e)) return { raison: RAISONS.arbre, zone: polygoneRegulier(e.x, e.y, rayonPied(e), 12) };
+      if (!estMural(e.type) && touchePied(p.contour, e)) return { raison: RAISONS.arbre, zone: empriseObjet(e) ?? polygoneRegulier(e.x, e.y, rayonPied(e), 12) };
+      const emprise = empriseObjet(e);
+      if (!emprise || !mord(p.contour, emprise)) continue;
+      // Ils se chevauchaient déjà (ancienne partie) : ce geste n'y est pour rien, et il faut pouvoir les séparer.
+      const deja = etat.maisons.some((m) => m.pieces.some((x, i) => x.id === p.id && mord(contoursMonde(m)[i]!, emprise)));
+      if (!deja) return { raison: RAISONS.arbre, zone: emprise };
     }
     for (const t of etat.traces) {
       const s = traverse(p.contour, t);
@@ -172,8 +213,8 @@ export function verifierPieces(etat: EtatJeu, maisons: readonly PlanMaison[], to
   return null;
 }
 
-/** Un objet d'extérieur reste sur le terrain et ne pousse pas dans une maison. */
-export function fauteExterieur(etat: EtatJeu, e: ExterieurPose): Faute | null {
+/** Le pied d'un objet d'extérieur reste sur le terrain et hors des maisons. */
+function fautePied(etat: EtatJeu, e: ExterieurPose): Faute | null {
   const r = rayonPied(e);
   const zone = polygoneRegulier(e.x, e.y, r, 12);
   if (!dansTerrain(etat.terrain, e, r)) return { raison: 'Cet objet sort du terrain.', zone };
@@ -182,12 +223,36 @@ export function fauteExterieur(etat: EtatJeu, e: ExterieurPose): Faute | null {
   return null;
 }
 
-/** Position valable la plus proche pour un objet d'extérieur, ou null. */
-export function calerExterieur(etat: EtatJeu, e: ExterieurPose): Vec | null {
+/** L'emprise entière tient sur le terrain, hors des maisons et des autres grands objets, à `JEU_OBJET` près. */
+export function fauteEmprise(etat: EtatJeu, e: ExterieurPose): Faute | null {
+  const emprise = empriseObjet(e);
+  if (!emprise) return null;
+  if (emprise.some((p) => !dansTerrain(etat.terrain, p, -JEU_OBJET))) return { raison: 'Cet objet sort du terrain.', zone: emprise };
+  if (etat.maisons.some((m) => contoursMonde(m).some((c) => mord(c, emprise)))) return { raison: 'Il y a une maison à cet endroit.', zone: emprise };
+  return voisinsGrands(etat, e).some((c) => mord(c, emprise)) ? { raison: RAISONS.objet, zone: emprise } : null;
+}
+const voisinsGrands = (etat: EtatJeu, e: ExterieurPose): Vec[][] => (estGrand(e) ? etat.exterieurs.filter((x) => x.id !== e.id && estGrand(x)).map((x) => empriseObjet(x)!) : []);
+
+export const fauteExterieur = (etat: EtatJeu, e: ExterieurPose): Faute | null => fauteEmprise(etat, e) ?? fautePied(etat, e);
+
+/**
+ * Position valable la plus proche pour un objet d'extérieur, ou null : son pied s'écarte des maisons, et l'objet entier
+ * rentre sur le terrain (sauf si `rentrer` est faux). Une emprise qui gêne encore est un refus : on n'emmène pas une serre ailleurs.
+ */
+export function calerExterieur(etat: EtatJeu, e: ExterieurPose, rentrer = true): Vec | null {
+  let p = calerPied(etat, e);
+  if (!p) return null;
+  const emprise = rentrer ? empriseObjet({ ...e, ...p }) : null;
+  if (emprise) p = plus(p, ramener(etat.terrain, emprise));
+  return fauteExterieur(etat, { ...e, ...p }) ? null : p;
+}
+
+/** Position la plus proche où le PIED de l'objet ne gêne pas, ou null. C'est tout ce qu'on exige d'une ancienne sauvegarde. */
+export function calerPied(etat: EtatJeu, e: ExterieurPose): Vec | null {
   const r = rayonPied(e);
   let p = borner(etat.terrain, e, r);
   for (let k = 0; k < 8; k++) {
-    if (!fauteExterieur(etat, { ...e, ...p })) return p;
+    if (!fautePied(etat, { ...e, ...p })) return p;
     for (const c of etat.maisons.flatMap((m) => contoursMonde(m))) {
       if (!touchePied(c, { ...e, ...p })) continue;
       const d = enfoncement(c, p);

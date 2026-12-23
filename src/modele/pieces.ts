@@ -6,7 +6,7 @@ import { contoursMonde, maisonDe, numeros } from './etat';
 import { aire, boite, contient, cote, croiser, croix, distance, distancePolygone, estPoint, fois, moins, penetration, plus, projeter, scalaire, versLocal, versMonde } from './geometrie';
 import { type Ouverture, type Piece, type PlanMaison, TOLERANCE, placerOuvertures } from './plan';
 import { type Projet, rangerMeubles, verifierProjet } from './rangement';
-import { ARETE_MIN, RAISONS, borner, eloignes, rayonPied, seCroise, verifierPieces } from './regles';
+import { ARETE_MIN, RAISONS, borner, eloignes, rayonGenant, seCroise, verifierPieces } from './regles';
 import { type Faute, IMMOBILE, INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec, glisser, limiter, refuser, surPlace } from './resultat';
 
 /** Commandes sur les pièces : créer, étirer, couper, déplacer, changer de matériau, supprimer, dupliquer. */
@@ -422,7 +422,7 @@ export function bornerDeplacement(etat: EtatJeu, avec: (d: Vec) => Projet, ids: 
   const utiles = new Set(etat.maisons.filter((m) => m.pieces.some((p) => ids.has(p.id)) || surTrajet(contoursMonde(m))).map((m) => m.id));
   const allege: EtatJeu = {
     ...etat,
-    exterieurs: etat.exterieurs.filter((e) => surTrajet([carre(e, rayonPied(e))])),
+    exterieurs: etat.exterieurs.filter((e) => surTrajet([carre(e, rayonGenant(e))])),
     traces: etat.traces.filter((t) => surTrajet([t.trace])),
   };
   const permis = (v: Vec): boolean => {

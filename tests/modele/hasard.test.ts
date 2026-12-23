@@ -5,6 +5,7 @@ import { placerOuvertures } from '../../src/modele/plan';
 import { type Alea, creerAlea } from '../../src/rendu/alea';
 import { creerMaison } from '../../src/rendu/maison';
 import { EXTERIEUR } from '../../src/donnees/exterieur';
+import { MOBILIER } from '../../src/donnees/mobilier';
 import { MEUBLES } from '../../src/donnees/meubles';
 import { geler, p, verifierInvariants } from './outils';
 
@@ -18,7 +19,7 @@ const surPiece = (f: (e: EtatJeu, a: Alea, m: string, q: string, n: number) => M
   return f(e, a, m.id, q.id, q.contour.length);
 });
 const parmi = <T extends { id: string }>(l: (e: EtatJeu) => readonly T[], f: (e: EtatJeu, a: Alea, id: string) => M.ResultatDetaille): Commande => (e, a) => (l(e).length ? f(e, a, a.choix(l(e)).id) : null);
-const poses = Object.entries(EXTERIEUR).filter(([, f]) => f.mode === 'pose').map(([k]) => k);
+const poses = Object.entries({ ...EXTERIEUR, ...MOBILIER }).filter(([, f]) => f.mode === 'pose').map(([k]) => k);
 const traces = Object.entries(EXTERIEUR).filter(([, f]) => f.mode === 'trace').map(([k]) => k);
 
 const creer: Commande = (e, a) => {
@@ -61,6 +62,7 @@ const COMMANDES: Record<string, Commande> = {
   copierMeuble: parmi((e) => e.meubles, (e, a, id) => (a.chance(0.5) ? M.dupliquerMeuble(e, id) : M.supprimerMeuble(e, id))),
   objet: (e, a) => M.poserExterieur(e, { type: a.choix(poses), point: point(a) }),
   bougerObjet: parmi((e) => e.exterieurs, (e, a, id) => (a.chance(0.6) ? M.deplacerExterieur(e, id, point(a)) : M.supprimerExterieur(e, id))),
+  tournerObjet: parmi((e) => e.exterieurs, (e, a, id) => (a.chance(0.7) ? M.tournerExterieur(e, id, a.entre(-3, 3)) : M.dupliquerExterieur(e, id, a.chance(0.5) ? pas(a, 6) : undefined))),
   trace: (e, a) => M.creerTraceObjet(e, { type: a.choix(traces), points: [point(a), point(a), point(a)] }),
   bougerTrace: parmi((e) => e.traces, (e, a, id) => (a.chance(0.5) ? M.deplacerTrace(e, id, pas(a, 5)) : M.supprimerTrace(e, id))),
   plan: (e, a) => (e.maisons.length < 5 ? M.poserPlan(e, a.choix(M.PLANS), point(a), a.entre(-3, 3)) : null),
