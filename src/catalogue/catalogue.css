@@ -9,7 +9,7 @@
 .recherche button { position: absolute; right: 12px; top: 0; width: 44px; height: 44px; display: grid; place-items: center; color: var(--encre); }
 .barre-fiche { display: none; align-items: center; min-height: 52px; padding: 4px 12px 4px 4px; }
 .barre-fiche button { display: flex; align-items: center; gap: 2px; min-width: 44px; height: 44px; padding: 0 10px 0 6px; color: var(--or); }
-.barre-fiche a { display: flex; align-items: center; min-height: 44px; margin-left: auto; padding: 0 4px; font: 16px var(--serif); }
+.barre-fiche a { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin-left: auto; padding: 0 4px; font: 16px var(--serif); }
 .en-fiche .barre-fiche { display: flex; }
 .en-fiche :is(.recherche, .onglets, .marque) { display: none; }
 .en-fiche { display: flex; }
@@ -24,7 +24,7 @@
 .vers-style > span { display: grid; gap: 2px; }
 
 .categories { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; padding-top: 16px; }
-.categorie, .vignette, .lien, .vers-style, .modele { border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); }
+.categorie, .vignette, .lien, .vers-style, .modele, .ligne-ressource, .option, .carte-finition { border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); }
 .categorie { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 12px; }
 .categorie b { font: 700 18px/1.2 var(--serif); }
 .categorie small { margin-top: auto; padding-top: 6px; font-size: 12px; color: var(--encre-douce); }
@@ -60,7 +60,7 @@
 .faits > div { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 45px; border-bottom: 1px solid var(--trait); }
 .faits dt { color: var(--encre-douce); font-size: 14px; }
 .faits dd { text-align: right; font-weight: 600; font-size: 15px; }
-.faits a { display: flex; align-items: center; min-height: 44px; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.faits a { display: flex; align-items: center; justify-content: flex-end; min-width: 44px; min-height: 44px; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .bloc { padding-top: 22px; }
 .bloc h2 { padding-bottom: 8px; font-size: 19px; }
 .bloc h2 + .sous { margin-top: -4px; padding-bottom: 8px; }
@@ -87,8 +87,73 @@
 .montee .fleche svg { width: 18px; height: 18px; }
 .tout-voir { grid-column: 1 / -1; justify-content: space-between; padding: 5px 8px 5px 14px; }
 
-:is(.vignette, .marche, .categorie, .lien, .vers-style, .modele):active { background: var(--fond); }
-@media (hover: hover) { :is(.vignette, .marche, .categorie, .lien, .vers-style, .modele):hover { border-color: var(--accent); } }
+/* Ressources : une forme et une couleur par groupe, deux lettres claires. */
+.pastille { width: 40px; height: 40px; fill: var(--teinte); stroke: none; }
+.pastille text { fill: #f8eed3; font: 700 15px system-ui, sans-serif; }
+.pastille.primaire { --teinte: #4d6b34; }
+.pastille.construction { --teinte: #94492f; }
+.pastille.nourriture { --teinte: #81610f; }
+.pastille.bien { --teinte: #3d5f8a; }
+.pastille.importee { --teinte: #6f477f; }
+.exemples .pastille { width: 100%; height: auto; aspect-ratio: 1; padding: 3px; }
+.lignes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 8px; }
+.ligne-ressource { display: flex; align-items: center; gap: 11px; min-width: 0; min-height: 62px; padding: 8px 12px 8px 10px; }
+.ligne-ressource > span { display: grid; justify-items: start; gap: 1px; min-width: 0; }
+.ligne-ressource b { font-size: 16px; line-height: 1.2; font-weight: 600; }
+.ligne-ressource .valeur { flex: none; justify-items: end; margin-left: auto; text-align: right; }
+.ligne-ressource .valeur b { font-size: 15px; white-space: nowrap; }
+.depart { margin-top: 3px; padding: 1px 9px; border: 1px solid var(--accent); border-radius: 10px; color: var(--accent); font-size: 12px; font-weight: 600; }
+.jetons { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 10px; }
+.jeton { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 4px 14px 4px 6px; border: 1px solid var(--trait); border-radius: 22px; background: var(--carte); font-size: 14px; line-height: 1.2; }
+.jeton .pastille { width: 30px; height: 30px; }
+.jeton.finition { padding-left: 14px; border-color: var(--accent); }
+.lien > .pastille { margin: 0 4px; }
+.lien.tout-voir { width: 100%; text-align: left; }
+.rayon { padding: 12px 0 8px; font-size: 16px; }
+.rayon small { margin-left: 8px; font: 13px system-ui, sans-serif; color: var(--encre-douce); }
+.grande-pastille { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 6px; }
+.grande-pastille .pastille { width: 92px; height: 92px; }
+
+/* Ce que ça coûte : le prix, puis la recette ligne à ligne. */
+.cout { margin-top: 10px; padding: 12px 12px 6px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); }
+.bloc h2 + .cout { margin-top: 0; }
+.cout h3 { padding-bottom: 4px; font-size: 16px; }
+.cout .prix { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.cout .prix b { font: 700 25px/1.2 var(--serif); color: var(--titre); }
+.cout ul { margin: 8px 0 0; padding: 0; list-style: none; }
+.cout li { border-top: 1px solid var(--trait); }
+.cout li > * { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 4px 0; font-size: 15px; line-height: 1.25; }
+.cout li svg { width: 30px; height: 30px; }
+.cout .travail > svg { padding: 4px; color: var(--encre-douce); }
+.cout .nom { min-width: 0; overflow-wrap: break-word; }
+.cout a .nom { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.cout .montant { flex: none; margin-left: auto; color: var(--encre-douce); font-size: 14px; white-space: nowrap; }
+.cout .note { padding: 8px 0 6px; border-top: 1px solid var(--trait); }
+.aussi { padding-top: 10px; }
+.aussi p { padding-bottom: 6px; }
+.aussi .jetons { padding-bottom: 0; }
+.mention { padding-top: 8px; font-size: 12.5px; }
+.bulle { position: relative; width: fit-content; max-width: 100%; margin: 12px 0 10px; padding: 9px 16px; border: 1px solid var(--trait); border-radius: 16px; background: var(--carte); font: italic 17px/1.3 var(--serif); }
+.bulle::after { content: ''; position: absolute; left: 24px; bottom: -7px; width: 12px; height: 12px; border: solid var(--trait); border-width: 0 1px 1px 0; background: inherit; transform: rotate(45deg); }
+
+/* Améliorer ou acheter, et les finitions. */
+.choix { padding-top: 12px; }
+.choix h3 { padding-bottom: 8px; font-size: 17px; }
+.options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-bottom: 8px; }
+.option { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 8px 8px 11px; text-align: center; font-size: 14px; }
+.option canvas { aspect-ratio: 1.25; margin-bottom: 5px; }
+.option strong { font: 700 19px/1.2 var(--serif); color: var(--titre); }
+.cartes-finitions { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 8px; padding-top: 2px; }
+.carte-finition { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 8px; }
+.carte-finition canvas { flex: none; width: 116px; height: 116px; }
+.carte-finition > span { display: grid; gap: 3px; min-width: 0; }
+.carte-finition b { font: 700 17px/1.2 var(--serif); color: var(--titre); }
+.carte-finition .recette { font-size: 14px; line-height: 1.3; }
+.carte-finition strong { font-size: 16px; }
+.intro + .montee { margin-top: 14px; }
+
+:is(.vignette, .marche, .categorie, .lien, .vers-style, .modele, .ligne-ressource, .jeton, .option, .carte-finition):active { background: var(--fond); }
+@media (hover: hover) { :is(.vignette, .marche, .categorie, .lien, .vers-style, .modele, .ligne-ressource, .jeton, .option, .carte-finition):hover { border-color: var(--accent); } }
 
 /* Téléphone couché : titre, recherche et boutons sur une ligne ; dessin et texte côte à côte. */
 @media (min-width: 700px) {

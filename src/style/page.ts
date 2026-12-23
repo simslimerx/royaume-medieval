@@ -2,9 +2,10 @@ import { type EntreeCatalogue, type GroupeCatalogue, listerCatalogue, texteNivea
 import { ADRESSES } from '../catalogue/config';
 import { h, icone, lien, pluriel } from '../catalogue/dom';
 import { creerOnglets, creerTitre } from '../catalogue/entete';
+import { listerFinitions } from '../catalogue/finitions';
 import { momentAffiche } from '../catalogue/moment';
 import { creerPeintre } from '../catalogue/peintre';
-import { dessinerVignette, hauteurCadre, placeReelle, preparerVignette } from '../catalogue/vignette';
+import { dessinerFinition, dessinerVignette, hauteurCadre, placeReelle, preparerVignette } from '../catalogue/vignette';
 import { CADRE_MAISON, type Maison, PIECE, type Source, peindreMaison, peindrePiece, peindreTerrain } from './scenes';
 
 /**
@@ -59,6 +60,15 @@ function montee(liste: readonly EntreeCatalogue[], reelle: boolean): HTMLElement
   });
   return rangee;
 }
+/** Le même buffet et la même chaise, du bois brut aux pierres serties. */
+function monteeFinitions(): HTMLElement {
+  const rangee = h('div', 'montee finitions');
+  listerFinitions().forEach((f, i) => {
+    if (i) rangee.append(fleche());
+    rangee.append(h('figure', '', toile(f.nom, (c, nuit) => dessinerFinition(c, f.id, nuit), { guet: rangee, cle: f.ancre }), legende(f.nom, texteNiveau(f.niveau))));
+  });
+  return rangee;
+}
 const modeles = (e: EntreeCatalogue): HTMLElement =>
   carte(e.nom, e.niveau === undefined ? '' : texteNiveau(e.niveau), h('div', 'modeles', ...e.modeles.map((nom, i) =>
     h('figure', '', toile(`${e.nom} : ${nom}`, (c, nuit) => dessinerVignette(c, e, i, nuit), { cle: `${e.cle}-${i}-`, preparer: () => preparerVignette(e) }), h('figcaption', '', nom)))));
@@ -98,6 +108,10 @@ const SECTIONS: { id: string; onglet: string; titre: string; contenu: (HTMLEleme
   { id: 'meubles', onglet: 'Meubles', titre: 'Les meubles montent avec la richesse', contenu: [
     'Une ligne par famille, du plus modeste au plus riche ; une flèche marque chaque montée de niveau. En petit, la vraie taille sur ton téléphone, de près puis de loin (40 et 24 pixels par mètre).',
     h('div', 'cartes', ...meubles.map((g) => carte(g.titre ?? '', '', montee(g.entrees, true)))),
+  ] },
+  { id: 'finitions', onglet: 'Finitions', titre: 'Les finitions : du bois brut aux pierres serties', contenu: [
+    'Un meuble peut aussi devenir plus beau sans changer de forme. Voici le même buffet et la même chaise dans les neuf finitions, une par niveau de richesse. La rangée défile de côté.',
+    h('div', 'carte', monteeFinitions()),
   ] },
   { id: 'modeles', onglet: 'Modèles', titre: 'Les modèles d’un même meuble', contenu: [
     'Même prix, même taille : seule l’allure change. De quoi rendre chaque maison différente.',

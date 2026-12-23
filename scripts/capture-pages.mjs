@@ -46,7 +46,16 @@ export async function capturer(fichier, vues, defaut) {
         const trop = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         if (trop > 0) signaler(`${vue} déborde de ${trop} px en largeur (${moment}).`);
         const nom = [fichier.replace('.html', ''), vue, moment].filter(Boolean).join('-');
-        await page.screenshot({ path: join(sortie, `${nom}.jpg`), type: 'jpeg', quality: 86, fullPage: true });
+        // Une image ne peut pas dépasser 16 384 pixels de haut : une page plus longue est photographiée en plusieurs morceaux.
+        const { width, height, densite } = await page.evaluate(() => ({ width: innerWidth, height: document.documentElement.scrollHeight, densite: devicePixelRatio }));
+        const pas = Math.floor(16000 / densite);
+        const morceaux = Math.ceil(height / pas);
+        for (let i = 0; i < morceaux; i++) {
+          await page.screenshot({
+            path: join(sortie, `${nom}${morceaux > 1 ? `-${i + 1}` : ''}.jpg`), type: 'jpeg', quality: 86, fullPage: true,
+            clip: { x: 0, y: i * pas, width, height: Math.min(pas, height - i * pas) },
+          });
+        }
       }
     }
     console.log(`Captures dans ${sortie}${erreurs ? ` (${erreurs} erreur(s))` : ''}`);

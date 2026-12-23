@@ -1,0 +1,94 @@
+import { FINITIONS, type IdFinition } from '../donnees/finitions';
+import { METIERS } from '../donnees/metiers';
+import { MEUBLES } from '../donnees/meubles';
+import { RECETTES_MURS, RECETTES_OUVERTURES, RECETTES_SOLS, RECETTES_TOITS, type Recette } from '../donnees/recettes';
+import { type Cout, coutAmelioration, coutMeuble, coutRecette, finitionNeuve, nombre, pieces, recetteExterieur, recetteMeuble } from '../economie';
+import { type Catalogue, type EntreeCatalogue, familleDe, texteTaille } from './index';
+
+/** Ce que coûte chaque fiche du catalogue, d'après `src/economie`. Aucun prix ici, aucun dessin. */
+
+/** Une recette chiffrée, telle qu'un encadré la montre. */
+export interface Addition {
+  /** Quand une fiche a plusieurs prix : mur extérieur, cloison… */
+  titre?: string;
+  /** « par mètre », « par m² » ; absent : à l'unité. */
+  par?: string;
+  /** Une phrase pour comprendre le prix. */
+  note?: string;
+  recette: Recette;
+  cout: Cout;
+}
+
+/** « 1 320 pièces », « 1,5 pièce » */
+export const prixEnClair = (x: number): string => {
+  const n = Number(x.toFixed(x < 10 ? 1 : 0));
+  return `${pieces(x)}\u00a0${n >= 2 ? 'pièces' : 'pièce'}`;
+};
+
+/** « environ 22 jours de paysan » ; au-delà de deux mois, on aide à se représenter la durée. */
+export function joursDePaysan(total: number): string {
+  const jours = total / METIERS.paysan.salaire;
+  if (jours < 0.95) return 'moins d’un jour de paysan';
+  const n = Math.round(jours);
+  const longue = jours < 60 ? '' : jours < 600 ? `, soit ${nombre(jours / 30, 0)} mois` : `, soit ${nombre(jours / 365, 1)} ${jours < 730 ? 'an' : 'ans'}`;
+  return `environ ${nombre(n)} ${n >= 2 ? 'jours' : 'jour'} de paysan${longue}`;
+}
+
+export const chiffrer = (recette: Recette, reste: Omit<Addition, 'recette' | 'cout'> = {}): Addition => ({ ...reste, recette, cout: coutRecette(recette) });
+
+function calculer(e: EntreeCatalogue): Addition[] {
+  const lire = <T>(recettes: Readonly<Record<string, T>>): T => {
+    if (!Object.hasOwn(recettes, e.id)) throw new Error(`${e.nom} : aucune recette`);
+    return recettes[e.id]!;
+  };
+  switch (e.source) {
+    case 'mur': {
+      const r = lire(RECETTES_MURS);
+      return [
+        chiffrer(r.exterieur, { titre: 'Mur extérieur', par: 'par mètre', note: 'Compté plein, même derrière une porte ou une fenêtre.' }),
+        chiffrer(r.cloison, { titre: 'Mur entre deux pièces', par: 'par mètre', note: 'Plus mince, et payé une seule fois pour les deux pièces.' }),
+      ];
+    }
+    case 'sol': return [chiffrer(lire(RECETTES_SOLS), { par: 'par m²' })];
+    case 'toit': return [chiffrer(lire(RECETTES_TOITS), { par: 'par m²', note: 'Par m² de maison couverte, charpente comprise.' })];
+    case 'ouverture': return [chiffrer(lire(RECETTES_OUVERTURES), { note: 'Prix fixe, quelle que soit la largeur.' })];
+    case 'meuble': {
+      const r = recetteMeuble(e.id);
+      if (r.par !== 'metre_carre') return [chiffrer(r)];
+      return [chiffrer(r, { par: 'par m²', note: `En ${texteTaille(e.taille!)} : ${prixEnClair(coutMeuble(e.id).total)}.` })];
+    }
+    case 'exterieur':
+    case 'mobilier': {
+      const r = recetteExterieur(e.id);
+      return [chiffrer(r, r.par === 'metre' ? { par: 'par mètre', note: 'Le prix suit la longueur tracée.' } : {})];
+    }
+  }
+}
+
+const connues = new Map<string, Addition[]>();
+/** Le ou les prix d'une fiche, calculés à la première demande. */
+export function coutsDe(e: EntreeCatalogue): Addition[] {
+  const connu = connues.get(e.cle);
+  if (connu) return connu;
+  const res = calculer(e);
+  connues.set(e.cle, res);
+  return res;
+}
+
+/** Les deux façons de s'enrichir par un meuble. */
+export interface Choix {
+  /** Absent : le meuble ne s'améliore pas. `visible` : son dessin montre déjà les finitions. */
+  ameliorer?: { finition: IdFinition; prix: number; visible: boolean };
+  acheter: { e: EntreeCatalogue; prix: number };
+}
+
+/** Amener ce meuble à la finition du niveau suivant, ou acheter le premier meuble de sa famille à ce niveau. Rien si la famille s'arrête là. */
+export function ameliorerOuAcheter(c: Catalogue, e: EntreeCatalogue): Choix | undefined {
+  if (e.source !== 'meuble' || e.niveau === undefined) return undefined;
+  const suivant = familleDe(c, e).find((x) => x.niveau! > e.niveau!);
+  if (!suivant) return undefined;
+  const acheter = { e: suivant, prix: coutMeuble(suivant.id).total };
+  const vers = Object.values(FINITIONS).find((f) => f.niveau === suivant.niveau)?.id;
+  if (recetteMeuble(e.id).ouvrage === undefined || !vers) return { acheter };
+  return { acheter, ameliorer: { finition: vers, prix: coutAmelioration(e.id, finitionNeuve(e.id), vers).total, visible: !!MEUBLES[e.id]!.finition } };
+}

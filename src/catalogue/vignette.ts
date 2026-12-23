@@ -1,3 +1,4 @@
+import type { IdFinition } from '../donnees/finitions';
 import { MURS, SOLS, TOITS } from '../donnees/materiaux';
 import { OUVERTURES } from '../donnees/ouvertures';
 import type { PlanMaison } from '../modele/plan';
@@ -11,6 +12,7 @@ import { dessinerSol } from '../rendu/maison/sols';
 import { creerMeuble } from '../rendu/meubles';
 import { rendreScene } from '../rendu/pipeline';
 import { herbe } from '../rendu/textures';
+import { CHAISE_TEMOIN, TEMOIN } from './finitions';
 import type { EntreeCatalogue } from './index';
 
 export const HEURE_JOUR = 15;
@@ -26,9 +28,9 @@ interface Cadre {
 /** Graine stable tirée du nom : le même objet a toujours le même dessin. */
 const graineDe = (cle: string, modele: number): number => [...cle].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 9973, 7) + modele;
 
-function objetsDe(e: EntreeCatalogue, modele: number): ObjetScene[] {
+function objetsDe(e: EntreeCatalogue, modele: number, finition?: IdFinition): ObjetScene[] {
   const o = { modele, graine: graineDe(e.cle, modele) };
-  if (e.source === 'meuble') return creerMeuble(e.id, 0, 0, 0, o);
+  if (e.source === 'meuble') return creerMeuble(e.id, 0, 0, 0, { ...o, finition });
   if (e.taille?.forme !== 'trace') return creerExterieur(e.id, 0, 0, 0, o);
   // Un angle puis une courbe : les deux façons de tracer.
   return creerTrace(e.id, [{ x: -1.35, y: 1.2 }, { x: -1.25, y: -0.8 }, ...courbe([{ x: -1.25, y: -0.8 }, { x: 0.2, y: -0.75 }, { x: 1.4, y: -0.05 }]).slice(1)], o);
@@ -131,7 +133,7 @@ function assorti(liste: Readonly<Record<string, { id: string; niveau: number }>>
   return (tous.filter((m) => m.niveau <= niveau).pop() ?? tous[0]!).id;
 }
 
-function scene(e: EntreeCatalogue, modele: number, rapport: number, hauteur?: number): { objets: ObjetScene[]; cadre: Cadre } {
+function scene(e: EntreeCatalogue, modele: number, rapport: number, hauteur?: number, finition?: IdFinition): { objets: ObjetScene[]; cadre: Cadre } {
   const graine = graineDe(e.cle, modele);
   const zoneDe = (c: Cadre, marge = 0): Vec[] => rectangle(c.cx, c.cy, c.hauteur * rapport + marge, c.hauteur + marge);
   const centre = (hauteur: number): Cadre => ({ cx: 0, cy: 0, hauteur });
@@ -185,19 +187,35 @@ function scene(e: EntreeCatalogue, modele: number, rapport: number, hauteur?: nu
     const demi = cadre.hauteur * rapport;
     return { cadre, objets: [fond, ...creerTrace('muret_pierre', [{ x: cadre.cx - demi, y: -0.25 }, { x: cadre.cx + demi, y: -0.25 }], { graine, modele: 0 }), ...objetsDe(e, modele)] };
   }
-  return { cadre, objets: [fond, ...objetsDe(e, modele)] };
+  return { cadre, objets: [fond, ...objetsDe(e, modele, finition)] };
 }
 
 /** Maison habitée. Un âtre, caché par le toit ou hors du cadre, l'éclaire : sans lui, elle resterait sombre la nuit. */
 const maison = (plan: PlanMaison, opaciteToit: number, atre: Vec): ObjetScene[] =>
   creerMaison(plan, { opaciteToit, piecesEclairees: ['p'], meubles: { p: creerMeuble('atre_pierre', atre.x, atre.y, Math.PI, { graine: plan.graine }) } });
 
-/** Peint un modèle sur toute la surface du canevas (dont `width` et `height` sont déjà réglés). `hauteur` : mètres montrés de haut en bas, pour comparer des objets à la même échelle. */
-export function dessinerVignette(canevas: HTMLCanvasElement, e: EntreeCatalogue, modele: number, nuit: boolean, hauteur?: number): void {
+/** Peint un modèle sur toute la surface du canevas (dont `width` et `height` sont déjà réglés). `hauteur` : mètres montrés de haut en bas, pour comparer des objets à la même échelle. `finition` : celle d'un meuble amélioré. */
+export function dessinerVignette(canevas: HTMLCanvasElement, e: EntreeCatalogue, modele: number, nuit: boolean, hauteur?: number, finition?: IdFinition): void {
+  const { objets, cadre } = scene(e, modele, canevas.width / canevas.height, hauteur, finition);
+  peindre(canevas, objets, cadre, nuit);
+}
+
+function peindre(canevas: HTMLCanvasElement, objets: ObjetScene[], cadre: Cadre, nuit: boolean): void {
   const { width, height } = canevas;
-  const { objets, cadre } = scene(e, modele, width / height, hauteur);
   const echelle = height / cadre.hauteur;
   rendreScene(canevas.getContext('2d')!, objets, envPourHeure(nuit ? HEURE_NUIT : HEURE_JOUR, { pxParM: echelle, temps: 1.3 }), {
     cx: cadre.cx, cy: cadre.cy, echelle, px: 0, py: 0, largeur: width, hauteur: height,
   });
+}
+
+/** Le meuble témoin et sa chaise dans une finition : toujours les mêmes, seule la matière change. */
+export function dessinerFinition(canevas: HTMLCanvasElement, finition: IdFinition, nuit: boolean): void {
+  const rapport = canevas.width / canevas.height;
+  const cadre: Cadre = { cx: 0, cy: 0, hauteur: Math.max(1.7, 1.7 / rapport) };
+  const zone = rectangle(0, 0, cadre.hauteur * rapport, cadre.hauteur);
+  peindre(canevas, [
+    plancher('pierre', zone, cadre, 3, true, rectangle(0, 0, cadre.hauteur * rapport + 0.9, cadre.hauteur + 0.9)),
+    ...creerMeuble(TEMOIN, 0, -0.4, 0, { finition, graine: 8 }),
+    ...creerMeuble(CHAISE_TEMOIN, 0, 0.42, 0, { finition, modele: 1, graine: 8 }),
+  ], cadre, nuit);
 }

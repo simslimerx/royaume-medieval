@@ -28,10 +28,12 @@ describe('catalogue', () => {
   });
 
   it('lit tous les fichiers de données (un nouveau fichier doit être branché dans le catalogue)', () => {
-    // Rien à dessiner dans ceux-là : ressources, recettes et métiers (l'économie), niveaux (l'échelle, montrée à part),
-    // plans tout faits (ils assemblent des éléments déjà au catalogue), finitions (elles habillent les meubles, qui ont leurs fiches).
-    const sansFiche = ['finitions.ts', 'ressources.ts', 'recettes.ts', 'metiers.ts', 'plans.ts', 'niveaux.ts'];
-    expect(readdirSync('src/donnees').filter((f) => !sansFiche.includes(f)).sort()).toEqual(['exterieur.ts', 'materiaux.ts', 'meubles.ts', 'mobilier.ts', 'ouvertures.ts']);
+    const elements = ['exterieur.ts', 'materiaux.ts', 'meubles.ts', 'mobilier.ts', 'ouvertures.ts'];
+    // Vérifiés un à un dans catalogue-couts.test.ts : onglets Finitions et Ressources, prix de chaque fiche, métiers dans les recettes.
+    const economie = ['finitions.ts', 'metiers.ts', 'recettes.ts', 'ressources.ts'];
+    // Rien à montrer de plus : niveaux (l'échelle, qui a son onglet) et plans tout faits (ils assemblent des éléments déjà au catalogue).
+    const sansFiche = ['niveaux.ts', 'plans.ts'];
+    expect(readdirSync('src/donnees').sort()).toEqual([...elements, ...economie, ...sansFiche].sort());
   });
 
   it('nomme chaque élément et chaque modèle', () => {

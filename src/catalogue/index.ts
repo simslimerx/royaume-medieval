@@ -1,7 +1,7 @@
 import { EXTERIEUR, type DefExterieur } from '../donnees/exterieur';
 import { MURS, SOLS, TOITS, type MateriauMur, type MateriauSol, type MateriauToit } from '../donnees/materiaux';
 import { MEUBLES, type FicheMeuble } from '../donnees/meubles';
-import { MOBILIER, type DefMobilier } from '../donnees/mobilier';
+import { MOBILIER, type DefMobilier, texteLibreDe } from '../donnees/mobilier';
 import { NIVEAUX } from '../donnees/niveaux';
 import { type Modele, OUVERTURES } from '../donnees/ouvertures';
 
@@ -196,6 +196,24 @@ export function listerCatalogue(sources: SourcesCatalogue = SOURCES): Catalogue 
 const totaux = (sections: SectionCatalogue[]): Omit<Catalogue, 'signalements'> =>
   ({ sections, nbElements: compter(sections, () => 1), nbModeles: compter(sections, (e) => e.modeles.length) });
 
+/** Le texte que le joueur peut écrire sur un objet : sa longueur et un exemple. */
+export const ecritureDe = (e: EntreeCatalogue): { longueurMax: number; exemple: string } | undefined => (e.source === 'mobilier' ? texteLibreDe(e.id) : undefined);
+
+/** Le même catalogue, où les pancartes forment un groupe à part dans le mobilier urbain. Celles qui se tracent y sont rappelées. */
+export function separerPancartes(c: Catalogue): Catalogue {
+  const tracees = c.sections.filter((s) => s.id !== 'mobilier').flatMap(entreesDe).filter(ecritureDe);
+  return {
+    ...c,
+    sections: c.sections.map((s) => (s.id !== 'mobilier' ? s : {
+      ...s,
+      groupes: [
+        ...s.groupes.map((g) => ({ ...g, titre: g.titre ?? 'Places et jardins', entrees: g.entrees.filter((e) => !ecritureDe(e)) })),
+        { titre: 'Pancartes', entrees: entreesDe(s).filter(ecritureDe), rappels: tracees },
+      ],
+    })),
+  };
+}
+
 /** Le catalogue réduit à un niveau, sans rappel, ni groupe ni section vides. Sans `niveau` : tout. */
 export function filtrerCatalogue(c: Catalogue, niveau?: number): Catalogue {
   const sections = c.sections.map((s) => ({
@@ -232,6 +250,15 @@ const simplifier = (texte: string): string[] =>
   texte.toLowerCase().replace(/œ/g, 'oe').normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
 const sansPluriel = (mot: string): string => (mot.length > 3 ? mot.replace(/[sx]$/, '') : mot);
 
+/** Vrai quand les noms donnés contiennent un début de mot pour chaque mot cherché. */
+export function filtreTexte(texte: string): (...noms: string[]) => boolean {
+  const mots = simplifier(texte).map(sansPluriel);
+  return (...noms) => {
+    const la = simplifier(noms.join(' '));
+    return mots.every((m) => la.some((x) => x.startsWith(m)));
+  };
+}
+
 export interface Trouvaille {
   e: EntreeCatalogue;
   /** Premier modèle dont le nom correspond, quand celui de l'élément ne suffit pas. */
@@ -240,11 +267,7 @@ export interface Trouvaille {
 
 /** Les éléments dont le nom, ou celui d'un modèle, contient un début de mot pour chaque mot cherché. Recherche vide : tout. */
 export function chercher(c: Catalogue, texte: string): { section: SectionCatalogue; trouvailles: Trouvaille[] }[] {
-  const mots = simplifier(texte).map(sansPluriel);
-  const correspond = (...noms: string[]): boolean => {
-    const la = simplifier(noms.join(' '));
-    return mots.every((m) => la.some((x) => x.startsWith(m)));
-  };
+  const correspond = filtreTexte(texte);
   return c.sections.flatMap((section) => {
     const trouvailles = entreesDe(section).flatMap((e): Trouvaille[] => {
       if (correspond(e.nom)) return [{ e }];
