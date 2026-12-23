@@ -193,6 +193,12 @@ Accessoires par pièce :
 
 **Meubles ajoutés au tableau** (décidés avec le créateur) : tapis (niveau 2), bougie (niveau 1), lanterne (niveau 3), tonneau, banc long, baquet, plante en pot.
 
+**Deux façons de s'enrichir par les meubles** (décidé avec le créateur) :
+
+- Chaque famille de meubles monte de niveau en niveau : le panier laisse la place au coffre, puis à l'étagère, puis à l'armoire. La famille garde, vend ou déplace l'ancien meuble.
+- Chaque meuble peut aussi recevoir une finition plus riche, sans changer de forme : bois brut, puis bois ciré à ferrures de laiton, puis sculpté et doré, puis incrusté de pierres précieuses. Une maison riche garde ainsi ses coffres, bancs et tonneaux, en plus beaux.
+- Une finition coûte de l'argent et des matériaux, comme tout achat. Les finitions arrivent à l'étape 4, avec les familles et leurs dépenses.
+
 **Idées de meubles gardées pour plus tard** : table ronde et tabourets, banquette sous la fenêtre, comptoir, métier à tisser, rouet, établi, berceau, peau de bête au sol, sacs de grain, caisses, jarres, bibliothèque haute, canapé, fauteuil rouge.
 
 Chaque meuble se déplace et tourne librement, avec choix du bois, du tissu, de la couleur et du motif. Finitions royales : or, émeraude, lapis-lazuli, diamant.
@@ -277,7 +283,7 @@ Préviens toujours le joueur assez tôt pour qu'il puisse réagir, et explique l
 1. **Prototype de construction** : un terrain, dessin des pièces, rotation, sols, meubles, extérieur (section 7), toit qui s'efface, jour et nuit. C'est le test principal : est-ce agréable au doigt ? Le catalogue existe dès cette étape : il montre tout ce qui est déjà construit (matériaux, meubles et leurs modèles, objets d'extérieur), avec son dessin, et s'enrichit à chaque étape.
 2. **Carte** : génération, achat de tuiles, routes libres, saisons.
 3. **Économie de base** : récolter, engager, produire, vendre, de paysan à marchand.
-4. **Familles** : parcelles vendues, impôts, richesse, maisons qui évoluent par la dépense.
+4. **Familles** : parcelles vendues, impôts, richesse, maisons qui évoluent par la dépense, finitions des meubles par niveau.
 5. **Vie du village** : caravanes, festivals, étages, catalogue complet, animations.
 6. **Vers le trône** : bourgmestre à roi, lois, château, gestion passive.
 7. **Plus tard** : lieux de prestige, petites histoires, météo, ambiance sonore.
