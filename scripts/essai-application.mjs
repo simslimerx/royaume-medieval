@@ -3,7 +3,7 @@
  *   npm run application:essai [-- --sortie=dossier]        captures dans captures/application
  * Installation possible, hors ligne, mise à jour annoncée puis faite sans perdre la partie, aucune erreur console.
  */
-import { createReadStream, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, resolve } from 'node:path';
@@ -15,7 +15,8 @@ const sortie = resolve(options.sortie ?? 'captures/application');
 mkdirSync(sortie, { recursive: true });
 const travail = mkdtempSync(join(tmpdir(), 'essai-application-'));
 const SOUS = '/royaume-medieval/';
-const PAGES = ['index', 'jeu', 'catalogue', 'style', 'planche', 'banc', 'apercu-carte', 'maquette-montagne'];
+const PAGES = ['index', 'jeu', 'catalogue', 'style', 'planche', 'banc', 'apercu-carte', 'maquette-montagne', 'mode-emploi', 'cahier-des-charges', 'chapitres'];
+const TEXTES = PAGES.slice(-3);
 
 let faits = 0;
 const verifier = (vrai, quoi) => {
@@ -29,6 +30,9 @@ async function construire(nom) {
   const dossier = join(travail, nom);
   process.env.GITHUB_SHA = nom.padEnd(7, '0');
   await build({ logLevel: 'error', build: { outDir: dossier, emptyOutDir: true }, define: { __DATE_CONSTRUCTION__: JSON.stringify(nom) } });
+  // Un texte modifié ne change que sa page HTML, dont le nom reste le même.
+  const texte = join(dossier, 'mode-emploi.html');
+  writeFileSync(texte, readFileSync(texte, 'utf8').replace('</article>', `<p id="marque">${nom}</p></article>`));
   // Deux constructions dans la même seconde auraient la même date ; le commit les distingue de toute façon.
   return dossier;
 }
@@ -114,9 +118,45 @@ try {
     await page.screenshot({ path: join(sortie, `${nom}.png`), fullPage: true });
   }
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => { document.documentElement.dataset.moment = 'jour'; });
   await page.locator('#installer').click();
   await page.evaluate(() => dispatchEvent(new Event('appinstalled')));
   verifier(await page.evaluate(() => window.essai) === 1 && await page.locator('#installee').isVisible(), 'installation demandée une fois, puis confirmée');
+
+  console.log('Pages de lecture');
+  const lecture = surveiller(await contexte.newPage());
+  for (const nom of TEXTES) {
+    await lecture.goto(base);
+    await lecture.locator(`nav a[href="./${nom}.html"]`).click();
+    await lecture.waitForURL(`**/${nom}.html`);
+    for (const [vue, width, height] of [['portrait', 360, 780], ['paysage', 780, 360], ['ordinateur', 1280, 800]]) {
+      await lecture.setViewportSize({ width, height });
+      const large = await lecture.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      verifier(large <= 0, `${nom} : rien ne dépasse en ${vue} (${width} px)`);
+      await lecture.screenshot({ path: join(sortie, `${nom}-${vue}.png`) });
+    }
+    await lecture.setViewportSize({ width: 360, height: 780 });
+    await lecture.locator('summary').click();
+    await lecture.screenshot({ path: join(sortie, `${nom}-sommaire.png`) });
+    const cassees = await lecture.evaluate(() => [...document.querySelectorAll('#sommaire a')].filter((a) => !document.getElementById(decodeURIComponent(a.hash.slice(1)))).length);
+    verifier(!cassees && (await lecture.locator('#sommaire a').count()) === (await lecture.locator('article h2').count()), `${nom} : le sommaire mène à chaque partie`);
+    await lecture.locator('#sommaire a').last().click();
+    await lecture.waitForTimeout(900);
+    verifier(await lecture.locator('article h2').last().isVisible() && await lecture.evaluate(() => scrollY > 300), `${nom} : un titre du sommaire fait défiler jusqu'à lui`);
+    const fichiers = await lecture.evaluate(async () => Promise.all([...document.querySelectorAll('article a[download]')].map(async (a) => (await fetch(a.href)).ok)));
+    if (nom === 'chapitres') verifier(fichiers.length === 1 && fichiers[0], 'le PDF des chapitres se télécharge');
+    await lecture.locator('.barre a').first().click();
+    await lecture.waitForURL('**/index.html');
+  }
+  await lecture.goto(`${base}cahier-des-charges.html`);
+  const tableau = lecture.locator('.tableau').nth(1);
+  await tableau.scrollIntoViewIfNeeded();
+  verifier(await tableau.evaluate((t) => { t.scrollLeft = 120; return t.scrollLeft > 0; }), 'un tableau large glisse dans son cadre');
+  await lecture.screenshot({ path: join(sortie, 'cahier-des-charges-tableau.png') });
+  await lecture.evaluate(() => { document.documentElement.dataset.moment = 'nuit'; });
+  await lecture.waitForTimeout(400);
+  await lecture.screenshot({ path: join(sortie, 'cahier-des-charges-nuit.png') });
+  await lecture.close();
 
   console.log('Hors ligne après une seule visite (accueil)');
   await couperReseau();
@@ -182,6 +222,15 @@ try {
   const ancienFichier = await temoin.evaluate(async () => (await fetch(document.querySelector('script[src*="assets/catalogue"]').src)).ok);
   verifier(ancienFichier, "ses anciens fichiers, disparus du serveur, sont encore là");
   await temoin.close();
+
+  await couperReseau();
+  coupe = true;
+  const relu = surveiller(await contexte.newPage());
+  await relu.goto(`${base}mode-emploi.html`);
+  verifier((await relu.locator('#marque').textContent()) === 'bbbbbbb', "un texte modifié est à jour, même relu sans réseau");
+  await relu.close();
+  coupe = false;
+  await ouvrirReseau(port);
 
   console.log('Ouvertures suivantes');
   dossier = v3;

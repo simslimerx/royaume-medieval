@@ -1,0 +1,9 @@
+/* Base de l'accueil et des pages de lecture. */
+@import '../catalogue/theme.css';
+
+:root { --serif: 'Palatino Linotype', Palatino, 'Book Antiqua', 'Iowan Old Style', Georgia, 'Noto Serif', serif; }
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { background: var(--fond); -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--fond); color: var(--encre); -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Climat, Saison } from '../src/carte/contrat';
+import { climatPour } from '../src/carte/saisons';
 import { type DefExterieur, EXTERIEUR } from '../src/donnees/exterieur';
 import { TOITS } from '../src/donnees/materiaux';
 import { type DefMobilier, MOBILIER } from '../src/donnees/mobilier';
@@ -7,6 +8,7 @@ import { enregistrerOmbre } from '../src/jeu/moteur/enregistreur';
 import type { ObjetScene, Vec } from '../src/rendu/contrat';
 import { envPourHeure } from '../src/rendu/env';
 import { creerExterieur, creerTrace } from '../src/rendu/exterieur';
+import { CADUC, presenceRamure } from '../src/rendu/exterieur/feuillage';
 import { type Etat, etatDe, etatPropre, fondre, pousse } from '../src/rendu/exterieur/saisons';
 import { creerMaison } from '../src/rendu/maison';
 
@@ -109,6 +111,66 @@ describe('état des saisons', () => {
       expect(Math.abs(a! - b!)).toBeLessThan(0.03);
     }
   });
+});
+
+describe('carrefours de routes', () => {
+  const ROUTES = ['route_terre', 'route_gravier', 'route_pavee'] as const;
+  const EST: Vec[] = [{ x: 0, y: 0 }, { x: 24, y: 0.4 }];
+  const voisin = (type: string, trace: Vec[]) => ({ type, trace, modele: 0, graine: 9 });
+  const NORD: Vec[] = [{ x: 12, y: -10 }, { x: 11.6, y: 10 }];
+
+  it('laisse une route seule exactement comme avant, même si une autre passe au loin', () => {
+    for (const type of ROUTES) {
+      const seule = creerTrace(type, EST, { graine: 5, modele: 0 });
+      dessin(seule);
+      const avant = dessin(seule);
+      const loin = [voisin('route_pavee', [{ x: 0, y: 7 }, { x: 24, y: 7 }]), voisin('haie', NORD)];
+      expect(dessin(creerTrace(type, EST, { graine: 5, modele: 0, voisins: loin })), type).toEqual(avant);
+    }
+  });
+
+  it('mêle toutes les sortes deux à deux, en croix, en T et bout à bout, été comme hiver', () => {
+    const cas: Vec[][] = [NORD, [{ x: 12, y: 0 }, { x: 13, y: 10 }], [{ x: 24, y: 0.4 }, { x: 40, y: 3 }], [{ x: 2, y: -6 }, { x: 22, y: 6 }]];
+    for (const type of ROUTES) for (const autre of ROUTES) for (const trace of cas) {
+      const o = creerTrace(type, EST, { graine: 5, modele: 0, voisins: [voisin(autre, trace)] });
+      expect(o.map((q) => q.couche)[0]).toBe('sol');
+      const avant = dessin(creerTrace(type, EST, { graine: 5, modele: 0 }));
+      expect(dessin(o), `${type} ${autre}`).not.toEqual(avant);
+      dessin(o, HIVER, 23);
+    }
+  }, 60_000);
+
+  it('peint un long tracé par portions sans rien changer à sa forme', () => {
+    const o = [0, 0.5].map((debut) => creerTrace('route_terre', EST, { graine: 5, modele: 0, portion: { debut, fin: debut + 0.5 }, voisins: [voisin('route_pavee', NORD)] }));
+    for (const q of o) expect(dessin(q).length).toBeGreaterThan(100);
+    expect(creerTrace('route_terre', EST, { graine: 5, portion: { debut: 0.4, fin: 0.4 } })).toEqual([]);
+  });
+});
+
+describe('couronnes', () => {
+  const ARBRES = Object.entries<DefExterieur>(EXTERIEUR).filter(([, f]) => f.categorie === 'arbre');
+
+  it('ne montrent aucune écorce claire tant que la neige ne tombe pas', () => {
+    const clair = (l: string): boolean => {
+      const n = l.startsWith('fillStyle=') ? (l.match(/#[0-9a-f]{6}$/i) ? [1, 3, 5].map((i) => parseInt(l.slice(-7).slice(i, i + 2), 16)) : (l.match(/rgb\(([\d,]+)\)/)?.[1]?.split(',').map(Number) ?? [])) : [];
+      // Presque blanc et sans couleur : une écorce de craie, pas une fleur rosée ni une feuille.
+      return n.length === 3 && Math.min(...n) > 196 && Math.max(...n) - Math.min(...n) < 30;
+    };
+    for (const type of ['chene', 'hetre', 'bouleau', 'saule', 'olivier', 'pin']) for (let modele = 0; modele < ficheModeles(type); modele++) {
+      const o = creerExterieur(type, 0, 0, 0, { graine: 5, modele });
+      for (const c of [undefined, climatPour(0), climatPour(6), climatPour(20), climatPour(28)]) expect(dessin(o, c).filter(clair), `${type} ${modele}`).toEqual([]);
+    }
+  });
+
+  it('sont pleines dès le premier matin et tout le premier printemps', () => {
+    for (let jour = 0; jour <= 6; jour++) for (let graine = 0; graine < 30; graine++) {
+      const t = etatPropre(etatDe(envPourHeure(12, { climat: climatPour(jour) }))!, graine);
+      expect(fondre(t, CADUC.densite)).toBe(1);
+    }
+    expect([presenceRamure(1), presenceRamure(0.86), presenceRamure(0)]).toEqual([0, 0, 1]);
+  });
+
+  const ficheModeles = (id: string): number => ARBRES.find(([k]) => k === id)![1].modeles.length;
 });
 
 describe('dessins au fil des saisons', () => {

@@ -98,7 +98,7 @@ Printemps, été, automne et hiver changent le feuillage, les champs, la neige s
 
 - **Taille** : au choix en créant la partie : petite (200 × 200 mètres), moyenne (500 × 500) ou grande (1 000 × 1 000). Le but du créateur est la plus grande carte possible par rapport à une maison ; la case reste de 1 mètre, car les maisons se meublent pièce par pièce.
 - **Départ** : le joueur commence avec un terrain de 40 × 40 mètres.
-- **Se déplacer** : pas de mini-carte. Un bouton ramène à sa maison ; on glisse la carte au doigt.
+- **Se déplacer** : on glisse la carte au doigt ; un bouton ramène à sa maison ; une mini-carte s'ouvre par un bouton (voir plus bas).
 - **Vue de loin** : quand on dézoome beaucoup, la carte devient un dessin simplifié façon carte ancienne (forêts, rivières, toits).
 - **Saisons** : printemps 12 jours de jeu, été 14, automne 12, hiver 10. L'année dure 48 jours.
 - **Achat du terrain** : mètre par mètre, et non par blocs de 20 × 20. Le joueur agrandit son terrain en peignant au doigt les cases voulues, voisines de ce qu'il possède déjà. Le prix s'affiche par case (selon le sol, l'eau et la distance) et pour l'ensemble de la zone peinte, mais tout reste gratuit jusqu'à l'étape 3.

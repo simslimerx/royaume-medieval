@@ -144,6 +144,22 @@ export function grappe(alea: Alea, x: number, y: number, r: number, o: { nb: num
   });
 }
 
+/**
+ * Touffes basses qui couvrent le cœur d'une couronne ajourée : on n'y voit plus le tronc, seulement une ombre plus
+ * dense, comme au milieu d'un vrai houppier. Nombre, place et tailles viennent de la graine, pour ne pas se répéter.
+ */
+export function coeurSombre(graine: number, rayon: number, dent: number): Touffe[] {
+  const alea = creerAlea(graine * 3 + 941);
+  const [cx, cy] = [alea.entre(-0.07, 0.07) * rayon, alea.entre(-0.07, 0.07) * rayon];
+  const nb = alea.entier(5, 7);
+  const depart = alea.entre(0, 6.283);
+  return Array.from({ length: nb }, (_, i) => {
+    const a = depart + ((i + alea.entre(-0.25, 0.25)) / (nb - 1)) * 6.283;
+    const d = i ? rayon * alea.entre(0.14, 0.24) : 0;
+    return creerTouffe(cx + Math.cos(a) * d, cy + Math.sin(a) * d, rayon * alea.entre(0.14, 0.2), -0.7 + 0.1 * alea.suivant(), Math.cos(a) * 0.12, Math.sin(a) * 0.12, dent, alea.entre(1, 9999));
+  });
+}
+
 /** Feuillage sans fond ni boule : les trous restent des trous. */
 export function feuillageAjoure(touffes: Touffe[], alea: Alea, graine: number, rayon: number, dent: number, saisons: Pick<Feuillage, 'cycle' | 'ramure'> = {}): Feuillage {
   const festons = touffes.map((t) => unFeston(alea, t.x + alea.entre(-0.5, 0.5) * t.r, t.y + alea.entre(-0.5, 0.5) * t.r, dent));

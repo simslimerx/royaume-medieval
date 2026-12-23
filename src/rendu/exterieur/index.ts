@@ -15,11 +15,14 @@ import { coquelicots, lavande, marguerites, roses, tournesols, tulipes } from '.
 import { bacFleurs, potager } from './potager';
 import { type OptionsNeige, enneiger } from './neige';
 import { pin } from './pin';
-import type { DessinPose, DessinTrace, ObjetDehors } from './registre';
+import type { DessinPose, DessinTrace, ObjetDehors, PortionTrace, VoisinTrace } from './registre';
 import { rocher } from './rochers';
 import { routeGravier, routePavee, routeTerre } from './routes';
 import { cloturePiquets, haie, muretPierre } from './traces';
 import { buisson, massifFleurs } from './vegetation';
+
+export { PORTEE_CARREFOUR } from './carrefours';
+export type { PortionTrace, VoisinTrace } from './registre';
 
 type Ids<M extends string> = { [K in keyof typeof EXTERIEUR]: (typeof EXTERIEUR)[K]['mode'] extends M ? K : never }[keyof typeof EXTERIEUR];
 
@@ -103,8 +106,15 @@ export function creerExterieur(
   return sousLaNeige(type, objets, { boite: { x0: -r, y0: -r, x1: r, y1: r }, graine }).map((o) => placer(o, x, y, angle, options.echelle ?? 1));
 }
 
-/** Objet tracé, mobilier urbain compris, le long d'une ligne (m). Un tracé trop court pour exister ne renvoie rien. */
-export function creerTrace(type: string, trace: Vec[], options: { graine?: number; modele?: number; ferme?: boolean; texte?: string } = {}): ObjetScene[] {
+/**
+ * Objet tracé, mobilier urbain compris, le long d'une ligne (m). Un tracé trop court pour exister ne renvoie rien.
+ *
+ * Pour les routes seulement :
+ * - `voisins` : les AUTRES routes qui passent à moins de `PORTEE_CARREFOUR` mètres, en entier et dans le même repère.
+ *   Les matières se mêlent alors au croisement, quel que soit l'ordre des tracés. Le reste est ignoré.
+ * - `portion` : ne peindre qu'un morceau d'un long tracé (donné entier) ; les morceaux se raccordent sans trace.
+ */
+export function creerTrace(type: string, trace: Vec[], options: { graine?: number; modele?: number; ferme?: boolean; texte?: string; voisins?: readonly VoisinTrace[]; portion?: PortionTrace } = {}): ObjetScene[] {
   if (ficheMobilier(type)) return creerTraceMobilier(type, trace, options);
   const fiche = ficheExterieur(type);
   if (!fiche || fiche.mode !== 'trace') throw new Error(`Objet d'extérieur à tracer inconnu : ${type}`);
@@ -118,5 +128,5 @@ export function creerTrace(type: string, trace: Vec[], options: { graine?: numbe
   const modele = choisirModele(options.modele, graine, fiche.modeles.length);
   const b = boite(propre);
   const m = fiche.largeur + 0.4;
-  return sousLaNeige(type, TRACES[type as Ids<'trace'>]({ fiche, trace: propre, graine, modele, ferme }), { boite: { x0: b.x0 - m, y0: b.y0 - m, x1: b.x1 + m, y1: b.y1 + m }, graine: 1 });
+  return sousLaNeige(type, TRACES[type as Ids<'trace'>]({ fiche, type, trace: propre, graine, modele, ferme, voisins: options.voisins, portion: options.portion }), { boite: { x0: b.x0 - m, y0: b.y0 - m, x1: b.x1 + m, y1: b.y1 + m }, graine: 1 });
 }

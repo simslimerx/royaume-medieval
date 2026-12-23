@@ -1,6 +1,6 @@
-# L'application du jeu
+# Mode d'emploi de l'application
 
-Le jeu est un site qu'on installe sur le téléphone comme une application. Adresse, une fois la mise en ligne activée :
+Le jeu est un site qu'on installe sur le téléphone comme une application. Adresse :
 
 **https://simslimerx.github.io/royaume-medieval/**
 
@@ -24,7 +24,29 @@ Tes parties sont gardées **dans ton téléphone**, pour cette adresse. Celles c
 
 Tout en bas de la page d'accueil : « Version du 23 décembre 2026 à 11 h 10 · ab12cd3 ». Donne cette ligne quand tu signales un problème.
 
+## Essayer le jeu pour nous aider
+
+Tu as reçu le lien d'un ami ? Bienvenue. Rien à créer, aucun compte : ouvre l'adresse et touche **Jouer**. L'installation est facultative.
+
+Tes parties restent **sur ton appareil**. Personne d'autre ne les voit, et tu ne vois pas celles des autres. Tu peux tout essayer sans rien abîmer.
+
+Pour mesurer si le jeu est fluide chez toi :
+
+1. Touche **Jouer**, puis **Nouveau pays**.
+2. Tout en bas, touche **Pays d'essai avec un village**.
+3. Une fois dans le village, ouvre **Menu** et touche **Mesurer la fluidité**. Un petit compteur s'affiche.
+4. Glisse la carte, zoome et dézoome pendant une minute, dans le village puis en forêt.
+
+Envoie ensuite à la personne qui t'a donné le lien :
+
+- la **version**, écrite tout en bas de la page d'accueil ;
+- le **modèle de ton appareil** (par exemple « Galaxy A54 ») et le navigateur utilisé ;
+- une **capture d'écran avec le compteur** visible, prise pendant ou juste après un geste ;
+- ce qui t'a gêné, avec tes mots.
+
 ## À faire une seule fois dans GitHub
+
+Pour le propriétaire du projet seulement. C'est déjà fait si le jeu s'ouvre à l'adresse ci-dessus.
 
 Dans le dépôt `royaume-medieval`, onglet **Settings** :
 
@@ -46,6 +68,7 @@ L'onglet **Actions** montre une croix rouge. La version précédente reste en li
 
 - `src/application/` : bandeau de mise à jour, page d'accueil, service worker, dessin de l'icône.
 - `scripts/application.ts` : ajoute le manifeste, la version et `sw.js` à la construction du site. Ni `npm run dev` ni les pages en un seul fichier ne les reçoivent.
+- `scripts/pages-texte.ts` : fabrique « Mode d'emploi », « Cahier des charges » et « Où en est le jeu » à partir de `docs/APPLICATION.md`, `PROMPT.md` et `docs/CHAPITRES.md`. Modifier ces textes suffit : la mise en ligne repart toute seule.
 - `npm run icones` repeint `public/icones/`. Les images sont versionnées : la mise en ligne n'a pas besoin de navigateur.
 - `npm run application:essai` vérifie installation, hors ligne et mise à jour sous `/royaume-medieval/`.
 - Avant de recharger, la page envoie un `pagehide` au jeu, qui range alors la partie (voir `src/modele/GUIDE.md`), et lui laisse une demi-seconde.

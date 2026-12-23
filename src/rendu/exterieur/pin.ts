@@ -5,7 +5,7 @@ import { PALETTE, alpha, assombrir, eclaircir, varier } from '../palette';
 import { versLumiere } from '../volume';
 import { PERSISTANT, type TeintesFeuillage, type Touffe, ombreFeuillage, peindreFeuillage, teintesDepuis, ton, varierTeintes } from './feuillage';
 import { blanc } from './neige';
-import { type Lame, PROFIL_TIGE, axeCourbe, cernerLames, feuillageAjoure, grappe, lame, peindreLame, teintesDuMoment, tronc } from './pinceaux';
+import { type Lame, PROFIL_TIGE, axeCourbe, cernerLames, coeurSombre, feuillageAjoure, grappe, lame, peindreLame, teintesDuMoment, tronc } from './pinceaux';
 import type { DessinPose } from './registre';
 import { etatDe, etatPropre } from './saisons';
 
@@ -40,7 +40,7 @@ export const pin: DessinPose = ({ fiche, graine, modele, teinte }): ObjetScene[]
     if (d > R * 0.3) bras.push(lame(axeCourbe(0, 0, a - s * 0.3, d * 1.06, s * 0.6, 9), pied * alea.entre(0.8, 1.1), (t) => PROFIL_TIGE(t) * (1 + 0.12 * Math.sin(t * 19 + i))));
     return grappe(alea, x, y, r * R * alea.entre(0.88, 1.05), { nb: 9, taille: R * 0.155, dent, h: i * 0.06 + (modele === 1 && i === 5 ? 0.5 : 0), rayonArbre: R, ecart: 1.02 });
   });
-  const f = feuillageAjoure(touffes, alea, graine, R, dent, { cycle: PERSISTANT });
+  const f = feuillageAjoure([...coeurSombre(graine + modele, R, dent).slice(0, modele === 2 ? 4 : 7), ...touffes], alea, graine, R, dent, { cycle: PERSISTANT });
   // Aiguilles en bouquets rayonnants, qui hérissent chaque touffe et dépassent un peu de son bord.
   const aiguilles = touffes.flatMap((t, k) => Array.from({ length: 13 }, (_, i) => {
     const a = (i / 13) * 6.283 + t.v * 9;
@@ -70,11 +70,11 @@ export const pin: DessinPose = ({ fiche, graine, modele, teinte }): ObjetScene[]
         ctx.save();
         ctx.lineJoin = ctx.lineCap = 'round';
         cernerLames(ctx, bras, PALETTE.encre, TRAIT.moyen * 0.8);
-        for (const b of bras) peindreLame(ctx, b, eclaircir(ecorce, 0.18), assombrir(ecorce, 0.32), '', 0, L);
+        for (const b of bras) peindreLame(ctx, b, assombrir(ecorce, 0.12), assombrir(ecorce, 0.42), '', 0, L);
         // La tête du tronc, rousse, au milieu.
         ctx.beginPath();
         ctx.arc(0, 0, pied * 0.62, 0, 7);
-        ctx.fillStyle = eclaircir(ecorce, 0.1);
+        ctx.fillStyle = assombrir(ecorce, 0.15);
         ctx.fill();
         if (neige > 0.002) {
           ctx.save();

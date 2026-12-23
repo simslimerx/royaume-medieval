@@ -5,8 +5,8 @@ import { ovale } from '../formes';
 import { PALETTE, alpha, assombrir, melanger } from '../palette';
 import { versLumiere } from '../volume';
 import { feuillesMortes } from './feuilles-mortes';
-import { CADUC_DORE, type Cycle, PERSISTANT, type TeintesFeuillage, ombreFeuillage, peindreFeuillage, teintesDepuis, ton, varierTeintes } from './feuillage';
-import { type Lame, PROFIL_TIGE, axeCourbe, cernerLames, contourLame, face, feuillageAjoure, grappe, lame, ombreCone, peindreLame, reduireLame, teintesDuMoment, tronc } from './pinceaux';
+import { CADUC_DORE, type Cycle, PERSISTANT, type TeintesFeuillage, densiteDe, ombreFeuillage, peindreFeuillage, presenceRamure, teintesDepuis, ton, varierTeintes } from './feuillage';
+import { type Lame, PROFIL_TIGE, axeCourbe, cernerLames, coeurSombre, contourLame, face, feuillageAjoure, grappe, lame, ombreCone, peindreLame, reduireLame, teintesDuMoment, tronc } from './pinceaux';
 import { blanc } from './neige';
 import { type Ramure, creerRamure, ombreRamure, peindreRamure } from './ramure';
 import type { DessinPose } from './registre';
@@ -18,7 +18,8 @@ type Ctx = CanvasRenderingContext2D;
 
 // ---------------------------------------------------------------- Bouleau
 
-const ECORCE = '#efe8d8';
+/** Gris de bois clair, jamais blanc : le blanc est réservé à la neige. */
+const ECORCE = '#a89c8b';
 const BOULEAUX: readonly TeintesFeuillage[] = [
   { creux: '#3d6b2f', base: '#86b63c', clair: '#dcea84' },
   { creux: '#37682f', base: '#79ae44', clair: '#cfe685' },
@@ -70,7 +71,7 @@ export const bouleau: DessinPose = ({ fiche, graine, modele, teinte }) => {
     return grappe(alea, x, y, r * R * alea.entre(0.9, 1.08), { nb: 12, taille: R * 0.125, dent, h: i * 0.05, rayonArbre: R, ecart: 1.12 });
   });
   // Aucune touffe isolée dans le vide.
-  const liees = touffes.filter((t) => touffes.some((q) => q !== t && Math.hypot(q.x - t.x, q.y - t.y) < (q.r + t.r) * 0.92));
+  const liees = [...coeurSombre(graine + modele, R, dent), ...touffes].filter((t, _, toutes) => toutes.some((q) => q !== t && Math.hypot(q.x - t.x, q.y - t.y) < (q.r + t.r) * 0.92));
   const f = feuillageAjoure(liees, alea, graine, R, dent, { cycle: CADUC_DORE, ramure: () => creerRamure(liees, [], R, graine, { couleur: '#7d6a62', maitresses: branches.map((b) => b.axe) }) });
   return [
     tronc(pied, graine, fiche.hauteur * 0.6, ECORCE, feuillesMortes(R, graine, CADUC_DORE, teintes)),
@@ -78,13 +79,20 @@ export const bouleau: DessinPose = ({ fiche, graine, modele, teinte }) => {
       couche: 'exterieurHaut',
       dessiner(ctx, env) {
         const L = versLumiere(ctx);
-        peindreBouleau(ctx, branches, L, graine);
-        // Tête du tronc, au milieu.
-        for (const p of troncs) {
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, pied * 0.42, 0, 7);
-          ctx.fillStyle = ECORCE;
-          ctx.fill();
+        const general = etatDe(env);
+        const nu = general ? presenceRamure(densiteDe(f, etatPropre(general, graine))) : 0;
+        if (nu > 0.004) {
+          ctx.save();
+          ctx.globalAlpha *= nu;
+          peindreBouleau(ctx, branches, L, graine);
+          // Tête du tronc, au milieu.
+          for (const p of troncs) {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, pied * 0.42, 0, 7);
+            ctx.fillStyle = ECORCE;
+            ctx.fill();
+          }
+          ctx.restore();
         }
         peindreFeuillage(ctx, env, f, teintes, { ep: TRAIT.fort * 0.8 });
       },
@@ -190,7 +198,7 @@ export const sapin: DessinPose = ({ fiche, graine, modele, teinte }) => {
         const fleche = etages[etages.length - 1]!.r;
         ctx.beginPath();
         ctx.arc(0, 0, fleche * 0.24, 0, 7);
-        ctx.fillStyle = neige > 0.002 ? melanger(ton(t, 1), blanc(1, env.nuit), neige) : ton(t, 1);
+        ctx.fillStyle = neige > 0.002 ? melanger(ton(t, 0.7), blanc(1, env.nuit), neige) : ton(t, 0.7);
         ctx.fill();
         ctx.strokeStyle = encre;
         ctx.lineWidth = TRAIT.fin;
@@ -218,7 +226,7 @@ function chargerLame(f: Lame, long: number, large: number): Lame {
 // ---------------------------------------------------------------- Saule
 
 /** Le saule jaunit tard et garde l'hiver ses longs rameaux nus, couleur de paille. */
-const CYCLE_SAULE: Cycle = { ...CADUC_DORE, densite: [0.94, 1, 0.8, 0] };
+const CYCLE_SAULE: Cycle = { ...CADUC_DORE, densite: [1, 1, 0.8, 0] };
 
 const SAULES: readonly { teintes: TeintesFeuillage; tetes: readonly (readonly [x: number, y: number, r: number])[] }[] = [
   { teintes: { creux: '#37551f', base: '#8fa93a', clair: '#e3e27c' }, tetes: [[0, 0, 1]] },
@@ -311,7 +319,7 @@ export const saule: DessinPose = ({ fiche, graine, modele, teinte }): ObjetScene
         const etat = general && etatPropre(general, graine);
         const part = etat ? fondre(etat, CYCLE_SAULE.densite) : 1;
         const neige = etat?.neige ?? 0;
-        if (etat) peindreRamure(ctx, env, charpente(), Math.min(1, (1 - part) * 5), neige, graine);
+        if (etat) peindreRamure(ctx, env, charpente(), presenceRamure(part), neige, graine);
         if (part <= 0.01) return;
         const t = teintesDuMoment(teintes, env, graine, CYCLE_SAULE);
         const encre = assombrir(t.creux, 0.6);
@@ -351,7 +359,7 @@ export const saule: DessinPose = ({ fiche, graine, modele, teinte }): ObjetScene
       dessinerOmbre(ctx, env) {
         const general = etatDe(env);
         const part = general ? fondre(etatPropre(general, graine), CYCLE_SAULE.densite) : 1;
-        if (part < 0.985) ombreRamure(ctx, charpente(), fiche.hauteur * 0.3, fiche.hauteur * 0.45, env);
+        if (part < 0.86) ombreRamure(ctx, charpente(), fiche.hauteur * 0.3, fiche.hauteur * 0.45, env);
         if (part < 0.02) return;
         const plein = part < 1 ? Math.sqrt(part) : 1;
         // Le rideau descend presque jusqu'au sol : ombre large, d'un seul tenant.

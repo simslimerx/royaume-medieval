@@ -5,7 +5,15 @@ on:
   push:
     branches: ['claude/admiring-turing-w5sqaq', main]
     # Un texte modifié ne change pas le jeu : pas de fausse « nouvelle version » sur le téléphone.
-    paths-ignore: ['**.md', 'docs/**']
+    # Sauf ceux qui font partie du site (scripts/pages-texte.ts). L'ordre compte : la dernière règle l'emporte.
+    paths:
+      - '**'
+      - '!**.md'
+      - '!docs/**'
+      - PROMPT.md
+      - docs/APPLICATION.md
+      - docs/CHAPITRES.md
+      - docs/Royaume-medieval-chapitres.pdf
   workflow_dispatch:
 
 permissions:

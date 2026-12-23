@@ -16,6 +16,27 @@ export interface DemandeTrace {
   graine: number;
   modele: number;
   ferme: boolean;
+  type: string;
+  /** Routes seulement. Voir `creerTrace`. */
+  voisins?: readonly VoisinTrace[];
+  portion?: PortionTrace;
+}
+
+/** Autre tracé qui passe près d'une route, dans le MÊME repère que le tracé dessiné. */
+export interface VoisinTrace {
+  type: string;
+  trace: readonly Vec[];
+  modele: number;
+  graine: number;
+  ferme?: boolean;
+  /** Où tombe l'origine de son propre dessin : son premier point si rien n'est dit (repère du moteur). */
+  ancre?: Vec;
+}
+
+/** Morceau d'un tracé, en part de sa longueur (0..1). */
+export interface PortionTrace {
+  debut: number;
+  fin: number;
 }
 
 /** Objet dont une partie perce la neige : `surNeige` est peint après elle, et jamais en plein été (voir `enneiger`). */

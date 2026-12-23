@@ -109,7 +109,7 @@ const ROUGES: readonly TeintesFeuillage[] = [
 ];
 
 /** Arbres à feuilles caduques. */
-export const CADUC: Cycle = { densite: [0.92, 1, 0.74, 0], printemps: TENDRE, automne: ROUSSES, hiver: PAILLE, force: [0.5, 0, 1, 1] };
+export const CADUC: Cycle = { densite: [1, 1, 0.74, 0], printemps: TENDRE, automne: ROUSSES, hiver: PAILLE, force: [0.5, 0, 1, 1] };
 export const CADUC_DORE: Cycle = { ...CADUC, automne: DOREES };
 export const CADUC_ROUGE: Cycle = { ...CADUC, automne: ROUGES };
 /** Conifères, olivier, buis : à peine plus tendres au printemps, plus sourds en hiver. */
@@ -414,8 +414,8 @@ function ramureDe(f: Feuillage): Ramure {
   return r;
 }
 
-/** Les branches ne se montrent que là où des feuilles manquent : elles apparaissent avec la première chute. */
-const presenceRamure = (part: number): number => Math.min(1, (1 - part) * 5);
+/** Les branches restent cachées tant que la couronne est pleine : elles ne sortent qu'avec la vraie chute des feuilles. */
+export const presenceRamure = (part: number): number => Math.max(0, Math.min(1, (0.86 - part) / 0.36));
 
 export function peindreFeuillage(ctx: Ctx, env: Env, entier: Feuillage, teintes: TeintesFeuillage, o: { ep?: number; relief?: number } = {}): void {
   const general = etatDe(env);
@@ -537,8 +537,9 @@ function peindreBranches(ctx: Ctx, f: Feuillage, encre: string, L: Vec): void {
     ctx.fill();
   };
   passe(R * 0.12, encre);
-  passe(R * 0.085, assombrir(PALETTE.bois, 0.25));
-  passe(R * 0.035, melanger(PALETTE.bois, PALETTE.boisClair, 0.6), L.x * R * 0.018, L.y * R * 0.018);
+  passe(R * 0.085, assombrir(PALETTE.bois, 0.55));
+  // Au fond de l'ombre, le bois ne prend presque pas la lumière : claires, les branches feraient une étoile.
+  passe(R * 0.035, assombrir(PALETTE.bois, 0.36), L.x * R * 0.018, L.y * R * 0.018);
 }
 
 /**
@@ -558,7 +559,7 @@ export function ombreFeuillage(ctx: Ctx, entier: Feuillage, bas: number, haut: n
   const saison = general && etatPropre(general, entier.graine);
   const part = densiteDe(entier, saison);
   const f = saison ? clairsemer(entier, part) : entier;
-  if (part < 0.985 && entier.cycle && entier.cycle.densite[3] < 0.2) ombreRamure(ctx, ramureDe(entier), bas, haut, env);
+  if (part < 0.86 && entier.cycle && entier.cycle.densite[3] < 0.2) ombreRamure(ctx, ramureDe(entier), bas, haut, env);
   if (saison && !f.fond.length && !f.masses.some((m) => m.touffes.length)) return;
   const balayeur = ctx as Partial<BalayeurFeuillage>;
   if (balayeur.balayerFeuillage) {

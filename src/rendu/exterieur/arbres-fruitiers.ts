@@ -6,7 +6,7 @@ import { fleurette } from '../textures';
 import { versLumiere } from '../volume';
 import { type Espece, arbre, eteindre } from './arbres';
 import { CADUC_ROUGE, PERSISTANT, type Dome, type TeintesFeuillage, ombreFeuillage, peindreFeuillage, teintesDepuis, varierTeintes } from './feuillage';
-import { type Lame, PROFIL_TIGE, axeCourbe, cernerLames, feuillageAjoure, grappe, jonchee, lame, peindreLame, teintesDuMoment, tronc } from './pinceaux';
+import { type Lame, PROFIL_TIGE, axeCourbe, cernerLames, coeurSombre, feuillageAjoure, grappe, jonchee, lame, peindreLame, teintesDuMoment, tronc } from './pinceaux';
 import type { DemandePose, DessinPose } from './registre';
 import { type Quatre, etatDe, etatPropre, fondre, pousse } from './saisons';
 import { semer } from './vegetation';
@@ -204,7 +204,7 @@ export const olivier: DessinPose = ({ fiche, graine, modele, teinte }: DemandePo
     bras.push(lame(axeCourbe(Math.cos(a + s) * pied * 0.35, Math.sin(a + s) * pied * 0.35, a - s * 0.6, d * 1.12, s * 1.2, 8), pied * alea.entre(1.15, 1.5), (t) => PROFIL_TIGE(t) * (1 + 0.22 * Math.sin(t * 17 + i * 2))));
     return grappe(alea, x, y, r * R, { nb: 15, taille: R * 0.13, dent, h: i * 0.06, rayonArbre: R, ecart: 0.95 });
   });
-  const f = feuillageAjoure(touffes, alea, graine, R, dent, { cycle: PERSISTANT });
+  const f = feuillageAjoure([...coeurSombre(graine + modele, R, dent), ...touffes], alea, graine, R, dent, { cycle: PERSISTANT });
   // Feuilles étroites, argentées dessus : le grain fin qui distingue l'olivier.
   const feuilles = [0, 1, 2].map((k) => touffes.flatMap((t) => Array.from({ length: k === 1 ? 2 : 3 }, () => ({ x: t.x + alea.entre(-0.75, 0.75) * t.r, y: t.y + alea.entre(-0.75, 0.75) * t.r, a: alea.entre(0, 6.283), l: R * alea.entre(0.035, 0.055) }))));
   const olives = modele === 1 ? touffes.filter((_, i) => i % 3 === 0).map((t) => ({ x: t.x + t.r * 0.3, y: t.y - t.r * 0.2 })) : [];
@@ -218,7 +218,7 @@ export const olivier: DessinPose = ({ fiche, graine, modele, teinte }: DemandePo
         ctx.lineJoin = ctx.lineCap = 'round';
         const nocturnes = eteindre(teintes, '#5a6238', env.nuit);
         cernerLames(ctx, bras, PALETTE.encre, TRAIT.moyen * 0.8);
-        for (const b of bras) peindreLame(ctx, b, eclaircir(ecorce, 0.2), assombrir(ecorce, 0.3), '', 0, L);
+        for (const b of bras) peindreLame(ctx, b, assombrir(ecorce, 0.22), assombrir(ecorce, 0.45), '', 0, L);
         // Fibres torses du bois.
         ctx.beginPath();
         for (const b of bras) {

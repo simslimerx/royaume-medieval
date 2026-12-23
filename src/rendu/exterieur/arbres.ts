@@ -140,11 +140,11 @@ const HETRE: Espece = {
   ],
   branches: [0, 0, 0],
   cycle: {
-    ...CADUC, densite: [0.95, 1, 0.82, 0.07],
+    ...CADUC, densite: [1, 1, 0.8, 0.07],
     automne: [{ creux: '#58280f', base: '#b9652c', clair: '#f0ab5c' }, { creux: '#5e2a18', base: '#a9532a', clair: '#e2924e' }],
     hiver: { creux: '#4c2a1a', base: '#9a6238', clair: '#d49c66' },
   },
-  ecorce: '#8f8a80',
+  ecorce: '#7b746b',
   grain: 0.74,
 };
 
