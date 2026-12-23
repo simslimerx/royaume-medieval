@@ -94,6 +94,18 @@ Printemps, été, automne et hiver changent le feuillage, les champs, la neige s
   - montagne : pierre, charbon, fer, cuivre, or, marbre, lapis-lazuli, émeraude, diamant
 - Les gisements rares doivent être découverts par prospection.
 
+### Décisions du créateur pour la carte (étape 2)
+
+- **Taille** : 200 × 200 mètres d'abord. On agrandira plus tard si le téléphone suit.
+- **Départ** : le joueur commence avec quatre tuiles, soit 40 × 40 mètres.
+- **Se déplacer** : pas de mini-carte. Un bouton ramène à sa maison ; on glisse la carte au doigt.
+- **Vue de loin** : quand on dézoome beaucoup, la carte devient un dessin simplifié façon carte ancienne (forêts, rivières, toits).
+- **Saisons** : une saison dure 12 jours de jeu.
+- **Tuiles** : chaque tuile affiche déjà son prix, mais reste gratuite jusqu'à l'étape 3.
+- **Routes** : tracées librement au doigt, comme les chemins du jardin.
+- **Vue de départ au téléphone tenu debout** : le terrain entier, quitte à tout voir plus petit.
+- **Serres** : une seule sorte. Les serres à poser d'un bloc (petite et grande) remplacent la serre « bâtiment à construire » et produisent les légumes de serre.
+
 ## 4. Construire et personnaliser une maison
 
 C'est la partie la plus importante. Elle doit être agréable au doigt.
