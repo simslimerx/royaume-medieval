@@ -158,6 +158,7 @@ export function placer(objet: ObjetScene, x: number, y: number, angle = 0, echel
   };
   const place: ObjetScene = {
     couche: objet.couche,
+    brille: objet.brille,
     get opacite() {
       return objet.opacite;
     },
