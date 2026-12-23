@@ -232,6 +232,8 @@ Tout se pose librement, avec rotation, comme les meubles. La liste détaillée e
 - **Fleurs** : roses, lavande, tulipes, marguerites, tournesols, coquelicots, massif mixte
 - **Sols et routes** : terre, gravier, pavés, dalles, planches, brique, tracés en courbe libre, avec ponts sur l'eau
 
+**Pancartes** (demande du créateur) : plusieurs styles de pancartes à poser. Le joueur écrit lui-même leur texte, et ce texte s'affiche quand on s'approche.
+
 Clôtures, haies et routes se tracent d'un geste du doigt. Les plantes poussent et changent avec les saisons. Chaque lumière éclaire réellement la nuit. Les beaux aménagements augmentent le bonheur et la valeur des parcelles voisines.
 
 ## 8. Les ressources (46, plus 12 ajoutées)

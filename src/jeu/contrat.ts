@@ -61,7 +61,15 @@ export interface ExterieurPose {
   y: number;
   angle: number;
   echelle?: number;
+  /**
+   * Texte écrit par le joueur, pour les objets qui en portent un (pancartes : fiche avec `texteLibre`).
+   * Le moteur l'affiche lisiblement au-dessus de l'objet quand on s'approche (voir LONGUEUR_TEXTE_MAX).
+   */
+  texte?: string;
 }
+
+/** Longueur maximale d'un texte de pancarte, en caractères. */
+export const LONGUEUR_TEXTE_MAX = 60;
 
 /** Un objet tracé au doigt (clôture, muret, haie), dans le monde. */
 export interface TracePose {
