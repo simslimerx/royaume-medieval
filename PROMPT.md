@@ -402,6 +402,7 @@ Préviens toujours le joueur assez tôt pour qu'il puisse réagir, et explique l
 - Trois parties séparées : simulation, rendu, interface. La simulation doit tourner sans affichage, pour être testée seule.
 - Contenu (ressources, meubles, plantes, recettes, seuils) dans des fichiers de données, jamais écrit en dur dans la logique.
 - Carte dessinée par blocs mis en cache. Vise 60 images par seconde, et jamais sous 30 sur un téléphone moyen.
+- **Application installable** (décision du créateur) : le jeu s'installe sur le téléphone depuis Chrome (« Ajouter à l'écran d'accueil »), s'ouvre en plein écran, marche hors ligne et se met à jour à chaque modification poussée sur la branche. Hébergement : GitHub Pages, **dépôt rendu public par le créateur lui-même** (il lève ainsi sa consigne de départ ; adresse non annoncée, sans mot de passe).
 - Sauvegarde dans IndexedDB, avec un numéro de version pour garder les anciennes parties lisibles.
 - Tests automatiques sur l'économie : l'argent ne se crée ni ne disparaît sans raison, aucune ressource négative, un village bien géré survit dix ans.
 
