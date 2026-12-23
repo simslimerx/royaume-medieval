@@ -118,6 +118,10 @@ Printemps, été, automne et hiver changent le feuillage, les champs, la neige s
 - **Animaux sauvages** : à leur vraie taille, petits et discrets.
 - **Aperçu de la carte** : avant de brancher la carte dans le jeu, le créateur veut une page où naviguer et zoomer pour juger les textures, les forêts, les montagnes, les océans et un pont.
 - **Plusieurs pays** : le joueur peut garder plusieurs pays côte à côte (créer, nommer, reprendre, supprimer), en plus de l'Atelier.
+- **Nom du pays** : toujours choisi par le joueur à la création (le jeu n'en propose pas).
+- **Rochers sauvages** : moins nombreux et mieux placés, surtout en montagne, pour laisser voir le relief et de la place pour bâtir.
+- **Douceur de l'affichage** (premier essai du créateur sur son téléphone : « saccadé ») : en zoomant et dézoomant, les images arrivent en douceur, sans saut ni damier ; le passage du jour à la nuit ne provoque aucun rechargement visible ; le changement de saison doit être rapide et léger.
+- **Suite, étape 3** : commencer par récolter et stocker (bûcheron, carrier, champs, réserves, bande de ressources).
 - **Mode « Atelier »** : le petit terrain libre du prototype reste disponible à côté de la carte, pour dessiner une maison, la garder comme plan et la poser sur la grande carte.
 - **Vitesses du temps** : inchangées (×1, ×2, ×3).
 
