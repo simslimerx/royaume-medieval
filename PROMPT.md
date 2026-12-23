@@ -374,6 +374,8 @@ Préviens toujours le joueur assez tôt pour qu'il puisse réagir, et explique l
 - Pause et vitesses x1, x2, x3. Le jeu s'arrête quand on le ferme.
 - Festivals : foire de printemps, moissons, marché d'hiver, avec étals, fanions et ventes en hausse.
 - Interface au pouce : barre d'outils en bas à la verticale, sur le côté à l'horizontale. Boutons d'au moins 44 px. La carte occupe la plus grande partie de l'écran.
+- **Barre d'outils en cinq boutons** (décision du créateur, dès l'étape 2) : **Regarder** ; **Construire** (Bâtir, Meubler, Jardin, Routes et Terrain en onglets, le dernier utilisé se rouvre) ; **Royaume** (ressources et inventaire, puis ouvriers, familles, commerce — n'apparaît qu'à l'étape 3) ; **Carte** (mini-carte, retour à la maison, lieux trouvés) ; **Menu** (catalogue, mes pays, aide, réglages).
+- **Ressources à l'écran** (étape 3) : une fine bande en haut avec les pièces et les ressources de base toujours visibles ; le coût d'un objet et ce qui manque s'affichent dans le tiroir au moment de le choisir ; l'inventaire complet (61 ressources par famille, contenu et capacité des réserves) s'ouvre d'un toucher.
 - **Catalogue complet** dans le jeu : chaque bâtiment, meuble, accessoire, plante et ressource, avec son dessin, son coût, son niveau et son rang.
 - **Petites animations d'explication** : semer et récolter, engager, produire, vendre, céder une parcelle, percevoir l'impôt.
 - Sauvegarde automatique, plusieurs parties, export et import de la partie.
