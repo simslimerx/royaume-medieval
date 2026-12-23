@@ -4,6 +4,7 @@ import { ovale, rectangle, rectangleArrondi } from '../formes';
 import { PALETTE, alpha, assombrir, eclaircir, melanger } from '../palette';
 import { tissu } from '../textures';
 import { bomber, ombreContact, ombreInterne } from '../volume';
+import { metalDe } from './finir';
 import { baguette, capitons, couronneRoyale, damas, dorure, etoile, frange, galonner, gemme, gland, hermine, lys, metal, perles, rideau, rinceau, rosaceIncrustee, velours } from './ornements';
 import { type Ctx, type Plan, boule, couture, coussin, cylindre, etoffe, filet, fleuron, latte, objetMeuble, onduler, patine } from './outils';
 
@@ -33,7 +34,6 @@ export function litACiel(p: Plan) {
   const tons = ETOFFES[rang - 1]![modele]!;
   const bois = p.nuance(f.bois, 1, 0.07);
   const moulure = p.nuance(f.moulure, 1, 0.07);
-  const or = p.nuance(f.metal, 2, 0.05);
   const couvre = p.nuance(p.teinte ?? tons.couvre, 3, 0.07);
   const tenture = p.nuance(p.teinte ?? tons.rideau, 3, 0.07);
   const drap = p.nuance('#f0e7d0', 4, 0.03);
@@ -45,7 +45,8 @@ export function litACiel(p: Plan) {
   const bas = h / 2 - e - 0.01;
   const contour = rectangle(0, 0, l, h);
   return [
-    objetMeuble(p, contour, (ctx) => {
+    objetMeuble(p, contour, (ctx, env) => {
+      const or = metalDe(p, env, 2);
       remplir(ctx, rectangle(0, 0, l - 0.03, h - 0.03), assombrir(bois, 0.6));
       const matelas = onduler(rectangleArrondi(0, (haut + bas) / 2, lm, bas - haut, 0.05), 0.004, graine);
       tissu(ctx, matelas, { graine, teinte: drap, plis: 0.35, usure: 0 });

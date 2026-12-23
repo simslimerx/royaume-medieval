@@ -1,10 +1,14 @@
-import type { Vec } from '../contrat';
+import { METAUX } from '../../donnees/finitions';
+import type { Env, Vec } from '../contrat';
 import { contourEncre, remplir, tracer } from '../encre';
 import { contourDentele, courbe, decaler, ovale, rectangle, rectangleArrondi } from '../formes';
 import { PALETTE, alpha, assombrir, eclaircir } from '../palette';
 import { tissu } from '../textures';
 import { biseau, bomber, ombreContact, ombreInterne } from '../volume';
-import { baguette, couronneRoyale, dorure, etoile, gemme, losanges, lys, marbre, metal, perles, rinceau } from './ornements';
+import { metalDe } from './finir';
+import { baguette, bouquet, couronneRoyale, dorure, etoile, gemme, losanges, lys, marbre, metal, perles, rinceau } from './ornements';
+import { candelabre } from './luminaires';
+import { carte, charte, coffretOuvert, compas, couronneSurCoussin, lettres, longueVue, loupe, mappemonde, pileDeLivres, porcelaine, sceptre } from './objets';
 import { type Ctx, type Plan, boule, couture, ferrure, filet, latte, lustre, objetMeuble, patine, plateau, rivet } from './outils';
 import { balance, bourse, encrier, feuille, livreFerme, livreOuvert, parchemin, pieces, plume } from './papeterie';
 import { bougie } from './vaisselle';
@@ -13,12 +17,11 @@ import { bougie } from './vaisselle';
 
 export function bureauRiche(p: Plan) {
   const { l, h, modele, graine, finition: f } = p;
-  const rang = f.ornement;
-  const gradin = rang <= 2 || rang === 5 ? (rang === 5 ? 0.34 : 0.27) : 0;
-  const bois = p.nuance((rang < 4 && p.teinte) || (rang === 1 ? ['#8f5229', '#7d4726'][modele]! : f.bois), 1, 0.07);
+  const rang = Math.max(1, f.ornement);
+  const gradin = rang <= 2 || rang === 5 ? (rang === 5 ? 0.34 : rang === 2 ? 0.29 : 0.26) : 0;
+  const bois = p.nuance((rang < 4 && p.teinte) || (rang === 1 ? ['#b0713d', '#a8683a'][modele]! : f.bois), 1, 0.07);
   const moulure = p.nuance(rang === 1 ? eclaircir(bois, 0.16) : f.moulure, 2, 0.05);
-  const or = p.nuance(f.metal, 3, 0.05);
-  const [clair, sombre, accent] = f.marqueterie ?? [eclaircir(bois, 0.45), assombrir(bois, 0.4), or];
+  const [clair, sombre, accent] = f.marqueterie ?? [eclaircir(bois, 0.45), assombrir(bois, 0.4), f.metal];
   const y0 = -h / 2;
   const bas = h / 2 - 0.045;
   const contour = rectangleArrondi(0, (y0 + bas) / 2, l, bas - y0, rang >= 3 ? 0.045 : 0.02);
@@ -27,7 +30,8 @@ export function bureauRiche(p: Plan) {
   const [sl, sh] = [l * (rang >= 4 ? 0.52 : 0.6), bas - y0 - gradin - (rang >= 4 ? 0.26 : 0.17)];
   const cuir = p.nuance((rang >= 4 && p.teinte) || [['#8a5a36', '#7a4a34'], ['#2f6b4c', '#9c2f2c'], ['#27507a', '#8e1f33'], ['#7c1c3f', '#234f8f'], ['#2147ad', '#0f7a59']][rang - 1]![modele]!, 4, 0.05);
   return [
-    objetMeuble(p, contour, (ctx) => {
+    objetMeuble(p, contour, (ctx, env) => {
+      const or = metalDe(p, env, 3);
       // Tiroirs de façade.
       const n = 3;
       for (let i = 0; i < n; i++) {
@@ -84,8 +88,8 @@ export function bureauRiche(p: Plan) {
         for (const s of [-1, 1]) for (const t of [-1, 1]) etoile(ctx, s * (sl / 2 - 0.055), cy + t * (sh / 2 - 0.055), 0.022, 4, 0.4, or, assombrir(or, 0.3));
       }
       contourEncre(ctx, contour, { ep: 0.036, graine });
-      if (gradin) casiers(ctx, p, y0, gradin, bois, moulure, or, accent);
-      ecrire(ctx, p, cy, sl, sh, or);
+      if (gradin) casiers(ctx, p, y0, gradin, bois, moulure, or);
+      ecrire(ctx, env, p, cy, sl, sh, or);
       if (rang >= 4) {
         const quatre = [-1, 1].flatMap((s) => [-1, 1].map((t) => ({ x: s * (l / 2 - 0.05), y: t > 0 ? bas - 0.05 : y0 + 0.05 })));
         for (const q of quatre) {
@@ -98,9 +102,9 @@ export function bureauRiche(p: Plan) {
 }
 
 /** Gradin du fond : casiers remplis de rouleaux, de lettres et de registres, sous une tablette. */
-function casiers(ctx: Ctx, p: Plan, y0: number, H: number, bois: string, moulure: string, or: string, accent: string): void {
+function casiers(ctx: Ctx, p: Plan, y0: number, H: number, bois: string, moulure: string, or: string): void {
   const { l, modele, graine, finition: f } = p;
-  const rang = f.ornement;
+  const rang = Math.max(1, f.ornement);
   const L = l - 0.04;
   const forme = rectangle(0, y0 + H / 2, L, H);
   ombreContact(ctx, forme, 0.07, 0.6);
@@ -108,6 +112,29 @@ function casiers(ctx: Ctx, p: Plan, y0: number, H: number, bois: string, moulure
   const n = rang === 5 ? 6 : 5;
   const w = (L - 0.06) / n;
   const ruban = ['#a5342b', '#446f94', '#4a7d5c'];
+  if (rang === 2) {
+    // Secrétaire : petits tiroirs de bois blond, et une tablette assez large pour la porcelaine et les livres.
+    const blond = p.nuance('#cf9550', 12, 0.05);
+    const m = 6;
+    const lt = L / m;
+    for (let i = 0; i < m; i++) {
+      const x = (i + 0.5 - m / 2) * lt;
+      latte(ctx, x, y0 + H * 0.82, lt - 0.012, H * 0.36, blond, { graine: graine + i, usure: 0, ep: 0.018 });
+      filet(ctx, rectangle(x, y0 + H * 0.82, lt - 0.06, H * 0.36 - 0.04), alpha(assombrir(blond, 0.55), 0.8), 0.009, true);
+      boule(ctx, x, y0 + H * 0.84, 0.019, METAUX.argent, graine);
+    }
+    const haut = rectangle(0, y0 + H * 0.31, L + 0.02, H * 0.62);
+    ombreContact(ctx, haut, 0.05, 0.55);
+    latte(ctx, 0, y0 + H * 0.31, L + 0.02, H * 0.62, moulure, { graine: graine + 9, usure: 0, ep: 0.026 });
+    rinceau(ctx, -L / 2 + 0.05, y0 + H * 0.53, L / 2 - 0.05, y0 + H * 0.53, 0.016, 22, eclaircir(moulure, 0.42), eclaircir(moulure, 0.55));
+    lustre(ctx, haut, graine, f.lustre);
+    const y = y0 + H * 0.26;
+    for (const s of [-1, 1]) porcelaine(ctx, s * l * 0.42, y, 0.062, '#f1ecdf', modele ? '#b0483a' : '#3c6b9c', graine + s);
+    const dos = ['#8e2f2a', '#2f5d7c', '#c9973f', '#4c7040', '#6d4a80', '#8e2f2a', '#2f5d7c'];
+    dos.forEach((c, i) => livreFerme(ctx, (modele ? 1 : -1) * l * 0.18 + (i - 3) * 0.057, y, 0.053, 0.125, 0, p.nuance(c, 60 + i), graine + i));
+    bouquet(ctx, (modele ? -1 : 1) * l * 0.17, y, 0.072, ['#d8513f', '#f0c04a', '#efe4d0'], METAUX.argent, graine);
+    return;
+  }
   for (let i = 0; i < n; i++) {
     const x = (i + 0.5 - n / 2) * w;
     const y = y0 + H * 0.62;
@@ -141,178 +168,92 @@ function casiers(ctx: Ctx, p: Plan, y0: number, H: number, bois: string, moulure
   }
   latte(ctx, 0, y0 + e / 2, L + 0.02, e, moulure, { graine: graine + 9, usure: 0, ep: 0.026 });
   lustre(ctx, planche, graine, f.lustre);
-  if (rang === 1) {
-    ferrure(ctx, 0, y0 + e - 0.012, L - 0.04, 0.018, { couleur: or, graine });
-    bougie(ctx, -l * 0.36, y0 + e * 0.48, graine);
-    for (const u of [0.28, 0.34, 0.4]) rivet(ctx, u * l, y0 + e * 0.45, 0.014, or);
-  } else {
-    rinceau(ctx, -L / 2 + 0.06, y0 + e / 2, -0.09, y0 + e / 2, 0.026, 8, eclaircir(moulure, 0.42), eclaircir(moulure, 0.55));
-    rinceau(ctx, L / 2 - 0.06, y0 + e / 2, 0.09, y0 + e / 2, 0.026, 8, eclaircir(moulure, 0.42), eclaircir(moulure, 0.55));
-    etoile(ctx, 0, y0 + e / 2, 0.045, 8, 0.5, or, accent);
-    for (const s of [-1, 1]) boule(ctx, s * (L / 2 - 0.02), y0 + e / 2, 0.03, or, graine);
-  }
+  ferrure(ctx, 0, y0 + e - 0.012, L - 0.04, 0.018, { couleur: or, graine });
+  for (const u of [0.28, 0.34, 0.4]) rivet(ctx, u * l, y0 + e * 0.45, 0.014, or);
 }
 
-/** Papiers, plume et objets précieux posés sur le bureau. */
-function ecrire(ctx: Ctx, p: Plan, cy: number, sl: number, sh: number, or: string): void {
+/** Ce que porte le bureau : plus abondant et plus précieux à chaque niveau, sans cacher le sous-main ni le plateau. */
+function ecrire(ctx: Ctx, env: Env, p: Plan, cy: number, sl: number, sh: number, or: string): void {
   const { l, modele, graine, finition: f } = p;
-  const rang = f.ornement;
-  const j = (k: number): number => (p.tirage(k) - 0.5) * 0.14;
-  const bord = (sl / 2 + l / 2 - 0.08) / 2;
-  const encre = (x: number, y: number): void => {
+  const rang = Math.max(1, f.ornement);
+  const eteint = { ...env, eteint: true };
+  const j = (k: number): number => (p.tirage(k) - 0.5) * 0.12;
+  const cote = (sl / 2 + l / 2 - 0.08) / 2;
+  // Selon le modèle, la gauche et la droite échangent leurs objets.
+  const s = modele ? -1 : 1;
+  const ecritoire = (x: number, y: number, teinte: string, l2 = 0.3): void => {
     if (rang >= 2) {
-      const socle = rectangleArrondi(x, y, 0.17, 0.1, 0.02);
+      const socle = rectangleArrondi(x, y, 0.2, 0.11, 0.02);
       ombreContact(ctx, socle, 0.025, 0.5);
-      metal(ctx, socle, or, graine, { ep: 0.018 });
+      metal(ctx, socle, teinte, graine, { ep: 0.018 });
+      boule(ctx, x + 0.06, y, 0.025, eclaircir(teinte, 0.2), graine);
     }
-    encrier(ctx, x - 0.03, y, 0.034, rang >= 4 ? '#27549a' : '#5f7f86', graine);
-    plume(ctx, x - 0.028, y + 0.006, rang === 3 ? 0.32 : 0.29, rang === 3 ? 2.7 - modele * 0.5 : 0.85 - modele * 0.25, p.nuance(rang >= 4 ? (modele ? '#e7ede0' : '#f3efe2') : '#e9e1cd', 9, 0.04), graine);
+    encrier(ctx, x - 0.035, y, 0.036, rang >= 4 ? '#27549a' : '#5f7f86', graine);
+    plume(ctx, x - 0.033, y + 0.006, l2, 0.75, p.nuance(rang >= 4 ? '#ecd9a0' : '#efe8d6', 9, 0.04), graine);
   };
+  const reliures = ['#8e2f2a', '#2f5d7c', '#4c7040', '#6d4a80'].map((c, i) => p.nuance(c, 40 + i));
   if (rang === 1) {
-    if (modele === 0) {
-      livreOuvert(ctx, -0.02, cy, 0.42, 0.29, j(5) * 0.6, p.nuance('#7c3b2a', 6), graine);
-      feuille(ctx, bord, cy + 0.02, 0.16, 0.22, 0.12, graine, true);
-      encre(-bord + 0.05, cy - sh * 0.2);
-    } else {
-      feuille(ctx, -0.13, cy, 0.24, 0.3, j(5), graine, true);
-      feuille(ctx, 0.14, cy + 0.01, 0.22, 0.28, 0.12, graine + 1);
-      bourse(ctx, bord, cy, 0.085, 0.3, p.nuance('#8b5a35', 8), graine);
-      pieces(ctx, bord - 0.1, cy + 0.12, 0.06, 0.03, 7, graine);
-      encre(-bord + 0.05, cy - sh * 0.2);
+    // Négociant : ses comptes. Registre, feuilles, sceau, chandelle.
+    if (modele === 0) livreOuvert(ctx, 0, cy, 0.44, 0.31, j(5), reliures[0]!, graine);
+    else {
+      feuille(ctx, -0.13, cy, 0.25, 0.32, j(5), graine, true);
+      feuille(ctx, 0.15, cy + 0.01, 0.23, 0.3, 0.12, graine + 1);
     }
+    pileDeLivres(ctx, -s * cote, cy + 0.1, 0.2, 0.25, [reliures[1]!, reliures[2]!], graine);
+    bougie(ctx, -s * cote, cy - 0.15, graine);
+    if (modele === 0) feuille(ctx, cote, cy - 0.05, 0.18, 0.24, 0.14, graine + 2, true);
+    else {
+      bourse(ctx, -cote + 0.0, cy + 0.06, 0.1, 0.25, p.nuance('#8b5a35', 8), graine);
+      pieces(ctx, -cote + 0.06, cy - 0.13, 0.07, 0.04, 8, graine);
+    }
+    boule(ctx, s * cote, cy + 0.17, modele ? 0.001 : 0.036, '#7a4a2c', graine);
   } else if (rang === 2) {
+    // Bourgeois : sa correspondance, et l'argenterie.
     if (modele === 0) {
-      feuille(ctx, 0.05, cy + 0.01, 0.27, 0.33, j(5), graine, true);
-      feuille(ctx, -0.23, cy, 0.2, 0.27, -0.14, graine + 1);
-      livreFerme(ctx, bord, cy + 0.03, 0.17, 0.24, 0.05, p.nuance('#9c2f2c', 8), graine);
-    } else {
-      livreOuvert(ctx, 0.02, cy, 0.44, 0.31, j(5) * 0.5, p.nuance('#2f5d7c', 6), graine);
-      balance(ctx, bord - 0.02, cy, 0.34, Math.PI / 2, or, graine);
-    }
-    encre(-bord + 0.02, cy - sh * 0.12);
-    bougie(ctx, -bord, cy + sh * 0.32, graine);
+      feuille(ctx, 0.03, cy + 0.01, 0.28, 0.35, j(5), graine, true);
+      loupe(ctx, 0.29, cy - 0.06, 0.065, 1.2, METAUX.argent, graine);
+    } else livreOuvert(ctx, 0.08, cy + 0.01, 0.46, 0.33, j(5), reliures[1]!, graine);
+    lettres(ctx, s * cote, cy + 0.05, 0.19, 3, modele ? '#34648f' : '#a92f2c', graine);
+    candelabre(ctx, eteint, -s * cote, cy + 0.1, 0.13, 3, METAUX.argent, graine);
+    ecritoire(-0.34, cy - sh * 0.3, METAUX.argent, 0.26);
   } else if (rang === 3) {
-    feuille(ctx, 0.02, cy + 0.02, 0.3, 0.36, j(5), graine, true);
-    feuille(ctx, -0.27, cy - 0.01, 0.22, 0.3, -0.16, graine + 1);
-    encre(0.33, cy - sh * 0.26);
-    if (modele === 0) longueVue(ctx, sl * 0.35, cy + sh * 0.26, 0.42, -0.35, or, graine);
-    else mappemonde(ctx, l / 2 - 0.27, cy - 0.02, 0.155, or, graine);
-  } else {
+    // Notable : le savant voyageur. Mappemonde, longue-vue, compas, livres reliés.
     if (modele === 0) {
-      feuille(ctx, 0.0, cy + 0.01, 0.32, 0.38, j(5), graine, true);
-      feuille(ctx, -0.31, cy, 0.23, 0.32, -0.13, graine + 1, true);
-      parchemin(ctx, 0.31, cy + 0.05, 0.33, 1.4, '#8e1f33', graine + 2);
-    } else carte(ctx, 0, cy, sl * 0.86, sh * 0.86, j(5) * 0.3, graine, or, rang === 5);
-    encre(-bord + 0.01, cy - sh * 0.28);
-    // Sceaux et cire, ou sceptre royal.
-    if (rang === 5) {
-      mappemonde(ctx, bord, cy - 0.01, 0.15, or, graine);
-      if (modele === 0) sceptre(ctx, 0.02, cy + sh * 0.41, 0.6, 0.02, or, f.pierres![0], graine);
-      livreFerme(ctx, -bord, cy + sh * 0.22, 0.2, 0.26, 0.08, '#7c1c3f', graine);
+      carte(ctx, -0.08, cy, sl * 0.72, sh * 0.8, j(5) * 0.4, graine, or, false);
+      compas(ctx, 0.3, cy - 0.08, 0.24, 0.35, or, graine);
+      longueVue(ctx, sl * 0.24, cy + sh * 0.37, 0.5, -0.12, or, graine);
     } else {
-      for (const [i, y] of [-0.17, -0.02, 0.13].entries()) {
-        boule(ctx, bord - 0.05, cy + y, 0.034 - i * 0.004, or, graine + i);
-        boule(ctx, bord + 0.07, cy + y + 0.03, 0.026, '#a52c2a', graine + i);
-      }
-      bougie(ctx, -bord, cy + sh * 0.26, graine);
+      livreOuvert(ctx, -0.06, cy - 0.04, 0.48, 0.36, j(5), reliures[3]!, graine);
+      compas(ctx, 0.34, cy + 0.02, 0.26, -0.3, or, graine);
+      longueVue(ctx, -sl * 0.1, cy + sh * 0.39, 0.5, 0.06, or, graine);
     }
+    mappemonde(ctx, s * cote, cy - 0.13, 0.15, or, graine);
+    pileDeLivres(ctx, -s * cote, cy + 0.14, 0.22, 0.28, [reliures[0]!, reliures[1]!, reliures[3]!], graine);
+    ecritoire(-s * cote, cy - 0.24, or, 0.24);
+    lettres(ctx, s * cote, cy + 0.2, 0.17, 2, '#27549a', graine);
+  } else if (rang === 4) {
+    // Noble : chartes scellées, coffret plein, chandelier d'or.
+    if (modele === 0) {
+      charte(ctx, 0.12, cy - 0.03, 0.36, 0.44, j(5), or, graine);
+      charte(ctx, -0.3, cy - 0.04, 0.27, 0.36, -0.14, or, graine + 1);
+    } else carte(ctx, 0, cy, sl * 0.88, sh * 0.86, j(5) * 0.3, graine, or, false);
+    coffretOuvert(ctx, s * cote, cy + 0.15, 0.36, 0.28, '#6d3340', modele ? '#27549a' : '#8e1f33', or, ['#1f9a66', '#bf2440'], graine);
+    candelabre(ctx, eteint, -s * cote, cy + 0.14, 0.18, 5, or, graine);
+    ecritoire(-s * cote - 0.03, cy - 0.2, or);
+    for (const [i, u] of [-0.1, 0, 0.1].entries()) {
+      boule(ctx, s * cote + u, cy - 0.2, 0.04, or, graine + i);
+      boule(ctx, s * cote + u, cy - 0.2, 0.024, '#a92f2c', graine + i);
+    }
+  } else {
+    // Royal : la couronne posée, le sceptre, le coffret de joyaux, le royaume sous la main.
+    if (modele === 0) {
+      charte(ctx, 0.16, cy - 0.05, 0.38, 0.46, j(5), or, graine);
+      charte(ctx, -0.3, cy - 0.05, 0.3, 0.4, -0.12, or, graine + 1);
+    } else carte(ctx, 0, cy - 0.03, sl * 0.88, sh * 0.78, j(5) * 0.3, graine, or, true);
+    sceptre(ctx, -0.02, cy + sh * 0.42, 0.78, 0.015, or, f.pierres![modele ? 1 : 0], graine);
+    couronneSurCoussin(ctx, s * cote, cy + 0.17, 0.34, modele ? '#7c1c3f' : '#96246e', or, f.pierres!, graine);
+    coffretOuvert(ctx, -s * cote, cy + 0.19, 0.38, 0.29, '#3a1d33', modele ? '#8e1f33' : '#7c1c3f', or, f.pierres!, graine);
+    candelabre(ctx, eteint, s * cote, cy - 0.2, 0.17, 5, or, graine);
+    ecritoire(-s * cote, cy - 0.17, or);
   }
-}
-
-/** Longue-vue de laiton en trois tubes. */
-function longueVue(ctx: Ctx, x: number, y: number, l: number, angle: number, or: string, graine: number): void {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(angle);
-  for (const [u, w, L, c] of [[-0.32, 0.038, 0.34, or], [0, 0.052, 0.34, '#7a3f2a'], [0.32, 0.066, 0.36, or]] as const) {
-    const tube = rectangleArrondi(u * l, 0, L * l, w, 0.008);
-    ombreContact(ctx, tube, 0.025, 0.5);
-    metal(ctx, tube, c, graine, { ep: 0.016 });
-    filet(ctx, [{ x: (u + L / 2) * l - 0.014, y: -w / 2 }, { x: (u + L / 2) * l - 0.014, y: w / 2 }], PALETTE.encre, 0.008);
-  }
-  ctx.restore();
-}
-
-/** Mappemonde dans son cercle gradué. */
-function mappemonde(ctx: Ctx, x: number, y: number, r: number, or: string, graine: number): void {
-  const cercle = ovale(x, y, r, r, graine, 0.005, 0, 48);
-  ombreContact(ctx, cercle, 0.05, 0.55);
-  metal(ctx, cercle, or, graine);
-  ctx.strokeStyle = alpha(PALETTE.encre, 0.7);
-  ctx.lineWidth = 0.007;
-  ctx.beginPath();
-  for (let i = 0; i < 32; i++) {
-    const a = (i / 32) * 6.283;
-    ctx.moveTo(x + Math.cos(a) * r * 0.97, y + Math.sin(a) * r * 0.97);
-    ctx.lineTo(x + Math.cos(a) * r * 0.88, y + Math.sin(a) * r * 0.88);
-  }
-  ctx.stroke();
-  const globe = ovale(x, y, r * 0.8, r * 0.8, graine, 0.005, 0, 44);
-  remplir(ctx, globe, '#3f83ad');
-  ctx.save();
-  tracer(ctx, globe);
-  ctx.clip();
-  for (const [u, v, a, b, t] of [[-0.3, -0.25, 0.32, 0.22, 0.4], [0.32, 0.12, 0.26, 0.36, 0.2], [-0.2, 0.45, 0.22, 0.15, -0.3], [0.35, -0.55, 0.22, 0.1, 0.1]] as const) {
-    const terre = contourDentele(ovale(x + u * r, y + v * r, a * r, b * r, graine, 0.2, t, 24), r * 0.08, graine, r * 0.12);
-    remplir(ctx, terre, '#c9a75c');
-    filet(ctx, terre, alpha(PALETTE.encre, 0.75), 0.008, true);
-  }
-  for (const k of [-0.5, 0, 0.5]) {
-    filet(ctx, courbe([{ x: x - r, y: y + k * r }, { x, y: y + k * r * 1.25 }, { x: x + r, y: y + k * r }], 8), alpha(PALETTE.jour, 0.45), 0.006);
-    filet(ctx, courbe([{ x: x + k * r * 0.6, y: y - r }, { x: x + k * r * 1.3, y }, { x: x + k * r * 0.6, y: y + r }], 8), alpha(PALETTE.jour, 0.45), 0.006);
-  }
-  ctx.restore();
-  bomber(ctx, globe, 0.8);
-  filet(ctx, globe, PALETTE.encre, 0.014, true);
-  dorure(ctx, [{ x, y: y - r }, { x: x + r * 0.05, y }, { x, y: y + r }], or, 0.014);
-}
-
-/** Carte peinte : côte, fleuve, montagnes, rose des vents ; maintenue par des poids d'or. */
-function carte(ctx: Ctx, x: number, y: number, l: number, h: number, angle: number, graine: number, or: string, royale: boolean): void {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(angle);
-  const papier = contourDentele(rectangle(0, 0, l, h), 0.008, graine, 0.07);
-  ombreContact(ctx, papier, 0.03, 0.5);
-  remplir(ctx, papier, '#ecd9a8');
-  ctx.save();
-  tracer(ctx, papier);
-  ctx.clip();
-  const cote: Vec[] = courbe([[-0.5, 0.12], [-0.3, 0.2], [-0.12, 0.08], [0.04, 0.24], [0.2, 0.18], [0.32, 0.34], [0.5, 0.28]].map(([u, v]) => ({ x: u! * l, y: v! * h })), 6);
-  remplir(ctx, [...cote, { x: l, y: h }, { x: -l, y: h }], '#8fbcc4');
-  filet(ctx, cote, PALETTE.encreDouce, 0.011);
-  filet(ctx, courbe([{ x: -0.1 * l, y: -h * 0.5 }, { x: -0.02 * l, y: -h * 0.2 }, { x: -0.1 * l, y: 0 }, { x: 0.0, y: h * 0.2 }], 6), '#5f98a8', 0.014);
-  ctx.strokeStyle = alpha(PALETTE.encre, 0.75);
-  ctx.lineWidth = 0.009;
-  ctx.beginPath();
-  for (const [u, v] of [[-0.34, -0.25], [-0.28, -0.2], [-0.38, -0.13], [-0.24, -0.29], [0.3, -0.3], [0.36, -0.24]] as const) {
-    ctx.moveTo(u * l - 0.024, v * h + 0.02);
-    ctx.lineTo(u * l, v * h - 0.022);
-    ctx.lineTo(u * l + 0.024, v * h + 0.02);
-  }
-  ctx.stroke();
-  for (const [u, v] of [[0.12, -0.12], [0.24, 0.04], [-0.2, 0.05]] as const) {
-    remplir(ctx, rectangle(u * l, v * h, 0.026, 0.026), '#a5342b');
-    filet(ctx, rectangle(u * l, v * h, 0.026, 0.026), PALETTE.encre, 0.007, true);
-  }
-  filet(ctx, [{ x: 0.12 * l, y: -0.12 * h }, { x: 0.18 * l, y: -0.02 * h }, { x: 0.24 * l, y: 0.04 * h }], '#a5342b', 0.008);
-  etoile(ctx, -l * 0.36, h * 0.34, 0.052, 8, 0.4, '#a5342b', '#5a2a22');
-  ctx.restore();
-  biseau(ctx, papier, 0.018, 0.5);
-  contourEncre(ctx, papier, { ep: 0.015, graine });
-  for (const s of [-1, 1]) for (const t of [-1, 1]) boule(ctx, s * (l / 2 - 0.022), t * (h / 2 - 0.022), 0.02, or, graine);
-  if (royale) couronneRoyale(ctx, 0.12 * l, -0.33 * h, 0.05, or, '#bf2440');
-  ctx.restore();
-}
-
-function sceptre(ctx: Ctx, x: number, y: number, l: number, angle: number, or: string, pierre: string, graine: number): void {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(angle);
-  const tige = rectangleArrondi(0, 0, l, 0.03, 0.012);
-  ombreContact(ctx, tige, 0.03, 0.5);
-  metal(ctx, tige, or, graine, { ep: 0.018 });
-  for (const u of [-0.38, -0.1, 0.18]) boule(ctx, u * l, 0, 0.022, eclaircir(or, 0.2), graine);
-  gemme(ctx, l / 2 + 0.01, 0, 0.034, pierre, or);
-  ctx.restore();
 }

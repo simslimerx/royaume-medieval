@@ -6,6 +6,8 @@ import { blocsPierre, carreaux } from '../textures';
 import { biseau, bomber, ombreContact, ombreInterne } from '../volume';
 import { braises, buche, chaudron, flammes, rangee, suieDuFond } from './feux';
 import { bouche, conduit, rouleau } from './fours';
+import { plateauDe, provision } from './objets';
+import { metalDe } from './finir';
 import { baguette, bouquet, dorure, etoile, gemme, lys, marbre, metal, perles, rinceau } from './ornements';
 import { type Ctx, type Plan, boule, eclairage, ferrure, filet, lustre, moellon, objetMeuble, patine, rivet } from './outils';
 import { bougie, chope, coupeDeFruits, couteau, ecuelle, miche, planchePain } from './vaisselle';
@@ -123,9 +125,9 @@ export function cochon(ctx: Ctx, x: number, y: number, t: number, graine: number
 
 export function fourneau(p: Plan) {
   const { l, h, modele, graine, finition: f } = p;
-  const rang = f.ornement;
+  const rang = Math.max(1, f.ornement);
   const royal = rang === 5;
-  const or = p.nuance(royal ? f.metal : '#c8743f', 2, 0.05);
+  const or = p.nuance(royal ? f.metal : '#dd8347', 2, 0.05);
   const brique = p.nuance(p.teinte ?? '#ad5539', 1, 0.06);
   const pierre = p.nuance(rang === 1 ? '#c9b48c' : modele ? '#a8a49c' : '#d6c39c', 1, 0.05);
   const [mTeinte, mVeine] = modele ? ['#2f7a60', '#d8ecc8'] : ['#efe9dc', '#8f8a99'];
@@ -181,13 +183,31 @@ export function fourneau(p: Plan) {
         }
 
         // Batterie de cuisine sur les feux : il reste toujours une flamme à découvert.
-        const cuivre = p.nuance(royal ? '#e2a53d' : rang === 1 ? '#6f6d77' : '#c8743f', 6, 0.05);
+        const cuivre = p.nuance(royal ? '#e2a53d' : rang === 1 ? '#6f6d77' : '#dd8347', 6, 0.05);
         if (rang === 1) {
           if (modele) chaudron(ctx, xs[0]!, yp, r * 0.98, graine);
           else casserole(ctx, xs[0]!, yp, r * 0.95, cuivre, 2.6, '#c98f3a', graine);
         } else {
           casserole(ctx, xs[0]!, yp, r * 0.98, cuivre, 2.5, '#c0702c', graine);
           casserole(ctx, xs[nb - 1]!, yp, r * 0.9, cuivre, 0.6, '#8a9a3e', graine + 1);
+        }
+        // Provisions et batterie pendues à la crédence.
+        if (rang <= 2) for (const c of [-1, 1]) {
+          const n = rang === 1 ? 2 : 4;
+          for (let i = 0; i < n; i++) {
+            const x = c * (0.29 + ((i + 0.3) / n) * (l / 2 - 0.36));
+            const y = y0 + 0.1;
+            if (rang === 1) provision(ctx, x, y, 0.24, (['jambon', 'ail', 'herbes', 'jambon'] as const)[(i + (c > 0 ? 2 : 0) + modele) % 4]!, graine + i);
+            else if (i === (c > 0 ? 3 : 0)) provision(ctx, x, y, 0.22, c > 0 ? 'herbes' : 'ail', graine + i);
+            else {
+              const r2 = 0.092 - (i % 3) * 0.012;
+              dorure(ctx, [{ x, y: y + r2 }, { x: x + 0.012, y: y + r2 + 0.1 }], or, 0.02);
+              const fondDeCuivre = ovale(x, y, r2, r2, graine + i, 0.008, 0, 30);
+              ombreContact(ctx, fondDeCuivre, 0.035, 0.5);
+              metal(ctx, fondDeCuivre, cuivre, graine + i);
+              filet(ctx, ovale(x, y, r2 * 0.68, r2 * 0.68, graine, 0.008, 0, 26), alpha(PALETTE.encre, 0.5), 0.009, true);
+            }
+          }
         }
         conduit(ctx, 0, y0 + 0.13, 0.34, 0.25, royal ? eclaircir(mTeinte, 0.1) : rang === 1 ? eclaircir(brique, 0.12) : eclaircir(pierre, 0.18), graine + 2, rang === 1 ? undefined : or);
         plansDeTravail(ctx, p, (plaque / 2 + l / 2) / 2, yp, (l - plaque) / 2, or, cuivre);
@@ -207,11 +227,11 @@ export function fourneau(p: Plan) {
 /** Ce qui attend sur les deux plans de travail, de part et d'autre des feux. */
 function plansDeTravail(ctx: Ctx, p: Plan, x: number, y: number, w: number, or: string, cuivre: string): void {
   const { modele, graine, finition: f } = p;
-  if (f.ornement === 1) {
+  if (f.ornement <= 1) {
     planchePain(ctx, x + 0.01, y - 0.02, Math.PI / 2 + 0.06, graine);
     miche(ctx, -x, y - 0.1, 0.085, graine + 1);
     ecuelle(ctx, -x, y + 0.1, 0.08, PALETTE.boisClair, '#efe3c2', graine + 2);
-  } else if (f.ornement === 2) {
+  } else if (f.ornement < 5) {
     // Cuivres rangés par taille, et la pâte qu'on étale.
     [0.085, 0.068, 0.052].forEach((r, i) => metal(ctx, ovale(-x + (i & 1 ? 0.06 : -0.06), y - 0.15 + i * 0.13, r, r, graine + i, 0.01, 0, 28), cuivre, graine + i));
     const pate = ovale(x, y - 0.06, w * 0.3, 0.1, graine, 0.08, 0, 26);
@@ -237,6 +257,17 @@ function plansDeTravail(ctx: Ctx, p: Plan, x: number, y: number, w: number, or: 
     metal(ctx, plat, or, graine);
     volaille(ctx, x - 0.09, y - 0.02, 0.17, 0.25, graine);
     ['#c9302b', '#d99a2b', '#6d8a3c'].forEach((c, i) => ecuelle(ctx, x + 0.23, y - 0.16 + i * 0.135, 0.055, or, c, graine + i));
+    const [xp, yp] = [-x + 0.02, y + 0.215];
+    plateauDe(ctx, xp, yp, 0.24, 0.085, or, graine, () => {
+      const corps = ovale(xp - 0.02, yp, 0.15, 0.045, graine, 0.02, 0, 26);
+      const queue = [{ x: xp + 0.11, y: yp }, { x: xp + 0.18, y: yp - 0.045 }, { x: xp + 0.165, y: yp }, { x: xp + 0.18, y: yp + 0.045 }];
+      for (const q of [queue, corps]) {
+        remplir(ctx, q, '#e08a6a');
+        filet(ctx, q, PALETTE.encre, 0.014, true);
+      }
+      bomber(ctx, corps, 0.6);
+      remplir(ctx, ovale(xp - 0.13, yp - 0.008, 0.008, 0.008, 1, 0, 0, 8), PALETTE.encre);
+    });
     couteau(ctx, x - 0.06, y + 0.19, 0.24, modele ? 0.1 : -0.12);
   }
 }
@@ -244,7 +275,6 @@ function plansDeTravail(ctx: Ctx, p: Plan, x: number, y: number, w: number, or: 
 export function cheminee(p: Plan) {
   const { l, h, modele, graine, finition: f } = p;
   const noble = f.ornement >= 4;
-  const or = p.nuance(f.metal, 2, 0.05);
   const pierre = p.nuance(p.teinte ?? '#cdbb98', 1, 0.05);
   const [mTeinte, mVeine] = modele ? ['#3a7d66', '#dcebc9'] : ['#ece5d6', '#94879a'];
   const [x, y] = [l / 2, h / 2];
@@ -258,6 +288,7 @@ export function cheminee(p: Plan) {
       p,
       contour,
       (ctx, env) => {
+        const or = metalDe(p, env, 2);
         remplir(ctx, contour, '#3a2a2a');
         const ame = rectangle(0, (-y + manteau + seuil) / 2, l - 2 * pilier + 0.04, seuil + y - manteau + 0.06);
         carreaux(ctx, ame, { teinte: '#7f4a3a', taille: 0.09, decale: true, graine });
@@ -326,6 +357,8 @@ function garnirManteau(ctx: Ctx, p: Plan, y: number, or: string): void {
   const { l, graine, finition: f } = p;
   if (f.ornement < 4) {
     for (const [i, u] of [-0.4, -0.31, 0.24].entries()) metal(ctx, ovale(u * l, y, 0.075 - i * 0.008, 0.075 - i * 0.008, graine + i, 0.01, 0, 28), '#c8743f', graine + i);
+    provision(ctx, -l * 0.19, y, 0.26, 'jambon', graine);
+    provision(ctx, l * 0.155, y, 0.2, 'ail', graine);
     chope(ctx, l * 0.33, y + 0.01, 0.05, PALETTE.bois, graine, 0.5);
     bougie(ctx, l * 0.41, y, graine);
     const lame = p.nuance('#d8c39c', 4);

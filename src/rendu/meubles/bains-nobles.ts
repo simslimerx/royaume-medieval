@@ -1,3 +1,4 @@
+import { METAUX, PIERRES } from '../../donnees/finitions';
 import { bruit1, hacher } from '../alea';
 import type { Vec } from '../contrat';
 import { ajouter, contourEncre, remplir, tracer } from '../encre';
@@ -5,10 +6,12 @@ import { boite, decaler, ovale, rectangle, rectangleArrondi } from '../formes';
 import { PALETTE, alpha, assombrir, eclaircir, melanger, varierDe } from '../palette';
 import { tissu, voilePeint } from '../textures';
 import { biseau, bomber, ombreContact, ombreInterne, versLumiere } from '../volume';
+import { flacon, serviettes } from './objets';
+import { metalDe } from './finir';
 import { baguette, bouquet, dorure, etoile, galonner, gemme, lys, marbre, metal, perles, rinceau } from './ornements';
 import { type Ctx, type Plan, boule, etoffe, filet, latte, leLong, moellon, objetMeuble, onduler, patine } from './outils';
 import { couronne, cuve, douelles, drapDeBain, eau, mousse, savon, vapeur } from './tonnellerie';
-import { bougie, bouteille, coupe, lingePlie } from './vaisselle';
+import { bougie, bouteille, coupe } from './vaisselle';
 
 /** Bains des niveaux 5 à 9 : la cuve doublée de drap, une baignoire de métal (cuivre, étain), un bassin (pierre, marbre). */
 
@@ -69,8 +72,7 @@ export function cuveDrap(p: Plan) {
       mousse(ctx, -rx * 0.2, ry * 0.24, 0.065, graine + 1, 8);
       mousse(ctx, rx * 0.36, -ry * 0.22, 0.075, graine + 2, 9);
       for (const [sx, sy] of [[-0.55, -1], [0.55, -1], [-0.55, 1], [0.55, 1]] as const) noeud(ctx, sx * rx, sy * (ry - 0.115), lisere, sy);
-      if (modele === 1) planchette(ctx, p, rx * 0.42, ry, bois);
-      else savon(ctx, rx - 0.13, 0.02, 1.5, graine);
+      savon(ctx, rx - 0.13, 0.02, 1.5, graine);
       patine(ctx, bord, p, 0.04);
       vapeur(ctx, env, ry * 0.75, graine);
     }),
@@ -86,12 +88,36 @@ function noeud(ctx: Ctx, x: number, y: number, teinte: string, s: number): void 
   boule(ctx, x, y, 0.013, teinte, 1);
 }
 
-/** Tablette posée en travers de la cuve : savon, coupe, chandelle. */
+/** Tablette posée en travers de la cuve : coupe, savon, flacons et chandelle. */
 function planchette(ctx: Ctx, p: Plan, x: number, ry: number, bois: string): void {
-  latte(ctx, x, 0, ry * 1.93, 0.2, eclaircir(bois, 0.2), { angle: Math.PI / 2, graine: p.graine + 20, usure: 0, ep: 0.026, arrondi: 0.03 });
-  coupe(ctx, x, -ry * 0.35, 0.05, p.finition.metal, p.graine);
-  savon(ctx, x, 0.02, 0.2, p.graine);
-  bougie(ctx, x, ry * 0.42, p.graine);
+  const { graine } = p;
+  latte(ctx, x, 0, ry * 1.96, 0.25, eclaircir(bois, 0.2), { angle: Math.PI / 2, graine: graine + 20, usure: 0, ep: 0.026, arrondi: 0.03 });
+  bougie(ctx, x, ry * 0.5, graine);
+  savon(ctx, x - 0.05, 0.08, 0.2, graine);
+  coupe(ctx, x, -ry * 0.42, 0.055, METAUX.argent, graine);
+  flacon(ctx, x + 0.055, 0.03, 0.035, '#5aa37a', METAUX.argent, graine);
+  flacon(ctx, x - 0.05, -0.06, 0.032, '#c98a3a', METAUX.argent, graine);
+}
+
+/** Coussin de tête, en travers du bout de la cuve. */
+function reposeTete(ctx: Ctx, x: number, ry: number, teinte: string, galon: string, graine: number): void {
+  const forme = onduler(rectangleArrondi(x - 0.05, 0, 0.15, ry * 1.15, 0.05), 0.005, graine);
+  etoffe(ctx, forme, { graine, teinte, plis: 0.3, usure: 0, epaisseur: 0.03 }, () => {
+    for (const s of [-1, 1]) for (const d of [0.4, 0.47]) filet(ctx, [{ x: x - 0.2, y: s * ry * d }, { x: x + 0.2, y: s * ry * d }], galon, 0.015);
+  });
+  bomber(ctx, forme, 0.35);
+}
+
+/** Guéridon d'argent au bout de la baignoire : serviettes, parfums, bouquet. */
+function toilette(ctx: Ctx, p: Plan, x: number, or: string): void {
+  const { h, modele, graine } = p;
+  const forme = rectangleArrondi(x, 0, 0.29, h * 0.9, 0.08);
+  ombreContact(ctx, forme, 0.06, 0.5);
+  metal(ctx, forme, '#c3c9d1', graine, { ep: 0.028 });
+  dorure(ctx, rectangleArrondi(x, 0, 0.24, h * 0.9 - 0.05, 0.06), or, 0.013, true);
+  serviettes(ctx, x, h * 0.25, 0.21, modele ? ['#fbf4e4', '#a9c4dc', '#fbf4e4'] : ['#fbf4e4', '#c9434a', '#fbf4e4'], graine);
+  bouquet(ctx, x, -h * 0.29, 0.105, modele ? ['#fbf4e4', '#d8546a', '#efa0a8'] : ['#f1c14e', '#fbf4e4', '#e88aa0'], or, graine);
+  for (const [u, v, r, c] of [[-0.055, -0.05, 0.043, '#7f5fc0'], [0.05, -0.02, 0.05, '#c25a86'], [-0.045, 0.05, 0.036, '#3f9f8a']] as const) flacon(ctx, x + u, v * h * 1.1, r, c, or, graine);
 }
 
 /** Couronne de métal roulé, entre les retraits d0 et d1 : l'éclat court autour du bord. */
@@ -113,18 +139,21 @@ function levre(ctx: Ctx, rx: number, ry: number, d0: number, d1: number, teinte:
 
 export function baignoireMetal(p: Plan) {
   const { l, h, modele, graine, finition: f } = p;
-  const rang = f.ornement;
-  const etain = rang >= 3;
-  const teinte = p.nuance(p.teinte ?? (etain ? '#aeb4be' : ['#c9733c', '#b95b38'][modele]!), 1, 0.05);
-  const or = p.nuance(f.metal, 2, 0.05);
+  const etain = p.fiche.id === 'baignoire_etain';
+  const teinte = p.nuance(p.teinte ?? (etain ? '#bcc3cc' : ['#d77c40', '#c4603a'][modele]!), 1, 0.05);
   const serviette = !etain && modele === 1;
-  const [rx, ry] = [l / 2 - 0.045, h / 2 - (serviette ? 0.085 : 0.045)];
+  // Le guéridon d'argent du notable prend un peu de longueur : la cuve se resserre, l'encombrement ne change pas.
+  const gueridon = etain ? 0.33 : 0;
+  const [rx, ry] = [(l - gueridon) / 2 - 0.045, h / 2 - (serviette ? 0.085 : 0.045)];
   const y0 = serviette ? -0.04 : 0;
+  const x0 = -gueridon / 2;
   const bord = couronne(rx, ry, 0, graine, CARRURE);
   return [
-    objetMeuble(p, bord.map((q) => ({ x: q.x, y: q.y + y0 })), (ctx, env) => {
+    objetMeuble(p, bord.map((q) => ({ x: q.x + x0, y: q.y + y0 })), (ctx, env) => {
+      const or = metalDe(p, env, 2);
+      if (etain) toilette(ctx, p, l / 2 - 0.17, or);
       ctx.save();
-      ctx.translate(0, y0);
+      ctx.translate(x0, y0);
       // Pattes griffues qui dépassent aux quatre coins.
       for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
         const [x, y] = [sx * rx * 0.76, sy * ry * 0.73];
@@ -177,12 +206,12 @@ export function baignoireMetal(p: Plan) {
       contourEncre(ctx, bord, { ep: 0.032, graine });
       const [ex, ey] = [rx - 0.165, ry - 0.165];
       eau(ctx, 0, 0, ex, ey, graine + 4, CARRURE);
-      if (etain && modele === 1) petales(ctx, ex, ey, 26, ['#d8546a', '#efa0a8', '#f6dcd2'], graine);
+      if (etain && modele === 1) petales(ctx, ex, ey, 42, ['#d8546a', '#efa0a8', '#f6dcd2'], graine);
       else {
-        mousse(ctx, -ex * 0.66, -ey * 0.25, 0.13, graine, 13);
-        mousse(ctx, -ex * 0.36, ey * 0.42, 0.07, graine + 1, 8);
-        mousse(ctx, ex * 0.44, -ey * 0.42, 0.075, graine + 2, 9);
-        if (etain) petales(ctx, ex, ey, 9, ['#d8546a', '#efa0a8'], graine);
+        mousse(ctx, -ex * 0.3, -ey * 0.3, 0.12, graine, 13);
+        mousse(ctx, -ex * 0.1, ey * 0.42, 0.07, graine + 1, 8);
+        mousse(ctx, ex * 0.66, -ey * 0.3, 0.075, graine + 2, 9);
+        if (etain) petales(ctx, ex, ey, 26, ['#f1c14e', '#fbf0d2', '#e88aa0'], graine);
       }
       // Anneaux de levage aux deux bouts.
       for (const s of [-1, 1]) {
@@ -196,7 +225,9 @@ export function baignoireMetal(p: Plan) {
         for (const s of [-1, 1]) boule(ctx, s * 0.075, -ry + 0.05, 0.028, or, graine);
         boule(ctx, 0, -ry + 0.04, 0.036, or, graine);
       } else savon(ctx, rx * 0.45, -ry + 0.05, 0.03, graine);
-      if (serviette) drapDeBain(ctx, p, l * 0.17, ry - 0.06, -0.04, 0.42, 0.16, 0.165);
+      if (!etain) planchette(ctx, p, rx * 0.34, ry, '#a5673a');
+      reposeTete(ctx, -rx + 0.2, ey, etain ? (modele ? '#27549a' : '#7c1c3f') : modele ? '#efe4c9' : '#2f6b5c', etain ? or : '#f0dda8', graine);
+      if (serviette) drapDeBain(ctx, p, -l * 0.12, ry - 0.06, -0.04, 0.42, 0.16, 0.165);
       patine(ctx, bord, p, 0.03);
       for (const s of [-1, 1]) {
         ctx.save();
@@ -267,8 +298,8 @@ function mosaique(ctx: Ctx, forme: readonly Vec[], teintes: readonly string[], p
 
 export function bassin(p: Plan) {
   const { l, h, modele, graine, finition: f } = p;
-  const royal = f.ornement === 5;
-  const or = p.nuance(f.metal, 2, 0.04);
+  const royal = p.fiche.id === 'bassin_marbre';
+  const pierres = f.pierres ?? [PIERRES.emeraude, PIERRES.lapis, PIERRES.diamant];
   const pierre = p.nuance(p.teinte ?? (royal ? '#f1ebde' : ['#dcc9a0', '#b7b3ac'][modele]!), 1, 0.04);
   const fond = royal ? (modele ? ['#1f8a68', '#2fae84', '#0f6a50'] : ['#2a56b4', '#3f78d0', '#1d3f8f']) : modele ? ['#4f94a0', '#6fb3b4', '#3f7a8a'] : ['#5fb0a0', '#86c9b4', '#4a978c'];
   const marge = royal ? 0.29 : 0.23;
@@ -277,6 +308,7 @@ export function bassin(p: Plan) {
   const dedans = octogone(l - 2 * marge, h - 2 * marge, c * 0.72);
   return [
     objetMeuble(p, contour, (ctx, env) => {
+      const or = metalDe(p, env, 2);
       // Margelle : huit grandes pierres d'onglet.
       for (let i = 0; i < 8; i++) {
         const j = (i + 1) % 8;
@@ -321,7 +353,7 @@ export function bassin(p: Plan) {
         dorure(ctx, decaler(dedans, 0.035), or, 0.026, true);
         contour.forEach((q, i) => {
           const r = dedans[i]!;
-          gemme(ctx, q.x + (r.x - q.x) * 0.52, q.y + (r.y - q.y) * 0.52, 0.036, f.pierres![modele ? (i & 1 ? 2 : 0) : i & 1 ? 2 : 1]!, or);
+          gemme(ctx, q.x + (r.x - q.x) * 0.52, q.y + (r.y - q.y) * 0.52, 0.036, pierres[modele ? (i & 1 ? 2 : 0) : i & 1 ? 2 : 1]!, or);
         });
       } else dorure(ctx, decaler(dedans, 0.03), or, 0.014, true);
       patine(ctx, contour, p, 0.03);
@@ -356,7 +388,7 @@ function jets(ctx: Ctx, p: Plan, y: number, or: string, royal: boolean): void {
       ombreContact(ctx, coquille, 0.04, 0.5);
       metal(ctx, coquille, or, graine);
       for (let i = 1; i < 7; i++) filet(ctx, [{ x, y: y + 0.03 }, { x: x + Math.cos(Math.PI + (i / 7) * Math.PI) * 0.15, y: y + 0.03 + Math.sin(Math.PI + (i / 7) * Math.PI) * 0.15 }], alpha(PALETTE.encre, 0.65), 0.009);
-      gemme(ctx, x, y + 0.01, 0.034, p.finition.pierres![2], eclaircir(or, 0.2));
+      gemme(ctx, x, y + 0.01, 0.034, PIERRES.diamant, eclaircir(or, 0.2));
       continue;
     }
     const criniere = Array.from({ length: 24 }, (_, i) => ({ x: x + Math.cos((i / 24) * 6.283) * (i & 1 ? 0.094 : 0.078), y: y - 0.07 + Math.sin((i / 24) * 6.283) * (i & 1 ? 0.094 : 0.078) }));
@@ -389,9 +421,12 @@ function margelle(ctx: Ctx, p: Plan, x: number, y: number, or: string, royal: bo
     bougie(ctx, x * 0.62, y, graine);
     return;
   }
-  lingePlie(ctx, -x, -0.06, 0.17, 0.24, p.nuance('#efe4c9', 11, 0.04), graine, 0.05);
-  lingePlie(ctx, -x + 0.005, -0.05, 0.15, 0.17, p.nuance(linge, 12), graine + 1, -0.05);
-  for (const [i, c] of ['#7fae7a', '#c98a3a'].entries()) bouteille(ctx, x, -0.06 + i * 0.11, 0.04, c, graine + i);
-  savon(ctx, x * 0.35, y, 0.1, graine);
-  bougie(ctx, -x * 0.5, y, graine);
+  serviettes(ctx, -x, -0.02, 0.19, ['#fbf4e4', p.nuance(linge, 12), '#fbf4e4', p.nuance(linge, 13)], graine);
+  const plateau = rectangleArrondi(x, 0, 0.19, 0.42, 0.05);
+  ombreContact(ctx, plateau, 0.03, 0.5);
+  metal(ctx, plateau, or, graine);
+  for (const [i, c] of ['#5aa37a', '#c98a3a', '#7f5fc0'].entries()) flacon(ctx, x, (i - 1) * 0.125, 0.048, c, or, graine + i);
+  bouquet(ctx, x * 0.42, y, 0.115, ['#fbf4e4', '#d8546a', '#f1c14e'], '#c9434a', graine);
+  for (const u of [-0.52, -0.38]) bougie(ctx, x * u, y, graine);
+  coupe(ctx, -x * 0.12, y, 0.055, or, graine);
 }

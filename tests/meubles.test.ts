@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { FINITIONS } from '../src/donnees/finitions';
+import { FINITIONS, type IdFinition } from '../src/donnees/finitions';
 import { MEUBLES, listerMeubles } from '../src/donnees/meubles';
 import { envPourHeure } from '../src/rendu/env';
 import type { PlanMaison } from '../src/modele/plan';
@@ -90,6 +90,24 @@ describe('meubles', () => {
   it('donne aux meubles des niveaux 5 à 9 une finition de leur niveau', () => {
     for (const f of Object.values(FINITIONS)) expect(f.id in FINITIONS && f.niveau >= 1 && f.niveau <= 9).toBe(true);
     for (const f of listerMeubles().filter((q) => q.niveau >= 5)) expect(FINITIONS[f.finition!]?.niveau, f.id).toBe(f.niveau);
+  });
+
+  it('range les finitions de la plus simple à la plus riche, dès les premiers niveaux', () => {
+    expect(Object.keys(FINITIONS)).toEqual(['brut', 'huile', 'peint', 'verni', 'cire', 'sculpte', 'marquete', 'dore', 'serti']);
+    const niveaux = Object.values(FINITIONS).map((f) => f.niveau);
+    expect(niveaux).toEqual([...niveaux].sort((a, b) => a - b));
+  });
+
+  it('accepte toutes les finitions sur chaque meuble qui en porte une', () => {
+    for (const f of listerMeubles().filter((q) => q.finition)) {
+      for (const finition of Object.keys(FINITIONS) as IdFinition[]) {
+        for (let modele = 0; modele < f.modeles.length; modele++) {
+          const { ctx, remplissages } = fauxContexte();
+          expect(() => creerMeuble(f.id, 0, 0, 0, { finition, modele }).forEach((o) => o.dessiner(ctx, nuit)), `${f.id}, ${finition}`).not.toThrow();
+          expect(remplissages()).toBeGreaterThan(5);
+        }
+      }
+    }
   });
 
   it('suspend les lustres : ombre détachée, qui garde les mêmes formes à toute heure', () => {

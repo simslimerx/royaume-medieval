@@ -1,4 +1,4 @@
-import { FINITIONS } from '../../donnees/finitions';
+import { FINITIONS, type IdFinition } from '../../donnees/finitions';
 import { type FicheMeuble, type IdMeuble, MEUBLES } from '../../donnees/meubles';
 import { hacher } from '../alea';
 import type { ObjetScene } from '../contrat';
@@ -121,6 +121,8 @@ export interface OptionsMeuble {
   h?: number;
   /** Couleur principale : couverture, tapis, nappe, ou bois quand il n'y a pas de tissu. */
   teinte?: string;
+  /** Finition offerte à ce meuble ; par défaut celle de sa fiche. Sans effet sur les dessins des niveaux 1 à 4. */
+  finition?: IdFinition;
 }
 
 function preparer(fiche: FicheMeuble, o: OptionsMeuble): Plan {
@@ -135,8 +137,7 @@ function preparer(fiche: FicheMeuble, o: OptionsMeuble): Plan {
     graine,
     modele: (((Math.trunc(o.modele ?? 0) || 0) % n) + n) % n,
     teinte: o.teinte,
-    // Le jour où le joueur pourra offrir une finition, il suffira de lire ici une option `finition`.
-    finition: FINITIONS[fiche.finition ?? 'brut'],
+    finition: FINITIONS[o.finition ?? fiche.finition ?? 'brut'],
     usure: 0.15 + 0.7 * tirage(0),
     tirage,
     nuance: (couleur, k, force = 0.1) => varierDe(couleur, tirage(k + 100), tirage(k + 200), force),

@@ -1,3 +1,4 @@
+import { FINITIONS, type IdFinition } from '../donnees/finitions';
 import { MEUBLES } from '../donnees/meubles';
 import type { PlanMaison } from '../modele/plan';
 import type { ObjetScene } from '../rendu/contrat';
@@ -336,6 +337,22 @@ export const vignettes: Vignette[] = [
   ...neufs('Bureaux : de la tablette au cabinet royal', 1.7, 'parquet', ['tablette', 'ecritoire', 'bureau_simple', 'comptoir', 'bureau_casiers', 'secretaire', 'table_ecriture', 'bureau_marbre', 'cabinet_royal'], 'dos'),
   ...neufs('Bains : du seau au bassin de marbre', 2.35, 'carreaux', ['seau', 'bassine', 'baquet', 'baignoire_bois', 'cuve_drap', 'baignoire_cuivre', 'baignoire_etain', 'bain_pierre', 'bassin_marbre'], 'milieu'),
   ...neufs('Lumières : de la bougie au lustre à diamants', 1.75, 'parquet', ['bougie', 'torche', 'lanterne', 'chandelier', 'lampe_huile', 'candelabre', 'torchere', 'lustre', 'lustre_diamants'], 'milieu', false),
+
+  // ---- Les mêmes meubles dans les neuf finitions.
+  {
+    titre: 'Finitions : du bois brut aux pierres serties',
+    largeurM: 15,
+    hauteurM: 2.1,
+    echelle: 2,
+    construire: () => {
+      const objets = (Object.keys(FINITIONS) as IdFinition[]).flatMap((finition, i) => {
+        const x = 0.95 + i * 1.64;
+        return [...creerMeuble('buffet', x, 0.55, 0, { finition, graine: 8 }), ...creerMeuble('chaise_haut_dossier', x, 1.55, 0, { finition, modele: 1, graine: 8 })];
+      });
+      const lampes = [5.05, 11.61].flatMap((x) => creerMeuble('lanterne', x, 1.6, 0.3, { graine: 5 }).map((o) => confiner(o, 15, 2.1)));
+      return [sol(15, 2.1, 'pierre', 3), ambiance(lampes, 15, 2.1), ...objets, ...lampes];
+    },
+  },
 
   // ---- Deux pièces entières, pour juger de l'ensemble.
   piece('Une chambre royale', 8.4, 6.6, 'marbre', 'marbre', [

@@ -73,6 +73,27 @@ Couleur : `PALETTE.encre`. Dans le feuillage ou la paille, une version très som
 - `Lumiere.couleur` est la teinte d'une surface blanche tout près de la source : claire et dorée, jamais un orange saturé.
 - Vitre ou verre allumé : passer de la couleur de jour à `PALETTE.vitreEclairee` selon `env.nuit`.
 
+## Métal brillant : or, cuivre, laiton
+
+La nuit pâlit tout ce qui est dehors, l'or comme le reste. Pour qu'il garde un léger éclat :
+
+1. Faire passer la couleur du métal par `eclatMetal(couleur, env)` (`metaux.ts`), **avant** toute variation (`varierDe`, `eclaircir`...). Le jour, elle revient à l'identique. Troisième argument, facultatif : la force, 0 à 1 (0,15 pour un cuivre verdi).
+2. Mettre `brille: true` sur l'`ObjetScene` : un reflet discret s'ajoute la nuit. **Pour les objets du dehors et les toits seulement.** Dans une pièce éclairée, l'étape 1 suffit, à 0,6 au plus : le métal est déjà dans la lumière.
+
+- Le fer, le plomb et l'étain restent ternes : ne rien faire.
+- Rien à découper : le reflet est la différence entre deux dessins, métaux vifs et métaux noirs. Le dessin doit donc être le même à chaque appel, et ne jamais choisir une forme selon la couleur du métal.
+- Ce n'est pas une lampe. Pour éclairer autour, déclarer des `lumieres`.
+- Exemples : `toitDeNuit` (`maison/toits-riches.ts`), `porteDeNuit` (`maison/ouvertures-styles.ts`).
+
+## Meubles : la richesse se lit d'abord à ce qu'ils portent
+
+Vu du dessus, on ne voit qu'un plateau : deux meubles voisins se ressemblent vite. À chaque niveau, donner un contenu **plus abondant et plus précieux**, et une finition un peu meilleure (`donnees/finitions.ts`).
+
+- Buffet d'étain, commode et sa toilette, cabinet de curiosités, pendule et porcelaines, écrins : une idée par niveau, reconnaissable sans lire le nom.
+- Quelques objets nets, de 0,15 à 0,35 m, plutôt que des miettes. Laisser voir le plateau, et rester dans la taille de la fiche.
+- Les modèles d'un meuble portent des objets différents, mais de même valeur.
+- Piocher dans `meubles/objets.ts`, `papeterie.ts` et `vaisselle.ts`. Juger les neuf niveaux côte à côte, à 46 px/m : chacun doit se distinguer de son voisin au premier coup d'œil.
+
 ## À ne pas faire
 
 - `Math.random`, `Date.now`, images, polices externes, `ctx.filter` et `shadowBlur` (absents ou lents sur téléphone).

@@ -1,55 +1,61 @@
-import type { Vec } from '../contrat';
+import { METAUX } from '../../donnees/finitions';
+import type { Env, Vec } from '../contrat';
 import { contourEncre, remplir, tracer } from '../encre';
 import { decaler, ovale, rectangle, rectangleArrondi } from '../formes';
 import { PALETTE, alpha, assombrir, eclaircir } from '../palette';
 import { biseau, bomber, ombreContact, ombreInterne } from '../volume';
+import { candelabre } from './luminaires';
+import { coffret, coffretOuvert, collier, coquille, couronneSurCoussin, flacon, mappemonde, pendule, porcelaine, sablier, statuette } from './objets';
+import { borderFini, matieres, metalDe } from './finir';
 import { baguette, bouquet, dorure, etoile, frange, gemme, losanges, marbre, metal, perles, profil, rinceau, rosaceIncrustee, velours } from './ornements';
-import { type Ctx, type Plan, boule, couture, etoffe, filet, latte, lustre, objetMeuble, onduler, patine, plateau } from './outils';
-import { bougie, bouteille, coupeDeFruits, lingePlie, pichet } from './vaisselle';
+import { type Ctx, type Plan, boule, etoffe, filet, latte, lustre, objetMeuble, onduler, patine, plateau } from './outils';
+import { pieces } from './papeterie';
+import { bouteille, coupeDeFruits, lingePlie, pichet, planchePain } from './vaisselle';
 
 /** Rangements des niveaux 5 à 9. Deux formes : le meuble bas dont on voit le dessus garni, le meuble haut dont on voit la corniche. */
 
-/** Dessus de bois encadré : plateau ciré, moulure claire, filets ou sculpture selon la finition. */
-function dessusDeBois(ctx: Ctx, p: Plan, forme: readonly Vec[], bois: string, moulure: string, metalClair: string, marge = 0.06): Vec[] {
+/** Dessus de bois encadré : planches, moulure, puis le décor de bord propre à la finition. */
+function dessusDeBois(ctx: Ctx, p: Plan, forme: readonly Vec[], bois: string, moulure: string, metalClair: string, marge: number): void {
   const { l, h, graine, finition: f } = p;
+  const usure = f.id === 'brut' ? 0.9 : 0;
   ombreContact(ctx, forme, 0.04, 0.55);
+  const dedans = decaler(forme, -marge);
   ctx.save();
   tracer(ctx, forme);
   ctx.clip();
-  plateau(ctx, 0, 0, l + 0.1, h + 0.1, 4, moulure, { graine: graine + 3, usure: 0 });
-  const dedans = decaler(forme, -marge);
-  ctx.save();
+  plateau(ctx, 0, 0, l + 0.1, h + 0.1, 4, moulure, { graine: graine + 3, usure });
   tracer(ctx, dedans);
   ctx.clip();
-  plateau(ctx, 0, 0, l, h, 3, bois, { graine: graine + 4, usure: 0 });
-  ctx.restore();
+  plateau(ctx, 0, 0, l, h, 3, bois, { graine: graine + 4, usure });
+  // Peinture à la caséine : l'aplat laisse à peine deviner le fil du bois.
+  if (f.peinture) remplir(ctx, dedans, alpha(bois, 0.62));
   ctx.restore();
   ombreInterne(ctx, dedans, 0.025, 0.45);
-  if (f.ornement === 1) filet(ctx, dedans, alpha(PALETTE.encre, 0.85), 0.014, true);
-  dorure(ctx, decaler(forme, -marge - 0.022), metalClair, 0.011, true);
   lustre(ctx, forme, graine, f.lustre);
-  return dedans;
+  borderFini(ctx, p, forme, marge, metalClair);
 }
 
 export function meubleBas(p: Plan) {
   const { l, h, modele, graine, finition: f } = p;
-  const galbe = f.ornement >= 2;
-  const bois = p.nuance(p.teinte ?? (galbe ? f.bois : ['#8f5229', '#7d4726', '#9a5d33'][modele]!), 1, 0.07);
-  const moulure = p.nuance(eclaircir(bois, 0.16), 2, 0.05);
-  const laiton = p.nuance(f.metal, 3, 0.05);
-  const ouvert = galbe && modele === 2 ? 0.17 : 0;
+  // La forme vient de la fiche, le décor de la finition.
+  const galbe = p.fiche.id === 'commode';
+  const m = matieres(p);
+  const bois = p.teinte ? p.nuance(p.teinte, 1, 0.07) : f.id === 'cire' ? p.nuance(['#99572c', '#8c4f29', '#a26034'][modele]!, 1, 0.07) : m.bois;
+  const moulure = f.id === 'cire' ? p.nuance(eclaircir(bois, 0.16), 2, 0.05) : m.moulure;
+  const ouvert = galbe ? 0.17 : 0;
   const y0 = -h / 2;
   const bas = h / 2 - 0.05 - ouvert;
   // Façade droite pour le buffet, galbée en trois vagues pour la commode.
   const front = galbe ? profil(l, [[0, bas], [0.32, bas - 0.012], [0.62, bas - 0.05], [0.86, bas - 0.045], [1, bas - 0.075]]) : [{ x: -l / 2, y: bas - 0.03 }, { x: -l / 2 + 0.03, y: bas }, { x: l / 2 - 0.03, y: bas }, { x: l / 2, y: bas - 0.03 }];
   const contour = [{ x: l / 2, y: y0 }, { x: -l / 2, y: y0 }, ...front].reverse();
   return [
-    objetMeuble(p, contour, (ctx) => {
+    objetMeuble(p, contour, (ctx, env) => {
+      const laiton = metalDe(p, env, 3);
       if (ouvert) soieries(ctx, p, bas - 0.02, bas + ouvert, bois, laiton);
       // Tiroirs ou vantaux qui dépassent sous le plateau, avec leurs boutons.
       const n = galbe ? 2 : 3;
       for (let i = 0; i < n; i++) {
-        if (ouvert && i === 1) continue;
+        if (ouvert && i === (modele === 1 ? 0 : 1)) continue;
         const x = ((i + 0.5) / n - 0.5) * (l - 0.16);
         const y = bas - (galbe ? 0.012 : -0.006);
         latte(ctx, x, y, (l - 0.2) / n, 0.07, eclaircir(bois, 0.06), { graine: graine + i, usure: 0, ep: 0.022 });
@@ -58,17 +64,13 @@ export function meubleBas(p: Plan) {
           dorure(ctx, anse, laiton, 0.014);
         } else for (const s of [-1, 1]) boule(ctx, x + s * 0.045, y + 0.034, 0.016, laiton, graine);
       }
-      const dedans = dessusDeBois(ctx, p, contour, bois, moulure, laiton, galbe ? 0.075 : 0.055);
-      if (galbe) {
-        rinceau(ctx, -l / 2 + 0.07, y0 + 0.038, l / 2 - 0.07, y0 + 0.038, 0.024, 16, eclaircir(moulure, 0.4), eclaircir(moulure, 0.55));
-        for (const s of [-1, 1]) rinceau(ctx, s * 0.12, bas - 0.045, s * (l / 2 - 0.1), bas - 0.1, 0.024, 6, eclaircir(moulure, 0.4), eclaircir(moulure, 0.55));
-        etoile(ctx, 0, bas - 0.04, 0.035, 8, 0.5, laiton, assombrir(laiton, 0.4));
-      }
+      dessusDeBois(ctx, p, contour, bois, moulure, laiton, f.ornement >= 3 || galbe ? 0.075 : 0.06);
+      if (galbe) etoile(ctx, 0, bas - 0.04, 0.035, 8, 0.5, laiton, assombrir(laiton, 0.4));
       biseau(ctx, contour, 0.028, 1);
       patine(ctx, contour, p, 0.04);
       contourEncre(ctx, contour, { ep: 0.036, graine });
       const cy = (y0 + bas) / 2 + (galbe ? -0.012 : 0);
-      if (galbe) garnirCommode(ctx, p, dedans, cy, laiton);
+      if (galbe) garnirCommode(ctx, p, cy, laiton);
       else garnirBuffet(ctx, p, cy, laiton);
     }),
   ];
@@ -91,77 +93,75 @@ function plat(ctx: Ctx, x: number, y: number, r: number, teinte: string, graine:
   etoile(ctx, x, y, r * 0.42, 8, 0.45, decor, assombrir(decor, 0.3));
 }
 
+/** Buffet du négociant : la bonne vaisselle, serrée sur le plateau. */
 function garnirBuffet(ctx: Ctx, p: Plan, cy: number, laiton: string): void {
   const { l, h, modele, graine } = p;
   if (modele === 0) {
-    const etain = p.nuance('#aeb3bb', 11, 0.04);
-    [-0.33, -0.145, 0.04].forEach((u, i) => plat(ctx, u * l, cy + (i & 1 ? -0.02 : 0.01), 0.115, etain, graine + i));
-    pichet(ctx, l * 0.21, cy - 0.02, 0.075, etain, graine + 4, 2.4);
-    for (const [u, v] of [[0.32, -0.07], [0.37, 0.05], [0.3, 0.08]] as const) {
-      const g = ovale(l * u, cy + v, 0.042, 0.042, graine, 0.02, 0, 20);
-      ombreContact(ctx, g, 0.02, 0.5);
-      metal(ctx, g, etain, graine + 7, { ep: 0.015 });
-      remplir(ctx, ovale(l * u, cy + v, 0.026, 0.026, graine, 0.02, 0, 16), '#4a4650');
-    }
+    const etain = p.nuance('#b4b9c1', 11, 0.04);
+    [-0.37, -0.2, -0.03].forEach((u, i) => plat(ctx, u * l, cy + (i & 1 ? -0.03 : 0.02), 0.13, etain, graine + i));
+    pichet(ctx, l * 0.14, cy - 0.02, 0.085, etain, graine + 4, 2.4);
+    bouteille(ctx, l * 0.26, cy - 0.07, 0.055, '#8e2436', graine);
+    for (const [u, v] of [[0.25, 0.09], [0.345, 0.04], [0.4, -0.09], [0.42, 0.1]] as const) gobelet(ctx, l * u, cy + v, 0.046, etain, graine + 7);
   } else if (modele === 1) {
     const bleu = p.nuance('#3c6b9c', 11, 0.06);
-    const t = onduler(rectangle(0, cy, l * 0.82, h * 0.42), 0.006, graine);
-    for (const s of [-1, 1]) frange(ctx, { x: s * l * 0.41, y: cy - s * h * 0.2 }, { x: s * l * 0.41, y: cy + s * h * 0.2 }, 0.03, '#e9d9ae', 1);
+    const t = onduler(rectangle(0, cy, l * 0.84, h * 0.46), 0.006, graine);
+    for (const s of [-1, 1]) frange(ctx, { x: s * l * 0.42, y: cy - s * h * 0.22 }, { x: s * l * 0.42, y: cy + s * h * 0.22 }, 0.03, '#e9d9ae', 1);
     etoffe(ctx, t, { graine, teinte: p.nuance(p.teinte ?? '#ead9b0', 12, 0.04), plis: 0.4, usure: 0, epaisseur: 0.02 }, () => {
-      for (const s of [-1, 1]) rinceau(ctx, -l * 0.38, cy + s * h * 0.155, l * 0.38, cy + s * h * 0.155, 0.02, 16, '#b8433a', '#b8433a', false);
+      for (const s of [-1, 1]) rinceau(ctx, -l * 0.39, cy + s * h * 0.18, l * 0.39, cy + s * h * 0.18, 0.02, 16, '#b8433a', '#b8433a', false);
     });
-    plat(ctx, -l * 0.26, cy, 0.12, '#efe8d8', graine, bleu);
-    plat(ctx, l * 0.26, cy, 0.12, '#efe8d8', graine + 1, bleu);
-    bouquet(ctx, 0, cy, 0.13, ['#d8513f', '#f0c04a', '#efe4d0'], '#e8e2d4', graine);
+    for (const s of [-1, 1]) {
+      plat(ctx, s * l * 0.29, cy, 0.135, '#efe8d8', graine + s, bleu);
+      pichet(ctx, s * l * 0.13, cy + s * 0.05, 0.058, '#efe8d8', graine + s, s * 1.2);
+    }
+    plat(ctx, 0, cy, 0.11, '#efe8d8', graine + 3, bleu);
   } else {
-    coupeDeFruits(ctx, -l * 0.02, cy, 0.165, laiton, graine);
-    bouteille(ctx, -l * 0.27, cy - 0.06, 0.05, '#7a2436', graine);
-    bouteille(ctx, -l * 0.33, cy + 0.06, 0.05, '#3e6a47', graine + 1);
-    bouteille(ctx, -l * 0.215, cy + 0.075, 0.045, '#b8792e', graine + 2);
-    bougie(ctx, l * 0.21, cy - 0.06, graine);
-    plat(ctx, l * 0.33, cy + 0.01, 0.105, laiton, graine + 3);
+    coupeDeFruits(ctx, 0, cy, 0.175, laiton, graine);
+    [['#8e2436', -0.27, -0.07], ['#3e6a47', -0.35, 0.03], ['#c98a2e', -0.22, 0.09]].forEach(([c, u, v], i) => bouteille(ctx, (u as number) * l, cy + (v as number), 0.058, c as string, graine + i));
+    planchePain(ctx, l * 0.27, cy, 0.05, graine);
+    for (const v of [-0.08, 0.06]) gobelet(ctx, l * 0.42, cy + v, 0.045, '#b4b9c1', graine);
   }
 }
 
-function garnirCommode(ctx: Ctx, p: Plan, _dedans: readonly Vec[], cy: number, laiton: string): void {
-  const { l, modele, graine } = p;
-  if (modele === 0) {
-    const nap = onduler(ovale(0, cy, 0.25, 0.18, 1, 0, 0, 40), 0.008, graine);
-    etoffe(ctx, nap, { graine, teinte: '#efe4c9', plis: 0.3, usure: 0, epaisseur: 0.018, ep: 0.018 }, () => couture(ctx, ovale(0, cy, 0.215, 0.15, 1, 0, 0, 40), '#b8433a', true, 0.02));
-    bouquet(ctx, 0, cy, 0.175, ['#c9343f', '#f1c14e', '#e8dfee', '#d9728a'], p.nuance('#4d7fae', 12), graine);
-    for (const s of [-1, 1]) bougie(ctx, s * l * 0.31, cy, graine + s);
-  } else if (modele === 1) {
-    // Coffret à fermoir et miroir ovale à main.
-    const [x, y] = [-l * 0.2, cy];
-    const c = rectangleArrondi(x, y, 0.32, 0.21, 0.015);
-    ombreContact(ctx, c, 0.05, 0.55);
-    latte(ctx, x, y, 0.32, 0.21, p.nuance('#9b3f33', 13), { graine, usure: 0, ep: 0.022 });
-    for (const u of [-0.12, 0.12]) dorure(ctx, [{ x: x + u, y: y - 0.1 }, { x: x + u, y: y + 0.1 }], laiton, 0.018);
-    boule(ctx, x, y + 0.1, 0.02, laiton, graine);
-    etoile(ctx, x, y - 0.01, 0.055, 8, 0.45, laiton, assombrir(laiton, 0.4));
-    const manche = [{ x: l * 0.16 + 0.1, y: cy + 0.04 }, { x: l * 0.16 + 0.25, y: cy + 0.1 }];
-    dorure(ctx, manche, laiton, 0.026);
-    const cadre = ovale(l * 0.16, cy, 0.14, 0.12, graine, 0.01, 0.35, 36);
-    ombreContact(ctx, cadre, 0.04, 0.5);
-    metal(ctx, cadre, laiton, graine);
-    metal(ctx, ovale(l * 0.16, cy, 0.108, 0.09, graine, 0.01, 0.35, 32), '#c5dbe0', graine + 1, { ep: 0.013 });
-    perles(ctx, ovale(l * 0.16, cy, 0.125, 0.106, graine, 0.01, 0.35, 36), 0.04, 0.008, eclaircir(laiton, 0.4));
-    bougie(ctx, l * 0.37, cy - 0.05, graine);
-  } else {
-    bouquet(ctx, -l * 0.28, cy, 0.125, ['#e8dfee', '#8f5fae', '#f1c14e'], laiton, graine);
-    lingePlie(ctx, l * 0.04, cy, 0.26, 0.19, p.nuance('#e7d8b2', 12), graine, 0.06);
-    bougie(ctx, l * 0.31, cy - 0.02, graine);
-  }
+/** Gobelet de métal vide. */
+function gobelet(ctx: Ctx, x: number, y: number, r: number, teinte: string, graine: number): void {
+  const g = ovale(x, y, r, r, graine, 0.02, 0, 22);
+  ombreContact(ctx, g, 0.02, 0.5);
+  metal(ctx, g, teinte, graine, { ep: 0.015 });
+  remplir(ctx, ovale(x, y, r * 0.62, r * 0.62, graine, 0.02, 0, 18), '#4a4650');
+}
+
+/** Commode du bourgeois : la toilette de la dame, sur un chemin de soie. */
+function garnirCommode(ctx: Ctx, p: Plan, cy: number, laiton: string): void {
+  const { l, h, modele, graine } = p;
+  const soie = p.nuance(['#e9b9ae', '#a9c4dc', '#b9d0a4'][modele]!, 14, 0.04);
+  const W = h * 0.44;
+  const nappe = onduler(rectangle(0, cy, l * 0.82, W), 0.006, graine);
+  for (const s of [-1, 1]) frange(ctx, { x: s * l * 0.41, y: cy - (s * W) / 2 }, { x: s * l * 0.41, y: cy + (s * W) / 2 }, 0.03, laiton, 1);
+  etoffe(ctx, nappe, { graine, teinte: soie, plis: 0.35, usure: 0, epaisseur: 0.02 }, () => filet(ctx, rectangle(0, cy, l * 0.82 - 0.05, W - 0.05), '#fbf4e4', 0.022, true));
+  const s = modele === 1 ? -1 : 1;
+  bouquet(ctx, -s * l * 0.27, cy, 0.145, modele === 1 ? ['#e8dfee', '#8f5fae', '#f1c14e'] : ['#c9343f', '#f1c14e', '#fbf4e4', '#d9728a'], METAUX.argent, graine);
+  if (modele === 2) coffretOuvert(ctx, 0.02, cy, 0.34, 0.25, '#7c3b2a', '#27549a', laiton, ['#bf2440', '#1f9a66'], graine);
+  else coffret(ctx, 0.02, cy, 0.31, 0.21, p.nuance(modele ? '#34648f' : '#9b3f33', 13), laiton, graine);
+  // Miroir à main, d'argent.
+  const x = s * l * 0.26;
+  dorure(ctx, [{ x: x + 0.08, y: cy + 0.03 }, { x: x + 0.2, y: cy + 0.09 }], METAUX.argent, 0.028);
+  const cadre = ovale(x, cy, 0.115, 0.1, graine, 0.01, 0.35, 34);
+  ombreContact(ctx, cadre, 0.035, 0.5);
+  metal(ctx, cadre, METAUX.argent, graine);
+  metal(ctx, ovale(x, cy, 0.086, 0.073, graine, 0.01, 0.35, 30), '#bfe0ea', graine + 1, { ep: 0.013 });
+  flacon(ctx, s * l * 0.395, cy - 0.075, 0.034, '#c25a86', laiton, graine);
+  flacon(ctx, s * l * 0.35, cy - 0.095, 0.026, '#5aa37a', laiton, graine);
 }
 
 /** Tiroir tiré, plein d'étoffes pliées. */
 function soieries(ctx: Ctx, p: Plan, y0: number, y1: number, bois: string, laiton: string): void {
   const { l, graine } = p;
-  const [x, w] = [l * 0.23, l * 0.42];
+  const [x, w] = [(p.modele === 1 ? -1 : 1) * l * 0.23, l * 0.42];
   const caisse = rectangle(x, (y0 + y1) / 2, w, y1 - y0);
   ombreContact(ctx, caisse, 0.05, 0.55);
   remplir(ctx, caisse, assombrir(bois, 0.6));
-  ['#3f6fae', '#c9434a', '#e6b84a', '#5b9a72'].forEach((c, i) => lingePlie(ctx, x + (i - 1.5) * w * 0.225, y0 + 0.085, w * 0.21, 0.15, p.nuance(c, 20 + i), graine + i, (p.tirage(30 + i) - 0.5) * 0.1));
+  const piles = [['#3f6fae', '#c9434a', '#e6b84a', '#5b9a72'], ['#f4ecd9', '#e2a0ae', '#f4ecd9', '#a9c4dc'], ['#7b3f74', '#e6b84a', '#3f8f86', '#c9434a']][p.modele]!;
+  piles.forEach((c, i) => lingePlie(ctx, x + (i - 1.5) * w * 0.225, y0 + 0.085, w * 0.21, 0.15, p.nuance(c, 20 + i), graine + i, (p.tirage(30 + i) - 0.5) * 0.1));
   ombreInterne(ctx, caisse, 0.04, 0.45);
   for (const s of [-1, 1]) latte(ctx, x + s * (w / 2 - 0.012), (y0 + y1) / 2, y1 - y0, 0.028, eclaircir(bois, 0.2), { angle: Math.PI / 2, graine: graine + s, usure: 0, ep: 0.016 });
   latte(ctx, x, y1, w + 0.01, 0.055, eclaircir(bois, 0.12), { graine, usure: 0, ep: 0.024 });
@@ -171,12 +171,11 @@ function soieries(ctx: Ctx, p: Plan, y0: number, y1: number, bois: string, laito
 /** Meuble haut : corniche en ressauts, deux grands panneaux incrustés ; le cabinet montre ses tiroirs, l'armoire à joyaux son écrin. */
 export function meubleHaut(p: Plan) {
   const { l, h, modele, graine, finition: f } = p;
-  const rang = f.ornement;
+  const rang = Math.max(3, f.ornement);
   const bois = p.nuance(p.teinte ?? f.bois, 1, 0.07);
   const moulure = p.nuance(f.moulure, 2, 0.06);
-  const or = p.nuance(f.metal, 3, 0.05);
-  const [clair, sombre, accent] = f.marqueterie ?? [eclaircir(bois, 0.5), assombrir(bois, 0.4), or];
-  const avant = rang === 5 ? 0.2 : 0.055;
+  const [clair, sombre, accent] = f.marqueterie ?? [eclaircir(bois, 0.5), assombrir(bois, 0.4), f.metal];
+  const avant = rang === 5 ? 0.2 : rang === 3 ? 0.15 : 0.055;
   const y0 = -h / 2;
   const bas = h / 2 - avant;
   // Le cabinet est droit ; les armoires ont une corniche en accolade.
@@ -184,18 +183,13 @@ export function meubleHaut(p: Plan) {
   const corps = [{ x: l / 2, y: y0 }, { x: -l / 2, y: y0 }, ...front].reverse();
   const pierre = f.pierres?.[modele] ?? accent;
   return [
-    objetMeuble(p, corps, (ctx) => {
+    objetMeuble(p, corps, (ctx, env) => {
+      const or = metalDe(p, env, 3);
       if (rang === 5) ecrin(ctx, p, bas - 0.05, h / 2 - 0.035, or);
-      else {
-        const n = rang === 3 ? 5 : 2;
-        const w = (l - 0.12) / n;
-        for (let i = 0; i < n; i++) {
-          const x = (i + 0.5 - n / 2) * w;
-          const y = bas - (rang === 3 ? -0.004 : 0.035);
-          latte(ctx, x, y, w - 0.02, 0.08, i & 1 ? bois : moulure, { graine: graine + i, usure: 0, ep: 0.02 });
-          if (rang === 3) boule(ctx, x, y + 0.036, 0.018, or, graine);
-          else boule(ctx, i ? 0.06 : -0.06, bas + 0.024, 0.024, or, graine);
-        }
+      else if (rang === 3) curiosites(ctx, p, bas, h / 2, moulure, or);
+      else for (const s of [-1, 1]) {
+        latte(ctx, (s * (l - 0.12)) / 4, bas - 0.035, (l - 0.12) / 2 - 0.02, 0.08, s > 0 ? bois : moulure, { graine: graine + s, usure: 0, ep: 0.02 });
+        boule(ctx, s * 0.06, bas + 0.024, 0.024, or, graine);
       }
       ombreContact(ctx, corps, 0.05, 0.55);
       ctx.save();
@@ -226,13 +220,13 @@ export function meubleHaut(p: Plan) {
         const x = (i + 0.5 - n / 2) * w;
         const cadre = rectangleArrondi(x, cy, w - 0.045, H, 0.012);
         if (rang === 5) marbre(ctx, cadre, assombrir(pierre, modele === 2 ? 0.08 : 0.2), modele === 1 ? or : eclaircir(pierre, 0.6), graine + i, { relief: 0.018, ep: 0.018, n: 5 });
-        else if (rang === 3 && modele === 0) losanges(ctx, cadre, H / 3, clair, sombre);
-        else remplir(ctx, cadre, assombrir(sombre, 0.05));
+        else if (rang === 3) {
+          // Champ de velours sous les objets, bordé de losanges.
+          losanges(ctx, cadre, H / 5, clair, sombre);
+          if (i !== 1) velours(ctx, rectangle(x, cy, w - 0.045 - H * 0.4, H * 0.62), p.nuance(modele ? '#8e2f3a' : '#2f6b5c', 31), graine + i);
+        } else remplir(ctx, cadre, assombrir(sombre, 0.05));
         const r = H * 0.4;
-        if (rang === 3 && modele === 1) {
-          etoile(ctx, x, cy, r * 1.05, 8, 0.5, accent, assombrir(accent, 0.45), -Math.PI / 2 + Math.PI / 8, 1.45);
-          etoile(ctx, x, cy, r * 1.1, 8, 0.4, clair, assombrir(clair, 0.4), -Math.PI / 2, 1.45);
-        } else if (rang === 4) {
+        if (rang === 4) {
           if (modele === 0) rosaceIncrustee(ctx, x, cy, r * 1.08, clair, sombre, accent, 1.25);
           else if (modele === 1) {
             etoile(ctx, x, cy, r * 1.1, 16, 0.62, clair, assombrir(clair, 0.45), -Math.PI / 2, 1.5);
@@ -258,6 +252,7 @@ export function meubleHaut(p: Plan) {
       biseau(ctx, corps, 0.022, 1);
       patine(ctx, corps, p, 0.03);
       contourEncre(ctx, corps, { ep: 0.036, graine });
+      garnirHaut(ctx, env, p, cy, w, or);
       if (rang === 3) for (const s of [-1, 1]) for (const y of [y0 + 0.036, bas - 0.036]) boule(ctx, s * (l / 2 - 0.036), y, 0.027, or, graine);
       if (rang >= 4) {
         etoile(ctx, 0, bas - 0.055, 0.052, 8, 0.55, or, assombrir(or, 0.4), -Math.PI / 2, 1.3);
@@ -270,6 +265,71 @@ export function meubleHaut(p: Plan) {
       }
     }),
   ];
+}
+
+/** Objets rares sur la corniche : le savant (7), le collectionneur (8), le trésor (9). */
+function garnirHaut(ctx: Ctx, env: Env, p: Plan, cy: number, w: number, or: string): void {
+  const { l, h, modele, graine, finition: f } = p;
+  const s = modele & 1 ? -1 : 1;
+  if (f.ornement <= 3) {
+    if (modele === 0) {
+      sablier(ctx, -w, cy, 0.3, 0.12, or, graine);
+      statuette(ctx, w, cy, 0.29, '#d9984a', graine);
+    } else {
+      mappemonde(ctx, -w, cy, 0.145, or, graine);
+      coquille(ctx, w, cy + 0.02, 0.13, '#f3cdb8', 0.25, graine);
+    }
+  } else if (f.ornement === 4) {
+    const [fond, decor] = ([['#f3eee2', '#2c5aa8'], ['#f3eee2', '#b0322d'], ['#dcebdc', '#1f7358']] as const)[modele]!;
+    pendule(ctx, 0, cy, 0.145, or, graine);
+    for (const c of [-1, 1]) {
+      porcelaine(ctx, c * l * 0.205, cy, 0.115, fond, decor, graine + c, or);
+      candelabre(ctx, { ...env, eteint: true }, c * l * 0.375, cy, 0.135, 3, or, graine + c);
+    }
+  } else {
+    const velour = ['#7c1c3f', '#8e1f33', '#27336f'][modele]!;
+    const [a, b, d] = f.pierres!;
+    for (const c of [-1, 1]) {
+      // Écrins ouverts : collier d'un côté, pierres et bagues de l'autre.
+      const x = c * l * 0.3;
+      const ecrin2 = rectangleArrondi(x, cy, l * 0.27, h * 0.4, 0.02);
+      ombreContact(ctx, ecrin2, 0.05, 0.55);
+      metal(ctx, ecrin2, or, graine, { ep: 0.022 });
+      const lit = rectangleArrondi(x, cy, l * 0.27 - 0.045, h * 0.4 - 0.045, 0.015);
+      velours(ctx, lit, p.nuance(velour, 30), graine);
+      ombreInterne(ctx, lit, 0.03, 0.5);
+      filet(ctx, lit, PALETTE.encre, 0.012, true);
+      if (c === s) {
+        collier(ctx, x, cy - 0.02, 0.15, 0.07, '#f6eddc', a, or);
+        gemme(ctx, x, cy - 0.02, 0.03, d, or);
+      } else for (let i = 0; i < 3; i++) for (const v of [-0.05, 0.05]) gemme(ctx, x + (i - 1) * 0.115, cy + v, 0.031, [a, b, d, '#bf2440', d, a][i * 2 + (v > 0 ? 1 : 0)]!, or);
+    }
+    couronneSurCoussin(ctx, 0, cy, h * 0.44, modele === 1 ? '#7c1c3f' : '#27549a', or, f.pierres!, graine);
+  }
+}
+
+/** Cinq petits tiroirs entrouverts du cabinet : coquillage, pièces, minéraux, papillon, pierres gravées. */
+function curiosites(ctx: Ctx, p: Plan, y0: number, y1: number, moulure: string, or: string): void {
+  const { l, modele, graine } = p;
+  const w = (l - 0.1) / 5;
+  const H = y1 - 0.035 - y0;
+  for (let i = 0; i < 5; i++) {
+    const x = (i - 2) * w;
+    const t = H * [1, 0.35, 0.8, 0.3, 1][(i + modele) % 5]!;
+    const caisse = rectangle(x, y0 + t / 2 - 0.02, w - 0.03, t + 0.04);
+    ombreContact(ctx, caisse, 0.045, 0.55);
+    velours(ctx, caisse, ['#8e2f3a', '#2f5d7c', '#3f6b4c', '#6d4a80', '#a5672f'][(i + modele) % 5]!, graine + i);
+    const y = y0 + t * 0.42;
+    if (t > H * 0.6) {
+      const genre = (i + modele * 2) % 3;
+      if (genre === 0) coquille(ctx, x, y, 0.052, '#f0d2bd', 0.2, graine + i);
+      else if (genre === 1) pieces(ctx, x, y, 0.085, 0.03, 7, graine + i);
+      else for (const [k, c] of ['#5fb0c9', '#c25a86', '#7fbf6a'].entries()) gemme(ctx, x + (k - 1) * 0.07, y, 0.029, c, undefined, { cotes: 6 });
+    }
+    ombreInterne(ctx, caisse, 0.03, 0.4);
+    latte(ctx, x, y0 + t, w - 0.02, 0.05, eclaircir(moulure, 0.12), { graine: graine + i, usure: 0, ep: 0.02 });
+    boule(ctx, x, y0 + t + 0.02, 0.018, or, graine);
+  }
 }
 
 /** Tiroir-écrin doublé de velours : collier de perles, bagues, broche et pièces d'or. */
