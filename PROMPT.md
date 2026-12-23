@@ -213,6 +213,8 @@ Accessoires par pièce :
 - Une finition coûte de l'argent et des matériaux, comme tout achat. Les finitions arrivent à l'étape 4, avec les familles et leurs dépenses.
 - **Le choix de la famille** (décidé par le créateur) : quand elle peut monter d'un niveau, une famille choisit pour chaque meuble entre acheter un meuble neuf du niveau supérieur, garder le sien et l'améliorer, ou faire les deux (améliorer l'ancien et acheter le neuf). Acheter coûte toujours plus cher qu'améliorer. Une famille économe améliore, une famille dépensière achète. Le joueur fait ce choix lui-même pour sa propre maison.
 - Un niveau n'a pas besoin d'un meuble entièrement nouveau : il peut être le meuble du niveau précédent, en plus beau.
+- Un meuble amélioré compte un peu moins qu'un meuble neuf pour faire monter la maison au niveau suivant : pour monter, une famille doit acheter au moins quelques meubles neufs.
+- Quand une famille achète un meuble neuf, elle choisit ce que devient l'ancien, selon son caractère et la place : le garder dans une autre pièce, le revendre au marché pour une partie de son prix, ou le donner à une famille plus pauvre. Les meubles d'occasion circulent dans le village.
 
 **Idées de meubles gardées pour plus tard** : table ronde et tabourets, banquette sous la fenêtre, comptoir, métier à tisser, rouet, établi, berceau, peau de bête au sol, sacs de grain, caisses, jarres, bibliothèque haute, canapé, fauteuil rouge.
 
@@ -241,7 +243,7 @@ Clôtures, haies et routes se tracent d'un geste du doigt. Les plantes poussent 
 
 Exemples de chaînes **(proposition)** : blé → farine → pain ; fruits → vin ; bois → planches → meubles ; fer + charbon → clous et outils ; sable + charbon → verre → serre → légumes de serre ; laine → tissu → vêtements et tapis ; peaux → cuir → livres ; or + pierres précieuses → bijoux.
 
-Les ressources se débloquent progressivement. Au départ : bois, pierre, blé, légumes.
+Les ressources se débloquent progressivement. Au départ, huit ressources : bois, pierre, blé, légumes, paille, argile, osier, graines et plants.
 
 **Décisions du créateur sur les recettes :**
 
@@ -275,6 +277,8 @@ Boucle : récolter → engager → produire → vendre → s'agrandir → vendre
 Sources de revenus : ventes, magasins, loyers, exportation, impôts.
 
 **Calcul des coûts** (décidé avec le créateur) : aucun prix n'est écrit à la main. Chaque chose a une recette, et son coût vaut les matériaux utilisés plus les jours de travail multipliés par le salaire de l'artisan. Un meuble a sa recette dans le catalogue. Une maison se chiffre sur son plan : murs au mètre, sols et toit au mètre carré, portes et fenêtres à la pièce, durée selon la surface et le nombre d'ouvriers. Les modèles d'un même meuble ont le même coût.
+
+**Écart entre pauvre et riche validé par le créateur :** le mur de marbre coûte environ 19 fois le mur de bois, une maison d'artisan vide environ 7 fois une chaumière. On ajustera en jouant.
 
 **Échelle validée par le créateur :** un jour de paysan vaut 10 pièces ; une paillasse coûte environ 3 jours, un lit en bois 3 semaines, une chaumière vide 2 mois. Démolir rend la moitié des matériaux, jamais le travail. Un tapis se paie au mètre carré. Une porte ou une fenêtre a un prix fixe selon son modèle, quelle que soit sa largeur, et le mur derrière est compté plein.
 
