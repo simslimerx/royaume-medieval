@@ -222,7 +222,7 @@ describe('G7, M3 : portée des aimants, jours et morsures', () => {
 
 describe('petites corrections', () => {
   it('M1 : un trait plat est trop petit, pas creux', () => {
-    for (const b of [p(8, 5), p(5, 5), p(5, 9)]) expect(refus(creerPiece(etatInitial(), p(5, 5), b, { angle: 0 })).raison).toBe('Une pièce doit faire au moins 1 m de large et 2 m².');
+    for (const b of [p(8, 5), p(5, 5), p(5, 9)]) expect(refus(creerPiece(etatInitial(), p(5, 5), b, { angle: 0 })).raison).toBe('Une pièce doit faire au moins 1 m de large.');
   });
   it('M2 : aller-retour et gribouillis', () => {
     const a = creerAlea(5);

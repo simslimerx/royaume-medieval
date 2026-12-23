@@ -1,8 +1,11 @@
 import { DUREE_JOUR_S, type EtatJeu, type Horloge } from '../jeu/contrat';
 import { type ResultatDetaille, echec } from './resultat';
 
-/** Combien de fois plus vite que la vitesse 1. */
-export const ALLURES: Record<Horloge['vitesse'], number> = { 0: 0, 1: 1, 2: 3, 3: 8 };
+/** Combien de fois plus vite que la vitesse 1 : le numéro de la vitesse dit exactement son allure. */
+export const ALLURES: Record<Horloge['vitesse'], number> = { 0: 0, 1: 1, 2: 2, 3: 3 };
+
+/** Facteur réel d'une vitesse, pour l'afficher (« ×2 ») sans l'écrire en dur. */
+export const facteurVitesse = (vitesse: Horloge['vitesse']): number => ALLURES[vitesse];
 
 const boucler = (h: number): number => {
   const r = ((h % 24) + 24) % 24;

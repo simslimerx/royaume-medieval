@@ -14,6 +14,7 @@ Le modèle est de la logique pure : aucun écran, aucun DOM (sauf `stockage.ts`)
 
 - `{ ok: false, raison, zone? }` : refusé. Affiche la phrase et la zone (marque « erreur »), garde le dernier aperçu valable.
 - `{ ok: true, etat, cible?, avis?, zone?, bloque?, ouverturesRetirees? }` : accepté.
+  - `avis` est toujours **une seule** information, la plus importante ; le reste est dans `autresAvis` (facultatif à montrer).
   - `bloque: true` : le geste a été **arrêté à la limite** (il glisse le long de l'obstacle) ; `avis` dit laquelle, `zone` la montre. L'état rendu est valable.
   - `avis` sans `bloque` : quelque chose d'autre a changé. Montre toujours la phrase : ouverture retirée, déplacée ou qui donne maintenant sur une autre pièce ; meuble rangé parce qu'un mur passait dessus ; meuble du jardin entré dans la maison ; maisons réunies ou coupées.
 
@@ -88,6 +89,15 @@ Pour déplacer un meuble sans saut, garde l'écart entre le doigt et `poseMonde(
 
 **Tourner une maison à deux doigts** : `tournerMaison(base, maisonId, aimanterAngle(base, maisonId, delta, { aimant }).delta)`, `delta` étant l'angle parcouru depuis le début du geste.
 
+**Tourner un meuble ou un objet avec des crans** : `aimanterRotation(base, cible, delta, { aimant })` marche pour toute cible : 15° pour un meuble (comptés depuis les murs de sa maison) ou un objet, 45° pour une maison. `pas` (radians) change le cran.
+
+**Fixer une enseigne ou une lanterne murale** : ces objets (`contreMur` dans leur fiche) se posent SUR la façade.
+```ts
+const m = aimanterExterieur(base, { type }, doigt, angle, { aimant: true, distance: 0.6 });
+const r = poserExterieur(base, { type, point: m.point, angle: m.angle }); // ou deplacerExterieur puis tournerExterieur
+```
+Pour tout autre objet, la fonction rend le point et l'angle tels quels : on peut l'appeler toujours. Une fois posé, l'objet ne suit pas le mur si la maison bouge.
+
 **Tracer une clôture** : accumule les points du doigt, puis `creerTraceObjet(base, { type: 'cloture_piquets', points })`. Le tracé est lissé, et fermé si le doigt revient à moins de `rayonFermeture` (0,6 m) du départ. Pour l'aperçu, appelle la même commande pendant le geste.
 
 **Écrire sur une pancarte.** Certains objets (pancartes, banderole) portent un texte du joueur. Montre l'action « Écrire » si `porteUnTexte(etat, cible)` :
@@ -118,9 +128,17 @@ const { valeur, erreur, reparations } = await partie.charger();
 if (erreur) await prevenirLeJoueur(erreur, valeur !== null); // AVANT toute écriture : il doit accepter de continuer
 let h = creerHistorique(valeur ?? etatInitial(graine));
 
-void partie.sauver(h.present);                              // aussi souvent qu'on veut : une écriture toutes les 2 s au plus
-document.addEventListener('visibilitychange', () => document.hidden && void partie.finir());
+void partie.sauver(h.present);                              // après CHAQUE action validée (et réglage d'heure ou de vitesse)
+
+const partir = () => void partie.sauverMaintenant(h.present); // page cachée, quittée ou rechargée
+addEventListener('pagehide', partir);
+document.addEventListener('visibilitychange', () => document.hidden && partir());
 ```
+Rien de ce qui est passé à `sauver` ne se perd, même si la page se recharge dans la foulée : une copie de secours est écrite dans `localStorage` avant le retour de l'appel (environ 0,1 ms pour 100 meubles, 2 ms pour 1500, sur un ordinateur). IndexedDB, le stockage principal, suit en différé (300 ms au plus entre deux écritures). Au chargement, la copie la plus récente gagne.
+- Appelle `sauver` par action, **pas à chaque image** : la copie de secours est synchrone. L'heure qui passe toute seule est rangée par `sauverMaintenant(h.present)`.
+- Au-delà de `SECOURS_MAX` (300 000 caractères), la copie de secours n'est plus écrite qu'à `sauverMaintenant` : les deux écouteurs ci-dessus sont donc indispensables. N'utilise pas `beforeunload` ni `unload`, peu fiables sur téléphone.
+- `sauverMaintenant()` sans valeur (ou `finir()`, son ancien nom) écrit ce qui attend. Fais de même avec `magasinPlans()`.
+- Quota plein ou stockage refusé : jamais d'exception. Si la copie de secours échoue, IndexedDB continue ; si tout échoue, `support()` vaut `'memoire'`.
 - `erreur` sans `valeur` : quelque chose existe peut-être, mais n'a pas pu être lu. N'appelle **pas** `sauver` tant que le joueur n'a pas choisi de repartir de zéro, sinon sa partie est écrasée.
 - `erreur` avec `valeur` : la sauvegarde la plus récente est illisible, une plus ancienne est rendue. Dis-le avant de continuer.
 - `reparations` : phrases à montrer si la liste n'est pas vide.
@@ -144,7 +162,9 @@ Sauf mention, `→ R` veut dire `ResultatDetaille`.
 - `aimanterArete(etat, maisonId, pieceId, cote, distanceM, o) → { distance, aimants }`
 - `aimanterDeplacement(etat, { maisonId, pieceId? }, d, o) → { d, aimants }`
 - `aimanterContours(etat, contours, d, o) → { d, aimants }` (pour un plan : `contoursPlan(plan, point, angle)`)
-- `aimanterAngle(etat, maisonId, delta, { aimant, tolerance? }) → { delta, aimants }`
+- `aimanterAngle(etat, maisonId, delta, { aimant, tolerance?, pas? }) → { delta, aimants }`
+- `aimanterRotation(etat, cible, delta, { aimant, tolerance?, pas? }) → { delta, aimants }`
+- `aimanterExterieur(etat, { type }, point, angle, { aimant, distance }) → { point, angle, aimants }`
 - `aimanterMeuble(etat, { type, l?, h? }, point, angle, { aimant, distance, contreMur? }) → { point, angle, aimants }`
 
 `Aimant = { genre, points }` : un point ou un trait, prêt pour une `Marque` de style « aimant ».
@@ -192,7 +212,7 @@ Sans `decalage`, une copie se pose au premier endroit libre à côté.
 - `mesuresPiece(etat, maisonId, pieceId) → { surface, cotes: { milieu, longueur }[] } | null`
 
 ### Temps
-- `avancer(etat, dtSecondes) → EtatJeu` · `reglerHeure(etat, heure) → R` · `reglerVitesse(etat, 0 | 1 | 2 | 3) → R` · `ALLURES` (×0, ×1, ×3, ×8)
+- `avancer(etat, dtSecondes) → EtatJeu` · `reglerHeure(etat, heure) → R` · `reglerVitesse(etat, 0 | 1 | 2 | 3) → R` · `facteurVitesse(vitesse) → number` (0, 1, 2, 3 : à afficher tel quel, « ×2 »)
 
 ### Historique (100 pas ; l'heure n'en fait pas partie)
 - `creerHistorique(etat, limite = 100)` · `pousser(h, etat)` · `annuler(h)` · `refaire(h)` · `peutAnnuler(h)` · `peutRefaire(h)`
@@ -206,7 +226,7 @@ Un plan personnel se pose avec la même commande `poserPlan`. La liste vit hors 
 
 ### Sauvegarde
 - `serialiser(etat) → string` · `deserialiser(texte) → { ok, etat, reparations } | { ok: false, raison }` · `serialiserPlans` · `deserialiserPlans`
-- `magasinPartie()` · `magasinPlans()` → `Magasin` : `charger()`, `sauver(valeur)`, `finir()`, `effacer()`, `support()`
+- `magasinPartie()` · `magasinPlans()` → `Magasin` : `charger()`, `sauver(valeur)`, `sauverMaintenant(valeur?)`, `finir()`, `effacer()`, `support()`
 
 ## Ce que font les limites
 

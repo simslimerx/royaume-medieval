@@ -35,7 +35,7 @@ const connu = (table: object, id: unknown, defaut: string): string => (typeof id
 /** Applique les migrations une à une. */
 export function migrer(brut: Brut, migrations: Migrations, cible: number): Brut | string {
   let v = brut['version'];
-  if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) return 'Cette sauvegarde n’a pas de numéro de version.';
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) return 'Cette sauvegarde est abîmée : elle est illisible.';
   if (v > cible) return 'Cette sauvegarde vient d’une version plus récente du jeu.';
   let courant = brut;
   while ((v as number) < cible) {
@@ -95,7 +95,7 @@ function lire(b: Brut, version: number): Lecture {
   const identifier = (v: unknown, genre: string): string => {
     let id = texte(v);
     if (!id || pris.has(id)) {
-      reparer('Des identifiants manquants ou en double ont été refaits.');
+      reparer('Des éléments en double ont été corrigés.');
       id = n.id(genre);
     }
     pris.add(id);
@@ -116,7 +116,7 @@ function lire(b: Brut, version: number): Lecture {
       const piece = maison.pieces.find((p) => p.id === o['pieceId']);
       const cote = o['cote'];
       if (!piece || (o['type'] !== 'porte' && o['type'] !== 'fenetre') || !Number.isInteger(cote) || !piece.contour[cote as number]) {
-        reparer('Une ouverture sans mur a été retirée.');
+        reparer('Une porte ou une fenêtre sans mur a été retirée.');
         continue;
       }
       const style = texte(o['style']);
@@ -150,7 +150,7 @@ function lire(b: Brut, version: number): Lecture {
     const pose = poseMonde(etat, meuble);
     const lieu = pieceSous(etat, pose);
     if ((existe ? meuble.maisonId : null) !== (lieu?.maison.id ?? null) || (!existe && meuble.maisonId !== null)) {
-      reparer('Un meuble a été rattaché à une autre maison.');
+      reparer('Un meuble a changé de maison.');
       meubles.push(rattacherA(meuble, lieu?.maison ?? null, lieu ? pose : { ...pose, ...borner(etat.terrain, pose) }));
     } else meubles.push(meuble);
     // En travers d'un mur : on le range à côté, ou on le retire s'il ne tient nulle part.

@@ -6,7 +6,7 @@ import { contoursMonde, maisonDe, numeros } from './etat';
 import { aire, boite, contient, cote, croiser, croix, distance, distancePolygone, estPoint, fois, moins, penetration, plus, projeter, scalaire, versLocal, versMonde } from './geometrie';
 import { type Ouverture, type Piece, type PlanMaison, TOLERANCE, placerOuvertures } from './plan';
 import { type Projet, rangerMeubles, verifierProjet } from './rangement';
-import { ARETE_MIN, RAISONS, borner, eloignes, rayonPied, verifierPieces } from './regles';
+import { ARETE_MIN, RAISONS, borner, eloignes, rayonPied, seCroise, verifierPieces } from './regles';
 import { type Faute, IMMOBILE, INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec, glisser, limiter, refuser, surPlace } from './resultat';
 
 /** Commandes sur les pièces : créer, étirer, couper, déplacer, changer de matériau, supprimer, dupliquer. */
@@ -160,8 +160,15 @@ function etirer(
   const placees = new Map(maison.ouvertures.length ? placerOuvertures(maison).map((o) => [o.ouverture.id, o.centre]) : []);
   const essayer = (d: Vec, tolerance?: number): { maison: PlanMaison } | Faute => {
     const m = avecContours(maison, faire(d), placees);
-    if (!m) return { raison: RAISONS.convexe, zone: contoursMonde(maison)[maison.pieces.findIndex((p) => touchees.has(p.id))] };
-    return verifierProjet(etat, { maisons: remplacerMaison(etat, m), meubles: etat.meubles }, touchees, tolerance) ?? { maison: m };
+    // Un mur poussé trop loin écrase la pièce (ou n'a plus de longueur) ; un coin tiré trop loin la creuse.
+    const ecrasee = cible.genre === 'mur' ? (d.x > 0 ? RAISONS.arete : RAISONS.petite) : null;
+    if (!m) {
+      const i = maison.pieces.findIndex((p) => touchees.has(p.id));
+      return { raison: ecrasee ?? (maison.pieces[i]!.contour.length > 3 ? RAISONS.convexe : RAISONS.petite), zone: contoursMonde(maison)[i] };
+    }
+    const f = verifierProjet(etat, { maisons: remplacerMaison(etat, m), meubles: etat.meubles }, touchees, tolerance);
+    if (f?.raison === RAISONS.convexe && ecrasee && f.zone && seCroise(f.zone)) return { ...f, raison: ecrasee };
+    return f ?? { maison: m };
   };
   let r = essayer(voulu);
   let faute: Faute | null = null;

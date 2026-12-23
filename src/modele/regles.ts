@@ -25,8 +25,9 @@ const EPS = 1e-6;
 
 export const RAISONS = {
   terrain: 'La pièce sort du terrain.',
-  convexe: 'Une pièce doit garder ses coins vers l’extérieur.',
-  petite: 'Une pièce doit faire au moins 1 m de large et 2 m².',
+  convexe: 'Ce coin rentrerait dans la pièce : une pièce n’a pas de creux. Pour une maison en L, accole deux pièces.',
+  petite: 'Une pièce doit faire au moins 1 m de large.',
+  surface: 'Une pièce doit faire au moins 2 m².',
   arete: 'Ce mur serait trop court.',
   aigu: 'Ce coin serait trop pointu.',
   voisine: 'Cette pièce chevaucherait la pièce voisine.',
@@ -50,13 +51,24 @@ export function ramener(t: Terrain, points: readonly Vec[]): Vec {
   return { x: axe(b.x0, b.x1, t.largeur), y: axe(b.y0, b.y1, t.hauteur) };
 }
 
+/** Vrai si le contour se recoupe lui-même : un mur est passé de l'autre côté d'un autre. */
+export function seCroise(contour: readonly Vec[]): boolean {
+  const n = contour.length;
+  const cotes = contour.map((a, i) => [a, contour[(i + 1) % n]!] as const);
+  const cote = (a: Vec, b: Vec, p: Vec): number => croix(moins(b, a), moins(p, a));
+  return cotes.some(([a, b], i) => cotes.some(([c, d], j) => {
+    if (j <= i + 1 || (i === 0 && j === n - 1)) return false;
+    return cote(a, b, c) * cote(a, b, d) < 0 && cote(c, d, a) * cote(c, d, b) < 0;
+  }));
+}
+
 /** Vérifie la forme d'une pièce (contour dans n'importe quel repère ; la zone est rendue dans le même). */
 export function fauteDeForme(contour: readonly Vec[]): Faute | null {
   const n = contour.length;
   const zone = [...contour];
   if (n < 3) return { raison: RAISONS.convexe, zone };
-  // La taille d'abord : un trait plat est « trop petit », pas « creux ».
-  if (Math.abs(aire(contour)) < SURFACE_MIN - EPS) return { raison: RAISONS.petite, zone };
+  // Un trait plat est « trop petit », pas « creux ».
+  if (Math.abs(aire(contour)) < EPS) return { raison: RAISONS.petite, zone };
   if (!estConvexe(contour)) return { raison: RAISONS.convexe, zone };
   const s = Math.sign(aire(contour));
   let tour = 0;
@@ -71,6 +83,7 @@ export function fauteDeForme(contour: readonly Vec[]): Faute | null {
   // Un contour qui fait deux tours sur lui-même (étoile) n'a que des virages du même côté, mais n'est pas une pièce.
   if (Math.abs(tour - 2 * Math.PI) > 0.01) return { raison: RAISONS.convexe, zone };
   if (largeurMin(contour) < LARGEUR_MIN - EPS) return { raison: RAISONS.petite, zone };
+  if (Math.abs(aire(contour)) < SURFACE_MIN - EPS) return { raison: RAISONS.surface, zone };
   if (pointu) return { raison: RAISONS.aigu, zone: [pointu] };
   for (let i = 0; i < n; i++) {
     const c = cote(contour, i);
@@ -84,6 +97,8 @@ export function rayonPied(e: Pick<ExterieurPose, 'type' | 'echelle'>): number {
   const f = ficheExterieur(e.type) as DefPose;
   return (f.rayonPied ?? f.rayon * 0.6) * (e.echelle ?? 1);
 }
+/** Objet qui se fixe à un mur (enseigne, lanterne murale) : une maison ne le gêne pas, elle le porte. */
+export const estMural = (type: string): boolean => !!(ficheExterieur(type) as { contreMur?: boolean } | undefined)?.contreMur;
 export const rayonTotal = (e: Pick<ExterieurPose, 'type' | 'echelle'>): number => (ficheExterieur(e.type) as DefPose).rayon * (e.echelle ?? 1);
 
 /** Rejet rapide : deux ensembles de points sont-ils loin l'un de l'autre, à en juger par leurs boîtes (gardées en mémoire) ? */
@@ -147,7 +162,7 @@ export function verifierPieces(etat: EtatJeu, maisons: readonly PlanMaison[], to
       }
     }
     for (const e of etat.exterieurs) {
-      if (touchePied(p.contour, e)) return { raison: RAISONS.arbre, zone: polygoneRegulier(e.x, e.y, rayonPied(e), 12) };
+      if (!estMural(e.type) && touchePied(p.contour, e)) return { raison: RAISONS.arbre, zone: polygoneRegulier(e.x, e.y, rayonPied(e), 12) };
     }
     for (const t of etat.traces) {
       const s = traverse(p.contour, t);
@@ -162,6 +177,7 @@ export function fauteExterieur(etat: EtatJeu, e: ExterieurPose): Faute | null {
   const r = rayonPied(e);
   const zone = polygoneRegulier(e.x, e.y, r, 12);
   if (!dansTerrain(etat.terrain, e, r)) return { raison: 'Cet objet sort du terrain.', zone };
+  if (estMural(e.type)) return null;
   for (const m of etat.maisons) for (const c of contoursMonde(m)) if (touchePied(c, e)) return { raison: 'Il y a une maison à cet endroit.', zone };
   return null;
 }

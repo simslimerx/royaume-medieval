@@ -1,13 +1,14 @@
 import { MEUBLES } from '../donnees/meubles';
 import { MURS } from '../donnees/materiaux';
-import type { EtatJeu } from '../jeu/contrat';
+import { ficheExterieur } from '../donnees/exterieur';
+import type { Cible, EtatJeu } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { decalerCotes } from '../rendu/maison/geometrie-toit';
-import { contoursMonde, maisonDe, pieceSous, tailleMeuble } from './etat';
+import { contoursMonde, maisonDe, pieceSous, poseMonde, tailleMeuble } from './etat';
 import { type Repere, contient, cote, croiser, distance, fois, moins, normaliserAngle, plus, projeter, scalaire, tourner, versLocal, versMonde } from './geometrie';
 import { JOUR_MIN, memeMur } from './pieces';
 import { type PlanMaison, TOLERANCE, segmentsMur } from './plan';
-import { calerDansPiece } from './regles';
+import { calerDansPiece, estMural, rayonTotal } from './regles';
 
 /**
  * Aimantation : ramène un point ou un déplacement sur la grille, un mur, un coin, un angle ou un alignement.
@@ -286,19 +287,59 @@ export function aimanterDeplacement(etat: EtatJeu, cible: { maisonId: string; pi
   return aimanterContours(etat, choisies.map((x) => x.c), d, { maisonId: maison.id, ...options, ignorer: [...(options.ignorer ?? []), ...choisies.map((x) => x.p.id)] });
 }
 
+export interface OptionsRotation {
+  aimant: boolean;
+  /** Écart rattrapé (radians) ; jamais plus du tiers du pas, pour laisser des angles libres. */
+  tolerance?: number;
+  /** Écart entre deux crans (radians). */
+  pas?: number;
+}
+const pasValable = (pas: number | undefined): number | undefined => (pas !== undefined && pas > 1e-3 && Number.isFinite(pas) ? pas : undefined);
+/** Crans des meubles et des objets : 15°. */
+export const PAS_ROTATION = Math.PI / 12;
+
+/**
+ * Aimante la rotation de n'importe quelle chose, de `delta` radians depuis `etat`.
+ * Maison, ou pièce seule : comme `aimanterAngle`. Meuble et objet : crans de 15° (`pas`), comptés depuis les murs
+ * de la maison pour un meuble d'intérieur, depuis les axes du terrain sinon.
+ */
+export function aimanterRotation(etat: EtatJeu, cible: Cible, delta: number, options: OptionsRotation): { delta: number; aimants: Aimant[] } {
+  if (cible.genre === 'maison' || cible.genre === 'piece') return aimanterAngle(etat, cible.maisonId, delta, options);
+  if (!options.aimant) return { delta, aimants: [] };
+  let chose: { x: number; y: number; angle: number; base: number; rayon: number } | null = null;
+  if (cible.genre === 'meuble') {
+    const m = etat.meubles.find((x) => x.id === cible.meubleId);
+    if (m) {
+      const { l, h } = tailleMeuble(m);
+      chose = { ...poseMonde(etat, m), base: (m.maisonId && maisonDe(etat, m.maisonId)?.angle) || 0, rayon: Math.hypot(l, h) / 2 };
+    }
+  } else if (cible.genre === 'exterieur') {
+    const e = etat.exterieurs.find((x) => x.id === cible.exterieurId);
+    if (e) chose = { x: e.x, y: e.y, angle: e.angle, base: 0, rayon: rayonTotal(e) };
+  }
+  if (!chose) return { delta, aimants: [] };
+  const pas = pasValable(options.pas) ?? PAS_ROTATION;
+  const a = chose.angle + delta;
+  const cran = chose.base + Math.round((a - chose.base) / pas) * pas;
+  if (Math.abs(cran - a) > Math.min(options.tolerance ?? 0.06, pas / 3)) return { delta, aimants: [] };
+  const u = tourner({ x: chose.rayon + 0.3, y: 0 }, cran);
+  return { delta: cran - chose.angle, aimants: [{ genre: 'angle', points: [moins(chose, u), plus(chose, u)] }] };
+}
+
 /**
  * Aimante la rotation d'une maison (`delta`, voir `tournerMaison`) : angles de 45° en 45° du terrain,
- * et orientation des autres maisons. `tolerance` en radians (0,09 = 5°).
+ * et orientation des autres maisons. `tolerance` en radians (0,09 = 5°), `pas` : écart entre deux crans (radians, 45° par défaut).
  */
-export function aimanterAngle(etat: EtatJeu, maisonId: string, delta: number, options: { aimant: boolean; tolerance?: number }): { delta: number; aimants: Aimant[] } {
+export function aimanterAngle(etat: EtatJeu, maisonId: string, delta: number, options: OptionsRotation): { delta: number; aimants: Aimant[] } {
   const maison = maisonDe(etat, maisonId);
   if (!options.aimant || !maison) return { delta, aimants: [] };
-  const reglable = [0, Math.PI / 4, ...etat.maisons.filter((m) => m !== maison).map((m) => m.angle)];
-  let mieux = options.tolerance ?? 0.09;
+  const pas = pasValable(options.pas) ?? Math.PI / 4;
+  const reglable = [{ base: 0, pas }, ...etat.maisons.filter((m) => m !== maison).map((m) => ({ base: m.angle, pas: Math.PI / 2 }))];
+  let mieux = Math.min(options.tolerance ?? 0.09, pas / 3);
   let res = delta;
-  for (const base of reglable) {
+  for (const { base, pas: cran } of reglable) {
     const a = maison.angle + delta;
-    const ecart = base + Math.round((a - base) / (Math.PI / 2)) * (Math.PI / 2) - a;
+    const ecart = base + Math.round((a - base) / cran) * cran - a;
     if (Math.abs(ecart) < mieux - 1e-9) [mieux, res] = [Math.abs(ecart), delta + ecart];
   }
   if (res === delta) return { delta, aimants: [] };
@@ -319,6 +360,39 @@ function epaisseurAu(maison: PlanMaison, pieceId: string, a: Vec, b: Vec, p: Vec
   return s?.type === 'cloison' ? m.epaisseurCloison : m.epaisseur;
 }
 
+/** Angle qui tourne le dos (bord y négatif) vers la direction `n`. */
+const dosVers = (n: Vec): number => normaliserAngle(Math.atan2(n.x, -n.y));
+
+/**
+ * Fixe un objet d'extérieur à la façade la plus proche, s'il se pose contre un mur (enseigne, lanterne murale).
+ * Le point rendu est SUR la face du mur côté dehors, l'objet avance vers l'extérieur ; le doigt peut être d'un côté
+ * ou de l'autre du mur. `distance` : écart accepté entre le point et la façade.
+ */
+export function aimanterExterieur(
+  etat: EtatJeu, objet: { type: string }, point: Vec, angle: number, options: { aimant: boolean; distance: number },
+): { point: Vec; angle: number; aimants: Aimant[] } {
+  let mieux: { point: Vec; angle: number; aimants: Aimant[] } = { point, angle, aimants: [] };
+  if (!options.aimant || !estMural(objet.type)) return mieux;
+  const demi = ((ficheExterieur(objet.type) as { l?: number }).l ?? 0) / 2;
+  let ecart = options.distance;
+  for (const maison of etat.maisons) {
+    for (const s of segmentsMur(maison)) {
+      if (s.type !== 'exterieur') continue;
+      const recul = (MURS[s.mur] ?? MURS['bois']!).epaisseur / 2;
+      const [a, b] = [s.a, s.b].map((p) => versMonde(maison, plus(p, fois(s.normale, recul)))) as [Vec, Vec];
+      const l = distance(a, b);
+      const marge = Math.min(demi, l / 2) / l;
+      const t = Math.max(marge, Math.min(1 - marge, projeter(point, a, b).t));
+      const q = plus(a, fois(moins(b, a), t));
+      const d = distance(q, point);
+      if (d > ecart || (d === ecart && mieux.aimants.length)) continue;
+      ecart = d;
+      mieux = { point: q, angle: dosVers(tourner(fois(s.normale, -1), maison.angle)), aimants: [{ genre: 'mur', points: [a, b] }] };
+    }
+  }
+  return mieux;
+}
+
 /**
  * Colle un meuble au mur le plus proche et tourne son dos vers lui, s'il s'y prête (`contreMur` du catalogue, ou forcé).
  * Position et angle dans le monde ; `distance` : écart accepté entre le dos du meuble et le mur.
@@ -329,8 +403,6 @@ export function aimanterMeuble(
   const libre = { point, angle, aimants: [] };
   if (!options.aimant || !(options.contreMur ?? MEUBLES[meuble.type]?.contreMur)) return libre;
   const { l, h } = tailleMeuble(meuble);
-  /** Angle qui tourne le dos (bord y négatif) vers la direction `n`. */
-  const dosVers = (n: Vec): number => normaliserAngle(Math.atan2(n.x, -n.y));
   const lieu = pieceSous(etat, point);
   if (lieu) {
     const contour = contoursMonde(lieu.maison)[lieu.index]!;

@@ -10,10 +10,11 @@ export interface Faute {
 /**
  * `Resultat` du contrat, avec des précisions facultatives quand la commande réussit :
  *  - `bloque` : le geste a été arrêté à la limite ; `avis` dit laquelle et `zone` la montre ;
+ *  - `autresAvis` : ce qui a changé aussi, du plus au moins important (`avis` n'est jamais qu'une seule phrase) ;
  *  - `avis` seul : quelque chose a changé en plus (une porte retirée, une maison coupée en deux…).
  */
 export type ResultatDetaille =
-  | { ok: true; etat: EtatJeu; cible?: Cible; avis?: string; zone?: Vec[]; bloque?: boolean; ouverturesRetirees?: string[] }
+  | { ok: true; etat: EtatJeu; cible?: Cible; avis?: string; zone?: Vec[]; bloque?: boolean; ouverturesRetirees?: string[]; autresAvis?: string[] }
   | { ok: false; raison: string; zone?: Vec[] };
 
 // Vérifie que tout résultat détaillé reste un Resultat du contrat.
@@ -28,9 +29,9 @@ export const INTROUVABLE = {
   meuble: 'Ce meuble n’existe plus.',
   exterieur: 'Cet objet n’existe plus.',
   trace: 'Ce tracé n’existe plus.',
-  ouverture: 'Cette ouverture n’existe plus.',
+  ouverture: 'Cette porte ou cette fenêtre n’existe plus.',
 } as const;
-export const POSITION_ILLISIBLE = 'Cette position n’est pas valable.';
+export const POSITION_ILLISIBLE = 'On ne peut rien placer à cet endroit.';
 
 /** En dessous, un geste n'a pas bougé : la commande rend l'état d'origine lui-même (m ou radians). */
 export const IMMOBILE = 1e-9;

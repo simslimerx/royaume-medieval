@@ -95,7 +95,7 @@ describe('étirer', () => {
   it('bloque un coin avant que la pièce ne se creuse', () => {
     const e0 = base();
     const r = ok(deplacerSommet(e0, ...ids(e0), 2, p(3, 3)));
-    expect(r).toMatchObject({ bloque: true, avis: expect.stringContaining('coins vers l’extérieur') });
+    expect(r).toMatchObject({ bloque: true, avis: expect.stringContaining('n’a pas de creux') });
     verifierInvariants(r.etat);
     expect(refus(deplacerSommet(e0, ...ids(e0), 2, p(3, 3), { bloquer: false })).zone).toBeDefined();
   });
@@ -138,7 +138,7 @@ describe('étirer', () => {
     expect(dedans.bloque).toBe(true);
     expect(surface(dedans.etat)).toBeCloseTo(4, 1);
     const voisine = ok(deplacerArete(e0, ...ids(e0), 1, 5));
-    expect(voisine.avis).toContain('chevaucherait');
+    expect(voisine).toMatchObject({ bloque: true, avis: 'Les deux maisons n’en font plus qu’une, sous le même toit.', autresAvis: ['Cette pièce chevaucherait la pièce voisine.'] });
     expect(voisine.etat.maisons).toHaveLength(1); // arrêtée contre l'autre maison, elle la rejoint
     const etiree = maison(voisine.etat).pieces.findIndex((x) => x.id === 'piece-2');
     expect(monde(voisine.etat, 0, etiree)[1]!.x).toBeCloseTo(8, 2);

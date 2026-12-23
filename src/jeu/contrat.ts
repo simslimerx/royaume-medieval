@@ -135,6 +135,8 @@ export type Resultat =
       bloque?: boolean;
       /** Phrase à montrer au joueur quand le geste a été limité ou qu'une chose a été retirée. */
       avis?: string;
+      /** Autres informations moins importantes ; l'interface n'en montre qu'une à la fois. */
+      autresAvis?: string[];
       /** Endroit concerné par l'avis, en mètres dans le monde. */
       zone?: Vec[];
       /** Portes et fenêtres retirées parce que leur mur a disparu ou est devenu trop court. */

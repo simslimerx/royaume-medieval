@@ -13,6 +13,8 @@ export interface Support {
   lire(cle: string): Promise<string | null>;
   ecrire(cle: string, texte: string): Promise<void>;
   supprimer(cle: string): Promise<void>;
+  /** Écriture immédiate, finie au retour de l'appel : la seule qui aboutit à coup sûr quand la page s'en va. Peut lever une erreur. */
+  ecrireAussitot?(cle: string, texte: string): void;
 }
 
 const BASE = 'royaume-medieval';
@@ -60,6 +62,7 @@ export const supportLocal = (local: Storage): Support => ({
   lire: async (cle) => local.getItem(`${BASE}/${cle}`),
   ecrire: async (cle, texte) => local.setItem(`${BASE}/${cle}`, texte),
   supprimer: async (cle) => local.removeItem(`${BASE}/${cle}`),
+  ecrireAussitot: (cle, texte) => local.setItem(`${BASE}/${cle}`, texte),
 });
 
 export function supportMemoire(): Support {
@@ -98,17 +101,29 @@ export interface Magasin<T> {
    * accompagner une valeur : la sauvegarde la plus récente est perdue, et c'est une plus ancienne qui est rendue.
    */
   charger(): Promise<{ valeur: T | null; erreur?: string; reparations?: string[] }>;
-  /** Demande une sauvegarde. L'écriture est différée et groupée ; la promesse dit si elle a réussi. Inutile de l'attendre. */
+  /**
+   * Demande une sauvegarde, à chaque action validée. Une copie de secours est écrite AVANT le retour de l'appel
+   * (sauf partie très lourde, voir `SECOURS_MAX`) : recharger la page aussitôt ne perd rien. L'écriture principale
+   * est différée et groupée ; la promesse dit si elle a réussi. Inutile de l'attendre.
+   */
   sauver(valeur: T): Promise<boolean>;
-  /** Écrit tout de suite ce qui attend : à appeler quand la page se cache. */
+  /** Écrit tout de suite `valeur`, ou ce qui attend, secours compris quelle que soit la taille : quand la page se cache ou s'en va. */
+  sauverMaintenant(valeur?: T): Promise<boolean>;
+  /** Ancien nom de `sauverMaintenant()`. */
   finir(): Promise<boolean>;
   effacer(): Promise<void>;
   /** Où la dernière écriture a eu lieu (« memoire » : la partie sera perdue en fermant l'onglet, il faut le dire au joueur). */
   support(): Support['nom'] | null;
 }
 
-/** Enveloppe d'une sauvegarde, ou null si le texte n'en est pas une. */
-function ouvrirEnveloppe(texte: string): { date?: unknown; contenu?: unknown } | null {
+/**
+ * Taille (caractères) au-delà de laquelle la copie de secours n'est plus écrite à chaque action, mais seulement au
+ * départ de la page : plus lourde, elle ferait sentir une secousse et risquerait de remplir le stockage local (5 Mo).
+ */
+export const SECOURS_MAX = 300_000;
+
+/** Enveloppe d'une sauvegarde, ou null si le texte n'en est pas une. `efface` : trace d'un effacement. */
+function ouvrirEnveloppe(texte: string): { date?: unknown; contenu?: unknown; efface?: unknown } | null {
   try {
     const v: unknown = JSON.parse(texte);
     return typeof v === 'object' ? v : null;
@@ -119,10 +134,18 @@ function ouvrirEnveloppe(texte: string): { date?: unknown; contenu?: unknown } |
 
 type Decodage<T> = { ok: true; valeur: T; reparations?: string[] } | { ok: false; raison: string };
 
-export function creerMagasin<T>(cle: string, coder: (v: T) => string, decoder: (s: string) => Decodage<T>, options: { supports?: Support[]; delaiMs?: number } = {}): Magasin<T> {
+export function creerMagasin<T>(cle: string, coder: (v: T) => string, decoder: (s: string) => Decodage<T>, options: { supports?: Support[]; delaiMs?: number; secoursMax?: number } = {}): Magasin<T> {
   const supports = options.supports ?? supportsDisponibles();
-  const delai = options.delaiMs ?? 2000;
-  let attente: { valeur: T } | null = null;
+  const delai = options.delaiMs ?? 300;
+  const secoursMax = options.secoursMax ?? SECOURS_MAX;
+  /** Le premier support capable d'écrire sur-le-champ. */
+  const secours = supports.find((s) => s.ecrireAussitot);
+  /** Une version à ranger. `texte` : déjà mise en forme ; `sauve` : la copie de secours est faite. */
+  interface Version { valeur: T; date: number; texte?: string; sauve: boolean }
+  let attente: Version | null = null;
+  /** Version dont l'écriture principale est lancée, mais pas finie. */
+  let enVol: Version | null = null;
+  let tailleConnue = 0;
   let minuteur: ReturnType<typeof setTimeout> | null = null;
   let demandeurs: ((ok: boolean) => void)[] = [];
   let derniere = -Infinity;
@@ -136,12 +159,28 @@ export function creerMagasin<T>(cle: string, coder: (v: T) => string, decoder: (
     return r;
   };
 
-  const ecrire = async (valeur: T): Promise<boolean> => {
+  /** La date ne recule jamais : elle désigne la copie la plus récente, dans quelque support qu'elle soit. */
+  const nouvelle = (valeur: T): Version => ({ valeur, date: (numero = Math.max(numero + 1, Date.now())), sauve: false });
+  const mettreEnForme = (v: Version): string => {
+    v.texte ??= JSON.stringify({ date: v.date, contenu: coder(v.valeur) });
+    tailleConnue = v.texte.length;
+    return v.texte;
+  };
+  /** Copie de secours immédiate. Un échec (quota plein, accès refusé) n'empêche pas l'écriture principale. */
+  const secourir = (v: Version, max = Infinity): void => {
+    if (!secours?.ecrireAussitot || v.sauve || tailleConnue > max) return;
+    try {
+      const texte = mettreEnForme(v);
+      if (texte.length > max) return;
+      secours.ecrireAussitot(cle, texte);
+      v.sauve = true;
+    } catch { /* il reste l'écriture principale */ }
+  };
+
+  const ecrire = async (v: Version): Promise<boolean> => {
     let texte: string;
     try {
-      // La date départage deux copies restées dans des supports différents.
-      numero = Math.max(numero + 1, Date.now());
-      texte = JSON.stringify({ date: numero, contenu: coder(valeur) });
+      texte = mettreEnForme(v);
     } catch {
       return false;
     }
@@ -155,34 +194,49 @@ export function creerMagasin<T>(cle: string, coder: (v: T) => string, decoder: (
     return false;
   };
 
-  const finir = (): Promise<boolean> => {
+  const lancer = (): Promise<boolean> => {
     if (minuteur) clearTimeout(minuteur);
     minuteur = null;
     if (!attente) return enFile(async () => true);
-    const { valeur } = attente;
+    const version = attente;
+    enVol = version;
     const gens = demandeurs;
     attente = null;
     demandeurs = [];
     derniere = Date.now();
     return enFile(async () => {
-      const ok = await ecrire(valeur);
+      const ok = await ecrire(version);
+      if (enVol === version) enVol = null;
       gens.forEach((g) => g(ok));
       return ok;
     });
   };
 
+  const sauverMaintenant = (valeur?: T): Promise<boolean> => {
+    if (valeur !== undefined) attente = nouvelle(valeur);
+    // Une écriture principale en route n'aboutira peut-être pas : elle aussi doit avoir sa copie de secours.
+    const derniere = attente ?? enVol;
+    if (derniere) secourir(derniere);
+    return lancer();
+  };
+
   return {
     charger: () =>
       enFile(async () => {
-        const copies: { date: number; contenu: string }[] = [];
+        const copies: { date: number; contenu: string | null }[] = [];
         let erreur: string | undefined;
         let abimee: string | undefined;
+        let secoursAbime = false;
         for (const s of supports) {
           try {
             const texte = await avecPatience(s.lire(cle));
             if (texte === null) continue;
             const c = ouvrirEnveloppe(texte);
-            if (c && typeof c.contenu === 'string') copies.push({ date: typeof c.date === 'number' ? c.date : 0, contenu: c.contenu });
+            const date = typeof c?.date === 'number' && Number.isSafeInteger(c.date) ? c.date : 0;
+            if (c && typeof c.contenu === 'string') copies.push({ date, contenu: c.contenu });
+            else if (c?.efface === true) copies.push({ date, contenu: null });
+            // Une copie de secours illisible se tait : la copie principale suffit, et s'il n'y en a pas, on le dira plus bas.
+            else if (s === secours && s !== supports[0]) secoursAbime = true;
             else abimee ??= 'La sauvegarde est abîmée : elle est illisible.';
           } catch {
             // Support en panne (navigation privée…) : on ne sait pas s'il contenait quelque chose.
@@ -191,44 +245,69 @@ export function creerMagasin<T>(cle: string, coder: (v: T) => string, decoder: (
         }
         for (const c of copies.sort((a, b) => b.date - a.date)) {
           numero = Math.max(numero, c.date);
+          if (c.contenu === null) return { valeur: null };
           const d = decoder(c.contenu);
-          if (d.ok) return { valeur: d.valeur, ...(abimee && { erreur: `${abimee} Une sauvegarde plus ancienne a été retrouvée.` }), ...(d.reparations?.length && { reparations: d.reparations }) };
+          if (d.ok) return { valeur: d.valeur, ...(abimee && { erreur: 'La dernière sauvegarde est illisible : une plus ancienne a été retrouvée.' }), ...(d.reparations?.length && { reparations: d.reparations }) };
           abimee ??= d.raison;
         }
-        erreur = abimee ?? erreur;
+        erreur = abimee ?? (secoursAbime ? 'La sauvegarde est abîmée : elle est illisible.' : erreur);
         return { valeur: null, ...(erreur && { erreur }) };
       }),
     sauver: (valeur) =>
       new Promise((oui) => {
-        attente = { valeur };
+        attente = nouvelle(valeur);
+        secourir(attente, secoursMax);
         demandeurs.push(oui);
-        minuteur ??= setTimeout(() => void finir(), Math.max(0, derniere + delai - Date.now()));
+        minuteur ??= setTimeout(() => void lancer(), Math.max(0, derniere + delai - Date.now()));
       }),
-    finir,
+    sauverMaintenant,
+    finir: () => sauverMaintenant(),
     effacer: () => {
       if (minuteur) clearTimeout(minuteur);
       minuteur = null;
       attente = null;
       demandeurs.forEach((g) => g(false));
       demandeurs = [];
+      // Trace immédiate : même si la page s'en va avant la fin, l'ancienne partie ne revient pas.
+      numero = Math.max(numero + 1, Date.now());
+      const trace = JSON.stringify({ date: numero, efface: true });
+      try {
+        secours?.ecrireAussitot?.(cle, trace);
+      } catch { /* l'effacement complet suit */ }
       return enFile(async () => {
+        let toutEfface = true;
         for (const s of supports) {
+          if (s === secours) continue;
           try {
             await avecPatience(s.supprimer(cle));
-          } catch { /* rien à effacer là */ }
+          } catch {
+            toutEfface = false;
+          }
         }
+        // La trace ne part qu'une fois les autres copies parties, et seulement si rien de neuf ne l'a remplacée.
+        try {
+          if (secours && toutEfface && (await secours.lire(cle)) === trace) await secours.supprimer(cle);
+        } catch { /* elle reste : sans conséquence */ }
       });
     },
     support: () => dernierSupport,
   };
 }
 
+interface OptionsMagasin {
+  supports?: Support[];
+  /** Écart minimal entre deux écritures principales (ms). */
+  delaiMs?: number;
+  /** Voir `SECOURS_MAX`. */
+  secoursMax?: number;
+}
+
 /** Magasin de la partie en cours. */
-export const magasinPartie = (options?: { supports?: Support[]; delaiMs?: number }): Magasin<EtatJeu> =>
+export const magasinPartie = (options?: OptionsMagasin): Magasin<EtatJeu> =>
   creerMagasin('partie', serialiser, (s): Decodage<EtatJeu> => {
     const r: Lecture = deserialiser(s);
     return r.ok ? { ok: true, valeur: r.etat, reparations: r.reparations } : r;
   }, options);
 
 /** Magasin des plans personnels : à part, ils survivent à une nouvelle partie. */
-export const magasinPlans = (options?: { supports?: Support[]; delaiMs?: number }): Magasin<readonly PlanPersonnel[]> => creerMagasin('plans', serialiserPlans, deserialiserPlans, options);
+export const magasinPlans = (options?: OptionsMagasin): Magasin<readonly PlanPersonnel[]> => creerMagasin('plans', serialiserPlans, deserialiserPlans, options);

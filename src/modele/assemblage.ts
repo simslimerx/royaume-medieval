@@ -248,34 +248,38 @@ export function conclure(
   const revoir = groupees.map((m) => !avant.maisons.some((a) => a.pieces === m.pieces && a.ouvertures === m.ouvertures));
   const types = revoir.some((r, i) => r && groupees[i]!.ouvertures.length) ? typesOuvertures(avant.maisons.filter((m) => !groupees.includes(m))) : new Map<string, TypeMur>();
   const retirees: Ouverture[] = [];
-  const avis = [options.avis];
+  const ouverturesChangees: string[] = [];
   const maisons = groupees.map((m, i) => {
     // Une maison intacte ou seulement déplacée n'a rien à revoir.
     if (!revoir[i]) return m;
     const r = ajusterOuvertures(m, types);
     retirees.push(...r.retirees);
-    avis.push(...r.avis);
+    ouverturesChangees.push(...r.avis);
     return r.maison;
   });
   const etat: EtatJeu = { ...avant, maisons, meubles: rattacherMeubles(avant, brouillon, maisons, poses), compteur: brouillon.n.compteur };
+  // Du plus au moins important pour le joueur : il ne lira que la première phrase.
+  const avis: (string | undefined)[] = [];
   if (retirees.length === 1) avis.push(phrase(retirees[0]!, 'n’avait plus de place, elle est retirée.'));
-  else if (retirees.length) avis.push(`${retirees.length} ouvertures n’avaient plus de place, elles sont retirées.`);
-  if (scissions) avis.push(scissions === 1 && seule && !options.suppression ? SEULE : PLUSIEURS);
+  else if (retirees.length) avis.push(`${retirees.length} portes et fenêtres n’avaient plus de place, elles sont retirées.`);
   // Une fusion : une maison qui existait a rejoint une autre, tout entière.
   const reunies = avant.maisons.filter((m) => brouillon.maisons.some((x) => x.id === m.id) && !maisons.some((x) => x.id === m.id)).length;
   if (reunies) avis.push(reunies === 1 ? 'Les deux maisons n’en font plus qu’une, sous le même toit.' : 'Ces maisons n’en font plus qu’une, sous le même toit.');
+  if (scissions) avis.push(scissions === 1 && seule && !options.suppression ? SEULE : PLUSIEURS);
+  avis.push(options.avis, ...ouverturesChangees);
   const entres = etat.meubles.filter((m) => m.maisonId !== null && avant.meubles.some((x) => x.id === m.id && x.maisonId === null)).length;
   const deplaces = poses.size;
   // Bloqué par un meuble : la phrase le dit déjà.
   if (deplaces && options.avis !== MEUBLE_COINCE) avis.push(deplaces === 1 ? 'Un meuble gênait le mur, il est rangé juste à côté.' : `${deplaces} meubles gênaient le mur, ils sont rangés juste à côté.`);
   if (entres) avis.push(entres === 1 ? 'Un meuble du jardin est maintenant dans la maison.' : `${entres} meubles du jardin sont maintenant dans la maison.`);
-  const texte = [...new Set(avis.filter(Boolean))].join(' ');
+  const [texte, ...autres] = [...new Set(avis.filter((a): a is string => !!a))];
   const cible = options.cible?.((pieceId) => maisons.find((m) => m.pieces.some((p) => p.id === pieceId))?.id ?? '');
   return {
     ok: true,
     etat,
     ...(cible && { cible }),
     ...(texte && { avis: texte }),
+    ...(autres.length && { autresAvis: autres }),
     ...(options.zone && { zone: options.zone }),
     ...(options.bloque && { bloque: true }),
     ...(retirees.length && { ouverturesRetirees: retirees.map((o) => o.id) }),

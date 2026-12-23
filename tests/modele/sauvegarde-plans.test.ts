@@ -130,7 +130,7 @@ describe('stockage', () => {
     await m.effacer();
     expect((await m.charger()).valeur).toBeNull();
   });
-  it('au plus une écriture toutes les 2 s, et toujours la dernière valeur', async () => {
+  it('au plus une écriture toutes les 300 ms, et toujours la dernière valeur', async () => {
     const s = supportMemoire();
     const ecrire = vi.spyOn(s, 'ecrire');
     const m = magasinPartie({ supports: [s] });
@@ -139,7 +139,7 @@ describe('stockage', () => {
       await vi.advanceTimersByTimeAsync(100);
     }
     await vi.advanceTimersByTimeAsync(2000);
-    expect(ecrire.mock.calls.length).toBeLessThanOrEqual(4);
+    expect(ecrire.mock.calls.length).toBeLessThanOrEqual(22);
     expect((await m.charger()).valeur!.horloge.heure).toBeCloseTo(5.9);
     void m.sauver(e);
     await m.finir();

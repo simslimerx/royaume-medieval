@@ -9,8 +9,8 @@ export { versLocal, versMonde } from './geometrie';
 export { LARGEURS } from './assemblage';
 export { ANGLE_MIN, ARETE_MIN, LARGEUR_MIN, SURFACE_MIN } from './regles';
 
-export type { Aimant, OptionsAimant } from './aimants';
-export { PAS_GRILLE, PORTEES, aimanterAngle, aimanterArete, aimanterContours, aimanterDeplacement, aimanterMeuble, aimanterPoint, aimanterSommet } from './aimants';
+export type { Aimant, OptionsAimant, OptionsRotation } from './aimants';
+export { PAS_GRILLE, PAS_ROTATION, PORTEES, aimanterAngle, aimanterArete, aimanterContours, aimanterDeplacement, aimanterExterieur, aimanterMeuble, aimanterPoint, aimanterRotation, aimanterSommet } from './aimants';
 
 export type { OptionsEtirement, OptionsGeste } from './pieces';
 export {
@@ -36,7 +36,7 @@ export { TOLERANCE_MUR_MAX, centreCible, contourCible, contourMaison, memeCible,
 
 export type { Historique } from './historique';
 export { annuler, annulerGeste, creerHistorique, debutGeste, finGeste, peutAnnuler, peutRefaire, pousser, refaire } from './historique';
-export { ALLURES, avancer, reglerHeure, reglerVitesse } from './horloge';
+export { ALLURES, avancer, facteurVitesse, reglerHeure, reglerVitesse } from './horloge';
 
 export type { PlanTout } from '../donnees/plans';
 export { PLANS } from '../donnees/plans';
@@ -46,4 +46,4 @@ export { contoursPlan, deserialiserPlans, enregistrerPlan, planToutFait, poserPl
 export type { Lecture, Migrations } from './sauvegarde';
 export { MIGRATIONS, deserialiser, serialiser } from './sauvegarde';
 export type { Magasin, Support } from './stockage';
-export { creerMagasin, magasinPartie, magasinPlans, supportIndexedDB, supportLocal, supportMemoire, supportsDisponibles } from './stockage';
+export { SECOURS_MAX, creerMagasin, magasinPartie, magasinPlans, supportIndexedDB, supportLocal, supportMemoire, supportsDisponibles } from './stockage';
