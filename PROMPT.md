@@ -191,6 +191,19 @@ Accessoires par pièce :
 - Une pièce n'est pas obligée de contenir toute sa liste. Une chambre peut avoir deux éléments seulement, ou tous : chaque famille choisit, pour que les maisons soient différentes les unes des autres.
 - Chaque meuble existe en 2 ou 3 modèles (par exemple trois paillasses différentes). Les modèles d'un même meuble ont le même prix et le même niveau : la différence est seulement visuelle.
 
+**Meubles des niveaux 5 à 9** (les niveaux 5 et 7 sont choisis par Claude, à la demande du créateur, et peuvent être changés) :
+
+| Famille | 5 Négociant | 6 Bourgeois | 7 Notable | 8 Noble | 9 Royal |
+|---|---|---|---|---|---|
+| Lit | lit à colonnes | lit à rideaux | lit à courtines de velours | baldaquin | baldaquin doré |
+| Rangement | buffet | commode | cabinet à tiroirs | armoire marquetée | armoire à joyaux |
+| Cuisson | fourneau de brique | cuisinière en pierre | cheminée à tournebroche | grande cheminée | cuisine en marbre |
+| Table | table ronde | table sculptée | table marquetée | table en marbre | table de banquet |
+| Siège | chaise à haut dossier | fauteuil | canapé | fauteuil brodé | trône |
+| Bureau | bureau à casiers | secrétaire | table d'écriture marquetée | bureau en marbre | cabinet royal |
+| Bain | cuve doublée de drap | baignoire en cuivre | baignoire d'étain | bain en pierre | bassin en marbre |
+| Lumière | lampe à huile | candélabre | torchère | lustre | lustre à diamants |
+
 **Meubles ajoutés au tableau** (décidés avec le créateur) : tapis (niveau 2), bougie (niveau 1), lanterne (niveau 3), tonneau, banc long, baquet, plante en pot.
 
 **Deux façons de s'enrichir par les meubles** (décidé avec le créateur) :
