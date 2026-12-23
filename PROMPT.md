@@ -185,6 +185,11 @@ Accessoires par pièce :
 - **Bain** : serviettes, savon, brosse, cruche, huiles parfumées, tapis de bain, peignoir, paravent
 - **Décor** : plantes, vases, tableaux, tapisseries, bannières, statues, vitraux, rideaux, peaux, armure, chat, chien
 
+**Variété entre les maisons :**
+
+- Une pièce n'est pas obligée de contenir toute sa liste. Une chambre peut avoir deux éléments seulement, ou tous : chaque famille choisit, pour que les maisons soient différentes les unes des autres.
+- Chaque meuble existe en 2 ou 3 modèles (par exemple trois paillasses différentes). Les modèles d'un même meuble ont le même prix et le même niveau : la différence est seulement visuelle.
+
 Chaque meuble se déplace et tourne librement, avec choix du bois, du tissu, de la couleur et du motif. Finitions royales : or, émeraude, lapis-lazuli, diamant.
 
 ## 7. Extérieur et mobilier urbain

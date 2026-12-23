@@ -1,4 +1,6 @@
-# Description des 4 images de référence
+# Description des images de référence
+
+Les 4 premières sont les références d'origine. Huit images complémentaires, surtout des intérieurs, sont décrites à la fin.
 
 Ces images sont des cartes de jeu de rôle appartenant à leurs auteurs. Elles guident le style. Ne pas les ajouter au dépôt, ne pas copier leurs plans ni leurs dessins.
 
@@ -37,3 +39,72 @@ Ces images sont des cartes de jeu de rôle appartenant à leurs auteurs. Elles g
 - Rempart de pierre claire à tours rondes, rivière extérieure, canal intérieur à quais et ponts.
 - Maisons serrées en rangées ou autour d'une cour, chemins de terre courbes, place en pavés roses.
 - Grands bâtiments à dôme, terrasses, champs et vergers hors des murs, beaucoup de verdure.
+
+## Images complémentaires (intérieurs, nuit, extérieur)
+
+Mêmes règles : elles guident le style, ne pas les ajouter au dépôt, ne rien copier.
+
+### 5. Taverne (carte de fan, style encré proche de Crosshead) : meilleur exemple de meubles
+- Trait à l'encre net, couleurs chaudes en aplats légèrement ombrés, très lisible.
+- Murs fins en pierre claire avec poteaux de bois carrés aux angles et le long des murs.
+- Pièce octogonale avec table dressée, grand plancher doré, escalier tournant dans un angle arrondi.
+- Tapis rouges, verts et bleus à bordure et motif, tables rondes avec tabourets, tonneaux, comptoir, grande cheminée de pierre, four rond en brique dans la cuisine carrelée.
+- Dehors : terrasse en planches grises, jardinières fleuries, auvent rayé, charrette.
+
+### 6 et 7. Maison de l'aventurier (William O'Law, deux cartes)
+- Intérieurs très denses : chaque mur est bordé d'étagères, coffres, plantes et petits objets.
+- Sols différents par pièce : planches brunes, brique rouge en chevrons, grandes dalles claires, pavés gris, mosaïque ronde.
+- Salon : canapés rouges autour d'un tapis ovale. Salle à manger : longue table dressée. Bains turquoise. Cloisons de biais.
+- Extérieur de la première : chemin de terre bordé d'herbe, gros rochers gris, arbres en touffes vert foncé, clôture de piquets, eau turquoise avec écume, plage de sable.
+- Extérieur de la seconde : cour de pavés verts et beiges, potager, tonneaux.
+
+### 8. Boutique d'arcanes (Crosshead Studios, gamme Crossland)
+- Même main que le monastère. Bâtiment à pans coupés, perron de pierre, grande mosaïque ronde au sol.
+- Lueurs colorées de lanternes en plein jour, étals et tables rondes dehors.
+- Chemin de terre brun, bordure d'herbe vive, arbres en masses de feuillage vert foncé cernées d'encre, rochers clairs.
+
+### 9. Quartier de ville la nuit : référence pour l'éclairage nocturne
+- Maisons sans toit sur une rue pavée gris-brun sombre, toits bleus des voisins visibles sur les bords.
+- Chaque source (bougie, âtre, lanterne) fait une tache chaude orange qui éclaire le plancher autour d'elle et s'éteint vite ; le reste de la pièce reste sombre mais lisible.
+- Ombres douces autour des bâtiments. Maisons de biais, pans coupés, abside ronde d'une chapelle.
+
+### 10. Manoir peint (style réaliste, sombre)
+- Rendu plus photo-réaliste que les autres : sert seulement pour la richesse des sols (parquet patiné, carrelage en damier, cour en galets avec médaillon central) et la lumière dorée rasante.
+
+### 11. Maison simple sur deux étages
+- Deux plans rectangulaires « étage 1 » et « étage 2 » côte à côte, escalier au même endroit sur les deux.
+- Plancher uniforme éclairé par des taches de lumière chaude, pièce d'eau en carreaux à motifs, peau de bête, tapis rouge.
+- Utile plus tard pour l'affichage des étages par onglets.
+
+### 12. Même maison de l'aventurier, vue d'ensemble
+- Montre le terrain autour : la maison occupe le centre, la nature l'encadre (arbres, rochers, sentier, rive).
+
+## Gamme Crossland de Crosshead Studios : nuit et saisons
+
+Même auteur que le monastère, donc le style le plus fidèle à suivre. Mêmes règles : ne pas les ajouter au dépôt, ne rien copier.
+
+### 13. Village sur la colline, de nuit : référence principale pour la nuit
+- Tout l'extérieur passe en bleu-violet sombre : pavés bleu lavande, rochers bleu nuit, passerelles de bois brun sombre.
+- Les intérieurs éclairés restent chauds et dorés, presque comme en plein jour. Le contraste entre dedans doré et dehors bleu fait tout le charme.
+- Une lueur claire déborde au sol devant les portes et les fenêtres.
+- Les pièces sans lumière sont sombres et bleutées, mais on y distingue encore les meubles.
+- Arbres d'automne rouge sombre, palissades de rondins, maisons de biais.
+
+### 14. Monastère en hiver
+- Même carte que la référence principale, sous la neige : l'herbe devient blanche, les pavés restent visibles au centre de la place avec de la neige dans les joints et sur les bords.
+- Haies et buissons coiffés de neige, potager en terre nue, arbre bleu inchangé.
+- Ombres portées bleu lavande très nettes sur la neige. Les intérieurs ne changent pas.
+
+### 15. Manoir sur la colline, en automne
+- Rochers gris en grosses masses arrondies, chemin pavé clair, passerelles et escaliers en bois, brume blanche sur les bords.
+- Arbres en boules orange, rouges et jaunes. Vigne ou cultures en rangées sur une terrasse.
+- Petit marché en bas avec auvents rayés.
+
+### 16. Fort, en été
+- Murs de pierre grise épais, tours octogonales, grande cour en terre battue avec traces de roues.
+- Rivière turquoise à écume blanche qui entoure le fort, berges rocheuses, herbe vert vif, arbres en boules vert foncé et vert clair.
+- La gamme existe en été, automne et hiver, sur trois étages, avec une version « toits ».
+
+### 17. Fort, en automne
+- Même carte : l'herbe devient ocre, les arbres orange et rouges, l'eau reste turquoise.
+- Montre comment une saison change seulement le sol et la végétation, pas les bâtiments.
