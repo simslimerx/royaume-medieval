@@ -217,7 +217,7 @@ Tout se pose librement, avec rotation, comme les meubles. La liste détaillée e
 
 Clôtures, haies et routes se tracent d'un geste du doigt. Les plantes poussent et changent avec les saisons. Chaque lumière éclaire réellement la nuit. Les beaux aménagements augmentent le bonheur et la valeur des parcelles voisines.
 
-## 8. Les 46 ressources
+## 8. Les ressources (46, plus 3 ajoutées)
 
 - **Primaires (21)** : bois, pierre, argile, sable, charbon, fer, cuivre, or, marbre, lapis-lazuli, émeraude, diamant, blé, riz, légumes, légumes de serre, fruits, laine, lait, poisson, peaux
 - **Construction (8)** : planches, briques, tuiles, verre, pierre taillée, marbre poli, clous, chaux
@@ -227,6 +227,14 @@ Clôtures, haies et routes se tracent d'un geste du doigt. Les plantes poussent 
 Exemples de chaînes **(proposition)** : blé → farine → pain ; fruits → vin ; bois → planches → meubles ; fer + charbon → clous et outils ; sable + charbon → verre → serre → légumes de serre ; laine → tissu → vêtements et tapis ; peaux → cuir → livres ; or + pierres précieuses → bijoux.
 
 Les ressources se débloquent progressivement. Au départ : bois, pierre, blé, légumes.
+
+**Décisions du créateur sur les recettes :**
+
+- Trois ressources s'ajoutent aux 46, pour des chaînes plus réalistes : fourrage (nourrit les bêtes), suif (graisse, pour les bougies) et graines et plants (pour le jardin). Total : 49.
+- Les bijoux existent en trois sortes : au lapis-lazuli (les moins chers), à l'émeraude, au diamant (les plus chers).
+- La serre est un vrai bâtiment en verre, à construire. Elle produit des légumes toute l'année.
+- Au niveau 1, la « bougie » est une mèche de fortune (paille et bois résineux) que le paysan fabrique lui-même. Les vraies bougies de suif arrivent au niveau 2.
+- Les maisons pauvres ont des fenêtres sans verre : volet de bois, puis toile cirée. Le verre vient avec la richesse.
 
 ### Outils
 
@@ -244,6 +252,8 @@ Boucle : récolter → engager → produire → vendre → s'agrandir → vendre
 Sources de revenus : ventes, magasins, loyers, exportation, impôts.
 
 **Calcul des coûts** (décidé avec le créateur) : aucun prix n'est écrit à la main. Chaque chose a une recette, et son coût vaut les matériaux utilisés plus les jours de travail multipliés par le salaire de l'artisan. Un meuble a sa recette dans le catalogue. Une maison se chiffre sur son plan : murs au mètre, sols et toit au mètre carré, portes et fenêtres à la pièce, durée selon la surface et le nombre d'ouvriers. Les modèles d'un même meuble ont le même coût.
+
+**Échelle validée par le créateur :** un jour de paysan vaut 10 pièces ; une paillasse coûte environ 3 jours, un lit en bois 3 semaines, une chaumière vide 2 mois. Démolir rend la moitié des matériaux, jamais le travail. Un tapis se paie au mètre carré. Une porte ou une fenêtre a un prix fixe selon son modèle, quelle que soit sa largeur, et le mur derrière est compté plein.
 
 - **Sur ses propriétés**, le joueur est employeur : il fixe prix, loyers et salaires.
 - **Sur les propriétés des autres**, il ne fixe que l'impôt. Les familles décident de leurs bâtiments, de leur métier et de leurs prix.
