@@ -246,7 +246,7 @@ En pièces par jour.
 | Orfèvre | 40 |
 
 ## Meubles par famille, du paysan au roi
-Chaque famille de meubles monte du niveau 1 au niveau 9, et le prix monte à chaque niveau. La dernière colonne dit combien de temps un paysan devrait travailler, sans rien dépenser d’autre.
+Chaque famille de meubles monte du niveau 1 au niveau 9, et le prix monte à chaque niveau. Le trésor et les réserves ont leurs propres tableaux, plus bas. La dernière colonne dit combien de temps un paysan devrait travailler, sans rien dépenser d’autre.
 
 ### Lits, du niveau 1 au niveau 9
 
@@ -290,6 +290,20 @@ Chaque famille de meubles monte du niveau 1 au niveau 9, et le prix monte à cha
 | Cheminée à tournebroche | 7 | 1 403 | environ 5 mois |
 | Grande cheminée | 8 | 2 895 | environ 10 mois |
 | Cuisine en marbre | 9 | 6 517 | environ 1,8 an |
+
+### Plans de travail de cuisine, du niveau 1 au niveau 9
+
+| Meuble | Niv. | Coût | Travail d’un paysan |
+|---|---:|---:|---:|
+| Billot de cuisine | 1 | 8,2 | moins d’un jour |
+| Table de cuisine | 2 | 34 | 3 jours |
+| Plan de travail à étagère | 3 | 86 | 9 jours |
+| Comptoir à tiroirs | 4 | 159 | 16 jours |
+| Plan de travail carrelé | 5 | 280 | 28 jours |
+| Comptoir de pierre à évier | 6 | 521 | 52 jours |
+| Comptoir de pâtissier | 7 | 1 064 | environ 4 mois |
+| Comptoir de marbre | 8 | 2 204 | environ 7 mois |
+| Office royal | 9 | 5 003 | environ 17 mois |
 
 ### Tables, du niveau 1 au niveau 9
 
@@ -393,6 +407,129 @@ Voici le prix pour un coffre. Un meuble plus grand en demande plus : un lit à c
 - Un meuble d’occasion se revend **50 %** de son prix.
 - Les améliorations commencent au niveau 2. Ensuite, chaque niveau apporte une finition nouvelle, jusqu’au niveau 9.
 - Les objets du niveau 1, les tapis et les plantes ne s’améliorent pas. Les meubles du niveau 9 ont déjà la plus belle finition.
+- Les meubles de pierre et de métal reçoivent des accessoires à la place : voir « Garnitures ».
+
+## Garnitures
+On ne cire pas une cheminée et on ne sculpte pas une baignoire de cuivre. Les meubles de pierre et de métal s’améliorent en recevant des **accessoires**, de plus en plus riches. La règle reste la même : moins cher qu’un meuble neuf.
+
+| Meuble gardé | Garniture | L’améliorer | Acheter neuf |
+|---|---|---:|---:|
+| Fourneau de brique | Ustensiles de fer et de cuivre, torchons, panier à bûches | 392 (49 %) | 801 (cuisinière en pierre) |
+| Baignoire en cuivre | Voile brodé, bougies et bouquets | 492 (41 %) | 1 214 (baignoire d’étain) |
+| Coffre-fort | Baguettes de laiton, doublure d’étoffe | 456 (37 %) | 1 241 (coffre-fort scellé) |
+| Torchère | Feuilles et pendeloques d’or | 440 (44 %) | 1 008 (lustre) |
+| Grande cheminée | Cadre d’or serti de pierres | 3 051 (47 %) | 6 517 (cuisine en marbre) |
+
+### Garnitures : cuisson
+Prix à multiplier par la taille du meuble : fourneau de brique 3,5, cuisinière en pierre 3,2, cheminée à tournebroche 3,5, grande cheminée 3,6.
+
+| Garniture | Niv. | Recette | Coût |
+|---|---:|---|---:|
+| Ustensiles de fer et de cuivre, torchons, panier à bûches | 6 | 2 barres de fer, 3 barres de cuivre, 1 coupon de tissu, 1 fagot d’osier, 2,5 jours de forgeron | 112 |
+| Batterie de laiton, pots d’épices | 7 | 5 barres de cuivre, 2 barres de fer, 2 paniers de charbon, 4 pots en terre cuite, 5,5 jours de forgeron | 206 |
+| Écu, flambeaux et garde-feu dorés | 8 | 2 pépites d’or, 3 barres de fer, 2 pains de cire, 6,5 jours de forgeron | 404 |
+| Cadre d’or serti de pierres | 9 | 3 pépites d’or, 1 pierre de lapis-lazuli, 0,5 émeraude, 0,25 diamant, 5,5 jours d’orfèvre | 848 |
+
+### Garnitures : bain
+Prix à multiplier par la taille du meuble : baignoire en cuivre 2,4, baignoire d’étain 2,6, bain en pierre 3.
+
+| Garniture | Niv. | Recette | Coût |
+|---|---:|---|---:|
+| Linge de bain et flacons | 6 | 4 coupons de tissu, 2 pots de teinture, 2 plaques de verre, 2 jours de tailleur | 104 |
+| Voile brodé, bougies et bouquets | 7 | 4 coupons de tissu, 2 pots de teinture, 3 pains de cire, 1 lot de graines et plants, 5 jours de brodeur | 205 |
+| Plateau à parfums, broderies d’or | 8 | 2 pépites d’or, 2 barres d’étain, 3 plaques de verre, 3 coupons de tissu, 3 jours de brodeur | 409 |
+| Bord d’or serti de lapis et d’émeraudes | 9 | 3 pépites d’or, 1 pierre de lapis-lazuli, 1 émeraude, 5,5 jours d’orfèvre | 850 |
+
+### Garnitures : lumières
+Prix à multiplier par la taille du meuble : lampe à huile 0,6, candélabre 0,9, torchère 1,1.
+
+| Garniture | Niv. | Recette | Coût |
+|---|---:|---|---:|
+| Napperon, verres de couleur | 6 | 4 plaques de verre, 1 pot de teinture, 1 barre de cuivre, 2,25 jours de verrier | 108 |
+| Filets de laiton, guirlandes de perles de verre | 7 | 6 plaques de verre, 4 barres de cuivre, 4 jours de fondeur | 204 |
+| Feuilles et pendeloques d’or | 8 | 2 pépites d’or, 3 plaques de verre, 2 pains de cire, 3 jours d’orfèvre | 400 |
+| Pendeloques d’or et de diamant | 9 | 3 pépites d’or, 0,75 diamant, 5,5 jours d’orfèvre | 843 |
+
+### Garnitures : trésor
+Prix à multiplier par la taille du meuble : coffre-fort 2,4, coffre-fort scellé 2,6, armoire forte 3,2.
+
+| Garniture | Niv. | Recette | Coût |
+|---|---:|---|---:|
+| Appliques de laiton aux coins | 6 | 2 barres de fer, 3 barres de cuivre, 1 panier de charbon, 2,5 jours de forgeron | 105 |
+| Baguettes de laiton, doublure d’étoffe | 7 | 5 barres de fer, 5 barres de cuivre, 2 paniers de charbon, 2 coupons de tissu, 1 pot de teinture, 3 jours de forgeron | 190 |
+| Fleurons et appliques d’or | 8 | 2 pépites d’or, 5 barres de fer, 6 jours de forgeron | 400 |
+| Pierres serties sur les ferrures | 9 | 3 pépites d’or, 1 pierre de lapis-lazuli, 0,5 émeraude, 0,25 diamant, 5,5 jours d’orfèvre | 848 |
+
+### Garnitures royales
+Quatre meubles du roi peuvent encore s’embellir, en quatre fois. C’est un luxe de fin de partie : le meuble reste de niveau 9 et la maison ne monte pas plus haut. Prix pour le meuble entier.
+
+**Cuisine en marbre** (6 517 pièces) : tout ajouter coûte 9 788 pièces de plus.
+
+| Embellissement | Recette | Coût |
+|---|---|---:|
+| Grande batterie de cuivre | 40 barres de cuivre, 10 barres de fer, 4 coupons de tissu, 20 jours de forgeron | 996 |
+| Vaisselle de laiton et d’étain, pots d’épices | 40 barres de cuivre, 20 barres d’étain, 12 pots en terre cuite, 35 jours de fondeur | 1 642 |
+| Écu et flambeaux d’or | 14 pépites d’or, 10 barres de fer, 6 pains de cire, 20 jours d’orfèvre | 2 590 |
+| Frise de pierres précieuses | 18 pépites d’or, 4 pierres de lapis-lazuli, 3 émeraudes, 2 diamants, 20 jours d’orfèvre | 4 560 |
+
+**Bassin en marbre** (6 045 pièces) : tout ajouter coûte 9 088 pièces de plus.
+
+| Embellissement | Recette | Coût |
+|---|---|---:|
+| Linge brodé, potiches et nénuphars | 30 coupons de tissu, 10 pots de teinture, 10 plaques de verre, 8 pots en terre cuite, 17 jours de brodeur | 934 |
+| Voiles, bouquets et bougies | 24 coupons de tissu, 10 pots de teinture, 10 pains de cire, 10 lots de graines et plants, 42 jours de brodeur | 1 522 |
+| Tapis brodé d’or et parfums | 20 coupons de tissu, 8 pots de teinture, 8 plaques de verre, 12 pépites d’or, 23 jours de brodeur | 2 392 |
+| Bord d’or serti, au ras de l’eau | 16 pépites d’or, 8 pierres de lapis-lazuli, 4 émeraudes, 22 jours d’orfèvre | 4 240 |
+
+**Lustre à diamants** (3 508 pièces) : tout ajouter coûte 5 238 pièces de plus.
+
+| Embellissement | Recette | Coût |
+|---|---|---:|
+| Guirlande de feuillage et de roses | 10 coupons de tissu, 8 pots de teinture, 8 barres de cuivre, 12 jours de tapissier | 498 |
+| Guirlandes de perles de verre | 25 plaques de verre, 4 barres de cuivre, 26 jours de verrier | 870 |
+| Pendeloques d’or et de cristal | 6 pépites d’or, 10 plaques de verre, 8 pains de cire, 14 jours d’orfèvre | 1 420 |
+| Cascade de diamants | 7 pépites d’or, 3 diamants, 14 jours d’orfèvre | 2 450 |
+
+**Trône** (4 016 pièces) : tout ajouter coûte 6 094 pièces de plus.
+
+| Embellissement | Recette | Coût |
+|---|---|---:|
+| Coussin de pied à glands d’or | 8 coupons de tissu, 4 pots de teinture, 8 sacs de plumes, 1 pépite d’or, 12 jours de brodeur | 598 |
+| Deux grands candélabres | 30 barres de cuivre, 8 pains de cire, 25 jours de fondeur | 1 000 |
+| Dais aux courtines brodées | 40 coupons de tissu, 16 pots de teinture, 5 pépites d’or, 20 jours de brodeur | 1 616 |
+| Orbe et sceptre | 9 pépites d’or, 2 pierres de lapis-lazuli, 2 émeraudes, 2 diamants, 14 jours d’orfèvre | 2 880 |
+
+## Trésor
+Pour garder l’or de la famille. Le prix est celui du **meuble vide**. Les capacités sont des propositions : le jeu ne s’en sert pas encore.
+
+| Meuble | Niv. | Coût | Or gardé |
+|---|---:|---:|---:|
+| Pot de terre caché | 1 | 8 | 50 pièces |
+| Bourse et coffret | 2 | 26 | 150 pièces |
+| Cassette ferrée | 3 | 60 | 500 pièces |
+| Coffre à serrure | 4 | 144 | 1 500 pièces |
+| Coffre clouté | 5 | 302 | 4 000 pièces |
+| Coffre-fort | 6 | 619 | 10 000 pièces |
+| Coffre-fort scellé | 7 | 1 241 | 25 000 pièces |
+| Armoire forte | 8 | 2 494 | 50 000 pièces |
+| Trésor royal | 9 | 6 013 | 100 000 pièces |
+
+## Réserves
+Pour garder les ressources. Là aussi, le prix est celui du **meuble vide**, et les capacités sont des propositions.
+
+| Meuble | Coût | Capacité | On y range |
+|---|---:|---:|---|
+| Sacs de grain (niv. 1) | 10 | 12 unités | blé, riz, farine, graines et plants |
+| Jarre de terre (niv. 1) | 16 | 6 unités | lait, miel, fruits, légumes, suif |
+| Caisse de bois (niv. 2) | 26 | 20 unités | légumes, légumes de serre, fruits, paille, poterie, clous, charbon |
+| Huche à pain (niv. 2) | 34 | 16 unités | pain, farine |
+| Saloir (niv. 3) | 62 | 18 unités | viande, poisson, poisson fumé, sel |
+| Râtelier à outils (niv. 3) | 67 | 12 unités | outils |
+| Casier à vin (niv. 4) | 129 | 24 unités | vin, bière |
+| Garde-manger (niv. 4) | 154 | 40 unités | tout le groupe « Nourriture et boissons » |
+| Maie à grain (niv. 5) | 269 | 80 unités | blé, riz, farine, graines et plants |
+| Rayonnage de cellier (niv. 6) | 511 | 120 unités | tout le groupe « Nourriture et boissons », blé, riz, légumes, fruits, lait, sel, poterie, bougies, suif, cire |
+| Armoire à étoffes (niv. 7) | 1 024 | 100 unités | tissu, laine, vêtements, cuir, peaux, tapis, plumes, teinture |
 
 ## La recette de chaque meuble
 Le travail est compté au nom de l’artisan qui en fait la plus grande part. Tous les modèles d’un même meuble ont le même coût. Un tapis se paie au mètre carré.
@@ -439,6 +576,20 @@ Le travail est compté au nom de l’artisan qui en fait la plus grande part. To
 | Cheminée à tournebroche | 7 | 60 blocs de pierre taillée, 16 piles de briques, 14 sacs de chaux, 16 barres de fer, 6 paniers de charbon, 8 barres de cuivre, 34 jours de tailleur de pierre | 1 403 |
 | Grande cheminée | 8 | 36 dalles de marbre poli, 30 blocs de pierre taillée, 14 sacs de chaux, 8 barres de fer, 4 pépites d’or, 50 jours de marbrier | 2 895 |
 | Cuisine en marbre | 9 | 60 dalles de marbre poli, 20 blocs de pierre taillée, 16 sacs de chaux, 8 barres de fer, 10 barres de cuivre, 12 pépites d’or, 4 pierres de lapis-lazuli, 3 émeraudes, 94 jours de marbrier | 6 517 |
+
+### Plans de travail de cuisine
+
+| Objet | Niv. | Recette | Coût |
+|---|---:|---|---:|
+| Billot de cuisine | 1 | 2 bûches, 0,35 jour de bûcheron | 8,2 |
+| Table de cuisine | 2 | 6 planches, 1 poignée de clous, 1 jour de menuisier | 34 |
+| Plan de travail à étagère | 3 | 10 planches, 2 poignées de clous, 1 barre de fer, 2,75 jours de menuisier | 86 |
+| Comptoir à tiroirs | 4 | 18 planches, 4 poignées de clous, 1 barre de fer, 5,5 jours de menuisier | 159 |
+| Plan de travail carrelé | 5 | 20 planches, 4 poignées de clous, 10 piles de briques, 3 sacs de chaux, 1 barre de cuivre, 8 jours de menuisier | 280 |
+| Comptoir de pierre à évier | 6 | 34 blocs de pierre taillée, 10 planches, 6 sacs de chaux, 2 barres de plomb, 2 barres de cuivre, 12 jours de tailleur de pierre | 521 |
+| Comptoir de pâtissier | 7 | 10 dalles de marbre poli, 26 planches, 5 planches de bois précieux, 5 poignées de clous, 8 barres de cuivre, 20 jours d’ébéniste | 1 064 |
+| Comptoir de marbre | 8 | 28 dalles de marbre poli, 12 planches, 5 sacs de chaux, 4 pépites d’or, 40 jours de marbrier | 2 204 |
+| Office royal | 9 | 36 dalles de marbre poli, 20 planches, 4 planches de bois précieux, 6 sacs de chaux, 8 barres de cuivre, 12 pépites d’or, 4 pierres de lapis-lazuli, 3 émeraudes, 60 jours de marbrier | 5 003 |
 
 ### Tables
 
@@ -517,6 +668,36 @@ Le travail est compté au nom de l’artisan qui en fait la plus grande part. To
 |---|---:|---|---:|
 | Plante en pot | 2 | 2 pots en terre cuite, 1 lot de graines et plants, ½ jour de jardinier | 15 |
 | Tapis (le m²) | 2 | 1 m² de tapis, 0,1 jour de tisserand | 28 |
+
+### Trésor
+
+| Objet | Niv. | Recette | Coût |
+|---|---:|---|---:|
+| Pot de terre caché | 1 | 1 panier d’argile, 1 bûche, 0,4 jour de paysan | 8 |
+| Bourse et coffret | 2 | 3 planches, 0,5 poignée de clous, 0,5 peau, ¾ de jour de menuisier | 26 |
+| Cassette ferrée | 3 | 4 planches, 1 poignée de clous, 2 barres de fer, 1,75 jour de menuisier | 60 |
+| Coffre à serrure | 4 | 12 planches, 4 poignées de clous, 4 barres de fer, 4 jours de menuisier | 144 |
+| Coffre clouté | 5 | 18 planches, 10 poignées de clous, 6 barres de fer, 3 barres de cuivre, 2 pains de cire, 7,5 jours de menuisier | 302 |
+| Coffre-fort | 6 | 26 barres de fer, 10 paniers de charbon, 8 poignées de clous, 3 barres de cuivre, 8 planches, 15 jours de forgeron | 619 |
+| Coffre-fort scellé | 7 | 44 barres de fer, 18 paniers de charbon, 10 poignées de clous, 10 barres de cuivre, 34 jours de forgeron | 1 241 |
+| Armoire forte | 8 | 70 barres de fer, 28 paniers de charbon, 12 poignées de clous, 4 coupons de tissu, 2 pots de teinture, 4 pépites d’or, 64 jours de forgeron | 2 494 |
+| Trésor royal | 9 | 40 planches, 6 planches de bois précieux, 8 poignées de clous, 12 barres de fer, 14 coupons de tissu, 8 pots de teinture, 16 pépites d’or, 4 pierres de lapis-lazuli, 4 émeraudes, 3 diamants, 35 jours d’orfèvre | 6 013 |
+
+### Réserves
+
+| Objet | Niv. | Recette | Coût |
+|---|---:|---|---:|
+| Sacs de grain | 1 | 4 bottes de paille, 1 fagot d’osier, 0,7 jour de paysan | 10 |
+| Jarre de terre | 1 | 3 paniers d’argile, 2 bûches, 0,35 jour de potier | 16 |
+| Caisse de bois | 2 | 4 planches, 1 poignée de clous, ¾ de jour de menuisier | 26 |
+| Huche à pain | 2 | 6 planches, 1 poignée de clous, 1 jour de menuisier | 34 |
+| Saloir | 3 | 8 planches, 2 barres de fer, 1,6 jour de menuisier | 62 |
+| Râtelier à outils | 3 | 6 planches, 2 poignées de clous, 2 barres de fer, 1,75 jour de menuisier | 67 |
+| Casier à vin | 4 | 18 planches, 4 poignées de clous, 4,25 jours de menuisier | 129 |
+| Garde-manger | 4 | 22 planches, 4 poignées de clous, 1 barre de fer, 1 coupon de tissu, 4,25 jours de menuisier | 154 |
+| Maie à grain | 5 | 26 planches, 4 poignées de clous, 2 barres de fer, 1 barre de cuivre, 2 pains de cire, 9 jours de menuisier | 269 |
+| Rayonnage de cellier | 6 | 40 planches, 7 poignées de clous, 2 barres de cuivre, 3 pains de cire, 3 fagots d’osier, 6 pots en terre cuite, 13 jours d’ébéniste | 511 |
+| Armoire à étoffes | 7 | 40 planches, 7 planches de bois précieux, 7 poignées de clous, 5 barres de cuivre, 4 pains de cire, 24 jours d’ébéniste | 1 024 |
 
 ## La végétation
 Chaque plante posée consomme des graines ou des plants. Les objets marqués « le mètre » se tracent au doigt : leur coût est celui d’un mètre.
@@ -781,4 +962,5 @@ Niveau 5, 19 m², chantier de 14 jours.
 **Pas de vitres chez les plus pauvres** : la première chaumière a des volets de bois, la seconde des fenêtres de toile cirée. Le verre arrive avec la maison d’artisan.
 
 ## Ce qui reste à décider
-Rien pour le moment : toutes les questions posées ont reçu une réponse. Les nombres s’ajusteront en jouant.
+
+**L’argent (le métal).** Il apparaît sur quelques dessins, comme la vasque de la torchère et les plateaux de bain, mais il n’est pas dans les 60 ressources. Je le compte pour l’instant en étain poli ou en cuivre. Veux-tu l’ajouter, entre le cuivre et l’or, ou rester ainsi ?

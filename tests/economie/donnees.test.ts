@@ -5,7 +5,7 @@ import { MEUBLES } from '../../src/donnees/meubles';
 import { OUVERTURES } from '../../src/donnees/ouvertures';
 import { METIERS } from '../../src/donnees/metiers';
 import {
-  BATIMENTS, COPRODUCTIONS, EN_ATTENTE, OUVERTURES_PAR_DEFAUT, OUVRIERS_HABITUELS, RECETTES_EXTERIEUR, RECETTES_FINITIONS, RECETTES_MEUBLES, RECETTES_MURS, RECETTES_OUVERTURES,
+  BATIMENTS, COPRODUCTIONS, EN_ATTENTE, OUVERTURES_PAR_DEFAUT, OUVRIERS_HABITUELS, RECETTES_EXTERIEUR, RECETTES_FINITIONS, RECETTES_GARNITURES, RECETTES_GARNITURES_ROYALES, RECETTES_MEUBLES, RECETTES_MURS, RECETTES_OUVERTURES,
   RECETTES_SOLS, RECETTES_TOITS, SORTES_BIJOUX, TAUX_DEMOLITION, TRANSFORMATIONS, type Recette,
 } from '../../src/donnees/recettes';
 import { RESSOURCES, type FicheRessource } from '../../src/donnees/ressources';
@@ -26,6 +26,7 @@ const recettes: [string, Recette][] = [
   ...Object.entries(RECETTES_MEUBLES),
   ...Object.entries(EN_ATTENTE.meubles),
   ...Object.entries(RECETTES_FINITIONS),
+  ...[...Object.values(RECETTES_GARNITURES).flatMap((g) => Object.values(g)), ...Object.values(RECETTES_GARNITURES_ROYALES).flat()].map((g): [string, Recette] => [g.nom, g]),
   ...Object.entries(RECETTES_EXTERIEUR),
   ...Object.entries(EN_ATTENTE.exterieur),
   ...Object.entries(RECETTES_MURS).flatMap(([id, r]): [string, Recette][] => [[`mur ${id}`, r.exterieur], [`cloison ${id}`, r.cloison]]),

@@ -3,7 +3,7 @@ import { METIERS, type IdMetier } from '../donnees/metiers';
 import { MEUBLES } from '../donnees/meubles';
 import { OUVERTURES } from '../donnees/ouvertures';
 import {
-  BATIMENTS, COPRODUCTIONS, CULTURE_SERRE, EN_ATTENTE, OUVERTURES_PAR_DEFAUT, OUVRIERS_HABITUELS, RECETTES_EXTERIEUR, RECETTES_FINITIONS, RECETTES_MEUBLES, RECETTES_MURS,
+  BATIMENTS, COPRODUCTIONS, CULTURE_SERRE, EN_ATTENTE, OUVERTURES_PAR_DEFAUT, OUVRIERS_HABITUELS, RECETTES_EXTERIEUR, RECETTES_FINITIONS, RECETTES_GARNITURES, RECETTES_GARNITURES_ROYALES, RECETTES_MEUBLES, RECETTES_MURS,
   RECETTES_OUVERTURES, RECETTES_SOLS, RECETTES_TOITS, SORTES_BIJOUX, TAUX_DEMOLITION, TRANSFORMATIONS, type Coproduction, type Quantites,
   type Recette, type RecetteExterieur, type RecetteMeuble, type Transformation,
 } from '../donnees/recettes';
@@ -145,6 +145,13 @@ const ordreFinitions = (Object.keys(FINITIONS) as IdFinition[]).sort((a, b) => F
 /** Finition que porte un meuble à l'achat : celle de sa fiche, le bois brut sinon. */
 export const finitionNeuve = (id: string): IdFinition => (Object.hasOwn(MEUBLES, id) ? MEUBLES[id]!.finition : undefined) ?? 'brut';
 
+/** Une étape d'amélioration, pour une part d'ouvrage : une finition du bâti, ou une garniture de sa famille pour la pierre et le métal. */
+export function recetteEtape(idMeuble: string, vers: IdFinition): Recette {
+  const fiche = Object.hasOwn(MEUBLES, idMeuble) ? MEUBLES[idMeuble] : undefined;
+  if (fiche?.amelioration !== 'garniture') return chercher<Recette>(vers, 'finition', RECETTES_FINITIONS);
+  return chercher<Recette>(vers, `garniture (${idMeuble})`, chercher<Readonly<Record<string, Recette>>>(fiche.categorie, 'garniture', RECETTES_GARNITURES));
+}
+
 /**
  * Coût pour amener un meuble d'une finition à une autre, plus riche : la somme des étapes, chacune multipliée par la part d'ouvrage
  * du meuble. Refuse de descendre, ou de partir d'une finition plus simple que celle du meuble neuf.
@@ -160,7 +167,15 @@ export function coutAmelioration(idMeuble: string, finitionDe: IdFinition, finit
   if (ouvrage === undefined) throw new Error(`« ${idMeuble} » ne s’améliore pas`);
   if (de < rang(finitionNeuve(idMeuble))) throw new Error(`« ${idMeuble} » a déjà mieux que la finition « ${finitionDe} »`);
   if (vers <= de) throw new Error(`Passer de « ${finitionDe} » à « ${finitionVers} » n’améliore rien`);
-  return additionner(ordreFinitions.slice(de + 1, vers + 1).map((f) => coutRecette(chercher<Recette>(f, 'finition', RECETTES_FINITIONS), ouvrage, prix)));
+  return additionner(ordreFinitions.slice(de + 1, vers + 1).map((f) => coutRecette(recetteEtape(idMeuble, f), ouvrage, prix)));
+}
+
+/** Coût des embellissements d'un meuble royal, du cran qu'il a déjà (0 : aucun) au cran voulu (1 à 4). Le niveau du meuble ne change pas. */
+export function coutGarnitureRoyale(idMeuble: string, cran: number, depuis = 0, prix?: PrixPrimaires): Cout {
+  const crans = chercher(idMeuble, 'garniture royale', RECETTES_GARNITURES_ROYALES);
+  const entier = (n: number): boolean => Number.isInteger(n) && n >= 0 && n <= crans.length;
+  if (!entier(cran) || !entier(depuis) || cran <= depuis) throw new Error(`Crans de garniture illisibles : de ${depuis} à ${cran}`);
+  return additionner(crans.slice(depuis, cran).map((r) => coutRecette(r, 1, prix)));
 }
 
 /** Coût d'un bâtiment de production, comme la serre. */

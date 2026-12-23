@@ -99,7 +99,7 @@ try {
 
   // ------------------------------------------------------------ Meubles et extérieur
   const FAMILLES = {
-    lit: 'Lits', rangement: 'Rangements', cuisson: 'Cuisson', table: 'Tables', siege: 'Sièges', bureau: 'Bureaux', bain: 'Bain', lumiere: 'Lumières', decor: 'Décor',
+    lit: 'Lits', rangement: 'Rangements', cuisson: 'Cuisson', preparation: 'Plans de travail de cuisine', table: 'Tables', siege: 'Sièges', bureau: 'Bureaux', bain: 'Bain', lumiere: 'Lumières', decor: 'Décor', tresor: 'Trésor', reserve: 'Réserves',
     arbre: 'Arbres', vegetation: 'Végétation', fleurs: 'Fleurs', cloture: 'Clôtures', mobilier: 'Mobilier de rue et de jardin',
   };
   const familles = (fiches, chiffrer) => {
@@ -110,8 +110,8 @@ try {
       tableau(['Objet', 'Niv.:', 'Recette', 'Coût:'], rangs.map((f) => [f.nom, f.niveau, f.texte, pieces(f.cout)]));
     }
   };
-  const montee = Object.keys(FAMILLES).filter((c) => c !== 'decor' && Object.values(MEUBLES).some((f) => f.categorie === c));
-  ecrire('## Meubles par famille, du paysan au roi', 'Chaque famille de meubles monte du niveau 1 au niveau 9, et le prix monte à chaque niveau. La dernière colonne dit combien de temps un paysan devrait travailler, sans rien dépenser d’autre.');
+  const montee = Object.keys(FAMILLES).filter((c) => !['decor', 'tresor', 'reserve'].includes(c) && Object.values(MEUBLES).some((f) => f.categorie === c));
+  ecrire('## Meubles par famille, du paysan au roi', 'Chaque famille de meubles monte du niveau 1 au niveau 9, et le prix monte à chaque niveau. Le trésor et les réserves ont leurs propres tableaux, plus bas. La dernière colonne dit combien de temps un paysan devrait travailler, sans rien dépenser d’autre.');
   for (const c of montee) {
     ecrire(`### ${FAMILLES[c]}, du niveau 1 au niveau 9`);
     tableau(['Meuble', 'Niv.:', 'Coût:', 'Travail d’un paysan:'], Object.values(MEUBLES).filter((f) => f.categorie === c).map((f) => ({ ...f, cout: coutMeuble(f.id).total })).sort(parNiveau).map((f) => [f.nom, f.niveau, pieces(f.cout), duree(f.cout)]));
@@ -130,7 +130,35 @@ try {
     `- Un meuble d’occasion se revend **${nombre(R.TAUX_REVENTE * 100)} %** de son prix.`,
     '- Les améliorations commencent au niveau 2. Ensuite, chaque niveau apporte une finition nouvelle, jusqu’au niveau 9.',
     '- Les objets du niveau 1, les tapis et les plantes ne s’améliorent pas. Les meubles du niveau 9 ont déjà la plus belle finition.',
+    '- Les meubles de pierre et de métal reçoivent des accessoires à la place : voir « Garnitures ».',
   );
+
+  // ------------------------------------------------------------ Garnitures
+  ecrire('## Garnitures', 'On ne cire pas une cheminée et on ne sculpte pas une baignoire de cuivre. Les meubles de pierre et de métal s’améliorent en recevant des **accessoires**, de plus en plus riches. La règle reste la même : moins cher qu’un meuble neuf.');
+  const garnis = Object.values(MEUBLES).filter((f) => f.amelioration === 'garniture');
+  tableau(['Meuble gardé', 'Garniture', 'L’améliorer:', 'Acheter neuf:'], [['fourneau_brique', 'cuisiniere_pierre'], ['baignoire_cuivre', 'baignoire_etain'], ['coffre_fort', 'coffre_fort_scelle'], ['torchere', 'lustre'], ['grande_cheminee', 'cuisine_marbre']].map(([id, neuf]) => {
+    const vers = MEUBLES[neuf].finition;
+    const [a, n] = [coutAmelioration(id, eco.finitionNeuve(id), vers).total, coutMeuble(neuf).total];
+    return [MEUBLES[id].nom, R.RECETTES_GARNITURES[MEUBLES[id].categorie][vers].nom, `${pieces(a)} (${nombre((a / n) * 100, 0)} %)`, `${pieces(n)} (${MEUBLES[neuf].nom.toLowerCase()})`];
+  }));
+  for (const [famille, crans] of Object.entries(R.RECETTES_GARNITURES)) {
+    const tailles = garnis.filter((f) => f.categorie === famille && f.niveau < 9).map((f) => `${f.nom.toLowerCase()} ${nombre(eco.recetteMeuble(f.id).ouvrage)}`);
+    ecrire(`### Garnitures : ${FAMILLES[famille].toLowerCase()}`, `Prix à multiplier par la taille du meuble : ${tailles.join(', ')}.`);
+    tableau(['Garniture', 'Niv.:', 'Recette', 'Coût:'], Object.entries(crans).map(([id, r]) => [r.nom, FINITIONS[id].niveau, recetteEnClair(r), pieces(coutRecette(r).total)]));
+  }
+  ecrire('### Garnitures royales', 'Quatre meubles du roi peuvent encore s’embellir, en quatre fois. C’est un luxe de fin de partie : le meuble reste de niveau 9 et la maison ne monte pas plus haut. Prix pour le meuble entier.');
+  for (const [id, crans] of Object.entries(R.RECETTES_GARNITURES_ROYALES)) {
+    ecrire(`**${MEUBLES[id].nom}** (${pieces(coutMeuble(id).total)} pièces) : tout ajouter coûte ${pieces(eco.coutGarnitureRoyale(id, crans.length).total)} pièces de plus.`);
+    tableau(['Embellissement', 'Recette', 'Coût:'], crans.map((r) => [r.nom, recetteEnClair(r), pieces(coutRecette(r).total)]));
+  }
+
+  // ------------------------------------------------------------ Trésor et réserves
+  const deLaFamille = (c) => Object.values(MEUBLES).filter((f) => f.categorie === c).map((f) => ({ ...f, cout: coutMeuble(f.id).total })).sort(parNiveau);
+  ecrire('## Trésor', 'Pour garder l’or de la famille. Le prix est celui du **meuble vide**. Les capacités sont des propositions : le jeu ne s’en sert pas encore.');
+  tableau(['Meuble', 'Niv.:', 'Coût:', 'Or gardé:'], deLaFamille('tresor').map((f) => [f.nom, f.niveau, pieces(f.cout), `${nombre(f.capacite.or)} pièces`]));
+  ecrire('## Réserves', 'Pour garder les ressources. Là aussi, le prix est celui du **meuble vide**, et les capacités sont des propositions.');
+  const contenu = (c) => [...(c.groupes ?? []).map((g) => `tout le groupe « ${GROUPES[g]} »`), ...c.ressources.map((id) => RESSOURCES[id].nom.toLowerCase())].join(', ');
+  tableau(['Meuble', 'Coût:', 'Capacité:', 'On y range'], deLaFamille('reserve').map((f) => [`${f.nom} (niv. ${f.niveau})`, pieces(f.cout), `${nombre(f.capacite.quantite)} unités`, contenu(f.capacite)]));
 
   ecrire('## La recette de chaque meuble', 'Le travail est compté au nom de l’artisan qui en fait la plus grande part. Tous les modèles d’un même meuble ont le même coût. Un tapis se paie au mètre carré.');
   familles(Object.values(MEUBLES), (f) => {
@@ -191,7 +219,8 @@ try {
   ecrire('**Pas de vitres chez les plus pauvres** : la première chaumière a des volets de bois, la seconde des fenêtres de toile cirée. Le verre arrive avec la maison d’artisan.');
 
   // ------------------------------------------------------------ Questions
-  ecrire('## Ce qui reste à décider', 'Rien pour le moment : toutes les questions posées ont reçu une réponse. Les nombres s’ajusteront en jouant.');
+  ecrire('## Ce qui reste à décider');
+  ecrire('**L’argent (le métal).** Il apparaît sur quelques dessins, comme la vasque de la torchère et les plateaux de bain, mais il n’est pas dans les 60 ressources. Je le compte pour l’instant en étain poli ou en cuivre. Veux-tu l’ajouter, entre le cuivre et l’or, ou rester ainsi ?');
 
   mkdirSync('docs', { recursive: true });
   writeFileSync('docs/COUTS.md', `${lignes.join('\n').trim()}\n`);

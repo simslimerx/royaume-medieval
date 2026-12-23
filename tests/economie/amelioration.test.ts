@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { FINITIONS, type IdFinition } from '../../src/donnees/finitions';
 import { MEUBLES, type FicheMeuble } from '../../src/donnees/meubles';
-import { POIDS_MEUBLE_AMELIORE, RECETTES_FINITIONS, TAUX_DEMOLITION, TAUX_REVENTE } from '../../src/donnees/recettes';
-import { additionner, coutAmelioration, coutMeuble, coutRecette, finitionNeuve, recetteMeuble, valeurDemolition } from '../../src/economie';
+import { POIDS_MEUBLE_AMELIORE, RECETTES_FINITIONS, RECETTES_GARNITURES, RECETTES_GARNITURES_ROYALES, TAUX_DEMOLITION, TAUX_REVENTE } from '../../src/donnees/recettes';
+import { additionner, coutAmelioration, coutGarnitureRoyale, coutMeuble, coutRecette, finitionNeuve, recetteMeuble, valeurDemolition } from '../../src/economie';
 import { niveauRequis } from './outils';
 
 const fiches = Object.values(MEUBLES);
@@ -30,10 +30,10 @@ const choix = fiches.filter(ameliorable).flatMap((ancien) =>
 const suivants = choix.filter((c) => c.nouveau.niveau === c.ancien.niveau + 1);
 
 describe('améliorer ou acheter', () => {
-  it('se présente dans les huit familles, à chaque niveau qui apporte une finition', () => {
+  it('se présente dans les dix familles complètes, à chaque niveau qui apporte une finition, et dans les réserves jusqu’au niveau 7', () => {
     const familles = [...new Set(fiches.map((f) => f.categorie))].filter((c) => c !== 'decor');
-    expect(familles).toHaveLength(8);
-    for (const c of familles) expect([...new Set(suivants.filter((s) => s.ancien.categorie === c).map((s) => s.nouveau.niveau))].sort(), c).toEqual(niveauxAvecFinition.filter((n) => n > 2));
+    expect(familles).toHaveLength(11);
+    for (const c of familles) expect([...new Set(suivants.filter((s) => s.ancien.categorie === c).map((s) => s.nouveau.niveau))].sort(), c).toEqual(niveauxAvecFinition.filter((n) => n > 2 && (c !== 'reserve' || n <= 7)));
   });
 
   it('améliorer coûte toujours moins cher qu’acheter le neuf, même en rattrapant plusieurs niveaux d’un coup', () => {
@@ -79,6 +79,52 @@ describe('coutAmelioration', () => {
     expect(() => coutAmelioration('paillasse', 'brut', 'cire')).toThrow('ne s’améliore pas');
     expect(() => coutAmelioration('coffre', 'brut', 'platine' as IdFinition)).toThrow('Finition inconnue');
     expect(() => coutAmelioration('licorne', 'brut', 'cire')).toThrow('licorne');
+  });
+});
+
+describe('les garnitures', () => {
+  const garnis = fiches.filter((f) => f.amelioration === 'garniture');
+  const crans = ['sculpte', 'marquete', 'dore', 'serti'] as const;
+
+  it('remplacent la finition pour la pierre et le métal, et seulement pour eux', () => {
+    const { ouvrage } = recetteMeuble('fourneau_brique');
+    expect(coutAmelioration('fourneau_brique', 'cire', 'marquete').total).toBeCloseTo(coutRecette(RECETTES_GARNITURES.cuisson.sculpte, ouvrage).total + coutRecette(RECETTES_GARNITURES.cuisson.marquete, ouvrage).total);
+    expect(coutAmelioration('coffre_fort', 'sculpte', 'marquete').materiaux.bois_precieux).toBeUndefined();
+    expect(coutAmelioration('coffre_cloute', 'cire', 'sculpte').total).toBeCloseTo(coutRecette(RECETTES_FINITIONS.sculpte, recetteMeuble('coffre_cloute').ouvrage).total);
+    for (const f of garnis.filter((x) => x.niveau < 9)) expect(coutAmelioration(f.id, finitionNeuve(f.id), 'serti').total, f.id).toBeGreaterThan(0);
+  });
+
+  it('ont un coût croissant, avec des ressources débloquées au niveau du cran', () => {
+    for (const [famille, g] of Object.entries(RECETTES_GARNITURES)) {
+      expect(Object.keys(g), famille).toEqual(crans);
+      crans.forEach((c, i) => {
+        expect(niveauRequis(g[c].materiaux), `${famille} ${c}`).toBeLessThanOrEqual(FINITIONS[c].niveau);
+        if (i) expect(coutRecette(g[c]).total, `${famille} ${c}`).toBeGreaterThan(coutRecette(g[crans[i - 1]!]).total);
+      });
+    }
+  });
+
+  it('royales : quatre crans pour les quatre meubles de niveau 9, coûteux, sans toucher au niveau', () => {
+    expect(Object.keys(RECETTES_GARNITURES_ROYALES).sort()).toEqual(garnis.filter((f) => f.niveau === 9).map((f) => f.id).sort());
+    for (const id of Object.keys(RECETTES_GARNITURES_ROYALES)) {
+      const couts = [1, 2, 3, 4].map((c) => coutGarnitureRoyale(id, c, c - 1).total);
+      expect(couts, id).toEqual([...couts].sort((a, b) => a - b));
+      const prix = coutMeuble(id).total;
+      expect(couts[0]! / prix, id).toBeGreaterThan(0.1);
+      expect(coutGarnitureRoyale(id, 4).total, id).toBeCloseTo(couts.reduce((s, c) => s + c, 0));
+      expect(coutGarnitureRoyale(id, 4).total / prix, id).toBeGreaterThan(1);
+      expect(coutGarnitureRoyale(id, 4).total / prix, id).toBeLessThan(2);
+      expect(() => coutAmelioration(id, 'serti', 'serti'), id).toThrow('ne s’améliore pas');
+    }
+    expect(() => coutGarnitureRoyale('trone', 5)).toThrow('illisibles');
+    expect(() => coutGarnitureRoyale('trone', 2, 2)).toThrow('illisibles');
+    expect(() => coutGarnitureRoyale('grande_cheminee', 1)).toThrow('grande_cheminee');
+  });
+
+  it('un meuble sans finition visible n’a aucune amélioration chiffrée', () => {
+    const sans = fiches.filter((f) => f.finitionVisible === false);
+    expect(sans.map((f) => f.id).sort()).toEqual(['billot', 'jarre', 'pot_cache', 'sacs_grain']);
+    for (const f of sans) for (const vers of ordre.slice(1)) expect(() => coutAmelioration(f.id, 'brut', vers), f.id).toThrow('ne s’améliore pas');
   });
 });
 

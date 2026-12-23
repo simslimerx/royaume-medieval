@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MEUBLES } from '../../src/donnees/meubles';
 import { MURS, SOLS, TOITS } from '../../src/donnees/materiaux';
 import { OUVERTURES } from '../../src/donnees/ouvertures';
 import { METIERS } from '../../src/donnees/metiers';
@@ -20,6 +21,15 @@ describe('équilibre des meubles', () => {
 
   it('un meuble ne demande aucune ressource débloquée après son niveau', () => {
     for (const m of meubles) expect(niveauRequis(recetteMeuble(m.id).materiaux), m.id).toBeLessThanOrEqual(m.niveau);
+  });
+
+  it('un meuble de trésor vaut bien moins que l’or qu’il garde : 15 % au plus dès le niveau 3, 20 % avant', () => {
+    const tresors = Object.values(MEUBLES).filter((m) => m.categorie === 'tresor');
+    expect(tresors).toHaveLength(9);
+    for (const m of tresors) {
+      if (!m.capacite || !('or' in m.capacite)) throw new Error(`${m.id} : capacité absente`);
+      expect(coutMeuble(m.id).total / m.capacite.or, m.id).toBeLessThanOrEqual(m.niveau > 2 ? 0.15 : 0.2);
+    }
   });
 
   it('un paysan s’offre une paillasse en trois jours environ, un lit en bois en trois semaines', () => {

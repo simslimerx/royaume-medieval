@@ -41,7 +41,7 @@ export interface RecetteMeuble extends Recette {
   /** Absent : à la pièce. Sinon la recette vaut pour un mètre carré. */
   par?: 'metre_carre';
   /**
-   * Part d'ouvrage : la quantité de bois, de métal et d'étoffe à reprendre pour changer la finition, 1 valant un coffre.
+   * Part d'ouvrage : la quantité de bois, de métal et d'étoffe à reprendre pour changer la finition ou poser une garniture, 1 valant un coffre.
    * Absent : le meuble ne s'améliore pas (objets de fortune du niveau 1, tapis, plante), ou il a déjà la finition la plus riche.
    */
   ouvrage?: number;
@@ -253,6 +253,45 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   lustre: { materiaux: { cuivre: 12, fer: 4, cire: 8, or: 4 }, jours: 13, metier: 'fondeur', ouvrage: 1.6 },
   lustre_diamants: { materiaux: { cuivre: 8, fer: 4, cire: 12, or: 10, diamant: 4 }, jours: 18, metier: 'orfevre' },
 
+  // Trésor : le prix est celui du meuble vide, jamais celui de l'or qu'il garde.
+  pot_cache: { materiaux: { argile: 1, bois: 1 }, jours: 0.4, metier: 'paysan' },
+  // Le cuir tanné n'est débloqué qu'au niveau 4 : une simple peau.
+  bourse_cuir: { materiaux: { planches: 3, clous: 0.5, peaux: 0.5 }, jours: 0.75, metier: 'menuisier', ouvrage: 0.6 },
+  cassette: { materiaux: { planches: 4, clous: 1, fer: 2 }, jours: 1.75, metier: 'menuisier', ouvrage: 1.2 },
+  coffre_serrure: { materiaux: { planches: 12, clous: 4, fer: 4 }, jours: 4, metier: 'menuisier', ouvrage: 1.6 },
+  coffre_cloute: { materiaux: { planches: 18, clous: 10, fer: 6, cuivre: 3, cire: 2 }, jours: 7.5, metier: 'menuisier', ouvrage: 2 },
+  coffre_fort: { materiaux: { fer: 26, charbon: 10, clous: 8, cuivre: 3, planches: 8 }, jours: 15, metier: 'forgeron', ouvrage: 2.4 },
+  coffre_fort_scelle: { materiaux: { fer: 44, charbon: 18, clous: 10, cuivre: 10 }, jours: 34, metier: 'forgeron', ouvrage: 2.6 },
+  armoire_forte: { materiaux: { fer: 70, charbon: 28, clous: 12, tissu: 4, teinture: 2, or: 4 }, jours: 64, metier: 'forgeron', ouvrage: 3.2 },
+  // Le tapis et les trois coffres sertis.
+  tresor_royal: { materiaux: { planches: 40, bois_precieux: 6, clous: 8, fer: 12, tissu: 14, teinture: 8, or: 16, lapis_lazuli: 4, emeraude: 4, diamant: 3 }, jours: 35, metier: 'orfevre' },
+  
+  // Réserves : vides aussi. Les sacs du niveau 1 sont en paille tressée, le tissu venant au niveau 2.
+  sacs_grain: { materiaux: { paille: 4, osier: 1 }, jours: 0.7, metier: 'paysan' },
+  jarre: { materiaux: { argile: 3, bois: 2 }, jours: 0.35, metier: 'potier' },
+  caisse: { materiaux: { planches: 4, clous: 1 }, jours: 0.75, metier: 'menuisier', ouvrage: 0.8 },
+  huche_pain: { materiaux: { planches: 6, clous: 1 }, jours: 1, metier: 'menuisier', ouvrage: 1 },
+  saloir: { materiaux: { planches: 8, fer: 2 }, jours: 1.6, metier: 'menuisier', ouvrage: 1.3 },
+  ratelier_outils: { materiaux: { planches: 6, clous: 2, fer: 2 }, jours: 1.75, metier: 'menuisier', ouvrage: 1.3 },
+  garde_manger: { materiaux: { planches: 22, clous: 4, fer: 1, tissu: 1 }, jours: 4.25, metier: 'menuisier', ouvrage: 1.7 },
+  casier_vin: { materiaux: { planches: 18, clous: 4 }, jours: 4.25, metier: 'menuisier', ouvrage: 1.6 },
+  coffre_grain: { materiaux: { planches: 26, clous: 4, fer: 2, cuivre: 1, cire: 2 }, jours: 9, metier: 'menuisier', ouvrage: 2.2 },
+  cellier: { materiaux: { planches: 40, clous: 7, cuivre: 2, cire: 3, osier: 3, poterie: 6 }, jours: 13, metier: 'ebeniste', ouvrage: 2.5 },
+  armoire_etoffes: { materiaux: { planches: 40, bois_precieux: 7, clous: 7, cuivre: 5, cire: 4 }, jours: 24, metier: 'ebeniste', ouvrage: 2.7 },
+
+  // Préparation : les plans de travail de la cuisine.
+  billot: { materiaux: { bois: 2 }, jours: 0.35, metier: 'bucheron' },
+  table_cuisine: { materiaux: { planches: 6, clous: 1 }, jours: 1, metier: 'menuisier', ouvrage: 1 },
+  etabli_cuisine: { materiaux: { planches: 10, clous: 2, fer: 1 }, jours: 2.75, metier: 'menuisier', ouvrage: 1.3 },
+  comptoir_cuisine: { materiaux: { planches: 18, clous: 4, fer: 1 }, jours: 5.5, metier: 'menuisier', ouvrage: 1.4 },
+  // Les briques sont les carreaux de terre cuite.
+  plan_carrele: { materiaux: { planches: 20, clous: 4, briques: 10, chaux: 3, cuivre: 1 }, jours: 8, metier: 'menuisier', ouvrage: 2.2 },
+  // Le plomb pour l'évier et son écoulement.
+  pierre_eau: { materiaux: { pierre_taillee: 34, planches: 10, chaux: 6, plomb: 2, cuivre: 2 }, jours: 12, metier: 'tailleur_pierre', ouvrage: 2.4 },
+  comptoir_patissier: { materiaux: { marbre_poli: 10, planches: 26, bois_precieux: 5, clous: 5, cuivre: 8 }, jours: 20, metier: 'ebeniste', ouvrage: 2.6 },
+  comptoir_marbre: { materiaux: { marbre_poli: 28, planches: 12, chaux: 5, or: 4 }, jours: 40, metier: 'marbrier', ouvrage: 2.8 },
+  office_royal: { materiaux: { marbre_poli: 36, planches: 20, bois_precieux: 4, chaux: 6, cuivre: 8, or: 12, lapis_lazuli: 4, emeraude: 3 }, jours: 60, metier: 'marbrier' },
+
   tapis: { par: 'metre_carre', materiaux: { tapis: 1 }, jours: 0.1, metier: 'tisserand' },
   plante_pot: { materiaux: { poterie: 2, graines_plants: 1 }, jours: 0.5, metier: 'jardinier' },
 };
@@ -273,6 +312,73 @@ export const RECETTES_FINITIONS: Readonly<Record<Exclude<IdFinition, 'brut'>, Re
   marquete: { materiaux: { bois_precieux: 2, cire: 1, cuivre: 1 }, jours: 5, metier: 'ebeniste' },
   dore: { materiaux: { or: 2 }, jours: 5, metier: 'doreur' },
   serti: { materiaux: { or: 3, lapis_lazuli: 1, emeraude: 0.5, diamant: 0.25 }, jours: 5.5, metier: 'orfevre' },
+};
+
+/** Meubles de pierre ou de métal (`amelioration: 'garniture'`) : on ne refait pas le meuble, on lui ajoute des accessoires. */
+export type CranGarniture = 'sculpte' | 'marquete' | 'dore' | 'serti';
+export type FamilleGarniture = 'cuisson' | 'bain' | 'lumiere' | 'tresor';
+export type RecetteGarniture = Recette & { /** Ce qu'on ajoute, en quelques mots. */ nom: string };
+
+/**
+ * Garniture par famille, pour UNE part d'ouvrage. Chaque cran vaut la finition du même nom : même niveau, même place dans l'échelle.
+ * L'argent des dessins est compté en étain poli : l'argent n'est pas dans les ressources.
+ */
+export const RECETTES_GARNITURES: Readonly<Record<FamilleGarniture, Readonly<Record<CranGarniture, RecetteGarniture>>>> = {
+  cuisson: {
+    sculpte: { nom: 'Ustensiles de fer et de cuivre, torchons, panier à bûches', materiaux: { fer: 2, cuivre: 3, tissu: 1, osier: 1 }, jours: 2.5, metier: 'forgeron' },
+    marquete: { nom: 'Batterie de laiton, pots d’épices', materiaux: { cuivre: 5, fer: 2, charbon: 2, poterie: 4 }, jours: 5.5, metier: 'forgeron' },
+    dore: { nom: 'Écu, flambeaux et garde-feu dorés', materiaux: { or: 2, fer: 3, cire: 2 }, jours: 6.5, metier: 'forgeron' },
+    serti: { nom: 'Cadre d’or serti de pierres', materiaux: { or: 3, lapis_lazuli: 1, emeraude: 0.5, diamant: 0.25 }, jours: 5.5, metier: 'orfevre' },
+  },
+  bain: {
+    sculpte: { nom: 'Linge de bain et flacons', materiaux: { tissu: 4, teinture: 2, verre: 2 }, jours: 2, metier: 'tailleur' },
+    marquete: { nom: 'Voile brodé, bougies et bouquets', materiaux: { tissu: 4, teinture: 2, cire: 3, graines_plants: 1 }, jours: 5, metier: 'brodeur' },
+    dore: { nom: 'Plateau à parfums, broderies d’or', materiaux: { or: 2, etain: 2, verre: 3, tissu: 3 }, jours: 3, metier: 'brodeur' },
+    serti: { nom: 'Bord d’or serti de lapis et d’émeraudes', materiaux: { or: 3, lapis_lazuli: 1, emeraude: 1 }, jours: 5.5, metier: 'orfevre' },
+  },
+  lumiere: {
+    sculpte: { nom: 'Napperon, verres de couleur', materiaux: { verre: 4, teinture: 1, cuivre: 1 }, jours: 2.25, metier: 'verrier' },
+    marquete: { nom: 'Filets de laiton, guirlandes de perles de verre', materiaux: { verre: 6, cuivre: 4 }, jours: 4, metier: 'fondeur' },
+    dore: { nom: 'Feuilles et pendeloques d’or', materiaux: { or: 2, verre: 3, cire: 2 }, jours: 3, metier: 'orfevre' },
+    serti: { nom: 'Pendeloques d’or et de diamant', materiaux: { or: 3, diamant: 0.75 }, jours: 5.5, metier: 'orfevre' },
+  },
+  tresor: {
+    sculpte: { nom: 'Appliques de laiton aux coins', materiaux: { fer: 2, cuivre: 3, charbon: 1 }, jours: 2.5, metier: 'forgeron' },
+    marquete: { nom: 'Baguettes de laiton, doublure d’étoffe', materiaux: { fer: 5, cuivre: 5, charbon: 2, tissu: 2, teinture: 1 }, jours: 3, metier: 'forgeron' },
+    dore: { nom: 'Fleurons et appliques d’or', materiaux: { or: 2, fer: 5 }, jours: 6, metier: 'forgeron' },
+    serti: { nom: 'Pierres serties sur les ferrures', materiaux: { or: 3, lapis_lazuli: 1, emeraude: 0.5, diamant: 0.25 }, jours: 5.5, metier: 'orfevre' },
+  },
+};
+
+/**
+ * Garnitures royales : quatre meubles de niveau 9 reçoivent encore des accessoires, cran après cran (1 à 4 sur le dessin). Ce sont des
+ * embellissements de fin de partie : ils ne changent PAS le niveau. Recettes pour le meuble entier, sans part d'ouvrage.
+ */
+export const RECETTES_GARNITURES_ROYALES: Readonly<Record<string, readonly RecetteGarniture[]>> = {
+  cuisine_marbre: [
+    { nom: 'Grande batterie de cuivre', materiaux: { cuivre: 40, fer: 10, tissu: 4 }, jours: 20, metier: 'forgeron' },
+    { nom: 'Vaisselle de laiton et d’étain, pots d’épices', materiaux: { cuivre: 40, etain: 20, poterie: 12 }, jours: 35, metier: 'fondeur' },
+    { nom: 'Écu et flambeaux d’or', materiaux: { or: 14, fer: 10, cire: 6 }, jours: 20, metier: 'orfevre' },
+    { nom: 'Frise de pierres précieuses', materiaux: { or: 18, lapis_lazuli: 4, emeraude: 3, diamant: 2 }, jours: 20, metier: 'orfevre' },
+  ],
+  bassin_marbre: [
+    { nom: 'Linge brodé, potiches et nénuphars', materiaux: { tissu: 30, teinture: 10, verre: 10, poterie: 8 }, jours: 17, metier: 'brodeur' },
+    { nom: 'Voiles, bouquets et bougies', materiaux: { tissu: 24, teinture: 10, cire: 10, graines_plants: 10 }, jours: 42, metier: 'brodeur' },
+    { nom: 'Tapis brodé d’or et parfums', materiaux: { tissu: 20, teinture: 8, verre: 8, or: 12 }, jours: 23, metier: 'brodeur' },
+    { nom: 'Bord d’or serti, au ras de l’eau', materiaux: { or: 16, lapis_lazuli: 8, emeraude: 4 }, jours: 22, metier: 'orfevre' },
+  ],
+  lustre_diamants: [
+    { nom: 'Guirlande de feuillage et de roses', materiaux: { tissu: 10, teinture: 8, cuivre: 8 }, jours: 12, metier: 'tapissier' },
+    { nom: 'Guirlandes de perles de verre', materiaux: { verre: 25, cuivre: 4 }, jours: 26, metier: 'verrier' },
+    { nom: 'Pendeloques d’or et de cristal', materiaux: { or: 6, verre: 10, cire: 8 }, jours: 14, metier: 'orfevre' },
+    { nom: 'Cascade de diamants', materiaux: { or: 7, diamant: 3 }, jours: 14, metier: 'orfevre' },
+  ],
+  trone: [
+    { nom: 'Coussin de pied à glands d’or', materiaux: { tissu: 8, teinture: 4, plumes: 8, or: 1 }, jours: 12, metier: 'brodeur' },
+    { nom: 'Deux grands candélabres', materiaux: { cuivre: 30, cire: 8 }, jours: 25, metier: 'fondeur' },
+    { nom: 'Dais aux courtines brodées', materiaux: { tissu: 40, teinture: 16, or: 5 }, jours: 20, metier: 'brodeur' },
+    { nom: 'Orbe et sceptre', materiaux: { or: 9, lapis_lazuli: 2, emeraude: 2, diamant: 2 }, jours: 14, metier: 'orfevre' },
+  ],
 };
 
 // ---------------------------------------------------------------- Extérieur
