@@ -154,7 +154,7 @@ export function carotte(ctx: Ctx, x: number, y: number, l: number, angle: number
   ctx.restore();
 }
 
-function navet(ctx: Ctx, x: number, y: number, r: number, graine: number): void {
+export function navet(ctx: Ctx, x: number, y: number, r: number, graine: number): void {
   const forme = ovale(x, y, r, r, graine, 0.04);
   ombreContact(ctx, forme, 0.02, 0.5);
   remplir(ctx, forme, '#efe2cf');
@@ -169,7 +169,7 @@ function navet(ctx: Ctx, x: number, y: number, r: number, graine: number): void 
   filet(ctx, forme, PALETTE.encre, 0.014, true);
 }
 
-function chou(ctx: Ctx, x: number, y: number, r: number, graine: number): void {
+export function chou(ctx: Ctx, x: number, y: number, r: number, graine: number): void {
   for (const [n, d, t, c] of [[7, 0.62, 0.46, '#5f8f3c'], [5, 0.34, 0.42, '#7fae4c'], [1, 0, 0.4, '#b4cf78']] as const) {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * 6.283 + graine + d;

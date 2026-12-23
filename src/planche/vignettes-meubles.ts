@@ -397,6 +397,8 @@ export const vignettes: Vignette[] = [
   ...neufs('Réserves de la maison', 1.3, 'pierre', ['sacs_grain', 'jarre', 'caisse', 'huche_pain', 'saloir', 'ratelier_outils', 'garde_manger', 'casier_vin', 'coffre_grain', 'cellier', 'armoire_etoffes'], 'dos'),
   ameliorerOuAcheter('Trésor', 'pierre', ['coffre_serrure', 'coffre_cloute', 'coffre_fort', 'coffre_fort_scelle', 'armoire_forte', 'tresor_royal']),
   ameliorerOuAcheter('Réserves', 'pierre', ['garde_manger', 'coffre_grain', 'cellier', 'armoire_etoffes']),
+  ...neufs('Plans de travail : du billot à l’office royal', 1.35, 'carreaux', ['billot', 'table_cuisine', 'etabli_cuisine', 'comptoir_cuisine', 'plan_carrele', 'pierre_eau', 'comptoir_patissier', 'comptoir_marbre', 'office_royal'], 'dos'),
+  ameliorerOuAcheter('Plans de travail', 'carreaux', ['table_cuisine', 'etabli_cuisine', 'comptoir_cuisine', 'plan_carrele', 'pierre_eau', 'comptoir_patissier', 'comptoir_marbre', 'office_royal']),
   // ---- Les quatre crans de garniture des meubles de pierre et de métal du sommet de l'échelle.
   ...(['cuisine_marbre', 'bassin_marbre', 'trone', 'lustre_diamants'] as const).map((id): Vignette => {
     const f = MEUBLES[id]!;
@@ -463,5 +465,33 @@ export const vignettes: Vignette[] = [
     ['panier', 3.75, 4.45, 0, 1],
     ['jarre', 3.0, 4.5, 0, 0],
     ['lanterne', 4.15, 3.5, 0.3, 0],
+  ]),
+  piece('Cuisine de fermier', 5.2, 4.2, 'terre_battue', 'torchis', [
+    ['atre_pierre', 1.3, 0.72, 0, 1],
+    ['table_cuisine', 2.75, 0.67, 0, 0],
+    ['billot', 3.75, 0.67, 0, 0],
+    ['jarre', 4.5, 0.75, 0, 0],
+    ['sacs_grain', 0.85, 2.0, -Math.PI / 2, 0],
+    ['jarre', 0.72, 2.85, 0, 1],
+    ['souche', 2.7, 2.5, 0, 0],
+    ['buche', 2.0, 2.6, 0, 0],
+    ['tabouret', 3.4, 2.45, 0, 0],
+    ['panier', 4.5, 2.3, 0, 1],
+    ['billot', 4.52, 3.3, Math.PI / 2, 1],
+  ]),
+  piece('Cuisine de bourgeois', 8.2, 5.4, 'carreaux', 'pierre_taille', [
+    ['plan_carrele', 1.16, 0.7, 0, 0],
+    ['pierre_eau', 2.86, 0.7, 0, 0],
+    ['plan_carrele', 4.56, 0.7, 0, 1],
+    // Angle droit : le retour part du coin, son bord gauche contre le devant de la rangée.
+    ['comptoir_cuisine', 0.66, 1.825, -Math.PI / 2, 0],
+    ['cuisiniere_pierre', 6.55, 0.86, 0, 0],
+    ['garde_manger', 7.53, 2.6, Math.PI / 2, 0],
+    ['casier_vin', 7.58, 4.1, Math.PI / 2, 0],
+    ['table_ciree', 4.0, 3.2, 0, 0],
+    ['tabouret', 3.4, 4.05, 0, 0],
+    ['tabouret', 4.6, 4.05, 0, 1],
+    ['huche_pain', 0.62, 3.6, -Math.PI / 2, 0],
+    ['lanterne', 5.6, 3.2, 0.3, 0],
   ]),
 ];

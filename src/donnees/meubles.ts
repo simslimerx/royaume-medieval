@@ -5,7 +5,7 @@ import type { GroupeRessource, IdRessource } from './ressources';
  * Catalogue des meubles, lu par le dessin et par le jeu. Aucun dessin ici.
  * Ajouter un meuble = une fiche ici + une fonction dans le registre de `src/rendu/meubles/index.ts`.
  */
-export type CategorieMeuble = 'lit' | 'rangement' | 'cuisson' | 'table' | 'siege' | 'bureau' | 'bain' | 'lumiere' | 'decor' | 'tresor' | 'reserve';
+export type CategorieMeuble = 'lit' | 'rangement' | 'cuisson' | 'table' | 'siege' | 'bureau' | 'bain' | 'lumiere' | 'decor' | 'tresor' | 'reserve' | 'preparation';
 
 export interface FicheMeuble {
   id: string;
@@ -29,6 +29,11 @@ export interface FicheMeuble {
   eclairage?: Eclairage;
   /** Ce que le meuble met à l'abri. PROPOSITIONS : rien ne les lit encore, l'économie viendra plus tard. */
   capacite?: CapaciteTresor | CapaciteReserve;
+  /**
+   * À quoi sert le plan de travail : nombre de personnes qui peuvent y cuisiner en même temps. PROPOSITION : rien ne le lit
+   * encore. Idée : une cuisine = un feu + un plan de travail + une réserve ; plus de postes, des repas plus vite prêts ou meilleurs.
+   */
+  usage?: { postes: number };
   /** Pend du plafond : se pose au-dessus des autres meubles et ne gêne pas le passage. */
   suspendu?: boolean;
   /** Matières et ornements (voir `finitions.ts`) ; absent : le dessin a les siens. */
@@ -38,7 +43,7 @@ export interface FicheMeuble {
    * ou de métal, qui garde son dessin et reçoit en plus des accessoires (batterie de cuivre, tapis, parfums, guirlandes...).
    */
   amelioration?: 'bati' | 'garniture';
-  /** `false` : rien à améliorer, ne pas le proposer (pot caché, sacs de grain, jarre). */
+  /** `false` : rien à améliorer, ne pas le proposer (pot caché, sacs de grain, jarre, billot). */
   finitionVisible?: boolean;
 }
 
@@ -164,6 +169,16 @@ const FICHES = {
   coffre_grain: { nom: 'Maie à grain', categorie: 'reserve', niveau: 5, finition: 'cire', l: 1.6, h: 0.7, hauteur: 0.9, modeles: ['Fermée, mesure et pelle', 'Ouverte sur le blé'], contreMur: true, capacite: { quantite: 80, ressources: ['ble', 'riz', 'farine', 'graines_plants'] } },
   cellier: { nom: 'Rayonnage de cellier', categorie: 'reserve', niveau: 6, finition: 'sculpte', l: 2.0, h: 0.6, hauteur: 2, modeles: ['Jarres d’abord', 'Sacs d’abord', 'Paniers d’abord'], contreMur: true, capacite: { quantite: 120, ressources: ['ble', 'riz', 'legumes', 'fruits', 'lait', 'sel', 'poterie', 'bougies', 'suif', 'cire'], groupes: ['nourriture'] } },
   armoire_etoffes: { nom: 'Armoire à étoffes', categorie: 'reserve', niveau: 7, finition: 'marquete', l: 1.6, h: 0.7, hauteur: 2, modeles: ['Du rouge au violet', 'Du violet au rouge'], contreMur: true, capacite: { quantite: 100, ressources: ['tissu', 'laine', 'vetements', 'cuir', 'peaux', 'tapis', 'plumes', 'teinture'] } },
+  // Plans de travail : dos au mur, bords droits, pour s'aligner et former une cuisine. Nombre de postes proposé.
+  billot: { nom: 'Billot de cuisine', categorie: 'preparation', niveau: 1, l: 0.6, h: 0.6, hauteur: 0.9, modeles: ['Tronc scié', 'Bloc de bois debout'], contreMur: true, finitionVisible: false, usage: { postes: 1 } },
+  table_cuisine: { nom: 'Table de cuisine', categorie: 'preparation', niveau: 2, finition: 'huile', l: 1.2, h: 0.6, hauteur: 0.9, modeles: ['Légumes et torchon', 'Pain et oignons'], contreMur: true, usage: { postes: 1 } },
+  etabli_cuisine: { nom: 'Plan de travail à étagère', categorie: 'preparation', niveau: 3, finition: 'huile', l: 1.4, h: 0.6, hauteur: 0.9, modeles: ['Marmites et pain', 'Herbes séchées et fromage'], contreMur: true, usage: { postes: 1 } },
+  comptoir_cuisine: { nom: 'Comptoir à tiroirs', categorie: 'preparation', niveau: 4, finition: 'verni', l: 1.6, h: 0.6, hauteur: 0.9, modeles: ['Volaille', 'Poissons'], contreMur: true, usage: { postes: 2 } },
+  plan_carrele: { nom: 'Plan de travail carrelé', categorie: 'preparation', niveau: 5, finition: 'cire', l: 1.6, h: 0.65, hauteur: 0.9, modeles: ['Terre cuite et cuivres', 'Damier et épices'], contreMur: true, usage: { postes: 2 } },
+  pierre_eau: { nom: 'Comptoir de pierre à évier', categorie: 'preparation', niveau: 6, finition: 'sculpte', l: 1.8, h: 0.65, hauteur: 0.9, modeles: ['Pierre blonde, évier à gauche', 'Pierre grise, évier à droite'], contreMur: true, usage: { postes: 2 } },
+  comptoir_patissier: { nom: 'Comptoir de pâtissier', categorie: 'preparation', niveau: 7, finition: 'marquete', l: 2.0, h: 0.7, hauteur: 0.9, modeles: ['Pâte étalée et tartes', 'Brioches et crème'], contreMur: true, usage: { postes: 3 } },
+  comptoir_marbre: { nom: 'Comptoir de marbre', categorie: 'preparation', niveau: 8, finition: 'dore', l: 2.2, h: 0.7, hauteur: 0.9, modeles: ['Marbre blanc et faisans', 'Marbre vert et volaille', 'Marbre rose et faisan'], contreMur: true, usage: { postes: 3 } },
+  office_royal: { nom: 'Office royal', categorie: 'preparation', niveau: 9, finition: 'serti', l: 2.6, h: 0.8, hauteur: 0.9, modeles: ['Marbre blanc et or', 'Marbre de nuit et or'], contreMur: true, usage: { postes: 4 } },
 } satisfies Record<string, Fiche>;
 
 export type IdMeuble = keyof typeof FICHES;

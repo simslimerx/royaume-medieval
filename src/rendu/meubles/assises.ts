@@ -9,7 +9,7 @@ import { type Ctx, type Plan, boule, coussin, cylindre, etoffe, filet, fleuron, 
 /** Bûche (niveau 1), tabouret (niveau 2) et banc à coussins (niveau 4). Le dossier est du côté y négatif. */
 
 /** Tranche de bois : cernes, cœur et fentes. */
-function tranche(ctx: Ctx, forme: readonly Vec[], x: number, y: number, rx: number, ry: number, teinte: string, graine: number): void {
+export function tranche(ctx: Ctx, forme: readonly Vec[], x: number, y: number, rx: number, ry: number, teinte: string, graine: number): void {
   remplir(ctx, forme, teinte);
   ctx.save();
   tracer(ctx, forme);

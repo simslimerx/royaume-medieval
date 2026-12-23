@@ -18,7 +18,7 @@ import { bouteille, miche, pain, panier, pot, tasDeFruits } from './vaisselle';
 const TOILE = '#cdb488';
 
 /** Grains en vrac : petits ovales orientés, en trois teintes. */
-function grain(ctx: Ctx, forme: readonly Vec[], teinte: string, graine: number): void {
+export function grain(ctx: Ctx, forme: readonly Vec[], teinte: string, graine: number): void {
   remplir(ctx, forme, assombrir(teinte, 0.35));
   const xs = forme.map((q) => q.x);
   const ys = forme.map((q) => q.y);
@@ -271,7 +271,7 @@ function lard(ctx: Ctx, x: number, y: number, l: number, h: number, angle: numbe
 }
 
 /** Poisson entier, tête vers x négatif. */
-function poisson(ctx: Ctx, x: number, y: number, l: number, angle: number, teinte: string, graine: number): void {
+export function poisson(ctx: Ctx, x: number, y: number, l: number, angle: number, teinte: string, graine: number): void {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
@@ -338,7 +338,7 @@ export function ratelierOutils(p: Plan) {
 }
 
 /** Meule de fromage, entamée ou non. */
-function fromage(ctx: Ctx, x: number, y: number, r: number, teinte: string, graine: number, entame = false): void {
+export function fromage(ctx: Ctx, x: number, y: number, r: number, teinte: string, graine: number, entame = false): void {
   const forme = entame ? [{ x, y }, ...Array.from({ length: 26 }, (_, i) => ({ x: x + Math.cos(0.5 + (i / 25) * 5.3) * r, y: y + Math.sin(0.5 + (i / 25) * 5.3) * r }))] : ovale(x, y, r, r, graine, 0.012, 0, 30);
   ombreContact(ctx, forme, 0.03, 0.5);
   remplir(ctx, forme, teinte);
@@ -451,7 +451,7 @@ export function casierVin(p: Plan) {
 }
 
 /** Mesure à grain : boisseau cerclé, plein. */
-function boisseau(ctx: Ctx, x: number, y: number, r: number, bois: string, contenu: string, graine: number): void {
+export function boisseau(ctx: Ctx, x: number, y: number, r: number, bois: string, contenu: string, graine: number): void {
   const forme = ovale(x, y, r, r, graine, 0.01, 0, 30);
   ombreContact(ctx, forme, 0.045, 0.55);
   remplir(ctx, forme, bois);

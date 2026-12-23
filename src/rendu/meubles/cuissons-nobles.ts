@@ -32,7 +32,7 @@ function trouDeFeu(ctx: Ctx, env: Env, x: number, y: number, r: number, bord: st
 }
 
 /** Casserole ou poêle de métal, manche dans la direction `angle`. */
-function casserole(ctx: Ctx, x: number, y: number, r: number, teinte: string, angle: number, plat: string, graine: number): void {
+export function casserole(ctx: Ctx, x: number, y: number, r: number, teinte: string, angle: number, plat: string, graine: number): void {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);

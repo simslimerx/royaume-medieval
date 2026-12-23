@@ -22,6 +22,7 @@ import { candelabre, lampeHuile, lustre, torchere } from './luminaires-nobles';
 import { bougie, chandelier, lanterne, torche } from './luminaires';
 import type { Dessinateur, Plan } from './outils';
 import { plantePot } from './plantes';
+import { billot, planDeTravail } from './plans-de-travail';
 import { armoireEtoffes, caisse, casierVin, cellier, coffreGrain, gardeManger, huchePain, jarre, ratelierOutils, sacsGrain, saloir } from './reserves';
 import { coffre, etagere } from './rangements';
 import { meubleBas, meubleHaut } from './rangements-nobles';
@@ -134,6 +135,16 @@ const DESSINS: Record<IdMeuble, Dessinateur> = {
   coffre_grain: coffreGrain,
   cellier,
   armoire_etoffes: armoireEtoffes,
+  // Plans de travail.
+  billot,
+  table_cuisine: planDeTravail,
+  etabli_cuisine: planDeTravail,
+  comptoir_cuisine: planDeTravail,
+  plan_carrele: planDeTravail,
+  pierre_eau: planDeTravail,
+  comptoir_patissier: planDeTravail,
+  comptoir_marbre: planDeTravail,
+  office_royal: planDeTravail,
 };
 
 export interface OptionsMeuble {

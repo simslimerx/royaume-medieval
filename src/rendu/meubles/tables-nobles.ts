@@ -463,7 +463,7 @@ function verdure(ctx: Ctx, rx: number, ry: number): void {
 }
 
 /** Gâteau à trois étages, glaçage et fruits, vu du dessus. */
-function pieceMontee(ctx: Ctx, or: string, graine: number): void {
+export function pieceMontee(ctx: Ctx, or: string, graine: number): void {
   for (const [i, r] of [0.17, 0.12, 0.07].entries()) {
     const etage = Array.from({ length: 48 }, (_, k) => {
       const q = r * (1 + 0.04 * Math.cos((k / 48) * 6.283 * 12));

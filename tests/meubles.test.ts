@@ -110,7 +110,7 @@ describe('meubles', () => {
   });
 
   it('fait monter chaque famille du niveau 1 au niveau 9, sans trou', () => {
-    for (const c of ['lit', 'rangement', 'cuisson', 'table', 'siege', 'bureau', 'bain', 'lumiere'] as const) {
+    for (const c of ['lit', 'rangement', 'cuisson', 'table', 'siege', 'bureau', 'bain', 'lumiere', 'preparation'] as const) {
       const niveaux = new Set(listerMeubles(c).map((f) => f.niveau));
       for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9]) expect(niveaux.has(n), `${c}, niveau ${n}`).toBe(true);
     }
@@ -245,6 +245,18 @@ describe('meubles', () => {
       for (const g of c.groupes ?? []) expect(GROUPES[g], `${f.id}, ${g}`).toBeDefined();
     }
     for (const f of listerMeubles()) expect(!!f.capacite, f.id).toBe(f.categorie === 'tresor' || f.categorie === 'reserve');
+  });
+
+  it('compte les postes de chaque plan de travail, tous dos au mur', () => {
+    const plans = listerMeubles('preparation').sort((a, b) => a.niveau - b.niveau);
+    let avant = 1;
+    for (const f of plans) {
+      const postes = f.usage?.postes ?? 0;
+      expect(Number.isInteger(postes) && postes >= avant, f.id).toBe(true);
+      expect(f.contreMur, f.id).toBe(true);
+      avant = postes;
+    }
+    for (const f of listerMeubles()) expect(!!f.usage, f.id).toBe(f.categorie === 'preparation');
   });
 
   it('suspend les lustres : ombre détachée, qui garde les mêmes formes à toute heure', () => {
