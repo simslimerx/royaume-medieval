@@ -15,12 +15,17 @@
 @property --actif { syntax: '<color>'; inherits: true; initial-value: #2a1a16; }
 @property --actif-texte { syntax: '<color>'; inherits: true; initial-value: #f8eed3; }
 @property --actif-bord { syntax: '<color>'; inherits: true; initial-value: #2a1a16; }
+@property --entete { syntax: '<color>'; inherits: true; initial-value: #2b2118; }
 @property --vignette { syntax: '<color>'; inherits: true; initial-value: #d9c594; }
 @property --vignette-bord { syntax: '<color>'; inherits: true; initial-value: transparent; }
 
 :root {
   color-scheme: light;
   --fond: #efe0bb;
+  /* En-tête, sombre à toute heure, et son texte. */
+  --entete: #2b2118;
+  --entete-texte: #f3e6c8;
+  --or: #e8b93c;
   --carte: #f8eed3;
   --encre: #2a1a16;
   --encre-douce: #5b3d2f;
@@ -34,12 +39,15 @@
   /* Fond d'un dessin pas encore peint, et filet autour. */
   --vignette: #d9c594;
   --vignette-bord: transparent;
-  transition-property: --fond, --carte, --encre, --encre-douce, --titre, --accent, --trait, --bord-fort, --actif, --actif-texte, --actif-bord, --vignette, --vignette-bord;
+  transition-property: --fond, --entete, --carte, --encre, --encre-douce, --titre, --accent, --trait, --bord-fort, --actif, --actif-texte, --actif-bord, --vignette, --vignette-bord;
   transition-duration: 0.25s;
 }
 :root[data-moment='nuit'] {
   color-scheme: dark;
   --fond: #15141f;
+  --entete: #0e0d16;
+  --entete-texte: #d6c9ae;
+  --or: #d3a653;
   --carte: #1f1d2a;
   --encre: #d6c9ae;
   --encre-douce: #a89b86;

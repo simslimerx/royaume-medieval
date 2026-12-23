@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#efe0bb" data-jour="#efe0bb" data-nuit="#15141f" />
+    <meta name="theme-color" content="#2b2118" data-jour="#2b2118" data-nuit="#0e0d16" />
     <script>
       // Avant le premier affichage, pour éviter un éclair clair : l'adresse (?nuit, ?jour), sinon le dernier choix, sinon le thème du téléphone.
       (function () {
@@ -21,27 +21,10 @@
     </script>
     <link rel="icon" href="data:," />
     <title>Catalogue du royaume</title>
-    <meta name="claude:search" content="Catalogue illustré d'un jeu de gestion médiéval vu du dessus. On y parcourt les murs, sols, toits, meubles, plantes, clôtures et lumières, chacun dessiné dans tous ses modèles, de jour ou de nuit, avec un filtre par niveau de richesse. Cartes illustrées façon carte de jeu de rôle. La page existe en version claire, couleur parchemin, et en version sombre, bleu nuit et doré doux, pour la lire le soir." />
+    <meta name="claude:search" content="Catalogue illustré d'un jeu de gestion médiéval vu du dessus. On y cherche un meuble, un mur, un toit, une plante ou une lumière, on ouvre sa fiche pour voir tous ses modèles, puis on suit les liens vers sa famille et son niveau de richesse. Tout se regarde de jour ou de nuit. La page a une version claire, couleur parchemin, et une version sombre, bleu nuit et doré doux." />
     <link rel="stylesheet" href="/src/catalogue/catalogue.css" />
   </head>
   <body>
-    <header>
-      <h1>Catalogue du royaume</h1>
-      <p id="compte" aria-live="polite"></p>
-    </header>
-    <div id="barre">
-      <div id="moment" role="group" aria-label="Moment de la journée">
-        <button type="button" value="jour">Jour</button>
-        <button type="button" value="nuit">Nuit</button>
-      </div>
-    </div>
-    <div id="filtre" role="group" aria-labelledby="filtre-titre">
-      <p id="filtre-titre">Niveau de richesse</p>
-      <div id="niveaux"></div>
-    </div>
-    <nav id="sommaire" aria-label="Sommaire"></nav>
-    <main id="sections"></main>
-    <aside id="a-completer" hidden><h2>À compléter</h2></aside>
     <script type="module" src="/src/catalogue/page.ts"></script>
   </body>
 </html>

@@ -9,7 +9,10 @@
     "test": "vitest run",
     "planche": "node scripts/capture-planche.mjs",
     "catalogue": "node scripts/capture-catalogue.mjs",
-    "catalogue:fichier": "node scripts/fichier-unique.mjs catalogue"
+    "mesure": "node scripts/mesure-moteur.mjs",
+    "catalogue:fichier": "node scripts/fichier-unique.mjs catalogue",
+    "style": "node scripts/capture-style.mjs",
+    "style:fichier": "node scripts/fichier-unique.mjs style"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

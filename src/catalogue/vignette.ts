@@ -84,13 +84,23 @@ function encombrement(e: EntreeCatalogue, modele: number): Boite {
 }
 
 /** Tous les modèles d'un élément sont montrés à la même échelle. */
-function cadrer(e: EntreeCatalogue, modele: number): Cadre {
+function cadrer(e: EntreeCatalogue, modele: number, impose?: number): Cadre {
   const boites = e.modeles.map((_, i) => encombrement(e, i));
   const b = boites[modele]!;
   const cote = Math.max(...boites.flatMap((q) => [q.x1 - q.x0, q.y1 - q.y0]));
   // Un petit objet garde un peu d'espace ; une lampe en garde davantage, pour qu'on voie son halo.
   const mini = e.source === 'meuble' ? (e.eclaireLaNuit ? 1.4 : 0.95) : e.eclaireLaNuit ? 2.9 : 1.4;
-  return { cx: (b.x0 + b.x1) / 2, cy: (b.y0 + b.y1) / 2, hauteur: Math.max(mini, cote * 1.24) };
+  return { cx: (b.x0 + b.x1) / 2, cy: (b.y0 + b.y1) / 2, hauteur: impose ?? Math.max(mini, cote * 1.24) };
+}
+
+/** Hauteur (m) que montre d'ordinaire la vignette carrée d'un meuble ou d'un objet d'extérieur. */
+export const hauteurCadre = (e: EntreeCatalogue): number => cadrer(e, 0).hauteur;
+
+/** Place prise par un objet et un peu de sol autour (m), pour le montrer à sa vraie taille. */
+export function placeReelle(e: EntreeCatalogue): { l: number; h: number } {
+  const boites = e.modeles.map((_, i) => encombrement(e, i));
+  const cote = (f: (b: Boite) => number): number => Math.max(0.9, Math.max(...boites.map(f)) + 0.3);
+  return { l: cote((b) => b.x1 - b.x0), h: cote((b) => b.y1 - b.y0) };
 }
 
 const gazon = (zone: Vec[], graine: number): ObjetScene => ({ couche: 'sol', dessiner: (ctx) => herbe(ctx, zone, { graine }) });
@@ -108,7 +118,7 @@ function assorti(liste: Readonly<Record<string, { id: string; niveau: number }>>
   return (tous.filter((m) => m.niveau <= niveau).pop() ?? tous[0]!).id;
 }
 
-function scene(e: EntreeCatalogue, modele: number, rapport: number): { objets: ObjetScene[]; cadre: Cadre } {
+function scene(e: EntreeCatalogue, modele: number, rapport: number, hauteur?: number): { objets: ObjetScene[]; cadre: Cadre } {
   const graine = graineDe(e.cle, modele);
   const zoneDe = (c: Cadre, marge = 0): Vec[] => rectangle(c.cx, c.cy, c.hauteur * rapport + marge, c.hauteur + marge);
   const centre = (hauteur: number): Cadre => ({ cx: 0, cy: 0, hauteur });
@@ -125,12 +135,12 @@ function scene(e: EntreeCatalogue, modele: number, rapport: number): { objets: O
     const plan: PlanMaison = {
       id: e.cle, x: 0, y: 0, angle: 0, toit: assorti(TOITS, e.niveau), graine,
       pieces: [{ id: 'p', contour: [{ x, y }, { x: x + 9, y }, { x: x + 9, y: y + 3 }, { x, y: y + 3 }], sol: assorti(SOLS, e.niveau), mur: e.id }],
-      ouvertures: [{ id: 'f', type: 'fenetre', pieceId: 'p', cote: 0, position: 0.21, largeur: 0.8 }],
+      ouvertures: [{ id: 'f', type: 'fenetre', pieceId: 'p', cote: 0, position: (cadre.hauteur * rapport - 0.6) / 2 / 9, largeur: 0.8 }],
     };
     return { cadre, objets: [gazon(zoneDe(cadre, 0.4), graine), ...maison(plan, 0, { x: 0.6, y: y + 2.4 })] };
   }
   if (e.source === 'toit') {
-    const cadre = { cx: 0, cy: 0.3, hauteur: 4.7 };
+    const cadre = { cx: 0, cy: 0.3, hauteur: Math.max(4.7, 6.2 / rapport) };
     const plan: PlanMaison = {
       id: e.cle, x: -2.4, y: -1.35, angle: 0, toit: e.id, graine,
       pieces: [{ id: 'p', contour: [{ x: 0, y: 0 }, { x: 4.8, y: 0 }, { x: 4.8, y: 2.5 }, { x: 0, y: 2.5 }], sol: assorti(SOLS, e.niveau), mur: assorti(MURS, e.niveau) }],
@@ -141,7 +151,7 @@ function scene(e: EntreeCatalogue, modele: number, rapport: number): { objets: O
     };
     return { cadre, objets: [gazon(zoneDe(cadre, 0.4), graine), ...maison(plan, 1, { x: 2.4, y: 1.25 })] };
   }
-  const cadre = cadrer(e, modele);
+  const cadre = cadrer(e, modele, hauteur);
   const fond = e.source === 'meuble' ? plancher(assorti(SOLS, Math.min(2, e.niveau ?? 1)), zoneDe(cadre), cadre, graine, !e.eclaireLaNuit, zoneDe(cadre, 0.9)) : gazon(zoneDe(cadre, 0.4), graine);
   return { cadre, objets: [fond, ...objetsDe(e, modele)] };
 }
@@ -150,10 +160,10 @@ function scene(e: EntreeCatalogue, modele: number, rapport: number): { objets: O
 const maison = (plan: PlanMaison, opaciteToit: number, atre: Vec): ObjetScene[] =>
   creerMaison(plan, { opaciteToit, piecesEclairees: ['p'], meubles: { p: creerMeuble('atre_pierre', atre.x, atre.y, Math.PI, { graine: plan.graine }) } });
 
-/** Peint un modèle sur toute la surface du canevas (dont `width` et `height` sont déjà réglés). */
-export function dessinerVignette(canevas: HTMLCanvasElement, e: EntreeCatalogue, modele: number, nuit: boolean): void {
+/** Peint un modèle sur toute la surface du canevas (dont `width` et `height` sont déjà réglés). `hauteur` : mètres montrés de haut en bas, pour comparer des objets à la même échelle. */
+export function dessinerVignette(canevas: HTMLCanvasElement, e: EntreeCatalogue, modele: number, nuit: boolean, hauteur?: number): void {
   const { width, height } = canevas;
-  const { objets, cadre } = scene(e, modele, width / height);
+  const { objets, cadre } = scene(e, modele, width / height, hauteur);
   const echelle = height / cadre.hauteur;
   rendreScene(canevas.getContext('2d')!, objets, envPourHeure(nuit ? HEURE_NUIT : HEURE_JOUR, { pxParM: echelle, temps: 1.3 }), {
     cx: cadre.cx, cy: cadre.cy, echelle, px: 0, py: 0, largeur: width, hauteur: height,

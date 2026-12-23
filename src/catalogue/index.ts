@@ -1,7 +1,7 @@
 import { EXTERIEUR, type DefExterieur } from '../donnees/exterieur';
 import { MURS, SOLS, TOITS, type MateriauMur, type MateriauSol, type MateriauToit } from '../donnees/materiaux';
 import { MEUBLES, type FicheMeuble } from '../donnees/meubles';
-import { NIVEAUX, type Niveau } from '../donnees/niveaux';
+import { NIVEAUX } from '../donnees/niveaux';
 
 /**
  * Catalogue de tout ce qui se construit, lu dans `src/donnees/`. Aucun dessin ici.
@@ -20,6 +20,8 @@ export type Taille =
 export interface EntreeCatalogue {
   /** Unique dans tout le catalogue (deux fichiers peuvent employer le même `id`). */
   cle: string;
+  /** Adresse de sa fiche dans la page : lettres, chiffres et tirets seulement. */
+  ancre: string;
   id: string;
   source: SourceCatalogue;
   nom: string;
@@ -39,6 +41,8 @@ export interface GroupeCatalogue {
 export interface SectionCatalogue {
   id: string;
   titre: string;
+  /** Ce que contient la section, en une phrase. */
+  phrase: string;
   groupes: GroupeCatalogue[];
 }
 
@@ -62,14 +66,14 @@ const SOURCES: SourcesCatalogue = { murs: MURS, sols: SOLS, toits: TOITS, meuble
 
 /** Titre des catégories de meubles, dans l'ordre d'affichage. Une catégorie nouvelle s'ajoute à la suite, et est signalée. */
 const TITRES_MEUBLES: Readonly<Record<string, string>> = {
-  lit: 'Lits', rangement: 'Rangements', cuisson: 'Feux et cuisson', table: 'Tables', siege: 'Sièges',
-  bain: 'Bain', lumiere: 'Bougies et lanternes', decor: 'Plantes et décor',
+  lit: 'Lits', rangement: 'Rangements', cuisson: 'Cuisson', table: 'Tables', siege: 'Sièges',
+  lumiere: 'Bougies et lanternes', bain: 'Bain', decor: 'Plantes et décor',
 };
 
-const SECTIONS_EXTERIEUR: readonly { id: string; titre: string; categories: readonly string[] }[] = [
-  { id: 'plantes', titre: 'Arbres et plantes', categories: ['arbre', 'vegetation', 'fleurs'] },
-  { id: 'clotures', titre: 'Clôtures, murets et haies', categories: ['cloture'] },
-  { id: 'lumieres', titre: 'Lumières extérieures', categories: ['lumiere'] },
+const SECTIONS_EXTERIEUR: readonly { id: string; titre: string; phrase: string; categories: readonly string[] }[] = [
+  { id: 'plantes', titre: 'Arbres et plantes', phrase: 'De quoi faire un jardin vivant.', categories: ['arbre', 'vegetation', 'fleurs'] },
+  { id: 'clotures', titre: 'Clôtures', phrase: 'Piquets, murets et haies, à la longueur voulue.', categories: ['cloture'] },
+  { id: 'lumieres', titre: 'Lumières', phrase: 'Pour éclairer la nuit, dehors.', categories: ['lumiere'] },
 ];
 
 const parNiveau = (a: EntreeCatalogue, b: EntreeCatalogue): number => (a.niveau ?? 0) - (b.niveau ?? 0);
@@ -89,7 +93,7 @@ export function listerCatalogue(sources: SourcesCatalogue = SOURCES): Catalogue 
       if (!m && nom) signalements.push(`${source} « ${id} » : il manque le nom du modèle ${i + 1}.`);
     });
     return {
-      cle: `${source}-${id}`, id, source,
+      cle: `${source}-${id}`, ancre: `${source}-${id}`.toLowerCase().replace(/[^a-z0-9]+/g, '-'), id, source,
       nom: nom || `Sans nom (${id})`,
       niveau: reste.niveau,
       taille: reste.taille,
@@ -120,19 +124,19 @@ export function listerCatalogue(sources: SourcesCatalogue = SOURCES): Catalogue 
     return { categorie: f.categorie as string, e: entree('exterieur', id, f.nom, f.modeles.map((m) => m.nom), { niveau: f.niveau, taille, eclaire: !!f.lumiere }) };
   });
   const sectionsDehors = SECTIONS_EXTERIEUR.map((s): SectionCatalogue => ({
-    id: s.id, titre: s.titre, groupes: [{ entrees: dehors.filter((d) => s.categories.includes(d.categorie)).map((d) => d.e).sort(parNiveau) }],
+    id: s.id, titre: s.titre, phrase: s.phrase, groupes: [{ entrees: dehors.filter((d) => s.categories.includes(d.categorie)).map((d) => d.e).sort(parNiveau) }],
   }));
   const sansSection = dehors.filter((d) => !SECTIONS_EXTERIEUR.some((s) => s.categories.includes(d.categorie)));
   if (sansSection.length) {
     for (const c of new Set(sansSection.map((d) => d.categorie))) signalements.push(`Catégorie d'extérieur « ${c} » : aucune section ne lui correspond.`);
-    sectionsDehors.push({ id: 'autres', titre: 'Autres objets extérieurs', groupes: [{ entrees: sansSection.map((d) => d.e).sort(parNiveau) }] });
+    sectionsDehors.push({ id: 'autres', titre: 'Autres objets', phrase: 'Tout ce qui se pose dehors.', groupes: [{ entrees: sansSection.map((d) => d.e).sort(parNiveau) }] });
   }
 
   const sections: SectionCatalogue[] = [
-    { id: 'murs', titre: 'Murs', groupes: [{ entrees: murs.sort(parNiveau) }] },
-    { id: 'sols', titre: 'Sols', groupes: [{ entrees: sols.sort(parNiveau) }] },
-    { id: 'toits', titre: 'Toits', groupes: [{ entrees: toits.sort(parNiveau) }] },
-    { id: 'meubles', titre: 'Meubles', groupes: groupesMeubles },
+    { id: 'murs', titre: 'Murs', phrase: 'Ce qui tient la maison debout.', groupes: [{ entrees: murs.sort(parNiveau) }] },
+    { id: 'sols', titre: 'Sols', phrase: 'Sous les pieds, pièce par pièce.', groupes: [{ entrees: sols.sort(parNiveau) }] },
+    { id: 'toits', titre: 'Toits', phrase: 'La maison vue du ciel.', groupes: [{ entrees: toits.sort(parNiveau) }] },
+    { id: 'meubles', titre: 'Meubles', phrase: 'Dormir, ranger, cuisiner, s’éclairer.', groupes: groupesMeubles },
     ...sectionsDehors,
   ];
   return { ...totaux(sections), signalements };
@@ -149,9 +153,6 @@ export function filtrerCatalogue(c: Catalogue, niveau?: number): Catalogue {
   }));
   return { ...totaux(sections.filter((s) => s.groupes.length)), signalements: c.signalements };
 }
-
-/** Les niveaux qui ont au moins un élément à montrer. */
-export const niveauxPresents = (c: Catalogue): Niveau[] => NIVEAUX.filter((n) => filtrerCatalogue(c, n.numero).nbElements > 0);
 
 export function texteNiveau(niveau: number): string {
   const nom = NIVEAUX.find((n) => n.numero === niveau)?.nom;
@@ -170,3 +171,51 @@ export function texteTaille(t: Taille): string {
     case 'mur': return `${nombre(t.epaisseur)} m d’épaisseur, ${nombre(t.hauteur)} m de haut`;
   }
 }
+
+/** Sans accents ni majuscules, pour comparer ce qui est écrit au doigt. */
+const simplifier = (texte: string): string[] =>
+  texte.toLowerCase().replace(/œ/g, 'oe').normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
+const sansPluriel = (mot: string): string => (mot.length > 3 ? mot.replace(/[sx]$/, '') : mot);
+
+export interface Trouvaille {
+  e: EntreeCatalogue;
+  /** Premier modèle dont le nom correspond, quand celui de l'élément ne suffit pas. */
+  modele?: number;
+}
+
+/** Les éléments dont le nom, ou celui d'un modèle, contient un début de mot pour chaque mot cherché. Recherche vide : tout. */
+export function chercher(c: Catalogue, texte: string): { section: SectionCatalogue; trouvailles: Trouvaille[] }[] {
+  const mots = simplifier(texte).map(sansPluriel);
+  const correspond = (...noms: string[]): boolean => {
+    const la = simplifier(noms.join(' '));
+    return mots.every((m) => la.some((x) => x.startsWith(m)));
+  };
+  return c.sections.flatMap((section) => {
+    const trouvailles = entreesDe(section).flatMap((e): Trouvaille[] => {
+      if (correspond(e.nom)) return [{ e }];
+      const modele = e.modeles.findIndex((m) => correspond(e.nom, m));
+      return modele < 0 ? [] : [{ e, modele }];
+    });
+    return trouvailles.length ? [{ section, trouvailles }] : [];
+  });
+}
+
+/** Les autres éléments du même groupe (une catégorie de meubles, sinon la section), du plus modeste au plus riche. */
+export function memeFamille(c: Catalogue, e: EntreeCatalogue): EntreeCatalogue[] {
+  const groupe = c.sections.flatMap((s) => s.groupes).find((g) => g.entrees.some((x) => x.cle === e.cle));
+  return groupe?.entrees.filter((x) => x.cle !== e.cle) ?? [];
+}
+
+/** Ce que le niveau d'un élément débloque d'autre. */
+export const memeNiveau = (c: Catalogue, e: EntreeCatalogue): EntreeCatalogue[] =>
+  c.sections.flatMap(entreesDe).filter((x) => x.niveau === e.niveau && x.cle !== e.cle);
+
+/** Allure des maisons à chaque niveau, reprise du cahier des charges (PROMPT.md, section 5). */
+const ALLURES: Readonly<Record<number, string>> = {
+  1: 'Une ou deux pièces, toit rapiécé.', 2: 'Une ou deux pièces, toit rapiécé.',
+  3: 'Étage, cave, garde-manger, lucarnes.', 4: 'Étage, cave, garde-manger, lucarnes.',
+  5: 'Ailes, salon, bureau, terrasse.', 6: 'Ailes, salon, bureau, terrasse.',
+  7: 'Bibliothèque, jardin clos, galerie, balcons.', 8: 'Bibliothèque, jardin clos, galerie, balcons.',
+  9: 'Cour intérieure, tour, chapelle.',
+};
+export const allureMaison = (niveau: number): string => ALLURES[niveau] ?? '';

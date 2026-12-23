@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CLE_MOMENT } from '../src/catalogue/moment';
 
 const html = readFileSync('catalogue.html', 'utf8');
+const htmlStyle = readFileSync('style.html', 'utf8');
 const theme = readFileSync('src/catalogue/theme.css', 'utf8');
 /** Le vrai script de tête de page, exécuté avec un faux navigateur. */
 const script = /<script>([\s\S]*?)<\/script>/.exec(html)![1]!;
@@ -43,8 +44,13 @@ describe('moment de départ du catalogue', () => {
     expect(ouvrir({ sombre: true, adresse: '?jour' }).moment).toBe('jour');
   });
 
-  it('donne à la barre du téléphone la couleur de fond de chaque thème', () => {
-    const fonds = [...theme.matchAll(/^ {2}--fond: (#\w+);/gm)].map((m) => m[1]);
+  it('donne à la barre du téléphone la couleur de l’en-tête dans chaque thème', () => {
+    const fonds = [...theme.matchAll(/^ {2}--entete: (#\w+);/gm)].map((m) => m[1]);
     expect(fonds).toEqual([couleurs['data-jour'], couleurs['data-nuit']]);
+  });
+
+  it('est le même dans la planche de style', () => {
+    const tete = (page: string): string => page.slice(0, page.indexOf('<link rel="icon"'));
+    expect(tete(htmlStyle)).toBe(tete(html));
   });
 });

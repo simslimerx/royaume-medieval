@@ -1,12 +1,15 @@
 /**
  * Produit une page du projet en un seul fichier HTML autonome (script et style dedans, aucun accès réseau).
  *   npm run catalogue:fichier                  -> dist-fichier/catalogue.html
- *   node scripts/fichier-unique.mjs index      -> dist-fichier/index.html
+ *   npm run style:fichier                      -> dist-fichier/style.html
+ * Un fichier seul ne connaît pas l'adresse des autres pages. On peut les donner ; un lien sans adresse est masqué :
+ *   ADRESSE_CATALOGUE=https://... ADRESSE_STYLE=https://... ADRESSE_JEU=https://... npm run catalogue:fichier
  * Réglages volontairement indépendants de vite.config.ts, qui décrit le site à plusieurs pages.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { build } from 'vite';
+import { constantes } from './constantes.mjs';
 
 const page = `${(process.argv[2] ?? '').replace(/\.html$/, '')}.html`;
 if (page === '.html') {
@@ -14,10 +17,20 @@ if (page === '.html') {
   process.exit(1);
 }
 
+const adresse = (nom) => {
+  const valeur = process.env[nom] ?? '';
+  if (valeur && !/^https?:\/\//.test(valeur)) {
+    console.error(`${nom} doit commencer par https:// (reçu : ${valeur})`);
+    process.exit(1);
+  }
+  return valeur;
+};
+
 const { output } = await build({
   configFile: false,
   logLevel: 'warn',
   base: './',
+  define: constantes({ catalogue: adresse('ADRESSE_CATALOGUE'), style: adresse('ADRESSE_STYLE'), jeu: adresse('ADRESSE_JEU') }),
   build: {
     write: false,
     modulePreload: false,
