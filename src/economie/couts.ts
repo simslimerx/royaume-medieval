@@ -7,7 +7,7 @@ import {
   RECETTES_OUVERTURES, RECETTES_SOLS, RECETTES_TOITS, SORTES_BIJOUX, TAUX_DEMOLITION, TRANSFORMATIONS, type Coproduction, type Quantites,
   type Recette, type RecetteExterieur, type RecetteMeuble, type Transformation,
 } from '../donnees/recettes';
-import { RESSOURCES, type FicheRessource, type IdPrimaire, type IdRessource } from '../donnees/ressources';
+import { RESSOURCES, type FicheRessource, type IdDeBase, type IdRessource } from '../donnees/ressources';
 import { type Ouverture, type PlanMaison, placerOuvertures, segmentsMur } from '../modele/plan';
 import { aire } from '../rendu/formes';
 
@@ -16,8 +16,8 @@ import { aire } from '../rendu/formes';
  * Les valeurs rendues sont exactes : on arrondit seulement pour l'affichage.
  */
 
-/** Prix du marché du moment pour des ressources primaires ; ce qui manque garde sa valeur de base, ou le coût de sa recette. */
-export type PrixPrimaires = Readonly<Partial<Record<IdPrimaire, number>>>;
+/** Prix du marché du moment pour des ressources primaires ou importées ; ce qui manque garde sa valeur de base, ou le coût de sa recette. */
+export type PrixPrimaires = Readonly<Partial<Record<IdDeBase, number>>>;
 
 export interface Cout {
   /** Quantité de chaque ressource à fournir. */
@@ -65,7 +65,7 @@ export function evaluateur(prix: PrixPrimaires = {}, sources: Sources = SOURCES,
     const connu = connus.get(id);
     if (connu !== undefined) return connu;
     if (!Object.hasOwn(fiches, id)) throw new Error(`Ressource inconnue : ${id}`);
-    let cout = prix[id as IdPrimaire] ?? fiches[id]!.valeur;
+    let cout = prix[id as IdDeBase] ?? fiches[id]!.valeur;
     if (cout !== undefined) {
       if (!Number.isFinite(cout) || cout < 0) throw new Error(`Prix illisible pour ${id} : ${cout}`);
     } else {
@@ -261,8 +261,8 @@ export function valeurDemolition(cout: Pick<Cout, 'materiaux'>, options: { taux?
 }
 
 export interface Deplie {
-  /** Tout ce qu'il faut récolter. */
-  primaires: Partial<Record<IdPrimaire, number>>;
+  /** Tout ce qu'il faut récolter, ou acheter aux caravanes. */
+  primaires: Partial<Record<IdDeBase, number>>;
   /** Jours de travail des ateliers pour transformer ces récoltes, par métier. */
   travail: Partial<Record<IdMetier, number>>;
 }
@@ -274,8 +274,8 @@ export interface Deplie {
 export function deplier(materiaux: Quantites): Deplie {
   const res: Deplie = { primaires: {}, travail: {} };
   const suivre = (id: IdRessource, q: number): void => {
-    if (RESSOURCES[id].groupe === 'primaire') {
-      const p = id as IdPrimaire;
+    if (RESSOURCES[id].groupe === 'primaire' || RESSOURCES[id].groupe === 'importee') {
+      const p = id as IdDeBase;
       res.primaires[p] = (res.primaires[p] ?? 0) + q;
       return;
     }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MEUBLES } from '../../src/donnees/meubles';
 import { METIERS, type IdMetier } from '../../src/donnees/metiers';
 import { COPRODUCTIONS, RECETTES_EXTERIEUR, RECETTES_MEUBLES, TRANSFORMATIONS } from '../../src/donnees/recettes';
-import { RESSOURCES, type IdPrimaire, type IdRessource } from '../../src/donnees/ressources';
+import { RESSOURCES, type IdDeBase, type IdRessource } from '../../src/donnees/ressources';
 import {
   additionner, coutBatiment, coutBijou, coutExterieur, coutMeuble, coutRecette, coutRessource, deplier, evaluateur, sourcesDe, joursEnClair, nombre, pieces, quantiteEnClair, recetteEnClair, valeurDemolition,
 } from '../../src/economie';
@@ -11,7 +11,7 @@ import { exterieurs, ids, meubles } from './outils';
 const toutes = Object.keys(RESSOURCES) as IdRessource[];
 const fabriquees = Object.keys(TRANSFORMATIONS) as (keyof typeof TRANSFORMATIONS)[];
 const S = (m: IdMetier): number => METIERS[m].salaire;
-const V = (id: IdPrimaire): number => RESSOURCES[id].valeur!;
+const V = (id: IdDeBase): number => RESSOURCES[id].valeur!;
 
 describe('coutRessource', () => {
   it('vaut la valeur de base pour une ressource récoltée', () => {
@@ -171,7 +171,7 @@ describe('deplier', () => {
   it('explique tout le coût de chaque objet du jeu : récoltes + travail', () => {
     for (const c of [...meubles.map((m) => coutMeuble(m.id)), ...exterieurs.map((e) => coutExterieur(e.id, 3)), coutBatiment('serre'), coutBijou('diamant')]) {
       const { primaires, travail } = deplier(c.materiaux);
-      const recoltes = ids(primaires).reduce((s, id) => s + primaires[id as IdPrimaire]! * coutRessource(id), 0);
+      const recoltes = ids(primaires).reduce((s, id) => s + primaires[id as IdDeBase]! * coutRessource(id), 0);
       const ateliers = (Object.keys(travail) as IdMetier[]).reduce((s, m) => s + travail[m]! * S(m), 0);
       expect(recoltes + ateliers + c.mainDoeuvre).toBeCloseTo(c.total);
     }

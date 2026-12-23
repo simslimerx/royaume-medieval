@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EXTERIEUR } from '../../src/donnees/exterieur';
 import { MURS, SOLS, TOITS } from '../../src/donnees/materiaux';
+import { MEUBLES } from '../../src/donnees/meubles';
 import { OUVERTURES } from '../../src/donnees/ouvertures';
 import { METIERS } from '../../src/donnees/metiers';
 import {
@@ -33,17 +34,18 @@ const recettes: [string, Recette][] = [
   ...Object.entries(RECETTES_OUVERTURES),
 ];
 
-describe('les 58 ressources', () => {
+describe('les 60 ressources', () => {
   it('suivent la liste du cahier des charges, groupe par groupe', () => {
-    expect(ressources).toHaveLength(58);
+    expect(ressources).toHaveLength(60);
     expect(groupe('primaire')).toEqual([
       'bois', 'pierre', 'argile', 'sable', 'charbon', 'fer', 'cuivre', 'or', 'marbre', 'lapis_lazuli', 'emeraude', 'diamant', 'ble', 'riz', 'legumes',
-      'fruits', 'laine', 'lait', 'poisson', 'peaux', 'fourrage', 'graines_plants', 'paille', 'osier', 'plomb', 'ardoise', 'teinture', 'plumes', 'sel',
+      'fruits', 'laine', 'lait', 'poisson', 'peaux', 'fourrage', 'graines_plants', 'paille', 'osier', 'plomb', 'etain', 'ardoise', 'teinture', 'plumes', 'sel',
     ]);
+    expect(groupe('importee')).toEqual(['bois_precieux']);
     expect(groupe('construction')).toEqual(['planches', 'briques', 'tuiles', 'verre', 'pierre_taillee', 'marbre_poli', 'clous', 'chaux']);
     expect(groupe('nourriture')).toEqual(['farine', 'pain', 'fromage', 'biere', 'vin', 'viande', 'poisson_fume', 'legumes_serre', 'miel']);
     expect(groupe('bien')).toEqual(['outils', 'tissu', 'vetements', 'cuir', 'tapis', 'meubles', 'poterie', 'bougies', 'livres', 'bijoux', 'suif', 'cire']);
-    expect(Object.fromEntries(['primaire', 'construction', 'nourriture', 'bien'].map((g) => [g, groupe(g).length]))).toEqual({ primaire: 29, construction: 8, nourriture: 9, bien: 12 });
+    expect(Object.fromEntries(['primaire', 'importee', 'construction', 'nourriture', 'bien'].map((g) => [g, groupe(g).length]))).toEqual({ primaire: 30, importee: 1, construction: 8, nourriture: 9, bien: 12 });
   });
 
   it('sont exactement huit au départ : les quatre premières, et de quoi faire chaume, torchis, paniers et jardin', () => {
@@ -55,8 +57,16 @@ describe('les 58 ressources', () => {
     for (const r of ressources) expect(r.terrain !== undefined, r.id).toBe(r.groupe === 'primaire');
   });
 
-  it('ont soit une valeur et un récolteur, soit une recette, jamais les deux', () => {
-    for (const r of ressources) {
+  it('importées, elles n’ont qu’un prix d’achat : ni terrain, ni récolteur, ni recette', () => {
+    for (const r of ressources.filter((x) => x.groupe === 'importee')) {
+      expect(r.valeur, r.id).toBeGreaterThan(0);
+      expect([r.terrain, r.metier], r.id).toEqual([undefined, undefined]);
+      expect(produites, r.id).not.toContain(r.id);
+    }
+  });
+
+  it('du pays, elles ont soit une valeur et un récolteur, soit une recette, jamais les deux', () => {
+    for (const r of ressources.filter((x) => x.groupe !== 'importee')) {
       const recoltee = !produites.includes(r.id);
       expect(r.valeur !== undefined && r.valeur > 0, r.id).toBe(recoltee);
       expect(r.metier !== undefined, r.id).toBe(recoltee);
@@ -73,7 +83,7 @@ describe('les 58 ressources', () => {
 
   it('ont toutes un nom et une unité lisibles', () => {
     for (const r of ressources) for (const t of [r.nom, r.unite, ...r.compte]) expect(t.trim(), r.id).toBeTruthy();
-    expect(new Set(ressources.map((r) => r.nom)).size).toBe(58);
+    expect(new Set(ressources.map((r) => r.nom)).size).toBe(60);
   });
 });
 
@@ -91,7 +101,7 @@ describe('les métiers', () => {
 describe('les recettes', () => {
   it('couvrent toutes les ressources non primaires, une seule fois chacune', () => {
     expect(new Set(produites).size).toBe(produites.length);
-    for (const r of ressources) if (r.groupe !== 'primaire') expect(produites, r.id).toContain(r.id);
+    for (const r of ressources) if (r.groupe !== 'primaire' && r.groupe !== 'importee') expect(produites, r.id).toContain(r.id);
     for (const id of produites) expect(Object.hasOwn(RESSOURCES, id), id).toBe(true);
   });
 
@@ -146,6 +156,15 @@ describe('les recettes', () => {
   it('existent pour chaque fiche de meuble et d’extérieur', () => {
     for (const m of meubles) expect(() => recetteMeuble(m.id), m.id).not.toThrow();
     for (const e of exterieurs) expect(() => recetteExterieur(e.id), e.id).not.toThrow();
+  });
+
+  it('mettent de l’étain dans l’étain, et du bois précieux dans tout ce qui est marqueté', () => {
+    for (const id of ['baignoire_etain', 'buffet']) expect(ids(recetteMeuble(id).materiaux), id).toContain('etain');
+    expect(ids(recetteMeuble('baignoire_etain').materiaux)).not.toEqual(expect.arrayContaining(['plomb']));
+    expect(ids(RECETTES_FINITIONS.marquete.materiaux)).toContain('bois_precieux');
+    const marquetes = Object.values(MEUBLES).filter((m) => m.id === 'armoire_marquetee' || (m.finition === 'marquete' && recetteMeuble(m.id).materiaux.planches));
+    expect(marquetes.length).toBeGreaterThanOrEqual(5);
+    for (const m of marquetes) expect(ids(recetteMeuble(m.id).materiaux), m.id).toContain('bois_precieux');
   });
 
   it('existent pour chaque matériau de mur, de sol et de toit, sans recette en trop', () => {

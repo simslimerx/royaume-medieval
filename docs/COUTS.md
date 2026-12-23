@@ -23,19 +23,19 @@ En jours de salaire d’un paysan, s’il ne dépensait rien d’autre :
 | Clôture de piquets, 20 m | 114 | 11 jours |
 | Chaumière d’une pièce | 526 | 53 jours |
 | Chaumière de deux pièces | 915 | environ 3 mois |
-| Maison d’artisan en L | 4 290 | environ 14 mois |
-| Petite tour octogonale | 1 904 | environ 6 mois |
+| Maison d’artisan en L | 3 800 | environ 13 mois |
+| Petite tour octogonale | 1 741 | environ 6 mois |
 | Serre de 20 m² | 1 514 | environ 5 mois |
 | Bijou au lapis-lazuli | 290 | 29 jours |
 | Bijou à l’émeraude | 420 | 42 jours |
 | Bijou au diamant | 670 | environ 2 mois |
 
-## Les 58 ressources
+## Les 60 ressources
 La valeur est celle d’**une** unité : une bûche, un sac, une planche…
 
-### Ressources primaires (29)
+### Ressources primaires (30)
 
-Ces valeurs sont les seules choisies à la main : elles représentent le travail de récolte. L’étoile * marque les exceptions, calculées elles aussi par une recette : ce qui sort d’une moisson, et ce que donnent des bêtes à nourrir.
+Ces valeurs sont choisies à la main : elles représentent le travail de récolte. L’étoile * marque les exceptions, calculées elles aussi par une recette : ce qui sort d’une moisson, et ce que donnent des bêtes à nourrir.
 
 | Ressource | Vient de | Niv. | Valeur |
 |---|---|---:|---:|
@@ -63,11 +63,20 @@ Ces valeurs sont les seules choisies à la main : elles représentent le travail
 | Cuivre (barre) | Montagne | 4 | 12 |
 | Ardoise (pile) | Montagne | 5 | 4 |
 | Plomb (barre) | Montagne | 5 | 10 |
+| Étain (barre) | Montagne | 5 | 14 |
 | Marbre (bloc) | Montagne | 6 | 25 |
 | Or (pépite) | Montagne | 6 | 120 |
 | Lapis-lazuli (pierre) | Montagne | 7 | 90 |
 | Émeraude (gemme) | Montagne | 7 | 180 |
 | Diamant (gemme) | Montagne | 8 | 350 |
+
+### Ressources importées (1)
+
+Ce genre de ressource ne pousse pas au village et ne s’y fabrique pas : on l’**achète aux caravanes**. Sa valeur est ce prix d’achat, choisi à la main. Il pourra changer selon la ville et la saison.
+
+| Ressource | Vient de | Niv. | Prix d’achat |
+|---|---|---:|---:|
+| Bois précieux (planche) | Caravanes | 7 | 30 |
 
 ### Matériaux de construction (8)
 
@@ -238,8 +247,8 @@ Chaque famille de meubles monte du niveau 1 au niveau 9, et le prix monte à cha
 | Lit sculpté | 4 | 403 | 40 jours |
 | Lit à colonnes | 5 | 676 | environ 2 mois |
 | Lit à rideaux | 6 | 1 194 | environ 4 mois |
-| Lit à courtines de velours | 7 | 2 086 | environ 7 mois |
-| Baldaquin | 8 | 4 174 | environ 14 mois |
+| Lit à courtines de velours | 7 | 2 084 | environ 7 mois |
+| Baldaquin | 8 | 4 162 | environ 14 mois |
 | Baldaquin doré | 9 | 8 505 | environ 2,3 ans |
 
 ### Rangements, du niveau 1 au niveau 9
@@ -251,10 +260,10 @@ Chaque famille de meubles monte du niveau 1 au niveau 9, et le prix monte à cha
 | Coffre | 2 | 55 | 5 jours |
 | Étagère | 3 | 79 | 8 jours |
 | Armoire | 4 | 181 | 18 jours |
-| Buffet | 5 | 297 | 30 jours |
+| Buffet | 5 | 315 | 31 jours |
 | Commode | 6 | 534 | 53 jours |
-| Cabinet à tiroirs | 7 | 1 048 | environ 3 mois |
-| Armoire marquetée | 8 | 2 090 | environ 7 mois |
+| Cabinet à tiroirs | 7 | 1 054 | environ 4 mois |
+| Armoire marquetée | 8 | 2 094 | environ 7 mois |
 | Armoire à joyaux | 9 | 5 012 | environ 17 mois |
 
 ### Cuisson, du niveau 1 au niveau 9
@@ -281,7 +290,7 @@ Chaque famille de meubles monte du niveau 1 au niveau 9, et le prix monte à cha
 | Table cirée | 4 | 149 | 15 jours |
 | Table ronde | 5 | 237 | 24 jours |
 | Table sculptée | 6 | 425 | 42 jours |
-| Table marquetée | 7 | 904 | environ 3 mois |
+| Table marquetée | 7 | 906 | environ 3 mois |
 | Table en marbre | 8 | 1 997 | environ 7 mois |
 | Table de banquet | 9 | 4 490 | environ 15 mois |
 
@@ -296,7 +305,7 @@ Chaque famille de meubles monte du niveau 1 au niveau 9, et le prix monte à cha
 | Banc à coussins | 4 | 113 | 11 jours |
 | Chaise à haut dossier | 5 | 176 | 18 jours |
 | Fauteuil | 6 | 335 | 33 jours |
-| Canapé | 7 | 754 | environ 3 mois |
+| Canapé | 7 | 759 | environ 3 mois |
 | Fauteuil brodé | 8 | 1 702 | environ 6 mois |
 | Trône | 9 | 4 016 | environ 13 mois |
 
@@ -310,7 +319,7 @@ Chaque famille de meubles monte du niveau 1 au niveau 9, et le prix monte à cha
 | Comptoir | 4 | 150 | 15 jours |
 | Bureau à casiers | 5 | 269 | 27 jours |
 | Secrétaire | 6 | 504 | 50 jours |
-| Table d’écriture marquetée | 7 | 996 | environ 3 mois |
+| Table d’écriture marquetée | 7 | 998 | environ 3 mois |
 | Bureau en marbre | 8 | 2 011 | environ 7 mois |
 | Cabinet royal | 9 | 4 820 | environ 16 mois |
 
@@ -338,18 +347,19 @@ Chaque famille de meubles monte du niveau 1 au niveau 9, et le prix monte à cha
 | Chandelier | 4 | 79 | 8 jours |
 | Lampe à huile | 5 | 114 | 11 jours |
 | Candélabre | 6 | 211 | 21 jours |
-| Torchère | 7 | 424 | 42 jours |
+| Torchère | 7 | 432 | 43 jours |
 | Lustre | 8 | 1 008 | environ 3 mois |
 | Lustre à diamants | 9 | 3 508 | environ 12 mois |
 
 ## Améliorer ou acheter
-Quand une famille peut monter d’un niveau, elle choisit pour chaque meuble : acheter le neuf, garder le sien et l’améliorer, ou faire les deux. **Améliorer coûte toujours moins cher qu’acheter**, même si la famille revend son ancien meuble.
+Quand une famille peut monter d’un niveau, elle choisit pour chaque meuble : acheter le neuf, garder le sien et l’améliorer, ou faire les deux. **Améliorer coûte toujours moins cher qu’acheter**, même si la famille revend son ancien meuble. Dans ces exemples, le meuble gardé est resté comme à l’achat.
 
 | Meuble gardé | Nouvelle finition | L’améliorer | Acheter neuf |
 |---|---|---:|---:|
-| Lit sculpté | Bois ciré, ferrures de laiton | 196 (29 %) | 676 (lit à colonnes) |
-| Chaise à haut dossier | Bois sculpté | 130 (39 %) | 335 (fauteuil) |
-| Commode | Marqueté de bois précieux | 498 (48 %) | 1 048 (cabinet à tiroirs) |
+| Coffre | Peint | 34 (42 %) | 79 (étagère) |
+| Lit de planches | Peint | 84 (39 %) | 216 (lit en bois) |
+| Lit sculpté | Bois ciré, ferrures de laiton | 331 (49 %) | 676 (lit à colonnes) |
+| Commode | Marqueté de bois précieux | 497 (47 %) | 1 054 (cabinet à tiroirs) |
 | Table marquetée | Sculpté et doré | 960 (48 %) | 1 997 (table en marbre) |
 | Fauteuil brodé | Doré et serti de pierres | 1 526 (38 %) | 4 016 (trône) |
 
@@ -358,14 +368,17 @@ Voici le prix pour un coffre. Un meuble plus grand en demande plus : un lit à c
 
 | Finition | Niv. | Recette | Coût |
 |---|---:|---|---:|
+| Raboté et huilé | 2 | 1 lot de graines et plants, ½ jour de menuisier | 11 |
+| Peint | 3 | 1 pot de teinture, 1 seau de lait, ¾ de jour de menuisier | 23 |
 | Bois ciré, ferrures de laiton | 5 | 2 pains de cire, 1 barre de cuivre, 1,5 jour de menuisier | 49 |
 | Bois sculpté | 6 | 1 pain de cire, 1 barre de cuivre, 3,5 jours d’ébéniste | 108 |
-| Marqueté de bois précieux | 7 | 4 planches, 1 pain de cire, 1 barre de cuivre, 7 jours d’ébéniste | 208 |
+| Marqueté de bois précieux | 7 | 2 planches de bois précieux, 1 pain de cire, 1 barre de cuivre, 5 jours d’ébéniste | 207 |
 | Sculpté et doré | 8 | 2 pépites d’or, 5 jours de doreur | 400 |
 | Doré et serti de pierres | 9 | 3 pépites d’or, 1 pierre de lapis-lazuli, 0,5 émeraude, 0,25 diamant, 5,5 jours d’orfèvre | 848 |
 
 - Un meuble amélioré compte pour **0,75** quand un meuble neuf compte pour 1 : pour faire monter sa maison, une famille doit donc aussi acheter du neuf.
 - Un meuble d’occasion se revend **50 %** de son prix.
+- Les améliorations commencent au niveau 2. Le niveau 4 n’apporte pas de finition nouvelle : pour y monter, une famille achète.
 - Les objets du niveau 1, les tapis et les plantes ne s’améliorent pas. Les meubles du niveau 9 ont déjà la plus belle finition.
 
 ## La recette de chaque meuble
@@ -381,9 +394,9 @@ Le travail est compté au nom de l’artisan qui en fait la plus grande part. To
 | Lit sculpté | 4 | 22 planches, 4 poignées de clous, 8 coupons de tissu, 4 toisons de laine, 6 sacs de plumes, 3 pots de teinture, 11 jours de menuisier | 403 |
 | Lit à colonnes | 5 | 40 planches, 6 poignées de clous, 2 barres de cuivre, 4 pains de cire, 14 coupons de tissu, 4 pots de teinture, 6 toisons de laine, 10 sacs de plumes, 16 jours de menuisier | 676 |
 | Lit à rideaux | 6 | 44 planches, 8 poignées de clous, 4 barres de cuivre, 4 pains de cire, 28 coupons de tissu, 8 pots de teinture, 14 sacs de plumes, 24 jours d’ébéniste | 1 194 |
-| Lit à courtines de velours | 7 | 50 planches, 8 poignées de clous, 6 barres de cuivre, 5 pains de cire, 44 coupons de tissu, 16 pots de teinture, 20 sacs de plumes, 48 jours d’ébéniste | 2 086 |
-| Baldaquin | 8 | 55 planches, 10 poignées de clous, 5 pains de cire, 56 coupons de tissu, 24 pots de teinture, 26 sacs de plumes, 8 pépites d’or, 70 jours de doreur | 4 174 |
-| Baldaquin doré | 9 | 60 planches, 10 poignées de clous, 64 coupons de tissu, 30 pots de teinture, 32 sacs de plumes, 8 peaux, 22 pépites d’or, 8 pierres de lapis-lazuli, 4 émeraudes, 2 diamants, 64 jours d’orfèvre | 8 505 |
+| Lit à courtines de velours | 7 | 50 planches, 6 planches de bois précieux, 8 poignées de clous, 6 barres de cuivre, 5 pains de cire, 44 coupons de tissu, 16 pots de teinture, 20 sacs de plumes, 41 jours d’ébéniste | 2 084 |
+| Baldaquin | 8 | 55 planches, 6 planches de bois précieux, 10 poignées de clous, 5 pains de cire, 56 coupons de tissu, 24 pots de teinture, 26 sacs de plumes, 8 pépites d’or, 64 jours de doreur | 4 162 |
+| Baldaquin doré | 9 | 60 planches, 8 planches de bois précieux, 10 poignées de clous, 64 coupons de tissu, 30 pots de teinture, 32 sacs de plumes, 8 peaux, 22 pépites d’or, 8 pierres de lapis-lazuli, 4 émeraudes, 2 diamants, 58 jours d’orfèvre | 8 505 |
 
 ### Rangements
 
@@ -394,11 +407,11 @@ Le travail est compté au nom de l’artisan qui en fait la plus grande part. To
 | Coffre | 2 | 6 planches, 2 poignées de clous, 1 barre de fer, 1,5 jour de menuisier | 55 |
 | Étagère | 3 | 10 planches, 2 poignées de clous, 3 pots en terre cuite, 2,25 jours de menuisier | 79 |
 | Armoire | 4 | 20 planches, 4 poignées de clous, 2 barres de fer, 6 jours de menuisier | 181 |
-| Buffet | 5 | 26 planches, 5 poignées de clous, 2 barres de cuivre, 1 barre de plomb, 2 pains de cire, 10 jours de menuisier | 297 |
+| Buffet | 5 | 26 planches, 5 poignées de clous, 2 barres de cuivre, 2 barres d’étain, 2 pains de cire, 10 jours de menuisier | 315 |
 | Commode | 6 | 30 planches, 5 poignées de clous, 4 barres de cuivre, 3 pains de cire, 15 jours d’ébéniste | 534 |
-| Cabinet à tiroirs | 7 | 36 planches, 6 poignées de clous, 6 barres de cuivre, 4 pains de cire, 33 jours d’ébéniste | 1 048 |
-| Armoire marquetée | 8 | 44 planches, 8 poignées de clous, 4 barres de cuivre, 4 pains de cire, 5 pépites d’or, 50 jours d’ébéniste | 2 090 |
-| Armoire à joyaux | 9 | 50 planches, 8 poignées de clous, 4 coupons de tissu, 2 pots de teinture, 12 pépites d’or, 5 pierres de lapis-lazuli, 4 émeraudes, 2 diamants, 38 jours d’orfèvre | 5 012 |
+| Cabinet à tiroirs | 7 | 36 planches, 8 planches de bois précieux, 6 poignées de clous, 6 barres de cuivre, 4 pains de cire, 24 jours d’ébéniste | 1 054 |
+| Armoire marquetée | 8 | 44 planches, 14 planches de bois précieux, 8 poignées de clous, 4 barres de cuivre, 4 pains de cire, 5 pépites d’or, 34 jours d’ébéniste | 2 094 |
+| Armoire à joyaux | 9 | 50 planches, 8 planches de bois précieux, 8 poignées de clous, 4 coupons de tissu, 2 pots de teinture, 12 pépites d’or, 5 pierres de lapis-lazuli, 4 émeraudes, 2 diamants, 32 jours d’orfèvre | 5 012 |
 
 ### Cuisson
 
@@ -424,7 +437,7 @@ Le travail est compté au nom de l’artisan qui en fait la plus grande part. To
 | Table cirée | 4 | 14 planches, 3 poignées de clous, 2 pains de cire, 5,5 jours de menuisier | 149 |
 | Table ronde | 5 | 20 planches, 4 poignées de clous, 1 barre de cuivre, 3 pains de cire, 8,5 jours de menuisier | 237 |
 | Table sculptée | 6 | 28 planches, 4 poignées de clous, 2 barres de cuivre, 3 pains de cire, 12 jours d’ébéniste | 425 |
-| Table marquetée | 7 | 32 planches, 4 poignées de clous, 4 barres de cuivre, 4 pains de cire, 29 jours d’ébéniste | 904 |
+| Table marquetée | 7 | 32 planches, 7 planches de bois précieux, 4 poignées de clous, 4 barres de cuivre, 4 pains de cire, 21 jours d’ébéniste | 906 |
 | Table en marbre | 8 | 20 dalles de marbre poli, 12 planches, 2 sacs de chaux, 5 pépites d’or, 35 jours de marbrier | 1 997 |
 | Table de banquet | 9 | 50 planches, 14 coupons de tissu, 8 pots de teinture, 4 pains de cire, 14 pépites d’or, 5 pierres de lapis-lazuli, 3 émeraudes, 38 jours d’orfèvre | 4 490 |
 
@@ -439,7 +452,7 @@ Le travail est compté au nom de l’artisan qui en fait la plus grande part. To
 | Banc à coussins | 4 | 8 planches, 2 poignées de clous, 3 coupons de tissu, 3 toisons de laine, 1 pot de teinture, 2,25 jours de menuisier | 113 |
 | Chaise à haut dossier | 5 | 8 planches, 3 poignées de clous, 1 barre de cuivre, 1 pain de cire, 2 pièces de cuir, 2 toisons de laine, 5,5 jours de menuisier | 176 |
 | Fauteuil | 6 | 12 planches, 4 poignées de clous, 1 barre de cuivre, 1 pain de cire, 4 coupons de tissu, 2 pots de teinture, 4 toisons de laine, 4 sacs de plumes, 8,5 jours de tapissier | 335 |
-| Canapé | 7 | 22 planches, 8 poignées de clous, 3 barres de cuivre, 2 pains de cire, 14 coupons de tissu, 6 pots de teinture, 8 toisons de laine, 10 sacs de plumes, 17 jours de tapissier | 754 |
+| Canapé | 7 | 22 planches, 2 planches de bois précieux, 8 poignées de clous, 3 barres de cuivre, 2 pains de cire, 14 coupons de tissu, 6 pots de teinture, 8 toisons de laine, 10 sacs de plumes, 14,5 jours de tapissier | 759 |
 | Fauteuil brodé | 8 | 14 planches, 6 poignées de clous, 10 coupons de tissu, 6 pots de teinture, 10 sacs de plumes, 5 pépites d’or, 31 jours de brodeur | 1 702 |
 | Trône | 9 | 8 dalles de marbre poli, 14 planches, 8 coupons de tissu, 4 pots de teinture, 6 sacs de plumes, 2 peaux, 14 pépites d’or, 3 pierres de lapis-lazuli, 2 émeraudes, 1 diamant, 25 jours d’orfèvre | 4 016 |
 
@@ -453,9 +466,9 @@ Le travail est compté au nom de l’artisan qui en fait la plus grande part. To
 | Comptoir | 4 | 18 planches, 4 poignées de clous, 1 barre de fer, 5 jours de menuisier | 150 |
 | Bureau à casiers | 5 | 26 planches, 5 poignées de clous, 2 barres de cuivre, 2 pains de cire, 9 jours de menuisier | 269 |
 | Secrétaire | 6 | 30 planches, 5 poignées de clous, 3 barres de cuivre, 3 pains de cire, 3 pièces de cuir, 13 jours d’ébéniste | 504 |
-| Table d’écriture marquetée | 7 | 32 planches, 4 poignées de clous, 6 barres de cuivre, 4 pains de cire, 1 plaque de verre, 1 pot de teinture, 31 jours d’ébéniste | 996 |
+| Table d’écriture marquetée | 7 | 32 planches, 7 planches de bois précieux, 4 poignées de clous, 6 barres de cuivre, 4 pains de cire, 1 plaque de verre, 1 pot de teinture, 23 jours d’ébéniste | 998 |
 | Bureau en marbre | 8 | 18 dalles de marbre poli, 16 planches, 2 pains de cire, 5 pépites d’or, 37 jours de marbrier | 2 011 |
-| Cabinet royal | 9 | 50 planches, 8 poignées de clous, 4 pains de cire, 4 pièces de cuir, 13 pépites d’or, 8 pierres de lapis-lazuli, 3 émeraudes, 45 jours d’orfèvre | 4 820 |
+| Cabinet royal | 9 | 50 planches, 10 planches de bois précieux, 8 poignées de clous, 4 pains de cire, 4 pièces de cuir, 13 pépites d’or, 8 pierres de lapis-lazuli, 3 émeraudes, 37,5 jours d’orfèvre | 4 820 |
 
 ### Bain
 
@@ -467,7 +480,7 @@ Le travail est compté au nom de l’artisan qui en fait la plus grande part. To
 | Baignoire en bois | 4 | 18 planches, 4 barres de fer, 2 coupons de tissu, 5 jours de menuisier | 178 |
 | Cuve doublée de drap | 5 | 24 planches, 5 barres de fer, 2 pains de cire, 5 coupons de tissu, 1 pot de teinture, 7,5 jours de menuisier | 287 |
 | Baignoire en cuivre | 6 | 28 barres de cuivre, 3 barres de plomb, 8 paniers de charbon, 13 jours de fondeur | 702 |
-| Baignoire d’étain | 7 | 32 barres de plomb, 14 barres de cuivre, 10 paniers de charbon, 29 jours de fondeur | 1 214 |
+| Baignoire d’étain | 7 | 40 barres d’étain, 10 paniers de charbon, 26 jours de fondeur | 1 214 |
 | Bain en pierre | 8 | 80 blocs de pierre taillée, 20 sacs de chaux, 8 barres de plomb, 4 barres de cuivre, 4 pépites d’or, 48 jours de marbrier | 2 398 |
 | Bassin en marbre | 9 | 70 dalles de marbre poli, 20 blocs de pierre taillée, 20 sacs de chaux, 10 barres de plomb, 10 pépites d’or, 10 pierres de lapis-lazuli, 3 émeraudes, 58 jours de marbrier | 6 045 |
 
@@ -481,7 +494,7 @@ Le travail est compté au nom de l’artisan qui en fait la plus grande part. To
 | Chandelier | 4 | 2 barres de cuivre, 3 pains de cire, 2 jours de forgeron | 79 |
 | Lampe à huile | 5 | 4 barres de cuivre, 1 plaque de verre, 1 pain de suif, 2,25 jours de fondeur | 114 |
 | Candélabre | 6 | 7 barres de cuivre, 2 paniers de charbon, 5 pains de cire, 4 jours de fondeur | 211 |
-| Torchère | 7 | 14 barres de cuivre, 2 barres de plomb, 4 paniers de charbon, 4 bûches, 9 jours de fondeur | 424 |
+| Torchère | 7 | 14 barres de cuivre, 2 barres d’étain, 4 paniers de charbon, 4 bûches, 9 jours de fondeur | 432 |
 | Lustre | 8 | 12 barres de cuivre, 4 barres de fer, 8 pains de cire, 4 pépites d’or, 13 jours de fondeur | 1 008 |
 | Lustre à diamants | 9 | 8 barres de cuivre, 4 barres de fer, 12 pains de cire, 10 pépites d’or, 4 diamants, 18 jours d’orfèvre | 3 508 |
 
@@ -586,7 +599,7 @@ Les objets marqués « le mètre » se tracent au doigt : leur coût est celui d
 | Fontaine | 4 | 30 blocs de pierre taillée, 6 sacs de chaux, 2 barres de cuivre, 15 jours de tailleur de pierre | 519 |
 | Statue | 5 | 10 blocs de pierre taillée, 1 sac de chaux, 25 jours de tailleur de pierre | 559 |
 | Kiosque | 5 | 40 planches, 10 poignées de clous, 10 blocs de pierre taillée, 20 piles de tuiles, 20 jours de charpentier | 653 |
-| Plaque commémorative | 6 | 6 barres de cuivre, 1 barre de plomb, 2 paniers de charbon, 1 bloc de pierre taillée, 6 jours de fondeur | 237 |
+| Plaque commémorative | 6 | 6 barres de cuivre, 1 barre d’étain, 2 paniers de charbon, 1 bloc de pierre taillée, 6 jours de fondeur | 241 |
 | Horloge publique | 6 | 20 blocs de pierre taillée, 8 barres de fer, 6 barres de cuivre, 2 plaques de verre, 0,5 pépite d’or, 25 jours de forgeron | 823 |
 
 ## Construire une maison
@@ -599,7 +612,7 @@ Au mètre. Le mur se compte plein, même derrière une porte ou une fenêtre.
 | Torchis | 1 | 3 paniers d’argile, 2 bottes de paille, 2 fagots d’osier, 1 bûche, 0,3 jour de maçon | 16 |
 | Murs de bois | 1 | 4 bûches, 1 bloc de pierre, 0,4 jour de charpentier | 17 |
 | Colombages et torchis | 2 | 5 bûches, 2 paniers d’argile, 1 botte de paille, 1 fagot d’osier, 0,6 jour de charpentier | 26 |
-| Murs de pierre | 3 | 8 blocs de pierre, 2 blocs de pierre taillée, 2 sacs de chaux, 1 jour de maçon | 56 |
+| Murs de pierre | 3 | 8 blocs de pierre, 2 blocs de pierre taillée, 1 sac de chaux, ¾ de jour de maçon | 46 |
 | Murs de brique | 4 | 8 piles de briques, 1 bloc de pierre taillée, 2 sacs de chaux, 0,9 jour de maçon | 73 |
 | Pierre de taille | 6 | 14 blocs de pierre taillée, 2,5 sacs de chaux, 1,8 jour de maçon | 121 |
 | Murs de marbre | 8 | 10 dalles de marbre poli, 6 blocs de pierre, 3 sacs de chaux, 0,15 pépite d’or, 3 jours de tailleur de pierre | 332 |
@@ -640,8 +653,8 @@ Au mètre carré de maison couverte, charpente comprise.
 |---|---:|---|---:|
 | Chaume | 1 | 6 bottes de paille, 0,5 bûche, 0,2 jour de charpentier | 7,6 |
 | Bardeaux de bois | 2 | 4 planches, 0,5 poignée de clous, 0,2 jour de charpentier | 14 |
+| Tuiles rouges | 3 | 2 piles de tuiles, 1 bûche, 0,25 poignée de clous, ¼ de jour de charpentier | 19 |
 | Lauzes | 3 | 5 blocs de pierre, 2 bûches, 0,3 jour de charpentier | 19 |
-| Tuiles rouges | 3 | 2,5 piles de tuiles, 1 bûche, 0,25 poignée de clous, ¼ de jour de charpentier | 22 |
 | Tuiles plates brunes | 4 | 2,75 piles de tuiles, 2 bûches, 0,3 jour de charpentier | 26 |
 | Ardoise | 5 | 3 piles d’ardoises, 2 planches, 1 poignée de clous, 0,45 jour de charpentier | 28 |
 | Tuiles vernissées | 6 | 3 piles de tuiles, 1,5 bûche, 0,5 barre de plomb, 0,25 barre de cuivre, ½ jour de charpentier | 38 |
@@ -714,49 +727,46 @@ Niveau 2, 29 m², chantier de 12 jours.
 **Si on la démolit** : 258 pièces de matériaux récupérés.
 
 ### Maison d’artisan en L
-Niveau 3, 53 m², chantier de 34 jours.
+Niveau 3, 53 m², chantier de 30 jours.
 
 | Poste | Quantité | Coût |
 |---|---:|---:|
-| Murs de pierre | 32,2 m | 1 811 |
+| Murs de pierre | 32,2 m | 1 480 |
 | Murs de pierre, entre pièces | 8,5 m | 232 |
 | Sol : plancher de bois | 40 m² | 554 |
 | Sol : dalles de pierre | 13 m² | 269 |
-| Toit : tuiles rouges | 53 m² | 1 186 |
+| Toit : tuiles rouges | 53 m² | 1 027 |
 | Porte cloutée | 1 | 46 |
 | Porte de planches | 2 | 43 |
 | Fenêtre à croisillons | 5 | 149 |
-| **Maison vide** |  | **4 290** |
+| **Maison vide** |  | **3 800** |
 | Ses meubles | 18 | 1 214 |
-| **Maison meublée** |  | **5 503** |
+| **Maison meublée** |  | **5 014** |
 
-**À livrer sur le chantier** (maison vide) : 258 blocs de pierre, 97 blocs de pierre taillée, 80 sacs de chaux, 78 bûches, 215 planches, 36 poignées de clous, 133 piles de tuiles, 1 barre de fer, 5 plaques de verre.
+**À livrer sur le chantier** (maison vide) : 258 blocs de pierre, 97 blocs de pierre taillée, 48 sacs de chaux, 78 bûches, 215 planches, 36 poignées de clous, 106 piles de tuiles, 1 barre de fer, 5 plaques de verre.
 
-**Si on la démolit** : 1 540 pièces de matériaux récupérés.
+**Si on la démolit** : 1 368 pièces de matériaux récupérés.
 
 ### Petite tour octogonale
-Niveau 5, 19 m², chantier de 16 jours.
+Niveau 5, 19 m², chantier de 14 jours.
 
 | Poste | Quantité | Coût |
 |---|---:|---:|
-| Murs de pierre | 15,9 m | 894 |
+| Murs de pierre | 15,9 m | 731 |
 | Sol : dalles de pierre | 19,1 m² | 396 |
 | Toit : ardoise | 19,1 m² | 532 |
 | Porte de planches | 1 | 22 |
 | Fenêtre à croisillons | 2 | 60 |
-| **Maison vide** |  | **1 904** |
+| **Maison vide** |  | **1 741** |
 | Ses meubles | 5 | 317 |
-| **Maison meublée** |  | **2 221** |
+| **Maison meublée** |  | **2 058** |
 
-**À livrer sur le chantier** (maison vide) : 128 blocs de pierre, 80 blocs de pierre taillée, 42 sacs de chaux, 58 piles d’ardoises, 45 planches, 20 poignées de clous, 4 bûches, 2 plaques de verre.
+**À livrer sur le chantier** (maison vide) : 128 blocs de pierre, 80 blocs de pierre taillée, 26 sacs de chaux, 58 piles d’ardoises, 45 planches, 20 poignées de clous, 4 bûches, 2 plaques de verre.
 
-**Si on la démolit** : 668 pièces de matériaux récupérés.
+**Si on la démolit** : 622 pièces de matériaux récupérés.
 
 **Pas de vitres chez les plus pauvres** : la première chaumière a des volets de bois, la seconde des fenêtres de toile cirée. Le verre arrive avec la maison d’artisan.
 
 ## Ce qui reste à décider
 
-1. **L’étain et les bois précieux.** Ils ne sont pas dans les 58 ressources. La baignoire d’étain et la vaisselle du buffet sont donc comptées en plomb et en cuivre, et la marqueterie en planches ordinaires avec beaucoup de travail d’ébéniste. Veux-tu ajouter ces deux ressources, ou rester ainsi ?
-2. **Améliorer avant le niveau 5.** La première finition riche, le bois ciré, vient au niveau 5. Du niveau 1 au niveau 4, une famille ne peut donc qu’acheter un meuble neuf. Est-ce que cela te va, ou veux-tu une ou deux finitions simples pour les familles modestes (par exemple peint, ou renforcé de fer) ?
-3. **L’écart entre la chaumière et la maison d’artisan.** Sans vitres, la chaumière coûte moins cher : la maison d’artisan vaut maintenant 8 chaumières, au lieu des 7 environ que tu avais acceptées. Gardes-tu ce nouvel écart ?
-4. **Le prix de la serre.** Elle coûte 1 514 pièces pour 20 m², et ses légumes 11 pièces le panier, contre 3 pour ceux des champs. Est-ce la bonne échelle ?
+**Le prix de la serre.** Elle coûte 1 514 pièces pour 20 m², et ses légumes 11 pièces le panier, contre 3 pour ceux des champs. Est-ce la bonne échelle ?

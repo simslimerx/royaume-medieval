@@ -60,8 +60,11 @@ try {
     const liste = ressources.filter((r) => r.groupe === groupe).sort(parNiveau);
     ecrire(`### ${titre} (${liste.length})`);
     if (groupe === 'primaire') {
-      ecrire('Ces valeurs sont les seules choisies à la main : elles représentent le travail de récolte. L’étoile * marque les exceptions, calculées elles aussi par une recette : ce qui sort d’une moisson, et ce que donnent des bêtes à nourrir.');
+      ecrire('Ces valeurs sont choisies à la main : elles représentent le travail de récolte. L’étoile * marque les exceptions, calculées elles aussi par une recette : ce qui sort d’une moisson, et ce que donnent des bêtes à nourrir.');
       tableau(['Ressource', 'Vient de', 'Niv.:', 'Valeur:'], liste.map((r) => [`${r.nom} (${r.unite})`, majuscule(TERRAINS[r.terrain]), r.niveau, `${pieces(r.cout)}${calcule(r)}`]));
+    } else if (groupe === 'importee') {
+      ecrire('Ce genre de ressource ne pousse pas au village et ne s’y fabrique pas : on l’**achète aux caravanes**. Sa valeur est ce prix d’achat, choisi à la main. Il pourra changer selon la ville et la saison.');
+      tableau(['Ressource', 'Vient de', 'Niv.:', 'Prix d’achat:'], liste.map((r) => [`${r.nom} (${r.unite})`, 'Caravanes', r.niveau, pieces(r.cout)]));
     } else tableau(['Ressource', 'Niv.:', 'Valeur:'], liste.map((r) => [`${r.nom} (${r.unite})`, r.niveau, pieces(r.cout)]));
   }
 
@@ -106,8 +109,8 @@ try {
   }
 
   // ------------------------------------------------------------ Améliorer
-  ecrire('## Améliorer ou acheter', 'Quand une famille peut monter d’un niveau, elle choisit pour chaque meuble : acheter le neuf, garder le sien et l’améliorer, ou faire les deux. **Améliorer coûte toujours moins cher qu’acheter**, même si la famille revend son ancien meuble.');
-  tableau(['Meuble gardé', 'Nouvelle finition', 'L’améliorer:', 'Acheter neuf:'], [['lit_sculpte', 'cire', 'lit_colonnes'], ['chaise_haut_dossier', 'sculpte', 'fauteuil'], ['commode', 'marquete', 'cabinet_tiroirs'], ['table_marquetee', 'dore', 'table_marbre'], ['fauteuil_brode', 'serti', 'trone']].map(([id, vers, neuf]) => {
+  ecrire('## Améliorer ou acheter', 'Quand une famille peut monter d’un niveau, elle choisit pour chaque meuble : acheter le neuf, garder le sien et l’améliorer, ou faire les deux. **Améliorer coûte toujours moins cher qu’acheter**, même si la famille revend son ancien meuble. Dans ces exemples, le meuble gardé est resté comme à l’achat.');
+  tableau(['Meuble gardé', 'Nouvelle finition', 'L’améliorer:', 'Acheter neuf:'], [['coffre', 'peint', 'etagere'], ['lit_planches', 'peint', 'lit_bois'], ['lit_sculpte', 'cire', 'lit_colonnes'], ['commode', 'marquete', 'cabinet_tiroirs'], ['table_marquetee', 'dore', 'table_marbre'], ['fauteuil_brode', 'serti', 'trone']].map(([id, vers, neuf]) => {
     const [a, n] = [coutAmelioration(id, eco.finitionNeuve(id), vers).total, coutMeuble(neuf).total];
     return [MEUBLES[id].nom, FINITIONS[vers].nom, `${pieces(a)} (${nombre((a / n) * 100, 0)} %)`, `${pieces(n)} (${MEUBLES[neuf].nom.toLowerCase()})`];
   }));
@@ -116,6 +119,7 @@ try {
   ecrire(
     `- Un meuble amélioré compte pour **${nombre(R.POIDS_MEUBLE_AMELIORE)}** quand un meuble neuf compte pour 1 : pour faire monter sa maison, une famille doit donc aussi acheter du neuf.`,
     `- Un meuble d’occasion se revend **${nombre(R.TAUX_REVENTE * 100)} %** de son prix.`,
+    '- Les améliorations commencent au niveau 2. Le niveau 4 n’apporte pas de finition nouvelle : pour y monter, une famille achète.',
     '- Les objets du niveau 1, les tapis et les plantes ne s’améliorent pas. Les meubles du niveau 9 ont déjà la plus belle finition.',
   );
 
@@ -175,16 +179,12 @@ try {
     ecrire(`**À livrer sur le chantier** (maison vide) : ${materiauxEnClair(arrondis).join(', ')}.`, '', `**Si on la démolit** : ${pieces(valeurDemolition(d).valeur)} pièces de matériaux récupérés.`);
   }
 
-  const total = (id) => devis.find((x) => x.plan.id === id).d.total;
   ecrire('**Pas de vitres chez les plus pauvres** : la première chaumière a des volets de bois, la seconde des fenêtres de toile cirée. Le verre arrive avec la maison d’artisan.');
 
   // ------------------------------------------------------------ Questions
   ecrire('## Ce qui reste à décider');
   ecrire(
-    `1. **L’étain et les bois précieux.** Ils ne sont pas dans les ${Object.keys(RESSOURCES).length} ressources. La baignoire d’étain et la vaisselle du buffet sont donc comptées en plomb et en cuivre, et la marqueterie en planches ordinaires avec beaucoup de travail d’ébéniste. Veux-tu ajouter ces deux ressources, ou rester ainsi ?`,
-    `2. **Améliorer avant le niveau 5.** La première finition riche, le bois ciré, vient au niveau 5. Du niveau 1 au niveau 4, une famille ne peut donc qu’acheter un meuble neuf. Est-ce que cela te va, ou veux-tu une ou deux finitions simples pour les familles modestes (par exemple peint, ou renforcé de fer) ?`,
-    `3. **L’écart entre la chaumière et la maison d’artisan.** Sans vitres, la chaumière coûte moins cher : la maison d’artisan vaut maintenant ${nombre(total('maison_artisan') / total('chaumiere_simple'), 0)} chaumières, au lieu des 7 environ que tu avais acceptées. Gardes-tu ce nouvel écart ?`,
-    `4. **Le prix de la serre.** Elle coûte ${pieces(coutBatiment('serre').total)} pièces pour ${R.BATIMENTS.serre.surface} m², et ses légumes ${pieces(coutRessource('legumes_serre'))} pièces le panier, contre ${pieces(coutRessource('legumes'))} pour ceux des champs. Est-ce la bonne échelle ?`,
+    `**Le prix de la serre.** Elle coûte ${pieces(coutBatiment('serre').total)} pièces pour ${R.BATIMENTS.serre.surface} m², et ses légumes ${pieces(coutRessource('legumes_serre'))} pièces le panier, contre ${pieces(coutRessource('legumes'))} pour ceux des champs. Est-ce la bonne échelle ?`,
   );
 
   mkdirSync('docs', { recursive: true });

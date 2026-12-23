@@ -1,15 +1,17 @@
 import type { IdMetier } from './metiers';
 
 /**
- * Les 58 ressources (cahier des charges, section 8). Aucune logique ici.
+ * Les 60 ressources (cahier des charges, section 8). Aucune logique ici.
  * Seules les ressources simplement RÉCOLTÉES ont une valeur écrite : elle représente le travail de récolte.
+ * Les ressources IMPORTÉES ne se trouvent ni ne se fabriquent au village : on les achète aux caravanes, et leur valeur écrite est ce prix d'achat.
  * La valeur des autres se calcule avec leur recette (`recettes.ts`), y compris celle des primaires qui sortent d'un travail
  * commun (blé et paille) ou de bêtes à nourrir (lait, laine, peaux, plumes).
  */
-export type GroupeRessource = 'primaire' | 'construction' | 'nourriture' | 'bien';
+export type GroupeRessource = 'primaire' | 'importee' | 'construction' | 'nourriture' | 'bien';
 
 export const GROUPES: Readonly<Record<GroupeRessource, string>> = {
   primaire: 'Ressources primaires',
+  importee: 'Ressources importées',
   construction: 'Matériaux de construction',
   nourriture: 'Nourriture et boissons',
   bien: 'Biens et outils',
@@ -42,11 +44,13 @@ export interface FicheRessource {
   terrain?: Terrain;
   /** Ressources récoltées seulement : qui la récolte. */
   metier?: IdMetier;
-  /** Ressources récoltées seulement : valeur de base d'une unité, en pièces. Absente : une recette la fabrique. */
+  /** Valeur de base d'une unité, en pièces : travail de récolte, ou prix d'achat d'une ressource importée. Absente : une recette la fabrique. */
   valeur?: number;
 }
 
 type Recoltee = Omit<Required<FicheRessource>, 'id' | 'groupe'>;
+/** Achetée aux caravanes : ni terrain, ni récolteur, ni recette. */
+type Importee = Omit<Recoltee, 'terrain' | 'metier'>;
 /** Primaire qui a une recette : son coût se calcule. */
 type Produite = Omit<Recoltee, 'metier' | 'valeur'>;
 type Fabriquee = Omit<FicheRessource, 'id' | 'groupe' | 'terrain' | 'metier' | 'valeur'>;
@@ -79,12 +83,19 @@ const PRIMAIRES = {
   paille: { nom: 'Paille', unite: 'botte', compte: ['botte de paille', 'bottes de paille'], niveau: 1, terrain: 'plaine' },
   osier: { nom: 'Osier', unite: 'fagot', compte: ['fagot d’osier', 'fagots d’osier'], niveau: 1, terrain: 'rive', metier: 'vannier', valeur: 1 },
   plomb: { nom: 'Plomb', unite: 'barre', compte: ['barre de plomb', 'barres de plomb'], niveau: 5, terrain: 'montagne', metier: 'mineur', valeur: 10 },
+  // Débloqué avec la vaisselle du buffet (négociant) ; plus rare que le cuivre.
+  etain: { nom: 'Étain', unite: 'barre', compte: ['barre d’étain', 'barres d’étain'], niveau: 5, terrain: 'montagne', metier: 'mineur', valeur: 14 },
   ardoise: { nom: 'Ardoise', unite: 'pile', compte: ['pile d’ardoises', 'piles d’ardoises'], niveau: 5, terrain: 'montagne', metier: 'carrier', valeur: 4 },
   // Garance, guède, gaude : des plantes de coteau.
   teinture: { nom: 'Teinture', unite: 'pot', compte: ['pot de teinture', 'pots de teinture'], niveau: 2, terrain: 'coteau', metier: 'paysan', valeur: 6 },
   plumes: { nom: 'Plumes', unite: 'sac', compte: ['sac de plumes', 'sacs de plumes'], niveau: 4, terrain: 'plaine' },
   sel: { nom: 'Sel', unite: 'sac', compte: ['sac de sel', 'sacs de sel'], niveau: 2, terrain: 'rive', metier: 'pecheur', valeur: 3 },
 } satisfies Record<string, Recoltee | Produite>;
+
+const IMPORTEES = {
+  // Noyer, ébène, citronnier : ils ne poussent pas ici. Débloqué avec les premiers meubles marquetés (notable).
+  bois_precieux: { nom: 'Bois précieux', unite: 'planche', compte: ['planche de bois précieux', 'planches de bois précieux'], niveau: 7, valeur: 30 },
+} satisfies Record<string, Importee>;
 
 const CONSTRUCTION = {
   planches: { nom: 'Planches', unite: 'planche', compte: ['planche', 'planches'], niveau: 2 },
@@ -125,14 +136,18 @@ const BIENS = {
 } satisfies Record<string, Fabriquee>;
 
 export type IdPrimaire = keyof typeof PRIMAIRES;
+export type IdImportee = keyof typeof IMPORTEES;
+/** Ce qui a un prix de marché propre, au bout de toutes les chaînes. */
+export type IdDeBase = IdPrimaire | IdImportee;
 export type IdFabriquee = keyof typeof CONSTRUCTION | keyof typeof NOURRITURE | keyof typeof BIENS;
-export type IdRessource = IdPrimaire | IdFabriquee;
+export type IdRessource = IdDeBase | IdFabriquee;
 
-const ranger = (groupe: GroupeRessource, fiches: Record<string, Recoltee | Produite | Fabriquee>): [string, FicheRessource][] =>
+const ranger = (groupe: GroupeRessource, fiches: Record<string, Recoltee | Importee | Produite | Fabriquee>): [string, FicheRessource][] =>
   Object.entries(fiches).map(([id, f]) => [id, { ...f, id, groupe }]);
 
 export const RESSOURCES = Object.fromEntries([
   ...ranger('primaire', PRIMAIRES),
+  ...ranger('importee', IMPORTEES),
   ...ranger('construction', CONSTRUCTION),
   ...ranger('nourriture', NOURRITURE),
   ...ranger('bien', BIENS),

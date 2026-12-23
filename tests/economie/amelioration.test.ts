@@ -6,60 +6,67 @@ import { additionner, coutAmelioration, coutMeuble, coutRecette, finitionNeuve, 
 import { niveauRequis } from './outils';
 
 const fiches = Object.values(MEUBLES);
-const ordre = Object.keys(FINITIONS) as IdFinition[];
+const ordre = (Object.keys(FINITIONS) as IdFinition[]).sort((a, b) => FINITIONS[a].niveau - FINITIONS[b].niveau);
 const neuf = (f: FicheMeuble): number => coutMeuble(f.id).total;
 const ameliorable = (f: FicheMeuble): boolean => recetteMeuble(f.id).ouvrage !== undefined;
 
 /** Finition la plus riche à laquelle on s'attend à un niveau. */
 const finitionDuNiveau = (niveau: number): IdFinition => ordre.filter((f) => FINITIONS[f].niveau <= niveau).at(-1)!;
+/** Le niveau 4 n'apporte aucune finition nouvelle : on y passe en achetant. */
+const niveauxAvecFinition: number[] = ordre.filter((f) => f !== 'brut').map((f) => FINITIONS[f].niveau);
 
-/** Les montées de niveau où la famille a le choix : son meuble, amené à la finition du niveau suivant, ou le meuble neuf de ce niveau. */
+/**
+ * Les montées de niveau où la famille a le choix. `etape` : son meuble a déjà la finition du niveau d'avant.
+ * `depart` : son meuble est resté comme à l'achat, elle paie toutes les étapes.
+ */
 const choix = fiches.filter(ameliorable).flatMap((ancien) =>
-  fiches.filter((n) => n.categorie === ancien.categorie && n.niveau >= 5 && n.niveau > ancien.niveau).map((nouveau) => ({
-    ancien, nouveau, nom: `${ancien.id} → ${nouveau.id}`,
-    amelioration: coutAmelioration(ancien.id, finitionDuNiveau(nouveau.niveau - 1), finitionDuNiveau(nouveau.niveau)).total,
-  })));
+  fiches.filter((n) => n.categorie === ancien.categorie && n.niveau > ancien.niveau && niveauxAvecFinition.includes(n.niveau)).map((nouveau) => {
+    const vers = finitionDuNiveau(nouveau.niveau);
+    return {
+      ancien, nouveau, nom: `${ancien.id} → ${nouveau.id}`,
+      etape: coutAmelioration(ancien.id, finitionDuNiveau(nouveau.niveau - 1), vers).total,
+      depart: coutAmelioration(ancien.id, finitionNeuve(ancien.id), vers).total,
+    };
+  }));
 const suivants = choix.filter((c) => c.nouveau.niveau === c.ancien.niveau + 1);
 
 describe('améliorer ou acheter', () => {
-  it('se présente dans les huit familles, à chaque passage du niveau 4 au niveau 9', () => {
+  it('se présente dans les huit familles, à chaque niveau qui apporte une finition', () => {
     const familles = [...new Set(fiches.map((f) => f.categorie))].filter((c) => c !== 'decor');
     expect(familles).toHaveLength(8);
-    for (const c of familles) expect(suivants.filter((s) => s.ancien.categorie === c).map((s) => s.nouveau.niveau), c).toEqual([5, 6, 7, 8, 9]);
+    for (const c of familles) expect([...new Set(suivants.filter((s) => s.ancien.categorie === c).map((s) => s.nouveau.niveau))].sort(), c).toEqual(niveauxAvecFinition.filter((n) => n > 2));
   });
 
-  it('améliorer coûte toujours moins cher qu’acheter le neuf, même pour un vieux meuble qu’on a gardé', () => {
-    for (const c of choix) expect(c.amelioration, c.nom).toBeLessThan(neuf(c.nouveau));
+  it('améliorer coûte toujours moins cher qu’acheter le neuf, même en rattrapant plusieurs niveaux d’un coup', () => {
+    for (const c of choix) for (const cout of [c.etape, c.depart]) expect(cout, c.nom).toBeLessThan(neuf(c.nouveau));
   });
 
   it('acheter reste plus cher même en revendant l’ancien meuble', () => {
-    for (const c of suivants) expect(c.amelioration, c.nom).toBeLessThan(neuf(c.nouveau) - TAUX_REVENTE * neuf(c.ancien));
+    for (const c of suivants) for (const cout of [c.etape, c.depart]) expect(cout, c.nom).toBeLessThan(neuf(c.nouveau) - TAUX_REVENTE * neuf(c.ancien));
   });
 
   it('améliorer n’est jamais symbolique : entre un cinquième et trois cinquièmes du neuf', () => {
-    for (const c of suivants) {
-      expect(c.amelioration / neuf(c.nouveau), c.nom).toBeGreaterThan(0.2);
-      expect(c.amelioration / neuf(c.nouveau), c.nom).toBeLessThan(0.6);
+    for (const c of suivants) for (const cout of [c.etape, c.depart]) {
+      expect(cout / neuf(c.nouveau), c.nom).toBeGreaterThan(0.2);
+      expect(cout / neuf(c.nouveau), c.nom).toBeLessThan(0.6);
     }
   });
 
-  it('rattraper plusieurs niveaux d’un coup coûte encore moins cher en améliorant', () => {
-    for (const { ancien, nouveau, nom } of choix) {
-      const vers = finitionDuNiveau(nouveau.niveau);
-      expect(coutAmelioration(ancien.id, finitionNeuve(ancien.id), vers).total, nom).toBeLessThan(neuf(nouveau));
-    }
+  it('un paysan ne peut rien améliorer : la chaîne commence au niveau 2', () => {
+    for (const f of fiches.filter((x) => x.niveau === 1)) expect(() => coutAmelioration(f.id, 'brut', ordre[1]!), f.id).toThrow('ne s’améliore pas');
+    expect(niveauxAvecFinition).toEqual([2, 3, 5, 6, 7, 8, 9]);
   });
 });
 
 describe('coutAmelioration', () => {
   it('se vérifie à la main : une part d’ouvrage par part d’ouvrage', () => {
     const { ouvrage } = recetteMeuble('coffre');
-    expect(coutAmelioration('coffre', 'brut', 'cire').total).toBeCloseTo(coutRecette(RECETTES_FINITIONS.cire, ouvrage).total);
+    expect(coutAmelioration('coffre', 'brut', 'huile').total).toBeCloseTo(coutRecette(RECETTES_FINITIONS.huile, ouvrage).total);
   });
 
   it('fait payer chaque étape quand on en saute', () => {
-    const etapes = additionner([coutAmelioration('lit_bois', 'brut', 'cire'), coutAmelioration('lit_bois', 'cire', 'sculpte'), coutAmelioration('lit_bois', 'sculpte', 'marquete')]);
-    expect(coutAmelioration('lit_bois', 'brut', 'marquete').total).toBeCloseTo(etapes.total);
+    const etapes = additionner([coutAmelioration('lit_bois', 'brut', 'huile'), coutAmelioration('lit_bois', 'huile', 'peint'), coutAmelioration('lit_bois', 'peint', 'cire')]);
+    expect(coutAmelioration('lit_bois', 'brut', 'cire').total).toBeCloseTo(etapes.total);
   });
 
   it('suit les prix du marché', () => {

@@ -93,10 +93,17 @@ describe('équilibre des maisons', () => {
     expect(enJours(maison('chaumiere_simple'))).toBeLessThanOrEqual(75);
   });
 
-  it('la chaumière double coûte plus que la simple, la maison d’artisan plusieurs fois plus', () => {
+  it('la chaumière double coûte plus que la simple', () => {
     expect(maison('chaumiere_double')).toBeGreaterThan(maison('chaumiere_simple'));
-    expect(maison('maison_artisan') / maison('chaumiere_simple')).toBeGreaterThanOrEqual(3);
-    expect(maison('maison_artisan') / maison('chaumiere_simple')).toBeLessThanOrEqual(15);
+  });
+
+  it('garde les écarts validés : maison d’artisan ≈ 7 chaumières, mur de marbre ≈ 19 murs de bois', () => {
+    const artisan = maison('maison_artisan') / maison('chaumiere_simple');
+    expect(artisan).toBeGreaterThanOrEqual(6.5);
+    expect(artisan).toBeLessThanOrEqual(7.5);
+    const marbre = coutRecette(RECETTES_MURS.marbre!.exterieur).total / coutRecette(RECETTES_MURS.bois!.exterieur).total;
+    expect(marbre).toBeGreaterThanOrEqual(18);
+    expect(marbre).toBeLessThanOrEqual(20);
   });
 
   it('une famille de paysans mange avec une partie d’un salaire', () => {
