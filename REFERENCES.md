@@ -108,3 +108,13 @@ Même auteur que le monastère, donc le style le plus fidèle à suivre. Mêmes 
 ### 17. Fort, en automne
 - Même carte : l'herbe devient ocre, les arbres orange et rouges, l'eau reste turquoise.
 - Montre comment une saison change seulement le sol et la végétation, pas les bâtiments.
+
+## Référence ajoutée pour la montagne (étape 2)
+
+Image montrée par le créateur, décrite ici en mots (l'image n'est pas dans le dépôt et ne doit jamais y être ajoutée). Elle appartient à son auteur : on s'en inspire, on ne la copie pas.
+
+- **Demeure creusée dans une colline**, vue de dessus. Une quinzaine de pièces aux formes irrégulières (polygones, pans coupés, une pièce presque ronde), reliées par des couloirs de plancher sinueux qui se ramifient.
+- Autour des pièces, un **noir profond** : la terre pleine. Les pièces semblent découpées dans la masse.
+- Sols variés d'une pièce à l'autre : planchers clairs, carrelages rouges, dalles grises, tapis bleus et verts. Meubles nombreux, même trait que les autres références.
+- En bordure, l'**herbe vive de la colline**, des buissons, un chemin de pierres grises et un escalier ; plus loin un chemin de terre bordé d'un muret.
+- Ce que le créateur demande : « Est-ce que la montagne va ressembler à ceci ? » → piste retenue pour la maquette « Creuser la montagne » : une demeure creusée dans la roche, dont l'intérieur se voit comme sous un toit qui s'efface.
