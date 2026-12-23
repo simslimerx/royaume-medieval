@@ -1,4 +1,6 @@
-import type { PlanMaison } from '../modele/plan';
+import { MURS, SOLS, TOITS } from '../donnees/materiaux';
+import { FENETRES, PORTES } from '../donnees/ouvertures';
+import type { Ouverture, PlanMaison } from '../modele/plan';
 import type { ObjetScene, Vec } from '../rendu/contrat';
 import { creerMaison } from '../rendu/maison';
 import { type OptionsMeuble, creerMeuble } from '../rendu/meubles';
@@ -95,6 +97,66 @@ const chaumiere = (opaciteToit: number): ObjetScene[] => creerMaison(CHAUMIERE, 
 const artisan = (opaciteToit: number): ObjetScene[] =>
   creerMaison(ARTISAN, { opaciteToit, piecesEclairees: ['salle', 'chambre', 'atelier'], meubles: MEUBLES_ARTISAN, cheminees: [{ x: 2.8, y: 0.75, fume: true }] });
 
+/** Identifiants d'une famille, du plus modeste au plus riche. */
+const parNiveau = <T extends { id: string; niveau: number }>(liste: Readonly<Record<string, T>>): T[] => Object.values(liste).sort((a, b) => a.niveau - b.niveau);
+const lampe = (x: number, y: number, graine: number): ObjetScene[] => creerMeuble('lanterne', x, y, 0.2, { graine });
+
+/** La même petite maison en L sous chacun des toits. */
+const echantillonsToits = (): ObjetScene[] =>
+  parNiveau(TOITS).flatMap((toit, i) =>
+    creerMaison({
+      id: `toit-${toit.id}`, x: 0.65 + (i % 5) * 4.5, y: 0.6 + Math.floor(i / 5) * 5, angle: 0, toit: toit.id, graine: 21 + i,
+      pieces: [
+        { id: 'salle', contour: v([0, 0], [3.4, 0], [3.4, 2.5], [0, 2.5]), sol: 'bois', mur: 'pierre' },
+        { id: 'aile', contour: v([0, 2.5], [2, 2.5], [2, 3.8], [0, 3.8]), sol: 'bois', mur: 'pierre' },
+      ],
+      ouvertures: [
+        { id: 'p', type: 'porte', pieceId: 'salle', cote: 2, position: 0.2, largeur: 0.85 },
+        { id: 'f', type: 'fenetre', pieceId: 'aile', cote: 2, position: 0.5, largeur: 0.8 },
+      ],
+    }, { piecesEclairees: ['aile'], meubles: { aile: creerMeuble('atre_pierre', 1, 3.1, 0, { graine: 3 }) } }));
+
+/** Une salle de 4 m par sol, celle du parquet avec un pan coupé. */
+const echantillonsSols = (): ObjetScene[] =>
+  parNiveau(SOLS).flatMap((sol, i) => {
+    const coupe = sol.id === 'parquet';
+    return creerMaison({
+      id: `sol-${sol.id}`, x: 0.4 + (i % 5) * 4.5, y: 0.4 + Math.floor(i / 5) * 4.7, angle: 0, toit: 'chaume', graine: 31 + i,
+      pieces: [{ id: 's', contour: coupe ? v([0, 0], [2.6, 0], [4, 1.4], [4, 4], [0, 4]) : v([0, 0], [4, 0], [4, 4], [0, 4]), sol: sol.id, mur: 'bois' }],
+      ouvertures: [{ id: 'p', type: 'porte', pieceId: 's', cote: coupe ? 3 : 2, position: 0.5, largeur: 0.9 }],
+    }, { opaciteToit: 0, piecesEclairees: ['s'], meubles: { s: lampe(0.5, 0.5, i + 2) } });
+  });
+
+/** Un angle de maison par mur : pan coupé, fenêtres, portes et cloison. */
+const echantillonsMurs = (): ObjetScene[] =>
+  parNiveau(MURS).flatMap((mur, i) =>
+    creerMaison({
+      id: `mur-${mur.id}`, x: 0.8 + (i % 4) * 5.6 + (i > 3 ? 2.8 : 0), y: 0.6 + Math.floor(i / 4) * 6.5, angle: 0, toit: 'chaume', graine: 41 + i,
+      pieces: [
+        { id: 's', contour: v([0, 0], [3.2, 0], [4.4, 1.2], [4.4, 3.4], [0, 3.4]), sol: 'pierre', mur: mur.id },
+        { id: 'r', contour: v([0, 3.4], [4.4, 3.4], [4.4, 5], [0, 5]), sol: 'pierre', mur: mur.id },
+      ],
+      ouvertures: [
+        { id: 'f', type: 'fenetre', pieceId: 's', cote: 0, position: 0.55, largeur: 0.85 },
+        { id: 'g', type: 'fenetre', pieceId: 's', cote: 4, position: 0.5, largeur: 0.8 },
+        { id: 'c', type: 'porte', pieceId: 's', cote: 3, position: 0.5, largeur: 0.85 },
+        { id: 'p', type: 'porte', pieceId: 'r', cote: 2, position: 0.5, largeur: 1 },
+      ],
+    }, { opaciteToit: 0, piecesEclairees: ['s'], meubles: { s: lampe(3.6, 2.7, i + 2) } }));
+
+/** Un bout de maison par modèle, dans le mur qui va avec son niveau, et une lanterne derrière. */
+const echantillonsOuvertures = (): ObjetScene[] =>
+  ([[parNiveau(PORTES), 4.5, 3.4, 0.4], [parNiveau(FENETRES), 3.75, 3, 5.1]] as const).flatMap(([modeles, pas, large, y]) =>
+    modeles.flatMap((s, i) => {
+      const mur = parNiveau(MURS).filter((m) => m.niveau <= s.niveau && m.id !== 'bois').pop()!;
+      const ouverture: Ouverture = { id: 'o', type: s.type, pieceId: 's', cote: 2, position: 0.5, largeur: s.largeur, style: s.id };
+      return creerMaison({
+        id: s.id, x: 0.7 + i * pas, y, angle: 0, toit: 'chaume', graine: 61 + i,
+        pieces: [{ id: 's', contour: v([0, 0], [large, 0], [large, 2.5], [0, 2.5]), sol: 'bois', mur: mur.id }],
+        ouvertures: [ouverture],
+      }, { opaciteToit: 0, piecesEclairees: ['s'], meubles: { s: [...lampe(large / 2 - 0.4, 0.6, i + 2), ...lampe(large / 2 + 0.4, 0.6, i + 5)] } });
+    }));
+
 export const vignettes: Vignette[] = [
   { titre: 'Chaumière : le toit', largeurM: 9, hauteurM: 7, construire: () => chaumiere(1) },
   { titre: "Chaumière : l'intérieur", largeurM: 9, hauteurM: 7, construire: () => chaumiere(0) },
@@ -103,4 +165,8 @@ export const vignettes: Vignette[] = [
     construire: () => artisan(1),
   },
   { titre: "Maison d'artisan : l'intérieur", largeurM: 10.9, hauteurM: 10.2, construire: () => artisan(0) },
+  { titre: "Toits, du chaume à l'or", largeurM: 22.6, hauteurM: 9.9, construire: echantillonsToits },
+  { titre: 'Sols, de la terre battue à la mosaïque', largeurM: 22.8, hauteurM: 9.5, construire: echantillonsSols },
+  { titre: 'Murs, du torchis au marbre', largeurM: 22.6, hauteurM: 13, construire: echantillonsMurs },
+  { titre: 'Portes et fenêtres, de la planche au vitrail', largeurM: 22.6, hauteurM: 9.6, construire: echantillonsOuvertures },
 ];

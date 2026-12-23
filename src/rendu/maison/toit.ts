@@ -7,6 +7,8 @@ import { PALETTE, alpha, assombrir, eclaircir, melanger, varierDe } from '../pal
 import { ardoises, bardeaux, blocsPierre, chaume, planches, tuiles } from '../textures';
 import { biseau, eclairerPan, ombreContact, ombreVolume, versLumiere } from '../volume';
 import type { LigneToit, Pan, Toit } from './geometrie-toit';
+import { creteLauzes, creteMetal } from './textures-riches';
+import { couvrirRiche, poserEpis } from './toits-riches';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -104,7 +106,7 @@ function mousse(ctx: Ctx, pan: Pan, toit: Toit, graine: number, quantite: number
 
 /** Tuiles remplacées : même forme, autre cuisson. */
 function rechanges(ctx: Ctx, m: MateriauToit, pan: Pan, graine: number, retrait: number): void {
-  if (m.texture === 'chaume') return;
+  if (m.texture !== 'tuiles' && m.texture !== 'ardoise' && m.texture !== 'bardeaux') return;
   const [rang, largeur] = ECAILLE[m.texture];
   const alea = creerAlea(graine);
   const surface = pan.visibles.reduce((s, p) => s + Math.abs(aire(p)), 0);
@@ -220,6 +222,12 @@ function crete(ctx: Ctx, ligne: LigneToit, style: MateriauToit['faitage'], m: Ma
   ctx.save();
   ctx.translate(a.x, a.y);
   ctx.rotate(Math.atan2(b.y - a.y, b.x - a.x));
+  if (style === 'metal' || style === 'lauzes') {
+    if (style === 'lauzes') creteLauzes(ctx, l, faite ? 0.42 : 0.3, [m.teinte, ...(m.teintes ?? [])], graine);
+    else creteMetal(ctx, faite ? -0.05 : 0, faite ? l + 0.05 : l, faite ? 0.2 : 0.14, m.teinteFaitage ?? m.teinteClaire, faite, graine);
+    ctx.restore();
+    return;
+  }
   const L = versLumiere(ctx);
   const large = style === 'paille' ? (faite ? 0.52 : 0.3) : style === 'pierre' ? 0.26 : style === 'planches' ? 0.24 : 0.2;
   const debut = faite ? -large * 0.3 : 0;
@@ -246,7 +254,7 @@ function crete(ctx: Ctx, ligne: LigneToit, style: MateriauToit['faitage'], m: Ma
     const p = (fin - debut) / n;
     for (let i = haut ? n - 1 : 0; haut ? i >= 0 : i < n; i += haut ? -1 : 1) {
       const x = debut + i * p;
-      const c = varierDe(m.teinteClaire, hacher(i, graine, 1), hacher(i, graine, 2), 0.13);
+      const c = varierDe(m.teinteFaitage ?? m.teinteClaire, hacher(i, graine, 1), hacher(i, graine, 2), 0.13);
       ctx.beginPath();
       ctx.moveTo(x - 0.03, -large * 0.42);
       ctx.lineTo(x + p * 0.8, -large / 2);
@@ -370,7 +378,8 @@ export function dessinerToit(ctx: Ctx, toit: Toit, m: MateriauToit, graine: numb
       const large = decaler(poly, 0.012);
       depuisEgout(ctx, pan, retrait, (vers) => {
         const local = large.map(vers);
-        couvrir(ctx, m, local, angle, graine + i * 3, teinte);
+        const milieu = tourner(vers(pan.egout), -angle).y;
+        if (!couvrirRiche(ctx, m, local, angle, graine + i * 3, teinte, milieu)) couvrir(ctx, m, local, angle, graine + i * 3, teinte);
         // Brins longs qui relient les couches de chaume entre elles.
         if (m.texture === 'chaume') {
           for (const [k, c] of [[0, assombrir(teinte, 0.3)], [1, eclaircir(teinte, 0.22)], [2, teinte]] as const) {
@@ -413,6 +422,7 @@ export function dessinerToit(ctx: Ctx, toit: Toit, m: MateriauToit, graine: numb
   const versLeBas = (l: LigneToit): LigneToit => (toit.altitude(l.a) >= toit.altitude(l.b) ? l : { ...l, a: l.b, b: l.a });
   toit.lignes.filter((l) => l.type === 'aretier').forEach((l, i) => crete(ctx, versLeBas(l), m.aretier, m, graine + 100 + i));
   toit.lignes.filter((l) => l.type === 'faitage').forEach((l, i) => crete(ctx, l, m.faitage, m, graine + 200 + i));
+  if (m.epis) poserEpis(ctx, toit, m.epis, graine);
 }
 
 /** Ombre du toit : le volume sous l'égout, puis chaque pan projeté à sa vraie hauteur. */

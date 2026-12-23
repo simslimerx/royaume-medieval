@@ -7,6 +7,7 @@ import { boite, ovale } from '../formes';
 import { PALETTE, eclaircir, varierDe } from '../palette';
 import { carreaux, dallesIrregulieres, planches, terreBattue, voilePeint } from '../textures';
 import { ombreInterne } from '../volume';
+import { dessinerSolRiche } from './sols-riches';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -43,7 +44,7 @@ export function dessinerSol(ctx: Ctx, piece: Piece, interieur: readonly Vec[], g
   const m = SOLS[piece.sol];
   if (!m) throw new Error(`Sol inconnu : ${piece.sol}`);
   const angle = orientation(piece.contour) + (m.texture === 'terre' ? hacher(graine, 3) : 0);
-  texturer(ctx, m, piece.contour, angle, graine);
+  if (!dessinerSolRiche(ctx, m, piece.contour, interieur, angle, graine)) texturer(ctx, m, piece.contour, angle, graine);
   // Usure : le milieu de la pièce, plus foulé, est plus clair.
   const b = boite(interieur);
   ctx.save();

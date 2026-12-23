@@ -8,6 +8,8 @@ import { PALETTE, alpha, assombrir, eclaircir, melanger, varierDe } from '../pal
 import { blocsPierre, planches } from '../textures';
 import { biseau, ombreContact } from '../volume';
 import { type MurTrace, dansMur, teinteSeuil } from './murs';
+import { estMaconne, peindreMontant, teinteTaille } from './murs-riches';
+import { fenetreStyle, lueurDe, modeleFenetre, modelePorte, perronStyle, porteStyle } from './ouvertures-styles';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -17,20 +19,23 @@ const verre = (env: Env, clair: number): string => {
   return melanger(jour, PALETTE.vitreEclairee, env.nuit * Math.min(1, 1.3 * Math.sqrt(clair)));
 };
 
-const enPierre = (m: MurTrace): boolean => m.materiau.texture === 'blocs' && m.segment.type === 'exterieur';
+const enPierre = (m: MurTrace): boolean => estMaconne(m.segment.type === 'exterieur' ? m.materiau.texture : m.materiau.cloison);
 
 /** Marche dehors, devant une porte extérieure (couche plancher, sous l'ombre du mur). */
 export function dessinerPerron(ctx: Ctx, m: MurTrace, o: OuverturePlacee, graine: number): void {
+  const style = modelePorte(o);
+  if (style) return perronStyle(ctx, m, o, style, graine);
   const e = m.epaisseur / 2;
   dansMur(ctx, m, () => {
     ctx.translate(o.s, -e);
-    if (m.materiau.texture === 'blocs') {
+    if (estMaconne(m.materiau.texture)) {
+      const teinte = m.materiau.texture === 'blocs' ? PALETTE.pierreClaire : teinteTaille(m.materiau);
       for (const [l, h, k] of [[o.largeur + 0.75, 0.86, 0], [o.largeur + 0.3, 0.52, 1]] as const) {
         const marche = rectangleArrondi(0, -h / 2 + 0.1, l, h + 0.2, 0.09);
         ombreContact(ctx, marche, 0.12, 0.4);
         ctx.save();
         ctx.translate(-l / 2, -h);
-        blocsPierre(ctx, marche.map((p) => ({ x: p.x + l / 2, y: p.y + h })), { graine: graine + k, teinte: varierDe(PALETTE.pierreClaire, 0.35, 0.5, 0.12), hauteur: h / (2 - k), largeur: 0.5, usure: 0.5 });
+        blocsPierre(ctx, marche.map((p) => ({ x: p.x + l / 2, y: p.y + h })), { graine: graine + k, teinte: varierDe(teinte, 0.35, 0.5, 0.12), hauteur: h / (2 - k), largeur: 0.5, usure: 0.5 });
         ctx.restore();
         biseau(ctx, marche, 0.05, 0.7);
         contourEncre(ctx, marche, { ep: TRAIT.moyen, graine: graine + k });
@@ -48,6 +53,8 @@ export function dessinerPerron(ctx: Ctx, m: MurTrace, o: OuverturePlacee, graine
 }
 
 export function dessinerPorte(ctx: Ctx, m: MurTrace, o: OuverturePlacee, graine: number): void {
+  const style = modelePorte(o);
+  if (style) return porteStyle(ctx, m, o, style, graine);
   const e = m.epaisseur;
   const l = o.largeur;
   dansMur(ctx, m, () => {
@@ -67,7 +74,7 @@ export function dessinerPorte(ctx: Ctx, m: MurTrace, o: OuverturePlacee, graine:
     const j = Math.min(0.14, e * 0.6);
     for (const s of [-1, 1]) {
       const montant = rectangle(s * (l / 2 + j * 0.2), 0, j, e + 0.1);
-      planches(ctx, montant, { graine: graine + s, angle: Math.PI / 2, teinte: m.materiau.poteau.teinte, largeur: j * 1.5, longueur: 4 });
+      peindreMontant(ctx, montant, m.materiau, j * 1.5, graine + s);
       biseau(ctx, montant, 0.035, 0.9);
       contourEncre(ctx, montant, { ep: TRAIT.fin * 1.3, graine: graine + s });
     }
@@ -96,6 +103,8 @@ export function dessinerPorte(ctx: Ctx, m: MurTrace, o: OuverturePlacee, graine:
 }
 
 export function dessinerFenetre(ctx: Ctx, env: Env, m: MurTrace, o: OuverturePlacee, clair: number, graine: number): void {
+  const style = modeleFenetre(o);
+  if (style) return fenetreStyle(ctx, env, m, o, style, clair, graine);
   const e = m.epaisseur;
   const l = o.largeur;
   const pierre = enPierre(m);
@@ -104,7 +113,7 @@ export function dessinerFenetre(ctx: Ctx, env: Env, m: MurTrace, o: OuverturePla
     // Appui : pierre ou planche, qui dépasse dehors.
     const appui = rectangle(0, -0.05, l + 0.02, e + 0.13);
     if (pierre) {
-      remplir(ctx, appui, eclaircir(m.materiau.teinte, 0.2));
+      remplir(ctx, appui, eclaircir(teinteTaille(m.materiau), 0.2));
       biseau(ctx, appui, 0.05, 0.6);
     } else {
       planches(ctx, appui, { graine, teinte: PALETTE.boisClair, largeur: 0.18, longueur: 4 });
@@ -140,7 +149,7 @@ export function dessinerFenetre(ctx: Ctx, env: Env, m: MurTrace, o: OuverturePla
     const j = pierre ? 0.2 : 0.13;
     for (const s of [-1, 1]) {
       const p = rectangleArrondi(s * (l / 2 + j * 0.42), 0, j, e + (pierre ? 0.12 : 0.08), pierre ? 0.035 : 0.01);
-      if (pierre) remplir(ctx, p, varierDe(eclaircir(m.materiau.teinte, 0.25), hacher(graine, s, 1), 0.5, 0.06));
+      if (pierre) remplir(ctx, p, varierDe(eclaircir(teinteTaille(m.materiau), 0.25), hacher(graine, s, 1), 0.5, 0.06));
       else planches(ctx, p, { graine: graine + s, angle: Math.PI / 2, teinte: m.materiau.poteau.teinte, largeur: 0.2, longueur: 4 });
       biseau(ctx, p, 0.045, 0.85);
       contourEncre(ctx, p, { ep: TRAIT.moyen, graine: graine + s });
@@ -153,7 +162,8 @@ export function dessinerFenetre(ctx: Ctx, env: Env, m: MurTrace, o: OuverturePla
  * juste au-delà de l'égout ; invisible le jour, faible si la pièce est peu éclairée.
  */
 export function dessinerLueurFenetre(ctx: Ctx, env: Env, m: MurTrace, o: OuverturePlacee, debord: number, clair: number): void {
-  const force = env.nuit * Math.min(1, 1.3 * Math.sqrt(clair));
+  const { part, teintes } = lueurDe(o);
+  const force = env.nuit * Math.min(1, 1.3 * Math.sqrt(clair)) * part;
   if (force < 0.05) return;
   dansMur(ctx, m, () => {
     ctx.translate(o.s, -debord);
@@ -161,6 +171,10 @@ export function dessinerLueurFenetre(ctx: Ctx, env: Env, m: MurTrace, o: Ouvertu
     ctx.fillRect(-o.largeur / 2, -0.05, o.largeur, 0.2);
     ctx.fillStyle = alpha(PALETTE.lumiereChaude, 0.35 * force);
     ctx.fillRect(-o.largeur / 2 - 0.08, -0.12, o.largeur + 0.16, 0.2);
+    teintes?.forEach((c, k) => {
+      ctx.fillStyle = alpha(c, 0.7 * force);
+      ctx.fillRect(-o.largeur / 2 + (k * o.largeur) / teintes.length, -0.05, o.largeur / teintes.length, 0.2);
+    });
   });
 }
 
@@ -168,7 +182,15 @@ export function dessinerLueurFenetre(ctx: Ctx, env: Env, m: MurTrace, o: Ouvertu
  * Lueur au sol devant une ouverture. Plusieurs éventails emboîtés au lieu d'un seul :
  * les bords de la tache sont doux.
  */
-export function lueurs(p: Vec, angle: number, largeur: number, portee: number, force = 1): Lumiere[] {
+export function lueurs(p: Vec, angle: number, largeur: number, portee: number, force = 1, teintes?: readonly string[]): Lumiere[] {
+  if (teintes?.length) {
+    // Verre coloré : un faisceau par teinte, côte à côte.
+    const part = largeur / teintes.length;
+    return teintes.flatMap((couleur, k) => {
+      const d = (k + 0.5) * part - largeur / 2;
+      return lueurs({ x: p.x - Math.sin(angle) * d, y: p.y + Math.cos(angle) * d }, angle, part, portee, force).map((l) => ({ ...l, couleur }));
+    });
+  }
   const n = 4;
   const c = Math.cos(angle);
   const s = Math.sin(angle);

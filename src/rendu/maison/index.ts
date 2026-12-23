@@ -9,6 +9,7 @@ import { ombreContact, ombreVolume, placer } from '../volume';
 import { bordsDe, calculerToit, decalerCotes, retirer } from './geometrie-toit';
 import { dessinerMur, dessinerPoteau, emprisesMur, epaisseurDe, materiauMur, poteaux, tracerMurs } from './murs';
 import { dessinerFenetre, dessinerLueurFenetre, dessinerPerron, dessinerPorte, devant, lueurs } from './ouvertures';
+import { empriseSaillie, lueurDe, modeleFenetre, toitSaillie } from './ouvertures-styles';
 import { dessinerSol } from './sols';
 import { dessinerCheminee, dessinerFumee, dessinerToit, materiauToit, ombreToit } from './toit';
 
@@ -95,9 +96,13 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
           if (o.ouverture.type === 'porte') dessinerPorte(ctx, m, o, g + i * 17);
           else dessinerFenetre(ctx, env, m, o, Math.max(clair(o.segment.piece, env), clair(o.segment.autre, env)), g + i * 17);
         });
-        poteaux(noeuds, murs).forEach((p, i) => dessinerPoteau(ctx, p.p, p.angle, p.taille, p.teinte, g + i * 13));
+        poteaux(noeuds, murs).forEach((p, i) => dessinerPoteau(ctx, p.p, p.angle, p.taille, p.teinte, g + i * 13, p.materiau));
       }
       if (opacite > 0) {
+        ctx.save();
+        ctx.globalAlpha *= opacite;
+        ouvertures.forEach((o, i) => toitSaillie(ctx, murs[segments.indexOf(o.segment)]!, o, g + i * 17));
+        ctx.restore();
         for (const o of ouvertures) {
           if (o.segment.type === 'exterieur') dessinerLueurFenetre(ctx, env, murs[segments.indexOf(o.segment)]!, o, mat.debord, clair(o.segment.piece, env));
         }
@@ -112,6 +117,10 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
       for (const p of interieurs) ajouter(ctx, p);
       ctx.clip('evenodd');
       for (const m of murs) if (m.segment.type === 'exterieur') for (const p of emprisesMur(m, true)) ombreVolume(ctx, p, m.materiau.hauteur, env);
+      for (const o of ouvertures) {
+        const avancee = empriseSaillie(murs[segments.indexOf(o.segment)]!, o);
+        if (avancee) ombreVolume(ctx, avancee, 1.9, env);
+      }
       ctx.restore();
       if (cache) return;
       for (const piece of interieurs) {
@@ -135,10 +144,15 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
         const porte = o.ouverture.type === 'porte';
         const versDehors = Math.atan2(o.segment.normale.y, o.segment.normale.x);
         if (o.segment.type === 'exterieur') {
-          const force = Math.min(1, 1.5 * clair(o.segment.piece, env));
+          const lueur = lueurDe(o);
+          const force = Math.min(1, 1.5 * clair(o.segment.piece, env)) * lueur.part;
           if (force <= 0) continue;
-          const p = devant(m, o, m.epaisseur / 2 + (mat.debord - m.epaisseur / 2) * opacite);
-          for (const l of lueurs(p, versDehors, o.largeur * 1.05, porte ? 2.7 : 2.1, force)) {
+          const avancee = empriseSaillie(m, o);
+          const face = m.epaisseur / 2 + (avancee ? (modeleFenetre(o)?.saillie ?? 0) : 0);
+          const p = devant(m, o, face + Math.max(0, mat.debord - face) * opacite);
+          // La banquette d'une avancée est dans la clarté de la pièce.
+          if (avancee && !cache) res.push(lumiereAmbiance(avancee, clair(o.segment.piece, env) * (1 - opacite)));
+          for (const l of lueurs(p, versDehors, o.largeur * 1.05, porte ? 2.7 : 2.1, force, lueur.teintes)) {
             // Toit en place : la lueur reste au sol, elle ne monte pas sur le toit d'une aile voisine.
             const sol = opacite < 0.5 ? [l.decoupe!] : toit.emprises.reduce<Vec[][]>((morceaux, e) => morceaux.flatMap((c) => retirer(c, bordsDe(e))), [l.decoupe!]);
             for (const decoupe of sol) res.push({ ...l, decoupe });

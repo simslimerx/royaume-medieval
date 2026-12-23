@@ -7,6 +7,7 @@ import { rectangle } from '../formes';
 import { PALETTE, assombrir, eclaircir, varierDe } from '../palette';
 import { blocsPierre, planches } from '../textures';
 import { biseau } from '../volume';
+import { chainage, contourPropre, corpsRiche, estMaconne, poteauRiche, teinteTaille } from './murs-riches';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -104,24 +105,41 @@ export function dessinerMur(ctx: Ctx, m: MurTrace, graine: number): void {
       ctx.save();
       ctx.translate(plein[0], -e / 2);
       const local = poly.map((p) => ({ x: p.x - plein[0], y: p.y + e / 2 }));
-      if (cloison) {
+      const riche = corpsRiche(ctx, local, plein[1] - plein[0], e, mat, cloison, g);
+      if (riche) {
+        // Déjà peint, avec ses propres motifs.
+      } else if (cloison) {
         planches(ctx, local, { graine: g, teinte: mat.teinteCloison, largeur: e, longueur: 1.7, usure: mat.usure });
       } else if (mat.texture === 'madriers') {
         planches(ctx, local, { graine: g, teinte: mat.teinte, largeur: e / 2, longueur: mat.longueur, usure: mat.usure });
       } else {
         blocsPierre(ctx, local, { graine: g, teinte: mat.teinte, hauteur: e, largeur: mat.longueur, usure: mat.usure });
       }
+      if (contourPropre(mat, cloison)) {
+        ctx.restore();
+        return;
+      }
       biseau(ctx, local, e * 0.24, cloison ? 0.6 : 0.75);
       ctx.restore();
       // Les deux faces ; les bouts sont cachés par un poteau ou par le montant d'une ouverture.
       ligneEncre(ctx, poly[0]!, poly[1]!, { ep: cloison ? TRAIT.moyen : TRAIT.fort, graine: g, effile: false });
       ligneEncre(ctx, poly[3]!, poly[2]!, { ep: TRAIT.moyen, graine: g + 1, effile: false });
+      if (!cloison) {
+        ctx.save();
+        ctx.translate(plein[0], 0);
+        chainage(ctx, mat, plein[1] - plein[0], [plein[0] <= 0 && Math.abs(m.onglets[0]) > 0.02, plein[1] >= m.longueur && Math.abs(m.onglets[1]) > 0.02], g);
+        ctx.restore();
+      }
     });
   });
 }
 
 /** Poteau carré vu du dessus : cernes du bois de bout, arêtes éclairées. */
-export function dessinerPoteau(ctx: Ctx, p: Vec, angle: number, taille: number, teinte: string, graine: number): void {
+export function dessinerPoteau(ctx: Ctx, p: Vec, angle: number, taille: number, teinte: string, graine: number, materiau?: MateriauMur): void {
+  if (materiau?.poteau.style) {
+    poteauRiche(ctx, p, angle, taille, materiau, graine);
+    return;
+  }
   const t = taille * (0.96 + 0.08 * hacher(graine, 1));
   const c = varierDe(teinte, hacher(graine, 2), hacher(graine, 3), 0.09);
   ctx.save();
@@ -151,7 +169,7 @@ export function dessinerPoteau(ctx: Ctx, p: Vec, angle: number, taille: number, 
 }
 
 /** Position et taille de tous les poteaux : aux nœuds, puis le long des murs trop longs. */
-export function poteaux(noeuds: readonly Noeud[], murs: readonly MurTrace[]): { p: Vec; angle: number; taille: number; teinte: string }[] {
+export function poteaux(noeuds: readonly Noeud[], murs: readonly MurTrace[]): { p: Vec; angle: number; taille: number; teinte: string; materiau: MateriauMur }[] {
   const res = noeuds.map((n) => {
     const dehors = n.murs.filter((m) => m.segment.type === 'exterieur');
     const mat = materiauMur((dehors[0] ?? n.murs[0]!).segment.mur);
@@ -162,7 +180,7 @@ export function poteaux(noeuds: readonly Noeud[], murs: readonly MurTrace[]): { 
       // Angle obtus ou aigu : le poteau se place sur la bissectrice.
       if (c > 0.05 && c < 0.98) angle = Math.atan2(u!.vers.y + v.vers.y, u!.vers.x + v.vers.x);
     }
-    return { p: n.p, angle, taille: dehors.length ? mat.poteau.taille : mat.poteau.taille * 0.75, teinte: mat.poteau.teinte };
+    return { p: n.p, angle, taille: dehors.length ? mat.poteau.taille : mat.poteau.taille * 0.75, teinte: mat.poteau.teinte, materiau: mat };
   });
   for (const m of murs) {
     if (m.segment.type === 'cloison') continue;
@@ -174,11 +192,11 @@ export function poteaux(noeuds: readonly Noeud[], murs: readonly MurTrace[]): { 
       const places = m.pleins.filter(([a, b]) => b - a > taille * 2.6).map(([a, b]) => Math.max(a + taille * 1.3, Math.min(b - taille * 1.3, vise)));
       const s = places.sort((a, b) => Math.abs(a - vise) - Math.abs(b - vise))[0];
       if (s === undefined || Math.abs(s - vise) > 0.9 || s < 1 || s > m.longueur - 1) continue;
-      res.push({ p: { x: m.segment.a.x + Math.cos(m.angle) * s, y: m.segment.a.y + Math.sin(m.angle) * s }, angle: m.angle, taille: taille * 0.9, teinte });
+      res.push({ p: { x: m.segment.a.x + Math.cos(m.angle) * s, y: m.segment.a.y + Math.sin(m.angle) * s }, angle: m.angle, taille: taille * 0.9, teinte, materiau: m.materiau });
     }
   }
   return res;
 }
 
-export const teinteSeuil = (m: MateriauMur): string => (m.texture === 'blocs' ? PALETTE.pierre : melangeBois);
+export const teinteSeuil = (m: MateriauMur): string => (m.texture === 'blocs' ? PALETTE.pierre : estMaconne(m.texture) ? teinteTaille(m) : melangeBois);
 const melangeBois = assombrir(PALETTE.boisClair, 0.12);
