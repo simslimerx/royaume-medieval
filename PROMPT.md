@@ -106,6 +106,7 @@ Printemps, été, automne et hiver changent le feuillage, les champs, la neige s
 - **Changement de saison** : en douceur, sur plusieurs jours, jamais d'un trait.
 - **Neige** : partout en hiver (toits, sol, jardins, arbres nus) ; l'eau gèle. Chemins et routes restent visibles.
 - **Arbres et rochers sauvages sur son terrain** : ils deviennent à soi, comme décoration. Un arbre ne se déplace pas ; l'enlever demande un bûcheron et donne du bois. Un rocher peut être déplacé ou enlevé, mais cela demande du temps et des gens (carrier), et donne de la pierre. **Dès l'étape 2, ils sont bloqués** : on ne peut ni les enlever ni les déplacer avant l'étape 3 ; il faut construire autour ou choisir un terrain dégagé. Le terrain de départ est donc garanti assez dégagé pour bâtir.
+- **Buissons sauvages** : ils bloquent la construction, mais le joueur les enlève lui-même avec un outil, sans ouvrier : il débroussaille à la serpe. À l'étape 2 c'est immédiat et gratuit ; à partir de l'étape 3, il faudra des outils et un peu de temps. Fougères et herbes hautes ne gênent pas.
 - **Brouillard à dissiper** : les zones lointaines sont voilées ; elles se découvrent en s'approchant de chez soi et en agrandissant son terrain.
 - **Mini-carte** : ouverte par un bouton, cachée par défaut. Elle ne montre que ce qui est découvert.
 - **Animaux sauvages** : cerfs, lapins, oiseaux, poissons ; simple décor vivant pour l'instant.
