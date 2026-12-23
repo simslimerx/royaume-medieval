@@ -1,8 +1,9 @@
+import { FINITIONS, type IdFinition } from '../donnees/finitions';
 import { METIERS, type IdMetier } from '../donnees/metiers';
 import { MEUBLES } from '../donnees/meubles';
 import { OUVERTURES } from '../donnees/ouvertures';
 import {
-  BATIMENTS, COPRODUCTIONS, EN_ATTENTE, OUVERTURES_PAR_DEFAUT, OUVRIERS_HABITUELS, RECETTES_EXTERIEUR, RECETTES_MEUBLES, RECETTES_MURS,
+  BATIMENTS, COPRODUCTIONS, EN_ATTENTE, OUVERTURES_PAR_DEFAUT, OUVRIERS_HABITUELS, RECETTES_EXTERIEUR, RECETTES_FINITIONS, RECETTES_MEUBLES, RECETTES_MURS,
   RECETTES_OUVERTURES, RECETTES_SOLS, RECETTES_TOITS, SORTES_BIJOUX, TAUX_DEMOLITION, TRANSFORMATIONS, type Coproduction, type Quantites,
   type Recette, type RecetteExterieur, type RecetteMeuble, type Transformation,
 } from '../donnees/recettes';
@@ -136,6 +137,30 @@ export function coutMeuble(id: string, { l, h, prix }: OptionsMeuble = {}): Cout
   const surface = (l ?? fiche?.l ?? 1) * (h ?? fiche?.h ?? 1);
   if (!Number.isFinite(surface) || surface < 0) throw new Error(`Taille illisible pour ${id} : ${l} × ${h}`);
   return coutRecette(r, surface, prix);
+}
+
+/** De la plus simple à la plus riche. */
+const ordreFinitions = (Object.keys(FINITIONS) as IdFinition[]).sort((a, b) => FINITIONS[a].niveau - FINITIONS[b].niveau);
+
+/** Finition que porte un meuble à l'achat : celle de sa fiche, le bois brut sinon. */
+export const finitionNeuve = (id: string): IdFinition => (Object.hasOwn(MEUBLES, id) ? MEUBLES[id]!.finition : undefined) ?? 'brut';
+
+/**
+ * Coût pour amener un meuble d'une finition à une autre, plus riche : la somme des étapes, chacune multipliée par la part d'ouvrage
+ * du meuble. Refuse de descendre, ou de partir d'une finition plus simple que celle du meuble neuf.
+ */
+export function coutAmelioration(idMeuble: string, finitionDe: IdFinition, finitionVers: IdFinition, prix?: PrixPrimaires): Cout {
+  const { ouvrage } = recetteMeuble(idMeuble);
+  const rang = (f: IdFinition): number => {
+    const i = ordreFinitions.indexOf(f);
+    if (i < 0) throw new Error(`Finition inconnue : ${f}`);
+    return i;
+  };
+  const [de, vers] = [rang(finitionDe), rang(finitionVers)];
+  if (ouvrage === undefined) throw new Error(`« ${idMeuble} » ne s’améliore pas`);
+  if (de < rang(finitionNeuve(idMeuble))) throw new Error(`« ${idMeuble} » a déjà mieux que la finition « ${finitionDe} »`);
+  if (vers <= de) throw new Error(`Passer de « ${finitionDe} » à « ${finitionVers} » n’améliore rien`);
+  return additionner(ordreFinitions.slice(de + 1, vers + 1).map((f) => coutRecette(chercher<Recette>(f, 'finition', RECETTES_FINITIONS), ouvrage, prix)));
 }
 
 /** Coût d'un bâtiment de production, comme la serre. */

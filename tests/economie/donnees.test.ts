@@ -4,7 +4,7 @@ import { MURS, SOLS, TOITS } from '../../src/donnees/materiaux';
 import { OUVERTURES } from '../../src/donnees/ouvertures';
 import { METIERS } from '../../src/donnees/metiers';
 import {
-  BATIMENTS, COPRODUCTIONS, EN_ATTENTE, OUVERTURES_PAR_DEFAUT, OUVRIERS_HABITUELS, RECETTES_EXTERIEUR, RECETTES_MEUBLES, RECETTES_MURS, RECETTES_OUVERTURES,
+  BATIMENTS, COPRODUCTIONS, EN_ATTENTE, OUVERTURES_PAR_DEFAUT, OUVRIERS_HABITUELS, RECETTES_EXTERIEUR, RECETTES_FINITIONS, RECETTES_MEUBLES, RECETTES_MURS, RECETTES_OUVERTURES,
   RECETTES_SOLS, RECETTES_TOITS, SORTES_BIJOUX, TAUX_DEMOLITION, TRANSFORMATIONS, type Recette,
 } from '../../src/donnees/recettes';
 import { RESSOURCES, type FicheRessource } from '../../src/donnees/ressources';
@@ -24,6 +24,7 @@ const recettes: [string, Recette][] = [
   ...Object.entries(BATIMENTS),
   ...Object.entries(RECETTES_MEUBLES),
   ...Object.entries(EN_ATTENTE.meubles),
+  ...Object.entries(RECETTES_FINITIONS),
   ...Object.entries(RECETTES_EXTERIEUR),
   ...Object.entries(EN_ATTENTE.exterieur),
   ...Object.entries(RECETTES_MURS).flatMap(([id, r]): [string, Recette][] => [[`mur ${id}`, r.exterieur], [`cloison ${id}`, r.cloison]]),
@@ -45,7 +46,7 @@ describe('les 58 ressources', () => {
     expect(Object.fromEntries(['primaire', 'construction', 'nourriture', 'bien'].map((g) => [g, groupe(g).length]))).toEqual({ primaire: 29, construction: 8, nourriture: 9, bien: 12 });
   });
 
-  it('commencent au niveau 1 avec les quatre du départ, et ce qu’il faut pour le chaume, le torchis, l’osier et le jardin', () => {
+  it('sont exactement huit au départ : les quatre premières, et de quoi faire chaume, torchis, paniers et jardin', () => {
     expect(ressources.filter((r) => r.niveau === 1).map((r) => r.id).sort()).toEqual(['argile', 'ble', 'bois', 'graines_plants', 'legumes', 'osier', 'paille', 'pierre']);
     for (const r of ressources) expect(r.niveau >= 1 && r.niveau <= 9 && Number.isInteger(r.niveau), r.id).toBe(true);
   });
@@ -67,7 +68,6 @@ describe('les 58 ressources', () => {
     const utiles = new Set(recettes.flatMap(([, r]) => ids(r.materiaux) as string[]));
     const finales = [...groupe('nourriture'), 'riz', 'legumes', 'outils', 'vetements', 'meubles', 'livres', 'bijoux'];
     expect(ressources.map((r) => r.id).filter((id) => !utiles.has(id) && !finales.includes(id))).toEqual([]);
-    // Émeraude et diamant ne servent encore qu'aux bijoux.
     expect(Object.keys(SORTES_BIJOUX)).toEqual(['lapis_lazuli', 'emeraude', 'diamant']);
   });
 

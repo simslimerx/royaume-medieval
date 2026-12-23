@@ -12,7 +12,7 @@ interface Materiau {
 }
 
 export interface MateriauSol extends Materiau {
-  texture: 'terre' | 'planches' | 'dalles' | 'carreaux' | 'parquet' | 'damier' | 'emailles' | 'marbre' | 'mosaique';
+  texture: 'terre' | 'planches' | 'dalles' | 'carreaux' | 'parquet' | 'damier' | 'emailles' | 'marbre' | 'mosaique' | 'cabochons';
   /** Largeur d'une planche, taille d'une dalle ou d'un carreau (m). */
   taille: number;
   /** Seconde couleur : pose en damier. */
@@ -22,7 +22,7 @@ export interface MateriauSol extends Materiau {
   irregularite?: number;
   /**
    * Couleurs d'accompagnement, selon la texture. Parquet : cadre. Damier : carreaux noirs. Émaillés : ocre, brun.
-   * Marbre : filets, cabochons, veines, dalles alternées. Mosaïque : or, bleu clair, crème.
+   * Cabochons : petits carreaux d'angle, mortier. Marbre : filets, cabochons, veines, dalles alternées. Mosaïque : or, bleu clair, crème.
    */
   teintes?: readonly string[];
   /** Largeur de la bordure le long des murs (m). */
@@ -85,7 +85,7 @@ export const SOLS = parId<MateriauSol>([
   { id: 'pierre', nom: 'Dalles de pierre', niveau: 3, texture: 'dalles', teinte: PALETTE.pierre, usure: 0.4, taille: 0.55, irregularite: 0.75 },
   { id: 'brique', nom: 'Brique', niveau: 4, texture: 'carreaux', teinte: PALETTE.brique, usure: 0.45, taille: 0.2, decale: true },
   { id: 'parquet', nom: 'Parquet ciré', niveau: 5, texture: 'parquet', teinte: '#c98a3e', teintes: ['#7d4a28'], usure: 0.2, taille: 0.62, bordure: 0.3 },
-  { id: 'carreaux', nom: 'Carreaux', niveau: 6, texture: 'carreaux', teinte: PALETTE.pierreClaire, teinte2: melanger(PALETTE.brique, PALETTE.pierre, 0.35), usure: 0.3, taille: 0.45 },
+  { id: 'carreaux', nom: 'Carreaux', niveau: 6, texture: 'cabochons', teinte: '#bd6d47', teintes: ['#383440', '#d8bf97'], usure: 0.35, taille: 0.5, bordure: 0.24 },
   { id: 'damier', nom: 'Damier de pierre', niveau: 7, texture: 'damier', teinte: '#ddd3bd', teintes: ['#3d3842'], usure: 0.25, taille: 0.52, bordure: 0.36 },
   { id: 'carreaux_emailles', nom: 'Carreaux émaillés à motifs', niveau: 7, texture: 'emailles', teinte: '#99422d', teintes: ['#d9a349', '#642a20'], usure: 0.25, taille: 0.4, bordure: 0.34 },
   { id: 'marbre', nom: 'Marbre', niveau: 8, texture: 'marbre', teinte: PALETTE.marbre, teintes: ['#66806f', '#b06a5c', '#8f7c78', '#d8c4ac'], usure: 0.15, taille: 1.02, bordure: 0.3 },
@@ -140,7 +140,7 @@ export const TOITS = parId<MateriauToit>([
     usure: 0.5, debord: 0.42, faitage: 'planches', aretier: 'planches', rapiecages: 0.5, mousse: 0.4,
   },
   {
-    id: 'tuiles_brunes', nom: 'Tuiles plates brunes', niveau: 3, texture: 'tuiles_plates', teinte: '#94602f', teinteClaire: '#b27c40', teinteFaitage: '#b8643c',
+    id: 'tuiles_brunes', nom: 'Tuiles plates brunes', niveau: 4, texture: 'tuiles_plates', teinte: '#94602f', teinteClaire: '#b27c40', teinteFaitage: '#b8643c',
     usure: 0.5, debord: 0.43, faitage: 'tuiles', aretier: 'tuiles', rapiecages: 0, mousse: 0.35, pose: [0.23, 0.19],
   },
   {
@@ -148,7 +148,7 @@ export const TOITS = parId<MateriauToit>([
     usure: 0.5, debord: 0.45, faitage: 'lauzes', aretier: 'lauzes', rapiecages: 0, mousse: 0.45, pose: [0.5, 0.66],
   },
   {
-    id: 'tuiles', nom: 'Tuiles rouges', niveau: 4, texture: 'tuiles', teinte: assombrir(PALETTE.toitRouge, 0.04), teinteClaire: PALETTE.toitRougeClair,
+    id: 'tuiles', nom: 'Tuiles rouges', niveau: 3, texture: 'tuiles', teinte: assombrir(PALETTE.toitRouge, 0.04), teinteClaire: PALETTE.toitRougeClair,
     usure: 0.35, debord: 0.44, faitage: 'pierre', aretier: 'tuiles', rapiecages: 0.6, mousse: 0.3,
   },
   {

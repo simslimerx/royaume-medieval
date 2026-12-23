@@ -8,11 +8,11 @@ import { createServer } from 'vite';
 const serveur = await createServer({ configFile: false, logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true } });
 try {
   const charger = (chemin) => serveur.ssrLoadModule(chemin);
-  const [eco, { RESSOURCES, GROUPES, TERRAINS }, { METIERS }, R, { MEUBLES }, { EXTERIEUR }, { MOBILIER }, { MURS, SOLS, TOITS }, { OUVERTURES }, { PLANS }, { NIVEAUX }] = await Promise.all([
+  const [eco, { RESSOURCES, GROUPES, TERRAINS }, { METIERS }, R, { MEUBLES }, { EXTERIEUR }, { MOBILIER }, { MURS, SOLS, TOITS }, { OUVERTURES }, { PLANS }, { NIVEAUX }, { FINITIONS }] = await Promise.all([
     '/src/economie/index.ts', '/src/donnees/ressources.ts', '/src/donnees/metiers.ts', '/src/donnees/recettes.ts', '/src/donnees/meubles.ts',
-    '/src/donnees/exterieur.ts', '/src/donnees/mobilier.ts', '/src/donnees/materiaux.ts', '/src/donnees/ouvertures.ts', '/src/donnees/plans.ts', '/src/donnees/niveaux.ts',
+    '/src/donnees/exterieur.ts', '/src/donnees/mobilier.ts', '/src/donnees/materiaux.ts', '/src/donnees/ouvertures.ts', '/src/donnees/plans.ts', '/src/donnees/niveaux.ts', '/src/donnees/finitions.ts',
   ].map(charger));
-  const { pieces, nombre, recetteEnClair, coutRessource, coutRecette, coutMeuble, coutExterieur, coutBatiment, coutBijou, devisMaison, additionner, materiauxEnClair, joursEnClair, valeurDemolition } = eco;
+  const { pieces, nombre, recetteEnClair, coutRessource, coutRecette, coutMeuble, coutExterieur, coutBatiment, coutBijou, coutAmelioration, devisMaison, additionner, materiauxEnClair, joursEnClair, valeurDemolition } = eco;
 
   const lignes = [];
   const ecrire = (...l) => lignes.push(...l, '');
@@ -29,11 +29,11 @@ try {
     const j = enJours(total);
     if (j < 1) return 'moins d’un jour';
     if (j < 60) return j < 1.5 ? '1 jour' : `${nombre(j, 0)} jours`;
-    return `environ ${nombre(j / 30, 0)} mois`;
+    return j < 600 ? `environ ${nombre(j / 30, 0)} mois` : `environ ${nombre(j / 365, 1)} ${j < 730 ? 'an' : 'ans'}`;
   };
 
   ecrire('# Combien ça coûte ?');
-  ecrire('> **Tous ces nombres sont des propositions à valider.** Ils se règlent dans trois fichiers de données : `ressources.ts`, `metiers.ts` et `recettes.ts` (dossier `src/donnees`). Ce tableau se refait tout seul avec la commande `npm run couts`.');
+  ecrire('> **L’échelle générale est validée** (un jour de paysan vaut 10 pièces, une paillasse 3 jours, une chaumière vide 2 mois) ; le détail s’ajustera en jouant. Les nombres se règlent dans trois fichiers de données : `ressources.ts`, `metiers.ts` et `recettes.ts` (dossier `src/donnees`). Ce tableau se refait tout seul avec la commande `npm run couts`.');
   ecrire('**La règle** : le coût d’une chose, ce sont ses matériaux plus les jours de travail payés à l’artisan. Aucun prix n’est écrit à la main : si le bois devient rare, tout ce qui est en bois coûte plus cher.');
   ecrire(`**Pour s’y retrouver** : un paysan gagne **${METIERS.paysan.salaire} pièces par jour**. Les coûts sont en pièces, arrondis (un total peut donc sembler décalé d’une pièce) ; « Niv. » est le niveau de richesse, de 1 (${NIVEAUX[0].nom}) à ${NIVEAUX.length} (${NIVEAUX.at(-1).nom}).`);
 
@@ -43,7 +43,7 @@ try {
   ecrire('## Quelques repères', 'En jours de salaire d’un paysan, s’il ne dépensait rien d’autre :');
   const reperes = [
     ['Une miche de pain', coutRessource('pain')],
-    ...['paillasse', 'coffre', 'table_bois', 'lit_bois', 'lit_sculpte'].filter((id) => MEUBLES[id]).map((id) => [MEUBLES[id].nom, coutMeuble(id).total]),
+    ...['paillasse', 'coffre', 'table_bois', 'lit_bois', 'lit_sculpte', 'trone', 'baldaquin_dore'].filter((id) => MEUBLES[id]).map((id) => [MEUBLES[id].nom, coutMeuble(id).total]),
     ['Planter un chêne', coutExterieur('chene').total],
     ['Clôture de piquets, 20 m', coutExterieur('cloture_piquets', 20).total],
     ...devis.map(({ plan, d }) => [plan.nom, d.total]),
@@ -98,7 +98,28 @@ try {
       tableau(['Objet', 'Niv.:', 'Recette', 'Coût:'], rangs.map((f) => [f.nom, f.niveau, f.texte, pieces(f.cout)]));
     }
   };
-  ecrire('## Les meubles', 'Tous les modèles d’un même meuble ont le même coût. Un tapis se paie au mètre carré.');
+  const montee = Object.keys(FAMILLES).filter((c) => c !== 'decor' && Object.values(MEUBLES).some((f) => f.categorie === c));
+  ecrire('## Meubles par famille, du paysan au roi', 'Chaque famille de meubles monte du niveau 1 au niveau 9, et le prix monte à chaque niveau. La dernière colonne dit combien de temps un paysan devrait travailler, sans rien dépenser d’autre.');
+  for (const c of montee) {
+    ecrire(`### ${FAMILLES[c]}, du niveau 1 au niveau 9`);
+    tableau(['Meuble', 'Niv.:', 'Coût:', 'Travail d’un paysan:'], Object.values(MEUBLES).filter((f) => f.categorie === c).map((f) => ({ ...f, cout: coutMeuble(f.id).total })).sort(parNiveau).map((f) => [f.nom, f.niveau, pieces(f.cout), duree(f.cout)]));
+  }
+
+  // ------------------------------------------------------------ Améliorer
+  ecrire('## Améliorer ou acheter', 'Quand une famille peut monter d’un niveau, elle choisit pour chaque meuble : acheter le neuf, garder le sien et l’améliorer, ou faire les deux. **Améliorer coûte toujours moins cher qu’acheter**, même si la famille revend son ancien meuble.');
+  tableau(['Meuble gardé', 'Nouvelle finition', 'L’améliorer:', 'Acheter neuf:'], [['lit_sculpte', 'cire', 'lit_colonnes'], ['chaise_haut_dossier', 'sculpte', 'fauteuil'], ['commode', 'marquete', 'cabinet_tiroirs'], ['table_marquetee', 'dore', 'table_marbre'], ['fauteuil_brode', 'serti', 'trone']].map(([id, vers, neuf]) => {
+    const [a, n] = [coutAmelioration(id, eco.finitionNeuve(id), vers).total, coutMeuble(neuf).total];
+    return [MEUBLES[id].nom, FINITIONS[vers].nom, `${pieces(a)} (${nombre((a / n) * 100, 0)} %)`, `${pieces(n)} (${MEUBLES[neuf].nom.toLowerCase()})`];
+  }));
+  ecrire('### Ce que demande chaque finition', `Voici le prix pour un coffre. Un meuble plus grand en demande plus : un lit à colonnes compte comme ${nombre(eco.recetteMeuble('lit_colonnes').ouvrage)} coffres, une chaise comme ${nombre(eco.recetteMeuble('chaise').ouvrage)}. Pour sauter une finition, on paie toutes les étapes.`);
+  tableau(['Finition', 'Niv.:', 'Recette', 'Coût:'], Object.entries(R.RECETTES_FINITIONS).map(([id, r]) => [FINITIONS[id].nom, FINITIONS[id].niveau, recetteEnClair(r), pieces(coutRecette(r).total)]));
+  ecrire(
+    `- Un meuble amélioré compte pour **${nombre(R.POIDS_MEUBLE_AMELIORE)}** quand un meuble neuf compte pour 1 : pour faire monter sa maison, une famille doit donc aussi acheter du neuf.`,
+    `- Un meuble d’occasion se revend **${nombre(R.TAUX_REVENTE * 100)} %** de son prix.`,
+    '- Les objets du niveau 1, les tapis et les plantes ne s’améliorent pas. Les meubles du niveau 9 ont déjà la plus belle finition.',
+  );
+
+  ecrire('## La recette de chaque meuble', 'Le travail est compté au nom de l’artisan qui en fait la plus grande part. Tous les modèles d’un même meuble ont le même coût. Un tapis se paie au mètre carré.');
   familles(Object.values(MEUBLES), (f) => {
     const r = eco.recetteMeuble(f.id);
     return r.par === 'metre_carre' ? { nom: `${f.nom} (le m²)`, texte: recetteEnClair(r), cout: coutRecette(r).total } : { texte: recetteEnClair(r), cout: coutMeuble(f.id).total };
@@ -154,17 +175,16 @@ try {
     ecrire(`**À livrer sur le chantier** (maison vide) : ${materiauxEnClair(arrondis).join(', ')}.`, '', `**Si on la démolit** : ${pieces(valeurDemolition(d).valeur)} pièces de matériaux récupérés.`);
   }
 
-  const { maison: chaumiere } = PLANS.find((p) => p.id === 'chaumiere_simple');
-  const volets = { ...chaumiere, ouvertures: chaumiere.ouvertures.map((o) => (o.type === 'fenetre' ? { ...o, style: 'volet_bois' } : o)) };
-  ecrire(`**Et sans verre ?** Ces plans ont encore des fenêtres à croisillons, même chez le paysan. Avec des volets de bois, la chaumière d’une pièce coûterait ${pieces(devisMaison(volets).total)} pièces au lieu de ${pieces(devisMaison(chaumiere).total)}.`);
+  const total = (id) => devis.find((x) => x.plan.id === id).d.total;
+  ecrire('**Pas de vitres chez les plus pauvres** : la première chaumière a des volets de bois, la seconde des fenêtres de toile cirée. Le verre arrive avec la maison d’artisan.');
 
   // ------------------------------------------------------------ Questions
-  const serre = coutBatiment('serre').total;
   ecrire('## Ce qui reste à décider');
   ecrire(
-    `1. **Les tout premiers matériaux.** Tu avais prévu quatre ressources au départ : bois, pierre, blé et légumes. Le mur de torchis, le panier et le jardin sont aussi au niveau 1 : j’ai donc débloqué dès le départ la paille, l’argile, l’osier, et les graines et plants. Est-ce que cela te va ?`,
-    `2. **Le prix de la serre.** Elle coûte ${pieces(serre)} pièces pour ${R.BATIMENTS.serre.surface} m², et ses légumes ${pieces(coutRessource('legumes_serre'))} pièces le panier, contre ${pieces(coutRessource('legumes'))} pour ceux des champs. Est-ce la bonne échelle ?`,
-    `3. **Le luxe.** Un mètre de mur de marbre coûte ${pieces(coutRecette(R.RECETTES_MURS.marbre.exterieur).total)} pièces, soit ${nombre(coutRecette(R.RECETTES_MURS.marbre.exterieur).total / coutRecette(R.RECETTES_MURS.bois.exterieur).total, 0)} fois un mur de bois. Veux-tu garder cet écart entre le paysan et le roi, ou l’agrandir ?`,
+    `1. **L’étain et les bois précieux.** Ils ne sont pas dans les ${Object.keys(RESSOURCES).length} ressources. La baignoire d’étain et la vaisselle du buffet sont donc comptées en plomb et en cuivre, et la marqueterie en planches ordinaires avec beaucoup de travail d’ébéniste. Veux-tu ajouter ces deux ressources, ou rester ainsi ?`,
+    `2. **Améliorer avant le niveau 5.** La première finition riche, le bois ciré, vient au niveau 5. Du niveau 1 au niveau 4, une famille ne peut donc qu’acheter un meuble neuf. Est-ce que cela te va, ou veux-tu une ou deux finitions simples pour les familles modestes (par exemple peint, ou renforcé de fer) ?`,
+    `3. **L’écart entre la chaumière et la maison d’artisan.** Sans vitres, la chaumière coûte moins cher : la maison d’artisan vaut maintenant ${nombre(total('maison_artisan') / total('chaumiere_simple'), 0)} chaumières, au lieu des 7 environ que tu avais acceptées. Gardes-tu ce nouvel écart ?`,
+    `4. **Le prix de la serre.** Elle coûte ${pieces(coutBatiment('serre').total)} pièces pour ${R.BATIMENTS.serre.surface} m², et ses légumes ${pieces(coutRessource('legumes_serre'))} pièces le panier, contre ${pieces(coutRessource('legumes'))} pour ceux des champs. Est-ce la bonne échelle ?`,
   );
 
   mkdirSync('docs', { recursive: true });

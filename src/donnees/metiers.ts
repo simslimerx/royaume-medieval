@@ -31,8 +31,14 @@ const FICHES = {
   macon: { nom: 'maçon', salaire: 18 },
   tailleur_pierre: { nom: 'tailleur de pierre', salaire: 20 },
   forgeron: { nom: 'forgeron', salaire: 20 },
+  tapissier: { nom: 'tapissier', salaire: 22 },
   verrier: { nom: 'verrier', salaire: 22 },
+  fondeur: { nom: 'fondeur', salaire: 24 },
   copiste: { nom: 'copiste', salaire: 25 },
+  ebeniste: { nom: 'ébéniste', salaire: 26 },
+  marbrier: { nom: 'marbrier', salaire: 26 },
+  brodeur: { nom: 'brodeur', salaire: 28 },
+  doreur: { nom: 'doreur', salaire: 32 },
   orfevre: { nom: 'orfèvre', salaire: 40 },
 } satisfies Record<string, Omit<Metier, 'id'>>;
 

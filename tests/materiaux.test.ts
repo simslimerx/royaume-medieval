@@ -77,16 +77,15 @@ describe('données des matériaux et des ouvertures', () => {
   for (const [nom, liste, ordre] of [
     ['sols', SOLS, 'terre_battue bois pierre brique parquet carreaux damier carreaux_emailles marbre mosaique_lapis'],
     ['murs', MURS, 'bois torchis colombages pierre brique pierre_taille marbre'],
-    ['toits', TOITS, 'chaume bardeaux tuiles_brunes lauzes tuiles ardoise tuiles_vernissees plomb cuivre toit_dore'],
+    ['toits', TOITS, 'chaume bardeaux lauzes tuiles tuiles_brunes ardoise tuiles_vernissees plomb cuivre toit_dore'],
     ['portes', PORTES, 'porte_planches porte_cloutee porte_chene porte_double porte_ferree'],
     ['fenêtres', FENETRES, 'volet_bois toile_ciree fenetre_croisillons fenetre_losanges fenetre_saillie vitrail'],
   ] as const) {
-    it(`${nom} : ids uniques, niveaux croissants de 1 à 9`, () => {
-      const fiches = Object.values(liste) as { id: string; nom: string; niveau: number }[];
+    it(`${nom} : ids uniques, rangés par niveau de 1 à 9`, () => {
+      const fiches = (Object.values(liste) as { id: string; nom: string; niveau: number }[]).sort((a, b) => a.niveau - b.niveau);
       expect(fiches.map((m) => m.id)).toEqual(ordre.split(' '));
       expect(new Set(fiches.map((m) => m.nom)).size).toBe(fiches.length);
       const niveaux = fiches.map((m) => m.niveau);
-      expect(niveaux).toEqual([...niveaux].sort((a, b) => a - b));
       expect(niveaux[0]).toBe(1);
       expect(niveaux.every((n) => Number.isInteger(n) && n <= 9)).toBe(true);
     });

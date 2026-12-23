@@ -1,3 +1,4 @@
+import type { IdFinition } from './finitions';
 import type { IdMetier } from './metiers';
 import type { IdRessource } from './ressources';
 
@@ -39,6 +40,11 @@ export interface Coproduction extends Recette {
 export interface RecetteMeuble extends Recette {
   /** Absent : à la pièce. Sinon la recette vaut pour un mètre carré. */
   par?: 'metre_carre';
+  /**
+   * Part d'ouvrage : la quantité de bois, de métal et d'étoffe à reprendre pour changer la finition, 1 valant un coffre.
+   * Absent : le meuble ne s'améliore pas (objets de fortune du niveau 1, tapis, plante), ou il a déjà la finition la plus riche.
+   */
+  ouvrage?: number;
 }
 
 export interface RecetteExterieur extends Recette {
@@ -48,6 +54,13 @@ export interface RecetteExterieur extends Recette {
 
 /** Part des matériaux rendue par une démolition. */
 export const TAUX_DEMOLITION = 0.5;
+/** Part de son coût (travail compris) que rend un meuble d'occasion vendu au marché. Vendre vaut donc mieux que démolir. */
+export const TAUX_REVENTE = 0.5;
+/**
+ * Ce que compte un meuble amélioré, comparé à 1 pour un meuble neuf du même niveau, quand la maison cherche à monter de niveau.
+ * Décision du créateur : « un peu moins » ; il faut donc acheter au moins quelques meubles neufs. Servira à l'étape 4.
+ */
+export const POIDS_MEUBLE_AMELIORE = 0.75;
 /** Ouvriers sur un chantier quand rien n'est précisé. */
 export const OUVRIERS_HABITUELS = 2;
 
@@ -125,53 +138,116 @@ export const BATIMENTS: Readonly<Record<string, Recette & { nom: string; niveau:
 
 // ---------------------------------------------------------------- Meubles (les modèles d'un meuble partagent sa recette)
 
+/** Un meuble demande souvent plusieurs artisans : la recette retient celui qui fait l'essentiel du travail. */
 export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   paillasse: { materiaux: { paille: 12, bois: 3 }, jours: 1.5, metier: 'paysan' },
-  lit_planches: { materiaux: { planches: 10, clous: 2, tissu: 1, paille: 8 }, jours: 2.5, metier: 'menuisier' },
-  lit_bois: { materiaux: { planches: 16, clous: 3, tissu: 4, laine: 6, teinture: 1 }, jours: 5.5, metier: 'menuisier' },
-  lit_sculpte: { materiaux: { planches: 22, clous: 4, tissu: 8, laine: 4, plumes: 6, teinture: 3 }, jours: 11, metier: 'menuisier' },
+  lit_planches: { materiaux: { planches: 10, clous: 2, tissu: 1, paille: 8 }, jours: 2.5, metier: 'menuisier', ouvrage: 2.5 },
+  lit_bois: { materiaux: { planches: 16, clous: 3, tissu: 4, laine: 6, teinture: 1 }, jours: 5.5, metier: 'menuisier', ouvrage: 3 },
+  lit_sculpte: { materiaux: { planches: 22, clous: 4, tissu: 8, laine: 4, plumes: 6, teinture: 3 }, jours: 11, metier: 'menuisier', ouvrage: 4 },
+  lit_colonnes: { materiaux: { planches: 40, clous: 6, cuivre: 2, cire: 4, tissu: 14, teinture: 4, laine: 6, plumes: 10 }, jours: 16, metier: 'menuisier', ouvrage: 4.5 },
+  lit_rideaux: { materiaux: { planches: 44, clous: 8, cuivre: 4, cire: 4, tissu: 28, teinture: 8, plumes: 14 }, jours: 24, metier: 'ebeniste', ouvrage: 4.8 },
+  lit_courtines: { materiaux: { planches: 50, clous: 8, cuivre: 6, cire: 5, tissu: 44, teinture: 16, plumes: 20 }, jours: 48, metier: 'ebeniste', ouvrage: 5 },
+  baldaquin: { materiaux: { planches: 55, clous: 10, cire: 5, tissu: 56, teinture: 24, plumes: 26, or: 8 }, jours: 70, metier: 'doreur', ouvrage: 5.2 },
+  // Les peaux sont la bordure d'hermine.
+  baldaquin_dore: { materiaux: { planches: 60, clous: 10, tissu: 64, teinture: 30, plumes: 32, peaux: 8, or: 22, lapis_lazuli: 8, emeraude: 4, diamant: 2 }, jours: 64, metier: 'orfevre' },
 
   panier: { materiaux: { osier: 4 }, jours: 0.5, metier: 'vannier' },
-  coffre: { materiaux: { planches: 6, clous: 2, fer: 1 }, jours: 1.5, metier: 'menuisier' },
-  tonneau: { materiaux: { planches: 6, fer: 1 }, jours: 1.5, metier: 'menuisier' },
-  etagere: { materiaux: { planches: 10, clous: 2, poterie: 3 }, jours: 2.25, metier: 'menuisier' },
-  armoire: { materiaux: { planches: 20, clous: 4, fer: 2 }, jours: 6, metier: 'menuisier' },
+  coffre: { materiaux: { planches: 6, clous: 2, fer: 1 }, jours: 1.5, metier: 'menuisier', ouvrage: 1 },
+  tonneau: { materiaux: { planches: 6, fer: 1 }, jours: 1.5, metier: 'menuisier', ouvrage: 1 },
+  etagere: { materiaux: { planches: 10, clous: 2, poterie: 3 }, jours: 2.25, metier: 'menuisier', ouvrage: 1.2 },
+  armoire: { materiaux: { planches: 20, clous: 4, fer: 2 }, jours: 6, metier: 'menuisier', ouvrage: 2 },
+  // Le plomb est la vaisselle d'étain : ce métal n'est pas dans les ressources.
+  buffet: { materiaux: { planches: 26, clous: 5, cuivre: 2, plomb: 1, cire: 2 }, jours: 10, metier: 'menuisier', ouvrage: 2.2 },
+  commode: { materiaux: { planches: 30, clous: 5, cuivre: 4, cire: 3 }, jours: 15, metier: 'ebeniste', ouvrage: 2.4 },
+  cabinet_tiroirs: { materiaux: { planches: 36, clous: 6, cuivre: 6, cire: 4 }, jours: 33, metier: 'ebeniste', ouvrage: 2.6 },
+  armoire_marquetee: { materiaux: { planches: 44, clous: 8, cuivre: 4, cire: 4, or: 5 }, jours: 50, metier: 'ebeniste', ouvrage: 2.8 },
+  armoire_joyaux: { materiaux: { planches: 50, clous: 8, tissu: 4, teinture: 2, or: 12, lapis_lazuli: 5, emeraude: 4, diamant: 2 }, jours: 38, metier: 'orfevre' },
 
   foyer: { materiaux: { pierre: 5, bois: 3 }, jours: 0.5, metier: 'paysan' },
-  atre_pierre: { materiaux: { pierre: 20, argile: 6, fer: 1 }, jours: 2.5, metier: 'macon' },
-  four_pain: { materiaux: { pierre: 14, briques: 10, chaux: 3 }, jours: 4, metier: 'macon' },
-  four_double: { materiaux: { pierre: 20, briques: 20, chaux: 6, fer: 2 }, jours: 7, metier: 'macon' },
+  atre_pierre: { materiaux: { pierre: 20, argile: 6, fer: 1 }, jours: 2.5, metier: 'macon', ouvrage: 2 },
+  four_pain: { materiaux: { pierre: 14, briques: 10, chaux: 3 }, jours: 4, metier: 'macon', ouvrage: 2.5 },
+  four_double: { materiaux: { pierre: 20, briques: 20, chaux: 6, fer: 2 }, jours: 7, metier: 'macon', ouvrage: 3.2 },
+  fourneau_brique: { materiaux: { briques: 36, pierre: 10, chaux: 8, fer: 4, cuivre: 2 }, jours: 10, metier: 'macon', ouvrage: 3.5 },
+  cuisiniere_pierre: { materiaux: { pierre_taillee: 40, briques: 12, chaux: 10, fer: 6, cuivre: 6 }, jours: 17.5, metier: 'tailleur_pierre', ouvrage: 3.2 },
+  cheminee_tournebroche: { materiaux: { pierre_taillee: 60, briques: 16, chaux: 14, fer: 16, charbon: 6, cuivre: 8 }, jours: 34, metier: 'tailleur_pierre', ouvrage: 3.5 },
+  grande_cheminee: { materiaux: { marbre_poli: 36, pierre_taillee: 30, chaux: 14, fer: 8, or: 4 }, jours: 50, metier: 'marbrier', ouvrage: 3.6 },
+  cuisine_marbre: { materiaux: { marbre_poli: 60, pierre_taillee: 20, chaux: 16, fer: 8, cuivre: 10, or: 12, lapis_lazuli: 4, emeraude: 3 }, jours: 94, metier: 'marbrier' },
 
   souche: { materiaux: { bois: 2 }, jours: 0.25, metier: 'bucheron' },
-  treteaux: { materiaux: { planches: 6, clous: 1 }, jours: 1, metier: 'menuisier' },
-  table_bois: { materiaux: { planches: 10, clous: 2 }, jours: 3, metier: 'menuisier' },
-  table_ciree: { materiaux: { planches: 14, clous: 3, cire: 2 }, jours: 5.5, metier: 'menuisier' },
+  treteaux: { materiaux: { planches: 6, clous: 1 }, jours: 1, metier: 'menuisier', ouvrage: 1.2 },
+  table_bois: { materiaux: { planches: 10, clous: 2 }, jours: 3, metier: 'menuisier', ouvrage: 1.6 },
+  table_ciree: { materiaux: { planches: 14, clous: 3, cire: 2 }, jours: 5.5, metier: 'menuisier', ouvrage: 2 },
+  table_ronde: { materiaux: { planches: 20, clous: 4, cuivre: 1, cire: 3 }, jours: 8.5, metier: 'menuisier', ouvrage: 2 },
+  table_sculptee: { materiaux: { planches: 28, clous: 4, cuivre: 2, cire: 3 }, jours: 12, metier: 'ebeniste', ouvrage: 2.2 },
+  table_marquetee: { materiaux: { planches: 32, clous: 4, cuivre: 4, cire: 4 }, jours: 29, metier: 'ebeniste', ouvrage: 2.4 },
+  table_marbre: { materiaux: { marbre_poli: 20, planches: 12, chaux: 2, or: 5 }, jours: 35, metier: 'marbrier', ouvrage: 2.6 },
+  table_banquet: { materiaux: { planches: 50, tissu: 14, teinture: 8, cire: 4, or: 14, lapis_lazuli: 5, emeraude: 3 }, jours: 38, metier: 'orfevre' },
 
   buche: { materiaux: { bois: 1 }, jours: 0.1, metier: 'bucheron' },
-  tabouret: { materiaux: { planches: 2 }, jours: 0.5, metier: 'menuisier' },
-  banc: { materiaux: { planches: 4, clous: 1 }, jours: 0.75, metier: 'menuisier' },
-  chaise: { materiaux: { planches: 4, clous: 1, paille: 2 }, jours: 1.25, metier: 'menuisier' },
-  banc_coussins: { materiaux: { planches: 8, clous: 2, tissu: 3, laine: 3, teinture: 1 }, jours: 2.25, metier: 'menuisier' },
+  tabouret: { materiaux: { planches: 2 }, jours: 0.5, metier: 'menuisier', ouvrage: 0.5 },
+  banc: { materiaux: { planches: 4, clous: 1 }, jours: 0.75, metier: 'menuisier', ouvrage: 0.8 },
+  chaise: { materiaux: { planches: 4, clous: 1, paille: 2 }, jours: 1.25, metier: 'menuisier', ouvrage: 0.8 },
+  banc_coussins: { materiaux: { planches: 8, clous: 2, tissu: 3, laine: 3, teinture: 1 }, jours: 2.25, metier: 'menuisier', ouvrage: 1.2 },
+  chaise_haut_dossier: { materiaux: { planches: 8, clous: 3, cuivre: 1, cire: 1, cuir: 2, laine: 2 }, jours: 5.5, metier: 'menuisier', ouvrage: 1.2 },
+  fauteuil: { materiaux: { planches: 12, clous: 4, cuivre: 1, cire: 1, tissu: 4, teinture: 2, laine: 4, plumes: 4 }, jours: 8.5, metier: 'tapissier', ouvrage: 1.6 },
+  canape: { materiaux: { planches: 22, clous: 8, cuivre: 3, cire: 2, tissu: 14, teinture: 6, laine: 8, plumes: 10 }, jours: 17, metier: 'tapissier', ouvrage: 2 },
+  // L'or passe en fil dans la broderie et en feuille sur le bois.
+  fauteuil_brode: { materiaux: { planches: 14, clous: 6, tissu: 10, teinture: 6, plumes: 10, or: 5 }, jours: 31, metier: 'brodeur', ouvrage: 1.8 },
+  // Sur une estrade de marbre, bordé d'hermine.
+  trone: { materiaux: { marbre_poli: 8, planches: 14, tissu: 8, teinture: 4, plumes: 6, peaux: 2, or: 14, lapis_lazuli: 3, emeraude: 2, diamant: 1 }, jours: 25, metier: 'orfevre' },
 
   tablette: { materiaux: { bois: 2 }, jours: 0.5, metier: 'paysan' },
-  ecritoire: { materiaux: { planches: 4, clous: 1 }, jours: 1.25, metier: 'menuisier' },
-  bureau_simple: { materiaux: { planches: 10, clous: 2 }, jours: 3.25, metier: 'menuisier' },
-  comptoir: { materiaux: { planches: 18, clous: 4, fer: 1 }, jours: 5, metier: 'menuisier' },
+  ecritoire: { materiaux: { planches: 4, clous: 1 }, jours: 1.25, metier: 'menuisier', ouvrage: 1 },
+  bureau_simple: { materiaux: { planches: 10, clous: 2 }, jours: 3.25, metier: 'menuisier', ouvrage: 1.6 },
+  comptoir: { materiaux: { planches: 18, clous: 4, fer: 1 }, jours: 5, metier: 'menuisier', ouvrage: 2.2 },
+  bureau_casiers: { materiaux: { planches: 26, clous: 5, cuivre: 2, cire: 2 }, jours: 9, metier: 'menuisier', ouvrage: 2.2 },
+  secretaire: { materiaux: { planches: 30, clous: 5, cuivre: 3, cire: 3, cuir: 3 }, jours: 13, metier: 'ebeniste', ouvrage: 2.4 },
+  // Avec sa longue-vue ou sa mappemonde.
+  table_ecriture: { materiaux: { planches: 32, clous: 4, cuivre: 6, cire: 4, verre: 1, teinture: 1 }, jours: 31, metier: 'ebeniste', ouvrage: 2.4 },
+  bureau_marbre: { materiaux: { marbre_poli: 18, planches: 16, cire: 2, or: 5 }, jours: 37, metier: 'marbrier', ouvrage: 2.6 },
+  cabinet_royal: { materiaux: { planches: 50, clous: 8, cire: 4, cuir: 4, or: 13, lapis_lazuli: 8, emeraude: 3 }, jours: 45, metier: 'orfevre' },
 
   seau: { materiaux: { bois: 2 }, jours: 0.5, metier: 'menuisier' },
-  bassine: { materiaux: { planches: 4, fer: 1 }, jours: 0.75, metier: 'menuisier' },
-  baquet: { materiaux: { planches: 10, fer: 2, tissu: 1 }, jours: 2, metier: 'menuisier' },
-  baignoire_bois: { materiaux: { planches: 18, fer: 4, tissu: 2 }, jours: 5, metier: 'menuisier' },
+  bassine: { materiaux: { planches: 4, fer: 1 }, jours: 0.75, metier: 'menuisier', ouvrage: 0.8 },
+  baquet: { materiaux: { planches: 10, fer: 2, tissu: 1 }, jours: 2, metier: 'menuisier', ouvrage: 1.2 },
+  baignoire_bois: { materiaux: { planches: 18, fer: 4, tissu: 2 }, jours: 5, metier: 'menuisier', ouvrage: 2 },
+  cuve_drap: { materiaux: { planches: 24, fer: 5, cire: 2, tissu: 5, teinture: 1 }, jours: 7.5, metier: 'menuisier', ouvrage: 2.2 },
+  baignoire_cuivre: { materiaux: { cuivre: 28, plomb: 3, charbon: 8 }, jours: 13, metier: 'fondeur', ouvrage: 2.4 },
+  // Faute d'étain dans les ressources : du plomb et du cuivre.
+  baignoire_etain: { materiaux: { plomb: 32, cuivre: 14, charbon: 10 }, jours: 29, metier: 'fondeur', ouvrage: 2.6 },
+  // Le plomb sert aux conduites d'eau.
+  bain_pierre: { materiaux: { pierre_taillee: 80, chaux: 20, plomb: 8, cuivre: 4, or: 4 }, jours: 48, metier: 'marbrier', ouvrage: 3 },
+  bassin_marbre: { materiaux: { marbre_poli: 70, pierre_taillee: 20, chaux: 20, plomb: 10, or: 10, lapis_lazuli: 10, emeraude: 3 }, jours: 58, metier: 'marbrier' },
 
   // Au niveau 1, une mèche de fortune : paille et bois résineux.
   bougie: { materiaux: { bois: 1, paille: 1 }, jours: 0.25, metier: 'paysan' },
-  torche: { materiaux: { bois: 1, fer: 1, suif: 1 }, jours: 0.25, metier: 'forgeron' },
-  lanterne: { materiaux: { fer: 1, verre: 1, bougies: 1 }, jours: 0.75, metier: 'forgeron' },
+  torche: { materiaux: { bois: 1, fer: 1, suif: 1 }, jours: 0.25, metier: 'forgeron', ouvrage: 0.3 },
+  lanterne: { materiaux: { fer: 1, verre: 1, bougies: 1 }, jours: 0.75, metier: 'forgeron', ouvrage: 0.4 },
   // Bougies de cire comprises.
-  chandelier: { materiaux: { cuivre: 2, cire: 3 }, jours: 2, metier: 'forgeron' },
+  chandelier: { materiaux: { cuivre: 2, cire: 3 }, jours: 2, metier: 'forgeron', ouvrage: 0.6 },
+  // L'huile est du suif fondu.
+  lampe_huile: { materiaux: { cuivre: 4, verre: 1, suif: 1 }, jours: 2.25, metier: 'fondeur', ouvrage: 0.6 },
+  // Bougies de cire comprises, ici et sur les lustres.
+  candelabre: { materiaux: { cuivre: 7, charbon: 2, cire: 5 }, jours: 4, metier: 'fondeur', ouvrage: 0.9 },
+  torchere: { materiaux: { cuivre: 14, plomb: 2, charbon: 4, bois: 4 }, jours: 9, metier: 'fondeur', ouvrage: 1.1 },
+  lustre: { materiaux: { cuivre: 12, fer: 4, cire: 8, or: 4 }, jours: 13, metier: 'fondeur', ouvrage: 1.6 },
+  lustre_diamants: { materiaux: { cuivre: 8, fer: 4, cire: 12, or: 10, diamant: 4 }, jours: 18, metier: 'orfevre' },
 
   tapis: { par: 'metre_carre', materiaux: { tapis: 1 }, jours: 0.1, metier: 'tisserand' },
   plante_pot: { materiaux: { poterie: 2, graines_plants: 1 }, jours: 0.5, metier: 'jardinier' },
+};
+
+/**
+ * Améliorer un meuble : ce qu'il faut pour passer de la finition d'avant à celle-ci, pour UNE part d'ouvrage (`ouvrage`).
+ * Pour sauter plusieurs finitions, on paie chaque étape. Le bois brut est le point de départ : il n'a pas de recette.
+ */
+export const RECETTES_FINITIONS: Readonly<Record<Exclude<IdFinition, 'brut'>, Recette>> = {
+  cire: { materiaux: { cire: 2, cuivre: 1 }, jours: 1.5, metier: 'menuisier' },
+  sculpte: { materiaux: { cire: 1, cuivre: 1 }, jours: 3.5, metier: 'ebeniste' },
+  // Les bois précieux se comptent en planches ; c'est le travail qui coûte.
+  marquete: { materiaux: { planches: 4, cire: 1, cuivre: 1 }, jours: 7, metier: 'ebeniste' },
+  dore: { materiaux: { or: 2 }, jours: 5, metier: 'doreur' },
+  serti: { materiaux: { or: 3, lapis_lazuli: 1, emeraude: 0.5, diamant: 0.25 }, jours: 5.5, metier: 'orfevre' },
 };
 
 // ---------------------------------------------------------------- Extérieur
@@ -216,6 +292,15 @@ export const RECETTES_EXTERIEUR: Readonly<Record<string, RecetteExterieur>> = {
   charrette: { par: 'objet', materiaux: { planches: 16, clous: 3, fer: 4 }, jours: 6, metier: 'charpentier' },
   etal: { par: 'objet', materiaux: { planches: 10, clous: 2, tissu: 4, teinture: 2 }, jours: 2, metier: 'menuisier' },
   panneau: { par: 'objet', materiaux: { bois: 2 }, jours: 0.5, metier: 'menuisier' },
+  // Pancartes à texte libre
+  pancarte_piquet: { par: 'objet', materiaux: { bois: 3 }, jours: 0.75, metier: 'menuisier' },
+  pancarte_poteaux: { par: 'objet', materiaux: { bois: 2, planches: 8, clous: 2 }, jours: 1.25, metier: 'menuisier' },
+  ecriteau_suspendu: { par: 'objet', materiaux: { bois: 3, planches: 5, clous: 1, fer: 2, teinture: 1 }, jours: 1.75, metier: 'forgeron' },
+  // Une plaque de pierre sombre et de la craie : l'ardoise des toits n'est débloquée qu'au niveau 5.
+  ardoise_chevalet: { par: 'objet', materiaux: { planches: 4, clous: 1, pierre: 2, chaux: 0.5 }, jours: 1.5, metier: 'menuisier' },
+  pierre_gravee: { par: 'objet', materiaux: { pierre_taillee: 3, chaux: 0.5 }, jours: 4.5, metier: 'tailleur_pierre' },
+  plaque_bronze: { par: 'objet', materiaux: { cuivre: 6, plomb: 1, charbon: 2, pierre_taillee: 1 }, jours: 6, metier: 'fondeur' },
+  banderole: { par: 'metre', materiaux: { bois: 0.5, tissu: 1, teinture: 0.5 }, jours: 0.3, metier: 'tailleur' },
   enseigne: { par: 'objet', materiaux: { planches: 2, fer: 2 }, jours: 1, metier: 'forgeron' },
   fontaine: { par: 'objet', materiaux: { pierre_taillee: 30, chaux: 6, cuivre: 2 }, jours: 15, metier: 'tailleur_pierre' },
   statue: { par: 'objet', materiaux: { pierre_taillee: 10, chaux: 1 }, jours: 25, metier: 'tailleur_pierre' },
@@ -286,9 +371,10 @@ export const RECETTES_SOLS: Readonly<Record<string, Recette>> = {
 export const RECETTES_TOITS: Readonly<Record<string, Recette>> = {
   chaume: { materiaux: { paille: 6, bois: 0.5 }, jours: 0.2, metier: 'charpentier' },
   bardeaux: { materiaux: { planches: 4, clous: 0.5 }, jours: 0.2, metier: 'charpentier' },
-  tuiles_brunes: { materiaux: { tuiles: 1.5, bois: 1.5 }, jours: 0.25, metier: 'charpentier' },
   lauzes: { materiaux: { pierre: 5, bois: 2 }, jours: 0.3, metier: 'charpentier' },
   tuiles: { materiaux: { tuiles: 2.5, bois: 1, clous: 0.25 }, jours: 0.25, metier: 'charpentier' },
+  // Plus de tuiles, cuites plus longtemps (le bois en plus) et posées en rangs serrés.
+  tuiles_brunes: { materiaux: { tuiles: 2.75, bois: 2 }, jours: 0.3, metier: 'charpentier' },
   ardoise: { materiaux: { ardoise: 3, planches: 2, clous: 1 }, jours: 0.45, metier: 'charpentier' },
   // Le vernis est à base de plomb et de cuivre.
   tuiles_vernissees: { materiaux: { tuiles: 3, bois: 1.5, plomb: 0.5, cuivre: 0.25 }, jours: 0.5, metier: 'charpentier' },

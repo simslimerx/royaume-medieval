@@ -29,6 +29,14 @@ describe('équilibre des meubles', () => {
     expect(enJours(coutMeuble('lit_bois').total)).toBeLessThanOrEqual(25);
   });
 
+  it('un meuble royal est hors de portée d’un artisan, sans être absurde : de six mois à deux ans de son salaire', () => {
+    for (const m of meubles.filter((x) => x.niveau === 9)) {
+      const jours = coutMeuble(m.id).total / METIERS.menuisier.salaire;
+      expect(jours, m.id).toBeGreaterThan(180);
+      expect(jours, m.id).toBeLessThan(730);
+    }
+  });
+
   it('à un même niveau, l’écart du moins cher au plus cher reste raisonnable', () => {
     for (const niveau of new Set(meubles.map((m) => m.niveau))) {
       const c = meubles.filter((m) => m.niveau === niveau).map((m) => coutMeuble(m.id).total);
