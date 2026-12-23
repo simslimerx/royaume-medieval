@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
+    "couts": "node scripts/tableau-couts.mjs",
     "planche": "node scripts/capture-planche.mjs",
     "catalogue": "node scripts/capture-catalogue.mjs",
     "mesure": "node scripts/mesure-moteur.mjs",

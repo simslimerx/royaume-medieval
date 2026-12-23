@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <link rel="icon" href="data:," />
+    <title>Banc d'essai du moteur — Royaume médiéval</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #2b2420; color: #efe0bb; font: 14px/1.35 'Palatino Linotype', Palatino, Georgia, serif; overscroll-behavior: none; }
+      canvas { position: fixed; inset: 0; touch-action: none; display: block; }
+      #commandes { position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+      #commandes button { min-height: 44px; padding: 0 12px; border: 1px solid #b08a4e; border-radius: 8px; background: rgba(31, 22, 20, 0.86); color: #ecd9ae; font: inherit; }
+      #commandes button[aria-pressed='true'] { background: #7a5522; }
+      #commandes label { flex: 1 1 160px; display: flex; gap: 8px; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 8px; background: rgba(31, 22, 20, 0.86); }
+      #commandes input { flex: 1; min-width: 60px; }
+      #diagnostic { position: fixed; top: 8px; left: 8px; margin: 0; padding: 6px 9px; border-radius: 8px; background: rgba(31, 22, 20, 0.8); font: 11px/1.4 ui-monospace, monospace; white-space: pre; pointer-events: none; }
+      body.nu #commandes, body.nu #diagnostic { display: none; }
+    </style>
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+    <pre id="diagnostic"></pre>
+    <div id="commandes">
+      <button id="toits">Toits</button>
+      <button id="grille">Grille</button>
+      <button id="marques">Marques</button>
+      <button id="torture">Torture</button>
+      <label>Heure <input id="heure" type="range" min="0" max="24" step="0.05" value="15" /><output id="heure-texte"></output></label>
+    </div>
+    <script type="module" src="/src/jeu/banc/main.ts"></script>
+  </body>
+</html>

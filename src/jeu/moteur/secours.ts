@@ -1,0 +1,97 @@
+import type { Vec } from '../../rendu/contrat';
+import { envPourHeure } from '../../rendu/env';
+import { rendreScene } from '../../rendu/pipeline';
+import type { Affichage, Camera, EtatJeu } from '../contrat';
+import { ecranVersMonde, mondeVersEcran } from './camera';
+import { Chronometre, type Diagnostic } from './diagnostic';
+import type { MoteurJeu } from './moteur';
+import { sceneReference } from './scene';
+
+/**
+ * Sans WebGL 2 (très rare en 2026) : le rendu de référence, repeint au calme, étiré pendant les gestes.
+ * Le jeu reste utilisable, sans animations ni belle vitesse. Les guides sont de simples traits.
+ */
+export class MoteurSecours implements MoteurJeu {
+  private largeur = 300;
+  private hauteur = 150;
+  private readonly fond = document.createElement('canvas');
+  private vueFond: Camera | null = null;
+  private peint = '';
+  private etatPeint: EtatJeu | null = null;
+  private change = 0;
+  private readonly chrono = new Chronometre();
+
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly ctx: CanvasRenderingContext2D,
+  ) {}
+
+  redimensionner(l: number, h: number): void {
+    this.largeur = Math.max(1, l);
+    this.hauteur = Math.max(1, h);
+    this.canvas.width = this.fond.width = Math.round(this.largeur);
+    this.canvas.height = this.fond.height = Math.round(this.hauteur);
+    this.canvas.style.width = `${l}px`;
+    this.canvas.style.height = `${h}px`;
+    this.peint = '';
+  }
+
+  ecranVersMonde(c: Camera, p: Vec): Vec {
+    return ecranVersMonde(c, this.largeur, this.hauteur, p);
+  }
+  mondeVersEcran(c: Camera, p: Vec): Vec {
+    return mondeVersEcran(c, this.largeur, this.hauteur, p);
+  }
+
+  rendre(etat: EtatJeu, camera: Camera, affichage: Affichage): void {
+    const t = performance.now();
+    this.chrono.debut(t);
+    const vu = affichage.apercu ?? etat;
+    const { width: L, height: H } = this.canvas;
+    const cle = [camera.cx, camera.cy, camera.echelle, Math.round(etat.horloge.heure * 4), affichage.toitsOuverts.join()].join('|');
+    if (cle !== this.peint || vu !== this.etatPeint) {
+      if (!this.change) this.change = t;
+      if (!this.vueFond || t - this.change > 250) {
+        const objets = sceneReference(vu, (id) => (affichage.toitsOuverts.includes(id) ? 0 : 1));
+        const f = this.fond.getContext('2d')!;
+        f.fillStyle = '#2b2420';
+        f.fillRect(0, 0, L, H);
+        rendreScene(f, objets, envPourHeure(etat.horloge.heure, { pxParM: camera.echelle }), { ...camera, px: 0, py: 0, largeur: L, hauteur: H });
+        this.vueFond = { ...camera };
+        this.peint = cle;
+        this.etatPeint = vu;
+        this.change = 0;
+      }
+    }
+    const { ctx } = this;
+    ctx.fillStyle = '#2b2420';
+    ctx.fillRect(0, 0, L, H);
+    const v = this.vueFond;
+    if (v) {
+      const e = camera.echelle / v.echelle;
+      const coin = this.mondeVersEcran(camera, ecranVersMonde(v, L, H, { x: 0, y: 0 }));
+      ctx.drawImage(this.fond, coin.x, coin.y, L * e, H * e);
+    }
+    for (const m of affichage.marques) {
+      const pts = m.points.map((p) => this.mondeVersEcran(camera, p));
+      ctx.beginPath();
+      if (pts.length === 1) ctx.arc(pts[0]!.x, pts[0]!.y, 9, 0, 7);
+      else pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+      if (m.ferme) ctx.closePath();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = m.style === 'erreur' ? '#e2452f' : '#f0c04a';
+      ctx.stroke();
+    }
+    this.chrono.fin(performance.now() - t);
+  }
+
+  pret(): boolean {
+    return this.change === 0 && !!this.vueFond;
+  }
+  diagnostic(): Diagnostic {
+    return { ...this.chrono.lire(), images: 1, memoireMo: (this.fond.width * this.fond.height * 8) / 1e6, enAttente: 0, ouvriers: 0, fabricationMs: 0, retardGesteMs: 0, densite: 1, objets: 0, appels: 0, blocs: 0, blocsParImage: 0, mode: 'secours', erreurs: [] };
+  }
+  detruire(): void {
+    this.fond.width = this.fond.height = 1;
+  }
+}

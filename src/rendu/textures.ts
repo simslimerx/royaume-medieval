@@ -1,4 +1,5 @@
 import { bruit2, bruitFractal, hacher } from './alea';
+import { creerCanevas } from './canevas';
 import type { Vec } from './contrat';
 import { TRAIT, ajouter, ajouterArrondi, echelleCtx, tracer } from './encre';
 import { type Boite, boite, decaler, ovale, tourner } from './formes';
@@ -76,8 +77,7 @@ function voile(type: 'taches' | 'grain', signe: 1 | -1, couleur: string): HTMLCa
   const cle = `${type}${signe}${couleur}`;
   let c = voiles.get(cle);
   if (c) return c;
-  c = document.createElement('canvas');
-  c.width = c.height = TUILE;
+  c = creerCanevas(TUILE, TUILE);
   const x = c.getContext('2d')!;
   x.fillStyle = couleur;
   x.fillRect(0, 0, TUILE, TUILE);

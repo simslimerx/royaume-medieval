@@ -52,15 +52,22 @@ const GROUPE_B: readonly Couche[] = ['mur', 'exterieurBas', 'exterieurHaut', 'to
 /** Calques d'ombre et de lumière en demi-résolution : plus rapides, et des bords naturellement doux. */
 const REDUCTION = 0.5;
 const GRIS = '#808080';
-const VOILE_NUIT = '#0a0920';
+export const VOILE_NUIT = '#0a0920';
 /**
  * Part de couleur que l'œil perd la nuit. AVANT la teinte bleue : peu partout, beaucoup sous les
  * lumières du dehors, sinon une lanterne rend l'herbe fluo. APRÈS : surtout pour les objets bleus et
  * violets, que la teinte de la nuit rendrait électriques.
  */
-const PALEUR_AVANT = 0.1;
-const PALEUR_LUEUR = 0.55;
-const PALEUR_APRES = 0.32;
+export const PALEUR_AVANT = 0.1;
+export const PALEUR_LUEUR = 0.55;
+export const PALEUR_APRES = 0.32;
+
+/** Une flamme avec `decoupe` est enfermée dans une pièce ; sans, elle est dehors. */
+export const estDedans = (l: Lumiere): boolean => !!l.decoupe && (!!l.remplit || !!l.scintille);
+
+/** Scintillement d'une flamme à un instant donné, autour de 1. */
+export const vacillement = (l: Lumiere, temps: number): number =>
+  l.scintille ? 1 + 0.09 * bruit1(temps * 7 + l.x * 3.7, 5) + 0.05 * bruit1(temps * 17 + l.y * 5.3, 9) : 1;
 
 const calques = new Map<string, CanvasRenderingContext2D>();
 
@@ -208,9 +215,7 @@ function palir(ctx: CanvasRenderingContext2D, lumieres: readonly LumierePosee[],
   m.fillStyle = GRIS;
   m.fillRect(0, 0, m.canvas.width, m.canvas.height);
   repere(m, vue, REDUCTION);
-  // Une flamme avec `decoupe` est enfermée dans une pièce ; sans, elle est dehors.
-  const dedans = (l: Lumiere): boolean => !!l.decoupe && (!!l.remplit || !!l.scintille);
-  if (avant) for (const { l, rayon, force } of lumieres) if (!dedans(l)) poserLampe(m, { ...l, couleur: GRIS }, rayon * 1.15, Math.min(1, force * 1.6) * PALEUR_LUEUR);
+  if (avant) for (const { l, rayon, force } of lumieres) if (!estDedans(l)) poserLampe(m, { ...l, couleur: GRIS }, rayon * 1.15, Math.min(1, force * 1.6) * PALEUR_LUEUR);
   m.globalCompositeOperation = 'destination-out';
   for (const { l, rayon, force } of lumieres) {
     if (l.decoupe && l.remplit) {
@@ -220,7 +225,7 @@ function palir(ctx: CanvasRenderingContext2D, lumieres: readonly LumierePosee[],
       m.fill();
     }
     // Dedans, la flamme rend leurs couleurs aux meubles. Dehors, seul le feu lui-même garde les siennes.
-    if (!avant || dedans(l)) poserLampe(m, l, rayon, Math.min(2, force * 1.5));
+    if (!avant || estDedans(l)) poserLampe(m, l, rayon, Math.min(2, force * 1.5));
     else if (l.scintille) poserLampe(m, l, rayon * 0.1, Math.min(2, force * 1.5));
   }
   // « saturation » avec un gris : la teinte s'efface, la valeur reste.
@@ -242,7 +247,7 @@ function eclairer(ctx: CanvasRenderingContext2D, objets: readonly ObjetScene[], 
     for (const o of objets) {
       if (!o.lumieres) continue;
       for (const l of o.lumieres(env)) {
-        const vacille = l.scintille ? 1 + 0.09 * bruit1(env.temps * 7 + l.x * 3.7, 5) + 0.05 * bruit1(env.temps * 17 + l.y * 5.3, 9) : 1;
+        const vacille = vacillement(l, env.temps);
         lumieres.push({ l, rayon: l.rayon * (0.5 + 0.5 * vacille), force: l.intensite * env.nuit * vacille });
       }
     }
