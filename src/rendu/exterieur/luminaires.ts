@@ -7,6 +7,7 @@ import { PALETTE, alpha, assombrir, eclaircir, melanger, varierDe } from '../pal
 import { planches } from '../textures';
 import { biseau, bomber, ombreContact, ombreSuspendue, ombreVolume, versLumiere } from '../volume';
 import type { DessinPose } from './registre';
+import { REVERBERES } from './reverberes';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -16,7 +17,7 @@ const VERRE = '#a9c3bd';
  * Lanterne vue du dessus : vitres inclinées en couronne, montants de fer, chapeau et anneau.
  * Le jour on voit le verre et ses reflets ; la nuit les vitres brillent.
  */
-function lanterne(ctx: Ctx, env: Env, x: number, y: number, r: number, cotes: number, angle: number, metal: string, graine: number): void {
+export function lanterne(ctx: Ctx, env: Env, x: number, y: number, r: number, cotes: number, angle: number, metal: string, graine: number, verre: string = VERRE, allume: string = PALETTE.vitreEclairee): void {
   const L = versLumiere(ctx);
   const dehors = polygoneRegulier(x, y, r, cotes, angle);
   const chapeau = polygoneRegulier(x, y, r * 0.5, cotes, angle);
@@ -26,8 +27,8 @@ function lanterne(ctx: Ctx, env: Env, x: number, y: number, r: number, cotes: nu
     const vitre = [dehors[i]!, dehors[j]!, chapeau[j]!, chapeau[i]!];
     const m = angle + ((i + 0.5) / cotes) * 6.283;
     const face = Math.cos(m) * L.x + Math.sin(m) * L.y;
-    const jour = face > 0 ? eclaircir(VERRE, face * 0.55) : assombrir(VERRE, -face * 0.4);
-    remplir(ctx, vitre, melanger(jour, face > 0.3 ? '#fff3c9' : PALETTE.vitreEclairee, env.nuit));
+    const jour = face > 0 ? eclaircir(verre, face * 0.55) : assombrir(verre, -face * 0.4);
+    remplir(ctx, vitre, melanger(jour, face > 0.3 ? melanger(allume, '#fffbe8', 0.55) : allume, env.nuit));
     // Reflet en biais dans le verre.
     const p = (u: number, v: number): Vec => {
       const a = { x: vitre[0]!.x + (vitre[1]!.x - vitre[0]!.x) * u, y: vitre[0]!.y + (vitre[1]!.y - vitre[0]!.y) * u };
@@ -44,7 +45,7 @@ function lanterne(ctx: Ctx, env: Env, x: number, y: number, r: number, cotes: nu
 }
 
 /** Tige de fer ou poutre ronde : un trait d'encre, puis la matière, puis un filet de lumière. */
-function tige(ctx: Ctx, pts: readonly Vec[], ep: number, couleur: string, graine: number): void {
+export function tige(ctx: Ctx, pts: readonly Vec[], ep: number, couleur: string, graine: number): void {
   const L = versLumiere(ctx);
   polyligneEncre(ctx, pts, { ep: ep + TRAIT.moyen * 1.3, graine });
   polyligneEncre(ctx, pts, { ep, graine, couleur, tremblement: 0 });
@@ -52,7 +53,7 @@ function tige(ctx: Ctx, pts: readonly Vec[], ep: number, couleur: string, graine
 }
 
 /** Volute : la tige avance puis s'enroule sur elle-même. */
-function volute(x0: number, y0: number, sens: number, l: number, cote: number): Vec[] {
+export function volute(x0: number, y0: number, sens: number, l: number, cote: number): Vec[] {
   return Array.from({ length: 17 }, (_, i) => {
     const t = i / 16;
     const a = Math.PI * (1 - t * 1.75);
@@ -61,7 +62,10 @@ function volute(x0: number, y0: number, sens: number, l: number, cote: number): 
   });
 }
 
-export const lampadaire: DessinPose = ({ fiche, graine, modele, teinte }) => {
+export const lampadaire: DessinPose = (d) => {
+  const autre = REVERBERES[d.modele - 2];
+  if (autre) return autre(d);
+  const { fiche, graine, modele, teinte } = d;
   const alea = creerAlea(graine + modele * 13);
   const R = fiche.rayon;
   const portee = fiche.portee ?? R * 2;
@@ -165,7 +169,7 @@ export const lampadaire: DessinPose = ({ fiche, graine, modele, teinte }) => {
 };
 
 /** Ombre d'un volume suspendu entre deux hauteurs. */
-function ombreVolumeEntre(ctx: Ctx, poly: readonly Vec[], bas: number, haut: number, env: Env): void {
+export function ombreVolumeEntre(ctx: Ctx, poly: readonly Vec[], bas: number, haut: number, env: Env): void {
   const { dx, dy } = env.ombre;
   ombreVolume(ctx, poly.map((p) => ({ x: p.x + dx * bas, y: p.y + dy * bas })), haut - bas, env);
 }

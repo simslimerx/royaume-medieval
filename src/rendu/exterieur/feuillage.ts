@@ -392,8 +392,24 @@ function peindreBranches(ctx: Ctx, f: Feuillage, encre: string, L: Vec): void {
   passe(R * 0.035, melanger(PALETTE.bois, PALETTE.boisClair, 0.6), L.x * R * 0.018, L.y * R * 0.018);
 }
 
+/**
+ * Contexte qui ENREGISTRE les ombres au lieu de les peindre (le moteur du jeu les rejoue sur la carte graphique) :
+ * il reçoit la silhouette à balayer d'un bloc. Un contexte de canevas ordinaire n'a pas cette méthode.
+ */
+export interface BalayeurFeuillage {
+  balayerFeuillage(b: { feuillage: Feuillage; bas: number; haut: number; pointe: number; pas: number }): void;
+}
+
+/** Silhouette du feuillage entier, autour de (0, 0). */
+export const silhouetteFeuillage = (f: Feuillage): Path2D => reunion(f);
+
 /** Ombre au sol découpée en feuilles, du bas au haut de la couronne. `pointe` : rétrécissement au sommet (0 pour une haie). */
 export function ombreFeuillage(ctx: Ctx, f: Feuillage, bas: number, haut: number, env: Env, pointe = 0.3): void {
+  const balayeur = ctx as Partial<BalayeurFeuillage>;
+  if (balayeur.balayerFeuillage) {
+    balayeur.balayerFeuillage({ feuillage: f, bas, haut, pointe, pas: f.dent * 2.5 });
+    return;
+  }
   const tout = reunion(f);
   const l = Math.hypot(env.ombre.dx, env.ombre.dy) * (haut - bas);
   const n = Math.max(1, Math.ceil(l / (f.dent * 2.5)));

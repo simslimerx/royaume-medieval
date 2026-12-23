@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type DefExterieur, EXTERIEUR, ficheExterieur } from '../src/donnees/exterieur';
+import { NIVEAUX } from '../src/donnees/niveaux';
+import { enregistrerOmbre } from '../src/jeu/moteur/enregistreur';
 import type { Vec } from '../src/rendu/contrat';
 import { envPourHeure } from '../src/rendu/env';
 import { creerExterieur, creerTrace } from '../src/rendu/exterieur';
@@ -21,11 +23,37 @@ describe('catalogue extérieur', () => {
           expect(objets.length).toBeGreaterThan(0);
           const lumieres = objets.flatMap((o) => o.lumieres?.(envPourHeure(23)) ?? []);
           expect(lumieres.length > 0).toBe(!!fiche.lumiere);
-          for (const l of lumieres) expect(l.rayon).toBe(fiche.lumiere!.rayon);
+          // Une borne basse éclaire un peu moins loin, un grand candélabre un peu plus.
+          for (const l of lumieres) {
+            expect(l.rayon).toBeGreaterThanOrEqual(fiche.lumiere!.rayon * 0.75);
+            expect(l.rayon).toBeLessThanOrEqual(fiche.lumiere!.rayon * 1.25);
+          }
         }
       });
     });
   }
+
+  it('donne à chaque objet assez de modèles nommés différemment, et un niveau connu', () => {
+    for (const [id, fiche] of fiches) {
+      const noms = fiche.modeles.map((m) => m.nom);
+      expect(noms.length, id).toBeGreaterThanOrEqual(2);
+      expect(new Set(noms).size, id).toBe(noms.length);
+      expect(NIVEAUX.some((n) => n.numero === fiche.niveau), id).toBe(true);
+    }
+    expect(EXTERIEUR.lampadaire.modeles.length).toBe(6);
+  });
+
+  // Le moteur du jeu déduit la hauteur de chaque point d'ombre de trois soleils différents : il refuse toute ombre qui ne s'y prête pas.
+  it('projette des ombres que le moteur du jeu sait rejouer', () => {
+    for (const [id, fiche] of fiches) {
+      fiche.modeles.forEach((_, modele) => {
+        const objets = fiche.mode === 'pose' ? creerExterieur(id, 2, 3, 0.4, { graine: 5, modele }) : creerTrace(id, LIGNE, { graine: 5, modele });
+        const { maillage, tampons } = enregistrerOmbre(objets, envPourHeure(15));
+        expect((maillage?.sommets.length ?? 0) + tampons.length, `${id} ${modele}`).toBeGreaterThan(0);
+        expect(maillage?.sommets.every(Number.isFinite) ?? true, `${id} ${modele}`).toBe(true);
+      });
+    }
+  });
 
   it('refuse un identifiant inconnu ou du mauvais mode', () => {
     expect(ficheExterieur('toString')).toBeUndefined();

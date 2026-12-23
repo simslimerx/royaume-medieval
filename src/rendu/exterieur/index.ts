@@ -3,8 +3,15 @@ import { hacher } from '../alea';
 import type { ObjetScene, Vec } from '../contrat';
 import { placer } from '../volume';
 import { arbreBleu, chene } from './arbres';
+import { bouleau, sapin, saule } from './arbres-bois';
+import { cerisier, olivier, pommier } from './arbres-fruitiers';
+import { bordureFleurs, rangVigne } from './bordures';
+import { fougere, herbesHautes, roseaux } from './herbes';
 import { lampadaire } from './luminaires';
+import { coquelicots, lavande, marguerites, roses, tournesols, tulipes } from './massifs';
+import { bacFleurs, potager } from './potager';
 import type { DessinPose, DessinTrace } from './registre';
+import { rocher } from './rochers';
 import { cloturePiquets, haie, muretPierre } from './traces';
 import { buisson, massifFleurs } from './vegetation';
 
@@ -17,12 +24,32 @@ const POSES: Record<Ids<'pose'>, DessinPose> = {
   buisson,
   massif_fleurs: massifFleurs,
   lampadaire,
+  bouleau,
+  sapin,
+  saule,
+  pommier,
+  cerisier,
+  olivier,
+  fougere,
+  herbes_hautes: herbesHautes,
+  roseaux,
+  rocher,
+  potager,
+  bac_fleurs: bacFleurs,
+  marguerites,
+  coquelicots,
+  roses,
+  lavande,
+  tulipes,
+  tournesols,
 };
 
 const TRACES: Record<Ids<'trace'>, DessinTrace> = {
   cloture_piquets: cloturePiquets,
   muret_pierre: muretPierre,
   haie,
+  bordure_fleurs: bordureFleurs,
+  rang_vigne: rangVigne,
 };
 
 /** Modèle demandé, ou tiré de la graine s'il n'est pas précisé. */

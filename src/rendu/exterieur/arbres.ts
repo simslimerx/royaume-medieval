@@ -10,11 +10,20 @@ import type { DemandePose, DessinPose } from './registre';
 /** Silhouettes : dômes en fraction du rayon de la couronne. Tournées et déformées par la graine. */
 type Silhouette = readonly (readonly [x: number, y: number, r: number, h: number])[];
 
-interface Espece {
+export interface Espece {
   silhouettes: readonly Silhouette[];
   teintes: readonly TeintesFeuillage[];
   /** Branches visibles entre les masses, par modèle. */
   branches: readonly number[];
+  /** Teinte vers laquelle le feuillage s'éteint la nuit, s'il est assez pâle pour y briller. */
+  nuit?: string;
+}
+
+/** Éteint un feuillage pâle à la tombée du jour. */
+export function eteindre(t: TeintesFeuillage, vers: string, nuit: number): TeintesFeuillage {
+  if (nuit <= 0.004) return t;
+  const c = (x: string): string => melanger(x, vers, 0.5 * nuit);
+  return { creux: c(t.creux), base: c(t.base), clair: c(t.clair) };
 }
 
 const CHENE: Espece = {
@@ -43,7 +52,7 @@ const ARBRE_BLEU: Espece = {
   branches: [0, 0],
 };
 
-function arbre(d: DemandePose, espece: Espece): { objets: ObjetScene[]; teintes: TeintesFeuillage; rayon: number } {
+export function arbre(d: DemandePose, espece: Espece): { objets: ObjetScene[]; teintes: TeintesFeuillage; rayon: number; domes: Dome[] } {
   const { fiche, graine, modele } = d;
   const alea = creerAlea(graine + modele * 101);
   const rayon = fiche.rayon * alea.entre(0.93, 1.07);
@@ -61,6 +70,7 @@ function arbre(d: DemandePose, espece: Espece): { objets: ObjetScene[]; teintes:
   return {
     teintes,
     rayon,
+    domes,
     objets: [
       {
         couche: 'exterieurBas',
@@ -80,7 +90,7 @@ function arbre(d: DemandePose, espece: Espece): { objets: ObjetScene[]; teintes:
       },
       {
         couche: 'exterieurHaut',
-        dessiner: (ctx, env) => peindreFeuillage(ctx, env, f, teintes),
+        dessiner: (ctx, env) => peindreFeuillage(ctx, env, f, espece.nuit ? eteindre(teintes, espece.nuit, env.nuit) : teintes),
         dessinerOmbre: (ctx, env) => ombreFeuillage(ctx, f, fiche.hauteur * 0.25, fiche.hauteur * 0.72, env),
       },
     ],
@@ -88,7 +98,7 @@ function arbre(d: DemandePose, espece: Espece): { objets: ObjetScene[]; teintes:
 }
 
 /** Base du tronc avec ses racines en étoile. */
-function piedDeTronc(r: number, graine: number): Vec[] {
+export function piedDeTronc(r: number, graine: number): Vec[] {
   const nb = 5 + Math.floor(hacher(graine, 61) * 3);
   return Array.from({ length: nb * 6 }, (_, i) => {
     const u = (i % 6) / 6;
