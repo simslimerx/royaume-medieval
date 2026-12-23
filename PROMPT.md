@@ -102,7 +102,11 @@ Printemps, été, automne et hiver changent le feuillage, les champs, la neige s
 - **Vue de loin** : quand on dézoome beaucoup, la carte devient un dessin simplifié façon carte ancienne (forêts, rivières, toits).
 - **Saisons** : printemps 12 jours de jeu, été 14, automne 12, hiver 10. L'année dure 48 jours.
 - **Achat du terrain** : mètre par mètre, et non par blocs de 20 × 20. Le joueur agrandit son terrain en peignant au doigt les cases voulues, voisines de ce qu'il possède déjà. Le prix s'affiche par case (selon le sol, l'eau et la distance) et pour l'ensemble de la zone peinte, mais tout reste gratuit jusqu'à l'étape 3.
-- **Routes** : tracées librement au doigt, comme les chemins du jardin.
+- **Routes** : tracées librement au doigt, comme les chemins du jardin, **seulement sur son propre terrain**. Quand une route passe au-dessus de l'eau, un pont se dessine tout seul.
+- **Changement de saison** : en douceur, sur plusieurs jours, jamais d'un trait.
+- **Neige** : partout en hiver (toits, sol, jardins, arbres nus) ; l'eau gèle. Chemins et routes restent visibles.
+- **Arbres et rochers sauvages sur son terrain** : ils deviennent à soi, comme décoration. Un arbre ne se déplace pas ; l'enlever demande un bûcheron et donne du bois. Un rocher peut être déplacé ou enlevé, mais cela demande du temps et des gens (carrier), et donne de la pierre. Tant que les ouvriers n'existent pas (avant l'étape 3), on peut les enlever librement, avec un message qui annonce la règle à venir *(choix par défaut de l'orchestrateur, le créateur n'ayant pas répondu à cette question)*.
+- **Choix par défaut, à confirmer par le créateur** : toute la carte est visible dès le début (seuls les gisements rares sont cachés) ; le petit terrain libre du prototype reste disponible comme mode « Atelier » ; pas d'animaux sauvages, de lieux à découvrir, de mini-carte ni de vitesses supplémentaires pour l'instant.
 - **Vue de départ au téléphone tenu debout** : le terrain entier, quitte à tout voir plus petit.
 - **Serres** : une seule sorte. Les serres à poser d'un bloc (petite et grande) remplacent la serre « bâtiment à construire » et produisent les légumes de serre.
 
