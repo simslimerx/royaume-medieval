@@ -123,6 +123,7 @@ Printemps, été, automne et hiver changent le feuillage, les champs, la neige s
 - **Douceur de l'affichage** (premier essai du créateur sur son téléphone : « saccadé ») : en zoomant et dézoomant, les images arrivent en douceur, sans saut ni damier ; le passage du jour à la nuit ne provoque aucun rechargement visible ; le changement de saison doit être rapide et léger.
 - **Style de la carte** : validé par le créateur sur la page d'aperçu (« Ça me plaît »). Mesures de son téléphone sur cette page : 15 à 30 images par seconde en glissant, saccadé partout, zoom heurté et flou qui dure. Objectif du moteur : 50 images par seconde et une vue nette en 2 secondes environ.
 - **Suite, étape 3** : commencer par récolter et stocker (bûcheron, carrier, champs, réserves, bande de ressources).
+- **Portes** (étape 2) : les portes s'ouvrent et se ferment. Chaque maison a son habitude pour barrer (verrouiller) ses portes : jamais, la nuit, ou quand on sort. Ce sont les habitants qui décident ; le joueur règle l'habitude de ses propres maisons.
 - **Mode « Atelier »** : le petit terrain libre du prototype reste disponible à côté de la carte, pour dessiner une maison, la garder comme plan et la poser sur la grande carte.
 - **Vitesses du temps** : inchangées (×1, ×2, ×3).
 
