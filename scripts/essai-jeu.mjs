@@ -1015,13 +1015,14 @@ async function dispositions() {
     maison: (s) => { s.changerOutil('regarder'); s.changerOnglet('batir'); s.passerEnMaison(); s.selection.choisir({ genre: 'maison', maisonId: s.partie.etat.maisons[0].id }); },
     piece: (s) => { s.changerOnglet('batir'); s.selection.choisir({ genre: 'piece', maisonId: s.partie.etat.maisons[0].id, pieceId: s.partie.etat.maisons[0].pieces[0].id }); },
     meuble: (s) => { s.changerOnglet('meubler'); s.ouvrir(null); s.selection.choisir({ genre: 'meuble', meubleId: s.partie.etat.meubles[0].id }); },
-    main: (s) => { s.changerOnglet('meubler'); s.prendre({ genre: 'meuble', type: 'armoire', modele: 0 }); },
+    main: (s) => { s.changerOnglet('meubler'); s.ouvrir(null); s.prendre({ genre: 'meuble', type: 'armoire', modele: 0 }); },
     tiroir: (s) => s.changerOnglet('meubler'),
   };
   const controler = async (ou) => {
     for (const [nom, faire] of Object.entries(barres)) {
       await page.evaluate(`(${faire})(window.jeu.session); window.jeu.session.version++`);
-      await attendreMs(page, 220);
+      // Le temps que le tiroir finisse de glisser.
+      await attendreMs(page, nom === 'tiroir' ? 380 : 200);
       const fautes = await page.evaluate(() => {
         const v = window.visualViewport;
         const [g, h, d, b] = [v.offsetLeft - 1, v.offsetTop - 1, v.offsetLeft + v.width + 1, v.offsetTop + v.height + 1];

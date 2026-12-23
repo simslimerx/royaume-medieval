@@ -126,6 +126,15 @@ describe('nature sauvage', () => {
     const t = surCarte(e);
     approcher(t.s, x);
     t.toucher(x.x, x.y);
+    // En visite, on ne coupe rien : on dit où le faire.
+    expect(contexte(t.s).actions).toEqual([]);
+    expect(t.s.message?.texte).toMatch(/Construire/);
+    const p = t.px(x.x, x.y);
+    expect(t.s.modifier(p)).toBe(true);
+    expect([t.s.outil, t.s.pinceau.travail]).toEqual(['terrain', 'debroussailler']);
+    t.s.changerOnglet('jardin');
+    t.s.ouvrir(null);
+    t.toucher(x.x, x.y);
     faire(t.s, 'couper');
     expect(t.s.partie.etat.carte!.sauvages).toEqual([{ id: x.id }]);
     expect(t.s.nature).toBeNull();

@@ -69,7 +69,7 @@ export const RACCOURCIS: readonly Raccourci[] = [
 
   { commande: 'annuler', libelle: 'Annuler', groupe: 'La chose choisie ou en main', touches: [l('z', { ctrl: true })], repete: true },
   { commande: 'refaire', libelle: 'Refaire', groupe: 'La chose choisie ou en main', touches: [l('y', { ctrl: true }), l('z', { ctrl: true, maj: true })], repete: true },
-  { commande: 'valider', libelle: 'Poser l’objet en main sous la souris ; écrire sur une pancarte', groupe: 'La chose choisie ou en main', touches: [l('enter')] },
+  { commande: 'valider', libelle: 'En Regarder, modifier ce qui est sous la souris ; sinon poser l’objet en main, ou écrire sur une pancarte', groupe: 'La chose choisie ou en main', touches: [l('enter')] },
   { commande: 'supprimer', libelle: 'Supprimer', groupe: 'La chose choisie ou en main', touches: [l('delete'), l('backspace')] },
   { commande: 'dupliquer', libelle: 'Dupliquer', groupe: 'La chose choisie ou en main', touches: [l('d', { ctrl: true })] },
   { commande: 'tourner.cran', libelle: 'Tourner de 15°', groupe: 'La chose choisie ou en main', touches: [l('r')], repete: true },
@@ -83,7 +83,7 @@ export const RACCOURCIS: readonly Raccourci[] = [
   { commande: 'fenetre', libelle: 'Fenêtre', groupe: 'Bâtir', outil: 'batir', touches: [l('n')] },
   { commande: 'coin', libelle: 'Pan coupé', groupe: 'Bâtir', outil: 'batir', touches: [l('k')] },
   { commande: 'basculerTracer', libelle: 'Tracer, ou bouger la carte', groupe: 'Bâtir', outil: 'batir', touches: [l('b')] },
-  { commande: 'voirToit', libelle: 'Montrer ou cacher le toit de la maison choisie', groupe: 'Bâtir', touches: [l('t')] },
+  { commande: 'voirToit', libelle: 'Tous les toits en Regarder ; celui de la maison choisie en Bâtir', groupe: 'Temps et aides', touches: [l('t')] },
 
   { commande: 'travail', libelle: 'Agrandir, rendre, débroussailler', groupe: 'Terrain', outil: 'terrain', touches: [l('v')], carte: true },
   { commande: 'largeur', libelle: 'Largeur du pinceau', groupe: 'Terrain', outil: 'terrain', touches: [l('l')], carte: true },
@@ -108,7 +108,7 @@ export const SOURIS: readonly [string, string][] = [
   ['Molette', 'Zoomer autour du pointeur'],
   ['Maj + molette', 'Tourner la chose choisie de 15°'],
   ['Maj + Alt + molette', 'La tourner de 1°'],
-  ['Double clic', 'Cadrer une maison, ou tout le terrain'],
+  ['Double clic', 'En Regarder, modifier une chose ; sur le vide, revoir tout le terrain'],
   ['Pavé tactile, deux doigts', 'Bouger la carte ; pincer : zoomer'],
 ];
 

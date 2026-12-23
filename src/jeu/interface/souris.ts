@@ -1,4 +1,5 @@
 import type { Vec } from '../../rendu/contrat';
+import { lieu } from './cadre';
 import { peutTourner } from './commandes';
 import { tournerDe } from './edition';
 import type { ModeDeJeu } from './mode';
@@ -59,7 +60,7 @@ export function brancherSouris(canvas: HTMLCanvasElement, s: Session, mode: () =
   canvas.addEventListener('pointerdown', (e) => {
     if (!prend(e)) return;
     e.preventDefault();
-    carte = { id: e.pointerId, p: { x: e.clientX, y: e.clientY } };
+    carte = { id: e.pointerId, p: lieu(e) };
     s.espaceServie = true;
     try { canvas.setPointerCapture(e.pointerId); } catch { /* bouton déjà relâché */ }
   });
@@ -67,9 +68,9 @@ export function brancherSouris(canvas: HTMLCanvasElement, s: Session, mode: () =
   canvas.addEventListener('mousedown', (e) => e.button === 1 && e.preventDefault());
   canvas.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse') return;
-    position = { x: e.clientX, y: e.clientY };
+    position = lieu(e);
     if (carte?.id !== e.pointerId) return;
-    s.camera.deplacer(e.clientX - carte.p.x, e.clientY - carte.p.y);
+    s.camera.deplacer(position.x - carte.p.x, position.y - carte.p.y);
     carte.p = position;
   });
   for (const nom of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(nom, (e) => {
@@ -84,7 +85,7 @@ export function brancherSouris(canvas: HTMLCanvasElement, s: Session, mode: () =
     const roue = (e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY ?? 0;
     const cote = (e as WheelEvent & { wheelDeltaX?: number }).wheelDeltaX ?? 0;
     const crantee = e.deltaMode !== 0 || (roue + cote !== 0 && roue % 120 === 0 && cote % 120 === 0);
-    rouleau.rouler({ deltaX: e.deltaX, deltaY: e.deltaY, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, crantee }, { x: e.clientX, y: e.clientY });
+    rouleau.rouler({ deltaX: e.deltaX, deltaY: e.deltaY, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, crantee }, lieu(e));
   }, { passive: false });
 
   return {

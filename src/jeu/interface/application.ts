@@ -9,11 +9,13 @@ import { creerBarres } from './barre';
 import { type Boucle, lancerBoucle } from './boucle';
 import { type VueCatalogue, creerCatalogue } from './catalogue';
 import { creerCommandes } from './commandes';
+import { tenirDansLaVue } from './cadre';
 import { type Copie, copierOuReprendre, copierPartie } from './copie';
 import { demander, fermerDialogue } from './dialogue';
 import { bouton, h } from './dom';
 import { Clavier } from './ecouteClavier';
 import { creerEcriture } from './ecriture';
+import { ecrireToits, lireToits } from './toits';
 import { creerFluidite } from './fluidite';
 import { incidents, noterIncident } from './incidents';
 import { Gestes, brancher } from './gestes';
@@ -44,6 +46,8 @@ export interface Application {
 export interface Dehors {
   /** Nom du pays, ou null en Atelier. */
   nom: string | null;
+  /** Ce qui distingue cette partie des autres dans ce navigateur, pour y retrouver ses toits ouverts. */
+  cle: string;
   /** Retour à l'écran de départ. */
   accueil(): void;
   /** Ouvre une partie copiée qui ne peut pas prendre place dans celle-ci. */
@@ -74,6 +78,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   /** Coupe d'un coup tout ce que cette partie écoute hors de ses propres éléments. */
   const coupure = new AbortController();
   const { signal } = coupure;
+  tenirDansLaVue(racine, signal);
   const s = new Session(partie);
   const canvas = h('canvas', 'scene');
   canvas.setAttribute('aria-label', 'Carte du terrain');
@@ -171,9 +176,11 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   });
   const detecteur = suivreMode((m) => {
     etiqueterTout(racine, m);
+    s.souris = m === 'clavier';
     s.version++;
   }, signal);
   etiqueterTout(racine, detecteur.mode);
+  s.souris = detecteur.mode === 'clavier';
   void lireDisposition().then(() => etiqueterTout(racine, detecteur.mode));
 
   const barres = creerBarres(s, peintre, commandes, () => detecteur.mode);
@@ -232,6 +239,11 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       case 'menu': return tiroirMenu(s, { nouveau: () => void nouveauTerrain(), aide: ouvrirAide, emporter, accueil: dehors.accueil, catalogue: ouvrirCatalogue, aimant: commandes['aimant']!, mesurer: fluidite.basculer });
       case 'carte': return miniCarte!;
     }
+  };
+  for (const id of lireToits(dehors.cle)) if (maisonDe(partie.etat, id)) s.toits.add(id);
+  s.toitsChanges = (ouvre) => {
+    ecrireToits(dehors.cle, s.toits);
+    if (ouvre && !dejaVu('royaume-conseil-modifier')) s.avis('Appui long pour modifier.');
   };
   s.garderPlan = (id) => void enregistrerPlan(id);
   const emporter = (): void => {

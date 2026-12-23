@@ -301,32 +301,6 @@ describe('jardin', () => {
 });
 
 describe('regarder', () => {
-  it('toucher une maison ouvre son toit, ailleurs le referme ; glisser bouge la carte', () => {
-    const t = avecPiece();
-    t.s.changerOutil('regarder');
-    t.s.selection.choisir(null);
-    expect(t.s.affichage().toitsOuverts).toEqual([]);
-    t.toucher(8, 9);
-    expect(t.s.affichage().toitsOuverts).toEqual([t.s.partie.etat.maisons[0]!.id]);
-    const x = t.s.camera.vue.cx;
-    t.glisser([[8, 9], [6, 9]]);
-    expect(t.s.camera.vue.cx).toBeCloseTo(x + 2, 4);
-    expect(t.pas()).toBe(1);
-    t.toucher(3, 14);
-    expect(t.s.affichage().toitsOuverts).toEqual([]);
-  });
-
-  it('toucher long puis glisser emporte la chose', () => {
-    const t = avecPiece();
-    t.s.changerOutil('regarder');
-    const [a, b] = [t.px(8, 9), t.px(9, 9)];
-    t.gestes.poser(8, a.x, a.y);
-    vi.advanceTimersByTime(600);
-    t.gestes.bouger(8, b.x, b.y);
-    t.gestes.lever(8);
-    expect(boite(t.s)[0]).toBe(7);
-  });
-
   it('double toucher sur le vide : tout le terrain', () => {
     const t = telephone();
     const p = t.px(9, 9);

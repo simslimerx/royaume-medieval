@@ -117,7 +117,7 @@ export async function demarrer(racine: HTMLElement, montree: (app: Application |
         montree(null);
         sortir(copie);
       };
-      const app = creerApplication(racine, p, enPanne, { nom: etat.carte ? (pays.ouvert()?.nom ?? null) : null, accueil: () => quitter(null), ouvrir: quitter });
+      const app = creerApplication(racine, p, enPanne, { nom: etat.carte ? (pays.ouvert()?.nom ?? null) : null, cle: etat.carte ? (pays.ouvert()?.id ?? 'pays') : 'atelier', accueil: () => quitter(null), ouvrir: quitter });
       const annonces = o.annonces?.length || !p.stockagePerdu ? (o.annonces ?? []) : [NON_GARDEE];
       for (const a of annonces) app.annoncer(a);
       if (!p.stockagePerdu) surveillerStockage(p, magasin, app.annoncer);

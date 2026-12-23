@@ -3,11 +3,10 @@ import { contient, cote, distancePolygone, projeter } from '../../../modele/geom
 import type { Vec } from '../../../rendu/contrat';
 import { boite, tourner } from '../../../rendu/formes';
 import type { Marque } from '../../contrat';
-import { enChoisie } from '../selection';
+import { enChoisie, enMaison } from '../selection';
 import type { Session } from '../session';
 import { deplacer } from './deplacer';
 import { attraper, cotes, murTouche } from './poignees';
-import { enMaison } from './regarder';
 import { Suivi, enMetres } from './suivi';
 import type { GesteOutil, Outil } from './types';
 

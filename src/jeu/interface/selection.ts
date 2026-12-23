@@ -1,12 +1,16 @@
 import type { Cible, EtatJeu } from '../contrat';
-import { contourCible, maisonDe } from '../../modele';
+import { contourCible, estRoute, maisonDe } from '../../modele';
 import { estAccroche } from './outils/mural';
+import type { Onglet } from './outils/types';
 
 /** Ce que le joueur a choisi. Un coin ou un mur touché est une « partie » de la pièce choisie, pas une sélection à part. */
 export type Choisie = Exclude<Cible, { genre: 'sommet' | 'mur' }>;
 export type Partielle = Extract<Cible, { genre: 'sommet' | 'mur' }>;
 
 export const enChoisie = (c: Cible): Choisie => (c.genre === 'sommet' || c.genre === 'mur' ? { genre: 'piece', maisonId: c.maisonId, pieceId: c.pieceId } : c);
+
+/** La maison d'une pièce ; toute autre chose telle quelle. */
+export const enMaison = (c: Choisie): Choisie => (c.genre === 'piece' ? { genre: 'maison', maisonId: c.maisonId } : c);
 
 export class Selection {
   cible: Choisie | null = null;
@@ -36,6 +40,14 @@ export class Selection {
     }
     this.choisir(null);
   }
+}
+
+/** Onglet de Construire où cette chose se modifie. En Atelier, une route se modifie au Jardin : il n'y a pas d'onglet Routes. */
+export function ongletDe(etat: EtatJeu, c: Cible): Onglet {
+  if ('maisonId' in c) return 'batir';
+  if (c.genre === 'meuble') return 'meubler';
+  const t = c.genre === 'trace' && etat.carte && etat.traces.find((x) => x.id === c.traceId);
+  return t && estRoute(t.type) ? 'routes' : 'jardin';
 }
 
 /** Maison dont la cible fait partie, ou null. */

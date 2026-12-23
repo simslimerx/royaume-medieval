@@ -15,7 +15,8 @@ export interface DitNature {
   buisson: boolean;
 }
 
-export function direNature(etat: EtatJeu, c: CibleNature): DitNature | null {
+/** `visite` : en Regarder, rien ne se coupe ; on dit où le faire. */
+export function direNature(etat: EtatJeu, c: CibleNature, visite = false): DitNature | null {
   if (c.genre === 'lieu') {
     const l = lieuxDe(etat).find((x) => x.id === c.lieuId);
     return l ? { titre: LIEUX[l.type].nom, phrase: 'Un lieu ancien : on ne bâtit pas dessus.', buisson: false } : null;
@@ -25,6 +26,7 @@ export function direNature(etat: EtatJeu, c: CibleNature): DitNature | null {
   const titre = ficheExterieur(s.type)?.nom ?? ROCHES[s.type]?.nom ?? { arbre: 'Arbre', rocher: 'Rocher', buisson: 'Buisson' }[s.sorte];
   if (s.sorte !== 'buisson') return { titre, phrase: PHRASES_SAUVAGES[s.sorte], buisson: false };
   if (!estBuisson(s)) return { titre, phrase: 'Ces herbes ne gênent pas : elles disparaissent quand on bâtit dessus.', buisson: false };
+  if (visite && estAMoi(etat, s.x, s.y)) return { titre, phrase: 'Ce buisson gêne pour bâtir : coupe-le dans Construire, onglet Terrain.', buisson: false };
   return estAMoi(etat, s.x, s.y) ? { titre, phrase: 'Ce buisson gêne pour bâtir : tu peux le couper à la serpe.', buisson: true } : { titre, phrase: 'Ce buisson n’est pas sur ton terrain.', buisson: false };
 }
 

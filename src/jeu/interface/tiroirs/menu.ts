@@ -1,6 +1,6 @@
 import { climatDe } from '../../../modele';
 import { texteHeure, texteJour, texteVitesse } from '../barre';
-import { boutonIcone, bouton, h, presser } from '../dom';
+import { boutonIcone, bouton, h, habillerBouton, presser } from '../dom';
 import { mesureFluidite } from '../fluidite';
 import { marquer } from '../pastilles';
 import type { Session } from '../session';
@@ -29,6 +29,7 @@ export function tiroirMenu(s: Session, o: { nouveau(): void; aide(): void; empor
   choix.setAttribute('aria-label', 'Vitesse du temps');
   const note = h('p', 'sous', 'En pause pendant la construction. Choisis une vitesse pour relancer le temps.');
   const aimant = marquer(boutonIcone('', 'aimant', 'Aimant', o.aimant), 'aimant');
+  const toits = marquer(boutonIcone('', 'toit', 'Ouvrir les toits', () => s.basculerTousToits()), 'voirToit');
   const mesure = boutonIcone('', 'mesure', 'Mesurer la fluidité', () => presser(mesure, o.mesurer()));
   presser(mesure, mesureFluidite());
   const date = s.surLaCarte ? h('p', 'calendrier') : null;
@@ -42,7 +43,7 @@ export function tiroirMenu(s: Session, o: { nouveau(): void; aide(): void; empor
         boutonIcone('', 'plans', 'Plans tout faits', () => s.ouvrir('plans')),
         s.surLaCarte ? null : boutonIcone('', 'nouveau', 'Nouveau terrain', o.nouveau),
         boutonIcone('', 'accueil', s.surLaCarte ? 'Changer de pays' : 'Mes pays', o.accueil),
-        boutonIcone('', 'dupliquer', 'Copier ou reprendre', o.emporter), marquer(boutonIcone('', 'aide', 'Aide', o.aide), 'aide'), aimant, mesure)),
+        boutonIcone('', 'dupliquer', 'Copier ou reprendre', o.emporter), marquer(boutonIcone('', 'aide', 'Aide', o.aide), 'aide'), toits, aimant, mesure)),
     rafraichir() {
       dire();
       if (date) {
@@ -51,6 +52,7 @@ export function tiroirMenu(s: Session, o: { nouveau(): void; aide(): void; empor
         if (texte !== dite) date.textContent = dite = texte;
       }
       presser(aimant, s.aimant);
+      habillerBouton(toits, 'toit', s.tousOuverts ? 'Fermer les toits' : 'Ouvrir les toits');
       note.hidden = !s.partie.enChantier;
       vitesses.forEach((b, v) => presser(b, s.partie.etat.horloge.vitesse === v));
     },

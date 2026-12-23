@@ -97,6 +97,11 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
     annuler: () => s.annuler(),
     refaire: () => s.refaire(),
     valider: () => {
+      if (!s.main && s.outil === 'regarder') {
+        const p = o.pointeur();
+        if (!p || !s.modifier(p)) s.avis('Mets la souris sur ce que tu veux modifier, puis Entrée.');
+        return;
+      }
       if (!s.main) return void action('ecrire')();
       const z = s.camera.zone;
       s.toucher(o.pointeur() ?? { x: (z.x0 + z.x1) / 2, y: (z.y0 + z.y1) / 2 }, { double: false });

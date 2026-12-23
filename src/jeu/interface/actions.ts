@@ -61,7 +61,7 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
     };
   }
   if (!c) {
-    const dit = s.nature && direNature(etat, s.nature);
+    const dit = s.nature && direNature(etat, s.nature, s.outil === 'regarder');
     if (dit) return { titre: dit.titre, actions: dit.buisson ? [a('couper', 'Couper', 'serpe', () => s.couperBuisson())] : [] };
     if (s.outil === 'terrain') return { titre: '', actions: outilTerrain(s, a) };
     if (s.outil !== 'batir') return { titre: '', actions: [] };
@@ -192,6 +192,7 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
             s.selection.choisir({ genre: 'maison', maisonId: m.id });
           }, { second: true }),
           a('dupliquer', 'Dupliquer', 'dupliquer', () => s.appliquer(dupliquerPiece(etat, m.id, p.id)), { second: true }),
+          a('garder', 'Garder le plan', 'enregistrer', () => s.garderPlan(m.id), { second: true }),
           a('supprimer', 'Supprimer', 'supprimer', () => s.appliquer(supprimerPiece(etat, m.id, p.id)), { danger: true, second: true }),
         ],
       };

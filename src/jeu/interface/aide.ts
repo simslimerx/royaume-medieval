@@ -7,6 +7,7 @@ import { dispositionClavier, surMac } from './pastilles';
 const doigt = (x: number, y: number): string => `<circle cx="${x}" cy="${y}" r="7" class="doigt"/><circle cx="${x}" cy="${y}" r="12" class="onde"/>`;
 const fleche = (d: string): string => `<path d="${d}" class="fleche" marker-end="url(#pointe)"/>`;
 const GESTES: readonly [string, string, string][] = [
+  ['Visiter une maison', 'En Regarder, touche une maison : son toit s’ouvre. Touche encore son sol ou ses murs : il se referme. Le Menu ouvre ou ferme tous les toits.', `<rect x="26" y="16" width="48" height="40" class="piece"/><path d="M26 16L50 36L74 16M26 56L50 36L74 56" class="fleche"/>${doigt(62, 46)}`],
   ['Revenir en arrière', 'Chaque outil prend la place de la barre. Retour, tout au début, recule d’un cran ; le retour du téléphone aussi.', `<rect x="12" y="44" width="76" height="16" class="piece vive"/>${fleche('M34 52H20')}${doigt(30, 52)}`],
   ['Bouger la carte', 'Glisse un doigt sur un endroit vide. En Construire, onglet Bâtir, un doigt trace : utilise deux doigts, ou touche encore Bâtir, puis Bouger.', `<rect x="14" y="14" width="72" height="42" class="sol"/>${fleche('M34 44C44 36 54 32 70 28')}${doigt(32, 45)}`],
   ['Zoomer', 'Écarte ou rapproche deux doigts. Touche deux fois le vide pour revoir tout le terrain.', `${fleche('M44 40L26 52')}${fleche('M56 30L74 18')}${doigt(42, 41)}${doigt(58, 29)}`],
@@ -19,7 +20,7 @@ const GESTES: readonly [string, string, string][] = [
   ['Tracer une clôture', 'Construire, onglet Jardin : choisis une clôture et dessine-la d’un trait. Trace les suivantes, puis touche Terminer.', `<path d="M14 48C30 20 50 62 82 26" class="cloture"/>${doigt(82, 26)}`],
   ['Écrire une pancarte', 'Construire, onglet Jardin, rayon Pancartes : pose-la, puis écris. Zoome pour lire les pancartes ; Écrire change le texte.', `<path d="M50 42v22" class="cloture"/><rect x="22" y="14" width="56" height="28" class="piece vive"/><path d="M30 24h40M30 32h26" class="fleche"/>${doigt(76, 40)}`],
   ['Le temps', 'Il s’arrête tout seul quand tu construis, et repart ensuite. Règle l’heure dans le Menu.', `<circle cx="50" cy="35" r="22" class="piece vive"/><path d="M50 20v15l10 7" class="fleche"/>`],
-  ['Prendre tout de suite', 'Garde le doigt posé sur une chose : tu peux la glisser, quel que soit l’outil.', `<rect x="38" y="24" width="24" height="24" class="piece vive"/><circle cx="50" cy="36" r="18" class="onde"/>${doigt(50, 36)}`],
+['Modifier une chose', 'En Regarder, garde le doigt posé sur une maison, un meuble, un objet ou une route : Construire s’ouvre dessus. En Construire, tu peux aussitôt la glisser.', `<rect x="38" y="24" width="24" height="24" class="piece vive"/><circle cx="50" cy="36" r="18" class="onde"/>${doigt(50, 36)}`],
 ];
 
 function schema(dessin: string): HTMLElement {

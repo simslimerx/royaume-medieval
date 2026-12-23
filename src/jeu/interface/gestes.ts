@@ -1,4 +1,5 @@
 import type { Vec } from '../../rendu/contrat';
+import { lieu } from './cadre';
 
 /**
  * Reconnaissance des gestes : toucher, toucher long, glisser, deux doigts. Ne sait rien du jeu ni de la page ;
@@ -200,16 +201,23 @@ export function brancher(el: HTMLElement, gestes: Gestes, ignorer: (ev: PointerE
     if (ignorer(ev) || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
     ev.preventDefault();
     saisir(ev);
-    gestes.poser(ev.pointerId, ev.clientX, ev.clientY);
+    const p = lieu(ev);
+    gestes.poser(ev.pointerId, p.x, p.y);
   });
-  el.addEventListener('pointermove', (ev) => gestes.bouger(ev.pointerId, ev.clientX, ev.clientY));
-  el.addEventListener('pointerup', (ev) => gestes.lever(ev.pointerId, ev.clientX, ev.clientY));
+  el.addEventListener('pointermove', (ev) => {
+    const p = lieu(ev);
+    gestes.bouger(ev.pointerId, p.x, p.y);
+  });
+  el.addEventListener('pointerup', (ev) => {
+    const p = lieu(ev);
+    gestes.lever(ev.pointerId, p.x, p.y);
+  });
   el.addEventListener('pointercancel', (ev) => gestes.perdre(ev.pointerId));
   el.addEventListener('contextmenu', (ev) => ev.preventDefault());
   return {
     reprendre(ev, depart) {
       saisir(ev);
-      gestes.adopter(ev.pointerId, depart, { x: ev.clientX, y: ev.clientY });
+      gestes.adopter(ev.pointerId, lieu({ clientX: depart.x, clientY: depart.y }), lieu(ev));
     },
   };
 }
