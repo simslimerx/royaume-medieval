@@ -731,7 +731,9 @@ Chaque plante posée consomme des graines ou des plants. Les objets marqués « 
 |---|---:|---|---:|
 | Bouleau | 1 | 2 lots de graines et plants, 1 bûche, 1 jour de jardinier | 18 |
 | Sapin | 1 | 2 lots de graines et plants, 1 bûche, 1 jour de jardinier | 18 |
+| Pin | 1 | 2 lots de graines et plants, 1 bûche, 1 jour de jardinier | 18 |
 | Chêne | 1 | 3 lots de graines et plants, 1 bûche, 1 jour de jardinier | 20 |
+| Hêtre | 1 | 3 lots de graines et plants, 1 bûche, 1 jour de jardinier | 20 |
 | Saule | 2 | 3 lots de graines et plants, 1 bûche, 1,25 jour de jardinier | 23 |
 | Pommier | 2 | 4 lots de graines et plants, 1 bûche, 1,5 jour de jardinier | 28 |
 | Cerisier | 3 | 5 lots de graines et plants, 1 bûche, 2 jours de jardinier | 36 |
@@ -769,6 +771,17 @@ Chaque plante posée consomme des graines ou des plants. Les objets marqués « 
 | Objet | Niv. | Recette | Coût |
 |---|---:|---|---:|
 | Haie (le mètre) | 2 | 2 lots de graines et plants, ¼ de jour de jardinier | 7 |
+
+## Les routes
+Elles se tracent au doigt. Le prix est celui d’un mètre de long, sur toute la largeur de la route.
+
+### Routes
+
+| Objet | Niv. | Recette | Coût |
+|---|---:|---|---:|
+| Route de terre battue (le mètre) | 1 | 0,5 bloc de pierre, 0,35 jour de paysan | 4,5 |
+| Route empierrée (le mètre) | 3 | 5 blocs de pierre, 0,6 jour de carrier | 18 |
+| Route pavée (le mètre) | 5 | 8 blocs de pierre taillée, 4 seaux de sable, 1,5 jour de maçon | 74 |
 
 ## Le mobilier urbain, les lumières et les clôtures
 Les objets marqués « le mètre » se tracent au doigt : leur coût est celui d’un mètre.

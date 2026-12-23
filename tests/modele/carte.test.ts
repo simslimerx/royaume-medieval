@@ -26,6 +26,7 @@ const D = { x: 80, y: 80 };
 const d = (x: number, y: number) => p(D.x + x, D.y + y);
 const rect = (x: number, y: number, l: number, h: number): Case[] => Array.from({ length: l * h }, (_, i) => ({ x: D.x + x + (i % l), y: D.y + y + Math.floor(i / l) }));
 const agrandir = (e: EtatJeu, ...r: [number, number, number, number][]): EtatJeu => r.reduce((s, q) => ok(agrandirTerrain(s, rect(...q))).etat, e);
+const solEn = (e: EtatJeu, c: Case) => generateur.solEn(carteDe(e)!, c.x, c.y);
 /** Un endroit du départ sans aucun sauvage à `r` mètres. */
 const degage = (e: EtatJeu, r: number) => {
   const tous = blocsVisibles(e, { x0: 0, y0: 0, x1: 200, y1: 200 }).flatMap(({ bx, by }) => sauvagesDuBloc(e, bx, by));
@@ -79,7 +80,16 @@ describe('agrandir et rendre son terrain', () => {
     const e = neuve();
     const v = devisTerrain(e, [...rect(40, 5, 8, 2), ...rect(39, 5, 1, 1)]);
     expect([v.acceptees.length, v.refusees.length]).toEqual([8, 8]);
-    expect(v.prix).toBe(v.acceptees.reduce((s, c) => s + prixCase(e, c.x, c.y), 0));
+    expect(v.prix).toBe(Math.round(v.acceptees.reduce((s, c) => s + prixCase(e, c.x, c.y), 0)));
+    // L'échelle validée : un jardin de 10 × 10 m près du départ vaut quelques centaines de pièces.
+    const jardin = prixZone(e, rect(5, 40, 10, 10));
+    expect(Number.isInteger(jardin)).toBe(true);
+    expect(jardin).toBeGreaterThan(200);
+    expect(jardin).toBeLessThan(450);
+    expect(prixZone(e, rect(5, 40, 1, 1))).toBeGreaterThanOrEqual(1);
+    // Plaine et forêt voisines : l'écart ne se perd pas dans l'arrondi.
+    const parSol = new Map(rect(0, 60, 40, 20).map((c) => [solEn(e, c), prixCase(e, c.x, c.y)]));
+    expect(parSol.get('plaine')!).toBeGreaterThan(parSol.get('foret')! * 1.2);
     expect(v.prix).toBeGreaterThan(0);
     expect(prixZone(e, rect(0, 0, 5, 5))).toBe(0);
     expect(prixCase(e, D.x + RIVIERE.x, D.y)).toBe(0);

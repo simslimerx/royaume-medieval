@@ -1,19 +1,29 @@
+import type { Climat, Espece, TypeLieu } from '../carte/contrat';
+import { EXTERIEUR } from '../donnees/exterieur';
 import type { IdFinition } from '../donnees/finitions';
 import { MURS, SOLS, TOITS } from '../donnees/materiaux';
+import { ANIMAUX, LIEUX, ROCHERS, type TypeRocher } from '../donnees/nature';
 import { OUVERTURES } from '../donnees/ouvertures';
 import type { PlanMaison } from '../modele/plan';
 import type { ObjetScene, Vec } from '../rendu/contrat';
 import { envPourHeure } from '../rendu/env';
 import { creerExterieur, creerTrace } from '../rendu/exterieur';
+import { neigeSur } from '../rendu/exterieur/neige';
+import { etatDe, verdure } from '../rendu/exterieur/saisons';
 import { type Boite, courbe, rectangle } from '../rendu/formes';
 import { lumierePiece } from '../rendu/lumieres';
 import { creerMaison } from '../rendu/maison';
 import { dessinerSol } from '../rendu/maison/sols';
 import { creerMeuble } from '../rendu/meubles';
+import { POSE_REPOS, creerLieu, creerRocherSauvage, dessinerAnimal, ombreAnimal } from '../rendu/nature';
+import { nappeEau } from '../rendu/nature/outils';
+import { PALETTE } from '../rendu/palette';
 import { rendreScene } from '../rendu/pipeline';
 import { herbe } from '../rendu/textures';
+import { placer } from '../rendu/volume';
 import { CHAISE_TEMOIN, TEMOIN } from './finitions';
 import type { EntreeCatalogue } from './index';
+import { sorteNature } from './nature';
 
 export const HEURE_JOUR = 15;
 export const HEURE_NUIT = 23;
@@ -35,10 +45,19 @@ interface Habit {
   garniture?: number;
 }
 
+/** Largeur d'une route (m) ; rien pour ce qui n'en est pas une. */
+function largeurRoute(e: EntreeCatalogue): number | undefined {
+  const f = e.source === 'exterieur' ? (EXTERIEUR as Readonly<Record<string, { route?: true; largeur?: number }>>)[e.id] : undefined;
+  return f?.route ? f.largeur : undefined;
+}
+
 function objetsDe(e: EntreeCatalogue, modele: number, habit: Habit = {}): ObjetScene[] {
   const o = { modele, graine: graineDe(e.cle, modele) };
   if (e.source === 'meuble') return creerMeuble(e.id, 0, 0, 0, { ...o, ...habit });
   if (e.taille?.forme !== 'trace') return creerExterieur(e.id, 0, 0, 0, o);
+  const large = largeurRoute(e);
+  // Une route est plus large que ce cadre : elle le traverse en courbe, d'un bord à l'autre.
+  if (large) return creerTrace(e.id, courbe([{ x: -2.4 * large, y: 1.15 * large }, { x: -0.7 * large, y: 0.35 * large }, { x: 0.7 * large, y: -0.2 * large }, { x: 2.4 * large, y: -0.35 * large }]), o);
   // Un angle puis une courbe : les deux façons de tracer.
   return creerTrace(e.id, [{ x: -1.35, y: 1.2 }, { x: -1.25, y: -0.8 }, ...courbe([{ x: -1.25, y: -0.8 }, { x: 0.2, y: -0.75 }, { x: 1.4, y: -0.05 }]).slice(1)], o);
 }
@@ -53,6 +72,8 @@ function encombrement(e: EntreeCatalogue, modele: number): Boite {
   if (connu) return connu;
   const t = e.taille;
   if (e.source === 'meuble' && t?.forme === 'rectangle') return { x0: -t.l / 2, y0: -t.h / 2, x1: t.l / 2, y1: t.h / 2 };
+  const large = largeurRoute(e);
+  if (large) return { x0: -0.9 * large, y0: -0.9 * large, x1: 0.9 * large, y1: 0.9 * large };
   const demi = t?.forme === 'rectangle' ? Math.max(t.l, t.h) : t?.forme === 'rond' ? Math.max(1.2, t.diametre) : 2.4;
   const n = 128;
   if (!mesureur) {
@@ -96,7 +117,7 @@ function encombrement(e: EntreeCatalogue, modele: number): Boite {
 
 /** Mesure un modèle de plus avant le dessin : un arbre et ses variantes prennent sinon trop de temps d'un coup. Vrai quand tout est prêt. */
 export function preparerVignette(e: EntreeCatalogue): boolean {
-  if (e.source !== 'exterieur' && e.source !== 'mobilier') return true;
+  if ((e.source !== 'exterieur' && e.source !== 'mobilier') || largeurRoute(e)) return true;
   const manque = e.modeles.findIndex((_, i) => !encombrements.has(`${e.cle}-${i}`));
   if (manque < 0) return true;
   encombrement(e, manque);
@@ -125,7 +146,14 @@ export function placeReelle(e: EntreeCatalogue): { l: number; h: number } {
   return { l: cote((b) => b.x1 - b.x0), h: cote((b) => b.y1 - b.y0) };
 }
 
-const gazon = (zone: Vec[], graine: number): ObjetScene => ({ couche: 'sol', dessiner: (ctx) => herbe(ctx, zone, { graine }) });
+const gazon = (zone: Vec[], graine: number): ObjetScene => ({
+  couche: 'sol',
+  dessiner(ctx, env) {
+    herbe(ctx, zone, { graine, teinte: verdure(PALETTE.herbe, etatDe(env)) });
+    const neige = env.climat?.neige ?? 0;
+    if (neige > 0) neigeSur(ctx, [zone], neige, env.nuit, { graine });
+  },
+});
 
 /** Sol de pièce qui remplit la vignette ; `lampe` : une lumière hors champ l'éclaire la nuit. `murs` : là où tombe l'ombre du pied des murs. */
 function plancher(sol: string, zone: Vec[], c: Cadre, graine: number, lampe: boolean, murs = zone): ObjetScene {
@@ -140,11 +168,37 @@ function assorti(liste: Readonly<Record<string, { id: string; niveau: number }>>
   return (tous.filter((m) => m.niveau <= niveau).pop() ?? tous[0]!).id;
 }
 
-function scene(e: EntreeCatalogue, modele: number, rapport: number, hauteur?: number, habit?: Habit): { objets: ObjetScene[]; cadre: Cadre } {
+/** Rocher, lieu ou animal de la carte, chacun à l'échelle qui le montre le mieux. */
+function sceneNature(e: EntreeCatalogue, modele: number, graine: number, rapport: number, climat?: Climat): { objets: ObjetScene[]; cadre: Cadre } {
+  const cadrerSur = (hauteur: number): { cadre: Cadre; zone: Vec[] } => ({ cadre: { cx: 0, cy: 0, hauteur: hauteur / Math.min(1, rapport) }, zone: rectangle(0, 0, (hauteur * rapport) / Math.min(1, rapport) + 0.4, hauteur / Math.min(1, rapport) + 0.4) });
+  const o = { climat };
+  const sorte = sorteNature(e);
+  if (sorte === 'lieu') {
+    const type = e.id as TypeLieu;
+    const { cadre, zone } = cadrerSur(LIEUX[type].rayon * 2.15);
+    return { cadre, objets: [gazon(zone, graine), ...creerLieu({ id: e.cle, type, modele, x: 0, y: 0, angle: 0, rayon: LIEUX[type].rayon }, o)] };
+  }
+  if (sorte === 'rocher') {
+    const type = e.id as TypeRocher;
+    const { cadre, zone } = cadrerSur(ROCHERS[type].modeles[modele]!.rayon * 2.9);
+    return { cadre, objets: [gazon(zone, graine), ...creerRocherSauvage({ id: e.cle, type, modele, x: 0, y: 0, angle: 0, echelle: 1 }, o)] };
+  }
+  const espece = e.id as Espece;
+  const { cadre, zone } = cadrerSur(ANIMAUX[espece].longueur * 1.75);
+  const options = { graine, climat };
+  const animal: ObjetScene = { couche: 'exterieurBas', dessiner: (ctx, env) => dessinerAnimal(ctx, espece, POSE_REPOS, env, options) };
+  const dansLeau = ['nageur', 'poisson'].includes(ANIMAUX[espece].allure);
+  if (ANIMAUX[espece].allure !== 'poisson') animal.dessinerOmbre = (ctx, env) => ombreAnimal(ctx, espece, POSE_REPOS, env, options);
+  const eau: ObjetScene = { couche: 'sol', dessiner: (ctx, env) => nappeEau(ctx, env, { forme: zone, graine: 4 }, climat) };
+  return { cadre, objets: [dansLeau ? eau : gazon(zone, graine), placer(animal, 0, 0, -0.35)] };
+}
+
+function scene(e: EntreeCatalogue, modele: number, rapport: number, hauteur?: number, habit?: Habit, climat?: Climat): { objets: ObjetScene[]; cadre: Cadre } {
   const graine = graineDe(e.cle, modele);
   const zoneDe = (c: Cadre, marge = 0): Vec[] => rectangle(c.cx, c.cy, c.hauteur * rapport + marge, c.hauteur + marge);
   const centre = (hauteur: number): Cadre => ({ cx: 0, cy: 0, hauteur });
 
+  if (e.source === 'nature') return sceneNature(e, modele, graine, rapport, climat);
   if (e.source === 'sol') {
     const cadre = centre(1.9);
     return { cadre, objets: [plancher(e.id, zoneDe(cadre), cadre, graine, true)] };
@@ -201,16 +255,16 @@ function scene(e: EntreeCatalogue, modele: number, rapport: number, hauteur?: nu
 const maison = (plan: PlanMaison, opaciteToit: number, atre: Vec): ObjetScene[] =>
   creerMaison(plan, { opaciteToit, piecesEclairees: ['p'], meubles: { p: creerMeuble('atre_pierre', atre.x, atre.y, Math.PI, { graine: plan.graine }) } });
 
-/** Peint un modèle sur toute la surface du canevas (dont `width` et `height` sont déjà réglés). `hauteur` : mètres montrés de haut en bas, pour comparer des objets à la même échelle. `finition` : celle d'un meuble amélioré ; `garniture` : ses accessoires, de 1 à 4. */
-export function dessinerVignette(canevas: HTMLCanvasElement, e: EntreeCatalogue, modele: number, nuit: boolean, hauteur?: number, finition?: IdFinition, garniture?: number): void {
-  const { objets, cadre } = scene(e, modele, canevas.width / canevas.height, hauteur, { finition, garniture });
-  peindre(canevas, objets, cadre, nuit);
+/** Peint un modèle sur toute la surface du canevas (dont `width` et `height` sont déjà réglés). `hauteur` : mètres montrés de haut en bas, pour comparer des objets à la même échelle. `finition` : celle d'un meuble amélioré ; `garniture` : ses accessoires, de 1 à 4 ; `climat` : la saison (absent : plein été). */
+export function dessinerVignette(canevas: HTMLCanvasElement, e: EntreeCatalogue, modele: number, nuit: boolean, hauteur?: number, finition?: IdFinition, garniture?: number, climat?: Climat): void {
+  const { objets, cadre } = scene(e, modele, canevas.width / canevas.height, hauteur, { finition, garniture }, climat);
+  peindre(canevas, objets, cadre, nuit, climat);
 }
 
-function peindre(canevas: HTMLCanvasElement, objets: ObjetScene[], cadre: Cadre, nuit: boolean): void {
+function peindre(canevas: HTMLCanvasElement, objets: ObjetScene[], cadre: Cadre, nuit: boolean, climat?: Climat): void {
   const { width, height } = canevas;
   const echelle = height / cadre.hauteur;
-  rendreScene(canevas.getContext('2d')!, objets, envPourHeure(nuit ? HEURE_NUIT : HEURE_JOUR, { pxParM: echelle, temps: 1.3 }), {
+  rendreScene(canevas.getContext('2d')!, objets, envPourHeure(nuit ? HEURE_NUIT : HEURE_JOUR, { pxParM: echelle, temps: 1.3, climat }), {
     cx: cadre.cx, cy: cadre.cy, echelle, px: 0, py: 0, largeur: width, hauteur: height,
   });
 }

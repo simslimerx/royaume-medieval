@@ -1,10 +1,15 @@
 import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { chercher, entreesDe, familleDe, filtrerCatalogue, listerCatalogue, memeNiveau, montrees, rangerCatalogue, texteNiveau, texteTaille } from '../src/catalogue';
+import { SAISONS } from '../src/carte/contrat';
+import { coutsDe } from '../src/catalogue/couts';
+import { ajouterNature, sorteNature } from '../src/catalogue/nature';
+import { changeAvecSaisons, climatDe } from '../src/catalogue/saisons';
 import { EXTERIEUR } from '../src/donnees/exterieur';
 import { MURS, SOLS, TOITS } from '../src/donnees/materiaux';
 import { MEUBLES } from '../src/donnees/meubles';
 import { MOBILIER } from '../src/donnees/mobilier';
+import { ANIMAUX, LIEUX, ROCHERS } from '../src/donnees/nature';
 import { NIVEAUX } from '../src/donnees/niveaux';
 import { FENETRES, OUVERTURES, PORTES } from '../src/donnees/ouvertures';
 
@@ -28,11 +33,11 @@ describe('catalogue', () => {
   });
 
   it('lit tous les fichiers de données (un nouveau fichier doit être branché dans le catalogue)', () => {
-    const elements = ['exterieur.ts', 'materiaux.ts', 'meubles.ts', 'mobilier.ts', 'ouvertures.ts'];
+    const elements = ['exterieur.ts', 'materiaux.ts', 'meubles.ts', 'mobilier.ts', 'nature.ts', 'ouvertures.ts'];
     // Vérifiés un à un dans catalogue-couts.test.ts : onglets Finitions et Ressources, prix de chaque fiche, métiers dans les recettes.
     const economie = ['finitions.ts', 'metiers.ts', 'recettes.ts', 'ressources.ts'];
     // Rien à montrer de plus : niveaux (l'échelle, qui a son onglet) et plans tout faits (ils assemblent des éléments déjà au catalogue).
-    const sansFiche = ['nature.ts', 'niveaux.ts', 'plans.ts'];
+    const sansFiche = ['niveaux.ts', 'plans.ts'];
     expect(readdirSync('src/donnees').sort()).toEqual([...elements, ...economie, ...sansFiche].sort());
   });
 
@@ -47,7 +52,7 @@ describe('catalogue', () => {
 
   it("range les sections dans l'ordre demandé", () => {
     expect(catalogue.sections.map((s) => s.titre)).toEqual([
-      'Murs', 'Sols', 'Toits', 'Portes et fenêtres', 'Meubles', 'Arbres et plantes', 'Mobilier urbain', 'Clôtures', 'Lumières',
+      'Murs', 'Sols', 'Toits', 'Portes et fenêtres', 'Meubles', 'Arbres et plantes', 'Mobilier urbain', 'Clôtures', 'Routes', 'Lumières',
     ]);
   });
 
@@ -133,6 +138,32 @@ describe('catalogue', () => {
     expect(noms('marbre')).toEqual(expect.arrayContaining(['Marbre', 'Marbre de couleurs', 'Table en marbre']));
   });
 
+  it('ajoute la nature sauvage à la page, pas à ce qui se pose', () => {
+    const page = ajouterNature(catalogue);
+    const sauvages = entreesDe(page.sections.at(-1)!);
+    expect(sauvages.map((x) => x.id).sort()).toEqual([...Object.keys(ROCHERS), ...Object.keys(LIEUX), ...Object.keys(ANIMAUX)].sort());
+    expect(page.nbElements).toBe(catalogue.nbElements + sauvages.length);
+    expect(page.sections.flatMap(entreesDe)).toHaveLength(page.nbElements);
+    expect(entrees.some((x) => x.source === 'nature')).toBe(false);
+    for (const x of sauvages) {
+      expect(sorteNature(x), x.cle).toBeDefined();
+      expect(coutsDe(x), x.cle).toEqual([]);
+      expect(x.modeles.every(Boolean), x.cle).toBe(true);
+    }
+    const trouve = (t: string) => chercher(page, t).flatMap((r) => r.trouvailles.map((y) => y.e.nom));
+    for (const [mot, nom] of [['cerf', 'Cerf'], ['ruines', 'Ruines'], ['grotte', 'Grotte'], ['hêtre', 'Hêtre'], ['pin', 'Pin'], ['route', 'Route pavée']]) expect(trouve(mot!), mot).toContain(nom);
+    expect(trouve('animal')).toEqual(expect.arrayContaining(['Chat', 'Renard']));
+  });
+
+  it('montre le cœur de chaque saison', () => {
+    for (const s of SAISONS) expect(climatDe(s)).toMatchObject({ saison: s, poids: { [s]: 1 } });
+    expect(climatDe('hiver').neige).toBe(1);
+    expect(climatDe('ete').neige).toBe(0);
+    const ids = entrees.filter(changeAvecSaisons).map((x) => x.id);
+    expect(ids).toEqual(expect.arrayContaining(['chene', 'hetre', 'pin', 'potager', 'chaume', 'ardoise']));
+    expect(ids).not.toContain('banc_jardin');
+  });
+
   it('range la page sans rien perdre', () => {
     const page = rangerCatalogue(catalogue);
     expect(page.sections.flatMap(entreesDe).map((x) => x.cle).sort()).toEqual(entrees.map((x) => x.cle).sort());
@@ -159,7 +190,7 @@ describe('catalogue', () => {
   it('range à part ce qui se trace, et rappelle les lumières qui sont aussi ailleurs', () => {
     const section = (id: string) => catalogue.sections.find((x) => x.id === id)!;
     const traces = [...Object.entries(EXTERIEUR), ...Object.entries(MOBILIER)].filter(([, f]) => f.mode === 'trace').map(([id]) => id);
-    expect(section('clotures').groupes.flatMap(montrees).map((x) => x.id).sort()).toEqual(traces.sort());
+    expect([...section('clotures').groupes, ...section('routes').groupes].flatMap(montrees).map((x) => x.id).sort()).toEqual(traces.sort());
     const lumieres = section('lumieres').groupes.flatMap(montrees);
     expect(lumieres.map((x) => x.cle).sort()).toEqual(entrees.filter((x) => x.eclaireLaNuit).map((x) => x.cle).sort());
   });

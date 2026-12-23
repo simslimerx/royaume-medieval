@@ -260,14 +260,14 @@ PLANCHES.raccords = () => {
     return ctx.getImageData(0, 0, 508, 508).data;
   };
   const ecart = (a: Uint8ClampedArray, b: Uint8ClampedArray): string => {
-    let [max, nb, somme] = [0, 0, 0];
+    let [max, nb, somme, ou] = [0, 0, 0, 0];
     for (let i = 0; i < a.length; i++) {
       const d = Math.abs(a[i]! - b[i]!);
       somme += d;
       if (d > 3) nb++;
-      if (d > max) max = d;
+      if (d > max) [max, ou] = [d, i >> 2];
     }
-    return `max ${max}, moyenne ${(somme / a.length).toFixed(3)}, au-delà de 3 : ${nb}`;
+    return `max ${max} en ${ou % 508},${Math.floor(ou / 508)}, moyenne ${(somme / a.length).toFixed(3)}, au-delà de 3 : ${nb}`;
   };
   for (const [e, simplifie] of [[1, true], [2, true], [5, true], [8, false], [14, false], [31.7, false], [60, false]] as const) {
     for (const [x, y] of [[190, 190], [175, 390], [120, 34]] as const) {

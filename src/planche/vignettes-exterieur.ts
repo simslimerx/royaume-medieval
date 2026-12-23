@@ -124,6 +124,21 @@ export const vignettes: Vignette[] = [
     ],
   },
   {
+    titre: 'Hêtre et pin',
+    largeurM: 27,
+    hauteurM: 7,
+    construire: () => [...rangee('hetre', 3, 3.2, 3.5, 6, 24), ...rangee('pin', 3, 19, 3.5, 2.9, 34)],
+  },
+  {
+    titre: 'Routes : terre, gravier, pavés',
+    largeurM: 24,
+    hauteurM: 13.5,
+    construire: () => (['route_terre', 'route_gravier', 'route_pavee'] as const).flatMap((id, i) => [0, 1].flatMap((modele) => {
+      const [x, y] = [modele * 12, 2.2 + i * 4.5];
+      return creerTrace(id, courbe([{ x: x + 0.6, y: y + 0.5 }, { x: x + 4, y: y - 0.2 }, { x: x + 8, y: y + 0.4 }, { x: x + 11.4, y: y - 0.1 }]), { graine: 11 + i * 2 + modele, modele });
+    })),
+  },
+  {
     titre: 'Arbres fruitiers : pommier, cerisier, olivier',
     largeurM: 21,
     hauteurM: 9.6,

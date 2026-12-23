@@ -194,11 +194,12 @@ function champsLarges(carte: Carte): Large {
 
 /** Relief peint d'un massif, en unités d'altitude : crêtes vives (là où le bruit passe par son milieu), ravins ronds. */
 function aretes(x: number, y: number, g: number): number {
-  const gx = x + bruitDoux(x / 9, y / 9, g + 21) * 5;
-  const gy = y + bruitDoux(x / 9, y / 9, g + 22) * 5;
-  const a = 1 - Math.abs(bruitDoux(gx / 19, gy / 19, g + 23) * 2 - 1);
-  const b = 1 - Math.abs(bruitDoux(gx / 8, gy / 8, g + 24) * 2 - 1);
-  const c = 1 - Math.abs(bruitDoux(gx / 3.4, gy / 3.4, g + 25) * 2 - 1);
+  const gx = x + bruitDoux(x / 11, y / 11, g + 21) * 7;
+  const gy = y + bruitDoux(x / 11, y / 11, g + 22) * 7;
+  // Chaque octave est tournée : sinon les crêtes suivraient toutes la grille du bruit.
+  const a = 1 - Math.abs(bruitDoux((gx * 0.82 + gy * 0.57) / 19, (gy * 0.82 - gx * 0.57) / 19, g + 23) * 2 - 1);
+  const b = 1 - Math.abs(bruitDoux((gx * 0.42 - gy * 0.91) / 8, (gy * 0.42 + gx * 0.91) / 8, g + 24) * 2 - 1);
+  const c = 1 - Math.abs(bruitDoux((gx * 0.94 + gy * 0.34) / 3.4, (gy * 0.94 - gx * 0.34) / 3.4, g + 25) * 2 - 1);
   return a * a * 30 + a * b * 16 + b * c * 5;
 }
 
@@ -224,7 +225,7 @@ function noyau(t: number): number[] {
 }
 
 /** Écart entre les points du réseau, en mètres : une puissance de deux, qui ne dépend que de l'échelle. */
-export const pasDuReseau = (echelle: number): number => (echelle >= 40 ? 0.25 : echelle >= 7 ? 0.5 : echelle >= 2 ? 1 : 2);
+export const pasDuReseau = (echelle: number): number => (echelle >= 40 ? 0.25 : echelle >= 7 ? 0.5 : echelle >= 4 ? 1 : 2);
 
 export class Champs {
   readonly canaux: Float32Array[];

@@ -97,7 +97,7 @@ export interface Usages {
   dehors: EntreeCatalogue[];
 }
 const RAYONS: Readonly<Record<SourceCatalogue, 'meubles' | 'construction' | 'dehors'>> = {
-  meuble: 'meubles', mur: 'construction', sol: 'construction', toit: 'construction', ouverture: 'construction', exterieur: 'dehors', mobilier: 'dehors',
+  meuble: 'meubles', mur: 'construction', sol: 'construction', toit: 'construction', ouverture: 'construction', exterieur: 'dehors', mobilier: 'dehors', nature: 'dehors',
 };
 
 /** Index inversé des recettes : pour chaque ressource, tout ce qui l'utilise. À construire une seule fois. `couts` : une lecture des prix qui supporte une recette manquante. */

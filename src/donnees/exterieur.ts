@@ -5,7 +5,7 @@ import { MOBILIER, type IdMobilier } from './mobilier';
  * Le mobilier urbain a son propre fichier, `mobilier.ts` (qui ne lit d'ici que des types) ; `ficheExterieur` cherche dans les deux.
  * Ajouter un objet = une entrée ici + une fonction de dessin dans `src/rendu/exterieur/`.
  */
-export type CategorieExterieur = 'arbre' | 'vegetation' | 'fleurs' | 'lumiere' | 'cloture' | 'mobilier';
+export type CategorieExterieur = 'arbre' | 'vegetation' | 'fleurs' | 'lumiere' | 'cloture' | 'route' | 'mobilier';
 
 export interface ModeleExterieur {
   /** Nom français montré au joueur. */
@@ -40,6 +40,8 @@ export interface ExterieurTrace extends Commun {
   largeur: number;
   /** Écart visé entre deux poteaux, en mètres. */
   ecartPoteaux?: number;
+  /** Route : à plat, elle peut enjamber l'eau sur un pont (voir `src/modele/ponts.ts`). */
+  route?: true;
 }
 
 export type DefExterieur = ExterieurPose | ExterieurTrace;
@@ -317,6 +319,57 @@ export const EXTERIEUR = {
     hauteur: 1.4,
     ecartPoteaux: 1.8,
     modeles: [{ nom: 'Vigne aux raisins noirs' }, { nom: 'Vigne aux raisins dorés' }],
+  },
+  // La carte place ses arbres d'après cette liste : ajouter toujours À LA FIN, et ne plus changer rayons ni nombre de modèles.
+  hetre: {
+    nom: 'Hêtre',
+    categorie: 'arbre',
+    niveau: 1,
+    mode: 'pose',
+    rayon: 2.9,
+    rayonPied: 0.36,
+    hauteur: 6.5,
+    modeles: [{ nom: 'Hêtre en nuage' }, { nom: 'Grand hêtre étalé' }, { nom: 'Hêtre à deux têtes' }],
+  },
+  pin: {
+    nom: 'Pin',
+    categorie: 'arbre',
+    niveau: 1,
+    mode: 'pose',
+    rayon: 1.9,
+    rayonPied: 0.26,
+    hauteur: 6.5,
+    modeles: [{ nom: 'Pin sylvestre' }, { nom: 'Pin parasol' }, { nom: 'Vieux pin penché' }],
+  },
+  route_terre: {
+    nom: 'Route de terre battue',
+    categorie: 'route',
+    niveau: 1,
+    mode: 'trace',
+    largeur: 3,
+    hauteur: 0,
+    route: true,
+    modeles: [{ nom: 'Ornières de charrettes' }, { nom: 'Bande herbeuse au milieu' }],
+  },
+  route_gravier: {
+    nom: 'Route empierrée',
+    categorie: 'route',
+    niveau: 3,
+    mode: 'trace',
+    largeur: 3.5,
+    hauteur: 0,
+    route: true,
+    modeles: [{ nom: 'Gravier blond' }, { nom: 'Gravier gris' }],
+  },
+  route_pavee: {
+    nom: 'Route pavée',
+    categorie: 'route',
+    niveau: 5,
+    mode: 'trace',
+    largeur: 4,
+    hauteur: 0,
+    route: true,
+    modeles: [{ nom: 'Pavés blonds, bordure claire' }, { nom: 'Pavés gris, bordure de granit' }],
   },
 } as const satisfies Record<string, DefExterieur>;
 

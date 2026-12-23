@@ -101,7 +101,7 @@ try {
   // ------------------------------------------------------------ Meubles et extérieur
   const FAMILLES = {
     lit: 'Lits', rangement: 'Rangements', cuisson: 'Cuisson', preparation: 'Plans de travail de cuisine', table: 'Tables', siege: 'Sièges', bureau: 'Bureaux', bain: 'Bain', lumiere: 'Lumières', decor: 'Décor', tresor: 'Trésor', reserve: 'Réserves',
-    arbre: 'Arbres', vegetation: 'Végétation', fleurs: 'Fleurs', cloture: 'Clôtures', mobilier: 'Mobilier de rue et de jardin',
+    arbre: 'Arbres', vegetation: 'Végétation', fleurs: 'Fleurs', cloture: 'Clôtures', route: 'Routes', mobilier: 'Mobilier de rue et de jardin',
   };
   const familles = (fiches, chiffrer) => {
     const presentes = [...new Set(fiches.map((f) => f.categorie))].sort((a, b) => Object.keys(FAMILLES).indexOf(a) - Object.keys(FAMILLES).indexOf(b));
@@ -181,8 +181,11 @@ try {
   const estHaie = ([id, f]) => f.categorie === 'cloture' && R.RECETTES_EXTERIEUR[id].materiaux.graines_plants;
   ecrire('## La végétation', `Chaque plante posée consomme des graines ou des plants. ${TRACES}`);
   dehors(Object.fromEntries(tout.filter((e) => jardin(e) || estHaie(e))));
+  const estRoute = ([, f]) => f.categorie === 'route';
+  ecrire('## Les routes', 'Elles se tracent au doigt. Le prix est celui d’un mètre de long, sur toute la largeur de la route.');
+  dehors(Object.fromEntries(tout.filter(estRoute)));
   ecrire('## Le mobilier urbain, les lumières et les clôtures', TRACES);
-  dehors(Object.fromEntries(tout.filter((e) => bati(e) && !estHaie(e))));
+  dehors(Object.fromEntries(tout.filter((e) => bati(e) && !estHaie(e) && !estRoute(e))));
 
   // ------------------------------------------------------------ Maison
   ecrire('## Construire une maison');

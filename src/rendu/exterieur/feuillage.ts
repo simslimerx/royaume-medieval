@@ -65,6 +65,8 @@ export interface Feuillage {
   dent: number;
   /** Ce que les saisons lui font. Absent : feuillage persistant. */
   cycle?: Cycle;
+  /** Couleur des branches nues. */
+  ecorce?: string;
   /** Charpente fournie par l'arbre ; sinon elle pousse toute seule sous les touffes, à la première feuille tombée. */
   ramure?: () => Ramure;
 }
@@ -406,7 +408,7 @@ function ramureDe(f: Feuillage): Ramure {
   let r = ramures.get(f);
   if (!r) {
     const tetes = f.masses.flatMap((m) => (m.volume ? [m.volume.dome] : []));
-    r = f.ramure ? f.ramure() : creerRamure(f.masses.flatMap((m) => m.touffes), tetes, f.rayon * 0.92, f.graine);
+    r = f.ramure ? f.ramure() : creerRamure(f.masses.flatMap((m) => m.touffes), tetes, f.rayon * 0.92, f.graine, f.ecorce ? { couleur: f.ecorce } : {});
     ramures.set(f, r);
   }
   return r;

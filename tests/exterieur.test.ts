@@ -6,6 +6,7 @@ import type { Vec } from '../src/rendu/contrat';
 import { envPourHeure } from '../src/rendu/env';
 import { creerExterieur, creerTrace } from '../src/rendu/exterieur';
 import { repartir, troncons } from '../src/rendu/exterieur/parcours';
+import { adoucirTrace } from '../src/rendu/exterieur/routes';
 
 const LIGNE: Vec[] = [{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 4, y: 3 }, { x: 5, y: 3.2 }, { x: 6, y: 3.6 }];
 const CARRE: Vec[] = [{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 4, y: 4 }, { x: 0, y: 4 }];
@@ -49,10 +50,30 @@ describe('catalogue extérieur', () => {
       fiche.modeles.forEach((_, modele) => {
         const objets = fiche.mode === 'pose' ? creerExterieur(id, 2, 3, 0.4, { graine: 5, modele }) : creerTrace(id, LIGNE, { graine: 5, modele });
         const { maillage, tampons } = enregistrerOmbre(objets, envPourHeure(15));
-        expect((maillage?.sommets.length ?? 0) + tampons.length, `${id} ${modele}`).toBeGreaterThan(0);
+        // Une route est à plat : elle ne porte pas d'ombre.
+        if (fiche.hauteur) expect((maillage?.sommets.length ?? 0) + tampons.length, `${id} ${modele}`).toBeGreaterThan(0);
         expect(maillage?.sommets.every(Number.isFinite) ?? true, `${id} ${modele}`).toBe(true);
       });
     }
+  });
+
+  it('garde la place et les modèles des arbres dont dépend la carte, les nouveaux venant à la suite', () => {
+    const place = (id: 'chene' | 'bouleau' | 'sapin' | 'saule' | 'buisson'): [number, number] => [EXTERIEUR[id].rayon, EXTERIEUR[id].modeles.length];
+    expect([place('chene'), place('bouleau'), place('sapin'), place('saule'), place('buisson')]).toEqual([[2.5, 3], [1.9, 3], [1.6, 3], [2.8, 2], [0.75, 3]]);
+    expect(Object.keys(EXTERIEUR).slice(-6)).toEqual(['rang_vigne', 'hetre', 'pin', 'route_terre', 'route_gravier', 'route_pavee']);
+  });
+
+  it('peint les routes en deux couches, les pavés par-dessus le reste, et arrondit leurs angles sans bouger leurs bouts', () => {
+    for (const [id, dessus] of [['route_terre', 'plancher'], ['route_gravier', 'plancher'], ['route_pavee', 'tapis']] as const) {
+      expect(EXTERIEUR[id].route && EXTERIEUR[id].largeur >= 3 && EXTERIEUR[id].largeur <= 4).toBe(true);
+      expect(creerTrace(id, LIGNE, { graine: 5, modele: 0 }).map((o) => o.couche)).toEqual(['sol', dessus]);
+    }
+    const doux = adoucirTrace(CARRE.slice(0, 3), 2, false);
+    expect(doux[0]).toEqual(CARRE[0]);
+    expect(doux[doux.length - 1]).toEqual(CARRE[2]);
+    const coin = Math.min(...doux.map((p) => Math.hypot(p.x - 4, p.y)));
+    expect(coin).toBeGreaterThan(0.5);
+    expect(coin).toBeLessThan(1);
   });
 
   it('refuse un identifiant inconnu ou du mauvais mode', () => {

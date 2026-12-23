@@ -78,6 +78,18 @@ describe('équilibre de l’extérieur', () => {
   });
 });
 
+describe('équilibre des routes', () => {
+  it('coûtent plus cher en montant de niveau ; la terre battue est surtout du travail, la pavée surtout de la pierre taillée', () => {
+    const [terre, gravier, pavee] = ['route_terre', 'route_gravier', 'route_pavee'].map((id) => coutExterieur(id));
+    expect(gravier!.total).toBeGreaterThan(terre!.total);
+    expect(pavee!.total).toBeGreaterThan(gravier!.total);
+    expect(terre!.mainDoeuvre / terre!.total).toBeGreaterThan(0.7);
+    expect(pavee!.coutMateriaux).toBeGreaterThan(pavee!.mainDoeuvre);
+    // Vingt mètres de terre battue : une dizaine de jours de paysan, à la portée du premier niveau.
+    expect(enJours(20 * terre!.total)).toBeLessThan(15);
+  });
+});
+
 describe('équilibre des maisons', () => {
   const croit = (fiches: Readonly<Record<string, { id: string; niveau: number }>>, recettes: Readonly<Record<string, Recette>>): void => {
     for (const a of Object.values(fiches)) {

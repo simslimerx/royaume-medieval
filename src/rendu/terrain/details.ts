@@ -51,17 +51,14 @@ class Lots {
     if (!p) this.lots.set(couleur, (p = new Path2D()));
     return p;
   }
+  /** Toujours dans le même ordre, quel que soit le premier détail rencontré : sinon deux blocs voisins se superposeraient à l'envers. */
+  private ordonnes(): [string, Path2D][] {
+    return [...this.lots].sort(([a], [b]) => (a < b ? -1 : 1));
+  }
   remplir(ctx: Toile): void {
-    for (const [c, p] of this.lots) {
+    for (const [c, p] of this.ordonnes()) {
       ctx.fillStyle = c;
       ctx.fill(p);
-    }
-  }
-  tracer(ctx: Toile, largeur: number): void {
-    ctx.lineWidth = largeur;
-    for (const [c, p] of this.lots) {
-      ctx.strokeStyle = c;
-      ctx.stroke(p);
     }
   }
 }
@@ -89,6 +86,7 @@ function herbes(s: Semis): void {
     const n = bruitDoux(i * 0.13, j * 0.13, g + 20);
     const rase = h < 0.3;
     const h2 = tirer(i, j, g + 24);
+    if (!rase && h2 >= 0.4 + n * n * 0.75) return;
     const plaine = ch.lire(M.plaine, x, y);
     const autre = ch.lire(M.coteau, x, y) + ch.lire(M.humide, x, y) + ch.lire(M.bouleaux, x, y) * 0.8;
     const bois = ch.lire(M.vieilleForet, x, y) * 0.5 + ch.lire(M.feuillus, x, y) * 0.3 + ch.lire(M.mixte, x, y) * 0.35;
@@ -494,10 +492,10 @@ function montagne(s: Semis): void {
     for (let q = 0; q < 4; q++) if (ch.lire(ROCHE + q, x, y) > 0) return q;
     return 0;
   };
-  const pierres = new Pierres(e);
   const touffes = new Path2D();
-  for (const [pas, rMin, rMax, k0] of [[2.1, 0.45, 0.95, 120], [0.95, 0.2, 0.42, 130], [0.44, 0.07, 0.17, 140]] as const) {
-    if (rMax * e < 1.6) continue;
+  // Du gravier aux blocs : chaque taille se peint d'un coup, par-dessus la précédente.
+  const tailles = ([[0.44, 0.07, 0.17, 140], [0.95, 0.2, 0.42, 130], [2.1, 0.45, 0.95, 120]] as const).filter(([, , rMax]) => rMax * e >= 1.6).map((t) => ({ t, pierres: new Pierres(e) }));
+  for (const { t: [pas, rMin, rMax, k0], pierres } of tailles) {
     semer(s, pas, 1.3, k0, 0.85, (x, y, h, i, j) => {
       const m = ch.lire(C.montagne, x, y);
       if (m < 0.06) return;
@@ -526,7 +524,7 @@ function montagne(s: Semis): void {
   ctx.strokeStyle = css(parSaison(['#6f8a3e', '#7d8740', '#94833c', '#7d7a50'], climat), 0.85);
   ctx.lineWidth = Math.max(0.03, 0.6 / e);
   ctx.stroke(touffes);
-  pierres.peindre(ctx);
+  for (const { pierres } of tailles) pierres.peindre(ctx);
 }
 
 /** Pierres éparses et touradons des coteaux. */
@@ -571,7 +569,7 @@ function eaux(s: Semis): void {
   semer(s, e < 12 ? 1.1 : 0.72, 1.6, 160, 0.8, (x, y, h, i, j) => {
     const d = ch.lire(C.berge, x, y);
     if (d < 0.35) return;
-    const calme = ch.lire(C.ocean, x, y) + ch.lire(C.lac, x, y);
+    const calme = Math.min(1, ch.lire(C.ocean, x, y) + ch.lire(C.lac, x, y) + palier(0.05, 0.4, ch.lire(M.humide, x, y)));
     const c2 = ch.lire(C.courant2x, x, y);
     const s2 = ch.lire(C.courant2y, x, y);
     const k = palier(0.35, 0.8, d) * (1 - calme) * palier(0.15, 0.5, Math.hypot(c2, s2)) * libre(x, y);
@@ -591,7 +589,7 @@ function eaux(s: Semis): void {
     const oc = ch.lire(C.ocean, x, y);
     const k = palier(0.7, 1.6, d) * borner01(oc + ch.lire(C.lac, x, y)) * libre(x, y) * palier(0.2, 0.55, bruitDoux(x / 11, y / 7, g + 174) + oc * 0.25);
     if (k < 0.1) return;
-    const l = (0.3 + 0.35 * h) * (1 + oc * 0.7) * k;
+    const l = (0.18 + 0.5 * h * h) * (1 + oc * 0.7) * k;
     const b = l * (0.3 + 0.2 * tirer(i, j, g + 173));
     const a = (bruitDoux(x / 25, y / 25, g + 175) - 0.5) * 1.1;
     const [px, py] = [Math.cos(a), Math.sin(a)];
@@ -691,11 +689,11 @@ export function peindreDetails(ctx: Toile, ch: Champs, z: Boite, e: number, clim
   ctx.lineJoin = 'round';
   const verts = ch.presentes.some((m) => m < M.rive || (m >= BOIS && m < ROCHE && m !== M.coniferes));
   if (ch.contient(C.berge, 0.2)) eaux(s);
-  if (ch.contient(C.foret)) sousBois(s);
+  if (ch.contient(C.foret) || ch.contient(M.humide)) sousBois(s);
   if (verts && e >= 10) herbes(s);
   if (verts) fleurs(s);
   if (ch.contient(M.coteau)) coteaux(s);
-  if (ch.contient(C.berge, -1.2)) galets(s);
+  if (ch.contient(C.berge, -4.1)) galets(s);
   if (ch.contient(C.montagne)) montagne(s);
-  if (ch.contient(C.berge, -1.2)) roseaux(s);
+  if (ch.contient(C.berge, -1.7)) roseaux(s);
 }

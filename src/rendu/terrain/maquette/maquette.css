@@ -1,0 +1,45 @@
+@import '../../../catalogue/base.css';
+
+main { max-width: 1100px; padding-top: 12px; }
+.tete { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+h1 { font-size: 22px; }
+.sous-titre { padding: 2px 0 10px; color: var(--encre-douce); font-size: 15px; }
+.bouton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; min-height: 44px; padding: 4px 12px; border: 1px solid var(--bord-fort); border-radius: 10px; background: var(--carte); font-size: 15px; line-height: 1.15; text-align: center; }
+.bouton[aria-pressed='true'], .bouton[aria-selected='true'] { background: var(--actif); border-color: var(--actif-bord); color: var(--actif-texte); font-weight: 650; }
+.solutions { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; padding-bottom: 10px; }
+.solutions .bouton { grid-column: span 2; padding: 4px 6px; font-size: 14px; }
+.solutions .bouton:nth-child(n + 4) { grid-column: span 3; }
+.plan, .plan-reglages { display: grid; gap: 12px; }
+.vue { position: relative; }
+.vue canvas { aspect-ratio: 26 / 30; border-radius: 10px; touch-action: pan-y; }
+.note { min-height: 2.6em; padding: 8px 2px 0; font: italic 15px/1.3 var(--serif); }
+.reglage { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 12px; }
+.reglage .bouton { width: 56px; height: 52px; border-radius: 26px; background: var(--actif); color: var(--actif-texte); border-color: var(--actif-bord); }
+.reglage .bouton svg { fill: currentColor; stroke: none; width: 24px; height: 24px; }
+.reglage output { min-width: 3.4em; font: 700 20px var(--serif); text-align: right; font-variant-numeric: tabular-nums; }
+.reglage label { display: grid; font-size: 14px; color: var(--encre-douce); }
+input[type='range'] { width: 100%; height: 44px; margin: 0; background: none; accent-color: var(--accent); touch-action: pan-y; }
+.voir { width: 100%; }
+.voir::before { content: ''; flex: none; width: 40px; height: 22px; border-radius: 11px; background: radial-gradient(circle at 11px 11px, var(--carte) 8px, transparent 8.5px) var(--encre-douce); }
+.voir[aria-pressed='true']::before { background: radial-gradient(circle at 29px 11px, var(--actif) 8px, transparent 8.5px) var(--or); }
+.avis { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); }
+.avis dt { font: 700 16px/1.25 var(--serif); color: var(--accent); }
+.avis dd { padding-top: 2px; }
+.niveau { display: inline-flex; gap: 3px; margin-left: 8px; vertical-align: -1px; }
+.niveau i { width: 15px; height: 12px; border: 1px solid var(--accent); border-radius: 3px; }
+.niveau i.plein { background: var(--accent); }
+fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+legend { padding: 0 0 6px; font-size: 14px; color: var(--encre-douce); }
+.roches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.roches .bouton { flex-direction: column; gap: 4px; padding: 6px 2px; font-size: 14px; }
+.roches i { width: 30px; height: 16px; border: 1px solid var(--bord-fort); border-radius: 5px; }
+
+@media (min-width: 700px), (orientation: landscape) and (min-width: 560px) {
+  .plan { grid-template-columns: minmax(0, 1.15fr) minmax(260px, 1fr); align-items: start; }
+  .vue { position: sticky; top: 8px; }
+  .vue canvas { width: min(100%, calc((100vh - 16px) * 26 / 30)); margin: 0 auto; }
+}
+@media (min-width: 700px) {
+  .solutions { grid-template-columns: repeat(5, 1fr); }
+  .solutions .bouton, .solutions .bouton:nth-child(n + 4) { grid-column: auto; }
+}

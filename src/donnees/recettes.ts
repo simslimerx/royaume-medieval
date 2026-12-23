@@ -408,10 +408,16 @@ export const RECETTES_EXTERIEUR: Readonly<Record<string, RecetteExterieur>> = {
   lampadaire: { par: 'objet', materiaux: { bois: 3, fer: 1, verre: 1, bougies: 1 }, jours: 1, metier: 'forgeron' },
   cloture_piquets: { par: 'metre', materiaux: { bois: 1.5 }, jours: 0.15, metier: 'charpentier' },
   muret_pierre: { par: 'metre', materiaux: { pierre: 5 }, jours: 0.35, metier: 'macon' },
+  // Routes : au mètre de long, sur toute leur largeur (3 m, 3,5 m, 4 m).
+  route_terre: { par: 'metre', materiaux: { pierre: 0.5 }, jours: 0.35, metier: 'paysan' },
+  route_gravier: { par: 'metre', materiaux: { pierre: 5 }, jours: 0.6, metier: 'carrier' },
+  route_pavee: { par: 'metre', materiaux: { pierre_taillee: 8, sable: 4 }, jours: 1.5, metier: 'macon' },
   haie: { par: 'metre', materiaux: { graines_plants: 2 }, jours: 0.25, metier: 'jardinier' },
 
   bouleau: { par: 'objet', materiaux: { graines_plants: 2, bois: 1 }, jours: 1, metier: 'jardinier' },
   sapin: { par: 'objet', materiaux: { graines_plants: 2, bois: 1 }, jours: 1, metier: 'jardinier' },
+  hetre: { par: 'objet', materiaux: { graines_plants: 3, bois: 1 }, jours: 1, metier: 'jardinier' },
+  pin: { par: 'objet', materiaux: { graines_plants: 2, bois: 1 }, jours: 1, metier: 'jardinier' },
   saule: { par: 'objet', materiaux: { graines_plants: 3, bois: 1 }, jours: 1.25, metier: 'jardinier' },
   pommier: { par: 'objet', materiaux: { graines_plants: 4, bois: 1 }, jours: 1.5, metier: 'jardinier' },
   cerisier: { par: 'objet', materiaux: { graines_plants: 5, bois: 1 }, jours: 2, metier: 'jardinier' },

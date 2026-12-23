@@ -134,6 +134,10 @@
 .bulle { position: relative; width: fit-content; max-width: 100%; margin: 12px 0 10px; padding: 9px 16px; border: 1px solid var(--trait); border-radius: 16px; background: var(--carte); font: italic 17px/1.3 var(--serif); }
 .bulle::after { content: ''; position: absolute; left: 24px; bottom: -7px; width: 12px; height: 12px; border: solid var(--trait); border-width: 0 1px 1px 0; background: inherit; transform: rotate(45deg); }
 
+/* Quatre saisons côte à côte. */
+.saisons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; text-align: center; }
+.saisons canvas { aspect-ratio: 1; margin-bottom: 4px; }
+
 /* Capacité, garnitures. */
 .garde { padding-bottom: 8px; }
 .bloc h2 + .garde + .jetons { padding-bottom: 0; }

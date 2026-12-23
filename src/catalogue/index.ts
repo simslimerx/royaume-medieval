@@ -9,7 +9,7 @@ import { type Modele, OUVERTURES } from '../donnees/ouvertures';
  * Catalogue de tout ce qui se construit, lu dans `src/donnees/`. Aucun dessin ici.
  * Une ligne ajoutée dans un fichier de données apparaît d'elle-même.
  */
-export type SourceCatalogue = 'mur' | 'sol' | 'toit' | 'ouverture' | 'meuble' | 'exterieur' | 'mobilier';
+export type SourceCatalogue = 'mur' | 'sol' | 'toit' | 'ouverture' | 'meuble' | 'exterieur' | 'mobilier' | /** Rochers, lieux et animaux de la carte : voir `nature.ts`. */ 'nature';
 
 /** Place occupée, en mètres. */
 export type Taille =
@@ -101,6 +101,7 @@ const SECTIONS_DEHORS: readonly { id: string; titre: string; phrase: string; gro
     { titre: 'Bordures et rangs', prend: (d) => d.trace && estPlante(d) },
     { titre: 'Fanions et guirlandes', prend: (d) => d.trace && d.categorie === 'mobilier', rappelle: (d) => d.trace && d.categorie === 'lumiere' },
   ] },
+  { id: 'routes', titre: 'Routes', phrase: 'À tracer au doigt sur ton terrain, à la longueur voulue.', groupes: [{ prend: (d) => d.categorie === 'route' }] },
   { id: 'lumieres', titre: 'Lumières', phrase: 'Pour éclairer la nuit.', groupes: [{ titre: 'Dehors', prend: (d) => d.categorie === 'lumiere' }] },
 ];
 
@@ -290,12 +291,14 @@ export function filtreTexte(texte: string): (...noms: string[]) => boolean {
 const MOTS_CLES: Readonly<Record<string, string>> = {
   lit: 'lit dormir chambre', rangement: 'rangement ranger', tresor: 'trésor coffre', reserve: 'réserve provisions ranger', cuisson: 'cuisson cuisine feu cheminée',
   preparation: 'cuisine plan de travail comptoir', table: 'table', siege: 'siège chaise fauteuil', bureau: 'bureau écrire', bain: 'bain baignoire laver', lumiere: 'lumière lampe éclairage',
-  arbre: 'arbre', fleurs: 'fleur', vegetation: 'plante', cloture: 'clôture barrière', mur: 'mur', sol: 'sol plancher', toit: 'toit toiture', porte: 'porte', fenetre: 'fenêtre', decor: 'décor',
+  arbre: 'arbre', fleurs: 'fleur', vegetation: 'plante', cloture: 'clôture barrière', route: 'route chemin', nature: 'nature sauvage', mur: 'mur', sol: 'sol plancher', toit: 'toit toiture', porte: 'porte', fenetre: 'fenêtre', decor: 'décor',
 };
 /** Mots propres à quelques objets, en plus de ceux de leur famille. */
 const MOTS_PROPRES: Readonly<Record<string, string>> = {
   chat: 'animal compagnon adopter', chien: 'animal compagnon adopter', cage_oiseau: 'animal', instrument: 'musique', harpe: 'musique instrument',
   ruche_paille: 'abeille miel cire', ruche_tronc: 'abeille miel cire', rucher_planches: 'ruche abeille miel cire', petite_serre: 'légume verre', grande_serre: 'légume verre',
+  cerf: 'animal', biche: 'animal', lapin: 'animal', renard: 'animal', sanglier: 'animal', oiseau: 'animal', canard: 'animal', poisson: 'animal',
+  ruines: 'lieu', vieux_pont: 'lieu', cercle_pierres: 'lieu', grotte: 'lieu', cascade: 'lieu', arbre_ancien: 'lieu', source: 'lieu', tour_effondree: 'lieu', affleurement: 'rocher',
   bucher: 'réserve bois', meule_foin: 'réserve paille fourrage', tas_pierres: 'réserve', tas_sable: 'réserve', grenier_pilotis: 'réserve grain blé',
 };
 function motsCles(e: EntreeCatalogue): string {

@@ -5,7 +5,7 @@ import type { ObjetScene, Vec } from '../contrat';
 import { creerMobilier, creerTraceMobilier } from '../mobilier';
 import { boite } from '../formes';
 import { placer } from '../volume';
-import { arbreBleu, chene } from './arbres';
+import { arbreBleu, chene, hetre } from './arbres';
 import { bouleau, sapin, saule } from './arbres-bois';
 import { cerisier, olivier, pommier } from './arbres-fruitiers';
 import { bordureFleurs, rangVigne } from './bordures';
@@ -14,8 +14,10 @@ import { lampadaire } from './luminaires';
 import { coquelicots, lavande, marguerites, roses, tournesols, tulipes } from './massifs';
 import { bacFleurs, potager } from './potager';
 import { type OptionsNeige, enneiger } from './neige';
+import { pin } from './pin';
 import type { DessinPose, DessinTrace } from './registre';
 import { rocher } from './rochers';
+import { routeGravier, routePavee, routeTerre } from './routes';
 import { cloturePiquets, haie, muretPierre } from './traces';
 import { buisson, massifFleurs } from './vegetation';
 
@@ -46,6 +48,8 @@ const POSES: Record<Ids<'pose'>, DessinPose> = {
   lavande,
   tulipes,
   tournesols,
+  hetre,
+  pin,
 };
 
 const TRACES: Record<Ids<'trace'>, DessinTrace> = {
@@ -54,10 +58,13 @@ const TRACES: Record<Ids<'trace'>, DessinTrace> = {
   haie,
   bordure_fleurs: bordureFleurs,
   rang_vigne: rangVigne,
+  route_terre: routeTerre,
+  route_gravier: routeGravier,
+  route_pavee: routePavee,
 };
 
-/** Leur feuillage porte déjà sa neige, touffe par touffe. */
-const NEIGE_AU_FEUILLAGE: ReadonlySet<string> = new Set(['buisson', 'haie', 'bordure_fleurs']);
+/** Leur dessin porte déjà sa neige : touffe par touffe, ou dans les ornières. */
+const NEIGE_PROPRE: ReadonlySet<string> = new Set(['buisson', 'haie', 'bordure_fleurs', 'route_terre', 'route_gravier', 'route_pavee']);
 /** Ce que retiennent les plantes trop fines pour garder un manteau, et le fer. */
 const FORCE_NEIGE: Record<string, number> = { herbes_hautes: 0.72, roseaux: 0.6, fougere: 0.85, rang_vigne: 0.8, lampadaire: 0.9, cloture_piquets: 0.92, muret_pierre: 0.95 };
 
@@ -65,7 +72,7 @@ const FORCE_NEIGE: Record<string, number> = { herbes_hautes: 0.72, roseaux: 0.6,
 const TERREUX: ReadonlySet<string> = new Set(['potager', 'massif_fleurs', 'roses', 'tulipes', 'lavande', 'tournesols', 'marguerites', 'coquelicots', 'bac_fleurs']);
 
 function sousLaNeige(type: string, objets: ObjetScene[], o: OptionsNeige): ObjetScene[] {
-  if (NEIGE_AU_FEUILLAGE.has(type)) return objets;
+  if (NEIGE_PROPRE.has(type)) return objets;
   // La couronne des arbres s'en charge elle-même ; seul leur pied passe par ici.
   const arbre = ficheExterieur(type)?.categorie === 'arbre';
   return objets.map((q) => (arbre && q.couche === 'exterieurHaut' ? q : enneiger(q, { ...o, force: FORCE_NEIGE[type] ?? 1, ...(TERREUX.has(type) ? { trace: 0.24 } : {}) })));

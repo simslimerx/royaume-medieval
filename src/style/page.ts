@@ -1,9 +1,12 @@
+import { SAISONS } from '../carte/contrat';
 import { type EntreeCatalogue, type GroupeCatalogue, listerCatalogue, rangerCatalogue, texteNiveau } from '../catalogue';
 import { ADRESSES } from '../catalogue/config';
 import { creerAtelier } from '../catalogue/atelier';
 import { h, icone, lien, lienPage, pluriel } from '../catalogue/dom';
 import { creerOnglets, creerTitre } from '../catalogue/entete';
 import { listerFinitions } from '../catalogue/finitions';
+import { ajouterNature } from '../catalogue/nature';
+import { NOMS_SAISONS, changeAvecSaisons } from '../catalogue/saisons';
 import { listerRessources } from '../catalogue/ressources';
 import { momentAffiche } from '../catalogue/moment';
 import { creerPeintre } from '../catalogue/peintre';
@@ -23,7 +26,7 @@ function signaler(message: string): void {
   manques.hidden = false;
   manques.append(h('p', '', message));
 }
-const catalogue = rangerCatalogue(listerCatalogue());
+const catalogue = ajouterNature(rangerCatalogue(listerCatalogue()));
 catalogue.signalements.forEach(signaler);
 const capture = new URLSearchParams(location.search).has('tout');
 const peintre = creerPeintre(momentAffiche() === 'nuit', signaler, { avance: 2000, atelier: capture ? undefined : creerAtelier<never>(() => new Ouvrier()) });
@@ -102,7 +105,14 @@ const modeles = (e: EntreeCatalogue): HTMLElement =>
 const materiaux = catalogue.sections.filter((s) => s.groupes.some((g) => g.entrees.some((e) => ['mur', 'sol', 'toit', 'ouverture'].includes(e.source))));
 const meubles = catalogue.sections.filter((s) => s.groupes.some((g) => g.entrees.some((e) => e.source === 'meuble'))).flatMap((s) => s.groupes);
 const dehors = catalogue.sections.filter((s) => s.groupes.some((g) => g.entrees.some((e) => e.source === 'exterieur' || e.source === 'mobilier')));
+const sauvages = catalogue.sections.find((s) => s.id === 'nature')!.groupes;
 const titreDe = (s: { titre: string; groupes: readonly GroupeCatalogue[] }, g: GroupeCatalogue): string => (s.groupes.filter((x) => x.entrees.length).length > 1 && g.titre ? g.titre : s.titre);
+
+/** Le même objet du printemps à l'hiver. */
+const quatreSaisons = (e: EntreeCatalogue): HTMLElement =>
+  carte(e.nom, '', (guet) => [h('div', 'saisons', ...SAISONS.map((saison) => h('figure', '',
+    toile(`${e.nom} : ${NOMS_SAISONS[saison]}`, { genre: 'vignette', cle: e.cle, modele: 0, saison }, { guet, preparer: () => preparerVignette(e) }), h('figcaption', '', NOMS_SAISONS[saison]))))]);
+const saisonnieres = catalogue.sections.map((s) => ({ s, entrees: s.groupes.flatMap((g) => g.entrees).filter(changeAvecSaisons) })).filter((x) => x.entrees.length);
 
 /** Le plus haut niveau déjà dessiné. */
 const sommet = (groupes: readonly GroupeCatalogue[]): number => Math.max(...groupes.flatMap((g) => g.entrees).map((e) => e.niveau ?? 1));
@@ -186,6 +196,14 @@ const SECTIONS: { id: string; onglet: string; titre: string; contenu: () => (HTM
   { id: 'exterieur', onglet: 'Extérieur', titre: 'L’extérieur', contenu: () => [
     'Tout ce qui se pose ou se trace autour des maisons, dans tous ses modèles, famille par famille.',
     ...dehors.flatMap((s) => s.groupes.filter((g) => g.entrees.length).map((g) => famille(titreDe(s, g), g.entrees.length, () => [h('div', 'cartes', ...g.entrees.map(modeles))]))),
+  ] },
+  { id: 'saisons', onglet: 'Saisons', titre: 'Les saisons', contenu: () => [
+    'Le même arbre, le même potager, le même toit, au cœur de chaque saison. Dans le jeu, une saison se fond dans la suivante en plusieurs jours.',
+    ...saisonnieres.map(({ s, entrees }) => famille(s.titre, entrees.length, () => [h('div', 'cartes', ...entrees.map(quatreSaisons))])),
+  ] },
+  { id: 'nature', onglet: 'Nature sauvage', titre: 'La nature sauvage', contenu: () => [
+    'Ce qu’on rencontre sur la carte en explorant : des lieux à découvrir, des animaux, des rochers. Rien de tout cela ne s’achète.',
+    ...sauvages.map((g) => famille(g.titre ?? '', g.entrees.length, () => [h('div', 'cartes', ...g.entrees.map(modeles))])),
   ] },
   { id: 'nuit', onglet: 'Lumière de nuit', titre: 'La lumière de nuit', contenu: () => [
     'La même pièce, la même nuit : seule la source de lumière change. La clarté vient toujours des objets qui éclairent.',

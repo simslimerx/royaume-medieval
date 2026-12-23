@@ -1,3 +1,4 @@
+import { SAISONS } from '../carte/contrat';
 import type { IdFinition } from '../donnees/finitions';
 import { MEUBLES } from '../donnees/meubles';
 import { NIVEAUX } from '../donnees/niveaux';
@@ -17,8 +18,10 @@ import {
 } from './index';
 import { momentAffiche } from './moment';
 import { accordsDe, recetteLisible } from './mots';
+import { EXPLICATIONS, ajouterNature, sorteNature } from './nature';
 import { creerPeintre } from './peintre';
 import { type EntreeRessource, capaciteDe, chercherRessources, fabricationsDe, indexerUsages, listerRessources, postesDe, postesEnClair, produitsDe, rangementsDe } from './ressources';
+import { NOMS_SAISONS, changeAvecSaisons } from './saisons';
 import { preparerVignette } from './vignette';
 
 /**
@@ -27,7 +30,7 @@ import { preparerVignette } from './vignette';
  * et les fiches : #meuble-lit-bois, #ressource-planches, #finition-cire.
  * Options pour les captures : ?nuit ou ?jour, et ?tout (tout peindre d'emblée).
  */
-const catalogue = rangerCatalogue(listerCatalogue());
+const catalogue = ajouterNature(rangerCatalogue(listerCatalogue()));
 const entrees = catalogue.sections.flatMap(entreesDe);
 const fiches = new Map(entrees.map((e) => [e.ancre, e]));
 const finitions = listerFinitions();
@@ -101,7 +104,7 @@ function dessinAmeliore(e: EntreeCatalogue, finition: IdFinition, modele = model
 const niveauDe = (e: EntreeCatalogue): string => (e.niveau === undefined ? '' : texteNiveau(e.niveau));
 
 function vignette(e: EntreeCatalogue, modele?: number): HTMLElement {
-  const a = lien(`#${e.ancre}`, 'vignette', dessin(e, modele), h('b', '', e.nom), modele !== undefined && h('span', 'sous', e.modeles[modele]!), h('span', 'sous', niveauDe(e)));
+  const a = lien(`#${e.ancre}`, 'vignette', dessin(e, modele), h('b', '', e.nom), modele !== undefined && h('span', 'sous', e.modeles[modele]!), e.niveau !== undefined && h('span', 'sous', niveauDe(e)));
   if (modele !== undefined) a.dataset.modele = String(modele);
   return a;
 }
@@ -187,8 +190,8 @@ function pageSection(s: SectionCatalogue): HTMLElement[] {
   const n = entreesDe(s).length;
   const ailleurs = visibles(s).length - n;
   return [
-    intro(s.titre, `${s.phrase} ${pluriel(n, 'fiche')}${n > 1 ? ', du plus modeste au plus riche' : ''}.${ailleurs ? ` En plus, ${pluriel(ailleurs, 'rappel')} d’objets rangés dans une autre rubrique.` : ''}`),
-    s.id === 'meubles' ? h('p', 'sous mention', 'Prix, capacités et nombre de places proposés, à ajuster. Le prototype est en mode libre : tout y est gratuit.') : mentionPrix(),
+    intro(s.titre, `${s.phrase} ${pluriel(n, 'fiche')}${n > 1 && s.id !== 'nature' ? ', du plus modeste au plus riche' : ''}.${ailleurs ? ` En plus, ${pluriel(ailleurs, 'rappel')} d’objets rangés dans une autre rubrique.` : ''}`),
+    ...(s.id === 'nature' ? [] : [s.id === 'meubles' ? h('p', 'sous mention', 'Prix, capacités et nombre de places proposés, à ajuster. Le prototype est en mode libre : tout y est gratuit.') : mentionPrix()]),
     ...(groupes.length === 1 ? [h('section', 'groupe', grille(montrees(groupes[0]!)))] : groupes.map((g) => groupe(g.titre ?? s.titre, montrees(g)))),
   ];
 }
@@ -271,7 +274,8 @@ function pageFiche(e: EntreeCatalogue): HTMLElement[] {
   choisir(modeleVu.get(e.ancre) ?? 0);
 
   const parente = familleDe(catalogue, e);
-  const voisins = memeNiveau(catalogue, e);
+  const voisins = e.niveau === undefined ? [] : memeNiveau(catalogue, e);
+  const sorte = sorteNature(e);
   const ecriture = ecritureDe(e);
   const postes = postesDe(e);
   return [h('article', 'fiche',
@@ -285,12 +289,14 @@ function pageFiche(e: EntreeCatalogue): HTMLElement[] {
         ...(e.eclaireLaNuit ? [fait('Lumière', 'Éclaire la nuit')] : []),
         fait('Rangé dans', lien(`#${section.id}`, '', famille ? `${section.titre} · ${famille}` : section.titre))),
       ...(ecriture ? [bloc('Ton texte', '', h('p', '', `Tu écris toi-même le texte (jusqu’à ${ecriture.longueurMax} caractères). Il s’affiche dans une bulle quand tu zoomes.`), h('p', 'bulle', ecriture.exemple))] : []),
+      ...(sorte ? [bloc('Ce que c’est', '', h('p', '', EXPLICATIONS[sorte]))] : []),
       ...blocCapacite(e),
       ...(postes === undefined ? [] : [bloc('Usage', '', h('p', '', postesEnClair(postes)))]),
       ...blocUsage(e),
       ...blocCout(e),
-      ...(boutons.length ? [bloc('Ses modèles', 'Touche un modèle pour le voir en grand. Même prix, même taille : seule l’allure change.', h('div', 'modeles', ...boutons))] : []),
-      parente.length > 1 ? bloc(estDecor(e) ? 'Dans le même rayon' : 'Même famille', 'Du plus modeste au plus riche.', montee(parente, e)) : bloc('Même famille', 'Seul de sa famille pour l’instant.', null),
+      ...(boutons.length ? [bloc('Ses modèles', `Touche un modèle pour le voir en grand.${sorte ? '' : ' Même prix, même taille : seule l’allure change.'}`, h('div', 'modeles', ...boutons))] : []),
+      ...blocSaisons(e),
+      parente.length > 1 ? bloc(estDecor(e) ? 'Dans le même rayon' : 'Même famille', sorte ? '' : 'Du plus modeste au plus riche.', montee(parente, e)) : bloc('Même famille', 'Seul de sa famille pour l’instant.', null),
       ...blocChoix(e),
       ...blocRoyal(e),
       ...(voisins.length ? [bloc('Même niveau', `Ce que le ${texteNiveau(e.niveau!).replace('N', 'n')} débloque aussi.`, h('div', 'liens', ...echantillon(voisins, 6).map(petitLien),
@@ -307,6 +313,19 @@ const remboursee = (e: EntreeCatalogue): string => `remboursée en ${nombre(bila
 const carteSerre = (e: EntreeCatalogue): HTMLElement =>
   lien(`#${e.ancre}`, 'option', dessin(e), h('span', '', e.nom), h('strong', '', prixEnClair(bilanSerre(e.id as IdSerre).construction)),
     h('span', 'sous', niveauDe(e)), h('span', 'sous', majuscule(paniersDe(e))), h('span', 'sous', majuscule(remboursee(e))));
+
+/** Le même objet, le même modèle, du printemps à l'hiver. */
+function blocSaisons(e: EntreeCatalogue): HTMLElement[] {
+  if (!changeAvecSaisons(e)) return [];
+  const modele = modeleVu.get(e.ancre) ?? 0;
+  return [bloc('Au fil des saisons', '', h('div', 'saisons', ...SAISONS.map((saison) => {
+    const c = h('canvas');
+    c.setAttribute('role', 'img');
+    c.setAttribute('aria-label', `${e.nom} : ${NOMS_SAISONS[saison]}`);
+    confier(c, `${e.nom}, ${saison}`, { genre: 'vignette', cle: e.cle, modele, saison }, { preparer: () => preparerVignette(e) });
+    return h('figure', '', c, h('figcaption', 'sous', NOMS_SAISONS[saison]));
+  })))];
+}
 
 /** À quoi sert un objet de décor, une ruche ou une serre. */
 function blocUsage(e: EntreeCatalogue): HTMLElement[] {
@@ -469,7 +488,7 @@ function montee(famille: readonly EntreeCatalogue[], ici: EntreeCatalogue): HTML
   const rangee = h('div', 'montee');
   famille.forEach((e, i) => {
     if (i && famille[i - 1]!.niveau !== e.niveau) rangee.append(h('span', 'fleche', icone('fleche')));
-    const a = lien(`#${e.ancre}`, 'marche', dessin(e, 0, rangee), h('b', '', e.nom), h('span', 'sous', `Niveau ${e.niveau ?? '?'}`));
+    const a = lien(`#${e.ancre}`, 'marche', dessin(e, 0, rangee), h('b', '', e.nom), e.niveau !== undefined && h('span', 'sous', `Niveau ${e.niveau}`));
     if (e === ici) a.setAttribute('aria-current', 'true');
     rangee.append(a);
   });

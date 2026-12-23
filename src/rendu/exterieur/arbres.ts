@@ -21,6 +21,10 @@ export interface Espece {
   nuit?: string;
   /** Ce que les saisons font à son feuillage ; caduc et roux si rien n'est dit. */
   cycle?: Cycle;
+  /** Couleur du tronc et des branches nues (bois brun si absente). */
+  ecorce?: string;
+  /** Finesse des feuilles, 1 = celles du chêne. */
+  grain?: number;
 }
 
 /** Éteint un feuillage pâle à la tombée du jour. */
@@ -74,7 +78,8 @@ export function arbre(d: DemandePose, espece: Espece): { objets: ObjetScene[]; t
     return { x: u * Math.cos(tour) - v * Math.sin(tour), y: u * Math.sin(tour) + v * Math.cos(tour), r: r * alea.entre(0.92, 1.08) * rayon, h };
   });
   const teintes = varierTeintes(d.teinte ? teintesDepuis(d.teinte) : espece.teintes[modele]!, graine);
-  const f = creerFeuillage(domes, graine, { dent: rayon * 0.054, branches: espece.branches[modele], cycle });
+  const f = creerFeuillage(domes, graine, { dent: rayon * 0.054 * (espece.grain ?? 1), branches: espece.branches[modele], cycle });
+  if (espece.ecorce) f.ecorce = espece.ecorce;
   const tapis = feuillesMortes(rayon, graine, cycle, teintes);
   const pied = fiche.rayonPied ?? rayon * 0.15;
   const tronc = piedDeTronc(pied, graine);
@@ -89,7 +94,7 @@ export function arbre(d: DemandePose, espece: Espece): { objets: ObjetScene[]; t
           tapis(ctx, env);
           // L'herbe s'assombrit sous la couronne ; racines et tronc apparaissent si elle s'efface.
           ombreContact(ctx, tronc, pied * 1.6, 0.5);
-          ctx.fillStyle = PALETTE.bois;
+          ctx.fillStyle = espece.ecorce ?? PALETTE.bois;
           contourEncre(ctx, tronc, { ep: TRAIT.moyen, graine });
           ctx.beginPath();
           tronc.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
@@ -121,7 +126,30 @@ export function piedDeTronc(r: number, graine: number): Vec[] {
   });
 }
 
+/** Hêtre : couronne ample et serrée, petites feuilles tendres, écorce grise et lisse ; l'hiver, quelques feuilles cuivrées tiennent. */
+const HETRE: Espece = {
+  silhouettes: [
+    [[0, 0, 0.8, 0], [0.42, 0.3, 0.52, 0.2], [-0.46, 0.28, 0.5, 0.15], [0.3, -0.46, 0.5, 0.25], [-0.34, -0.38, 0.54, 0.4], [0, -0.02, 0.5, 0.75]],
+    [[0.5, 0.12, 0.5, 0], [-0.52, -0.06, 0.48, 0.05], [0.12, -0.54, 0.46, 0.12], [-0.12, 0.54, 0.46, 0.1], [0.42, 0.52, 0.32, 0.02], [-0.46, -0.52, 0.32, 0.03], [0, 0, 0.52, 0.6]],
+    [[-0.4, 0.02, 0.6, 0.1], [0.46, -0.1, 0.54, 0.3], [0.06, 0.48, 0.46, 0], [0.04, -0.5, 0.42, 0.05]],
+  ],
+  teintes: [
+    { creux: '#2d6636', base: '#6fae45', clair: '#cfe67c' },
+    { creux: '#2a6240', base: '#62a552', clair: '#bfe08a' },
+    { creux: '#3a6c2e', base: '#80b53f', clair: '#dcea82' },
+  ],
+  branches: [0, 0, 0],
+  cycle: {
+    ...CADUC, densite: [0.95, 1, 0.82, 0.07],
+    automne: [{ creux: '#58280f', base: '#b9652c', clair: '#f0ab5c' }, { creux: '#5e2a18', base: '#a9532a', clair: '#e2924e' }],
+    hiver: { creux: '#4c2a1a', base: '#9a6238', clair: '#d49c66' },
+  },
+  ecorce: '#8f8a80',
+  grain: 0.74,
+};
+
 export const chene: DessinPose = (d) => arbre(d, CHENE).objets;
+export const hetre: DessinPose = (d) => arbre(d, HETRE).objets;
 
 export const arbreBleu: DessinPose = (d) => {
   const { objets, teintes, rayon } = arbre(d, ARBRE_BLEU);

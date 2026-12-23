@@ -4,7 +4,7 @@ import { hacher } from '../alea';
 import type { Vec } from '../contrat';
 import { TRAIT, contourEncre, polygoneEncre, polyligneEncre, remplir } from '../encre';
 import { neigeSur } from '../exterieur/neige';
-import { ovale, rectangle } from '../formes';
+import { contourDentele, ovale, rectangle } from '../formes';
 import { PALETTE, alpha, assombrir, eclaircir, varierDe } from '../palette';
 import { planches } from '../textures';
 import { biseau, ombreContact } from '../volume';
@@ -134,14 +134,16 @@ export function dessinerEntreeMine(toile: Toile, x: number, y: number, angle: nu
     }
   }
   // Front de roche au-dessus de la galerie : il coiffe la bouche.
-  const blocs = 6;
-  for (let i = 0; i < blocs; i++) {
-    const v = -1.55 + (3.1 * i) / (blocs - 1);
+  for (let i = 0; i < 11; i++) {
+    // Deux rangs décalés, de tailles inégales : un éboulis calé, pas un alignement.
+    const arriere = i < 6;
+    const v = arriere ? -1.75 + i * 0.7 : -1.35 + (i - 6) * 0.68;
     const h = hacher(i, graine, 6);
-    const p = ovale(-1.55 - h * 0.3 - Math.abs(v) * 0.05, v, 0.72, 0.44, graine + i * 7, 0.12, 0, 16);
-    ombreContact(ctx, p, 0.16, 0.5);
-    remplir(ctx, p, varierDe(tons[1], h, hacher(i, graine, 7), 0.1));
-    biseau(ctx, p, 0.2, 0.95);
+    const r = (arriere ? 0.5 : 0.38) * (0.75 + 0.5 * hacher(i, graine, 8));
+    const p = contourDentele(ovale(-(arriere ? 2.05 : 1.42) + (h - 0.5) * 0.3, v + (hacher(i, graine, 9) - 0.5) * 0.25, r, r * 0.8, graine + i * 7, 0.16, h * 6, 9), 0.05, i + graine, 0.3);
+    ombreContact(ctx, p, 0.14, 0.45);
+    remplir(ctx, p, varierDe(tons[1], h, hacher(i, graine, 7), 0.12));
+    biseau(ctx, p, 0.17, 0.95);
     contourEncre(ctx, p, { ep: TRAIT.moyen * 1.15, graine: graine + i });
     enneigees.push(p);
   }
