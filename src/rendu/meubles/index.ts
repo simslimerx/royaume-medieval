@@ -7,10 +7,12 @@ import { atrePierre, foyer } from './feux';
 import { litBois, paillasse } from './lits';
 import { bougie, lanterne } from './luminaires';
 import type { Dessinateur, Plan } from './outils';
+import { plantePot } from './plantes';
 import { coffre, etagere } from './rangements';
-import { chaise } from './sieges';
+import { banc, chaise } from './sieges';
 import { souche, tableBois } from './tables';
 import { tapis } from './tapis';
+import { baquet, tonneau } from './tonnellerie';
 
 /** Registre : une fonction de dessin par fiche du catalogue (TypeScript signale les oublis). */
 const DESSINS: Record<IdMeuble, Dessinateur> = {
@@ -26,6 +28,10 @@ const DESSINS: Record<IdMeuble, Dessinateur> = {
   bougie,
   lanterne,
   tapis,
+  tonneau,
+  banc,
+  baquet,
+  plante_pot: plantePot,
 };
 
 export interface OptionsMeuble {

@@ -12,6 +12,8 @@ export interface ModeleExterieur {
 interface Commun {
   nom: string;
   categorie: CategorieExterieur;
+  /** Rang de richesse à partir duquel l'objet est disponible (voir `niveaux.ts`). */
+  niveau: number;
   /** Hauteur réelle en mètres : règle la longueur de l'ombre. */
   hauteur: number;
   modeles: readonly ModeleExterieur[];
@@ -43,6 +45,7 @@ export const EXTERIEUR = {
   chene: {
     nom: 'Chêne',
     categorie: 'arbre',
+    niveau: 1,
     mode: 'pose',
     rayon: 2.5,
     rayonPied: 0.38,
@@ -52,6 +55,7 @@ export const EXTERIEUR = {
   arbre_bleu: {
     nom: 'Arbre bleu',
     categorie: 'arbre',
+    niveau: 4,
     mode: 'pose',
     rayon: 2.1,
     rayonPied: 0.28,
@@ -61,6 +65,7 @@ export const EXTERIEUR = {
   buisson: {
     nom: 'Buisson',
     categorie: 'vegetation',
+    niveau: 1,
     mode: 'pose',
     rayon: 0.75,
     hauteur: 1,
@@ -69,6 +74,7 @@ export const EXTERIEUR = {
   massif_fleurs: {
     nom: 'Massif de fleurs',
     categorie: 'fleurs',
+    niveau: 2,
     mode: 'pose',
     rayon: 0.95,
     hauteur: 0.35,
@@ -77,6 +83,7 @@ export const EXTERIEUR = {
   lampadaire: {
     nom: 'Lampadaire',
     categorie: 'lumiere',
+    niveau: 3,
     mode: 'pose',
     rayon: 0.3,
     hauteur: 2.8,
@@ -87,6 +94,7 @@ export const EXTERIEUR = {
   cloture_piquets: {
     nom: 'Clôture de piquets',
     categorie: 'cloture',
+    niveau: 1,
     mode: 'trace',
     largeur: 0.28,
     hauteur: 1.1,
@@ -96,6 +104,7 @@ export const EXTERIEUR = {
   muret_pierre: {
     nom: 'Muret de pierre',
     categorie: 'cloture',
+    niveau: 2,
     mode: 'trace',
     largeur: 0.5,
     hauteur: 0.8,
@@ -104,6 +113,7 @@ export const EXTERIEUR = {
   haie: {
     nom: 'Haie',
     categorie: 'cloture',
+    niveau: 2,
     mode: 'trace',
     largeur: 0.8,
     hauteur: 1.2,

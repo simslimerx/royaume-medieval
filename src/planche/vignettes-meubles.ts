@@ -118,4 +118,32 @@ export const vignettes: Vignette[] = [
     echelle: 1.8,
     construire: () => [fond(7, 1.9, 'bois', 16), ...[0, 1, 2].flatMap((modele) => creerMeuble('tapis', 1.25 + modele * 2.25, 0.95, 0, { modele, graine: 6 + modele })), ...source('bougie', 4.63, 1.64, 7, 1.9)],
   },
+  {
+    titre: 'Tonneaux et bancs',
+    largeurM: 6,
+    hauteurM: 2.1,
+    echelle: 2,
+    construire: () => [
+      fond(6, 2.1, 'bois', 17),
+      ...[0, 1, 2].flatMap((modele) => [
+        ...creerMeuble('tonneau', 1.1 + modele * 1.9, 0.62, 0, { modele, graine: 5 + modele }),
+        ...creerMeuble('banc', 1.1 + modele * 1.9, 1.6, 0, { modele, graine: 3 + modele }),
+      ]),
+      ...source('bougie', 1.98, 0.95, 6, 2.1),
+    ],
+  },
+  {
+    titre: 'Baquet et plantes',
+    largeurM: 4.4,
+    hauteurM: 2.3,
+    echelle: 2.2,
+    construire: () => [
+      fond(4.4, 2.3, 'bois', 18),
+      ...[0, 1, 2].flatMap((modele) => [
+        ...creerMeuble('baquet', 0.85 + modele * 1.35, 0.72, 0, { modele, graine: 4 + modele }),
+        ...creerMeuble('plante_pot', 0.85 + modele * 1.35, 1.8, 0, { modele, graine: 6 + modele }),
+      ]),
+      ...source('lanterne', 2.88, 1.72, 4.4, 2.3, 1),
+    ],
+  },
 ];

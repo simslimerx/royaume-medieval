@@ -1,9 +1,10 @@
 import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { entreesDe, listerCatalogue, texteTaille } from '../src/catalogue';
+import { entreesDe, filtrerCatalogue, listerCatalogue, niveauxPresents, texteNiveau, texteTaille } from '../src/catalogue';
 import { EXTERIEUR } from '../src/donnees/exterieur';
 import { MURS, SOLS, TOITS } from '../src/donnees/materiaux';
 import { MEUBLES } from '../src/donnees/meubles';
+import { NIVEAUX } from '../src/donnees/niveaux';
 
 const SOURCES = { murs: MURS, sols: SOLS, toits: TOITS, meubles: MEUBLES, exterieur: EXTERIEUR };
 const catalogue = listerCatalogue();
@@ -23,7 +24,7 @@ describe('catalogue', () => {
   });
 
   it('lit tous les fichiers de données (un nouveau fichier doit être branché dans le catalogue)', () => {
-    expect(readdirSync('src/donnees').sort()).toEqual(['exterieur.ts', 'materiaux.ts', 'meubles.ts']);
+    expect(readdirSync('src/donnees').sort()).toEqual(['exterieur.ts', 'materiaux.ts', 'meubles.ts', 'niveaux.ts']);
   });
 
   it('nomme chaque élément et chaque modèle', () => {
@@ -56,5 +57,24 @@ describe('catalogue', () => {
 
   it('écrit les tailles en français', () => {
     expect(texteTaille({ forme: 'rectangle', l: 1.2, h: 2 })).toBe('1,2 × 2 m');
+    expect(texteTaille({ forme: 'rond', diametre: 0.6, bras: 0.62 })).toBe('Pied de 0,6 m, bras de 0,62 m');
+  });
+
+  it("place chaque élément sur l'échelle des neuf niveaux", () => {
+    expect(NIVEAUX.map((n) => n.numero)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(new Set(NIVEAUX.map((n) => n.id)).size).toBe(9);
+    for (const e of entrees) expect(NIVEAUX.map((n) => n.numero), e.cle).toContain(e.niveau);
+    expect(texteNiveau(3)).toBe('Niveau 3 · Artisan');
+  });
+
+  it('filtre par niveau sans rien perdre ni laisser de section vide', () => {
+    const niveaux = niveauxPresents(catalogue);
+    const parNiveau = niveaux.map((n) => filtrerCatalogue(catalogue, n.numero));
+    expect(parNiveau.reduce((s, c) => s + c.nbElements, 0)).toBe(catalogue.nbElements);
+    for (const [i, c] of parNiveau.entries()) {
+      for (const s of c.sections) for (const g of s.groupes) expect(g.entrees.length).toBeGreaterThan(0);
+      for (const e of c.sections.flatMap(entreesDe)) expect(e.niveau).toBe(niveaux[i]!.numero);
+    }
+    expect(filtrerCatalogue(catalogue).nbElements).toBe(catalogue.nbElements);
   });
 });

@@ -2,13 +2,13 @@
  * Catalogue des meubles, lu par le dessin et par le jeu. Aucun dessin ici.
  * Ajouter un meuble = une fiche ici + une fonction dans le registre de `src/rendu/meubles/index.ts`.
  */
-export type CategorieMeuble = 'lit' | 'rangement' | 'cuisson' | 'table' | 'siege' | 'lumiere' | 'decor';
+export type CategorieMeuble = 'lit' | 'rangement' | 'cuisson' | 'table' | 'siege' | 'lumiere' | 'bain' | 'decor';
 
 export interface FicheMeuble {
   id: string;
   nom: string;
   categorie: CategorieMeuble;
-  /** 1 à 7. */
+  /** 1 à 9. */
   niveau: number;
   /** Largeur au sol, en mètres. */
   l: number;
@@ -47,8 +47,11 @@ const FICHES = {
   chaise: { nom: 'Chaise', categorie: 'siege', niveau: 3, l: 0.5, h: 0.5, hauteur: 0.8, modeles: ['Assise paillée', 'Dossier courbe et coussin'] },
   bougie: { nom: 'Bougie', categorie: 'lumiere', niveau: 1, l: 0.2, h: 0.2, hauteur: 0.2, modeles: ['Bougeoir de cuivre', 'Sur soucoupe', 'Chandelle en pot'], lumiere: true, eclairage: { rayon: 1.8, intensite: 0.8 } },
   lanterne: { nom: 'Lanterne', categorie: 'lumiere', niveau: 3, l: 0.3, h: 0.3, hauteur: 0.35, modeles: ['Carrée en fer', 'Octogonale en cuivre'], lumiere: true, eclairage: { rayon: 3, intensite: 0.9 } },
-  // Absent du tableau des niveaux du cahier des charges : niveau proposé.
   tapis: { nom: 'Tapis', categorie: 'decor', niveau: 2, l: 2.0, h: 1.4, hauteur: 0.01, modeles: ['Rouge à médaillon', 'À losanges', 'Tressé paysan'] },
+  tonneau: { nom: 'Tonneau', categorie: 'rangement', niveau: 2, l: 0.7, h: 0.7, hauteur: 0.85, modeles: ['Debout, fermé', 'Ouvert, plein de pommes', 'Couché sur chevalet'] },
+  banc: { nom: 'Banc', categorie: 'siege', niveau: 2, l: 1.6, h: 0.4, hauteur: 0.45, modeles: ['Planche sur deux pieds', 'À dossier', 'Coussin long'] },
+  baquet: { nom: 'Baquet', categorie: 'bain', niveau: 3, l: 1.0, h: 1.0, hauteur: 0.6, modeles: ['Rond, eau fumante', 'Ovale avec drap', 'Avec seau et brosse'] },
+  plante_pot: { nom: 'Plante en pot', categorie: 'decor', niveau: 2, l: 0.5, h: 0.5, hauteur: 0.7, modeles: ['Fougère en terre cuite', 'Arbuste taillé en bac', 'Plante fleurie'] },
 } satisfies Record<string, Fiche>;
 
 export type IdMeuble = keyof typeof FICHES;

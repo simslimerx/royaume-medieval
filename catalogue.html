@@ -6,18 +6,23 @@
     <meta name="theme-color" content="#efe0bb" />
     <link rel="icon" href="data:," />
     <title>Catalogue du royaume</title>
+    <meta name="claude:search" content="Catalogue illustré d'un jeu de gestion médiéval vu du dessus. On y parcourt les murs, sols, toits, meubles, plantes, clôtures et lumières, chacun dessiné dans tous ses modèles, de jour ou de nuit, avec un filtre par niveau de richesse. Page claire couleur parchemin, cartes illustrées façon carte de jeu de rôle." />
     <link rel="stylesheet" href="/src/catalogue/catalogue.css" />
   </head>
   <body>
     <header>
       <h1>Catalogue du royaume</h1>
-      <p id="compte"></p>
+      <p id="compte" aria-live="polite"></p>
     </header>
     <div id="barre">
       <div id="moment" role="group" aria-label="Moment de la journée">
         <button type="button" value="jour" aria-pressed="true">Jour</button>
         <button type="button" value="nuit" aria-pressed="false">Nuit</button>
       </div>
+    </div>
+    <div id="filtre" role="group" aria-labelledby="filtre-titre">
+      <p id="filtre-titre">Niveau de richesse</p>
+      <div id="niveaux"></div>
     </div>
     <nav id="sommaire" aria-label="Sommaire"></nav>
     <main id="sections"></main>

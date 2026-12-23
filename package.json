@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "planche": "node scripts/capture-planche.mjs",
-    "catalogue": "node scripts/capture-catalogue.mjs"
+    "catalogue": "node scripts/capture-catalogue.mjs",
+    "catalogue:fichier": "node scripts/fichier-unique.mjs catalogue"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

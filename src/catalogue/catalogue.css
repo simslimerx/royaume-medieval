@@ -9,7 +9,7 @@
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--parchemin); color: var(--encre); font: 17px/1.4 'Palatino Linotype', Palatino, 'Book Antiqua', 'Iowan Old Style', Georgia, 'Noto Serif', serif; }
-header, #sommaire, main, #a-completer { max-width: 1240px; margin: 0 auto; padding: 0 16px; }
+header, #filtre, #sommaire, main, #a-completer { max-width: 1240px; margin: 0 auto; padding: 0 16px; }
 header { padding-top: 26px; text-align: center; }
 h1 { margin: 0; font-size: clamp(1.75rem, 7.4vw, 2.7rem); line-height: 1.12; text-wrap: balance; }
 #compte { margin: 8px 0 0; color: var(--encre-douce); }
@@ -22,30 +22,45 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7.4vw, 2.7rem); line-height: 1.12; tex
 #moment button[aria-pressed='true'] { background: var(--encre); color: var(--page); font-weight: 700; }
 a:focus-visible, button:focus-visible { outline: 3px solid var(--cire); outline-offset: -3px; }
 
+#filtre { padding-top: 14px; }
+#filtre-titre { margin: 0 0 8px; color: var(--encre-douce); }
+#niveaux { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 8px; }
+#niveaux button { min-height: 46px; padding: 0 4px; border: 1px solid var(--trait); border-radius: 8px; background: var(--page); color: var(--encre); font: inherit; cursor: pointer; }
+#niveaux button[aria-pressed='true'] { background: var(--encre); border-color: var(--encre); color: var(--page); }
+
 #sommaire { padding-top: 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); column-gap: 28px; }
 #sommaire a { display: flex; justify-content: space-between; align-items: center; min-height: 46px; padding: 0 4px; border-bottom: 1px solid var(--trait); color: var(--encre); text-decoration: none; }
 #sommaire a:hover { color: var(--cire); }
 #sommaire span { color: var(--encre-douce); font-variant-numeric: tabular-nums; }
 
 main { padding-bottom: 48px; }
-section { padding-top: 34px; scroll-margin-top: 62px; }
+section { padding-top: 34px; scroll-margin-top: 56px; }
 h2 { margin: 0 0 14px; font-size: 1.6rem; line-height: 1.2; color: var(--cire); }
 h3 { margin: 0; padding: 26px 0 10px; font-size: 1.2rem; }
 h2 + .groupe h3 { padding-top: 0; }
 .fiches { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 16px; align-items: start; }
 .fiche { padding: 14px 12px; background: var(--page); border: 1px solid var(--trait); border-radius: 8px; }
-.fiche-titre { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.fiche-titre { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 12px; }
 h4 { margin: 0; font-size: 1.2rem; line-height: 1.25; }
 .niveau { flex: none; color: var(--encre-douce); }
 .taille { margin: 2px 0 0; color: var(--encre-douce); }
 .eclaire { margin: 2px 0 0; color: var(--cire); font-weight: 700; }
-.modeles { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 10px; margin-top: 12px; }
-figure { margin: 0; min-width: 0; }
+.modeles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 10px; margin-top: 12px; }
+figure { grid-column: span 2; margin: 0; min-width: 0; }
 canvas, .sans-dessin { display: block; width: 100%; aspect-ratio: 1; margin: 0; border-radius: 5px; background: #d9c594; }
 .sans-dessin { display: grid; place-content: center; color: var(--encre-douce); }
-/* Le dernier d'une série impaire prend toute la largeur, à la même hauteur que les autres. */
-figure:last-child:nth-child(odd) { grid-column: 1 / -1; }
-figure:last-child:nth-child(odd) > :first-child { aspect-ratio: 2.06; }
+/* Deux modèles par ligne, tous de même taille ; le dernier d'une série impaire est centré. */
+figure:last-child:nth-child(odd):not(:only-child) { grid-column: 2 / span 2; }
+/* Un modèle unique (murs, sols, toits) prend toute la largeur. */
+figure:only-child { grid-column: 1 / -1; }
+figure:only-child > :first-child { aspect-ratio: 2.06; }
 figcaption { margin-top: 5px; font-size: 1rem; line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
 #a-completer { padding-top: 24px; padding-bottom: 32px; }
+/* Téléphone couché : la barre se fait mince. */
+@media (max-height: 500px) {
+  header { padding-top: 14px; }
+  #barre { padding: 3px 16px; }
+  #moment { border-width: 1px; }
+  #moment button { min-height: 44px; }
+}
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

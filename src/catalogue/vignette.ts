@@ -124,10 +124,10 @@ function scene(e: EntreeCatalogue, modele: number, rapport: number): { objets: O
     const y = -0.3;
     const plan: PlanMaison = {
       id: e.cle, x: 0, y: 0, angle: 0, toit: assorti(TOITS, e.niveau), graine,
-      pieces: [{ id: 'p', contour: [{ x, y }, { x: x + 9, y }, { x: x + 9, y: y + 6 }, { x, y: y + 6 }], sol: assorti(SOLS, e.niveau), mur: e.id }],
+      pieces: [{ id: 'p', contour: [{ x, y }, { x: x + 9, y }, { x: x + 9, y: y + 3 }, { x, y: y + 3 }], sol: assorti(SOLS, e.niveau), mur: e.id }],
       ouvertures: [{ id: 'f', type: 'fenetre', pieceId: 'p', cote: 0, position: 0.21, largeur: 0.8 }],
     };
-    return { cadre, objets: [gazon(zoneDe(cadre, 0.4), graine), ...maison(plan, 0)] };
+    return { cadre, objets: [gazon(zoneDe(cadre, 0.4), graine), ...maison(plan, 0, { x: 0.6, y: y + 2.4 })] };
   }
   if (e.source === 'toit') {
     const cadre = { cx: 0, cy: 0.3, hauteur: 4.7 };
@@ -139,14 +139,16 @@ function scene(e: EntreeCatalogue, modele: number, rapport: number): { objets: O
         { id: 'f', type: 'fenetre', pieceId: 'p', cote: 2, position: 0.22, largeur: 0.8 },
       ],
     };
-    return { cadre, objets: [gazon(zoneDe(cadre, 0.4), graine), ...maison(plan, 1)] };
+    return { cadre, objets: [gazon(zoneDe(cadre, 0.4), graine), ...maison(plan, 1, { x: 2.4, y: 1.25 })] };
   }
   const cadre = cadrer(e, modele);
   const fond = e.source === 'meuble' ? plancher(assorti(SOLS, Math.min(2, e.niveau ?? 1)), zoneDe(cadre), cadre, graine, !e.eclaireLaNuit, zoneDe(cadre, 0.9)) : gazon(zoneDe(cadre, 0.4), graine);
   return { cadre, objets: [fond, ...objetsDe(e, modele)] };
 }
 
-const maison = (plan: PlanMaison, opaciteToit: number): ObjetScene[] => creerMaison(plan, { opaciteToit, piecesEclairees: ['p'] });
+/** Maison habitée. Un âtre, caché par le toit ou hors du cadre, l'éclaire : sans lui, elle resterait sombre la nuit. */
+const maison = (plan: PlanMaison, opaciteToit: number, atre: Vec): ObjetScene[] =>
+  creerMaison(plan, { opaciteToit, piecesEclairees: ['p'], meubles: { p: creerMeuble('atre_pierre', atre.x, atre.y, Math.PI, { graine: plan.graine }) } });
 
 /** Peint un modèle sur toute la surface du canevas (dont `width` et `height` sont déjà réglés). */
 export function dessinerVignette(canevas: HTMLCanvasElement, e: EntreeCatalogue, modele: number, nuit: boolean): void {

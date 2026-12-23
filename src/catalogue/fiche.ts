@@ -1,4 +1,4 @@
-import { type EntreeCatalogue, texteTaille } from './index';
+import { type EntreeCatalogue, texteNiveau, texteTaille } from './index';
 import { dessinerVignette } from './vignette';
 
 function element<K extends keyof HTMLElementTagNameMap>(nom: K, classe: string, texte = ''): HTMLElementTagNameMap[K] {
@@ -80,7 +80,7 @@ export function creerVignettes(nuit: boolean, signaler: (message: string) => voi
       const fiche = element('article', 'fiche');
       const titre = element('div', 'fiche-titre');
       titre.append(element('h4', '', e.nom));
-      if (e.niveau !== undefined) titre.append(element('span', 'niveau', `Niveau ${e.niveau}`));
+      if (e.niveau !== undefined) titre.append(element('span', 'niveau', texteNiveau(e.niveau)));
       fiche.append(titre);
       if (e.taille) fiche.append(element('p', 'taille', texteTaille(e.taille)));
       if (e.eclaireLaNuit) fiche.append(element('p', 'eclaire', 'Éclaire la nuit'));

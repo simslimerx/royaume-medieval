@@ -39,7 +39,7 @@ function fauxContexte() {
 beforeAll(() => {
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => fauxContexte().ctx }) });
   vi.stubGlobal('DOMMatrix', class {});
-  vi.stubGlobal('Path2D', class { moveTo() {} lineTo() {} quadraticCurveTo() {} });
+  vi.stubGlobal('Path2D', class { moveTo() {} lineTo() {} quadraticCurveTo() {} closePath() {} rect() {} addPath() {} });
 });
 afterAll(() => {
   vi.unstubAllGlobals();
@@ -73,7 +73,7 @@ describe('meubles', () => {
       expect(f.modeles.length).toBeGreaterThanOrEqual(2);
       expect(new Set(f.modeles).size).toBe(f.modeles.length);
       expect(f.niveau).toBeGreaterThanOrEqual(1);
-      expect(f.niveau).toBeLessThanOrEqual(7);
+      expect(f.niveau).toBeLessThanOrEqual(9);
       expect(!!f.eclairage, id).toBe(f.lumiere);
     }
     expect(listerMeubles('lit').map((f) => f.id)).toEqual(['paillasse', 'lit_bois']);

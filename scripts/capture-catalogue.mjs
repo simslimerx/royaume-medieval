@@ -2,8 +2,9 @@
  * Photographie le catalogue, en largeur téléphone par défaut.
  *   npm run catalogue                            -> docs/catalogue/
  *   npm run catalogue -- --sortie=/tmp/catalogue --largeur=900 --densite=1
+ *   npm run catalogue -- --largeur=844 --hauteur=390   (téléphone couché)
  * Les sections divisées (les meubles) donnent aussi une image par groupe, plus courte.
- * Produit catalogue-jour.jpg, catalogue-nuit.jpg, puis une image par section, de jour (section-1-murs.jpg...).
+ * Produit catalogue-jour.jpg, catalogue-nuit.jpg, puis une image par section, de jour et de nuit (section-1-murs-jour.jpg...).
  */
 import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -36,7 +37,7 @@ const signaler = (texte) => {
 };
 try {
   const page = await navigateur.newPage({
-    viewport: { width: Number(options.largeur ?? 390), height: 844 },
+    viewport: { width: Number(options.largeur ?? 390), height: Number(options.hauteur ?? 844) },
     deviceScaleFactor: Number(options.densite ?? 2),
   });
   page.on('console', (m) => m.type() === 'error' && signaler(m.text()));
@@ -47,13 +48,12 @@ try {
     const trop = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     if (trop > 0) signaler(`La page déborde de ${trop} px en largeur (${moment}).`);
     await page.screenshot({ ...image(`catalogue-${moment}`), fullPage: true });
-    if (moment === 'nuit') continue;
     const sections = await page.locator('main > section').all();
     // Toute la largeur de la page, pour garder les marges de part et d'autre.
     const photographier = async (zone, nom) => {
       const b = await zone.boundingBox();
       const { width } = page.viewportSize();
-      await page.screenshot({ ...image(nom), fullPage: true, clip: { x: 0, y: b.y, width, height: b.height + 16 } });
+      await page.screenshot({ ...image(`${nom}-${moment}`), fullPage: true, clip: { x: 0, y: b.y, width, height: b.height + 16 } });
     };
     for (const [i, s] of sections.entries()) {
       const nom = `section-${i + 1}-${await s.getAttribute('id')}`;

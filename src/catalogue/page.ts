@@ -1,5 +1,5 @@
 import { creerVignettes } from './fiche';
-import { entreesDe, listerCatalogue } from './index';
+import { entreesDe, filtrerCatalogue, listerCatalogue, niveauxPresents } from './index';
 
 /** Page « Catalogue du royaume ». Options d'adresse, pour les captures : ?nuit et ?tout (tout dessiner d'emblée). */
 const adresse = new URLSearchParams(location.search);
@@ -18,18 +18,11 @@ catalogue.signalements.forEach(signaler);
 let nuit = adresse.has('nuit');
 const vignettes = creerVignettes(nuit, signaler);
 const pluriel = (n: number, mot: string): string => `${n} ${mot}${n > 1 ? 's' : ''}`;
-$('compte').textContent = `${pluriel(catalogue.nbElements, 'élément')} à construire, ${pluriel(catalogue.nbModeles, 'modèle')} dessinés`;
+
+/** Ce que le filtre montre ou cache : fiches, groupes et sections, chacun avec les fiches qu'il contient. */
+const blocs: { element: HTMLElement; cles: string[] }[] = [];
 
 for (const section of catalogue.sections) {
-  const nb = entreesDe(section).length;
-  if (!nb) continue;
-  const lien = document.createElement('a');
-  lien.href = `#${section.id}`;
-  const compte = document.createElement('span');
-  compte.textContent = String(nb);
-  lien.append(section.titre, compte);
-  $('sommaire').append(lien);
-
   const bloc = document.createElement('section');
   bloc.id = section.id;
   const titre = document.createElement('h2');
@@ -45,12 +38,53 @@ for (const section of catalogue.sections) {
     }
     const fiches = document.createElement('div');
     fiches.className = 'fiches';
-    fiches.append(...groupe.entrees.map((e) => vignettes.creerFiche(e)));
+    for (const e of groupe.entrees) {
+      const fiche = vignettes.creerFiche(e);
+      blocs.push({ element: fiche, cles: [e.cle] });
+      fiches.append(fiche);
+    }
+    blocs.push({ element: partie, cles: groupe.entrees.map((e) => e.cle) });
     partie.append(fiches);
     bloc.append(partie);
   }
+  blocs.push({ element: bloc, cles: entreesDe(section).map((e) => e.cle) });
   $('sections').append(bloc);
 }
+
+/** N'affiche que les éléments d'un niveau (tous si absent) ; le sommaire et les nombres suivent. */
+function filtrer(niveau?: number): void {
+  const visible = filtrerCatalogue(catalogue, niveau);
+  const cles = new Set(visible.sections.flatMap(entreesDe).map((e) => e.cle));
+  for (const b of blocs) b.element.hidden = !b.cles.some((c) => cles.has(c));
+  $('compte').textContent = `${pluriel(visible.nbElements, 'élément')} à construire, ${pluriel(visible.nbModeles, 'modèle')} ${visible.nbModeles > 1 ? 'dessinés' : 'dessiné'}`;
+  $('sommaire').replaceChildren(...visible.sections.map((section) => {
+    const lien = document.createElement('a');
+    lien.href = `#${section.id}`;
+    // Défilement fait ici : une page hébergée dans un cadre ne suit pas toujours les liens internes.
+    lien.addEventListener('click', (clic) => {
+      clic.preventDefault();
+      $(section.id).scrollIntoView();
+    });
+    const compte = document.createElement('span');
+    compte.textContent = String(entreesDe(section).length);
+    lien.append(section.titre, compte);
+    return lien;
+  }));
+}
+
+const boutonsNiveau = [undefined, ...niveauxPresents(catalogue)].map((n) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = n ? `${n.numero} · ${n.nom}` : 'Tous';
+  b.setAttribute('aria-pressed', String(!n));
+  b.addEventListener('click', () => {
+    for (const autre of boutonsNiveau) autre.setAttribute('aria-pressed', String(autre === b));
+    filtrer(n?.numero);
+  });
+  return b;
+});
+$('niveaux').append(...boutonsNiveau);
+filtrer();
 
 const boutons = [...document.querySelectorAll<HTMLButtonElement>('#moment button')];
 const afficherMoment = (): void => {
