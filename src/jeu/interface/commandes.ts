@@ -1,7 +1,9 @@
+import { batis } from '../../modele';
 import type { Vec } from '../../rendu/contrat';
 import { contexte } from './actions';
 import { changerModele, decalerDe, tournerDe } from './edition';
 import { TRAVAUX } from './outils/pinceau';
+import { enChaine } from './outils/tracer';
 import type { Onglet } from './outils/types';
 import { seTourne } from './selection';
 import { type Session, TIROIRS } from './session';
@@ -59,8 +61,8 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
   };
   const ouverture = (type: 'porte' | 'fenetre') => (): void => {
     if (action(type)()) return;
-    if (s.partie.etat.maisons.length) s.prendre({ genre: 'ouverture', type, style: s.styles[type] });
-    else s.avis('Trace d’abord une pièce.');
+    if (batis(s.partie.etat).length) s.prendre({ genre: 'ouverture', type, style: s.styles[type] });
+    else s.avis('Trace d’abord des murs.');
   };
   const vers = (x: number, y: number) => (appui = true): void => s.pousser(`${x},${y}`, appui ? { x, y } : null);
   const decaler = (k: number): Record<string, () => void> => {
@@ -106,17 +108,20 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
       const z = s.camera.zone;
       s.toucher(o.pointeur() ?? { x: (z.x0 + z.x1) / 2, y: (z.y0 + z.y1) / 2 }, { double: false });
     },
-    supprimer: action('supprimer'), dupliquer: action('dupliquer'),
+    // En train de tracer, elle recule d'un coin.
+    supprimer: () => { if (enChaine(s.main)) s.annuler(); else action('supprimer')(); },
+     dupliquer: action('dupliquer'),
     tourner: tourner(Math.PI / 2), 'tourner.cran': tourner(CRAN), 'tourner.cranInverse': tourner(-CRAN),
     modele: () => { changerModele(s, 1); }, modelePrecedent: () => { changerModele(s, -1); },
     ...decaler(1), ...decaler(0.1),
     porte: ouverture('porte'), fenetre: ouverture('fenetre'),
-    coin: () => {
-      if (!action('coin')()) s.prendre({ genre: 'coin' });
+    couper: () => {
+      if (!action('couper')()) s.avis('Choisis d’abord un mur à couper.');
     },
-    basculerTracer: () => {
-      s.tracer = !s.tracer;
-      s.version++;
+    entiere: action('entiere'),
+    mur: () => {
+      s.arreterGeste();
+      s.prendreMur();
     },
     carte: () => s.ouvrir(s.tiroir === 'carte' ? null : 'carte'),
     travail: () => {

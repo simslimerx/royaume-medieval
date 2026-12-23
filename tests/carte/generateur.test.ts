@@ -7,8 +7,9 @@ import {
 } from '../../src/carte';
 import { fabriquer, type Fabrication } from '../../src/carte/generateur';
 import { angleDe, cosinus, sinus } from '../../src/carte/outils';
+import { BANDE_DEPART } from '../../src/carte/sauvages';
 import { ressource } from './ressource';
-import { S, TAILLES, abords, sauvagesAutour, seCoupent } from './outils-carte';
+import { S, TAILLES, abords, rayonDe, sauvagesAutour, seCoupent } from './outils-carte';
 
 // Des dizaines de pays à fabriquer : large délai, pour une machine chargée.
 vi.setConfig({ testTimeout: 60_000 });
@@ -17,7 +18,8 @@ const empreinte = (c: Carte): string => {
   const h = createHash('sha256');
   for (const t of [c.sols, c.eaux, c.relief, c.varietes]) h.update(t);
   // Les sauvages comptent aussi : l'état du jeu retient par leur identifiant ceux qu'on a enlevés.
-  const sauvages = sauvagesAutour(c, 0, 0, 200, 200);
+  const { x, y } = c.depart;
+  const sauvages = [...sauvagesAutour(c, 0, 0, 200, 200), ...sauvagesAutour(c, x, y, x + COTE_DEPART, y + COTE_DEPART)];
   return h.update(JSON.stringify([c.depart, c.lieux, c.gisements, sauvages])).digest('hex').slice(0, 16);
 };
 const NOMBRE_GRAINES: Record<TailleCarte, number> = { petite: 40, moyenne: 10, grande: 4 };
@@ -34,9 +36,9 @@ describe('reproductible', () => {
    * Remonter alors VERSION_GENERATEUR (contrat) avant d'écrire la nouvelle valeur ici.
    */
   it.each([
-    [1, 'petite', 'f21465b24d575a81'],
-    [2, 'moyenne', '2cfe0341c86d1bd8'],
-    [3, 'grande', '13bf5f5cd3e28562'],
+    [1, 'petite', '318cecdf1d60a61c'],
+    [2, 'moyenne', '5d9c63f12ee1e7eb'],
+    [3, 'grande', '381c2279878dd426'],
   ] as const)('graine %i, %s', (graine, taille, attendue) => {
     const carte = genererCarte(graine, taille);
     expect(empreinte(genererCarte(graine, taille))).toBe(empreinte(carte));
@@ -86,7 +88,6 @@ describe.each(TAILLES)('carte %s', (taille) => {
       const { x, y } = c.depart;
       expect(Number.isInteger(x) && Number.isInteger(y)).toBe(true);
       for (let j = 0; j < COTE_DEPART; j++) for (let i = 0; i < COTE_DEPART; i++) if (!constructible(c, x + i, y + j)) throw new Error(`graine ${c.graine} : départ bouché`);
-      expect(sauvagesAutour(c, x - 5, y - 5, x + 45, y + 45).filter((s) => distanceDepart(c, s.x, s.y) === 0)).toEqual([]);
       expect(Math.abs(x + 20 - c.cote / 2) + Math.abs(y + 20 - c.cote / 2)).toBeLessThan(c.cote * 0.42);
       const a = abords(c);
       const ou = `graine ${c.graine}`;
@@ -94,6 +95,45 @@ describe.each(TAILLES)('carte %s', (taille) => {
       expect(a.arbres, ou).toBeGreaterThan(15);
       expect(a.rochers, ou).toBeGreaterThanOrEqual(5);
       expect(a.plaineLibre, ou).toBeGreaterThan(2500);
+    }
+  });
+
+  it('de quoi se servir chez soi : quelques arbres et pierres au bord du terrain, le milieu tout nu', () => {
+    for (const { carte: c } of lot(taille)) {
+      const { x, y } = c.depart;
+      const ou = `graine ${c.graine}`;
+      const chezMoi = sauvagesAutour(c, x, y, x + COTE_DEPART, y + COTE_DEPART).filter((s) => distanceDepart(c, s.x, s.y) === 0);
+      const des = (sorte: string) => chezMoi.filter((s) => s.sorte === sorte);
+      expect(des('arbre').length, ou).toBeGreaterThanOrEqual(6);
+      expect(des('arbre').length, ou).toBeLessThanOrEqual(10);
+      expect(des('buisson').length, ou).toBeGreaterThanOrEqual(1);
+      expect(des('rocher').length, ou).toBeGreaterThanOrEqual(3);
+      expect(des('rocher').length, ou).toBeLessThanOrEqual(5);
+      // Feuillage compris, rien ne dépasse dans le carré central de 27 m.
+      for (const s of chezMoi) expect(Math.min(s.x - x, s.y - y, x + COTE_DEPART - s.x, y + COTE_DEPART - s.y) + rayonDe(s), `${ou} ${s.type}`).toBeLessThanOrEqual(BANDE_DEPART + 1e-9);
+      // Pas tous dans le même coin.
+      const etendue = Math.max(...des('arbre').flatMap((a) => des('arbre').map((b) => Math.hypot(a.x - b.x, a.y - b.y))));
+      expect(etendue, ou).toBeGreaterThan(18);
+    }
+  });
+
+  it('de quoi ramasser à moins de 40 m : un pré, des buissons, un bois ou un coteau, et la rive ou le marais', () => {
+    for (const { carte: c } of lot(taille)) {
+      const { x, y } = c.depart;
+      const ou = `graine ${c.graine}`;
+      const n = { plaine: 0, foret: 0, coteau: 0, humide: 0, rive: 0, montagne: 0, eau: 0 };
+      for (let j = Math.max(0, y - 40); j < Math.min(c.cote, y + 80); j++) {
+        for (let i = Math.max(0, x - 40); i < Math.min(c.cote, x + 80); i++) {
+          const d = distanceDepart(c, i + 0.5, j + 0.5);
+          if (d > 0 && d < 40) n[solEn(c, i, j)]++;
+        }
+      }
+      expect(n.plaine, ou).toBeGreaterThan(2000);
+      expect(n.foret + n.coteau, ou).toBeGreaterThan(500);
+      if (c.sols.includes(S('eau'))) expect(n.rive, ou).toBeGreaterThanOrEqual(55);
+      else expect(n.humide, ou).toBeGreaterThan(150);
+      const buissons = sauvagesAutour(c, x - 40, y - 40, x + 80, y + 80).filter((s) => s.type === 'buisson' && distanceDepart(c, s.x, s.y) > 0 && distanceDepart(c, s.x, s.y) < 40);
+      expect(buissons.length, ou).toBeGreaterThanOrEqual(4);
     }
   });
 

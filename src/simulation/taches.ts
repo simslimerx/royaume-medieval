@@ -1,0 +1,319 @@
+import { COTE_DEPART } from '../carte/contrat';
+import type { IdRessource } from '../donnees/ressources';
+import type { EtatJeu } from '../jeu/contrat';
+import { solEn } from '../carte/lecture';
+import { type Case, carteDe, contoursMonde, estAMoi, poseMonde } from '../modele';
+import type { IdFinition } from '../donnees/finitions';
+import { distancePolygone } from '../modele/geometrie';
+import { maisonsAutour, objetsAutour } from '../modele/index-spatial';
+import { gene, rayonSauvage, sauvagesPres } from '../modele/monde';
+import { rayonGenant } from '../modele/regles';
+import { type ResultatDetaille, echec } from '../modele/resultat';
+import type { Vec } from '../rendu/contrat';
+import { nouvelleParcelle, supprimerParcelle } from './champs';
+import type { Consigne, Contenu, GenreTache, GenreTravail, IdCulture, Ordre, Personne, Priorite, Simulation } from './contrat';
+import { BALUCHON, HABILETES_DEPART, ID_JOUEUR, NOM_JOUEUR, PIECES_DEPART } from './donnees/depart';
+import { AVEC_ARTICLE } from './donnees/ressources';
+import { CHAMP, CULTURES, MARCHE, TRAVAUX } from './donnees/travaux';
+import { OISIF } from './gens';
+import { caseLibre, coutCase, grilleDe } from './grille';
+import { type Monde, RIEN, entrees, fermer, noter, nouvelId, ouvrir, quantite, remplacer, retirer } from './monde';
+import { placePour, prendre } from './stocks';
+import { CONSIGNES_MAX, ORDRES_MAX } from './donnees/vocations';
+import { fauteAmelioration, nouveauChantier, toutEstFait } from './chantiers';
+import { MORAL } from './donnees/besoins';
+import { accorder } from './temps';
+import { type Designation, ajouterTache, preparer, reserver } from './designation';
+import { entend } from './ordres';
+import { raisonBlocage, travailDe } from './travaux';
+
+/** Les commandes du joueur : commencer, désigner, régler les priorités, tracer un champ. Mêmes règles que celles du modèle. */
+
+/** `tacheId` : ce qui vient d'être désigné ; `nombre` : combien, pour une zone. */
+export type ResultatTache = ResultatDetaille & { tacheId?: string; parcelleId?: string; nombre?: number };
+
+const PAS_DE_GENS = 'Il n’y a personne pour travailler ici.';
+const VIDE = { depart: {}, recolte: {}, fabrique: {}, rendu: {}, mange: {}, brule: {}, utilise: {}, use: {}, perdu: {} } satisfies Simulation['bilan'];
+
+/** Quelqu'un de reposé et nourri. */
+export const nouvellePersonne = (q: Pick<Personne, 'id' | 'nom' | 'statut' | 'vocation' | 'metiers' | 'x' | 'y'>): Personne => ({
+  id: q.id, nom: q.nom, statut: q.statut, vocation: q.vocation, ordres: [], consignes: [], autonome: q.statut !== 'libre', x: q.x, y: q.y, metiers: q.metiers, porte: {},
+  besoins: { faim: 0, sommeil: 0, froid: 0, repos: 0 }, moral: MORAL.depart, regime: [], sante: 1, activite: OISIF, chemin: [],
+});
+
+/** Fait entrer les gens dans une partie sur la carte : le joueur, seul, et son baluchon. Sans effet si c'est déjà fait. */
+export function commencer(etat: EtatJeu, options: { nom?: string } = {}): ResultatDetaille {
+  const carte = carteDe(etat);
+  if (!carte) return echec('Dans l’Atelier, le temps du travail n’existe pas.');
+  if (etat.simulation) return { ok: true, etat };
+  const milieu = { x: carte.depart.x + COTE_DEPART / 2 + 0.5, y: carte.depart.y + COTE_DEPART / 2 + 0.5 };
+  const g = grilleDe(etat);
+  const ici = caseLibre(g, milieu) ?? milieu;
+  const la = caseLibre(g, { x: ici.x + 2, y: ici.y }) ?? ici;
+  const joueur = nouvellePersonne({ id: ID_JOUEUR, nom: options.nom?.trim() || NOM_JOUEUR, statut: 'joueur', vocation: 'paysan', metiers: HABILETES_DEPART, x: ici.x, y: ici.y });
+  const simulation: Simulation = {
+    pas: 0, personnes: [joueur], stocks: [{ id: 'sol-1', genre: 'sol', x: la.x, y: la.y, contenu: BALUCHON, baluchon: true }], pieces: PIECES_DEPART,
+    taches: [], parcelles: [], fruitiers: [], marques: [], importances: {}, inaccessibles: {}, enleves: [], chantiers: [], outillage: { fortune: 0, usureFer: 0, usureFortune: 0, taille: 0 }, lettres: [], terrainOffert: 0, bilan: { ...VIDE, depart: BALUCHON }, numero: 1,
+  };
+  const m = ouvrir({ ...etat, simulation });
+  // Ce qui est déjà bâti l'est pour de bon.
+  toutEstFait(m);
+  accorder(m);
+  return { ok: true, etat: fermer(m) };
+}
+
+/** Exécute une commande sur un plan de travail à jour. */
+function commander(etat: EtatJeu, f: (m: Monde) => { raison: string; zone?: Vec[] } | Omit<Extract<ResultatTache, { ok: true }>, 'ok' | 'etat'> | void): ResultatTache {
+  if (!etat.simulation || !etat.carte) return echec(PAS_DE_GENS);
+  const m = ouvrir(etat);
+  accorder(m);
+  const r = f(m);
+  if (r && 'raison' in r) return echec(r.raison, r.zone);
+  return { ok: true, etat: fermer(m), ...r };
+}
+
+/** Marque une chose à faire. Refusé, avec la phrase à montrer, si elle ne peut pas l'être. */
+export const designer = (etat: EtatJeu, d: Designation, priorite: Priorite = 2): ResultatTache =>
+  commander(etat, (m) => {
+    const n = preparer(m.etat, d);
+    return 'raison' in n ? n : { tacheId: ajouterTache(m, n, priorite) };
+  });
+
+const SORTES = { abattre: 'arbre', enlever_rocher: 'rocher', debroussailler: 'buisson' } as const;
+const RIEN_ICI = { abattre: 'Il n’y a pas d’arbre sauvage à toi dans cette zone.', enlever_rocher: 'Il n’y a pas de rocher à toi dans cette zone.', debroussailler: 'Il n’y a pas de buisson à débroussailler ici.' };
+/** Marque tous les arbres, rochers ou buissons sauvages d'une zone peinte (`casesDuPinceau`). Les arbres plantés n'y sont jamais. */
+export const designerZone = (etat: EtatJeu, genre: keyof typeof SORTES, cases: Iterable<Case>, priorite: Priorite = 2): ResultatTache =>
+  commander(etat, (m) => {
+    const zone = new Set<string>();
+    const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+    for (const { x, y } of cases) {
+      zone.add(`${x},${y}`);
+      [b.x0, b.y0, b.x1, b.y1] = [Math.min(b.x0, x), Math.min(b.y0, y), Math.max(b.x1, x + 1), Math.max(b.y1, y + 1)];
+    }
+    let nombre = 0;
+    for (const s of zone.size ? sauvagesPres(m.etat, b, 0) : []) {
+      if (s.sorte !== SORTES[genre] || !zone.has(`${Math.floor(s.x)},${Math.floor(s.y)}`)) continue;
+      const n = preparer(m.etat, { genre, sauvageId: s.id } as Designation);
+      if ('raison' in n) continue;
+      ajouterTache(m, n, priorite);
+      nombre++;
+    }
+    return nombre ? { nombre } : { raison: RIEN_ICI[genre] };
+  });
+
+/** Oublie une tâche. Le travail déjà fait est perdu. */
+export const annulerTache = (etat: EtatJeu, tacheId: string): ResultatTache =>
+  commander(etat, (m) => (m.sim.taches.some((t) => t.id === tacheId) ? retirer(m.sim.taches, tacheId) : { raison: 'Cette tâche n’existe plus.' }));
+
+/** Ce qu'on peut ordonner : une chose à faire (comme `designer`), un champ dont s'occuper, une charge à porter, un lieu où aller, manger, dormir… */
+export type Demande =
+  | Designation
+  | { genre: 'tache'; tacheId: string }
+  | { genre: 'champ'; parcelleId: string }
+  | { genre: 'cueillir'; exterieurId: string }
+  /** Une maison, un meuble ou un objet à bâtir : apporter les matériaux et y travailler jusqu'au bout. */
+  | { genre: 'chantier'; chantierId: string }
+  | { genre: 'porter'; ressource: IdRessource; de: string; vers?: string }
+  | { genre: 'aller'; vers: Vec }
+  | { genre: 'manger' }
+  | { genre: 'dormir' }
+  /** Aller dire à quelqu'un les ordres qui l'attendent. */
+  | { genre: 'prevenir'; personneId: string };
+
+function traduire(m: Monde, p: Personne, d: Demande): Omit<Ordre, 'id' | 'donnePar' | 'transmis'> | { raison: string; zone?: Vec[] } {
+  switch (d.genre) {
+    case 'manger': case 'dormir': return { genre: d.genre };
+    case 'prevenir': return d.personneId !== p.id && m.sim.personnes.some((x) => x.id === d.personneId && x.statut === 'solde') ? { genre: 'prevenir', personneId: d.personneId } : { raison: 'Cette personne n’attend pas d’ordre de toi.' };
+    case 'aller': {
+      const ou = Number.isFinite(d.vers.x) && Number.isFinite(d.vers.y) && coutCase(grilleDe(m.etat), Math.floor(d.vers.x), Math.floor(d.vers.y));
+      return ou ? { genre: 'aller', lieu: { x: d.vers.x, y: d.vers.y } } : { raison: 'On ne peut pas se tenir à cet endroit.', zone: [d.vers] };
+    }
+    case 'champ': {
+      const c = m.sim.parcelles.find((x) => x.id === d.parcelleId);
+      if (!c) return { raison: 'Ce champ n’existe plus.' };
+      const t = travailDe(m, `p:${c.id}`) ?? travailDe(m, `s:${c.id}`);
+      const raison = t ? raisonBlocage(m, t, p.id) : 'Il n’y a rien à faire dans ce champ pour le moment.';
+      return raison ? { raison } : { genre: 'travailler', cle: `p:${c.id}`, phase: c.phase };
+    }
+    case 'chantier': return m.sim.chantiers.some((x) => x.id === d.chantierId) ? { genre: 'travailler', cle: `c:${d.chantierId}` } : { raison: 'Il n’y a plus rien à bâtir ici.' };
+    case 'cueillir': return travailDe(m, `f:${d.exterieurId}`) ? { genre: 'travailler', cle: `f:${d.exterieurId}` } : { raison: 'Il n’y a pas de fruits à cueillir sur cet arbre pour le moment.' };
+    case 'porter': {
+      const s = m.sim.stocks.find((x) => x.id === d.de);
+      if (!s || !quantite(s.contenu, d.ressource)) return { raison: 'Il n’y a plus rien à prendre ici.' };
+      if (d.vers !== undefined && (d.vers === d.de || !m.sim.stocks.some((x) => x.id === d.vers && placePour(m.etat, x, d.ressource) > 0))) return { raison: `On ne peut pas ranger ${AVEC_ARTICLE[d.ressource]} à cet endroit.` };
+      return { genre: 'porter', ressource: d.ressource, de: d.de, ...(d.vers !== undefined && { vers: d.vers }) };
+    }
+    case 'tache': {
+      const t = m.sim.taches.find((x) => x.id === d.tacheId);
+      if (!t) return { raison: 'Cette tâche n’existe plus.' };
+      remplacer(m.sim.taches, reserver(t, p.id));
+      return { genre: 'travailler', cle: `t:${t.id}` };
+    }
+    default: {
+      const n = preparer(m.etat, d);
+      return 'raison' in n ? n : { genre: 'travailler', cle: `t:${ajouterTache(m, n, 2, p.id)}` };
+    }
+  }
+}
+/** Les tâches qu'un ordre oublié réservait redeviennent à tout le monde. */
+function liberer(m: Monde, p: Personne, garder: readonly Ordre[] = []): void {
+  for (const t of m.sim.taches.filter((x) => x.pour === p.id && !garder.some((o) => o.cle === `t:${x.id}`))) remplacer(m.sim.taches, reserver(t, undefined));
+}
+export const PAS_ENTENDU = 'Il n’entend pas : approche-toi, ou il le recevra à son retour.';
+const aMonService = (m: Monde, id: string): Personne | { raison: string } => {
+  const p = m.sim.personnes.find((x) => x.id === id);
+  return !p ? { raison: 'Cette personne n’est plus là.' } : p.statut === 'libre' ? { raison: `${p.nom} n’est pas à ton service et mène sa propre vie.` } : p;
+};
+
+/**
+ * Donne un ordre direct à son personnage, ou à quelqu'un à sa solde. L'ordre remplace les précédents, ou s'y ajoute (`file: true`).
+ * Il est donné PAR le personnage du joueur, qui doit être à portée de voix : sinon l'ordre attend, et `avis` le dit.
+ */
+export const ordonner = (etat: EtatJeu, personneId: string, demande: Demande, options: { file?: boolean } = {}): ResultatTache =>
+  commander(etat, (m) => {
+    const p = aMonService(m, personneId);
+    if ('raison' in p) return p;
+    if (options.file && p.ordres.length >= ORDRES_MAX) return { raison: 'Cela fait déjà beaucoup d’ordres : attends qu’il en finisse.' };
+    const o = traduire(m, p, demande);
+    if ('raison' in o) return o;
+    const transmis = entend(m, p, ID_JOUEUR);
+    const ordre: Ordre = { ...o, id: nouvelId(m, 'ordre'), donnePar: ID_JOUEUR, transmis, ...(!transmis && !options.file && { remplace: true as const }) };
+    const { refus: _refus, ...reste } = p;
+    const remplace = transmis && !options.file;
+    if (remplace) liberer(m, p, [ordre]);
+    remplacer(m.sim.personnes, { ...reste, ordres: remplace ? [ordre] : [...p.ordres.filter((x) => options.file || x.transmis), ordre], ...(remplace && p.activite.ordre !== undefined && { activite: OISIF, chemin: [] }) });
+    return transmis ? undefined : { avis: PAS_ENTENDU };
+  });
+/** Oublie ses ordres directs. Hors de portée de voix, seuls ceux qu'il n'a pas encore entendus s'oublient. */
+export const annulerOrdres = (etat: EtatJeu, personneId: string): ResultatTache =>
+  commander(etat, (m) => {
+    const p = aMonService(m, personneId);
+    if ('raison' in p) return p;
+    const entendu = entend(m, p, ID_JOUEUR);
+    const ordres = entendu ? [] : p.ordres.filter((o) => o.transmis);
+    liberer(m, p, ordres);
+    remplacer(m.sim.personnes, { ...p, ordres, ...(entendu && p.activite.ordre !== undefined && { activite: OISIF, chemin: [] }) });
+    return ordres.length ? { avis: 'Il n’entend pas : approche-toi pour lui dire d’arrêter.' } : undefined;
+  });
+/**
+ * Ordres permanents : la liste des travaux à faire chaque jour, du plus important au moins important, jusqu'à nouvel ordre.
+ * Elle remplace la précédente ; vide, il n'a plus d'ordre permanent. Il faut être à portée de voix, sinon elle attend.
+ */
+export const donnerConsignes = (etat: EtatJeu, personneId: string, liste: readonly Consigne[]): ResultatTache =>
+  commander(etat, (m) => {
+    const p = aMonService(m, personneId);
+    if ('raison' in p) return p;
+    if (liste.length > CONSIGNES_MAX) return { raison: `Cela fait trop de travaux à retenir : ${CONSIGNES_MAX} au plus.` };
+    for (const c of liste) {
+      if (!c.travaux.length || c.travaux.some((g) => !Object.hasOwn(TRAVAUX, g))) return { raison: 'Choisis au moins un travail à faire.' };
+      if (c.parcelleId !== undefined && !m.sim.parcelles.some((x) => x.id === c.parcelleId)) return { raison: 'Ce champ n’existe plus.' };
+      if (c.zone && !(Number.isFinite(c.zone.x) && Number.isFinite(c.zone.y) && c.zone.rayon > 0)) return { raison: 'Cette zone est illisible.' };
+    }
+    const { consignesEnAttente: _avant, ...reste } = p;
+    const entendu = entend(m, p, ID_JOUEUR);
+    remplacer(m.sim.personnes, entendu ? { ...reste, consignes: liste } : { ...reste, consignesEnAttente: { donnePar: ID_JOUEUR, liste } });
+    return entendu ? undefined : { avis: PAS_ENTENDU };
+  });
+/** Prend-il les autres tâches désignées quand ses ordres ne lui donnent rien à faire ? */
+export const reglerAutonomie = (etat: EtatJeu, personneId: string, autonome: boolean): ResultatTache =>
+  commander(etat, (m) => {
+    const p = aMonService(m, personneId);
+    if ('raison' in p) return p;
+    return remplacer(m.sim.personnes, { ...p, autonome });
+  });
+
+/** Priorité d'une tâche, d'un champ ou d'un chantier. */
+export const prioriser = (etat: EtatJeu, id: string, priorite: Priorite): ResultatTache =>
+  commander(etat, (m) => {
+    const t = m.sim.taches.find((x) => x.id === id);
+    const p = m.sim.parcelles.find((x) => x.id === id);
+    const c = m.sim.chantiers.find((x) => x.id === id);
+    if (t) remplacer(m.sim.taches, { ...t, priorite });
+    else if (p) remplacer(m.sim.parcelles, { ...p, priorite });
+    else if (c) remplacer(m.sim.chantiers, { ...c, priorite });
+    else return { raison: 'Cette tâche n’existe plus.' };
+    return undefined;
+  });
+/** Importance de toute une sorte de travail : 0 l'arrête. */
+export const reglerImportance = (etat: EtatJeu, genre: GenreTravail | GenreTache, importance: 0 | Priorite): ResultatTache =>
+  commander(etat, (m) => void (m.sim.importances = { ...m.sim.importances, [genre]: importance }));
+
+/** Trace un champ sur des cases peintes. Celles qui ne conviennent pas (pas à soi, eau, maison, arbre, route…) sont laissées. */
+export const creerChamp = (etat: EtatJeu, cases: Iterable<Case>, culture: IdCulture): ResultatTache =>
+  commander(etat, (m) => {
+    const g = grilleDe(m.etat);
+    const pris = new Set(m.sim.parcelles.flatMap((p) => p.cases.map((c) => c.y * g.cote + c.x)));
+    const toutes = [...new Map([...cases].map((c) => [c.y * g.cote + c.x, c])).entries()];
+    const bonnes = toutes.filter(([k, c]) => {
+      const p = { x: c.x + 0.5, y: c.y + 0.5 };
+      if (pris.has(k) || !estAMoi(m.etat, c.x, c.y) || !coutCase(g, c.x, c.y) || coutCase(g, c.x, c.y) === MARCHE.route) return false;
+      const b = { x0: c.x, y0: c.y, x1: c.x + 1, y1: c.y + 1 };
+      return (
+        !maisonsAutour(m.etat, b, 1).some((h) => contoursMonde(h).some((k2) => distancePolygone(k2, p) < 0.5)) &&
+        !sauvagesPres(m.etat, b).some((s) => gene(s) && Math.hypot(s.x - p.x, s.y - p.y) < rayonSauvage(s) + 0.5) &&
+        !objetsAutour(m.etat, b).some((e) => Math.hypot(e.x - p.x, e.y - p.y) < rayonGenant(e) + 0.5) &&
+        !g.carte.lieux.some((l) => Math.hypot(l.x - p.x, l.y - p.y) < l.rayon)
+      );
+    }).map(([, c]) => ({ x: c.x, y: c.y }));
+    if (bonnes.length < CHAMP.min) return { raison: `Un champ demande au moins ${CHAMP.min} mètres carrés de terre libre, sur ton terrain.` };
+    if (bonnes.length > CHAMP.max) return { raison: `Ce champ est trop grand : ${CHAMP.max} mètres carrés au plus.` };
+    // On travaille rang par rang, en revenant sur ses pas : un aller, un retour.
+    const y0 = Math.min(...bonnes.map((c) => c.y));
+    bonnes.sort((a, b) => a.y - b.y || ((a.y - y0) % 2 ? b.x - a.x : a.x - b.x));
+    const milieu = { x: bonnes.reduce((s, c) => s + c.x, 0) / bonnes.length, y: bonnes.reduce((s, c) => s + c.y, 0) / bonnes.length };
+    const centre = bonnes.reduce((a, b) => (Math.hypot(b.x - milieu.x, b.y - milieu.y) < Math.hypot(a.x - milieu.x, a.y - milieu.y) - 1e-9 ? b : a));
+    const sol = bonnes.reduce((s, c) => s + CULTURES[culture].sols[solEn(g.carte, c.x, c.y)], 0) / bonnes.length;
+    const p = nouvelleParcelle(m, culture, { x: centre.x + 0.5, y: centre.y + 0.5 }, bonnes, bonnes.length, sol);
+    m.sim.parcelles.push(p);
+    return { parcelleId: p.id, ...(bonnes.length < toutes.length && { avis: 'Une partie de la zone ne peut pas être cultivée : elle a été laissée.' }) };
+  });
+/** Change ce qu'on sème. Ce qui pousse déjà se récolte d'abord. */
+export const changerCulture = (etat: EtatJeu, parcelleId: string, culture: IdCulture): ResultatTache =>
+  commander(etat, (m) => {
+    const p = m.sim.parcelles.find((x) => x.id === parcelleId);
+    if (!p) return { raison: 'Ce champ n’existe plus.' };
+    if (p.culture === culture) return undefined;
+    if (p.phase === 'pousse' || p.phase === 'mure') return { raison: 'Quelque chose pousse déjà ici : récolte d’abord.' };
+    const sol = p.cases.length ? p.cases.reduce((s, c) => s + CULTURES[culture].sols[solEn(grilleDe(m.etat).carte, c.x, c.y)], 0) / p.cases.length : p.sol;
+    remplacer(m.sim.parcelles, { ...p, culture, sol, fait: 0 });
+    return undefined;
+  });
+export const supprimerChamp = (etat: EtatJeu, parcelleId: string): ResultatTache =>
+  commander(etat, (m) => {
+    const p = m.sim.parcelles.find((x) => x.id === parcelleId);
+    if (!p) return { raison: 'Ce champ n’existe plus.' };
+    if (p.exterieurId !== undefined) return { raison: 'Pour enlever un potager, enlève l’objet lui-même.' };
+    return supprimerParcelle(m, p);
+  });
+
+/** Commande une finition plus riche pour un meuble (règles et prix de `src/economie`). Elle se fait sur place. */
+export const ameliorer = (etat: EtatJeu, meubleId: string, vers: IdFinition): ResultatTache =>
+  commander(etat, (m) => {
+    const meuble = m.etat.meubles.find((x) => x.id === meubleId);
+    const faute = fauteAmelioration(m.etat, meuble, vers);
+    if (faute) return { raison: faute };
+    if (m.sim.chantiers.some((c) => c.id === meubleId)) return { raison: 'On travaille déjà sur ce meuble.' };
+    m.sim.chantiers.push({ ...nouveauChantier(meubleId, 'amelioration', 'ouvrage', poseMonde(m.etat, meuble!)), type: meuble!.type, vers });
+    return undefined;
+  });
+
+/** Retire des ressources des réserves et des tas, pour s'en servir. Refusé en bloc s'il en manque. Servira aux chantiers. */
+export const depenser = (etat: EtatJeu, quoi: Contenu): ResultatTache =>
+  commander(etat, (m) => {
+    const sources = (r: IdRessource) => m.sim.stocks.filter((s) => s.genre !== 'foyer' && quantite(s.contenu, r) > 0);
+    for (const [r, q] of entrees(quoi)) {
+      const a = sources(r).reduce((s, x) => s + quantite(x.contenu, r), 0);
+      if (!(q >= 0) || a < q - 1e-6) return { raison: `Il manque ${AVEC_ARTICLE[r]} : ${Math.floor(a + 1e-6)} sur ${Math.ceil(q - 1e-6)}.` };
+    }
+    for (const [r, q0] of entrees(quoi)) {
+      let q = q0;
+      for (const s of sources(r)) {
+        const n = Math.min(q, quantite(s.contenu, r));
+        if (n <= RIEN) continue;
+        prendre(m, s, r, n);
+        noter(m, 'utilise', r, n);
+        q -= n;
+      }
+    }
+    return undefined;
+  });

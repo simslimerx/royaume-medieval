@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { envDuJeu } from '../../src/jeu/moteur/heure';
 import { Cadence, Jeu, UTILE, retardSoleil } from '../../src/jeu/moteur/blocs';
-import { Finesse, NIVEAUX } from '../../src/jeu/moteur/diagnostic';
+import { Chronometre, Finesse, NIVEAUX } from '../../src/jeu/moteur/diagnostic';
 import type { Surface } from '../../src/jeu/moteur/gl';
 
 describe('blocs de carte', () => {
@@ -61,5 +62,68 @@ describe('réglages automatiques', () => {
     expect(f.part).toBe(NIVEAUX[NIVEAUX.length - 1]);
     passer(16.7, 3000);
     expect(f.part).toBe(1);
+  });
+
+  it('un écran bridé à 30 images par seconde ne passe pas pour un appareil lent', () => {
+    const chrono = new Chronometre();
+    const f = new Finesse();
+    const c = new Cadence();
+    let t = 1000;
+    for (let i = 0; i < 30; i++) chrono.debut((t += 33.3 + (i % 3) * 0.2)); // au repos : rien n'est dessiné
+    expect(chrono.lire(t).cadenceEcran).toBe(30);
+    for (let i = 0; i < 300; i++) {
+      const e = chrono.debut((t += 33.3));
+      f.noter(e, t, chrono.periode);
+      c.noter(e, c.blocs, chrono.periode);
+      chrono.fin(4, t);
+    }
+    expect(f.part).toBe(1);
+    expect(c.blocs).toBeGreaterThan(20);
+    expect(chrono.lire(t).manquees).toBe(0);
+  });
+  it('un portable qu’on rebranche retrouve aussitôt sa pleine finesse', () => {
+    const f = new Finesse();
+    let t = 0;
+    for (let i = 0; i < 200; i++) f.noter(60, (t += 60), 33.3);
+    expect(f.part).toBeLessThan(1);
+    f.noter(16.7, (t += 16.7), 16.7);
+    expect(f.part).toBe(1);
+  });
+  it('un appareil lent sur un écran à 60 est reconnu, et un écran qui accélère sous le doigt aussi', () => {
+    const chrono = new Chronometre();
+    const f = new Finesse();
+    let t = 1000;
+    const passer = (ecart: number, n: number, dessine: boolean): void => {
+      for (let i = 0; i < n; i++) {
+        const e = chrono.debut((t += ecart));
+        if (!dessine) continue;
+        f.noter(e, t, chrono.periode);
+        chrono.fin(20, t);
+      }
+    };
+    passer(16.7, 30, false);
+    passer(33.4, 60, true);
+    expect(chrono.lire(t)).toMatchObject({ cadenceEcran: 60 });
+    expect(chrono.lire(t).manquees).toBeGreaterThan(50);
+    expect(f.part).toBeLessThan(1);
+    const autre = new Chronometre();
+    for (let i = 0; i < 30; i++) autre.debut((t += 33.3));
+    for (let i = 0; i < 40; i++) {
+      autre.debut((t += 8.33));
+      autre.fin(2, t);
+    }
+    expect(autre.lire(t).cadenceEcran).toBe(120);
+  });
+});
+
+describe('ombres du soir', () => {
+  it('elles s’allongent, pâlissent, et il n’y en a plus la nuit', () => {
+    const long = (h: number): number => Math.hypot(envDuJeu(h).ombre.dx, envDuJeu(h).ombre.dy);
+    const forces = [18.5, 19, 19.5, 20, 20.3].map((h) => envDuJeu(h).ombre.force);
+    forces.slice(1).forEach((f, i) => expect(f).toBeLessThan(forces[i]!));
+    expect(long(20)).toBeGreaterThan(long(18.5));
+    for (const h of [20.6, 21, 23, 0, 3]) expect(envDuJeu(h).ombre.force).toBeLessThan(0.02);
+    expect(envDuJeu(14)).toEqual(envDuJeu(14, {}));
+    for (let h = 0; h < 24; h += 0.05) expect(Math.abs(envDuJeu(h + 0.05).ombre.force - envDuJeu(h).ombre.force)).toBeLessThan(0.08);
   });
 });

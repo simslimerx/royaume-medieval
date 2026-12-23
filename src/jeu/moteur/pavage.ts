@@ -172,6 +172,27 @@ export class Pavage {
     return { poses, manquent, inexactes };
   }
 
+  /** Une zone est-elle entièrement couverte à ce niveau ? */
+  complet(famille: 'sol' | 'ancien', zone: Boite, niveau: number, etape: Etape, ignorer: (r: Boite) => boolean): boolean {
+    if (!(NIVEAUX[famille] as readonly number[]).includes(niveau)) return false;
+    return casesTuiles(zone, niveau, this.cote).every(({ i, j, r }) => ignorer(r) || !!this.sources.lire(this.cle(famille, niveau, i, j, etape.cle)));
+  }
+
+  /**
+   * Niveau à montrer pour que tout l'écran ait la même finesse : le plus fin qui le couvre en entier. `voulu` seulement
+   * s'il est complet, ou s'il était déjà montré (la carte glisse : on ne revient pas en arrière pour un bord).
+   */
+  niveauUni(famille: 'sol' | 'ancien', zone: Boite, voulu: number, deja: number, etape: Etape, ignorer: (r: Boite) => boolean): number {
+    if (deja === voulu) {
+      const cases = casesTuiles(zone, voulu, this.cote).filter(({ r }) => !ignorer(r));
+      const la = cases.filter(({ i, j }) => this.sources.lire(this.cle(famille, voulu, i, j, etape.cle))).length;
+      // Sauf si l'on a sauté ailleurs : presque rien n'est là.
+      if (la * 2 >= cases.length) return voulu;
+    }
+    for (const n of [voulu, voulu * 2, voulu / 2, voulu * 4, voulu / 4, voulu / 8]) if (this.complet(famille, zone, n, etape, ignorer)) return n;
+    return Math.max(NIVEAUX[famille][0]!, voulu / 2);
+  }
+
   private etat(m: Masque, r: Boite, id: string): string {
     if (this.voiles?.de !== m) this.voiles = { de: m, etats: new Map() };
     let e = this.voiles.etats.get(id);
@@ -185,7 +206,19 @@ export class Pavage {
   }
 
   /** Voile à poser par-dessus la scène. Une tuile change de clé seulement si des cellules voisines ont changé. */
-  voiler(m: Masque, zone: Boite, niveau: number, priorite: number): { poses: TuilePosee[]; manquent: Boite[] } {
+  voiler(m: Masque, zone: Boite, voulu: number, priorite: number): { poses: TuilePosee[]; manquent: Boite[]; net: boolean } {
+    const vues = this.voilerA(m, zone, voulu, priorite);
+    if (!vues.manquent.length) return { ...vues, net: true };
+    // En attendant, un voile déjà peint pour un autre zoom, d'un seul tenant.
+    for (const n of [voulu * 2, voulu / 2, voulu * 4, voulu / 4, voulu / 8]) {
+      if (!(NIVEAUX.voile as readonly number[]).includes(n)) continue;
+      const autre = this.voilerA(m, zone, n, null);
+      if (!autre.manquent.length) return { ...autre, net: false };
+    }
+    return { ...vues, net: false };
+  }
+
+  private voilerA(m: Masque, zone: Boite, niveau: number, priorite: number | null): { poses: TuilePosee[]; manquent: Boite[] } {
     const poses: TuilePosee[] = [];
     const manquent: Boite[] = [];
     for (const { i, j, r } of casesTuiles(zone, niveau, this.cote)) {
@@ -197,7 +230,7 @@ export class Pavage {
       if (image) poses.push({ id, image, seconde: image, melee: false, r, u: morceau(r, niveau, i, j), exacte: true });
       else {
         manquent.push(r);
-        this.sources.vouloir(cle, priorite, () => ({ type: 'voile', cle, niveau, i, j, decouvert: extrait(m, r) }));
+        if (priorite !== null) this.sources.vouloir(cle, priorite, () => ({ type: 'voile', cle, niveau, i, j, decouvert: extrait(m, r) }));
       }
     }
     return { poses, manquent };

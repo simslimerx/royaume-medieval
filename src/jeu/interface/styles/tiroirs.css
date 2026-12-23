@@ -88,3 +88,11 @@
   .grille-menu.plus { flex: none; }
 }
 @media (prefers-reduced-motion: reduce) { .tiroir { animation: none; } }
+
+/* Habitudes d'une maison : trois choix par ligne, et ce que fait celui qui est pris. */
+.habitudes { display: grid; gap: 10px; padding: 0 12px 12px; }
+.habitude { display: grid; gap: 5px; }
+.habitude h3 { margin: 0; font: 600 15px var(--serif); }
+.habitude .segments button { height: auto; min-height: 44px; padding: 4px 3px; font-size: 13.5px; line-height: 1.15; }
+.habitude .sous { min-height: 15px; font-size: 12.5px; }
+@media (orientation: landscape) { .habitudes { align-content: start; padding-inline: 10px; overflow: hidden auto; } }

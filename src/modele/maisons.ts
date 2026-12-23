@@ -3,7 +3,7 @@ import type { Cible, EtatJeu } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { tourner } from '../rendu/formes';
 import { conclure } from './assemblage';
-import { contoursMonde, maisonDe, numeros } from './etat';
+import { contoursMonde, maisonDe, numeros, oublierBattants } from './etat';
 import { centreDeGravite, estPoint, normaliserAngle } from './geometrie';
 import { type OptionsGeste, STRICT, bornerDeplacement, cibleMaisonDe, ciblePiece, poserCopie, remplacerMaison } from './pieces';
 import type { PlanMaison } from './plan';
@@ -67,17 +67,25 @@ export function tournerPiece(etat: EtatJeu, maisonId: string, pieceId: string, d
 
 /** Change le toit d'une maison (id de `donnees/materiaux.ts`). */
 export function changerToit(etat: EtatJeu, maisonId: string, toit: string): ResultatDetaille {
+  const libre = etat.enceintes?.find((m) => m.id === maisonId);
+  // Une maison rouverte retient le toit qu'elle aura.
+  if (libre && Object.hasOwn(TOITS, toit)) return { ok: true, etat: libre.toit === toit ? etat : { ...etat, enceintes: etat.enceintes!.map((m) => (m === libre ? { ...m, toit } : m)) } };
   const maison = maisonDe(etat, maisonId);
-  if (!maison) return echec(INTROUVABLE.maison);
-  if (!Object.hasOwn(TOITS, toit)) return echec('Ce toit n’existe pas.');
+  if (!maison && !libre) return echec(INTROUVABLE.maison);
+  if (!maison || !Object.hasOwn(TOITS, toit)) return echec('Ce toit n’existe pas.');
   return { ok: true, etat: maison.toit === toit ? etat : { ...etat, maisons: remplacerMaison(etat, { ...maison, toit }) }, cible: { genre: 'maison', maisonId } };
 }
 
-/** Supprime une maison et tout ce qu'elle contient. */
+/** Supprime une maison et tout ce qu'elle contient, ou une enceinte. */
 export function supprimerMaison(etat: EtatJeu, maisonId: string): ResultatDetaille {
+  if (etat.enceintes?.some((m) => m.id === maisonId)) {
+    const { enceintes, ...reste } = etat;
+    const autres = enceintes!.filter((m) => m.id !== maisonId);
+    return { ok: true, etat: oublierBattants({ ...reste, ...(autres.length && { enceintes: autres }) }) };
+  }
   if (!maisonDe(etat, maisonId)) return echec(INTROUVABLE.maison);
   const meubles = etat.meubles.some((m) => m.maisonId === maisonId) ? etat.meubles.filter((m) => m.maisonId !== maisonId) : etat.meubles;
-  return { ok: true, etat: { ...etat, maisons: etat.maisons.filter((m) => m.id !== maisonId), meubles } };
+  return { ok: true, etat: oublierBattants({ ...etat, maisons: etat.maisons.filter((m) => m.id !== maisonId), meubles }) };
 }
 
 /** Duplique une maison avec ses meubles. Sans décalage : au premier endroit libre à côté. */

@@ -39,6 +39,35 @@ export interface Tampon {
 
 type Matrice = [number, number, number, number, number, number];
 
+/** Ce que les dessins lisent d'une DOMMatrix. */
+export interface Repere {
+  a: number;
+  b: number;
+  c: number;
+  d: number;
+  e: number;
+  f: number;
+  inverse(): Repere;
+  multiply(n: Pick<Repere, 'a' | 'b' | 'c' | 'd' | 'e' | 'f'>): Repere;
+  transformPoint(p: { x?: number; y?: number }): Vec;
+}
+
+const produit = ([a, b, c, d, e, f]: Matrice, n: Matrice): Matrice => [a * n[0] + c * n[1], b * n[0] + d * n[1], a * n[2] + c * n[3], b * n[2] + d * n[3], a * n[4] + c * n[5] + e, b * n[4] + d * n[5] + f];
+
+/** Une matrice écrasée n'a pas d'inverse : des NaN, comme DOMMatrix. */
+export function repere(m: Matrice): Repere {
+  const [a, b, c, d, e, f] = m;
+  return {
+    a, b, c, d, e, f,
+    inverse() {
+      const det = a * d - b * c;
+      return repere(det ? [d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det] : [NaN, NaN, NaN, NaN, NaN, NaN]);
+    },
+    multiply: (n) => repere(produit(m, [n.a, n.b, n.c, n.d, n.e, n.f])),
+    transformPoint: ({ x = 0, y = 0 }) => ({ x: a * x + c * y + e, y: b * x + d * y + f }),
+  };
+}
+
 /** Faux contexte de canevas : comprend juste ce dont les fonctions d'ombre se servent, et refuse le reste. */
 class Carnet implements BalayeurFeuillage {
   fillStyle = '#000';
@@ -68,8 +97,7 @@ class Carnet implements BalayeurFeuillage {
     if (p) ({ m: this.m, decoupe: this.decoupe } = p);
   }
   private multiplier(n: Matrice): void {
-    const [a, b, c, d, e, f] = this.m;
-    this.m = [a * n[0] + c * n[1], b * n[0] + d * n[1], a * n[2] + c * n[3], b * n[2] + d * n[3], a * n[4] + c * n[5] + e, b * n[4] + d * n[5] + f];
+    this.m = produit(this.m, n);
   }
   translate(x: number, y: number): void {
     this.multiplier([1, 0, 0, 1, x, y]);
@@ -80,9 +108,8 @@ class Carnet implements BalayeurFeuillage {
   scale(x: number, y: number): void {
     this.multiplier([x, 0, 0, y, 0, 0]);
   }
-  getTransform(): { a: number; b: number; c: number; d: number; e: number; f: number } {
-    const [a, b, c, d, e, f] = this.m;
-    return { a, b, c, d, e, f };
+  getTransform(): Repere {
+    return repere(this.m);
   }
   beginPath(): void {
     this.chemin = [];

@@ -27,7 +27,7 @@ const ordinateur = () => {
 const avecPiece = () => {
   const o = ordinateur();
   o.s.changerOutil('batir');
-  o.glisser([[6, 7], [11, 11]]);
+  o.piece(6, 7, 11, 11);
   return o;
 };
 const avecChaise = () => {
@@ -183,17 +183,19 @@ describe('raccourcis', () => {
     expect(o.s.partie.etat.meubles).toHaveLength(1);
   });
 
-  it('en Bâtir : porte, fenêtre, pan coupé, tracer ; ailleurs ces lettres ne font rien', () => {
+  it('en Bâtir : porte, fenêtre, couper un mur, tracer ; ailleurs ces lettres ne font rien', () => {
     const o = avecPiece();
     o.touche('p');
     expect(o.s.main).toMatchObject({ genre: 'ouverture', type: 'porte' });
     o.touche('n');
     expect(o.s.main).toMatchObject({ genre: 'ouverture', type: 'fenetre' });
     o.touche('Escape');
+    o.toucher(11, 9);
+    expect(o.s.selection.partie?.genre).toBe('pan');
     o.touche('k');
-    expect(o.s.main).toEqual({ genre: 'coin' });
+    expect([o.s.selection.partie?.genre, o.s.partie.etat.maisons[0]!.murs!.length]).toEqual(['coin', 5]);
     o.touche('b');
-    expect(o.s.tracer).toBe(false);
+    expect([o.s.main, o.s.tiroir]).toEqual([{ genre: 'mur' }, 'outilMur']);
     o.s.changerOutil('regarder');
     expect(o.touche('p')).toBe(false);
   });
@@ -314,9 +316,12 @@ it('le survol annonce ce qu’un clic choisirait, sans rien choisir', () => {
   expect(o.s.selection.cible).toBeNull();
   expect(o.s.affichage().marques.some((x) => x.style === 'fantome')).toBe(true);
   o.s.changerOutil('batir');
+  expect(o.s.survoler(o.px(4, 14))).toBe('grab');
+  o.s.prendreMur();
   expect(o.s.survoler(o.px(4, 14))).toBe('crosshair');
+  o.s.prendre(null);
   o.toucher(8.5, 8);
-  const q = prises(o.s, o.s.partie.etat, o.s.selection.cible!).find((x) => x.genre === 'mur' && Math.abs(x.point.x - 11) < 0.01)!;
+  const q = prises(o.s, o.s.partie.etat, o.s.selection.cible!).find((x) => x.genre === 'pan' && Math.abs(x.point.x - 11) < 0.01)!;
   const v = vuePrise(q);
   expect(o.s.survoler(o.px(v.x, v.y))).toBe('ew-resize');
   o.s.survoler(null);

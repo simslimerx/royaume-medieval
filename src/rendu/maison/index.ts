@@ -1,19 +1,23 @@
-import { type PlanMaison, contoursExterieurs, noeudsMur, placerOuvertures, segmentsMur } from '../../modele/plan';
+import { type OuverturePlacee, type PlanMaison, SANS_SOL, type SegmentMur, contoursExterieurs, estEnMurs, noeudsMur, placerOuvertures, segmentsMur } from '../../modele/plan';
+import { contourSalle } from '../../modele/segments-graphe';
 import { hacher } from '../alea';
 import type { Env, Lumiere, ObjetScene, Vec } from '../contrat';
 import { ajouter } from '../encre';
 import { aire, boite, decaler } from '../formes';
 import { clarte, lumiereAmbiance } from '../lumieres';
-import { varierDe } from '../palette';
+import { PALETTE, alpha, varierDe } from '../palette';
 import { ombreContact, ombreVolume, placer } from '../volume';
 import { bordsDe, calculerToit, decalerCotes, retirer } from './geometrie-toit';
-import { dessinerMur, dessinerPoteau, emprisesMur, epaisseurDe, materiauMur, poteaux, tracerMurs } from './murs';
-import { dessinerFenetre, dessinerLueurFenetre, dessinerPerron, dessinerPorte, devant, lueurs } from './ouvertures';
-import { empriseSaillie, lueurDe, modeleFenetre, toitSaillie } from './ouvertures-styles';
+import { dessinerMur, dessinerPoteau, emprisePoteau, emprisesMur, epaisseurDe, hauteurDe, materiauMur, poteaux, tracerMurs } from './murs';
+import { dessinerFenetre, dessinerLueurFenetre, dessinerPerron, dessinerPorte, dessinerVantaux, devant, lueurs } from './ouvertures';
+import { empriseSaillie, lueurDe, modeleFenetre, modelePorte, toitSaillie } from './ouvertures-styles';
 import { murDeNuit } from './murs-riches';
 import { dessinerSol } from './sols';
 import { toitBrillant, toitDeNuit } from './toits-riches';
 import { dessinerCheminee, dessinerFumee, dessinerToit, materiauToit, ombreToit } from './toit';
+import { type EtatOuverture, ombreVantaux, passage } from './vantaux';
+
+export type { EtatOuverture } from './vantaux';
 
 export interface OptionsMaison {
   /** 1 = toit en place (par défaut), 0 = toit retiré, entre les deux = fondu. */
@@ -29,78 +33,146 @@ export interface OptionsMaison {
   cheminees?: { x: number; y: number; fume?: boolean }[];
   /** Croupe sur tous les côtés (par défaut), ou pignons au bout des pièces rectangulaires. */
   formeToit?: 'croupe' | 'pignons';
+  /** État des portes et des volets, par identifiant d'ouverture. Absent : porte entrouverte, volet rabattu. */
+  etats?: Readonly<Record<string, EtatOuverture>>;
+  /** Faux : les murs sont peints sans battants ni volets, que `creerVantaux` dessine à part pour les animer. */
+  vantaux?: boolean;
 }
 
 /** Hauteur d'ombre des murs DANS les pièces : courte, pour garder l'intérieur lisible. */
 const OMBRE_INTERIEURE = 0.55;
 
-/** Tous les objets d'une maison (couches plancher, mur, toit), placés dans le monde. */
+/** Une salle telle qu'on la peint : son contour entier, même en L, et les pièces convexes que lisent le moteur et la simulation. */
+interface SalleRendue {
+  id: string;
+  contour: Vec[];
+  sol: string;
+  pieces: readonly string[];
+}
+function sallesDe(plan: PlanMaison): SalleRendue[] {
+  if (!estEnMurs(plan)) return plan.pieces.map((p) => ({ id: p.id, contour: p.contour, sol: p.sol, pieces: [p.id] }));
+  return plan.salles.filter((s) => !s.cour).map((s) => {
+    const pieces = plan.pieces.filter((p) => (p.salle ?? p.id) === s.id);
+    return { id: s.id, contour: pieces.length === 1 ? pieces[0]!.contour : contourSalle(plan, s).map(({ x, y }) => ({ x, y })), sol: s.sol, pieces: pieces.map((p) => p.id) };
+  });
+}
+
+/** Ce mur court-il le long du côté a-b, et pas seulement sur la même droite, plus loin ? */
+function longe(s: SegmentMur, a: Vec, b: Vec): boolean {
+  const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const [t0, t1] = [s.a, s.b].map((p) => ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / l).sort((x, y) => x - y) as [number, number];
+  return Math.min(t1, l) - Math.max(t0, 0) > 0.02;
+}
+
+/** Ombre au pied de plusieurs formes qui se touchent, sans double épaisseur aux jonctions. */
+function ombreAuPied(ctx: CanvasRenderingContext2D, formes: readonly Vec[][], largeur: number, force: number): void {
+  if (!formes.length) return;
+  const pas = 7;
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = alpha(PALETTE.fondOmbre, 1 - (1 - force) ** (1 / pas));
+  for (let i = 1; i <= pas; i++) {
+    ctx.beginPath();
+    for (const f of formes) ajouter(ctx, f);
+    ctx.lineWidth = 2 * largeur * (i / pas) ** 1.4;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/**
+ * Tous les objets d'une maison (couches plancher, mur, toit), placés dans le monde. Des murs libres sans maison (enclos, cour,
+ * ruine) donnent les deux premières couches seulement.
+ */
 export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): ObjetScene[] {
-  const opacite = Math.max(0, Math.min(1, options.opaciteToit ?? 1));
+  const opacite = plan.pieces.length ? Math.max(0, Math.min(1, options.opaciteToit ?? 1)) : 0;
   const cache = opacite > 0.997;
   const segments = segmentsMur(plan);
   const noeuds = noeudsMur(segments);
   const ouvertures = placerOuvertures(plan, segments);
   const murs = tracerMurs(segments, noeuds, ouvertures);
-  const eclairees = new Set(options.piecesEclairees ?? []);
+  const salles = sallesDe(plan);
+  const salleDe = (id: string | undefined): SalleRendue | undefined => salles.find((s) => s.id === id || s.pieces.includes(id!));
+  const eclairees = new Set((options.piecesEclairees ?? []).map((id) => salleDe(id)?.id ?? id));
+  const estLibre = (s: SegmentMur): boolean => s.type === 'libre';
+  const etat = (o: OuverturePlacee): EtatOuverture | undefined => options.etats?.[o.ouverture.id];
 
-  /** Contour d'une pièce, chaque arête reculée (k = -1) ou avancée (k = 1) d'une demi-épaisseur de mur. */
+  /** Contour d'une salle, chaque arête reculée (k = -1) ou avancée (k = 1) d'une demi-épaisseur de mur. */
   const auMur = (id: string, k: number, kCloison = k): Vec[] => {
-    const piece = plan.pieces.find((p) => p.id === id)!;
+    const piece = salleDe(id)!;
     const d = piece.contour.map((a, i) => {
       const b = piece.contour[(i + 1) % piece.contour.length]!;
       const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
       const n = { x: b.y - a.y, y: a.x - b.x };
       const l = Math.hypot(n.x, n.y);
-      const surArete = segments.filter((s) => (s.piece === id || s.autre === id) && [s.a, s.b].every((p) => Math.abs((p.x - m.x) * n.x + (p.y - m.y) * n.y) / l < 0.08));
+      const surArete = segments.filter((s) => (s.piece === id || s.autre === id) && [s.a, s.b].every((p) => Math.abs((p.x - m.x) * n.x + (p.y - m.y) * n.y) / l < 0.08) && longe(s, a, b));
       if (!surArete.length) return 0;
       const dehors = surArete.some((s) => s.type === 'exterieur');
       return (Math.max(...surArete.map(epaisseurDe)) / 2) * (dehors ? k : kCloison);
     });
     return decalerCotes(piece.contour, d);
   };
-  const interieurs = plan.pieces.map((p) => auMur(p.id, -1));
-  /** Clarté d'une pièce : la somme de ses sources, si quelqu'un y veille. */
+  const interieurs = salles.map((s) => auMur(s.id, -1));
+  /** Clarté d'une salle : la somme de ses sources, si quelqu'un y veille. */
   const clair = (id: string | undefined, env: Env): number => {
-    const i = plan.pieces.findIndex((p) => p.id === id);
+    const i = salles.findIndex((s) => s.id === id);
     if (i < 0 || !eclairees.has(id!)) return 0;
-    const sources = (options.meubles?.[id!] ?? []).flatMap((o) => o.lumieres?.(env) ?? []);
+    const sources = salles[i]!.pieces.flatMap((p) => (options.meubles?.[p] ?? []).flatMap((o) => o.lumieres?.(env) ?? []));
     return sources.length ? clarte(sources, Math.abs(aire(interieurs[i]!))) : 0;
   };
-  const e0 = materiauMur(plan.pieces[0]!.mur);
+  const e0 = materiauMur(plan.pieces[0]?.mur ?? segments[0]?.mur ?? 'bois');
   // decaler() agrandit : pour une cour intérieure, c'est l'inverse qu'on veut.
-  const dehors = contoursExterieurs(segments).map((c) => decaler(c, (Math.sign(aire(c)) * e0.epaisseur) / 2));
+  const dehors = segments.some((s) => s.type === 'exterieur' && s.genre === 'poteaux') ? [] : contoursExterieurs(segments).map((c) => decaler(c, (Math.sign(aire(c)) * e0.epaisseur) / 2));
   const mat = materiauToit(plan.toit);
-  const toit = calculerToit(plan.pieces, segments, mat.debord, options.formeToit);
+  const toit = plan.pieces.length ? calculerToit(plan.pieces, segments, mat.debord, options.formeToit) : null;
   const g = plan.graine;
   const usurer = (c: string, k: number): string => varierDe(c, hacher(g, k), hacher(g, k, 1), 0.08);
   for (const m of murs) m.materiau = { ...m.materiau, teinte: usurer(m.materiau.teinte, 1), teinteCloison: usurer(m.materiau.teinteCloison, 2) };
+
+  const piliers = poteaux(noeuds, murs);
+  // Sous un toit fermé, seuls les murs libres se voient encore.
+  const visible = (s: SegmentMur): boolean => !cache || estLibre(s);
+  /** Pieds des murs qu'aucun contour de maison n'entoure. */
+  const pieds = [
+    ...murs.filter((m) => estLibre(m.segment) || (m.segment.type === 'exterieur' && !dehors.length)).flatMap((m) => emprisesMur(m, false)),
+    ...(segments.some((s) => s.genre === 'poteaux') ? piliers.map(emprisePoteau) : []),
+  ];
+  const demiCloisons = murs.filter((m) => m.segment.type === 'cloison' && m.segment.piece === m.segment.autre).flatMap((m) => emprisesMur(m, false));
 
   const plancher: ObjetScene = {
     couche: 'plancher',
     dessiner(ctx, env) {
       for (const c of dehors) ombreContact(ctx, c, 0.4, 0.42);
+      ombreAuPied(ctx, pieds, 0.32, 0.42);
       ouvertures.forEach((o, i) => {
         if (o.ouverture.type === 'porte' && o.segment.type === 'exterieur') dessinerPerron(ctx, murs[segments.indexOf(o.segment)]!, o, g + i * 3);
       });
-      if (!cache) plan.pieces.forEach((p, i) => dessinerSol(ctx, p, interieurs[i]!, g + i * 11, env));
+      if (cache) return;
+      salles.forEach((s, i) => {
+        if (s.sol !== SANS_SOL) dessinerSol(ctx, s, interieurs[i]!, g + i * 11, env);
+      });
+      ombreAuPied(ctx, demiCloisons, 0.3, 0.4);
     },
   };
 
   const mur: ObjetScene = {
     couche: 'mur',
     dessiner(ctx, env) {
-      if (!cache) {
+      if (!cache || segments.some(estLibre)) {
         // Les filets d'or des murs de marbre gardent un éclat la nuit.
         const peints = murs.map((m) => (m.materiau.filet ? { ...m, materiau: murDeNuit(m.materiau, env) } : m));
-        const ordre = peints.map((m, i) => ({ m, i })).sort((a, b) => Number(a.m.segment.type === 'exterieur') - Number(b.m.segment.type === 'exterieur'));
-        for (const { m, i } of ordre) dessinerMur(ctx, m, g + i * 5);
+        const ordre = peints.map((m, i) => ({ m, i })).sort((a, b) => Number(a.m.segment.type !== 'cloison') - Number(b.m.segment.type !== 'cloison'));
+        for (const { m, i } of ordre) if (visible(m.segment)) dessinerMur(ctx, m, g + i * 5);
         ouvertures.forEach((o, i) => {
+          if (!visible(o.segment) || o.segment.genre === 'poteaux') return;
           const m = peints[segments.indexOf(o.segment)]!;
           if (o.ouverture.type === 'porte') dessinerPorte(ctx, env, m, o, g + i * 17);
           else dessinerFenetre(ctx, env, m, o, Math.max(clair(o.segment.piece, env), clair(o.segment.autre, env)), g + i * 17);
+          if (options.vantaux !== false) dessinerVantaux(ctx, env, m, o, g + i * 17, etat(o));
         });
-        poteaux(noeuds, murs).forEach((p, i) => dessinerPoteau(ctx, p.p, p.angle, p.taille, p.teinte, g + i * 13, murDeNuit(p.materiau, env)));
+        piliers.forEach((p, i) => {
+          if (!cache || p.libre) dessinerPoteau(ctx, p.p, p.angle, p.taille, p.teinte, g + i * 13, murDeNuit(p.materiau, env));
+        });
       }
       if (opacite > 0) {
         ctx.save();
@@ -108,19 +180,20 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
         ouvertures.forEach((o, i) => toitSaillie(ctx, murs[segments.indexOf(o.segment)]!, o, g + i * 17));
         ctx.restore();
         for (const o of ouvertures) {
-          if (o.segment.type === 'exterieur') dessinerLueurFenetre(ctx, env, murs[segments.indexOf(o.segment)]!, o, mat.debord, clair(o.segment.piece, env));
+          if (o.segment.type === 'exterieur') dessinerLueurFenetre(ctx, env, murs[segments.indexOf(o.segment)]!, o, mat.debord, clair(o.segment.piece, env), passage(o, etat(o)));
         }
       }
     },
     dessinerOmbre(ctx, env) {
       // Dehors : la hauteur réelle. Dedans : une ombre courte, sinon on ne verrait plus la pièce.
-      const b = boite(dehors.flat());
+      const b = boite([...dehors.flat(), ...pieds.flat()]);
       ctx.save();
       ctx.beginPath();
       ajouter(ctx, [{ x: b.x0 - 20, y: b.y0 - 20 }, { x: b.x1 + 20, y: b.y0 - 20 }, { x: b.x1 + 20, y: b.y1 + 20 }, { x: b.x0 - 20, y: b.y1 + 20 }]);
       for (const p of interieurs) ajouter(ctx, p);
       ctx.clip('evenodd');
-      for (const m of murs) if (m.segment.type === 'exterieur') for (const p of emprisesMur(m, true)) ombreVolume(ctx, p, m.materiau.hauteur, env);
+      for (const m of murs) if (m.segment.type !== 'cloison') for (const p of emprisesMur(m, true)) ombreVolume(ctx, p, hauteurDe(m), env);
+      if (segments.some((s) => s.genre === 'poteaux')) for (const p of piliers) ombreVolume(ctx, emprisePoteau(p), p.materiau.hauteur, env);
       for (const o of ouvertures) {
         const avancee = empriseSaillie(murs[segments.indexOf(o.segment)]!, o);
         if (avancee) ombreVolume(ctx, avancee, 1.9, env);
@@ -132,7 +205,11 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
         ctx.beginPath();
         ajouter(ctx, piece);
         ctx.clip();
-        for (const m of murs) for (const p of emprisesMur(m, false)) ombreVolume(ctx, p, OMBRE_INTERIEURE, env);
+        for (const m of murs) if (!estLibre(m.segment)) for (const p of emprisesMur(m, false)) ombreVolume(ctx, p, m.segment.genre === 'muret' ? OMBRE_INTERIEURE / 2 : OMBRE_INTERIEURE, env);
+        ouvertures.forEach((o, i) => {
+          if (o.ouverture.type !== 'porte' || o.ouverture.libre || estLibre(o.segment)) return;
+          for (const v of ombreVantaux(murs[segments.indexOf(o.segment)]!, o, modelePorte(o), g + i * 17, etat(o))) ombreVolume(ctx, v.poly, OMBRE_INTERIEURE * v.part, env);
+        });
         ctx.restore();
       }
     },
@@ -146,10 +223,11 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
       for (const o of ouvertures) {
         const m = murs[segments.indexOf(o.segment)]!;
         const porte = o.ouverture.type === 'porte';
+        const passe = passage(o, etat(o));
         const versDehors = Math.atan2(o.segment.normale.y, o.segment.normale.x);
         if (o.segment.type === 'exterieur') {
           const lueur = lueurDe(o);
-          const force = Math.min(1, 1.5 * clair(o.segment.piece, env)) * lueur.part;
+          const force = Math.min(1, 1.5 * clair(o.segment.piece, env)) * lueur.part * passe;
           if (force <= 0) continue;
           const avancee = empriseSaillie(m, o);
           const face = m.epaisseur / 2 + (avancee ? (modeleFenetre(o)?.saillie ?? 0) : 0);
@@ -158,16 +236,16 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
           if (avancee && !cache) res.push(lumiereAmbiance(avancee, clair(o.segment.piece, env) * (1 - opacite)));
           for (const l of lueurs(p, versDehors, o.largeur * 1.05, porte ? 2.7 : 2.1, force, lueur.teintes)) {
             // Toit en place : la lueur reste au sol, elle ne monte pas sur le toit d'une aile voisine.
-            const sol = opacite < 0.5 ? [l.decoupe!] : toit.emprises.reduce<Vec[][]>((morceaux, e) => morceaux.flatMap((c) => retirer(c, bordsDe(e))), [l.decoupe!]);
+            const sol = opacite < 0.5 || !toit ? [l.decoupe!] : toit.emprises.reduce<Vec[][]>((morceaux, e) => morceaux.flatMap((c) => retirer(c, bordsDe(e))), [l.decoupe!]);
             for (const decoupe of sol) res.push({ ...l, decoupe });
           }
         } else if (porte && !cache) {
           // Porte intérieure : la lumière glisse vers la pièce la plus sombre.
           const ecart = clair(o.segment.piece, env) - clair(o.segment.autre, env);
-          if (Math.abs(ecart) < 0.05) continue;
+          if (Math.abs(ecart) < 0.05 || passe <= 0) continue;
           const sens = Math.sign(ecart);
           const p = devant(m, o, (sens * m.epaisseur) / 2);
-          res.push(...lueurs(p, versDehors + (sens > 0 ? 0 : Math.PI), o.largeur, 1.8, Math.min(1, 1.5 * Math.abs(ecart)) * 0.7 * (1 - opacite)));
+          res.push(...lueurs(p, versDehors + (sens > 0 ? 0 : Math.PI), o.largeur, 1.8, Math.min(1, 1.5 * Math.abs(ecart)) * 0.7 * (1 - opacite) * passe));
         }
       }
       return res;
@@ -175,7 +253,7 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
   };
 
   const objets = [plancher, mur];
-  if (opacite > 0) {
+  if (opacite > 0 && toit) {
     objets.push({
       couche: 'toit',
       brille: toitBrillant(mat),
@@ -192,17 +270,35 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
   }
   return [
     ...objets.map((o) => placer(o, plan.x, plan.y, plan.angle)),
-    ...Object.entries(options.meubles ?? {}).flatMap(([id, poses]) => meublerMaison(plan, id, poses, opacite, eclairees.has(id))),
+    ...Object.entries(options.meubles ?? {}).flatMap(([id, poses]) => meublerMaison(plan, id, poses, opacite, eclairees.has(salleDe(id)?.id ?? id))),
   ];
 }
 
 /**
+ * Les battants seuls (portes, barres, volets), placés dans le monde : à peindre par-dessus des murs faits avec
+ * `vantaux: false`. `ids` : ne garder que ces ouvertures, pour animer une porte sans toucher aux autres.
+ */
+export function creerVantaux(plan: PlanMaison, etats: Readonly<Record<string, EtatOuverture>> = {}, ids?: readonly string[]): ObjetScene {
+  const segments = segmentsMur(plan);
+  const ouvertures = placerOuvertures(plan, segments);
+  const murs = tracerMurs(segments, noeudsMur(segments), ouvertures);
+  return placer({
+    couche: 'mur',
+    dessiner(ctx, env) {
+      ouvertures.forEach((o, i) => {
+        if ((!ids || ids.includes(o.ouverture.id)) && o.segment.genre !== 'poteaux') dessinerVantaux(ctx, env, murs[segments.indexOf(o.segment)]!, o, plan.graine + i * 17, etats[o.ouverture.id]);
+      });
+    },
+  }, plan.x, plan.y, plan.angle);
+}
+
+/**
  * Pose dans la maison des objets donnés dans SON repère (meubles, tapis). Leurs lumières restent
- * enfermées dans `pieceId`, et disparaissent sous un toit opaque. `allume` : quelqu'un veille dans la pièce.
+ * enfermées dans la salle de `pieceId`, et disparaissent sous un toit opaque. `allume` : quelqu'un veille dans la pièce.
  * Préférer l'option `meubles` de `creerMaison`, qui règle aussi la clarté de la pièce.
  */
 export function meublerMaison(plan: PlanMaison, pieceId: string, objets: readonly ObjetScene[], opaciteToit = 0, allume = true): ObjetScene[] {
-  const piece = plan.pieces.find((p) => p.id === pieceId);
+  const piece = sallesDe(plan).find((s) => s.id === pieceId || s.pieces.includes(pieceId));
   if (!piece || opaciteToit > 0.997) return [];
   return objets.map((o) => {
     const enferme = Object.create(o) as ObjetScene;

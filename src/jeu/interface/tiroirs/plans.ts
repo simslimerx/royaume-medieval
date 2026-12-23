@@ -1,5 +1,5 @@
 import { type Peintre } from '../../../catalogue/peintre';
-import { PLANS, type PlanTout, contoursPlan, etatInitial, poserPlan } from '../../../modele';
+import { PLANS, type PlanTout, batis, contoursPlan, etatInitial, poserPlan, versMonde } from '../../../modele';
 import { envPourHeure } from '../../../rendu/env';
 import { boite } from '../../../rendu/formes';
 import { rendreScene } from '../../../rendu/pipeline';
@@ -8,6 +8,7 @@ import { bouton, h } from '../dom';
 import { indiquerSuite } from '../defilement';
 import { peindreOuNeutre } from '../incidents';
 import { icone } from '../icones';
+import { peindreMursLibres } from '../mursLibres';
 import type { Session } from '../session';
 import { carte } from './etagere';
 import type { Contenu } from './contenus';
@@ -16,11 +17,14 @@ import type { Contenu } from './contenus';
 function dessinerPlan(c: HTMLCanvasElement, plan: PlanTout): void {
   const r = poserPlan(etatInitial(5), plan, { x: 10, y: 10 });
   if (!r.ok) throw new Error(r.raison);
-  const b = boite(r.etat.maisons.length ? contoursPlan(plan, { x: 10, y: 10 }).flat() : []);
+  const b = boite([...contoursPlan(plan, { x: 10, y: 10 }).flat(), ...batis(r.etat).flatMap((m) => (m.coins ?? []).map((c) => versMonde(m, c)))]);
   const echelle = Math.min(c.width / (b.x1 - b.x0 + 1.4), c.height / (b.y1 - b.y0 + 1.4));
   rendreScene(c.getContext('2d')!, sceneReference(r.etat, () => 0), envPourHeure(13, { pxParM: echelle }), {
     cx: (b.x0 + b.x1) / 2, cy: (b.y0 + b.y1) / 2, echelle, px: 0, py: 0, largeur: c.width, hauteur: c.height,
   });
+  const g = c.getContext('2d')!;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  peindreMursLibres(g, r.etat.enceintes, { versEcran: (p) => ({ x: (p.x - (b.x0 + b.x1) / 2) * echelle + c.width / 2, y: (p.y - (b.y0 + b.y1) / 2) * echelle + c.height / 2 }), echelle, nuit: 0 });
 }
 
 export function tiroirPlans(s: Session, peintre: Peintre, o: { tirer(ev: PointerEvent, depart: { x: number; y: number }): void; supprimer(plan: PlanTout): void }): Contenu {

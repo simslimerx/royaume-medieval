@@ -101,6 +101,7 @@ export class Chantier {
   }
 
   private recevoir(l: Livraison): void {
+    const priorite = this.enCours.get(l.cle) ?? 0;
     this.enCours.delete(l.cle);
     this.msMoyen += (l.ms - this.msMoyen) * 0.1;
     if (l.erreur) {
@@ -110,6 +111,7 @@ export class Chantier {
     } else {
       this.arrivees.push(l);
       this.aRanger.add(l.cle);
+      this.classer(l.cle, priorite);
     }
   }
 
@@ -118,10 +120,30 @@ export class Chantier {
     return this.arrivees.length;
   }
 
+  /** Livraisons attendues à l'écran, encore à ranger : les préparatifs d'avance ne comptent pas. */
+  private readonly pressees = new Set<string>();
+  get attendues(): number {
+    return this.pressees.size;
+  }
+
+  /** De même, avec celles des abords : un bloc à cheval sur le bord de l'écran les attend. Seuls les préparatifs d'avance n'y sont pas. */
+  private readonly utiles = new Set<string>();
+  get proches(): number {
+    return this.utiles.size;
+  }
+  private classer(cle: string, priorite: number): void {
+    if (priorite < PRIORITE.nettete + 0.3) this.pressees.add(cle);
+    if (priorite < PRIORITE.phases) this.utiles.add(cle);
+  }
+
   /** Prend la plus ancienne livraison ; le moteur la range aussitôt. */
   prendre(): Livraison | undefined {
     const l = this.arrivees.shift();
-    if (l) this.aRanger.delete(l.cle);
+    if (l) {
+      this.aRanger.delete(l.cle);
+      this.pressees.delete(l.cle);
+      this.utiles.delete(l.cle);
+    }
     return l;
   }
 
@@ -139,7 +161,11 @@ export class Chantier {
   }
 
   vouloir(cle: string, priorite: number, creer: () => Demande): void {
-    if (this.enCours.has(cle) || this.aRanger.has(cle) || this.rates.has(cle)) return;
+    const parti = this.enCours.get(cle);
+    // Commencé d'avance, et maintenant attendu à l'écran : son arrivée comptera.
+    if (parti !== undefined && parti > priorite) this.enCours.set(cle, priorite);
+    if (this.aRanger.has(cle)) this.classer(cle, priorite);
+    if (parti !== undefined || this.aRanger.has(cle) || this.rates.has(cle)) return;
     const deja = this.attente.get(cle);
     if (!deja || deja.priorite > priorite) this.attente.set(cle, { priorite, creer });
   }

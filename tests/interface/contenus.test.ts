@@ -14,7 +14,7 @@ const appuyer = (s: Session, id: string): void => { contexte(s).actions.find((a)
 const avecPiece = () => {
   const t = telephone();
   t.s.changerOutil('batir');
-  t.glisser([[6, 7], [11, 11]]);
+  t.piece(6, 7, 11, 11);
   return t;
 };
 

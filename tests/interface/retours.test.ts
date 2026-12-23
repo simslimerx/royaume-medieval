@@ -6,7 +6,6 @@ import { Partie, lireCopie } from '../../src/jeu/interface/magasin';
 import { prises, vuePrise } from '../../src/jeu/interface/outils/poignees';
 import { type Session, unePhrase } from '../../src/jeu/interface/session';
 import { contoursMonde } from '../../src/modele';
-import { contient } from '../../src/modele/geometrie';
 import { telephone } from './outils';
 
 /** Défauts relevés par la vérification indépendante : chacun a ici son garde-fou. */
@@ -14,30 +13,14 @@ import { telephone } from './outils';
 const avecPiece = (coins: [number, number][] = [[6, 7], [11, 11]]) => {
   const t = telephone();
   t.s.changerOutil('batir');
-  t.glisser(coins);
+  t.piece(...coins[0]!, ...coins[1]!);
   return t;
 };
 const contour = (s: Session, m = 0, p = 0) => contoursMonde(s.partie.etat.maisons[m]!)[p]!;
 const boutons = (s: Session): string[] => contexte(s).actions.map((a) => a.id);
 const appuyer = (s: Session, id: string): void => { contexte(s).actions.find((a) => a.id === id)!.faire(); };
 
-describe('G1 : accoler une pièce ne déforme jamais la première', () => {
-  it('80 départs, de 1 à 26 px de chaque côté, au milieu des murs et aux coins', () => {
-    for (const cote of ['droite', 'bas'] as const) for (const ecart of [1, 2, 4, 6, 9, 12, 16, 20, 23, 26]) for (const ou of [0, 0.03, 0.5, 0.97]) {
-      const t = avecPiece();
-      const avant = contour(t.s);
-      const k = t.s.camera.metres(1);
-      const depart: [number, number] = cote === 'droite' ? [11 + ecart * k, 7 + ou * 4] : [6 + ou * 5, 11 + ecart * k];
-      t.glisser([depart, [depart[0] + 3, depart[1] + 3.2]]);
-      const { maisons } = t.s.partie.etat;
-      const premiere = maisons.flatMap((m) => contoursMonde(m)).find((c) => c.some((p) => Math.abs(p.x - 6) < 1e-6 && Math.abs(p.y - 7) < 1e-6));
-      const cas = `${cote}, ${ecart} px, ${ou}`;
-      expect(premiere?.length, cas).toBe(avant.length);
-      for (const p of avant) expect(premiere!.some((q) => Math.hypot(p.x - q.x, p.y - q.y) < 1e-6), cas).toBe(true);
-      expect(maisons.reduce((n, m) => n + m.pieces.length, 0), cas).toBe(2);
-    }
-  });
-
+describe('G1 : les poignées d’une pièce', () => {
   it('coins et murs se tirent toujours, même sur 2 × 2 m en vue large', () => {
     for (const [coins, echelle] of [[[[6, 7], [11, 11]], 33], [[[6, 7], [8, 9]], 18.6]] as [[number, number][], number][]) {
       const t = avecPiece(coins);
@@ -46,16 +29,15 @@ describe('G1 : accoler une pièce ne déforme jamais la première', () => {
       const cible = s.selection.cible!;
       const [x1, y1] = coins[1]!;
       // Le doigt se pose sur la poignée dessinée, puis à 6 px d'elle vers l'intérieur.
-      for (const decalage of [0, 3]) for (const genre of ['sommet', 'mur'] as const) {
-        const q = prises(s, s.partie.etat, cible).find((p) => p.genre === genre && (genre === 'sommet' ? Math.hypot(p.point.x - x1, p.point.y - y1) < 0.01 : Math.abs(p.point.x - x1) < 0.01));
+      for (const decalage of [0, 3]) for (const genre of ['coin', 'pan'] as const) {
+        const q = prises(s, s.partie.etat, cible).find((p) => p.genre === genre && (genre === 'coin' ? Math.hypot(p.point.x - x1, p.point.y - y1) < 0.01 : Math.abs(p.point.x - x1) < 0.01));
         if (!q) {
-          expect(genre).toBe('mur'); // petite pièce : les murs courts laissent la place aux coins
+          expect(genre).toBe('pan'); // petite pièce : les murs courts laissent la place aux coins
           continue;
         }
         const v = vuePrise(q);
         const d = s.camera.metres(decalage);
-        expect(contient(contour(s), v), 'la poignée est dans la pièce').toBe(true);
-        t.glisser([[v.x - d, v.y - d], [v.x - d + 1, v.y - d + (genre === 'sommet' ? 1 : 0)]]);
+        t.glisser([[v.x - d, v.y - d], [v.x - d + 1, v.y - d + (genre === 'coin' ? 1 : 0)]]);
         expect(Math.max(...contour(s).map((p) => p.x)), `${genre} à ${decalage} px`).toBeCloseTo(x1 + 1, 1);
         s.annuler();
         s.selection.choisir(cible);
@@ -148,24 +130,6 @@ describe('M4 : une phrase à la fois', () => {
   });
 });
 
-it('M7 : le mur court d’un pan coupé a sa poignée, et le toucher garde la pièce choisie', () => {
-  const t = avecPiece();
-  t.toucher(6, 7);
-  appuyer(t.s, 'coin');
-  const piece = t.s.selection.cible!;
-  t.s.selection.choisir(piece);
-  const court = prises(t.s, t.s.partie.etat, piece).find((q) => q.genre === 'mur' && Math.hypot(q.point.x - 6.5, q.point.y - 7.5) < 0.1);
-  expect(court).toBeDefined();
-  t.toucher(6.35, 7.35); // un peu dehors
-  expect(t.s.selection.cible).toEqual(piece);
-  expect(t.s.selection.partie?.genre).toBe('mur');
-  const v = vuePrise(court!);
-  const avant = contour(t.s).length;
-  t.glisser([[v.x, v.y], [v.x + 0.8, v.y + 0.8]]);
-  expect(contour(t.s)).toHaveLength(avant);
-  expect(contour(t.s).some((p) => Math.abs(p.y - 7) < 1e-3 && p.x > 7.2)).toBe(true);
-});
-
 it('M9 : le nom de la fiche reste le même une fois l’objet posé', () => {
   expect(nomComplet('Panneau', 'Poteau indicateur')).toBe('Panneau · Poteau indicateur');
   expect(nomComplet('Puits', 'Puits')).toBe('Puits');
@@ -188,56 +152,6 @@ it('au départ, tout le terrain tient entre les barres, avec une petite marge, s
   }
 });
 
-it('terrain entier affiché : une pièce s’accole encore, le doigt posé un peu dedans ou dehors', () => {
-  for (const ecart of [-22, -10, 0, 15, 30]) {
-    const t = telephone();
-    const { camera } = t.s;
-    camera.recadrerTerrain(false);
-    t.s.changerOutil('batir');
-    t.glisser([[4, 4], [11, 11]]);
-    const avant = JSON.stringify(t.s.partie.etat.maisons[0]!.pieces[0]!.contour);
-    t.glisser([[11 + camera.metres(ecart), 6], [17, 9]]);
-    const [maison, ...autres] = t.s.partie.etat.maisons;
-    expect(autres, `${ecart} px`).toHaveLength(0);
-    expect(maison!.pieces, `${ecart} px`).toHaveLength(2);
-    expect(maison!.pieces.map((p) => JSON.stringify(p.contour)), `${ecart} px`).toContain(avant);
-  }
-});
-
-describe.each([[390, 844], [360, 640]])('vue de départ réelle, téléphone de %i × %i', (l, h) => {
-  // Pièce, puis départs tout autour de son coin bas droit et le long de deux murs (écarts en px, vers le dehors).
-  const essayer = (cote: number, ecart: number, long: number, bas: boolean) => {
-    const t = telephone();
-    const { camera } = t.s;
-    camera.tailler(l, h, { haut: 52, bas: 64, gauche: 0, droite: 0 });
-    camera.recadrerTerrain(false);
-    t.s.changerOutil('batir');
-    t.glisser([[4, 4], [4 + cote, 4 + cote]]);
-    const contour = (): string => JSON.stringify(t.s.partie.etat.maisons.flatMap((m) => m.pieces.map((p) => p.contour))[0]);
-    const avant = contour();
-    const [d, k] = [4 + cote + camera.metres(ecart), 4 + cote - camera.metres(long)];
-    t.glisser(bas ? [[k, d], [k + 4, d + 4]] : [[d, k], [d + 4, k + 4]]);
-    return { intacte: contour() === avant, pieces: t.s.partie.etat.maisons.reduce((n, m) => n + m.pieces.length, 0) };
-  };
-  it('un départ sur le mur, même près d’un coin, ne déforme jamais la première pièce', () => {
-    const rates: string[] = [];
-    let essais = 0;
-    for (const cote of [3, 4, 5, 7, 9]) for (const bas of [false, true]) for (const ecart of [-5, -3, 0, 4, 9]) for (const long of [0, 6, 12, 18, 24, 32]) {
-      const r = essayer(cote, ecart, long, bas);
-      essais++;
-      if (!r.intacte || r.pieces !== 2) rates.push(`${cote} m, ${ecart} px, à ${long} px du coin : ${r.intacte ? 'intacte' : 'déformée'}, ${r.pieces} pièces`);
-    }
-    expect(essais).toBe(300);
-    expect(rates).toEqual([]);
-  });
-  it('un départ franc sur le rond du coin l’étire toujours', () => {
-    for (const cote of [4, 5, 7, 9]) {
-      const px = Math.min(26.4, cote * ((l - 0) / 21) * 0.28) * Math.SQRT1_2;
-      expect(essayer(cote, -px, px, false), `${cote} m`).toEqual({ intacte: false, pieces: 1 });
-    }
-  });
-});
-
 it('G2 : valider un texte ou quitter la page enregistre sans attendre', () => {
   const finir = vi.fn(async () => true);
   const t = telephone();
@@ -253,42 +167,11 @@ it('G2 : valider un texte ou quitter la page enregistre sans attendre', () => {
 });
 
 describe('second passage', () => {
-  /** Hors des ronds, qui eux servent à tirer. Les départs du testeur, première pièce choisie : [décalage en px depuis un coin ou un mur], doigt vers la droite et le bas. */
-  const series: [string, [number, number], [number, number]][] = [];
-  for (const e of [-24, -22, -14, -8, -4, 0, 4, 8, 14, 22, 30]) {
-    series.push([`mur droit ${e}`, [11, 9], [e, -24]], [`mur droit bas ${e}`, [11, 9], [e, 24]]);
-    series.push([`mur bas ${e}`, [8.5, 11], [-30, e]], [`mur bas à droite ${e}`, [8.5, 11], [30, e]]);
-  }
-  for (const [a, b] of [[0, 0], [8, 0], [0, -8], [8, 8], [-8, 8], [16, 0], [16, 16], [22, 4], [20, 20], [-10, -10], [0, 16], [28, -10]] as const) series.push([`coin ${a},${b}`, [11, 7], [a, b]]);
-
-  it(`${series.length} départs dedans, dessus et dehors : la première pièce est intacte, la seconde s'y accole`, () => {
-    for (const [cas, [x, y], [dx, dy]] of series) {
-      const t = avecPiece();
-      const avant = contour(t.s);
-      const k = t.s.camera.metres(1);
-      const d: [number, number] = [x + dx * k, y + dy * k];
-      const vers: [number, number] = cas.startsWith('mur bas') ? [110, 85] : [85, 110];
-      t.glisser([d, [d[0] + vers[0] * k, d[1] + vers[1] * k]]);
-      const { maisons } = t.s.partie.etat;
-      expect(maisons, cas).toHaveLength(1);
-      expect(maisons[0]!.pieces, cas).toHaveLength(2);
-      const intacte = contoursMonde(maisons[0]!).some((c) => c.length === 4 && avant.every((p) => c.some((q) => Math.hypot(p.x - q.x, p.y - q.y) < 1e-6)));
-      expect(intacte, cas).toBe(true);
-    }
-  });
-  it('tirer vers l’intérieur depuis le bord déplace la pièce choisie, sans en créer', () => {
-    const t = avecPiece();
-    const k = t.s.camera.metres(1);
-    t.glisser([[11 - 10 * k, 8.1], [9, 8.1]]);
-    expect(t.s.partie.etat.maisons[0]!.pieces).toHaveLength(1);
-    expect(Math.min(...contour(t.s).map((p) => p.x))).toBeLessThan(6);
-  });
-
   it('une maison trop grande ne tourne pas à moitié', () => {
     const t = telephone();
     t.s.camera.recadrerTerrain(false);
     t.s.changerOutil('batir');
-    t.glisser([[4, 14], [18, 19]]);
+    t.piece(4, 14, 18, 19);
     const pas = t.pas();
     t.s.passerEnMaison();
     t.s.selection.choisir({ genre: 'maison', maisonId: t.s.partie.etat.maisons[0]!.id });

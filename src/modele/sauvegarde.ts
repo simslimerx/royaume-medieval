@@ -4,26 +4,35 @@ import { MEUBLES } from '../donnees/meubles';
 import { COTE_CARTE, type TailleCarte, VERSION_GENERATEUR } from '../carte/contrat';
 import { type EtatJeu, type ExterieurPose, type MeublePose, type PartieCarte, type SauvageChange, type TracePose, VERSION_ETAT } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
+import { lireSimulation } from '../simulation/sauvegarde';
 import { normaliser } from './assemblage';
-import { type EtatModele, compteurDe, compteurValable, contoursMonde, etatInitial, numeroDe, numeros, pieceSous, poseMonde, rattacherA, tailleMeuble } from './etat';
-import { estPoint } from './geometrie';
-import { boitePoint, maisonsAutour } from './index-spatial';
+import { ecrireMurs, lireMurs } from './lecture-murs';
+import { mursMonde } from './murs-monde';
+import { placerMeuble } from './place-meuble';
+import { type EtatModele, compteurDe, compteurValable, batis, boiteMaison, contoursMonde, etatInitial, numeroDe, numeros, pieceSous, poseMonde, rattacherA, tailleMeuble } from './etat';
+import { contient, estPoint, penetration, segmentDans, versMonde } from './geometrie';
+import { batisAutour, boitePoint, maisonsAutour } from './index-spatial';
 import { casesDes, coderMasque, decoderMasque, morceaux, plagesDe, retirerPlages } from './masque';
 import { TAILLE_TAPIS } from './meubles';
 import { carteBranchee, constructible, coteBrouillard, genererCarte } from './monde';
 import { avecPonts } from './ponts';
 import { dissiper, nouvellePartieCarte } from './territoire';
 import { type TraceEcrite, champTexte } from './texte';
-import type { Ouverture, Piece, PlanMaison } from './plan';
+import { type Ouverture, type Piece, type PlanMaison, estEnMurs } from './plan';
+import { versMurs } from './pont';
+import { lireBattants, lireHabitudes } from './portes';
 import { erreurStyle } from './styles';
-import { borner, calerPied, calerMeuble, enTravers, fauteTrace, horsDeChezSoi, verifierPieces } from './regles';
+import { borner, calerPied, dansTerrain, enTravers, fauteTrace, horsDeChezSoi, noyau, verifierPieces } from './regles';
 
 /** Sauvegarde en texte. La lecture ne lève jamais d'erreur : elle répare ce qui peut l'être, ou explique le refus. */
 
 export function serialiser(etat: EtatJeu): string {
-  const { carte } = etat;
+  const { carte, enceintes } = etat;
+  const ecrire = (m: PlanMaison): unknown => (estEnMurs(m) ? ecrireMurs(m) : m);
   return JSON.stringify({
     ...etat,
+    maisons: etat.maisons.map(ecrire),
+    ...(enceintes && { enceintes: enceintes.map(ecrire) }),
     version: VERSION_ETAT,
     compteur: compteurDe(etat),
     ...(carte && { carte: { ...carte, possede: coderMasque(carte.possede), decouvert: coderMasque(carte.decouvert) } }),
@@ -40,9 +49,16 @@ export const MIGRATIONS: Migrations = {
     const { carte: _carte, ...reste } = brut;
     return reste;
   },
+  // Les maisons peuvent être faites de murs, et il y a des enceintes. Celles d'avant, faites de pièces, se lisent telles quelles, puis `mettreEnMurs` les convertit.
+  2: (brut) => brut,
 };
 
-export type Lecture = { ok: true; etat: EtatJeu; reparations: string[] } | { ok: false; raison: string };
+/** Partie saine, mais dont la carte vient d'une version précédente du générateur : elle ne se rouvrira plus jamais. */
+export interface Perimee {
+  graine: number;
+  nom?: string;
+}
+export type Lecture = { ok: true; etat: EtatJeu; reparations: string[] } | { ok: false; raison: string; perimee?: Perimee };
 
 const estObjet = (v: unknown): v is Brut => typeof v === 'object' && v !== null && !Array.isArray(v);
 const nombre = (v: unknown, defaut: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : defaut);
@@ -86,18 +102,22 @@ export function deserialiser(source: string, migrations: Migrations = MIGRATIONS
   if (typeof migre === 'string') return { ok: false, raison: migre };
   if (!estObjet(migre['terrain']) || !Array.isArray(migre['maisons'])) return { ok: false, raison: 'Ce fichier n’est pas une sauvegarde du jeu.' };
   try {
-    return lire(migre, version);
+    const lu = lire(migre, version);
+    // Une partie d'avant les murs est convertie ; une partie d'aujourd'hui se relit exactement comme elle a été écrite.
+    return lu.ok && (brut['version'] as number) < 3 ? { ...lu, etat: mettreEnMurs(lu.etat) } : lu;
   } catch {
     return { ok: false, raison: 'Cette sauvegarde est abîmée : elle n’a pas pu être réparée.' };
   }
 }
+
+const CARTE_CHANGEE = 'Cette partie utilise une carte que cette version du jeu ne sait plus dessiner.';
 
 /** Relit ce que l'état retient de la carte, et refabrique la carte pour le vérifier. */
 function lireCarte(b: Brut, reparer: (quoi: string) => void): PartieCarte | string {
   const taille = b['taille'];
   const graine = b['graine'];
   if (typeof taille !== 'string' || !Object.hasOwn(COTE_CARTE, taille) || typeof graine !== 'number' || !Number.isFinite(graine)) return 'Cette sauvegarde est abîmée : sa carte est illisible.';
-  if (b['generateur'] !== VERSION_GENERATEUR) return 'Cette partie utilise une carte que cette version du jeu ne sait plus dessiner.';
+  if (b['generateur'] !== VERSION_GENERATEUR) return CARTE_CHANGEE;
   if (!carteBranchee()) return 'La carte n’est pas encore prête : réessaie dans un instant.';
   const neuve = nouvellePartieCarte({ taille: taille as TailleCarte, graine }).carte!;
   const cote = COTE_CARTE[taille as TailleCarte];
@@ -120,7 +140,7 @@ function lireCarte(b: Brut, reparer: (quoi: string) => void): PartieCarte | stri
   const sauvages = liste(b['sauvages']).flatMap((s): SauvageChange[] => {
     const id = texte(s['id']);
     if (!id || !/^s:\d+:\d+:\d+$/.test(id)) return [];
-    return [{ id, ...(estPoint(s) && { x: s.x, y: s.y, ...(typeof s['angle'] === 'number' && Number.isFinite(s['angle']) && { angle: s['angle'] }) }) }];
+    return [{ id, ...(estPoint(s) && { x: s.x, y: s.y, ...(typeof s['angle'] === 'number' && Number.isFinite(s['angle']) && { angle: s['angle'] }) }), ...(s['parTravail'] === true && { parTravail: true as const }) }];
   });
   return { ...neuve, possede, decouvert, sauvages };
 }
@@ -129,7 +149,12 @@ function lire(b: Brut, version: number): Lecture {
   const reparations: string[] = [];
   const reparer = (quoi: string): void => void (reparations.includes(quoi) || reparations.push(quoi));
   const carte = estObjet(b['carte']) ? lireCarte(b['carte'], reparer) : null;
-  if (typeof carte === 'string') return { ok: false, raison: carte };
+  if (typeof carte === 'string') {
+    // Plus ancienne, et non plus récente : une page restée sur une vieille version du jeu ne doit pas condamner un pays neuf.
+    const { generateur, graine } = b['carte'] as Brut;
+    const perimee = carte === CARTE_CHANGEE && typeof generateur === 'number' && generateur < VERSION_GENERATEUR;
+    return { ok: false, raison: carte, ...(perimee && { perimee: { graine: graine as number } }) };
+  }
   const defaut = etatInitial();
   const t = b['terrain'] as Brut;
   const h = estObjet(b['horloge']) ? b['horloge'] : {};
@@ -148,12 +173,15 @@ function lire(b: Brut, version: number): Lecture {
       horloge: { ...etat.horloge, jour: Number.isSafeInteger(jour) && (jour as number) >= 0 ? (jour as number) : 0 },
       carte,
     };
+    const simulation = lireSimulation(b['simulation']);
+    if (simulation) etat = { ...etat, simulation };
+    else if (b['simulation'] !== undefined) reparer('Les gens et leurs réserves étaient illisibles : ils repartent de zéro.');
   }
 
   // Un seul usage par identifiant : les doublons et les absents en reçoivent un neuf, pris au-dessus de tous les autres.
   const numero = (source: unknown): number => numeroDe(typeof source === 'string' ? source : '');
-  const maisonsBrutes = liste(b['maisons']);
-  const elements = [...maisonsBrutes.flatMap((m) => [m, ...liste(m['pieces']), ...liste(m['ouvertures'])]), ...liste(b['meubles']), ...liste(b['exterieurs']), ...liste(b['traces'])];
+  const maisonsBrutes = [...liste(b['maisons']), ...liste(b['enceintes'])];
+  const elements = [...maisonsBrutes.flatMap((m) => [m, ...['pieces', 'ouvertures', 'coins', 'murs', 'salles', 'souvenirs'].flatMap((k) => liste(m[k]))]), ...liste(b['meubles']), ...liste(b['exterieurs']), ...liste(b['traces'])];
   const n = numeros(etat, Math.max(compteurValable(b['compteur']) ? b['compteur'] : 0, ...elements.map((e) => numero(e['id']))));
   const pris = new Set<string>();
   const identifier = (v: unknown, genre: string): string => {
@@ -169,6 +197,21 @@ function lire(b: Brut, version: number): Lecture {
   for (const m of maisonsBrutes) {
     const id = identifier(m['id'], 'maison');
     const maison: PlanMaison = { id, x: nombre(m['x'], 0), y: nombre(m['y'], 0), angle: nombre(m['angle'], 0), pieces: [], ouvertures: [], toit: connu(TOITS, m['toit'], 'chaume'), graine: nombre(m['graine'], 1) };
+    Object.assign(maison, lireHabitudes(m));
+    const proprietaire = texte(m['proprietaire']);
+    if (proprietaire) maison.proprietaire = proprietaire;
+    if (Array.isArray(m['murs'])) {
+      const lue = lireMurs(maison, m, { identifier, neuf: (genre) => n.id(genre === 'salle' ? 'piece' : genre), reparer, bonCoin: (c) => dansTerrain(etat.terrain, versMonde(maison, c), -0.01) });
+      if (!lue) {
+        reparer('Une maison sans murs a été retirée.');
+        continue;
+      }
+      const b0 = boiteMaison(lue);
+      const gene = maisonsAutour(etat, b0, 1).some((x) => contoursMonde(x).some((c) => contoursMonde(lue).some((d) => penetration(c, d).profondeur > 0.1)));
+      if (gene || horsDeChezSoi(etat, { maison: lue })) reparer('Une maison impossible a été retirée.');
+      else etat = lue.pieces.length ? { ...etat, maisons: [...etat.maisons, lue] } : { ...etat, enceintes: [...(etat.enceintes ?? []), lue] };
+      continue;
+    }
     for (const p of liste(m['pieces'])) {
       const piece: Piece = { id: identifier(p['id'], 'piece'), contour: points(p['contour']), sol: connu(SOLS, p['sol'], 'terre_battue'), mur: connu(MURS, p['mur'], 'bois') };
       const essai = { ...maison, pieces: [...maison.pieces, piece] };
@@ -221,9 +264,9 @@ function lire(b: Brut, version: number): Lecture {
     const dernier = meubles[meubles.length - 1]!;
     const place = poseMonde(etat, dernier);
     const { l: large, h: long } = tailleMeuble(dernier);
-    if (!enTravers(maisonsAutour(etat, boitePoint(place), 8).flatMap((x) => contoursMonde(x)), place, place.angle, large, long) && !(dernier.maisonId === null && horsDeChezSoi(etat, { meuble: dernier }))) continue;
+    if (!malPlace(etat, place, large, long) && !(dernier.maisonId === null && horsDeChezSoi(etat, { meuble: dernier }))) continue;
     meubles.pop();
-    const libre = calerMeuble(etat, place, place.angle, large, long);
+    const libre = placerMeuble(etat, place, place.angle, large, long);
     reparer(libre ? 'Un meuble en travers d’un mur a été rangé à côté.' : 'Un meuble en travers d’un mur a été retiré.');
     if (libre) meubles.push(rattacherA(dernier, pieceSous(etat, libre)?.maison ?? null, { ...place, ...libre }));
   }
@@ -269,5 +312,26 @@ function lire(b: Brut, version: number): Lecture {
     }
     traces.push(avecPonts(etat, { id: identifier(x['id'], 'trace'), type, modele: modele(x['modele'], fiche.modeles.length), graine: nombre(x['graine'], 1), trace, ferme, ...lireTexte(type, x['texte']) } satisfies TraceEcrite));
   }
-  return { ok: true, etat: normaliser({ ...etat, meubles, exterieurs, traces, compteur: n.compteur } as EtatModele, n), reparations };
+  etat = { ...etat, ...lireBattants(batis(etat), b['portes'], b['volets']) };
+  const fini = { ...etat, meubles, exterieurs, traces, compteur: n.compteur } as EtatModele;
+  // Des maisons en pièces accolées se réunissent ; celles faites de murs sont déjà d'aplomb.
+  return { ok: true, etat: batis(fini).some(estEnMurs) ? fini : normaliser(fini, n), reparations };
+}
+
+/** Un meuble est-il en travers d'un mur ? Dans une maison faite de murs, seuls ses murs comptent : pas la découpe d'une pièce en L. */
+function malPlace(etat: EtatJeu, place: Vec & { angle: number }, l: number, h: number): boolean {
+  const autour = batisAutour(etat, boitePoint(place), 8);
+  const emprise = noyau(place, place.angle, l, h);
+  if (autour.some((m) => estEnMurs(m) && mursMonde(m).some(([p, q]) => segmentDans(emprise, p, q)))) return true;
+  const dansMurs = autour.some((m) => estEnMurs(m) && contoursMonde(m).some((c) => contient(c, place)));
+  return !dansMurs && enTravers(autour.filter((m) => !estEnMurs(m)).flatMap((m) => contoursMonde(m)), place, place.angle, l, h);
+}
+
+/** Convertit en murs toutes les maisons encore faites de pièces. Rend l'état lui-même s'il n'y en a pas. */
+export function mettreEnMurs(etat: EtatJeu): EtatJeu {
+  if (etat.maisons.every((m) => estEnMurs(m))) return etat;
+  const n = numeros(etat);
+  // Une maison trop mal jointe pour être convertie reste comme elle est.
+  const maisons = etat.maisons.map((m) => versMurs(m, (genre) => n.id(genre === 'salle' ? 'piece' : genre)) ?? m);
+  return { ...etat, maisons, compteur: n.compteur };
 }

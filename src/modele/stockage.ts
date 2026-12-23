@@ -1,6 +1,6 @@
 import type { EtatJeu } from '../jeu/contrat';
 import { type PlanPersonnel, deserialiserPlans, serialiserPlans } from './plans';
-import { type Lecture, deserialiser, serialiser } from './sauvegarde';
+import { type Lecture, type Perimee, deserialiser, serialiser } from './sauvegarde';
 
 /**
  * Rangement des sauvegardes : IndexedDB, sinon localStorage, sinon la mémoire de l'onglet.
@@ -104,8 +104,9 @@ export interface Magasin<T> {
   /**
    * Dernière valeur lisible, ou null s'il n'y en a pas. `erreur` dit ce qui n'a pas pu être lu ; elle peut
    * accompagner une valeur : la sauvegarde la plus récente est perdue, et c'est une plus ancienne qui est rendue.
+   * `perimee` : tout a pu être lu, et il n'y a que des parties d'une ancienne carte. Rien n'est à sauver ici.
    */
-  charger(): Promise<{ valeur: T | null; erreur?: string; reparations?: string[] }>;
+  charger(): Promise<{ valeur: T | null; erreur?: string; reparations?: string[]; perimee?: Perimee }>;
   /**
    * Demande une sauvegarde, à chaque action validée. Une copie de secours est écrite AVANT le retour de l'appel
    * (sauf partie très lourde, voir `SECOURS_MAX`) : recharger la page aussitôt ne perd rien. L'écriture principale
@@ -141,7 +142,7 @@ function ouvrirEnveloppe(texte: string): { date?: unknown; contenu?: unknown; ef
   }
 }
 
-export type Decodage<T> = { ok: true; valeur: T; reparations?: string[] } | { ok: false; raison: string };
+export type Decodage<T> = { ok: true; valeur: T; reparations?: string[] } | { ok: false; raison: string; perimee?: Perimee };
 
 export function creerMagasin<T>(cle: string, coder: (v: T) => string, decoder: (s: string) => Decodage<T>, options: { supports?: Support[]; delaiMs?: number; secoursMax?: number } = {}): Magasin<T> {
   const supports = options.supports ?? supportsDisponibles();
@@ -236,6 +237,9 @@ export function creerMagasin<T>(cle: string, coder: (v: T) => string, decoder: (
         let erreur: string | undefined;
         let abimee: string | undefined;
         let secoursAbime = false;
+        let perimee: Perimee | undefined;
+        /** Une copie abîmée ou un support muet : on ne peut pas dire que tout est périmé. */
+        let doute = false;
         for (const s of supports) {
           try {
             const texte = await avecPatience(s.lire(cle));
@@ -245,22 +249,29 @@ export function creerMagasin<T>(cle: string, coder: (v: T) => string, decoder: (
             if (c && typeof c.contenu === 'string') copies.push({ date, contenu: c.contenu });
             else if (c?.efface === true) copies.push({ date, contenu: null });
             // Une copie de secours illisible se tait : la copie principale suffit, et s'il n'y en a pas, on le dira plus bas.
-            else if (s === secours && s !== supports[0]) secoursAbime = true;
-            else abimee ??= 'La sauvegarde est abîmée : elle est illisible.';
+            else if (s === secours && s !== supports[0]) secoursAbime = doute = true;
+            else {
+              doute = true;
+              abimee ??= 'La sauvegarde est abîmée : elle est illisible.';
+            }
           } catch {
+            doute = true;
             // Support en panne (navigation privée…) : on ne sait pas s'il contenait quelque chose.
             erreur ??= 'La sauvegarde n’a pas pu être lue.';
           }
         }
         for (const c of copies.sort((a, b) => b.date - a.date)) {
           numero = Math.max(numero, c.date);
+          // Effacée : les copies plus anciennes ne comptent plus.
           if (c.contenu === null) return { valeur: null };
           const d = decoder(c.contenu);
           if (d.ok) return { valeur: d.valeur, ...(abimee && { erreur: 'La dernière sauvegarde est illisible : une plus ancienne a été retrouvée.' }), ...(d.reparations?.length && { reparations: d.reparations }) };
           abimee ??= d.raison;
+          if (d.perimee) perimee ??= d.perimee;
+          else doute = true;
         }
         erreur = abimee ?? (secoursAbime ? 'La sauvegarde est abîmée : elle est illisible.' : erreur);
-        return { valeur: null, ...(erreur && { erreur }) };
+        return { valeur: null, ...(erreur && { erreur }), ...(perimee && !doute && { perimee }) };
       }),
     sauver: (valeur) =>
       new Promise((oui) => {

@@ -1,5 +1,5 @@
 import type { Saison, TailleCarte } from '../carte/contrat';
-import { COTE_CARTE, SAISONS } from '../carte/contrat';
+import { COTE_CARTE, SAISONS, VERSION_GENERATEUR } from '../carte/contrat';
 import type { EtatJeu } from '../jeu/contrat';
 import { creerAlea } from '../rendu/alea';
 import { climatDe, jourDe } from './horloge';
@@ -35,6 +35,14 @@ export interface FichePays {
   dateJeu: number;
   /** Place prise par la sauvegarde, en caractères (environ des octets). */
   poids: number;
+  /** Version de la carte quand on l'a vu pour la dernière fois ; absente des listes d'avant. */
+  generateur?: number;
+}
+
+/** Pays effacés parce que la carte du jeu a changé : à dire une fois au joueur, ils ne reviendront pas au chargement suivant. */
+export interface PaysRetires {
+  nombre: number;
+  noms: readonly string[];
 }
 
 type Refus = { ok: false; raison: string };
@@ -43,8 +51,11 @@ export type OuverturePays = { ok: true; id: string; etat: EtatJeu; avis?: string
 export type AjoutPays = { ok: true; fiche: FichePays; avis?: string } | Refus;
 
 export interface CollectionPays {
-  /** À appeler une fois, avant tout le reste. Reprend au passage le pays unique des versions précédentes. */
-  charger(): Promise<{ pays: readonly FichePays[]; dernier: string | null; avis?: string }>;
+  /**
+   * À appeler une fois, avant tout le reste. Reprend au passage le pays unique des versions précédentes, et efface
+   * les pays d'une ancienne carte (`retires`, absent s'il n'y en a pas).
+   */
+  charger(): Promise<{ pays: readonly FichePays[]; dernier: string | null; avis?: string; retires?: PaysRetires }>;
   /** Les pays, du dernier joué au plus ancien. */
   lister(): readonly FichePays[];
   /** Pays ouvert en ce moment, ou null. */
@@ -127,7 +138,7 @@ function decoder(texte: string): Decodage<Pays> {
     if (typeof v === 'string') nom = nettoyer(v);
   } catch { /* le nom se retrouve par la graine */ }
   const r = deserialiser(texte.slice(fin + 1));
-  if (!r.ok) return r;
+  if (!r.ok) return { ...r, ...(r.perimee && { perimee: { ...r.perimee, ...(nom && { nom }) } }) };
   if (!r.etat.carte) return { ok: false, raison: PAS_UNE_CARTE };
   return { ok: true, valeur: { nom: nom || nomDePays(r.etat.carte.graine), etat: r.etat }, reparations: r.reparations };
 }
@@ -143,7 +154,7 @@ function decoderListe(texte: string): Decodage<Liste> {
       return [{
         id: f.id, nom: nettoyer(typeof f.nom === 'string' ? f.nom : '') || nomDePays(nombre(f.graine)), graine: typeof f.graine === 'number' ? f.graine : 0, taille: f.taille,
         saison: SAISONS.find((s) => s === f.saison) ?? 'printemps', jourDeSaison: nombre(f.jourDeSaison), annee: nombre(f.annee), jour: nombre(f.jour), surface: nombre(f.surface),
-        maisons: nombre(f.maisons), dateJeu: nombre(f.dateJeu), poids: nombre(f.poids),
+        maisons: nombre(f.maisons), dateJeu: nombre(f.dateJeu), poids: nombre(f.poids), ...(typeof f.generateur === 'number' && { generateur: f.generateur }),
       }];
     });
     return { ok: true, valeur: { pays, dernier: typeof b.dernier === 'string' ? b.dernier : null, suite: nombre(b.suite) } };
@@ -154,7 +165,7 @@ function decoderListe(texte: string): Decodage<Liste> {
 
 function resumer(id: string, nom: string, etat: EtatJeu, dateJeu: number, poids: number): FichePays {
   const { saison, jourDeSaison, annee } = climatDe(etat);
-  return { id, nom, graine: etat.carte!.graine, taille: etat.carte!.taille, saison, jourDeSaison, annee, jour: Math.floor(jourDe(etat)), surface: surfaceTerrain(etat), maisons: etat.maisons.length, dateJeu, poids };
+  return { id, nom, graine: etat.carte!.graine, taille: etat.carte!.taille, saison, jourDeSaison, annee, jour: Math.floor(jourDe(etat)), surface: surfaceTerrain(etat), maisons: etat.maisons.length, dateJeu, poids, generateur: etat.carte!.generateur };
 }
 
 /** Les pays gardés dans ce navigateur. Une seule collection par page ; appeler `brancherCarte` puis `charger` d'abord. */
@@ -219,6 +230,22 @@ export function creerCollectionPays(options: OptionsMagasin = {}): CollectionPay
     return { ok: true, id, etat, ...(r.erreur && { avis: r.erreur }), ...(r.reparations && { reparations: r.reparations }) };
   };
 
+  /** Noms des pays effacés par ce chargement. */
+  const retires: string[] = [];
+  /** Efface les pays d'une ancienne carte. Seule leur sauvegarde fait foi ; on ne relit que ceux dont la liste ne garantit pas la version. */
+  const retirerPerimes = async (): Promise<void> => {
+    for (const f of liste.pays) {
+      if (f.generateur === VERSION_GENERATEUR) continue;
+      const r = await magasin(f.id).charger();
+      if (r.valeur) noter({ pays: liste.pays.map((x) => (x.id === f.id ? { ...x, generateur: VERSION_GENERATEUR } : x)) });
+      if (!r.perimee) continue;
+      retires.push(f.nom);
+      const efface = magasin(f.id).effacer();
+      liste = { ...liste, pays: liste.pays.filter((x) => x.id !== f.id) };
+      await Promise.all([efface, rangementListe.sauverMaintenant(liste)]);
+    }
+  };
+
   /** Pays présents dans le stockage mais absents de la liste : liste perdue, ou page fermée au mauvais moment. */
   const retrouver = async (): Promise<number> => {
     const cles = new Set<string>();
@@ -238,7 +265,10 @@ export function creerCollectionPays(options: OptionsMagasin = {}): CollectionPay
         mettreFiche(resumer(id, nomLibre(r.valeur.nom, r.valeur.etat.carte!.graine), r.valeur.etat, Date.now(), coder(r.valeur).length));
         retrouves++;
         // Un effacement interrompu : on le termine. Un pays illisible, lui, est laissé en place.
-      } else if (!r.erreur) await m.effacer();
+      } else if (r.perimee || !r.erreur) {
+        if (r.perimee) retires.push(r.perimee.nom ?? nomDePays(r.perimee.graine));
+        await m.effacer();
+      }
     }
     return retrouves;
   };
@@ -247,6 +277,10 @@ export function creerCollectionPays(options: OptionsMagasin = {}): CollectionPay
   const migrer = async (): Promise<string | undefined> => {
     const ancien = magasinCarte(reglages);
     const r = await ancien.charger();
+    if (r.perimee) {
+      retires.push(nomDePays(r.perimee.graine));
+      return void (await ancien.effacer());
+    }
     if (!r.valeur) return r.erreur;
     if (!r.valeur.carte) return undefined;
     // Déjà rangé la dernière fois, mais la page s'est fermée avant l'effacement : il ne reste qu'à effacer.
@@ -295,13 +329,14 @@ export function creerCollectionPays(options: OptionsMagasin = {}): CollectionPay
     charger: async () => {
       const r = await rangementListe.charger();
       if (r.valeur) liste = { ...r.valeur, pays: [...r.valeur.pays].sort((a, b) => b.dateJeu - a.dateJeu) };
+      await retirerPerimes();
       const retrouves = await retrouver();
       const migration = await migrer();
       const perdue = r.erreur && (retrouves ? 'La liste des pays était abîmée : elle a été refaite.' : r.valeur ? undefined : r.erreur);
       if (liste.dernier && !ficheDe(liste.dernier)) noter({ dernier: null });
       const dernier = liste.dernier ?? liste.pays[0]?.id ?? null;
       const avis = migration ?? perdue;
-      return { pays: liste.pays, dernier, ...(avis && { avis }) };
+      return { pays: liste.pays, dernier, ...(avis && { avis }), ...(retires.length && { retires: { nombre: retires.length, noms: retires } }) };
     },
     lister: () => liste.pays,
     ouvert: () => (courant && ficheDe(courant.id)) ?? null,

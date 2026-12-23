@@ -7,7 +7,13 @@ import { type Plugin } from 'vite';
  * ni `npm run dev`, ni les pages en un seul fichier (fichier-unique.mjs) ne reçoivent quoi que ce soit.
  */
 
+/** Chapitre en cours du jeu : premier chiffre du numéro de version. À changer à chaque nouveau chapitre. */
+const CHAPITRE = 2;
+
+/** Numéro lisible de la version : « v2.020 » au vingtième envoi en ligne ; à défaut, le commit. */
 function commit(): string {
+  const envoi = Number(process.env['GITHUB_RUN_NUMBER']);
+  if (Number.isInteger(envoi) && envoi > 0) return `v${CHAPITRE}.${String(envoi).padStart(3, '0')}`;
   const connu = process.env['GITHUB_SHA'];
   if (connu) return connu.slice(0, 7);
   try {

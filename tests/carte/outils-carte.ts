@@ -1,6 +1,9 @@
 /** Mesures partagées par les tests de la carte. */
 import { distanceDepart, sauvagesDuBloc, type Carte, type Sauvage, type TailleCarte, COTE_BLOC_SAUVAGES, SOLS } from '../../src/carte';
 
+import { EXTERIEUR } from '../../src/donnees/exterieur';
+import { ROCHERS } from '../../src/donnees/nature';
+
 export const TAILLES: readonly TailleCarte[] = ['petite', 'moyenne', 'grande'];
 export const S = (nom: (typeof SOLS)[number]): number => SOLS.indexOf(nom);
 
@@ -38,3 +41,15 @@ export function seCoupent(a: Point, b: Point, c: Point, d: Point): boolean {
   const cote = (p: Point, q: Point, r: Point): number => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
   return cote(a, b, c) * cote(a, b, d) < 0 && cote(c, d, a) * cote(c, d, b) < 0;
 }
+
+/** Rayon à l'échelle 1 et nombre de modèles d'un sauvage. */
+export const fiche = (s: Sauvage): { rayon: number; modeles: number } => {
+  if (s.type in ROCHERS) {
+    const f = ROCHERS[s.type as keyof typeof ROCHERS];
+    return { rayon: f.modeles[s.modele]!.rayon, modeles: f.modeles.length };
+  }
+  const f = EXTERIEUR[s.type as keyof typeof EXTERIEUR];
+  if (f?.mode !== 'pose') throw new Error(`type inconnu : ${s.type}`);
+  return { rayon: f.rayon, modeles: f.modeles.length };
+};
+export const rayonDe = (s: Sauvage): number => fiche(s).rayon * s.echelle;

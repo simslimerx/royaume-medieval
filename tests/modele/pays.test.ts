@@ -270,3 +270,106 @@ it('sans rien pour ranger (vieux navigateur), la collection marche en mémoire',
   expect(bien(await c.ouvrir(a.id)).etat).toEqual(a.etat);
   vi.unstubAllGlobals();
 });
+
+describe('la carte du jeu a changé', () => {
+  type Nav = ReturnType<typeof navigateur>;
+  /** Fait passer des sauvegardes (et la liste) à une autre version du générateur ; ou, pour la liste, retire la version. */
+  const versionner = (n: Nav, cles: (k: string) => boolean, v: number) => {
+    for (const m of [n.idb, n.local]) for (const [k, t] of m) if (cles(k)) m.set(k, t.replace(/(generateur\W+?)\d+/g, `$1${v}`));
+  };
+  const cle = (id: string) => (k: string) => k === id || k.endsWith(`/${id}`);
+  const tout = (k: string) => !/partie|plans/.test(k);
+  const clesPays = (n: Nav) => [...n.idb.keys(), ...n.local.keys()].filter((k) => /pays-\d|carte/.test(k));
+
+  it('efface les anciens pays, le dit une fois, et laisse l’Atelier et les plans', async () => {
+    const n = navigateur();
+    const un = await ouvrirPage(n);
+    await cree(un.c, 3, 'Brumeval');
+    await cree(un.c, 4, 'Ormelande');
+    await un.c.finir();
+    await magasinPartie({ supports: un.supports }).sauverMaintenant(etatInitial());
+    n.idb.set('plans', 'mes plans');
+    versionner(n, tout, 1);
+    const deux = await ouvrirPage(n);
+    expect(deux.depart).toMatchObject({ pays: [], dernier: null, retires: { nombre: 2 } });
+    expect([...deux.depart.retires!.noms].sort()).toEqual(['Brumeval', 'Ormelande']);
+    expect(deux.depart.avis).toBeUndefined();
+    expect(clesPays(n)).toEqual([]);
+    expect((await magasinPartie({ supports: deux.supports }).charger()).valeur).toEqual(etatInitial());
+    expect(n.idb.get('plans')).toBe('mes plans');
+    const { id } = await cree(deux.c, 5);
+    expect(id).toBe('pays-3');
+    await deux.c.finir();
+    const trois = await ouvrirPage(n);
+    expect(trois.depart.retires).toBeUndefined();
+    expect(trois.depart.pays).toHaveLength(1);
+  });
+
+  it('garde les pays d’aujourd’hui, même si la liste ne dit pas leur version', async () => {
+    const n = navigateur();
+    const un = await ouvrirPage(n);
+    const a = await cree(un.c, 3, 'Ancien');
+    const b = await cree(un.c, 4, 'Neuf');
+    await un.c.finir();
+    versionner(n, cle(a.id), 1);
+    versionner(n, cle('liste-pays'), 1);
+    const { c, depart } = await ouvrirPage(n);
+    expect(depart.pays.map((f) => f.nom)).toEqual(['Neuf']);
+    expect(depart.retires).toEqual({ nombre: 1, noms: ['Ancien'] });
+    expect(bien((await c.reprendre())!).id).toBe(b.id);
+  });
+
+  it('retrouve et efface aussi un ancien pays absent de la liste, et l’ancien pays unique', async () => {
+    const n = navigateur();
+    const un = await ouvrirPage(n);
+    await cree(un.c, 3, 'Perdu');
+    await un.c.finir();
+    await magasinCarte({ supports: un.supports }).sauverMaintenant(nouvellePartieCarte({ taille: 'petite', graine: 9 }));
+    for (const m of [n.idb, n.local]) for (const k of [...m.keys()]) if (k.includes('liste')) m.delete(k);
+    versionner(n, tout, 1);
+    const { depart } = await ouvrirPage(n);
+    expect(depart.retires).toEqual({ nombre: 2, noms: ['Perdu', nomDePays(9)] });
+    expect(clesPays(n)).toEqual([]);
+  });
+
+  it('n’efface ni un pays plus récent, ni un pays abîmé, ni un pays mal lu', async () => {
+    const n = navigateur();
+    const un = await ouvrirPage(n);
+    const ids = [await cree(un.c, 3), await cree(un.c, 4), await cree(un.c, 5)].map((r) => r.id);
+    await un.c.finir();
+    versionner(n, tout, 1);
+    versionner(n, cle(ids[0]!), 99);
+    n.idb.set(ids[1]!, 'charabia');
+    // Le troisième : une ancienne copie de secours, et un stockage principal qui refuse de répondre.
+    n.local.set(`royaume-medieval/${ids[2]!}`, n.idb.get(ids[2]!)!);
+    const page = n.page();
+    const [principal, ...autres] = page.supports;
+    const lire = principal!.lire;
+    const supports = [{ ...principal!, lire: (k: string) => (k === ids[2] ? Promise.reject(new Error('panne')) : lire(k)) }, ...autres];
+    const depart = await creerCollectionPays({ supports, delaiMs: 0 }).charger();
+    expect(depart.retires).toBeUndefined();
+    expect(depart.pays).toHaveLength(3);
+    for (const id of ids) expect(n.idb.has(id)).toBe(true);
+  });
+
+  it('refuse une partie collée d’une ancienne carte', () => {
+    const texte = serialiser(nouvellePartieCarte({ taille: 'petite', graine: 3 })).replace(/"generateur":\d+/, '"generateur":1');
+    expect(deserialiser(texte)).toMatchObject({ ok: false, raison: 'Cette partie utilise une carte que cette version du jeu ne sait plus dessiner.' });
+  });
+});
+
+it('les pays d’avant les murs restent tous là, et s’ouvrent faits de murs', async () => {
+  const n = navigateur();
+  const un = await ouvrirPage(n);
+  const { id, etat } = await cree(un.c, 3, 'Brumeval');
+  const maison = ok(creerPiece(etat, p(90, 90), p(95, 94))).etat;
+  await un.c.sauverMaintenant(maison);
+  await cree(un.c, 4, 'Ormelande');
+  await un.c.finir();
+  for (const m of [n.idb, n.local]) for (const [k, t] of m) if (/pays-\d/.test(k)) m.set(k, t.replace(/(version\W+?)3/, '$12'));
+  const { c, depart } = await ouvrirPage(n);
+  expect([depart.pays.map((f) => f.nom).sort(), depart.retires, depart.avis]).toEqual([['Brumeval', 'Ormelande'], undefined, undefined]);
+  const r = bien(await c.ouvrir(id));
+  expect(r.reparations ?? []).toEqual([]);
+  expect(r.etat.maisons[0]).toMatchObject({ id: maison.maisons[0]!.id, murs: [{}, {}, {}, {}] });
+});

@@ -1,0 +1,79 @@
+import { DUREE_JOUR_S, type EtatJeu } from '../jeu/contrat';
+import { ALLURES, auMatin } from '../modele/horloge';
+import { accorderPlantations, pousser } from './champs';
+import { accorderChantiers } from './chantiers';
+import { CASES_MAX } from './chemin';
+import { envoyerMessager } from './visites';
+import { degager, vivre } from './gens';
+import { MINUTES_JOUR, type Monde, fermer, ouvrir, situer } from './monde';
+import { accorderStocks, gater } from './stocks';
+import { repousser } from './travaux';
+
+/** Le temps qui passe. */
+
+/** Minutes entières écoulées depuis le début de la partie. La marge efface les restes de calcul (59,9999999). */
+const minutes = (etat: EtatJeu): number => (etat.horloge.jour ?? 0) * MINUTES_JOUR + Math.floor(etat.horloge.heure * 60 + 1e-6);
+
+function avancerHorloge(etat: EtatJeu, heures: number): EtatJeu {
+  const t = etat.horloge.heure + heures;
+  // Le même arrondi que le modèle et la sauvegarde : une partie relue garde exactement son heure.
+  const r = ((t % 24) + 24) % 24;
+  const heure = r >= 24 ? 0 : r;
+  const jours = Math.round((t - heure) / 24);
+  return { ...etat, horloge: { ...etat.horloge, heure, ...(etat.carte && { jour: (etat.horloge.jour ?? 0) + jours }) } };
+}
+
+/** Met la simulation d'accord avec ce que le joueur a posé, déplacé ou enlevé. `demolir` : le temps passe, ce qui est enlevé est perdu. */
+export function accorder(m: Monde, demolir = false): void {
+  accorderChantiers(m, demolir);
+  accorderStocks(m);
+  accorderPlantations(m);
+  degager(m);
+}
+
+function unPas(m: Monde): void {
+  m.sim.pas++;
+  m.budget = CASES_MAX;
+  const avant = m.etat;
+  const partis = new Set<string>();
+  for (let i = 0; i < m.sim.personnes.length; i++) if (!vivre(m, i)) partis.add(m.sim.personnes[i]!.id);
+  if (partis.size) m.sim.personnes = m.sim.personnes.filter((p) => !partis.has(p.id));
+  // Un arbre abattu, un rocher posé : le monde a changé.
+  if (m.etat !== avant) accorder(m, true);
+  if (m.sim.pas % 60) return;
+  pousser(m);
+  envoyerMessager(m);
+  const perimes = Object.entries(m.sim.inaccessibles).filter(([, pas]) => pas > m.sim.pas);
+  if (perimes.length !== Object.keys(m.sim.inaccessibles).length) m.sim.inaccessibles = Object.fromEntries(perimes);
+  if (m.sim.pas % MINUTES_JOUR) return;
+  gater(m);
+  repousser(m);
+}
+
+/**
+ * Fait passer `heures` heures de jeu : l'horloge et, sur la carte, la vie des gens. Sans simulation (Atelier), l'horloge seule.
+ * Tout avance par minutes entières : dix petits appels donnent la même chose qu'un grand.
+ */
+export function avancer(etat: EtatJeu, heures: number): EtatJeu {
+  if (!(heures > 0) || !Number.isFinite(heures)) return etat;
+  const apres = avancerHorloge(etat, heures);
+  if (!etat.simulation || !etat.carte) return auMatin(apres, etat.horloge.heure, etat.horloge.heure + heures);
+  const [debut, fin] = [minutes(etat), minutes(apres)];
+  if (fin <= debut) return apres;
+  const m = ouvrir(etat);
+  accorder(m, true);
+  for (let t = debut + 1; t <= fin; t++) {
+    const h = ((t - 1) % MINUTES_JOUR) / 60;
+    m.etat = auMatin(m.etat, h, h + 1 / 60);
+    situer(m, t);
+    unPas(m);
+  }
+  return { ...fermer(m), horloge: apres.horloge };
+}
+
+/** Au plus une seconde réelle d'un coup : après une longue pause de l'onglet, on ne rattrape pas une journée. */
+const SECONDES_MAX = 1;
+/** À chaque image, à la place de `avancer` du modèle : `secondes` réelles, à la vitesse choisie. En pause, rend l'état lui-même. */
+export function avancerPartie(etat: EtatJeu, secondes: number): EtatJeu {
+  return avancer(etat, ((Math.min(SECONDES_MAX, secondes) * 24) / DUREE_JOUR_S) * ALLURES[etat.horloge.vitesse]);
+}

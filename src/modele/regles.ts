@@ -3,7 +3,8 @@ import type { EtatJeu, ExterieurPose, MeublePose, Terrain, TracePose } from '../
 import type { Vec } from '../rendu/contrat';
 import { type Boite, polygoneRegulier } from '../rendu/formes';
 import { boiteMaison, contoursMonde, tailleMeuble } from './etat';
-import { maisonsAutour, objetsAutour, tracesAutour } from './index-spatial';
+import { batisAutour, maisonsAutour, objetsAutour, tracesAutour } from './index-spatial';
+import { type Trait, croise, mursLibres } from './murs-monde';
 import { LIEU_PROTEGE, PHRASES_SAUVAGES, chezSoi, gene, lieuxDe, maisonsPres, rayonSauvage, sauvagesPres, zoneLieu, zoneSauvage } from './monde';
 import { estRoute, examinerTrace } from './ponts';
 import { aire, boite, cote, croix, distance, distancePolygone, enfoncement, intersection, largeurMin, moins, penetration, plus, projeter, rectangle, scalaire, segmentDans } from './geometrie';
@@ -127,7 +128,7 @@ const loin = (contour: readonly Vec[], points: readonly Vec[], marge: number): b
 
 export const eloignes = (a: readonly Vec[], b: readonly Vec[]): boolean => loin(a, b, 0);
 
-const touchePied = (contour: readonly Vec[], e: ExterieurPose): boolean => toucheRond(contour, e, rayonPied(e));
+export const touchePied = (contour: readonly Vec[], e: ExterieurPose): boolean => toucheRond(contour, e, rayonPied(e));
 const toucheRond = (contour: readonly Vec[], e: Vec, rayon: number): boolean => {
   const r = rayon - TOLERANCE;
   const a = boiteDe(contour);
@@ -165,7 +166,7 @@ export function rayonGenant(e: ExterieurPose): number {
   const t = tailleObjet(e);
   return Math.max(rayonPied(e), t ? Math.hypot(t.l, t.h) / 2 : 0);
 }
-const mord = (a: readonly Vec[], b: readonly Vec[]): boolean => !loin(a, b, -JEU_OBJET) && penetration(a, b).profondeur > JEU_OBJET;
+export const mord = (a: readonly Vec[], b: readonly Vec[]): boolean => !loin(a, b, -JEU_OBJET) && penetration(a, b).profondeur > JEU_OBJET;
 
 /** Segments d'un tracé, y compris celui qui le ferme. */
 export function segmentsTrace(t: Pick<TracePose, 'trace' | 'ferme'>): [Vec, Vec][] {
@@ -174,7 +175,7 @@ export function segmentsTrace(t: Pick<TracePose, 'trace' | 'ferme'>): [Vec, Vec]
   return res;
 }
 
-function traverse(contour: readonly Vec[], t: Pick<TracePose, 'trace' | 'ferme'>): [Vec, Vec] | null {
+export function traverse(contour: readonly Vec[], t: Pick<TracePose, 'trace' | 'ferme'>): [Vec, Vec] | null {
   if (loin(contour, t.trace, 0)) return null;
   for (const [a, b] of segmentsTrace(t)) {
     const s = segmentDans(contour, a, b, JEU_TRACE);
@@ -196,7 +197,7 @@ function solOccupe(e: ExterieurPose): Vec[] {
 /** Ce qui, d'une chose posée, n'est pas sur son terrain ; null si tout va bien (toujours, en Atelier). */
 export function horsDeChezSoi(etat: EtatJeu, x: { maison?: PlanMaison; objet?: ExterieurPose; meuble?: MeublePose; trace?: TracePose }): Vec[] | null {
   if (!etat.carte) return null;
-  if (x.maison) return contoursMonde(x.maison).find((c) => !chezSoi(etat, c)) ?? null;
+  if (x.maison) return contoursMonde(x.maison).find((c) => !chezSoi(etat, c)) ?? mursLibres(x.maison).find(([a, b]) => !murChezSoi(etat, a, b))?.slice() ?? null;
   if (x.objet && estMural(x.objet.type)) return null;
   if (x.objet) return chezSoi(etat, solOccupe(x.objet)) ? null : (empriseObjet(x.objet) ?? solOccupe(x.objet));
   if (x.meuble) {
@@ -208,6 +209,16 @@ export function horsDeChezSoi(etat: EtatJeu, x: { maison?: PlanMaison; objet?: E
   const r = examinerTrace(etat, x.trace);
   return 'ponts' in r ? null : (r.zone ?? x.trace.trace);
 }
+
+/** Un mur droit est-il chez soi d'un bout à l'autre ? Par petits bouts : un trait posé juste sur la limite n'a pas d'épaisseur. */
+export function murChezSoi(etat: EtatJeu, a: Vec, b: Vec): boolean {
+  if (!etat.carte) return true;
+  const pas = Math.max(1, Math.ceil(distance(a, b) * 2));
+  const en = (t: number): Vec => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+  return Array.from({ length: pas }, (_, k) => chezSoi(etat, [en(k / pas), en((k + 1) / pas)])).every(Boolean);
+}
+const MUR_LA = 'Il y a un mur à cet endroit.';
+const mursAutour = (etat: EtatJeu, c: Vec, r: number): Trait[] => batisAutour(etat, boite([c]), r + 1).flatMap(mursLibres);
 
 /** Ce que la nature interdit sous un contour convexe : arbres et rochers sauvages, lieux à découvrir. */
 export function fauteNature(etat: EtatJeu, contour: readonly Vec[]): Faute | null {
@@ -270,6 +281,7 @@ function fautePied(etat: EtatJeu, e: ExterieurPose): Faute | null {
   if (!dansTerrain(etat.terrain, e, r)) return { raison: 'Cet objet sort du terrain.', zone };
   if (estMural(e.type)) return null;
   for (const m of maisonsAutour(etat, boite([e]), r + 1)) for (const c of contoursMonde(m)) if (touchePied(c, e)) return { raison: 'Il y a une maison à cet endroit.', zone };
+  if (mursAutour(etat, e, r).some(([a, b]) => projeter(e, a, b).d < r - TOLERANCE)) return { raison: MUR_LA, zone };
   if (!etat.carte) return null;
   if (horsDeChezSoi(etat, { objet: e })) return { raison: RAISONS.objetDehors, zone: empriseObjet(e) ?? zone };
   // On ne pose rien EN PLEIN sur un arbre ou un rocher sauvage ; à côté, si.
@@ -286,6 +298,7 @@ export function fauteEmprise(etat: EtatJeu, e: ExterieurPose): Faute | null {
   if (emprise.some((p) => !dansTerrain(etat.terrain, p, -JEU_OBJET))) return { raison: 'Cet objet sort du terrain.', zone: emprise };
   if (horsDeChezSoi(etat, { objet: e })) return { raison: RAISONS.objetDehors, zone: emprise };
   if (maisonsAutour(etat, boiteDe(emprise), 1).some((m) => contoursMonde(m).some((c) => mord(c, emprise)))) return { raison: 'Il y a une maison à cet endroit.', zone: emprise };
+  if (mursAutour(etat, e, rayonGenant(e)).some(([a, b]) => segmentDans(emprise, a, b, JEU_OBJET))) return { raison: MUR_LA, zone: emprise };
   if (voisinsGrands(etat, e).some((c) => mord(c, emprise))) return { raison: RAISONS.objet, zone: emprise };
   return estGrand(e) ? fauteNature(etat, solOccupe(e)) : null;
 }
@@ -324,6 +337,13 @@ export function calerPied(etat: EtatJeu, e: ExterieurPose): Vec | null {
       const face = c.map((_, i) => cote(c, i)).find((f) => Math.abs(scalaire(moins(p, f.a), f.n) - d) < 1e-9)!;
       p = borner(etat.terrain, plus(p, { x: face.n.x * (r - d), y: face.n.y * (r - d) }), r);
     }
+    for (const [a, b] of mursAutour(etat, p, r)) {
+      const q = projeter(p, a, b);
+      if (q.d >= r - TOLERANCE) continue;
+      const l = distance(a, b);
+      const u = q.d > 1e-6 ? { x: (p.x - q.point.x) / q.d, y: (p.y - q.point.y) / q.d } : { x: (b.y - a.y) / l, y: (a.x - b.x) / l };
+      p = borner(etat.terrain, plus(q.point, { x: u.x * r, y: u.y * r }), r);
+    }
   }
   return null;
 }
@@ -337,6 +357,11 @@ export function fauteTrace(etat: EtatJeu, t: Pick<TracePose, 'type' | 'trace' | 
       if (s) return { raison: 'Le tracé traverse une maison.', zone: s };
     }
   }
+  // Une clôture peut s'arrêter contre un mur, pas passer au travers.
+  for (const [a, b] of batisAutour(etat, boite(t.trace), 1).flatMap(mursLibres)) {
+    const s = segmentsTrace(t).find(([c, d]) => croise(a, b, c, d) && Math.min(projeter(c, a, b).d, projeter(d, a, b).d) > JEU_OBJET);
+    if (s) return { raison: 'Le tracé traverse un mur.', zone: s };
+  }
   if (!etat.carte) return null;
   const r = examinerTrace(etat, t);
   if (!('ponts' in r)) return r;
@@ -346,7 +371,7 @@ export function fauteTrace(etat: EtatJeu, t: Pick<TracePose, 'type' | 'trace' | 
 }
 
 /** Emprise d'un meuble réduite du jeu accepté. */
-const noyau = (c: Vec, angle: number, l: number, h: number): Vec[] => rectangle(c.x, c.y, Math.max(0.02, l - 2 * JEU_MEUBLE), Math.max(0.02, h - 2 * JEU_MEUBLE), angle);
+export const noyau = (c: Vec, angle: number, l: number, h: number): Vec[] => rectangle(c.x, c.y, Math.max(0.02, l - 2 * JEU_MEUBLE), Math.max(0.02, h - 2 * JEU_MEUBLE), angle);
 
 /** Vrai si le meuble tient dans la pièce sans traverser un mur. */
 export const tientDans = (contour: readonly Vec[], c: Vec, angle: number, l: number, h: number): boolean => noyau(c, angle, l, h).every((p) => enfoncement(contour, p) <= EPS);

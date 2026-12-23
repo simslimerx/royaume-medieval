@@ -1,13 +1,13 @@
 import { ficheExterieur } from '../../donnees/exterieur';
 import { MURS, TOITS } from '../../donnees/materiaux';
 import { FENETRES, PORTES } from '../../donnees/ouvertures';
-import type { PlanMaison } from '../../modele/plan';
+import { type PlanMaison, estEnMurs, segmentsMur } from '../../modele/plan';
 import { creerCanevas } from '../../rendu/canevas';
 import type { Carte, Climat } from '../../carte/contrat';
 import { ROCHERS, estRocherSauvage } from '../../donnees/nature';
 import { creerLieu, creerRocherSauvage } from '../../rendu/nature';
 import { dessinerBrouillard, dessinerPont, dessinerTerrain } from '../../rendu/terrain';
-import type { Masque, Pont } from '../contrat';
+import type { Masque } from '../contrat';
 import { ETAPES_EXTREMES } from './etapes';
 import { TUILE_SOL } from './pavage';
 import type { Couche, Env, Lumiere, ObjetScene, Vec } from '../../rendu/contrat';
@@ -26,7 +26,7 @@ import { herbe } from '../../rendu/textures';
 import { placer } from '../../rendu/volume';
 import { TUILE, grilleDe, palierEntier } from './camera';
 import { type Maillage, type Tampon, enregistrerOmbre, enregistrerPastilles } from './enregistreur';
-import { MARGE_SOL, type Sujet, angleDe, clePlan, groupeOmbre, suffixeLumiere } from './sujets';
+import { MARGE_SOL, type Sujet, angleDe, clePlan, groupeOmbre, largeurRoute, portion, suffixeLumiere } from './sujets';
 
 /**
  * L'atelier fabrique les images et les mesures d'un sujet. Il tourne dans un ouvrier (Web Worker), donc
@@ -177,48 +177,24 @@ const PERIODE_CASCADE = 1 / 0.75;
 
 type SujetTrace = Extract<Sujet, { genre: 'trace' }>;
 
-/** Portion d'un tracé entre deux distances depuis son premier point. */
-export function portion(trace: readonly Vec[], debut: number, fin: number): Vec[] {
-  const res: Vec[] = [];
-  let s = 0;
-  for (let i = 0; i + 1 < trace.length; i++) {
-    const [a, b] = [trace[i]!, trace[i + 1]!];
-    const l = Math.hypot(b.x - a.x, b.y - a.y);
-    const en = (d: number): Vec => ({ x: a.x + ((b.x - a.x) * (d - s)) / l, y: a.y + ((b.y - a.y) * (d - s)) / l });
-    if (l > 1e-9 && s + l > debut && s < fin) {
-      if (!res.length) res.push(en(Math.max(debut, s)));
-      res.push(en(Math.min(fin, s + l)));
-    }
-    s += l;
-  }
-  return res;
-}
-
 function contenuTrace(cle: string, s: SujetTrace): Contenu {
-  const fiche = ficheExterieur(s.type);
-  const route = fiche?.mode === 'trace' && fiche.categorie === 'route' ? fiche : null;
-  if (!route) return { ...regrouper(cle, creerTrace(s.type, s.trace, s)), climat: s.climat };
-  // Une route enjambe l'eau : elle s'arrête sur les rives, un pont tient le milieu.
+  const largeur = largeurRoute(s.type);
+  if (!largeur) return { ...regrouper(cle, creerTrace(s.type, s.trace, s)), climat: s.climat };
   const ligne = s.ferme && s.trace.length > 2 ? [...s.trace, s.trace[0]!] : s.trace;
-  const total = ligne.reduce((l, p, i) => (i ? l + Math.hypot(p.x - ligne[i - 1]!.x, p.y - ligne[i - 1]!.y) : 0), 0);
-  const ponts: readonly Pont[] = s.ponts ?? [];
-  const objets: ObjetScene[] = [];
-  if (!ponts.length) objets.push(...creerTrace(s.type, s.trace, s));
-  else {
-    let d = 0;
-    for (const p of [...ponts, { debut: total, fin: total }]) {
-      const terre = portion(ligne, d, p.debut);
-      if (terre.length > 1 && p.debut - d > 0.2) objets.push(...creerTrace(s.type, terre, { graine: s.graine, modele: s.modele }));
-      d = p.fin;
+  let objets: ObjetScene[];
+  let vus = ligne;
+  if (s.pont) {
+    const { a, b } = s.pont;
+    const materiau = s.type === 'route_terre' ? 'bois' : 'pierre';
+    objets = [{ couche: 'tapis', dessiner: (ctx, env) => dessinerPont(ctx, { a, b }, largeur, materiau, { graine: s.graine, climat: env.climat, nuit: env.nuit }) }];
+  } else {
+    objets = creerTrace(s.type, s.trace, s);
+    if (s.portion) {
+      const total = ligne.reduce((l, p, i) => (i ? l + Math.hypot(p.x - ligne[i - 1]!.x, p.y - ligne[i - 1]!.y) : 0), 0);
+      vus = portion(ligne, s.portion.debut * total, s.portion.fin * total);
     }
-    const materiau = s.type === 'route_pavee' || s.type === 'route_gravier' ? 'pierre' : 'bois';
-    ponts.forEach((p, i) => {
-      const passage = portion(ligne, p.debut, p.fin);
-      const [a, b] = [passage[0], passage[passage.length - 1]];
-      if (a && b) objets.push({ couche: 'sol', dessiner: (ctx, env) => dessinerPont(ctx, { a, b }, route.largeur, materiau, { graine: s.graine + i * 13, climat: env.climat, nuit: env.nuit }) });
-    });
   }
-  return { ...fixer(regrouper(cle, objets, { boite: agrandir(boite(ligne), route.largeur / 2 + 2) })), climat: s.climat };
+  return { ...fixer(regrouper(cle, objets, { boite: agrandir(boite(vus), largeur / 2 + 2.5) })), climat: s.climat };
 }
 
 /** Rien n'y bouge ni n'y luit : inutile de le vérifier. */
@@ -246,6 +222,16 @@ export function solBrillant(sol: string): boolean {
   return brillant;
 }
 
+/**
+ * La lueur sous l'égout se relève dans un faux canevas, qui note chaque rectangle peint. Un mur libre, visible même toit fermé,
+ * y laisserait ses pierres en guise de fenêtres : on relève la maison sans lui.
+ */
+export function sansMursLibres(plan: PlanMaison): PlanMaison {
+  if (!estEnMurs(plan)) return plan;
+  const libres = new Set(segmentsMur(plan).filter((s) => s.type === 'libre').map((s) => s.murId));
+  return libres.size ? { ...plan, murs: plan.murs.filter((m) => !libres.has(m.id)), ouvertures: plan.ouvertures.filter((o) => !libres.has(o.murId)) } : plan;
+}
+
 function contenuMaison(plan: PlanMaison, puissances: readonly number[], climat?: Climat, cleClimat = ''): Contenu {
   const base = clePlan(plan).cle;
   const source = (p: number): ObjetScene => ({ couche: 'meuble', dessiner() {}, lumieres: () => [{ x: 0, y: 0, rayon: 1, couleur: '#fff', intensite: p }] });
@@ -256,7 +242,8 @@ function contenuMaison(plan: PlanMaison, puissances: readonly number[], climat?:
   const fermee = creerMaison(plan, { opaciteToit: 1, piecesEclairees, meubles });
   const saillies = plan.ouvertures.some((o) => !!FENETRES[o.style ?? '']?.saillie);
   // La lueur sous l'égout est la même pour une avancée : on l'enregistre sans son petit toit, peint à part.
-  const sansSaillie = saillies ? creerMaison({ ...plan, ouvertures: plan.ouvertures.map((o) => (FENETRES[o.style ?? '']?.saillie ? { ...o, style: undefined } : o)) }, { opaciteToit: 1, piecesEclairees, meubles }) : fermee;
+  const bati = sansMursLibres(plan);
+  const sansSaillie = saillies || bati !== plan ? creerMaison({ ...bati, ouvertures: bati.ouvertures.map((o) => (FENETRES[o.style ?? '']?.saillie ? { ...o, style: undefined } : o)) }, { opaciteToit: 1, piecesEclairees, meubles }) : fermee;
   const de = (liste: ObjetScene[], couche: Couche): ObjetScene => liste.find((o) => o.couche === couche)!;
   const b = boite(plan.pieces.flatMap((p) => p.contour.map((q) => tourner(q, plan.angle))));
   const debord = TOITS[plan.toit]?.debord ?? 0.44;

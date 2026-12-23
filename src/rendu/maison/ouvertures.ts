@@ -8,8 +8,9 @@ import { PALETTE, alpha, assombrir, eclaircir, melanger, varierDe } from '../pal
 import { blocsPierre, planches } from '../textures';
 import { biseau, ombreContact } from '../volume';
 import { type MurTrace, dansMur, teinteSeuil } from './murs';
-import { estMaconne, peindreMontant, teinteTaille } from './murs-riches';
-import { fenetreStyle, lueurDe, modeleFenetre, modelePorte, perronStyle, porteStyle } from './ouvertures-styles';
+import { arche, estMaconne, peindreMontant, teinteTaille } from './murs-riches';
+import { fenetreStyle, lueurDe, modeleFenetre, modelePorte, perronStyle, porteStyle, vantauxStyle, voletStyle } from './ouvertures-styles';
+import { type EtatOuverture, auxGonds, battants, dessinerBarre } from './vantaux';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -52,9 +53,15 @@ export function dessinerPerron(ctx: Ctx, m: MurTrace, o: OuverturePlacee, graine
   });
 }
 
+/** Seuil et montants ; le battant se pose par-dessus (`dessinerVantaux`). */
 export function dessinerPorte(ctx: Ctx, env: Env, m: MurTrace, o: OuverturePlacee, graine: number): void {
   const style = modelePorte(o);
-  if (style) return porteStyle(ctx, env, m, o, style, graine);
+  if (style) porteStyle(ctx, env, m, o, style, graine);
+  else porteOrigine(ctx, m, o, graine);
+  if (o.ouverture.libre && enPierre(m)) dansMur(ctx, m, () => arche(ctx, m.materiau, o.s, o.largeur, m.epaisseur, graine));
+}
+
+function porteOrigine(ctx: Ctx, m: MurTrace, o: OuverturePlacee, graine: number): void {
   const e = m.epaisseur;
   const l = o.largeur;
   dansMur(ctx, m, () => {
@@ -78,28 +85,43 @@ export function dessinerPorte(ctx: Ctx, env: Env, m: MurTrace, o: OuverturePlace
       biseau(ctx, montant, 0.035, 0.9);
       contourEncre(ctx, montant, { ep: TRAIT.fin * 1.3, graine: graine + s });
     }
-    // Vantail entrouvert vers l'intérieur : on voit surtout sa tranche.
-    const cote = hacher(graine, 5) < 0.5 ? -1 : 1;
-    const ouvert = 0.62 + 0.4 * hacher(graine, 6);
-    ctx.translate(cote * (l / 2 - j * 0.35), e * 0.22);
-    if (cote > 0) ctx.scale(-1, 1);
-    ctx.rotate(ouvert);
-    const L = l - j * 0.9;
-    const vantail = rectangle(L / 2, 0, L, 0.115);
-    const ombre = vantail.map((p) => ({ x: p.x, y: p.y + 0.06 }));
-    ombreContact(ctx, ombre, 0.14, 0.42);
-    planches(ctx, vantail, { graine: graine + 9, teinte: melanger(PALETTE.bois, PALETTE.boisClair, 0.25), largeur: 0.06, longueur: 3, usure: 0.6 });
-    biseau(ctx, vantail, 0.03, 0.8);
-    contourEncre(ctx, vantail, { ep: TRAIT.fin * 1.5, graine });
-    // Pentures et anneau de fer.
-    for (const k of [0.2, 0.72]) remplir(ctx, rectangle(L * k, 0, 0.055, 0.135), PALETTE.fer);
-    remplir(ctx, ovale(0, 0, 0.055, 0.055, 2), PALETTE.fer);
-    ctx.strokeStyle = PALETTE.fer;
-    ctx.lineWidth = 0.025;
-    ctx.beginPath();
-    ctx.arc(L * 0.88, 0.085, 0.045, 0, 7);
-    ctx.stroke();
   });
+}
+
+/** Ce qui bouge : le battant d'une porte et sa barre, le volet d'une baie. Sans `etat` : porte entrouverte, volet rabattu. */
+export function dessinerVantaux(ctx: Ctx, env: Env, m: MurTrace, o: OuverturePlacee, graine: number, etat?: EtatOuverture): void {
+  if (o.ouverture.libre) return;
+  if (o.ouverture.type === 'fenetre') return voletStyle(ctx, m, o, graine, etat);
+  const style = modelePorte(o);
+  dansMur(ctx, m, () => {
+    ctx.translate(o.s, 0);
+    ctx.save();
+    if (style) vantauxStyle(ctx, env, m, o, style, graine, etat);
+    else vantailOrigine(ctx, m, o, graine, etat);
+    ctx.restore();
+    dessinerBarre(ctx, m, o, style, graine, etat);
+  });
+}
+
+function vantailOrigine(ctx: Ctx, m: MurTrace, o: OuverturePlacee, graine: number, etat?: EtatOuverture): void {
+  // Ouvert vers l'intérieur : on voit surtout sa tranche.
+  const battant = battants(m, o, undefined, graine)[0]!;
+  auxGonds(ctx, m, o, battant, etat);
+  const L = battant.longueur;
+  const vantail = rectangle(L / 2, 0, L, 0.115);
+  const ombre = vantail.map((p) => ({ x: p.x, y: p.y + 0.06 }));
+  ombreContact(ctx, ombre, 0.14, 0.42);
+  planches(ctx, vantail, { graine: graine + 9, teinte: melanger(PALETTE.bois, PALETTE.boisClair, 0.25), largeur: 0.06, longueur: 3, usure: 0.6 });
+  biseau(ctx, vantail, 0.03, 0.8);
+  contourEncre(ctx, vantail, { ep: TRAIT.fin * 1.5, graine });
+  // Pentures et anneau de fer.
+  for (const k of [0.2, 0.72]) remplir(ctx, rectangle(L * k, 0, 0.055, 0.135), PALETTE.fer);
+  remplir(ctx, ovale(0, 0, 0.055, 0.055, 2), PALETTE.fer);
+  ctx.strokeStyle = PALETTE.fer;
+  ctx.lineWidth = 0.025;
+  ctx.beginPath();
+  ctx.arc(L * 0.88, 0.085, 0.045, 0, 7);
+  ctx.stroke();
 }
 
 export function dessinerFenetre(ctx: Ctx, env: Env, m: MurTrace, o: OuverturePlacee, clair: number, graine: number): void {
@@ -161,9 +183,9 @@ export function dessinerFenetre(ctx: Ctx, env: Env, m: MurTrace, o: OuverturePla
  * Toit en place : on devine la fenêtre au pied du toit. Bande de lumière sur l'appui,
  * juste au-delà de l'égout ; invisible le jour, faible si la pièce est peu éclairée.
  */
-export function dessinerLueurFenetre(ctx: Ctx, env: Env, m: MurTrace, o: OuverturePlacee, debord: number, clair: number): void {
+export function dessinerLueurFenetre(ctx: Ctx, env: Env, m: MurTrace, o: OuverturePlacee, debord: number, clair: number, passe = 1): void {
   const { part, teintes } = lueurDe(o);
-  const force = env.nuit * Math.min(1, 1.3 * Math.sqrt(clair)) * part;
+  const force = env.nuit * Math.min(1, 1.3 * Math.sqrt(clair)) * part * passe;
   if (force < 0.05) return;
   dansMur(ctx, m, () => {
     ctx.translate(o.s, -debord);

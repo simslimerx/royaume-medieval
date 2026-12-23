@@ -2,9 +2,10 @@ import { COTE_BLOC_SAUVAGES, type Sauvage } from '../../carte/contrat';
 import type { Boite } from '../../rendu/formes';
 import type { Masque } from '../contrat';
 import type { Fiche, Partie } from './atelier';
+import { seTouchent } from './camera';
 import type { Etape } from './etapes';
 import type { Atelier3D, Image, Surface } from './gl';
-import { poseSauvage, saisonner } from './sujets';
+import { angleDe, poseSauvage, saisonner } from './sujets';
 
 /**
  * Vue d'un peu haut, une forêt compte des milliers d'arbres. Ils partagent quelques dizaines de dessins : on les range
@@ -220,8 +221,8 @@ interface Plume {
 }
 const PLUMES: readonly [Plume, Plume, Plume] = [{ v: new Float32Array(65536), n: 0 }, { v: new Float32Array(16384), n: 0 }, { v: new Float32Array(16384), n: 0 }];
 
-/** Deux triangles pour un morceau d'atlas posé en (x, y), agrandi `k` fois, à la hauteur `h`. */
-function coller(p: Plume, x: number, y: number, k: number, m: Morceau, h: number, fa = 1, fb = 1): void {
+/** Deux triangles pour un morceau d'atlas posé en (x, y), agrandi `k` fois et tourné (cosinus, sinus), à la hauteur `h`. */
+function coller(p: Plume, x: number, y: number, k: number, c: number, sn: number, m: Morceau, h: number, fa = 1, fb = 1): void {
   if (p.n + 6 * PAS > p.v.length) {
     const plus = new Float32Array(p.v.length * 2);
     plus.set(p.v);
@@ -233,8 +234,9 @@ function coller(p: Plume, x: number, y: number, k: number, m: Morceau, h: number
   for (let i = 0; i < 6; i++) {
     const droite = i === 1 || i === 2 || i === 4;
     const dessous = i === 2 || i === 4 || i === 5;
-    v[n++] = x + (droite ? r.x1 : r.x0) * k;
-    v[n++] = y + (dessous ? r.y1 : r.y0) * k;
+    const [px, py] = [(droite ? r.x1 : r.x0) * k, (dessous ? r.y1 : r.y0) * k];
+    v[n++] = x + px * c - py * sn;
+    v[n++] = y + px * sn + py * c;
     v[n++] = droite ? u.x1 : u.x0;
     v[n++] = dessous ? u.y1 : u.y0;
     v[n++] = h;
@@ -262,6 +264,11 @@ export class Foret {
     return (this.plan?.octets ?? 0) + (this.futur?.octets ?? 0);
   }
 
+  /** Finesse des dessins affichés (pixels par mètre). */
+  get palier(): number {
+    return this.plan?.palier ?? 0;
+  }
+
   /** Les deux images à mêler ; la seconde vaut la première si elle n'est pas prête. */
   textures(a: Etape, b: Etape): { a: WebGLTexture; b: WebGLTexture } | null {
     const q = this.plan?.etapes.get(a.rang);
@@ -279,7 +286,7 @@ export class Foret {
   }
 
   /** Met à jour les blocs de la scène. Renvoie vrai si tous les dessins voulus sont en place. */
-  monter(voulus: readonly { bx: number; by: number; sauvages: readonly Sauvage[] }[], decouvert: Masque, estVu: (s: Sauvage) => boolean, vue: Boite, palier: number, a: Etape, b: Etape): boolean {
+  monter(voulus: readonly { bx: number; by: number; sauvages: readonly Sauvage[] }[], decouvert: Masque, estVu: (s: Sauvage) => boolean, vue: Boite, palier: number, a: Etape, b: Etape, tout: () => boolean): boolean {
     this.image++;
     const besoins: Besoins = new Map();
     const listes = voulus.map(({ bx, by, sauvages }) => {
@@ -331,7 +338,12 @@ export class Foret {
     // Deux étapes suffisent ; celle qu'on vient de quitter reste un moment, au cas où l'on reviendrait.
     if (this.plan.etapes.size > 3) this.plan.liberer((r) => r === a.rang || r === b.rang);
     const faits = this.plan.etapes.get(a.rang)?.faits.size ?? 0;
-    for (const q of listes) if (q.plan !== this.plan || q.a !== a.rang || q.b !== b.rang || (q.manque && q.faits !== faits)) this.composer(q, this.plan, a.rang, b.rang);
+    // Des arbres manquent encore : on n'ajoute pas les nouveaux un par un, sauf si l'on a assez attendu.
+    const montrer = complet || tout();
+    for (const q of listes) {
+      const change = q.plan !== this.plan || q.a !== a.rang || q.b !== b.rang;
+      if (change ? q.plan || montrer || !seTouchent(q.boite, vue) : montrer && q.manque && q.faits !== faits) this.composer(q, this.plan, a.rang, b.rang);
+    }
     return complet;
   }
 
@@ -370,15 +382,18 @@ export class Foret {
       }
       const o2 = voisins?.get(pose.cle) ?? o;
       const k = pose.taille!;
+      const d = pose.angle - angleDe(pose.sujet);
+      const [c, sn] = [Math.cos(d), Math.sin(d)];
       const arbre = places.some((m) => m.haut);
       // L'ombre est taillée pour la plus haute des deux étapes ; chacune y met sa force.
       const forme = o2.haut > o.haut ? o2 : o;
       for (const m of places) {
-        coller(m.haut ? hauts : bas, s.x, s.y, k, m, 0);
-        boite.x0 = Math.min(boite.x0, s.x + m.b.x0 * k);
-        boite.y0 = Math.min(boite.y0, s.y + m.b.y0 * k);
-        boite.x1 = Math.max(boite.x1, s.x + m.b.x1 * k);
-        boite.y1 = Math.max(boite.y1, s.y + m.b.y1 * k);
+        coller(m.haut ? hauts : bas, s.x, s.y, k, c, sn, m, 0);
+        const large = Math.hypot(Math.max(-m.b.x0, m.b.x1), Math.max(-m.b.y0, m.b.y1)) * k;
+        boite.x0 = Math.min(boite.x0, s.x - large);
+        boite.y0 = Math.min(boite.y0, s.y - large);
+        boite.x1 = Math.max(boite.x1, s.x + large);
+        boite.y1 = Math.max(boite.y1, s.y + large);
         if (!forme.haut) continue;
         const tronc = arbre && !m.haut;
         const [de, vers] = tronc ? [0, forme.bas] : [forme.bas, forme.haut];
@@ -386,7 +401,7 @@ export class Foret {
         const [fa, fb] = m.haut ? [o.plein, o2.plein] : [1, 1];
         for (let i = tronc ? 1 : 0; i <= n; i++) {
           const r = i / n;
-          coller(ombres, s.x, s.y, k * (tronc ? 1 : 1 - forme.pointe * r * r), m, (de + (vers - de) * r) * k, fa, fb);
+          coller(ombres, s.x, s.y, k * (tronc ? 1 : 1 - forme.pointe * r * r), c, sn, m, (de + (vers - de) * r) * k, fa, fb);
         }
         q.hauteur = Math.max(q.hauteur, forme.haut * k);
       }

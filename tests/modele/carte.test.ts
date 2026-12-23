@@ -12,7 +12,7 @@ import {
   type Case, PLANS, PONT_MAX, agrandirTerrain, animauxDuBloc, annuler, avancer, blocsVisibles, boiteTerrain, brancherCarte, carteDe, casesDuPinceau, climatDe, contourNature, creerHistorique, creerPiece,
   creerTraceObjet, deplacerExterieur, deplacerMaison, deplacerMeuble, debroussailler, deplacerSauvage, deplacerTrace, deserialiser, devisDebroussaillage, devisTerrain, enleverSauvage, enregistrerPlan, estAMoi, estBuisson, estDecouvert, etatInitial,
   jourDe, lieuxDecouverts, magasinCarte, magasinPartie, modeDe, natureSous, nouvellePartieCarte, poserExterieur, poserMeuble, poserPlan, pousser, prixCase, prixZone, refaire, reglerJour, reglerVitesse, rendreTerrain,
-  sauvageDe, sauvagesDuBloc, serialiser, supportMemoire, surfaceTerrain,
+  sauvageDe, sauvagesDuBloc, serialiser, supportMemoire, surfaceTerrain, mettreEnMurs,
 } from '../../src/modele';
 import { coderMasque, contientPlage, decoderMasque, morceaux, nombreCases } from '../../src/modele/masque';
 import { rayonSauvage } from '../../src/modele/monde';
@@ -373,7 +373,7 @@ describe('sauvegarde', () => {
   it('une partie de l’étape 1 devient une partie « Atelier »', () => {
     const v1 = { ...JSON.parse(serialiser(avecPieces([2, 2, 7, 6]))), version: 1 };
     const r = deserialiser(JSON.stringify(v1));
-    expect(r).toEqual({ ok: true, etat: avecPieces([2, 2, 7, 6]), reparations: [] });
+    expect(r).toEqual({ ok: true, etat: mettreEnMurs(avecPieces([2, 2, 7, 6])), reparations: [] });
   });
   it('répare un terrain abîmé, refuse une carte inconnue, ne lève jamais d’erreur', () => {
     const brut = () => JSON.parse(serialiser(complete()));

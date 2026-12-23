@@ -1,4 +1,51 @@
 import type { Vec } from '../rendu/contrat';
+import { ouverturesDuGraphe, segmentsDuGraphe } from './segments-graphe';
+
+/** Coin de mur, dans le repère de la maison (m). */
+export interface Coin {
+  id: string;
+  x: number;
+  y: number;
+  /** Posé exprès par le joueur : il reste même s'il est aligné avec ses voisins. */
+  voulu?: true;
+}
+
+/** Absent : mur plein. Un muret ne ferme pas de salle. Une rangée de poteaux en ferme une, couverte, où l'on entre de partout. */
+export type GenreMur = 'muret' | 'poteaux';
+
+/** Mur droit entre deux coins. Deux murs ne se touchent qu'à un coin commun. */
+export interface Mur {
+  id: string;
+  /** Identifiants de ses coins. */
+  a: string;
+  b: string;
+  materiau: string;
+  genre?: GenreMur;
+}
+
+/** Forme fermée par des murs. Son contour se retrouve en suivant `murs` à partir de `depart`. */
+export interface Salle {
+  id: string;
+  /** Matériau de sol, ou `SANS_SOL` sous un toit sans murs. */
+  sol: string;
+  /** Fermée, mais à ciel ouvert : ni sol ni toit. */
+  cour?: true;
+  /** Coin où commence le contour : le dessin reste le même d'une fois à l'autre. */
+  depart: string;
+  /** Contour parcouru dans l'autre sens (vieilles maisons seulement). */
+  envers?: true;
+  /** Ses murs dans l'ordre, l'intérieur toujours à droite. Un mur qui avance dans la salle y est deux fois. Calculé. */
+  murs: readonly string[];
+}
+export const SANS_SOL = '';
+
+/** Salle d'une maison rouverte : elle attend, sol compris, que ses murs se referment. À dessiner à ciel ouvert et grisée. */
+export interface SalleOuverte {
+  id: string;
+  sol: string;
+  /** Dans le repère de la maison ; pas forcément convexe. */
+  contour: readonly Vec[];
+}
 
 /**
  * Plan d'une maison : données et géométrie pures, aucun dessin.
@@ -13,6 +60,8 @@ export interface Piece {
   sol: string;
   /** Identifiant de matériau de mur. */
   mur: string;
+  /** Salle dont elle est un morceau, quand la salle n'est pas convexe. Absent : elle est la salle entière. */
+  salle?: string;
 }
 
 export interface Ouverture {
@@ -27,7 +76,18 @@ export interface Ouverture {
   largeur: number;
   /** Id d'un style de `src/donnees/ouvertures.ts`, du même type que l'ouverture. Absent : dessin par défaut. */
   style?: string;
+  /** Passage sans battant (type « porte ») : toujours ouvert, il laisse passer les gens et la lumière. */
+  libre?: true;
+  /** Mur qui la porte, dans une maison faite de murs ; `pieceId`, `cote` et `position` sont alors calculés. */
+  murId?: string;
+  /** 0..1 le long de ce mur, de son coin `a` à son coin `b`. */
+  surMur?: number;
 }
+
+/** Quand on barre (verrouille) ses portes : dès qu'on sort (et la nuit), la nuit seulement, ou jamais. */
+export type Habitude = 'sortie' | 'nuit' | 'jamais';
+/** Quand on ferme ses volets : quand on dort, dès la nuit, ou jamais. */
+export type HabitudeVolets = 'dormir' | 'nuit' | 'ouverts';
 
 export interface PlanMaison {
   id: string;
@@ -39,21 +99,41 @@ export interface PlanMaison {
   /** Identifiant de matériau de toit. */
   toit: string;
   graine: number;
+  /** Quand ses habitants barrent les portes du dehors. Absent : dès qu'on sort. */
+  habitude?: Habitude;
+  /** Quand ils ferment les volets. Absent : quand on dort. */
+  habitudeVolets?: HabitudeVolets;
+  /** Identifiant de son propriétaire. Absent : le joueur. */
+  proprietaire?: string;
+  /** Maison faite de murs : `coins` et `murs` font foi ; `salles`, `pieces` et `ouvertures` en sont déduits par `accorder`. */
+  coins?: readonly Coin[];
+  murs?: readonly Mur[];
+  salles?: readonly Salle[];
+  /** Salles dont un mur a été retiré, tant qu'elles ne sont pas refermées. */
+  souvenirs?: readonly SalleOuverte[];
 }
+/** Une maison faite de murs. */
+export type PlanMurs = PlanMaison & Required<Pick<PlanMaison, 'coins' | 'murs' | 'salles'>>;
+export const estEnMurs = (plan: Partial<PlanMaison>): plan is PlanMurs => !!plan.murs && !!plan.coins && !!plan.salles;
 
 export interface SegmentMur {
   /** Extrémités, sur l'axe du mur. La pièce `piece` est toujours à droite quand on va de a vers b (repère écran). */
   a: Vec;
   b: Vec;
-  type: 'exterieur' | 'cloison';
+  /** `libre` : il ne borde aucune salle couverte (enclos, mur seul). */
+  type: 'exterieur' | 'cloison' | 'libre';
+  /** Salle (sa première pièce porte le même identifiant) ; vide pour un mur libre. */
   piece: string;
   cote: number;
-  /** Pièce de l'autre côté d'une cloison. */
+  /** Pièce de l'autre côté d'une cloison ; la même que `piece` pour un mur qui avance dans une salle sans la couper. */
   autre?: string;
   /** Vecteur unitaire qui sort de `piece`. */
   normale: Vec;
   /** Identifiant de matériau de mur. */
   mur: string;
+  /** Dans une maison faite de murs. */
+  murId?: string;
+  genre?: GenreMur;
 }
 
 /** Écart accepté entre deux murs « communs », en mètres. */
@@ -88,7 +168,8 @@ export function estConvexe(contour: readonly Vec[]): boolean {
 }
 
 /** Découpe toutes les arêtes en murs extérieurs et cloisons. Une cloison n'apparaît qu'une fois. */
-export function segmentsMur(plan: Pick<PlanMaison, 'pieces'>, tolerance = TOLERANCE): SegmentMur[] {
+export function segmentsMur(plan: Pick<PlanMaison, 'pieces' | 'coins' | 'murs' | 'salles'>, tolerance = TOLERANCE): SegmentMur[] {
+  if (estEnMurs(plan)) return segmentsDuGraphe(plan);
   const res: SegmentMur[] = [];
   plan.pieces.forEach((piece, i) => {
     piece.contour.forEach((_, cote) => {
@@ -189,6 +270,7 @@ export interface OuverturePlacee {
 
 /** Retrouve le mur de chaque ouverture et la garde à l'écart des angles. Ignore celles qui n'ont pas de mur. */
 export function placerOuvertures(plan: PlanMaison, segments = segmentsMur(plan), marge = 0.32): OuverturePlacee[] {
+  if (estEnMurs(plan)) return ouverturesDuGraphe(plan, segments, marge);
   const res: OuverturePlacee[] = [];
   for (const o of plan.ouvertures) {
     const piece = plan.pieces.find((p) => p.id === o.pieceId);

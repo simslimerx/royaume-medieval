@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { MURS, SOLS, TOITS } from '../src/donnees/materiaux';
 import { FENETRES, OUVERTURES, PORTES } from '../src/donnees/ouvertures';
-import type { Ouverture, PlanMaison } from '../src/modele/plan';
+import { type Ouverture, type PlanMaison, noeudsMur, placerOuvertures, segmentsMur } from '../src/modele/plan';
 import { envPourHeure } from '../src/rendu/env';
 import type { Lumiere, ObjetScene, Vec } from '../src/rendu/contrat';
-import { creerMaison } from '../src/rendu/maison';
+import { type EtatOuverture, type OptionsMaison, creerMaison, creerVantaux } from '../src/rendu/maison';
+import { tracerMurs } from '../src/rendu/maison/murs';
+import { battants, pose } from '../src/rendu/maison/vantaux';
 import { coeur, rentrer } from '../src/rendu/maison/textures-riches';
 import { creerMeuble } from '../src/rendu/meubles';
 
@@ -191,5 +193,86 @@ describe('portes et fenêtres', () => {
     };
     const lumieres = creerMaison(plan, { opaciteToit: 0, piecesEclairees: ['s'] }).flatMap((o) => o.lumieres?.(NUIT) ?? []);
     expect(force(lumieres)).toBe(0);
+  });
+});
+
+describe('portes et volets qui bougent', () => {
+  const plan = (style: string | undefined, type: Ouverture['type'] = 'porte', largeur = 1.2, cote = 2): PlanMaison => ({
+    id: 'm', x: 0, y: 0, angle: 0, toit: 'chaume', graine: 5, pieces: [{ id: 's', contour: FORMES['rectangle']!, sol: 'bois', mur: 'pierre' }],
+    ouvertures: [{ id: 'o', type, pieceId: 's', cote, position: 0.5, largeur, ...(style && { style }) }],
+  });
+  const faire = (p: PlanMaison, etat?: EtatOuverture, o: OptionsMaison = {}): ObjetScene =>
+    couche(creerMaison(p, { opaciteToit: 0, piecesEclairees: ['s'], meubles: { s: creerMeuble('lanterne', 2, 2, 0, { graine: 1 }) }, ...(etat && { etats: { o: etat } }), ...o }), 'mur');
+  /** Tous les appels au contexte, avec leurs nombres : deux dessins égaux ont le même journal. */
+  const journal = (o: ObjetScene): string[] => {
+    const { ctx } = fauxContexte();
+    const vus: string[] = [];
+    const espion = new Proxy(ctx, {
+      get: (cible, cle) => {
+        const v = Reflect.get(cible, cle) as unknown;
+        return typeof v === 'function' ? (...a: unknown[]) => (vus.push(`${String(cle)} ${a.filter((x) => typeof x === 'number').join()}`), (v as (...a: unknown[]) => unknown)(...a)) : v;
+      },
+    });
+    o.dessiner(espion, NUIT);
+    o.dessinerOmbre?.(espion, NUIT);
+    return vus;
+  };
+  const sortie = (o: ObjetScene): number => o.lumieres!(NUIT).filter((l) => !l.remplit).reduce((s, l) => s + l.intensite, 0);
+  const styles = [undefined, ...Object.keys(PORTES)];
+
+  it.each(styles)('porte %s : 0,5 est le dessin par défaut, et toute valeur se dessine', (style) => {
+    const defaut = journal(faire(plan(style)));
+    expect(journal(faire(plan(style), { ouverture: 0.5 }))).toEqual(defaut);
+    for (const ouverture of [0, 0.01, 0.25, 0.75, 1]) for (const barree of [false, true]) expect(journal(faire(plan(style), { ouverture, barree }))).not.toEqual(defaut);
+  });
+  it.each(styles)('porte %s : la barre ne se voit que porte fermée', (style) => {
+    expect(journal(faire(plan(style), { ouverture: 0, barree: true }))).not.toEqual(journal(faire(plan(style), { ouverture: 0 })));
+    expect(journal(faire(plan(style), { ouverture: 0.4, barree: true }))).toEqual(journal(faire(plan(style), { ouverture: 0.4 })));
+  });
+  it('le battant tourne sans à-coup, du mur jusqu’au mur s’il y a la place, sinon d’équerre', () => {
+    for (const [largeur, max] of [[1.2, (172 * Math.PI) / 180], [3.5, Math.PI / 2]] as const) {
+      const p = plan('porte_double', 'porte', largeur);
+      const segments = segmentsMur(p);
+      const ouvertures = placerOuvertures(p, segments);
+      const o = ouvertures[0]!;
+      const m = tracerMurs(segments, noeudsMur(segments), ouvertures)[segments.indexOf(o.segment)]!;
+      for (const b of battants(m, o, PORTES['porte_double'], 5)) {
+        const poses = Array.from({ length: 101 }, (_, i) => pose(m, o, b, { ouverture: i / 100 }));
+        expect(poses[0]!.angle).toBe(0);
+        expect(poses[100]!.angle).toBeCloseTo(max, 6);
+        poses.slice(1).forEach((q, i) => {
+          expect(q.angle).toBeGreaterThan(poses[i]!.angle);
+          expect(q.angle - poses[i]!.angle).toBeLessThan(0.08);
+          expect(Math.abs(q.y - poses[i]!.y)).toBeLessThan(0.03);
+        });
+      }
+    }
+  });
+  it('fermé, plus de lumière dehors ; à la position par défaut, autant qu’avant', () => {
+    for (const opaciteToit of [0, 1]) {
+      for (const [p, defaut] of [[plan('porte_chene'), 0.5], [plan('volet_bois', 'fenetre'), 1]] as const) {
+        const avant = sortie(faire(p, undefined, { opaciteToit }));
+        expect(avant).toBeGreaterThan(0);
+        expect(sortie(faire(p, { ouverture: 0 }, { opaciteToit }))).toBe(0);
+        expect(sortie(faire(p, { ouverture: defaut / 2 }, { opaciteToit }))).toBeCloseTo(avant / 2, 6);
+        expect(sortie(faire(p, { ouverture: defaut }, { opaciteToit }))).toBe(avant);
+      }
+    }
+  });
+  it('seule la fenêtre à volet réagit', () => {
+    for (const style of Object.keys(FENETRES)) {
+      const egal = JSON.stringify(journal(faire(plan(style, 'fenetre'), { ouverture: 0 }))) === JSON.stringify(journal(faire(plan(style, 'fenetre'))));
+      expect(egal).toBe(style !== 'volet_bois');
+    }
+    expect(journal(faire(plan('volet_bois', 'fenetre'), { ouverture: 1 }))).toEqual(journal(faire(plan('volet_bois', 'fenetre'))));
+  });
+  it('battants à part : murs sans battants + `creerVantaux` = le dessin entier', () => {
+    const dessins = (o: ObjetScene): number => journal({ couche: 'mur', dessiner: o.dessiner.bind(o) }).filter((x) => /^(fill|stroke) /.test(x)).length;
+    for (const [p, etat] of [[plan('porte_double'), { ouverture: 0, barree: true }], [plan('volet_bois', 'fenetre'), { ouverture: 0.3 }]] as const) {
+      const seuls = creerVantaux(p, { o: etat }, ['o']);
+      expect(dessins(seuls)).toBeGreaterThan(0);
+      expect(dessins(faire(p, etat, { vantaux: false })) + dessins(seuls)).toBe(dessins(faire(p, etat)));
+      expect(dessins(creerVantaux(p, {}, []))).toBe(0);
+    }
   });
 });

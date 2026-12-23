@@ -1,3 +1,4 @@
+import type { Affichage } from '../contrat';
 import type { MoteurJeu } from '../moteur';
 import type { Session } from './session';
 
@@ -8,7 +9,7 @@ export interface Boucle {
   cout(): { moyen: number; pire: number };
 }
 
-export function lancerBoucle(s: Session, moteur: MoteurJeu, interfaceAJour: () => void, enPanne: (e: unknown) => void): Boucle {
+export function lancerBoucle(s: Session, moteur: MoteurJeu, interfaceAJour: () => void, enPanne: (e: unknown) => void, calque: (affichage: Affichage) => void = () => {}): Boucle {
   let actif = true;
   let avant = 0;
   const couts: number[] = [];
@@ -21,6 +22,7 @@ export function lancerBoucle(s: Session, moteur: MoteurJeu, interfaceAJour: () =
       avant = t;
       interfaceAJour();
       const affichage = s.affichage();
+      calque(affichage);
       couts.push(performance.now() - debut);
       if (couts.length > 180) couts.shift();
       moteur.rendre(s.partie.etat, s.camera.vue, affichage, t / 1000);

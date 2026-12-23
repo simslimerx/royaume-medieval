@@ -58,6 +58,7 @@ export const RAYON_MAX = 12;
 const autour = (x: number, y: number, r: number): Boite => ({ x0: x - r, y0: y - r, x1: x + r, y1: y + r });
 
 const maisons = faire<PlanMaison>(boiteMaison);
+const enceintes = faire<PlanMaison>(boiteMaison);
 const meublesDehors = faire<MeublePose>((m) => (m.maisonId === null ? autour(m.x, m.y, 0) : null));
 const objets = faire<ExterieurPose>((e) => autour(e.x, e.y, 0));
 const boitesTraces = new WeakMap<TracePose, Boite>();
@@ -72,6 +73,9 @@ export const elargir = (b: Boite, m: number): Boite => ({ x0: b.x0 - m, y0: b.y0
 
 /** Sur-ensembles : ce qui PEUT toucher la boîte. À l'appelant de vérifier précisément. Une petite liste est rendue telle quelle. */
 export const maisonsAutour = (etat: EtatJeu, b: Boite, marge = 0): readonly PlanMaison[] => maisons(etat.maisons, elargir(b, marge));
+/** Maisons et enceintes. */
+export const batisAutour = (etat: EtatJeu, b: Boite, marge = 0): readonly PlanMaison[] =>
+  etat.enceintes?.length ? [...maisonsAutour(etat, b, marge), ...enceintes(etat.enceintes, elargir(b, marge))] : maisonsAutour(etat, b, marge);
 export const objetsAutour = (etat: EtatJeu, b: Boite): readonly ExterieurPose[] => objets(etat.exterieurs, elargir(b, RAYON_MAX));
 export const meublesDehorsAutour = (etat: EtatJeu, b: Boite): readonly MeublePose[] => meublesDehors(etat.meubles, elargir(b, RAYON_MAX));
 export const tracesAutour = (etat: EtatJeu, b: Boite): readonly TracePose[] => traces(etat.traces, elargir(b, 2));

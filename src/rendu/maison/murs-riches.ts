@@ -128,10 +128,10 @@ function appareil(ctx: Ctx, poly: readonly Vec[], l: number, e: number, m: Mater
   });
 }
 
-/** Corps d'un mur ajouté, dans le repère du morceau (x : 0..l, y : 0..e). Renvoie faux pour les murs d'origine. */
 /** Le même mur, ses filets et bagues d'or avivés pour la nuit, sans reflet : ils sont déjà dans la lueur des pièces. Le jour, ou sans or, rend `m` tel quel. */
 export const murDeNuit = (m: MateriauMur, env: Env): MateriauMur => (m.filet && (env.nuit > 0.004 || env.metal) ? { ...m, filet: eclatMetal(m.filet, env, 0.6) } : m);
 
+/** Corps d'un mur ajouté, dans le repère du morceau (x : 0..l, y : 0..e). Renvoie faux pour les murs d'origine. */
 export function corpsRiche(ctx: Ctx, poly: readonly Vec[], l: number, e: number, m: MateriauMur, cloison: boolean, graine: number): boolean {
   const mat = cloison ? { ...m, teinte: m.teinteCloison, filet: undefined } : m;
   switch (cloison ? m.cloison : m.texture) {
@@ -232,4 +232,24 @@ export function poteauRiche(ctx: Ctx, p: Vec, angle: number, t: number, m: Mater
 export function peindreMontant(ctx: Ctx, forme: readonly Vec[], m: MateriauMur, largeur: number, graine: number): void {
   if (estMaconne(m.texture) && m.texture !== 'blocs') remplir(ctx, forme, varierDe(eclaircir(teinteTaille(m), 0.12), hacher(graine, 8), 0.5, 0.05));
   else planches(ctx, forme, { graine, angle: Math.PI / 2, teinte: m.poteau.teinte, largeur, longueur: 4 });
+}
+
+/** Passage sans porte dans un mur bâti : un rang de claveaux le long de chaque face, et le seuil qui se voit entre les deux. */
+export function arche(ctx: Ctx, m: MateriauMur, s: number, l: number, e: number, graine: number): void {
+  const n = 2 * Math.round(l / 0.44) + 1;
+  const h = Math.min(0.13, e * 0.3);
+  const teinte = eclaircir(teinteTaille(m), 0.12);
+  for (const c of [-1, 1]) {
+    const y = c * (e / 2 - h / 2 + 0.015);
+    ombreContact(ctx, rectangle(s, y, l, h), 0.07, 0.4);
+    for (let i = 0; i < n; i++) {
+      const x = s - l / 2 + ((i + 0.5) * l) / n;
+      // La clé, au milieu, dépasse un peu.
+      const cle = i === (n - 1) / 2;
+      const q = rectangle(x, y + (cle ? c * 0.02 : 0), l / n - 0.008, h + (cle ? 0.05 : 0));
+      remplir(ctx, q, varierDe(cle ? eclaircir(teinte, 0.2) : teinte, hacher(i, graine, 91), hacher(i, graine, 92), 0.09));
+      biseau(ctx, q, 0.025, 0.8);
+      contourEncre(ctx, q, { ep: TRAIT.fin, graine: graine + i });
+    }
+  }
 }

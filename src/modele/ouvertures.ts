@@ -1,7 +1,7 @@
 import type { Cible, EtatJeu } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { LARGEURS, fractionSur, longueurSegment, placeLibre, pointSur } from './assemblage';
-import { contoursMonde, maisonDe, numeros } from './etat';
+import { contoursMonde, maisonDe, numeros, oublierBattants } from './etat';
 import { cote, estPoint, projeter, versMonde } from './geometrie';
 import { boitePoint, maisonsAutour } from './index-spatial';
 import { remplacerMaison } from './pieces';
@@ -156,7 +156,7 @@ export function changerOuverture(etat: EtatJeu, maisonId: string, ouvertureId: s
   const { style: _style, ...nu } = o;
   const r = ranger(maison, maison.ouvertures.filter((x) => x !== o), { ...(type === o.type ? o : nu), type, largeur: borner(type, choix.largeur ?? o.largeur) });
   if ('raison' in r) return echec(r.raison, r.zone);
-  return { ok: true, etat: conclu(etat, maison, maison.ouvertures.map((x) => (x === o ? r : x))), cible: { genre: 'ouverture', maisonId, ouvertureId } };
+  return { ok: true, etat: oublierBattants(conclu(etat, maison, maison.ouvertures.map((x) => (x === o ? r : x)))), cible: { genre: 'ouverture', maisonId, ouvertureId } };
 }
 
 /** Change le style d'une porte ou d'une fenêtre ; `null` revient au dessin par défaut. */
@@ -178,6 +178,6 @@ const contourOuverture = (maison: PlanMaison, o: Ouverture): Vec[] => placerOuve
 export function supprimerOuverture(etat: EtatJeu, maisonId: string, ouvertureId: string): ResultatDetaille {
   const t = trouver(etat, maisonId, ouvertureId);
   if (!t) return echec(INTROUVABLE.ouverture);
-  return { ok: true, etat: conclu(etat, t.maison, t.maison.ouvertures.filter((o) => o !== t.o)) };
+  return { ok: true, etat: oublierBattants(conclu(etat, t.maison, t.maison.ouvertures.filter((o) => o !== t.o))) };
 }
 

@@ -91,8 +91,10 @@ describe.each(Object.entries(MAISONS))('jonction des toits, %s', (_, cs) => {
       const [f, g] = [t.pans[i]!.altitude, t.pans[j]!.altitude];
       const h = f.a * p.x + f.b * p.y + f.c;
       const h2 = g.a * q.x + g.b * q.y + g.c;
-      // Pente de 1 : sur un pas, l'altitude ne varie jamais de plus d'un pas.
-      if (Math.abs(h - h2) > PAS + 1e-3) fautes.push(`falaise ${texte(p)}`);
+      // Sur un pas, l'altitude ne varie jamais plus que la pente du pan : 1, ou un peu plus quand deux faîtages voisins sont alignés.
+      const pente = Math.max(1, Math.hypot(f.a, f.b), Math.hypot(g.a, g.b));
+      expect(pente).toBeLessThan(1.5);
+      if (Math.abs(h - h2) > PAS * pente + 1e-3) fautes.push(`falaise ${texte(p)}`);
       if (!t.lignes.some((l) => distance(l, p) < PAS * 1.5)) fautes.push(`pas de trait ${texte(p)}`);
     });
     expect(fautes.slice(0, 5)).toEqual([]);

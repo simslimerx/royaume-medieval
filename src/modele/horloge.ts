@@ -1,6 +1,8 @@
 import { DUREE_JOUR_S, type EtatJeu, type Horloge } from '../jeu/contrat';
 import type { Climat } from '../carte/contrat';
+import { LEVER } from '../rendu/env';
 import { climatBranche } from './monde';
+import { faitNuit } from './portes';
 import { type ResultatDetaille, echec } from './resultat';
 
 /** Combien de fois plus vite que la vitesse 1 : le numéro de la vitesse dit exactement son allure. */
@@ -14,9 +16,22 @@ const boucler = (h: number): number => {
   return r >= 24 ? 0 : r;
 };
 
+/**
+ * Le temps passe de l'heure `depuis` à l'heure `jusque` (qui peut dépasser 24). Si le matin arrive entre les deux, les volets
+ * ouverts ou fermés à la main suivent de nouveau l'habitude de leur maison. Sinon, rend l'état lui-même.
+ */
+export function auMatin(etat: EtatJeu, depuis: number, jusque: number): EtatJeu {
+  if (!etat.volets || Math.floor((jusque - LEVER) / 24) <= Math.floor((depuis - LEVER) / 24)) return etat;
+  const { volets: _volets, ...reste } = etat;
+  return reste;
+}
+
 export function reglerHeure(etat: EtatJeu, heure: number): ResultatDetaille {
   if (!Number.isFinite(heure)) return echec('Cette heure n’existe pas.');
-  return { ok: true, etat: { ...etat, horloge: { ...etat.horloge, heure: boucler(heure) } } };
+  const h = boucler(heure);
+  // De la nuit au jour : on est au matin, même si le joueur recule l'aiguille.
+  const base = faitNuit(etat.horloge.heure) && !faitNuit(h) ? auMatin(etat, LEVER - 1, LEVER) : etat;
+  return { ok: true, etat: { ...base, horloge: { ...etat.horloge, heure: h } } };
 }
 
 export function reglerVitesse(etat: EtatJeu, vitesse: number): ResultatDetaille {
@@ -29,6 +44,7 @@ export function avancer(etat: EtatJeu, dt: number): EtatJeu {
   const heures = ((dt * 24) / DUREE_JOUR_S) * ALLURES[etat.horloge.vitesse];
   if (!(heures > 0) || !Number.isFinite(heures)) return etat;
   const total = etat.horloge.heure + heures;
+  etat = auMatin(etat, etat.horloge.heure, total);
   const heure = boucler(total);
   // Sans calendrier (Atelier), les jours ne se comptent pas.
   if (!etat.carte) return { ...etat, horloge: { ...etat.horloge, heure } };

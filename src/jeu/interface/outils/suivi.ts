@@ -1,16 +1,18 @@
-import type { ResultatDetaille } from '../../../modele';
+import { NOMS_AIMANT, type ResultatDetaille, type SensAimant } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
 import type { Cible, EtatJeu, Marque } from '../../contrat';
 import { enChoisie } from '../selection';
 import type { Session } from '../session';
 import type { Essai, GesteOutil } from './types';
 
-type Reussi = Extract<ResultatDetaille, { ok: true }>;
+type Reussi = Extract<ResultatDetaille, { ok: true }> & { maisonId?: string };
 
 export interface OptionsSuivi {
   /** Le geste crée une chose : refusé, il ne laisse rien ; un deuxième doigt l'abandonne. */
   creation?: boolean;
   defile?: boolean;
+  /** Le coin, le mur ou l'ouverture qu'on tire reste choisi. */
+  garder?: boolean;
   /** Après la validation. `etat` a peut-être été changé, ou non si le geste n'a rien donné. */
   apres?(r: Reussi | null): void;
 }
@@ -74,12 +76,14 @@ export class Suivi implements GesteOutil {
     const { s, retenu, dernier } = this;
     s.guides = { marques: [] };
     if (retenu && retenu.etat !== this.base) {
-      s.partie.valider(retenu.etat);
-      // La pièce reste choisie, pas le coin ou le mur qu'on vient de lâcher : eux se choisissent d'un toucher.
-      if (retenu.cible) s.selection.choisir(enChoisie(retenu.cible));
+      s.partie.valider(retenu.etat, this.base);
+      if (retenu.cible && !this.o.garder) s.selection.choisir(enChoisie(retenu.cible));
+      // Un plan de murs libres : le modèle rend son identifiant, pas une cible.
+      else if (this.o.creation && retenu.maisonId) s.selection.choisir({ genre: 'maison', maisonId: retenu.maisonId });
       s.selection.revalider(s.partie.etat);
       s.rebondir();
       if (retenu.avis && !retenu.bloque) s.avis(retenu.avis);
+      s.trace.demander(retenu);
     } else if (this.o.creation && dernier && !dernier.r.ok) s.avis(dernier.r.raison, 'limite');
     this.o.apres?.(retenu);
   }
@@ -89,6 +93,8 @@ export class Suivi implements GesteOutil {
   }
 }
 
+/** Mots des repères : ce que l'aimant a reconnu, sans répéter, deux au plus. */
+export const direAimants = (sens: readonly (SensAimant | undefined)[]): string[] => [...new Set(sens.flatMap((x) => (x && x !== 'longueur' ? [NOMS_AIMANT[x]] : [])))].slice(0, 2);
 /** Mètres écrits à la française : 3 m, 4,5 m, 2,75 m. */
 export const enMetres = (v: number): string => `${String(Math.round(v * 20) / 20).replace('.', ',')} m`;
 export const enDegres = (a: number): string => `${((Math.round((a * 180) / Math.PI) % 360) + 360) % 360}°`;

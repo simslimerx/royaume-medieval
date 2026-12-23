@@ -2,7 +2,7 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import { Gestes } from '../../src/jeu/interface/gestes';
 import { Partie } from '../../src/jeu/interface/magasin';
 import { Session } from '../../src/jeu/interface/session';
-import { etatInitial } from '../../src/modele';
+import { etatInitial, pieceSous } from '../../src/modele';
 import type { Vec } from '../../src/rendu/contrat';
 
 /** Téléphone simulé : une session, une horloge, et des doigts qui parlent en mètres. */
@@ -15,14 +15,28 @@ export function telephone(etat: EtatJeu = etatInitial(3)) {
   const gestes = new Gestes(s, () => t);
   const px = (x: number, y: number): Vec => s.camera.versEcran({ x, y });
   let n = 1;
+  const toucher = (x: number, y: number): void => {
+    const p = px(x, y);
+    t += 1000;
+    gestes.poser(n, p.x, p.y);
+    gestes.lever(n++, p.x, p.y);
+  };
   return {
     s, gestes, px,
     passer: (ms: number) => { t += ms; },
-    toucher(x: number, y: number) {
-      const p = px(x, y);
-      t += 1000;
-      gestes.poser(n, p.x, p.y);
-      gestes.lever(n++, p.x, p.y);
+    toucher,
+    /** Trace des murs de coin en coin avec l'outil Mur, qui reste en main. */
+    murs(points: [number, number][]) {
+      if (s.main?.genre !== 'mur') s.prendreMur();
+      for (const [x, y] of points) toucher(x, y);
+    },
+    /** Une pièce rectangulaire : quatre murs, puis l'outil est rangé et la pièce choisie. */
+    piece(x0: number, y0: number, x1: number, y1: number) {
+      this.murs([[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]);
+      s.prendre(null);
+      const lieu = pieceSous(s.partie.etat, { x: (x0 + x1) / 2, y: (y0 + y1) / 2 });
+      if (lieu) s.selection.choisir({ genre: 'piece', maisonId: lieu.maison.id, pieceId: lieu.piece.id });
+      s.nouvelleAction();
     },
     /** Glisse en passant par chaque point (m). `avantLever` : pour regarder pendant le geste. */
     glisser(points: [number, number][], avantLever?: () => void) {

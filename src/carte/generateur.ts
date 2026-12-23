@@ -2,6 +2,7 @@
 import { creerAlea, type Alea } from '../rendu/alea';
 import { COTE_CARTE, COTE_DEPART, EAUX, ESSENCES, ROCHES, SOLS, type Carte, type Essence, type Roche, type TailleCarte } from './contrat';
 import { placerGisements } from './gisements';
+import { distanceDepart } from './lecture';
 import { placerLieux } from './lieux';
 import {
   PAS, TOUR, ajouterGrain, borner, bruit, cosinus, distancesA, etirerLigne, hasard, lireChamp, longueur, marche, sinus, taches,
@@ -14,6 +15,8 @@ const O = Object.fromEntries(EAUX.map((s, i) => [s, i])) as Record<(typeof EAUX)
 /** Demi-côté du terrain de départ, et rayon du disque dégagé autour de son centre. */
 const DEMI = COTE_DEPART / 2;
 const RAYON_CLAIRIERE = 50;
+/** Distance souhaitée du centre du départ à l'eau : la berge est alors à moins de 40 m du terrain, pour l'osier, l'argile et le sable. */
+const RIVE_A_PORTEE = 56;
 
 /** Le résultat complet, avec ce que la carte ne garde pas (utile aux tests et aux aperçus). */
 export interface Fabrication {
@@ -44,17 +47,29 @@ function tenter(graine: number, tirage: number, taille: TailleCarte): Omit<Fabri
   ajouterGrain(grain, cote, 6, 0.38, g + 2);
 
   const eaux = repandreEau(pays, grain);
-  const dEau = distancesA((i) => eaux[i]! > 0, cote);
+  let dEau = distancesA((i) => eaux[i]! > 0, cote);
   const centre = choisirDepart(pays, dEau, g);
   if (!centre) return null;
-
-  const champs = champsDuSol(alea, pays, dEau, g, taille, centre);
-  if (!champs) return null;
-  const sols = classer(pays, champs, eaux, dEau, grain);
+  const minimum = 45; // en dessous, une tache de sol n'est qu'une miette
+  const etendre = (): { champs: Champs; sols: Uint8Array } | null => {
+    const champs = champsDuSol(alea, pays, dEau, g, taille, centre);
+    if (!champs) return null;
+    const sols = classer(pays, champs, eaux, dEau, grain);
+    effacerMiettes(sols, cote, minimum);
+    return { champs, sols };
+  };
+  let fond = etendre();
+  // L'eau du pays est trop loin, ou au fond d'une gorge (rare) : une mare près du départ, pour l'osier, l'argile et le sable.
+  if (fond && dEau[0]! < 65000 && rivePres(fond.sols, cote, centre) < 60) {
+    if (!creuserMare(pays, eaux, centre, g)) return null;
+    dEau = distancesA((i) => eaux[i]! > 0, cote);
+    fond = etendre();
+  }
+  if (!fond) return null;
+  const { champs, sols } = fond;
   let roche = 0;
   for (let i = 0; i < sols.length; i++) if (sols[i] === S.montagne) roche++;
   if (roche < sols.length * 0.045) return null; // toutes les mines sont en montagne : il en faut une vraie
-  effacerMiettes(sols, cote, 45);
 
   const depart = { x: centre.x - DEMI, y: centre.y - DEMI };
   for (let y = depart.y; y < depart.y + COTE_DEPART; y++) {
@@ -113,6 +128,47 @@ function repandreEau(pays: Pays, grain: Float32Array): Uint8Array {
   return eaux;
 }
 
+/** Surface de rive à moins de 40 m du terrain de départ, en m². */
+function rivePres(sols: Uint8Array, cote: number, centre: { x: number; y: number }): number {
+  let n = 0;
+  const loin = DEMI + 40;
+  for (let y = Math.max(0, centre.y - loin); y < Math.min(cote, centre.y + loin); y++) {
+    for (let x = Math.max(0, centre.x - loin); x < Math.min(cote, centre.x + loin); x++) {
+      if (sols[y * cote + x] === S.rive && distanceDepart({ depart: { x: centre.x - DEMI, y: centre.y - DEMI } }, x + 0.5, y + 0.5) < 40) n++;
+    }
+  }
+  return n;
+}
+
+/** Une mare d'une quinzaine de mètres, à une vingtaine de mètres du terrain de départ. Rend false s'il n'y a de place nulle part. */
+function creuserMare(pays: Pays, eaux: Uint8Array, centre: { x: number; y: number }, g: number): boolean {
+  const { cote, n, hauteur, montagne } = pays;
+  let mieux: { x: number; y: number } | null = null;
+  let bas = Infinity;
+  for (let k = 0; k < 16; k++) {
+    const x = centre.x + cosinus((k * TOUR) / 16) * 50;
+    const y = centre.y + sinus((k * TOUR) / 16) * 50;
+    if (lireChamp(montagne, n, x, y) > -0.05) continue;
+    const h = lireChamp(hauteur, n, x, y) + 0.01 * hasard(k, 0, g + 70);
+    if (h < bas) {
+      bas = h;
+      mieux = { x, y };
+    }
+  }
+  if (!mieux) return false;
+  let niveau = Infinity;
+  for (let y = Math.floor(mieux.y - 12); y <= mieux.y + 12; y++) {
+    for (let x = Math.floor(mieux.x - 12); x <= mieux.x + 12; x++) {
+      const d = longueur(x + 0.5 - mieux.x, y + 0.5 - mieux.y) + 3.4 * bruit(x / 8, y / 8, g + 71);
+      if (d >= 7.5) continue;
+      eaux[y * cote + x] = O.lac;
+      niveau = Math.min(niveau, lireChamp(hauteur, n, x, y));
+    }
+  }
+  pays.lacs.push({ ...mieux, r: 7.5, niveau: Math.max(NIVEAU_MER, niveau - 0.008) });
+  return true;
+}
+
 // ───────────── Départ ─────────────
 
 function choisirDepart(pays: Pays, dEau: Uint16Array, g: number): { x: number; y: number } | null {
@@ -138,7 +194,7 @@ function choisirDepart(pays: Pays, dEau: Uint16Array, g: number): { x: number; y
       if (rude > 0.12) continue;
       const v =
         (0.9 * dc) / portee +
-        (aDeLEau ? Math.max(0, eau - 65) / 60 : 0) +
+        (aDeLEau ? Math.max(0, eau - 65) / 60 + Math.max(0, eau - RIVE_A_PORTEE) / 6 : 0) +
         (Math.min(pierre, 140) - 50) / 150 +
         2 * lireChamp(hauteur, n, x, y) +
         0.25 * bruit(x / 40, y / 40, g + 9);
@@ -186,35 +242,17 @@ function champsDuSol(alea: Alea, pays: Pays, dEau: Uint16Array, g: number, taill
     }
   }
 
-  // Un pays sans eau garde au moins un bas-fond humide, où trouver de l'argile.
-  if (!ocean && !pays.lac && pays.rivieres.length === 0) {
-    let creux = -1;
-    for (let i = 0; i < humide.length; i++) {
-      const x = (i % n) * PAS;
-      const y = Math.floor(i / n) * PAS;
-      if (Math.min(x, y, cote - x, cote - y) < 20 || longueur(x - centre.x, y - centre.y) < 82 || montagne[i]! > -0.35) continue;
-      if (creux < 0 || humide[i]! > humide[creux]!) creux = i;
-    }
-    if (creux < 0) return null;
-    for (let i = 0; i < humide.length; i++) {
-      const x = (i % n) * PAS;
-      const y = Math.floor(i / n) * PAS;
-      const d = longueur(x - (creux % n) * PAS, y - Math.floor(creux / n) * PAS) + 7 * bruit(x / 20, y / 20, g + 33);
-      humide[i] = Math.max(humide[i]!, 0.7 * (1 - d / 19));
-    }
-  }
-
   // Autour du départ : une clairière en plaine, un bois d'un côté, une butte pierreuse d'un autre (là où le pays s'y prête déjà).
-  const direction = (champ: Float32Array, exclu: number, d: number): number => {
+  const direction = (champ: Float32Array, exclus: readonly number[], d: number): number => {
     let mieux = -1;
     let note = -Infinity;
     for (let k = 0; k < 16; k++) {
-      if (exclu >= 0 && Math.min((k - exclu + 16) % 16, (exclu - k + 16) % 16) < 4) continue;
+      if (exclus.some((e) => Math.min((k - e + 16) % 16, (e - k + 16) % 16) < 4)) continue;
       const x = centre.x + cosinus((k * TOUR) / 16) * d;
       const y = centre.y + sinus((k * TOUR) / 16) * d;
       if (x < 14 || y < 14 || x > cote - 14 || y > cote - 14) continue;
       const eau = dEau[Math.floor(y) * cote + Math.floor(x)]! / 3;
-      const v = lireChamp(champ, n, x, y) - (eau < 24 ? (24 - eau) / 6 : 0) + 0.02 * hasard(k, exclu, g + 30);
+      const v = lireChamp(champ, n, x, y) - (eau < 24 ? (24 - eau) / 6 : 0) + 0.02 * hasard(k, exclus.length, g + 30);
       if (v > note && eau > 10) {
         note = v;
         mieux = k;
@@ -222,12 +260,17 @@ function champsDuSol(alea: Alea, pays: Pays, dEau: Uint16Array, g: number, taill
     }
     return mieux;
   };
-  const versPierre = direction(coteau, -1, 63);
-  const versBois = direction(foret, versPierre, 65);
+  const versPierre = direction(coteau, [], 63);
+  const versBois = direction(foret, [versPierre], 65);
   if (versPierre < 0 || versBois < 0) return null;
+  // Un pays sans eau garde un bas-fond humide près du départ : c'est là que pousse son osier.
+  const sec = !ocean && pays.lacs.length === 0 && pays.rivieres.length === 0;
+  const versCreux = sec ? direction(humide, [versPierre, versBois], 60) : -1;
+  if (sec && versCreux < 0) return null;
   const poser = (k: number, d: number) => ({ x: centre.x + cosinus((k * TOUR) / 16) * d, y: centre.y + sinus((k * TOUR) / 16) * d });
   const butte = poser(versPierre, 63);
   const bois = poser(versBois, 65);
+  const creux = sec ? poser(versCreux, 60) : null;
   for (let j = 0, i = 0; j < n; j++) {
     for (let k = 0; k < n; k++, i++) {
       const x = k * PAS;
@@ -246,6 +289,11 @@ function champsDuSol(alea: Alea, pays: Pays, dEau: Uint16Array, g: number, taill
       const versLeBois = 0.75 * (1 - (longueur(x - bois.x, y - bois.y) + flou) / 25);
       if (versLeBois > foret[i]!) foret[i] = versLeBois;
       if (versLeBois > 0) coteau[i] = Math.min(coteau[i]!, -versLeBois);
+      if (creux) {
+        const auCreux = 0.7 * (1 - (longueur(x - creux.x, y - creux.y) + 0.6 * flou) / 18);
+        humide[i] = Math.max(humide[i]!, auCreux);
+        if (auCreux > 0) montagne[i] = Math.min(montagne[i]!, -auCreux);
+      }
     }
   }
   // Lisières : des clairières mordent dans les bois, des bosquets s'en détachent. Seuls les endroits indécis changent de sol.

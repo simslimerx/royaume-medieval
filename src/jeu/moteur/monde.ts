@@ -10,6 +10,9 @@ export const FONDU_VUE = 380;
 /** Au plus, la vue détaillée attend ce temps avant de remplacer la carte ancienne. */
 export const ATTENTE_VUE = 2500;
 
+/** Au plus, ce qui est prêt attend ce temps le reste de la vue (ms). */
+export const PATIENCE = 700;
+
 let numero = 0;
 
 /** Ce que le moteur retient d'une partie sur la carte. Absent en Atelier. */
@@ -35,6 +38,26 @@ export class Monde {
   /** L'écran entier a au moins des tuiles grossières : on peut y basculer sans trou. */
   loinCouvert = false;
   voilePret = false;
+
+  /** Finesse montrée : la même sur tout l'écran. Sol (demandé, montré), objets, forêts. */
+  readonly sol = { voulu: 0, montre: 0 };
+  palierMontre = 0;
+  palierForet = 0;
+  /** Objets à l'écran dont l'image fine n'est pas encore là. */
+  retards = 0;
+  /** Vue lointaine : niveau montré, et le précédent le temps d'un fondu. */
+  readonly ancienne = { montre: 0, avant: 0, a: 0 };
+
+  /**
+   * Choses déjà montrées. Une nouvelle venue à l'écran attend les autres : le contenu d'une vue entre d'un seul fondu,
+   * au plus tard après `PATIENCE`, et une route n'est jamais montrée en partie.
+   */
+  readonly montrees = new Set<string>();
+  attenteDepuis: number | null = null;
+  /** On arrive sur une vue neuve : elle se compose derrière un sol grossier, et paraît d'un coup. */
+  arrivee = true;
+  /** Vitesse de la caméra (m/s), pour préparer ce qui vient. */
+  readonly elan = { x: 0, y: 0, cx: 0, cy: 0, a: 0 };
 
   constructor(
     readonly carte: Carte,

@@ -485,7 +485,7 @@ export function copier(source: PlanMaison, pieces: readonly Piece[], meubles: re
   const nouveaux = new Map(pieces.map((p) => [p.id, n.id('piece')]));
   return {
     maison: {
-      id, ...repere, toit: source.toit, graine: n.graine(id),
+      id, ...repere, toit: source.toit, graine: n.graine(id), ...(source.habitude && { habitude: source.habitude }), ...(source.habitudeVolets && { habitudeVolets: source.habitudeVolets }),
       pieces: pieces.map((p) => ({ ...p, id: nouveaux.get(p.id)! })),
       ouvertures: source.ouvertures.filter((o) => nouveaux.has(o.pieceId)).map((o) => ({ ...o, id: n.id('ouverture'), pieceId: nouveaux.get(o.pieceId)! })),
     },

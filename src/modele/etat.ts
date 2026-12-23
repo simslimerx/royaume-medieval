@@ -6,6 +6,23 @@ import { MEUBLES } from '../donnees/meubles';
 import { contient, versLocal, versMonde } from './geometrie';
 import type { Piece, PlanMaison } from './plan';
 
+/** Tout ce qui a des murs : les maisons, puis les enceintes. */
+export const batis = (etat: Pick<EtatJeu, 'maisons' | 'enceintes'>): readonly PlanMaison[] => (etat.enceintes?.length ? [...etat.maisons, ...etat.enceintes] : etat.maisons);
+/** Maison ou enceinte de cet identifiant. */
+export const batiDe = (etat: Pick<EtatJeu, 'maisons' | 'enceintes'>, id: string): PlanMaison | undefined => batis(etat).find((m) => m.id === id);
+
+/** Oublie l'état des portes et des volets qui n'existent plus. À appeler quand des ouvertures ont pu disparaître. */
+export function oublierBattants(etat: EtatJeu): EtatJeu {
+  if (!etat.portes && !etat.volets) return etat;
+  const types = new Map(batis(etat).flatMap((m) => m.ouvertures).filter((o) => !o.libre).map((o) => [o.id, o.type]));
+  const garder = <T>(table: Readonly<Record<string, T>> | undefined, type: 'porte' | 'fenetre'): Readonly<Record<string, T>> | undefined => {
+    const reste = Object.entries(table ?? {}).filter(([id]) => types.get(id) === type);
+    return !table || reste.length === Object.keys(table).length ? table : Object.fromEntries(reste);
+  };
+  const [portes, volets] = [garder(etat.portes, 'porte'), garder(etat.volets, 'fenetre')];
+  return portes === etat.portes && volets === etat.volets ? etat : { ...etat, ...(portes && { portes }), ...(volets && { volets }) };
+}
+
 /** Ancien nom de l'état avec compteur : `EtatJeu` le porte maintenant lui-même. */
 export type EtatModele = EtatJeu;
 
@@ -24,10 +41,13 @@ export function etatInitial(graine = 1): EtatJeu {
   return etat;
 }
 
-/** Tous les identifiants de l'état (maisons, pièces, ouvertures, meubles, objets, tracés). */
+/** Tous les identifiants de l'état (maisons, enceintes, pièces, murs, coins, ouvertures, meubles, objets, tracés). */
 export function tousLesIds(etat: EtatJeu): string[] {
   return [
-    ...etat.maisons.flatMap((m) => [m.id, ...m.pieces.map((p) => p.id), ...m.ouvertures.map((o) => o.id)]),
+    ...batis(etat).flatMap((m) => [
+      m.id, ...m.pieces.map((p) => p.id), ...m.ouvertures.map((o) => o.id), ...(m.coins ?? []).map((c) => c.id), ...(m.murs ?? []).map((x) => x.id),
+      ...(m.salles ?? []).filter((s) => s.cour).map((s) => s.id), ...(m.souvenirs ?? []).map((s) => s.id),
+    ]),
     ...etat.meubles.map((m) => m.id),
     ...etat.exterieurs.map((e) => e.id),
     ...etat.traces.map((t) => t.id),
@@ -81,7 +101,7 @@ const boitesMaisons = new WeakMap<PlanMaison, Boite>();
 /** Boîte d'une maison dans le monde (gardée en mémoire) : de quoi écarter vite celles qui sont loin. */
 export function boiteMaison(maison: PlanMaison): Boite {
   let b = boitesMaisons.get(maison);
-  if (!b) boitesMaisons.set(maison, (b = boite(contoursMonde(maison).flat())));
+  if (!b) boitesMaisons.set(maison, (b = boite([...contoursMonde(maison).flat(), ...(maison.coins ?? []).map((c) => versMonde(maison, c))])));
   return b;
 }
 

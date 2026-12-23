@@ -23,8 +23,8 @@ describe('Retour : un cran à la fois', () => {
     const { s } = t;
     s.changerOnglet('batir');
     s.actionsOutil = true;
-    expect(contexte(s).actions.map((a) => a.id)).toEqual(['tracer', 'bouger', 'aimant']);
-    t.glisser([[6, 7], [11, 11]]);
+    expect(contexte(s).actions.map((a) => a.id)).toEqual(['tracer', 'aimant']);
+    t.piece(6, 7, 11, 11);
     expect(s.selection.cible?.genre).toBe('piece');
     s.revenir();
     expect([s.selection.cible, s.actionsOutil]).toEqual([null, true]);

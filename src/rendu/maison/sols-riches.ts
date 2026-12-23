@@ -10,7 +10,7 @@ import { versLumiere } from '../volume';
 import { type Salle, anneau, bordure, carre, cases } from './cadre-sol';
 import { bordsDe } from './geometrie-toit';
 import { SOLS_NOBLES } from './sols-nobles';
-import { coeur, dallePolie, dansRepere, fond, losange, lustre, rentrer, veiner } from './textures-riches';
+import { convexe, dallePolie, dansRepere, fond, losange, lustre, mesurer, rentrer, veiner } from './textures-riches';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -244,7 +244,7 @@ function mosaique(ctx: Ctx, m: MateriauSol, s: Salle): void {
   const joint = assombrir(m.teinte, 0.62);
   const j = Math.max(0.014, 0.45 / px);
 
-  const nbFrise = Math.max(3, Math.min(5, Math.floor(Math.min(m.bordure ?? 0, s.r * 0.36) / T + 0.01)));
+  const nbFrise = Math.max(3, Math.min(5, Math.floor(Math.min(m.bordure ?? 0, s.etroit * 0.36) / T + 0.01)));
   const frise = nbFrise * T;
   const R = Math.max(T * 2, Math.min(1.75, (s.r - frise) * 0.68));
   const axe = tourner({ x: 1, y: 0 }, s.angle);
@@ -257,7 +257,7 @@ function mosaique(ctx: Ctx, m: MateriauSol, s: Salle): void {
     const c = { x: s.c.x + (axe.x * k * (R + libre)) / 2, y: s.c.y + (axe.y * k * (R + libre)) / 2 };
     return { c, R: Math.min(R * 0.55, (libre - R) * 0.42, Math.min(...bords.map((f) => f.a * c.x + f.b * c.y + f.c)) - T) };
   });
-  if (satellites.every((d) => d.R > 0.3)) medaillons.push(...satellites);
+  if (convexe(champ) && satellites.every((d) => d.R > 0.3)) medaillons.push(...satellites);
 
   dansRepere(ctx, s.contour, s.c, s.angle, (b) => {
     fond(ctx, b, joint);
@@ -398,7 +398,7 @@ export function dessinerSolRiche(ctx: Ctx, m: MateriauSol, contour: readonly Vec
   const peindre = PEINTRES[m.texture];
   if (!peindre) return false;
   ctx.save();
-  peindre(ctx, m, { contour, pied, angle, graine, ...coeur(pied), dorer: (or) => (env ? eclatMetal(or, env, 0.5) : or) });
+  peindre(ctx, m, { contour, pied, angle, graine, ...mesurer(pied, angle), dorer: (or) => (env ? eclatMetal(or, env, 0.5) : or) });
   ctx.restore();
   return true;
 }

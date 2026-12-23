@@ -16,9 +16,9 @@ function village(): Telephone {
   const { s } = t;
   s.camera.recadrerTerrain(false);
   s.changerOnglet('batir');
-  t.glisser([[4, 4], [9, 9]]);
+  t.piece(4, 4, 9, 9);
   s.selection.choisir(null);
-  t.glisser([[12, 4], [16, 8]]);
+  t.piece(12, 4, 16, 8);
   s.selection.choisir(null);
   const poser = (m: Parameters<Session['prendre']>[0], x: number, y: number): void => { s.prendre(m); t.toucher(x, y); s.finirEcriture(true); s.prendre(null); };
   s.changerOnglet('meubler');
@@ -115,7 +115,7 @@ describe('de la visite à la construction', () => {
     const t = village();
     long(t, 8.5, 8.6);
     expect([t.s.outil, t.s.onglet, t.s.tiroir, t.s.selection.cible?.genre]).toEqual(['batir', 'batir', null, 'maison']);
-    expect(contexte(t.s).actions.map((a) => a.id)).toEqual(['modifier', 'toit', 'tourner', 'dupliquer', 'garder', 'supprimer']);
+    expect(contexte(t.s).actions.map((a) => a.id)).toEqual(['modifier', 'toit', 'tourner', 'dupliquer', 'mur', 'garder', 'battants', 'supprimer']);
     t.s.changerOutil('regarder');
     t.toucher(8.5, 8.6);
     long(t, 6.5, 5.4);

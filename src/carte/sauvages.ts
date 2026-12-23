@@ -1,11 +1,11 @@
 /** Arbres, buissons et rochers sauvages, recalculés bloc par bloc. */
 import { EXTERIEUR } from '../donnees/exterieur';
 import { ROCHERS, type TypeRocher } from '../donnees/nature';
-import { COTE_BLOC_SAUVAGES, EAUX, ESSENCES, SOLS, type Carte, type Essence, type Sauvage, type Sol } from './contrat';
+import { COTE_BLOC_SAUVAGES, COTE_DEPART, EAUX, ESSENCES, SOLS, type Carte, type Essence, type Sauvage, type Sol } from './contrat';
 import { SOL_EAU, SOL_MONTAGNE, distanceDepart, indiceSol } from './lecture';
 import { TOUR, bruit, hasard, longueur, marche } from './outils';
 
-type Plante = 'chene' | 'hetre' | 'bouleau' | 'sapin' | 'pin' | 'saule' | 'buisson' | 'fougere' | 'herbes_hautes' | 'roseaux';
+export type Plante = 'chene' | 'hetre' | 'bouleau' | 'sapin' | 'pin' | 'saule' | 'buisson' | 'fougere' | 'herbes_hautes' | 'roseaux';
 
 /** Maille du semis, en mètres : un candidat au plus par maille. Un rang sur deux est décalé, pour ne jamais voir de quinconce. */
 const MAILLE = 3.3;
@@ -15,7 +15,7 @@ export const SERREMENT = 0.56;
 /** Autour du départ, la plaine reste nue sur cette distance : on ne pourra rien enlever avant l'étape 3. */
 export const PLAINE_NUE = 45;
 
-interface Candidat {
+export interface Candidat {
   sorte: Sauvage['sorte'];
   type: Plante | TypeRocher;
   modele: number;
@@ -149,6 +149,9 @@ function planter(carte: Carte, sol: Sol, essence: Essence, x: number, y: number,
   }
 }
 
+const ARBRES: Record<Essence, readonly [Plante, Plante]> = {
+  feuillus: ['hetre', 'chene'], coniferes: ['pin', 'sapin'], bouleaux: ['bouleau', 'bouleau'], mixte: ['bouleau', 'chene'], vieille_foret: ['chene', 'hetre'],
+};
 /** L'arbre qui s'aventure hors du bois voisin est de la même essence que lui. */
 function arbreDuVoisin(carte: Carte, x: number, y: number, tirage: number): Plante {
   let essence: Essence = 'feuillus';
@@ -160,8 +163,7 @@ function arbreDuVoisin(carte: Carte, x: number, y: number, tirage: number): Plan
     });
     if (vu) break;
   }
-  const deux: Record<Essence, readonly [Plante, Plante]> = { feuillus: ['hetre', 'chene'], coniferes: ['pin', 'sapin'], bouleaux: ['bouleau', 'bouleau'], mixte: ['bouleau', 'chene'], vieille_foret: ['chene', 'hetre'] };
-  return deux[essence][tirage < 0.5 ? 0 : 1];
+  return ARBRES[essence][tirage < 0.5 ? 0 : 1];
 }
 
 /** Ce qui voudrait pousser dans la maille (i, j), avant de départager les voisins. Ne dépend que de la carte et de la maille. */
@@ -228,8 +230,109 @@ export function sauvagesDuBloc(carte: Carte, bx: number, by: number): readonly S
       }
       if (!libre) continue;
       const angle = hasard(Math.round(a.x * 1000), Math.round(a.y * 1000), 5) * TOUR;
-      garde.push({ id: `s:${bx}:${by}:${garde.length}`, sorte: a.sorte, type: a.type, modele: a.modele, x: a.x, y: a.y, angle, echelle: a.echelle });
+      garde.push(sauvage(a, bx, by, garde.length, angle));
+    }
+  }
+  // Le terrain de départ a ses propres arbres, plantés à part.
+  const { x, y } = carte.depart;
+  if (bx * B < x + COTE_DEPART && by * B < y + COTE_DEPART && bx * B + B > x && by * B + B > y) {
+    for (const a of plantationDepart(carte)) {
+      if (Math.floor(a.x / B) === bx && Math.floor(a.y / B) === by) garde.push(sauvage(a, bx, by, garde.length, hasard(Math.round(a.x * 1000), Math.round(a.y * 1000), 5) * TOUR));
     }
   }
   return garde;
+}
+
+const sauvage = (a: Candidat, bx: number, by: number, n: number, angle: number): Sauvage => ({
+  id: `s:${bx}:${by}:${n}`, sorte: a.sorte, type: a.type, modele: a.modele, x: a.x, y: a.y, angle, echelle: a.echelle,
+});
+
+// ───────────── Le terrain de départ ─────────────
+
+/**
+ * On ne coupe du bois que chez soi : le terrain de départ porte donc ses premiers arbres et ses premières pierres.
+ * Tout se tient dans cette bande le long des bords, feuillage compris ; le milieu reste nu pour bâtir et cultiver.
+ */
+export const BANDE_DEPART = 6.5;
+
+/** L'essence du bois le plus proche d'un point. */
+function essenceProche(carte: Carte, x: number, y: number): Essence {
+  for (let d = 4; d < 110; d += 4) {
+    let trouve = -1;
+    alentour(carte, x, y, d, (i) => {
+      if (carte.sols[i] !== FORET) return false;
+      trouve = carte.varietes[i]!;
+      return true;
+    });
+    if (trouve >= 0) return ESSENCES[trouve]!;
+  }
+  return 'feuillus';
+}
+
+function plantationDepart(carte: Carte): readonly Candidat[] {
+  const g = carte.graine * 1000;
+  let tirage = 0;
+  const de = (): number => hasard(tirage++, 0, g + 300);
+  const plantes: Candidat[] = [];
+  const tour = 4 * COTE_DEPART;
+  /** Point du terrain à la distance `s` le long du bord, en partant du coin haut-gauche, et à `t` mètres vers l'intérieur. */
+  const surLeBord = (s: number, t: number): { x: number; y: number } => {
+    const u = ((s % tour) + tour) % tour;
+    const a = u % COTE_DEPART;
+    const [x, y] = u < COTE_DEPART ? [a, t] : u < 2 * COTE_DEPART ? [COTE_DEPART - t, a] : u < 3 * COTE_DEPART ? [COTE_DEPART - a, COTE_DEPART - t] : [t, COTE_DEPART - a];
+    return { x: carte.depart.x + x, y: carte.depart.y + y };
+  };
+  /** Pose un sauvage autour de `s`, à moins de `large` mètres le long du bord, sans toucher les autres. */
+  const poser = (sorte: Sauvage['sorte'], type: Plante | TypeRocher, modele: number, echelle: number, s: number, large: number, bon: (p: { x: number; y: number }) => boolean = () => true): Candidat | null => {
+    const rayon = echelle * (type === 'rocher_sauvage' || type === 'affleurement' ? ROCHERS[type].modeles[modele]!.rayon : EXTERIEUR[type].rayon);
+    for (let essai = 0; essai < 60; essai++) {
+      const t = rayon + (BANDE_DEPART - 2 * rayon) * de();
+      const p = surLeBord(s + (2 * de() - 1) * large * (0.6 + essai / 60), t);
+      const { x, y } = carte.depart;
+      // Près d'un coin, le point peut être plus proche du bord voisin.
+      if (Math.min(p.x - x, p.y - y, x + COTE_DEPART - p.x, y + COTE_DEPART - p.y) < rayon) continue;
+      if (plantes.some((q) => longueur(q.x - p.x, q.y - p.y) < (q.rayon + rayon) * (sorte === 'arbre' ? 0.72 : 1.05)) || !bon(p)) continue;
+      const c: Candidat = { sorte, type, modele, ...p, echelle, rayon, rang: 0 };
+      plantes.push(c);
+      return c;
+    }
+    return null;
+  };
+
+  // Quatre coins : la première pierre dans l'un, les bouquets autour de deux ou trois autres points du bord.
+  const premier = Math.floor(de() * 4);
+  const nombre = de() < 0.45 ? 2 : 3;
+  const effectifs = nombre === 2 ? [3 + Math.floor(de() * 3), 3 + Math.floor(de() * 3)] : [2 + Math.floor(de() * 3), 2 + Math.floor(de() * 2), 2 + Math.floor(de() * 2)];
+  const centres: number[] = [];
+  effectifs.forEach((effectif, k) => {
+    // Un bouquet par coin restant, décalé d'un côté ou de l'autre.
+    const rangCoin = nombre === 2 ? 1 + 2 * k - (k === 1 && de() < 0.5 ? 1 : 0) : 1 + k;
+    const s = (premier + rangCoin) * COTE_DEPART + (de() - 0.5) * 20;
+    centres.push(s);
+    const milieu = surLeBord(s, 3);
+    const especes = ARBRES[essenceProche(carte, milieu.x, milieu.y)];
+    const bouquet: Candidat[] = [];
+    for (let q = 0; q < effectif; q++) {
+      const type = especes[de() < 0.7 ? 0 : 1];
+      const arbre = poser('arbre', type, Math.floor(de() * EXTERIEUR[type].modeles.length), 0.72 + 0.26 * de(), s, 6.5, (p) => bouquet.every((a, i) => bouquet.every((b, j) => j <= i || horsDeLaLigne(a, b, p))));
+      if (arbre) bouquet.push(arbre);
+    }
+    if (k < 2 || de() < 0.5) poser('buisson', 'buisson', Math.floor(de() * 3), 0.8 + 0.4 * de(), s, 8);
+    if (k === 0) poser('buisson', 'buisson', Math.floor(de() * 3), 0.8 + 0.4 * de(), s, 9);
+  });
+  // Un bouquet trop serré a pu refuser un arbre : on complète un peu à côté.
+  for (let q = 0; q < 12 && plantes.filter((p) => p.sorte === 'arbre').length < 6; q++) {
+    const s = centres[q % centres.length]!;
+    const milieu = surLeBord(s, 3);
+    poser('arbre', ARBRES[essenceProche(carte, milieu.x, milieu.y)][q & 1]!, 0, 0.72 + 0.1 * de(), s, 9);
+  }
+  const pierres = 3 + Math.floor(de() * 3);
+  for (let q = 0; q < pierres; q++) poser('rocher', 'rocher_sauvage', de() < 0.6 ? 0 : 2, 0.7 + 0.5 * de(), premier * COTE_DEPART, 5);
+  return plantes;
+}
+
+/** Le point p est-il à plus d'un mètre de la droite (a, b) ? Trois arbres en rang sembleraient plantés au cordeau. */
+function horsDeLaLigne(a: { x: number; y: number }, b: { x: number; y: number }, p: { x: number; y: number }): boolean {
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  return Math.abs(dx * (p.y - a.y) - dy * (p.x - a.x)) > longueur(dx, dy);
 }

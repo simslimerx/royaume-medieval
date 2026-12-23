@@ -3,7 +3,8 @@ import type { Peintre } from '../../../catalogue/peintre';
 import { ficheExterieur } from '../../../donnees/exterieur';
 import { ficheMobilier } from '../../../donnees/mobilier';
 import { MEUBLES } from '../../../donnees/meubles';
-import { changerMeuble, estRoute, changerMur, changerSol, changerStyleOuverture, changerToit, longueurTexte, maisonDe, pieceDe, typeDuStyle } from '../../../modele';
+import type { EtatJeu } from '../../contrat';
+import { HABITUDES, HABITUDES_VOLETS, type PlanMaison, type ResultatDetaille, habitudeDe, habitudeVoletsDe, reglerHabitude, reglerHabitudeVolets, batiDe, changerMateriauMur, changerMeuble, estRoute, changerMur, changerSol, changerStyleOuverture, changerToit, longueurTexte, maisonDe, pieceDe, typeDuStyle } from '../../../modele';
 import { contexte } from '../actions';
 import { indiquerSuite } from '../defilement';
 import { bouton, boutonIcone, h, presser } from '../dom';
@@ -106,11 +107,21 @@ export function tiroirObjets(s: Session, peintre: Peintre, quoi: 'meubles' | 'ja
   };
 }
 
-/** Sols, murs et toits : un toucher change la pièce (ou la maison) choisie, l'aperçu est la maison elle-même. */
+/** Sols, murs et toits : un toucher change ce qui est choisi, l'aperçu est la maison elle-même. Pour les murs, on dit lesquels. */
 export function tiroirMateriaux(s: Session, peintre: Peintre, source: 'sol' | 'mur' | 'toit'): Contenu {
   const cible = (): { maisonId: string; pieceId?: string } | null => {
     const c = s.selection.cible;
     return c && 'maisonId' in c ? c : null;
+  };
+  /** Tous les murs de la maison, plutôt que le seul mur ou la seule pièce choisis. */
+  let partout = false;
+  const pan = () => (s.selection.partie?.genre === 'pan' ? s.selection.partie : null);
+  const peindreMurs = (id: string): ResultatDetaille => {
+    const { etat } = s.partie;
+    const c = cible()!;
+    const p = pan();
+    if (!partout && p) return changerMateriauMur(etat, p.maisonId, id, p.murId);
+    return !partout && c.pieceId ? changerMur(etat, c.maisonId, c.pieceId, id) : changerMateriauMur(etat, c.maisonId, id);
   };
   const cartes = entrees.filter((e) => e.source === source).map((e) => carte({
     cle: e.id, nom: e.nom, sous: niveauDe(e), dessin: vignette(peintre, e),
@@ -118,18 +129,60 @@ export function tiroirMateriaux(s: Session, peintre: Peintre, source: 'sol' | 'm
       const c = cible();
       if (!c) return s.prendre(enMain(e));
       const { etat } = s.partie;
-      const r = source === 'toit' ? changerToit(etat, c.maisonId, e.id) : source === 'sol' ? changerSol(etat, c.maisonId, c.pieceId ?? '', e.id) : changerMur(etat, c.maisonId, c.pieceId ?? '', e.id);
+      const r = source === 'toit' ? changerToit(etat, c.maisonId, e.id) : source === 'sol' ? changerSol(etat, c.maisonId, c.pieceId ?? '', e.id) : peindreMurs(e.id);
       if (s.appliquer(r, false)) s.materiaux = { ...s.materiaux, [source]: e.id };
     },
   }));
+  const portees = [false, true].map((tout) => bouton('', () => {
+    partout = tout;
+    s.version++;
+  }, ''));
+  const barre = h('div', 'onglets', ...portees);
+  barre.setAttribute('role', 'group');
+  barre.setAttribute('aria-label', 'Quels murs');
   return {
-    titre: { sol: 'Sol de la pièce', mur: 'Murs de la pièce', toit: 'Toit de la maison' }[source],
-    corps: etagere(cartes),
+    titre: { sol: 'Sol de la pièce', mur: 'Matériau des murs', toit: 'Toit de la maison' }[source],
+    corps: source === 'mur' ? h('div', 'avec-onglets', barre, h('div', 'rayon', etagere(cartes))) : etagere(cartes),
     rafraichir() {
       const c = cible();
-      const m = c && maisonDe(s.partie.etat, c.maisonId);
+      const m = c && batiDe(s.partie.etat, c.maisonId);
       const p = c?.pieceId ? pieceDe(s.partie.etat, c.maisonId, c.pieceId) : null;
-      marquer(cartes, source === 'toit' ? m?.toit : source === 'sol' ? p?.sol : p?.mur);
+      if (source !== 'mur') return marquer(cartes, source === 'toit' ? m?.toit : p?.sol);
+      const un = pan();
+      const seul = un ? 'Ce mur' : c?.pieceId ? 'Cette pièce' : '';
+      portees[0]!.textContent = seul;
+      portees[0]!.hidden = !seul;
+      portees[1]!.textContent = m?.pieces.length === 0 ? 'Tous ces murs' : 'Toute la maison';
+      const tous = partout || !seul;
+      portees.forEach((b, i) => presser(b, tous === (i === 1)));
+      const murs = new Set((m?.murs ?? []).map((x) => x.materiau));
+      marquer(cartes, !tous && un ? m?.murs?.find((x) => x.id === un.murId)?.materiau : !tous && p ? p.mur : murs.size === 1 ? [...murs][0] : null);
+    },
+  };
+}
+
+/** L'outil Mur : mur plein ou muret, et son matériau. Le tiroir reste ouvert jusqu'au premier toucher sur la carte. */
+export function tiroirOutilMur(s: Session, peintre: Peintre): Contenu {
+  const cartes = entrees.filter((e) => e.source === 'mur').map((e) => carte({
+    cle: e.id, nom: e.nom, sous: niveauDe(e), dessin: vignette(peintre, e),
+    choisir() {
+      s.materiaux = { ...s.materiaux, mur: e.id };
+      s.version++;
+    },
+  }));
+  const hauteurs = ([['Mur plein', false], ['Muret', true]] as const).map(([nom, muret]) => ({ muret, b: bouton('', () => {
+    s.muret = muret;
+    s.version++;
+  }, nom) }));
+  const barre = h('div', 'onglets', ...hauteurs.map((x) => x.b));
+  barre.setAttribute('role', 'group');
+  barre.setAttribute('aria-label', 'Hauteur');
+  return {
+    titre: 'Mur à tracer',
+    corps: h('div', 'avec-onglets', barre, h('div', 'rayon', etagere(cartes))),
+    rafraichir() {
+      hauteurs.forEach(({ b, muret }) => presser(b, muret === s.muret));
+      marquer(cartes, s.materiaux.mur ?? 'bois');
     },
   };
 }
@@ -139,7 +192,7 @@ export function tiroirOuvertures(s: Session, peintre: Peintre): Contenu {
   const choisie = () => {
     const c = s.selection.cible;
     if (c?.genre !== 'ouverture') return null;
-    const o = maisonDe(s.partie.etat, c.maisonId)?.ouvertures.find((x) => x.id === c.ouvertureId);
+    const o = batiDe(s.partie.etat, c.maisonId)?.ouvertures.find((x) => x.id === c.ouvertureId);
     return o ? { c, o } : null;
   };
   const faire = (type: 'porte' | 'fenetre'): { cartes: Carte[]; corps: HTMLElement } => {
@@ -167,6 +220,49 @@ export function tiroirOuvertures(s: Session, peintre: Peintre): Contenu {
     },
   };
   return contenu;
+}
+
+/** Habitudes de la maison choisie : quand ses gens barrent les portes, quand ils ferment les volets. */
+export function tiroirBattants(s: Session): Contenu {
+  const maison = () => {
+    const c = s.selection.cible;
+    return c && 'maisonId' in c ? maisonDe(s.partie.etat, c.maisonId) : undefined;
+  };
+  const reglage = <T extends string>(titre: string, choix: readonly { id: T; nom: string; phrase: string }[], lire: (m: PlanMaison) => T, regler: (etat: EtatJeu, id: string, h: T) => ResultatDetaille) => {
+    const phrase = h('p', 'sous');
+    const boutons = choix.map((x) => bouton('', () => {
+      const m = maison();
+      if (!m) return;
+      const { etat } = s.partie;
+      const r = regler(etat, m.id, x.id);
+      // Même habitude : rien à construire ni à annuler, mais ce qui a été fait à la main la suit de nouveau.
+      if (r.ok && r.etat.maisons === etat.maisons) s.partie.vivre(r.etat);
+      else s.appliquer(r, false);
+    }, x.nom));
+    const segments = h('div', 'segments', ...boutons);
+    segments.setAttribute('role', 'group');
+    segments.setAttribute('aria-label', titre);
+    return {
+      corps: h('div', 'habitude', h('h3', '', titre), segments, phrase),
+      rafraichir(m: PlanMaison) {
+        const h1 = lire(m);
+        boutons.forEach((b, i) => presser(b, choix[i]!.id === h1));
+        phrase.textContent = choix.find((x) => x.id === h1)!.phrase;
+      },
+    };
+  };
+  const portes = reglage('Barrer les portes', HABITUDES, habitudeDe, reglerHabitude);
+  const volets = reglage('Fermer les volets', HABITUDES_VOLETS, habitudeVoletsDe, reglerHabitudeVolets);
+  return {
+    titre: 'Portes et volets',
+    corps: h('div', 'habitudes', portes.corps, volets.corps),
+    rafraichir() {
+      const m = maison();
+      if (!m) return;
+      portes.rafraichir(m);
+      volets.rafraichir(m);
+    },
+  };
 }
 
 /** Laines teintes pour les tapis. `undefined` : les couleurs d'origine du modèle. */

@@ -80,7 +80,7 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
   /** Ce que la barre montre en ce moment. */
   const etage = (): { cle: string; titre: string; actions: Action[] } => {
     const c = contexte(s);
-    const propres = !!s.main || !!s.selection.cible || (s.outil === 'terrain' || s.outil === 'batir' ? s.actionsOutil || !!s.nature : !!s.nature);
+    const propres = !!s.main || s.trace.questions.length > 0 || !!s.selection.cible || (s.outil === 'terrain' || s.outil === 'batir' ? s.actionsOutil || !!s.nature : !!s.nature);
     if (propres && c.actions.length) {
       const actions = c.actions.filter((a) => !a.second);
       if (actions.length < c.actions.length) actions.push({ id: 'plus', libelle: 'Plus', icone: 'plus', actif: s.tiroir === 'plus', faire: () => s.ouvrir(s.tiroir === 'plus' ? null : 'plus') });
@@ -143,11 +143,11 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
       return;
     }
     bandeau.classList.remove('refus');
-    bandeau.hidden = !m;
+    bandeau.hidden = !m || s.trace.questions.length > 0;
     if (!m) return;
-    texteConsigne.textContent = selonMode(consigne(m), mode());
-    const id = m.genre === 'materiau' ? m.id : m.genre === 'ouverture' ? m.style : 'type' in m ? m.type : undefined;
-    const e = id && entrees.find((x) => x.id === id && (m.genre === 'materiau' ? x.source === m.source : (x.source === 'meuble') === (m.genre === 'meuble')));
+    texteConsigne.textContent = selonMode(consigne(m, s.trace.coins), mode());
+    const id = m.genre === 'materiau' ? m.id : m.genre === 'mur' ? (s.materiaux.mur ?? 'bois') : m.genre === 'ouverture' ? m.style : 'type' in m ? m.type : undefined;
+    const e = id && entrees.find((x) => x.id === id && (m.genre === 'mur' ? x.source === 'mur' : m.genre === 'materiau' ? x.source === m.source : (x.source === 'meuble') === (m.genre === 'meuble')));
     const modele = estEnSerie(m) ? m.modele : 0;
     const cle = e ? `${e.cle}/${modele}` : '';
     image.hidden = !e;

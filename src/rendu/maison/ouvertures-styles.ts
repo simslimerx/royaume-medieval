@@ -11,6 +11,7 @@ import { biseau, bomber, ombreContact } from '../volume';
 import { type MurTrace, dansMur } from './murs';
 import { estMaconne, peindreMontant, teinteTaille } from './murs-riches';
 import { losange, veiner } from './textures-riches';
+import { type EtatOuverture, auxGonds, battants } from './vantaux';
 
 /** Portes et fenêtres choisies par le champ facultatif `style` d'une ouverture. Sans style : dessin d'origine, dans `ouvertures.ts`. */
 type Ctx = CanvasRenderingContext2D;
@@ -190,17 +191,17 @@ export function porteStyle(ctx: Ctx, env: Env, m: MurTrace, o: OuverturePlacee, 
       biseau(ctx, montant, 0.04, 0.9);
       contourEncre(ctx, montant, { ep: TRAIT.fin * 1.3, graine: graine + c });
     }
-    // Vantail entrouvert vers l'intérieur ; deux, symétriques, pour une double porte.
-    const utile = l - j * 0.9;
-    const cotes = s.vantaux === 2 ? [-1, 1] : [hacher(graine, 5) < 0.5 ? -1 : 1];
-    cotes.forEach((cote, k) => {
-      ctx.save();
-      ctx.translate(cote * (l / 2 - j * 0.35), e * 0.22);
-      if (cote > 0) ctx.scale(-1, 1);
-      ctx.rotate(0.62 + 0.4 * hacher(graine, 6) + k * 0.12);
-      vantail(ctx, s.vantaux === 2 ? utile / 2 : utile, s, graine + 9 + k);
-      ctx.restore();
-    });
+  });
+}
+
+/** Battants d'une porte, ouverts vers l'intérieur, dans le repère du mur centré sur l'ouverture. */
+export function vantauxStyle(ctx: Ctx, env: Env, m: MurTrace, o: OuverturePlacee, modele: ModelePorte, graine: number, etat?: EtatOuverture): void {
+  const s = porteDeNuit(modele, env);
+  battants(m, o, s, graine).forEach((b, k) => {
+    ctx.save();
+    auxGonds(ctx, m, o, b, etat);
+    vantail(ctx, b.longueur, s, graine + 9 + k);
+    ctx.restore();
   });
 }
 
@@ -324,12 +325,23 @@ function fenetreSaillie(ctx: Ctx, env: Env, m: MurTrace, o: OuverturePlacee, s: 
   jambages(ctx, m, l + 0.06, graine, 0.16);
 }
 
-/** Volet de planches rabattu dehors, du côté du mur où il y a le plus de place. */
-function volet(ctx: Ctx, m: MurTrace, o: OuverturePlacee, graine: number): void {
+/** Volet de planches rabattu dehors, du côté du mur où il y a le plus de place. Il tourne par le dehors pour venir fermer la baie. */
+function volet(ctx: Ctx, m: MurTrace, o: OuverturePlacee, graine: number, etat?: EtatOuverture): void {
   const plein = (c: number): number => Math.max(0, ...m.pleins.filter(([a, b]) => (c < 0 ? Math.abs(b - (o.s - o.largeur / 2)) : Math.abs(a - (o.s + o.largeur / 2))) < 0.02).map(([a, b]) => b - a));
   const c = plein(-1) > plein(1) ? -1 : 1;
-  const L = Math.min(o.largeur * 0.95, plein(c) - 0.15);
+  const ferme = 1 - Math.max(0, Math.min(1, etat?.ouverture ?? 1));
+  // Rabattu contre un mur trop court, il est raccourci ; fermé, il couvre toute la baie.
+  const place = Math.min(o.largeur * 0.95, plein(c) - 0.15);
+  const L = place + (o.largeur - place) * ferme;
   if (L < 0.2) return;
+  if (ferme) {
+    // En fin de course, il rentre dans l'embrasure et masque la baie.
+    const rentre = Math.max(0, ferme * 4 - 3) ** 2;
+    const [x, y] = [o.largeur / 2 + 0.06, -m.epaisseur / 2 - 0.1];
+    ctx.translate(c * (x - 0.06 * ferme), y - (y + 0.03) * rentre);
+    ctx.rotate(-c * (Math.PI + 0.05) * ferme);
+    ctx.translate(-c * x, -y);
+  }
   const q = rectangle(c * (o.largeur / 2 + 0.06 + L / 2), -m.epaisseur / 2 - 0.1, L, 0.115, c * 0.05);
   ombreContact(ctx, q, 0.08, 0.4);
   planches(ctx, q, { graine, teinte: varierDe(PALETTE.bois, 0.6, 0.4, 0.15), largeur: 0.058, longueur: 2, usure: 0.8 });
@@ -426,6 +438,14 @@ export function fenetreStyle(ctx: Ctx, env: Env, m: MurTrace, o: OuverturePlacee
         contourEncre(ctx, cabochon, { ep: TRAIT.detail, graine });
       }
     }
-    if (s.garniture === 'volet') volet(ctx, m, o, graine);
+  });
+}
+
+/** Volet d'une baie à volet de bois ; rien pour les autres fenêtres. */
+export function voletStyle(ctx: Ctx, m: MurTrace, o: OuverturePlacee, graine: number, etat?: EtatOuverture): void {
+  if (modeleFenetre(o)?.garniture !== 'volet') return;
+  dansMur(ctx, m, () => {
+    ctx.translate(o.s, 0);
+    volet(ctx, m, o, graine, etat);
   });
 }

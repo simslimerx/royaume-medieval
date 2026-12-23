@@ -3,7 +3,7 @@ import type { EtatJeu, Masque, PartieCarte } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { etatInitial } from './etat';
 import { projeter } from './geometrie';
-import { maisonsAutour, meublesDehorsAutour, objetsAutour, tracesAutour } from './index-spatial';
+import { batisAutour, meublesDehorsAutour, objetsAutour, tracesAutour } from './index-spatial';
 import { type Case, ajouterPlages, boiteMasque, casesDes, contientCase, difference, garderReferences, masqueRectangle, masqueVide, morceaux, nombreCases, plagesDe, retirerPlages } from './masque';
 import { PHRASES_SAUVAGES, constructible, coteBrouillard, coteDe, estAMoi, estBuisson, genererCarte, sauvageDe, sauvagesPres } from './monde';
 import { prixZone } from './prix-terrain';
@@ -163,7 +163,7 @@ export function rendreTerrain(etat: EtatJeu, cases: Iterable<Case>): ResultatDet
   // Ce qui était chez soi et ne le serait plus : on ne regarde qu'autour des cases rendues.
   const rendues = boiteMasque({ ...possede, lignes: masqueDe(difference(carte.possede, possede), cote) })!;
   const occupant =
-    maisonsAutour(etat, rendues, 1).map((m) => horsDeChezSoi(suivant, { maison: m })).find(Boolean) ??
+    batisAutour(etat, rendues, 1).map((m) => horsDeChezSoi(suivant, { maison: m })).find(Boolean) ??
     objetsAutour(etat, rendues).map((objet) => horsDeChezSoi(etat, { objet }) ? null : horsDeChezSoi(suivant, { objet })).find(Boolean) ??
     meublesDehorsAutour(etat, rendues).map((meuble) => (meuble.maisonId === null && !horsDeChezSoi(etat, { meuble }) ? horsDeChezSoi(suivant, { meuble }) : null)).find(Boolean) ??
     tracesAutour(etat, rendues).map((trace) => horsDeChezSoi(suivant, { trace })).find(Boolean);

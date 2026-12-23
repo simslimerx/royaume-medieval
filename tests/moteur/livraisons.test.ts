@@ -91,4 +91,24 @@ describe('livraisons des ouvriers', () => {
     j.image([pose]);
     expect(j.fiche(pose)).toBeCloseTo(pose.angle, 2);
   });
+
+  it('distingue ce qui est attendu à l’écran, ce qui borde l’écran et ce qui se prépare d’avance', () => {
+    const c = new Chantier(1);
+    const ouvrier = ouvriers.at(-1)!;
+    ouvrier.onmessage!({ data: 'pret' });
+    const demander = (cle: string, priorite: number): void => {
+      c.vouloir(cle, priorite, () => ({ type: 'fiche', cle, sujet: POSES[0]![1].sujet, palier: 16, variantes: ['jour'], deja: [] }));
+      c.distribuer();
+      for (const d of ouvrier.recues.splice(0) as (Demande & { type: 'fiche' })[]) ouvrier.onmessage!({ data: livrer(d) });
+    };
+    demander('avance', PRIORITE.avance);
+    expect([c.attendues, c.proches]).toEqual([0, 0]);
+    // Un bloc à cheval sur le bord attend cette image-là : elle doit faire remonter la scène, sans retenir l'écran.
+    demander('abords', PRIORITE.dessous);
+    expect([c.attendues, c.proches]).toEqual([0, 1]);
+    demander('ecran', PRIORITE.visible);
+    expect([c.attendues, c.proches]).toEqual([1, 2]);
+    while (c.prendre());
+    expect([c.attendues, c.proches]).toEqual([0, 0]);
+  });
 });

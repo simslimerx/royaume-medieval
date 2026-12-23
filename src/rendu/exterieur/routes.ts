@@ -39,6 +39,14 @@ function lelong(ctx: Ctx, axe: Axe, plages: readonly (readonly [number, number])
   ctx.clip();
 }
 
+/** Les mêmes points de l'axe, plus au moins `d` mètres de chaque côté. */
+function elargir(axe: Axe, [de, a]: readonly [number, number], d: number): [number, number] {
+  const pas = (i: number): number => Math.hypot(axe.pts[i + 1]!.x - axe.pts[i]!.x, axe.pts[i + 1]!.y - axe.pts[i]!.y);
+  for (let l = 0; de > 0 && l < d; de--) l += pas(de - 1);
+  for (let l = 0; a < axe.pts.length - 1 && l < d; a++) l += pas(a);
+  return [de, a];
+}
+
 const creerRoute = (d: DemandeTrace): ObjetScene[] => {
   const axe = axeDe(d, d.fiche.largeur);
   const carrefour: Carrefour | null = d.voisins?.length ? creerCarrefour(d, axe) : null;
@@ -47,9 +55,11 @@ const creerRoute = (d: DemandeTrace): ObjetScene[] => {
   const libre = (de: number, a: number): boolean => !carrefour || carrefour.libres.some(([u, v]) => u <= a && v >= de);
   const polys = morceaux(r.axe, w - r.retrait, r.ondule).filter((_, k) => libre(k * 20, k * 20 + 30));
   const rives = r.rang === 1 ? bordure(r.axe, w - 0.26, 0.2, 0.36, d.graine, false) : r.rang === 2 ? bordure(r.axe, w - 0.27, 0.25, 0.72, d.graine, true) : [];
-  const galets = r.rang === 1 ? gravillons(r.axe, w - 0.24, (i) => libre(i, i)) : [];
   const troncon: [number, number] | null = d.portion ? [indiceA(axe, d.portion.debut), indiceA(axe, d.portion.fin)] : null;
   if (troncon && troncon[1] <= troncon[0]) return [];
+  // Une rue de cent mètres a des dizaines de milliers de cailloux : un tronçon ne prépare que les siens, un peu au-delà de la coupe.
+  const [de, a] = troncon ? elargir(r.axe, troncon, 1) : [0, Infinity];
+  const galets = r.rang === 1 ? gravillons(r.axe, w - 0.24, (i) => i >= de && i <= a && libre(i, i)) : [];
 
   const bords = (ctx: Ctx, etat: ReturnType<typeof etatDe>, nuit: number): void => {
     carrefour?.couper(ctx);

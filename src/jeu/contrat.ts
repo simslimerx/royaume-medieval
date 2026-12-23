@@ -20,11 +20,12 @@
 import type { TailleCarte } from '../carte/contrat';
 import type { Vec } from '../rendu/contrat';
 import type { PlanMaison } from '../modele/plan';
+import type { Simulation } from '../simulation/contrat';
 
 // ───────────────────────────── État du jeu ─────────────────────────────
 
 /** Numéro de version du format de sauvegarde. À augmenter à chaque changement incompatible. */
-export const VERSION_ETAT = 2;
+export const VERSION_ETAT = 3;
 
 /** Le terrain de l'étape 1 : une seule parcelle rectangulaire. */
 export interface Terrain {
@@ -120,6 +121,8 @@ export interface SauvageChange {
   x?: number;
   y?: number;
   angle?: number;
+  /** Étape 3 : fait par le travail des gens. « Annuler » ne le défait pas. */
+  parTravail?: true;
 }
 
 /** Ce que l'état retient d'une partie sur la carte. La carte elle-même se refabrique et n'est jamais enregistrée. */
@@ -135,6 +138,9 @@ export interface PartieCarte {
   sauvages: readonly SauvageChange[];
 }
 
+/** Ce qu'on a fait d'une porte : laissée ouverte, ou barrée (débarrée) à la main. */
+export type EtatPorte = { ouverte: true; barree?: undefined } | { barree: boolean; ouverte?: undefined };
+
 export interface EtatJeu {
   version: number;
   terrain: Terrain;
@@ -146,8 +152,19 @@ export interface EtatJeu {
   horloge: Horloge;
   /** Compteur d'identifiants, tenu par le modèle : ne jamais le modifier, toujours copier l'état avec `{ ...etat }`. */
   compteur?: number;
+  /** Portes touchées, par identifiant d'ouverture ; les autres sont fermées et suivent l'habitude de leur maison. À lire par `src/modele/portes.ts`. « Annuler » n'y change rien. */
+  portes?: Readonly<Record<string, EtatPorte>>;
+  /** Volets ouverts ou fermés à la main, jusqu'au matin ; les autres suivent l'habitude de leur maison. */
+  volets?: Readonly<Record<string, 'ouvert' | 'ferme'>>;
+  /**
+   * Murs libres : enclos, ruines, maisons rouvertes. Même forme qu'une maison, sans aucune pièce ; une enceinte qui se ferme passe dans
+   * `maisons` avec le même identifiant, et inversement. Absent : aucune.
+   */
+  enceintes?: readonly PlanMaison[];
   /** Présent : partie sur la carte (`terrain` couvre alors toute la carte). Absent : Atelier. */
   carte?: PartieCarte;
+  /** Étape 3 : les gens, les stocks et le travail (voir `src/simulation`). Jamais en Atelier ; absent d'une partie d'avant l'étape 3. */
+  simulation?: Simulation;
 }
 
 // ───────────────────────────── Désigner une chose ─────────────────────────────
@@ -162,6 +179,9 @@ export type Cible =
   | { genre: 'meuble'; meubleId: string }
   | { genre: 'exterieur'; exterieurId: string }
   | { genre: 'trace'; traceId: string };
+
+/** Dans une maison ou une enceinte faite de murs (`maisonId` désigne l'une ou l'autre) : un coin, ou un mur entier d'un angle à l'autre. */
+export type CibleMur = { genre: 'coin'; maisonId: string; coinId: string } | { genre: 'pan'; maisonId: string; murId: string };
 
 /** Partie sur la carte : arbre, rocher ou buisson sauvage, et lieu à découvrir. On les montre, on ne les modifie pas. */
 export type CibleNature = { genre: 'sauvage'; sauvageId: string } | { genre: 'lieu'; lieuId: string };

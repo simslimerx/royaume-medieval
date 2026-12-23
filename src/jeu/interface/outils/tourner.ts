@@ -1,4 +1,4 @@
-import { type ResultatDetaille, aimanterAngle, centreCible, maisonDe, poseMonde, tournerExterieur, tournerMaison, tournerMeuble, tournerPiece } from '../../../modele';
+import { type ResultatDetaille, aimanterAngle, batiDe, centreCible, poseMonde, tournerExterieur, tournerMaison, tournerMeuble } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
 import type { EtatJeu, Marque } from '../../contrat';
 import type { Choisie } from '../selection';
@@ -22,7 +22,7 @@ export function angleDe(etat: EtatJeu, c: Choisie): number {
     return m ? poseMonde(etat, m).angle : 0;
   }
   if (c.genre === 'exterieur') return etat.exterieurs.find((x) => x.id === c.exterieurId)?.angle ?? 0;
-  return 'maisonId' in c ? (maisonDe(etat, c.maisonId)?.angle ?? 0) : 0;
+  return 'maisonId' in c ? (batiDe(etat, c.maisonId)?.angle ?? 0) : 0;
 }
 
 /** Tourne la chose de `delta` depuis `base`, avec l'aimant si demandé. */
@@ -48,8 +48,7 @@ export function essaiTourner(s: Session, base: EtatJeu, cible: Choisie, delta: n
 export function appliquerRotation(base: EtatJeu, c: Choisie, depart: number, delta: number): ResultatDetaille {
   if (c.genre === 'meuble') return tournerMeuble(base, c.meubleId, depart + delta);
   if (c.genre === 'exterieur') return tournerExterieur(base, c.exterieurId, depart + delta);
-  if (c.genre === 'piece') return tournerPiece(base, c.maisonId, c.pieceId, delta);
-  if (c.genre === 'maison') return tournerMaison(base, c.maisonId, delta);
+  if (c.genre === 'maison' || c.genre === 'piece') return tournerMaison(base, c.maisonId, delta);
   return { ok: true, etat: base, cible: c };
 }
 

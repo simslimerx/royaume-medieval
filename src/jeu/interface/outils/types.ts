@@ -1,6 +1,7 @@
 import type { Aimant, PlanTout, ResultatDetaille } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
-import type { Cible, Marque } from '../../contrat';
+import type { Marque } from '../../contrat';
+import type { Touchee } from '../selection';
 import type { Session } from '../session';
 
 /** Onglets de Construire. « Routes » se sert de l'outil du jardin, avec son propre tiroir. */
@@ -22,10 +23,11 @@ export type EnSerie = Serie<'meuble'> | Serie<'exterieur'> | Serie<'trace'>;
 /** Ce que le joueur a « en main » : il reste à toucher la carte pour s'en servir. */
 export type Main =
   | EnSerie
-  | { genre: 'ouverture'; type: 'porte' | 'fenetre'; style?: string }
+  /** Outil Mur : matériau et hauteur sont dans la session. */
+  | { genre: 'mur' }
+  | { genre: 'ouverture'; type: 'porte' | 'fenetre'; style?: string; /** Passage sans porte. */ libre?: boolean }
   | { genre: 'materiau'; source: 'sol' | 'mur' | 'toit'; id: string }
-  | { genre: 'plan'; plan: PlanTout }
-  | { genre: 'coin' };
+  | { genre: 'plan'; plan: PlanTout };
 
 /** Un geste à un doigt en cours. `doigt` est donné en pixels : la carte peut bouger sous lui. */
 export interface GesteOutil {
@@ -37,6 +39,8 @@ export interface GesteOutil {
   auDeuxieme: 'annuler' | 'finir';
   /** Faire défiler la carte quand le doigt approche du bord. */
   defile: boolean;
+  /** Point visé (px), quand ce n'est pas celui du doigt : c'est lui qui compte au bord de la carte. */
+  lieu?(): Vec;
 }
 
 /** Résultat d'une image du geste : ce que répond le modèle, et de quoi l'expliquer. */
@@ -53,7 +57,7 @@ export interface Essai {
 
 export interface Outil {
   /** Ce qu'un toucher choisirait ici, ou null ; sert aussi au survol de la souris. */
-  viser(s: Session, ecran: Vec): Cible | null;
+  viser(s: Session, ecran: Vec): Touchee | null;
   toucher(s: Session, ecran: Vec): void;
   /** Geste à lancer quand le doigt glisse depuis `depart` et se trouve déjà en `ici` (px), ou null : la carte bouge. */
   saisir(s: Session, depart: Vec, ici: Vec): GesteOutil | null;

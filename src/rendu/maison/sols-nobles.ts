@@ -2,7 +2,7 @@ import type { MateriauSol } from '../../donnees/materiaux';
 import { hacher } from '../alea';
 import type { Vec } from '../contrat';
 import { TRAIT, ajouter } from '../encre';
-import { type Boite, aire, boite, ovale, polygoneRegulier, tourner } from '../formes';
+import { type Boite, aire, ovale, polygoneRegulier, tourner } from '../formes';
 import { PALETTE, alpha, assombrir, eclaircir, varierDe } from '../palette';
 import { voilePeint } from '../textures';
 import { versLumiere } from '../volume';
@@ -15,10 +15,11 @@ type Ctx = CanvasRenderingContext2D;
 
 /**
  * Pose le motif pour qu'il tombe juste contre la bordure : un nombre entier de carreaux dans la petite
- * dimension de la pièce, et la même coupe aux deux bouts de la grande.
+ * dimension de la pièce, et la même coupe aux deux bouts de la grande. Dans une salle en L ou en biais, il se cale sur
+ * son plus grand rectangle et continue dans le reste.
  */
 function caler(m: MateriauSol, s: Salle): { T: number; origine: Vec } {
-  const b = boite(s.pied.map((p) => tourner({ x: p.x - s.c.x, y: p.y - s.c.y }, -s.angle)));
+  const b = s.utile;
   const l = largeurBordure(m, s);
   const lx = b.x1 - b.x0 - 2 * l;
   const ly = b.y1 - b.y0 - 2 * l;

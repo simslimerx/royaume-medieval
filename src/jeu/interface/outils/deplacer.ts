@@ -1,8 +1,9 @@
 import {
-  aimanterDeplacement, aimanterMeuble, centreCible, contourCible, contourMaison, deplacerExterieur, deplacerMaison, deplacerMeuble, deplacerOuverture, deplacerPiece, deplacerTrace, maisonDe,
+  aimanterDeplacement, aimanterMeuble, batiDe, centreCible, contourCible, contourMaison, contourMur, deplacerExterieur, deplacerMaison, deplacerMeuble, deplacerOuverture, deplacerTrace, glisserOuverture, maisonDe,
   poseMonde, tailleMeuble,
 } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
+import { projeter } from '../../../modele/geometrie';
 import type { EtatJeu } from '../../contrat';
 import type { Choisie } from '../selection';
 import type { Session } from '../session';
@@ -19,20 +20,26 @@ function decales(etat: EtatJeu, c: Choisie, d: Vec): Vec[][] {
   return contours.filter((k) => k.length > 2).map((k) => k.map((p) => plus(p, d)));
 }
 
+/** Une ouverture glisse le long de son mur ; emmenée franchement ailleurs, elle passe sur le mur le plus proche. */
+function glisser(s: Session, base: EtatJeu, c: Extract<Choisie, { genre: 'ouverture' }>, p: Vec): Essai['r'] {
+  const murId = batiDe(base, c.maisonId)?.ouvertures.find((o) => o.id === c.ouvertureId)?.murId;
+  const mur = murId && contourMur(base, { genre: 'pan', maisonId: c.maisonId, murId })?.points;
+  const loin = mur && projeter(p, mur[0]!, mur[1]!).d > Math.max(0.8, s.camera.metres(40));
+  return loin ? deplacerOuverture(base, c.maisonId, c.ouvertureId, p) : glisserOuverture(base, c.maisonId, c.ouvertureId, p);
+}
+
 /** La chose décalée de `d` mètres depuis `base`. */
 export function essaiDeplacer(s: Session, base: EtatJeu, cible: Choisie, d: Vec, aimant: boolean): Essai | null {
   const options = { ...s.optionsAimant(), aimant };
   switch (cible.genre) {
     case 'maison':
     case 'piece': {
-      const quoi = cible.genre === 'piece' ? { maisonId: cible.maisonId, pieceId: cible.pieceId } : { maisonId: cible.maisonId };
-      const a = aimanterDeplacement(base, quoi, d, options);
-      const r = cible.genre === 'piece' ? deplacerPiece(base, cible.maisonId, cible.pieceId, a.d) : deplacerMaison(base, cible.maisonId, a.d);
-      return { r, aimants: a.aimants, fantomes: decales(base, cible, d) };
+      const a = aimanterDeplacement(base, { maisonId: cible.maisonId }, d, options);
+      return { r: deplacerMaison(base, cible.maisonId, a.d), aimants: a.aimants, fantomes: decales(base, { genre: 'maison', maisonId: cible.maisonId }, d) };
     }
     case 'ouverture': {
       const c = centreCible(base, cible);
-      return c && { r: deplacerOuverture(base, cible.maisonId, cible.ouvertureId, plus(c, d)) };
+      return c && { r: glisser(s, base, cible, plus(c, d)) };
     }
     case 'meuble': {
       const m = base.meubles.find((x) => x.id === cible.meubleId);

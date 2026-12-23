@@ -1,0 +1,89 @@
+import { solEn } from '../carte/lecture';
+import { ficheExterieur } from '../donnees/exterieur';
+import type { EtatJeu } from '../jeu/contrat';
+import { carteDe, constructible, estAMoi, estBuisson, estDecouvert, sauvageDe } from '../modele';
+import { rayonCouronne, rayonSauvage } from '../modele/monde';
+import { rayonPied, rayonTotal } from '../modele/regles';
+import type { Vec } from '../rendu/contrat';
+import type { Priorite, Tache } from './contrat';
+import { AVEC_ARTICLE } from './donnees/ressources';
+import { ABATTAGE, GLANAGE, HEURES_BUISSON, HEURES_JOURNEE, type IdGlanage, ROCHER } from './donnees/travaux';
+import { type Monde, nouvelId, remplacer, retirer } from './monde';
+import { fauteDestination } from './travaux';
+
+/** Désigner une chose : vérifier qu'elle peut l'être, chiffrer le travail et ce qu'il donnera, l'ajouter à la liste. */
+
+export type Designation =
+  | { genre: 'abattre'; sauvageId: string }
+  | { genre: 'abattre'; exterieurId: string }
+  | { genre: 'enlever_rocher'; sauvageId: string }
+  | { genre: 'deplacer_rocher'; sauvageId: string; vers: Vec }
+  | { genre: 'debroussailler'; sauvageId: string }
+  | { genre: 'glaner'; point: Vec; ressource: IdGlanage; quantite?: number };
+
+const LIEUX_GLANAGE = { plaine: 'dans un pré', coteau: 'sur un coteau', foret: 'dans un bois', humide: 'dans un marais', rive: 'au bord de l’eau' } as const;
+export type Neuve = Omit<Tache, 'id' | 'priorite' | 'fait'>;
+const bois = (rayon: number): number => Math.max(ABATTAGE.min, Math.round(ABATTAGE.parRayon * rayon));
+const abattage = (cible: Pick<Tache, 'sauvageId' | 'exterieurId'>, p: Vec, couronne: number, pied: number): Neuve => {
+  const n = bois(couronne);
+  return { genre: 'abattre', ...cible, x: p.x, y: p.y, rayon: pied, heures: n * ABATTAGE.heuresParBuche, produit: { bois: n } };
+};
+
+export function preparer(etat: EtatJeu, d: Designation): Neuve | { raison: string; zone?: Vec[] } {
+  if (d.genre === 'glaner') {
+    const carte = carteDe(etat)!;
+    const { x, y } = d.point;
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !constructible(carte, Math.floor(x), Math.floor(y))) return { raison: 'On ne peut rien ramasser ici.' };
+    const f = Object.hasOwn(GLANAGE, d.ressource) ? GLANAGE[d.ressource] : undefined;
+    if (!f || !(f.sols as readonly string[]).includes(solEn(carte, x, y))) return { raison: f ? `On ne trouve pas ${AVEC_ARTICLE[d.ressource]} ici : cherche ${f.sols.map((s) => LIEUX_GLANAGE[s]).join(' ou ')}.` : 'On ne peut rien ramasser ici.' };
+    if (!estDecouvert(etat, x, y)) return { raison: 'Cet endroit n’est pas encore découvert.' };
+    const q = Math.max(1, Math.min(50, Math.round(Number.isFinite(d.quantite) ? d.quantite! : f.quantite)));
+    return { genre: 'glaner', x, y, rayon: 0.5, heures: (q * HEURES_JOURNEE) / f.parJour, produit: { [d.ressource]: q } };
+  }
+  if ('exterieurId' in d) {
+    const e = etat.exterieurs.find((x) => x.id === d.exterieurId);
+    if (!e) return { raison: 'Cet arbre n’existe plus.' };
+    if (ficheExterieur(e.type)?.categorie !== 'arbre') return { raison: 'Seul un arbre peut être abattu.' };
+    return abattage({ exterieurId: e.id }, e, rayonTotal(e), rayonPied(e));
+  }
+  const s = sauvageDe(etat, d.sauvageId);
+  if (!s) return { raison: 'Il n’y a plus rien ici.' };
+  const zone = [{ x: s.x, y: s.y }];
+  if (!estAMoi(etat, s.x, s.y)) return { raison: 'Ce n’est pas sur ton terrain : agrandis-le d’abord jusqu’ici.', zone };
+  const pied = rayonSauvage(s);
+  switch (d.genre) {
+    case 'abattre': return s.sorte === 'arbre' ? abattage({ sauvageId: s.id }, s, rayonCouronne(s), pied) : { raison: 'Seul un arbre peut être abattu.', zone };
+    case 'debroussailler':
+      return estBuisson(s) ? { genre: 'debroussailler', sauvageId: s.id, x: s.x, y: s.y, rayon: pied, heures: HEURES_BUISSON, produit: {} } : { raison: 'Il n’y a pas de buisson à débroussailler ici.', zone };
+    default: {
+      if (s.sorte !== 'rocher') return { raison: 'Ce n’est pas un rocher.', zone };
+      const blocs = Math.max(ROCHER.min, Math.round(ROCHER.parSurface * pied * pied));
+      const base = { sauvageId: s.id, x: s.x, y: s.y, rayon: pied };
+      if (d.genre === 'enlever_rocher') return { genre: d.genre, ...base, heures: blocs * ROCHER.heuresParBloc, produit: { pierre: blocs } };
+      const { x, y } = d.vers;
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return { raison: 'On ne peut rien placer à cet endroit.' };
+      const faute = fauteDestination(etat, { x, y }, pied, s.id);
+      if (faute) return { raison: faute, zone: [{ x, y }] };
+      return { genre: d.genre, ...base, vers: { x, y }, heures: blocs * (ROCHER.heuresLever + ROCHER.heuresMetre * Math.hypot(x - s.x, y - s.y)), produit: {} };
+    }
+  }
+}
+const memeObjet = (t: Tache, n: Neuve): boolean => n.genre !== 'glaner' && ((n.sauvageId !== undefined && t.sauvageId === n.sauvageId) || (n.exterieurId !== undefined && t.exterieurId === n.exterieurId));
+/** Réserve une tâche à quelqu'un, ou la rend à tout le monde. */
+export function reserver(t: Tache, pour: string | undefined): Tache {
+  const { pour: _avant, ...libre } = t;
+  return pour === undefined ? libre : { ...libre, pour };
+}
+/** Ajoute la tâche. Désigner autrement une chose déjà désignée (enlever un rocher au lieu de le déplacer) remplace l'ancienne tâche. */
+export function ajouterTache(m: Monde, n: Neuve, priorite: Priorite, pour?: string): string {
+  const avant = m.sim.taches.find((t) => memeObjet(t, n));
+  if (avant?.genre === n.genre && avant.genre !== 'deplacer_rocher') {
+    if (pour !== undefined) remplacer(m.sim.taches, reserver(avant, pour));
+    return avant.id;
+  }
+  if (avant) retirer(m.sim.taches, avant.id);
+  const id = nouvelId(m, 'tache');
+  m.sim.taches.push({ ...n, id, priorite, fait: 0, ...(pour !== undefined && { pour }) });
+  return id;
+}
+

@@ -81,7 +81,7 @@ describe('agrandir et rendre son terrain', () => {
     const { s } = t;
     const b = boiteTerrain(etat);
     s.changerOutil('batir');
-    t.glisser([[b.x0 + 1, b.y0 + 1], [b.x0 + 7, b.y0 + 7]]);
+    t.piece(b.x0 + 1, b.y0 + 1, b.x0 + 7, b.y0 + 7);
     expect(s.partie.etat.maisons).toHaveLength(1);
     s.changerOutil('terrain');
     s.pinceau.choisirTravail('rendre');

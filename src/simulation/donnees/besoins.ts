@@ -1,0 +1,93 @@
+import type { Saison } from '../../carte/contrat';
+import type { Besoin } from '../contrat';
+
+/** Réglages des gens : besoins, allure, journée. Aucune logique ici. Les vitesses sont par heure de jeu (une heure = 10 s réelles à ×1). */
+
+/** Mètres par heure de jeu, sur l'herbe, sans charge : 3 m par seconde réelle à ×1. */
+export const ALLURE = 30;
+/** Charge portée en une fois (voir `POIDS`), et ralentissement à pleine charge. */
+export const CAPACITE_PORTAGE = 4;
+export const RALENTI_CHARGE = 0.25;
+/** Ralentissement par la neige épaisse, hors des routes et dessus. */
+export const RALENTI_NEIGE = { herbe: 0.6, route: 0.2 };
+
+/** Horaires des gens selon la saison : quand ils se lèvent et se couchent. La nuit elle-même vient de la lumière (`rendu/env.ts`). */
+export const JOURNEE: Readonly<Record<Saison, { lever: number; coucher: number }>> = {
+  printemps: { lever: 6, coucher: 20 },
+  ete: { lever: 5.5, coucher: 21 },
+  automne: { lever: 6.5, coucher: 19.5 },
+  hiver: { lever: 7.5, coucher: 18 },
+};
+
+/** Heures des repas (début, fin) : on y mange dès qu'on a un peu faim. */
+export const REPAS: readonly (readonly [number, number])[] = [[5, 9], [12, 14], [17.5, 21]];
+/** On ne quitte pas son ouvrage pour un petit creux : loin du repas, il faut avoir plus faim (1 de plus par tant de mètres). */
+export const DISTANCE_REPAS = 150;
+export const DUREE_REPAS = 0.4;
+/** Une ration nourrit une personne un jour. Sans manger, la faim est au plus haut en trois jours. */
+export const FAIM_PAR_RATION = 1 / 3;
+export const RATIONS_MAX_REPAS = 1.2;
+/** Cuisiner : durée en plus, bois brûlé, et distance (m) à laquelle on porte son repas jusqu'au feu. */
+export const CUISINE = { duree: 0.3, bois: 0.25, distance: 40 };
+/** L'entrain : au départ, part de chemin faite à chaque repas vers le plaisir de ce repas, et effet sur l'ouvrage (à 0, puis à 1). */
+export const MORAL = { depart: 0.6, pas: 0.12, effet: [0.88, 1.08] as const };
+
+export const SOMMEIL = {
+  eveil: 0.04,
+  /** Récupération par heure : dans un lit sous un toit, sous un toit, dehors. */
+  lit: 0.08,
+  toit: 0.065,
+  dehors: 0.052,
+};
+export const REPOS = { travail: 0.07, marche: 0.03, calme: -0.1, sommeil: -0.12, pause: -0.3 };
+export const FROID = {
+  /** Montée par heure en plein hiver, dehors, de jour et de nuit ; puis sous un toit sans feu. */
+  jour: 0.05,
+  nuit: 0.1,
+  toit: 0.02,
+  /** En plus, sous un toit, par porte ou volet resté ouvert sur le dehors dans la pièce ; et part de la chaleur du feu alors perdue. */
+  ouverture: 0.02,
+  perte: 0.25,
+  /** Descente par heure, au chaud, et par temps doux. */
+  feu: -0.25,
+  doux: -0.15,
+  /** Part du froid de l'hiver que donne chaque saison, la nuit. */
+  saisons: { printemps: 0.05, ete: 0, automne: 0.2, hiver: 1 } satisfies Record<Saison, number>,
+};
+/** En dessous de cette rigueur, il fait doux : pas de feu à entretenir. */
+export const FROIDEUR_FEU = 0.3;
+/** Bûches brûlées par heure, quand quelqu'un est là et qu'il fait froid ; bûches gardées près du feu ; seuil où l'on en rapporte. */
+export const FEU = { bois: 0.1, capacite: 8, seuil: 4, ete: 1 };
+/** En plein air, un feu réchauffe moins. */
+export const FEU_DEHORS = 0.5;
+
+/** À partir de quand un besoin fait changer d'occupation. */
+export const SEUILS = {
+  repas: 0.12,
+  faim: 0.4,
+  sommeilNuit: 0.25,
+  sommeil: 0.97,
+  reveil: 0.22,
+  froid: 0.75,
+  froidPasse: 0.35,
+  repos: 0.9,
+  reposPasse: 0.5,
+};
+
+/** Un besoin gêne à partir de `seuil` ; à 1, il ne reste que `reste` du rendement. */
+export const GENE: Readonly<Record<Besoin, { seuil: number; reste: number }>> = {
+  faim: { seuil: 0.5, reste: 0.5 },
+  sommeil: { seuil: 0.6, reste: 0.5 },
+  froid: { seuil: 0.5, reste: 0.6 },
+  repos: { seuil: 0.7, reste: 0.7 },
+};
+
+/** Santé : jours pour tomber de 1 à 0 quand un besoin est à bout, et jours pour s'en remettre. */
+export const SANTE = { bout: 0.97, jours: { faim: 5, froid: 3, sommeil: 10 }, guerison: 8 };
+
+/** Même à bout de forces, on garde cette part de ses moyens : assez pour se tirer d'affaire. */
+export const VIGUEUR_MIN = 0.25;
+
+export const HABILETE_ORDINAIRE = 0.7;
+/** On apprend en travaillant : gain par heure, et plafond. */
+export const APPRENTISSAGE = { heure: 0.001, max: 1.3 };

@@ -282,7 +282,8 @@ export function devisMaison(plan: PlanAChiffrer, options: { ouvriers?: number; p
   return { ...somme, postes, surface, ouvriers, joursChantier: Math.max(0, Math.ceil(somme.jours / ouvriers - 1e-6)) };
 }
 
-function recettePoste(poste: PosteDevis['poste'], materiau: string): Recette {
+/** Recette d'un poste du devis, pour une unité (mètre, mètre carré, pièce). */
+export function recettePoste(poste: PosteDevis['poste'], materiau: string): Recette {
   switch (poste) {
     case 'mur': return chercher(materiau, 'mur', RECETTES_MURS).exterieur;
     case 'cloison': return chercher(materiau, 'mur', RECETTES_MURS).cloison;

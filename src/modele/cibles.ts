@@ -2,12 +2,15 @@ import { type ExterieurTrace, ficheExterieur } from '../donnees/exterieur';
 import type { Cible, CibleNature, EtatJeu } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { decaler, polygoneRegulier, ruban } from '../rendu/formes';
-import { boitePoint, elargir, maisonsAutour, meublesDehorsAutour, meublesDeMaison, objetsAutour, tracesAutour } from './index-spatial';
+import { batisAutour, boitePoint, elargir, meublesDehorsAutour, meublesDeMaison, objetsAutour, tracesAutour } from './index-spatial';
 import { estDecouvert, lieuxDe, lieuxDecouverts, rayonCouronne, rayonSauvage, sauvageDe, sauvagesPres, zoneLieu } from './monde';
-import { boiteMaison, contoursMonde, maisonDe, poseMonde, tailleMeuble } from './etat';
+import { batiDe, boiteMaison, contoursMonde, maisonDe, poseMonde, tailleMeuble } from './etat';
 import { aire, boite, contient, cote, distance, distancePolygone, fois, milieu, plus, projeter, rectangle, versMonde } from './geometrie';
-import { centreMaison } from './maisons';
-import { type PlanMaison, contoursExterieurs, placerOuvertures, segmentsMur } from './plan';
+import { enPieces } from './en-pieces';
+import { mursLibres } from './murs-monde';
+import { centreBati } from './retouches';
+import { contourSalle } from './segments-graphe';
+import { type PlanMaison, type PlanMurs, contoursExterieurs, estEnMurs, placerOuvertures, segmentsMur } from './plan';
 import { empriseObjet, estGrand, rayonPied, rayonTotal, segmentsTrace } from './regles';
 
 /** Trouver ce qu'on touche, et de quoi dessiner la sélection. */
@@ -57,7 +60,7 @@ export function quoiSous(etat: EtatJeu, point: Vec, options: OptionsRecherche): 
   // Sur une grande carte, seul ce qui est autour du doigt est examiné.
   const ici = boitePoint(point);
   const marge = Math.max(tol, tSommet, tMur, tObjet);
-  const proches = maisonsAutour(etat, ici, marge + 4);
+  const proches = batisAutour(etat, ici, marge + 4);
   for (const maison of proches) {
     const contours = contoursMonde(maison);
     const b = boiteMaison(maison);
@@ -66,20 +69,23 @@ export function quoiSous(etat: EtatJeu, point: Vec, options: OptionsRecherche): 
     if (dedans && !ouvert(maison.id)) sousToit = true;
     if (options.maisonId && maison.id !== options.maisonId) continue;
     const maisonId = maison.id;
-    const loin = Math.min(...contours.map((c) => distancePolygone(c, point)));
+    // En tirant ses murs, on n'a plus de côté de pièce à saisir : voir `mursSous`.
+    const enL = estEnMurs(maison) && !enPieces(maison);
+    const loin = Math.min(...contours.map((c) => distancePolygone(c, point)), ...mursLibres(maison).map(([p, q]) => projeter(point, p, q).d));
     if (loin <= tMur) ajouter(ouvert(maisonId) ? 9 : 6, loin, { genre: 'maison', maisonId });
     if (!ouvert(maisonId)) continue;
     contours.forEach((c, i) => {
-      const pieceId = maison.pieces[i]!.id;
+      const pieceId = maison.pieces[i]!.salle ?? maison.pieces[i]!.id;
       // À égale distance (coin ou mur commun), la pièce du côté du doigt passe devant.
       const cote = contient(c, point) ? 0 : 1e-3;
-      c.forEach((p, index) => {
+      if (!enL) c.forEach((p, index) => {
         const d = distance(p, point);
         if (d <= tSommet) ajouter(0, d + cote, { genre: 'sommet', maisonId, pieceId, index });
         const m = projeter(point, p, c[(index + 1) % c.length]!).d;
         if (m <= tMur) ajouter(4, m + cote, { genre: 'mur', maisonId, pieceId, cote: index });
       });
-      if (contient(c, point)) ajouter(8, 0, { genre: 'piece', maisonId, pieceId });
+      // Juste sur la découpe d'une pièce en L, les deux morceaux répondent : une fois suffit.
+      if (contient(c, point) && !trouvees.some(({ cible }) => cible.genre === 'piece' && cible.pieceId === pieceId)) ajouter(8, 0, { genre: 'piece', maisonId, pieceId });
     });
     for (const o of placerOuvertures(maison)) {
       const demi = o.largeur / 2;
@@ -164,6 +170,13 @@ const estPartie = (c: Cible, tout: Cible): boolean =>
 
 const largeurTrace = (type: string): number => (ficheExterieur(type) as ExterieurTrace).largeur;
 
+/** Contour d'une pièce entière dans le monde, même en L. */
+function contourPiece(maison: PlanMaison, pieceId: string): readonly Vec[] | undefined {
+  const id = pieceId.split('~')[0];
+  const salle = estEnMurs(maison) && !enPieces(maison) ? maison.salles.find((s) => s.id === id && !s.cour) : undefined;
+  return salle ? contourSalle(maison as PlanMurs, salle).map((p) => versMonde(maison, p)) : contoursMonde(maison)[maison.pieces.findIndex((p) => p.id === pieceId)];
+}
+
 /** Contours extérieurs d'une maison dans le monde (un par bâtiment, plus un par cour). */
 export const contourMaison = (maison: PlanMaison): Vec[][] => contoursExterieurs(segmentsMur(maison)).map((c) => c.map((p) => versMonde(maison, p)));
 
@@ -188,9 +201,14 @@ export function contourCible(etat: EtatJeu, cible: Cible): { points: Vec[]; ferm
     const l = largeurTrace(t.type) + 0.15;
     return ferme(t.ferme ? decaler(t.trace, l / 2) : ruban(t.trace, l));
   }
-  const maison = maisonDe(etat, cible.maisonId);
+  const maison = batiDe(etat, cible.maisonId);
   if (!maison) return null;
   if (cible.genre === 'maison') {
+    if (!maison.pieces.length) {
+      // Des murs libres : le cadre qui les contient, dans leur repère.
+      const b = boite(maison.coins ?? []);
+      return ferme([{ x: b.x0, y: b.y0 }, { x: b.x1, y: b.y0 }, { x: b.x1, y: b.y1 }, { x: b.x0, y: b.y1 }].map((p) => versMonde(maison, p)));
+    }
     const c = contourMaison(maison).sort((a, b) => Math.abs(aire(b)) - Math.abs(aire(a)))[0];
     return c ? ferme(c) : null;
   }
@@ -201,9 +219,9 @@ export function contourCible(etat: EtatJeu, cible: Cible): { points: Vec[]; ferm
     const c = versMonde(maison, o.centre);
     return ferme(rectangle(c.x, c.y, o.largeur, 0.45, Math.atan2(b.y - a.y, b.x - a.x) + maison.angle));
   }
-  const contour = contoursMonde(maison)[maison.pieces.findIndex((p) => p.id === cible.pieceId)];
+  const contour = contourPiece(maison, cible.pieceId);
   if (!contour) return null;
-  if (cible.genre === 'piece') return ferme(contour);
+  if (cible.genre === 'piece') return ferme([...contour]);
   if (cible.genre === 'sommet') return contour[cible.index] ? { points: [contour[cible.index]!], ferme: false } : null;
   return contour[cible.cote] ? { points: [contour[cible.cote]!, contour[(cible.cote + 1) % contour.length]!], ferme: false } : null;
 }
@@ -211,8 +229,8 @@ export function contourCible(etat: EtatJeu, cible: Cible): { points: Vec[]; ferm
 /** Centre d'une cible dans le monde : pivot de rotation, ou point où accrocher un menu. */
 export function centreCible(etat: EtatJeu, cible: Cible): Vec | null {
   if (cible.genre === 'maison') {
-    const m = maisonDe(etat, cible.maisonId);
-    return m ? centreMaison(m) : null;
+    const m = batiDe(etat, cible.maisonId);
+    return m ? centreBati(m) : null;
   }
   if (cible.genre === 'exterieur') {
     const e = etat.exterieurs.find((x) => x.id === cible.exterieurId);
@@ -240,7 +258,7 @@ export function poignees(etat: EtatJeu, cible: Cible, recul = 0.8): Poignee[] {
   if (pieceId && 'maisonId' in cible) {
     const { maisonId } = cible;
     const maison = maisonDe(etat, maisonId);
-    const contour = maison && contoursMonde(maison)[maison.pieces.findIndex((p) => p.id === pieceId)];
+    const contour = maison && contourPiece(maison, pieceId);
     if (!contour) return res;
     contour.forEach((point, index) => res.push({ genre: 'sommet', point, cible: { genre: 'sommet', maisonId, pieceId, index } }));
     contour.forEach((_, i) => {
@@ -262,7 +280,7 @@ export function poignees(etat: EtatJeu, cible: Cible, recul = 0.8): Poignee[] {
 /** Longueurs et surface d'une pièce, à afficher pendant qu'on la dessine. */
 export function mesuresPiece(etat: EtatJeu, maisonId: string, pieceId: string): { surface: number; cotes: { milieu: Vec; longueur: number }[] } | null {
   const piece = maisonDe(etat, maisonId);
-  const contour = piece && contoursMonde(piece)[piece.pieces.findIndex((p) => p.id === pieceId)];
+  const contour = piece && contourPiece(piece, pieceId);
   if (!contour) return null;
   return { surface: Math.abs(aire(contour)), cotes: contour.map((_, i) => { const c = cote(contour, i); return { milieu: milieu(c.a, c.b), longueur: c.l }; }) };
 }

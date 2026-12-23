@@ -1,9 +1,10 @@
 import { ficheExterieur } from '../../donnees/exterieur';
 import { MEUBLES } from '../../donnees/meubles';
-import { changerExterieur, changerMeuble, changerTrace } from '../../modele';
+import { changerExterieur, changerMeuble, changerTrace, contourMur, distanceMur } from '../../modele';
 import type { Vec } from '../../rendu/contrat';
 import { essaiDeplacer } from './outils/deplacer';
 import { estAccroche, estMural } from './outils/mural';
+import { essaiCoin, essaiPan } from './outils/poignees';
 import { estEnSerie } from './outils/poser';
 import { angleDe, appliquerRotation } from './outils/tourner';
 import type { EnSerie } from './outils/types';
@@ -36,7 +37,7 @@ export function tournerDe(s: Session, delta: number): boolean {
     s.version++;
     return true;
   }
-  if (c && !pose && c.genre === 'piece') s.avis('Cette pièce est collée à d’autres : tourne la maison entière.');
+  if (c && !pose && c.genre === 'piece') s.avis('Cette pièce est collée à d’autres : choisis « Maison entière » pour la tourner.');
   if (!pose) return false;
   const r = appliquerRotation(etat, c, angleDe(etat, c), delta);
   // Un bouton tourne en entier ou pas du tout : l'arrêt en chemin n'a de sens que sous le doigt.
@@ -82,6 +83,15 @@ export function changerModele(s: Session, sens: 1 | -1): boolean {
 
 /** Déplace la chose choisie de `d` mètres, sans aimant : c'est le réglage fin. */
 export function decalerDe(s: Session, d: Vec): boolean {
+  const { partie } = s.selection;
+  if (partie) {
+    const { etat } = s.partie;
+    const p = contourMur(etat, partie)?.points[0];
+    if (!p) return false;
+    const vers = { x: p.x + d.x, y: p.y + d.y };
+    const { r } = partie.genre === 'coin' ? essaiCoin(s, etat, partie, vers, false) : essaiPan(s, etat, partie, distanceMur(etat, partie.maisonId, partie.murId, vers), false);
+    return s.appliquer(r, false);
+  }
   const c = s.selection.cible;
   const e = c && essaiDeplacer(s, s.partie.etat, c, d, false);
   return !!e && s.appliquer(e.r);

@@ -28,7 +28,10 @@ const ECAILLE = { tuiles: [0.27, 0.22], ardoise: [0.26, 0.28], bardeaux: [0.38, 
 function depuisEgout(ctx: Ctx, pan: Pan, retrait: number, f: (vers: (p: Vec) => Vec) => void): void {
   // Projection de l'origine sur l'égout : deux pans dans le même plan ont ainsi les mêmes rangs.
   const f0 = pan.altitude;
-  const o = { x: -f0.a * (f0.c - retrait), y: -f0.b * (f0.c - retrait) };
+  // Pente 1 le plus souvent ; un pan plus ou moins raide compte ses rangs depuis le même égout.
+  const n2 = f0.a * f0.a + f0.b * f0.b;
+  const k = Math.abs(n2 - 1) < 1e-6 ? f0.c - retrait : (f0.c - retrait * Math.sqrt(n2)) / n2;
+  const o = { x: -f0.a * k, y: -f0.b * k };
   ctx.save();
   ctx.translate(o.x, o.y);
   f((p) => ({ x: p.x - o.x, y: p.y - o.y }));

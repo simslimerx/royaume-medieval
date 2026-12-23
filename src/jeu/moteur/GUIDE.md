@@ -124,26 +124,52 @@ Mesurer : `npm run mesure` (options en tête du script). Comparer avec le rendu 
 
 Le moteur passe tout seul en mode carte quand `etat.carte` est présent. L'Atelier est inchangé.
 
-**Au démarrage**, une fois :
+**Au démarrage de la page**, une fois :
 ```ts
-import { chargerCarte, generateurPret } from '../moteur';
+import { chargerCarte, generateurPret, preparerOuvriers } from '../moteur';
+preparerOuvriers();                                   // dès l'accueil : un ouvrier neuf peint trois fois moins vite
 brancherCarte(generateurPret, climatPour);            // à la place de `generateur`
 ```
 **Avant de créer ou de relire une partie sur la carte** : `await chargerCarte({ graine, taille }, (part) => …)`. La carte se fabrique dans un ouvrier ; `part` va de 0 à 1 (estimation) pour l'écran d'attente. Sans cet appel, le modèle la fabrique dans la page, qui gèle une à cinq secondes. Ensuite, rien d'autre : `creerMoteur`, puis `rendre(etat, camera, affichage, tempsS)` comme avant. `moteur.pret()` dit quand la vue est nette.
 
-**Caméra** (fonctions pures, dans `moteur/camera.ts` et l'index) :
+**Caméra** (fonctions pures, exportées par l'index) :
 - `echelleCarteEntiere(cote, largeur, hauteur, marges?)` : zoom le plus reculé. Bornes conseillées pour `cx`, `cy` : 0 et `cote`.
 - `cadrer(boiteTerrain(etat), largeur, hauteur, { marges, echelleMax })` puis `trajet(de, vers, largeur, hauteur, echelleMin)` : bouton « maison ». `trajet(…).en(t)` donne la caméra après `t` secondes, jusqu'à `duree`.
-- `moteur.vueLointaine` : la carte est un dessin simplifié, on n'y touche ni n'y pose rien. Seuils : `seuilsVueLointaine(largeur, hauteur)`.
+- `moteur.vueLointaine` : la carte est un dessin simplifié, on n'y touche ni n'y pose rien. `seuilsVueLointaine(largeur, hauteur)` : entre `loin` et `pres`, les deux dessins se fondent selon le zoom.
 
 **Terrain** : son contour se dessine seul. Pendant qu'on peint des cases : `affichage.zonePeinte = { sens: 'ajout' | 'retrait', acceptees, refusees }`, avec les listes de `devisTerrain`. Garde les mêmes listes tant qu'elles ne changent pas. `affichage.grille` ne couvre que le terrain possédé.
 
 **Mini-carte** : `moteur.miniCarte(etat, 200)` rend toujours le même canevas carré, remis à jour à l'appel si besoin (10 à 30 ms ; rien du tout si rien n'a changé). 1 m = `cote / côté de la carte` pixels. Le cadre de la vue est à dessiner par l'interface.
 
+**Compteur de fluidité** : `moteur.diagnostic()` donne `cadenceEcran` (images par seconde accordées par l'écran ou le navigateur, 0 tant qu'on l'ignore), `msMoyen` et `msPire` (travail du moteur par image), `manquees` (images manquées parmi les 120 dernières), `densite` (la finesse). À `cadenceEcran` 30, l'appareil est plafonné, souvent pour ménager la batterie : le jeu ne peine pas.
+
+**Promenade en lecture seule** (page d'aperçu, sans l'interface du jeu) :
+```ts
+preparerOuvriers();
+await chargerCarte({ graine, taille }, progres);
+brancherCarte(generateurPret, climatPour);
+const moteur = creerMoteur(canvas);
+moteur.redimensionner(innerWidth, innerHeight, devicePixelRatio);
+const image = (t: number): void => {
+  const horloge = { ...etat.horloge, heure, jour };       // réglettes ; `jour` peut avoir des décimales
+  moteur.rendre({ ...etat, horloge }, camera, { grille: false, marques: [], toitsOuverts: ouverts ? etat.maisons.map((m) => m.id) : [] }, t / 1000);
+  requestAnimationFrame(image);
+};
+```
+`camera` est un simple objet `{ cx, cy, echelle }` à modifier sur place. Sauter des jours est permis : l'écran rejoint la date par un fondu, sans montrer les étapes d'entre deux.
+
 **Pour qui modifie le moteur**
-- `pavage.ts` : tuiles du sol, de la carte ancienne et du brouillard, par niveaux qui doublent. Une tuile absente est remplacée par un morceau d'une plus grossière. Rien n'est demandé sous le brouillard ; tant que son voile n'est pas peint, un parchemin uni le remplace.
-- `foret.ts` : jusqu'à 32 px/m, arbres et rochers sont posés par paquets de 32 m depuis un atlas. Au-delà, ils deviennent des objets ordinaires. Ils partagent quelques dessins (`poseSauvage`, `poseForet`).
-- La scène ne contient que les environs de l'écran. Un bloc n'est peint que s'il y tient tout entier et si son sol est là. Ce qui sort de la scène ne salit rien ; si l'état change, les blocs restés dehors sont jetés.
-- `climat.ts` : le climat avance par pas d'une demi-journée. Le pas suivant se prépare en coulisse (`preparerSaison`), puis tout l'écran s'échange d'un coup et se fond en 2 s : jamais de damier. Sur un appareil lent, les pas s'espacent d'eux-mêmes.
+- `pavage.ts` : tuiles du sol, de la carte ancienne et du brouillard, par niveaux qui doublent. D'abord à demi-finesse, puis fines, du centre vers les bords. Une tuile absente est remplacée par quatre plus fines ou par un morceau d'une plus grossière. Rien n'est demandé sous le brouillard ; tant que son voile n'est pas peint, un parchemin uni le remplace.
+- `etapes.ts` : treize étapes par an, serrées là où tout change vite. La carte graphique mêle les deux étapes voisines (`melange`) ; l'étape suivante se peint au calme. Une chose garde la même place toute l'année (`boiteAnnee`), sinon les deux dessins trembleraient.
+- `foret.ts` : jusqu'à 32 px/m, arbres et rochers sont posés par paquets de 32 m depuis un atlas (un par étape, même plan). Au-delà, ils deviennent des objets ordinaires. Ils partagent deux dessins par modèle.
+- Le plus petit palier (16 px/m) sert à toutes les vues plus hautes, avec les réductions de la carte graphique : pincer vers le large ne repeint que le sol.
+- La nuit est une teinte posée à l'écran. Seul ce qui s'allume a une variante de nuit ; elle est peinte dès l'après-midi.
+- La scène ne contient que les environs de l'écran. Un bloc n'est peint que s'il y tient tout entier et si son sol est là. Un bloc neuf se pose en fondu sur ce qu'il remplace. Ce qui sort de la scène ne salit rien ; si l'état change, les blocs restés dehors sont jetés.
+- Un nouveau jeu de blocs se peint derrière celui qu'on voit, puis le remplace d'un seul fondu : jamais deux finesses côte à côte. Ce qui arrive à l'écran attend le reste, 0,7 s au plus (`PATIENCE`), et une route entre entière. Un ajout tardif se peint en coulisse sur tous ses blocs (`lot`), puis paraît d'un coup : jamais un toit à moitié. Les blocs qui entrent quand la carte glisse se dévoilent ensemble (`devoiler`).
+- Au calme, on ne confie des blocs à la carte graphique que si elle a fini les précédents (`gpuEnRetard`) : une file trop pleine fige l'écran au moment de montrer le résultat.
+- `manque` ne parle que de l'écran. Les abords et les préparatifs ont leurs priorités (`PRIORITE`) : écran, abords, un écran de plus tout autour (`preparerObjets`), forêt voisine, meubles sous les toits fermés, zooms voisins. Au-delà de 80 % du plafond d'images, les préparatifs lointains s'arrêtent (`memoirePleine`).
+- Les routes sont peintes par tronçons de 10 m, avec leurs voisines (`posesTraces`) : en poser une ne repeint que les tronçons proches.
+- `heure.ts` : le soir, les ombres s'allongent et pâlissent ; la nuit, il n'y en a pas.
+- `equipe.ts` : un à trois ouvriers, selon les cœurs. Le navigateur met une trentaine de dessins à compiler le code : on les échauffe.
 - `animaux.ts` : peints dans la page, dix pas par seconde au plus, seulement s'ils sont visibles et mesurent 6 px.
-- Essais : `banc.html?carte=grande&graine=12&maisons=30&echelle=14&jour=30&tout=1`, et `&reference=1` pour le rendu de référence.
+- Essais : `banc.html?carte=grande&graine=12&maisons=30&echelle=14&jour=30&tout=1&accueil=4`, et `&reference=1` pour le rendu de référence.

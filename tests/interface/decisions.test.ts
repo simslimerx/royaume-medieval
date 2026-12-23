@@ -17,7 +17,7 @@ const CENTRE = { x: 195, y: 400 };
 const avecPiece = () => {
   const t = telephone();
   t.s.changerOutil('batir');
-  t.glisser([[6, 7], [11, 11]]);
+  t.piece(6, 7, 11, 11);
   return t;
 };
 const angle = (s: Session): number => s.partie.etat.maisons[0]!.angle;
@@ -37,7 +37,7 @@ describe('deux doigts sur une chose choisie', () => {
     t.deux(CENTRE, 0.25, 2);
     expect(angle(t.s)).toBe(0);
     expect(t.s.camera.vue.echelle / e).toBeGreaterThan(1.8);
-    expect(t.pas()).toBe(1);
+    expect(t.pas()).toBe(4);
   });
   it('l’intention reconnue ne change plus jusqu’au lever des doigts', () => {
     const t = avecPiece();
@@ -133,6 +133,7 @@ describe('l’objet reste en main', () => {
     t.s.changerOutil('jardin');
     t.s.prendre({ genre: 'trace', type: 'haie', modele: 0 });
     t.glisser([[4, 13], [9, 13]]);
+    appuyer(t.s, 'terminer');
     t.glisser([[4, 15], [9, 15]]);
     expect(t.s.partie.etat.traces).toHaveLength(2);
     t.s.changerOutil('meubler');
@@ -242,7 +243,7 @@ it('la barre d’une pièce montre au plus cinq actions, le reste derrière « P
     t.toucher(x, y);
     const { actions } = contexte(t.s);
     expect(actions.filter((a) => !a.second).length).toBeLessThanOrEqual(5);
-    for (const id of ['dupliquer', 'supprimer', 'entiere']) expect(actions.map((a) => a.id)).toContain(id);
+    expect(actions.map((a) => a.id)).toContain('entiere');
   }
 });
 

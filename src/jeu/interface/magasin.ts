@@ -1,6 +1,6 @@
 import type { EtatJeu, Horloge } from '../contrat';
 import {
-  type Historique, type Magasin, type PlanPersonnel, annuler, avancer, creerHistorique, deserialiser, deserialiserPlans, enregistrerPlan, etatInitial, peutAnnuler, peutRefaire,
+  type Historique, type Magasin, type PlanPersonnel, annuler, avancer, creerHistorique, deserialiser, deserialiserPlans, enregistrerPlan, etatInitial, mettreEnMurs, passerLeTemps, peutAnnuler, peutRefaire,
   pousser, refaire, reglerHeure, reglerVitesse, serialiser, serialiserPlans, supprimerPlan,
 } from '../../modele';
 
@@ -25,7 +25,7 @@ export class Partie {
   private readonly abonnes: (() => void)[] = [];
 
   constructor(etat: EtatJeu = etatInitial(1), private rangement: Rangement | null = null) {
-    this.h = creerHistorique(etat);
+    this.h = creerHistorique(mettreEnMurs(etat));
   }
 
   get etat(): EtatJeu {
@@ -38,25 +38,36 @@ export class Partie {
     return peutRefaire(this.h);
   }
   get vide(): boolean {
-    const { maisons, meubles, exterieurs, traces } = this.etat;
-    return !maisons.length && !meubles.length && !exterieurs.length && !traces.length;
+    const { maisons, enceintes = [], meubles, exterieurs, traces } = this.etat;
+    return !maisons.length && !enceintes.length && !meubles.length && !exterieurs.length && !traces.length;
   }
 
   ecouter(f: () => void): void {
     this.abonnes.push(f);
   }
 
-  /** Enregistre le résultat d'une action : UN pas d'annulation. Rien si l'état n'a pas changé. Vrai si un pas est né. */
-  valider(etat: EtatJeu): boolean {
+  /**
+   * Enregistre le résultat d'une action : UN pas d'annulation. Rien si l'état n'a pas changé. Vrai si un pas est né.
+   * `base` : l'état d'où un geste est parti ; ce que la vie du jeu a changé depuis (portes, volets, gens) est gardé.
+   */
+  valider(nouveau: EtatJeu, base?: EtatJeu): boolean {
     const avant = this.h;
+    // Un plan tout fait se pose encore en pièces : tout ce qui est gardé est fait de murs.
+    const etat = mettreEnMurs(nouveau);
     // L'heure a pu avancer pendant le geste : c'est la nôtre qui compte.
-    if (etat !== avant.present) this.h = pousser(avant, { ...etat, horloge: avant.present.horloge });
+    if (etat !== avant.present) this.h = pousser(avant, { ...etat, ...(base && base !== avant.present && vecuDepuis(etat, base, avant.present)), horloge: avant.present.horloge });
     if (this.h.passe === avant.passe) {
       this.h = avant;
       return false;
     }
     this.changer();
     return true;
+  }
+  /** Applique et sauvegarde ce qui n'est pas de la construction (ouvrir une porte, la barrer) : « Annuler » n'y touche pas. */
+  vivre(etat: EtatJeu): void {
+    if (etat === this.etat) return;
+    this.h = passerLeTemps(this.h, { ...etat, horloge: this.etat.horloge });
+    this.changer();
   }
   annuler(): void {
     if (!this.peutAnnuler) return;
@@ -71,7 +82,7 @@ export class Partie {
 
   /** Remplace toute la partie (chargement, nouveau terrain) ; l’historique repart de zéro. */
   remplacer(etat: EtatJeu): void {
-    this.h = creerHistorique(etat);
+    this.h = creerHistorique(mettreEnMurs(etat));
     this.changer();
   }
 
@@ -170,6 +181,12 @@ export class Partie {
   instantane(): string {
     return JSON.stringify({ partie: serialiser(this.aRanger), plans: serialiserPlans(this.plans) });
   }
+}
+
+const VECU = ['portes', 'volets', 'simulation'] as const;
+/** Ce que la vie du jeu a changé entre `base` et `present`, et que le geste (`etat`) n'a pas touché lui-même. */
+function vecuDepuis(etat: EtatJeu, base: EtatJeu, present: EtatJeu): Partial<EtatJeu> {
+  return Object.fromEntries(VECU.filter((k) => etat[k] === base[k] && present[k] !== base[k]).map((k) => [k, present[k]]));
 }
 
 /** Les plans du joueur, et ceux d'une copie qu'il n'a pas encore. */

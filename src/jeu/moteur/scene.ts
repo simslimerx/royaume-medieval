@@ -13,7 +13,7 @@ import { objetSol } from './atelier';
 import { repartir } from './placement';
 import { seTouchent } from './camera';
 import { blocsNature } from './nature';
-import { poseSauvage, poseTrace } from './sujets';
+import { poseSauvage, posesTraces } from './sujets';
 
 export const ETE: Climat = { saison: 'ete', jourDeSaison: 7, annee: 1, poids: { printemps: 0, ete: 1, automne: 0, hiver: 0 }, neige: 0, gel: 0 };
 
@@ -43,9 +43,11 @@ export function sceneReference(etat: EtatJeu, opaciteToit: (maisonId: string) =>
   }
   for (const p of places) if (!p.pieceId && !loin(p.x, p.y, 6)) objets.push(...creerMeuble(p.meuble.type, p.x, p.y, p.angle, p.meuble));
   for (const e of etat.exterieurs) if (!loin(e.x, e.y, 12)) objets.push(...creerExterieur(e.type, e.x, e.y, e.angle, { graine: e.graine, modele: e.modele, echelle: e.echelle }));
-  for (const t of etat.traces) {
-    const pose = poseTrace(t);
-    if (pose.sujet.genre === 'trace') objets.push(...creerTrace(t.type, pose.sujet.trace, { graine: t.graine, modele: t.modele, ferme: t.ferme }).map((o) => placer(o, pose.x, pose.y)));
+  for (const poses of posesTraces(etat.traces, false)) {
+    for (const { pose, place } of poses) {
+      if (pose.sujet.genre !== 'trace' || (morceau && !seTouchent(place, morceau.zone))) continue;
+      objets.push(...creerTrace(pose.sujet.type, pose.sujet.trace, pose.sujet).map((o) => placer(o, pose.x, pose.y)));
+    }
   }
   return objets;
 }
@@ -66,9 +68,9 @@ function nature(etat: EtatJeu, m: MorceauDeCarte): ObjetScene[] {
   for (const { bx, by } of blocsNature(large, carte.cote)) {
     for (const s of sauvagesDuBloc(etat, bx, by)) {
       if (!estDecouvert(etat, s.x, s.y) || s.x < large.x0 || s.x > large.x1 || s.y < large.y0 || s.y > large.y1) continue;
-      const { sujet } = poseSauvage(s);
+      const { sujet, angle } = poseSauvage(s);
       if (sujet.genre !== 'sauvage') continue;
-      objets.push(...(estRocherSauvage(s.type) ? creerRocherSauvage({ ...s, id: `g${sujet.graine}`, angle: sujet.angle }, { climat }) : creerExterieur(s.type, s.x, s.y, sujet.angle, { graine: sujet.graine, modele: s.modele, echelle: s.echelle })));
+      objets.push(...(estRocherSauvage(s.type) ? creerRocherSauvage({ ...s, id: `g${sujet.graine}`, angle }, { climat }) : creerExterieur(s.type, s.x, s.y, angle, { graine: sujet.graine, modele: s.modele, echelle: s.echelle })));
     }
   }
   for (const l of lieuxDecouverts(etat)) if (seTouchent({ x0: l.x - 9, y0: l.y - 9, x1: l.x + 9, y1: l.y + 9 }, z)) objets.push(...creerLieu(l, { climat }));

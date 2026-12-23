@@ -1,21 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { COTE_BLOC_SAUVAGES, ESPECES, ESSENCES, animauxDuBloc, distanceDepart, genererCarte, lieuEn, sauvagesDuBloc, solEn, type AnimalSauvage, type Sauvage } from '../../src/carte';
 import { SERREMENT } from '../../src/carte/sauvages';
-import { EXTERIEUR } from '../../src/donnees/exterieur';
-import { ROCHERS } from '../../src/donnees/nature';
-import { S, sauvagesAutour } from './outils-carte';
+import { S, fiche, sauvagesAutour } from './outils-carte';
 
 const cartes = [genererCarte(1, 'petite'), genererCarte(4, 'petite'), genererCarte(6, 'petite'), genererCarte(2, 'moyenne')];
-const fiche = (s: Sauvage): { rayon: number; modeles: number } => {
-  if (s.type in ROCHERS) {
-    const f = ROCHERS[s.type as keyof typeof ROCHERS];
-    return { rayon: f.modeles[s.modele]!.rayon, modeles: f.modeles.length };
-  }
-  const f = EXTERIEUR[s.type as keyof typeof EXTERIEUR];
-  if (f?.mode !== 'pose') throw new Error(`type inconnu : ${s.type}`);
-  return { rayon: f.rayon, modeles: f.modeles.length };
-};
-
 describe.each(cartes.map((c) => [`${c.taille} ${c.graine}`, c] as const))('sauvages de la carte %s', (_, carte) => {
   const tous = sauvagesAutour(carte, 0, 0, carte.cote, carte.cote);
 
@@ -31,11 +19,13 @@ describe.each(cartes.map((c) => [`${c.taille} ${c.graine}`, c] as const))('sauva
     expect(sauvagesDuBloc(carte, 0, 99)).toEqual([]);
   });
 
-  it('rien dans l’eau, dans un lieu ni sur le départ', () => {
+  it('rien dans l’eau ni dans un lieu, aucun débordement sur le départ', () => {
     for (const s of tous) {
       expect(solEn(carte, s.x, s.y)).not.toBe('eau');
       expect(lieuEn(carte, s.x, s.y)).toBeUndefined();
-      expect(distanceDepart(carte, s.x, s.y)).toBeGreaterThanOrEqual(fiche(s).rayon * s.echelle);
+      // Dehors, aucun feuillage n'empiète sur le départ ; dedans, seule la plantation du départ (voir generateur.test.ts).
+      const d = distanceDepart(carte, s.x, s.y);
+      if (d > 0) expect(d).toBeGreaterThanOrEqual(fiche(s).rayon * s.echelle);
     }
   });
 

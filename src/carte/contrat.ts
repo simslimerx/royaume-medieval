@@ -13,7 +13,7 @@ export const COTE_CARTE: Record<TailleCarte, number> = { petite: 200, moyenne: 5
 /** Côté du terrain de départ, en mètres. */
 export const COTE_DEPART = 40;
 /** Change dès que le générateur ne redonne plus exactement la même carte pour la même graine. */
-export const VERSION_GENERATEUR = 2;
+export const VERSION_GENERATEUR = 3;
 
 /** Nature du sol d'une case. L'ordre fixe l'indice stocké dans `Carte.sols`. */
 export const SOLS = ['plaine', 'foret', 'coteau', 'humide', 'rive', 'montagne', 'eau'] as const;

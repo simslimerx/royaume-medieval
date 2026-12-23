@@ -2,7 +2,7 @@ import type { Cible, EtatJeu, MeublePose } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { boitePoint, registre } from './index-spatial';
 import { maisonsPres } from './monde';
-import { type Numeros, boiteMaison, contoursMonde, poseMonde, rattacherA } from './etat';
+import { type Numeros, boiteMaison, contoursMonde, oublierBattants, poseMonde, rattacherA } from './etat';
 import { aire, boite, contient, distance, fois, moins, plus, projeter, scalaire, unitaire, versLocal } from './geometrie';
 import { type Ouverture, type Piece, type PlanMaison, type SegmentMur, TOLERANCE, placerOuvertures, segmentsMur } from './plan';
 import { MEUBLE_COINCE, type Projet, rangerMeubles } from './rangement';
@@ -18,7 +18,7 @@ import type { ResultatDetaille } from './resultat';
 /** Distance entre une ouverture et un angle (la même que le dessin). */
 export const MARGE_ANGLE = 0.32;
 /** Écart minimal entre deux ouvertures d'un même mur. */
-const ENTRE_OUVERTURES = 0.15;
+export const ENTRE_OUVERTURES = 0.15;
 export const LARGEURS = {
   porte: { min: 0.6, defaut: 0.95, max: 2.4 },
   fenetre: { min: 0.3, defaut: 0.8, max: 2.4 },
@@ -265,7 +265,7 @@ export function conclure(
     ouverturesChangees.push(...r.avis);
     return r.maison;
   });
-  const etat: EtatJeu = { ...avant, maisons, meubles: rattacherMeubles(avant, brouillon, maisons, poses), compteur: brouillon.n.compteur };
+  const etat = oublierBattants({ ...avant, maisons, meubles: rattacherMeubles(avant, brouillon, maisons, poses), compteur: brouillon.n.compteur });
   // Du plus au moins important pour le joueur : il ne lira que la première phrase.
   const avis: (string | undefined)[] = [];
   if (retirees.length === 1) avis.push(phrase(retirees[0]!, 'n’avait plus de place, elle est retirée.'));

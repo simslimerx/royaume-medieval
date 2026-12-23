@@ -35,7 +35,8 @@ export const PALIERS_CARTE = [16, 32, 64, 128, 256] as const;
  * `courant` évite les allers-retours : tant que le palier en place reste net et pas trop gros, on le garde.
  */
 export function choisirPalier(echelle: number, courant = 0, paliers: readonly number[] = PALIERS): number {
-  const net = echelle * 0.92;
+  // Sur la carte, un quart d'agrandissement ne se voit pas, et le palier suivant coûte quatre fois plus.
+  const net = echelle * (paliers === PALIERS ? 0.92 : 0.8);
   if (courant >= net && courant <= echelle * 1.7 && paliers === PALIERS) return courant;
   if (paliers !== PALIERS && courant >= echelle * 0.8 && (courant <= echelle * 2.1 || courant === paliers[0])) return courant;
   return paliers.find((p) => p >= net) ?? paliers[paliers.length - 1]!;

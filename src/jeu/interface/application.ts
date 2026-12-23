@@ -1,11 +1,12 @@
 import { habiller, momentAffiche } from '../../catalogue/moment';
 import { type Peintre, creerPeintre } from '../../catalogue/peintre';
-import { type PlanTout, estRoute, etatInitial, maisonDe } from '../../modele';
+import { type PlanTout, batiDe, estRoute, etatInitial, maisonDe } from '../../modele';
 import { envPourHeure } from '../../rendu/env';
 import type { EtatJeu } from '../contrat';
 import { type MoteurJeu, creerMoteur } from '../moteur';
 import { type Aide, creerAide, schemaDeuxDoigts } from './aide';
 import { creerBarres } from './barre';
+import { creerCalque } from './calque';
 import { type Boucle, lancerBoucle } from './boucle';
 import { type VueCatalogue, creerCatalogue } from './catalogue';
 import { creerCommandes } from './commandes';
@@ -26,7 +27,7 @@ import { etiqueterTout, lireDisposition } from './pastilles';
 import { depiler, empiler } from './retour';
 import { type NomTiroir, Session } from './session';
 import { brancherSouris } from './souris';
-import { type Contenu, enMain, tiroirMateriaux, tiroirModeles, tiroirObjets, tiroirOuvertures, tiroirPlus, tiroirTeintes } from './tiroirs/contenus';
+import { type Contenu, enMain, tiroirMateriaux, tiroirModeles, tiroirObjets, tiroirBattants, tiroirOutilMur, tiroirOuvertures, tiroirPlus, tiroirTeintes } from './tiroirs/contenus';
 import { tiroirMenu } from './tiroirs/menu';
 import { tiroirPlans } from './tiroirs/plans';
 import { creerTiroir } from './tiroirs/tiroir';
@@ -190,7 +191,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   });
 
   // ── Invitation sur un terrain vide
-  const invite = h('div', 'invite', h('p', 'si-doigt', 'Touche Construire, puis glisse le doigt pour tracer ta première pièce.'), h('p', 'si-clavier', 'Clique sur Construire, puis glisse la souris pour tracer ta première pièce.'), bouton('principal', () => s.ouvrir('plans'), 'Poser une maison toute faite'));
+  const invite = h('div', 'invite', h('p', '', 'Trace tes murs de coin en coin : quand ils se referment, c’est une maison.'), bouton('principal', () => s.prendreMur(), 'Tracer des murs'), bouton('principal', () => s.ouvrir('plans'), 'Poser une maison toute faite'));
   if (partie.vide && !dejaVu('royaume-conseil-terrain')) invite.append(h('p', 'conseil si-doigt', 'Écarte deux doigts pour zoomer.'), h('p', 'conseil si-clavier', 'Tourne la molette pour zoomer.'));
 
   // ── Diagnostic du moteur
@@ -217,7 +218,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   let conseilLu = false;
   if (s.surLaCarte) canvas.addEventListener('pointerdown', () => { conseilLu = true; s.version++; }, { once: true });
 
-  racine.append(canvas, barres.haut, barres.annonces, invite, bas, diagnostic, ecriture.element);
+  const calque = creerCalque(s);
+  racine.append(canvas, calque.element, barres.haut, barres.annonces, invite, bas, diagnostic, ecriture.element);
   etiqueterTout(racine, detecteur.mode);
 
   const moteur = creerMoteur(canvas);
@@ -235,6 +237,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       case 'teinte': return tiroirTeintes(s);
       case 'modele': return tiroirModeles(s, peintre);
       case 'plus': return tiroirPlus(s);
+      case 'outilMur': return tiroirOutilMur(s, peintre);
+      case 'battants': return tiroirBattants(s);
       case 'plans': return tiroirPlans(s, peintre, { tirer: prise.reprendre, supprimer: (p) => void supprimerPlan(p) });
       case 'menu': return tiroirMenu(s, { nouveau: () => void nouveauTerrain(), aide: ouvrirAide, emporter, accueil: dehors.accueil, catalogue: ouvrirCatalogue, aimant: commandes['aimant']!, mesurer: fluidite.basculer });
       case 'carte': return miniCarte!;
@@ -243,8 +247,11 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   for (const id of lireToits(dehors.cle)) if (maisonDe(partie.etat, id)) s.toits.add(id);
   s.toitsChanges = (ouvre) => {
     ecrireToits(dehors.cle, s.toits);
+    // Une chose à la fois : d'abord comment modifier, puis, au toit suivant, les portes.
     if (ouvre && !dejaVu('royaume-conseil-modifier')) s.avis('Appui long pour modifier.');
+    else if (ouvre && !dejaVu('royaume-conseil-porte')) s.avis('Touche une porte pour l’ouvrir.');
   };
+  s.porteTouchee = () => void dejaVu('royaume-conseil-porte');
   s.garderPlan = (id) => void enregistrerPlan(id);
   const emporter = (): void => {
     s.ouvrir(null);
@@ -266,10 +273,10 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     let n = 1;
     while (s.partie.plans.some((p) => p.nom === `Ma maison ${n}`)) n++;
     const parDefaut = `Ma maison ${n}`;
-    const saisi = await demander(racine, 'Garder ce plan', 'Donne un nom à cette maison. Tu pourras la reposer ailleurs, avec ses meubles.', [{ texte: 'Annuler', valeur: '' }, { texte: 'Garder', valeur: 'oui', principal: true }], { saisie: parDefaut });
+    const saisi = await demander(racine, 'Garder ce plan', maisonDe(s.partie.etat, maisonId) ? 'Donne un nom à cette maison. Tu pourras la reposer ailleurs, avec ses meubles.' : 'Donne un nom à cet enclos. Tu pourras le reposer ailleurs.', [{ texte: 'Annuler', valeur: '' }, { texte: 'Garder', valeur: 'oui', principal: true }], { saisie: parDefaut });
     if (saisi === null) return;
     const nom = saisi.trim() || parDefaut;
-    const refus = maisonDe(s.partie.etat, maisonId) ? s.partie.enregistrerPlan(maisonId, nom) : 'Cette maison n’existe plus.';
+    const refus = batiDe(s.partie.etat, maisonId) ? s.partie.enregistrerPlan(maisonId, nom) : 'Cette maison n’existe plus.';
     if (refus) return s.avis(refus, 'limite');
     s.avis(`« ${nom} » est dans tes plans.`);
     s.ouvrir('plans');
@@ -340,16 +347,16 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   };
 
   let vueAvantEcriture: typeof s.camera.vue | null = null;
-  /** Première fois en Bâtir : dire comment bouger la carte, puisqu'un doigt y trace. */
+  /** Première fois avec l'outil Mur : comment tracer, et comment bouger la carte. */
   let indiquee = false;
-  const indiquerBatir = (): void => {
+  const indiquerMur = (): void => {
     if (indiquee) return;
     indiquee = true;
-    if (dejaVu('royaume-indication-batir')) return;
+    if (dejaVu('royaume-indication-mur')) return;
     const schemaDoigts = schemaDeuxDoigts();
     schemaDoigts.classList.add('si-doigt');
-    // Elle ne prend aucun toucher : un geste commencé dessus trace quand même, et la referme.
-    const carteIndication = h('div', 'indication', schemaDoigts, h('p', 'si-doigt', h('b', '', 'Un doigt trace une pièce.'), h('b', '', 'Deux doigts déplacent la carte.')), h('p', 'si-clavier', h('b', '', 'Glisser trace une pièce.'), h('b', '', 'Glisser avec le bouton droit déplace la carte.')));
+    // Elle ne prend aucun toucher : un coin posé dessous l'est quand même, et la referme.
+    const carteIndication = h('div', 'indication', schemaDoigts, h('p', 'si-doigt', h('b', '', 'Touche chaque coin, l’un après l’autre.'), h('b', '', 'Deux doigts déplacent la carte.')), h('p', 'si-clavier', h('b', '', 'Clique sur chaque coin, l’un après l’autre.'), h('b', '', 'Glisser avec le bouton droit déplace la carte.')));
     racine.append(carteIndication);
     canvas.addEventListener('pointerdown', () => carteIndication.remove(), { once: true });
   };
@@ -363,7 +370,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   };
   const rafraichir = (): void => {
     racine.dataset.outil = s.outil;
-    if (s.outil === 'batir') indiquerBatir();
+    if (s.main?.genre === 'mur') indiquerMur();
     else racine.querySelector('.indication')?.remove();
     barres.rafraichir();
     if (s.ecriture && !vueAvantEcriture) vueAvantEcriture = { ...s.camera.vue };
@@ -375,7 +382,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     }
     // Un tiroir lié à une chose se referme avec elle.
     const c = s.selection.cible;
-    if ((s.tiroir === 'ouverture' && c?.genre !== 'ouverture') || (s.tiroir === 'teinte' && c?.genre !== 'meuble') || ((s.tiroir === 'sol' || s.tiroir === 'mur') && c?.genre !== 'piece') || (s.tiroir === 'toit' && !(c && 'maisonId' in c)) || (s.tiroir === 'plus' && c?.genre !== 'piece') || (s.tiroir === 'modele' && !s.main)) s.tiroir = null;
+    if ((s.tiroir === 'ouverture' && c?.genre !== 'ouverture') || (s.tiroir === 'teinte' && c?.genre !== 'meuble') || (s.tiroir === 'sol' && c?.genre !== 'piece') || (s.tiroir === 'mur' && !(c && 'maisonId' in c)) || ((s.tiroir === 'toit' || s.tiroir === 'battants') && !(c && 'maisonId' in c)) || (s.tiroir === 'plus' && c?.genre !== 'piece' && c?.genre !== 'maison' && c?.genre !== 'ouverture') || (s.tiroir === 'modele' && !s.main) || (s.tiroir === 'outilMur' && s.main?.genre !== 'mur')) s.tiroir = null;
     let contenu: Contenu | null = null;
     if (s.tiroir) {
       contenu = contenus.get(s.tiroir) ?? creerContenu(s.tiroir);
@@ -385,7 +392,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     racine.dataset.tiroir = s.tiroir ?? '';
     tiroir.montrer(contenu);
     if (s.tiroir !== tiroirVu) {
-      montrerApres = !!s.tiroir && !['menu', 'plans', 'plus', 'modele', 'carte'].includes(s.tiroir);
+      montrerApres = !!s.tiroir && !['menu', 'plans', 'plus', 'modele', 'carte', 'outilMur'].includes(s.tiroir);
       tiroirVu = s.tiroir;
     }
     // Le retour du téléphone recule d'un cran, comme le bouton.
@@ -484,7 +491,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   };
 
   mesurer();
-  const boucle = lancerBoucle(s, moteur, interfaceAJour, enPanne);
+  const boucle = lancerBoucle(s, moteur, interfaceAJour, enPanne, (a) => calque.dessiner(nuitDe(), a));
   if (moteur.diagnostic().mode === 'secours') annoncer('Ce navigateur dessine le jeu au ralenti : la carte se met à jour quand le doigt s’arrête. Tout le reste marche.');
   return {
     session: s, moteur, boucle, annoncer,

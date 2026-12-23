@@ -1,0 +1,135 @@
+import type { Climat, Saison } from '../carte/contrat';
+import { SAISONS } from '../carte/contrat';
+import type { IdRessource } from '../donnees/ressources';
+import type { EtatJeu } from '../jeu/contrat';
+import { climatBranche } from '../modele/monde';
+import { ETE } from '../modele/horloge';
+import type { Cause, Contenu, Personne, Simulation, Stock } from './contrat';
+import { FROID, JOURNEE } from './donnees/besoins';
+import { type Grille, grilleDe } from './grille';
+
+/** Un pas de simulation : une minute de jeu. Tout se calcule pas à pas : le découpage du temps ne change donc rien. */
+export const MINUTES_JOUR = 1440;
+export const DT = 1 / 60;
+
+type Modifiable<T> = { -readonly [K in keyof T]: T[K] };
+/**
+ * Plan de travail d'un appel : une copie de surface de la simulation, dont on REMPLACE les éléments sans jamais les modifier.
+ * L'état reçu n'est donc jamais touché, et ce qui n'a pas changé garde sa référence.
+ */
+export interface Monde {
+  etat: EtatJeu;
+  /** La simulation reçue. */
+  origine: Simulation;
+  sim: Modifiable<Omit<Simulation, 'personnes' | 'stocks' | 'taches' | 'parcelles' | 'fruitiers' | 'marques' | 'chantiers'>> & {
+    personnes: Personne[];
+    stocks: Stock[];
+    taches: Simulation['taches'][number][];
+    parcelles: Simulation['parcelles'][number][];
+    fruitiers: Simulation['fruitiers'][number][];
+    marques: Simulation['marques'][number][];
+    chantiers: Simulation['chantiers'][number][];
+  };
+  /** Heure 0..24, jours écoulés avec fraction, climat du moment. */
+  heure: number;
+  jour: number;
+  climat: Climat;
+  /** Cases que la recherche de chemin peut encore examiner pendant ce pas. */
+  budget: number;
+  /** Maisons déjà chauffées pendant ce pas. */
+  feux: Map<string, boolean>;
+}
+
+const climatLe = (jour: number): Climat => climatBranche()?.(jour) ?? ETE;
+export const saisonLe = (jour: number): Climat => climatLe(jour);
+
+export function ouvrir(etat: EtatJeu): Monde {
+  const s = etat.simulation!;
+  const m: Monde = {
+    etat,
+    sim: { ...s, personnes: [...s.personnes], stocks: [...s.stocks], taches: [...s.taches], parcelles: [...s.parcelles], fruitiers: [...s.fruitiers], marques: [...s.marques], chantiers: [...s.chantiers] },
+    origine: s,
+    heure: 0, jour: 0, climat: ETE, budget: 0, feux: new Map(),
+  };
+  situer(m, (etat.horloge.jour ?? 0) * MINUTES_JOUR + etat.horloge.heure * 60);
+  // Lire ou commander ne fait pas passer le temps.
+  m.etat = etat;
+  return m;
+}
+/** Place le plan de travail à une minute donnée, comptée depuis le début de la partie. */
+export function situer(m: Monde, minutes: number): void {
+  // Les portes et les volets lisent l'heure dans l'état : elle suit minute par minute.
+  m.etat = { ...m.etat, horloge: { ...m.etat.horloge, heure: (minutes % MINUTES_JOUR) / 60, jour: Math.floor(minutes / MINUTES_JOUR) } };
+  m.jour = minutes / MINUTES_JOUR;
+  m.heure = (minutes % MINUTES_JOUR) / 60;
+  m.climat = climatLe(m.jour);
+  m.feux.clear();
+}
+/** L'état tel qu'il est à cet instant du calcul, gens compris : pour les règles du modèle qui regardent où ils sont. */
+export const vue = (m: Monde): EtatJeu => ({ ...m.etat, simulation: m.sim as Simulation });
+const memes = (a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((v, i) => v === b[i]);
+/** Referme le plan de travail : l'état qui en sort, avec les anciennes listes là où rien n'a bougé. */
+export function fermer(m: Monde): EtatJeu {
+  const avant = m.origine;
+  const sim = { ...m.sim } as Simulation;
+  let change = false;
+  for (const k of Object.keys(sim) as (keyof Simulation)[]) {
+    const [v, w] = [sim[k], avant[k]];
+    if (Array.isArray(v) && Array.isArray(w) && memes(v, w)) (sim as unknown as Record<string, unknown>)[k] = w;
+    else if (v !== w) change = true;
+  }
+  return change ? { ...m.etat, simulation: sim } : m.etat.simulation === avant ? m.etat : { ...m.etat, simulation: avant };
+}
+/** Ce qui est bâti a changé : l'état de travail le sait aussitôt, car les règles de passage et d'abri le lisent. */
+export function publier(m: Monde): void {
+  const { faits, batis } = m.sim;
+  m.etat = { ...m.etat, simulation: { ...m.etat.simulation!, ...(faits && { faits }), ...(batis && { batis }) } };
+}
+
+export const grille = (m: Monde): Grille => grilleDe(m.etat);
+export const nouvelId = (m: Monde, genre: string): string => `${genre}-${++m.sim.numero}`;
+
+export function remplacer<T extends { id: string }>(liste: T[], x: T): void {
+  const i = liste.findIndex((y) => y.id === x.id);
+  if (i >= 0) liste[i] = x;
+}
+export function retirer<T extends { id: string }>(liste: T[], id: string): void {
+  const i = liste.findIndex((y) => y.id === id);
+  if (i >= 0) liste.splice(i, 1);
+}
+
+// ───────────── Quantités ─────────────
+
+/** En dessous, il n'y a plus rien. */
+export const RIEN = 1e-9;
+export const entrees = (c: Contenu): [IdRessource, number][] => Object.entries(c) as [IdRessource, number][];
+export const estVide = (c: Contenu): boolean => Object.keys(c).length === 0;
+export const quantite = (c: Contenu, r: IdRessource): number => c[r] ?? 0;
+export const total = (c: Contenu): number => entrees(c).reduce((s, [, q]) => s + q, 0);
+
+/** Ajoute (ou retire, si négatif) une quantité. Jamais de reste négatif : on ne retire que ce qu'on a vérifié. */
+export function changer(c: Contenu, r: IdRessource, q: number): Contenu {
+  const reste = quantite(c, r) + q;
+  if (reste < -1e-6) throw new Error(`Quantité négative de ${r}`);
+  if (reste > RIEN) return { ...c, [r]: reste };
+  const { [r]: _parti, ...autres } = c;
+  return autres;
+}
+/** Tient le compte de ce qui entre et sort, avec la raison. */
+export function noter(m: Monde, cause: Cause, r: IdRessource, q: number): void {
+  if (q > 0) m.sim.bilan = { ...m.sim.bilan, [cause]: changer(m.sim.bilan[cause], r, q) };
+}
+
+// ───────────── Le moment ─────────────
+
+/** Moyenne d'une valeur par saison, fondue comme le paysage. */
+export const selonSaison = (climat: Climat, f: (s: Saison) => number): number => SAISONS.reduce((s, x) => s + climat.poids[x] * f(x), 0);
+export const lever = (m: Monde): number => selonSaison(m.climat, (s) => JOURNEE[s].lever);
+export const coucher = (m: Monde): number => selonSaison(m.climat, (s) => JOURNEE[s].coucher);
+/**
+ * Les gens sont-ils à l'heure du repos ? C'est leur HORAIRE, qui suit la saison ; ce n'est pas la nuit. La nuit (froid, portes, volets)
+ * n'a qu'une source, `faitNuit` du modèle, la même que la lumière à l'écran.
+ */
+export const heureDeRepos = (m: Monde): boolean => m.heure < lever(m) || m.heure >= coucher(m);
+/** Rigueur du froid, 0 (doux) à 1 (plein hiver). */
+export const froideur = (m: Monde): number => selonSaison(m.climat, (s) => FROID.saisons[s]);

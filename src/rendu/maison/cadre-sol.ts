@@ -3,20 +3,17 @@ import { hacher } from '../alea';
 import type { Vec } from '../contrat';
 import { TRAIT, ajouter, contourEncre } from '../encre';
 import { PALETTE, assombrir, varierDe } from '../palette';
-import { rentrer } from './textures-riches';
+import { type Mesures, rentrer } from './textures-riches';
 
 /** Ce que partagent les sols riches : la pièce à couvrir, sa bordure le long des murs, le quadrillage du motif. */
 type Ctx = CanvasRenderingContext2D;
 
 /** Pièce à couvrir : `contour` jusqu'à l'axe des murs, `pied` jusqu'à leur pied. */
-export interface Salle {
+export interface Salle extends Mesures {
   contour: readonly Vec[];
   pied: readonly Vec[];
   angle: number;
   graine: number;
-  /** Point le plus loin des murs, et cette distance : le motif y est centré. */
-  c: Vec;
-  r: number;
   /** Couleur de l'or des filets selon l'heure ; le jour, elle revient à l'identique. */
   dorer(or: string): string;
 }
@@ -30,7 +27,7 @@ export function anneau(ctx: Ctx, s: Salle, d0: number, d1: number, couleur: stri
   ctx.fill('evenodd');
 }
 
-export const largeurBordure = (m: MateriauSol, s: Salle): number => Math.min(m.bordure ?? 0, s.r * 0.3);
+export const largeurBordure = (m: MateriauSol, s: Salle): number => Math.min(m.bordure ?? 0, s.etroit * 0.3);
 
 /** Bordure en trois bandes, cernées d'encre. Elle s'amincit dans un réduit. */
 export function bordure(ctx: Ctx, m: MateriauSol, s: Salle, fondBande: string, filet: string, a: number, b: number): number {

@@ -161,7 +161,7 @@ La carte générée n'est ni dans l'état ni dans la sauvegarde : `carteDe(etat)
 **Plusieurs pays.** `creerCollectionPays()` garde jusqu'à `PAYS_MAX` (8) pays, chacun dans sa propre sauvegarde.
 ```ts
 const pays = creerCollectionPays();                          // une seule par page
-const { dernier, avis } = await pays.charger();              // d'abord ; reprend aussi le pays unique d'avant
+const { dernier, avis, retires } = await pays.charger();     // d'abord ; reprend aussi le pays unique d'avant
 const r = await pays.reprendre();                            // le dernier joué ; null s'il n'y en a pas
 if (r?.ok) partie.remplacer(r.etat);                         // montrer r.avis et r.reparations s'il y en a
 
@@ -174,6 +174,7 @@ await pays.ouvrir(id);                                       // range d'abord le
 - **Partie collée** : lis-la avec `deserialiser` ; `modeDe(etat) === 'carte'` → `pays.ajouter(etat)`, qui l'ajoute sans l'ouvrir ni rien écraser ; sinon elle va dans l'Atelier, comme avant.
 - **Atelier** : `await pays.fermer()` en y allant ; il garde `magasinPartie()`.
 - `avis` sur un pays ouvert ou ajouté : stockage plein ou refusé (il sera perdu en fermant la page), ou sauvegarde plus ancienne retrouvée. Ne passe plus par `magasinCarte()` : `charger` vide cette ancienne place.
+- **Carte changée** : quand `VERSION_GENERATEUR` augmente, `charger` efface pour de bon les pays d'une version plus ancienne et rend `retires: { nombre, noms }` (absent sinon). À dire une fois : au chargement suivant, il n'y est plus. Un pays abîmé, mal lu ou venu d'une version plus récente n'est jamais effacé. Coller une partie d'une ancienne carte est refusé par `deserialiser`.
 - `FichePays` : `{ id, nom, graine, taille, saison, jourDeSaison, annee, jour, surface, maisons, dateJeu, poids }`. `pays.poids()` donne la place totale, en caractères.
 
 **Agrandir son terrain au doigt**
@@ -244,6 +245,17 @@ Sans `decalage`, une copie se pose au premier endroit libre à côté.
 - `deplacerOuverture(etat, maisonId, ouvertureId, point, rayon?) → R` · `changerOuverture(etat, maisonId, ouvertureId, { largeur?, type? }) → R` · `supprimerOuverture(etat, maisonId, ouvertureId) → R`
 - `changerStyleOuverture(etat, cible, style | null) → R` (`cible` de genre « ouverture ») · `typeDuStyle(style) → 'porte' | 'fenetre' | null`
 
+### Ouvrir, fermer et barrer
+« Battant » : une porte, ou les volets d'une fenêtre qui en a (`aDesVolets(ouverture)`).
+- Joueur : `basculerBattant(etat, ouvertureId) → R` (un toucher) · `ouvrirBattant` · `fermerBattant` · `barrerPorte` (la ferme aussi) · `debarrerPorte`
+- Habitudes : `reglerHabitude(etat, maisonId, 'sortie' | 'nuit' | 'jamais') → R` · `reglerHabitudeVolets(etat, maisonId, 'dormir' | 'nuit' | 'ouverts') → R` · `habitudeDe(maison)` · `habitudeVoletsDe(maison)` · `proprietaireDe(maison)` · `HABITUDES` et `HABITUDES_VOLETS` (`{ id, nom, phrase }`)
+- Maisons faites de murs : `glisserOuverture` · `bordsOuverture` · `reglerLargeur` · `bornesLargeur` · `piecesSansEntree` ; voir `docs/CONCEPTION-MURS.md`
+- Lecture : `etatsOuvertures(etat, maison, moment?) → { [ouvertureId]: { ouverture: 0 | 1, barree } }` · `battantsDe(etat, maison, moment?) → BattantLu[]` · `battantDe(etat, ouvertureId, moment?) → BattantLu | null` · `battantSous(etat, point, { tolerance, toitsOuverts? }) → Cible | null`
+- Gens : `REGLES_PORTES` · `peutPasser(etat, ouvertureId, passant, moment?) → boolean` · `ouvrirPour(etat, ouvertureId, passant, moment?) → EtatJeu` · `refermerApres(etat, ouvertureId) → EtatJeu` · `ouvertSurDehors(etat, maisonId, pieceId, moment?) → { nombre, surface, portes, volets, passages }` · `estHabitant(maison, passant)` · `maisonOccupee(etat, maison)` · `auMatin(etat, depuis, jusque) → EtatJeu`
+- Règles pures : `barreeSelon(habitude, heure, occupee)` · `voletsFermesSelon(habitude, heure, coucher, veille?)` · `heureCoucher(maison)` · `faitNuit(heure)`
+
+Voir « Portes et volets » plus bas.
+
 ### Meubles
 - `poserMeuble(etat, { type, point, angle?, modele?, l?, h?, teinte?, graine? }) → R`
 - `deplacerMeuble(etat, id, point, angle?) → R` · `tournerMeuble(etat, id, angleMonde) → R`
@@ -313,6 +325,65 @@ Un plan personnel se pose avec la même commande `poserPlan`. La liste vit hors 
 **Emprise des objets du dehors.** Un objet dont la fiche donne `l` et `h` occupe ce rectangle, tourné et mis à l'échelle avec lui : `empriseObjet(objet)` le rend dans le monde (`null` pour un arbre, dont la couronne surplombe, et pour un objet mural). Il peut mordre de 0,35 m (`JEU_OBJET`) sur une maison. Entre eux, seuls les objets d'au moins 2 m de long s'évitent : une lanterne se pose dans une serre. Posé ou déplacé, l'objet entier rentre sur le terrain. Pour un objet d'au moins 2 m, `contourCible` rend ce rectangle (4 points) et `quoiSous` le touche avec 0,3 m de marge ; les autres gardent leur rond. `tournerExterieur` est la seule rotation refusée en cours de route : garde alors le dernier angle accepté. Ce qui se chevauchait déjà dans une ancienne partie se charge tel quel et reste déplaçable.
 
 Une pièce : 1 m de large au moins dans tous les sens, 2 m², murs de 0,4 m au moins (pour les pans coupés), coins de 30° au moins.
+
+## L'outil Mur, de bout en bout (pour l'interface)
+
+Le modèle est prêt ; l'interface n'est pas encore branchée. Conception et tableaux complets : `docs/CONCEPTION-MURS.md`.
+
+**1. À l'ouverture d'une partie.** `etat = mettreEnMurs(etat)`, une fois, avant de créer l'historique. Les parties d'avant la version 3 sont déjà converties à la lecture, mais une maison créée depuis par l'ancien outil est encore en pièces. Une maison ou une **enceinte** (murs qui ne ferment aucune pièce) se cherche par `batiDe(etat, maisonId)` ; `batis(etat)` les donne toutes. L'identifiant ne change pas quand l'une devient l'autre.
+
+**2. Tracer, en chaîne.** Le même geste sert aux murs, murets, clôtures, haies et routes ; seul l'outil change.
+```ts
+let chaine = nouvelleChaine({ genre: 'mur', options: { mur, toit, sol } });     // muret : options.genre = 'muret'
+// clôture, haie, route : nouvelleChaine({ genre: 'trace', type, modele })
+
+const v = viserChaine(etat, chaine, doigt, { aimant, distance });               // à chaque mouvement ; distance = 14 px en mètres, 0,35 au plus
+const r = avancerChaine(etat, chaine, v.point);                                 // au toucher ; et sans l'enregistrer, pour l'aperçu
+if (r.ok) { h = pousser(h, r.etat); chaine = r.finie ? nouvelleChaine(chaine.outil) : r.chaine; }
+```
+- Le premier toucher ne change pas l'état : il pose le départ. Chacun des suivants ajoute un trait et un pas d'annulation. Un refus laisse la chaîne intacte : montre `raison` et `zone`.
+- `v.aimants` sont les repères à dessiner. `sens` dit ce qui est reconnu, et `NOMS_AIMANT[sens]` donne le mot (« Angle droit », « Fermer »…). `v.longueur` est à afficher ; `v.ferme` : ce toucher fermera la forme.
+- `aimant: false` : angle et longueur libres. Le premier coin, les coins et les murs attirent encore, de plus près, sinon rien ne se fermerait au doigt.
+- `finie` : la forme est fermée, ou le trait a rejoint un mur déjà là. Bouton « Terminer » : oublie la chaîne, ce qui est tracé reste.
+- Après « Annuler » pendant un tracé : `chaine = reculerChaine(chaine) ?? nouvelleChaine(chaine.outil)`.
+
+**3. Toucher.** `mursSous(etat, point, { tolerance, preferer, toitsOuverts, maisonId? })`, `tolerance` = 22 px en mètres. L'ordre est réglé : poignée de largeur de l'ouverture sélectionnée, ouverture en face du doigt, coin, puis mur. Rien trouvé : `quoiSous` pour la pièce, le meuble, la maison. `contourMur` donne le point ou le trait à dessiner, et la longueur ; `poigneesMurs(etat, maisonId)` toutes les poignées ; `memeTouche` compare deux sélections. Une sélection peut disparaître après un geste : `contourMur` rend alors `null`.
+
+**4. Tirer.** Toujours depuis l'état du début du geste.
+
+| Touché | À chaque mouvement |
+|---|---|
+| `coin` | `a = aimanterCoin(base, maisonId, coinId, doigt, o)`, puis `deplacerCoin(base, maisonId, coinId, a.point)` |
+| `pan` | `d = distanceMur(base, maisonId, murId, doigt)`, `a = aimanterPan(base, maisonId, murId, d, o)`, puis `deplacerPan(base, maisonId, murId, a.distance)` |
+| `ouverture` | `glisserOuverture(base, maisonId, ouvertureId, doigt)` ; pour l'emmener sur un autre mur, `deplacerOuverture` |
+| `bord` | `reglerLargeur(base, maisonId, ouvertureId, bord, doigt)` |
+| maison ou enceinte | `aimanterDeplacement`, `deplacerMaison`, `tournerMaison`, comme avant |
+
+Une limite n'annule pas le geste : il s'arrête au plus loin, avec `bloque: true`, la phrase dans `avis` et l'endroit dans `zone`. Pour qu'un mur se plie, propose « Couper en deux » (`couperMur`) avant de tirer.
+
+**5. Menu d'un mur.** `changerMateriauMur(etat, maisonId, materiau, murId?)` (sans `murId` : toute la maison) · `changerGenreMur(etat, maisonId, murId, 'muret' | null)` · `couperMur` · `supprimerMur` · `poserOuverture(etat, { type, maisonId, murId, ou, style?, libre? })` (`libre` : passage sans porte). Pas de fenêtre dans un muret.
+
+**6. Pièce sans entrée.** `poserMur`, `avancerChaine`, `supprimerMur` et les gestes rendent `sansEntree` quand une pièce naît sans porte ou perd la sienne. Pose la question une fois, puis `poserOuverture(etat, sansEntree[0].proposition)` telle quelle (`proposition` peut manquer si aucun mur n'a la place).
+
+**7. Maison rouverte.** Si un mur retiré ouvre la maison, elle passe dans `etat.enceintes` avec l'avis « Cette maison n’est plus fermée. ». `souvenirs` garde le contour et le sol de chaque pièce ouverte, à dessiner grisés, à ciel ouvert. Les meubles restent en place. Dès que la forme se referme, tout revient. Ne supprime rien toi-même.
+
+**8. Phrases.** `raison` (refus) et `avis` sont toujours UNE phrase prête à montrer ; `autresAvis` donne les suivantes, à montrer au plus une par une. N'en écris pas d'autres pour ces cas.
+
+À retirer avec l'ancien outil : `creerPiece`, `rectangleTrace`, `deplacerSommet`, `deplacerArete`, `deplacerPiece`, `detacherPiece`, `tournerPiece`, `couperCoin`, et les cibles `sommet` et `mur` de `quoiSous`. D'ici là, elles marchent encore sur une maison dont toutes les pièces sont convexes, et refusent les autres.
+
+## Portes et volets
+
+Une porte est ouverte ou fermée, barrée (verrouillée) ou non ; barrée, elle est toujours fermée. Des volets sont ouverts ou fermés. Une fenêtre sans volets n'a pas d'état.
+
+- **Qui décide.** Ce que personne n'a touché suit l'habitude de la maison.
+  - Portes du dehors : `sortie` (par défaut : barrées la nuit, et quand la maison est vide), `nuit`, `jamais`. Tant que la partie n'a pas de gens, une maison compte comme occupée. Les portes entre deux pièces ne se barrent qu'à la main.
+  - Volets : `dormir` (par défaut), `nuit` (du coucher au lever du soleil, 20 h à 6 h), `ouverts`. Avec `dormir`, ils sont ouverts si quelqu'un veille dans la pièce, fermés si on y dort ; dans une pièce sans personne, ils se ferment à `heureCoucher(maison)`, entre 21 h et 23 h 30 selon la maison, et se rouvrent à 6 h.
+- **Ce qu'on fait à la main.** Une porte laissée ouverte le reste, même la nuit, jusqu'à ce que quelqu'un la ferme. Fermée, elle suit de nouveau l'habitude. Barrée ou débarrée, elle le reste jusqu'à ce que quelqu'un y passe ou qu'on règle l'habitude. Des volets touchés restent ainsi jusqu'à 6 h, ou jusqu'à ce qu'on règle leur habitude.
+- **Maison d'un autre** (`proprietaire`) : le joueur ne peut ni la barrer, ni la débarrer, ni toucher ses volets, ni régler ses habitudes ; il peut pousser une porte non barrée.
+- **Interface.** En mode Regarder : `battantSous`, puis `basculerBattant`. Il trouve les battants du dehors même sous un toit fermé, là où `quoiSous` ne rend que « maison ». Ces commandes passent par `pousser` sans créer de pas d'annulation : ne jette donc pas l'état parce que `h.passe` n'a pas bougé, et pense à sauver. Régler une habitude s'annule, comme changer le toit.
+- **Moteur.** `etatsOuvertures` se donne tel quel à `OptionsMaison.etats` ; au moteur d'animer de 0 à 1. Même objet tant que rien n'a changé. À relire à chaque image : l'heure et les gens suffisent à changer un battant sans que `maison` change.
+- **Simulation.** `brancherPortes(REGLES_PORTES)`. Au passage d'une porte : `ouvrirPour`, puis `refermerApres` une fois la personne de l'autre côté. Quand l'horloge avance sans passer par `avancer` du modèle : `auMatin(etat, heureAvant, heureAvant + heures)`. Froid : `ouvertSurDehors` compte tout ce qui est ouvert, à toute heure ; `REGLES_PORTES.ouvertesDehors` ne compte les volets que la nuit.
+- **Ce qui suit.** La sauvegarde garde tout. « Dupliquer » et les plans gardent les habitudes, pas l'état du moment ni le propriétaire. « Annuler » ne touche jamais à un battant.
 
 ## Pour qui modifie le modèle
 

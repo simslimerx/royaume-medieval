@@ -19,60 +19,15 @@ const faire = (s: Session, id: string): void => {
   if (!a) throw new Error(`pas de bouton ${id} : ${contexte(s).actions.map((x) => x.id).join()}`);
   a.faire();
 };
-/** Une pièce de 5 × 4 m, tracée au doigt. */
+/** Une pièce de 5 × 4 m, tracée mur par mur : quatre pas. */
 const avecPiece = () => {
   const t = telephone();
   t.s.changerOutil('batir');
-  t.glisser([[6, 7], [8, 9], [11.05, 11.04]]);
+  t.piece(6, 7, 11, 11);
   return t;
 };
 
 describe('bâtir', () => {
-  it('trace une pièce aimantée, en un seul pas, et la choisit', () => {
-    const t = avecPiece();
-    expect(boite(t.s)).toEqual([6, 7, 11, 11]);
-    expect(t.s.selection.cible?.genre).toBe('piece');
-    expect(t.pas()).toBe(1);
-    t.s.annuler();
-    expect(t.s.partie.etat.maisons).toHaveLength(0);
-    expect(t.s.selection.cible).toBeNull();
-    t.s.refaire();
-    expect(boite(t.s)).toEqual([6, 7, 11, 11]);
-  });
-
-  it('montre l’aperçu et les cotes pendant le tracé, sans toucher à la partie', () => {
-    const t = telephone();
-    t.s.changerOutil('batir');
-    t.glisser([[6, 7], [11, 11]], () => {
-      expect(t.s.partie.etat.maisons).toHaveLength(0);
-      const a = t.s.affichage();
-      expect(a.apercu?.maisons).toHaveLength(1);
-      expect(a.marques.map((m) => m.texte).filter(Boolean).sort()).toEqual(['4 m', '5 m']);
-    });
-  });
-
-  it('une pièce trop petite ne crée rien et le dit', () => {
-    const t = telephone();
-    t.s.changerOutil('batir');
-    t.glisser([[6, 7], [6.6, 7.6]]);
-    expect(t.s.partie.etat.maisons).toHaveLength(0);
-    expect(t.s.message?.ton).toBe('limite');
-    expect(t.s.partie.peutAnnuler).toBe(false);
-  });
-
-  it('un deuxième doigt pendant le tracé l’abandonne', () => {
-    const t = telephone();
-    t.s.changerOutil('batir');
-    const [a, b] = [t.px(6, 7), t.px(11, 11)];
-    t.gestes.poser(1, a.x, a.y);
-    t.gestes.bouger(1, b.x, b.y);
-    t.gestes.poser(2, 300, 500);
-    t.gestes.lever(2);
-    t.gestes.lever(1);
-    expect(t.s.partie.etat.maisons).toHaveLength(0);
-    expect(t.s.affichage().apercu).toBeUndefined();
-  });
-
   it('pointercancel garde un déplacement valable et nettoie les guides', () => {
     const t = avecPiece();
     const [a, b] = [t.px(8.5, 9), t.px(9.5, 9)];
@@ -100,37 +55,16 @@ describe('bâtir', () => {
     const [mx, my] = rond(11, 9);
     t.glisser([[mx, my], [mx + 2.03, my + 0.2]]);
     expect(boite(t.s)).toEqual([6, 7, 13, 11]);
+    t.toucher(9, 9);
     t.glisser([[9, 9], [9, 11.04]]);
     expect(boite(t.s)).toEqual([6, 9, 13, 13]);
-    expect(t.pas()).toBe(3);
+    expect(t.pas()).toBe(6);
   });
 
   it('un geste revenu à son départ ne laisse aucun pas', () => {
     const t = avecPiece();
     t.glisser([[8.5, 9], [9.5, 10], [8.5, 9]]);
-    expect(t.pas()).toBe(1);
-  });
-
-  it('accole deux pièces tracées l’une contre l’autre', () => {
-    const t = avecPiece();
-    t.toucher(3, 3);
-    t.glisser([[11.05, 7.05], [14, 11]]);
-    expect(t.s.partie.etat.maisons).toHaveLength(1);
-    expect(t.s.partie.etat.maisons[0]!.pieces).toHaveLength(2);
-  });
-
-  it('coupe un coin touché, ou celui qu’on désigne ensuite', () => {
-    const t = avecPiece();
-    t.toucher(6, 7);
-    expect(t.s.selection.partie?.genre).toBe('sommet');
-    faire(t.s, 'coin');
-    expect(t.s.partie.etat.maisons[0]!.pieces[0]!.contour).toHaveLength(5);
-    t.toucher(8.5, 9);
-    faire(t.s, 'coin');
-    expect(t.s.main?.genre).toBe('coin');
-    t.toucher(11, 11);
-    expect(t.s.partie.etat.maisons[0]!.pieces[0]!.contour).toHaveLength(6);
-    expect(t.s.main).toBeNull();
+    expect(t.pas()).toBe(4);
   });
 
   it('pose porte et fenêtre en touchant un mur, les fait glisser, ouvre leur modèle', () => {
@@ -200,7 +134,7 @@ describe('deux doigts', () => {
     t.s.aimant = false;
     t.deux({ x: 195, y: 400 }, (20 * Math.PI) / 180);
     expect(t.s.partie.etat.maisons[0]!.angle).toBeCloseTo((50 * Math.PI) / 180, 2);
-    expect(t.pas()).toBe(3);
+    expect(t.pas()).toBe(6);
   });
 
   it('avec une chose choisie, un vrai pincement zoome quand même', () => {
@@ -237,7 +171,7 @@ describe('meubler', () => {
     expect(t.s.partie.etat.meubles).toHaveLength(2);
     faire(t.s, 'supprimer');
     expect(t.s.partie.etat.meubles.map((m) => m.id)).toEqual([id]);
-    expect(t.pas()).toBe(7);
+    expect(t.pas()).toBe(10);
   });
 
   it('tourne à deux doigts, et avec la poignée ronde', () => {
@@ -279,11 +213,11 @@ describe('meubler', () => {
 });
 
 describe('jardin', () => {
-  it('trace une clôture au doigt, plante et déplace un arbre', () => {
+  it('trace une clôture d’un glissement, plante et déplace un arbre', () => {
     const t = telephone();
     t.s.changerOutil('jardin');
     t.s.prendre({ genre: 'trace', type: 'cloture_piquets', modele: 0 });
-    t.glisser([[5, 14], [9, 14.4], [13, 14]], () => expect(t.s.affichage().apercu?.traces).toHaveLength(1));
+    t.glisser([[5, 14], [13, 14]], () => expect(t.s.affichage().apercu?.traces).toHaveLength(1));
     expect(t.s.partie.etat.traces).toHaveLength(1);
     t.s.prendre({ genre: 'exterieur', type: 'chene', modele: 2 });
     t.toucher(9, 8);
@@ -292,12 +226,6 @@ describe('jardin', () => {
     expect(t.pas()).toBe(3);
   });
 
-  it('un toucher avec une clôture en main explique le geste', () => {
-    const t = telephone();
-    t.s.prendre({ genre: 'trace', type: 'haie', modele: 0 });
-    t.toucher(9, 9);
-    expect(t.s.message?.texte).toMatch(/glisse/);
-  });
 });
 
 describe('regarder', () => {

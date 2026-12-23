@@ -6,7 +6,8 @@ import { aimanterMeuble } from './aimants';
 import { NE_TOURNE_PAS, PORTEE_MURALE, estMeubleMural } from './muraux';
 import { estPoint, normaliserAngle, rectangle } from './geometrie';
 import { chezSoi } from './monde';
-import { calerMeuble, fauteNature } from './regles';
+import { placerMeuble } from './place-meuble';
+import { fauteNature } from './regles';
 import { IMMOBILE, INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec, surPlace } from './resultat';
 
 /**
@@ -28,7 +29,7 @@ function installer(etat: EtatJeu, m: MeublePose, point: Vec, angle: number): Meu
     if (!a.aimants.length) return { raison: 'Ce meuble s’accroche à un mur : approche-le d’un mur.', zone: zoneDe(point, angle, t) };
     ({ point, angle } = a);
   }
-  const c = calerMeuble(etat, point, angle, t.l, t.h);
+  const c = placerMeuble(etat, point, angle, t.l, t.h);
   if (!c && !chezSoi(etat, zoneDe(point, angle, t))) return { raison: 'Ce meuble sort de ton terrain.', zone: zoneDe(point, angle, t) };
   if (!c && !pieceSous(etat, point)) {
     const nature = fauteNature(etat, zoneDe(point, angle, t));

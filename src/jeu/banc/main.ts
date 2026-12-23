@@ -1,5 +1,5 @@
 import { creerAlea } from '../../rendu/alea';
-import { envPourHeure } from '../../rendu/env';
+import { envDuJeu } from '../moteur/heure';
 import { rendreScene } from '../../rendu/pipeline';
 import { type Affichage, type Camera, DUREE_JOUR_S, type EtatJeu } from '../contrat';
 import { ETE } from '../moteur/scene';
@@ -148,7 +148,7 @@ function reference(): void {
   const echelle = camera.echelle * k;
   const climat = etat.carte ? climatPour((etat.horloge.jour ?? 0) + etat.horloge.heure / 24) : ETE;
   const debut = performance.now();
-  rendreScene(ctx, sceneReference(etat, (id) => (affichage.toitsOuverts.includes(id) ? 0 : 1), carteDe(etat) ? { carte: carteDe(etat)!, zone: zoneVisible(camera, innerWidth, innerHeight), options: { echelle, climat } } : undefined), envPourHeure(etat.horloge.heure, { pxParM: echelle, temps: 1.3, climat: etat.carte && climat.poids.ete < 1 ? climat : undefined }), { ...camera, echelle, px: 0, py: 0, largeur: canvas.width, hauteur: canvas.height });
+  rendreScene(ctx, sceneReference(etat, (id) => (affichage.toitsOuverts.includes(id) ? 0 : 1), carteDe(etat) ? { carte: carteDe(etat)!, zone: zoneVisible(camera, innerWidth, innerHeight), options: { echelle, climat } } : undefined), envDuJeu(etat.horloge.heure, { pxParM: echelle, temps: 1.3, climat: etat.carte && climat.poids.ete < 1 ? climat : undefined }), { ...camera, echelle, px: 0, py: 0, largeur: canvas.width, hauteur: canvas.height });
   console.info(`référence : ${Math.round(performance.now() - debut)} ms`);
   document.body.dataset.pret = 'oui';
 }

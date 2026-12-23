@@ -1,0 +1,141 @@
+import type { Sol } from '../../carte/contrat';
+import type { IdMetier } from '../../donnees/metiers';
+import type { IdRessource } from '../../donnees/ressources';
+import type { GenreTravail, IdCulture } from '../contrat';
+import type { Saison } from '../../carte/contrat';
+
+/**
+ * Réglages du travail. Aucune logique ici. Repère : une journée de paysan vaut 10 pièces, et `HEURES_JOURNEE` heures d'ouvrage
+ * (le reste du jour se passe en marche, en repas et en pauses).
+ * Bois : 6 bûches par jour de bûcheron ; pierre : 6,5 blocs par jour de carrier ; légumes : 3,3 paniers ; blé : 4 gerbes et 4 bottes de paille.
+ */
+export const HEURES_JOURNEE = 8;
+
+/** Métier demandé, nombre de personnes utiles ensemble, outil en main ou non, et utilité de base pour choisir. */
+export const TRAVAUX: Readonly<Record<GenreTravail, { nom: string; fait: string; metier: IdMetier; ensemble: number; outil: boolean; utilite: number }>> = {
+  abattre: { nom: 'Abattre un arbre', fait: 'abat un arbre', metier: 'bucheron', ensemble: 2, outil: true, utilite: 1 },
+  enlever_rocher: { nom: 'Enlever un rocher', fait: 'casse un rocher', metier: 'carrier', ensemble: 4, outil: true, utilite: 1 },
+  deplacer_rocher: { nom: 'Déplacer un rocher', fait: 'pousse un rocher', metier: 'carrier', ensemble: 4, outil: true, utilite: 1 },
+  debroussailler: { nom: 'Débroussailler', fait: 'débroussaille', metier: 'paysan', ensemble: 1, outil: true, utilite: 1 },
+  glaner: { nom: 'Ramasser', fait: 'ramasse', metier: 'paysan', ensemble: 1, outil: false, utilite: 1.2 },
+  becher: { nom: 'Bêcher', fait: 'bêche', metier: 'paysan', ensemble: 4, outil: true, utilite: 1.3 },
+  semer: { nom: 'Semer', fait: 'sème', metier: 'paysan', ensemble: 4, outil: false, utilite: 1.6 },
+  desherber: { nom: 'Désherber', fait: 'désherbe', metier: 'paysan', ensemble: 2, outil: false, utilite: 1.4 },
+  recolter: { nom: 'Récolter', fait: 'récolte', metier: 'paysan', ensemble: 4, outil: true, utilite: 2 },
+  cueillir: { nom: 'Cueillir les fruits', fait: 'cueille des fruits', metier: 'paysan', ensemble: 2, outil: false, utilite: 1.6 },
+  ranger: { nom: 'Porter à la réserve', fait: 'porte à la réserve', metier: 'paysan', ensemble: 99, outil: false, utilite: 1.25 },
+  garnir_feu: { nom: 'Garnir le feu', fait: 'porte du bois au feu', metier: 'paysan', ensemble: 1, outil: false, utilite: 3 },
+  apporter_materiaux: { nom: 'Porter au chantier', fait: 'porte des matériaux au chantier', metier: 'paysan', ensemble: 3, outil: false, utilite: 1.5 },
+  // Le vrai métier est celui de la recette.
+  batir: { nom: 'Bâtir et fabriquer', fait: 'travaille à un ouvrage', metier: 'charpentier', ensemble: 4, outil: true, utilite: 1.6 },
+  poser: { nom: 'Mettre un meuble en place', fait: 'met un meuble en place', metier: 'paysan', ensemble: 1, outil: false, utilite: 2 },
+  fabriquer_outil: { nom: 'Tailler un outil de bois', fait: 'taille un outil de bois', metier: 'paysan', ensemble: 1, outil: false, utilite: 3 },
+  apporter_graines: { nom: 'Apporter les graines', fait: 'porte des graines au champ', metier: 'paysan', ensemble: 1, outil: false, utilite: 1.6 },
+};
+
+/** Poids d'une importance réglée par le joueur (jamais, basse, normale, haute). */
+export const POIDS_IMPORTANCE = [0, 1, 4, 16] as const;
+/** Quand il reste moins de tant de jours de nourriture, récolter et cueillir passent devant : on ne meurt pas de faim devant un champ mûr. */
+export const URGENCE_FAIM = { jours: 4, poids: 10 };
+/** À cette distance (m), un travail paraît deux fois moins utile. */
+export const DISTANCE_REFERENCE = 40;
+
+export const ABATTAGE = {
+  /** Bûches : `parRayon` × rayon de la couronne (m) à l'échelle de l'arbre, au moins `min`. */
+  parRayon: 2.4,
+  min: 2,
+  heuresParBuche: HEURES_JOURNEE / 6,
+};
+export const ROCHER = {
+  /** Blocs : `parSurface` × rayon². */
+  parSurface: 8,
+  min: 1,
+  heuresParBloc: HEURES_JOURNEE / 6.5,
+  /** Pour le déplacer : heures par bloc, plus par bloc et par mètre. */
+  heuresLever: 0.4,
+  heuresMetre: 0.06,
+};
+/** Vingt buissons par jour, comme le devis du modèle. */
+export const HEURES_BUISSON = HEURES_JOURNEE / 20;
+/** Ce qui se ramasse dans la nature : où, quand, et combien par jour (la journée vaut toujours dix pièces). `quantite` : ce que l'on désigne d'un coup. */
+export const GLANAGE = {
+  graines_plants: { parJour: 5, quantite: 5, sols: ['plaine', 'coteau', 'foret', 'humide'], saisons: ['printemps', 'ete', 'automne'] },
+  // À la main, sans outil et sur les terres de personne : c'est plus lent que d'abattre ou de casser.
+  bois: { parJour: 4, quantite: 8, sols: ['foret', 'coteau', 'humide'], saisons: ['printemps', 'ete', 'automne', 'hiver'] },
+  pierre: { parJour: 4, quantite: 6, sols: ['coteau', 'rive', 'plaine'], saisons: ['printemps', 'ete', 'automne'] },
+  // Baies, noix ; racines, jeunes pousses et champignons.
+  fruits: { parJour: 2.5, quantite: 5, sols: ['foret', 'coteau'], saisons: ['ete', 'automne'] },
+  legumes: { parJour: 2.5, quantite: 5, sols: ['foret', 'plaine'], saisons: ['printemps', 'automne'] },
+  osier: { parJour: 10, quantite: 5, sols: ['rive', 'humide'], saisons: ['printemps', 'ete', 'automne', 'hiver'] },
+  argile: { parJour: 5, quantite: 5, sols: ['rive'], saisons: ['printemps', 'ete', 'automne'] },
+  sable: { parJour: 10, quantite: 10, sols: ['rive'], saisons: ['printemps', 'ete', 'automne', 'hiver'] },
+} as const satisfies Partial<Record<IdRessource, { parJour: number; quantite: number; sols: readonly Sol[]; saisons: readonly Saison[] }>>;
+export type IdGlanage = keyof typeof GLANAGE;
+
+/** Jours pour qu'une souche disparaisse et que l'herbe recouvre la terre nue. */
+export const REPOUSSE = { souche: 24, terre_nue: 20 };
+/** Part perdue chaque jour par la nourriture et la paille laissées à terre. */
+export const PERTE_AU_SOL = 0.02;
+
+export interface FicheCulture {
+  nom: string;
+  /** Saisons où l'on sème. */
+  semis: readonly Saison[];
+  /** Jours pour mûrir à vitesse 1, et vitesse de chaque saison. */
+  jours: number;
+  vitesse: Readonly<Record<Saison, number>>;
+  /** Passe l'hiver en terre. */
+  hiverne: boolean;
+  /** Graines par m². */
+  graines: number;
+  /** Heures de travail par m². */
+  heures: { becher: number; semer: number; desherber: number; recolter: number };
+  /** Récolte par m² sur un sol idéal. */
+  recolte: Partial<Record<'ble' | 'paille' | 'legumes', number>>;
+  sols: Readonly<Record<Sol, number>>;
+}
+
+export const CULTURES: Readonly<Record<IdCulture, FicheCulture>> = {
+  ble: {
+    nom: 'Blé', semis: ['printemps', 'automne'], jours: 18, vitesse: { printemps: 1, ete: 1.1, automne: 0.6, hiver: 0 }, hiverne: true, graines: 0.05,
+    heures: { becher: 0.14, semer: 0.07, desherber: 0.03, recolter: 0.16 }, recolte: { ble: 0.2, paille: 0.2 },
+    sols: { plaine: 1, coteau: 0.8, humide: 0.6, foret: 0.7, rive: 0.5, montagne: 0, eau: 0 },
+  },
+  legumes: {
+    nom: 'Légumes', semis: ['printemps', 'ete'], jours: 10, vitesse: { printemps: 1, ete: 1, automne: 0.7, hiver: 0 }, hiverne: false, graines: 0.05,
+    heures: { becher: 0.25, semer: 0.12, desherber: 0.12, recolter: 0.23 }, recolte: { legumes: 0.3 },
+    sols: { plaine: 1, coteau: 0.8, humide: 1.1, foret: 0.8, rive: 0.7, montagne: 0, eau: 0 },
+  },
+};
+export const CHAMP = {
+  min: 4,
+  max: 400,
+  /** Surface cultivée d'un potager posé, en m². */
+  potager: 10,
+  /** On prépare la terre jusqu'à tant de jours avant la saison des semis. */
+  avance: 3,
+  /** Mauvaises herbes : pousse par jour, seuil où l'on désherbe, seuil où la récolte souffre et part perdue par jour au plus. */
+  herbes: 0.12,
+  desherber: 0.4,
+  gene: 0.6,
+  perte: 0.06,
+  /** Jours pendant lesquels une récolte mûre attend sans se perdre. */
+  attente: 12,
+  /** Gel (0..1) qui tue une culture fragile. */
+  gel: 0.1,
+};
+
+/** Arbres fruitiers plantés : saison et paniers par an, une fois l'arbre bien installé. */
+export const FRUITIERS: Readonly<Record<string, { saison: Saison; paniers: number }>> = {
+  pommier: { saison: 'automne', paniers: 3 },
+  cerisier: { saison: 'ete', paniers: 2 },
+  olivier: { saison: 'automne', paniers: 2 },
+};
+export const VERGER = { jours: 48, heuresParPanier: HEURES_JOURNEE / 2.5 };
+
+/** Coût de marche par mètre (1 : l'herbe). Eau et montagne ne se traversent pas. */
+export const MARCHE: Readonly<Record<Sol, number>> & { route: number; cloture: number; dedans: number; porte: number } = {
+  plaine: 1, coteau: 1.2, rive: 1.2, foret: 1.5, humide: 1.7, montagne: 0, eau: 0, route: 0.6, cloture: 4, dedans: 1,
+  // Ouvrir et refermer : le temps de faire tant de mètres.
+  porte: 1,
+};

@@ -35,19 +35,165 @@ export const fond = (ctx: Ctx, b: Boite, couleur: string): void => {
   ctx.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
 };
 
-/** Polygone convexe rétréci de `d` mètres, exact même quand un petit pan coupé disparaît. */
+/** Forme sans angle rentrant, au millimètre près. */
+export function convexe(poly: readonly Vec[]): boolean {
+  const s = Math.sign(aire(poly));
+  return poly.every((p, i) => {
+    const [q, r] = [poly[(i + 1) % poly.length]!, poly[(i + 2) % poly.length]!];
+    return ((q.x - p.x) * (r.y - q.y) - (q.y - p.y) * (r.x - q.x)) * s >= -1e-3 * Math.hypot(r.x - p.x, r.y - p.y) - 1e-9;
+  });
+}
+
+/** Deux segments se croisent-ils, ou se touchent-ils ? */
+const croises = (a: Vec, b: Vec, c: Vec, d: Vec): boolean => {
+  const cote = (p: Vec, q: Vec, r: Vec): number => {
+    const v = (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+    return Math.abs(v) < 1e-9 ? 0 : v;
+  };
+  const [u, v, w, x] = [cote(a, b, c), cote(a, b, d), cote(c, d, a), cote(c, d, b)];
+  if (u || v || w || x) return u * v <= 0 && w * x <= 0;
+  // Sur la même droite : deux épaules d'un T sont alignées sans se toucher.
+  const le = (p: Vec): number => (p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y);
+  return Math.min(le(b), Math.max(le(c), le(d))) - Math.max(0, Math.min(le(c), le(d))) >= -1e-9;
+};
+
+/** Le même retrait pour une salle en L, en T ou en biais : un côté trop court disparaît. Rien si un passage devient trop étroit. */
+function rentrerCoude(poly: readonly Vec[], d: number): Vec[] {
+  const s = aire(poly) > 0 ? 1 : -1;
+  let cotes = poly.flatMap((p, i) => {
+    const q = poly[(i + 1) % poly.length]!;
+    const l = Math.hypot(q.x - p.x, q.y - p.y);
+    if (l < 1e-6) return [];
+    const [ux, uy] = [(q.x - p.x) / l, (q.y - p.y) / l];
+    return [{ ux, uy, x: p.x - uy * s * d, y: p.y + ux * s * d }];
+  });
+  while (cotes.length > 2) {
+    const n = cotes.length;
+    const pts = cotes.map((v, i): Vec | null => {
+      const u = cotes[(i - 1 + n) % n]!;
+      const det = u.ux * v.uy - u.uy * v.ux;
+      if (Math.abs(det) < 1e-3) return u.ux * v.ux + u.uy * v.uy > 0 ? { x: v.x, y: v.y } : null;
+      const t = ((v.x - u.x) * v.uy - (v.y - u.y) * v.ux) / det;
+      return { x: u.x + u.ux * t, y: u.y + u.uy * t };
+    });
+    if (pts.some((p) => !p)) return [];
+    const res = pts as Vec[];
+    // Le côté le plus retourné s'en va, et ses voisins se rejoignent.
+    const longs = cotes.map((c, i) => (res[(i + 1) % n]!.x - res[i]!.x) * c.ux + (res[(i + 1) % n]!.y - res[i]!.y) * c.uy);
+    const pire = longs.indexOf(Math.min(...longs));
+    if (longs[pire]! < -1e-9) {
+      cotes = cotes.filter((_, i) => i !== pire);
+      continue;
+    }
+    const noue = res.some((a, i) => res.some((c, k) => k > i + 1 && (i || k < n - 1) && croises(a, res[(i + 1) % n]!, c, res[(k + 1) % n]!)));
+    return noue || aire(res) * s <= 0 ? [] : res;
+  }
+  return [];
+}
+
+/** Polygone rétréci de `d` mètres, exact même quand un petit pan coupé disparaît. */
 export function rentrer(poly: readonly Vec[], d: number): Vec[] {
+  if (!convexe(poly)) return rentrerCoude(poly, d);
   return bordsDe(poly).reduce<Vec[]>((p, f) => (p.length ? couper(p, { ...f, c: f.c - d }) : p), [...poly]);
 }
 
-/** Cœur d'une pièce convexe : le point le plus loin de tous les murs (au milieu s'il y en a plusieurs), et cette distance. */
+const dedans = (poly: readonly Vec[], p: Vec): boolean => {
+  let oui = false;
+  poly.forEach((a, i) => {
+    const b = poly[(i + 1) % poly.length]!;
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) oui = !oui;
+  });
+  return oui;
+};
+
+/** Distance au mur le plus proche ; négative hors de la forme, convexe ou non. */
+function reculCoude(poly: readonly Vec[], p: Vec): number {
+  const d = Math.min(...poly.map((a, i) => {
+    const b = poly[(i + 1) % poly.length]!;
+    const l2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2 || 1;
+    const t = Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / l2));
+    return Math.hypot(p.x - a.x - (b.x - a.x) * t, p.y - a.y - (b.y - a.y) * t);
+  }));
+  return dedans(poly, p) ? d : -d;
+}
+
+/** Le plus grand rectangle d'une salle à angles rentrants, aligné sur `angle` (repère tourné) : c'est sur lui que se cale le motif. */
+function plusGrandRectangle(poly: readonly Vec[], angle: number, c: Vec, r: number): Boite {
+  const q = poly.map((p) => tourner(p, -angle));
+  const m = tourner(c, -angle);
+  const k = r * Math.SQRT1_2;
+  let mieux: Boite = { x0: m.x - k, y0: m.y - k, x1: m.x + k, y1: m.y + k };
+  const rangs = (v: number[]): number[] => v.sort((a, b) => a - b).filter((x, i, t) => !i || x - t[i - 1]! > 0.02);
+  const xs = rangs([...q.map((p) => p.x), mieux.x0, mieux.x1]);
+  const ys = rangs([...q.map((p) => p.y), mieux.y0, mieux.y1]);
+  const surface = (b: Boite): number => (b.x1 - b.x0) * (b.y1 - b.y0);
+  /** Un mur entre-t-il dans le rectangle ? */
+  const libre = (b: Boite): boolean => dedans(q, { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }) && !q.some((a, i) => {
+    const e = q[(i + 1) % q.length]!;
+    let [t0, t1] = [0, 1];
+    for (const [o, d, bas, haut] of [[a.x, e.x - a.x, b.x0 + 0.03, b.x1 - 0.03], [a.y, e.y - a.y, b.y0 + 0.03, b.y1 - 0.03]] as const) {
+      if (Math.abs(d) < 1e-9) {
+        if (o <= bas || o >= haut) return false;
+        continue;
+      }
+      const [u, v] = [(bas - o) / d, (haut - o) / d];
+      t0 = Math.max(t0, Math.min(u, v));
+      t1 = Math.min(t1, Math.max(u, v));
+    }
+    return t0 < t1;
+  });
+  xs.forEach((x0, i) => xs.slice(i + 1).forEach((x1) => ys.forEach((y0, j) => ys.slice(j + 1).forEach((y1) => {
+    const b = { x0, y0, x1, y1 };
+    if (surface(b) > surface(mieux) + 1e-6 && libre(b)) mieux = b;
+  }))));
+  return mieux;
+}
+
+export interface Mesures {
+  /** Point le plus loin des murs, et cette distance. */
+  c: Vec;
+  r: number;
+  /** Ce qui borne la largeur des bordures : `r`, ou moins si la salle a un passage étroit. */
+  etroit: number;
+  /** Zone où se cale le motif, dans le repère tourné de `angle` autour de `c`. */
+  utile: Boite;
+}
+const mesures = new WeakMap<readonly Vec[], { angle: number; m: Mesures }>();
+
+/** Centre, largeur et zone utile d'une salle, convexe ou non. Calculé une fois par contour : le jeu repeint un sol par morceaux. */
+export function mesurer(poly: readonly Vec[], angle: number): Mesures {
+  const connu = mesures.get(poly);
+  if (connu?.angle === angle) return connu.m;
+  const { c, r } = coeur(poly);
+  let m: Mesures;
+  if (convexe(poly)) m = { c, r, etroit: r, utile: boite(poly.map((p) => tourner({ x: p.x - c.x, y: p.y - c.y }, -angle))) };
+  else {
+    let souffle = 0;
+    while (souffle < r && rentrerCoude(poly, souffle + 0.05).length) souffle += 0.05;
+    const b = plusGrandRectangle(poly, angle, c, r);
+    const o = tourner(c, -angle);
+    m = { c, r, etroit: Math.min(r, souffle * 1.5), utile: { x0: b.x0 - o.x, y0: b.y0 - o.y, x1: b.x1 - o.x, y1: b.y1 - o.y } };
+  }
+  mesures.set(poly, { angle, m });
+  return m;
+}
+
+/** Cœur d'une pièce : le point le plus loin de tous les murs (au milieu s'il y en a plusieurs), et cette distance. */
 export function coeur(poly: readonly Vec[]): { c: Vec; r: number } {
   const bords = bordsDe(poly);
   const m = { x: poly.reduce((s, p) => s + p.x, 0) / poly.length, y: poly.reduce((s, p) => s + p.y, 0) / poly.length };
-  const recul = (p: Vec): number => Math.min(...bords.map((f) => f.a * p.x + f.b * p.y + f.c));
+  const droite = convexe(poly);
+  const recul = (p: Vec): number => (droite ? Math.min(...bords.map((f) => f.a * p.x + f.b * p.y + f.c)) : reculCoude(poly, p));
   const note = (p: Vec): number => recul(p) - 0.03 * Math.hypot(p.x - m.x, p.y - m.y);
   let c = m;
   const b = boite(poly);
+  // Une salle en L a plusieurs creux où s'arrêter : partir du meilleur point d'une grille.
+  if (!droite) {
+    for (let i = 1; i < 16; i++) for (let j = 1; j < 16; j++) {
+      const q = { x: b.x0 + ((b.x1 - b.x0) * i) / 16, y: b.y0 + ((b.y1 - b.y0) * j) / 16 };
+      if (note(q) > note(c) + 1e-9) c = q;
+    }
+  }
   for (let pas = Math.max(b.x1 - b.x0, b.y1 - b.y0) / 4; pas > 0.002; pas /= 2) {
     for (let bouge = true; bouge; ) {
       bouge = false;

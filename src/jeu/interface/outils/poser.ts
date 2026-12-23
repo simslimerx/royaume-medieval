@@ -1,7 +1,7 @@
 import { ficheExterieur } from '../../../donnees/exterieur';
 import { MEUBLES } from '../../../donnees/meubles';
 import {
-  aimanterContours, aimanterMeuble, changerMur, changerSol, changerToit, contoursPlan, couperCoin, creerTraceObjet, empriseObjet, memeCible, murSous, pieceSous, porteUnTexte, poserExterieur, poserMeuble, poserOuvertureAuPoint, poserPlan,
+  aimanterContours, aimanterMeuble, changerMateriauMur, changerMur, changerSol, changerToit, contoursPlan, empriseObjet, memeCible, murSous, mursSous, pieceSous, porteUnTexte, poserExterieur, poserMeuble, poserOuvertureAuPoint, poserPlan,
   quoiSous, tailleMeuble,
 } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
@@ -12,6 +12,7 @@ import { deplacer } from './deplacer';
 import { estMural } from './mural';
 import { cadreMeuble } from './poignees';
 import { Suivi } from './suivi';
+import { enChaine } from './tracer';
 import type { EnSerie, Essai, GesteOutil, Main } from './types';
 
 /** Tout ce qu'on pose avec un objet « en main » : d'un toucher, ou en glissant jusqu'à la bonne place. */
@@ -41,12 +42,10 @@ function surPosee(s: Session, ecran: Vec): boolean {
   return quoiSous(etat, p, { tolerance: s.camera.metres(cible.genre === 'ouverture' ? 30 : 18), genres: [cible.genre], preferer: cible }).some((c) => memeCible(c, cible));
 }
 
-type Posable = Exclude<Main, { genre: 'materiau' | 'coin' }>;
+type Posable = Exclude<Main, { genre: 'materiau' | 'mur' | 'trace' }>;
 
 function essai(s: Session, base: EtatJeu, m: Posable, p: Vec): Essai | null {
   switch (m.genre) {
-    case 'trace':
-      return null;
     case 'meuble': {
       const a = aimanterMeuble(base, m, p, m.angle ?? 0, { aimant: s.aimant, distance: 0.4 });
       const t = tailleMeuble(m);
@@ -62,7 +61,7 @@ function essai(s: Session, base: EtatJeu, m: Posable, p: Vec): Essai | null {
       return { r, fantomes };
     }
     case 'ouverture':
-      return { r: poserOuvertureAuPoint(base, m.type, p, rayonMur(s), undefined, m.style) };
+      return { r: poserOuvertureAuPoint(base, m.type, p, rayonMur(s), undefined, m.libre ? undefined : m.style, m.libre) };
     case 'plan': {
       const c = contoursPlan(m.plan, p);
       const { d, aimants } = aimanterContours(base, c, { x: 0, y: 0 }, s.optionsAimant());
@@ -86,32 +85,16 @@ function poseur(s: Session, m: Posable): Suivi {
   });
 }
 
-/** Tracé qui suit le doigt : clôture, haie, muret… */
-function traceur(s: Session, m: Extract<Main, { genre: 'trace' }>, depart: Vec): GesteOutil {
-  const base = s.partie.etat;
-  const points: Vec[] = [s.camera.versMonde(depart)];
-  return new Suivi(s, base, (doigt) => {
-    const p = s.camera.versMonde(doigt);
-    const der = points[points.length - 1]!;
-    if (Math.hypot(p.x - der.x, p.y - der.y) > 0.04) points.push(p);
-    const r = creerTraceObjet(base, { type: m.type, modele: m.modele, points });
-    const debut = !r.ok && points.length < 12 && Math.hypot(p.x - points[0]!.x, p.y - points[0]!.y) < 0.8;
-    // Une route qui franchit l'eau : le pont se bâtit tout seul, on l'annonce.
-    const trace = r.ok && r.cible?.genre === 'trace' ? r.etat.traces.find((t) => t.id === (r.cible as { traceId: string }).traceId) : null;
-    if (trace?.ponts?.length) s.avis('Un pont sera bâti ici.');
-    return { r, discret: debut, marques: [{ style: r.ok || debut ? 'fantome' : 'erreur', points: [...points] }] };
-  }, { creation: true, apres(r) {
-    if (r) apresPose(s, m);
-  } });
-}
+/** Y a-t-il un mur à portée du doigt, de maison ou d'enclos ? */
+const surUnMur = (s: Session, p: Vec): boolean => !!murSous(s.partie.etat, p, rayonMur(s)) || mursSous(s.partie.etat, p, { tolerance: rayonMur(s) }).length > 0;
 
 /** Geste pour l'objet en main quand le doigt glisse ; null : la carte bouge. */
 export function gestePoser(s: Session, m: Main, depart: Vec): GesteOutil | null {
+  if (enChaine(m)) return s.trace.geste(depart);
   // Ce qu'on vient de poser s'ajuste tout de suite, sans lâcher l'objet.
   if (surPosee(s, depart)) return deplacer(s, s.selection.cible!, depart);
-  if (m.genre === 'trace') return traceur(s, m, depart);
-  if (m.genre === 'ouverture') return murSous(s.partie.etat, s.camera.versMonde(depart), rayonMur(s)) ? poseur(s, m) : null;
-  if (m.genre === 'coin' || m.genre === 'materiau') return null;
+  if (m.genre === 'ouverture') return surUnMur(s, s.camera.versMonde(depart)) ? poseur(s, m) : null;
+  if (m.genre === 'materiau') return null;
   return poseur(s, m);
 }
 
@@ -119,6 +102,10 @@ export function gestePoser(s: Session, m: Main, depart: Vec): GesteOutil | null 
 export function toucherAvec(s: Session, m: Main, ecran: Vec): boolean {
   const { etat } = s.partie;
   const p = s.camera.versMonde(ecran);
+  if (enChaine(m)) {
+    s.trace.toucher(ecran);
+    return true;
+  }
   if (estEnSerie(m) && surPosee(s, ecran)) {
     const c = s.selection.cible;
     s.prendre(null);
@@ -126,25 +113,21 @@ export function toucherAvec(s: Session, m: Main, ecran: Vec): boolean {
     return true;
   }
   switch (m.genre) {
-    case 'trace':
-      s.avis('Garde le doigt posé et glisse pour tracer.');
-      return true;
-    case 'coin': {
-      const [c] = quoiSous(etat, p, { tolerance: s.camera.metres(30), genres: ['sommet'], preferer: s.selection.cible });
-      if (c?.genre !== 'sommet') s.avis('Touche le coin à couper.');
-      else if (s.appliquer(couperCoin(etat, c.maisonId, c.pieceId, c.index))) s.prendre(null);
-      return true;
-    }
     case 'materiau': {
       const lieu = pieceSous(etat, p);
-      if (!lieu) return false;
+      if (!lieu) {
+        const [t] = m.source === 'mur' ? mursSous(etat, p, { tolerance: s.camera.metres(22) }) : [];
+        if (t?.genre !== 'pan') return false;
+        s.appliquer(changerMateriauMur(etat, t.maisonId, m.id, t.murId), false);
+        return true;
+      }
       const { maison, piece } = lieu;
       s.appliquer(m.source === 'toit' ? changerToit(etat, maison.id, m.id) : m.source === 'sol' ? changerSol(etat, maison.id, piece.id, m.id) : changerMur(etat, maison.id, piece.id, m.id), false);
       return true;
     }
     case 'ouverture': {
-      const deja = quoiSous(etat, p, { tolerance: s.camera.metres(22), genres: ['ouverture'] })[0];
-      if (deja || !murSous(etat, p, rayonMur(s))) return false;
+      const deja = mursSous(etat, p, { tolerance: s.camera.metres(22) })[0]?.genre === 'ouverture';
+      if (deja || !surUnMur(s, p)) return false;
     }
   }
   const g = poseur(s, m);

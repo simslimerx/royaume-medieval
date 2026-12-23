@@ -56,7 +56,7 @@ export const RACCOURCIS: readonly Raccourci[] = [
   { commande: 'catalogue', libelle: 'Catalogue', groupe: 'Outils', touches: [c('Digit8'), c('Numpad8')] },
   { commande: 'carte', libelle: 'Carte du pays', groupe: 'Outils', touches: [l('c')], carte: true },
   { commande: 'menu', libelle: 'Menu', groupe: 'Outils', touches: [l('m')] },
-  { commande: 'echapper', libelle: 'Retour : un cran en arrière ; puis Menu', groupe: 'Outils', touches: [l('escape')] },
+  { commande: 'echapper', libelle: 'Retour : terminer un tracé, un cran en arrière ; puis Menu', groupe: 'Outils', touches: [l('escape')] },
 
   { commande: 'carte.haut', libelle: 'Monter', groupe: 'Carte', touches: [c('KeyW'), c('ArrowUp')], tenu: true },
   { commande: 'carte.gauche', libelle: 'Aller à gauche', groupe: 'Carte', touches: [c('KeyA'), c('ArrowLeft')], tenu: true },
@@ -70,7 +70,7 @@ export const RACCOURCIS: readonly Raccourci[] = [
   { commande: 'annuler', libelle: 'Annuler', groupe: 'La chose choisie ou en main', touches: [l('z', { ctrl: true })], repete: true },
   { commande: 'refaire', libelle: 'Refaire', groupe: 'La chose choisie ou en main', touches: [l('y', { ctrl: true }), l('z', { ctrl: true, maj: true })], repete: true },
   { commande: 'valider', libelle: 'En Regarder, modifier ce qui est sous la souris ; sinon poser l’objet en main, ou écrire sur une pancarte', groupe: 'La chose choisie ou en main', touches: [l('enter')] },
-  { commande: 'supprimer', libelle: 'Supprimer', groupe: 'La chose choisie ou en main', touches: [l('delete'), l('backspace')] },
+  { commande: 'supprimer', libelle: 'Supprimer ; en traçant, reculer d’un coin', groupe: 'La chose choisie ou en main', touches: [l('delete'), l('backspace')] },
   { commande: 'dupliquer', libelle: 'Dupliquer', groupe: 'La chose choisie ou en main', touches: [l('d', { ctrl: true })] },
   { commande: 'tourner.cran', libelle: 'Tourner de 15°', groupe: 'La chose choisie ou en main', touches: [l('r')], repete: true },
   { commande: 'tourner.cranInverse', libelle: 'Tourner de 15° dans l’autre sens', groupe: 'La chose choisie ou en main', touches: [l('r', { maj: true })], repete: true },
@@ -81,8 +81,9 @@ export const RACCOURCIS: readonly Raccourci[] = [
 
   { commande: 'porte', libelle: 'Porte', groupe: 'Bâtir', outil: 'batir', touches: [l('p')] },
   { commande: 'fenetre', libelle: 'Fenêtre', groupe: 'Bâtir', outil: 'batir', touches: [l('n')] },
-  { commande: 'coin', libelle: 'Pan coupé', groupe: 'Bâtir', outil: 'batir', touches: [l('k')] },
-  { commande: 'basculerTracer', libelle: 'Tracer, ou bouger la carte', groupe: 'Bâtir', outil: 'batir', touches: [l('b')] },
+  { commande: 'couper', libelle: 'Couper le mur choisi en deux', groupe: 'Bâtir', outil: 'batir', touches: [l('k')] },
+  { commande: 'mur', libelle: 'Tracer des murs', groupe: 'Bâtir', touches: [l('b')] },
+  { commande: 'entiere', libelle: 'Maison entière : la bouger d’un bloc', groupe: 'Bâtir', outil: 'batir', touches: [l('i')] },
   { commande: 'voirToit', libelle: 'Tous les toits en Regarder ; celui de la maison choisie en Bâtir', groupe: 'Temps et aides', touches: [l('t')] },
 
   { commande: 'travail', libelle: 'Agrandir, rendre, débroussailler', groupe: 'Terrain', outil: 'terrain', touches: [l('v')], carte: true },
@@ -101,8 +102,8 @@ export const RACCOURCIS: readonly Raccourci[] = [
 
 /** Ce que fait la souris, pour le panneau des touches. */
 export const SOURIS: readonly [string, string][] = [
-  ['Clic', 'Choisir, poser, appuyer'],
-  ['Glisser', 'Le geste de l’outil : tracer, tirer, déplacer'],
+  ['Clic', 'Choisir, poser, tracer de coin en coin ; en Regarder, ouvrir un toit, une porte ou des volets'],
+  ['Glisser', 'Bouger la carte ; tirer un coin, un mur, un bord ; déplacer la chose choisie ; avec une clôture ou une route, dessiner à main levée'],
   ['Glisser, bouton droit ou du milieu', 'Bouger la carte'],
   ['Espace + glisser', 'Bouger la carte'],
   ['Molette', 'Zoomer autour du pointeur'],

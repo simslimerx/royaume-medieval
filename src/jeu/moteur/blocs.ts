@@ -1,3 +1,4 @@
+import { PERIODE_VISEE } from './diagnostic';
 import type { Boite } from '../../rendu/formes';
 import type { Atelier3D, Surface } from './gl';
 
@@ -134,11 +135,12 @@ export class Cadence {
     return Math.max(1, Math.round(this.valeur));
   }
 
-  /** `ecart` : durée de l'image précédente, ms ; `peints` : blocs peints pendant cette image. */
-  noter(ecart: number, peints: number): void {
+  /** `ecart` : durée de l'image précédente, ms ; `peints` : blocs peints pendant cette image ; `periode` : entre deux images de l'écran. */
+  noter(ecart: number, peints: number, periode = 0): void {
+    const p = Math.max(PERIODE_VISEE, periode);
     if (this.plein && ecart > 0) {
-      if (ecart > 21) this.valeur = Math.max(1, this.valeur * 0.72);
-      else if (ecart < 18) this.valeur = Math.min(40, this.valeur * 1.12 + 0.1);
+      if (ecart > p * 1.26) this.valeur = Math.max(1, this.valeur * 0.72);
+      else if (ecart < p * 1.08) this.valeur = Math.min(40, this.valeur * 1.12 + 0.1);
     }
     this.plein = peints >= this.blocs * 0.8;
   }

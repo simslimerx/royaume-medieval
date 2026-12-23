@@ -1,6 +1,6 @@
 import type { Vec } from '../../rendu/contrat';
+import { envDuJeu } from './heure';
 import { carteDe } from '../../modele';
-import { envPourHeure } from '../../rendu/env';
 import { rendreScene } from '../../rendu/pipeline';
 import { dessinerBrouillard, dessinerTerrain } from '../../rendu/terrain';
 import type { Affichage, Camera, EtatJeu } from '../contrat';
@@ -68,7 +68,7 @@ export class MoteurSecours implements MoteurJeu {
         const f = this.fond.getContext('2d')!;
         f.fillStyle = '#2b2420';
         f.fillRect(0, 0, L, H);
-        rendreScene(f, objets, envPourHeure(etat.horloge.heure, { pxParM: camera.echelle, climat: carte ? climat : undefined }), { ...camera, px: 0, py: 0, largeur: L, hauteur: H });
+        rendreScene(f, objets, envDuJeu(etat.horloge.heure, { pxParM: camera.echelle, climat: carte ? climat : undefined }), { ...camera, px: 0, py: 0, largeur: L, hauteur: H });
         if (carte) {
           const [l, h] = [zone.x1 - zone.x0, zone.y1 - zone.y0];
           f.save();
