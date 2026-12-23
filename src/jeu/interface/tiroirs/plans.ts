@@ -5,6 +5,8 @@ import { boite } from '../../../rendu/formes';
 import { rendreScene } from '../../../rendu/pipeline';
 import { sceneReference } from '../../moteur/scene';
 import { bouton, h } from '../dom';
+import { indiquerSuite } from '../defilement';
+import { peindreOuNeutre } from '../incidents';
 import { icone } from '../icones';
 import type { Session } from '../session';
 import { carte } from './etagere';
@@ -23,12 +25,13 @@ function dessinerPlan(c: HTMLCanvasElement, plan: PlanTout): void {
 
 export function tiroirPlans(s: Session, peintre: Peintre, o: { tirer(ev: PointerEvent, depart: { x: number; y: number }): void; supprimer(plan: PlanTout): void }): Contenu {
   const corps = h('div', 'etagere plans');
+  indiquerSuite(corps);
   const faites = new Map<PlanTout, HTMLElement>();
   const faire = (plan: PlanTout, perso: boolean): HTMLElement => {
     const deja = faites.get(plan);
     if (deja) return deja;
     const c = h('canvas', 'vignette');
-    peintre.poser(c, (canevas) => dessinerPlan(canevas, plan), { nom: plan.nom });
+    peintre.poser(c, (canevas) => peindreOuNeutre(canevas, plan.nom, () => dessinerPlan(canevas, plan)), { nom: plan.nom });
     const { element } = carte({
       cle: plan.id, nom: plan.nom, sous: perso ? 'Mon plan' : `${plan.maison.pieces.length} pièce${plan.maison.pieces.length > 1 ? 's' : ''}`, dessin: c,
       choisir: () => {

@@ -13,13 +13,17 @@ import type { GesteOutil, Outil } from './types';
 
 /** Bâtir : tracer une pièce, tirer ses coins et ses murs, la déplacer ; ou bouger la maison entière. */
 export const batir: Outil = {
-  toucher(s, ecran) {
+  viser(s, ecran) {
     const prise = attraper(s, ecran);
-    if (prise?.genre === 'sommet' || prise?.genre === 'mur') return s.selection.choisir(prise.cible);
+    if (prise?.genre === 'sommet' || prise?.genre === 'mur') return prise.cible;
     const [c] = quoiSous(s.partie.etat, s.camera.versMonde(ecran), {
       tolerance: s.camera.metres(22), toleranceMur: s.camera.metres(16), genres: s.maisonEntiere ? ['piece', 'maison'] : ['ouverture', 'piece'], preferer: s.selection.cible,
     });
-    s.selection.choisir(c ? (s.maisonEntiere ? enMaison(enChoisie(c)) : c) : null);
+    return c ? (s.maisonEntiere ? enMaison(enChoisie(c)) : c) : null;
+  },
+  toucher(s, ecran) {
+    const c = batir.viser(s, ecran);
+    s.selection.choisir(c);
     if (c?.genre === 'ouverture') s.ouvrir('ouverture');
   },
 

@@ -14,9 +14,8 @@ export function surSelection(s: Session, p: Vec): boolean {
 
 /** Meubler : toucher un meuble le choisit, le tirer le déplace. */
 export const meubler: Outil = {
-  toucher(s, ecran) {
-    s.selection.choisir(quoiSous(s.partie.etat, s.camera.versMonde(ecran), { tolerance: s.camera.metres(24), genres: ['meuble'], preferer: s.selection.cible })[0] ?? null);
-  },
+  viser: (s, ecran) => quoiSous(s.partie.etat, s.camera.versMonde(ecran), { tolerance: s.camera.metres(24), genres: ['meuble'], preferer: s.selection.cible })[0] ?? null,
+  toucher: (s, ecran) => s.selection.choisir(meubler.viser(s, ecran)),
   saisir(s, depart) {
     const p = s.camera.versMonde(depart);
     const { cible } = s.selection;

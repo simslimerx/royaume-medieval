@@ -1,4 +1,5 @@
 import { ficheExterieur } from '../../../donnees/exterieur';
+import { MEUBLES } from '../../../donnees/meubles';
 import { ficheMobilier } from '../../../donnees/mobilier';
 import {
   aimanterContours, aimanterMeuble, changerMur, changerSol, changerToit, contoursPlan, couperCoin, creerTraceObjet, memeCible, murSous, pieceSous, porteUnTexte, poserExterieur, poserMeuble, poserOuvertureAuPoint, poserPlan,
@@ -11,7 +12,7 @@ import type { Session } from '../session';
 import { deplacer } from './deplacer';
 import { cadreMeuble } from './poignees';
 import { Suivi } from './suivi';
-import type { Essai, GesteOutil, Main } from './types';
+import type { EnSerie, Essai, GesteOutil, Main } from './types';
 
 /** Tout ce qu'on pose avec un objet « en main » : d'un toucher, ou en glissant jusqu'à la bonne place. */
 
@@ -25,24 +26,43 @@ function angleAdosse(etat: EtatJeu, type: string, p: Vec): number {
   return m && m.distance > 1e-3 ? Math.atan2(m.point.x - p.x, p.y - m.point.y) : 0;
 }
 
-/** Une pancarte tout juste posée attend son texte. */
-function ecrireSiPancarte(s: Session): void {
+/** L'objet reste en main, avec un autre modèle si le joueur n'en a pas choisi un. Une pancarte, elle, attend son texte. */
+function apresPose(s: Session, m: Main): void {
   const c = s.selection.cible;
-  if (c && porteUnTexte(s.partie.etat, c)) s.ecrire(c);
+  if (c && porteUnTexte(s.partie.etat, c)) return s.ecrire(c);
+  if (estEnSerie(m) && !m.fixe) s.main = { ...m, modele: (m.modele + 1) % nombreDeModeles(m) };
+  s.version++;
+}
+export const estEnSerie = (m: Main | null): m is EnSerie => m?.genre === 'meuble' || m?.genre === 'exterieur' || m?.genre === 'trace';
+const nombreDeModeles = (m: EnSerie): number => Math.max(1, (m.genre === 'meuble' ? MEUBLES[m.type]?.modeles : ficheExterieur(m.type)?.modeles)?.length ?? 1);
+
+/** Le doigt est-il sur la chose qu'on vient de poser ? Un arbre se prend par le pied : sa couronne laisse planter à côté. */
+function surPosee(s: Session, ecran: Vec): boolean {
+  const { cible } = s.selection;
+  if (!cible) return false;
+  const { etat } = s.partie;
+  const p = s.camera.versMonde(ecran);
+  if (cible.genre === 'exterieur') {
+    const e = etat.exterieurs.find((x) => x.id === cible.exterieurId);
+    return !!e && Math.hypot(e.x - p.x, e.y - p.y) <= Math.max(0.35, s.camera.metres(16));
+  }
+  return quoiSous(etat, p, { tolerance: s.camera.metres(cible.genre === 'ouverture' ? 30 : 18), genres: [cible.genre], preferer: cible }).some((c) => memeCible(c, cible));
 }
 
-type Posable = Extract<Main, { genre: 'meuble' | 'exterieur' | 'ouverture' | 'plan' }>;
+type Posable = Exclude<Main, { genre: 'materiau' | 'coin' }>;
 
-function essai(s: Session, base: EtatJeu, m: Posable, p: Vec): Essai {
+function essai(s: Session, base: EtatJeu, m: Posable, p: Vec): Essai | null {
   switch (m.genre) {
+    case 'trace':
+      return null;
     case 'meuble': {
-      const a = aimanterMeuble(base, m, p, 0, { aimant: s.aimant, distance: 0.4 });
+      const a = aimanterMeuble(base, m, p, m.angle ?? 0, { aimant: s.aimant, distance: 0.4 });
       const t = tailleMeuble(m);
       return { r: poserMeuble(base, { type: m.type, modele: m.modele, point: a.point, angle: a.angle }), aimants: a.aimants, fantomes: [cadreMeuble(p, t.l, t.h, a.angle)] };
     }
     case 'exterieur': {
       const f = ficheExterieur(m.type);
-      const r = poserExterieur(base, { type: m.type, modele: m.modele, point: p, angle: angleAdosse(base, m.type, p) });
+      const r = poserExterieur(base, { type: m.type, modele: m.modele, point: p, angle: angleAdosse(base, m.type, p) || (m.angle ?? 0) });
       return { r, fantomes: [polygoneRegulier(p.x, p.y, f?.mode === 'pose' ? f.rayon : 0.5, 20)] };
     }
     case 'ouverture':
@@ -61,10 +81,11 @@ function poseur(s: Session, m: Posable): Suivi {
     creation: true,
     apres(r) {
       if (!r) return;
-      // Portes et fenêtres vont souvent par plusieurs : elles restent en main.
-      if (m.genre !== 'ouverture') s.prendre(null);
-      if (m.genre === 'plan') s.passerEnMaison();
-      ecrireSiPancarte(s);
+      if (m.genre === 'plan') {
+        s.prendre(null);
+        return s.passerEnMaison();
+      }
+      apresPose(s, m);
     },
   });
 }
@@ -81,20 +102,15 @@ function traceur(s: Session, m: Extract<Main, { genre: 'trace' }>, depart: Vec):
     const debut = !r.ok && points.length < 12 && Math.hypot(p.x - points[0]!.x, p.y - points[0]!.y) < 0.8;
     return { r, discret: debut, marques: [{ style: r.ok || debut ? 'fantome' : 'erreur', points: [...points] }] };
   }, { creation: true, apres(r) {
-    if (!r) return;
-    s.prendre(null);
-    ecrireSiPancarte(s);
+    if (r) apresPose(s, m);
   } });
 }
 
 /** Geste pour l'objet en main quand le doigt glisse ; null : la carte bouge. */
 export function gestePoser(s: Session, m: Main, depart: Vec): GesteOutil | null {
+  // Ce qu'on vient de poser s'ajuste tout de suite, sans lâcher l'objet.
+  if (surPosee(s, depart)) return deplacer(s, s.selection.cible!, depart);
   if (m.genre === 'trace') return traceur(s, m, depart);
-  if (m.genre === 'ouverture') {
-    // Celle qu'on vient de poser se fait glisser le long de son mur.
-    const { cible } = s.selection;
-    if (cible?.genre === 'ouverture' && quoiSous(s.partie.etat, s.camera.versMonde(depart), { tolerance: s.camera.metres(30), genres: ['ouverture'], preferer: cible }).some((c) => memeCible(c, cible))) return deplacer(s, cible, depart);
-  }
   if (m.genre === 'ouverture') return murSous(s.partie.etat, s.camera.versMonde(depart), rayonMur(s)) ? poseur(s, m) : null;
   if (m.genre === 'coin' || m.genre === 'materiau') return null;
   return poseur(s, m);
@@ -104,6 +120,12 @@ export function gestePoser(s: Session, m: Main, depart: Vec): GesteOutil | null 
 export function toucherAvec(s: Session, m: Main, ecran: Vec): boolean {
   const { etat } = s.partie;
   const p = s.camera.versMonde(ecran);
+  if (estEnSerie(m) && surPosee(s, ecran)) {
+    const c = s.selection.cible;
+    s.prendre(null);
+    s.selection.choisir(c);
+    return true;
+  }
   switch (m.genre) {
     case 'trace':
       s.avis('Garde le doigt posé et glisse pour tracer.');

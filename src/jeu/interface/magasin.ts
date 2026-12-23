@@ -1,4 +1,4 @@
-import type { EtatJeu } from '../contrat';
+import type { EtatJeu, Horloge } from '../contrat';
 import {
   type Historique, type Magasin, type PlanPersonnel, annuler, avancer, creerHistorique, deserialiser, deserialiserPlans, enregistrerPlan, etatInitial, peutAnnuler, peutRefaire,
   pousser, refaire, reglerHeure, reglerVitesse, serialiser, serialiserPlans, supprimerPlan,
@@ -80,7 +80,37 @@ export class Partie {
     if (r.ok) this.h = pousser(this.h, r.etat);
     this.changer();
   }
+  /** La construction met le temps en pause ; `null` hors de la construction. */
+  private suspension: { avant: Horloge['vitesse']; relancee: boolean } | null = null;
+  /** Vrai si le temps est arrêté par la construction, et non par le joueur. */
+  get enChantier(): boolean {
+    return !!this.suspension && !this.suspension.relancee && this.suspension.avant > 0;
+  }
+  suspendre(): void {
+    if (this.suspension) return;
+    this.suspension = { avant: this.etat.horloge.vitesse, relancee: false };
+    this.poserVitesse(0);
+  }
+  /** Fin de la construction : le temps reprend comme avant. */
+  reprendre(): void {
+    const p = this.suspension;
+    if (!p) return;
+    this.suspension = null;
+    // Déjà en pause avant : rien à reprendre, sauf si le joueur a relancé le temps lui-même.
+    if (p.avant > 0) this.poserVitesse(p.avant);
+  }
   reglerVitesse(v: number): void {
+    if (this.suspension) this.suspension.relancee = true;
+    this.poserVitesse(v);
+  }
+  private avantPause: number = 1;
+  /** Arrête le temps, ou le relance comme avant. */
+  basculerPause(): void {
+    const { vitesse } = this.etat.horloge;
+    if (vitesse) this.avantPause = vitesse;
+    this.reglerVitesse(vitesse ? 0 : this.avantPause);
+  }
+  private poserVitesse(v: number): void {
     const r = reglerVitesse(this.etat, v);
     if (r.ok) this.h = pousser(this.h, r.etat);
     this.changer();
@@ -106,8 +136,13 @@ export class Partie {
     this.sauver();
     for (const f of this.abonnes) f();
   }
+  /** Ce qui s'enregistre : la pause de la construction ne doit pas survivre à la page. */
+  private get aRanger(): EtatJeu {
+    const { etat, suspension: p } = this;
+    return p && p.avant > 0 ? { ...etat, horloge: { ...etat.horloge, vitesse: p.avant } } : etat;
+  }
   sauver(): void {
-    if (this.ecritureAutorisee) void this.rangement?.partie.sauver(this.etat);
+    if (this.ecritureAutorisee) void this.rangement?.partie.sauver(this.aRanger);
   }
   /** Écrit tout de suite : la page se cache. */
   finir(): void {
@@ -119,7 +154,7 @@ export class Partie {
 
   /** Partie et plans en un seul texte, pour l'instantané d'une page republiée. */
   instantane(): string {
-    return JSON.stringify({ partie: serialiser(this.etat), plans: serialiserPlans(this.plans) });
+    return JSON.stringify({ partie: serialiser(this.aRanger), plans: serialiserPlans(this.plans) });
   }
 }
 
@@ -135,4 +170,14 @@ export function lireInstantane(donnees: unknown): { etat: EtatJeu; plans: readon
   } catch {
     return null;
   }
+}
+
+/** Prévient une seule fois si le stockage lâche en cours de route : la partie ne tient plus que dans la page. */
+export function surveillerStockage(partie: Partie, magasin: Pick<Magasin<EtatJeu>, 'support'>, prevenir: (texte: string) => void): void {
+  let prevenu = false;
+  partie.ecouter(() => setTimeout(() => {
+    if (prevenu || magasin.support() !== 'memoire') return;
+    prevenu = true;
+    prevenir('Le navigateur n’a plus de place pour ta partie : elle sera perdue en fermant la page.');
+  }, 2500));
 }

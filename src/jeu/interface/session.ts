@@ -1,4 +1,4 @@
-import { type ResultatDetaille, changerTexte, contourCible, contourMaison, maisonDe, quoiSous } from '../../modele';
+import { type ResultatDetaille, changerTexte, contourCible, contourMaison, maisonDe, memeCible, quoiSous } from '../../modele';
 import type { Vec } from '../../rendu/contrat';
 import { type Boite, boite } from '../../rendu/formes';
 import type { Affichage, Cible, EtatJeu, Marque } from '../contrat';
@@ -16,7 +16,7 @@ import { RotationDeux } from './outils/tourner';
 import type { GesteOutil, Main, NomOutil, Outil } from './outils/types';
 import { type Choisie, Selection, enChoisie, maisonDeCible, seTourne } from './selection';
 
-export type NomTiroir = 'meubles' | 'jardin' | 'sol' | 'mur' | 'toit' | 'ouverture' | 'teinte' | 'menu' | 'plans';
+export type NomTiroir = 'meubles' | 'jardin' | 'sol' | 'mur' | 'toit' | 'ouverture' | 'teinte' | 'menu' | 'plans' | 'plus' | 'modele';
 
 export interface Guides {
   marques: readonly Marque[];
@@ -44,6 +44,10 @@ export interface Ecriture {
 /** Le doigt à moins de 40 px du bord de la zone libre fait défiler la carte. */
 const BORD = 40;
 const DUREE_REBOND = 0.3;
+/** Deux doigts : à partir d'où l'on est sûr qu'ils tournent (rad), s'écartent (logarithme du rapport) ou glissent ensemble (px). */
+const TOURNER = 0.1;
+const PINCER = 0.1;
+const GLISSER_DEUX = 26;
 
 /**
  * Le chef de l'interface, sans aucun élément de page : reçoit les gestes, les confie à l'outil en cours,
@@ -77,6 +81,7 @@ export class Session implements EcouteurGestes {
   private auLarge = false;
   private deuxDoigts: { mode: 'attente' | 'carte'; facteur: number; centre: Vec } | { mode: 'tourner'; r: RotationDeux } | null = null;
   private dernierDeux: 'carte' | 'tourner' = 'carte';
+  private duTiroir: NomTiroir | null = null;
   private longue: Choisie | null = null;
   private rebond = 0;
   private memoMarques: { cle: string; apercu: EtatJeu; marques: readonly Marque[] } | null = null;
@@ -91,11 +96,19 @@ export class Session implements EcouteurGestes {
 
   // ───────────────────────────── Commandes des boutons ─────────────────────────────
 
+  /** Le temps s'arrête pendant la construction, et reprend quand on la quitte. */
+  private entrerDans(o: NomOutil): void {
+    this.outil = o;
+    this.toitsFermes.clear();
+    if (o === 'batir') this.partie.suspendre();
+    else this.partie.reprendre();
+  }
   changerOutil(o: NomOutil): void {
     this.finirEcriture(true);
     this.arreterGeste();
-    this.outil = o;
+    this.entrerDans(o);
     this.main = null;
+    this.duTiroir = null;
     this.maisonEntiere = false;
     this.tracer = true;
     this.tiroir = o === 'meubler' ? 'meubles' : o === 'jardin' ? 'jardin' : null;
@@ -110,14 +123,26 @@ export class Session implements EcouteurGestes {
     this.version++;
   }
   passerEnMaison(): void {
-    this.outil = 'batir';
+    this.entrerDans('batir');
     this.maisonEntiere = true;
     this.version++;
   }
-  prendre(m: Main | null): void {
+  /** `fini` : le joueur a dit « Terminer » ; ce qu'il a posé en dernier reste choisi. */
+  prendre(m: Main | null, fini = false): void {
+    if (this.tiroir === 'modele') this.tiroir = null;
+    // « Terminer » rend le tiroir d'où venait l'objet, prêt pour le suivant.
+    if (fini && this.duTiroir) this.tiroir = this.duTiroir;
+    this.duTiroir = null;
     this.main = m;
     if (m) this.selection.choisir(null);
     this.version++;
+  }
+  /** Prend un objet d'un tiroir, qui se referme : la carte est à nouveau grande pour poser. */
+  prendreDuTiroir(m: Main): void {
+    const d = this.tiroir;
+    this.prendre(m);
+    this.duTiroir = d;
+    this.tiroir = null;
   }
   ouvrir(t: NomTiroir | null): void {
     this.tiroir = t;
@@ -145,6 +170,7 @@ export class Session implements EcouteurGestes {
     this.version++;
     return true;
   }
+
   // ───────────────────────────── Écrire sur une pancarte ─────────────────────────────
 
   ecrire(cible: Choisie): void {
@@ -174,6 +200,13 @@ export class Session implements EcouteurGestes {
     this.guides = { marques: [] };
     if (garder && e.retenu && e.retenu !== e.base) this.partie.valider(e.retenu);
     this.version++;
+  }
+
+  /** La page se cache ou se ferme : ce qui était en cours est gardé et enregistré. */
+  quitterPage(): void {
+    this.arreterGeste();
+    this.finirEcriture(true);
+    this.partie.finir();
   }
 
   annuler(): void {
@@ -280,12 +313,12 @@ export class Session implements EcouteurGestes {
     else geste?.finir();
     if (geste) this.version++;
   }
-  glisserCoupe(cause: 'deuxieme' | 'systeme'): void {
+  glisserCoupe(cause: 'deuxieme' | 'systeme' | 'abandon'): void {
     const { geste } = this;
     this.geste = null;
     this.carteAuDoigt = false;
     if (!geste) return;
-    if (cause === 'deuxieme' && geste.auDeuxieme === 'annuler') geste.annuler();
+    if (cause === 'abandon' || (cause === 'deuxieme' && geste.auDeuxieme === 'annuler')) geste.annuler();
     else geste.finir();
     this.version++;
   }
@@ -302,8 +335,8 @@ export class Session implements EcouteurGestes {
   }
 
   /**
-   * Avec une chose choisie, un mouvement de rotation la fait tourner. Des doigts qui s'écartent ou glissent
-   * ensemble sans tourner n'ont pas de sens pour elle : ils zooment et déplacent la carte, comme d'habitude.
+   * Avec une chose choisie, tourner les doigts la fait tourner ; les écarter ou les glisser ensemble zoome et
+   * déplace la carte. L'intention se décide une fois, dès qu'elle est nette, et vaut jusqu'au lever des doigts.
    */
   deux(g: DeuxDoigts): void {
     let d = this.deuxDoigts;
@@ -311,8 +344,12 @@ export class Session implements EcouteurGestes {
     if (d.mode === 'attente') {
       d.facteur *= g.facteur;
       const [tourne, ecarte, glisse] = [Math.abs(g.angle), Math.abs(Math.log(d.facteur)), Math.hypot(g.centre.x - d.centre.x, g.centre.y - d.centre.y)];
-      if (tourne > 0.07 && tourne > ecarte * 0.6) this.deuxDoigts = d = { mode: 'tourner', r: new RotationDeux(this, this.selection.cible!) };
-      else if (ecarte > 0.13 || glisse > 24) {
+      // Tourner et écarter se mesurent pareil : le chemin des doigts rapporté à leur distance. Le plus grand l'emporte, franchement.
+      const franc = Math.max(tourne, ecarte) > 0.35;
+      if (tourne > TOURNER && (franc ? tourne >= ecarte : tourne > ecarte * 1.5)) {
+        this.deuxDoigts = d = { mode: 'tourner', r: new RotationDeux(this, this.selection.cible!) };
+        this.vibrer(10);
+      } else if ((ecarte > PINCER && (franc || ecarte > tourne * 1.5)) || (glisse > GLISSER_DEUX && tourne < TOURNER / 2)) {
         this.camera.pincer(d.centre, g.avant, d.facteur / g.facteur);
         this.deuxDoigts = d = { ...d, mode: 'carte' };
       } else return;
@@ -339,12 +376,105 @@ export class Session implements EcouteurGestes {
     return q.x > z.x0 && p.x < z.x1 && q.y > z.y0 && p.y < z.y1;
   }
 
+  // ───────────────────────────── Clavier et souris ─────────────────────────────
+
+  /** Touches de déplacement tenues ; la carte prend de la vitesse et s'arrête en douceur. */
+  private readonly poussees = new Map<string, Vec>();
+  private elan: Vec = { x: 0, y: 0 };
+  private zoomReste = 0;
+  private zoomCentre: Vec | null = null;
+  espaceTenue = false;
+  /** Espace a servi à bouger la carte : la relâcher ne met pas en pause. */
+  espaceServie = false;
+  /** Ce que la souris survole et choisirait d'un clic. */
+  private survol: Cible | null = null;
+  /** Maisons dont le joueur a refermé le toit à la main. */
+  private readonly toitsFermes = new Set<string>();
+
+  pousser(cle: string, sens: Vec | null): void {
+    if (sens) this.poussees.set(cle, sens);
+    else this.poussees.delete(cle);
+  }
+  /** Zoome peu à peu (`force` : logarithme du rapport), autour d'un point ou du milieu de la carte. */
+  zoomerDoux(force: number, centre?: Vec): void {
+    this.zoomReste = Math.max(-1.6, Math.min(1.6, this.zoomReste + force));
+    this.zoomCentre = centre ?? null;
+  }
+  private deriver(dt: number): void {
+    let [x, y] = [0, 0];
+    for (const p of this.poussees.values()) [x, y] = [x + p.x, y + p.y];
+    const l = Math.hypot(x, y) || 1;
+    const k = Math.min(1, dt * 9);
+    this.elan = { x: this.elan.x + ((x / l) * 760 - this.elan.x) * k, y: this.elan.y + ((y / l) * 760 - this.elan.y) * k };
+    if (!this.poussees.size && Math.hypot(this.elan.x, this.elan.y) < 6) this.elan = { x: 0, y: 0 };
+    if (this.elan.x || this.elan.y) this.camera.deplacer(-this.elan.x * dt, -this.elan.y * dt);
+    if (!this.zoomReste) return;
+    const pas = Math.abs(this.zoomReste) < 0.004 ? this.zoomReste : this.zoomReste * Math.min(1, dt * 16);
+    this.zoomReste -= pas;
+    const z = this.camera.zone;
+    this.camera.zoomer(this.zoomCentre ?? { x: (z.x0 + z.x1) / 2, y: (z.y0 + z.y1) / 2 }, Math.exp(pas));
+  }
+
+  /** Espace : tenue, la souris déplace la carte ; simplement frappée, pause ou reprise. */
+  tenirEspace(appui: boolean): void {
+    if (appui) this.espaceServie = false;
+    else if (this.espaceTenue && !this.espaceServie) this.partie.basculerPause();
+    this.espaceTenue = appui;
+  }
+  oublierEspace(): void {
+    this.espaceServie = true;
+    this.espaceTenue = false;
+  }
+
+  /** Un cran en arrière : l'objet en main, puis la sélection, puis le tiroir. Faux s'il n'y a rien à lâcher. */
+  lacher(): boolean {
+    if (this.main) this.prendre(null, true);
+    else if (this.selection.cible) this.selection.choisir(null);
+    else if (this.tiroir) this.tiroir = null;
+    else return false;
+    this.version++;
+    return true;
+  }
+
+  basculerToit(): void {
+    const id = maisonDeCible(this.partie.etat, this.selection.cible) ?? (this.partie.etat.maisons.length === 1 ? this.partie.etat.maisons[0]!.id : null);
+    if (!id) return this.avis('Choisis d’abord une maison.');
+    if (!this.toitsFermes.delete(id)) this.toitsFermes.add(id);
+    this.version++;
+  }
+
+  /** La souris passe ici (px), ou s'en va : retient ce qu'un clic choisirait, et rend le pointeur à montrer. */
+  survoler(p: Vec | null): string {
+    const avant = this.survol;
+    const { curseur, cible } = this.viser(p);
+    this.survol = cible && !(this.selection.cible && memeCible(cible, this.selection.cible)) ? cible : null;
+    if (avant !== this.survol && !(avant && this.survol && memeCible(avant, this.survol))) this.memoMarques = null;
+    return curseur;
+  }
+  private viser(p: Vec | null): { curseur: string; cible: Cible | null } {
+    if (!p || this.ecriture) return { curseur: '', cible: null };
+    if (this.geste) return { curseur: 'grabbing', cible: null };
+    if (this.main) return { curseur: this.main.genre === 'trace' ? 'crosshair' : 'copy', cible: null };
+    const prise = attraper(this, p);
+    if (prise) {
+      if (prise.genre === 'rotation') return { curseur: 'tourner', cible: null };
+      const c = this.boiteDe(this.selection.cible)!;
+      const [dx, dy] = [prise.point.x - (c.x0 + c.x1) / 2, prise.point.y - (c.y0 + c.y1) / 2];
+      if (prise.genre === 'mur') return { curseur: Math.abs(dx) > Math.abs(dy) ? 'ew-resize' : 'ns-resize', cible: null };
+      return { curseur: dx * dy > 0 ? 'nwse-resize' : 'nesw-resize', cible: null };
+    }
+    const cible = OUTILS[this.outil].viser(this, p);
+    if (cible) return { curseur: this.selection.cible && memeCible(cible, this.selection.cible) && this.outil !== 'regarder' ? 'move' : 'pointer', cible };
+    return { curseur: this.outil === 'batir' && this.tracer && !this.maisonEntiere ? 'crosshair' : 'grab', cible: null };
+  }
+
   // ───────────────────────────── À chaque image ─────────────────────────────
 
   /** Fait avancer le temps, les animations et le défilement au bord. */
   avancer(dt: number): void {
     this.partie.avancer(dt);
     this.camera.avancer(dt);
+    this.deriver(dt);
     this.rebond = Math.max(0, this.rebond - dt);
     if (this.message && (this.message.reste -= dt) <= 0) this.message = null;
     if (this.geste?.defile && this.auLarge) this.defiler(dt);
@@ -364,16 +494,16 @@ export class Session implements EcouteurGestes {
     const etat = this.guides.apercu ?? this.partie.etat;
     const toit = this.tiroir === 'toit' || (this.main?.genre === 'materiau' && this.main.source === 'toit');
     if (toit) return [];
-    if (this.outil === 'batir' || this.outil === 'meubler') return etat.maisons.map((m) => m.id);
     const m = maisonDeCible(etat, this.guides.cible ?? this.selection.cible);
-    return m ? [m] : [];
+    const ouverts = this.outil === 'batir' || this.outil === 'meubler' ? etat.maisons.map((x) => x.id) : m ? [m] : [];
+    return this.toitsFermes.size ? ouverts.filter((id) => !this.toitsFermes.has(id)) : ouverts;
   }
 
-  /** `etiquettes` : option du moteur, pour voir la bulle qu'on écrit à tous les zooms. */
-  affichage(): Affichage & { etiquettes?: 'toujours' } {
+  /** La bulle qu'on écrit se voit à tous les zooms. */
+  affichage(): Affichage {
     const { apercu } = this.guides;
     const grille = this.outil === 'batir' || (!!this.geste && !this.carteAuDoigt);
-    return { grille, toitsOuverts: this.toitsOuverts(), marques: this.marques(), ...(this.ecriture && { etiquettes: 'toujours' }), ...(apercu && { apercu: { ...apercu, horloge: this.partie.etat.horloge } }) };
+    return { grille, toitsOuverts: this.toitsOuverts(), marques: this.marques(), ...(this.ecriture && { etiquettes: 'toujours' as const }), ...(apercu && { apercu: { ...apercu, horloge: this.partie.etat.horloge } }) };
   }
 
   private marques(): readonly Marque[] {
@@ -393,7 +523,7 @@ export class Session implements EcouteurGestes {
     if (cible) {
       const c = enChoisie(cible);
       for (const points of this.contours(etat, c)) res.push({ style: 'selection', points: this.rebondi(points), ferme: true });
-      if (!enGeste) {
+      if (!enGeste && !this.main) {
         const partie = this.selection.partie;
         if (partie?.genre === 'mur') res.push({ style: 'selection', points: contourCible(etat, partie)?.points ?? [] });
         for (const q of prises(this, etat, c)) {
@@ -402,6 +532,10 @@ export class Session implements EcouteurGestes {
           res.push({ style: active ? 'poigneeActive' : 'poignee', points: [q.point] });
         }
       }
+    }
+    if (this.survol && !enGeste && contourCible(etat, this.survol)) {
+      const c = this.survol;
+      if (c.genre !== 'sommet' && c.genre !== 'mur') for (const points of this.contours(etat, c)) res.push({ style: 'fantome', points, ferme: true });
     }
     if (this.main?.genre === 'coin') {
       for (const m of etat.maisons) for (const p of m.pieces) for (let index = 0; index < p.contour.length; index++) {

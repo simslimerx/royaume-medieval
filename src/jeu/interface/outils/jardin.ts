@@ -5,9 +5,8 @@ import type { Outil } from './types';
 
 /** Jardin : arbres, fleurs, bancs, lampadaires et clôtures. */
 export const jardin: Outil = {
-  toucher(s, ecran) {
-    s.selection.choisir(quoiSous(s.partie.etat, s.camera.versMonde(ecran), { tolerance: s.camera.metres(24), genres: ['exterieur', 'trace'], preferer: s.selection.cible })[0] ?? null);
-  },
+  viser: (s, ecran) => quoiSous(s.partie.etat, s.camera.versMonde(ecran), { tolerance: s.camera.metres(24), genres: ['exterieur', 'trace'], preferer: s.selection.cible })[0] ?? null,
+  toucher: (s, ecran) => s.selection.choisir(jardin.viser(s, ecran)),
   saisir(s, depart) {
     const p = s.camera.versMonde(depart);
     const { cible } = s.selection;

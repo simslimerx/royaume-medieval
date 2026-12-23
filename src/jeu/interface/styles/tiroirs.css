@@ -29,7 +29,7 @@
 .enlever .icone { width: 22px; height: 22px; padding: 2px; border-radius: 6px; background: var(--carte); }
 .teinte { flex: 0 0 60px; display: grid; justify-items: center; gap: 4px; padding: 6px 2px; border-radius: 10px; font-size: 12px; touch-action: pan-x; }
 .teinte[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--accent); }
-.pastille { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--bord-fort); }
+.laine { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--bord-fort); }
 
 .menu { padding: 0 12px 10px; }
 .temps { display: grid; gap: 6px; }
@@ -43,6 +43,11 @@
 .grille-menu { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding-top: 8px; }
 .grille-menu .bi { min-height: 62px; justify-content: flex-start; padding-top: 8px; }
 
+.varie { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; background: none; }
+.varie .vignette { margin: 0; }
+.plus { padding: 0 12px 12px; }
+.grille-menu.plus { grid-template-columns: repeat(4, 1fr); }
+
 @media (orientation: landscape) {
   .tiroir { width: min(248px, 36vw); height: calc(100% - var(--haut)); border-top: 0; border-left: 1px solid var(--trait); border-radius: 16px 0 0 0; animation-name: glisser; order: 0; }
   .prise { left: 6px; top: 50%; width: 4px; height: 26px; margin: -13px 0 0; }
@@ -54,6 +59,7 @@
   .carte, .teinte { touch-action: pan-y; }
   .teintes { grid-template-columns: repeat(3, 1fr); }
   .menu { overflow: hidden auto; touch-action: pan-y; }
-  .grille-menu { grid-template-columns: repeat(3, 1fr); }
+  .grille-menu, .grille-menu.plus { grid-template-columns: repeat(3, 1fr); }
+  .grille-menu.plus { flex: none; }
 }
 @media (prefers-reduced-motion: reduce) { .tiroir { animation: none; } }

@@ -1,15 +1,24 @@
 import type { Aimant, PlanTout, ResultatDetaille } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
-import type { Marque } from '../../contrat';
+import type { Cible, Marque } from '../../contrat';
 import type { Session } from '../session';
 
 export type NomOutil = 'regarder' | 'batir' | 'meubler' | 'jardin';
 
+/** Objet qui reste en main après la pose. `fixe` : le joueur a choisi ce modèle ; sinon il change à chaque pose. */
+interface Serie<G> {
+  genre: G;
+  type: string;
+  modele: number;
+  fixe?: boolean;
+  /** Angle des prochaines poses, dans le monde. */
+  angle?: number;
+}
+export type EnSerie = Serie<'meuble'> | Serie<'exterieur'> | Serie<'trace'>;
+
 /** Ce que le joueur a « en main » : il reste à toucher la carte pour s'en servir. */
 export type Main =
-  | { genre: 'meuble'; type: string; modele: number }
-  | { genre: 'exterieur'; type: string; modele: number }
-  | { genre: 'trace'; type: string; modele: number }
+  | EnSerie
   | { genre: 'ouverture'; type: 'porte' | 'fenetre'; style?: string }
   | { genre: 'materiau'; source: 'sol' | 'mur' | 'toit'; id: string }
   | { genre: 'plan'; plan: PlanTout }
@@ -40,6 +49,8 @@ export interface Essai {
 }
 
 export interface Outil {
+  /** Ce qu'un toucher choisirait ici, ou null ; sert aussi au survol de la souris. */
+  viser(s: Session, ecran: Vec): Cible | null;
   toucher(s: Session, ecran: Vec): void;
   /** Geste à lancer quand le doigt glisse depuis `depart` (px), ou null : la carte bouge. */
   saisir(s: Session, depart: Vec): GesteOutil | null;

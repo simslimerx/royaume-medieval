@@ -1,7 +1,15 @@
 import { type Action, consigne, contexte } from './actions';
+import type { Peintre } from '../../catalogue/peintre';
+import type { Commandes } from './commandes';
+import { indiquerSuite } from './defilement';
 import { bouton, boutonIcone, h, habillerBouton, presser } from './dom';
 import { type NomIcone, icone } from './icones';
+import { type ModeDeJeu, selonMode } from './mode';
+import { estEnSerie } from './outils/poser';
 import type { NomOutil } from './outils/types';
+import { entrees } from './tiroirs/contenus';
+import { vignette } from './tiroirs/etagere';
+import { marquer } from './pastilles';
 import type { Session } from './session';
 
 /** Les barres : heure et réglages en haut, outils sous le pouce, actions de la chose choisie. */
@@ -16,61 +24,69 @@ export interface Barres {
   outils: HTMLElement;
   contexte: HTMLElement;
   annonces: HTMLElement;
+  /** Bâtir : ce que fait un seul doigt sur l'herbe. */
+  doigt: HTMLElement;
   /** À appeler quand quelque chose a changé. */
   rafraichir(): void;
   /** À chaque image : l'heure et la bulle, seulement si leur texte change. */
   battre(): void;
 }
 
-export function creerBarres(s: Session, o: { catalogue(): void }): Barres {
+export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, mode: () => ModeDeJeu): Barres {
   // ── En haut
   const aiguille = h('span', 'aiguille');
   const lecture = h('span', '');
-  const heure = bouton('heure', () => s.ouvrir(s.tiroir === 'menu' ? null : 'menu'), h('span', 'cadran', aiguille), lecture);
+  /** Bouton d'une commande : le clic et la touche font la même chose. */
+  const cmd = (commande: string, ic: NomIcone, libelle: string, classe = ''): HTMLButtonElement => marquer(boutonIcone(classe, ic, libelle, () => commandes[commande]!()), commande, libelle);
+  const heure = marquer(bouton('heure', () => commandes['heure']!(), h('span', 'cadran', aiguille), lecture), 'heure', 'Régler l’heure');
   heure.setAttribute('aria-label', 'Régler l’heure');
-  const vitesse = boutonIcone('', 'lecture', '', () => s.partie.reglerVitesse((s.partie.etat.horloge.vitesse + 1) % 4));
-  const annuler = boutonIcone('', 'annuler', 'Annuler', () => s.annuler());
-  const refaire = boutonIcone('', 'refaire', 'Refaire', () => s.refaire());
-  const aimant = boutonIcone('bascule', 'aimant', 'Aimant', () => {
-    s.aimant = !s.aimant;
-    s.avis(s.aimant ? 'Aimant activé : murs et meubles s’alignent.' : 'Aimant coupé : tout se place librement.');
-    s.version++;
-  });
-  const menu = boutonIcone('bascule', 'menu', 'Menu', () => s.ouvrir(s.tiroir === 'menu' ? null : 'menu'));
-  const haut = h('header', 'haut', heure, vitesse, h('span', 'espace'), annuler, refaire, aimant, menu);
+  const vitesse = marquer(boutonIcone('', 'lecture', '', () => commandes['basculerVitesse']!()), 'pause', 'Pause ou reprise');
+  const annuler = cmd('annuler', 'annuler', 'Annuler');
+  const refaire = cmd('refaire', 'refaire', 'Refaire');
+  const aimant = cmd('aimant', 'aimant', 'Aimant', 'bascule');
+  const menu = cmd('menu', 'menu', 'Menu', 'bascule');
+  // Seulement à la souris et au clavier.
+  const touches = cmd('aide', 'clavier', 'Touches', 'si-clavier');
+  const haut = h('header', 'haut', heure, vitesse, h('span', 'espace'), annuler, refaire, aimant, touches, menu);
 
   // ── Outils
-  const boutons = OUTILS.map(([nom, ic, libelle]) => boutonIcone('', ic, libelle, () => {
-    const tiroir = nom === 'meubler' ? 'meubles' : nom === 'jardin' ? 'jardin' : null;
-    // Retoucher le même outil ouvre ou ferme son tiroir.
-    if (s.outil === nom && tiroir) {
-      s.prendre(null);
-      s.ouvrir(s.tiroir === tiroir ? null : tiroir);
-    } else s.changerOutil(nom);
-  }));
-  const outils = h('nav', 'outils', ...boutons, boutonIcone('', 'catalogue', 'Catalogue', o.catalogue));
+  const boutons = OUTILS.map(([nom, ic, libelle]) => cmd(`outil.${nom}`, ic, libelle));
+  // Le menu est aussi en bas : sur un grand téléphone, le pouce n'atteint pas le haut.
+  const menuBas = cmd('menu', 'menu', 'Menu');
+  const outils = h('nav', 'outils', ...boutons, cmd('catalogue', 'catalogue', 'Catalogue'), menuBas);
   outils.setAttribute('aria-label', 'Outils');
+
+  // ── Un doigt : tracer, ou bouger la carte
+  const tracer = boutonIcone('', 'tracer', 'Tracer', () => { s.tracer = true; s.version++; });
+  const bouger = boutonIcone('', 'main', 'Bouger', () => { s.tracer = false; s.version++; });
+  marquer(tracer, 'basculerTracer', 'Tracer une pièce');
+  marquer(bouger, 'basculerTracer', 'Bouger la carte');
+  const doigt = h('div', 'doigt-seul', tracer, bouger);
+  doigt.setAttribute('role', 'group');
+  doigt.setAttribute('aria-label', 'Un doigt sur l’herbe');
 
   // ── Actions de la chose choisie
   const titre = h('p', 'titre');
   const rangee = h('div', 'rangee');
+  indiquerSuite(rangee);
   const barreContexte = h('div', 'contexte', titre, rangee);
   let signature = '';
   let actions: Action[] = [];
   const montrerContexte = (): void => {
     const c = contexte(s);
-    actions = c.actions;
+    actions = c.actions.filter((a) => !a.second);
+    if (actions.length < c.actions.length) actions.push({ id: 'plus', libelle: 'Plus', icone: 'plus', actif: s.tiroir === 'plus', faire: () => s.ouvrir(s.tiroir === 'plus' ? null : 'plus') });
     barreContexte.hidden = !actions.length;
     titre.textContent = c.titre;
     titre.hidden = !c.titre;
     const sig = actions.map((a) => `${a.id}|${a.libelle}|${a.icone}`).join();
     if (sig !== signature) {
       signature = sig;
-      rangee.replaceChildren(...actions.map((a, i) => boutonIcone(a.danger ? 'danger' : '', a.icone, a.libelle, () => {
+      rangee.replaceChildren(...actions.map((a, i) => marquer(boutonIcone(a.danger ? 'danger' : a.principal ? 'terminer' : '', a.icone, a.libelle, () => {
         s.arreterGeste();
         actions[i]?.faire();
         s.version++;
-      })));
+      }), a.id === 'terminer' ? 'echapper' : a.id === 'ecrire' ? 'valider' : a.id, a.libelle)));
       rangee.scrollTo(0, 0);
     }
     actions.forEach((a, i) => {
@@ -82,9 +98,24 @@ export function creerBarres(s: Session, o: { catalogue(): void }): Barres {
 
   // ── Annonces : consigne de l'objet en main, bulle d'avis
   const texteConsigne = h('span', '');
-  const quitter = bouton('quitter', () => s.prendre(null), icone('croix'));
-  quitter.setAttribute('aria-label', 'Ne plus poser');
-  const bandeau = h('div', 'consigne', texteConsigne, quitter);
+  const image = h('span', 'image');
+  const bandeau = h('div', 'consigne', image, texteConsigne);
+  let imageDe = '';
+  const montrerMain = (): void => {
+    const m = s.main;
+    bandeau.hidden = !m;
+    if (!m) return;
+    texteConsigne.textContent = selonMode(consigne(m), mode());
+    const id = m.genre === 'materiau' ? m.id : m.genre === 'ouverture' ? m.style : 'type' in m ? m.type : undefined;
+    const e = id && entrees.find((x) => x.id === id && (m.genre === 'materiau' ? x.source === m.source : (x.source === 'meuble') === (m.genre === 'meuble')));
+    const modele = estEnSerie(m) ? m.modele : 0;
+    const cle = e ? `${e.cle}/${modele}` : '';
+    image.hidden = !e;
+    if (cle === imageDe) return;
+    imageDe = cle;
+    peintre.oublier(image);
+    image.replaceChildren(...(e ? [vignette(peintre, e, modele)] : []));
+  };
   const bulle = h('p', 'bulle');
   bulle.setAttribute('role', 'status');
   const annonces = h('div', 'annonces', bandeau, bulle);
@@ -92,17 +123,23 @@ export function creerBarres(s: Session, o: { catalogue(): void }): Barres {
   let minute = -1;
   let dit: string | null = '';
   return {
-    haut, outils, contexte: barreContexte, annonces,
+    haut, outils, contexte: barreContexte, annonces, doigt,
     rafraichir() {
       OUTILS.forEach(([nom], i) => presser(boutons[i]!, s.outil === nom));
       const v = s.partie.etat.horloge.vitesse;
-      habillerBouton(vitesse, ...VITESSES[v]!);
+      // Une pause voulue par le jeu se distingue d'une pause voulue par le joueur.
+      vitesse.classList.toggle('chantier', s.partie.enChantier);
+      const [image, libelle] = VITESSES[v]!;
+      habillerBouton(vitesse, image, s.partie.enChantier ? 'En pause pendant la construction' : libelle);
       annuler.disabled = !s.partie.peutAnnuler;
       refaire.disabled = !s.partie.peutRefaire;
       presser(aimant, s.aimant);
       presser(menu, s.tiroir === 'menu');
-      bandeau.hidden = !s.main;
-      if (s.main) texteConsigne.textContent = consigne(s.main);
+      presser(menuBas, s.tiroir === 'menu');
+      doigt.hidden = s.outil !== 'batir' || !!s.main || s.maisonEntiere || !!s.ecriture;
+      presser(tracer, s.tracer);
+      presser(bouger, !s.tracer);
+      montrerMain();
       montrerContexte();
     },
     battre() {
@@ -118,7 +155,7 @@ export function creerBarres(s: Session, o: { catalogue(): void }): Barres {
         dit = texte;
         bulle.classList.toggle('visible', !!texte);
         if (texte) {
-          bulle.textContent = texte;
+          bulle.textContent = selonMode(texte, mode());
           bulle.classList.toggle('limite', s.message!.ton === 'limite');
         }
       }

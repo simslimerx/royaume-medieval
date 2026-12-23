@@ -1,6 +1,8 @@
 import type { EntreeCatalogue } from '../../../catalogue/index';
 import type { Peintre } from '../../../catalogue/peintre';
 import { dessinerVignette } from '../../../catalogue/vignette';
+import { indiquerSuite } from '../defilement';
+import { peindreOuNeutre } from '../incidents';
 import { bouton, h, presser } from '../dom';
 
 /** Une étagère : des cartes illustrées qui défilent. On touche une carte pour la choisir, on la tire hors du tiroir pour poser. */
@@ -45,14 +47,16 @@ export function carte(o: { cle: string; nom: string; sous?: string; dessin: HTML
 export function vignette(peintre: Peintre, e: EntreeCatalogue, modele = 0): HTMLCanvasElement {
   const c = h('canvas', 'vignette');
   c.setAttribute('aria-hidden', 'true');
-  peintre.poser(c, (canevas, nuit) => dessinerVignette(canevas, e, modele, nuit), { nom: `${e.nom}, ${e.modeles[modele] ?? ''}`, cle: `${e.cle}/${modele}` });
+  peintre.poser(c, (canevas, nuit) => peindreOuNeutre(canevas, `${e.nom}, modèle ${modele + 1}`, () => dessinerVignette(canevas, e, modele, nuit)), { nom: `${e.nom}, ${e.modeles[modele] ?? ''}`, cle: `${e.cle}/${modele}` });
   return c;
 }
 
 export const niveauDe = (e: EntreeCatalogue): string => (e.niveau === undefined ? '' : `Niveau ${e.niveau}`);
 
 export function etagere(cartes: readonly Carte[]): HTMLElement {
-  return h('div', 'etagere', ...cartes.map((c) => c.element));
+  const e = h('div', 'etagere', ...cartes.map((c) => c.element));
+  indiquerSuite(e);
+  return e;
 }
 
 /** Plusieurs étagères sous des onglets. */
@@ -61,10 +65,15 @@ export function onglets(rayons: readonly { titre: string; cartes: () => readonly
   const place = h('div', 'rayon');
   const boutons = rayons.map((r, i) => bouton('', () => choisir(i), r.titre));
   const barre = h('div', 'onglets', ...boutons);
+  indiquerSuite(barre);
+  let actif = boutons[0]!;
+  // L'onglet ouvert reste au milieu, même si le tiroir change de largeur.
+  const centrer = (): void => { barre.scrollLeft = actif.offsetLeft - (barre.clientWidth - actif.offsetWidth) / 2; };
+  new ResizeObserver(centrer).observe(barre);
   function choisir(i: number): void {
     boutons.forEach((b, j) => presser(b, i === j));
-    const actif = boutons[i]!;
-    barre.scrollTo({ left: actif.offsetLeft - (barre.clientWidth - actif.offsetWidth) / 2 });
+    actif = boutons[i]!;
+    centrer();
     let e = pretes.get(i);
     if (!e) pretes.set(i, (e = etagere(rayons[i]!.cartes())));
     place.replaceChildren(e);

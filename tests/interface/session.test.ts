@@ -130,9 +130,11 @@ describe('bâtir', () => {
     const t = avecPiece();
     faire(t.s, 'porte');
     t.toucher(8, 11.1);
+    expect(t.s.main).toMatchObject({ genre: 'ouverture', type: 'porte' });
+    faire(t.s, 'terminer');
     faire(t.s, 'autre');
     expect(t.s.main).toMatchObject({ genre: 'ouverture', type: 'porte' });
-    t.s.prendre(null);
+    faire(t.s, 'terminer');
     t.toucher(8, 9);
     faire(t.s, 'fenetre');
     t.toucher(6.1, 9);
@@ -209,6 +211,7 @@ describe('meubler', () => {
     t.s.changerOutil('meubler');
     t.s.prendre({ genre: 'meuble', type: 'lit_bois', modele: 0 });
     t.toucher(8, 9);
+    faire(t.s, 'terminer');
     return t;
   };
 
@@ -248,6 +251,7 @@ describe('meubler', () => {
     t.s.changerOutil('meubler');
     t.s.prendre({ genre: 'meuble', type: 'tapis', modele: 0 });
     t.toucher(8, 9);
+    faire(t.s, 'terminer');
     t.glisser([[9, 9.7], [9.8, 10.2]]);
     expect(tailleMeuble(t.s.partie.etat.meubles[0]!)).toMatchObject({ l: expect.closeTo(2.8, 1), h: expect.closeTo(1.9, 1) });
     const p = poseMonde(t.s.partie.etat, t.s.partie.etat.meubles[0]!);
@@ -274,7 +278,6 @@ describe('jardin', () => {
     t.s.prendre({ genre: 'trace', type: 'cloture_piquets', modele: 0 });
     t.glisser([[5, 14], [9, 14.4], [13, 14]], () => expect(t.s.affichage().apercu?.traces).toHaveLength(1));
     expect(t.s.partie.etat.traces).toHaveLength(1);
-    expect(t.s.main).toBeNull();
     t.s.prendre({ genre: 'exterieur', type: 'chene', modele: 2 });
     t.toucher(9, 8);
     t.glisser([[9, 8], [11, 9]]);
@@ -329,7 +332,8 @@ describe('regarder', () => {
 describe('partie', () => {
   it('l’heure passe pendant un geste sans être perdue, et n’est pas un pas', () => {
     const t = telephone();
-    t.s.changerOutil('batir');
+    t.s.changerOutil('jardin');
+    t.s.prendre({ genre: 'trace', type: 'haie', modele: 0 });
     const debut = t.s.partie.etat.horloge.heure;
     t.glisser([[6, 7], [11, 11]], () => t.s.avancer(10));
     expect(t.s.partie.etat.horloge.heure).toBeCloseTo(debut + 1, 5);

@@ -48,9 +48,9 @@ export function creerTiroir(fermer: () => void): Tiroir {
       if (place.firstElementChild !== contenu.corps) {
         // Un tiroir gardé retrouve sa place de défilement.
         const ancien = place.firstElementChild;
-        for (const x of ancien?.querySelectorAll<HTMLElement>('.etagere') ?? []) x.dataset.gauche = `${x.scrollLeft},${x.scrollTop}`;
+        for (const x of ancien?.querySelectorAll<HTMLElement>('.etagere, .onglets') ?? []) x.dataset.gauche = `${x.scrollLeft},${x.scrollTop}`;
         place.replaceChildren(contenu.corps);
-        for (const x of contenu.corps.querySelectorAll<HTMLElement>('.etagere')) {
+        for (const x of contenu.corps.querySelectorAll<HTMLElement>('.etagere, .onglets')) {
           const [g, t] = (x.dataset.gauche ?? '0,0').split(',').map(Number);
           x.scrollTo(g ?? 0, t ?? 0);
         }

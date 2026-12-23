@@ -30,7 +30,7 @@ export interface EcouteurGestes {
   glisser(p: Vec): void;
   glisserFin(p: Vec): void;
   /** Le geste à un doigt s'arrête sans lever : un deuxième doigt arrive, ou le système reprend la main. */
-  glisserCoupe(cause: 'deuxieme' | 'systeme'): void;
+  glisserCoupe(cause: 'deuxieme' | 'systeme' | 'abandon'): void;
   deuxDebut(centre: Vec): void;
   deux(g: DeuxDoigts): void;
   deuxFin(): void;
@@ -137,6 +137,18 @@ export class Gestes {
     if (this.doigts.has(id)) this.interrompre();
   }
 
+  /** Le joueur renonce (Échap) : rien n'est gardé. Faux si rien n'était en cours. */
+  abandonner(): boolean {
+    const { phase } = this;
+    if (phase === 'glisse') {
+      this.phase = 'mort';
+      this.e.glisserCoupe('abandon');
+    }
+    const enCours = phase === 'glisse';
+    if (enCours) this.interrompre();
+    return enCours;
+  }
+
   /** Coupe net tout geste : perte de focus, rotation de l'écran… Les doigts encore posés ne comptent plus. */
   interrompre(): void {
     const { phase } = this;
@@ -176,7 +188,7 @@ export class Gestes {
 }
 
 /** Relie les événements `pointer*` d'un élément. Renvoie de quoi reprendre un doigt posé ailleurs. */
-export function brancher(el: HTMLElement, gestes: Gestes): { reprendre(ev: PointerEvent, depart: Vec): void } {
+export function brancher(el: HTMLElement, gestes: Gestes, ignorer: (ev: PointerEvent) => boolean = () => false): { reprendre(ev: PointerEvent, depart: Vec): void } {
   const saisir = (ev: PointerEvent): void => {
     try {
       el.setPointerCapture(ev.pointerId);
@@ -185,7 +197,7 @@ export function brancher(el: HTMLElement, gestes: Gestes): { reprendre(ev: Point
     }
   };
   el.addEventListener('pointerdown', (ev) => {
-    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+    if (ignorer(ev) || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
     ev.preventDefault();
     saisir(ev);
     gestes.poser(ev.pointerId, ev.clientX, ev.clientY);

@@ -1,6 +1,7 @@
 import { texteHeure } from '../barre';
 import { boutonIcone, bouton, h, presser } from '../dom';
 import { maisonDeCible } from '../selection';
+import { marquer } from '../pastilles';
 import type { Session } from '../session';
 import type { Contenu } from './contenus';
 
@@ -23,6 +24,7 @@ export function tiroirMenu(s: Session, o: { enregistrer(maisonId: string): void;
   const choix = h('div', 'segments', ...vitesses);
   choix.setAttribute('role', 'group');
   choix.setAttribute('aria-label', 'Vitesse du temps');
+  const note = h('p', 'sous', 'En pause pendant la construction. Choisis une vitesse pour relancer le temps.');
   const enregistrer = boutonIcone('', 'enregistrer', 'Garder ce plan', () => {
     const id = maisonDeCible(s.partie.etat, s.selection.cible);
     if (id) o.enregistrer(id);
@@ -31,12 +33,13 @@ export function tiroirMenu(s: Session, o: { enregistrer(maisonId: string): void;
   return {
     titre: 'Menu',
     corps: h('div', 'menu',
-      h('div', 'temps', h('label', '', lecture, curseur), choix),
+      h('div', 'temps', h('label', '', lecture, curseur), choix, note),
       h('div', 'grille-menu',
         boutonIcone('', 'plans', 'Plans tout faits', () => s.ouvrir('plans')), enregistrer,
-        boutonIcone('', 'nouveau', 'Nouveau terrain', o.nouveau), boutonIcone('', 'aide', 'Aide', o.aide), boutonIcone('', 'diagnostic', 'Diagnostic', o.diagnostic))),
+        boutonIcone('', 'nouveau', 'Nouveau terrain', o.nouveau), marquer(boutonIcone('', 'aide', 'Aide', o.aide), 'aide'), boutonIcone('', 'diagnostic', 'Diagnostic', o.diagnostic))),
     rafraichir() {
       dire();
+      note.hidden = !s.partie.enChantier;
       vitesses.forEach((b, v) => presser(b, s.partie.etat.horloge.vitesse === v));
     },
   };

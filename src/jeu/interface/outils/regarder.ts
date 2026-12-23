@@ -5,11 +5,12 @@ import type { Outil } from './types';
 
 /** Regarder : la carte bouge sous le doigt ; toucher une chose la choisit, toucher une maison ouvre son toit. */
 export const regarder: Outil = {
-  toucher(s, ecran) {
+  toucher: (s, ecran) => s.selection.choisir(regarder.viser(s, ecran)),
+  viser(s, ecran) {
     const [c] = quoiSous(s.partie.etat, s.camera.versMonde(ecran), {
       tolerance: s.camera.metres(22), genres: ['meuble', 'exterieur', 'trace', 'piece', 'maison'], toitsOuverts: s.toitsOuverts(), preferer: s.selection.cible,
     });
-    s.selection.choisir(c ? enMaison(enChoisie(c)) : null);
+    return c ? enMaison(enChoisie(c)) : null;
   },
   saisir: () => null,
 };

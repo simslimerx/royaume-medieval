@@ -1,7 +1,11 @@
-import { type EntreeCatalogue, type SectionCatalogue, chercher, entreesDe, texteNiveau, texteTaille } from '../../catalogue/index';
+import { type EntreeCatalogue, type SectionCatalogue, allureMaison, chercher, entreesDe, filtrerCatalogue, texteNiveau, texteTaille } from '../../catalogue/index';
+import { encadreCout, mentionPrix } from '../../catalogue/encadres';
 import type { Peintre } from '../../catalogue/peintre';
+import { NIVEAUX } from '../../donnees/niveaux';
+import { indiquerSuite } from './defilement';
 import { bouton, h, presser } from './dom';
 import { icone } from './icones';
+import { prixDe } from './prix';
 import { catalogue } from './tiroirs/contenus';
 import { niveauDe, vignette } from './tiroirs/etagere';
 
@@ -22,12 +26,14 @@ export function creerCatalogue(peintre: Peintre, o: { poser(e: EntreeCatalogue, 
   champ.setAttribute('aria-label', 'Chercher dans le catalogue');
   const retour = bouton('retour', () => reculer() || o.ferme(), icone('retour'), h('span', '', 'Carte'));
   const onglets = catalogue.sections.map((s) => bouton('', () => aller({ section: s }), s.titre));
-  const barre = h('nav', 'onglets', ...onglets);
+  const ongletNiveaux = bouton('', () => aller({ section: page.section, niveau: 1 }), 'Niveaux');
+  const barre = h('nav', 'onglets', ...onglets, ongletNiveaux);
+  indiquerSuite(barre);
   barre.setAttribute('aria-label', 'Catégories');
   const element = h('div', 'plein catalogue', h('header', '', retour, titre, h('label', 'recherche', icone('loupe'), champ)), barre, contenu);
   element.hidden = true;
 
-  type Page = { section: SectionCatalogue; fiche?: EntreeCatalogue; haut?: number };
+  type Page = { section: SectionCatalogue; fiche?: EntreeCatalogue; niveau?: number; haut?: number };
   const pile: Page[] = [];
   let page: Page = { section: catalogue.sections[0]! };
   const sections = new Map<SectionCatalogue, HTMLElement>();
@@ -61,8 +67,35 @@ export function creerCatalogue(peintre: Peintre, o: { poser(e: EntreeCatalogue, 
       h('div', 'image', cadre, legende),
       h('div', 'texte', h('h1', '', e.nom),
         h('p', 'faits', [e.niveau === undefined ? '' : texteNiveau(e.niveau), e.taille ? texteTaille(e.taille) : '', e.eclaireLaNuit ? 'éclaire la nuit' : ''].filter(Boolean).join(' · ')), poser,
+        ...couts(e),
         ...(modeles.length ? [h('h2', '', 'Ses modèles'), h('div', 'grille', ...modeles)] : []),
         ...(parents.length ? [h('h2', '', 'Même famille'), grille(parents)] : [])));
+  }
+
+  /** « Ce que ça coûte », comme dans le catalogue ; les ressources n'ont pas encore de fiche dans le jeu, leurs liens deviennent du texte. */
+  function couts(e: EntreeCatalogue): HTMLElement[] {
+    const encadres = prixDe(e).map((a) => encadreCout(a));
+    for (const x of encadres) for (const a of x.querySelectorAll('a')) a.replaceWith(h('span', '', ...a.childNodes));
+    return encadres.length ? [h('h2', '', 'Ce que ça coûte'), ...encadres, mentionPrix()] : [];
+  }
+
+  /** Ce que débloque un niveau de richesse. */
+  function vueNiveau(numero: number): HTMLElement {
+    const puces = h('div', 'puces', ...NIVEAUX.map((n) => {
+      const b = bouton('', () => aller({ section: page.section, niveau: n.numero }), `${n.numero} · ${n.nom}`);
+      presser(b, n.numero === numero);
+      return b;
+    }));
+    indiquerSuite(puces);
+    requestAnimationFrame(() => {
+      const b = puces.children[numero - 1] as HTMLElement | undefined;
+      if (b) puces.scrollLeft = b.offsetLeft - (puces.clientWidth - b.offsetWidth) / 2;
+    });
+    const { sections: utiles, nbElements } = filtrerCatalogue(catalogue, numero);
+    const allure = allureMaison(numero);
+    return h('div', '', puces,
+      h('p', 'phrase', `${allure ? `${allure} ` : ''}${nbElements} fiche${nbElements > 1 ? 's' : ''} à ce niveau. Dans ce prototype, tout est déjà débloqué.`),
+      ...utiles.flatMap((x) => [h('h2', '', x.titre), grille(entreesDe(x))]));
   }
 
   function vueRecherche(): HTMLElement {
@@ -72,11 +105,12 @@ export function creerCatalogue(peintre: Peintre, o: { poser(e: EntreeCatalogue, 
   }
 
   function montrer(modele = 0): void {
-    const cherche = !page.fiche && !!champ.value.trim();
+    const cherche = !page.fiche && !page.niveau && !!champ.value.trim();
     if (passagere) peintre.oublier(passagere);
     passagere = null;
     let vue: HTMLElement;
     if (page.fiche) vue = passagere = vueFiche(page.fiche, modele);
+    else if (page.niveau) vue = passagere = vueNiveau(page.niveau);
     else if (cherche) vue = passagere = vueRecherche();
     else {
       vue = sections.get(page.section) ?? vueSection(page.section);
@@ -86,8 +120,10 @@ export function creerCatalogue(peintre: Peintre, o: { poser(e: EntreeCatalogue, 
     contenu.scrollTop = page.haut ?? 0;
     element.classList.toggle('en-fiche', !!page.fiche);
     retour.lastElementChild!.textContent = pile.length ? 'Retour' : 'Carte';
+    presser(ongletNiveaux, !!page.niveau);
+    if (page.niveau) barre.scrollTo({ left: barre.scrollWidth });
     onglets.forEach((b, i) => {
-      const actif = !cherche && catalogue.sections[i] === page.section;
+      const actif = !cherche && !page.niveau && catalogue.sections[i] === page.section;
       presser(b, actif);
       if (actif) barre.scrollTo({ left: b.offsetLeft - (barre.clientWidth - b.offsetWidth) / 2 });
     });
@@ -115,13 +151,16 @@ export function creerCatalogue(peintre: Peintre, o: { poser(e: EntreeCatalogue, 
     page = { section: page.section };
     montrer();
   });
-  champ.addEventListener('keydown', (t) => t.key === 'Enter' && champ.blur());
+  champ.addEventListener('keydown', (t) => {
+    if (t.key === 'Enter' || t.key === 'Escape') champ.blur();
+  });
 
   return {
     element,
     ouvrir() {
       element.hidden = false;
       montrer();
+      retour.focus({ preventScroll: true });
     },
     fermer() {
       page.haut = contenu.scrollTop;

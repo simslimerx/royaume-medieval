@@ -23,6 +23,33 @@
 .fiche .poser { width: 100%; font-size: 17px; }
 .tuile span { font-size: 13px; }
 
+.puces { display: flex; gap: 6px; padding-bottom: 12px; overflow-x: auto; scrollbar-width: none; }
+.puces, .puces * { touch-action: pan-x; }
+.puces button { flex: none; height: 44px; padding: 0 14px; border: 1px solid var(--trait); border-radius: 22px; background: var(--carte); font-size: 14px; white-space: nowrap; }
+.puces button[aria-pressed='true'] { background: var(--actif); border-color: var(--actif-bord); color: var(--actif-texte); }
+
+/* Ce que ça coûte. */
+.cout { margin-bottom: 10px; padding: 12px 12px 6px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); }
+.cout h3 { margin: 0 0 4px; font: 700 16px var(--serif); color: var(--titre); }
+.cout .prix { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.cout .prix b { font: 700 24px/1.2 var(--serif); color: var(--titre); }
+.cout ul { margin: 8px 0 0; padding: 0; list-style: none; }
+.cout li { border-top: 1px solid var(--trait); }
+.cout li > span { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 4px 0; font-size: 15px; line-height: 1.25; }
+.cout li svg { flex: none; width: 28px; height: 28px; }
+.cout li .travail > svg { padding: 4px; color: var(--encre-douce); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cout .nom { min-width: 0; }
+.cout .montant { flex: none; margin-left: auto; color: var(--encre-douce); font-size: 14px; white-space: nowrap; }
+.cout .note { padding: 8px 0 6px; border-top: 1px solid var(--trait); }
+.cout .pastille { fill: var(--teinte); stroke: none; }
+.cout .pastille text { fill: #f8eed3; font: 700 15px system-ui, sans-serif; }
+.pastille.primaire { --teinte: #4d6b34; }
+.pastille.construction { --teinte: #94492f; }
+.pastille.nourriture { --teinte: #81610f; }
+.pastille.bien { --teinte: #3d5f8a; }
+.pastille.importee { --teinte: #6f477f; }
+.mention { font-style: italic; }
+
 .gestes { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
 .geste { display: grid; grid-template-columns: 108px 1fr; gap: 12px; align-items: center; padding: 8px; border: 1px solid var(--trait); border-radius: 12px; background: var(--carte); }
 .geste h2 { padding: 0 0 3px; font-size: 17px; }

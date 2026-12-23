@@ -7,18 +7,30 @@ export interface Choix {
   principal?: boolean;
 }
 
+let fermerDessus: (() => void) | null = null;
+/** Échap : referme la question ouverte, sauf si elle attend vraiment une réponse. Vrai s'il y en avait une. */
+export function fermerDialogue(): boolean {
+  if (!document.querySelector('.voile')) return false;
+  fermerDessus?.();
+  return true;
+}
+
 /** Pose une question ; rend la valeur choisie, ou null si on ferme. `saisie` : un champ de texte, rendu à la place de la valeur du bouton principal. */
 export function demander(racine: HTMLElement, titre: string, texte: string, choix: readonly Choix[], o: { saisie?: string; obligatoire?: boolean } = {}): Promise<string | null> {
   return new Promise((repondre) => {
     const fermer = (v: string | null): void => {
       voile.remove();
+      fermerDessus = null;
       repondre(v);
     };
     const champ = o.saisie === undefined ? null : h('input');
     if (champ) {
       Object.assign(champ, { type: 'text', value: o.saisie, maxLength: 40, autocomplete: 'off', enterKeyHint: 'done' });
       champ.setAttribute('aria-label', titre);
-      champ.addEventListener('keydown', (t) => t.key === 'Enter' && fermer(champ.value));
+      champ.addEventListener('keydown', (t) => {
+        if (t.key === 'Enter') fermer(champ.value);
+        else if (t.key === 'Escape') fermer(null);
+      });
     }
     const boite = h('div', 'dialogue', h('h2', '', titre), h('p', '', texte), champ,
       h('div', 'choix', ...choix.map((c) => bouton(c.principal ? 'principal' : '', () => fermer(champ && c.principal ? champ.value : c.valeur), c.texte))));
@@ -27,6 +39,8 @@ export function demander(racine: HTMLElement, titre: string, texte: string, choi
     const voile = h('div', 'voile', boite);
     if (!o.obligatoire) voile.addEventListener('click', (t) => t.target === voile && fermer(null));
     racine.append(voile);
-    champ?.select();
+    fermerDessus = o.obligatoire ? null : () => fermer(null);
+    if (champ) champ.select();
+    else voile.querySelector<HTMLElement>('.principal')?.focus({ preventScroll: true });
   });
 }

@@ -21,6 +21,7 @@ const serveur = await preview({ logLevel: 'error', build: { outDir: dossier }, p
 const adresse = `${serveur.resolvedUrls.local[0]}jeu.html`;
 const navigateur = await chargerPlaywright().chromium.launch();
 const erreurs = [];
+let derniere = null;
 const remarques = new Set();
 const verifier = (vrai, quoi) => {
   if (!vrai) throw new Error(`Attendu : ${quoi}`);
@@ -29,12 +30,13 @@ const verifier = (vrai, quoi) => {
 async function ouvrir(vue, cpu = 1) {
   const contexte = await navigateur.newContext({ viewport: VUES[vue], deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'fr-FR' });
   const page = await contexte.newPage();
+  derniere = page;
   page.on('console', (m) => m.type() === 'error' && erreurs.push(`${vue} : ${m.text()}`));
   page.on('pageerror', (e) => erreurs.push(`${vue} : ${e.stack}`));
   const cdp = await contexte.newCDPSession(page);
   if (cpu > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu });
   await page.goto(adresse);
-  await page.waitForFunction(() => window.jeu, null, { timeout: 60000 });
+  await page.waitForFunction(() => window.jeu?.moteur, null, { timeout: 60000 });
   const t = telephone(page, cdp);
   await t.net();
   return { contexte, page, t };
@@ -115,7 +117,7 @@ function telephone(page, cdp) {
 
 /** Rien ne dépasse ni ne se chevauche parmi les barres. */
 const controlerPlace = (t, ou) => t.lire((nom) => {
-  const vus = ['.haut', '.outils', '.contexte', '.tiroir'].map((s) => document.querySelector(s)).filter((e) => e && !e.hidden && e.offsetParent !== null && getComputedStyle(e).visibility !== 'hidden');
+  const vus = ['.haut', '.outils', '.contexte', '.tiroir', '.doigt-seul'].map((s) => document.querySelector(s)).filter((e) => e && !e.hidden && e.offsetParent !== null && getComputedStyle(e).visibility !== 'hidden');
   const r = vus.map((e) => [e.className, e.getBoundingClientRect()]);
   const fautes = [];
   for (const [c, a] of r) if (a.left < -1 || a.top < -1 || a.right > innerWidth + 1 || a.bottom > innerHeight + 1) fautes.push(`${nom} : ${c} dépasse de l’écran`);
@@ -151,6 +153,7 @@ async function partie(vue) {
   const maisons = async () => (await t.etat()).maisons;
 
   await photo('depart');
+  verifier(await t.lire(() => document.documentElement.classList.contains('mode-doigt') && !document.querySelector('[data-touche]')), 'au doigt, aucune touche de clavier montrée');
 
   // ── Reculer un peu en pinçant
   const milieu = vue === 'portrait' ? { x: 195, y: 400 } : { x: 380, y: 200 };
@@ -165,6 +168,9 @@ async function partie(vue) {
   let [maison] = await maisons();
   verifier(maison?.pieces.length === 1, 'une première pièce');
   await photo('piece');
+  await t.bouton('Plus', '.contexte');
+  await photo('plus');
+  await t.bouton('Plus', '.contexte');
   await t.toucher(await m(5, 14.4));
   await t.glisser([await m(11.05, 6.05), await m(14.05, 10.05)]);
   [maison] = await maisons();
@@ -211,12 +217,20 @@ async function partie(vue) {
   // ── Meubles
   await t.bouton('Meubler', '.outils');
   await photo('tiroir-meubles');
+  await t.bouton('Réserves', '.tiroir');
+  await photo('tiroir-reserves');
+  verifier(await t.lire(() => {
+    const o = document.querySelector('.tiroir .onglets');
+    const [a, b] = [o.getBoundingClientRect(), o.querySelector('[aria-pressed="true"]').getBoundingClientRect()];
+    return b.left >= a.left - 1 && b.right <= a.right + 1;
+  }), 'l’onglet ouvert reste visible');
   const poser = async (rayon, nom, x, y) => {
     await t.bouton(rayon, '.tiroir');
     await t.bouton(nom, '.tiroir');
     const avant = (await t.etat()).meubles.length;
     await t.toucher(await m(x, y));
     verifier((await t.etat()).meubles.length === avant + 1, `${nom} posé`);
+    await t.bouton('Terminer', '.contexte');
   };
   await poser('Lits', 'Lit en bois', 13.8, 7.6);
   await poser('Tables', 'Table en bois', 8.4, 8.3);
@@ -235,6 +249,7 @@ async function partie(vue) {
   const but = await m(8.4, 9.3);
   await t.glisser([carte, vue === 'portrait' ? { x: carte.x, y: but.y } : { x: but.x, y: carte.y }, but], () => photo('tire-du-tiroir', false));
   verifier((await t.etat()).meubles.some((x) => x.type === 'tabouret'), 'tabouret tiré du tiroir');
+  await t.bouton('Terminer', '.contexte');
 
   // ── Tourner un meuble à deux doigts
   await t.toucher(await m(13.8, 7.6));
@@ -253,18 +268,22 @@ async function partie(vue) {
   await t.bouton('Jardin', '.outils');
   await t.bouton('Pommier', '.tiroir');
   await t.toucher(await m(4, 12.6));
+  await t.bouton('Terminer', '.contexte');
   await t.bouton('Mobilier urbain', '.tiroir');
   await photo('mobilier-urbain');
   await t.bouton('Puits', '.tiroir');
   await t.toucher(await m(15.6, 12.6));
+  await t.bouton('Terminer', '.contexte');
   await t.bouton('Lumières', '.tiroir');
   await t.bouton('Lampadaire', '.tiroir');
   await t.toucher(await m(9.6, 12));
+  await t.bouton('Terminer', '.contexte');
   verifier((await t.etat()).exterieurs.map((x) => x.type).join() === 'pommier,puits,lampadaire', 'pommier, puits, lampadaire');
   await t.bouton('Clôtures et tracés', '.tiroir');
   await t.bouton('Clôture de piquets', '.tiroir').catch(async () => t.bouton((await t.lire(() => document.querySelector('.tiroir .carte b').textContent)), '.tiroir'));
   await t.glisser([await m(5, 13.8), await m(8, 13.9), await m(12, 13.8), await m(14.6, 13.8)], () => photo('cloture-tracee', false));
   verifier((await t.etat()).traces.length === 1, 'une clôture');
+  await t.bouton('Terminer', '.contexte');
   await photo('jardin');
 
   // ── Une pancarte, dont on écrit le texte
@@ -313,9 +332,12 @@ async function partie(vue) {
   await t.bouton('Meubles', '.catalogue');
   await t.bouton('Tonneau', '.catalogue');
   await photo('fiche');
+  await t.lire(() => document.querySelector('.catalogue .cout').scrollIntoView());
+  await photo('fiche-prix');
   await t.bouton('Poser', '.catalogue');
   await t.toucher(await m(12, 9.2));
   verifier((await t.etat()).meubles.some((x) => x.type === 'tonneau'), 'tonneau posé depuis sa fiche');
+  await t.bouton('Terminer', '.contexte');
 
   // ── Regarder : toit fermé, puis ouvert
   await t.bouton('Regarder', '.outils');
@@ -365,7 +387,7 @@ async function partie(vue) {
   const contenu = (e) => JSON.stringify(ranger([e.maisons, e.meubles, e.exterieurs, e.traces]));
   const avant = await t.etat();
   await page.reload();
-  await page.waitForFunction(() => window.jeu, null, { timeout: 60000 });
+  await page.waitForFunction(() => window.jeu?.moteur, null, { timeout: 60000 });
   await t.net();
   const apres = await t.etat();
   verifier(contenu(apres) === contenu(avant), 'la partie revient après rechargement');
@@ -409,6 +431,209 @@ async function menus(vue) {
   await t.bouton('Annuler', '.haut');
   verifier((await t.etat()).maisons.length === 1, 'et retrouvé avec Annuler');
   await contexte.close();
+}
+
+/** L'objet reste en main, le temps s'arrête en Bâtir, la page Niveaux. */
+async function decisions(vue) {
+  const { contexte, page, t } = await ouvrir(vue);
+  const photo = async (nom) => {
+    await t.net(`${vue}, ${nom}`);
+    await t.attendre(700);
+    erreurs.push(...(await controlerPlace(t, `${vue}, ${nom}`)));
+    await page.screenshot({ path: join(sortie, `${vue}-y-${nom}.png`) });
+  };
+  const heure = async () => (await t.etat()).horloge.heure;
+  await t.bouton('Jardin', '.outils');
+  await t.bouton('Chêne', '.tiroir');
+  for (let i = 0; i < 5; i++) {
+    await t.toucher(await t.m(6.5 + (i % 3) * 3.2, 5.5 + Math.floor(i / 3) * 3.6));
+    if (i === 2) await photo('en-main');
+  }
+  const arbres = (await t.etat()).exterieurs;
+  verifier(arbres.length === 5, 'cinq arbres plantés à la suite');
+  verifier(arbres.slice(1).every((a, i) => a.modele !== arbres[i].modele), 'deux voisins n’ont pas le même modèle');
+  await t.bouton('Modèle varié', '.contexte');
+  await photo('modeles');
+  await t.bouton('Terminer', '.contexte');
+  await photo('termine');
+  verifier((await t.lire(() => window.jeu.session.main)) === null, 'Terminer lâche l’objet');
+
+  const avant = await heure();
+  await t.attendre(700);
+  verifier((await heure()) > avant, 'le temps passe au Jardin');
+  await t.bouton('Bâtir', '.outils');
+  const arret = await heure();
+  await photo('batir-premiere-fois');
+  verifier((await heure()) === arret, 'le temps est arrêté en Bâtir');
+  await t.bouton('Bouger', '.doigt-seul');
+  const cx = await t.lire(() => window.jeu.session.camera.vue.cx);
+  await t.glisser([await t.m(9, 13), await t.m(11, 13)]);
+  verifier((await t.etat()).maisons.length === 0 && (await t.lire(() => window.jeu.session.camera.vue.cx)) < cx, 'avec Bouger, un doigt déplace la carte');
+  await t.bouton('Tracer', '.doigt-seul');
+  await t.bouton('Regarder', '.outils');
+  await t.attendre(700);
+  verifier((await heure()) > arret, 'le temps reprend en quittant Bâtir');
+
+  await t.bouton('Catalogue', '.outils');
+  await t.bouton('Niveaux', '.catalogue');
+  await photo('niveaux');
+  await t.bouton('Carte', '.catalogue');
+  await t.bouton('Menu', '.outils');
+  await contexte.close();
+}
+
+/** Sur un ordinateur : souris et clavier, sans aucun toucher. */
+async function ordinateur(largeur, hauteur, complet) {
+  const nomVue = `ordinateur-${largeur}`;
+  const contexte = await navigateur.newContext({ viewport: { width: largeur, height: hauteur }, deviceScaleFactor: 1, locale: 'fr-FR' });
+  const page = await contexte.newPage();
+  derniere = page;
+  page.on('console', (m) => m.type() === 'error' && erreurs.push(`${nomVue} : ${m.text()}`));
+  page.on('pageerror', (e) => erreurs.push(`${nomVue} : ${e.stack}`));
+  await page.goto(adresse);
+  await page.waitForFunction(() => window.jeu?.moteur, null, { timeout: 60000 });
+  const lire = (f, arg) => page.evaluate(f, arg);
+  const etat = () => lire(() => window.jeu.session.partie.etat);
+  const m = (x, y) => lire(([a, b]) => window.jeu.session.camera.versEcran({ x: a, y: b }), [x, y]);
+  const vue = () => lire(() => ({ ...window.jeu.session.camera.vue }));
+  const attendre = (ms) => page.waitForTimeout(ms);
+  let n = 0;
+  const photo = async (nom) => {
+    await page.waitForFunction(() => window.jeu.moteur.pret(), null, { timeout: 8000 }).catch(() => {});
+    await attendre(800);
+    erreurs.push(...(await controlerPlace({ lire }, `${nomVue}, ${nom}`)));
+    await page.screenshot({ path: join(sortie, `${nomVue}-${String(++n).padStart(2, '0')}-${nom}.png`) });
+  };
+  const cliquer = async (x, y, o) => {
+    const p = await m(x, y);
+    await page.mouse.click(p.x, p.y, o);
+    await attendre(380);
+  };
+  const glisser = async (a, b, bouton = 'left') => {
+    const [p, q] = [await m(...a), await m(...b)];
+    await page.mouse.move(p.x, p.y);
+    await page.mouse.down({ button: bouton });
+    await page.mouse.move((p.x + q.x) / 2, (p.y + q.y) / 2, { steps: 6 });
+    await page.mouse.move(q.x, q.y, { steps: 6 });
+    await page.mouse.up({ button: bouton });
+    await attendre(250);
+  };
+  const touche = async (k) => {
+    await page.keyboard.press(k);
+    await attendre(120);
+  };
+
+  await photo('depart');
+  verifier(await lire(() => document.documentElement.classList.contains('mode-clavier') && document.querySelectorAll('[data-touche]').length > 10), 'à la souris, les touches sont montrées');
+  const sansNom = await lire(() => [...document.querySelectorAll('#jeu button')].filter((b) => !(b.getAttribute('aria-label') || b.textContent.trim())).length);
+  verifier(sansNom === 0, 'tous les boutons ont un nom');
+
+  await touche('Digit2');
+  await glisser([6, 7], [11.02, 11.03]);
+  verifier((await etat()).maisons.length === 1, 'une pièce tracée à la souris');
+  await photo('piece');
+  if (!complet) {
+    await touche('Digit3');
+    await photo('meubler');
+    await touche('Digit5');
+    await photo('catalogue');
+    await contexte.close();
+    return;
+  }
+
+  // Molette, bouton droit, clavier : la carte.
+  const avant = await vue();
+  const p = await m(8, 9);
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.wheel(0, -120);
+  await attendre(500);
+  const zoom = await vue();
+  verifier(zoom.echelle > avant.echelle * 1.15, 'la molette zoome');
+  const q = await m(8, 9);
+  verifier(Math.hypot(p.x - q.x, p.y - q.y) < 2, 'autour du pointeur');
+  await glisser([15, 14], [13, 13], 'right');
+  const tire = await vue();
+  verifier(tire.cx > zoom.cx + 1 && (await etat()).maisons.length === 1, 'le bouton droit bouge la carte sans rien tracer');
+  await page.keyboard.down('KeyA');
+  await attendre(350);
+  await page.keyboard.up('KeyA');
+  await attendre(400);
+  verifier((await vue()).cx < tire.cx - 0.5, 'le clavier bouge la carte');
+  await page.keyboard.down('Space');
+  await glisser([15, 14], [14, 14]);
+  await page.keyboard.up('Space');
+  verifier((await etat()).horloge.vitesse === 0 && (await etat()).maisons.length === 1, 'Espace + glisser bouge la carte, sans toucher au temps');
+  await touche('Digit0');
+  await attendre(400);
+
+  // Survol, porte au clavier.
+  await cliquer(3, 15);
+  const bord = await m(8, 9);
+  await page.mouse.move(bord.x, bord.y);
+  await attendre(150);
+  verifier((await lire(() => document.querySelector('.scene').style.cursor)) === 'pointer', 'le pointeur annonce une chose à choisir');
+  await cliquer(8, 9);
+  await touche('p');
+  await cliquer(8, 11);
+  await touche('Escape');
+  verifier((await etat()).maisons[0].ouvertures.length === 1, 'une porte avec P');
+
+  // Meubler.
+  await touche('Digit3');
+  await page.locator('.tiroir .onglets button', { hasText: 'Sièges' }).click();
+  await page.locator('.tiroir .carte', { hasText: 'Chaise' }).first().click();
+  await cliquer(8, 8.6);
+  await touche('Escape');
+  const chaise = async () => (await etat()).meubles[0];
+  const neuve = await chaise();
+  await touche('r');
+  verifier(Math.abs((await chaise()).angle - neuve.angle - Math.PI / 12) < 1e-6, 'R tourne de 15 degrés');
+  await touche('Tab');
+  verifier((await chaise()).modele !== neuve.modele, 'Tab change de modèle');
+  await photo('meuble');
+  await page.keyboard.press('Control+z');
+  await attendre(100);
+  verifier((await chaise()).modele === neuve.modele, 'Ctrl+Z annule');
+  await page.keyboard.press('Control+y');
+  await attendre(100);
+  verifier((await chaise()).modele !== neuve.modele, 'Ctrl+Y refait');
+  await page.keyboard.press('Control+d');
+  await attendre(100);
+  verifier((await etat()).meubles.length === 2, 'Ctrl+D duplique');
+  await touche('Delete');
+  verifier((await etat()).meubles.length === 1, 'Suppr supprime');
+
+  await touche('F1');
+  await photo('touches');
+  await touche('Escape');
+  verifier(await lire(() => document.querySelector('.aide').hidden), 'Échap ferme le panneau');
+
+  // Écrire dans un champ ne déclenche rien.
+  await touche('Digit5');
+  await page.locator('.catalogue input').fill('');
+  await page.locator('.catalogue input').pressSequentially('rm2 lit');
+  verifier((await page.locator('.catalogue input').inputValue()) === 'rm2 lit' && (await lire(() => window.jeu.session.outil)) === 'meubler', 'aucun raccourci pendant la saisie');
+  await touche('Escape');
+  await touche('Escape');
+  await touche('Digit4');
+  await photo('jardin');
+  await touche('h');
+  await photo('menu');
+  await contexte.close();
+
+  // Un ordinateur tactile : le doigt fait disparaître les touches, la souris les ramène.
+  const mixte = await navigateur.newContext({ viewport: { width: largeur, height: hauteur }, hasTouch: true, locale: 'fr-FR' });
+  const pm = await mixte.newPage();
+  await pm.goto(adresse);
+  await pm.waitForFunction(() => window.jeu?.moteur, null, { timeout: 60000 });
+  const mode = () => pm.evaluate(() => document.documentElement.className.match(/mode-\w+/)[0]);
+  await pm.touchscreen.tap(300, 600);
+  verifier((await mode()) === 'mode-doigt', 'un toucher passe en mode doigt');
+  await pm.waitForTimeout(1100);
+  await pm.mouse.move(300, 300);
+  await pm.mouse.move(340, 330, { steps: 4 });
+  verifier((await mode()) === 'mode-clavier', 'la souris repasse en mode clavier');
+  await mixte.close();
 }
 
 /** Coût de l'interface seule et fluidité, processeur ralenti quatre fois. */
@@ -458,15 +683,21 @@ async function mesurer() {
 
 let echec = null;
 try {
-  for (const vue of options.vue ? [options.vue] : ['portrait', 'paysage']) {
+  for (const vue of options.vue === 'ordinateur' ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
     if (!('mesure' in options)) {
       await partie(vue);
       await menus(vue);
+      await decisions(vue);
     }
   }
-  await mesurer();
+  if (!options.vue || options.vue === 'ordinateur') {
+    await ordinateur(1366, 768, true);
+    await ordinateur(1920, 1080, false);
+  }
+  if (options.vue !== 'ordinateur') await mesurer();
 } catch (e) {
   echec = e;
+  await derniere?.screenshot({ path: join(sortie, 'echec.png') }).catch(() => {});
 } finally {
   await navigateur.close();
   await serveur.close();

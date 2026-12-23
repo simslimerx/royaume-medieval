@@ -1,9 +1,13 @@
 import { type EntreeCatalogue, entreesDe, listerCatalogue } from '../../../catalogue/index';
 import type { Peintre } from '../../../catalogue/peintre';
 import { ficheExterieur } from '../../../donnees/exterieur';
-import { type CategorieMeuble, MEUBLES } from '../../../donnees/meubles';
+import { MEUBLES } from '../../../donnees/meubles';
 import { changerMeuble, changerMur, changerSol, changerStyleOuverture, changerToit, longueurTexte, maisonDe, pieceDe, typeDuStyle } from '../../../modele';
-import { bouton, h, presser } from '../dom';
+import { contexte } from '../actions';
+import { indiquerSuite } from '../defilement';
+import { bouton, boutonIcone, h, presser } from '../dom';
+import { estEnSerie } from '../outils/poser';
+import { marquer as attacher } from '../pastilles';
 import type { Main } from '../outils/types';
 import type { Session } from '../session';
 import { type Carte, carte, etagere, niveauDe, onglets, vignette } from './etagere';
@@ -14,18 +18,30 @@ export const catalogue = listerCatalogue();
 export const entrees: readonly EntreeCatalogue[] = catalogue.sections.flatMap(entreesDe);
 
 /** Transforme une fiche du catalogue en objet à prendre en main. */
-export function enMain(e: EntreeCatalogue, modele = 0): Main {
+/** Sans `modele`, il changera à chaque pose. */
+export function enMain(e: EntreeCatalogue, modele?: number): Main {
+  const choix = modele === undefined ? { modele: 0 } : { modele, fixe: true };
   switch (e.source) {
-    case 'meuble': return { genre: 'meuble', type: e.id, modele };
+    case 'meuble': return { genre: 'meuble', type: e.id, ...choix };
     case 'sol': case 'mur': case 'toit': return { genre: 'materiau', source: e.source, id: e.id };
     case 'ouverture': return { genre: 'ouverture', type: typeDuStyle(e.id) ?? 'porte', style: e.id };
-    default: return { genre: e.taille?.forme === 'trace' ? 'trace' : 'exterieur', type: e.id, modele };
+    default: return { genre: e.taille?.forme === 'trace' ? 'trace' : 'exterieur', type: e.id, ...choix };
   }
 }
 
-const RAYONS_MEUBLES: readonly [CategorieMeuble, string][] = [
-  ['lit', 'Lits'], ['rangement', 'Rangements'], ['cuisson', 'Cuisson'], ['table', 'Tables'], ['siege', 'Sièges'], ['bureau', 'Bureaux'], ['bain', 'Bain'], ['lumiere', 'Lumière'], ['decor', 'Décor'],
-];
+/** Noms courts des onglets, dans l'ordre. Une famille nouvelle dans les données s'ajoute d'elle-même à la suite. */
+const NOMS_RAYONS: Readonly<Record<string, string>> = {
+  lit: 'Lits', rangement: 'Rangements', cuisson: 'Cuisson', table: 'Tables', siege: 'Sièges', bureau: 'Bureaux', bain: 'Bain', lumiere: 'Lumière', decor: 'Décor', tresor: 'Trésor', reserve: 'Réserves',
+};
+export function rayonsMeubles(): [string, string][] {
+  const presentes = new Set(Object.values(MEUBLES).map((f) => f.categorie as string));
+  const ordre = [...Object.keys(NOMS_RAYONS).filter((x) => presentes.has(x)), ...[...presentes].filter((x) => !NOMS_RAYONS[x])];
+  const titre = (cat: string): string => {
+    const groupe = catalogue.sections.flatMap((s) => s.groupes).find((g) => g.entrees.some((e) => e.source === 'meuble' && MEUBLES[e.id]?.categorie === cat));
+    return NOMS_RAYONS[cat] ?? groupe?.titre ?? `${cat[0]!.toUpperCase()}${cat.slice(1)}`;
+  };
+  return ordre.map((cat) => [cat, titre(cat)]);
+}
 
 type Rayon = { titre: string; prend(e: EntreeCatalogue): boolean };
 const dehors = (e: EntreeCatalogue): string | null => (e.source === 'exterieur' || e.source === 'mobilier' ? (ficheExterieur(e.id)?.categorie ?? null) : null);
@@ -57,7 +73,10 @@ export function tiroirObjets(s: Session, peintre: Peintre, quoi: 'meubles' | 'ja
   const faire = (e: EntreeCatalogue): Carte => {
     const c = carte({
       cle: e.id, nom: e.nom, sous: niveauDe(e), dessin: vignette(peintre, e),
-      choisir: () => s.prendre(s.main && 'type' in s.main && s.main.type === e.id ? null : enMain(e)),
+      // Déjà en main : rien à faire, « Terminer » le lâche.
+      choisir: () => {
+        if (!estEnSerie(s.main) || s.main.type !== e.id) s.prendreDuTiroir(enMain(e));
+      },
       tirer: (ev, d) => {
         s.prendre(enMain(e));
         tirer(ev, d);
@@ -67,7 +86,7 @@ export function tiroirObjets(s: Session, peintre: Peintre, quoi: 'meubles' | 'ja
     presser(c.element, false);
     return c;
   };
-  const rayons: readonly Rayon[] = quoi === 'jardin' ? RAYONS_JARDIN : RAYONS_MEUBLES.map(([cat, titre]) => ({ titre, prend: (e) => e.source === 'meuble' && MEUBLES[e.id]?.categorie === cat }));
+  const rayons: readonly Rayon[] = quoi === 'jardin' ? RAYONS_JARDIN : rayonsMeubles().map(([cat, titre]) => ({ titre, prend: (e) => e.source === 'meuble' && MEUBLES[e.id]?.categorie === cat }));
   const { element } = onglets(rayons.filter((r) => entrees.some((e) => r.prend(e))).map((r) => ({ titre: r.titre, cartes: () => entrees.filter((e) => r.prend(e)).sort((a, b) => (a.niveau ?? 0) - (b.niveau ?? 0)).map(faire) })));
   return {
     titre: quoi === 'jardin' ? 'Jardin' : 'Meubles',
@@ -149,7 +168,7 @@ export function tiroirTeintes(s: Session): Contenu {
     return c?.genre === 'meuble' ? s.partie.etat.meubles.find((m) => m.id === c.meubleId) : undefined;
   };
   const boutons = TEINTES.map(([nom, teinte]) => {
-    const pastille = h('span', 'pastille');
+    const pastille = h('span', 'laine');
     pastille.style.background = teinte;
     return bouton('teinte', () => {
       const m = tapis();
@@ -160,5 +179,62 @@ export function tiroirTeintes(s: Session): Contenu {
     titre: 'Couleur du tapis',
     corps: h('div', 'etagere teintes', ...boutons),
     rafraichir: () => boutons.forEach((b, i) => presser(b, TEINTES[i]![1] === tapis()?.teinte)),
+  };
+}
+
+/** Modèle de l'objet en main : toujours le même, ou un autre à chaque pose. */
+export function tiroirModeles(s: Session, peintre: Peintre): Contenu {
+  const corps = h('div', 'rayon');
+  let type = '';
+  let boutons: HTMLButtonElement[] = [];
+  const contenu: Contenu = {
+    titre: 'Modèle',
+    corps,
+    rafraichir() {
+      const m = s.main;
+      if (!estEnSerie(m)) return;
+      const e = entrees.find((x) => x.id === m.type && (m.genre === 'meuble') === (x.source === 'meuble'));
+      if (!e) return;
+      if (type !== m.type) {
+        type = m.type;
+        const choisir = (modele: number, fixe: boolean) => (): void => {
+          if (!estEnSerie(s.main)) return;
+          s.main = { ...s.main, modele, fixe };
+          s.version++;
+        };
+        const varie = carte({ cle: 'varie', nom: 'Varié', sous: 'À tour de rôle', dessin: h('div', 'vignette varie', ...e.modeles.slice(0, 3).map((_, i) => vignette(peintre, e, i))), choisir: choisir(0, false) });
+        boutons = [varie, ...e.modeles.map((nom, i) => carte({ cle: String(i), nom, dessin: vignette(peintre, e, i), choisir: choisir(i, true) }))].map((c) => c.element);
+        peintre.oublier(corps);
+        corps.replaceChildren(h('div', 'etagere', ...boutons));
+        indiquerSuite(corps.firstElementChild as HTMLElement);
+      }
+      contenu.titre = e.nom;
+      boutons.forEach((b, i) => presser(b, m.fixe ? i === m.modele + 1 : i === 0));
+    },
+  };
+  return contenu;
+}
+
+/** Actions rangées derrière « Plus ». */
+export function tiroirPlus(s: Session): Contenu {
+  const corps = h('div', 'grille-menu plus');
+  let signature = '';
+  return {
+    titre: 'Autres actions',
+    corps,
+    rafraichir() {
+      const actions = contexte(s).actions.filter((a) => a.second);
+      const sig = actions.map((a) => a.id).join();
+      if (sig === signature) return;
+      signature = sig;
+      corps.replaceChildren(...actions.map((a) => attacher(boutonIcone(a.danger ? 'danger' : '', a.icone, a.libelle, () => {
+        s.arreterGeste();
+        const { id } = a;
+        s.ouvrir(null);
+        // L'état a pu changer depuis que le bouton est là : on prend l'action du moment.
+        contexte(s).actions.find((x) => x.id === id)?.faire();
+        s.version++;
+      }), a.id, a.libelle)));
+    },
   };
 }

@@ -40,11 +40,12 @@ export function essaiTourner(s: Session, base: EtatJeu, cible: Choisie, delta: n
       if (c) aimants = [{ genre: 'angle', points: [{ x: c.x + Math.cos(cran) * 1e-3, y: c.y + Math.sin(cran) * 1e-3 }] }];
     }
   }
-  const r = appliquer(base, cible, depart, voulu);
+  const r = appliquerRotation(base, cible, depart, voulu);
   return { r, aimants };
 }
 
-function appliquer(base: EtatJeu, c: Choisie, depart: number, delta: number): ResultatDetaille {
+/** Tourne la chose de `delta`, sans aimant. */
+export function appliquerRotation(base: EtatJeu, c: Choisie, depart: number, delta: number): ResultatDetaille {
   if (c.genre === 'meuble') return tournerMeuble(base, c.meubleId, depart + delta);
   if (c.genre === 'exterieur') return tournerExterieur(base, c.exterieurId, depart + delta);
   if (c.genre === 'piece') return tournerPiece(base, c.maisonId, c.pieceId, delta);

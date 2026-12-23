@@ -1,0 +1,141 @@
+import type { NomOutil } from './outils/types';
+
+/**
+ * Tous les raccourcis, en données : cette table alimente l'écoute du clavier, les pastilles des boutons et le panneau
+ * des touches. Un raccourci appelle la même commande (`commandes.ts`) que le bouton. Aucun élément de page ici.
+ */
+
+/** `code` : position sur le clavier (la même main sur AZERTY et QWERTY). `cle` : ce que la touche écrit. */
+export interface Touche {
+  code?: string;
+  cle?: string;
+  /** Ctrl, ou Cmd sur Mac. */
+  ctrl?: boolean;
+  maj?: boolean;
+  alt?: boolean;
+}
+
+export type Groupe = 'Outils' | 'Carte' | 'La chose choisie ou en main' | 'Bâtir' | 'Temps et aides';
+
+export interface Raccourci {
+  commande: string;
+  libelle: string;
+  groupe: Groupe;
+  /** Outil où il agit ; absent : partout. */
+  outil?: NomOutil;
+  touches: readonly Touche[];
+  /** Se répète tant que la touche est tenue. */
+  repete?: boolean;
+  /** Agit tant que la touche est tenue : la commande reçoit l'appui, puis le relâchement. */
+  tenu?: boolean;
+  /** Pas dans le panneau : une variante d'une ligne déjà montrée. */
+  discret?: boolean;
+  /** Ce que montre le panneau, si la touche seule ne le dit pas. */
+  affiche?: string;
+}
+
+const c = (code: string, plus: Touche = {}): Touche => ({ code, ...plus });
+const l = (cle: string, plus: Touche = {}): Touche => ({ cle, ...plus });
+const fleche = (sens: string): Raccourci[] => [
+  { commande: `decaler.${sens}`, libelle: 'Déplacer finement', groupe: 'La chose choisie ou en main', touches: [c(`Arrow${sens}`, { alt: true })], repete: true, discret: sens !== 'Up', affiche: 'Alt + flèches' },
+  { commande: `decalerFin.${sens}`, libelle: 'Déplacer très finement', groupe: 'La chose choisie ou en main', touches: [c(`Arrow${sens}`, { alt: true, maj: true })], repete: true, discret: sens !== 'Up', affiche: 'Alt + Maj + flèches' },
+];
+
+export const RACCOURCIS: readonly Raccourci[] = [
+  { commande: 'outil.regarder', libelle: 'Regarder', groupe: 'Outils', touches: [c('Digit1'), c('Numpad1')] },
+  { commande: 'outil.batir', libelle: 'Bâtir', groupe: 'Outils', touches: [c('Digit2'), c('Numpad2')] },
+  { commande: 'outil.meubler', libelle: 'Meubler', groupe: 'Outils', touches: [c('Digit3'), c('Numpad3')] },
+  { commande: 'outil.jardin', libelle: 'Jardin', groupe: 'Outils', touches: [c('Digit4'), c('Numpad4')] },
+  { commande: 'catalogue', libelle: 'Catalogue', groupe: 'Outils', touches: [c('Digit5'), c('Numpad5')] },
+  { commande: 'menu', libelle: 'Menu', groupe: 'Outils', touches: [l('m')] },
+  { commande: 'echapper', libelle: 'Annuler le geste, lâcher, désélectionner, fermer ; puis Menu', groupe: 'Outils', touches: [l('escape')] },
+
+  { commande: 'carte.haut', libelle: 'Monter', groupe: 'Carte', touches: [c('KeyW'), c('ArrowUp')], tenu: true },
+  { commande: 'carte.gauche', libelle: 'Aller à gauche', groupe: 'Carte', touches: [c('KeyA'), c('ArrowLeft')], tenu: true },
+  { commande: 'carte.bas', libelle: 'Descendre', groupe: 'Carte', touches: [c('KeyS'), c('ArrowDown')], tenu: true },
+  { commande: 'carte.droite', libelle: 'Aller à droite', groupe: 'Carte', touches: [c('KeyD'), c('ArrowRight')], tenu: true },
+  { commande: 'zoom.plus', libelle: 'S’approcher', groupe: 'Carte', touches: [l('+'), l('=')], repete: true },
+  { commande: 'zoom.moins', libelle: 'S’éloigner', groupe: 'Carte', touches: [l('-')], repete: true },
+  { commande: 'cadrer.terrain', libelle: 'Voir tout le terrain', groupe: 'Carte', touches: [c('Digit0'), c('Numpad0'), c('Home')] },
+  { commande: 'cadrer.selection', libelle: 'Cadrer la chose choisie', groupe: 'Carte', touches: [l('f')] },
+
+  { commande: 'annuler', libelle: 'Annuler', groupe: 'La chose choisie ou en main', touches: [l('z', { ctrl: true })], repete: true },
+  { commande: 'refaire', libelle: 'Refaire', groupe: 'La chose choisie ou en main', touches: [l('y', { ctrl: true }), l('z', { ctrl: true, maj: true })], repete: true },
+  { commande: 'valider', libelle: 'Poser l’objet en main sous la souris ; écrire sur une pancarte', groupe: 'La chose choisie ou en main', touches: [l('enter')] },
+  { commande: 'supprimer', libelle: 'Supprimer', groupe: 'La chose choisie ou en main', touches: [l('delete'), l('backspace')] },
+  { commande: 'dupliquer', libelle: 'Dupliquer', groupe: 'La chose choisie ou en main', touches: [l('d', { ctrl: true })] },
+  { commande: 'tourner.cran', libelle: 'Tourner de 15°', groupe: 'La chose choisie ou en main', touches: [l('r')], repete: true },
+  { commande: 'tourner.cranInverse', libelle: 'Tourner de 15° dans l’autre sens', groupe: 'La chose choisie ou en main', touches: [l('r', { maj: true })], repete: true },
+  { commande: 'tourner', libelle: 'Tourner d’un quart de tour', groupe: 'La chose choisie ou en main', touches: [l('e')] },
+  { commande: 'modele', libelle: 'Modèle suivant', groupe: 'La chose choisie ou en main', touches: [l('tab')] },
+  { commande: 'modelePrecedent', libelle: 'Modèle précédent', groupe: 'La chose choisie ou en main', touches: [l('tab', { maj: true })] },
+  ...['Up', 'Left', 'Down', 'Right'].flatMap(fleche),
+
+  { commande: 'porte', libelle: 'Porte', groupe: 'Bâtir', outil: 'batir', touches: [l('p')] },
+  { commande: 'fenetre', libelle: 'Fenêtre', groupe: 'Bâtir', outil: 'batir', touches: [l('n')] },
+  { commande: 'coin', libelle: 'Pan coupé', groupe: 'Bâtir', outil: 'batir', touches: [l('k')] },
+  { commande: 'basculerTracer', libelle: 'Tracer, ou bouger la carte', groupe: 'Bâtir', outil: 'batir', touches: [l('b')] },
+  { commande: 'voirToit', libelle: 'Montrer ou cacher le toit de la maison choisie', groupe: 'Bâtir', touches: [l('t')] },
+
+  { commande: 'pause', libelle: 'Pause, reprise', groupe: 'Temps et aides', touches: [c('Space')], tenu: true },
+  { commande: 'ralentir', libelle: 'Ralentir le temps', groupe: 'Temps et aides', touches: [c('Comma')] },
+  { commande: 'accelerer', libelle: 'Accélérer le temps', groupe: 'Temps et aides', touches: [c('Period')] },
+  { commande: 'heure', libelle: 'Régler l’heure', groupe: 'Temps et aides', touches: [l('h')] },
+  { commande: 'aimant', libelle: 'Aimant', groupe: 'Temps et aides', touches: [l('g')] },
+  { commande: 'aide', libelle: 'Panneau des touches', groupe: 'Temps et aides', touches: [l('?'), l('f1')] },
+];
+
+/** Ce que fait la souris, pour le panneau des touches. */
+export const SOURIS: readonly [string, string][] = [
+  ['Clic', 'Choisir, poser, appuyer'],
+  ['Glisser', 'Le geste de l’outil : tracer, tirer, déplacer'],
+  ['Glisser, bouton droit ou du milieu', 'Bouger la carte'],
+  ['Espace + glisser', 'Bouger la carte'],
+  ['Molette', 'Zoomer autour du pointeur'],
+  ['Maj + molette', 'Tourner la chose choisie de 15°'],
+  ['Maj + Alt + molette', 'La tourner de 1°'],
+  ['Double clic', 'Cadrer une maison, ou tout le terrain'],
+  ['Pavé tactile, deux doigts', 'Bouger la carte ; pincer : zoomer'],
+];
+
+export interface Appui {
+  code: string;
+  key: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+}
+
+function correspond(t: Touche, e: Appui): boolean {
+  if (!!t.ctrl !== (e.ctrlKey || e.metaKey) || !!t.alt !== e.altKey) return false;
+  if (t.code) return t.code === e.code && (!t.alt || !!t.maj === e.shiftKey);
+  const cle = e.key.toLowerCase();
+  // « ? » et « + » demandent Maj sur certains claviers : là, Maj n'est pas un choix du joueur.
+  return t.cle === cle && (!/^[a-z]/.test(cle) || cle === 'f1' || !!t.maj === e.shiftKey);
+}
+
+/** Raccourci de cet appui dans cet outil, ou null. */
+export const trouverRaccourci = (e: Appui, outil: NomOutil): Raccourci | null =>
+  RACCOURCIS.find((r) => (!r.outil || r.outil === outil) && r.touches.some((t) => correspond(t, e))) ?? null;
+
+const GRAVEES: Readonly<Record<string, string>> = { KeyW: 'Z', KeyA: 'Q', KeyS: 'S', KeyD: 'D', Comma: ';', Period: ':' };
+const NOMS: Readonly<Record<string, string>> = {
+  Space: 'Espace', Home: 'Début', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', escape: 'Échap', enter: 'Entrée', delete: 'Suppr', backspace: '⌫', tab: 'Tab',
+};
+
+/** Lettre gravée sur une touche, d'après la disposition du clavier si le navigateur la donne. */
+export type Disposition = { get(code: string): string | undefined };
+
+export function nomTouche(t: Touche, disposition?: Disposition | null, mac = false): string {
+  const { code, cle } = t;
+  const chiffre = code && /^(?:Digit|Numpad)(\d)$/.exec(code)?.[1];
+  const nom = code ? (NOMS[code] ?? chiffre ?? disposition?.get(code)?.toUpperCase() ?? GRAVEES[code] ?? code) : (NOMS[cle!] ?? cle!.toUpperCase());
+  return [t.ctrl && (mac ? 'Cmd' : 'Ctrl'), t.maj && 'Maj', t.alt && 'Alt', nom].filter(Boolean).join('+');
+}
+
+/** Première touche d'une commande, celle que montre son bouton ; vide si elle n'en a pas. */
+export function toucheDe(commande: string, disposition?: Disposition | null, mac = false): string {
+  const t = RACCOURCIS.find((r) => r.commande === commande)?.touches[0];
+  return t ? nomTouche(t, disposition, mac) : '';
+}

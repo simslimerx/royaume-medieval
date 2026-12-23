@@ -3,7 +3,7 @@ import { type Magasin, etatInitial, magasinPartie, magasinPlans } from '../../mo
 import { type Application, creerApplication } from './application';
 import { demander } from './dialogue';
 import { bouton, h } from './dom';
-import { Partie, lireInstantane } from './magasin';
+import { Partie, lireInstantane, surveillerStockage } from './magasin';
 
 /** Démarrage : retrouver la partie, prévenir si elle est abîmée, puis lancer le jeu. */
 
@@ -97,13 +97,7 @@ export async function demarrer(racine: HTMLElement): Promise<Application | null>
     const app = creerApplication(racine, partie, enPanne);
     lu.annonces.forEach(app.annoncer);
     const p = partie;
-    // Stockage qui lâche en cours de route : le joueur doit le savoir avant de fermer.
-    let prevenu = lu.annonces.length > 0;
-    p.ecouter(() => setTimeout(() => {
-      if (prevenu || magasin.support() !== 'memoire') return;
-      prevenu = true;
-      app.annoncer('Le navigateur n’a plus de place pour ta partie : elle sera perdue en fermant la page.');
-    }, 2500));
+    if (!lu.annonces.length) surveillerStockage(p, magasin, app.annoncer);
     try {
       hot()?.snapshot?.(() => p.instantane());
     } catch {

@@ -3,11 +3,13 @@ import { MEUBLES } from '../../donnees/meubles';
 import { MURS, SOLS, TOITS } from '../../donnees/materiaux';
 import { OUVERTURES } from '../../donnees/ouvertures';
 import {
-  changerExterieur, changerMeuble, changerTrace, couperCoin, dupliquerExterieur, dupliquerMaison, dupliquerMeuble, dupliquerPiece, dupliquerTrace, insererSommet, maisonDe, pieceDe, poseMonde,
-  porteUnTexte, poserOuverture, supprimerExterieur, supprimerMaison, supprimerMeuble, supprimerOuverture, supprimerPiece, supprimerSommet, supprimerTrace, tournerExterieur, tournerMaison, tournerMeuble,
+  couperCoin, dupliquerExterieur, dupliquerMaison, dupliquerMeuble, dupliquerPiece, dupliquerTrace, insererSommet, maisonDe, pieceDe,
+  porteUnTexte, poserOuverture, supprimerExterieur, supprimerMaison, supprimerMeuble, supprimerOuverture, supprimerPiece, supprimerSommet, supprimerTrace,
 } from '../../modele';
 import type { Cible } from '../contrat';
+import { QUART, changerModele, modelesDe, tournerDe } from './edition';
 import type { NomIcone } from './icones';
+import { estEnSerie } from './outils/poser';
 import type { Main } from './outils/types';
 import type { Session } from './session';
 
@@ -16,13 +18,15 @@ export interface Action {
   id: string;
   libelle: string;
   icone: NomIcone;
-  faire(): void;
+  faire(): unknown;
   /** Bouton à deux états. */
   actif?: boolean;
   danger?: boolean;
+  /** Mis en avant : c'est par lui qu'on sort. */
+  principal?: boolean;
+  /** Rangée derrière le bouton « Plus » : la barre montre au plus six boutons. */
+  second?: boolean;
 }
-
-const QUART = Math.PI / 2;
 
 /** Nom de ce qui est choisi, et ses boutons. */
 export function contexte(s: Session): { titre: string; actions: Action[] } {
@@ -32,29 +36,36 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
   const tiroir = (nom: 'sol' | 'mur' | 'toit' | 'ouverture' | 'teinte', libelle: string, icone: NomIcone): Action =>
     a(nom, libelle, icone, () => s.ouvrir(s.tiroir === nom ? null : nom), { actif: s.tiroir === nom });
 
-  if (!c) {
-    if (s.outil !== 'batir') return { titre: '', actions: [] };
-    const arme = (type: 'porte' | 'fenetre', libelle: string): Action =>
-      a(type, libelle, type, () => s.prendre(s.main?.genre === 'ouverture' && s.main.type === type ? null : { genre: 'ouverture', type }), { actif: s.main?.genre === 'ouverture' && s.main.type === type });
+  const arme = (type: 'porte' | 'fenetre', libelle: string): Action =>
+    a(type, libelle, type, () => s.prendre(s.main?.genre === 'ouverture' && s.main.type === type ? null : { genre: 'ouverture', type }), { actif: s.main?.genre === 'ouverture' && s.main.type === type });
+
+  const { main } = s;
+  if (main) {
+    const nb = estEnSerie(main) ? modelesDe(main).length : 0;
     return {
       titre: '',
       actions: [
-        a('tracer', 'Tracer', 'tracer', () => {
-          s.tracer = s.maisonEntiere || !!s.main || !s.tracer;
-          s.maisonEntiere = false;
-          s.prendre(null);
-        }, { actif: s.tracer && !s.maisonEntiere && !s.main }),
+        a('terminer', 'Terminer', 'valider', () => s.prendre(null, true), { principal: true }),
+        ...(estEnSerie(main) && nb > 1 ? [a('modeles', main.fixe ? 'Modèle choisi' : 'Modèle varié', 'modele', () => s.ouvrir(s.tiroir === 'modele' ? null : 'modele'), { actif: s.tiroir === 'modele' })] : []),
+        ...(main.genre === 'meuble' || main.genre === 'exterieur' ? [a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART))] : []),
+        ...(main.genre === 'ouverture' ? [arme('porte', 'Porte'), arme('fenetre', 'Fenêtre')] : []),
+      ],
+    };
+  }
+  if (!c) {
+    if (s.outil !== 'batir' || !etat.maisons.length) return { titre: '', actions: [] };
+    return {
+      titre: '',
+      actions: [
         a('entiere', 'Maison entière', 'maison', () => {
-          s.prendre(null);
           s.maisonEntiere = !s.maisonEntiere;
         }, { actif: s.maisonEntiere }),
-        ...(etat.maisons.length ? [arme('porte', 'Porte'), arme('fenetre', 'Fenêtre')] : []),
+        arme('porte', 'Porte'), arme('fenetre', 'Fenêtre'),
       ],
     };
   }
 
   const plume = (x: Cible): Action[] => (porteUnTexte(etat, x) ? [a('ecrire', 'Écrire', 'plume', () => s.ecrire(c))] : []);
-  const suivant = (n: number, m: number): number => (m + 1) % n;
 
   switch (c.genre) {
     case 'meuble': {
@@ -64,8 +75,8 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
       return {
         titre: `${f.nom} · ${f.modeles[m.modele] ?? ''}`,
         actions: [
-          a('modele', 'Modèle suivant', 'modele', () => s.appliquer(changerMeuble(etat, m.id, { modele: suivant(f.modeles.length, m.modele) }))),
-          a('tourner', 'Tourner', 'tourner', () => s.appliquer(tournerMeuble(etat, m.id, poseMonde(etat, m).angle + QUART))),
+          a('modele', 'Modèle suivant', 'modele', () => changerModele(s, 1)),
+          a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART)),
           ...(m.type === 'tapis' ? [tiroir('teinte', 'Couleur', 'teinte')] : []),
           a('dupliquer', 'Dupliquer', 'dupliquer', () => s.appliquer(dupliquerMeuble(etat, m.id))),
           a('supprimer', 'Supprimer', 'supprimer', () => s.appliquer(supprimerMeuble(etat, m.id)), { danger: true }),
@@ -80,8 +91,8 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
         titre: f.modeles[e.modele]?.nom ?? f.nom,
         actions: [
           ...plume(c),
-          a('modele', 'Modèle suivant', 'modele', () => s.appliquer(changerExterieur(etat, e.id, { modele: suivant(f.modeles.length, e.modele) }))),
-          a('tourner', 'Tourner', 'tourner', () => s.appliquer(tournerExterieur(etat, e.id, e.angle + QUART))),
+          a('modele', 'Modèle suivant', 'modele', () => changerModele(s, 1)),
+          a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART)),
           a('dupliquer', 'Dupliquer', 'dupliquer', () => s.appliquer(dupliquerExterieur(etat, e.id))),
           a('supprimer', 'Supprimer', 'supprimer', () => s.appliquer(supprimerExterieur(etat, e.id)), { danger: true }),
         ],
@@ -95,7 +106,7 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
         titre: f.modeles[t.modele]?.nom ?? f.nom,
         actions: [
           ...plume(c),
-          a('modele', 'Modèle suivant', 'modele', () => s.appliquer(changerTrace(etat, t.id, { modele: suivant(f.modeles.length, t.modele) }))),
+          a('modele', 'Modèle suivant', 'modele', () => changerModele(s, 1)),
           a('dupliquer', 'Dupliquer', 'dupliquer', () => s.appliquer(dupliquerTrace(etat, t.id))),
           a('supprimer', 'Supprimer', 'supprimer', () => s.appliquer(supprimerTrace(etat, t.id)), { danger: true }),
         ],
@@ -128,7 +139,7 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
             })
             : a('entiere', 'Maison entière', 'maison', () => s.passerEnMaison()),
           tiroir('toit', 'Toit', 'toit'),
-          a('tourner', 'Tourner', 'tourner', () => s.appliquer(tournerMaison(etat, m.id, QUART))),
+          a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART)),
           a('dupliquer', 'Dupliquer', 'dupliquer', () => s.appliquer(dupliquerMaison(etat, m.id))),
           a('supprimer', 'Supprimer', 'supprimer', () => s.appliquer(supprimerMaison(etat, m.id)), { danger: true }),
         ],
@@ -145,23 +156,24 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
           if (partie?.genre === 'mur') s.appliquer(poserOuverture(etat, { type, maisonId: m.id, pieceId: partie.pieceId, cote: partie.cote, ou: 0.5 }));
           else s.prendre({ genre: 'ouverture', type });
         });
+      const coin = (plus: Partial<Action>): Action => a('coin', 'Pan coupé', 'coin', () => {
+        if (partie?.genre === 'sommet') s.appliquer(couperCoin(etat, m.id, p.id, partie.index));
+        else s.prendre({ genre: 'coin' });
+      }, plus);
       return {
         titre: partie?.genre === 'sommet' ? 'Coin choisi' : partie?.genre === 'mur' ? 'Mur choisi' : 'Pièce',
         actions: [
-          ...(partie?.genre === 'mur' ? [] : [a('coin', 'Pan coupé', 'coin', () => {
-            if (partie?.genre === 'sommet') s.appliquer(couperCoin(etat, m.id, p.id, partie.index));
-            else s.prendre({ genre: 'coin' });
-          })]),
-          ...(partie?.genre === 'sommet' && p.contour.length > 3 ? [a('enlever', 'Enlever ce coin', 'enlever', () => s.appliquer(supprimerSommet(etat, m.id, p.id, partie.index)))] : []),
+          ...(partie?.genre === 'sommet' ? [coin({}), ...(p.contour.length > 3 ? [a('enlever', 'Enlever ce coin', 'enlever', () => s.appliquer(supprimerSommet(etat, m.id, p.id, partie.index)))] : [])] : []),
           ...(partie?.genre === 'mur' ? [a('ajouter', 'Ajouter un coin', 'ajouter', () => s.appliquer(insererSommet(etat, m.id, p.id, partie.cote)))] : []),
           poser('porte', 'Porte'), poser('fenetre', 'Fenêtre'),
-          tiroir('sol', 'Sol', 'sol'), tiroir('mur', 'Murs', 'mur'), tiroir('toit', 'Toit', 'toit'),
+          { ...tiroir('sol', 'Sol', 'sol'), second: !!partie }, tiroir('mur', 'Murs', 'mur'), { ...tiroir('toit', 'Toit', 'toit'), second: !!partie },
+          ...(partie ? [] : [coin({ second: true })]),
           a('entiere', 'Maison entière', 'maison', () => {
             s.passerEnMaison();
             s.selection.choisir({ genre: 'maison', maisonId: m.id });
-          }),
-          a('dupliquer', 'Dupliquer', 'dupliquer', () => s.appliquer(dupliquerPiece(etat, m.id, p.id))),
-          a('supprimer', 'Supprimer', 'supprimer', () => s.appliquer(supprimerPiece(etat, m.id, p.id)), { danger: true }),
+          }, { second: true }),
+          a('dupliquer', 'Dupliquer', 'dupliquer', () => s.appliquer(dupliquerPiece(etat, m.id, p.id)), { second: true }),
+          a('supprimer', 'Supprimer', 'supprimer', () => s.appliquer(supprimerPiece(etat, m.id, p.id)), { danger: true, second: true }),
         ],
       };
     }
@@ -171,12 +183,16 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
 /** Consigne montrée tant qu'un objet est en main. */
 export function consigne(m: Main): string {
   switch (m.genre) {
-    case 'meuble': return `Touche la carte pour poser : ${MEUBLES[m.type]?.nom ?? 'meuble'}`;
-    case 'exterieur': return `Touche la carte pour poser : ${ficheExterieur(m.type)?.nom ?? 'objet'}`;
-    case 'trace': return `Glisse le doigt pour tracer : ${ficheExterieur(m.type)?.nom ?? 'tracé'}`;
-    case 'ouverture': return `Touche un mur pour poser une ${m.type === 'porte' ? 'porte' : 'fenêtre'}`;
-    case 'materiau': return m.source === 'toit' ? `Touche une maison : ${TOITS[m.id]?.nom ?? 'toit'}` : `Touche une pièce : ${(m.source === 'sol' ? SOLS : MURS)[m.id]?.nom ?? 'matériau'}`;
-    case 'plan': return `Touche le terrain pour poser : ${m.plan.nom}`;
-    case 'coin': return 'Touche le coin à couper';
+    case 'meuble': return `${MEUBLES[m.type]?.nom ?? 'Meuble'} en main : touche la carte pour poser.`;
+    case 'exterieur': {
+      const f = ficheExterieur(m.type);
+      const plante = f && ['arbre', 'vegetation', 'fleurs'].includes(f.categorie) && !['rocher', 'bac_fleurs'].includes(m.type);
+      return `${f?.nom ?? 'Objet'} en main : touche le terrain pour ${plante ? 'planter' : 'poser'}.`;
+    }
+    case 'trace': return `${ficheExterieur(m.type)?.nom ?? 'Tracé'} en main : glisse le doigt pour tracer.`;
+    case 'ouverture': return `${m.type === 'porte' ? 'Porte' : 'Fenêtre'} en main : touche un mur.`;
+    case 'materiau': return m.source === 'toit' ? `${TOITS[m.id]?.nom ?? 'Toit'} : touche une maison.` : `${(m.source === 'sol' ? SOLS : MURS)[m.id]?.nom ?? 'Matériau'} : touche une pièce.`;
+    case 'plan': return `${m.plan.nom} : touche le terrain pour la poser.`;
+    case 'coin': return 'Touche le coin à couper.';
   }
 }

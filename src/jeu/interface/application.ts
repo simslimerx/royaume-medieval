@@ -4,18 +4,24 @@ import { type PlanTout, etatInitial, maisonDe } from '../../modele';
 import { envPourHeure } from '../../rendu/env';
 import type { EtatJeu } from '../contrat';
 import { type MoteurJeu, creerMoteur } from '../moteur';
-import { creerAide } from './aide';
+import { type Aide, creerAide, schemaDeuxDoigts } from './aide';
 import { creerBarres } from './barre';
 import { type Boucle, lancerBoucle } from './boucle';
 import { type VueCatalogue, creerCatalogue } from './catalogue';
-import { demander } from './dialogue';
+import { creerCommandes } from './commandes';
+import { demander, fermerDialogue } from './dialogue';
 import { bouton, h } from './dom';
+import { Clavier } from './ecouteClavier';
 import { creerEcriture } from './ecriture';
+import { incidents, noterIncident } from './incidents';
 import { Gestes, brancher } from './gestes';
 import type { Partie } from './magasin';
+import { estChampTexte, suivreMode } from './mode';
+import { etiqueterTout, lireDisposition } from './pastilles';
 import { depiler, empiler } from './retour';
 import { type NomTiroir, Session } from './session';
-import { type Contenu, enMain, tiroirMateriaux, tiroirObjets, tiroirOuvertures, tiroirTeintes } from './tiroirs/contenus';
+import { brancherSouris } from './souris';
+import { type Contenu, enMain, tiroirMateriaux, tiroirModeles, tiroirObjets, tiroirOuvertures, tiroirPlus, tiroirTeintes } from './tiroirs/contenus';
 import { tiroirMenu } from './tiroirs/menu';
 import { tiroirPlans } from './tiroirs/plans';
 import { creerTiroir } from './tiroirs/tiroir';
@@ -42,7 +48,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   canvas.setAttribute('aria-label', 'Carte du terrain');
   const nuitDe = (): number => envPourHeure(s.partie.etat.horloge.heure).nuit;
   habiller(nuitDe() > 0.5 ? 'nuit' : 'jour');
-  const peintre: Peintre = creerPeintre(momentAffiche() === 'nuit', (m) => console.error(m));
+  const peintre: Peintre = creerPeintre(momentAffiche() === 'nuit', noterIncident);
 
   const mouvementReduit = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (mouvementReduit) s.rebondir = () => {};
@@ -56,8 +62,9 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
 
   // ── Vues plein écran, construites à la première ouverture
   let vueCatalogue: VueCatalogue | null = null;
-  let aide: HTMLElement | null = null;
+  let aide: Aide | null = null;
   const ouvrirCatalogue = (): void => {
+    if (vueCatalogue && !vueCatalogue.element.hidden) return fermerCatalogue();
     s.arreterGeste();
     s.ouvrir(null);
     vueCatalogue ??= creerCatalogue(peintre, {
@@ -84,32 +91,67 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   const fermerCatalogue = (): void => {
     vueCatalogue?.fermer();
     depiler(coucheCatalogue);
+    canvas.focus({ preventScroll: true });
   };
   const coucheAide = {
     reculer: () => {
-      aide!.hidden = true;
+      aide!.element.hidden = true;
       return true;
     },
   };
+  const fermerAide = (): void => {
+    aide!.element.hidden = true;
+    depiler(coucheAide);
+    canvas.focus({ preventScroll: true });
+  };
   const ouvrirAide = (): void => {
+    if (aide && !aide.element.hidden) return fermerAide();
     s.ouvrir(null);
-    aide ??= creerAide(() => {
-      aide!.hidden = true;
-      depiler(coucheAide);
-    });
-    if (!aide.isConnected) racine.append(aide);
-    aide.hidden = false;
+    aide ??= creerAide(fermerAide);
+    if (!aide.element.isConnected) racine.append(aide.element);
+    aide.ouvrir();
     empiler(coucheAide);
   };
 
-  const barres = creerBarres(s, { catalogue: ouvrirCatalogue });
+  // ── Commandes : les boutons, le clavier et la souris passent tous par elles
+  const gestes = new Gestes(s);
+  const souris = brancherSouris(canvas, s, () => detecteur.mode);
+  const commandes = creerCommandes(s, {
+    catalogue: ouvrirCatalogue,
+    aide: ouvrirAide,
+    heure() {
+      s.ouvrir(s.tiroir === 'menu' ? null : 'menu');
+      // Le curseur prend les flèches dès que le menu est en place.
+      if (s.tiroir === 'menu' && detecteur.mode === 'clavier') requestAnimationFrame(() => requestAnimationFrame(() => racine.querySelector<HTMLElement>('.curseur')?.focus({ preventScroll: true })));
+    },
+    pointeur: souris.position,
+    fermerCouche() {
+      if (fermerDialogue()) return true;
+      if (aide && !aide.element.hidden) {
+        fermerAide();
+        return true;
+      }
+      if (!vueCatalogue || vueCatalogue.element.hidden) return false;
+      if (!vueCatalogue.reculer()) fermerCatalogue();
+      return true;
+    },
+    abandonnerGeste: () => gestes.abandonner(),
+  });
+  const detecteur = suivreMode((m) => {
+    etiqueterTout(racine, m);
+    s.version++;
+  });
+  etiqueterTout(racine, detecteur.mode);
+  void lireDisposition().then(() => etiqueterTout(racine, detecteur.mode));
+
+  const barres = creerBarres(s, peintre, commandes, () => detecteur.mode);
   const tiroir = creerTiroir(() => {
-    if (s.main) s.prendre(null);
+    // Fermer le tiroir ne lâche pas l'objet : on voit mieux la carte pour continuer à poser.
     s.ouvrir(null);
   });
 
   // ── Invitation sur un terrain vide
-  const invite = h('div', 'invite', h('p', '', 'Touche Bâtir, puis glisse le doigt pour tracer ta première pièce.'), bouton('principal', () => s.ouvrir('plans'), 'Poser une maison toute faite'));
+  const invite = h('div', 'invite', h('p', 'si-doigt', 'Touche Bâtir, puis glisse le doigt pour tracer ta première pièce.'), h('p', 'si-clavier', 'Clique sur Bâtir, puis glisse la souris pour tracer ta première pièce.'), bouton('principal', () => s.ouvrir('plans'), 'Poser une maison toute faite'));
 
   // ── Diagnostic du moteur
   const diagnostic = h('pre', 'diagnostic');
@@ -117,11 +159,10 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
 
   const bas = h('div', 'bas', tiroir.element, barres.contexte, barres.outils);
   const ecriture = creerEcriture(s);
-  racine.append(canvas, barres.haut, barres.annonces, invite, bas, diagnostic, ecriture.element);
+  racine.append(canvas, barres.haut, barres.annonces, invite, barres.doigt, bas, diagnostic, ecriture.element);
 
   const moteur = creerMoteur(canvas);
-  const gestes = new Gestes(s);
-  const prise = brancher(canvas, gestes);
+  const prise = brancher(canvas, gestes, souris.prend);
 
   // ── Tiroirs
   const contenus = new Map<NomTiroir, Contenu>();
@@ -131,6 +172,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       case 'sol': case 'mur': case 'toit': return tiroirMateriaux(s, peintre, nom);
       case 'ouverture': return tiroirOuvertures(s, peintre);
       case 'teinte': return tiroirTeintes(s);
+      case 'modele': return tiroirModeles(s, peintre);
+      case 'plus': return tiroirPlus(s);
       case 'plans': return tiroirPlans(s, peintre, { tirer: prise.reprendre, supprimer: (p) => void supprimerPlan(p) });
       case 'menu': return tiroirMenu(s, { enregistrer: (id) => void enregistrerPlan(id), nouveau: () => void nouveauTerrain(), aide: ouvrirAide, diagnostic: () => { diagnostic.hidden = !diagnostic.hidden; s.ouvrir(null); } });
     }
@@ -182,6 +225,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     const variable = place(barres.contexte) + place(tiroir.element);
     s.camera.masque = { haut: 0, gauche: 0, bas: paysage ? 0 : variable, droite: paysage ? variable : 0 };
     // Les annonces restent au-dessus de la partie visible de la carte.
+    racine.style.setProperty('--bas', `${fixe + (paysage ? 0 : variable + (barres.contexte.hidden ? 0 : 30))}px`);
     racine.style.setProperty('--cote', `${paysage ? fixe + variable : 0}px`);
     if (s.ecriture) {
       const e = ecriture.masque(haut);
@@ -205,9 +249,29 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   }
 
   let vueAvantEcriture: typeof s.camera.vue | null = null;
+  /** Première fois en Bâtir : dire comment bouger la carte, puisqu'un doigt y trace. */
+  const CLE_INDICATION = 'royaume-indication-batir';
+  let indiquee = false;
+  const indiquerBatir = (): void => {
+    if (indiquee) return;
+    indiquee = true;
+    try {
+      if (localStorage.getItem(CLE_INDICATION)) return;
+      localStorage.setItem(CLE_INDICATION, 'vue');
+    } catch {
+      // Sans stockage, l'indication revient à chaque visite.
+    }
+    const schemaDoigts = schemaDeuxDoigts();
+    schemaDoigts.classList.add('si-doigt');
+    const carteIndication = h('div', 'indication', schemaDoigts, h('p', 'si-doigt', h('b', '', 'Un doigt trace une pièce.'), h('b', '', 'Deux doigts déplacent la carte.')), h('p', 'si-clavier', h('b', '', 'Glisser trace une pièce.'), h('b', '', 'Glisser avec le bouton droit déplace la carte.')), bouton('', () => carteIndication.remove(), 'Compris'));
+    racine.append(carteIndication);
+    canvas.addEventListener('pointerdown', () => carteIndication.remove(), { once: true });
+  };
   let tiroirVu: NomTiroir | null = null;
   const rafraichir = (): void => {
     racine.dataset.outil = s.outil;
+    if (s.outil === 'batir') indiquerBatir();
+    else racine.querySelector('.indication')?.remove();
     barres.rafraichir();
     if (s.ecriture && !vueAvantEcriture) vueAvantEcriture = { ...s.camera.vue };
     ecriture.rafraichir();
@@ -218,7 +282,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     }
     // Un tiroir lié à une chose se referme avec elle.
     const c = s.selection.cible;
-    if ((s.tiroir === 'ouverture' && c?.genre !== 'ouverture') || (s.tiroir === 'teinte' && c?.genre !== 'meuble') || ((s.tiroir === 'sol' || s.tiroir === 'mur') && c?.genre !== 'piece') || (s.tiroir === 'toit' && !(c && 'maisonId' in c))) s.tiroir = null;
+    if ((s.tiroir === 'ouverture' && c?.genre !== 'ouverture') || (s.tiroir === 'teinte' && c?.genre !== 'meuble') || ((s.tiroir === 'sol' || s.tiroir === 'mur') && c?.genre !== 'piece') || (s.tiroir === 'toit' && !(c && 'maisonId' in c)) || (s.tiroir === 'plus' && c?.genre !== 'piece') || (s.tiroir === 'modele' && !s.main)) s.tiroir = null;
     let contenu: Contenu | null = null;
     if (s.tiroir) {
       contenu = contenus.get(s.tiroir) ?? creerContenu(s.tiroir);
@@ -228,7 +292,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     racine.dataset.tiroir = s.tiroir ?? '';
     tiroir.montrer(contenu);
     if (s.tiroir !== tiroirVu) {
-      montrerApres = !!s.tiroir && s.tiroir !== 'menu' && s.tiroir !== 'plans';
+      montrerApres = !!s.tiroir && !['menu', 'plans', 'plus', 'modele'].includes(s.tiroir);
       tiroirVu = s.tiroir;
     }
     invite.hidden = !partie.vide || s.outil !== 'regarder' || !!s.tiroir || !!s.main;
@@ -245,6 +309,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       rafraichir();
     }
     barres.battre();
+    souris.suivre();
     if (s.tiroir === 'menu') contenus.get('menu')?.rafraichir();
     const nuit = nuitDe();
     const moment = momentAffiche();
@@ -259,7 +324,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       const c = boucle.cout();
       diagnostic.textContent = [
         `${d.ips.toFixed(0)} images/s, pire écart ${d.ecartPire.toFixed(0)} ms`, `moteur ${d.msMoyen.toFixed(1)} ms, interface ${c.moyen.toFixed(2)} ms`, `densité ${d.densite.toFixed(2)}, ${d.memoireMo.toFixed(0)} Mo, ${d.mode}`,
-        `${d.objets} objets, ${d.enAttente} en attente`, `retard du geste ${d.retardGesteMs.toFixed(0)} ms`, ...d.erreurs.slice(0, 2),
+        `${d.objets} objets, ${d.enAttente} en attente`, `retard du geste ${d.retardGesteMs.toFixed(0)} ms`, ...[...d.erreurs, ...incidents].slice(0, 4),
       ].join('\n');
     }
   };
@@ -275,13 +340,11 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) return;
     interrompre();
-    s.finirEcriture(true);
-    partie.finir();
+    s.quitterPage();
   });
   addEventListener('pagehide', () => {
     interrompre();
-    s.finirEcriture(true);
-    partie.finir();
+    s.quitterPage();
   });
   window.visualViewport?.addEventListener('resize', () => { if (s.ecriture) s.version++; });
   window.visualViewport?.addEventListener('scroll', () => { if (s.ecriture) s.version++; });
@@ -293,27 +356,26 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     if (e.touches.length > 1 && e.cancelable) e.preventDefault();
   }, { passive: false });
 
-  // ── Souris et clavier, pour jouer aussi sur un ordinateur
-  canvas.addEventListener('wheel', (e) => {
-    e.preventDefault();
-    s.camera.zoomer({ x: e.clientX, y: e.clientY }, Math.exp(-e.deltaY * 0.0014));
-  }, { passive: false });
+  // ── Clavier
+  const clavier = new Clavier(s, commandes);
   addEventListener('keydown', (e) => {
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || s.ecriture) return;
-    const touche = e.key.toLowerCase();
-    if ((e.ctrlKey || e.metaKey) && touche === 'z') {
-      e.preventDefault();
-      if (e.shiftKey) s.refaire();
-      else s.annuler();
-    } else if ((e.ctrlKey || e.metaKey) && touche === 'y') {
-      e.preventDefault();
-      s.refaire();
-    } else if (touche === 'escape') {
-      s.prendre(null);
-      s.ouvrir(null);
-      s.selection.choisir(null);
-    }
+    if (e.isComposing) return;
+    const cible = e.target as HTMLElement | null;
+    const pris = clavier.appuyer(e, {
+      champ: estChampTexte(cible) || !!s.ecriture,
+      commande: cible?.matches?.('input[type="range"]') ? 'curseur' : cible?.closest?.('button, a[href]') ? 'bouton' : null,
+      couche: !!racine.querySelector('.voile, .plein:not([hidden])'),
+    });
+    if (pris) e.preventDefault();
   });
+  addEventListener('keyup', (e) => clavier.relacher(e.code));
+  addEventListener('blur', () => clavier.toutRelacher());
+  // Un bouton cliqué ne garde pas le clavier : Espace et Entrée restent au jeu. Atteint avec Tab, il le garde.
+  racine.addEventListener('click', (e) => {
+    if (e.detail > 0) (e.target as Element).closest<HTMLElement>('button')?.blur();
+  });
+  canvas.tabIndex = 0;
+  canvas.addEventListener('pointerdown', () => canvas.focus({ preventScroll: true }));
 
   const annoncer = (texte: string): void => {
     const bandeau = h('div', 'bandeau', h('p', '', texte), bouton('', () => bandeau.remove(), 'D’accord'));
