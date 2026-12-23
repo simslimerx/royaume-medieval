@@ -1,6 +1,7 @@
 import { type EtatJeu, type MeublePose, VERSION_ETAT } from '../jeu/contrat';
 import { graineTexte } from '../rendu/alea';
 import type { Vec } from '../rendu/contrat';
+import { type Boite, boite } from '../rendu/formes';
 import { MEUBLES } from '../donnees/meubles';
 import { contient, versLocal, versMonde } from './geometrie';
 import type { Piece, PlanMaison } from './plan';
@@ -76,9 +77,19 @@ export function contoursMonde(maison: PlanMaison): readonly Vec[][] {
   return res;
 }
 
+const boitesMaisons = new WeakMap<PlanMaison, Boite>();
+/** Boîte d'une maison dans le monde (gardée en mémoire) : de quoi écarter vite celles qui sont loin. */
+export function boiteMaison(maison: PlanMaison): Boite {
+  let b = boitesMaisons.get(maison);
+  if (!b) boitesMaisons.set(maison, (b = boite(contoursMonde(maison).flat())));
+  return b;
+}
+
 /** Maison et pièce sous un point du monde. */
 export function pieceSous(etat: EtatJeu, point: Vec): { maison: PlanMaison; piece: Piece; index: number } | null {
   for (const maison of etat.maisons) {
+    const b = boiteMaison(maison);
+    if (point.x < b.x0 - 1e-6 || point.y < b.y0 - 1e-6 || point.x > b.x1 + 1e-6 || point.y > b.y1 + 1e-6) continue;
     const index = contoursMonde(maison).findIndex((c) => contient(c, point));
     if (index >= 0) return { maison, piece: maison.pieces[index]!, index };
   }

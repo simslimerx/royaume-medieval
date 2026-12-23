@@ -34,11 +34,22 @@ export type { TraceEcrite } from './texte';
 export { changerTexte, longueurTexte, nettoyerTexte, porteUnTexte, texteDe } from './texte';
 
 export type { OptionsRecherche, Poignee } from './cibles';
-export { TOLERANCE_MUR_MAX, centreCible, contourCible, contourMaison, memeCible, mesuresPiece, poignees, quoiSous } from './cibles';
+export { TOLERANCE_MUR_MAX, centreCible, contourCible, contourMaison, memeCible, contourNature, mesuresPiece, natureSous, poignees, quoiSous } from './cibles';
+
+export type { Case } from './masque';
+export { boiteMasque, contientCase, contientPlage, nombreCases } from './masque';
+export {
+  LIEU_PROTEGE, PHRASES_SAUVAGES, animauxDuBloc, brancherCarte, carteBranchee, carteDe, constructible, eauEn, estAMoi, estBuisson, estDecouvert, estEau, genererCarte, lieuxDe, lieuxDecouverts, modeDe, sauvageDe,
+  sauvagesDuBloc,
+} from './monde';
+export type { Devis, DevisDebroussaillage } from './territoire';
+export { agrandirTerrain, blocsVisibles, boiteTerrain, casesDuPinceau, debroussailler, deplacerSauvage, devisDebroussaillage, devisTerrain, enleverSauvage, nouvellePartieCarte, rendreTerrain, surfaceTerrain } from './territoire';
+export { prixCase, prixZone } from './prix-terrain';
+export { PONT_MAX, estRoute } from './ponts';
 
 export type { Historique } from './historique';
 export { annuler, annulerGeste, creerHistorique, debutGeste, finGeste, peutAnnuler, peutRefaire, pousser, refaire } from './historique';
-export { ALLURES, avancer, facteurVitesse, reglerHeure, reglerVitesse } from './horloge';
+export { ALLURES, avancer, climatDe, facteurVitesse, jourDe, reglerHeure, reglerJour, reglerVitesse } from './horloge';
 
 export type { PlanTout } from '../donnees/plans';
 export { PLANS } from '../donnees/plans';
@@ -48,4 +59,4 @@ export { contoursPlan, deserialiserPlans, enregistrerPlan, planToutFait, poserPl
 export type { Lecture, Migrations } from './sauvegarde';
 export { MIGRATIONS, deserialiser, serialiser } from './sauvegarde';
 export type { Magasin, Support } from './stockage';
-export { SECOURS_MAX, creerMagasin, magasinPartie, magasinPlans, supportIndexedDB, supportLocal, supportMemoire, supportsDisponibles } from './stockage';
+export { SECOURS_MAX, creerMagasin, magasinCarte, magasinPartie, magasinPlans, supportIndexedDB, supportLocal, supportMemoire, supportsDisponibles } from './stockage';

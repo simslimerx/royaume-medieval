@@ -3,6 +3,7 @@ import { ficheMobilier } from '../../donnees/mobilier';
 import { hacher } from '../alea';
 import type { ObjetScene, Vec } from '../contrat';
 import { creerMobilier, creerTraceMobilier } from '../mobilier';
+import { boite } from '../formes';
 import { placer } from '../volume';
 import { arbreBleu, chene } from './arbres';
 import { bouleau, sapin, saule } from './arbres-bois';
@@ -12,6 +13,7 @@ import { fougere, herbesHautes, roseaux } from './herbes';
 import { lampadaire } from './luminaires';
 import { coquelicots, lavande, marguerites, roses, tournesols, tulipes } from './massifs';
 import { bacFleurs, potager } from './potager';
+import { type OptionsNeige, enneiger } from './neige';
 import type { DessinPose, DessinTrace } from './registre';
 import { rocher } from './rochers';
 import { cloturePiquets, haie, muretPierre } from './traces';
@@ -54,6 +56,21 @@ const TRACES: Record<Ids<'trace'>, DessinTrace> = {
   rang_vigne: rangVigne,
 };
 
+/** Leur feuillage porte déjà sa neige, touffe par touffe. */
+const NEIGE_AU_FEUILLAGE: ReadonlySet<string> = new Set(['buisson', 'haie', 'bordure_fleurs']);
+/** Ce que retiennent les plantes trop fines pour garder un manteau, et le fer. */
+const FORCE_NEIGE: Record<string, number> = { herbes_hautes: 0.72, roseaux: 0.6, fougere: 0.85, rang_vigne: 0.8, lampadaire: 0.9, cloture_piquets: 0.92, muret_pierre: 0.95 };
+
+/** Planches de terre : la neige y reste blanche, les sillons s'y devinent à peine. */
+const TERREUX: ReadonlySet<string> = new Set(['potager', 'massif_fleurs', 'roses', 'tulipes', 'lavande', 'tournesols', 'marguerites', 'coquelicots', 'bac_fleurs']);
+
+function sousLaNeige(type: string, objets: ObjetScene[], o: OptionsNeige): ObjetScene[] {
+  if (NEIGE_AU_FEUILLAGE.has(type)) return objets;
+  // La couronne des arbres s'en charge elle-même ; seul leur pied passe par ici.
+  const arbre = ficheExterieur(type)?.categorie === 'arbre';
+  return objets.map((q) => (arbre && q.couche === 'exterieurHaut' ? q : enneiger(q, { ...o, force: FORCE_NEIGE[type] ?? 1, ...(TERREUX.has(type) ? { trace: 0.24 } : {}) })));
+}
+
 /** Modèle demandé, ou tiré de la graine s'il n'est pas précisé. */
 const choisirModele = (demande: number | undefined, graine: number, nb: number): number =>
   demande === undefined ? Math.floor(hacher(graine, 91) * nb) : ((Math.floor(demande) % nb) + nb) % nb;
@@ -71,7 +88,9 @@ export function creerExterieur(
   if (!fiche || fiche.mode !== 'pose') throw new Error(`Objet d'extérieur à poser inconnu : ${type}`);
   const graine = options.graine ?? Math.floor(hacher(x, y, 17) * 100000);
   const modele = choisirModele(options.modele, graine, fiche.modeles.length);
-  return POSES[type as Ids<'pose'>]({ fiche, graine, modele, teinte: options.teinte }).map((o) => placer(o, x, y, angle, options.echelle ?? 1));
+  const r = Math.max(fiche.rayon * 1.5, fiche.portee ?? 0) + (fiche.portee ? fiche.rayon * 1.6 : 0.3);
+  const objets = POSES[type as Ids<'pose'>]({ fiche, graine, modele, teinte: options.teinte });
+  return sousLaNeige(type, objets, { boite: { x0: -r, y0: -r, x1: r, y1: r }, graine }).map((o) => placer(o, x, y, angle, options.echelle ?? 1));
 }
 
 /** Objet tracé, mobilier urbain compris, le long d'une ligne (m). Un tracé trop court pour exister ne renvoie rien. */
@@ -87,5 +106,7 @@ export function creerTrace(type: string, trace: Vec[], options: { graine?: numbe
   if (!debut || propre.length < 2) return [];
   const graine = options.graine ?? Math.floor(hacher(debut.x, debut.y, 17) * 100000);
   const modele = choisirModele(options.modele, graine, fiche.modeles.length);
-  return TRACES[type as Ids<'trace'>]({ fiche, trace: propre, graine, modele, ferme });
+  const b = boite(propre);
+  const m = fiche.largeur + 0.4;
+  return sousLaNeige(type, TRACES[type as Ids<'trace'>]({ fiche, trace: propre, graine, modele, ferme }), { boite: { x0: b.x0 - m, y0: b.y0 - m, x1: b.x1 + m, y1: b.y1 + m }, graine: 1 });
 }

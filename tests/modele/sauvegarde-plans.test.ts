@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { VERSION_ETAT } from '../../src/jeu/contrat';
 import {
   PLANS, type Support, deserialiser, deserialiserPlans, enregistrerPlan, etatDeDemonstration, etatInitial, magasinPartie, magasinPlans, poseMonde, poserPlan, serialiser, serialiserPlans,
   supportIndexedDB, supportLocal, supportMemoire, supprimerPlan,
@@ -71,13 +72,13 @@ describe('sauvegarde', () => {
   });
   it('applique les migrations dans l’ordre', () => {
     const migrations = {
-      1: (b: Record<string, unknown>) => ({ ...b, batiments: b['maisons'], maisons: undefined }),
-      2: (b: Record<string, unknown>) => ({ ...b, maisons: b['batiments'] }),
+      [VERSION_ETAT]: (b: Record<string, unknown>) => ({ ...b, batiments: b['maisons'], maisons: undefined }),
+      [VERSION_ETAT + 1]: (b: Record<string, unknown>) => ({ ...b, maisons: b['batiments'] }),
     };
-    const r = lire(demo(), migrations, 3);
-    expect(r).toMatchObject({ ok: true, etat: { version: 3, maisons: etatDeDemonstration().maisons } });
-    expect(lire(demo(), { 1: () => { throw new Error('oups'); } }, 2)).toMatchObject({ ok: false });
-    expect(lire(demo(), {}, 2)).toMatchObject({ ok: false });
+    const r = lire(demo(), migrations, VERSION_ETAT + 2);
+    expect(r).toMatchObject({ ok: true, etat: { version: VERSION_ETAT + 2, maisons: etatDeDemonstration().maisons } });
+    expect(lire(demo(), { [VERSION_ETAT]: () => { throw new Error('oups'); } }, VERSION_ETAT + 1)).toMatchObject({ ok: false });
+    expect(lire(demo(), {}, VERSION_ETAT + 1)).toMatchObject({ ok: false });
   });
 });
 

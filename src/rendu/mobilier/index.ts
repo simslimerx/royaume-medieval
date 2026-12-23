@@ -1,9 +1,11 @@
 import { MOBILIER, ficheMobilier, texteLibreDe } from '../../donnees/mobilier';
 import { hacher } from '../alea';
 import type { ObjetScene, Vec } from '../contrat';
+import { boite } from '../formes';
 import { varierDe } from '../palette';
 import { placer } from '../volume';
 import { abreuvoir, fontaine, puits } from './eau';
+import { mobilierSousLaNeige, traceSousLaNeige } from './hiver';
 import { brasero, lanterneJardin, lanterneMurale, torcheJardin } from './lumieres';
 import { charrette, etal, tonneauxCaisses } from './marche';
 import { kiosque, statue } from './monuments';
@@ -87,17 +89,19 @@ export function creerMobilier(
   const graine = options.graine ?? Math.floor(hacher(x, y, 17) * 100000);
   const modele = choisirModele(options.modele, graine, fiche.modeles.length);
   const tirage = (k: number): number => hacher(graine, k, 613);
-  return POSES[type as Ids<'pose'>]({
+  const surface = texteLibreDe(type, modele);
+  const objets = POSES[type as Ids<'pose'>]({
     fiche,
     graine,
     modele,
     teinte: options.teinte,
-    surface: texteLibreDe(type, modele),
+    surface,
     texte: options.texte,
     usure: 0.15 + 0.7 * tirage(0),
     tirage,
     nuance: (couleur, k, force = 0.1) => varierDe(couleur, tirage(k + 100), tirage(k + 200), force),
-  }).map((o) => placer(o, x, y, angle, options.echelle ?? 1));
+  });
+  return mobilierSousLaNeige(type, objets, fiche, modele, graine, surface, options.texte).map((o) => placer(o, x, y, angle, options.echelle ?? 1));
 }
 
 /** Objet tracé le long d'une ligne (m). Un tracé trop court pour exister ne renvoie rien. */
@@ -112,5 +116,5 @@ export function creerTraceMobilier(type: string, trace: Vec[], options: { graine
   if (!debut || propre.length < 2) return [];
   const graine = options.graine ?? Math.floor(hacher(debut.x, debut.y, 17) * 100000);
   const modele = choisirModele(options.modele, graine, fiche.modeles.length);
-  return TRACES[type as Ids<'trace'>]({ fiche, trace: propre, graine, modele, ferme, surface: texteLibreDe(type, modele), texte: options.texte });
+  return traceSousLaNeige(type, TRACES[type as Ids<'trace'>]({ fiche, trace: propre, graine, modele, ferme, surface: texteLibreDe(type, modele), texte: options.texte }), boite(propre), fiche.largeur);
 }

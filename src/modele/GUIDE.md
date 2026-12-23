@@ -146,6 +146,38 @@ Rien de ce qui est passé à `sauver` ne se perd, même si la page se recharge d
 - `reparations` : phrases à montrer si la liste n'est pas vide.
 - `partie.support()` vaut `null` avant la première écriture, puis le nom du support utilisé. S'il vaut `'memoire'`, la partie sera perdue en fermant l'onglet : préviens le joueur.
 
+## La carte (étape 2)
+
+Deux sortes de partie : **Atelier** (`etat.carte` absent, terrain de 20 × 20 m, inchangé) et **Carte** (`etat.carte` présent). `modeDe(etat)` les distingue. Toutes les commandes de ce guide marchent dans les deux ; en Carte, elles refusent en plus ce qui sort de son terrain.
+
+```ts
+import { climatPour, generateur } from '../carte';
+brancherCarte(generateur, climatPour);                       // UNE fois au démarrage, avant de créer ou de charger une partie
+const etat = nouvellePartieCarte({ taille: 'moyenne', graine });
+const partie = magasinCarte();                               // à part de magasinPartie(), qui garde l'Atelier
+```
+La carte générée n'est ni dans l'état ni dans la sauvegarde : `carteDe(etat)` la rend (la même référence à chaque appel).
+
+**Agrandir son terrain au doigt**
+```ts
+const cases = casesDuPinceau(base, pointsDuDoigt, rayonM);   // pendant le geste
+const devis = devisTerrain(base, cases);                     // { acceptees, refusees, prix, raison? } : à dessiner
+const r = agrandirTerrain(base, cases);                      // au lever du doigt ; rendreTerrain pour l'inverse
+```
+`agrandirTerrain` prend ce qui est possible et laisse le reste, avec un `avis`. `rendreTerrain` refuse en bloc si le terrain serait coupé, ou si quelque chose est posé dessus. **Le prix est provisoire** et n'est jamais payé à l'étape 2.
+
+**Dessiner le terrain possédé et le brouillard.** `etat.carte.possede` (cases de 1 m) et `etat.carte.decouvert` (cellules de 8 m) sont des `Masque` : `lignes[y]` donne les plages `[début, fin exclue, …]`. Une ligne inchangée garde sa référence : ne redessine que les autres. Pour une case : `estAMoi(etat, x, y)`, `estDecouvert(etat, x, y)` (en mètres). Mini-carte : lire `decouvert.lignes`, et ne montrer que `lieuxDecouverts(etat)`. `boiteTerrain(etat)` cadre la caméra sur chez soi (bouton maison).
+
+**Nature.** Le moteur dessine `sauvagesDuBloc(etat, bx, by)` et `animauxDuBloc(etat, bx, by)` pour les `blocsVisibles(etat, boite)`, jamais ceux du générateur : les buissons enlevés, et les herbes sur lesquelles on a bâti, n'y sont plus. `natureSous(etat, point, { tolerance })` dit quel sauvage ou lieu est touché, à demander quand `quoiSous` ne rend rien ; `contourNature` l'entoure ; `enleverSauvage` et `deplacerSauvage` refusent un arbre ou un rocher avec la phrase à montrer.
+
+**Débroussailler.** Un buisson sauvage gêne comme un arbre (« Un buisson gêne : débroussaille-le d’abord. »), mais le joueur l'enlève lui-même : `debroussailler(etat, sauvageId)` pour un seul, `debroussailler(etat, casesDuPinceau(etat, points, rayon))` pour une zone peinte. Seulement sur son terrain ; annulable comme le reste. C'est immédiat et gratuit à l'étape 2 ; le résultat porte déjà `devis` (`{ buissons, materiaux: { outils }, jours }`), et `devisDebroussaillage(etat, ou)` le donne d'avance, pour l'étape 3. Fougères, herbes hautes et roseaux ne gênent pas.
+
+**Routes.** Un tracé dont la fiche a la catégorie `route` (ou `route: true`) peut enjamber l'eau entre deux rives à soi, sur `PONT_MAX` (30) mètres. Ses `ponts` donnent les portions à dessiner en pont, en mètres depuis le premier point de `trace`.
+
+**Calendrier.** `avancer` compte les jours (`horloge.jour`). `climatDe(etat)` donne saison, date, neige et gel ; en Atelier, toujours l'été. `jourDe(etat)` : jours écoulés, avec la fraction. `reglerJour(etat, n)` sert aux essais.
+
+**Annuler** rend ou reprend le terrain, mais ne remet jamais le brouillard.
+
 ## Toutes les fonctions
 
 Sauf mention, `→ R` veut dire `ResultatDetaille`.
@@ -207,6 +239,16 @@ Sans `decalage`, une copie se pose au premier endroit libre à côté.
 - `deplacerTrace(etat, id, d, { bloquer? }) → R` · `changerTrace(etat, id, { modele?, ferme? }) → R` · `dupliquerTrace(etat, id, decalage?) → R` · `supprimerTrace(etat, id) → R`
 - `changerTexte(etat, cible, texte) → R` · `porteUnTexte(etat, cible) → boolean` · `texteDe(etat, cible) → string | undefined` · `longueurTexte(type) → number` (0 : pas de texte) · `nettoyerTexte(brut, max?) → string`
 
+### Carte
+- `brancherCarte(generateur, climatPour)` · `carteBranchee() → boolean` · `nouvellePartieCarte({ taille, graine }) → EtatJeu` · `modeDe(etat) → 'atelier' | 'carte'` · `carteDe(etat) → Carte | null` · `genererCarte({ graine, taille }) → Carte`
+- `casesDuPinceau(etat, points, rayon) → Case[]` · `devisTerrain(etat, cases) → Devis` · `agrandirTerrain(etat, cases) → R` · `rendreTerrain(etat, cases) → R`
+- `estAMoi(etat, x, y)` · `estDecouvert(etat, x, y)` · `surfaceTerrain(etat)` · `boiteTerrain(etat)` · `prixCase(etat, x, y)` · `prixZone(etat, cases)`
+- `contientCase(masque, x, y)` · `contientPlage(masque, y, debut, fin)` · `nombreCases(masque)` · `boiteMasque(masque)`
+- `blocsVisibles(etat, boite)` · `sauvagesDuBloc(etat, bx, by)` · `animauxDuBloc(etat, bx, by)` · `sauvageDe(etat, id)` · `enleverSauvage(etat, id) → R` · `deplacerSauvage(etat, id, point) → R`
+- `debroussailler(etat, sauvageId | cases) → R` (avec `devis`) · `devisDebroussaillage(etat, sauvageId | cases) → DevisDebroussaillage` · `estBuisson(sauvage) → boolean`
+- `lieuxDe(etat)` · `lieuxDecouverts(etat)` · `natureSous(etat, point, { tolerance }) → CibleNature[]` · `contourNature(etat, cible)`
+- `constructible(carte, x, y)` · `estEau(carte, x, y)` · `eauEn(carte, x, y)` · `estRoute(type)` · `PONT_MAX`
+
 ### Toucher et sélection
 - `quoiSous(etat, point, { tolerance, toleranceSommet?, toleranceMur?, toleranceObjet?, genres?, toitsOuverts?, maisonId?, preferer? }) → Cible[]` · `memeCible(a, b) → boolean`
 - `contourCible(etat, cible) → { points, ferme } | null` · `contourMaison(maison) → Vec[][]` · `centreCible(etat, cible) → Vec | null`
@@ -214,6 +256,7 @@ Sans `decalage`, une copie se pose au premier endroit libre à côté.
 - `mesuresPiece(etat, maisonId, pieceId) → { surface, cotes: { milieu, longueur }[] } | null`
 
 ### Temps
+- `jourDe(etat)` · `climatDe(etat) → Climat` · `reglerJour(etat, jour) → R`
 - `avancer(etat, dtSecondes) → EtatJeu` · `reglerHeure(etat, heure) → R` · `reglerVitesse(etat, 0 | 1 | 2 | 3) → R` · `facteurVitesse(vitesse) → number` (0, 1, 2, 3 : à afficher tel quel, « ×2 »)
 
 ### Historique (100 pas ; l'heure n'en fait pas partie)
@@ -228,7 +271,7 @@ Un plan personnel se pose avec la même commande `poserPlan`. La liste vit hors 
 
 ### Sauvegarde
 - `serialiser(etat) → string` · `deserialiser(texte) → { ok, etat, reparations } | { ok: false, raison }` · `serialiserPlans` · `deserialiserPlans`
-- `magasinPartie()` · `magasinPlans()` → `Magasin` : `charger()`, `sauver(valeur)`, `sauverMaintenant(valeur?)`, `finir()`, `effacer()`, `support()`
+- `magasinPartie()` (Atelier) · `magasinCarte()` · `magasinPlans()` → `Magasin` : `charger()`, `sauver(valeur)`, `sauverMaintenant(valeur?)`, `finir()`, `effacer()`, `support()`
 
 ## Ce que font les limites
 

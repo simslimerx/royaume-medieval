@@ -2,7 +2,7 @@ import { bruit1 } from './alea';
 import type { Couche, Env, Lumiere, ObjetScene, Vec } from './contrat';
 import { tracer } from './encre';
 import { REFLET_METAL, peindreReflet } from './metaux';
-import { PALETTE, alpha, lireCouleur } from './palette';
+import { PALETTE, alpha, lireCouleur, melanger } from './palette';
 
 /**
  * Ordre de rendu :
@@ -69,6 +69,9 @@ export const estDedans = (l: Lumiere): boolean => !!l.decoupe && (!!l.remplit ||
 /** Scintillement d'une flamme à un instant donné, autour de 1. */
 export const vacillement = (l: Lumiere, temps: number): number =>
   l.scintille ? 1 + 0.09 * bruit1(temps * 7 + l.x * 3.7, 5) + 0.05 * bruit1(temps * 17 + l.y * 5.3, 9) : 1;
+
+/** Couleur des ombres portées : violette sur l'herbe, plus claire et plus bleue à mesure que la neige couvre le sol. */
+export const teinteOmbre = (env: Env): string => (env.climat && env.climat.neige > 0 ? melanger(PALETTE.ombre, '#94a5d2', 0.85 * Math.min(1, env.climat.neige)) : PALETTE.ombre);
 
 const calques = new Map<string, CanvasRenderingContext2D>();
 
@@ -183,7 +186,7 @@ export function rendreScene(ctx: CanvasRenderingContext2D, objets: readonly Obje
     if (!c) return;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalCompositeOperation = 'source-in';
-    c.fillStyle = PALETTE.ombre;
+    c.fillStyle = teinteOmbre(env);
     c.fillRect(0, 0, c.canvas.width, c.canvas.height);
     ctx.globalCompositeOperation = 'multiply';
     ctx.globalAlpha = env.ombre.force;

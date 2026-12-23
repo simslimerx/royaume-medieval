@@ -5,9 +5,11 @@ import { contourDentele, ovale } from '../formes';
 import { PALETTE, alpha, assombrir, eclaircir, melanger, varierDe } from '../palette';
 import { terreBattue } from '../textures';
 import { biseau, ombreContact, ombreInterne, ombreVolume, versLumiere } from '../volume';
-import { type Dome, type TeintesFeuillage, creerFeuillage, ombreFeuillage, peindreFeuillage, teintesDepuis, varierTeintes } from './feuillage';
+import { CADUC, type Dome, type TeintesFeuillage, creerFeuillage, ombreFeuillage, peindreFeuillage, teintesDepuis, varierTeintes } from './feuillage';
 import { type EspeceFleur, peindreFleur } from './fleurs';
+import { feuillesMortes } from './feuilles-mortes';
 import type { DessinPose } from './registre';
+import { FEUILLES, FLORAISON, auMoment, etatDe, etatPropre, faner, hauteurPlantee, verdure } from './saisons';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -30,7 +32,8 @@ export const buisson: DessinPose = ({ fiche, graine, modele, teinte }) => {
     const d = Math.hypot(x, y) * R * alea.entre(0.85, 1.15);
     return { x: Math.cos(a) * d, y: Math.sin(a) * d, r: r * R * alea.entre(0.92, 1.08), h };
   });
-  const f = creerFeuillage(domes, graine, { dent: 0.085, festons: 26 });
+  const f = creerFeuillage(domes, graine, { dent: 0.085, festons: 26, cycle: CADUC });
+  const tapis = feuillesMortes(R, graine, CADUC, def.teintes);
   const teintes = varierTeintes(teinte && modele !== 2 ? teintesDepuis(teinte) : def.teintes, graine);
   const rose = teinte ?? alea.choix(ROSES);
   const fleurs =
@@ -46,9 +49,17 @@ export const buisson: DessinPose = ({ fiche, graine, modele, teinte }) => {
     {
       couche: 'exterieurBas',
       dessiner(ctx, env) {
-        ombreContact(ctx, ovale(0, 0, R * 0.85, R * 0.85, graine), 0.25, 0.35);
+        tapis(ctx, env);
+        const general = etatDe(env);
+        const etat = general && etatPropre(general, graine);
+        ombreContact(ctx, ovale(0, 0, R * 0.85, R * 0.85, graine), 0.25, 0.35 * (etat ? 1 - 0.75 * etat.h : 1));
         peindreFeuillage(ctx, env, f, teintes, { ep: TRAIT.fort * 0.8 });
-        for (const p of fleurs) peindreFleur(ctx, 'rose', p.x, p.y, p.r, varierDe(rose, p.g % 1, (p.g * 7) % 1, 0.1), p.g);
+        for (const q of fleurs) {
+          const p = auMoment(q, etat, [0.55, 1, 0.3, 0], (q.g * 3) % 1);
+          if (!p) continue;
+          const c = varierDe(rose, p.g % 1, (p.g * 7) % 1, 0.1);
+          peindreFleur(ctx, 'rose', p.x, p.y, p.r, etat ? faner(c, etat) : c, p.g);
+        }
       },
       dessinerOmbre: (ctx, env) => ombreFeuillage(ctx, f, 0, fiche.hauteur * 0.85, env),
     },
@@ -119,7 +130,9 @@ export const massifFleurs: DessinPose = ({ fiche, graine, modele, teinte }) => {
   return [
     {
       couche: 'exterieurBas',
-      dessiner(ctx) {
+      dessiner(ctx, env) {
+        const general = etatDe(env);
+        const etat = general && etatPropre(general, graine);
         ombreContact(ctx, terre, 0.16, 0.35);
         terreBattue(ctx, terre, { graine, teinte: assombrir(PALETTE.terre, 0.32) });
         ombreInterne(ctx, terre, 0.18, 0.5);
@@ -128,10 +141,21 @@ export const massifFleurs: DessinPose = ({ fiche, graine, modele, teinte }) => {
           biseau(ctx, p, 0.045, 0.9);
         }
         // Tout le feuillage d'abord, puis les fleurs : elles restent lisibles.
+        if (etat) {
+          for (const p of plants) {
+            const q = auMoment(p, etat, FEUILLES, (p.g * 3) % 1);
+            if (q) rosette(ctx, q.x, q.y, q.r * 1.55, verdure(q.feuille, etat), q.g);
+          }
+          for (const p of plants) {
+            const q = auMoment(p, etat, FLORAISON, (p.g * 7) % 1);
+            if (q) peindreFleur(ctx, q.espece, q.x + q.dx, q.y + q.dy, q.r, faner(q.couleur, etat), q.g);
+          }
+          return;
+        }
         for (const q of plants) rosette(ctx, q.x, q.y, q.r * 1.55, q.feuille, q.g);
         for (const q of plants) peindreFleur(ctx, q.espece, q.x + q.dx, q.y + q.dy, q.r, q.couleur, q.g);
       },
-      dessinerOmbre: (ctx, env) => ombreVolume(ctx, bord, fiche.hauteur * 0.7, env),
+      dessinerOmbre: (ctx, env) => ombreVolume(ctx, bord, fiche.hauteur * 0.7 * hauteurPlantee(env), env),
     },
   ];
 };

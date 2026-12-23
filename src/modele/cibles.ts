@@ -1,8 +1,10 @@
 import { type ExterieurTrace, ficheExterieur } from '../donnees/exterieur';
-import type { Cible, EtatJeu } from '../jeu/contrat';
+import type { Cible, CibleNature, EtatJeu } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { decaler, polygoneRegulier, ruban } from '../rendu/formes';
-import { contoursMonde, maisonDe, poseMonde, tailleMeuble } from './etat';
+import { boitePoint, elargir, maisonsAutour, meublesDehorsAutour, meublesDeMaison, objetsAutour, tracesAutour } from './index-spatial';
+import { estDecouvert, lieuxDe, lieuxDecouverts, rayonCouronne, rayonSauvage, sauvageDe, sauvagesPres, zoneLieu } from './monde';
+import { boiteMaison, contoursMonde, maisonDe, poseMonde, tailleMeuble } from './etat';
 import { aire, boite, contient, cote, distance, distancePolygone, fois, milieu, plus, projeter, rectangle, versMonde } from './geometrie';
 import { centreMaison } from './maisons';
 import { type PlanMaison, contoursExterieurs, placerOuvertures, segmentsMur } from './plan';
@@ -52,10 +54,13 @@ export function quoiSous(etat: EtatJeu, point: Vec, options: OptionsRecherche): 
   const ouvert = (id: string): boolean => !options.toitsOuverts || options.toitsOuverts.includes(id);
   let sousToit = false;
 
-  for (const maison of etat.maisons) {
+  // Sur une grande carte, seul ce qui est autour du doigt est examiné.
+  const ici = boitePoint(point);
+  const marge = Math.max(tol, tSommet, tMur, tObjet);
+  const proches = maisonsAutour(etat, ici, marge + 4);
+  for (const maison of proches) {
     const contours = contoursMonde(maison);
-    const b = boite(contours.flat());
-    const marge = Math.max(tol, tSommet, tMur, tObjet);
+    const b = boiteMaison(maison);
     if (point.x < b.x0 - marge || point.y < b.y0 - marge || point.x > b.x1 + marge || point.y > b.y1 + marge) continue;
     const dedans = contours.some((c) => contient(c, point));
     if (dedans && !ouvert(maison.id)) sousToit = true;
@@ -85,7 +90,9 @@ export function quoiSous(etat: EtatJeu, point: Vec, options: OptionsRecherche): 
     }
   }
 
-  etat.meubles.forEach((m, i) => {
+  // Un meuble peut dépasser un peu de sa maison : 4 m de marge suffisent largement. L'ordre de pose est gardé.
+  const poses = etat.meubles.length <= 64 ? etat.meubles : [...proches.flatMap((m) => meublesDeMaison(etat, m.id)), ...meublesDehorsAutour(etat, elargir(ici, tObjet)).filter((m) => m.maisonId === null)];
+  poses.forEach((m, i) => {
     if (options.maisonId && m.maisonId !== options.maisonId) return;
     if (m.maisonId !== null ? !ouvert(m.maisonId) : sousToit) return;
     const p = poseMonde(etat, m);
@@ -95,7 +102,7 @@ export function quoiSous(etat: EtatJeu, point: Vec, options: OptionsRecherche): 
     if (d <= tObjet) ajouter(d === 0 ? -1 : 5, d === 0 ? l * h - i * 1e-6 : d, { genre: 'meuble', meubleId: m.id });
   });
   if (!options.maisonId) {
-    for (const e of etat.exterieurs) {
+    for (const e of objetsAutour(etat, elargir(ici, tObjet))) {
       if (estGrand(e)) {
         const bord = distancePolygone(empriseObjet(e)!, point);
         if (bord > Math.min(tObjet, MARGE_GRAND)) continue;
@@ -108,7 +115,7 @@ export function quoiSous(etat: EtatJeu, point: Vec, options: OptionsRecherche): 
       if (d <= Math.max(rayonPied(e), 0.3) + tObjet && !sousToit) ajouter(3, d, { genre: 'exterieur', exterieurId: e.id });
       else if (d <= rayonTotal(e)) ajouter(7, d, { genre: 'exterieur', exterieurId: e.id });
     }
-    for (const t of etat.traces) {
+    for (const t of tracesAutour(etat, elargir(ici, tObjet))) {
       const demi = largeurTrace(t.type) / 2;
       const d = Math.min(...segmentsTrace(t).map(([a, b]) => projeter(point, a, b).d)) - demi;
       if (d <= tObjet && !sousToit) ajouter(d <= 0 ? 3 : 5, Math.max(0, d), { genre: 'trace', traceId: t.id });
@@ -119,6 +126,30 @@ export function quoiSous(etat: EtatJeu, point: Vec, options: OptionsRecherche): 
   const faveur = (c: Cible): number => (preferer && preferer.genre !== 'piece' && preferer.genre !== 'maison' && memeCible(c, preferer) ? 0 : 1);
   const partie = (c: Cible): number => (preferer && estPartie(c, preferer) ? 0 : 1);
   return trouvees.sort((a, b) => faveur(a.cible) - faveur(b.cible) || a.rang - b.rang || partie(a.cible) - partie(b.cible) || a.ecart - b.ecart).map((t) => t.cible);
+}
+
+/** Sauvages et lieux découverts sous un point, du plus petit au plus large. Vide en Atelier. À interroger quand `quoiSous` ne trouve rien. */
+export function natureSous(etat: EtatJeu, point: Vec, options: { tolerance: number }): CibleNature[] {
+  if (!etat.carte || !estDecouvert(etat, point.x, point.y)) return [];
+  const tol = Math.min(1, options.tolerance / 2);
+  const res: { cible: CibleNature; rang: number }[] = [];
+  for (const s of sauvagesPres(etat, boitePoint(point), 4)) {
+    const d = distance(s, point);
+    if (d <= Math.max(0.3, rayonSauvage(s)) + tol) res.push({ cible: { genre: 'sauvage', sauvageId: s.id }, rang: d });
+    else if (d <= rayonCouronne(s)) res.push({ cible: { genre: 'sauvage', sauvageId: s.id }, rang: 100 + d });
+  }
+  for (const l of lieuxDecouverts(etat)) if (distance(l, point) <= l.rayon + tol) res.push({ cible: { genre: 'lieu', lieuId: l.id }, rang: 50 + l.rayon });
+  return res.sort((a, b) => a.rang - b.rang).map((x) => x.cible);
+}
+
+/** Contour d'un sauvage ou d'un lieu, pour l'entourer ; null s'il n'existe plus. */
+export function contourNature(etat: EtatJeu, cible: CibleNature): { points: Vec[]; ferme: boolean } | null {
+  if (cible.genre === 'lieu') {
+    const l = lieuxDe(etat).find((x) => x.id === cible.lieuId);
+    return l ? { points: zoneLieu(l), ferme: true } : null;
+  }
+  const s = sauvageDe(etat, cible.sauvageId);
+  return s ? { points: polygoneRegulier(s.x, s.y, rayonCouronne(s), 28), ferme: true } : null;
 }
 
 /** Deux cibles désignent-elles la même chose ? */

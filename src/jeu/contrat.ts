@@ -17,13 +17,14 @@
  *   - Les types peuvent être complétés par des champs FACULTATIFS ; un champ existant
  *     ne change ni de nom ni de sens sans l'accord du chef d'orchestre.
  */
+import type { TailleCarte } from '../carte/contrat';
 import type { Vec } from '../rendu/contrat';
 import type { PlanMaison } from '../modele/plan';
 
 // ───────────────────────────── État du jeu ─────────────────────────────
 
 /** Numéro de version du format de sauvegarde. À augmenter à chaque changement incompatible. */
-export const VERSION_ETAT = 1;
+export const VERSION_ETAT = 2;
 
 /** Le terrain de l'étape 1 : une seule parcelle rectangulaire. */
 export interface Terrain {
@@ -81,6 +82,14 @@ export interface TracePose {
   ferme: boolean;
   /** Texte écrit par le joueur, pour les tracés qui en portent un (banderole). */
   texte?: string;
+  /** Route seulement : les portions au-dessus de l'eau, à dessiner en pont. Calculé par le modèle. */
+  ponts?: readonly Pont[];
+}
+
+/** Portion d'une route au-dessus de l'eau, en mètres parcourus le long de `trace` depuis son premier point. */
+export interface Pont {
+  debut: number;
+  fin: number;
 }
 
 /** Le temps du jeu. */
@@ -88,10 +97,43 @@ export interface Horloge {
   heure: number; // 0..24
   /** 0 = en pause ; 1 = une journée en `DUREE_JOUR_S` secondes réelles ; 2 et 3 = plus vite. */
   vitesse: 0 | 1 | 2 | 3;
+  /** Jours entiers écoulés depuis le début de la partie (partie sur la carte). Absent en Atelier : pas de calendrier. */
+  jour?: number;
 }
 
 /** Durée réelle d'une journée de jeu à la vitesse 1, en secondes. */
 export const DUREE_JOUR_S = 240;
+
+/**
+ * Ensemble de cases d'une grille. `lignes[y]` donne les plages occupées de la ligne : [début, fin exclue, début, fin exclue…],
+ * croissantes et jamais collées. Une ligne inchangée garde sa référence d'un état à l'autre.
+ */
+export interface Masque {
+  largeur: number;
+  hauteur: number;
+  lignes: readonly (readonly number[])[];
+}
+
+/** Arbre ou rocher sauvage enlevé (`x` absent) ou déplacé. Toujours vide à l'étape 2 : il faudra un bûcheron ou un carrier. */
+export interface SauvageChange {
+  id: string;
+  x?: number;
+  y?: number;
+  angle?: number;
+}
+
+/** Ce que l'état retient d'une partie sur la carte. La carte elle-même se refabrique et n'est jamais enregistrée. */
+export interface PartieCarte {
+  graine: number;
+  taille: TailleCarte;
+  /** VERSION_GENERATEUR à la création de la partie. */
+  generateur: number;
+  /** Cases de 1 m possédées, toujours d'un seul tenant. */
+  possede: Masque;
+  /** Cellules découvertes du brouillard (COTE_CELLULE_BROUILLARD m de côté). */
+  decouvert: Masque;
+  sauvages: readonly SauvageChange[];
+}
 
 export interface EtatJeu {
   version: number;
@@ -104,6 +146,8 @@ export interface EtatJeu {
   horloge: Horloge;
   /** Compteur d'identifiants, tenu par le modèle : ne jamais le modifier, toujours copier l'état avec `{ ...etat }`. */
   compteur?: number;
+  /** Présent : partie sur la carte (`terrain` couvre alors toute la carte). Absent : Atelier. */
+  carte?: PartieCarte;
 }
 
 // ───────────────────────────── Désigner une chose ─────────────────────────────
@@ -118,6 +162,9 @@ export type Cible =
   | { genre: 'meuble'; meubleId: string }
   | { genre: 'exterieur'; exterieurId: string }
   | { genre: 'trace'; traceId: string };
+
+/** Partie sur la carte : arbre, rocher ou buisson sauvage, et lieu à découvrir. On les montre, on ne les modifie pas. */
+export type CibleNature = { genre: 'sauvage'; sauvageId: string } | { genre: 'lieu'; lieuId: string };
 
 // ───────────────────────────── Résultat d'une commande ─────────────────────────────
 

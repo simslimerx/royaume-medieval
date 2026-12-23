@@ -5,7 +5,8 @@ import { type EtatModele, numeros, pieceSous, poseMonde, rattacherA, tailleMeubl
 import { aimanterMeuble } from './aimants';
 import { NE_TOURNE_PAS, PORTEE_MURALE, estMeubleMural } from './muraux';
 import { estPoint, normaliserAngle, rectangle } from './geometrie';
-import { calerMeuble } from './regles';
+import { chezSoi } from './monde';
+import { calerMeuble, fauteNature } from './regles';
 import { IMMOBILE, INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec, surPlace } from './resultat';
 
 /**
@@ -28,6 +29,11 @@ function installer(etat: EtatJeu, m: MeublePose, point: Vec, angle: number): Meu
     ({ point, angle } = a);
   }
   const c = calerMeuble(etat, point, angle, t.l, t.h);
+  if (!c && !chezSoi(etat, zoneDe(point, angle, t))) return { raison: 'Ce meuble sort de ton terrain.', zone: zoneDe(point, angle, t) };
+  if (!c && !pieceSous(etat, point)) {
+    const nature = fauteNature(etat, zoneDe(point, angle, t));
+    if (nature) return nature;
+  }
   if (!c) return { raison: 'Ce meuble ne tient pas ici : il traverserait un mur.', zone: zoneDe(point, angle, t) };
   // Le centre peut toucher l'axe d'un mur au millionième près : on demande la pièce sous le point visé d'abord.
   const lieu = pieceSous(etat, point) ?? pieceSous(etat, c);

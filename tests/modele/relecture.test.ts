@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Cible, EtatJeu } from '../../src/jeu/contrat';
+import { type Cible, type EtatJeu, VERSION_ETAT } from '../../src/jeu/contrat';
 import {
   type OptionsAimant, PORTEES, aimanterArete, aimanterDeplacement, aimanterPoint, annuler, avancer, changerToit, contourCible, contoursMonde, couperCoin, creerHistorique, creerPiece, creerTraceObjet,
   deplacerArete, deplacerExterieur, deplacerMaison, deplacerMeuble, deplacerOuverture, deplacerPiece, deplacerSommet, deplacerTrace, deserialiser, detacherPiece, etatDeDemonstration, etatInitial, lisserTrace,
@@ -243,7 +243,7 @@ describe('petites corrections', () => {
     const [a, b] = [supportMemoire(), supportMemoire()];
     const bonne = serialiser(etatDeDemonstration());
     await b.ecrire('partie', JSON.stringify({ date: 100, contenu: bonne }));
-    for (const texte of [JSON.stringify({ date: 200, contenu: bonne.replace('"version":1', '"version":9') }), 'abîmé', 'null']) {
+    for (const texte of [JSON.stringify({ date: 200, contenu: bonne.replace(`"version":${VERSION_ETAT}`, '"version":9') }), 'abîmé', 'null']) {
       await a.ecrire('partie', texte);
       const r = await magasinPartie({ supports: [a, b] }).charger();
       expect(r.valeur).toEqual(etatDeDemonstration());

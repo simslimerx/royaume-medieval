@@ -5,9 +5,10 @@ import { boite, ovale, rectangle, tourner } from '../formes';
 import { PALETTE, alpha, assombrir, eclaircir, melanger, varierDe } from '../palette';
 import { fleurette } from '../textures';
 import { biseau, ombreContact, ombreSuspendue, ombreVolume } from '../volume';
-import { type Feuillage, type TeintesFeuillage, type Touffe, creerTouffe, ombreFeuillage, peindreFeuillage, unFeston, varierTeintes } from './feuillage';
+import { type Cycle, type Feuillage, HERBACE, PERSISTANT, type TeintesFeuillage, type Touffe, creerTouffe, ombreFeuillage, peindreFeuillage, unFeston, varierTeintes } from './feuillage';
 import { type Troncon, repartir, troncons } from './parcours';
 import type { DessinTrace } from './registre';
+import { auMoment, etatCourant, etatDe, etatPropre, verdure } from './saisons';
 import { semer } from './vegetation';
 
 type Ctx = CanvasRenderingContext2D;
@@ -31,7 +32,7 @@ function peindreBrins(ctx: Ctx, brins: readonly Brin[]): void {
   ctx.lineCap = 'round';
   ctx.lineWidth = 0.026;
   for (const clair of [false, true]) {
-    ctx.strokeStyle = clair ? melanger(PALETTE.herbe, PALETTE.herbeClaire, 0.5) : assombrir(PALETTE.herbeFoncee, 0.15);
+    ctx.strokeStyle = verdure(clair ? melanger(PALETTE.herbe, PALETTE.herbeClaire, 0.5) : assombrir(PALETTE.herbeFoncee, 0.15), etatCourant());
     ctx.beginPath();
     for (const b of brins) {
       if (b.clair !== clair) continue;
@@ -329,6 +330,9 @@ const HAIES: readonly TeintesFeuillage[] = [
   { creux: '#1d4128', base: '#4d8236', clair: '#a9cb5a' },
 ];
 
+/** Haie libre : elle s'éclaircit l'hiver, mais reste une haie. */
+const HAIE_VIVE: Cycle = { ...HERBACE, densite: [0.95, 1, 0.88, 0.6] };
+
 export const haie: DessinTrace = ({ fiche, trace, graine, modele, ferme }): ObjetScene[] => {
   const alea = creerAlea(graine + modele * 19);
   const lignes = troncons(trace, ferme);
@@ -362,7 +366,7 @@ export const haie: DessinTrace = ({ fiche, trace, graine, modele, ferme }): Obje
       for (const p of semer(alea, nb, 0.17, () => t.point(alea.entre(0, t.longueur), alea.entre(-0.42, 0.42) * W))) fleurs.push({ ...p, r: alea.entre(0.032, 0.05), g: alea.entre(1, 999) });
     }
   }
-  const f: Feuillage = { graine, rayon: W, fond, masses: [{ touffes: touffes.sort((a, b) => a.h - b.h) }], branches: [], festons, dent };
+  const f: Feuillage = { graine, rayon: W, fond, masses: [{ touffes: touffes.sort((a, b) => a.h - b.h) }], branches: [], festons, dent, cycle: taillee ? PERSISTANT : HAIE_VIVE };
   const teintes = varierTeintes(HAIES[modele]!, graine);
   const petale = alea.choix(['#f6ecdc', '#f0b8cc', '#f4e39a']);
   return [
@@ -370,7 +374,12 @@ export const haie: DessinTrace = ({ fiche, trace, graine, modele, ferme }): Obje
       couche: 'exterieurBas',
       dessiner(ctx, env) {
         peindreFeuillage(ctx, env, f, teintes, { ep: TRAIT.fort * 0.85 });
-        for (const p of fleurs) fleurette(ctx, p.x, p.y, p.r, varierDe(petale, p.g % 1, (p.g * 7) % 1, 0.06));
+        const general = etatDe(env);
+        const etat = general && etatPropre(general, graine);
+        for (const q of fleurs) {
+          const p = auMoment(q, etat, [1, 1, 0.1, 0], (q.g * 3) % 1);
+          if (p) fleurette(ctx, p.x, p.y, p.r, varierDe(petale, p.g % 1, (p.g * 7) % 1, 0.06));
+        }
       },
       dessinerOmbre: (ctx, env) => ombreFeuillage(ctx, f, 0, fiche.hauteur * 0.85, env, 0),
     },

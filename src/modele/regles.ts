@@ -1,9 +1,12 @@
 import { type ExterieurPose as DefPose, ficheExterieur } from '../donnees/exterieur';
-import type { EtatJeu, ExterieurPose, Terrain, TracePose } from '../jeu/contrat';
+import type { EtatJeu, ExterieurPose, MeublePose, Terrain, TracePose } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { type Boite, polygoneRegulier } from '../rendu/formes';
-import { contoursMonde } from './etat';
-import { aire, boite, cote, croix, distance, distancePolygone, enfoncement, intersection, largeurMin, moins, penetration, plus, rectangle, scalaire, segmentDans } from './geometrie';
+import { boiteMaison, contoursMonde, tailleMeuble } from './etat';
+import { maisonsAutour, objetsAutour, tracesAutour } from './index-spatial';
+import { LIEU_PROTEGE, PHRASES_SAUVAGES, chezSoi, gene, lieuxDe, maisonsPres, rayonSauvage, sauvagesPres, zoneLieu, zoneSauvage } from './monde';
+import { estRoute, examinerTrace } from './ponts';
+import { aire, boite, cote, croix, distance, distancePolygone, enfoncement, intersection, largeurMin, moins, penetration, plus, projeter, rectangle, scalaire, segmentDans } from './geometrie';
 import { type PlanMaison, TOLERANCE, estConvexe } from './plan';
 import type { Faute } from './resultat';
 
@@ -38,6 +41,9 @@ export const RAISONS = {
   maison: 'Cette maison chevaucherait la maison voisine.',
   arbre: 'Un arbre ou un objet se trouve à cet endroit.',
   trace: 'Une clôture passe à cet endroit.',
+  route: 'Une route passe à cet endroit.',
+  chezSoi: 'La pièce sort de ton terrain.',
+  objetDehors: 'Cet objet sort de ton terrain.',
   objet: 'Un autre objet occupe déjà cette place.',
 } as const;
 
@@ -121,8 +127,9 @@ const loin = (contour: readonly Vec[], points: readonly Vec[], marge: number): b
 
 export const eloignes = (a: readonly Vec[], b: readonly Vec[]): boolean => loin(a, b, 0);
 
-const touchePied = (contour: readonly Vec[], e: ExterieurPose): boolean => {
-  const r = rayonPied(e) - TOLERANCE;
+const touchePied = (contour: readonly Vec[], e: ExterieurPose): boolean => toucheRond(contour, e, rayonPied(e));
+const toucheRond = (contour: readonly Vec[], e: Vec, rayon: number): boolean => {
+  const r = rayon - TOLERANCE;
   const a = boiteDe(contour);
   if (e.x < a.x0 - r || e.x > a.x1 + r || e.y < a.y0 - r || e.y > a.y1 + r) return false;
   return distancePolygone(contour, e) < r;
@@ -176,17 +183,57 @@ function traverse(contour: readonly Vec[], t: Pick<TracePose, 'trace' | 'ferme'>
   return null;
 }
 
+// ───────────────────────────── Sur la carte ─────────────────────────────
+
+/** Emprise d'un objet du dehors qui doit être chez soi : son rectangle au jeu près, ou son pied. */
+function solOccupe(e: ExterieurPose): Vec[] {
+  const t = tailleObjet(e);
+  const r = Math.max(0.05, rayonPied(e) - TOLERANCE);
+  if (!t || Math.min(t.l, t.h) < 2 * JEU_OBJET + 0.1) return polygoneRegulier(e.x, e.y, r, 8, Math.PI / 8);
+  return rectangle(e.x, e.y, t.l - 2 * JEU_OBJET, t.h - 2 * JEU_OBJET, e.angle);
+}
+
+/** Ce qui, d'une chose posée, n'est pas sur son terrain ; null si tout va bien (toujours, en Atelier). */
+export function horsDeChezSoi(etat: EtatJeu, x: { maison?: PlanMaison; objet?: ExterieurPose; meuble?: MeublePose; trace?: TracePose }): Vec[] | null {
+  if (!etat.carte) return null;
+  if (x.maison) return contoursMonde(x.maison).find((c) => !chezSoi(etat, c)) ?? null;
+  if (x.objet && estMural(x.objet.type)) return null;
+  if (x.objet) return chezSoi(etat, solOccupe(x.objet)) ? null : (empriseObjet(x.objet) ?? solOccupe(x.objet));
+  if (x.meuble) {
+    const { l, h } = tailleMeuble(x.meuble);
+    const c = noyau(x.meuble, x.meuble.angle, l, h);
+    return chezSoi(etat, c) ? null : c;
+  }
+  if (!x.trace) return null;
+  const r = examinerTrace(etat, x.trace);
+  return 'ponts' in r ? null : (r.zone ?? x.trace.trace);
+}
+
+/** Ce que la nature interdit sous un contour convexe : arbres et rochers sauvages, lieux à découvrir. */
+export function fauteNature(etat: EtatJeu, contour: readonly Vec[]): Faute | null {
+  if (!etat.carte) return null;
+  const s = sauvagesPres(etat, boiteDe(contour)).find((x) => gene(x) && toucheRond(contour, x, rayonSauvage(x)));
+  if (s) return { raison: PHRASES_SAUVAGES[s.sorte], zone: zoneSauvage(s) };
+  const lieu = lieuxDe(etat).find((x) => toucheRond(contour, x, x.rayon));
+  return lieu ? { raison: LIEU_PROTEGE, zone: zoneLieu(lieu) } : null;
+}
+
 /**
  * Vérifie les pièces `touchees` (identifiants) d'un ensemble de maisons : terrain, forme, chevauchements, arbres, clôtures.
  * Les autres pièces ne servent que d'obstacles : un défaut ancien ailleurs ne bloque jamais un geste.
  * `tolerance` : chevauchement accepté (m). `rigide` : simple déplacement, la forme n'a pas à être revue.
  */
 export function verifierPieces(etat: EtatJeu, maisons: readonly PlanMaison[], touchees: ReadonlySet<string>, tolerance = TOLERANCE, rigide = false): Faute | null {
-  const toutes = maisons.flatMap((m) => contoursMonde(m).map((contour, i) => ({ contour, id: m.pieces[i]!.id, maison: m.id })));
+  const cibles = maisons.filter((m) => m.pieces.some((p) => touchees.has(p.id)));
+  if (!cibles.length) return null;
+  // Seules les maisons proches comptent : sur la carte, il y en a des centaines.
+  const zone = boite(cibles.flatMap((m) => { const b = boiteMaison(m); return [{ x: b.x0, y: b.y0 }, { x: b.x1, y: b.y1 }]; }));
+  const toutes = maisonsPres(maisons, zone, 1).flatMap((m) => contoursMonde(m).map((contour, i) => ({ contour, id: m.pieces[i]!.id, maison: m.id })));
   const actives = toutes.filter((p) => touchees.has(p.id));
   for (const { contour } of actives) {
     const dehors = contour.filter((p) => !dansTerrain(etat.terrain, p));
     if (dehors.length) return { raison: RAISONS.terrain, zone: contour };
+    if (!chezSoi(etat, contour)) return { raison: RAISONS.chezSoi, zone: [...contour] };
     const f = rigide ? null : fauteDeForme(contour);
     if (f) return f;
   }
@@ -198,7 +245,7 @@ export function verifierPieces(etat: EtatJeu, maisons: readonly PlanMaison[], to
         return { raison: q.maison === p.maison || actives.length === 1 ? RAISONS.voisine : RAISONS.maison, zone: intersection(p.contour, q.contour) };
       }
     }
-    for (const e of etat.exterieurs) {
+    for (const e of objetsAutour(etat, boiteDe(p.contour))) {
       if (!estMural(e.type) && touchePied(p.contour, e)) return { raison: RAISONS.arbre, zone: empriseObjet(e) ?? polygoneRegulier(e.x, e.y, rayonPied(e), 12) };
       const emprise = empriseObjet(e);
       if (!emprise || !mord(p.contour, emprise)) continue;
@@ -206,10 +253,12 @@ export function verifierPieces(etat: EtatJeu, maisons: readonly PlanMaison[], to
       const deja = etat.maisons.some((m) => m.pieces.some((x, i) => x.id === p.id && mord(contoursMonde(m)[i]!, emprise)));
       if (!deja) return { raison: RAISONS.arbre, zone: emprise };
     }
-    for (const t of etat.traces) {
+    for (const t of tracesAutour(etat, boiteDe(p.contour))) {
       const s = traverse(p.contour, t);
-      if (s) return { raison: RAISONS.trace, zone: s };
+      if (s) return { raison: estRoute(t.type) ? RAISONS.route : RAISONS.trace, zone: s };
     }
+    const nature = fauteNature(etat, p.contour);
+    if (nature) return nature;
   }
   return null;
 }
@@ -220,8 +269,14 @@ function fautePied(etat: EtatJeu, e: ExterieurPose): Faute | null {
   const zone = polygoneRegulier(e.x, e.y, r, 12);
   if (!dansTerrain(etat.terrain, e, r)) return { raison: 'Cet objet sort du terrain.', zone };
   if (estMural(e.type)) return null;
-  for (const m of etat.maisons) for (const c of contoursMonde(m)) if (touchePied(c, e)) return { raison: 'Il y a une maison à cet endroit.', zone };
-  return null;
+  for (const m of maisonsAutour(etat, boite([e]), r + 1)) for (const c of contoursMonde(m)) if (touchePied(c, e)) return { raison: 'Il y a une maison à cet endroit.', zone };
+  if (!etat.carte) return null;
+  if (horsDeChezSoi(etat, { objet: e })) return { raison: RAISONS.objetDehors, zone: empriseObjet(e) ?? zone };
+  // On ne pose rien EN PLEIN sur un arbre ou un rocher sauvage ; à côté, si.
+  const s = sauvagesPres(etat, boite([e])).find((x) => gene(x) && distance(x, e) < rayonSauvage(x));
+  if (s) return { raison: PHRASES_SAUVAGES[s.sorte], zone: zoneSauvage(s) };
+  const lieu = lieuxDe(etat).find((x) => distance(x, e) < x.rayon + r - JEU_OBJET);
+  return lieu ? { raison: LIEU_PROTEGE, zone: zoneLieu(lieu) } : null;
 }
 
 /** L'emprise entière tient sur le terrain, hors des maisons et des autres grands objets, à `JEU_OBJET` près. */
@@ -229,10 +284,12 @@ export function fauteEmprise(etat: EtatJeu, e: ExterieurPose): Faute | null {
   const emprise = empriseObjet(e);
   if (!emprise) return null;
   if (emprise.some((p) => !dansTerrain(etat.terrain, p, -JEU_OBJET))) return { raison: 'Cet objet sort du terrain.', zone: emprise };
-  if (etat.maisons.some((m) => contoursMonde(m).some((c) => mord(c, emprise)))) return { raison: 'Il y a une maison à cet endroit.', zone: emprise };
-  return voisinsGrands(etat, e).some((c) => mord(c, emprise)) ? { raison: RAISONS.objet, zone: emprise } : null;
+  if (horsDeChezSoi(etat, { objet: e })) return { raison: RAISONS.objetDehors, zone: emprise };
+  if (maisonsAutour(etat, boiteDe(emprise), 1).some((m) => contoursMonde(m).some((c) => mord(c, emprise)))) return { raison: 'Il y a une maison à cet endroit.', zone: emprise };
+  if (voisinsGrands(etat, e).some((c) => mord(c, emprise))) return { raison: RAISONS.objet, zone: emprise };
+  return estGrand(e) ? fauteNature(etat, solOccupe(e)) : null;
 }
-const voisinsGrands = (etat: EtatJeu, e: ExterieurPose): Vec[][] => (estGrand(e) ? etat.exterieurs.filter((x) => x.id !== e.id && estGrand(x)).map((x) => empriseObjet(x)!) : []);
+const voisinsGrands = (etat: EtatJeu, e: ExterieurPose): Vec[][] => (estGrand(e) ? objetsAutour(etat, boite([e])).filter((x) => x.id !== e.id && estGrand(x)).map((x) => empriseObjet(x)!) : []);
 
 export const fauteExterieur = (etat: EtatJeu, e: ExterieurPose): Faute | null => fauteEmprise(etat, e) ?? fautePied(etat, e);
 
@@ -261,7 +318,7 @@ export function calerPied(etat: EtatJeu, e: ExterieurPose): Vec | null {
   let p = borner(etat.terrain, e, r);
   for (let k = 0; k < 8; k++) {
     if (!fautePied(etat, { ...e, ...p })) return p;
-    for (const c of etat.maisons.flatMap((m) => contoursMonde(m))) {
+    for (const c of maisonsAutour(etat, boite([p]), r + 1).flatMap((m) => contoursMonde(m))) {
       if (!touchePied(c, { ...e, ...p })) continue;
       const d = enfoncement(c, p);
       const face = c.map((_, i) => cote(c, i)).find((f) => Math.abs(scalaire(moins(p, f.a), f.n) - d) < 1e-9)!;
@@ -271,16 +328,21 @@ export function calerPied(etat: EtatJeu, e: ExterieurPose): Vec | null {
   return null;
 }
 
-export function fauteTrace(etat: EtatJeu, t: Pick<TracePose, 'trace' | 'ferme'>): Faute | null {
+export function fauteTrace(etat: EtatJeu, t: Pick<TracePose, 'type' | 'trace' | 'ferme'>): Faute | null {
   const dehors = t.trace.filter((p) => !dansTerrain(etat.terrain, p));
   if (dehors.length) return { raison: 'Le tracé sort du terrain.', zone: dehors };
-  for (const m of etat.maisons) {
+  for (const m of maisonsAutour(etat, boite(t.trace), 1)) {
     for (const c of contoursMonde(m)) {
       const s = traverse(c, t);
       if (s) return { raison: 'Le tracé traverse une maison.', zone: s };
     }
   }
-  return null;
+  if (!etat.carte) return null;
+  const r = examinerTrace(etat, t);
+  if (!('ponts' in r)) return r;
+  // Une route mène à un lieu à découvrir et peut le traverser ; une clôture, non.
+  const lieu = estRoute(t.type) ? undefined : lieuxDe(etat).find((l) => segmentsTrace(t).some(([a, b]) => projeter(l, a, b).d < l.rayon - JEU_OBJET));
+  return lieu ? { raison: LIEU_PROTEGE, zone: zoneLieu(lieu) } : null;
 }
 
 /** Emprise d'un meuble réduite du jeu accepté. */
@@ -321,13 +383,14 @@ export function enTravers(contours: readonly (readonly Vec[])[], c: Vec, angle: 
 
 /** Position valable la plus proche pour un meuble (monde), dans la pièce sous son centre ou dehors ; null s'il ne tient pas. */
 export function calerMeuble(etat: EtatJeu, centre: Vec, angle: number, l: number, h: number): Vec | null {
-  const contours = etat.maisons.flatMap((m) => contoursMonde(m));
+  const contours = maisonsAutour(etat, boite([centre]), Math.max(l, h) * 2 + 3).flatMap((m) => contoursMonde(m));
   const piece = contours.find((c) => enfoncement(c, centre) <= 0);
-  return piece ? calerDansPiece(piece, centre, angle, l, h) : calerDehors(etat.terrain, contours, centre, angle, l, h);
+  return piece ? calerDansPiece(piece, centre, angle, l, h) : calerDehors(etat, contours, centre, angle, l, h);
 }
 
 /** Pousse un meuble hors des maisons, sans quitter le terrain ; null s'il faudrait l'emmener trop loin. */
-export function calerDehors(terrain: Terrain, contours: readonly (readonly Vec[])[], centre: Vec, angle: number, l: number, h: number): Vec | null {
+export function calerDehors(etat: EtatJeu, contours: readonly (readonly Vec[])[], centre: Vec, angle: number, l: number, h: number): Vec | null {
+  const { terrain } = etat;
   const depart = plus(centre, ramener(terrain, rectangle(centre.x, centre.y, l, h, angle)));
   let c = depart;
   const proches = contours.filter((p) => !loin(p, [centre], Math.max(l, h) * 2 + 2));
@@ -340,7 +403,10 @@ export function calerDehors(terrain: Terrain, contours: readonly (readonly Vec[]
       c = plus(c, { x: sortie.x * (1 + 1e-6), y: sortie.y * (1 + 1e-6) });
       bouge = true;
     }
-    if (!bouge) return rectangle(c.x, c.y, l, h, angle).every((p) => dansTerrain(terrain, p)) && distance(c, depart) < Math.max(l, h) + 1 ? c : null;
+    if (bouge) continue;
+    if (!rectangle(c.x, c.y, l, h, angle).every((p) => dansTerrain(terrain, p)) || distance(c, depart) >= Math.max(l, h) + 1) return null;
+    const sol = noyau(c, angle, l, h);
+    return chezSoi(etat, sol) && !fauteNature(etat, sol) ? c : null;
   }
   return null;
 }

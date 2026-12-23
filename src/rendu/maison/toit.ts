@@ -3,12 +3,15 @@ import { creerAlea, hacher } from '../alea';
 import type { Env, Vec } from '../contrat';
 import { TRAIT, ajouter, contourEncre, ligneEncre, petitsTraits, remplir, tracer } from '../encre';
 import { aire, boite, decaler, ovale, rectangle, tourner } from '../formes';
+import { neigeSur } from '../exterieur/neige';
+import { etatDe } from '../exterieur/saisons';
 import { PALETTE, alpha, assombrir, eclaircir, melanger, varierDe } from '../palette';
 import { ardoises, bardeaux, blocsPierre, chaume, planches, tuiles } from '../textures';
 import { biseau, eclairerPan, ombreContact, ombreVolume, versLumiere } from '../volume';
 import type { LigneToit, Pan, Toit } from './geometrie-toit';
 import { creteLauzes, creteMetal } from './textures-riches';
-import { couvrirRiche, poserEpis } from './toits-riches';
+import { enneigerCrete, enneigerPans, ourlerNeige } from './toit-neige';
+import { type ToitDuMoment, couvrirRiche, poserEpis } from './toits-riches';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -351,7 +354,7 @@ function bordure(ctx: Ctx, m: MateriauToit, ligne: LigneToit, dehors: Vec, face:
   });
 }
 
-export function dessinerToit(ctx: Ctx, toit: Toit, m: MateriauToit, graine: number): void {
+export function dessinerToit(ctx: Ctx, toit: Toit, m: ToitDuMoment, graine: number): void {
   const retrait = m.texture === 'chaume' ? -0.17 : 0.045;
   ctx.lineCap = 'round';
   const visibles = toit.pans.filter((p) => p.visibles.length);
@@ -398,6 +401,8 @@ export function dessinerToit(ctx: Ctx, toit: Toit, m: MateriauToit, graine: numb
     }
   });
   if (m.texture === 'chaume') rapiecer(ctx, m, visibles, graine + 80);
+  const hiver = m.hiver && m.hiver.neige > 0.002 ? m.hiver : null;
+  if (hiver) enneigerPans(ctx, plans, hiver, graine);
 
   // Bords d'abord, puis les noues en creux, puis arêtiers et faîtages par-dessus.
   const bords = toit.lignes.filter((l) => l.type === 'egout' || l.type === 'rive');
@@ -407,6 +412,7 @@ export function dessinerToit(ctx: Ctx, toit: Toit, m: MateriauToit, graine: numb
     let n = { x: (ligne.b.y - ligne.a.y) / l, y: -(ligne.b.x - ligne.a.x) / l };
     if (toit.altitude({ x: milieu.x + n.x * 0.05, y: milieu.y + n.y * 0.05 }) > 0.01) n = { x: -n.x, y: -n.y };
     bordure(ctx, m, ligne, n, face(Math.atan2(n.y, n.x)), graine + i);
+    if (hiver) ourlerNeige(ctx, ligne, n, hiver, graine + i);
   });
   toit.lignes.filter((l) => l.type === 'noue').forEach((n, i) => {
     ctx.strokeStyle = alpha(PALETTE.fondOmbre, 0.1);
@@ -421,8 +427,12 @@ export function dessinerToit(ctx: Ctx, toit: Toit, m: MateriauToit, graine: numb
   });
   // L'arêtier part du haut : on oriente chaque ligne vers le bas.
   const versLeBas = (l: LigneToit): LigneToit => (toit.altitude(l.a) >= toit.altitude(l.b) ? l : { ...l, a: l.b, b: l.a });
-  toit.lignes.filter((l) => l.type === 'aretier').forEach((l, i) => crete(ctx, versLeBas(l), m.aretier, m, graine + 100 + i));
-  toit.lignes.filter((l) => l.type === 'faitage').forEach((l, i) => crete(ctx, l, m.faitage, m, graine + 200 + i));
+  for (const [type, style, k] of [['aretier', m.aretier, 100], ['faitage', m.faitage, 200]] as const) {
+    toit.lignes.filter((l) => l.type === type).forEach((l, i) => {
+      crete(ctx, type === 'aretier' ? versLeBas(l) : l, style, m, graine + k + i);
+      if (hiver) enneigerCrete(ctx, l, type === 'faitage', style === 'paille', hiver, graine + k + i);
+    });
+  }
   if (m.epis) poserEpis(ctx, toit, m.epis, graine);
 }
 
@@ -469,12 +479,18 @@ export function dessinerCheminee(ctx: Ctx, env: Env, p: Vec, angle: number, grai
   const trou = rectangle(0, 0, 0.46, 0.28);
   remplir(ctx, trou, assombrir(PALETTE.fondOmbre, 0.2));
   contourEncre(ctx, trou, { ep: TRAIT.moyen, graine: graine + 1 });
+  const etat = etatDe(env);
+  // La couronne blanchit, sauf au bord du conduit, que la fumée tient au chaud.
+  if (etat) neigeSur(ctx, [rectangle(0, 0, 0.82, 0.62), rectangle(0, 0, 0.54, 0.36)], etat.neige * 0.8, env.nuit, { graine, taille: 0.45, regle: 'evenodd' });
   ctx.restore();
 }
 
 /** Fumée légère, emportée vers le haut à droite. */
 export function dessinerFumee(ctx: Ctx, env: Env, p: Vec, graine: number): void {
   const n = 11;
+  const etat = etatDe(env);
+  // Blanche sur blanc, elle ne se verrait plus : l'hiver elle tire vers le gris bleu.
+  const teinte = etat ? melanger(PALETTE.tissuCreme, '#8f93ab', 0.75 * etat.neige) : PALETTE.tissuCreme;
   for (let i = 0; i < n; i++) {
     const t = (i + ((env.temps * 0.35) % 1)) / n;
     const x = p.x + t * 1.5 + Math.sin(t * 7 + graine) * 0.16 * (0.3 + t);
@@ -482,7 +498,7 @@ export function dessinerFumee(ctx: Ctx, env: Env, p: Vec, graine: number): void 
     const r = 0.1 + t * 0.34;
     const a = 0.5 * (1 - t) ** 1.2 * Math.min(1, t * 9 + 0.3);
     for (const k of [1, 0.7, 0.42]) {
-      ctx.fillStyle = alpha(PALETTE.tissuCreme, a * 0.62);
+      ctx.fillStyle = alpha(teinte, a * 0.62);
       tracer(ctx, ovale(x - r * (1 - k) * 0.3, y - r * (1 - k) * 0.3, r * k, r * k * 0.86, graine + i, 0.1));
       ctx.fill();
     }

@@ -4,8 +4,10 @@ import { TRAIT, contourEncre } from '../encre';
 import { ovale } from '../formes';
 import { PALETTE, alpha, assombrir, eclaircir, melanger } from '../palette';
 import { bomber, ombreContact, ombreVolume } from '../volume';
-import { type Dome, type TeintesFeuillage, creerFeuillage, ombreFeuillage, peindreFeuillage, teintesDeNuit, teintesDepuis, varierTeintes } from './feuillage';
+import { feuillesMortes } from './feuilles-mortes';
+import { CADUC, type Cycle, type Dome, type TeintesFeuillage, creerFeuillage, ombreFeuillage, peindreFeuillage, teintesDeNuit, teintesDepuis, varierTeintes } from './feuillage';
 import type { DemandePose, DessinPose } from './registre';
+import { etatDe, fondre } from './saisons';
 
 /** Silhouettes : dômes en fraction du rayon de la couronne. Tournées et déformées par la graine. */
 type Silhouette = readonly (readonly [x: number, y: number, r: number, h: number])[];
@@ -17,6 +19,8 @@ export interface Espece {
   branches: readonly number[];
   /** Teinte vers laquelle le feuillage s'éteint la nuit, s'il est assez pâle pour y briller. */
   nuit?: string;
+  /** Ce que les saisons font à son feuillage ; caduc et roux si rien n'est dit. */
+  cycle?: Cycle;
 }
 
 /** Éteint un feuillage pâle à la tombée du jour. */
@@ -50,11 +54,17 @@ const ARBRE_BLEU: Espece = {
     { creux: '#322a5c', base: '#7269aa', clair: '#cbc0e6' },
   ],
   branches: [0, 0],
+  // Arbre de conte : il vire au prune et au rose avant de tomber.
+  cycle: {
+    ...CADUC, printemps: { creux: '#3f5f8a', base: '#86aed0', clair: '#dcebf0' }, force: [0.4, 0, 0.9, 1],
+    automne: [{ creux: '#4a2450', base: '#96528f', clair: '#e3a3b8' }, { creux: '#54263f', base: '#ab5278', clair: '#efb09a' }],
+  },
 };
 
 export function arbre(d: DemandePose, espece: Espece): { objets: ObjetScene[]; teintes: TeintesFeuillage; rayon: number; domes: Dome[] } {
   const { fiche, graine, modele } = d;
   const alea = creerAlea(graine + modele * 101);
+  const cycle = espece.cycle ?? CADUC;
   const rayon = fiche.rayon * alea.entre(0.93, 1.07);
   const tour = alea.entre(0, 6.283);
   const miroir = alea.chance(0.5) ? -1 : 1;
@@ -64,7 +74,8 @@ export function arbre(d: DemandePose, espece: Espece): { objets: ObjetScene[]; t
     return { x: u * Math.cos(tour) - v * Math.sin(tour), y: u * Math.sin(tour) + v * Math.cos(tour), r: r * alea.entre(0.92, 1.08) * rayon, h };
   });
   const teintes = varierTeintes(d.teinte ? teintesDepuis(d.teinte) : espece.teintes[modele]!, graine);
-  const f = creerFeuillage(domes, graine, { dent: rayon * 0.054, branches: espece.branches[modele] });
+  const f = creerFeuillage(domes, graine, { dent: rayon * 0.054, branches: espece.branches[modele], cycle });
+  const tapis = feuillesMortes(rayon, graine, cycle, teintes);
   const pied = fiche.rayonPied ?? rayon * 0.15;
   const tronc = piedDeTronc(pied, graine);
   return {
@@ -74,7 +85,8 @@ export function arbre(d: DemandePose, espece: Espece): { objets: ObjetScene[]; t
     objets: [
       {
         couche: 'exterieurBas',
-        dessiner(ctx) {
+        dessiner(ctx, env) {
+          tapis(ctx, env);
           // L'herbe s'assombrit sous la couronne ; racines et tronc apparaissent si elle s'efface.
           ombreContact(ctx, tronc, pied * 1.6, 0.5);
           ctx.fillStyle = PALETTE.bois;
@@ -125,8 +137,13 @@ export const arbreBleu: DessinPose = (d) => {
   objets.unshift({
     couche: 'exterieurBas',
     dessiner(ctx, env) {
+      const etat = etatDe(env);
+      // Ces feuilles d'ornement laissent la place aux vraies feuilles mortes, puis à la neige.
+      const garde = etat ? fondre(etat, [0.6, 1, 0.4, 0]) * (1 - etat.neige) : 1;
+      if (garde <= 0.004) return;
       const t = teintesDeNuit(teintes, env.nuit);
       ctx.save();
+      if (etat) ctx.globalAlpha *= garde;
       ctx.strokeStyle = alpha(assombrir(teintes.creux, 0.4), 0.7);
       ctx.lineWidth = TRAIT.detail;
       for (const f of feuilles) {

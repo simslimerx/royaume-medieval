@@ -8,8 +8,9 @@ import { ombreContact, ombreInterne, ombreVolume, versLumiere } from '../volume'
 import { gerbeLavande, paquerette, tournesol, tulipe } from './corolles';
 import { type TeintesFeuillage, ton } from './feuillage';
 import { peindreFleur } from './fleurs';
-import { PROFIL_FEUILLE, axeCourbe, face, lame, peindreLame, teintesDuMoment } from './pinceaux';
+import { PROFIL_FEUILLE, axeCourbe, face, lame, peindreLame, reduireLame, teintesDuMoment } from './pinceaux';
 import type { DessinPose } from './registre';
+import { FEUILLES, FLORAISON, type Quatre, auMoment, etatDe, etatPropre, faner, fondre, hauteurPlantee, verdure } from './saisons';
 import { rosette, semer } from './vegetation';
 
 /** Massifs d'une seule espèce. Chaque espèce a son port : rangs, coussin ou semis naturel dans l'herbe. */
@@ -36,6 +37,8 @@ interface Massif {
   ecart: number;
   /** Nombre de pieds visé (inutile pour des rangs, que l'écart remplit). */
   nb?: number;
+  /** Fleurs ouvertes à chaque saison, si l'espèce a la sienne. */
+  floraison?: Quatre;
   feuilles: readonly string[];
   /** Feuillage de tous les pieds d'abord, puis les fleurs par-dessus. */
   feuillage(ctx: Ctx, p: Pied, L: Vec): void;
@@ -104,22 +107,34 @@ const massif = (modeles: readonly Massif[]): DessinPose => ({ fiche, graine, mod
       couche: 'exterieurBas',
       dessiner(ctx: Ctx, env: Env) {
         const L = versLumiere(ctx);
+        const general = etatDe(env);
+        const etat = general && etatPropre(general, graine);
         ctx.save();
         ctx.lineJoin = ctx.lineCap = 'round';
         if (sauvage) {
-          ombreContact(ctx, ovale(0, 0, R * 0.5, R * 0.42, graine), R * 0.34, 0.4);
-          const t = teintesDuMoment(HERBE_SAUVAGE, env);
-          for (const b of brins) peindreLame(ctx, b.f, ton(t, 0.3 + b.v * 0.5), ton(t, 0.1 + b.v * 0.4), alpha(assombrir(t.creux, 0.5), 0.8), TRAIT.detail * 0.8, L);
+          ombreContact(ctx, ovale(0, 0, R * 0.5, R * 0.42, graine), R * 0.34, 0.4 * (etat ? 1 - 0.85 * etat.h : 1));
+          const t = teintesDuMoment(HERBE_SAUVAGE, env, graine);
+          for (const b of brins) peindreLame(ctx, etat ? reduireLame(b.f, 0.55 + 0.45 * fondre(etat, FEUILLES)) : b.f, ton(t, 0.3 + b.v * 0.5), ton(t, 0.1 + b.v * 0.4), alpha(assombrir(t.creux, 0.5), 0.8), TRAIT.detail * 0.8, L);
         } else {
           ombreContact(ctx, terre, 0.12, 0.35);
           terreBattue(ctx, terre, { graine, teinte: assombrir(PALETTE.terre, 0.3) });
           ombreInterne(ctx, terre, 0.12, 0.45);
         }
-        for (const p of pieds) def.feuillage(ctx, p, L);
-        for (const p of pieds) def.corolle(ctx, p, L);
+        for (const p of pieds) {
+          const q = auMoment(p, etat, FEUILLES, (p.g * 3) % 1, (u, t) => ({ feuille: verdure(u.feuille, t) }));
+          if (q) def.feuillage(ctx, q, L);
+        }
+        for (const p of pieds) {
+          const q = auMoment(p, etat, def.floraison ?? FLORAISON, (p.g * 7) % 1, (u, t) => ({ couleur: faner(u.couleur, t) }));
+          if (q) def.corolle(ctx, q, L);
+        }
         ctx.restore();
       },
-      dessinerOmbre: (ctx, env) => ombreVolume(ctx, sauvage ? ovale(0, 0, R * 0.66, R * 0.54, graine) : sol, fiche.hauteur * (sauvage ? 0.75 : 0.6), env),
+      dessinerOmbre(ctx, env) {
+        // Des fleurs sauvages fanées ne laissent rien au sol ; une planche garde sa butte de terre.
+        const k = hauteurPlantee(env, sauvage ? 0.05 : 0.2);
+        ombreVolume(ctx, sauvage ? ovale(0, 0, R * 0.66 * k, R * 0.54 * k, graine) : sol, fiche.hauteur * (sauvage ? 0.75 : 0.6) * k, env);
+      },
     },
   ];
 };
@@ -141,7 +156,7 @@ const lavandier = (port: Port, couleurs: readonly string[], ecart: number, fleur
 export const lavande = massif([lavandier('rangs', ['#7b62c4', '#8a70d0', '#6d5ab8'], 0.4, 0.25), lavandier('rond', ['#6f74cc', '#8c84dc', '#a58fdf'], 0.4, 0.27, 14)]);
 
 const tulipier = (port: Port, couleurs: readonly string[], ecart: number): Massif => ({
-  port, couleurs, ecart, fleur: 0.165, nb: 24, feuilles: ['#5b9a6e', '#4a8a5c', '#6fa870'],
+  port, couleurs, ecart, fleur: 0.165, nb: 24, floraison: [1, 1, 0.1, 0], feuilles: ['#5b9a6e', '#4a8a5c', '#6fa870'],
   feuillage: (ctx, p, L) => feuillesLongues(ctx, p, L, 3, p.r * 1.8, p.r * 0.6),
   corolle: (ctx, p, L) => tulipe(ctx, p.x, p.y, p.r, p.couleur, p.a, L),
 });
@@ -162,14 +177,14 @@ export const marguerites = massif([
 ]);
 
 const soleils = (port: Port, couleurs: readonly string[], ecart: number, fleur: number, nb?: number): Massif => ({
-  port, couleurs, ecart, nb, fleur, feuilles: ['#4c8a34', '#3d7a38', '#669a3a'],
+  port, couleurs, ecart, nb, fleur, floraison: [0.12, 1, 0.85, 0], feuilles: ['#4c8a34', '#3d7a38', '#669a3a'],
   feuillage: (ctx, p, L) => feuillesLongues(ctx, p, L, 5, p.r * 1.5, p.r * 0.85),
   corolle: (ctx, p, L) => tournesol(ctx, p.x, p.y, p.r, p.couleur, p.a, L),
 });
 export const tournesols = massif([soleils('rond', ['#f7c325', '#f2b01e'], 0.6, 0.34, 7), soleils('rangs', ['#f5c93a', '#e98f24', '#c9582a'], 0.62, 0.29)]);
 
 const ponceau = (couleurs: readonly string[], bleuets: boolean): Massif => ({
-  port: 'semis', couleurs, fleur: 0.16, ecart: 0.28, nb: 19, feuilles: ['#5f8f45', '#4d8040'],
+  port: 'semis', couleurs, floraison: [0.7, 1, 0.12, 0], fleur: 0.16, ecart: 0.28, nb: 19, feuilles: ['#5f8f45', '#4d8040'],
   feuillage: (ctx, p, L) => feuillesLongues(ctx, p, L, 4, p.r * 1.45, p.r * 0.5, 4),
   corolle(ctx, p, L) {
     // Un pied sur trois porte un bleuet, dans le second modèle.

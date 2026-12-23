@@ -1,6 +1,8 @@
 import type { Cible, EtatJeu, MeublePose } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
-import { type Numeros, contoursMonde, poseMonde, rattacherA } from './etat';
+import { boitePoint, registre } from './index-spatial';
+import { maisonsPres } from './monde';
+import { type Numeros, boiteMaison, contoursMonde, poseMonde, rattacherA } from './etat';
 import { aire, boite, contient, distance, fois, moins, plus, projeter, scalaire, unitaire, versLocal } from './geometrie';
 import { type Ouverture, type Piece, type PlanMaison, type SegmentMur, TOLERANCE, placerOuvertures, segmentsMur } from './plan';
 import { MEUBLE_COINCE, type Projet, rangerMeubles } from './rangement';
@@ -213,14 +215,19 @@ function ajusterOuvertures(maison: PlanMaison, avant: ReadonlyMap<string, TypeMu
 /** Rattache chaque meuble à la maison qui le contient, après l'avoir rangé si un mur le gênait. */
 function rattacherMeubles(avant: EtatJeu, brouillon: Brouillon, maisons: readonly PlanMaison[], poses: ReadonlyMap<string, Vec>): readonly MeublePose[] {
   let change = brouillon.meubles !== avant.meubles;
+  const [avantes, apres] = [registre(avant.maisons), registre(maisons)];
+  const changees = maisons.filter((m) => !avantes.refs.has(m));
+  const zone = changees.length ? boite(changees.flatMap((m) => { const b = boiteMaison(m); return [{ x: b.x0, y: b.y0 }, { x: b.x1, y: b.y1 }]; })) : null;
   const meubles = brouillon.meubles.map((m) => {
     const range = poses.get(m.id);
-    const ancienne = avant.maisons.find((h) => h.id === m.maisonId);
-    const nouvelle = maisons.find((h) => h.id === m.maisonId);
+    // Un meuble du jardin loin de tout ce qui change ne change pas.
+    if (m.maisonId === null && !range && (!zone || m.x < zone.x0 - 1 || m.y < zone.y0 - 1 || m.x > zone.x1 + 1 || m.y > zone.y1 + 1)) return m;
+    const ancienne = m.maisonId === null ? undefined : avantes.ids.get(m.maisonId);
+    const nouvelle = m.maisonId === null ? undefined : apres.ids.get(m.maisonId);
     // Une maison déplacée ou tournée garde les mêmes pièces : ses meubles suivent sans rien changer.
     if (!range && m.maisonId !== null && nouvelle && ancienne?.pieces === nouvelle.pieces) return m;
     const pose = { ...poseMonde(brouillon, m), ...range };
-    const lieu = maisons.find((x) => contoursMonde(x).some((c) => contient(c, pose))) ?? null;
+    const lieu = maisonsPres(maisons, boitePoint(pose), 1).find((x) => contoursMonde(x).some((c) => contient(c, pose))) ?? null;
     if (!lieu && m.maisonId === null && !range) return m;
     if (lieu && lieu.id === m.maisonId && distance(versLocal(lieu, pose), m) < 1e-9) return m;
     change = true;
@@ -245,8 +252,9 @@ export function conclure(
 ): ResultatDetaille {
   const { poses } = rangerMeubles(avant, brouillon);
   const { maisons: groupees, scissions, seule } = regrouper(brouillon.maisons, touchees, brouillon.n);
-  const revoir = groupees.map((m) => !avant.maisons.some((a) => a.pieces === m.pieces && a.ouvertures === m.ouvertures));
-  const types = revoir.some((r, i) => r && groupees[i]!.ouvertures.length) ? typesOuvertures(avant.maisons.filter((m) => !groupees.includes(m))) : new Map<string, TypeMur>();
+  const { refs } = registre(avant.maisons);
+  const revoir = groupees.map((m) => !refs.has(m) && !avant.maisons.some((a) => a.pieces === m.pieces && a.ouvertures === m.ouvertures));
+  const types = revoir.some((r, i) => r && groupees[i]!.ouvertures.length) ? typesOuvertures(avant.maisons.filter((m) => !registre(groupees).refs.has(m))) : new Map<string, TypeMur>();
   const retirees: Ouverture[] = [];
   const ouverturesChangees: string[] = [];
   const maisons = groupees.map((m, i) => {
@@ -263,11 +271,12 @@ export function conclure(
   if (retirees.length === 1) avis.push(phrase(retirees[0]!, 'n’avait plus de place, elle est retirée.'));
   else if (retirees.length) avis.push(`${retirees.length} portes et fenêtres n’avaient plus de place, elles sont retirées.`);
   // Une fusion : une maison qui existait a rejoint une autre, tout entière.
-  const reunies = avant.maisons.filter((m) => brouillon.maisons.some((x) => x.id === m.id) && !maisons.some((x) => x.id === m.id)).length;
+  const reunies = avant.maisons.filter((m) => !registre(maisons).ids.has(m.id) && brouillon.maisons.some((x) => x.id === m.id)).length;
   if (reunies) avis.push(reunies === 1 ? 'Les deux maisons n’en font plus qu’une, sous le même toit.' : 'Ces maisons n’en font plus qu’une, sous le même toit.');
   if (scissions) avis.push(scissions === 1 && seule && !options.suppression ? SEULE : PLUSIEURS);
   avis.push(options.avis, ...ouverturesChangees);
-  const entres = etat.meubles.filter((m) => m.maisonId !== null && avant.meubles.some((x) => x.id === m.id && x.maisonId === null)).length;
+  const dehors = etat.meubles === avant.meubles ? null : new Set(avant.meubles.filter((m) => m.maisonId === null).map((m) => m.id));
+  const entres = dehors ? etat.meubles.filter((m) => m.maisonId !== null && dehors.has(m.id)).length : 0;
   const deplaces = poses.size;
   // Bloqué par un meuble : la phrase le dit déjà.
   if (deplaces && options.avis !== MEUBLE_COINCE) avis.push(deplaces === 1 ? 'Un meuble gênait le mur, il est rangé juste à côté.' : `${deplaces} meubles gênaient le mur, ils sont rangés juste à côté.`);

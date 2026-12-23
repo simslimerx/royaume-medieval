@@ -6,10 +6,11 @@ import { PALETTE, alpha, assombrir, eclaircir, varier } from '../palette';
 import { biseau, ombreContact, ombreVolume, versLumiere } from '../volume';
 import { fruit } from './arbres-fruitiers';
 import { feuilleLobee, gerbeLavande, paquerette, peindreFeuilleLobee, pensee } from './corolles';
-import { type Feuillage, type Touffe, creerTouffe, ombreFeuillage, peindreFeuillage, ton, varierTeintes } from './feuillage';
+import { CADUC, type Cycle, type Feuillage, HERBACE, type Touffe, creerTouffe, ombreFeuillage, peindreFeuillage, ton, varierTeintes } from './feuillage';
 import { repartir, troncons } from './parcours';
 import { type Lame, PROFIL_TIGE, axeCourbe, face, lame, peindreLame, teintesDuMoment } from './pinceaux';
 import type { DessinTrace } from './registre';
+import { FLORAISON, auMoment, etatDe, etatPropre, faner, fondre, pousse } from './saisons';
 import { semer } from './vegetation';
 
 /** Tracés plantés : ruban de fleurs basses, rang de vigne. */
@@ -48,17 +49,21 @@ export const bordureFleurs: DessinTrace = ({ fiche, trace, graine, modele, ferme
       fleurs.push({ ...p, r: W * (lavande ? 0.24 : 0.18) * alea.entre(0.85, 1.12), a: alea.entre(0, 6.283), c: varier(alea.chance(0.75) ? couleurs[tache]! : alea.choix(couleurs), alea, 0.06) });
     }
   }
-  const f: Feuillage = { graine, rayon: W, dent, fond: [], masses: [{ touffes: touffes.sort((a, b) => a.h - b.h) }], branches: [], festons: [] };
+  const f: Feuillage = { graine, rayon: W, dent, fond: [], masses: [{ touffes: touffes.sort((a, b) => a.h - b.h) }], branches: [], festons: [], cycle: { ...HERBACE, densite: [0.9, 1, 0.85, 0.6] } };
   const teintes = varierTeintes(lavande ? { creux: '#33513f', base: '#6f9670', clair: '#bcd0a4' } : { creux: '#1d4a26', base: '#458a34', clair: '#a6d058' }, graine, 0.08);
   return [
     {
       couche: 'exterieurBas',
       dessiner(ctx, env) {
         const L = versLumiere(ctx);
+        const general = etatDe(env);
+        const etat = general && etatPropre(general, graine);
         peindreFeuillage(ctx, env, f, teintes, { ep: TRAIT.moyen });
         ctx.save();
         ctx.lineJoin = ctx.lineCap = 'round';
-        for (const p of fleurs) {
+        for (const q of fleurs) {
+          const p = auMoment(q, etat, FLORAISON, (q.a * 7) % 1, (u, t) => ({ c: faner(u.c, t) }));
+          if (!p) continue;
           if (modele === 0) paquerette(ctx, p.x, p.y, p.r, p.c, p.a, L);
           else if (modele === 1) pensee(ctx, p.x, p.y, p.r, p.c, p.a, L, '#f6dc6a');
           else gerbeLavande(ctx, p.x, p.y, p.r, p.c, p.a, L, 20);
@@ -76,6 +81,9 @@ const VIGNES = [
   { teintes: { creux: '#2a4a20', base: '#5c9436', clair: '#c4dc68' }, raisin: '#5b3a7a' },
   { teintes: { creux: '#44501f', base: '#8ba03a', clair: '#e3e07a' }, raisin: '#cfc95e' },
 ] as const;
+
+/** La vigne rougit et dore, puis ne garde que ses ceps noueux. */
+const CYCLE_VIGNE: Cycle = { ...CADUC, densite: [0.7, 1, 0.8, 0] };
 
 /** Grains d'une grappe : rangée large contre la feuille, puis de moins en moins. */
 const GRAPPE = [[0, -1.5], [0, 0], [0, 1.5], [1.4, -0.8], [1.4, 0.8], [2.8, 0]] as const;
@@ -129,7 +137,11 @@ export const rangVigne: DessinTrace = ({ fiche, trace, graine, modele, ferme }):
       couche: 'exterieurBas',
       dessiner(ctx, env) {
         const L = versLumiere(ctx);
-        const t = teintesDuMoment(teintes, env);
+        const general = etatDe(env);
+        const etat = general && etatPropre(general, graine);
+        const part = etat ? fondre(etat, CYCLE_VIGNE.densite) : 1;
+        const raisins = etat ? fondre(etat, [0, 1, 0.45, 0]) : 1;
+        const t = teintesDuMoment(teintes, env, graine, CYCLE_VIGNE);
         const encre = assombrir(t.creux, 0.6);
         ctx.save();
         ctx.lineJoin = ctx.lineCap = 'round';
@@ -144,9 +156,17 @@ export const rangVigne: DessinTrace = ({ fiche, trace, graine, modele, ferme }):
         for (const c of ceps) peindreLame(ctx, c, '#94704c', '#5d402c', PALETTE.encre, TRAIT.fin * 0.8, L);
         const moitie = Math.floor(feuilles.length * 0.45);
         feuilles.forEach((q, i) => {
-          if (i === moitie) for (const g of grappes) for (const p of g.grains) fruit(ctx, p.x, p.y, W * 0.045, g.c, L);
+          if (i === moitie) {
+            for (const [k, g] of grappes.entries()) {
+              const s = etat ? pousse(raisins, hacher(k, graine, 827)) : 1;
+              if (s > 0.1) for (const p of g.grains) fruit(ctx, p.x, p.y, W * 0.045 * s, g.c, L);
+            }
+          }
           const k = 0.36 + 0.16 * face(q.a, L) + 0.22 * q.h + q.v;
-          peindreFeuilleLobee(ctx, q.pts, q.a, ton(t, k + 0.15), ton(t, k - 0.12), encre, L, alpha(ton(t, k + 0.45), 0.8));
+          const s = etat ? pousse(part, hacher(i, graine, 828)) : 1;
+          if (s < 0.08) return;
+          const { x: ox, y: oy } = q.pts[q.pts.length - 1]!; // le pétiole
+          peindreFeuilleLobee(ctx, s < 1 ? q.pts.map((p) => ({ x: ox + (p.x - ox) * s, y: oy + (p.y - oy) * s })) : q.pts, q.a, ton(t, k + 0.15), ton(t, k - 0.12), encre, L, alpha(ton(t, k + 0.45), 0.8));
         });
         for (const q of poteaux) {
           ombreContact(ctx, q.p, 0.06, 0.5);
@@ -156,7 +176,10 @@ export const rangVigne: DessinTrace = ({ fiche, trace, graine, modele, ferme }):
         ctx.restore();
       },
       dessinerOmbre(ctx, env) {
-        for (const s of silhouettes) {
+        const general = etatDe(env);
+        const part = general ? fondre(etatPropre(general, graine), CYCLE_VIGNE.densite) : 1;
+        for (const [k, s] of silhouettes.entries()) {
+          if (part < 1 && pousse(part, hacher(k * 2, graine, 828)) < 0.5) continue;
           for (const h of [0.35, 0.65, 0.95]) {
             ctx.beginPath();
             s.forEach((p, i) => {

@@ -1,26 +1,46 @@
 import { ficheExterieur } from '../donnees/exterieur';
 import { MURS, SOLS, TOITS } from '../donnees/materiaux';
 import { MEUBLES } from '../donnees/meubles';
-import { type EtatJeu, type ExterieurPose, type MeublePose, type TracePose, VERSION_ETAT } from '../jeu/contrat';
+import { COTE_CARTE, type TailleCarte, VERSION_GENERATEUR } from '../carte/contrat';
+import { type EtatJeu, type ExterieurPose, type MeublePose, type PartieCarte, type SauvageChange, type TracePose, VERSION_ETAT } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { normaliser } from './assemblage';
 import { type EtatModele, compteurDe, compteurValable, contoursMonde, etatInitial, numeroDe, numeros, pieceSous, poseMonde, rattacherA, tailleMeuble } from './etat';
 import { estPoint } from './geometrie';
+import { boitePoint, maisonsAutour } from './index-spatial';
+import { casesDes, coderMasque, decoderMasque, morceaux, plagesDe, retirerPlages } from './masque';
 import { TAILLE_TAPIS } from './meubles';
+import { carteBranchee, constructible, coteBrouillard, genererCarte } from './monde';
+import { avecPonts } from './ponts';
+import { dissiper, nouvellePartieCarte } from './territoire';
 import { type TraceEcrite, champTexte } from './texte';
 import type { Ouverture, Piece, PlanMaison } from './plan';
 import { erreurStyle } from './styles';
-import { borner, calerPied, calerMeuble, enTravers, fauteTrace, verifierPieces } from './regles';
+import { borner, calerPied, calerMeuble, enTravers, fauteTrace, horsDeChezSoi, verifierPieces } from './regles';
 
 /** Sauvegarde en texte. La lecture ne lève jamais d'erreur : elle répare ce qui peut l'être, ou explique le refus. */
 
-export const serialiser = (etat: EtatJeu): string => JSON.stringify({ ...etat, version: VERSION_ETAT, compteur: compteurDe(etat) });
+export function serialiser(etat: EtatJeu): string {
+  const { carte } = etat;
+  return JSON.stringify({
+    ...etat,
+    version: VERSION_ETAT,
+    compteur: compteurDe(etat),
+    ...(carte && { carte: { ...carte, possede: coderMasque(carte.possede), decouvert: coderMasque(carte.decouvert) } }),
+  });
+}
 
 type Brut = Record<string, unknown>;
 /** Transforme une sauvegarde de la version N (la clé) en version N + 1. */
 export type Migrations = Readonly<Record<number, (brut: Brut) => Brut>>;
-/** Vide tant que le format n'a pas changé. Au premier changement : augmenter VERSION_ETAT et ajouter ici la clé de l'ancienne version. */
-export const MIGRATIONS: Migrations = {};
+/** À chaque changement de format : augmenter VERSION_ETAT et ajouter ici la clé de l'ancienne version. */
+export const MIGRATIONS: Migrations = {
+  // Étape 2 : la carte, le calendrier et les ponts. Une partie de l'étape 1 n'a rien de tout cela : c'est une partie « Atelier ».
+  1: (brut) => {
+    const { carte: _carte, ...reste } = brut;
+    return reste;
+  },
+};
 
 export type Lecture = { ok: true; etat: EtatJeu; reparations: string[] } | { ok: false; raison: string };
 
@@ -72,9 +92,44 @@ export function deserialiser(source: string, migrations: Migrations = MIGRATIONS
   }
 }
 
+/** Relit ce que l'état retient de la carte, et refabrique la carte pour le vérifier. */
+function lireCarte(b: Brut, reparer: (quoi: string) => void): PartieCarte | string {
+  const taille = b['taille'];
+  const graine = b['graine'];
+  if (typeof taille !== 'string' || !Object.hasOwn(COTE_CARTE, taille) || typeof graine !== 'number' || !Number.isFinite(graine)) return 'Cette sauvegarde est abîmée : sa carte est illisible.';
+  if (b['generateur'] !== VERSION_GENERATEUR) return 'Cette partie utilise une carte que cette version du jeu ne sait plus dessiner.';
+  if (!carteBranchee()) return 'La carte n’est pas encore prête : réessaie dans un instant.';
+  const neuve = nouvellePartieCarte({ taille: taille as TailleCarte, graine }).carte!;
+  const cote = COTE_CARTE[taille as TailleCarte];
+  const n = coteBrouillard(cote);
+  let possede = decoderMasque(b['possede'], cote, cote);
+  if (possede) {
+    // Ni eau ni montagne, et d'un seul tenant : sinon, on garde le plus grand morceau valable.
+    const monde = genererCarte(neuve);
+    const mauvaises = [...casesDes(possede.lignes.entries())].filter((c) => !constructible(monde, c.x, c.y));
+    const propre = mauvaises.length ? retirerPlages(possede, plagesDe(mauvaises, cote, cote)) : possede;
+    const parts = morceaux(propre);
+    if (propre !== possede || parts.length !== 1) reparer('Le terrain abîmé a été réparé.');
+    possede = parts[0] ?? null;
+  }
+  if (!possede) {
+    reparer('Le terrain abîmé a été réparé.');
+    possede = neuve.possede;
+  }
+  const decouvert = decoderMasque(b['decouvert'], n, n) ?? dissiper(neuve.decouvert, possede, null);
+  const sauvages = liste(b['sauvages']).flatMap((s): SauvageChange[] => {
+    const id = texte(s['id']);
+    if (!id || !/^s:\d+:\d+:\d+$/.test(id)) return [];
+    return [{ id, ...(estPoint(s) && { x: s.x, y: s.y, ...(typeof s['angle'] === 'number' && Number.isFinite(s['angle']) && { angle: s['angle'] }) }) }];
+  });
+  return { ...neuve, possede, decouvert, sauvages };
+}
+
 function lire(b: Brut, version: number): Lecture {
   const reparations: string[] = [];
   const reparer = (quoi: string): void => void (reparations.includes(quoi) || reparations.push(quoi));
+  const carte = estObjet(b['carte']) ? lireCarte(b['carte'], reparer) : null;
+  if (typeof carte === 'string') return { ok: false, raison: carte };
   const defaut = etatInitial();
   const t = b['terrain'] as Brut;
   const h = estObjet(b['horloge']) ? b['horloge'] : {};
@@ -85,6 +140,15 @@ function lire(b: Brut, version: number): Lecture {
     terrain: { largeur: cote(t['largeur']), hauteur: cote(t['hauteur']), graine: nombre(t['graine'], 1) },
     horloge: { heure: ((nombre(h['heure'], 10) % 24) + 24) % 24, vitesse: ([0, 1, 2, 3] as const).find((v) => v === h['vitesse']) ?? 1 },
   };
+  if (carte) {
+    const jour = h['jour'];
+    etat = {
+      ...etat,
+      terrain: { largeur: carte.possede.largeur, hauteur: carte.possede.hauteur, graine: carte.graine },
+      horloge: { ...etat.horloge, jour: Number.isSafeInteger(jour) && (jour as number) >= 0 ? (jour as number) : 0 },
+      carte,
+    };
+  }
 
   // Un seul usage par identifiant : les doublons et les absents en reçoivent un neuf, pris au-dessus de tous les autres.
   const numero = (source: unknown): number => numeroDe(typeof source === 'string' ? source : '');
@@ -157,7 +221,7 @@ function lire(b: Brut, version: number): Lecture {
     const dernier = meubles[meubles.length - 1]!;
     const place = poseMonde(etat, dernier);
     const { l: large, h: long } = tailleMeuble(dernier);
-    if (!enTravers(etat.maisons.flatMap((x) => contoursMonde(x)), place, place.angle, large, long)) continue;
+    if (!enTravers(maisonsAutour(etat, boitePoint(place), 8).flatMap((x) => contoursMonde(x)), place, place.angle, large, long) && !(dernier.maisonId === null && horsDeChezSoi(etat, { meuble: dernier }))) continue;
     meubles.pop();
     const libre = calerMeuble(etat, place, place.angle, large, long);
     reparer(libre ? 'Un meuble en travers d’un mur a été rangé à côté.' : 'Un meuble en travers d’un mur a été retiré.');
@@ -199,11 +263,11 @@ function lire(b: Brut, version: number): Lecture {
     const fiche = ficheExterieur(type);
     const trace = points(x['trace']);
     const ferme = x['ferme'] === true && trace.length > 2;
-    if (fiche?.mode !== 'trace' || trace.length < 2 || fauteTrace(etat, { trace, ferme })) {
+    if (fiche?.mode !== 'trace' || trace.length < 2 || fauteTrace(etat, { type, trace, ferme })) {
       reparer('Un tracé impossible a été retiré.');
       continue;
     }
-    traces.push({ id: identifier(x['id'], 'trace'), type, modele: modele(x['modele'], fiche.modeles.length), graine: nombre(x['graine'], 1), trace, ferme, ...lireTexte(type, x['texte']) } satisfies TraceEcrite);
+    traces.push(avecPonts(etat, { id: identifier(x['id'], 'trace'), type, modele: modele(x['modele'], fiche.modeles.length), graine: nombre(x['graine'], 1), trace, ferme, ...lireTexte(type, x['texte']) } satisfies TraceEcrite));
   }
   return { ok: true, etat: normaliser({ ...etat, meubles, exterieurs, traces, compteur: n.compteur } as EtatModele, n), reparations };
 }

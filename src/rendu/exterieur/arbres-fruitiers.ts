@@ -1,13 +1,14 @@
-import { type Alea, creerAlea } from '../alea';
-import type { ObjetScene, Vec } from '../contrat';
+import { type Alea, creerAlea, hacher } from '../alea';
+import type { Env, ObjetScene, Vec } from '../contrat';
 import { TRAIT } from '../encre';
 import { PALETTE, alpha, assombrir, eclaircir, melanger, varier } from '../palette';
 import { fleurette } from '../textures';
 import { versLumiere } from '../volume';
 import { type Espece, arbre, eteindre } from './arbres';
-import { type Dome, type TeintesFeuillage, ombreFeuillage, peindreFeuillage, teintesDepuis, varierTeintes } from './feuillage';
+import { CADUC_ROUGE, PERSISTANT, type Dome, type TeintesFeuillage, ombreFeuillage, peindreFeuillage, teintesDepuis, varierTeintes } from './feuillage';
 import { type Lame, PROFIL_TIGE, axeCourbe, cernerLames, feuillageAjoure, grappe, jonchee, lame, peindreLame, teintesDuMoment, tronc } from './pinceaux';
 import type { DemandePose, DessinPose } from './registre';
+import { type Quatre, etatDe, etatPropre, fondre, pousse } from './saisons';
 import { semer } from './vegetation';
 
 /** Arbres du verger : pommier, cerisier, olivier. */
@@ -17,6 +18,36 @@ type Ctx = CanvasRenderingContext2D;
 /** Ajoute un dessin par-dessus la couronne, dans le même objet : les fruits s'effacent avec elle. */
 function garnir(objets: ObjetScene[], dessus: ObjetScene['dessiner']): ObjetScene[] {
   return objets.map((o) => (o.couche === 'exterieurHaut' ? { ...o, dessiner: (ctx, env) => { o.dessiner(ctx, env); dessus(ctx, env); } } : o));
+}
+
+/**
+ * Ce qu'une chose portée par la couronne (fleur, fruit) devient au fil de l'année. L'été, `s` vaut 1 pour toutes.
+ * `presence` : part visible à chaque saison ; `u` : rang de la chose, pour qu'elles ne paraissent pas ensemble.
+ */
+function portees<T extends { x: number; y: number; r: number; c: string }>(env: Env, graine: number, presence: Quatre, liste: readonly T[]): readonly T[] {
+  const general = etatDe(env);
+  if (!general) return liste;
+  const t = etatPropre(general, graine);
+  const part = fondre(t, presence) * (1 - t.neige);
+  return liste.flatMap((q, i) => {
+    const s = pousse(part, hacher(i, graine, 825));
+    return s < 0.08 ? [] : [{ ...q, r: q.r * s }];
+  });
+}
+
+/** Floraison du printemps sur un arbre qui n'en porte pas l'été : tirée à la première demande. */
+function floraison(graine: number, domes: readonly Dome[], rayon: number, couleurs: readonly [string, string]): ObjetScene['dessiner'] {
+  let fleurs: { x: number; y: number; r: number; c: string }[] | null = null;
+  return (ctx, env) => {
+    if (!etatDe(env)?.p) return;
+    if (!fleurs) {
+      const alea = creerAlea(graine + 826);
+      fleurs = dansCouronne(alea, domes, 58, rayon * 0.14).flatMap((p) =>
+        Array.from({ length: alea.entier(2, 3) }, () => ({ x: p.x + alea.entre(-1, 1) * rayon * 0.07, y: p.y + alea.entre(-1, 1) * rayon * 0.07, r: rayon * alea.entre(0.028, 0.042), c: melanger(couleurs[0], couleurs[1], alea.suivant() ** 1.6) })),
+      );
+    }
+    for (const f of portees(env, graine, [1, 0, 0, 0], fleurs)) fleurette(ctx, f.x, f.y, f.r, f.c);
+  };
 }
 
 /** Points sur les masses de la couronne, un peu en retrait du bord. */
@@ -74,7 +105,7 @@ export const pommier: DessinPose = (d) => {
     const fleurs = dansCouronne(alea, domes, 34, rayon * 0.2).flatMap((p) =>
       Array.from({ length: alea.entier(2, 3) }, () => ({ x: p.x + alea.entre(-1, 1) * rayon * 0.085, y: p.y + alea.entre(-1, 1) * rayon * 0.085, r: rayon * alea.entre(0.028, 0.038), c: melanger('#fffaf0', '#f7c9d3', alea.suivant() ** 2) })),
     );
-    return [jonchee(d.graine, rayon, 42, 0.05, ['#fff6ea', '#f8d8dc']), ...garnir(objets, (ctx) => fleurs.forEach((f) => fleurette(ctx, f.x, f.y, f.r, f.c)))];
+    return [jonchee(d.graine, rayon, 42, 0.05, ['#fff6ea', '#f8d8dc'], 0.55, [1, 1, 0, 0]), ...garnir(objets, (ctx, env) => portees(env, d.graine, [1, 1, 0, 0], fleurs).forEach((f) => fleurette(ctx, f.x, f.y, f.r, f.c)))];
   }
   const base = d.modele === 0 ? '#d23324' : '#efbd3a';
   const pommes = dansCouronne(alea, domes, 24, rayon * 0.24).map((p) => ({ ...p, r: rayon * alea.entre(0.058, 0.074), c: varier(base, alea, 0.12) }));
@@ -83,11 +114,19 @@ export const pommier: DessinPose = (d) => {
     const l = rayon * alea.entre(1.02, 1.22);
     return { x: Math.cos(a) * l, y: Math.sin(a) * l, r: rayon * 0.052, c: varier(base, alea, 0.12) };
   });
-  const peindre = (liste: typeof pommes) => (ctx: Ctx): void => {
+  const peindre = (liste: typeof pommes, presence: Quatre) => (ctx: Ctx, env: Env): void => {
     const L = versLumiere(ctx);
-    for (const p of liste) fruit(ctx, p.x, p.y, p.r, p.c, L);
+    for (const p of portees(env, d.graine, presence, liste)) fruit(ctx, p.x, p.y, p.r, p.c, L);
   };
-  return [{ couche: 'exterieurBas', dessiner: peindre(tombees) }, ...garnir(objets, peindre(pommes))];
+  const surArbre = peindre(pommes, [0, 1, 0.55, 0]);
+  const fleurs = floraison(d.graine, domes, rayon, ['#fffaf0', '#f7c9d3']);
+  return [
+    { couche: 'exterieurBas', dessiner: peindre(tombees, [0, 1, 1, 0]) },
+    ...garnir(objets, (ctx, env) => {
+      fleurs(ctx, env);
+      surArbre(ctx, env);
+    }),
+  ];
 };
 
 // ---------------------------------------------------------------- Cerisier
@@ -105,19 +144,23 @@ const CERISIER: Espece = {
   ],
   branches: [0, 0, 5],
   nuit: '#3f2d3c',
+  cycle: { ...CADUC_ROUGE, printemps: { creux: '#8a4a68', base: '#f0b3c6', clair: '#fff0ee' }, force: [0.7, 0, 1, 1] },
 };
 
 export const cerisier: DessinPose = (d) => {
-  const { objets, teintes, rayon, domes } = arbre(d, d.modele === 1 ? { ...CERISIER, nuit: undefined } : CERISIER);
+  const { objets, teintes, rayon, domes } = arbre(d, d.modele === 1 ? { ...CERISIER, nuit: undefined, cycle: CADUC_ROUGE } : CERISIER);
   const alea = creerAlea(d.graine + 313);
   if (d.modele !== 1) {
     const fleurs = dansCouronne(alea, domes, 46, rayon * 0.15).map((p) => ({ ...p, r: rayon * alea.entre(0.024, 0.036), c: melanger('#fff4ee', eclaircir(teintes.base, 0.35), alea.suivant()) }));
-    return [jonchee(d.graine, rayon, 90, 0.055, [eclaircir(teintes.base, 0.5), teintes.base, '#ffe9e6']), ...garnir(objets, (ctx) => fleurs.forEach((f) => fleurette(ctx, f.x, f.y, f.r, f.c)))];
+    return [jonchee(d.graine, rayon, 90, 0.055, [eclaircir(teintes.base, 0.5), teintes.base, '#ffe9e6'], 0.55, [1, 1, 0, 0]), ...garnir(objets, (ctx, env) => portees(env, d.graine, [1, 1, 0, 0], fleurs).forEach((f) => fleurette(ctx, f.x, f.y, f.r, f.c)))];
   }
   // Cerises par deux, au bout de queues en fourche.
-  const paires = dansCouronne(alea, domes, 26, rayon * 0.23).map((p) => ({ ...p, a: alea.entre(0.7, 2.4), r: rayon * alea.entre(0.036, 0.044), c: varier('#c71f33', alea, 0.12) }));
-  return garnir(objets, (ctx) => {
+  const toutes = dansCouronne(alea, domes, 26, rayon * 0.23).map((p) => ({ ...p, a: alea.entre(0.7, 2.4), r: rayon * alea.entre(0.036, 0.044), c: varier('#c71f33', alea, 0.12) }));
+  const bouquets = floraison(d.graine, domes, rayon, ['#fff6f2', '#f4b9ca']);
+  return garnir(objets, (ctx, env) => {
     const L = versLumiere(ctx);
+    bouquets(ctx, env);
+    const paires = portees(env, d.graine, [0, 1, 0, 0], toutes);
     ctx.beginPath();
     for (const p of paires) {
       for (const s of [-0.45, 0.45]) {
@@ -161,7 +204,7 @@ export const olivier: DessinPose = ({ fiche, graine, modele, teinte }: DemandePo
     bras.push(lame(axeCourbe(Math.cos(a + s) * pied * 0.35, Math.sin(a + s) * pied * 0.35, a - s * 0.6, d * 1.12, s * 1.2, 8), pied * alea.entre(1.15, 1.5), (t) => PROFIL_TIGE(t) * (1 + 0.22 * Math.sin(t * 17 + i * 2))));
     return grappe(alea, x, y, r * R, { nb: 15, taille: R * 0.13, dent, h: i * 0.06, rayonArbre: R, ecart: 0.95 });
   });
-  const f = feuillageAjoure(touffes, alea, graine, R, dent);
+  const f = feuillageAjoure(touffes, alea, graine, R, dent, { cycle: PERSISTANT });
   // Feuilles étroites, argentées dessus : le grain fin qui distingue l'olivier.
   const feuilles = [0, 1, 2].map((k) => touffes.flatMap((t) => Array.from({ length: k === 1 ? 2 : 3 }, () => ({ x: t.x + alea.entre(-0.75, 0.75) * t.r, y: t.y + alea.entre(-0.75, 0.75) * t.r, a: alea.entre(0, 6.283), l: R * alea.entre(0.035, 0.055) }))));
   const olives = modele === 1 ? touffes.filter((_, i) => i % 3 === 0).map((t) => ({ x: t.x + t.r * 0.3, y: t.y - t.r * 0.2 })) : [];
@@ -190,7 +233,10 @@ export const olivier: DessinPose = ({ fiche, graine, modele, teinte }: DemandePo
         ctx.lineWidth = TRAIT.detail;
         ctx.stroke();
         peindreFeuillage(ctx, env, f, nocturnes, { ep: TRAIT.fort * 0.75 });
-        const t = teintesDuMoment(nocturnes, env);
+        const t = teintesDuMoment(nocturnes, env, graine, PERSISTANT);
+        const etat = etatDe(env);
+        // Le grain argenté se perd sous la neige.
+        if (etat) ctx.globalAlpha *= 1 - 0.85 * etat.neige;
         if (env.pxParM > 25) {
           const tons = [assombrir(t.creux, 0.1), t.clair, eclaircir(t.clair, 0.45)];
           feuilles.forEach((lot, k) => {
@@ -204,7 +250,7 @@ export const olivier: DessinPose = ({ fiche, graine, modele, teinte }: DemandePo
             ctx.stroke();
           });
         }
-        for (const o of olives) fruit(ctx, o.x, o.y, R * 0.028, '#4b3f55', L);
+        for (const o of olives) if (!etat || etat.neige < 1) fruit(ctx, o.x, o.y, R * 0.028, '#4b3f55', L);
         ctx.restore();
       },
       dessinerOmbre: (ctx, env) => ombreFeuillage(ctx, f, fiche.hauteur * 0.3, fiche.hauteur * 0.7, env),

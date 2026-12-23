@@ -32,7 +32,7 @@ describe('catalogue', () => {
     // Vérifiés un à un dans catalogue-couts.test.ts : onglets Finitions et Ressources, prix de chaque fiche, métiers dans les recettes.
     const economie = ['finitions.ts', 'metiers.ts', 'recettes.ts', 'ressources.ts'];
     // Rien à montrer de plus : niveaux (l'échelle, qui a son onglet) et plans tout faits (ils assemblent des éléments déjà au catalogue).
-    const sansFiche = ['niveaux.ts', 'plans.ts'];
+    const sansFiche = ['nature.ts', 'niveaux.ts', 'plans.ts'];
     expect(readdirSync('src/donnees').sort()).toEqual([...elements, ...economie, ...sansFiche].sort());
   });
 

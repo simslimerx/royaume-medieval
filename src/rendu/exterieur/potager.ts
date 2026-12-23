@@ -8,12 +8,31 @@ import { biseau, bomber, ombreContact, ombreInterne, ombreVolume, versLumiere } 
 import { feuilleLobee, gerbeLavande, paquerette, peindreFeuilleLobee, pensee } from './corolles';
 import { axeCourbe, face, lame, peindreLame } from './pinceaux';
 import type { DessinPose } from './registre';
+import { type Etat, FEUILLES, FLORAISON, auMoment, etatDe, etatPropre, faner, hauteurPlantee, pousse, verdure } from './saisons';
 import { rosette } from './vegetation';
 
 /** Potager en rangées et bacs plantés. */
 
 type Ctx = CanvasRenderingContext2D;
-type Plant = (ctx: Ctx, L: Vec) => void;
+type Plant = (ctx: Ctx, L: Vec, t: Etat | null) => void;
+
+/**
+ * Légume au fil de l'année : semis au printemps, pleine taille l'été, récolté pied à pied en automne, terre nue l'hiver.
+ * `presence` : taille du rang à chaque saison ; `u` : ordre de récolte.
+ */
+const cultiver = (x: number, y: number, u: number, plant: Plant, automne = 0.55): Plant => (ctx, L, t) => {
+  if (!t) return plant(ctx, L, t);
+  // Au printemps tous les pieds sont petits ; en automne il en reste moins, mais mûrs.
+  const mur = pousse(t.e + t.p + t.a * automne, u);
+  const k = mur * (1 - 0.62 * (t.p / Math.max(0.02, t.p + t.e + t.a)));
+  if (k < 0.06) return;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(k, k);
+  ctx.translate(-x, -y);
+  plant(ctx, L, t);
+  ctx.restore();
+};
 
 // ---------------------------------------------------------------- Légumes
 
@@ -141,7 +160,11 @@ function citrouille(alea: Alea, x: number, y: number, r: number): Plant {
 function rangDeCourges(alea: Alea, xs: readonly number[], y: number, h: number): Plant[] {
   const c = '#5c9440';
   const tige = xs.map((x, i) => ({ x, y: y + (i % 2 ? 1 : -1) * h * 0.12 }));
-  const dessous: Plant[] = [(ctx) => {
+  const dessous: Plant[] = [(ctx, _L, t) => {
+    const part = t ? t.p * 0.5 + t.e + t.a * 0.9 : 1;
+    if (part < 0.03) return;
+    ctx.save();
+    ctx.globalAlpha *= Math.min(1, part * 1.5);
     for (const [ep, k] of [[TRAIT.moyen * 1.3, assombrir(c, 0.7)], [TRAIT.fin * 1.1, eclaircir(c, 0.25)]] as const) {
       ctx.beginPath();
       tige.forEach((p, i) => (i ? ctx.quadraticCurveTo((p.x + tige[i - 1]!.x) / 2, y + (i % 2 ? 1 : -1) * h * 0.4, p.x, p.y) : ctx.moveTo(p.x, p.y)));
@@ -149,22 +172,31 @@ function rangDeCourges(alea: Alea, xs: readonly number[], y: number, h: number):
       ctx.lineWidth = ep;
       ctx.stroke();
     }
+    ctx.restore();
   }];
   const dessus: Plant[] = [];
   tige.forEach((p, i) => {
     for (const s of [-1, 1]) {
       const a = s * (Math.PI / 2) + alea.entre(-0.9, 0.9);
-      const v = varier(c, alea, 0.1);
+      const vert = varier(c, alea, 0.1);
       const pts = feuilleLobee(p.x + alea.entre(-0.1, 0.1) * h, p.y, h * alea.entre(0.3, 0.38), a, 0.24);
-      dessous.push((ctx, L) => {
+      dessous.push(cultiver(p.x, p.y, hacher(i, s, y, 829), (ctx, L, t) => {
         const k = face(a, L);
+        const v = verdure(vert, t);
         peindreFeuilleLobee(ctx, pts, a, eclaircir(v, 0.16 + 0.1 * k), assombrir(v, 0.14 - 0.08 * k), assombrir(v, 0.72), L, alpha(eclaircir(v, 0.6), 0.8));
-      });
+      }, 0.85));
     }
-    if (i % 2 === 0) dessus.push(citrouille(alea, p.x + alea.entre(0.1, 0.4) * h, p.y + alea.entre(-0.2, 0.2) * h, h * alea.entre(0.25, 0.34)));
-    else {
+    if (i % 2 === 0) {
+      const [cx, cy] = [p.x + alea.entre(0.1, 0.4) * h, p.y + alea.entre(-0.2, 0.2) * h];
+      const fruit = cultiver(cx, cy, hacher(i, y, 830), citrouille(alea, cx, cy, h * alea.entre(0.25, 0.34)), 0.95);
+      // Pas de citrouille avant l'été.
+      dessus.push((ctx, L, t) => fruit(ctx, L, t && { ...t, p: 0, h: t.h + t.p }));
+    } else {
       const [fx, fy, t] = [p.x + alea.entre(-0.3, 0.3) * h, p.y + alea.entre(-0.3, 0.3) * h, alea.entre(0, 6)];
-      dessus.push((ctx, L) => pensee(ctx, fx, fy, h * 0.11, '#f4c02f', t, L, '#e08a22'));
+      dessus.push((ctx, L, etat) => {
+        const q = auMoment({ r: h * 0.11 }, etat, [0.4, 1, 0.1, 0], 0.4);
+        if (q) pensee(ctx, fx, fy, q.r, '#f4c02f', t, L, '#e08a22');
+      });
     }
   });
   return [...dessous, ...dessus];
@@ -182,7 +214,10 @@ export const potager: DessinPose = ({ fiche, graine, modele }) => {
   const ligne = (n: number): number[] => Array.from({ length: n }, (_, i) => ((i + 0.5) / n - 0.5) * l * 0.93 + alea.entre(-0.08, 0.08) * (l / n));
   const plants = Array.from({ length: rangs }, (_, j): Plant[] => {
     const y = ((j + 0.5) / rangs - 0.5) * h * 0.9;
-    const rang = (n: number, f: (x: number, y: number) => Plant): Plant[] => ligne(n).map((x) => f(x, y + alea.entre(-0.05, 0.05) * pas));
+    const rang = (n: number, f: (x: number, y: number) => Plant): Plant[] => ligne(n).map((x, i) => {
+      const v = y + alea.entre(-0.05, 0.05) * pas;
+      return cultiver(x, v, hacher(i, j, graine, 829), f(x, v));
+    });
     if (modele === 0) return rang(6, (x, v) => chou(alea, x, v, pas * alea.entre(0.42, 0.5), j % 2 ? '#8b6a9c' : '#6fa562'));
     if (modele === 2) return rangDeCourges(alea, ligne(6), y, pas);
     return j % 2 ? rang(13, (x, v) => poireau(alea, x, v, pas * 0.44)) : rang(11, (x, v) => carotte(alea, x, v, pas * 0.4));
@@ -192,8 +227,10 @@ export const potager: DessinPose = ({ fiche, graine, modele }) => {
   return [
     {
       couche: 'exterieurBas',
-      dessiner(ctx) {
+      dessiner(ctx, env) {
         const L = versLumiere(ctx);
+        const general = etatDe(env);
+        const etat = general && etatPropre(general, graine);
         const brune = assombrir(PALETTE.terre, 0.22);
         ctx.save();
         ctx.lineJoin = ctx.lineCap = 'round';
@@ -231,10 +268,10 @@ export const potager: DessinPose = ({ fiche, graine, modele }) => {
             contourEncre(ctx, p, { ep: TRAIT.moyen, graine: graine + i });
           }
         }
-        for (const p of plants) p(ctx, L);
+        for (const p of plants) p(ctx, L, etat);
         ctx.restore();
       },
-      dessinerOmbre: (ctx, env) => ombreVolume(ctx, planche, fiche.hauteur * 0.6, env),
+      dessinerOmbre: (ctx, env) => ombreVolume(ctx, planche, fiche.hauteur * 0.6 * hauteurPlantee(env), env),
     },
   ];
 };
@@ -285,8 +322,10 @@ export const bacFleurs: DessinPose = ({ fiche, graine, modele, teinte }): ObjetS
   return [
     {
       couche: 'exterieurBas',
-      dessiner(ctx) {
+      dessiner(ctx, env) {
         const L = versLumiere(ctx);
+        const general = etatDe(env);
+        const etat = general && etatPropre(general, graine);
         ctx.save();
         ctx.lineJoin = ctx.lineCap = 'round';
         ombreContact(ctx, bord, 0.12, 0.4);
@@ -299,13 +338,19 @@ export const bacFleurs: DessinPose = ({ fiche, graine, modele, teinte }): ObjetS
         contourEncre(ctx, bord, { ep: TRAIT.moyen, graine });
         polygoneEncre(ctx, creux, assombrir(PALETTE.terre, 0.45), { ep: TRAIT.fin, graine: graine + 1 });
         ombreInterne(ctx, creux, 0.08, 0.5);
-        for (const p of pieds) rosette(ctx, p.x, p.y, h * 0.3, varierVert(p.v), p.g);
+        for (const p of pieds) {
+          const q = auMoment({ r: h * 0.3 }, etat, FEUILLES, (p.g * 3) % 1);
+          if (q) rosette(ctx, p.x, p.y, q.r, verdure(varierVert(p.v), etat), p.g);
+        }
         for (const [i, p] of pieds.entries()) {
-          const c = couleurs[Math.floor(i / 3) % couleurs.length]!;
-          const r = h * (0.15 + 0.03 * p.v);
+          const q = auMoment({ r: h * (0.15 + 0.03 * p.v) }, etat, FLORAISON, (p.g * 7) % 1);
+          if (!q) continue;
+          const petale = (couleur: string): string => (etat ? faner(couleur, etat) : couleur);
+          const c = petale(couleurs[Math.floor(i / 3) % couleurs.length]!);
+          const r = q.r;
           if (modele !== 1) pensee(ctx, p.x, p.y, r, c, p.a, L, modele === 0 ? assombrir(c, 0.4) : '#f6dc6a');
-          else if (i % 4 < 2) gerbeLavande(ctx, p.x, p.y, r * 1.35, couleurs[1]!, p.a, L, 20);
-          else paquerette(ctx, p.x, p.y, r, couleurs[0]!, p.a, L);
+          else if (i % 4 < 2) gerbeLavande(ctx, p.x, p.y, r * 1.35, petale(couleurs[1]!), p.a, L, 20);
+          else paquerette(ctx, p.x, p.y, r, petale(couleurs[0]!), p.a, L);
         }
         ctx.restore();
       },

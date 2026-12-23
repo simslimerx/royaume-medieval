@@ -1,12 +1,18 @@
 import type { MateriauToit } from '../../donnees/materiaux';
 import { hacher } from '../alea';
 import type { Env, Vec } from '../contrat';
+import { etatDe } from '../exterieur/saisons';
 import { eclatMetal } from '../metaux';
 import { PALETTE, assombrir, eclaircir, melanger, varierDe } from '../palette';
 import type { Toit } from './geometrie-toit';
 import { dallesDeToit, ecaillesMotif, epi, feuillesMetal } from './textures-riches';
 
 type Ctx = CanvasRenderingContext2D;
+
+/** Le toit tel qu'il est à peindre maintenant : ses métaux la nuit, sa neige l'hiver. */
+export interface ToitDuMoment extends MateriauToit {
+  hiver?: { neige: number; nuit: number };
+}
 
 /** Toits dont une partie brille : ce sont les seuls dont le dessin change la nuit. */
 export const toitBrillant = (m: MateriauToit): boolean => m.texture === 'cuivre' || m.texture === 'ecailles_dorees' || m.texture === 'vernissees';
@@ -15,7 +21,9 @@ export const toitBrillant = (m: MateriauToit): boolean => m.texture === 'cuivre'
  * Le même toit, avec ses métaux avivés pour la nuit : écailles d'or, faîtages et épis dorés, cuivre à nu.
  * Le vert-de-gris ne l'est qu'à peine, pour rester un métal verdi et non une lampe. Le jour, rend `m` tel quel.
  */
-export function toitDeNuit(m: MateriauToit, env: Env): MateriauToit {
+export function toitDeNuit(recu: MateriauToit, env: Env): ToitDuMoment {
+  const etat = etatDe(env);
+  const m: ToitDuMoment = etat ? { ...recu, hiver: { neige: etat.neige, nuit: env.nuit } } : recu;
   if ((env.nuit <= 0.004 && !env.metal) || !toitBrillant(m)) return m;
   const vif = (c: string | undefined): string | undefined => c && eclatMetal(c, env);
   const patine = (c: string): string => (m.texture === 'cuivre' ? eclatMetal(c, env, 0.15) : c);

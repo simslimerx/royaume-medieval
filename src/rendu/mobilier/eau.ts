@@ -7,7 +7,7 @@ import { eau } from '../meubles/tonnellerie';
 import { PALETTE, alpha, assombrir, eclaircir, melanger } from '../palette';
 import { bardeaux, voilePeint } from '../textures';
 import { eclairerPan, ombreContact, ombreInterne, ombreSuspendue, ombreVolume, versLumiere } from '../volume';
-import { type Ctx, anneauPierres, bloc, bosse, cadrePierres, corde, dans, herbes, membre, objet, ombreEntre, seau, tige } from './outils';
+import { type Ctx, anneauPierres, bloc, bosse, cadrePierres, corde, dans, glace, herbes, membre, objet, ombreEntre, seau, tige } from './outils';
 import type { DemandePose, DessinPose } from './registre';
 
 /** Puits, abreuvoirs, fontaines. */
@@ -23,6 +23,7 @@ function fond(ctx: Ctx, r: number, graine: number, paroi: string, carrure = 2): 
   for (const k of [0.94, 0.87]) filet(ctx, bord.map((p) => ({ x: p.x * k, y: p.y * k })), alpha(eclaircir(paroi, 0.1), 0.35), 0.02, true);
   dans(ctx, 0, 0, 0, () => {
     eau(ctx, 0, 0, r * 0.8, r * 0.8, graine, carrure);
+    glace(ctx, carrure === 2 ? ovale(0, 0, r * 0.8, r * 0.8, 1, 0) : rectangle(0, 0, r * 1.6, r * 1.6), graine);
     remplir(ctx, carrure === 2 ? ovale(0, 0, r * 0.82, r * 0.82, 1, 0) : rectangle(0, 0, r * 1.62, r * 1.62), alpha('#0d1030', 0.34));
   });
   ombreInterne(ctx, bord, r * 0.42, 0.7);
@@ -160,6 +161,7 @@ export const abreuvoir: DessinPose = (d) => {
         ombreContact(ctx, caisse, 0.05, 0.5);
         remplir(ctx, caisse, assombrir(bois, 0.5));
         eau(ctx, 0, 0, l / 2 - 0.1, h / 2 - 0.11, graine, 9);
+        glace(ctx, rectangle(0, 0, l - 0.2, h - 0.22), graine);
         for (const s of [-1, 1]) latte(ctx, 0, s * (h / 2 - 0.075), l - 0.04, 0.095, d.nuance(eclaircir(bois, 0.14), 12 + s, 0.1), { graine: graine + 4 + s, usure, ep: 0.026, relief: 1 });
         for (const s of [-1, 1]) latte(ctx, s * (l / 2 - 0.08), 0, h - 0.15, 0.1, d.nuance(eclaircir(bois, 0.2), 15 + s, 0.1), { angle: Math.PI / 2, graine: graine + 8 + s, usure, ep: 0.026, relief: 1 });
         for (const x of [-0.27, 0.27]) for (const s of [-1, 1]) ferrure(ctx, x * l, s * (h / 2 - 0.075), 0.06, 0.12, { graine: graine + x, rivets: 1 });
@@ -180,6 +182,7 @@ export const abreuvoir: DessinPose = (d) => {
         const creux = rectangleArrondi(0, 0, l - 0.21, h - 0.2, 0.1);
         remplir(ctx, rectangleArrondi(0, 0, l - 0.17, h - 0.16, 0.12), assombrir(pierre, 0.28));
         eau(ctx, 0, 0, l / 2 - 0.115, h / 2 - 0.11, graine, 6);
+        glace(ctx, creux, graine);
         contourEncre(ctx, creux, { ep: 0.022, graine });
         for (let i = 0; i < 26; i++) {
           const x = (hacher(graine, i, 21) - 0.5) * (l - 0.2);
@@ -215,6 +218,7 @@ export const abreuvoir: DessinPose = (d) => {
       remplir(ctx, aubier, eclaircir(PALETTE.boisClair, 0.24));
       filet(ctx, aubier, alpha(PALETTE.encre, 0.7), 0.016, true);
       eau(ctx, 0, -0.01, l / 2 - 0.15, h * 0.245, graine, 4);
+      glace(ctx, rectangleArrondi(0, -0.01, l - 0.3, h * 0.49, h * 0.2), graine);
       for (let i = 0; i < 30; i++) {
         const a = (i / 30) * 6.283;
         const p = (k: number): Vec => ({ x: Math.sign(Math.cos(a)) * Math.min(Math.abs(Math.cos(a)) * 1.2, 1) * (l / 2 - 0.115) * k, y: -0.01 + Math.sign(Math.sin(a)) * Math.min(Math.abs(Math.sin(a)) * 1.6, 1) * h * 0.29 });
@@ -300,6 +304,7 @@ export const fontaine: DessinPose = (d) => {
         herbes(ctx, bord, graine, 0.18);
         remplir(ctx, bord, assombrir(PALETTE.joint, 0.45));
         bassin(ctx, R * 0.8, graine);
+        glace(ctx, ovale(0, 0, R * 0.8, R * 0.8, graine, 0.004, 0, 48), graine);
         anneauPierres(ctx, R * 0.93, R * 0.99, 22, assombrir(pierre, 0.16), graine + 40, { ep: 0.018, saillie: 0.01 });
         anneauPierres(ctx, R * 0.79, R * 0.945, 16, pierre, graine, { saillie: 0.012 });
         contourEncre(ctx, bord, { ep: 0.042, graine });
@@ -314,6 +319,7 @@ export const fontaine: DessinPose = (d) => {
           filet(ctx, [{ x: Math.cos(a) * 0.35, y: Math.sin(a) * 0.35 }, { x: Math.cos(a) * 0.425, y: Math.sin(a) * 0.425 }], alpha(PALETTE.encreDouce, 0.55), 0.012);
         }
         eau(ctx, 0, 0, 0.33, 0.33, graine + 2);
+        glace(ctx, ovale(0, 0, 0.33, 0.33, 1, 0), graine + 2);
         // Bouton central d'où l'eau jaillit.
         ruissellement(ctx, 0.08, 0.17, 5, graine + 3, d.tirage(6) + 0.4);
         bosse(ctx, ovale(0, 0, 0.115, 0.115, graine, 0.02), pierre, graine + 1, { ep: 0.022 });
@@ -342,6 +348,7 @@ export const fontaine: DessinPose = (d) => {
       tracer(ctx, oct(R * 0.8));
       ctx.clip();
       bassin(ctx, R * 0.8, graine);
+      glace(ctx, oct(R * 0.8), graine);
       ctx.restore();
       ombreInterne(ctx, oct(R * 0.8), 0.16, 0.45);
       cadrePierres(ctx, oct(R * 0.955), oct(R * 0.775), 1, pierre, graine, 0.026);

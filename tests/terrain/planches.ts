@@ -1,0 +1,280 @@
+import { type Carte, type Climat, ESSENCES, ROCHES, type Roche } from '../../src/carte/contrat';
+import { genererCarte } from '../../src/carte';
+import type { Masque } from '../../src/jeu/contrat';
+import { contourDentele, rectangle, ruban } from '../../src/rendu/formes';
+import { dallesIrregulieres, herbe, lisiere } from '../../src/rendu/textures';
+import { peindreAplats, peindreSymboles } from '../../src/rendu/terrain/ancien';
+import { Champs, pasDuReseau } from '../../src/rendu/terrain/champs';
+import { bruitDoux } from '../../src/rendu/terrain/bruit';
+import { dessinerBrouillard, dessinerCarriere, dessinerDeblais, dessinerEntreeMine, dessinerPont, dessinerTerrain, dessinerWagonnet } from '../../src/rendu/terrain';
+import { type CaseEssai, carteEssai, climatEssai, paysage } from './cartes';
+
+/** Planches de contrôle, regardées à l'œil (scripts/apercu-terrain.mjs). */
+
+const toile = (l: number, h: number): CanvasRenderingContext2D => {
+  const c = document.createElement('canvas');
+  c.width = l;
+  c.height = h;
+  return c.getContext('2d', { willReadFrequently: true })!;
+};
+
+export const CLIMATS = {
+  printemps: climatEssai({ printemps: 1 }),
+  ete: climatEssai({ ete: 1 }),
+  automne: climatEssai({ automne: 1 }),
+  hiver: climatEssai({ hiver: 1 }, 1, 1),
+};
+
+interface Vue {
+  carte: Carte;
+  x: number;
+  y: number;
+  e: number;
+  climat?: Climat;
+  simplifie?: boolean;
+  titre?: string;
+  /** Dessin ajouté par-dessus, en mètres du monde. */
+  apres?: (ctx: CanvasRenderingContext2D, e: number) => void;
+}
+
+/** Peint une vue par blocs de 254 px, comme le moteur : une couture se verrait. */
+export function vue(ctx: CanvasRenderingContext2D, v: Vue, X: number, Y: number, l: number, h: number, bloc = 254): void {
+  const { e } = v;
+  const [px, py] = [Math.round(v.x * e), Math.round(v.y * e)];
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(X, Y, l, h);
+  ctx.clip();
+  for (let j = Math.floor(py / bloc); j * bloc < py + h; j++) {
+    for (let i = Math.floor(px / bloc); i * bloc < px + l; i++) {
+      ctx.save();
+      ctx.translate(X + i * bloc - px, Y + j * bloc - py);
+      ctx.scale(e, e);
+      dessinerTerrain(ctx, v.carte, (i * bloc) / e, (j * bloc) / e, bloc / e, bloc / e, { echelle: e, climat: v.climat ?? CLIMATS.printemps, simplifie: v.simplifie });
+      ctx.restore();
+    }
+  }
+  if (v.apres) {
+    ctx.save();
+    ctx.translate(X - px, Y - py);
+    ctx.scale(e, e);
+    v.apres(ctx, e);
+    ctx.restore();
+  }
+  ctx.restore();
+  if (v.titre) {
+    ctx.font = '600 15px sans-serif';
+    ctx.fillStyle = 'rgba(255,248,230,0.85)';
+    ctx.fillRect(X, Y, ctx.measureText(v.titre).width + 12, 22);
+    ctx.fillStyle = '#2a1a16';
+    ctx.fillText(v.titre, X + 6, Y + 16);
+  }
+}
+
+export function planche(vues: Vue[], colonnes: number, l: number, h: number): HTMLCanvasElement {
+  const lignes = Math.ceil(vues.length / colonnes);
+  const ctx = toile(colonnes * (l + 6) - 6, lignes * (h + 6) - 6);
+  vues.forEach((v, i) => vue(ctx, v, (i % colonnes) * (l + 6), Math.floor(i / colonnes) * (h + 6), l, h));
+  return ctx.canvas;
+}
+
+const PAYS = paysage();
+const GRANDE = paysage(600, 8);
+const plat = (sol: CaseEssai): Carte => carteEssai(48, 7, () => sol);
+
+/** Un massif isolé de 60 m dans une prairie, d'une seule roche. */
+export const massif = (roche: Roche): Carte =>
+  carteEssai(64, 11, (x, y) => {
+    const c = 1 - Math.hypot((x - 32) / 25, (y - 31) / 21) + (bruitDoux(x / 9, y / 9, 3) - 0.5) * 0.5;
+    const relief = 40 + Math.max(0, c + 0.2) * 120;
+    return c > 0 ? { sol: 'montagne', roche, relief } : c > -0.22 ? { sol: 'coteau', relief } : { sol: 'plaine', relief };
+  });
+
+export const masqueEssai = (cote: number, dedans: (x: number, y: number) => boolean): Masque => ({
+  largeur: cote,
+  hauteur: cote,
+  lignes: Array.from({ length: cote }, (_, y) => {
+    const l: number[] = [];
+    for (let x = 0; x <= cote; x++) if ((x < cote && dedans(x, y)) !== (l.length % 2 === 1)) l.push(x);
+    return l;
+  }),
+});
+
+export const PLANCHES: Record<string, () => HTMLCanvasElement | null> = {
+  prairie() {
+    const ctx = toile(1206, 1206);
+    const pre = plat({ sol: 'plaine' });
+    for (const [n, e] of [[0, 40], [1, 14]] as const) {
+      ctx.save();
+      ctx.translate(0, n * 606);
+      ctx.beginPath();
+      ctx.rect(0, 0, 600, 600);
+      ctx.clip();
+      ctx.scale(e, e);
+      herbe(ctx, rectangle(22, 22, 44, 44), { graine: 9 });
+      ctx.restore();
+      vue(ctx, { carte: pre, x: 2, y: 2, e, titre: 'carte' }, 606, n * 606, 600, 600);
+    }
+    return ctx.canvas;
+  },
+  paysage: () => planche([{ carte: PAYS, x: 0, y: 0, e: 6 }], 1, 1200, 1200),
+  moyen: () => planche([{ carte: PAYS, x: 0, y: 20, e: 16 }], 1, 1200, 1200),
+  bord: () => planche([{ carte: PAYS, x: 90, y: 98, e: 24 }], 1, 1200, 1200),
+  forets: () => planche(ESSENCES.map((essence, n) => ({ carte: plat({ sol: 'foret', essence }), x: 6 + n, y: 6, e: 40, titre: essence.replace('_', ' ') })).concat({ carte: PAYS, x: 48, y: 150, e: 40, titre: 'plaine' }), 3, 500, 500),
+  montagnes: () => planche(ROCHES.map((roche) => ({ carte: massif(roche), x: 4, y: 4, e: 14, titre: roche.replace('_', ' ') })), 2, 780, 780),
+  loin: () => planche([{ carte: PAYS, x: 0, y: 0, e: 6, simplifie: true, titre: '6 px/m' }], 1, 1200, 1200),
+  loin2: () => planche([1, 2, 4].map((e) => ({ carte: GRANDE, x: 0, y: 0, e, simplifie: true, titre: `${e} px/m` })).concat({ carte: GRANDE, x: 0, y: 0, e: 2, simplifie: true, titre: 'automne, première neige', climat: climatEssai({ automne: 0.4, hiver: 0.6 }, 0.45, 0.4) } as never), 2, 600, 600),
+  monde: () => planche([{ carte: genererCarte(3, 'moyenne'), x: 0, y: 0, e: 3, simplifie: true }], 1, 1500, 1500),
+  mondepres: () => planche([{ carte: genererCarte(3, 'moyenne'), x: 0, y: 0, e: 3 }], 1, 1500, 1500),
+  saisons: () => planche([
+      ['printemps', CLIMATS.printemps], ['été', CLIMATS.ete], ['automne', CLIMATS.automne],
+      ['automne → hiver 1/3', climatEssai({ automne: 0.7, hiver: 0.3 }, 0.25, 0.15)], ['2/3', climatEssai({ automne: 0.35, hiver: 0.65 }, 0.55, 0.45)], ['presque', climatEssai({ automne: 0.1, hiver: 0.9 }, 0.82, 0.8)],
+      ['hiver', CLIMATS.hiver], ['dégel', climatEssai({ hiver: 0.5, printemps: 0.5 }, 0.4, 0.5)], ['printemps suivant', climatEssai({ hiver: 0.1, printemps: 0.9 }, 0.08, 0.1)],
+    ].map(([titre, climat]) => ({ carte: PAYS, x: 62, y: 84, e: 12, climat: climat as Climat, titre: titre as string })), 3, 560, 560),
+  brouillard() {
+    const c = genererCarte(3, 'moyenne');
+    const [cx, cy] = [20, 20];
+    const m = masqueEssai(63, (i, j) => Math.hypot(i - cx, j - cy) < 8.5 || Math.hypot(i - cx - 9, j - cy - 6) < 4);
+    const voile = (e: number, l: number) => (ctx: CanvasRenderingContext2D): void => {
+      const cote = 254 / e;
+      for (let j = 0; j * cote < l; j++) for (let i = 0; i * cote < l; i++) {
+        ctx.save();
+        ctx.translate(i * cote, j * cote);
+        dessinerBrouillard(ctx, m, i * cote, j * cote, cote, cote, { echelle: e, graine: 3 });
+        ctx.restore();
+      }
+    };
+    return planche([
+      { carte: c, x: 60, y: 60, e: 3, simplifie: true, titre: 'de loin', apres: voile(3, 420) },
+      { carte: c, x: 90, y: 60, e: 12, titre: 'de près', apres: voile(12, 200) },
+    ], 2, 800, 800);
+  },
+  ponts() {
+    const riviere = carteEssai(40, 4, (x, y) => {
+      const d = Math.abs(y - 20 - Math.sin(x / 9) * 2.5);
+      return d < 4 ? { sol: 'eau', eau: 'riviere' } : d < 5.5 ? { sol: 'rive' } : { sol: 'plaine' };
+    });
+    const apres = (materiau: 'bois' | 'pierre', climat: Climat) => (ctx: CanvasRenderingContext2D): void => {
+      const [a, b] = materiau === 'bois' ? [{ x: 19, y: 14.6 }, { x: 21.5, y: 26.8 }] : [{ x: 20.6, y: 14.8 }, { x: 19.6, y: 26.6 }];
+      const dir = { x: (b.x - a.x) / 12, y: (b.y - a.y) / 12 };
+      for (const [p, s] of [[a, -1], [b, 1]] as const) {
+        const route = contourDentele(ruban([{ x: p.x - dir.x * s, y: p.y - dir.y * s }, { x: p.x + dir.x * 12 * s, y: p.y + dir.y * 12 * s }], 2.1), 0.09, 3, 0.3);
+        lisiere(ctx, route, { graine: 4 });
+        dallesIrregulieres(ctx, route, { graine: 3 });
+      }
+      dessinerPont(ctx, { a, b }, 2.1, materiau, { graine: 5, climat });
+    };
+    return planche([
+      { carte: riviere, x: 10.5, y: 10.5, e: 40, titre: 'bois', apres: apres('bois', CLIMATS.printemps) },
+      { carte: riviere, x: 10.5, y: 10.5, e: 40, titre: 'pierre', climat: CLIMATS.automne, apres: apres('pierre', CLIMATS.automne) },
+      { carte: riviere, x: 10.5, y: 10.5, e: 40, titre: 'bois, hiver', climat: CLIMATS.hiver, apres: apres('bois', CLIMATS.hiver) },
+      { carte: riviere, x: 10.5, y: 10.5, e: 40, titre: 'pierre, demi-neige', climat: climatEssai({ automne: 0.4, hiver: 0.6 }, 0.5, 0.4), apres: apres('pierre', climatEssai({ hiver: 1 }, 0.5)) },
+    ], 2, 760, 760);
+  },
+  carrieres() {
+    const zone = masqueEssai(64, (x, y) => ((x - 36) / 15) ** 2 + ((y - 47) / 15) ** 2 < 1 || (x > 28 && x < 45 && y > 40));
+    return planche(ROCHES.map((roche, n) => {
+      const c = massif(roche);
+      const climat = n === 3 ? CLIMATS.hiver : CLIMATS.ete;
+      return { carte: c, x: 14, y: 18, e: 20, climat, titre: roche.replace('_', ' '), apres: (ctx: CanvasRenderingContext2D, e: number) => {
+        const cote = 254 / e;
+        for (let j = 0; j * cote < 64; j++) for (let i = 0; i * cote < 64; i++) {
+          ctx.save();
+          ctx.translate(i * cote, j * cote);
+          dessinerCarriere(ctx, c, zone, i * cote, j * cote, cote, cote, { echelle: e, climat });
+          ctx.restore();
+        }
+        dessinerEntreeMine(ctx, 22.5, 45.2, 2, { roche, graine: 4, climat });
+        dessinerDeblais(ctx, 18.5, 48.5, 1.5, n === 3 ? '#b26548' : '#a59c90', 5);
+        dessinerWagonnet(ctx, 21.6, 47.2, 2, 0.8, '#8c6a4a', 3);
+      } };
+    }), 2, 800, 800);
+  },
+  sols() {
+    const c = genererCarte(3, 'moyenne');
+    const v = (x: number, y: number, titre: string): Vue => ({ carte: c, x, y, e: 24, titre });
+    return planche([v(116, 28, 'océan, plage, bois'), v(284, 58, 'côte'), v(196, 200, 'rivière et marais'), v(255, 335, 'coteau et bois'), v(162, 380, 'torrent'), v(268, 368, 'pied de montagne'), v(45, 215, 'calcaire et conifères'), v(405, 330, 'vieille forêt'), v(250, 140, 'terrain humide')], 3, 560, 560);
+  },
+  mesures() {
+    const pays = paysage();
+    const t0 = performance.now();
+    const ctx = toile(256, 256);
+    const un = (x: number, y: number, e: number, climat: Climat, simplifie = false): number => {
+      ctx.setTransform(e, 0, 0, e, 0, 0);
+      const t = performance.now();
+      dessinerTerrain(ctx, pays, x, y, 256 / e, 256 / e, { echelle: e, climat, simplifie });
+      ctx.getImageData(0, 0, 1, 1);
+      return performance.now() - t;
+    };
+    un(10, 10, 20, CLIMATS.hiver);
+    console.log(`premier bloc : ${(performance.now() - t0).toFixed(0)} ms`);
+    for (const [e, simplifie] of [[1, true], [2, true], [4, true], [6, true], [4, false], [8, false], [12, false], [20, false], [48, false], [100, false]] as const) {
+      const ligne: string[] = [];
+      for (const [nom, climat] of [['printemps', CLIMATS.printemps], ['hiver', CLIMATS.hiver]] as const) {
+        const temps: number[] = [];
+        for (let n = 0; n < 60; n++) {
+          const [x, y] = [((n * 37) % 100) / 100, ((n * 61) % 100) / 100];
+          temps.push(un(x * Math.max(0, 200 - 256 / e), y * Math.max(0, 200 - 256 / e), e, climat, simplifie));
+        }
+        temps.sort((a, b) => a - b);
+        ligne.push(`${nom} médiane ${temps[30]!.toFixed(1)} · 9/10 ${temps[54]!.toFixed(1)} · max ${temps[59]!.toFixed(1)}`);
+      }
+      console.log(`${e} px/m${simplifie ? ' simplifié' : ''} : ${ligne.join(' | ')} ms`);
+    }
+    return null;
+  },
+};
+
+/** Où passe le temps d'un bloc vu de loin. */
+PLANCHES.profil = () => {
+  const c = genererCarte(3, 'moyenne');
+  for (const e of [1, 2, 4]) {
+    const t = [0, 0, 0];
+    const ctx = toile(256, 256);
+    for (let n = 0; n < 12; n++) {
+      const [x, y] = [(n * 97) % (500 - 256 / e), (n * 61) % (500 - 256 / e)];
+      const m = 70 / e + 2;
+      const a = performance.now();
+      const ch = new Champs(c, x - m, y - m, x + 256 / e + m, y + 256 / e + m, pasDuReseau(e));
+      const b = performance.now();
+      peindreAplats(ch, x * e, y * e, 256, 256, e, CLIMATS.printemps);
+      const d = performance.now();
+      ctx.setTransform(e, 0, 0, e, -x * e, -y * e);
+      peindreSymboles(ctx, ch, { x0: x, y0: y, x1: x + 256 / e, y1: y + 256 / e }, e, CLIMATS.printemps, 3);
+      ctx.getImageData(0, 0, 1, 1);
+      t[0]! += b - a;
+      t[1]! += d - b;
+      t[2]! += performance.now() - d;
+    }
+    console.log(e, 'champs', (t[0]! / 12).toFixed(1), 'aplats', (t[1]! / 12).toFixed(1), 'symboles', (t[2]! / 12).toFixed(1));
+  }
+  return null;
+};
+
+/** Détails compris : une image d'un seul tenant contre quatre blocs, puis le climat qui glisse d'un cheveu. */
+PLANCHES.raccords = () => {
+  const c = genererCarte(3, 'moyenne');
+  const pixels = (e: number, x: number, y: number, bloc: number, climat: Climat, simplifie: boolean): Uint8ClampedArray => {
+    const ctx = toile(508, 508);
+    vue(ctx, { carte: c, x: (Math.round((x * e) / 508) * 508) / e, y: (Math.round((y * e) / 508) * 508) / e, e, climat, simplifie }, 0, 0, 508, 508, bloc);
+    return ctx.getImageData(0, 0, 508, 508).data;
+  };
+  const ecart = (a: Uint8ClampedArray, b: Uint8ClampedArray): string => {
+    let [max, nb, somme] = [0, 0, 0];
+    for (let i = 0; i < a.length; i++) {
+      const d = Math.abs(a[i]! - b[i]!);
+      somme += d;
+      if (d > 3) nb++;
+      if (d > max) max = d;
+    }
+    return `max ${max}, moyenne ${(somme / a.length).toFixed(3)}, au-delà de 3 : ${nb}`;
+  };
+  for (const [e, simplifie] of [[1, true], [2, true], [5, true], [8, false], [14, false], [31.7, false], [60, false]] as const) {
+    for (const [x, y] of [[190, 190], [175, 390], [120, 34]] as const) {
+      const climat = climatEssai({ automne: 0.6, hiver: 0.4 }, 0.4, 0.4);
+      const a = pixels(e, x, y, 508, climat, simplifie);
+      console.log(`${e} px/m (${x}, ${y}) raccord : ${ecart(a, pixels(e, x, y, 254, climat, simplifie))} | climat + 0,002 : ${ecart(a, pixels(e, x, y, 508, climatEssai({ automne: 0.598, hiver: 0.402 }, 0.402, 0.402), simplifie))}`);
+    }
+  }
+  return null;
+};

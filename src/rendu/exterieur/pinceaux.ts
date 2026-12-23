@@ -5,7 +5,8 @@ import { ovale } from '../formes';
 import { PALETTE, alpha, assombrir } from '../palette';
 import { bomber, ombreContact, ombreVolume } from '../volume';
 import { piedDeTronc } from './arbres';
-import { type Feuillage, type TeintesFeuillage, type Touffe, creerTouffe, teintesDeNuit, teintesDeSaison, unFeston } from './feuillage';
+import { type Cycle, type Feuillage, HERBACE, type TeintesFeuillage, type Touffe, creerTouffe, teintesDeNuit, teintesDeSaison, unFeston } from './feuillage';
+import { type Quatre, etatDe, etatPropre, fondre } from './saisons';
 import { semer } from './vegetation';
 
 /** Outils partagés par les plantes : lames (feuilles longues, tiges, branches), touffes éparses, ombres pointues. */
@@ -111,7 +112,18 @@ export function cernerLames(ctx: Ctx, lames: readonly Lame[], encre: string, ep:
 export const face = (a: number, L: Vec): number => Math.cos(a) * L.x + Math.sin(a) * L.y;
 
 /** Couleurs du moment : saison puis nuit. */
-export const teintesDuMoment = (t: TeintesFeuillage, env: Env): TeintesFeuillage => teintesDeNuit(teintesDeSaison(t, env.saison), env.nuit);
+export function teintesDuMoment(t: TeintesFeuillage, env: Env, graine = 1, cycle: Cycle = HERBACE): TeintesFeuillage {
+  const etat = etatDe(env);
+  return teintesDeNuit(etat ? teintesDeSaison(t, etatPropre(etat, graine), cycle, graine) : t, env.nuit);
+}
+
+/** La même lame, réduite autour de son pied : elle pousse ou se dessèche. */
+export function reduireLame(f: Lame, k: number): Lame {
+  if (k >= 0.999) return f;
+  const o = f.axe[0]!;
+  const m = (pts: Vec[]): Vec[] => pts.map((p) => ({ x: o.x + (p.x - o.x) * k, y: o.y + (p.y - o.y) * k }));
+  return { axe: m(f.axe), gauche: m(f.gauche), droite: m(f.droite), angle: f.angle };
+}
 
 // ---------------------------------------------------------------- Feuillage ajouré
 
@@ -133,19 +145,20 @@ export function grappe(alea: Alea, x: number, y: number, r: number, o: { nb: num
 }
 
 /** Feuillage sans fond ni boule : les trous restent des trous. */
-export function feuillageAjoure(touffes: Touffe[], alea: Alea, graine: number, rayon: number, dent: number): Feuillage {
+export function feuillageAjoure(touffes: Touffe[], alea: Alea, graine: number, rayon: number, dent: number, saisons: Pick<Feuillage, 'cycle' | 'ramure'> = {}): Feuillage {
   const festons = touffes.map((t) => unFeston(alea, t.x + alea.entre(-0.5, 0.5) * t.r, t.y + alea.entre(-0.5, 0.5) * t.r, dent));
-  return { graine, rayon, dent, fond: [], masses: [{ touffes: touffes.sort((a, b) => a.h - b.h) }], branches: [], festons };
+  return { ...saisons, graine, rayon, dent, fond: [], masses: [{ touffes: touffes.sort((a, b) => a.h - b.h) }], branches: [], festons };
 }
 
 // ---------------------------------------------------------------- Troncs, ombres, sol
 
 /** Pied du tronc, sous la couronne : visible quand elle s'efface. */
-export function tronc(pied: number, graine: number, hauteur: number, couleur: string = PALETTE.bois): ObjetScene {
+export function tronc(pied: number, graine: number, hauteur: number, couleur: string = PALETTE.bois, dessous?: ObjetScene['dessiner']): ObjetScene {
   const base = piedDeTronc(pied, graine);
   return {
     couche: 'exterieurBas',
-    dessiner(ctx) {
+    dessiner(ctx, env) {
+      dessous?.(ctx, env);
       ombreContact(ctx, base, pied * 1.6, 0.5);
       contourEncre(ctx, base, { ep: TRAIT.moyen, graine });
       remplir(ctx, base, couleur);
@@ -167,8 +180,8 @@ export function ombreCone(ctx: Ctx, base: readonly Vec[], bas: number, haut: num
   });
 }
 
-/** Pétales, feuilles ou fruits tombés autour du pied, en un seul tracé par couleur. */
-export function jonchee(graine: number, rayon: number, nb: number, taille: number, couleurs: readonly string[], aplati = 0.55): ObjetScene {
+/** Pétales, feuilles ou fruits tombés autour du pied, en un seul tracé par couleur. `presence` : part visible à chaque saison. */
+export function jonchee(graine: number, rayon: number, nb: number, taille: number, couleurs: readonly string[], aplati = 0.55, presence?: Quatre): ObjetScene {
   const alea = creerAlea(graine + 7);
   const lots = couleurs.map((c) => ({
     c,
@@ -180,8 +193,12 @@ export function jonchee(graine: number, rayon: number, nb: number, taille: numbe
   }));
   return {
     couche: 'exterieurBas',
-    dessiner(ctx) {
+    dessiner(ctx, env) {
+      const etat = etatDe(env);
+      const reste = etat ? (presence ? fondre(etat, presence) : 1) * (1 - etat.neige) : 1;
+      if (reste <= 0.004) return;
       ctx.save();
+      if (etat) ctx.globalAlpha *= reste;
       for (const { c, pts } of lots) {
         ctx.beginPath();
         for (const p of pts) {

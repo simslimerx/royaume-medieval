@@ -38,6 +38,7 @@ export interface Lieu {
   modele: number;
   x: number;
   y: number;
+  /** À 0 : cascade et source coulent vers +y, la grotte s'ouvre vers +y, le vieux pont se traverse selon x. */
   angle: number;
   /** Emprise approximative, en mètres : rien de sauvage ne pousse dedans, et on ne bâtit pas dessus. */
   rayon: number;
@@ -120,7 +121,11 @@ export interface Generateur {
   /** Les animaux sauvages du bloc (mêmes blocs que les sauvages), toujours les mêmes pour la même carte. */
   animauxDuBloc(carte: Carte, bx: number, by: number): readonly AnimalSauvage[];
   solEn(carte: Carte, x: number, y: number): Sol;
-  /** Peut-on bâtir et posséder cette case ? (ni eau, ni montagne) */
+  /**
+   * Peut-on bâtir et posséder cette case ? (ni eau, ni montagne)
+   * L'emprise des lieux n'est PAS exclue ici : on peut posséder un lieu, mais pas bâtir dedans (voir `lieuEn`).
+   * L'eau ne se possède pas : un pont franchit l'eau située entre deux rives possédées (règle du modèle).
+   */
   constructible(carte: Carte, x: number, y: number): boolean;
 }
 

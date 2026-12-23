@@ -1,5 +1,8 @@
 import type { EtatJeu, MeublePose } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
+import { boite } from '../rendu/formes';
+import { meublesDehorsAutour, meublesDeMaison, registre } from './index-spatial';
+import { maisonsPres } from './monde';
 import { contoursMonde, poseMonde, tailleMeuble } from './etat';
 import { contient, distance, rectangle } from './geometrie';
 import type { Piece, PlanMaison } from './plan';
@@ -27,9 +30,10 @@ export const MEUBLE_COINCE = 'Un meuble gêne à cet endroit, et il n’y a pas 
 /** Pièces dont les murs ont changé de place dans le monde depuis `avant`. */
 function pieceNouvelles(avant: EtatJeu, maisons: readonly PlanMaison[]): Map<string, Vec[]> {
   const res = new Map<string, Vec[]>();
+  const { ids, refs } = registre(avant.maisons);
   for (const m of maisons) {
-    if (avant.maisons.includes(m)) continue;
-    const a = avant.maisons.find((x) => x.id === m.id);
+    if (refs.has(m)) continue;
+    const a = ids.get(m.id);
     const immobile = a && a.x === m.x && a.y === m.y && a.angle === m.angle;
     contoursMonde(m).forEach((c, i) => {
       const p = m.pieces[i]!;
@@ -60,7 +64,7 @@ function situationsDe(etat: EtatJeu): Map<string, Situation> {
         original: m,
         pose,
         emprise: rectangle(pose.x, pose.y, l, h, pose.angle),
-        origine: m.maisonId === null ? undefined : etat.maisons.find((x) => x.id === m.maisonId)?.pieces.find((p) => contient(p.contour, m, 1e-6)),
+        origine: m.maisonId === null ? undefined : registre(etat.maisons).ids.get(m.maisonId)?.pieces.find((p) => contient(p.contour, m, 1e-6)),
       }];
     }));
     situations.set(etat, res);
@@ -73,12 +77,19 @@ export function rangerMeubles(avant: EtatJeu, projet: Projet, fauteSeule = false
   const poses = new Map<string, Vec>();
   const nouvelles = pieceNouvelles(avant, projet.maisons);
   if (!nouvelles.size || !projet.meubles.length) return { poses, faute: null };
-  const contours = projet.maisons.flatMap((m) => contoursMonde(m));
-  const inchangees = new Set(projet.maisons.flatMap((m) => m.pieces));
-  const connus = situationsDe(avant);
   const murs = [...nouvelles.values()];
+  const { refs } = registre(avant.maisons);
+  const changees = projet.maisons.filter((m) => !refs.has(m));
+  // Un meuble ne compte que s'il est dans une maison qui change, ou dehors près d'un mur qui bouge.
+  const zone = boite(murs.flat());
+  const contours = maisonsPres(projet.maisons, zone, 8).flatMap((m) => contoursMonde(m));
+  const inchangees = new Set(changees.flatMap((m) => m.pieces));
+  const connus = situationsDe(avant);
+  const suspects = projet.meubles === avant.meubles
+    ? [...changees.flatMap((m) => meublesDeMaison(avant, m.id)), ...meublesDehorsAutour(avant, zone).filter((m) => m.maisonId === null)]
+    : projet.meubles;
   let faute: Faute | null = null;
-  for (const m of projet.meubles) {
+  for (const m of suspects) {
     const s = connus.get(m.id);
     // Meubles d'une copie ou d'un plan qu'on pose : ils arrivent avec leurs murs, déjà bien placés.
     if (!s) continue;
@@ -96,7 +107,7 @@ export function rangerMeubles(avant: EtatJeu, projet: Projet, fauteSeule = false
     if (!enTravers(contours, pose, pose.angle, l, h) && (ici || !origine)) continue;
     // Un meuble d'intérieur reste dans la maison ; un meuble de jardin entre ou s'écarte, au plus près.
     const dedans = [origine && nouvelles.get(origine.id), ici].map((c) => (c ? calerDansPiece(c, pose, pose.angle, l, h) : null));
-    const choix = [...dedans, origine || (fauteSeule && dedans.some(Boolean)) ? null : calerDehors(avant.terrain, contours, pose, pose.angle, l, h)].filter((c): c is Vec => c !== null);
+    const choix = [...dedans, origine || (fauteSeule && dedans.some(Boolean)) ? null : calerDehors(avant, contours, pose, pose.angle, l, h)].filter((c): c is Vec => c !== null);
     if (choix.length) {
       poses.set(m.id, choix.reduce((a, b) => (distance(b, pose) < distance(a, pose) - 1e-9 ? b : a)));
       continue;

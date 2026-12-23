@@ -1,7 +1,8 @@
 import { hacher } from '../alea';
 import type { Couche, Env, ObjetScene, Vec } from '../contrat';
 import { TRAIT, contourEncre, ovaleEncre, polygoneEncre, polyligneEncre, remplir, tracer } from '../encre';
-import { courbe, ovale, polygoneRegulier } from '../formes';
+import { etatCourant, verdure } from '../exterieur/saisons';
+import { boite, courbe, ovale, polygoneRegulier } from '../formes';
 import { creerMeuble } from '../meubles';
 import { flammes } from '../meubles/feux';
 import { allumage } from '../meubles/luminaires';
@@ -50,7 +51,54 @@ export function ombreEntre(ctx: Ctx, poly: readonly Vec[], bas: number, haut: nu
 /** Touffes d'herbe au pied d'une forme, par paquets. `part` 0..1 : longueur du contour garnie. */
 export function herbes(ctx: Ctx, forme: readonly Vec[], graine: number, part = 0.4, longueur = 0.085): void {
   const points = bords(forme, 0.045).filter((_, i) => hacher(Math.floor(i / 5), graine, 71) < part * 0.8 && hacher(i, graine, 72) < 0.7);
-  brins(ctx, points, melanger(PALETTE.herbe, PALETTE.herbeClaire, 0.35), graine, longueur);
+  brins(ctx, points, verdure(melanger(PALETTE.herbe, PALETTE.herbeClaire, 0.35), etatCourant()), graine, longueur);
+}
+
+/**
+ * Glace sur une eau déjà peinte : elle prend par les bords, gagne le milieu, puis se fend. Suit le gel du moment ;
+ * sans gel, ne fait rien.
+ */
+export function glace(ctx: Ctx, forme: readonly Vec[], graine: number): void {
+  const gel = etatCourant()?.gel ?? 0;
+  if (gel <= 0.004) return;
+  const b = boite(forme);
+  const [cx, cy, rx, ry] = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.x1 - b.x0) / 2, (b.y1 - b.y0) / 2];
+  const r = Math.min(rx, ry);
+  const L = versLumiere(ctx);
+  ctx.save();
+  tracer(ctx, forme);
+  ctx.clip();
+  // Bords pris les premiers : des couronnes de plus en plus larges.
+  ctx.lineJoin = 'round';
+  for (const [k, a] of [[1, 0.5], [0.62, 0.5], [0.3, 0.55]] as const) {
+    ctx.strokeStyle = alpha('#d3e5ef', a * Math.min(1, gel * 2.5));
+    ctx.lineWidth = r * 2 * Math.min(1, gel * 1.15) * k;
+    tracer(ctx, forme);
+    ctx.stroke();
+  }
+  ctx.fillStyle = alpha('#c4dbe9', 0.55 * gel * gel);
+  ctx.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+  // Reflets longs et fêlures.
+  const fort = Math.max(0, gel * 1.6 - 0.6);
+  for (let i = 0; i < 4; i++) {
+    const [x, y] = [cx + (hacher(graine, i, 841) - 0.5) * rx * 1.5, cy + (hacher(graine, i, 842) - 0.5) * ry * 1.5];
+    const l = r * (0.25 + 0.3 * hacher(graine, i, 843));
+    filet(ctx, [{ x: x - L.y * l, y: y + L.x * l }, { x: x + L.y * l, y: y - L.x * l }], alpha('#fbfeff', 0.6 * fort), r * 0.05);
+  }
+  for (let i = 0; i < 5; i++) {
+    let a = (i / 5) * 6.283 + hacher(graine, 844) * 6;
+    const p = { x: cx + (hacher(graine, 845) - 0.5) * rx * 0.5, y: cy + (hacher(graine, 846) - 0.5) * ry * 0.5 };
+    const fente: Vec[] = [{ ...p }];
+    for (let k = 0; k < 5; k++) {
+      a += (hacher(graine, i, k, 847) - 0.5) * 1.1;
+      p.x += Math.cos(a) * rx * 0.24;
+      p.y += Math.sin(a) * ry * 0.24;
+      fente.push({ ...p });
+    }
+    filet(ctx, fente, alpha('#6f9ab5', 0.6 * fort), 0.011);
+    filet(ctx, fente.map((q) => ({ x: q.x - L.x * 0.01, y: q.y - L.y * 0.01 })), alpha('#ffffff', 0.7 * fort), 0.009);
+  }
+  ctx.restore();
 }
 
 /** Pièce arrondie : remplissage, volume, contour. */
@@ -132,6 +180,7 @@ export function seau(ctx: Ctx, x: number, y: number, r: number, bois: string, gr
     douelles(ctx, r, r, 0, r * 0.3, 11, eclaircir(bois, 0.12), graine, 0.8);
     cercle(ctx, r, r, r * 0.08, r * 0.14, FER, graine);
     eau(ctx, 0, 0, r * 0.7, r * 0.7, graine);
+    glace(ctx, ovale(0, 0, r * 0.7, r * 0.7, 1, 0), graine);
     contourEncre(ctx, contour, { ep: 0.024, graine });
     const anse = Array.from({ length: 11 }, (_, i) => ({ x: Math.cos((i / 10) * Math.PI) * r * 0.92, y: Math.sin((i / 10) * Math.PI) * r * 0.55 }));
     polyligneEncre(ctx, anse, { ep: 0.032, graine });

@@ -6,8 +6,9 @@ import { PALETTE, alpha, assombrir, eclaircir, melanger, varierDe } from '../pal
 import { fleurette } from '../textures';
 import { ombreContact, ombreVolume, versLumiere } from '../volume';
 import { type TeintesFeuillage, teintesDepuis, ton, varierTeintes } from './feuillage';
-import { type Lame, axeCourbe, cernerLames, face, lame, peindreLame, teintesDuMoment } from './pinceaux';
+import { type Lame, axeCourbe, cernerLames, face, lame, peindreLame, reduireLame, teintesDuMoment } from './pinceaux';
 import type { DessinPose } from './registre';
+import { type Etat, auMoment, etatDe, faner, fondre } from './saisons';
 
 /** Plantes en rosette ou en touffe : fougères, herbes hautes, roseaux. */
 
@@ -18,10 +19,19 @@ interface Brin {
   v: number;
 }
 
+/** Longueur d'un brin selon la saison : la plante sort de terre, s'étale, puis se dessèche et se couche. */
+const taille = (t: Etat, b: Brin): number => {
+  const k = fondre(t, [0.78, 1, 0.94, 0.5]);
+  return k + (1 - k) * 0.7 * b.v;
+};
+
 /** Brin qui ondule au pied : son ombre reste fine, comme lui. Un quadrilatère par morceau d'axe. */
 function ombreBrins(ctx: CanvasRenderingContext2D, brins: readonly Brin[], hauteur: number, env: Parameters<NonNullable<ObjetScene['dessinerOmbre']>>[1]): void {
   const { dx, dy } = env.ombre;
-  for (const { f, h } of brins) {
+  const etat = etatDe(env);
+  for (const b of brins) {
+    const { h } = b;
+    const f = etat ? reduireLame(b.f, taille(etat, b)) : b.f;
     const n = f.gauche.length - 1;
     // Le brin monte puis retombe un peu : la hauteur suit la longueur.
     const pt = (p: Vec, i: number): Vec => {
@@ -54,7 +64,7 @@ export const fougere: DessinPose = ({ fiche, graine, modele, teinte }) => {
   const R = fiche.rayon * alea.entre(0.92, 1.06);
   const tour = alea.entre(0, 6.283);
   const teintes = varierTeintes(teinte ? teintesDepuis(teinte) : def.teintes, graine, 0.09);
-  const brins: Brin[] = [];
+  const tousBrins: Brin[] = [];
   for (const [u, v, r, nb] of def.pieds) {
     const cx = (u * Math.cos(tour) - v * Math.sin(tour)) * R;
     const cy = (u * Math.sin(tour) + v * Math.cos(tour)) * R;
@@ -67,7 +77,7 @@ export const fougere: DessinPose = ({ fiche, graine, modele, teinte }) => {
         const long = R * r * l * alea.entre(0.86, 1);
         const axe = axeCourbe(cx, cy, a, long, sens * alea.entre(0.35, 1), 8);
         // Triangle allongé de folioles, comme une plume.
-        brins.push({ f: lame(axe, long * 0.34, (t) => (t < 0.3 ? 0.4 + t * 2 : 1) * (1 - t) ** 0.6, h ? 9 : 15), h, v: alea.entre(-0.08, 0.08) });
+        tousBrins.push({ f: lame(axe, long * 0.34, (t) => (t < 0.3 ? 0.4 + t * 2 : 1) * (1 - t) ** 0.6, h ? 9 : 15), h, v: alea.entre(-0.08, 0.08) });
       }
     }
   }
@@ -77,12 +87,14 @@ export const fougere: DessinPose = ({ fiche, graine, modele, teinte }) => {
       couche: 'exterieurBas',
       dessiner(ctx, env) {
         const L = versLumiere(ctx);
-        const t = teintesDuMoment(teintes, env);
+        const etat = etatDe(env);
+        const brins = etat ? tousBrins.map((b) => ({ ...b, f: reduireLame(b.f, taille(etat, b)) })) : tousBrins;
+        const t = teintesDuMoment(teintes, env, graine);
         const encre = assombrir(t.creux, 0.6);
         const fin = env.pxParM > 25;
         ctx.save();
         ctx.lineJoin = ctx.lineCap = 'round';
-        ombreContact(ctx, ovale(0, 0, R * 0.45, R * 0.45, graine), R * 0.35, 0.45);
+        ombreContact(ctx, ovale(0, 0, R * 0.45, R * 0.45, graine), R * 0.35, 0.45 * (etat ? 1 - 0.6 * etat.h : 1));
         cernerLames(ctx, brins.filter((b) => !b.h).map((b) => b.f), encre, TRAIT.moyen * 0.8);
         for (const b of brins) {
           const k = 0.42 + 0.2 * face(b.f.angle, L) + 0.22 * b.h + b.v;
@@ -91,7 +103,9 @@ export const fougere: DessinPose = ({ fiche, graine, modele, teinte }) => {
         // Jeunes crosses encore enroulées.
         for (const passe of [0, 1]) {
           ctx.beginPath();
-          for (const c of crosses) {
+          for (const q of crosses) {
+            const c = auMoment(q, etat, [1, 1, 0.4, 0], 0.3);
+            if (!c) continue;
             for (let i = 0; i <= 14; i++) {
               const u = i / 14;
               const b = c.a + u * 8;
@@ -107,7 +121,7 @@ export const fougere: DessinPose = ({ fiche, graine, modele, teinte }) => {
         }
         ctx.restore();
       },
-      dessinerOmbre: (ctx, env) => ombreBrins(ctx, brins.filter((b) => !b.h), fiche.hauteur, env),
+      dessinerOmbre: (ctx, env) => ombreBrins(ctx, tousBrins.filter((b) => !b.h), fiche.hauteur, env),
     },
   ];
 };
@@ -127,7 +141,7 @@ export const herbesHautes: DessinPose = ({ fiche, graine, modele, teinte }) => {
   const teintes = varierTeintes(teinte ? teintesDepuis(teinte) : def.teintes, graine, 0.09);
   const nb = 46;
   const vent = alea.entre(0, 6.283);
-  const brins: Brin[] = Array.from({ length: nb }, (_, i) => {
+  const tousBrins: Brin[] = Array.from({ length: nb }, (_, i) => {
     const h = i / nb;
     const a = i * 2.4 + alea.entre(-0.4, 0.4);
     const d = R * 0.2 * Math.sqrt(alea.suivant());
@@ -152,11 +166,13 @@ export const herbesHautes: DessinPose = ({ fiche, graine, modele, teinte }) => {
       couche: 'exterieurBas',
       dessiner(ctx, env) {
         const L = versLumiere(ctx);
-        const t = teintesDuMoment(teintes, env);
+        const etat = etatDe(env);
+        const brins = etat ? tousBrins.map((b) => ({ ...b, f: reduireLame(b.f, taille(etat, b)) })) : tousBrins;
+        const t = teintesDuMoment(teintes, env, graine);
         const encre = assombrir(t.creux, 0.6);
         ctx.save();
         ctx.lineJoin = ctx.lineCap = 'round';
-        ombreContact(ctx, ovale(0, 0, R * 0.38, R * 0.38, graine), R * 0.35, 0.45);
+        ombreContact(ctx, ovale(0, 0, R * 0.38, R * 0.38, graine), R * 0.35, 0.45 * (etat ? 1 - 0.6 * etat.h : 1));
         cernerLames(ctx, brins.map((b) => b.f), encre, TRAIT.fin * 1.1);
         for (const b of brins) {
           const k = 0.28 + 0.2 * face(b.f.angle, L) + 0.36 * b.h + b.v;
@@ -174,12 +190,16 @@ export const herbesHautes: DessinPose = ({ fiche, graine, modele, teinte }) => {
             if (def.epi) {
               const c = varierDe(def.epi, q.v, q.w, 0.1);
               peindreLame(ctx, q.epi, eclaircir(c, 0.25), assombrir(c, 0.18), assombrir(c, 0.72), TRAIT.detail, L, assombrir(c, 0.4));
-            } else fleurette(ctx, q.b.x, q.b.y, R * (0.05 + 0.02 * q.w), def.fleurs![Math.floor(q.v * def.fleurs!.length)]!);
+            } else {
+              const c = def.fleurs![Math.floor(q.v * def.fleurs!.length)]!;
+              const p = auMoment({ r: R * (0.05 + 0.02 * q.w) }, etat, [0.8, 1, 0.3, 0], q.w);
+              if (p) fleurette(ctx, q.b.x, q.b.y, p.r, etat ? faner(c, etat) : c);
+            }
           }
         }
         ctx.restore();
       },
-      dessinerOmbre: (ctx, env) => ombreBrins(ctx, brins, fiche.hauteur * 0.8, env),
+      dessinerOmbre: (ctx, env) => ombreBrins(ctx, tousBrins, fiche.hauteur * 0.8, env),
     },
   ];
 };
@@ -197,7 +217,7 @@ export const roseaux: DessinPose = ({ fiche, graine, modele, teinte }) => {
   const teintes = varierTeintes(teinte ? teintesDepuis(teinte) : ROSEAUX[modele]!, graine, 0.08);
   // Plusieurs pieds en ligne sinueuse, comme au bord de l'eau : la touffe est plus longue que large.
   const pieds = [-0.28, -0.1, 0.1, 0.28].map((u) => ({ x: u * R, y: alea.entre(-0.14, 0.14) * R }));
-  const brins: Brin[] = Array.from({ length: 58 }, (_, i) => {
+  const tousBrins: Brin[] = Array.from({ length: 58 }, (_, i) => {
     const p = pieds[i % pieds.length]!;
     const h = i / 58;
     const a = i * 2.4 + alea.entre(-0.4, 0.4);
@@ -222,11 +242,13 @@ export const roseaux: DessinPose = ({ fiche, graine, modele, teinte }) => {
       couche: 'exterieurBas',
       dessiner(ctx, env) {
         const L = versLumiere(ctx);
-        const t = teintesDuMoment(teintes, env);
+        const etat = etatDe(env);
+        const brins = etat ? tousBrins.map((b) => ({ ...b, f: reduireLame(b.f, taille(etat, b)) })) : tousBrins;
+        const t = teintesDuMoment(teintes, env, graine);
         const encre = assombrir(t.creux, 0.6);
         ctx.save();
         ctx.lineJoin = ctx.lineCap = 'round';
-        ombreContact(ctx, ovale(0, 0, R * 0.55, R * 0.28, graine), R * 0.3, 0.45);
+        ombreContact(ctx, ovale(0, 0, R * 0.55, R * 0.28, graine), R * 0.3, 0.45 * (etat ? 1 - 0.6 * etat.h : 1));
         cernerLames(ctx, brins.map((b) => b.f), encre, TRAIT.fin * 1.1);
         for (const b of brins) {
           const k = 0.26 + 0.2 * face(b.f.angle, L) + 0.36 * b.h + b.v;
@@ -267,7 +289,7 @@ export const roseaux: DessinPose = ({ fiche, graine, modele, teinte }) => {
       },
       dessinerOmbre(ctx, env) {
         ombreVolume(ctx, ovale(0, 0, R * 0.42, R * 0.16, graine), fiche.hauteur * 0.35, env);
-        ombreBrins(ctx, brins, fiche.hauteur * 0.7, env);
+        ombreBrins(ctx, tousBrins, fiche.hauteur * 0.7, env);
       },
     },
   ];

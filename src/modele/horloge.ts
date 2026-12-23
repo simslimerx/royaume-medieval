@@ -1,4 +1,6 @@
 import { DUREE_JOUR_S, type EtatJeu, type Horloge } from '../jeu/contrat';
+import type { Climat } from '../carte/contrat';
+import { climatBranche } from './monde';
 import { type ResultatDetaille, echec } from './resultat';
 
 /** Combien de fois plus vite que la vitesse 1 : le numéro de la vitesse dit exactement son allure. */
@@ -26,5 +28,30 @@ export function reglerVitesse(etat: EtatJeu, vitesse: number): ResultatDetaille 
 export function avancer(etat: EtatJeu, dt: number): EtatJeu {
   const heures = ((dt * 24) / DUREE_JOUR_S) * ALLURES[etat.horloge.vitesse];
   if (!(heures > 0) || !Number.isFinite(heures)) return etat;
-  return { ...etat, horloge: { ...etat.horloge, heure: boucler(etat.horloge.heure + heures) } };
+  const total = etat.horloge.heure + heures;
+  const heure = boucler(total);
+  // Sans calendrier (Atelier), les jours ne se comptent pas.
+  if (!etat.carte) return { ...etat, horloge: { ...etat.horloge, heure } };
+  return { ...etat, horloge: { ...etat.horloge, heure, jour: jourEntier(etat) + Math.round((total - heure) / 24) } };
+}
+
+const jourEntier = (etat: EtatJeu): number => etat.horloge.jour ?? 0;
+
+/** Jours écoulés depuis le début de la partie, avec la fraction du jour en cours. 0 en Atelier. */
+export const jourDe = (etat: EtatJeu): number => (etat.carte ? jourEntier(etat) + etat.horloge.heure / 24 : 0);
+
+/** Place la partie au jour voulu (0 : le premier), sans changer l'heure. Pour les essais et les captures d'une saison. */
+export function reglerJour(etat: EtatJeu, jour: number): ResultatDetaille {
+  if (!etat.carte) return echec('Dans l’Atelier, il n’y a pas de calendrier.');
+  if (!Number.isSafeInteger(jour) || jour < 0) return echec('Ce jour n’existe pas.');
+  return { ok: true, etat: { ...etat, horloge: { ...etat.horloge, jour } } };
+}
+
+/** Le climat de l'Atelier : un bel été qui ne finit pas. */
+export const ETE: Climat = Object.freeze({ saison: 'ete', jourDeSaison: 1, annee: 1, poids: Object.freeze({ printemps: 0, ete: 1, automne: 0, hiver: 0 }), neige: 0, gel: 0 });
+
+/** Saison, date, neige et gel du moment. */
+export function climatDe(etat: EtatJeu): Climat {
+  const climat = climatBranche();
+  return etat.carte && climat ? climat(jourDe(etat)) : ETE;
 }

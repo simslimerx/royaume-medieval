@@ -3,6 +3,7 @@ import type { Vec } from '../rendu/contrat';
 import { LARGEURS, fractionSur, longueurSegment, placeLibre, pointSur } from './assemblage';
 import { contoursMonde, maisonDe, numeros } from './etat';
 import { cote, estPoint, projeter, versMonde } from './geometrie';
+import { boitePoint, maisonsAutour } from './index-spatial';
 import { remplacerMaison } from './pieces';
 import { erreurStyle, largeurDuStyle } from './styles';
 import { type Ouverture, type PlanMaison, placerOuvertures, segmentsMur } from './plan';
@@ -29,7 +30,7 @@ export function murSous(etat: EtatJeu, point: Vec, rayon: number, maisonId?: str
 /** Tous les murs à `rayon` mètres au plus, du plus proche au plus lointain. */
 function mursPres(etat: EtatJeu, point: Vec, rayon: number, maisonId?: string): EndroitMur[] {
   const res: EndroitMur[] = [];
-  for (const m of etat.maisons) {
+  for (const m of Number.isFinite(rayon) ? maisonsAutour(etat, boitePoint(point), rayon) : etat.maisons) {
     if (maisonId && m.id !== maisonId) continue;
     contoursMonde(m).forEach((c, i) => c.forEach((a, k) => {
       const p = projeter(point, a, c[(k + 1) % c.length]!);

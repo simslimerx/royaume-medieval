@@ -1,10 +1,13 @@
 import { type Alea, bruit1, creerAlea, hacher } from '../alea';
-import type { Env, Saison, Vec } from '../contrat';
+import type { Env, Vec } from '../contrat';
 import { TRAIT } from '../encre';
 import { ovale } from '../formes';
 import { PALETTE, alpha, assombrir, lireCouleur, melanger, varierDe } from '../palette';
 import { voilePeint } from '../textures';
 import { bomber, versLumiere } from '../volume';
+import { blanc } from './neige';
+import { type Ramure, creerRamure, ombreRamure, peindreRamure } from './ramure';
+import { type Etat, type Quatre, etatDe, etatPropre, fondre, pousse } from './saisons';
 
 /**
  * Moteur de feuillage commun aux arbres, buissons et haies.
@@ -60,6 +63,10 @@ export interface Feuillage {
   /** Petits festons de feuilles dessinés à l'encre. */
   festons: Vec[][];
   dent: number;
+  /** Ce que les saisons lui font. Absent : feuillage persistant. */
+  cycle?: Cycle;
+  /** Charpente fournie par l'arbre ; sinon elle pousse toute seule sous les touffes, à la première feuille tombée. */
+  ramure?: () => Ramure;
 }
 
 /** Trois teintes dont on tire toute la gamme. */
@@ -68,6 +75,48 @@ export interface TeintesFeuillage {
   base: string;
   clair: string;
 }
+
+/** Vie d'un feuillage au fil de l'année. L'été est toujours la teinte propre de la plante. */
+export interface Cycle {
+  /** Part du feuillage présente au printemps, en été (1), en automne, en hiver. */
+  densite: Quatre;
+  printemps: TeintesFeuillage;
+  /** Une de ces teintes par plante, tirée de sa graine. */
+  automne: readonly TeintesFeuillage[];
+  hiver: TeintesFeuillage;
+  /** Force du changement de teinte par saison, 0..1. */
+  force: Quatre;
+}
+
+const TENDRE: TeintesFeuillage = { creux: '#3c6b2c', base: '#8dbd45', clair: '#dcec92' };
+const JAUNIE: TeintesFeuillage = { creux: '#5c5a22', base: '#c6b23c', clair: '#f2e67c' };
+const PAILLE: TeintesFeuillage = { creux: '#463626', base: '#8d7449', clair: '#cdb582' };
+const ROUSSES: readonly TeintesFeuillage[] = [
+  { creux: '#5a2417', base: '#b8592a', clair: '#eda648' },
+  { creux: '#64301a', base: '#cc7a2c', clair: '#f3c457' },
+  { creux: '#511b1c', base: '#a53d2a', clair: '#e0833f' },
+  { creux: '#5b3d1a', base: '#b98b32', clair: '#ecd06a' },
+];
+const DOREES: readonly TeintesFeuillage[] = [
+  { creux: '#6b4a17', base: '#d9a62e', clair: '#f8e27a' },
+  { creux: '#6a3f18', base: '#d28f2c', clair: '#f4cf62' },
+];
+const ROUGES: readonly TeintesFeuillage[] = [
+  { creux: '#5a1a20', base: '#b8402f', clair: '#ee8f4c' },
+  { creux: '#64281c', base: '#cb6430', clair: '#f3b154' },
+];
+
+/** Arbres à feuilles caduques. */
+export const CADUC: Cycle = { densite: [0.92, 1, 0.74, 0], printemps: TENDRE, automne: ROUSSES, hiver: PAILLE, force: [0.5, 0, 1, 1] };
+export const CADUC_DORE: Cycle = { ...CADUC, automne: DOREES };
+export const CADUC_ROUGE: Cycle = { ...CADUC, automne: ROUGES };
+/** Conifères, olivier, buis : à peine plus tendres au printemps, plus sourds en hiver. */
+export const PERSISTANT: Cycle = {
+  densite: [1, 1, 1, 1], printemps: TENDRE, automne: [{ creux: '#2f3420', base: '#6d7438', clair: '#b3a958' }],
+  hiver: { creux: '#1a2f33', base: '#46645a', clair: '#8ba693' }, force: [0.2, 0, 0.22, 0.4],
+};
+/** Haie vive, plantes basses : jaunissent, s'éclaircissent, gardent quelques touffes sèches. */
+export const HERBACE: Cycle = { densite: [0.9, 1, 0.82, 0.34], printemps: TENDRE, automne: [{ creux: '#4e3a1c', base: '#a98a3c', clair: '#dccb74' }, { creux: '#53331c', base: '#a8743a', clair: '#dcb364' }], hiver: PAILLE, force: [0.35, 0, 0.75, 0.9] };
 
 // ---------------------------------------------------------------- Formes
 
@@ -150,7 +199,7 @@ function touffesDuDome(d: Dome, alea: Alea, dent: number): Touffe[] {
   return res;
 }
 
-export function creerFeuillage(domes: readonly Dome[], graine: number, o: { dent?: number; branches?: number; festons?: number } = {}): Feuillage {
+export function creerFeuillage(domes: readonly Dome[], graine: number, o: { dent?: number; branches?: number; festons?: number; cycle?: Cycle } = {}): Feuillage {
   const alea = creerAlea(graine + 0.5);
   const dent = o.dent ?? 0.13;
   const fond: Touffe[] = [];
@@ -166,6 +215,7 @@ export function creerFeuillage(domes: readonly Dome[], graine: number, o: { dent
     graine,
     rayon,
     dent,
+    ...(o.cycle ? { cycle: o.cycle } : {}),
     fond,
     masses: [...domes]
       .sort((a, b) => a.h - b.h)
@@ -214,9 +264,22 @@ export function unFeston(alea: Alea, x: number, y: number, dent: number): Vec[] 
 
 // ---------------------------------------------------------------- Couleurs
 
-/** Point unique où la saison agira sur le feuillage (pour l'instant, l'été partout). */
-export function teintesDeSaison(t: TeintesFeuillage, _saison: Saison): TeintesFeuillage {
-  return t;
+const versTeintes = (t: TeintesFeuillage, v: TeintesFeuillage, k: number): TeintesFeuillage =>
+  k <= 0.002 ? t : { creux: melanger(t.creux, v.creux, k), base: melanger(t.base, v.base, k), clair: melanger(t.clair, v.clair, k) };
+
+/** Point unique où la saison agit sur les teintes. `t` null = été : teintes rendues telles quelles. */
+export function teintesDeSaison(teintes: TeintesFeuillage, t: Etat | null, cycle: Cycle = PERSISTANT, graine = 1): TeintesFeuillage {
+  if (!t) return teintes;
+  // Des feuilles qui vont tomber gardent leur couleur d'automne ; celles qui percent ont déjà celle du printemps.
+  const [p, e, a, h] = [t.p, t.e, t.a, t.h].map((w, i) => w * Math.max(0.02, cycle.densite[i]!)) as [number, number, number, number];
+  const s = p + e + a + h;
+  const roux = cycle.automne[Math.floor(hacher(graine, 821) * cycle.automne.length)]!;
+  let res = versTeintes(teintes, cycle.printemps, (p / s) * cycle.force[0]);
+  const k = a / s;
+  res = versTeintes(res, roux, k * cycle.force[2]);
+  // Du vert au roux en passant par le jaune : un mélange direct serait brun et terne.
+  res = versTeintes(res, JAUNIE, 1.8 * k * (1 - k) * cycle.force[2] ** 2);
+  return versTeintes(res, cycle.hiver, (h / s) * cycle.force[3]);
 }
 
 /**
@@ -293,10 +356,77 @@ const a = (ctx: Ctx, x: number, y: number, pts: readonly Vec[], couleur: string)
   ctx.restore();
 };
 
-export function peindreFeuillage(ctx: Ctx, env: Env, f: Feuillage, teintes: TeintesFeuillage, o: { ep?: number; relief?: number } = {}): void {
-  const t = teintesDeNuit(teintesDeSaison(teintes, env.saison), env.nuit);
+/** Part du feuillage présente, pour cette plante. */
+export const densiteDe = (f: Feuillage, t: Etat | null): number => (t && f.cycle ? fondre(t, f.cycle.densite) : 1);
+
+const allegees = new WeakMap<Feuillage, { part: number; f: Feuillage }>();
+
+/** Le même feuillage dont il ne reste qu'une part : chaque touffe rétrécit à son tour, puis disparaît. */
+function clairsemer(f: Feuillage, part: number): Feuillage {
+  const q = Math.round(part * 128) / 128;
+  if (q >= 1) return f;
+  const deja = allegees.get(f);
+  if (deja?.part === q) return deja.f;
+  const m = (pts: Vec[], k: number): Vec[] => pts.map((p) => ({ x: p.x * k, y: p.y * k }));
+  const reduire = (t: Touffe, k: number): Touffe[] => {
+    if (k >= 0.999) return [t];
+    if (k <= 0.06) return [];
+    return [{ ...t, r: t.r * k, corps: m(t.corps, k), clair: m(t.clair, k), reflet: m(t.reflet, k) }];
+  };
+  // Une touffe ne se rétracte pas en boule : elle se défait en bouquets de quelques feuilles, d'abord cachés sous elle.
+  const effeuiller = (t: Touffe, k: number): Touffe[] => {
+    if (k >= 0.999 || k <= 0.01) return reduire(t, k);
+    const simple = t.reflet.filter((_, i) => i % 4 !== 1); // si petits, un bord allégé suffit
+    const bouquets = Array.from({ length: 6 }, (_, i): Touffe[] => {
+      const a = t.v * 40 + i * 2.4;
+      const d = t.r * (0.18 + 0.5 * hacher(t.v, i, 831));
+      const s = pousse(Math.min(1, k * 1.5), hacher(t.v, i, 832), 0.5) * (0.62 + 0.34 * hacher(t.v, i, 833));
+      if (s < 0.1) return [];
+      return [{ ...t, x: t.x + Math.cos(a) * d, y: t.y + Math.sin(a) * d, r: t.r * 0.42 * s, v: (t.v * 5.3 + i * 0.37) % 1, corps: m(simple, s), clair: m(simple, s * 0.62), reflet: [] }];
+    }).flat();
+    return [...bouquets, ...reduire(t, Math.max(0, (k - 0.4) / 0.6))];
+  };
+  // Les hautes branches se dégarnissent un peu avant les basses.
+  const garder = (t: Touffe): number => pousse(q, 0.12 + 0.88 * ((t.v * 13.7) % 1), 0.8);
+  const coeur = pousse(Math.max(0, (q - 0.45) / 0.55), 0.3, 0.7);
+  const res: Feuillage = {
+    ...f,
+    fond: f.fond.flatMap((t) => reduire(t, coeur)),
+    masses: f.masses.map((m) => ({ ...m, touffes: m.touffes.flatMap((t) => effeuiller(t, garder(t))) })),
+    festons: f.festons.filter((_, i) => hacher(i, f.graine, 822) < q * q),
+    branches: [],
+  };
+  allegees.set(f, { part: q, f: res });
+  return res;
+}
+
+const ramures = new WeakMap<Feuillage, Ramure>();
+
+function ramureDe(f: Feuillage): Ramure {
+  let r = ramures.get(f);
+  if (!r) {
+    const tetes = f.masses.flatMap((m) => (m.volume ? [m.volume.dome] : []));
+    r = f.ramure ? f.ramure() : creerRamure(f.masses.flatMap((m) => m.touffes), tetes, f.rayon * 0.92, f.graine);
+    ramures.set(f, r);
+  }
+  return r;
+}
+
+/** Les branches ne se montrent que là où des feuilles manquent : elles apparaissent avec la première chute. */
+const presenceRamure = (part: number): number => Math.min(1, (1 - part) * 5);
+
+export function peindreFeuillage(ctx: Ctx, env: Env, entier: Feuillage, teintes: TeintesFeuillage, o: { ep?: number; relief?: number } = {}): void {
+  const general = etatDe(env);
+  const saison = general && etatPropre(general, entier.graine);
+  const part = densiteDe(entier, saison);
+  const f = saison ? clairsemer(entier, part) : entier;
+  const caduc = saison && entier.cycle && entier.cycle.densite[3] < 0.2;
+  if (caduc) peindreRamure(ctx, env, ramureDe(entier), presenceRamure(part), saison.neige, entier.graine);
+  if (saison && !f.fond.length && !f.masses.some((m) => m.touffes.length)) return;
+  const neige = saison?.neige ?? 0;
+  const t = teintesDeNuit(teintesDeSaison(teintes, saison, entier.cycle, entier.graine), env.nuit);
   const L = versLumiere(ctx);
-  const ep = Math.max(o.ep ?? TRAIT.fort, 1 / env.pxParM);
+  const ep = Math.max((o.ep ?? TRAIT.fort) * (saison ? 0.45 + 0.55 * part : 1), 1 / env.pxParM);
   const relief = o.relief ?? 1;
   const fin = env.pxParM > 25;
   const encre = assombrir(t.creux, 0.55);
@@ -337,6 +467,7 @@ export function peindreFeuillage(ctx: Ctx, env: Env, f: Feuillage, teintes: Tein
       }
       a(ctx, q.x + L.x * q.r * 0.17, q.y + L.y * q.r * 0.17, q.clair, ton(t, k + 0.13));
       if (k > 0.36) a(ctx, q.x + L.x * q.r * 0.34, q.y + L.y * q.r * 0.34, q.reflet, ton(t, k + 0.27));
+      if (neige > 0.002) enneigerTouffe(ctx, q, neige, k, L, env.nuit);
     }
     if (m.volume) ombrerMasse(ctx, m, m.volume, t, L, relief);
   }
@@ -352,6 +483,22 @@ export function peindreFeuillage(ctx: Ctx, env: Env, f: Feuillage, teintes: Tein
     voilePeint(ctx, rond, { graine: f.graine, force: 0.2, taille: Math.max(1, f.rayon), sombre: t.creux, clair: t.clair });
   }
   ctx.restore();
+}
+
+/** Calotte de neige sur une touffe : chacune blanchit à son heure, de son sommet éclairé vers ses bords. */
+function enneigerTouffe(ctx: Ctx, q: Touffe, neige: number, k: number, L: Vec, nuit: number): void {
+  const s = pousse(neige, (q.v * 7.3) % 1, 0.6);
+  if (s <= 0.02) return;
+  const calotte = (forme: readonly Vec[], e: number, d: number, couleur: string): void => {
+    ctx.save();
+    ctx.translate(q.x + L.x * q.r * d, q.y + L.y * q.r * d);
+    ctx.scale(e, e);
+    ctx.fillStyle = couleur;
+    ctx.fill(chemin(forme));
+    ctx.restore();
+  };
+  calotte(q.clair, 1.2 * s, 0.13, blanc(0.12 + k * 0.7, nuit));
+  calotte(q.clair, 0.92 * s, 0.24, blanc(0.42 + k * 0.75, nuit));
 }
 
 /** Une seule limite d'ombre nette, découpée en feuilles, sur toute une boule ; puis un reflet au sommet. */
@@ -404,7 +551,13 @@ export interface BalayeurFeuillage {
 export const silhouetteFeuillage = (f: Feuillage): Path2D => reunion(f);
 
 /** Ombre au sol découpée en feuilles, du bas au haut de la couronne. `pointe` : rétrécissement au sommet (0 pour une haie). */
-export function ombreFeuillage(ctx: Ctx, f: Feuillage, bas: number, haut: number, env: Env, pointe = 0.3): void {
+export function ombreFeuillage(ctx: Ctx, entier: Feuillage, bas: number, haut: number, env: Env, pointe = 0.3): void {
+  const general = etatDe(env);
+  const saison = general && etatPropre(general, entier.graine);
+  const part = densiteDe(entier, saison);
+  const f = saison ? clairsemer(entier, part) : entier;
+  if (part < 0.985 && entier.cycle && entier.cycle.densite[3] < 0.2) ombreRamure(ctx, ramureDe(entier), bas, haut, env);
+  if (saison && !f.fond.length && !f.masses.some((m) => m.touffes.length)) return;
   const balayeur = ctx as Partial<BalayeurFeuillage>;
   if (balayeur.balayerFeuillage) {
     balayeur.balayerFeuillage({ feuillage: f, bas, haut, pointe, pas: f.dent * 2.5 });

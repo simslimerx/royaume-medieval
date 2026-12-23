@@ -5,6 +5,8 @@
  * angles en radians (sens horaire à l'écran). Les fonctions de dessin reçoivent un
  * contexte déjà transformé : elles dessinent en mètres, épaisseurs de trait comprises.
  */
+import type { Climat } from '../carte/contrat';
+
 export interface Vec {
   x: number;
   y: number;
@@ -22,6 +24,8 @@ export interface Env {
   /** Couleur multipliée sur toute la scène. */
   ambiance: string;
   saison: Saison;
+  /** Saisons fondues, neige et gel. Absent = plein été sans neige. Voir `exterieur/saisons.ts`. */
+  climat?: Climat;
   /** Pixels par mètre, pour adapter le niveau de détail. */
   pxParM: number;
   /** Secondes, pour le scintillement des flammes. */

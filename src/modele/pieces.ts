@@ -5,6 +5,8 @@ import { type Brouillon, conclure } from './assemblage';
 import { contoursMonde, maisonDe, numeros } from './etat';
 import { aire, boite, contient, cote, croiser, croix, distance, distancePolygone, estPoint, fois, moins, penetration, plus, projeter, scalaire, versLocal, versMonde } from './geometrie';
 import { type Ouverture, type Piece, type PlanMaison, TOLERANCE, placerOuvertures } from './plan';
+import { boitePoint, maisonsAutour, objetsAutour, tracesAutour } from './index-spatial';
+import { chezSoi, estAMoi } from './monde';
 import { type Projet, rangerMeubles, verifierProjet } from './rangement';
 import { ARETE_MIN, RAISONS, borner, eloignes, rayonGenant, seCroise, verifierPieces } from './regles';
 import { type Faute, IMMOBILE, INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec, glisser, limiter, refuser, surPlace } from './resultat';
@@ -41,7 +43,7 @@ export const RAYON_REPERE = 1.5;
 export function angleDeTrace(etat: EtatJeu, depart: Vec, rayon = RAYON_REPERE): number {
   let mieux = rayon;
   let angle = 0;
-  for (const m of etat.maisons) {
+  for (const m of maisonsAutour(etat, boitePoint(depart), rayon + 1)) {
     const d = Math.min(...contoursMonde(m).map((c) => distancePolygone(c, depart)));
     if (d < mieux) [mieux, angle] = [d, m.angle];
   }
@@ -73,7 +75,7 @@ function epouser(etat: EtatJeu, trace: Vec[], angle: number, combler: boolean): 
   const r: [number, number, number, number] = [0, 0, c.x, c.y];
   const coins = (q: readonly number[]): Vec[] => [{ x: q[0]!, y: q[1]! }, { x: q[2]!, y: q[1]! }, { x: q[2]!, y: q[3]! }, { x: q[0]!, y: q[3]! }];
   let decalage: Vec = { x: 0, y: 0 };
-  for (const voisine of etat.maisons.flatMap((m) => contoursMonde(m).map((k) => k.map((p) => versLocal(repere, p))))) {
+  for (const voisine of maisonsAutour(etat, boite(trace), 1).flatMap((m) => contoursMonde(m).map((k) => k.map((p) => versLocal(repere, p))))) {
     // Murs de la voisine parallèles à un côté du rectangle et tournés vers lui : [côté du rectangle, position].
     const faces = voisine.flatMap((_, i): { k: number; pos: number; commun: number }[] => {
       const e = cote(voisine, i);
@@ -107,7 +109,13 @@ export function creerPiece(etat: EtatJeu, a: Vec, b: Vec, options: { sol?: strin
   const inconnu = materiauInconnu({ sol, mur });
   if (inconnu) return echec(inconnu);
   const angle = options.angle ?? angleDeTrace(etat, a);
-  const contour = epouser(etat, rectangleTrace(borner(etat.terrain, a), borner(etat.terrain, b), angle), angle, options.aimant !== false);
+  const depart = borner(etat.terrain, a);
+  // Sur la carte, le rectangle s'arrête à la limite de son terrain, comme au bord de l'Atelier.
+  let fin = borner(etat.terrain, b);
+  if (estAMoi(etat, depart.x, depart.y) && !chezSoi(etat, rectangleTrace(depart, fin, angle))) {
+    fin = plus(depart, glisser(moins(fin, depart), (v) => chezSoi(etat, rectangleTrace(depart, plus(depart, v), angle)), angle));
+  }
+  const contour = epouser(etat, rectangleTrace(depart, fin, angle), angle, options.aimant !== false);
   const n = numeros(etat);
   const id = n.id('maison');
   const pieceId = n.id('piece');
@@ -381,8 +389,10 @@ export function detacherPiece(etat: EtatJeu, maisonId: string, pieceId: string):
   const { maison, piece } = t;
   const contour = contoursMonde(maison)[maison.pieces.indexOf(piece)]!;
   if (maison.pieces.length === 1) return echec('Cette pièce est déjà une maison à part.', contour);
-  const autres = etat.maisons.flatMap((m) => contoursMonde(m).filter((_, i) => m.pieces[i] !== piece));
-  for (let l = 1; l <= Math.hypot(etat.terrain.largeur, etat.terrain.hauteur); l += 0.5) {
+  // Au-delà de 60 m, la pièce serait perdue de vue.
+  const portee = Math.min(60, Math.hypot(etat.terrain.largeur, etat.terrain.hauteur));
+  const autres = maisonsAutour(etat, boite(contour), portee + 1).flatMap((m) => contoursMonde(m).filter((_, i) => m.pieces[i] !== piece));
+  for (let l = 1; l <= portee; l += 0.5) {
     for (let k = 0; k < 8; k++) {
       const a = maison.angle + (k * Math.PI) / 4;
       const d = { x: Math.cos(a) * l, y: Math.sin(a) * l };
@@ -416,14 +426,15 @@ export function bornerDeplacement(etat: EtatJeu, avec: (d: Vec) => Projet, ids: 
   if (options.bloquer === false) return { refus: faute };
   const strict = verifierProjet(etat, avec({ x: 0, y: 0 }), ids, STRICT) ? undefined : STRICT;
   // La recherche teste des dizaines de positions, toutes entre le départ et le but : on écarte d'avance ce qui est hors du trajet.
-  const actifs = (p: Projet): Vec[] => p.maisons.flatMap((m) => contoursMonde(m).filter((_, i) => ids.has(m.pieces[i]!.id)).flat());
+  const actifs = (p: Pick<Projet, 'maisons'>): Vec[] => p.maisons.filter((m) => m.pieces.some((x) => ids.has(x.id))).flatMap((m) => contoursMonde(m).filter((_, i) => ids.has(m.pieces[i]!.id)).flat());
   const trajet = rectangleDe([...actifs(etat), ...actifs(avec(voulu))]);
   const surTrajet = (contours: readonly (readonly Vec[])[]): boolean => contours.some((c) => !eloignes(trajet, c));
+  const zone = boite(trajet);
   const utiles = new Set(etat.maisons.filter((m) => m.pieces.some((p) => ids.has(p.id)) || surTrajet(contoursMonde(m))).map((m) => m.id));
   const allege: EtatJeu = {
     ...etat,
-    exterieurs: etat.exterieurs.filter((e) => surTrajet([carre(e, rayonGenant(e))])),
-    traces: etat.traces.filter((t) => surTrajet([t.trace])),
+    exterieurs: objetsAutour(etat, zone).filter((e) => surTrajet([carre(e, rayonGenant(e))])),
+    traces: tracesAutour(etat, zone).filter((t) => surTrajet([t.trace])),
   };
   const permis = (v: Vec): boolean => {
     const projet = avec(v);

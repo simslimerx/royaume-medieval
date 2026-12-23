@@ -302,12 +302,14 @@ interface OptionsMagasin {
   secoursMax?: number;
 }
 
-/** Magasin de la partie en cours. */
-export const magasinPartie = (options?: OptionsMagasin): Magasin<EtatJeu> =>
-  creerMagasin('partie', serialiser, (s): Decodage<EtatJeu> => {
-    const r: Lecture = deserialiser(s);
-    return r.ok ? { ok: true, valeur: r.etat, reparations: r.reparations } : r;
-  }, options);
+const lirePartie = (s: string): Decodage<EtatJeu> => {
+  const r: Lecture = deserialiser(s);
+  return r.ok ? { ok: true, valeur: r.etat, reparations: r.reparations } : r;
+};
+/** Magasin de l'Atelier (et des parties de l'étape 1). */
+export const magasinPartie = (options?: OptionsMagasin): Magasin<EtatJeu> => creerMagasin('partie', serialiser, lirePartie, options);
+/** Magasin de la partie sur la carte : à part, on passe de l'une à l'autre sans rien perdre. Appeler `brancherCarte` avant de charger. */
+export const magasinCarte = (options?: OptionsMagasin): Magasin<EtatJeu> => creerMagasin('carte', serialiser, lirePartie, options);
 
 /** Magasin des plans personnels : à part, ils survivent à une nouvelle partie. */
 export const magasinPlans = (options?: OptionsMagasin): Magasin<readonly PlanPersonnel[]> => creerMagasin('plans', serialiserPlans, deserialiserPlans, options);

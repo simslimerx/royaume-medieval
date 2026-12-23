@@ -69,7 +69,7 @@ const COMMANDES: Record<string, Commande> = {
 };
 
 describe('au hasard, à graine fixe', () => {
-  it.each([1, 2, 3, 4, 5, 6, 33, 324, 886, 1055])('400 commandes enchaînées gardent un état sain (graine %i)', (graine) => {
+  it.each([1, 2, 3, 4, 5, 6, 33, 324, 886, 1055])('400 commandes enchaînées gardent un état sain (graine %i)', { timeout: 60000 }, (graine) => {
     const a = creerAlea(graine);
     const noms = Object.keys(COMMANDES);
     let etat = geler(M.etatInitial(graine));

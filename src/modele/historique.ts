@@ -1,9 +1,10 @@
 import type { EtatJeu } from '../jeu/contrat';
 import { type EtatModele, compteurDe } from './etat';
+import { unir } from './masque';
 
 /**
  * Annuler et refaire. Immuable comme l'état : chaque fonction renvoie un nouvel historique.
- * L'horloge n'en fait pas partie : annuler ne remonte pas le temps.
+ * L'horloge n'en fait pas partie : annuler ne remonte pas le temps. Le brouillard dissipé non plus : ce qu'on a vu reste vu.
  */
 export interface Historique {
   readonly present: EtatJeu;
@@ -17,7 +18,7 @@ export interface Historique {
 export const creerHistorique = (etat: EtatJeu, limite = 100): Historique => ({ present: etat, passe: [], futur: [], geste: null, limite });
 
 const memeContenu = (a: EtatJeu, b: EtatJeu): boolean =>
-  a.maisons === b.maisons && a.meubles === b.meubles && a.exterieurs === b.exterieurs && a.traces === b.traces && a.terrain === b.terrain;
+  a.maisons === b.maisons && a.meubles === b.meubles && a.exterieurs === b.exterieurs && a.traces === b.traces && a.terrain === b.terrain && a.carte === b.carte;
 
 function noter(h: Historique, avant: EtatJeu, present: EtatJeu): Historique {
   if (memeContenu(avant, present)) return { ...h, present, geste: null };
@@ -36,7 +37,9 @@ export const annulerGeste = (h: Historique): Historique => (h.geste ? { ...h, pr
 /** L'état `cible`, avec l'heure et le compteur d'identifiants d'`actuel`. */
 function aujourdhui(cible: EtatJeu, actuel: EtatJeu): EtatJeu {
   const etat: EtatModele = { ...cible, horloge: actuel.horloge, compteur: Math.max(compteurDe(cible), compteurDe(actuel)) };
-  return etat;
+  const [a, b] = [cible.carte, actuel.carte];
+  if (!a || !b || a.decouvert === b.decouvert || a.graine !== b.graine || a.taille !== b.taille) return etat;
+  return { ...etat, carte: { ...a, decouvert: unir(b.decouvert, a.decouvert) } };
 }
 
 export const peutAnnuler = (h: Historique): boolean => h.passe.length > 0 || (h.geste !== null && !memeContenu(h.geste, h.present));

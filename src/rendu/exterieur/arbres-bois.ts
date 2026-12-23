@@ -4,9 +4,13 @@ import { TRAIT, ajouter } from '../encre';
 import { ovale } from '../formes';
 import { PALETTE, alpha, assombrir, melanger } from '../palette';
 import { versLumiere } from '../volume';
-import { type TeintesFeuillage, ombreFeuillage, peindreFeuillage, teintesDepuis, ton, varierTeintes } from './feuillage';
-import { type Lame, PROFIL_TIGE, axeCourbe, cernerLames, contourLame, face, feuillageAjoure, grappe, lame, ombreCone, peindreLame, teintesDuMoment, tronc } from './pinceaux';
+import { feuillesMortes } from './feuilles-mortes';
+import { CADUC_DORE, type Cycle, PERSISTANT, type TeintesFeuillage, ombreFeuillage, peindreFeuillage, teintesDepuis, ton, varierTeintes } from './feuillage';
+import { type Lame, PROFIL_TIGE, axeCourbe, cernerLames, contourLame, face, feuillageAjoure, grappe, lame, ombreCone, peindreLame, reduireLame, teintesDuMoment, tronc } from './pinceaux';
+import { blanc } from './neige';
+import { type Ramure, creerRamure, ombreRamure, peindreRamure } from './ramure';
 import type { DessinPose } from './registre';
+import { etatDe, etatPropre, fondre, pousse } from './saisons';
 
 /** Arbres des bois : bouleau, sapin, saule. */
 
@@ -67,9 +71,9 @@ export const bouleau: DessinPose = ({ fiche, graine, modele, teinte }) => {
   });
   // Aucune touffe isolée dans le vide.
   const liees = touffes.filter((t) => touffes.some((q) => q !== t && Math.hypot(q.x - t.x, q.y - t.y) < (q.r + t.r) * 0.92));
-  const f = feuillageAjoure(liees, alea, graine, R, dent);
+  const f = feuillageAjoure(liees, alea, graine, R, dent, { cycle: CADUC_DORE, ramure: () => creerRamure(liees, [], R, graine, { couleur: '#7d6a62', maitresses: branches.map((b) => b.axe) }) });
   return [
-    tronc(pied, graine, fiche.hauteur * 0.6, ECORCE),
+    tronc(pied, graine, fiche.hauteur * 0.6, ECORCE, feuillesMortes(R, graine, CADUC_DORE, teintes)),
     {
       couche: 'exterieurHaut',
       dessiner(ctx, env) {
@@ -148,7 +152,9 @@ export const sapin: DessinPose = ({ fiche, graine, modele, teinte }) => {
       couche: 'exterieurHaut',
       dessiner(ctx, env) {
         const L = versLumiere(ctx);
-        const t = teintesDuMoment(teintes, env);
+        const t = teintesDuMoment(teintes, env, graine, PERSISTANT);
+        const etat = etatDe(env);
+        const neige = etat ? etatPropre(etat, graine).neige : 0;
         const encre = assombrir(t.creux, 0.6);
         const fin = env.pxParM > 25;
         ctx.save();
@@ -168,13 +174,23 @@ export const sapin: DessinPose = ({ fiche, graine, modele, teinte }) => {
           for (const b of e.branches) {
             const c = 0.36 + 0.3 * face(b.f.angle, L) + 0.2 * e.q + b.v;
             peindreLame(ctx, b.f, ton(t, c + 0.16), ton(t, c - 0.14), alpha(encre, 0.75), fin ? TRAIT.detail : 0, L, fin ? alpha(ton(t, c + 0.42), 0.8) : undefined);
+            if (neige > 0.002) {
+              // Chaque branche se charge à son heure ; le bout des aiguilles reste vert.
+              const s = pousse(neige, hacher(b.f.angle, graine, k), 0.6);
+              if (s <= 0.03) continue;
+              ctx.save();
+              ctx.translate(L.x * R * 0.012, L.y * R * 0.012);
+              const charge = chargerLame(b.f, 0.25 + 0.67 * s, 0.3 + 0.52 * s);
+              peindreLame(ctx, charge, blanc(0.42 + c * 0.75, env.nuit), blanc(0.08 + c * 0.7, env.nuit), '', 0, L);
+              ctx.restore();
+            }
           }
         });
         // Flèche au centre.
         const fleche = etages[etages.length - 1]!.r;
         ctx.beginPath();
         ctx.arc(0, 0, fleche * 0.24, 0, 7);
-        ctx.fillStyle = ton(t, 1);
+        ctx.fillStyle = neige > 0.002 ? melanger(ton(t, 1), blanc(1, env.nuit), neige) : ton(t, 1);
         ctx.fill();
         ctx.strokeStyle = encre;
         ctx.lineWidth = TRAIT.fin;
@@ -188,7 +204,21 @@ export const sapin: DessinPose = ({ fiche, graine, modele, teinte }) => {
   ];
 };
 
+/** Lame raccourcie et amincie : la neige posée sur une branche de sapin. */
+function chargerLame(f: Lame, long: number, large: number): Lame {
+  const o = f.axe[0]!;
+  const cote = (pts: readonly Vec[]): Vec[] => pts.map((p, i) => {
+    const [mx, my] = [(f.gauche[i]!.x + f.droite[i]!.x) / 2, (f.gauche[i]!.y + f.droite[i]!.y) / 2];
+    const [x, y] = [mx + (p.x - mx) * large, my + (p.y - my) * large];
+    return { x: o.x + (x - o.x) * long, y: o.y + (y - o.y) * long };
+  });
+  return { axe: f.axe.map((p) => ({ x: o.x + (p.x - o.x) * long, y: o.y + (p.y - o.y) * long })), gauche: cote(f.gauche), droite: cote(f.droite), angle: f.angle };
+}
+
 // ---------------------------------------------------------------- Saule
+
+/** Le saule jaunit tard et garde l'hiver ses longs rameaux nus, couleur de paille. */
+const CYCLE_SAULE: Cycle = { ...CADUC_DORE, densite: [0.94, 1, 0.8, 0] };
 
 const SAULES: readonly { teintes: TeintesFeuillage; tetes: readonly (readonly [x: number, y: number, r: number])[] }[] = [
   { teintes: { creux: '#37551f', base: '#8fa93a', clair: '#e3e27c' }, tetes: [[0, 0, 1]] },
@@ -200,6 +230,13 @@ interface Rameau {
   /** Rang : 0 = bas du rideau, 1 = sommet. */
   h: number;
   v: number;
+}
+
+/** Ce qu'il reste d'un rameau quand la part `part` des feuilles tient encore. */
+function brinDe(m: Rameau, part: number): Lame[] {
+  if (part >= 1) return [m.f];
+  const k = pousse(part, hacher(m.f.angle, m.v, 824));
+  return k > 0.06 ? [reduireLame(m.f, k)] : [];
 }
 
 /**
@@ -246,6 +283,15 @@ export const saule: DessinPose = ({ fiche, graine, modele, teinte }): ObjetScene
     const c = { x: (x * Math.cos(tour) - y * Math.sin(tour)) * R, y: (x * Math.sin(tour) + y * Math.cos(tour)) * R };
     return { ...c, r: r * R, meches: chevelure(alea, c.x, c.y, r * R), coeur: ovale(c.x, c.y, r * R * 0.74, r * R * 0.74, graine, 0.05) };
   });
+  // L'hiver : trois ou quatre maîtresses branches, et chaque mèche réduite à son rameau souple.
+  let nue: Ramure | null = null;
+  const charpente = (): Ramure => {
+    if (nue) return nue;
+    const base = creerRamure([], tetes.length > 1 ? tetes : [0.4, 2.5, 4.6].map((a) => ({ x: Math.cos(a + tour) * R * 0.36, y: Math.sin(a + tour) * R * 0.36 })), R, graine, { couleur: '#8a7048' });
+    const brindilles = new Path2D();
+    for (const c of tetes) for (const [i, m] of c.meches.entries()) if (i % 2 === 0) m.f.axe.forEach((p, k) => (k ? brindilles.lineTo(p.x, p.y) : brindilles.moveTo(p.x, p.y)));
+    return (nue = { ...base, brindilles });
+  };
   // Contour simplifié pour l'ombre : les bouts des rameaux, un creux entre deux.
   const ombres = tetes.map((c) => {
     const bouts = c.meches.filter((m, i) => m.h === 0 && i % 5 === 2).map((m) => m.f.axe[m.f.axe.length - 1]!);
@@ -256,20 +302,27 @@ export const saule: DessinPose = ({ fiche, graine, modele, teinte }): ObjetScene
     });
   });
   return [
-    tronc(pied, graine, fiche.hauteur * 0.5),
+    tronc(pied, graine, fiche.hauteur * 0.5, undefined, feuillesMortes(R, graine, CYCLE_SAULE, teintes)),
     {
       couche: 'exterieurHaut',
       dessiner(ctx, env) {
         const L = versLumiere(ctx);
-        const t = teintesDuMoment(teintes, env);
+        const general = etatDe(env);
+        const etat = general && etatPropre(general, graine);
+        const part = etat ? fondre(etat, CYCLE_SAULE.densite) : 1;
+        const neige = etat?.neige ?? 0;
+        if (etat) peindreRamure(ctx, env, charpente(), Math.min(1, (1 - part) * 5), neige, graine);
+        if (part <= 0.01) return;
+        const t = teintesDuMoment(teintes, env, graine, CYCLE_SAULE);
         const encre = assombrir(t.creux, 0.6);
         const fin = env.pxParM > 25;
         ctx.save();
         ctx.lineJoin = 'round';
-        cernerLames(ctx, tetes.flatMap((c) => c.meches.filter((m) => m.h === 0).map((m) => m.f)), encre, TRAIT.fort * 0.8);
+        cernerLames(ctx, tetes.flatMap((c) => c.meches.filter((m) => m.h === 0).flatMap((m) => brinDe(m, part))), encre, TRAIT.fort * 0.8 * (0.4 + 0.6 * part));
         for (const c of tetes) {
           ctx.beginPath();
-          ajouter(ctx, c.coeur);
+          const plein = part < 1 ? pousse(Math.max(0, (part - 0.4) / 0.6), 0.3, 0.7) : 1;
+          ajouter(ctx, plein < 1 ? c.coeur.map((p) => ({ x: c.x + (p.x - c.x) * plein, y: c.y + (p.y - c.y) * plein })) : c.coeur);
           ctx.fillStyle = ton(t, 0.12);
           ctx.fill();
           for (const h of [0, 0.45, 0.9]) {
@@ -277,7 +330,7 @@ export const saule: DessinPose = ({ fiche, graine, modele, teinte }): ObjetScene
             ctx.save();
             ctx.translate(-L.x * c.r * 0.05, -L.y * c.r * 0.05);
             ctx.beginPath();
-            for (const m of rang) ajouter(ctx, contourLame(m.f));
+            for (const m of rang) for (const f of brinDe(m, part)) ajouter(ctx, contourLame(f));
             ctx.fillStyle = alpha(ton(t, 0), 0.5);
             ctx.fill();
             ctx.restore();
@@ -285,19 +338,28 @@ export const saule: DessinPose = ({ fiche, graine, modele, teinte }): ObjetScene
               const bout = m.f.axe[5]!;
               // La rondeur de l'arbre entier compte autant que celle de la tête.
               const k = 0.38 + 0.16 * face(m.f.angle, L) + 0.24 * ((bout.x * L.x + bout.y * L.y) / R) + 0.2 * h + m.v;
-              peindreLame(ctx, m.f, ton(t, k + 0.13), ton(t, k - 0.13), alpha(encre, 0.6), fin ? TRAIT.detail * 0.8 : 0, L);
+              for (const f of brinDe(m, part)) {
+                peindreLame(ctx, f, ton(t, k + 0.13), ton(t, k - 0.13), alpha(encre, 0.6), fin ? TRAIT.detail * 0.8 : 0, L);
+                const s = neige > 0.002 ? pousse(neige, (m.v + 0.17) / 0.34, 0.6) : 0;
+                if (s > 0.03) peindreLame(ctx, chargerLame(f, 0.4 + 0.5 * s, 0.6 * s), blanc(0.45 + k * 0.6, env.nuit), blanc(0.15 + k * 0.6, env.nuit), '', 0, L);
+              }
             }
           }
         }
         ctx.restore();
       },
       dessinerOmbre(ctx, env) {
+        const general = etatDe(env);
+        const part = general ? fondre(etatPropre(general, graine), CYCLE_SAULE.densite) : 1;
+        if (part < 0.985) ombreRamure(ctx, charpente(), fiche.hauteur * 0.3, fiche.hauteur * 0.45, env);
+        if (part < 0.02) return;
+        const plein = part < 1 ? Math.sqrt(part) : 1;
         // Le rideau descend presque jusqu'au sol : ombre large, d'un seul tenant.
         const [bas, haut] = [fiche.hauteur * 0.1, fiche.hauteur * 0.62];
         for (const s of ombres) {
           for (let i = 0; i <= 5; i++) {
             const h = bas + ((haut - bas) * i) / 5;
-            const e = 1 - 0.3 * (i / 5) ** 2;
+            const e = (1 - 0.3 * (i / 5) ** 2) * plein;
             ctx.beginPath();
             ajouter(ctx, s.map((p) => ({ x: p.x * e + env.ombre.dx * h, y: p.y * e + env.ombre.dy * h })));
             ctx.fill();

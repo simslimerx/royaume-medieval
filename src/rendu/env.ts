@@ -1,3 +1,4 @@
+import type { Climat } from '../carte/contrat';
 import type { Env, Saison } from './contrat';
 import { melanger } from './palette';
 
@@ -29,6 +30,8 @@ const AMBIANCES: readonly (readonly [number, string])[] = [
 
 export interface OptionsEnv {
   saison?: Saison;
+  /** Absent = plein été sans neige. */
+  climat?: Climat;
   pxParM?: number;
   temps?: number;
 }
@@ -68,7 +71,8 @@ export function envPourHeure(heure: number, options: OptionsEnv = {}): Env {
     nuit,
     ombre: { dx, dy, force },
     ambiance,
-    saison: options.saison ?? 'ete',
+    saison: options.saison ?? options.climat?.saison ?? 'ete',
+    ...(options.climat ? { climat: options.climat } : {}),
     pxParM: options.pxParM ?? 40,
     temps: options.temps ?? 0,
   };
