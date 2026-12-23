@@ -91,15 +91,9 @@
 .montee .fleche svg { width: 18px; height: 18px; }
 .tout-voir { grid-column: 1 / -1; justify-content: space-between; padding: 5px 8px 5px 14px; }
 
-/* Ressources : une forme et une couleur par groupe, deux lettres claires. */
-.pastille { width: 40px; height: 40px; fill: var(--teinte); stroke: none; }
-.pastille text { fill: #f8eed3; font: 700 15px system-ui, sans-serif; }
-.pastille.primaire { --teinte: #4d6b34; }
-.pastille.construction { --teinte: #94492f; }
-.pastille.nourriture { --teinte: #81610f; }
-.pastille.bien { --teinte: #3d5f8a; }
-.pastille.importee { --teinte: #6f477f; }
-.exemples .pastille { width: 100%; height: auto; aspect-ratio: 1; padding: 3px; }
+/* Ressources : une petite image détourée. */
+.pastille { flex: none; width: 46px; height: 46px; border-radius: 0; background: none; box-shadow: none; }
+.exemples .pastille { width: 100%; height: auto; aspect-ratio: 1; }
 .lignes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 8px; }
 .ligne-ressource { display: flex; align-items: center; gap: 11px; min-width: 0; min-height: 62px; padding: 8px 12px 8px 10px; }
 .ligne-ressource > span { display: grid; justify-items: start; gap: 1px; min-width: 0; }
@@ -109,14 +103,14 @@
 .depart { margin-top: 3px; padding: 1px 9px; border: 1px solid var(--accent); border-radius: 10px; color: var(--accent); font-size: 12px; font-weight: 600; }
 .jetons { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 10px; }
 .jeton { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 4px 14px 4px 6px; border: 1px solid var(--trait); border-radius: 22px; background: var(--carte); font-size: 14px; line-height: 1.2; }
-.jeton .pastille { width: 30px; height: 30px; }
+.jeton .pastille { width: 34px; height: 34px; }
 .jeton.finition { padding-left: 14px; border-color: var(--accent); }
-.lien > .pastille { margin: 0 4px; }
+.lien > .pastille { margin: 0 1px; }
 .lien.tout-voir { width: 100%; text-align: left; }
 .rayon { padding: 12px 0 8px; font-size: 16px; }
 .rayon small { margin-left: 8px; font: 13px system-ui, sans-serif; color: var(--encre-douce); }
 .grande-pastille { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 6px; }
-.grande-pastille .pastille { width: 92px; height: 92px; }
+.grande-pastille .pastille { width: 150px; height: 150px; }
 
 /* Ce que ça coûte : le prix, puis la recette ligne à ligne. */
 .cout { margin-top: 10px; padding: 12px 12px 6px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); }

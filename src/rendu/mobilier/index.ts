@@ -8,6 +8,9 @@ import { brasero, lanterneJardin, lanterneMurale, torcheJardin } from './lumiere
 import { charrette, etal, tonneauxCaisses } from './marche';
 import { kiosque, statue } from './monuments';
 import { ardoiseChevalet, banderole, ecriteauSuspendu, pancartePiquet, pancartePoteaux, pierreGravee, plaqueBronze } from './pancartes';
+import { bucher, grenierPilotis, meuleFoin, tasPierres, tasSable } from './reserves';
+import { ruchePaille, rucheTronc, rucherPlanches } from './ruches';
+import { grandeSerre, petiteSerre } from './serres';
 import type { DessinPose, DessinTrace } from './registre';
 import { bancJardin } from './bancs';
 import { enseigne, horlogePublique, panneau } from './signes';
@@ -38,6 +41,16 @@ const POSES: Record<Ids<'pose'>, DessinPose> = {
   ardoise_chevalet: ardoiseChevalet,
   pierre_gravee: pierreGravee,
   plaque_bronze: plaqueBronze,
+  ruche_paille: ruchePaille,
+  ruche_tronc: rucheTronc,
+  rucher_planches: rucherPlanches,
+  petite_serre: petiteSerre,
+  grande_serre: grandeSerre,
+  bucher,
+  meule_foin: meuleFoin,
+  tas_pierres: tasPierres,
+  tas_sable: tasSable,
+  grenier_pilotis: grenierPilotis,
   torche_jardin: torcheJardin,
   brasero,
   lanterne_jardin: lanterneJardin,

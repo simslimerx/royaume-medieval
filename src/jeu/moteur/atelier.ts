@@ -10,6 +10,7 @@ import { silhouetteFeuillage } from '../../rendu/exterieur/feuillage';
 import { type Boite, boite, rectangle, tourner } from '../../rendu/formes';
 import { creerMaison } from '../../rendu/maison';
 import { porteBrillante } from '../../rendu/maison/ouvertures-styles';
+import { dessinerSol } from '../../rendu/maison/sols';
 import { toitBrillant } from '../../rendu/maison/toits-riches';
 import { dessinerCheminee, dessinerFumee } from '../../rendu/maison/toit';
 import { creerMeuble } from '../../rendu/meubles';
@@ -157,6 +158,25 @@ const PHASES = 8;
 const PERIODE_FUMEE = 1 / 0.35;
 const PHASES_FUMEE = 12;
 
+const solsBrillants = new Map<string, boolean>();
+
+/**
+ * Ce sol change-t-il d'aspect la nuit (filets d'or) ? Aucune donnée du catalogue ne le dit : on le demande au dessin,
+ * une fois par matériau, en peignant une petite pièce et en regardant s'il consulte la nuit.
+ */
+export function solBrillant(sol: string): boolean {
+  let brillant = solsBrillants.get(sol);
+  if (brillant === undefined) {
+    const contour = rectangle(1.5, 1.5, 3, 3);
+    const { env, lu } = espionner(NUIT_NOIRE);
+    const ctx = contexte(24, 24);
+    ctx.setTransform(8, 0, 0, 8, 0, 0);
+    dessinerSol(ctx, { id: '', contour, sol, mur: '' }, contour, 1, env);
+    solsBrillants.set(sol, (brillant = lu.nuit));
+  }
+  return brillant;
+}
+
 function contenuMaison(plan: PlanMaison, puissances: readonly number[]): Contenu {
   const base = clePlan(plan).cle;
   const source = (p: number): ObjetScene => ({ couche: 'meuble', dessiner() {}, lumieres: () => [{ x: 0, y: 0, rayon: 1, couleur: '#fff', intensite: p }] });
@@ -173,7 +193,7 @@ function contenuMaison(plan: PlanMaison, puissances: readonly number[]): Contenu
   const debord = TOITS[plan.toit]?.debord ?? 0.44;
   return {
     groupes: [
-      { cle: `${base}/plancher`, objets: [de(ouverte, 'plancher')], boite: agrandir(b, 1.55), nuit: false },
+      { cle: `${base}/plancher`, objets: [de(ouverte, 'plancher')], boite: agrandir(b, 1.55), nuit: plan.pieces.some((p) => solBrillant(p.sol)) },
       { cle: `${base}/mur`, objets: [de(ouverte, 'mur')], boite: agrandir(b, saillies ? 1 : 0.45), clarte: true, nuit: plan.ouvertures.some((o) => o.type === 'fenetre' || porteBrillante(PORTES[o.style ?? ''])) || plan.pieces.some((p) => !!MURS[p.mur]?.filet) },
       // De jour, sous un toit fermé, les murs ne montrent que les petits toits des avancées.
       ...(saillies ? [{ cle: `${base}/saillies`, objets: [de(fermee, 'mur')], boite: agrandir(b, 1), nuit: false, avecToit: true }] : []),
@@ -329,6 +349,16 @@ function rayonEssai(s: Sujet): Boite {
   return { x0: -2, y0: -2, x1: 2, y1: 2 };
 }
 
+/** Un environnement qui retient si le dessin a consulté la nuit ou le temps. */
+function espionner(vrai: Env): { env: Env; lu: { nuit: boolean; temps: boolean } } {
+  const lu = { nuit: false, temps: false };
+  const env = Object.defineProperties({ ...vrai }, {
+    nuit: { enumerable: true, get: () => ((lu.nuit = true), vrai.nuit) },
+    temps: { enumerable: true, get: () => ((lu.temps = true), vrai.temps) },
+  });
+  return { env, lu };
+}
+
 /**
  * Peint un petit essai et rend les pixels. Il note aussi ce que le dessin a consulté : un dessin qui n'a lu ni la nuit
  * ni le temps n'en dépend pas, inutile de le repeindre cinq fois pour s'en assurer.
@@ -337,15 +367,9 @@ function essai(objets: readonly ObjetScene[], b: Boite, palier: number, variante
   const l = Math.max(1, Math.ceil((b.x1 - b.x0) * palier));
   const h = Math.max(1, Math.ceil((b.y1 - b.y0) * palier));
   const ctx = contexte(l, h);
-  const env = envPeinture(palier, variante, temps);
-  let litNuit = false;
-  let litTemps = false;
-  const espion = Object.defineProperties({ ...env }, {
-    nuit: { enumerable: true, get: () => ((litNuit = true), env.nuit) },
-    temps: { enumerable: true, get: () => ((litTemps = true), env.temps) },
-  });
-  peindre(ctx, objets, b, palier, 0, 0, espion);
-  return { data: ctx.getImageData(0, 0, l, h).data, l, h, litNuit, litTemps };
+  const { env, lu } = espionner(envPeinture(palier, variante, temps));
+  peindre(ctx, objets, b, palier, 0, 0, env);
+  return { data: ctx.getImageData(0, 0, l, h).data, l, h, litNuit: lu.nuit, litTemps: lu.temps };
 }
 
 const differents = (a: Uint8ClampedArray, b: Uint8ClampedArray): boolean => {

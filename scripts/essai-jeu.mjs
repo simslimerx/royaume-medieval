@@ -621,6 +621,86 @@ async function emporter() {
   console.log('Partie copiée puis reprise dans un cadre isolé.');
 }
 
+/** Un objet de chaque nouvelle famille : posé, annulé, refait, retrouvé après rechargement. */
+async function familles(vue) {
+  const ordi = vue === 'ordinateur';
+  const contexte = await navigateur.newContext(ordi ? { viewport: { width: 1366, height: 768 }, locale: 'fr-FR' } : { viewport: VUES[vue], deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'fr-FR' });
+  const page = await contexte.newPage();
+  derniere = page;
+  page.on('console', (m) => m.type() === 'error' && erreurs.push(`familles ${vue} : ${m.text()}`));
+  page.on('pageerror', (e) => erreurs.push(`familles ${vue} : ${e.stack}`));
+  await page.goto(adresse);
+  const prete = async () => {
+    await page.waitForFunction(() => window.jeu?.moteur, null, { timeout: 60000 });
+    await page.waitForFunction(() => window.jeu.moteur.pret(), null, { timeout: 9000 }).catch(() => {});
+    await page.waitForTimeout(900);
+  };
+  await prete();
+  const lire = (f, a) => page.evaluate(f, a);
+  const toucher = async (p) => {
+    await (ordi ? page.mouse.click(p.x, p.y) : page.touchscreen.tap(p.x, p.y));
+    await page.waitForTimeout(380);
+  };
+  const m = (x, y) => lire(([a, b]) => window.jeu.session.camera.versEcran({ x: a, y: b }), [x, y]);
+  const bouton = async (texte, dans) => {
+    const b = page.locator(`${dans} button:visible`).filter({ hasText: new RegExp(`^\\s*${texte}(\\s*Niveau \\d)?\\s*$`) }).first();
+    await b.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(150);
+    await (ordi ? b.click() : b.tap());
+    await page.waitForTimeout(250);
+  };
+  const cadrer = () => lire(() => window.jeu.session.camera.recadrerTerrain(false));
+  const etat = () => lire(() => window.jeu.session.partie.etat);
+  const contenu = async () => { const e = await etat(); return JSON.stringify([e.maisons[0]?.pieces.map((p) => p.sol), e.meubles.map((x) => [x.type, x.modele]), e.exterieurs.map((x) => [x.type, x.modele])]); };
+  // La pièce se trace par la session : ce passage éprouve les tiroirs, pas le tracé.
+  await cadrer();
+  await lire(() => { const { session: s } = window.jeu; s.changerOutil('batir'); const p = (x, y) => s.camera.versEcran({ x, y }); s.glisserDebut(p(5, 3), p(5.5, 3.5), { long: false, suite: false }); s.glisser(p(13, 10)); s.glisserFin(); });
+  verifier((await etat()).maisons.length === 1, 'une pièce');
+  await bouton('Sol', '.contexte');
+  await bouton('Marbre de couleurs', '.tiroir');
+  verifier((await etat()).maisons[0].pieces[0].sol === 'marbre_couleurs', 'un sol neuf');
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: join(sortie, `familles-${vue}-sol.png`) });
+  const poser = async (outil, rayon, nom, type, x, y) => {
+    if (await lire((o) => window.jeu.session.outil !== o, outil)) await bouton(outil === 'meubler' ? 'Meubler' : 'Jardin', '.outils');
+    await cadrer();
+    await bouton(rayon, '.tiroir');
+    await bouton(nom, '.tiroir');
+    await toucher(await m(x, y));
+    const liste = outil === 'meubler' ? 'meubles' : 'exterieurs';
+    const la = async () => (await etat())[liste].some((o) => o.type === type);
+    verifier(await la(), `${nom} posé (${vue})`);
+    await bouton('Annuler', '.haut');
+    verifier(!(await la()), `${nom} annulé (${vue})`);
+    await bouton('Refaire', '.haut');
+    verifier(await la(), `${nom} refait (${vue})`);
+    await bouton('Terminer', '.contexte');
+  };
+  await poser('meubler', 'Décor', 'Peau de bête', 'peau_bete', 9, 6.5);
+  await poser('meubler', 'Décor', 'Trophée de chasse', 'trophee_chasse', 9, 3.6);
+  await poser('meubler', 'Décor', 'Harpe de cour', 'harpe', 11.6, 5.2);
+  await poser('meubler', 'Décor', 'Chat', 'chat', 9.2, 6.6);
+  await page.screenshot({ path: join(sortie, `familles-${vue}-decor.png`) });
+  await poser('jardin', 'Ruches et serres', 'Grande serre', 'grande_serre', 15.8, 12.6);
+  await poser('jardin', 'Ruches et serres', 'Ruche de paille', 'ruche_paille', 3, 5);
+  await poser('jardin', 'Réserves', 'Grenier sur pilotis', 'grenier_pilotis', 4.2, 12.6);
+  await page.screenshot({ path: join(sortie, `familles-${vue}-reserves.png`) });
+  await poser('jardin', 'Réserves', 'Meule de foin', 'meule_foin', 8.6, 12.8);
+  await lire(() => { const { session: s } = window.jeu; s.changerOutil('regarder'); s.selection.choisir({ genre: 'maison', maisonId: s.partie.etat.maisons[0].id }); });
+  await cadrer();
+  await prete();
+  await page.screenshot({ path: join(sortie, `familles-${vue}-tout.png`) });
+  const avant = await contenu();
+  await page.waitForTimeout(2300);
+  await page.reload();
+  await prete();
+  verifier((await contenu()) === avant, `tout revient après rechargement (${vue})`);
+  const dessins = await lire(() => window.jeu.moteur.diagnostic().erreurs);
+  if (dessins.length) erreurs.push(`familles ${vue}, dessins ratés : ${dessins.join(' ; ')}`);
+  await contexte.close();
+  console.log(`Nouvelles familles posées, annulées, refaites et retrouvées (${vue}).`);
+}
+
 /** L'objet reste en main, le temps s'arrête en Bâtir, la page Niveaux. */
 async function decisions(vue) {
   const { contexte, page, t } = await ouvrir(vue);
@@ -877,7 +957,7 @@ async function mesurer() {
 
 let echec = null;
 try {
-  for (const vue of ['ordinateur', 'tailles', 'accoler', 'emporter'].includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
+  for (const vue of ['ordinateur', 'tailles', 'accoler', 'emporter', 'familles'].includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
     if (!('mesure' in options)) {
       await partie(vue);
       await menus(vue);
@@ -896,7 +976,8 @@ try {
   if (options.vue === 'tailles') await petitsEcrans();
   if (options.vue === 'accoler') await accoler();
   if (options.vue === 'emporter') await emporter();
-  if (!['ordinateur', 'tailles', 'accoler', 'emporter'].includes(options.vue)) await mesurer();
+  if (!options.vue || options.vue === 'familles') for (const v of ['portrait', 'paysage', 'ordinateur']) await familles(v);
+  if (!['ordinateur', 'tailles', 'accoler', 'emporter', 'familles'].includes(options.vue)) await mesurer();
 } catch (e) {
   echec = e;
   await derniere?.screenshot({ path: join(sortie, 'echec.png') }).catch(() => {});

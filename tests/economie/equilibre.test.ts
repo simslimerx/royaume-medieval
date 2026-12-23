@@ -15,8 +15,18 @@ const maison = (id: string): number => devisMaison(PLANS.find((p) => p.id === id
 describe('équilibre des meubles', () => {
   it('dans une famille, le coût monte strictement avec le niveau', () => {
     for (const a of meubles) for (const b of meubles) {
-      if (a.famille === b.famille && a.niveau < b.niveau) expect(coutMeuble(b.id).total, `${b.id} doit coûter plus que ${a.id}`).toBeGreaterThan(coutMeuble(a.id).total);
+      if (a.famille === b.famille && a.famille !== 'decor' && a.niveau < b.niveau) expect(coutMeuble(b.id).total, `${b.id} doit coûter plus que ${a.id}`).toBeGreaterThan(coutMeuble(a.id).total);
     }
+  });
+
+  it('le décor réunit des objets sans lien : seul le moins cher de chaque niveau monte', () => {
+    const decors = meubles.filter((m) => m.famille === 'decor');
+    const minima = [...new Set(decors.map((m) => m.niveau))].sort((a, b) => a - b).map((n) => Math.min(...decors.filter((m) => m.niveau === n).map((m) => coutMeuble(m.id).total)));
+    expect(minima).toHaveLength(9);
+    minima.forEach((c, i) => { if (i) expect(c, `niveau ${i + 1}`).toBeGreaterThan(minima[i - 1]!); });
+    const [chat, chien, tabouret] = ['chat', 'chien', 'tabouret'].map((id) => coutMeuble(id).total);
+    expect(chat).toBeLessThan(chien!);
+    expect(chien).toBeLessThan(tabouret!);
   });
 
   it('un meuble ne demande aucune ressource débloquée après son niveau', () => {

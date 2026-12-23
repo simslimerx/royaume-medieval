@@ -1,7 +1,7 @@
 import { EXTERIEUR, type DefExterieur } from '../donnees/exterieur';
 import { MURS, SOLS, TOITS, type MateriauMur, type MateriauSol, type MateriauToit } from '../donnees/materiaux';
 import { MEUBLES, type FicheMeuble } from '../donnees/meubles';
-import { MOBILIER, type DefMobilier, texteLibreDe } from '../donnees/mobilier';
+import { MOBILIER, type DefMobilier, ficheMobilier, texteLibreDe } from '../donnees/mobilier';
 import { NIVEAUX } from '../donnees/niveaux';
 import { type Modele, OUVERTURES } from '../donnees/ouvertures';
 
@@ -214,6 +214,33 @@ export function separerPancartes(c: Catalogue): Catalogue {
   };
 }
 
+/** Regroupements propres à la page : les données n'ont pas de catégorie pour eux. */
+const ANIMAUX: readonly string[] = ['chat', 'chien'];
+const RUCHES: readonly string[] = ['ruche_paille', 'ruche_tronc', 'rucher_planches'];
+const SERRES: readonly string[] = ['petite_serre', 'grande_serre'];
+export const estAnimal = (e: EntreeCatalogue): boolean => e.source === 'meuble' && ANIMAUX.includes(e.id);
+export const estRuche = (e: EntreeCatalogue): boolean => e.source === 'mobilier' && RUCHES.includes(e.id);
+export const estSerre = (e: EntreeCatalogue): boolean => e.source === 'mobilier' && SERRES.includes(e.id);
+/** Un objet de décor : il embellit, mais sa famille ne monte pas de niveau en niveau. */
+export const estDecor = (e: EntreeCatalogue): boolean => e.source === 'meuble' && MEUBLES[e.id]?.categorie === 'decor';
+const garde = (e: EntreeCatalogue): boolean => e.source === 'mobilier' && 'capacite' in (ficheMobilier(e.id) ?? {});
+
+/** Le catalogue rangé pour être lu : pancartes, ruches et serres, réserves du dehors et animaux ont chacun leur groupe. Rien n'est perdu ni ajouté. */
+export function rangerCatalogue(c: Catalogue): Catalogue {
+  const extraire = (groupes: GroupeCatalogue[], depuis: string, nouveaux: readonly { titre: string; prend: (e: EntreeCatalogue) => boolean }[]): GroupeCatalogue[] =>
+    groupes.flatMap((g) => (g.titre !== depuis ? [g] : [
+      { ...g, entrees: g.entrees.filter((e) => !nouveaux.some((n) => n.prend(e))) },
+      ...nouveaux.map((n) => ({ titre: n.titre, entrees: g.entrees.filter(n.prend) })).filter((n) => n.entrees.length),
+    ]));
+  const s = separerPancartes(c);
+  return {
+    ...s,
+    sections: s.sections.map((x) => (x.id === 'mobilier' ? { ...x, phrase: 'De quoi faire vivre une place, un jardin ou une cour de ferme.', groupes: extraire(x.groupes, 'Places et jardins', [
+      { titre: 'Ruches et serres', prend: (e) => estRuche(e) || estSerre(e) }, { titre: 'Réserves du dehors', prend: garde },
+    ]) } : x.id === 'meubles' ? { ...x, groupes: extraire(x.groupes, TITRES_MEUBLES.decor!, [{ titre: 'Animaux de la maison', prend: estAnimal }]) } : x)),
+  };
+}
+
 /** Le catalogue réduit à un niveau, sans rappel, ni groupe ni section vides. Sans `niveau` : tout. */
 export function filtrerCatalogue(c: Catalogue, niveau?: number): Catalogue {
   const sections = c.sections.map((s) => ({
@@ -263,14 +290,20 @@ export function filtreTexte(texte: string): (...noms: string[]) => boolean {
 const MOTS_CLES: Readonly<Record<string, string>> = {
   lit: 'lit dormir chambre', rangement: 'rangement ranger', tresor: 'trésor coffre', reserve: 'réserve provisions ranger', cuisson: 'cuisson cuisine feu cheminée',
   preparation: 'cuisine plan de travail comptoir', table: 'table', siege: 'siège chaise fauteuil', bureau: 'bureau écrire', bain: 'bain baignoire laver', lumiere: 'lumière lampe éclairage',
-  arbre: 'arbre', fleurs: 'fleur', vegetation: 'plante', cloture: 'clôture barrière', mur: 'mur', sol: 'sol plancher', toit: 'toit toiture', porte: 'porte', fenetre: 'fenêtre',
+  arbre: 'arbre', fleurs: 'fleur', vegetation: 'plante', cloture: 'clôture barrière', mur: 'mur', sol: 'sol plancher', toit: 'toit toiture', porte: 'porte', fenetre: 'fenêtre', decor: 'décor',
+};
+/** Mots propres à quelques objets, en plus de ceux de leur famille. */
+const MOTS_PROPRES: Readonly<Record<string, string>> = {
+  chat: 'animal compagnon adopter', chien: 'animal compagnon adopter', cage_oiseau: 'animal', instrument: 'musique', harpe: 'musique instrument',
+  ruche_paille: 'abeille miel cire', ruche_tronc: 'abeille miel cire', rucher_planches: 'ruche abeille miel cire', petite_serre: 'légume verre', grande_serre: 'légume verre',
+  bucher: 'réserve bois', meule_foin: 'réserve paille fourrage', tas_pierres: 'réserve', tas_sable: 'réserve', grenier_pilotis: 'réserve grain blé',
 };
 function motsCles(e: EntreeCatalogue): string {
   const rayon = e.source === 'meuble' ? MEUBLES[e.id]?.categorie
     : e.source === 'ouverture' ? OUVERTURES[e.id]?.type
     : e.source === 'exterieur' ? (EXTERIEUR as Readonly<Record<string, DefExterieur>>)[e.id]?.categorie
     : e.source === 'mobilier' ? (MOBILIER as Readonly<Record<string, DefMobilier>>)[e.id]?.categorie : e.source;
-  return MOTS_CLES[rayon ?? ''] ?? '';
+  return `${MOTS_CLES[rayon ?? ''] ?? ''} ${MOTS_PROPRES[e.id] ?? ''}`;
 }
 
 export interface Trouvaille {

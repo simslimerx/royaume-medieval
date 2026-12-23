@@ -129,7 +129,7 @@ const gazon = (zone: Vec[], graine: number): ObjetScene => ({ couche: 'sol', des
 
 /** Sol de pièce qui remplit la vignette ; `lampe` : une lumière hors champ l'éclaire la nuit. `murs` : là où tombe l'ombre du pied des murs. */
 function plancher(sol: string, zone: Vec[], c: Cadre, graine: number, lampe: boolean, murs = zone): ObjetScene {
-  const objet: ObjetScene = { couche: 'plancher', dessiner: (ctx) => dessinerSol(ctx, { id: 'fond', contour: zone, sol, mur: '' }, murs, graine) };
+  const objet: ObjetScene = { couche: 'plancher', dessiner: (ctx, env) => dessinerSol(ctx, { id: 'fond', contour: zone, sol, mur: '' }, murs, graine, env) };
   if (lampe) objet.lumieres = () => [lumierePiece(zone, c.cx, c.cy - c.hauteur * 0.7, { rayon: c.hauteur * 1.6, intensite: 0.85, scintille: false })];
   return objet;
 }

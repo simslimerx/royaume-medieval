@@ -1,50 +1,18 @@
 import type { MateriauSol } from '../../donnees/materiaux';
 import { bruit2, hacher } from '../alea';
-import type { Vec } from '../contrat';
-import { TRAIT, ajouter, contourEncre, echelleCtx, tracer } from '../encre';
+import type { Env, Vec } from '../contrat';
+import { TRAIT, contourEncre, echelleCtx, tracer } from '../encre';
 import { tourner } from '../formes';
+import { eclatMetal } from '../metaux';
 import { PALETTE, alpha, assombrir, eclaircir, melanger, varierDe } from '../palette';
 import { voilePeint } from '../textures';
 import { versLumiere } from '../volume';
+import { type Salle, anneau, bordure, carre, cases } from './cadre-sol';
 import { bordsDe } from './geometrie-toit';
+import { SOLS_NOBLES } from './sols-nobles';
 import { coeur, dallePolie, dansRepere, fond, losange, lustre, rentrer, veiner } from './textures-riches';
 
 type Ctx = CanvasRenderingContext2D;
-
-/** Pièce à couvrir : `contour` jusqu'à l'axe des murs, `pied` jusqu'à leur pied. */
-interface Salle {
-  contour: readonly Vec[];
-  pied: readonly Vec[];
-  angle: number;
-  graine: number;
-  /** Point le plus loin des murs, et cette distance : le motif y est centré. */
-  c: Vec;
-  r: number;
-}
-
-/** Peint l'anneau qui longe les murs, de `d0` à `d1` mètres de leur pied (0 : depuis l'axe des murs). */
-function anneau(ctx: Ctx, s: Salle, d0: number, d1: number, couleur: string): void {
-  ctx.beginPath();
-  ajouter(ctx, d0 <= 0 ? s.contour : rentrer(s.pied, d0));
-  ajouter(ctx, rentrer(s.pied, d1));
-  ctx.fillStyle = couleur;
-  ctx.fill('evenodd');
-}
-
-/** Bordure en trois bandes, cernées d'encre. Elle s'amincit dans un réduit. */
-function bordure(ctx: Ctx, m: MateriauSol, s: Salle, fondBande: string, filet: string, a: number, b: number): number {
-  const l = Math.min(m.bordure ?? 0, s.r * 0.3);
-  anneau(ctx, s, 0, l, varierDe(fondBande, 0.45, hacher(s.graine, 4), 0.06));
-  anneau(ctx, s, l * a, l * b, filet);
-  for (const d of [l * a, l * b, l]) contourEncre(ctx, rentrer(s.pied, d), { ep: TRAIT.detail * 1.3, graine: s.graine + d * 9, couleur: assombrir(PALETTE.encreDouce, 0.2) });
-  return l;
-}
-
-/** Cases carrées d'un quadrillage centré sur l'origine, qui touchent la boîte. */
-function* cases(b: { x0: number; y0: number; x1: number; y1: number }, T: number): Generator<[number, number]> {
-  for (let i = Math.ceil(b.x0 / T - 0.5); (i - 0.5) * T < b.x1; i++) for (let j = Math.ceil(b.y0 / T - 0.5); (j - 0.5) * T < b.y1; j++) yield [i, j];
-}
-const carre = (x: number, y: number, e: number): Vec[] => [{ x: x - e, y: y - e }, { x: x + e, y: y - e }, { x: x + e, y: y + e }, { x: x - e, y: y + e }];
 
 /** Lames en chevrons, comme un point de Hongrie : une rangée sur deux prend la lumière autrement. */
 function parquet(ctx: Ctx, m: MateriauSol, s: Salle): void {
@@ -423,14 +391,14 @@ function cabochons(ctx: Ctx, m: MateriauSol, s: Salle): void {
   lustre(ctx, s.pied, graine, 0.1);
 }
 
-const PEINTRES: Partial<Record<MateriauSol['texture'], (ctx: Ctx, m: MateriauSol, s: Salle) => void>> = { parquet, damier, marbre, emailles, mosaique, cabochons };
+const PEINTRES: Partial<Record<MateriauSol['texture'], (ctx: Ctx, m: MateriauSol, s: Salle) => void>> = { parquet, damier, marbre, emailles, mosaique, cabochons, ...SOLS_NOBLES };
 
 /** Peint le sol si c'est l'un des sols ajoutés ; sinon ne fait rien et renvoie faux. */
-export function dessinerSolRiche(ctx: Ctx, m: MateriauSol, contour: readonly Vec[], pied: readonly Vec[], angle: number, graine: number): boolean {
+export function dessinerSolRiche(ctx: Ctx, m: MateriauSol, contour: readonly Vec[], pied: readonly Vec[], angle: number, graine: number, env?: Env): boolean {
   const peindre = PEINTRES[m.texture];
   if (!peindre) return false;
   ctx.save();
-  peindre(ctx, m, { contour, pied, angle, graine, ...coeur(pied) });
+  peindre(ctx, m, { contour, pied, angle, graine, ...coeur(pied), dorer: (or) => (env ? eclatMetal(or, env, 0.5) : or) });
   ctx.restore();
   return true;
 }

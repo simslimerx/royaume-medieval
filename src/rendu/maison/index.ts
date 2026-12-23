@@ -78,12 +78,12 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
 
   const plancher: ObjetScene = {
     couche: 'plancher',
-    dessiner(ctx) {
+    dessiner(ctx, env) {
       for (const c of dehors) ombreContact(ctx, c, 0.4, 0.42);
       ouvertures.forEach((o, i) => {
         if (o.ouverture.type === 'porte' && o.segment.type === 'exterieur') dessinerPerron(ctx, murs[segments.indexOf(o.segment)]!, o, g + i * 3);
       });
-      if (!cache) plan.pieces.forEach((p, i) => dessinerSol(ctx, p, interieurs[i]!, g + i * 11));
+      if (!cache) plan.pieces.forEach((p, i) => dessinerSol(ctx, p, interieurs[i]!, g + i * 11, env));
     },
   };
 

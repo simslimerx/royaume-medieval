@@ -9,6 +9,7 @@ import {
 import type { Cible } from '../contrat';
 import { QUART, changerModele, modelesDe, tournerDe } from './edition';
 import type { NomIcone } from './icones';
+import { verifierEmprise } from './outils/emprise';
 import { estEnSerie } from './outils/poser';
 import type { Main } from './outils/types';
 import type { Session } from './session';
@@ -96,7 +97,7 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
           ...plume(c),
           a('modele', 'Modèle suivant', 'modele', () => changerModele(s, 1)),
           a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART)),
-          a('dupliquer', 'Dupliquer', 'dupliquer', () => s.appliquer(dupliquerExterieur(etat, e.id))),
+          a('dupliquer', 'Dupliquer', 'dupliquer', () => s.appliquer(verifierEmprise(etat, dupliquerExterieur(etat, e.id)))),
           a('supprimer', 'Supprimer', 'supprimer', () => s.appliquer(supprimerExterieur(etat, e.id)), { danger: true }),
         ],
       };

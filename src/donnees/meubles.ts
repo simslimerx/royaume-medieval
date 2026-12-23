@@ -43,7 +43,7 @@ export interface FicheMeuble {
    * ou de métal, qui garde son dessin et reçoit en plus des accessoires (batterie de cuivre, tapis, parfums, guirlandes...).
    */
   amelioration?: 'bati' | 'garniture';
-  /** `false` : rien à améliorer, ne pas le proposer (pot caché, sacs de grain, jarre, billot). */
+  /** `false` : rien à améliorer, ne pas le proposer (pot caché, sacs de grain, jarre, billot, animaux, armure...). */
   finitionVisible?: boolean;
 }
 
@@ -182,6 +182,23 @@ const FICHES = {
   comptoir_patissier: { nom: 'Comptoir de pâtissier', categorie: 'preparation', niveau: 7, finition: 'marquete', l: 2.0, h: PROFONDEUR_PLAN, hauteur: 0.9, modeles: ['Pâte étalée et tartes', 'Brioches et crème'], contreMur: true, usage: { postes: 3 } },
   comptoir_marbre: { nom: 'Comptoir de marbre', categorie: 'preparation', niveau: 8, finition: 'dore', l: 2.2, h: PROFONDEUR_PLAN, hauteur: 0.9, modeles: ['Marbre blanc et faisans', 'Marbre vert et volaille', 'Marbre rose et faisan'], contreMur: true, usage: { postes: 3 } },
   office_royal: { nom: 'Office royal', categorie: 'preparation', niveau: 9, finition: 'serti', l: 2.6, h: PROFONDEUR_PLAN, hauteur: 0.9, modeles: ['Marbre blanc et or', 'Marbre de nuit et or'], contreMur: true, usage: { postes: 4 } },
+  // Décor : accessoires et animaux. Les animaux et les objets sans bâti ne s'améliorent pas ; les autres changent de cadre ou de caisse.
+  balai_seau: { nom: 'Balai et seau', categorie: 'decor', niveau: 1, l: 0.6, h: 0.55, hauteur: 1.2, modeles: ['Balai de paille, seau plein', 'Balai de genêt et serpillière'], finitionVisible: false },
+  cruche_bols: { nom: 'Cruche et bols', categorie: 'decor', niveau: 1, l: 0.45, h: 0.38, hauteur: 0.25, modeles: ['Terre cuite', 'Grès bleu', 'Grès clair, trois bols'], finitionVisible: false },
+  chat: { nom: 'Chat', categorie: 'decor', niveau: 1, l: 0.5, h: 0.4, hauteur: 0.2, modeles: ['Roux tigré, roulé en rond', 'Noir à gants blancs, assis', 'Tricolore, à plat ventre'], finitionVisible: false },
+  chien: { nom: 'Chien', categorie: 'decor', niveau: 1, l: 0.9, h: 0.6, hauteur: 0.35, modeles: ['Berger noir et blanc', 'Limier roulé en rond', 'Lévrier allongé'], finitionVisible: false },
+  peau_bete: { nom: 'Peau de bête', categorie: 'decor', niveau: 2, l: 1.6, h: 1.2, hauteur: 0.02, modeles: ['Mouton', 'Vache tachetée', 'Ours brun'], finitionVisible: false },
+  vase_fleurs: { nom: 'Vase de fleurs', categorie: 'decor', niveau: 3, l: 0.4, h: 0.4, hauteur: 0.9, modeles: ['Fleurs des champs', 'Roses', 'Lilas et lys'], finitionVisible: false },
+  trophee_chasse: { nom: 'Trophée de chasse', categorie: 'decor', niveau: 4, l: 0.9, h: 0.5, hauteur: 2, modeles: ['Cerf', 'Sanglier', 'Bouquetin'], contreMur: true, finitionVisible: false },
+  cage_oiseau: { nom: 'Cage à oiseau', categorie: 'decor', niveau: 4, l: 0.5, h: 0.5, hauteur: 1.4, modeles: ['Serin, cage ronde', 'Pie, cage carrée', 'Deux perruches'], finitionVisible: false },
+  instrument: { nom: 'Instrument de musique', categorie: 'decor', niveau: 5, finition: 'cire', l: 0.9, h: 0.45, hauteur: 0.45, modeles: ['Luth', 'Vièle et archet'], finitionVisible: false },
+  miroir: { nom: 'Miroir sur pied', categorie: 'decor', niveau: 5, finition: 'cire', l: 0.8, h: 0.5, hauteur: 1.7, modeles: ['Glace ovale', 'Glace carrée'] },
+  metier_tapisserie: { nom: 'Métier à tapisser', categorie: 'decor', niveau: 6, finition: 'sculpte', l: 1.5, h: 0.75, hauteur: 0.9, modeles: ['Arbre et oiseaux', 'Lys et écu'] },
+  horloge: { nom: 'Horloge astronomique', categorie: 'decor', niveau: 7, finition: 'marquete', l: 0.7, h: 0.7, hauteur: 0.9, modeles: ['Ciel bleu', 'Ciel pourpre'] },
+  portrait: { nom: 'Portrait sur chevalet', categorie: 'decor', niveau: 7, finition: 'marquete', l: 0.8, h: 0.7, hauteur: 1.7, modeles: ['La dame', 'Le seigneur'] },
+  armure: { nom: 'Armure d’apparat', categorie: 'decor', niveau: 8, finition: 'dore', l: 0.8, h: 0.6, hauteur: 2, modeles: ['Épée, plumet rouge', 'Hallebarde et écu, plumet bleu'], finitionVisible: false },
+  buste: { nom: 'Buste lauré', categorie: 'decor', niveau: 8, finition: 'dore', l: 0.55, h: 0.55, hauteur: 1.8, modeles: ['Marbre blanc', 'Bronze'], finitionVisible: false },
+  harpe: { nom: 'Harpe de cour', categorie: 'decor', niveau: 9, finition: 'serti', l: 1.1, h: 0.7, hauteur: 1.7, modeles: ['Velours violet', 'Velours vert'] },
 } satisfies Record<string, Fiche>;
 
 export type IdMeuble = keyof typeof FICHES;

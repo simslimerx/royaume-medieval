@@ -86,7 +86,7 @@ describe('meubles', () => {
           expect(objets.length).toBeGreaterThan(0);
           const { ctx, remplissages } = fauxContexte();
           for (const o of objets) {
-            expect(o.couche).toBe(fiche.id === 'tapis' ? 'tapis' : fiche.suspendu ? 'exterieurHaut' : 'meuble');
+            expect(o.couche).toBe(['tapis', 'peau_bete'].includes(fiche.id) ? 'tapis' : fiche.suspendu ? 'exterieurHaut' : 'meuble');
             o.dessiner(ctx, nuit);
             o.dessinerOmbre?.(ctx, nuit);
           }
@@ -182,7 +182,7 @@ describe('meubles', () => {
         if (modele) continue;
         // Un niveau plus haut (ou plus bas, tout en haut de l'échelle), et le bois brut.
         const voisine = Object.values(FINITIONS).find((q) => q.niveau === (f.niveau < 9 ? f.niveau + 1 : 8))!;
-        const change = (q: { niveau: number }): boolean => f.amelioration !== 'garniture' || q.niveau > f.niveau;
+        const change = (q: { niveau: number }): boolean => f.finitionVisible !== false && (f.amelioration !== 'garniture' || q.niveau > f.niveau);
         for (const q of [voisine, FINITIONS.brut]) expect(tracer(f.id, { modele, finition: q.id as IdFinition }) !== defaut, `${f.id}, ${q.id}`).toBe(change(q));
       }
     }

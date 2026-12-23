@@ -1,7 +1,7 @@
 import { type MateriauSol, SOLS } from '../../donnees/materiaux';
 import type { Piece } from '../../modele/plan';
 import { hacher } from '../alea';
-import type { Vec } from '../contrat';
+import type { Env, Vec } from '../contrat';
 import { petitsTraits } from '../encre';
 import { boite, ovale } from '../formes';
 import { PALETTE, eclaircir, varierDe } from '../palette';
@@ -39,12 +39,12 @@ function texturer(ctx: Ctx, m: MateriauSol, poly: readonly Vec[], angle: number,
   }
 }
 
-/** Sol d'une pièce. `contour` va jusqu'à l'axe des murs, `interieur` s'arrête à leur pied. */
-export function dessinerSol(ctx: Ctx, piece: Piece, interieur: readonly Vec[], graine: number): void {
+/** Sol d'une pièce. `contour` va jusqu'à l'axe des murs, `interieur` s'arrête à leur pied. `env` : pour l'éclat nocturne des filets d'or. */
+export function dessinerSol(ctx: Ctx, piece: Piece, interieur: readonly Vec[], graine: number, env?: Env): void {
   const m = SOLS[piece.sol];
   if (!m) throw new Error(`Sol inconnu : ${piece.sol}`);
   const angle = orientation(piece.contour) + (m.texture === 'terre' ? hacher(graine, 3) : 0);
-  if (!dessinerSolRiche(ctx, m, piece.contour, interieur, angle, graine)) texturer(ctx, m, piece.contour, angle, graine);
+  if (!dessinerSolRiche(ctx, m, piece.contour, interieur, angle, graine, env)) texturer(ctx, m, piece.contour, angle, graine);
   // Usure : le milieu de la pièce, plus foulé, est plus clair.
   const b = boite(interieur);
   ctx.save();

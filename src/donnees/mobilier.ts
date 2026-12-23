@@ -1,4 +1,5 @@
 import type { CategorieExterieur, ExterieurPose, ExterieurTrace } from './exterieur';
+import type { CapaciteReserve } from './meubles';
 
 /**
  * Catalogue du mobilier urbain et des lumières d'extérieur, lu par le dessin et par le jeu.
@@ -44,6 +45,8 @@ export interface MobilierPose extends Omit<ExterieurPose, 'categorie'> {
   /** Se fixe contre un mur : l'origine est sur le mur, l'objet avance vers y positif. */
   contreMur?: boolean;
   texteLibre?: TexteLibre;
+  /** Réserve d'extérieur : ce qu'elle garde, compté comme dans les meubles de réserve. */
+  capacite?: CapaciteReserve;
 }
 
 export interface MobilierTrace extends Omit<ExterieurTrace, 'categorie'> {
@@ -339,6 +342,123 @@ export const MOBILIER = {
       exemple: 'Place du Marché, fondée en 1204',
       parModele: [{}, { largeur: 0.54, hauteur: 0.31, encre: '#3b2410' }],
     },
+  },
+  // ---------------------------------------------------------------- Ruches et serres
+  ruche_paille: {
+    nom: 'Ruche de paille',
+    categorie: 'mobilier',
+    niveau: 2,
+    mode: 'pose',
+    rayon: 0.45,
+    l: 0.9,
+    h: 0.8,
+    hauteur: 0.75,
+    modeles: [{ nom: 'Panier tressé sur souche' }, { nom: 'Deux paniers sur un banc' }, { nom: 'Panier sous son capuchon' }],
+  },
+  ruche_tronc: {
+    nom: 'Ruche en tronc',
+    categorie: 'mobilier',
+    niveau: 2,
+    mode: 'pose',
+    rayon: 0.45,
+    l: 0.9,
+    h: 0.8,
+    hauteur: 0.9,
+    modeles: [{ nom: 'Tronc debout et sa pierre' }, { nom: 'Tronc couché sur chevalet' }, { nom: 'Deux troncs coiffés d’écorce' }],
+  },
+  rucher_planches: {
+    nom: 'Rucher de planches',
+    categorie: 'mobilier',
+    niveau: 4,
+    mode: 'pose',
+    rayon: 1.2,
+    l: 2.4,
+    h: 1.2,
+    hauteur: 1.1,
+    modeles: [{ nom: 'Trois ruches sur leur banc' }, { nom: 'Rucher abrité' }, { nom: 'Quatre ruches peintes' }],
+  },
+  petite_serre: {
+    nom: 'Petite serre',
+    categorie: 'mobilier',
+    niveau: 5,
+    mode: 'pose',
+    rayon: 1.5,
+    l: 3,
+    h: 2.2,
+    hauteur: 2.2,
+    modeles: [{ nom: 'Serre à deux pans' }, { nom: 'Serre adossée à son mur' }, { nom: 'Pavillon à quatre pans' }],
+  },
+  grande_serre: {
+    nom: 'Grande serre',
+    categorie: 'mobilier',
+    niveau: 7,
+    mode: 'pose',
+    rayon: 3,
+    l: 6,
+    h: 3.6,
+    hauteur: 3.4,
+    modeles: [{ nom: 'Nef de fer et de verre' }, { nom: 'Serre à lanternon' }, { nom: 'Voûte aux cercles de plomb' }],
+  },
+  // ---------------------------------------------------------------- Réserves d'extérieur
+  bucher: {
+    nom: 'Bûcher',
+    categorie: 'mobilier',
+    niveau: 1,
+    mode: 'pose',
+    rayon: 1.1,
+    l: 2.2,
+    h: 1.2,
+    hauteur: 1.5,
+    modeles: [{ nom: 'Auvent de bardeaux' }, { nom: 'Auvent de chaume' }, { nom: 'Planches et billot' }],
+    capacite: { quantite: 40, ressources: ['bois', 'planches', 'osier'] },
+  },
+  meule_foin: {
+    nom: 'Meule de foin',
+    categorie: 'mobilier',
+    niveau: 1,
+    mode: 'pose',
+    rayon: 1,
+    l: 2,
+    h: 2,
+    hauteur: 2,
+    modeles: [{ nom: 'Meule ronde à perche' }, { nom: 'Meule longue sanglée' }, { nom: 'Meule entamée et sa fourche' }],
+    capacite: { quantite: 40, ressources: ['fourrage', 'paille'] },
+  },
+  tas_pierres: {
+    nom: 'Tas de pierres',
+    categorie: 'mobilier',
+    niveau: 1,
+    mode: 'pose',
+    rayon: 0.85,
+    l: 1.7,
+    h: 1.4,
+    hauteur: 0.7,
+    modeles: [{ nom: 'Moellons en vrac' }, { nom: 'Blocs rangés' }, { nom: 'Pierres entre rondins' }],
+    capacite: { quantite: 40, ressources: ['pierre', 'pierre_taillee', 'marbre', 'ardoise', 'briques'] },
+  },
+  tas_sable: {
+    nom: 'Tas de sable et d’argile',
+    categorie: 'mobilier',
+    niveau: 1,
+    mode: 'pose',
+    rayon: 0.85,
+    l: 1.7,
+    h: 1.4,
+    hauteur: 0.6,
+    modeles: [{ nom: 'Tas de sable et pelle' }, { nom: 'Argile dans son bac' }, { nom: 'Sable et argile séparés' }],
+    capacite: { quantite: 30, ressources: ['sable', 'argile'] },
+  },
+  grenier_pilotis: {
+    nom: 'Grenier sur pilotis',
+    categorie: 'mobilier',
+    niveau: 3,
+    mode: 'pose',
+    rayon: 1.4,
+    l: 2.6,
+    h: 2.8,
+    hauteur: 3.2,
+    modeles: [{ nom: 'Toit de chaume' }, { nom: 'Toit de bardeaux' }, { nom: 'Grenier rond en clayonnage' }],
+    capacite: { quantite: 100, ressources: ['ble', 'riz', 'farine', 'graines_plants'] },
   },
   // ---------------------------------------------------------------- Lumières
   torche_jardin: {

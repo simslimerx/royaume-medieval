@@ -22,6 +22,8 @@ import { candelabre, lampeHuile, lustre, torchere } from './luminaires-nobles';
 import { bougie, chandelier, lanterne, torche } from './luminaires';
 import type { Dessinateur, Plan } from './outils';
 import { plantePot } from './plantes';
+import { chat, chien } from './animaux';
+import { armure, balaiSeau, buste, cageOiseau, crucheBols, harpe, horloge, instrument, metierTapisserie, miroir, peauBete, portrait, tropheeChasse, vaseFleurs } from './decor';
 import { billot, planDeTravail } from './plans-de-travail';
 import { armoireEtoffes, caisse, casierVin, cellier, coffreGrain, gardeManger, huchePain, jarre, ratelierOutils, sacsGrain, saloir } from './reserves';
 import { coffre, etagere } from './rangements';
@@ -145,6 +147,23 @@ const DESSINS: Record<IdMeuble, Dessinateur> = {
   comptoir_patissier: planDeTravail,
   comptoir_marbre: planDeTravail,
   office_royal: planDeTravail,
+  // Décor.
+  balai_seau: balaiSeau,
+  cruche_bols: crucheBols,
+  chat,
+  chien,
+  peau_bete: peauBete,
+  vase_fleurs: vaseFleurs,
+  trophee_chasse: tropheeChasse,
+  cage_oiseau: cageOiseau,
+  instrument,
+  miroir,
+  metier_tapisserie: metierTapisserie,
+  horloge,
+  portrait,
+  armure,
+  buste,
+  harpe,
 };
 
 export interface OptionsMeuble {
@@ -182,7 +201,7 @@ function preparer(fiche: FicheMeuble, o: OptionsMeuble): Plan {
     modele: (((Math.trunc(o.modele ?? 0) || 0) % n) + n) % n,
     teinte: o.teinte,
     finition: origine,
-    bati: garnie || !o.finition ? origine : offerte,
+    bati: garnie || fiche.finitionVisible === false || !o.finition ? origine : offerte,
     // Sculpté, marqueté, doré, serti : crans 1 à 4.
     garniture: garnie ? Math.max(0, Math.min(4, Math.round(o.garniture ?? (offerte.niveau > origine.niveau ? offerte.niveau - 5 : 0)))) : 0,
     usure: 0.15 + 0.7 * tirage(0),

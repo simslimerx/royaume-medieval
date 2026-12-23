@@ -126,11 +126,12 @@ try {
   }));
   ecrire('### Ce que demande chaque finition', `Voici le prix pour un coffre. Un meuble plus grand en demande plus : un lit à colonnes compte comme ${nombre(eco.recetteMeuble('lit_colonnes').ouvrage)} coffres, une chaise comme ${nombre(eco.recetteMeuble('chaise').ouvrage)}. Pour sauter une finition, on paie toutes les étapes.`);
   tableau(['Finition', 'Niv.:', 'Recette', 'Coût:'], Object.entries(R.RECETTES_FINITIONS).map(([id, r]) => [FINITIONS[id].nom, FINITIONS[id].niveau, recetteEnClair(r), pieces(coutRecette(r).total)]));
+  const figes = Object.values(MEUBLES).filter((f) => f.niveau > 1 && f.niveau < 9 && (eco.recetteMeuble(f.id).ouvrage === undefined || f.finitionVisible === false)).sort((a, b) => a.niveau - b.niveau).map((f) => f.nom.toLowerCase());
   ecrire(
     `- Un meuble amélioré compte pour **${nombre(R.POIDS_MEUBLE_AMELIORE)}** quand un meuble neuf compte pour 1 : pour faire monter sa maison, une famille doit donc aussi acheter du neuf.`,
     `- Un meuble d’occasion se revend **${nombre(R.TAUX_REVENTE * 100)} %** de son prix.`,
     '- Les améliorations commencent au niveau 2. Ensuite, chaque niveau apporte une finition nouvelle, jusqu’au niveau 9.',
-    '- Les objets du niveau 1, les tapis et les plantes ne s’améliorent pas. Les meubles du niveau 9 ont déjà la plus belle finition.',
+    `- Les objets du niveau 1 ne s’améliorent pas, ni ceux-ci : ${figes.join(', ')}. Les meubles du niveau 9 ont déjà la plus belle finition.`,
     '- Les meubles de pierre et de métal reçoivent des accessoires à la place : voir « Garnitures ».',
   );
 
@@ -175,7 +176,8 @@ try {
   const jardin = ([, f]) => ['arbre', 'vegetation', 'fleurs'].includes(f.categorie);
   const bati = ([, f]) => !jardin([, f]);
   const tout = Object.entries({ ...EXTERIEUR, ...MOBILIER });
-  const estHaie = ([id]) => R.RECETTES_EXTERIEUR[id].materiaux.graines_plants && !jardin([id, EXTERIEUR[id] ?? MOBILIER[id]]);
+  // Une haie est une clôture qui pousse. Une serre consomme aussi des plants, mais c'est une construction.
+  const estHaie = ([id, f]) => f.categorie === 'cloture' && R.RECETTES_EXTERIEUR[id].materiaux.graines_plants;
   ecrire('## La végétation', `Chaque plante posée consomme des graines ou des plants. ${TRACES}`);
   dehors(Object.fromEntries(tout.filter((e) => jardin(e) || estHaie(e))));
   ecrire('## Le mobilier urbain, les lumières et les clôtures', TRACES);

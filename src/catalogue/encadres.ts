@@ -1,33 +1,41 @@
 import type { IdRessource } from '../donnees/ressources';
 import { coutRessource } from '../economie';
+import { dessinerRessource } from '../rendu/ressources';
 import { type Addition, joursDePaysan, prixEnClair } from './couts';
 import { h, icone, lien } from './dom';
+import { momentAffiche } from './moment';
 import { quantiteLisible, travailLisible } from './mots';
 import { type EntreeRessource, ressource } from './ressources';
 
-/** Encadrés de coût et pastilles de ressource. Aucun nombre ici. */
+/** Encadrés de coût et images de ressource. Aucun nombre ici. */
 
-/** Une forme par groupe, pour ne pas compter sur la seule couleur. */
-const FORMES: Readonly<Record<EntreeRessource['groupe'], string>> = {
-  primaire: 'M20 2a18 18 0 1 0 0 36 18 18 0 0 0 0-36z',
-  construction: 'M6 4h28a2 2 0 0 1 2 2v28a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z',
-  nourriture: 'M4 4h32v18c0 9-7 15-16 16C11 37 4 31 4 22z',
-  bien: 'M20 1.5l16 9.25v18.5L20 38.5 4 29.25v-18.5z',
-  importee: 'M20 0l20 20-20 20L0 20z',
+/** Peint dans la page même, au moment affiché : pour les écrans qui n'ont pas confié les images à un peintre. */
+function peindreIci(c: HTMLCanvasElement, id: IdRessource): void {
+  const cote = Math.round((c.clientWidth || 30) * Math.min(2, window.devicePixelRatio || 1));
+  c.width = c.height = cote;
+  dessinerRessource(c.getContext('2d')!, id, cote, { nuit: momentAffiche() === 'nuit' });
+}
+let guetteur: MutationObserver | undefined;
+let peindre = (c: HTMLCanvasElement, id: IdRessource): void => {
+  c.dataset.ressource = id;
+  // Une fois dans la page, pour connaître sa taille.
+  requestAnimationFrame(() => peindreIci(c, id));
+  if (guetteur) return;
+  guetteur = new MutationObserver(() => document.querySelectorAll<HTMLCanvasElement>('canvas[data-ressource]').forEach((x) => peindreIci(x, x.dataset.ressource as IdRessource)));
+  guetteur.observe(document.documentElement, { attributes: true, attributeFilter: ['data-moment'] });
+};
+/** Confie les images de ressource à un peintre, qui les prépare avec les autres dessins de la page. */
+export const confierPastilles = (f: (c: HTMLCanvasElement, id: IdRessource) => void): void => {
+  peindre = f;
 };
 
-/** Les deux premières lettres de la ressource, sur la forme et la couleur de son groupe. */
-export function pastille(r: EntreeRessource): SVGElement {
-  const creer = (balise: string, attributs: Record<string, string>): SVGElement => {
-    const e = document.createElementNS('http://www.w3.org/2000/svg', balise) as SVGElement;
-    for (const [nom, valeur] of Object.entries(attributs)) e.setAttribute(nom, valeur);
-    return e;
-  };
-  const svg = creer('svg', { viewBox: '0 0 40 40', class: `pastille ${r.groupe}`, 'aria-hidden': 'true' });
-  const lettres = creer('text', { x: '20', y: '25.5', 'text-anchor': 'middle' });
-  lettres.textContent = r.nom.slice(0, 2);
-  svg.append(creer('path', { d: FORMES[r.groupe] }), lettres);
-  return svg;
+/** La petite image d'une ressource. `cote` : taille fixe (px) ; à défaut, celle de la feuille de style. */
+export function pastille(r: EntreeRessource, cote?: number): HTMLCanvasElement {
+  const c = h('canvas', 'pastille');
+  c.setAttribute('aria-hidden', 'true');
+  if (cote) c.style.cssText = `flex: none; width: ${cote}px; height: ${cote}px; background: none; box-shadow: none`;
+  peindre(c, r.id);
+  return c;
 }
 
 /** Petit bouton rond : pastille et nom. */
@@ -43,7 +51,7 @@ export function encadreCout(a: Addition, balise: 'h3' | 'h4' = 'h3'): HTMLElemen
     h('ul', '',
       ...materiaux.map(([id, q]) => {
         const r = ressource(id);
-        return h('li', '', lien(`#${r.ancre}`, '', pastille(r), h('span', 'nom', quantiteLisible(id, q)), h('span', 'montant', prixEnClair(q * coutRessource(id)))));
+        return h('li', '', lien(`#${r.ancre}`, '', pastille(r, 34), h('span', 'nom', quantiteLisible(id, q)), h('span', 'montant', prixEnClair(q * coutRessource(id)))));
       }),
       h('li', '', h('span', 'travail', icone('travail'), h('span', 'nom', travailLisible(a.recette)), h('span', 'montant', prixEnClair(a.cout.mainDoeuvre))))),
     a.note && h('p', 'sous note', a.note));

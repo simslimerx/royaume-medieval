@@ -1,6 +1,7 @@
 import { type EntreeCatalogue, entreesDe, listerCatalogue } from '../../../catalogue/index';
 import type { Peintre } from '../../../catalogue/peintre';
 import { ficheExterieur } from '../../../donnees/exterieur';
+import { ficheMobilier } from '../../../donnees/mobilier';
 import { MEUBLES } from '../../../donnees/meubles';
 import { changerMeuble, changerMur, changerSol, changerStyleOuverture, changerToit, longueurTexte, maisonDe, pieceDe, typeDuStyle } from '../../../modele';
 import { contexte } from '../actions';
@@ -48,11 +49,17 @@ const dehors = (e: EntreeCatalogue): string | null => (e.source === 'exterieur' 
 const trace = (e: EntreeCatalogue): boolean => e.taille?.forme === 'trace';
 /** Ce sur quoi le joueur écrit ; montré aussi dans le rayon des tracés s'il se trace. */
 const pancarte = (e: EntreeCatalogue): boolean => (e.source === 'exterieur' || e.source === 'mobilier') && longueurTexte(e.id) > 0;
-const RAYONS_JARDIN: readonly Rayon[] = [
+/** Ce qui met des ressources à l'abri dehors : sa fiche porte une `capacite`. */
+const reserve = (e: EntreeCatalogue): boolean => { const f = dehors(e) === 'mobilier' ? ficheMobilier(e.id) : undefined; return !!f && 'capacite' in f && !!f.capacite; };
+/** Rien dans les fiches ne distingue ruches et serres du reste du mobilier : on les reconnaît à leur id. */
+const eleve = (e: EntreeCatalogue): boolean => dehors(e) === 'mobilier' && /(^|_)(ruche|rucher|serre)(_|$)/.test(e.id);
+export const RAYONS_JARDIN: readonly Rayon[] = [
   { titre: 'Arbres', prend: (e) => dehors(e) === 'arbre' },
   { titre: 'Végétation', prend: (e) => dehors(e) === 'vegetation' && !trace(e) },
   { titre: 'Fleurs', prend: (e) => dehors(e) === 'fleurs' && !trace(e) },
-  { titre: 'Mobilier urbain', prend: (e) => dehors(e) === 'mobilier' && !trace(e) && !pancarte(e) },
+  { titre: 'Mobilier urbain', prend: (e) => dehors(e) === 'mobilier' && !trace(e) && !pancarte(e) && !eleve(e) && !reserve(e) },
+  { titre: 'Ruches et serres', prend: eleve },
+  { titre: 'Réserves', prend: (e) => reserve(e) && !eleve(e) },
   { titre: 'Pancartes', prend: pancarte },
   { titre: 'Lumières', prend: (e) => dehors(e) === 'lumiere' },
   { titre: 'Clôtures et tracés', prend: (e) => !!dehors(e) && trace(e) },

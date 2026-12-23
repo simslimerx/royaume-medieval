@@ -1,9 +1,10 @@
-import { type EntreeCatalogue, type GroupeCatalogue, listerCatalogue, texteNiveau } from '../catalogue';
+import { type EntreeCatalogue, type GroupeCatalogue, listerCatalogue, rangerCatalogue, texteNiveau } from '../catalogue';
 import { ADRESSES } from '../catalogue/config';
 import { creerAtelier } from '../catalogue/atelier';
 import { h, icone, lien, lienPage, pluriel } from '../catalogue/dom';
 import { creerOnglets, creerTitre } from '../catalogue/entete';
 import { listerFinitions } from '../catalogue/finitions';
+import { listerRessources } from '../catalogue/ressources';
 import { momentAffiche } from '../catalogue/moment';
 import { creerPeintre } from '../catalogue/peintre';
 import { hauteurCadre, placeReelle, preparerVignette } from '../catalogue/vignette';
@@ -22,7 +23,7 @@ function signaler(message: string): void {
   manques.hidden = false;
   manques.append(h('p', '', message));
 }
-const catalogue = listerCatalogue();
+const catalogue = rangerCatalogue(listerCatalogue());
 catalogue.signalements.forEach(signaler);
 const capture = new URLSearchParams(location.search).has('tout');
 const peintre = creerPeintre(momentAffiche() === 'nuit', signaler, { avance: 1500, atelier: capture ? undefined : creerAtelier<never>(() => new Ouvrier()) });
@@ -150,6 +151,11 @@ const SECTIONS: { id: string; onglet: string; titre: string; contenu: () => (HTM
   { id: 'materiaux', onglet: 'Matériaux', titre: 'Murs, sols, toits, portes et fenêtres', contenu: () => [
     'Du plus modeste au plus riche, de la chaumière au palais. Chaque rangée défile de côté.',
     ...materiaux.flatMap((s) => s.groupes.map((g) => carte(titreDe(s, g), pluriel(g.entrees.length, 'sorte'), montee(g.entrees, false)))),
+  ] },
+  { id: 'ressources', onglet: 'Ressources', titre: 'Les ressources, une image pour chacune', contenu: () => [
+    'Ce qu’on récolte, fabrique ou achète. Les mêmes images servent dans les listes et dans les recettes.',
+    ...listerRessources().filter((g) => g.entrees.length).map((g) => carte(g.titre, pluriel(g.entrees.length, 'image'), h('div', 'images', ...g.entrees.map((r) =>
+      h('figure', '', toile(r.nom, { genre: 'ressource', id: r.id }), h('figcaption', '', r.nom)))))),
   ] },
   { id: 'exterieur', onglet: 'Extérieur', titre: 'L’extérieur', contenu: () => [
     'Tout ce qui se pose ou se trace autour des maisons, dans tous ses modèles, famille par famille.',

@@ -545,10 +545,13 @@ export class Session implements EcouteurGestes {
   affichage(): Affichage {
     const { apercu } = this.guides;
     const grille = this.outil === 'batir' || (!!this.geste && !this.carteAuDoigt);
+    // Une maison ou une pièce choisie a ses ronds tout autour : les bulles de pancarte leur laissent la place.
+    const choix = this.selection.cible?.genre;
+    const etiquettes = this.ecriture ? 'toujours' : !this.main && (choix === 'maison' || choix === 'piece') ? 'jamais' : null;
     const z = this.camera.zone;
     const m = { haut: z.y0, gauche: z.x0, bas: this.camera.hauteur - z.y1, droite: this.camera.largeur - z.x1 };
     if (JSON.stringify(m) !== JSON.stringify(this.margesUtiles)) this.margesUtiles = m;
-    return { margesUtiles: this.margesUtiles, grille, toitsOuverts: this.toitsOuverts(), marques: this.marques(), ...(this.ecriture && { etiquettes: 'toujours' as const }), ...(apercu && { apercu: { ...apercu, horloge: this.partie.etat.horloge } }) };
+    return { margesUtiles: this.margesUtiles, grille, toitsOuverts: this.toitsOuverts(), marques: this.marques(), ...(etiquettes && { etiquettes }), ...(apercu && { apercu: { ...apercu, horloge: this.partie.etat.horloge } }) };
   }
 
   private marques(): readonly Marque[] {

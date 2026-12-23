@@ -17,15 +17,17 @@ export interface EntreeFinition {
 export const listerFinitions = (): EntreeFinition[] =>
   Object.values(FINITIONS).map(({ id, nom, niveau }) => ({ id, ancre: `finition-${id}`, nom, niveau })).sort((a, b) => a.niveau - b.niveau);
 
-/** Meuble de taille moyenne qui sert d'exemple, dessiné avec une chaise dans chaque finition. */
+/** Meuble dont le prix sert d'exemple : de taille moyenne parmi tout ce qui s'améliore. */
+export const TEMOIN_PRIX = 'table_ronde';
+/** Meuble qui montre le mieux chaque finition, dessiné avec une chaise. */
 export const TEMOIN = 'buffet';
 export const CHAISE_TEMOIN = 'chaise_haut_dossier';
 
-/** Ce que coûte une finition sur le meuble témoin, qui porte déjà la précédente. Le bois brut est le point de départ : pas de prix. */
+/** Ce que coûte une finition sur le meuble d'exemple, qui porte déjà la précédente. Le bois brut est le point de départ : pas de prix. */
 export function coutFinition(id: IdFinition): Addition | undefined {
   if (id === 'brut') return undefined;
   const r = RECETTES_FINITIONS[id];
-  const cout = coutRecette(r, recetteMeuble(TEMOIN).ouvrage!);
+  const cout = coutRecette(r, recetteMeuble(TEMOIN_PRIX).ouvrage!);
   return { recette: { materiaux: cout.materiaux, jours: cout.jours, metier: r.metier }, cout };
 }
 

@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { chercher, entreesDe, familleDe, filtrerCatalogue, listerCatalogue, memeNiveau, montrees, texteNiveau, texteTaille } from '../src/catalogue';
+import { chercher, entreesDe, familleDe, filtrerCatalogue, listerCatalogue, memeNiveau, montrees, rangerCatalogue, texteNiveau, texteTaille } from '../src/catalogue';
 import { EXTERIEUR } from '../src/donnees/exterieur';
 import { MURS, SOLS, TOITS } from '../src/donnees/materiaux';
 import { MEUBLES } from '../src/donnees/meubles';
@@ -122,6 +122,23 @@ describe('catalogue', () => {
     expect(noms('  ')).toHaveLength(catalogue.nbElements);
     const pommes = chercher(catalogue, 'pomme')[0]!.trouvailles[0]!;
     expect(pommes.e.modeles[pommes.modele!]).toContain('pommes');
+  });
+
+  it('trouve animaux, ruches, serres, parquets et marbres', () => {
+    expect(noms('chat')[0]).toBe('Chat');
+    expect(noms('chien')[0]).toBe('Chien');
+    expect(noms('ruche')).toEqual(expect.arrayContaining(['Ruche de paille', 'Ruche en tronc', 'Rucher de planches']));
+    expect(noms('serre')).toEqual(expect.arrayContaining(['Petite serre', 'Grande serre']));
+    expect(noms('parquet')).toEqual(expect.arrayContaining(['Parquet ciré', 'Parquet à panneaux', 'Parquet marqueté', 'Parquet royal']));
+    expect(noms('marbre')).toEqual(expect.arrayContaining(['Marbre', 'Marbre de couleurs', 'Table en marbre']));
+  });
+
+  it('range la page sans rien perdre', () => {
+    const page = rangerCatalogue(catalogue);
+    expect(page.sections.flatMap(entreesDe).map((x) => x.cle).sort()).toEqual(entrees.map((x) => x.cle).sort());
+    const titres = (id: string) => page.sections.find((s) => s.id === id)!.groupes.map((g) => g.titre);
+    expect(titres('mobilier')).toEqual(['Places et jardins', 'Ruches et serres', 'Réserves du dehors', 'Pancartes']);
+    expect(titres('meubles').slice(-2)).toEqual(['Plantes et décor', 'Animaux de la maison']);
   });
 
   it('relie une fiche à sa famille et à son niveau', () => {

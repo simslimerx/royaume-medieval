@@ -412,6 +412,10 @@ export const vignettes: Vignette[] = [
     };
   }),
 
+  // ---- Décor : du balai à la harpe, et les animaux de la maison.
+  ...neufs('Décor modeste : du balai à la cage à oiseau', 1.5, 'bois', ['balai_seau', 'cruche_bols', 'chat', 'chien', 'peau_bete', 'vase_fleurs', 'trophee_chasse', 'cage_oiseau'], 'milieu'),
+  ...neufs('Décor riche : de l’instrument à la harpe', 1.2, 'parquet', ['instrument', 'miroir', 'metier_tapisserie', 'horloge', 'portrait', 'armure', 'buste', 'harpe'], 'milieu'),
+
   // ---- Deux pièces entières, pour juger de l'ensemble.
   piece('Une chambre royale', 8.4, 6.6, 'marbre', 'marbre', [
     ['tapis', 4.2, 3.9, 0, 0, { l: 4.4, h: 2.7, teinte: '#7c1c3f' }],

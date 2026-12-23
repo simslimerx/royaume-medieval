@@ -3,6 +3,7 @@ import { EXTERIEUR } from '../src/donnees/exterieur';
 import { MEUBLES } from '../src/donnees/meubles';
 import { type DefMobilier, MOBILIER, ficheMobilier, texteLibreDe } from '../src/donnees/mobilier';
 import { NIVEAUX } from '../src/donnees/niveaux';
+import { RESSOURCES } from '../src/donnees/ressources';
 import { LONGUEUR_TEXTE_MAX } from '../src/jeu/contrat';
 import type { Vec } from '../src/rendu/contrat';
 import { envPourHeure } from '../src/rendu/env';
@@ -141,5 +142,18 @@ describe('mise en page du texte', () => {
 
   it('ne renvoie rien pour un texte vide', () => {
     expect(mettreEnPage('  \n ', surface, mesurer)).toBeNull();
+  });
+});
+
+describe('réserves d’extérieur', () => {
+  it('gardent chacune des ressources connues, dont une utilisable dès leur niveau', () => {
+    const reserves = fiches.flatMap(([id, f]) => (f.mode === 'pose' && f.capacite ? [{ id, niveau: f.niveau, ...f.capacite }] : []));
+    expect(reserves.map((r) => r.id).sort()).toEqual(['bucher', 'grenier_pilotis', 'meule_foin', 'tas_pierres', 'tas_sable']);
+    for (const r of reserves) {
+      expect(r.quantite, r.id).toBeGreaterThan(0);
+      expect(new Set(r.ressources).size, r.id).toBe(r.ressources.length);
+      for (const id of r.ressources) expect(RESSOURCES[id], id).toBeDefined();
+      expect(r.ressources.some((id) => RESSOURCES[id].niveau <= r.niveau), r.id).toBe(true);
+    }
   });
 });

@@ -42,7 +42,7 @@ export interface RecetteMeuble extends Recette {
   par?: 'metre_carre';
   /**
    * Part d'ouvrage : la quantité de bois, de métal et d'étoffe à reprendre pour changer la finition ou poser une garniture, 1 valant un coffre.
-   * Absent : le meuble ne s'améliore pas (objets de fortune du niveau 1, tapis, plante), ou il a déjà la finition la plus riche.
+   * Absent : le meuble ne s'améliore pas (objets de fortune du niveau 1, la plupart des décors), ou il a déjà la finition la plus riche.
    */
   ouvrage?: number;
 }
@@ -296,6 +296,27 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
 
   tapis: { par: 'metre_carre', materiaux: { tapis: 1 }, jours: 0.1, metier: 'tisserand' },
   plante_pot: { materiaux: { poterie: 2, graines_plants: 1 }, jours: 0.5, metier: 'jardinier' },
+
+  // Décor : des objets sans lien entre eux, pas une échelle de meubles.
+  balai_seau: { materiaux: { bois: 2, paille: 2, osier: 1 }, jours: 0.4, metier: 'menuisier' },
+  cruche_bols: { materiaux: { argile: 2, paille: 1 }, jours: 0.35, metier: 'potier' },
+  // Adopter une bête : de quoi la nourrir au début, sa litière, et le temps d'aller la chercher (une recette demande toujours du travail).
+  chat: { materiaux: { legumes: 1, ble: 1, paille: 1 }, jours: 0.1, metier: 'eleveur' },
+  chien: { materiaux: { legumes: 2, ble: 2, paille: 2 }, jours: 0.1, metier: 'eleveur' },
+  peau_bete: { materiaux: { peaux: 3, sel: 1 }, jours: 1, metier: 'tanneur' },
+  vase_fleurs: { materiaux: { poterie: 2, graines_plants: 3 }, jours: 0.75, metier: 'jardinier' },
+  trophee_chasse: { materiaux: { peaux: 2, planches: 3, clous: 1 }, jours: 2.5, metier: 'tanneur' },
+  cage_oiseau: { materiaux: { cuivre: 2, planches: 2, osier: 2 }, jours: 1.5, metier: 'forgeron' },
+  instrument: { materiaux: { planches: 4, tissu: 1, plumes: 1, cire: 1 }, jours: 7, metier: 'menuisier' },
+  // Une glace étamée. Au-delà, les objets de décor qui ont un vrai bâti de bois s'améliorent comme les autres meubles.
+  miroir: { materiaux: { verre: 3, etain: 2, planches: 6, cuivre: 2 }, jours: 5, metier: 'menuisier', ouvrage: 0.9 },
+  metier_tapisserie: { materiaux: { planches: 14, laine: 12, teinture: 6 }, jours: 13.5, metier: 'tapissier', ouvrage: 1 },
+  horloge: { materiaux: { cuivre: 10, or: 1, planches: 8, bois_precieux: 3 }, jours: 25, metier: 'fondeur', ouvrage: 1.1 },
+  // Le copiste est aussi enlumineur : c'est lui qui peint.
+  portrait: { materiaux: { tissu: 4, teinture: 10, planches: 6, bois_precieux: 4 }, jours: 27, metier: 'copiste', ouvrage: 1.1 },
+  armure: { materiaux: { fer: 30, cuir: 4, plumes: 4, marbre_poli: 4, or: 3 }, jours: 62, metier: 'forgeron' },
+  buste: { materiaux: { marbre_poli: 16, or: 3, cuivre: 8 }, jours: 42, metier: 'marbrier' },
+  harpe: { materiaux: { bois_precieux: 16, or: 10, lapis_lazuli: 4, emeraude: 2, tissu: 3 }, jours: 50, metier: 'ebeniste' },
 };
 
 /**
@@ -448,6 +469,19 @@ export const RECETTES_EXTERIEUR: Readonly<Record<string, RecetteExterieur>> = {
   palissade: { par: 'metre', materiaux: { bois: 4 }, jours: 0.3, metier: 'charpentier' },
   cloture_tressee: { par: 'metre', materiaux: { bois: 1, osier: 2 }, jours: 0.25, metier: 'vannier' },
   grille_fer: { par: 'metre', materiaux: { fer: 4, charbon: 2, pierre_taillee: 2 }, jours: 0.75, metier: 'forgeron' },
+
+  // Ruches et serres
+  ruche_paille: { par: 'objet', materiaux: { paille: 6, osier: 3, bois: 2 }, jours: 1, metier: 'vannier' },
+  ruche_tronc: { par: 'objet', materiaux: { bois: 5, pierre: 1, osier: 1 }, jours: 1, metier: 'bucheron' },
+  rucher_planches: { par: 'objet', materiaux: { planches: 26, clous: 4, teinture: 2 }, jours: 4, metier: 'menuisier' },
+  petite_serre: { par: 'objet', materiaux: { verre: 11, planches: 20, pierre: 12, clous: 4, graines_plants: 4 }, jours: 8, metier: 'charpentier' },
+  grande_serre: { par: 'objet', materiaux: { verre: 45, fer: 28, plomb: 8, pierre_taillee: 24, graines_plants: 12 }, jours: 28, metier: 'forgeron' },
+  // Réserves du dehors : l'abri, le bac ou la perche, jamais ce qu'on y range. La paille de la meule est sa couverture.
+  bucher: { par: 'objet', materiaux: { bois: 10, paille: 3 }, jours: 1.5, metier: 'charpentier' },
+  meule_foin: { par: 'objet', materiaux: { bois: 3, paille: 4 }, jours: 0.75, metier: 'paysan' },
+  tas_pierres: { par: 'objet', materiaux: { bois: 2 }, jours: 0.5, metier: 'paysan' },
+  tas_sable: { par: 'objet', materiaux: { bois: 3 }, jours: 0.5, metier: 'paysan' },
+  grenier_pilotis: { par: 'objet', materiaux: { bois: 20, planches: 30, pierre: 8, paille: 20, clous: 6 }, jours: 10, metier: 'charpentier' },
 };
 
 // ---------------------------------------------------------------- Maison
@@ -495,8 +529,13 @@ export const RECETTES_SOLS: Readonly<Record<string, Recette>> = {
   damier: { materiaux: { pierre_taillee: 3, ardoise: 2, chaux: 1 }, jours: 1.1, metier: 'macon' },
   // L'émail : sable, plomb et cuivre fondus au four.
   carreaux_emailles: { materiaux: { briques: 2, sable: 1, plomb: 0.5, cuivre: 0.5, charbon: 1, chaux: 1 }, jours: 1.2, metier: 'potier' },
+  parquet_panneaux: { materiaux: { planches: 10, clous: 0.5, cire: 1 }, jours: 1.25, metier: 'menuisier' },
+  dalles_cabochons: { materiaux: { pierre_taillee: 3, ardoise: 1, chaux: 1 }, jours: 1.4, metier: 'tailleur_pierre' },
   marbre: { materiaux: { marbre_poli: 3, chaux: 1 }, jours: 0.8, metier: 'tailleur_pierre' },
+  parquet_marquete: { materiaux: { planches: 5, bois_precieux: 1.5, cire: 1 }, jours: 1.3, metier: 'ebeniste' },
   mosaique_lapis: { materiaux: { lapis_lazuli: 0.8, or: 0.1, marbre_poli: 1, chaux: 1 }, jours: 3, metier: 'tailleur_pierre' },
+  parquet_royal: { materiaux: { bois_precieux: 2.5, planches: 4, or: 0.15, cire: 1 }, jours: 2.2, metier: 'ebeniste' },
+  marbre_couleurs: { materiaux: { marbre_poli: 4.5, chaux: 1.5, sable: 1 }, jours: 2, metier: 'marbrier' },
 };
 
 /** Au mètre carré couvert (mesuré au sol) ; la charpente et le débord sont compris. */

@@ -1,11 +1,12 @@
 import { METIERS } from '../donnees/metiers';
-import { MEUBLES } from '../donnees/meubles';
+import { type CapaciteReserve, type CapaciteTresor, MEUBLES } from '../donnees/meubles';
+import { ficheMobilier } from '../donnees/mobilier';
 import { BATIMENTS, COPRODUCTIONS, RECETTES_FINITIONS, SORTES_BIJOUX, TRANSFORMATIONS, type Transformation } from '../donnees/recettes';
 import { type FicheRessource, GROUPES, type GroupeRessource, type IdRessource, RESSOURCES, TERRAINS } from '../donnees/ressources';
 import { coutRessource, nombre, quantiteEnClair } from '../economie';
 import { type Addition, chiffrer, coutsDe, prixEnClair } from './couts';
 import { type EntreeFinition, listerFinitions } from './finitions';
-import { type EntreeCatalogue, type SourceCatalogue, filtreTexte } from './index';
+import { type EntreeCatalogue, type SourceCatalogue, estRuche, estSerre, filtreTexte } from './index';
 import { accordsDe } from './mots';
 
 /** Les ressources du catalogue : d'où elles viennent, comment on les fabrique, à quoi elles servent. Tout vient des données. */
@@ -141,12 +142,25 @@ const GROUPES_ENTIERS: Readonly<Record<GroupeRessource, string>> = {
 /** Ce qu'un meuble met à l'abri : des pièces d'or, ou des unités de certaines ressources et de groupes entiers. */
 export type Capacite = { or: number } | { quantite: number; ressources: EntreeRessource[]; groupes: string[] };
 
+function capaciteBrute(e: EntreeCatalogue): CapaciteTresor | CapaciteReserve | undefined {
+  if (e.source === 'meuble') return MEUBLES[e.id]?.capacite;
+  const f = e.source === 'mobilier' ? ficheMobilier(e.id) : undefined;
+  return f && 'capacite' in f ? f.capacite : undefined;
+}
+
 export function capaciteDe(e: EntreeCatalogue): Capacite | undefined {
-  const c = e.source === 'meuble' ? MEUBLES[e.id]?.capacite : undefined;
+  const c = capaciteBrute(e);
   if (!c || 'or' in c) return c;
   const groupes = c.groupes ?? [];
   // Une ressource d'un groupe entier est déjà comprise dedans.
   return { quantite: c.quantite, ressources: c.ressources.map(ressource).filter((r) => !groupes.includes(r.groupe)), groupes: groupes.map((g) => GROUPES_ENTIERS[g]) };
+}
+
+/** Ce qu'un objet fait pousser ou récolter : le miel et la cire des ruches, les légumes des serres. */
+export function produitsDe(e: EntreeCatalogue): EntreeRessource[] {
+  if (estRuche(e)) return (Object.keys(COPRODUCTIONS.rucher?.produits ?? {}) as IdRessource[]).map(ressource);
+  if (estSerre(e)) return (Object.keys(TRANSFORMATIONS) as IdRessource[]).filter((id) => transformationDe(id)?.batiment === 'serre').map(ressource);
+  return [];
 }
 
 /** « Deux personnes peuvent y cuisiner en même temps. » : pour un plan de travail. */
@@ -161,7 +175,7 @@ export const postesDe = (e: EntreeCatalogue): number | undefined => (e.source ==
 /** Les réserves qui acceptent une ressource, de la plus modeste à la plus grande. */
 export function rangementsDe(id: IdRessource, entrees: readonly EntreeCatalogue[]): { e: EntreeCatalogue; quantite: number }[] {
   return entrees.flatMap((e) => {
-    const c = e.source === 'meuble' ? MEUBLES[e.id]?.capacite : undefined;
+    const c = capaciteBrute(e);
     if (!c || 'or' in c || !(c.ressources.includes(id) || c.groupes?.includes(RESSOURCES[id].groupe))) return [];
     return [{ e, quantite: c.quantite }];
   }).sort((a, b) => a.e.niveau! - b.e.niveau! || a.quantite - b.quantite);

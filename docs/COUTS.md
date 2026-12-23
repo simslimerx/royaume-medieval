@@ -409,7 +409,7 @@ Voici le prix pour un coffre. Un meuble plus grand en demande plus : un lit à c
 - Un meuble amélioré compte pour **0,75** quand un meuble neuf compte pour 1 : pour faire monter sa maison, une famille doit donc aussi acheter du neuf.
 - Un meuble d’occasion se revend **50 %** de son prix.
 - Les améliorations commencent au niveau 2. Ensuite, chaque niveau apporte une finition nouvelle, jusqu’au niveau 9.
-- Les objets du niveau 1, les tapis et les plantes ne s’améliorent pas. Les meubles du niveau 9 ont déjà la plus belle finition.
+- Les objets du niveau 1 ne s’améliorent pas, ni ceux-ci : tapis, plante en pot, peau de bête, vase de fleurs, trophée de chasse, cage à oiseau, instrument de musique, armure d’apparat, buste lauré. Les meubles du niveau 9 ont déjà la plus belle finition.
 - Les meubles de pierre et de métal reçoivent des accessoires à la place : voir « Garnitures ».
 
 ## Garnitures
@@ -669,8 +669,24 @@ Le travail est compté au nom de l’artisan qui en fait la plus grande part. To
 
 | Objet | Niv. | Recette | Coût |
 |---|---:|---|---:|
+| Chat | 1 | 1 panier de légumes, 1 gerbe de blé, 1 botte de paille, 0,1 jour d’éleveur | 6,6 |
+| Cruche et bols | 1 | 2 paniers d’argile, 1 botte de paille, 0,35 jour de potier | 10 |
+| Chien | 1 | 2 paniers de légumes, 2 gerbes de blé, 2 bottes de paille, 0,1 jour d’éleveur | 12 |
+| Balai et seau | 1 | 2 bûches, 2 bottes de paille, 1 fagot d’osier, 0,4 jour de menuisier | 13 |
 | Plante en pot | 2 | 2 pots en terre cuite, 1 lot de graines et plants, ½ jour de jardinier | 15 |
 | Tapis (le m²) | 2 | 1 m² de tapis, 0,1 jour de tisserand | 28 |
+| Peau de bête | 2 | 3 peaux, 1 sac de sel, 1 jour de tanneur | 40 |
+| Vase de fleurs | 3 | 2 pots en terre cuite, 3 lots de graines et plants, ¾ de jour de jardinier | 22 |
+| Cage à oiseau | 4 | 2 barres de cuivre, 2 planches, 2 fagots d’osier, 1,5 jour de forgeron | 60 |
+| Trophée de chasse | 4 | 2 peaux, 3 planches, 1 poignée de clous, 2,5 jours de tanneur | 61 |
+| Instrument de musique | 5 | 4 planches, 1 coupon de tissu, 1 sac de plumes, 1 pain de cire, 7 jours de menuisier | 154 |
+| Miroir sur pied | 5 | 3 plaques de verre, 2 barres d’étain, 6 planches, 2 barres de cuivre, 5 jours de menuisier | 185 |
+| Métier à tapisser | 6 | 14 planches, 12 toisons de laine, 6 pots de teinture, 13,5 jours de tapissier | 423 |
+| Portrait sur chevalet | 7 | 4 coupons de tissu, 10 pots de teinture, 6 planches, 4 planches de bois précieux, 27 jours de copiste | 904 |
+| Horloge astronomique | 7 | 10 barres de cuivre, 1 pépite d’or, 8 planches, 3 planches de bois précieux, 25 jours de fondeur | 947 |
+| Buste lauré | 8 | 16 dalles de marbre poli, 3 pépites d’or, 8 barres de cuivre, 42 jours de marbrier | 1 908 |
+| Armure d’apparat | 8 | 30 barres de fer, 4 pièces de cuir, 4 sacs de plumes, 4 dalles de marbre poli, 3 pépites d’or, 62 jours de forgeron | 1 998 |
+| Harpe de cour | 9 | 16 planches de bois précieux, 10 pépites d’or, 4 pierres de lapis-lazuli, 2 émeraudes, 3 coupons de tissu, 50 jours d’ébéniste | 3 727 |
 
 ### Trésor
 
@@ -778,10 +794,16 @@ Les objets marqués « le mètre » se tracent au doigt : leur coût est celui d
 
 | Objet | Niv. | Recette | Coût |
 |---|---:|---|---:|
+| Tas de pierres | 1 | 2 bûches, ½ jour de paysan | 9 |
+| Tas de sable et d’argile | 1 | 3 bûches, ½ jour de paysan | 11 |
 | Panneau | 1 | 2 bûches, ½ jour de menuisier | 13 |
+| Meule de foin | 1 | 3 bûches, 4 bottes de paille, ¾ de jour de paysan | 16 |
 | Pancarte sur piquet | 1 | 3 bûches, ¾ de jour de menuisier | 20 |
 | Banc de jardin | 1 | 6 bûches, 1 jour de menuisier | 30 |
+| Bûcher | 1 | 10 bûches, 3 bottes de paille, 1,5 jour de charpentier | 49 |
 | Tonneaux et caisses | 1 | 10 bûches, 3 fagots d’osier, 1 botte de paille, 2,5 jours de menuisier | 69 |
+| Ruche de paille | 2 | 6 bottes de paille, 3 fagots d’osier, 2 bûches, 1 jour de vannier | 22 |
+| Ruche en tronc | 2 | 5 bûches, 1 bloc de pierre, 1 fagot d’osier, 1 jour de bûcheron | 25 |
 | Grande pancarte à deux poteaux | 2 | 2 bûches, 8 planches, 2 poignées de clous, 1,25 jour de menuisier | 51 |
 | Abreuvoir | 2 | 8 planches, 1 barre de fer, 1,5 jour de menuisier | 52 |
 | Puits | 2 | 40 blocs de pierre, 6 planches, 1 barre de fer, 6 jours de maçon | 209 |
@@ -792,12 +814,16 @@ Les objets marqués « le mètre » se tracent au doigt : leur coût est celui d
 | Écriteau suspendu | 3 | 3 bûches, 5 planches, 1 poignée de clous, 2 barres de fer, 1 pot de teinture, 1,75 jour de forgeron | 77 |
 | Étal de marché | 3 | 10 planches, 2 poignées de clous, 4 coupons de tissu, 2 pots de teinture, 2 jours de menuisier | 112 |
 | Charrette | 3 | 16 planches, 3 poignées de clous, 4 barres de fer, 6 jours de charpentier | 185 |
+| Grenier sur pilotis | 3 | 20 bûches, 30 planches, 8 blocs de pierre, 20 bottes de paille, 6 poignées de clous, 10 jours de charpentier | 331 |
 | Pierre gravée | 4 | 3 blocs de pierre taillée, 0,5 sac de chaux, 4,5 jours de tailleur de pierre | 109 |
+| Rucher de planches | 4 | 26 planches, 4 poignées de clous, 2 pots de teinture, 4 jours de menuisier | 153 |
 | Fontaine | 4 | 30 blocs de pierre taillée, 6 sacs de chaux, 2 barres de cuivre, 15 jours de tailleur de pierre | 519 |
+| Petite serre | 5 | 11 plaques de verre, 20 planches, 12 blocs de pierre, 4 poignées de clous, 4 lots de graines et plants, 8 jours de charpentier | 343 |
 | Statue | 5 | 10 blocs de pierre taillée, 1 sac de chaux, 25 jours de tailleur de pierre | 559 |
 | Kiosque | 5 | 40 planches, 10 poignées de clous, 10 blocs de pierre taillée, 20 piles de tuiles, 20 jours de charpentier | 653 |
 | Plaque commémorative | 6 | 6 barres de cuivre, 1 barre d’étain, 2 paniers de charbon, 1 bloc de pierre taillée, 6 jours de fondeur | 241 |
 | Horloge publique | 6 | 20 blocs de pierre taillée, 8 barres de fer, 6 barres de cuivre, 2 plaques de verre, 0,5 pépite d’or, 25 jours de forgeron | 823 |
+| Grande serre | 7 | 45 plaques de verre, 28 barres de fer, 8 barres de plomb, 24 blocs de pierre taillée, 12 lots de graines et plants, 28 jours de forgeron | 1 466 |
 
 ## Construire une maison
 
@@ -840,7 +866,12 @@ Au mètre carré.
 | Carreaux | 6 | 2,5 blocs de pierre taillée, 2 piles de briques, 1 sac de chaux, ½ jour de maçon | 38 |
 | Damier de pierre | 7 | 3 blocs de pierre taillée, 2 piles d’ardoises, 1 sac de chaux, 1,1 jour de maçon | 50 |
 | Carreaux émaillés à motifs | 7 | 2 piles de briques, 1 seau de sable, 0,5 barre de plomb, 0,5 barre de cuivre, 1 panier de charbon, 1 sac de chaux, 1,2 jour de potier | 50 |
+| Parquet à panneaux | 7 | 10 planches, 0,5 poignée de clous, 1 pain de cire, 1,25 jour de menuisier | 51 |
+| Dalles polies à cabochons | 7 | 3 blocs de pierre taillée, 1 pile d’ardoises, 1 sac de chaux, 1,4 jour de tailleur de pierre | 54 |
 | Marbre | 8 | 3 dalles de marbre poli, 1 sac de chaux, 0,8 jour de tailleur de pierre | 89 |
+| Parquet marqueté | 8 | 5 planches, 1,5 planche de bois précieux, 1 pain de cire, 1,3 jour d’ébéniste | 94 |
+| Marbre de couleurs | 9 | 4,5 dalles de marbre poli, 1,5 sac de chaux, 1 seau de sable, 2 jours de marbrier | 163 |
+| Parquet royal | 9 | 2,5 planches de bois précieux, 4 planches, 0,15 pépite d’or, 1 pain de cire, 2,2 jours d’ébéniste | 164 |
 | Mosaïque de lapis-lazuli | 9 | 0,8 pierre de lapis-lazuli, 0,1 pépite d’or, 1 dalle de marbre poli, 1 sac de chaux, 3 jours de tailleur de pierre | 172 |
 
 ### Toits

@@ -166,7 +166,7 @@ export const vignettes: Vignette[] = [
   },
   { titre: "Maison d'artisan : l'intérieur", largeurM: 10.9, hauteurM: 10.2, construire: () => artisan(0) },
   { titre: "Toits, du chaume à l'or", largeurM: 22.6, hauteurM: 9.9, construire: echantillonsToits },
-  { titre: 'Sols, de la terre battue à la mosaïque', largeurM: 22.8, hauteurM: 9.5, construire: echantillonsSols },
+  { titre: 'Sols, de la terre battue à la mosaïque', largeurM: 22.8, hauteurM: 0.1 + 4.7 * Math.ceil(Object.keys(SOLS).length / 5), construire: echantillonsSols },
   { titre: 'Murs, du torchis au marbre', largeurM: 22.6, hauteurM: 13, construire: echantillonsMurs },
   { titre: 'Portes et fenêtres, de la planche au vitrail', largeurM: 22.6, hauteurM: 9.6, construire: echantillonsOuvertures },
 ];

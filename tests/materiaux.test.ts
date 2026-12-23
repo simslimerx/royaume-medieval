@@ -75,7 +75,7 @@ const dessin = (o: ObjetScene, px = 48): string[] => {
 
 describe('données des matériaux et des ouvertures', () => {
   for (const [nom, liste, ordre] of [
-    ['sols', SOLS, 'terre_battue bois pierre brique parquet carreaux damier carreaux_emailles marbre mosaique_lapis'],
+    ['sols', SOLS, 'terre_battue bois pierre brique parquet carreaux damier carreaux_emailles parquet_panneaux dalles_cabochons marbre parquet_marquete mosaique_lapis parquet_royal marbre_couleurs'],
     ['murs', MURS, 'bois torchis colombages pierre brique pierre_taille marbre'],
     ['toits', TOITS, 'chaume bardeaux lauzes tuiles tuiles_brunes ardoise tuiles_vernissees plomb cuivre toit_dore'],
     ['portes', PORTES, 'porte_planches porte_cloutee porte_chene porte_double porte_ferree'],
@@ -118,6 +118,20 @@ describe('chaque matériau se dessine dans toutes les formes de pièce', () => {
       expect(dessin(couche(maison(contour, { toit }, 1), 'toit')).length).toBeGreaterThan(8);
     });
   }
+});
+
+describe('parquet royal', () => {
+  const traits = (sol: string, heure: number): Set<string> => {
+    const { ctx } = fauxContexte();
+    const vus = new Set<string>();
+    const espion = new Proxy(ctx, { set: (cible, cle, valeur) => (cle === 'strokeStyle' && vus.add(String(valeur)), Reflect.set(cible, cle, valeur)) });
+    couche(maison(FORMES['rectangle']!, { sol }, 0), 'plancher').dessiner(espion, envPourHeure(heure, { pxParM: 48 }));
+    return vus;
+  };
+  it('seuls ses filets d’or changent la nuit', () => {
+    expect(traits('parquet_royal', 23)).not.toEqual(traits('parquet_royal', 13));
+    for (const sol of ['parquet_panneaux', 'parquet_marquete', 'dalles_cabochons', 'marbre_couleurs']) expect(traits(sol, 23)).toEqual(traits(sol, 13));
+  });
 });
 
 describe('géométrie des sols centrés', () => {
