@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#efe0bb" />
+    <link rel="icon" href="data:," />
+    <title>Catalogue du royaume</title>
+    <link rel="stylesheet" href="/src/catalogue/catalogue.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Catalogue du royaume</h1>
+      <p id="compte"></p>
+    </header>
+    <div id="barre">
+      <div id="moment" role="group" aria-label="Moment de la journée">
+        <button type="button" value="jour" aria-pressed="true">Jour</button>
+        <button type="button" value="nuit" aria-pressed="false">Nuit</button>
+      </div>
+    </div>
+    <nav id="sommaire" aria-label="Sommaire"></nav>
+    <main id="sections"></main>
+    <aside id="a-completer" hidden><h2>À compléter</h2></aside>
+    <script type="module" src="/src/catalogue/page.ts"></script>
+  </body>
+</html>

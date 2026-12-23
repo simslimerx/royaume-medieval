@@ -3,6 +3,7 @@ import { bruit1, hacher } from '../alea';
 import type { Env, Lumiere, ObjetScene, Vec } from '../contrat';
 import { TRAIT, contourEncre, echelleCtx, remplir, tracer } from '../encre';
 import { boite, ovale, rectangle, rectangleArrondi } from '../formes';
+import { lumiereFlamme } from '../lumieres';
 import { PALETTE, alpha, assombrir, eclaircir, varierDe } from '../palette';
 import { tissu, voilePeint } from '../textures';
 import { biseau, bomber, ombreContact, ombreVolume, versLumiere } from '../volume';
@@ -44,6 +45,13 @@ export function objetMeuble(p: Plan, forme: readonly Vec[], dessiner: (ctx: Ctx,
   };
   if (lumieres) objet.lumieres = lumieres;
   return objet;
+}
+
+/** Lumière du meuble, avec la puissance écrite dans sa fiche. `part` : modèle un peu plus faible. */
+export function eclairage(p: Plan, x: number, y: number, part = 1): Lumiere {
+  const e = p.fiche.eclairage;
+  if (!e) throw new Error(`Éclairage absent de la fiche : ${p.fiche.id}`);
+  return lumiereFlamme(x, y, e.rayon * part, e.intensite * part);
 }
 
 /** Bord souple : longues ondulations, sans dents (étoffe, toile, tapis). */

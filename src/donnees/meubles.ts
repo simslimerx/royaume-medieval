@@ -2,7 +2,7 @@
  * Catalogue des meubles, lu par le dessin et par le jeu. Aucun dessin ici.
  * Ajouter un meuble = une fiche ici + une fonction dans le registre de `src/rendu/meubles/index.ts`.
  */
-export type CategorieMeuble = 'lit' | 'rangement' | 'cuisson' | 'table' | 'siege' | 'decor';
+export type CategorieMeuble = 'lit' | 'rangement' | 'cuisson' | 'table' | 'siege' | 'lumiere' | 'decor';
 
 export interface FicheMeuble {
   id: string;
@@ -22,6 +22,15 @@ export interface FicheMeuble {
   contreMur: boolean;
   /** Éclaire la nuit. */
   lumiere: boolean;
+  /** Puissance de la lumière ; présent si et seulement si `lumiere`. La clarté d'une pièce est la somme de ses sources. */
+  eclairage?: Eclairage;
+}
+
+export interface Eclairage {
+  /** Portée de la tache de lumière, en mètres. */
+  rayon: number;
+  /** Éclat près de la source : environ 0,8 pour une bougie, 1 pour un foyer. */
+  intensite: number;
 }
 
 type Fiche = Omit<FicheMeuble, 'id' | 'contreMur' | 'lumiere'> & { contreMur?: boolean; lumiere?: boolean };
@@ -31,11 +40,13 @@ const FICHES = {
   lit_bois: { nom: 'Lit en bois', categorie: 'lit', niveau: 3, l: 1.2, h: 2.0, hauteur: 0.55, modeles: ['Couverture rouge', 'Couverture verte à carreaux', 'Couverture bleue à rayures'] },
   coffre: { nom: 'Coffre', categorie: 'rangement', niveau: 2, l: 0.9, h: 0.5, hauteur: 0.5, modeles: ['Ferré', 'Couvercle bombé', 'Peint à cornières'], contreMur: true },
   etagere: { nom: 'Étagère', categorie: 'rangement', niveau: 3, l: 1.2, h: 0.4, hauteur: 1.6, modeles: ['Livres', 'Pots et bocaux', 'Paniers'], contreMur: true },
-  foyer: { nom: 'Foyer', categorie: 'cuisson', niveau: 1, l: 0.8, h: 0.8, hauteur: 0.15, modeles: ['Cercle de galets', 'Braises sous une grille'], lumiere: true },
-  atre_pierre: { nom: 'Âtre en pierre', categorie: 'cuisson', niveau: 2, l: 1.4, h: 0.7, hauteur: 1.4, modeles: ['À piliers carrés', 'Arrondi avec chaudron'], contreMur: true, lumiere: true },
+  foyer: { nom: 'Foyer', categorie: 'cuisson', niveau: 1, l: 0.8, h: 0.8, hauteur: 0.15, modeles: ['Cercle de galets', 'Braises sous une grille'], lumiere: true, eclairage: { rayon: 3, intensite: 1 } },
+  atre_pierre: { nom: 'Âtre en pierre', categorie: 'cuisson', niveau: 2, l: 1.4, h: 0.7, hauteur: 1.4, modeles: ['À piliers carrés', 'Arrondi avec chaudron'], contreMur: true, lumiere: true, eclairage: { rayon: 4.2, intensite: 1.15 } },
   souche: { nom: 'Souche', categorie: 'table', niveau: 1, l: 0.6, h: 0.6, hauteur: 0.45, modeles: ['Billot rond', 'Souche à racines'] },
   table_bois: { nom: 'Table en bois', categorie: 'table', niveau: 3, l: 1.8, h: 0.9, hauteur: 0.75, modeles: ['Nue', 'Avec nappe', 'Dressée'] },
   chaise: { nom: 'Chaise', categorie: 'siege', niveau: 3, l: 0.5, h: 0.5, hauteur: 0.8, modeles: ['Assise paillée', 'Dossier courbe et coussin'] },
+  bougie: { nom: 'Bougie', categorie: 'lumiere', niveau: 1, l: 0.2, h: 0.2, hauteur: 0.2, modeles: ['Bougeoir de cuivre', 'Sur soucoupe', 'Chandelle en pot'], lumiere: true, eclairage: { rayon: 1.8, intensite: 0.8 } },
+  lanterne: { nom: 'Lanterne', categorie: 'lumiere', niveau: 3, l: 0.3, h: 0.3, hauteur: 0.35, modeles: ['Carrée en fer', 'Octogonale en cuivre'], lumiere: true, eclairage: { rayon: 3, intensite: 0.9 } },
   // Absent du tableau des niveaux du cahier des charges : niveau proposé.
   tapis: { nom: 'Tapis', categorie: 'decor', niveau: 2, l: 2.0, h: 1.4, hauteur: 0.01, modeles: ['Rouge à médaillon', 'À losanges', 'Tressé paysan'] },
 } satisfies Record<string, Fiche>;

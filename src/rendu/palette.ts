@@ -60,9 +60,11 @@ export const PALETTE = {
    * Pour `Lumiere.couleur` : teinte que prend une surface blanche tout près de la flamme.
    * Choisir donc une couleur CLAIRE et dorée, pas un orange saturé.
    */
-  lumiereChaude: '#ffcf85',
+  lumiereChaude: '#ffc67e',
   /** Lumière dorée qui remplit une pièce habitée. */
   lumierePiece: '#ffe0a6',
+  /** Lueur qui sort d'une porte ou d'une fenêtre : plus ambrée que la pièce, sinon l'herbe verdit. */
+  lumiereDehors: '#ffca88',
   /** Cœur visible d'une lanterne ou d'une vitre éclairée. */
   vitreEclairee: '#ffe09a',
 } as const;

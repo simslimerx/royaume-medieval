@@ -10,6 +10,7 @@ import { PALETTE, alpha, lireCouleur } from './palette';
  *   meuble
  *   -> ombres B : mur, exterieurBas, exterieurHaut, toit (elles couvrent le sol ET les meubles)
  *   mur, exterieurBas, exterieurHaut, toit
+ *   -> la nuit, couleurs pâlies, sauf dans les pièces éclairées et au cœur des flammes
  *   -> carte de lumière multipliée sur tout, puis halos additifs.
  * Chaque groupe d'ombres est peint dans un calque puis posé une seule fois :
  * deux ombres qui se croisent n'assombrissent pas deux fois.
@@ -50,7 +51,16 @@ const GROUPE_B: readonly Couche[] = ['mur', 'exterieurBas', 'exterieurHaut', 'to
 
 /** Calques d'ombre et de lumière en demi-résolution : plus rapides, et des bords naturellement doux. */
 const REDUCTION = 0.5;
+const GRIS = '#808080';
 const VOILE_NUIT = '#0a0920';
+/**
+ * Part de couleur que l'œil perd la nuit. AVANT la teinte bleue : peu partout, beaucoup sous les
+ * lumières du dehors, sinon une lanterne rend l'herbe fluo. APRÈS : surtout pour les objets bleus et
+ * violets, que la teinte de la nuit rendrait électriques.
+ */
+const PALEUR_AVANT = 0.1;
+const PALEUR_LUEUR = 0.55;
+const PALEUR_APRES = 0.32;
 
 const calques = new Map<string, CanvasRenderingContext2D>();
 
@@ -101,7 +111,7 @@ function lampe(couleur: string): HTMLCanvasElement {
 }
 
 function poserLampe(c: CanvasRenderingContext2D, l: Lumiere, rayon: number, force: number): void {
-  if (force <= 0.004) return;
+  if (force <= 0.004 || rayon <= 0) return;
   const image = lampe(l.couleur);
   if (l.decoupe) {
     c.save();
@@ -183,6 +193,42 @@ export function rendreScene(ctx: CanvasRenderingContext2D, objets: readonly Obje
   ctx.restore();
 }
 
+interface LumierePosee {
+  l: Lumiere;
+  rayon: number;
+  force: number;
+}
+
+/** Retire une part de couleur à la scène, à luminosité égale, sauf là où un feu l'éclaire vraiment. */
+function palir(ctx: CanvasRenderingContext2D, lumieres: readonly LumierePosee[], nuit: number, vue: Vue, etape: 'avant' | 'apres'): void {
+  if (nuit <= 0.004) return;
+  const avant = etape === 'avant';
+  const m = calque('paleur', vue.largeur * REDUCTION, vue.hauteur * REDUCTION);
+  m.globalAlpha = (avant ? PALEUR_AVANT : PALEUR_APRES) * nuit;
+  m.fillStyle = GRIS;
+  m.fillRect(0, 0, m.canvas.width, m.canvas.height);
+  repere(m, vue, REDUCTION);
+  // Une flamme avec `decoupe` est enfermée dans une pièce ; sans, elle est dehors.
+  const dedans = (l: Lumiere): boolean => !!l.decoupe && (!!l.remplit || !!l.scintille);
+  if (avant) for (const { l, rayon, force } of lumieres) if (!dedans(l)) poserLampe(m, { ...l, couleur: GRIS }, rayon * 1.15, Math.min(1, force * 1.6) * PALEUR_LUEUR);
+  m.globalCompositeOperation = 'destination-out';
+  for (const { l, rayon, force } of lumieres) {
+    if (l.decoupe && l.remplit) {
+      m.globalAlpha = Math.min(1, force * l.remplit * 1.2);
+      m.fillStyle = GRIS;
+      tracer(m, l.decoupe);
+      m.fill();
+    }
+    // Dedans, la flamme rend leurs couleurs aux meubles. Dehors, seul le feu lui-même garde les siennes.
+    if (!avant || dedans(l)) poserLampe(m, l, rayon, Math.min(2, force * 1.5));
+    else if (l.scintille) poserLampe(m, l, rayon * 0.1, Math.min(2, force * 1.5));
+  }
+  // « saturation » avec un gris : la teinte s'efface, la valeur reste.
+  ctx.globalCompositeOperation = 'saturation';
+  ctx.globalAlpha = 1;
+  ctx.drawImage(m.canvas, vue.px, vue.py, m.canvas.width / REDUCTION, m.canvas.height / REDUCTION);
+}
+
 function eclairer(ctx: CanvasRenderingContext2D, objets: readonly ObjetScene[], env: Env, vue: Vue): void {
   const [r, v, b] = lireCouleur(env.ambiance);
   if (r + v + b >= 764) return;
@@ -191,7 +237,7 @@ function eclairer(ctx: CanvasRenderingContext2D, objets: readonly ObjetScene[], 
   c.fillStyle = env.ambiance;
   c.fillRect(0, 0, c.canvas.width, c.canvas.height);
 
-  const lumieres: { l: Lumiere; rayon: number; force: number }[] = [];
+  const lumieres: LumierePosee[] = [];
   if (env.nuit > 0.02) {
     for (const o of objets) {
       if (!o.lumieres) continue;
@@ -201,6 +247,8 @@ function eclairer(ctx: CanvasRenderingContext2D, objets: readonly ObjetScene[], 
       }
     }
   }
+  palir(ctx, lumieres, env.nuit, vue, 'avant');
+
   repere(c, vue, REDUCTION);
   // La flamme REMPLACE peu à peu la couleur de la nuit au lieu de s'y ajouter : bleu + orange
   // donnerait du rose, alors qu'on veut passer du lavande au doré. Les sources se cumulent quand même.
@@ -217,6 +265,8 @@ function eclairer(ctx: CanvasRenderingContext2D, objets: readonly ObjetScene[], 
   ctx.globalCompositeOperation = 'multiply';
   ctx.globalAlpha = 1;
   ctx.drawImage(c.canvas, vue.px, vue.py, c.canvas.width / REDUCTION, c.canvas.height / REDUCTION);
+
+  palir(ctx, lumieres, env.nuit, vue, 'apres');
 
   // Voile lavande : la nuit, les noirs tirent vers le bleu-violet au lieu de se boucher.
   ctx.globalCompositeOperation = 'lighter';

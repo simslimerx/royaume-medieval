@@ -1,6 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { MEUBLES, listerMeubles } from '../src/donnees/meubles';
 import { envPourHeure } from '../src/rendu/env';
+import type { PlanMaison } from '../src/modele/plan';
+import type { Lumiere, ObjetScene } from '../src/rendu/contrat';
+import { clarte } from '../src/rendu/lumieres';
+import { creerMaison } from '../src/rendu/maison';
 import { creerMeuble } from '../src/rendu/meubles';
 
 /** Contexte canvas factice : accepte tout, compte les remplissages, refuse les nombres invalides. */
@@ -70,6 +74,7 @@ describe('meubles', () => {
       expect(new Set(f.modeles).size).toBe(f.modeles.length);
       expect(f.niveau).toBeGreaterThanOrEqual(1);
       expect(f.niveau).toBeLessThanOrEqual(7);
+      expect(!!f.eclairage, id).toBe(f.lumiere);
     }
     expect(listerMeubles('lit').map((f) => f.id)).toEqual(['paillasse', 'lit_bois']);
   });
@@ -83,5 +88,47 @@ describe('meubles', () => {
       }
     }
     expect(() => creerMeuble('licorne', 0, 0, 0)).toThrow('inconnu');
+  });
+});
+
+describe('clarté des pièces', () => {
+  const nuit = envPourHeure(23);
+  const lumieresDe = (objets: ObjetScene[]): Lumiere[] => objets.flatMap((o) => o.lumieres?.(nuit) ?? []);
+  const de = (...ids: string[]): ObjetScene[] => ids.flatMap((id) => creerMeuble(id, 2, 2, 0));
+  const clair = (...ids: string[]): number => clarte(lumieresDe(de(...ids)), 20);
+
+  it('suit la puissance des sources, sans dépasser 1', () => {
+    expect(clair()).toBe(0);
+    expect(clair('bougie')).toBeLessThan(0.25);
+    expect(clair('bougie')).toBeLessThan(clair('lanterne'));
+    expect(clair('lanterne')).toBeLessThanOrEqual(clair('foyer'));
+    expect(clair('foyer')).toBeLessThan(clair('atre_pierre'));
+    expect(clair('atre_pierre', 'lanterne', 'lanterne')).toBeGreaterThan(0.85);
+    expect(clair(...Array<string>(30).fill('atre_pierre'))).toBeLessThanOrEqual(1);
+  });
+
+  const plan: PlanMaison = {
+    id: 't', x: 0, y: 0, angle: 0, toit: 'chaume', graine: 1,
+    pieces: [{ id: 'p', contour: [{ x: 0, y: 0 }, { x: 5, y: 0 }, { x: 5, y: 4 }, { x: 0, y: 4 }], sol: 'terre_battue', mur: 'bois' }],
+    ouvertures: [{ id: 'f', type: 'fenetre', pieceId: 'p', cote: 0, position: 0.5, largeur: 0.8 }],
+  };
+  const maison = (veille: boolean, opaciteToit: number, ...ids: string[]): Lumiere[] =>
+    lumieresDe(creerMaison(plan, { opaciteToit, piecesEclairees: veille ? ['p'] : [], meubles: { p: de(...ids) } }));
+  const total = (l: Lumiere[]): number => l.reduce((s, x) => s + x.intensite, 0);
+
+  it('sans source, ou sans personne pour veiller, la maison reste sombre', () => {
+    expect(maison(true, 0, 'chaise')).toEqual([]);
+    expect(maison(false, 0, 'atre_pierre')).toEqual([]);
+  });
+
+  it('la lueur des fenêtres suit la clarté, même sous un toit fermé', () => {
+    const bougie = maison(true, 1, 'bougie');
+    const atre = maison(true, 1, 'atre_pierre');
+    expect(bougie.length).toBeGreaterThan(0);
+    expect(total(atre)).toBeGreaterThan(total(bougie) * 2);
+  });
+
+  it('enferme toutes les lumières de la pièce', () => {
+    for (const l of maison(true, 0, 'bougie', 'lanterne')) expect(l.decoupe).toBeDefined();
   });
 });

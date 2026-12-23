@@ -11,10 +11,10 @@ import { type MurTrace, dansMur, teinteSeuil } from './murs';
 
 type Ctx = CanvasRenderingContext2D;
 
-/** Vitre : bleutée le jour, dorée la nuit quand la pièce est habitée. */
-const verre = (env: Env, allumee: boolean): string => {
+/** Vitre : bleutée le jour, dorée la nuit selon la clarté (0..1) de la pièce. Une bougie suffit à la faire luire. */
+const verre = (env: Env, clair: number): string => {
   const jour = melanger(PALETTE.eauClaire, PALETTE.jour, 0.45);
-  return allumee ? melanger(jour, PALETTE.vitreEclairee, env.nuit) : jour;
+  return melanger(jour, PALETTE.vitreEclairee, env.nuit * Math.min(1, 1.3 * Math.sqrt(clair)));
 };
 
 const enPierre = (m: MurTrace): boolean => m.materiau.texture === 'blocs' && m.segment.type === 'exterieur';
@@ -95,7 +95,7 @@ export function dessinerPorte(ctx: Ctx, m: MurTrace, o: OuverturePlacee, graine:
   });
 }
 
-export function dessinerFenetre(ctx: Ctx, env: Env, m: MurTrace, o: OuverturePlacee, allumee: boolean, graine: number): void {
+export function dessinerFenetre(ctx: Ctx, env: Env, m: MurTrace, o: OuverturePlacee, clair: number, graine: number): void {
   const e = m.epaisseur;
   const l = o.largeur;
   const pierre = enPierre(m);
@@ -114,7 +114,7 @@ export function dessinerFenetre(ctx: Ctx, env: Env, m: MurTrace, o: OuverturePla
     const creux = rectangle(0, 0, l, e * 0.62);
     remplir(ctx, creux, assombrir(PALETTE.boisFonce, 0.35));
     const vitre = rectangle(0, 0, l - 0.05, Math.max(0.12, e * 0.4));
-    remplir(ctx, vitre, verre(env, allumee));
+    remplir(ctx, vitre, verre(env, clair));
     // Reflets obliques.
     ctx.fillStyle = alpha(PALETTE.jour, 0.5);
     for (const k of [-0.3, 0.14]) {
@@ -150,15 +150,16 @@ export function dessinerFenetre(ctx: Ctx, env: Env, m: MurTrace, o: OuverturePla
 
 /**
  * Toit en place : on devine la fenêtre au pied du toit. Bande de lumière sur l'appui,
- * juste au-delà de l'égout ; invisible le jour.
+ * juste au-delà de l'égout ; invisible le jour, faible si la pièce est peu éclairée.
  */
-export function dessinerLueurFenetre(ctx: Ctx, env: Env, m: MurTrace, o: OuverturePlacee, debord: number): void {
-  if (env.nuit < 0.05) return;
+export function dessinerLueurFenetre(ctx: Ctx, env: Env, m: MurTrace, o: OuverturePlacee, debord: number, clair: number): void {
+  const force = env.nuit * Math.min(1, 1.3 * Math.sqrt(clair));
+  if (force < 0.05) return;
   dansMur(ctx, m, () => {
     ctx.translate(o.s, -debord);
-    ctx.fillStyle = alpha(PALETTE.vitreEclairee, 0.85 * env.nuit);
+    ctx.fillStyle = alpha(PALETTE.vitreEclairee, 0.85 * force);
     ctx.fillRect(-o.largeur / 2, -0.05, o.largeur, 0.2);
-    ctx.fillStyle = alpha(PALETTE.lumiereChaude, 0.35 * env.nuit);
+    ctx.fillStyle = alpha(PALETTE.lumiereChaude, 0.35 * force);
     ctx.fillRect(-o.largeur / 2 - 0.08, -0.12, o.largeur + 0.16, 0.2);
   });
 }

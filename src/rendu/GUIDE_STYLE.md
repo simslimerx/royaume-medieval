@@ -61,9 +61,15 @@ Couleur : `PALETTE.encre`. Dans le feuillage ou la paille, une version très som
 ## Nuit : dedans doré, dehors lavande
 
 - Ne pas dessiner une « version nuit ». Le pipeline bleuit la scène ; il suffit de déclarer des `lumieres`.
-- Pièce habitée : `lumierePiece(polygone, x, y)`. Pour dorer aussi l'arête intérieure des murs, passer un polygone agrandi : `decaler(piece, epaisseur / 2)`. Sans lumière, la pièce reste sombre et bleutée : c'est voulu.
+- **La clarté d'une pièce vient des objets qui éclairent.** Donner les meubles à `creerMaison` (option `meubles`, par pièce) ; elle fait la somme des puissances `rayon² × intensite`, la rapporte à la surface (`clarte`, 0 à 1, plafonnée) et répand une lueur d'ambiance de cette force, en plus de la tache vive de chaque source. Rien ne traverse les murs. Une bougie seule : pièce sombre avec un petit rond chaud. Un âtre et deux lanternes : presque le plein jour. Aucune source : pièce sombre et bleutée, même habitée.
+- `piecesEclairees` : pièces où quelqu'un veille, donc où les sources sont allumées. Ailleurs, `env.eteint` vaut vrai : ne dessiner ni flamme ni braise.
+- La lueur des fenêtres et des portes, et la couleur des vitres, suivent la clarté de la pièce.
+- Meuble lumineux : `lumiere: true` et `eclairage: { rayon, intensite }` dans `src/donnees/meubles.ts`, puis `eclairage(p, x, y)` dans le dessin. Repères : bougie 1,8 m / 0,8 ; lanterne 3 / 0,9 ; foyer 3 / 1 ; âtre 4,2 / 1,15.
+- Échantillon isolé, sans maison : `lumierePiece(polygone, x, y)`, ou `lumiereAmbiance` et `clarte` avec un vrai meuble.
 - Devant une porte ou une fenêtre éclairée : `lumiereOuverture(x, y, angleVersDehors, largeur)`.
-- Lanterne, torche, foyer : `lumiereFlamme(x, y, rayon, intensite)`. Rayon 2 bougie, 3 lanterne, 4 lampadaire, 5 grand feu.
+- Lanterne, torche, foyer : `lumiereFlamme(x, y, rayon, intensite)`. Rayon 2 bougie, 3 lanterne, 4 lampadaire ou âtre, 5 grand feu.
+- Le pipeline pâlit les couleurs la nuit (`PALEUR_*` dans `pipeline.ts`) : un peu partout, davantage sous les lumières du dehors (l'herbe devient olive doré, jamais fluo), pas du tout dans la lumière d'une pièce. Une lumière **avec** `decoupe` et `scintille` est tenue pour une flamme d'intérieur, **sans** `decoupe` pour une flamme du dehors.
+- Feuillage bleu ou violet : `teintesDeNuit` l'assombrit, sinon la nuit bleue le rendrait électrique.
 - `Lumiere.couleur` est la teinte d'une surface blanche tout près de la source : claire et dorée, jamais un orange saturé.
 - Vitre ou verre allumé : passer de la couleur de jour à `PALETTE.vitreEclairee` selon `env.nuit`.
 

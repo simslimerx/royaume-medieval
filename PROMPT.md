@@ -139,7 +139,7 @@ Annuler et refaire, dupliquer, supprimer, zoom à deux doigts, plans tout faits 
 
 ## 5. Richesse des familles et évolution des maisons
 
-Sept niveaux : **1 Paysan, 2 Fermier, 3 Artisan, 4 Marchand, 5 Bourgeois, 6 Noble, 7 Royal.**
+Neuf niveaux : **1 Paysan, 2 Fermier, 3 Artisan, 4 Marchand, 5 Négociant, 6 Bourgeois, 7 Notable, 8 Noble, 9 Royal.** Les niveaux Négociant et Notable ont été ajoutés par le créateur pour adoucir la montée entre marchand et noble.
 
 **Règle centrale : la fortune permet d'évoluer, mais seule la dépense fait évoluer la maison.**
 
@@ -158,12 +158,13 @@ Aspect par niveau :
 
 - **1 et 2** : une ou deux pièces, toit rapiécé
 - **3 et 4** : étage, cave, garde-manger, lucarnes
-- **5 et 6** : ailes, salon, bibliothèque, terrasse
-- **7** : cour intérieure, tour, chapelle
+- **5 et 6** : ailes, salon, bureau, terrasse
+- **7 et 8** : bibliothèque, jardin clos, galerie, balcons
+- **9** : cour intérieure, tour, chapelle
 
 ## 6. Meubles et accessoires
 
-Meubles, du niveau 1 au niveau 7 :
+Meubles par niveau. Ce tableau date de l'échelle à 7 niveaux : ses colonnes 1 à 4 restent les niveaux 1 à 4, sa colonne 5 devient le niveau 6 (Bourgeois), la 6 devient le niveau 8 (Noble) et la 7 devient le niveau 9 (Royal). Les meubles des nouveaux niveaux 5 (Négociant) et 7 (Notable) restent à choisir avec le créateur.
 
 | Meuble | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
 |---|---|---|---|---|---|---|---|
@@ -189,6 +190,10 @@ Accessoires par pièce :
 
 - Une pièce n'est pas obligée de contenir toute sa liste. Une chambre peut avoir deux éléments seulement, ou tous : chaque famille choisit, pour que les maisons soient différentes les unes des autres.
 - Chaque meuble existe en 2 ou 3 modèles (par exemple trois paillasses différentes). Les modèles d'un même meuble ont le même prix et le même niveau : la différence est seulement visuelle.
+
+**Meubles ajoutés au tableau** (décidés avec le créateur) : tapis (niveau 2), bougie (niveau 1), lanterne (niveau 3), tonneau, banc long, baquet, plante en pot.
+
+**Idées de meubles gardées pour plus tard** : table ronde et tabourets, banquette sous la fenêtre, comptoir, métier à tisser, rouet, établi, berceau, peau de bête au sol, sacs de grain, caisses, jarres, bibliothèque haute, canapé, fauteuil rouge.
 
 Chaque meuble se déplace et tourne librement, avec choix du bois, du tissu, de la couleur et du motif. Finitions royales : or, émeraude, lapis-lazuli, diamant.
 

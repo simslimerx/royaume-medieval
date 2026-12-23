@@ -1,17 +1,17 @@
 import type { ObjetScene } from '../rendu/contrat';
 import { contourEncre } from '../rendu/encre';
 import { rectangle } from '../rendu/formes';
-import { lumierePiece } from '../rendu/lumieres';
+import { clarte, lumiereAmbiance } from '../rendu/lumieres';
 import { creerMeuble } from '../rendu/meubles';
 import { planches, terreBattue } from '../rendu/textures';
 import { ombreInterne } from '../rendu/volume';
 import type { Vignette } from './vignette';
 
-/** Meubles en gros plan. La nuit, les pièces reçoivent une lampe placée hors du cadre, sauf celle des feux, qui s'éclairent seuls. */
+/** Meubles en gros plan. La nuit, chaque pièce n'a qu'une bougie ou une lanterne ; celle des feux s'éclaire seule. */
 
-function fond(l: number, h: number, sol: 'bois' | 'terre', graine: number, eclaire = true): ObjetScene {
+function fond(l: number, h: number, sol: 'bois' | 'terre', graine: number): ObjetScene {
   const piece = rectangle(l / 2, h / 2, l, h);
-  const objet: ObjetScene = {
+  return {
     couche: 'plancher',
     dessiner(ctx) {
       if (sol === 'terre') terreBattue(ctx, piece, { graine });
@@ -20,14 +20,23 @@ function fond(l: number, h: number, sol: 'bois' | 'terre', graine: number, eclai
       contourEncre(ctx, piece, { graine });
     },
   };
-  if (eclaire) objet.lumieres = () => [lumierePiece(piece, l / 2, -0.7, { intensite: 0.85, scintille: false })];
-  return objet;
 }
 
 /** La lumière d'un feu s'arrête aux murs de sa pièce. */
 function confiner(o: ObjetScene, l: number, h: number): ObjetScene {
   const { lumieres } = o;
   return lumieres ? { ...o, lumieres: (env) => lumieres(env).map((f) => ({ ...f, decoupe: rectangle(l / 2, h / 2, l, h) })) } : o;
+}
+
+/** Seule source de la pièce, avec la lueur d'ambiance qu'elle y répand (même règle que dans une maison ; la vignette n'est qu'un coin d'une pièce plus grande). */
+function source(type: 'bougie' | 'lanterne', x: number, y: number, l: number, h: number, modele = 0): ObjetScene[] {
+  const objets = creerMeuble(type, x, y, 0.3, { modele, graine: 5 }).map((o) => confiner(o, l, h));
+  const ambiance: ObjetScene = {
+    couche: 'plancher',
+    dessiner: () => undefined,
+    lumieres: (env) => [lumiereAmbiance(rectangle(l / 2, h / 2, l, h), clarte(objets.flatMap((o) => o.lumieres?.(env) ?? []), l * h * 2.5))],
+  };
+  return [ambiance, ...objets];
 }
 
 export const vignettes: Vignette[] = [
@@ -39,6 +48,7 @@ export const vignettes: Vignette[] = [
     construire: () => [
       fond(4.1, 2.5, 'terre', 11),
       ...[0, 1, 2].flatMap((modele) => creerMeuble('paillasse', 0.8 + modele * 1.25, 1.22, [-0.04, 0.03, 0][modele]!, { modele, graine: 3 + modele })),
+      ...source('bougie', 1.42, 2.2, 4.1, 2.5, 2),
     ],
   },
   {
@@ -46,7 +56,7 @@ export const vignettes: Vignette[] = [
     largeurM: 5,
     hauteurM: 2.5,
     echelle: 2.1,
-    construire: () => [fond(5, 2.5, 'bois', 12), ...[0, 1, 2].flatMap((modele) => creerMeuble('lit_bois', 0.95 + modele * 1.55, 1.2, 0, { modele, graine: 5 + modele }))],
+    construire: () => [fond(5, 2.5, 'bois', 12), ...[0, 1, 2].flatMap((modele) => creerMeuble('lit_bois', 0.95 + modele * 1.55, 1.2, 0, { modele, graine: 5 + modele })), ...source('bougie', 3.28, 0.5, 5, 2.5)],
   },
   {
     titre: 'Table, chaises et souches',
@@ -70,6 +80,7 @@ export const vignettes: Vignette[] = [
         ...creerMeuble('souche', 3, 3, 0, { modele: 0, graine: 2 }),
         ...creerMeuble('souche', 3.85, 3, 0, { modele: 1, graine: 3 }),
         ...creerMeuble('chaise', 4.75, 3, 0.35, { modele: 0, graine: 12 }),
+        ...source('lanterne', 0.95, 2.95, 5.4, 3.9),
       ];
     },
   },
@@ -84,6 +95,7 @@ export const vignettes: Vignette[] = [
         ...creerMeuble('etagere', 0.85 + modele * 1.35, 0.35, 0, { modele, graine: 4 + modele }),
         ...creerMeuble('coffre', 0.85 + modele * 1.35, 1.4, [0.05, 0, -0.04][modele]!, { modele, graine: 8 + modele }),
       ]),
+      ...source('bougie', 1.53, 1.5, 4.4, 2.1, 1),
     ],
   },
   {
@@ -92,7 +104,7 @@ export const vignettes: Vignette[] = [
     hauteurM: 2.5,
     echelle: 2.1,
     construire: () => [
-      fond(4.2, 2.5, 'terre', 15, false),
+      fond(4.2, 2.5, 'terre', 15),
       ...creerMeuble('atre_pierre', 1.1, 0.45, 0, { modele: 0, graine: 2 }),
       ...creerMeuble('atre_pierre', 3.1, 0.45, 0, { modele: 1, graine: 3 }),
       ...creerMeuble('foyer', 1.1, 1.75, 0, { modele: 0, graine: 4 }),
@@ -104,6 +116,6 @@ export const vignettes: Vignette[] = [
     largeurM: 7,
     hauteurM: 1.9,
     echelle: 1.8,
-    construire: () => [fond(7, 1.9, 'bois', 16), ...[0, 1, 2].flatMap((modele) => creerMeuble('tapis', 1.25 + modele * 2.25, 0.95, 0, { modele, graine: 6 + modele }))],
+    construire: () => [fond(7, 1.9, 'bois', 16), ...[0, 1, 2].flatMap((modele) => creerMeuble('tapis', 1.25 + modele * 2.25, 0.95, 0, { modele, graine: 6 + modele })), ...source('bougie', 4.63, 1.64, 7, 1.9)],
   },
 ];

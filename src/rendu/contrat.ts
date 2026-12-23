@@ -26,6 +26,8 @@ export interface Env {
   pxParM: number;
   /** Secondes, pour le scintillement des flammes. */
   temps: number;
+  /** Personne ne veille ici : bougies et feux de la pièce sont éteints (posé par la maison). */
+  eteint?: boolean;
 }
 
 /** Ordre de dessin, du plus bas au plus haut. */

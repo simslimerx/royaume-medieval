@@ -2,7 +2,7 @@ import { type Alea, bruit1, creerAlea, hacher } from '../alea';
 import type { Env, Saison, Vec } from '../contrat';
 import { TRAIT } from '../encre';
 import { ovale } from '../formes';
-import { PALETTE, alpha, assombrir, melanger, varierDe } from '../palette';
+import { PALETTE, alpha, assombrir, lireCouleur, melanger, varierDe } from '../palette';
 import { voilePeint } from '../textures';
 import { bomber, versLumiere } from '../volume';
 
@@ -219,6 +219,19 @@ export function teintesDeSaison(t: TeintesFeuillage, _saison: Saison): TeintesFe
   return t;
 }
 
+/**
+ * La nuit multiplie tout par du bleu : un feuillage vert s'y éteint, un feuillage bleu ou violet y brillerait.
+ * Plus la teinte est bleue, plus on la rapproche donc d'un ardoise sombre.
+ */
+export function teintesDeNuit(t: TeintesFeuillage, nuit: number): TeintesFeuillage {
+  if (nuit <= 0.004) return t;
+  const [r, v, b] = lireCouleur(t.base);
+  const bleu = Math.max(0, Math.min(1, (2.6 * (b - Math.max(r, v))) / Math.max(1, b)));
+  if (!bleu) return t;
+  const eteindre = (c: string): string => melanger(c, '#26414a', 0.5 * bleu * nuit);
+  return { creux: eteindre(t.creux), base: eteindre(t.base), clair: eteindre(t.clair) };
+}
+
 /** Complète une teinte choisie par le joueur en creux et en clair. */
 export function teintesDepuis(base: string): TeintesFeuillage {
   return { base, creux: melanger(base, '#0b2238', 0.62), clair: melanger(base, '#f2ec8a', 0.5) };
@@ -281,7 +294,7 @@ const a = (ctx: Ctx, x: number, y: number, pts: readonly Vec[], couleur: string)
 };
 
 export function peindreFeuillage(ctx: Ctx, env: Env, f: Feuillage, teintes: TeintesFeuillage, o: { ep?: number; relief?: number } = {}): void {
-  const t = teintesDeSaison(teintes, env.saison);
+  const t = teintesDeNuit(teintesDeSaison(teintes, env.saison), env.nuit);
   const L = versLumiere(ctx);
   const ep = Math.max(o.ep ?? TRAIT.fort, 1 / env.pxParM);
   const relief = o.relief ?? 1;

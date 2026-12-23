@@ -5,6 +5,7 @@ import { varierDe } from '../palette';
 import { placer } from '../volume';
 import { atrePierre, foyer } from './feux';
 import { litBois, paillasse } from './lits';
+import { bougie, lanterne } from './luminaires';
 import type { Dessinateur, Plan } from './outils';
 import { coffre, etagere } from './rangements';
 import { chaise } from './sieges';
@@ -22,6 +23,8 @@ const DESSINS: Record<IdMeuble, Dessinateur> = {
   souche,
   table_bois: tableBois,
   chaise,
+  bougie,
+  lanterne,
   tapis,
 };
 

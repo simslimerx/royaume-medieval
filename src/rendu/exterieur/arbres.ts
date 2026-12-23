@@ -4,7 +4,7 @@ import { TRAIT, contourEncre } from '../encre';
 import { ovale } from '../formes';
 import { PALETTE, alpha, assombrir, eclaircir, melanger } from '../palette';
 import { bomber, ombreContact, ombreVolume } from '../volume';
-import { type Dome, type TeintesFeuillage, creerFeuillage, ombreFeuillage, peindreFeuillage, teintesDepuis, varierTeintes } from './feuillage';
+import { type Dome, type TeintesFeuillage, creerFeuillage, ombreFeuillage, peindreFeuillage, teintesDeNuit, teintesDepuis, varierTeintes } from './feuillage';
 import type { DemandePose, DessinPose } from './registre';
 
 /** Silhouettes : dômes en fraction du rayon de la couronne. Tournées et déformées par la graine. */
@@ -110,11 +110,12 @@ export const arbreBleu: DessinPose = (d) => {
     d: rayon * (0.85 + 0.65 * alea.suivant() ** 1.6),
     tour: alea.entre(0, 6.283),
     r: rayon * alea.entre(0.02, 0.036),
-    c: melanger(teintes.base, eclaircir(teintes.clair, 0.2), alea.suivant()),
+    k: alea.suivant(),
   }));
   objets.unshift({
     couche: 'exterieurBas',
-    dessiner(ctx) {
+    dessiner(ctx, env) {
+      const t = teintesDeNuit(teintes, env.nuit);
       ctx.save();
       ctx.strokeStyle = alpha(assombrir(teintes.creux, 0.4), 0.7);
       ctx.lineWidth = TRAIT.detail;
@@ -123,7 +124,7 @@ export const arbreBleu: DessinPose = (d) => {
         const y = Math.sin(f.a) * f.d;
         ctx.beginPath();
         ctx.ellipse(x, y, f.r * 1.5, f.r * 0.8, f.tour, 0, 7);
-        ctx.fillStyle = f.c;
+        ctx.fillStyle = melanger(t.base, eclaircir(t.clair, 0.2), f.k);
         ctx.fill();
         ctx.stroke();
       }

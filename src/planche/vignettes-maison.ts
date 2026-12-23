@@ -1,6 +1,6 @@
 import type { PlanMaison } from '../modele/plan';
 import type { ObjetScene, Vec } from '../rendu/contrat';
-import { creerMaison, meublerMaison } from '../rendu/maison';
+import { creerMaison } from '../rendu/maison';
 import { type OptionsMeuble, creerMeuble } from '../rendu/meubles';
 import { PALETTE } from '../rendu/palette';
 import type { Vignette } from './vignette';
@@ -45,24 +45,26 @@ const ARTISAN: PlanMaison = {
 };
 
 type Pose = [type: string, x: number, y: number, angle: number, options?: OptionsMeuble];
-const meubler = (plan: PlanMaison, pieceId: string, poses: Pose[]): ObjetScene[] =>
-  meublerMaison(plan, pieceId, poses.flatMap(([type, x, y, angle, o]) => creerMeuble(type, x, y, angle, o)));
+const poser = (poses: Pose[]): ObjetScene[] => poses.flatMap(([type, x, y, angle, o]) => creerMeuble(type, x, y, angle, o));
 
-const interieurChaumiere = (): ObjetScene[] => [
-  ...creerMaison(CHAUMIERE, { opaciteToit: 0, piecesEclairees: ['salle'] }),
-  ...meubler(CHAUMIERE, 'salle', [
+/** Les sources de lumière font la clarté : un foyer et une bougie ; personne ne veille dans la réserve. */
+const MEUBLES_CHAUMIERE: Record<string, ObjetScene[]> = {
+  salle: poser([
     ['paillasse', 0.75, 1.25, 0.05, { graine: 3 }],
     ['foyer', 2.85, 1.75, 0.2, { graine: 2 }],
     ['souche', 3.75, 2.3, 0.4, { graine: 5 }],
     ['souche', 2.1, 2.4, 1.3, { graine: 8, modele: 1 }],
     ['coffre', 4.3, 0.5, 0.03, { graine: 4 }],
+    ['bougie', 4.42, 0.5, 0.4, { graine: 6 }],
   ]),
-  ...meubler(CHAUMIERE, 'reserve', [['coffre', 6.75, 1.5, Math.PI / 2, { graine: 9, modele: 1 }]]),
-];
+  reserve: poser([
+    ['coffre', 6.75, 1.5, Math.PI / 2, { graine: 9, modele: 1 }],
+  ]),
+};
 
-const interieurArtisan = (): ObjetScene[] => [
-  ...creerMaison(ARTISAN, { opaciteToit: 0, piecesEclairees: ['salle', 'atelier'] }),
-  ...meubler(ARTISAN, 'salle', [
+/** Un âtre pour la salle, une lanterne pour l'atelier, une seule bougie pour la chambre. */
+const MEUBLES_ARTISAN: Record<string, ObjetScene[]> = {
+  salle: poser([
     ['atre_pierre', 2.8, 0.55, 0, { graine: 3 }],
     ['tapis', 2.7, 2.35, 0, { l: 3, h: 1.9, graine: 4, teinte: PALETTE.tissuRouge }],
     ['table_bois', 2.7, 2.35, 0.03, { graine: 6 }],
@@ -73,26 +75,32 @@ const interieurArtisan = (): ObjetScene[] => [
     ['etagere', 0.42, 3.4, -Math.PI / 2, { graine: 7 }],
     ['coffre', 4.75, 0.52, 0, { graine: 8 }],
   ]),
-  ...meubler(ARTISAN, 'chambre', [
+  chambre: poser([
     ['lit_bois', 6.55, 1.25, 0, { graine: 5 }],
     ['tapis', 7.85, 2.6, 0, { l: 1.3, h: 1.9, graine: 9, teinte: PALETTE.tissuBleu }],
     ['coffre', 8.7, 3.6, Math.PI / 2, { graine: 11 }],
     ['etagere', 7.4, 3.98, Math.PI, { graine: 12 }],
+    ['bougie', 8.68, 3.42, 0.6, { graine: 13, modele: 1 }],
   ]),
-  ...meubler(ARTISAN, 'atelier', [
+  atelier: poser([
     ['table_bois', 1.85, 6.15, 0, { graine: 14, modele: 1 }],
     ['souche', 1.9, 7.1, 0.3, { graine: 15 }],
     ['etagere', 0.42, 5.85, -Math.PI / 2, { graine: 16, modele: 1 }],
     ['coffre', 1.25, 4.82, 0, { graine: 17, modele: 2 }],
+    ['lanterne', 2.52, 6.12, 0.15, { graine: 18 }],
   ]),
-];
+};
+
+const chaumiere = (opaciteToit: number): ObjetScene[] => creerMaison(CHAUMIERE, { opaciteToit, piecesEclairees: ['salle'], meubles: MEUBLES_CHAUMIERE });
+const artisan = (opaciteToit: number): ObjetScene[] =>
+  creerMaison(ARTISAN, { opaciteToit, piecesEclairees: ['salle', 'chambre', 'atelier'], meubles: MEUBLES_ARTISAN, cheminees: [{ x: 2.8, y: 0.75, fume: true }] });
 
 export const vignettes: Vignette[] = [
-  { titre: 'Chaumière : le toit', largeurM: 9, hauteurM: 7, construire: () => creerMaison(CHAUMIERE, { piecesEclairees: ['salle'] }) },
-  { titre: "Chaumière : l'intérieur", largeurM: 9, hauteurM: 7, construire: interieurChaumiere },
+  { titre: 'Chaumière : le toit', largeurM: 9, hauteurM: 7, construire: () => chaumiere(1) },
+  { titre: "Chaumière : l'intérieur", largeurM: 9, hauteurM: 7, construire: () => chaumiere(0) },
   {
     titre: "Maison d'artisan : le toit", largeurM: 10.9, hauteurM: 10.2,
-    construire: () => creerMaison(ARTISAN, { piecesEclairees: ['salle', 'atelier'], cheminees: [{ x: 2.8, y: 0.75, fume: true }] }),
+    construire: () => artisan(1),
   },
-  { titre: "Maison d'artisan : l'intérieur", largeurM: 10.9, hauteurM: 10.2, construire: interieurArtisan },
+  { titre: "Maison d'artisan : l'intérieur", largeurM: 10.9, hauteurM: 10.2, construire: () => artisan(0) },
 ];

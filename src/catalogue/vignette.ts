@@ -1,0 +1,159 @@
+import { MURS, SOLS, TOITS } from '../donnees/materiaux';
+import type { PlanMaison } from '../modele/plan';
+import type { ObjetScene, Vec } from '../rendu/contrat';
+import { envPourHeure } from '../rendu/env';
+import { creerExterieur, creerTrace } from '../rendu/exterieur';
+import { type Boite, courbe, rectangle } from '../rendu/formes';
+import { lumierePiece } from '../rendu/lumieres';
+import { creerMaison } from '../rendu/maison';
+import { dessinerSol } from '../rendu/maison/sols';
+import { creerMeuble } from '../rendu/meubles';
+import { rendreScene } from '../rendu/pipeline';
+import { herbe } from '../rendu/textures';
+import type { EntreeCatalogue } from './index';
+
+export const HEURE_JOUR = 15;
+export const HEURE_NUIT = 23;
+
+/** Ce que montre une vignette : `cx`, `cy` au centre, `hauteur` mètres de haut en bas. */
+interface Cadre {
+  cx: number;
+  cy: number;
+  hauteur: number;
+}
+
+/** Graine stable tirée du nom : le même objet a toujours le même dessin. */
+const graineDe = (cle: string, modele: number): number => [...cle].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 9973, 7) + modele;
+
+function objetsDe(e: EntreeCatalogue, modele: number): ObjetScene[] {
+  const o = { modele, graine: graineDe(e.cle, modele) };
+  if (e.source === 'meuble') return creerMeuble(e.id, 0, 0, 0, o);
+  if (e.taille?.forme !== 'trace') return creerExterieur(e.id, 0, 0, 0, o);
+  // Un angle puis une courbe : les deux façons de tracer.
+  return creerTrace(e.id, [{ x: -1.35, y: 1.2 }, { x: -1.25, y: -0.8 }, ...courbe([{ x: -1.25, y: -0.8 }, { x: 0.2, y: -0.75 }, { x: 1.4, y: -0.05 }]).slice(1)], o);
+}
+
+const encombrements = new Map<string, Boite>();
+let mesureur: CanvasRenderingContext2D | null = null;
+
+/** Place réellement peinte par un modèle (m), mesurée sur un petit dessin d'essai : tout objet est ainsi centré, même un lampadaire à potence. */
+function encombrement(e: EntreeCatalogue, modele: number): Boite {
+  const cle = `${e.cle}-${modele}`;
+  const connu = encombrements.get(cle);
+  if (connu) return connu;
+  const t = e.taille;
+  const demi = t?.forme === 'rectangle' ? Math.max(t.l, t.h) : t?.forme === 'rond' ? Math.max(1.2, t.diametre) : 2.4;
+  const n = 128;
+  if (!mesureur) {
+    const c = document.createElement('canvas');
+    c.width = c.height = n;
+    mesureur = c.getContext('2d', { willReadFrequently: true })!;
+  }
+  const ctx = mesureur;
+  const px = n / (2 * demi);
+  const env = envPourHeure(HEURE_JOUR, { pxParM: px });
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, n, n);
+  for (const o of objetsDe(e, modele)) {
+    ctx.save();
+    ctx.setTransform(px, 0, 0, px, n / 2, n / 2);
+    o.dessiner(ctx, env);
+    ctx.restore();
+  }
+  const { data } = ctx.getImageData(0, 0, n, n);
+  const colonnes = new Array<number>(n).fill(0);
+  const lignes = new Array<number>(n).fill(0);
+  for (let i = 0; i < n * n; i++) {
+    // Au-dessous, ce n'est que l'ombre qui ancre l'objet au sol.
+    if (data[i * 4 + 3]! < 150) continue;
+    colonnes[i % n]!++;
+    lignes[Math.floor(i / n)]!++;
+  }
+  // Quelques points isolés (pétales tombés) ne comptent pas.
+  const etendue = (t: number[]): [number, number] => {
+    const pleins = t.flatMap((v, i) => (v > 4 ? [i] : []));
+    return [pleins[0] ?? -1, (pleins.pop() ?? -1) + 1];
+  };
+  const [x0, x1] = etendue(colonnes);
+  const [y0, y1] = etendue(lignes);
+  const m = (v: number): number => v / px - demi;
+  if (x0 < 0 || y0 < 0) throw new Error(`Rien de dessiné : ${cle}`);
+  const b: Boite = { x0: m(x0), y0: m(y0), x1: m(x1), y1: m(y1) };
+  encombrements.set(cle, b);
+  return b;
+}
+
+/** Tous les modèles d'un élément sont montrés à la même échelle. */
+function cadrer(e: EntreeCatalogue, modele: number): Cadre {
+  const boites = e.modeles.map((_, i) => encombrement(e, i));
+  const b = boites[modele]!;
+  const cote = Math.max(...boites.flatMap((q) => [q.x1 - q.x0, q.y1 - q.y0]));
+  // Un petit objet garde un peu d'espace ; une lampe en garde davantage, pour qu'on voie son halo.
+  const mini = e.source === 'meuble' ? (e.eclaireLaNuit ? 1.4 : 0.95) : e.eclaireLaNuit ? 2.9 : 1.4;
+  return { cx: (b.x0 + b.x1) / 2, cy: (b.y0 + b.y1) / 2, hauteur: Math.max(mini, cote * 1.24) };
+}
+
+const gazon = (zone: Vec[], graine: number): ObjetScene => ({ couche: 'sol', dessiner: (ctx) => herbe(ctx, zone, { graine }) });
+
+/** Sol de pièce qui remplit la vignette ; `lampe` : une lumière hors champ l'éclaire la nuit. `murs` : là où tombe l'ombre du pied des murs. */
+function plancher(sol: string, zone: Vec[], c: Cadre, graine: number, lampe: boolean, murs = zone): ObjetScene {
+  const objet: ObjetScene = { couche: 'plancher', dessiner: (ctx) => dessinerSol(ctx, { id: 'fond', contour: zone, sol, mur: '' }, murs, graine) };
+  if (lampe) objet.lumieres = () => [lumierePiece(zone, c.cx, c.cy - c.hauteur * 0.7, { rayon: c.hauteur * 1.6, intensite: 0.85, scintille: false })];
+  return objet;
+}
+
+/** Le matériau d'un niveau donné, ou le meilleur en dessous : une chaumière n'a pas de sol en marbre. */
+function assorti(liste: Readonly<Record<string, { id: string; niveau: number }>>, niveau = 1): string {
+  const tous = Object.values(liste).sort((a, b) => a.niveau - b.niveau);
+  return (tous.filter((m) => m.niveau <= niveau).pop() ?? tous[0]!).id;
+}
+
+function scene(e: EntreeCatalogue, modele: number, rapport: number): { objets: ObjetScene[]; cadre: Cadre } {
+  const graine = graineDe(e.cle, modele);
+  const zoneDe = (c: Cadre, marge = 0): Vec[] => rectangle(c.cx, c.cy, c.hauteur * rapport + marge, c.hauteur + marge);
+  const centre = (hauteur: number): Cadre => ({ cx: 0, cy: 0, hauteur });
+
+  if (e.source === 'sol') {
+    const cadre = centre(1.9);
+    return { cadre, objets: [plancher(e.id, zoneDe(cadre), cadre, graine, true)] };
+  }
+  if (e.source === 'mur') {
+    // L'angle d'une grande pièce : l'herbe dehors, le sol dedans, et une fenêtre.
+    const cadre = centre(2);
+    const x = (-cadre.hauteur * rapport) / 2 + 0.6;
+    const y = -0.3;
+    const plan: PlanMaison = {
+      id: e.cle, x: 0, y: 0, angle: 0, toit: assorti(TOITS, e.niveau), graine,
+      pieces: [{ id: 'p', contour: [{ x, y }, { x: x + 9, y }, { x: x + 9, y: y + 6 }, { x, y: y + 6 }], sol: assorti(SOLS, e.niveau), mur: e.id }],
+      ouvertures: [{ id: 'f', type: 'fenetre', pieceId: 'p', cote: 0, position: 0.21, largeur: 0.8 }],
+    };
+    return { cadre, objets: [gazon(zoneDe(cadre, 0.4), graine), ...maison(plan, 0)] };
+  }
+  if (e.source === 'toit') {
+    const cadre = { cx: 0, cy: 0.3, hauteur: 4.7 };
+    const plan: PlanMaison = {
+      id: e.cle, x: -2.4, y: -1.35, angle: 0, toit: e.id, graine,
+      pieces: [{ id: 'p', contour: [{ x: 0, y: 0 }, { x: 4.8, y: 0 }, { x: 4.8, y: 2.5 }, { x: 0, y: 2.5 }], sol: assorti(SOLS, e.niveau), mur: assorti(MURS, e.niveau) }],
+      ouvertures: [
+        { id: 'e', type: 'porte', pieceId: 'p', cote: 2, position: 0.62, largeur: 0.9 },
+        { id: 'f', type: 'fenetre', pieceId: 'p', cote: 2, position: 0.22, largeur: 0.8 },
+      ],
+    };
+    return { cadre, objets: [gazon(zoneDe(cadre, 0.4), graine), ...maison(plan, 1)] };
+  }
+  const cadre = cadrer(e, modele);
+  const fond = e.source === 'meuble' ? plancher(assorti(SOLS, Math.min(2, e.niveau ?? 1)), zoneDe(cadre), cadre, graine, !e.eclaireLaNuit, zoneDe(cadre, 0.9)) : gazon(zoneDe(cadre, 0.4), graine);
+  return { cadre, objets: [fond, ...objetsDe(e, modele)] };
+}
+
+const maison = (plan: PlanMaison, opaciteToit: number): ObjetScene[] => creerMaison(plan, { opaciteToit, piecesEclairees: ['p'] });
+
+/** Peint un modèle sur toute la surface du canevas (dont `width` et `height` sont déjà réglés). */
+export function dessinerVignette(canevas: HTMLCanvasElement, e: EntreeCatalogue, modele: number, nuit: boolean): void {
+  const { width, height } = canevas;
+  const { objets, cadre } = scene(e, modele, width / height);
+  const echelle = height / cadre.hauteur;
+  rendreScene(canevas.getContext('2d')!, objets, envPourHeure(nuit ? HEURE_NUIT : HEURE_JOUR, { pxParM: echelle, temps: 1.3 }), {
+    cx: cadre.cx, cy: cadre.cy, echelle, px: 0, py: 0, largeur: width, hauteur: height,
+  });
+}
