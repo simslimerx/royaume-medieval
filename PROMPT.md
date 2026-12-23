@@ -213,7 +213,7 @@ Accessoires par pièce :
 - Une finition coûte de l'argent et des matériaux, comme tout achat. Les finitions arrivent à l'étape 4, avec les familles et leurs dépenses.
 - **Le choix de la famille** (décidé par le créateur) : quand elle peut monter d'un niveau, une famille choisit pour chaque meuble entre acheter un meuble neuf du niveau supérieur, garder le sien et l'améliorer, ou faire les deux (améliorer l'ancien et acheter le neuf). Acheter coûte toujours plus cher qu'améliorer. Une famille économe améliore, une famille dépensière achète. Le joueur fait ce choix lui-même pour sa propre maison.
 - Un niveau n'a pas besoin d'un meuble entièrement nouveau : il peut être le meuble du niveau précédent, en plus beau.
-- Les finitions commencent dès le niveau 2, pour que les familles modestes puissent aussi améliorer : bois raboté et huilé (niveau 2), bois peint (niveau 3), puis ciré à ferrures de laiton (5), sculpté (6), marqueté (7), doré (8), serti de pierres (9).
+- Les finitions commencent dès le niveau 2, pour que les familles modestes puissent aussi améliorer : bois raboté et huilé (niveau 2), bois peint (niveau 3), teinté et verni (niveau 4), puis ciré à ferrures de laiton (5), sculpté (6), marqueté (7), doré (8), serti de pierres (9).
 - Un meuble amélioré compte un peu moins qu'un meuble neuf pour faire monter la maison au niveau suivant : pour monter, une famille doit acheter au moins quelques meubles neufs.
 - Quand une famille achète un meuble neuf, elle choisit ce que devient l'ancien, selon son caractère et la place : le garder dans une autre pièce, le revendre au marché pour une partie de son prix, ou le donner à une famille plus pauvre. Les meubles d'occasion circulent dans le village.
 
