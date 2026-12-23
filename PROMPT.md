@@ -233,7 +233,7 @@ Accessoires par pièce :
 
 **Embellissements de prestige** (décidé par le créateur) : il n'y a pas de dixième niveau. Les meubles royaux (trône, cuisine en marbre, bassin en marbre, lustre à diamants) peuvent encore recevoir des garnitures très chères, en plusieurs crans. Elles ne changent pas le rang, mais donnent du prestige ou du bonheur, et de quoi dépenser son or une fois roi. À construire à l'étape 6.
 
-**Plans de travail de cuisine** (demande du créateur) : une famille de plus, du billot à l'office royal. Ils s'alignent le long d'un mur pour former une cuisine. Usage proposé par Claude, à valider à l'étape 3 : une cuisine complète réunit un feu, un plan de travail et une réserve ; chaque plan de travail offre des postes, et plus il y a de postes, plus les repas sont vite prêts ou meilleurs, ce qui compte pour le bonheur de la famille, et pour la production d'une taverne ou d'une boulangerie.
+**Plans de travail de cuisine** (demande du créateur) : une famille de plus, du billot à l'office royal. Ils s'alignent le long d'un mur pour former une cuisine. Usage validé par le créateur, à construire à l'étape 3 : une cuisine complète réunit un feu, un plan de travail et une réserve ; chaque plan de travail offre des postes, et plus il y a de postes, plus les repas sont vite prêts ou meilleurs, ce qui compte pour le bonheur de la famille, et pour la production d'une taverne ou d'une boulangerie.
 
 **Idées de meubles gardées pour plus tard** : table ronde et tabourets, banquette sous la fenêtre, comptoir, métier à tisser, rouet, établi, berceau, peau de bête au sol, sacs de grain, caisses, jarres, bibliothèque haute, canapé, fauteuil rouge.
 
