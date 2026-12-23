@@ -25,7 +25,7 @@ En jours de salaire d’un paysan, s’il ne dépensait rien d’autre :
 | Chaumière de deux pièces | 915 | environ 3 mois |
 | Maison d’artisan en L | 3 800 | environ 13 mois |
 | Petite tour octogonale | 1 741 | environ 6 mois |
-| Serre de 20 m² | 1 514 | environ 5 mois |
+| Serre de 20 m² | 948 | environ 3 mois |
 | Bijou au lapis-lazuli | 290 | 29 jours |
 | Bijou à l’émeraude | 420 | 42 jours |
 | Bijou au diamant | 670 | environ 2 mois |
@@ -103,7 +103,7 @@ Ce genre de ressource ne pousse pas au village et ne s’y fabrique pas : on l�
 | Bière (tonnelet) | 3 | 7,8 |
 | Poisson fumé (panier) | 3 | 8,1 |
 | Vin (tonnelet) | 4 | 12 |
-| Légumes de serre (panier) | 5 | 11 |
+| Légumes de serre (panier) | 5 | 5 |
 
 ### Biens et outils (12)
 
@@ -141,7 +141,7 @@ Ce qu’il faut pour obtenir chaque produit, et où il se fabrique.
 | 2 tonnelets de bière | 3 gerbes de blé, 1 bûche, ½ jour de brasseur | Brasserie |
 | 2 tonnelets de vin | 4 paniers de fruits, ½ jour de vigneron | Pressoir |
 | 2 paniers de poisson fumé | 2 paniers de poisson, 1 bûche, 0,5 sac de sel, ¼ de jour de pêcheur | Fumoir |
-| 2 paniers de légumes de serre | 2 lots de graines et plants, 1 panier de charbon, 0,25 plaque de verre, 1 jour de jardinier | Serre |
+| 4 paniers de légumes de serre | 2 lots de graines et plants, 1 panier de charbon, 0,1 plaque de verre, 1 jour de jardinier | Serre |
 | 3 seaux de lait | 4 bottes de fourrage, ½ jour d’éleveur | Étable |
 | 4 toisons de laine | 9 bottes de fourrage, 1 jour d’éleveur | Bergerie |
 | 2 sacs de plumes | 2 gerbes de blé, 2 bottes de fourrage, ½ jour d’éleveur | Basse-cour |
@@ -194,7 +194,18 @@ Un bâtiment en verre à construire une fois ; ensuite, elle donne des légumes 
 
 | Bâtiment | Niv. | Recette | Coût |
 |---|---:|---|---:|
-| Serre de 20 m² | 5 | 60 plaques de verre, 12 barres de plomb, 40 planches, 8 poignées de clous, 20 blocs de pierre taillée, 6 sacs de chaux, 30 jours de charpentier | 1 514 |
+| Serre de 20 m² | 5 | 32 plaques de verre, 4 barres de plomb, 60 planches, 12 poignées de clous, 10 blocs de pierre taillée, 4 sacs de chaux, 19 jours de charpentier | 948 |
+
+**Une serre bien tenue se rembourse en 2,5 ans environ.** Elle donne 210 paniers par an et rapporte 381 pièces par an, une fois payés les graines, le chauffage, les vitres à remplacer et le jardinier. Un panier revient à 5 pièces, contre 3 aux champs, mais la serre produit aussi l’hiver, quand les champs ne donnent rien.
+
+| Saison | Paniers | Prix de vente | Gain |
+|---|---:|---:|---:|
+| Printemps | 60 | 6,8 | 105 |
+| Été | 60 | 5,1 | 6 |
+| Automne | 50 | 6 | 50 |
+| Hiver | 40 | 10,5 | 220 |
+
+Les récoltes et les prix de vente par saison sont des propositions : on les validera à l’étape 3, quand les prix suivront l’offre et la demande.
 
 ## Les salaires
 En pièces par jour.
@@ -357,19 +368,21 @@ Quand une famille peut monter d’un niveau, elle choisit pour chaque meuble : a
 | Meuble gardé | Nouvelle finition | L’améliorer | Acheter neuf |
 |---|---|---:|---:|
 | Coffre | Peint | 34 (42 %) | 79 (étagère) |
-| Lit de planches | Peint | 84 (39 %) | 216 (lit en bois) |
-| Lit sculpté | Bois ciré, ferrures de laiton | 331 (49 %) | 676 (lit à colonnes) |
+| Lit en bois | Teinté et verni | 191 (47 %) | 403 (lit sculpté) |
+| Chaise | Teinté et verni | 54 (48 %) | 113 (banc à coussins) |
+| Lit sculpté | Bois ciré, ferrures de laiton | 380 (56 %) | 676 (lit à colonnes) |
 | Commode | Marqueté de bois précieux | 497 (47 %) | 1 054 (cabinet à tiroirs) |
 | Table marquetée | Sculpté et doré | 960 (48 %) | 1 997 (table en marbre) |
 | Fauteuil brodé | Doré et serti de pierres | 1 526 (38 %) | 4 016 (trône) |
 
 ### Ce que demande chaque finition
-Voici le prix pour un coffre. Un meuble plus grand en demande plus : un lit à colonnes compte comme 4,5 coffres, une chaise comme 0,8. Pour sauter une finition, on paie toutes les étapes.
+Voici le prix pour un coffre. Un meuble plus grand en demande plus : un lit à colonnes compte comme 4,5 coffres, une chaise comme 0,9. Pour sauter une finition, on paie toutes les étapes.
 
 | Finition | Niv. | Recette | Coût |
 |---|---:|---|---:|
 | Raboté et huilé | 2 | 1 lot de graines et plants, ½ jour de menuisier | 11 |
 | Peint | 3 | 1 pot de teinture, 1 seau de lait, ¾ de jour de menuisier | 23 |
+| Teinté et verni | 4 | 1 pot de teinture, 1 bûche, 1 jour de menuisier | 26 |
 | Bois ciré, ferrures de laiton | 5 | 2 pains de cire, 1 barre de cuivre, 1,5 jour de menuisier | 49 |
 | Bois sculpté | 6 | 1 pain de cire, 1 barre de cuivre, 3,5 jours d’ébéniste | 108 |
 | Marqueté de bois précieux | 7 | 2 planches de bois précieux, 1 pain de cire, 1 barre de cuivre, 5 jours d’ébéniste | 207 |
@@ -378,7 +391,7 @@ Voici le prix pour un coffre. Un meuble plus grand en demande plus : un lit à c
 
 - Un meuble amélioré compte pour **0,75** quand un meuble neuf compte pour 1 : pour faire monter sa maison, une famille doit donc aussi acheter du neuf.
 - Un meuble d’occasion se revend **50 %** de son prix.
-- Les améliorations commencent au niveau 2. Le niveau 4 n’apporte pas de finition nouvelle : pour y monter, une famille achète.
+- Les améliorations commencent au niveau 2. Ensuite, chaque niveau apporte une finition nouvelle, jusqu’au niveau 9.
 - Les objets du niveau 1, les tapis et les plantes ne s’améliorent pas. Les meubles du niveau 9 ont déjà la plus belle finition.
 
 ## La recette de chaque meuble
@@ -768,5 +781,4 @@ Niveau 5, 19 m², chantier de 14 jours.
 **Pas de vitres chez les plus pauvres** : la première chaumière a des volets de bois, la seconde des fenêtres de toile cirée. Le verre arrive avec la maison d’artisan.
 
 ## Ce qui reste à décider
-
-**Le prix de la serre.** Elle coûte 1 514 pièces pour 20 m², et ses légumes 11 pièces le panier, contre 3 pour ceux des champs. Est-ce la bonne échelle ?
+Rien pour le moment : toutes les questions posées ont reçu une réponse. Les nombres s’ajusteront en jouant.

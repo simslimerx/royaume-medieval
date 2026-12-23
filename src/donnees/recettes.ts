@@ -100,7 +100,7 @@ const transformations = {
   vin: { materiaux: { fruits: 4 }, jours: 0.5, metier: 'vigneron', produit: 2, atelier: 'Pressoir' },
   poisson_fume: { materiaux: { poisson: 2, bois: 1, sel: 0.5 }, jours: 0.25, metier: 'pecheur', produit: 2, atelier: 'Fumoir' },
   // Graines, chauffage et vitres à remplacer.
-  legumes_serre: { materiaux: { graines_plants: 2, charbon: 1, verre: 0.25 }, jours: 1, metier: 'jardinier', produit: 2, atelier: 'Serre', batiment: 'serre' },
+  legumes_serre: { materiaux: { graines_plants: 2, charbon: 1, verre: 0.1 }, jours: 1, metier: 'jardinier', produit: 4, atelier: 'Serre', batiment: 'serre' },
 
   // Élevage : le fourrage nourrit les bêtes, aucune ressource ne représente l'animal lui-même.
   lait: { materiaux: { fourrage: 4 }, jours: 0.5, metier: 'eleveur', produit: 3, atelier: 'Étable' },
@@ -133,7 +133,27 @@ export const TRANSFORMATIONS: Readonly<Record<keyof typeof transformations | 'bi
 
 /** Bâtiments qui ne se dessinent pas pièce par pièce : une recette pour l'ensemble. */
 export const BATIMENTS: Readonly<Record<string, Recette & { nom: string; niveau: number; /** En mètres carrés. */ surface: number }>> = {
-  serre: { nom: 'Serre', niveau: 5, surface: 20, materiaux: { verre: 60, plomb: 12, planches: 40, clous: 8, pierre_taillee: 20, chaux: 6 }, jours: 30, metier: 'charpentier' },
+  // Châssis de bois à petits carreaux : peu de verre et de plomb.
+  serre: { nom: 'Serre', niveau: 5, surface: 20, materiaux: { verre: 32, plomb: 4, planches: 60, clous: 12, pierre_taillee: 10, chaux: 4 }, jours: 19, metier: 'charpentier' },
+};
+
+/**
+ * Hypothèses d'une serre bien tenue, saison par saison. PROPOSITIONS à valider à l'étape 3, quand les prix suivront l'offre et la demande.
+ * Le salaire du jardinier (`metiers.ts`) et ses jours de travail sont déjà dans la recette `legumes_serre`.
+ */
+export const CULTURE_SERRE: Readonly<Record<string, {
+  nom: string;
+  /** Paniers récoltés par mètre carré pendant la saison. */
+  rendement: number;
+  /** Prix de vente d'un panier de serre : combien de fois la valeur d'un panier des champs. */
+  prixVente: number;
+}>> = {
+  printemps: { nom: 'Printemps', rendement: 3, prixVente: 2.25 },
+  // Les champs donnent à plein : la serre couvre à peine ses frais.
+  ete: { nom: 'Été', rendement: 3, prixVente: 1.7 },
+  automne: { nom: 'Automne', rendement: 2.5, prixVente: 2 },
+  // Les champs ne donnent rien : moins de paniers, mais bien plus chers.
+  hiver: { nom: 'Hiver', rendement: 2, prixVente: 3.5 },
 };
 
 // ---------------------------------------------------------------- Meubles (les modèles d'un meuble partagent sa recette)
@@ -142,8 +162,8 @@ export const BATIMENTS: Readonly<Record<string, Recette & { nom: string; niveau:
 export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   paillasse: { materiaux: { paille: 12, bois: 3 }, jours: 1.5, metier: 'paysan' },
   lit_planches: { materiaux: { planches: 10, clous: 2, tissu: 1, paille: 8 }, jours: 2.5, metier: 'menuisier', ouvrage: 2.5 },
-  lit_bois: { materiaux: { planches: 16, clous: 3, tissu: 4, laine: 6, teinture: 1 }, jours: 5.5, metier: 'menuisier', ouvrage: 3 },
-  lit_sculpte: { materiaux: { planches: 22, clous: 4, tissu: 8, laine: 4, plumes: 6, teinture: 3 }, jours: 11, metier: 'menuisier', ouvrage: 4 },
+  lit_bois: { materiaux: { planches: 16, clous: 3, tissu: 4, laine: 6, teinture: 1 }, jours: 5.5, metier: 'menuisier', ouvrage: 3.2 },
+  lit_sculpte: { materiaux: { planches: 22, clous: 4, tissu: 8, laine: 4, plumes: 6, teinture: 3 }, jours: 11, metier: 'menuisier', ouvrage: 3.5 },
   lit_colonnes: { materiaux: { planches: 40, clous: 6, cuivre: 2, cire: 4, tissu: 14, teinture: 4, laine: 6, plumes: 10 }, jours: 16, metier: 'menuisier', ouvrage: 4.5 },
   lit_rideaux: { materiaux: { planches: 44, clous: 8, cuivre: 4, cire: 4, tissu: 28, teinture: 8, plumes: 14 }, jours: 24, metier: 'ebeniste', ouvrage: 4.8 },
   lit_courtines: { materiaux: { planches: 50, bois_precieux: 6, clous: 8, cuivre: 6, cire: 5, tissu: 44, teinture: 16, plumes: 20 }, jours: 41, metier: 'ebeniste', ouvrage: 5 },
@@ -154,8 +174,8 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   panier: { materiaux: { osier: 4 }, jours: 0.5, metier: 'vannier' },
   coffre: { materiaux: { planches: 6, clous: 2, fer: 1 }, jours: 1.5, metier: 'menuisier', ouvrage: 1 },
   tonneau: { materiaux: { planches: 6, fer: 1 }, jours: 1.5, metier: 'menuisier', ouvrage: 1 },
-  etagere: { materiaux: { planches: 10, clous: 2, poterie: 3 }, jours: 2.25, metier: 'menuisier', ouvrage: 1.2 },
-  armoire: { materiaux: { planches: 20, clous: 4, fer: 2 }, jours: 6, metier: 'menuisier', ouvrage: 2 },
+  etagere: { materiaux: { planches: 10, clous: 2, poterie: 3 }, jours: 2.25, metier: 'menuisier', ouvrage: 1.5 },
+  armoire: { materiaux: { planches: 20, clous: 4, fer: 2 }, jours: 6, metier: 'menuisier', ouvrage: 1.7 },
   // Avec sa vaisselle d'étain.
   buffet: { materiaux: { planches: 26, clous: 5, cuivre: 2, etain: 2, cire: 2 }, jours: 10, metier: 'menuisier', ouvrage: 2.2 },
   commode: { materiaux: { planches: 30, clous: 5, cuivre: 4, cire: 3 }, jours: 15, metier: 'ebeniste', ouvrage: 2.4 },
@@ -166,7 +186,7 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   foyer: { materiaux: { pierre: 5, bois: 3 }, jours: 0.5, metier: 'paysan' },
   atre_pierre: { materiaux: { pierre: 20, argile: 6, fer: 1 }, jours: 2.5, metier: 'macon', ouvrage: 2 },
   four_pain: { materiaux: { pierre: 14, briques: 10, chaux: 3 }, jours: 4, metier: 'macon', ouvrage: 2.5 },
-  four_double: { materiaux: { pierre: 20, briques: 20, chaux: 6, fer: 2 }, jours: 7, metier: 'macon', ouvrage: 3.2 },
+  four_double: { materiaux: { pierre: 20, briques: 20, chaux: 6, fer: 2 }, jours: 7, metier: 'macon', ouvrage: 2.6 },
   fourneau_brique: { materiaux: { briques: 36, pierre: 10, chaux: 8, fer: 4, cuivre: 2 }, jours: 10, metier: 'macon', ouvrage: 3.5 },
   cuisiniere_pierre: { materiaux: { pierre_taillee: 40, briques: 12, chaux: 10, fer: 6, cuivre: 6 }, jours: 17.5, metier: 'tailleur_pierre', ouvrage: 3.2 },
   cheminee_tournebroche: { materiaux: { pierre_taillee: 60, briques: 16, chaux: 14, fer: 16, charbon: 6, cuivre: 8 }, jours: 34, metier: 'tailleur_pierre', ouvrage: 3.5 },
@@ -175,8 +195,8 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
 
   souche: { materiaux: { bois: 2 }, jours: 0.25, metier: 'bucheron' },
   treteaux: { materiaux: { planches: 6, clous: 1 }, jours: 1, metier: 'menuisier', ouvrage: 1.2 },
-  table_bois: { materiaux: { planches: 10, clous: 2 }, jours: 3, metier: 'menuisier', ouvrage: 1.6 },
-  table_ciree: { materiaux: { planches: 14, clous: 3, cire: 2 }, jours: 5.5, metier: 'menuisier', ouvrage: 1.7 },
+  table_bois: { materiaux: { planches: 10, clous: 2 }, jours: 3, metier: 'menuisier', ouvrage: 1.2 },
+  table_ciree: { materiaux: { planches: 14, clous: 3, cire: 2 }, jours: 5.5, metier: 'menuisier', ouvrage: 1.25 },
   table_ronde: { materiaux: { planches: 20, clous: 4, cuivre: 1, cire: 3 }, jours: 8.5, metier: 'menuisier', ouvrage: 2 },
   table_sculptee: { materiaux: { planches: 28, clous: 4, cuivre: 2, cire: 3 }, jours: 12, metier: 'ebeniste', ouvrage: 2.2 },
   table_marquetee: { materiaux: { planches: 32, bois_precieux: 7, clous: 4, cuivre: 4, cire: 4 }, jours: 21, metier: 'ebeniste', ouvrage: 2.4 },
@@ -186,8 +206,8 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   buche: { materiaux: { bois: 1 }, jours: 0.1, metier: 'bucheron' },
   tabouret: { materiaux: { planches: 2 }, jours: 0.5, metier: 'menuisier', ouvrage: 0.5 },
   banc: { materiaux: { planches: 4, clous: 1 }, jours: 0.75, metier: 'menuisier', ouvrage: 0.6 },
-  chaise: { materiaux: { planches: 4, clous: 1, paille: 2 }, jours: 1.25, metier: 'menuisier', ouvrage: 0.8 },
-  banc_coussins: { materiaux: { planches: 8, clous: 2, tissu: 3, laine: 3, teinture: 1 }, jours: 2.25, metier: 'menuisier', ouvrage: 1.2 },
+  chaise: { materiaux: { planches: 4, clous: 1, paille: 2 }, jours: 1.25, metier: 'menuisier', ouvrage: 0.9 },
+  banc_coussins: { materiaux: { planches: 8, clous: 2, tissu: 3, laine: 3, teinture: 1 }, jours: 2.25, metier: 'menuisier', ouvrage: 0.95 },
   chaise_haut_dossier: { materiaux: { planches: 8, clous: 3, cuivre: 1, cire: 1, cuir: 2, laine: 2 }, jours: 5.5, metier: 'menuisier', ouvrage: 1.2 },
   fauteuil: { materiaux: { planches: 12, clous: 4, cuivre: 1, cire: 1, tissu: 4, teinture: 2, laine: 4, plumes: 4 }, jours: 8.5, metier: 'tapissier', ouvrage: 1.6 },
   canape: { materiaux: { planches: 22, bois_precieux: 2, clous: 8, cuivre: 3, cire: 2, tissu: 14, teinture: 6, laine: 8, plumes: 10 }, jours: 14.5, metier: 'tapissier', ouvrage: 2 },
@@ -198,8 +218,8 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
 
   tablette: { materiaux: { bois: 2 }, jours: 0.5, metier: 'paysan' },
   ecritoire: { materiaux: { planches: 4, clous: 1 }, jours: 1.25, metier: 'menuisier', ouvrage: 1 },
-  bureau_simple: { materiaux: { planches: 10, clous: 2 }, jours: 3.25, metier: 'menuisier', ouvrage: 1.6 },
-  comptoir: { materiaux: { planches: 18, clous: 4, fer: 1 }, jours: 5, metier: 'menuisier', ouvrage: 1.9 },
+  bureau_simple: { materiaux: { planches: 10, clous: 2 }, jours: 3.25, metier: 'menuisier', ouvrage: 1.3 },
+  comptoir: { materiaux: { planches: 18, clous: 4, fer: 1 }, jours: 5, metier: 'menuisier', ouvrage: 1.4 },
   bureau_casiers: { materiaux: { planches: 26, clous: 5, cuivre: 2, cire: 2 }, jours: 9, metier: 'menuisier', ouvrage: 2.2 },
   secretaire: { materiaux: { planches: 30, clous: 5, cuivre: 3, cire: 3, cuir: 3 }, jours: 13, metier: 'ebeniste', ouvrage: 2.4 },
   // Avec sa longue-vue ou sa mappemonde.
@@ -209,8 +229,8 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
 
   seau: { materiaux: { bois: 2 }, jours: 0.5, metier: 'menuisier' },
   bassine: { materiaux: { planches: 4, fer: 1 }, jours: 0.75, metier: 'menuisier', ouvrage: 0.8 },
-  baquet: { materiaux: { planches: 10, fer: 2, tissu: 1 }, jours: 2, metier: 'menuisier', ouvrage: 1.2 },
-  baignoire_bois: { materiaux: { planches: 18, fer: 4, tissu: 2 }, jours: 5, metier: 'menuisier', ouvrage: 2 },
+  baquet: { materiaux: { planches: 10, fer: 2, tissu: 1 }, jours: 2, metier: 'menuisier', ouvrage: 1.4 },
+  baignoire_bois: { materiaux: { planches: 18, fer: 4, tissu: 2 }, jours: 5, metier: 'menuisier', ouvrage: 1.5 },
   cuve_drap: { materiaux: { planches: 24, fer: 5, cire: 2, tissu: 5, teinture: 1 }, jours: 7.5, metier: 'menuisier', ouvrage: 2.2 },
   baignoire_cuivre: { materiaux: { cuivre: 28, plomb: 3, charbon: 8 }, jours: 13, metier: 'fondeur', ouvrage: 2.4 },
   baignoire_etain: { materiaux: { etain: 40, charbon: 10 }, jours: 26, metier: 'fondeur', ouvrage: 2.6 },
@@ -221,7 +241,7 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   // Au niveau 1, une mèche de fortune : paille et bois résineux.
   bougie: { materiaux: { bois: 1, paille: 1 }, jours: 0.25, metier: 'paysan' },
   torche: { materiaux: { bois: 1, fer: 1, suif: 1 }, jours: 0.25, metier: 'forgeron', ouvrage: 0.35 },
-  lanterne: { materiaux: { fer: 1, verre: 1, bougies: 1 }, jours: 0.75, metier: 'forgeron', ouvrage: 0.4 },
+  lanterne: { materiaux: { fer: 1, verre: 1, bougies: 1 }, jours: 0.75, metier: 'forgeron', ouvrage: 0.62 },
   // Bougies de cire comprises.
   chandelier: { materiaux: { cuivre: 2, cire: 3 }, jours: 2, metier: 'forgeron', ouvrage: 0.6 },
   // L'huile est du suif fondu.
@@ -246,6 +266,8 @@ export const RECETTES_FINITIONS: Readonly<Record<Exclude<IdFinition, 'brut'>, Re
   huile: { materiaux: { graines_plants: 1 }, jours: 0.5, metier: 'menuisier' },
   // Peinture au lait : des pigments liés par du lait caillé.
   peint: { materiaux: { teinture: 1, lait: 1 }, jours: 0.75, metier: 'menuisier' },
+  // Le vernis se tire de la résine du bois.
+  verni: { materiaux: { teinture: 1, bois: 1 }, jours: 1, metier: 'menuisier' },
   cire: { materiaux: { cire: 2, cuivre: 1 }, jours: 1.5, metier: 'menuisier' },
   sculpte: { materiaux: { cire: 1, cuivre: 1 }, jours: 3.5, metier: 'ebeniste' },
   marquete: { materiaux: { bois_precieux: 2, cire: 1, cuivre: 1 }, jours: 5, metier: 'ebeniste' },

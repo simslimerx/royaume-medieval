@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { MEUBLES } from '../../src/donnees/meubles';
 import { METIERS, type IdMetier } from '../../src/donnees/metiers';
-import { COPRODUCTIONS, RECETTES_EXTERIEUR, RECETTES_MEUBLES, TRANSFORMATIONS } from '../../src/donnees/recettes';
+import { BATIMENTS, COPRODUCTIONS, CULTURE_SERRE, RECETTES_EXTERIEUR, RECETTES_MEUBLES, TRANSFORMATIONS } from '../../src/donnees/recettes';
 import { RESSOURCES, type IdDeBase, type IdRessource } from '../../src/donnees/ressources';
 import {
-  additionner, coutBatiment, coutBijou, coutExterieur, coutMeuble, coutRecette, coutRessource, deplier, evaluateur, sourcesDe, joursEnClair, nombre, pieces, quantiteEnClair, recetteEnClair, valeurDemolition,
+  additionner, bilanSerre, coutBatiment, coutBijou, coutExterieur, coutMeuble, coutRecette, coutRessource, deplier, evaluateur, sourcesDe, joursEnClair, nombre, pieces, quantiteEnClair, recetteEnClair, valeurDemolition,
 } from '../../src/economie';
-import { exterieurs, ids, meubles } from './outils';
+import { exterieurs, ids, meubles, niveauRequis } from './outils';
 
 const toutes = Object.keys(RESSOURCES) as IdRessource[];
 const fabriquees = Object.keys(TRANSFORMATIONS) as (keyof typeof TRANSFORMATIONS)[];
@@ -101,6 +101,32 @@ describe('la serre et les bijoux', () => {
     expect(TRANSFORMATIONS.legumes_serre.batiment).toBe('serre');
     expect(coutRessource('legumes_serre')).toBeGreaterThan(coutRessource('legumes'));
     expect(() => coutBatiment('igloo')).toThrow('igloo');
+  });
+
+  it('un panier de serre revient à 4 à 6 pièces, un peu plus que ceux des champs', () => {
+    expect(coutRessource('legumes_serre')).toBeGreaterThanOrEqual(4);
+    expect(coutRessource('legumes_serre')).toBeLessThanOrEqual(6);
+  });
+
+  it('une serre bien tenue se rembourse en 2 à 3 ans, surtout grâce à l’hiver', () => {
+    const b = bilanSerre();
+    expect(b.construction).toBe(coutBatiment('serre').total);
+    expect(b.annees).toBeGreaterThanOrEqual(2);
+    expect(b.annees).toBeLessThanOrEqual(3);
+    expect(b.annees).toBeCloseTo(b.construction / b.gainParAn);
+    const gain = Object.entries(CULTURE_SERRE).map(([id, s]) => ({ id, gain: s.rendement * (s.prixVente * coutRessource('legumes') - coutRessource('legumes_serre')) }));
+    expect(gain.map((g) => g.id)).toEqual(['printemps', 'ete', 'automne', 'hiver']);
+    // Jamais à perte, quelle que soit la saison, et le plus gros gain en hiver.
+    for (const g of gain) expect(g.gain, g.id).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...gain.map((g) => g.gain))).toBe(gain.at(-1)!.gain);
+    expect(gain.reduce((s, g) => s + g.gain, 0) * BATIMENTS.serre!.surface).toBeCloseTo(b.gainParAn);
+    expect(bilanSerre({ charbon: 500 }).annees).toBe(Infinity);
+  });
+
+  it('la serre ne vient pas avant le verre, ni ses légumes avant elle', () => {
+    expect(BATIMENTS.serre!.niveau).toBeGreaterThanOrEqual(RESSOURCES.verre.niveau);
+    expect(BATIMENTS.serre!.niveau).toBeGreaterThanOrEqual(niveauRequis(BATIMENTS.serre!.materiaux));
+    expect(RESSOURCES.legumes_serre.niveau).toBeGreaterThanOrEqual(BATIMENTS.serre!.niveau);
   });
 
   it('les trois bijoux montent du lapis-lazuli à l’émeraude, puis au diamant', () => {

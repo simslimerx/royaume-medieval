@@ -12,7 +12,6 @@ const ameliorable = (f: FicheMeuble): boolean => recetteMeuble(f.id).ouvrage !==
 
 /** Finition la plus riche à laquelle on s'attend à un niveau. */
 const finitionDuNiveau = (niveau: number): IdFinition => ordre.filter((f) => FINITIONS[f].niveau <= niveau).at(-1)!;
-/** Le niveau 4 n'apporte aucune finition nouvelle : on y passe en achetant. */
 const niveauxAvecFinition: number[] = ordre.filter((f) => f !== 'brut').map((f) => FINITIONS[f].niveau);
 
 /**
@@ -52,9 +51,9 @@ describe('améliorer ou acheter', () => {
     }
   });
 
-  it('un paysan ne peut rien améliorer : la chaîne commence au niveau 2', () => {
+  it('un paysan ne peut rien améliorer : la chaîne commence au niveau 2, sans trou jusqu’au niveau 9', () => {
     for (const f of fiches.filter((x) => x.niveau === 1)) expect(() => coutAmelioration(f.id, 'brut', ordre[1]!), f.id).toThrow('ne s’améliore pas');
-    expect(niveauxAvecFinition).toEqual([2, 3, 5, 6, 7, 8, 9]);
+    expect(niveauxAvecFinition).toEqual([2, 3, 4, 5, 6, 7, 8, 9]);
   });
 });
 
@@ -65,7 +64,7 @@ describe('coutAmelioration', () => {
   });
 
   it('fait payer chaque étape quand on en saute', () => {
-    const etapes = additionner([coutAmelioration('lit_bois', 'brut', 'huile'), coutAmelioration('lit_bois', 'huile', 'peint'), coutAmelioration('lit_bois', 'peint', 'cire')]);
+    const etapes = additionner([coutAmelioration('lit_bois', 'brut', 'huile'), coutAmelioration('lit_bois', 'huile', 'peint'), coutAmelioration('lit_bois', 'peint', 'verni'), coutAmelioration('lit_bois', 'verni', 'cire')]);
     expect(coutAmelioration('lit_bois', 'brut', 'cire').total).toBeCloseTo(etapes.total);
   });
 

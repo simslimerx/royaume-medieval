@@ -85,6 +85,15 @@ try {
   ecrire('### La serre', 'Un bâtiment en verre à construire une fois ; ensuite, elle donne des légumes toute l’année.');
   tableau(['Bâtiment', 'Niv.:', 'Recette', 'Coût:'], Object.entries(R.BATIMENTS).map(([id, b]) => [`${b.nom} de ${b.surface} m²`, b.niveau, recetteEnClair(b), pieces(coutBatiment(id).total)]));
 
+  const serre = eco.bilanSerre();
+  const [champs, revient] = [coutRessource('legumes'), coutRessource('legumes_serre')];
+  ecrire(`**Une serre bien tenue se rembourse en ${nombre(serre.annees, 1)} ans environ.** Elle donne ${nombre(serre.paniers)} paniers par an et rapporte ${pieces(serre.gainParAn)} pièces par an, une fois payés les graines, le chauffage, les vitres à remplacer et le jardinier. Un panier revient à ${pieces(revient)} pièces, contre ${pieces(champs)} aux champs, mais la serre produit aussi l’hiver, quand les champs ne donnent rien.`);
+  tableau(['Saison', 'Paniers:', 'Prix de vente:', 'Gain:'], Object.values(R.CULTURE_SERRE).map((s) => {
+    const paniers = s.rendement * R.BATIMENTS.serre.surface;
+    return [s.nom, nombre(paniers), nombre(s.prixVente * champs, 1), pieces(paniers * (s.prixVente * champs - revient))];
+  }));
+  ecrire('Les récoltes et les prix de vente par saison sont des propositions : on les validera à l’étape 3, quand les prix suivront l’offre et la demande.');
+
   ecrire('## Les salaires', 'En pièces par jour.');
   tableau(['Métier', 'Salaire:'], Object.values(METIERS).map((m) => [majuscule(m.nom), m.salaire]));
 
@@ -110,7 +119,7 @@ try {
 
   // ------------------------------------------------------------ Améliorer
   ecrire('## Améliorer ou acheter', 'Quand une famille peut monter d’un niveau, elle choisit pour chaque meuble : acheter le neuf, garder le sien et l’améliorer, ou faire les deux. **Améliorer coûte toujours moins cher qu’acheter**, même si la famille revend son ancien meuble. Dans ces exemples, le meuble gardé est resté comme à l’achat.');
-  tableau(['Meuble gardé', 'Nouvelle finition', 'L’améliorer:', 'Acheter neuf:'], [['coffre', 'peint', 'etagere'], ['lit_planches', 'peint', 'lit_bois'], ['lit_sculpte', 'cire', 'lit_colonnes'], ['commode', 'marquete', 'cabinet_tiroirs'], ['table_marquetee', 'dore', 'table_marbre'], ['fauteuil_brode', 'serti', 'trone']].map(([id, vers, neuf]) => {
+  tableau(['Meuble gardé', 'Nouvelle finition', 'L’améliorer:', 'Acheter neuf:'], [['coffre', 'peint', 'etagere'], ['lit_bois', 'verni', 'lit_sculpte'], ['chaise', 'verni', 'banc_coussins'], ['lit_sculpte', 'cire', 'lit_colonnes'], ['commode', 'marquete', 'cabinet_tiroirs'], ['table_marquetee', 'dore', 'table_marbre'], ['fauteuil_brode', 'serti', 'trone']].map(([id, vers, neuf]) => {
     const [a, n] = [coutAmelioration(id, eco.finitionNeuve(id), vers).total, coutMeuble(neuf).total];
     return [MEUBLES[id].nom, FINITIONS[vers].nom, `${pieces(a)} (${nombre((a / n) * 100, 0)} %)`, `${pieces(n)} (${MEUBLES[neuf].nom.toLowerCase()})`];
   }));
@@ -119,7 +128,7 @@ try {
   ecrire(
     `- Un meuble amélioré compte pour **${nombre(R.POIDS_MEUBLE_AMELIORE)}** quand un meuble neuf compte pour 1 : pour faire monter sa maison, une famille doit donc aussi acheter du neuf.`,
     `- Un meuble d’occasion se revend **${nombre(R.TAUX_REVENTE * 100)} %** de son prix.`,
-    '- Les améliorations commencent au niveau 2. Le niveau 4 n’apporte pas de finition nouvelle : pour y monter, une famille achète.',
+    '- Les améliorations commencent au niveau 2. Ensuite, chaque niveau apporte une finition nouvelle, jusqu’au niveau 9.',
     '- Les objets du niveau 1, les tapis et les plantes ne s’améliorent pas. Les meubles du niveau 9 ont déjà la plus belle finition.',
   );
 
@@ -182,10 +191,7 @@ try {
   ecrire('**Pas de vitres chez les plus pauvres** : la première chaumière a des volets de bois, la seconde des fenêtres de toile cirée. Le verre arrive avec la maison d’artisan.');
 
   // ------------------------------------------------------------ Questions
-  ecrire('## Ce qui reste à décider');
-  ecrire(
-    `**Le prix de la serre.** Elle coûte ${pieces(coutBatiment('serre').total)} pièces pour ${R.BATIMENTS.serre.surface} m², et ses légumes ${pieces(coutRessource('legumes_serre'))} pièces le panier, contre ${pieces(coutRessource('legumes'))} pour ceux des champs. Est-ce la bonne échelle ?`,
-  );
+  ecrire('## Ce qui reste à décider', 'Rien pour le moment : toutes les questions posées ont reçu une réponse. Les nombres s’ajusteront en jouant.');
 
   mkdirSync('docs', { recursive: true });
   writeFileSync('docs/COUTS.md', `${lignes.join('\n').trim()}\n`);

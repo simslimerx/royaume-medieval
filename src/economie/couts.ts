@@ -3,7 +3,7 @@ import { METIERS, type IdMetier } from '../donnees/metiers';
 import { MEUBLES } from '../donnees/meubles';
 import { OUVERTURES } from '../donnees/ouvertures';
 import {
-  BATIMENTS, COPRODUCTIONS, EN_ATTENTE, OUVERTURES_PAR_DEFAUT, OUVRIERS_HABITUELS, RECETTES_EXTERIEUR, RECETTES_FINITIONS, RECETTES_MEUBLES, RECETTES_MURS,
+  BATIMENTS, COPRODUCTIONS, CULTURE_SERRE, EN_ATTENTE, OUVERTURES_PAR_DEFAUT, OUVRIERS_HABITUELS, RECETTES_EXTERIEUR, RECETTES_FINITIONS, RECETTES_MEUBLES, RECETTES_MURS,
   RECETTES_OUVERTURES, RECETTES_SOLS, RECETTES_TOITS, SORTES_BIJOUX, TAUX_DEMOLITION, TRANSFORMATIONS, type Coproduction, type Quantites,
   type Recette, type RecetteExterieur, type RecetteMeuble, type Transformation,
 } from '../donnees/recettes';
@@ -165,6 +165,30 @@ export function coutAmelioration(idMeuble: string, finitionDe: IdFinition, finit
 
 /** Coût d'un bâtiment de production, comme la serre. */
 export const coutBatiment = (id: string, prix?: PrixPrimaires): Cout => coutRecette(chercher<Recette>(id, 'bâtiment', BATIMENTS), 1, prix);
+
+export interface BilanSerre {
+  /** Construction, une seule fois. */
+  construction: number;
+  /** Paniers récoltés par an. */
+  paniers: number;
+  /** Ventes de l'année, moins les graines, le chauffage, l'entretien et le jardinier. */
+  gainParAn: number;
+  /** Années de jeu pour rembourser la construction ; infini si la serre ne gagne rien. */
+  annees: number;
+}
+
+/** Ce que rapporte une serre bien tenue, d'après les hypothèses de `CULTURE_SERRE`. */
+export function bilanSerre(prix?: PrixPrimaires): BilanSerre {
+  const construction = coutBatiment('serre', prix).total;
+  const [revient, champs] = [coutRessource('legumes_serre', prix), coutRessource('legumes', prix)];
+  let [paniers, gainParAn] = [0, 0];
+  for (const s of Object.values(CULTURE_SERRE)) {
+    const recolte = s.rendement * BATIMENTS.serre!.surface;
+    paniers += recolte;
+    gainParAn += recolte * (s.prixVente * champs - revient);
+  }
+  return { construction, paniers, gainParAn, annees: gainParAn > 0 ? construction / gainParAn : Infinity };
+}
 
 export type SorteBijou = keyof typeof SORTES_BIJOUX;
 /** Coût d'un bijou selon sa pierre. */
