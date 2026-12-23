@@ -1,7 +1,8 @@
 import { creerVignettes } from './fiche';
 import { entreesDe, filtrerCatalogue, listerCatalogue, niveauxPresents } from './index';
+import { habiller, momentAffiche, retenirMoment } from './moment';
 
-/** Page « Catalogue du royaume ». Options d'adresse, pour les captures : ?nuit et ?tout (tout dessiner d'emblée). */
+/** Page « Catalogue du royaume ». Options d'adresse, pour les captures : ?nuit ou ?jour (moment de départ) et ?tout (tout dessiner d'emblée). */
 const adresse = new URLSearchParams(location.search);
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 const catalogue = listerCatalogue();
@@ -15,7 +16,7 @@ function signaler(message: string): void {
 }
 catalogue.signalements.forEach(signaler);
 
-let nuit = adresse.has('nuit');
+let nuit = momentAffiche() === 'nuit';
 const vignettes = creerVignettes(nuit, signaler);
 const pluriel = (n: number, mot: string): string => `${n} ${mot}${n > 1 ? 's' : ''}`;
 
@@ -92,7 +93,10 @@ const afficherMoment = (): void => {
 };
 for (const b of boutons) {
   b.addEventListener('click', () => {
-    nuit = b.value === 'nuit';
+    const moment = b.value === 'nuit' ? 'nuit' : 'jour';
+    nuit = moment === 'nuit';
+    habiller(moment);
+    retenirMoment(moment);
     afficherMoment();
     vignettes.changerNuit(nuit);
   });

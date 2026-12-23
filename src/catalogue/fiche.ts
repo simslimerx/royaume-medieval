@@ -101,8 +101,17 @@ export function creerVignettes(nuit: boolean, signaler: (message: string) => voi
       return fiche;
     },
     changerNuit(valeur) {
+      if (nuit === valeur) return;
       nuit = valeur;
-      planifier();
+      // Vers la nuit, on efface tout de suite : aucun dessin de jour ne doit éblouir en attendant d'être repeint.
+      if (nuit) {
+        for (const [canevas, d] of dessins) {
+          if (d.etat) canevas.width = canevas.height = 1;
+          d.etat = '';
+        }
+      }
+      // Les dessins attendent la fin du fondu des couleurs (theme.css), qui saccaderait sinon.
+      setTimeout(planifier, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 270);
     },
     toutDessiner() {
       for (const [canevas, d] of dessins) peindre(canevas, d);

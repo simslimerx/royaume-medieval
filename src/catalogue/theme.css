@@ -1,0 +1,56 @@
+/*
+ * Couleurs de l'habillage : un jeu clair (jour) et un jeu sombre (nuit), réutilisables par les autres écrans.
+ * Le jeu sombre s'applique quand <html> porte data-moment="nuit".
+ * Déclarer les couleurs avec @property permet de les fondre d'un seul geste, sur la racine ;
+ * un navigateur qui l'ignore change de thème d'un coup.
+ */
+@property --fond { syntax: '<color>'; inherits: true; initial-value: #efe0bb; }
+@property --carte { syntax: '<color>'; inherits: true; initial-value: #f8eed3; }
+@property --encre { syntax: '<color>'; inherits: true; initial-value: #2a1a16; }
+@property --encre-douce { syntax: '<color>'; inherits: true; initial-value: #5b3d2f; }
+@property --titre { syntax: '<color>'; inherits: true; initial-value: #2a1a16; }
+@property --accent { syntax: '<color>'; inherits: true; initial-value: #963a26; }
+@property --trait { syntax: '<color>'; inherits: true; initial-value: #b99a6b; }
+@property --bord-fort { syntax: '<color>'; inherits: true; initial-value: #2a1a16; }
+@property --actif { syntax: '<color>'; inherits: true; initial-value: #2a1a16; }
+@property --actif-texte { syntax: '<color>'; inherits: true; initial-value: #f8eed3; }
+@property --actif-bord { syntax: '<color>'; inherits: true; initial-value: #2a1a16; }
+@property --vignette { syntax: '<color>'; inherits: true; initial-value: #d9c594; }
+@property --vignette-bord { syntax: '<color>'; inherits: true; initial-value: transparent; }
+
+:root {
+  color-scheme: light;
+  --fond: #efe0bb;
+  --carte: #f8eed3;
+  --encre: #2a1a16;
+  --encre-douce: #5b3d2f;
+  --titre: #2a1a16;
+  --accent: #963a26;
+  --trait: #b99a6b;
+  --bord-fort: #2a1a16;
+  --actif: #2a1a16;
+  --actif-texte: #f8eed3;
+  --actif-bord: #2a1a16;
+  /* Fond d'un dessin pas encore peint, et filet autour. */
+  --vignette: #d9c594;
+  --vignette-bord: transparent;
+  transition-property: --fond, --carte, --encre, --encre-douce, --titre, --accent, --trait, --bord-fort, --actif, --actif-texte, --actif-bord, --vignette, --vignette-bord;
+  transition-duration: 0.25s;
+}
+:root[data-moment='nuit'] {
+  color-scheme: dark;
+  --fond: #15141f;
+  --carte: #1f1d2a;
+  --encre: #d6c9ae;
+  --encre-douce: #a89b86;
+  --titre: #c7a163;
+  --accent: #cf9a55;
+  --trait: #3b3644;
+  --bord-fort: #595062;
+  --actif: #4a3a24;
+  --actif-texte: #ecd9ae;
+  --actif-bord: #b08a4e;
+  --vignette: #191823;
+  --vignette-bord: #38333f;
+}
+@media (prefers-reduced-motion: reduce) { :root { transition: none; } }
