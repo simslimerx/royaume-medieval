@@ -1,8 +1,8 @@
 import { FINITIONS, type IdFinition } from '../donnees/finitions';
 import { METIERS } from '../donnees/metiers';
 import { MEUBLES } from '../donnees/meubles';
-import { RECETTES_MURS, RECETTES_OUVERTURES, RECETTES_SOLS, RECETTES_TOITS, type Recette } from '../donnees/recettes';
-import { type Cout, coutAmelioration, coutMeuble, coutRecette, finitionNeuve, nombre, pieces, recetteExterieur, recetteMeuble } from '../economie';
+import { RECETTES_GARNITURES_ROYALES, RECETTES_MURS, RECETTES_OUVERTURES, RECETTES_SOLS, RECETTES_TOITS, type Recette, type RecetteGarniture } from '../donnees/recettes';
+import { type Cout, coutAmelioration, coutGarnitureRoyale, coutMeuble, coutRecette, finitionNeuve, nombre, pieces, recetteEtape, recetteExterieur, recetteMeuble } from '../economie';
 import { type Catalogue, type EntreeCatalogue, familleDe, texteTaille } from './index';
 
 /** Ce que coûte chaque fiche du catalogue, d'après `src/economie`. Aucun prix ici, aucun dessin. */
@@ -78,9 +78,17 @@ export function coutsDe(e: EntreeCatalogue): Addition[] {
 /** Les deux façons de s'enrichir par un meuble. */
 export interface Choix {
   /** Absent : le meuble ne s'améliore pas. `visible` : son dessin montre déjà les finitions. */
-  ameliorer?: { finition: IdFinition; prix: number; visible: boolean };
+  ameliorer?: { finition: IdFinition; prix: number; visible: boolean; /** Les accessoires ajoutés, au lieu d'un bâti plus riche. */ garniture?: string };
   acheter: { e: EntreeCatalogue; prix: number };
 }
+
+/** « Linge de bain et flacons » : ce qu'une garniture de ce niveau ajoute à un meuble de pierre ou de métal. */
+export const nomGarniture = (idMeuble: string, vers: IdFinition): string => (recetteEtape(idMeuble, vers) as RecetteGarniture).nom;
+
+/** Les embellissements d'un meuble royal, un cran après l'autre ; vide s'il n'en a pas. */
+export const embellissementsDe = (e: EntreeCatalogue): { cran: number; nom: string; prix: number }[] =>
+  (e.source === 'meuble' && Object.hasOwn(RECETTES_GARNITURES_ROYALES, e.id) ? RECETTES_GARNITURES_ROYALES[e.id]! : [])
+    .map((r, i) => ({ cran: i + 1, nom: r.nom, prix: coutGarnitureRoyale(e.id, i + 1, i).total }));
 
 /** Amener ce meuble à la finition du niveau suivant, ou acheter le premier meuble de sa famille à ce niveau. Rien si la famille s'arrête là. */
 export function ameliorerOuAcheter(c: Catalogue, e: EntreeCatalogue): Choix | undefined {
@@ -89,7 +97,7 @@ export function ameliorerOuAcheter(c: Catalogue, e: EntreeCatalogue): Choix | un
   if (!suivant) return undefined;
   const acheter = { e: suivant, prix: coutMeuble(suivant.id).total };
   const vers = Object.values(FINITIONS).find((f) => f.niveau === suivant.niveau)?.id;
-  // Certains meubles n'ont rien à « finir » (pierre, métal) : on ne propose pas de les améliorer.
+  // Certains meubles n'ont rien à embellir (pot caché, sacs, jarre) : on ne propose pas de les améliorer.
   if (recetteMeuble(e.id).ouvrage === undefined || !vers || MEUBLES[e.id]?.finitionVisible === false) return { acheter };
-  return { acheter, ameliorer: { finition: vers, prix: coutAmelioration(e.id, finitionNeuve(e.id), vers).total, visible: !!MEUBLES[e.id]!.finition } };
+  return { acheter, ameliorer: { finition: vers, prix: coutAmelioration(e.id, finitionNeuve(e.id), vers).total, visible: !!MEUBLES[e.id]!.finition, garniture: MEUBLES[e.id]!.amelioration === 'garniture' ? nomGarniture(e.id, vers) : undefined } };
 }

@@ -9,5 +9,5 @@ import { capturer } from './capture-pages.mjs';
 await capturer('catalogue.html', [
   'accueil', 'murs', 'sols', 'toits', 'ouvertures', 'meubles', 'plantes', 'mobilier', 'clotures', 'lumieres', 'finitions', 'ressources', 'niveaux', 'niveau-3', 'niveau-8',
   'meuble-lit-bois', 'meuble-lanterne', 'mur-pierre', 'toit-tuiles', 'ouverture-vitrail', 'mobilier-puits', 'exterieur-chene', 'exterieur-haie',
-  'meuble-commode', 'mobilier-pancarte-piquet', 'finition-marquete', 'ressource-planches', 'ressource-paille', 'ressource-legumes-serre', 'ressource-bijoux',
+  'meuble-commode', 'meuble-coffre-fort', 'meuble-saloir', 'meuble-garde-manger', 'meuble-trone', 'ressource-viande', 'mobilier-pancarte-piquet', 'finition-marquete', 'ressource-planches', 'ressource-paille', 'ressource-legumes-serre', 'ressource-bijoux',
 ], 'docs/catalogue');

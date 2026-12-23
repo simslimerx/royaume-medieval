@@ -79,7 +79,7 @@ export function creerPeintre(nuit: boolean, signaler: (message: string) => void)
   };
 
   const signalerEchec = (canevas: HTMLCanvasElement, d: Dessin, erreur: unknown): void => {
-    canevas.replaceWith(h('p', 'sans-dessin', 'Dessin à venir'));
+    canevas.replaceWith(h('p', 'sans-dessin', 'Dessin indisponible'));
     dessins.delete(canevas);
     signaler(`${d.nom} : ${String(erreur)}`);
   };

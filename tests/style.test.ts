@@ -10,11 +10,11 @@ describe('planche de style', () => {
     }
   });
 
-  it('montre chaque famille de meubles sur les neuf niveaux', () => {
+  it('montre sur les neuf niveaux chaque famille de meubles qui va jusqu’au roi', () => {
     const familles = listerCatalogue().sections.find((s) => s.id === 'meubles')!.groupes;
-    // Les tapis et les plantes décorent : ils ne forment pas une famille qui monte.
-    const montantes = familles.filter((g) => g.titre !== 'Plantes et décor');
-    expect(montantes).toHaveLength(8);
+    // Déduit des données : les tapis, les plantes et les réserves s'arrêtent avant.
+    const montantes = familles.filter((g) => g.entrees.at(-1)!.niveau === NIVEAUX.length);
+    expect(montantes.length).toBeGreaterThanOrEqual(9);
     for (const g of montantes) expect([...new Set(g.entrees.map((e) => e.niveau))], g.titre).toEqual(NIVEAUX.map((n) => n.numero));
   });
 });

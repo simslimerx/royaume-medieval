@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { chercher, ecritureDe, entreesDe, listerCatalogue, montrees, separerPancartes } from '../src/catalogue';
-import { ameliorerOuAcheter, coutsDe, joursDePaysan, prixEnClair } from '../src/catalogue/couts';
+import { chercher, ecritureDe, entreesDe, familleDe, listerCatalogue, montrees, separerPancartes } from '../src/catalogue';
+import { ameliorerOuAcheter, coutsDe, embellissementsDe, joursDePaysan, prixEnClair } from '../src/catalogue/couts';
 import { TEMOIN, chercherFinitions, coutFinition, listerFinitions } from '../src/catalogue/finitions';
-import { chercherRessources, fabricationsDe, indexerUsages, listerRessources, ressource } from '../src/catalogue/ressources';
+import { chercherRessources, capaciteDe, fabricationsDe, indexerUsages, listerRessources, postesDe, postesEnClair, rangementsDe, ressource } from '../src/catalogue/ressources';
 import { FINITIONS } from '../src/donnees/finitions';
 import { METIERS } from '../src/donnees/metiers';
 import { MEUBLES } from '../src/donnees/meubles';
 import { MOBILIER } from '../src/donnees/mobilier';
 import { NIVEAUX } from '../src/donnees/niveaux';
-import { BATIMENTS, COPRODUCTIONS, RECETTES_EXTERIEUR, RECETTES_FINITIONS, RECETTES_MEUBLES, RECETTES_MURS, RECETTES_OUVERTURES, RECETTES_SOLS, RECETTES_TOITS, SORTES_BIJOUX, TRANSFORMATIONS } from '../src/donnees/recettes';
+import { BATIMENTS, COPRODUCTIONS, RECETTES_EXTERIEUR, RECETTES_FINITIONS, RECETTES_GARNITURES_ROYALES, RECETTES_MEUBLES, RECETTES_MURS, RECETTES_OUVERTURES, RECETTES_SOLS, RECETTES_TOITS, SORTES_BIJOUX, TRANSFORMATIONS } from '../src/donnees/recettes';
 import { type IdRessource, RESSOURCES } from '../src/donnees/ressources';
-import { coutBatiment, coutBijou, coutExterieur, coutMeuble, coutRecette, coutRessource, devisMaison, recetteMeuble } from '../src/economie';
+import { coutBatiment, coutBijou, coutExterieur, coutGarnitureRoyale, coutMeuble, coutRecette, coutRessource, devisMaison, recetteMeuble } from '../src/economie';
 
 const catalogue = separerPancartes(listerCatalogue());
 const entrees = catalogue.sections.flatMap(entreesDe);
@@ -68,21 +68,33 @@ describe('coûts du catalogue', () => {
   it('compare améliorer et acheter pour chaque meuble qui a une suite', () => {
     for (const x of entrees.filter((y) => y.source === 'meuble')) {
       const choix = ameliorerOuAcheter(catalogue, x);
-      if (x.niveau === 9 || ['tapis', 'plante_pot'].includes(x.id)) {
+      if (familleDe(catalogue, x).at(-1)!.niveau === x.niveau) {
         expect(choix, x.cle).toBeUndefined();
         continue;
       }
       expect(choix!.acheter.e.niveau, x.cle).toBe(x.niveau! + 1);
       expect(choix!.acheter.prix).toBe(coutMeuble(choix!.acheter.e.id).total);
-      // Pas d'amélioration proposée pour un meuble sans bâti à « finir » (pierre, métal).
+      // Rien à améliorer sur un pot caché, des sacs ou une jarre.
       expect(!!choix!.ameliorer, x.cle).toBe(recetteMeuble(x.id).ouvrage !== undefined && MEUBLES[x.id]?.finitionVisible !== false);
       if (choix!.ameliorer) {
+        expect(!!choix!.ameliorer.garniture, x.cle).toBe(MEUBLES[x.id]!.amelioration === 'garniture');
         expect(FINITIONS[choix!.ameliorer.finition].niveau).toBe(x.niveau! + 1);
         // La phrase « améliorer coûte moins cher » de la fiche en dépend.
         expect(choix!.ameliorer.prix, x.cle).toBeLessThan(choix!.acheter.prix);
       }
     }
     expect(ameliorerOuAcheter(catalogue, e('mur-bois'))).toBeUndefined();
+  });
+});
+
+describe('meubles royaux', () => {
+  it('montre leurs embellissements, cran par cran', () => {
+    for (const [id, crans] of Object.entries(RECETTES_GARNITURES_ROYALES)) {
+      const liste = embellissementsDe(e(`meuble-${id}`));
+      expect(liste.map((c) => c.nom)).toEqual(crans.map((c) => c.nom));
+      expect(liste.reduce((s, c) => s + c.prix, 0)).toBeCloseTo(coutGarnitureRoyale(id, crans.length).total);
+    }
+    expect(embellissementsDe(e('meuble-lit_bois'))).toEqual([]);
   });
 });
 
@@ -111,9 +123,9 @@ describe('finitions du catalogue', () => {
 });
 
 describe('ressources du catalogue', () => {
-  it('contient les 60, chacune une fois, avec tout ce que sa fiche affiche', () => {
+  it('les contient toutes, chacune une fois, avec tout ce que sa fiche affiche', () => {
     expect(ressources.map((r) => r.id).sort()).toEqual(Object.keys(RESSOURCES).sort());
-    expect(ressources).toHaveLength(60);
+    expect(new Set(ressources.map((r) => r.nom)).size).toBe(ressources.length);
     for (const r of ressources) {
       expect(r.origine, r.id).toBeTruthy();
       expect(r.valeur, r.id).toBe(coutRessource(r.id));
@@ -158,6 +170,31 @@ describe('ressources du catalogue', () => {
     expect(usagesDe('bois_precieux').finitions.map((f) => f.id)).toEqual(['marquete']);
   });
 
+  it('dit ce que gardent les trésors et les réserves, et où ranger chaque ressource', () => {
+    const gardiens = entrees.filter((x) => capaciteDe(x));
+    expect(gardiens.map((x) => x.id).sort()).toEqual(Object.values(MEUBLES).filter((m) => ['tresor', 'reserve'].includes(m.categorie)).map((m) => m.id).sort());
+    expect(capaciteDe(e('meuble-coffre_fort'))).toEqual({ or: 10000 });
+    const saloir = capaciteDe(e('meuble-saloir'))!;
+    expect('ressources' in saloir && saloir.ressources.map((r) => r.nom)).toEqual(['Viande', 'Poisson', 'Poisson fumé', 'Sel']);
+    expect(capaciteDe(e('meuble-garde_manger'))).toEqual({ quantite: 40, ressources: [], groupes: ['toute la nourriture'] });
+    expect(rangementsDe('sel', entrees).map((x) => x.e.id)).toEqual(['saloir', 'cellier']);
+    // Le garde-manger prend toute la nourriture, viande comprise.
+    expect(rangementsDe('viande', entrees).map((x) => x.e.id)).toEqual(['saloir', 'garde_manger', 'cellier']);
+    expect(rangementsDe('marbre', entrees)).toEqual([]);
+  });
+
+  it('dit combien de personnes cuisinent à un plan de travail', () => {
+    expect(postesEnClair(1)).toBe('Une personne peut y cuisiner.');
+    expect(postesEnClair(2)).toBe('Deux personnes peuvent y cuisiner en même temps.');
+    for (const x of entrees.filter((y) => MEUBLES[y.id]?.categorie === 'preparation' && y.source === 'meuble')) expect(postesDe(x), x.id).toBeGreaterThan(0);
+    expect(postesDe(e('meuble-lit_bois'))).toBeUndefined();
+  });
+
+  it('supporte une recette qui manque', () => {
+    const lire = indexerUsages(entrees, (x) => (x.id === 'coffre' ? [] : coutsDe(x)));
+    expect(lire('planches').meubles.map((x) => x.id)).not.toContain('coffre');
+  });
+
   it('n’a que des adresses simples, uniques, et des liens qui mènent quelque part', () => {
     const ancres = [...entrees.map((x) => x.ancre), ...ressources.map((r) => r.ancre), ...listerFinitions().map((f) => f.ancre), ...catalogue.sections.map((s) => s.id), 'accueil', 'finitions', 'ressources', 'niveaux', 'recherche'];
     for (const a of ancres) expect(a).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
@@ -175,7 +212,7 @@ describe('recherche et pancartes', () => {
     expect(res('bois')).toEqual(['Bois', 'Bois précieux']);
     expect(res('serre')).toEqual(['Légumes de serre']);
     expect(res('bijou au diamant')).toEqual(['Bijoux']);
-    expect(res('')).toHaveLength(60);
+    expect(res('')).toHaveLength(Object.keys(RESSOURCES).length);
     expect(chercherFinitions('marqueté').map((f) => f.id)).toEqual(['marquete']);
     expect(chercherFinitions('pierres').map((f) => f.id)).toEqual(['serti']);
     expect(chercher(catalogue, 'étain').flatMap((r) => r.trouvailles.map((t) => t.e.id))).toContain('baignoire_etain');

@@ -4,17 +4,17 @@ import { NIVEAUX } from '../donnees/niveaux';
 import type { IdRessource } from '../donnees/ressources';
 import { bilanSerre, nombre, recetteEnClair } from '../economie';
 import { ADRESSES } from './config';
-import { ameliorerOuAcheter, coutsDe, prixEnClair } from './couts';
+import { type Addition, ameliorerOuAcheter, coutsDe, embellissementsDe, nomGarniture, prixEnClair } from './couts';
 import { bouton, h, icone, lien, pluriel } from './dom';
 import { encadreCout, jeton, mentionPrix, pastille } from './encadres';
 import { creerOnglets, creerTitre } from './entete';
-import { type EntreeFinition, TEMOIN, chercherFinitions, coutFinition, listerFinitions, niveauxVisibles } from './finitions';
+import { type EntreeFinition, TEMOIN, TEMOIN_GARNITURE, chercherFinitions, coutFinition, cransGarniture, listerFinitions, niveauxVisibles } from './finitions';
 import {
   type EntreeCatalogue, type SectionCatalogue, allureMaison, chercher, ecritureDe, entreesDe, familleDe, filtrerCatalogue, listerCatalogue, memeNiveau, montrees, separerPancartes, texteNiveau, texteTaille,
 } from './index';
 import { momentAffiche } from './moment';
 import { creerPeintre } from './peintre';
-import { type EntreeRessource, chercherRessources, fabricationsDe, indexerUsages, listerRessources } from './ressources';
+import { type EntreeRessource, capaciteDe, chercherRessources, fabricationsDe, indexerUsages, listerRessources, postesDe, postesEnClair, rangementsDe } from './ressources';
 import { dessinerFinition, dessinerVignette, preparerVignette } from './vignette';
 
 /**
@@ -33,12 +33,27 @@ const ressources = groupesRessources.flatMap((g) => g.entrees);
 const fichesRessources = new Map(ressources.map((r) => [r.ancre, r]));
 let index: ReturnType<typeof indexerUsages> | undefined;
 /** Demande le coût de tout le catalogue : seulement à la première fiche de ressource. */
-const usagesDe = (id: IdRessource): ReturnType<ReturnType<typeof indexerUsages>> => (index ??= indexerUsages(entrees))(id);
+const usagesDe = (id: IdRessource): ReturnType<ReturnType<typeof indexerUsages>> => (index ??= indexerUsages(entrees, coutsConnus))(id);
+/** Les prix d'une fiche ; aucun, et un mot pour le développeur, si sa recette n'est pas encore écrite. */
+function coutsConnus(e: EntreeCatalogue): readonly Addition[] {
+  return essayer(() => coutsDe(e)) ?? [];
+}
+function essayer<T>(calcul: () => T): T | undefined {
+  try {
+    return calcul();
+  } catch (erreur) {
+    signaler(String(erreur));
+    return undefined;
+  }
+}
 const capture = new URLSearchParams(location.search).has('tout');
 
 const manques = h('aside', 'a-completer', h('h2', '', 'À compléter'));
 manques.hidden = true;
+const signales = new Set<string>();
 function signaler(message: string): void {
+  if (signales.has(message)) return;
+  signales.add(message);
   console.error(message);
   manques.hidden = false;
   manques.append(h('p', '', message));
@@ -65,11 +80,10 @@ function dessinFinition(f: EntreeFinition, guet?: Element): HTMLCanvasElement {
   return c;
 }
 /** Un meuble amélioré, dans une autre finition que la sienne. */
-function dessinAmeliore(e: EntreeCatalogue, finition: IdFinition): HTMLCanvasElement {
+function dessinAmeliore(e: EntreeCatalogue, finition: IdFinition, modele = modeleVu.get(e.ancre) ?? 0, guet?: Element): HTMLCanvasElement {
   const c = h('canvas');
   c.setAttribute('aria-hidden', 'true');
-  const modele = modeleVu.get(e.ancre) ?? 0;
-  peintre.poser(c, (canevas, nuit) => dessinerVignette(canevas, e, modele, nuit, undefined, finition), { nom: `${e.nom}, ${finition}`, cle: `${e.cle}-${modele}-${finition}` });
+  peintre.poser(c, (canevas, nuit) => dessinerVignette(canevas, e, modele, nuit, undefined, finition), { nom: `${e.nom}, ${finition}`, cle: `${e.cle}-${modele}-${finition}`, guet });
   return c;
 }
 
@@ -144,7 +158,8 @@ function pageFinitions(): HTMLElement[] {
     h('section', 'groupe', h('h2', '', 'Une par niveau'),
       h('p', 'sous', `Prix pour un meuble de taille moyenne, comme ce ${MEUBLES[TEMOIN]!.nom.toLowerCase()}, qui a déjà la finition d’avant. Pour en sauter une, on paie toutes les étapes.`),
       h('div', 'cartes-finitions', ...finitions.map(carteFinition))),
-    h('p', 'sous mention', `Les meubles des niveaux ${de} à ${a} changent déjà d’allure avec leur finition. Pour les plus modestes, le dessin viendra plus tard.`),
+    h('p', 'sous mention', `Les meubles des niveaux ${de} à ${a} changent tous d’allure avec leur finition. Au-dessous, seuls certains le montrent.`),
+    ...blocGarnitures(),
     mentionPrix(),
   ];
 }
@@ -242,6 +257,7 @@ function pageFiche(e: EntreeCatalogue): HTMLElement[] {
   const parente = familleDe(catalogue, e);
   const voisins = memeNiveau(catalogue, e);
   const ecriture = ecritureDe(e);
+  const postes = postesDe(e);
   return [h('article', 'fiche',
     h('div', 'grand', grand, legende),
     h('div', '',
@@ -253,26 +269,66 @@ function pageFiche(e: EntreeCatalogue): HTMLElement[] {
         ...(e.eclaireLaNuit ? [fait('Lumière', 'Éclaire la nuit')] : []),
         fait('Rangé dans', lien(`#${section.id}`, '', famille ? `${section.titre} · ${famille}` : section.titre))),
       ...(ecriture ? [bloc('Ton texte', '', h('p', '', `Tu écris toi-même le texte (jusqu’à ${ecriture.longueurMax} caractères). Il s’affiche dans une bulle quand tu zoomes.`), h('p', 'bulle', ecriture.exemple))] : []),
-      blocCout(e),
+      ...blocCapacite(e),
+      ...(postes === undefined ? [] : [bloc('À quoi il sert', '', h('p', '', postesEnClair(postes)), h('p', 'sous mention', 'Nombre de places proposé, à ajuster.'))]),
+      ...blocCout(e),
       ...(boutons.length ? [bloc('Ses modèles', 'Touche un modèle pour le voir en grand. Même prix, même taille : seule l’allure change.', h('div', 'modeles', ...boutons))] : []),
       parente.length > 1 ? bloc('Même famille', 'Du plus modeste au plus riche.', montee(parente, e)) : bloc('Même famille', 'Seul de sa famille pour l’instant.', null),
       ...blocChoix(e),
+      ...blocRoyal(e),
       ...(voisins.length ? [bloc('Même niveau', `Ce que le ${texteNiveau(e.niveau!).replace('N', 'n')} débloque aussi.`, h('div', 'liens', ...echantillon(voisins, 6).map(petitLien),
         voisins.length > 6 && lien(`#niveau-${e.niveau}`, 'lien tout-voir', h('b', '', `Voir les ${voisins.length + 1 + savoirDuNiveau(e.niveau!).length} fiches de ce niveau`), icone('suite'))))] : [])))];
 }
 
-function blocCout(e: EntreeCatalogue): HTMLElement {
-  try {
-    return bloc('Ce que ça coûte', '', ...coutsDe(e).map((a) => encadreCout(a)), mentionPrix());
-  } catch (erreur) {
-    signaler(String(erreur));
-    return bloc('Ce que ça coûte', 'Prix à venir.', null);
-  }
+function blocCout(e: EntreeCatalogue): HTMLElement[] {
+  const couts = coutsConnus(e);
+  return couts.length ? [bloc('Ce que ça coûte', '', ...couts.map((a) => encadreCout(a)), mentionPrix())] : [];
+}
+
+/** Ce qu'un trésor ou une réserve met à l'abri. */
+function blocCapacite(e: EntreeCatalogue): HTMLElement[] {
+  const c = capaciteDe(e);
+  if (!c) return [];
+  const mention = h('p', 'sous mention', 'Capacité proposée, à ajuster.');
+  if ('or' in c) return [bloc('Ce qu’on y garde', '', h('p', '', 'Peut garder ', h('b', '', `${nombre(c.or)} pièces d’or`), '.'), mention)];
+  return [bloc('Ce qu’on y garde', '', h('p', 'garde', 'Peut garder ', h('b', '', `${nombre(c.quantite)} unités`), ' :'),
+    h('div', 'jetons', ...c.groupes.map((g) => lien('#ressources', 'jeton finition', h('span', '', g))), ...c.ressources.map(jeton)), mention)];
+}
+
+const enMinuscule = (t: string): string => t[0]!.toLowerCase() + t.slice(1);
+/** Une étape de rangée fléchée qui ne mène à aucune fiche. */
+const marche = (image: HTMLElement, titre: string, sous: string): HTMLElement => h('div', 'marche', image, h('b', '', titre), h('span', 'sous', sous));
+
+/** Un meuble royal est au sommet : il ne reste qu'à lui ajouter des accessoires. */
+function blocRoyal(e: EntreeCatalogue): HTMLElement[] {
+  const crans = essayer(() => embellissementsDe(e)) ?? [];
+  if (!crans.length) return [];
+  const rangee = h('div', 'montee');
+  const modele = modeleVu.get(e.ancre) ?? 0;
+  crans.forEach((c, i) => {
+    if (i) rangee.append(h('span', 'fleche', icone('fleche')));
+    const image = h('canvas');
+    image.setAttribute('aria-hidden', 'true');
+    peintre.poser(image, (canevas, nuit) => dessinerVignette(canevas, e, modele, nuit, undefined, undefined, c.cran), { nom: `${e.nom}, ${c.nom}`, cle: `${e.cle}-${modele}-garniture-${c.cran}`, guet: rangee });
+    rangee.append(marche(image, c.nom, prixEnClair(c.prix)));
+  });
+  return [bloc('L’embellir encore', 'Il est déjà au plus haut niveau : on peut seulement lui ajouter des accessoires, l’un après l’autre.', rangee)];
+}
+
+/** Dans l'onglet Finitions : les meubles de pierre et de métal reçoivent des accessoires. */
+function blocGarnitures(): HTMLElement[] {
+  const temoin = entrees.find((e) => e.source === 'meuble' && e.id === TEMOIN_GARNITURE);
+  if (!temoin) return [];
+  const rangee = h('div', 'montee');
+  rangee.append(marche(dessin(temoin, 0, rangee), 'À l’achat', `Niveau ${temoin.niveau}`));
+  for (const f of cransGarniture()) rangee.append(h('span', 'fleche', icone('fleche')), marche(dessinAmeliore(temoin, f.id, 0, rangee), essayer(() => nomGarniture(temoin.id, f.id)) ?? 'Garniture', `Niveau ${f.niveau}`));
+  return [bloc('Les garnitures', 'On ne change pas le bois d’un meuble de pierre ou de métal : on lui ajoute des accessoires, plus riches à chaque niveau.',
+    rangee, lien(`#${temoin.ancre}`, 'lien voir-temoin', h('b', '', `Voir la fiche : ${temoin.nom.toLowerCase()}`), icone('suite')))];
 }
 
 /** Sous la famille d'un meuble : l'améliorer, ou acheter le suivant. */
 function blocChoix(e: EntreeCatalogue): HTMLElement[] {
-  const choix = ameliorerOuAcheter(catalogue, e);
+  const choix = essayer(() => ameliorerOuAcheter(catalogue, e));
   if (!choix) return [];
   const { ameliorer: a, acheter: b } = choix;
   const f = a && finitions.find((x) => x.id === a.finition)!;
@@ -280,14 +336,15 @@ function blocChoix(e: EntreeCatalogue): HTMLElement[] {
     lien(`#${ancre}`, 'option', image, h('span', '', titre), h('strong', '', prixEnClair(prix)), h('span', 'sous', detail));
   return [h('div', 'choix', h('h3', '', a ? 'Améliorer ou acheter ?' : 'Pour monter d’un niveau'),
     h('div', 'options',
-      a && f && option(f.ancre, dessinAmeliore(e, a.finition), 'Améliorer celui-ci', a.prix, `Finition : ${f.nom.toLowerCase()}${a.visible ? '' : ' (dessin à venir)'}`),
+      a && f && option(a.garniture ? 'finitions' : f.ancre, dessinAmeliore(e, a.finition), 'Améliorer celui-ci', a.prix, a.garniture ? `Garniture : ${enMinuscule(a.garniture)}` : `Finition : ${f.nom.toLowerCase()}`),
       option(b.e.ancre, dessin(b.e), 'Acheter le suivant', b.prix, b.e.nom)),
+    a?.garniture && h('p', 'sous', 'Une garniture ajoute des accessoires au meuble.'),
     h('p', 'sous', a ? (a.prix < b.prix ? 'Améliorer coûte moins cher, mais compte un peu moins pour monter de niveau.' : 'Un meuble amélioré compte un peu moins pour monter de niveau.') : 'Ce meuble ne s’améliore pas.'))];
 }
 
 function pageFinition(f: EntreeFinition): HTMLElement[] {
   const a = coutFinition(f.id);
-  const porteurs = entrees.filter((e) => e.source === 'meuble' && MEUBLES[e.id]!.finition === f.id);
+  const porteurs = entrees.filter((e) => e.source === 'meuble' && MEUBLES[e.id]!.finition === f.id && MEUBLES[e.id]!.amelioration !== 'garniture');
   const grand = dessinFinition(f);
   const temoin = MEUBLES[TEMOIN]!.nom.toLowerCase();
   return [h('article', 'fiche',
@@ -312,6 +369,7 @@ function pageRessource(r: EntreeRessource): HTMLElement[] {
     ['Murs, sols, toits, portes et fenêtres', u.construction.map((e) => () => petitLien(e))],
     ['Dehors', u.dehors.map((e) => () => petitLien(e))],
   ];
+  const rangements = rangementsDe(r.id, entrees);
   const pleins = rayons.filter(([, l]) => l.length);
   const provenance = r.metier ? `Elle se récolte : sa valeur représente ce travail (${r.metier.toLowerCase()}).`
     : r.groupe === 'importee' ? 'Elle ne se trouve pas au village et ne s’y fabrique pas : on l’achète aux caravanes. Sa valeur est ce prix d’achat.' : '';
@@ -328,6 +386,8 @@ function pageRessource(r: EntreeRessource): HTMLElement[] {
       bloc('Comment on la fabrique', fabrications.length ? `Lieu : ${[...new Set(fabrications.map((x) => x.lieu))].join(', ')}.` : provenance,
         ...fabrications.flatMap((x) => [encadreCout(x), x.aussi ? h('div', 'aussi', h('p', 'sous', 'On obtient en même temps :'), h('div', 'jetons', ...x.aussi.map(jeton))) : null]), ...(fabrications.length ? [mentionPrix()] : [])),
       ...(batiment ? [bloc('Le bâtiment à construire d’abord', `${texteNiveau(batiment.niveau)}. Bien tenu, il se rembourse en ${nombre(bilanSerre().annees, 1)} ans environ.`, encadreCout(batiment.addition))] : []),
+      ...(rangements.length ? [bloc('Où la ranger', '', ...listeRepliee(`${r.ancre}/ranger`, rangements.map((x) => () =>
+        lien(`#${x.e.ancre}`, 'lien', dessin(x.e), h('span', '', h('b', '', x.e.nom), h('span', 'sous', `${nombre(x.quantite)} unités`))))))] : []),
       bloc('À quoi elle sert', pleins.length ? '' : 'Aucune recette ne l’utilise pour l’instant.',
         ...pleins.flatMap(([titre, liens]) => [h('h3', 'rayon', titre, h('small', '', String(liens.length))), ...listeRepliee(`${r.ancre}/${titre}`, liens)]))))];
 }

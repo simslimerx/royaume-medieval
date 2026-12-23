@@ -29,11 +29,16 @@ export function coutFinition(id: IdFinition): Addition | undefined {
   return { recette: { materiaux: cout.materiaux, jours: cout.jours, metier: r.metier }, cout };
 }
 
-/** Niveaux des meubles dont le dessin change avec la finition. */
+/** Niveaux où le dessin de tous les meubles change avec la finition ; au-dessous, seuls certains le font. */
 export function niveauxVisibles(): [number, number] {
-  const n = Object.values(MEUBLES).filter((m) => m.finition).map((m) => m.niveau);
-  return [Math.min(...n), Math.max(...n)];
+  const tous = Object.values(MEUBLES).filter((m) => m.finitionVisible !== false);
+  return [Math.max(...tous.filter((m) => !m.finition).map((m) => m.niveau)) + 1, Math.max(...tous.map((m) => m.niveau))];
 }
+
+/** Meuble de métal qui montre les garnitures : tel qu'acheté, puis enrichi jusqu'au niveau royal. */
+export const TEMOIN_GARNITURE = 'baignoire_cuivre';
+/** Les finitions qui lui ajoutent des accessoires. */
+export const cransGarniture = (): EntreeFinition[] => listerFinitions().filter((f) => f.niveau > MEUBLES[TEMOIN_GARNITURE]!.niveau);
 
 export function chercherFinitions(texte: string): EntreeFinition[] {
   const correspond = filtreTexte(texte);

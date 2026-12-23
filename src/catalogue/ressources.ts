@@ -1,4 +1,5 @@
 import { METIERS } from '../donnees/metiers';
+import { MEUBLES } from '../donnees/meubles';
 import { BATIMENTS, COPRODUCTIONS, RECETTES_FINITIONS, SORTES_BIJOUX, TRANSFORMATIONS, type Transformation } from '../donnees/recettes';
 import { type FicheRessource, GROUPES, type GroupeRessource, type IdRessource, RESSOURCES, TERRAINS } from '../donnees/ressources';
 import { coutRessource, nombre, quantiteEnClair } from '../economie';
@@ -98,8 +99,8 @@ const RAYONS: Readonly<Record<SourceCatalogue, 'meubles' | 'construction' | 'deh
   meuble: 'meubles', mur: 'construction', sol: 'construction', toit: 'construction', ouverture: 'construction', exterieur: 'dehors', mobilier: 'dehors',
 };
 
-/** Index inversé des recettes : pour chaque ressource, tout ce qui l'utilise. À construire une seule fois. */
-export function indexerUsages(entrees: readonly EntreeCatalogue[]): (id: IdRessource) => Usages {
+/** Index inversé des recettes : pour chaque ressource, tout ce qui l'utilise. À construire une seule fois. `couts` : une lecture des prix qui supporte une recette manquante. */
+export function indexerUsages(entrees: readonly EntreeCatalogue[], couts: (e: EntreeCatalogue) => readonly Addition[] = coutsDe): (id: IdRessource) => Usages {
   const index = new Map<IdRessource, Usages>();
   const de = (id: IdRessource): Usages => {
     let u = index.get(id);
@@ -118,7 +119,7 @@ export function indexerUsages(entrees: readonly EntreeCatalogue[]): (id: IdResso
   }
   for (const f of listerFinitions()) if (f.id !== 'brut') chaque(RECETTES_FINITIONS[f.id].materiaux, (u) => u.finitions.push(f));
   for (const e of [...entrees].sort((a, b) => (a.niveau ?? 0) - (b.niveau ?? 0))) {
-    chaque(Object.assign({}, ...coutsDe(e).map((a) => a.recette.materiaux)), (u) => u[RAYONS[e.source]].push(e));
+    chaque(Object.assign({}, ...couts(e).map((a) => a.recette.materiaux)), (u) => u[RAYONS[e.source]].push(e));
   }
   return de;
 }
@@ -129,4 +130,38 @@ export function chercherRessources(texte: string): EntreeRessource[] {
   const autresNoms = (r: EntreeRessource): string[] =>
     r.id === 'bijoux' ? Object.values(SORTES_BIJOUX).map((b) => b.nom) : [BATIMENTS[transformationDe(r.id)?.batiment ?? '']?.nom ?? ''];
   return listerRessources().flatMap((g) => g.entrees).filter((r) => correspond(r.nom) || autresNoms(r).some((n) => correspond(r.nom, n)));
+}
+
+const GROUPES_ENTIERS: Readonly<Record<GroupeRessource, string>> = {
+  primaire: 'toutes les ressources primaires', importee: 'toutes les ressources importées', construction: 'tous les matériaux de construction',
+  nourriture: 'toute la nourriture', bien: 'tous les biens et outils',
+};
+
+/** Ce qu'un meuble met à l'abri : des pièces d'or, ou des unités de certaines ressources et de groupes entiers. */
+export type Capacite = { or: number } | { quantite: number; ressources: EntreeRessource[]; groupes: string[] };
+
+export function capaciteDe(e: EntreeCatalogue): Capacite | undefined {
+  const c = e.source === 'meuble' ? MEUBLES[e.id]?.capacite : undefined;
+  if (!c || 'or' in c) return c;
+  const groupes = c.groupes ?? [];
+  // Une ressource d'un groupe entier est déjà comprise dedans.
+  return { quantite: c.quantite, ressources: c.ressources.map(ressource).filter((r) => !groupes.includes(r.groupe)), groupes: groupes.map((g) => GROUPES_ENTIERS[g]) };
+}
+
+/** « Deux personnes peuvent y cuisiner en même temps. » : pour un plan de travail. */
+export function postesEnClair(postes: number): string {
+  const mots = ['', 'Une', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six', 'Sept', 'Huit', 'Neuf', 'Dix'];
+  return postes < 2 ? 'Une personne peut y cuisiner.' : `${mots[postes] ?? nombre(postes)} personnes peuvent y cuisiner en même temps.`;
+}
+
+/** Combien de personnes travaillent à ce meuble ; rien si sa fiche n'en parle pas. */
+export const postesDe = (e: EntreeCatalogue): number | undefined => (e.source === 'meuble' ? MEUBLES[e.id]?.usage?.postes : undefined);
+
+/** Les réserves qui acceptent une ressource, de la plus modeste à la plus grande. */
+export function rangementsDe(id: IdRessource, entrees: readonly EntreeCatalogue[]): { e: EntreeCatalogue; quantite: number }[] {
+  return entrees.flatMap((e) => {
+    const c = e.source === 'meuble' ? MEUBLES[e.id]?.capacite : undefined;
+    if (!c || 'or' in c || !(c.ressources.includes(id) || c.groupes?.includes(RESSOURCES[id].groupe))) return [];
+    return [{ e, quantite: c.quantite }];
+  }).sort((a, b) => a.e.niveau! - b.e.niveau! || a.quantite - b.quantite);
 }

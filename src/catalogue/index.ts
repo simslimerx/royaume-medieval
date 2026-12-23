@@ -76,7 +76,7 @@ const SOURCES: SourcesCatalogue = { murs: MURS, sols: SOLS, toits: TOITS, ouvert
 
 /** Titre des catégories de meubles, dans l'ordre d'affichage. Une catégorie nouvelle s'ajoute à la suite, et est signalée. */
 const TITRES_MEUBLES: Readonly<Record<string, string>> = {
-  lit: 'Lits', rangement: 'Rangements', cuisson: 'Cuisson', table: 'Tables', siege: 'Sièges', bureau: 'Bureaux',
+  lit: 'Lits', rangement: 'Rangements', tresor: 'Trésor', reserve: 'Réserves', cuisson: 'Cuisson', preparation: 'Plans de travail', table: 'Tables', siege: 'Sièges', bureau: 'Bureaux',
   lumiere: 'Bougies et lanternes', bain: 'Bain', decor: 'Plantes et décor',
 };
 

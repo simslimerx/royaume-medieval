@@ -93,9 +93,16 @@ describe('catalogue', () => {
   });
 
   it('range les meubles par famille', () => {
-    expect(catalogue.sections.find((s) => s.id === 'meubles')!.groupes.map((g) => g.titre)).toEqual([
-      'Lits', 'Rangements', 'Cuisson', 'Tables', 'Sièges', 'Bureaux', 'Bougies et lanternes', 'Bain', 'Plantes et décor',
-    ]);
+    // Une famille par catégorie des données, titrée et jamais mélangée : une nouvelle s'ajoute sans toucher à ce test.
+    const groupes = catalogue.sections.find((s) => s.id === 'meubles')!.groupes;
+    const categories = groupes.map((g) => [...new Set(g.entrees.map((e) => MEUBLES[e.id]!.categorie))]);
+    for (const [i, c] of categories.entries()) expect(c, groupes[i]!.titre).toHaveLength(1);
+    expect(categories.flat().sort()).toEqual([...new Set(Object.values(MEUBLES).map((m) => m.categorie))].sort());
+    const titres = groupes.map((g) => g.titre!);
+    expect(new Set(titres).size).toBe(titres.length);
+    // L'ordre voulu, pour les familles présentes.
+    const ordre = ['Lits', 'Rangements', 'Trésor', 'Réserves', 'Cuisson', 'Plans de travail', 'Tables', 'Sièges', 'Bureaux', 'Bougies et lanternes', 'Bain', 'Plantes et décor'];
+    expect(titres.filter((t) => ordre.includes(t))).toEqual(ordre.filter((t) => titres.includes(t)));
   });
 
   const noms = (texte: string): string[] => chercher(catalogue, texte).flatMap((r) => r.trouvailles.map((t) => t.e.nom));

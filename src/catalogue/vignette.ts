@@ -28,9 +28,16 @@ interface Cadre {
 /** Graine stable tirée du nom : le même objet a toujours le même dessin. */
 const graineDe = (cle: string, modele: number): number => [...cle].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 9973, 7) + modele;
 
-function objetsDe(e: EntreeCatalogue, modele: number, finition?: IdFinition): ObjetScene[] {
+/** Comment un meuble est amélioré. */
+interface Habit {
+  finition?: IdFinition;
+  /** Cran de garniture imposé, 1 à 4. */
+  garniture?: number;
+}
+
+function objetsDe(e: EntreeCatalogue, modele: number, habit: Habit = {}): ObjetScene[] {
   const o = { modele, graine: graineDe(e.cle, modele) };
-  if (e.source === 'meuble') return creerMeuble(e.id, 0, 0, 0, { ...o, finition });
+  if (e.source === 'meuble') return creerMeuble(e.id, 0, 0, 0, { ...o, ...habit });
   if (e.taille?.forme !== 'trace') return creerExterieur(e.id, 0, 0, 0, o);
   // Un angle puis une courbe : les deux façons de tracer.
   return creerTrace(e.id, [{ x: -1.35, y: 1.2 }, { x: -1.25, y: -0.8 }, ...courbe([{ x: -1.25, y: -0.8 }, { x: 0.2, y: -0.75 }, { x: 1.4, y: -0.05 }]).slice(1)], o);
@@ -133,7 +140,7 @@ function assorti(liste: Readonly<Record<string, { id: string; niveau: number }>>
   return (tous.filter((m) => m.niveau <= niveau).pop() ?? tous[0]!).id;
 }
 
-function scene(e: EntreeCatalogue, modele: number, rapport: number, hauteur?: number, finition?: IdFinition): { objets: ObjetScene[]; cadre: Cadre } {
+function scene(e: EntreeCatalogue, modele: number, rapport: number, hauteur?: number, habit?: Habit): { objets: ObjetScene[]; cadre: Cadre } {
   const graine = graineDe(e.cle, modele);
   const zoneDe = (c: Cadre, marge = 0): Vec[] => rectangle(c.cx, c.cy, c.hauteur * rapport + marge, c.hauteur + marge);
   const centre = (hauteur: number): Cadre => ({ cx: 0, cy: 0, hauteur });
@@ -187,16 +194,16 @@ function scene(e: EntreeCatalogue, modele: number, rapport: number, hauteur?: nu
     const demi = cadre.hauteur * rapport;
     return { cadre, objets: [fond, ...creerTrace('muret_pierre', [{ x: cadre.cx - demi, y: -0.25 }, { x: cadre.cx + demi, y: -0.25 }], { graine, modele: 0 }), ...objetsDe(e, modele)] };
   }
-  return { cadre, objets: [fond, ...objetsDe(e, modele, finition)] };
+  return { cadre, objets: [fond, ...objetsDe(e, modele, habit)] };
 }
 
 /** Maison habitée. Un âtre, caché par le toit ou hors du cadre, l'éclaire : sans lui, elle resterait sombre la nuit. */
 const maison = (plan: PlanMaison, opaciteToit: number, atre: Vec): ObjetScene[] =>
   creerMaison(plan, { opaciteToit, piecesEclairees: ['p'], meubles: { p: creerMeuble('atre_pierre', atre.x, atre.y, Math.PI, { graine: plan.graine }) } });
 
-/** Peint un modèle sur toute la surface du canevas (dont `width` et `height` sont déjà réglés). `hauteur` : mètres montrés de haut en bas, pour comparer des objets à la même échelle. `finition` : celle d'un meuble amélioré. */
-export function dessinerVignette(canevas: HTMLCanvasElement, e: EntreeCatalogue, modele: number, nuit: boolean, hauteur?: number, finition?: IdFinition): void {
-  const { objets, cadre } = scene(e, modele, canevas.width / canevas.height, hauteur, finition);
+/** Peint un modèle sur toute la surface du canevas (dont `width` et `height` sont déjà réglés). `hauteur` : mètres montrés de haut en bas, pour comparer des objets à la même échelle. `finition` : celle d'un meuble amélioré ; `garniture` : ses accessoires, de 1 à 4. */
+export function dessinerVignette(canevas: HTMLCanvasElement, e: EntreeCatalogue, modele: number, nuit: boolean, hauteur?: number, finition?: IdFinition, garniture?: number): void {
+  const { objets, cadre } = scene(e, modele, canevas.width / canevas.height, hauteur, { finition, garniture });
   peindre(canevas, objets, cadre, nuit);
 }
 
