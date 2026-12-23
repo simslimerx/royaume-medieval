@@ -17,7 +17,7 @@ Travaille par étapes (section 14). À la fin de chaque étape, le jeu doit êtr
 
 **Économie de moyens (décision du créateur, en cours de projet) :** pour les tâches simples (textes, petites retouches d'interface ou de catalogue, données, mises en page, vérifications courantes), utilise un modèle moins puissant. Si le résultat ne te satisfait pas, refais la tâche avec un modèle plus puissant. Garde `opus` pour ce qui est difficile : moteur, règles du jeu, dessins de style, vérifications indépendantes. Découpe le travail en petits morceaux livrés et vérifiés un à un.
 
-**Comptes rendus (décision du créateur) :** ne raconte plus chaque morceau terminé. Garde les nouvelles pour le moment où le créateur demande s'il y a du nouveau ; s'il redemande et qu'il n'y a rien, réponds simplement qu'il n'y a rien. Parle de toi-même seulement pour : une question qui bloque, quelque chose à lui montrer pour son accord, une mise à jour envoyée dans son application, ou un problème qu'il doit connaître.
+**Comptes rendus (décision du créateur) :** ne raconte plus rien au fil de l'eau. Garde tout — images, questions, comptes rendus, mises à jour envoyées — et donne tout d'un coup quand le créateur demande s'il y a du nouveau. S'il redemande et qu'il n'y a rien, réponds simplement qu'il n'y a rien. En attendant, avance sur tout ce qui ne dépend pas de ses réponses, en prenant le choix recommandé quand il est réversible.
 
 **Fable fait seulement ceci :**
 
