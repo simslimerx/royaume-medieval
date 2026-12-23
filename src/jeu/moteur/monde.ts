@@ -10,8 +10,10 @@ export const FONDU_VUE = 380;
 /** Au plus, la vue détaillée attend ce temps avant de remplacer la carte ancienne. */
 export const ATTENTE_VUE = 2500;
 
-/** Au plus, ce qui est prêt attend ce temps le reste de la vue (ms). */
+/** Au plus, le sol d'une vue neuve attend ce temps ses objets (ms). */
 export const PATIENCE = 700;
+/** Au plus, les objets d'une vue neuve s'attendent ce temps-là pour paraître ensemble (ms). */
+export const PATIENCE_VUE = 4000;
 
 let numero = 0;
 
@@ -50,7 +52,7 @@ export class Monde {
 
   /**
    * Choses déjà montrées. Une nouvelle venue à l'écran attend les autres : le contenu d'une vue entre d'un seul fondu,
-   * au plus tard après `PATIENCE`, et une route n'est jamais montrée en partie.
+   * au plus tard après `PATIENCE_VUE`, et une route n'est jamais montrée en partie.
    */
   readonly montrees = new Set<string>();
   attenteDepuis: number | null = null;

@@ -1,4 +1,6 @@
-import { ficheExterieur } from '../../donnees/exterieur';
+import { EXTERIEUR, ficheExterieur } from '../../donnees/exterieur';
+import { MEUBLES } from '../../donnees/meubles';
+import { MOBILIER } from '../../donnees/mobilier';
 import { MURS, TOITS } from '../../donnees/materiaux';
 import { FENETRES, PORTES } from '../../donnees/ouvertures';
 import { type PlanMaison, estEnMurs, segmentsMur } from '../../modele/plan';
@@ -8,7 +10,8 @@ import { ROCHERS, estRocherSauvage } from '../../donnees/nature';
 import { creerLieu, creerRocherSauvage } from '../../rendu/nature';
 import { dessinerBrouillard, dessinerPont, dessinerTerrain } from '../../rendu/terrain';
 import type { Masque } from '../contrat';
-import { ETAPES_EXTREMES } from './etapes';
+import { ETAPES, ETAPES_EXTREMES } from './etapes';
+import { FAMILLES, type Famille } from './places';
 import { TUILE_SOL } from './pavage';
 import type { Couche, Env, Lumiere, ObjetScene, Vec } from '../../rendu/contrat';
 import { envPourHeure } from '../../rendu/env';
@@ -106,7 +109,7 @@ export interface ImageFaite {
 
 export type Demande =
   /** Mesure le sujet et peint ses parties d'un seul morceau, au plus fin possible jusqu'à `palier`. */
-  | { type: 'fiche'; /** Clé sans le climat : la place prise par la chose est alors la même toute l'année. */ nue?: string; cle: string; sujet: Sujet; palier: number; variantes: Variante[]; deja: string[]; roles?: Couche[] }
+  | { type: 'fiche'; /** Clé sans le climat : la place prise par la chose est alors la même toute l'année. */ nue?: string; /** Place de chaque partie, déjà mesurée à une autre étape de l'année. */ places?: readonly Boite[]; /** Sur la carte : se fier à la table des familles plutôt que de mesurer chaque objet. */ rapide?: boolean; cle: string; sujet: Sujet; palier: number; variantes: Variante[]; deja: string[]; roles?: Couche[] }
   /** Peint une case d'une partie déjà mesurée. */
   | { type: 'image'; cle: string; sujet: Sujet; partie: Partie; variante: Variante; phase: number; palier: number; colonne: number; ligne: number; /** Côté du carré de cases peintes d'un seul geste (1 par défaut). */ lot?: number }
   /** Peint une tuile du sol de la carte (détaillée ou « carte ancienne »). La carte est arrivée avant, par `poserCarte`. */
@@ -383,13 +386,16 @@ function peindrePartie(ctx: CanvasRenderingContext2D, p: Partie, objets: readonl
   peindreReflet(ctx, contexte(ctx.canvas.width, ctx.canvas.height), (c, metal) => peindre(c, objets, p.boite, palier, px, py, { ...env, nuit: 1, metal }));
 }
 
-function peindreCase(p: Partie, objets: readonly ObjetScene[], heure: number | undefined, variante: Variante, phase: number, palier: number, colonne: number, ligne: number, climat?: Climat): ImageFaite {
+class Deborde extends Error {}
+
+function peindreCase(p: Partie, objets: readonly ObjetScene[], heure: number | undefined, variante: Variante, phase: number, palier: number, colonne: number, ligne: number, climat?: Climat, controle = false): ImageFaite {
   const g = grilleDe(p.boite, palier);
   const cle = cleImage(p, variante, phase, palier, colonne, ligne);
   const env = envPeinture(palier, variante, phase * p.pas + 0.4, heure, climat);
   if (g.colonnes * g.lignes === 1) {
     const ctx = contexte(g.l, g.h);
     peindrePartie(ctx, p, objets, palier, 0, 0, env);
+    if (controle && !p.reflet && touche(ctx)) throw new Deborde();
     return { cle, image: enImage(ctx), l: g.l, h: g.h, bord: 0 };
   }
   const T = TUILE;
@@ -502,43 +508,126 @@ function boiteSauvage(s: Extract<Sujet, { genre: 'sauvage' }>, couche: Couche): 
   return { x0: -r, y0: -r, x1: r, y1: r };
 }
 
-const boitesAnnee = new Map<string, Boite | null>();
+const boitesAnnee = new Map<string, readonly Boite[] | null>();
+const unir = (a: Boite, b: Boite): Boite => ({ x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) });
 
 /**
  * Une même place pour toute l'année : deux étapes voisines se superposent alors au pixel près, et se mêlent sans
- * trembler. `null` si la chose n'a pas les mêmes parties en été et en hiver.
+ * trembler. L'été a les plus grandes couronnes, l'automne des feuilles au sol, l'hiver de la neige : on mesure les trois.
+ * `null` si la chose n'a pas les mêmes parties toute l'année.
  */
-function boiteAnnee(s: Sujet, cle: string, rang: number): Boite | undefined {
+function boitesDeLAnnee(s: Sujet, cle: string): readonly Boite[] | null {
   let b = boitesAnnee.get(cle);
   if (b === undefined) {
-    b = null;
-    for (const { climat } of ETAPES_EXTREMES) {
-      const g = preparer(cle, { ...s, climat } as Sujet).groupes[rang];
-      if (!g) {
-        b = null;
-        break;
-      }
-      const q = boitePeinte(s, g.objets, climat);
-      b = b ? { x0: Math.min(b.x0, q.x0), y0: Math.min(b.y0, q.y0), x1: Math.max(b.x1, q.x1), y1: Math.max(b.y1, q.y1) } : q;
-    }
+    const saisons = ETAPES_EXTREMES.map(({ climat }) => ({ climat, groupes: preparer(cle, { ...s, climat } as Sujet).groupes }));
+    const n = saisons[0]!.groupes.length;
+    b = saisons.every((q) => q.groupes.length === n) ? Array.from({ length: n }, (_, i) => saisons.map((q) => boitePeinte(s, q.groupes[i]!.objets, q.climat)).reduce(unir)) : null;
     if (boitesAnnee.size > 600) boitesAnnee.delete(boitesAnnee.keys().next().value!);
     boitesAnnee.set(cle, b);
   }
-  return b ?? undefined;
+  return b;
 }
 
-function mesurer(s: Sujet, contenu: Contenu, voulu: number, nue?: string): Partie[] {
+/** Exemplaires mesurés par famille. */
+const GRAINES_MESURE = [11, 47, 83, 131, 197, 263, 311, 379] as const;
+const LONG_MESURE = 3;
+/** Objets que la mesure de leur famille coupait : ceux-là sont mesurés un par un. */
+const debordent = new Set<string>();
+
+type SujetDeFamille = Extract<Sujet, { genre: 'exterieur' | 'trace' | 'meuble' }>;
+const cleFamille = (s: SujetDeFamille): string => `${s.genre[0]}|${s.type}|${s.modele}`;
+
+/**
+ * Place des parties d'un objet du joueur, lue dans la table de `places.ts`. L'essai qui la mesure coûte autant que le vrai
+ * dessin : le faire pour chaque objet doublait ou triplait l'attente devant une vue neuve. `null` : à mesurer soi-même.
+ */
+function placesDeFamille(s: Sujet): readonly Boite[] | null {
+  if ((s.genre !== 'exterieur' && s.genre !== 'trace' && s.genre !== 'meuble') || (s.genre === 'meuble' && (s.l || s.h))) return null;
+  const f = FAMILLES[cleFamille(s)];
+  if (!f) return null;
+  return f.places.map(([x0, y0, x1, y1]) => {
+    if (s.genre === 'trace') return agrandir(boite(s.trace), Math.max(-x0, -y0, x1 - LONG_MESURE, y1));
+    const k = s.genre === 'exterieur' ? s.echelle : 1;
+    return boite([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => tourner({ x: x! * k, y: y! * k }, s.angle)));
+  });
+}
+
+/** Refait la table de `places.ts` (voir `src/jeu/banc/places.mjs`) : place au plus large de l'année, et ce qui change la nuit ou bouge. */
+export function mesurerFamilles(): Record<string, Famille> {
+  const res: Record<string, Famille> = {};
+  const ajouter = (type: string, modele: number, genre: SujetDeFamille['genre']): void => {
+    const un = (graine: number): SujetDeFamille => (genre === 'trace' ? { genre, type, modele, graine, ferme: false, trace: [{ x: 0, y: 0 }, { x: LONG_MESURE, y: 0 }] } : genre === 'meuble' ? { genre, type, modele, graine, angle: 0 } : { genre, type, modele, graine, angle: 0, echelle: 1 });
+    if (genre === 'trace' && largeurRoute(type)) return;
+    const mesures = GRAINES_MESURE.map((g) => (genre === 'meuble' ? preparer('', un(g)).groupes.map((q) => boitePeinte(un(g), q.objets)) : boitesDeLAnnee(un(g), `famille|${genre}|${type}|${modele}|${g}`)));
+    const [m] = mesures;
+    if (!m || !mesures.every((q) => q?.length === m.length)) return;
+    // Un dixième de plus que le plus grand des quatre : un exemplaire peut toujours être un peu plus touffu.
+    const places = m.map((_, i) => {
+      const u = mesures.map((q) => q![i]!).reduce(unir);
+      const d = 0.05 * Math.min(u.x1 - u.x0, u.y1 - u.y0) + 0.02;
+      return [u.x0 - d, u.y0 - d, u.x1 + d, u.y1 + d].map((v) => Math.round(v * 100) / 100) as [number, number, number, number];
+    });
+    const s = un(11);
+    const c = preparer('', s);
+    const habitudes = mesurer({ ...s, ...(genre === 'meuble' ? {} : { climat: ETAPES_EXTREMES[0]!.climat }) } as Sujet, c, 32).map((p) => [Number(p.nuit), p.phases.jour, p.phases.nuit] as [number, number, number]);
+    res[cleFamille(s)] = { places, habitudes };
+  };
+  for (const [type, f] of Object.entries({ ...EXTERIEUR, ...MOBILIER })) f.modeles.forEach((_, i) => ajouter(type, i, f.mode === 'trace' ? 'trace' : 'exterieur'));
+  for (const [type, f] of Object.entries(MEUBLES)) f.modeles.forEach((_, i) => ajouter(type, i, 'meuble'));
+  return res;
+}
+
+/** Peint d'autres exemplaires que ceux de la table, sous plusieurs angles et à toutes les saisons, et rend ceux qui en sortent. */
+export function verifierFamilles(): string[] {
+  const sortis: string[] = [];
+  for (const cle of Object.keys(FAMILLES)) {
+    const [g, type, m] = cle.split('|') as [string, string, string];
+    const modele = Number(m);
+    let n = 0;
+    for (const [i, graine] of [5, 29, 401].entries()) {
+      for (const { climat } of g === 'm' ? [ETAPES_EXTREMES[0]!] : ETAPES.filter((_, k) => k % 3 === i)) {
+        const s: Sujet = g === 't' ? { genre: 'trace', type, modele, graine, ferme: false, trace: [{ x: 0, y: 0 }, { x: 4, y: 1 }, { x: 6, y: 4 }], climat } : g === 'm' ? { genre: 'meuble', type, modele, graine, angle: i * 0.7 } : { genre: 'exterieur', type, modele, graine, angle: i * 0.7, echelle: 0.8 + i * 0.3, climat };
+        const places = placesDeFamille(s)!;
+        const { groupes } = preparer('', s);
+        if (groupes.length !== places.length || groupes.some((q, k) => {
+          const { data, l, h } = essai(q.objets, places[k]!, 24, 'jour', 0.4, g === 'm' ? undefined : climat);
+          for (let y = 0, j = 3; y < h; y++) for (let x = 0; x < l; x++, j += 4) if (data[j]! > 40 && (!x || !y || x === l - 1 || y === h - 1)) return true;
+          return false;
+        })) n++;
+      }
+    }
+    if (n) sortis.push(`${cle} (${n})`);
+  }
+  return sortis;
+}
+
+/** Le dessin touche-t-il le bord de son image ? Alors la place prévue était trop petite. */
+function touche(ctx: CanvasRenderingContext2D): boolean {
+  const { width: l, height: h } = ctx.canvas;
+  for (const [x, y, w, k] of [[0, 0, l, 1], [0, h - 1, l, 1], [0, 0, 1, h], [l - 1, 0, 1, h]] as const) {
+    const { data } = ctx.getImageData(x, y, w, k);
+    for (let i = 3; i < data.length; i += 4) if (data[i]! > 40) return true;
+  }
+  return false;
+}
+
+function mesurer(s: Sujet, contenu: Contenu, voulu: number, nue?: string, places?: readonly Boite[], /** Clé de l'objet, si l'on peut se fier à la table des familles. */ cle?: string): Partie[] {
   // Ce qui luit se juge en été : la neige du dessin s'assombrit la nuit, mais la teinte de l'écran s'en charge déjà.
   const ete = contenu.climat ? ETAPES_EXTREMES[0]!.climat : undefined;
   const gele = (contenu.climat?.gel ?? 0) > 0.8;
+  const connue = cle !== undefined && !debordent.has(cle) ? placesDeFamille(s) : null;
+  const annee = connue ?? (nue && s.genre !== 'sauvage' && s.genre !== 'maison' && contenu.groupes.some((g) => !g.boite) ? boitesDeLAnnee(s, nue) : null);
+  const table = connue && !gele && (s.genre === 'exterieur' || (s.genre === 'meuble' && !s.teinte)) ? FAMILLES[cleFamille(s)]!.habitudes : null;
   return contenu.groupes.map((g, rang) => {
     const couche = g.objets[0]!.couche;
-    let b = g.boite ?? (s.genre === 'sauvage' ? boiteSauvage(s, couche) : nue ? boiteAnnee(s, `${nue}/${rang}`, rang) : undefined);
+    let b = g.boite ?? (s.genre === 'sauvage' ? boiteSauvage(s, couche) : places?.length === contenu.groupes.length ? places[rang] : annee?.length === contenu.groupes.length ? annee[rang] : undefined);
     if (!b) {
       b = boitePeinte(s, g.objets, contenu.climat);
     }
     const famille = s.genre === 'meuble' || s.genre === 'exterieur' ? `${s.type}|${s.modele}|${s.genre === 'meuble' ? (s.teinte ?? '') : ''}|${rang}|${gele}` : s.genre;
     let habitude = g.nuit === undefined || g.phases === undefined ? habitudes.get(famille) : undefined;
+    const su = table?.length === contenu.groupes.length && !habitude && g.nuit === undefined && g.phases === undefined ? table[rang] : undefined;
+    if (su) habitude = { nuit: !!su[0], phases: { jour: su[1], nuit: su[2] } };
     if (!habitude) {
       if (g.phases !== undefined || s.genre === 'maison') habitude = { nuit: !!g.nuit, phases: { jour: g.phases ?? 1, nuit: g.phases ?? 1 } };
       else {
@@ -630,14 +719,23 @@ export function fabriquer(d: Demande): Livraison {
     return { cle: d.cle, images, ms: performance.now() - debut };
   }
   const deja = new Set(d.deja);
-  const parties = mesurer(d.sujet, contenu, d.palier, d.nue);
+  const parties = mesurer(d.sujet, contenu, d.palier, d.nue, d.places, d.rapide ? d.cle : undefined);
+  const controle = !!d.rapide && !debordent.has(d.cle) && !!placesDeFamille(d.sujet);
   const ombres = contenu.ombres.map((o, i): OmbreFaite => ({ groupe: o.groupe, role: o.role, ...silhouettes(`${cleSujet}/${i}`, o.objets, d.palier, images, deja, contenu.climat) }));
   for (const p of parties) {
     if (d.roles && !d.roles.includes(p.couche)) continue;
     if (p.reflet && !d.variantes.includes('nuit')) continue;
     for (const v of p.nuit ? d.variantes : (['jour'] as const)) {
       const cle = cleImage(p, v, 0, p.palierBase, 0, 0);
-      if (!deja.has(cle)) images.push(peindreCase(p, contenu.groupes[p.rang]!.objets, contenu.heure, v, 0, p.palierBase, 0, 0, contenu.climat));
+      if (deja.has(cle)) continue;
+      try {
+        images.push(peindreCase(p, contenu.groupes[p.rang]!.objets, contenu.heure, v, 0, p.palierBase, 0, 0, contenu.climat, controle));
+      } catch (e) {
+        if (!(e instanceof Deborde)) throw e;
+        debordent.add(d.cle);
+        const l = fabriquer({ ...d, places: undefined });
+        return { ...l, ms: performance.now() - debut };
+      }
     }
   }
   const { lumieres, lumieresFermees, pastilles } = contenu;

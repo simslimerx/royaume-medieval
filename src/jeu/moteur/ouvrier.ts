@@ -1,6 +1,8 @@
 import type { Carte, TailleCarte } from '../../carte/contrat';
 import { genererCarte } from '../../carte';
 import { type Demande, type Livraison, fabriquer, poserCarte } from './atelier';
+import { EXTERIEUR } from '../../donnees/exterieur';
+import { MOBILIER } from '../../donnees/mobilier';
 import { ETAPES } from './etapes';
 import { TUILE_SOL } from './pavage';
 
@@ -13,8 +15,23 @@ const moi = self as unknown as { onmessage: ((e: MessageEvent<Message>) => void)
 
 /** Dessins faits pour rien, le temps que le navigateur compile les pinceaux. S'arrête dès qu'un vrai travail arrive. */
 let chauffe = 0;
+/** Essais déjà faits : on reprend où l'on en était. */
+let avancee = 0;
 const PLANTES = ['chene', 'sapin', 'bouleau', 'buisson', 'rocher_sauvage', 'fougere', 'hetre'];
 const PIECE = [[0, 0], [5, 0], [5, 4], [0, 4]].map(([x, y]) => ({ x: x!, y: y! }));
+
+/** Puis les objets que le joueur peut poser : leurs pinceaux se compilent aussi. */
+const FAMILLES = Object.entries({ ...EXTERIEUR, ...MOBILIER }).flatMap(([type, f]) => f.modeles.map((_, modele) => ({ type, modele, mode: f.mode })));
+const ESSAIS = 60;
+
+function famille(k: number): Demande {
+  const { type, modele, mode } = FAMILLES[k]!;
+  const { climat } = ETAPES[0]!;
+  return {
+    type: 'fiche', cle: `famille${k}`, nue: `famille${k}`, palier: 16, variantes: ['jour'], deja: [],
+    sujet: mode === 'trace' ? { genre: 'trace', type, modele, graine: k, ferme: false, trace: [{ x: 0, y: 0 }, { x: 4, y: 0 }], climat } : { genre: 'exterieur', type, modele, graine: k, angle: 0.3, echelle: 1, climat },
+  };
+}
 
 function essais(k: number, cote: number): Demande {
   const niveau = [32, 16, 8][k % 3]!;
@@ -28,12 +45,12 @@ function essais(k: number, cote: number): Demande {
 
 function chauffer(): void {
   const tour = ++chauffe;
-  const essai = genererCarte(1, 'petite');
-  let k = 0;
+  const essai = avancee < ESSAIS ? genererCarte(1, 'petite') : null;
   const suite = (): void => {
-    if (tour !== chauffe || k >= 90) return;
-    poserCarte(essai);
-    for (const i of fabriquer(essais(k++, essai.cote)).images) if ('close' in i.image) i.image.close();
+    if (tour !== chauffe || avancee >= ESSAIS + FAMILLES.length) return;
+    const k = avancee++;
+    if (essai) poserCarte(essai);
+    for (const i of fabriquer(k < ESSAIS ? essais(k, essai?.cote ?? 256) : famille(k - ESSAIS)).images) if ('close' in i.image) i.image.close();
     setTimeout(suite);
   };
   suite();

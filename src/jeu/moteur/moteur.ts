@@ -30,11 +30,11 @@ import { ligne, marquer, peindreTexte, peindreZone, placeTexte, remplirForme } f
 import { contourMasque, traitsVus } from './limites';
 import { FLAMMES_MAX, type LumierePosee, ecrireLumiere, porteeDe, versRvb } from './lumieres-gl';
 import { MiniCarte } from './mini-carte';
-import { ATTENTE_VUE, FONDU_VUE, Monde, PATIENCE } from './monde';
+import { ATTENTE_VUE, FONDU_VUE, Monde, PATIENCE, PATIENCE_VUE } from './monde';
 import { blocsNature } from './nature';
 import { type TuilePosee, niveauPour } from './pavage';
 import { type Repartition, contient, enveloppe, repartir, versMonde } from './placement';
-import { CRANS_HEURE, type Pose, type Sujet, angleDe, poseExterieur, poseLieu, poseMaison, poseMeuble, poseSauvage, poseSol, posesCheminee, posesTraces, saisonner, zoneModifiee } from './sujets';
+import { CRANS_HEURE, type Pose, type Sujet, angleDe, largeurRoute, poseExterieur, poseLieu, poseMaison, poseMeuble, poseSauvage, poseSol, posesCheminee, posesTraces, saisonner, zoneModifiee } from './sujets';
 
 export interface OptionsMoteur {
   /** Plafond de mémoire des images en cache, en Mo. Par défaut 96, ou 64 sur un appareil modeste. */
@@ -713,7 +713,7 @@ export class MoteurGl implements MoteurJeu {
   }
 
   /** Dessin partagé d'un arbre ou d'un rocher, pour l'atlas des forêts ; demandé s'il manque. */
-  private lireSauvage(s: Sauvage, palier: number, etape: Etape, visible: boolean): { fiche: Fiche; images: Map<Partie, Image> } | null {
+  private lireSauvage(s: Sauvage, palier: number, etape: Etape, visible: boolean, avance: number = PRIORITE.dessous): { fiche: Fiche; images: Map<Partie, Image> } | null {
     const cle = cleForet(s, palier, etape);
     const m = this.monde!;
     const f = this.fiches.lire(cle, this.image);
@@ -726,7 +726,7 @@ export class MoteurGl implements MoteurJeu {
       if (images.size === f.fiche.parties.length) return { fiche: f.fiche, images };
       this.fiches.oublier(cle);
     }
-    const priorite = etape === m.etape ? (visible ? PRIORITE.visible + 0.1 : PRIORITE.dessous) : this.urgenceVoisine(m) + (visible ? 0 : 0.5);
+    const priorite = etape === m.etape ? (visible ? PRIORITE.visible + 0.1 : avance) : this.urgenceVoisine(m) + (visible ? 0 : 0.5);
     this.chantier.vouloir(cle, priorite, () => ({ type: 'fiche', nue: `${poseSauvage(s).cle}@${palier}`, cle, sujet: saisonner(poseSauvage(s), etape).sujet, palier, variantes: ['jour'], deja: [] }));
     return null;
   }
@@ -752,7 +752,7 @@ export class MoteurGl implements MoteurJeu {
         pret = false;
         const { courante } = a.s;
         const { variantes, palier } = this;
-        this.chantier.vouloir(pose.cle, urgence, () => ({ type: 'fiche', nue: nue.cle, cle: pose.cle, sujet: pose.sujet, palier, variantes, deja: this.clesPresentes(courante) }));
+        this.chantier.vouloir(pose.cle, urgence, () => ({ type: 'fiche', rapide: !!this.monde, nue: nue.cle, cle: pose.cle, sujet: pose.sujet, palier, variantes, deja: this.clesPresentes(courante) }));
         continue;
       }
       const zone = this.versImage(a, this.zone);
@@ -798,8 +798,7 @@ export class MoteurGl implements MoteurJeu {
     // Rien ne bouge, on attend des images : redessiner sans cesse volerait du temps à ceux qui les peignent.
     const m = this.monde;
     if (m && t - this.activite >= CALME && !this.aFinirIci && !this.fondu && !this.lot && this.net && this.echangeA === null && !m.bouge && !this.naissent(t) && (this.manque || m.attenteDepuis !== null)) {
-      const patience = m.attenteDepuis !== null && t - m.attenteDepuis > PATIENCE;
-      if (patience || this.chantier.attendues > 0) this.aRefaire = true;
+      if ((m.attenteDepuis !== null && t - m.attenteDepuis > PATIENCE_VUE) || this.chantier.attendues > 0) this.aRefaire = true;
       return t - this.dessineA >= 70;
     }
     this.repos = !reste && t - this.activite >= REPOS_APRES && !(this.aFinir && t - Math.max(this.activite, this.arriveeA) < 3000);
@@ -1101,7 +1100,7 @@ export class MoteurGl implements MoteurJeu {
             s.commande = performance.now();
             this.demandees.set(pose.cle, { id: pose.id, serie: ++this.serie, sansAngle: pose.cleSansAngle, brouillon, debut: performance.now(), sujet });
             const deja = sujet.genre === 'maison' && s.courante ? this.clesPresentes(s.courante) : [];
-            return { type: 'fiche', nue: pose.nue?.cle, cle: pose.cle, sujet, palier, variantes, deja, roles };
+            return { type: 'fiche', rapide: !!this.monde, nue: pose.nue?.cle, cle: pose.cle, sujet, palier, variantes, deja, roles };
           });
         }
       }
@@ -1277,6 +1276,7 @@ export class MoteurGl implements MoteurJeu {
     if (this.etatCompare && !memeEtat(this.etatCompare, etat)) this.changeA = t;
     if (affichage.apercu) this.changeA = t;
     this.absents.clear();
+    this.routesAbsentes = false;
     // Vitesse du glissement, lissée : elle dit de quel côté préparer.
     const e = m.elan;
     const dt = Math.max(1, t - e.a);
@@ -1290,34 +1290,45 @@ export class MoteurGl implements MoteurJeu {
   private changeA = -Infinity;
   /** Familles de choses à l'écran dont un morceau n'est pas encore peint. */
   private readonly absents = new Set<string>();
+  private routesAbsentes = false;
 
   /** Presque plus de place : un préparatif lointain chasserait ce qu'on vient de voir, et il faudrait tout repeindre en revenant. */
   private get memoirePleine(): boolean {
     return this.images.poids > this.images.plafond * 0.8;
   }
 
-  /** Assez attendu, ou geste du joueur : on montre ce qui est prêt. */
+  /**
+   * Faut-il montrer ce qui est prêt sans attendre le reste ? Oui après un geste du joueur, ou si l'attente s'éternise. Oui aussi
+   * pendant que la carte glisse : chaque chose entre alors par le bord, entière, dès qu'elle est prête.
+   */
   private presse(m: Monde): boolean {
     const t = this.instant;
-    return t - this.changeA < 1500 || (m.attenteDepuis !== null && t - m.attenteDepuis > PATIENCE);
+    return t - this.changeA < 1500 || (!m.arrivee && t - this.activite < CALME) || (m.attenteDepuis !== null && t - m.attenteDepuis > PATIENCE_VUE);
   }
 
-  /** Retient les nouvelles venues à l'écran jusqu'à ce que la vue soit prête, puis les montre toutes ensemble. */
+  /**
+   * Retient les nouvelles venues jusqu'à ce que toute la vue soit prête, puis les montre d'un seul coup. Les routes, elles,
+   * viennent avec le sol, ensemble : elles sont demandées en premier, et rien n'est posé sur l'herbe avant elles.
+   */
   private accueillir(m: Monde, acteurs: Acteur[], t: number): Acteur[] {
-    const neuves = acteurs.filter((a) => a.pose.sujet.genre !== 'sauvage' && !m.montrees.has(a.pose.id) && seTouchent(a.emprise, this.zone));
     // De près, un arbre prend la place de son image d'atlas, déjà à l'écran : le retenir le ferait disparaître.
     for (const a of acteurs) if (a.pose.sujet.genre === 'sauvage' || !seTouchent(a.emprise, this.zone)) m.montrees.add(a.pose.id);
     if (m.montrees.size > 6000) m.montrees.clear();
+    const neuves = acteurs.filter((a) => a.pose.sujet.genre !== 'sauvage' && !m.montrees.has(a.pose.id) && seTouchent(a.emprise, this.zone));
     const attend = this.manque || this.absents.size > 0;
     if (!attend) m.attenteDepuis = null;
     else m.attenteDepuis ??= t;
     if (!neuves.length) return acteurs;
-    const presse = this.presse(m);
-    if (attend && !presse) return acteurs.filter((a) => m.montrees.has(a.pose.id));
+    const presse = !attend || this.presse(m);
+    const routesPretes = !this.routesAbsentes;
     // Une chose en plusieurs morceaux (route, clôture) paraît entière ou pas du tout.
-    const pretes = new Set(neuves.filter((a) => !this.absents.has(familleDe(a.pose.id))).map((a) => a.pose.id));
-    for (const id of pretes) m.montrees.add(id);
-    if (attend) m.attenteDepuis = t;
+    let montre = false;
+    for (const a of neuves) {
+      if (this.absents.has(familleDe(a.pose.id)) || !(presse || (routesPretes && enRoute(a.pose.sujet)))) continue;
+      m.montrees.add(a.pose.id);
+      montre ||= !enRoute(a.pose.sujet);
+    }
+    if (attend && montre) m.attenteDepuis = t;
     return acteurs.filter((a) => m.montrees.has(a.pose.id));
   }
 
@@ -1333,8 +1344,15 @@ export class MoteurGl implements MoteurJeu {
     if (n > 2) m.pavage.couvrir('sol', s.zone, n / 2, m.etape, PRIORITE.avance + 0.4, cacher);
     // Un écran de plus de chaque côté : le sol à demi-finesse, et les objets du joueur.
     const anneau = { x0: zone.x0 - 4 * l, y0: zone.y0 - 4 * h, x1: zone.x1 + 4 * l, y1: zone.y1 + 4 * h };
+    // D'abord un sol grossier, qui coûte seize fois moins et évite tout trou ; puis les arbres, et le sol à demi-finesse.
+    if (n > 4) m.pavage.couvrir('sol', anneau, n / 4, m.etape, PRIORITE.dessous - 0.25, cacher);
     if (n > 2) m.pavage.couvrir('sol', anneau, n / 2, m.etape, PRIORITE.dessous - 0.1, cacher);
     this.preparerObjets(m, etat, anneau, PRIORITE.dessous - 0.2);
+    const refaire = this.aRefaire;
+    if (this.palier === PALIER_FORET) this.preparerForet(m, etat, anneau, PALIER_FORET, PRIORITE.dessous - 0.15);
+    // Ce qui n'a pas pu être semé à temps attendra le prochain passage.
+    this.aRefaire = refaire;
+    this.manque = false;
     if (this.memoirePleine) return;
     // De quoi reculer jusqu'à la carte ancienne sans jamais montrer de trou.
     const { pres } = seuilsVueLointaine(this.largeur, this.hauteur);
@@ -1342,19 +1360,7 @@ export class MoteurGl implements MoteurJeu {
     m.pavage.couvrir('sol', { x0: this.cam.cx - dx, y0: this.cam.cy - dy, x1: this.cam.cx + dx, y1: this.cam.cy + dy }, 4, m.etape, PRIORITE.avance + 0.45, cacher);
     // Arbres et toits qu'on découvrira en reculant.
     const large = { x0: this.cam.cx - dx, y0: this.cam.cy - dy, x1: this.cam.cx + dx, y1: this.cam.cy + dy };
-    const vus = new Set<string>();
-    const refaire = this.aRefaire;
-    for (const b of this.blocsConnus(m, etat, large, 2)) {
-      for (const q of b.sauvages) {
-        const { cle } = poseSauvage(q);
-        if (vus.has(cle) || !estDecouvert(etat, q.x, q.y)) continue;
-        vus.add(cle);
-        this.lireSauvage(q, PALIERS_CARTE[0], m.etape, false);
-        // Les mêmes essences poussent un peu plus loin : prêtes d'avance, une forêt neuve paraît tout de suite.
-        if (this.palier === PALIER_FORET) this.lireSauvage(q, PALIER_FORET, m.etape, false);
-      }
-    }
-    // Ce qui n'a pas pu être semé à temps attendra le prochain passage.
+    this.preparerForet(m, etat, large, PALIERS_CARTE[0], PRIORITE.avance);
     this.aRefaire = refaire;
     this.manque = false;
     const { puissances } = this.repartirMeubles(etat);
@@ -1362,7 +1368,20 @@ export class MoteurGl implements MoteurJeu {
       const pose = saisonner(poseMaison(plan, puissances.get(plan.id) ?? []), m.etape);
       if (this.fiches.voir(pose.cle)) continue;
       const { variantes } = this;
-      this.chantier.vouloir(pose.cle, PRIORITE.avance, () => ({ type: 'fiche', nue: pose.nue?.cle, cle: pose.cle, sujet: pose.sujet, palier: 32, variantes, deja: [], roles: ['plancher', 'toit'] }));
+      this.chantier.vouloir(pose.cle, PRIORITE.avance, () => ({ type: 'fiche', rapide: !!this.monde, nue: pose.nue?.cle, cle: pose.cle, sujet: pose.sujet, palier: 32, variantes, deja: [], roles: ['plancher', 'toit'] }));
+    }
+  }
+
+  /** Demande d'avance les essences qui poussent dans une zone : une forêt neuve paraît alors tout de suite. */
+  private preparerForet(m: Monde, etat: EtatJeu, zone: Boite, palier: number, priorite: number): void {
+    const vus = new Set<string>();
+    for (const b of this.blocsConnus(m, etat, zone, 2)) {
+      for (const q of b.sauvages) {
+        const { cle } = poseSauvage(q);
+        if (vus.has(cle) || !estDecouvert(etat, q.x, q.y)) continue;
+        vus.add(cle);
+        this.lireSauvage(q, palier, m.etape, false, priorite);
+      }
     }
   }
 
@@ -1372,7 +1391,7 @@ export class MoteurGl implements MoteurJeu {
     const { variantes, palier } = this;
     const preparer = (nue: Pose, roles?: Couche[]): void => {
       const pose = saisonner(nue, m.etape);
-      if (!this.fiches.lire(pose.cle, this.image)) this.chantier.vouloir(pose.cle, priorite, () => ({ type: 'fiche', nue: pose.nue?.cle, cle: pose.cle, sujet: pose.sujet, palier, variantes, deja: [], roles }));
+      if (!this.fiches.lire(pose.cle, this.image)) this.chantier.vouloir(pose.cle, priorite, () => ({ type: 'fiche', rapide: !!this.monde, nue: pose.nue?.cle, cle: pose.cle, sujet: pose.sujet, palier, variantes, deja: [], roles }));
     };
     const { puissances } = this.repartirMeubles(etat);
     for (const plan of maisonsPres(etat.maisons, zone, 0)) preparer(poseMaison(plan, puissances.get(plan.id) ?? []), ['plancher', 'toit']);
@@ -1534,9 +1553,13 @@ export class MoteurGl implements MoteurJeu {
       for (const l of liste) scene.lumieres.push({ l: { ...l, ...poser(l), decoupe: l.decoupe ? l.decoupe.map(poser) : (piece ?? undefined) }, part });
     };
     const ajouter = (pose: Pose, attendu: Boite, options: { toit?: number; interieur?: boolean; roles?: Couche[]; dessous?: number; piece?: Vec[] | null; part?: number } = {}): boolean => {
-      const { s, f } = this.suivre(pose, options.dessous ?? (pose.id === 'sol' ? PRIORITE.sol : priorite(attendu)), t, options.roles);
+      const route = !!monde && enRoute(pose.sujet);
+      const { s, f } = this.suivre(pose, options.dessous ?? (pose.id === 'sol' ? PRIORITE.sol : priorite(attendu) - (route ? 0.05 : 0)), t, options.roles);
       if (!f) {
-        if (monde && options.dessous === undefined && !this.chantier.aRate(pose.cle) && seTouchent(attendu, this.zone)) this.absents.add(familleDe(pose.id));
+        if (monde && options.dessous === undefined && !this.chantier.aRate(pose.cle) && seTouchent(attendu, this.zone)) {
+          this.absents.add(familleDe(pose.id));
+          this.routesAbsentes ||= route;
+        }
         return false;
       }
       if (options.dessous !== undefined) return true;
@@ -3024,6 +3047,7 @@ const memoireCarte = (): number => {
   const go = (navigator as { deviceMemory?: number }).deviceMemory ?? 8;
   return go <= 2 ? 64 : go <= 4 ? 96 : 120;
 };
+const enRoute = (s: Sujet): boolean => s.genre === 'trace' && (!!s.pont || largeurRoute(s.type) > 0);
 const familleDe = (id: string): string => (id.startsWith('t:') ? id.split('/')[0]! : id);
 const memePlace = (a: Partie, b: Partie): boolean => a.couche === b.couche && a.boite.x0 === b.boite.x0 && a.boite.y0 === b.boite.y0 && a.boite.x1 === b.boite.x1 && a.boite.y1 === b.boite.y1;
 const TOUT: Boite = { x0: -1e4, y0: -1e4, x1: 1e4, y1: 1e4 };
