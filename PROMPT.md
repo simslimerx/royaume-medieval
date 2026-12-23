@@ -217,7 +217,7 @@ Tout se pose librement, avec rotation, comme les meubles. La liste détaillée e
 
 Clôtures, haies et routes se tracent d'un geste du doigt. Les plantes poussent et changent avec les saisons. Chaque lumière éclaire réellement la nuit. Les beaux aménagements augmentent le bonheur et la valeur des parcelles voisines.
 
-## 8. Les ressources (46, plus 3 ajoutées)
+## 8. Les ressources (46, plus 12 ajoutées)
 
 - **Primaires (21)** : bois, pierre, argile, sable, charbon, fer, cuivre, or, marbre, lapis-lazuli, émeraude, diamant, blé, riz, légumes, légumes de serre, fruits, laine, lait, poisson, peaux
 - **Construction (8)** : planches, briques, tuiles, verre, pierre taillée, marbre poli, clous, chaux
@@ -230,7 +230,15 @@ Les ressources se débloquent progressivement. Au départ : bois, pierre, blé, 
 
 **Décisions du créateur sur les recettes :**
 
-- Trois ressources s'ajoutent aux 46, pour des chaînes plus réalistes : fourrage (nourrit les bêtes), suif (graisse, pour les bougies) et graines et plants (pour le jardin). Total : 49.
+- Douze ressources s'ajoutent aux 46, pour des chaînes plus réalistes. Total : 58.
+  - fourrage (nourrit les bêtes), suif (graisse, pour les bougies des pauvres), graines et plants (pour le jardin) ;
+  - plomb (toit de plomb, fenêtres à losanges, vitraux) et ardoise (toits), tirés de la montagne ;
+  - paille (chaume, paillasses, torchis), obtenue en même temps que le blé ;
+  - osier (paniers, clôture tressée, clayonnage), qui pousse sur les rives ;
+  - cire et miel, produits par des ruches : la cire fait les belles bougies des chandeliers et des lustres ;
+  - teinture (tissus de couleur : couvertures, tapis, coussins, auvents, fanions) ;
+  - plumes (édredons et oreillers des lits riches) ;
+  - sel (conserve la viande et le poisson, bon produit de commerce).
 - Les bijoux existent en trois sortes : au lapis-lazuli (les moins chers), à l'émeraude, au diamant (les plus chers).
 - La serre est un vrai bâtiment en verre, à construire. Elle produit des légumes toute l'année.
 - Au niveau 1, la « bougie » est une mèche de fortune (paille et bois résineux) que le paysan fabrique lui-même. Les vraies bougies de suif arrivent au niveau 2.
