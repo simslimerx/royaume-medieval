@@ -28,6 +28,8 @@ export interface Plan {
   finition: Finition;
   /** Finition offerte à cet exemplaire (à défaut, celle d'origine) : seulement le bois, le métal et les ornements du bâti. */
   bati: Finition;
+  /** 0 : aucune ; 1 à 4 : accessoires ajoutés à un meuble de pierre ou de métal (voir `garnitures.ts`). */
+  garniture: number;
   /** Usure propre à cet exemplaire, 0..1. */
   usure: number;
   /** Tirage 0..1 stable, un `k` par usage. */
@@ -37,7 +39,7 @@ export interface Plan {
 }
 
 /** Ce que voient les fonctions de literie et de contenu : le meuble, sans la finition offerte. Le compilateur y veille. */
-export type PlanFiche = Omit<Plan, 'bati'>;
+export type PlanFiche = Omit<Plan, 'bati' | 'garniture'>;
 
 export type Dessinateur = (p: Plan) => ObjetScene[];
 

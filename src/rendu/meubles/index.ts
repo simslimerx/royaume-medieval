@@ -10,9 +10,11 @@ import { baignoireBois, bassine, seau } from './bains';
 import { bureauSimple, comptoir, ecritoire, tablette } from './bureaux';
 import { baignoireMetal, bassin, cuveDrap } from './bains-nobles';
 import { bureauRiche } from './bureaux-nobles';
+import { armoireForte, bourseCuir, coffreDeBois, coffreFort, potCache, tresorRoyal } from './coffres';
 import { cheminee, fourneau } from './cuissons-nobles';
 import { atrePierre, foyer } from './feux';
 import { fourDouble, fourPain } from './fours';
+import { garnir } from './garnitures';
 import { litBois, paillasse } from './lits';
 import { litPlanches, litSculpte } from './lits-ouvrages';
 import { litACiel } from './lits-nobles';
@@ -20,6 +22,7 @@ import { candelabre, lampeHuile, lustre, torchere } from './luminaires-nobles';
 import { bougie, chandelier, lanterne, torche } from './luminaires';
 import type { Dessinateur, Plan } from './outils';
 import { plantePot } from './plantes';
+import { armoireEtoffes, caisse, casierVin, cellier, coffreGrain, gardeManger, huchePain, jarre, ratelierOutils, sacsGrain, saloir } from './reserves';
 import { coffre, etagere } from './rangements';
 import { meubleBas, meubleHaut } from './rangements-nobles';
 import { banc, chaise } from './sieges';
@@ -110,6 +113,27 @@ const DESSINS: Record<IdMeuble, Dessinateur> = {
   torchere,
   lustre,
   lustre_diamants: lustre,
+  // Trésor et réserves.
+  pot_cache: potCache,
+  bourse_cuir: bourseCuir,
+  cassette: coffreDeBois,
+  coffre_serrure: coffreDeBois,
+  coffre_cloute: coffreDeBois,
+  coffre_fort: coffreFort,
+  coffre_fort_scelle: coffreFort,
+  armoire_forte: armoireForte,
+  tresor_royal: tresorRoyal,
+  sacs_grain: sacsGrain,
+  jarre,
+  caisse,
+  huche_pain: huchePain,
+  saloir,
+  ratelier_outils: ratelierOutils,
+  garde_manger: gardeManger,
+  casier_vin: casierVin,
+  coffre_grain: coffreGrain,
+  cellier,
+  armoire_etoffes: armoireEtoffes,
 };
 
 export interface OptionsMeuble {
@@ -122,10 +146,13 @@ export interface OptionsMeuble {
   /** Couleur principale : couverture, tapis, nappe, ou bois quand il n'y a pas de tissu. */
   teinte?: string;
   /**
-   * Finition offerte à ce meuble ; par défaut celle de sa fiche. Embellit le bâti seulement : le meuble reste le même.
-   * Sans effet sur les dessins des niveaux 1 à 4, ni sur les fiches `finitionVisible: false`.
+   * Finition offerte à ce meuble ; par défaut celle de sa fiche. Elle embellit le bâti, ou, sur les meubles de pierre et de
+   * métal (`amelioration: 'garniture'`), ajoute des accessoires si elle est plus riche que celle de la fiche.
+   * Sans effet sur les dessins des niveaux 1 à 4.
    */
   finition?: IdFinition;
+  /** Garniture imposée, de 0 à 4, pour les fiches `amelioration: 'garniture'` ; à défaut, déduite de la finition offerte. */
+  garniture?: number;
 }
 
 function preparer(fiche: FicheMeuble, o: OptionsMeuble): Plan {
@@ -133,6 +160,9 @@ function preparer(fiche: FicheMeuble, o: OptionsMeuble): Plan {
   const n = fiche.modeles.length;
   const libre = fiche.id === 'tapis';
   const tirage = (k: number): number => hacher(graine, k, 771);
+  const origine = FINITIONS[fiche.finition ?? 'brut'];
+  const offerte = FINITIONS[o.finition ?? fiche.finition ?? 'brut'];
+  const garnie = fiche.amelioration === 'garniture';
   return {
     fiche,
     l: (libre && o.l) || fiche.l,
@@ -140,8 +170,10 @@ function preparer(fiche: FicheMeuble, o: OptionsMeuble): Plan {
     graine,
     modele: (((Math.trunc(o.modele ?? 0) || 0) % n) + n) % n,
     teinte: o.teinte,
-    finition: FINITIONS[fiche.finition ?? 'brut'],
-    bati: FINITIONS[(fiche.finitionVisible !== false && o.finition) || fiche.finition || 'brut'],
+    finition: origine,
+    bati: garnie || !o.finition ? origine : offerte,
+    // Sculpté, marqueté, doré, serti : crans 1 à 4.
+    garniture: garnie ? Math.max(0, Math.min(4, Math.round(o.garniture ?? (offerte.niveau > origine.niveau ? offerte.niveau - 5 : 0)))) : 0,
     usure: 0.15 + 0.7 * tirage(0),
     tirage,
     nuance: (couleur, k, force = 0.1) => varierDe(couleur, tirage(k + 100), tirage(k + 200), force),
@@ -155,5 +187,6 @@ function preparer(fiche: FicheMeuble, o: OptionsMeuble): Plan {
 export function creerMeuble(type: string, x: number, y: number, angle: number, options: OptionsMeuble = {}): ObjetScene[] {
   const fiche = MEUBLES[type];
   if (!fiche) throw new Error(`Meuble inconnu : ${type}`);
-  return DESSINS[type as IdMeuble](preparer(fiche, options)).map((o) => placer(o, x, y, angle));
+  const p = preparer(fiche, options);
+  return garnir(DESSINS[type as IdMeuble](p), p).map((o) => placer(o, x, y, angle));
 }

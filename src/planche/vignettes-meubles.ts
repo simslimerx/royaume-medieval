@@ -393,6 +393,23 @@ export const vignettes: Vignette[] = [
   ameliorerOuAcheter('Bains', 'pierre', ['baignoire_bois', 'cuve_drap', 'baignoire_cuivre', 'baignoire_etain', 'bain_pierre', 'bassin_marbre']),
   ameliorerOuAcheter('Lumières', 'pierre', ['chandelier', 'lampe_huile', 'candelabre', 'torchere', 'lustre', 'lustre_diamants']),
 
+  ...neufs('Trésor : du pot caché au trésor royal', 1.75, 'pierre', ['pot_cache', 'bourse_cuir', 'cassette', 'coffre_serrure', 'coffre_cloute', 'coffre_fort', 'coffre_fort_scelle', 'armoire_forte', 'tresor_royal'], 'dos'),
+  ...neufs('Réserves de la maison', 1.3, 'pierre', ['sacs_grain', 'jarre', 'caisse', 'huche_pain', 'saloir', 'ratelier_outils', 'garde_manger', 'casier_vin', 'coffre_grain', 'cellier', 'armoire_etoffes'], 'dos'),
+  ameliorerOuAcheter('Trésor', 'pierre', ['coffre_serrure', 'coffre_cloute', 'coffre_fort', 'coffre_fort_scelle', 'armoire_forte', 'tresor_royal']),
+  ameliorerOuAcheter('Réserves', 'pierre', ['garde_manger', 'coffre_grain', 'cellier', 'armoire_etoffes']),
+  // ---- Les quatre crans de garniture des meubles de pierre et de métal du sommet de l'échelle.
+  ...(['cuisine_marbre', 'bassin_marbre', 'trone', 'lustre_diamants'] as const).map((id): Vignette => {
+    const f = MEUBLES[id]!;
+    const pas = f.l + 0.3;
+    return {
+      titre: `${f.nom} : garniture de plus en plus riche`,
+      largeurM: pas * 5,
+      hauteurM: f.h + 0.5,
+      echelle: 1.9,
+      construire: () => [sol(pas * 5, f.h + 0.5, 'pierre', 3), ...[0, 1, 2, 3, 4].flatMap((garniture) => creerMeuble(id, pas * (garniture + 0.5), f.h / 2 + 0.2, 0, { garniture, graine: 7 }).map((o) => confiner(o, pas * 5, f.h + 0.5)))],
+    };
+  }),
+
   // ---- Deux pièces entières, pour juger de l'ensemble.
   piece('Une chambre royale', 8.4, 6.6, 'marbre', 'marbre', [
     ['tapis', 4.2, 3.9, 0, 0, { l: 4.4, h: 2.7, teinte: '#7c1c3f' }],
@@ -424,5 +441,27 @@ export const vignettes: Vignette[] = [
     ['table_marbre', 4.7, 5.72, 0, 1],
     ['lustre', 3.25, 3.6, 0, 1],
     ['lustre', 6.15, 3.6, 0, 1],
+  ]),
+  piece('Un cellier bien rempli', 7.4, 5.2, 'pierre', 'pierre', [
+    ['cellier', 1.55, 0.72, 0, 0],
+    ['garde_manger', 3.55, 0.72, 0, 0],
+    ['casier_vin', 5.15, 0.67, 0, 0],
+    ['jarre', 6.35, 0.72, 0, 2],
+    ['jarre', 6.75, 1.3, 0, 1],
+    ['ratelier_outils', 0.57, 2.35, -Math.PI / 2, 0],
+    ['coffre_grain', 6.65, 2.75, Math.PI / 2, 1],
+    ['huche_pain', 0.67, 3.75, -Math.PI / 2, 0],
+    ['sacs_grain', 6.45, 4.35, 0, 0],
+    ['sacs_grain', 5.45, 4.45, 0.1, 1],
+    ['caisse', 2.75, 2.7, 0.05, 1],
+    ['caisse', 3.6, 2.65, -0.06, 2],
+    ['caisse', 3.1, 3.45, 0.12, 0],
+    ['saloir', 4.75, 2.75, 0.1, 0],
+    ['saloir', 2.0, 4.4, 0, 1],
+    ['cassette', 1.1, 4.45, 0.1, 0],
+    ['tonneau', 4.45, 4.5, 0, 0],
+    ['panier', 3.75, 4.45, 0, 1],
+    ['jarre', 3.0, 4.5, 0, 0],
+    ['lanterne', 4.15, 3.5, 0.3, 0],
   ]),
 ];

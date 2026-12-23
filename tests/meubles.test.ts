@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FINITIONS, type IdFinition } from '../src/donnees/finitions';
 import { MEUBLES, listerMeubles } from '../src/donnees/meubles';
+import { GROUPES, RESSOURCES } from '../src/donnees/ressources';
 import { envPourHeure } from '../src/rendu/env';
 import type { PlanMaison } from '../src/modele/plan';
 import type { Lumiere, ObjetScene } from '../src/rendu/contrat';
@@ -139,10 +140,12 @@ describe('meubles', () => {
   }, 60_000);
 
   /** Tous les ordres donnés au contexte, dans l'ordre : deux dessins identiques donnent la même suite. */
-  const tracer = (id: string, options: { modele: number; finition?: IdFinition }): string => {
+  const tracer = (id: string, options: { modele: number; finition?: IdFinition; garniture?: number }, ombre = true): string => {
     const suite: string[] = [];
     const propre = (v: unknown): unknown => (typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : typeof v === 'string' ? v : typeof v);
     const base = fauxContexte().ctx as unknown as Record<string, unknown>;
+    // Comme un vrai contexte : `restore` rend l'opacité d'avant `save`.
+    const opacites: unknown[] = [];
     const degrade = (): object => ({ addColorStop: (t: number, c: string) => suite.push(`stop ${propre(t)} ${c}`) });
     const ctx = new Proxy(base, {
       get: (cible, cle: string) => {
@@ -150,6 +153,8 @@ describe('meubles', () => {
         const valeur = cible[cle];
         return typeof valeur !== 'function' ? valeur : (...args: unknown[]) => {
           suite.push(`${cle} ${JSON.stringify(args.map(propre))}`);
+          if (cle === 'save') opacites.push(cible.globalAlpha);
+          else if (cle === 'restore') cible.globalAlpha = opacites.pop() ?? 1;
           return (valeur as (...a: unknown[]) => unknown)(...args);
         };
       },
@@ -161,29 +166,31 @@ describe('meubles', () => {
     }) as unknown as CanvasRenderingContext2D;
     for (const o of creerMeuble(id, 0, 0, 0, { ...options, graine: 21 })) {
       o.dessiner(ctx, nuit);
-      o.dessinerOmbre?.(ctx, nuit);
+      if (ombre) o.dessinerOmbre?.(ctx, nuit);
     }
     return suite.join('\n');
   };
 
-  it('garde le même dessin quand la finition offerte est celle de la fiche, ou quand rien n’est à embellir', () => {
+  const garnis = listerMeubles().filter((q) => q.amelioration === 'garniture');
+  const batis = listerMeubles().filter((q) => q.finition && q.amelioration !== 'garniture');
+
+  it('garde le même dessin quand la finition offerte est celle de la fiche', () => {
     for (const f of listerMeubles().filter((q) => q.finition)) {
       for (let modele = 0; modele < f.modeles.length; modele++) {
         const defaut = tracer(f.id, { modele });
         expect(tracer(f.id, { modele, finition: f.finition }) === defaut, f.id).toBe(true);
         if (modele) continue;
         // Un niveau plus haut (ou plus bas, tout en haut de l'échelle), et le bois brut.
-        const voisine = Object.values(FINITIONS).find((q) => q.niveau === (f.niveau < 9 ? f.niveau + 1 : 8))!.id as IdFinition;
-        for (const finition of [voisine, 'brut'] as const) {
-          expect(tracer(f.id, { modele, finition }) !== defaut, `${f.id}, ${finition}`).toBe(f.finitionVisible !== false);
-        }
+        const voisine = Object.values(FINITIONS).find((q) => q.niveau === (f.niveau < 9 ? f.niveau + 1 : 8))!;
+        const change = (q: { niveau: number }): boolean => f.amelioration !== 'garniture' || q.niveau > f.niveau;
+        for (const q of [voisine, FINITIONS.brut]) expect(tracer(f.id, { modele, finition: q.id as IdFinition }) !== defaut, `${f.id}, ${q.id}`).toBe(change(q));
       }
     }
   }, 60_000);
 
-  it('améliorer ne touche ni aux tissus, ni aux objets posés, ni à la forme', () => {
+  it('améliorer le bâti ne touche ni aux tissus, ni aux objets posés, ni à la forme', () => {
     let total = 0;
-    for (const f of listerMeubles().filter((q) => q.finition)) {
+    for (const f of batis) {
       for (let modele = 0; modele < f.modeles.length; modele++) {
         const releve = (finition?: IdFinition): string[] => {
           contenu.length = 0;
@@ -195,8 +202,50 @@ describe('meubles', () => {
         for (const finition of Object.keys(FINITIONS) as IdFinition[]) expect(releve(finition), `${f.id}, modèle ${modele}, ${finition}`).toEqual(origine);
       }
     }
-    expect(total).toBeGreaterThan(500);
+    expect(total).toBeGreaterThan(400);
   }, 60_000);
+
+  it('une garniture ajoute au dessin de base sans rien lui retirer, et de plus en plus', () => {
+    expect(garnis).toHaveLength(17);
+    for (const f of garnis) {
+      for (let modele = 0; modele < f.modeles.length; modele++) {
+        const base = tracer(f.id, { modele, garniture: 0 }, false);
+        expect(tracer(f.id, { modele }, false) === base, f.id).toBe(true);
+        // Le dessin de base, sans la mise en place du meuble dans le monde : il doit se retrouver d'un seul tenant.
+        const corps = base.slice(base.indexOf('scale [1,1]') + 11, base.lastIndexOf('restore []'));
+        let avant = base.length;
+        for (const garniture of [1, 2, 3, 4]) {
+          const garni = tracer(f.id, { modele, garniture }, false);
+          expect(garni.includes(corps), `${f.id}, cran ${garniture}`).toBe(true);
+          expect(garni.length, `${f.id}, cran ${garniture}`).toBeGreaterThan(avant);
+          avant = garni.length;
+        }
+      }
+    }
+    // Une finition plus riche donne le cran correspondant ; jamais de garniture pour une finition égale ou plus simple.
+    expect(tracer('fourneau_brique', { modele: 0, finition: 'dore' }) === tracer('fourneau_brique', { modele: 0, garniture: 3 })).toBe(true);
+    expect(tracer('bain_pierre', { modele: 0, finition: 'cire' }) === tracer('bain_pierre', { modele: 0 })).toBe(true);
+    const lumiere = (garniture: number): unknown => creerMeuble('candelabre', 0, 0, 0, { garniture }).flatMap((o) => o.lumieres?.(nuit) ?? []);
+    expect(lumiere(4)).toEqual(lumiere(0));
+  }, 60_000);
+
+  it('donne une capacité à chaque trésor et à chaque réserve', () => {
+    const tresors = listerMeubles().filter((f) => f.categorie === 'tresor').sort((a, b) => a.niveau - b.niveau);
+    expect(tresors.map((f) => f.niveau)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    const or = tresors.map((f) => (f.capacite && 'or' in f.capacite ? f.capacite.or : 0));
+    or.forEach((n, i) => expect(n, tresors[i]!.id).toBeGreaterThan(i ? or[i - 1]! : 0));
+    const reserves = listerMeubles().filter((f) => f.categorie === 'reserve');
+    expect(reserves).toHaveLength(11);
+    for (const f of reserves) {
+      const c = f.capacite;
+      if (!c || !('quantite' in c)) throw new Error(`${f.id} : capacité de réserve absente`);
+      expect(c.quantite, f.id).toBeGreaterThan(0);
+      expect(c.ressources.length + (c.groupes?.length ?? 0), f.id).toBeGreaterThan(0);
+      for (const r of c.ressources) expect(RESSOURCES[r], `${f.id}, ${r}`).toBeDefined();
+      for (const g of c.groupes ?? []) expect(GROUPES[g], `${f.id}, ${g}`).toBeDefined();
+    }
+    for (const f of listerMeubles()) expect(!!f.capacite, f.id).toBe(f.categorie === 'tresor' || f.categorie === 'reserve');
+  });
 
   it('suspend les lustres : ombre détachée, qui garde les mêmes formes à toute heure', () => {
     const suspendus = listerMeubles().filter((f) => f.suspendu);

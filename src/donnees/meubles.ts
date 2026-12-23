@@ -1,10 +1,11 @@
 import type { IdFinition } from './finitions';
+import type { GroupeRessource, IdRessource } from './ressources';
 
 /**
  * Catalogue des meubles, lu par le dessin et par le jeu. Aucun dessin ici.
  * Ajouter un meuble = une fiche ici + une fonction dans le registre de `src/rendu/meubles/index.ts`.
  */
-export type CategorieMeuble = 'lit' | 'rangement' | 'cuisson' | 'table' | 'siege' | 'bureau' | 'bain' | 'lumiere' | 'decor';
+export type CategorieMeuble = 'lit' | 'rangement' | 'cuisson' | 'table' | 'siege' | 'bureau' | 'bain' | 'lumiere' | 'decor' | 'tresor' | 'reserve';
 
 export interface FicheMeuble {
   id: string;
@@ -26,12 +27,31 @@ export interface FicheMeuble {
   lumiere: boolean;
   /** Puissance de la lumière ; présent si et seulement si `lumiere`. La clarté d'une pièce est la somme de ses sources. */
   eclairage?: Eclairage;
+  /** Ce que le meuble met à l'abri. PROPOSITIONS : rien ne les lit encore, l'économie viendra plus tard. */
+  capacite?: CapaciteTresor | CapaciteReserve;
   /** Pend du plafond : se pose au-dessus des autres meubles et ne gêne pas le passage. */
   suspendu?: boolean;
   /** Matières et ornements (voir `finitions.ts`) ; absent : le dessin a les siens. */
   finition?: IdFinition;
-  /** `false` : meuble de pierre ou de métal, sans bâti à embellir ; une autre finition n'y change rien, ne pas proposer de l'améliorer. */
+  /**
+   * Comment le meuble s'améliore. `bati` (par défaut) : bois, ferrures et ornements plus riches. `garniture` : meuble de pierre
+   * ou de métal, qui garde son dessin et reçoit en plus des accessoires (batterie de cuivre, tapis, parfums, guirlandes...).
+   */
+  amelioration?: 'bati' | 'garniture';
+  /** `false` : rien à améliorer, ne pas le proposer (pot caché, sacs de grain, jarre). */
   finitionVisible?: boolean;
+}
+
+/** Trésor : nombre de pièces. */
+export interface CapaciteTresor {
+  or: number;
+}
+
+/** Réserve : nombre d'unités, toutes ressources confondues, et ce qu'elle accepte (ids, ou groupes entiers). */
+export interface CapaciteReserve {
+  quantite: number;
+  ressources: readonly IdRessource[];
+  groupes?: readonly GroupeRessource[];
 }
 
 export interface Eclairage {
@@ -92,11 +112,11 @@ const FICHES = {
   cabinet_tiroirs: { nom: 'Cabinet à tiroirs', categorie: 'rangement', niveau: 7, finition: 'marquete', l: 1.5, h: 0.65, hauteur: 1.5, modeles: ['Sablier et aigle de bronze', 'Mappemonde et coquillage'], contreMur: true },
   armoire_marquetee: { nom: 'Armoire marquetée', categorie: 'rangement', niveau: 8, finition: 'dore', l: 1.65, h: 0.72, hauteur: 2.2, modeles: ['Rosaces, porcelaine bleue', 'Soleils, porcelaine rouge', 'Rinceaux, porcelaine verte'], contreMur: true },
   armoire_joyaux: { nom: 'Armoire à joyaux', categorie: 'rangement', niveau: 9, finition: 'serti', l: 1.8, h: 0.78, hauteur: 2.3, modeles: ['Émeraudes', 'Lapis-lazuli', 'Diamants'], contreMur: true },
-  fourneau_brique: { nom: 'Fourneau de brique', categorie: 'cuisson', niveau: 5, finition: 'cire', finitionVisible: false, l: 1.8, h: 0.95, hauteur: 0.95, modeles: ['Marmite et poêle', 'Chaudron et bouilloire'], contreMur: true, lumiere: true, eclairage: { rayon: 3.6, intensite: 1.05 } },
-  cuisiniere_pierre: { nom: 'Cuisinière en pierre', categorie: 'cuisson', niveau: 6, finition: 'sculpte', finitionVisible: false, l: 2.1, h: 1.0, hauteur: 1, modeles: ['Pierre blonde et cuivres', 'Pierre grise et cuivres'], contreMur: true, lumiere: true, eclairage: { rayon: 3.8, intensite: 1.1 } },
-  cheminee_tournebroche: { nom: 'Cheminée à tournebroche', categorie: 'cuisson', niveau: 7, finition: 'marquete', finitionVisible: false, l: 2.3, h: 1.0, hauteur: 2.2, modeles: ['Cochon à la broche', 'Volailles à la broche'], contreMur: true, lumiere: true, eclairage: { rayon: 4.5, intensite: 1.15 } },
-  grande_cheminee: { nom: 'Grande cheminée', categorie: 'cuisson', niveau: 8, finition: 'dore', finitionVisible: false, l: 2.6, h: 1.0, hauteur: 2.6, modeles: ['Marbre blanc et écu', 'Marbre vert et écu'], contreMur: true, lumiere: true, eclairage: { rayon: 5, intensite: 1.2 } },
-  cuisine_marbre: { nom: 'Cuisine en marbre', categorie: 'cuisson', niveau: 9, finition: 'serti', finitionVisible: false, l: 3.0, h: 1.1, hauteur: 1.1, modeles: ['Marbre blanc et or', 'Marbre vert et or'], contreMur: true, lumiere: true, eclairage: { rayon: 5.2, intensite: 1.2 } },
+  fourneau_brique: { nom: 'Fourneau de brique', categorie: 'cuisson', niveau: 5, finition: 'cire', amelioration: 'garniture', l: 1.8, h: 0.95, hauteur: 0.95, modeles: ['Marmite et poêle', 'Chaudron et bouilloire'], contreMur: true, lumiere: true, eclairage: { rayon: 3.6, intensite: 1.05 } },
+  cuisiniere_pierre: { nom: 'Cuisinière en pierre', categorie: 'cuisson', niveau: 6, finition: 'sculpte', amelioration: 'garniture', l: 2.1, h: 1.0, hauteur: 1, modeles: ['Pierre blonde et cuivres', 'Pierre grise et cuivres'], contreMur: true, lumiere: true, eclairage: { rayon: 3.8, intensite: 1.1 } },
+  cheminee_tournebroche: { nom: 'Cheminée à tournebroche', categorie: 'cuisson', niveau: 7, finition: 'marquete', amelioration: 'garniture', l: 2.3, h: 1.0, hauteur: 2.2, modeles: ['Cochon à la broche', 'Volailles à la broche'], contreMur: true, lumiere: true, eclairage: { rayon: 4.5, intensite: 1.15 } },
+  grande_cheminee: { nom: 'Grande cheminée', categorie: 'cuisson', niveau: 8, finition: 'dore', amelioration: 'garniture', l: 2.6, h: 1.0, hauteur: 2.6, modeles: ['Marbre blanc et écu', 'Marbre vert et écu'], contreMur: true, lumiere: true, eclairage: { rayon: 5, intensite: 1.2 } },
+  cuisine_marbre: { nom: 'Cuisine en marbre', categorie: 'cuisson', niveau: 9, finition: 'serti', amelioration: 'garniture', l: 3.0, h: 1.1, hauteur: 1.1, modeles: ['Marbre blanc et or', 'Marbre vert et or'], contreMur: true, lumiere: true, eclairage: { rayon: 5.2, intensite: 1.2 } },
   table_ronde: { nom: 'Table ronde', categorie: 'table', niveau: 5, finition: 'cire', l: 1.5, h: 1.5, hauteur: 0.78, modeles: ['Rose des vents et goûter', 'Napperon et fruits', 'Dressée pour quatre'] },
   table_sculptee: { nom: 'Table sculptée', categorie: 'table', niveau: 6, finition: 'sculpte', l: 2.2, h: 1.1, hauteur: 0.8, modeles: ['Argenterie et volaille', 'Chemin à glands', 'Chandelier et coupes'] },
   table_marquetee: { nom: 'Table marquetée', categorie: 'table', niveau: 7, finition: 'marquete', l: 2.4, h: 1.15, hauteur: 0.8, modeles: ['Rosaces et porcelaine', 'Échiquier', 'Bouquet et coupes'] },
@@ -106,22 +126,44 @@ const FICHES = {
   fauteuil: { nom: 'Fauteuil', categorie: 'siege', niveau: 6, finition: 'sculpte', l: 0.8, h: 0.8, hauteur: 1.1, modeles: ['Rouge', 'Cuir brun', 'Vert et coussin'] },
   canape: { nom: 'Canapé', categorie: 'siege', niveau: 7, finition: 'marquete', l: 2.0, h: 0.85, hauteur: 1, modeles: ['Velours cramoisi', 'Velours bleu nuit', 'Velours prune'] },
   fauteuil_brode: { nom: 'Fauteuil brodé', categorie: 'siege', niveau: 8, finition: 'dore', l: 0.9, h: 0.9, hauteur: 1.25, modeles: ['Soie ivoire aux roses', 'Soie bleue aux lys', 'Soie verte aux rinceaux'] },
-  trone: { nom: 'Trône', categorie: 'siege', niveau: 9, finition: 'serti', finitionVisible: false, l: 1.25, h: 1.25, hauteur: 1.9, modeles: ['Pourpre', 'Lapis', 'Émeraude'] },
+  trone: { nom: 'Trône', categorie: 'siege', niveau: 9, finition: 'serti', amelioration: 'garniture', l: 1.25, h: 1.25, hauteur: 1.9, modeles: ['Pourpre', 'Lapis', 'Émeraude'] },
   bureau_casiers: { nom: 'Bureau à casiers', categorie: 'bureau', niveau: 5, finition: 'cire', l: 1.5, h: 0.85, hauteur: 1.2, modeles: ['Rouleaux et registres', 'Lettres et bourse'], contreMur: true },
   secretaire: { nom: 'Secrétaire', categorie: 'bureau', niveau: 6, finition: 'sculpte', l: 1.55, h: 0.88, hauteur: 1.4, modeles: ['Cuir vert', 'Cuir rouge'], contreMur: true },
   table_ecriture: { nom: 'Table d’écriture marquetée', categorie: 'bureau', niveau: 7, finition: 'marquete', l: 1.8, h: 0.9, hauteur: 0.8, modeles: ['Losanges et longue-vue', 'Étoiles et mappemonde'] },
   bureau_marbre: { nom: 'Bureau en marbre', categorie: 'bureau', niveau: 8, finition: 'dore', l: 2.0, h: 1.0, hauteur: 0.82, modeles: ['Marbre blanc et chartes', 'Marbre vert et carte'] },
   cabinet_royal: { nom: 'Cabinet royal', categorie: 'bureau', niveau: 9, finition: 'serti', l: 2.4, h: 1.2, hauteur: 1.6, modeles: ['Lapis et chartes royales', 'Émeraude et carte du royaume'], contreMur: true },
   cuve_drap: { nom: 'Cuve doublée de drap', categorie: 'bain', niveau: 5, finition: 'cire', l: 1.7, h: 0.95, hauteur: 0.75, modeles: ['Drap blanc à liseré rouge', 'Drap écru à liseré bleu'] },
-  baignoire_cuivre: { nom: 'Baignoire en cuivre', categorie: 'bain', niveau: 6, finition: 'sculpte', finitionVisible: false, l: 1.8, h: 0.95, hauteur: 0.75, modeles: ['Cuivre martelé', 'Cuivre rouge et serviette'] },
-  baignoire_etain: { nom: 'Baignoire d’étain', categorie: 'bain', niveau: 7, finition: 'marquete', finitionVisible: false, l: 1.9, h: 1.0, hauteur: 0.78, modeles: ['Bord à perles', 'Frise gravée et pétales'] },
-  bain_pierre: { nom: 'Bain en pierre', categorie: 'bain', niveau: 8, finition: 'dore', finitionVisible: false, l: 2.1, h: 1.45, hauteur: 0.7, modeles: ['Pierre blonde', 'Pierre grise et mosaïque'] },
-  bassin_marbre: { nom: 'Bassin en marbre', categorie: 'bain', niveau: 9, finition: 'serti', finitionVisible: false, l: 2.5, h: 1.85, hauteur: 0.6, modeles: ['Fond de lapis', 'Fond d’émeraude'] },
-  lampe_huile: { nom: 'Lampe à huile', categorie: 'lumiere', niveau: 5, finition: 'cire', finitionVisible: false, l: 0.36, h: 0.36, hauteur: 0.3, modeles: ['À un bec', 'À trois becs'], lumiere: true, eclairage: { rayon: 3.1, intensite: 0.92 } },
-  candelabre: { nom: 'Candélabre', categorie: 'lumiere', niveau: 6, finition: 'sculpte', finitionVisible: false, l: 0.7, h: 0.7, hauteur: 1.6, modeles: ['À sept bougies', 'À neuf bougies'], lumiere: true, eclairage: { rayon: 4, intensite: 0.85 } },
-  torchere: { nom: 'Torchère', categorie: 'lumiere', niveau: 7, finition: 'marquete', finitionVisible: false, l: 0.6, h: 0.6, hauteur: 1.8, modeles: ['Vasque de bronze', 'Vasque d’argent'], lumiere: true, eclairage: { rayon: 4.4, intensite: 1 } },
+  baignoire_cuivre: { nom: 'Baignoire en cuivre', categorie: 'bain', niveau: 6, finition: 'sculpte', amelioration: 'garniture', l: 1.8, h: 0.95, hauteur: 0.75, modeles: ['Cuivre martelé', 'Cuivre rouge et serviette'] },
+  baignoire_etain: { nom: 'Baignoire d’étain', categorie: 'bain', niveau: 7, finition: 'marquete', amelioration: 'garniture', l: 1.9, h: 1.0, hauteur: 0.78, modeles: ['Bord à perles', 'Frise gravée et pétales'] },
+  bain_pierre: { nom: 'Bain en pierre', categorie: 'bain', niveau: 8, finition: 'dore', amelioration: 'garniture', l: 2.1, h: 1.45, hauteur: 0.7, modeles: ['Pierre blonde', 'Pierre grise et mosaïque'] },
+  bassin_marbre: { nom: 'Bassin en marbre', categorie: 'bain', niveau: 9, finition: 'serti', amelioration: 'garniture', l: 2.5, h: 1.85, hauteur: 0.6, modeles: ['Fond de lapis', 'Fond d’émeraude'] },
+  lampe_huile: { nom: 'Lampe à huile', categorie: 'lumiere', niveau: 5, finition: 'cire', amelioration: 'garniture', l: 0.36, h: 0.36, hauteur: 0.3, modeles: ['À un bec', 'À trois becs'], lumiere: true, eclairage: { rayon: 3.1, intensite: 0.92 } },
+  candelabre: { nom: 'Candélabre', categorie: 'lumiere', niveau: 6, finition: 'sculpte', amelioration: 'garniture', l: 0.7, h: 0.7, hauteur: 1.6, modeles: ['À sept bougies', 'À neuf bougies'], lumiere: true, eclairage: { rayon: 4, intensite: 0.85 } },
+  torchere: { nom: 'Torchère', categorie: 'lumiere', niveau: 7, finition: 'marquete', amelioration: 'garniture', l: 0.6, h: 0.6, hauteur: 1.8, modeles: ['Vasque de bronze', 'Vasque d’argent'], lumiere: true, eclairage: { rayon: 4.4, intensite: 1 } },
   lustre: { nom: 'Lustre', categorie: 'lumiere', niveau: 8, finition: 'dore', l: 1.2, h: 1.2, hauteur: 2.2, modeles: ['Roue de bois et laiton', 'Couronne dorée'], lumiere: true, eclairage: { rayon: 6, intensite: 0.9 }, suspendu: true },
-  lustre_diamants: { nom: 'Lustre à diamants', categorie: 'lumiere', niveau: 9, finition: 'serti', finitionVisible: false, l: 1.5, h: 1.5, hauteur: 2.2, modeles: ['Diamants', 'Diamants et saphirs'], lumiere: true, eclairage: { rayon: 7.5, intensite: 1 }, suspendu: true },
+  lustre_diamants: { nom: 'Lustre à diamants', categorie: 'lumiere', niveau: 9, finition: 'serti', amelioration: 'garniture', l: 1.5, h: 1.5, hauteur: 2.2, modeles: ['Diamants', 'Diamants et saphirs'], lumiere: true, eclairage: { rayon: 7.5, intensite: 1 }, suspendu: true },
+  // Trésor : où la famille garde son or. Capacités proposées (en pièces), à régler avec l'économie.
+  pot_cache: { nom: 'Pot de terre caché', categorie: 'tresor', niveau: 1, l: 0.35, h: 0.35, hauteur: 0.1, modeles: ['Sous une pierre plate', 'Sous une lame de plancher'], finitionVisible: false, capacite: { or: 50 } },
+  bourse_cuir: { nom: 'Bourse et coffret', categorie: 'tresor', niveau: 2, finition: 'huile', l: 0.4, h: 0.3, hauteur: 0.18, modeles: ['Coffret ouvert et bourse', 'Coffret fermé et deux bourses'], capacite: { or: 150 } },
+  cassette: { nom: 'Cassette ferrée', categorie: 'tresor', niveau: 3, finition: 'huile', l: 0.5, h: 0.35, hauteur: 0.28, modeles: ['Fermée au cadenas', 'Ouverte sur les pièces'], capacite: { or: 500 } },
+  coffre_serrure: { nom: 'Coffre à serrure', categorie: 'tresor', niveau: 4, finition: 'verni', l: 0.9, h: 0.55, hauteur: 0.55, modeles: ['Fermé, gros cadenas', 'Entrouvert', 'Ouvert et plein'], contreMur: true, capacite: { or: 1500 } },
+  coffre_cloute: { nom: 'Coffre clouté', categorie: 'tresor', niveau: 5, finition: 'cire', l: 1.0, h: 0.6, hauteur: 0.6, modeles: ['Fermé, deux cadenas', 'Entrouvert', 'Ouvert et plein'], contreMur: true, capacite: { or: 4000 } },
+  coffre_fort: { nom: 'Coffre-fort', categorie: 'tresor', niveau: 6, finition: 'sculpte', amelioration: 'garniture', l: 1.0, h: 0.7, hauteur: 0.7, modeles: ['Fermé, trois serrures et clé', 'Entrouvert', 'Ouvert sur les bourses'], contreMur: true, capacite: { or: 10000 } },
+  coffre_fort_scelle: { nom: 'Coffre-fort scellé', categorie: 'tresor', niveau: 7, finition: 'marquete', amelioration: 'garniture', l: 1.1, h: 0.75, hauteur: 0.75, modeles: ['Chaînes croisées', 'Ouvert sur les lingots'], contreMur: true, capacite: { or: 25000 } },
+  armoire_forte: { nom: 'Armoire forte', categorie: 'tresor', niveau: 8, finition: 'dore', amelioration: 'garniture', l: 1.4, h: 0.7, hauteur: 2, modeles: ['Vantaux clos', 'Ouverte sur les sacs d’or'], contreMur: true, capacite: { or: 50000 } },
+  tresor_royal: { nom: 'Trésor royal', categorie: 'tresor', niveau: 9, finition: 'serti', l: 2.0, h: 1.2, hauteur: 0.8, modeles: ['Tapis pourpre', 'Tapis lapis', 'Tapis émeraude'], capacite: { or: 100000 } },
+  // Réserves : où la maison garde ses ressources. Capacités proposées (en unités de ressource).
+  sacs_grain: { nom: 'Sacs de grain', categorie: 'reserve', niveau: 1, l: 0.8, h: 0.6, hauteur: 0.55, modeles: ['Trois sacs', 'Deux gros sacs', 'Blé et riz'], finitionVisible: false, capacite: { quantite: 12, ressources: ['ble', 'riz', 'farine', 'graines_plants'] } },
+  jarre: { nom: 'Jarre de terre', categorie: 'reserve', niveau: 1, l: 0.5, h: 0.5, hauteur: 0.7, modeles: ['Fermée d’un linge', 'Pleine d’eau', 'Pleine d’olives'], finitionVisible: false, capacite: { quantite: 6, ressources: ['lait', 'miel', 'fruits', 'legumes', 'suif'] } },
+  caisse: { nom: 'Caisse de bois', categorie: 'reserve', niveau: 2, finition: 'huile', l: 0.7, h: 0.7, hauteur: 0.5, modeles: ['Clouée', 'Légumes dans la paille', 'Pleine de pommes'], capacite: { quantite: 20, ressources: ['legumes', 'legumes_serre', 'fruits', 'paille', 'poterie', 'clous', 'charbon'] } },
+  huche_pain: { nom: 'Huche à pain', categorie: 'reserve', niveau: 2, finition: 'huile', l: 1.0, h: 0.5, hauteur: 0.8, modeles: ['Miches rondes', 'Pains longs et miches'], contreMur: true, capacite: { quantite: 16, ressources: ['pain', 'farine'] } },
+  saloir: { nom: 'Saloir', categorie: 'reserve', niveau: 3, finition: 'huile', l: 0.8, h: 0.6, hauteur: 0.6, modeles: ['Jambons et lard', 'Poissons au sel'], capacite: { quantite: 18, ressources: ['viande', 'poisson', 'poisson_fume', 'sel'] } },
+  ratelier_outils: { nom: 'Râtelier à outils', categorie: 'reserve', niveau: 3, finition: 'huile', l: 1.4, h: 0.3, hauteur: 1.7, modeles: ['Outils des champs', 'Outils du bâtiment'], contreMur: true, capacite: { quantite: 12, ressources: ['outils'] } },
+  garde_manger: { nom: 'Garde-manger', categorie: 'reserve', niveau: 4, finition: 'verni', l: 1.3, h: 0.6, hauteur: 1.8, modeles: ['Porte droite ouverte', 'Porte gauche ouverte'], contreMur: true, capacite: { quantite: 40, ressources: [], groupes: ['nourriture'] } },
+  casier_vin: { nom: 'Casier à vin', categorie: 'reserve', niveau: 4, finition: 'verni', l: 1.4, h: 0.5, hauteur: 1.2, modeles: ['Tonnelets à droite', 'Tonnelets à gauche'], contreMur: true, capacite: { quantite: 24, ressources: ['vin', 'biere'] } },
+  coffre_grain: { nom: 'Maie à grain', categorie: 'reserve', niveau: 5, finition: 'cire', l: 1.6, h: 0.7, hauteur: 0.9, modeles: ['Fermée, mesure et pelle', 'Ouverte sur le blé'], contreMur: true, capacite: { quantite: 80, ressources: ['ble', 'riz', 'farine', 'graines_plants'] } },
+  cellier: { nom: 'Rayonnage de cellier', categorie: 'reserve', niveau: 6, finition: 'sculpte', l: 2.0, h: 0.6, hauteur: 2, modeles: ['Jarres d’abord', 'Sacs d’abord', 'Paniers d’abord'], contreMur: true, capacite: { quantite: 120, ressources: ['ble', 'riz', 'legumes', 'fruits', 'lait', 'sel', 'poterie', 'bougies', 'suif', 'cire'], groupes: ['nourriture'] } },
+  armoire_etoffes: { nom: 'Armoire à étoffes', categorie: 'reserve', niveau: 7, finition: 'marquete', l: 1.6, h: 0.7, hauteur: 2, modeles: ['Du rouge au violet', 'Du violet au rouge'], contreMur: true, capacite: { quantite: 100, ressources: ['tissu', 'laine', 'vetements', 'cuir', 'peaux', 'tapis', 'plumes', 'teinture'] } },
 } satisfies Record<string, Fiche>;
 
 export type IdMeuble = keyof typeof FICHES;
