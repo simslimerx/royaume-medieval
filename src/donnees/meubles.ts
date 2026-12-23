@@ -68,6 +68,9 @@ export interface Eclairage {
 
 type Fiche = Omit<FicheMeuble, 'id' | 'contreMur' | 'lumiere'> & { contreMur?: boolean; lumiere?: boolean };
 
+/** Profondeur commune, en mètres, à tous les plans de travail : on mélange les niveaux le long d'un mur sans décrochement. */
+export const PROFONDEUR_PLAN = 0.65;
+
 const FICHES = {
   paillasse: { nom: 'Paillasse', categorie: 'lit', niveau: 1, l: 0.9, h: 1.9, hauteur: 0.2, modeles: ['Tas de paille sur toile', 'Sac de toile rapiécé', 'Cadre de rondins'] },
   lit_bois: { nom: 'Lit en bois', categorie: 'lit', niveau: 3, l: 1.2, h: 2.0, hauteur: 0.55, modeles: ['Couverture rouge', 'Couverture verte à carreaux', 'Couverture bleue à rayures'] },
@@ -170,15 +173,15 @@ const FICHES = {
   cellier: { nom: 'Rayonnage de cellier', categorie: 'reserve', niveau: 6, finition: 'sculpte', l: 2.0, h: 0.6, hauteur: 2, modeles: ['Jarres d’abord', 'Sacs d’abord', 'Paniers d’abord'], contreMur: true, capacite: { quantite: 120, ressources: ['ble', 'riz', 'legumes', 'fruits', 'lait', 'sel', 'poterie', 'bougies', 'suif', 'cire'], groupes: ['nourriture'] } },
   armoire_etoffes: { nom: 'Armoire à étoffes', categorie: 'reserve', niveau: 7, finition: 'marquete', l: 1.6, h: 0.7, hauteur: 2, modeles: ['Du rouge au violet', 'Du violet au rouge'], contreMur: true, capacite: { quantite: 100, ressources: ['tissu', 'laine', 'vetements', 'cuir', 'peaux', 'tapis', 'plumes', 'teinture'] } },
   // Plans de travail : dos au mur, bords droits, pour s'aligner et former une cuisine. Nombre de postes proposé.
-  billot: { nom: 'Billot de cuisine', categorie: 'preparation', niveau: 1, l: 0.6, h: 0.6, hauteur: 0.9, modeles: ['Tronc scié', 'Bloc de bois debout'], contreMur: true, finitionVisible: false, usage: { postes: 1 } },
-  table_cuisine: { nom: 'Table de cuisine', categorie: 'preparation', niveau: 2, finition: 'huile', l: 1.2, h: 0.6, hauteur: 0.9, modeles: ['Légumes et torchon', 'Pain et oignons'], contreMur: true, usage: { postes: 1 } },
-  etabli_cuisine: { nom: 'Plan de travail à étagère', categorie: 'preparation', niveau: 3, finition: 'huile', l: 1.4, h: 0.6, hauteur: 0.9, modeles: ['Marmites et pain', 'Herbes séchées et fromage'], contreMur: true, usage: { postes: 1 } },
-  comptoir_cuisine: { nom: 'Comptoir à tiroirs', categorie: 'preparation', niveau: 4, finition: 'verni', l: 1.6, h: 0.6, hauteur: 0.9, modeles: ['Volaille', 'Poissons'], contreMur: true, usage: { postes: 2 } },
-  plan_carrele: { nom: 'Plan de travail carrelé', categorie: 'preparation', niveau: 5, finition: 'cire', l: 1.6, h: 0.65, hauteur: 0.9, modeles: ['Terre cuite et cuivres', 'Damier et épices'], contreMur: true, usage: { postes: 2 } },
-  pierre_eau: { nom: 'Comptoir de pierre à évier', categorie: 'preparation', niveau: 6, finition: 'sculpte', l: 1.8, h: 0.65, hauteur: 0.9, modeles: ['Pierre blonde, évier à gauche', 'Pierre grise, évier à droite'], contreMur: true, usage: { postes: 2 } },
-  comptoir_patissier: { nom: 'Comptoir de pâtissier', categorie: 'preparation', niveau: 7, finition: 'marquete', l: 2.0, h: 0.7, hauteur: 0.9, modeles: ['Pâte étalée et tartes', 'Brioches et crème'], contreMur: true, usage: { postes: 3 } },
-  comptoir_marbre: { nom: 'Comptoir de marbre', categorie: 'preparation', niveau: 8, finition: 'dore', l: 2.2, h: 0.7, hauteur: 0.9, modeles: ['Marbre blanc et faisans', 'Marbre vert et volaille', 'Marbre rose et faisan'], contreMur: true, usage: { postes: 3 } },
-  office_royal: { nom: 'Office royal', categorie: 'preparation', niveau: 9, finition: 'serti', l: 2.6, h: 0.8, hauteur: 0.9, modeles: ['Marbre blanc et or', 'Marbre de nuit et or'], contreMur: true, usage: { postes: 4 } },
+  billot: { nom: 'Billot de cuisine', categorie: 'preparation', niveau: 1, l: PROFONDEUR_PLAN, h: PROFONDEUR_PLAN, hauteur: 0.9, modeles: ['Tronc scié', 'Bloc de bois debout'], contreMur: true, finitionVisible: false, usage: { postes: 1 } },
+  table_cuisine: { nom: 'Table de cuisine', categorie: 'preparation', niveau: 2, finition: 'huile', l: 1.2, h: PROFONDEUR_PLAN, hauteur: 0.9, modeles: ['Légumes et torchon', 'Pain et oignons'], contreMur: true, usage: { postes: 1 } },
+  etabli_cuisine: { nom: 'Plan de travail à étagère', categorie: 'preparation', niveau: 3, finition: 'huile', l: 1.4, h: PROFONDEUR_PLAN, hauteur: 0.9, modeles: ['Marmites et pain', 'Herbes séchées et fromage'], contreMur: true, usage: { postes: 1 } },
+  comptoir_cuisine: { nom: 'Comptoir à tiroirs', categorie: 'preparation', niveau: 4, finition: 'verni', l: 1.6, h: PROFONDEUR_PLAN, hauteur: 0.9, modeles: ['Volaille', 'Poissons'], contreMur: true, usage: { postes: 2 } },
+  plan_carrele: { nom: 'Plan de travail carrelé', categorie: 'preparation', niveau: 5, finition: 'cire', l: 1.6, h: PROFONDEUR_PLAN, hauteur: 0.9, modeles: ['Terre cuite et cuivres', 'Damier et épices'], contreMur: true, usage: { postes: 2 } },
+  pierre_eau: { nom: 'Comptoir de pierre à évier', categorie: 'preparation', niveau: 6, finition: 'sculpte', l: 1.8, h: PROFONDEUR_PLAN, hauteur: 0.9, modeles: ['Pierre blonde, évier à gauche', 'Pierre grise, évier à droite'], contreMur: true, usage: { postes: 2 } },
+  comptoir_patissier: { nom: 'Comptoir de pâtissier', categorie: 'preparation', niveau: 7, finition: 'marquete', l: 2.0, h: PROFONDEUR_PLAN, hauteur: 0.9, modeles: ['Pâte étalée et tartes', 'Brioches et crème'], contreMur: true, usage: { postes: 3 } },
+  comptoir_marbre: { nom: 'Comptoir de marbre', categorie: 'preparation', niveau: 8, finition: 'dore', l: 2.2, h: PROFONDEUR_PLAN, hauteur: 0.9, modeles: ['Marbre blanc et faisans', 'Marbre vert et volaille', 'Marbre rose et faisan'], contreMur: true, usage: { postes: 3 } },
+  office_royal: { nom: 'Office royal', categorie: 'preparation', niveau: 9, finition: 'serti', l: 2.6, h: PROFONDEUR_PLAN, hauteur: 0.9, modeles: ['Marbre blanc et or', 'Marbre de nuit et or'], contreMur: true, usage: { postes: 4 } },
 } satisfies Record<string, Fiche>;
 
 export type IdMeuble = keyof typeof FICHES;

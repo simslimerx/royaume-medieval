@@ -370,7 +370,7 @@ const GARNIS: Record<string, readonly Etal[]> = {
     (ctx, p, d) => {
       const g = p.graine;
       const x = d.s * p.l * 0.09;
-      pate(ctx, x + 0.02, -0.06, 0.2, 0.115, g);
+      pate(ctx, x + 0.02, -0.045, 0.2, 0.1, g);
       rouleau(ctx, x, 0.12, 0.42, 0.12, '#b8804a', g);
       boisseau(ctx, d.s * -0.42, -0.13, 0.1, '#b98a5a', '#f6f0e2', g);
       tarte(ctx, d.s * -0.77, -0.06, 0.14, p.modele === 2 ? '#e0a53a' : '#a32f3a', g);
@@ -516,17 +516,17 @@ function festin(ctx: Ctx, p: Plan, d: Dessus): void {
   ctx.scale(0.88, 0.88);
   pieceMontee(ctx, or, g);
   ctx.restore();
-  cloche(ctx, s * -0.62, -0.05, 0.19, ARGENT, or, g, PIERRES.emeraude);
-  cloche(ctx, s * 0.62, -0.05, 0.19, ARGENT, or, g + 1, PIERRES.rubis);
-  plateauDe(ctx, s * 1.05, -0.11, 0.15, 0.12, or, g, () => {
-    for (const [i, c] of ['#7f5fc0', '#c25a86', '#3f9f8a', '#e0ac2f'].entries()) flacon(ctx, s * 1.05 + (i - 1.5) * 0.064, -0.11 + (i % 2 ? 0.03 : -0.03), 0.034, c, eclaircir(or, 0.2), g + i);
+  cloche(ctx, s * -0.62, -0.03, 0.17, ARGENT, or, g, PIERRES.emeraude);
+  cloche(ctx, s * 0.62, -0.03, 0.17, ARGENT, or, g + 1, PIERRES.rubis);
+  plateauDe(ctx, s * 1.05, -0.085, 0.15, 0.105, or, g, () => {
+    for (const [i, c] of ['#7f5fc0', '#c25a86', '#3f9f8a', '#e0ac2f'].entries()) flacon(ctx, s * 1.05 + (i - 1.5) * 0.064, -0.085 + (i % 2 ? 0.028 : -0.028), 0.032, c, eclaircir(or, 0.2), g + i);
   });
-  pyramide(ctx, s * -1.03, -0.08, 0.16, or, g);
-  for (const [i, u] of [-0.36, -0.29].entries()) coupe(ctx, s * u, i ? 0.05 : 0.17, 0.05, or, g + i);
-  for (let i = 0; i < 5; i++) boule(ctx, s * (0.86 + i * 0.075), 0.13, 0.034, ['#efc3cf', '#cfe3b8', '#f3dfa0', '#d8c6ea', '#efc3cf'][i]!, g + i);
-  for (let i = 0; i < 4; i++) cuillere(ctx, s * (-0.86 - i * 0.085), 0.15, 0.13, Math.PI / 2, or);
-  if (modele) for (const u of [0.33, 0.41]) bouteille(ctx, s * u, 0.17, 0.036, '#6d2434', g);
-  else tarte(ctx, s * 0.37, 0.16, 0.07, '#a32f3a', g);
+  pyramide(ctx, s * -1.03, -0.055, 0.14, or, g);
+  for (const [i, u] of [-0.36, -0.29].entries()) coupe(ctx, s * u, i ? 0.03 : 0.14, 0.05, or, g + i);
+  for (let i = 0; i < 5; i++) boule(ctx, s * (0.86 + i * 0.075), 0.12, 0.034, ['#efc3cf', '#cfe3b8', '#f3dfa0', '#d8c6ea', '#efc3cf'][i]!, g + i);
+  for (let i = 0; i < 4; i++) cuillere(ctx, s * (-0.86 - i * 0.085), 0.145, 0.11, Math.PI / 2, or);
+  if (modele) for (const u of [0.33, 0.41]) bouteille(ctx, s * u, 0.145, 0.036, '#6d2434', g);
+  else tarte(ctx, s * 0.37, 0.135, 0.062, '#a32f3a', g);
 }
 
 /** Rangée de tiroirs sous le bord : façades à boutons, l'un entrouvert sur les couverts. */

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FINITIONS, type IdFinition } from '../src/donnees/finitions';
-import { MEUBLES, listerMeubles } from '../src/donnees/meubles';
+import { PROFONDEUR_PLAN, MEUBLES, listerMeubles } from '../src/donnees/meubles';
 import { GROUPES, RESSOURCES } from '../src/donnees/ressources';
 import { envPourHeure } from '../src/rendu/env';
 import type { PlanMaison } from '../src/modele/plan';
@@ -254,6 +254,8 @@ describe('meubles', () => {
       const postes = f.usage?.postes ?? 0;
       expect(Number.isInteger(postes) && postes >= avant, f.id).toBe(true);
       expect(f.contreMur, f.id).toBe(true);
+      // Tous de la même profondeur : ils s'alignent même quand on mélange les niveaux.
+      expect(f.h, f.id).toBe(PROFONDEUR_PLAN);
       avant = postes;
     }
     for (const f of listerMeubles()) expect(!!f.usage, f.id).toBe(f.categorie === 'preparation');
