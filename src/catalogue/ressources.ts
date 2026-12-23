@@ -1,12 +1,12 @@
 import { METIERS } from '../donnees/metiers';
 import { type CapaciteReserve, type CapaciteTresor, MEUBLES } from '../donnees/meubles';
 import { ficheMobilier } from '../donnees/mobilier';
-import { BATIMENTS, COPRODUCTIONS, RECETTES_FINITIONS, SORTES_BIJOUX, TRANSFORMATIONS, type Transformation } from '../donnees/recettes';
+import { COPRODUCTIONS, RECETTES_FINITIONS, SORTES_BIJOUX, TRANSFORMATIONS, type Transformation } from '../donnees/recettes';
 import { type FicheRessource, GROUPES, type GroupeRessource, type IdRessource, RESSOURCES, TERRAINS } from '../donnees/ressources';
 import { coutRessource, nombre, quantiteEnClair } from '../economie';
 import { type Addition, chiffrer, coutsDe, prixEnClair } from './couts';
 import { type EntreeFinition, listerFinitions } from './finitions';
-import { type EntreeCatalogue, type SourceCatalogue, estRuche, estSerre, filtreTexte } from './index';
+import { type EntreeCatalogue, type SourceCatalogue, estRuche, filtreTexte } from './index';
 import { accordsDe } from './mots';
 
 /** Les ressources du catalogue : d'où elles viennent, comment on les fabrique, à quoi elles servent. Tout vient des données. */
@@ -64,8 +64,8 @@ export interface Fabrication extends Addition {
   lieu: string;
   /** Ce que le même travail donne en plus. */
   aussi?: EntreeRessource[];
-  /** Le bâtiment à construire d'abord. */
-  batiment?: { nom: string; niveau: number; surface: number; addition: Addition };
+  /** Objets du dehors dont un au moins doit être posé d'abord, comme une serre. */
+  objets?: readonly string[];
 }
 
 /** Comment on la fabrique. Vide : elle se récolte ou s'achète. Les bijoux ont une recette par sorte. */
@@ -74,10 +74,9 @@ export function fabricationsDe(id: IdRessource): Fabrication[] {
   const parUnite = `Soit ${prixEnClair(ressource(id).valeur)} par ${RESSOURCES[id].unite}.`;
   const t = transformationDe(id);
   if (t) {
-    const b = t.batiment === undefined ? undefined : BATIMENTS[t.batiment];
     return [{
       ...chiffrer(t, { titre: `Pour ${quantiteEnClair(id, t.produit)}`, note: t.produit === 1 ? undefined : parUnite }), lieu: t.atelier,
-      batiment: b && { nom: b.nom, niveau: b.niveau, surface: b.surface, addition: chiffrer(b, { titre: `${b.nom} de ${nombre(b.surface)} m²` }) },
+      objets: t.objets,
     }];
   }
   const c = coproductionDe(id);
@@ -91,7 +90,7 @@ export function fabricationsDe(id: IdRessource): Fabrication[] {
 }
 
 export interface Usages {
-  ressources: { r: EntreeRessource; /** Ce qui s'en sert, si ce n'est pas la ressource elle-même : une sorte de bijou, un bâtiment. */ nom?: string }[];
+  ressources: { r: EntreeRessource; /** Ce qui s'en sert, si ce n'est pas la ressource elle-même : une sorte de bijou. */ nom?: string }[];
   finitions: EntreeFinition[];
   meubles: EntreeCatalogue[];
   construction: EntreeCatalogue[];
@@ -117,7 +116,6 @@ export function indexerUsages(entrees: readonly EntreeCatalogue[], couts: (e: En
     }
     const t = transformationDe(r.id);
     chaque((t ?? coproductionDe(r.id))?.materiaux ?? {}, (u) => u.ressources.push({ r }));
-    if (t?.batiment !== undefined) chaque(BATIMENTS[t.batiment]!.materiaux, (u) => u.ressources.push({ r, nom: BATIMENTS[t.batiment!]!.nom }));
   }
   for (const f of listerFinitions()) if (f.id !== 'brut') chaque(RECETTES_FINITIONS[f.id].materiaux, (u) => u.finitions.push(f));
   for (const e of [...entrees].sort((a, b) => (a.niveau ?? 0) - (b.niveau ?? 0))) {
@@ -128,9 +126,9 @@ export function indexerUsages(entrees: readonly EntreeCatalogue[], couts: (e: En
 
 export function chercherRessources(texte: string): EntreeRessource[] {
   const correspond = filtreTexte(texte);
-  // « serre » trouve les légumes qui y poussent, « bijou au diamant » les bijoux.
+  // « bijou au diamant » trouve les bijoux.
   const autresNoms = (r: EntreeRessource): string[] =>
-    r.id === 'bijoux' ? Object.values(SORTES_BIJOUX).map((b) => b.nom) : [BATIMENTS[transformationDe(r.id)?.batiment ?? '']?.nom ?? ''];
+    r.id === 'bijoux' ? Object.values(SORTES_BIJOUX).map((b) => b.nom) : [];
   return listerRessources().flatMap((g) => g.entrees).filter((r) => correspond(r.nom) || autresNoms(r).some((n) => correspond(r.nom, n)));
 }
 
@@ -159,7 +157,7 @@ export function capaciteDe(e: EntreeCatalogue): Capacite | undefined {
 /** Ce qu'un objet fait pousser ou récolter : le miel et la cire des ruches, les légumes des serres. */
 export function produitsDe(e: EntreeCatalogue): EntreeRessource[] {
   if (estRuche(e)) return (Object.keys(COPRODUCTIONS.rucher?.produits ?? {}) as IdRessource[]).map(ressource);
-  if (estSerre(e)) return (Object.keys(TRANSFORMATIONS) as IdRessource[]).filter((id) => transformationDe(id)?.batiment === 'serre').map(ressource);
+  if (e.source === 'mobilier') return (Object.keys(TRANSFORMATIONS) as IdRessource[]).filter((id) => transformationDe(id)?.objets?.includes(e.id)).map(ressource);
   return [];
 }
 

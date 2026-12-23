@@ -12,7 +12,7 @@ try {
     '/src/economie/index.ts', '/src/donnees/ressources.ts', '/src/donnees/metiers.ts', '/src/donnees/recettes.ts', '/src/donnees/meubles.ts',
     '/src/donnees/exterieur.ts', '/src/donnees/mobilier.ts', '/src/donnees/materiaux.ts', '/src/donnees/ouvertures.ts', '/src/donnees/plans.ts', '/src/donnees/niveaux.ts', '/src/donnees/finitions.ts',
   ].map(charger));
-  const { pieces, nombre, recetteEnClair, coutRessource, coutRecette, coutMeuble, coutExterieur, coutBatiment, coutBijou, coutAmelioration, devisMaison, additionner, materiauxEnClair, joursEnClair, valeurDemolition } = eco;
+  const { pieces, nombre, recetteEnClair, coutRessource, coutRecette, coutMeuble, coutExterieur, coutBijou, coutAmelioration, devisMaison, additionner, materiauxEnClair, joursEnClair, valeurDemolition } = eco;
 
   const lignes = [];
   const ecrire = (...l) => lignes.push(...l, '');
@@ -41,13 +41,14 @@ try {
   const devis = PLANS.map((plan) => ({ plan, d: devisMaison(plan.maison), meubles: additionner(plan.meubles.map((m) => coutMeuble(m.type, m))) }));
   const bijoux = Object.entries(R.SORTES_BIJOUX).map(([id, b]) => ({ ...b, cout: coutBijou(id).total }));
   ecrire('## Quelques repères', 'En jours de salaire d’un paysan, s’il ne dépensait rien d’autre :');
+  const SERRES = R.TRANSFORMATIONS.legumes_serre.objets;
   const reperes = [
     ['Une miche de pain', coutRessource('pain')],
     ...['paillasse', 'coffre', 'table_bois', 'lit_bois', 'lit_sculpte', 'trone', 'baldaquin_dore'].filter((id) => MEUBLES[id]).map((id) => [MEUBLES[id].nom, coutMeuble(id).total]),
     ['Planter un chêne', coutExterieur('chene').total],
     ['Clôture de piquets, 20 m', coutExterieur('cloture_piquets', 20).total],
     ...devis.map(({ plan, d }) => [plan.nom, d.total]),
-    ...Object.values(R.BATIMENTS).map((b) => [`${b.nom} de ${b.surface} m²`, coutRecette(b).total]),
+    ...SERRES.map((id) => [MOBILIER[id].nom, coutExterieur(id).total]),
     ...bijoux.map((b) => [b.nom, b.cout]),
   ];
   tableau(['Achat', 'Coût:', 'Travail d’un paysan:'], reperes.map(([nom, c]) => [nom, pieces(c), duree(c)]));
@@ -82,14 +83,14 @@ try {
   ecrire('### Les trois sortes de bijoux', 'Quand le jeu parle d’un bijou sans préciser, il compte le moins cher.');
   tableau(['Bijou', 'Niv.:', 'Recette', 'Coût:'], bijoux.map((b) => [b.nom, b.niveau, recetteEnClair(b), pieces(b.cout)]));
 
-  ecrire('### La serre', 'Un bâtiment en verre à construire une fois ; ensuite, elle donne des légumes toute l’année.');
-  tableau(['Bâtiment', 'Niv.:', 'Recette', 'Coût:'], Object.entries(R.BATIMENTS).map(([id, b]) => [`${b.nom} de ${b.surface} m²`, b.niveau, recetteEnClair(b), pieces(coutBatiment(id).total)]));
-
-  const serre = eco.bilanSerre();
+  ecrire('### Les serres', 'Deux serres à poser d’un bloc, une petite et une grande. Il en faut au moins une pour cultiver des légumes de serre, toute l’année.');
+  const serres = SERRES.map((id) => ({ ...MOBILIER[id], id, ...eco.bilanSerre(id) }));
   const [champs, revient] = [coutRessource('legumes'), coutRessource('legumes_serre')];
-  ecrire(`**Une serre bien tenue se rembourse en ${nombre(serre.annees, 1)} ans environ.** Elle donne ${nombre(serre.paniers)} paniers par an et rapporte ${pieces(serre.gainParAn)} pièces par an, une fois payés les graines, le chauffage, les vitres à remplacer et le jardinier. Un panier revient à ${pieces(revient)} pièces, contre ${pieces(champs)} aux champs, mais la serre produit aussi l’hiver, quand les champs ne donnent rien.`);
+  tableau(['Serre', 'Coût:', 'Paniers par an:', 'Gain par an:'], serres.map((s) => [`${s.nom} (niv. ${s.niveau}, ${nombre(s.surface, 0)} m²)`, pieces(s.construction), nombre(s.paniers, 0), pieces(s.gainParAn)]));
+  ecrire(`**Bien tenue, la petite se rembourse en ${nombre(serres[0].annees, 1)} ans environ, la grande en ${nombre(serres[1].annees, 1)} ans.** Le gain est ce qui reste une fois payés les graines, le chauffage, les vitres à remplacer et le jardinier. Un panier revient à ${pieces(revient)} pièces, contre ${pieces(champs)} aux champs, mais la serre produit aussi l’hiver, quand les champs ne donnent rien.`);
+  ecrire('Les récoltes et les gains, saison par saison, pour 10 m² de serre :');
   tableau(['Saison', 'Paniers:', 'Prix de vente:', 'Gain:'], Object.values(R.CULTURE_SERRE).map((s) => {
-    const paniers = s.rendement * R.BATIMENTS.serre.surface;
+    const paniers = s.rendement * 10;
     return [s.nom, nombre(paniers), nombre(s.prixVente * champs, 1), pieces(paniers * (s.prixVente * champs - revient))];
   }));
   ecrire('Les récoltes et les prix de vente par saison sont des propositions : on les validera à l’étape 3, quand les prix suivront l’offre et la demande.');

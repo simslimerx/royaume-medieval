@@ -27,6 +27,16 @@ const verifier = (vrai, quoi) => {
   if (!vrai) throw new Error(`Attendu : ${quoi}`);
 };
 
+/** Tout le terrain tient dans la zone libre, avec une marge d'un demi-mètre. */
+const terrainEntier = (lire) => lire(() => {
+  const { camera: c, partie } = window.jeu.session;
+  const { largeur, hauteur } = partie.etat.terrain;
+  const [z, a, b] = [c.zone, c.versEcran({ x: 0, y: 0 }), c.versEcran({ x: largeur, y: hauteur })];
+  const jeux = [a.x - z.x0, a.y - z.y0, z.x1 - b.x, z.y1 - b.y];
+  const marge = Math.min(...jeux) / c.vue.echelle;
+  return marge > 0.35 && marge < 0.65;
+});
+
 async function ouvrir(vue, cpu = 1) {
   const contexte = await navigateur.newContext({ viewport: VUES[vue], deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'fr-FR' });
   const page = await contexte.newPage();
@@ -153,6 +163,7 @@ async function partie(vue) {
   const maisons = async () => (await t.etat()).maisons;
 
   await photo('depart');
+  verifier(await terrainEntier(t.lire), 'au départ, tout le terrain est visible');
   verifier(await t.lire(() => document.documentElement.classList.contains('mode-doigt') && !document.querySelector('[data-touche]')), 'au doigt, aucune touche de clavier montrée');
 
   // ── Reculer un peu en pinçant
@@ -429,6 +440,8 @@ async function menus(vue) {
   await photo('nouveau');
   await t.bouton('Tout vider', '.dialogue');
   verifier((await t.etat()).maisons.length === 0, 'terrain vidé');
+  await t.attendre(700);
+  verifier(await terrainEntier(t.lire), 'un nouveau terrain se montre en entier');
   await t.bouton('Annuler', '.haut');
   verifier((await t.etat()).maisons.length === 1, 'et retrouvé avec Annuler');
   await contexte.close();
@@ -792,6 +805,7 @@ async function ordinateur(largeur, hauteur, complet) {
   };
 
   await photo('depart');
+  verifier(await terrainEntier(lire), 'au départ, tout le terrain est visible');
   verifier(await lire(() => document.documentElement.classList.contains('mode-clavier') && document.querySelectorAll('[data-touche]').length > 10), 'à la souris, les touches sont montrées');
   const sansNom = await lire(() => [...document.querySelectorAll('#jeu button')].filter((b) => !(b.getAttribute('aria-label') || b.textContent.trim())).length);
   verifier(sansNom === 0, 'tous les boutons ont un nom');

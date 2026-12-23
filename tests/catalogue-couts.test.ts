@@ -9,9 +9,9 @@ import { METIERS } from '../src/donnees/metiers';
 import { MEUBLES } from '../src/donnees/meubles';
 import { MOBILIER } from '../src/donnees/mobilier';
 import { NIVEAUX } from '../src/donnees/niveaux';
-import { BATIMENTS, COPRODUCTIONS, RECETTES_EXTERIEUR, RECETTES_FINITIONS, RECETTES_GARNITURES_ROYALES, RECETTES_MEUBLES, RECETTES_MURS, RECETTES_OUVERTURES, RECETTES_SOLS, RECETTES_TOITS, SORTES_BIJOUX, TRANSFORMATIONS } from '../src/donnees/recettes';
+import { COPRODUCTIONS, RECETTES_EXTERIEUR, RECETTES_FINITIONS, RECETTES_GARNITURES_ROYALES, RECETTES_MEUBLES, RECETTES_MURS, RECETTES_OUVERTURES, RECETTES_SOLS, RECETTES_TOITS, SORTES_BIJOUX, TRANSFORMATIONS } from '../src/donnees/recettes';
 import { type IdRessource, RESSOURCES } from '../src/donnees/ressources';
-import { coutBatiment, coutBijou, coutExterieur, coutGarnitureRoyale, coutMeuble, coutRecette, coutRessource, devisMaison, recetteMeuble } from '../src/economie';
+import { coutBijou, coutExterieur, coutGarnitureRoyale, coutMeuble, coutRecette, coutRessource, devisMaison, recetteMeuble } from '../src/economie';
 
 const catalogue = rangerCatalogue(listerCatalogue());
 const entrees = catalogue.sections.flatMap(entreesDe);
@@ -175,11 +175,11 @@ describe('ressources du catalogue', () => {
     expect(moisson.note!.replace(/\s/g, ' ')).toContain('blé 80 % et paille 20 %');
     expect(moisson.aussi!.map((r) => r.id)).toEqual(['ble']);
     expect(fabricationsDe('bijoux').map((f) => f.cout.total)).toEqual((Object.keys(SORTES_BIJOUX) as (keyof typeof SORTES_BIJOUX)[]).map((s) => coutBijou(s).total));
-    expect(fabricationsDe('legumes_serre')[0]!.batiment!.addition.cout.total).toBe(coutBatiment('serre').total);
+    // Les serres à poser d'abord ont chacune leur fiche.
+    for (const id of fabricationsDe('legumes_serre')[0]!.objets!) expect(e(`mobilier-${id}`), id).toBeDefined();
     // Chaque recette est montrée par ce qu'elle produit.
     for (const id of Object.keys(TRANSFORMATIONS) as IdRessource[]) expect(fabricationsDe(id).length, id).toBeGreaterThan(0);
     for (const c of Object.values(COPRODUCTIONS)) for (const id of Object.keys(c.produits) as IdRessource[]) expect(fabricationsDe(id)[0]!.titre).toBe(c.nom);
-    for (const id of Object.keys(BATIMENTS)) expect(Object.values(TRANSFORMATIONS).some((t) => t.batiment === id), id).toBe(true);
   });
 
   it('montre chaque métier dans une recette ou une récolte', () => {
@@ -195,7 +195,8 @@ describe('ressources du catalogue', () => {
     }
     expect(usagesDe('paille').meubles.map((x) => x.id)).toContain('paillasse');
     expect(usagesDe('bois').ressources.map((x) => x.r.id)).toContain('planches');
-    expect(usagesDe('verre').ressources.map((x) => x.nom ?? x.r.nom)).toEqual(expect.arrayContaining(['Légumes de serre', 'Serre']));
+    expect(usagesDe('verre').ressources.map((x) => x.r.nom)).toContain('Légumes de serre');
+    expect(usagesDe('verre').dehors.map((x) => x.id)).toEqual(expect.arrayContaining(['petite_serre', 'grande_serre']));
     expect(usagesDe('diamant').ressources.map((x) => x.nom)).toEqual(['Bijou au diamant']);
     expect(usagesDe('bois_precieux').finitions.map((f) => f.id)).toEqual(['marquete']);
   });
@@ -223,6 +224,7 @@ describe('ressources du catalogue', () => {
 
   it('relie les ruches et les serres à ce qu’elles donnent', () => {
     expect(produitsDe(e('mobilier-ruche_paille')).map((r) => r.id)).toEqual(['cire', 'miel']);
+    expect(produitsDe(e('mobilier-petite_serre')).map((r) => r.id)).toEqual(['legumes_serre']);
     expect(produitsDe(e('mobilier-grande_serre')).map((r) => r.id)).toEqual(['legumes_serre']);
     expect(produitsDe(e('mobilier-puits'))).toEqual([]);
   });

@@ -25,7 +25,8 @@ En jours de salaire d’un paysan, s’il ne dépensait rien d’autre :
 | Chaumière de deux pièces | 915 | environ 3 mois |
 | Maison d’artisan en L | 3 800 | environ 13 mois |
 | Petite tour octogonale | 1 741 | environ 6 mois |
-| Serre de 20 m² | 948 | environ 3 mois |
+| Petite serre | 271 | 27 jours |
+| Grande serre | 1 034 | environ 3 mois |
 | Bijou au lapis-lazuli | 290 | 29 jours |
 | Bijou à l’émeraude | 420 | 42 jours |
 | Bijou au diamant | 670 | environ 2 mois |
@@ -190,21 +191,24 @@ Quand le jeu parle d’un bijou sans préciser, il compte le moins cher.
 | Bijou à l’émeraude | 7 | 1 pépite d’or, 1 émeraude, 3 jours d’orfèvre | 420 |
 | Bijou au diamant | 8 | 1 pépite d’or, 1 diamant, 5 jours d’orfèvre | 670 |
 
-### La serre
-Un bâtiment en verre à construire une fois ; ensuite, elle donne des légumes toute l’année.
+### Les serres
+Deux serres à poser d’un bloc, une petite et une grande. Il en faut au moins une pour cultiver des légumes de serre, toute l’année.
 
-| Bâtiment | Niv. | Recette | Coût |
-|---|---:|---|---:|
-| Serre de 20 m² | 5 | 32 plaques de verre, 4 barres de plomb, 60 planches, 12 poignées de clous, 10 blocs de pierre taillée, 4 sacs de chaux, 19 jours de charpentier | 948 |
+| Serre | Coût | Paniers par an | Gain par an |
+|---|---:|---:|---:|
+| Petite serre (niv. 5, 7 m²) | 271 | 69 | 126 |
+| Grande serre (niv. 7, 22 m²) | 1 034 | 227 | 411 |
 
-**Une serre bien tenue se rembourse en 2,5 ans environ.** Elle donne 210 paniers par an et rapporte 381 pièces par an, une fois payés les graines, le chauffage, les vitres à remplacer et le jardinier. Un panier revient à 5 pièces, contre 3 aux champs, mais la serre produit aussi l’hiver, quand les champs ne donnent rien.
+**Bien tenue, la petite se rembourse en 2,2 ans environ, la grande en 2,5 ans.** Le gain est ce qui reste une fois payés les graines, le chauffage, les vitres à remplacer et le jardinier. Un panier revient à 5 pièces, contre 3 aux champs, mais la serre produit aussi l’hiver, quand les champs ne donnent rien.
+
+Les récoltes et les gains, saison par saison, pour 10 m² de serre :
 
 | Saison | Paniers | Prix de vente | Gain |
 |---|---:|---:|---:|
-| Printemps | 60 | 6,8 | 105 |
-| Été | 60 | 5,1 | 6 |
-| Automne | 50 | 6 | 50 |
-| Hiver | 40 | 10,5 | 220 |
+| Printemps | 30 | 6,8 | 53 |
+| Été | 30 | 5,1 | 3 |
+| Automne | 25 | 6 | 25 |
+| Hiver | 20 | 10,5 | 110 |
 
 Les récoltes et les prix de vente par saison sont des propositions : on les validera à l’étape 3, quand les prix suivront l’offre et la demande.
 
@@ -818,12 +822,12 @@ Les objets marqués « le mètre » se tracent au doigt : leur coût est celui d
 | Pierre gravée | 4 | 3 blocs de pierre taillée, 0,5 sac de chaux, 4,5 jours de tailleur de pierre | 109 |
 | Rucher de planches | 4 | 26 planches, 4 poignées de clous, 2 pots de teinture, 4 jours de menuisier | 153 |
 | Fontaine | 4 | 30 blocs de pierre taillée, 6 sacs de chaux, 2 barres de cuivre, 15 jours de tailleur de pierre | 519 |
-| Petite serre | 5 | 11 plaques de verre, 20 planches, 12 blocs de pierre, 4 poignées de clous, 4 lots de graines et plants, 8 jours de charpentier | 343 |
+| Petite serre | 5 | 9 plaques de verre, 16 planches, 10 blocs de pierre, 3 poignées de clous, 4 lots de graines et plants, 6 jours de charpentier | 271 |
 | Statue | 5 | 10 blocs de pierre taillée, 1 sac de chaux, 25 jours de tailleur de pierre | 559 |
 | Kiosque | 5 | 40 planches, 10 poignées de clous, 10 blocs de pierre taillée, 20 piles de tuiles, 20 jours de charpentier | 653 |
 | Plaque commémorative | 6 | 6 barres de cuivre, 1 barre d’étain, 2 paniers de charbon, 1 bloc de pierre taillée, 6 jours de fondeur | 241 |
 | Horloge publique | 6 | 20 blocs de pierre taillée, 8 barres de fer, 6 barres de cuivre, 2 plaques de verre, 0,5 pépite d’or, 25 jours de forgeron | 823 |
-| Grande serre | 7 | 45 plaques de verre, 28 barres de fer, 8 barres de plomb, 24 blocs de pierre taillée, 12 lots de graines et plants, 28 jours de forgeron | 1 466 |
+| Grande serre | 7 | 34 plaques de verre, 18 barres de fer, 5 barres de plomb, 15 blocs de pierre taillée, 10 lots de graines et plants, 20 jours de forgeron | 1 034 |
 
 ## Construire une maison
 

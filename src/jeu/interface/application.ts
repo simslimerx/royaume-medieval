@@ -167,7 +167,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
 
   // ── Invitation sur un terrain vide
   const invite = h('div', 'invite', h('p', 'si-doigt', 'Touche Bâtir, puis glisse le doigt pour tracer ta première pièce.'), h('p', 'si-clavier', 'Clique sur Bâtir, puis glisse la souris pour tracer ta première pièce.'), bouton('principal', () => s.ouvrir('plans'), 'Poser une maison toute faite'));
-  if (partie.vide && !dejaVu('royaume-conseil-terrain')) invite.append(h('p', 'conseil si-doigt', 'Touche deux fois l’herbe pour voir tout le terrain.'), h('p', 'conseil si-clavier', 'Double clic sur l’herbe : tout le terrain.'));
+  if (partie.vide && !dejaVu('royaume-conseil-terrain')) invite.append(h('p', 'conseil si-doigt', 'Écarte deux doigts pour zoomer.'), h('p', 'conseil si-clavier', 'Tourne la molette pour zoomer.'));
 
   // ── Diagnostic du moteur
   const diagnostic = h('pre', 'diagnostic');
@@ -197,7 +197,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   const repris = (): void => {
     s.selection.choisir(null);
     s.changerOutil('regarder');
-    s.camera.remplirTerrain();
+    cadrerApres = true;
     s.avis('Ta partie est revenue.');
   };
 
@@ -223,13 +223,15 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     s.partie.valider(compteur === undefined ? neuf : { ...neuf, compteur });
     s.selection.choisir(null);
     s.changerOutil('regarder');
-    s.camera.recadrerTerrain();
+    cadrerApres = true;
   }
 
   // ── Mise en place
   const zone = (e: Element): DOMRect => e.getBoundingClientRect();
   let taille = '';
   let montrerApres = false;
+  /** Tout le terrain, une fois les tiroirs refermés et leur place rendue à la carte. */
+  let cadrerApres = false;
   const mesurer = (): void => {
     const [l, haut] = [racine.clientWidth, racine.clientHeight];
     const paysage = matchMedia(PAYSAGE).matches;
@@ -245,7 +247,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       taille = cle;
       moteur.redimensionner(l, haut, dpr);
       s.camera.tailler(l, haut, m);
-      if (premiere) vueDeDepart();
+      // Au départ, tout le terrain est visible, quel que soit l'écran.
+      if (premiere) s.camera.recadrerTerrain(false);
     } else s.camera.marges = m;
     // Le tiroir ne couvre jamais plus de 40 % de ce qui reste entre les barres ; ses images s'y ajustent.
     const carte = paysage ? l - fixe : haut - m.haut - fixe;
@@ -264,15 +267,15 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       // La bulle du texte a besoin de place au-dessus de la pancarte.
       if (b) s.camera.approcher({ ...b, y0: b.y0 - 0.9 }, ECHELLE_LECTURE);
     }
+    if (cadrerApres) {
+      cadrerApres = false;
+      s.camera.recadrerTerrain();
+    }
     if (montrerApres) {
       montrerApres = false;
       s.montrerSelection();
     }
   };
-  function vueDeDepart(): void {
-    // L'herbe d'un bord à l'autre, sans bande sombre : les pièces se tracent et se touchent mieux ainsi.
-    s.camera.remplirTerrain();
-  }
 
   let vueAvantEcriture: typeof s.camera.vue | null = null;
   /** Première fois en Bâtir : dire comment bouger la carte, puisqu'un doigt y trace. */

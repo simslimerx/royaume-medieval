@@ -176,15 +176,31 @@ it('M9 : le nom de la fiche reste le même une fois l’objet posé', () => {
   expect(contexte(t.s).titre).toBe(`${MOBILIER.puits.nom} · ${MOBILIER.puits.modeles[1].nom}`);
 });
 
-it('au départ, l’herbe va d’un bord à l’autre ; tout le terrain reste à un double toucher', () => {
-  for (const [l, h, marges] of [[390, 844, { haut: 52, bas: 68, gauche: 0, droite: 0 }], [844, 390, { haut: 52, bas: 0, gauche: 0, droite: 74 }], [1366, 768, { haut: 56, bas: 0, gauche: 0, droite: 92 }]] as const) {
+it('au départ, tout le terrain tient entre les barres, avec une petite marge, sur chaque écran', () => {
+  for (const [l, h, m] of [[390, 844, { haut: 52, bas: 68, gauche: 0, droite: 0 }], [844, 390, { haut: 52, bas: 0, gauche: 0, droite: 74 }], [1366, 768, { haut: 56, bas: 0, gauche: 0, droite: 92 }]] as const) {
     const c = new CameraJeu({ largeur: 20, hauteur: 20 });
-    c.tailler(l, h, marges);
-    c.remplirTerrain();
+    c.tailler(l, h, m);
+    c.recadrerTerrain(false);
     const [a, b] = [c.versEcran({ x: 0, y: 0 }), c.versEcran({ x: 20, y: 20 })];
-    expect(Math.max(a.x, a.y)).toBeLessThanOrEqual(0.01);
-    expect(b.x).toBeGreaterThanOrEqual(l - marges.droite - 0.01);
-    expect(b.y).toBeGreaterThanOrEqual(h - marges.bas - 0.01);
+    const jeux = [a.x, a.y - m.haut, l - m.droite - b.x, h - m.bas - b.y];
+    expect(Math.min(...jeux)).toBeGreaterThan(5);
+    expect(Math.min(...jeux)).toBeLessThan(20);
+  }
+});
+
+it('terrain entier affiché : une pièce s’accole encore, le doigt posé un peu dedans ou dehors', () => {
+  for (const ecart of [-22, -10, 0, 15, 30]) {
+    const t = telephone();
+    const { camera } = t.s;
+    camera.recadrerTerrain(false);
+    t.s.changerOutil('batir');
+    t.glisser([[4, 4], [11, 11]]);
+    const avant = JSON.stringify(t.s.partie.etat.maisons[0]!.pieces[0]!.contour);
+    t.glisser([[11 + camera.metres(ecart), 6], [17, 9]]);
+    const [maison, ...autres] = t.s.partie.etat.maisons;
+    expect(autres, `${ecart} px`).toHaveLength(0);
+    expect(maison!.pieces, `${ecart} px`).toHaveLength(2);
+    expect(maison!.pieces.map((p) => JSON.stringify(p.contour)), `${ecart} px`).toContain(avant);
   }
 });
 

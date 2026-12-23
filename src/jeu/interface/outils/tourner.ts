@@ -3,7 +3,6 @@ import type { Vec } from '../../../rendu/contrat';
 import type { EtatJeu, Marque } from '../../contrat';
 import type { Choisie } from '../selection';
 import type { Session } from '../session';
-import { verifierEmprise } from './emprise';
 import { Suivi, enDegres } from './suivi';
 import type { Essai, GesteOutil } from './types';
 
@@ -48,7 +47,7 @@ export function essaiTourner(s: Session, base: EtatJeu, cible: Choisie, delta: n
 /** Tourne la chose de `delta`, sans aimant. */
 export function appliquerRotation(base: EtatJeu, c: Choisie, depart: number, delta: number): ResultatDetaille {
   if (c.genre === 'meuble') return tournerMeuble(base, c.meubleId, depart + delta);
-  if (c.genre === 'exterieur') return verifierEmprise(base, tournerExterieur(base, c.exterieurId, depart + delta));
+  if (c.genre === 'exterieur') return tournerExterieur(base, c.exterieurId, depart + delta);
   if (c.genre === 'piece') return tournerPiece(base, c.maisonId, c.pieceId, delta);
   if (c.genre === 'maison') return tournerMaison(base, c.maisonId, delta);
   return { ok: true, etat: base, cible: c };

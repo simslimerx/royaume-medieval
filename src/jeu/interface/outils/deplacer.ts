@@ -6,7 +6,6 @@ import type { Vec } from '../../../rendu/contrat';
 import type { EtatJeu } from '../../contrat';
 import type { Choisie } from '../selection';
 import type { Session } from '../session';
-import { dansLeTerrain, verifierEmprise } from './emprise';
 import { cadreMeuble } from './poignees';
 import { Suivi } from './suivi';
 import type { Essai, GesteOutil } from './types';
@@ -46,7 +45,7 @@ export function essaiDeplacer(s: Session, base: EtatJeu, cible: Choisie, d: Vec,
     }
     case 'exterieur': {
       const e = base.exterieurs.find((x) => x.id === cible.exterieurId);
-      return e ? { r: verifierEmprise(base, deplacerExterieur(base, e.id, dansLeTerrain(base, { ...e, ...plus(e, d) }))), fantomes: decales(base, cible, d) } : null;
+      return e ? { r: deplacerExterieur(base, e.id, plus(e, d)), fantomes: decales(base, cible, d) } : null;
     }
     case 'trace':
       return { r: deplacerTrace(base, cible.traceId, d), fantomes: decales(base, cible, d) };

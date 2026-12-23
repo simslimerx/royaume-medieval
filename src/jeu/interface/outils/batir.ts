@@ -58,10 +58,11 @@ export const batir: Outil = {
   },
 };
 
-/** Un départ à cette distance d'un mur (px) s'y accole, dedans comme dehors ; jamais plus de `ACCOLER_MAX` mètres. */
+/** Un départ à cette distance d'un mur (px) s'y accole, dedans comme dehors. Les bornes en mètres laissent toute sa place au doigt quand le terrain entier est affiché (17 à 19 px par mètre au téléphone). */
 const ACCOLER_DEHORS = 34;
 const ACCOLER_DEDANS = 26;
-const ACCOLER_MAX = 1.1;
+const ACCOLER_MAX = 2;
+const ACCOLER_MAX_DEDANS = 1.5;
 
 /**
  * Point du mur auquel accoler une pièce tracée depuis `p` dans la direction `d`, ou null.
@@ -75,7 +76,7 @@ function murAAccoler(s: Session, p: Vec, d: Vec, dedans: boolean): Vec | null {
   for (const m of etat.maisons) for (const contour of contoursMonde(m)) {
     const b = boite(contour);
     const petit = Math.min(b.x1 - b.x0, b.y1 - b.y0);
-    const portee = dedans ? Math.min(s.camera.metres(ACCOLER_DEDANS), 0.8, petit * 0.28) : Math.min(s.camera.metres(ACCOLER_DEHORS), ACCOLER_MAX);
+    const portee = dedans ? Math.min(s.camera.metres(ACCOLER_DEDANS), ACCOLER_MAX_DEDANS, petit * 0.28) : Math.min(s.camera.metres(ACCOLER_DEHORS), ACCOLER_MAX);
     if (dedans && !contient(contour, p)) continue;
     contour.forEach((_, i) => {
       const c = cote(contour, i);

@@ -10,7 +10,6 @@ import { polygoneRegulier } from '../../../rendu/formes';
 import type { EtatJeu } from '../../contrat';
 import type { Session } from '../session';
 import { deplacer } from './deplacer';
-import { dansLeTerrain, verifierEmprise } from './emprise';
 import { cadreMeuble } from './poignees';
 import { Suivi } from './suivi';
 import type { EnSerie, Essai, GesteOutil, Main } from './types';
@@ -68,7 +67,7 @@ function essai(s: Session, base: EtatJeu, m: Posable, p: Vec): Essai | null {
       const mural = ficheMobilier(m.type);
       if (pieceSous(base, p) && !(mural?.mode === 'pose' && mural.contreMur)) return { r: { ok: false, raison: f?.categorie === 'arbre' ? 'Un arbre se plante dehors, pas dans une maison.' : 'Cet objet se pose dehors, pas dans une maison.' }, fantomes };
       const angle = angleAdosse(base, m.type, p) || (m.angle ?? 0);
-      const r = verifierEmprise(base, poserExterieur(base, { type: m.type, modele: m.modele, point: dansLeTerrain(base, { type: m.type, ...p, angle }), angle }));
+      const r = poserExterieur(base, { type: m.type, modele: m.modele, point: p, angle });
       return { r, fantomes };
     }
     case 'ouverture':

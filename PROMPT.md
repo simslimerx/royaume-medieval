@@ -100,7 +100,7 @@ Printemps, été, automne et hiver changent le feuillage, les champs, la neige s
 - **Départ** : le joueur commence avec quatre tuiles, soit 40 × 40 mètres.
 - **Se déplacer** : pas de mini-carte. Un bouton ramène à sa maison ; on glisse la carte au doigt.
 - **Vue de loin** : quand on dézoome beaucoup, la carte devient un dessin simplifié façon carte ancienne (forêts, rivières, toits).
-- **Saisons** : une saison dure 12 jours de jeu.
+- **Saisons** : printemps 12 jours de jeu, été 14, automne 12, hiver 10. L'année dure 48 jours.
 - **Tuiles** : chaque tuile affiche déjà son prix, mais reste gratuite jusqu'à l'étape 3.
 - **Routes** : tracées librement au doigt, comme les chemins du jardin.
 - **Vue de départ au téléphone tenu debout** : le terrain entier, quitte à tout voir plus petit.
@@ -303,7 +303,7 @@ Les ressources se débloquent progressivement. Au départ, huit ressources : boi
   - plumes (édredons et oreillers des lits riches) ;
   - sel (conserve la viande et le poisson, bon produit de commerce).
 - Les bijoux existent en trois sortes : au lapis-lazuli (les moins chers), à l'émeraude, au diamant (les plus chers).
-- La serre est un vrai bâtiment en verre, à construire. Elle produit des légumes toute l'année.
+- La serre se pose d'un bloc (petite ou grande serre de verre). Elle produit des légumes toute l'année.
 - Au niveau 1, la « bougie » est une mèche de fortune (paille et bois résineux) que le paysan fabrique lui-même. Les vraies bougies de suif arrivent au niveau 2.
 - Les maisons pauvres ont des fenêtres sans verre : volet de bois, puis toile cirée. Le verre vient avec la richesse.
 

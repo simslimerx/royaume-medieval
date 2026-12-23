@@ -5,7 +5,7 @@ import { MEUBLES } from '../../src/donnees/meubles';
 import { OUVERTURES } from '../../src/donnees/ouvertures';
 import { METIERS } from '../../src/donnees/metiers';
 import {
-  BATIMENTS, COPRODUCTIONS, EN_ATTENTE, OUVERTURES_PAR_DEFAUT, OUVRIERS_HABITUELS, RECETTES_EXTERIEUR, RECETTES_FINITIONS, RECETTES_GARNITURES, RECETTES_GARNITURES_ROYALES, RECETTES_MEUBLES, RECETTES_MURS, RECETTES_OUVERTURES,
+  COPRODUCTIONS, EN_ATTENTE, OUVERTURES_PAR_DEFAUT, OUVRIERS_HABITUELS, RECETTES_EXTERIEUR, RECETTES_FINITIONS, RECETTES_GARNITURES, RECETTES_GARNITURES_ROYALES, RECETTES_MEUBLES, RECETTES_MURS, RECETTES_OUVERTURES,
   RECETTES_SOLS, RECETTES_TOITS, SORTES_BIJOUX, TAUX_DEMOLITION, TRANSFORMATIONS, type Recette,
 } from '../../src/donnees/recettes';
 import { RESSOURCES, type FicheRessource } from '../../src/donnees/ressources';
@@ -22,7 +22,6 @@ const recettes: [string, Recette][] = [
   ...Object.entries(TRANSFORMATIONS),
   ...Object.entries(COPRODUCTIONS),
   ...Object.entries(SORTES_BIJOUX),
-  ...Object.entries(BATIMENTS),
   ...Object.entries(RECETTES_MEUBLES),
   ...Object.entries(EN_ATTENTE.meubles),
   ...Object.entries(RECETTES_FINITIONS),
@@ -125,9 +124,11 @@ describe('les recettes', () => {
   it('ne débloquent jamais un produit avant ses ingrédients', () => {
     for (const [id, t] of Object.entries(TRANSFORMATIONS)) expect(RESSOURCES[id as 'planches'].niveau, id).toBeGreaterThanOrEqual(niveauRequis(t.materiaux));
     for (const [nom, c] of Object.entries(COPRODUCTIONS)) for (const p of Object.keys(c.produits)) expect(RESSOURCES[p as 'planches'].niveau, `${nom} : ${p}`).toBeGreaterThanOrEqual(niveauRequis(c.materiaux));
-    for (const f of [...Object.values(BATIMENTS), ...Object.values(SORTES_BIJOUX)]) expect(f.niveau, f.nom).toBeGreaterThanOrEqual(niveauRequis(f.materiaux));
-    // Un produit d'atelier ne se débloque pas avant l'atelier.
-    for (const [id, t] of Object.entries(TRANSFORMATIONS)) if (t.batiment) expect(RESSOURCES[id as 'planches'].niveau, id).toBeGreaterThanOrEqual(BATIMENTS[t.batiment]!.niveau);
+    for (const f of Object.values(SORTES_BIJOUX)) expect(f.niveau, f.nom).toBeGreaterThanOrEqual(niveauRequis(f.materiaux));
+    // Un produit ne se débloque pas avant le plus modeste des objets qui le fabriquent.
+    for (const [id, t] of Object.entries(TRANSFORMATIONS)) if (t.objets) {
+      expect(RESSOURCES[id as 'planches'].niveau, id).toBeGreaterThanOrEqual(Math.min(...t.objets.map((o) => exterieurs.find((e) => e.id === o)!.niveau)));
+    }
   });
 
   it('obtiennent ensemble le blé et la paille ; la viande, le suif et les peaux ; la cire et le miel', () => {

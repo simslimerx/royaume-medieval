@@ -22,8 +22,8 @@ export interface Transformation extends Recette {
   produit: number;
   /** Lieu de fabrication ; simple texte tant que les ateliers n'existent pas. */
   atelier: string;
-  /** Bâtiment à construire d'abord (clé de `BATIMENTS`). */
-  batiment?: string;
+  /** Objets du dehors dont un au moins doit être posé d'abord (clés de `RECETTES_EXTERIEUR`), du plus modeste au plus grand. */
+  objets?: readonly string[];
 }
 
 /**
@@ -100,7 +100,7 @@ const transformations = {
   vin: { materiaux: { fruits: 4 }, jours: 0.5, metier: 'vigneron', produit: 2, atelier: 'Pressoir' },
   poisson_fume: { materiaux: { poisson: 2, bois: 1, sel: 0.5 }, jours: 0.25, metier: 'pecheur', produit: 2, atelier: 'Fumoir' },
   // Graines, chauffage et vitres à remplacer.
-  legumes_serre: { materiaux: { graines_plants: 2, charbon: 1, verre: 0.1 }, jours: 1, metier: 'jardinier', produit: 4, atelier: 'Serre', batiment: 'serre' },
+  legumes_serre: { materiaux: { graines_plants: 2, charbon: 1, verre: 0.1 }, jours: 1, metier: 'jardinier', produit: 4, atelier: 'Serre', objets: ['petite_serre', 'grande_serre'] },
 
   // Élevage : le fourrage nourrit les bêtes, aucune ressource ne représente l'animal lui-même.
   lait: { materiaux: { fourrage: 4 }, jours: 0.5, metier: 'eleveur', produit: 3, atelier: 'Étable' },
@@ -129,21 +129,16 @@ export const SORTES_BIJOUX = {
 /** Une recette par ressource fabriquée seule. La ressource « bijoux », sans précision, vaut la sorte la moins chère. */
 export const TRANSFORMATIONS: Readonly<Record<keyof typeof transformations | 'bijoux', Transformation>> = { ...transformations, bijoux: SORTES_BIJOUX.lapis_lazuli };
 
-// ---------------------------------------------------------------- Bâtiments de production
-
-/** Bâtiments qui ne se dessinent pas pièce par pièce : une recette pour l'ensemble. */
-export const BATIMENTS: Readonly<Record<string, Recette & { nom: string; niveau: number; /** En mètres carrés. */ surface: number }>> = {
-  // Châssis de bois à petits carreaux : peu de verre et de plomb.
-  serre: { nom: 'Serre', niveau: 5, surface: 20, materiaux: { verre: 32, plomb: 4, planches: 60, clous: 12, pierre_taillee: 10, chaux: 4 }, jours: 19, metier: 'charpentier' },
-};
+// ---------------------------------------------------------------- Serres
 
 /**
- * Hypothèses d'une serre bien tenue, saison par saison. PROPOSITIONS à valider à l'étape 3, quand les prix suivront l'offre et la demande.
+ * Hypothèses d'une serre bien tenue, petite ou grande, saison par saison. Sa surface est son emprise au sol (`mobilier.ts`).
+ * PROPOSITIONS à valider à l'étape 3, quand les prix suivront l'offre et la demande.
  * Le salaire du jardinier (`metiers.ts`) et ses jours de travail sont déjà dans la recette `legumes_serre`.
  */
 export const CULTURE_SERRE: Readonly<Record<string, {
   nom: string;
-  /** Paniers récoltés par mètre carré pendant la saison. */
+  /** Paniers récoltés par mètre carré de serre pendant la saison. */
   rendement: number;
   /** Prix de vente d'un panier de serre : combien de fois la valeur d'un panier des champs. */
   prixVente: number;
@@ -474,8 +469,8 @@ export const RECETTES_EXTERIEUR: Readonly<Record<string, RecetteExterieur>> = {
   ruche_paille: { par: 'objet', materiaux: { paille: 6, osier: 3, bois: 2 }, jours: 1, metier: 'vannier' },
   ruche_tronc: { par: 'objet', materiaux: { bois: 5, pierre: 1, osier: 1 }, jours: 1, metier: 'bucheron' },
   rucher_planches: { par: 'objet', materiaux: { planches: 26, clous: 4, teinture: 2 }, jours: 4, metier: 'menuisier' },
-  petite_serre: { par: 'objet', materiaux: { verre: 11, planches: 20, pierre: 12, clous: 4, graines_plants: 4 }, jours: 8, metier: 'charpentier' },
-  grande_serre: { par: 'objet', materiaux: { verre: 45, fer: 28, plomb: 8, pierre_taillee: 24, graines_plants: 12 }, jours: 28, metier: 'forgeron' },
+  petite_serre: { par: 'objet', materiaux: { verre: 9, planches: 16, pierre: 10, clous: 3, graines_plants: 4 }, jours: 6, metier: 'charpentier' },
+  grande_serre: { par: 'objet', materiaux: { verre: 34, fer: 18, plomb: 5, pierre_taillee: 15, graines_plants: 10 }, jours: 20, metier: 'forgeron' },
   // Réserves du dehors : l'abri, le bac ou la perche, jamais ce qu'on y range. La paille de la meule est sa couverture.
   bucher: { par: 'objet', materiaux: { bois: 10, paille: 3 }, jours: 1.5, metier: 'charpentier' },
   meule_foin: { par: 'objet', materiaux: { bois: 3, paille: 4 }, jours: 0.75, metier: 'paysan' },

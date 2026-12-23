@@ -60,6 +60,8 @@
   .rangee .bi { flex: 0 0 auto; width: 68px; min-height: 48px; touch-action: pan-y; }
   .haut { right: calc(74px + env(safe-area-inset-right)); padding-right: 6px; }
   .annonces { right: var(--cote, 74px); }
+  /* Au milieu de la carte visible, donc du terrain. */
+  .invite { left: calc((100% - var(--cote, 74px)) / 2); top: 54%; }
 }
 @media (prefers-reduced-motion: reduce) { .bulle { transition: none; } }
 

@@ -5,7 +5,7 @@ import { OUVERTURES } from '../../src/donnees/ouvertures';
 import { METIERS } from '../../src/donnees/metiers';
 import { PLANS } from '../../src/donnees/plans';
 import { RECETTES_MURS, RECETTES_OUVERTURES, RECETTES_SOLS, RECETTES_TOITS, TRANSFORMATIONS, COPRODUCTIONS, type Recette } from '../../src/donnees/recettes';
-import { coutBatiment, coutExterieur, coutMeuble, coutRecette, coutRessource, devisMaison, recetteExterieur, recetteMeuble, valeurDemolition } from '../../src/economie';
+import { coutExterieur, coutMeuble, coutRecette, coutRessource, devisMaison, recetteExterieur, recetteMeuble, valeurDemolition } from '../../src/economie';
 import { exterieurs, meubles, niveauRequis } from './outils';
 
 /** Prix exprimé en jours de salaire d'un paysan. */
@@ -100,7 +100,7 @@ describe('équilibre des maisons', () => {
 
   it('aucun gain à construire pour démolir, ni à fabriquer pour revendre au coût', () => {
     const chantiers = [...Object.values(RECETTES_MURS).flatMap((m) => [m.exterieur, m.cloison]), ...Object.values(RECETTES_SOLS), ...Object.values(RECETTES_TOITS), ...Object.values(RECETTES_OUVERTURES)].map((r) => coutRecette(r));
-    for (const c of [...chantiers, coutBatiment('serre'), ...PLANS.map((p) => devisMaison(p.maison))]) expect(valeurDemolition(c).valeur).toBeLessThan(c.total);
+    for (const c of [...chantiers, coutExterieur('petite_serre'), coutExterieur('grande_serre'), ...PLANS.map((p) => devisMaison(p.maison))]) expect(valeurDemolition(c).valeur).toBeLessThan(c.total);
     const ventes = [
       ...Object.entries(TRANSFORMATIONS).map(([id, t]): [Recette, number] => [t, t.produit * coutRessource(id as 'bois')]),
       ...Object.values(COPRODUCTIONS).map((c): [Recette, number] => [c, Object.entries(c.produits).reduce((s, [id, p]) => s + p.quantite * coutRessource(id as 'bois'), 0)]),

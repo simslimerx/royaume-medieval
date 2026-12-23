@@ -3,7 +3,7 @@ import { MEUBLES } from '../donnees/meubles';
 import { NIVEAUX } from '../donnees/niveaux';
 import type { IdRessource } from '../donnees/ressources';
 import Ouvrier from './ouvrier?worker&inline';
-import { bilanSerre, nombre } from '../economie';
+import { type IdSerre, bilanSerre, nombre } from '../economie';
 import { creerAtelier } from './atelier';
 import { ADRESSES } from './config';
 import { type Addition, ameliorerOuAcheter, coutsDe, embellissementsDe, nomGarniture, prixEnClair } from './couts';
@@ -13,7 +13,7 @@ import { confierPastilles, encadreCout, jeton, mentionPrix, pastille } from './e
 import { creerOnglets, creerTitre } from './entete';
 import { type EntreeFinition, TEMOIN, TEMOIN_GARNITURE, TEMOIN_PRIX, chercherFinitions, coutFinition, cransGarniture, listerFinitions, niveauxVisibles } from './finitions';
 import {
-  type EntreeCatalogue, type SectionCatalogue, allureMaison, chercher, ecritureDe, entreesDe, estAnimal, estDecor, familleDe, filtrerCatalogue, listerCatalogue, memeNiveau, montrees, rangerCatalogue, texteNiveau, texteTaille,
+  type EntreeCatalogue, type SectionCatalogue, allureMaison, chercher, ecritureDe, entreesDe, estAnimal, estDecor, estSerre, familleDe, filtrerCatalogue, listerCatalogue, memeNiveau, montrees, rangerCatalogue, texteNiveau, texteTaille,
 } from './index';
 import { momentAffiche } from './moment';
 import { accordsDe, recetteLisible } from './mots';
@@ -302,12 +302,18 @@ function blocCout(e: EntreeCatalogue): HTMLElement[] {
   return couts.length ? [bloc(estAnimal(e) ? 'Pour l’adopter' : 'Ce que ça coûte', '', ...couts.map((a) => encadreCout(a)))] : [];
 }
 
+const paniersDe = (e: EntreeCatalogue): string => `environ ${nombre(bilanSerre(e.id as IdSerre).paniers, 0)} paniers par an`;
+const remboursee = (e: EntreeCatalogue): string => `remboursée en ${nombre(bilanSerre(e.id as IdSerre).annees, 1)} ans environ`;
+const carteSerre = (e: EntreeCatalogue): HTMLElement =>
+  lien(`#${e.ancre}`, 'option', dessin(e), h('span', '', e.nom), h('strong', '', prixEnClair(bilanSerre(e.id as IdSerre).construction)),
+    h('span', 'sous', niveauDe(e)), h('span', 'sous', majuscule(paniersDe(e))), h('span', 'sous', majuscule(remboursee(e))));
+
 /** À quoi sert un objet de décor, une ruche ou une serre. */
 function blocUsage(e: EntreeCatalogue): HTMLElement[] {
   if (estAnimal(e)) return [bloc('Usage', '', h('p', '', 'Un compagnon pour la maison : on ne le fabrique pas, on l’adopte.'))];
   if (estDecor(e)) return [bloc('Usage', '', h('p', '', 'Embellit la pièce où on le pose.'))];
   const produits = produitsDe(e);
-  return produits.length ? [bloc('Usage', '', h('p', 'garde', 'Donne :'), h('div', 'jetons', ...produits.map(jeton)))] : [];
+  return produits.length ? [bloc('Usage', '', h('p', 'garde', 'Donne :'), h('div', 'jetons', ...produits.map(jeton)), estSerre(e) ? h('p', 'sous', `${majuscule(paniersDe(e))}, ${remboursee(e)}, tous frais payés.`) : null)] : [];
 }
 
 /** Ce qu'un trésor ou une réserve met à l'abri. */
@@ -385,7 +391,8 @@ function pageFinition(f: EntreeFinition): HTMLElement[] {
 
 function pageRessource(r: EntreeRessource): HTMLElement[] {
   const fabrications = fabricationsDe(r.id);
-  const batiment = fabrications.find((x) => x.batiment)?.batiment;
+  // Les serres qu'il faut poser d'abord, avec leur bilan ; les autres producteurs n'ont qu'un lien.
+  const serres = entrees.filter((e) => estSerre(e) && fabrications.some((x) => x.objets?.includes(e.id)));
   const u = usagesDe(r.id);
   const rayons: [string, (() => HTMLElement)[]][] = [
     ['Ressources', u.ressources.map((x) => () => petitLienRessource(x.r, x.nom))],
@@ -394,7 +401,7 @@ function pageRessource(r: EntreeRessource): HTMLElement[] {
     ['Murs, sols, toits, portes et fenêtres', u.construction.map((e) => () => petitLien(e))],
     ['Dehors', u.dehors.map((e) => () => petitLien(e))],
   ];
-  const producteurs = entrees.filter((e) => produitsDe(e).includes(r));
+  const producteurs = entrees.filter((e) => !serres.includes(e) && produitsDe(e).includes(r));
   const rangements = rangementsDe(r.id, entrees);
   const pleins = rayons.filter(([, l]) => l.length);
   const { sujet, objet, utilise, pluriel: plusieurs, accorder } = accordsDe(r.id);
@@ -413,7 +420,7 @@ function pageRessource(r: EntreeRessource): HTMLElement[] {
         fait(`${majuscule(accorder('rangé'))} dans`, lien('#ressources', '', `Ressources · ${groupesRessources.find((g) => g.id === r.groupe)!.titre.replace(/^Ressources (.)/, (_, c: string) => c.toUpperCase())}`))),
       bloc(fabrications.length ? `Comment on ${objet} fabrique` : `D’où ${sujet} ${plusieurs ? 'viennent' : 'vient'}`, fabrications.length ? `Lieu : ${[...new Set(fabrications.map((x) => x.lieu))].join(', ')}.` : provenance,
         ...fabrications.flatMap((x) => [encadreCout(x), x.aussi ? h('div', 'aussi', h('p', 'sous', 'On obtient en même temps :'), h('div', 'jetons', ...x.aussi.map(jeton))) : null])),
-      ...(batiment ? [bloc('Le bâtiment à construire d’abord', `${texteNiveau(batiment.niveau)}. Bien tenu, il se rembourse en ${nombre(bilanSerre().annees, 1)} ans environ.`, encadreCout(batiment.addition))] : []),
+      ...(serres.length ? [bloc('Il faut d’abord une serre', 'Au choix, petite ou grande. Le temps pour la rembourser compte tous les frais.', h('div', 'options', ...serres.map(carteSerre)))] : []),
       ...(producteurs.length ? [bloc(`Où ${objet} produire`, '', h('div', 'liens', ...producteurs.map(petitLien)))] : []),
       ...(rangements.length ? [bloc(`Où ${objet} ranger`, '', ...listeRepliee(`${r.ancre}/ranger`, rangements.map((x) => () =>
         lien(`#${x.e.ancre}`, 'lien', dessin(x.e), h('span', '', h('b', '', x.e.nom), h('span', 'sous', `${nombre(x.quantite)} unités`))))))] : []),
