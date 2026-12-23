@@ -22,12 +22,33 @@ export type Sol = (typeof SOLS)[number];
 export const EAUX = ['aucune', 'riviere', 'lac', 'ocean'] as const;
 export type Eau = (typeof EAUX)[number];
 
-/** Curiosité placée par la carte (réserve pour plus tard ; la liste peut être vide). */
+/** Curiosité placée par la carte, à découvrir en explorant (décision du créateur). */
+export const TYPES_LIEU = ['ruines', 'vieux_pont', 'cercle_pierres', 'grotte', 'cascade', 'arbre_ancien', 'source', 'tour_effondree'] as const;
+export type TypeLieu = (typeof TYPES_LIEU)[number];
 export interface Lieu {
   id: string;
-  type: string;
+  type: TypeLieu;
+  modele: number;
   x: number;
   y: number;
+  angle: number;
+  /** Emprise approximative, en mètres : rien de sauvage ne pousse dedans, et on ne bâtit pas dessus. */
+  rayon: number;
+}
+
+/** Animal sauvage, simple décor vivant. Recalculé par bloc comme les sauvages ; le moteur l'anime autour de son point. */
+export const ESPECES = ['cerf', 'biche', 'lapin', 'renard', 'sanglier', 'oiseau', 'canard', 'poisson'] as const;
+export type Espece = (typeof ESPECES)[number];
+export interface AnimalSauvage {
+  /** « a:<bx>:<by>:<n> ». */
+  id: string;
+  espece: Espece;
+  /** Point d'attache : l'animal reste dans un rayon `domaine` autour de lui. */
+  x: number;
+  y: number;
+  domaine: number; // m
+  /** Nombre d'individus du groupe (harde, vol, banc). */
+  nombre: number;
 }
 
 /** Gisement caché, à découvrir par prospection à l'étape 3. Jamais montré à l'étape 2. */
@@ -83,10 +104,22 @@ export interface Generateur {
   genererCarte(graine: number, taille: TailleCarte): Carte;
   /** Les sauvages du bloc (bx, by) : cases [bx*32, bx*32+32[ × [by*32, by*32+32[. */
   sauvagesDuBloc(carte: Carte, bx: number, by: number): readonly Sauvage[];
+  /** Les animaux sauvages du bloc (mêmes blocs que les sauvages), toujours les mêmes pour la même carte. */
+  animauxDuBloc(carte: Carte, bx: number, by: number): readonly AnimalSauvage[];
   solEn(carte: Carte, x: number, y: number): Sol;
   /** Peut-on bâtir et posséder cette case ? (ni eau, ni montagne) */
   constructible(carte: Carte, x: number, y: number): boolean;
 }
+
+// ───────────── Brouillard ─────────────
+
+/**
+ * Brouillard à dissiper (décision du créateur). L'état du jeu retient ce qui est découvert par cellules
+ * de COTE_CELLULE_BROUILLARD mètres : un bit par cellule. On découvre autour de son terrain, dans un rayon
+ * RAYON_VUE, à mesure qu'on l'agrandit.
+ */
+export const COTE_CELLULE_BROUILLARD = 8;
+export const RAYON_VUE = 60;
 
 // ───────────── Calendrier et saisons ─────────────
 
