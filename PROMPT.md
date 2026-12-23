@@ -133,6 +133,21 @@ Printemps, été, automne et hiver changent le feuillage, les champs, la neige s
 
 C'est la partie la plus importante. Elle doit être agréable au doigt.
 
+### Bâtir mur par mur (décision du créateur, pendant l'étape 2 — remplace le rectangle glissé)
+
+Le créateur trouve trop difficile de glisser un rectangle puis de l'accoler juste. Nouvelle façon de bâtir :
+
+- **Un outil « Mur »** : on trace les murs un à un, de coin en coin, en chaîne. Chaque toucher pose un mur qui part du coin précédent ; retoucher le premier coin ferme la forme.
+- **Angles libres, avec aimant** : angle droit, 45°, prolongement d'un mur voisin, longueurs rondes. On coupe l'aimant pour un angle quelconque.
+- **Quand les murs se referment, c'est une maison** : le toit se pose, et on peut choisir le sol. Le jeu déduit lui-même les pièces des murs tracés.
+- **Murs libres** : tant qu'une forme n'est pas fermée, ce sont des murs seuls. Ils restent aussi longtemps qu'on veut (enclos, cour, abri à trois côtés) et acceptent portes et fenêtres, mais ni sol ni toit.
+- **Agrandir** : on trace de nouveaux murs qui partent de la maison. Plus besoin d'un rectangle parallèle ou perpendiculaire.
+- **Cloison** : un mur tracé à l'intérieur, d'un mur à l'autre, coupe la pièce en deux, chacune avec son sol et sa lumière. Le supprimer les réunit.
+- **Matériau mur par mur** : choisi avant de tracer, modifiable pour un seul mur ou pour toute la maison.
+- **Retouches** : tirer un coin déplace les murs qui s'y rejoignent ; tirer un mur le déplace en gardant sa direction ; toucher un mur permet de le couper en deux ou de le supprimer.
+- **Maison rouverte** : si l'on supprime un mur d'une maison fermée, le toit part ; le sol et les meubles restent en attente et reviennent dès qu'on referme.
+- **L'ancien outil du rectangle est retiré.** Les maisons déjà bâties et les plans tout faits restent valables.
+
 ### Déroulement
 
 1. **Choisir le terrain** : toucher une parcelle à soi affiche taille, sol et prix. On peut aussi tracer une parcelle libre, même de biais.
