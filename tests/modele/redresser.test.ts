@@ -53,7 +53,7 @@ describe('un doigt imprécis trace droit', () => {
     const e = tracer(grand(), [p(20, 20), p(25, 20), p(25, 24), p(20, 24), p(20, 20)], 14, 0, a).etat;
     let ok = 0;
     for (let k = 0; k < 400; k++) {
-      const r = tracer(e, k % 2 ? [p(25, 20), p(29, 20), p(29, 24), p(25, 24)] : [p(25, 21), p(29, 21), p(29, 23), p(25, 23)], vue, erreur, a);
+      const r = tracer(e, k % 2 ? [p(25, 20), p(29, 20), p(29, 24), p(25, 24)] : [p(25, 21), p(29, 21), p(29, 23), p(25, 23)], vue, erreur, a, { doigt: (14 * vue) / 390 });
       if (r.etat.maisons[0]!.salles!.length === 2) ok++;
     }
     expect(ok).toBeGreaterThan(370);
@@ -72,6 +72,43 @@ describe('un doigt imprécis trace droit', () => {
       }
       for (const d of [20, 30, 38, 60, 70]) expect(vers(d, l)).toBeCloseTo(d, 6);
       expect(vers(47, l)).toBeCloseTo(45, 6);
+    }
+  });
+  it('un mur voisin n’attire que ce qui va vers lui, d’une largeur de doigt', () => {
+    const e = tracer(grand(), [p(20, 20), p(26, 20), p(26, 25), p(20, 25), p(20, 20)], 14, 0, creerAlea(1)).etat;
+    for (const vue of [16, 8]) {
+      const o = { aimant: true, distance: Math.min(0.35, (14 * vue) / 390), doigt: (14 * vue) / 390 };
+      const pose = (a: Vec, b: Vec) => {
+        const un = M.avancerChaine(e, M.nouvelleChaine(MUR), M.viserChaine(e, M.nouvelleChaine(MUR), a, o).point);
+        if (!un.ok) throw new Error(un.raison);
+        const but = M.viserChaine(e, un.chaine, b, o).point;
+        const r = M.avancerChaine(e, un.chaine, but);
+        return { but, raison: r.ok ? null : r.raison };
+      };
+      // Le long de chaque côté, à toute distance, plus court, égal ou plus long : posé, et parallèle.
+      for (const d of [0.5, 0.6, 0.7, 0.8, 1]) for (const [u, v] of [[0, 0], [1, -1], [-1, 1], [0, 1], [0.3, -0.3]] as const) {
+        for (const [a, b] of [[p(26 + d, 20 + u), p(26 + d, 25 + v)], [p(20 - d, 20 + u), p(20 - d, 25 + v)], [p(20 + u, 20 - d), p(26 + v, 20 - d)], [p(26 + v, 25 + d), p(20 + u, 25 + d)]] as const) {
+          const r = pose(a, b);
+          expect(r.raison, `${vue} ${d} ${u} ${JSON.stringify([a, b])}`).toBeNull();
+          expect(Math.min(...[r.but.x - 26, 20 - r.but.x, 20 - r.but.y, r.but.y - 25].map((q) => Math.abs(Math.abs(q) - d))), `${vue} ${d}`).toBeLessThan(0.36);
+        }
+      }
+      expect(pose(p(30, 22), p(26.7, 22)).but.x).toBeGreaterThan(26.4);
+      expect(pose(p(30, 22), p(26 + (10 * vue) / 390, 22)).but.x).toBeCloseTo(26);
+    }
+    // De près, on s'arrête à un demi-mètre d'un coin ; de loin, on le prend.
+    const vers = (vue: number) => M.viserChaine(e, { ...M.nouvelleChaine(MUR), points: [p(30, 20.5)] }, p(26.05, 20.5), { aimant: true, distance: Math.min(0.35, (14 * vue) / 390), doigt: (14 * vue) / 390 }).point.y;
+    expect([vers(8), vers(20)]).toEqual([20.5, 20]);
+  });
+  it('un coin qu’on tire suit le doigt sans sauter', () => {
+    for (const vue of [18, 9]) {
+      const e = tracer({ ...M.etatInitial() }, [p(7, 7), p(12, 7), p(12, 11), p(7, 11), p(7, 7)], 14, 0, creerAlea(1)).etat;
+      const m = e.maisons[0]!;
+      const c = m.coins!.find((x) => { const q = M.versMonde(m, x); return q.x > 11 && q.y > 10; })!;
+      const px = vue / 390;
+      const pts = Array.from({ length: 60 }, (_, i) => p(12 + (i + 1) * 1.2 * px, 11 + (i + 1) * 0.9 * px));
+      const la = pts.map((q) => M.aimanterCoin(e, m.id, c.id, q, { aimant: true, distance: Math.min(0.35, 14 * px), doigt: 14 * px }).point);
+      expect(Math.max(...la.slice(1).map((q, i) => Math.hypot(q.x - la[i]!.x, q.y - la[i]!.y))), `${vue}`).toBeLessThanOrEqual(vue === 18 ? 0.5 : 0.3);
     }
   });
 });

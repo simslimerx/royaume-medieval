@@ -179,6 +179,17 @@ export function portailSous(etat: EtatJeu, point: Vec, tolerance: number): { por
   return mieux;
 }
 
+/** Un chemin passe de `x` à `y` (m le long de la clôture) là où est déjà ce portail : il s'élargit pour le couvrir aussi, s'il le peut. */
+export function couvrir(t: TracePose, p: Portail, x: number, y: number): TracePose {
+  // Au quart de mètre près, la grille des sols y est pour quelque chose.
+  if (p.ou - p.largeur / 2 <= x + 0.25 && p.ou + p.largeur / 2 >= y - 0.25) return t;
+  const [a, b] = [Math.min(x, p.ou - p.largeur / 2), Math.max(y, p.ou + p.largeur / 2)];
+  if (b - a > LARGEUR_PORTAIL.max + 1e-6) return t;
+  const place = placerPortail(t, (a + b) / 2, b - a, p.id);
+  if (!place || place.largeur < b - a - 0.25 || Math.abs(place.s - (a + b) / 2) > 0.25) return t;
+  return { ...t, portails: t.portails!.map((q) => (q === p ? { ...q, ou: place.s, largeur: place.largeur } : q)) };
+}
+
 /** Un chemin large de `largeur` va de `a` à `b` : un portail à chaque clôture qu'il traverse, sauf s'il y en a déjà un là. */
 export function ouvrirClotures(etat: EtatJeu, a: Vec, b: Vec, largeur: number): { etat: EtatJeu; portails: string[] } {
   const portails: string[] = [];
@@ -201,9 +212,14 @@ export function ouvrirClotures(etat: EtatJeu, a: Vec, b: Vec, largeur: number): 
       const [x, y] = [croix(moins(c, a), u) / k, croix(moins(c, a), chemin) / k];
       if (x < 0 || x > 1 || y < 0 || y >= 1) continue;
       const s = debut + y * l;
-      if (t.portails?.some((p) => Math.abs(p.ou - s) <= p.largeur / 2)) continue;
       // De biais, il faut un passage plus large.
       const voulue = bornerLargeur(largeur / Math.max(0.3, Math.abs(k) / (long * l)));
+      const deja = t.portails?.find((p) => Math.abs(p.ou - s) < (p.largeur + voulue) / 2);
+      if (deja) {
+        const avant = t;
+        t = couvrir(t, deja, s - voulue / 2, s + voulue / 2);
+        if (t !== avant || Math.abs(deja.ou - s) <= deja.largeur / 2) continue;
+      }
       const place = placerPortail(t, s, voulue);
       if (!place || Math.abs(place.s - s) > Math.max(1, voulue / 2)) continue;
       const id = n.id('portail');
@@ -212,7 +228,7 @@ export function ouvrirClotures(etat: EtatJeu, a: Vec, b: Vec, largeur: number): 
     }
     if (t !== t0) changes.set(t.id, t);
   }
-  return portails.length ? { etat: { ...etat, traces: etat.traces.map((t) => changes.get(t.id) ?? t), compteur: n.compteur }, portails } : { etat, portails };
+  return changes.size ? { etat: { ...etat, traces: etat.traces.map((t) => changes.get(t.id) ?? t), compteur: n.compteur }, portails } : { etat, portails };
 }
 
 /** Les portails d'une sauvegarde qui sont lisibles ; `identifier` leur garde ou leur donne un identifiant. */

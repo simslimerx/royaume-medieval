@@ -31,6 +31,21 @@ describe('ce qui s’accroche à un mur', () => {
     expect(refus(pied(e, 8)).raison).toMatch(/porte/);
     expect(refus(pied(ok(pied(e, 10)).etat, 10)).raison).toBe('Un autre objet est déjà à cette place.');
   });
+  it('une porte percée sur une torche sur pied la range à côté, ou se refuse', () => {
+    const pied = ok(M.poserMeuble(maison, { type: 'torche', modele: 0, point: p(8, 4.25) })).etat;
+    const r = porte(pied, 8, 4);
+    expect(r.avis).toBe('Une torche gênait, elle est rangée juste à côté.');
+    const q = M.poseMonde(r.etat, r.etat.meubles[0]!);
+    expect([Math.abs(q.x - 8) > 0.5, Math.abs(q.x - 8) < 1, Math.abs(q.y - M.poseMonde(pied, pied.meubles[0]!).y) < 1e-6, r.etat.meubles[0]!.maisonId]).toEqual([true, true, true, maison.maisons[0]!.id]);
+    expect(M.deserialiser(M.serialiser(r.etat))).toEqual({ ok: true, etat: r.etat, reparations: [] });
+    // Cabane d'un mètre et demi : nulle part où la mettre.
+    const petite = mur(M.etatInitial(), [[4, 4], [5.6, 4], [5.6, 6], [4, 6], [4, 4]]);
+    const e = ok(M.poserMeuble(petite, { type: 'torche', modele: 0, point: p(4.8, 4.25) })).etat;
+    expect(refus(M.poserOuverture(e, { type: 'porte', maisonId: e.maisons[0]!.id, murId: e.maisons[0]!.murs!.find((x) => [x.a, x.b].every((c) => Math.abs(M.versMonde(e.maisons[0]!, e.maisons[0]!.coins!.find((k) => k.id === c)!).y - 4) < 1e-6))!.id, ou: 0.5 })).raison).toMatch(/Une torche gêne ici/);
+    const glisse = porte(pied, 10.5, 4).etat;
+    const m = glisse.maisons[0]!;
+    expect(ok(M.glisserOuverture(glisse, m.id, m.ouvertures[0]!.id, p(8, 4))).avis).toMatch(/rangée/);
+  });
   it('une porte percée derrière une torche la décroche, et le dit', () => {
     const e = ok(torche(maison, 8, 4.3)).etat;
     const r = porte(e, 8, 4);

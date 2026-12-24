@@ -242,4 +242,19 @@ describe('bords adoucis', () => {
       expect(ecart).toBeLessThanOrEqual(0.5);
     }
   });
+  it('un sentier d’une case en biais est d’un seul tenant, deux terrasses en pointe restent séparées', () => {
+    const vus: string[] = [];
+    const [bord] = contoursMasque(masque('##...', '..##.', '....#'), (p) => { vus.push(`${p.x},${p.y}`); return true; });
+    expect(bord).toHaveLength(12);
+    expect(new Set(vus)).toEqual(new Set(['2,1', '4,2']));
+    // Compte les sols fermés au moment de peindre : un par morceau.
+    const morceaux = (...l: string[]): number => {
+      const { ctx, journal } = espion();
+      creerDallages([sol('terre_battue', masque(...l))])[0]!.dessiner(ctx, envPourHeure(13));
+      return journal.slice(0, journal.findIndex((x) => x.startsWith('stroke'))).filter((x) => x.startsWith('closePath')).length;
+    };
+    expect(morceaux('#...', '.#..', '..#.', '...#')).toBe(1);
+    expect(morceaux('##...', '##...', '..#..', '...##')).toBe(1);
+    expect(morceaux('##..', '##..', '..##', '..##')).toBe(2);
+  });
 });

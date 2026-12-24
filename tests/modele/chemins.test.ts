@@ -286,13 +286,27 @@ describe('les portails', () => {
         const r = ok(trait(haie, 'gravier', l, p(9, 4), p(9.4, 8), p(8.8, 11), p(9, 16)));
         expect([r.avis, portails(r.etat).length], `${l}`).toEqual(['Un portail est posé dans la clôture.', 1]);
         juste(r.etat);
-        expect(ok(trait(r.etat, 'gravier', l, p(9, 4), p(9, 16))).etat.traces).toBe(r.etat.traces);
+        expect(portails(ok(trait(r.etat, 'gravier', l, p(9, 4), p(9, 16))).etat)).toHaveLength(1);
       }
       for (const pts of [[p(4, 9.8), p(6, 10.2), p(8, 9.7), p(9, 10.3)], [p(9, 4), p(9, 10.3)], [p(9, 4), p(9, 10.4), p(10, 10.4), p(10, 4)]]) expect(portails(ok(trait(haie, 'gravier', 2, ...pts)).etat)).toEqual([]);
       expect(portails(ok(trait(haie, 'gravier', 4, p(4, 3), p(16, 17))).etat)).toHaveLength(1);
       const devis = M.devisSol(haie, M.casesPinceauSol(haie, [p(9, 4), p(9, 16)], 2), 'paves', { trait: [p(9, 4), p(9, 16)], largeur: 2 });
       expect(devis.portails).toBe(1);
     });
+  });
+  it('un chemin repeint à côté d’un portail l’élargit, jusqu’à 4 m', () => {
+    const haie = cloture(vide(), 'haie', p(2, 10), p(18, 10));
+    const e = ok(trait(haie, 'gravier', 1, p(9, 4), p(9, 16))).etat;
+    const bornes = (x: EtatJeu) => portails(x).map((q) => [q.ou - q.largeur / 2 + 2, q.ou + q.largeur / 2 + 2]);
+    for (const r of [ok(trait(e, 'paves', 1, p(9.5, 4), p(9.5, 16))), chemin(e, p(9.4, 4), p(9.4, 16), 'paves', 1)]) {
+      if (!r.ok) throw new Error(r.raison);
+      const [[a, b]] = bornes(r.etat) as [[number, number]];
+      expect([a <= 8.8, b >= 9.75, portails(r.etat).length, portails(r.etat)[0]!.id]).toEqual([true, true, 1, portails(e)[0]!.id]);
+      juste(r.etat);
+    }
+    const large = ok(trait(e, 'paves', 4, p(10.4, 4), p(10.4, 16))).etat;
+    expect(bornes(large).every(([a, b]) => b! - a! <= 4.001)).toBe(true);
+    juste(large);
   });
   describe('un muret de l’outil Mur', () => {
     const passages = (e: EtatJeu) => M.batis(e).flatMap((m) => m.ouvertures).filter((o) => o.libre);

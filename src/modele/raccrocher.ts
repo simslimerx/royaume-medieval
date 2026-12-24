@@ -89,6 +89,34 @@ export function geneMeubleMural(etat: EtatJeu, m: MeublePose, p: Pose): Faute | 
   });
   return pris ? { raison: PLACE_PRISE, zone } : null;
 }
+/**
+ * Une ouverture vient d'être percée ou déplacée : ce qui était posé là et veut sa place (une torche sur pied) glisse juste à côté, contre
+ * le même mur. `coince` : il n'y a pas de place pour l'un d'eux.
+ */
+export function ecarterDesOuvertures(avant: EtatJeu, etat: EtatJeu): { etat: EtatJeu; ranges: number; coince: boolean } {
+  let suite = etat;
+  let ranges = 0;
+  for (const m of etat.meubles) {
+    if (!veutSaPlace(m) || estMeubleMural(m)) continue;
+    const p = poseMonde(suite, m);
+    const { l, h } = tailleMeuble(m);
+    const devantTrou = (e: EtatJeu): Face[] => auDos(autourDe(e, p, false), p, h).filter((f) => surTrou(f, p, l));
+    const la = devantTrou(suite);
+    if (!la.length || devantTrou(avant).length) continue;
+    const murs = batisAutour(suite, boitePoint(p), 3).flatMap(mursMonde);
+    const chez = pieceSous(suite, p)?.piece.id;
+    const places = la.flatMap((f) => {
+      const [long, s] = [distance(f.a, f.b), projeter(p, f.a, f.b).t * distance(f.a, f.b)];
+      const u = fois(moins(f.b, f.a), 1 / long);
+      return f.trous.flatMap(([x, y]) => [x - l / 2 - 0.05, y + l / 2 + 0.05]).filter((v) => v > l / 2 + 0.15 && v < long - l / 2 - 0.15).map((v): Pose => ({ ...plus(p, fois(u, v - s)), angle: p.angle }));
+    }).sort((x, y) => distance(x, p) - distance(y, p));
+    const q = places.find((v) => distance(v, p) < 4 && pieceSous(suite, v)?.piece.id === chez && !murs.some(([a, b]) => segmentDans(noyau(v, v.angle, l, h), a, b)) && !geneMeubleMural(suite, m, v));
+    if (!q) return { etat, ranges: 0, coince: true };
+    suite = { ...suite, meubles: suite.meubles.map((x) => (x.id === m.id ? rattacherA(x, pieceSous(suite, q)?.maison ?? null, q) : x)) };
+    ranges++;
+  }
+  return { etat: suite, ranges, coince: false };
+}
 /** Le même, pour un objet de façade. */
 export function geneObjetMural(etat: EtatJeu, e: ExterieurPose): Faute | null {
   const l = large(e.type) * (e.echelle ?? 1);

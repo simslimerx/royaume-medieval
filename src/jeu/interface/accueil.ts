@@ -104,7 +104,13 @@ export function montrerAccueil(racine: HTMLElement, o: OptionsAccueil): Promise<
       const creer = bouton('principal creer', () => { if (nom()) choisir({ quoi: 'nouveau', taille, graine: o.graine(), nom: nom() }); }, 'Créer ce pays');
       const suivre = (): void => { creer.disabled = !nom(); };
       champ.addEventListener('input', suivre);
-      champ.addEventListener('keydown', (e) => e.key === 'Enter' && champ.blur());
+      champ.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' || e.isComposing) return;
+        e.preventDefault();
+        // Au doigt, « Terminé » range seulement le clavier : il cachait le choix de la taille.
+        if (matchMedia('(pointer: coarse)').matches) champ.blur();
+        else creer.click();
+      });
       suivre();
       const tailles = ['petite', 'moyenne', 'grande'] as const;
       const cartes = tailles.map((t) => entree('taille', 'mini', NOMS[t], `${cote(t)}. ${PHRASES[t]}`, () => {

@@ -6,7 +6,7 @@ import { boite, croiser, distance, fois, moins, plus, projeter, versMonde } from
 import { batisAutour, tracesAutour } from './index-spatial';
 import { poserSurMur } from './ouvertures-murs';
 import { estEnMurs, placerOuvertures } from './plan';
-import { acceptePortail, bornerLargeur, longueurLigne, placerPortail } from './portails';
+import { acceptePortail, bornerLargeur, couvrir, longueurLigne, placerPortail } from './portails';
 import { PROPRIETAIRE_JOUEUR, proprietaireDe } from './portes';
 import { segmentsTrace } from './regles';
 
@@ -98,7 +98,11 @@ const percer = (t: TracePose, chemins: readonly { x: number; y: number }[], n: N
   let trace = t;
   const poses: string[] = [];
   for (const { x, y } of chemins) {
-    if (trace.portails?.some((p) => p.ou + p.largeur / 2 > x && p.ou - p.largeur / 2 < y)) continue;
+    const deja = trace.portails?.find((p) => p.ou + p.largeur / 2 > x && p.ou - p.largeur / 2 < y);
+    if (deja) {
+      trace = couvrir(trace, deja, x, y);
+      continue;
+    }
     const s = (x + y) / 2;
     const place = placerPortail(trace, s, Math.min(bornerLargeur(y - x), total));
     if (!place || Math.abs(place.s - s) > 1) continue;
@@ -130,7 +134,7 @@ export function ouvrirAuDoigt(etat: EtatJeu, trait: readonly Vec[], largeur: num
     portails.push(...r.poses);
     if (r.trace !== t) changes.set(t.id, r.trace);
   }
-  return portails.length ? { etat: { ...etat, traces: etat.traces.map((t) => changes.get(t.id) ?? t), compteur: n.compteur }, portails } : { etat, portails };
+  return changes.size ? { etat: { ...etat, traces: etat.traces.map((t) => changes.get(t.id) ?? t), compteur: n.compteur }, portails } : { etat, portails };
 }
 /** Un pinceau large qui passe de biais couvre plus de clôture que sa largeur. */
 const aLaTraversee = (etat: EtatJeu, ligne: Ligne, ici: readonly number[], largeur: number): { x: number; y: number }[] =>

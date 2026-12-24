@@ -35,8 +35,17 @@ const occupe = (m: Masque, x: number, y: number): boolean => {
 };
 const contientPoint = (m: Masque, p: Vec): boolean => occupe(m, Math.floor(p.x / COTE_DALLE), Math.floor(p.y / COTE_DALLE));
 
-/** Angles du bord, en cases, l'intérieur à droite. Un trou tourne dans l'autre sens. Deux cases qui se touchent par la pointe restent séparées. */
-export function contoursMasque(m: Pick<Masque, 'lignes'>): Vec[][] {
+/** Case prise dans un carré plein de deux sur deux. Les autres sont le bout ou le corps d'un sentier. */
+const epaisse = (m: Masque, x: number, y: number): boolean =>
+  occupe(m, x, y) && [-1, 1].some((dx) => occupe(m, x + dx, y) && [-1, 1].some((dy) => occupe(m, x, y + dy) && occupe(m, x + dx, y + dy)));
+/** Deux cases qui ne se touchent qu'en ce point : l'une au moins appartient-elle à un sentier ? */
+const sentierEn = (m: Masque, { x, y }: Vec): boolean => [[x - 1, y - 1], [x, y - 1], [x - 1, y], [x, y]].some(([a, b]) => occupe(m, a!, b!) && !epaisse(m, a!, b!));
+
+/**
+ * Angles du bord, en cases, l'intérieur à droite. Un trou tourne dans l'autre sens. Deux cases qui se touchent par la pointe restent séparées,
+ * sauf si `relie` dit que le sol passe de l'une à l'autre en ce point.
+ */
+export function contoursMasque(m: Pick<Masque, 'lignes'>, relie: (pointe: Vec) => boolean = () => false): Vec[][] {
   const plein = m as Masque;
   type Cote = { de: Vec; vers: Vec };
   const departs = new Map<string, Cote[]>();
@@ -67,8 +76,9 @@ export function contoursMasque(m: Pick<Masque, 'lignes'>): Vec[][] {
         const suite = departs.get(`${c.vers.x},${c.vers.y}`);
         if (!suite?.length) break;
         const [dx, dy] = [c.vers.x - c.de.x, c.vers.y - c.de.y];
-        // À une pointe commune, on serre à droite : on reste autour de la même case.
-        const k = suite.length === 1 ? 0 : suite.findIndex((s) => dx * (s.vers.y - s.de.y) - dy * (s.vers.x - s.de.x) > 0);
+        // À une pointe commune, on serre à droite : on reste autour de la même case. À gauche, on passe à l'autre.
+        const sens = suite.length > 1 && relie(c.vers) ? -1 : 1;
+        const k = suite.length === 1 ? 0 : suite.findIndex((s) => (dx * (s.vers.y - s.de.y) - dy * (s.vers.x - s.de.x)) * sens > 0);
         c = suite.splice(Math.max(0, k), 1)[0]!;
         tour.push(c);
       }
@@ -190,22 +200,39 @@ interface Tour {
   pieces: Morceau[];
   /** Morceaux courts, chacun avec sa boîte : on ne peint que ceux qu'on voit. */
   herbe: { p: Vec[]; g: number }[];
+  /** Surtout un sentier d'une case de large. */
+  sentier: boolean;
 }
 
 const touche = (a: Boite, b: Boite, m = 0): boolean => a.x0 - m < b.x1 && a.x1 + m > b.x0 && a.y0 - m < b.y1 && a.y1 + m > b.y0;
 
-/** `sansHerbe` et `sansRive` : ce qui se trouve en ce point, juste au-delà du bord, dispense-t-il d'herbe ou de bordure ? */
-function decrireTour(enMetres: readonly Adouci[], bord: Bord, graine: number, sansHerbe: (p: Vec) => boolean, sansRive: (p: Vec) => boolean): Tour {
+/** Largeur d'un sentier d'une case (m), bordures comprises : un peu plus que sa case, sinon on n'en voit que les bords. */
+const SENTIER = { dur: 0.58, terre: 0.62 } as const;
+
+/** `mince` : ce point du sol est-il sur un sentier d'une case de large ? `sansHerbe` et `sansRive` : ce qui se trouve en ce point, juste au-delà du bord, dispense-t-il d'herbe ou de bordure ? */
+function decrireTour(enMetres: readonly Adouci[], bord: Bord, graine: number, sansHerbe: (p: Vec) => boolean, sansRive: (p: Vec) => boolean, mince: (p: Vec) => boolean = () => false): Tour {
   let trace = assouplir(enMetres.map((q) => q.p), enMetres.map((q) => (q.doux ? 1 : bord === 'terre' ? 0.42 : 0.17)), 0.09);
-  // Bord mangé : le bruit vient du monde, deux sols voisins ondulent ensemble.
-  if (bord === 'terre') trace = trace.map((p) => ({ x: p.x + (bruit2(p.x * 1.5, p.y * 1.5, 881) - 0.5) * 0.3 + (bruit2(p.x * 5, p.y * 5, 883) - 0.5) * 0.09, y: p.y + (bruit2(p.x * 1.5, p.y * 1.5, 882) - 0.5) * 0.3 + (bruit2(p.x * 5, p.y * 5, 884) - 0.5) * 0.09 }));
   const n = trace.length;
   // Vers l'intérieur, qui est à droite.
-  const normales = trace.map((_, i) => {
+  const versDedans = (): Vec[] => trace.map((_, i) => {
     const [a, b] = [trace[(i - 1 + n) % n]!, trace[(i + 1) % n]!];
     const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     return { x: -(b.y - a.y) / l, y: (b.x - a.x) / l };
   });
+  let normales = versDedans();
+  // Sentier : 1 au milieu, 0 là où le sol a plus d'une case de large, en passant doucement de l'un à l'autre.
+  const minces = trace.map((p, i) => Number([0.25, 0.45].every((d) => mince({ x: p.x + normales[i]!.x * d, y: p.y + normales[i]!.y * d }))));
+  const etroit = minces.some((v) => v) ? minces.map((_, i) => { let t = 0; for (let k = -4; k <= 4; k++) t += minces[(i + k + n) % n]!; return t / 9; }) : minces;
+  trace = trace.map((p, i) => {
+    const [e, v] = [etroit[i]!, normales[i]!];
+    // En biais, des cases en file font un ruban plus étroit qu'elles : on lui rend la même largeur partout.
+    const d = e && (e * Math.max(0, SENTIER[bord === 'terre' ? 'terre' : 'dur'] - COTE_DALLE * Math.max(Math.abs(v.x), Math.abs(v.y)))) / 2;
+    if (bord !== 'terre') return e ? { x: p.x - v.x * d, y: p.y - v.y * d } : p;
+    // Bord mangé : le bruit vient du monde, deux sols voisins ondulent ensemble.
+    const f = 1 - 0.65 * e;
+    return { x: p.x - v.x * d + f * ((bruit2(p.x * 1.5, p.y * 1.5, 881) - 0.5) * 0.3 + (bruit2(p.x * 5, p.y * 5, 883) - 0.5) * 0.09), y: p.y - v.y * d + f * ((bruit2(p.x * 1.5, p.y * 1.5, 882) - 0.5) * 0.3 + (bruit2(p.x * 5, p.y * 5, 884) - 0.5) * 0.09) };
+  });
+  normales = versDedans();
   const dehors = trace.map((p, i) => ({ x: p.x - normales[i]!.x * 0.2, y: p.y - normales[i]!.y * 0.2 }));
   const longs = trace.map((p, i) => Math.hypot(trace[(i + 1) % n]!.x - p.x, trace[(i + 1) % n]!.y - p.y));
   const total = longs.reduce((s, l) => s + l, 0);
@@ -234,7 +261,7 @@ function decrireTour(enMetres: readonly Adouci[], bord: Bord, graine: number, sa
       const m = suite[suite.length >> 1]!;
       // Contre un autre sol pavé, une seule bordure suffit : celle du dernier, posé par-dessus.
       if (sansRive({ x: m.p.x - m.v.x * 0.2, y: m.p.y - m.v.y * 0.2 })) continue;
-      pieces.push({ p: [...suite.map((q) => q.p), ...suite.reverse().map((q) => ({ x: q.p.x + q.v.x * l, y: q.p.y + q.v.y * l }))], g: graine + k });
+      pieces.push({ p: [...suite.map((q) => q.p), ...suite.reverse().map((q) => { const e = l * (1 - 0.5 * etroit[q.i]!); return { x: q.p.x + q.v.x * e, y: q.p.y + q.v.y * e }; })], g: graine + k });
     }
   }
   const herbe: Tour['herbe'] = [];
@@ -247,11 +274,15 @@ function decrireTour(enMetres: readonly Adouci[], bord: Bord, graine: number, sa
     };
     for (const k of suite) {
       if (sansHerbe(dehors[k]!)) clore();
-      else p.push(trace[k]!);
+      else {
+        // Le long d'un sentier, l'herbe pousse à côté plutôt que dessus.
+        const d = etroit[k]! * (bord === 'terre' ? 0.1 : 0.05);
+        p.push(d ? { x: trace[k]!.x - normales[k]!.x * d, y: trace[k]!.y - normales[k]!.y * d } : trace[k]!);
+      }
     }
     clore();
   }
-  return { trace, b: boite(trace), pieces, herbe };
+  return { trace, b: boite(trace), pieces, herbe, sentier: etroit.reduce((t, e) => t + e, 0) > n / 2 };
 }
 /** Longueur du bord entre le point de départ `a` et le sommet `q`. */
 function somme(longs: readonly number[], de: number, q: number, a: { p: Vec }, trace: readonly Vec[]): number {
@@ -356,7 +387,11 @@ function peindre(ctx: Ctx, e: Etendue, env: Env, etat: Etat | null, vue: Boite):
   if (neige <= 0.002) return;
   ctx.save();
   // Balayée par les pas, la neige y tient moins que dans le pré : on devine toujours la matière.
-  if (!e.couvert) for (const [taille, k] of [[0.83, 0], [1.37, 9]] as const) neigeSur(ctx, tours.map((t) => t.trace), neige * 0.36, env.nuit, { graine: 41 + k, taille, regle: 'evenodd' });
+  // Sur un sentier, foulé d'un seul pas de large, il n'en reste que des plaques : on le suit des yeux.
+  if (!e.couvert) for (const [sentier, part] of [[false, 0.36], [true, 0.17]] as const) {
+    const traces = tours.filter((t) => t.sentier === sentier).map((t) => t.trace);
+    if (traces.length) for (const [taille, k] of [[0.83, 0], [1.37, 9]] as const) neigeSur(ctx, traces, neige * part, env.nuit, { graine: 41 + k, taille, regle: 'evenodd' });
+  }
   ctx.lineJoin = ctx.lineCap = 'round';
   ctx.strokeStyle = motifNeige(ctx, neige * 0.94, env.nuit, 1, 1.2);
   ctx.lineWidth = e.bord === 'terre' ? 0.44 : 0.3;
@@ -421,8 +456,10 @@ export function creerDallages(dallages: readonly Pick<Dallage, 'sol' | 'graine' 
   const decrire = (): Etendue[] => connus.map(({ d, m, bord }, i) => {
     const apres = connus.slice(i + 1).map((x) => x.d.cases);
     const autres = connus.filter((x) => x.d !== d).map((x) => x.d.cases);
-    return { m, bord, graine: d.graine, tours: contoursMasque(glisserDessous(d.cases, apres)).map((a) => decrireTour(adoucir(a).map(({ p, doux }) => ({ p: { x: p.x * COTE_DALLE, y: p.y * COTE_DALLE }, doux })), bord, d.graine + (a[0]!.x * 7 + a[0]!.y * 131) % 9973,
-      (p) => autres.some((x) => contientPoint(x, p)), (p) => apres.some((x) => contientPoint(x, p)))) };
+    const cases = glisserDessous(d.cases, apres);
+    const dans = (x: readonly Masque[], p: Vec): boolean => x.some((q) => contientPoint(q, p));
+    return { m, bord, graine: d.graine, tours: contoursMasque(cases, (p) => sentierEn(cases, p)).map((a) => decrireTour(adoucir(a).map(({ p, doux }) => ({ p: { x: p.x * COTE_DALLE, y: p.y * COTE_DALLE }, doux })), bord, d.graine + (a[0]!.x * 7 + a[0]!.y * 131) % 9973,
+      (p) => dans(autres, p), (p) => dans(apres, p), (p) => !epaisse(cases, Math.floor(p.x / COTE_DALLE), Math.floor(p.y / COTE_DALLE)))) };
   });
   return [{
     couche: 'sol',

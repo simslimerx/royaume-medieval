@@ -1,13 +1,13 @@
 import type { EtatJeu } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
-import { type Aimant, type Fixe, type Ligne, type OptionsAimant, PAS_GRILLE, PORTEES, type SensAimant, alignements, formesDe, grille, lignesDeMur, resoudre } from './aimants';
+import { type Aimant, type Fixe, type Ligne, type OptionsAimant, PAS_GRILLE, PORTEES, type SensAimant, alignements, formesDe, grille, lignesDeMur, portee, resoudre } from './aimants';
 import { batiDe } from './etat';
 import { boite, distance, fois, moins, plus, projeter, scalaire, unitaire, versMonde } from './geometrie';
 import { panDe } from './graphe';
 import { batisAutour, tracesAutour } from './index-spatial';
 import { mursMonde } from './murs-monde';
 import { TOLERANCE, estEnMurs } from './plan';
-import { segmentsTrace } from './regles';
+import { ARETE_MIN, segmentsTrace } from './regles';
 import { normaleMur } from './retouches';
 
 /** Aimants d'un trait droit : un mur, une clôture, une haie, un chemin peint, tracés de coin en coin. */
@@ -56,26 +56,27 @@ const ECART_MAX = 1.6;
 /** Pour le 45°, plus rare, on reste plus discret. */
 const REDRESSE_BIAIS = (5 * Math.PI) / 180;
 /**
- * Un mur qui part d'un autre, ou qui y va, le rejoint d'aussi loin (m), en part de la distance de capture : sinon la pièce a l'air fermée,
- * et ne l'est pas. Un mur qui longe l'autre, lui, n'est pas attiré.
+ * Un mur qui part d'un autre, ou qui y va, le rejoint d'une largeur de doigt (`OptionsTrait.doigt`), et d'aussi loin au plus (m) : sinon la
+ * pièce a l'air fermée, et ne l'est pas. Un mur qui longe l'autre, ou passe au-delà de son bout, n'est pas attiré.
  */
-export const REJOINDRE = { parts: 2.5, max: 0.9 } as const;
+export const REJOINDRE = 0.9;
 /** Pour le premier coin, on ne sait pas encore où ira le mur : à un demi-mètre d'un autre, il reste libre. */
 const REJOINDRE_DEPART = 0.45;
+/** Tout près d'un coin, un mur le prend au lieu de se joindre juste à côté (m), selon le doigt lui aussi. */
 const PRES_DU_COIN = 0.55;
 const porteeAngle = (l: number, doigt: number | undefined, sens: SensAimant): number => {
   const angle = sens === 'biais' ? REDRESSE_BIAIS : Math.max(REDRESSE.min, Math.min(REDRESSE.max, Math.atan2(1.3 * (doigt ?? Infinity), l)));
   return Math.min(ECART_MAX, l * Math.tan(angle));
 };
 
-/** Les droites qui partent de `depuis` dans des directions qui veulent dire quelque chose, la plus parlante d'abord. */
-function directions(depuis: Vec, liees: readonly number[], voisines: readonly number[], longueur: number, doigt?: number): Ligne[] {
+/** Les droites qui partent de `depuis` dans des directions qui veulent dire quelque chose, la plus parlante d'abord. `portee` : pour un trait qu'on trace ; sans elle, l'aimant ordinaire, plus fin. */
+function directions(depuis: Vec, liees: readonly number[], voisines: readonly number[], portee?: (sens: SensAimant) => number): Ligne[] {
   const res: Ligne[] = [];
   const vus: number[] = [];
   const ajouter = (a: number, sens: SensAimant): void => {
     if (vus.some((v) => ecartDirection(v, a) < 1e-4)) return;
     vus.push(a);
-    res.push({ genre: 'angle', sens, p: depuis, u: { x: Math.cos(a), y: Math.sin(a) }, portee: porteeAngle(longueur, doigt, sens), guide: (q) => [depuis, q] });
+    res.push({ genre: 'angle', sens, p: depuis, u: { x: Math.cos(a), y: Math.sin(a) }, ...(portee && { portee: portee(sens) }), guide: (q) => [depuis, q] });
   };
   for (const a of liees) ajouter(a, 'prolongement');
   for (const a of liees) ajouter(a + DROIT, 'equerre');
@@ -99,6 +100,8 @@ export function aimanterTrait(etat: EtatJeu, point: Vec, options: OptionsTrait):
   const { chaine, aimant, pas = PAS_GRILLE } = options;
   const depuis = chaine[chaine.length - 1];
   const capture = aimant ? options.distance : options.distance * ACCROCHE;
+  const doigt = options.doigt ?? options.distance;
+  const enDegres = (de: Vec) => (sens: SensAimant): number => porteeAngle(distance(point, de), options.doigt, sens);
   const zone = boite([point, ...(depuis ? [depuis] : [])]);
   const autour = batisAutour(etat, zone, VOISINAGE);
   const formes = autour.flatMap((m) => formesDe(m).map((f) => f.contour));
@@ -111,12 +114,20 @@ export function aimanterTrait(etat: EtatJeu, point: Vec, options: OptionsTrait):
     ...(premier ? [{ p: premier, guide: [premier], sens: 'premier' as const }] : []),
     ...[...murs, ...fils].flat().filter(libre).map((p) => ({ p, guide: [p], sens: 'coin' as const })),
   ];
+  /** Le trait suit-il un mur voisin ? Sur un mètre au moins, il s'arrêtera à sa hauteur, sans se rabattre sur son bout. */
+  const longe = !!depuis && libre(point) && murs.some(([a, b]) => {
+    if (ecartDirection(angleDe(depuis, point), angleDe(a, b)) > Math.PI / 5 || Math.min(projeter(depuis, a, b).d, projeter(point, a, b).d) > 1.5) return false;
+    const [u, l] = [unitaire(moins(b, a)), distance(a, b)];
+    const [x, y] = [depuis, point].map((p) => scalaire(moins(p, a), u)).sort((p, q) => p - q) as [number, number];
+    return Math.min(y, l) - Math.max(x, 0) > 1;
+  });
   const bords: Ligne[] = [...lignesDeMur(murs.map(([a, b]) => [a, b])), ...lignesDeMur(fils.map(([a, b]) => [a, b]))]
     // Le mur d'où l'on part n'attire pas le trait qui le quitte : on ne trace pas par-dessus lui.
     .filter((l) => !depuis || projeter(depuis, ...l.bouts!).d > TOLERANCE)
     .map((l) => {
-      const va = !options.traces && aimant && (!depuis || (libre(point) && ecartDirection(angleDe(depuis, point), Math.atan2(l.u.y, l.u.x)) > Math.PI / 5));
-      return { ...l, sens: 'mur' as const, ...(va && { portee: Math.min(depuis ? REJOINDRE.max : REJOINDRE_DEPART, options.distance * REJOINDRE.parts) }) };
+      const q = projeter(point, ...l.bouts!);
+      const va = !options.traces && aimant && (!longe || (q.t > 1e-6 && q.t < 1 - 1e-6)) && (!depuis || (libre(point) && ecartDirection(angleDe(depuis, point), Math.atan2(l.u.y, l.u.x)) > Math.PI / 5));
+      return { ...l, sens: 'mur' as const, ...(va && { portee: Math.max(portee('arete', capture), Math.min(depuis ? REJOINDRE : REJOINDRE_DEPART, doigt)) }) };
     });
   const finir = (r: { point: Vec; aimants: Aimant[] }): TraitAimante => {
     const ferme = !!premier && distance(r.point, premier) <= TOLERANCE;
@@ -139,20 +150,23 @@ export function aimanterTrait(etat: EtatJeu, point: Vec, options: OptionsTrait):
   const suites = pres.slice(0, 6).filter(({ d }) => d > TOLERANCE).map(({ m: [a, b] }): Ligne => ({ genre: 'alignement', sens: 'prolongement', p: a, u: unitaire(moins(b, a)), guide: (q) => [distance(q, a) < distance(q, b) ? a : b, q] }));
   const long = depuis && distance(point, depuis) > COURT;
   // Le mur qui fermera la forme sera droit lui aussi : le coin se met d'équerre avec le premier.
-  const retour = long && chaine.length > 2 ? directions(chaine[0]!, [angleDe(chaine[0]!, chaine[1]!)], [], distance(point, chaine[0]!), options.doigt)
+  const retour = long && chaine.length > 2 ? directions(chaine[0]!, [angleDe(chaine[0]!, chaine[1]!)], [], enDegres(chaine[0]!))
     .filter((l) => l.sens !== 'biais').map((l): Ligne => ({ ...l, genre: 'alignement', sens: 'aligne' })) : [];
   const r = resoudre(point, fixes, [
     ...bords,
     ...retour,
-    ...(long ? directions(depuis, liees, [...voisines, 0], distance(point, depuis), options.doigt) : []),
+    ...(long ? directions(depuis, liees, [...voisines, 0], enDegres(depuis)) : []),
     ...suites,
     ...alignements(point, [{ x: 0, y: 0 }], sommets, repere, capture).map((l): Ligne => ({ ...l, sens: 'aligne' })),
     ...(depuis ? [] : grille(point, { x: 0, y: 0, angle: 0 }, pas)),
   ], capture);
   // Un mur ne se joint pas juste à côté d'un coin : il le prend.
   const accole = r.aimants.find((a) => a.sens === 'mur');
-  const coin = accole?.points.filter(libre).find((c) => distance(c, r.point) < PRES_DU_COIN);
-  if (depuis && !options.traces && coin) return finir({ point: { ...coin }, aimants: [{ genre: 'sommet', sens: 'coin', points: [coin] }] });
+  const coin = accole?.points.filter(libre).find((c) => distance(c, r.point) < Math.max(ARETE_MIN, Math.min(PRES_DU_COIN, doigt)));
+  // Il a visé le coin et l'a dépassé d'un doigt : la pièce aurait l'air fermée.
+  const depasse = !coin && !longe ? murs.flat().filter(libre).find((c) => distance(c, r.point) < Math.min(PRES_DU_COIN, doigt)) : undefined;
+  const pris = coin ?? depasse;
+  if (depuis && !options.traces && pris) return finir({ point: { ...pris }, aimants: [{ genre: 'sommet', sens: 'coin', points: [pris] }] });
   // Il ne reste qu'une liberté, le long de la direction : une longueur ronde la fixe.
   if (!long || r.aimants.length > 1 || r.aimants.some((a) => a.genre === 'sommet' || a.genre === 'arete')) return finir(r);
   if (r.aimants[0]?.genre === 'alignement') return finir(r);
@@ -163,7 +177,10 @@ export function aimanterTrait(etat: EtatJeu, point: Vec, options: OptionsTrait):
   return finir({ point: q, aimants: [...r.aimants.map((a) => ({ ...a, points: [depuis, q] })), { genre: 'grille', sens: 'longueur', points: [q] }] });
 }
 
-/** Aimante un coin qu'on tire (`deplacerCoin`) : autres coins et murs, angles droits et 45° avec ses voisins, alignements, grille. */
+/**
+ * Aimante un coin qu'on tire (`deplacerCoin`) : autres coins et murs, angles droits et 45° avec ses voisins, alignements, grille. Le coin suit
+ * le doigt : ses angles se jugent en mètres, au plus `PORTEES`, et non en degrés comme un trait qu'on trace (`doigt` ne sert pas).
+ */
 export function aimanterCoin(etat: EtatJeu, maisonId: string, coinId: string, point: Vec, options: Pick<OptionsAimant, 'aimant' | 'distance' | 'pas' | 'doigt'>): { point: Vec; aimants: Aimant[] } {
   const m = batiDe(etat, maisonId);
   const c = m?.coins?.find((x) => x.id === coinId);
@@ -181,7 +198,7 @@ export function aimanterCoin(etat: EtatJeu, maisonId: string, coinId: string, po
   const lignes = voisins.flatMap((v) => {
     const p = place.get(v)!;
     const autres = m.murs.filter((x) => !siens.includes(x) && (x.a === v || x.b === v)).map((x) => angleDe(p, place.get(x.a === v ? x.b : x.a)!));
-    return directions(p, autres, [m.angle], distance(p, point), options.doigt);
+    return directions(p, autres, [m.angle]);
   }).filter((l) => distance(l.p, point) > COURT);
   return resoudre(point, fixes, [
     ...bords, ...lignes,

@@ -11,7 +11,7 @@ import { numeroteur, trouverBati } from './murs';
 import { type Ouverture, type PlanMurs, TOLERANCE, estEnMurs, placerOuvertures, segmentsMur } from './plan';
 import { accorder } from './pont';
 import { PROPRIETAIRE_JOUEUR, proprietaireDe } from './portes';
-import { direDecroches } from './raccrocher';
+import { direDecroches, ecarterDesOuvertures } from './raccrocher';
 import { remplacerBati } from './retouches';
 import { IMMOBILE, INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec, surPlace } from './resultat';
 import { PORTILLON_HORS_MURET, erreurStyle, estPortillon, largeurDuStyle } from './styles';
@@ -85,10 +85,15 @@ function finir(etat: EtatJeu, m: PlanMurs, ouvertures: Ouverture[], n: Numeros):
   return oublierBattants({ ...remplacerBati(etat, neuve), compteur: n.compteur });
 }
 
-/** Une torche qui pendait là tombe : on le dit. */
-function decrocher(avant: EtatJeu, r: Extract<ResultatDetaille, { ok: true }>): ResultatDetaille {
-  const dit = direDecroches(avant, r.etat);
-  return dit ? { ...r, ...(r.avis ? { autresAvis: [...(r.autresAvis ?? []), dit] } : { avis: dit }) } : r;
+const TORCHE_COINCEE = 'Une torche gêne ici, et il n’y a pas de place pour la ranger à côté.';
+/** Une torche accrochée là tombe, une torche sur pied se range à côté : on le dit. `geste` : pas de refus en chemin, on reste où l'on était. */
+function degager(avant: EtatJeu, r: Extract<ResultatDetaille, { ok: true }>, geste?: Cible): ResultatDetaille {
+  const { etat, ranges, coince } = ecarterDesOuvertures(avant, r.etat);
+  if (coince) return geste ? surPlace(avant, geste, { raison: TORCHE_COINCEE }) : echec(TORCHE_COINCEE);
+  const dits = [direDecroches(avant, etat), ranges > 1 ? `${ranges} torches gênaient, elles sont rangées juste à côté.` : ranges ? 'Une torche gênait, elle est rangée juste à côté.' : undefined].filter((x): x is string => !!x);
+  if (!dits.length) return r;
+  const [avis, ...autres] = [...(r.avis ? [r.avis] : []), ...(r.autresAvis ?? []), ...dits];
+  return { ...r, etat, avis: avis!, ...(autres.length && { autresAvis: autres }) };
 }
 
 export interface DemandeOuvertureMur {
@@ -125,7 +130,7 @@ export function poserSurMur(etat: EtatJeu, demande: DemandeOuvertureMur, parmi?:
   const o: Ouverture = { id: n.id('ouverture'), ...nu, pieceId: '', cote: 0, position: 0.5, largeur: borner(voulue, bornes), murId: demande.murId, surMur: 0.5 };
   const place = placer(m, parmi ?? panDe(m, demande.murId), o, point, LARGEURS[demande.type].min);
   if (!place) return echec(pasDePlace(o), zone);
-  return decrocher(etat, { ok: true, etat: finir(etat, m, [...m.ouvertures, place], n), cible: cibleDe(m.id, o.id) });
+  return degager(etat, { ok: true, etat: finir(etat, m, [...m.ouvertures, place], n), cible: cibleDe(m.id, o.id) });
 }
 
 /** Murs proches d'un point, du plus proche au plus loin, dans les maisons et enceintes faites de murs. */
@@ -170,7 +175,7 @@ export function glisserOuverture(etat: EtatJeu, maisonId: string, ouvertureId: s
   const { m, n, o } = t;
   const r = placer(m, panDe(m, o.murId!), o, versLocal(m, point), o.largeur);
   if (!r) return surPlace(etat, cibleDe(maisonId, ouvertureId), { raison: pasDePlace(o) });
-  return memePlace(r, o) ? surPlace(etat, cibleDe(maisonId, ouvertureId)) : decrocher(etat, { ok: true, etat: finir(etat, m, remplacee(m, r), n), cible: cibleDe(maisonId, ouvertureId) });
+  return memePlace(r, o) ? surPlace(etat, cibleDe(maisonId, ouvertureId)) : degager(etat, { ok: true, etat: finir(etat, m, remplacee(m, r), n), cible: cibleDe(maisonId, ouvertureId) }, cibleDe(maisonId, ouvertureId));
 }
 
 /** Emmène une ouverture sur le mur le plus proche de `point`, même d'une autre maison à soi. */
@@ -192,10 +197,10 @@ export function deplacerOuverture(etat: EtatJeu, maisonId: string, ouvertureId: 
   const la = chezSoi ? m : but.m;
   const r = placer(la, panDe(la, but.murId), o, versLocal(la, point), LARGEURS[o.type].min);
   if (!r) return surPlace(etat, cible, { raison: pasDePlace(o), zone: boutsDe(la, but.murId).map((p) => versMonde(la, p)) });
-  if (chezSoi) return memePlace(r, o) ? surPlace(etat, cible) : decrocher(etat, { ok: true, etat: finir(etat, m, remplacee(m, r), n), cible });
+  if (chezSoi) return memePlace(r, o) ? surPlace(etat, cible) : degager(etat, { ok: true, etat: finir(etat, m, remplacee(m, r), n), cible }, cible);
   // L'état de la porte la suit : on l'ajoute là-bas avant de l'oublier ici.
   const pose = remplacerBati(etat, accorder({ ...la, ouvertures: [...la.ouvertures, r] }, numeroteur(n)));
-  return decrocher(etat, { ok: true, etat: finir(pose, m, m.ouvertures.filter((x) => x.id !== o.id), n), cible: cibleDe(la.id, ouvertureId) });
+  return degager(etat, { ok: true, etat: finir(pose, m, m.ouvertures.filter((x) => x.id !== o.id), n), cible: cibleDe(la.id, ouvertureId) }, cible);
 }
 
 /** Les deux bords d'une ouverture, dans le monde : des poignées pour régler sa largeur. */
@@ -236,7 +241,7 @@ export function reglerLargeur(etat: EtatJeu, maisonId: string, ouvertureId: stri
   const raison = voulue > largeur + 0.02 ? (largeur >= bornes.max - 1e-9 ? RAISONS_OUVERTURE.large : RAISONS_OUVERTURE.place) : voulue < largeur - 0.02 ? RAISONS_OUVERTURE.etroit : null;
   if (Math.abs(largeur - moi.p.largeur) < IMMOBILE) return surPlace(etat, cible, raison ? { raison } : null);
   const neuve = { ...o, largeur, surMur: (fixe + (sens * largeur) / 2) / l };
-  return { ok: true, etat: finir(etat, m, remplacee(m, neuve), n), cible, ...(raison && { avis: raison, bloque: true }) };
+  return degager(etat, { ok: true, etat: finir(etat, m, remplacee(m, neuve), n), cible, ...(raison && { avis: raison, bloque: true }) }, cible);
 }
 
 /** Change la largeur, fait d'une porte une fenêtre ou l'inverse, ou retire et remet le battant (`libre`). */

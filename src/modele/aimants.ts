@@ -79,7 +79,7 @@ export const JOUR_MIN = 0.2;
  * Les murs ont aussi une portée minimale : un jour plus étroit que `JOUR_MIN` entre deux pièces se comble toujours.
  */
 export const PORTEES: Record<Aimant['genre'], number> = { sommet: 0.35, arete: 0.35, mur: 0.35, angle: 0.25, alignement: 0.25, grille: 0.2 };
-const portee = (genre: Aimant['genre'], distance: number): number => Math.max(genre === 'arete' ? JOUR_MIN : 0, Math.min(PORTEES[genre], distance));
+export const portee = (genre: Aimant['genre'], distance: number): number => Math.max(genre === 'arete' ? JOUR_MIN : 0, Math.min(PORTEES[genre], distance));
 
 const porteeDe = (l: Ligne, capture: number): number => l.portee ?? portee(l.genre, capture);
 
