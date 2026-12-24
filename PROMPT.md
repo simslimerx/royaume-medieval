@@ -392,6 +392,10 @@ Sources de revenus : ventes, magasins, loyers, exportation, impôts.
 
 **Personnages (planches approuvées par le créateur) :** soixante rôles vus du dessus, en neuf familles, chacun avec trois tenues ; quarante-cinq poses ; dessin dans `src/rendu/personnages`. Les gens sont dessinés **un quart plus grands** que la taille vraie. Le joueur se reconnaît à son chapeau de paille à ruban rouge, son foulard rouge et **un cercle discret au sol**. Les petits signes (tremblement, sueur, buée) sont gardés. Les dessins des chantiers (maison par étapes, champs, arbre abattu, hutte, babillard, outils) sont dans `src/rendu/chantiers`.
 
+**Chantiers (décisions du créateur) :** une maison se bâtit en dix étapes visibles (piquets, fondations, murs à mi-hauteur, murs finis, charpente, début du toit, toit couvert, portes, fenêtres et volets, sols et nettoyage), le toit se finissant partie par partie des étapes 6 à 9. La pose des portes et celle des fenêtres sont deux travaux séparés. Échelle partout, échafaudage seulement pour la pierre et les grandes demeures. Les souches restent jusqu'à ce qu'on les arrache. Blé et légumes au début, les autres cultures plus tard. Le jeu donne la couleur d'un babillard, le joueur peut la changer.
+
+**Structures (décisions du créateur) :** le sol au pinceau est aussi libre dans une pièce que dehors (le sol de la pièce reste le fond). Des poteaux entre deux pièces fermées font une salle à colonnes ; une halle refermée sans sol reçoit de la terre battue ; une rangée de poteaux coûte le quart d'un mur. Gravier et pavés s'ajoutent aux sols. Trois portillons pour les murets. Quand l'intérieur tarde à paraître, le contour de la maison touchée pulse. Le bord du monde reste sombre.
+
 **En pause** (décision du créateur) : le chapitre 3 ne reprend que lorsque le chapitre 2 est terminé et validé par lui. Deux briques de règles existent déjà, sans affichage : « Récolter et stocker » et les chantiers (src/simulation). La suite prévue : engager, loger et payer des ouvriers ; vendre ; la montagne.
 
 - **Au début, le joueur est seul** : un seul personnage, le sien. Il engage d'autres gens ensuite.
