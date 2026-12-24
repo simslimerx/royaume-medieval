@@ -57,8 +57,10 @@ function calculer(e: EntreeCatalogue): Addition[] {
       if (r.par !== 'metre_carre') return [chiffrer(r)];
       return [chiffrer(r, { par: 'par m²', note: `En ${texteTaille(e.taille!)} : ${prixEnClair(coutMeuble(e.id).total)}.` })];
     }
-    // La nature sauvage ne s'achète pas.
-    case 'nature': return [];
+    // La carte ne s'achète pas à la pièce ; une structure prend le prix de son mur ou de sa porte.
+    case 'nature':
+    case 'terrain':
+    case 'structure': return [];
     case 'exterieur':
     case 'mobilier': {
       const r = recetteExterieur(e.id);

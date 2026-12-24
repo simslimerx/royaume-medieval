@@ -7,9 +7,8 @@ import { boite, distance, estPoint, normaliserAngle, plus, tourner } from './geo
 import { ramenerChezSoi } from './monde';
 import { avecPonts, estRoute } from './ponts';
 import { NE_TOURNE_PAS, PORTEE_MURALE } from './muraux';
-import { type OptionsGeste } from './pieces';
 import { borner, calerExterieur, calerPied, dansTerrain, empriseObjet, estGrand, estMural, fauteEmprise, fauteExterieur, fauteTrace, placeFranche, rayonTotal, tailleObjet } from './regles';
-import { type Faute, IMMOBILE, INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec, glisser, refuser, surPlace } from './resultat';
+import { type Faute, type OptionsGeste, IMMOBILE, INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec, glisser, refuser, surPlace } from './resultat';
 import { PAS_DE_TEXTE, type TraceEcrite, champTexte, texteRefuse } from './texte';
 import { LONGUEUR_TRACE_MIN, lisserTrace, longueurTrace } from './trace';
 

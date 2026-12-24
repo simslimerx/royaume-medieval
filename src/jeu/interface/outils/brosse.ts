@@ -1,13 +1,13 @@
 import { SOLS } from '../../../donnees/materiaux';
-import { type Case, type DevisSol, PINCEAUX_SOL, RAISONS_SOL, type ResultatDetaille, SANS_SOL, casesPinceauSol, changerSol, devisSol, gommerSol, lieuSous, peindreSol, pieceSous, remplirSol } from '../../../modele';
+import { type Case, type DevisSol, PINCEAUX_SOL, RAISONS_SOL, type ResultatDetaille, casesPinceauSol, devisSol, gommerSol, peindreSol, remplirSol } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
 import type { EtatJeu } from '../../contrat';
 import type { Session } from '../session';
 import type { GesteOutil } from './types';
 
 /**
- * L'outil Sol. Dehors, le doigt peint, gomme ou remplit une cour : un trait, un pas d'annulation. Dans une maison, toucher une pièce
- * change tout son sol. Aucun élément de page ici : `calque.ts` montre le trait en cours.
+ * L'outil Sol : le doigt peint ou gomme, dedans comme dehors, et le pinceau s'arrête aux murs ; un trait, un pas d'annulation. Remplir
+ * couvre une cour fermée, ou change tout le sol d'une pièce. Aucun élément de page ici : `calque.ts` montre le trait en cours.
  */
 
 export type ModeSol = 'peindre' | 'gommer' | 'remplir';
@@ -15,10 +15,6 @@ export const MODES_SOL: readonly ModeSol[] = ['peindre', 'gommer', 'remplir'];
 
 /** Un trait plus court, interrompu par un deuxième doigt, était le début d'un zoom (px). */
 const TRAIT_VOULU = 70;
-/** Dans cet outil, une pièce se change d'un toucher : la phrase du modèle parle de son menu. */
-const PIECE = 'Pour une pièce, touche-la : tout son sol change.';
-const PIECE_GOMME = 'Le sol d’une pièce se change, il ne s’efface pas.';
-const dire = (raison: string): string => (raison === RAISONS_SOL.piece ? PIECE : raison);
 
 const nombre = (n: number): string => n.toLocaleString('fr-FR', { maximumFractionDigits: 1 }).replace(/\u202f/g, '\u00a0');
 /** Ce que donnerait le trait : une liste de mesures. Le prix (`devis.cout.total`) s'y ajoutera quand l'argent existera. */
@@ -60,7 +56,7 @@ export class Brosse {
   passer(a: Vec, b: Vec): void {
     if (!this.base) return;
     this.ici = b;
-    for (const c of casesPinceauSol(this.base, [a, b], this.largeur)) this.cases.set(`${c.x},${c.y}`, c);
+    for (const c of casesPinceauSol(this.base, [a, b], this.largeur)) this.cases.set(`${c.x},${c.y},${c.lieu ?? ''}`, c);
     this.change = true;
     this.version++;
   }
@@ -88,20 +84,14 @@ export class Brosse {
   }
 }
 
-/** Pièce couverte, avec un sol, sous ce point. Sous une halle, on peint comme dehors. */
-function pieceEn(s: Session, p: Vec): { maisonId: string; pieceId: string } | null {
-  const lieu = pieceSous(s.partie.etat, p);
-  return lieu && lieu.piece.sol !== SANS_SOL ? { maisonId: lieu.maison.id, pieceId: lieu.piece.id } : null;
-}
-
 /** Applique le résultat d'un trait : un pas d'annulation, une phrase si besoin. */
 function appliquer(s: Session, r: ResultatDetaille, base: EtatJeu): void {
   if (!r.ok) {
-    s.avis(dire(r.raison), 'limite');
+    s.avis(r.raison, 'limite');
     return s.vibrer(22);
   }
   if (s.partie.valider(r.etat, base)) s.vibrer(8);
-  if (r.avis) s.avis(dire(r.avis));
+  if (r.avis) s.avis(r.avis);
   s.version++;
 }
 
@@ -110,12 +100,6 @@ export function toucherSol(s: Session, ecran: Vec): void {
   if (s.tiroir) s.ouvrir(null);
   const p = s.camera.versMonde(ecran);
   const { etat } = s.partie;
-  const piece = pieceEn(s, p);
-  if (piece) {
-    if (b.mode === 'gommer' && lieuSous(etat, p) === 'halle') return appliquer(s, changerSol(etat, piece.maisonId, piece.pieceId, SANS_SOL), etat);
-    if (b.mode === 'gommer') return s.avis(PIECE_GOMME, 'limite');
-    return appliquer(s, changerSol(etat, piece.maisonId, piece.pieceId, b.sol), etat);
-  }
   if (b.mode === 'remplir') return appliquer(s, remplirSol(etat, p, b.sol), etat);
   peindreTrait(s, () => b.passer(p, p));
 }
@@ -171,7 +155,7 @@ export function rondBrosse({ ici, largeur, mode }: Brosse): Vec[] {
   return Array.from({ length: 28 }, (_, i) => ({ x: ici.x + (Math.cos((i * Math.PI) / 14) * largeur) / 2, y: ici.y + (Math.sin((i * Math.PI) / 14) * largeur) / 2 }));
 }
 
-const CONSIGNES: Record<ModeSol, string> = { peindre: 'glisse pour peindre, ou touche une pièce.', gommer: 'Glisse pour effacer le sol peint dehors.', remplir: 'touche une cour fermée, ou une pièce.' };
+const CONSIGNES: Record<ModeSol, string> = { peindre: 'glisse pour peindre, dedans ou dehors.', gommer: 'Glisse pour effacer ce qui est peint.', remplir: 'touche une pièce ou une cour fermée.' };
 /** Ce que dit le bandeau : quoi faire, puis la surface du trait en cours. */
 export function consigneSol(b: Brosse): string {
   const nom = SOLS[b.sol]?.nom ?? 'Sol';

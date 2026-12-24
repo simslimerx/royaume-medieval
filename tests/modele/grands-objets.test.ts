@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import {
-  JEU_OBJET, PLANS, changerExterieur, creerPiece, deplacerArete, deplacerExterieur, deplacerMaison, deplacerPiece, deplacerSommet, deserialiser, dupliquerExterieur, dupliquerMaison, empriseObjet, etatInitial,
+  JEU_OBJET, PLANS, changerExterieur, deplacerExterieur, deplacerMaison, deserialiser, dupliquerExterieur, dupliquerMaison, empriseObjet, etatInitial,
   poserExterieur, poserPlan, serialiser, tournerExterieur, tournerMaison,
 } from '../../src/modele';
-import { avecPieces, maison, monde, ok, p, refus, verifierInvariants } from './outils';
+import { avecPieces, maison, monde, ok, p, refus, tirerCoin, tirerCote, tracerPiece, verifierInvariants } from './outils';
 
 const PIECE = ['maison-1', 'piece-2'] as const;
 const OBJET = 'Un arbre ou un objet se trouve à cet endroit.';
@@ -58,15 +58,15 @@ describe('la serre et les maisons', () => {
 describe('les maisons contre une serre déjà posée', () => {
   const zone = empriseObjet(dernier(serre))!;
   it('tracer une pièce', () => {
-    expect(refus(creerPiece(serre, p(8, 2), p(11, 4.5)))).toEqual({ ok: false, raison: OBJET, zone });
-    ok(creerPiece(serre, p(7.5, 2), p(10.3, 6)));
+    expect(refus(tracerPiece(serre, p(8, 2), p(11, 4.5)))).toEqual({ ok: false, raison: OBJET, zone });
+    ok(tracerPiece(serre, p(7.5, 2), p(10.3, 6)));
   });
-  it('pousser un mur, tirer un coin, déplacer une pièce ou une maison', () => {
-    for (const r of [deplacerArete(serre, ...PIECE, 1, 6), deplacerMaison(serre, 'maison-1', p(6, 0)), deplacerPiece(serre, ...PIECE, p(6, 0))]) {
+  it('pousser un mur, tirer un coin, déplacer une maison', () => {
+    for (const r of [tirerCote(serre, ...PIECE, 1, 6), deplacerMaison(serre, 'maison-1', p(6, 0))]) {
       expect(ok(r)).toMatchObject({ bloque: true, avis: OBJET, zone });
       expect(Math.max(...monde(ok(r).etat).map((v) => v.x))).toBeCloseTo(10 + JEU_OBJET, 1);
     }
-    expect(ok(deplacerSommet(serre, ...PIECE, 2, p(12, 6)))).toMatchObject({ bloque: true, avis: OBJET });
+    expect(ok(tirerCoin(serre, 'maison-1', monde(serre)[2]!, p(12, 6)))).toMatchObject({ bloque: true, avis: OBJET });
     expect(refus(deplacerMaison(serre, 'maison-1', p(6, 0), { bloquer: false })).raison).toBe(OBJET);
   });
   it('tourner et dupliquer une maison', () => {
@@ -125,7 +125,8 @@ describe('ancienne partie où tout se chevauche déjà', () => {
     expect(ok(deplacerExterieur(e, a!.id, p(8.1, 4.8))).etat.exterieurs[0]).toMatchObject({ x: 8.1, y: 4.8 });
     expect(ok(deplacerExterieur(e, a!.id, p(13, 14))).etat.exterieurs[0]).toMatchObject({ x: 13, y: 14 });
     expect(ok(deplacerExterieur(e, c!.id, p(c!.x, c!.y))).etat).toBe(e);
-    expect(ok(deplacerArete(e, ...PIECE, 2, 1)).bloque).toBeUndefined();
+    // Un mur ne s'allonge pas à travers l'objet ; une fois l'objet sorti, si.
+    expect(ok(tirerCote(e, ...PIECE, 2, 1)).bloque).toBe(true);
     expect(maison(ok(deplacerMaison(e, 'maison-1', p(-1, 0))).etat).x).toBe(1);
   });
 });

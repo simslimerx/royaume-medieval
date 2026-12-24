@@ -5,6 +5,7 @@ import * as S from '../../src/simulation';
 import { nouvellePersonne } from '../../src/simulation/taches';
 import { avec, brancher, designerProche, jours, ok, phrases, pret, proches, rallier, rect, refus } from './joueur';
 import { verifierComptes } from './verifier';
+import { tracerPiece } from '../modele/outils';
 
 brancher();
 const J = S.ID_JOUEUR;
@@ -71,10 +72,10 @@ describe('ordres directs au personnage', () => {
     let { e, d } = avec();
     refus(S.ordonner(e, J, { genre: 'champ', parcelleId: 'parcelle-99' }));
     refus(S.ordonner(e, 'personne', { genre: 'manger' }));
-    e = pret(ok(M.creerPiece(e, { x: d.x + 14, y: d.y + 14 }, { x: d.x + 18, y: d.y + 18 })).etat);
+    e = pret(ok(tracerPiece(e, { x: d.x + 14, y: d.y + 14 }, { x: d.x + 18, y: d.y + 18 })).etat);
     e = S.avancer(ok(S.ordonner(e, J, { genre: 'aller', vers: { x: d.x + 16, y: d.y + 16 } })).etat, 0.5);
     expect(lui(e).ordres).toEqual([]);
-    expect(phrases(e).some((x) => /^On ne peut pas y aller à pied/.test(x))).toBe(true);
+    expect(phrases(e).some((x) => /^Aucun chemin : des murs sans porte/.test(x))).toBe(true);
   });
 
   it('la faim interrompt un ordre sans le faire oublier', () => {

@@ -26,7 +26,7 @@ export function batiMaisonDe(etat: EtatJeu, id: string): BatiMaison | undefined 
   return r.get(id);
 }
 const aUnPoste = (etat: EtatJeu, h: PlanMaison, etape: IdEtape): boolean => !etat.simulation?.batis || Object.keys(batiMaisonDe(etat, h.id)?.postes ?? {}).some((k) => k.startsWith(`${etape}/`));
-/** Ses murs sont levés : ils arrêtent. */
-export const estDebout = (etat: EtatJeu, h: PlanMaison): boolean => aUnPoste(etat, h, 'murs');
+/** Ses murs sont levés : ils arrêtent. Les murs libres n'ont pas encore de chantier : ils sont debout aussitôt tracés. */
+export const estDebout = (etat: EtatJeu, h: PlanMaison): boolean => !h.pieces.length || aUnPoste(etat, h, 'murs') || (!!h.murs && h.murs.every((m) => m.genre === 'poteaux'));
 /** Elle a un toit : on y dort à l'abri. */
 export const estCouverte = (etat: EtatJeu, h: PlanMaison): boolean => aUnPoste(etat, h, 'toit');

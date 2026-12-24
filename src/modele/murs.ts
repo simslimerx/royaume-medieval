@@ -2,27 +2,29 @@ import { ficheExterieur } from '../donnees/exterieur';
 import { MURS, SOLS, TOITS } from '../donnees/materiaux';
 import type { CibleMur, EtatJeu, MeublePose } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
-import { LARGEURS, MARGE_ANGLE, placeLibre } from './assemblage';
+import { LARGEURS, MARGE_ANGLE, placeLibre } from './places';
 import { batiDe, boiteMaison, contoursMonde, numeros, oublierBattants, pieceSous, poseMonde, rattacherA, tailleMeuble } from './etat';
 import { type PieceSansEntree, sansEntree } from './entrees';
+import { suivreSols } from './dallage';
 import { decouper } from './faces';
+import { ecrireCarreaux, lireCarreaux, partager, transposer } from './sols-dedans';
 import { aire, boite, contient, distance, estPoint, fois, intersection, largeurMin, milieu, moins, penetration, plus, projeter, rectangle, scalaire, segmentDans, versLocal, versMonde } from './geometrie';
 import { type Graphe, type Numeroteur, composantes, deduireSalles, normaliserMurs, panDe } from './graphe';
 import { batisAutour, boitePoint, elargir, meublesDeMaison, meublesDehorsAutour, objetsAutour, tracesAutour } from './index-spatial';
 import { LIEU_PROTEGE, PHRASES_SAUVAGES, chezSoi, maisonsPres } from './monde';
 import { hallesDe } from './halles';
 import { type Trait, contoursFermes, croise, estAjoure, mursMonde, seCoupent, seTouchent } from './murs-monde';
-import { chercherPlace } from './place-meuble';
-import { type Coin, type GenreMur, type Mur, type Ouverture, type PlanMaison, type PlanMurs, type Salle, type SalleOuverte, TOLERANCE, estEnMurs, placerOuvertures } from './plan';
+import { MEUBLE_COINCE, chercherPlace } from './place-meuble';
+import { type Coin, type GenreMur, type Mur, type Ouverture, type PlanMaison, type PlanMurs, SANS_SOL, type Salle, type SalleOuverte, TOLERANCE, estEnMurs, placerOuvertures } from './plan';
 import { deriver, versMurs } from './pont';
 import { contourSalle } from './segments-graphe';
 import { estRoute } from './ponts';
 import { PROPRIETAIRE_JOUEUR, proprietaireDe } from './portes';
-import { MEUBLE_COINCE } from './rangement';
 import {
   ANGLE_MIN, ARETE_MIN, JEU_OBJET, LARGEUR_MIN, RAISONS, SURFACE_MIN, calerDansPiece, dansTerrain, empriseObjet, estGrand, estMural, fauteNature, mord, murChezSoi, noyau, rayonPied, segmentsTrace,
   touchePied, traverse,
 } from './regles';
+import { direDecroches, enAttente, suivreMurs } from './raccrocher';
 import { estPortillon, porteOrdinaire } from './styles';
 import { type Faute, INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec, refuser } from './resultat';
 
@@ -70,6 +72,7 @@ export const RAISONS_MUR = {
   ouverture: 'Une porte ou une fenêtre se trouve à cet endroit.',
   ancienne: 'Cette vieille maison ne peut pas être changée mur par mur.',
   traverse: 'Ce coin passerait de l’autre côté d’un mur.',
+  relie: 'Sans ce mur, une pièce resterait toute seule au milieu d’une autre.',
   depasse: 'Ce mur passerait de l’autre côté d’un autre.',
 } as const;
 const ROUVERTE = 'Cette maison n’est plus fermée.';
@@ -125,8 +128,8 @@ function fauteDessin(g: Graphe, avant: Graphe, a: Vec, b: Vec): Faute | null {
 }
 
 /** Ce qu'une forme fermée contient : de quoi en faire une cour (`avis`), ou l'interdire (`faute`). Sous une `halle`, objets et tracés restent. */
-function contenu(etat: EtatJeu, morceaux: readonly Vec[][], siens: ReadonlySet<string>, halle: boolean): { avis: string } | { faute: Faute } | null {
-  const cour = (quoi: string): { avis: string } => ({ avis: `${quoi} au milieu : c’est une cour, sans toit.` });
+function contenu(etat: EtatJeu, morceaux: readonly Vec[][], siens: ReadonlySet<string>, halle: boolean): { avis: string; zone?: Vec[] } | { faute: Faute } | null {
+  const cour = (quoi: string, zone?: Vec[] | null): { avis: string; zone?: Vec[] } => ({ avis: `${quoi} au milieu : c’est une cour, sans toit.`, ...(zone && { zone }) });
   const zone = boite(morceaux.flat());
   let faute: Faute | null = null;
   for (const c of morceaux) {
@@ -134,15 +137,15 @@ function contenu(etat: EtatJeu, morceaux: readonly Vec[][], siens: ReadonlySet<s
     for (const e of objetsAutour(etat, zone)) {
       const emprise = empriseObjet(e);
       if (estMural(e.type) || (!touchePied(c, e) && !(emprise && mord(c, emprise)))) continue;
-      if (ficheExterieur(e.type)?.categorie === 'arbre') return cour('Un arbre pousse');
+      if (ficheExterieur(e.type)?.categorie === 'arbre') return cour('Un arbre pousse', emprise ?? [{ x: e.x, y: e.y }]);
       if (halle) continue;
-      if (estGrand(e)) return cour('Un grand objet se trouve');
+      if (estGrand(e)) return cour('Un grand objet se trouve', emprise);
       // Un petit objet se déplace : on le dit, plutôt que de priver la pièce de toit.
       faute ??= { raison: RAISONS.arbre, zone: emprise ?? [{ x: e.x, y: e.y }] };
     }
     for (const t of halle ? [] : tracesAutour(etat, zone)) {
       const s = traverse(c, t);
-      if (s && estRoute(t.type)) return cour('Une route passe');
+      if (s && estRoute(t.type)) return cour('Une route passe', s);
       if (s) faute ??= { raison: RAISONS.trace, zone: s };
     }
     const nature = fauteNature(etat, c);
@@ -164,8 +167,10 @@ export function fondre(groupe: readonly PlanMurs[]): PlanMurs {
   const vers = (m: PlanMurs) => <T extends Vec>(c: T): T => ({ ...c, ...versLocal(hote, versMonde(m, c)) });
   const tous = [hote, ...autres.map((m): PlanMurs => ({ ...m, coins: m.coins.map(vers(m)), souvenirs: m.souvenirs?.map((s) => ({ ...s, contour: s.contour.map(vers(m)) })) }))];
   const souvenirs = tous.flatMap((m) => m.souvenirs ?? []);
+  const carreaux = lireCarreaux(hote.dalles);
+  for (const m of autres) if (m.dalles) for (const [k, sol] of transposer(lireCarreaux(m.dalles), m, hote)) if (!carreaux.has(k)) carreaux.set(k, sol);
   return {
-    ...hote, coins: tous.flatMap((m) => m.coins), murs: tous.flatMap((m) => m.murs), salles: tous.flatMap((m) => m.salles), ouvertures: tous.flatMap((m) => m.ouvertures), souvenirs,
+    ...hote, coins: tous.flatMap((m) => m.coins), murs: tous.flatMap((m) => m.murs), salles: tous.flatMap((m) => m.salles), ouvertures: tous.flatMap((m) => m.ouvertures), souvenirs, ...(carreaux.size && { dalles: ecrireCarreaux(carreaux) }),
   };
 }
 
@@ -217,7 +222,7 @@ function caserOuvertures(net: Graphe, avant: Graphe): { ouvertures: Ouverture[];
 }
 
 /** Écarte des murs neufs ou déplacés les meubles qu'ils traverseraient, et ramène dans leur pièce ceux qu'un mur a dépassés. */
-function rangerMeubles(etat: EtatJeu, candidats: readonly MeublePose[], neufs: readonly Trait[], anciens: readonly Trait[], murs: readonly Trait[], chezEux: (m: MeublePose) => Vec[][] | null): { poses: Map<string, Vec>; faute: Faute | null } {
+function rangerMeubles(etat: EtatJeu, candidats: readonly MeublePose[], neufs: readonly Trait[], anciens: (m: MeublePose) => readonly Trait[], murs: readonly Trait[], chezEux: (m: MeublePose) => Vec[][] | null): { poses: Map<string, Vec>; faute: Faute | null } {
   const poses = new Map<string, Vec>();
   for (const m of candidats) {
     const pose = poseMonde(etat, m);
@@ -235,7 +240,7 @@ function rangerMeubles(etat: EtatJeu, candidats: readonly MeublePose[], neufs: r
     const essais = [chercherPlace(pose, pose.angle, l, h, murs, permis), ...(piece ?? []).map((k) => calerDansPiece(k, pose, pose.angle, l, h))]
       .filter((c): c is Vec => c !== null && !murs.some(([p, q]) => segmentDans(noyau(c, pose.angle, l, h), p, q)));
     // Déjà en travers d'un mur avant ce geste : il n'y est pour rien.
-    if (!essais.length && anciens.some(([a, b]) => segmentDans(emprise, a, b, 1e-3))) continue;
+    if (!essais.length && anciens(m).some(([a, b]) => segmentDans(emprise, a, b, 1e-3))) continue;
     if (!essais.length) return { poses, faute: { raison: MEUBLE_COINCE, zone: rectangle(pose.x, pose.y, l, h, pose.angle) } };
     poses.set(m.id, essais.reduce((x, y) => (distance(y, pose) < distance(x, pose) - 1e-9 ? y : x)));
   }
@@ -267,7 +272,16 @@ export interface Chantier {
 export const numeroteur = (n: ReturnType<typeof numeros>): Numeroteur => (genre) => n.id(genre === 'salle' ? 'piece' : genre);
 const commun = (p: readonly Vec[][], q: readonly Vec[][]): number => p.reduce((s, a) => s + q.reduce((t, b) => t + Math.abs(aire(intersection(a, b))), 0), 0);
 const surface = (p: readonly Vec[][]): number => p.reduce((s, c) => s + Math.abs(aire(c)), 0);
+/** Surface (m²) sous laquelle une forme fermée n'est qu'un reste de murs. */
+const ECLAT = 0.5;
 const PIECES_REUNIES = 'Les deux maisons n’en font plus qu’une, sous le même toit.';
+
+const pareil = (a: unknown, b: unknown): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
+function garderListes(m: PlanMurs, avant: PlanMaison | undefined): PlanMurs {
+  if (!avant || !estEnMurs(avant) || avant.murs.length !== m.murs.length || !pareil(avant.coins, m.coins) || !pareil(avant.murs, m.murs) || !pareil(avant.salles, m.salles)) return m;
+  const { coins, murs, salles } = avant;
+  return { ...m, coins, murs, salles, ...(pareil(avant.pieces, m.pieces) && { pieces: avant.pieces }), ...(pareil(avant.ouvertures, m.ouvertures) && { ouvertures: avant.ouvertures }) };
+}
 
 /** Termine un changement de murs : salles, cours, souvenirs, meubles, identités. */
 export function conclure({ etat, n, anciens, avant, voulu, trait, neufs = trait ? [trait] : [], tire = false, ferme = false, sol, deja = anciens.flatMap(mursMonde) }: Chantier): ResultatMur {
@@ -305,9 +319,14 @@ export function conclure({ etat, n, anciens, avant, voulu, trait, neufs = trait 
     const refermee = !halle && hallesAvant.has(s.id);
     const changee = !avant.salles.some((x) => x.id === s.id && Math.abs(surface(formeDe(avant, x)) - total) < 1e-3);
     if ((trait || tire || ferme) && changee && (total < SURFACE_MIN - 1e-6 || Math.max(...forme.map(largeurMin)) < LARGEUR_MIN - 1e-6)) return echec(RAISONS_MUR.petite, contourSalle(g, s).map((p) => versMonde(voulu, p)));
+    // Un éclat resté entre deux murs presque confondus n'est pas une pièce.
+    if (!s.cour && changee && total < ECLAT) {
+      salles.push({ ...s, cour: true });
+      continue;
+    }
     const dedans = s.cour || !neuve ? null : contenu(etat, forme.map((c) => c.map((p) => versMonde(voulu, p))), siens, halle);
     if (dedans && 'faute' in dedans) return refuser(dedans.faute);
-    if (dedans && (tire || refermee)) return refuser({ raison: RAISONS.arbre, zone: forme.flat().map((p) => versMonde(voulu, p)) });
+    if (dedans && (tire || refermee)) return refuser({ raison: RAISONS.arbre, zone: dedans.zone ?? forme.flat().map((p) => versMonde(voulu, p)) });
     if (dedans) avis.push(dedans.avis);
     salles.push(dedans ? { ...s, cour: true } : s);
   }
@@ -333,10 +352,21 @@ export function conclure({ etat, n, anciens, avant, voulu, trait, neufs = trait 
     if (max) attentes[bords.indexOf(max)]!.push(s);
   }
   const { souvenirs: _souvenirs, ...tronc } = voulu;
-  const nouveaux = groupes.map(({ c, siennes }, i): PlanMurs => {
+  const derives = groupes.map(({ c, siennes }, i): PlanMurs => {
     const mid = i ? n.id('maison') : voulu.id;
     return deriver({ ...tronc, id: mid, graine: i ? n.graine(mid) : voulu.graine, ...(attentes[i]!.length && { souvenirs: attentes[i] }) }, c, siennes);
   });
+
+  // Le sol peint suit le lieu où il se trouve : sa pièce, ou le dehors s'il n'est plus dans aucune.
+  const { maisons: partages, reste: dessusDehors } = voulu.dalles ? partager(derives, lireCarreaux(voulu.dalles)) : { maisons: derives, reste: new Map<number, string>() };
+  // Une maison seulement déplacée garde ses listes : ce qui s'en souvient n'est pas à refaire.
+  const nouveaux = partages.map((m) => garderListes(m, anciens.find((x) => x.id === m.id)));
+
+  // Une pièce au milieu d'une autre, qui ne tenait que par ce mur : elle ferait une maison dans la maison.
+  for (const [i, m] of nouveaux.entries()) for (const x of nouveaux.slice(i + 1)) {
+    const [c] = contoursMonde(x).filter((v) => contoursMonde(m).some((w) => penetration(v, w).profondeur > TOLERANCE));
+    if (c) return echec(RAISONS_MUR.relie, [...c]);
+  }
 
   // Tout mur qui n'était pas exactement là : la soudure a pu en décaler un de quelques centimètres, contre un arbre par exemple.
   const sur = (p: Vec, [a, b]: Trait): boolean => projeter(p, a, b).d <= 1e-6;
@@ -375,7 +405,9 @@ export function conclure({ etat, n, anciens, avant, voulu, trait, neufs = trait 
     const forme = s && salles.some((x) => x.id === s.s.id && !x.cour) ? formes.get(s.s.id)! : null;
     return forme && forme.map((c) => c.map((v) => versMonde(voulu, v)));
   };
-  const { poses, faute } = rangerMeubles(etat, [...candidats], nouveaux.flatMap(mursMonde), deja, murs, chezEux);
+  // Les murs où il pouvait déjà être en travers : ceux de sa maison, ou ceux d'à côté pour un meuble du jardin. Pas ceux de la maison qu'on vient toucher.
+  const siensAvant = (m: MeublePose): readonly Trait[] => { const x = anciens.find((y) => y.id === m.maisonId); return x ? mursMonde(x) : deja; };
+  const { poses, faute } = rangerMeubles(etat, [...candidats], nouveaux.flatMap(mursMonde), siensAvant, murs, chezEux);
   if (faute) return refuser(faute);
   let entres = 0;
   const meubles = etat.meubles.map((m) => {
@@ -383,9 +415,19 @@ export function conclure({ etat, n, anciens, avant, voulu, trait, neufs = trait 
     const pose = { ...poseMonde(etat, m), ...poses.get(m.id) };
     const lieu = maisonsPres(maisons, boitePoint(pose), 1).find((x) => contoursMonde(x).some((c) => contient(c, pose))) ?? null;
     if ((lieu?.id ?? null) === m.maisonId && (lieu ? distance(versLocal(lieu, pose), m) < 1e-9 && Math.abs(pose.angle - lieu.angle - m.angle) < 1e-9 : !poses.has(m.id))) return m;
-    if (lieu && m.maisonId === null) entres++;
+    // Un meuble resté dans une pièce rouverte n'est pas du jardin : il retrouve sa pièce.
+    if (lieu && m.maisonId === null && !enAttente(anciens, poseMonde(etat, m))) entres++;
     return rattacherA(m, lieu, pose);
   });
+
+  // Trophées et torches : ils suivent un mur qu'on tire ; sinon, sans mur, ils restent là, décrochés.
+  const accroches = tire ? suivreMurs(etat, { ...suivant, meubles }, nouveaux, zone) : { ...suivant, meubles };
+
+  // Était dans une pièce, ouverte ou non, et n'y est plus.
+  const sortis = accroches.meubles.filter((m, i) => {
+    const v = etat.meubles[i]!;
+    return candidats.has(v) && m.maisonId === null && (v.maisonId !== null || enAttente(anciens, v)) && !enAttente(nouveaux, m);
+  }).length;
 
   // ── Du plus au moins important : le joueur ne lira que la première phrase.
   const dire = (nb: number, un: string, plusieurs: string): string | undefined => (nb ? (nb === 1 ? un : `${nb} ${plusieurs}`) : undefined);
@@ -400,12 +442,15 @@ export function conclure({ etat, n, anciens, avant, voulu, trait, neufs = trait 
     etaientMaisons > 1 && closes.length < etaientMaisons ? PIECES_REUNIES : undefined,
     nouveaux.length > 1 ? EN_PARTIES : undefined,
     dire(poses.size, 'Un meuble gênait le mur, il est rangé juste à côté.', 'meubles gênaient le mur, ils sont rangés juste à côté.'),
+    dire(sortis, 'Un meuble est maintenant dehors, à côté de la maison.', 'meubles sont maintenant dehors, à côté de la maison.'),
+    direDecroches(etat, accroches),
     dire(entres, 'Un meuble du jardin est maintenant dans la maison.', 'meubles du jardin sont maintenant dans la maison.'),
   ].filter((x): x is string => !!x);
   const [premiere, ...autres] = [...new Set(phrases)];
   const parti = new Set(g.ouvertures.map((o) => o.id));
   const perdues = avant.ouvertures.filter((o) => !parti.has(o.id)).map((o) => o.id);
-  const fin = oublierBattants({ ...suivant, meubles: meubles.some((m, i) => m !== etat.meubles[i]) ? meubles : etat.meubles });
+  const sansSol = new Set([...avant.salles, ...souvenirsAvant].filter((s) => s.sol === SANS_SOL && !('cour' in s)).map((s) => s.id));
+  const fin = suivreSols(oublierBattants({ ...accroches, meubles: accroches.meubles.some((m, i) => m !== etat.meubles[i]) ? accroches.meubles : etat.meubles }), voulu, dessusDehors, nouveaux, sansSol);
 
   let pose: Pick<Exclude<ResultatMur, { ok: false }>, 'maisonId' | 'mur' | 'arrivee'> = nouveaux[0] ? { maisonId: nouveaux[0].id } : {};
   if (trait) {
@@ -548,7 +593,8 @@ export function fauteBati(etat: EtatJeu, m: PlanMurs): Faute | null {
   const murs = mursMonde(m);
   for (const t of murs) {
     const f = fauteTrajet(etat, ...t, estAjoure(t));
-    if (f) return f;
+    // Ici, c'est toute la maison qu'on bouge ou qu'on pose.
+    if (f) return f.raison === RAISONS_MUR.terrain ? { ...f, raison: RAISONS.terrain } : f.raison === RAISONS_MUR.chezSoi ? { ...f, raison: RAISONS.chezSoi } : f;
   }
   const formes = contoursMonde(m);
   for (const x of batisAutour(etat, boiteMaison(m), 1)) {
@@ -566,5 +612,5 @@ export function fauteBati(etat: EtatJeu, m: PlanMurs): Faute | null {
   const voisins = new Set([m.id, ...batisAutour(etat, boiteMaison(m), 1).filter((x) => mursMonde(x).some(([a, b]) => murs.some(([c, d]) => seTouchent(a, b, c, d)))).map((x) => x.id)]);
   const fermees = contoursFermes(m);
   const dedans = contenu(etat, fermees, voisins, false) ?? contenu(etat, formes.filter((c) => !fermees.includes(c)), voisins, true);
-  return dedans && ('faute' in dedans ? dedans.faute : { raison: RAISONS.arbre, zone: formes.flat() });
+  return dedans && ('faute' in dedans ? dedans.faute : { raison: RAISONS.arbre, zone: dedans.zone ?? formes.flat() });
 }

@@ -13,7 +13,7 @@ export interface PlanTout {
   /** Rang de richesse à partir duquel le plan est proposé (voir `niveaux.ts`). */
   niveau: number;
   /** En pièces, comme ci-dessous ; ou faite de murs (`coins`, `murs`, `salles`), pour un plan gardé par le joueur. */
-  maison: Pick<PlanMaison, 'pieces' | 'ouvertures' | 'toit' | 'habitude' | 'habitudeVolets' | 'coins' | 'murs' | 'salles'>;
+  maison: Pick<PlanMaison, 'pieces' | 'ouvertures' | 'toit' | 'habitude' | 'habitudeVolets' | 'coins' | 'murs' | 'salles' | 'dalles'>;
   meubles: readonly Omit<MeublePose, 'id' | 'graine' | 'maisonId'>[];
 }
 

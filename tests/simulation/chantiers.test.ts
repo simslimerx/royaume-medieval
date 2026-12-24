@@ -10,6 +10,7 @@ import { planDe } from '../../src/simulation/chantiers';
 import { composer } from '../../src/simulation/gens';
 import { avec, brancher, jours, ok, phrases, pret, rect, refus } from './joueur';
 import { verifierComptes } from './verifier';
+import { tirerCote, tracerPiece } from '../modele/outils';
 
 brancher();
 /** Donne des matériaux au joueur, en le notant. */
@@ -19,7 +20,7 @@ const riche = (e: EtatJeu, c: Record<string, number>): EtatJeu => {
   return { ...e, simulation: { ...s, stocks: [{ ...s.stocks[0]!, contenu: somme(s.stocks[0]!.contenu, c) }, ...s.stocks.slice(1)], bilan: { ...s.bilan, depart: somme(s.bilan.depart, c) } } };
 };
 const cabane = (e: EtatJeu, d: { x: number; y: number }): EtatJeu => {
-  const r = ok(M.creerPiece(e, { x: d.x + 24, y: d.y + 14 }, { x: d.x + 26, y: d.y + 16.5 })).etat;
+  const r = ok(tracerPiece(e, { x: d.x + 24, y: d.y + 14 }, { x: d.x + 26, y: d.y + 16.5 })).etat;
   return ok(M.poserOuvertureAuPoint(r, 'porte', { x: d.x + 25.4, y: d.y + 16.5 }, 1)).etat;
 };
 const jusqua = (e: EtatJeu, fini: (e: EtatJeu) => boolean, max = 40): EtatJeu => {
@@ -95,7 +96,7 @@ describe('bâtir une maison', () => {
     const { e: e0, d } = avec();
     const e = pret(cabane(e0, d));
     const h = e.maisons[0]!;
-    const grande = ok(M.deplacerArete(e, h.id, h.pieces[0]!.id, 1, 1)).etat;
+    const grande = ok(tirerCote(e, h.id, h.pieces[0]!.id, 1, 1)).etat;
     const plus = S.avancer(grande, 0.1);
     const c = S.chantierDe(plus, h.id)!;
     expect(c.avancement).toBeGreaterThan(0.5);
@@ -122,7 +123,7 @@ describe('bâtir une maison', () => {
   });
 
   it('en Atelier, tout existe aussitôt et rien ne se paie', () => {
-    const a = ok(M.creerPiece(M.etatInitial(), { x: 5, y: 5 }, { x: 9, y: 9 })).etat;
+    const a = ok(tracerPiece(M.etatInitial(), { x: 5, y: 5 }, { x: 9, y: 9 })).etat;
     expect(S.estCouverte(a, a.maisons[0]!)).toBe(true);
     expect(S.chantiers(a)).toEqual([]);
   });

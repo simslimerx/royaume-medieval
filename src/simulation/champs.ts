@@ -1,6 +1,6 @@
 import { JOURS_ANNEE } from '../carte/contrat';
 import type { IdRessource } from '../donnees/ressources';
-import { pieceSous } from '../modele';
+import { lieuSous } from '../modele';
 import { estFait } from './bati';
 import type { Vec } from '../rendu/contrat';
 import type { GenreTravail, IdCulture, Parcelle } from './contrat';
@@ -99,8 +99,8 @@ export function accorderPlantations(m: Monde): void {
   let change = false;
   for (const p of [...m.sim.parcelles]) {
     if (p.exterieurId === undefined) {
-      // Une maison bâtie sur un champ en prend la place.
-      const cases = p.cases.filter((c) => !pieceSous(m.etat, { x: c.x + 0.5, y: c.y + 0.5 }));
+      // Une maison bâtie sur un champ en prend la place ; une halle, non.
+      const cases = p.cases.filter((c) => lieuSous(m.etat, { x: c.x + 0.5, y: c.y + 0.5 }) !== 'dedans');
       if (cases.length === p.cases.length) continue;
       change = true;
       if (cases.length < CHAMP.min) supprimerParcelle(m, p);

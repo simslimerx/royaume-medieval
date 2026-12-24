@@ -4,21 +4,27 @@ import { type Cout, additionner, coutRecette, recettePoste } from '../economie/c
 import { COTE_DALLE, type Dallage, type EtatJeu, type Masque } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { contoursMonde, numeros } from './etat';
-import { boite, contient, croix, moins, projeter } from './geometrie';
-import { batisAutour, objetsAutour, tracesAutour } from './index-spatial';
+import { boite, contient, croix, distance, estPoint, moins, projeter, versLocal, versMonde } from './geometrie';
+import { batisAutour, boitePoint, maisonsAutour, objetsAutour, tracesAutour } from './index-spatial';
 import { type Case, ajouterPlages, boiteMasque, casesDes, contientCase, masqueVide, nombreCases, plagesDe, retirerPlages } from './masque';
 import { LIEU_PROTEGE, gene, lieuxDe, rayonSauvage, sauvagesPres } from './monde';
 import { mursMonde } from './murs-monde';
-import { SANS_SOL } from './plan';
+import { type PlanMaison, SANS_SOL } from './plan';
 import { estRoute } from './ponts';
+import { versMurs } from './pont';
+import { PROPRIETAIRE_JOUEUR, proprietaireDe } from './portes';
 import { rayonPied, segmentsTrace } from './regles';
 import { POSITION_ILLISIBLE, type ResultatDetaille, echec } from './resultat';
+import {
+  type Carreaux, type LieuSol, MONDE, type Repere, avecCarreaux, caseDe, caseEn, centreCase, cleCase, dansLieu, lieuEn, lieuxSol, lireCarreaux, sansPeinture, solsDedans, surfaceSol, transposer,
+} from './sols-dedans';
 
 /**
- * Sol peint dehors : terrasse, cour pavée, parvis. Il ne dépend d'aucune pièce. Les cases font un demi-mètre (`COTE_DALLE`) ;
- * partout ici, une `Case` se compte dans cette grille, pas en mètres.
+ * Sol au pinceau. Dehors (terrasse, cour pavée, parvis), il est dans `etat.dallages` et tient au terrain ; dedans, il se pose par-dessus
+ * le sol de la pièce et tient à la maison (`sols-dedans.ts`). Les commandes servent aux deux : chaque case va d'elle-même au bon
+ * endroit. Les cases font un demi-mètre (`COTE_DALLE`) ; partout ici, une `Case` se compte dans la grille du monde, pas en mètres.
  *
- * Une maison posée sur un sol peint le cache sans l'effacer : si elle s'en va, la terrasse est toujours là.
+ * Une maison posée sur un sol peint dehors le cache sans l'effacer : si elle s'en va, la terrasse est toujours là.
  */
 
 const K = COTE_DALLE;
@@ -31,7 +37,10 @@ const grilleDe = (etat: EtatJeu): { largeur: number; hauteur: number } => ({ lar
 export const PINCEAUX_SOL = [0.5, 1, 2, 4] as const;
 export const RAISONS_SOL = {
   chezSoi: 'On ne peint que sur ton terrain.',
+  /** Ne sert plus : on peint aussi dedans. */
   piece: 'Le sol d’une pièce se change dans son menu.',
+  autrui: 'Cette maison n’est pas à toi.',
+  ancienne: 'Cette vieille maison ne peut pas être peinte.',
   pied: 'Le sol se peint autour des arbres et des rochers.',
   lieu: LIEU_PROTEGE,
   ouverte: 'Cette zone n’est pas fermée.',
@@ -39,38 +48,57 @@ export const RAISONS_SOL = {
   inconnu: 'Ce sol n’existe pas.',
 } as const;
 
-/** Cases sous un pinceau de cette largeur (m), promené sans trou le long des points du doigt. */
+/**
+ * Cases sous un pinceau de cette largeur (m), promené sans trou le long des points du doigt. Près d'une maison, chacune dit de quelle
+ * pièce (ou du dehors) elle est peinte : un gros pinceau ne déborde pas de l'autre côté d'un mur. Une case à cheval peut alors venir deux fois.
+ */
 export function casesPinceauSol(etat: EtatJeu, points: readonly Vec[], largeurM: number): Case[] {
   const { largeur, hauteur } = grilleDe(etat);
   const r = Math.max(K, Math.min(20, largeurM)) / 2;
-  const vues = new Set<number>();
+  const bons = points.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
+  if (!bons.length) return [];
+  const pres = maisonsAutour(etat, boite(bons), r + 1).filter((m) => lieuxSol(m).some((l) => !l.ouverte));
+  const ou = (p: Vec): string => {
+    for (const m of pres) {
+      const l = lieuEn(m, versLocal(m, p));
+      if (l && !l.ouverte) return l.id;
+    }
+    return '';
+  };
+  const vues = new Map<string, Case>();
   points.forEach((b, i) => {
     const a = points[i - 1] ?? b;
     if (![a.x, a.y, b.x, b.y].every(Number.isFinite)) return;
+    // Où passe le doigt, tous les quarts de mètre au moins.
+    const pas = pres.length ? Math.max(1, Math.ceil(distance(a, b) / (K / 2))) : 0;
+    const lieux = Array.from({ length: pas + 1 }, (_, k) => { const p = { x: a.x + ((b.x - a.x) * k) / (pas || 1), y: a.y + ((b.y - a.y) * k) / (pas || 1) }; return { p, lieu: pas ? ou(p) : '' }; });
     const [y0, y1] = [Math.max(0, enCase(Math.min(a.y, b.y) - r)), Math.min(hauteur - 1, enCase(Math.max(a.y, b.y) + r))];
     const [x0, x1] = [Math.max(0, enCase(Math.min(a.x, b.x) - r)), Math.min(largeur - 1, enCase(Math.max(a.x, b.x) + r))];
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const c = centre({ x, y });
       // La case touchée est toujours prise, même par le plus petit pinceau.
-      if (projeter(centre({ x, y }), a, b).d <= r + 1e-9 || (enCase(b.x) === x && enCase(b.y) === y)) vues.add(y * largeur + x);
+      if (projeter(c, a, b).d > r + 1e-9 && !(enCase(b.x) === x && enCase(b.y) === y)) continue;
+      if (!pas) vues.set(`${x},${y}`, { x, y });
+      else for (const l of lieux) if (distance(l.p, c) <= r + K) vues.set(`${x},${y},${l.lieu}`, { x, y, lieu: l.lieu });
     }
   });
-  return [...vues].map((k) => ({ x: k % largeur, y: Math.floor(k / largeur) }));
+  return [...vues.values()];
 }
 
-type Raison = 'chezSoi' | 'piece' | 'pied' | 'lieu';
-/** Trie des cases : celles où l'on peut peindre, et les autres avec la raison. */
+type Raison = 'chezSoi' | 'autrui' | 'ancienne' | 'pied' | 'lieu';
+/** Trie les cases du dehors : celles où l'on peut peindre, et les autres avec la raison. Celles d'une pièce n'y sont pas. */
 function trier(etat: EtatJeu, cases: Iterable<Case>): { bonnes: Case[]; refusees: { c: Case; raison: Raison }[] } {
   const { largeur, hauteur } = grilleDe(etat);
   const plages = plagesDe(cases, largeur, hauteur);
   const toutes = [...casesDes(plages)];
   if (!toutes.length) return { bonnes: [], refusees: [] };
-  const refus = new Map<number, Raison>();
+  const refus = new Map<number, Raison | 'dedans'>();
   const possede = etat.carte?.possede;
   if (possede) for (const c of toutes) if (!contientCase(possede, Math.floor(c.x * K), Math.floor(c.y * K))) refus.set(c.y * largeur + c.x, 'chezSoi');
   const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
   for (const c of toutes) [b.x0, b.y0, b.x1, b.y1] = [Math.min(b.x0, c.x * K), Math.min(b.y0, c.y * K), Math.max(b.x1, (c.x + 1) * K), Math.max(b.y1, (c.y + 1) * K)];
   /** Refuse les cases dont le centre est dans cette forme ; on ne regarde que son cadre. */
-  const ecarter = (z: { x0: number; y0: number; x1: number; y1: number }, dedans: (p: Vec) => boolean, raison: Raison): void => {
+  const ecarter = (z: { x0: number; y0: number; x1: number; y1: number }, dedans: (p: Vec) => boolean, raison: Raison | 'dedans'): void => {
     for (let y = Math.max(enCase(b.y0), enCase(z.y0)); y <= enCase(z.y1) && y * K < b.y1; y++) for (let x = Math.max(enCase(b.x0), enCase(z.x0)); x <= enCase(z.x1) && x * K < b.x1; x++) {
       const k = y * largeur + x;
       if (!refus.has(k) && dedans(centre({ x, y }))) refus.set(k, raison);
@@ -78,7 +106,7 @@ function trier(etat: EtatJeu, cases: Iterable<Case>): { bonnes: Case[]; refusees
   };
   const rond = (o: Vec, r: number, raison: Raison): void => ecarter({ x0: o.x - r, y0: o.y - r, x1: o.x + r, y1: o.y + r }, (p) => Math.hypot(p.x - o.x, p.y - o.y) < r, raison);
   // Sous un toit sans sol (une halle), on peint comme dehors.
-  for (const m of batisAutour(etat, b)) contoursMonde(m).forEach((c, i) => { if (m.pieces[i]!.sol !== SANS_SOL) ecarter(boite(c), (p) => contient(c, p), 'piece'); });
+  for (const m of maisonsAutour(etat, b)) contoursMonde(m).forEach((c, i) => { if (m.pieces[i]!.sol !== SANS_SOL) ecarter(boite(c), (p) => contient(c, p), aMoi(m) ? 'dedans' : 'autrui'); });
   for (const e of objetsAutour(etat, b)) if (ficheExterieur(e.type)?.categorie === 'arbre' || e.type === 'rocher') rond(e, rayonPied(e), 'pied');
   if (etat.carte) {
     for (const s of sauvagesPres(etat, b)) if (gene(s)) rond(s, rayonSauvage(s), 'pied');
@@ -88,8 +116,8 @@ function trier(etat: EtatJeu, cases: Iterable<Case>): { bonnes: Case[]; refusees
   const refusees: { c: Case; raison: Raison }[] = [];
   for (const c of toutes) {
     const raison = refus.get(c.y * largeur + c.x);
-    if (raison) refusees.push({ c, raison });
-    else bonnes.push(c);
+    if (!raison) bonnes.push(c);
+    else if (raison !== 'dedans') refusees.push({ c, raison });
   }
   return { bonnes, refusees };
 }
@@ -110,24 +138,175 @@ export interface DevisSol {
 export const coutSol = (sol: string, surface: number): Cout => coutRecette(recettePoste('sol', sol), surface);
 const RIEN: Cout = { materiaux: {}, coutMateriaux: 0, jours: 0, mainDoeuvre: 0, total: 0 };
 
+interface Coup {
+  etat: EtatJeu;
+  /** Cases où quelque chose change. */
+  changees: Case[];
+  refusees: { c: Case; raison: Raison }[];
+  /** m² qui prennent ce sol, ou qui perdent le leur. */
+  surface: number;
+}
+const aMoi = (m: PlanMaison): boolean => proprietaireDe(m) === PROPRIETAIRE_JOUEUR;
+const cleDe = (c: Case): string => `${c.x},${c.y}`;
+
+/** Cases d'une maison sous un coup de pinceau : numéro de case dans son repère, et la case du monde qui l'a touchée. */
+function toucheesDans(m: PlanMaison, cases: readonly Case[]): Map<number, { c: Case; lieu: LieuSol }> {
+  const res = new Map<number, { c: Case; lieu: LieuSol }>();
+  const lieux = lieuxSol(m).filter((l) => !l.ouverte);
+  const b = boite(contoursMonde(m).flat());
+  for (const c of cases) {
+    const o = centre(c);
+    if (o.x < b.x0 - K || o.y < b.y0 - K || o.x > b.x1 + K || o.y > b.y1 + K) continue;
+    const l0 = versLocal(m, o);
+    const ici = caseEn(l0);
+    let proche: { k: number; d: number; lieu: LieuSol } | null = null;
+    let prise = false;
+    const chez = c.lieu === undefined ? undefined : lieux.find((l) => l.id === c.lieu);
+    if (c.lieu !== undefined && !chez) continue;
+    for (let y = ici.y - 1; y <= ici.y + 1; y++) for (let x = ici.x - 1; x <= ici.x + 1; x++) {
+      const p = centreCase(x, y);
+      const lieu = chez ? (dansLieu(chez, p) ? chez : undefined) : lieux.find((l) => dansLieu(l, p));
+      if (!lieu) continue;
+      const w = versMonde(m, p);
+      if (enCase(w.x + 1e-9) === c.x && enCase(w.y + 1e-9) === c.y) {
+        if (!res.has(cleCase(x, y))) res.set(cleCase(x, y), { c, lieu });
+        prise = true;
+      }
+      const d = distance(p, l0);
+      if (!proche || d < proche.d - 1e-9) proche = { k: cleCase(x, y), d, lieu };
+    }
+    // Maison de travers : le doigt touche toujours au moins une case, si le centre est dans la pièce.
+    const q = proche as { k: number; lieu: LieuSol } | null;
+    if (!prise && q && dansLieu(q.lieu, l0) && !res.has(q.k)) res.set(q.k, { c, lieu: q.lieu });
+  }
+  return res;
+}
+const remplacer = (etat: EtatJeu, m: PlanMaison): EtatJeu => ({ ...etat, maisons: etat.maisons.map((x) => (x.id === m.id ? m : x)) });
+
+/** Peint, ou gomme si `sol` est null : dehors sur le terrain, dedans par-dessus le sol de la pièce. */
+function donner(etat: EtatJeu, cases: Iterable<Case>, sol: string | null): Coup {
+  const { largeur, hauteur } = grilleDe(etat);
+  const toutes = [...cases].map((c) => ({ ...c, x: Math.floor(c.x), y: Math.floor(c.y) })).filter((c) => c.x >= 0 && c.y >= 0 && c.x < largeur && c.y < hauteur);
+  if (!toutes.length) return { etat, changees: [], refusees: [], surface: 0 };
+  const changees = new Map<string, Case>();
+  const { bonnes, refusees } = trier(etat, toutes.filter((c) => !c.lieu));
+  let surface = 0;
+  let suite = etat;
+  // ── Dehors. On gomme même là où l'on ne pourrait plus peindre.
+  const dehors = (sol === null ? [...bonnes, ...refusees.filter((r) => r.raison !== 'autrui').map((r) => r.c)] : bonnes).filter((c) => (dallageDe(etat, c)?.sol ?? null) !== sol);
+  if (dehors.length) {
+    for (const c of dehors) changees.set(cleDe(c), c);
+    surface += dehors.length * K * K;
+    suite = etalerDehors(suite, new Map([[sol, dehors]]));
+  }
+  // ── Dedans.
+  const b = boite(toutes.flatMap((c) => [{ x: c.x * K, y: c.y * K }, { x: (c.x + 1) * K, y: (c.y + 1) * K }]));
+  for (const m of maisonsAutour(etat, b)) {
+    if (!aMoi(m)) {
+      const lieux = new Set(lieuxSol(m).map((l) => l.id));
+      for (const c of toutes) if (c.lieu && lieux.has(c.lieu)) refusees.push({ c, raison: 'autrui' });
+      continue;
+    }
+    const touchees = toucheesDans(m, toutes);
+    if (!touchees.size) continue;
+    const carreaux = lireCarreaux(m.dalles);
+    const avant = carreaux.size;
+    let bouge = false;
+    for (const [k, { c, lieu }] of touchees) {
+      // Peindre avec le sol de la pièce, c'est gommer.
+      const voulu = sol === lieu.sol ? undefined : (sol ?? undefined);
+      if (carreaux.get(k) === voulu) continue;
+      if (voulu === undefined) carreaux.delete(k);
+      else carreaux.set(k, voulu);
+      changees.set(cleDe(c), { x: c.x, y: c.y });
+      bouge = true;
+    }
+    if (!bouge) continue;
+    const n = numeros(suite);
+    const murs = versMurs(m, (genre) => n.id(genre === 'salle' ? 'piece' : genre));
+    if (!murs) {
+      for (const { c } of touchees.values()) refusees.push({ c, raison: 'ancienne' });
+      continue;
+    }
+    const neuve = avecCarreaux(murs, carreaux);
+    surface += sol === null ? (avant - carreaux.size) * K * K : surfaceSol(neuve, sol) - surfaceSol(m, sol);
+    suite = { ...remplacer(suite, neuve), compteur: n.compteur };
+  }
+  return { etat: suite, changees: [...changees.values()].map(({ x, y }) => ({ x, y })), refusees: refusees.map(({ c, raison }) => ({ c: { x: c.x, y: c.y }, raison })), surface };
+}
+
+/** Pose ces cases sur le terrain, sol par sol ; la clé `null` les efface. Rien n'est vérifié. */
+function etalerDehors(etat: EtatJeu, parSol: ReadonlyMap<string | null, readonly Case[]>): EtatJeu {
+  const { largeur, hauteur } = grilleDe(etat);
+  const n = numeros(etat);
+  let dallages = [...(etat.dallages ?? [])];
+  for (const [sol, cases] of parSol) {
+    if (!cases.length) continue;
+    const plages = plagesDe(cases, largeur, hauteur);
+    const mien = dallages.find((d) => d.sol === sol);
+    dallages = dallages.map((d) => (d === mien ? { ...d, cases: ajouterPlages(d.cases, plages) } : sans(d, plages)));
+    if (mien || sol === null) continue;
+    const id = n.id('dallage');
+    dallages.push({ id, sol, graine: n.graine(id), cases: ajouterPlages(masqueVide(largeur, hauteur), plages) });
+  }
+  return { ...avecDallages(etat, dallages), compteur: n.compteur };
+}
+
+/**
+ * Le sol peint suit le lieu où il se trouve. `reste` : cases d'une maison, dans son `repere`, qui ne sont plus dans aucune pièce ; elles
+ * deviennent un sol du dehors. `sansSol` : halles sans sol d'avant ; si l'une est maintenant une pièce avec un sol, ce qu'on y avait
+ * peint par terre passe dans la maison.
+ */
+export function suivreSols(etat: EtatJeu, repere: Repere, reste: Carreaux, maisons: readonly PlanMaison[], sansSol: ReadonlySet<string>): EtatJeu {
+  let suite = etat;
+  if (reste.size) {
+    const poses = transposer(reste, repere, MONDE);
+    const { bonnes } = trier(etat, [...poses.keys()].map(caseDe));
+    const parSol = new Map<string, Case[]>();
+    for (const c of bonnes) { const sol = poses.get(cleCase(c.x, c.y))!; parSol.set(sol, [...(parSol.get(sol) ?? []), c]); }
+    if (bonnes.length) suite = etalerDehors(suite, parSol);
+  }
+  for (const m of sansSol.size && etat.dallages ? maisons : []) {
+    const lieux = lieuxSol(m).filter((l) => !l.ouverte && sansSol.has(l.id));
+    if (!lieux.length) continue;
+    const pris: Carreaux = new Map();
+    const b = boite(contoursMonde(m).flat());
+    for (let y = enCase(b.y0); y <= enCase(b.y1); y++) for (let x = enCase(b.x0); x <= enCase(b.x1); x++) {
+      const p = versLocal(m, centre({ x, y }));
+      const sol = lieux.some((l) => dansLieu(l, p)) ? dallageDe(suite, { x, y })?.sol : undefined;
+      if (sol !== undefined) pris.set(cleCase(x, y), sol);
+    }
+    if (!pris.size) continue;
+    const carreaux = lireCarreaux(m.dalles);
+    for (const [k, sol] of transposer(pris, MONDE, m)) {
+      const c = caseDe(k);
+      const l = lieux.find((x) => dansLieu(x, centreCase(c.x, c.y)));
+      if (l && l.sol !== sol) carreaux.set(k, sol);
+    }
+    suite = remplacer(etalerDehors(suite, new Map([[null, [...pris.keys()].map(caseDe)]])), avecCarreaux(m, carreaux));
+  }
+  return suite;
+}
+
 /** Ce que ferait `peindreSol`, ou `gommerSol` si `sol` est null : à montrer pendant que le doigt peint. */
 export function devisSol(etat: EtatJeu, cases: Iterable<Case>, sol: string | null): DevisSol {
-  if (sol === null) {
-    const { largeur, hauteur } = grilleDe(etat);
-    const acceptees = [...casesDes(plagesDe(cases, largeur, hauteur))].filter((c) => dallageDe(etat, c));
-    return { acceptees, refusees: [], surface: acceptees.length * K * K, cout: RIEN, ...(!acceptees.length && { raison: RAISONS_SOL.vide }) };
-  }
-  if (!Object.hasOwn(SOLS, sol)) return { acceptees: [], refusees: [], surface: 0, cout: RIEN, raison: RAISONS_SOL.inconnu };
-  const { bonnes, refusees } = trier(etat, cases);
-  const acceptees = bonnes.filter((c) => dallageDe(etat, c)?.sol !== sol);
-  const surface = acceptees.length * K * K;
+  if (sol !== null && !Object.hasOwn(SOLS, sol)) return { acceptees: [], refusees: [], surface: 0, cout: RIEN, raison: RAISONS_SOL.inconnu };
+  const { changees, refusees, surface } = donner(etat, cases, sol);
+  if (sol === null) return { acceptees: changees, refusees: [], surface, cout: RIEN, ...(!changees.length && { raison: RAISONS_SOL.vide }) };
   const [premiere] = refusees;
-  return { acceptees, refusees: refusees.map((r) => r.c), surface, cout: coutSol(sol, surface), ...(premiere && { raison: RAISONS_SOL[premiere.raison] }) };
+  return { acceptees: changees, refusees: refusees.map((r) => r.c), surface, cout: coutSol(sol, surface), ...(premiere && { raison: RAISONS_SOL[premiere.raison] }) };
 }
 
 const dallageDe = (etat: EtatJeu, c: Case): Dallage | undefined => etat.dallages?.find((d) => contientCase(d.cases, c.x, c.y));
-/** Matériau peint sous ce point du monde, ou null. Vrai même sous une maison posée dessus : `pieceSous` passe avant. */
-export const solPeintEn = (etat: EtatJeu, p: Vec): string | null => dallageDe(etat, { x: enCase(p.x), y: enCase(p.y) })?.sol ?? null;
+/** Matériau peint sous ce point du monde, dehors ou dedans, ou null. Dans une pièce, null veut dire son sol de base. */
+export function solPeintEn(etat: EtatJeu, p: Vec): string | null {
+  const m = maisonsAutour(etat, boitePoint(p)).find((x) => lieuEn(x, versLocal(x, p)));
+  if (!m) return dallageDe(etat, { x: enCase(p.x), y: enCase(p.y) })?.sol ?? null;
+  const l = versLocal(m, p);
+  const s = solsDedans(m).find((x) => x.salleId === lieuEn(m, l)!.id);
+  const c = caseEn(l);
+  return s?.peints.find((d) => contientCase(d.cases, c.x - d.x, c.y - d.y))?.sol ?? null;
+}
 /** Boîte d'un dallage dans le monde (m), ou null s'il est vide. */
 export function boiteDallage(d: Dallage): { x0: number; y0: number; x1: number; y1: number } | null {
   const b = boiteMasque(d.cases);
@@ -145,37 +324,28 @@ const sans = (d: Dallage, plages: ReadonlyMap<number, readonly number[]>): Dalla
   return cases === d.cases ? d : { ...d, cases };
 };
 
-/** Peint ces cases. Ce qui ne peut pas l'être est laissé ; refusé seulement s'il ne reste rien. Un autre sol déjà là est remplacé. */
+/** Peint ces cases, dehors et dedans. Ce qui ne peut pas l'être est laissé ; refusé seulement s'il ne reste rien. Un autre sol peint là est remplacé. */
 export function peindreSol(etat: EtatJeu, cases: Iterable<Case>, sol: string): ResultatDetaille {
   if (!Object.hasOwn(SOLS, sol)) return echec(RAISONS_SOL.inconnu);
-  const { bonnes, refusees } = trier(etat, cases);
-  if (!bonnes.length) return refusees[0] ? echec(RAISONS_SOL[refusees[0].raison], carreau(refusees[0].c)) : echec(RAISONS_SOL.chezSoi);
-  const { largeur, hauteur } = grilleDe(etat);
-  const plages = plagesDe(bonnes, largeur, hauteur);
-  const avant = etat.dallages ?? [];
-  const mien = avant.find((d) => d.sol === sol);
-  const peint = ajouterPlages(mien?.cases ?? masqueVide(largeur, hauteur), plages);
-  if (mien && peint === mien.cases) return { ok: true, etat };
-  const n = numeros(etat);
-  let neuf: Dallage;
-  if (mien) neuf = { ...mien, cases: peint };
-  else {
-    const id = n.id('dallage');
-    neuf = { id, sol, graine: n.graine(id), cases: peint };
-  }
-  const autres = avant.map((d) => (d === mien ? neuf : sans(d, plages)));
-  // Contourner un arbre va de soi ; sortir du terrain ou entrer dans une pièce se dit.
+  const liste = [...cases];
+  const { etat: suite, refusees, changees } = donner(etat, liste, sol);
+  // Contourner un arbre va de soi ; sortir du terrain se dit.
   const dit = refusees.find((r) => r.raison !== 'pied');
-  return { ok: true, etat: { ...avecDallages(etat, mien ? autres : [...autres, neuf]), compteur: n.compteur }, ...(dit && { avis: RAISONS_SOL[dit.raison], zone: carreau(dit.c) }) };
+  if (!changees.length) {
+    const { largeur, hauteur } = grilleDe(etat);
+    const dansGrille = plagesDe(liste, largeur, hauteur).size > 0;
+    if (!dansGrille) return echec(RAISONS_SOL.chezSoi);
+    // Rien à changer parce que tout y est déjà : ce n'est pas un refus.
+    const [r] = refusees;
+    return r && !liste.some((c) => !refusees.some((x) => x.c.x === Math.floor(c.x) && x.c.y === Math.floor(c.y))) ? echec(RAISONS_SOL[r.raison], carreau(r.c)) : { ok: true, etat };
+  }
+  return { ok: true, etat: suite, ...(dit && { avis: RAISONS_SOL[dit.raison], zone: carreau(dit.c) }) };
 }
 
-/** Efface le sol peint de ces cases. */
+/** Efface le sol peint de ces cases : dehors l'herbe revient, dedans le sol de la pièce. */
 export function gommerSol(etat: EtatJeu, cases: Iterable<Case>): ResultatDetaille {
-  const { largeur, hauteur } = grilleDe(etat);
-  const plages = plagesDe(cases, largeur, hauteur);
-  const avant = etat.dallages ?? [];
-  const apres = avant.map((d) => sans(d, plages));
-  return { ok: true, etat: apres.every((d, i) => d === avant[i]) ? etat : avecDallages(etat, apres) };
+  const { etat: suite, changees } = donner(etat, cases, null);
+  return { ok: true, etat: changees.length ? suite : etat };
 }
 
 /** Plus grande zone qu'on remplit d'un coup (cases) : 5 000 m². */
@@ -233,14 +403,33 @@ function touche(a: Vec, b: Vec, p: Vec, q: Vec): boolean {
   return cote(a, b, p) * cote(a, b, q) <= e && cote(p, q, a) * cote(p, q, b) <= e;
 }
 
-/** Remplit la zone fermée où se trouve ce point (un jardin entre des murets, par exemple) ; `sol` null : l'efface. */
+/**
+ * Remplit la zone fermée où se trouve ce point (un jardin entre des murets, par exemple). Dans une pièce, tout son sol change et ce qui
+ * était peint dessus part. `sol` null : efface ce qui est peint.
+ */
 export function remplirSol(etat: EtatJeu, point: Vec, sol: string | null): ResultatDetaille {
+  const m = estPoint(point) ? maisonsAutour(etat, boitePoint(point)).find((x) => lieuEn(x, versLocal(x, point))) : undefined;
+  if (m) {
+    if (!aMoi(m)) return echec(RAISONS_SOL.autrui, [point]);
+    if (sol !== null && !Object.hasOwn(SOLS, sol)) return echec(RAISONS_SOL.inconnu);
+    const lieu = lieuEn(m, versLocal(m, point))!;
+    const net = sansPeinture(m, lieu.id);
+    const suite = net === m ? etat : remplacer(etat, net);
+    return sol === null || sol === lieu.sol ? { ok: true, etat: suite } : changerSolDe(suite, net, lieu.id, sol);
+  }
   const zone = casesZone(etat, point);
   if (typeof zone === 'string') return echec(zone, [point].filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y)));
-  return sol === null ? gommerSol(etat, zone) : peindreSol(etat, zone, sol);
+  // Seulement ce côté-ci des murs : pas les pièces voisines.
+  const dehors = zone.map((c) => ({ ...c, lieu: '' }));
+  return sol === null ? gommerSol(etat, dehors) : peindreSol(etat, dehors, sol);
+}
+/** Le sol de base d'une pièce, dans une maison en murs ou en pièces. */
+function changerSolDe(etat: EtatJeu, m: PlanMaison, id: string, sol: string): ResultatDetaille {
+  const change = <T extends { id: string; sol: string; salle?: string }>(x: T): T => ((x.salle ?? x.id) === id ? { ...x, sol } : x);
+  return { ok: true, etat: remplacer(etat, { ...m, pieces: m.pieces.map(change), ...(m.salles && { salles: m.salles.map(change) }) }) };
 }
 
-/** Surface visible (m²) et coût de chaque sol peint : ce qu'une maison recouvre ne compte pas. */
+/** Surface visible (m²) et coût de chaque sol peint dehors : ce qu'une maison recouvre ne compte pas. Dedans, voir `devisMaison`. */
 export function devisDallages(etat: EtatJeu): { lignes: { sol: string; surface: number; cout: Cout }[]; total: Cout } {
   const lignes = (etat.dallages ?? []).map((d) => {
     const surface = nombreVisible(etat, d) * K * K;

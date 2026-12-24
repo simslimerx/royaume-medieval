@@ -2,7 +2,7 @@ import { climatPour } from '../../carte/saisons';
 import { COTE_BLOC_SAUVAGES, COTE_CELLULE_BROUILLARD, type AnimalSauvage, type Sauvage } from '../../carte/contrat';
 import { TOITS } from '../../donnees/materiaux';
 import { animauxDuBloc, carteDe, estDecouvert, etatsOuvertures, lieuxDecouverts, sauvagesDuBloc } from '../../modele';
-import { boiteMaison } from '../../modele/etat';
+import { batis, boiteMaison } from '../../modele/etat';
 import { contientCase } from '../../modele/masque';
 import { maisonsPres } from '../../modele/monde';
 import { estRoute } from '../../modele/ponts';
@@ -35,7 +35,7 @@ import { ATTENTE_VUE, FONDU_VUE, Monde, PATIENCE, PATIENCE_VUE } from './monde';
 import { blocsNature } from './nature';
 import { type TuilePosee, niveauPour } from './pavage';
 import { type Repartition, contient, enveloppe, repartir, versMonde } from './placement';
-import { CRANS_BATTANT, CRANS_HEURE, FERME, type Pose, type Sujet, angleDe, largeurRoute, poseExterieur, poseLieu, poseBattant, poseMaison, poseMeuble, poseMurs, poseSauvage, poseSol, posesCheminee, posesTraces, saisonner, zoneModifiee } from './sujets';
+import { CRANS_BATTANT, CRANS_HEURE, type Pose, type Sujet, angleDe, largeurRoute, poseExterieur, poseLieu, poseBattant, poseMaison, poseMeuble, poseMurs, poseSauvage, poseSol, posesCheminee, posesTraces, saisonner, zoneModifiee } from './sujets';
 
 export interface OptionsMoteur {
   /** Plafond de mémoire des images en cache, en Mo. Par défaut 96, ou 64 sur un appareil modeste. */
@@ -57,6 +57,8 @@ export interface MoteurJeu extends Moteur {
   pret(): boolean;
   /** Vrai quand la carte est montrée de loin, en dessin simplifié : on n'y touche pas les objets. */
   readonly vueLointaine: boolean;
+  /** Maisons dont on a demandé d'effacer le toit, et qui attendent encore que leur intérieur soit peint. */
+  toitsEnAttente(): readonly string[];
   /**
    * Image carrée de toute la carte, brouillard compris, pour la mini-carte ; null en Atelier. Toujours le même canevas,
    * remis à jour à l'appel si le terrain, les maisons ou les découvertes ont changé (1 m = `cote / côté de la carte` px).
@@ -280,7 +282,7 @@ export class MoteurGl implements MoteurJeu {
   private readonly suivis = new Map<string, Suivi>();
   /** Fiches demandées : pour quel objet, et dans quel ordre. */
   private readonly demandees = new Map<string, { id: string; serie: number; sansAngle: string; brouillon: boolean; debut: number; sujet: Sujet }>();
-  private readonly toits = new Map<string, { t: number; attente: number }>();
+  private readonly toits = new Map<string, { t: number; attente: number; attend: boolean }>();
   private readonly pieces = new WeakMap<PlanMaison, Vec[][]>();
   /** Partie sur la carte ; null en Atelier. */
   private monde: Monde | null = null;
@@ -495,6 +497,10 @@ export class MoteurGl implements MoteurJeu {
       mode: 'webgl2',
       erreurs: this.chantier.erreurs,
     };
+  }
+
+  toitsEnAttente(): readonly string[] {
+    return [...this.toits].flatMap(([id, o]) => (o.attend ? [id] : []));
   }
 
   get vueLointaine(): boolean {
@@ -800,6 +806,7 @@ export class MoteurGl implements MoteurJeu {
     const pareil =
       !!v && memeEtat(v.etat, etat) && memesBattants(v.etat, etat) && v.cx === c.cx && v.cy === c.cy && v.e === c.echelle &&
       v.affichage.grille === a.grille && modeEtiquettes(v.affichage) === modeEtiquettes(a) && memesMarges(margesDe(v.affichage), margesDe(a)) && v.affichage.pasGrille === a.pasGrille && memesListes(v.affichage.toitsOuverts, a.toitsOuverts) && v.affichage.zonePeinte === a.zonePeinte && memesMarques(v.affichage.marques, a.marques);
+    if (this.heureDesVolets(etat, t)) this.aRefaire = true;
     this.avant = { etat, cx: c.cx, cy: c.cy, e: c.echelle, affichage: { ...a } };
     if (!pareil || this.retaille || this.fondu) this.activite = t;
     // Ce qu'un geste a laissé à faire se termine à plein débit : images attendues, blocs à peindre, retour à la pleine densité.
@@ -820,6 +827,18 @@ export class MoteurGl implements MoteurJeu {
     const charge = this.cadence.blocs < CADENCE_AISEE && this.chantier.enAttente > 0;
     if (t - this.dessineA < (vivant ? (charge ? CADENCE_ATTENTE : CADENCE_REPOS.vivant) : CADENCE_REPOS.calme)) return false;
     return vivant || this.aFinir || this.ombresEnRetard || this.heureSeVoit(heure);
+  }
+
+  private voletsA = 0;
+  private voletsVus: { plan: PlanMaison; etats: unknown }[] = [];
+  /** Sans que personne n'y touche, les volets se ferment au coucher et les portes se barrent : on regarde deux fois par seconde. */
+  private heureDesVolets(etat: EtatJeu, t: number): boolean {
+    if (!this.scene || t - this.voletsA < 500) return false;
+    this.voletsA = t;
+    const avant = this.voletsVus;
+    const tous = batis(etat);
+    this.voletsVus = (this.monde ? maisonsPres(tous, this.scene.zone, 2) : tous).map((plan) => ({ plan, etats: etatsOuvertures(etat, plan) }));
+    return this.voletsVus.some((q) => avant.some((v) => v.plan === q.plan && v.etats !== q.etats));
   }
 
   /** L'heure a-t-elle assez avancé pour qu'un œil le remarque : couleur du ciel, ou ombres déplacées d'un pixel ? */
@@ -1074,7 +1093,7 @@ export class MoteurGl implements MoteurJeu {
     if (!s) this.suivis.set(pose.id, (s = { voulue: '', change: -Infinity, courante: '', sansAngle: '', nue: '', angle: 0, serie: 0, brouillon: false, sujet: null, retouche: null, neuve: false, paliers: [], vu: 0, commande: -Infinity }));
     s.vu = this.image;
     let geste = t - s.change < CALME;
-    const nue = pose.nue?.cle ?? pose.cle;
+    const nue = pose.fixe ?? pose.nue?.cle ?? pose.cle;
     // Seul le climat a changé : ce n'est pas un geste, et l'image garde sa finesse.
     const saison = s.nue === nue && s.voulue !== pose.cle;
     const { paliers } = s;
@@ -1208,14 +1227,17 @@ export class MoteurGl implements MoteurJeu {
   /** Fait avancer le fondu d'un toit ; renvoie son opacité. L'ouverture attend que l'intérieur soit prêt à montrer. */
   private fondre(id: string, ouvert: boolean, murs: boolean, pret: boolean, dt: number, t: number): number {
     let o = this.toits.get(id);
-    if (!o) this.toits.set(id, (o = { t: ouvert ? 0 : 1, attente: 0 }));
+    if (!o) this.toits.set(id, (o = { t: ouvert ? 0 : 1, attente: 0, attend: false }));
     const but = ouvert ? 0 : 1;
+    o.attend = false;
+    // Refermé avant de s'être ouvert : la prochaine attente repart de zéro.
+    if (!ouvert) o.attente = 0;
     if (o.t !== but) {
       if (ouvert && o.t === 1 && !pret) {
         if (!this.solTroue) o.attente ||= t;
         // Des meubles peuvent arriver en retard ; des murs, non.
         if (this.solTroue || t - o.attente < ATTENTE_TOIT * (murs ? 1 : 4) * (this.monde ? 2 : 1)) {
-          this.toitAttend = true;
+          this.toitAttend = o.attend = true;
           return 1;
         }
         // Assez attendu : le toit s'ouvre sur ce qui est là ; ce qui manque viendra ensuite d'un seul coup.
@@ -1235,6 +1257,7 @@ export class MoteurGl implements MoteurJeu {
     let b = this.battants.get(id);
     if (!b) this.battants.set(id, (b = { v: but, vu: true }));
     b.vu = true;
+    if (dt === Infinity) b.v = but;
     if (b.v !== but) {
       b.v = but > b.v ? Math.min(but, b.v + dt / DUREE_BATTANT) : Math.max(but, b.v - dt / DUREE_BATTANT);
       this.remuant = this.fondu = true;
@@ -1409,7 +1432,7 @@ export class MoteurGl implements MoteurJeu {
     this.manque = false;
     const { puissances } = this.repartirMeubles(etat);
     for (const plan of maisonsPres(etat.maisons, large, 0)) {
-      const pose = saisonner(poseMaison(plan, puissances.get(plan.id) ?? []), m.etape);
+      const pose = saisonner(poseMaison(plan, puissances.get(plan.id) ?? [], etatsOuvertures(etat, plan)), m.etape);
       if (this.fiches.voir(pose.cle)) continue;
       const { variantes } = this;
       this.chantier.vouloir(pose.cle, PRIORITE.avance, () => ({ type: 'fiche', rapide: !!this.monde, nue: pose.nue?.cle, cle: pose.cle, sujet: pose.sujet, palier: 32, variantes, deja: [], roles: ['plancher', 'toit'] }));
@@ -1438,7 +1461,7 @@ export class MoteurGl implements MoteurJeu {
       if (!this.fiches.lire(pose.cle, this.image)) this.chantier.vouloir(pose.cle, priorite, () => ({ type: 'fiche', rapide: !!this.monde, nue: pose.nue?.cle, cle: pose.cle, sujet: pose.sujet, palier, variantes, deja: [], roles }));
     };
     const { puissances } = this.repartirMeubles(etat);
-    for (const plan of maisonsPres(etat.maisons, zone, 0)) preparer(poseMaison(plan, puissances.get(plan.id) ?? []), ['plancher', 'toit']);
+    for (const plan of maisonsPres(etat.maisons, zone, 0)) preparer(poseMaison(plan, puissances.get(plan.id) ?? [], etatsOuvertures(etat, plan)), ['plancher', 'toit']);
     for (const plan of maisonsPres(etat.enceintes ?? [], zone, 0)) preparer(poseMurs(plan, etatsOuvertures(etat, plan)));
     for (const poses of posesTraces(etat.traces, true)) for (const { pose, place } of poses) if (seTouchent(place, zone)) preparer(pose);
     for (const l of lieuxDecouverts(etat)) if (seTouchent({ x0: l.x - l.rayon, y0: l.y - l.rayon, x1: l.x + l.rayon, y1: l.y + l.rayon }, zone)) preparer(poseLieu(l));
@@ -1512,7 +1535,7 @@ export class MoteurGl implements MoteurJeu {
     this.remuant = false;
     const { puissances } = this.repartirMeubles(vu);
     for (const m of changees) {
-      const pose = poseMaison(m, puissances.get(m.id) ?? []);
+      const pose = poseMaison(m, puissances.get(m.id) ?? [], etatsOuvertures(vu, m));
       const s = this.suivis.get(pose.id);
       if (!s?.courante) return false;
       if (s.voulue !== pose.cle) this.chantier.retirer(s.voulue);
@@ -1539,7 +1562,7 @@ export class MoteurGl implements MoteurJeu {
       }
     }
     else if (monde && this.etatCompare && !memesBattants(this.etatCompare, etat)) {
-      const touches = (etat.enceintes ?? []).filter((m) => m.ouvertures.some((o) => this.etatCompare!.portes?.[o.id] !== etat.portes?.[o.id] || this.etatCompare!.volets?.[o.id] !== etat.volets?.[o.id])).map(boiteMaison);
+      const touches = batis(etat).filter((m) => m.ouvertures.some((o) => this.etatCompare!.portes?.[o.id] !== etat.portes?.[o.id] || this.etatCompare!.volets?.[o.id] !== etat.volets?.[o.id])).map(boiteMaison);
       for (const j of touches.length ? [this.jeu, this.ancien, this.prochain] : []) {
         for (const [cle, b] of j?.blocs ?? []) {
           const e = j!.emprise(b);
@@ -1658,8 +1681,34 @@ export class MoteurGl implements MoteurJeu {
       if (!o || o.t < 1 || (monde && !ouverts.has(p.maison.id) && this.memoirePleine)) continue;
       if (!ajouter(poseMeuble(p), autour(p, 2), { dessous: dessous(p.maison.id) })) prets.set(p.maison.id, false);
     }
+    /** Portes et volets d'un bâti, à leur place du moment. `prevoir` : seulement les commander, sous un toit fermé. */
+    const battants = (plan: PlanMaison, prevoir?: number): boolean => {
+      const etats = etatsOuvertures(etat, plan);
+      let la = true;
+      const ferme = (opacites.get(plan.id) ?? 1) >= 0.997;
+      for (const { id, ou, largeur, libre } of ouverturesDe(plan)) {
+        const but = etats[id];
+        // Un mur libre se voit toit fermé ; les murs de la maison, non.
+        if (!but || (prevoir !== undefined && libre)) continue;
+        // Sous un toit fermé, rien ne bouge pour personne : le battant est déjà à sa place.
+        const cache = !libre && ferme;
+        const ouverture = this.pousser(`${plan.id}/${id}`, but.ouverture, cache ? Infinity : dt);
+        if (prevoir === undefined && cache) continue;
+        const place = autour(ou, largeur + 0.7);
+        const pose = poseBattant(plan, id, { ouverture, barree: but.barree && ouverture === 0 });
+        if (!libre) this.logis.set(pose.id, plan.id);
+        if (!ajouter(pose, place, prevoir === undefined ? {} : { dessous: prevoir })) la = false;
+      }
+      return la;
+    };
     for (const plan of maisons) {
-      const pose = sous(poseMaison(plan, puissances.get(plan.id) ?? []));
+      if (haut && !ouverts.has(plan.id)) continue;
+      const o = this.toits.get(plan.id);
+      if (!o || o.t < 1 || (monde && !ouverts.has(plan.id) && this.memoirePleine)) continue;
+      if (!battants(plan, dessous(plan.id))) prets.set(plan.id, false);
+    }
+    for (const plan of maisons) {
+      const pose = sous(poseMaison(plan, puissances.get(plan.id) ?? [], etatsOuvertures(etat, plan)));
       const s = this.suivis.get(pose.id);
       const f = s?.courante ? this.fiches.lire(s.courante, this.image) : undefined;
       const mur = f?.fiche.parties.find((p) => p.couche === 'mur' && !p.avecToit);
@@ -1674,6 +1723,7 @@ export class MoteurGl implements MoteurJeu {
       opacites.set(plan.id, toit);
       const portee = Math.max(0, ...plan.pieces.flatMap((p) => p.contour.map((q) => Math.hypot(q.x, q.y))));
       ajouter(pose, autour(plan, portee), { toit, interieur: toit < 0.997, roles: toit < 0.5 ? ['plancher', 'mur'] : ['plancher', 'toit'] });
+      battants(plan);
     }
     for (const id of this.toits.keys()) if (!vusToits.has(id)) this.toits.delete(id);
 
@@ -1695,15 +1745,8 @@ export class MoteurGl implements MoteurJeu {
       }
     }
     for (const plan of enceintes) {
-      const etats = etatsOuvertures(etat, plan);
-      const place = boiteMaison(plan);
-      ajouter(poseMurs(plan, etats), place);
-      for (const { ouverture: o, centre, largeur } of placerOuvertures(plan)) {
-        if (o.libre) continue;
-        const but = etats[o.id] ?? FERME;
-        const ouverture = this.pousser(o.id, but.ouverture, dt);
-        ajouter(poseBattant(plan, o.id, { ouverture, barree: but.barree && ouverture === 0 }), autour(versMonde(plan, centre), largeur + 0.7));
-      }
+      ajouter(poseMurs(plan, etatsOuvertures(etat, plan)), boiteMaison(plan));
+      battants(plan);
     }
     for (const id of this.battants.keys()) if (!this.battants.get(id)!.vu) this.battants.delete(id);
     for (const b of this.battants.values()) b.vu = false;
@@ -3123,6 +3166,13 @@ const memoireCarte = (): number => {
   return go <= 2 ? 64 : go <= 4 ? 96 : 120;
 };
 const enRoute = (s: Sujet): boolean => s.genre === 'trace' && (!!s.pont || largeurRoute(s.type) > 0);
+const placees = new WeakMap<PlanMaison, readonly { id: string; ou: Vec; largeur: number; libre: boolean }[]>();
+/** Portes et fenêtres d'un bâti, dans le monde. Gardé : les placer demande de suivre tous les murs. */
+function ouverturesDe(plan: PlanMaison): readonly { id: string; ou: Vec; largeur: number; libre: boolean }[] {
+  let l = placees.get(plan);
+  if (!l) placees.set(plan, (l = placerOuvertures(plan).map(({ ouverture, centre, largeur, segment }) => ({ id: ouverture.id, ou: versMonde(plan, centre), largeur, libre: segment.type === 'libre' || !plan.pieces.length }))));
+  return l;
+}
 const familleDe = (id: string): string => (id.startsWith('t:') ? id.split('/')[0]! : id);
 const memePlace = (a: Partie, b: Partie): boolean => a.couche === b.couche && a.boite.x0 === b.boite.x0 && a.boite.y0 === b.boite.y0 && a.boite.x1 === b.boite.x1 && a.boite.y1 === b.boite.y1;
 const TOUT: Boite = { x0: -1e4, y0: -1e4, x1: 1e4, y1: 1e4 };

@@ -2,7 +2,8 @@ import { DUREE_JOUR_S, type EtatJeu } from '../jeu/contrat';
 import { ALLURES, auMatin } from '../modele/horloge';
 import { accorderPlantations, pousser } from './champs';
 import { accorderChantiers } from './chantiers';
-import { CASES_MAX } from './chemin';
+import { BUDGET_PAS } from './chemin';
+import { vieillirPistes } from './pistes';
 import { envoyerMessager } from './visites';
 import { degager, vivre } from './gens';
 import { MINUTES_JOUR, type Monde, fermer, ouvrir, situer } from './monde';
@@ -33,7 +34,7 @@ export function accorder(m: Monde, demolir = false): void {
 
 function unPas(m: Monde): void {
   m.sim.pas++;
-  m.budget = CASES_MAX;
+  m.budget = BUDGET_PAS;
   const avant = m.etat;
   const partis = new Set<string>();
   for (let i = 0; i < m.sim.personnes.length; i++) if (!vivre(m, i)) partis.add(m.sim.personnes[i]!.id);
@@ -42,9 +43,13 @@ function unPas(m: Monde): void {
   if (m.etat !== avant) accorder(m, true);
   if (m.sim.pas % 60) return;
   pousser(m);
+  vieillirPistes(m);
   envoyerMessager(m);
   const perimes = Object.entries(m.sim.inaccessibles).filter(([, pas]) => pas > m.sim.pas);
-  if (perimes.length !== Object.keys(m.sim.inaccessibles).length) m.sim.inaccessibles = Object.fromEntries(perimes);
+  if (perimes.length !== Object.keys(m.sim.inaccessibles).length) {
+    m.sim.inaccessibles = Object.fromEntries(perimes);
+    if (m.sim.motifs) m.sim.motifs = Object.fromEntries(Object.entries(m.sim.motifs).filter(([k]) => m.sim.inaccessibles[k] !== undefined));
+  }
   if (m.sim.pas % MINUTES_JOUR) return;
   gater(m);
   repousser(m);

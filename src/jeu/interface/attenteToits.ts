@@ -1,5 +1,3 @@
-import type { MoteurJeu } from '../moteur';
-
 /**
  * Un toit qu'on ouvre attend que l'intérieur soit peint. Quand cela dure, le contour de la maison pulse : le toucher a bien compté.
  */
@@ -8,15 +6,6 @@ import type { MoteurJeu } from '../moteur';
 export const DELAI_ATTENTE = 250;
 const APPARITION = 300;
 const PERIODE = 1300;
-
-/**
- * Maisons dont le toit attend encore. Le moteur n'a pas de méthode pour le dire : on lit, sans jamais y toucher, la table où il
- * suit ses toits. Si elle change de forme, il n'y a simplement plus de contour. À remplacer dès qu'il offre `toitsEnAttente()`.
- */
-export function toitsEnAttente(moteur: MoteurJeu): string[] {
-  const { toits } = moteur as unknown as { toits?: unknown };
-  return toits instanceof Map ? [...toits].flatMap(([id, o]) => (typeof id === 'string' && (o as { attente?: number } | null)?.attente ? [id] : [])) : [];
-}
 
 export class AttenteToits {
   private readonly depuis = new Map<string, number>();

@@ -4,10 +4,9 @@ import { hacher } from '../rendu/alea';
 import type { Vec } from '../rendu/contrat';
 import { COUCHER, LEVER } from '../rendu/env';
 import { espaceDe, estHalle, facade } from './halles';
-import { batis, boiteMaison, contoursMonde, maisonDe, pieceSous } from './etat';
+import { batis, boiteMaison, contoursMonde, maisonDe, pieceSous, remplacerMaison } from './etat';
 import { contient, distance, fois, plus, projeter, versMonde } from './geometrie';
 import { batisAutour, boitePoint } from './index-spatial';
-import { remplacerMaison } from './pieces';
 import { type Habitude, type HabitudeVolets, type Ouverture, type OuverturePlacee, type PlanMaison, estEnMurs, placerOuvertures, segmentsMur } from './plan';
 import { INTROUVABLE, type ResultatDetaille, echec, surPlace } from './resultat';
 

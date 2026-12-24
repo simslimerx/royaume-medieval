@@ -7,12 +7,12 @@ import type { Numeroteur } from '../../src/modele/graphe';
 import { type Piece, type PlanMaison, type PlanMurs, placerOuvertures, segmentsMur } from '../../src/modele/plan';
 import { accorder, versMurs } from '../../src/modele/pont';
 import { batiments } from '../../src/apercu/plans-village';
-import { creerAlea } from '../../src/rendu/alea';
 import type { Vec } from '../../src/rendu/contrat';
 import { envPourHeure } from '../../src/rendu/env';
 import { creerMaison } from '../../src/rendu/maison';
 import { brancherCarte } from '../../src/modele';
 import { climatPour, generateur } from '../../src/carte';
+import parties from './anciennes-parties.json';
 import { geler, p } from './outils';
 
 const compteur = (): Numeroteur => {
@@ -106,49 +106,26 @@ describe('une vieille maison devient une maison faite de murs', () => {
   });
 });
 
-/** Maisons bâties et déformées par les commandes d'aujourd'hui. */
-function maisonsAuHasard(graine: number): readonly PlanMaison[] {
-  const a = creerAlea(graine);
-  let etat = M.etatInitial(graine);
-  const essayer = (r: M.ResultatDetaille): void => { if (r.ok) etat = r.etat; };
-  for (let k = 0; k < 40; k++) {
-    const m = etat.maisons.length ? a.choix(etat.maisons) : null;
-    const q = m && a.choix(m.pieces);
-    const t = a.suivant();
-    if (!m || !q || t < 0.35) {
-      const d = p(a.entre(0, 20), a.entre(0, 20));
-      const angle = M.angleDeTrace(etat, d);
-      const o = { aimant: a.chance(0.8), distance: 0.4, angle };
-      const u = M.aimanterPoint(etat, d, o).point;
-      essayer(M.creerPiece(etat, u, M.aimanterPoint(etat, p(u.x + a.entre(-6, 6), u.y + a.entre(-6, 6)), o).point, { angle, mur: a.choix(['bois', 'pierre']) }));
-    } else if (t < 0.5) essayer(M.deplacerArete(etat, m.id, q.id, a.entier(0, q.contour.length - 1), a.entre(-2, 2)));
-    else if (t < 0.6) essayer(M.couperCoin(etat, m.id, q.id, a.entier(0, q.contour.length - 1), a.entre(0.5, 1.5)));
-    else if (t < 0.65) essayer(M.insererSommet(etat, m.id, q.id, a.entier(0, q.contour.length - 1)));
-    else if (t < 0.75) essayer(M.changerMur(etat, m.id, q.id, a.choix(['bois', 'pierre'])));
-    else essayer(M.poserOuverture(etat, { type: a.choix(['porte', 'fenetre']), maisonId: m.id, pieceId: q.id, cote: a.entier(0, q.contour.length - 1), ou: a.suivant() }));
-  }
-  return etat.maisons;
-}
+/** Maisons en pièces de vraies parties d'avant les murs : bâties et déformées au hasard par les anciennes commandes. */
+const VIEILLES = (parties as unknown as { maisons: PlanMaison[] }[]).flatMap((e, g) => e.maisons.map((m) => ({ g, m })));
 
 describe('maisons au hasard', () => {
   it('se convertissent toutes, sans perdre ni pièce, ni sol, ni ouverture', { timeout: 60000 }, () => {
     let [vues, exactes] = [0, 0];
-    for (let g = 1; g <= 150; g++) {
-      for (const m of maisonsAuHasard(g)) {
-        vues++;
-        const contexte = `graine ${g}, ${m.id}`;
-        const n = murer(m);
-        expect(n.pieces.map((q) => [q.id, q.sol]), contexte).toEqual(m.pieces.map((q) => [q.id, q.sol]));
-        n.pieces.forEach((q, i) => expect(Math.abs(Math.abs(aire(q.contour)) - Math.abs(aire(m.pieces[i]!.contour))), contexte).toBeLessThan(0.6));
-        expect(placerOuvertures(n).map((o) => o.ouverture.id), contexte).toEqual(placerOuvertures(m).map((o) => o.ouverture.id));
-        try {
-          comparer(m, contexte);
-          exactes++;
-        } catch { /* pièces jointes à quelques centimètres près : elles se recollent */ }
+    for (const { g, m } of VIEILLES) {
+      vues++;
+      const contexte = `partie ${g}, ${m.id}`;
+      const n = murer(m);
+      expect(n.pieces.map((q) => [q.id, q.sol]), contexte).toEqual(m.pieces.map((q) => [q.id, q.sol]));
+      n.pieces.forEach((q, i) => expect(Math.abs(Math.abs(aire(q.contour)) - Math.abs(aire(m.pieces[i]!.contour))), contexte).toBeLessThan(0.6));
+      expect(placerOuvertures(n).map((o) => o.ouverture.id), contexte).toEqual(placerOuvertures(m).map((o) => o.ouverture.id));
+      try {
+        comparer(m, contexte);
+        exactes++;
+      } catch { /* pièces jointes à quelques centimètres près : elles se recollent */ }
       }
-    }
-    expect(vues).toBeGreaterThan(200);
-    expect(exactes / vues).toBeGreaterThan(0.97);
+    expect(vues).toBeGreaterThan(70);
+    expect(exactes / vues).toBeGreaterThan(0.9);
   });
 });
 

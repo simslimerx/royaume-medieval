@@ -89,20 +89,40 @@ describe('dedans', () => {
     t.piece(6, 7, 11, 11);
     return outil(t);
   };
-  it('toucher une pièce change tout son sol ; gommer ne l’efface pas', () => {
+  const fond = (t: Tel) => etat(t).maisons[0]!.pieces[0]!.sol;
+  it('le doigt peint une partie de la pièce ; son sol de base ne change pas ; gommer le rend', () => {
     const t = chezMoi();
-    t.s.brosse.sol = 'brique';
-    t.toucher(8, 9);
-    expect(etat(t).maisons[0]!.pieces[0]!.sol).toBe('brique');
-    expect(etat(t).dallages).toBeUndefined();
+    const base = fond(t);
+    t.s.brosse.sol = 'parquet';
+    t.glisser([[7, 8], [10, 8]], () => {
+      t.s.avancer(0.05);
+      expect(t.s.brosse.devis!.surface).toBeGreaterThan(2);
+      expect(t.s.brosse.devis!.refusees).toHaveLength(0);
+    });
+    expect([sol(t, 8.2, 8.2), sol(t, 8.2, 10), fond(t), etat(t).dallages]).toEqual(['parquet', null, base, undefined]);
+    expect(t.s.message).toBeNull();
+    const pas = t.pas();
     faire(t, 'gommer');
-    t.toucher(8, 9);
-    expect(t.s.message?.texte).toMatch(/ne s’efface pas/);
+    t.toucher(8.2, 8.2);
+    expect([sol(t, 8.2, 8.2), sol(t, 9.7, 8.2), t.pas()]).toEqual([null, 'parquet', pas + 1]);
   });
-  it('un trait qui déborde dans une pièce ne peint que le dehors, et le dit simplement', () => {
+  it('le pinceau s’arrête aux murs, mais un trait peut passer de la pièce au dehors', () => {
     const t = chezMoi();
+    t.s.brosse.largeur = 4;
+    t.toucher(10.2, 9);
+    expect([sol(t, 10.2, 9), sol(t, 11.7, 9), etat(t).dallages]).toEqual(['gravier', null, undefined]);
+    t.s.annuler();
+    t.s.brosse.largeur = 1;
     t.glisser([[13, 9], [9, 9]]);
-    expect([sol(t, 12.5, 9), sol(t, 9, 9), t.s.message?.texte]).toEqual(['gravier', null, 'Pour une pièce, touche-la : tout son sol change.']);
+    expect([sol(t, 12.5, 9), sol(t, 9.5, 9), sol(t, 7, 9)]).toEqual(['gravier', 'gravier', null]);
+  });
+  it('remplir change tout le sol de la pièce et retire ce qui était peint dessus', () => {
+    const t = chezMoi();
+    t.toucher(8, 9);
+    t.s.brosse.sol = 'brique';
+    faire(t, 'remplir');
+    t.toucher(9.5, 10);
+    expect([fond(t), sol(t, 8, 9), etat(t).dallages]).toEqual(['brique', null, undefined]);
   });
 });
 

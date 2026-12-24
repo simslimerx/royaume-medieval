@@ -22,6 +22,8 @@ export { estCouverte, estDebout, estFait, faitDe } from './bati';
 export { finitionDe } from './chantiers';
 export type { DevisAchat, LettreLue } from './visites';
 export { acheterTerrain, devisAchat, lettres, lireLettre } from './visites';
+export type { PisteDessin, SentierDessin } from './pistes';
+export { traces } from './pistes';
 export type { Alerte, NiveauAlerte } from './alertes';
 export { alertes } from './alertes';
 export type { Porte, ReglesPortes } from './portes';

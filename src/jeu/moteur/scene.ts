@@ -39,7 +39,7 @@ export function sceneReference(etat: EtatJeu, opaciteToit: (maisonId: string) =>
     const meubles: Record<string, ObjetScene[]> = {};
     for (const p of dedans) if (p.pieceId) (meubles[p.pieceId] ??= []).push(...creerMeuble(p.meuble.type, p.meuble.x, p.meuble.y, p.meuble.angle, p.meuble));
     const cheminees = dedans.filter((p) => p.meuble.type === 'atre_pierre').map(({ meuble: m }) => ({ x: m.x - Math.sin(m.angle) * 0.2, y: m.y + Math.cos(m.angle) * 0.2, fume: true }));
-    objets.push(...creerMaison(plan, { opaciteToit: opaciteToit(plan.id), piecesEclairees: plan.pieces.map((p) => p.id), meubles, cheminees }));
+    objets.push(...creerMaison(plan, { opaciteToit: opaciteToit(plan.id), piecesEclairees: plan.pieces.map((p) => p.id), meubles, cheminees, etats: etatsOuvertures(etat, plan) }));
   }
   for (const plan of etat.enceintes ?? []) if (!loin(plan.x, plan.y, 25)) objets.push(...solsEnAttente(plan), ...creerMaison(plan, { opaciteToit: 0, etats: etatsOuvertures(etat, plan) }));
   for (const p of places) if (!p.pieceId && !loin(p.x, p.y, 6)) objets.push(...creerMeuble(p.meuble.type, p.x, p.y, p.angle, p.meuble));

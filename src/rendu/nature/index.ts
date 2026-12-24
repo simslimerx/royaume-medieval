@@ -21,11 +21,14 @@ import { dessinRocher } from './rochers';
  *   positionAnimal(animal, individu, tempsS)    → { x, y, angle, pose } ; fonction pure du temps
  *   dessinerAnimal(ctx, espece, pose, env, …)   autour de (0, 0), museau vers +x ; `ombreAnimal` de même
  *   creerAnimaux(animal, tempsS, { climat })    raccourci : tout le groupe, placé, avec ses ombres
+ *   dessinerTraces(ctx, { pistes, sentiers }, zone, { milieu })   pas dans la neige, à peindre juste après le terrain ; voir traces.ts
  */
 
 export { estRocherSauvage } from '../../donnees/nature';
 export { type OptionsAnimal, dessinerAnimal, ombreAnimal } from './animaux';
 export { POSE_REPOS, type PoseAnimal, type PositionAnimal, positionAnimal } from './deplacement';
+
+export { type LireMilieu, type Marcheur, type Milieu, type OptionsMilieu, type OptionsTraces, type Piste, type Sentier, type Traces, creerTraces, dessinerTraces, empriseTraces, milieuDuTerrain, tassement } from './traces';
 
 export interface OptionsNature {
   climat?: Climat;

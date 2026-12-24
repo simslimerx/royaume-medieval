@@ -1,0 +1,26 @@
+/**
+ * Ce qui se bâtit, se cultive et se récolte (étape 3). Chaque fonction rend des `ObjetScene` centrés sur (0, 0), à poser
+ * avec `placer` ; les champs et les maisons en chantier sont déjà à leur place dans le monde. Saisons et nuit : tout
+ * suit `env.climat` et `env.nuit`, rien à refaire quand ils changent. Stable par graine.
+ *
+ *   creerMaisonEnChantier(plan, avancement)      un nombre 0..1, ou une part par étape (`avancementDe` la lit de la simulation)
+ *                                                dix étapes visibles, un dixième chacune (`etapesChantier`, `etapeEnCours`)
+ *   creerChamp(cases, { culture, phase, ... })   phases d'une `Parcelle`, plus `moisson` ; `creerGerbes`.
+ *                                                Au début du jeu : blé et légumes ; les autres cultures viendront plus tard
+ *   creerArbreEntame, creerArbreCouche, creerSouche, creerFagots, creerBranchages, creerStere
+ *                                                une souche reste (`age` 0 à 1) jusqu'à ce qu'on l'arrache
+ *   creerRocherExploite(k)                       du rocher intact aux blocs taillés
+ *   creerHutte, creerFeuDeCamp, creerSiege       `hutte_branches` et le feu du premier soir
+ *   creerBabillard(graine, { avis, marque })     les feuilles s'accumulent ; le jeu donne la couleur de la zone
+ *                                                (`MARQUES_BABILLARD`), le joueur peut la changer
+ *   creerOutil(type, graine, { matiere }), creerBaluchon, creerSacGraines, creerLettre
+ *   creerTas(ressource, graine, plein), creerEchafaudage, creerEchelle, creerEtabli
+ */
+export { type AvancementMaison, type EtapeChantier, type EtapeMaison, type OptionsChantier, avancementDe, avancementGlobal, creerMaisonEnChantier, etapeEnCours, etapesChantier, partPortes } from './maison';
+export { TAILLE_TAS, TAS, type TypeTas, creerEchafaudage, creerEchelle, creerEtabli, creerMenuiseries, creerTas, estTas } from './materiaux';
+export { CULTURES_DESSINEES, type CultureDessinee, type EtatChamp, type PhaseChamp, creerChamp, creerGerbes } from './champs';
+export { ESSENCES_ABATTUES, type OptionsArbre, creerArbreCouche, creerArbreEntame, creerBranchages, creerEntaille, creerFagots, creerSouche, creerStere } from './abattage';
+export { type OptionsRocherExploite, creerRocherExploite } from './carriere';
+export { type EtatFeu, type OptionsFeu, type OptionsHutte, creerFeuDeCamp, creerHutte, creerSiege } from './abri';
+export { type FeuilletAffiche, MARQUES_BABILLARD, type OptionsBabillard, creerBabillard } from './babillard';
+export { type MatiereOutil, OUTILS_DESSINES, type OptionsOutil, type OutilDessine, type SorteGraines, creerBaluchon, creerLettre, creerOutil, creerSacGraines } from './outillage';

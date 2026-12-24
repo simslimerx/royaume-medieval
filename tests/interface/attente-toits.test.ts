@@ -1,6 +1,5 @@
 import { expect, it } from 'vitest';
-import { AttenteToits, DELAI_ATTENTE, toitsEnAttente } from '../../src/jeu/interface/attenteToits';
-import type { MoteurJeu } from '../../src/jeu/moteur';
+import { AttenteToits, DELAI_ATTENTE } from '../../src/jeu/interface/attenteToits';
 
 it('rien si l’ouverture est rapide ; sinon un pouls, jusqu’à ce que le toit s’efface', () => {
   const a = new AttenteToits();
@@ -20,9 +19,4 @@ it('ne bouge pas quand le joueur a demandé moins de mouvement', () => {
   const a = new AttenteToits();
   a.suivre(['m-1'], 0);
   expect(a.pouls(2000, true)).toEqual(a.pouls(2600, true));
-});
-
-it('ne casse rien si le moteur ne dit pas ce qui attend', () => {
-  const lire = (toits: unknown): string[] => toitsEnAttente({ toits } as unknown as MoteurJeu);
-  expect([lire(undefined), lire([]), lire(new Map<string, unknown>([['a', null], ['b', { t: 1, attente: 0 }], ['c', { t: 1, attente: 12 }]]))]).toEqual([[], [], ['c']]);
 });

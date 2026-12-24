@@ -4,6 +4,7 @@ import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { creerAlea } from '../../src/rendu/alea';
 import { avec, bonJoueur, brancher, jouer, nouvelle, ok, pret } from './joueur';
+import { tracerPiece } from '../modele/outils';
 
 brancher();
 const depart = (): EtatJeu => jouer(nouvelle(2), 1, bonJoueur()).etat;
@@ -12,14 +13,14 @@ describe('le temps', () => {
   it('un grand pas vaut tous ses petits', { timeout: 30000 }, () => {
     // Avec une cabane, pour que portes, volets et feu comptent aussi.
     let { e, d } = avec(2);
-    e = ok(M.creerPiece(ok(M.reglerJour(e, 39)).etat, { x: d.x + 24, y: d.y + 6 }, { x: d.x + 28, y: d.y + 10 })).etat;
+    e = ok(tracerPiece(ok(M.reglerJour(e, 39)).etat, { x: d.x + 24, y: d.y + 6 }, { x: d.x + 28, y: d.y + 10 })).etat;
     e = ok(M.poserOuvertureAuPoint(e, 'porte', { x: d.x + 26, y: d.y + 10 }, 1)).etat;
     e = ok(M.poserMeuble(e, { type: 'foyer', point: { x: d.x + 27, y: d.y + 7.5 } })).etat;
     e = ok(M.poserExterieur(e, { type: 'pommier', point: { x: d.x + 10, y: d.y + 10 } })).etat;
     e = pret(e);
     e = ok(S.designer(e, { genre: 'abattre', exterieurId: e.exterieurs[0]!.id })).etat;
     // Et un chantier qui commence.
-    e = ok(M.creerPiece(e, { x: d.x + 6, y: d.y + 6 }, { x: d.x + 8, y: d.y + 8.5 })).etat;
+    e = ok(tracerPiece(e, { x: d.x + 6, y: d.y + 6 }, { x: d.x + 8, y: d.y + 8.5 })).etat;
     for (const x of [depart(), e]) {
       const grand = S.avancer(x, 72.25);
       const pareil = (y: EtatJeu): void => {
@@ -87,7 +88,10 @@ describe('le temps', () => {
     const f = S.avancer(e, 1 / 60);
     expect(f.maisons).toBe(e.maisons);
     expect(f.carte).toBe(e.carte);
-    expect(f.simulation!.taches).toBe(e.simulation!.taches);
+    // La tâche en cours avance ; les autres, non.
+    const enCours = new Set(f.simulation!.personnes.map((p) => p.activite.cle));
+    for (const [i, t] of e.simulation!.taches.entries()) if (!enCours.has(`t:${t.id}`)) expect(f.simulation!.taches[i]).toBe(t);
+    expect(f.simulation!.chantiers).toBe(e.simulation!.chantiers);
     expect(f.simulation!.parcelles[1]).toBe(e.simulation!.parcelles[1]);
   });
 });

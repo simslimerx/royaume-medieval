@@ -2,10 +2,11 @@ import { SAISONS } from '../carte/contrat';
 import type { IdFinition } from '../donnees/finitions';
 import { MEUBLES } from '../donnees/meubles';
 import { NIVEAUX } from '../donnees/niveaux';
-import type { IdRessource } from '../donnees/ressources';
+import { RESSOURCES, type IdRessource } from '../donnees/ressources';
 import Ouvrier from './ouvrier?worker&inline';
 import { type IdSerre, bilanSerre, nombre } from '../economie';
 import { creerAtelier } from './atelier';
+import { catalogueComplet, explicationDe } from './complet';
 import { ADRESSES } from './config';
 import { type Addition, ameliorerOuAcheter, coutsDe, embellissementsDe, nomGarniture, prixEnClair } from './couts';
 import { type Demande, executer } from './demandes';
@@ -14,14 +15,14 @@ import { confierPastilles, encadreCout, jeton, mentionPrix, pastille } from './e
 import { creerOnglets, creerTitre } from './entete';
 import { type EntreeFinition, TEMOIN, TEMOIN_GARNITURE, TEMOIN_PRIX, chercherFinitions, coutFinition, cransGarniture, listerFinitions, niveauxVisibles } from './finitions';
 import {
-  type EntreeCatalogue, type SectionCatalogue, allureMaison, chercher, ecritureDe, entreesDe, estAnimal, estDecor, estSerre, familleDe, filtrerCatalogue, listerCatalogue, memeNiveau, montrees, rangerCatalogue, texteNiveau, texteTaille,
+  type EntreeCatalogue, type SectionCatalogue, allureMaison, chercher, ecritureDe, entreesDe, estAnimal, estDecor, estSerre, familleDe, filtrerCatalogue, memeNiveau, montrees, texteNiveau, texteTaille,
 } from './index';
 import { momentAffiche } from './moment';
 import { accordsDe, recetteLisible } from './mots';
-import { EXPLICATIONS, ajouterNature, sorteNature } from './nature';
 import { creerPeintre } from './peintre';
 import { type EntreeRessource, capaciteDe, chercherRessources, fabricationsDe, indexerUsages, listerRessources, postesDe, postesEnClair, produitsDe, rangementsDe } from './ressources';
 import { NOMS_SAISONS, changeAvecSaisons } from './saisons';
+import { terrainDe } from './terrains';
 import { preparerVignette } from './vignette';
 
 /**
@@ -30,7 +31,7 @@ import { preparerVignette } from './vignette';
  * et les fiches : #meuble-lit-bois, #ressource-planches, #finition-cire.
  * Options pour les captures : ?nuit ou ?jour, et ?tout (tout peindre d'emblée).
  */
-const catalogue = ajouterNature(rangerCatalogue(listerCatalogue()));
+const catalogue = catalogueComplet();
 const entrees = catalogue.sections.flatMap(entreesDe);
 const fiches = new Map(entrees.map((e) => [e.ancre, e]));
 const finitions = listerFinitions();
@@ -185,13 +186,15 @@ function pageRessources(): HTMLElement[] {
   ];
 }
 
+/** Rubriques de la carte : ni prix, ni niveau. */
+const surLaCarte = (s: SectionCatalogue): boolean => s.id === 'nature' || s.id === 'terrains';
 function pageSection(s: SectionCatalogue): HTMLElement[] {
   const groupes = s.groupes.filter((g) => montrees(g).length);
   const n = entreesDe(s).length;
   const ailleurs = visibles(s).length - n;
   return [
-    intro(s.titre, `${s.phrase} ${pluriel(n, 'fiche')}${n > 1 && s.id !== 'nature' ? ', du plus modeste au plus riche' : ''}.${ailleurs ? ` En plus, ${pluriel(ailleurs, 'rappel')} d’objets rangés dans une autre rubrique.` : ''}`),
-    ...(s.id === 'nature' ? [] : [s.id === 'meubles' ? h('p', 'sous mention', 'Prix, capacités et nombre de places proposés, à ajuster. Le prototype est en mode libre : tout y est gratuit.') : mentionPrix()]),
+    intro(s.titre, `${s.phrase} ${pluriel(n, 'fiche')}${n > 1 && !surLaCarte(s) ? ', du plus modeste au plus riche' : ''}.${ailleurs ? ` En plus, ${pluriel(ailleurs, 'rappel')} d’objets rangés dans une autre rubrique.` : ''}`),
+    ...(surLaCarte(s) ? [] : [s.id === 'meubles' ? h('p', 'sous mention', 'Prix, capacités et nombre de places proposés, à ajuster. Le prototype est en mode libre : tout y est gratuit.') : mentionPrix()]),
     ...(groupes.length === 1 ? [h('section', 'groupe', grille(montrees(groupes[0]!)))] : groupes.map((g) => groupe(g.titre ?? s.titre, montrees(g)))),
   ];
 }
@@ -275,7 +278,9 @@ function pageFiche(e: EntreeCatalogue): HTMLElement[] {
 
   const parente = familleDe(catalogue, e);
   const voisins = e.niveau === undefined ? [] : memeNiveau(catalogue, e);
-  const sorte = sorteNature(e);
+  const explication = explicationDe(e);
+  const terrain = terrainDe(e);
+  const trouvailles = terrain ? ressources.filter((r) => RESSOURCES[r.id].terrain === terrain) : [];
   const ecriture = ecritureDe(e);
   const postes = postesDe(e);
   return [h('article', 'fiche',
@@ -289,14 +294,15 @@ function pageFiche(e: EntreeCatalogue): HTMLElement[] {
         ...(e.eclaireLaNuit ? [fait('Lumière', 'Éclaire la nuit')] : []),
         fait('Rangé dans', lien(`#${section.id}`, '', famille ? `${section.titre} · ${famille}` : section.titre))),
       ...(ecriture ? [bloc('Ton texte', '', h('p', '', `Tu écris toi-même le texte (jusqu’à ${ecriture.longueurMax} caractères). Il s’affiche dans une bulle quand tu zoomes.`), h('p', 'bulle', ecriture.exemple))] : []),
-      ...(sorte ? [bloc('Ce que c’est', '', h('p', '', EXPLICATIONS[sorte]))] : []),
+      ...(explication ? [bloc('Ce que c’est', '', h('p', '', explication))] : []),
+      ...(trouvailles.length ? [bloc('Ce que donne ce terrain', '', h('div', 'jetons', ...trouvailles.map(jeton)))] : []),
       ...blocCapacite(e),
       ...(postes === undefined ? [] : [bloc('Usage', '', h('p', '', postesEnClair(postes)))]),
       ...blocUsage(e),
       ...blocCout(e),
-      ...(boutons.length ? [bloc('Ses modèles', `Touche un modèle pour le voir en grand.${sorte ? '' : ' Même prix, même taille : seule l’allure change.'}`, h('div', 'modeles', ...boutons))] : []),
+      ...(boutons.length ? [bloc('Ses modèles', `Touche un modèle pour le voir en grand.${explication ? '' : ' Même prix, même taille : seule l’allure change.'}`, h('div', 'modeles', ...boutons))] : []),
       ...blocSaisons(e),
-      parente.length > 1 ? bloc(estDecor(e) ? 'Dans le même rayon' : 'Même famille', sorte ? '' : 'Du plus modeste au plus riche.', montee(parente, e)) : bloc('Même famille', 'Seul de sa famille pour l’instant.', null),
+      parente.length > 1 ? bloc(estDecor(e) ? 'Dans le même rayon' : 'Même famille', explication ? '' : 'Du plus modeste au plus riche.', montee(parente, e)) : bloc('Même famille', 'Seul de sa famille pour l’instant.', null),
       ...blocChoix(e),
       ...blocRoyal(e),
       ...(voisins.length ? [bloc('Même niveau', `Ce que le ${texteNiveau(e.niveau!).replace('N', 'n')} débloque aussi.`, h('div', 'liens', ...echantillon(voisins, 6).map(petitLien),

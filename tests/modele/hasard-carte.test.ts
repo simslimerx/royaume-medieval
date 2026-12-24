@@ -18,7 +18,7 @@ import { horsDeChezSoi } from '../../src/modele/regles';
 import { type Alea, creerAlea } from '../../src/rendu/alea';
 import { boite } from '../../src/rendu/formes';
 import { brancher } from './fausse-carte';
-import { geler, p, verifierInvariants } from './outils';
+import { geler, p, tirerCote, tracerPiece, verifierInvariants } from './outils';
 
 brancher();
 
@@ -69,12 +69,11 @@ const COMMANDES: Record<string, Commande> = {
   agrandir2: (e, a) => M.agrandirTerrain(e, coup(e, a)),
   rendre: (e, a) => M.rendreTerrain(e, coup(e, a)),
   debroussailler: (e, a) => M.debroussailler(e, coup(e, a)),
-  creer: (e, a) => { const q = point(e, a); const d = pas(a, 6); return M.creerPiece(e, q, p(q.x + d.x, q.y + d.y), { angle: a.chance(0.6) ? 0 : a.entre(-1, 1) }); },
-  creer2: (e, a) => { const q = point(e, a); const d = pas(a, 6); return M.creerPiece(e, q, p(q.x + d.x, q.y + d.y)); },
+  creer: (e, a) => { const q = point(e, a); const d = pas(a, 6); return tracerPiece(e, q, p(q.x + d.x, q.y + d.y), { angle: a.chance(0.6) ? 0 : a.entre(-1, 1) }); },
+  creer2: (e, a) => { const q = point(e, a); const d = pas(a, 6); return tracerPiece(e, q, p(q.x + d.x, q.y + d.y)); },
   maison: parmi((e) => e.maisons, (e, a, m) => M.deplacerMaison(e, m.id, pas(a, 15))),
   tourner: parmi((e) => e.maisons, (e, a, m) => M.tournerMaison(e, m.id, a.entre(-2, 2))),
-  arete: parmi((e) => e.maisons, (e, a, m) => { const q = a.choix(m.pieces); return M.deplacerArete(e, m.id, q.id, a.entier(0, q.contour.length - 1), a.entre(-3, 6)); }),
-  piece: parmi((e) => e.maisons, (e, a, m) => M.deplacerPiece(e, m.id, a.choix(m.pieces).id, pas(a, 9))),
+  arete: parmi((e) => e.maisons, (e, a, m) => { const q = a.choix(m.pieces); return tirerCote(e, m.id, q.id, a.entier(0, q.contour.length - 1), a.entre(-3, 6)); }),
   copier: parmi((e) => e.maisons, (e, a, m) => (e.maisons.length < 6 && a.chance(0.6) ? M.dupliquerMaison(e, m.id) : M.supprimerMaison(e, m.id))),
   plan: (e, a) => M.poserPlan(e, a.choix(M.PLANS), point(e, a), a.entre(-3, 3)),
   meuble: (e, a) => M.poserMeuble(e, { type: a.choix(Object.keys(MEUBLES)), point: point(e, a), angle: a.entre(-3, 3) }),

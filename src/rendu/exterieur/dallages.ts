@@ -23,7 +23,7 @@ type Ctx = CanvasRenderingContext2D;
 /** Bord d'un sol : `terre` sans bordure, sinon ce dont la bordure est faite. */
 type Bord = 'terre' | 'pierre' | 'brique' | 'bois';
 const BOIS: ReadonlySet<MateriauSol['texture']> = new Set(['planches', 'parquet', 'panneaux', 'marqueterie', 'marqueterie_doree']);
-const bordDe = (m: MateriauSol): Bord => (m.texture === 'terre' || m.texture === 'gravier' ? 'terre' : m.id === 'brique' ? 'brique' : BOIS.has(m.texture) ? 'bois' : 'pierre');
+export const bordDe = (m: MateriauSol): Bord => (m.texture === 'terre' || m.texture === 'gravier' ? 'terre' : m.id === 'brique' ? 'brique' : BOIS.has(m.texture) ? 'bois' : 'pierre');
 /** Largeur de la bordure, et longueur d'une de ses pièces (m). */
 const RIVE: Record<Exclude<Bord, 'terre'>, { l: number; pas: number }> = { pierre: { l: 0.17, pas: 0.46 }, brique: { l: 0.2, pas: 0.115 }, bois: { l: 0.13, pas: 1.7 } };
 
@@ -85,7 +85,7 @@ export function contoursMasque(m: Pick<Masque, 'lignes'>): Vec[][] {
 }
 
 /** Marches d'escalier de une ou deux cases : une diagonale à la place. Deux marches seulement restent des marches. */
-function diagonales(angles: readonly Vec[]): Vec[] {
+export function diagonales(angles: readonly Vec[]): Vec[] {
   const n = angles.length;
   const en = (i: number): Vec => angles[(i + n) % n]!;
   const tourne = (i: number): number => {
@@ -119,7 +119,7 @@ function diagonales(angles: readonly Vec[]): Vec[] {
 }
 
 /** Points serrés le long du bord, angles arrondis de `r` mètres. */
-function assouplir(poly: readonly Vec[], r: number, pas: number): Vec[] {
+export function assouplir(poly: readonly Vec[], r: number, pas: number): Vec[] {
   const res: Vec[] = [];
   const n = poly.length;
   const vers = (a: Vec, b: Vec): Vec => {

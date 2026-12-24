@@ -1,5 +1,6 @@
 import { type OuverturePlacee, type PlanMaison, SANS_SOL, type SegmentMur, contoursExterieurs, estEnMurs, noeudsMur, placerOuvertures, segmentsMur } from '../../modele/plan';
 import { estHalle, facade } from '../../modele/halles';
+import { solsDedans } from '../../modele/sols-dedans';
 import { contourSalle, dansPolygone } from '../../modele/segments-graphe';
 import { hacher } from '../alea';
 import type { Env, Lumiere, ObjetScene, Vec } from '../contrat';
@@ -14,7 +15,8 @@ import { dessinerMur, dessinerPoteau, dessinerSabliere, emprisePoteau, emprisesM
 import { dessinerFenetre, dessinerLueurFenetre, dessinerPerron, dessinerPorte, dessinerVantaux, devant, lueurs } from './ouvertures';
 import { empriseSaillie, lueurDe, modeleFenetre, modelePorte, toitSaillie } from './ouvertures-styles';
 import { murDeNuit } from './murs-riches';
-import { dessinerSol } from './sols';
+import { dessinerRevetement, dessinerSol } from './sols';
+import { peindreMorceaux } from './sols-peints';
 import { toitBrillant, toitDeNuit } from './toits-riches';
 import { dessinerCheminee, dessinerFumee, dessinerToit, materiauToit, ombreToit } from './toit';
 import { type EtatOuverture, emprisesBattants, ombreVantaux, passage } from './vantaux';
@@ -166,6 +168,8 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
     ...murs.filter((m) => estLibre(m.segment) || (m.segment.type === 'exterieur' && !dehors.length)).flatMap((m) => emprisesMur(m, false)),
     ...(segments.some((s) => s.genre === 'poteaux') ? piliers.map(emprisePoteau) : []),
   ];
+  /** Morceaux d'autres sols peints au pinceau, par salle. */
+  const morceaux = new Map(plan.dalles?.length ? solsDedans(plan).filter((s) => !s.ouverte).map((s) => [s.salleId, s.peints] as const) : []);
   const halles = salles.filter((s) => estHalle(plan, s.id));
   /** Le sol d'une halle passe un peu sous ses poteaux, et s'arrête au mur d'une maison ou à la halle voisine. */
   const solsHalles = halles.filter((s) => s.sol !== SANS_SOL).map((s) => {
@@ -175,7 +179,12 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
       const b = s.contour[(i + 1) % s.contour.length]!;
       return segments.some((m) => m.autre !== undefined && (m.piece === s.id || m.autre === s.id) && surDroite(m, a, b) && longe(m, a, b)) ? 0 : 0.34;
     });
-    return solDeHalle(s.sol, decalerCotes(s.contour, d), g + salles.indexOf(s) * 11, contre);
+    const graine = g + salles.indexOf(s) * 11;
+    const fond = solDeHalle(s.sol, decalerCotes(s.contour, d), graine, contre);
+    return (ctx: CanvasRenderingContext2D, env: Env): void => {
+      fond(ctx, env);
+      peindreMorceaux(ctx, s.contour, morceaux.get(s.id) ?? [], graine, env, dessinerRevetement);
+    };
   });
   const demiCloisons = murs.filter((m) => m.segment.type === 'cloison' && m.segment.piece === m.segment.autre).flatMap((m) => emprisesMur(m, false));
 
@@ -192,7 +201,7 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
       if (cache) return;
       for (const h of halles) ombreDouce(ctx, h.contour, mat.debord);
       salles.forEach((s, i) => {
-        if (!halles.includes(s) && s.sol !== SANS_SOL) dessinerSol(ctx, s, interieurs[i]!, g + i * 11, env);
+        if (!halles.includes(s) && s.sol !== SANS_SOL) dessinerSol(ctx, s, interieurs[i]!, g + i * 11, env, morceaux.get(s.id));
       });
       ombreAuPied(ctx, demiCloisons, 0.3, 0.4);
     },

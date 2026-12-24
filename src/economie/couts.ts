@@ -10,6 +10,7 @@ import {
 } from '../donnees/recettes';
 import { RESSOURCES, type FicheRessource, type IdDeBase, type IdRessource } from '../donnees/ressources';
 import { facade } from '../modele/halles';
+import { solsDedans } from '../modele/sols-dedans';
 import { type Ouverture, type PlanMaison, SANS_SOL, placerOuvertures, segmentsMur } from '../modele/plan';
 import { aire } from '../rendu/formes';
 
@@ -241,7 +242,7 @@ export interface Devis extends Cout {
   joursChantier: number;
 }
 
-export type PlanAChiffrer = Pick<PlanMaison, 'pieces' | 'ouvertures' | 'toit' | 'coins' | 'murs' | 'salles'>;
+export type PlanAChiffrer = Pick<PlanMaison, 'pieces' | 'ouvertures' | 'toit' | 'coins' | 'murs' | 'salles' | 'dalles'>;
 
 /** Ce que coûte une rangée de poteaux, au mètre, par rapport au mur du dehors dans le même matériau. */
 export const PART_POTEAUX = 0.25;
@@ -273,8 +274,10 @@ export function devisMaison(plan: PlanAChiffrer, options: { ouvriers?: number; p
   for (const p of plan.pieces) {
     const a = Math.abs(aire(p.contour));
     surface += a;
-    if (p.sol !== SANS_SOL) mesurer('sol', a, p.sol);
+    if (!plan.dalles && p.sol !== SANS_SOL) mesurer('sol', a, p.sol);
   }
+  // Seul le sol qui se voit se paie : ce qui est peint remplace le fond.
+  if (plan.dalles) for (const s of solsDedans({ ...plan, souvenirs: undefined })) for (const [sol, a] of Object.entries(s.surfaces)) mesurer('sol', a, sol);
   if (surface > 0) mesurer('toit', surface, plan.toit);
   const placees = placerOuvertures({ id: '', x: 0, y: 0, angle: 0, graine: 0, ...plan }, segments);
   for (const type of ['porte', 'fenetre'] as const) {

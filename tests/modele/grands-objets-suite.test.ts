@@ -142,7 +142,9 @@ describe('objets muraux', () => {
       expect(dernier(ok(changerExterieur(seule, o.id, { modele: 1 })).etat)).toMatchObject({ x: o.x, modele: 1 });
       expect(deserialiser(serialiser(seule))).toEqual({ ok: true, etat: seule, reparations: [] });
       const partie = ok(deplacerMaison(e, 'maison-1', p(4, 4))).etat;
-      expect(dernier(ok(deplacerExterieur(partie, o.id, p(11, 7.8))).etat).y).toBeCloseTo(8 - 0.135);
+      // Déplacée, elle emmène l'enseigne avec sa façade.
+      expect(dernier(partie)).toMatchObject({ x: expect.closeTo(o.x + 4), y: expect.closeTo(o.y + 4) });
+      expect(dernier(ok(deplacerExterieur(partie, o.id, p(12, 7.8))).etat).y).toBeCloseTo(8 - 0.135);
     }
   });
 });

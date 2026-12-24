@@ -1,4 +1,5 @@
-import { type GenreMur, type ResultatDetaille, basculerBattant, battantDe, boiteTerrain, changerTexte, contourCible, contourMaison, batiDe, contourMur, contourNature, debroussailler, lieuxDecouverts, maisonDe, memeCible, memeTouche, mursSous, natureSous, poigneesMurs, quoiSous } from '../../modele';
+import { type GenreMur, type ResultatDetaille, basculerBattant, battantDe, boiteTerrain, changerTexte, contourCible, contourMaison, batiDe, contourMur, contourNature, debroussailler, lieuxDecouverts, maisonDe, maisonDePancarte, memeCible, memeTouche, mursSous, natureSous, pancartesDe, poigneesMurs, quoiSous, segmentsMur, versMonde } from '../../modele';
+import { projeter } from '../../modele/geometrie';
 import type { Vec } from '../../rendu/contrat';
 import { type Boite, boite } from '../../rendu/formes';
 import type { Affichage, Cible, CibleNature, EtatJeu, Marque, ZonePeinte } from '../contrat';
@@ -888,6 +889,7 @@ export class Session implements EcouteurGestes {
         }
       }
     }
+    if (cible && !this.main) res.push(...this.liens(etat, cible));
     if (this.lue) {
       const lue = this.lueEn(etat);
       if (lue) res.push(lue);
@@ -904,6 +906,20 @@ export class Session implements EcouteurGestes {
     if (this.outil === 'terrain' && this.pinceau.ici) res.push({ style: 'aimant', points: rondPinceau(this.pinceau), ferme: true });
     res.push(...this.guides.marques);
     return res;
+  }
+
+  /** Une pancarte choisie montre d'un petit trait le mur de sa maison ; une maison choisie éclaire ses pancartes : elles bougent ensemble. */
+  private liens(etat: EtatJeu, cible: Cible): Marque[] {
+    if (cible.genre === 'maison' || cible.genre === 'piece') {
+      return pancartesDe(etat, cible.maisonId).map((e) => ({ style: 'fantome', points: contourCible(etat, { genre: 'exterieur', exterieurId: e.id })?.points ?? [], ferme: true }));
+    }
+    const e = cible.genre === 'exterieur' && etat.exterieurs.find((x) => x.id === cible.exterieurId);
+    const id = e && maisonDePancarte(etat, e.id);
+    const m = id && batiDe(etat, id);
+    if (!e || !m) return [];
+    const pied = segmentsMur(m).map((x) => projeter(e, versMonde(m, x.a), versMonde(m, x.b))).reduce((x, y) => (y.d < x.d ? y : x));
+    // Une enseigne ou une lanterne tient au mur même : le point suffit.
+    return [...(pied.d > 0.1 ? [{ style: 'aimant' as const, points: [{ x: e.x, y: e.y }, pied.point] }] : []), { style: 'aimant', points: [pied.point] }];
   }
 
   /** Le moteur montre à tous les zooms la bulle d'une pancarte entourée : un contour d'un centimètre à son pied suffit, invisible. */

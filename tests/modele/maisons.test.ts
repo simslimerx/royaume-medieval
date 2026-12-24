@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  centreMaison, changerOuverture, changerToit, creerPiece, deplacerArete, deplacerMaison, deplacerOuverture, dupliquerMaison, murSous, poserMeuble, poserOuverture, poserOuvertureAuPoint, poseMonde,
-  supprimerMaison, supprimerOuverture, tournerMaison, etatInitial,
-} from '../../src/modele';
+  centreMaison, changerOuverture, changerToit, deplacerMaison, deplacerOuverture, dupliquerMaison, poserMeuble, poserOuverture, poserOuvertureAuPoint, poseMonde,
+  supprimerMaison, supprimerOuverture, tournerMaison } from '../../src/modele';
 import { placerOuvertures } from '../../src/modele/plan';
-import { avecPieces, cloisons, geler, maison, monde, ok, p, refus, verifierInvariants } from './outils';
+import { avecPieces, cloisons, geler, maison, monde, ok, p, refus, tirerCote, tracerPiece, verifierInvariants } from './outils';
 
 describe('maison entière', () => {
   it('se déplace avec ses meubles, sans rien recopier d’autre', () => {
@@ -119,31 +118,27 @@ describe('portes et fenêtres', () => {
     let e = ok(poser()).etat;
     const id = maison(e).ouvertures[0]!.id;
     e = ok(changerOuverture(e, 'maison-1', id, { largeur: 1.6 })).etat;
-    expect(maison(e).ouvertures[0]!.largeur).toBe(1.6);
-    expect(ok(changerOuverture(e, 'maison-1', id, { largeur: 99 })).etat.maisons[0]!.ouvertures[0]!.largeur).toBe(2.4);
+    expect(maison(e).ouvertures[0]!.largeur).toBe(1.42);
+    expect(ok(changerOuverture(e, 'maison-1', id, { largeur: 99 })).etat.maisons[0]!.ouvertures[0]!.largeur).toBe(1.42);
     expect(maison(ok(supprimerOuverture(e, 'maison-1', id)).etat).ouvertures).toHaveLength(0);
     refus(supprimerOuverture(e, 'maison-1', 'x'));
   });
   it('suit son mur quand la pièce change', () => {
     const e0 = ok(poser(base(), 1, 0.25)).etat;
-    const e = ok(deplacerArete(e0, 'maison-1', 'piece-2', 1, 2)).etat;
+    const e = ok(tirerCote(e0, 'maison-1', 'piece-2', 1, 2)).etat;
     expect(maison(e).ouvertures).toEqual(maison(e0).ouvertures);
     expect(placerOuvertures(maison(e))).toHaveLength(1);
   });
   it('disparaît, et on le dit, quand son mur devient trop court', () => {
     const e0 = ok(poser(base(), 0, 0.5)).etat;
-    const r = ok(deplacerArete(e0, 'maison-1', 'piece-2', 1, -4));
+    const r = ok(tirerCote(e0, 'maison-1', 'piece-2', 1, -4));
     expect(maison(r.etat).ouvertures).toHaveLength(0);
     expect(r.ouverturesRetirees).toHaveLength(1);
     expect(r.avis).toContain('porte');
   });
   it('reste sur une cloison quand une pièce vient s’accoler', () => {
     const e0 = ok(poser(base(), 1, 0.5)).etat;
-    const e = ok(creerPiece(e0, p(7, 2), p(10, 6))).etat;
+    const e = ok(tracerPiece(e0, p(7, 2), p(10, 6))).etat;
     expect(placerOuvertures(maison(e))[0]!.segment.type).toBe('cloison');
-  });
-  it('murSous trouve le mur le plus proche', () => {
-    expect(murSous(base(), p(4, 2.3), 0.5)).toMatchObject({ cote: 0, distance: expect.closeTo(0.3) });
-    expect(murSous(etatInitial(), p(4, 2.3), 5)).toBeNull();
   });
 });

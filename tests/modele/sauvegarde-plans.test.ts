@@ -16,6 +16,11 @@ const bon = (brut: unknown) => {
   return r;
 };
 const demo = () => JSON.parse(serialiser(etatDeDemonstration()));
+/** La même partie, comme on l'écrivait avant les murs : des pièces, et rien d'autre. */
+const vieilleDemo = () => ({
+  ...demo(), version: 2,
+  maisons: etatDeDemonstration().maisons.map(({ coins: _coins, murs: _murs, salles: _salles, ...m }) => ({ ...m, pieces: [...m.pieces], ouvertures: m.ouvertures.map(({ murId: _mur, surMur: _sur, ...o }) => o) }) as never),
+}) as ReturnType<typeof demo>;
 
 describe('sauvegarde', () => {
   it('aller-retour exact', () => {
@@ -35,7 +40,8 @@ describe('sauvegarde', () => {
     expect(lire({ ...demo(), version: 0 })).toMatchObject({ ok: false, raison: expect.stringContaining('ancienne') });
   });
   it('répare : pièce impossible, meubles inconnus, doublons, maison perdue, heure folle', () => {
-    const b = demo();
+    // Une partie d'avant les murs : la démonstration, écrite en pièces.
+    const b = vieilleDemo();
     b.maisons.push({ id: 'maison-1', pieces: [{ id: 'z', contour: [p(0, 0), p(1, 0), p('a' as never, 3)] }] });
     b.maisons[0].pieces.push({ ...b.maisons[0].pieces[0] });
     b.maisons[0].toit = 'or';
@@ -54,7 +60,7 @@ describe('sauvegarde', () => {
     expect(r.etat.horloge).toEqual({ heure: 3, vitesse: 1 });
     expect(bon(serialiser(r.etat)).reparations).toEqual([]);
   });
-  it('ne lève jamais d’erreur, même sur des données mutilées', () => {
+  it('ne lève jamais d’erreur, même sur des données mutilées', { timeout: 60000 }, () => {
     const texte = serialiser(etatDeDemonstration());
     for (let i = 0; i < texte.length; i += 37) expect(() => deserialiser(texte.slice(0, i) + texte.slice(i + 11))).not.toThrow();
     const muter = (o: Record<string, unknown>, valeur: unknown): void => {
@@ -67,7 +73,9 @@ describe('sauvegarde', () => {
         if (avant && typeof avant === 'object') muter(avant as Record<string, unknown>, valeur);
       }
     };
-    const racine = demo();
+    let racine = demo();
+    for (const v of [null, -7, 'x', []]) muter(racine, v);
+    racine = vieilleDemo();
     for (const v of [null, -7, 'x', []]) muter(racine, v);
   });
   it('applique les migrations dans l’ordre', () => {

@@ -4,7 +4,8 @@ import type { IdFinition } from '../donnees/finitions';
 import { MURS, SOLS, TOITS } from '../donnees/materiaux';
 import { ANIMAUX, LIEUX, ROCHERS, type TypeRocher } from '../donnees/nature';
 import { OUVERTURES } from '../donnees/ouvertures';
-import type { PlanMaison } from '../modele/plan';
+import { accorder } from '../modele/pont';
+import { type GenreMur, type PlanMaison, type PlanMurs, SANS_SOL } from '../modele/plan';
 import type { ObjetScene, Vec } from '../rendu/contrat';
 import { envPourHeure } from '../rendu/env';
 import { creerExterieur, creerTrace } from '../rendu/exterieur';
@@ -24,6 +25,9 @@ import { placer } from '../rendu/volume';
 import { CHAISE_TEMOIN, TEMOIN } from './finitions';
 import type { EntreeCatalogue } from './index';
 import { sorteNature } from './nature';
+import { hauteurPaysage, peindrePaysage } from './paysage';
+import { MURETS } from './structures';
+import { paysageDe } from './terrains';
 
 export const HEURE_JOUR = 15;
 export const HEURE_NUIT = 23;
@@ -195,11 +199,47 @@ function sceneNature(e: EntreeCatalogue, modele: number, graine: number, rapport
   return { cadre, objets: [dansLeau ? eau : gazon(zone, graine), placer(animal, 0, 0, -0.35)] };
 }
 
+/** Muret, halle ou passage, faits comme par l'outil Mur. */
+function sceneStructure(e: EntreeCatalogue, modele: number, graine: number, rapport: number): { objets: ObjetScene[]; cadre: Cadre } {
+  const fond = (c: Cadre): ObjetScene => gazon(rectangle(c.cx, c.cy, c.hauteur * rapport + 0.4, c.hauteur + 0.4), graine);
+  const batir = (coins: [number, number][], murs: { a: number; b: number; materiau: string; genre?: GenreMur }[]): PlanMurs => {
+    let n = 0;
+    return accorder({
+      id: e.cle, x: 0, y: 0, angle: 0, graine, toit: 'chaume', pieces: [], ouvertures: [], salles: [],
+      coins: coins.map(([x, y], i) => ({ id: `c${i}`, x, y })), murs: murs.map((m, i) => ({ ...m, id: `m${i}`, a: `c${m.a}`, b: `c${m.b}` })),
+    }, (g) => `${g}-${++n}`, null, SANS_SOL);
+  };
+  if (e.id === 'muret') {
+    const cadre: Cadre = { cx: 0, cy: 0, hauteur: 3.4 / Math.min(1, rapport) };
+    const materiau = MURETS[modele]!;
+    return { cadre, objets: [fond(cadre), ...creerMaison(batir([[-1.25, 6], [-1.25, -0.7], [6, -0.7]], [{ a: 0, b: 1, materiau, genre: 'muret' }, { a: 1, b: 2, materiau, genre: 'muret' }]))] };
+  }
+  if (e.id === 'poteaux') {
+    const cadre: Cadre = { cx: 0, cy: 0.1, hauteur: 7 / Math.min(1, rapport) };
+    const cote = (a: number) => ({ a, b: (a + 1) % 4, materiau: 'bois', genre: 'poteaux' as const });
+    return { cadre, objets: [fond(cadre), ...creerMaison(batir([[-2.6, -1.8], [2.6, -1.8], [2.6, 1.8], [-2.6, 1.8]], [0, 1, 2, 3].map(cote)), { opaciteToit: modele ? 1 : 0 })] };
+  }
+  const cadre: Cadre = { cx: 0, cy: 0, hauteur: 2.4 / Math.min(1, rapport) };
+  const [y, demi] = [0.05 * cadre.hauteur, 4];
+  const piece = (id: string, haut: number, bas: number) => ({ id, contour: [{ x: -demi, y: haut }, { x: demi, y: haut }, { x: demi, y: bas }, { x: -demi, y: bas }], sol: 'bois', mur: 'pierre' });
+  const plan: PlanMaison = {
+    id: e.cle, x: 0, y, angle: 0, toit: 'tuiles', graine, pieces: [piece('p', 0, 3), ...(modele ? [piece('q', -3, 0)] : [])],
+    ouvertures: [{ id: 'o', type: 'porte', pieceId: 'p', cote: 0, position: 0.5, largeur: 1.1, libre: true }],
+  };
+  return { cadre, objets: [fond(cadre), ...creerMaison(plan, { opaciteToit: 0, piecesEclairees: ['p', 'q'], meubles: { p: creerMeuble('atre_pierre', 0, 2.6, Math.PI, { graine }), q: creerMeuble('atre_pierre', 0, -2.6, 0, { graine }) } })] };
+}
+
 function scene(e: EntreeCatalogue, modele: number, rapport: number, hauteur?: number, habit?: Habit, climat?: Climat): { objets: ObjetScene[]; cadre: Cadre } {
   const graine = graineDe(e.cle, modele);
   const zoneDe = (c: Cadre, marge = 0): Vec[] => rectangle(c.cx, c.cy, c.hauteur * rapport + marge, c.hauteur + marge);
   const centre = (hauteur: number): Cadre => ({ cx: 0, cy: 0, hauteur });
 
+  if (e.source === 'structure') return sceneStructure(e, modele, graine, rapport);
+  const paysage = paysageDe(e);
+  if (paysage) {
+    const cadre = centre(hauteurPaysage(paysage) / Math.min(1, rapport));
+    return { cadre, objets: peindrePaysage(paysage, cadre.hauteur * rapport, cadre.hauteur, climat) };
+  }
   if (e.source === 'nature') return sceneNature(e, modele, graine, rapport, climat);
   if (e.source === 'sol') {
     const cadre = centre(1.9);

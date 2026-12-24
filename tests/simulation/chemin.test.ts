@@ -9,6 +9,7 @@ import { batiDe, coutEn, grilleDe } from '../../src/simulation/grille';
 import { RIVIERE, brancher } from '../modele/fausse-carte';
 import { ok, pret } from './joueur';
 import { croise } from './verifier';
+import { tracerPiece } from '../modele/outils';
 
 brancher();
 const neuve = (): { e: EtatJeu; d: Vec } => {
@@ -63,7 +64,7 @@ describe('trouver son chemin', () => {
 
   it.each([0, 0.4, 1.1])('entre dans une maison tournée de %f par sa porte, jamais à travers un mur', (angle) => {
     let { e, d } = neuve();
-    e = ok(M.creerPiece(e, p(d, 15.5, 15.5), p(d, 20, 19.5), { angle })).etat;
+    e = ok(tracerPiece(e, p(d, 15.5, 15.5), p(d, 20, 19.5), { angle })).etat;
     e = pret(e);
     const h = e.maisons[0]!;
     const c = M.centreMaison(h);
@@ -85,7 +86,7 @@ describe('trouver son chemin', () => {
   it('un lieu clos ou séparé par l’eau se reconnaît sans fouiller le pays', () => {
     let { e, d } = neuve();
     expect(aller(e, p(d, 38.5, 25.5), p(d, 60.5, 25.5)).cases).toBe(0);
-    e = ok(M.creerPiece(e, p(d, 15, 15), p(d, 20, 19))).etat;
+    e = ok(tracerPiece(e, p(d, 15, 15), p(d, 20, 19))).etat;
     e = pret(e);
     expect(aller(e, p(d, 5.5, 30.5), M.centreMaison(e.maisons[0]!)).cases).toBeLessThan(100);
   });

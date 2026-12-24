@@ -199,6 +199,36 @@ export const enseigne: DessinPose = (d) => {
         ? [{ x: -0.225, y: cy - 0.25 }, { x: 0.225, y: cy - 0.25 }, { x: 0.235, y: cy + 0.04 }, { x: 0.16, y: cy + 0.19 }, { x: 0, y: cy + 0.285 }, { x: -0.16, y: cy + 0.19 }, { x: -0.235, y: cy + 0.04 }]
         : rectangleArrondi(0, cy, 0.52, 0.46, 0.09);
   const interieur = forme.map((p) => ({ x: p.x * 0.85, y: cy + (p.y - cy) * 0.85 }));
+  const panneauPeint = (ctx: Ctx): void => {
+    remplir(ctx, forme, d.nuance(modele === 1 ? PALETTE.or : PALETTE.boisDore, 3, 0.1));
+    biseau(ctx, forme, 0.03, 1);
+    remplir(ctx, interieur, champ);
+    voilePeint(ctx, interieur, { graine, force: 0.4, taille: 0.9 });
+    ombreInterne(ctx, interieur, 0.035, 0.45);
+    contourEncre(ctx, interieur, { ep: 0.018, graine });
+    dans(ctx, 0, cy + (modele === 1 ? -0.005 : 0.005), 0, () => [peindreChope, peindreCiseaux, peindreBretzel][modele]!(ctx, graine), 1.05);
+    contourEncre(ctx, forme, { ep: 0.034, graine });
+  };
+  if (d.decroche) {
+    // À plat par terre, là où elle pendait ; ses deux anneaux et un bout de chaîne traînent au-dessus.
+    const a = (d.tirage(21) - 0.5) * 0.8;
+    const pose = (p: Vec): Vec => ({ x: Math.cos(a) * p.x - Math.sin(a) * (p.y - cy), y: cy + Math.sin(a) * p.x + Math.cos(a) * (p.y - cy) });
+    return [objet('exterieurBas', [], (ctx) => {
+      ctx.translate(0, cy);
+      ctx.rotate(a);
+      ctx.translate(0, -cy);
+      ombreContact(ctx, forme, 0.06, 0.45);
+      for (const s of [-1, 1]) {
+        const n = 2 + Math.floor(d.tirage(23 + s) * 3);
+        for (let i = n; i >= 0; i--) {
+          const maillon = ovale(s * (0.14 + i * 0.016 * (d.tirage(26 + s) * 4 - 1)), cy - 0.262 - i * 0.034, i % 2 ? 0.009 : 0.017, 0.022, 1, 0, s * i * 0.25, 14);
+          filet(ctx, maillon, PALETTE.encre, 0.024, true);
+          filet(ctx, maillon, eclaircir(fer, 0.4), 0.01, true);
+        }
+      }
+      panneauPeint(ctx);
+    }, (ctx, env) => ombreVolume(ctx, forme.map(pose), 0.06, env))];
+  }
   return [
     objet('exterieurHaut', [], (ctx) => {
       ferrure(ctx, 0, 0.03, 0.3, 0.075, { couleur: fer, graine, rivets: 2 });
@@ -207,14 +237,7 @@ export const enseigne: DessinPose = (d) => {
       bosse(ctx, ovale(0, portee - 0.045, 0.045, 0.045, graine, 0.02), PALETTE.or, graine, { ep: 0.018, ombre: 0.02 });
       for (const s of [-1, 1]) filet(ctx, [{ x: 0, y: cy - 0.33 }, { x: s * 0.15, y: cy - 0.2 }], PALETTE.encre, 0.024);
       ombreContact(ctx, forme, 0.07, 0.5);
-      remplir(ctx, forme, d.nuance(modele === 1 ? PALETTE.or : PALETTE.boisDore, 3, 0.1));
-      biseau(ctx, forme, 0.03, 1);
-      remplir(ctx, interieur, champ);
-      voilePeint(ctx, interieur, { graine, force: 0.4, taille: 0.9 });
-      ombreInterne(ctx, interieur, 0.035, 0.45);
-      contourEncre(ctx, interieur, { ep: 0.018, graine });
-      dans(ctx, 0, cy + (modele === 1 ? -0.005 : 0.005), 0, () => [peindreChope, peindreCiseaux, peindreBretzel][modele]!(ctx, graine), 1.05);
-      contourEncre(ctx, forme, { ep: 0.034, graine });
+      panneauPeint(ctx);
     }, (ctx, env) => {
       ombreSuspendue(ctx, rectangle(0, portee / 2, 0.06, portee), H, env);
       ombreEntre(ctx, rectangle(0, cy, 0.07, 0.5), H - 0.65, H - 0.1, env);

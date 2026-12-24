@@ -11,6 +11,11 @@ export const RALENTI_CHARGE = 0.25;
 /** Ralentissement par la neige épaisse, hors des routes et dessus. */
 export const RALENTI_NEIGE = { herbe: 0.6, route: 0.2 };
 
+/** Place d'une personne debout (m) ; attente au plus devant une porte (minutes) ; écart que l'on fait en se croisant (m), et distance où l'on commence. */
+export const FOULE = { place: 0.6, pas: 0.7, attente: 6, ecart: 0.32, distance: 1.3 };
+/** Traces : neige à partir de laquelle on marque, durée des pas (heures), points gardés, longueur d'un trait ; trajets comptés dès cette longueur (m), bouts arrondis à `maille` (m), nombre gardé, et ce qui en reste chaque jour. */
+export const PISTES = { neige: 0.08, duree: 24, points: 80, trait: 6, trajet: 6, maille: 2, trajets: 60, oubli: 0.75 };
+
 /** Horaires des gens selon la saison : quand ils se lèvent et se couchent. La nuit elle-même vient de la lumière (`rendu/env.ts`). */
 export const JOURNEE: Readonly<Record<Saison, { lever: number; coucher: number }>> = {
   printemps: { lever: 6, coucher: 20 },

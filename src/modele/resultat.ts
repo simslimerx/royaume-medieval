@@ -1,20 +1,33 @@
 import type { Cible, EtatJeu, Resultat } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 
+export interface OptionsGeste {
+  /** Vrai (par défaut) : le geste s'arrête à la limite. Faux : il est refusé dès qu'il la dépasse. */
+  bloquer?: boolean;
+}
+
 /** Une limite dépassée : une phrase pour le joueur, et l'endroit fautif dans le monde. */
 export interface Faute {
   raison: string;
   zone?: Vec[];
 }
 
+/** De combien une maison entière a vraiment bougé : tournée de `angle` autour de `pivot`, puis décalée de `d`. */
+export interface Mouvement {
+  pivot: Vec;
+  angle: number;
+  d: Vec;
+}
+
 /**
  * `Resultat` du contrat, avec des précisions facultatives quand la commande réussit :
  *  - `bloque` : le geste a été arrêté à la limite ; `avis` dit laquelle et `zone` la montre ;
  *  - `autresAvis` : ce qui a changé aussi, du plus au moins important (`avis` n'est jamais qu'une seule phrase) ;
+ *  - `mouvement` : entre les commandes du modèle seulement ; il sert aux pancartes et n'en sort pas ;
  *  - `avis` seul : quelque chose a changé en plus (une porte retirée, une maison coupée en deux…).
  */
 export type ResultatDetaille =
-  | { ok: true; etat: EtatJeu; cible?: Cible; avis?: string; zone?: Vec[]; bloque?: boolean; ouverturesRetirees?: string[]; autresAvis?: string[] }
+  | { ok: true; etat: EtatJeu; cible?: Cible; avis?: string; zone?: Vec[]; bloque?: boolean; ouverturesRetirees?: string[]; autresAvis?: string[]; mouvement?: Mouvement }
   | { ok: false; raison: string; zone?: Vec[] };
 
 // Vérifie que tout résultat détaillé reste un Resultat du contrat.

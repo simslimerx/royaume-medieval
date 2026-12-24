@@ -1,7 +1,8 @@
 import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { chercher, entreesDe, familleDe, filtrerCatalogue, listerCatalogue, memeNiveau, montrees, rangerCatalogue, texteNiveau, texteTaille } from '../src/catalogue';
-import { SAISONS } from '../src/carte/contrat';
+import { EAUX, ESSENCES, ROCHES, SAISONS, SOLS as SOLS_CARTE } from '../src/carte/contrat';
+import { catalogueComplet, explicationDe } from '../src/catalogue/complet';
 import { coutsDe } from '../src/catalogue/couts';
 import { ajouterNature, sorteNature } from '../src/catalogue/nature';
 import { changeAvecSaisons, climatDe } from '../src/catalogue/saisons';
@@ -153,6 +154,25 @@ describe('catalogue', () => {
     const trouve = (t: string) => chercher(page, t).flatMap((r) => r.trouvailles.map((y) => y.e.nom));
     for (const [mot, nom] of [['cerf', 'Cerf'], ['ruines', 'Ruines'], ['grotte', 'Grotte'], ['hêtre', 'Hêtre'], ['pin', 'Pin'], ['route', 'Route pavée']]) expect(trouve(mot!), mot).toContain(nom);
     expect(trouve('animal')).toEqual(expect.arrayContaining(['Chat', 'Renard']));
+  });
+
+  it('montre les terrains de la carte et les structures de l’outil Mur, sans rien compter deux fois', () => {
+    const page = catalogueComplet();
+    const tout = page.sections.flatMap(entreesDe);
+    expect(tout).toHaveLength(page.nbElements);
+    expect(new Set(tout.map((x) => x.ancre)).size).toBe(tout.length);
+    for (const x of tout) expect(x.ancre).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+    const ids = (s: string) => tout.filter((x) => x.source === s).map((x) => x.id);
+    expect(ids('terrain')).toEqual([...SOLS_CARTE.filter((s) => !['foret', 'montagne', 'eau'].includes(s)), ...EAUX.slice(1), ...ESSENCES, ...ROCHES]);
+    expect(ids('structure')).toEqual(['muret', 'poteaux', 'passage']);
+    for (const x of tout.filter((y) => ['terrain', 'structure', 'nature'].includes(y.source))) {
+      expect(explicationDe(x), x.cle).toBeTruthy();
+      expect(coutsDe(x), x.cle).toEqual([]);
+    }
+    expect(ids('ouverture')).toEqual(expect.arrayContaining(Object.keys(PORTILLONS)));
+    expect(ids('sol')).toEqual(expect.arrayContaining(['gravier', 'paves']));
+    const trouve = (t: string) => chercher(page, t).flatMap((r) => r.trouvailles.map((y) => y.e.nom));
+    for (const [mot, nom] of [['herbe', 'Plaine'], ['sable', 'Rive et côte'], ['marais', 'Terrain humide'], ['forêt', 'Bois de bouleaux'], ['roche', 'Montagne d’ardoise'], ['mer', 'Océan'], ['halle', 'Rangée de poteaux et halle'], ['muret', 'Muret'], ['portillon', 'Grille de fer forgé'], ['passage', 'Passage sans porte'], ['pavés', 'Pavés de pierre'], ['gravier', 'Gravier']]) expect(trouve(mot!), mot).toContain(nom);
   });
 
   it('montre le cœur de chaque saison', () => {

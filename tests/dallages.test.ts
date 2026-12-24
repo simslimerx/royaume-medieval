@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SOLS } from '../src/donnees/materiaux';
 import type { Dallage, Masque } from '../src/jeu/contrat';
-import { type PlanMurs, SANS_SOL } from '../src/modele/plan';
+import { type PlanMaison, type PlanMurs, SANS_SOL } from '../src/modele/plan';
+import { cleCase, ecrireCarreaux } from '../src/modele/sols-dedans';
 import { accorder } from '../src/modele/pont';
 import type { ObjetScene } from '../src/rendu/contrat';
 import { envPourHeure } from '../src/rendu/env';
@@ -132,5 +133,43 @@ describe('toits sur poteaux', () => {
       expect(traits(objets), nom).toBeGreaterThan(traits(nu) + 20);
       expect(traits(objets, envPourHeure(13, { climat: CLIMAT } as never)), nom).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('sols peints dans les pièces', () => {
+  const piece = (contour: [number, number][], sol: string): PlanMaison => ({ id: 'm', x: 0, y: 0, angle: 0, graine: 5, toit: 'chaume', ouvertures: [], pieces: [{ id: 's', contour: contour.map(([x, y]) => ({ x, y })), sol, mur: 'bois' }] });
+  const carre: [number, number][] = [[0, 0], [5, 0], [5, 4], [0, 4]];
+  const peindre = (m: PlanMaison, ...regles: [string, (x: number, y: number) => boolean][]): PlanMaison => {
+    const cases = new Map<number, string>();
+    for (let x = -1; x < 12; x++) for (let y = -1; y < 12; y++) for (const [sol, dans] of regles) if (dans(x, y)) cases.set(cleCase(x, y), sol);
+    return { ...m, dalles: ecrireCarreaux(cases) };
+  };
+  const plancher = (m: PlanMaison, env = envPourHeure(13)): string[] => {
+    const { ctx, journal } = espion();
+    creerMaison(m, { opaciteToit: 0 }).find((o) => o.couche === 'plancher')!.dessiner(ctx, env);
+    return journal;
+  };
+  it.each(Object.keys(SOLS))('%s se peint en morceau, de jour et de nuit, à côté d’un autre', (nom) => {
+    const base = piece(carre, nom === 'bois' ? 'pierre' : 'bois');
+    const nu = plancher(base).length;
+    for (const env of [envPourHeure(13), envPourHeure(23)]) {
+      expect(plancher(peindre(base, [nom, (x, y) => x + y < 9]), env).length).toBeGreaterThan(nu);
+      expect(plancher(peindre(base, [nom, (x) => x < 5], [nom === 'gravier' ? 'paves' : 'gravier', (x) => x >= 5]), env).length).toBeGreaterThan(nu);
+    }
+  });
+  it('sans rien de peint, ou avec des cases hors de la pièce, le sol est exactement celui d’avant', () => {
+    const base = piece(carre, 'parquet');
+    expect(plancher({ ...base, dalles: [] })).toEqual(plancher(base));
+    expect(plancher({ ...base, dalles: ecrireCarreaux(new Map([[cleCase(40, 40), 'pierre']])) })).toEqual(plancher(base));
+  });
+  it('un morceau ne change pas le sol de la pièce voisine', () => {
+    const deux: PlanMaison = { ...piece(carre, 'bois'), pieces: [...piece(carre, 'bois').pieces, { id: 't', contour: [{ x: 5, y: 0 }, { x: 9, y: 0 }, { x: 9, y: 4 }, { x: 5, y: 4 }], sol: 'pierre', mur: 'bois' }] };
+    const avant = plancher(deux);
+    const apres = plancher(peindre(deux, ['paves', (x) => x < 4]));
+    // Tout le dessin d'avant est là, dans l'ordre : seuls les morceaux s'y ajoutent.
+    let i = 0;
+    for (const t of apres) if (t === avant[i]) i++;
+    expect(i).toBe(avant.length);
+    expect(apres.length).toBeGreaterThan(avant.length);
   });
 });

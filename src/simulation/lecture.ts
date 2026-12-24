@@ -7,11 +7,14 @@ import type { Chantier, IdEtape, Priorite, Consigne, Contenu, GenreTravail, Marq
 import { REPOUSSE, TRAVAUX } from './donnees/travaux';
 import { allure, ralentiNeige } from './gens';
 import { coutEn, grilleDe } from './grille';
-import { DT, MINUTES_JOUR, type Monde, changer, entrees, ouvrir, quantite, total } from './monde';
+import { DT, MINUTES_JOUR, type Monde, changer, entrees, froideur, ouvrir, quantite, total } from './monde';
 import { SAC } from './donnees/ressources';
 import { NOMS_ETAPES } from './donnees/chantiers';
 import { attenteDePose, besoinDe, resteDe } from './chantiers';
 import { capaciteDe, conteneursDe, rationsDe } from './stocks';
+import type { Personne as Apparence } from '../rendu/personnages/apparence';
+import type { OptionsPersonne } from '../rendu/personnages/dessin';
+import { apparence, croiser, optionsDe, poseDe, regard } from './dessin';
 import { enAttente, entend } from './ordres';
 import { ID_JOUEUR } from './donnees/depart';
 import { accorder } from './temps';
@@ -58,24 +61,31 @@ export interface Gens {
   /** Lit ou feu occupé. */
   meubleId?: string;
   porte: Contenu;
+  /** À donner tels quels à `dessinerPersonne(ctx, personne, dessin)`. `personne` est toujours le même objet pour la même personne. */
+  personne: Apparence;
+  dessin: OptionsPersonne;
   /** « Abat un arbre », « Dort dehors »… */
   phrase: string;
 }
 
-function avancee(etat: EtatJeu, m: Monde, p: Personne): { ou: Vec; vers: Vec | undefined } {
+/** Où elle en est à cet instant, entre deux minutes ; le reste de son chemin ; et les mètres faits depuis la dernière minute. */
+function avancee(etat: EtatJeu, m: Monde, p: Personne): { ou: Vec; reste: readonly Vec[]; metres: number } {
   const minute = etat.horloge.heure * 60;
-  let reste = allure(p) * DT * Math.max(0, minute - Math.floor(minute + 1e-6));
+  // Elle attend devant une porte : elle ne glisse pas.
+  let reste = (p.file ?? 0) > 0 ? 0 : allure(p) * DT * Math.max(0, minute - Math.floor(minute + 1e-6));
   let ou: Vec = { x: p.x, y: p.y };
+  let metres = 0;
   const g = p.chemin.length ? grilleDe(etat) : null;
-  for (const q of p.chemin) {
+  for (const [i, q] of p.chemin.entries()) {
     const d = Math.hypot(q.x - ou.x, q.y - ou.y);
     const cout = coutEn(g!, ou) || 1;
-    const metres = reste / (cout * ralentiNeige(m.climat.neige, cout));
-    if (d > metres) return { ou: { x: ou.x + ((q.x - ou.x) * metres) / d, y: ou.y + ((q.y - ou.y) * metres) / d }, vers: q };
+    const portee = reste / (cout * ralentiNeige(m.climat.neige, cout));
+    if (d > portee) return { ou: { x: ou.x + ((q.x - ou.x) * portee) / d, y: ou.y + ((q.y - ou.y) * portee) / d }, reste: p.chemin.slice(i), metres: metres + portee };
     ou = q;
-    reste -= metres > 0 ? (d * reste) / metres : 0;
+    metres += d;
+    reste -= portee > 0 ? (d * reste) / portee : 0;
   }
-  return { ou, vers: undefined };
+  return { ou, reste: [], metres };
 }
 
 const majuscule = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
@@ -100,18 +110,27 @@ function phraseDe(p: Personne, t: Travail | null): string {
 export function gens(etat: EtatJeu): Gens[] {
   const m = lire(etat);
   if (!m) return [];
-  return m.sim.personnes.map((p) => {
+  const vues = m.sim.personnes.map((p) => {
+    const v = avancee(etat, m, p);
+    return { ...v, angle: regard(v.ou, v.reste) };
+  });
+  const froid = froideur(m);
+  return m.sim.personnes.map((p, i) => {
     const t = travailDe(m, p.activite.cle);
-    const { ou, vers } = avancee(etat, m, p);
+    const v = vues[i]!;
     const a = p.activite;
-    const cible = vers ?? (t && a.etape === 'faire' ? t : undefined);
-    const pose: Pose = vers
+    const enMarche = v.reste.length > 0 && !(p.file ?? 0);
+    const ou = vues.length > 1 && enMarche ? croiser(grilleDe(etat), vues, i) : v.ou;
+    const cible = t && a.etape === 'faire' ? t : undefined;
+    const angle = v.angle ?? (cible && Math.hypot(cible.x - ou.x, cible.y - ou.y) > 0.05 ? Math.atan2(cible.y - ou.y, cible.x - ou.x) : Math.PI / 2);
+    const pose: Pose = enMarche
       ? 'marche'
       : a.etape !== 'faire'
         ? 'debout'
         : ({ travailler: 'travaille', manger: 'mange', dormir: 'dort', se_chauffer: 'se_chauffe', souffler: 'se_repose', oisif: 'debout', porter: 'debout', se_deplacer: 'debout', vaquer: 'debout' } as const)[a.genre];
     return {
-      id: p.id, nom: p.nom, statut: p.statut, vocation: p.vocation, ordres: p.ordres, consignes: p.consignes, enAttente: enAttente(p), aPortee: p.statut !== 'libre' && entend(m, p, ID_JOUEUR), x: ou.x, y: ou.y, angle: cible ? Math.atan2(cible.y - ou.y, cible.x - ou.x) : Math.PI / 2, pose, porte: p.porte, phrase: phraseDe(p, t),
+      id: p.id, nom: p.nom, statut: p.statut, vocation: p.vocation, ordres: p.ordres, consignes: p.consignes, enAttente: enAttente(p), aPortee: p.statut !== 'libre' && entend(m, p, ID_JOUEUR), x: ou.x, y: ou.y, angle, pose, porte: p.porte, phrase: phraseDe(p, t),
+      personne: apparence(p), dessin: optionsDe(etat, m, p, poseDe(p, t?.genre, enMarche, froid), ou, angle, enMarche ? v.metres : -1),
       ...(t && { travail: t.genre }), ...(a.meubleId !== undefined && a.etape === 'faire' && { meubleId: a.meubleId }),
     };
   });

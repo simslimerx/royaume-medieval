@@ -2,7 +2,8 @@ import { METIERS, type IdMetier } from '../donnees/metiers';
 import { RESSOURCES } from '../donnees/ressources';
 import type { Vec } from '../rendu/contrat';
 import { FINITIONS, type IdFinition } from '../donnees/finitions';
-import type { Activite, Avis, BatiMaison, Cause, Chantier, Fait, IdEtape, Lettre, Consigne, Contenu, Fruitier, GenreActivite, GenreTache, GenreTravail, IdCulture, MarqueSol, Ordre, Parcelle, Personne, PhaseParcelle, Priorite, Simulation, Stock, Tache } from './contrat';
+import type { Motif } from './chemin';
+import type { PisteGens, TrajetFoule, Activite, Avis, BatiMaison, Cause, Chantier, Fait, IdEtape, Lettre, Consigne, Contenu, Fruitier, GenreActivite, GenreTache, GenreTravail, IdCulture, MarqueSol, Ordre, Parcelle, Personne, PhaseParcelle, Priorite, Simulation, Stock, Tache } from './contrat';
 import { ID_JOUEUR } from './donnees/depart';
 import { CULTURES, GLANAGE, TRAVAUX } from './donnees/travaux';
 
@@ -23,6 +24,7 @@ const point = (v: unknown): v is Vec => estObjet(v) && fini(v['x']) && fini(v['y
 const points = (v: unknown): Vec[] => (Array.isArray(v) ? v.filter(point).map((p) => ({ x: p.x, y: p.y })) : []);
 const table = (v: unknown, connus: object, bon: (n: unknown) => boolean): Record<string, number> => (estObjet(v) ? (Object.fromEntries(Object.entries(v).filter(([k, n]) => Object.hasOwn(connus, k) && bon(n))) as Record<string, number>) : {});
 const contenu = (v: unknown): Contenu => table(v, RESSOURCES, (n) => fini(n) && n > 0);
+const MOTIFS: readonly Motif[] = ['eau', 'barree', 'murs', 'cloture', 'enferme', 'place', 'loin'];
 const priorite = (v: unknown): Priorite => parmi(v, [1, 2, 3] as const, 2);
 
 const GENRES: readonly GenreActivite[] = ['oisif', 'travailler', 'porter', 'manger', 'dormir', 'se_chauffer', 'souffler', 'se_deplacer', 'vaquer'];
@@ -69,13 +71,13 @@ const consignes = (v: unknown): Consigne[] =>
     return travaux.length ? [{ travaux, ...(point(zone) && { zone: { x: zone.x, y: zone.y, rayon: positif((zone as unknown as Brut)['rayon'], 1) } }), ...(parcelleId && { parcelleId }) }] : [];
   });
 /** Champs facultatifs d'une personne. */
-function facultatifs(b: Brut): Pick<Personne, 'refus' | 'passage' | 'visite' | 'contrat' | 'parente' | 'consignesEnAttente'> {
+function facultatifs(b: Brut): Pick<Personne, 'refus' | 'passage' | 'aDeux' | 'file' | 'metres' | 'visite' | 'contrat' | 'parente' | 'consignesEnAttente'> {
   const [refus, attente, contrat, parente, visite] = [b['refus'], b['consignesEnAttente'], b['contrat'], b['parente'], b['visite']];
   const parents = estObjet(parente) && Array.isArray(parente['parents']) ? parente['parents'].filter((x): x is string => typeof x === 'string') : null;
   return {
     ...(estObjet(attente) && texte(attente['donnePar']) && { consignesEnAttente: { donnePar: texte(attente['donnePar'])!, liste: consignes(attente['liste']) } }),
     ...(estObjet(refus) && texte(refus['phrase']) && { refus: { phrase: texte(refus['phrase'])!, pas: positif(refus['pas']) } }),
-    ...(texte(b['passage']) && { passage: texte(b['passage'])! }),
+    ...(texte(b['passage']) && { passage: texte(b['passage'])! }), ...(texte(b['aDeux']) && { aDeux: texte(b['aDeux'])! }), ...(fini(b['file']) && { file: positif(b['file']) }), ...(fini(b['metres']) && { metres: positif(b['metres']) }),
     ...(estObjet(visite) && texte(visite['lettreId']) && point(visite['sortie']) && { visite: { lettreId: texte(visite['lettreId'])!, etape: parmi(visite['etape'], ['aller', 'repartir'] as const, 'repartir'), sortie: { x: visite['sortie'].x, y: visite['sortie'].y }, depuis: positif(visite['depuis']) } }),
     ...(estObjet(contrat) && { contrat: { salaire: positif(contrat['salaire']), payeJusqua: positif(contrat['payeJusqua']) } }),
     ...(estObjet(parente) && { parente: { ...(texte(parente['conjoint']) && { conjoint: texte(parente['conjoint'])! }), ...(parents && { parents }) } }),
@@ -164,6 +166,15 @@ export function lireSimulation(v: unknown): Simulation | null {
     if (!id || !point(b)) return [];
     return [{ id, pieces: Array.isArray(b['pieces']) ? b['pieces'].filter((x): x is string => typeof x === 'string') : [], x: b.x, y: b.y, postes: estObjet(b['postes']) ? (Object.fromEntries(Object.entries(b['postes']).filter(([, n]) => fini(n) && n > 0)) as Record<string, number>) : {} }];
   }));
+  const pistes = uniques(liste(v['pistes']).flatMap((b): PisteGens[] => {
+    const id = texte(b['id']);
+    const pts = liste(b['points']).flatMap((p) => (fini(p['x']) && fini(p['y']) ? [{ x: p['x'], y: p['y'], pas: positif(p['pas']) }] : []));
+    return id && pts.length > 1 ? [{ id, graine: positif(b['graine']), depart: positif(b['depart']), points: pts }] : [];
+  }));
+  const trajets = uniques(liste(v['trajets']).flatMap((b): TrajetFoule[] => {
+    const [id, chemin] = [texte(b['id']), points(b['chemin'])];
+    return id && chemin.length > 1 ? [{ id, chemin, passages: positif(b['passages']), pas: positif(b['pas']) }] : [];
+  }));
   const lettres = lire<Lettre>(v['lettres'], (b, id) => ({ id, genre: 'bon_terrain', surface: positif(b['surface']), ...(fini(b['recue']) && { recue: positif(b['recue']) }), ...(b['lue'] === true && { lue: true as const }) }));
   const outillage = estObjet(v['outillage']) ? v['outillage'] : {};
   const objets = new Set<string>();
@@ -185,6 +196,8 @@ export function lireSimulation(v: unknown): Simulation | null {
     outillage: { fortune: positif(outillage['fortune']), usureFer: positif(outillage['usureFer']), usureFortune: positif(outillage['usureFortune']), taille: positif(outillage['taille']) },
     importances: table(v['importances'], TRAVAUX, (n) => n === 0 || n === 1 || n === 2 || n === 3) as Simulation['importances'],
     inaccessibles: estObjet(v['inaccessibles']) ? (Object.fromEntries(Object.entries(v['inaccessibles']).filter(([, n]) => fini(n))) as Record<string, number>) : {},
+    ...(estObjet(v['motifs']) && { motifs: Object.fromEntries(Object.entries(v['motifs']).filter((x): x is [string, Motif] => MOTIFS.includes(x[1] as Motif))) }),
+    ...(Array.isArray(v['pistes']) && { pistes }), ...(Array.isArray(v['trajets']) && { trajets }),
     enleves: Array.isArray(v['enleves']) ? v['enleves'].filter((x): x is string => typeof x === 'string') : [],
     bilan: Object.fromEntries(CAUSES.map((c) => [c, contenu(bilan[c])])) as Record<Cause, Contenu>,
     numero: Math.max(entier(v['numero']), ...numeros),

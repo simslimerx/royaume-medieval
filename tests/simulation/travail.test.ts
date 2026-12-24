@@ -5,7 +5,7 @@ import { MOBILIER } from '../../src/donnees/mobilier';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { RESERVES_ARTICLE } from '../../src/simulation/donnees/ressources';
-import { geler } from '../modele/outils';
+import { geler, tracerPiece } from '../modele/outils';
 import { avec, brancher, designerProche, jours, ok, phrases, pret, proches, rallier, rect, refus } from './joueur';
 import { verifierComptes } from './verifier';
 
@@ -179,14 +179,14 @@ describe('cultiver', () => {
   it('une maison bâtie sur un champ en prend la place', () => {
     let { e, d } = avec();
     e = ok(S.creerChamp(e, rect(d.x + 10, d.y + 10, 8, 8), 'ble')).etat;
-    e = S.avancer(ok(M.creerPiece(e, { x: d.x + 10, y: d.y + 10 }, { x: d.x + 14, y: d.y + 14 })).etat, 0.1);
+    e = S.avancer(ok(tracerPiece(e, { x: d.x + 10, y: d.y + 10 }, { x: d.x + 14, y: d.y + 14 })).etat, 0.1);
     expect(S.champs(e)[0]!.cases).toHaveLength(48);
   });
 });
 
 describe('vivre', () => {
   const cabane = (e: EtatJeu, d: { x: number; y: number }): EtatJeu => {
-    e = ok(M.creerPiece(e, { x: d.x + 24, y: d.y + 6 }, { x: d.x + 28, y: d.y + 10 })).etat;
+    e = ok(tracerPiece(e, { x: d.x + 24, y: d.y + 6 }, { x: d.x + 28, y: d.y + 10 })).etat;
     e = ok(M.poserOuvertureAuPoint(e, 'porte', { x: d.x + 26, y: d.y + 10 }, 1)).etat;
     e = ok(M.poserMeuble(e, { type: 'paillasse', point: { x: d.x + 25, y: d.y + 7.5 } })).etat;
     return pret(ok(M.poserMeuble(e, { type: 'foyer', point: { x: d.x + 27, y: d.y + 7.5 } })).etat);
@@ -235,7 +235,7 @@ describe('vivre', () => {
   it('enfermé sans porte : on le dit, et une porte le délivre', () => {
     let { e } = avec();
     const p = e.simulation!.personnes[0]!;
-    e = pret(ok(M.creerPiece(e, { x: p.x - 2.2, y: p.y - 2.2 }, { x: p.x + 2.2, y: p.y + 2.2 })).etat);
+    e = pret(ok(tracerPiece(e, { x: p.x - 2.2, y: p.y - 2.2 }, { x: p.x + 2.2, y: p.y + 2.2 })).etat);
     e = S.avancer(designerProche(e, 'arbre', 'abattre').e, 3);
     expect(phrases(e).some((x) => /^Tu es enfermé/.test(x))).toBe(true);
     const h = e.maisons[0]!;

@@ -1,5 +1,5 @@
 import { type MateriauSol, SOLS } from '../../donnees/materiaux';
-import type { Piece } from '../../modele/plan';
+import type { Piece, SolPeint } from '../../modele/plan';
 import { hacher } from '../alea';
 import type { Env, Vec } from '../contrat';
 import { petitsTraits } from '../encre';
@@ -8,6 +8,7 @@ import { type Galet, PAS_GALETS, formeGalet, galet, peindreGalets } from '../ext
 import { PALETTE, assombrir, eclaircir, varierDe } from '../palette';
 import { blocsPierre, carreaux, dallesIrregulieres, planches, terreBattue, voilePeint } from '../textures';
 import { ombreInterne } from '../volume';
+import { peindreMorceaux } from './sols-peints';
 import { dessinerMotifRiche, dessinerSolRiche } from './sols-riches';
 import { convexe, dansRepere, mesurer } from './textures-riches';
 
@@ -65,12 +66,16 @@ function milieu(interieur: readonly Vec[], angle: number): { b: Boite; tour: num
   return { b: { x0: c.x + o.x - l, x1: c.x + o.x + l, y0: c.y + o.y - h, y1: c.y + o.y + h }, tour: angle };
 }
 
-/** Sol d'une salle entière, convexe ou non. `contour` va jusqu'à l'axe des murs, `interieur` s'arrête à leur pied. `env` : pour l'éclat nocturne des filets d'or. */
-export function dessinerSol(ctx: Ctx, piece: Pick<Piece, 'contour' | 'sol'> & Partial<Piece>, interieur: readonly Vec[], graine: number, env?: Env): void {
+/**
+ * Sol d'une salle entière, convexe ou non. `contour` va jusqu'à l'axe des murs, `interieur` s'arrête à leur pied. `env` : pour l'éclat
+ * nocturne des filets d'or. `peints` : morceaux d'autres sols, posés par-dessus (`solsDedans` du modèle).
+ */
+export function dessinerSol(ctx: Ctx, piece: Pick<Piece, 'contour' | 'sol'> & Partial<Piece>, interieur: readonly Vec[], graine: number, env?: Env, peints?: readonly SolPeint[]): void {
   const m = SOLS[piece.sol];
   if (!m) throw new Error(`Sol inconnu : ${piece.sol}`);
   const angle = orientation(piece.contour) + (m.texture === 'terre' ? hacher(graine, 3) : 0);
   if (!dessinerSolRiche(ctx, m, piece.contour, interieur, angle, graine, env)) texturer(ctx, m, piece.contour, angle, graine);
+  if (peints?.length) peindreMorceaux(ctx, piece.contour, peints, graine, env, dessinerRevetement);
   // Usure : le milieu de la pièce, plus foulé, est plus clair.
   // Une salle en L ou en biais : le milieu de sa plus grande partie droite.
   const { b, tour } = milieu(interieur, angle);

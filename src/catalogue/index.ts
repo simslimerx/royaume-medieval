@@ -9,7 +9,7 @@ import { type Modele, OUVERTURES } from '../donnees/ouvertures';
  * Catalogue de tout ce qui se construit, lu dans `src/donnees/`. Aucun dessin ici.
  * Une ligne ajoutée dans un fichier de données apparaît d'elle-même.
  */
-export type SourceCatalogue = 'mur' | 'sol' | 'toit' | 'ouverture' | 'meuble' | 'exterieur' | 'mobilier' | /** Rochers, lieux et animaux de la carte : voir `nature.ts`. */ 'nature';
+export type SourceCatalogue = 'mur' | 'sol' | 'toit' | 'ouverture' | 'meuble' | 'exterieur' | 'mobilier' | /** Rochers, lieux et animaux de la carte : voir `nature.ts`. */ 'nature' | /** Sols, eaux, forêts et montagnes : voir `terrains.ts`. */ 'terrain' | /** Muret, poteaux, passage : voir `structures.ts`. */ 'structure';
 
 /** Place occupée, en mètres. */
 export type Taille =
@@ -198,6 +198,15 @@ export function listerCatalogue(sources: SourcesCatalogue = SOURCES): Catalogue 
 const totaux = (sections: SectionCatalogue[]): Omit<Catalogue, 'signalements'> =>
   ({ sections, nbElements: compter(sections, () => 1), nbModeles: compter(sections, (e) => e.modeles.length) });
 
+/** Le catalogue avec une section de plus, à la fin. */
+export function ajouterSection(c: Catalogue, section: SectionCatalogue): Catalogue {
+  return { ...totaux([...c.sections, section]), signalements: c.signalements };
+}
+/** Le catalogue avec un groupe de plus dans une section qui n'en avait qu'un, nommé alors `premier`. */
+export function ajouterAuGroupe(c: Catalogue, id: string, { premier, ...groupe }: GroupeCatalogue & { premier: string }): Catalogue {
+  return { ...totaux(c.sections.map((s) => (s.id === id ? { ...s, groupes: [...s.groupes.map((g) => ({ ...g, titre: g.titre ?? premier })), groupe] } : s))), signalements: c.signalements };
+}
+
 /** Le texte que le joueur peut écrire sur un objet : sa longueur et un exemple. */
 export const ecritureDe = (e: EntreeCatalogue): { longueurMax: number; exemple: string } | undefined => (e.source === 'mobilier' ? texteLibreDe(e.id) : undefined);
 
@@ -292,11 +301,15 @@ export function filtreTexte(texte: string): (...noms: string[]) => boolean {
 const MOTS_CLES: Readonly<Record<string, string>> = {
   lit: 'lit dormir chambre', rangement: 'rangement ranger', tresor: 'trésor coffre', reserve: 'réserve provisions ranger', cuisson: 'cuisson cuisine feu cheminée',
   preparation: 'cuisine plan de travail comptoir', table: 'table', siege: 'siège chaise fauteuil', bureau: 'bureau écrire', bain: 'bain baignoire laver', lumiere: 'lumière lampe éclairage',
-  arbre: 'arbre', fleurs: 'fleur', vegetation: 'plante', cloture: 'clôture barrière', route: 'route chemin', nature: 'nature sauvage', mur: 'mur', sol: 'sol plancher', toit: 'toit toiture', porte: 'porte', fenetre: 'fenêtre', decor: 'décor',
+  arbre: 'arbre', fleurs: 'fleur', vegetation: 'plante', cloture: 'clôture barrière', route: 'route chemin', nature: 'nature sauvage', terrain: 'terrain carte paysage', structure: 'mur', mur: 'mur', sol: 'sol plancher', toit: 'toit toiture', porte: 'porte', fenetre: 'fenêtre', decor: 'décor',
 };
 /** Mots propres à quelques objets, en plus de ceux de leur famille. */
 const MOTS_PROPRES: Readonly<Record<string, string>> = {
   portillon_lattes: 'muret barrière jardin', portillon_barreaux: 'muret barrière jardin', grille_forgee: 'portillon muret barrière jardin',
+  muret: 'jardin enclos clôture portillon', poteaux: 'halle galerie porche auvent colonne pilier', passage: 'arche porche ouverture porte',
+  plaine: 'herbe prairie sol', coteau: 'colline pente sol', humide: 'marais roseau sol', rive: 'sable plage argile côte berge sol',
+  riviere: 'eau fleuve', lac: 'eau étang', ocean: 'eau mer', feuillus: 'forêt arbre bois chêne hêtre', coniferes: 'forêt arbre bois sapin pin', bouleaux: 'forêt arbre', mixte: 'forêt arbre bois', vieille_foret: 'forêt arbre bois',
+  granit: 'roche pierre', calcaire: 'roche pierre', gres_rouge: 'roche pierre',
   gravier: 'allée cour dehors', paves: 'pavé cour parvis dehors',
   chat: 'animal compagnon adopter', chien: 'animal compagnon adopter', cage_oiseau: 'animal', instrument: 'musique', harpe: 'musique instrument',
   ruche_paille: 'abeille miel cire', ruche_tronc: 'abeille miel cire', rucher_planches: 'ruche abeille miel cire', petite_serre: 'légume verre', grande_serre: 'légume verre',
@@ -309,7 +322,9 @@ function motsCles(e: EntreeCatalogue): string {
     : e.source === 'ouverture' ? OUVERTURES[e.id]?.type
     : e.source === 'exterieur' ? (EXTERIEUR as Readonly<Record<string, DefExterieur>>)[e.id]?.categorie
     : e.source === 'mobilier' ? (MOBILIER as Readonly<Record<string, DefMobilier>>)[e.id]?.categorie : e.source;
-  return `${MOTS_CLES[rayon ?? ''] ?? ''} ${MOTS_PROPRES[e.id] ?? ''}`;
+  // L'ardoise est un toit et une montagne : la roche se cherche d'après la source.
+  const roche = e.source === 'terrain' && e.id === 'ardoise' ? 'roche pierre' : '';
+  return `${MOTS_CLES[rayon ?? ''] ?? ''} ${MOTS_PROPRES[e.id] ?? ''} ${roche}`;
 }
 
 export interface Trouvaille {

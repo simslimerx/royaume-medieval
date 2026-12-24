@@ -63,17 +63,6 @@ export function ramener(t: Terrain, points: readonly Vec[]): Vec {
   return { x: axe(b.x0, b.x1, t.largeur), y: axe(b.y0, b.y1, t.hauteur) };
 }
 
-/** Vrai si le contour se recoupe lui-même : un mur est passé de l'autre côté d'un autre. */
-export function seCroise(contour: readonly Vec[]): boolean {
-  const n = contour.length;
-  const cotes = contour.map((a, i) => [a, contour[(i + 1) % n]!] as const);
-  const cote = (a: Vec, b: Vec, p: Vec): number => croix(moins(b, a), moins(p, a));
-  return cotes.some(([a, b], i) => cotes.some(([c, d], j) => {
-    if (j <= i + 1 || (i === 0 && j === n - 1)) return false;
-    return cote(a, b, c) * cote(a, b, d) < 0 && cote(c, d, a) * cote(c, d, b) < 0;
-  }));
-}
-
 /** Vérifie la forme d'une pièce (contour dans n'importe quel repère ; la zone est rendue dans le même). */
 export function fauteDeForme(contour: readonly Vec[]): Faute | null {
   const n = contour.length;
@@ -125,8 +114,6 @@ const loin = (contour: readonly Vec[], points: readonly Vec[], marge: number): b
   const b = boiteDe(points);
   return Math.max(a.x0 - b.x1, b.x0 - a.x1, a.y0 - b.y1, b.y0 - a.y1) > marge;
 };
-
-export const eloignes = (a: readonly Vec[], b: readonly Vec[]): boolean => loin(a, b, 0);
 
 export const touchePied = (contour: readonly Vec[], e: ExterieurPose): boolean => toucheRond(contour, e, rayonPied(e));
 const toucheRond = (contour: readonly Vec[], e: Vec, rayon: number): boolean => {
@@ -398,47 +385,4 @@ export function calerDansPiece(contour: readonly Vec[], centre: Vec, angle: numb
     if (!bouge) return c;
   }
   return tientDans(contour, c, angle, l, h) ? c : null;
-}
-
-/** Vrai si un mur de la pièce passe à travers le meuble (qu'il soit dedans ou dehors). */
-export const mordSur = (contour: readonly Vec[], c: Vec, angle: number, l: number, h: number): boolean =>
-  penetration(contour, noyau(c, angle, l, h)).profondeur > EPS && !tientDans(contour, c, angle, l, h);
-
-/**
- * Vrai si le meuble est en travers d'un mur : il doit tenir dans une pièce qui contient son centre, ou rester dehors.
- * (Deux pièces accolées peuvent se recouvrir de quelques centimètres : seuls les murs de SA pièce comptent.)
- */
-export function enTravers(contours: readonly (readonly Vec[])[], c: Vec, angle: number, l: number, h: number): boolean {
-  const siennes = contours.filter((k) => enfoncement(k, c) <= EPS);
-  return siennes.length ? !siennes.some((k) => tientDans(k, c, angle, l, h)) : contours.some((k) => mordSur(k, c, angle, l, h));
-}
-
-/** Position valable la plus proche pour un meuble (monde), dans la pièce sous son centre ou dehors ; null s'il ne tient pas. */
-export function calerMeuble(etat: EtatJeu, centre: Vec, angle: number, l: number, h: number): Vec | null {
-  const contours = maisonsAutour(etat, boite([centre]), Math.max(l, h) * 2 + 3).flatMap((m) => contoursMonde(m));
-  const piece = contours.find((c) => enfoncement(c, centre) <= 0);
-  return piece ? calerDansPiece(piece, centre, angle, l, h) : calerDehors(etat, contours, centre, angle, l, h);
-}
-
-/** Pousse un meuble hors des maisons, sans quitter le terrain ; null s'il faudrait l'emmener trop loin. */
-export function calerDehors(etat: EtatJeu, contours: readonly (readonly Vec[])[], centre: Vec, angle: number, l: number, h: number): Vec | null {
-  const { terrain } = etat;
-  const depart = plus(centre, ramener(terrain, rectangle(centre.x, centre.y, l, h, angle)));
-  let c = depart;
-  const proches = contours.filter((p) => !loin(p, [centre], Math.max(l, h) * 2 + 2));
-  for (let k = 0; k < 12; k++) {
-    c = plus(c, ramener(terrain, rectangle(c.x, c.y, l, h, angle)));
-    let bouge = false;
-    for (const p of proches) {
-      const { profondeur, sortie } = penetration(p, noyau(c, angle, l, h));
-      if (profondeur <= EPS) continue;
-      c = plus(c, { x: sortie.x * (1 + 1e-6), y: sortie.y * (1 + 1e-6) });
-      bouge = true;
-    }
-    if (bouge) continue;
-    if (!rectangle(c.x, c.y, l, h, angle).every((p) => dansTerrain(terrain, p)) || distance(c, depart) >= Math.max(l, h) + 1) return null;
-    const sol = noyau(c, angle, l, h);
-    return chezSoi(etat, sol) && !fauteNature(etat, sol) ? c : null;
-  }
-  return null;
 }

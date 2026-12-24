@@ -8,6 +8,8 @@ import type { Masque } from '../jeu/contrat';
 export interface Case {
   x: number;
   y: number;
+  /** Sol peint seulement : pièce d'où le pinceau l'a touchée, vide pour le dehors. Il ne peint pas de l'autre côté d'un mur. Absent : partout. */
+  lieu?: string;
 }
 type Ligne = readonly number[];
 const VIDE: Ligne = Object.freeze([]) as Ligne;

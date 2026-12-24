@@ -3,10 +3,10 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import { panDe } from '../../src/modele/graphe';
 import { type PlanMaison, type PlanMurs, estConvexe, estEnMurs, placerOuvertures, segmentsMur } from '../../src/modele/plan';
-import { accorder, versMurs } from '../../src/modele/pont';
+import { accorder } from '../../src/modele/pont';
 import { creerAlea } from '../../src/rendu/alea';
 import { brancher } from './fausse-carte';
-import { geler, ok, p, refus } from './outils';
+import { geler, ok, p, refus, tracerPiece } from './outils';
 
 type Reussi = Extract<M.ResultatMur, { ok: true }>;
 const bien = (r: M.ResultatMur): Reussi => {
@@ -124,7 +124,7 @@ describe('tracer des murs', () => {
   });
 
   it('accepte une vieille maison faite de pièces', () => {
-    const e = geler(ok(M.creerPiece(M.etatInitial(), p(2, 2), p(8, 6))).etat);
+    const e = geler(ok(tracerPiece(M.etatInitial(), p(2, 2), p(8, 6))).etat);
     const r = bien(M.poserMur(e, p(5, 2), p(5, 6)));
     expect(r.etat.maisons).toHaveLength(1);
     expect(r.etat.maisons[0]!.id).toBe(e.maisons[0]!.id);
@@ -219,7 +219,8 @@ describe('supprimer, rouvrir, refermer', () => {
     expect(s.etat.maisons[0]).toMatchObject({ id: e.maisons[0]!.id, toit: 'tuiles', pieces: [{ id: piece, sol: 'brique' }] });
     expect(s.etat.maisons[0]!.souvenirs).toBeUndefined();
     expect(s.etat.meubles[0]!.maisonId).toBe(e.maisons[0]!.id);
-    expect(s.avis).toBe('Un meuble du jardin est maintenant dans la maison.');
+    // Il attendait dans sa pièce : ce n'est pas un meuble du jardin.
+    expect(s.avis).toBeUndefined();
     verifier(s.etat);
   });
 
@@ -338,52 +339,6 @@ describe('historique et recherche', () => {
   });
 });
 
-describe('les anciennes commandes, sur une maison faite de murs', () => {
-  it('donnent le même résultat que sur la maison en pièces, et la rendent faite de murs', { timeout: 60000 }, () => {
-    let faites = 0;
-    for (let g = 1; g <= 40; g++) {
-      const a = creerAlea(g);
-      let e = ok(M.poserPlan(M.etatInitial(g), a.choix(M.PLANS), p(10, 10), a.entre(-1, 1))).etat;
-      for (let k = 0; k < 8; k++) {
-        const [m] = e.maisons as [PlanMaison];
-        const q = a.choix(m.pieces);
-        const i = a.entier(0, q.contour.length - 1);
-        const [u, v, w] = [a.entre(-1.5, 1.5), a.entre(-1.5, 1.5), a.suivant()];
-        const faire = [
-          (x: EtatJeu) => M.deplacerArete(x, m.id, q.id, i, u),
-          (x: EtatJeu) => M.deplacerMaison(x, m.id, p(u, v)),
-          (x: EtatJeu) => M.tournerMaison(x, m.id, u),
-          (x: EtatJeu) => M.changerPiece(x, m.id, q.id, { sol: 'brique', mur: 'pierre' }),
-          (x: EtatJeu) => M.poserOuverture(x, { type: 'porte', maisonId: m.id, pieceId: q.id, cote: i, ou: w }),
-          (x: EtatJeu) => M.supprimerPiece(x, m.id, q.id),
-          (x: EtatJeu) => M.dupliquerMaison(x, m.id),
-        ][a.entier(0, 6)]!;
-        let c = 100000;
-        const mure = geler({ ...e, maisons: e.maisons.map((x) => versMurs(x, (genre) => `${genre}-${++c}`)!), compteur: e.compteur! });
-        const [r, s] = [faire(e), faire(mure)];
-        const contexte = `graine ${g}, pas ${k}`;
-        expect(s.ok, contexte).toBe(r.ok);
-        if (!r.ok || !s.ok || !r.etat.maisons.length) break;
-        faites++;
-        expect(s.etat.maisons[0]!.murs, contexte).toBeDefined();
-        const dire = (x: EtatJeu) => x.maisons.map((y) => [y.id, y.pieces.map((z) => [z.id, z.sol, z.contour.map((t) => [t.x.toFixed(2), t.y.toFixed(2)])]), y.ouvertures.map((z) => z.id)]);
-        if (r.etat.maisons.length === s.etat.maisons.length && r.etat.maisons.every((x) => versMurs(x, (() => { let z = 0; return (genre) => `${genre}-${++z}`; })())!.pieces.every((y, j) => y.contour.length === x.pieces[j]!.contour.length))) {
-          expect(dire(s.etat), contexte).toEqual(dire(r.etat));
-        }
-        e = geler(r.etat);
-      }
-    }
-    expect(faites).toBeGreaterThan(100);
-  });
-
-  it('refusent ce qu’elles ne savent pas dire en pièces', () => {
-    const e = tracer(vide(), [[2, 2], [6, 2], [6, 7], [11, 7], [11, 11], [2, 11], [2, 2]]).etat;
-    expect(refus(M.deplacerArete(e, e.maisons[0]!.id, e.maisons[0]!.pieces[0]!.id, 0, 0.5)).raison).toBe('Cette maison se modifie mur par mur.');
-    // Une autre maison à côté se bouge sans gêne.
-    const deux = ok(M.creerPiece(e, p(14, 14), p(18, 18))).etat;
-    ok(M.deplacerMaison(deux, deux.maisons[1]!.id, p(0.5, 0)));
-  });
-});
 
 describe('au hasard', () => {
   it.each([1, 2, 3, 4, 5, 6, 7, 8])('150 murs posés, coupés et retirés, avec des meubles et des arbres (graine %i)', { timeout: 60000 }, (graine) => {

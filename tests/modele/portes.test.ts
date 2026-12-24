@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import {
-  HABITUDES, HABITUDES_VOLETS, REGLES_PORTES, annuler, auMatin, avancer, barrerPorte, basculerBattant, changerOuverture, deplacerOuverture, supprimerMaison, supprimerOuverture, supprimerPiece, battantDe, battantSous, battantsDe, centreCible, changerToit, creerHistorique, creerPiece,
-  debarrerPorte, deserialiser, deserialiserPlans, detacherPiece, dupliquerMaison, enregistrerPlan, etatsOuvertures, fermerBattant, habitudeDe, habitudeVoletsDe, heureCoucher, ouvertSurDehors,
+  HABITUDES, HABITUDES_VOLETS, REGLES_PORTES, annuler, auMatin, avancer, barrerPorte, basculerBattant, changerOuverture, deplacerOuverture, supprimerMaison, supprimerOuverture, battantDe, battantSous, battantsDe, centreCible, changerToit, creerHistorique,   debarrerPorte, deserialiser, deserialiserPlans, dupliquerMaison, enregistrerPlan, etatsOuvertures, fermerBattant, habitudeDe, habitudeVoletsDe, heureCoucher, ouvertSurDehors,
   ouvrirBattant, ouvrirPour, peutPasser, poserOuvertureAuPoint, poserPlan, pousser, proprietaireDe, quoiSous, refaire, refermerApres, reglerHabitude, reglerHabitudeVolets, reglerHeure, serialiser,
   serialiserPlans, voletsFermesSelon,
 } from '../../src/modele';
 import { brancherPortes } from '../../src/simulation';
-import { avecPieces, geler, maison, ok, p, refus } from './outils';
+import { avecPieces, geler, maison, ok, p, refus, tracerPiece } from './outils';
 
 /** Deux pièces accolées (4..8 et 8..12) : une porte dehors, une porte entre les pièces, une fenêtre à volet, une sans. Il est midi. */
 function decor() {
@@ -270,24 +269,20 @@ describe('ce qui suit la maison', () => {
     expect([rase.portes, rase.volets]).toEqual([{}, {}]);
     expect(Object.keys(ok(supprimerOuverture(e, m.id, dehors)).etat.portes!)).toEqual([dedans]);
     expect(Object.keys(ok(changerOuverture(e, m.id, dehors, { type: 'fenetre' })).etat.portes!)).toEqual([dedans]);
-    expect(ok(supprimerPiece(e, m.id, battantDe(e, dehors)!.pieceId)).etat.portes).toEqual({});
     // Annuler puis refaire la construction d'une maison retrouve ses portes comme elles étaient.
     const h = pousser(pousser(creerHistorique({ ...etat, maisons: [] }), etat), e);
     expect(refaire(annuler(h)).present.portes).toEqual(e.portes);
-    const deux = ok(creerPiece(e, p(4, 12), p(8, 16))).etat;
+    const deux = ok(tracerPiece(e, p(4, 12), p(8, 16))).etat;
     const bouge = ok(deplacerOuverture(deux, m.id, dehors, p(6, 16))).etat;
     expect(battantDe(bouge, dehors)).toMatchObject({ maisonId: maison(bouge, 1).id, barree: true });
   });
 
-  it('agrandir la maison ou détacher une pièce garde habitudes, propriétaire et portes ouvertes', () => {
+  it('agrandir la maison garde habitudes, propriétaire et portes ouvertes', () => {
     const { etat, dehors } = decor();
     const e = ok(ouvrirBattant(portes(etat, 'nuit'), dehors)).etat;
-    const grande = ok(creerPiece(e, p(12, 4), p(15, 8))).etat;
+    const grande = ok(tracerPiece(e, p(12, 4), p(15, 8))).etat;
     expect(grande.maisons).toHaveLength(1);
     expect([habitudeDe(maison(grande)), battantDe(grande, dehors)!.ouverte]).toEqual(['nuit', true]);
-    const sienne = chez(e, 'famille-1');
-    const coupee = ok(detacherPiece(sienne, maison(e).id, maison(e).pieces[1]!.id)).etat;
-    expect(coupee.maisons.map((m) => [habitudeDe(m), proprietaireDe(m)])).toEqual([['nuit', 'famille-1'], ['nuit', 'famille-1']]);
   });
 });
 

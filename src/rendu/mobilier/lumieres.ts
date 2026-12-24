@@ -237,6 +237,51 @@ export const lanterneJardin: DessinPose = (d) => {
   ];
 };
 
+/** Lanterne tombée sur le flanc, éteinte : socle, verres entre leurs montants, chapeau et anneau. L'axe va du socle à l'anneau. */
+function lanterneAuSol(d: DemandePose, cy: number, metal: string): ObjetScene {
+  const { graine, modele } = d;
+  const a = -0.45 + (d.tirage(21) - 0.5) * 1.1 + (d.tirage(22) < 0.5 ? Math.PI : 0);
+  const w = modele ? 0.125 : 0.14;
+  const verre: Vec[] = [{ x: -0.13, y: -w * 0.86 }, { x: 0.075, y: -w }, { x: 0.075, y: w }, { x: -0.13, y: w * 0.86 }];
+  const socle = rectangleArrondi(-0.155, 0, 0.055, w * 2.05, 0.012);
+  const chapeau: Vec[] = modele
+    ? [{ x: 0.065, y: -w * 1.2 }, { x: 0.105, y: -w * 1.12 }, { x: 0.19, y: -0.04 }, { x: 0.19, y: 0.04 }, { x: 0.105, y: w * 1.12 }, { x: 0.065, y: w * 1.2 }]
+    : [{ x: 0.065, y: -w * 1.18 }, { x: 0.1, y: -w * 1.05 }, { x: 0.135, y: -w * 0.5 }, { x: 0.2, y: -0.035 }, { x: 0.2, y: 0.035 }, { x: 0.135, y: w * 0.5 }, { x: 0.1, y: w * 1.05 }, { x: 0.065, y: w * 1.18 }];
+  const silhouette: Vec[] = [{ x: -0.18, y: -w }, { x: 0.065, y: -w * 1.18 }, { x: 0.2, y: -0.035 }, { x: 0.2, y: 0.035 }, { x: 0.065, y: w * 1.18 }, { x: -0.18, y: w }];
+  const pose = (p: Vec): Vec => ({ x: Math.cos(a) * p.x - Math.sin(a) * p.y, y: cy + Math.sin(a) * p.x + Math.cos(a) * p.y });
+  return objet('exterieurBas', [], (ctx) => {
+    ctx.translate(0, cy);
+    ctx.rotate(a);
+    ombreContact(ctx, silhouette, 0.07, 0.5);
+    const anneau = ovale(0.232, 0.008, 0.038, 0.032, 1, 0, 0, 20);
+    filet(ctx, anneau, PALETTE.encre, 0.032, true);
+    filet(ctx, anneau, eclaircir(metal, 0.3), 0.013, true);
+    // Verre éteint : gris-vert, plus clair du côté du ciel, bout de chandelle au fond.
+    remplir(ctx, verre, '#7f9995');
+    remplir(ctx, [{ x: -0.13, y: -w * 0.3 }, { x: 0.075, y: -w * 0.36 }, { x: 0.075, y: w * 0.36 }, { x: -0.13, y: w * 0.3 }], '#a9c3bd');
+    const cire = rectangleArrondi(-0.085, 0.005, 0.085, 0.045, 0.014);
+    remplir(ctx, cire, '#e9d9b0');
+    filet(ctx, cire, alpha(PALETTE.encre, 0.75), 0.011, true);
+    filet(ctx, [{ x: -0.044, y: 0.005 }, { x: -0.022, y: 0 }], PALETTE.encre, 0.01);
+    for (const [y0, l] of [[-w * 0.16, 0.05], [w * 0.55, 0.035]] as const) remplir(ctx, [{ x: -0.03, y: y0 - 0.02 }, { x: -0.03 + l, y: y0 - 0.02 }, { x: -0.06 + l, y: y0 + 0.03 }, { x: -0.06, y: y0 + 0.03 }], alpha('#fffdf0', 0.5));
+    ombreInterne(ctx, verre, 0.035, 0.4);
+    const montants = modele ? [-0.96, -0.02, 0.96] : [-0.95, -0.34, 0.34, 0.95];
+    for (const k of montants) {
+      const t = [{ x: -0.13, y: w * 0.88 * k }, { x: 0.07, y: w * k }];
+      filet(ctx, t, PALETTE.encre, 0.03);
+      filet(ctx, t, eclaircir(metal, k < 0 ? 0.3 : 0.1), 0.013);
+    }
+    if (d.tirage(24) < 0.6) {
+      // Une vitre s'est fêlée en tombant.
+      const y0 = modele ? w * 0.45 : -w * 0.64;
+      for (const [x, y] of [[0.05, -0.03], [0.045, 0.028], [-0.045, 0.02]] as const) filet(ctx, [{ x: -0.03, y: y0 }, { x: -0.03 + x, y: y0 + y }], alpha('#f4fbf4', 0.85), 0.007);
+    }
+    bloc(ctx, socle, metal, graine, { ep: 0.026, biseau: 0.018, ombre: 0.02 });
+    bloc(ctx, chapeau, eclaircir(metal, 0.1), graine + 1, { ep: 0.028, biseau: 0.022, ombre: 0.025 });
+    for (const s of [-1, 1]) filet(ctx, [{ x: 0.1, y: s * w * 0.5 }, { x: 0.18, y: s * 0.018 }], alpha(PALETTE.encre, 0.6), 0.011);
+  }, (ctx, env) => ombreVolume(ctx, silhouette.map(pose), 0.16, env));
+}
+
 export const lanterneMurale: DessinPose = (d) => {
   const { fiche, graine, modele } = d;
   const H = fiche.hauteur;
@@ -244,6 +289,7 @@ export const lanterneMurale: DessinPose = (d) => {
   const metal = d.nuance((modele === 0 && d.teinte) || (modele ? PALETTE.cuivre : PALETTE.fer), 1);
   const bois = d.nuance((modele === 1 && d.teinte) || '#8f5f3a', 2, 0.13);
   const r = modele ? 0.185 : 0.2;
+  if (d.decroche) return [lanterneAuSol(d, y, metal)];
   return [
     {
       ...objet('exterieurHaut', [], (ctx, env) => {

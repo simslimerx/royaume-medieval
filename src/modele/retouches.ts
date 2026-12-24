@@ -7,14 +7,14 @@ import { panDe } from './graphe';
 import { batisAutour, elargir, meublesDehorsAutour, objetsAutour, tracesAutour } from './index-spatial';
 import { RAISONS_MUR, type ResultatMur, conclure, copierMurs, fauteBati, fondre, numeroteur, prendre, refusee, trouverBati } from './murs';
 import { type Trait, mursMonde, seCoupent, seTouchent } from './murs-monde';
-import { type OptionsGeste, decalagesPossibles } from './pieces';
 import { hallesDe } from './halles';
+import { sansPeinture } from './sols-dedans';
 import { type Coin, type GenreMur, type Mur, type PlanMaison, type PlanMurs, SANS_SOL, TOLERANCE, estEnMurs } from './plan';
 import { accorder } from './pont';
 import { chezSoi } from './monde';
-import { MEUBLE_COINCE } from './rangement';
+import { MEUBLE_COINCE } from './place-meuble';
 import { ARETE_MIN, RAISONS, dansTerrain, noyau } from './regles';
-import { type Faute, IMMOBILE, POSITION_ILLISIBLE, echec, glisser, limiter, refuser, surPlace } from './resultat';
+import { type Faute, IMMOBILE, INTROUVABLE, type OptionsGeste, POSITION_ILLISIBLE, type ResultatDetaille, echec, glisser, limiter, refuser, surPlace } from './resultat';
 import { dansPolygone, tourDe } from './segments-graphe';
 
 /** Retoucher ce qui est bâti : tirer un coin ou un mur, changer matériau et hauteur, bouger, tourner et copier un bâti entier. */
@@ -346,7 +346,7 @@ export function changerGenreMur(etat: EtatJeu, maisonId: string, murId: string, 
   return r.ok ? { ...r, mur: cible } : r;
 }
 
-/** Change le sol d'une pièce, même en plusieurs morceaux. Sous une halle, `SANS_SOL` l'enlève : on revoit le terrain. */
+/** Change tout le sol d'une pièce, même en plusieurs morceaux, et retire ce qui y était peint. Sous une halle, `SANS_SOL` l'enlève : on revoit le terrain. */
 export function changerSolSalle(etat: EtatJeu, maisonId: string, pieceId: string, sol: string): ResultatMur {
   if (sol !== SANS_SOL && !Object.hasOwn(SOLS, sol)) return echec('Ce sol n’existe pas.');
   const id = pieceId.split('~')[0];
@@ -354,9 +354,32 @@ export function changerSolSalle(etat: EtatJeu, maisonId: string, pieceId: string
     const s = m.salles.find((x) => x.id === id && !x.cour);
     if (!s) return 'Cette pièce n’existe plus.';
     if (sol === SANS_SOL && !hallesDe(m).has(s.id)) return 'Seul un toit sur poteaux peut se passer de sol.';
-    return s.sol === sol ? m : { ...m, salles: m.salles.map((x) => (x === s ? { ...x, sol } : x)) };
+    const net = sansPeinture(m, s.id);
+    return s.sol === sol ? net : { ...net, salles: net.salles.map((x) => (x.id === s.id ? { ...x, sol } : x)) };
   });
 }
+
+/** Change le sol d'une pièce, le matériau de tous ses murs, ou les deux. */
+export function changerPiece(etat: EtatJeu, maisonId: string, pieceId: string, choix: { sol?: string; mur?: string }): ResultatDetaille {
+  const m = batiDe(etat, maisonId);
+  const id = pieceId.split('~')[0]!;
+  if (!m) return echec(INTROUVABLE.maison);
+  if (!m.pieces.some((p) => (p.salle ?? p.id) === id)) return echec(INTROUVABLE.piece);
+  let r: ResultatDetaille = { ok: true, etat };
+  if (choix.sol !== undefined) r = changerSolSalle(etat, maisonId, id, choix.sol);
+  const { mur } = choix;
+  if (r.ok && mur !== undefined) {
+    if (!Object.hasOwn(MURS, mur)) return echec('Ce mur n’existe pas.');
+    // Les siens seulement : pas le bout de façade de la pièce voisine, dans le prolongement.
+    r = repeindre(r.etat, maisonId, (x) => {
+      const siens = new Set(x.salles.find((s) => s.id === id)?.murs);
+      return x.murs.every((y) => !siens.has(y.id) || y.materiau === mur) ? x : { ...x, murs: x.murs.map((y) => (siens.has(y.id) ? { ...y, materiau: mur } : y)) };
+    });
+  }
+  return r.ok ? { ok: true, etat: r.etat, cible: { genre: 'piece', maisonId, pieceId: id } } : r;
+}
+export const changerSol = (etat: EtatJeu, maisonId: string, pieceId: string, sol: string): ResultatDetaille => changerPiece(etat, maisonId, pieceId, { sol });
+export const changerMur = (etat: EtatJeu, maisonId: string, pieceId: string, mur: string): ResultatDetaille => changerPiece(etat, maisonId, pieceId, { mur });
 
 // ───────────────────────────── Bouger, tourner, copier ─────────────────────────────
 
@@ -413,8 +436,9 @@ function transporter(etat: EtatJeu, ancien: PlanMaison, avant: PlanMurs, n: Nume
   return installerBati(base, { ...avant, x, y, angle }, n, ancien, [], essai);
 }
 
+const ORIGINE: Vec = { x: 0, y: 0 };
 function bornerBati(etat: EtatJeu, maisonId: string, faute: Faute, r: ResultatMur | null): ResultatMur {
-  if (!r?.ok) return { ...surPlace(etat, undefined, faute), maisonId } as ResultatMur;
+  if (!r?.ok) return { ...surPlace(etat, { genre: 'maison', maisonId }, faute), maisonId } as ResultatMur;
   const suite = [r.avis, ...(r.autresAvis ?? [])].filter((x): x is string => !!x && x !== faute.raison);
   return { ...r, avis: faute.raison, bloque: true, ...(faute.zone && { zone: faute.zone }), ...(suite.length && { autresAvis: suite }) };
 }
@@ -424,9 +448,11 @@ export function deplacerBati(etat: EtatJeu, maisonId: string, d: Vec, options: O
   if (!estPoint(d)) return echec(POSITION_ILLISIBLE);
   const essai = (v: Vec, ici = etat): ResultatMur => {
     const pris = trouverBati(ici, maisonId);
-    return 'ok' in pris ? pris : transporter(ici, pris.ancien, pris.avant, pris.n, (r) => ({ x: r.x + v.x, y: r.y + v.y, angle: r.angle }), ici !== etat);
+    if ('ok' in pris) return pris;
+    const t = transporter(ici, pris.ancien, pris.avant, pris.n, (r) => ({ x: r.x + v.x, y: r.y + v.y, angle: r.angle }), ici !== etat);
+    return t.ok ? { ...t, mouvement: { pivot: ORIGINE, angle: 0, d: v } } : t;
   };
-  if (Math.hypot(d.x, d.y) < IMMOBILE) return batiDe(etat, maisonId) ? ({ ...surPlace(etat, undefined), maisonId } as ResultatMur) : essai(d);
+  if (Math.hypot(d.x, d.y) < IMMOBILE) return batiDe(etat, maisonId) ? ({ ...surPlace(etat, { genre: 'maison', maisonId }), maisonId } as ResultatMur) : essai(d);
   const r = essai(d);
   if (r.ok || options.bloquer === false || !batiDe(etat, maisonId)) return r;
   const c = coinsMonde(batiDe(etat, maisonId)!);
@@ -447,11 +473,13 @@ export function tournerBati(etat: EtatJeu, maisonId: string, delta: number, opti
   if ('ok' in pris) return pris;
   if (!Number.isFinite(delta) || (options.pivot && !estPoint(options.pivot))) return echec(POSITION_ILLISIBLE);
   const voulu = normaliserAngle(delta);
-  if (Math.abs(voulu) < IMMOBILE) return { ...surPlace(etat, undefined), maisonId } as ResultatMur;
+  if (Math.abs(voulu) < IMMOBILE) return { ...surPlace(etat, { genre: 'maison', maisonId }), maisonId } as ResultatMur;
   const c = options.pivot ?? centreBati(pris.avant);
   const essai = (a: number, ici = etat): ResultatMur => {
     const p = trouverBati(ici, maisonId);
-    return 'ok' in p ? p : transporter(ici, p.ancien, p.avant, p.n, (r) => ({ ...plus(c, tourner(moins(r, c), a)), angle: normaliserAngle(r.angle + a) }), ici !== etat);
+    if ('ok' in p) return p;
+    const t = transporter(ici, p.ancien, p.avant, p.n, (r) => ({ ...plus(c, tourner(moins(r, c), a)), angle: normaliserAngle(r.angle + a) }), ici !== etat);
+    return t.ok ? { ...t, mouvement: { pivot: c, angle: a, d: ORIGINE } } : t;
   };
   const r = essai(voulu);
   if (r.ok || options.bloquer === false) return r;
@@ -467,6 +495,13 @@ export function centreBati(m: PlanMaison): Vec {
   return { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 };
 }
 
+/** Décalages essayés quand l'appelant n'en donne pas : à côté, à 1 m, dans les quatre directions puis en diagonale. */
+export function decalagesPossibles(contours: readonly (readonly Vec[])[]): Vec[] {
+  const b = boite(contours.flat());
+  const [l, h] = [b.x1 - b.x0 + 1, b.y1 - b.y0 + 1];
+  return [[l, 0], [0, h], [-l, 0], [0, -h], [l, h], [-l, h], [l, -h], [-l, -h]].map(([x, y]) => ({ x: x!, y: y! }));
+}
+
 /** Copie une maison (meubles compris) ou une enceinte, au décalage donné ou au premier endroit libre à côté. */
 export function dupliquerBati(etat: EtatJeu, maisonId: string, decalage?: Vec): ResultatMur {
   if (decalage && !estPoint(decalage)) return echec(POSITION_ILLISIBLE);
@@ -479,7 +514,7 @@ export function dupliquerBati(etat: EtatJeu, maisonId: string, decalage?: Vec): 
     const { avant, n } = pris;
     const copie = copierMurs(avant, etat.meubles.filter((m) => m.maisonId === maisonId), n, { x: avant.x + d.x, y: avant.y + d.y, angle: avant.angle });
     const r = installerBati(etat, copie.maison, n, null, copie.meubles);
-    if (r.ok) return r;
+    if (r.ok) return { ...r, mouvement: { pivot: ORIGINE, angle: 0, d } };
     faute ??= r;
   }
   return decalage ? refuser(faute!) : echec('Il n’y a pas de place libre à côté pour la copie.', faute!.zone);

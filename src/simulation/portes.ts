@@ -9,6 +9,8 @@ import type { Vec } from '../rendu/contrat';
 export interface Porte {
   maisonId: string;
   ouvertureId: string;
+  /** Passage sans battant : rien à ouvrir. */
+  libre?: true;
 }
 export interface ReglesPortes {
   /** Cette personne peut-elle franchir la porte à cette heure (0..24) ? */

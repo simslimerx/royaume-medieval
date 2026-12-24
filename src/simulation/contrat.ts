@@ -2,6 +2,7 @@ import type { IdFinition } from '../donnees/finitions';
 import type { IdMetier } from '../donnees/metiers';
 import type { IdRessource } from '../donnees/ressources';
 import type { Vec } from '../rendu/contrat';
+import type { Motif } from './chemin';
 
 /**
  * CONTRAT DE LA SIMULATION (étape 3) : ce que l'état du jeu retient des gens, des stocks et du travail.
@@ -136,6 +137,12 @@ export interface Personne {
   refus?: { phrase: string; pas: number };
   /** Porte qu'il tient ouverte en passant. */
   passage?: string;
+  /** Celui avec qui il porte une poutre ou un meuble lourd : la charge pèse moitié moins. Personne ne le remplit avant l'étape 3 (ouvriers). */
+  aDeux?: string;
+  /** Minutes passées à attendre son tour devant une porte. */
+  file?: number;
+  /** Mètres parcourus (repart de zéro tous les mille) : pour que les jambes suivent le sol. */
+  metres?: number;
   /** À la solde du joueur : pièces par jour, et pas jusqu'auquel il est payé. Rien ne le lit avant l'étape 3 (engager). */
   contrat?: { salaire: number; payeJusqua: number };
   /** De passage : le messager du seigneur. `etape` : vers le joueur, puis il repart au bord du pays. */
@@ -316,6 +323,24 @@ export type GenreTravail = GenreTache | 'becher' | 'semer' | 'desherber' | 'reco
 /** Pourquoi une ressource est entrée ou sortie : rien ne se crée ni ne disparaît autrement. */
 export type Cause = 'depart' | 'recolte' | 'fabrique' | 'rendu' | 'mange' | 'brule' | 'utilise' | 'use' | 'perdu';
 
+/** Les derniers pas de quelqu'un dans la neige. */
+export interface PisteGens {
+  /** Identifiant de la personne. */
+  id: string;
+  graine: number;
+  /** Mètres déjà oubliés au début. */
+  depart: number;
+  points: readonly { x: number; y: number; pas: number }[];
+}
+/** Un trajet que l'on refait, d'un bout à l'autre ou en sens inverse. */
+export interface TrajetFoule {
+  id: string;
+  chemin: readonly Vec[];
+  passages: number;
+  /** Dernier passage. */
+  pas: number;
+}
+
 export interface Simulation {
   /** Pas vécus depuis le début. */
   pas: number;
@@ -335,6 +360,10 @@ export interface Simulation {
   importances: Readonly<Partial<Record<GenreTravail, 0 | Priorite>>>;
   /** Ce qu'on n'a pas su atteindre à pied, et le pas auquel on réessaiera. */
   inaccessibles: Readonly<Record<string, number>>;
+  /** Pourquoi, pour chacun. */
+  motifs?: Readonly<Record<string, Motif>>;
+  pistes?: readonly PisteGens[];
+  trajets?: readonly TrajetFoule[];
   /** Objets d'extérieur (arbres plantés) enlevés par le travail : « annuler » ne les ramène pas. */
   enleves: readonly string[];
   bilan: Readonly<Record<Cause, Contenu>>;

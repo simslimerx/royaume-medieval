@@ -1,7 +1,7 @@
 import type { Vec } from '../rendu/contrat';
 import { hallesDe } from './halles';
 import { decouper } from './faces';
-import { type Graphe, type Numeroteur, deduireSalles, normaliserMurs } from './graphe';
+import { type Graphe, type Numeroteur, composantes, deduireSalles, normaliserMurs } from './graphe';
 import { aire, centreDeGravite, contient, distance, projeter } from './geometrie';
 import { type Coin, type Mur, type Ouverture, type Piece, type PlanMaison, type PlanMurs, type Salle, TOLERANCE, arete, estConvexe, estEnMurs, placerOuvertures, segmentsMur } from './plan';
 import { contourSalle } from './segments-graphe';
@@ -155,4 +155,20 @@ function partDe(g: Graphe, salle: Salle, k: number): string {
   let ici = salle.depart;
   for (const m of salle.murs.slice(0, k)) ici = murs.get(m)!.a === ici ? murs.get(m)!.b : murs.get(m)!.a;
   return ici;
+}
+
+/**
+ * La même chose, sans jamais échouer. Des pièces trop mal jointes donnent une maison chacune, et des pièces qui ne se touchent pas aussi.
+ * La première garde l'identifiant et la graine ; `neuve` donne ceux des autres.
+ */
+export function murer(plan: PlanMaison, id: Numeroteur, neuve: () => { id: string; graine: number }): PlanMurs[] {
+  const entiere = versMurs(plan, id);
+  const autre = (m: PlanMurs, i: number): PlanMurs => (i ? { ...m, ...neuve() } : m);
+  if (!entiere) return plan.pieces.map((p, i) => autre(versMurs({ ...plan, pieces: [p], ouvertures: plan.ouvertures.filter((o) => o.pieceId === p.id) }, id)!, i));
+  const parts = composantes(entiere);
+  if (parts.length < 2) return [entiere];
+  return parts.map((c, i) => {
+    const murs = new Set(c.murs.map((m) => m.id));
+    return autre(deriver(entiere, c, entiere.salles.filter((s) => murs.has(s.murs[0]!))), i);
+  });
 }

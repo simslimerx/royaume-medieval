@@ -9,6 +9,7 @@ import type { EtatJeu } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { acheverParcelle, attenteSemis, grainesVoulues, peutSemer, travailParcelle } from './champs';
 import type { IdMetier } from '../donnees/metiers';
+import { PHRASES_MOTIF } from './chemin';
 import { attenteDePose, besoinDe, heuresPossibles, nomMetier, ouvrerChantier, posteDeTravail, saitFaire } from './chantiers';
 import { HEURES_AVANCE, OU_TROUVER, OUTILS } from './donnees/chantiers';
 import type { Consigne, GenreTravail, Personne, Priorite, Stock, Tache } from './contrat';
@@ -228,7 +229,7 @@ export function userOutil(m: Monde, sorte: 'fer' | 'fortune', heures: number): v
 /** Pourquoi un travail n'avance pas : une phrase pour le joueur, ou null s'il peut se faire. `sauf` : la personne qui demande. */
 export function raisonBlocage(m: Monde, t: Travail, sauf?: string): string | null {
   if (m.sim.importances[t.genre] === 0) return `« ${TRAVAUX[t.genre].nom} » est arrêté : remonte son importance.`;
-  if (estInaccessible(m, t.cle)) return 'On ne peut pas y aller à pied : l’eau, la montagne ou des murs barrent le passage.';
+  if (estInaccessible(m, t.cle)) return PHRASES_MOTIF[m.sim.motifs?.[t.cle] ?? 'murs'];
   if (TRAVAUX[t.genre].outil) {
     const o = outils(m, sauf);
     if (!o.total) return 'Il faut un outil, et tu n’en as plus : avec deux bûches, on en taille un en bois.';

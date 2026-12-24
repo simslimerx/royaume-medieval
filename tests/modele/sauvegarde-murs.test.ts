@@ -1,3 +1,4 @@
+import parties from './anciennes-parties.json';
 import { describe, expect, it } from 'vitest';
 import { devisMaison } from '../../src/economie';
 import type { EtatJeu } from '../../src/jeu/contrat';
@@ -8,7 +9,7 @@ import { panDe } from '../../src/modele/graphe';
 import { type PlanMaison, type PlanMurs, estEnMurs, placerOuvertures, segmentsMur } from '../../src/modele/plan';
 import { accorder } from '../../src/modele/pont';
 import { creerAlea } from '../../src/rendu/alea';
-import { geler, ok, p, refus } from './outils';
+import { geler, ok, p, refus, tracerPiece } from './outils';
 
 const bien = (r: M.ResultatMur): Extract<M.ResultatMur, { ok: true }> => {
   if (!r.ok) throw new Error(`refusé : ${r.raison}`);
@@ -60,7 +61,7 @@ describe('une partie d’avant les murs', () => {
   });
 
   it('une partie d’aujourd’hui se relit telle quelle, maisons en pièces comprises', () => {
-    const e = ok(M.creerPiece(M.etatInitial(), p(2, 2), p(6, 6))).etat;
+    const e = ok(tracerPiece(M.etatInitial(), p(2, 2), p(6, 6))).etat;
     expect(lire(M.serialiser(e)).etat).toEqual(e);
     expect(M.mettreEnMurs(e).maisons.every((m) => estEnMurs(m))).toBe(true);
     const m = M.mettreEnMurs(e);
@@ -200,14 +201,37 @@ describe('plans personnels', () => {
   });
 });
 
-it('un matériau posé sur une pièce tient à travers les anciennes commandes', () => {
-  // Une petite pièce de pierre contre une grande de bois : la cloison est à la grande.
-  let e = M.mettreEnMurs(ok(M.creerPiece(ok(M.creerPiece(M.etatInitial(), p(2, 2), p(12, 6))).etat, p(3, 6), p(11, 7.2))).etat);
+it('un matériau posé sur une pièce tient quand la maison bouge', () => {
+  // Une petite pièce de pierre contre une grande de bois.
+  let e = M.mettreEnMurs(ok(tracerPiece(ok(tracerPiece(M.etatInitial(), p(2, 2), p(12, 6))).etat, p(3, 6), p(11, 7.2))).etat);
   const petite = M.pieceSous(e, p(7, 6.6))!;
   e = ok(M.changerMur(e, petite.maison.id, petite.piece.id, 'pierre')).etat;
   e = ok(M.deplacerMaison(e, e.maisons[0]!.id, p(1, 1))).etat;
   const m = e.maisons[0] as PlanMurs;
   expect(m.pieces.find((q) => q.id === petite.piece.id)!.mur).toBe('pierre');
-  expect(m.murs.filter((x) => x.materiau === 'pierre')).toHaveLength(3);
+  expect(m.murs.filter((x) => x.materiau === 'pierre')).toHaveLength(m.salles.find((x) => x.id === petite.piece.id)!.murs.length);
   expect(panDe(m, m.murs[0]!.id).length).toBeGreaterThan(0);
+});
+
+describe('parties d’avant les murs (versions 1 à 3, maisons écrites en pièces)', () => {
+  it.each(parties.map((x, i) => [i, x] as const))('partie %i : tout se relit, en murs, et se réécrit à l’identique', (_i, brute) => {
+    const vieille = brute as unknown as EtatJeu;
+    const r = M.deserialiser(JSON.stringify(brute));
+    if (!r.ok) throw new Error(r.raison);
+    expect(r.reparations).toEqual([]);
+    expect(r.etat.maisons.every((m) => estEnMurs(m))).toBe(true);
+    expect(r.etat.maisons.map((m) => [m.id, m.toit, m.pieces.map((q) => [q.id, q.sol]), m.ouvertures.map((o) => [o.id, o.style])])).toEqual(vieille.maisons.map((m) => [m.id, m.toit, m.pieces.map((q) => [q.id, q.sol]), m.ouvertures.map((o) => [o.id, o.style])]));
+    expect(r.etat.meubles).toEqual(vieille.meubles);
+    expect(M.deserialiser(M.serialiser(r.etat))).toEqual({ ok: true, etat: r.etat, reparations: [] });
+  });
+  it('des pièces séparées, ou mal jointes, font chacune leur maison ; rien n’est perdu', () => {
+    const [m] = parties[0]!.maisons as unknown as M.PlanMaison[];
+    const carre = (id: string, x: number, y: number) => ({ id, sol: 'bois', mur: 'bois', contour: [[0, 0], [4, 0], [4, 4], [0, 4]].map(([u, v]) => ({ x: x + u!, y: y + v! })) });
+    const vide = JSON.parse(M.serialiser(M.etatInitial())) as Record<string, unknown>;
+    const lire = (pieces: unknown[]) => { const r = M.deserialiser(JSON.stringify({ ...vide, version: 2, maisons: [{ ...m, x: 2, y: 2, angle: 0, ouvertures: [], pieces }] })); if (!r.ok) throw new Error(r.raison); return r.etat; };
+    const e = lire([carre('piece-1', 0, 0), carre('piece-2', 8, 0)]);
+    expect(e.maisons.map((x) => x.pieces.map((q) => q.id))).toEqual([['piece-1'], ['piece-2']]);
+    expect(new Set(M.tousLesIds(e)).size).toBe(M.tousLesIds(e).length);
+    expect(lire([carre('piece-1', 0, 0), carre('piece-2', 4, 1)]).maisons).toHaveLength(1);
+  });
 });

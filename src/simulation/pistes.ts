@@ -1,0 +1,101 @@
+import type { Vec } from '../rendu/contrat';
+import { graineTexte } from '../rendu/alea';
+import type { EtatJeu } from '../jeu/contrat';
+import type { Personne, PisteGens, TrajetFoule } from './contrat';
+import { PISTES } from './donnees/besoins';
+import { MINUTES_JOUR, type Monde } from './monde';
+
+/**
+ * Ce que les gens laissent derrière eux : les pas dans la neige (une piste par personne) et les trajets répétés, qui font des sentiers.
+ * Tout tient dans l'état, donc une partie relue garde ses traces. Au dessin de les peindre (`src/rendu/nature/traces.ts`).
+ */
+
+/** La personne vient d'avancer : prolonge sa piste s'il y a de la neige. */
+export function marquerPas(m: Monde, p: Personne, avant: Vec): void {
+  if (m.climat.neige < PISTES.neige || (p.x === avant.x && p.y === avant.y)) return;
+  const pistes = [...(m.sim.pistes ?? [])];
+  const i = pistes.findIndex((q) => q.id === p.id);
+  const ici = { x: p.x, y: p.y, pas: m.sim.pas };
+  const q = pistes[i];
+  const n = q?.points.length ?? 0;
+  const fin = q?.points[n - 1];
+  // Ailleurs que là où la piste s'arrêtait (il est sorti d'une maison, d'une route) : une piste neuve.
+  if (!q || !fin || Math.hypot(fin.x - avant.x, fin.y - avant.y) > 0.6) {
+    const neuve: PisteGens = { id: p.id, graine: graineTexte(`${p.id}/${m.sim.pas}`), depart: 0, points: [{ x: avant.x, y: avant.y, pas: m.sim.pas }, ici] };
+    if (i >= 0) pistes[i] = neuve;
+    else pistes.push(neuve);
+    m.sim.pistes = pistes;
+    return;
+  }
+  const veille = q.points[n - 2];
+  // Tout droit : on allonge le dernier trait, au lieu d'ajouter un point par minute.
+  const droit = !!veille && Math.hypot(fin.x - veille.x, fin.y - veille.y) < PISTES.trait && Math.abs((fin.x - veille.x) * (ici.y - veille.y) - (fin.y - veille.y) * (ici.x - veille.x)) < 0.02 * Math.hypot(ici.x - veille.x, ici.y - veille.y) && (fin.x - veille.x) * (ici.x - fin.x) + (fin.y - veille.y) * (ici.y - fin.y) >= 0;
+  let points = droit ? [...q.points.slice(0, -1), ici] : [...q.points, ici];
+  let { depart } = q;
+  if (points.length > PISTES.points) {
+    depart += Math.hypot(points[1]!.x - points[0]!.x, points[1]!.y - points[0]!.y);
+    points = points.slice(1);
+  }
+  pistes[i] = { ...q, depart, points };
+  m.sim.pistes = pistes;
+}
+
+/** Quelqu'un part pour ce trajet : un passage de plus. L'aller et le retour comptent pour le même sentier. */
+export function compterTrajet(m: Monde, depart: Vec, points: readonly Vec[]): void {
+  const fin = points[points.length - 1];
+  if (!fin || Math.hypot(fin.x - depart.x, fin.y - depart.y) < PISTES.trajet) return;
+  const bout = (p: Vec): string => `${Math.round(p.x / PISTES.maille)},${Math.round(p.y / PISTES.maille)}`;
+  const [a, b] = [bout(depart), bout(fin)];
+  const cle = a < b ? `${a}/${b}` : `${b}/${a}`;
+  const trajets = [...(m.sim.trajets ?? [])];
+  const i = trajets.findIndex((t) => t.id === cle);
+  if (i >= 0) trajets[i] = { ...trajets[i]!, passages: trajets[i]!.passages + 1, pas: m.sim.pas };
+  else trajets.push({ id: cle, chemin: [{ x: depart.x, y: depart.y }, ...points.map((p) => ({ x: p.x, y: p.y }))], passages: 1, pas: m.sim.pas });
+  // Les moins foulés s'oublient d'abord.
+  if (trajets.length > PISTES.trajets) trajets.splice(trajets.reduce((k, t, j) => (j < trajets.length - 1 && (t.passages < trajets[k]!.passages || (t.passages === trajets[k]!.passages && t.pas < trajets[k]!.pas)) ? j : k), 0), 1);
+  m.sim.trajets = trajets;
+}
+
+/** Une fois par heure : la neige recouvre les vieux pas, et le dégel les efface. */
+export function vieillirPistes(m: Monde): void {
+  if (m.sim.pistes?.length) {
+    const limite = m.sim.pas - PISTES.duree * 60;
+    const reste = m.climat.neige < PISTES.neige ? [] : m.sim.pistes.flatMap((q): PisteGens[] => {
+      const k = q.points.findIndex((p) => p.pas >= limite);
+      if (k < 0) return [];
+      if (k === 0) return [q];
+      let depart = q.depart;
+      for (let i = 0; i < k; i++) depart += Math.hypot(q.points[i + 1]!.x - q.points[i]!.x, q.points[i + 1]!.y - q.points[i]!.y);
+      return q.points.length - k < 2 ? [] : [{ ...q, depart, points: q.points.slice(k) }];
+    });
+    if (reste.length !== m.sim.pistes.length || reste.some((q, i) => q !== m.sim.pistes![i])) m.sim.pistes = reste;
+  }
+  if (m.sim.pas % MINUTES_JOUR || !m.sim.trajets?.length) return;
+  m.sim.trajets = m.sim.trajets.map((t) => ({ ...t, passages: t.passages * PISTES.oubli })).filter((t) => t.passages >= 0.5);
+}
+
+/** Une piste, telle que l'attend `dessinerTraces`. */
+export interface PisteDessin {
+  graine: number;
+  qui: 'personne';
+  chemin: readonly Vec[];
+  /** Par point : 0 toute fraîche, 1 recouverte. */
+  age: readonly number[];
+  allure: 'marche';
+  taille: number;
+  depart: number;
+}
+/** Un trajet répété. Pour `Sentier.passages`, donner `tassement(nombre)`. */
+export interface SentierDessin {
+  graine: number;
+  chemin: readonly Vec[];
+  /** Passages récents : ils s'oublient d'un quart par jour. */
+  nombre: number;
+  age: number;
+}
+const vieux = (etat: EtatJeu, pas: number): number => Math.min(1, (etat.simulation!.pas - pas) / (PISTES.duree * 60));
+/** Pas récents dans la neige et sentiers. Sans neige, il n'y a pas de pistes ; les trajets, eux, se comptent toute l'année. */
+export const traces = (etat: EtatJeu): { pistes: PisteDessin[]; sentiers: SentierDessin[] } => ({
+  pistes: (etat.simulation?.pistes ?? []).map((q) => ({ graine: q.graine, qui: 'personne', chemin: q.points, age: q.points.map((p) => vieux(etat, p.pas)), allure: 'marche', taille: 1, depart: q.depart })),
+  sentiers: (etat.simulation?.trajets ?? []).filter((t: TrajetFoule) => t.passages >= 2).map((t) => ({ graine: graineTexte(t.id), chemin: t.chemin, nombre: t.passages, age: vieux(etat, t.pas) })),
+});

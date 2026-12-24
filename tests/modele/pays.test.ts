@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import {
-  type CollectionPays, PAYS_MAX, type Support, creerCollectionPays, creerPiece, deserialiser, etatInitial, magasinCarte, magasinPartie, modeDe, nomDePays, nouvellePartieCarte, reglerHeure, reglerJour,
+  type CollectionPays, PAYS_MAX, type Support, creerCollectionPays, deserialiser, etatInitial, magasinCarte, magasinPartie, modeDe, nomDePays, nouvellePartieCarte, reglerHeure, reglerJour,
   serialiser, supportLocal, supportMemoire,
 } from '../../src/modele';
 import { brancher } from './fausse-carte';
-import { ok, p } from './outils';
+import { ok, p, tracerPiece } from './outils';
 
 brancher();
 
@@ -89,7 +89,7 @@ describe('plusieurs pays côte à côte', () => {
     const { c } = await ouvrirPage(n);
     const a = await cree(c, 3);
     let e = a.etat;
-    for (let x = 82; x < 116 && !e.maisons.length; x += 2) for (let y = 82; y < 116 && !e.maisons.length; y += 2) { const r = creerPiece(e, p(x, y), p(x + 2, y + 2)); if (r.ok) e = r.etat; }
+    for (let x = 82; x < 116 && !e.maisons.length; x += 2) for (let y = 82; y < 116 && !e.maisons.length; y += 2) { const r = tracerPiece(e, p(x, y), p(x + 2, y + 2)); if (r.ok) e = r.etat; }
     await c.sauver(e);
     expect(c.ouvert()).toMatchObject({ maisons: 1 });
     expect(c.ouvert()!.dateJeu).toBeGreaterThan(1e12);
@@ -362,7 +362,7 @@ it('les pays d’avant les murs restent tous là, et s’ouvrent faits de murs',
   const n = navigateur();
   const un = await ouvrirPage(n);
   const { id, etat } = await cree(un.c, 3, 'Brumeval');
-  const maison = ok(creerPiece(etat, p(90, 90), p(95, 94))).etat;
+  const maison = ok(tracerPiece(etat, p(90, 90), p(95, 94))).etat;
   await un.c.sauverMaintenant(maison);
   await cree(un.c, 4, 'Ormelande');
   await un.c.finir();

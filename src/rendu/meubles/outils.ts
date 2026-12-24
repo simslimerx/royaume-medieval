@@ -21,6 +21,8 @@ export interface Plan {
   graine: number;
   modele: number;
   teinte?: string;
+  /** Objet mural sans mur : couché par terre, éteint. Lu par le trophée et la torche sur support. */
+  decroche?: boolean;
   /**
    * Finition d'origine, celle de la fiche : elle fait partie du meuble. Formes, tissus, motifs, pierre et objets posés s'y
    * réfèrent, et ne changent donc jamais.

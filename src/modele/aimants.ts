@@ -1,20 +1,17 @@
 import { MEUBLES } from '../donnees/meubles';
 import { MURS } from '../donnees/materiaux';
 import { ficheExterieur } from '../donnees/exterieur';
-import type { Cible, EtatJeu } from '../jeu/contrat';
+import type { EtatJeu } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
-import { decalerCotes } from '../rendu/maison/geometrie-toit';
 import { boite } from '../rendu/formes';
-import { enPieces } from './en-pieces';
 import { batisAutour, boitePoint, maisonsAutour } from './index-spatial';
 import { mursLibres } from './murs-monde';
 import { contourSalle } from './segments-graphe';
 import { facade } from './halles';
-import { batiDe, batis, boiteMaison, contoursMonde, maisonDe, pieceSous, poseMonde, tailleMeuble } from './etat';
-import { type Repere, contient, cote, croiser, distance, fois, moins, normaliserAngle, plus, projeter, scalaire, tourner, versLocal, versMonde } from './geometrie';
-import { JOUR_MIN, memeMur } from './pieces';
-import { type PlanMaison, TOLERANCE, estEnMurs, segmentsMur } from './plan';
-import { calerDansPiece, estMural, rayonTotal } from './regles';
+import { batiDe, batis, boiteMaison, contoursMonde, tailleMeuble } from './etat';
+import { type Repere, cote, croiser, distance, fois, moins, normaliserAngle, plus, projeter, scalaire, tourner, versLocal, versMonde } from './geometrie';
+import { type PlanMaison, estEnMurs, segmentsMur } from './plan';
+import { estMural } from './regles';
 
 /**
  * Aimantation : ramène un point ou un déplacement sur la grille, un mur, un coin, un angle ou un alignement.
@@ -71,6 +68,8 @@ const COUT: Record<Aimant['genre'], number> = { sommet: 0, arete: 0, mur: 0, ang
 /** Surcoût d'un aimant qui ne fixe qu'une direction : deux valent mieux qu'un. */
 const SEUL = 1;
 
+/** Jour (m) toujours comblé entre deux murs face à face : plus étroit, ils se recouvriraient à l'écran. */
+export const JOUR_MIN = 0.2;
 /**
  * Portée maximale de chaque aimant (m). La grille de 0,5 m reste sous 0,25 : sinon elle capturerait partout.
  * Les murs ont aussi une portée minimale : un jour plus étroit que `JOUR_MIN` entre deux pièces se comble toujours.
@@ -161,7 +160,7 @@ const formes = new WeakMap<PlanMaison, { id: string; contour: Vec[] }[]>();
 export function formesDe(m: PlanMaison): { id: string; contour: Vec[] }[] {
   let r = formes.get(m);
   if (!r) {
-    r = estEnMurs(m) && !enPieces(m)
+    r = estEnMurs(m)
       ? [
         ...m.salles.filter((s) => !s.cour).map((s) => ({ id: s.id, contour: contourSalle(m, s).map((p) => versMonde(m, p)) })),
         ...mursLibres(m).map(([a, b]) => ({ id: m.id, contour: [a, b] })),
@@ -181,102 +180,6 @@ export const lignesDeMur = (contours: readonly Vec[][]): Ligne[] =>
     const b = c[(i + 1) % c.length]!;
     return { genre: 'arete', p: a, u: cote(c, i).u, bouts: [a, b], guide: () => [a, b] };
   }));
-
-/** Aimante un point libre : début ou fin d'une pièce qu'on trace, bout d'une clôture… */
-export function aimanterPoint(etat: EtatJeu, point: Vec, options: OptionsAimant): { point: Vec; aimants: Aimant[] } {
-  if (!options.aimant) return { point, aimants: [] };
-  const { contours, sommets } = obstacles(etat, [point], options.ignorer);
-  const r = repereDe(etat, options);
-  return resoudre(point, sommets.map((p) => ({ p, guide: [p] })), [
-    ...lignesDeMur(contours),
-    ...alignements(point, [{ x: 0, y: 0 }], sommets, r, options.distance),
-    ...grille(point, r, options.pas ?? PAS_GRILLE),
-  ], options.distance);
-}
-
-/** Aimante un coin qu'on tire : coins et murs des autres pièces, angles de 45° en 45°, alignements, grille. */
-export function aimanterSommet(etat: EtatJeu, maisonId: string, pieceId: string, index: number, point: Vec, options: OptionsAimant): { point: Vec; aimants: Aimant[] } {
-  const maison = maisonDe(etat, maisonId);
-  const i = maison?.pieces.findIndex((p) => p.id === pieceId) ?? -1;
-  if (!options.aimant || !maison || i < 0) return { point, aimants: [] };
-  const moi = contoursMonde(maison)[i]!;
-  const n = moi.length;
-  const depart = moi[index % n]!;
-  const en = (k: number): Vec => moi[(index + k + 2 * n) % n]!;
-  const r = repereDe(etat, { ...options, maisonId });
-  const { contours } = obstacles(etat, [point], [...(options.ignorer ?? []), pieceId]);
-  // Les coins confondus avec celui qu'on tire le suivent : ils n'attirent pas, ni les murs qui y arrivent.
-  const libre = (p: Vec): boolean => distance(p, depart) > TOLERANCE;
-  const sommets = contours.flat().filter(libre);
-  const angles: Ligne[] = [];
-  for (const [voisin, suivant] of [[en(-1), en(-2)], [en(1), en(2)]] as const) {
-    const u = moins(voisin, suivant);
-    const vus: number[] = [];
-    for (const base of [maison.angle, Math.atan2(u.y, u.x)]) {
-      for (let k = 0; k < 4; k++) {
-        const a = base + (k * Math.PI) / 4;
-        if (vus.some((b) => Math.abs(Math.sin(a - b)) < 1e-6)) continue;
-        vus.push(a);
-        angles.push({ genre: 'angle', p: voisin, u: { x: Math.cos(a), y: Math.sin(a) }, guide: (q) => [voisin, q] });
-      }
-    }
-  }
-  return resoudre(point, sommets.map((p) => ({ p, guide: [p] })), [
-    ...lignesDeMur(contours).filter((l) => l.bouts!.every(libre)),
-    ...angles.filter((l) => distance(l.p, point) > 0.3),
-    ...alignements(point, [{ x: 0, y: 0 }], [...sommets, ...moi.filter((p) => p !== depart)], r, options.distance),
-    ...grille(point, r, options.pas ?? PAS_GRILLE),
-  ], options.distance);
-}
-
-/** Aimante un mur qu'on pousse (`distanceM` : voir `deplacerArete`) : à hauteur d'un autre coin, ou sur la grille. */
-export function aimanterArete(etat: EtatJeu, maisonId: string, pieceId: string, index: number, distanceM: number, options: OptionsAimant): { distance: number; aimants: Aimant[] } {
-  const maison = maisonDe(etat, maisonId);
-  const i = maison?.pieces.findIndex((p) => p.id === pieceId) ?? -1;
-  if (!options.aimant || !maison || i < 0) return { distance: distanceM, aimants: [] };
-  const e = cote(contoursMonde(maison)[i]!, index);
-  const bloc = memeMur(maison, pieceId, index);
-  const proches = maisonsAutour(etat, boite([e.a, e.b, plus(e.a, fois(e.n, distanceM)), plus(e.b, fois(e.n, distanceM))]), HORIZON);
-  const fixes = proches.flatMap((m) => contoursMonde(m).flatMap((c, k) => {
-    if (options.ignorer?.includes(m.pieces[k]!.id)) return [];
-    const mobiles = m === maison ? bloc.get(m.pieces[k]!.id) : undefined;
-    return c.filter((_, v) => !mobiles?.has(v) && !mobiles?.has((v - 1 + c.length) % c.length));
-  }));
-  let mieux = { d: distanceM, cout: options.distance, aimant: null as Aimant | null };
-  const essayer = (d: number, genre: Aimant['genre'], points: (a: Vec, b: Vec) => Vec[]): void => {
-    const ecart = Math.abs(d - distanceM);
-    // Le mur d'en face l'emporte sur tout : la grille ne doit pas laisser un jour devant lui.
-    const cout = ecart + COUT[genre] * options.distance * 0.99 - (genre === 'arete' ? 1000 : 0);
-    if (ecart > portee(genre, options.distance) || (mieux.aimant && cout >= mieux.cout - 1e-9)) return;
-    mieux = { d, cout, aimant: { genre, points: points(plus(e.a, fois(e.n, d)), plus(e.b, fois(e.n, d))) } };
-  };
-  // Un mur d'en face, même tout près : les deux se collent plutôt que de laisser un jour.
-  for (const m of proches) {
-    contoursMonde(m).forEach((c, k) => {
-      if ((m === maison && bloc.has(m.pieces[k]!.id)) || options.ignorer?.includes(m.pieces[k]!.id)) return;
-      c.forEach((_, v) => {
-        const f = cote(c, v);
-        if (scalaire(e.n, f.n) > -0.99999) return;
-        const [t0, t1] = [f.a, f.b].map((p) => scalaire(moins(p, e.a), e.u)).sort((x, y) => x - y) as [number, number];
-        if (Math.min(t1, e.l) - Math.max(t0, 0) > TOLERANCE) essayer(scalaire(moins(f.a, e.a), e.n), 'arete', () => [f.a, f.b]);
-      });
-    });
-  }
-  for (const s of fixes) {
-    essayer(scalaire(moins(s, e.a), e.n), 'alignement', (a, b) => {
-      const q = projeter(s, a, b).point;
-      return distance(q, s) < 0.01 ? [a, b] : [s, distance(a, s) > distance(b, s) ? a : b];
-    });
-  }
-  const r = repereDe(etat, { ...options, maisonId });
-  const pas = options.pas ?? PAS_GRILLE;
-  const nl = tourner(e.n, -r.angle);
-  if (Math.min(Math.abs(nl.x), Math.abs(nl.y)) < 1e-6) {
-    const p = scalaire(versLocal(r, plus(e.a, fois(e.n, distanceM))), nl);
-    essayer(distanceM + Math.round(p / pas) * pas - p, 'grille', (a, b) => [a, b]);
-  }
-  return { distance: mieux.d, aimants: mieux.aimant ? [mieux.aimant] : [] };
-}
 
 /** Aimante le déplacement `d` d'un ensemble de contours (monde) : mur contre mur, coin sur coin, alignement, grille. */
 export function aimanterContours(etat: EtatJeu, contours: readonly (readonly Vec[])[], d: Vec, options: OptionsAimant): { d: Vec; aimants: Aimant[] } {
@@ -327,37 +230,6 @@ export interface OptionsRotation {
   pas?: number;
 }
 const pasValable = (pas: number | undefined): number | undefined => (pas !== undefined && pas > 1e-3 && Number.isFinite(pas) ? pas : undefined);
-/** Crans des meubles et des objets : 15°. */
-export const PAS_ROTATION = Math.PI / 12;
-
-/**
- * Aimante la rotation de n'importe quelle chose, de `delta` radians depuis `etat`.
- * Maison, ou pièce seule : comme `aimanterAngle`. Meuble et objet : crans de 15° (`pas`), comptés depuis les murs
- * de la maison pour un meuble d'intérieur, depuis les axes du terrain sinon.
- */
-export function aimanterRotation(etat: EtatJeu, cible: Cible, delta: number, options: OptionsRotation): { delta: number; aimants: Aimant[] } {
-  if (cible.genre === 'maison' || cible.genre === 'piece') return aimanterAngle(etat, cible.maisonId, delta, options);
-  if (!options.aimant) return { delta, aimants: [] };
-  let chose: { x: number; y: number; angle: number; base: number; rayon: number } | null = null;
-  if (cible.genre === 'meuble') {
-    const m = etat.meubles.find((x) => x.id === cible.meubleId);
-    if (m) {
-      const { l, h } = tailleMeuble(m);
-      chose = { ...poseMonde(etat, m), base: (m.maisonId && maisonDe(etat, m.maisonId)?.angle) || 0, rayon: Math.hypot(l, h) / 2 };
-    }
-  } else if (cible.genre === 'exterieur') {
-    const e = etat.exterieurs.find((x) => x.id === cible.exterieurId);
-    if (e) chose = { x: e.x, y: e.y, angle: e.angle, base: 0, rayon: rayonTotal(e) };
-  }
-  if (!chose) return { delta, aimants: [] };
-  const pas = pasValable(options.pas) ?? PAS_ROTATION;
-  const a = chose.angle + delta;
-  const cran = chose.base + Math.round((a - chose.base) / pas) * pas;
-  if (Math.abs(cran - a) > Math.min(options.tolerance ?? 0.06, pas / 3)) return { delta, aimants: [] };
-  const u = tourner({ x: chose.rayon + 0.3, y: 0 }, cran);
-  return { delta: cran - chose.angle, aimants: [{ genre: 'angle', points: [moins(chose, u), plus(chose, u)] }] };
-}
-
 /**
  * Aimante la rotation d'une maison (`delta`, voir `tournerMaison`) : angles de 45° en 45° du terrain,
  * et orientation des autres maisons. `tolerance` en radians (0,09 = 5°), `pas` : écart entre deux crans (radians, 45° par défaut).
@@ -379,17 +251,6 @@ export function aimanterAngle(etat: EtatJeu, maisonId: string, delta: number, op
   const c = fois(sommets.reduce(plus), 1 / sommets.length);
   const u = tourner({ x: Math.max(...sommets.map((p) => distance(p, c))) + 1, y: 0 }, maison.angle + res);
   return { delta: res, aimants: [{ genre: 'angle', points: [moins(c, u), plus(c, u)] }] };
-}
-
-/** Épaisseur du mur au point `p` d'une arête (repère de la maison). */
-function epaisseurAu(maison: PlanMaison, pieceId: string, a: Vec, b: Vec, p: Vec): number {
-  const q = projeter(p, a, b).point;
-  const s = segmentsMur(maison)
-    .filter((x) => x.piece === pieceId || x.autre === pieceId)
-    .map((x) => ({ x, d: projeter(q, x.a, x.b).d }))
-    .sort((x, y) => x.d - y.d)[0]?.x;
-  const m = MURS[s?.mur ?? ''] ?? MURS['bois']!;
-  return s?.type === 'cloison' ? m.epaisseurCloison : m.epaisseur;
 }
 
 /** Angle qui tourne le dos (bord y négatif) vers la direction `n`. */
@@ -459,41 +320,5 @@ export function aimanterMeuble(
   if (!options.aimant || !(options.contreMur ?? MEUBLES[meuble.type]?.contreMur)) return libre;
   const { l, h } = tailleMeuble(meuble);
   const autour = batisAutour(etat, boitePoint(point), options.distance + h + 2);
-  if (autour.some((m) => estEnMurs(m) && !enPieces(m))) return contreUnMur(autour, point, h, l, options.distance) ?? libre;
-  const lieu = pieceSous(etat, point);
-  if (lieu) {
-    const contour = contoursMonde(lieu.maison)[lieu.index]!;
-    const local = lieu.piece.contour;
-    const p = versLocal(lieu.maison, point);
-    const face = decalerCotes(contour, contour.map((_, i) => -epaisseurAu(lieu.maison, lieu.piece.id, local[i]!, local[(i + 1) % local.length]!, p) / 2));
-    let mieux: { n: Vec; a: Vec; b: Vec; recul: number; ecart: number } | null = null;
-    face.forEach((_, i) => {
-      const c = cote(face, i);
-      const recul = -scalaire(moins(point, c.a), c.n);
-      const ecart = recul - h / 2;
-      if (ecart > options.distance || c.l < Math.min(l, 0.5)) return;
-      if (!mieux || recul < mieux.recul) mieux = { n: c.n, a: c.a, b: c.b, recul, ecart };
-    });
-    if (!mieux) return libre;
-    const m = mieux as { n: Vec; a: Vec; b: Vec; ecart: number };
-    const a = dosVers(m.n);
-    const colle = plus(point, fois(m.n, m.ecart));
-    // Le jeu accepté dans les murs (5 cm de chaque côté) est rendu : ici, on veut toucher sans mordre.
-    const c = calerDansPiece(face, colle, a, l + 0.1, h + 0.1);
-    return c ? { point: c, angle: a, aimants: [{ genre: 'mur', points: [m.a, m.b] }] } : libre;
-  }
-  let mieux: { d: number; n: Vec; a: Vec; b: Vec } | null = null;
-  for (const maison of maisonsAutour(etat, boitePoint(point), options.distance + h + 2)) {
-    contoursMonde(maison).forEach((c, i) => c.forEach((_, k) => {
-      const e = cote(c, k);
-      const s = scalaire(moins(point, e.a), e.u);
-      const recul = scalaire(moins(point, e.a), e.n);
-      if (recul < 0 || s < 0 || s > e.l || contoursMonde(maison).some((x) => contient(x, plus(point, fois(e.n, -recul + 0.1))))) return;
-      const ecart = recul - h / 2 - (MURS[maison.pieces[i]!.mur]?.epaisseur ?? 0.3) / 2;
-      if (ecart <= options.distance && (!mieux || ecart < mieux.d)) mieux = { d: ecart, n: fois(e.n, -1), a: e.a, b: e.b };
-    }));
-  }
-  if (!mieux) return libre;
-  const m = mieux as { d: number; n: Vec; a: Vec; b: Vec };
-  return { point: plus(point, fois(m.n, m.d)), angle: dosVers(m.n), aimants: [{ genre: 'mur', points: [m.a, m.b] }] };
+  return contreUnMur(autour, point, h, l, options.distance) ?? libre;
 }

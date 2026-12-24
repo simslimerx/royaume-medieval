@@ -1,5 +1,5 @@
 import { MURS, SOLS } from '../../donnees/materiaux';
-import { contourMaison, maisonDe, solPeintEn } from '../../modele';
+import { contourMaison, lieuSous, maisonDe, solPeintEn } from '../../modele';
 import { aire } from '../../modele/geometrie';
 import type { Vec } from '../../rendu/contrat';
 import { decaler } from '../../rendu/formes';
@@ -227,7 +227,7 @@ export function creerCalque(s: Session, calme = false): Calque {
       if (dalles) {
         sols.peindre(g, etat, { versEcran: ecran, echelle: vue.echelle, finesse: dpr, fenetre: { x0: a.x, y0: a.y, x1: b.x, y1: b.y }, toitsOuverts: affichage.toitsOuverts, nuit });
         // Le moteur a dessiné la sélection dessous : elle revient par-dessus le sol.
-        marques(affichage.marques.filter((m) => m.points.some((p) => solPeintEn(etat, p))));
+        marques(affichage.marques.filter((m) => m.points.some((p) => solPeintEn(etat, p) && lieuSous(etat, p) !== 'dedans')));
       }
       peindreTrait();
       pulser(pouls);

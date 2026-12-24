@@ -141,6 +141,9 @@ export function tailleMeuble(m: Pick<MeublePose, 'type' | 'l' | 'h'>): { l: numb
 
 /** Meuble dont la pose est donnée dans le monde, converti dans le repère de `maison` (null : dehors). */
 export function rattacherA(m: MeublePose, maison: PlanMaison | null, pose: { x: number; y: number; angle: number }): MeublePose {
-  if (!maison) return { ...m, maisonId: null, x: pose.x, y: pose.y, angle: pose.angle };
-  return { ...m, maisonId: maison.id, ...versLocal(maison, pose), angle: pose.angle - maison.angle };
+  if (!maison) return { ...m, maisonId: null, x: pose.x, y: pose.y, angle: pose.angle + 0 };
+  return { ...m, maisonId: maison.id, ...versLocal(maison, pose), angle: pose.angle - maison.angle + 0 };
 }
+
+/** Les maisons de l'état, celle-ci remplacée par sa nouvelle version. */
+export const remplacerMaison = (etat: EtatJeu, maison: PlanMaison): PlanMaison[] => etat.maisons.map((m) => (m.id === maison.id ? maison : m));

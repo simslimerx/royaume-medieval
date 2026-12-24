@@ -75,6 +75,7 @@ const choisirModele = (demande: number | undefined, graine: number, nb: number):
 /**
  * Objet posé ; (x, y) = centre au sol, ou point de fixation sur le mur (`contreMur`).
  * Le dos de l'objet est son bord y négatif. Sans graine, elle vient de la position.
+ * `decroche` : objet mural qui a perdu son mur (enseigne, lanterne murale), posé à plat par terre et éteint ; sans effet ailleurs.
  * `texte` : ce que le joueur a écrit, pour les objets dont la fiche porte `texteLibre` ; ignoré ailleurs.
  */
 export function creerMobilier(
@@ -82,7 +83,7 @@ export function creerMobilier(
   x: number,
   y: number,
   angle: number,
-  options: { graine?: number; modele?: number; echelle?: number; teinte?: string; texte?: string } = {},
+  options: { graine?: number; modele?: number; echelle?: number; teinte?: string; texte?: string; decroche?: boolean } = {},
 ): ObjetScene[] {
   const fiche = ficheMobilier(type);
   if (!fiche || fiche.mode !== 'pose') throw new Error(`Mobilier à poser inconnu : ${type}`);
@@ -95,6 +96,7 @@ export function creerMobilier(
     graine,
     modele,
     teinte: options.teinte,
+    decroche: options.decroche,
     surface,
     texte: options.texte,
     usure: 0.15 + 0.7 * tirage(0),

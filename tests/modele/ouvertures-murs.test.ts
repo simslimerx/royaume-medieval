@@ -4,7 +4,7 @@ import * as M from '../../src/modele';
 import { type PlanMaison, type PlanMurs, estEnMurs, placerOuvertures, segmentsMur } from '../../src/modele/plan';
 import { creerAlea } from '../../src/rendu/alea';
 import { creerMaison } from '../../src/rendu/maison';
-import { geler, ok, p, refus } from './outils';
+import { geler, ok, p, refus, tracerPiece } from './outils';
 
 type Reussi = Extract<M.ResultatMur, { ok: true }>;
 const bien = (r: M.ResultatMur): Reussi => {
@@ -316,7 +316,7 @@ describe('portillons', () => {
     expect(refus(M.poserOuvertureAuPoint(e, 'porte', p(8, 4), 0.3, undefined, style)).raison).toBe(HORS);
     ok(M.poserOuvertureAuPoint(e, 'porte', p(5.5, 14), 0.3, undefined, style));
     // Une maison encore en pièces n'a que des murs pleins.
-    const vieille = ok(M.creerPiece(M.etatInitial(), p(2, 2), p(8, 6))).etat;
+    const vieille = ok(tracerPiece(M.etatInitial(), p(2, 2), p(8, 6))).etat;
     expect(refus(M.poserOuvertureAuPoint(vieille, 'porte', p(5, 2), 0.3, undefined, style)).raison).toBe(HORS);
   });
 
@@ -355,7 +355,7 @@ describe('portillons', () => {
   it('une sauvegarde qui en met un dans un mur plein est réparée', () => {
     const reparation = 'Un portillon hors d’un muret est devenu une porte.';
     const r = ok(M.poserOuverture(decor(), { type: 'porte', ...murEn(decor(), 8, 4), ou: 0.5, style: 'porte_cloutee' })).etat;
-    const vieille = ok(M.poserOuvertureAuPoint(ok(M.creerPiece(M.etatInitial(), p(2, 2), p(8, 6))).etat, 'porte', p(5, 2), 0.3, undefined, 'porte_cloutee')).etat;
+    const vieille = ok(M.poserOuvertureAuPoint(ok(tracerPiece(M.etatInitial(), p(2, 2), p(8, 6))).etat, 'porte', p(5, 2), 0.3, undefined, 'porte_cloutee')).etat;
     for (const e of [r, vieille]) {
       const lu = M.deserialiser(M.serialiser(e).replace('porte_cloutee', 'portillon_barreaux'));
       if (!lu.ok) throw new Error(lu.raison);

@@ -9,15 +9,14 @@ vi.mock('../../src/donnees/exterieur', async (original) => {
 import { COTE_DEPART } from '../../src/carte/contrat';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import {
-  type Case, PLANS, PONT_MAX, agrandirTerrain, animauxDuBloc, annuler, avancer, blocsVisibles, boiteTerrain, brancherCarte, carteDe, casesDuPinceau, climatDe, contourNature, creerHistorique, creerPiece,
-  creerTraceObjet, deplacerExterieur, deplacerMaison, deplacerMeuble, debroussailler, deplacerSauvage, deplacerTrace, deserialiser, devisDebroussaillage, devisTerrain, enleverSauvage, enregistrerPlan, estAMoi, estBuisson, estDecouvert, etatInitial,
+  type Case, PLANS, PONT_MAX, agrandirTerrain, animauxDuBloc, annuler, avancer, blocsVisibles, boiteTerrain, brancherCarte, carteDe, casesDuPinceau, climatDe, contourNature, creerHistorique,   creerTraceObjet, deplacerExterieur, deplacerMaison, deplacerMeuble, debroussailler, deplacerSauvage, deplacerTrace, deserialiser, devisDebroussaillage, devisTerrain, enleverSauvage, enregistrerPlan, estAMoi, estBuisson, estDecouvert, etatInitial,
   jourDe, lieuxDecouverts, magasinCarte, magasinPartie, modeDe, natureSous, nouvellePartieCarte, poserExterieur, poserMeuble, poserPlan, pousser, prixCase, prixZone, refaire, reglerJour, reglerVitesse, rendreTerrain,
   sauvageDe, sauvagesDuBloc, serialiser, supportMemoire, surfaceTerrain, mettreEnMurs,
 } from '../../src/modele';
 import { coderMasque, contientPlage, decoderMasque, morceaux, nombreCases } from '../../src/modele/masque';
 import { rayonSauvage } from '../../src/modele/monde';
 import { RIVIERE, brancher, climat, generateur } from './fausse-carte';
-import { avecPieces, geler, maison, monde, ok, p, refus } from './outils';
+import { avecPieces, geler, maison, monde, ok, p, refus, tracerPiece } from './outils';
 
 brancher();
 const neuve = (graine = 5): EtatJeu => geler(nouvellePartieCarte({ taille: 'petite', graine }));
@@ -106,7 +105,7 @@ describe('agrandir et rendre son terrain', () => {
     const c = { x: Math.floor(q.x), y: Math.floor(q.y) };
     const bande = Array.from({ length: c.y - D.y + 1 }, (_, i) => ({ x: c.x, y: D.y + i }));
     for (const r of [
-      creerPiece(e, p(q.x - 2, q.y - 2), p(q.x + 2, q.y + 2)), poserExterieur(e, { type: 'buisson', point: q }), poserMeuble(e, { type: 'banc', point: q }),
+      tracerPiece(e, p(q.x - 2, q.y - 2), p(q.x + 2, q.y + 2)), poserExterieur(e, { type: 'buisson', point: q }), poserMeuble(e, { type: 'banc', point: q }),
       creerTraceObjet(e, { type: 'cloture_piquets', points: [p(q.x - 2, q.y + 0.5), p(q.x + 2, q.y + 0.5)] }),
     ]) expect(refus(rendreTerrain(ok(r).etat, bande)).raison).toBe('Quelque chose est posé sur cette partie du terrain.');
     e = ok(rendreTerrain(e, bande)).etat;
@@ -151,21 +150,21 @@ describe('chez soi, et pas ailleurs', () => {
   it('bâtir : la pièce s’arrête à la limite, ou se refuse', () => {
     const e = neuve();
     const q = degage(e, 4);
-    ok(creerPiece(e, p(q.x - 3, q.y - 3), p(q.x + 3, q.y + 3)));
-    const hors = refus(creerPiece(e, d(10, 45), d(15, 50)));
+    ok(tracerPiece(e, p(q.x - 3, q.y - 3), p(q.x + 3, q.y + 3)));
+    const hors = refus(tracerPiece(e, d(10, 45), d(15, 50)));
     expect(hors.raison).toBe('La pièce sort de ton terrain.');
     expect(hors.zone).toHaveLength(4);
     // Une maison poussée vers la limite s'y arrête.
-    const m = ok(creerPiece(e, p(q.x - 2, q.y - 2), p(q.x + 2, q.y + 2))).etat;
+    const m = ok(tracerPiece(e, p(q.x - 2, q.y - 2), p(q.x + 2, q.y + 2))).etat;
     const r = ok(deplacerMaison(m, maison(m).id, p(0, 60)));
     expect(r.bloque).toBe(true);
     expect(Math.max(...monde(r.etat).map((v) => v.y))).toBeLessThanOrEqual(120 + 1e-6);
   });
   it('un terrain de forme libre : la pièce suit les vraies cases', () => {
     const e = agrandir(neuve(), [40, 10, 4, 6]);
-    const dedans = creerPiece(e, d(40.2, 10.5), d(43.5, 14.5));
+    const dedans = tracerPiece(e, d(40.2, 10.5), d(43.5, 14.5));
     if (!dedans.ok) expect(dedans.raison).toContain('chapitre');
-    expect(refus(creerPiece(e, d(41, 8), d(43, 12), { angle: 0.1 })).raison).toBe('La pièce sort de ton terrain.');
+    expect(refus(tracerPiece(e, d(41, 8), d(43, 12), { angle: 0.1 })).raison).toBe('La pièce sort de ton terrain.');
   });
   it('planter, meubler, clôturer', () => {
     const e = neuve();
@@ -192,7 +191,7 @@ describe('nature sauvage', () => {
   it('gêne la construction, avec la phrase de l’étape 3', () => {
     for (const [sorte, mot] of [['arbre', 'bûcheron'], ['rocher', 'carriers']] as const) {
       const s = un(sorte);
-      const r = refus(creerPiece(e, p(s.x - 1.5, s.y - 1.5), p(s.x + 1.5, s.y + 1.5)));
+      const r = refus(tracerPiece(e, p(s.x - 1.5, s.y - 1.5), p(s.x + 1.5, s.y + 1.5)));
       expect(r.raison).toMatch(/prochain chapitre|chevaucherait|lieu/);
       expect(refus(poserExterieur(e, { type: 'statue', point: s })).raison).toContain(mot);
       expect(refus(enleverSauvage(e, s.id)).raison).toContain(mot);
@@ -206,7 +205,7 @@ describe('nature sauvage', () => {
   });
   it('un buisson gêne jusqu’à ce qu’on le débroussaille ; annulable et sauvegardé', () => {
     const b = un('buisson', 'buisson');
-    const batir = (x: EtatJeu) => creerPiece(x, p(b.x - 0.8, b.y - 1), p(b.x + 0.8, b.y + 1));
+    const batir = (x: EtatJeu) => tracerPiece(x, p(b.x - 0.8, b.y - 1), p(b.x + 0.8, b.y + 1));
     expect(refus(poserExterieur(e, { type: 'statue', point: b })).raison).toBe('Un buisson gêne : débroussaille-le d’abord.');
     expect(refus(batir(e)).raison).toContain('gêne');
     const r = debroussailler(e, b.id);
@@ -249,7 +248,7 @@ describe('nature sauvage', () => {
     ok(poserExterieur(e, { type: 'statue', point: f }));
     refus(debroussailler(e, f.id));
     const libre = ok(debroussailler(e, rect(0, 0, 40, 70))).etat;
-    const r = creerPiece(libre, p(f.x - 0.8, f.y - 1), p(f.x + 0.8, f.y + 1));
+    const r = tracerPiece(libre, p(f.x - 0.8, f.y - 1), p(f.x + 0.8, f.y + 1));
     if (r.ok) expect(sauvagesDuBloc(r.etat, Math.floor(f.x / 32), Math.floor(f.y / 32)).some((s) => s.id === f.id)).toBe(false);
     else expect(r.raison).toContain('prochain chapitre');
   });
@@ -267,7 +266,7 @@ describe('nature sauvage', () => {
   });
   it('un lieu à découvrir se possède, mais on ne bâtit pas dessus', () => {
     expect(estAMoi(e, 100, 135)).toBe(true);
-    expect(refus(creerPiece(e, d(18, 53), d(22, 57))).raison).toBe('On ne bâtit pas sur un lieu à découvrir.');
+    expect(refus(tracerPiece(e, d(18, 53), d(22, 57))).raison).toBe('On ne bâtit pas sur un lieu à découvrir.');
     refus(poserExterieur(e, { type: 'buisson', point: d(20, 55) }));
     refus(creerTraceObjet(e, { type: 'haie', points: [d(10, 55), d(30, 55)] }));
     ok(creerTraceObjet(e, { type: 'route_essai', points: [d(10, 55), d(30, 55)] }));
@@ -357,7 +356,7 @@ describe('sauvegarde', () => {
   const complete = (): EtatJeu => {
     let e = agrandir(neuve(), [40, 5, 4, 9], [0, 40, 7, 3]);
     const q = degage(e, 4);
-    e = ok(creerPiece(e, p(q.x - 2, q.y - 2), p(q.x + 2, q.y + 2))).etat;
+    e = ok(tracerPiece(e, p(q.x - 2, q.y - 2), p(q.x + 2, q.y + 2))).etat;
     e = ok(creerTraceObjet(e, { type: 'route_essai', points: [d(1, 1), d(1, 30)] })).etat;
     return avancer(e, 1000);
   };

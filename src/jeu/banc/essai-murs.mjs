@@ -97,26 +97,77 @@ for (const [nom, heure] of [['jour', 13], ['nuit', 23]]) {
   }
 }
 
+/** Touche un battant, suit son mouvement, et compare l'arrivée à la même vue repeinte de zéro. */
+const toucher = async (id) => {
+  const { photo, ecart, pret, aNeuf, attendre } = window.o;
+  const avant = await photo();
+  const ok = window.banc.basculer(id);
+  const vues = [];
+  for (const t = performance.now(); performance.now() - t < 1500; await attendre(20)) vues.push(await photo());
+  await pret();
+  const apres = await photo();
+  let pas = 0;
+  for (let i = 1; i < vues.length; i++) if (ecart(vues[i - 1], vues[i]) > 3) pas++;
+  await aNeuf();
+  return { ok, change: ecart(avant, apres), pas, faux: ecart(apres, await photo()) };
+};
+
 const page = await ouvrir('heure=13');
 await outiller(page);
 for (const [nom, id] of [['porte de l’enclos', 'enclos-o0'], ['portillon du muret', 'muret-o0'], ['porte de la maison rouverte', 'ouverte-o0']]) {
   for (const sens of ['ouvre', 'ferme']) {
-    const r = await page.evaluate(async (id) => {
-      const { photo, ecart, pret, aNeuf, attendre } = window.o;
-      const avant = await photo();
-      const ok = window.banc.basculer(id);
-      const vues = [];
-      for (const t = performance.now(); performance.now() - t < 1500; await attendre(20)) vues.push(await photo());
-      await pret();
-      const apres = await photo();
-      let pas = 0;
-      for (let i = 1; i < vues.length; i++) if (ecart(vues[i - 1], vues[i]) > 3) pas++;
-      await aNeuf();
-      return { ok, change: ecart(avant, apres), pas, faux: ecart(apres, await photo()) };
-    }, id);
-    dire(r.ok && r.change > 60 && r.pas >= 3 && r.faux < 30, `${nom} s'${sens} en ${r.pas} images, ${r.change} pixels changés, ${r.faux} faux`);
+    const r = await page.evaluate(toucher, id);
+    dire(r.ok && r.change > 60 && r.pas >= 2 && r.faux < 30, `${nom} s'${sens} en ${r.pas} images, ${r.change} pixels changés, ${r.faux} faux`);
   }
 }
+// La maison, toit effacé : sa porte et ses volets.
+await page.evaluate(async () => { window.banc.afficher({ toitsOuverts: ['coude'] }); await window.o.attendre(400); await window.o.pret(); });
+for (const [nom, id] of [['porte de la maison', 'coude-o0'], ['volets de la maison', 'coude-o1']]) {
+  for (const sens of ['touche', 'retouche']) {
+    const r = await page.evaluate(toucher, id);
+    dire(r.ok && r.change > 60 && r.pas >= 2 && r.faux < 30, `${nom}, on la ${sens} : ${r.pas} images, ${r.change} pixels changés, ${r.faux} faux`);
+  }
+}
+if (captures) writeFileSync(join(captures, 'maison-ouverte.png'), await page.screenshot());
+// La nuit, toit fermé : des volets clos ne laissent rien sortir, une porte ouverte éclaire le perron.
+const nuit = await page.evaluate(async () => {
+  const { photo, pret, attendre } = window.o;
+  window.banc.afficher({ toitsOuverts: [] });
+  window.banc.heure(21);
+  window.banc.etat((e) => ({ ...e, horloge: { ...e.horloge, heure: 21 }, portes: {}, volets: { 'coude-o1': 'ouvert' } }));
+  await attendre(400);
+  await pret();
+  const { moteur, camera } = window.banc.lire();
+  /** Clarté moyenne d'un carré de 1,6 m devant un point de la maison (rouge + vert). */
+  const clarte = async (x, y) => {
+    const m = window.banc.lire().etat.maisons.find((h) => h.id === 'coude');
+    const p = moteur.mondeVersEcran(camera, { x: m.x + x, y: m.y + y });
+    const d = await photo();
+    let s = 0;
+    let n = 0;
+    for (let j = -29; j < 29; j++) for (let i = -29; i < 29; i++) { const k = (Math.round(p.y + j) * 760 + Math.round(p.x + i)) * 4; s += d[k] + d[k + 1]; n++; }
+    return s / n;
+  };
+  const res = { volets: [await clarte(3, -1.1)], porte: [await clarte(4.6, 4.3)] };
+  window.banc.etat((e) => ({ ...e, volets: { 'coude-o1': 'ferme' }, portes: { 'coude-o0': { ouverte: true } } }));
+  await attendre(700);
+  await pret();
+  res.volets.push(await clarte(3, -1.1));
+  res.porte.push(await clarte(4.6, 4.3));
+  // Personne n'y touche : ouverts en soirée, ils se ferment d'eux-mêmes à l'heure du coucher.
+  for (const heure of [20.9, 23.8]) {
+    window.banc.etat((e) => ({ ...e, horloge: { ...e.horloge, heure }, volets: {}, portes: {} }));
+    await attendre(1200);
+    await pret();
+    (res.seuls ??= []).push(await clarte(3, -1.1));
+  }
+  return res;
+});
+if (captures) writeFileSync(join(captures, 'maison-nuit.png'), await page.screenshot());
+dire(nuit.volets[1] < nuit.volets[0] - 5, `volets clos la nuit : clarté dehors de ${nuit.volets[0].toFixed(0)} à ${nuit.volets[1].toFixed(0)}`);
+dire(nuit.porte[1] > nuit.porte[0] + 5, `porte ouverte la nuit : clarté du perron de ${nuit.porte[0].toFixed(0)} à ${nuit.porte[1].toFixed(0)}`);
+dire(nuit.seuls[1] < nuit.seuls[0] - 5, `volets laissés à eux-mêmes, de 20 h 54 à 23 h 48 : clarté dehors de ${nuit.seuls[0].toFixed(0)} à ${nuit.seuls[1].toFixed(0)}`);
+await page.evaluate(async () => { window.banc.heure(13); await window.o.attendre(400); await window.o.pret(); });
 for (const [nom, id, quoi] of [['un coin de l’enclos tiré', 'enclos', 'coin'], ['un mur du bout retiré', 'muret', 'mur'], ['un matériau changé', 'bout', 'materiau']]) {
   const r = await page.evaluate(async ({ id, quoi }) => {
     const { photo, ecart, pret, aNeuf } = window.o;

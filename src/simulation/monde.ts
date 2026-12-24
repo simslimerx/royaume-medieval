@@ -6,7 +6,7 @@ import { climatBranche } from '../modele/monde';
 import { ETE } from '../modele/horloge';
 import type { Cause, Contenu, Personne, Simulation, Stock } from './contrat';
 import { FROID, JOURNEE } from './donnees/besoins';
-import { type Grille, grilleDe } from './grille';
+import { type Grille, type Labours, grilleDe, laboursDe } from './grille';
 
 /** Un pas de simulation : une minute de jeu. Tout se calcule pas à pas : le découpage du temps ne change donc rien. */
 export const MINUTES_JOUR = 1440;
@@ -36,6 +36,8 @@ export interface Monde {
   climat: Climat;
   /** Cases que la recherche de chemin peut encore examiner pendant ce pas. */
   budget: number;
+  /** Champs cultivés au début du pas : on évite de les piétiner. */
+  labours: Labours;
   /** Maisons déjà chauffées pendant ce pas. */
   feux: Map<string, boolean>;
 }
@@ -49,7 +51,7 @@ export function ouvrir(etat: EtatJeu): Monde {
     etat,
     sim: { ...s, personnes: [...s.personnes], stocks: [...s.stocks], taches: [...s.taches], parcelles: [...s.parcelles], fruitiers: [...s.fruitiers], marques: [...s.marques], chantiers: [...s.chantiers] },
     origine: s,
-    heure: 0, jour: 0, climat: ETE, budget: 0, feux: new Map(),
+    heure: 0, jour: 0, climat: ETE, budget: 0, labours: laboursDe(s.parcelles), feux: new Map(),
   };
   situer(m, (etat.horloge.jour ?? 0) * MINUTES_JOUR + etat.horloge.heure * 60);
   // Lire ou commander ne fait pas passer le temps.
@@ -64,6 +66,7 @@ export function situer(m: Monde, minutes: number): void {
   m.heure = (minutes % MINUTES_JOUR) / 60;
   m.climat = climatLe(m.jour);
   m.feux.clear();
+  m.labours = laboursDe(m.sim.parcelles);
 }
 /** L'état tel qu'il est à cet instant du calcul, gens compris : pour les règles du modèle qui regardent où ils sont. */
 export const vue = (m: Monde): EtatJeu => ({ ...m.etat, simulation: m.sim as Simulation });
@@ -86,7 +89,7 @@ export function publier(m: Monde): void {
   m.etat = { ...m.etat, simulation: { ...m.etat.simulation!, ...(faits && { faits }), ...(batis && { batis }) } };
 }
 
-export const grille = (m: Monde): Grille => grilleDe(m.etat);
+export const grille = (m: Monde): Grille => grilleDe(m.etat, m.labours);
 export const nouvelId = (m: Monde, genre: string): string => `${genre}-${++m.sim.numero}`;
 
 export function remplacer<T extends { id: string }>(liste: T[], x: T): void {

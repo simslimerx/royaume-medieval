@@ -5,8 +5,9 @@ import type { Vec } from '../rendu/contrat';
 import { arrive, chercherChemin } from './chemin';
 import type { Lettre, Personne } from './contrat';
 import { ID_JOUEUR, MESSAGER, PREMIER_BON } from './donnees/depart';
+import { portes } from './portes';
 import { coutCase, coutEn, pointCase } from './grille';
-import { type Monde, DT, MINUTES_JOUR, grille, nouvelId } from './monde';
+import { type Monde, DT, MINUTES_JOUR, grille, nouvelId, vue } from './monde';
 
 /**
  * Le messager du seigneur et ses lettres. Une vraie personne : elle entre dans le pays à pied, rejoint le joueur, lui remet sa lettre et repart.
@@ -72,7 +73,8 @@ export function visiter(m: Monde, p: Personne, avancer: (p: Personne) => Personn
   // Le joueur a bougé : nouveau chemin.
   if (fin && Math.hypot(fin.x - but.x, fin.y - but.y) < 8 && coutEn(g, p)) return avancer(p);
   if (m.budget <= 0) return p;
-  const r = chercherChemin(g, p, but);
+  const etat = vue(m);
+  const r = chercherChemin(g, p, but, (porte) => portes().peutPasser(etat, p.id, porte, m.heure), m.climat.neige);
   m.budget -= r.cases;
   return { ...p, chemin: r.points ?? [] };
 }

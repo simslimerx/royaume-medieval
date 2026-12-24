@@ -5,13 +5,12 @@ import { COTE_CARTE, type TailleCarte, VERSION_GENERATEUR } from '../carte/contr
 import { type Dallage, type EtatJeu, type ExterieurPose, type MeublePose, type PartieCarte, type SauvageChange, type TracePose, VERSION_ETAT } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { lireSimulation } from '../simulation/sauvegarde';
-import { normaliser } from './assemblage';
 import { avecDallages, grilleSol, rognerDallages } from './dallage';
 import { ecrireMurs, lireMurs } from './lecture-murs';
 import { mursMonde } from './murs-monde';
 import { placerMeuble } from './place-meuble';
 import { type EtatModele, compteurDe, compteurValable, batis, boiteMaison, contoursMonde, etatInitial, numeroDe, numeros, pieceSous, poseMonde, rattacherA, tailleMeuble } from './etat';
-import { contient, estPoint, penetration, segmentDans, versMonde } from './geometrie';
+import { estPoint, penetration, segmentDans, versMonde } from './geometrie';
 import { batisAutour, boitePoint, maisonsAutour } from './index-spatial';
 import { casesDes, coderMasque, decoderMasque, morceaux, plagesDe, retirerPlages } from './masque';
 import { TAILLE_TAPIS } from './meubles';
@@ -20,10 +19,10 @@ import { avecPonts } from './ponts';
 import { dissiper, nouvellePartieCarte } from './territoire';
 import { type TraceEcrite, champTexte } from './texte';
 import { type Ouverture, type Piece, type PlanMaison, estEnMurs } from './plan';
-import { versMurs } from './pont';
+import { murer } from './pont';
 import { lireBattants, lireHabitudes } from './portes';
 import { PORTILLON_DEVENU, erreurStyle, estPortillon, porteOrdinaire } from './styles';
-import { borner, calerPied, dansTerrain, enTravers, fauteTrace, horsDeChezSoi, noyau, verifierPieces } from './regles';
+import { borner, calerPied, dansTerrain, fauteTrace, horsDeChezSoi, noyau, verifierPieces } from './regles';
 
 /** Sauvegarde en texte. La lecture ne lève jamais d'erreur : elle répare ce qui peut l'être, ou explique le refus. */
 
@@ -51,7 +50,7 @@ export const MIGRATIONS: Migrations = {
     const { carte: _carte, ...reste } = brut;
     return reste;
   },
-  // Les maisons peuvent être faites de murs, et il y a des enceintes. Celles d'avant, faites de pièces, se lisent telles quelles, puis `mettreEnMurs` les convertit.
+  // Les maisons peuvent être faites de murs, et il y a des enceintes. Celles d'avant, faites de pièces, sont converties à la lecture.
   2: (brut) => brut,
 };
 
@@ -104,9 +103,7 @@ export function deserialiser(source: string, migrations: Migrations = MIGRATIONS
   if (typeof migre === 'string') return { ok: false, raison: migre };
   if (!estObjet(migre['terrain']) || !Array.isArray(migre['maisons'])) return { ok: false, raison: 'Ce fichier n’est pas une sauvegarde du jeu.' };
   try {
-    const lu = lire(migre, version);
-    // Une partie d'avant les murs est convertie ; une partie d'aujourd'hui se relit exactement comme elle a été écrite.
-    return lu.ok && (brut['version'] as number) < 3 ? { ...lu, etat: mettreEnMurs(lu.etat) } : lu;
+    return lire(migre, version);
   } catch {
     return { ok: false, raison: 'Cette sauvegarde est abîmée : elle n’a pas pu être réparée.' };
   }
@@ -242,7 +239,8 @@ function lire(b: Brut, version: number): Lecture {
       };
       maison.ouvertures.push(ouverture);
     }
-    etat = { ...etat, maisons: [...etat.maisons, maison] };
+    // Une maison d'avant les murs : ses pièces deviennent des murs, avec les mêmes identifiants.
+    etat = { ...etat, maisons: [...etat.maisons, ...murerMaison(maison, n)] };
   }
 
   const meubles: MeublePose[] = [];
@@ -339,24 +337,26 @@ function lire(b: Brut, version: number): Lecture {
   }
   etat = { ...etat, ...lireBattants(batis(etat), b['portes'], b['volets']) };
   const fini = { ...etat, meubles, exterieurs, traces, compteur: n.compteur } as EtatModele;
-  // Des maisons en pièces accolées se réunissent ; celles faites de murs sont déjà d'aplomb.
-  return { ok: true, etat: batis(fini).some(estEnMurs) ? fini : normaliser(fini, n), reparations };
+  return { ok: true, etat: fini, reparations };
 }
 
-/** Un meuble est-il en travers d'un mur ? Dans une maison faite de murs, seuls ses murs comptent : pas la découpe d'une pièce en L. */
+/** Un mur redressé peut mordre d'autant sur un meuble collé contre lui (m) : cela ne se voit pas, et ne se répare pas. */
+const JEU_RELECTURE = 0.02;
+/** Un meuble est-il en travers d'un mur ? Seuls les murs comptent : pas la découpe d'une pièce en L. */
 function malPlace(etat: EtatJeu, place: Vec & { angle: number }, l: number, h: number): boolean {
-  const autour = batisAutour(etat, boitePoint(place), 8);
   const emprise = noyau(place, place.angle, l, h);
-  if (autour.some((m) => estEnMurs(m) && mursMonde(m).some(([p, q]) => segmentDans(emprise, p, q)))) return true;
-  const dansMurs = autour.some((m) => estEnMurs(m) && contoursMonde(m).some((c) => contient(c, place)));
-  return !dansMurs && enTravers(autour.filter((m) => !estEnMurs(m)).flatMap((m) => contoursMonde(m)), place, place.angle, l, h);
+  return batisAutour(etat, boitePoint(place), 8).some((m) => mursMonde(m).some(([p, q]) => segmentDans(emprise, p, q, JEU_RELECTURE)));
 }
 
-/** Convertit en murs toutes les maisons encore faites de pièces. Rend l'état lui-même s'il n'y en a pas. */
+const murerMaison = (m: PlanMaison, n: ReturnType<typeof numeros>): PlanMaison[] =>
+  murer(m, (genre) => n.id(genre === 'salle' ? 'piece' : genre), () => { const id = n.id('maison'); return { id, graine: n.graine(id) }; });
+/** Convertit en murs toutes les maisons encore faites de pièces : un état qui n'est pas passé par la lecture. Rend l'état lui-même s'il n'y en a pas. */
 export function mettreEnMurs(etat: EtatJeu): EtatJeu {
   if (etat.maisons.every((m) => estEnMurs(m))) return etat;
   const n = numeros(etat);
-  // Une maison trop mal jointe pour être convertie reste comme elle est.
-  const maisons = etat.maisons.map((m) => versMurs(m, (genre) => n.id(genre === 'salle' ? 'piece' : genre)) ?? m);
-  return { ...etat, maisons, compteur: n.compteur };
+  const maisons = etat.maisons.flatMap((m) => murerMaison(m, n));
+  const suite = { ...etat, maisons, compteur: n.compteur };
+  if (maisons.length === etat.maisons.length) return suite;
+  // Une maison séparée en plusieurs : chaque meuble suit la pièce où il est.
+  return { ...suite, meubles: etat.meubles.map((m) => { const p = poseMonde(etat, m); return rattacherA(m, pieceSous(suite, p)?.maison ?? null, p); }) };
 }

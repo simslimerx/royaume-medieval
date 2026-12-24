@@ -2,13 +2,14 @@
 
 Le modèle est de la logique pure : aucun écran, aucun DOM (sauf `stockage.ts`). Tout s'importe depuis `src/modele` (`index.ts`). Les types partagés (`EtatJeu`, `Cible`…) viennent de `src/jeu/contrat.ts`.
 
-## Les cinq règles à connaître
+## Les six règles à connaître
 
 1. **L'état ne se modifie jamais.** Une commande reçoit un état et renvoie un résultat ; si `ok` est vrai, `etat` est le nouvel état. Ce qui n'a pas changé garde la même référence.
 2. **Pendant un geste, repars toujours de l'état du début du geste** (`base`), jamais de l'aperçu précédent. Les déplacements sont donnés par rapport à ce départ. Les identifiants restent alors les mêmes d'une image à l'autre, et ce qui a été poussé ou retiré par un mur revient si le doigt recule.
 3. **Tout est dans le monde** : points, déplacements et angles passés aux commandes, zones et contours rendus. Le modèle convertit seul dans le repère des maisons. Pour lire la position d'un meuble, utilise `poseMonde`, pas `m.x` / `m.y`.
 4. **On aimante d'abord, on commande ensuite.** Les fonctions `aimanter…` ne changent rien : elles rendent une valeur corrigée et les `aimants` à dessiner.
-5. **Après chaque commande, garde la `cible` rendue.** Une pièce accolée ou détachée change de maison : son `maisonId` peut changer (son `pieceId`, jamais).
+5. **Après chaque commande, garde la `cible` rendue.** Une pièce qui rejoint une autre maison ou s'en sépare change de `maisonId` (son `pieceId`, jamais).
+6. **Une maison, ce sont ses murs.** `coins` et `murs` font foi ; `salles`, `pieces` et la place des ouvertures en sont calculées. Une vieille partie, écrite en pièces, devient des murs à la lecture. Ne change jamais `pieces` toi-même.
 
 ## Le résultat d'une commande : `ResultatDetaille`
 
@@ -34,44 +35,19 @@ La chose s'arrête, mais le doigt continue : ils se séparent. Pendant que `bloq
 
 L'historique se crée après le chargement : voir « Sauvegarder ».
 
-**Tracer une pièce** (de `depart` au doigt)
+**Bâtir** : mur par mur, voir « L'outil Mur, de bout en bout ».
+
+**Pousser une maison**
 ```ts
-const base = h.present;                                     // doigt posé
-const angle = angleDeTrace(base, depart);                   // s'aligne sur une maison de biais toute proche
-const a = aimanterPoint(base, depart, { ...aimant, angle });
-// à chaque mouvement :
-const b = aimanterPoint(base, doigt, { ...aimant, angle });
-const r = creerPiece(base, a.point, b.point, { angle, sol, mur, aimant: boutonAimant });
-// r.ok ? apercu = r.etat : montrer rectangleTrace(a.point, b.point, angle) en « erreur » avec r.raison
-if (r.ok) h = pousser(h, r.etat);                           // doigt levé ; r.cible est la nouvelle pièce
+const { d, aimants } = aimanterDeplacement(base, { maisonId }, glissement, aimant);
+const r = deplacerMaison(base, maisonId, d);
 ```
 
-Une pièce commencée un peu chez la voisine (0,6 m au plus) se range contre elle, et un jour de moins de 0,2 m est comblé (sauf `aimant: false`) : dessine le contour de la pièce rendue, pas le rectangle du doigt.
-
-**Accoler deux pièces** : rien de spécial. `aimanterPoint` attrape les coins et les murs voisins ; si la nouvelle pièce partage un bout de mur, elle rejoint la maison toute seule. Pour une pièce ou une maison déjà là :
-```ts
-const { d, aimants } = aimanterDeplacement(base, { maisonId, pieceId }, glissement, aimant); // sans pieceId : toute la maison
-const r = deplacerPiece(base, maisonId, pieceId, d);        // ou deplacerMaison(base, maisonId, d)
-```
-
-**Réunir et séparer des maisons.** Deux maisons amenées mur contre mur n'en font plus qu'une : celle qui n'a pas bougé garde son identifiant, son toit et son repère ; l'autre `maisonId` **disparaît**. Le résultat l'annonce dans `avis`, et `cible` désigne la maison résultante : remplace ta sélection par elle, et mets à jour `toitsOuverts`. L'inverse arrive aussi (« Cette pièce ne touche plus la maison : elle devient une maison à part. »). Pour séparer une pièce exprès :
-- au doigt, la tirer franchement avec `deplacerPiece` jusqu'à ce qu'elle ne touche plus rien (plus de 0,35 m, sinon l'aimant la recolle) ;
-- par un bouton, `detacherPiece(etat, maisonId, pieceId)` la pose seule à la place libre la plus proche, à 1 m au moins.
-
-**Tirer un coin, pousser un mur**
-```ts
-const { point } = aimanterSommet(base, maisonId, pieceId, index, doigt, aimant);
-const r = deplacerSommet(base, maisonId, pieceId, index, point);
-
-const brut = distanceAuMur(base, maisonId, pieceId, cote, doigt); // vers l'extérieur : positif
-const { distance } = aimanterArete(base, maisonId, pieceId, cote, brut, aimant);
-const r2 = deplacerArete(base, maisonId, pieceId, cote, distance);
-```
-Les pièces voisines qui partagent ce coin ou ce mur suivent (`{ lie: false }` pour ne bouger que celle-ci).
+**Réunir et séparer des maisons.** Deux maisons amenées mur contre mur n'en font plus qu'une : la plus grande garde son identifiant, son toit et son repère ; l'autre `maisonId` **disparaît**. Le résultat l'annonce, et `cible` désigne la maison résultante : remplace ta sélection par elle, et mets à jour `toitsOuverts`. L'inverse arrive quand on retire un mur.
 
 **Poser une porte** : `poserOuvertureAuPoint(etat, 'porte', point, 30 / camera.echelle)`. Pour la faire glisser : `deplacerOuverture(base, maisonId, ouvertureId, doigt)`. Elle passe seule d'un mur à l'autre. Si le mur touché est trop court, la porte va sur le mur voisin le plus proche qui a la place.
 
-Quand un mur s'allonge ou raccourcit, ses ouvertures restent au même endroit du monde. Une porte extérieure reste dehors si son mur le permet ; sinon `avis` dit qu'elle donne maintenant sur une autre pièce.
+Quand un mur s'allonge ou raccourcit, ses ouvertures restent au même endroit du monde. Une pièce bâtie contre une porte la garde : elle relie alors les deux.
 
 **Choisir un style de porte ou de fenêtre** : les styles sont les clés de `OUVERTURES` (`src/donnees/ouvertures.ts`), chacun d'un seul `type`. À la pose, `style` donne aussi la largeur conseillée. Ensuite : `changerStyleOuverture(etat, cible, 'porte_chene')`, ou `null` pour revenir au dessin par défaut. Le style suit l'ouverture partout (déplacement, copie, plan, sauvegarde) ; changer une porte en fenêtre l'efface.
 
@@ -89,14 +65,12 @@ Pour déplacer un meuble sans saut, garde l'écart entre le doigt et `poseMonde(
 
 **Tourner une maison à deux doigts** : `tournerMaison(base, maisonId, aimanterAngle(base, maisonId, delta, { aimant }).delta)`, `delta` étant l'angle parcouru depuis le début du geste.
 
-**Tourner un meuble ou un objet avec des crans** : `aimanterRotation(base, cible, delta, { aimant })` marche pour toute cible : 15° pour un meuble (comptés depuis les murs de sa maison) ou un objet, 45° pour une maison. `pas` (radians) change le cran.
-
 **Fixer une enseigne ou une lanterne murale** : ces objets (`contreMur` dans leur fiche) se posent SUR la façade.
 ```ts
 const m = aimanterExterieur(base, { type }, doigt, angle, { aimant: true, distance: 0.6 });
 const r = poserExterieur(base, { type, point: m.point, angle: m.angle }); // ou deplacerExterieur puis tournerExterieur
 ```
-Pour tout autre objet, la fonction rend le point et l'angle tels quels : on peut l'appeler toujours. Une fois posé, l'objet ne suit pas le mur si la maison bouge.
+Pour tout autre objet, la fonction rend le point et l'angle tels quels : on peut l'appeler toujours. Une fois posé, il suit sa maison et le mur qu'on tire.
 
 Un objet mural **exige un mur** : enseigne et lanterne murale une façade, trophée de chasse et torche à support mural (`estMeubleMural`) n'importe quel mur. Les commandes les collent elles-mêmes au mur à 0,5 m au plus (`PORTEE_MURALE`), même aimant coupé, et refusent sinon. Ils ne tournent pas. Un meuble seulement `contreMur` (coffre, armoire) se pose aussi au milieu.
 
@@ -210,13 +184,9 @@ Sauf mention, `→ R` veut dire `ResultatDetaille`.
 - Limites : `LARGEUR_MIN`, `SURFACE_MIN`, `ARETE_MIN`, `ANGLE_MIN`, `LARGEURS` (ouvertures), `TAILLE_TAPIS`, `ECHELLES`
 
 ### Aimants (`OptionsAimant = { aimant, distance, pas?, maisonId?, angle?, ignorer? }`)
-- `aimanterPoint(etat, point, o) → { point, aimants }`
-- `aimanterSommet(etat, maisonId, pieceId, index, point, o) → { point, aimants }`
-- `aimanterArete(etat, maisonId, pieceId, cote, distanceM, o) → { distance, aimants }`
-- `aimanterDeplacement(etat, { maisonId, pieceId? }, d, o) → { d, aimants }`
+- `aimanterDeplacement(etat, { maisonId }, d, o) → { d, aimants }`
 - `aimanterContours(etat, contours, d, o) → { d, aimants }` (pour un plan : `contoursPlan(plan, point, angle)`)
 - `aimanterAngle(etat, maisonId, delta, { aimant, tolerance?, pas? }) → { delta, aimants }`
-- `aimanterRotation(etat, cible, delta, { aimant, tolerance?, pas? }) → { delta, aimants }`
 - `aimanterExterieur(etat, { type }, point, angle, { aimant, distance }) → { point, angle, aimants }`
 - `aimanterMeuble(etat, { type, l?, h? }, point, angle, { aimant, distance, contreMur? }) → { point, angle, aimants }`
 
@@ -224,14 +194,9 @@ Sauf mention, `→ R` veut dire `ResultatDetaille`.
 
 **Portées** (`PORTEES`, en mètres), quelle que soit la `distance` passée : coins et murs des autres pièces 0,35 ; angles et alignements 0,25 ; grille 0,2. En vue large, il reste donc toujours des positions libres entre deux lignes de grille. En vue rapprochée, un mur attire encore à 0,2 m (`JOUR_MIN`), pour ne pas laisser deux murs se recouvrir. `aimant: false` coupe tout.
 
-### Pièces
-- `creerPiece(etat, a, b, { sol?, mur?, toit?, angle?, aimant? }) → R` · `angleDeTrace(etat, depart, rayon?) → number` · `rectangleTrace(a, b, angle?) → Vec[]`
-- `deplacerSommet(etat, maisonId, pieceId, index, point, { lie?, bloquer? }) → R`
-- `deplacerArete(etat, maisonId, pieceId, cote, distanceM, { lie?, bloquer? }) → R` · `distanceAuMur(etat, maisonId, pieceId, cote, point) → number`
-- `deplacerPiece(etat, maisonId, pieceId, d, { bloquer? }) → R` · `detacherPiece(etat, maisonId, pieceId) → R` · `tournerPiece(etat, maisonId, pieceId, delta, { bloquer? }) → R` (seule dans sa maison)
-- `couperCoin(etat, maisonId, pieceId, index, recul = 1) → R` · `insererSommet(etat, maisonId, pieceId, cote, position = 0.5) → R` · `supprimerSommet(etat, maisonId, pieceId, index) → R`
+### Pièces et murs
+- Tracer, tirer, couper, supprimer : voir « L'outil Mur, de bout en bout »
 - `changerSol(etat, maisonId, pieceId, sol) → R` · `changerMur(…, mur) → R` · `changerPiece(…, { sol?, mur? }) → R`
-- `supprimerPiece(etat, maisonId, pieceId) → R` (avec ses meubles) · `dupliquerPiece(etat, maisonId, pieceId, decalage?) → R`
 
 ### Maisons
 - `deplacerMaison(etat, maisonId, d, { bloquer? }) → R` · `tournerMaison(etat, maisonId, delta, { bloquer?, pivot? }) → R` · `centreMaison(maison) → Vec`
@@ -240,8 +205,8 @@ Sauf mention, `→ R` veut dire `ResultatDetaille`.
 Sans `decalage`, une copie se pose au premier endroit libre à côté.
 
 ### Portes et fenêtres
-- `poserOuverture(etat, { type, maisonId, pieceId, cote, ou, largeur?, style? }) → R` (`ou` : point du monde ou position 0..1)
-- `poserOuvertureAuPoint(etat, type, point, rayon, largeur?, style?) → R` · `murSous(etat, point, rayon, maisonId?) → EndroitMur | null`
+- `poserOuverture(etat, { type, maisonId, murId, ou, largeur?, style?, libre? }) → R`, ou `pieceId` et `cote` au lieu de `murId` (`ou` : point du monde ou position 0..1)
+- `poserOuvertureAuPoint(etat, type, point, rayon, largeur?, style?) → R`
 - `deplacerOuverture(etat, maisonId, ouvertureId, point, rayon?) → R` · `changerOuverture(etat, maisonId, ouvertureId, { largeur?, type? }) → R` · `supprimerOuverture(etat, maisonId, ouvertureId) → R`
 - `changerStyleOuverture(etat, cible, style | null) → R` (`cible` de genre « ouverture ») · `typeDuStyle(style) → 'porte' | 'fenetre' | null`
 
@@ -282,8 +247,7 @@ Voir « Portes et volets » plus bas.
 ### Toucher et sélection
 - `quoiSous(etat, point, { tolerance, toleranceSommet?, toleranceMur?, toleranceObjet?, genres?, toitsOuverts?, maisonId?, preferer? }) → Cible[]` · `memeCible(a, b) → boolean`
 - `contourCible(etat, cible) → { points, ferme } | null` · `contourMaison(maison) → Vec[][]` · `centreCible(etat, cible) → Vec | null`
-- `poignees(etat, cible, recul = 0.8) → Poignee[]` (`sommet`, `arete` avec sa longueur, `rotation` avec son pivot ; chacune porte la `cible` à déplacer)
-- `mesuresPiece(etat, maisonId, pieceId) → { surface, cotes: { milieu, longueur }[] } | null`
+- `poignees(etat, cible, recul = 0.8) → Poignee[]` (la rotation, avec son pivot ; coins et murs : `poigneesMurs`)
 
 ### Temps
 - `jourDe(etat)` · `climatDe(etat) → Climat` · `reglerJour(etat, jour) → R`
@@ -309,7 +273,7 @@ Un plan personnel se pose avec la même commande `poserPlan`. La liste vit hors 
 | Situation | Effet |
 |---|---|
 | Coin, mur, pièce ou maison tirés trop loin | arrêtés à la limite (`bloque`) |
-| Pièce tracée franchement sur une autre, trop petite, ou sur un arbre | refusée, avec la zone |
+| Pièce fermée trop petite | mur refusé, avec la zone |
 | Point tracé hors du terrain | ramené au bord |
 | Meuble dans un mur, arbre dans une maison | rangé à la place valable la plus proche |
 | Coin, mur, pièce ou maison déjà collés à la limite | `bloque`, état d'origine : jamais refusé |
@@ -365,11 +329,9 @@ Une limite n'annule pas le geste : il s'arrête au plus loin, avec `bloque: true
 
 **6. Pièce sans entrée.** `poserMur`, `avancerChaine`, `supprimerMur` et les gestes rendent `sansEntree` quand une pièce naît sans porte ou perd la sienne. Pose la question une fois, puis `poserOuverture(etat, sansEntree[0].proposition)` telle quelle (`proposition` peut manquer si aucun mur n'a la place).
 
-**7. Maison rouverte.** Si un mur retiré ouvre la maison, elle passe dans `etat.enceintes` avec l'avis « Cette maison n’est plus fermée. ». `souvenirs` garde le contour et le sol de chaque pièce ouverte, à dessiner grisés, à ciel ouvert. Les meubles restent en place. Dès que la forme se referme, tout revient. Ne supprime rien toi-même.
+**7. Maison rouverte.** Si un mur retiré ouvre la maison, elle passe dans `etat.enceintes` avec l'avis « Cette maison n’est plus fermée. ». `souvenirs` garde le contour et le sol de chaque pièce ouverte, à dessiner grisés, à ciel ouvert. Les meubles restent en place, et se manient comme ceux du jardin (`maisonId` est null) : choisir, déplacer, sortir, tourner, copier, supprimer. Dès que la forme se referme, tout revient. Ce qui ne tient plus est rangé à côté du mur, ou reste dehors, et l'avis le dit. Un objet accroché (trophée, torche, enseigne, lanterne murale) dont le mur est parti est **décroché** : posé par terre là où il était, éteint, et l'avis le dit. `objetsDecroches(etat)` donne leurs identifiants (même référence tant que rien ne bouge) ; rien n'est enregistré, c'est l'absence de mur derrière lui qui le dit. Si le mur revient au même endroit, l'objet y est de nouveau ; sinon le joueur le remet sur un mur avec les commandes habituelles. Un mur qu'on tire emmène ce qu'il porte.
 
 **8. Phrases.** `raison` (refus) et `avis` sont toujours UNE phrase prête à montrer ; `autresAvis` donne les suivantes, à montrer au plus une par une. N'en écris pas d'autres pour ces cas.
-
-À retirer avec l'ancien outil : `creerPiece`, `rectangleTrace`, `deplacerSommet`, `deplacerArete`, `deplacerPiece`, `detacherPiece`, `tournerPiece`, `couperCoin`, et les cibles `sommet` et `mur` de `quoiSous`. D'ici là, elles marchent encore sur une maison dont toutes les pièces sont convexes, et refusent les autres.
 
 ## Poteaux et toits sans murs (pour l'interface)
 
@@ -384,20 +346,37 @@ Halle, auvent, galerie, porche, appentis : une forme fermée dont au moins un c�
 
 Le mur entre une pièce et une halle est une façade : portes barrées par l'habitude, volets, froid, prix. `segmentsMur` en fait pourtant une `cloison`, et le calcul du toit en a besoin. Pour savoir si un mur donne dehors, demande `facade(maison, segment)` : le segment tourné vers le dehors, ou null.
 
-## Le sol peint dehors (pour l'interface)
+## Les pancartes suivent leur maison (pour l'interface)
 
-Terrasse, cour pavée, parvis : une surface de sol sans pièce, dans `etat.dallages` (un par matériau). Les cases font un demi-mètre (`COTE_DALLE`) : elles ne se mélangent pas avec celles du pinceau de terrain, qui font un mètre.
+Une pancarte, une enseigne ou une lanterne murale à moins de 60 cm (`PORTEE_PANCARTE`) d'un mur extérieur est à cette maison ; on l'éloigne, elle ne l'est plus. Rien n'est enregistré : c'est sa place qui le dit, donc les anciennes parties en profitent.
+
+- `maisonDePancarte(etat, exterieurId)` : la maison qu'elle suit, ou null. Quand on choisit une pancarte, montre-le : un petit trait vers le mur, ou le contour de la maison éclairci. `pancartesDe(etat, maisonId)` : l'inverse, à éclairer quand on choisit la maison.
+- `deplacerMaison`, `tournerMaison`, `dupliquerMaison` (même texte), `deplacerPan` et `deplacerCoin` les emmènent, dans le même pas d'annulation. Place prise : elle se met juste à côté.
+- `supprimerMaison` : elle reste où elle est, détachée. Une enseigne ou une lanterne murale est alors décrochée, à remettre sur une autre façade.
+
+## Le sol peint (pour l'interface, le rendu et le moteur)
+
+Un seul outil, dedans comme dehors. Les cases font un demi-mètre (`COTE_DALLE`).
+- **Dehors** (terrasse, cour, parvis, sous une halle sans sol) : `etat.dallages`, un masque par matériau, dans la grille du monde. Il tient au terrain ; une maison posée dessus le cache sans l'effacer.
+- **Dedans** : `maison.dalles`, un masque par matériau, dans le repère de la maison, par-dessus le sol de base de la pièce. Il tient à la maison. Une halle qui a un sol est « dedans ».
 
 ```ts
 const cases = casesPinceauSol(base, pointsDuDoigt, largeurM);   // PINCEAUX_SOL : 0,5 · 1 · 2 · 4 m
 const devis = devisSol(base, cases, sol);                       // { acceptees, refusees, surface, cout, raison? } ; sol null : la gomme
 const r = peindreSol(base, cases, sol);                         // au lever du doigt : UN pas d'annulation ; gommerSol(base, cases)
-const z = remplirSol(base, point, sol);                         // zone fermée par des murs, murets ou clôtures ; sol null : l'efface
+const z = remplirSol(base, point, sol);                         // dehors : zone fermée ; dans une pièce : toute la pièce ; sol null : efface
 ```
-- Pendant le geste, garde tous les points et repars de `base`. `devis.cout.total` est le prix, au mètre carré comme dans une pièce. `devisDallages(etat)` donne le total de tout ce qui est peint et visible.
-- Peindre contourne arbres et rochers, sans avis. Hors du terrain ou dans une pièce, ces cases sont laissées, et l'avis le dit. Un sol remplace l'autre.
-- Une maison posée dessus cache le sol peint sans l'effacer. Rendre du terrain emmène son sol peint.
-- `solPeintEn(etat, point)` : le matériau sous le doigt, ou null. À lire après `quoiSous`, qui ne parle pas du sol peint.
+- **Le pinceau s'arrête aux murs.** Près d'une maison, chaque case porte `lieu` : la pièce d'où le doigt l'a touchée, vide pour le dehors. Garde-le. Si tu cumules des cases par clé, la clé est `x, y, lieu` : une case à cheval sur un mur peut venir une fois de chaque côté. Un trait qui passe de la pièce au dehors peint les deux. Sans `lieu`, une case peint de tous les côtés.
+- **Gommer** rend l'herbe dehors, le sol de base dedans. Peindre une pièce avec son propre sol de base revient à gommer.
+- **Remplir une pièce** change son sol de base et retire ce qui était peint dessus. `changerSol` (toucher la pièce) fait de même, même avec le sol qu'elle a déjà : elle est remise à neuf.
+- Toutes les matières se peignent partout, gravier et pavés compris. Peindre contourne arbres et rochers, sans avis. Refus : hors de ton terrain, maison d'un autre.
+- Pendant le geste, garde tous les points et repars de `base`. `solPeintEn(etat, point)` : le matériau peint sous le doigt, dedans ou dehors ; null dans une pièce veut dire son sol de base.
+- **Prix.** `devis.cout.total` pour le geste ; `devisDallages(etat)` pour le dehors ; `devisMaison(maison)` pour le dedans. Seul ce qui se voit se paie : le fond caché par un sol peint n'y est pas.
+
+**Le sol suit le lieu où il se trouve.** Une cloison ajoutée ou retirée ne le change pas. Un mur tiré vers l'intérieur : ce qui sort de la pièce devient un sol du dehors. Maison déplacée, tournée, copiée, réunie à une autre, gardée en plan : il la suit. Maison supprimée : il part avec elle. Maison rouverte : il attend, avec le sol de base. Halle sans sol qu'on ferme : ce qui était peint par terre entre dans la maison. Si on lui donne un sol avec `changerSol`, il cache ce qui est peint par terre, qui reparaît quand on le retire.
+
+**À dessiner** : `solsDedans(maison)` rend une entrée par pièce, même référence tant que rien ne change :
+`{ salleId, contour, fond, peints: [{ sol, x, y, cases }], surfaces, ouverte? }`. Tout est dans le repère de la maison. Dessine `fond`, puis chaque masque, le tout découpé par `contour` : les cases à cheval continuent exprès sous les murs. La case (i, j) d'un masque commence à ((x + i) ; (y + j)) × `COTE_DALLE`, et `x`, `y` peuvent être négatifs. Les motifs à cadre ou à centre n'ont pas de sens sur un morceau : le modèle ne dit que la forme, le dessin décide.
 
 ## Portes et volets
 
@@ -415,7 +394,7 @@ Une porte est ouverte ou fermée, barrée (verrouillée) ou non ; barrée, elle 
 
 ## Pour qui modifie le modèle
 
-- Toute commande de construction finit par `conclure` (`assemblage.ts`) : ranger les meubles gênés, regrouper les pièces en maisons, ajuster les ouvertures, rattacher les meubles.
+- Toute commande de construction finit par `conclure` (`murs.ts`) : déduire les salles, séparer ou réunir les maisons, ajuster les ouvertures, ranger et rattacher les meubles, faire suivre les sols peints.
 - Un champ ajouté à l'état doit être lu dans `sauvegarde.ts`, sinon il est perdu au rechargement. Un changement incompatible : augmenter `VERSION_ETAT` et ajouter une entrée à `MIGRATIONS`.
 - L'état porte un `compteur` d'identifiants : garde-le en copiant l'état avec `{ ...etat }`.
-- Toute limite de construction passe par `verifierProjet` (`rangement.ts`) : les murs, puis les meubles.
+- Une maison qu'on pose ou qu'on bouge passe par `installerBati` (`retouches.ts`), qui vérifie sa place (`fauteBati`) puis appelle `conclure`.

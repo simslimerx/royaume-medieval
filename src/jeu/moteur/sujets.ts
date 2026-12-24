@@ -25,7 +25,7 @@ export type Sujet =
       /** Route : les autres routes proches, dans le même repère ; leurs matières se mêlent aux croisements. */ voisins?: readonly Voisine[];
       /** Route : morceau à peindre, en parts de longueur. */ portion?: { debut: number; fin: number };
       /** À la place de la route, le pont qui la porte entre ces deux points. */ pont?: { a: Vec; b: Vec } }
-  | { genre: 'maison'; plan: PlanMaison; puissances: number[]; climat?: Climat }
+  | { genre: 'maison'; plan: PlanMaison; puissances: number[]; /** Portes et volets, ouverts ou fermés : la lumière qui sort et les ombres en dépendent. Peints à part. */ etats?: Etats; climat?: Climat }
   /** Murs libres : enclos, ruine, bout de mur. Ni toit ni sol, et sans leurs battants, qui sont à part pour bouger. */
   | { genre: 'murs'; plan: PlanMaison; etats: Etats }
   /** Une porte ou des volets, seuls. `etat.ouverture` : 0 fermé, 1 ouvert, par huitièmes pendant le mouvement. */
@@ -47,6 +47,8 @@ export interface Pose {
   sujet: Sujet;
   /** Change tout seul avec l'heure : ce n'est pas un geste du joueur. */
   suitHeure?: boolean;
+  /** Clé sans ce qui change tout seul (portes, volets) : la maison garde alors sa finesse, ce n'est pas un chantier. */
+  fixe?: string;
   /** La même pose sans climat, si celui-ci change son dessin. */
   nue?: Pose;
   /** Agrandissement de l'image (1 par défaut) : arbres et rochers sauvages partagent quelques dessins. */
@@ -206,7 +208,8 @@ const clesPlan = new WeakMap<PlanMaison, { cle: string; sansAngle: string }>();
 export function clePlan(plan: PlanMaison): { cle: string; sansAngle: string } {
   let c = clesPlan.get(plan);
   if (!c) {
-    const sansAngle = `h|${plan.toit}|${plan.graine}|${JSON.stringify([plan.pieces.map((p) => [p.id, p.sol, p.mur, p.contour.map((q) => [m3(q.x), m3(q.y)])]), plan.ouvertures.map((o) => [o.id, o.type, o.pieceId, o.cote, m3(o.position), m3(o.largeur), o.style ?? 0, ...(o.murId ? [o.murId, m3(o.surMur ?? 0), o.libre ? 1 : 0] : [])]), ...(estEnMurs(plan) ? [plan.coins.map((q) => [q.id, m3(q.x), m3(q.y)]), plan.murs.map((q) => [q.a, q.b, q.materiau, q.genre ?? 0]), plan.salles.map((q) => [q.id, q.sol, q.cour ? 1 : 0]), (plan.souvenirs ?? []).map((q) => [q.sol, q.contour.map((c) => [m3(c.x), m3(c.y)])])] : [])])}`;
+    const dalles = (plan.dalles ?? []).map((d) => [d.sol, d.x, d.y, d.cases.lignes]);
+    const sansAngle = `h|${plan.toit}|${plan.graine}|${JSON.stringify([...(dalles.length ? [dalles] : []), plan.pieces.map((p) => [p.id, p.sol, p.mur, p.contour.map((q) => [m3(q.x), m3(q.y)])]), plan.ouvertures.map((o) => [o.id, o.type, o.pieceId, o.cote, m3(o.position), m3(o.largeur), o.style ?? 0, ...(o.murId ? [o.murId, m3(o.surMur ?? 0), o.libre ? 1 : 0] : [])]), ...(estEnMurs(plan) ? [plan.coins.map((q) => [q.id, m3(q.x), m3(q.y)]), plan.murs.map((q) => [q.a, q.b, q.materiau, q.genre ?? 0]), plan.salles.map((q) => [q.id, q.sol, q.cour ? 1 : 0]), (plan.souvenirs ?? []).map((q) => [q.sol, q.contour.map((c) => [m3(c.x), m3(c.y)])])] : [])])}`;
     c = { sansAngle, cle: `${sansAngle}|${arrondirAngle(plan.angle).toFixed(4)}` };
     clesPlan.set(plan, c);
   }
@@ -215,12 +218,14 @@ export function clePlan(plan: PlanMaison): { cle: string; sansAngle: string } {
 
 export const suffixeLumiere = (puissances: readonly number[]): string => puissances.map((p) => p.toFixed(1)).join(',');
 
-export function poseMaison(plan: PlanMaison, puissances: number[]): Pose {
+export function poseMaison(plan: PlanMaison, puissances: number[], etats?: Etats): Pose {
   const { cle, sansAngle } = clePlan(plan);
-  const s = suffixeLumiere(puissances);
+  const p = suffixeLumiere(puissances);
+  const ouverts = etats && Object.keys(etats).filter((id) => etats[id]!.ouverture > 0);
+  const s = etats ? `${p}|${ouverts!.join()}` : p;
   return {
-    id: `h:${plan.id}`, cle: `${cle}|${s}`, cleSansAngle: `${sansAngle}|${s}`,
-    sujet: { genre: 'maison', plan: { ...plan, x: 0, y: 0, angle: arrondirAngle(plan.angle) }, puissances },
+    id: `h:${plan.id}`, fixe: `${cle}|${p}`, cle: `${cle}|${s}`, cleSansAngle: `${sansAngle}|${s}`,
+    sujet: { genre: 'maison', plan: { ...plan, x: 0, y: 0, angle: arrondirAngle(plan.angle) }, puissances, ...(etats && { etats }) },
     x: plan.x, y: plan.y, angle: plan.angle,
   };
 }
@@ -242,7 +247,7 @@ export function poseMurs(plan: PlanMaison, etats: Etats): Pose {
 export function poseBattant(plan: PlanMaison, ouvertureId: string, etat: Etats[string]): Pose {
   const { cle, sansAngle } = clePlan(plan);
   const s = `${ouvertureId}|${etat.ouverture}|${etat.barree ? 1 : 0}`;
-  return { id: `b:${ouvertureId}`, cle: `b|${cle}|${s}`, cleSansAngle: `b|${sansAngle}|${s}`, sujet: { genre: 'battant', plan: aLorigine(plan), ouvertureId, etat }, x: plan.x, y: plan.y, angle: plan.angle };
+  return { id: `b:${plan.id}/${ouvertureId}`, cle: `b|${cle}|${s}`, cleSansAngle: `b|${sansAngle}|${s}`, sujet: { genre: 'battant', plan: aLorigine(plan), ouvertureId, etat }, x: plan.x, y: plan.y, angle: plan.angle };
 }
 
 /** Une cheminée fumante au-dessus de chaque âtre, un peu en avant de son dos. */
@@ -268,7 +273,7 @@ export const groupeOmbre = (c: Couche): 'A' | 'B' => (c === 'sol' || c === 'plan
 
 /** Place, autour de l'origine, des pièces qui diffèrent entre deux plans ; null si presque tout a changé. */
 export function zoneModifiee(a: PlanMaison, b: PlanMaison): Boite | null {
-  if (a.angle !== b.angle || a.toit !== b.toit || a.graine !== b.graine || a.pieces.length !== b.pieces.length || a.murs !== b.murs || a.coins !== b.coins) return null;
+  if (a.angle !== b.angle || a.toit !== b.toit || a.graine !== b.graine || a.pieces.length !== b.pieces.length || a.murs !== b.murs || a.coins !== b.coins || a.dalles !== b.dalles) return null;
   const pts: Vec[] = [];
   const dit = (p: PlanMaison, id: string): string => JSON.stringify([p.pieces.find((q) => q.id === id), p.ouvertures.filter((o) => o.pieceId === id)]);
   for (const p of b.pieces) {

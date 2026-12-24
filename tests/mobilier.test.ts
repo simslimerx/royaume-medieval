@@ -7,6 +7,7 @@ import { RESSOURCES } from '../src/donnees/ressources';
 import { LONGUEUR_TEXTE_MAX } from '../src/jeu/contrat';
 import type { Vec } from '../src/rendu/contrat';
 import { envPourHeure } from '../src/rendu/env';
+import { creerMeuble } from '../src/rendu/meubles';
 import { ancreTexteTrace, creerMobilier, creerTraceMobilier } from '../src/rendu/mobilier';
 import { mettreEnPage } from '../src/rendu/mobilier/ecriture';
 
@@ -155,5 +156,30 @@ describe('réserves d’extérieur', () => {
       for (const id of r.ressources) expect(RESSOURCES[id], id).toBeDefined();
       expect(r.ressources.some((id) => RESSOURCES[id].niveau <= r.niveau), r.id).toBe(true);
     }
+  });
+});
+
+describe('objets muraux décrochés', () => {
+  const nuit = envPourHeure(23);
+  const lumieres = (o: ReturnType<typeof creerMobilier>): number => o.flatMap((q) => q.lumieres?.(nuit) ?? []).length;
+
+  it('sont posés au sol, éteints, pour chaque modèle', () => {
+    for (const [id, nb] of [['enseigne', 3], ['lanterne_murale', 2]] as const) for (let modele = 0; modele < nb; modele++) {
+      const o = creerMobilier(id, 0, 0, 0, { graine: 4, modele, decroche: true });
+      expect(o.map((q) => q.couche)).toEqual(['exterieurBas']);
+      expect(lumieres(o)).toBe(0);
+    }
+    for (const [id, modeles] of [['trophee_chasse', [0, 1, 2]], ['torche', [1]]] as const) for (const modele of modeles) {
+      const o = creerMeuble(id, 0, 0, 0, { graine: 4, modele, decroche: true });
+      expect(o.map((q) => q.couche)).toEqual(['meuble']);
+      expect(lumieres(o)).toBe(0);
+    }
+  });
+
+  it('ne changent rien aux objets accrochés ni aux autres', () => {
+    expect(lumieres(creerMobilier('lanterne_murale', 0, 0, 0, { modele: 0, decroche: false }))).toBe(1);
+    expect(lumieres(creerMeuble('torche', 0, 0, 0, { modele: 1 }))).toBe(1);
+    expect(lumieres(creerMeuble('torche', 0, 0, 0, { modele: 0, decroche: true }))).toBe(1);
+    expect(lumieres(creerMobilier('brasero', 0, 0, 0, { modele: 0, decroche: true }))).toBe(1);
   });
 });

@@ -11,6 +11,6 @@ export function climatDe(saison: Saison): Climat {
   return climatPour(JOURS_ANNEE + debut + JOURS_SAISON[saison] / 2);
 }
 
-/** Les fiches qui montrent les quatre saisons : arbres, potager et toits. */
+/** Les fiches qui montrent les quatre saisons : arbres, potager, toits et terrains de la carte. */
 export const changeAvecSaisons = (e: EntreeCatalogue): boolean =>
-  e.source === 'toit' || (e.source === 'exterieur' && (e.id === 'potager' || (EXTERIEUR as Readonly<Record<string, { categorie: string }>>)[e.id]?.categorie === 'arbre'));
+  e.source === 'terrain' || e.source === 'toit' || (e.source === 'exterieur' && (e.id === 'potager' || (EXTERIEUR as Readonly<Record<string, { categorie: string }>>)[e.id]?.categorie === 'arbre'));

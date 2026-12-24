@@ -6,7 +6,7 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { type Alea, creerAlea } from '../../src/rendu/alea';
-import { geler } from '../modele/outils';
+import { geler, tirerCote, tracerPiece } from '../modele/outils';
 import { bonJoueur, brancher, jouer, nouvelle, ok, pret, proches, rallier } from './joueur';
 import { verifierComptes, verifierPas } from './verifier';
 
@@ -50,7 +50,7 @@ const ORDRES: Record<string, Ordre> = {
   couper: parmi((e) => e.exterieurs.filter((o) => o.type === 'chene'), (e, _a, x) => S.designer(e, { genre: 'abattre', exterieurId: x.id })),
   maison: (e, a) => {
     const p = point(e, a);
-    const r = M.creerPiece(e, p, { x: p.x + a.entre(2, 6), y: p.y + a.entre(2, 6) }, { angle: a.chance(0.5) ? 0 : a.entre(-1, 1) });
+    const r = tracerPiece(e, p, { x: p.x + a.entre(2, 6), y: p.y + a.entre(2, 6) }, { angle: a.chance(0.5) ? 0 : a.entre(-1, 1) });
     if (!r.ok || !a.chance(0.8)) return r;
     const h = r.etat.maisons[r.etat.maisons.length - 1]!;
     const q = M.poserOuverture(r.etat, { type: 'porte', maisonId: h.id, pieceId: h.pieces[0]!.id, cote: a.entier(0, 3), ou: a.suivant() });
@@ -64,7 +64,7 @@ const ORDRES: Record<string, Ordre> = {
   chantier: parmi((e) => e.simulation!.chantiers, (e, _a, c) => S.ordonner(e, J, { genre: 'chantier', chantierId: c.id })),
   finir: (e, a) => (a.chance(0.4) ? { ok: true, etat: pret(e) } : null),
   ameliorer: parmi((e) => e.meubles, (e, _a, m) => S.ameliorer(e, m.id, 'huile')),
-  etirer: parmi((e) => e.maisons, (e, a, h) => M.deplacerArete(e, h.id, h.pieces[0]!.id, a.entier(0, 3), a.entre(-2, 3))),
+  etirer: parmi((e) => e.maisons, (e, a, h) => tirerCote(e, h.id, h.pieces[0]!.id, a.entier(0, 3), a.entre(-2, 3))),
   route: (e, a) => M.creerTraceObjet(e, { type: a.choix(['route_terre', 'cloture_piquets']), points: [point(e, a), point(e, a)] }),
 };
 

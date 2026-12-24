@@ -1,5 +1,5 @@
 import { ANIMAUX, LIEUX, ROCHERS } from '../donnees/nature';
-import type { Catalogue, EntreeCatalogue, Taille } from './index';
+import { type Catalogue, type EntreeCatalogue, type Taille, ajouterSection } from './index';
 
 /**
  * La nature sauvage de la carte : rochers, lieux à découvrir, animaux. Elle n'est pas dans `listerCatalogue`, que le jeu lit
@@ -31,11 +31,5 @@ export function ajouterNature(c: Catalogue): Catalogue {
     { titre: 'Animaux', entrees: Object.entries(ANIMAUX).map(([id, f]) => entree(id, f.nom, [f])) },
     { titre: 'Rochers', entrees: Object.entries(ROCHERS).map(([id, f]) => entree(id, f.nom, f.modeles)) },
   ];
-  const nouvelles = groupes.flatMap((g) => g.entrees);
-  return {
-    ...c,
-    sections: [...c.sections, { id: 'nature', titre: 'Nature sauvage', phrase: 'Ce qu’on rencontre sur la carte en explorant.', groupes }],
-    nbElements: c.nbElements + nouvelles.length,
-    nbModeles: c.nbModeles + nouvelles.reduce((s, e) => s + e.modeles.length, 0),
-  };
+  return ajouterSection(c, { id: 'nature', titre: 'Nature sauvage', phrase: 'Ce qu’on rencontre sur la carte en explorant.', groupes });
 }

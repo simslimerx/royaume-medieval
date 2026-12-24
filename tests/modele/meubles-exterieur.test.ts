@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  changerExterieur, changerMeuble, changerTrace, creerTraceObjet, deplacerExterieur, deplacerMeuble, deplacerTrace, dupliquerExterieur, dupliquerMeuble, dupliquerTrace, etatInitial, lisserTrace,
-  pieceDuMeuble, poserExterieur, poserMeuble, poseMonde, supprimerExterieur, supprimerMeuble, supprimerTrace, tournerExterieur, tournerMaison, tournerMeuble,
-} from '../../src/modele';
+  changerExterieur, changerMeuble, changerTrace, creerTraceObjet, deplacerExterieur, deplacerMeuble, deplacerTrace, dupliquerExterieur, dupliquerMeuble, dupliquerTrace, lisserTrace,
+  pieceDuMeuble, poserExterieur, poserMeuble, poseMonde, supprimerExterieur, supprimerMeuble, supprimerTrace, tournerExterieur, tournerMaison, tournerMeuble } from '../../src/modele';
 import type { EtatJeu } from '../../src/jeu/contrat';
-import { distance, projeter } from '../../src/modele/geometrie';
+import { distance } from '../../src/modele/geometrie';
 import { creerAlea } from '../../src/rendu/alea';
 import type { Vec } from '../../src/rendu/contrat';
 import { troncons } from '../../src/rendu/exterieur/parcours';

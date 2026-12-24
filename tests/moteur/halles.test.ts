@@ -67,6 +67,22 @@ describe('murs libres', () => {
     expect(poseMurs(muret!, { 'muret-o0': ouvert }).cle).not.toBe(poseMurs(muret!, {}).cle);
     expect(poseBattant(ouverte!, 'ouverte-o0', ouvert).cle).not.toBe(poseBattant(ouverte!, 'ouverte-o0', FERME).cle);
   });
+  it('une porte de maison change la lumière qui sort, sans faire passer la maison pour un chantier', () => {
+    const plan = ETAT_MURS.maisons[0]!;
+    const etats = (ouverture: number) => ({ 'coude-o0': { ouverture, barree: false }, 'coude-o1': { ouverture: 0, barree: false } });
+    const [fermee, ouverte] = [0, 1].map((v) => poseMaison(plan, plan.pieces.map(() => 9), etats(v)));
+    expect(ouverte!.cle).not.toBe(fermee!.cle);
+    expect(ouverte!.fixe).toBe(fermee!.fixe);
+    const lueurs = (p: typeof fermee) => fabriquer({ type: 'fiche', cle: p!.cle, sujet: p!.sujet, palier: 32, variantes: ['jour'], deja: [] }).fiche!;
+    expect(lueurs(fermee).lumieresFermees).toHaveLength(0);
+    expect(lueurs(fermee).pastilles).toHaveLength(0);
+    expect(lueurs(ouverte).lumieresFermees.length).toBeGreaterThan(0);
+  });
+  it('peindre un sol dans une pièce change l’image de la maison', () => {
+    const plan = ETAT_MURS.maisons[0]!;
+    const peint = (x: number) => clePlan({ ...plan, dalles: [{ sol: 'pierre', x, y: 0, cases: { largeur: 2, hauteur: 1, lignes: [[0, 2]] } }] }).cle;
+    expect(new Set([clePlan(plan).cle, peint(0), peint(3)]).size).toBe(3);
+  });
   it('matériau, genre et sol en attente changent l’image', () => {
     const cles = [enclos!, { ...enclos!, murs: enclos!.murs!.map((m) => ({ ...m, materiau: 'pierre' })) }, { ...enclos!, murs: enclos!.murs!.map((m) => ({ ...m, genre: 'muret' as const })) }, { ...enclos!, souvenirs: ouverte!.souvenirs }].map((p) => poseMurs(p, {}).cle);
     expect(new Set(cles).size).toBe(4);

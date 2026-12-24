@@ -4,13 +4,13 @@ import { estAccroche } from './outils/mural';
 import type { Onglet } from './outils/types';
 
 /** Ce qu'on touche : une chose, ou un coin ou un mur d'une maison ou d'un enclos. */
-export type Touchee = Cible | CibleMur;
+export type Touchee = Cible;
 /** Ce que le joueur a choisi. Un coin ou un mur est une « partie » de la maison choisie, pas une sélection à part. */
-export type Choisie = Exclude<Cible, { genre: 'sommet' | 'mur' }>;
+export type Choisie = Exclude<Cible, CibleMur>;
 
 export const estPartieDeMur = (c: Cible | CibleMur): c is CibleMur => c.genre === 'coin' || c.genre === 'pan';
-/** Les anciennes cibles de coin et de mur, que rend encore parfois le modèle, valent leur maison. */
-export const enChoisie = (c: Cible | CibleMur): Choisie => (estPartieDeMur(c) || c.genre === 'sommet' || c.genre === 'mur' ? { genre: 'maison', maisonId: c.maisonId } : c);
+/** Un coin ou un mur vaut sa maison. */
+export const enChoisie = (c: Cible): Choisie => (estPartieDeMur(c) ? { genre: 'maison', maisonId: c.maisonId } : c);
 
 /** La maison d'une pièce ; toute autre chose telle quelle. */
 export const enMaison = (c: Choisie): Choisie => (c.genre === 'piece' ? { genre: 'maison', maisonId: c.maisonId } : c);

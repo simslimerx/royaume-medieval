@@ -175,6 +175,8 @@ export interface OptionsMeuble {
   h?: number;
   /** Couleur principale : couverture, tapis, nappe, ou bois quand il n'y a pas de tissu. */
   teinte?: string;
+  /** Objet mural qui a perdu son mur (trophée, torche sur support) : posé à plat par terre, éteint. Sans effet sur les autres meubles. */
+  decroche?: boolean;
   /**
    * Finition offerte à ce meuble ; par défaut celle de sa fiche. Elle embellit le bâti, ou, sur les meubles de pierre et de
    * métal (`amelioration: 'garniture'`), ajoute des accessoires si elle est plus riche que celle de la fiche.
@@ -200,6 +202,7 @@ function preparer(fiche: FicheMeuble, o: OptionsMeuble): Plan {
     graine,
     modele: (((Math.trunc(o.modele ?? 0) || 0) % n) + n) % n,
     teinte: o.teinte,
+    decroche: o.decroche,
     finition: origine,
     bati: garnie || fiche.finitionVisible === false || !o.finition ? origine : offerte,
     // Sculpté, marqueté, doré, serti : crans 1 à 4.

@@ -7,6 +7,8 @@ export interface DemandePose {
   graine: number;
   modele: number;
   teinte?: string;
+  /** Objet mural sans mur : couché par terre, éteint. Lu par l'enseigne et la lanterne murale. */
+  decroche?: boolean;
   /** Surface à écrire du modèle choisi, si l'objet en a une, et ce que le joueur y a écrit. */
   surface?: TexteLibre;
   texte?: string;

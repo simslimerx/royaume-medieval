@@ -9,7 +9,7 @@ import { mursMonde } from '../../src/modele/murs-monde';
 import { noyau } from '../../src/modele/regles';
 import { creerAlea } from '../../src/rendu/alea';
 import { brancher } from './fausse-carte';
-import { geler, ok, p, refus } from './outils';
+import { geler, ok, p, refus, tracerPiece } from './outils';
 
 type Reussi = Extract<M.ResultatMur, { ok: true }>;
 const bien = (r: M.ResultatMur): Reussi => {
@@ -249,7 +249,7 @@ describe('bouger, tourner, copier un bâti entier', () => {
     expect(r.etat.meubles).toBe(e.meubles);
     verifier(r.etat);
     const loin = ok(M.deplacerMaison(e, id, p(50, 0)));
-    expect([loin.bloque, loin.avis]).toEqual([true, M.RAISONS_MUR.terrain]);
+    expect([loin.bloque, loin.avis]).toEqual([true, 'La pièce sort du terrain.']);
     expect(M.versMonde(loin.etat.maisons[0]!, p(0, 0)).x).toBeGreaterThan(10);
     const t = ok(M.tournerMaison(e, id, 0.5));
     expect(t.etat.maisons[0]!.angle).toBeCloseTo(0.5);
@@ -315,10 +315,10 @@ describe('bouger, tourner, copier un bâti entier', () => {
   });
 
   it('une maison d’avant les murs ne traverse pas une enceinte', () => {
-    const e = ok(M.creerPiece(tracer(vide(), [[10, 2], [10, 18]]), p(3, 5), p(7, 9))).etat;
+    const e = ok(tracerPiece(tracer(vide(), [[10, 2], [10, 18]]), p(3, 5), p(7, 9))).etat;
     const r = ok(M.deplacerMaison(e, e.maisons[0]!.id, p(5, 0)));
     expect(r.bloque).toBe(true);
-    expect(refus(M.creerPiece(e, p(8, 12), p(13, 16), { aimant: false })).raison).toBe('Un mur passe à cet endroit.');
+    expect(refus(tracerPiece(e, p(8, 12), p(13, 16))).raison).toBe('Cette maison chevaucherait la maison voisine.');
   });
 });
 

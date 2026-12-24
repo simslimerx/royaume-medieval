@@ -277,78 +277,108 @@ export function cageOiseau(p: Plan) {
 
 /** Trophée de chasse : écusson au mur, tête empaillée tournée vers la pièce. */
 export function tropheeChasse(p: Plan) {
-  const { l, h, modele, graine } = p;
+  const { h, modele, graine } = p;
   const y0 = -h / 2;
   const bois = p.nuance('#7a4b2d', 1, 0.08);
   const poil = p.nuance(['#a06a3f', '#5b4a42', '#b59a72'][modele]!, 2, 0.06);
   const masse = rectangleArrondi(0, y0 + h * 0.36, 0.34, h * 0.7, 0.1);
+  const tete = (ctx: Ctx): void => peindreTete(ctx, modele, y0, poil, graine);
+  if (p.decroche) {
+    // Couché sur le dos : l'écusson se voit enfin de face, sous la tête.
+    const a = (p.tirage(21) - 0.5) * 0.9;
+    const m = symetrique([[0, y0 + 0.005], [0.1, y0 + 0.03], [0.2, y0 + 0.015], [0.215, y0 + 0.16], [0.2, y0 + 0.31], [0.12, y0 + 0.43], [0, y0 + 0.495]]);
+    const tourne = (q: Vec): Vec => ({ x: Math.cos(a) * q.x - Math.sin(a) * q.y, y: Math.sin(a) * q.x + Math.cos(a) * q.y });
+    return [objetMeuble({ ...p, fiche: { ...p.fiche, hauteur: 0.16 } }, m.map(tourne), (ctx) => {
+      ctx.rotate(a);
+      remplir(ctx, m, bois);
+      ctx.save();
+      tracer(ctx, m);
+      ctx.clip();
+      for (let i = 0; i < 20; i++) {
+        const x = (i / 19 - 0.5) * 0.42;
+        filet(ctx, v([[x, y0], [x + (hacher(graine, i, 51) - 0.5) * 0.02, y0 + 0.25], [x, y0 + 0.5]]), alpha(i % 3 ? assombrir(bois, 0.55) : eclaircir(bois, 0.5), 0.32), 0.007);
+      }
+      ctx.restore();
+      biseau(ctx, m, 0.024, 1);
+      const moulure = m.map((q) => ({ x: q.x * 0.84, y: y0 + 0.24 + (q.y - y0 - 0.24) * 0.86 }));
+      filet(ctx, moulure.map((q) => ({ x: q.x + 0.005, y: q.y + 0.006 })), alpha(PALETTE.jour, 0.4), 0.01, true);
+      filet(ctx, moulure, alpha(PALETTE.encre, 0.7), 0.011, true);
+      contourEncre(ctx, m, { ep: 0.026, graine });
+      tete(ctx);
+    })];
+  }
   return [objetMeuble(p, masse, (ctx) => {
     // L'écusson, vu par la tranche, et ses deux moulures.
     latte(ctx, 0, y0 + 0.03, 0.42, 0.06, bois, { graine, usure: 0.1, ep: 0.022 });
     latte(ctx, 0, y0 + 0.065, 0.32, 0.03, eclaircir(bois, 0.2), { graine: graine + 1, usure: 0.1, ep: 0.016 });
-    const os = (pts: readonly (readonly [number, number])[], w: number, teinte: string): void => {
-      for (const s of [-1, 1]) {
-        const q = courbe(v(pts.map(([x, y]) => [s * x, y] as const)), 6);
-        filet(ctx, q.map((t) => ({ x: t.x + 0.014, y: t.y + 0.02 })), alpha(PALETTE.fondOmbre, 0.35), w);
-        filet(ctx, q, PALETTE.encre, w + 0.022);
-        filet(ctx, q, teinte, w);
-        filet(ctx, q.map((t) => ({ x: t.x - w * 0.15, y: t.y - w * 0.18 })), alpha('#fff4d6', 0.55), w * 0.25);
-      }
-    };
-    const cou = symetrique([[0, y0 + 0.06], [0.125, y0 + 0.08], [0.115, y0 + 0.17], [0.07, y0 + 0.25]]);
-    ombreContact(ctx, cou, 0.04, 0.5);
-    remplir(ctx, cou, assombrir(poil, 0.12));
-    for (let i = 0; i < 16; i++) filet(ctx, v([[(hacher(graine, i) - 0.5) * 0.18, y0 + 0.09 + hacher(graine, i, 1) * 0.1], [(hacher(graine, i) - 0.5) * 0.15, y0 + 0.13 + hacher(graine, i, 1) * 0.1]]), alpha(assombrir(poil, 0.6), 0.6), 0.008);
-    bomber(ctx, cou, 0.5);
-    contourEncre(ctx, cou, { ep: 0.02, graine });
-    // Oreilles.
+    tete(ctx);
+  })];
+}
+
+/** Tête empaillée, cou, oreilles, bois ou cornes, museau vers y positif. `y0` : le dos de l'écusson. */
+function peindreTete(ctx: Ctx, modele: number, y0: number, poil: string, graine: number): void {
+  const os = (pts: readonly (readonly [number, number])[], w: number, teinte: string): void => {
     for (const s of [-1, 1]) {
-      const o = ovale(s * 0.115, y0 + 0.235, 0.062, 0.027, graine, 0.02, s * (modele === 1 ? -0.7 : -0.2), 20);
-      remplir(ctx, o, poil);
-      filet(ctx, o, PALETTE.encre, 0.015, true);
-      remplir(ctx, ovale(s * 0.115, y0 + 0.238, 0.036, 0.012, 1, 0, s * (modele === 1 ? -0.7 : -0.2), 14), '#d9b79a');
+      const q = courbe(v(pts.map(([x, y]) => [s * x, y] as const)), 6);
+      filet(ctx, q.map((t) => ({ x: t.x + 0.014, y: t.y + 0.02 })), alpha(PALETTE.fondOmbre, 0.35), w);
+      filet(ctx, q, PALETTE.encre, w + 0.022);
+      filet(ctx, q, teinte, w);
+      filet(ctx, q.map((t) => ({ x: t.x - w * 0.15, y: t.y - w * 0.18 })), alpha('#fff4d6', 0.55), w * 0.25);
     }
-    const large = modele === 1 ? 1.35 : 1;
-    const tete = symetrique([[0, y0 + 0.19], [0.062 * large, y0 + 0.21], [0.066 * large, y0 + 0.275], [0.043 * large, y0 + 0.36], [0.036 * large, y0 + 0.43], [0, y0 + 0.455]]);
-    ombreContact(ctx, tete, 0.045, 0.55);
-    remplir(ctx, tete, poil);
-    bomber(ctx, tete, 0.5);
-    contourEncre(ctx, tete, { ep: 0.022, graine });
-    for (const s of [-1, 1]) remplir(ctx, ovale(s * 0.047 * large, y0 + 0.29, 0.011, 0.014, 1, 0, 0, 10), PALETTE.encre);
-    if (modele === 1) {
-      // Sanglier : crinière hérissée, boutoir, défenses.
-      for (let i = 0; i < 9; i++) filet(ctx, v([[0, y0 + 0.08 + i * 0.022], [(i % 2 ? 1 : -1) * 0.03, y0 + 0.07 + i * 0.022]]), '#2c2426', 0.013);
-      const groin = ovale(0, y0 + 0.44, 0.045, 0.026, 1, 0.01, 0, 20);
-      remplir(ctx, groin, '#c08d80');
-      filet(ctx, groin, PALETTE.encre, 0.015, true);
-      for (const s of [-1, 1]) remplir(ctx, ovale(s * 0.016, y0 + 0.443, 0.007, 0.009, 1, 0, 0, 8), PALETTE.encre);
-      os([[0.045, y0 + 0.375], [0.095, y0 + 0.4], [0.105, y0 + 0.45]], 0.02, '#f4ead0');
+  };
+  const cou = symetrique([[0, y0 + 0.06], [0.125, y0 + 0.08], [0.115, y0 + 0.17], [0.07, y0 + 0.25]]);
+  ombreContact(ctx, cou, 0.04, 0.5);
+  remplir(ctx, cou, assombrir(poil, 0.12));
+  for (let i = 0; i < 16; i++) filet(ctx, v([[(hacher(graine, i) - 0.5) * 0.18, y0 + 0.09 + hacher(graine, i, 1) * 0.1], [(hacher(graine, i) - 0.5) * 0.15, y0 + 0.13 + hacher(graine, i, 1) * 0.1]]), alpha(assombrir(poil, 0.6), 0.6), 0.008);
+  bomber(ctx, cou, 0.5);
+  contourEncre(ctx, cou, { ep: 0.02, graine });
+  // Oreilles.
+  for (const s of [-1, 1]) {
+    const o = ovale(s * 0.115, y0 + 0.235, 0.062, 0.027, graine, 0.02, s * (modele === 1 ? -0.7 : -0.2), 20);
+    remplir(ctx, o, poil);
+    filet(ctx, o, PALETTE.encre, 0.015, true);
+    remplir(ctx, ovale(s * 0.115, y0 + 0.238, 0.036, 0.012, 1, 0, s * (modele === 1 ? -0.7 : -0.2), 14), '#d9b79a');
+  }
+  const large = modele === 1 ? 1.35 : 1;
+  const tete = symetrique([[0, y0 + 0.19], [0.062 * large, y0 + 0.21], [0.066 * large, y0 + 0.275], [0.043 * large, y0 + 0.36], [0.036 * large, y0 + 0.43], [0, y0 + 0.455]]);
+  ombreContact(ctx, tete, 0.045, 0.55);
+  remplir(ctx, tete, poil);
+  bomber(ctx, tete, 0.5);
+  contourEncre(ctx, tete, { ep: 0.022, graine });
+  for (const s of [-1, 1]) remplir(ctx, ovale(s * 0.047 * large, y0 + 0.29, 0.011, 0.014, 1, 0, 0, 10), PALETTE.encre);
+  if (modele === 1) {
+    // Sanglier : crinière hérissée, boutoir, défenses.
+    for (let i = 0; i < 9; i++) filet(ctx, v([[0, y0 + 0.08 + i * 0.022], [(i % 2 ? 1 : -1) * 0.03, y0 + 0.07 + i * 0.022]]), '#2c2426', 0.013);
+    const groin = ovale(0, y0 + 0.44, 0.045, 0.026, 1, 0.01, 0, 20);
+    remplir(ctx, groin, '#c08d80');
+    filet(ctx, groin, PALETTE.encre, 0.015, true);
+    for (const s of [-1, 1]) remplir(ctx, ovale(s * 0.016, y0 + 0.443, 0.007, 0.009, 1, 0, 0, 8), PALETTE.encre);
+    os([[0.045, y0 + 0.375], [0.095, y0 + 0.4], [0.105, y0 + 0.45]], 0.02, '#f4ead0');
+  } else {
+    const nez = ovale(0, y0 + 0.435, 0.03, 0.02, 1, 0.01, 0, 18);
+    remplir(ctx, nez, '#2b2228');
+    if (modele === 0) {
+      // Grands bois de cerf, étalés.
+      const bois2 = '#d8b98a';
+      os([[0.12, y0 + 0.17], [0.15, y0 + 0.29]], 0.022, bois2);
+      os([[0.21, y0 + 0.125], [0.25, y0 + 0.27]], 0.022, bois2);
+      os([[0.31, y0 + 0.13], [0.35, y0 + 0.26]], 0.02, bois2);
+      os([[0.33, y0 + 0.14], [0.42, y0 + 0.17]], 0.018, bois2);
+      os([[0.035, y0 + 0.215], [0.1, y0 + 0.165], [0.22, y0 + 0.115], [0.34, y0 + 0.135], [0.415, y0 + 0.075]], 0.03, bois2);
     } else {
-      const nez = ovale(0, y0 + 0.435, 0.03, 0.02, 1, 0.01, 0, 18);
-      remplir(ctx, nez, '#2b2228');
-      if (modele === 0) {
-        // Grands bois de cerf, étalés.
-        const bois2 = '#d8b98a';
-        os([[0.12, y0 + 0.17], [0.15, y0 + 0.29]], 0.022, bois2);
-        os([[0.21, y0 + 0.125], [0.25, y0 + 0.27]], 0.022, bois2);
-        os([[0.31, y0 + 0.13], [0.35, y0 + 0.26]], 0.02, bois2);
-        os([[0.33, y0 + 0.14], [0.42, y0 + 0.17]], 0.018, bois2);
-        os([[0.035, y0 + 0.215], [0.1, y0 + 0.165], [0.22, y0 + 0.115], [0.34, y0 + 0.135], [0.415, y0 + 0.075]], 0.03, bois2);
-      } else {
-        // Bouquetin : deux longues cornes annelées, recourbées.
-        const c = '#8d7355';
-        os([[0.032, y0 + 0.225], [0.11, y0 + 0.13], [0.24, y0 + 0.1], [0.35, y0 + 0.17], [0.375, y0 + 0.285]], 0.045, c);
-        for (const s of [-1, 1]) {
-          const q = courbe(v([[s * 0.032, y0 + 0.225], [s * 0.11, y0 + 0.13], [s * 0.24, y0 + 0.1], [s * 0.35, y0 + 0.17], [s * 0.375, y0 + 0.285]]), 6);
-          for (let i = 2; i < q.length - 2; i += 2) {
-            const a = Math.atan2(q[i + 1]!.y - q[i]!.y, q[i + 1]!.x - q[i]!.x) + Math.PI / 2;
-            filet(ctx, [{ x: q[i]!.x - Math.cos(a) * 0.021, y: q[i]!.y - Math.sin(a) * 0.021 }, { x: q[i]!.x + Math.cos(a) * 0.021, y: q[i]!.y + Math.sin(a) * 0.021 }], alpha(PALETTE.encre, 0.75), 0.009);
-          }
+      // Bouquetin : deux longues cornes annelées, recourbées.
+      const c = '#8d7355';
+      os([[0.032, y0 + 0.225], [0.11, y0 + 0.13], [0.24, y0 + 0.1], [0.35, y0 + 0.17], [0.375, y0 + 0.285]], 0.045, c);
+      for (const s of [-1, 1]) {
+        const q = courbe(v([[s * 0.032, y0 + 0.225], [s * 0.11, y0 + 0.13], [s * 0.24, y0 + 0.1], [s * 0.35, y0 + 0.17], [s * 0.375, y0 + 0.285]]), 6);
+        for (let i = 2; i < q.length - 2; i += 2) {
+          const a = Math.atan2(q[i + 1]!.y - q[i]!.y, q[i + 1]!.x - q[i]!.x) + Math.PI / 2;
+          filet(ctx, [{ x: q[i]!.x - Math.cos(a) * 0.021, y: q[i]!.y - Math.sin(a) * 0.021 }, { x: q[i]!.x + Math.cos(a) * 0.021, y: q[i]!.y + Math.sin(a) * 0.021 }], alpha(PALETTE.encre, 0.75), 0.009);
         }
       }
     }
-    if (modele === 2) for (const s of [-1, 1]) filet(ctx, v([[s * 0.012, y0 + 0.455], [s * 0.004, y0 + 0.485]]), '#5a4636', 0.014);
-  })];
+  }
+  if (modele === 2) for (const s of [-1, 1]) filet(ctx, v([[s * 0.012, y0 + 0.455], [s * 0.004, y0 + 0.485]]), '#5a4636', 0.014);
 }
 
 export function instrument(p: Plan) {

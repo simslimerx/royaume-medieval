@@ -1,14 +1,14 @@
 import { OUVERTURES } from '../donnees/ouvertures';
 import type { Cible, EtatJeu } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
-import { ENTRE_OUVERTURES, LARGEURS, MARGE_ANGLE, placeLibre } from './assemblage';
+import { ENTRE_OUVERTURES, LARGEURS, MARGE_ANGLE, placeLibre } from './places';
 import { type PieceSansEntree, sansEntree } from './entrees';
 import { type Numeros, batiDe, batis, oublierBattants } from './etat';
 import { distance, estPoint, fois, moins, plus, projeter, versLocal, versMonde } from './geometrie';
 import { panDe } from './graphe';
 import { batisAutour, boitePoint } from './index-spatial';
 import { numeroteur, trouverBati } from './murs';
-import { type Ouverture, type PlanMurs, estEnMurs, placerOuvertures } from './plan';
+import { type Ouverture, type PlanMurs, TOLERANCE, estEnMurs, placerOuvertures, segmentsMur } from './plan';
 import { accorder } from './pont';
 import { PROPRIETAIRE_JOUEUR, proprietaireDe } from './portes';
 import { remplacerBati } from './retouches';
@@ -167,7 +167,7 @@ export function glisserOuverture(etat: EtatJeu, maisonId: string, ouvertureId: s
 }
 
 /** Emmène une ouverture sur le mur le plus proche de `point`, même d'une autre maison à soi. */
-export function emmenerOuverture(etat: EtatJeu, maisonId: string, ouvertureId: string, point: Vec, rayon = Infinity): ResultatDetaille {
+export function deplacerOuverture(etat: EtatJeu, maisonId: string, ouvertureId: string, point: Vec, rayon = Infinity): ResultatDetaille {
   const t = trouver(etat, maisonId, ouvertureId);
   if ('ok' in t) return t;
   if (!estPoint(point)) return echec(POSITION_ILLISIBLE);
@@ -233,7 +233,7 @@ export function reglerLargeur(etat: EtatJeu, maisonId: string, ouvertureId: stri
 }
 
 /** Change la largeur, fait d'une porte une fenêtre ou l'inverse, ou retire et remet le battant (`libre`). */
-export function transformerOuverture(etat: EtatJeu, maisonId: string, ouvertureId: string, choix: { largeur?: number; type?: Ouverture['type']; libre?: boolean; style?: string | null }): ResultatDetaille {
+export function changerOuverture(etat: EtatJeu, maisonId: string, ouvertureId: string, choix: { largeur?: number; type?: Ouverture['type']; libre?: boolean; style?: string | null }): ResultatDetaille {
   const t = trouver(etat, maisonId, ouvertureId);
   if ('ok' in t) return t;
   const { m, n, o } = t;
@@ -257,7 +257,7 @@ export function transformerOuverture(etat: EtatJeu, maisonId: string, ouvertureI
   return !change && memePlace(r, o) ? surPlace(etat, cible) : { ok: true, etat: finir(etat, m, remplacee(m, r), n), cible };
 }
 
-export function oterOuverture(etat: EtatJeu, maisonId: string, ouvertureId: string): ResultatDetaille {
+export function supprimerOuverture(etat: EtatJeu, maisonId: string, ouvertureId: string): ResultatDetaille {
   const t = trouver(etat, maisonId, ouvertureId);
   return 'ok' in t ? t : { ok: true, etat: finir(etat, t.m, t.m.ouvertures.filter((x) => x.id !== ouvertureId), t.n) };
 }
@@ -267,3 +267,30 @@ export function piecesSansEntree(etat: EtatJeu, maisonId: string): PieceSansEntr
   const m = batiDe(etat, maisonId);
   return m && estEnMurs(m) ? sansEntree(m) : [];
 }
+
+/** Une porte, une fenêtre ou un passage à poser : sur un mur (`murId`), ou sur le côté d'une pièce (`pieceId`, `cote`). */
+export type DemandeOuverture = (Omit<DemandeOuvertureMur, 'murId'> & { pieceId: string; cote: number }) | DemandeOuvertureMur;
+
+/** Pose une porte, une fenêtre ou un passage sur un mur, au plus près de l'endroit demandé (rétréci si la place manque un peu). */
+export function poserOuverture(etat: EtatJeu, demande: DemandeOuverture): ResultatDetaille {
+  if ('murId' in demande) return poserSurMur(etat, demande);
+  const m = batiDe(etat, demande.maisonId);
+  if (!m) return echec(PAS_DE_MUR);
+  const piece = m.pieces.find((p) => p.id === demande.pieceId);
+  const [a, b] = [piece?.contour[demande.cote], piece?.contour[(demande.cote + 1) % (piece?.contour.length ?? 1)]];
+  if (!a || !b) return echec(PAS_DE_MUR);
+  // Les murs de ce côté : une cloison qui s'y appuie, de l'autre bord, en fait plusieurs.
+  const murs = segmentsMur(m).filter((s) => [s.a, s.b].every((p) => projeter(p, a, b).d <= TOLERANCE)).map((s) => s.murId!);
+  if (!murs.length) return echec(PAS_DE_MUR);
+  const { type, maisonId, ou, largeur, style } = demande;
+  const point = typeof ou === 'number' ? (Number.isFinite(ou) ? versMonde(m, plus(a, fois(moins(b, a), Math.max(0, Math.min(1, ou))))) : { x: NaN, y: NaN }) : ou;
+  return poserSurMur(etat, { type, maisonId, murId: murs[0]!, ou: point, largeur, style }, murs);
+}
+/** Pose une ouverture sur le mur le plus proche du point touché ; s'il n'y a pas la place, sur le mur voisin le plus proche qui l'a. */
+export function poserOuvertureAuPoint(etat: EtatJeu, type: Ouverture['type'], point: Vec, rayon: number, largeur?: number, style?: string, libre?: boolean): ResultatDetaille {
+  return poserPresDe(etat, { type, largeur, style, libre }, point, rayon)
+    ?? echec(`Touche un mur pour y poser ${nom({ type, ...(libre && { libre: true as const }) })}.`, estPoint(point) ? [point] : undefined);
+}
+
+/** Change le modèle d'une porte ou d'une fenêtre ; `null` revient au dessin par défaut. */
+export const changerStyleOuverture = (etat: EtatJeu, cible: Extract<Cible, { genre: 'ouverture' }>, style: string | null): ResultatDetaille => changerOuverture(etat, cible.maisonId, cible.ouvertureId, { style });

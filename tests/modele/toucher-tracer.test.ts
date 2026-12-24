@@ -110,7 +110,7 @@ describe('la chaîne', () => {
     expect(finie).toBe(true);
     expect(h.passe).toHaveLength(4);
     expect(h.present.maisons[0]!.pieces[0]).toMatchObject({ sol: 'brique', mur: 'pierre' });
-    expect(M.mesuresPiece(h.present, h.present.maisons[0]!.id, h.present.maisons[0]!.pieces[0]!.id)!.surface).toBeCloseTo(32);
+    expect(Object.values(M.solsDedans(h.present.maisons[0]!)[0]!.surfaces)[0]).toBeCloseTo(32);
     // Annuler le dernier mur, et repartir du coin d'avant.
     h = M.annuler(h);
     const recule = M.reculerChaine(chaine)!;
@@ -231,7 +231,7 @@ describe('toucher', () => {
     const cibles = [p(4, 3), p(9, 9)].map((q) => M.quoiSous(e, q, { tolerance: 0.4 }).find((c) => c.genre === 'piece'));
     expect(cibles[0]).toEqual(cibles[1]);
     expect(M.contourCible(e, cibles[0]!)!.points).toHaveLength(6);
-    expect(M.mesuresPiece(e, m.id, m.pieces[0]!.id)).toMatchObject({ surface: expect.closeTo(56, 6), cotes: { length: 6 } });
+    expect(Object.values(M.solsDedans(m)[0]!.surfaces)).toEqual([expect.closeTo(56, 6)]);
     // Ni coin ni mur sur la découpe intérieure.
     expect(M.quoiSous(e, p(4, 7), { tolerance: 0.4 }).map((c) => c.genre)).toEqual(['piece', 'maison']);
   });

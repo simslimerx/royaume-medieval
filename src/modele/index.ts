@@ -3,27 +3,25 @@ export type { EtatModele } from './etat'; // = EtatJeu, gardé pour compatibilit
 export { batiDe, batis, contoursMonde, etatInitial, maisonDe, pieceDe, pieceDuMeuble, pieceSous, poseMonde, tailleMeuble, tousLesIds } from './etat';
 export { etatDeDemonstration } from './demonstration';
 export type { Faute, ResultatDetaille } from './resultat';
-export type { Coin, GenreMur, Habitude, HabitudeVolets, Mur, Ouverture, OuverturePlacee, Piece, PlanMaison, PlanMurs, Salle, SalleOuverte, SegmentMur } from './plan';
+export type { Coin, GenreMur, Habitude, HabitudeVolets, Mur, Ouverture, OuverturePlacee, Piece, PlanMaison, PlanMurs, Salle, SalleOuverte, SegmentMur, SolPeint } from './plan';
 export { SANS_SOL, estEnMurs, placerOuvertures, segmentsMur } from './plan';
 export { estHalle, facade } from './halles';
 export { versLocal, versMonde } from './geometrie';
-export { LARGEURS } from './assemblage';
+export { LARGEURS } from './places';
 export { PORTEE_MURALE, estMeubleMural } from './muraux';
 export { JEU_OBJET, empriseObjet } from './regles';
 export { ANGLE_MIN, ARETE_MIN, LARGEUR_MIN, SURFACE_MIN } from './regles';
 
 export type { Aimant, OptionsAimant, OptionsRotation, SensAimant } from './aimants';
-export { PAS_GRILLE, PAS_ROTATION, PORTEES, aimanterAngle, aimanterArete, aimanterContours, aimanterDeplacement, aimanterExterieur, aimanterMeuble, aimanterPoint, aimanterRotation, aimanterSommet } from './aimants';
+export { JOUR_MIN, PAS_GRILLE, PORTEES, aimanterAngle, aimanterContours, aimanterDeplacement, aimanterExterieur, aimanterMeuble } from './aimants';
 
-export type { OptionsEtirement, OptionsGeste } from './pieces';
-export {
-  changerMur, changerOuverture, changerPiece, changerSol, changerStyleOuverture, couperCoin, creerPiece, deplacerArete, deplacerMaison, deplacerOuverture, deplacerPiece, deplacerSommet, detacherPiece,
-  dupliquerMaison, dupliquerPiece, insererSommet, poserPlan, poserOuverture, poserOuvertureAuPoint, supprimerOuverture, supprimerPiece, supprimerSommet, tournerMaison, tournerPiece,
-} from './anciennes';
-export { JOUR_MIN, angleDeTrace, distanceAuMur, rectangleTrace } from './pieces';
+export type { OptionsGeste } from './resultat';
+export { poserPlan } from './plans';
 export { centreBati as centreMaison } from './retouches';
 export { changerToit, supprimerMaison } from './maisons';
-export { changerGenreMur, changerMateriauMur, deplacerCoin, deplacerPan, distanceMur, normaleMur } from './retouches';
+export { objetsDecroches } from './raccrocher';
+export { PORTEE_PANCARTE, deplacerCoin, deplacerMaison, deplacerPan, dupliquerMaison, maisonDePancarte, pancartesDe, tournerMaison } from './pancartes';
+export { changerGenreMur, changerMateriauMur, changerMur, changerPiece, changerSol, distanceMur, normaleMur } from './retouches';
 export type { OptionsMur, ResultatMur } from './murs';
 export type { CibleBord, OptionsToucheMur, ToucheMur } from './toucher-murs';
 export { PORTEES_MUR, contourMur, memeTouche, mursSous, poigneesMurs } from './toucher-murs';
@@ -32,13 +30,13 @@ export { NOMS_AIMANT, aimanterCoin, aimanterPan, aimanterTrait } from './aimants
 export type { Chaine, OutilChaine, ResultatChaine } from './chaine';
 export { avancerChaine, nouvelleChaine, reculerChaine, viserChaine } from './chaine';
 export { RAISONS_MUR, couperMur, fermerMurs, murExiste, poserMur, supprimerMur } from './murs';
-export type { EndroitMur } from './ouvertures';
-export type { DemandeOuverture } from './anciennes';
-export type { DemandeOuvertureMur } from './ouvertures-murs';
-export { RAISONS_OUVERTURE, bordsOuverture, bornesLargeur, glisserOuverture, piecesSansEntree, reglerLargeur } from './ouvertures-murs';
+export type { DemandeOuverture, DemandeOuvertureMur } from './ouvertures-murs';
+export {
+  RAISONS_OUVERTURE, bordsOuverture, bornesLargeur, changerOuverture, changerStyleOuverture, deplacerOuverture, glisserOuverture, piecesSansEntree, poserOuverture, poserOuvertureAuPoint, reglerLargeur,
+  supprimerOuverture,
+} from './ouvertures-murs';
 export type { PieceSansEntree } from './entrees';
 export { estPortillon, typeDuStyle } from './styles';
-export { murSous } from './ouvertures';
 export type { BattantLu, EtatsOuvertures, Moment, OuvertSurDehors, Passant } from './portes';
 export {
   HABITUDES, HABITUDES_VOLETS, HABITUDE_DEFAUT, HABITUDE_VOLETS_DEFAUT, PROPRIETAIRE_JOUEUR, REGLES_PORTES, aDesVolets, barreeSelon, barrerPorte, basculerBattant, battantDe, battantSous, battantsDe, debarrerPorte,
@@ -56,7 +54,7 @@ export type { TraceEcrite } from './texte';
 export { changerTexte, longueurTexte, nettoyerTexte, porteUnTexte, texteDe } from './texte';
 
 export type { OptionsRecherche, Poignee } from './cibles';
-export { TOLERANCE_MUR_MAX, centreCible, contourCible, contourMaison, memeCible, contourNature, mesuresPiece, natureSous, poignees, quoiSous } from './cibles';
+export { TOLERANCE_MUR_MAX, centreCible, contourCible, contourMaison, memeCible, contourNature, natureSous, poignees, quoiSous } from './cibles';
 
 export type { Case } from './masque';
 export { boiteMasque, contientCase, contientPlage, nombreCases } from './masque';
@@ -68,6 +66,8 @@ export type { Devis, DevisDebroussaillage } from './territoire';
 export { agrandirTerrain, blocsVisibles, boiteTerrain, casesDuPinceau, debroussailler, deplacerSauvage, devisDebroussaillage, devisTerrain, enleverSauvage, nouvellePartieCarte, rendreTerrain, surfaceTerrain } from './territoire';
 export { prixCase, prixZone } from './prix-terrain';
 export type { DevisSol } from './dallage';
+export type { SolDeSalle } from './sols-dedans';
+export { solsDedans } from './sols-dedans';
 export { PINCEAUX_SOL, RAISONS_SOL, boiteDallage, casesPinceauSol, casesZone, coutSol, devisDallages, devisSol, gommerSol, peindreSol, remplirSol, solPeintEn } from './dallage';
 export { PONT_MAX, estRoute } from './ponts';
 

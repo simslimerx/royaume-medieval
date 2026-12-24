@@ -1,3 +1,4 @@
+import type { Masque } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { ouverturesDuGraphe, segmentsDuGraphe } from './segments-graphe';
 
@@ -84,6 +85,17 @@ export interface Ouverture {
   surMur?: number;
 }
 
+/**
+ * Un sol peint dans une maison, par-dessus celui des pièces : toutes les cases d'un même matériau, dans le repère de la maison.
+ * La case (i, j) de `cases` va de ((x + i) ; (y + j)) × COTE_DALLE à une case plus loin ; `x` et `y` peuvent être négatifs.
+ */
+export interface SolPeint {
+  sol: string;
+  x: number;
+  y: number;
+  cases: Masque;
+}
+
 /** Quand on barre (verrouille) ses portes : dès qu'on sort (et la nuit), la nuit seulement, ou jamais. */
 export type Habitude = 'sortie' | 'nuit' | 'jamais';
 /** Quand on ferme ses volets : quand on dort, dès la nuit, ou jamais. */
@@ -111,6 +123,8 @@ export interface PlanMaison {
   salles?: readonly Salle[];
   /** Salles dont un mur a été retiré, tant qu'elles ne sont pas refermées. */
   souvenirs?: readonly SalleOuverte[];
+  /** Sols peints dedans, un par matériau. Une case n'a jamais qu'un seul sol. À lire par `solsDedans`. Absent : aucun. */
+  dalles?: readonly SolPeint[];
 }
 /** Une maison faite de murs. */
 export type PlanMurs = PlanMaison & Required<Pick<PlanMaison, 'coins' | 'murs' | 'salles'>>;

@@ -1,10 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DUREE_JOUR_S, type EtatJeu, type Horloge } from '../../src/jeu/contrat';
 import {
-  type Support, aimanterAngle, aimanterExterieur, aimanterRotation, avancer, changerTexte, contoursMonde, creerPiece, deplacerArete, deplacerExterieur, deplacerMaison, deplacerSommet, deserialiser,
-  etatInitial, facteurVitesse, insererSommet, magasinPartie, poserExterieur, poserMeuble, reglerHeure, reglerVitesse, serialiser, supportLocal, supportMemoire, tournerMaison,
-} from '../../src/modele';
-import { avecPieces, geler, maison, ok, p, refus } from './outils';
+  type Support, aimanterAngle, aimanterExterieur, avancer, changerTexte, contoursMonde, deplacerExterieur, deplacerMaison, deserialiser,
+  etatInitial, facteurVitesse, magasinPartie, poserExterieur, reglerHeure, reglerVitesse, serialiser, supportLocal, supportMemoire, tournerMaison } from '../../src/modele';
+import { avecPieces, geler, maison, ok, p, refus, tirerCote, tracerPiece } from './outils';
 
 /** Un cas par point de la vérification du prototype. */
 
@@ -162,22 +161,17 @@ describe('M4 : phrases', () => {
   const PIECE = ['maison-1', 'piece-2'] as const;
   const e = avecPieces([2, 2, 7, 6]);
   const LARGE = 'Une pièce doit faire au moins 1 m de large.';
-  const CREUX = 'Ce coin rentrerait dans la pièce : une pièce n’a pas de creux. Pour une maison en L, accole deux pièces.';
   it('une pièce écrasée est trop petite, jamais creuse', () => {
-    for (const d of [-4.2, -4.5, -5, -9]) expect(ok(deplacerArete(e, ...PIECE, 1, d)).avis, `${d}`).toBe(LARGE);
-    expect(refus(creerPiece(e, p(10, 10), p(10.4, 14))).raison).toBe(LARGE);
-    expect(refus(creerPiece(e, p(10, 10), p(11.2, 11.3))).raison).toBe('Une pièce doit faire au moins 2 m².');
-  });
-  it('un coin rentrant dit quoi faire', () => {
-    for (const q of [p(3, 3), p(4, 4), p(1, 1)]) expect(ok(deplacerSommet(e, ...PIECE, 2, q)).avis).toBe(CREUX);
-    const milieu = ok(insererSommet(e, ...PIECE, 1)).etat;
-    expect(ok(deplacerSommet(milieu, ...PIECE, 2, p(6, 4))).avis).toBe(CREUX);
+    for (const d of [-4.2, -4.5]) expect(ok(tirerCote(e, ...PIECE, 1, d)).avis, `${d}`).toBe('Cette pièce serait trop petite.');
+    for (const d of [-5, -9]) expect(ok(tirerCote(e, ...PIECE, 1, d)).avis, `${d}`).toBe('Ce mur passerait de l’autre côté d’un autre.');
+    expect(refus(tracerPiece(e, p(10, 10), p(10.4, 14))).raison).toBe(LARGE);
+    expect(refus(tracerPiece(e, p(10, 10), p(11.2, 11.3))).raison).toBe('Une pièce doit faire au moins 2 m².');
   });
   it('une maison qui en pousse une autre : une seule phrase, le reste à part', () => {
     const r = ok(deplacerMaison(avecPieces([2, 2, 6, 6], [9, 2, 13, 6]), 'maison-1', p(5, 0)));
     expect(r.etat.maisons).toHaveLength(1);
-    expect(r.avis).toBe('Les deux maisons n’en font plus qu’une, sous le même toit.');
-    expect(r.autresAvis).toEqual(['Cette pièce chevaucherait la pièce voisine.']);
+    expect(r.avis).toBe('Cette maison chevaucherait la maison voisine.');
+    expect(r.autresAvis).toEqual(['Les deux maisons n’en font plus qu’une, sous le même toit.']);
   });
 });
 
@@ -209,29 +203,15 @@ describe('objets fixés au mur', () => {
     const r = aimanterExterieur(f, { type: 'enseigne' }, p((c0!.x + c1!.x) / 2, (c0!.y + c1!.y) / 2), 0, o);
     expect(Math.abs(Math.sin(r.angle - 0.4))).toBeCloseTo(0);
     const pose = ok(poserExterieur(f, { type: 'enseigne', point: r.point, angle: r.angle, echelle: 1.5 })).etat;
-    expect(ok(deplacerArete(pose, 'maison-1', 'piece-2', 0, 1)).bloque).toBeUndefined();
+    expect(ok(tirerCote(pose, 'maison-1', 'piece-2', 0, 1)).bloque).toBeUndefined();
   });
 });
 
 describe('crans de rotation', () => {
   const deg = (d: number): number => (d * Math.PI) / 180;
-  let e = ok(tournerMaison(avecPieces([4, 4, 9, 8]), 'maison-1', deg(20))).etat;
-  e = ok(poserMeuble(e, { type: 'souche', point: p(6.5, 6), angle: deg(20) })).etat;
-  e = ok(poserExterieur(e, { type: 'buisson', point: p(15, 15) })).etat;
-  const meuble = { genre: 'meuble', meubleId: e.meubles[0]!.id } as const;
-  const objet = { genre: 'exterieur', exterieurId: e.exterieurs[0]!.id } as const;
-  it('meubles et objets : 15° par défaut, ou le pas demandé', () => {
-    expect(aimanterRotation(e, objet, deg(31), { aimant: true }).delta).toBeCloseTo(deg(30));
-    expect(aimanterRotation(e, objet, deg(31), { aimant: true }).aimants).toHaveLength(1);
-    expect(aimanterRotation(e, objet, deg(37), { aimant: true })).toEqual({ delta: deg(37), aimants: [] });
-    expect(aimanterRotation(e, objet, deg(31), { aimant: true, pas: deg(90) }).delta).toBe(deg(31));
-    expect(aimanterRotation(e, objet, deg(31), { aimant: false }).delta).toBe(deg(31));
-    expect(aimanterRotation(e, meuble, deg(46), { aimant: true }).delta).toBeCloseTo(deg(45)); // compté depuis les murs
-    expect(aimanterRotation(e, { genre: 'meuble', meubleId: 'x' }, 1, { aimant: true }).delta).toBe(1);
-  });
+  const e = ok(tournerMaison(avecPieces([4, 4, 9, 8]), 'maison-1', deg(20))).etat;
   it('maisons : 45° par défaut, pas au choix', () => {
-    const m = { genre: 'maison', maisonId: 'maison-1' } as const;
-    expect(aimanterRotation(e, m, deg(24), { aimant: true }).delta).toBeCloseTo(deg(25));
+    expect(aimanterAngle(e, 'maison-1', deg(24), { aimant: true }).delta).toBeCloseTo(deg(25));
     expect(aimanterAngle(e, 'maison-1', deg(11), { aimant: true }).aimants).toEqual([]);
     expect(aimanterAngle(e, 'maison-1', deg(11), { aimant: true, pas: deg(15) }).delta).toBeCloseTo(deg(10));
   });

@@ -187,12 +187,11 @@ export interface EtatJeu {
 export type Cible =
   | { genre: 'maison'; maisonId: string }
   | { genre: 'piece'; maisonId: string; pieceId: string }
-  | { genre: 'sommet'; maisonId: string; pieceId: string; index: number }
-  | { genre: 'mur'; maisonId: string; pieceId: string; cote: number }
   | { genre: 'ouverture'; maisonId: string; ouvertureId: string }
   | { genre: 'meuble'; meubleId: string }
   | { genre: 'exterieur'; exterieurId: string }
-  | { genre: 'trace'; traceId: string };
+  | { genre: 'trace'; traceId: string }
+  | CibleMur;
 
 /** Dans une maison ou une enceinte faite de murs (`maisonId` désigne l'une ou l'autre) : un coin, ou un mur entier d'un angle à l'autre. */
 export type CibleMur = { genre: 'coin'; maisonId: string; coinId: string } | { genre: 'pan'; maisonId: string; murId: string };

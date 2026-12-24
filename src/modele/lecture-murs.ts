@@ -3,7 +3,9 @@ import type { Vec } from '../rendu/contrat';
 import { estPoint } from './geometrie';
 import type { Numeroteur } from './graphe';
 import { type Coin, type Mur, type Ouverture, type PlanMaison, type PlanMurs, SANS_SOL, type Salle, type SalleOuverte, placerOuvertures } from './plan';
+import { coderMasque, decoderMasque } from './masque';
 import { accorder } from './pont';
+import { type Carreaux, lireCarreaux, partager } from './sols-dedans';
 import { PORTILLON_DEVENU, erreurStyle, estPortillon, porteOrdinaire } from './styles';
 
 /**
@@ -17,7 +19,11 @@ const liste = (v: unknown): Brut[] => (Array.isArray(v) ? v.filter(estObjet) : [
 /** Ce qu'on écrit d'une maison (ou d'un plan) faite de murs. */
 export function ecrireMurs<T extends Pick<PlanMaison, 'pieces' | 'ouvertures'>>(m: T): Omit<T, 'pieces'> {
   const { pieces: _pieces, ...reste } = m;
-  return { ...reste, ouvertures: m.ouvertures.map(({ cote: _cote, position: _position, ...o }) => o) } as unknown as Omit<T, 'pieces'>;
+  const { dalles } = m as Partial<PlanMaison>;
+  return {
+    ...reste, ouvertures: m.ouvertures.map(({ cote: _cote, position: _position, ...o }) => o),
+    ...(dalles && { dalles: dalles.map(({ cases, ...d }) => ({ ...d, largeur: cases.largeur, hauteur: cases.hauteur, cases: coderMasque(cases) })) }),
+  } as unknown as Omit<T, 'pieces'>;
 }
 
 export interface OptionsLecture {
@@ -29,6 +35,22 @@ export interface OptionsLecture {
   bonCoin?(c: Vec): boolean;
 }
 const ABIMES = 'Des murs abîmés ont été réparés.';
+
+/** Cases de sol peint d'une maison ; null si quelque chose n'y est pas lisible (et rien n'est gardé). */
+function lireDalles(brut: unknown): Carreaux | null {
+  if (!Array.isArray(brut)) return null;
+  const res: Carreaux = new Map();
+  for (const d of brut as unknown[]) {
+    if (!estObjet(d)) return null;
+    const { sol, x, y, largeur, hauteur } = d;
+    const entier = (v: unknown, max: number): v is number => Number.isInteger(v) && Math.abs(v as number) <= max;
+    if (typeof sol !== 'string' || !Object.hasOwn(SOLS, sol) || !entier(x, 4000) || !entier(y, 4000) || !entier(largeur, 2000) || !entier(hauteur, 2000)) return null;
+    const cases = decoderMasque(d['cases'], largeur, hauteur);
+    if (!cases) return null;
+    for (const [k, v] of lireCarreaux([{ sol, x, y, cases }])) if (!res.has(k)) res.set(k, v);
+  }
+  return res;
+}
 
 /** Relit les murs de `b` dans `base`. Null s'il n'en reste aucun. Ne lève jamais d'erreur. */
 export function lireMurs(base: Omit<PlanMaison, 'pieces' | 'ouvertures'>, b: Brut, { identifier, neuf, reparer, bonCoin }: OptionsLecture): PlanMurs | null {
@@ -98,7 +120,14 @@ export function lireMurs(base: Omit<PlanMaison, 'pieces' | 'ouvertures'>, b: Bru
   const net = accorder(lu, neuf);
   if (net.coins.length !== lu.coins.length || net.murs.length !== lu.murs.length || net.salles.length !== salles.length || net.salles.some((s, i) => s.id !== salles[i]!.id)) reparer(ABIMES);
   const placees = new Set(placerOuvertures(net).map((o) => o.ouverture));
-  if (placees.size === net.ouvertures.length) return net;
-  reparer('Une porte ou une fenêtre sans mur a été retirée.');
-  return { ...net, ouvertures: net.ouvertures.filter((o) => placees.has(o)) };
+  let fini = net;
+  if (placees.size !== net.ouvertures.length) {
+    reparer('Une porte ou une fenêtre sans mur a été retirée.');
+    fini = { ...net, ouvertures: net.ouvertures.filter((o) => placees.has(o)) };
+  }
+  if (b['dalles'] === undefined) return fini;
+  const carreaux = lireDalles(b['dalles']);
+  const { maisons, reste } = partager([fini], carreaux ?? new Map());
+  if (!carreaux || reste.size) reparer('Un sol peint abîmé a été réparé.');
+  return maisons[0]!;
 }

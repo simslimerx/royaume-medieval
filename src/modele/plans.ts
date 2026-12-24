@@ -3,20 +3,18 @@ import { MEUBLES } from '../donnees/meubles';
 import { PLANS, type PlanTout } from '../donnees/plans';
 import type { EtatJeu, MeublePose } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
-import { conclure } from './assemblage';
 import { batiDe, numeros } from './etat';
 import { boite, estPoint, moins, plus, versMonde } from './geometrie';
-import { cibleMaisonDe, copier } from './pieces';
 import { lireHabitudes } from './portes';
-import { enPieces, nue } from './en-pieces';
 import { ecrireMurs, lireMurs } from './lecture-murs';
-import { copierMurs } from './murs';
+import { copierMurs, fondre, numeroteur } from './murs';
 import { installerBati } from './retouches';
-import { type Ouverture, type Piece, type PlanMaison, estEnMurs } from './plan';
-import { verifierProjet } from './rangement';
+import { type Ouverture, type Piece, estEnMurs } from './plan';
+import { murer } from './pont';
 import { fauteDeForme, ramener } from './regles';
 import { erreurStyle } from './styles';
-import { INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec, refuser } from './resultat';
+import { lireCarreaux, partager } from './sols-dedans';
+import { INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec } from './resultat';
 
 /** Plans tout faits (`donnees/plans.ts`) et plans personnels. Un plan personnel a la même forme qu'un plan tout fait. */
 export type PlanPersonnel = PlanTout;
@@ -46,18 +44,11 @@ export function poserPlan(etat: EtatJeu, plan: PlanTout, point: Vec, angle = 0):
   if (!estPoint(point) || !Number.isFinite(angle)) return echec(POSITION_ILLISIBLE);
   const place = plus(point, ramener(etat.terrain, [...contoursPlan(plan, point, angle).flat(), ...(plan.maison.coins ?? []).map((c) => versMonde(reperePlan(plan, point, angle), c))]));
   const n = numeros(etat);
-  const voulu: PlanMaison = { id: '', graine: 0, ...reperePlan(plan, place, angle), ...plan.maison };
-  if (estEnMurs(voulu) && (!voulu.pieces.length || !enPieces(voulu) || etat.enceintes?.length || etat.maisons.some((m) => estEnMurs(m) && !enPieces(m)))) {
-    // Une pièce en L, un muret, des murs de matériaux différents : on pose les murs eux-mêmes.
-    const copie = copierMurs(voulu, plan.meubles.map((m): MeublePose => ({ ...m, id: '', graine: 0, maisonId: null })), n, { x: voulu.x, y: voulu.y, angle });
-    return installerBati(etat, copie.maison, n, null, copie.meubles);
-  }
-  const source = estEnMurs(voulu) ? nue(voulu) : voulu;
-  const { maison, meubles } = copier(source, source.pieces, plan.meubles.map((m): MeublePose => ({ ...m, id: '', graine: 0, maisonId: null })), n, { x: source.x, y: source.y, angle });
-  const maisons = [...etat.maisons, maison];
-  const faute = verifierProjet(etat, { maisons, meubles: etat.meubles }, new Set(maison.pieces.map((p) => p.id)));
-  if (faute) return refuser(faute);
-  return conclure(etat, { maisons, meubles: [...etat.meubles, ...meubles], n }, new Set([maison.id]), { cible: cibleMaisonDe(maison.pieces[0]!.id) });
+  const id = numeroteur(n);
+  // Un plan tout fait est écrit en pièces : il devient des murs avant d'être posé.
+  const voulu = fondre(murer({ id: '', graine: 0, ...reperePlan(plan, place, angle), ...plan.maison }, id, () => ({ id: '', graine: 0 })));
+  const copie = copierMurs(voulu, plan.meubles.map((m): MeublePose => ({ ...m, id: '', graine: 0, maisonId: null })), n, { x: voulu.x, y: voulu.y, angle });
+  return installerBati(etat, copie.maison, n, null, copie.meubles);
 }
 
 export const planToutFait = (id: string): PlanTout | undefined => PLANS.find((p) => p.id === id);
@@ -73,13 +64,15 @@ export function enregistrerPlan(plans: readonly PlanPersonnel[], etat: EtatJeu, 
   const suite = Math.max(0, ...plans.map((p) => Number(/^perso-(\d+)$/.exec(p.id)?.[1] ?? 0))) + 1;
   const meubles = etat.meubles.filter((m) => m.maisonId === maisonId);
   const niveaux = [
-    TOITS[maison.toit]?.niveau, ...maison.pieces.flatMap((p) => [SOLS[p.sol]?.niveau, MURS[p.mur]?.niveau]), ...(maison.murs ?? []).map((m) => MURS[m.materiau]?.niveau), ...meubles.map((m) => MEUBLES[m.type]?.niveau),
+    TOITS[maison.toit]?.niveau, ...maison.pieces.flatMap((p) => [SOLS[p.sol]?.niveau, MURS[p.mur]?.niveau]), ...(maison.murs ?? []).map((m) => MURS[m.materiau]?.niveau), ...(maison.dalles ?? []).map((d) => SOLS[d.sol]?.niveau), ...meubles.map((m) => MEUBLES[m.type]?.niveau),
   ];
+  // Le sol peint d'une pièce rouverte ne se garde pas : le plan ne garde pas les pièces rouvertes.
+  const { dalles } = partager([{ ...maison, souvenirs: undefined }], lireCarreaux(maison.dalles)).maisons[0]!;
   const plan: PlanPersonnel = {
     id: `perso-${suite}`,
     nom: propre,
     niveau: Math.max(1, ...niveaux.map((x) => x ?? 1)),
-    maison: { pieces: maison.pieces, ouvertures: maison.ouvertures, toit: maison.toit, ...lireHabitudes(maison), ...(estEnMurs(maison) && { coins: maison.coins, murs: maison.murs, salles: maison.salles }) },
+    maison: { pieces: maison.pieces, ouvertures: maison.ouvertures, toit: maison.toit, ...lireHabitudes(maison), ...(estEnMurs(maison) && { coins: maison.coins, murs: maison.murs, salles: maison.salles }), ...(dalles && { dalles }) },
     meubles: meubles.map(({ id: _id, graine: _graine, maisonId: _maison, ...m }) => m),
   };
   return { ok: true, plans: [...plans, plan], planId: plan.id };
@@ -127,8 +120,8 @@ function lirePlan(brut: unknown): PlanPersonnel | null {
         reparer: () => { abime = true; },
       });
       if (!lue || abime) return null;
-      const { coins, murs, salles, pieces, ouvertures } = lue;
-      return { ...entete, maison: { pieces, ouvertures, toit: p.maison.toit, ...lireHabitudes(p.maison), coins, murs, salles } };
+      const { coins, murs, salles, pieces, ouvertures, dalles } = lue;
+      return { ...entete, maison: { pieces, ouvertures, toit: p.maison.toit, ...lireHabitudes(p.maison), coins, murs, salles, ...(dalles && { dalles }) } };
     }
     const pieces: Piece[] = p.maison.pieces.map((q) => ({ id: String(q.id), sol: q.sol, mur: q.mur, contour: q.contour.map(({ x, y }) => ({ x, y })) }));
     const bonnes = pieces.length > 0 && new Set(pieces.map((q) => q.id)).size === pieces.length

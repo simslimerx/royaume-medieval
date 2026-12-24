@@ -1,15 +1,16 @@
 import type { EtatJeu } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
-import { enPieces } from './en-pieces';
 import { pieceSous } from './etat';
-import { distance, fois, moins, plus, scalaire, segmentDans, unitaire } from './geometrie';
+import { distance, fois, moins, plus, rectangle, scalaire, segmentDans, unitaire } from './geometrie';
 import { batisAutour, boitePoint } from './index-spatial';
 import { chezSoi } from './monde';
 import { type Trait, croise, mursMonde } from './murs-monde';
-import { estEnMurs } from './plan';
-import { calerMeuble, dansTerrain, fauteNature, noyau } from './regles';
+import { dansTerrain, fauteNature, noyau, ramener } from './regles';
 
-/** Trouver une place à un meuble quand ce sont les murs qui comptent, et non la découpe des pièces. */
+/** Trouver une place à un meuble : ce sont les murs qui comptent, jamais la découpe d'une pièce en L. */
+
+/** Phrase de refus quand un meuble n'a nulle part où aller. */
+export const MEUBLE_COINCE = 'Un meuble gêne à cet endroit, et il n’y a pas de place pour le ranger.';
 
 /**
  * Place la plus proche de `pose` où le meuble ne traverse aucun mur et que `permis` accepte ; null s'il n'y en a pas à côté.
@@ -40,9 +41,10 @@ export function chercherPlace(pose: Vec, angle: number, l: number, h: number, mu
 }
 
 /** Position valable la plus proche pour un meuble (monde), du même côté des murs que le point visé ; null s'il ne tient pas. */
-export function placerMeuble(etat: EtatJeu, centre: Vec, angle: number, l: number, h: number): Vec | null {
+export function placerMeuble(etat: EtatJeu, vise: Vec, angle: number, l: number, h: number): Vec | null {
+  // Le doigt a dépassé le bord du terrain : le meuble s'y arrête.
+  const centre = pieceSous(etat, vise) ? vise : plus(vise, ramener(etat.terrain, rectangle(vise.x, vise.y, l, h, angle)));
   const autour = batisAutour(etat, boitePoint(centre), Math.max(l, h) * 2 + 3);
-  if (autour.every((m) => (estEnMurs(m) ? m.pieces.length > 0 && enPieces(m) : true))) return calerMeuble(etat, centre, angle, l, h);
   const murs = autour.flatMap(mursMonde);
   const dedans = !!pieceSous(etat, centre);
   return chercherPlace(centre, angle, l, h, murs, (c, emprise) => {

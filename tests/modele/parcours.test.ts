@@ -17,21 +17,23 @@ it('la notice dit vrai : une partie jouée du premier mur à l’annulation', ()
     return r;
   };
 
-  const tracer = (a0: { x: number; y: number }, b0: { x: number; y: number }) => geste(10, (base, t) => {
-    const angle = M.angleDeTrace(base, a0);
-    const a = M.aimanterPoint(base, a0, { ...aimant, angle }).point;
-    const b = M.aimanterPoint(base, p(a0.x + (b0.x - a0.x) * t, a0.y + (b0.y - a0.y) * t), { ...aimant, angle }).point;
-    return M.creerPiece(base, a, b, { angle });
-  });
-  const salle = tracer(p(3.1, 3.05), p(8.1, 6.9)).cible!;
-  if (salle.genre !== 'piece') throw new Error('cible');
-  tracer(p(8.15, 3.1), p(11.05, 6.1));
+  /** Des coins touchés un à un : chaque mur est un geste. */
+  const tracer = (...doigts: [number, number][]): void => {
+    let chaine = M.nouvelleChaine({ genre: 'mur' });
+    for (const [x, y] of doigts) {
+      const r = M.avancerChaine(h.present, chaine, M.viserChaine(h.present, chaine, p(x, y), aimant).point);
+      if (!r.ok) throw new Error(r.raison);
+      h = M.pousser(h, r.etat);
+      chaine = r.chaine;
+    }
+  };
+  tracer([3.1, 3.05], [8.1, 2.95], [7.95, 7.1], [2.9, 6.9], [3.05, 3.1]);
+  tracer([8.05, 3.1], [11.05, 3.05], [10.9, 7.05], [8.1, 6.95]);
   expect(h.present.maisons).toHaveLength(1);
-
-  geste(10, (base, t) => {
-    const { point } = M.aimanterSommet(base, salle.maisonId, salle.pieceId, 3, p(3 - t, 7 + t * 0.9), aimant);
-    return M.deplacerSommet(base, salle.maisonId, salle.pieceId, 3, point);
-  });
+  const [{ id: maisonId }] = h.present.maisons as [M.PlanMaison];
+  const coin = M.mursSous(h.present, p(3.1, 6.9), { tolerance: 0.4 }).find((c) => c.genre === 'coin')!;
+  if (coin.genre !== 'coin') throw new Error('coin');
+  geste(10, (base, t) => M.deplacerCoin(base, maisonId, coin.coinId, M.aimanterCoin(base, maisonId, coin.coinId, p(3 - t, 7 + t * 0.9), aimant).point));
   const porte = geste(1, (base) => M.poserOuvertureAuPoint(base, 'porte', p(8.1, 4.8), 0.6)).cible!;
   expect(porte.genre).toBe('ouverture');
 
@@ -41,11 +43,11 @@ it('la notice dit vrai : une partie jouée du premier mur à l’annulation', ()
   }).cible!;
   if (coffre.genre !== 'meuble') throw new Error('cible');
   geste(5, (base, t) => M.tournerMeuble(base, coffre.meubleId, t));
-  geste(5, (base, t) => M.tournerMaison(base, salle.maisonId, 0.4 * t));
+  geste(5, (base, t) => M.tournerMaison(base, maisonId, 0.4 * t));
   geste(1, (base) => M.creerTraceObjet(base, { type: 'cloture_piquets', points: Array.from({ length: 80 }, (_, i) => p(2 + i / 5, 15 + 0.02 * Math.sin(i * 3))) }));
   expect(h.present.traces[0]!.trace).toHaveLength(2);
 
-  expect(h.passe).toHaveLength(8);
+  expect(h.passe).toHaveLength(4 + 3 + 6);
   while (M.peutAnnuler(h)) h = M.annuler(h);
   expect(h.present.maisons).toHaveLength(0);
   while (M.peutRefaire(h)) h = M.refaire(h);

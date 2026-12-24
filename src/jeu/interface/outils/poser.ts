@@ -1,7 +1,7 @@
 import { ficheExterieur } from '../../../donnees/exterieur';
 import { MEUBLES } from '../../../donnees/meubles';
 import {
-  aimanterContours, aimanterMeuble, changerMateriauMur, changerMur, changerToit, contoursPlan, empriseObjet, lieuSous, memeCible, murSous, mursSous, pieceSous, porteUnTexte, poserExterieur, poserMeuble, poserOuvertureAuPoint, poserPlan,
+  aimanterContours, aimanterMeuble, changerMateriauMur, changerMur, changerToit, contoursPlan, empriseObjet, lieuSous, memeCible, mursSous, pieceSous, porteUnTexte, poserExterieur, poserMeuble, poserOuvertureAuPoint, poserPlan,
   quoiSous, tailleMeuble,
 } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
@@ -89,7 +89,7 @@ function poseur(s: Session, m: Posable): Suivi {
 }
 
 /** Y a-t-il un mur à portée du doigt, de maison ou d'enclos ? */
-const surUnMur = (s: Session, p: Vec): boolean => !!murSous(s.partie.etat, p, rayonMur(s)) || mursSous(s.partie.etat, p, { tolerance: rayonMur(s) }).length > 0;
+const surUnMur = (s: Session, p: Vec): boolean => mursSous(s.partie.etat, p, { tolerance: rayonMur(s) }).length > 0;
 
 /** Geste pour l'objet en main quand le doigt glisse ; null : la carte bouge. */
 export function gestePoser(s: Session, m: Main, depart: Vec): GesteOutil | null {

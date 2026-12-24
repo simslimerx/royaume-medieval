@@ -1,0 +1,239 @@
+import type { Climat } from '../../carte/contrat';
+import { PLANS } from '../../donnees/plans';
+import type { PlanMaison } from '../../modele/plan';
+import type { ObjetScene } from '../contrat';
+import { envPourHeure } from '../env';
+import { boite, rectangle } from '../formes';
+import { rendreScene } from '../pipeline';
+import { herbe } from '../textures';
+import { placer } from '../volume';
+import { creerExterieur } from '../exterieur';
+import { creerRocherSauvage } from '../nature';
+import { CULTURES_DESSINEES, type CultureDessinee, type EtatChamp, ESSENCES_ABATTUES, MARQUES_BABILLARD, OUTILS_DESSINES, creerArbreCouche, creerArbreEntame, creerBabillard, creerBaluchon, creerBranchages, creerChamp, creerFagots, creerFeuDeCamp, creerGerbes, creerHutte, creerLettre, creerMaisonEnChantier, creerOutil, creerRocherExploite, creerSacGraines, creerSiege, creerSouche, creerStere, creerTas, etapesChantier } from '.';
+import { creerMeuble } from '../meubles';
+
+/** Planches de contrôle, chargées par scripts/apercu-chantiers.mjs ; absent de la page du jeu. */
+
+const ETE: Climat = { saison: 'ete', jourDeSaison: 7, annee: 1, poids: { printemps: 0, ete: 1, automne: 0, hiver: 0 }, neige: 0, gel: 0 };
+const CLIMATS: Record<string, Climat> = {
+  ete: ETE,
+  printemps: { ...ETE, saison: 'printemps', poids: { printemps: 1, ete: 0, automne: 0, hiver: 0 } },
+  automne: { ...ETE, saison: 'automne', poids: { printemps: 0, ete: 0, automne: 1, hiver: 0 } },
+  hiver: { ...ETE, saison: 'hiver', poids: { printemps: 0, ete: 0, automne: 0, hiver: 1 }, neige: 1, gel: 1 },
+};
+
+/** Vignette d'une planche : dans 0..l × 0..h. */
+interface Case {
+  titre: string;
+  objets: ObjetScene[];
+  heure?: number;
+  climat?: string;
+}
+interface Planche {
+  l: number;
+  h: number;
+  colonnes: number;
+  /** Pixels par mètre. */
+  echelle: number;
+  cases: () => Case[];
+}
+
+const planDe = (id: string, x: number, y: number, plus: Partial<PlanMaison> = {}): PlanMaison => ({ id, x, y, angle: 0, graine: 12, ...PLANS.find((p) => p.id === id)!.maison, ...plus }) as PlanMaison;
+const pieces = (id: string, mur: string): Pick<PlanMaison, 'pieces'> => ({ pieces: planDe(id, 0, 0).pieces.map((p) => ({ ...p, mur })) });
+
+const ETAPES = etapesChantier();
+/** Moment montré dans chaque étape : assez avancé pour la reconnaître. */
+const MOMENT = [0.9, 0.8, 0.88, 0.97, 0.97, 0.95, 0.97, 0.98, 0.93, 1];
+const instant = (numero: number): number => (numero - 1 + MOMENT[numero - 1]!) / 10;
+/** Meubles du plan tout fait, pour la maison finie vue toit caché. */
+const meublesDe = (id: string): Record<string, ObjetScene[]> => {
+  const plan = PLANS.find((p) => p.id === id)!;
+  const res: Record<string, ObjetScene[]> = {};
+  for (const m of plan.meubles) {
+    const piece = plan.maison.pieces.find((q) => { const b = boite(q.contour); return m.x >= b.x0 && m.x <= b.x1 && m.y >= b.y0 && m.y <= b.y1; }) ?? plan.maison.pieces[0]!;
+    (res[piece.id] ??= []).push(...creerMeuble(m.type, m.x, m.y, m.angle, { modele: m.modele, graine: 5, ...(m.l && { l: m.l, h: m.h }) }));
+  }
+  return res;
+};
+const maison = (nom: string, id: string, numero: number, toit: number, plus: Partial<PlanMaison> = {}): Case => ({
+  titre: `${nom}, ${numero}. ${ETAPES[numero - 1]!.nom.toLowerCase()}`,
+  objets: creerMaisonEnChantier(planDe(id, 1.5, 1.6, plus), instant(numero), { opaciteToit: toit, cheminees: [id === 'maison_artisan' ? { x: 2.8, y: 1 } : { x: 3.4, y: 1.35 }], meubles: meublesDe(id) }),
+});
+
+const en = (objets: ObjetScene[], x: number, y: number, angle = 0, echelle = 1): ObjetScene[] => objets.map((o) => placer(o, x, y, angle, echelle));
+
+/** Champ en L, pour montrer qu'une parcelle n'est pas forcément un rectangle. */
+const CASES = Array.from({ length: 5 }, (_, y) => Array.from({ length: 7 }, (_, x) => ({ x, y }))).flat().filter((c) => c.x < 5 || c.y > 0);
+const champ = (e: EtatChamp, g = 5): ObjetScene[] => en(creerChamp(CASES, e, g), 0.7, 0.7);
+const STADES: readonly [string, Omit<EtatChamp, 'culture'>][] = [
+  ['jachère', { phase: 'friche' }], ['labour en cours', { phase: 'friche', fait: 0.55 }], ['semé', { phase: 'bechee', fait: 1 }], ['levée', { phase: 'pousse', croissance: 0.16 }],
+  ['croissance', { phase: 'pousse', croissance: 0.5 }], ['mûr', { phase: 'mure' }], ['moisson', { phase: 'moisson', fait: 0.62 }], ['chaumes', { phase: 'moisson', fait: 1 }],
+];
+const NOMS: Record<CultureDessinee, string> = { ble: 'Blé', orge: 'Orge', avoine: 'Avoine', lin: 'Lin', chanvre: 'Chanvre', legumes: 'Légumes' };
+
+/** Terrain de départ au vingtième jour : 40 m de côté sur la vraie carte, ici le coin où l'on vit. */
+function depart(climat: string, heure: number, titre: string): Case {
+  const plan = planDe('chaumiere_simple', 15.2, 5.2, { angle: -0.06 });
+  const cases = Array.from({ length: 5 }, (_, y) => Array.from({ length: 7 }, (_, x) => ({ x: x + 4, y: y + 13 }))).flat();
+  const arbres: [string, number, number, number][] = [['chene', 1.2, 2.2, 0], ['hetre', 5.6, 0.6, 1], ['sapin', 27.4, 1.6, 0], ['chene', 28.4, 12.6, 1], ['bouleau', 12.4, 1, 0], ['sapin', 0.6, 9.6, 1], ['pin', 24.4, 0.4, 0], ['buisson', 3.6, 9.9, 1], ['buisson', 25.6, 8.9, 0], ['fougere', 9.4, 1.2, 0], ['herbes_hautes', 14.2, 18.6, 0], ['chene', 1.6, 18.9, 2]];
+  return {
+    titre, climat, heure,
+    objets: [
+      ...arbres.flatMap(([t, x, y, modele], i) => creerExterieur(t, x, y, i, { graine: 30 + i * 3, modele })),
+      ...creerMaisonEnChantier(plan, 0.48),
+      ...en(creerHutte(4), 7.4, 5.2, 0.15),
+      ...en(creerFeuDeCamp(3, { etat: heure > 19 ? 'allume' : 'braises', marmite: heure <= 19 }), 8.2, 8.4),
+      ...en(creerSiege(2), 7.1, 9.2, 0.6), ...en(creerSiege(6), 9.5, 9, -0.5),
+      ...creerChamp(cases, { culture: 'ble', phase: 'pousse', croissance: 0.42, herbes: 0.2 }, 7),
+      ...creerChamp(Array.from({ length: 12 }, (_, i) => ({ x: 13 + (i % 4), y: 14 + Math.floor(i / 4) })), { culture: 'legumes', phase: 'pousse', croissance: 0.85 }, 9),
+      ...en(creerBabillard(5, { avis: 4 }), 12.2, 11.4, 0.04),
+      ...en(creerStere(0.8, 5), 4.2, 7, 1.4), ...en(creerFagots(3, 8), 5.6, 7.7, 1.1),
+      ...en(creerSouche('chene', 0.1, 3), 20.6, 14.2), ...en(creerArbreCouche('chene', { graine: 3, ebranche: 1, debite: 0.6 }), 20.6, 14.2, 0.2), ...en(creerBranchages('chene', 0.7, 4), 25, 17),
+      ...en(creerSouche('hetre', 0.5, 9), 3.4, 11.3), ...en(creerSouche('chene', 0.3, 12), 9.9, 3.1),
+      ...en(creerRocherExploite(0.4, { graine: 8, rayon: 1.2 }), 19.4, 17.2, -0.2),
+      ...creerRocherSauvage({ id: 's:1:1:7', type: 'rocher_sauvage', modele: 1, x: 26.2, y: 6, angle: 1, echelle: 1 }, { climat: CLIMATS[climat] }),
+      ...en(creerOutil('hache', 3), 5.2, 5.9, 0.8), ...en(creerOutil('beche', 5), 11.6, 13.6, 1.2), ...en(creerOutil('panier', 2), 12.5, 15.2), ...en(creerOutil('brouette', 4), 12, 17.2, -0.5), ...en(creerOutil('pioche', 6), 22.4, 18.4, 0.4),
+      ...en(creerBaluchon(3), 9.6, 6.1, 0.4), ...en(creerOutil('seau', 2), 9.5, 7.4),
+    ],
+  };
+}
+
+const PLANCHES: Record<string, Planche> = {
+  scene: { l: 29, h: 19.6, colonnes: 1, echelle: 60, cases: () => [depart('ete', 15.5, 'Le terrain de départ, jour 20, 15 h 30')] },
+  'scene-nuit': { l: 29, h: 19.6, colonnes: 1, echelle: 60, cases: () => [depart('ete', 22.5, 'La même place, 22 h 30')] },
+  'scene-hiver': { l: 29, h: 19.6, colonnes: 1, echelle: 60, cases: () => [depart('hiver', 14, 'La même place, sous la neige')] },
+  // Le coin de la porte et d'une fenêtre, de près, toit caché.
+  'maison-ouvertures': {
+    l: 5.2, h: 3.4, colonnes: 5, echelle: 100,
+    cases: () => (['colombages', 'pierre'] as const).flatMap((mur) => ([['baies réservées', 0.28], ['linteaux posés', 0.4], ['huisserie de porte', 0.742], ['porte pendue, châssis', 0.82], ['fenêtre et volets', 0.899]] as const).map(([nom, t]) => ({
+      titre: `${mur === 'pierre' ? 'Pierre' : 'Colombages'} : ${nom}`,
+      objets: creerMaisonEnChantier({ ...planDe('chaumiere_simple', 0.1, -2, mur === 'pierre' ? { toit: 'tuiles', ...pieces('chaumiere_simple', mur) } : pieces('chaumiere_simple', mur)), ouvertures: planDe('chaumiere_simple', 0, 0).ouvertures.map((o) => (o.id === 'f1' ? { ...o, cote: 2, position: 0.8 } : o)) }, t, { opaciteToit: 0, abords: false }),
+    }))),
+  },
+  // Le toit seul, partie par partie : étapes 6 à 10, puis deux moments de l'étape 9.
+  'toit-parties': {
+    l: 7.4, h: 6.2, colonnes: 6, echelle: 66,
+    cases: () => ([['Chaume', {}], ['Tuiles', { toit: 'tuiles', ...pieces('chaumiere_simple', 'pierre') }], ['Ardoise', { toit: 'ardoise', ...pieces('chaumiere_simple', 'pierre') }], ['Bardeaux', { toit: 'bardeaux', ...pieces('chaumiere_simple', 'colombages') }]] as [string, Partial<PlanMaison>][]).flatMap(([nom, plus]) =>
+      ([['6. lattis, premiers rangs', 0.595], ['7. moitié des pans', 0.697], ['8. tous les pans, arêtes nues', 0.798], ['9. arêtiers et rives', 0.857], ['9. faîtage et cheminée', 0.895], ['10. patine', 1]] as const).map(([titre, t]) => ({
+        titre: `${nom} : ${titre}`,
+        objets: creerMaisonEnChantier(planDe('chaumiere_simple', 1.2, 1.1, plus), t, { abords: false, cheminees: [{ x: 3.4, y: 1.35 }] }),
+      }))),
+  },
+  'maison-l': {
+    l: 14.6, h: 12.6, colonnes: 5, echelle: 40,
+    cases: () => [...ETAPES.map((e) => maison('Maison en L', 'maison_artisan', e.numero, 1)), ...[3, 4, 8, 9, 10].map((n) => maison('Toit caché', 'maison_artisan', n, 0))],
+  },
+  champs: {
+    l: 8.4, h: 6.4, colonnes: 8, echelle: 42,
+    cases: () => [
+      ...(['ble', 'legumes'] as const).flatMap((culture) => STADES.map(([nom, e]) => ({ titre: `${NOMS[culture]} : ${culture === 'legumes' && nom === 'moisson' ? 'récolte' : culture === 'legumes' && nom === 'chaumes' ? 'récolté' : nom}`, objets: champ({ culture, ...e }) }))),
+      ...CULTURES_DESSINEES.filter((c) => c !== 'ble' && c !== 'legumes').flatMap((culture) => [culture === 'lin' ? (['en fleurs', { phase: 'pousse', croissance: 0.76 }] as const) : STADES[4]!, STADES[5]!].map(([nom, e]) => ({ titre: `${NOMS[culture]} : ${nom}`, objets: champ({ culture, ...e }) }))),
+      { titre: 'Blé envahi par les herbes', objets: champ({ culture: 'ble', phase: 'pousse', croissance: 0.45, herbes: 0.9 }) },
+      { titre: 'Gerbes, moyettes et meule', objets: [...en(creerGerbes('gerbes', 3), 1.4, 1.5), ...en(creerGerbes('gerbes', 8), 1.6, 3.1, 0.4), ...en(creerGerbes('moyette', 4), 3.2, 1.6), ...en(creerGerbes('moyette', 7), 3.4, 3.6), ...en(creerGerbes('meule', 5), 5.9, 2.8)] },
+      { titre: "Blé d'hiver sous la neige", climat: 'hiver', objets: champ({ culture: 'ble', phase: 'pousse', croissance: 0.3 }) },
+      { titre: 'Labour sous la neige', climat: 'hiver', objets: champ({ culture: 'ble', phase: 'bechee' }) },
+      { titre: 'Chaumes sous la neige', climat: 'hiver', objets: champ({ culture: 'ble', phase: 'moisson', fait: 1 }) },
+      { titre: 'Jachère sous la neige', climat: 'hiver', objets: champ({ culture: 'ble', phase: 'friche' }) },
+      { titre: 'Meule sous la neige', climat: 'hiver', objets: [...en(creerGerbes('moyette', 4), 2, 2), ...en(creerGerbes('meule', 5), 5.4, 3)] },
+      { titre: 'Blé mûr, la nuit', heure: 22.5, objets: champ({ culture: 'ble', phase: 'mure' }) },
+    ],
+  },
+  'bois-pierre': {
+    l: 10, h: 5.4, colonnes: 5, echelle: 46,
+    cases: () => [
+      { titre: 'On entaille le chêne', objets: en(creerArbreEntame('chene', 0.7, { graine: 6 }), 5, 2.7) },
+      { titre: 'Chêne abattu', objets: [...en(creerSouche('chene', 0, 6), 1.2, 2.7), ...en(creerArbreCouche('chene', { graine: 6 }), 1.2, 2.7)] },
+      { titre: "On l'ébranche", objets: [...en(creerSouche('chene', 0, 6), 1.2, 2.4), ...en(creerArbreCouche('chene', { graine: 6, ebranche: 0.6 }), 1.2, 2.4), ...en(creerBranchages('chene', 0.6, 5), 4, 4.3)] },
+      { titre: 'Tronc nu', objets: [...en(creerSouche('chene', 0.05, 6), 1.2, 2.4), ...en(creerArbreCouche('chene', { graine: 6, ebranche: 1 }), 1.2, 2.4), ...en(creerBranchages('chene', 1, 5), 6.6, 4.1)] },
+      { titre: 'Scié en billes', objets: [...en(creerSouche('chene', 0.1, 6), 1.2, 2.4), ...en(creerArbreCouche('chene', { graine: 6, ebranche: 1, debite: 1 }), 1.2, 2.4), ...en(creerBranchages('chene', 0.4, 5), 7, 4)] },
+      ...ESSENCES_ABATTUES.filter((e) => e !== 'chene').map((e, i) => ({ titre: `${{ hetre: 'Hêtre', bouleau: 'Bouleau', sapin: 'Sapin', pin: 'Pin' }[e] ?? e} abattu`, objets: [...en(creerSouche(e, 0, 8 + i), 1.2, 2.7), ...en(creerArbreCouche(e, { graine: 8 + i }), 1.2, 2.7)] })),
+      { titre: 'Souche du jour, de six mois, de deux ans', objets: [0, 0.5, 1].flatMap((a, i) => en(creerSouche('chene', a, 4 + i), 1.8 + i * 3.1, 2.7, 0, 1.7)) },
+      { titre: 'Bûches, fagots, bois fendu', objets: [...en(creerTas('bois', 3), 2.1, 1.6, 0, 1.2), ...en(creerFagots(1, 3), 5.5, 1.3, 0, 1.2), ...en(creerFagots(4, 5), 8.2, 1.7, 0, 1.2), ...en(creerStere(1, 5), 2.3, 3.9, 0, 1.2), ...en(creerTas('planches', 5), 6.6, 3.9, 0, 1.2)] },
+      ...[0, 0.3, 0.65, 1].map((k) => ({ titre: `Rocher exploité : ${Math.round(k * 100)} %`, objets: en(creerRocherExploite(k, { graine: 5 }), 3.8, 2.7, 0, 1.15) })),
+      { titre: 'Tas de pierres, blocs, matériaux', objets: (['pierre', 'pierre_taillee', 'briques', 'tuiles', 'ardoise', 'argile', 'sable', 'paille'] as const).flatMap((t, i) => en(creerTas(t, 3 + i), 1.5 + (i % 4) * 2.35, 1.5 + Math.floor(i / 4) * 2.3, 0, 1.15)) },
+      { titre: 'Rocher et souche en hiver', climat: 'hiver', objets: [...en(creerRocherExploite(0.45, { graine: 5 }), 3, 2.7), ...en(creerSouche('chene', 0.6, 5), 7, 1.6), ...en(creerTas('bois', 4), 7.6, 3.7)] },
+      { titre: 'Chêne abattu en hiver', climat: 'hiver', objets: [...en(creerSouche('chene', 0, 6), 1.2, 2.7), ...en(creerArbreCouche('chene', { graine: 6 }), 1.2, 2.7)] },
+      { titre: 'Hêtre abattu en automne', climat: 'automne', objets: [...en(creerSouche('hetre', 0, 6), 1.2, 2.7), ...en(creerArbreCouche('hetre', { graine: 9 }), 1.2, 2.7)] },
+    ],
+  },
+  'abri-feu': {
+    l: 5.6, h: 6, colonnes: 5, echelle: 74,
+    cases: () => {
+      const camp = (toit: number, etat: 'allume' | 'eteint' | 'braises', k = 1): ObjetScene[] => [...en(creerHutte(4, { opaciteToit: toit, avancement: k }), 2.8, 2, 0.05), ...(k < 1 ? [] : [...en(creerFeuDeCamp(3, { etat, marmite: etat === 'eteint' }), 3, 4.6), ...en(creerSiege(2), 1.6, 5, 0.5), ...en(creerBaluchon(4), 4.5, 3.3, 0.3)])];
+      return [
+        { titre: 'Hutte : les perches', objets: camp(1, 'eteint', 0.42) }, { titre: 'On la couvre', objets: camp(1, 'eteint', 0.74) }, { titre: 'Le camp, feu éteint', objets: camp(1, 'eteint') }, { titre: 'Toit caché', objets: camp(0, 'allume') }, { titre: 'En hiver', climat: 'hiver', objets: camp(1, 'allume') },
+        { titre: 'Nuit, feu allumé', heure: 23, objets: camp(1, 'allume') }, { titre: 'Nuit, toit caché', heure: 23, objets: camp(0, 'allume') }, { titre: 'Nuit, braises', heure: 23, objets: camp(1, 'braises') }, { titre: "Nuit d'hiver", heure: 23, climat: 'hiver', objets: camp(1, 'allume') },
+        { titre: 'Feu : éteint, braises, allumé', heure: 20.6, objets: [...en(creerFeuDeCamp(3, { etat: 'eteint' }), 1.5, 1.5, 0, 1.5), ...en(creerFeuDeCamp(5, { etat: 'braises' }), 4.1, 1.8, 0, 1.5), ...en(creerFeuDeCamp(7, { etat: 'allume', force: 1 }), 2.8, 4.3, 0, 1.5)] },
+      ];
+    },
+  },
+  'babillard-outils': {
+    l: 3.6, h: 3, colonnes: 5, echelle: 110,
+    cases: () => [
+      ...[0, 1, 3, 6, 10].map((n, i) => ({ titre: n ? `Babillard : ${n} avis` : 'Babillard vide', objets: en(creerBabillard(5 + i, { avis: n, marque: MARQUES_BABILLARD[i] }), 1.65, 1.35, 0, 1.15) })),
+      { titre: 'Babillard sous la neige', climat: 'hiver', objets: en(creerBabillard(7, { avis: 6, marque: MARQUES_BABILLARD[2] }), 1.65, 1.35, 0, 1.15) },
+      { titre: 'Babillard, la nuit', heure: 22.5, objets: en(creerBabillard(7, { avis: 6, marque: MARQUES_BABILLARD[1] }), 1.65, 1.35, 0, 1.15) },
+      { titre: 'Le baluchon', objets: en(creerBaluchon(3), 1.9, 1.5, 0, 2.2) },
+      { titre: 'Graines : blé, légumes, sac noué', objets: [...en(creerSacGraines('ble', 3), 0.75, 1.1, 0, 1.6), ...en(creerSacGraines('legumes', 5), 1.95, 1.8, 0, 1.6), ...en(creerSacGraines('ble', 7, false), 2.9, 0.95, 0, 1.6)] },
+      { titre: 'La lettre du seigneur', objets: [...en(creerLettre(3), 1, 1.4, -0.15, 3.6), ...en(creerLettre(5, true), 2.5, 1.45, 0.1, 3.6)] },
+      ...(['bois', 'fer'] as const).flatMap((matiere) => [OUTILS_DESSINES.slice(0, 3), OUTILS_DESSINES.slice(3, 4), OUTILS_DESSINES.slice(4, 7), OUTILS_DESSINES.slice(7, 9), OUTILS_DESSINES.slice(9)].map((lot) => ({
+        titre: `${{ hache: 'Hache, pioche, bêche', faux: 'Faux', faucille: 'Faucille, marteau, scie', seau: 'Seau, panier', brouette: 'Brouette' }[lot[0] as string]} (${matiere})`,
+        objets: lot.flatMap((t, i) => lot.length === 3 ? en(creerOutil(t, 3 + i, { matiere }), [1.5, 1.9, 1.7][i]!, 0.55 + i * 0.95, -0.12 + i * 0.12, t === 'marteau' || t === 'faucille' ? 2 : 1.7) : lot.length === 2 ? en(creerOutil(t, 3 + i, { matiere }), 1 + i * 1.6, 1.5, 0, 2.6) : en(creerOutil(t, 3, { matiere }), 1.8, 1.45, -0.1, 1.7)),
+      }))),
+    ],
+  },
+  'maison-etapes': {
+    l: 9.9, h: 8.9, colonnes: 10, echelle: 40,
+    cases: () => {
+      const colombages = pieces('chaumiere_simple', 'colombages');
+      const pierre = { toit: 'tuiles', ...pieces('chaumiere_simple', 'pierre') };
+      return [
+        ...ETAPES.map((e) => maison('Chaumière', 'chaumiere_simple', e.numero, 1)),
+        ...ETAPES.map((e) => maison('Colombages', 'chaumiere_simple', e.numero, 1, colombages)),
+        ...ETAPES.map((e) => maison('Pierre', 'chaumiere_simple', e.numero, 1, pierre)),
+        ...[3, 4, 8, 9, 10].map((n) => maison('Colombages, toit caché', 'chaumiere_simple', n, 0, colombages)),
+        ...[3, 4, 8, 9, 10].map((n) => maison('Pierre, toit caché', 'chaumiere_simple', n, 0, pierre)),
+      ];
+    },
+  },
+};
+
+const sol = (l: number, h: number, c: Climat): ObjetScene => ({
+  couche: 'sol',
+  dessiner(ctx) {
+    herbe(ctx, rectangle(l / 2, h / 2, l, h), { graine: 2 });
+    if (!c.neige) return;
+    ctx.fillStyle = `rgba(232,238,246,${c.neige * 0.9})`;
+    ctx.fillRect(0, 0, l, h);
+  },
+});
+
+const TITRE = 26;
+
+/** Peint une planche entière ; rend sa taille en pixels. */
+export function peindre(canevas: HTMLCanvasElement, nom: string, o: { echelle?: number } = {}): { nom: string; ms: number }[] {
+  const p = PLANCHES[nom];
+  if (!p) throw new Error(`Planche inconnue : ${nom}. Choix : ${Object.keys(PLANCHES).join(', ')}`);
+  const cases = p.cases();
+  const e = o.echelle ?? p.echelle;
+  const [w, h] = [Math.round(p.l * e), Math.round(p.h * e)];
+  const lignes = Math.ceil(cases.length / p.colonnes);
+  canevas.width = p.colonnes * (w + 6) - 6;
+  canevas.height = lignes * (h + TITRE + 6) - 6;
+  const ctx = canevas.getContext('2d')!;
+  ctx.fillStyle = '#2a211d';
+  ctx.fillRect(0, 0, canevas.width, canevas.height);
+  return cases.map((c, i) => {
+    const [px, py] = [(i % p.colonnes) * (w + 6), Math.floor(i / p.colonnes) * (h + TITRE + 6)];
+    const climat = CLIMATS[c.climat ?? 'ete']!;
+    const t = performance.now();
+    rendreScene(ctx, [sol(p.l, p.h, climat), ...c.objets], envPourHeure(c.heure ?? 15, { pxParM: e, temps: 1.3, climat }), { cx: p.l / 2, cy: p.h / 2, echelle: e, px, py, largeur: w, hauteur: h });
+    const ms = performance.now() - t;
+    ctx.fillStyle = '#efe0bb';
+    ctx.font = `600 15px Palatino, Georgia, serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(c.titre, px + w / 2, py + h + TITRE / 2);
+    return { nom: c.titre, ms: Math.round(ms) };
+  });
+}

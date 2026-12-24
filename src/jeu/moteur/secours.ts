@@ -27,6 +27,9 @@ export class MoteurSecours implements MoteurJeu {
   private readonly chrono = new Chronometre();
   private mini: MiniCarte | null = null;
   vueLointaine = false;
+  toitsEnAttente(): readonly string[] {
+    return [];
+  }
 
   constructor(
     private readonly canvas: HTMLCanvasElement,

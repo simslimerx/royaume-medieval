@@ -1,4 +1,4 @@
-import { LARGEURS, MARGE_ANGLE, placeLibre } from './assemblage';
+import { LARGEURS, MARGE_ANGLE, placeLibre } from './places';
 import { distance } from './geometrie';
 import { espaceDe, hallesDe } from './halles';
 import { type PlanMurs, placerOuvertures } from './plan';

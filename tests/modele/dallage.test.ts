@@ -3,6 +3,7 @@ import { devisMaison } from '../../src/economie';
 import { COTE_DALLE, type EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import { contientCase, nombreCases } from '../../src/modele/masque';
+import { surfaceSol } from '../../src/modele/sols-dedans';
 import { creerAlea } from '../../src/rendu/alea';
 import { brancher } from './fausse-carte';
 import { geler, ok, p, refus } from './outils';
@@ -16,6 +17,7 @@ const zone = (x0: number, y0: number, x1: number, y1: number): M.Case[] => {
 };
 const peindre = (e: EtatJeu, sol: string, ...z: [number, number, number, number]): EtatJeu => geler(ok(M.peindreSol(e, zone(...z), sol)).etat);
 const surface = (e: EtatJeu, sol: string): number => (e.dallages ?? []).filter((d) => d.sol === sol).reduce((s, d) => s + nombreCases(d.cases) / 4, 0);
+const partout = (e: EtatJeu, sol: string): number => surface(e, sol) + e.maisons.reduce((t, m) => t + surfaceSol(m, sol), 0);
 const chaine = (e: EtatJeu, outil: M.OutilChaine, pts: readonly [number, number][]): EtatJeu =>
   pts.reduce((r, [x, y]) => { const s = M.avancerChaine(r.etat, r.chaine, p(x, y)); if (!s.ok) throw new Error(s.raison); return s; }, { etat: e, chaine: M.nouvelleChaine(outil) }).etat;
 const carre = (x0: number, y0: number, x1: number, y1: number): [number, number][] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
@@ -76,7 +78,7 @@ describe('peindre et gommer', () => {
     expect(M.casesPinceauSol(vide(), [p(NaN, 3)], 1)).toEqual([]);
   });
 
-  it('autour d’un arbre, sans avis ; pas dans une pièce', () => {
+  it('autour d’un arbre, sans avis ; une pièce se peint avec le reste, pour elle', () => {
     let e = ok(M.poserExterieur(vide(), { type: 'chene', point: p(5, 5) })).etat;
     const r = ok(M.peindreSol(e, zone(2, 2, 8, 8), 'pierre'));
     expect(r.avis).toBeUndefined();
@@ -84,8 +86,7 @@ describe('peindre et gommer', () => {
     expect(M.solPeintEn(r.etat, p(3, 3))).toBe('pierre');
     e = chaine(vide(), MUR, carre(4, 4, 10, 8));
     const s = ok(M.peindreSol(e, zone(2, 2, 12, 10), 'pierre'));
-    expect([s.avis, surface(s.etat, 'pierre')]).toEqual([M.RAISONS_SOL.piece, 80 - 24]);
-    expect(refus(M.peindreSol(e, zone(5, 5, 6, 6), 'pierre')).raison).toBe(M.RAISONS_SOL.piece);
+    expect([s.avis, surface(s.etat, 'pierre'), surfaceSol(s.etat.maisons[0]!, 'pierre')]).toEqual([undefined, 80 - 24, 24]);
     verifier(s.etat);
   });
 
@@ -124,8 +125,8 @@ describe('une maison sur une terrasse', () => {
   it('le devis pendant le geste : ce qui change, ce qui est refusé, et le prix', () => {
     const e = peindre(chaine(vide(), MUR, carre(4, 4, 10, 8)), 'pierre', 1, 1, 3, 3);
     const d = M.devisSol(e, zone(1, 1, 6, 6), 'pierre');
-    expect([d.surface, d.acceptees.length, d.refusees.length, d.raison]).toEqual([25 - 4 - 4, 68, 16, M.RAISONS_SOL.piece]);
-    expect(d.cout.total).toBeCloseTo(M.coutSol('pierre', 17).total);
+    expect([d.surface, d.acceptees.length, d.refusees.length, d.raison]).toEqual([25 - 4, 84, 0, undefined]);
+    expect(d.cout.total).toBeCloseTo(M.coutSol('pierre', 21).total);
     expect(M.devisSol(e, zone(0, 0, 2, 2), null)).toMatchObject({ surface: 1, cout: { total: 0 } });
     expect(M.devisSol(e, zone(15, 15, 16, 16), null).raison).toBe(M.RAISONS_SOL.vide);
   });
@@ -153,7 +154,7 @@ describe('remplir', () => {
     let e = chaine(vide(), MUR, carre(4, 4, 10, 8));
     e = chaine(e, MURET, [[10, 4], [15, 4], [15, 8], [10, 8]]);
     expect(surface(ok(M.remplirSol(e, p(12, 6), 'brique')).etat, 'brique')).toBe(20);
-    expect(refus(M.remplirSol(e, p(6, 6), 'brique')).raison).toBe(M.RAISONS_SOL.piece);
+    expect(ok(M.remplirSol(e, p(6, 6), 'brique')).etat.maisons[0]!.pieces[0]!.sol).toBe('brique');
     expect(refus(M.remplirSol(e, p(2, 2), 'brique')).raison).toBe(M.RAISONS_SOL.ouverte);
     const parc = chaine(vide(), { genre: 'trace', type: 'cloture_piquets' }, carre(4, 4, 10, 8));
     expect(surface(ok(M.remplirSol(parc, p(6, 6), 'pierre')).etat, 'pierre')).toBe(24);
@@ -223,7 +224,7 @@ describe('au hasard', () => {
       if (t < 0.4) {
         const devis = M.devisSol(e, cases, s);
         expect(devis.acceptees.length + devis.refusees.length).toBeLessThanOrEqual(cases.length);
-        if (r.ok) expect(surface(r.etat, s) - surface(e, s), `graine ${graine}, pas ${k}`).toBeCloseTo(devis.surface);
+        if (r.ok) expect(partout(r.etat, s) - partout(e, s), `graine ${graine}, pas ${k}`).toBeCloseTo(devis.surface);
       }
       if (!r.ok) { expect(r.raison).toMatch(/\.$/); continue; }
       if (r.etat === e) continue;

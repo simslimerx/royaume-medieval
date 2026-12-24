@@ -1,4 +1,4 @@
-import { bruit1 } from '../alea';
+import { bruit1, hacher } from '../alea';
 import type { Env, Vec } from '../contrat';
 import { TRAIT, contourEncre, polyligneEncre, remplir } from '../encre';
 import { courbe, ovale, polygoneRegulier, rectangleArrondi } from '../formes';
@@ -170,7 +170,33 @@ function teteDeTorche(ctx: Ctx, env: Env, x: number, y: number, r: number, grain
   if (feu > 0.02) flammes(ctx, x, y, r * 1.35 * feu, r * 1.35 * feu, graine, env.temps);
 }
 
+/** Torche tombée de son support : manche et étoffe brûlée, couchés en travers. */
+function torcheAuSol(p: Plan) {
+  const { graine } = p;
+  const a = 0.35 + (p.tirage(21) - 0.5) * 1.1 + (p.tirage(22) < 0.5 ? Math.PI : 0);
+  const au = (x: number, y: number): Vec => ({ x: Math.cos(a) * x - Math.sin(a) * y, y: Math.sin(a) * x + Math.cos(a) * y });
+  const contour = [au(-0.2, -0.024), au(0.1, -0.03), au(0.14, -0.058), au(0.225, -0.03), au(0.225, 0.03), au(0.14, 0.058), au(0.1, 0.03), au(-0.2, 0.024)];
+  return [
+    objetMeuble({ ...p, fiche: { ...p.fiche, hauteur: 0.08 } }, contour, (ctx) => {
+      ctx.rotate(a);
+      // Un peu de suie et de cendre au sol, du côté de la tête.
+      for (const k of [1, 0.7]) remplir(ctx, ovale(0.2, 0.005, 0.085 * k, 0.07 * k, graine + 3, 0.2, 0, 18), alpha('#2a1f22', 0.16));
+      latte(ctx, -0.045, 0, 0.31, 0.048, p.nuance('#8a5f3a', 2), { graine, ep: 0.02, arrondi: 0.014 });
+      for (const x of [0.075, 0.092]) filet(ctx, [{ x, y: -0.027 }, { x: x + 0.004, y: 0.027 }], '#b59a6a', 0.011);
+      const tete = courbe([{ x: 0.1, y: -0.026 }, { x: 0.135, y: -0.055 }, { x: 0.19, y: -0.05 }, { x: 0.226, y: -0.016 }, { x: 0.222, y: 0.024 }, { x: 0.185, y: 0.052 }, { x: 0.13, y: 0.054 }, { x: 0.1, y: 0.026 }], 5);
+      ombreContact(ctx, tete, 0.02, 0.5);
+      remplir(ctx, tete, '#4b3a36');
+      for (const x of [0.128, 0.16, 0.19]) filet(ctx, courbe([{ x, y: -0.05 }, { x: x + 0.012, y: 0 }, { x: x - 0.004, y: 0.05 }], 5), alpha('#b59a6a', 0.75), 0.009);
+      bomber(ctx, tete, 0.6);
+      contourEncre(ctx, tete, { ep: 0.02, graine });
+      remplir(ctx, ovale(0.212, 0.002, 0.013, 0.022, graine, 0.1, 0, 14), '#1f1518');
+      for (let i = 0; i < 5; i++) remplir(ctx, ovale(0.225 + 0.05 * hacher(graine, i, 41), (hacher(graine, i, 42) - 0.5) * 0.12, 0.006 + 0.004 * hacher(graine, i, 43), 0.005, i, 0.15, 0, 7), i % 2 ? '#a8988c' : '#3a2c2e');
+    }),
+  ];
+}
+
 export function torche(p: Plan) {
+  if (p.decroche && p.modele === 1) return torcheAuSol(p);
   const { l, h, graine, modele } = p;
   const R = Math.min(l, h) / 2;
   const fer = p.nuance(p.teinte ?? '#5a5962', 1, 0.08);

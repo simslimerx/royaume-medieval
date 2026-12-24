@@ -5,6 +5,7 @@ import { fermer, ouvrir } from '../../src/simulation/monde';
 import { accorder } from '../../src/simulation/temps';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
+import { tracerPiece } from '../modele/outils';
 
 /** Un joueur qui s'y prend correctement, pour vérifier l'équilibre d'une première année. Il ne fait que ce que le vrai joueur peut faire. */
 
@@ -124,7 +125,7 @@ export function bonJoueur(): (e: EtatJeu, a: Annee) => EtatJeu {
       a.jourHutte = jour;
     }
     if (unefois('cabane', jour >= 3)) {
-      e = ok(M.creerPiece(e, coin, { x: coin.x + 2, y: coin.y + 2.5 })).etat;
+      e = ok(tracerPiece(e, coin, { x: coin.x + 2, y: coin.y + 2.5 })).etat;
       e = ok(M.poserOuvertureAuPoint(e, 'porte', { x: coin.x + 1.4, y: coin.y + 2.5 }, 1)).etat;
       e = ok(M.poserMeuble(e, { type: 'foyer', point: { x: coin.x + 1.45, y: coin.y + 0.65 }, angle: 0 })).etat;
       noter('trace une cabane et son foyer');
