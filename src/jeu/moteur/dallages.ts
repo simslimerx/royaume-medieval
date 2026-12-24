@@ -109,3 +109,32 @@ export function ilotsSous(dallages: readonly Dallage[], r: Boite): Ilot[] {
 export const cleIlots = (l: readonly Ilot[]): string => (l.length ? `|D${l.map((i) => i.cle).join('+')}` : '');
 /** Seulement ce que l'atelier doit savoir. */
 export const pourAtelier = (l: readonly Ilot[]): Ilot[] => l.map(({ cle, boite, dallages }) => ({ cle, boite, dallages }));
+
+/** Un sol peint vu de loin, en rectangles (m) : les lignes pareilles qui se suivent n'en font qu'un. */
+export interface Aplat {
+  sol: string;
+  r: Boite;
+}
+const aplats = new WeakMap<readonly Dallage[], readonly Aplat[]>();
+export function aplatsDe(dallages: readonly Dallage[]): readonly Aplat[] {
+  let res = aplats.get(dallages);
+  if (!res) {
+    aplats.set(dallages, (res = dallages.flatMap(({ sol, cases }) => {
+      const faits: Aplat[] = [];
+      let ouverts = new Map<string, Aplat>();
+      cases.lignes.forEach((l, y) => {
+        const suite = new Map<string, Aplat>();
+        for (let i = 0; i < l.length; i += 2) {
+          const cle = `${l[i]}-${l[i + 1]}`;
+          const q = ouverts.get(cle) ?? { sol, r: { x0: l[i]! * COTE_DALLE, y0: y * COTE_DALLE, x1: l[i + 1]! * COTE_DALLE, y1: 0 } };
+          if (!ouverts.has(cle)) faits.push(q);
+          q.r.y1 = (y + 1) * COTE_DALLE;
+          suite.set(cle, q);
+        }
+        ouverts = suite;
+      });
+      return faits;
+    })));
+  }
+  return res;
+}

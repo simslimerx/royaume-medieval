@@ -10,7 +10,7 @@ import { TOLERANCE, estEnMurs } from './plan';
 import { segmentsTrace } from './regles';
 import { normaleMur } from './retouches';
 
-/** Aimants d'un trait droit : un mur, une clôture, une haie, une route, tracés de coin en coin. */
+/** Aimants d'un trait droit : un mur, une clôture, une haie, un chemin peint, tracés de coin en coin. */
 
 /** Mots courts pour dire ce qu'un aimant a reconnu. */
 export const NOMS_AIMANT: Record<SensAimant, string> = {
@@ -20,7 +20,7 @@ export const NOMS_AIMANT: Record<SensAimant, string> = {
 export interface OptionsTrait extends Pick<OptionsAimant, 'aimant' | 'distance' | 'pas'> {
   /** Coins déjà posés dans cette chaîne, le premier d'abord ; le trait part du dernier. Vide : on cherche le premier coin. */
   chaine: readonly Vec[];
-  /** S'accrocher aussi aux bouts et au fil des clôtures, haies et routes. */
+  /** S'accrocher aussi aux bouts et au fil des clôtures et des haies. */
   traces?: boolean;
 }
 export interface TraitAimante {

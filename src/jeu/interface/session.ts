@@ -10,21 +10,21 @@ import type { DeuxDoigts, EcouteurGestes } from './gestes';
 import { Partie } from './magasin';
 import { direDecouverte, direNature } from './nature';
 import { batir } from './outils/batir';
-import { Brosse } from './outils/brosse';
+import { Brosse, type ModeSol } from './outils/brosse';
 import { deplacer } from './outils/deplacer';
 import { jardin } from './outils/jardin';
 import { meubler } from './outils/meubler';
 import { attraper, prises, tirer, vuePrise } from './outils/poignees';
 import { Pinceau, rondPinceau } from './outils/pinceau';
 import { gestePoser, toucherAvec } from './outils/poser';
-import { battantEn, regarder } from './outils/regarder';
+import { battantEn, portailEn, regarder } from './outils/regarder';
 import { terrain } from './outils/terrain';
 import { RotationDeux } from './outils/tourner';
 import { Traceur, enChaine } from './outils/tracer';
 import type { GesteOutil, Main, NomOutil, Onglet, Outil } from './outils/types';
-import { type Choisie, Selection, type Touchee, enChoisie, enMaison, estPartieDeMur, maisonDeCible, nombreHalles, nombrePieces, ongletDe, seTourne } from './selection';
+import { type Choisie, Selection, type Touchee, enChoisie, enMaison, estPartieDeMur, maisonDeCible, nombreHalles, nombrePieces, ongletDe, portailDe, seTourne } from './selection';
 
-export type NomTiroir = 'meubles' | 'jardin' | 'sol' | 'mur' | 'toit' | 'ouverture' | 'teinte' | 'menu' | 'plans' | 'plus' | 'modele' | 'routes' | 'carte' | 'battants' | 'outilMur' | 'outilSol';
+export type NomTiroir = 'meubles' | 'jardin' | 'sol' | 'mur' | 'toit' | 'ouverture' | 'teinte' | 'menu' | 'plans' | 'plus' | 'modele' | 'carte' | 'battants' | 'portail' | 'outilMur' | 'outilSol';
 
 export interface Guides {
   marques: readonly Marque[];
@@ -46,7 +46,7 @@ export const unePhrase = (texte: string): string => /^.*?[.!?](?=\s+\p{Lu})/u.ex
 
 const OUTILS: Record<NomOutil, Outil> = { regarder, batir, meubler, jardin, terrain };
 /** Tiroir propre à un onglet de Construire. */
-export const TIROIRS: Partial<Record<NomOutil | Onglet, NomTiroir>> = { meubler: 'meubles', jardin: 'jardin', routes: 'routes' };
+export const TIROIRS: Partial<Record<NomOutil | Onglet, NomTiroir>> = { meubler: 'meubles', jardin: 'jardin' };
 /** En deçà (px par mètre), un arbre est trop petit pour être touché. */
 const ECHELLE_NATURE = 6;
 /** Une pancarte en cours d'écriture. Le texte n'est enregistré qu'à la validation : un seul pas. */
@@ -104,7 +104,7 @@ export class Session implements EcouteurGestes {
   readonly pinceau = new Pinceau();
   /** Outil Sol : peindre une terrasse, une cour, ou changer le sol d'une pièce. */
   readonly brosse = new Brosse();
-  /** Tracés de coin en coin : murs, murets, clôtures, haies, routes. */
+  /** Tracés de coin en coin : murs, murets, clôtures, haies, chemins peints. */
   readonly trace = new Traceur(this);
   /** Arbre, rocher, buisson sauvage ou lieu touché : on le montre et on l'explique, rien de plus. */
   nature: CibleNature | null = null;
@@ -229,11 +229,9 @@ export class Session implements EcouteurGestes {
   }
   /** Ouvre un onglet de Construire ; sans précision, le dernier utilisé. */
   changerOnglet(o: Onglet = this.onglet): void {
-    this.changerOutil(o === 'routes' ? 'jardin' : o);
-    this.onglet = o;
-    this.tiroir = TIROIRS[o] ?? null;
+    this.changerOutil(o);
     const c = this.selection.cible;
-    if (c && ongletDe(this.partie.etat, c) !== o) this.selection.choisir(null);
+    if (c && ongletDe(c) !== o) this.selection.choisir(null);
   }
   /**
    * Passe de la visite à la construction, sur la chose qui est là : le bon onglet s'ouvre, elle est choisie. Appui long,
@@ -243,14 +241,17 @@ export class Session implements EcouteurGestes {
     if (this.main || this.ecriture || this.outil === 'terrain') return false;
     const p = this.camera.versMonde(ecran);
     // Une porte se choisit elle-même, y compris sous un toit fermé.
-    const c = (this.outil === 'regarder' && battantEn(this, p)) || this.choseEn(p);
+    const battant = this.outil === 'regarder' ? battantEn(this, p) : null;
+    const portail = battant || this.outil !== 'regarder' ? null : portailEn(this, p);
+    const c: Choisie | null = battant ?? (portail ? { genre: 'trace', traceId: portail.traceId } : this.choseEn(p));
     if (!c) return this.debroussaillerEn(p);
-    const onglet = ongletDe(this.partie.etat, c);
+    const onglet = ongletDe(c);
     this.changerOnglet(onglet);
     // La chose et ses actions, sans tiroir par-dessus.
     this.tiroir = null;
     if (onglet === 'batir' && c.genre !== 'ouverture') this.passerEnMaison();
     this.selection.choisir('maisonId' in c && c.genre !== 'ouverture' ? { genre: 'maison', maisonId: c.maisonId } : c);
+    if (portail) this.selection.choisirPortail(portail);
     this.rebondir();
     this.version++;
     return true;
@@ -285,7 +286,7 @@ export class Session implements EcouteurGestes {
   /** Ouvre ou ferme une porte ou des volets ; une porte barrée de chez soi se débarre du même geste. */
   basculerPorte(ouvertureId: string): void {
     const { etat } = this.partie;
-    const barree = battantDe(etat, ouvertureId)?.barree;
+    const battant = battantDe(etat, ouvertureId);
     const r = basculerBattant(etat, ouvertureId);
     if (!r.ok) return this.avis(r.raison, 'limite');
     this.partie.vivre(r.etat);
@@ -295,7 +296,7 @@ export class Session implements EcouteurGestes {
       this.partie.vivre({ ...reste, ...(portes && { portes }), ...(volets && { volets }) });
     };
     this.vibrer(8);
-    if (barree) this.avis('Porte débarrée et ouverte.');
+    if (battant?.barree) this.avis(battant.genre === 'portail' ? 'Portail débarré et ouvert.' : 'Porte débarrée et ouverte.');
     this.porteTouchee();
   }
   get tousOuverts(): boolean {
@@ -342,9 +343,16 @@ export class Session implements EcouteurGestes {
     this.prendre({ genre: 'sol' });
     if (sol) {
       this.brosse.sol = sol;
-      this.brosse.mode = 'peindre';
+      this.choisirTravailSol('peindre');
     }
     this.tiroir = sol ? null : 'outilSol';
+  }
+  /** Peindre, gommer ou remplir : la chaîne de points en cours s'arrête là. */
+  choisirTravailSol(m: ModeSol): void {
+    if (this.brosse.mode === m) return;
+    this.brosse.mode = m;
+    this.trace.recommencer(this.main);
+    this.version++;
   }
   /** Prend l'outil Mur, avec son tiroir de matériaux ; le toucher suivant pose le premier coin. */
   prendreMur(): void {
@@ -507,6 +515,7 @@ export class Session implements EcouteurGestes {
     // Toucher la carte referme le tiroir ; l'outil peut en rouvrir un.
     this.tiroir = null;
     OUTILS[this.outil].toucher(this, ecran);
+    this.selection.ici = this.selection.cible && p;
     const visite = this.outil === 'regarder';
     this.nature = this.selection.cible || this.lue || (visite && regarder.viser(this, ecran)) || this.outil === 'terrain' || this.outil === 'meubler' ? null : this.natureEn(p);
     const dit = this.nature && direNature(this.partie.etat, this.nature, visite);
@@ -533,7 +542,7 @@ export class Session implements EcouteurGestes {
     if (attraper(this, ecran)) return;
     const choisie = this.choseEn(this.camera.versMonde(ecran));
     if (!choisie) return;
-    const onglet = ongletDe(this.partie.etat, choisie);
+    const onglet = ongletDe(choisie);
     if (onglet !== this.onglet) {
       this.changerOnglet(onglet);
       this.tiroir = null;
@@ -769,12 +778,12 @@ export class Session implements EcouteurGestes {
   }
   private viser(p: Vec | null): { curseur: string; cible: Touchee | null } {
     if (!p || this.ecriture) return { curseur: '', cible: null };
-    if (this.geste) return { curseur: enChaine(this.main) || this.main?.genre === 'sol' ? 'crosshair' : 'grabbing', cible: null };
-    if (this.main) return { curseur: enChaine(this.main) || this.main?.genre === 'sol' ? 'crosshair' : 'copy', cible: null };
+    if (this.geste) return { curseur: enChaine(this.main) ? 'crosshair' : 'grabbing', cible: null };
+    if (this.main) return { curseur: enChaine(this.main) ? 'crosshair' : 'copy', cible: null };
     const prise = attraper(this, p);
     if (prise) {
       if (prise.genre === 'rotation') return { curseur: 'tourner', cible: null };
-      if (prise.genre === 'coin' || prise.genre === 'ouverture') return { curseur: 'move', cible: null };
+      if (prise.genre === 'coin' || prise.genre === 'ouverture' || prise.genre === 'portail') return { curseur: 'move', cible: null };
       if (prise.genre === 'pan' || prise.genre === 'bord') {
         const mur = contourMur(this.partie.etat, prise.cible)?.points;
         const couche = !!mur && Math.abs(mur[1]!.x - mur[0]!.x) > Math.abs(mur[1]!.y - mur[0]!.y);
@@ -879,7 +888,10 @@ export class Session implements EcouteurGestes {
       const partie = enGeste ? null : this.selection.partie;
       const trait = partie && contourMur(etat, partie)?.points;
       // Un mur d'enclos choisi se montre lui-même, sans le cadre de tout l'enclos.
-      if (!this.selection.partie || !('maisonId' in c) || maisonDe(etat, c.maisonId)) for (const points of this.contours(etat, c)) res.push({ style: 'selection', points: this.rebondi(points), ferme: true });
+      const portail = enGeste ? null : portailDe(etat, this.selection.portail);
+      // Un portail choisi se montre lui-même, sans le cadre de toute sa clôture.
+      if (portail) res.push({ style: 'selection', points: [portail.a, portail.b] });
+      else if (!this.selection.partie || !('maisonId' in c) || maisonDe(etat, c.maisonId)) for (const points of this.contours(etat, c)) res.push({ style: 'selection', points: this.rebondi(points), ferme: true });
       if (!enGeste && !this.main) {
         if (trait && trait.length > 1) res.push({ style: 'selection', points: trait });
         for (const q of prises(this, etat, c)) {

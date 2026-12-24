@@ -18,7 +18,7 @@ import type { Session } from './session';
 /** Les barres : heure et réglages en haut, outils sous le pouce, actions de la chose choisie. */
 
 /** Onglets de Construire ; les deux derniers n'existent que sur la carte. */
-const ONGLETS: readonly [Onglet, NomIcone, string][] = [['batir', 'batir', 'Bâtir'], ['meubler', 'meubler', 'Meubler'], ['jardin', 'jardin', 'Jardin'], ['routes', 'route', 'Routes'], ['terrain', 'terrain', 'Terrain']];
+const ONGLETS: readonly [Onglet, NomIcone, string][] = [['batir', 'batir', 'Bâtir'], ['meubler', 'meubler', 'Meubler'], ['jardin', 'jardin', 'Jardin'], ['terrain', 'terrain', 'Terrain']];
 const ICONES_VITESSE: readonly NomIcone[] = ['pause', 'lecture', 'vite', 'vite'];
 /** Ce que le modèle annonce pour chaque vitesse : aucun chiffre écrit ici. */
 export const texteVitesse = (v: 0 | 1 | 2 | 3): string => (v ? `×${String(ALLURES[v]).replace('.', ',')}` : 'Pause');
@@ -88,7 +88,7 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
       return { cle: 'actions', titre: c.titre, actions: [retour, ...actions] };
     }
     if (s.outil !== 'regarder') {
-      const onglets = ONGLETS.filter(([nom]) => s.surLaCarte || (nom !== 'routes' && nom !== 'terrain'));
+      const onglets = ONGLETS.filter(([nom]) => s.surLaCarte || nom !== 'terrain');
       return { cle: 'onglets', titre: c.titre, actions: [retour, ...onglets.map(([nom, ic, libelle]) => passer(`onglet.${nom}`, libelle, ic, s.onglet === nom))] };
     }
     // Quatre boutons aujourd'hui ; un cinquième prendra place entre Construire et Carte sans rien bousculer.
@@ -146,7 +146,7 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
     bandeau.classList.remove('refus');
     bandeau.hidden = !m || s.trace.questions.length > 0;
     if (!m) return;
-    texteConsigne.textContent = selonMode(m.genre === 'sol' ? consigneSol(s.brosse) : consigne(m, s.trace.coins), mode());
+    texteConsigne.textContent = selonMode(m.genre === 'sol' ? consigneSol(s.brosse, s.trace.coins) : consigne(m, s.trace.coins), mode());
     const id = m.genre === 'materiau' ? m.id : m.genre === 'mur' ? (s.materiaux.mur ?? 'bois') : m.genre === 'sol' ? s.brosse.sol : m.genre === 'ouverture' ? m.style : 'type' in m ? m.type : undefined;
     const e = id && entrees.find((x) => x.id === id && (m.genre === 'mur' || m.genre === 'sol' ? x.source === m.genre : m.genre === 'materiau' ? x.source === m.source : (x.source === 'meuble') === (m.genre === 'meuble')));
     const modele = estEnSerie(m) ? m.modele : 0;

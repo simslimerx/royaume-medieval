@@ -8,7 +8,7 @@ import { batisAutour } from './index-spatial';
 import { type OptionsMur, type ResultatMur, poserMur } from './murs';
 import { mursMonde } from './murs-monde';
 import { TOLERANCE } from './plan';
-import { CONVERSION_ROUTES, PLUS_DE_ROUTES, avecPonts, estRoute } from './ponts';
+import { PLUS_DE_ROUTES, estRoute } from './ponts';
 import { retourner } from './portails';
 import { peindreChemin } from './dallage';
 import { fauteTrace } from './regles';
@@ -84,12 +84,12 @@ export function reculerChaine(chaine: Chaine): Chaine | null {
 
 /** Longueur minimale d'un trait (m). */
 const TRAIT_MIN = 0.4;
-/** Ajoute un trait droit à une clôture, une haie ou une route : à celle de la chaîne, ou à une pareille qui finit là. */
+/** Ajoute un trait droit à une clôture ou une haie : à celle de la chaîne, ou à une pareille qui finit là. */
 function tirerTrace(etat: EtatJeu, chaine: Chaine, outil: Extract<OutilChaine, { genre: 'trace' }>, depuis: Vec, p: Vec, ferme: boolean): (Extract<ResultatDetaille, { ok: true }> & { traceId: string }) | Extract<ResultatDetaille, { ok: false }> {
   const { type, modele = 0 } = outil;
   const fiche = ficheExterieur(type);
   if (fiche?.mode !== 'trace') return echec('Cet objet n’existe pas.');
-  if (CONVERSION_ROUTES.active && estRoute(type)) return echec(PLUS_DE_ROUTES);
+  if (estRoute(type)) return echec(PLUS_DE_ROUTES);
   if (!Number.isInteger(modele) || modele < 0 || modele >= fiche.modeles.length) return echec('Ce modèle n’existe pas.');
   if (distance(depuis, p) < TRAIT_MIN) return echec('Ce tracé est trop court.', [depuis, p]);
   const bout = (t: TracePose): 'fin' | 'debut' | null =>
@@ -106,7 +106,6 @@ function tirerTrace(etat: EtatJeu, chaine: Chaine, outil: Extract<OutilChaine, {
   }
   const faute = fauteTrace(etat, t);
   if (faute) return refuser(faute);
-  const pose = avecPonts(etat, t);
-  const traces = etat.traces.some((x) => x.id === t.id) ? etat.traces.map((x) => (x.id === t.id ? pose : x)) : [...etat.traces, pose];
+  const traces = etat.traces.some((x) => x.id === t.id) ? etat.traces.map((x) => (x.id === t.id ? t : x)) : [...etat.traces, t];
   return { ok: true, etat: { ...etat, traces, compteur: n.compteur }, cible: { genre: 'trace', traceId: t.id }, traceId: t.id };
 }

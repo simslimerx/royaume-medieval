@@ -2,7 +2,7 @@ import { MURS, SOLS, TOITS } from '../../../donnees/materiaux';
 import { MEUBLES } from '../../../donnees/meubles';
 import { OUVERTURES } from '../../../donnees/ouvertures';
 import {
-  type PlanTout, type ResultatDetaille, agrandirTerrain, boiteTerrain, carteDe, casesDuPinceau, constructible, creerTraceObjet, debroussailler, nouvellePartieCarte, planToutFait, poserExterieur, poserMeuble, poserPlan, typeDuStyle,
+  type PlanTout, type ResultatDetaille, agrandirTerrain, boiteTerrain, carteDe, casesDuPinceau, casesPinceauSol, constructible, contoursPlan, creerTraceObjet, debroussailler, nouvellePartieCarte, peindreSol, planToutFait, poserExterieur, poserMeuble, poserPlan, solPeintEn, typeDuStyle,
 } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
 import type { EtatJeu } from '../../contrat';
@@ -126,8 +126,18 @@ export async function creerVillage(avance: (part: number) => void = () => {}, re
     }
     return false;
   };
+  /** Un chemin peint n'arrête rien : c'est à nous de laisser les rues libres. */
+  const OCCUPE: ResultatDetaille = { ok: false, raison: 'Une rue passe ici.' };
+  const surRue = (p: Vec): boolean => solPeintEn(etat, p) !== null;
+  const batirSur = (plan: PlanTout, p: Vec): ResultatDetaille => {
+    const c = contoursPlan(plan, p).flat();
+    const [xs, ys] = [c.map((q) => q.x), c.map((q) => q.y)];
+    for (let y = Math.min(...ys) - 0.5; y <= Math.max(...ys) + 0.5; y += 0.5) for (let x = Math.min(...xs) - 0.5; x <= Math.max(...xs) + 0.5; x += 0.5) if (surRue({ x, y })) return OCCUPE;
+    return poserPlan(etat, plan, p);
+  };
+  const rue = (sol: string, largeur: number, trait: Vec[]): boolean => garder(peindreSol(etat, casesPinceauSol(etat, trait, largeur), sol, { trait, largeur }));
   const objet = (type: string, dx: number, dy: number, o: { modele?: number; angle?: number; texte?: string; rayon?: number } = {}): boolean =>
-    autour(en(dx, dy), o.rayon ?? 6, (point) => poserExterieur(etat, { type, point, modele: o.modele ?? 0, angle: o.angle ?? 0, ...(o.texte && { texte: o.texte }) }));
+    autour(en(dx, dy), o.rayon ?? 6, (point) => (surRue(point) ? OCCUPE : poserExterieur(etat, { type, point, modele: o.modele ?? 0, angle: o.angle ?? 0, ...(o.texte && { texte: o.texte }) })));
   const ligne = (type: string, points: [number, number][], ferme = false, modele = 0): boolean => garder(creerTraceObjet(etat, { type, modele, ferme, points: points.map(([x, y]) => en(x, y)) }));
 
   const pas: (() => unknown)[] = [];
@@ -139,10 +149,10 @@ export async function creerVillage(avance: (part: number) => void = () => {}, re
   }
   pas.push(() => bandes.forEach((y) => garder(debroussailler(etat, casesDuPinceau(etat, [en(-46, y), en(62, y)], 5)))));
 
-  // Trois routes : la rue du haut, celle du bas, et le chemin qui les relie.
-  pas.push(() => ligne('route_pavee', [[-42, -10.5], [58, -10.5]]) || ligne('route_pavee', [[-30, -10.5], [40, -10.5]]));
-  pas.push(() => ligne('route_gravier', [[-42, 10.5], [58, 10.5]]) || ligne('route_gravier', [[-30, 10.5], [40, 10.5]]));
-  pas.push(() => ligne('route_terre', [[-8.5, -7.5], [-8, 0], [-8.5, 7.5]]));
+  // Trois chemins peints : la rue du haut, celle du bas, et celui qui les relie.
+  pas.push(() => rue('paves', 4, [en(-42, -10.5), en(58, -10.5)]));
+  pas.push(() => rue('gravier', 3, [en(-42, 10.5), en(58, 10.5)]));
+  pas.push(() => rue('terre_battue', 3, [en(-8.5, -8), en(-8, 0), en(-8.5, 9)]));
 
   // Quinze bâtiments : deux rues, et une place au milieu.
   const plans: PlanTout[] = [
@@ -157,13 +167,13 @@ export async function creerVillage(avance: (part: number) => void = () => {}, re
   ];
   plans.forEach((plan, i) => {
     const [x, y] = lieux[i]!;
-    pas.push(() => autour(en(x, y), 22, (p) => poserPlan(etat, plan, p)));
+    pas.push(() => autour(en(x, y), 22, (p) => batirSur(plan, p)));
     // Le jardin de chacun : un potager ou des fleurs, une clôture basse, un arbre.
     pas.push(() => {
       objet(i % 2 ? 'potager' : 'massif_fleurs', x - 5, y + (y < 0 ? -9 : 8), { modele: i % 3, rayon: 5 });
       objet(['pommier', 'cerisier', 'chene', 'bouleau'][i % 4]!, x + 8, y + (y < 0 ? -9 : 9), { rayon: 5 });
       objet(['roses', 'lavande', 'tournesols', 'marguerites', 'tulipes'][i % 5]!, x + 1, y + (y < 0 ? -9 : 8), { rayon: 5 });
-      const yy = y < 0 ? y - 11 : y + 10.5;
+      const yy = y < 0 ? y - 11 : y ? y + 10.5 : 8;
       ligne(['cloture_piquets', 'muret_pierre', 'haie'][i % 3]!, [[x - 7, yy], [x + 7, yy]], false, i % 2);
     });
   });
@@ -190,11 +200,11 @@ export async function creerVillage(avance: (part: number) => void = () => {}, re
   pas.push(() => autour(en(8, 0), 8, (point) => poserMeuble(etat, { type: 'chien', point, modele: 1 })));
   pas.push(() => jeterPont());
 
-  /** Le pont : on prolonge le terrain jusqu'aux deux rives, par la terre ferme, puis la route va de l'une à l'autre. */
+  /** Le pont : on prolonge le terrain jusqu'aux deux rives, par la terre ferme, puis le chemin va de l'une à l'autre. */
   function jeterPont(): void {
     const [p, q] = RIVES;
     for (const [rive, recul] of [[p, -9], [q, 9]] as const) garder(agrandirTerrain(etat, casesDuPinceau(etat, [...chemin(etat, place, rive), rive, { x: rive.x + recul, y: rive.y }], 3)));
-    garder(creerTraceObjet(etat, { type: 'route_pavee', points: [{ x: p.x - 6, y: p.y + 0.5 }, { x: q.x + 6, y: q.y + 0.5 }] }));
+    rue('paves', 3, [{ x: p.x - 6, y: p.y + 0.5 }, { x: q.x + 6, y: q.y + 0.5 }]);
   }
 
   for (const [i, faire] of pas.entries()) {

@@ -1,9 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
-
-vi.mock('../../src/donnees/exterieur', async (original) => {
-  const vrai = await original<typeof import('../../src/donnees/exterieur')>();
-  return { ...vrai, ficheExterieur: (id: string) => (id === 'route_essai' ? { ...vrai.EXTERIEUR.haie, categorie: 'route', largeur: 2 } : vrai.ficheExterieur(id)) };
-});
+import { describe, expect, it } from 'vitest';
 
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { EXTERIEUR } from '../../src/donnees/exterieur';
@@ -13,7 +8,7 @@ import * as M from '../../src/modele';
 import { distancePolygone } from '../../src/modele/geometrie';
 import { contientCase, difference, morceaux, nombreCases } from '../../src/modele/masque';
 import { chezSoi, gene, rayonSauvage, sauvagesPres } from '../../src/modele/monde';
-import { examinerTrace } from '../../src/modele/ponts';
+import { sortie } from '../../src/modele/ponts';
 import { horsDeChezSoi } from '../../src/modele/regles';
 import { type Alea, creerAlea } from '../../src/rendu/alea';
 import { boite } from '../../src/rendu/formes';
@@ -43,11 +38,7 @@ function verifierCarte(e: EtatJeu, avant: EtatJeu, contexte: string): void {
   }
   for (const objet of e.exterieurs) expect(horsDeChezSoi(e, { objet }), `${objet.type} chez soi ${contexte}`).toBeNull();
   for (const meuble of e.meubles) if (meuble.maisonId === null) expect(horsDeChezSoi(e, { meuble }), `${meuble.type} chez soi ${contexte}`).toBeNull();
-  for (const t of e.traces) {
-    const r = examinerTrace(e, t);
-    expect('ponts' in r, `tracé chez soi ${contexte}`).toBe(true);
-    if ('ponts' in r) expect(t.ponts ?? [], `ponts ${contexte}`).toEqual(r.ponts);
-  }
+  for (const t of e.traces) expect(sortie(e, t), `tracé chez soi ${contexte}`).toBeNull();
 }
 const remplir = (d: ReadonlyMap<number, readonly number[]>, n: number): (readonly number[])[] => Array.from({ length: n }, (_, y) => d.get(y) ?? []);
 
@@ -81,8 +72,9 @@ const COMMANDES: Record<string, Commande> = {
   objet: (e, a) => M.poserExterieur(e, { type: a.choix(POSES), point: point(e, a), angle: a.entre(-3, 3) }),
   bougerObjet: parmi((e) => e.exterieurs, (e, a, x) => (a.chance(0.5) ? M.deplacerExterieur(e, x.id, point(e, a)) : M.tournerExterieur(e, x.id, a.entre(-3, 3)))),
   copierObjet: parmi((e) => e.exterieurs, (e, _a, x) => M.dupliquerExterieur(e, x.id)),
-  route: (e, a) => M.creerTraceObjet(e, { type: a.chance(0.7) ? 'route_essai' : 'haie', points: [point(e, a), point(e, a)] }),
-  bougerRoute: parmi((e) => e.traces, (e, a, t) => (a.chance(0.6) ? M.deplacerTrace(e, t.id, pas(a, 8)) : M.supprimerTrace(e, t.id))),
+  cloture: (e, a) => M.creerTraceObjet(e, { type: a.chance(0.5) ? 'cloture_piquets' : 'haie', points: [point(e, a), point(e, a)] }),
+  chemin: (e, a) => { const t = [point(e, a), point(e, a)]; return M.peindreSol(e, M.casesPinceauSol(e, t, 2), a.choix(['paves', 'gravier']), { trait: t, largeur: 2, portails: true }); },
+  bougerTrace: parmi((e) => e.traces, (e, a, t) => (a.chance(0.6) ? M.deplacerTrace(e, t.id, pas(a, 8)) : M.supprimerTrace(e, t.id))),
 };
 
 describe('sur la carte, au hasard, à graine fixe', () => {

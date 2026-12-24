@@ -1,6 +1,6 @@
 import { climatPour } from '../../carte';
 import type { TailleCarte } from '../../carte/contrat';
-import { brancherCarte, carteDe, constructible, nouvellePartieCarte } from '../../modele';
+import { brancherCarte, carteDe, constructible, convertirRoutes, nouvellePartieCarte } from '../../modele';
 import { boiteMaison } from '../../modele/etat';
 import { ajouterPlages, masqueRectangle, plagesDe, unir } from '../../modele/masque';
 import { sauvagesPres } from '../../modele/monde';
@@ -43,5 +43,5 @@ export function sceneVillage(taille: TailleCarte, graine: number, maisons = 30, 
     { id: 'rue', type: 'route_pavee', modele: 0, graine: 3, ferme: false, trace: [{ x: x - 48, y: y + 13 }, { x: x - 10, y: y + 12 }, { x: x + 20, y: y + 13.5 }, { x: x + 50, y: y + 12.5 }] },
     { id: 'chemin', type: 'route_terre', modele: 0, graine: 4, ferme: false, trace: [{ x: x - 1.5, y: y - 45 }, { x: x - 2.5, y: y - 10 }, { x: x - 1, y: y + 12 }, { x: x - 1, y: y + 44 }] },
   ];
-  return { ...nu, carte: { ...nu.carte!, sauvages: [...enleves.values()] }, exterieurs: jardin, traces, horloge: { heure: 13, vitesse: 0, jour: 20 } };
+  return convertirRoutes({ ...nu, carte: { ...nu.carte!, sauvages: [...enleves.values()] }, exterieurs: jardin, traces, horloge: { heure: 13, vitesse: 0, jour: 20 } });
 }

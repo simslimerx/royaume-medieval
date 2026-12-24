@@ -1,22 +1,16 @@
-import { describe, expect, it, vi } from 'vitest';
-
-// Aucune route au catalogue pour l'instant : une fiche factice suffit à la règle.
-vi.mock('../../src/donnees/exterieur', async (original) => {
-  const vrai = await original<typeof import('../../src/donnees/exterieur')>();
-  return { ...vrai, ficheExterieur: (id: string) => (id === 'route_essai' ? { ...vrai.EXTERIEUR.haie, categorie: 'route', largeur: 2 } : vrai.ficheExterieur(id)) };
-});
+import { describe, expect, it } from 'vitest';
 
 import { COTE_DEPART } from '../../src/carte/contrat';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import {
-  type Case, PLANS, PONT_MAX, agrandirTerrain, animauxDuBloc, annuler, avancer, blocsVisibles, boiteTerrain, brancherCarte, carteDe, casesDuPinceau, climatDe, contourNature, creerHistorique,   creerTraceObjet, deplacerExterieur, deplacerMaison, deplacerMeuble, debroussailler, deplacerSauvage, deplacerTrace, deserialiser, devisDebroussaillage, devisTerrain, enleverSauvage, enregistrerPlan, estAMoi, estBuisson, estDecouvert, etatInitial,
+  type Case, PLANS, agrandirTerrain, animauxDuBloc, annuler, avancer, blocsVisibles, boiteTerrain, brancherCarte, carteDe, casesDuPinceau, climatDe, contourNature, creerHistorique,   creerTraceObjet, deplacerExterieur, deplacerMaison, deplacerMeuble, debroussailler, deplacerSauvage, deserialiser, devisDebroussaillage, devisTerrain, enleverSauvage, enregistrerPlan, estAMoi, estBuisson, estDecouvert, etatInitial,
   jourDe, lieuxDecouverts, magasinCarte, magasinPartie, modeDe, natureSous, nouvellePartieCarte, poserExterieur, poserMeuble, poserPlan, pousser, prixCase, prixZone, refaire, reglerJour, reglerVitesse, rendreTerrain,
-  sauvageDe, sauvagesDuBloc, serialiser, supportMemoire, surfaceTerrain, mettreEnMurs,
+  sauvageDe, sauvagesDuBloc, serialiser, supportMemoire, solPeintEn, surfaceTerrain, mettreEnMurs,
 } from '../../src/modele';
 import { coderMasque, contientPlage, decoderMasque, morceaux, nombreCases } from '../../src/modele/masque';
 import { rayonSauvage } from '../../src/modele/monde';
 import { RIVIERE, brancher, climat, generateur } from './fausse-carte';
-import { avecPieces, geler, maison, monde, ok, p, refus, tracerPiece } from './outils';
+import { avecPieces, chemin, geler, maison, monde, ok, p, refus, tracerPiece } from './outils';
 
 brancher();
 const neuve = (graine = 5): EtatJeu => geler(nouvellePartieCarte({ taille: 'petite', graine }));
@@ -269,43 +263,9 @@ describe('nature sauvage', () => {
     expect(refus(tracerPiece(e, d(18, 53), d(22, 57))).raison).toBe('On ne bâtit pas sur un lieu à découvrir.');
     refus(poserExterieur(e, { type: 'buisson', point: d(20, 55) }));
     refus(creerTraceObjet(e, { type: 'haie', points: [d(10, 55), d(30, 55)] }));
-    ok(creerTraceObjet(e, { type: 'route_essai', points: [d(10, 55), d(30, 55)] }));
+    expect(solPeintEn(chemin(e, [d(10, 55), d(30, 55)]), d(20, 55))).toBe('paves');
     expect(natureSous(e, d(20, 55), { tolerance: 0.5 })[0]).toEqual({ genre: 'lieu', lieuId: 'l:0' });
     expect(contourNature(e, { genre: 'lieu', lieuId: 'l:0' })!.ferme).toBe(true);
-  });
-});
-
-describe('routes et ponts', () => {
-  // Une passerelle de terrain contourne la rivière ? Non : elle va de haut en bas. On possède donc la rive droite à la main.
-  const base = agrandir(neuve(), [40, 0, 4, 40]);
-  const rives: EtatJeu = {
-    ...base,
-    carte: { ...base.carte!, possede: { ...base.carte!.possede, lignes: base.carte!.possede.lignes.map((l, y) => (y >= 80 && y < 120 ? [...l, 132, 150] : l)) } },
-  };
-  const route = (e: EtatJeu, ...points: ReturnType<typeof p>[]) => creerTraceObjet(e, { type: 'route_essai', points });
-  it('une route qui enjambe l’eau entre deux rives à soi a son pont', () => {
-    const r = ok(route(rives, d(30, 20), d(60, 20))).etat;
-    const { ponts } = r.traces[0]!;
-    expect(ponts).toHaveLength(1);
-    expect(ponts![0]!.debut).toBeGreaterThan(13);
-    expect(ponts![0]!.debut).toBeLessThanOrEqual(14.4);
-    expect(ponts![0]!.fin - ponts![0]!.debut).toBeGreaterThan(7);
-    expect(ponts![0]!.fin - ponts![0]!.debut).toBeLessThan(8.6);
-    const bouge = ok(deplacerTrace(r, r.traces[0]!.id, p(2, 0))).etat.traces[0]!;
-    expect(bouge.ponts![0]!.debut).toBeCloseTo(ponts![0]!.debut - 2, 0);
-    expect('ponts' in ok(route(rives, d(10, 20), d(30, 20))).etat.traces[0]!).toBe(false);
-  });
-  it('sinon elle se refuse : rive à autrui, eau sans arrivée, pont trop long, clôture', () => {
-    const PONT = 'Un pont part d’une rive de ton terrain et arrive sur une autre.';
-    expect(refus(route(base, d(30, 20), d(60, 20))).raison).toBe('La route sort de ton terrain.');
-    expect(refus(route(base, d(30, 20), d(48, 20))).raison).toBe(PONT);
-    expect(refus(route(rives, d(48, 20), d(60, 20))).raison).toBe(PONT);
-    refus(creerTraceObjet(rives, { type: 'haie', points: [d(30, 20), d(60, 20)] }));
-    // En biais, la même rivière devient trop large.
-    expect(refus(route(rives, d(43, 1), d(46, 2), d(49, 39), d(54, 39))).raison).toBe(`Ce pont serait trop long : ${PONT_MAX} m au plus.`);
-  });
-  it('en Atelier, une route n’a ni pont ni limite', () => {
-    expect(ok(route(etatInitial(), p(2, 2), p(15, 2))).etat.traces[0]).not.toHaveProperty('ponts');
   });
 });
 
@@ -357,7 +317,8 @@ describe('sauvegarde', () => {
     let e = agrandir(neuve(), [40, 5, 4, 9], [0, 40, 7, 3]);
     const q = degage(e, 4);
     e = ok(tracerPiece(e, p(q.x - 2, q.y - 2), p(q.x + 2, q.y + 2))).etat;
-    e = ok(creerTraceObjet(e, { type: 'route_essai', points: [d(1, 1), d(1, 30)] })).etat;
+    e = ok(creerTraceObjet(e, { type: 'haie', points: [d(1, 1), d(1, 30)] })).etat;
+    e = chemin(e, [d(4, 3), d(4, 20)]);
     return avancer(e, 1000);
   };
   it('aller-retour exact, et le stockage sépare l’Atelier de la carte', async () => {

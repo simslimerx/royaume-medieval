@@ -37,12 +37,12 @@ describe('Retour : un cran à la fois', () => {
     const { s } = telephone();
     s.changerOnglet('batir');
     expect(s.partie.enChantier).toBe(true);
-    s.changerOnglet('routes');
+    s.changerOnglet('jardin');
     expect(s.partie.enChantier).toBe(false);
-    expect([s.outil, s.tiroir]).toEqual(['jardin', 'routes']);
+    expect([s.outil, s.tiroir]).toEqual(['jardin', 'jardin']);
     s.changerOutil('regarder');
     s.changerOnglet();
-    expect([s.onglet, s.tiroir]).toEqual(['routes', 'routes']);
+    expect([s.onglet, s.tiroir]).toEqual(['jardin', 'jardin']);
   });
 });
 

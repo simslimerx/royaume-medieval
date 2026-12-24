@@ -51,8 +51,7 @@ export const RACCOURCIS: readonly Raccourci[] = [
   { commande: 'onglet.batir', libelle: 'Construire : Bâtir', groupe: 'Outils', touches: [c('Digit3'), c('Numpad3')] },
   { commande: 'onglet.meubler', libelle: 'Construire : Meubler', groupe: 'Outils', touches: [c('Digit4'), c('Numpad4')] },
   { commande: 'onglet.jardin', libelle: 'Construire : Jardin', groupe: 'Outils', touches: [c('Digit5'), c('Numpad5')] },
-  { commande: 'onglet.routes', libelle: 'Construire : Routes', groupe: 'Outils', touches: [c('Digit6'), c('Numpad6')], carte: true },
-  { commande: 'onglet.terrain', libelle: 'Construire : Terrain', groupe: 'Outils', touches: [c('Digit7'), c('Numpad7')], carte: true },
+  { commande: 'onglet.terrain', libelle: 'Construire : Terrain', groupe: 'Outils', touches: [c('Digit6'), c('Numpad6')], carte: true },
   { commande: 'catalogue', libelle: 'Catalogue', groupe: 'Outils', touches: [c('Digit8'), c('Numpad8')] },
   { commande: 'carte', libelle: 'Carte du pays', groupe: 'Outils', touches: [l('c')], carte: true },
   { commande: 'menu', libelle: 'Menu', groupe: 'Outils', touches: [l('m')] },
@@ -83,7 +82,7 @@ export const RACCOURCIS: readonly Raccourci[] = [
   { commande: 'fenetre', libelle: 'Fenêtre', groupe: 'Bâtir', outil: 'batir', touches: [l('n')] },
   { commande: 'couper', libelle: 'Couper le mur choisi en deux', groupe: 'Bâtir', outil: 'batir', touches: [l('k')] },
   { commande: 'outil.mur', libelle: 'Tracer des murs', groupe: 'Bâtir', touches: [l('b')] },
-  { commande: 'outil.sol', libelle: 'Peindre un sol, dehors ou dedans', groupe: 'Bâtir', touches: [l('o')] },
+  { commande: 'outil.sol', libelle: 'Peindre un sol ou un chemin, dehors ou dedans', groupe: 'Bâtir', touches: [l('o')] },
   { commande: 'sol.travail', libelle: 'Sol : peindre, gommer, remplir', groupe: 'Bâtir', outil: 'batir', touches: [l('v')] },
   { commande: 'largeur-sol', libelle: 'Sol : largeur du pinceau', groupe: 'Bâtir', outil: 'batir', touches: [l('l')] },
   { commande: 'gommer', libelle: 'Sol : gommer', groupe: 'Bâtir', outil: 'batir', touches: [l('x')] },
@@ -106,8 +105,8 @@ export const RACCOURCIS: readonly Raccourci[] = [
 
 /** Ce que fait la souris, pour le panneau des touches. */
 export const SOURIS: readonly [string, string][] = [
-  ['Clic', 'Choisir, poser, tracer de coin en coin ; en Regarder, ouvrir un toit, une porte ou des volets'],
-  ['Glisser', 'Bouger la carte ; tirer un coin, un mur, un bord ; déplacer la chose choisie ; avec une clôture ou une route, dessiner à main levée ; avec un sol, peindre'],
+  ['Clic', 'Choisir, poser, tracer de coin en coin ; en Regarder, ouvrir un toit, une porte, un portail ou des volets'],
+  ['Glisser', 'Bouger la carte ; tirer un coin, un mur, un bord ; déplacer la chose choisie ; avec une clôture, dessiner à main levée ; avec un sol, peindre'],
   ['Glisser, bouton droit ou du milieu', 'Bouger la carte'],
   ['Espace + glisser', 'Bouger la carte'],
   ['Molette', 'Zoomer autour du pointeur'],

@@ -9,7 +9,7 @@ import { type Modele, OUVERTURES } from '../donnees/ouvertures';
  * Catalogue de tout ce qui se construit, lu dans `src/donnees/`. Aucun dessin ici.
  * Une ligne ajoutée dans un fichier de données apparaît d'elle-même.
  */
-export type SourceCatalogue = 'mur' | 'sol' | 'toit' | 'ouverture' | 'meuble' | 'exterieur' | 'mobilier' | /** Rochers, lieux et animaux de la carte : voir `nature.ts`. */ 'nature' | /** Sols, eaux, forêts et montagnes : voir `terrains.ts`. */ 'terrain' | /** Muret, poteaux, passage : voir `structures.ts`. */ 'structure';
+export type SourceCatalogue = 'mur' | 'sol' | 'toit' | 'ouverture' | 'meuble' | 'exterieur' | 'mobilier' | /** Rochers, lieux et animaux de la carte : voir `nature.ts`. */ 'nature' | /** Sols, eaux, forêts et montagnes : voir `terrains.ts`. */ 'terrain' | /** Muret, poteaux, passage : voir `structures.ts` ; pont et portails : voir `chemins.ts`. */ 'structure';
 
 /** Place occupée, en mètres. */
 export type Taille =
@@ -101,7 +101,6 @@ const SECTIONS_DEHORS: readonly { id: string; titre: string; phrase: string; gro
     { titre: 'Bordures et rangs', prend: (d) => d.trace && estPlante(d) },
     { titre: 'Fanions et guirlandes', prend: (d) => d.trace && d.categorie === 'mobilier', rappelle: (d) => d.trace && d.categorie === 'lumiere' },
   ] },
-  { id: 'routes', titre: 'Routes', phrase: 'À tracer au doigt sur ton terrain, à la longueur voulue.', groupes: [{ prend: (d) => d.categorie === 'route' }] },
   { id: 'lumieres', titre: 'Lumières', phrase: 'Pour éclairer la nuit.', groupes: [{ titre: 'Dehors', prend: (d) => d.categorie === 'lumiere' }] },
 ];
 
@@ -166,7 +165,8 @@ export function listerCatalogue(sources: SourcesCatalogue = SOURCES): Catalogue 
         e: entree(source, id, f.nom, f.modeles.map((m) => m.nom), { niveau: f.niveau, taille, eclaire: !!f.lumiere, contreMur: 'contreMur' in f && f.contreMur }),
       };
     });
-  const dehors = [...lireDehors('exterieur', sources.exterieur), ...lireDehors('mobilier', sources.mobilier)];
+  // Les anciennes routes restent dans les données pour relire les vieilles parties ; on ne les pose plus : un chemin est un sol peint.
+  const dehors = [...lireDehors('exterieur', sources.exterieur), ...lireDehors('mobilier', sources.mobilier)].filter((d) => d.categorie !== 'route');
   const ranges = new Set<Dehors>();
   const sectionsDehors = SECTIONS_DEHORS.map((s): SectionCatalogue => ({
     id: s.id, titre: s.titre, phrase: s.phrase,
@@ -186,7 +186,7 @@ export function listerCatalogue(sources: SourcesCatalogue = SOURCES): Catalogue 
 
   const sections: SectionCatalogue[] = [
     { id: 'murs', titre: 'Murs', phrase: 'Ce qui tient la maison debout.', groupes: [{ entrees: murs.sort(parNiveau) }] },
-    { id: 'sols', titre: 'Sols', phrase: 'Sous les pieds, pièce par pièce.', groupes: [{ entrees: sols.sort(parNiveau) }] },
+    { id: 'sols', titre: 'Sols', phrase: 'Dans la maison ou dehors, en chemin ou en cour.', groupes: [{ entrees: sols.sort(parNiveau) }] },
     { id: 'toits', titre: 'Toits', phrase: 'La maison vue du ciel.', groupes: [{ entrees: toits.sort(parNiveau) }] },
     { id: 'ouvertures', titre: 'Portes et fenêtres', phrase: 'De la planche brute au vitrail.', groupes: ouvertures },
     { id: 'meubles', titre: 'Meubles', phrase: 'Dormir, ranger, cuisiner, s’éclairer.', groupes: groupesMeubles },
@@ -301,16 +301,17 @@ export function filtreTexte(texte: string): (...noms: string[]) => boolean {
 const MOTS_CLES: Readonly<Record<string, string>> = {
   lit: 'lit dormir chambre', rangement: 'rangement ranger', tresor: 'trésor coffre', reserve: 'réserve provisions ranger', cuisson: 'cuisson cuisine feu cheminée',
   preparation: 'cuisine plan de travail comptoir', table: 'table', siege: 'siège chaise fauteuil', bureau: 'bureau écrire', bain: 'bain baignoire laver', lumiere: 'lumière lampe éclairage',
-  arbre: 'arbre', fleurs: 'fleur', vegetation: 'plante', cloture: 'clôture barrière', route: 'route chemin', nature: 'nature sauvage', terrain: 'terrain carte paysage', structure: 'mur', mur: 'mur', sol: 'sol plancher', toit: 'toit toiture', porte: 'porte', fenetre: 'fenêtre', decor: 'décor',
+  arbre: 'arbre', fleurs: 'fleur', vegetation: 'plante', cloture: 'clôture barrière', nature: 'nature sauvage', terrain: 'terrain carte paysage', structure: '', mur: 'mur', sol: 'sol plancher route chemin rue allée', toit: 'toit toiture', porte: 'porte', fenetre: 'fenêtre', decor: 'décor',
 };
 /** Mots propres à quelques objets, en plus de ceux de leur famille. */
 const MOTS_PROPRES: Readonly<Record<string, string>> = {
   portillon_lattes: 'muret barrière jardin', portillon_barreaux: 'muret barrière jardin', grille_forgee: 'portillon muret barrière jardin',
-  muret: 'jardin enclos clôture portillon', poteaux: 'halle galerie porche auvent colonne pilier', passage: 'arche porche ouverture porte',
+  muret: 'mur jardin enclos clôture portillon', poteaux: 'mur halle galerie porche auvent colonne pilier', passage: 'mur arche porche ouverture porte',
+  pont: 'route chemin rivière eau traverser sol', ...Object.fromEntries([...Object.keys(EXTERIEUR), ...Object.keys(MOBILIER)].map((id) => [`portail_${id}`, 'clôture barrière porte portillon'])),
   plaine: 'herbe prairie sol', coteau: 'colline pente sol', humide: 'marais roseau sol', rive: 'sable plage argile côte berge sol',
   riviere: 'eau fleuve', lac: 'eau étang', ocean: 'eau mer', feuillus: 'forêt arbre bois chêne hêtre', coniferes: 'forêt arbre bois sapin pin', bouleaux: 'forêt arbre', mixte: 'forêt arbre bois', vieille_foret: 'forêt arbre bois',
   granit: 'roche pierre', calcaire: 'roche pierre', gres_rouge: 'roche pierre',
-  gravier: 'allée cour dehors', paves: 'pavé cour parvis dehors',
+  gravier: 'cour dehors', paves: 'pavé cour parvis dehors',
   chat: 'animal compagnon adopter', chien: 'animal compagnon adopter', cage_oiseau: 'animal', instrument: 'musique', harpe: 'musique instrument',
   ruche_paille: 'abeille miel cire', ruche_tronc: 'abeille miel cire', rucher_planches: 'ruche abeille miel cire', petite_serre: 'légume verre', grande_serre: 'légume verre',
   cerf: 'animal', biche: 'animal', lapin: 'animal', renard: 'animal', sanglier: 'animal', oiseau: 'animal', canard: 'animal', poisson: 'animal',

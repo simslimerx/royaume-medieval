@@ -11,24 +11,30 @@ import { Suivi } from './suivi';
 import type { GesteOutil, Main } from './types';
 
 /**
- * Tracer de coin en coin, en chaîne : murs, murets, clôtures, haies et routes. Un toucher pose un coin. Glisser vise un mur, qui se pose
- * en levant le doigt ; pour une clôture, une haie ou une route, glisser dessine à main levée. À la souris, le trait suit le pointeur et chaque clic pose un coin. Aucun élément de page ici : `calque.ts` dessine.
+ * Tracer de coin en coin, en chaîne : murs, murets, clôtures, haies et chemins peints. Un toucher pose un coin. Glisser vise un mur, qui se
+ * pose en levant le doigt ; pour une clôture, une haie ou un sol, glisser dessine à main levée. À la souris, le trait suit le pointeur et chaque clic pose un coin. Aucun élément de page ici : `calque.ts` dessine.
  */
 
-/** À cette distance du premier coin (px), le toucher ferme ; près d'un mur ou d'un coin déjà là, il s'y accroche. */
-const FERMER = { doigt: 26, souris: 14 };
-const ACCROCHER = { doigt: 20, souris: 10 };
-/** Retoucher le coin où l'on est arrête la chaîne (px). */
-const FINIR = { doigt: 18, souris: 9 };
+/**
+ * Portées du doigt et de la souris (px), et la plus grande distance qu'elles valent sur le terrain (m) : de près, c'est le doigt qui
+ * compte ; de loin, vingt pixels feraient deux mètres, et un tracé se collerait à un mur que le joueur voulait longer.
+ */
+interface Portee { doigt: number; souris: number; max: number }
+/** Près du premier coin, le toucher ferme ; près d'un coin ou d'un mur déjà là, il s'y accroche. */
+const FERMER: Portee = { doigt: 26, souris: 14, max: 1.5 };
+const COIN: Portee = { doigt: 20, souris: 10, max: 0.45 };
+const MUR: Portee = { doigt: 20, souris: 10, max: 0.35 };
+/** Retoucher le coin où l'on est arrête la chaîne. */
+const FINIR: Portee = { doigt: 18, souris: 9, max: 1 };
 /** En visant au doigt, le point se tient au-dessus de lui (px) : le pouce ne le cache pas. */
 const HAUTEUR = 56;
-/** Un tracé à main levée parti aussi près du dernier coin (px) le prolonge. */
-const REPRENDRE = 44;
+/** Un tracé à main levée parti aussi près du dernier coin le prolonge. */
+const REPRENDRE: Portee = { doigt: 44, souris: 44, max: 1.5 };
 /** Un glissement plus court (m) n'était qu'un toucher qui tremble. */
 const TREMBLE = 0.4;
 
-export type MainChaine = Extract<Main, { genre: 'mur' | 'trace' }>;
-export const enChaine = (m: Main | null): m is MainChaine => m?.genre === 'mur' || m?.genre === 'trace';
+export type MainChaine = Extract<Main, { genre: 'mur' | 'trace' | 'sol' }>;
+export const enChaine = (m: Main | null): m is MainChaine => m?.genre === 'mur' || m?.genre === 'trace' || m?.genre === 'sol';
 
 /** Ce que donnerait un coin posé ici. */
 export interface Visee {
@@ -85,6 +91,7 @@ export class Traceur {
   /** Le matériau et la hauteur du moment : on peut en changer en cours de route. */
   private outil(m: MainChaine): OutilChaine {
     if (m.genre === 'trace') return { genre: 'trace', type: m.type, modele: m.modele };
+    if (m.genre === 'sol') return { genre: 'sol', sol: this.s.brosse.sol, largeur: this.s.brosse.largeur };
     return { genre: 'mur', options: { ...this.s.materiaux, ...(this.s.hauteur && { genre: this.s.hauteur }) } };
   }
   /** La chaîne en cours, avec les réglages du moment. */
@@ -98,20 +105,25 @@ export class Traceur {
   private get appareil(): 'doigt' | 'souris' {
     return this.s.souris ? 'souris' : 'doigt';
   }
+  /** Cette portée, sur le terrain (m), au zoom du moment. */
+  private portee(p: Portee): number {
+    return Math.min(p.max, this.s.camera.metres(p[this.appareil]));
+  }
   /** Un doigt n'est pas précis au centimètre : on le ramène sur le premier coin, un coin ou un mur tout proche. */
   private rapprocher(chaine: Chaine, p: Vec): Vec {
     const { s } = this;
     const { points } = chaine;
     const premier = points[0];
-    const px = (q: Vec): number => distance(p, q) * s.camera.vue.echelle;
-    if (premier && points.length > 2 && px(premier) <= FERMER[this.appareil]) return { ...premier };
-    if (!s.aimant) return p;
+    if (premier && points.length > 2 && distance(p, premier) <= this.portee(FERMER)) return { ...premier };
+    // Un chemin longe les murs ou s'arrête devant : il ne monte pas dessus.
+    if (!s.aimant || chaine.outil.genre === 'sol') return p;
     const { etat } = s.partie;
     const dernier = points[points.length - 1];
-    for (const t of mursSous(etat, p, { tolerance: s.camera.metres(ACCROCHER[this.appareil]) })) {
+    for (const t of mursSous(etat, p, { tolerance: this.portee(COIN) })) {
       if (t.genre !== 'coin' && t.genre !== 'pan') continue;
       const c = contourMur(etat, t)?.points;
       const q = c && (c.length > 1 ? projeter(p, c[0]!, c[1]!).point : c[0]!);
+      if (q && distance(p, q) > this.portee(t.genre === 'coin' ? COIN : MUR)) continue;
       // Le mur d'où l'on part n'attire pas celui qui le quitte.
       if (!q || (dernier && (distance(q, dernier) < TREMBLE || (c.length > 1 && projeter(dernier, c[0]!, c[1]!).d < 0.05)))) continue;
       return q;
@@ -133,7 +145,7 @@ export class Traceur {
     this.version++;
     const { r } = v;
     // Une forme qui se ferme montre déjà sa maison ; le reste se voit sur le calque.
-    const apercu = r.ok && r.etat !== etat && (r.etat.maisons !== etat.maisons || (geste && r.etat.traces !== etat.traces)) ? r.etat : undefined;
+    const apercu = r.ok && r.etat !== etat && s.main?.genre !== 'sol' && (r.etat.maisons !== etat.maisons || (geste && r.etat.traces !== etat.traces)) ? r.etat : undefined;
     if (geste || apercu || s.guides.apercu) s.guides = { marques: [], cible: null, ...(apercu && { apercu }) };
     if (!geste) return;
     const accroche = v.trait.aimants.filter((a) => a.sens && a.sens !== 'longueur').map((a) => a.sens! + (a.points.length === 1 ? `${a.points[0]!.x.toFixed(2)},${a.points[0]!.y.toFixed(2)}` : '')).join();
@@ -143,13 +155,8 @@ export class Traceur {
       if (v.trait.longueur < TREMBLE) return;
       if (!this.bute) s.vibrer(22);
       s.avis(r.raison, 'limite');
-    } else if (this.neufPont(r)) s.avis('Un pont sera bâti ici.');
+    }
     this.bute = !r.ok;
-  }
-  /** Le trait franchit l'eau : un pont se bâtit tout seul. */
-  private neufPont(r: Extract<ResultatChaine, { ok: true }>): boolean {
-    const de = (etat: EtatJeu): number => etat.traces.find((t) => t.id === r.chaine.traceId)?.ponts?.length ?? 0;
-    return r.chaine.traceId !== undefined && de(r.etat) > de(this.s.partie.etat);
   }
   oublierVisee(): void {
     this.accroche = '';
@@ -162,7 +169,7 @@ export class Traceur {
 
   /** La souris passe ici (px), ou s'en va. */
   survoler(ecran: Vec | null): void {
-    if (!ecran || this.questions.length) return this.survolee ? this.oublierVisee() : undefined;
+    if (!ecran || this.questions.length || (this.s.main?.genre === 'sol' && this.s.brosse.mode !== 'peindre')) return this.survolee ? this.oublierVisee() : undefined;
     this.montrer(this.viser(this.courante(), this.s.camera.versMonde(ecran)), false);
   }
 
@@ -179,7 +186,7 @@ export class Traceur {
     this.questions = [];
     const p = s.camera.versMonde(ecran);
     const dernier = this.chaine.points[this.coins - 1];
-    if (dernier && distance(dernier, p) * s.camera.vue.echelle <= FINIR[this.appareil]) return void this.terminer();
+    if (dernier && distance(dernier, p) <= this.portee(FINIR)) return void this.terminer();
     this.poser(this.viser(this.courante(), p));
   }
 
@@ -223,7 +230,7 @@ export class Traceur {
   }
 
   /**
-   * Clôture, haie ou route : le doigt qui glisse sans se lever dessine à main levée. Parti du dernier coin, il prolonge le tracé ; parti
+   * Clôture ou haie : le doigt qui glisse sans se lever dessine à main levée. Parti du dernier coin, il prolonge le tracé ; parti
    * d'ailleurs, il en commence un autre. La chaîne reste ouverte au bout : les touchers suivants continuent en ligne droite.
    */
   private mainLevee(m: Extract<Main, { genre: 'trace' }>, depart: Vec): GesteOutil {
@@ -231,7 +238,7 @@ export class Traceur {
     if (s.tiroir) s.ouvrir(null);
     const p0 = s.camera.versMonde(depart);
     const fin = this.chaine.points[this.coins - 1];
-    const suite = !!fin && distance(fin, p0) * s.camera.vue.echelle <= REPRENDRE;
+    const suite = !!fin && distance(fin, p0) <= this.portee(REPRENDRE);
     if (this.coins && !suite) this.terminer();
     s.selection.choisir(null);
     const chaine = this.courante();
@@ -242,8 +249,6 @@ export class Traceur {
       if (distance(p, points[points.length - 1]!) > 0.04) points.push(p);
       const r = creerTraceObjet(base, { type: m.type, modele: m.modele, points });
       const court = !r.ok && points.length < 12 && distance(p, points[0]!) < 0.8;
-      const trace = r.ok && r.cible?.genre === 'trace' ? r.etat.traces[r.etat.traces.length - 1] : null;
-      if (trace?.ponts?.length) s.avis('Un pont sera bâti ici.');
       return { r, discret: court, marques: [{ style: r.ok || court ? 'fantome' : 'erreur', points: [...points] }] };
     }, { creation: true });
     return {
@@ -281,7 +286,7 @@ export class Traceur {
       let e = base;
       for (const [i, p] of neuve.trace.slice(1).entries()) {
         const premier = c.points[0]!;
-        const but = i === neuve.trace.length - 2 && distance(p, premier) * s.camera.vue.echelle <= FERMER[this.appareil] ? premier : p;
+        const but = i === neuve.trace.length - 2 && distance(p, premier) <= this.portee(FERMER) ? premier : p;
         const r = avancerChaine(e, c, but);
         // Deux points trop serrés n'en font qu'un ; tout autre refus laisse la courbe à part.
         if (!r.ok) {
@@ -321,7 +326,6 @@ export class Traceur {
       return s.vibrer(22);
     }
     const apres = r.finie ? nouvelleChaine(r.chaine.outil) : r.chaine;
-    const pont = this.neufPont(r);
     const pas = r.etat !== avant && s.partie.valider(r.etat);
     this.poses.push({ avant: this.chaine, apres, pas });
     this.defaits = [];
@@ -340,7 +344,8 @@ export class Traceur {
       this.montrerQuestion();
       return;
     }
-    s.avis(r.avis ?? (pont ? 'Un pont est bâti ici.' : ''));
+    if (pas && s.main?.genre === 'sol' && v.depuis) s.brosse.montrerFini(avant, s.partie.etat, [v.depuis, v.trait.point]);
+    s.avis(r.avis ?? '');
     if (r.finie) this.finTrace(r.chaine);
   }
 
@@ -398,8 +403,8 @@ export class Traceur {
     this.version++;
     return true;
   }
-  /** Un changement fait par un bouton pendant qu'on trace (la porte proposée) compte aussi dans la suite. */
-  private noter(): void {
+  /** Un changement fait par un bouton pendant qu'on trace (la porte proposée), ou un sol peint à main levée, compte aussi dans la suite. */
+  noter(): void {
     if (!enChaine(this.s.main)) return;
     this.poses.push({ avant: this.chaine, apres: this.chaine, pas: true });
     this.defaits = [];

@@ -24,7 +24,7 @@ function decales(etat: EtatJeu, c: Choisie, d: Vec): Vec[][] {
 function glisser(s: Session, base: EtatJeu, c: Extract<Choisie, { genre: 'ouverture' }>, p: Vec): Essai['r'] {
   const murId = batiDe(base, c.maisonId)?.ouvertures.find((o) => o.id === c.ouvertureId)?.murId;
   const mur = murId && contourMur(base, { genre: 'pan', maisonId: c.maisonId, murId })?.points;
-  const loin = mur && projeter(p, mur[0]!, mur[1]!).d > Math.max(0.8, s.camera.metres(40));
+  const loin = mur && projeter(p, mur[0]!, mur[1]!).d > Math.max(0.8, Math.min(1.5, s.camera.metres(40)));
   return loin ? deplacerOuverture(base, c.maisonId, c.ouvertureId, p) : glisserOuverture(base, c.maisonId, c.ouvertureId, p);
 }
 

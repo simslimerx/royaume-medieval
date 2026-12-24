@@ -126,6 +126,7 @@ export function creerCalque(s: Session, calme = false): Calque {
     const { trace: t, camera } = s;
     const { visee: v, chaine } = t;
     const mur = s.main?.genre === 'mur';
+    const sol = s.main?.genre === 'sol';
     const { points } = chaine;
     if (points.length > 1) ligne(points, 'rgba(240,192,74,0.55)', 2, { tirets: [2, 5], bout: 'round' });
     if (v) {
@@ -133,11 +134,11 @@ export function creerCalque(s: Session, calme = false): Calque {
       const teinte = v.r.ok ? OR : ROUGE;
       for (const a of v.r.ok ? aimants : []) if (a.points.length > 1) ligne(a.points, a.sens === 'equerre' || a.sens === 'biais' ? 'rgba(240,192,74,0.5)' : OR, 1.5, { tirets: [6, 5] });
       if (v.depuis) {
-        const ep = mur ? Math.max(5, (s.hauteur === 'muret' ? EPAISSEUR_MURET : (MURS[s.materiaux.mur ?? 'bois']?.epaisseur ?? 0.3)) * camera.vue.echelle) : 5;
+        const ep = sol ? s.brosse.largeur * camera.vue.echelle : mur ? Math.max(5, (s.hauteur === 'muret' ? EPAISSEUR_MURET : (MURS[s.materiaux.mur ?? 'bois']?.epaisseur ?? 0.3)) * camera.vue.echelle) : 5;
         g.globalAlpha = 0.75;
         // Des poteaux : une file de ronds, pas un mur.
-        ligne([v.depuis, point], SOMBRE, mur && s.hauteur === 'poteaux' ? 4 : ep + 3, { bout: 'round' });
-        ligne([v.depuis, point], v.r.ok ? (mur ? (MURS[s.materiaux.mur ?? 'bois']?.teinte ?? OR) : OR) : ROUGE, ep, { bout: 'round', ...(mur && s.hauteur === 'poteaux' && { tirets: [0.1, 1.2 * camera.vue.echelle] }) });
+        if (!sol) ligne([v.depuis, point], SOMBRE, mur && s.hauteur === 'poteaux' ? 4 : ep + 3, { bout: 'round' });
+        ligne([v.depuis, point], v.r.ok ? (sol ? (SOLS[s.brosse.sol]?.teinte ?? OR) : mur ? (MURS[s.materiaux.mur ?? 'bois']?.teinte ?? OR) : OR) : ROUGE, ep, { bout: 'round', ...(mur && s.hauteur === 'poteaux' && { tirets: [0.1, 1.2 * camera.vue.echelle] }) });
         g.globalAlpha = 1;
         ligne([v.depuis, point], v.r.ok ? CREME : '#ffd9cf', 1.5);
       }
@@ -152,7 +153,8 @@ export function creerCalque(s: Session, calme = false): Calque {
         g.strokeStyle = c;
         g.stroke();
       }
-      const mots = [...(longueur > 0.05 ? [enMetres(longueur)] : []), ...(v.r.ok ? direAimants([...(ferme ? ['premier' as const] : []), ...aimants.map((a) => a.sens)]) : [])];
+      const { etat } = s.partie;
+      const mots = [...(sol && v.r.ok && (v.r.etat.ponts?.length ?? 0) > (etat.ponts?.length ?? 0) ? ['Pont'] : []), ...(longueur > 0.05 ? [enMetres(longueur)] : []), ...(v.r.ok ? direAimants([...(ferme ? ['premier' as const] : []), ...aimants.map((a) => a.sens)]) : [])];
       if (mots.length) etiquette(point, mots.join(' · '), v.r.ok ? CREME : '#ffb8a8', v.depuis);
     }
     points.forEach((p, i) => { if (i === points.length - 1) rond(p, 6.5, OR, SOMBRE); else if (i) rond(p, 4, CREME, SOMBRE); });

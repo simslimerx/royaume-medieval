@@ -45,7 +45,7 @@ async function entrer(page, quoi = 'Atelier') {
 }
 
 const PRINCIPAUX = ['Regarder', 'Construire', 'Carte', 'Menu'];
-const ONGLETS = { Bâtir: 'batir', Meubler: 'meubler', Jardin: 'jardin', Routes: 'routes', Terrain: 'terrain' };
+const ONGLETS = { Bâtir: 'batir', Meubler: 'meubler', Jardin: 'jardin', Terrain: 'terrain' };
 /** Amène la barre à l'étage d'un bouton, comme un joueur : Retour, puis Construire. Vrai si le bouton n'est plus à toucher. */
 async function monter(lire, cliquer, texte) {
   const lieu = () => lire(() => { const { session: s } = window.jeu; return { etage: document.querySelector('.outils').dataset.etage, tiroir: s.tiroir, onglet: s.onglet, outil: s.outil, main: !!s.main }; });
@@ -759,6 +759,8 @@ function fermeUnePiece(m, etat, p, q) {
   for (let i = 0; i < 4 && r.ok; i++) r = m.poserMur(r.etat, coins[i], coins[i + 1]);
   return r.ok && !!m.pieceSous(r.etat, { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 });
 }
+/** Un chemin de 2 m passe-t-il ici sans rien contourner ? */
+const cheminLibre = (m, etat, a, b) => !m.devisSol(etat, m.casesPinceauSol(etat, [a, b], 2), 'terre_battue').refusees.length;
 function essayerPays(m, graine) {
   const etat = m.nouvellePartieCarte({ taille: 'petite', graine });
   const b = m.boiteTerrain(etat);
@@ -777,7 +779,7 @@ function essayerPays(m, graine) {
     if (bande) break;
   }
   let route = null;
-  for (let y = b.y0 + 4; y < b.y1 - 4 && !route; y += 2) if (m.creerTraceObjet(etat, { type: 'route_terre', points: [{ x: b.x0 + 8, y }, { x: b.x0 + 28, y: y + 2 }] }).ok) route = [{ x: b.x0 + 8, y }, { x: b.x0 + 28, y: y + 2 }];
+  for (let y = b.y0 + 4; y < b.y1 - 4 && !route; y += 2) if (cheminLibre(m, etat, { x: b.x0 + 8, y }, { x: b.x0 + 28, y: y + 2 })) route = [{ x: b.x0 + 8, y }, { x: b.x0 + 28, y: y + 2 }];
   if (!bande) return null;
   const { apres, ...lieux } = bande;
   // Le terrain de départ est dégagé : on va chercher deux buissons voisins en peignant jusqu'à eux.
@@ -799,7 +801,7 @@ function essayerPays(m, graine) {
   return { graine, boite: b, ...bosquet, ...lieux, route, coin };
 }
 
-/** Une vraie partie sur la carte : créer, agrandir, débroussailler, bâtir, tracer une route, rendre du terrain, recharger. */
+/** Une vraie partie sur la carte : créer, agrandir, débroussailler, bâtir, tracer un chemin, rendre du terrain, recharger. */
 async function pays(vue) {
   const ou = await reperer();
   const ordi = vue === 'ordinateur';
@@ -923,7 +925,7 @@ async function pays(vue) {
     verifier((await etat()).carte.sauvages.some((x) => x.id === a.id), 'un buisson coupé au pinceau');
   }
 
-  // Une pièce sur le terrain gagné, puis une route.
+  // Une pièce sur le terrain gagné, puis un chemin.
   await bouton('Bâtir', '.outils');
   const [p, q] = ou.piece;
   await cadrer({ x0: p.x - 4, y0: p.y - 4, x1: q.x + 4, y1: q.y + 4 });
@@ -931,14 +933,16 @@ async function pays(vue) {
   for (const [x, y] of [[p.x, p.y], [q.x, p.y], [q.x, q.y], [p.x, q.y], [p.x, p.y]]) await toucher({ x, y });
   verifier((await etat()).maisons.length === 1, 'une pièce sur le terrain agrandi');
   await photo('piece');
-  await bouton('Routes', '.outils');
-  await bouton('Route de terre battue', '.tiroir');
+  if (await page.locator('.outils button', { hasText: 'Plus tard' }).count()) await bouton('Plus tard', '.outils');
+  await bouton('Terminer', '.outils');
+  await bouton('Sol', '.outils');
+  await bouton('Terre battue', '.tiroir');
   await cadrer({ x0: ou.route[0].x - 3, y0: ou.route[0].y - 6, x1: ou.route[1].x + 3, y1: ou.route[1].y + 6 });
   for (const x of ou.route) await toucher(x);
-  verifier((await etat()).traces.length === 1, 'une route');
+  verifier((await etat()).dallages?.length === 1, 'un chemin');
   await bouton('Terminer', '.outils');
   await bouton('Terminer', '.outils');
-  await photo('route');
+  await photo('chemin');
 
   // Rendre un coin, d'un toucher.
   await bouton('Terrain', '.outils');
@@ -1199,6 +1203,8 @@ async function village(vue) {
   const mesure = await page.locator('.fluidite').innerText();
   verifier(/images\/s · pire \d+ ms/.test(mesure), `la fluidité se lit (${mesure})`);
   console.log(`Fluidité du village (${vue}, ordinateur d’essai) : ${mesure.replace(/\n/g, ' ')}`);
+  const part = await t.lire(() => window.jeu.boucle?.cout());
+  if (part) console.log(`Dont l’interface : ${part.moyen.toFixed(2)} ms par image, ${part.pire.toFixed(1)} au pire.`);
   await photo('promenade');
   await contexte.close();
 }
@@ -1535,6 +1541,26 @@ async function murs(vue) {
   e = await etat();
   verifier(e.maisons.length === 1 && e.meubles.every((x) => x.maisonId === e.maisons[0].id), 'refermée plus grande, tous les meubles sont dedans');
   await photo('refermee-grande');
+
+  // L'aimant, de loin puis de près : un mur tracé à 50 cm d'un muret ne s'y colle pas ; un doigt posé presque dessus, si.
+  const premierCoin = async (x, y) => { await lire(() => window.jeu.session.trace.recommencer(window.jeu.session.main)); await toucher(x, y); return lire(() => window.jeu.session.trace.chaine.points[0]); };
+  await lire(() => { const { session: s } = window.jeu; const { enceintes, ...e } = s.partie.etat; s.partie.valider({ ...e, maisons: [], meubles: [], exterieurs: [], traces: [] }); s.prendreMur(); s.ouvrir(null); s.hauteur = 'muret'; s.camera.recadrer({ x0: 2, y0: 3, x1: 18, y1: 16 }, { marge: 0.5, anime: false }); });
+  await attendre(200);
+  await toucher(5, 8);
+  await toucher(15, 8);
+  await t.bouton('Terminer', '.outils');
+  await lire(() => { const { session: s } = window.jeu; s.hauteur = null; s.camera.recadrerTerrain(false); });
+  await attendre(200);
+  const loin = await lire(() => window.jeu.session.camera.vue.echelle);
+  for (const [x, y] of [[10, 8.5], [5, 8.5]]) { const p = await premierCoin(x, y); verifier(Math.abs(p.y - y) < 0.05, `de loin (${loin.toFixed(1)} px/m), le mur reste à 50 cm du muret (${JSON.stringify(p)})`); }
+  await toucher(15, 8.5);
+  await photo('aimant-de-loin');
+  verifier((await etat()).enceintes.length === 2, 'deux murs parallèles, séparés');
+  await lire(() => { const { session: s } = window.jeu; s.trace.terminer(); s.camera.recadrer({ x0: 9, y0: 7, x1: 13, y1: 10 }, { marge: 0, anime: false }); });
+  await attendre(200);
+  const pres = await premierCoin(11.2, 8 - (ordi ? 8 : 15) / (await lire(() => window.jeu.session.camera.vue.echelle)));
+  verifier(Math.abs(pres.y - 8) < 0.02, `de près, le doigt s’accroche au muret (${JSON.stringify(pres)})`);
+  await photo('aimant-de-pres');
   await contexte.close();
   console.log(`Murs tracés, fermés, retouchés, rouverts et retrouvés (${vue}).`);
 }
@@ -1691,6 +1717,92 @@ async function sols(vue) {
   await photo('recharge');
   await lire(() => window.jeu.session.partie.reglerHeure(22.5));
   await photo('nuit');
+
+  // Un chemin de point en point, et le portail qu'il ouvre dans une clôture.
+  await lire(() => { const { session: s } = window.jeu; const { enceintes, dallages, ponts, ...e } = s.partie.etat; s.partie.valider({ ...e, maisons: [], meubles: [], exterieurs: [], traces: [] }); s.partie.reglerHeure(11); s.camera.recadrer({ x0: 2, y0: 2, x1: 18, y1: 16 }, { marge: 0.5, anime: false }); });
+  await t.bouton('Jardin', '.outils');
+  await t.bouton('Clôtures et tracés', '.tiroir');
+  await t.bouton('Clôture de piquets', '.tiroir');
+  await toucher(4, 9);
+  await toucher(16, 9);
+  await t.bouton('Terminer', '.outils');
+  await t.bouton('Terminer', '.outils');
+  await t.bouton('Bâtir', '.outils');
+  await t.bouton('Sol', '.outils');
+  await t.bouton('Gravier', '.tiroir');
+  await toucher(7, 5);
+  await photo('chemin-premier-point');
+  await toucher(7, 13);
+  verifier((await page.locator('.bulle').innerText()) === 'Un portail est posé dans la clôture.', 'le portail est annoncé');
+  await toucher(14, 13);
+  await photo('chemin');
+  const portails = async () => (await etat()).traces.flatMap((x) => x.portails ?? []);
+  verifier((await portails()).length === 1, 'un portail');
+  await t.bouton('Terminer', '.outils');
+  await t.bouton('Terminer', '.outils');
+  await t.bouton('Jardin', '.outils');
+  await lire(() => window.jeu.session.ouvrir(null));
+  await attendre(250);
+  await toucher(13, 9);
+  await t.bouton('Portail', '.outils');
+  verifier((await portails()).length === 2, 'un second, à la main');
+  await photo('portail-choisi');
+  await glisser([[13, 9], [11, 9]], 'portail-glisse');
+  await t.bouton('Quand l’ouvrir', '.outils');
+  await photo('portail-habitude');
+  await t.bouton('Fermé la nuit', '.tiroir');
+  await t.bouton('Regarder', '.outils');
+  await lire(() => window.jeu.session.camera.recadrer({ x0: 5, y0: 5, x1: 13, y1: 13 }, { marge: 0, anime: false }));
+  await attendre(300);
+  await photo('portail-ouvert');
+  const q = await m(7, 9);
+  await (ordi ? page.mouse.click(q.x, q.y) : page.touchscreen.tap(q.x, q.y));
+  await page.screenshot({ path: join(sortie, `sols-${vue}-battant-en-route.png`) });
+  await attendre(400);
+  verifier((await lire(() => { const { portes } = window.jeu.session.partie.etat; return Object.values(portes ?? {}).filter((p) => !p.ouverte).length; })) === 1, 'un toucher ferme le premier portail');
+  await photo('portail-ferme');
+  await lire(() => window.jeu.session.partie.reglerHeure(23));
+  await photo('portail-nuit');
+
+  // Sur la rivière du pays d'essai : gommer le pont, puis le rebâtir en deux touchers.
+  await attendre(2300);
+  await page.goto('about:blank');
+  await page.goto(adresse);
+  await entrer(page, 'Nouveau pays');
+  await page.locator('.entree').filter({ hasText: 'Pays d’essai' }).click();
+  await page.waitForFunction(() => window.jeu?.moteur, null, { timeout: 90000 });
+  const ponts = async () => (await etat()).ponts ?? [];
+  const [pont] = await ponts();
+  verifier(pont, 'le village a son pont');
+  const y = pont.a.y;
+  const [x0, x1] = [Math.min(pont.a.x, pont.b.x), Math.max(pont.a.x, pont.b.x)];
+  const auPont = () => lire(([a, b, c]) => window.jeu.session.camera.recadrer({ x0: a - 5, y0: c - 7, x1: b + 5, y1: c + 7 }, { marge: 0, anime: false }), [x0, x1, y]);
+  await auPont();
+  await photo('pont');
+  await t.bouton('Bâtir', '.outils');
+  await t.bouton('Sol', '.outils');
+  await t.bouton('Terre battue', '.tiroir');
+  await auPont();
+  await t.bouton('Gommer', '.outils');
+  await toucher((x0 + x1) / 2, y);
+  verifier(!(await ponts()).length, 'le pont est gommé');
+  await photo('pont-gomme');
+  await t.bouton('Peindre', '.outils');
+  await toucher(x0 - 3, y);
+  await toucher(x1 + 3, y);
+  verifier((await ponts())[0]?.sol === 'terre_battue' && (await page.locator('.bulle').innerText()) === 'Un pont est bâti ici.', 'un pont de bois d’une rive à l’autre');
+  await photo('pont-bati');
+  await t.bouton('Terminer', '.outils');
+  await t.bouton('Terminer', '.outils');
+  await t.bouton('Regarder', '.outils');
+  await attendre(2300);
+  await page.reload();
+  await entrer(page, 'Reprendre');
+  await t.net();
+  verifier((await ponts()).length === 1, 'le pont revient après rechargement');
+  await auPont();
+  await lire(() => window.jeu.session.partie.reglerHeure(22.5));
+  await photo('pont-nuit');
   await contexte.close();
   console.log(`Sols peints, remplis, gommés, et toits sur poteaux (${vue}).`);
 }

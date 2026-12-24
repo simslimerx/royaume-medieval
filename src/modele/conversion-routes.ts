@@ -2,19 +2,18 @@ import { ficheExterieur } from '../donnees/exterieur';
 import type { EtatJeu } from '../jeu/contrat';
 import { convertirCases } from './dallage';
 import { oublierBattants } from './etat';
-import { accorderPonts, batirPonts, franchit } from './tabliers';
-import { ouvrirClotures, pointA } from './portails';
-import { estRoute } from './ponts';
+import { JEU, estRoute } from './ponts';
+import { ouvrirClotures } from './portails';
 import { segmentsTrace } from './regles';
+import { accorderPonts, batirPonts, repartir, traversees } from './tabliers';
 
 /**
- * Plus de routes, seulement des sols : à la lecture d'une partie, si `CONVERSION_ROUTES.active` (`ponts.ts`), chaque route devient un
- * sol peint de même matière et de même largeur, avec ses ponts, et un portail partout où elle traversait une clôture.
+ * Les parties d'avant avaient des routes. À la lecture, chacune devient un sol peint de même matière et de même largeur, avec ses ponts,
+ * et un portail partout où elle traversait une clôture.
  */
-
 const SOL_DE_ROUTE: Readonly<Record<string, string>> = { route_terre: 'terre_battue', route_gravier: 'gravier', route_pavee: 'paves' };
 
-/** L'état sans ses routes. Rend l'état lui-même s'il n'y en a pas. Ne regarde pas le drapeau : sert aussi à une partie fabriquée par du code. */
+/** L'état sans ses routes. Rend l'état lui-même s'il n'y en a pas. */
 export function convertirRoutes(etat: EtatJeu): EtatJeu {
   const routes = etat.traces.filter((t) => estRoute(t.type));
   if (!routes.length) return etat;
@@ -24,8 +23,11 @@ export function convertirRoutes(etat: EtatJeu): EtatJeu {
     const f = ficheExterieur(t.type);
     const largeur = f?.mode === 'trace' ? f.largeur : 3;
     const sol = SOL_DE_ROUTE[t.type] ?? 'terre_battue';
-    suite = convertirCases(suite, t.ferme ? [...t.trace, t.trace[0]!] : t.trace, largeur, sol);
-    if (t.ponts?.length) suite = batirPonts(suite, t.ponts.map((p) => ({ a: pointA(t, p.debut), b: pointA(t, p.fin) })).filter((p) => franchit(suite, p.a, p.b)), largeur, sol).etat;
+    const trait = t.ferme ? [...t.trace, t.trace[0]!] : t.trace;
+    suite = convertirCases(suite, trait, largeur, sol);
+    const { neufs, raccords } = repartir(suite, traversees(suite, trait, JEU).ponts, largeur);
+    for (const r of raccords) suite = convertirCases(suite, [r.a, r.b], largeur, sol);
+    suite = batirPonts(suite, neufs, largeur, sol).etat;
     for (const [a, b] of segmentsTrace(t)) suite = ouvrirClotures(suite, a, b, largeur).etat;
   }
   return oublierBattants(accorderPonts(suite));

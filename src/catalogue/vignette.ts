@@ -1,14 +1,17 @@
 import type { Climat, Espece, TypeLieu } from '../carte/contrat';
-import { EXTERIEUR } from '../donnees/exterieur';
 import type { IdFinition } from '../donnees/finitions';
 import { MURS, SOLS, TOITS } from '../donnees/materiaux';
 import { ANIMAUX, LIEUX, ROCHERS, type TypeRocher } from '../donnees/nature';
 import { OUVERTURES } from '../donnees/ouvertures';
+import { COTE_DALLE } from '../jeu/contrat';
+import { masqueRectangle } from '../modele/masque';
 import { accorder } from '../modele/pont';
+import { LARGEUR_PORTAIL } from '../modele/portails';
 import { type GenreMur, type PlanMaison, type PlanMurs, SANS_SOL } from '../modele/plan';
 import type { ObjetScene, Vec } from '../rendu/contrat';
 import { envPourHeure } from '../rendu/env';
-import { creerExterieur, creerTrace } from '../rendu/exterieur';
+import { creerBattant, creerExterieur, creerPont, creerTrace } from '../rendu/exterieur';
+import { creerDallages } from '../rendu/exterieur/dallages';
 import { neigeSur } from '../rendu/exterieur/neige';
 import { etatDe, verdure } from '../rendu/exterieur/saisons';
 import { type Boite, courbe, rectangle } from '../rendu/formes';
@@ -22,6 +25,7 @@ import { PALETTE } from '../rendu/palette';
 import { rendreScene } from '../rendu/pipeline';
 import { herbe } from '../rendu/textures';
 import { placer } from '../rendu/volume';
+import { PONTS, cloturePortail, estPont } from './chemins';
 import { CHAISE_TEMOIN, TEMOIN } from './finitions';
 import type { EntreeCatalogue } from './index';
 import { sorteNature } from './nature';
@@ -49,19 +53,10 @@ interface Habit {
   garniture?: number;
 }
 
-/** Largeur d'une route (m) ; rien pour ce qui n'en est pas une. */
-function largeurRoute(e: EntreeCatalogue): number | undefined {
-  const f = e.source === 'exterieur' ? (EXTERIEUR as Readonly<Record<string, { route?: true; largeur?: number }>>)[e.id] : undefined;
-  return f?.route ? f.largeur : undefined;
-}
-
 function objetsDe(e: EntreeCatalogue, modele: number, habit: Habit = {}): ObjetScene[] {
   const o = { modele, graine: graineDe(e.cle, modele) };
   if (e.source === 'meuble') return creerMeuble(e.id, 0, 0, 0, { ...o, ...habit });
   if (e.taille?.forme !== 'trace') return creerExterieur(e.id, 0, 0, 0, o);
-  const large = largeurRoute(e);
-  // Une route est plus large que ce cadre : elle le traverse en courbe, d'un bord à l'autre.
-  if (large) return creerTrace(e.id, courbe([{ x: -2.4 * large, y: 1.15 * large }, { x: -0.7 * large, y: 0.35 * large }, { x: 0.7 * large, y: -0.2 * large }, { x: 2.4 * large, y: -0.35 * large }]), o);
   // Un angle puis une courbe : les deux façons de tracer.
   return creerTrace(e.id, [{ x: -1.35, y: 1.2 }, { x: -1.25, y: -0.8 }, ...courbe([{ x: -1.25, y: -0.8 }, { x: 0.2, y: -0.75 }, { x: 1.4, y: -0.05 }]).slice(1)], o);
 }
@@ -76,8 +71,6 @@ function encombrement(e: EntreeCatalogue, modele: number): Boite {
   if (connu) return connu;
   const t = e.taille;
   if (e.source === 'meuble' && t?.forme === 'rectangle') return { x0: -t.l / 2, y0: -t.h / 2, x1: t.l / 2, y1: t.h / 2 };
-  const large = largeurRoute(e);
-  if (large) return { x0: -0.9 * large, y0: -0.9 * large, x1: 0.9 * large, y1: 0.9 * large };
   const demi = t?.forme === 'rectangle' ? Math.max(t.l, t.h) : t?.forme === 'rond' ? Math.max(1.2, t.diametre) : 2.4;
   const n = 128;
   if (!mesureur) {
@@ -121,7 +114,7 @@ function encombrement(e: EntreeCatalogue, modele: number): Boite {
 
 /** Mesure un modèle de plus avant le dessin : un arbre et ses variantes prennent sinon trop de temps d'un coup. Vrai quand tout est prêt. */
 export function preparerVignette(e: EntreeCatalogue): boolean {
-  if ((e.source !== 'exterieur' && e.source !== 'mobilier') || largeurRoute(e)) return true;
+  if (e.source !== 'exterieur' && e.source !== 'mobilier') return true;
   const manque = e.modeles.findIndex((_, i) => !encombrements.has(`${e.cle}-${i}`));
   if (manque < 0) return true;
   encombrement(e, manque);
@@ -229,11 +222,39 @@ function sceneStructure(e: EntreeCatalogue, modele: number, graine: number, rapp
   return { cadre, objets: [fond(cadre), ...creerMaison(plan, { opaciteToit: 0, piecesEclairees: ['p', 'q'], meubles: { p: creerMeuble('atre_pierre', 0, 2.6, Math.PI, { graine }), q: creerMeuble('atre_pierre', 0, -2.6, 0, { graine }) } })] };
 }
 
+/** Un chemin peint jusqu'aux deux rives, et le pont qu'il bâtit. */
+function scenePont(modele: number, graine: number, rapport: number, climat?: Climat): { objets: ObjetScene[]; cadre: Cadre } {
+  const cadre: Cadre = { cx: 0, cy: 0, hauteur: 15 / Math.min(1, rapport) };
+  const { sol } = PONTS[modele]!;
+  const [large, rive, cote] = [2, 4.5, 80];
+  const n = cote / COTE_DALLE;
+  // La rivière du catalogue passe en biais : on la redresse pour que le pont la prenne de face.
+  const portee = Math.hypot(cadre.hauteur * rapport, cadre.hauteur) + 2;
+  const terrain = placer(peindrePaysage({ sorte: 'eau', eau: 'riviere' }, portee, portee, climat)[0]!, 0, 0, Math.PI / 2 - Math.atan(5 / 11));
+  const bande = (x: number): ObjetScene[] => creerDallages([{ sol, graine, cases: masqueRectangle(n, n, (x + cote / 2) / COTE_DALLE, (cote / 2 - large / 2) / COTE_DALLE, 20 / COTE_DALLE, large / COTE_DALLE) }]).map((o) => placer(o, -cote / 2, -cote / 2));
+  return { cadre, objets: [terrain, ...bande(-rive - 20), ...bande(rive), ...creerPont({ a: { x: -rive, y: 0 }, b: { x: rive, y: 0 }, largeur: large, sol, graine })] };
+}
+
+/** Un portail à demi ouvert au milieu de sa clôture. */
+function scenePortail(type: string, modele: number, graine: number, rapport: number): { objets: ObjetScene[]; cadre: Cadre } {
+  const cadre: Cadre = { cx: 0, cy: 0.1, hauteur: 3.2 / Math.min(1, rapport) };
+  const [demi, largeur] = [Math.max(4, cadre.hauteur * rapport), LARGEUR_PORTAIL.defaut];
+  const cloture = { type, modele: 0, graine };
+  return { cadre, objets: [
+    gazon(rectangle(cadre.cx, cadre.cy, cadre.hauteur * rapport + 0.4, cadre.hauteur + 0.4), graine),
+    ...creerTrace(type, [{ x: -demi, y: 0 }, { x: demi, y: 0 }], { modele: 0, graine, portails: [{ ou: demi, largeur, modele }] }),
+    creerBattant(cloture, modele, { x: -largeur / 2, y: 0 }, { x: largeur / 2, y: 0 }, { ouverture: 0.35 }),
+  ] };
+}
+
 function scene(e: EntreeCatalogue, modele: number, rapport: number, hauteur?: number, habit?: Habit, climat?: Climat): { objets: ObjetScene[]; cadre: Cadre } {
   const graine = graineDe(e.cle, modele);
   const zoneDe = (c: Cadre, marge = 0): Vec[] => rectangle(c.cx, c.cy, c.hauteur * rapport + marge, c.hauteur + marge);
   const centre = (hauteur: number): Cadre => ({ cx: 0, cy: 0, hauteur });
 
+  if (estPont(e)) return scenePont(modele, graine, rapport, climat);
+  const cloture = cloturePortail(e);
+  if (cloture) return scenePortail(cloture, modele, graine, rapport);
   if (e.source === 'structure') return sceneStructure(e, modele, graine, rapport);
   const paysage = paysageDe(e);
   if (paysage) {

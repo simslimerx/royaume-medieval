@@ -1,12 +1,12 @@
 import {
-  aimanterCoin, aimanterPan, batiDe, bordsOuverture, changerMeuble, contourCible, contourMur, deplacerCoin, deplacerMeuble, deplacerPan, distanceMur, estEnMurs, memeTouche, mursSous, poignees, poigneesMurs, poseMonde,
+  aimanterCoin, aimanterPan, batiDe, bordsOuverture, changerMeuble, contourCible, contourMur, deplacerCoin, deplacerMeuble, deplacerPan, distanceMur, estEnMurs, glisserPortail, memeTouche, mursSous, poignees, poigneesMurs, poseMonde,
   reglerLargeur, tailleMeuble,
 } from '../../../modele';
 import { distance, projeter } from '../../../modele/geometrie';
 import type { Vec } from '../../../rendu/contrat';
 import { boite, rectangle, tourner } from '../../../rendu/formes';
 import type { Cible, CibleMur, EtatJeu, Marque } from '../../contrat';
-import { type Choisie, enMaison, nombrePieces } from '../selection';
+import { type Choisie, enMaison, nombrePieces, portailDe } from '../selection';
 import type { Session } from '../session';
 import { deplacer } from './deplacer';
 import { estAccroche } from './mural';
@@ -20,6 +20,8 @@ export type Prise =
   /** Bord d'une porte ou d'une fenêtre : règle sa largeur. `vue` : un peu à côté, pour que les deux se prennent. */
   | { genre: 'bord'; point: Vec; vue: Vec; bord: 'a' | 'b'; cible: Extract<Cible, { genre: 'ouverture' }> }
   | { genre: 'ouverture'; point: Vec; cible: Extract<Cible, { genre: 'ouverture' }> }
+  /** Portail d'une clôture : il glisse le long d'elle. */
+  | { genre: 'portail'; point: Vec; portailId: string }
   | { genre: 'rotation'; point: Vec; pivot: Vec }
   /** Coin d'un tapis ; `sens` : de quel côté du centre il se trouve. */
   | { genre: 'taille'; point: Vec; sens: Vec };
@@ -42,6 +44,8 @@ function mursDe(etat: EtatJeu, c: Choisie): Set<string> | null {
 /** Tire-t-on ici les coins et les murs ? Pas quand on bouge la maison d'un bloc. */
 const seRetouche = (s: Session, c: Choisie): c is Extract<Choisie, { maisonId: string }> => s.outil === 'batir' && !s.maisonEntiere && 'maisonId' in c;
 
+const milieu = (a: Vec, b: Vec): Vec => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+
 export function prises(s: Session, etat: EtatJeu, cible: Choisie): Prise[] {
   const res: Prise[] = [];
   const e = s.camera.vue.echelle;
@@ -53,6 +57,10 @@ export function prises(s: Session, etat: EtatJeu, cible: Choisie): Prise[] {
     const dehors = (p: Vec, q: Vec): Vec => ({ x: p.x + (p.x - q.x) * k, y: p.y + (p.y - q.y) * k });
     res.push({ genre: 'bord', bord: 'a', point: b.a, vue: dehors(b.a, b.b), cible }, { genre: 'bord', bord: 'b', point: b.b, vue: dehors(b.b, b.a), cible });
     return res;
+  }
+  if (s.selection.portail) {
+    const p = portailDe(etat, s.selection.portail);
+    return p ? [{ genre: 'portail', point: milieu(p.a, p.b), portailId: p.portail.id }] : [];
   }
   if (seRetouche(s, cible)) {
     const murs = mursDe(etat, cible);
@@ -118,6 +126,8 @@ export function attraper(s: Session, doigt: Vec): Prise | null {
     if (!milieu && Math.min(loin(vuePrise(mieux)), loin(mieux.point)) <= 24) return mieux;
     return d * s.camera.vue.echelle <= 22 ? { genre: 'ouverture', point: { x: (a.point.x + b.point.x) / 2, y: (a.point.y + b.point.y) / 2 }, cible } : null;
   }
+  const portail = portailDe(etat, s.selection.portail);
+  if (portail) return projeter(p, portail.a, portail.b).d * s.camera.vue.echelle <= 24 ? (toutes[0] ?? null) : null;
   for (const q of toutes) if ((q.genre === 'rotation' && loin(q.point) <= 26) || (q.genre === 'taille' && loin(q.point) <= 20)) return q;
   if (!seRetouche(s, cible)) return null;
   const murs = mursDe(etat, cible);
@@ -190,6 +200,11 @@ export function tirer(s: Session, q: Prise, depart: Vec): GesteOutil {
   const viser = (doigt: Vec): Vec => decale(s.camera.versMonde(doigt), ecart);
 
   if (q.genre === 'rotation') return rotationAuDoigt(s, enMaison(s.selection.cible!), q.pivot, p0);
+  if (q.genre === 'portail') return new Suivi(s, base, (doigt) => {
+    const r = glisserPortail(base, q.portailId, viser(doigt));
+    const p = portailDe(r.ok ? r.etat : base, q.portailId);
+    return { r, marques: p ? [{ style: 'selection', points: [p.a, p.b] }, { style: 'poigneeActive', points: [milieu(p.a, p.b)] }] : [] };
+  }, { garder: true });
   if (q.genre === 'ouverture') {
     s.selection.choisir(q.cible);
     return deplacer(s, q.cible, depart);

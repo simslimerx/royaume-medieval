@@ -6,6 +6,7 @@ import { RESSOURCES, type IdRessource } from '../donnees/ressources';
 import Ouvrier from './ouvrier?worker&inline';
 import { type IdSerre, bilanSerre, nombre } from '../economie';
 import { creerAtelier } from './atelier';
+import { ALLURES, PHRASE_SOLS, allureSol } from './chemins';
 import { catalogueComplet, explicationDe } from './complet';
 import { ADRESSES } from './config';
 import { type Addition, ameliorerOuAcheter, coutsDe, embellissementsDe, nomGarniture, prixEnClair } from './couts';
@@ -193,10 +194,20 @@ function pageSection(s: SectionCatalogue): HTMLElement[] {
   const n = entreesDe(s).length;
   const ailleurs = visibles(s).length - n;
   return [
-    intro(s.titre, `${s.phrase} ${pluriel(n, 'fiche')}${n > 1 && !surLaCarte(s) ? ', du plus modeste au plus riche' : ''}.${ailleurs ? ` En plus, ${pluriel(ailleurs, 'rappel')} d’objets rangés dans une autre rubrique.` : ''}`),
+    intro(s.titre, `${s.id === 'sols' ? PHRASE_SOLS : s.phrase} ${pluriel(n, 'fiche')}${n > 1 && !surLaCarte(s) ? ', du plus modeste au plus riche' : ''}.${ailleurs ? ` En plus, ${pluriel(ailleurs, 'rappel')} d’objets rangés dans une autre rubrique.` : ''}`),
     ...(surLaCarte(s) ? [] : [s.id === 'meubles' ? h('p', 'sous mention', 'Prix, capacités et nombre de places proposés, à ajuster. Le prototype est en mode libre : tout y est gratuit.') : mentionPrix()]),
+    ...(s.id === 'sols' ? [blocAllures(s)] : []),
     ...(groupes.length === 1 ? [h('section', 'groupe', grille(montrees(groupes[0]!)))] : groupes.map((g) => groupe(g.titre ?? s.titre, montrees(g)))),
   ];
+}
+
+/** Dehors, un sol fait gagner du temps : lesquels, du plus rapide au plus lent. */
+function blocAllures(s: SectionCatalogue): HTMLElement {
+  const sols = entreesDe(s);
+  return bloc('Pour marcher dehors', 'Les gens prennent le chemin le plus rapide.', ...ALLURES.flatMap((a) => {
+    const noms = sols.filter((e) => allureSol(e) === a);
+    return noms.length ? [h('p', 'garde', h('b', '', `On y marche ${a}`), ' :'), h('div', 'jetons', ...noms.map((e) => lien(`#${e.ancre}`, 'jeton finition', h('span', '', e.nom))))] : [];
+  }));
 }
 
 /** Tous les niveaux, ou un seul détaillé par section. */
@@ -279,6 +290,7 @@ function pageFiche(e: EntreeCatalogue): HTMLElement[] {
   const parente = familleDe(catalogue, e);
   const voisins = e.niveau === undefined ? [] : memeNiveau(catalogue, e);
   const explication = explicationDe(e);
+  const allure = allureSol(e);
   const terrain = terrainDe(e);
   const trouvailles = terrain ? ressources.filter((r) => RESSOURCES[r.id].terrain === terrain) : [];
   const ecriture = ecritureDe(e);
@@ -290,6 +302,7 @@ function pageFiche(e: EntreeCatalogue): HTMLElement[] {
       h('dl', 'faits',
         ...(e.niveau === undefined ? [] : [fait('Débloqué au', lien(`#niveau-${e.niveau}`, '', texteNiveau(e.niveau)))]),
         ...(e.taille ? [fait('Taille', texteTaille(e.taille))] : []),
+        ...(allure ? [fait('Dehors', `On y marche ${allure}`)] : []),
         ...(e.contreMur ? [fait('Se place', 'Contre un mur')] : []),
         ...(e.eclaireLaNuit ? [fait('Lumière', 'Éclaire la nuit')] : []),
         fait('Rangé dans', lien(`#${section.id}`, '', famille ? `${section.titre} · ${famille}` : section.titre))),
@@ -560,7 +573,9 @@ function parentDe(ancre: string): { id: string; titre: string } | undefined {
 }
 const estConnue = (a: string): boolean => ['recherche', 'niveaux', 'finitions', 'ressources'].includes(a) || !!parentDe(a) || catalogue.sections.some((s) => s.id === a) || NIVEAUX.some((n) => a === `niveau-${n.numero}`);
 const lireAncre = (): string => {
-  const a = location.hash.slice(1);
+  const brut = location.hash.slice(1);
+  // Un ancien lien vers une route mène à ce qui la remplace.
+  const a = /^(routes|exterieur-route-.*)$/.test(brut) ? 'sols' : brut;
   return estConnue(a) ? a : 'accueil';
 };
 

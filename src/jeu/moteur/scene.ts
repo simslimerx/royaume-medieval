@@ -1,11 +1,13 @@
 import type { Carte, Climat, OptionsTerrain } from '../../carte/contrat';
-import { estDecouvert, etatsOuvertures, lieuxDecouverts, objetsDecroches, sauvagesDuBloc } from '../../modele';
+import { estDecouvert, etatsOuvertures, etatsPortails, lieuxDecouverts, objetsDecroches, portailsPlaces, sauvagesDuBloc } from '../../modele';
 import type { ObjetScene } from '../../rendu/contrat';
 import { estRocherSauvage, creerLieu, creerRocherSauvage } from '../../rendu/nature';
 import { dessinerTerrain } from '../../rendu/terrain';
 import type { Boite } from '../../rendu/formes';
 import { creerExterieur, creerTrace } from '../../rendu/exterieur';
 import { creerDallages } from '../../rendu/exterieur/dallages';
+import { creerPont, emprisePont } from '../../rendu/exterieur/ponts';
+import { creerBattant } from '../../rendu/exterieur/portails';
 import { creerMaison } from '../../rendu/maison';
 import { creerMeuble } from '../../rendu/meubles';
 import { placer } from '../../rendu/volume';
@@ -35,6 +37,7 @@ export function sceneReference(etat: EtatJeu, opaciteToit: (maisonId: string) =>
   const { largeur, hauteur, graine } = etat.terrain;
   const objets: ObjetScene[] = morceau ? nature(etat, morceau) : [objetSol(largeur, hauteur, graine)];
   objets.splice(1, 0, ...ilotsDe(etat.dallages ?? []).flatMap((i) => creerDallages(i.dallages)));
+  const portails = etatsPortails(etat);
   const loin = (x: number, y: number, r: number): boolean => !!morceau && !seTouchent({ x0: x - r, y0: y - r, x1: x + r, y1: y + r }, morceau.zone);
   for (const plan of etat.maisons) {
     if (loin(plan.x, plan.y, 25)) continue;
@@ -47,12 +50,12 @@ export function sceneReference(etat: EtatJeu, opaciteToit: (maisonId: string) =>
   for (const plan of etat.enceintes ?? []) if (!loin(plan.x, plan.y, 25)) objets.push(...solsEnAttente(plan), ...creerMaison(plan, { opaciteToit: 0, etats: etatsOuvertures(etat, plan) }));
   for (const p of places) if (!p.pieceId && !loin(p.x, p.y, 6)) objets.push(...creerMeuble(p.meuble.type, p.x, p.y, p.angle, { ...p.meuble, decroche: p.decroche }));
   for (const e of etat.exterieurs) if (!loin(e.x, e.y, 12)) objets.push(...creerExterieur(e.type, e.x, e.y, e.angle, { graine: e.graine, modele: e.modele, echelle: e.echelle, decroche: objetsDecroches(etat).has(e.id) }));
-  for (const poses of posesTraces(etat.traces, false)) {
-    for (const { pose, place } of poses) {
-      if (pose.sujet.genre !== 'trace' || (morceau && !seTouchent(place, morceau.zone))) continue;
-      objets.push(...creerTrace(pose.sujet.type, pose.sujet.trace, pose.sujet).map((o) => placer(o, pose.x, pose.y)));
-    }
+  for (const { pose, place } of posesTraces(etat.traces)) {
+    if (pose.sujet.genre !== 'trace' || (morceau && !seTouchent(place, morceau.zone))) continue;
+    objets.push(...creerTrace(pose.sujet.type, pose.sujet.trace, pose.sujet).map((o) => placer(o, pose.x, pose.y)));
   }
+  for (const p of etat.ponts ?? []) if (!morceau || seTouchent(emprisePont(p), morceau.zone)) objets.push(...creerPont(p, { graineSol: etat.dallages?.find((d) => d.sol === p.sol)?.graine }));
+  for (const t of etat.traces) for (const { portail, a, b } of portailsPlaces(t)) if (!loin(a.x, a.y, 5)) objets.push(creerBattant(t, portail.modele, a, b, portails[portail.id]));
   return objets;
 }
 

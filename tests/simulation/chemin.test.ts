@@ -9,7 +9,7 @@ import { batiDe, coutEn, grilleDe } from '../../src/simulation/grille';
 import { RIVIERE, brancher } from '../modele/fausse-carte';
 import { ok, pret } from './joueur';
 import { croise } from './verifier';
-import { tracerPiece } from '../modele/outils';
+import { chemin, tracerPiece } from '../modele/outils';
 
 brancher();
 const neuve = (): { e: EtatJeu; d: Vec } => {
@@ -44,17 +44,17 @@ describe('trouver son chemin', () => {
     // La rive d'en face ne touche pas le terrain : on la donne au joueur pour l'essai.
     const possede = { ...e.carte!.possede, lignes: e.carte!.possede.lignes.map((l, y) => (Math.abs(y - (d.y + 25)) < 4 ? [...l, d.x + 52, d.x + 58] : l)) };
     e = { ...e, carte: { ...e.carte!, possede } };
-    e = ok(M.creerTraceObjet(e, { type: 'route_terre', points: [p(d, 40, 25.5), p(d, 56, 25.5)] })).etat;
+    e = chemin(e, [p(d, 40, 25.5), p(d, 56, 25.5)], 'terre_battue');
     e = pret(e);
-    expect(e.traces[0]!.ponts).toHaveLength(1);
+    expect(e.ponts).toHaveLength(1);
     const r = aller(e, ici, la);
     expect(r.points).not.toBeNull();
     longer(ici, r.points!, (q) => expect(coutEn(grilleDe(e), q)).toBeGreaterThan(0));
   });
 
-  it('préfère la route quand le détour est petit', () => {
+  it('préfère le sol de pavés quand le détour est petit', () => {
     let { e, d } = neuve();
-    e = ok(M.creerTraceObjet(e, { type: 'route_terre', points: [p(d, 3, 12), p(d, 37, 12)] })).etat;
+    e = chemin(e, [p(d, 3, 12), p(d, 37, 12)]);
     e = pret(e);
     let max = 0;
     const a = p(d, 4.5, 15.5);

@@ -1,6 +1,6 @@
 import { habiller, momentAffiche } from '../../catalogue/moment';
 import { type Peintre, creerPeintre } from '../../catalogue/peintre';
-import { type PlanTout, batiDe, estRoute, etatInitial, maisonDe } from '../../modele';
+import { type PlanTout, batiDe, etatInitial, maisonDe } from '../../modele';
 import { envPourHeure } from '../../rendu/env';
 import type { EtatJeu } from '../contrat';
 import { type MoteurJeu, creerMoteur } from '../moteur';
@@ -27,7 +27,7 @@ import { etiqueterTout, lireDisposition } from './pastilles';
 import { depiler, empiler } from './retour';
 import { type NomTiroir, Session } from './session';
 import { brancherSouris } from './souris';
-import { type Contenu, enMain, tiroirMateriaux, tiroirModeles, tiroirObjets, tiroirBattants, tiroirOutilMur, tiroirOutilSol, tiroirOuvertures, tiroirPlus, tiroirTeintes } from './tiroirs/contenus';
+import { type Contenu, enMain, tiroirMateriaux, tiroirModeles, tiroirObjets, tiroirBattants, tiroirOutilMur, tiroirOutilSol, tiroirOuvertures, tiroirPlus, tiroirPortail, tiroirTeintes } from './tiroirs/contenus';
 import { tiroirMenu } from './tiroirs/menu';
 import { tiroirPlans } from './tiroirs/plans';
 import { creerTiroir } from './tiroirs/tiroir';
@@ -109,7 +109,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       poser(e, modele) {
         fermerCatalogue();
         const m = enMain(e, modele);
-        s.changerOnglet(m.genre === 'meuble' ? 'meubler' : m.genre === 'trace' && s.surLaCarte && estRoute(m.type) ? 'routes' : m.genre === 'exterieur' || m.genre === 'trace' ? 'jardin' : 'batir');
+        s.changerOnglet(m.genre === 'meuble' ? 'meubler' : m.genre === 'exterieur' || m.genre === 'trace' ? 'jardin' : 'batir');
         s.ouvrir(null);
         if (m.genre === 'sol') s.prendreSol(e.id);
         else s.prendre(m);
@@ -232,7 +232,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   const contenus = new Map<NomTiroir, Contenu>();
   const creerContenu = (nom: NomTiroir): Contenu => {
     switch (nom) {
-      case 'meubles': case 'jardin': case 'routes': return tiroirObjets(s, peintre, nom, prise.reprendre);
+      case 'meubles': case 'jardin': return tiroirObjets(s, peintre, nom, prise.reprendre);
       case 'sol': case 'mur': case 'toit': return tiroirMateriaux(s, peintre, nom);
       case 'ouverture': return tiroirOuvertures(s, peintre);
       case 'teinte': return tiroirTeintes(s);
@@ -241,6 +241,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       case 'outilSol': return tiroirOutilSol(s, peintre);
       case 'outilMur': return tiroirOutilMur(s, peintre);
       case 'battants': return tiroirBattants(s);
+      case 'portail': return tiroirPortail(s);
       case 'plans': return tiroirPlans(s, peintre, { tirer: prise.reprendre, supprimer: (p) => void supprimerPlan(p) });
       case 'menu': return tiroirMenu(s, { nouveau: () => void nouveauTerrain(), aide: ouvrirAide, emporter, accueil: dehors.accueil, catalogue: ouvrirCatalogue, aimant: commandes['aimant']!, mesurer: fluidite.basculer });
       case 'carte': return miniCarte!;
@@ -385,7 +386,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     }
     // Un tiroir lié à une chose se referme avec elle.
     const c = s.selection.cible;
-    if ((s.tiroir === 'ouverture' && c?.genre !== 'ouverture') || (s.tiroir === 'teinte' && c?.genre !== 'meuble') || (s.tiroir === 'sol' && c?.genre !== 'piece') || (s.tiroir === 'mur' && !(c && 'maisonId' in c)) || ((s.tiroir === 'toit' || s.tiroir === 'battants') && !(c && 'maisonId' in c)) || (s.tiroir === 'plus' && c?.genre !== 'piece' && c?.genre !== 'maison' && c?.genre !== 'ouverture') || (s.tiroir === 'modele' && !s.main) || (s.tiroir === 'outilMur' && s.main?.genre !== 'mur') || (s.tiroir === 'outilSol' && s.main?.genre !== 'sol')) s.tiroir = null;
+    if ((s.tiroir === 'ouverture' && c?.genre !== 'ouverture') || (s.tiroir === 'teinte' && c?.genre !== 'meuble') || (s.tiroir === 'sol' && c?.genre !== 'piece') || (s.tiroir === 'mur' && !(c && 'maisonId' in c)) || ((s.tiroir === 'toit' || s.tiroir === 'battants') && !(c && 'maisonId' in c)) || (s.tiroir === 'plus' && c?.genre !== 'piece' && c?.genre !== 'maison' && c?.genre !== 'ouverture') || (s.tiroir === 'portail' && !s.selection.portail) || (s.tiroir === 'modele' && !s.main) || (s.tiroir === 'outilMur' && s.main?.genre !== 'mur') || (s.tiroir === 'outilSol' && s.main?.genre !== 'sol')) s.tiroir = null;
     let contenu: Contenu | null = null;
     if (s.tiroir) {
       contenu = contenus.get(s.tiroir) ?? creerContenu(s.tiroir);

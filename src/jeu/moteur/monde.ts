@@ -52,7 +52,7 @@ export class Monde {
 
   /**
    * Choses déjà montrées. Une nouvelle venue à l'écran attend les autres : le contenu d'une vue entre d'un seul fondu,
-   * au plus tard après `PATIENCE_VUE`, et une route n'est jamais montrée en partie.
+   * au plus tard après `PATIENCE_VUE`, et une clôture n'est jamais montrée sans ses portails.
    */
   readonly montrees = new Set<string>();
   attenteDepuis: number | null = null;

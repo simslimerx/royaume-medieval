@@ -167,24 +167,3 @@ it('dans un onglet, on ne choisit que ce qui en relève', () => {
   expect(t.s.selection.cible).toBeNull();
 });
 
-it('Jardin laisse les routes à l’onglet Routes, et l’inverse', () => {
-  brancherCarte(generateur, climatPour);
-  let etat = nouvellePartieCarte({ taille: 'petite', graine: 7 });
-  const b = boiteTerrain(etat);
-  const g = agrandirTerrain(etat, casesDuPinceau(etat, [{ x: b.x0, y: b.y0 }], 1));
-  if (g.ok) etat = g.etat;
-  const r = creerTraceObjet(etat, { type: 'route_terre', points: [{ x: b.x0 + 8, y: b.y0 + 20 }, { x: b.x0 + 28, y: b.y0 + 20 }] });
-  if (!r.ok) throw new Error(r.raison);
-  const p = poserExterieur(r.etat, { type: 'puits', point: { x: b.x0 + 18, y: b.y0 + 30 } });
-  if (!p.ok) throw new Error(p.raison);
-  const t = telephone(p.etat);
-  t.s.camera.recadrerTerrain(false);
-  const toucher = (dx: number, dy: number): string | undefined => { t.s.ouvrir(null); t.toucher(b.x0 + dx, b.y0 + dy); return t.s.selection.cible?.genre; };
-  t.s.changerOnglet('jardin');
-  expect(toucher(18, 20)).toBeUndefined();
-  expect(toucher(18, 30)).toBe('exterieur');
-  t.s.changerOnglet('routes');
-  expect(t.s.selection.cible).toBeNull();
-  expect(toucher(18, 30)).toBeUndefined();
-  expect(toucher(18, 20)).toBe('trace');
-});

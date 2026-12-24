@@ -93,8 +93,8 @@ const surUnMur = (s: Session, p: Vec): boolean => mursSous(s.partie.etat, p, { t
 
 /** Geste pour l'objet en main quand le doigt glisse ; null : la carte bouge. */
 export function gestePoser(s: Session, m: Main, depart: Vec): GesteOutil | null {
-  if (enChaine(m)) return s.trace.geste(depart);
   if (m.genre === 'sol') return gesteSol(s, depart);
+  if (enChaine(m)) return s.trace.geste(depart);
   // Ce qu'on vient de poser s'ajuste tout de suite, sans lâcher l'objet.
   if (surPosee(s, depart)) return deplacer(s, s.selection.cible!, depart);
   if (m.genre === 'ouverture') return surUnMur(s, s.camera.versMonde(depart)) ? poseur(s, m) : null;

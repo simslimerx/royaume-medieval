@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { chercher, entreesDe, familleDe, filtrerCatalogue, listerCatalogue, memeNiveau, montrees, rangerCatalogue, texteNiveau, texteTaille } from '../src/catalogue';
 import { EAUX, ESSENCES, ROCHES, SAISONS, SOLS as SOLS_CARTE } from '../src/carte/contrat';
 import { catalogueComplet, explicationDe } from '../src/catalogue/complet';
+import { PONTS, allureDe, cloturePortail } from '../src/catalogue/chemins';
 import { coutsDe } from '../src/catalogue/couts';
 import { ajouterNature, sorteNature } from '../src/catalogue/nature';
 import { changeAvecSaisons, climatDe } from '../src/catalogue/saisons';
@@ -17,6 +18,7 @@ import { FENETRES, OUVERTURES, PORTES, PORTILLONS } from '../src/donnees/ouvertu
 const SOURCES = { murs: MURS, sols: SOLS, toits: TOITS, ouvertures: OUVERTURES, meubles: MEUBLES, exterieur: EXTERIEUR, mobilier: MOBILIER };
 const catalogue = listerCatalogue();
 const entrees = catalogue.sections.flatMap(entreesDe);
+const CLOTURES = [...Object.entries(EXTERIEUR), ...Object.entries(MOBILIER)].filter(([, f]) => f.categorie === 'cloture').sort(([, a], [, b]) => a.niveau - b.niveau).map(([id]) => id);
 
 describe('catalogue', () => {
   it('contient chaque id de chaque fichier de données exactement une fois', () => {
@@ -26,7 +28,8 @@ describe('catalogue', () => {
       ...Object.keys(TOITS).map((id) => `toit-${id}`),
       ...[...Object.keys(PORTES), ...Object.keys(PORTILLONS), ...Object.keys(FENETRES)].map((id) => `ouverture-${id}`),
       ...Object.keys(MEUBLES).map((id) => `meuble-${id}`),
-      ...Object.keys(EXTERIEUR).map((id) => `exterieur-${id}`),
+      // Les anciennes routes restent dans les données, pas dans ce qui se pose.
+      ...Object.keys(EXTERIEUR).filter((id) => !id.startsWith('route_')).map((id) => `exterieur-${id}`),
       ...Object.keys(MOBILIER).map((id) => `mobilier-${id}`),
     ];
     expect(entrees.map((e) => e.cle).sort()).toEqual(attendus.sort());
@@ -53,7 +56,7 @@ describe('catalogue', () => {
 
   it("range les sections dans l'ordre demandé", () => {
     expect(catalogue.sections.map((s) => s.titre)).toEqual([
-      'Murs', 'Sols', 'Toits', 'Portes et fenêtres', 'Meubles', 'Arbres et plantes', 'Mobilier urbain', 'Clôtures', 'Routes', 'Lumières',
+      'Murs', 'Sols', 'Toits', 'Portes et fenêtres', 'Meubles', 'Arbres et plantes', 'Mobilier urbain', 'Clôtures', 'Lumières',
     ]);
   });
 
@@ -152,7 +155,7 @@ describe('catalogue', () => {
       expect(x.modeles.every(Boolean), x.cle).toBe(true);
     }
     const trouve = (t: string) => chercher(page, t).flatMap((r) => r.trouvailles.map((y) => y.e.nom));
-    for (const [mot, nom] of [['cerf', 'Cerf'], ['ruines', 'Ruines'], ['grotte', 'Grotte'], ['hêtre', 'Hêtre'], ['pin', 'Pin'], ['route', 'Route pavée']]) expect(trouve(mot!), mot).toContain(nom);
+    for (const [mot, nom] of [['cerf', 'Cerf'], ['ruines', 'Ruines'], ['grotte', 'Grotte'], ['hêtre', 'Hêtre'], ['pin', 'Pin']]) expect(trouve(mot!), mot).toContain(nom);
     expect(trouve('animal')).toEqual(expect.arrayContaining(['Chat', 'Renard']));
   });
 
@@ -164,7 +167,7 @@ describe('catalogue', () => {
     for (const x of tout) expect(x.ancre).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
     const ids = (s: string) => tout.filter((x) => x.source === s).map((x) => x.id);
     expect(ids('terrain')).toEqual([...SOLS_CARTE.filter((s) => !['foret', 'montagne', 'eau'].includes(s)), ...EAUX.slice(1), ...ESSENCES, ...ROCHES]);
-    expect(ids('structure')).toEqual(['muret', 'poteaux', 'passage']);
+    expect(ids('structure')).toEqual(['muret', 'poteaux', 'passage', 'pont', ...CLOTURES.map((id) => `portail_${id}`)]);
     for (const x of tout.filter((y) => ['terrain', 'structure', 'nature'].includes(y.source))) {
       expect(explicationDe(x), x.cle).toBeTruthy();
       expect(coutsDe(x), x.cle).toEqual([]);
@@ -173,6 +176,26 @@ describe('catalogue', () => {
     expect(ids('sol')).toEqual(expect.arrayContaining(['gravier', 'paves']));
     const trouve = (t: string) => chercher(page, t).flatMap((r) => r.trouvailles.map((y) => y.e.nom));
     for (const [mot, nom] of [['herbe', 'Plaine'], ['sable', 'Rive et côte'], ['marais', 'Terrain humide'], ['forêt', 'Bois de bouleaux'], ['roche', 'Montagne d’ardoise'], ['mer', 'Océan'], ['halle', 'Rangée de poteaux et halle'], ['muret', 'Muret'], ['portillon', 'Grille de fer forgé'], ['passage', 'Passage sans porte'], ['pavés', 'Pavés de pierre'], ['gravier', 'Gravier']]) expect(trouve(mot!), mot).toContain(nom);
+  });
+
+  it('n’a plus de routes : les sols servent de chemins, avec pont et portails', () => {
+    const page = catalogueComplet();
+    const titres = (id: string) => page.sections.find((s) => s.id === id)!.groupes.map((g) => g.titre);
+    expect(page.sections.some((s) => s.id === 'routes')).toBe(false);
+    expect(titres('sols')).toEqual(['Tous les sols', 'Pont']);
+    expect(titres('clotures').at(-1)).toBe('Portails');
+    for (const mot of ['route', 'chemin', 'rue', 'allée']) {
+      const trouves = chercher(page, mot).flatMap((r) => r.trouvailles.map((t) => t.e));
+      expect(trouves.filter((x) => x.source === 'sol').map((x) => x.id).sort(), mot).toEqual(Object.keys(SOLS).sort());
+      expect(trouves.some((x) => x.id.startsWith('route_')), mot).toBe(false);
+    }
+    expect(['terre_battue', 'gravier', 'paves'].map((id) => allureDe(SOLS[id]!))).toEqual(['assez vite', 'assez vite', 'vite']);
+    expect(allureDe({ marche: 1 })).toBe('comme dans l’herbe');
+    for (const p of PONTS) expect(SOLS[p.sol], p.nom).toBeDefined();
+    const portails = page.sections.flatMap(entreesDe).filter((x) => cloturePortail(x));
+    // Un nom par dessin : un « Dessin 1 » signale une clôture nouvelle à nommer dans `chemins.ts`.
+    expect(portails.length).toBeGreaterThanOrEqual(6);
+    for (const x of portails) for (const m of x.modeles) expect(m, x.cle).not.toMatch(/^Dessin/);
   });
 
   it('montre le cœur de chaque saison', () => {
@@ -209,8 +232,8 @@ describe('catalogue', () => {
 
   it('range à part ce qui se trace, et rappelle les lumières qui sont aussi ailleurs', () => {
     const section = (id: string) => catalogue.sections.find((x) => x.id === id)!;
-    const traces = [...Object.entries(EXTERIEUR), ...Object.entries(MOBILIER)].filter(([, f]) => f.mode === 'trace').map(([id]) => id);
-    expect([...section('clotures').groupes, ...section('routes').groupes].flatMap(montrees).map((x) => x.id).sort()).toEqual(traces.sort());
+    const traces = [...Object.entries(EXTERIEUR), ...Object.entries(MOBILIER)].filter(([id, f]) => f.mode === 'trace' && !id.startsWith('route_')).map(([id]) => id);
+    expect(section('clotures').groupes.flatMap(montrees).map((x) => x.id).sort()).toEqual(traces.sort());
     const lumieres = section('lumieres').groupes.flatMap(montrees);
     expect(lumieres.map((x) => x.cle).sort()).toEqual(entrees.filter((x) => x.eclaireLaNuit).map((x) => x.cle).sort());
   });

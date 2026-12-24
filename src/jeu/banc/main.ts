@@ -7,6 +7,7 @@ import { type TailleCarte, climatPour } from '../../carte';
 import { carteDe } from '../../modele';
 import { chargerCarte, creerMoteur, preparerOuvriers } from '../moteur';
 import { sceneVillage } from './scene-carte';
+import { scenePonts } from './scene-ponts';
 import { avecSols } from './scene-sols';
 import { zoneVisible } from '../moteur/camera';
 import { sceneReference } from '../moteur/scene';
@@ -18,7 +19,7 @@ import { ETAT_ESSAI, ETAT_FETE, ETAT_PANCARTES, ETAT_RICHE, MARQUES_ESSAI } from
 /**
  * Banc d'essai du moteur. Options d'adresse :
  *   ?heure=23 &toits=1 (ouverts) &grille=1 &marques=1 &nu=1 (sans commandes) &fixe=1 (densité constante)
- *   ?scene=fete (beaucoup de lumières) riche (toits d'or et de cuivre), pancartes (quarante, écrites), murs (enclos, muret, maison rouverte ; aussi avec ?carte), sols (peints dehors ; aussi avec ?carte)
+ *   ?scene=fete (beaucoup de lumières) riche (toits d'or et de cuivre), pancartes (quarante, écrites), murs (enclos, muret, maison rouverte ; aussi avec ?carte), sols (peints dehors ; aussi avec ?carte), ponts (avec ?carte : rivière, clôtures et portails)
  *   ?etiquettes=toujours, jamais ou auto
  *   ?carte=grande (ou moyenne, petite) &graine=12 &maisons=30 &jour=20 &tout=1 (sans brouillard) : un village sur la carte ; cx et cy en mètres depuis le départ
  *   ?cx=10&cy=10&echelle=40   ?reference=1 (dessine avec rendreScene)   ?local=1 (sans ouvrier)
@@ -45,7 +46,12 @@ if (surCarte && adresse.get('scene') === 'murs') {
 }
 if (surCarte && adresse.get('scene') === 'halles') etat = { ...etat, traces: [], ...halles(carteDe(etat)!.depart.x, carteDe(etat)!.depart.y) };
 if (adresse.get('scene') === 'sols') etat = avecSols(etat, (carteDe(etat)?.depart.x ?? 10) + 20, (carteDe(etat)?.depart.y ?? 10) + 13);
-const depart = carteDe(etat)?.depart;
+let depart = carteDe(etat)?.depart;
+if (surCarte && adresse.get('scene') === 'ponts') {
+  const p = scenePonts(surCarte, nombre('graine', 12));
+  etat = { ...p.etat, horloge: etat.horloge };
+  depart = { x: p.centre.x - 10, y: p.centre.y - 10 };
+}
 const camera: Camera = { cx: nombre('cx', 10) + (depart ? depart.x + 10 : 0), cy: nombre('cy', 10) + (depart ? depart.y + 10 : 0), echelle: nombre('echelle', Math.min(innerWidth, innerHeight) / 21) };
 let affichage: Affichage = { etiquettes: (adresse.get('etiquettes') as 'auto' | null) ?? 'auto', grille: adresse.get('grille') === '1', toitsOuverts: adresse.get('toits') === '1' ? etat.maisons.map((m) => m.id) : [], marques: adresse.get('marques') === '1' ? MARQUES_ESSAI : [] };
 document.body.classList.toggle('nu', adresse.get('nu') === '1');

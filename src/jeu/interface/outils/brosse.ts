@@ -1,13 +1,14 @@
 import { SOLS } from '../../../donnees/materiaux';
-import { type Case, type DevisSol, PINCEAUX_SOL, RAISONS_SOL, type ResultatDetaille, casesPinceauSol, devisSol, gommerSol, peindreSol, remplirSol } from '../../../modele';
+import { type Case, type DevisSol, PINCEAUX_SOL, RAISONS_SOL, type ResultatDetaille, casesPinceauSol, devisSol, gommerSol, peindreSol, remplirSol, solPeintEn } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
-import type { EtatJeu } from '../../contrat';
+import { COTE_DALLE, type EtatJeu } from '../../contrat';
 import type { Session } from '../session';
 import type { GesteOutil } from './types';
 
 /**
  * L'outil Sol : le doigt peint ou gomme, dedans comme dehors, et le pinceau s'arrête aux murs ; un trait, un pas d'annulation. Remplir
- * couvre une cour fermée, ou change tout le sol d'une pièce. Aucun élément de page ici : `calque.ts` montre le trait en cours.
+ * couvre une cour fermée, ou change tout le sol d'une pièce. Toucher point par point peint un chemin droit : c'est `tracer.ts`. Peindre
+ * d'une rive à l'autre bâtit un pont. Aucun élément de page ici : `calque.ts` montre le trait en cours.
  */
 
 export type ModeSol = 'peindre' | 'gommer' | 'remplir';
@@ -21,7 +22,7 @@ const TRAIT_VOULU = 70;
 
 const nombre = (n: number): string => n.toLocaleString('fr-FR', { maximumFractionDigits: 1 }).replace(/\u202f/g, '\u00a0');
 /** Ce que donnerait le trait : une liste de mesures. Le prix (`devis.cout.total`) s'y ajoutera quand l'argent existera. */
-export const mesuresSol = (d: Pick<DevisSol, 'surface'>): string[] => [`${nombre(d.surface)}\u00a0m²`];
+export const mesuresSol = (d: Pick<DevisSol, 'surface' | 'ponts'>): string[] => [`${nombre(d.surface)}\u00a0m²`, ...(d.ponts?.length ? ['un pont'] : [])];
 
 export class Brosse {
   mode: ModeSol = 'peindre';
@@ -39,6 +40,8 @@ export class Brosse {
   private attendu: { dallages: unknown; maisons: unknown; fin: number } | null = null;
   private base: EtatJeu | null = null;
   private readonly cases = new Map<string, Case>();
+  /** Chemin du doigt : c'est lui qui bâtit les ponts. */
+  private trait: Vec[] = [];
   private change = false;
   private repos = 0;
 
@@ -55,6 +58,7 @@ export class Brosse {
 
   commencer(base: EtatJeu): void {
     this.base = base;
+    this.trait = [];
     this.cases.clear();
     this.devis = null;
     this.repos = 0;
@@ -62,6 +66,7 @@ export class Brosse {
   passer(a: Vec, b: Vec): void {
     if (!this.base) return;
     this.ici = b;
+    this.trait.push(b);
     for (const c of casesPinceauSol(this.base, [a, b], this.largeur)) this.cases.set(`${c.x},${c.y},${c.lieu ?? ''}`, c);
     this.change = true;
     this.version++;
@@ -72,20 +77,28 @@ export class Brosse {
     if (!this.change || !this.base || this.repos > 0) return;
     const debut = performance.now();
     this.change = false;
-    this.devis = devisSol(this.base, this.cases.values(), this.mode === 'gommer' ? null : this.sol);
+    this.devis = devisSol(this.base, this.cases.values(), this.mode === 'gommer' ? null : this.sol, this.options);
     this.version++;
     this.repos = (Math.min(200, 4 * (performance.now() - debut)) - 16) / 1000;
+  }
+  private get options(): { trait: Vec[]; largeur: number } {
+    return { trait: this.trait, largeur: this.largeur };
   }
   resultat(): ResultatDetaille | null {
     const { base } = this;
     if (!base) return null;
-    return this.mode === 'gommer' ? gommerSol(base, this.cases.values()) : peindreSol(base, this.cases.values(), this.sol);
+    return this.mode === 'gommer' ? gommerSol(base, this.cases.values()) : peindreSol(base, this.cases.values(), this.sol, this.options);
   }
   /** Le trait est entré dans la partie : il reste montré. */
   laisser(etat: EtatJeu, cases: readonly Case[], t: number): void {
     this.restes.push({ mode: this.mode, sol: this.sol, cases });
     this.attendu = { dallages: etat.dallages, maisons: etat.maisons, fin: t + RESTE_MAX };
     this.version++;
+  }
+  /** Un trait droit vient d'être peint : on le montre lui aussi, là où le sol a vraiment changé. */
+  montrerFini(avant: EtatJeu, apres: EtatJeu, trait: readonly Vec[]): void {
+    const milieu = (c: Case): Vec => ({ x: (c.x + 0.5) * COTE_DALLE, y: (c.y + 0.5) * COTE_DALLE });
+    this.laisser(apres, casesPinceauSol(avant, trait, this.largeur).filter((c) => solPeintEn(apres, milieu(c)) === this.sol && solPeintEn(avant, milieu(c)) !== this.sol), performance.now());
   }
   /** Après chaque dessin du moteur : les traits finis s'en vont dès qu'il est prêt, ou si leur sol a encore changé (Annuler). */
   quitter(etat: EtatJeu, pret: () => boolean, t: number): void {
@@ -110,7 +123,10 @@ function appliquer(s: Session, r: ResultatDetaille, base: EtatJeu): void {
     s.avis(r.raison, 'limite');
     return s.vibrer(22);
   }
-  if (s.partie.valider(r.etat, base)) s.vibrer(8);
+  if (s.partie.valider(r.etat, base)) {
+    s.trace.noter();
+    s.vibrer(8);
+  }
   if (r.avis) s.avis(r.avis);
   s.version++;
 }
@@ -120,6 +136,7 @@ export function toucherSol(s: Session, ecran: Vec): void {
   if (s.tiroir) s.ouvrir(null);
   const p = s.camera.versMonde(ecran);
   const { etat } = s.partie;
+  if (b.mode === 'peindre') return s.trace.toucher(ecran);
   if (b.mode === 'remplir') return appliquer(s, remplirSol(etat, p, b.sol), etat);
   peindreTrait(s, () => b.passer(p, p));
 }
@@ -150,6 +167,7 @@ export function gesteSol(s: Session, depart: Vec): GesteOutil | null {
   const { brosse: b } = s;
   if (s.tiroir) s.ouvrir(null);
   if (b.mode === 'remplir') return null;
+  s.trace.terminer();
   const base = s.partie.etat;
   let dernier = s.camera.versMonde(depart);
   let parcouru = 0;
@@ -180,10 +198,11 @@ export function rondBrosse({ ici, largeur, mode }: Brosse): Vec[] {
   return Array.from({ length: 28 }, (_, i) => ({ x: ici.x + (Math.cos((i * Math.PI) / 14) * largeur) / 2, y: ici.y + (Math.sin((i * Math.PI) / 14) * largeur) / 2 }));
 }
 
-const CONSIGNES: Record<ModeSol, string> = { peindre: 'glisse pour peindre, dedans ou dehors.', gommer: 'Glisse pour effacer ce qui est peint.', remplir: 'touche une pièce ou une cour fermée.' };
+const CONSIGNES: Record<ModeSol, string> = { peindre: 'glisse, ou touche point par point.', gommer: 'Glisse pour effacer ce qui est peint.', remplir: 'touche une pièce ou une cour fermée.' };
 /** Ce que dit le bandeau : quoi faire, puis la surface du trait en cours. */
-export function consigneSol(b: Brosse): string {
+export function consigneSol(b: Brosse, coins = 0): string {
   const nom = SOLS[b.sol]?.nom ?? 'Sol';
+  if (coins && !b.devis) return `${nom} : touche le point suivant.`;
   if (!b.devis) return b.mode === 'gommer' ? CONSIGNES.gommer : `${nom} : ${CONSIGNES[b.mode]}`;
   return [b.mode === 'gommer' ? 'À effacer' : nom, ...mesuresSol(b.devis)].join(' · ');
 }

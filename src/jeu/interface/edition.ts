@@ -1,6 +1,6 @@
 import { ficheExterieur } from '../../donnees/exterieur';
 import { MEUBLES } from '../../donnees/meubles';
-import { changerExterieur, changerMeuble, changerTrace, contourMur, distanceMur } from '../../modele';
+import { changerExterieur, changerMeuble, changerPortail, changerTrace, contourMur, distanceMur, glisserPortail, MODELES_PORTAIL } from '../../modele';
 import type { Vec } from '../../rendu/contrat';
 import { essaiDeplacer } from './outils/deplacer';
 import { estAccroche, estMural } from './outils/mural';
@@ -8,7 +8,7 @@ import { essaiCoin, essaiPan } from './outils/poignees';
 import { estEnSerie } from './outils/poser';
 import { angleDe, appliquerRotation } from './outils/tourner';
 import type { EnSerie } from './outils/types';
-import { seTourne } from './selection';
+import { portailDe, seTourne } from './selection';
 import type { Session } from './session';
 
 /** Changements sur la chose choisie ou en main, communs aux boutons, au clavier et à la molette. */
@@ -73,6 +73,8 @@ export function changerModele(s: Session, sens: 1 | -1): boolean {
     const n = ficheExterieur(e?.type ?? '')?.modeles.length ?? 0;
     return !!e && n > 1 && s.appliquer(changerExterieur(etat, e.id, { modele: autre(n, e.modele) }));
   }
+  const portail = portailDe(etat, s.selection.portail);
+  if (portail) return s.appliquer(changerPortail(etat, portail.portail.id, { modele: autre(MODELES_PORTAIL, portail.portail.modele) }), false);
   if (c?.genre === 'trace') {
     const t = etat.traces.find((x) => x.id === c.traceId);
     const n = ficheExterieur(t?.type ?? '')?.modeles.length ?? 0;
@@ -91,6 +93,11 @@ export function decalerDe(s: Session, d: Vec): boolean {
     const vers = { x: p.x + d.x, y: p.y + d.y };
     const { r } = partie.genre === 'coin' ? essaiCoin(s, etat, partie, vers, false) : essaiPan(s, etat, partie, distanceMur(etat, partie.maisonId, partie.murId, vers), false);
     return s.appliquer(r, false);
+  }
+  const portail = portailDe(s.partie.etat, s.selection.portail);
+  if (portail) {
+    const { a, b } = portail;
+    return s.appliquer(glisserPortail(s.partie.etat, portail.portail.id, { x: (a.x + b.x) / 2 + d.x, y: (a.y + b.y) / 2 + d.y }), false);
   }
   const c = s.selection.cible;
   const e = c && essaiDeplacer(s, s.partie.etat, c, d, false);

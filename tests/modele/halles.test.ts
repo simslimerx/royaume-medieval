@@ -5,7 +5,7 @@ import * as M from '../../src/modele';
 import { type PlanMaison, type PlanMurs, SANS_SOL, estConvexe, estEnMurs, placerOuvertures, segmentsMur } from '../../src/modele/plan';
 import { accorder } from '../../src/modele/pont';
 import { creerAlea } from '../../src/rendu/alea';
-import { geler, ok, p, refus } from './outils';
+import { chemin, geler, ok, p, refus } from './outils';
 
 type Reussi = Extract<M.ResultatMur, { ok: true }>;
 const bien = (r: M.ResultatMur): Reussi => ok(r) as Reussi;
@@ -85,13 +85,15 @@ describe('tracer une halle', () => {
 });
 
 describe('sous la halle', () => {
-  it('objets, routes et meubles y tiennent ; un arbre aussi peu que dans une maison', () => {
+  it('objets, clôtures, chemins et meubles y tiennent ; un arbre aussi peu que dans une maison', () => {
     let e = halle();
     e = ok(M.poserExterieur(e, { type: 'puits', point: p(6, 4.5) })).etat;
     expect(e.exterieurs[0]).toMatchObject(p(6, 4.5));
     e = ok(M.poserMeuble(e, { type: 'table_bois', point: p(4, 4) })).etat;
     expect(e.meubles[0]!.maisonId).toBe(e.maisons[0]!.id);
-    e = ok(M.creerTraceObjet(e, { type: 'route_terre', points: [p(1, 6), p(12, 6)] })).etat;
+    e = ok(M.creerTraceObjet(e, { type: 'cloture_piquets', points: [p(1, 6), p(12, 6)] })).etat;
+    e = chemin(e, [p(1, 3), p(12, 3)], 'terre_battue', 1);
+    expect(M.solPeintEn(e, p(6, 3))).toBe('terre_battue');
     relue(e);
     // Un arbre, lui, s'écarte ; un objet aussi, d'une pièce fermée.
     for (const [ici, type] of [[halle(), 'chene'], [maison(), 'puits']] as const) {
@@ -99,14 +101,14 @@ describe('sous la halle', () => {
       if (r.ok) expect(M.lieuSous(r.etat, r.etat.exterieurs[0]!)).toBe('dehors');
     }
   });
-  it('on couvre un puits et une route déjà là', () => {
+  it('on couvre un puits et une clôture déjà là', () => {
     let e = ok(M.poserExterieur(vide(), { type: 'puits', point: p(6, 4.5) })).etat;
-    e = ok(M.creerTraceObjet(e, { type: 'route_terre', points: [p(1, 6.2), p(12, 6.2)] })).etat;
+    e = ok(M.creerTraceObjet(e, { type: 'cloture_piquets', points: [p(1, 6.2), p(12, 6.2)] })).etat;
     const r = tracer(e, carre(2, 2, 10, 7), P);
     expect(r.avis).toBeUndefined();
     expect(M.lieuSous(r.etat, p(6, 4.5))).toBe('halle');
     relue(r.etat);
-    // La fermer enfermerait le puits, ou couperait la route.
+    // La fermer enfermerait le puits, ou couperait la clôture.
     refus(genre(r.etat, 10, 4.5, null));
     let s = r.etat;
     s = ok(genre(s, 6, 2, null)).etat;
@@ -120,7 +122,7 @@ describe('sous la halle', () => {
   });
   it('une clôture ne traverse pas un côté plein', () => {
     const e = ok(genre(halle(), 10, 4.5, null)).etat;
-    expect(refus(M.creerTraceObjet(e, { type: 'route_terre', points: [p(4, 5), p(14, 5)] })).raison).toBe('Le tracé traverse un mur.');
+    expect(refus(M.creerTraceObjet(e, { type: 'cloture_piquets', points: [p(4, 5), p(14, 5)] })).raison).toBe('Le tracé traverse un mur.');
   });
   it('le sol : aucun, puis un, puis aucun', () => {
     const e = halle();
@@ -270,7 +272,7 @@ describe('au hasard', () => {
           return { ok: true, etat: r };
         },
         objet: () => (e.exterieurs.length < 8 ? M.poserExterieur(e, { type: a.choix(['chene', 'puits', 'etal', 'banc_jardin']), point: p(demi(), demi()) }) : M.supprimerExterieur(e, a.choix(e.exterieurs).id)),
-        route: () => (e.traces.length < 3 ? M.creerTraceObjet(e, { type: 'route_terre', points: [p(demi(), demi()), p(demi(), demi())] }) : M.supprimerTrace(e, a.choix(e.traces).id)),
+        cloture: () => (e.traces.length < 3 ? M.creerTraceObjet(e, { type: 'cloture_piquets', points: [p(demi(), demi()), p(demi(), demi())] }) : M.supprimerTrace(e, a.choix(e.traces).id)),
         porte: () => M.poserOuvertureAuPoint(e, a.choix(['porte', 'fenetre']), p(demi(), demi()), 1),
       };
       const nom = a.choix(Object.keys(gestes));

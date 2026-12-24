@@ -18,7 +18,6 @@ import { MEUBLE_COINCE, chercherPlace } from './place-meuble';
 import { type Coin, type GenreMur, type Mur, type Ouverture, type PlanMaison, type PlanMurs, SANS_SOL, type Salle, type SalleOuverte, TOLERANCE, estEnMurs, placerOuvertures } from './plan';
 import { deriver, versMurs } from './pont';
 import { contourSalle } from './segments-graphe';
-import { estRoute } from './ponts';
 import { PROPRIETAIRE_JOUEUR, proprietaireDe } from './portes';
 import {
   ANGLE_MIN, ARETE_MIN, JEU_OBJET, LARGEUR_MIN, RAISONS, SURFACE_MIN, calerDansPiece, dansTerrain, empriseObjet, estGrand, estMural, fauteNature, mord, murChezSoi, noyau, rayonPied, segmentsTrace,
@@ -81,7 +80,7 @@ const EN_PARTIES = 'Les murs sont maintenant en plusieurs parties séparées.';
 
 // ───────────────────────────── Limites ─────────────────────────────
 
-/** Ce qui empêche un mur de passer là. `ajoure` : des poteaux, où une route ou une clôture passe. */
+/** Ce qui empêche un mur de passer là. `ajoure` : des poteaux, où une clôture passe. */
 function fauteTrajet(etat: EtatJeu, a: Vec, b: Vec, ajoure = false): Faute | null {
   if (!dansTerrain(etat.terrain, a) || !dansTerrain(etat.terrain, b)) return { raison: RAISONS_MUR.terrain, zone: [a, b] };
   if (!murChezSoi(etat, a, b)) return { raison: RAISONS_MUR.chezSoi, zone: [a, b] };
@@ -94,7 +93,7 @@ function fauteTrajet(etat: EtatJeu, a: Vec, b: Vec, ajoure = false): Faute | nul
   for (const t of ajoure ? [] : tracesAutour(etat, zone)) {
     // Une clôture peut s'arrêter contre le mur, ou dépasser d'un rien : pas le traverser.
     const s = segmentsTrace(t).find(([c, d]) => croise(a, b, c, d) && Math.min(projeter(c, a, b).d, projeter(d, a, b).d) > JEU_OBJET);
-    if (s) return { raison: estRoute(t.type) ? RAISONS.route : RAISONS.trace, zone: s };
+    if (s) return { raison: RAISONS.trace, zone: s };
   }
   const m = milieu(a, b);
   return fauteNature(etat, rectangle(m.x, m.y, distance(a, b), 0.3, Math.atan2(b.y - a.y, b.x - a.x)));
@@ -145,7 +144,6 @@ function contenu(etat: EtatJeu, morceaux: readonly Vec[][], siens: ReadonlySet<s
     }
     for (const t of halle ? [] : tracesAutour(etat, zone)) {
       const s = traverse(c, t);
-      if (s && estRoute(t.type)) return cour('Une route passe', s);
       if (s) faute ??= { raison: RAISONS.trace, zone: s };
     }
     const nature = fauteNature(etat, c);

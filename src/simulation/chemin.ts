@@ -16,7 +16,7 @@ export const CASES_MAX = 30_000;
 export const BUDGET_PAS = 5_000;
 export const COUT_RECHERCHE = 400;
 /**
- * Coût supposé d'un mètre pour deviner ce qui reste. Près, un peu moins que l'herbe : les routes restent préférées ;
+ * Coût supposé d'un mètre pour deviner ce qui reste. Près, un peu moins que l'herbe : les chemins restent préférés ;
  * loin, davantage : on va plus droit au but, et la recherche reste courte sur une grande carte.
  */
 const ESPOIR = { pres: 0.85, loin: 1.25, distance: 80 };
@@ -45,7 +45,7 @@ export const PHRASES_MOTIF: Readonly<Record<Motif, string>> = {
   eau: 'Aucun chemin : l’eau ou la montagne barre le passage. Il faudrait un pont.',
   barree: 'Aucun chemin : la porte est barrée.',
   murs: 'Aucun chemin : des murs sans porte ferment cet endroit.',
-  cloture: 'Aucun chemin : une clôture ferme cet endroit. Fais-y passer une route.',
+  cloture: 'Aucun chemin : une clôture ferme cet endroit. Pose-y un portail.',
   enferme: 'Aucun chemin pour sortir : il faut une porte ou un passage.',
   place: 'Aucun chemin : il n’y a pas la place de s’y tenir.',
   loin: 'Aucun chemin : c’est trop loin à pied.',

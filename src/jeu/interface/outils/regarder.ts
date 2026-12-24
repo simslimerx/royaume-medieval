@@ -1,4 +1,4 @@
-import { battantSous, contourMaison, maisonDe, memeCible, pieceSous, quoiSous, texteDe } from '../../../modele';
+import { battantSous, contourMaison, maisonDe, memeCible, pieceSous, portailSous, quoiSous, texteDe } from '../../../modele';
 import { distancePolygone } from '../../../modele/geometrie';
 import type { Vec } from '../../../rendu/contrat';
 import type { Cible } from '../../contrat';
@@ -7,7 +7,7 @@ import { aPlat } from './emprise';
 import type { Outil } from './types';
 
 /**
- * Regarder : on visite, rien ne se modifie ni ne se choisit. Toucher une porte ou des volets les ouvre ou les ferme ; toucher
+ * Regarder : on visite, rien ne se modifie ni ne se choisit. Toucher une porte, un portail ou des volets les ouvre ou les ferme ; toucher
  * le reste de la maison ouvre ou referme son toit. Dans une maison
  * ouverte, un meuble ne répond pas : c'est le sol libre (tapis compris) ou un mur qui referme.
  */
@@ -41,11 +41,17 @@ export const ECHELLE_PORTE = 16;
 export const battantEn = (s: Session, p: Vec): Extract<Cible, { genre: 'ouverture' }> | null =>
   s.camera.vue.echelle < ECHELLE_PORTE ? null : battantSous(s.partie.etat, p, { tolerance: s.camera.metres(16), toitsOuverts: [...s.toits] });
 
+/** Portail d'une clôture sous le doigt : il s'ouvre et se ferme comme une porte. */
+export const portailEn = (s: Session, p: Vec): { portailId: string; traceId: string } | null =>
+  s.camera.vue.echelle < ECHELLE_PORTE ? null : portailSous(s.partie.etat, p, s.camera.metres(16));
+
 export const regarder: Outil = {
   viser(s, ecran) {
     const p = s.camera.versMonde(ecran);
     const battant = battantEn(s, p);
     if (battant) return battant;
+    const portail = portailEn(s, p);
+    if (portail) return { genre: 'trace', traceId: portail.traceId };
     const id = maisonAVisiter(s, p);
     return id ? { genre: 'maison', maisonId: id } : pancarteSous(s, p, 14);
   },
@@ -53,13 +59,15 @@ export const regarder: Outil = {
     const p = s.camera.versMonde(ecran);
     // Une enseigne accrochée à la façade se lit avant d'ouvrir la maison.
     const battant = battantEn(s, p);
-    const pancarte = pancarteSous(s, p, 6) ?? (battant || maisonAVisiter(s, p) ? null : pancarteSous(s, p, 22));
+    const portail = battant ? null : portailEn(s, p);
+    const pancarte = pancarteSous(s, p, 6) ?? (battant || portail || maisonAVisiter(s, p) ? null : pancarteSous(s, p, 22));
     if (pancarte) {
       s.lue = s.lue && memeCible(s.lue, pancarte) ? null : pancarte;
       return;
     }
     s.lue = null;
     if (battant) return s.basculerPorte(battant.ouvertureId);
+    if (portail) return s.basculerPorte(portail.portailId);
     const id = maisonAVisiter(s, p);
     if (id) s.basculerToitDe(id);
   },

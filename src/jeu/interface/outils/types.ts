@@ -4,8 +4,8 @@ import type { Marque } from '../../contrat';
 import type { Touchee } from '../selection';
 import type { Session } from '../session';
 
-/** Onglets de Construire. « Routes » se sert de l'outil du jardin, avec son propre tiroir. */
-export type Onglet = Exclude<NomOutil, 'regarder'> | 'routes';
+/** Onglets de Construire. */
+export type Onglet = Exclude<NomOutil, 'regarder'>;
 /** `terrain` : seulement dans une partie sur la carte. */
 export type NomOutil = 'regarder' | 'batir' | 'meubler' | 'jardin' | 'terrain';
 

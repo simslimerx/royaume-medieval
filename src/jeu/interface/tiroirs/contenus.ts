@@ -5,13 +5,14 @@ import { ficheMobilier } from '../../../donnees/mobilier';
 import { SOLS } from '../../../donnees/materiaux';
 import { MEUBLES } from '../../../donnees/meubles';
 import type { EtatJeu } from '../../contrat';
-import { HABITUDES, HABITUDES_VOLETS, type PlanMaison, type ResultatDetaille, habitudeDe, habitudeVoletsDe, reglerHabitude, reglerHabitudeVolets, batiDe, changerMateriauMur, changerMeuble, estRoute, changerMur, changerSol, changerStyleOuverture, changerToit, SANS_SOL, estHalle, estPortillon, longueurTexte, maisonDe, pieceDe, typeDuStyle } from '../../../modele';
+import { HABITUDES, HABITUDES_PORTAIL, HABITUDES_VOLETS, type ResultatDetaille, habitudePortail, reglerHabitudePortail, habitudeDe, habitudeVoletsDe, reglerHabitude, reglerHabitudeVolets, batiDe, changerMateriauMur, changerMeuble, estRoute, changerMur, changerSol, changerStyleOuverture, changerToit, SANS_SOL, estHalle, estPortillon, longueurTexte, maisonDe, pieceDe, typeDuStyle } from '../../../modele';
 import { contexte } from '../actions';
 import { indiquerSuite } from '../defilement';
 import { bouton, boutonIcone, h, presser } from '../dom';
 import { estEnSerie } from '../outils/poser';
 import { marquer as attacher } from '../pastilles';
 import type { Main } from '../outils/types';
+import { portailDe } from '../selection';
 import type { Session } from '../session';
 import { type Carte, carte, etagere, niveauDe, onglets, vignette } from './etagere';
 
@@ -68,8 +69,6 @@ export const RAYONS_JARDIN: readonly Rayon[] = [
   { titre: 'Clôtures et tracés', prend: (e) => !!dehors(e) && trace(e) && !estRoute(e.id) },
 ];
 
-export const ROUTES: Rayon = { titre: 'Routes', prend: (e) => !!dehors(e) && estRoute(e.id) };
-
 /** Contenu d'un tiroir, et comment le remettre à jour quand la sélection change. */
 export interface Contenu {
   titre: string;
@@ -80,7 +79,7 @@ export interface Contenu {
 /** Marque la carte choisie. */
 const marquer = (cartes: readonly Carte[], cle: string | null | undefined): void => cartes.forEach((c) => presser(c.element, c.cle === cle));
 
-export function tiroirObjets(s: Session, peintre: Peintre, quoi: 'meubles' | 'jardin' | 'routes', tirer: (ev: PointerEvent, depart: { x: number; y: number }) => void): Contenu {
+export function tiroirObjets(s: Session, peintre: Peintre, quoi: 'meubles' | 'jardin', tirer: (ev: PointerEvent, depart: { x: number; y: number }) => void): Contenu {
   const cartes: Carte[] = [];
   const faire = (e: EntreeCatalogue): Carte => {
     const c = carte({
@@ -100,10 +99,9 @@ export function tiroirObjets(s: Session, peintre: Peintre, quoi: 'meubles' | 'ja
   };
   const rayons: readonly Rayon[] = quoi === 'jardin' ? RAYONS_JARDIN : rayonsMeubles().map(([cat, titre]) => ({ titre, prend: (e) => e.source === 'meuble' && MEUBLES[e.id]?.categorie === cat }));
   const cartesDe = (r: Rayon): Carte[] => entrees.filter((e) => r.prend(e)).sort((a, b) => (a.niveau ?? 0) - (b.niveau ?? 0)).map(faire);
-  // Trois routes seulement : une étagère suffit, sans second rang d'onglets.
-  const element = quoi === 'routes' ? etagere(cartesDe(ROUTES)) : onglets(rayons.filter((r) => entrees.some((e) => r.prend(e))).map((r) => ({ titre: r.titre, cartes: () => cartesDe(r) }))).element;
+  const { element } = onglets(rayons.filter((r) => entrees.some((e) => r.prend(e))).map((r) => ({ titre: r.titre, cartes: () => cartesDe(r) })));
   return {
-    titre: { meubles: 'Meubles', jardin: 'Jardin', routes: 'Routes' }[quoi],
+    titre: { meubles: 'Meubles', jardin: 'Jardin' }[quoi],
     corps: element,
     rafraichir: () => marquer(cartes, s.main && 'type' in s.main ? s.main.type : null),
   };
@@ -183,7 +181,7 @@ export function tiroirOutilSol(s: Session, peintre: Peintre): Contenu {
     cle: e.id, nom: e.nom, sous: niveauDe(e), dessin: vignette(peintre, e),
     choisir() {
       s.brosse.sol = e.id;
-      if (s.brosse.mode === 'gommer') s.brosse.mode = 'peindre';
+      if (s.brosse.mode === 'gommer') s.choisirTravailSol('peindre');
       s.version++;
     },
   }));
@@ -264,37 +262,53 @@ export function tiroirOuvertures(s: Session, peintre: Peintre): Contenu {
   return contenu;
 }
 
+/** Une habitude à choisir parmi trois, avec sa phrase. */
+function reglage<T extends string, X extends { id: string }>(s: Session, titre: string, choix: readonly { id: T; nom: string; phrase: string }[], chose: () => X | undefined, lire: (x: X) => T, regler: (etat: EtatJeu, id: string, h: T) => ResultatDetaille) {
+  const phrase = h('p', 'sous');
+  const boutons = choix.map((c) => bouton('', () => {
+    const x = chose();
+    if (!x) return;
+    const { etat } = s.partie;
+    const r = regler(etat, x.id, c.id);
+    // Même habitude : rien à construire ni à annuler, mais ce qui a été fait à la main la suit de nouveau.
+    if (r.ok && r.etat.maisons === etat.maisons && r.etat.traces === etat.traces) s.partie.vivre(r.etat);
+    else s.appliquer(r, false);
+  }, c.nom));
+  const segments = h('div', 'segments', ...boutons);
+  segments.setAttribute('role', 'group');
+  segments.setAttribute('aria-label', titre);
+  return {
+    corps: h('div', 'habitude', h('h3', '', titre), segments, phrase),
+    rafraichir(x: X) {
+      const h1 = lire(x);
+      boutons.forEach((b, i) => presser(b, choix[i]!.id === h1));
+      phrase.textContent = choix.find((c) => c.id === h1)!.phrase;
+    },
+  };
+}
+
+/** Quand le portail choisi est ouvert. */
+export function tiroirPortail(s: Session): Contenu {
+  const portail = () => portailDe(s.partie.etat, s.selection.portail)?.portail;
+  const habitude = reglage(s, 'Ce portail', HABITUDES_PORTAIL, portail, habitudePortail, reglerHabitudePortail);
+  return {
+    titre: 'Portail',
+    corps: h('div', 'habitudes', habitude.corps),
+    rafraichir() {
+      const p = portail();
+      if (p) habitude.rafraichir(p);
+    },
+  };
+}
+
 /** Habitudes de la maison choisie : quand ses gens barrent les portes, quand ils ferment les volets. */
 export function tiroirBattants(s: Session): Contenu {
   const maison = () => {
     const c = s.selection.cible;
     return c && 'maisonId' in c ? maisonDe(s.partie.etat, c.maisonId) : undefined;
   };
-  const reglage = <T extends string>(titre: string, choix: readonly { id: T; nom: string; phrase: string }[], lire: (m: PlanMaison) => T, regler: (etat: EtatJeu, id: string, h: T) => ResultatDetaille) => {
-    const phrase = h('p', 'sous');
-    const boutons = choix.map((x) => bouton('', () => {
-      const m = maison();
-      if (!m) return;
-      const { etat } = s.partie;
-      const r = regler(etat, m.id, x.id);
-      // Même habitude : rien à construire ni à annuler, mais ce qui a été fait à la main la suit de nouveau.
-      if (r.ok && r.etat.maisons === etat.maisons) s.partie.vivre(r.etat);
-      else s.appliquer(r, false);
-    }, x.nom));
-    const segments = h('div', 'segments', ...boutons);
-    segments.setAttribute('role', 'group');
-    segments.setAttribute('aria-label', titre);
-    return {
-      corps: h('div', 'habitude', h('h3', '', titre), segments, phrase),
-      rafraichir(m: PlanMaison) {
-        const h1 = lire(m);
-        boutons.forEach((b, i) => presser(b, choix[i]!.id === h1));
-        phrase.textContent = choix.find((x) => x.id === h1)!.phrase;
-      },
-    };
-  };
-  const portes = reglage('Barrer les portes', HABITUDES, habitudeDe, reglerHabitude);
-  const volets = reglage('Fermer les volets', HABITUDES_VOLETS, habitudeVoletsDe, reglerHabitudeVolets);
+  const portes = reglage(s, 'Barrer les portes', HABITUDES, maison, habitudeDe, reglerHabitude);
+  const volets = reglage(s, 'Fermer les volets', HABITUDES_VOLETS, maison, habitudeVoletsDe, reglerHabitudeVolets);
   return {
     titre: 'Portes et volets',
     corps: h('div', 'habitudes', portes.corps, volets.corps),

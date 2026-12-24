@@ -1,3 +1,4 @@
+import type { Carte } from '../carte/contrat';
 import { SOLS } from '../donnees/materiaux';
 import type { EtatJeu, PontPose } from '../jeu/contrat';
 import { COTE_DALLE } from '../jeu/contrat';
@@ -56,14 +57,14 @@ export function franchit(etat: EtatJeu, a: Vec, b: Vec): boolean {
 }
 
 /** Traversées de l'eau le long d'un trait, ou la raison pour laquelle l'une d'elles ne donne pas de pont. */
-export function traversees(etat: EtatJeu, trait: readonly Vec[]): { ponts: { a: Vec; b: Vec }[]; raison?: string; zone?: Vec[] } {
+export function traversees(etat: EtatJeu, trait: readonly Vec[], jeu = 1e-6): { ponts: { a: Vec; b: Vec }[]; raison?: string; zone?: Vec[] } {
   const ponts: { a: Vec; b: Vec }[] = [];
   if (!carteDe(etat)) return { ponts };
   let faute: { raison: string; zone: Vec[] } | null = null;
   let terre: Vec | null = null;
   let eau: Vec | null = null;
   const visiter = (p: Vec): void => {
-    if (!pointChezSoi(etat, p)) {
+    if (!pointChezSoi(etat, p, jeu)) {
       if (mouille(etat, p)) eau ??= p;
       // Une rive qui n'est pas à soi : la traversée ne compte plus.
       else [terre, eau] = [null, null];
@@ -96,6 +97,42 @@ const meme = (p: Pick<PontPose, 'a' | 'b' | 'largeur'>, q: { a: Vec; b: Vec; lar
   const r = Math.max(1, (p.largeur + q.largeur) / 3);
   return (distance(p.a, q.a) <= r && distance(p.b, q.b) <= r) || (distance(p.a, q.b) <= r && distance(p.b, q.a) <= r);
 };
+/** Tablier d'un vieux pont, lieu à découvrir (`src/rendu/nature/lieux-pierre.ts`) : demi-longueur et largeur utile (m). */
+const VIEUX = { demi: 6.6, largeur: 2.6 } as const;
+/** Demi-largeur de ce qu'on en voit, piles comprises. */
+const VIEUX_FLANC = 2.3;
+const vieux = new WeakMap<Carte, readonly PontPose[]>();
+/** Les vieux ponts du pays, même rompus : des planches y passent le trou. On y marche, sans qu'ils soient au joueur ni enregistrés. */
+function vieuxPonts(etat: EtatJeu): readonly PontPose[] {
+  const c = carteDe(etat);
+  if (!c) return [];
+  let r = vieux.get(c);
+  if (!r) vieux.set(c, (r = c.lieux.filter((l) => l.type === 'vieux_pont').map((l) => {
+    const [u, v] = [Math.cos(l.angle) * VIEUX.demi, Math.sin(l.angle) * VIEUX.demi];
+    return { id: l.id, a: { x: l.x - u, y: l.y - v }, b: { x: l.x + u, y: l.y + v }, largeur: VIEUX.largeur, sol: 'pierre', graine: 1 };
+  })));
+  return r;
+}
+/** Tous les ponts où l'on marche : ceux du joueur et les vieux ponts du pays. */
+export function pontsPraticables(etat: EtatJeu): readonly PontPose[] {
+  const v = vieuxPonts(etat);
+  return !etat.ponts ? v : v.length ? [...etat.ponts, ...v] : etat.ponts;
+}
+/** Un trait de cette largeur, à ce point, toucherait-il un vieux pont ? */
+export const vieuxPontPres = (etat: EtatJeu, p: Vec, largeur: number): boolean => vieuxPonts(etat).some((v) => projeter(p, v.a, v.b).d < VIEUX_FLANC + largeur / 2);
+/** Des traversées voulues : celles qui demandent un pont neuf, et, là où un vieux pont est déjà en travers, de quoi rejoindre ses deux têtes. */
+export function repartir(etat: EtatJeu, voulus: readonly { a: Vec; b: Vec }[], largeur: number): { neufs: { a: Vec; b: Vec }[]; raccords: { a: Vec; b: Vec }[] } {
+  const neufs: { a: Vec; b: Vec }[] = [];
+  const raccords: { a: Vec; b: Vec }[] = [];
+  for (const p of voulus) {
+    const n = Math.ceil(distance(p.a, p.b) / PAS);
+    const v = vieuxPonts(etat).find((x) => Array.from({ length: n + 1 }, (_, i) => ({ x: p.a.x + ((p.b.x - p.a.x) * i) / n, y: p.a.y + ((p.b.y - p.a.y) * i) / n })).some((q) => projeter(q, x.a, x.b).d < VIEUX_FLANC + largeur / 2));
+    if (!v) neufs.push(p);
+    else if (distance(p.a, v.a) + distance(p.b, v.b) <= distance(p.a, v.b) + distance(p.b, v.a)) raccords.push({ a: p.a, b: v.a }, { a: p.b, b: v.b });
+    else raccords.push({ a: p.a, b: v.b }, { a: p.b, b: v.a });
+  }
+  return { neufs, raccords };
+}
 /** Bâtit ces ponts. Là où il y en a déjà un, il prend le sol et la largeur du nouveau trait. Rend ceux qui sont neufs ou changés. */
 export function batirPonts(etat: EtatJeu, voulus: readonly { a: Vec; b: Vec }[], largeurM: number, sol: string): { etat: EtatJeu; faits: PontPose[] } {
   const largeur = Math.max(LARGEUR_PONT.min, Math.min(LARGEUR_PONT.max, largeurM));
@@ -132,7 +169,7 @@ export function accorderPonts(etat: EtatJeu): EtatJeu {
   return bons.length === etat.ponts.length ? etat : avecTabliers(etat, bons);
 }
 
-const sousTablier = (p: PontPose, q: Vec): boolean => { const x = projeter(q, p.a, p.b); return x.d <= p.largeur / 2 + 1e-9; };
+export const sousTablier = (p: PontPose, q: Vec): boolean => { const x = projeter(q, p.a, p.b); return x.d <= p.largeur / 2 + 1e-9; };
 /** Le pont au-dessus de ce point du monde, ou null. */
 export const pontSous = (etat: EtatJeu, p: Vec): PontPose | null => (etat.ponts ? ([...etat.ponts].reverse().find((x) => sousTablier(x, p)) ?? null) : null);
 /** Ponts que ces cases gomment : celles qui sont au-dessus de l'eau. */

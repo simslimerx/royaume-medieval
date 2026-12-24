@@ -7,7 +7,7 @@ import { densiteOmbre, pointeDe } from '../../src/jeu/moteur/foret';
 import type { Image } from '../../src/jeu/moteur/gl';
 import { contourMasque, traitsVus, zoneDe } from '../../src/jeu/moteur/limites';
 import { Pavage, casesTuiles, etatVoile, morceau, niveauPour } from '../../src/jeu/moteur/pavage';
-import { portion, poseSauvage, posesTraces, saisonner } from '../../src/jeu/moteur/sujets';
+import { poseSauvage, saisonner } from '../../src/jeu/moteur/sujets';
 import { ajouterPlages, masqueRectangle, masqueVide, plagesDe } from '../../src/modele/masque';
 
 const rect = (x: number, y: number, l: number, h: number, n = 20): Masque => masqueRectangle(n, n, x, y, l, h);
@@ -132,42 +132,6 @@ describe('nature partagée', () => {
     expect(pointeDe(cone, 5)).toBeGreaterThan(0.8);
     expect(pointeDe(pilier, 5)).toBeLessThan(0.1);
     expect(densiteOmbre([0, 0, 0, 2, 0, 1, 2, 0.05, 1])).toBeLessThan(0.4);
-  });
-});
-
-describe('ponts', () => {
-  const trace = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }];
-  it('découpe un tracé par distance parcourue', () => {
-    expect(portion(trace, 4, 14)).toEqual([{ x: 4, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 4 }]);
-    expect(portion(trace, 20, 20)).toHaveLength(0);
-  });
-  const route = (id: string, pts: [number, number][], plus = {}) => ({ id, type: 'route_terre', modele: 0, graine: 1, ferme: false, trace: pts.map(([x, y]) => ({ x, y })), ...plus });
-  const cles = (traces: Parameters<typeof posesTraces>[0]) => posesTraces(traces, true).map((l) => l.map((p) => p.pose.cle));
-
-  it('peint une longue route par tronçons qui se suivent', () => {
-    const [l] = posesTraces([route('r', [[0, 0], [60, 0], [60, 70]])], true);
-    const parts = l!.map((p) => (p.pose.sujet as { portion: { debut: number; fin: number } }).portion);
-    expect(parts[0]!.debut).toBe(0);
-    expect(parts[parts.length - 1]!.fin).toBe(1);
-    parts.slice(1).forEach((p, i) => expect(p.debut).toBe(parts[i]!.fin));
-    expect(parts.length).toBeGreaterThan(7);
-    expect(posesTraces([route('r', [[0, 0], [60, 0]])], false)[0]).toHaveLength(1);
-  });
-  it('ne repeint que les tronçons proches d’une route qu’on pose', () => {
-    const rue = route('rue', [[0, 0], [120, 0]]);
-    const [avant] = cles([rue]);
-    const [apres] = cles([rue, route('b', [[60, -30], [60, 30]])]);
-    const changes = avant!.filter((c, i) => c !== apres![i]);
-    expect(changes.length).toBeGreaterThan(0);
-    expect(changes.length).toBeLessThan(avant!.length / 2);
-    expect(cles([rue, route('loin', [[0, 50], [120, 50]])])[0]).toEqual(avant);
-  });
-  it('coupe la route sur les rives et pose un pont entre elles', () => {
-    const [l] = posesTraces([route('r', [[0, 0], [40, 0]], { ponts: [{ debut: 12, fin: 20 }] })], true);
-    const ponts = l!.filter((p) => (p.pose.sujet as { pont?: object }).pont);
-    expect(ponts).toHaveLength(1);
-    expect((ponts[0]!.pose.sujet as { pont: object }).pont).toEqual({ a: { x: 12, y: 0 }, b: { x: 20, y: 0 } });
-    for (const p of l!) if (p !== ponts[0]) expect(p.place.x0 >= 15 || p.place.x1 <= 20).toBe(true);
   });
 });
 

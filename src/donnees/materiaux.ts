@@ -91,7 +91,7 @@ export const SOLS = parId<MateriauSol>([
   { id: 'bois', nom: 'Plancher de bois', niveau: 2, marche: 0.75, texture: 'planches', teinte: PALETTE.boisDore, usure: 0.35, taille: 0.27 },
   { id: 'pierre', nom: 'Dalles de pierre', niveau: 3, marche: 0.6, texture: 'dalles', teinte: PALETTE.pierre, usure: 0.4, taille: 0.55, irregularite: 0.75 },
   { id: 'brique', nom: 'Brique', niveau: 4, marche: 0.6, texture: 'carreaux', teinte: PALETTE.brique, usure: 0.45, taille: 0.2, decale: true },
-  { id: 'paves', nom: 'Pavés de pierre', niveau: 4, marche: 0.6, texture: 'paves', teinte: '#aba393', usure: 0.35, taille: 0.24, dehors: true },
+  { id: 'paves', nom: 'Pavés de pierre', niveau: 4, marche: 0.6, texture: 'paves', teinte: PALETTE.pave, usure: 0.35, taille: 0.24, dehors: true },
   { id: 'parquet', nom: 'Parquet ciré', niveau: 5, marche: 0.75, texture: 'parquet', teinte: '#c98a3e', teintes: ['#7d4a28'], usure: 0.2, taille: 0.62, bordure: 0.3 },
   { id: 'carreaux', nom: 'Carreaux', niveau: 6, marche: 0.65, texture: 'cabochons', teinte: '#bd6d47', teintes: ['#383440', '#d8bf97'], usure: 0.35, taille: 0.5, bordure: 0.24 },
   { id: 'damier', nom: 'Damier de pierre', niveau: 7, marche: 0.65, texture: 'damier', teinte: '#ddd3bd', teintes: ['#3d3842'], usure: 0.25, taille: 0.52, bordure: 0.36 },

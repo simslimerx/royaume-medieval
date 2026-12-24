@@ -32,7 +32,7 @@ const PAS = 0.5;
 
 export function creerCommandes(s: Session, o: Exterieur): Commandes {
   const onglet = (nom: Onglet) => (): void => {
-    if ((nom === 'routes' || nom === 'terrain') && !s.surLaCarte) return;
+    if (nom === 'terrain' && !s.surLaCarte) return;
     const t = TIROIRS[nom];
     // Redemander le même onglet ouvre ou ferme son tiroir.
     if (s.outil !== 'regarder' && s.onglet === nom && t) {
@@ -79,7 +79,7 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
 
   return {
     'outil.regarder': () => s.changerOutil('regarder'), construire,
-    'onglet.batir': onglet('batir'), 'onglet.meubler': onglet('meubler'), 'onglet.jardin': onglet('jardin'), 'onglet.routes': onglet('routes'), 'onglet.terrain': onglet('terrain'),
+    'onglet.batir': onglet('batir'), 'onglet.meubler': onglet('meubler'), 'onglet.jardin': onglet('jardin'), 'onglet.terrain': onglet('terrain'),
     catalogue: o.catalogue,
     menu: () => s.ouvrir(s.tiroir === 'menu' ? null : 'menu'),
     aide: o.aide,
@@ -127,8 +127,7 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
     'sol.travail': () => {
       if (s.main?.genre !== 'sol') return;
       const { brosse: b } = s;
-      b.mode = MODES_SOL[(MODES_SOL.indexOf(b.mode) + 1) % MODES_SOL.length]!;
-      s.version++;
+      s.choisirTravailSol(MODES_SOL[(MODES_SOL.indexOf(b.mode) + 1) % MODES_SOL.length]!);
     },
     'largeur-sol': action('largeur-sol'), gommer: action('gommer'),
     'outil.mur': () => {

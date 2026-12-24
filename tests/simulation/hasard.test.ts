@@ -65,7 +65,8 @@ const ORDRES: Record<string, Ordre> = {
   finir: (e, a) => (a.chance(0.4) ? { ok: true, etat: pret(e) } : null),
   ameliorer: parmi((e) => e.meubles, (e, _a, m) => S.ameliorer(e, m.id, 'huile')),
   etirer: parmi((e) => e.maisons, (e, a, h) => tirerCote(e, h.id, h.pieces[0]!.id, a.entier(0, 3), a.entre(-2, 3))),
-  route: (e, a) => M.creerTraceObjet(e, { type: a.choix(['route_terre', 'cloture_piquets']), points: [point(e, a), point(e, a)] }),
+  cloture: (e, a) => M.creerTraceObjet(e, { type: 'cloture_piquets', points: [point(e, a), point(e, a)] }),
+  chemin: (e, a) => { const t = [point(e, a), point(e, a)]; return M.peindreSol(e, M.casesPinceauSol(e, t, 3), a.choix(['paves', 'terre_battue']), { trait: t, largeur: 3, portails: true }); },
 };
 
 describe('au hasard, à graine fixe', () => {

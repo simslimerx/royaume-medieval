@@ -15,6 +15,8 @@ const faire = (t: Tel, id: string): void => {
 };
 const etat = (t: Tel) => t.s.partie.etat;
 const sol = (t: Tel, x: number, y: number) => solPeintEn(etat(t), { x, y });
+/** Un petit coup de pinceau : un seul toucher poserait le premier point d'un chemin. */
+const tache = (t: Tel, x: number, y: number) => t.glisser([[x - 0.25, y], [x + 0.25, y]]);
 const outil = (t = telephone()) => {
   t.s.prendreSol();
   return t;
@@ -51,10 +53,10 @@ describe('peindre dehors', () => {
 
   it('la largeur du pinceau change, et la matière remplace l’autre', () => {
     const t = outil();
-    t.toucher(8, 8);
+    tache(t, 8, 8);
     while (t.s.brosse.largeur !== 4) faire(t, 'largeur-sol');
     t.s.brosse.sol = 'paves';
-    t.toucher(8, 8);
+    tache(t, 8, 8);
     expect([sol(t, 8, 8), sol(t, 9.4, 8)]).toEqual(['paves', 'paves']);
   });
 
@@ -107,7 +109,7 @@ describe('dedans', () => {
   it('le pinceau s’arrête aux murs, mais un trait peut passer de la pièce au dehors', () => {
     const t = chezMoi();
     t.s.brosse.largeur = 4;
-    t.toucher(10.2, 9);
+    tache(t, 10.2, 9);
     expect([sol(t, 10.2, 9), sol(t, 11.7, 9), etat(t).dallages]).toEqual(['gravier', null, undefined]);
     t.s.annuler();
     t.s.brosse.largeur = 1;
@@ -116,7 +118,7 @@ describe('dedans', () => {
   });
   it('remplir change tout le sol de la pièce et retire ce qui était peint dessus', () => {
     const t = chezMoi();
-    t.toucher(8, 9);
+    tache(t, 8, 9);
     t.s.brosse.sol = 'brique';
     faire(t, 'remplir');
     t.toucher(9.5, 10);
@@ -143,7 +145,7 @@ describe('poteaux', () => {
   it('dessous, on pose et on peint comme dehors ; un arbre n’y va pas', () => {
     const t = halle();
     outil(t);
-    t.toucher(8, 8);
+    tache(t, 8, 8);
     expect(sol(t, 8, 8)).toBe('gravier');
     t.s.changerOutil('jardin');
     t.s.prendre({ genre: 'exterieur', type: 'etal', modele: 0 });
@@ -176,18 +178,18 @@ describe('le trait fini', () => {
     const t = telephone();
     outil(t);
     const b = t.s.brosse;
-    t.toucher(8, 8);
+    tache(t, 8, 8);
     expect(b.restes.map((r) => [r.sol, r.cases.length > 0])).toEqual([['gravier', true]]);
     const t0 = performance.now();
     b.quitter(etat(t), () => false, t0);
     expect(b.restes).toHaveLength(1);
     b.quitter(etat(t), () => true, t0);
     expect(b.restes).toHaveLength(0);
-    t.toucher(12, 8);
+    tache(t, 12, 8);
     t.s.partie.annuler();
     b.quitter(etat(t), () => false, t0);
     expect(b.restes).toHaveLength(0);
-    t.toucher(12, 8);
+    tache(t, 12, 8);
     b.quitter(etat(t), () => false, t0 + 60000);
     expect(b.restes).toHaveLength(0);
   });

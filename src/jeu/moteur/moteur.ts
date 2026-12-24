@@ -2,11 +2,11 @@ import { climatPour } from '../../carte/saisons';
 import { COTE_BLOC_SAUVAGES, COTE_CELLULE_BROUILLARD, type AnimalSauvage, type Sauvage } from '../../carte/contrat';
 import { TOITS } from '../../donnees/materiaux';
 import { MEUBLES } from '../../donnees/meubles';
-import { animauxDuBloc, carteDe, estDecouvert, etatsOuvertures, lieuxDecouverts, objetsDecroches, sauvagesDuBloc } from '../../modele';
+import { animauxDuBloc, carteDe, estDecouvert, etatsOuvertures, etatsPortails, lieuxDecouverts, portailsPlaces, objetsDecroches, sauvagesDuBloc } from '../../modele';
 import { batis, boiteMaison } from '../../modele/etat';
 import { contientCase } from '../../modele/masque';
 import { maisonsPres } from '../../modele/monde';
-import { estRoute } from '../../modele/ponts';
+import type { PortailPlace } from '../../modele/portails';
 import { espaceDe, estHalle } from '../../modele/halles';
 import { type PlanMaison, contoursExterieurs, estEnMurs, placerOuvertures, segmentsMur } from '../../modele/plan';
 import { contourSalle } from '../../modele/segments-graphe';
@@ -17,13 +17,14 @@ import { type Boite, aire, boite, decaler, tourner } from '../../rendu/formes';
 import { REFLET_METAL } from '../../rendu/metaux';
 import { PALETTE, lireCouleur, melanger } from '../../rendu/palette';
 import { PALEUR_APRES, PALEUR_AVANT, VOILE_NUIT, vacillement } from '../../rendu/pipeline';
-import type { Affichage, Camera, EtatJeu, Marque, Moteur } from '../contrat';
+import type { Affichage, Camera, EtatJeu, Marque, Moteur, TracePose } from '../contrat';
 import { type Fiche, type Livraison, type OmbreFaite, type Partie, type Variante, cleImage } from './atelier';
 import { BLOC, type Bloc, Cadence, Jeu, Reserve, type Soleil, UTILE, autourDesBlocs, retardSoleil, trousSous, unir } from './blocs';
 import { CacheBorne } from './cache';
 import { PALIERS_CARTE, TUILE, choisirPalier, ecranVersMonde, grilleDe, mondeVersEcran, seTouchent, seuilsVueLointaine, zoneVisible } from './camera';
 import { Chantier, PRIORITE } from './chantier';
 import { Corbeille } from './corbeille';
+import { aplatsDe } from './dallages';
 import { ETAPES, type Etape, situer } from './etapes';
 import { envDuJeu } from './heure';
 import { Chronometre, type Diagnostic, Finesse, PERIODE_VISEE, heureImage } from './diagnostic';
@@ -33,12 +34,13 @@ import { type BlocForet, PALIER_FORET, cleForet } from './foret';
 import { ligne, marquer, peindreTexte, peindreZone, placeTexte, remplirForme } from './guides';
 import { contourMasque, traitsVus } from './limites';
 import { FLAMMES_MAX, type LumierePosee, distanceAuBord, ecrireLumiere, porteeDe, versRvb } from './lumieres-gl';
+import { ENCRE_MUR, mursLibres, teinteDeLoin } from './loin';
 import { MiniCarte } from './mini-carte';
 import { ATTENTE_VUE, FONDU_VUE, Monde, PATIENCE, PATIENCE_VUE } from './monde';
 import { blocsNature } from './nature';
 import { type TuilePosee, niveauPour } from './pavage';
 import { type Repartition, contient, enveloppe, repartir, versMonde } from './placement';
-import { CRANS_BATTANT, CRANS_HEURE, type Pose, type Sujet, angleDe, largeurRoute, poseExterieur, poseLieu, poseBattant, poseMaison, poseMeuble, poseMurs, poseSauvage, poseSol, posesCheminee, posesTraces, saisonner, zoneModifiee } from './sujets';
+import { CRANS_BATTANT, CRANS_HEURE, FERME, type Pose, type Sujet, angleDe, poseExterieur, poseLieu, poseBattant, poseMaison, poseMeuble, poseMurs, posePont, posePortail, poseSauvage, poseSol, posesCheminee, posesTraces, saisonner, zoneModifiee } from './sujets';
 
 export interface OptionsMoteur {
   /** Plafond de mémoire des images en cache, en Mo. Par défaut 96, ou 64 sur un appareil modeste. */
@@ -238,6 +240,8 @@ const CADENCE_REPOS = { vivant: 95, calme: 330 } as const;
 const CADENCE_ATTENTE = 200;
 /** Au repos, une ombre peut retarder d'un pixel CSS avant qu'on repeigne, et pas plus souvent que `PASSAGE_OMBRES` (ms). */
 const RETARD_REPOS = 1;
+/** Battants dont on garde toutes les positions prêtes : les plus proches du centre de l'écran. */
+const BATTANTS_PRETS = 14;
 /** Portée de la lanterne d'une halle au-delà de son toit fermé (m). */
 const LUEUR_HALLE = 3.4;
 const PASSAGE_OMBRES = 480;
@@ -252,7 +256,7 @@ const BUDGET_ENVOI = 1_300_000;
 
 const adoucir = (t: number): number => t * t * (3 - 2 * t);
 /** Même terrain, à l'horloge près : le temps qui passe donne un nouvel état à chaque image sans rien changer d'autre. */
-const memeEtat = (a: EtatJeu | null, b: EtatJeu): boolean => a === b || (!!a && a.carte === b.carte && a.maisons === b.maisons && a.enceintes === b.enceintes && a.meubles === b.meubles && a.exterieurs === b.exterieurs && a.traces === b.traces && a.dallages === b.dallages && a.terrain === b.terrain);
+const memeEtat = (a: EtatJeu | null, b: EtatJeu): boolean => a === b || (!!a && a.carte === b.carte && a.maisons === b.maisons && a.enceintes === b.enceintes && a.meubles === b.meubles && a.exterieurs === b.exterieurs && a.traces === b.traces && a.dallages === b.dallages && a.ponts === b.ponts && a.terrain === b.terrain);
 /** Portes et volets touchés. À part de `memeEtat` : les gens en ouvrent sans cesse, ce n'est pas construire. */
 const memesBattants = (a: EtatJeu | null, b: EtatJeu): boolean => a === b || (!!a && a.portes === b.portes && a.volets === b.volets);
 /** L'interface refait souvent ses marques à chaque image : on compare ce qu'elles disent. */
@@ -835,6 +839,16 @@ export class MoteurGl implements MoteurJeu {
     return vivant || this.aFinir || this.ombresEnRetard || this.heureSeVoit(heure);
   }
 
+  /** Portails des clôtures, à leur place, et s'ils sont ouverts. */
+  private portailsDe(etat: EtatJeu): readonly { t: TracePose; q: PortailPlace; but: { ouverture: number; barree: boolean } }[] {
+    if (this.portails?.traces !== etat.traces) this.portails = { traces: etat.traces, liste: etat.traces.flatMap((t) => portailsPlaces(t).map((q) => ({ t, q }))) };
+    if (!this.portails.liste.length) return [];
+    const etats = etatsPortails(etat);
+    return this.portails.liste.map((x) => ({ ...x, but: etats[x.q.portail.id] ?? FERME }));
+  }
+  private portails: { traces: EtatJeu['traces']; liste: { t: TracePose; q: PortailPlace }[] } | null = null;
+  private portailsVus = '';
+
   private voletsA = 0;
   private voletsVus: { plan: PlanMaison; etats: unknown }[] = [];
   /** Sans que personne n'y touche, les volets se ferment au coucher et les portes se barrent : on regarde deux fois par seconde. */
@@ -844,7 +858,10 @@ export class MoteurGl implements MoteurJeu {
     const avant = this.voletsVus;
     const tous = batis(etat);
     this.voletsVus = (this.monde ? maisonsPres(tous, this.scene.zone, 2) : tous).map((plan) => ({ plan, etats: etatsOuvertures(etat, plan) }));
-    return this.voletsVus.some((q) => avant.some((v) => v.plan === q.plan && v.etats !== q.etats));
+    const portails = this.portailsDe(etat).map(({ q, but }) => `${q.portail.id}${but.ouverture}${but.barree}`).join();
+    const autres = portails !== this.portailsVus;
+    this.portailsVus = portails;
+    return autres || this.voletsVus.some((q) => avant.some((v) => v.plan === q.plan && v.etats !== q.etats));
   }
 
   /** L'heure a-t-elle assez avancé pour qu'un œil le remarque : couleur du ciel, ou ombres déplacées d'un pixel ? */
@@ -1350,10 +1367,29 @@ export class MoteurGl implements MoteurJeu {
     for (const o of s.ombres) for (const q of o.g.o.tampons) if (o.silhouettes.get(q.cle)) montrees.add(o.silhouettes.get(q.cle)!);
     for (const q of s.sol) montrees.add(q.image).add(q.seconde);
     this.imagesJetees.vider(montrees);
+    this.preparerBattants();
     if (monde) {
       // L'étape voisine, pour toute la durée du passage : la caméra bouge, de nouvelles choses entrent en scène.
       monde.voisinePrete = this.preparerVoisine(monde, etat, s);
       this.prevoir(monde, etat, s, t);
+    }
+  }
+
+  /** Battants montrés par la scène, et leur dessin à une position donnée. */
+  private mobiles: { place: Boite; a: (etat: { ouverture: number; barree: boolean }) => Pose }[] = [];
+  /**
+   * Toutes les positions des battants qu'on voit, peintes d'avance : sous le doigt, le mouvement part alors tout de suite.
+   * Sinon chaque position attendrait un ouvrier, un à trois dixièmes de seconde. Du centre vers les bords, et pas de trop haut.
+   */
+  private preparerBattants(): void {
+    if (this.manque || this.remuant || this.memoirePleine || this.palier < 32) return;
+    const loin = (b: Boite): number => Math.hypot((b.x0 + b.x1) / 2 - this.cam.cx, (b.y0 + b.y1) / 2 - this.cam.cy);
+    const vus = this.mobiles.filter((m) => seTouchent(m.place, this.zone)).sort((a, b) => loin(a.place) - loin(b.place)).slice(0, BATTANTS_PRETS);
+    const { palier, variantes } = this;
+    for (const m of vus) for (let k = 0; k <= CRANS_BATTANT; k++) {
+      const pose = m.a({ ouverture: k / CRANS_BATTANT, barree: false });
+      if (this.fiches.lire(pose.cle, this.image)) continue;
+      this.chantier.vouloir(pose.cle, PRIORITE.phases + 0.1, () => ({ type: 'fiche', rapide: !!this.monde, nue: pose.nue?.cle, cle: pose.cle, sujet: pose.sujet, palier, variantes, deja: [] }));
     }
   }
 
@@ -1362,7 +1398,7 @@ export class MoteurGl implements MoteurJeu {
     if (this.etatCompare && !memeEtat(this.etatCompare, etat)) this.changeA = t;
     if (affichage.apercu) this.changeA = t;
     this.absents.clear();
-    this.routesAbsentes = false;
+    this.pontsAbsents = false;
     this.logis.clear();
     // Vitesse du glissement, lissée : elle dit de quel côté préparer.
     const e = m.elan;
@@ -1377,7 +1413,7 @@ export class MoteurGl implements MoteurJeu {
   private changeA = -Infinity;
   /** Familles de choses à l'écran dont un morceau n'est pas encore peint. */
   private readonly absents = new Set<string>();
-  private routesAbsentes = false;
+  private pontsAbsents = false;
   /** Maison de chaque meuble visible (par identifiant de pose) : l'intérieur paraît d'un bloc. */
   private readonly logis = new Map<string, string>();
   /** Toits ouverts avant que l'intérieur soit complet. */
@@ -1403,8 +1439,8 @@ export class MoteurGl implements MoteurJeu {
   }
 
   /**
-   * Retient les nouvelles venues jusqu'à ce que toute la vue soit prête, puis les montre d'un seul coup. Les routes, elles,
-   * viennent avec le sol, ensemble : elles sont demandées en premier, et rien n'est posé sur l'herbe avant elles.
+   * Retient les nouvelles venues jusqu'à ce que toute la vue soit prête, puis les montre d'un seul coup. Les ponts, eux,
+   * viennent avec le sol, chemins compris : ils sont demandés en premier.
    */
   private accueillir(m: Monde, acteurs: Acteur[], t: number): Acteur[] {
     // De près, un arbre prend la place de son image d'atlas, déjà à l'écran : le retenir le ferait disparaître.
@@ -1416,8 +1452,8 @@ export class MoteurGl implements MoteurJeu {
     else m.attenteDepuis ??= t;
     if (!neuves.length) return acteurs;
     const presse = !attend || this.presse(m);
-    const routesPretes = !this.routesAbsentes;
-    // Une chose en plusieurs morceaux (route, clôture) paraît entière ou pas du tout.
+    const pontsPrets = !this.pontsAbsents;
+    // Une chose en plusieurs morceaux (clôture et battants) paraît entière ou pas du tout.
     let montre = false;
     for (const a of neuves) {
       const logis = this.logis.get(a.pose.id);
@@ -1427,9 +1463,9 @@ export class MoteurGl implements MoteurJeu {
         m.montrees.add(a.pose.id);
         continue;
       }
-      if (this.absents.has(this.familleDe(a.pose.id)) || !(presse || (routesPretes && enRoute(a.pose.sujet)))) continue;
+      if (this.absents.has(this.familleDe(a.pose.id)) || !(presse || (pontsPrets && avecLeSol(a.pose.sujet)))) continue;
       m.montrees.add(a.pose.id);
-      montre ||= !enRoute(a.pose.sujet);
+      montre ||= !avecLeSol(a.pose.sujet);
     }
     this.forcees.clear();
     if (attend && montre) m.attenteDepuis = t;
@@ -1500,7 +1536,11 @@ export class MoteurGl implements MoteurJeu {
     const { puissances } = this.repartirMeubles(etat);
     for (const plan of maisonsPres(etat.maisons, zone, 0)) preparer(poseMaison(plan, puissances.get(plan.id) ?? [], etatsOuvertures(etat, plan)), ['plancher', 'toit']);
     for (const plan of maisonsPres(etat.enceintes ?? [], zone, 0)) preparer(poseMurs(plan, etatsOuvertures(etat, plan)));
-    for (const poses of posesTraces(etat.traces, true)) for (const { pose, place } of poses) if (seTouchent(place, zone)) preparer(pose);
+    for (const p of etat.ponts ?? []) {
+      const { pose, place } = posePont(p, etat.dallages);
+      if (seTouchent(place, zone)) preparer(pose);
+    }
+    for (const { pose, place } of posesTraces(etat.traces)) if (seTouchent(place, zone)) preparer(pose);
     const decroches = objetsDecroches(etat);
     for (const l of lieuxDecouverts(etat)) if (seTouchent({ x0: l.x - l.rayon, y0: l.y - l.rayon, x1: l.x + l.rayon, y1: l.y + l.rayon }, zone)) preparer(poseLieu(l));
     for (const e of etat.exterieurs) if (e.x > zone.x0 && e.x < zone.x1 && e.y > zone.y0 && e.y < zone.y1) preparer(poseExterieur(e, undefined, decroches.has(e.id)));
@@ -1563,7 +1603,7 @@ export class MoteurGl implements MoteurJeu {
    */
   private suivreGeste(vu: EtatJeu, t: number): boolean {
     const a = this.vuAvant;
-    if (!a || !memesBattants(a, vu) || a.enceintes !== vu.enceintes || a.meubles !== vu.meubles || a.exterieurs !== vu.exterieurs || a.traces !== vu.traces || a.dallages !== vu.dallages || a.terrain !== vu.terrain || a.carte !== vu.carte || a.maisons.length !== vu.maisons.length) return false;
+    if (!a || !memesBattants(a, vu) || a.enceintes !== vu.enceintes || a.meubles !== vu.meubles || a.exterieurs !== vu.exterieurs || a.traces !== vu.traces || a.dallages !== vu.dallages || a.ponts !== vu.ponts || a.terrain !== vu.terrain || a.carte !== vu.carte || a.maisons.length !== vu.maisons.length) return false;
     const changees = vu.maisons.filter((m, i) => m !== a.maisons[i]);
     if (!changees.length) return false;
     for (const m of changees) {
@@ -1600,7 +1640,8 @@ export class MoteurGl implements MoteurJeu {
       }
     }
     else if (monde && this.etatCompare && !memesBattants(this.etatCompare, etat)) {
-      const touches = batis(etat).filter((m) => m.ouvertures.some((o) => this.etatCompare!.portes?.[o.id] !== etat.portes?.[o.id] || this.etatCompare!.volets?.[o.id] !== etat.volets?.[o.id])).map(boiteMaison);
+      const touches = batis(etat).filter((m) => m.ouvertures.some((o) => this.etatCompare!.portes?.[o.id] !== etat.portes?.[o.id] || this.etatCompare!.volets?.[o.id] !== etat.volets?.[o.id])).map(boiteMaison)
+        .concat(this.portailsDe(etat).filter(({ q }) => this.etatCompare!.portes?.[q.portail.id] !== etat.portes?.[q.portail.id]).map(({ q }) => boite([q.a, q.b])));
       for (const j of touches.length ? [this.jeu, this.ancien, this.prochain] : []) {
         for (const [cle, b] of j?.blocs ?? []) {
           const e = j!.emprise(b);
@@ -1655,6 +1696,7 @@ export class MoteurGl implements MoteurJeu {
   }
 
   private rassembler(etat: EtatJeu, affichage: Affichage, scene: Scene, dt: number, t: number): Acteur[] {
+    this.mobiles = [];
     const acteurs: Acteur[] = [];
     const { monde } = this;
     const nuit = this.nuit > 0;
@@ -1684,12 +1726,12 @@ export class MoteurGl implements MoteurJeu {
       }
     };
     const ajouter = (pose: Pose, attendu: Boite, options: { toit?: number; interieur?: boolean; roles?: Couche[]; dessous?: number; salles?: readonly Vec[][] | null; part?: number; /** Sous un toit fermé : rien que sa lumière, hors de ces toits. */ toits?: readonly Vec[][] } = {}): boolean => {
-      const route = !!monde && enRoute(pose.sujet);
-      const { s, f } = this.suivre(pose, options.dessous ?? (pose.id === 'sol' ? PRIORITE.sol : priorite(attendu) - (route ? 0.05 : 0)), t, options.roles);
+      const pont = !!monde && avecLeSol(pose.sujet);
+      const { s, f } = this.suivre(pose, options.dessous ?? (pose.id === 'sol' ? PRIORITE.sol : priorite(attendu) - (pont ? 0.05 : 0)), t, options.roles);
       if (!f) {
         if (monde && options.dessous === undefined && !this.chantier.aRate(pose.cle) && seTouchent(attendu, this.zone)) {
           this.absents.add(this.familleDe(pose.id));
-          this.routesAbsentes ||= route;
+          this.pontsAbsents ||= pont;
         }
         return false;
       }
@@ -1754,6 +1796,7 @@ export class MoteurGl implements MoteurJeu {
         const pose = poseBattant(plan, id, { ouverture, barree: but.barree && ouverture === 0 });
         if (!libre) this.logis.set(pose.id, plan.id);
         if (!ajouter(pose, place, prevoir === undefined ? {} : { dessous: prevoir })) la = false;
+        if (prevoir === undefined) this.mobiles.push({ place, a: (v) => poseBattant(plan, id, v) });
       }
       return la;
     };
@@ -1815,8 +1858,18 @@ export class MoteurGl implements MoteurJeu {
       scene.horloges ||= !!pose.suitHeure;
       ajouter(pose, autour(e, 3));
     }
-    for (const poses of posesTraces(etat.traces, !!monde)) {
-      for (const { pose, place } of poses) if (envue(place.x0, place.y0, place.x1, place.y1)) ajouter(sous(pose), place);
+    for (const { pose, place } of posesTraces(etat.traces)) if (envue(place.x0, place.y0, place.x1, place.y1)) ajouter(sous(pose), place);
+    for (const p of etat.ponts ?? []) {
+      const { pose, place } = posePont(p, etat.dallages);
+      if (envue(place.x0, place.y0, place.x1, place.y1)) ajouter(sous(pose), place);
+    }
+    const portails = this.portailsDe(etat);
+    for (const { t, q, but } of portails) {
+      const ouverture = this.pousser(`g/${q.portail.id}`, but.ouverture, dt);
+      const { pose, place } = posePortail(t, q, { ouverture, barree: but.barree && ouverture === 0 });
+      if (!envue(place.x0, place.y0, place.x1, place.y1)) continue;
+      ajouter(sous(pose), place);
+      this.mobiles.push({ place, a: (v) => sous(posePortail(t, q, v).pose) });
     }
     if (monde) this.rassemblerNature(monde, etat, scene, acteurs, (p, r) => ajouter(sous(p), autour(p, r)));
     return acteurs;
@@ -2838,18 +2891,27 @@ export class MoteurGl implements MoteurJeu {
     }
   }
 
-  /** Maisons et routes vues de loin : de petits toits et des chemins, toujours assez grands pour qu'on les retrouve. */
+  /** Maisons, chemins et ponts vus de loin : de petits toits et des chemins, toujours assez grands pour qu'on les retrouve. */
   private symboles(g: Flux, etat: EtatJeu, versPx: (p: Vec) => Vec, part: number, ambiance: readonly [number, number, number]): void {
     const k = this.ratio;
     const c = (h: string, a: number): [number, number, number, number] => {
       const [x, y, z] = versRvb(h);
       return [x * ambiance[0], y * ambiance[1], z * ambiance[2], a * part];
     };
-    for (const tr of etat.traces) {
-      if (!estRoute(tr.type)) continue;
-      const pts = tr.trace.map(versPx);
-      for (const [demi, q] of [[1.9 * k, c('#4a3524', 0.75)], [1.1 * k, c('#e3c48c', 1)]] as const) for (let i = 1; i < pts.length; i++) ligne(g, pts[i - 1]!, pts[i]!, demi, q);
+    // Sols peints : un cerne sombre, puis la couleur ; jamais plus étroits que deux pixels, pour qu'un sentier se suive.
+    const vus = aplatsDe(etat.dallages ?? []).filter(({ r }) => seTouchent(r, this.zone));
+    for (const cerne of [true, false]) {
+      for (const { sol, r } of vus) {
+        const [a, b] = [versPx({ x: r.x0, y: r.y0 }), versPx({ x: r.x1, y: r.y1 })];
+        const [x, y] = [(a.x + b.x) / 2, (a.y + b.y) / 2];
+        const [l, h] = [Math.max(2 * k, b.x - a.x) / 2 + (cerne ? k : 0), Math.max(2 * k, b.y - a.y) / 2 + (cerne ? k : 0)];
+        remplirForme(g, [{ x: x - l, y: y - h }, { x: x + l, y: y - h }, { x: x + l, y: y + h }, { x: x - l, y: y + h }], cerne ? c('#6b5236', 1) : c(teinteDeLoin(sol), 1));
+      }
     }
+    // Un pont garde sa largeur de chemin : on voit où l'on passe l'eau.
+    for (const cerne of [true, false]) for (const p of etat.ponts ?? []) ligne(g, versPx(p.a), versPx(p.b), Math.max(1.4 * k, (p.largeur * this.cam.echelle * k) / 2) + (cerne ? k : 0), cerne ? c('#4a3524', 1) : c(teinteDeLoin(p.sol), 1));
+    const encreMur = c(ENCRE_MUR, 0.9);
+    for (const [a, b] of mursLibres(etat)) if (seTouchent(boite([a, b]), { x0: this.zone.x0 - 1, y0: this.zone.y0 - 1, x1: this.zone.x1 + 1, y1: this.zone.y1 + 1 })) ligne(g, versPx(a), versPx(b), 0.75 * k, encreMur);
     for (const m of maisonsPres(etat.maisons, this.zone, 20)) {
       const pieces = this.piecesMonde(m);
       const tous = pieces.flat();
@@ -3225,7 +3287,8 @@ const memoireCarte = (): number => {
   const go = (navigator as { deviceMemory?: number }).deviceMemory ?? 8;
   return go <= 2 ? 64 : go <= 4 ? 96 : 120;
 };
-const enRoute = (s: Sujet): boolean => s.genre === 'trace' && (!!s.pont || largeurRoute(s.type) > 0);
+/** Ce qui paraît avec le sol, sans attendre le reste : un chemin ne se montre jamais sans son pont. */
+const avecLeSol = (s: Sujet): boolean => s.genre === 'pont';
 const placees = new WeakMap<PlanMaison, readonly { id: string; ou: Vec; largeur: number; libre: boolean }[]>();
 /** Portes et fenêtres d'un bâti, dans le monde. Gardé : les placer demande de suivre tous les murs. */
 function ouverturesDe(plan: PlanMaison): readonly { id: string; ou: Vec; largeur: number; libre: boolean }[] {

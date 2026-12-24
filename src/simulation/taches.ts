@@ -2,7 +2,7 @@ import { COTE_DEPART } from '../carte/contrat';
 import type { IdRessource } from '../donnees/ressources';
 import type { EtatJeu } from '../jeu/contrat';
 import { solEn } from '../carte/lecture';
-import { type Case, carteDe, contoursMonde, estAMoi, poseMonde } from '../modele';
+import { type Case, carteDe, contoursMonde, coutMarche, estAMoi, poseMonde } from '../modele';
 import type { IdFinition } from '../donnees/finitions';
 import { distancePolygone } from '../modele/geometrie';
 import { maisonsAutour, objetsAutour } from '../modele/index-spatial';
@@ -14,7 +14,7 @@ import { nouvelleParcelle, supprimerParcelle } from './champs';
 import type { Consigne, Contenu, GenreTache, GenreTravail, IdCulture, Ordre, Personne, Priorite, Simulation } from './contrat';
 import { BALUCHON, HABILETES_DEPART, ID_JOUEUR, NOM_JOUEUR, PIECES_DEPART } from './donnees/depart';
 import { AVEC_ARTICLE } from './donnees/ressources';
-import { CHAMP, CULTURES, MARCHE, TRAVAUX } from './donnees/travaux';
+import { CHAMP, CULTURES, TRAVAUX } from './donnees/travaux';
 import { OISIF } from './gens';
 import { caseLibre, coutCase, grilleDe } from './grille';
 import { type Monde, RIEN, entrees, fermer, noter, nouvelId, ouvrir, quantite, remplacer, retirer } from './monde';
@@ -238,7 +238,7 @@ export const prioriser = (etat: EtatJeu, id: string, priorite: Priorite): Result
 export const reglerImportance = (etat: EtatJeu, genre: GenreTravail | GenreTache, importance: 0 | Priorite): ResultatTache =>
   commander(etat, (m) => void (m.sim.importances = { ...m.sim.importances, [genre]: importance }));
 
-/** Trace un champ sur des cases peintes. Celles qui ne conviennent pas (pas à soi, eau, maison, arbre, route…) sont laissées. */
+/** Trace un champ sur des cases peintes. Celles qui ne conviennent pas (pas à soi, eau, maison, arbre, chemin peint…) sont laissées. */
 export const creerChamp = (etat: EtatJeu, cases: Iterable<Case>, culture: IdCulture): ResultatTache =>
   commander(etat, (m) => {
     const g = grilleDe(m.etat);
@@ -246,7 +246,7 @@ export const creerChamp = (etat: EtatJeu, cases: Iterable<Case>, culture: IdCult
     const toutes = [...new Map([...cases].map((c) => [c.y * g.cote + c.x, c])).entries()];
     const bonnes = toutes.filter(([k, c]) => {
       const p = { x: c.x + 0.5, y: c.y + 0.5 };
-      if (pris.has(k) || !estAMoi(m.etat, c.x, c.y) || !coutCase(g, c.x, c.y) || coutCase(g, c.x, c.y) === MARCHE.route) return false;
+      if (pris.has(k) || !estAMoi(m.etat, c.x, c.y) || !coutCase(g, c.x, c.y) || coutMarche(m.etat, p) !== null) return false;
       const b = { x0: c.x, y0: c.y, x1: c.x + 1, y1: c.y + 1 };
       return (
         !maisonsAutour(m.etat, b, 1).some((h) => contoursMonde(h).some((k2) => distancePolygone(k2, p) < 0.5)) &&

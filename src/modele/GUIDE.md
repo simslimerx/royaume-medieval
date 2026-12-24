@@ -165,7 +165,7 @@ const r = agrandirTerrain(base, cases);                      // au lever du doig
 
 **Débroussailler.** Un buisson sauvage gêne comme un arbre (« Un buisson gêne : débroussaille-le d’abord. »), mais le joueur l'enlève lui-même : `debroussailler(etat, sauvageId)` pour un seul, `debroussailler(etat, casesDuPinceau(etat, points, rayon))` pour une zone peinte. Seulement sur son terrain ; annulable comme le reste. C'est immédiat et gratuit à l'étape 2 ; le résultat porte déjà `devis` (`{ buissons, materiaux: { outils }, jours }`), et `devisDebroussaillage(etat, ou)` le donne d'avance, pour l'étape 3. Fougères, herbes hautes et roseaux ne gênent pas.
 
-**Routes.** Un tracé dont la fiche a la catégorie `route` (ou `route: true`) peut enjamber l'eau entre deux rives à soi, sur `PONT_MAX` (30) mètres. Ses `ponts` donnent les portions à dessiner en pont, en mètres depuis le premier point de `trace`.
+**Chemins et ponts.** Il n'y a plus de routes : un chemin est un sol peint, et un pont naît en peignant d'une rive à l'autre, sur `PONT_MAX` (30) mètres. Voir « Chemins, ponts et portails ».
 
 **Calendrier.** `avancer` compte les jours (`horloge.jour`). `climatDe(etat)` donne saison, date, neige et gel ; en Atelier, toujours l'été. `jourDe(etat)` : jours écoulés, avec la fraction. `reglerJour(etat, n)` sert aux essais.
 
@@ -347,7 +347,7 @@ Halle, auvent, galerie, porche, appentis : une forme fermée dont au moins un c�
 - **Tracer.** Le même outil Mur, avec `options.genre = 'poteaux'` et un matériau. Un appentis : pars d'un mur de la maison, trace trois côtés de poteaux, reviens sur le mur. On peut mêler murs et poteaux dans une même chaîne.
 - **Changer un côté.** `changerGenreMur(etat, maisonId, murId, 'poteaux' | 'muret' | null)`. Un mur devenu poteaux perd portes et fenêtres (`ouverturesRetirees`) ; la pièce garde son sol, et l'avis dit qu'elle est ouverte sur le dehors. Une halle fermée de tous côtés redevient une pièce : sans sol, elle reçoit de la terre battue, et `sansEntree` propose une porte. C'est refusé si cela enferme un objet du dehors.
 - **Sol, facultatif.** Aucun au départ, quel que soit `options.sol`. `changerSol(etat, maisonId, pieceId, sol)` en pose un ; `changerSol(…, SANS_SOL)` l'enlève : à ne proposer que si `estHalle(maison, pieceId)`. Sans sol, on y peint comme dehors (`peindreSol`).
-- **Dessous.** Meubles (ils suivent la halle), objets du dehors (ils restent où ils sont si on la bouge), routes et clôtures : tout se pose, avec les mêmes commandes. Ne refuse donc pas un objet parce que `pieceSous` répond : demande `lieuSous(etat, point)`, qui dit `'dehors'`, `'halle'` ou `'dedans'`. Les arbres n'y vont pas. Rien ne se pose à cheval sur une rangée de poteaux, sauf une route ou une clôture.
+- **Dessous.** Meubles (ils suivent la halle), objets du dehors (ils restent où ils sont si on la bouge), clôtures : tout se pose, avec les mêmes commandes. Ne refuse donc pas un objet parce que `pieceSous` répond : demande `lieuSous(etat, point)`, qui dit `'dehors'`, `'halle'` ou `'dedans'`. Les arbres n'y vont pas. Rien ne se pose à cheval sur une rangée de poteaux, sauf une route ou une clôture.
 - **Menus.** Pas de porte ni de fenêtre sur des poteaux. `piecesSansEntree` ne parle jamais d'une halle.
 - **Salle à colonnes.** Des poteaux entre deux pièces fermées ne font pas une halle : les deux parts gardent leur sol et leur chaleur, et une seule porte leur suffit.
 
@@ -387,7 +387,7 @@ const z = remplirSol(base, point, sol);                         // dehors : zone
 
 ## Chemins, ponts et portails
 
-Il n'y aura plus de routes : un chemin est un sol peint. Le drapeau `CONVERSION_ROUTES.active` (`ponts.ts`) est **éteint** : les routes des parties restent des routes et se tracent encore. Allumé, elles sont converties à la lecture, et `creerTraceObjet` les refuse. Tout le reste marche déjà, drapeau éteint. `convertirRoutes(etat)` convertit une partie bâtie par du code.
+Il n'y a plus de routes : un chemin est un sol peint. Celles des vieilles parties sont converties à la lecture, à la même largeur et à la même place ; `creerTraceObjet` les refuse. `convertirRoutes(etat)` convertit une partie bâtie par du code. Les fiches et recettes `route_*` ne servent plus qu'à cela : ne les propose jamais.
 
 **Interface : au doigt.** Donne le chemin du doigt et la largeur, sinon aucun pont ne naît :
 ```ts
@@ -397,7 +397,9 @@ peindreSol(base, cases, sol, options);
 ```
 **Interface : de point en point.** `nouvelleChaine({ genre: 'sol', sol, largeur })`, puis `viserChaine`, `avancerChaine`, `reculerChaine` et « Terminer », exactement comme un mur. Un pas d'annulation par trait. Le trait ne peint que là où sont ses deux bouts : il passe derrière une maison sans peindre dedans.
 
-**Ponts.** `etat.ponts`, chacun un tablier droit de `a` à `b`. Il naît quand le trait quitte une rive à soi et en retrouve une autre, à 30 m au plus ; sinon le sol s'arrête à la rive et `avis` dit pourquoi. Repeint d'une rive à l'autre, il change de sol et de largeur. Il part quand on gomme au-dessus de l'eau, quand il n'y a plus de sol peint à l'une de ses têtes, ou quand on rend sa rive. `pontSous(etat, point)` le trouve. Aucun sol n'est jamais enregistré sur l'eau.
+**Ponts.** `etat.ponts`, chacun un tablier droit de `a` à `b`. Il naît quand le trait quitte une rive à soi et en retrouve une autre, à 30 m au plus ; sinon le sol s'arrête à la rive et `avis` dit pourquoi. Repeint d'une rive à l'autre, il change de sol et de largeur. Il part quand on gomme au-dessus de l'eau, quand il n'y a plus de sol peint à l'une de ses têtes, ou quand on rend sa rive. `pontSous(etat, point)` le trouve.
+
+**Vieux ponts.** Le lieu à découvrir « vieux pont » se traverse, même rompu : des planches passent le trou. Un chemin qui le croise ne bâtit rien ; il est mené jusqu'à ses deux têtes, et `avis` le dit. `pontsPraticables(etat)` donne tous les ponts où l'on marche, ceux du joueur et ceux-là ; ne dessine que `etat.ponts`. Aucun sol n'est jamais enregistré sur l'eau.
 
 **Portails.** `trace.portails`, pour toute clôture (`acceptePortail(type)`) : piquets, muret de pierre, haie, palissade, clôture tressée, grille. Un chemin de point en point en pose un tout seul à chaque clôture qu'il traverse, et `avis` le dit ; le pinceau libre, jamais. À la main : bouton « Portail » dans le menu d'une clôture, puis `poserPortail`.
 - Il suit sa clôture, déplacée, copiée ou prolongée. Son identifiant vit dans `etat.portes` : `basculerBattant`, `ouvrirBattant`, `fermerBattant`, `barrerPorte`, `debarrerPorte`, `battantDe` et `peutPasser` le prennent tel quel. `battantSous` ne le voit pas : essaie `portailSous` ensuite.

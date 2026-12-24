@@ -83,7 +83,7 @@ export interface TracePose {
   ferme: boolean;
   /** Texte écrit par le joueur, pour les tracés qui en portent un (banderole). */
   texte?: string;
-  /** Route seulement : les portions au-dessus de l'eau, à dessiner en pont. Calculé par le modèle. Partira avec les routes : voir `PontPose`. */
+  /** Route seulement : les portions au-dessus de l'eau, à dessiner en pont. Le modèle ne l'écrit plus : voir `PontPose`. */
   ponts?: readonly Pont[];
   /** Clôture ou haie : ses portails. Absent : aucun. */
   portails?: readonly Portail[];

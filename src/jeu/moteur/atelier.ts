@@ -9,7 +9,7 @@ import { creerCanevas } from '../../rendu/canevas';
 import type { Carte, Climat } from '../../carte/contrat';
 import { ROCHERS, estRocherSauvage } from '../../donnees/nature';
 import { creerLieu, creerRocherSauvage } from '../../rendu/nature';
-import { dessinerBrouillard, dessinerPont, dessinerTerrain } from '../../rendu/terrain';
+import { dessinerBrouillard, dessinerTerrain } from '../../rendu/terrain';
 import { COTE_DALLE, type Masque } from '../contrat';
 import { solsDedans } from '../../modele/sols-dedans';
 import { ETAPES, ETAPES_EXTREMES } from './etapes';
@@ -19,6 +19,8 @@ import { TUILE_SOL } from './pavage';
 import type { Couche, Env, Lumiere, ObjetScene, Vec } from '../../rendu/contrat';
 import { envPourHeure } from '../../rendu/env';
 import { creerExterieur, creerTrace } from '../../rendu/exterieur';
+import { creerPont, emprisePont } from '../../rendu/exterieur/ponts';
+import { creerBattant } from '../../rendu/exterieur/portails';
 import { bordDe, contoursMasque, creerDallages, diagonales } from '../../rendu/exterieur/dallages';
 import { silhouetteFeuillage } from '../../rendu/exterieur/feuillage';
 import { type Boite, boite, rectangle, tourner } from '../../rendu/formes';
@@ -33,7 +35,7 @@ import { herbe } from '../../rendu/textures';
 import { placer } from '../../rendu/volume';
 import { TUILE, grilleDe, palierEntier } from './camera';
 import { type Maillage, type Tampon, enregistrerOmbre, enregistrerPastilles } from './enregistreur';
-import { type Etats, MARGE_SOL, type Sujet, angleDe, clePlan, groupeOmbre, largeurRoute, portion, suffixeLumiere } from './sujets';
+import { type Etats, MARGE_SOL, type Sujet, angleDe, clePlan, groupeOmbre, suffixeLumiere } from './sujets';
 
 /**
  * L'atelier fabrique les images et les mesures d'un sujet. Il tourne dans un ouvrier (Web Worker), donc
@@ -181,28 +183,6 @@ const PHASES_FUMEE = 12;
 
 /** Durée d'un tour de l'eau des cascades : celui de leurs filets. */
 const PERIODE_CASCADE = 1 / 0.75;
-
-type SujetTrace = Extract<Sujet, { genre: 'trace' }>;
-
-function contenuTrace(cle: string, s: SujetTrace): Contenu {
-  const largeur = largeurRoute(s.type);
-  if (!largeur) return { ...regrouper(cle, creerTrace(s.type, s.trace, s)), climat: s.climat };
-  const ligne = s.ferme && s.trace.length > 2 ? [...s.trace, s.trace[0]!] : s.trace;
-  let objets: ObjetScene[];
-  let vus = ligne;
-  if (s.pont) {
-    const { a, b } = s.pont;
-    const materiau = s.type === 'route_terre' ? 'bois' : 'pierre';
-    objets = [{ couche: 'tapis', dessiner: (ctx, env) => dessinerPont(ctx, { a, b }, largeur, materiau, { graine: s.graine, climat: env.climat, nuit: env.nuit }) }];
-  } else {
-    objets = creerTrace(s.type, s.trace, s);
-    if (s.portion) {
-      const total = ligne.reduce((l, p, i) => (i ? l + Math.hypot(p.x - ligne[i - 1]!.x, p.y - ligne[i - 1]!.y) : 0), 0);
-      vus = portion(ligne, s.portion.debut * total, s.portion.fin * total);
-    }
-  }
-  return { ...fixer(regrouper(cle, objets, { boite: agrandir(boite(vus), largeur / 2 + 2.5) })), climat: s.climat };
-}
 
 /** Rien n'y bouge ni n'y luit : inutile de le vérifier. */
 function fixer(c: Contenu): Contenu {
@@ -364,7 +344,13 @@ function preparer(cle: string, s: Sujet): Contenu {
     case 'exterieur':
       return { ...regrouper(cle, creerExterieur(s.type, 0, 0, s.angle, s)), heure: s.heure, climat: s.climat };
     case 'trace':
-      return contenuTrace(cle, s);
+      return { ...regrouper(cle, creerTrace(s.type, s.trace, s)), climat: s.climat };
+    case 'pont':
+      return { ...fixer(regrouper(cle, creerPont(s.pont, { origine: s.origine, graineSol: s.graineSol }), { boite: emprisePont(s.pont) })), climat: s.climat };
+    case 'portail': {
+      const l = Math.hypot(s.b.x, s.b.y) + 0.7;
+      return { ...fixer(regrouper(cle, [creerBattant(s.cloture, s.modele, s.a, s.b, s.etat)], { boite: agrandir(boite([s.a, s.b]), l) })), climat: s.climat };
+    }
     case 'maison':
       return contenuMaison(s.plan, s.puissances, s.climat, cle.includes('~') ? cle.slice(cle.lastIndexOf('~')) : '', s.etats);
     case 'murs':
@@ -461,7 +447,7 @@ function peindreCase(p: Partie, objets: readonly ObjetScene[], heure: number | u
 }
 
 /**
- * Plusieurs cases voisines d'un seul geste. Une longue route se dessine en entier pour chaque case : autant n'en payer
+ * Plusieurs cases voisines d'un seul geste. Une longue clôture se dessine en entier pour chaque case : autant n'en payer
  * le tracé qu'une fois, puis découper.
  */
 function peindreLot(p: Partie, objets: readonly ObjetScene[], heure: number | undefined, variante: Variante, phase: number, palier: number, colonne: number, ligne: number, lot: number, climat?: Climat): ImageFaite[] {
@@ -487,7 +473,8 @@ function peindreLot(p: Partie, objets: readonly ObjetScene[], heure: number | un
 
 /** Place à explorer pour trouver l'emprise peinte d'un sujet qui ne la connaît pas d'avance. */
 function rayonEssai(s: Sujet): Boite {
-  if (s.genre === 'trace') return agrandir(boite(s.trace), 1.2);
+  // Une arche de haie et ses poteaux débordent un peu plus.
+  if (s.genre === 'trace') return agrandir(boite(s.trace), s.portails ? 1.8 : 1.2);
   if (s.genre === 'exterieur') {
     const f = ficheExterieur(s.type);
     const r = f?.mode === 'pose' ? Math.max(1.7, f.rayon * 1.7 + (f.portee ?? 0)) : 2;
@@ -594,7 +581,7 @@ const cleFamille = (s: SujetDeFamille): string => `${s.genre[0]}|${s.type}|${s.m
  */
 function placesDeFamille(s: Sujet): readonly Boite[] | null {
   // Par terre, un objet n'a plus la place des siens.
-  if ('decroche' in s && s.decroche) return null;
+  if (('decroche' in s && s.decroche) || ('portails' in s && s.portails)) return null;
   if ((s.genre !== 'exterieur' && s.genre !== 'trace' && s.genre !== 'meuble') || (s.genre === 'meuble' && (s.l || s.h))) return null;
   const f = FAMILLES[cleFamille(s)];
   if (!f) return null;
@@ -610,7 +597,6 @@ export function mesurerFamilles(): Record<string, Famille> {
   const res: Record<string, Famille> = {};
   const ajouter = (type: string, modele: number, genre: SujetDeFamille['genre']): void => {
     const un = (graine: number): SujetDeFamille => (genre === 'trace' ? { genre, type, modele, graine, ferme: false, trace: [{ x: 0, y: 0 }, { x: LONG_MESURE, y: 0 }] } : genre === 'meuble' ? { genre, type, modele, graine, angle: 0 } : { genre, type, modele, graine, angle: 0, echelle: 1 });
-    if (genre === 'trace' && largeurRoute(type)) return;
     const mesures = GRAINES_MESURE.map((g) => (genre === 'meuble' ? preparer('', un(g)).groupes.map((q) => boitePeinte(un(g), q.objets)) : boitesDeLAnnee(un(g), `famille|${genre}|${type}|${modele}|${g}`)));
     const [m] = mesures;
     if (!m || !mesures.every((q) => q?.length === m.length)) return;
@@ -625,7 +611,7 @@ export function mesurerFamilles(): Record<string, Famille> {
     const habitudes = mesurer({ ...s, ...(genre === 'meuble' ? {} : { climat: ETAPES_EXTREMES[0]!.climat }) } as Sujet, c, 32).map((p) => [Number(p.nuit), p.phases.jour, p.phases.nuit] as [number, number, number]);
     res[cleFamille(s)] = { places, habitudes };
   };
-  for (const [type, f] of Object.entries({ ...EXTERIEUR, ...MOBILIER })) f.modeles.forEach((_, i) => ajouter(type, i, f.mode === 'trace' ? 'trace' : 'exterieur'));
+  for (const [type, f] of Object.entries({ ...EXTERIEUR, ...MOBILIER })) if (f.categorie !== 'route') f.modeles.forEach((_, i) => ajouter(type, i, f.mode === 'trace' ? 'trace' : 'exterieur'));
   for (const [type, f] of Object.entries(MEUBLES)) f.modeles.forEach((_, i) => ajouter(type, i, 'meuble'));
   return res;
 }

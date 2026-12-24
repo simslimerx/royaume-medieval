@@ -40,7 +40,7 @@ export interface ExterieurTrace extends Commun {
   largeur: number;
   /** Écart visé entre deux poteaux, en mètres. */
   ecartPoteaux?: number;
-  /** Route : à plat, elle peut enjamber l'eau sur un pont (voir `src/modele/ponts.ts`). */
+  /** Route d'autrefois : ne se pose plus, sa fiche ne sert qu'à relire les vieilles parties (`src/modele/conversion-routes.ts`). */
   route?: true;
 }
 
@@ -341,6 +341,7 @@ export const EXTERIEUR = {
     hauteur: 6.5,
     modeles: [{ nom: 'Pin sylvestre' }, { nom: 'Pin parasol' }, { nom: 'Vieux pin penché' }],
   },
+  // Anciennes : on n'en trace plus, elles deviennent des sols à la lecture.
   route_terre: {
     nom: 'Route de terre battue',
     categorie: 'route',

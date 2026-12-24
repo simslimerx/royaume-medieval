@@ -6,7 +6,7 @@ import { boiteMaison, contoursMonde, tailleMeuble } from './etat';
 import { batisAutour, maisonsAutour, objetsAutour, tracesAutour } from './index-spatial';
 import { type Trait, contoursFermes, croise, estAjoure, mursLibres, mursObstacles } from './murs-monde';
 import { LIEU_PROTEGE, PHRASES_SAUVAGES, chezSoi, gene, lieuxDe, maisonsPres, rayonSauvage, sauvagesPres, zoneLieu, zoneSauvage } from './monde';
-import { estRoute, examinerTrace } from './ponts';
+import { sortie } from './ponts';
 import { aire, boite, cote, croix, distance, distancePolygone, enfoncement, intersection, largeurMin, moins, penetration, plus, projeter, rectangle, scalaire, segmentDans } from './geometrie';
 import { type PlanMaison, TOLERANCE, estConvexe } from './plan';
 import type { Faute } from './resultat';
@@ -42,7 +42,6 @@ export const RAISONS = {
   maison: 'Cette maison chevaucherait la maison voisine.',
   arbre: 'Un arbre ou un objet se trouve à cet endroit.',
   trace: 'Une clôture passe à cet endroit.',
-  route: 'Une route passe à cet endroit.',
   chezSoi: 'La pièce sort de ton terrain.',
   objetDehors: 'Cet objet sort de ton terrain.',
   objet: 'Un autre objet occupe déjà cette place.',
@@ -193,8 +192,8 @@ export function horsDeChezSoi(etat: EtatJeu, x: { maison?: PlanMaison; objet?: E
     return chezSoi(etat, c) ? null : c;
   }
   if (!x.trace) return null;
-  const r = examinerTrace(etat, x.trace);
-  return 'ponts' in r ? null : (r.zone ?? x.trace.trace);
+  const r = sortie(etat, x.trace);
+  return r && (r.zone ?? x.trace.trace);
 }
 
 /** Un mur droit est-il chez soi d'un bout à l'autre ? Par petits bouts : un trait posé juste sur la limite n'a pas d'épaisseur. */
@@ -255,7 +254,7 @@ export function verifierPieces(etat: EtatJeu, maisons: readonly PlanMaison[], to
     }
     for (const t of tracesAutour(etat, boiteDe(p.contour))) {
       const s = traverse(p.contour, t);
-      if (s) return { raison: estRoute(t.type) ? RAISONS.route : RAISONS.trace, zone: s };
+      if (s) return { raison: RAISONS.trace, zone: s };
     }
     const nature = fauteNature(etat, p.contour);
     if (nature) return nature;
@@ -356,11 +355,9 @@ export function fauteTrace(etat: EtatJeu, t: Pick<TracePose, 'type' | 'trace' | 
     const s = segmentsTrace(t).find(([c, d]) => croise(a, b, c, d) && Math.min(projeter(c, a, b).d, projeter(d, a, b).d) > JEU_OBJET);
     if (s) return { raison: 'Le tracé traverse un mur.', zone: s };
   }
-  if (!etat.carte) return null;
-  const r = examinerTrace(etat, t);
-  if (!('ponts' in r)) return r;
-  // Une route mène à un lieu à découvrir et peut le traverser ; une clôture, non.
-  const lieu = estRoute(t.type) ? undefined : lieuxDe(etat).find((l) => segmentsTrace(t).some(([a, b]) => projeter(l, a, b).d < l.rayon - JEU_OBJET));
+  const hors = sortie(etat, t);
+  if (hors) return hors;
+  const lieu = lieuxDe(etat).find((l) => segmentsTrace(t).some(([a, b]) => projeter(l, a, b).d < l.rayon - JEU_OBJET));
   return lieu ? { raison: LIEU_PROTEGE, zone: zoneLieu(lieu) } : null;
 }
 

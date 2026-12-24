@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
-import { type OptionsGeste, type ResultatDetaille, contoursMonde, deplacerCoin, deplacerPan, etatInitial, normaleMur, poseMonde, tailleMeuble, tousLesIds } from '../../src/modele';
+import { type OptionsGeste, type ResultatDetaille, avancerChaine, contoursMonde, deplacerCoin, deplacerPan, etatInitial, normaleMur, nouvelleChaine, poseMonde, tailleMeuble, tousLesIds } from '../../src/modele';
 import { cote, contient, penetration, projeter, scalaire, segmentDans, tourner, versLocal, versMonde } from '../../src/modele/geometrie';
 import { numeros } from '../../src/modele/etat';
 import { mursMonde } from '../../src/modele/murs-monde';
@@ -102,4 +102,12 @@ for (const [u, v] of e.maisons.flatMap(mursMonde)) expect(segmentDans(noyau({ x,
     expect(h, `meuble rattaché ${contexte}`).toBeDefined();
     expect(h!.pieces.some((q) => contient(q.contour, m, 1e-6)), `meuble dans sa maison ${contexte}`).toBe(true);
   }
+}
+
+/** Un chemin peint de point en point, comme au doigt : ponts et portails compris. */
+export function chemin(e: EtatJeu, points: readonly Vec[], sol = 'paves', largeur = 3): EtatJeu {
+  let r = avancerChaine(e, nouvelleChaine({ genre: 'sol', sol, largeur }), points[0]!);
+  for (const q of points.slice(1)) if (r.ok) r = avancerChaine(r.etat, r.chaine, q);
+  if (!r.ok) throw new Error(r.raison);
+  return r.etat;
 }

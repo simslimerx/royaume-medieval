@@ -1,11 +1,12 @@
 import { SOLS, type Carte } from '../carte/contrat';
 import { ficheExterieur } from '../donnees/exterieur';
+import { SOLS as SOLS_PEINTS } from '../donnees/materiaux';
 import { MEUBLES } from '../donnees/meubles';
-import { COTE_DALLE, type Dallage, type EtatJeu, type ExterieurPose, type MeublePose, type TracePose } from '../jeu/contrat';
-import { type PlanMaison, boiteDallage, carteDe, contoursMonde, empriseObjet, estHalle, estMeubleMural, estRoute, placerOuvertures, poseMonde, sauvagesDuBloc, segmentsMur, tailleMeuble, versMonde } from '../modele';
+import { COTE_DALLE, type Dallage, type EtatJeu, type ExterieurPose, type MeublePose, type PontPose, type TracePose } from '../jeu/contrat';
+import { type PlanMaison, acceptePortail, boiteDallage, carteDe, contoursMonde, empriseObjet, estHalle, estMeubleMural, morceauxCloture, placerOuvertures, pontsPraticables, portailsPlaces, poseMonde, sauvagesDuBloc, segmentsMur, tailleMeuble, versMonde } from '../modele';
 import { batis as batisDe, boiteMaison } from '../modele/etat';
 import { contient, projeter } from '../modele/geometrie';
-import { batisAutour, boiteTrace, meublesDeMaison, meublesDehorsAutour, objetsAutour, tracesAutour } from '../modele/index-spatial';
+import { batisAutour, boiteTrace, elargir, meublesDeMaison, meublesDehorsAutour, objetsAutour, tracesAutour } from '../modele/index-spatial';
 import { contientCase } from '../modele/masque';
 import { gene, rayonSauvage, sauvagesPres } from '../modele/monde';
 import { rayonPied, segmentsTrace } from '../modele/regles';
@@ -126,19 +127,17 @@ export function peutEtreRelie(g: Grille, a: number, b: number): boolean {
   if (!g.unions) {
     // Chaque pont réunit les régions de ses deux rives.
     const unions = (g.unions = new Map<number, number>());
-    for (const t of g.etat.traces) {
-      if (!t.ponts?.length || !estFait(g.etat, t.id)) continue;
+    for (const t of pontsPraticables(g.etat)) {
       let premiere = 0;
-      // Une route est d'un seul tenant, ponts compris : tout ce qu'elle touche communique.
-      for (const [p, q] of segmentsTrace(t)) {
-        const l = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.y - p.y)));
-        for (let i = 0; i <= l; i++) {
-          const [x, y] = [Math.floor(p.x + ((q.x - p.x) * i) / l), Math.floor(p.y + ((q.y - p.y) * i) / l)];
-          const n = dedans(g, x, y) ? r[y * g.cote + x]! : 0;
-          if (!n) continue;
-          if (!premiere) premiere = racine(unions, n);
-          else if (racine(unions, n) !== racine(unions, premiere)) unions.set(racine(unions, n), racine(unions, premiere));
-        }
+      const [p, q] = [t.a, t.b];
+      const l = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.y - p.y)));
+      // Un mètre de plus à chaque bout : sa tête est au bord de l'eau.
+      for (let i = -1; i <= l + 1; i++) {
+        const [x, y] = [Math.floor(p.x + ((q.x - p.x) * i) / l), Math.floor(p.y + ((q.y - p.y) * i) / l)];
+        const n = dedans(g, x, y) ? r[y * g.cote + x]! : 0;
+        if (!n) continue;
+        if (!premiere) premiere = racine(unions, n);
+        else if (racine(unions, n) !== racine(unions, premiere)) unions.set(racine(unions, n), racine(unions, premiere));
       }
     }
   }
@@ -166,14 +165,14 @@ export function grilleDe(etat: EtatJeu, labours?: Labours): Grille {
   const d = derniere;
   const e = d?.etat;
   if (
-    d && e && d.carte === carte && e.maisons === etat.maisons && e.enceintes === etat.enceintes && e.exterieurs === etat.exterieurs && e.meubles === etat.meubles && e.traces === etat.traces && e.dallages === etat.dallages &&
+    d && e && d.carte === carte && e.maisons === etat.maisons && e.enceintes === etat.enceintes && e.exterieurs === etat.exterieurs && e.meubles === etat.meubles && e.traces === etat.traces && e.dallages === etat.dallages && e.ponts === etat.ponts &&
     e.carte!.sauvages === etat.carte!.sauvages && e.simulation?.faits === etat.simulation?.faits && e.simulation?.batis === etat.simulation?.batis && d.labours.texte === labours.texte
   ) return d;
   const nb = Math.ceil(carte.cote / T);
   const meme = d?.carte === carte ? d : null;
   derniere = {
     etat, carte, cote: carte.cote, nb, tuiles: new Array<Tuile | undefined>(nb * nb), liens: null, unions: null, labours, suivi: null,
-    ponts: etat.traces.filter((t) => t.ponts?.length && estFait(etat, t.id)).map((t) => `${t.id}:${t.trace.map((p) => `${p.x},${p.y}`).join(' ')}`).join(),
+    ponts: pontsPraticables(etat).map((p) => `${p.id}:${p.a.x},${p.a.y},${p.b.x},${p.b.y}`).join(),
     // (`map` sauterait les cases vides du tableau.)
     anciennes: meme ? Array.from(meme.tuiles, (t, i) => t ?? meme.anciennes[i]) : [],
   };
@@ -226,6 +225,32 @@ export function batiDe(maison: PlanMaison): Bati {
   batis.set(maison, b);
   return b;
 }
+const clotures = new WeakMap<TracePose, Bati>();
+/** Une clôture est un trait plein, percé de ses portails : autant de portes. */
+function clotureDe(t: TracePose): Bati {
+  let b = clotures.get(t);
+  if (b) return b;
+  const places = portailsPlaces(t);
+  b = {
+    murs: morceauxCloture(t).flatMap((l) => l.slice(1).map((q, i): Mur => [l[i]!, q])),
+    seuils: places.map((p): Mur => [p.a, p.b]),
+    seuilsDe: places.map((p) => p.portail.id),
+    portes: places.map(({ portail, a, b: c }) => {
+      const l = Math.hypot(c.x - a.x, c.y - a.y) || 1;
+      return { id: portail.id, centre: { x: (a.x + c.x) / 2, y: (a.y + c.y) / 2 }, normale: { x: (a.y - c.y) / l, y: (c.x - a.x) / l }, libre: false };
+    }),
+    boite: boiteTrace(t),
+  };
+  clotures.set(t, b);
+  return b;
+}
+/** Ce qui a des portes près de là : maisons debout, et clôtures à portails (sans maison). */
+function percesAutour(g: Grille, z: Boite): { maisonId: string; bati: Bati }[] {
+  return [
+    ...batisAutour(g.etat, z, 1).filter((m) => estDebout(g.etat, m)).map((m) => ({ maisonId: m.id, bati: batiDe(m) })),
+    ...tracesAutour(g.etat, elargir(z, 1)).filter((t) => t.portails?.length && estFait(g.etat, t.id)).map((t) => ({ maisonId: '', bati: clotureDe(t) })),
+  ];
+}
 /** Peut-on entrer ? */
 export const aUnePorte = (maison: PlanMaison): boolean => batiDe(maison).portes.length > 0;
 
@@ -236,29 +261,13 @@ const croise = (a: Vec, b: Vec, [c, d]: Mur): boolean => {
 };
 
 const bordTrace = (t: TracePose, p: Vec): number => Math.min(...segmentsTrace(t).map(([a, b]) => projeter(p, a, b).d));
-/** Distance du point à la partie d'une route qui est un pont (Infinity sinon). */
-function distancePont(t: TracePose, p: Vec): number {
-  let s = 0;
-  let d = Infinity;
-  for (const [a, b] of segmentsTrace(t)) {
-    const l = Math.hypot(b.x - a.x, b.y - a.y);
-    for (const pont of t.ponts ?? []) {
-      const [u, v] = [Math.max(0, pont.debut - 0.5 - s), Math.min(l, pont.fin + 0.5 - s)];
-      if (l === 0 || u >= v) continue;
-      const en = (k: number): Vec => ({ x: a.x + ((b.x - a.x) * k) / l, y: a.y + ((b.y - a.y) * k) / l });
-      d = Math.min(d, projeter(p, en(u), en(v)).d);
-    }
-    s += l;
-  }
-  return d;
-}
-
 /** Ce qui compte pour une tuile, et rien d'autre : un changement ailleurs ne l'oblige pas à se refaire. */
 interface Voisinage {
   batis: readonly PlanMaison[];
   traces: readonly TracePose[];
   objets: readonly ExterieurPose[];
   meubles: readonly MeublePose[];
+  ponts: readonly PontPose[];
   dallages: readonly Dallage[];
   champs: Labours['parcelles'];
 }
@@ -274,6 +283,7 @@ function voisinage(g: Grille, b: Boite): Voisinage {
     traces: tracesAutour(etat, b).filter((t) => touche(boiteTrace(t), b, 3) && estFait(etat, t.id)),
     objets: objetsAutour(etat, b).filter((e) => pres(e, 4) && estFait(etat, e.id)),
     meubles: [...batis.flatMap((m) => meublesDeMaison(etat, m.id)), ...meublesDehorsAutour(etat, b).filter((m) => m.maisonId === null && pres(m, 2))].filter((m) => encombre(m) && estFait(etat, m.id)),
+    ponts: pontsPraticables(etat).filter((p) => touche({ x0: Math.min(p.a.x, p.b.x), y0: Math.min(p.a.y, p.b.y), x1: Math.max(p.a.x, p.b.x), y1: Math.max(p.a.y, p.b.y) }, b, 3)),
     dallages: (etat.dallages ?? []).filter((d) => {
       const k = boiteDallage(d);
       return k && touche(k, b, 0);
@@ -282,7 +292,7 @@ function voisinage(g: Grille, b: Boite): Voisinage {
   };
 }
 function dependances(g: Grille, tx: number, ty: number, v: Voisinage): unknown[] {
-  const r: unknown[] = [v.batis.length, ...v.batis, v.traces.length, ...v.traces, v.objets.length, ...v.objets, v.meubles.length, ...v.meubles, v.champs.map((p) => p.id).join(), ...v.champs.map((p) => p.cases)];
+  const r: unknown[] = [v.batis.length, ...v.batis, v.traces.length, ...v.traces, v.objets.length, ...v.objets, v.meubles.length, ...v.meubles, v.ponts.length, ...v.ponts, v.champs.map((p) => p.id).join(), ...v.champs.map((p) => p.cases)];
   // D'un sol peint, seulement les lignes de la tuile.
   for (const d of v.dallages) r.push(d.id, ...d.cases.lignes.slice((ty * T) / COTE_DALLE, ((ty + 1) * T) / COTE_DALLE));
   for (let y = ty - 1; y <= ty + 1; y++) {
@@ -311,39 +321,6 @@ function tuile(g: Grille, tx: number, ty: number): Tuile {
 export const memeTuile = (g: Grille, k: number, t: unknown): boolean => tuile(g, k % g.nb, Math.floor(k / g.nb)) === t;
 export const tuileNumero = (g: Grille, k: number): unknown => g.tuiles[k];
 
-/** Une clôture est un trait plein. Là où une route la traverse, il y a une barrière : on passe. */
-function pieux(cloture: TracePose, routes: readonly TracePose[]): Mur[] {
-  const res: Mur[] = [];
-  for (const [a, b] of segmentsTrace(cloture)) {
-    const l = Math.hypot(b.x - a.x, b.y - a.y);
-    if (l < 1e-6) continue;
-    const trous: [number, number][] = [];
-    for (const r of routes) {
-      const demi = largeurDe(r) / 2;
-      for (const [c, d] of segmentsTrace(r)) {
-        const n = sens(a, b, c) - sens(a, b, d);
-        if (Math.abs(n) < 1e-9) continue;
-        const u = sens(a, b, c) / n;
-        const p = { x: c.x + (d.x - c.x) * u, y: c.y + (d.y - c.y) * u };
-        const t = ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / l;
-        if (u >= 0 && u <= 1 && t > -demi && t < l + demi) trous.push([t - demi, t + demi]);
-      }
-    }
-    let t = 0;
-    const en = (s: number): Vec => ({ x: a.x + ((b.x - a.x) * s) / l, y: a.y + ((b.y - a.y) * s) / l });
-    for (const [x, y] of trous.sort((p, q) => p[0] - q[0])) {
-      if (x > t + 0.02) res.push([en(t), en(x)]);
-      t = Math.max(t, y);
-    }
-    if (l > t + 0.02) res.push([en(t), en(l)]);
-  }
-  return res;
-}
-const largeurDe = (t: TracePose): number => {
-  const f = ficheExterieur(t.type);
-  return f?.mode === 'trace' ? f.largeur : 1;
-};
-
 function fabriquer(g: Grille, tx: number, ty: number, v: Voisinage, de: readonly unknown[]): Tuile {
   const { etat, carte, cote } = g;
   const [x0, y0] = [tx * T, ty * T];
@@ -356,25 +333,25 @@ function fabriquer(g: Grille, tx: number, ty: number, v: Voisinage, de: readonly
   const boiteDe = (pts: readonly Vec[], m: number): Boite => ({ x0: Math.min(...pts.map((p) => p.x)) - m, y0: Math.min(...pts.map((p) => p.y)) - m, x1: Math.max(...pts.map((p) => p.x)) + m, y1: Math.max(...pts.map((p) => p.y)) + m });
   const octet = (c: number): number => Math.round(c * FIN);
 
-  // Le sol, du plus profond au plus visible : terrain, champ, sol peint, route ; puis l'intérieur des maisons.
+  // Le sol, du plus profond au plus visible : terrain, champ, sol peint, pont ; puis l'intérieur des maisons.
   for (const p of v.champs) for (const c of p.cases) if (c.x >= x0 && c.y >= y0 && c.x < x0 + T && c.y < y0 + T) couts[(c.y - y0) * T + c.x - x0] = Math.max(couts[(c.y - y0) * T + c.x - x0]!, octet(MARCHE.champ));
   for (const d of v.dallages) {
+    const cout = octet(SOLS_PEINTS[d.sol]?.marche ?? MARCHE.pave);
     autour(boiteDallage(d)!, (i, c) => {
       const [u, w] = [Math.floor((c.x - 0.25) / COTE_DALLE), Math.floor((c.y - 0.25) / COTE_DALLE)];
       let n = 0;
       for (const [k, l] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) if (contientCase(d.cases, u + k, w + l)) n++;
-      if (couts[i] && n >= 2) couts[i] = octet(MARCHE.pave);
+      if (couts[i] && n >= 2) couts[i] = cout;
     });
   }
-  const routes = v.traces.filter((t) => estRoute(t.type));
-  for (const t of routes) {
-    const demi = Math.max(PONT_LARGEUR_MIN, largeurDe(t) / 2);
-    autour(boiteDe(t.trace, demi), (i, c) => {
-      if (couts[i] ? bordTrace(t, c) <= demi : distancePont(t, c) <= demi) couts[i] = octet(MARCHE.route);
-    });
+  // Un pont ouvre l'eau qu'il couvre, et un peu de ses rives.
+  for (const p of v.ponts) {
+    const demi = Math.max(PONT_LARGEUR_MIN, p.largeur / 2);
+    const cout = octet(SOLS_PEINTS[p.sol]?.marche ?? MARCHE.pave);
+    autour(boiteDe([p.a, p.b], demi), (i, c) => { if (projeter(c, p.a, p.b).d <= demi) couts[i] = cout; });
   }
   for (const m of v.batis) {
-    // Sous une halle, on est dehors : la route y passe.
+    // Sous une halle, on est dehors : le chemin y passe.
     contoursMonde(m).forEach((c, k) => {
       if (!estHalle(m, m.pieces[k]!.id)) autour(boiteDe(c, 0), (i, p) => { if (couts[i] && contient(c, p)) couts[i] = octet(MARCHE.dedans); });
     });
@@ -397,9 +374,9 @@ function fabriquer(g: Grille, tx: number, ty: number, v: Voisinage, de: readonly
     const t = tailleMeuble(m);
     mous.push(rectangle(p.x, p.y, t.l, t.h, p.angle));
   }
-  const clotures = v.traces.filter((t) => ficheExterieur(t.type)?.categorie === 'cloture').flatMap((t) => pieux(t, routes));
-  const murs = [...v.batis.flatMap((m) => batiDe(m).murs), ...clotures].filter((m) => touche(boiteDe(m, 0), b, 2));
-  const seuils = v.batis.flatMap((m) => batiDe(m).seuils).filter((m) => touche(boiteDe(m, 0), b, 2));
+  const clotures = v.traces.filter((t) => acceptePortail(t.type)).map(clotureDe);
+  const murs = [...v.batis.map(batiDe), ...clotures].flatMap((m) => m.murs).filter((m) => touche(boiteDe(m, 0), b, 2));
+  const seuils = [...v.batis.map(batiDe), ...clotures].flatMap((m) => m.seuils).filter((m) => touche(boiteDe(m, 0), b, 2));
   const points = new Map<number, Vec>();
   if (!murs.length && !mous.length) return { couts, murs, seuils, mous, pres: null, points, de };
 
@@ -507,21 +484,19 @@ export function voieLibre(g: Grille, a: Vec, b: Vec, parPorte = false): boolean 
 const auSec = (g: Grille, a: Vec, b: Vec): boolean => [0, 0.25, 0.5, 0.75].every((t) => coutEn(g, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }) > 0);
 /** La porte dont un pas franchit l'embrasure, s'il y en a une. */
 export function porteFranchie(g: Grille, a: Vec, b: Vec): Porte | null {
-  for (const m of batisAutour(g.etat, { x0: Math.min(a.x, b.x), y0: Math.min(a.y, b.y), x1: Math.max(a.x, b.x), y1: Math.max(a.y, b.y) }, 1)) {
-    if (!estDebout(g.etat, m)) continue;
-    const i = batiDe(m).seuils.findIndex((s) => croise(a, b, s));
+  for (const { maisonId, bati } of percesAutour(g, { x0: Math.min(a.x, b.x), y0: Math.min(a.y, b.y), x1: Math.max(a.x, b.x), y1: Math.max(a.y, b.y) })) {
+    const i = bati.seuils.findIndex((s) => croise(a, b, s));
     if (i < 0) continue;
-    const id = batiDe(m).seuilsDe[i]!;
-    return { maisonId: m.id, ouvertureId: id, ...(batiDe(m).portes.find((o) => o.id === id)!.libre && { libre: true as const }) };
+    const id = bati.seuilsDe[i]!;
+    return { maisonId, ouvertureId: id, ...(bati.portes.find((o) => o.id === id)!.libre && { libre: true as const }) };
   }
   return null;
 }
 /** Une porte à portée de main d'un point. */
 export function porteProche(g: Grille, p: Vec, rayon = 0.75): { porte: Porte; centre: Vec } | null {
-  for (const m of batisAutour(g.etat, { x0: p.x, y0: p.y, x1: p.x, y1: p.y }, 1)) {
-    if (!estDebout(g.etat, m)) continue;
-    const x = batiDe(m).portes.find((o) => !o.libre && Math.hypot(o.centre.x - p.x, o.centre.y - p.y) <= rayon);
-    if (x) return { porte: { maisonId: m.id, ouvertureId: x.id }, centre: x.centre };
+  for (const { maisonId, bati } of percesAutour(g, { x0: p.x, y0: p.y, x1: p.x, y1: p.y })) {
+    const x = bati.portes.find((o) => !o.libre && Math.hypot(o.centre.x - p.x, o.centre.y - p.y) <= rayon);
+    if (x) return { porte: { maisonId, ouvertureId: x.id }, centre: x.centre };
   }
   return null;
 }
@@ -530,9 +505,12 @@ export function liensDe(g: Grille): Map<number, Lien[]> {
   if (g.liens) return g.liens;
   const liens = new Map<number, Lien[]>();
   const ajouter = (de: number, l: Lien): void => void (liens.get(de)?.push(l) ?? liens.set(de, [l]));
-  for (const m of batisDe(g.etat)) {
-    if (!estDebout(g.etat, m)) continue;
-    for (const { id, centre, normale, libre } of batiDe(m).portes) {
+  const perces = [
+    ...batisDe(g.etat).filter((m) => estDebout(g.etat, m)).map((m) => ({ maisonId: m.id, bati: batiDe(m) })),
+    ...g.etat.traces.filter((t) => t.portails?.length && estFait(g.etat, t.id)).map((t) => ({ maisonId: '', bati: clotureDe(t) })),
+  ];
+  for (const { maisonId, bati } of perces) {
+    for (const { id, centre, normale, libre } of bati.portes) {
       const seuil = (s: number): { p: Vec; k: number; q: Vec } | null => {
         const p = { x: centre.x + normale.x * s, y: centre.y + normale.y * s };
         const c = caseVisible(g, p, 1);
@@ -540,7 +518,7 @@ export function liensDe(g: Grille): Map<number, Lien[]> {
       };
       const [a, b] = [seuil(0.45), seuil(-0.45)];
       if (!a || !b || a.k === b.k) continue;
-      const porte: Porte = { maisonId: m.id, ouvertureId: id, ...(libre && { libre: true as const }) };
+      const porte: Porte = { maisonId, ouvertureId: id, ...(libre && { libre: true as const }) };
       const longueur = 0.9 + (libre ? 0 : MARCHE.porte) + Math.hypot(a.p.x - a.q.x, a.p.y - a.q.y) + Math.hypot(b.p.x - b.q.x, b.p.y - b.q.y);
       ajouter(a.k, { vers: b.k, points: [a.p, centre, b.p], longueur, porte });
       ajouter(b.k, { vers: a.k, points: [b.p, centre, a.p], longueur, porte });

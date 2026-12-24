@@ -26,11 +26,13 @@ export interface Fabrication {
   rejets: number;
 }
 
+/** Le tirage du n-ième essai d'une graine. */
+export const tirageDe = (graine: number, essai: number): number => (essai === 0 ? graine : graine + essai * 7919.531);
+
 export function fabriquer(graine: number, taille: TailleCarte): Fabrication {
   for (let essai = 0; ; essai++) {
     // Une graine malchanceuse (aucune place pour le départ) passe à un tirage voisin, toujours le même.
-    const tirage = essai === 0 ? graine : graine + essai * 7919.531;
-    const resultat = tenter(graine, tirage, taille);
+    const resultat = tenter(graine, tirageDe(graine, essai), taille);
     if (resultat) return { ...resultat, rejets: essai };
     if (essai > 40) throw new Error(`Aucun pays habitable pour la graine ${graine} (${taille})`);
   }

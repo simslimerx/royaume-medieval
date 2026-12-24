@@ -181,7 +181,7 @@ describe('se repérer', () => {
   it('les touches de la carte n’existent pas en Atelier', () => {
     const six = { code: 'Digit6', key: '6', ctrlKey: false, metaKey: false, shiftKey: false, altKey: false };
     expect(trouverRaccourci(six, 'regarder')).toBeNull();
-    expect(trouverRaccourci(six, 'regarder', true)?.commande).toBe('onglet.routes');
+    expect(trouverRaccourci(six, 'regarder', true)?.commande).toBe('onglet.terrain');
     const entree = { ...six, code: 'Enter', key: 'Enter' };
     expect(trouverRaccourci(entree, 'terrain', true)?.commande).toBe('valider-zone');
     expect(trouverRaccourci(entree, 'jardin', true)?.commande).toBe('valider');

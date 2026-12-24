@@ -2,7 +2,7 @@
 
 Décisions du créateur : PROMPT.md, « Plus de routes, seulement des sols ». Les points marqués **?** attendent une réponse ; ma proposition y est écrite.
 
-**État** : le modèle est codé, conversion comprise. Elle est éteinte : `CONVERSION_ROUTES.active` dans `src/modele/ponts.ts`, à allumer quand le rendu et le moteur dessinent bords, ponts et portails. Mode d'emploi : `src/modele/GUIDE.md`, « Chemins, ponts et portails ».
+**État** : fait dans le modèle. Les routes sont converties à la lecture, toujours : il n'y a plus de drapeau. Mode d'emploi : `src/modele/GUIDE.md`, « Chemins, ponts et portails ».
 
 ## 1. Le principe
 
@@ -61,6 +61,8 @@ Un sol peint n'ouvre rien : une cour pavée des deux côtés d'une clôture fera
 - `route_terre` devient terre battue, `route_gravier` gravier, `route_pavee` pavés. Largeurs gardées : 3, 3,5 et 4 m. Ponts convertis en `PontPose`, portails ajoutés aux clôtures traversées.
 - Là où une route passait sur un sol peint, c'est elle qu'on voyait : elle l'emporte. Entre deux routes, la dernière tracée.
 - **Aucun sol ne manque**, et je ne propose pas de « terre de chemin ». Trois variantes se perdent : bande herbeuse au milieu, gravier gris, pavés gris à bordure de granit. **?** À recréer plus tard comme sols de plus si le client y tient.
+- Largeur arrondie au demi-mètre le plus proche : 3,5 m restent 3,5 m. Les pavés prennent la teinte blonde de l'ancienne route pavée (`PALETTE.pave`).
+- Là où une route croisait un vieux pont, elle s'y raccorde au lieu d'en bâtir un second par-dessus.
 - Le bord d'une route pouvait dépasser du terrain : ce morceau, 2 m au plus, n'est pas repris, car un sol se peint chez soi.
 - Plans personnels : ils ne contiennent pas de routes. Pays copiés : convertis comme les autres à l'ouverture. Le village d'essai, bâti par du code, doit peindre ses rues (interface).
 

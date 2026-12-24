@@ -3,8 +3,8 @@ import { MEUBLES } from '../../donnees/meubles';
 import { MURS, TOITS } from '../../donnees/materiaux';
 import { OUVERTURES } from '../../donnees/ouvertures';
 import {
-  type GenreMur, type ResultatMur, barrerPorte, batiDe, batis, battantDe, changerGenreMur, changerOuverture, contourMur, couperMur, debarrerPorte, dupliquerExterieur, estHalle, estPortillon, dupliquerMaison, dupliquerMeuble, dupliquerTrace, maisonDe, mursSous,
-  porteUnTexte, poserOuverture, supprimerExterieur, supprimerMaison, supprimerMeuble, supprimerMur, supprimerOuverture, supprimerTrace,
+  type GenreMur, type PortailPlace, type ResultatMur, barrerPorte, batiDe, batis, battantDe, changerGenreMur, changerOuverture, contourMur, couperMur, debarrerPorte, dupliquerExterieur, estHalle, estPortillon, dupliquerMaison, dupliquerMeuble, dupliquerTrace, maisonDe, mursSous,
+  LARGEUR_PORTAIL, acceptePortail, changerPortail, centreCible, poserPortail, porteUnTexte, poserOuverture, supprimerPortail, supprimerExterieur, supprimerMaison, supprimerMeuble, supprimerMur, supprimerOuverture, supprimerTrace,
 } from '../../modele';
 import { projeter } from '../../modele/geometrie';
 import type { Vec } from '../../rendu/contrat';
@@ -19,7 +19,7 @@ import type { Travail } from './outils/pinceau';
 import { enChaine } from './outils/tracer';
 import type { Main } from './outils/types';
 import { enMetres } from './outils/suivi';
-import { nombreHalles, nombrePieces } from './selection';
+import { nombreHalles, nombrePieces, portailDe } from './selection';
 import type { Session } from './session';
 
 /** Boutons de la barre contextuelle : ce qu'on peut faire de la chose choisie. Aucun élément de page ici. */
@@ -55,7 +55,7 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
   const { etat } = s.partie;
   const c = s.selection.cible;
   const a = (id: string, libelle: string, icone: NomIcone, faire: () => void, plus: Partial<Action> = {}): Action => ({ id, libelle, icone, faire, ...plus });
-  const tiroir = (nom: 'sol' | 'mur' | 'toit' | 'ouverture' | 'teinte' | 'battants' | 'outilMur' | 'outilSol', libelle: string, icone: NomIcone): Action =>
+  const tiroir = (nom: 'sol' | 'mur' | 'toit' | 'ouverture' | 'teinte' | 'battants' | 'portail' | 'outilMur' | 'outilSol', libelle: string, icone: NomIcone): Action =>
     a(nom, libelle, icone, () => s.ouvrir(s.tiroir === nom ? null : nom), { actif: s.tiroir === nom });
 
   const passage = (): Action => a('passage', 'Passage', 'passage', () => s.prendre(s.main?.genre === 'ouverture' && s.main.libre ? null : { genre: 'ouverture', type: 'porte', libre: true }), { actif: s.main?.genre === 'ouverture' && !!s.main.libre });
@@ -142,11 +142,20 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
       const t = etat.traces.find((x) => x.id === c.traceId);
       const f = t && ficheExterieur(t.type);
       if (!t || !f) return { titre: '', actions: [] };
+      const portail = portailDe(etat, s.selection.portail);
+      if (portail) return menuPortail(s, a, t.id, portail, tiroir('portail', 'Quand l’ouvrir', 'heure'));
       return {
         titre: nomComplet(f.nom, f.modeles[t.modele]?.nom),
         actions: [
           ...plume(c),
           a('modele', 'Modèle suivant', 'modele', () => changerModele(s, 1)),
+          ...(acceptePortail(t.type) ? [a('portail', 'Portail', 'portail', () => {
+            const ou = s.selection.ici ?? centreCible(etat, c) ?? t.trace[0]!;
+            const r = poserPortail(etat, { traceId: t.id, ou });
+            if (!s.appliquer(r, false) || !r.portailId) return;
+            s.selection.choisirPortail({ traceId: t.id, portailId: r.portailId });
+            s.avis('Tire le portail pour le faire glisser.');
+          })] : []),
           a('dupliquer', 'Dupliquer', 'dupliquer', () => s.appliquer(dupliquerTrace(etat, t.id))),
           a('supprimer', 'Supprimer', 'supprimer', () => s.appliquer(supprimerTrace(etat, t.id)), { danger: true }),
         ],
@@ -227,6 +236,28 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
       };
     }
   }
+}
+
+const LARGEURS_PORTAIL = [1, LARGEUR_PORTAIL.defaut, 2.4, 3.2, LARGEUR_PORTAIL.max];
+/** Un portail choisi dans une clôture ou une haie. */
+function menuPortail(s: Session, a: Faire, traceId: string, { portail: p }: PortailPlace, quand: Action): { titre: string; actions: Action[] } {
+  const { etat } = s.partie;
+  return {
+    titre: `Portail, ${enMetres(p.largeur)}`,
+    actions: [
+      a('modele', 'Modèle suivant', 'modele', () => changerModele(s, 1)),
+      a('largeur-portail', 'Largeur', 'largeur', () => {
+        const suivante = LARGEURS_PORTAIL.find((x) => x > p.largeur + 0.05) ?? LARGEURS_PORTAIL[0]!;
+        const r = changerPortail(etat, p.id, { largeur: suivante });
+        // Pas la place d'être plus large : on repart de la plus étroite.
+        s.appliquer(r.ok && r.etat !== etat ? r : changerPortail(etat, p.id, { largeur: LARGEURS_PORTAIL[0]! }), false);
+      }),
+      quand, verrou(s, a, p.id),
+      a('supprimer', 'Supprimer', 'supprimer', () => {
+        if (s.appliquer(supprimerPortail(etat, p.id), false)) s.selection.choisir({ genre: 'trace', traceId });
+      }, { danger: true }),
+    ],
+  };
 }
 
 /** Un mur choisi : le couper, l'ouvrir, changer son matériau ou sa hauteur, le supprimer. */
@@ -314,7 +345,7 @@ type Faire = (id: string, libelle: string, icone: NomIcone, faire: () => void, p
 /** L'outil Sol : matière, travail, et largeur du pinceau. */
 function outilSol(s: Session, a: Faire, matiere: Action): Action[] {
   const { brosse: b } = s;
-  const mode = (m: ModeSol, libelle: string, icone: NomIcone): Action => a(m, libelle, icone, () => { b.mode = m; }, { actif: b.mode === m });
+  const mode = (m: ModeSol, libelle: string, icone: NomIcone): Action => a(m, libelle, icone, () => s.choisirTravailSol(m), { actif: b.mode === m });
   return [
     a('terminer', 'Terminer', 'valider', () => s.terminer(), { principal: true }), matiere,
     mode('peindre', 'Peindre', 'pinceau'), mode('gommer', 'Gommer', 'gomme'), mode('remplir', 'Remplir', 'remplir'),

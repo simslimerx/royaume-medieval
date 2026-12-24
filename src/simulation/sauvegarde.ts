@@ -186,7 +186,8 @@ export function lireSimulation(v: unknown): Simulation | null {
   });
   const marques = lire<MarqueSol>(v['marques'], (b, id) => (point(b) ? { id, genre: parmi(b['genre'], ['souche', 'terre_nue'] as const, 'terre_nue'), x: b.x, y: b.y, rayon: positif(b['rayon'], 0.5), depuis: positif(b['depuis']) } : null));
   const bilan = estObjet(v['bilan']) ? v['bilan'] : {};
-  const numeros = [...ids].map((id) => Number(/-(\d+)$/.exec(id)?.[1] ?? 0)).filter(Number.isSafeInteger);
+  // Seulement ceux que donne `nouvelId` : une réserve porte le numéro de son meuble, compté par le modèle.
+  const numeros = [...ids].map((id) => Number(/^(?:marque|ordre|parcelle|lettre|messager|tache|sol)-(\d+)$/.exec(id)?.[1] ?? 0)).filter(Number.isSafeInteger);
   const entier = (n: unknown): number => (Number.isSafeInteger(n) && (n as number) >= 0 ? (n as number) : 0);
   return {
     pas: entier(v['pas']), personnes, stocks, pieces: positif(v['pieces']), taches, parcelles, fruitiers, marques,

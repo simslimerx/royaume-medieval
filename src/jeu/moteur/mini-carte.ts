@@ -4,7 +4,9 @@ import { lieuxDecouverts } from '../../modele';
 import { contientCase } from '../../modele/masque';
 import { lireCouleur, melanger } from '../../rendu/palette';
 import type { EtatJeu, Masque } from '../contrat';
+import { aplatsDe } from './dallages';
 import { contourMasque } from './limites';
+import { ENCRE_MUR, mursLibres, teinteDeLoin } from './loin';
 
 /** Couleurs de la mini-carte : celles de la carte ancienne, en aplats. */
 const TEINTES: Record<(typeof SOLS)[number], string> = { plaine: '#a9bf6c', foret: '#5f8a4a', coteau: '#c2b878', humide: '#86a878', rive: '#e2cf98', montagne: '#a39a90', eau: '#5e9bb5' };
@@ -19,7 +21,7 @@ const PARCHEMIN = lireCouleur('#e4d4b0');
 export class MiniCarte {
   readonly canevas: HTMLCanvasElement;
   private fond: { cle: string; image: ImageData } | null = null;
-  private vu: { fond: string; decouvert: Masque; possede: Masque; maisons: unknown } | null = null;
+  private vu: { fond: string; decouvert: Masque; possede: Masque; maisons: unknown; enceintes: unknown; dallages: unknown; ponts: unknown } | null = null;
 
   constructor(
     readonly carte: Carte,
@@ -34,8 +36,8 @@ export class MiniCarte {
     const v = this.vu;
     // Une mini-carte n'a pas besoin de suivre chaque heure : elle change au dixième de saison.
     const cle = [c.neige, c.poids.automne, c.poids.hiver, c.gel].map((q) => Math.round(q * 10)).join();
-    if (v && v.fond === cle && v.decouvert === decouvert && v.possede === possede && v.maisons === etat.maisons) return this.canevas;
-    this.vu = { fond: cle, decouvert, possede, maisons: etat.maisons };
+    if (v && v.fond === cle && v.decouvert === decouvert && v.possede === possede && v.maisons === etat.maisons && v.enceintes === etat.enceintes && v.dallages === etat.dallages && v.ponts === etat.ponts) return this.canevas;
+    this.vu = { fond: cle, decouvert, possede, maisons: etat.maisons, enceintes: etat.enceintes, dallages: etat.dallages, ponts: etat.ponts };
     if (this.fond?.cle !== cle) this.fond = { cle, image: this.peindreFond(c) };
     this.poser(etat);
     return this.canevas;
@@ -101,6 +103,26 @@ export class MiniCarte {
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.putImageData(image, 0, 0);
+    // Un chemin de quatre mètres fait moins d'un pixel : on l'épaissit pour qu'il se suive.
+    const sols = aplatsDe(etat.dallages ?? []);
+    for (const bord of [true, false]) {
+      for (const { sol, r } of sols) {
+        const [x, y] = [((r.x0 + r.x1) / 2) * e, ((r.y0 + r.y1) / 2) * e];
+        const [l, h] = [Math.max(1.3, (r.x1 - r.x0) * e) + (bord ? 1 : 0), Math.max(1.3, (r.y1 - r.y0) * e) + (bord ? 1 : 0)];
+        ctx.fillStyle = bord ? '#6b5236' : teinteDeLoin(sol);
+        ctx.fillRect(x - l / 2, y - h / 2, l, h);
+      }
+    }
+    for (const bord of [true, false]) {
+      for (const p of etat.ponts ?? []) {
+        ctx.strokeStyle = bord ? '#4a3524' : teinteDeLoin(p.sol);
+        ctx.lineWidth = Math.max(1.4, p.largeur * e) + (bord ? 1 : 0);
+        ctx.beginPath();
+        ctx.moveTo(p.a.x * e, p.a.y * e);
+        ctx.lineTo(p.b.x * e, p.b.y * e);
+        ctx.stroke();
+      }
+    }
     const traits = contourMasque(possede);
     for (const [couleur, ep] of [['rgba(40,24,18,0.75)', 3], ['#ffe49a', 1.4]] as const) {
       ctx.strokeStyle = couleur;
@@ -113,6 +135,14 @@ export class MiniCarte {
       }
       ctx.stroke();
     }
+    ctx.strokeStyle = ENCRE_MUR;
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    for (const [a, b] of mursLibres(etat)) {
+      ctx.moveTo(a.x * e, a.y * e);
+      ctx.lineTo(b.x * e, b.y * e);
+    }
+    ctx.stroke();
     for (const l of lieuxDecouverts(etat)) {
       ctx.beginPath();
       ctx.arc(l.x * e, l.y * e, 2.6, 0, 7);

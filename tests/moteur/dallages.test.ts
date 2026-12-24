@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { type Dallage, COTE_DALLE } from '../../src/jeu/contrat';
-import { cleIlots, ilotsDe, ilotsSous } from '../../src/jeu/moteur/dallages';
+import { aplatsDe, cleIlots, ilotsDe, ilotsSous } from '../../src/jeu/moteur/dallages';
 import { Pavage } from '../../src/jeu/moteur/pavage';
 import { ETAPES } from '../../src/jeu/moteur/etapes';
+import { ETAT_MURS } from '../../src/jeu/banc/scene-murs';
+import { mursLibres } from '../../src/jeu/moteur/loin';
 import type { Image } from '../../src/jeu/moteur/gl';
 
 const sol = (nom: string, ...rects: [x: number, y: number, l: number, h: number][]): Dallage => ({
@@ -29,6 +31,16 @@ describe('sols peints dehors', () => {
     expect(b[0]!.cle).not.toBe(a[0]!.cle);
     expect(b[1]!.cle).toBe(a[1]!.cle);
     expect(cleIlots([])).toBe('');
+  });
+  it('vu de loin, il tient en peu de rectangles, qui le couvrent exactement', () => {
+    const a = aplatsDe([sol('paves', [10, 10, 40, 4], [20, 14, 4, 30])]);
+    expect(a).toHaveLength(2);
+    expect(a.reduce((s, { r }) => s + (r.x1 - r.x0) * (r.y1 - r.y0), 0)).toBeCloseTo((160 + 120) * COTE_DALLE ** 2);
+  });
+  it('les murs libres se voient de loin ; ceux d’une maison fermée, non', () => {
+    expect(mursLibres({ maisons: [], enceintes: ETAT_MURS.enceintes }).length).toBeGreaterThan(6);
+    // La maison en L n'y met que les deux murs de sa cour.
+    expect(mursLibres({ maisons: ETAT_MURS.maisons, enceintes: [] })).toHaveLength(2);
   });
   it('la tuile d’avant reste montrée tant que la nouvelle n’est pas peinte', () => {
     const images = new Map<string, Image>();

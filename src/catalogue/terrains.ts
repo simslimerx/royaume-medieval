@@ -13,7 +13,7 @@ const SOL: Readonly<Record<Exclude<Sol, 'foret' | 'montagne' | 'eau'>, string>> 
   rive: 'Le sable et l’argile qui bordent l’eau.',
 };
 const EAU: Readonly<Record<Exclude<Eau, 'aucune'>, readonly [nom: string, texte: string]>> = {
-  riviere: ['Rivière', 'Elle descend des hauteurs. Une route la franchit sur un pont.'],
+  riviere: ['Rivière', 'Elle descend des hauteurs. Un sol peint d’une rive à l’autre la franchit sur un pont.'],
   lac: ['Lac', 'Une eau calme au milieu des terres.'],
   ocean: ['Océan', 'La grande eau salée, au bord de la carte.'],
 };

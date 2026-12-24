@@ -9,6 +9,8 @@ import { deserialiser, serialiser } from '../../src/modele';
 import { MARCHE } from '../../src/simulation/donnees/travaux';
 import { allure, ralentiNeige } from '../../src/simulation/gens';
 import { RIVIERE, brancher, climat, generateur } from '../modele/fausse-carte';
+import { SOLS } from '../../src/donnees/materiaux';
+import { chemin } from '../modele/outils';
 import { ok, pret } from './joueur';
 import { verifierPas } from './verifier';
 
@@ -90,14 +92,14 @@ describe('ce qui arrête et ce qui laisse passer', () => {
     expect(interieure).not.toBe('');
   });
 
-  it('une halle et des poteaux se traversent, et la route garde son prix dessous', () => {
+  it('une halle et des poteaux se traversent, et le chemin garde son prix dessous', () => {
     let { e, d } = neuve();
     e = tracer(e, d, boucle([[12, 12], [20, 12], [20, 20], [12, 20]]), 'poteaux');
     e = pret(e);
     expect(M.lieuSous(e, p(d, 16, 16))).toBe('halle');
     const [a, b] = [p(d, 8.5, 16.5), p(d, 24.5, 16.5)];
     expect(longueurChemin(a, sain(e, a, aller(e, a, b)))).toBeLessThan(18);
-    e = pret(ok(M.creerTraceObjet(e, { type: 'route_terre', points: [p(d, 8, 16.5), p(d, 25, 16.5)] })).etat);
+    e = pret(chemin(e, [p(d, 8, 16.5), p(d, 25, 16.5)]));
     expect(coutEn(grilleDe(e), p(d, 16.5, 16.5))).toBeCloseTo(0.6);
   });
 
@@ -112,13 +114,23 @@ describe('ce qui arrête et ce qui laisse passer', () => {
     }
   });
 
-  it('une clôture arrête ; une route qui la traverse y fait une barrière', () => {
+  it('une clôture arrête ; un chemin qui la traverse y met un portail, barré ou non', () => {
     let { e, d } = neuve();
     e = pret(ok(M.creerTraceObjet(e, { type: 'cloture_piquets', points: [[12, 12], [20, 12], [20, 20], [12, 20], [12, 12]].map(([x, y]) => p(d, x!, y!)) })).etat);
     const [a, b] = [p(d, 7.5, 16.5), p(d, 16.5, 16.5)];
     expect(aller(e, a, b)).toMatchObject({ points: null, motif: 'cloture' });
-    e = pret(ok(M.creerTraceObjet(e, { type: 'route_terre', points: [p(d, 7, 16.5), p(d, 15, 16.5)] })).etat);
-    expect(passePar(a, sain(e, a, aller(e, a, b)), p(d, 12, 16.5), 1.5)).toBe(true);
+    e = pret(chemin(e, [p(d, 7, 16.5), p(d, 15, 16.5)]));
+    expect(passePar(a, sain(e, a, aller(e, a, b)), p(d, 12, 16.5), 0.6)).toBe(true);
+    const id = e.traces[0]!.portails![0]!.id;
+    const barre = avecDuMonde(ok(M.barrerPorte(e, id)).etat, [a], 'libre');
+    const pour = (qui: string) => chercherChemin(grilleDe(barre), a, { ...b, portee: 1 }, (porte) => M.REGLES_PORTES.peutPasser(barre, qui, porte, 12));
+    expect(pour('g0')).toMatchObject({ points: null, motif: 'barree' });
+    expect(pour('joueur').points).not.toBeNull();
+    // Il le franchit pour de bon.
+    let f = envoyer(avecDuMonde(e, [a]), 'g0', b);
+    let arrive = false;
+    for (let i = 0; i < 180 && !arrive; i++) arrive = Math.hypot(lui((f = S.avancer(f, 1 / 60)), 'g0').x - b.x, lui(f, 'g0').y - b.y) < 2;
+    expect(arrive).toBe(true);
   });
 
   it('une île : la raison parle d’un pont', () => {
@@ -151,9 +163,9 @@ describe('ce qui arrête et ce qui laisse passer', () => {
     expect(traverses).toBe(0);
   });
 
-  it('route, sol peint, herbe, champ, forêt, neige, marécage : du plus facile au plus dur', () => {
-    const { route, pave, plaine, champ, foret, humide } = MARCHE;
-    const c = [route, pave, plaine, champ, foret, 1 * ralentiNeige(1, 1), humide];
+  it('pavés, terre battue, herbe, champ, forêt, neige, marécage : du plus facile au plus dur', () => {
+    const { pave, plaine, champ, foret, humide } = MARCHE;
+    const c = [SOLS.paves!.marche, pave, plaine, champ, foret, 1 * ralentiNeige(1, 1), humide];
     expect([...c].sort((a, b) => a - b)).toEqual(c);
   });
 });

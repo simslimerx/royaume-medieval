@@ -134,11 +134,12 @@ export const FRUITIERS: Readonly<Record<string, { saison: Saison; paniers: numbe
 export const VERGER = { jours: 48, heuresParPanier: HEURES_JOURNEE / 2.5 };
 
 /**
- * Coût de marche par mètre (1 : l'herbe). Eau et montagne ne se traversent pas. La neige épaisse y ajoute six dixièmes hors des routes et
- * des sols durs (`RALENTI_NEIGE`) : l'ordre reste route, sol peint, herbe, champ, forêt, neige, marécage.
+ * Coût de marche par mètre (1 : l'herbe). Eau et montagne ne se traversent pas. La neige épaisse y ajoute six dixièmes hors des
+ * sols durs (`RALENTI_NEIGE`) : l'ordre reste sol peint, herbe, champ, forêt, neige, marécage.
+ * Les sols peints ont chacun le leur (`marche`, dans `src/donnees/materiaux.ts`) ; `pave` est le plus lent d'entre eux.
  */
-export const MARCHE: Readonly<Record<Sol, number>> & { route: number; pave: number; champ: number; dedans: number; porte: number } = {
-  plaine: 1, coteau: 1.2, rive: 1.2, foret: 1.5, humide: 2.4, montagne: 0, eau: 0, route: 0.6, pave: 0.8, champ: 1.35, dedans: 1,
+export const MARCHE: Readonly<Record<Sol, number>> & { pave: number; champ: number; dedans: number; porte: number } = {
+  plaine: 1, coteau: 1.2, rive: 1.2, foret: 1.5, humide: 2.4, montagne: 0, eau: 0, pave: 0.8, champ: 1.35, dedans: 1,
   // Ouvrir et refermer : le temps de faire tant de mètres.
   porte: 1,
 };

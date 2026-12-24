@@ -6,7 +6,7 @@ import { type PlanMaison, type PlanMurs, estConvexe, estEnMurs, placerOuvertures
 import { accorder } from '../../src/modele/pont';
 import { creerAlea } from '../../src/rendu/alea';
 import { brancher } from './fausse-carte';
-import { geler, ok, p, refus, tracerPiece } from './outils';
+import { chemin, geler, ok, p, refus, tracerPiece } from './outils';
 
 type Reussi = Extract<M.ResultatMur, { ok: true }>;
 const bien = (r: M.ResultatMur): Reussi => {
@@ -156,10 +156,10 @@ describe('limites', () => {
     expect(refus(M.supprimerMur(autre, ...murEn(autre, 7, 4))).raison).toBe(M.RAISONS_MUR.autrui);
   });
 
-  it('un arbre, une clôture, une route sur le trajet', () => {
+  it('un arbre, une clôture, une haie sur le trajet', () => {
     const arbre = ok(M.poserExterieur(vide(), { type: 'chene', point: p(6, 4) })).etat;
     refus(M.poserMur(arbre, p(3, 4), p(9, 4)));
-    for (const type of ['cloture_piquets', 'route_terre']) {
+    for (const type of ['cloture_piquets', 'haie']) {
       const e = ok(M.creerTraceObjet(vide(), { type, points: [p(6, 1), p(6, 8)] })).etat;
       expect(refus(M.poserMur(e, p(3, 4), p(9, 4))).raison).toMatch(/passe à cet endroit/);
       // Le long, ou jusqu'à elle, rien ne gêne.
@@ -188,9 +188,10 @@ describe('ce que la forme enferme', () => {
     verifier(s.etat);
   });
 
-  it('une route, une autre maison', () => {
-    const route = ok(M.creerTraceObjet(vide(), { type: 'route_terre', points: [p(6, 6), p(10, 10)] })).etat;
-    expect(tracer(route, carre(4, 4, 12, 12)).avis).toMatch(/^Une route/);
+  it('un chemin peint ne gêne pas : la maison le cache ; une autre maison en fait une cour', () => {
+    const peint = chemin(vide(), [p(6, 6), p(10, 10)]);
+    const posee = tracer(peint, carre(4, 4, 12, 12));
+    expect([posee.avis, posee.etat.maisons.length, posee.etat.dallages]).toEqual([undefined, 1, peint.dallages]);
     const maison = tracer(vide(), carre(6, 6, 10, 10)).etat;
     const r = tracer(maison, carre(4, 4, 12, 12));
     expect(r.avis).toMatch(/^Une maison/);

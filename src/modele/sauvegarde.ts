@@ -16,7 +16,7 @@ import { casesDes, coderMasque, decoderMasque, morceaux, plagesDe, retirerPlages
 import { TAILLE_TAPIS } from './meubles';
 import { carteBranchee, constructible, coteBrouillard, genererCarte } from './monde';
 import { convertirRoutes } from './conversion-routes';
-import { CONVERSION_ROUTES, avecPonts } from './ponts';
+import { estRoute } from './ponts';
 import { avecPortails, lirePortails } from './portails';
 import { accorderPonts, avecTabliers, lirePonts } from './tabliers';
 import { dissiper, nouvellePartieCarte } from './territoire';
@@ -315,13 +315,13 @@ function lire(b: Brut, version: number): Lecture {
     const fiche = ficheExterieur(type);
     const trace = points(x['trace']);
     const ferme = x['ferme'] === true && trace.length > 2;
-    if (fiche?.mode !== 'trace' || trace.length < 2 || fauteTrace(etat, { type, trace, ferme }, true)) {
+    if (fiche?.mode !== 'trace' || trace.length < 2 || (!estRoute(type) && fauteTrace(etat, { type, trace, ferme }, true))) {
       reparer('Un tracé impossible a été retiré.');
       continue;
     }
     const id = identifier(x['id'], 'trace');
     const portails = x['portails'] === undefined ? [] : lirePortails(x['portails'], (v) => identifier(v, 'portail'));
-    const nu: TracePose = avecPonts(etat, { id, type, modele: modele(x['modele'], fiche.modeles.length), graine: nombre(x['graine'], 1), trace, ferme, ...lireTexte(type, x['texte']) } satisfies TraceEcrite);
+    const nu: TracePose = { id, type, modele: modele(x['modele'], fiche.modeles.length), graine: nombre(x['graine'], 1), trace, ferme, ...lireTexte(type, x['texte']) } satisfies TraceEcrite;
     const fini = avecPortails(nu, portails ?? []);
     if (!portails || (fini.portails?.length ?? 0) !== (x['portails'] === undefined ? 0 : (x['portails'] as unknown[]).length)) reparer('Un portail abîmé a été retiré.');
     traces.push(fini);
@@ -353,7 +353,7 @@ function lire(b: Brut, version: number): Lecture {
   }
   etat = { ...etat, ...lireBattants(batis(etat), b['portes'], b['volets'], traces.flatMap((t) => t.portails ?? [])) };
   const fini = { ...etat, meubles, exterieurs, traces, compteur: n.compteur } as EtatModele;
-  return { ok: true, etat: CONVERSION_ROUTES.active ? convertirRoutes(fini) : fini, reparations };
+  return { ok: true, etat: convertirRoutes(fini), reparations };
 }
 
 /** Un mur redressé peut mordre d'autant sur un meuble collé contre lui (m) : cela ne se voit pas, et ne se répare pas. */

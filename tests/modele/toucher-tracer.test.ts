@@ -137,16 +137,17 @@ describe('la chaîne', () => {
     bien(M.avancerChaine(r.etat, r.chaine, p(8, 8)));
   });
 
-  it('même geste pour un muret, une clôture, une haie, une route', () => {
+  it('même geste pour un muret, une clôture, une haie', () => {
     const muret = suivre(vide(), { genre: 'mur', options: { genre: 'muret' } }, carre(3, 3, 9, 8));
     expect([muret.finie, muret.etat.maisons.length, muret.etat.enceintes!.length]).toEqual([true, 0, 1]);
-    for (const type of ['cloture_piquets', 'haie', 'route_terre']) {
+    for (const type of ['cloture_piquets', 'haie']) {
       const r = suivre(vide(), { genre: 'trace', type }, carre(3, 3, 9, 8));
       expect(r.finie).toBe(true);
       expect(r.etat.traces).toHaveLength(1);
       expect(r.etat.traces[0]).toMatchObject({ type, ferme: true, trace: carre(3, 3, 9, 8).slice(0, 4).map(([x, y]) => p(x, y)) });
       expect(M.deserialiser(M.serialiser(r.etat))).toEqual({ ok: true, etat: r.etat, reparations: [] });
     }
+    expect(refus(M.avancerChaine(vide(), { outil: { genre: 'trace', type: 'route_terre' }, points: [p(1, 1)] }, p(5, 5))).raison).toMatch(/outil Sol/);
     refus(M.avancerChaine(vide(), { outil: { genre: 'trace', type: 'chene' }, points: [p(1, 1)] }, p(5, 5)));
   });
 

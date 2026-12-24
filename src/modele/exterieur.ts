@@ -5,7 +5,7 @@ import { type EtatModele, numeros, oublierBattants } from './etat';
 import { aimanterExterieur } from './aimants';
 import { boite, distance, estPoint, normaliserAngle, plus, tourner } from './geometrie';
 import { ramenerChezSoi } from './monde';
-import { CONVERSION_ROUTES, PLUS_DE_ROUTES, avecPonts, estRoute } from './ponts';
+import { PLUS_DE_ROUTES, estRoute } from './ponts';
 import { avecPortails, copierPortails } from './portails';
 import { NE_TOURNE_PAS, PORTEE_MURALE } from './muraux';
 import { borner, calerExterieur, calerPied, dansTerrain, empriseObjet, estGrand, estMural, fauteEmprise, fauteExterieur, fauteTrace, placeFranche, rayonTotal, tailleObjet } from './regles';
@@ -180,10 +180,10 @@ const traceDe = (etat: EtatJeu, id: string): TracePose | undefined => etat.trace
 export function creerTraceObjet(etat: EtatJeu, demande: { type: string; points: readonly Vec[]; modele?: number; ferme?: boolean; rayonFermeture?: number; graine?: number; texte?: string }): ResultatDetaille {
   const erreur = erreurType(demande.type, 'trace', demande.modele);
   if (erreur) return echec(erreur);
-  if (CONVERSION_ROUTES.active && estRoute(demande.type)) return echec(PLUS_DE_ROUTES);
+  if (estRoute(demande.type)) return echec(PLUS_DE_ROUTES);
   if (texteRefuse(demande.type, demande.texte)) return echec(PAS_DE_TEXTE);
-  // Le doigt qui déborde un peu de son terrain est ramené dessus ; une route, elle, peut enjamber l'eau.
-  const poser = (p: Vec): Vec => (estRoute(demande.type) ? borner(etat.terrain, p) : ramenerChezSoi(etat, borner(etat.terrain, p)));
+  // Le doigt qui déborde un peu de son terrain est ramené dessus.
+  const poser = (p: Vec): Vec => ramenerChezSoi(etat, borner(etat.terrain, p));
   const { trace, ferme } = lisserTrace(demande.points.filter(estPoint).map(poser), demande);
   if (trace.length < 2 || longueurTrace(trace, ferme) < LONGUEUR_TRACE_MIN) return echec('Ce tracé est trop court.', trace);
   const n = numeros(etat);
@@ -191,11 +191,11 @@ export function creerTraceObjet(etat: EtatJeu, demande: { type: string; points: 
   const t: TraceEcrite = { id, type: demande.type, modele: demande.modele ?? 0, graine: demande.graine ?? n.graine(id), trace, ferme, ...champTexte(demande.type, demande.texte) };
   const faute = fauteTrace(etat, t);
   if (faute) return refuser(faute);
-  const suivant: EtatModele = { ...etat, traces: [...etat.traces, avecPonts(etat, t)], compteur: n.compteur };
+  const suivant: EtatModele = { ...etat, traces: [...etat.traces, t], compteur: n.compteur };
   return { ok: true, etat: suivant, cible: cibleTrace(id) };
 }
 
-const remplacerTrace = (etat: EtatJeu, t: TracePose): ResultatDetaille => ({ ok: true, etat: oublierBattants({ ...etat, traces: etat.traces.map((x) => (x.id === t.id ? avecPortails(avecPonts(etat, t)) : x)) }), cible: cibleTrace(t.id) });
+const remplacerTrace = (etat: EtatJeu, t: TracePose): ResultatDetaille => ({ ok: true, etat: oublierBattants({ ...etat, traces: etat.traces.map((x) => (x.id === t.id ? avecPortails(t) : x)) }), cible: cibleTrace(t.id) });
 
 /** Déplace un tracé entier de `d`. */
 export function deplacerTrace(etat: EtatJeu, id: string, d: Vec, options: OptionsGeste = {}): ResultatDetaille {
@@ -240,7 +240,7 @@ export function dupliquerTrace(etat: EtatJeu, id: string, decalage?: Vec): Resul
     const f = fauteTrace(etat, copie);
     faute ??= f;
     if (f) continue;
-    const traces = [...etat.traces, avecPonts(etat, copierPortails(copie, n))];
+    const traces = [...etat.traces, copierPortails(copie, n)];
     const suivant: EtatModele = { ...etat, traces, compteur: n.compteur };
     return { ok: true, etat: suivant, cible: cibleTrace(nouvel) };
   }

@@ -1,10 +1,10 @@
 import type { Climat, Lieu, Sauvage } from '../../carte/contrat';
 import { type PlanMaison, estEnMurs } from '../../modele/plan';
-import { ficheExterieur } from '../../donnees/exterieur';
-import { PORTEE_CARREFOUR } from '../../rendu/exterieur';
 import type { Couche, Vec } from '../../rendu/contrat';
 import { type Boite, boite, tourner } from '../../rendu/formes';
-import type { Dallage, ExterieurPose, Terrain, TracePose } from '../contrat';
+import type { PortailPlace } from '../../modele/portails';
+import { emprisePont } from '../../rendu/exterieur/ponts';
+import type { Dallage, ExterieurPose, PontPose, Terrain, TracePose } from '../contrat';
 import { type Ilot, cleIlots, ilotsDe, pourAtelier } from './dallages';
 import type { Etape } from './etapes';
 import type { PlaceMeuble } from './placement';
@@ -23,9 +23,11 @@ export type Sujet =
   | { genre: 'meuble'; type: string; modele: number; graine: number; angle: number; l?: number; h?: number; teinte?: string; decroche?: boolean }
   | { genre: 'exterieur'; type: string; modele: number; graine: number; angle: number; echelle: number; heure?: number; decroche?: boolean; climat?: Climat }
   | { genre: 'trace'; type: string; modele: number; graine: number; ferme: boolean; trace: Vec[]; climat?: Climat;
-      /** Route : les autres routes proches, dans le même repère ; leurs matières se mêlent aux croisements. */ voisins?: readonly Voisine[];
-      /** Route : morceau à peindre, en parts de longueur. */ portion?: { debut: number; fin: number };
-      /** À la place de la route, le pont qui la porte entre ces deux points. */ pont?: { a: Vec; b: Vec } }
+      /** Clôture percée, avec ses poteaux mais sans battants. */ portails?: { ou: number; largeur: number; modele: number }[] }
+  /** Pont d'un chemin peint. `origine` : sa place dans le monde, pour que son sol prolonge exactement celui du chemin. */
+  | { genre: 'pont'; pont: { a: Vec; b: Vec; largeur: number; sol: string; graine: number }; origine: Vec; graineSol?: number; climat?: Climat }
+  /** Battant d'un portail de clôture, entre ses deux poteaux. */
+  | { genre: 'portail'; cloture: { type: string; modele: number; graine: number }; modele: number; a: Vec; b: Vec; etat: Etats[string]; climat?: Climat }
   | { genre: 'maison'; plan: PlanMaison; puissances: number[]; /** Portes et volets, ouverts ou fermés : la lumière qui sort et les ombres en dépendent. Peints à part. */ etats?: Etats; climat?: Climat }
   /** Murs libres : enclos, ruine, bout de mur. Ni toit ni sol, et sans leurs battants, qui sont à part pour bouger. */
   | { genre: 'murs'; plan: PlanMaison; etats: Etats }
@@ -87,120 +89,50 @@ export function poseExterieur(e: ExterieurPose, heure = 12, decroche = false): P
   return { id: `e:${e.id}`, cle: `${cleSansAngle}|${angle.toFixed(4)}${h === undefined ? '' : `|${h.toFixed(2)}`}`, cleSansAngle, suitHeure: h !== undefined, sujet: { genre: 'exterieur', type: e.type, modele: e.modele, graine: e.graine, angle, echelle, heure: h, ...(decroche && { decroche }) }, x: e.x, y: e.y, angle: e.angle };
 }
 
-/** Largeur d'une route, ou 0 si ce tracé n'en est pas une. */
-export function largeurRoute(type: string): number {
-  const f = ficheExterieur(type);
-  return f?.mode === 'trace' && f.categorie === 'route' ? f.largeur : 0;
-}
-
-export interface Voisine {
-  type: string;
-  modele: number;
-  graine: number;
-  ferme: boolean;
-  trace: Vec[];
-}
-
 const texteDe = (pts: readonly Vec[]): string => pts.map((q) => `${q.x},${q.y}`).join(' ');
-const longueurDe = (pts: readonly Vec[]): number => pts.reduce((l, p, i) => (i ? l + Math.hypot(p.x - pts[i - 1]!.x, p.y - pts[i - 1]!.y) : 0), 0);
-
-/** Portion d'un tracé entre deux distances depuis son premier point. */
-export function portion(trace: readonly Vec[], debut: number, fin: number): Vec[] {
-  const res: Vec[] = [];
-  let s = 0;
-  for (let i = 0; i + 1 < trace.length; i++) {
-    const [a, b] = [trace[i]!, trace[i + 1]!];
-    const l = Math.hypot(b.x - a.x, b.y - a.y);
-    const en = (d: number): Vec => ({ x: a.x + ((b.x - a.x) * (d - s)) / l, y: a.y + ((b.y - a.y) * (d - s)) / l });
-    if (l > 1e-9 && s + l > debut && s < fin) {
-      if (!res.length) res.push(en(Math.max(debut, s)));
-      res.push(en(Math.min(fin, s + l)));
-    }
-    s += l;
-  }
-  return res;
-}
-
-/** Une route se peint par tronçons de cette longueur (m) : une longue rue ne coûte que ce qu'on en voit. */
-const TRONCON = 10;
-
 /** Le tracé est ramené à son premier point : déplacer une clôture entière ne la redessine pas. */
-export function poseTrace(t: TracePose, voisines: readonly TracePose[] = []): Pose {
+export function poseTrace(t: TracePose): Pose {
   const o = t.trace[0] ?? { x: 0, y: 0 };
   const ici = (pts: readonly Vec[]): Vec[] => pts.map((q) => ({ x: m3(q.x - o.x), y: m3(q.y - o.y) }));
   const trace = ici(t.trace);
-  const voisins = voisines.map((v): Voisine => ({ type: v.type, modele: v.modele, graine: v.graine, ferme: v.ferme, trace: ici(v.trace) }));
-  const cle = `t|${t.type}|${t.modele}|${t.graine}|${t.ferme ? 1 : 0}|${texteDe(trace)}${voisins.map((v) => `|+${v.type}|${v.modele}|${v.graine}|${v.ferme ? 1 : 0}|${texteDe(v.trace)}`).join('')}`;
-  return { id: `t:${t.id}`, cle, cleSansAngle: cle, sujet: { genre: 'trace', type: t.type, modele: t.modele, graine: t.graine, ferme: t.ferme, trace, ...(voisins.length ? { voisins } : {}) }, x: o.x, y: o.y, angle: 0 };
+  const portails = t.portails?.map((p) => ({ ou: m3(p.ou), largeur: m3(p.largeur), modele: p.modele }));
+  const cle = `t|${t.type}|${t.modele}|${t.graine}|${t.ferme ? 1 : 0}|${texteDe(trace)}${portails?.length ? `|P${portails.map((p) => `${p.ou},${p.largeur},${p.modele}`).join(' ')}` : ''}`;
+  return { id: `t:${t.id}`, cle, cleSansAngle: cle, sujet: { genre: 'trace', type: t.type, modele: t.modele, graine: t.graine, ferme: t.ferme, trace, ...(portails?.length && { portails }) }, x: o.x, y: o.y, angle: 0 };
+}
+
+/** Un pont, ramené à sa rive `a`. Sa place dans le monde est dans la clé : le motif du sol en dépend. */
+export function posePont(p: PontPose, dallages: readonly Dallage[] = []): { pose: Pose; place: Boite } {
+  const { a, largeur, sol, graine } = p;
+  const b = { x: m3(p.b.x - a.x), y: m3(p.b.y - a.y) };
+  const graineSol = dallages.find((d) => d.sol === sol)?.graine;
+  const cle = `p|${sol}|${graine}|${graineSol ?? ''}|${m3(largeur)}|${a.x},${a.y}|${b.x},${b.y}`;
+  return { place: emprisePont(p), pose: { id: `p:${p.id}`, cle, cleSansAngle: cle, sujet: { genre: 'pont', pont: { a: { x: 0, y: 0 }, b, largeur, sol, graine }, origine: { x: a.x, y: a.y }, graineSol }, x: a.x, y: a.y, angle: 0 } };
+}
+
+/** Le battant d'un portail. Son identifiant commence comme celui de sa clôture : ils paraissent ensemble. */
+export function posePortail(t: TracePose, { portail, a, b }: PortailPlace, etat: Etats[string]): { pose: Pose; place: Boite } {
+  const vers = { x: m3(b.x - a.x), y: m3(b.y - a.y) };
+  const cle = `g|${t.type}|${t.modele}|${t.graine}|${portail.modele}|${vers.x},${vers.y}|${etat.ouverture}|${etat.barree ? 1 : 0}`;
+  return { place: boiteDe([a, b], portail.largeur + 0.7), pose: { id: `t:${t.id}/g${portail.id}`, cle, cleSansAngle: cle, sujet: { genre: 'portail', cloture: { type: t.type, modele: t.modele, graine: t.graine }, modele: portail.modele, a: { x: 0, y: 0 }, b: vers, etat }, x: a.x, y: a.y, angle: 0 } };
 }
 
 const boiteDe = (pts: readonly Vec[], d: number): Boite => {
   const b = boite(pts);
   return { x0: b.x0 - d, y0: b.y0 - d, x1: b.x1 + d, y1: b.y1 + d };
 };
-const separees = (a: Boite, b: Boite): boolean => a.x0 >= b.x1 || a.x1 <= b.x0 || a.y0 >= b.y1 || a.y1 <= b.y0;
-
-/** Un tracé prêt à dessiner : une ou plusieurs poses, chacune avec la place qu'elle prend dans le monde. */
-export type PosesTrace = readonly { pose: Pose; place: Boite }[];
-let posees: { traces: readonly TracePose[]; carte: boolean; poses: readonly PosesTrace[] } | null = null;
-const deja = new WeakMap<TracePose, { voisines: readonly TracePose[]; carte: boolean; poses: PosesTrace }>();
-
-/**
- * Tous les tracés de l'état. Une route connaît celles qui passent près d'elle : poser, déplacer ou effacer une route
- * repeint donc ses voisines, et elles seules. Sur la carte, elle est peinte par tronçons, et enjambe l'eau sur des ponts.
- */
-export function posesTraces(traces: readonly TracePose[], carte: boolean): readonly PosesTrace[] {
-  if (posees?.traces === traces && posees.carte === carte) return posees.poses;
-  const routes = traces.filter((t) => t.trace.length > 1 && largeurRoute(t.type)).map((t) => ({ t, b: boiteDe(t.trace, 0) }));
-  const poses = traces.map((t): PosesTrace => {
-    const large = t.trace.length > 1 ? largeurRoute(t.type) : 0;
-    const autour = large ? boiteDe(t.trace, PORTEE_CARREFOUR) : null;
-    const voisines = autour ? routes.filter((r) => r.t !== t && !separees(autour, r.b)).map((r) => r.t) : [];
-    const d = deja.get(t);
-    if (d && d.carte === carte && d.voisines.length === voisines.length && d.voisines.every((v, i) => v === voisines[i])) return d.poses;
-    const p = large && carte ? troncons(t, voisines, large) : [{ pose: poseTrace(t, voisines), place: boiteDe(t.trace, large ? large + 2 : 2) }];
-    deja.set(t, { voisines, carte, poses: p });
+/** Un tracé prêt à dessiner, avec la place qu'il prend dans le monde. */
+export interface TracePret {
+  pose: Pose;
+  place: Boite;
+}
+const prets = new WeakMap<TracePose, TracePret>();
+/** Clôtures, haies, vignes, banderoles : un tracé inchangé garde sa pose. */
+export function posesTraces(traces: readonly TracePose[]): TracePret[] {
+  return traces.map((t) => {
+    let p = prets.get(t);
+    if (!p) prets.set(t, (p = { pose: poseTrace(t), place: boiteDe(t.trace, 2) }));
     return p;
   });
-  posees = { traces, carte, poses };
-  return poses;
-}
-
-function troncons(t: TracePose, voisines: readonly TracePose[], large: number): PosesTrace {
-  const ligne = t.ferme && t.trace.length > 2 ? [...t.trace, t.trace[0]!] : t.trace;
-  const total = longueurDe(ligne);
-  const res: { pose: Pose; place: Boite }[] = [];
-  const o = t.trace[0]!;
-  const terre = (de: number, a: number): void => {
-    const n = Math.max(1, Math.round((a - de) / TRONCON));
-    for (let i = 0; i < n; i++) {
-      const [d, f] = [de + ((a - de) * i) / n, de + ((a - de) * (i + 1)) / n];
-      const bout = portion(ligne, d, f);
-      if (bout.length < 2) continue;
-      const place = boiteDe(bout, large / 2 + 2.5);
-      const zone = boiteDe(bout, PORTEE_CARREFOUR + 1);
-      // Seules comptent les routes proches de CE tronçon : en poser une ailleurs ne le repeint pas.
-      const p = poseTrace(t, voisines.filter((v) => !separees(zone, boiteDe(v.trace, 0))));
-      const part = { debut: m3(d / total), fin: m3(f / total) };
-      const cle = `${p.cle}|[${part.debut}-${part.fin}]`;
-      res.push({ place, pose: { ...p, id: `${p.id}/${m3(d)}`, cle, cleSansAngle: cle, sujet: { ...p.sujet, portion: part } as Sujet } });
-    }
-  };
-  let d = 0;
-  for (const q of t.ponts ?? []) {
-    // La route s'arrête sous l'appui du pont.
-    if (q.debut - d > 0.3) terre(d, Math.min(total, q.debut + 0.3));
-    const passage = portion(ligne, q.debut, q.fin);
-    const [a, b] = [passage[0], passage[passage.length - 1]];
-    if (a && b) {
-      const [la, lb] = [{ x: m3(a.x - o.x), y: m3(a.y - o.y) }, { x: m3(b.x - o.x), y: m3(b.y - o.y) }];
-      const cle = `t|pont|${t.type}|${t.graine}|${texteDe([la, lb])}`;
-      res.push({ place: boiteDe([a, b], large / 2 + 3), pose: { id: `t:${t.id}/pont${m3(q.debut)}`, cle, cleSansAngle: cle, sujet: { genre: 'trace', type: t.type, modele: t.modele, graine: t.graine, ferme: false, trace: [la, lb], pont: { a: la, b: lb } }, x: o.x, y: o.y, angle: 0 } });
-    }
-    d = q.fin - 0.3;
-  }
-  if (total - d > 0.3) terre(Math.max(0, d), total);
-  return res;
 }
 
 const clesPlan = new WeakMap<PlanMaison, { cle: string; sansAngle: string }>();

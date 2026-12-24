@@ -272,7 +272,7 @@ function marcher(m: Monde, p: Personne): Personne {
 }
 /** Ouvre la porte devant soi et la referme derrière : elle suit alors de nouveau l'habitude de la maison. */
 function tenirPorte(m: Monde, p: Personne): Personne {
-  if (!m.etat.maisons.length && !m.etat.enceintes?.length && p.passage === undefined) return p;
+  if (!m.etat.maisons.length && !m.etat.enceintes?.length && !m.etat.traces.length && p.passage === undefined) return p;
   const la = porteProche(grille(m), p);
   // On ne l'ouvre que pour la franchir : son milieu est sur le chemin. On la lâche une fois assez loin.
   const devant = la && (p.passage === la.porte.ouvertureId || p.chemin.some((q) => Math.hypot(q.x - la.centre.x, q.y - la.centre.y) < 0.05)) ? la.porte.ouvertureId : undefined;

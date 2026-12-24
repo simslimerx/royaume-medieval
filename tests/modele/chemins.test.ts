@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { SOLS } from '../../src/donnees/materiaux';
 import type { EtatJeu, PontPose, TracePose } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import { distance } from '../../src/modele/geometrie';
 import { nombreCases } from '../../src/modele/masque';
+import { traversees, vieuxPontPres } from '../../src/modele/tabliers';
 import { type Alea, creerAlea } from '../../src/rendu/alea';
 import { SOLS as SOLS_CARTE } from '../../src/carte/contrat';
 import { RIVIERE, climat, generateur } from './fausse-carte';
@@ -15,10 +16,10 @@ M.brancherCarte({
   genererCarte(graine, taille) {
     const c = generateur.genererCarte(graine, taille);
     for (let y = c.depart.y + 42; y < c.cote; y++) for (let x = 0; x < RIVIERE.l; x++) [c.sols[y * c.cote + c.depart.x + RIVIERE.x + x], c.eaux[y * c.cote + c.depart.x + RIVIERE.x + x]] = [SOLS_CARTE.indexOf('plaine'), 0];
-    return c;
+    // Et un vieux pont l'enjambe, un peu de travers.
+    return { ...c, lieux: [...c.lieux, { id: 'l:9', type: 'vieux_pont', modele: 0, x: c.depart.x + 48, y: c.depart.y + 36, angle: 0.2, rayon: 7 }] };
   },
 }, climat);
-afterEach(() => { M.CONVERSION_ROUTES.active = false; });
 
 const vide = (): EtatJeu => geler(M.etatInitial());
 const base = geler(M.nouvellePartieCarte({ taille: 'petite', graine: 3 }));
@@ -124,6 +125,13 @@ describe('les ponts', () => {
     const rendu = ok(M.rendreTerrain(pont, carreaux(52, 0, 70, 40))).etat;
     expect(rendu.ponts).toBeUndefined();
     juste(rendu);
+  });
+  it('au vieux pont, le chemin le rejoint : rien à bâtir, et l’on y marche', () => {
+    const r = ok(trait(rives, 'gravier', 2, d(38, 33.5), d(58, 33.5)));
+    expect([r.avis, r.etat.ponts]).toEqual(['Ton chemin passe par le vieux pont.', undefined]);
+    const [v] = M.pontsPraticables(r.etat);
+    expect([M.solPeintEn(r.etat, v!.a), M.solPeintEn(r.etat, v!.b), M.coutMarche(r.etat, d(48, 36))]).toEqual(['gravier', 'gravier', 0.6]);
+    juste(r.etat);
   });
   it('se paie au prix du sol sur sa surface', () => {
     const cases = M.casesPinceauSol(rives, [d(38, 20), d(58, 20)], 3);
@@ -232,23 +240,17 @@ describe('les portails', () => {
 
 describe('les anciennes parties', () => {
   const ROUTES = { route_terre: ['terre_battue', 3], route_gravier: ['gravier', 3.5], route_pavee: ['paves', 4] } as const;
-  const relire = (e: EtatJeu, active: boolean): EtatJeu => {
-    M.CONVERSION_ROUTES.active = active;
-    // Une partie d'avant : version 3.
+  /** Une partie d'avant, version 3, avec ces routes. */
+  const relire = (e: EtatJeu): EtatJeu => {
     const r = M.deserialiser(M.serialiser(e).replace('"version":4', '"version":3'));
     if (!r.ok) throw new Error(r.raison);
     expect(r.reparations).toEqual([]);
     return geler(r.etat);
   };
-  const route = (e: EtatJeu, type: string, ...points: ReturnType<typeof p>[]): EtatJeu => geler(ok(M.creerTraceObjet(e, { type, points })).etat);
+  const route = cloture;
 
-  it('drapeau éteint, les routes restent des routes', () => {
-    expect(M.CONVERSION_ROUTES.active).toBe(false);
-    const e = route(rives, 'route_pavee', d(38, 20), d(58, 20));
-    expect(relire(e, false)).toEqual(e);
-  });
   it.each(Object.entries(ROUTES))('%s devient un sol, avec son pont', (type, [sol, largeur]) => {
-    const e = relire(route(rives, type, d(36, 20), d(60, 20)), true);
+    const e = relire(route(rives, type, d(36, 20), d(60, 20)));
     expect([e.traces, e.dallages!.map((x) => x.sol), M.solPeintEn(e, d(40, 20))]).toEqual([[], [sol], sol]);
     expect(e.ponts).toMatchObject([{ sol, largeur }]);
     juste(e);
@@ -257,13 +259,26 @@ describe('les anciennes parties', () => {
     let e = geler(ok(M.peindreSol(vide(), M.casesPinceauSol(vide(), [p(4, 8), p(16, 8)], 4), 'bois')).etat);
     e = cloture(e, 'haie', p(3, 12), p(17, 12));
     e = route(route(e, 'route_terre', p(10, 2), p(10, 18)), 'route_pavee', p(2, 5), p(18, 5));
-    const r = relire(e, true);
+    const r = relire(e);
     expect([M.solPeintEn(r, p(10, 8)), M.solPeintEn(r, p(10, 5)), M.solPeintEn(r, p(5, 8))]).toEqual(['terre_battue', 'paves', 'bois']);
     expect(portails(r)).toMatchObject([{ largeur: 3 }]);
     juste(r);
   });
-  it('drapeau allumé, on ne trace plus de route', () => {
-    M.CONVERSION_ROUTES.active = true;
+  it('garde sa largeur au plus près, posée sur la grille ou non', () => {
+    for (const [type, [sol, largeur]] of Object.entries(ROUTES)) for (const y of [8, 8.1, 8.25, 8.4]) {
+      const e = relire(route(vide(), type, p(2, y), p(18, y)));
+      const rangs = e.dallages!.find((x) => x.sol === sol)!.cases.lignes.filter((l) => l[0]! <= 20 && l[1]! > 20).length;
+      expect(Math.abs(rangs / 2 - largeur), `${type} ${y}`).toBeLessThan(0.5);
+      if (y === 8 || y === 8.25) expect(rangs / 2, `${type} ${y}`).toBe(largeur);
+    }
+  });
+  it('au vieux pont, la route s’y raccorde au lieu d’en bâtir un autre', () => {
+    const e = relire(route(rives, 'route_terre', d(38, 33), d(58, 38)));
+    expect(e.ponts).toBeUndefined();
+    for (const v of M.pontsPraticables(e)) for (const t of [v.a, v.b]) expect(M.solPeintEn(e, t)).toBe('terre_battue');
+    juste(e);
+  });
+  it('on ne trace plus de route', () => {
     expect(refus(M.creerTraceObjet(vide(), { type: 'route_terre', points: [p(2, 2), p(12, 2)] })).raison).toMatch(/outil Sol/);
   });
 
@@ -272,19 +287,21 @@ describe('les anciennes parties', () => {
     let e: EtatJeu = rives;
     for (let k = 0; k < 14; k++) {
       const q = d(a.entre(2, 64), a.entre(2, 44));
-      const r = M.creerTraceObjet(e, { type: a.choix(['route_terre', 'route_gravier', 'route_pavee', 'haie', 'cloture_piquets']), points: [q, p(q.x + a.entre(-22, 22), q.y + a.entre(-12, 12)), p(q.x + a.entre(-30, 30), q.y + a.entre(-12, 12))] });
-      if (r.ok) e = geler(r.etat);
+      const points = [q, p(q.x + a.entre(-22, 22), q.y + a.entre(-12, 12)), p(q.x + a.entre(-30, 30), q.y + a.entre(-12, 12))];
+      const type = a.choix(['route_terre', 'route_gravier', 'route_pavee', 'haie', 'cloture_piquets']);
+      if (type.startsWith('route')) e = route(e, type, ...points);
+      else { const r = M.creerTraceObjet(e, { type, points }); if (r.ok) e = geler(r.etat); }
     }
-    const c = relire(e, true);
+    const c = relire(e);
     const contexte = `graine ${graine}`;
+    expect(c.traces.some((t) => t.type.startsWith('route'))).toBe(false);
     verifierInvariants(c, contexte);
     juste(c, contexte);
-    for (const t of e.traces) for (const x of t.ponts ?? []) {
-      const l = M.portailsPlaces({ ...t, portails: [{ id: 'x', ou: (x.debut + x.fin) / 2, largeur: x.fin - x.debut, modele: 0 }] })[0]!;
-      // Un aller et retour au-dessus de l'eau ne mène nulle part : pas de pont.
-      if (Math.abs(l.a.x - l.b.x) < 1) continue;
-      expect(c.ponts?.some((y) => Math.min(distance(y.a, l.a) + distance(y.b, l.b), distance(y.a, l.b) + distance(y.b, l.a)) < 5), `pont ${t.id} ${contexte}`).toBe(true);
+    for (const t of e.traces) if (t.type.startsWith('route')) for (const x of traversees(e, t.trace).ponts) {
+      if (vieuxPontPres(e, x.a, 8) || vieuxPontPres(e, x.b, 8)) continue;
+      expect(c.ponts?.some((y) => Math.min(distance(y.a, x.a) + distance(y.b, x.b), distance(y.a, x.b) + distance(y.b, x.a)) < 6), `pont ${t.id} ${contexte}`).toBe(true);
     }
+    for (const x of c.ponts ?? []) for (let k = 0; k <= 20; k++) expect(vieuxPontPres(c, p(x.a.x + ((x.b.x - x.a.x) * k) / 20, x.a.y + ((x.b.y - x.a.y) * k) / 20), 1), `pont sur le vieux pont ${contexte}`).toBe(false);
   });
 });
 
