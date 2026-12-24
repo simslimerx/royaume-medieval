@@ -11,7 +11,7 @@ import { gene, rayonSauvage, sauvagesPres } from './monde';
 import { mursMonde } from './murs-monde';
 import { type PlanMaison, SANS_SOL } from './plan';
 import { versMurs } from './pont';
-import { ouvrirClotures } from './portails';
+import { direPortails, ouvrirClotures } from './portails';
 import { accorderPonts, avecTabliers, batirPonts, caseMouillee, pontSous, pontsGommes, pontsPraticables, repartir, sousTablier, surfacePont, traversees, vieuxPontPres } from './tabliers';
 import { PROPRIETAIRE_JOUEUR, proprietaireDe } from './portes';
 import { rayonPied, segmentsTrace } from './regles';
@@ -393,7 +393,7 @@ export function peindreSol(etat: EtatJeu, cases: Iterable<Case>, sol: string, op
     return r && !liste.some((c) => !refusees.some((x) => x.c.x === Math.floor(c.x) && x.c.y === Math.floor(c.y))) ? echec(RAISONS_SOL[r.raison], carreau(r.c)) : { ok: true, etat };
   }
   // Du plus important au moins : ce qui n'a pas pu se faire, puis ce qui s'est ajouté.
-  const phrases = [sansPont?.raison, dit && RAISONS_SOL[dit.raison], ponts.length ? (ponts.length > 1 ? `${ponts.length} ponts sont bâtis ici.` : 'Un pont est bâti ici.') : undefined, vieux ? 'Ton chemin passe par le vieux pont.' : undefined, portails.length ? (portails.length > 1 ? `${portails.length} portails sont posés dans les clôtures.` : 'Un portail est posé dans la clôture.') : undefined].filter((x): x is string => !!x);
+  const phrases = [sansPont?.raison, dit && RAISONS_SOL[dit.raison], ponts.length ? (ponts.length > 1 ? `${ponts.length} ponts sont bâtis ici.` : 'Un pont est bâti ici.') : undefined, vieux ? 'Ton chemin passe par le vieux pont.' : undefined, direPortails(portails.length)].filter((x): x is string => !!x);
   const [avis, ...autresAvis] = phrases;
   const zone = sansPont ? sansPont.zone : dit && carreau(dit.c);
   return { ok: true, etat: suite, ...(avis && { avis }), ...(autresAvis.length && { autresAvis }), ...(zone && { zone }) };

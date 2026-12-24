@@ -30,6 +30,9 @@ export const HABITUDES_PORTAIL: readonly { id: HabitudePortail; nom: string; phr
 ];
 export const habitudePortail = (p: Portail): HabitudePortail => p.habitude ?? 'ouvert';
 
+/** Ce qu'on dit quand des portails se sont posés tout seuls. */
+export const direPortails = (n: number): string | undefined => (n > 1 ? `${n} portails sont posés dans les clôtures.` : n ? 'Un portail est posé dans la clôture.' : undefined);
+
 /** Ce tracé peut-il porter un portail ? Une clôture, une haie, une palissade, un muret de jardin. */
 export const acceptePortail = (type: string): boolean => { const f = ficheExterieur(type); return f?.mode === 'trace' && f.categorie === 'cloture'; };
 
@@ -110,11 +113,11 @@ const remplacer = (etat: EtatJeu, t: TracePose, n?: Numeros): EtatJeu => ({ ...e
 const cible = (t: TracePose) => ({ genre: 'trace', traceId: t.id }) as const;
 
 /** Place libre la plus proche de `s`, à la largeur voulue ou un peu moins. */
-const placer = (t: TracePose, s: number, largeur: number, sauf?: string): { s: number; largeur: number } | null => {
+export const placerPortail = (t: TracePose, s: number, largeur: number, sauf?: string): { s: number; largeur: number } | null => {
   const r = placeLibre(longueurLigne(t), (t.portails ?? []).filter((p) => p.id !== sauf).map((p): [number, number] => [p.ou, p.largeur]), s, largeur, LARGEUR_PORTAIL.min);
   return r && { s: r.s, largeur: Math.max(LARGEUR_PORTAIL.min, r.largeur) };
 };
-const bornerLargeur = (l: number | undefined): number => (Number.isFinite(l) ? Math.max(LARGEUR_PORTAIL.min, Math.min(LARGEUR_PORTAIL.max, l!)) : LARGEUR_PORTAIL.defaut);
+export const bornerLargeur = (l: number | undefined): number => (Number.isFinite(l) ? Math.max(LARGEUR_PORTAIL.min, Math.min(LARGEUR_PORTAIL.max, l!)) : LARGEUR_PORTAIL.defaut);
 const bonModele = (m: number | undefined): number => (Number.isInteger(m) && m! >= 0 && m! < MODELES_PORTAIL ? m! : 0);
 
 /** Pose un portail dans une clôture ou une haie, au plus près de `ou` : un point du monde, ou des mètres depuis le départ du tracé. */
@@ -123,7 +126,7 @@ export function poserPortail(etat: EtatJeu, demande: { traceId: string; ou: Vec 
   if (!t || !acceptePortail(t.type)) return echec(RAISONS_PORTAIL.cloture);
   const { ou } = demande;
   if (typeof ou === 'number' ? !Number.isFinite(ou) : !estPoint(ou)) return echec(POSITION_ILLISIBLE);
-  const place = placer(t, typeof ou === 'number' ? ou : surLigne(t, ou).s, bornerLargeur(demande.largeur));
+  const place = placerPortail(t, typeof ou === 'number' ? ou : surLigne(t, ou).s, bornerLargeur(demande.largeur));
   if (!place) return echec(RAISONS_PORTAIL.place, [...t.trace]);
   const n = numeros(etat);
   const id = n.id('portail');
@@ -134,7 +137,7 @@ export function glisserPortail(etat: EtatJeu, portailId: string, point: Vec): Re
   const x = trouverPortail(etat, portailId);
   if (!x) return echec(RAISONS_PORTAIL.introuvable);
   if (!estPoint(point)) return echec(POSITION_ILLISIBLE);
-  const place = placer(x.trace, surLigne(x.trace, point).s, x.portail.largeur, portailId);
+  const place = placerPortail(x.trace, surLigne(x.trace, point).s, x.portail.largeur, portailId);
   if (!place || (Math.abs(place.s - x.portail.ou) < IMMOBILE && Math.abs(place.largeur - x.portail.largeur) < IMMOBILE)) return surPlace(etat, cible(x.trace));
   return changer(etat, x, { ou: place.s, largeur: place.largeur });
 }
@@ -144,7 +147,7 @@ const changer = (etat: EtatJeu, { trace, portail }: { trace: TracePose; portail:
 export function changerPortail(etat: EtatJeu, portailId: string, choix: { largeur?: number; modele?: number }): ResultatDetaille {
   const x = trouverPortail(etat, portailId);
   if (!x) return echec(RAISONS_PORTAIL.introuvable);
-  const place = choix.largeur === undefined ? { s: x.portail.ou, largeur: x.portail.largeur } : placer(x.trace, x.portail.ou, bornerLargeur(choix.largeur), portailId);
+  const place = choix.largeur === undefined ? { s: x.portail.ou, largeur: x.portail.largeur } : placerPortail(x.trace, x.portail.ou, bornerLargeur(choix.largeur), portailId);
   if (!place) return echec(RAISONS_PORTAIL.place);
   const modele = choix.modele === undefined ? x.portail.modele : bonModele(choix.modele);
   if (place.s === x.portail.ou && place.largeur === x.portail.largeur && modele === x.portail.modele) return surPlace(etat, cible(x.trace));
@@ -201,7 +204,7 @@ export function ouvrirClotures(etat: EtatJeu, a: Vec, b: Vec, largeur: number): 
       if (t.portails?.some((p) => Math.abs(p.ou - s) <= p.largeur / 2)) continue;
       // De biais, il faut un passage plus large.
       const voulue = bornerLargeur(largeur / Math.max(0.3, Math.abs(k) / (long * l)));
-      const place = placer(t, s, voulue);
+      const place = placerPortail(t, s, voulue);
       if (!place || Math.abs(place.s - s) > Math.max(1, voulue / 2)) continue;
       const id = n.id('portail');
       portails.push(id);

@@ -6,7 +6,8 @@ import { aimanterExterieur } from './aimants';
 import { boite, distance, estPoint, normaliserAngle, plus, tourner } from './geometrie';
 import { ramenerChezSoi } from './monde';
 import { PLUS_DE_ROUTES, estRoute } from './ponts';
-import { avecPortails, copierPortails } from './portails';
+import { avecPortails, copierPortails, direPortails, longueurLigne } from './portails';
+import { ouvrirSurChemins } from './portails-chemin';
 import { NE_TOURNE_PAS, PORTEE_MURALE } from './muraux';
 import { borner, calerExterieur, calerPied, dansTerrain, empriseObjet, estGrand, estMural, fauteEmprise, fauteExterieur, fauteTrace, placeFranche, rayonTotal, tailleObjet } from './regles';
 import { type Faute, type OptionsGeste, IMMOBILE, INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec, glisser, refuser, surPlace } from './resultat';
@@ -191,11 +192,18 @@ export function creerTraceObjet(etat: EtatJeu, demande: { type: string; points: 
   const t: TraceEcrite = { id, type: demande.type, modele: demande.modele ?? 0, graine: demande.graine ?? n.graine(id), trace, ferme, ...champTexte(demande.type, demande.texte) };
   const faute = fauteTrace(etat, t);
   if (faute) return refuser(faute);
-  const suivant: EtatModele = { ...etat, traces: [...etat.traces, t], compteur: n.compteur };
-  return { ok: true, etat: suivant, cible: cibleTrace(id) };
+  const { trace: posee, poses } = ouvrirSurChemins(etat, t, n);
+  const suivant: EtatModele = { ...etat, traces: [...etat.traces, posee], compteur: n.compteur };
+  return { ok: true, etat: suivant, cible: cibleTrace(id), ...(poses && { avis: direPortails(poses)! }) };
 }
 
-const remplacerTrace = (etat: EtatJeu, t: TracePose): ResultatDetaille => ({ ok: true, etat: oublierBattants({ ...etat, traces: etat.traces.map((x) => (x.id === t.id ? avecPortails(t) : x)) }), cible: cibleTrace(t.id) });
+/** `depuis` : ce qui vient de fermer un chemin commence à ces mètres. */
+function remplacerTrace(etat: EtatJeu, t: TracePose, depuis = 0): ResultatDetaille {
+  const n = numeros(etat);
+  const { trace, poses } = ouvrirSurChemins(etat, avecPortails(t), n, depuis);
+  const suivant: EtatModele = { ...etat, traces: etat.traces.map((x) => (x.id === t.id ? trace : x)), ...(poses && { compteur: n.compteur }) };
+  return { ok: true, etat: oublierBattants(suivant), cible: cibleTrace(t.id), ...(poses && { avis: direPortails(poses)! }) };
+}
 
 /** Déplace un tracé entier de `d`. */
 export function deplacerTrace(etat: EtatJeu, id: string, d: Vec, options: OptionsGeste = {}): ResultatDetaille {
@@ -210,7 +218,7 @@ export function deplacerTrace(etat: EtatJeu, id: string, d: Vec, options: Option
   const v = glisser(d, (x) => !fauteTrace(etat, avec(x)));
   if (Math.hypot(v.x, v.y) < 1e-3 || fauteTrace(etat, avec(v))) return surPlace(etat, cibleTrace(id), faute);
   const r = remplacerTrace(etat, avec(v));
-  return r.ok ? { ...r, bloque: true, avis: faute.raison, zone: faute.zone } : r;
+  return r.ok ? { ...r, bloque: true, avis: faute.raison, ...(r.avis && { autresAvis: [r.avis] }), zone: faute.zone } : r;
 }
 
 export function changerTrace(etat: EtatJeu, id: string, choix: { modele?: number; ferme?: boolean }): ResultatDetaille {
@@ -221,7 +229,7 @@ export function changerTrace(etat: EtatJeu, id: string, choix: { modele?: number
   if (choix.ferme && t.trace.length < 3) return echec('Ce tracé est trop court pour faire une boucle.', t.trace);
   const nouveau = { ...t, modele: choix.modele ?? t.modele, ferme: choix.ferme ?? t.ferme };
   const faute = nouveau.ferme && !t.ferme ? fauteTrace(etat, nouveau) : null;
-  return faute ? refuser(faute) : remplacerTrace(etat, nouveau);
+  return faute ? refuser(faute) : remplacerTrace(etat, nouveau, nouveau.ferme && !t.ferme ? longueurLigne(t) : Infinity);
 }
 
 /** Duplique un tracé au décalage donné ; sans décalage, juste à côté. */
@@ -240,9 +248,10 @@ export function dupliquerTrace(etat: EtatJeu, id: string, decalage?: Vec): Resul
     const f = fauteTrace(etat, copie);
     faute ??= f;
     if (f) continue;
-    const traces = [...etat.traces, copierPortails(copie, n)];
+    const { trace, poses } = ouvrirSurChemins(etat, copierPortails(copie, n), n);
+    const traces = [...etat.traces, trace];
     const suivant: EtatModele = { ...etat, traces, compteur: n.compteur };
-    return { ok: true, etat: suivant, cible: cibleTrace(nouvel) };
+    return { ok: true, etat: suivant, cible: cibleTrace(nouvel), ...(poses && { avis: direPortails(poses)! }) };
   }
   return refuser(faute!);
 }

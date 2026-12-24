@@ -9,7 +9,8 @@ import { type OptionsMur, type ResultatMur, poserMur } from './murs';
 import { mursMonde } from './murs-monde';
 import { TOLERANCE } from './plan';
 import { PLUS_DE_ROUTES, estRoute } from './ponts';
-import { retourner } from './portails';
+import { direPortails, longueurLigne, retourner } from './portails';
+import { ouvrirSurChemins } from './portails-chemin';
 import { peindreChemin } from './dallage';
 import { fauteTrace } from './regles';
 import { type ResultatDetaille, POSITION_ILLISIBLE, echec, refuser } from './resultat';
@@ -97,8 +98,10 @@ function tirerTrace(etat: EtatJeu, chaine: Chaine, outil: Extract<OutilChaine, {
   const mien = chaine.traceId === undefined ? etat.traces.find(bout) : etat.traces.find((t) => t.id === chaine.traceId);
   const n = numeros(etat);
   let t: TracePose;
+  let depuisLa = 0;
   if (mien && (chaine.traceId !== undefined || bout(mien))) {
     const base = chaine.traceId === undefined && bout(mien) === 'debut' ? retourner(mien) : mien;
+    depuisLa = longueurLigne(base);
     t = ferme ? { ...base, ferme: true } : { ...base, trace: [...base.trace, p] };
   } else {
     const id = n.id('trace');
@@ -106,6 +109,7 @@ function tirerTrace(etat: EtatJeu, chaine: Chaine, outil: Extract<OutilChaine, {
   }
   const faute = fauteTrace(etat, t);
   if (faute) return refuser(faute);
-  const traces = etat.traces.some((x) => x.id === t.id) ? etat.traces.map((x) => (x.id === t.id ? t : x)) : [...etat.traces, t];
-  return { ok: true, etat: { ...etat, traces, compteur: n.compteur }, cible: { genre: 'trace', traceId: t.id }, traceId: t.id };
+  const { trace: posee, poses } = ouvrirSurChemins(etat, t, n, depuisLa);
+  const traces = etat.traces.some((x) => x.id === t.id) ? etat.traces.map((x) => (x.id === t.id ? posee : x)) : [...etat.traces, posee];
+  return { ok: true, etat: { ...etat, traces, compteur: n.compteur }, cible: { genre: 'trace', traceId: t.id }, traceId: t.id, ...(poses && { avis: direPortails(poses)! }) };
 }

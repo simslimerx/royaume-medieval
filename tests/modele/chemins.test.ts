@@ -232,6 +232,53 @@ describe('les portails', () => {
     const court = cloture(vide(), 'haie', p(4, 10), p(4.6, 10));
     expect(refus(M.poserPortail(court, { traceId: court.traces[0]!.id, ou: 0.3 })).raison).toBe(M.RAISONS_PORTAIL.place);
   });
+  describe('une clôture posée après le chemin', () => {
+    const peint = (largeur: number, a = p(10, 2), b = p(10, 18)): EtatJeu => geler(chemin2(vide(), a, b, largeur));
+    const chemin2 = (e: EtatJeu, a: ReturnType<typeof p>, b: ReturnType<typeof p>, l: number) => { const r = chemin(e, a, b, 'terre_battue', l); if (!r.ok) throw new Error(r.raison); return r.etat; };
+    const poser = (e: EtatJeu, type: string, ...points: ReturnType<typeof p>[]) => ok(M.creerTraceObjet(e, { type, points }));
+    it.each(['cloture_piquets', 'haie', 'muret_pierre'])('%s : reçoit un portail, en un seul pas', (type) => {
+      for (const l of M.PINCEAUX_SOL) {
+        const e = peint(l);
+        const r = poser(e, type, p(3, 9), p(17, 9.4));
+        expect([r.avis, portails(r.etat).length], `${l}`).toEqual(['Un portail est posé dans la clôture.', 1]);
+        const { a, b } = M.portailsPlaces(r.etat.traces[0]!)[0]!;
+        expect(Math.abs((a.x + b.x) / 2 - 10)).toBeLessThan(0.4);
+        expect(Math.abs(distance(a, b) - Math.max(0.8, l))).toBeLessThan(0.7);
+        const h = M.pousser(M.creerHistorique(e), r.etat);
+        expect(h.passe).toHaveLength(1);
+        expect(M.annuler(h).present.traces).toEqual([]);
+        juste(r.etat);
+      }
+    });
+    it('de biais, en chaîne, et sans remettre celui qu’on a ôté', () => {
+      expect(portails(poser(peint(2, p(4, 3), p(16, 16)), 'haie', p(3, 9), p(17, 9)).etat)).toHaveLength(1);
+      const e = peint(2);
+      const un = enChaine(e, { genre: 'trace', type: 'haie' }, p(4, 6), p(15, 6));
+      expect(un.avis).toBe('Un portail est posé dans la clôture.');
+      const sans = ok(M.supprimerPortail(un.etat, portails(un.etat)[0]!.id)).etat;
+      const deux = M.avancerChaine(sans, un.chaine, p(15, 12));
+      if (!deux.ok) throw new Error(deux.raison);
+      expect(portails(deux.etat)).toHaveLength(0);
+      const trois = M.avancerChaine(deux.etat, deux.chaine, p(4, 12));
+      expect(trois.ok && portails(trois.etat)).toHaveLength(1);
+      if (trois.ok) juste(trois.etat);
+    });
+    it('rien au bord d’une cour, au milieu d’une cour, ni si elle finit sur le chemin', () => {
+      const cour = geler(ok(M.peindreSol(vide(), Array.from({ length: 400 }, (_, i) => ({ x: 10 + (i % 20), y: 10 + Math.floor(i / 20) })), 'paves')).etat);
+      for (const pts of [[p(3, 5), p(17, 5)], [p(3, 5.3), p(17, 4.8)], [p(5.2, 5.2), p(14.8, 5.2), p(14.8, 14.8), p(5.2, 14.8), p(5.2, 5.2)], [p(3, 10), p(17, 10)]]) {
+        const r = poser(cour, 'cloture_piquets', ...pts);
+        expect([r.avis, portails(r.etat)]).toEqual([undefined, []]);
+      }
+      expect(portails(poser(peint(3), 'haie', p(3, 9), p(10, 9)).etat)).toEqual([]);
+    });
+    it('aussi quand on la copie ou la déplace dessus', () => {
+      const e = poser(peint(2), 'haie', p(12, 4), p(18, 4)).etat;
+      const r = ok(M.deplacerTrace(e, e.traces[0]!.id, p(-5, 0)));
+      expect([r.avis, portails(r.etat).length]).toEqual(['Un portail est posé dans la clôture.', 1]);
+      expect(portails(ok(M.dupliquerTrace(e, e.traces[0]!.id, p(-5, 2))).etat)).toHaveLength(1);
+      juste(r.etat);
+    });
+  });
   it('annuler ne referme pas un portail', () => {
     const h = M.pousser(M.pousser(M.creerHistorique(avec), ok(M.fermerBattant(avec, id)).etat), ok(M.peindreSol(ok(M.fermerBattant(avec, id)).etat, [{ x: 2, y: 2 }], 'bois')).etat);
     expect(M.battantDe(M.annuler(h).present, id)!.ouverte).toBe(false);
@@ -315,6 +362,11 @@ describe('au hasard', () => {
     gomme: (e, a) => M.gommerSol(e, M.casesPinceauSol(e, [point(a), point(a)], 2)),
     maison: (e, a) => { const q = point(a); return tracerPiece(e, q, p(q.x + a.entre(3, 7), q.y + a.entre(3, 7))); },
     cloture: (e, a) => M.creerTraceObjet(e, { type: a.choix(['haie', 'cloture_piquets', 'muret_pierre']), points: [point(a), point(a)] }),
+    enclos: (e, a) => {
+      let r: M.ResultatChaine = M.avancerChaine(e, M.nouvelleChaine({ genre: 'trace', type: a.choix(['haie', 'cloture_piquets']) }), d(a.entre(2, 40), a.entre(4, 38)));
+      for (let k = 0; k < 3 && r.ok; k++) { const s: M.ResultatChaine = M.avancerChaine(r.etat, r.chaine, d(a.entre(2, 40), a.entre(4, 38))); if (!s.ok) break; r = s; }
+      return r;
+    },
     portail: (e, a) => (e.traces.length ? M.poserPortail(e, { traceId: a.choix(e.traces).id, ou: point(a), largeur: a.entre(0.5, 5) }) : null),
     glisser: (e, a) => (portails(e).length ? M.glisserPortail(e, a.choix(portails(e)).id, point(a)) : null),
     battant: (e, a) => (portails(e).length ? a.choix([M.basculerBattant, M.barrerPorte, M.debarrerPorte])(e, a.choix(portails(e)).id) : null),
