@@ -44,6 +44,8 @@ export interface Activite {
   cuit?: true;
   /** Heures qui restent à cette occupation, si elle a une durée. */
   reste?: number;
+  /** Oisif parce qu'on l'a envoyé là : il y reste un moment (`reste`) avant de reprendre ses ordres. */
+  halte?: true;
   /** Ordre auquel cette occupation obéit. */
   ordre?: string;
 }
@@ -139,6 +141,12 @@ export interface Personne {
   passage?: string;
   /** Celui avec qui il porte une poutre ou un meuble lourd : la charge pèse moitié moins. Personne ne le remplit avant l'étape 3 (ouvriers). */
   aDeux?: string;
+  /** Part de la minute en cours déjà passée quand il a pris ce chemin (0..1) : il part de là où on le voit, sans saut. */
+  entame?: number;
+  /** Il cherche encore son chemin : minutes déjà passées à chercher. */
+  cherche?: number;
+  /** Son chemin enjambe une clôture basse, faute de mieux. */
+  enjambe?: true;
   /** Minutes passées à attendre son tour devant une porte. */
   file?: number;
   /** Mètres parcourus (repart de zéro tous les mille) : pour que les jambes suivent le sol. */
@@ -179,7 +187,8 @@ export interface Stock {
 }
 
 /** Étapes d'un chantier de maison, dans l'ordre ; puis l'ouvrage d'un meuble ou d'un objet, et sa pose. */
-export type IdEtape = 'fondations' | 'murs' | 'charpente' | 'toit' | 'ouvertures' | 'sols' | 'ouvrage' | 'pose';
+export type EtapeMaison = 'piquets' | 'fondations' | 'murs_bas' | 'murs' | 'charpente' | 'toit_bas' | 'toit' | 'portes' | 'fenetres' | 'sols';
+export type IdEtape = EtapeMaison | 'ouvrage' | 'pose';
 
 /** Un meuble, un objet du dehors ou un tracé qui existe pour de bon. */
 export interface Fait {
@@ -239,7 +248,7 @@ export interface Lettre {
   lue?: true;
 }
 
-export type GenreTache = 'abattre' | 'enlever_rocher' | 'deplacer_rocher' | 'debroussailler' | 'glaner';
+export type GenreTache = 'arracher_souche' | 'abattre' | 'enlever_rocher' | 'deplacer_rocher' | 'debroussailler' | 'glaner';
 /** Priorité donnée par le joueur : 1 basse, 2 normale, 3 haute. */
 export type Priorite = 1 | 2 | 3;
 
@@ -251,6 +260,8 @@ export interface Tache {
   /** Sauvage ou objet planté visé. */
   sauvageId?: string;
   exterieurId?: string;
+  /** Souche visée (`MarqueSol`). */
+  marqueId?: string;
   x: number;
   y: number;
   /** Place que prend la chose visée, en mètres. */
@@ -308,7 +319,7 @@ export interface Fruitier {
   fait: number;
 }
 
-/** Marque laissée au sol par le travail ; elle s'efface avec le temps (l'herbe repousse). */
+/** Marque laissée au sol par le travail. L'herbe recouvre la terre nue ; une souche reste jusqu'à ce qu'on l'arrache (décision du créateur). */
 export interface MarqueSol {
   id: string;
   genre: 'souche' | 'terre_nue';
@@ -325,8 +336,9 @@ export type Cause = 'depart' | 'recolte' | 'fabrique' | 'rendu' | 'mange' | 'bru
 
 /** Les derniers pas de quelqu'un dans la neige. */
 export interface PisteGens {
-  /** Identifiant de la personne. */
   id: string;
+  /** Identifiant de la personne. */
+  qui: string;
   graine: number;
   /** Mètres déjà oubliés au début. */
   depart: number;
@@ -342,6 +354,14 @@ export interface TrajetFoule {
 }
 
 export interface Simulation {
+  /**
+   * Ce qui tourne, morceau par morceau (chapitre 3). Tant que ce champ est là, il n'y a ni besoins ni chantiers : tout ce qui est posé
+   * existe aussitôt.
+   *   `deplacements` : le personnage marche, rien d'autre (`placerJoueur`).
+   *   `recolte` : il abat, ramasse, cultive et range dans les réserves (`commencerRecolte`).
+   * Absent : tout tourne (`commencer`).
+   */
+  seulement?: 'deplacements' | 'recolte';
   /** Pas vécus depuis le début. */
   pas: number;
   personnes: readonly Personne[];

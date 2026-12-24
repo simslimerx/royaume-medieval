@@ -1,0 +1,93 @@
+import type { IdRessource } from '../donnees/ressources';
+import type { EtatJeu } from '../jeu/contrat';
+import { estBuisson, sauvageDe } from '../modele';
+import { rayonSauvage } from '../modele/monde';
+import type { Vec } from '../rendu/contrat';
+import { type Designation, ajouterTache, preparer } from './designation';
+import { OUTILS } from './donnees/chantiers';
+import { ID_JOUEUR } from './donnees/depart';
+import { type IdGlanage, RAMASSAGE } from './donnees/travaux';
+import { vigueur } from './gens';
+import { caseLibre, grilleDe } from './grille';
+import { lire } from './lecture';
+import { entrees, ouvrir } from './monde';
+import type { Demande } from './taches';
+import { habilete, outilDe, raisonBlocage, travailDe } from './travaux';
+
+/** Ce que le joueur peut faire d'une chose qu'il touche : la petite carte « Couper, Ramasser ». */
+
+export type CibleRecolte = { sauvageId: string } | { exterieurId: string } | { marqueId: string };
+export interface ActionRecolte {
+  id: 'couper' | 'casser' | 'debroussailler' | 'arracher' | 'ramasser' | 'cueillir';
+  /** « Couper ». */
+  nom: string;
+  /** À passer à `ordonner(etat, ID_JOUEUR, demande)`. */
+  demande: Demande;
+  possible: boolean;
+  /** Pourquoi on ne peut pas, en une phrase. */
+  raison?: string;
+  /** Ce que cela rapportera. */
+  donne: readonly (readonly [IdRessource, number])[];
+  /** Heures de jeu que cela lui prendra une fois sur place, avec l'outil qu'il a. */
+  heures: number;
+  /** Déjà demandé : la tâche à annuler, et ce qui en est fait (0..1). */
+  tacheId?: string;
+  avancement?: number;
+}
+
+const NOMS = { couper: 'Couper', casser: 'Casser', debroussailler: 'Débroussailler', arracher: 'Arracher la souche', cueillir: 'Cueillir les fruits' } as const;
+const RAMASSER = { bois: 'Ramasser des branches', pierre: 'Ramasser des pierres', fruits: 'Ramasser des baies' } as const;
+
+/** Les actions possibles ou non, dans l'ordre où les proposer. Vide : rien à récolter ici, ou ce morceau du jeu n'est pas encore là. */
+export function actionsSur(etat: EtatJeu, cible: CibleRecolte): ActionRecolte[] {
+  const m = lire(etat);
+  const joueur = m?.sim.personnes.find((p) => p.id === ID_JOUEUR);
+  if (!m || !joueur || m.sim.seulement === 'deplacements') return [];
+  const g = grilleDe(m.etat);
+
+  const action = (id: ActionRecolte['id'], nom: string, d: Designation): ActionRecolte => {
+    const n = preparer(m.etat, d);
+    if ('raison' in n) return { id, nom, demande: d, possible: false, raison: n.raison, donne: [], heures: 0 };
+    const la = n.genre === 'glaner' ? undefined : m.sim.taches.find((t) => t.genre === n.genre && t.sauvageId === n.sauvageId && t.exterieurId === n.exterieurId && t.marqueId === n.marqueId);
+    // On l'essaie sur une copie : les mêmes règles que pour de vrai, saison et outils compris.
+    const essai = ouvrir(m.etat);
+    const t = travailDe(essai, `t:${ajouterTache(essai, n, 2)}`)!;
+    const raison = raisonBlocage(essai, t, ID_JOUEUR);
+    const sorte = outilDe(essai, joueur);
+    const allure = habilete(joueur, t) * vigueur(joueur) * (n.genre !== 'glaner' && sorte ? OUTILS[sorte].efficacite : 1);
+    return { id, nom, demande: d, possible: !raison, ...(raison && { raison }), donne: entrees(n.produit), heures: (n.heures - (la?.fait ?? 0)) / allure, ...(la && { tacheId: la.id, avancement: la.fait / la.heures }) };
+  };
+  if ('marqueId' in cible) return m.sim.marques.some((x) => x.id === cible.marqueId && x.genre === 'souche') ? [action('arracher', NOMS.arracher, { genre: 'arracher_souche', marqueId: cible.marqueId })] : [];
+  if ('exterieurId' in cible) {
+    const couper = action('couper', NOMS.couper, { genre: 'abattre', exterieurId: cible.exterieurId });
+    if (!couper.donne.length) return [];
+    const t = travailDe(m, `f:${cible.exterieurId}`);
+    if (!t) return [couper];
+    const raison = raisonBlocage(m, t, ID_JOUEUR);
+    return [{ id: 'cueillir', nom: NOMS.cueillir, demande: { genre: 'cueillir', exterieurId: cible.exterieurId }, possible: !raison, ...(raison && { raison }), donne: [], heures: (t.heures - t.fait) / (habilete(joueur, t) * vigueur(joueur)), avancement: t.fait / t.heures }, couper];
+  }
+  const s = sauvageDe(m.etat, cible.sauvageId);
+  if (!s) return [];
+  /** Au pied de la chose, du côté d'où il vient. */
+  const pied = (): Vec => {
+    const d = Math.hypot(joueur.x - s.x, joueur.y - s.y) || 1;
+    const r = rayonSauvage(s) + 0.6;
+    const p = { x: s.x + ((joueur.x - s.x) / d) * r, y: s.y + ((joueur.y - s.y) / d) * r };
+    return caseLibre(g, p, 3) ?? p;
+  };
+  const ramasser = (ressource: IdGlanage & keyof typeof RAMASSAGE): ActionRecolte => action('ramasser', RAMASSER[ressource], { genre: 'glaner', ressource, point: pied(), quantite: RAMASSAGE[ressource] });
+  if (s.sorte === 'arbre') return [action('couper', NOMS.couper, { genre: 'abattre', sauvageId: s.id }), ramasser('bois')];
+  if (s.sorte === 'rocher') return [action('casser', NOMS.casser, { genre: 'enlever_rocher', sauvageId: s.id }), ramasser('pierre')];
+  return estBuisson(s) ? [ramasser('fruits'), action('debroussailler', NOMS.debroussailler, { genre: 'debroussailler', sauvageId: s.id })] : [];
+}
+
+/** La souche sous le doigt, la plus proche ; null sinon. Le modèle ne connaît pas les souches : elles sont à la simulation. */
+export function soucheSous(etat: EtatJeu, point: Vec, tolerance: number): string | null {
+  let mieux: string | null = null;
+  let d = Infinity;
+  for (const x of etat.simulation?.marques ?? []) {
+    const e = Math.hypot(x.x - point.x, x.y - point.y) - x.rayon;
+    if (x.genre === 'souche' && e <= tolerance && e < d) [mieux, d] = [x.id, e];
+  }
+  return mieux;
+}

@@ -7,15 +7,15 @@ import { gene, rayonSauvage, sauvagesPres } from '../modele/monde';
 import { rayonGenant } from '../modele/regles';
 import type { EtatJeu } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
-import { acheverParcelle, attenteSemis, grainesVoulues, peutSemer, travailParcelle } from './champs';
+import { acheverParcelle, attenteSemis, grainesVoulues, moissonner, peutSemer, travailParcelle } from './champs';
 import type { IdMetier } from '../donnees/metiers';
 import { PHRASES_MOTIF } from './chemin';
-import { attenteDePose, besoinDe, heuresPossibles, nomMetier, ouvrerChantier, posteDeTravail, saitFaire } from './chantiers';
+import { attenteDePose, besoinDe, heuresPossibles, materiauxAttendus, nomMetier, phaseEntamee, ouvrerChantier, posteDeTravail, saitFaire } from './chantiers';
 import { HEURES_AVANCE, OU_TROUVER, OUTILS } from './donnees/chantiers';
 import type { Consigne, GenreTravail, Personne, Priorite, Stock, Tache } from './contrat';
 import { CAPACITE_PORTAGE, FEU, FROIDEUR_FEU, HABILETE_ORDINAIRE } from './donnees/besoins';
 import { AVEC_ARTICLE } from './donnees/ressources';
-import { CULTURES, DISTANCE_REFERENCE, FRUITIERS, GLANAGE, HEURES_JOURNEE, type IdGlanage, POIDS_IMPORTANCE, REPOUSSE, TRAVAUX, URGENCE_FAIM, VERGER } from './donnees/travaux';
+import { CULTURES, DISTANCE_REFERENCE, FRUITIERS, GLANAGE, HEURES_JOURNEE, type IdGlanage, POIDS_IMPORTANCE, REPOUSSE, TRAVAUX, URGENCE_FAIM, URGENCE_FEU, VERGER } from './donnees/travaux';
 import { type Monde, MINUTES_JOUR, RIEN, changer, entrees, froideur, grille, nouvelId, noter, quantite, remplacer, retirer } from './monde';
 import { chargeDe, phraseSansPlace, placePour, poserASol, prendre, rationsDe, stockDe, tientDansLeSac } from './stocks';
 
@@ -35,6 +35,8 @@ export interface Travail {
   /** Heures en tout et déjà faites (0 et 0 pour un transport). */
   heures: number;
   fait: number;
+  /** La suite immédiate d'un ouvrage commencé : la seconde moitié d'un mur. On la préfère à un nouvel ouvrage. */
+  entame?: true;
   /** Transport : ressource, stock de départ, destination (stock, ou parcelle). Absent : rien à porter, ou nulle part où aller. */
   /** Métier et niveau de l'ouvrage, quand ils viennent d'une recette. */
   metier?: IdMetier;
@@ -127,13 +129,13 @@ function dUnChantier(m: Monde, id: string): Travail | null {
   const base = { cle: `c:${id}`, priorite: c.priorite, ...posteDeTravail(m.etat, c, b) };
   if (c.etape === 'pose') return { ...base, genre: 'poser', heures: 0, fait: 0, ensemble: 1 };
   if (heuresPossibles(c, b) <= RIEN && c.fait < b.heures) return null;
-  return { ...base, genre: 'batir', heures: b.heures, fait: c.fait, ensemble: TRAVAUX.batir.ensemble, metier: b.metier, niveau: b.niveau };
+  return { ...base, genre: 'batir', heures: b.heures, fait: c.fait, ...(phaseEntamee(c) && { entame: true as const }), ensemble: TRAVAUX.batir.ensemble, metier: b.metier, niveau: b.niveau };
 }
 function apport(m: Monde, id: string): Travail | null {
   const c = m.sim.chantiers.find((x) => x.id === id);
   const b = c && besoinDe(m.etat, c);
   if (!c || !b) return null;
-  const manque = entrees(b.materiaux).filter(([r, q]) => quantite(c.apporte, r) < q - 1e-6).map(([r]) => r);
+  const manque = entrees(materiauxAttendus(m.etat, c)).filter(([r, q]) => quantite(c.apporte, r) < q - 1e-6).map(([r]) => r);
   if (!manque.length) return null;
   let t: Travail['transport'];
   for (const ressource of manque) {
@@ -186,7 +188,8 @@ export function tousLesTravaux(m: Monde): Travail[] {
     garder(apport(m, c.id));
   }
   garder(tailleOutil(m));
-  for (const s of m.sim.stocks) if (s.genre !== 'reserve') garder(s.genre === 'sol' ? rangement(m, s) : garnissage(m, s));
+  // Sans besoins, personne n'a froid : on ne garnit pas les feux.
+  for (const s of m.sim.stocks) if (s.genre === 'sol' || (s.genre === 'foyer' && !m.sim.seulement)) garder(s.genre === 'sol' ? rangement(m, s) : garnissage(m, s));
   return res;
 }
 
@@ -247,8 +250,7 @@ export function raisonBlocage(m: Monde, t: Travail, sauf?: string): string | nul
   if (estTransport(t.genre) && !t.transport) {
     if (t.genre === 'apporter_materiaux') {
       const c = m.sim.chantiers.find((x) => x.id === t.cle.slice(2))!;
-      const b = besoinDe(m.etat, c)!;
-      const r = entrees(b.materiaux).find(([x, q]) => quantite(c.apporte, x) < q - 1e-6)![0];
+      const r = entrees(materiauxAttendus(m.etat, c)).find(([x, q]) => quantite(c.apporte, x) < q - 1e-6)![0];
       return `Il manque ${AVEC_ARTICLE[r]} pour ce chantier : ${OU_TROUVER[r] ?? 'personne ne sait encore en faire ici'}.`;
     }
     if (t.genre === 'garnir_feu') return 'Plus de bois pour le feu : fais abattre un arbre.';
@@ -311,7 +313,7 @@ export function lePlusUtile(m: Monde, p: Personne, voulu: (t: Travail) => boolea
     const importance = POIDS_IMPORTANCE[m.sim.importances[t.genre] ?? 2] * POIDS_IMPORTANCE[t.priorite];
     const d = Math.hypot(t.x - p.x, t.y - p.y);
     // Finir ce qui est commencé plutôt que d'ouvrir dix chantiers.
-    return { t, note: (importance * f.utilite * habilete(p, t) * (t.fait > 0 ? 1.3 : 1) * (faim && nourrit(t) ? URGENCE_FAIM.poids : 1)) / (1 + d / DISTANCE_REFERENCE) };
+    return { t, note: (importance * f.utilite * habilete(p, t) * (t.fait > 0 || t.entame ? 1.3 : 1) * (faim && nourrit(t) ? URGENCE_FAIM.poids : 1) * (t.genre === 'garnir_feu' && froideur(m) >= FROIDEUR_FEU ? URGENCE_FEU : 1)) / (1 + d / DISTANCE_REFERENCE) };
   });
   notes.sort((a, b) => b.note - a.note || (a.t.cle < b.t.cle ? -1 : 1));
   for (const { t } of notes) if ((t.pour === undefined || t.pour === p.id) && auTravail(m, t.cle, p.id) < t.ensemble && !raisonBlocage(m, t, p.id)) return t;
@@ -340,9 +342,11 @@ export function ouvrer(m: Monde, t: Travail, heures: number, soin = 1): boolean 
   if (t.cle[0] === 't') {
     const tache = m.sim.taches.find((x) => x.id === id)!;
     remplacer(m.sim.taches, { ...tache, fait: Math.min(fait, t.heures) });
+    if (t.genre === 'glaner') ramasser(m, tache, Math.min(fait, t.heures));
     if (fini) acheverTache(m, tache);
   } else if (t.cle[0] === 'p') {
     const p = m.sim.parcelles.find((x) => x.id === id)!;
+    if (t.genre === 'recolter') moissonner(m, p, (Math.min(fait, t.heures) - p.fait) / t.heures);
     if (fini) acheverParcelle(m, p, t.genre as 'becher');
     else remplacer(m.sim.parcelles, { ...p, fait });
   } else {
@@ -357,12 +361,22 @@ function recolter(m: Monde, r: IdRessource, q: number, x: number, y: number): vo
   poserASol(m, r, q, x, y);
 }
 
+/** Ce qu'on ramasse se pose à terre pièce par pièce : interrompu, on garde ce qui est fait. */
+function ramasser(m: Monde, t: Tache, fait: number): void {
+  const pieces = (q: number, h: number): number => (h >= t.heures - RIEN ? q : Math.floor((q * h) / t.heures + 1e-9));
+  for (const [r, q] of entrees(t.produit)) {
+    const n = pieces(q, fait) - pieces(q, t.fait);
+    if (n > 0) recolter(m, r, n, t.x, t.y);
+  }
+}
 function acheverTache(m: Monde, t: Tache): void {
   if (t.genre === 'deplacer_rocher' && fauteDestination(m.etat, t.vers!, t.rayon, t.sauvageId)) return; // le joueur verra pourquoi
   retirer(m.sim.taches, t.id);
-  for (const [r, q] of entrees(t.produit)) recolter(m, r, q, t.x, t.y);
   if (t.genre === 'glaner') return;
+  for (const [r, q] of entrees(t.produit)) recolter(m, r, q, t.x, t.y);
+  if (t.genre === 'arracher_souche') m.sim.marques = m.sim.marques.filter((x) => x.id !== t.marqueId);
   m.sim.marques.push({ id: nouvelId(m, 'marque'), genre: t.genre === 'abattre' ? 'souche' : 'terre_nue', x: t.x, y: t.y, rayon: t.genre === 'abattre' ? Math.max(0.2, t.rayon) : t.rayon, depuis: m.sim.pas });
+  if (t.genre === 'arracher_souche') return;
   if (t.exterieurId !== undefined) {
     m.etat = { ...m.etat, exterieurs: m.etat.exterieurs.filter((e) => e.id !== t.exterieurId) };
     m.sim.enleves = [...m.sim.enleves, t.exterieurId];
@@ -373,9 +387,9 @@ function acheverTache(m: Monde, t: Tache): void {
   m.etat = { ...m.etat, carte: { ...carte, sauvages: [...carte.sauvages.filter((s) => s.id !== t.sauvageId), change] } };
 }
 
-/** Les souches pourrissent, l'herbe recouvre la terre nue. */
+/** L'herbe recouvre la terre nue. Une souche reste jusqu'à ce qu'on l'arrache. */
 export function repousser(m: Monde): void {
-  const reste = m.sim.marques.filter((x) => m.sim.pas - x.depuis < REPOUSSE[x.genre] * MINUTES_JOUR);
+  const reste = m.sim.marques.filter((x) => x.genre === 'souche' || m.sim.pas - x.depuis < REPOUSSE.terre_nue * MINUTES_JOUR);
   if (reste.length !== m.sim.marques.length) m.sim.marques = reste;
 }
 export const nomCulture = (id: keyof typeof CULTURES): string => CULTURES[id].nom;

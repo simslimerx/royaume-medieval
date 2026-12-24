@@ -167,6 +167,20 @@ const PLANCHES: Record<string, Planche> = {
       ];
     },
   },
+  // La hutte : son chantier, puis l'objet fini tel que le jeu le pose, au fil des saisons.
+  hutte: {
+    l: 3.8, h: 3.9, colonnes: 5, echelle: 92,
+    cases: () => [0, 1].flatMap((modele) => {
+      const nom = ['Feuillage', 'Sapin'][modele]!;
+      const finie = (): ObjetScene[] => creerExterieur('hutte_branches', 1.9, 1.85, 0, { graine: 4, modele });
+      return [
+        ...[0.25, 0.5, 0.75, 1].map((k) => ({ titre: `${nom} : chantier ${Math.round(k * 100)} %`, objets: en(creerHutte(4, { avancement: k, modele }), 1.9, 1.85) })),
+        { titre: `${nom} : objet fini, été`, objets: finie() },
+        ...['printemps', 'automne', 'hiver'].map((climat) => ({ titre: `${nom} : ${climat}`, climat, objets: finie() })),
+        { titre: `${nom} : nuit`, heure: 23, objets: finie() }, { titre: `${nom} : nuit d'hiver`, heure: 23, climat: 'hiver', objets: finie() },
+      ];
+    }),
+  },
   'babillard-outils': {
     l: 3.6, h: 3, colonnes: 5, echelle: 110,
     cases: () => [

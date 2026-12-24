@@ -14,6 +14,9 @@ const FORCE: Record<string, number> = {
 /** Sous verre : l'intérieur reste vert, seule la verrière se couvre. */
 const SOUS_VERRE: ReadonlySet<string> = new Set(['petite_serre', 'grande_serre']);
 
+/** Leur dessin porte déjà sa neige, branche par branche. */
+const NEIGE_PROPRE: ReadonlySet<string> = new Set(['hutte_branches']);
+
 /** Bassins et trous, dans le repère de l'objet. `part` : neige qui s'y tient une fois l'eau prise. */
 function eaux(type: string, modele: number, fiche: MobilierPose): Epargne[] {
   const { rayon: R, l, h } = fiche;
@@ -24,6 +27,7 @@ function eaux(type: string, modele: number, fiche: MobilierPose): Epargne[] {
 }
 
 export function mobilierSousLaNeige(type: string, objets: ObjetScene[], fiche: MobilierPose, modele: number, graine: number, surface?: TexteLibre, texte?: string): ObjetScene[] {
+  if (NEIGE_PROPRE.has(type)) return objets;
   const r = Math.max(fiche.rayon, Math.hypot(fiche.l, fiche.h) / 2) + 0.45 + (fiche.portee ?? 0);
   const boite: Boite = { x0: -r, y0: -r, x1: r, y1: r };
   const creux = eaux(type, modele, fiche);

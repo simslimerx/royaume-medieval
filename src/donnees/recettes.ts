@@ -1,6 +1,7 @@
 import type { IdFinition } from './finitions';
 import type { IdMetier } from './metiers';
 import type { IdRessource } from './ressources';
+import { ABRIS } from '../simulation/donnees/chantiers';
 
 /**
  * Toutes les recettes : ce qu'il faut de matériaux et de travail pour fabriquer ou construire.
@@ -478,6 +479,8 @@ export const RECETTES_EXTERIEUR: Readonly<Record<string, RecetteExterieur>> = {
   petite_serre: { par: 'objet', materiaux: { verre: 9, planches: 16, pierre: 10, clous: 3, graines_plants: 4 }, jours: 6, metier: 'charpentier' },
   grande_serre: { par: 'objet', materiaux: { verre: 34, fer: 18, plomb: 5, pierre_taillee: 15, graines_plants: 10 }, jours: 20, metier: 'forgeron' },
   // Réserves du dehors : l'abri, le bac ou la perche, jamais ce qu'on y range. La paille de la meule est sa couverture.
+  // Abri de fortune : sa recette est écrite une seule fois, avec ses règles.
+  hutte_branches: { par: 'objet', ...ABRIS.hutte_branches!.recette },
   bucher: { par: 'objet', materiaux: { bois: 10, paille: 3 }, jours: 1.5, metier: 'charpentier' },
   meule_foin: { par: 'objet', materiaux: { bois: 3, paille: 4 }, jours: 0.75, metier: 'paysan' },
   tas_pierres: { par: 'objet', materiaux: { bois: 2 }, jours: 0.5, metier: 'paysan' },

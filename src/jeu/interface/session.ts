@@ -7,7 +7,8 @@ import { seuilsVueLointaine } from '../moteur/camera';
 import { AttenteToits } from './attenteToits';
 import { CameraJeu } from './camera';
 import type { DeuxDoigts, EcouteurGestes } from './gestes';
-import { Partie } from './magasin';
+import { Partie, garderVu } from './magasin';
+import { Promeneur } from './promeneur';
 import { direDecouverte, direNature } from './nature';
 import { batir } from './outils/batir';
 import { Brosse, type ModeSol } from './outils/brosse';
@@ -49,6 +50,8 @@ const OUTILS: Record<NomOutil, Outil> = { regarder, batir, meubler, jardin, terr
 export const TIROIRS: Partial<Record<NomOutil | Onglet, NomTiroir>> = { meubler: 'meubles', jardin: 'jardin' };
 /** En deçà (px par mètre), un arbre est trop petit pour être touché. */
 const ECHELLE_NATURE = 6;
+/** En visite, un arbre se touche de plus près (px) : entre deux troncs, c'est le sol que l'on vise, pour y aller. */
+const PORTEE_VISITE = 6;
 /** Une pancarte en cours d'écriture. Le texte n'est enregistré qu'à la validation : un seul pas. */
 export interface Ecriture {
   cible: Choisie;
@@ -106,6 +109,8 @@ export class Session implements EcouteurGestes {
   readonly brosse = new Brosse();
   /** Tracés de coin en coin : murs, murets, clôtures, haies, chemins peints. */
   readonly trace = new Traceur(this);
+  /** Sur la carte : le personnage du joueur, qui va où l'on touche. */
+  readonly promeneur: Promeneur;
   /** Arbre, rocher, buisson sauvage ou lieu touché : on le montre et on l'explique, rien de plus. */
   nature: CibleNature | null = null;
   guides: Guides = { marques: [] };
@@ -149,6 +154,7 @@ export class Session implements EcouteurGestes {
   constructor(readonly partie: Partie = new Partie()) {
     this.camera = new CameraJeu(partie.etat.terrain, () => boiteTerrain(partie.etat));
     this.connus = new Set(partie.neuve ? [] : lieuxDecouverts(partie.etat).map((l) => l.id));
+    this.promeneur = new Promeneur(this);
     this.guetter();
     partie.ecouter(() => {
       this.guetter();
@@ -174,6 +180,7 @@ export class Session implements EcouteurGestes {
     const neufs = lieuxDecouverts(etat).filter((l) => !this.connus.has(l.id));
     if (!neufs.length) return;
     neufs.forEach((l) => this.connus.add(l.id));
+    this.version++;
     this.aDire.push(direDecouverte(neufs.map((l) => l.type)));
   }
   /** Ce qui sera dit quand la bulle sera libre. */
@@ -427,7 +434,7 @@ export class Session implements EcouteurGestes {
     this.ecriture = null;
     this.guides = { marques: [] };
     if (garder && e.retenu && e.retenu !== e.base) {
-      this.partie.valider(e.retenu);
+      this.partie.valider(e.retenu, e.base);
       this.partie.finir();
     }
     this.version++;
@@ -460,9 +467,9 @@ export class Session implements EcouteurGestes {
   }
 
   private dejaDit = '';
-  /** Une seule phrase à la fois ; la même ne revient pas tant que le joueur n'a rien fait d'autre. */
-  avis(tout: string, ton: Avis['ton'] = 'info'): void {
-    const texte = unePhrase(tout);
+  /** Une seule phrase à la fois, sauf `entier` : un avis court qui dit aussi quoi faire ; la même ne revient pas tant que le joueur n'a rien fait d'autre. */
+  avis(tout: string, ton: Avis['ton'] = 'info', entier = false): void {
+    const texte = entier ? tout : unePhrase(tout);
     if (!texte || texte === this.dejaDit) return;
     this.dejaDit = texte;
     this.message = { texte, ton, reste: Math.min(6, 2 + texte.length * 0.035) };
@@ -494,7 +501,11 @@ export class Session implements EcouteurGestes {
     const p = this.camera.versMonde(ecran);
     if (double && this.outil !== 'terrain') {
       const [c] = quoiSous(this.partie.etat, p, { tolerance: this.camera.metres(22) });
-      if (!c && !this.choseEn(p) && !this.natureEn(p)) return this.camera.recadrerTerrain();
+      if (!c && !this.choseEn(p) && !this.natureEn(p)) {
+        this.rebasculer?.();
+        this.rebasculer = null;
+        return this.camera.recadrerTerrain();
+      }
       if (this.outil === 'regarder' && this.souris) {
         this.rebasculer?.();
         this.rebasculer = null;
@@ -514,19 +525,23 @@ export class Session implements EcouteurGestes {
     }
     // Toucher la carte referme le tiroir ; l'outil peut en rouvrir un.
     this.tiroir = null;
+    const visite = this.outil === 'regarder';
+    // Ce qui répond au toucher se lit avant lui : une maison qui vient de s'ouvrir montre un sol, mais ce toucher n'était pas pour lui.
+    const visee = visite && regarder.viser(this, ecran);
     OUTILS[this.outil].toucher(this, ecran);
     this.selection.ici = this.selection.cible && p;
-    const visite = this.outil === 'regarder';
-    this.nature = this.selection.cible || this.lue || (visite && regarder.viser(this, ecran)) || this.outil === 'terrain' || this.outil === 'meubler' ? null : this.natureEn(p);
+    this.nature = this.selection.cible || this.lue || visee || this.outil === 'terrain' || this.outil === 'meubler' ? null : this.natureEn(p, visite && this.promeneur.present ? PORTEE_VISITE : undefined);
     const dit = this.nature && direNature(this.partie.etat, this.nature, visite);
     if (dit) this.avis(dit.phrase);
+    // Rien ici ne répond : c'est le sol, le personnage s'y rend.
+    if (visite && !visee && !this.lue && !this.nature && this.promeneur.present) this.rebasculer = this.promeneur.aller(p);
   }
   /** Vue de loin : les maisons ne sont plus que des dessins, leur toit ne s'ouvre pas. */
   private get deLoin(): boolean {
     return this.surLaCarte && this.camera.vue.echelle < seuilsVueLointaine(this.camera.largeur, this.camera.hauteur).loin;
   }
-  private natureEn(p: Vec): CibleNature | null {
-    return this.surLaCarte && this.camera.vue.echelle >= ECHELLE_NATURE ? (natureSous(this.partie.etat, p, { tolerance: this.camera.metres(22) })[0] ?? null) : null;
+  private natureEn(p: Vec, portee = 22): CibleNature | null {
+    return this.surLaCarte && this.camera.vue.echelle >= ECHELLE_NATURE ? (natureSous(this.partie.etat, p, { tolerance: this.camera.metres(portee) })[0] ?? null) : null;
   }
 
   /** Doigt maintenu : ouvre Construire sur la chose qui est dessous ; si on y est déjà, la prend, quel que soit l'onglet. */
@@ -803,6 +818,9 @@ export class Session implements EcouteurGestes {
   /** Fait avancer le temps, les animations et le défilement au bord. */
   avancer(dt: number): void {
     this.partie.avancer(dt);
+    // En marchant, on découvre : la brume se lève sans aucune commande.
+    this.guetter();
+    this.promeneur.suivre(dt);
     this.camera.avancer(dt);
     // La chose rattrape en douceur l'angle qu'il a fallu pour reconnaître le geste.
     const d = this.deuxDoigts;
@@ -851,6 +869,8 @@ export class Session implements EcouteurGestes {
   /** La bulle qu'on écrit se voit à tous les zooms. */
   affichage(): Affichage {
     const { apercu } = this.guides;
+    // Pendant un geste, les gens continuent leur vie.
+    const { horloge, simulation, portes } = this.partie.etat;
     const grille = this.outil === 'batir' || (!!this.geste && !this.carteAuDoigt);
     // Une maison ou une pièce choisie a ses ronds tout autour : les bulles de pancarte leur laissent la place.
     const choix = this.selection.cible?.genre;
@@ -858,7 +878,15 @@ export class Session implements EcouteurGestes {
     const z = this.camera.zone;
     const m = { haut: z.y0, gauche: z.x0, bas: this.camera.hauteur - z.y1, droite: this.camera.largeur - z.x1 };
     if (JSON.stringify(m) !== JSON.stringify(this.margesUtiles)) this.margesUtiles = m;
-    return { margesUtiles: this.margesUtiles, grille, toitsOuverts: this.toitsOuverts(), marques: this.marques(), ...(etiquettes && { etiquettes }), ...(this.outil === 'terrain' && !this.pinceau.vide && { zonePeinte: this.zonePeinte() }), ...(apercu && { apercu: { ...apercu, horloge: this.partie.etat.horloge } }) };
+    return { margesUtiles: this.margesUtiles, grille, toitsOuverts: this.toitsOuverts(), marques: this.marques(), ...(etiquettes && { etiquettes }), ...(this.outil === 'terrain' && !this.pinceau.vide && { zonePeinte: this.zonePeinte() }), ...(apercu && { apercu: { ...apercu, horloge, ...(simulation && { simulation }), ...(portes && { portes }), ...(this.vuPendant(apercu) && { carte: this.vuPendant(apercu)! }) } }) };
+  }
+
+  private memoVu: { apercu: unknown; present: unknown; carte: EtatJeu['carte'] } | null = null;
+  /** La carte d'un aperçu, avec la brume levée pendant le geste ; la même tant que rien ne change. */
+  private vuPendant(apercu: EtatJeu): EtatJeu['carte'] {
+    const present = this.partie.etat;
+    if (!this.memoVu || this.memoVu.apercu !== apercu.carte || this.memoVu.present !== present.carte) this.memoVu = { apercu: apercu.carte, present: present.carte, carte: garderVu(apercu, present) };
+    return this.memoVu.carte;
   }
 
   private zone: ZonePeinte | null = null;

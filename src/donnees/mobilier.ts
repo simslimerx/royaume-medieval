@@ -45,6 +45,8 @@ export interface MobilierPose extends Omit<ExterieurPose, 'categorie'> {
   /** Se fixe contre un mur : l'origine est sur le mur, l'objet avance vers y positif. */
   contreMur?: boolean;
   texteLibre?: TexteLibre;
+  /** Ce que c'est, en une ou deux phrases, quand le nom ne suffit pas. Sans chiffre : ils viennent des règles. */
+  notice?: string;
   /** Réserve d'extérieur : ce qu'elle garde, compté comme dans les meubles de réserve. */
   capacite?: CapaciteReserve;
 }
@@ -400,6 +402,18 @@ export const MOBILIER = {
     modeles: [{ nom: 'Nef de fer et de verre' }, { nom: 'Serre à lanternon' }, { nom: 'Voûte aux cercles de plomb' }],
   },
   // ---------------------------------------------------------------- Réserves d'extérieur
+  hutte_branches: {
+    nom: 'Hutte de branches',
+    categorie: 'mobilier',
+    niveau: 1,
+    mode: 'pose',
+    rayon: 1.35,
+    l: 2.1,
+    h: 2.4,
+    hauteur: 1.35,
+    modeles: [{ nom: 'Fougères et feuillage' }, { nom: 'Branches de sapin' }],
+    notice: 'Ton premier abri : des perches et des branchages, sans rien d’autre que du bois. On y dort mal et on y a encore froid, mais mieux que dehors.',
+  },
   bucher: {
     nom: 'Bûcher',
     categorie: 'mobilier',

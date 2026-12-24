@@ -23,6 +23,26 @@ describe('commencer', () => {
   });
 });
 
+describe('le feu', () => {
+  it('en hiver, on ne gèle pas à côté d’un tas de bois, même occupé ailleurs', () => {
+    let { e, d } = avec();
+    e = ok(tracerPiece(e, { x: d.x + 22, y: d.y + 12 }, { x: d.x + 26, y: d.y + 16 })).etat;
+    e = ok(M.poserOuvertureAuPoint(e, 'porte', { x: d.x + 24, y: d.y + 16 }, 1)).etat;
+    e = ok(M.poserMeuble(e, { type: 'foyer', point: { x: d.x + 24, y: d.y + 12.7 } })).etat;
+    e = pret(e);
+    e = { ...e, horloge: { ...e.horloge, jour: 42, heure: 8 } };
+    e = ok(S.designer(e, { genre: 'glaner', ressource: 'bois', point: proches(e, 'arbre', 1)[0]!, quantite: 50 }, 3)).etat;
+    let pire = 0;
+    for (let i = 0; i < 24 * 4; i++) {
+      e = S.avancer(e, 1);
+      pire = Math.max(pire, e.simulation!.personnes[0]!.besoins.froid);
+    }
+    expect(pire).toBeLessThan(1);
+    expect(e.simulation!.bilan.brule.bois).toBeGreaterThan(0);
+    verifierComptes(e);
+  });
+});
+
 describe('abattre, enlever, déplacer', () => {
   it('un arbre abattu disparaît, laisse sa souche et son bois ; sans bûcher, le jeu dit quoi faire', () => {
     const { e: e0, s } = designerProche(avec().e, 'arbre', 'abattre');
@@ -43,7 +63,13 @@ describe('abattre, enlever, déplacer', () => {
     e = S.avancer(ok(M.supprimerExterieur(e, id)).etat, 0.1);
     expect(S.quantiteDe(e, 'bois')).toBeCloseTo(avant + 5, 6);
     verifierComptes(e);
-    expect(S.marquesAuSol(jours(e, 30))).toEqual([]);
+    // Elle grise, mais reste là jusqu'à ce qu'on l'arrache.
+    let f = jours(e, 30);
+    expect(S.marquesAuSol(f)).toMatchObject([{ genre: 'souche', reste: 0 }]);
+    f = ok(S.ordonner(f, S.ID_JOUEUR, { genre: 'arracher_souche', marqueId: S.marquesAuSol(f)[0]!.id })).etat;
+    f = jours(f, 2);
+    expect(S.marquesAuSol(f).some((x) => x.genre === 'souche')).toBe(false);
+    verifierComptes(f);
   });
 
   it('un arbre planté s’abat aussi, et « annuler » ne le ramène pas ; ni l’arbre sauvage', () => {

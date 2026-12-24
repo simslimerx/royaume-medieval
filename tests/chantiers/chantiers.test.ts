@@ -1,4 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { explicationDe } from '../../src/catalogue/complet';
+import { coutsDe } from '../../src/catalogue/couts';
+import { MOBILIER } from '../../src/donnees/mobilier';
+import { recetteExterieur } from '../../src/economie';
+import { RAYONS_JARDIN, entrees } from '../../src/jeu/interface/tiroirs/contenus';
+import { creerExterieur } from '../../src/rendu/exterieur';
+import { ABRIS } from '../../src/simulation/donnees/chantiers';
 import type { Climat } from '../../src/carte/contrat';
 import { PLANS } from '../../src/donnees/plans';
 import { enregistrerOmbre } from '../../src/jeu/moteur/enregistreur';
@@ -147,6 +154,23 @@ describe('bois, pierre et campement', () => {
       expect(creerTas(t, 3, 0)).toEqual([]);
     }
   });
+  it('la hutte finie est exactement la fin de son chantier, et sa recette celle des règles', () => {
+    expect(recetteExterieur('hutte_branches')).toEqual({ par: 'objet', ...ABRIS.hutte_branches!.recette });
+    const f = MOBILIER.hutte_branches;
+    f.modeles.forEach((_, modele) => {
+      const dessins = [creerExterieur('hutte_branches', 0, 0, 0, { graine: 7, modele }), creerHutte(7, { modele, avancement: 1 })];
+      expect(dessins[0]!.map((o) => o.couche)).toEqual(dessins[1]!.map((o) => o.couche));
+      const ombre = (l: ObjetScene[]): unknown => enregistrerOmbre(l, envPourHeure(15)).maillage?.sommets;
+      expect(ombre(dessins[0]!)).toEqual(ombre(dessins[1]!));
+      verifier(dessins[0]!);
+    });
+    // Tiroir du jeu et page : elle y est d'elle-même, à la place du mobilier.
+    expect(entrees.filter((e) => e.id === 'hutte_branches' && RAYONS_JARDIN.find((r) => r.titre === 'Mobilier urbain')!.prend(e))).toHaveLength(1);
+    const e = entrees.find((x) => x.id === 'hutte_branches')!;
+    expect(coutsDe(e)[0]!.recette.materiaux).toEqual(ABRIS.hutte_branches!.recette.materiaux);
+    expect(explicationDe(e)).toMatch(/premier abri.*Une seule personne/);
+  });
+
   it('dresse la hutte, et n’éclaire que si le feu brûle', () => {
     for (const avancement of [0.2, 0.6, 1]) verifier(creerHutte(3, { avancement }));
     const lumieres = (etat: 'eteint' | 'braises' | 'allume'): number => creerFeuDeCamp(3, { etat }).flatMap((o) => o.lumieres?.(envPourHeure(23)) ?? []).reduce((s, l) => s + l.rayon * l.intensite, 0);

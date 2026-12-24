@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
-import { nouvellePersonne } from '../../src/simulation/taches';
+import { nouvellePersonne } from '../../src/simulation/gens';
 import { avec, brancher, designerProche, jours, ok, phrases, pret, proches, rallier, rect, refus } from './joueur';
 import { verifierComptes } from './verifier';
 import { tracerPiece } from '../modele/outils';

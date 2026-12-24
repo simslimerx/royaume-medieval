@@ -1,6 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
-
-vi.mock('../../src/donnees/exterieur', async (o) => (await import('./hutte')).avecHutte(await o<typeof import('../../src/donnees/exterieur')>()));
+import { describe, expect, it } from 'vitest';
 
 import * as S from '../../src/simulation';
 import { bonJoueur, brancher, jouer, nouvelle } from './joueur';
@@ -10,7 +8,7 @@ brancher();
 const DEBUT_HIVER = 38;
 
 describe('la première année', () => {
-  it.each([1, 2, 3, 6, 9, 12, 17, 20])('seul mais prévoyant, le joueur la passe : une hutte, un toit, un feu, assez à manger (pays %i)', { timeout: 60000 }, (graine) => {
+  it.each(Array.from({ length: 16 }, (_, i) => i + 1))('seul mais prévoyant, le joueur la passe : une hutte, un toit, un feu, assez à manger (pays %i)', { timeout: 60000 }, (graine) => {
     const a = jouer(nouvelle(graine), 60, bonJoueur());
     verifierComptes(a.etat);
     // Une hutte la première semaine, la cabane et son feu bien avant l'hiver.

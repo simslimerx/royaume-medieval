@@ -134,12 +134,14 @@ void main() {
 /** Deux étapes de l'année : au milieu du passage, l'ombre est celle des deux réunies. */
 const FS_SILHOUETTE = `${ENTETE}
 uniform sampler2D uA; uniform sampler2D uB; uniform float uMelange;
+/** Où écrire : l'ombre des arbres et des bêtes compte avec les murs ; celle des gens avec les meubles, pour ne pas les salir eux-mêmes. */
+uniform vec4 uCanal;
 in vec2 vUv; in vec2 vForces;
 out vec4 sortie;
 void main() {
   float a = texture(uA, vUv).a * vForces.x * min(1., 2. * (1. - uMelange));
   if (uMelange > 0.) a = max(a, texture(uB, vUv).a * vForces.y * min(1., 2. * uMelange));
-  sortie = vec4(0., 1., 0., 1.) * a;
+  sortie = uCanal * a;
 }`;
 
 /** Brouillard : son parchemin s'assombrit la nuit comme le reste, sans recevoir les lampes. */

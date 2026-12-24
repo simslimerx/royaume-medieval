@@ -10,6 +10,7 @@ import type { PortailPlace } from '../../modele/portails';
 import { espaceDe, estHalle } from '../../modele/halles';
 import { type PlanMaison, contoursExterieurs, estEnMurs, placerOuvertures, segmentsMur } from '../../modele/plan';
 import { contourSalle } from '../../modele/segments-graphe';
+import { gens, traces } from '../../simulation';
 import type { Couche, Env, Lumiere, Vec } from '../../rendu/contrat';
 import { texteLibreDe } from '../../donnees/mobilier';
 import { ancreTexteTrace } from '../../rendu/mobilier';
@@ -17,7 +18,7 @@ import { type Boite, aire, boite, decaler, tourner } from '../../rendu/formes';
 import { REFLET_METAL } from '../../rendu/metaux';
 import { PALETTE, lireCouleur, melanger } from '../../rendu/palette';
 import { PALEUR_APRES, PALEUR_AVANT, VOILE_NUIT, vacillement } from '../../rendu/pipeline';
-import type { Affichage, Camera, EtatJeu, Marque, Moteur, TracePose } from '../contrat';
+import type { Affichage, Camera, EtatJeu, Marque, Masque, Moteur, TracePose } from '../contrat';
 import { type Fiche, type Livraison, type OmbreFaite, type Partie, type Variante, cleImage } from './atelier';
 import { BLOC, type Bloc, Cadence, Jeu, Reserve, type Soleil, UTILE, autourDesBlocs, retardSoleil, trousSous, unir } from './blocs';
 import { CacheBorne } from './cache';
@@ -25,10 +26,12 @@ import { PALIERS_CARTE, TUILE, choisirPalier, ecranVersMonde, grilleDe, mondeVer
 import { Chantier, PRIORITE } from './chantier';
 import { Corbeille } from './corbeille';
 import { aplatsDe } from './dallages';
+import { Empreintes } from './empreintes';
 import { ETAPES, type Etape, situer } from './etapes';
+import { Foule, type PartGens, type Passant, lueurAura } from './foule';
 import { envDuJeu } from './heure';
 import { Chronometre, type Diagnostic, Finesse, PERIODE_VISEE, heureImage } from './diagnostic';
-import { ATTRIBUTS_LUMIERE, Atelier3D, FLOTTANTS_GUIDE, FLOTTANTS_IMAGE, FLOTTANTS_LUMIERE, Flux, type Image, type Passe, type Programme } from './gl';
+import { ATTRIBUTS_LUMIERE, Atelier3D, FLOTTANTS_GUIDE, FLOTTANTS_IMAGE, FLOTTANTS_LUMIERE, Flux, type Image, type Passe, type Programme, type Surface } from './gl';
 import { type Etiquette, type ModeEtiquettes, DESSOUS, HAUTEUR_PIED, LARGEUR_PIED, MARGES_DEFAUT, type Marges, POLICE, mesurerEtiquette, peindreEtiquette, peindrePied, rangerEtiquettes } from './etiquettes';
 import { type BlocForet, PALIER_FORET, cleForet } from './foret';
 import { ligne, marquer, peindreTexte, peindreZone, placeTexte, remplirForme } from './guides';
@@ -201,7 +204,7 @@ interface Scene {
   sol: TuilePosee[];
   trous: Boite[];
   /** Rang du premier collage au-dessus de l'eau, des buissons, des couronnes d'arbres. */
-  rangs: { sol: number; bas: number; haut: number };
+  rangs: { sol: number; meubles: number; murs: number; bas: number; gens: number; haut: number };
 }
 
 /** Un métal peut dépasser le blanc avant d'être assombri par la nuit : les blocs lui gardent cette marge. */
@@ -246,7 +249,15 @@ const SAUT_HEURE = 0.25;
 const BATTANTS_PRETS = 14;
 /** Portée de la lanterne d'une halle au-delà de son toit fermé (m). */
 const LUEUR_HALLE = 3.4;
+/** Un arbre et son ombre débordent au plus d'autant (m). */
+const PORTEE_ARBRE = 9;
+const elargir = (b: Boite, d: number): Boite => ({ x0: b.x0 - d, y0: b.y0 - d, x1: b.x1 + d, y1: b.y1 + d });
+const unir2 = (a: Boite | null, b: Boite | null): Boite | null => (b ? unir(a, b) : a);
 const PASSAGE_OMBRES = 480;
+/** Quand quelqu'un marche dans une vue fixe, écart minimal entre deux images (ms). */
+const PAS_MARCHE = 14;
+/** Sans passage d'ombres depuis ce temps-là (ms), préparer des blocs hors de l'écran en vaut la peine. */
+const SOLEIL_LENT = 2500;
 const CALME = 170;
 /** Blocs par image à partir desquels la carte graphique est jugée à l'aise. */
 const CADENCE_AISEE = 8;
@@ -257,8 +268,22 @@ const BLOCS_GARDES = 110;
 const BUDGET_ENVOI = 1_300_000;
 
 const adoucir = (t: number): number => t * t * (3 - 2 * t);
+/** La brume qui se lève en marchant ne compte pas ici : voir `zoneDecouverte`. */
+const memeCarte = (a: EtatJeu['carte'], b: EtatJeu['carte']): boolean => a === b || (!!a && !!b && a.possede === b.possede && a.sauvages === b.sauvages && a.graine === b.graine && a.taille === b.taille);
+/** Place (m) des cellules découvertes entre deux masques ; null s'ils disent pareil. */
+function zoneDecouverte(a: Masque | undefined, b: Masque | undefined): Boite | null {
+  if (a === b || !a || !b) return null;
+  let z: Boite | null = null;
+  b.lignes.forEach((l, y) => {
+    const v = a.lignes[y];
+    if (l === v) return;
+    for (let i = 0; i < l.length; i += 2) for (let x = l[i]!; x < l[i + 1]!; x++) if (!contientCase(a, x, y)) z = unir(z, { x0: x, y0: y, x1: x + 1, y1: y + 1 });
+  });
+  const c = COTE_CELLULE_BROUILLARD;
+  return z && { x0: (z as Boite).x0 * c, y0: (z as Boite).y0 * c, x1: (z as Boite).x1 * c, y1: (z as Boite).y1 * c };
+}
 /** Même terrain, à l'horloge près : le temps qui passe donne un nouvel état à chaque image sans rien changer d'autre. */
-const memeEtat = (a: EtatJeu | null, b: EtatJeu): boolean => a === b || (!!a && a.carte === b.carte && a.maisons === b.maisons && a.enceintes === b.enceintes && a.meubles === b.meubles && a.exterieurs === b.exterieurs && a.traces === b.traces && a.dallages === b.dallages && a.ponts === b.ponts && a.terrain === b.terrain);
+const memeEtat = (a: EtatJeu | null, b: EtatJeu): boolean => a === b || (!!a && memeCarte(a.carte, b.carte) && a.maisons === b.maisons && a.enceintes === b.enceintes && a.meubles === b.meubles && a.exterieurs === b.exterieurs && a.traces === b.traces && a.dallages === b.dallages && a.ponts === b.ponts && a.terrain === b.terrain);
 /** Portes et volets touchés. À part de `memeEtat` : les gens en ouvrent sans cesse, ce n'est pas construire. */
 const memesBattants = (a: EtatJeu | null, b: EtatJeu): boolean => a === b || (!!a && a.portes === b.portes && a.volets === b.volets);
 /** L'interface refait souvent ses marques à chaque image : on compare ce qu'elles disent. */
@@ -276,6 +301,8 @@ export class MoteurGl implements MoteurJeu {
   private fluxBlocs: Flux;
   private fluxTextes: Flux;
   private fluxLumieres: Flux;
+  /** Lumières qui bougent : la lueur du personnage du joueur. */
+  private fluxMobiles: Flux;
   private readonly flammes = new Float32Array(FLAMMES_MAX);
   private fluxGuides: Flux;
   private fluxGrille: Flux;
@@ -347,7 +374,7 @@ export class MoteurGl implements MoteurJeu {
   private fondu = false;
   private reporte = false;
   /** Grande retouche peinte en coulisse sur plusieurs images, puis montrée d'un coup. */
-  private lot: { jeu: Jeu; reste: { j: Jeu; bloc: Bloc }[]; faits: { bloc: Bloc; neuf: Bloc }[]; images: number } | null = null;
+  private lot: { jeu: Jeu; reste: { j: Jeu; bloc: Bloc }[]; faits: { bloc: Bloc; neuf: Bloc; /** Ce qui y change, tant que l'échange n'est pas fait. */ sale: Boite | null }[]; images: number } | null = null;
   /** Le contenu vient de changer (geste, toit) : tout ce qu'on en voit doit changer dans la même image. */
   private contenuChange = false;
   /** Dernières images reçues : ce qu'elles changent se peint à plein débit, même sans geste (au chargement). */
@@ -360,7 +387,7 @@ export class MoteurGl implements MoteurJeu {
   /** Scène dont les lumières sont affichées : elles changent en même temps que les blocs. */
   private eclairee: Scene | null = null;
   /** Dernière carte de lumière peinte. Attachée au monde, elle sert plusieurs images de suite si l'appareil peine. */
-  private carte: { zone: Boite; px: number; image: number; nuit: number; cle: string } | null = null;
+  private carte: { zone: Boite; px: number; image: number; nuit: number; cle: string; mobiles: string } | null = null;
   private toitsAvant: readonly string[] = [];
   private avant: { etat: EtatJeu; cx: number; cy: number; e: number; affichage: Affichage } | null = null;
   /** Quelque chose bouge tout seul à l'écran : fumée, flamme, lampe qui scintille. */
@@ -372,8 +399,6 @@ export class MoteurGl implements MoteurJeu {
   private dessineA = -Infinity;
   private activite = 0;
   private envDessine: Env | null = null;
-  private ombresEnRetard = false;
-  private ombresA = -Infinity;
   private retard = 0;
   private appels = 0;
   /** Part de nuit de la scène en place, arrondie au cran. */
@@ -407,16 +432,16 @@ export class MoteurGl implements MoteurJeu {
     this.fiches = new CacheBorne(500, (f) => this.fichesJetees.jeter(f));
     this.outils = new Atelier3D(gl);
     this.reserve = new Reserve(this.outils);
-    ({ fluxImages: this.fluxImages, fluxTampons: this.fluxTampons, fluxBlocs: this.fluxBlocs, fluxTextes: this.fluxTextes, fluxLumieres: this.fluxLumieres, fluxGuides: this.fluxGuides, fluxGrille: this.fluxGrille } = this.creerFlux());
+    ({ fluxImages: this.fluxImages, fluxTampons: this.fluxTampons, fluxBlocs: this.fluxBlocs, fluxTextes: this.fluxTextes, fluxLumieres: this.fluxLumieres, fluxMobiles: this.fluxMobiles, fluxGuides: this.fluxGuides, fluxGrille: this.fluxGrille } = this.creerFlux());
     this.chantier = new Chantier(options.ouvriers, options.sansOuvrier);
     canvas.addEventListener('webglcontextlost', this.surPerte);
     canvas.addEventListener('webglcontextrestored', this.surRetour);
   }
 
-  private creerFlux(): Record<'fluxImages' | 'fluxTampons' | 'fluxBlocs' | 'fluxTextes' | 'fluxLumieres' | 'fluxGuides' | 'fluxGrille', Flux> {
+  private creerFlux(): Record<'fluxImages' | 'fluxTampons' | 'fluxBlocs' | 'fluxTextes' | 'fluxLumieres' | 'fluxMobiles' | 'fluxGuides' | 'fluxGrille', Flux> {
     const { gl } = this;
     const images = (): Flux => new Flux(gl, FLOTTANTS_IMAGE, [4]);
-    return { fluxImages: images(), fluxTampons: images(), fluxBlocs: images(), fluxTextes: images(), fluxLumieres: new Flux(gl, FLOTTANTS_LUMIERE, ATTRIBUTS_LUMIERE), fluxGuides: new Flux(gl, FLOTTANTS_GUIDE, [4, 3, 4]), fluxGrille: new Flux(gl, 4, [4]) };
+    return { fluxImages: images(), fluxTampons: images(), fluxBlocs: images(), fluxTextes: images(), fluxLumieres: new Flux(gl, FLOTTANTS_LUMIERE, ATTRIBUTS_LUMIERE), fluxMobiles: new Flux(gl, FLOTTANTS_LUMIERE, ATTRIBUTS_LUMIERE), fluxGuides: new Flux(gl, FLOTTANTS_GUIDE, [4, 3, 4]), fluxGrille: new Flux(gl, 4, [4]) };
   }
 
   private readonly surPerte = (e: Event): void => {
@@ -441,7 +466,10 @@ export class MoteurGl implements MoteurJeu {
     this.suivis.clear();
     this.demandees.clear();
     this.reperes = [];
-    this.lot = null;
+    this.lot = this.passe = null;
+    this.foule = this.empreintes = null;
+    this.rodage = null;
+    this.doubles = [];
     this.eclairee = this.carte = null;
     this.aRefaire = true;
     this.outils = new Atelier3D(this.gl);
@@ -542,7 +570,19 @@ export class MoteurGl implements MoteurJeu {
     const vu = affichage.apercu ?? etat;
     const { heure } = etat.horloge;
     this.suivreMonde(vu, etat, camera);
-    if (!this.aRedessiner(vu, heure, camera, affichage, t)) return;
+    this.suivreGens(etat, camera, tempsS);
+    const { foule } = this;
+    // La brume se lève autour de qui marche : la scène suit, sans compter comme un geste du joueur.
+    const decouvert = vu.carte?.decouvert;
+    if (this.decouvert && decouvert !== this.decouvert) {
+      this.levee = unir2(this.levee, zoneDecouverte(this.decouvert, decouvert));
+      this.aRefaire = true;
+    }
+    this.decouvert = decouvert;
+    if (!this.aRedessiner(vu, heure, camera, affichage, t) && !(foule?.marche && t - this.dessineA >= PAS_MARCHE) && !(foule?.anime && t - this.dessineA >= CADENCE_REPOS.vivant) && !(this.rodage?.length && t - this.dessineA >= 30)) {
+      this.ombresAuCalme(t);
+      return;
+    }
     this.dessineA = t;
     this.retaille = false;
     // Seuls les gestes disent si l'appareil suit : au repos, on dessine peu et la mesure ne vaudrait rien.
@@ -572,7 +612,9 @@ export class MoteurGl implements MoteurJeu {
     const env = envDuJeu(heure, { pxParM: this.palier, temps: tempsS });
     const heures = Math.abs(heure - (this.envDessine?.heure ?? heure));
     if (Math.min(heures, 24 - heures) > SAUT_HEURE) this.sautSoleil = true;
-    this.soleil = env.ombre;
+    this.astre = env.ombre;
+    // Rien n'est encore peint : autant commencer au bon soleil.
+    if (!this.ancien && !this.jeu?.blocs.size) this.soleil = env.ombre;
     this.envDessine = env;
     const cran = env.nuit <= 0.004 ? 0 : Math.max(1, Math.round(env.nuit * CRANS_NUIT)) / CRANS_NUIT;
 
@@ -602,16 +644,24 @@ export class MoteurGl implements MoteurJeu {
       this.monter(vu, affichage, env, dt, t);
     }
     this.animer(vu, env, t);
+    this.suivreTraces(etat, t);
     this.peindreBlocs(t);
+    this.suivreOmbres(t);
     if (monde) {
       if (this.peints) this.poserRepere();
       this.echanger(t);
     }
     // Le doigt est levé et tout se prépare derrière l'image en place : la recomposer ne montrerait rien de neuf.
-    const inchange = this.enCoulisse && monde!.loin === 0 && !monde!.bouge && !this.fondu && t - this.activite >= CALME && this.composeL === this.canvas.width && t - this.composeA < 250;
+    const inchange = !foule?.marche && this.enCoulisse && monde!.loin === 0 && !monde!.bouge && !this.fondu && t - this.activite >= CALME && this.composeL === this.canvas.width && t - this.composeA < 250;
     if (!inchange) {
+      this.rodage ??= this.preparerRodage();
+      this.rodage.shift()?.();
+      this.peindreGens();
       this.afficherEcran(env, vu, t);
+      this.rendreDoubles();
+      if (foule) foule.anime = false;
       this.composeA = t;
+      this.ombresPretes = false;
       this.composeL = this.canvas.width;
       this.peindreGuides(vu, affichage, env, dt);
     }
@@ -631,6 +681,7 @@ export class MoteurGl implements MoteurJeu {
   private suivreMonde(etat: EtatJeu, vrai: EtatJeu, camera: Camera): void {
     const carte = carteDe(etat);
     if ((this.monde?.carte ?? null) !== carte) {
+      this.abandonnerPasse();
       for (const j of [this.jeu, this.ancien, this.prochain, this.ensemble]) this.rendreJeu(j);
       if (this.lot) for (const { neuf } of this.lot.faits) this.reserve.rendre(neuf.s);
       this.lot = null;
@@ -711,12 +762,13 @@ export class MoteurGl implements MoteurJeu {
     }
     this.recevoir(t);
     this.chantier.nouvelleListe();
-    this.aRefaire = this.manque = this.remuant = this.fondu = this.toitAttend = this.vivant = this.aFinir = this.aFinirIci = this.ombresEnRetard = this.contenuChange = false;
+    this.aRefaire = this.manque = this.remuant = this.fondu = this.toitAttend = this.vivant = this.aFinir = this.aFinirIci = this.contenuChange = false;
     const env = envDuJeu(heure, { temps: this.temps });
-    this.soleil = env.ombre;
+    this.astre = env.ombre;
     this.envDessine = env;
     if (m.loin >= 1 && this.scene) {
       // La vue détaillée n'est plus à l'écran : on rend sa mémoire.
+      this.abandonnerPasse();
       for (const j of [this.jeu, this.ancien, this.prochain]) this.rendreJeu(j);
       this.jeu = this.ancien = this.prochain = this.scene = this.eclairee = null;
       m.animaux.oublier();
@@ -835,12 +887,12 @@ export class MoteurGl implements MoteurJeu {
     this.repos = !reste && t - this.activite >= REPOS_APRES && !(this.aFinir && t - Math.max(this.activite, this.arriveeA) < 3000);
     // Un toit attend ses meubles et rien d'autre ne bouge : sans carte graphique, chaque image volerait du temps aux ouvriers.
     if (this.toitAttend && !this.fondu && t - this.activite >= CALME) return t - this.dessineA >= CADENCE_ATTENTE;
-    if (!this.repos) return true;
+    if (!this.repos || this.ombresPretes) return true;
     // Au repos : ce qui est animé continue de vivre, horloge en marche ou non ; sinon, à peine plus que les ombres qui avancent.
     const vivant = this.vivant;
     const charge = this.cadence.blocs < CADENCE_AISEE && this.chantier.enAttente > 0;
     if (t - this.dessineA < (vivant ? (charge ? CADENCE_ATTENTE : CADENCE_REPOS.vivant) : CADENCE_REPOS.calme)) return false;
-    return vivant || this.aFinir || this.ombresEnRetard || this.heureSeVoit(heure);
+    return vivant || this.aFinir || this.heureSeVoit(heure, t);
   }
 
   /** Portails des clôtures, à leur place, et s'ils sont ouverts. */
@@ -848,7 +900,7 @@ export class MoteurGl implements MoteurJeu {
     if (this.portails?.traces !== etat.traces) this.portails = { traces: etat.traces, liste: etat.traces.flatMap((t) => portailsPlaces(t).map((q) => ({ t, q }))) };
     if (!this.portails.liste.length) return [];
     const etats = etatsPortails(etat);
-    return this.portails.liste.map((x) => ({ ...x, but: etats[x.q.portail.id] ?? FERME }));
+    return this.portails.liste.map((x) => ({ ...x, but: this.foule?.tenus.has(x.q.portail.id) ? { ouverture: 1, barree: false } : (etats[x.q.portail.id] ?? FERME) }));
   }
   private portails: { traces: EtatJeu['traces']; liste: { t: TracePose; q: PortailPlace }[] } | null = null;
   private portailsVus = '';
@@ -869,14 +921,14 @@ export class MoteurGl implements MoteurJeu {
   }
 
   /** L'heure a-t-elle assez avancé pour qu'un œil le remarque : couleur du ciel, ou ombres déplacées d'un pixel ? */
-  private heureSeVoit(heure: number): boolean {
+  private heureSeVoit(heure: number, t: number): boolean {
     const d = this.envDessine;
     if (!d || !this.jeu) return true;
     if (heure === d.heure) return false;
     const e = envDuJeu(heure);
     if (e.ambiance !== d.ambiance || Math.abs(e.nuit - d.nuit) > 0.004) return true;
     if (this.scene?.horloges && Math.floor(heure * CRANS_HEURE) !== Math.floor(d.heure * CRANS_HEURE)) return true;
-    return retardSoleil(this.soleil, e.ombre, this.jeu.px) > RETARD_REPOS * this.ratio;
+    return !this.passe && t - this.passeA >= PASSAGE_OMBRES && retardSoleil(this.soleil, e.ombre, this.jeu.px) > RETARD_REPOS * this.ratio;
   }
 
   /** Suit la caméra ; vrai si la résolution des images doit changer. */
@@ -1333,7 +1385,7 @@ export class MoteurGl implements MoteurJeu {
     const { largeur, hauteur } = etat.terrain;
     this.limite = { x0: -DEBORD, y0: -DEBORD, x1: largeur + DEBORD, y1: hauteur + DEBORD };
     const avant = this.scene;
-    const s: Scene = { collages: [], ombres: [], lumieres: [], portees: [], flammes: [], cleLumieres: '', nbActeurs: 0, zone: { x0: z.x0 - m, y0: z.y0 - m, x1: z.x1 + m, y1: z.y1 + m }, palier: this.palier, nuit: this.nuit, soleil: env.ombre, solPret: false, heure: env.heure, horloges: false, cheminees: false, gain: 1, saison: monde?.cleSaison ?? '', part: monde?.saisons.part ?? 0, acteurs: [], forets: [], animaux: [], sol: [], trous: [], rangs: { sol: 0, bas: 0, haut: 0 } };
+    const s: Scene = { collages: [], ombres: [], lumieres: [], portees: [], flammes: [], cleLumieres: '', nbActeurs: 0, zone: { x0: z.x0 - m, y0: z.y0 - m, x1: z.x1 + m, y1: z.y1 + m }, palier: this.palier, nuit: this.nuit, soleil: env.ombre, solPret: false, heure: env.heure, horloges: false, cheminees: false, gain: 1, saison: monde?.cleSaison ?? '', part: monde?.saisons.part ?? 0, acteurs: [], forets: [], animaux: [], sol: [], trous: [], rangs: { sol: 0, meubles: 0, murs: 0, bas: 0, gens: 0, haut: 0 } };
     this.scene = s;
     if (monde) this.suivreChangements(monde, etat, affichage, t);
     let acteurs = this.rassembler(etat, affichage, s, dt, t);
@@ -1655,6 +1707,19 @@ export class MoteurGl implements MoteurJeu {
         }
       }
     }
+    // La brume s'est levée là : les blocs hors de la scène y montreraient encore un pays vide.
+    if (monde && this.levee) {
+      const z = elargir(this.levee, PORTEE_ARBRE);
+      for (const j of [this.jeu, this.ancien, this.prochain]) {
+        for (const [cle, b] of j?.blocs ?? []) {
+          const e = j!.emprise(b);
+          if (dansBoite(e, s.zone) || !seTouchent(z, e)) continue;
+          j!.blocs.delete(cle);
+          this.reserve.rendre(b.s);
+        }
+      }
+      this.levee = null;
+    }
     this.etatCompare = etat;
     const vieux = new Map<string, { empreinte: string; zone: Boite; pose: Pose }>();
     if (avant) {
@@ -1666,7 +1731,7 @@ export class MoteurGl implements MoteurJeu {
     const entier = this.remuant || (!!monde && !!avant && avant.nuit === s.nuit && avant.saison === s.saison);
     const salir = (zone: Boite): void => {
       this.contenuChange ||= entier;
-      for (const j of [this.jeu, this.ancien, this.prochain, this.ensemble]) j?.salir(zone, entier);
+      for (const j of [this.jeu, this.ancien, this.prochain, this.ensemble, this.passe?.jeu]) j?.salir(zone, entier);
     };
     const examiner = (u: Collage | OmbrePosee, a: Acteur, allonge: number): void => {
       const v = vieux.get(u.id);
@@ -1693,6 +1758,13 @@ export class MoteurGl implements MoteurJeu {
       const v = forets.get(f.b.cle);
       forets.delete(f.b.cle);
       if (v?.version === f.version) continue;
+      // Quelques arbres sortis de la brume : on ne repeint que ce coin-là, et rien ne presse.
+      if (v && f.b.brume && avant?.saison === s.saison) {
+        const z = elargir(f.b.brume, PORTEE_ARBRE);
+        f.b.brume = null;
+        for (const j of [this.jeu, this.ancien, this.prochain, this.passe?.jeu]) j?.salir(z, false);
+        continue;
+      }
       salir(f.zone);
       if (v) salir(v.zone);
     }
@@ -1869,7 +1941,8 @@ export class MoteurGl implements MoteurJeu {
     }
     const portails = this.portailsDe(etat);
     for (const { t, q, but } of portails) {
-      const ouverture = this.pousser(`g/${q.portail.id}`, but.ouverture, dt);
+      // Quelqu'un arrive : le battant s'écarte plus vite qu'il ne se referme.
+      const ouverture = this.pousser(`g/${q.portail.id}`, but.ouverture, this.foule?.tenus.has(q.portail.id) ? dt * 2.2 : dt);
       const { pose, place } = posePortail(t, q, { ouverture, barree: but.barree && ouverture === 0 });
       if (!envue(place.x0, place.y0, place.x1, place.y1)) continue;
       ajouter(sous(pose), place);
@@ -1912,7 +1985,7 @@ export class MoteurGl implements MoteurJeu {
     scene.animaux = blocs.flatMap((b) => animauxDuBloc(etat, b.bx, b.by)).filter(estVu);
     const pres = this.palier > PALIER_FORET;
     // De près, un petit atlas reste prêt : il bouche les trous, et sert dès qu'on recule.
-    if (!m.foret.monter(blocs, etat.carte!.decouvert, estVu, this.zone, pres ? 16 : this.palier, m.etape, m.voisine, () => this.presse(m)) && !pres) this.manque = true;
+    if (!m.foret.monter(blocs, etat.carte!.decouvert, estVu, this.zone, pres ? 16 : this.palier, m.etape, m.voisine, () => this.presse(m), this.levee) && !pres) this.manque = true;
     if (m.foret.reste) this.aRefaire = true;
     const allonge = Math.hypot(scene.soleil.dx, scene.soleil.dy) * 1.1;
     for (const { bx, by } of blocs) {
@@ -1998,7 +2071,10 @@ export class MoteurGl implements MoteurJeu {
     }
     for (const couche of COUCHES) {
       if (couche === 'plancher') s.rangs.sol = s.collages.length;
+      if (couche === 'meuble') s.rangs.meubles = s.collages.length;
+      if (couche === 'mur') s.rangs.murs = s.collages.length;
       if (couche === 'exterieurBas') s.rangs.bas = s.collages.length;
+      if (couche === 'exterieurHaut') s.rangs.gens = s.collages.length;
       if (couche === 'toit') s.rangs.haut = s.collages.length;
       for (const a of acteurs) {
         // La cheminée jette son ombre sur le toit ; les fenêtres luisent au pied du toit fermé.
@@ -2138,9 +2214,11 @@ export class MoteurGl implements MoteurJeu {
   private animer(etat: EtatJeu, env: Env, t: number): void {
     this.vivant = false;
     const { monde } = this;
+    const posees = this.repos && t - this.animeA < CADENCE_REPOS.vivant - 8;
+    if (!posees) this.animeA = t;
     if (monde) {
-      const zones = monde.animaux.avancer(this.scene!.animaux, (x, y) => estDecouvert(etat, x, y), this.zone, this.cam.echelle, this.ratio, this.temps, t, env, monde.dominante, this.cadence.blocs < 4 && !this.repos);
-      for (const z of zones ?? []) for (const j of [this.jeu, this.prochain]) j?.salir(z, true);
+      const zones = monde.animaux.avancer(this.scene!.animaux, (x, y) => estDecouvert(etat, x, y), this.zone, this.cam.echelle, this.ratio, this.temps, t, { ...env, ombre: this.soleil }, monde.dominante, this.cadence.blocs < 4 && !this.repos);
+      for (const z of zones ?? []) for (const j of [this.jeu, this.prochain, this.passe?.jeu]) j?.salir(z, true);
       this.vivant = monde.animaux.nombre > 0;
     }
     // Une carte graphique à la peine garde des feux vivants, mais les anime moins souvent, et chacun son tour.
@@ -2150,6 +2228,8 @@ export class MoteurGl implements MoteurJeu {
       const f = c.film;
       if (!f || !seTouchent(c.zone, this.zone)) continue;
       this.vivant = true;
+      // Quelqu'un marche dans une vue au repos : les flammes gardent leur propre rythme, elles.
+      if (posees) continue;
       // Au repos, chaque image dessinée compte : le mouvement suit le temps exact, il ne saute pas de cran.
       const cadence = this.repos ? 1000 : f.cadence * allure;
       const etape = Math.floor((this.temps + (rang++ % 5) * 0.03) * cadence);
@@ -2162,6 +2242,7 @@ export class MoteurGl implements MoteurJeu {
       c.b = f.images[(i + 1) % nb]!;
       c.melange = t - i;
       this.jeu!.salir(c.zone, true);
+      this.passe?.jeu.salir(c.zone, true);
     }
   }
 
@@ -2224,21 +2305,6 @@ export class MoteurGl implements MoteurJeu {
     // Sans retouche en coulisse, les lumières de la nouvelle scène valent tout de suite.
     const urgents = this.contenuChange && !enLot ? this.urgentsVisibles() : [];
     if (!enLot) this.contenuChange = false;
-    // L'heure a sauté : toutes les ombres changent ensemble, en coulisse, au lieu de laisser un damier de jour et de nuit.
-    if (this.sautSoleil && !enLot && !this.enCoulisse) {
-      this.sautSoleil = false;
-      const reste = [...urgents];
-      for (const c of jeu.cases(this.zone, this.limite)) {
-        const bloc = jeu.lire(c.i, c.j);
-        if (bloc?.peint && !reste.some((q) => q.bloc === bloc) && retardSoleil(bloc.soleil, this.soleil, jeu.px) > RETARD_REPOS * this.ratio) reste.push({ j: jeu, bloc });
-      }
-      if (reste.length > 1) {
-        this.lot = { jeu, reste, faits: [], images: 0 };
-        this.avancerLot();
-        this.aFinir = this.aFinirIci = true;
-        return;
-      }
-    }
     if (urgents.length > this.cadence.blocs * 1.5 && this.eclairee !== s) {
       this.lot = { jeu, reste: urgents, faits: [], images: 0 };
       this.avancerLot();
@@ -2249,12 +2315,6 @@ export class MoteurGl implements MoteurJeu {
     if (!enLot) this.poserLumieres(s);
     const { zone, limite, soleil } = this;
     const file: { j: Jeu; b: Bloc | null; i: number; k: number; urgent: boolean; prio: number }[] = [];
-    // Au repos, les ombres avancent d'un pixel à la fois ; un passage commencé va jusqu'au bout.
-    // Deux passages par seconde au plus : au soleil couchant elles filent, et chaque passage repeint tout l'écran.
-    // Tant que la carte à pleine densité se peint en coulisse, elle seule compte : l'heure qui avance salit des blocs
-    // sans fin, et sur un appareil lent elle passait toujours devant.
-    const seuil = this.prochain ? Infinity : !this.repos || this.ombresEnRetard ? 0.6 : t - this.ombresA < PASSAGE_OMBRES ? Infinity : RETARD_REPOS * this.ratio;
-    let retards = 0;
     const examiner = (j: Jeu, z: Boite, base: number): void => {
       const cx = (zone.x0 + zone.x1) / 2 / j.cote - 0.5;
       const cy = (zone.y0 + zone.y1) / 2 / j.cote - 0.5;
@@ -2272,8 +2332,7 @@ export class MoteurGl implements MoteurJeu {
         const distance = Math.hypot(i - cx, k - cy) * 0.01;
         if (!b?.peint) file.push({ j, b, i, k, urgent: false, prio: base + distance });
         else if (b.sale) file.push({ j, b, i, k, urgent: b.urgent, prio: base + 1 + distance });
-        else if (retard > (j === this.ensemble && this.repos && !this.prochain ? 6 : seuil) || b.gain !== s.gain) {
-          retards++;
+        else if (retard > (j === this.ensemble ? 6 : 0.6) || b.gain !== s.gain) {
           file.push({ j, b, i, k, urgent: false, prio: base + 2 + 1 / (1 + retard) });
         }
       }
@@ -2284,10 +2343,10 @@ export class MoteurGl implements MoteurJeu {
     // les ombres que l'heure fait avancer : sinon son tour ne vient jamais, et un recul montre un terrain sans ses maisons.
     if (!monde) examiner(this.ensemble, limite, !this.ensemble.blocs.size ? 0 : this.remuant ? 10 : 1.5);
     if (this.prochain) examiner(this.prochain, zone, 0.4);
-    this.ombresEnRetard = retards > 0;
-    if (retards) this.ombresA = t;
-    this.aFinir = this.aFinirIci = enLot || file.length > retards;
-    if (!visibles && t - this.zoomA > CALME && file.length < 3) {
+    this.aFinir = this.aFinirIci = enLot || file.length > 0;
+    // Une marge autour de l'écran, au calme. Le soir, elle serait dépassée avant de servir : on attend que les ombres ralentissent.
+    const marge = !visibles && t - this.zoomA > CALME && file.length < 3 && !this.passe && t - this.passeA > SOLEIL_LENT;
+    if (marge) {
       const m = jeu.cote * 0.9;
       examiner(jeu, { x0: Math.max(s.zone.x0, zone.x0 - m), y0: Math.max(s.zone.y0, zone.y0 - m), x1: Math.min(s.zone.x1, zone.x1 + m), y1: Math.min(s.zone.y1, zone.y1 + m) }, 20);
     }
@@ -2301,8 +2360,7 @@ export class MoteurGl implements MoteurJeu {
     }
     file.sort((a, b) => Number(b.urgent) - Number(a.urgent) || a.prio - b.prio);
     const coulisse = this.enCoulisse;
-    // Au repos, personne n'attend : un passage d'ombres tient en une ou deux images au lieu de s'étirer sur dix.
-    const max = this.repos ? Math.max(8, this.cadence.blocs) : coulisse && t - this.activite >= CALME ? Math.max(3, this.cadence.blocs) : this.cadence.blocs;
+    const max = marge && t - this.activite >= CALME ? 2 : coulisse && t - this.activite >= CALME ? Math.max(3, this.cadence.blocs) : this.cadence.blocs;
     let effort = 0;
     for (const f of file) {
       if ((!f.urgent || coulisse) && effort >= max) break;
@@ -2332,8 +2390,261 @@ export class MoteurGl implements MoteurJeu {
     }
   }
 
-  /** L'heure vient de sauter : voir `SAUT_HEURE`. */
+  /** Les gens, et leurs pas dans la neige. Sur la carte seulement. */
+  private foule: Foule | null = null;
+  private empreintes: Empreintes | null = null;
+  private passants: readonly Passant[] = [];
+  /** Copies des morceaux de blocs où se trouve quelqu'un, le temps d'une image. */
+  private doubles: { j: Jeu; b: Bloc; x: number; y: number; r: Boite }[] = [];
+  private animeA = -Infinity;
+  private tracesA = -Infinity;
+
+  private decouvert: Masque | undefined;
+  /** Ce que la brume a découvert depuis la dernière scène (m). */
+  private levee: Boite | null = null;
+
+  /**
+   * Programmes qui ne servent que plus tard (nuit, brume, gens, quadrillage…). Une carte graphique ne les prépare vraiment qu'à leur
+   * premier dessin : à la tombée du soir, sept d'un coup figeaient l'écran un quart de seconde. Chacun dessine donc une fois, un
+   * par image, dès l'ouverture, avec les réglages qu'il aura. Ce qu'ils laissent à l'écran est aussitôt recouvert.
+   */
+  private rodage: (() => void)[] | null = null;
+  private preparerRodage(): (() => void)[] {
+    const { gl, outils } = this;
+    const [images, guides, grilles, lampes, silhouettes] = [new Flux(gl, FLOTTANTS_IMAGE, [4]), new Flux(gl, FLOTTANTS_GUIDE, [4, 3, 4]), new Flux(gl, 4, [4]), new Flux(gl, FLOTTANTS_LUMIERE, ATTRIBUTS_LUMIERE), new Flux(gl, 7, [4, 3])];
+    images.ajouter(-1, -1, 0, 0, 3, -1, 1, 0, -1, 3, 0, 1);
+    grilles.ajouter(-1, -1, 0, 0, 3, -1, 1, 0, -1, 3, 0, 1);
+    silhouettes.ajouter(-1, -1, 0, 0, 0, 1, 1, 3, -1, 1, 0, 0, 1, 1, -1, 3, 0, 1, 0, 1, 1);
+    for (const [x, y] of [[0, 0], [9, 0], [0, 9]] as const) guides.ajouter(x, y, 0, 0, 0, 1, 0, 1, 1, 1, 1);
+    ecrireLumiere(lampes, { l: { x: 0, y: 0, rayon: 1, couleur: '#fff', intensite: 1 }, part: 1 }, 0);
+    for (const f of [images, guides, grilles, lampes, silhouettes]) f.envoyer();
+    const textures = (): void => {
+      for (const n of [2, 1, 0]) {
+        gl.activeTexture(gl.TEXTURE0 + n);
+        gl.bindTexture(gl.TEXTURE_2D, this.uni('#ffffff').tex);
+      }
+    };
+    /** Un seul pixel, sur la même sorte de surface qu'en vrai. */
+    const ecran = (): void => {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(0, 0, 1, 1);
+    };
+    const dessiner = (p: Programme, f: Flux, regler: (u: Programme['u']) => void): void => {
+      textures();
+      const u = this.utiliser(p);
+      if (u.uCamera) gl.uniform4f(u.uCamera, 1, 1, 0, 0);
+      if (u.uA) gl.uniform1i(u.uA, 0);
+      if (u.uB) gl.uniform1i(u.uB, 1);
+      regler(u);
+      gl.bindVertexArray(f.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, f.sommets);
+      gl.disable(gl.SCISSOR_TEST);
+      gl.colorMask(true, true, true, true);
+      gl.enable(gl.BLEND);
+      gl.blendEquation(gl.FUNC_ADD);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    };
+    const lampe = (passe: Passe, melange: () => void, surEcran = false) => (): void => {
+      if (surEcran) ecran();
+      else outils.viser(outils.surfaces.lumiere, 32, 16);
+      gl.enable(gl.BLEND);
+      gl.blendEquation(gl.FUNC_ADD);
+      melange();
+      dessiner(outils.lumiere[passe], lampes, (u) => {
+        gl.uniform1f(u.uPx!, 8);
+        gl.uniform1f(u.uNuit!, 1);
+        if (u['uFlammes[0]']) gl.uniform4fv(u['uFlammes[0]'], this.flammes);
+      });
+    };
+    const poserEcran = (mode: 'sombre' | 'eclaire', fondu: boolean) => (): void => {
+      ecran();
+      if (fondu) {
+        gl.enable(gl.BLEND);
+        gl.blendColor(0, 0, 0, 0.5);
+        gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
+      } else gl.disable(gl.BLEND);
+      dessiner(outils.ecran[mode], images, (u) => {
+        gl.uniform3f(u.uFond!, 0, 0, 0);
+        gl.uniform1f(u.uGain!, 1);
+        if (u.uLumiere) gl.uniform1i(u.uLumiere, 1);
+        if (u.uCarte) gl.uniform4f(u.uCarte, 1, 1, 0, 0);
+      });
+    };
+    const ombre = (p: Programme, f: Flux, regler: (u: Programme['u']) => void) => (): void => {
+      outils.viser(outils.surfaces.ombres, BLOC / 2, BLOC / 2);
+      gl.enable(gl.BLEND);
+      gl.blendEquation(gl.MAX);
+      dessiner(p, f, regler);
+    };
+    const parDessus = (p: Programme, f: Flux, regler: (u: Programme['u']) => void = () => {}) => (): void => {
+      ecran();
+      dessiner(p, f, regler);
+    };
+    return [
+      lampe('lumiere', () => { gl.colorMask(true, true, true, false); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }),
+      lampe('voileRouge', () => { gl.colorMask(false, false, false, true); gl.blendFunc(gl.ONE, gl.ONE); }),
+      lampe('paleurPlus', () => gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR)),
+      lampe('paleurMoins', () => { gl.colorMask(true, true, false, false); gl.blendFunc(gl.ZERO, gl.SRC_COLOR); }),
+      lampe('voileVertBleu', () => { gl.colorMask(false, false, true, true); gl.blendFunc(gl.ONE, gl.ONE); }),
+      lampe('coeur', () => gl.blendFunc(gl.ONE, gl.ONE), true),
+      poserEcran('sombre', false), poserEcran('eclaire', false), poserEcran('sombre', true), poserEcran('eclaire', true),
+      ombre(outils.silhouette, silhouettes, (u) => { gl.uniform4f(u.uCanal!, 1, 1, 0, 1); gl.uniform1f(u.uMelange!, 0); }),
+      ombre(outils.tampon, images, (u) => gl.uniform4f(u.uCouleur!, 1, 0, 0, 1)),
+      parDessus(outils.voile, images, (u) => gl.uniform3f(u.uAmbiance!, 1, 1, 1)),
+      parDessus(outils.guide, guides, (u) => { gl.uniform2f(u.uTaille!, this.canvas.width, this.canvas.height); gl.uniform1f(u.uRatio!, 1); }),
+      parDessus(outils.grille, grilles, (u) => { gl.uniform1f(u.uPas!, 1); gl.uniform1f(u.uPx!, 1); gl.uniform1f(u.uRatio!, 1); }),
+      parDessus(outils.image, images, (u) => { gl.uniform1i(u.uOmbres!, 2); gl.uniform2f(u.uGain!, 1, 1); gl.uniform4f(u.uReglage!, 0, 1, 0, 0); }),
+      () => { for (const f of [images, guides, grilles, lampes, silhouettes]) { gl.deleteBuffer(f.tampon); gl.deleteVertexArray(f.vao); } },
+    ];
+  }
+
+  /** Lit où sont les gens. Avant de décider s'il faut redessiner : une vue fixe se réveille quand quelqu'un y marche. */
+  private suivreGens(etat: EtatJeu, camera: Camera, tempsS: number): void {
+    const { monde } = this;
+    if (!monde || !etat.simulation) {
+      if (this.foule?.vus.length) this.foule.suivre([], this.zone, 1, 1, 0, 0, 0, this.soleil, () => true);
+      this.passants = [];
+      return;
+    }
+    this.passants = gens(etat);
+    this.foule ??= new Foule(this.outils);
+    const avant = this.foule.tenus;
+    const zone = zoneVisible(camera, this.largeur, this.hauteur);
+    this.foule.suivre(monde.loin >= 1 ? [] : this.passants, zone, camera.echelle, this.ratio, tempsS, envDuJeu(etat.horloge.heure).nuit, monde.dominante.climat.neige, this.soleil,
+      (g) => g.lieu !== 'dehors' && g.maisonId !== undefined && (this.toits.get(g.maisonId)?.t ?? 1) >= 0.997);
+    // Quelqu'un prend ou lâche un portail : son battant bouge.
+    if (this.foule.tenus !== avant) this.aRefaire = true;
+  }
+
+  /**
+   * Ajoute les gens, sans toucher aux blocs : le petit morceau de bloc qu'ils occupent est repeint dans une copie, par le même
+   * peintre et sur les mêmes pixels, avec eux à leur place entre les couches.
+   */
+  private peindreGens(): void {
+    const foule = this.foule;
+    const j = this.enCoulisse ? this.ancien : this.jeu;
+    if (!foule?.vus.length || !j || !this.scene?.solPret) return;
+    this.preparerTampons();
+    for (const v of foule.vus) {
+      for (const c of j.cases(v.zone, this.limite)) {
+        const b = j.lire(c.i, c.j);
+        if (!b?.peint || b.ne === Infinity) continue;
+        const [x, y] = [c.i * j.cote, c.j * j.cote];
+        const r = { x0: Math.max(v.zone.x0, x), y0: Math.max(v.zone.y0, y), x1: Math.min(v.zone.x1, x + j.cote), y1: Math.min(v.zone.y1, y + j.cote) };
+        const double: Bloc = { ...b, s: this.reserve.prendre(), sale: r, gain: this.scene.gain, soleil: this.soleil };
+        // Ce bloc montre encore l'ancien contenu à cet endroit (il attend son tour, ou se prépare en coulisse) : on garde ses
+        // pixels tels quels sous la personne, au lieu de découvrir le nouveau dans un petit carré autour d'elle.
+        const attendu = unir2(b.sale && seTouchent(b.sale, r) ? b.sale : null, this.lot?.faits.find((q) => q.bloc === b)?.sale ?? null);
+        this.peindreBloc(j, double, foule, attendu && seTouchent(attendu, r) ? b.s : null);
+        this.doubles.push({ j, b: double, x, y, r });
+      }
+    }
+  }
+  private rendreDoubles(): void {
+    for (const d of this.doubles) this.reserve.rendre(d.b.s);
+    this.doubles = [];
+  }
+
+  /** Pas dans la neige : leurs tuiles, puis les seuls coins de blocs où une trace a changé. */
+  private suivreTraces(etat: EtatJeu, t: number): void {
+    const { monde, jeu } = this;
+    if (!monde || !jeu || !etat.simulation || t - this.tracesA < (this.empreintes?.reste ? 30 : 120)) return;
+    const { climat, cle } = monde.dominante;
+    if (climat.neige <= 0 && !this.empreintes?.poses.length) return;
+    this.tracesA = t;
+    this.empreintes ??= new Empreintes(this.outils);
+    for (const z of this.empreintes.suivre(traces(etat), autourDesBlocs(this.zone, jeu.cote), jeu.px, monde.carte, climat, cle, t)) for (const j of [jeu, this.ancien, this.prochain, this.passe?.jeu]) j?.salir(z, false);
+  }
+
+  /** Soleil du moment. `soleil` est celui des ombres à l'écran : il le rattrape par passages entiers. */
+  private astre: Soleil = { dx: 0, dy: 0, force: 0 };
+  /**
+   * Passage d'ombres en cours : tout l'écran repeint en coulisse au même soleil, un ou deux blocs par image, puis échangé d'un
+   * coup. Peindre tout l'écran dans la même image la faisait durer 80 ms ; bloc après bloc à l'écran, on voyait un damier.
+   */
+  private passe: { jeu: Jeu; soleil: Soleil } | null = null;
+  private passeA = -Infinity;
+  /** L'heure vient de sauter (`SAUT_HEURE`) : le passage se fait à plein débit. */
   private sautSoleil = false;
+  /** Un passage vient d'être échangé : il reste à le montrer. */
+  private ombresPretes = false;
+
+  private abandonnerPasse(): void {
+    this.rendreJeu(this.passe?.jeu ?? null);
+    this.passe = null;
+  }
+
+  /** À chaque image dessinée : commence un passage si les ombres ont assez bougé, et l'avance. */
+  private suivreOmbres(t: number): void {
+    const jeu = this.jeu!;
+    if (this.ancien || this.prochain || (this.passe && this.passe.jeu.px !== jeu.px)) return this.abandonnerPasse();
+    if (this.lot || !this.scene!.solPret) return;
+    if (!this.passe) {
+      const retard = retardSoleil(this.soleil, this.astre, jeu.px);
+      // Sous le doigt, la carte passe d'abord : les ombres attendent un peu plus.
+      const calme = this.sautSoleil || t - this.activite >= CALME;
+      if (retard <= RETARD_REPOS * this.ratio * (calme ? 1 : 3) || (!this.sautSoleil && t - this.passeA < PASSAGE_OMBRES)) return;
+      this.passe = { jeu: new Jeu(jeu.px), soleil: this.astre };
+    }
+    if (this.monde && this.gpuEnRetard && t - this.activite >= CALME) return;
+    const reste = this.cadence.blocs - this.peints;
+    this.avancerPasse(t, this.sautSoleil ? Math.max(1, reste) : reste >= 12 ? 2 : 1);
+  }
+
+  /** Au repos, entre deux images dessinées : un bloc de plus en coulisse, sans rien recomposer. */
+  private ombresAuCalme(t: number): void {
+    if (!this.passe || !this.scene || this.lot || this.ancien || this.prochain || (this.monde && (this.monde.loin > 0 || this.gpuEnRetard))) return;
+    // Deux quand la carte graphique suit : le passage est plus court, donc le pas des ombres plus fin.
+    this.avancerPasse(t, this.cadence.blocs >= CADENCE_AISEE ? 2 : 1);
+    if (this.monde) this.poserRepere();
+  }
+
+  private avancerPasse(t: number, max: number): void {
+    const { jeu, soleil } = this.passe!;
+    const vus = this.jeu!.cases(this.zone, this.limite);
+    const affiche = this.soleil;
+    this.soleil = soleil;
+    this.preparerTampons();
+    let effort = 0;
+    let complet = true;
+    for (const { i, j } of vus) {
+      let b = jeu.lire(i, j);
+      if (b?.peint) continue;
+      // Un bloc encore vide à l'écran se peint d'abord devant, avec les autres.
+      if (!this.jeu!.lire(i, j)?.peint || effort >= max) {
+        complet = false;
+        continue;
+      }
+      b = { i, j, ne: -Infinity, s: this.reserve.prendre(), peint: false, sale: null, urgent: false, soleil, gain: this.scene!.gain, vu: this.image };
+      jeu.blocs.set(Jeu.cle(i, j), b);
+      effort += this.peindreBloc(jeu, b);
+    }
+    // Ce qui a bougé entre-temps (animaux, fumées, flammes) se rattrape à la fin, juste avant l'échange.
+    if (complet && effort < max) {
+      const sales = vus.map((c) => jeu.lire(c.i, c.j)!).filter((b) => b.sale);
+      if (sales.length > max + 4) complet = false;
+      for (const b of complet ? sales : sales.slice(0, max)) effort += this.peindreBloc(jeu, b);
+    } else complet = false;
+    this.soleil = affiche;
+    this.peints += Math.ceil(effort);
+    // Des blocs neufs s'attendent encore pour paraître ensemble : l'échange les montrerait trop tôt.
+    if (!complet || this.caches.length) return;
+    // Hors de l'écran, rien n'a été repeint : ces blocs-là le seront en entrant, au bon soleil.
+    const dedans = new Set(vus.map((c) => Jeu.cle(c.i, c.j)));
+    for (const [cle, b] of jeu.blocs) if (!dedans.has(cle)) {
+      jeu.blocs.delete(cle);
+      this.reserve.rendre(b.s);
+    }
+    this.rendreJeu(this.jeu);
+    this.jeu = jeu;
+    this.soleil = soleil;
+    this.passe = null;
+    this.passeA = t;
+    this.sautSoleil = false;
+    this.ombresPretes = true;
+  }
   /** Blocs peints à l'instant, encore cachés : ceux d'une même arrivée se montrent ensemble, sinon une maison paraîtrait coupée. */
   private caches: Bloc[] = [];
   private cachesA = 0;
@@ -2384,10 +2695,11 @@ export class MoteurGl implements MoteurJeu {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, bloc.s.fbo);
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, neuf.s.fbo);
       gl.blitFramebuffer(0, 0, BLOC, BLOC, 0, 0, BLOC, BLOC, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      const { sale } = bloc;
       bloc.sale = null;
       bloc.urgent = false;
       effort += this.peindreBloc(j, neuf) + 0.1;
-      lot.faits.push({ bloc, neuf });
+      lot.faits.push({ bloc, neuf, sale });
     }
     this.peints = Math.ceil(Math.min(effort, 40));
     if (lot.reste.length) return;
@@ -2418,7 +2730,7 @@ export class MoteurGl implements MoteurJeu {
   }
 
   /** Peint un bloc, ou seulement sa partie salie. Renvoie la part de bloc peinte. */
-  private peindreBloc(jeu: Jeu, bloc: Bloc): number {
+  private peindreBloc(jeu: Jeu, bloc: Bloc, foule: Foule | null = null, copie: Surface | null = null): number {
     const { gl, outils } = this;
     const s = this.scene!;
     const { soleil } = this;
@@ -2443,12 +2755,13 @@ export class MoteurGl implements MoteurJeu {
     const ombres = soleil.force > 0.01 ? s.ombres.filter((o) => seTouchent(o.zone, { x0: zone.x0 - 2 / jeu.px, y0: zone.y0 - 2 / jeu.px, x1: zone.x1 + 2 / jeu.px, y1: zone.y1 + 2 / jeu.px })) : [];
     const forets = s.forets.filter((f) => seTouchent(f.zone, zone));
     const betes = this.monde && this.monde.animaux.parts.ombres[1] > 0 ? this.monde.animaux : null;
-    const ombragees = soleil.force > 0.01 && (ombres.length > 0 || forets.length > 0 || !!betes);
+    const ombragees = soleil.force > 0.01 && (ombres.length > 0 || forets.length > 0 || !!betes || !!foule);
+    if (copie) return this.poserSurCopie(bloc, copie, r, camera, foule!);
     if (ombragees) {
       outils.viser(outils.surfaces.ombres, BLOC / 2, BLOC / 2);
       // Un point de plus tout autour : le lissage lit aussi les voisins, qui dateraient sinon du bloc précédent.
       gl.scissor(r.x0 / 2 - 1, r.y0 / 2 - 1, (r.x1 - r.x0) / 2 + 2, (r.y1 - r.y0) / 2 + 2);
-      this.peindreOmbres(ombres, camera, forets, betes);
+      this.peindreOmbres(ombres, camera, forets, betes, foule);
       outils.resoudre(outils.surfaces.ombres);
     }
 
@@ -2494,11 +2807,40 @@ export class MoteurGl implements MoteurJeu {
       }
       gl.bindVertexArray(this.fluxImages.vao);
     };
+    /** Une part des gens. Le corps reçoit l'ombre des murs et des arbres, pas la sienne. */
+    const passer = (nom: PartGens): void => {
+      const [debut, nb] = foule!.parts[nom];
+      if (!nb) return;
+      gl.bindVertexArray(foule!.flux.vao);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, foule!.tex);
+      gl.uniform2f(u.uGain!, 1 / s.gain, 1);
+      gl.uniform4f(u.uReglage!, 0, 1, nom.startsWith('auras') ? f : 0, f);
+      this.dessiner(debut, nb);
+      gl.bindVertexArray(this.fluxImages.vao);
+    };
+    const traces = this.empreintes;
     const { rangs } = s;
     for (let n = 0; n <= s.collages.length; n++) {
       if (this.monde) {
+        if (n === rangs.sol && traces) for (const q of traces.poses) {
+          if (!seTouchent(q.r, zone)) continue;
+          gl.bindVertexArray(traces.flux.vao);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, q.tex);
+          gl.uniform2f(u.uGain!, 1 / s.gain, 1);
+          gl.uniform4f(u.uReglage!, 0, 1, f, f);
+          this.dessiner(q.premier, 6);
+          gl.bindVertexArray(this.fluxImages.vao);
+        }
         if (n === rangs.sol) nature('eau');
-        if (n === rangs.bas) nature('bas');
+        if (n === rangs.meubles && foule) passer('aurasDedans');
+        if (n === rangs.murs && foule) passer('dedans');
+        if (n === rangs.bas) {
+          if (foule) passer('aurasDehors');
+          nature('bas');
+        }
+        if (n === rangs.gens && foule) passer('dehors');
         if (n === rangs.haut) nature('haut');
       }
       const c = s.collages[n];
@@ -2518,7 +2860,56 @@ export class MoteurGl implements MoteurJeu {
     return Math.max(0.15, ((r.x1 - r.x0) * (r.y1 - r.y0)) / (BLOC * BLOC));
   }
 
-  private peindreOmbres(ombres: readonly OmbrePosee[], camera: readonly [number, number, number, number], forets: readonly ForetPosee[] = [], betes: Monde['animaux'] | null = null): void {
+  /** Pose seulement les gens et leur ombre sur les pixels d'un bloc encore ancien. */
+  private poserSurCopie(bloc: Bloc, source: Surface, r: Boite, camera: readonly [number, number, number, number], foule: Foule): number {
+    const { gl, outils } = this;
+    gl.disable(gl.SCISSOR_TEST);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, source.fbo);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, bloc.s.fbo);
+    gl.blitFramebuffer(r.x0, r.y0, r.x1, r.y1, r.x0, r.y0, r.x1, r.y1, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    outils.viser(bloc.s, BLOC, BLOC);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
+    gl.blendEquation(gl.FUNC_ADD);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.bindVertexArray(foule.flux.vao);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, foule.tex);
+    const poser = (nom: PartGens): void => {
+      const [debut, nb] = foule.parts[nom];
+      if (nb) this.dessiner(debut, nb);
+    };
+    const image = (): void => {
+      const u = this.utiliser(outils.image);
+      gl.uniform4f(u.uCamera!, ...camera);
+      gl.uniform1i(u.uA!, 0);
+      gl.uniform1i(u.uB!, 1);
+      gl.uniform1i(u.uOmbres!, 2);
+      gl.uniform2f(u.uGain!, 1 / this.scene!.gain, 1);
+      gl.uniform4f(u.uReglage!, 0, 1, 0, 0);
+    };
+    image();
+    poser('aurasDedans');
+    poser('aurasDehors');
+    if (this.soleil.force > 0.01) {
+      const w = this.utiliser(outils.silhouette);
+      gl.uniform1i(w.uA!, 0);
+      gl.uniform1i(w.uB!, 1);
+      gl.uniform4f(w.uCamera!, ...camera);
+      gl.uniform2f(w.uSoleil!, this.soleil.dx, this.soleil.dy);
+      gl.uniform1f(w.uMelange!, 0);
+      // Un seul étage de silhouette : deux se cumuleraient.
+      gl.uniform4f(w.uCanal!, 0, 0, 0, 0.45 * this.soleil.force);
+      poser('ombre');
+      image();
+    }
+    poser('dedans');
+    poser('dehors');
+    gl.disable(gl.SCISSOR_TEST);
+    return 0.1;
+  }
+
+  private peindreOmbres(ombres: readonly OmbrePosee[], camera: readonly [number, number, number, number], forets: readonly ForetPosee[] = [], betes: Monde['animaux'] | null = null, foule: Foule | null = null): void {
     const { gl, outils, soleil } = this;
     gl.clearColor(0, 0, 0, 0);
     gl.stencilMask(0xff);
@@ -2567,12 +2958,13 @@ export class MoteurGl implements MoteurJeu {
         this.dessiner(0, m.libres);
       }
     }
-    if (forets.length || betes) {
+    if (forets.length || betes || foule) {
       const w = this.utiliser(outils.silhouette);
       gl.uniform1i(w.uA!, 0);
       gl.uniform4f(w.uCamera!, ...camera);
       gl.uniform2f(w.uSoleil!, soleil.dx, soleil.dy);
       gl.uniform1i(w.uB!, 1);
+      gl.uniform4f(w.uCanal!, 0, 1, 0, 1);
       const tex = monde!.foret.textures(monde!.etape, monde!.voisine);
       const part = this.scene!.part;
       gl.uniform1f(w.uMelange!, tex ? part : 0);
@@ -2593,6 +2985,13 @@ export class MoteurGl implements MoteurJeu {
         gl.bindVertexArray(betes.flux.vao);
         gl.bindTexture(gl.TEXTURE_2D, betes.tex);
         this.dessiner(...betes.parts.ombres);
+      }
+      if (foule?.tex) {
+        gl.uniform1f(w.uMelange!, 0);
+        gl.uniform4f(w.uCanal!, 1, 0, 0, 1);
+        gl.bindVertexArray(foule.flux.vao);
+        gl.bindTexture(gl.TEXTURE_2D, foule.tex);
+        this.dessiner(...foule.parts.ombres);
       }
     }
     if (!tampons) return;
@@ -2667,8 +3066,13 @@ export class MoteurGl implements MoteurJeu {
     const ambiance = versRvb(env.ambiance);
     const nuit = env.nuit > 0.004;
     const { monde } = this;
-    const eclaire = env.nuit > 0.02 && this.fluxLumieres.n > 0 && !!this.eclairee && (!monde || monde.loin < 1);
-    if (eclaire) this.peindreLumieres(env, ambiance);
+    const lueurs = env.nuit > 0.02 && this.eclairee ? (this.foule?.vus ?? []).flatMap((v) => (v.aura ? [lueurAura(v.aura)] : [])) : [];
+    this.fluxMobiles.vider();
+    for (const l of lueurs) ecrireLumiere(this.fluxMobiles, { l, part: 1 }, 0);
+    this.fluxMobiles.envoyer();
+    const mobiles = lueurs.map((l) => `${l.x.toFixed(2)},${l.y.toFixed(2)}`).join();
+    const eclaire = env.nuit > 0.02 && (this.fluxLumieres.n > 0 || lueurs.length > 0) && !!this.eclairee && (!monde || monde.loin < 1);
+    if (eclaire) this.peindreLumieres(env, ambiance, mobiles);
 
     // Blocs à l'échelle du moment ; là où il en manque, un morceau de l'ancienne échelle, sinon de la carte d'ensemble.
     // Chaque pixel n'est ainsi peint qu'une fois.
@@ -2676,7 +3080,7 @@ export class MoteurGl implements MoteurJeu {
     const pres = jeu && (!monde || monde.loin < 1);
     this.fluxBlocs.vider();
     let lots: { tex: WebGLTexture; premier: number; nombre: number; eclaire: boolean; gain: number }[] = [];
-    const portees = eclaire ? this.eclairee!.portees.filter((p) => seTouchent(p, zone)) : [];
+    const portees = eclaire ? [...this.eclairee!.portees, ...lueurs.map(porteeDe)].filter((p) => seTouchent(p, zone)) : [];
     const reelle = this.cam.echelle * this.ratio;
     let ox = L / 2 - this.cam.cx * reelle;
     let oy = H / 2 - this.cam.cy * reelle;
@@ -2686,6 +3090,29 @@ export class MoteurGl implements MoteurJeu {
     const vides: Boite[] = [];
     const neufs: { age: number; poser: () => void }[] = [];
     let enFondu = false;
+    /** Prépare un bloc, ou la partie `r` d'un bloc dont le coin est en (x, y). */
+    const poserBloc = (j: Jeu, b: Bloc, x: number, y: number, r: Boite): void => {
+      const u = (v: number, o: number): number => ((v - o) * j.px + 1) / BLOC;
+      const poser = (q: Boite, clair: boolean): void => {
+        const d = lots[lots.length - 1];
+        if (d && d.tex === b.s.tex && d.eclaire === clair) d.nombre += 6;
+        else lots.push({ tex: b.s.tex, premier: this.fluxBlocs.sommets, nombre: 6, eclaire: clair, gain: b.gain });
+        coller(this.fluxBlocs, { x: ox, y: oy }, 1, 0, { x0: q.x0 * reelle, y0: q.y0 * reelle, x1: q.x1 * reelle, y1: q.y1 * reelle }, { x0: u(q.x0, x), y0: u(q.y0, y), x1: u(q.x1, x), y1: u(q.y1, y) });
+      };
+      const proches = portees.filter((p) => seTouchent(p, r));
+      if (!proches.length) {
+        poser(r, false);
+        return;
+      }
+      // Seuls les carreaux touchés par une lampe lisent la carte de lumière ; ailleurs, la nuit est la même partout.
+      const n = CARREAUX;
+      const clairs = Array.from({ length: n * n }, (_, k): Boite => {
+        const [cx, cy] = [k % n, Math.floor(k / n)];
+        return { x0: r.x0 + ((r.x1 - r.x0) * cx) / n, y0: r.y0 + ((r.y1 - r.y0) * cy) / n, x1: r.x0 + ((r.x1 - r.x0) * (cx + 1)) / n, y1: r.y0 + ((r.y1 - r.y0) * (cy + 1)) / n };
+      }).map((q) => ({ q, clair: proches.some((p) => seTouchent(p, q)) }));
+      for (const clair of clairs.every((k) => k.clair) ? [] : [true, false]) for (const k of clairs) if (k.clair === clair) poser(k.q, clair);
+      if (clairs.every((k) => k.clair)) poser(r, true);
+    };
     const remplir = (z: Boite, niveaux: readonly (Jeu | null)[]): void => {
       const [j, ...suite] = niveaux;
       if (j === undefined) {
@@ -2713,26 +3140,7 @@ export class MoteurGl implements MoteurJeu {
           } });
           continue;
         }
-        const u = (v: number, o: number): number => ((v - o) * j.px + 1) / BLOC;
-        const poser = (q: Boite, clair: boolean): void => {
-          const d = lots[lots.length - 1];
-          if (d && d.tex === b.s.tex && d.eclaire === clair) d.nombre += 6;
-          else lots.push({ tex: b.s.tex, premier: this.fluxBlocs.sommets, nombre: 6, eclaire: clair, gain: b.gain });
-          coller(this.fluxBlocs, { x: ox, y: oy }, 1, 0, { x0: q.x0 * reelle, y0: q.y0 * reelle, x1: q.x1 * reelle, y1: q.y1 * reelle }, { x0: u(q.x0, x), y0: u(q.y0, y), x1: u(q.x1, x), y1: u(q.y1, y) });
-        };
-        const proches = portees.filter((p) => seTouchent(p, r));
-        if (!proches.length) {
-          poser(r, false);
-          continue;
-        }
-        // Seuls les carreaux touchés par une lampe lisent la carte de lumière ; ailleurs, la nuit est la même partout.
-        const n = CARREAUX;
-        const clairs = Array.from({ length: n * n }, (_, k): Boite => {
-          const [cx, cy] = [k % n, Math.floor(k / n)];
-          return { x0: r.x0 + ((r.x1 - r.x0) * cx) / n, y0: r.y0 + ((r.y1 - r.y0) * cy) / n, x1: r.x0 + ((r.x1 - r.x0) * (cx + 1)) / n, y1: r.y0 + ((r.y1 - r.y0) * (cy + 1)) / n };
-        }).map((q) => ({ q, clair: proches.some((p) => seTouchent(p, q)) }));
-        for (const clair of clairs.every((k) => k.clair) ? [] : [true, false]) for (const k of clairs) if (k.clair === clair) poser(k.q, clair);
-        if (clairs.every((k) => k.clair)) poser(r, true);
+        poserBloc(j, b, x, y, r);
       }
     };
     const vue = { x0: zone.x0 - 1 / reelle, y0: zone.y0 - 1 / reelle, x1: zone.x1 + 1 / reelle, y1: zone.y1 + 1 / reelle };
@@ -2813,6 +3221,10 @@ export class MoteurGl implements MoteurJeu {
       for (const { age, blocs } of naissants(neufs)) {
         for (const q of blocs) q.poser();
         dessiner(adoucir(age));
+      }
+      if (this.doubles.length) {
+        for (const d of this.doubles) poserBloc(d.j, d.b, d.x, d.y, d.r);
+        dessiner();
       }
     }
     gl.enable(gl.BLEND);
@@ -2961,6 +3373,20 @@ export class MoteurGl implements MoteurJeu {
         });
       }
     }
+    // Le personnage du joueur se retrouve toujours ; les autres ne sont que de petits points.
+    for (const p of [...this.passants].sort((a, b) => Number(!!a.personne.joueur) - Number(!!b.personne.joueur))) {
+      if (!seTouchent({ x0: p.x - 3, y0: p.y - 3, x1: p.x + 3, y1: p.y + 3 }, this.zone)) continue;
+      const o = versPx(p);
+      const rond = (r: number): Vec[] => Array.from({ length: 14 }, (_, i) => ({ x: o.x + Math.cos((i / 7) * Math.PI) * r * k, y: o.y + Math.sin((i / 7) * Math.PI) * r * k }));
+      if (p.personne.joueur) {
+        remplirForme(g, rond(10), c('#ffb347', 0.4));
+        remplirForme(g, rond(7), c('#fff0b8', 1));
+        remplirForme(g, rond(5), c('#c8342b', 1));
+      } else {
+        remplirForme(g, rond(3), c('#2e1f18', 0.9));
+        remplirForme(g, rond(2), c('#f0dcae', 1));
+      }
+    }
   }
 
   private passeLumiere(passe: Passe, camera: readonly [number, number, number, number], px: number, nuit: number): void {
@@ -2970,12 +3396,15 @@ export class MoteurGl implements MoteurJeu {
     gl.uniform1f(u.uPx!, px);
     gl.uniform1f(u.uNuit!, nuit);
     gl.uniform4fv(u['uFlammes[0]']!, this.flammes);
-    gl.bindVertexArray(this.fluxLumieres.vao);
-    this.dessiner(0, this.fluxLumieres.sommets);
+    for (const f of [this.fluxLumieres, this.fluxMobiles]) {
+      if (!f.n) continue;
+      gl.bindVertexArray(f.vao);
+      this.dessiner(0, f.sommets);
+    }
   }
 
   /** Peint, s'il le faut, les deux petites cartes de la nuit, côte à côte dans une même image : la lumière, puis la pâleur des couleurs. */
-  private peindreLumieres(env: Env, ambiance: readonly [number, number, number]): void {
+  private peindreLumieres(env: Env, ambiance: readonly [number, number, number], mobiles = ''): void {
     const { gl, outils } = this;
     const { flammes, portees, lumieres } = this.eclairee!;
     flammes.forEach((f, i) => {
@@ -2988,7 +3417,7 @@ export class MoteurGl implements MoteurJeu {
     const { zone: vue } = this;
     const c = this.carte;
     const age = this.cadence.blocs < 4 ? 4 : this.cadence.blocs < 10 ? 2 : 1;
-    if (c && this.image - c.image < age && c.cle === this.eclairee!.cleLumieres && Math.abs(c.nuit - env.nuit) < 0.01 && px < c.px * 1.35 && px > c.px * 0.6 && vue.x0 >= c.zone.x0 && vue.y0 >= c.zone.y0 && vue.x1 <= c.zone.x1 && vue.y1 <= c.zone.y1) return;
+    if (c && this.image - c.image < age && c.cle === this.eclairee!.cleLumieres && (age > 1 || c.mobiles === mobiles) && Math.abs(c.nuit - env.nuit) < 0.01 && px < c.px * 1.35 && px > c.px * 0.6 && vue.x0 >= c.zone.x0 && vue.y0 >= c.zone.y0 && vue.x1 <= c.zone.x1 && vue.y1 <= c.zone.y1) return;
     const marge = 0.12 * Math.max(vue.x1 - vue.x0, vue.y1 - vue.y0) * (age > 1 ? 1 : 0) + 2 / px;
     const zone = { x0: vue.x0 - marge, y0: vue.y0 - marge, x1: vue.x1 + marge, y1: vue.y1 + marge };
     // Par pas de seize : la texture garde sa taille quand le zoom varie.
@@ -2996,7 +3425,7 @@ export class MoteurGl implements MoteurJeu {
     const h = Math.ceil(((zone.y1 - zone.y0) * px) / 16) * 16;
     zone.x1 = zone.x0 + l / px;
     zone.y1 = zone.y0 + h / px;
-    this.carte = { zone, px, image: this.image, nuit: env.nuit, cle: this.eclairee!.cleLumieres };
+    this.carte = { zone, px, image: this.image, nuit: env.nuit, cle: this.eclairee!.cleLumieres, mobiles };
     const camera = [(2 * px) / l, (2 * px) / h, (-2 * zone.x0 * px) / l - 1, (-2 * zone.y0 * px) / h - 1] as const;
     gl.blendEquation(gl.FUNC_ADD);
     outils.viser(outils.surfaces.lumiere, 2 * l, h);

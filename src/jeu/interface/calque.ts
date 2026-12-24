@@ -179,24 +179,40 @@ export function creerCalque(s: Session, calme = false): Calque {
     }
   };
 
+  /** Là où va le personnage : un petit anneau posé au sol, tant qu'il marche. */
+  const marquerBut = (p: Vec): void => {
+    const q = ecran(p);
+    const r = Math.max(6, Math.min(14, 0.35 * s.camera.vue.echelle));
+    for (const [c, ep] of [[SOMBRE, 4.5], [OR, 2]] as const) {
+      g.beginPath();
+      g.arc(q.x, q.y, r, 0, 7);
+      g.lineWidth = ep;
+      g.strokeStyle = c;
+      g.stroke();
+    }
+    rond(p, 2, CREME, SOMBRE);
+  };
+
   return {
     element,
     dessiner() {
       const { vue, largeur, hauteur } = s.camera;
       const dpr = Math.min(3, devicePixelRatio || 1);
       const pouls = s.outil === 'regarder' ? s.attente.pouls(performance.now(), calme) : [];
-      const cle = [s.trace.version, vue.cx, vue.cy, vue.echelle, largeur, hauteur, dpr, s.camera.zone.y0, pouls.length, s.brosse.version, s.hauteur, s.materiaux, s.main?.genre];
+      const but = s.outil === 'regarder' ? s.promeneur.but() : null;
+      const cle = [but?.x, but?.y, s.trace.version, vue.cx, vue.cy, vue.echelle, largeur, hauteur, dpr, s.camera.zone.y0, pouls.length, s.brosse.version, s.hauteur, s.materiaux, s.main?.genre];
       if (!pouls.length && cle.length === vu.length && cle.every((x, i) => x === vu[i])) return;
       vu = cle;
       const [l, ht] = [Math.round(largeur * dpr), Math.round(hauteur * dpr)];
       if (element.width !== l || element.height !== ht) [element.width, element.height] = [l, ht];
-      const utile = pouls.length > 0 || s.brosse.restes.length > 0 || s.main?.genre === 'sol' || !!s.trace.visee || s.trace.coins > 0 || s.trace.questions.length > 0;
+      const utile = !!but || pouls.length > 0 || s.brosse.restes.length > 0 || s.main?.genre === 'sol' || !!s.trace.visee || s.trace.coins > 0 || s.trace.questions.length > 0;
       if (!utile && !plein) return;
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, l, ht);
       plein = utile;
       if (!utile) return;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (but) marquerBut(but);
       peindreTrait();
       pulser(pouls);
       tracer();

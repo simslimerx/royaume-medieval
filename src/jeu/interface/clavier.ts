@@ -64,6 +64,7 @@ export const RACCOURCIS: readonly Raccourci[] = [
   { commande: 'zoom.plus', libelle: 'S’approcher', groupe: 'Carte', touches: [l('+'), l('=')], repete: true },
   { commande: 'zoom.moins', libelle: 'S’éloigner', groupe: 'Carte', touches: [l('-')], repete: true },
   { commande: 'cadrer.terrain', libelle: 'Voir tout le terrain', groupe: 'Carte', touches: [c('Digit0'), c('Numpad0'), c('Home')], libelleCarte: 'Revenir à la maison' },
+  { commande: 'moi', libelle: 'Retrouver mon personnage', groupe: 'Carte', touches: [l('j')], carte: true },
   { commande: 'cadrer.selection', libelle: 'Cadrer la chose choisie', groupe: 'Carte', touches: [l('f')] },
 
   { commande: 'annuler', libelle: 'Annuler', groupe: 'La chose choisie ou en main', touches: [l('z', { ctrl: true })], repete: true },
@@ -105,7 +106,7 @@ export const RACCOURCIS: readonly Raccourci[] = [
 
 /** Ce que fait la souris, pour le panneau des touches. */
 export const SOURIS: readonly [string, string][] = [
-  ['Clic', 'Choisir, poser, tracer de coin en coin ; en Regarder, ouvrir un toit, une porte, un portail ou des volets'],
+  ['Clic', 'Choisir, poser, tracer de coin en coin ; en Regarder, ouvrir un toit, une porte, un portail ou des volets ; sur le sol, y envoyer son personnage'],
   ['Glisser', 'Bouger la carte ; tirer un coin, un mur, un bord ; déplacer la chose choisie ; avec une clôture, dessiner à main levée ; avec un sol, peindre'],
   ['Glisser, bouton droit ou du milieu', 'Bouger la carte'],
   ['Espace + glisser', 'Bouger la carte'],

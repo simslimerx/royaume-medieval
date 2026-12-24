@@ -1,12 +1,32 @@
 import type { IdRessource } from '../../donnees/ressources';
 import type { Recette } from '../../donnees/recettes';
-import type { IdEtape } from '../contrat';
+import type { EtapeMaison, IdEtape } from '../contrat';
 
 /** Réglages des chantiers. Les quantités et les jours viennent des recettes (`src/donnees/recettes.ts`). Aucune logique ici. */
 
-export const ETAPES_MAISON = ['fondations', 'murs', 'charpente', 'toit', 'ouvertures', 'sols'] as const satisfies readonly IdEtape[];
+/** Les six grandes phases que connaît le dessin (`AvancementMaison`, `src/rendu/chantiers/maison.ts`). */
+export const ETAPES_MAISON = ['fondations', 'murs', 'charpente', 'toit', 'ouvertures', 'sols'] as const;
+export type PhaseMaison = (typeof ETAPES_MAISON)[number];
+/**
+ * Les dix étapes d'un chantier de maison, dans l'ordre (décision du créateur : les mêmes dans les règles, les dessins et la page Royaume).
+ * Noms et parts sont ceux d'`etapesChantier` du dessin ; un essai vérifie qu'ils restent pareils. `part` : ce que l'étape prend du travail
+ * et des matériaux de sa phase. Portes et fenêtres n'en ont pas : chacune a son propre devis.
+ */
+export const ETAPES_CHANTIER: readonly { id: EtapeMaison; nom: string; phase: PhaseMaison; part?: number }[] = [
+  // Des piquets et un cordeau : du travail, mais la pierre n'est demandée qu'aux fondations.
+  { id: 'piquets', nom: 'Piquets et cordeau', phase: 'fondations', part: 0.22 },
+  { id: 'fondations', nom: 'Tranchées et fondations', phase: 'fondations', part: 0.78 },
+  { id: 'murs_bas', nom: 'Murs à mi-hauteur', phase: 'murs', part: 0.5 },
+  { id: 'murs', nom: 'Murs finis, linteaux', phase: 'murs', part: 0.5 },
+  { id: 'charpente', nom: 'Charpente', phase: 'charpente', part: 1 },
+  { id: 'toit_bas', nom: 'Lattis, premiers rangs', phase: 'toit', part: 0.45 },
+  { id: 'toit', nom: 'Toit à moitié couvert', phase: 'toit', part: 0.55 },
+  { id: 'portes', nom: 'Portes, tous les pans', phase: 'ouvertures' },
+  { id: 'fenetres', nom: 'Fenêtres, faîtage et rives', phase: 'ouvertures' },
+  { id: 'sols', nom: 'Sols, patine, nettoyage', phase: 'sols', part: 1 },
+];
 export const NOMS_ETAPES: Readonly<Record<IdEtape, string>> = {
-  fondations: 'Fondations', murs: 'Murs', charpente: 'Charpente', toit: 'Toit', ouvertures: 'Portes et fenêtres', sols: 'Sols', ouvrage: 'Fabrication', pose: 'Pose',
+  ...(Object.fromEntries(ETAPES_CHANTIER.map((e) => [e.id, e.nom])) as Record<EtapeMaison, string>), ouvrage: 'Fabrication', pose: 'Pose',
 };
 /** Part du travail d'un mur qui va aux fondations, et du travail d'un toit qui va à la charpente. */
 export const PART_FONDATIONS = 0.2;

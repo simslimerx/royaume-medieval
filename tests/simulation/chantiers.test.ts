@@ -1,12 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
-
-vi.mock('../../src/donnees/exterieur', async (o) => (await import('./hutte')).avecHutte(await o<typeof import('../../src/donnees/exterieur')>()));
+import { describe, expect, it } from 'vitest';
 
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { coutMeuble, devisMaison } from '../../src/economie';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { planDe } from '../../src/simulation/chantiers';
+import { etapeEnCours, etapesChantier, partPortes } from '../../src/rendu/chantiers';
 import { composer } from '../../src/simulation/gens';
 import { avec, brancher, jours, ok, phrases, pret, rect, refus } from './joueur';
 import { verifierComptes } from './verifier';
@@ -47,7 +46,7 @@ describe('bâtir une maison', () => {
     const { e: e0, d } = avec();
     let e = riche(cabane(e0, d), { bois: 30, paille: 10 });
     const h = e.maisons[0]!;
-    expect(S.chantierDe(e, h.id)).toMatchObject({ etape: 'fondations', avancement: 0 });
+    expect(S.chantierDe(e, h.id)).toMatchObject({ etape: 'piquets', avancement: 0 });
     const vues: string[] = [];
     let avant = 0;
     for (let i = 0; i < 24 * 25 && S.chantierDe(e, h.id); i++) {
@@ -55,16 +54,51 @@ describe('bâtir une maison', () => {
       expect(c.avancement).toBeGreaterThanOrEqual(avant - 1e-9);
       avant = c.avancement;
       if (vues[vues.length - 1] !== c.etape) vues.push(c.etape);
-      expect(S.estDebout(e, h)).toBe(['charpente', 'toit', 'ouvertures', 'sols'].includes(c.etape));
-      expect(S.estCouverte(e, h)).toBe(['ouvertures', 'sols'].includes(c.etape));
+      expect(S.estDebout(e, h)).toBe(['charpente', 'toit_bas', 'toit', 'portes', 'fenetres', 'sols'].includes(c.etape));
+      expect(S.estCouverte(e, h)).toBe(['portes', 'fenetres', 'sols'].includes(c.etape));
+      expect(c.etapes).toHaveLength(10);
+      const v = S.etapeMaison(e, h.id)!;
+      expect(v).toMatchObject({ etape: c.etape, nom: c.nom, finie: false });
+      expect(c.etapes[v.numero - 1]!.etape).toBe(c.etape);
+      expect(v.fraction).toBeCloseTo(c.fraction, 6);
+      expect(v.avancement).toBeCloseTo(c.avancement, 6);
+      // Le dessin montre la même étape.
+      expect(etapeEnCours(v.dessin, partPortes(h)).numero).toBe(v.numero);
       e = S.avancer(e, 1);
     }
-    expect(vues).toEqual(['fondations', 'murs', 'charpente', 'toit', 'ouvertures', 'sols']);
+    expect(vues).toEqual(['piquets', 'fondations', 'murs_bas', 'murs', 'charpente', 'toit_bas', 'toit', 'portes', 'sols']);
+    expect(S.etapeMaison(e, h.id)).toMatchObject({ numero: 10, finie: true, avancement: 1 });
+    expect(S.etapeMaison(e, 'maison-99')).toBeNull();
     expect(S.chantierDe(e, h.id)).toBeNull();
     const devis = devisMaison(h).materiaux;
     expect(e.simulation!.bilan.utilise.paille).toBeCloseTo(devis.paille!, 5);
     expect(e.simulation!.bilan.utilise.bois).toBeCloseTo(devis.bois!, 5);
     verifierComptes(e);
+  });
+
+  it('a les dix étapes du dessin : mêmes noms, même ordre, mêmes parts', () => {
+    const dessin = etapesChantier();
+    expect(S.ETAPES_CHANTIER.map((e) => [e.nom, e.phase])).toEqual(dessin.map((e) => [e.nom, e.etape]));
+    for (const [i, e] of S.ETAPES_CHANTIER.entries()) if (e.part !== undefined) expect(e.part, e.nom).toBeCloseTo(dessin[i]!.a - dessin[i]!.de, 9);
+  });
+
+  it('portes et fenêtres sont deux travaux', () => {
+    const { e: e0, d } = avec();
+    const e = ok(M.poserOuvertureAuPoint(cabane(e0, d), 'fenetre', { x: d.x + 25, y: d.y + 14 }, 1)).etat;
+    const postes = [...planDe(e.maisons[0]!).values()];
+    expect(postes.filter((p) => p.etape === 'portes')).toHaveLength(1);
+    expect(postes.filter((p) => p.etape === 'fenetres')).toHaveLength(1);
+  });
+
+  it('une partie du temps des six étapes garde ce qu’elle a bâti', () => {
+    const { e: e0, d } = avec();
+    const e = pret(cabane(e0, d));
+    const s = e.simulation!;
+    const vieux = s.batis!.map((b) => ({ ...b, postes: Object.fromEntries(Object.entries(b.postes).filter(([k]) => !/^(piquets|murs_bas|toit_bas)\//.test(k)).map(([k, q]) => [k.replace(/^(portes|fenetres)\//, 'ouvertures/'), q])) }));
+    const r = M.deserialiser(M.serialiser({ ...e, simulation: { ...s, batis: vieux } }));
+    if (!r.ok) throw new Error(r.raison);
+    expect(r.etat.simulation!.batis).toEqual(s.batis);
+    expect(S.chantiers(S.avancer(r.etat, 1))).toEqual([]);
   });
 
   it('attend ce qui manque, et le dit', () => {
@@ -245,6 +279,9 @@ describe('le messager et le terrain', () => {
     expect(l).toMatchObject({ titre: 'Bon de terrain', lue: false, surface: 400 });
     expect(l!.texte.join(' ')).toContain('400 mètres carrés');
     expect(phrases(e)).toContain('Une lettre t’attend : lis-la.');
+    // Le messager est entré le matin du jour 2 (jour 1 en comptant de zéro) : la date reste la même ensuite, à toute heure.
+    expect(l!.jour).toBe(1);
+    for (const h of [0.5, 7, 13, 23]) expect(S.lettres(S.avancer(e, h))[0]!.jour).toBe(1);
     e = S.lireLettre(e, l!.id);
     expect(S.lettres(e)[0]!.lue).toBe(true);
 

@@ -1,12 +1,13 @@
 import type { EtatJeu } from '../jeu/contrat';
-import { type Case, agrandirTerrain, devisTerrain, prixCase, prixZone } from '../modele';
+import { type Case, agrandirTerrain, devisTerrain, jourDe, prixCase, prixZone } from '../modele';
 import { hacher } from '../rendu/alea';
 import type { Vec } from '../rendu/contrat';
 import { arrive, chercherChemin } from './chemin';
 import type { Lettre, Personne } from './contrat';
 import { ID_JOUEUR, MESSAGER, PREMIER_BON } from './donnees/depart';
+import { guesOuverts } from '../carte/gues';
 import { portes } from './portes';
-import { coutCase, coutEn, pointCase } from './grille';
+import { coutCase, coutSurPlace, pointCase } from './grille';
 import { type Monde, DT, MINUTES_JOUR, grille, nouvelId, vue } from './monde';
 
 /**
@@ -71,10 +72,10 @@ export function visiter(m: Monde, p: Personne, avancer: (p: Personne) => Personn
   if (v.etape === 'repartir' && (m.sim.pas - v.depuis) * DT > MESSAGER.patience) return null;
   const fin = p.chemin[p.chemin.length - 1];
   // Le joueur a bougé : nouveau chemin.
-  if (fin && Math.hypot(fin.x - but.x, fin.y - but.y) < 8 && coutEn(g, p)) return avancer(p);
+  if (fin && Math.hypot(fin.x - but.x, fin.y - but.y) < 8 && coutSurPlace(g, p)) return avancer(p);
   if (m.budget <= 0) return p;
   const etat = vue(m);
-  const r = chercherChemin(g, p, but, (porte) => portes().peutPasser(etat, p.id, porte, m.heure), m.climat.neige);
+  const r = chercherChemin(g, p, but, (porte) => portes().peutPasser(etat, p.id, porte, m.heure), m.climat.neige, { gues: guesOuverts(m.climat) });
   m.budget -= r.cases;
   return { ...p, chemin: r.points ?? [] };
 }
@@ -98,7 +99,7 @@ export const lettres = (etat: EtatJeu): LettreLue[] =>
   (etat.simulation?.lettres ?? [])
     .filter((l) => l.recue !== undefined)
     .map((l): LettreLue => ({
-      id: l.id, de: 'Le seigneur du pays', titre: 'Bon de terrain', surface: l.surface, lue: !!l.lue, jour: Math.floor((etat.horloge.jour ?? 0) - (etat.simulation!.pas - l.recue!) / MINUTES_JOUR),
+      id: l.id, de: 'Le seigneur du pays', titre: 'Bon de terrain', surface: l.surface, lue: !!l.lue, jour: Math.floor(jourDe(etat) - (etat.simulation!.pas - l.recue!) / MINUTES_JOUR + 1e-6),
       texte: [
         'À toi qui viens de t’établir sur mes terres, salut.',
         `On m’a dit ton courage. Par cette lettre, je te donne le droit de prendre ${l.surface} mètres carrés de terre, sans rien payer.`,

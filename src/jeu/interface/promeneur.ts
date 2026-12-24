@@ -1,0 +1,131 @@
+import type { Vec } from '../../rendu/contrat';
+import { ID_JOUEUR, allerA, arreterJoueur, avisJoueur, destination, gens } from '../../simulation';
+import type { EtatJeu } from '../contrat';
+import type { Session } from './session';
+
+/**
+ * Le personnage du joueur, vu de l'interface : on touche le sol en Regarder, il s'y rend. Rien ici n'est une action à annuler. Dans
+ * l'Atelier il n'y a personne, et tout ce qui suit reste muet.
+ */
+
+/** Écart entre deux coups d'œil à ce qu'il a à dire, et à sa place sur l'écran (s). */
+const AVIS = 1;
+const REGARD = 0.25;
+/** À « Moi », on s'approche au moins jusque-là (px par mètre). */
+const ECHELLE_MOI = 26;
+/** Le conseil de départ attend que le joueur ait regardé un peu (s). */
+const CONSEIL = 3;
+/** Ce qu'il découvre en marchant s'enregistre au plus aussi souvent (s). */
+const ENREGISTRER = 4;
+
+const joueur = (etat: EtatJeu) => etat.simulation?.personnes.find((p) => p.id === ID_JOUEUR);
+
+export class Promeneur {
+  /** Hors de l'écran : un bouton propose de le retrouver. */
+  horsDeVue = false;
+  /** Dit une fois, quand rien d'autre ne se passe. */
+  conseil: string | null = null;
+  private vise: Vec | null = null;
+  private entendu: string | null;
+  private enMarche = false;
+  private avis = AVIS;
+  private regard = 0;
+  private repos = 0;
+  private brume: unknown;
+  private aEnregistrer = false;
+  private depuis = 0;
+
+  constructor(private readonly s: Session) {
+    const { etat } = s.partie;
+    // Ce qu'il disait en fermant le pays, le joueur l'a déjà lu.
+    this.entendu = avisJoueur(etat)?.cle ?? null;
+    this.enMarche = !!this.but();
+    this.brume = etat.carte?.decouvert;
+  }
+
+  get present(): boolean {
+    return !!joueur(this.s.partie.etat);
+  }
+  /** Où il va, ou l'endroit touché tant qu'il cherche son chemin ; null à l'arrêt. */
+  but(): Vec | null {
+    const { etat } = this.s.partie;
+    return destination(etat) ?? (joueur(etat)?.cherche !== undefined ? this.vise : null);
+  }
+  /** Là où on le voit. */
+  ou(): Vec | null {
+    const g = gens(this.s.partie.etat).find((x) => x.id === ID_JOUEUR);
+    return g ? { x: g.x, y: g.y } : null;
+  }
+
+  /** L'envoie à cet endroit. Rend de quoi l'oublier : le début d'un double toucher n'était pas un ordre. */
+  aller(p: Vec): (() => void) | null {
+    const { s } = this;
+    const avant = this.but();
+    const r = allerA(s.partie.etat, p);
+    if (!r.ok) {
+      s.avis(r.raison, 'limite', true);
+      return null;
+    }
+    this.vise = p;
+    this.conseil = null;
+    s.partie.vivre(r.etat);
+    if (r.avis) s.avis(r.avis, 'info', true);
+    return () => {
+      const { etat } = s.partie;
+      const x = avant ? allerA(etat, avant) : arreterJoueur(etat);
+      if (x.ok) s.partie.vivre(x.etat);
+      s.nouvelleAction();
+    };
+  }
+
+  /** Amène la vue sur lui, assez près pour le voir. */
+  retrouver(): void {
+    const p = this.ou();
+    if (!p) return;
+    this.s.camera.approcher({ x0: p.x - 2, y0: p.y - 2, x1: p.x + 2, y1: p.y + 2 }, ECHELLE_MOI);
+    this.horsDeVue = false;
+    this.s.version++;
+  }
+
+  /** À chaque image. */
+  suivre(dt: number): void {
+    const { s } = this;
+    if (!this.present) return;
+    const marche = !!this.but();
+    const decouvert = s.partie.etat.carte?.decouvert;
+    if (decouvert !== this.brume) [this.brume, this.aEnregistrer] = [decouvert, true];
+    this.depuis += dt;
+    // Arrivé, ou de temps en temps quand il découvre : cela s'enregistre, sans attendre que la page se ferme.
+    if ((this.enMarche && !marche) || (this.aEnregistrer && this.depuis >= ENREGISTRER)) {
+      s.partie.sauver();
+      [this.aEnregistrer, this.depuis] = [false, 0];
+    }
+    this.enMarche = marche;
+    if ((this.avis -= dt) <= 0) {
+      this.avis = AVIS;
+      this.ecouter();
+    }
+    this.repos = s.outil === 'regarder' && !s.message && !s.tiroir ? this.repos + dt : 0;
+    if (this.conseil && this.repos > CONSEIL) {
+      s.avis(this.conseil, 'info', true);
+      this.conseil = null;
+    }
+    if ((this.regard -= dt) > 0) return;
+    this.regard = REGARD;
+    const p = this.ou();
+    const q = p && s.camera.versEcran(p);
+    const z = s.camera.zone;
+    const loin = !!q && (q.x < z.x0 || q.y < z.y0 || q.x > z.x1 || q.y > z.y1);
+    if (loin === this.horsDeVue) return;
+    this.horsDeVue = loin;
+    s.version++;
+  }
+  /** Ce qui l'a arrêté en route se dit une seule fois, quand la bulle est libre. */
+  private ecouter(): void {
+    const { s } = this;
+    const a = avisJoueur(s.partie.etat);
+    if (!a || a.cle === this.entendu || s.message || s.ecriture) return;
+    this.entendu = a.cle;
+    s.avis(a.phrase, 'info', true);
+  }
+}

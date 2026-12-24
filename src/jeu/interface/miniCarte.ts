@@ -29,6 +29,8 @@ export function creerMiniCarte(s: Session, nom: string | null, image: (cote: num
   });
 
   let vue = '';
+  /** La brume se lève pendant qu'on marche : elle change de référence, et la petite carte avec elle. */
+  let brume: unknown;
   /** Le pays vient du moteur, brouillard compris ; on y pose les lieux découverts et la vue du moment. */
   const dessiner = (cote: number, k: number): void => {
     const fond = image(cote);
@@ -78,8 +80,9 @@ export function creerMiniCarte(s: Session, nom: string | null, image: (cote: num
       const cote = Math.round(canevas.clientWidth * k);
       const { vue: v, zone: z } = s.camera;
       const cle = [cote, v.cx.toFixed(1), v.cy.toFixed(1), v.echelle.toFixed(2), z.x1, z.y1, s.partie.version].join();
-      if (!cote || cle === vue) return;
-      vue = cle;
+      const decouvert = s.partie.etat.carte?.decouvert;
+      if (!cote || (cle === vue && decouvert === brume)) return;
+      [vue, brume] = [cle, decouvert];
       dessiner(cote, k);
     },
   };

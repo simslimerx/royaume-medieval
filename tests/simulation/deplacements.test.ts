@@ -268,7 +268,7 @@ describe('en marche', () => {
 });
 
 describe('traces', () => {
-  it('des pas dans la neige, gardés à la relecture ; des trajets répétés toute l’année', () => {
+  it('des pas dans la neige, gardés à la relecture ; des trajets répétés y font un sentier', () => {
     let { e, d } = neuve();
     const hiver = Array.from({ length: 96 }, (_, j) => j).find((j) => climat(j).neige > 0.8)!;
     const s = e.simulation!;
@@ -322,7 +322,8 @@ describe('une foule', () => {
     }
     expect(pire).toBeLessThan(60);
     for (let i = 0; i < 60; i++) expect(tours.get(`g${i}`)!, `g${i}`).toBeGreaterThan(40);
-    expect(e.simulation!.trajets!.length).toBeLessThanOrEqual(60);
+    // En été, rien ne se tasse : les sentiers sont ceux de la neige.
+    expect(e.simulation!.trajets).toBeUndefined();
   });
 
   it('même départ, même foule ; et le découpage du temps ne change rien', () => {

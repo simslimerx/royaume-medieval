@@ -15,16 +15,16 @@ import type { Consigne, Contenu, GenreTache, GenreTravail, IdCulture, Ordre, Per
 import { BALUCHON, HABILETES_DEPART, ID_JOUEUR, NOM_JOUEUR, PIECES_DEPART } from './donnees/depart';
 import { AVEC_ARTICLE } from './donnees/ressources';
 import { CHAMP, CULTURES, TRAVAUX } from './donnees/travaux';
-import { OISIF } from './gens';
+import { OISIF, nouvellePersonne } from './gens';
 import { caseLibre, coutCase, grilleDe } from './grille';
 import { type Monde, RIEN, entrees, fermer, noter, nouvelId, ouvrir, quantite, remplacer, retirer } from './monde';
 import { placePour, prendre } from './stocks';
 import { CONSIGNES_MAX, ORDRES_MAX } from './donnees/vocations';
 import { fauteAmelioration, nouveauChantier, toutEstFait } from './chantiers';
-import { MORAL } from './donnees/besoins';
 import { accorder } from './temps';
 import { type Designation, ajouterTache, preparer, reserver } from './designation';
 import { entend } from './ordres';
+import { sansEntame, sousLesYeux } from './promenade';
 import { raisonBlocage, travailDe } from './travaux';
 
 /** Les commandes du joueur : commencer, désigner, régler les priorités, tracer un champ. Mêmes règles que celles du modèle. */
@@ -35,36 +35,52 @@ export type ResultatTache = ResultatDetaille & { tacheId?: string; parcelleId?: 
 const PAS_DE_GENS = 'Il n’y a personne pour travailler ici.';
 const VIDE = { depart: {}, recolte: {}, fabrique: {}, rendu: {}, mange: {}, brule: {}, utilise: {}, use: {}, perdu: {} } satisfies Simulation['bilan'];
 
-/** Quelqu'un de reposé et nourri. */
-export const nouvellePersonne = (q: Pick<Personne, 'id' | 'nom' | 'statut' | 'vocation' | 'metiers' | 'x' | 'y'>): Personne => ({
-  id: q.id, nom: q.nom, statut: q.statut, vocation: q.vocation, ordres: [], consignes: [], autonome: q.statut !== 'libre', x: q.x, y: q.y, metiers: q.metiers, porte: {},
-  besoins: { faim: 0, sommeil: 0, froid: 0, repos: 0 }, moral: MORAL.depart, regime: [], sante: 1, activite: OISIF, chemin: [],
-});
-
-/** Fait entrer les gens dans une partie sur la carte : le joueur, seul, et son baluchon. Sans effet si c'est déjà fait. */
+/**
+ * Fait entrer les gens dans une partie sur la carte : le joueur, seul, et son baluchon. Tout tourne : besoins, chantiers, lettres. Sans
+ * effet si c'est déjà fait. Une partie du palier `recolte` garde tout ce qu'elle a, et ne reçoit pas un second baluchon.
+ */
 export function commencer(etat: EtatJeu, options: { nom?: string } = {}): ResultatDetaille {
-  const carte = carteDe(etat);
-  if (!carte) return echec('Dans l’Atelier, le temps du travail n’existe pas.');
-  if (etat.simulation) return { ok: true, etat };
-  const milieu = { x: carte.depart.x + COTE_DEPART / 2 + 0.5, y: carte.depart.y + COTE_DEPART / 2 + 0.5 };
-  const g = grilleDe(etat);
-  const ici = caseLibre(g, milieu) ?? milieu;
-  const la = caseLibre(g, { x: ici.x + 2, y: ici.y }) ?? ici;
-  const joueur = nouvellePersonne({ id: ID_JOUEUR, nom: options.nom?.trim() || NOM_JOUEUR, statut: 'joueur', vocation: 'paysan', metiers: HABILETES_DEPART, x: ici.x, y: ici.y });
-  const simulation: Simulation = {
-    pas: 0, personnes: [joueur], stocks: [{ id: 'sol-1', genre: 'sol', x: la.x, y: la.y, contenu: BALUCHON, baluchon: true }], pieces: PIECES_DEPART,
-    taches: [], parcelles: [], fruitiers: [], marques: [], importances: {}, inaccessibles: {}, enleves: [], chantiers: [], outillage: { fortune: 0, usureFer: 0, usureFortune: 0, taille: 0 }, lettres: [], terrainOffert: 0, bilan: { ...VIDE, depart: BALUCHON }, numero: 1,
-  };
-  const m = ouvrir({ ...etat, simulation });
+  const debut = etat.simulation?.seulement === 'recolte' ? ({ ok: true, etat } as const) : arriver(etat, options);
+  if (!debut.ok || !debut.etat.simulation!.seulement) return debut;
+  const { seulement: _seulement, ...simulation } = debut.etat.simulation!;
+  const m = ouvrir({ ...debut.etat, simulation });
   // Ce qui est déjà bâti l'est pour de bon.
   toutEstFait(m);
   accorder(m);
   return { ok: true, etat: fermer(m) };
 }
+/** Le deuxième morceau du chapitre 3 : récolter et stocker. Le joueur reçoit son baluchon, une seule fois. Sans effet sur une partie plus avancée. */
+export function commencerRecolte(etat: EtatJeu, options: { nom?: string } = {}): ResultatDetaille {
+  const r = arriver(etat, options);
+  if (!r.ok || r.etat === etat) return r;
+  const m = ouvrir(r.etat);
+  accorder(m);
+  return { ok: true, etat: fermer(m) };
+}
+/** Le joueur et son baluchon, au palier `recolte`. L'état lui-même s'il en est déjà là, ou plus loin. */
+function arriver(etat: EtatJeu, options: { nom?: string }): ResultatDetaille {
+  const carte = carteDe(etat);
+  if (!carte) return echec('Dans l’Atelier, le temps du travail n’existe pas.');
+  const avant = etat.simulation;
+  if (avant && avant.seulement !== 'deplacements') return { ok: true, etat };
+  const milieu = { x: carte.depart.x + COTE_DEPART / 2 + 0.5, y: carte.depart.y + COTE_DEPART / 2 + 0.5 };
+  const g = grilleDe(etat);
+  // Jusqu'ici il ne faisait que se promener (`placerJoueur`) : sa vie commence là où il est.
+  const deja = avant?.personnes.find((p) => p.id === ID_JOUEUR);
+  const ici = deja ?? caseLibre(g, milieu) ?? milieu;
+  const la = caseLibre(g, { x: ici.x + 2, y: ici.y }) ?? ici;
+  const joueur = deja ? { ...sansEntame(sousLesYeux(etat, ouvrir(etat), deja)), chemin: [], activite: OISIF } : nouvellePersonne({ id: ID_JOUEUR, nom: options.nom?.trim() || NOM_JOUEUR, statut: 'joueur', vocation: 'paysan', metiers: HABILETES_DEPART, x: ici.x, y: ici.y });
+  const simulation: Simulation = {
+    seulement: 'recolte', pas: avant?.pas ?? 0, personnes: [joueur], ...(avant?.pistes && { pistes: avant.pistes }), ...(avant?.trajets && { trajets: avant.trajets }), stocks: [{ id: 'sol-1', genre: 'sol', x: la.x, y: la.y, contenu: BALUCHON, baluchon: true }], pieces: PIECES_DEPART,
+    taches: [], parcelles: [], fruitiers: [], marques: [], importances: {}, inaccessibles: {}, enleves: [], chantiers: [], outillage: { fortune: 0, usureFer: 0, usureFortune: 0, taille: 0 }, lettres: [], terrainOffert: 0, bilan: { ...VIDE, depart: BALUCHON }, numero: 1,
+  };
+  return { ok: true, etat: { ...etat, simulation } };
+}
 
 /** Exécute une commande sur un plan de travail à jour. */
 function commander(etat: EtatJeu, f: (m: Monde) => { raison: string; zone?: Vec[] } | Omit<Extract<ResultatTache, { ok: true }>, 'ok' | 'etat'> | void): ResultatTache {
   if (!etat.simulation || !etat.carte) return echec(PAS_DE_GENS);
+  if (etat.simulation.seulement === 'deplacements') return echec('Ton personnage ne sait encore que marcher.');
   const m = ouvrir(etat);
   accorder(m);
   const r = f(m);
@@ -101,7 +117,7 @@ export const designerZone = (etat: EtatJeu, genre: keyof typeof SORTES, cases: I
     return nombre ? { nombre } : { raison: RIEN_ICI[genre] };
   });
 
-/** Oublie une tâche. Le travail déjà fait est perdu. */
+/** Oublie une tâche. Le travail déjà fait est perdu, sauf ce qu'on a ramassé, qui est à terre. */
 export const annulerTache = (etat: EtatJeu, tacheId: string): ResultatTache =>
   commander(etat, (m) => (m.sim.taches.some((t) => t.id === tacheId) ? retirer(m.sim.taches, tacheId) : { raison: 'Cette tâche n’existe plus.' }));
 
@@ -120,7 +136,9 @@ export type Demande =
   /** Aller dire à quelqu'un les ordres qui l'attendent. */
   | { genre: 'prevenir'; personneId: string };
 
+const PAS_ENCORE = 'Ce n’est pas encore utile : pour le moment, personne n’a faim ni sommeil, et ce que tu bâtis est fini aussitôt.';
 function traduire(m: Monde, p: Personne, d: Demande): Omit<Ordre, 'id' | 'donnePar' | 'transmis'> | { raison: string; zone?: Vec[] } {
+  if (m.sim.seulement && (d.genre === 'manger' || d.genre === 'dormir' || d.genre === 'chantier')) return { raison: PAS_ENCORE };
   switch (d.genre) {
     case 'manger': case 'dormir': return { genre: d.genre };
     case 'prevenir': return d.personneId !== p.id && m.sim.personnes.some((x) => x.id === d.personneId && x.statut === 'solde') ? { genre: 'prevenir', personneId: d.personneId } : { raison: 'Cette personne n’attend pas d’ordre de toi.' };
@@ -181,7 +199,7 @@ export const ordonner = (etat: EtatJeu, personneId: string, demande: Demande, op
     const { refus: _refus, ...reste } = p;
     const remplace = transmis && !options.file;
     if (remplace) liberer(m, p, [ordre]);
-    remplacer(m.sim.personnes, { ...reste, ordres: remplace ? [ordre] : [...p.ordres.filter((x) => options.file || x.transmis), ordre], ...(remplace && p.activite.ordre !== undefined && { activite: OISIF, chemin: [] }) });
+    remplacer(m.sim.personnes, { ...reste, ordres: remplace ? [ordre] : [...p.ordres.filter((x) => options.file || x.transmis), ordre], ...(remplace && p.activite.halte && { activite: OISIF }) });
     return transmis ? undefined : { avis: PAS_ENTENDU };
   });
 /** Oublie ses ordres directs. Hors de portée de voix, seuls ceux qu'il n'a pas encore entendus s'oublient. */
@@ -192,7 +210,9 @@ export const annulerOrdres = (etat: EtatJeu, personneId: string): ResultatTache 
     const entendu = entend(m, p, ID_JOUEUR);
     const ordres = entendu ? [] : p.ordres.filter((o) => o.transmis);
     liberer(m, p, ordres);
-    remplacer(m.sim.personnes, { ...p, ordres, ...(entendu && p.activite.ordre !== undefined && { activite: OISIF, chemin: [] }) });
+    // Il s'arrête là où on le voit.
+    const la = entendu && p.activite.ordre !== undefined ? { ...sansEntame(sousLesYeux(etat, m, p)), activite: OISIF, chemin: [] } : p;
+    remplacer(m.sim.personnes, { ...la, ordres });
     return ordres.length ? { avis: 'Il n’entend pas : approche-toi pour lui dire d’arrêter.' } : undefined;
   });
 /**
@@ -290,6 +310,7 @@ export const supprimerChamp = (etat: EtatJeu, parcelleId: string): ResultatTache
 export const ameliorer = (etat: EtatJeu, meubleId: string, vers: IdFinition): ResultatTache =>
   commander(etat, (m) => {
     const meuble = m.etat.meubles.find((x) => x.id === meubleId);
+    if (m.sim.seulement) return { raison: PAS_ENCORE };
     const faute = fauteAmelioration(m.etat, meuble, vers);
     if (faute) return { raison: faute };
     if (m.sim.chantiers.some((c) => c.id === meubleId)) return { raison: 'On travaille déjà sur ce meuble.' };

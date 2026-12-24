@@ -2067,9 +2067,181 @@ async function mesurer() {
   await contexte.close();
 }
 
+/** Chapitre 3, premier morceau : on touche le sol, le personnage s'y rend ; on le retrouve au même endroit après rechargement. */
+async function personnage(vue) {
+  const ordi = vue === 'ordinateur';
+  const contexte = await navigateur.newContext(ordi ? { viewport: { width: 1366, height: 768 }, locale: 'fr-FR' } : { viewport: VUES[vue], deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'fr-FR' });
+  const page = await contexte.newPage();
+  derniere = page;
+  page.on('console', (m) => m.type() === 'error' && erreurs.push(`personnage ${vue} : ${m.text()}`));
+  page.on('pageerror', (e) => erreurs.push(`personnage ${vue} : ${e.stack}`));
+  await page.goto(adresse);
+  await entrer(page, 'Nouveau pays');
+  await page.locator('.entree').filter({ hasText: 'Pays d’essai' }).click();
+  await page.waitForFunction(() => window.jeu?.moteur, null, { timeout: 90000 });
+  const t = telephone(page, await contexte.newCDPSession(page));
+  const { m, lire, attendre } = t;
+  if (ordi) {
+    t.toucher = async (p) => { await page.mouse.move(p.x, p.y, { steps: 4 }); await page.mouse.click(p.x, p.y); await attendre(380); };
+    await page.mouse.move(500, 400);
+    await page.mouse.move(540, 440, { steps: 3 });
+  }
+  let n = 0;
+  const photo = async (nom) => {
+    await t.net(`personnage ${vue}, ${nom}`);
+    await attendre(300);
+    erreurs.push(...(await controlerPlace(t, `personnage ${vue}, ${nom}`)));
+    await page.screenshot({ path: join(sortie, `personnage-${vue}-${String(++n).padStart(2, '0')}-${nom}.png`) });
+  };
+  const ou = () => lire(() => window.jeu.session.promeneur.ou());
+  const but = () => lire(() => window.jeu.session.promeneur.but());
+  const bulle = () => page.locator('.bulle').innerText();
+  const arrive = () => page.waitForFunction(() => !window.jeu.session.promeneur.but(), null, { timeout: 60000 });
+  const ecart = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const autour = async (p, d = 9) => { await lire(([q, k]) => window.jeu.session.camera.recadrer({ x0: q.x - k, y0: q.y - k, x1: q.x + k, y1: q.y + k }, { marge: 0, anime: false }), [p, d]); await attendre(150); };
+  const debut = await ou();
+  verifier(debut, 'le personnage est dans le pays dès l’ouverture');
+
+  // Le conseil de départ, une seule fois.
+  await page.waitForFunction(() => /ton personnage s’y rend/.test(document.querySelector('.bulle').textContent), null, { timeout: 15000 });
+  await autour(debut);
+  await photo('depart');
+
+  // Il va où l'on touche ; le repère reste jusqu'à l'arrivée.
+  const cible = { x: Math.round(debut.x) + 3.5, y: Math.round(debut.y) + 5.5 };
+  await t.toucher(await m(cible.x, cible.y));
+  const vers = await but();
+  verifier(vers && ecart(vers, cible) < 2.5, `il part vers l’endroit touché (${JSON.stringify([debut, cible, vers])})`);
+  await photo('en-marche');
+  await arrive();
+  const la = await ou();
+  verifier(ecart(la, vers) < 0.3 && ecart(la, debut) > 2, `il est arrivé (${JSON.stringify([la, vers])})`);
+  verifier(!(await lire(() => window.jeu.session.peutAnnuler)), 'une marche ne s’annule pas');
+
+  // Une porte et un toit gardent leur effet.
+  const maison = await lire(() => { const { session: s } = window.jeu; const p = s.promeneur.ou(); const k = s.partie.etat.maisons.map((x) => ({ id: x.id, b: s.boiteDe({ genre: 'maison', maisonId: x.id }) })).sort((a, b) => Math.hypot(a.b.x0 - p.x, a.b.y0 - p.y) - Math.hypot(b.b.x0 - p.x, b.b.y0 - p.y))[0]; return { id: k.id, x: (k.b.x0 + k.b.x1) / 2, y: (k.b.y0 + k.b.y1) / 2 }; });
+  await autour(maison);
+  await t.toucher(await m(maison.x, maison.y));
+  verifier((await lire((id) => window.jeu.session.toits.has(id), maison.id)) && !(await but()), 'toucher un toit l’ouvre, sans envoyer personne');
+
+  // Sorti de l'écran, un bouton le ramène.
+  await autour({ x: la.x + 60, y: la.y });
+  await page.waitForSelector('.moi:visible');
+  await photo('hors-de-vue');
+  await (ordi ? page.locator('.moi').click() : page.locator('.moi').tap());
+  await attendre(1500);
+  const e = await m(la.x, la.y);
+  const z = await lire(() => window.jeu.session.camera.zone);
+  verifier(e.x > z.x0 && e.x < z.x1 && e.y > z.y0 && e.y < z.y1 && !(await page.locator('.moi').isVisible()), '« Moi » ramène la vue sur lui');
+  await photo('retrouve');
+
+  // Au milieu du lac : au plus près, et on dit pourquoi.
+  const lac = await lire(() => { const { session: s } = window.jeu; const [p] = s.partie.etat.ponts; return { x: Math.max(p.a.x, p.b.x) + 2, y: p.a.y - 14 }; });
+  await autour(lac, 14);
+  await t.toucher(await m(lac.x, lac.y));
+  await attendre(1200);
+  verifier(/s’arrête au plus près|s’en approche/.test(await bulle()), `l’avis dit pourquoi (${await bulle()})`);
+  verifier(await but(), 'il part quand même, au plus près');
+  await photo('au-plus-pres');
+
+  // Le temps arrêté, il attend.
+  await lire(() => window.jeu.session.partie.reglerVitesse(0));
+  const arret = await ou();
+  await autour(arret);
+  await t.toucher(await m(arret.x + 3, arret.y + 1));
+  verifier(/Le temps est arrêté/.test(await bulle()), `le temps arrêté se dit (${await bulle()})`);
+  await attendre(1200);
+  verifier(ecart(await ou(), arret) < 0.05, 'et il ne bouge pas');
+  await lire(() => window.jeu.session.partie.reglerVitesse(3));
+  await arrive();
+  const fin = await ou();
+  await attendre(2300);
+  await page.reload();
+  await entrer(page, 'Reprendre');
+  await t.net();
+  const revenu = await ou();
+  verifier(ecart(revenu, fin) < 0.05, `il est au même endroit après rechargement (${JSON.stringify([fin, revenu])})`);
+
+  // Un pays neuf, presque tout dans la brume : il va au bord du connu, l'avis invite à toucher encore, et la brume recule sous ses pas.
+  await attendre(400);
+  await page.goto('about:blank');
+  await page.goto(`${adresse}#graine=7`);
+  await entrer(page, 'Nouveau pays');
+  await page.locator('#nom-pays').fill('Brumes');
+  await page.locator('.entree').filter({ hasText: 'Petit pays' }).click();
+  await page.locator('.creer').click();
+  await page.waitForFunction(() => window.jeu?.moteur, null, { timeout: 90000 });
+  await t.net();
+  // Un premier toucher à côté du panneau de départ le referme.
+  await t.toucher({ x: 40, y: vue === 'portrait' ? 600 : 250 });
+  await attendre(6500);
+  const connu = () => lire(() => window.jeu.session.partie.etat.carte.decouvert.lignes.reduce((k, l) => { for (let i = 0; i < l.length; i += 2) k += l[i + 1] - l[i]; return k; }, 0));
+  await lire(() => { const { session: s } = window.jeu; s.partie.reglerVitesse(3); window.sauvees = 0; const f = s.partie.sauver.bind(s.partie); s.partie.sauver = () => { window.sauvees++; f(); }; window.debutBrume = performance.now(); });
+  const avantBrume = await connu();
+  const voiles = await lire(() => {
+    const { session: s } = window.jeu;
+    const { decouvert: d } = s.partie.etat.carte;
+    const k = s.partie.etat.terrain.largeur / d.largeur;
+    const p = s.promeneur.ou();
+    const vu = (x, y) => { const l = d.lignes[Math.floor(y / k)] ?? []; for (let i = 0; i < l.length; i += 2) if (l[i] <= Math.floor(x / k) && Math.floor(x / k) < l[i + 1]) return true; return false; };
+    // Un endroit voilé par direction : derrière une montagne, la brume ne recule pas.
+    const trouves = [];
+    for (let a = 0; a < 64; a += 5) for (let r = 10; r < 150; r += 2) { const q = { x: p.x + r * Math.cos((a * Math.PI) / 32), y: p.y + r * Math.sin((a * Math.PI) / 32) }; if (q.x > 12 && q.y > 12 && q.x < s.partie.etat.terrain.largeur - 12 && q.y < s.partie.etat.terrain.hauteur - 12 && !vu(q.x, q.y)) { trouves.push(q); break; } }
+    return trouves;
+  });
+  verifier(voiles.length, 'un endroit dans la brume');
+  let leve = false;
+  for (const [i, voile] of voiles.entries()) {
+    if (leve) break;
+    await autour(voile, 14);
+    await t.toucher(await m(voile.x, voile.y));
+    if (!i) {
+      // Long à trouver, le chemin donne son avis un peu plus tard, après une découverte s'il y en a une.
+      await page.waitForFunction(() => /bord de la brume\. (Touche|Clique) encore/.test(document.querySelector('.bulle').textContent), null, { timeout: 20000 }).catch(() => {});
+      verifier(/bord de la brume\. (Touche|Clique) encore/.test(await bulle()), `l’avis invite à toucher encore (${await bulle()})`);
+      await photo('bord-de-la-brume');
+    }
+    await arrive();
+    leve = (await connu()) > avantBrume;
+  }
+  verifier(leve, 'la brume recule quand il marche');
+  await attendre(4500);
+  const [ecrits, secondes] = await lire(() => [window.sauvees, (performance.now() - window.debutBrume) / 1000]);
+  verifier(ecrits > 0 && ecrits <= secondes, `la découverte s’enregistre, sans surcharge (${ecrits} en ${secondes.toFixed(0)} s)`);
+  await autour(await ou(), 16);
+  await photo('brume-levee');
+  // La petite carte, ouverte, suit la brume pendant la marche.
+  await t.bouton('Carte', '.outils');
+  await attendre(400);
+  const image = () => lire(() => document.querySelector('.carte-pays canvas').toDataURL());
+  const [petite, dejaVu] = [await image(), await connu()];
+  let suit = false;
+  for (const v of [...voiles].reverse()) {
+    await lire((q) => window.jeu.session.promeneur.aller(q), v);
+    await arrive();
+    if ((await connu()) === dejaVu) continue;
+    await attendre(300);
+    suit = (await image()) !== petite;
+    break;
+  }
+  verifier(suit, 'la petite carte montre ce qu’il découvre');
+  await photo('petite-carte');
+  await t.bouton('Regarder', '.outils');
+  const vuAvant = await connu();
+  await arrive();
+  const ici = await ou();
+  await attendre(1500);
+  await page.reload();
+  await entrer(page, 'Reprendre');
+  await t.net();
+  verifier((await connu()) >= vuAvant && ecart(await ou(), ici) < 0.05, 'ce qu’il a découvert est gardé, et sa place aussi');
+  await contexte.close();
+  console.log(`Le personnage marche, s’arrête au plus près et se retrouve (${vue}).`);
+}
+
 let echec = null;
 try {
-  for (const vue of ['ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols'].includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
+  for (const vue of ['ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage'].includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
     if (!('mesure' in options)) {
       await partie(vue);
       await menus(vue);
@@ -2088,11 +2260,12 @@ try {
   if (!options.vue || options.vue === 'dispositions') await dispositions();
   if (!options.vue || options.vue === 'murs') for (const v of ['portrait', 'paysage', 'ordinateur']) await murs(v);
   if (!options.vue || options.vue === 'sols') for (const v of ['portrait', 'paysage', 'ordinateur']) await sols(v);
+  if (!options.vue || options.vue === 'personnage') for (const v of ['portrait', 'paysage', 'ordinateur']) await personnage(v);
   if (options.vue === 'tailles') await petitsEcrans();
   if (!options.vue || options.vue === 'carte') for (const v of ['portrait', 'paysage', 'ordinateur']) await pays(v);
   if (options.vue === 'emporter') await emporter();
   if (!options.vue || options.vue === 'familles') for (const v of ['portrait', 'paysage', 'ordinateur']) await familles(v);
-  if (!['ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols'].includes(options.vue)) await mesurer();
+  if (!['ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage'].includes(options.vue)) await mesurer();
 } catch (e) {
   echec = e;
   await derniere?.screenshot({ path: join(sortie, 'echec.png') }).catch(() => {});

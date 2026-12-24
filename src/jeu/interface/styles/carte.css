@@ -75,3 +75,7 @@
   .heure:has(.moment) { padding: 0 3px 0 5px; }
   .moment .date { font-size: 9.5px; letter-spacing: -0.03em; }
 }
+/* Retrouver son personnage : seulement quand il est hors de l'écran. (Triplé : il l'emporte sur la règle des pastilles de touche.) */
+.moi.moi.moi { position: absolute; right: calc(var(--cote, 0px) + 10px); bottom: calc(var(--bas, 68px) + 10px); width: 52px; height: 52px; border-radius: 50%; background: var(--verre); border: 1px solid var(--trait); }
+.moi .icone { width: 22px; height: 22px; }
+@media (orientation: landscape) { .moi.moi.moi { bottom: calc(10px + env(safe-area-inset-bottom)); } }

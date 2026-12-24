@@ -2,8 +2,8 @@ import type { Vec } from '../rendu/contrat';
 import { projeter } from '../modele/geometrie';
 import type { Porte } from './portes';
 import { RALENTI_NEIGE } from './donnees/besoins';
-import { MARCHE } from './donnees/travaux';
-import { type Grille, type Lien, aCote, caseVisible, coutCase, encombree, liensDe, memeTuile, peutEtreRelie, pointCase, presDunMur, rondsPres, suivre, tuileNumero, voieLibre } from './grille';
+import { DETOUR, MARCHE } from './donnees/travaux';
+import { CLOTURE, ENCOMBRE, type Grille, type Lien, MUR, PAS, pasDepuis, aCote, caseLibre, caseVisible, coutCase, coutEn, encombree, gueEn, liensDe, memeTuile, peutEtreRelie, pointCase, presDunMur, rondsPres, suivre, surGlaceFondue, tuileNumero, voieLibre } from './grille';
 
 /**
  * Recherche de chemin (A*) sur la grille de 1 m, bornée en travail, puis trajet tendu : tout droit là où ce n'est pas plus long, au ras
@@ -22,6 +22,8 @@ export const COUT_RECHERCHE = 400;
 const ESPOIR = { pres: 0.85, loin: 1.25, distance: 80 };
 /** Un lieu clos (maison sans porte, enclos) se reconnaît en faisant le tour de ce qui l'entoure, sur tant de cases au plus. */
 const CLOS_MAX = 600;
+/** Une recherche qui traîne vérifie une fois si le but n'est pas dans un grand enclos, plutôt que de fouiller tout le pays. */
+const GRAND_CLOS = { apres: 1_500, max: 12_000 };
 /** Enjamber un meuble coûte autant que ce détour (m). */
 const ENJAMBER = 5;
 /** Longueur d'un trait droit, au plus (m). */
@@ -40,7 +42,7 @@ export interface But {
   portee: number;
 }
 /** Pourquoi il n'y a pas de chemin. */
-export type Motif = 'eau' | 'barree' | 'murs' | 'cloture' | 'enferme' | 'place' | 'loin';
+export type Motif = 'eau' | 'barree' | 'murs' | 'cloture' | 'enferme' | 'place' | 'loin' | 'gue' | 'brume';
 export const PHRASES_MOTIF: Readonly<Record<Motif, string>> = {
   eau: 'Aucun chemin : l’eau ou la montagne barre le passage. Il faudrait un pont.',
   barree: 'Aucun chemin : la porte est barrée.',
@@ -49,6 +51,8 @@ export const PHRASES_MOTIF: Readonly<Record<Motif, string>> = {
   enferme: 'Aucun chemin pour sortir : il faut une porte ou un passage.',
   place: 'Aucun chemin : il n’y a pas la place de s’y tenir.',
   loin: 'Aucun chemin : c’est trop loin à pied.',
+  gue: 'Aucun chemin en cette saison : l’eau est trop froide pour passer à gué. Il faudrait un pont.',
+  brume: 'Personne ne connaît encore cet endroit.',
 };
 export interface Trajet {
   /** Vide si l'on y est déjà ; null si l'on ne peut pas y aller. */
@@ -56,6 +60,14 @@ export interface Trajet {
   /** Cases examinées : le travail fourni. */
   cases: number;
   motif?: Motif;
+  /** Arrêté parce que c'est trop loin : le chemin vers l'endroit le plus proche du but qu'on ait vu. */
+  proche?: Vec[];
+}
+export interface Facons {
+  /** Peut-on passer à gué en ce moment (`guesOuverts`) ? */
+  gues?: boolean;
+  /** Peut-on enjamber les clôtures basses ? */
+  enjambe?: boolean;
 }
 
 let taille = 0;
@@ -78,7 +90,8 @@ function empiler(cle: number, v: number): void {
   while (i > 0) {
     const p = (i - 1) >> 1;
     if (clesTas[p]! <= cle) break;
-    [clesTas[i], valsTas[i]] = [clesTas[p]!, valsTas[p]!];
+    clesTas[i] = clesTas[p]!;
+    valsTas[i] = valsTas[p]!;
     i = p;
   }
   [clesTas[i], valsTas[i]] = [cle, v];
@@ -95,7 +108,8 @@ function depiler(): number {
     if (f >= n) break;
     if (f + 1 < n && clesTas[f + 1]! < clesTas[f]!) f++;
     if (clesTas[f]! >= cle) break;
-    [clesTas[i], valsTas[i]] = [clesTas[f]!, valsTas[f]!];
+    clesTas[i] = clesTas[f]!;
+    valsTas[i] = valsTas[f]!;
     i = f;
   }
   [clesTas[i], valsTas[i]] = [cle, v];
@@ -104,13 +118,13 @@ function depiler(): number {
 
 export const arrive = (g: Grille, p: Vec, but: But): boolean => Math.hypot(p.x - but.x, p.y - but.y) <= but.portee + 1e-6 && voieLibre(g, p, but);
 
-const PAS: readonly (readonly [number, number, number])[] = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]];
-
 /** Neige arrondie au quart : la recherche en dépend, et ne doit pas changer à chaque minute. */
 const quart = (neige: number): number => Math.round(neige * 4) / 4;
 
 interface Souvenir {
   trajet: Trajet;
+  /** Cases rendues par tranches pendant la recherche. */
+  travail: number;
   /** Tuiles regardées, telles qu'elles étaient. */
   tuiles: readonly (readonly [number, unknown])[];
   portes: readonly (readonly [Porte, boolean])[];
@@ -121,18 +135,64 @@ interface Souvenir {
  */
 const souvenirs = new Map<string, Souvenir>();
 const SOUVENIRS_MAX = 600;
-let souvenirsDe: { carte: unknown; ponts: string } | null = null;
+let souvenirsDe: { carte: unknown; ponts: string; sauvages: unknown } | null = null;
 
-export function chercherChemin(g: Grille, depart: Vec, but: But, passe: (porte: Porte) => boolean = () => true, neige = 0, max = CASES_MAX): Trajet {
+/**
+ * Une recherche qu'on peut mener par tranches : elle rend la main tous les `TRANCHE` cases, avec le travail fait depuis la dernière fois.
+ * Les recherches partagent leurs tableaux : si une autre a commencé entre-temps (`numero` a changé), il faut repartir du début.
+ */
+export type ParTranches<R> = Generator<number, R, void>;
+const TRANCHE = 500;
+
+let gardee: { cle: string; de: readonly unknown[]; recherche: ParTranches<unknown>; fait: number; numero: number } | null = null;
+/**
+ * Mène une recherche avec une part de travail limitée ; null : pas encore finie, redemander avec une part plus grande. La recherche en cours
+ * est gardée d'une fois à l'autre ; perdue ou dérangée, elle se refait. Le résultat ne dépend donc que de `cle`, de `de` et de `part`.
+ */
+export function avecPart<R>(cle: string, de: readonly unknown[], lancer: () => ParTranches<R>, part: number): R | null {
+  if (!gardee || gardee.cle !== cle || gardee.numero !== numero || gardee.de.some((x, i) => x !== de[i])) gardee = { cle, de, recherche: lancer(), fait: 0, numero: 0 };
+  const e = gardee;
+  while (e.fait < part) {
+    const r = e.recherche.next();
+    if (r.done) {
+      gardee = null;
+      return r.value as R;
+    }
+    e.fait += r.value;
+  }
+  e.numero = numero;
+  return null;
+}
+/**
+ * Cases examinées tout de suite, au toucher, puis à chaque minute de jeu tant que le chemin du joueur n'est pas trouvé : l'image ne gèle
+ * jamais. Presque toujours, la première part suffit.
+ */
+export const PART = { toucher: 4_000, minute: 3_000 };
+
+/** Tout d'une traite. */
+export function chercherChemin(...args: Parameters<typeof chercherParTranches>): Trajet {
+  const recherche = chercherParTranches(...args);
+  for (;;) {
+    const r = recherche.next();
+    if (r.done) return r.value;
+  }
+}
+export function* chercherParTranches(g: Grille, depart: Vec, but: But, passe: (porte: Porte) => boolean = () => true, neige = 0, facons: Facons = {}, max = CASES_MAX): ParTranches<Trajet> {
   if (arrive(g, depart, but)) return { points: [], cases: 0 };
-  if (souvenirsDe?.carte !== g.carte || souvenirsDe.ponts !== g.ponts) {
+  // Les troncs que l'on frôle ne sont pas dans les tuiles : un arbre de moins, et l'on oublie tout.
+  const { sauvages } = g.etat.carte!;
+  if (souvenirsDe?.carte !== g.carte || souvenirsDe.ponts !== g.ponts || souvenirsDe.sauvages !== sauvages) {
     souvenirs.clear();
-    souvenirsDe = { carte: g.carte, ponts: g.ponts };
+    souvenirsDe = { carte: g.carte, ponts: g.ponts, sauvages };
   }
   const n = quart(neige);
-  const cle = `${depart.x},${depart.y},${but.x},${but.y},${but.portee},${n},${max}`;
+  const cle = `${depart.x},${depart.y},${but.x},${but.y},${but.portee},${n},${max},${facons.gues ? 'g' : ''}${facons.enjambe ? 'e' : ''}`;
   const connu = souvenirs.get(cle);
-  if (connu && connu.tuiles.every(([k, t]) => memeTuile(g, k, t)) && connu.portes.every(([p, oui]) => passe(p) === oui)) return connu.trajet;
+  if (connu && connu.tuiles.every(([k, t]) => memeTuile(g, k, t)) && connu.portes.every(([p, oui]) => passe(p) === oui)) {
+    // Le même travail que la première fois : s'en souvenir ne le fait pas partir plus tôt.
+    if (connu.travail) yield connu.travail;
+    return connu.trajet;
+  }
   liensDe(g); // hors du suivi : ils se calculent pour toute la carte
   const portes = new Map<string, readonly [Porte, boolean]>();
   const passer = (p: Porte): boolean => {
@@ -141,31 +201,52 @@ export function chercherChemin(g: Grille, depart: Vec, but: But, passe: (porte: 
     return r[1];
   };
   const arreter = suivre(g);
-  const trajet = explorer(g, depart, but, passer, n, max);
+  const recherche = explorer(g, depart, but, passer, n, facons, max);
+  let travail = 0;
+  let r = recherche.next();
+  for (; !r.done; r = recherche.next()) {
+    travail += r.value;
+    yield r.value;
+  }
+  const trajet = r.value;
   const vues = arreter();
   if (souvenirs.size >= SOUVENIRS_MAX) souvenirs.clear();
-  souvenirs.set(cle, { trajet, tuiles: [...vues].map((k) => [k, tuileNumero(g, k)] as const), portes: [...portes.values()] });
+  souvenirs.set(cle, { trajet, travail, tuiles: [...vues].map((k) => [k, tuileNumero(g, k)] as const), portes: [...portes.values()] });
   return trajet;
 }
 
-function explorer(g: Grille, depart: Vec, but: But, passe: (porte: Porte) => boolean, neige: number, max: number): Trajet {
+function* explorer(g: Grille, depart: Vec, but: But, passe: (porte: Porte) => boolean, neige: number, { gues = false, enjambe = false }: Facons, max: number): ParTranches<Trajet> {
   const { cote } = g;
   // Les cases d'arrivée : assez près, et sans mur entre elles et le but.
   const buts = new Set<number>();
   const r = Math.ceil(but.portee) + 1;
   for (let y = Math.floor(but.y) - r; y <= Math.floor(but.y) + r; y++) for (let x = Math.floor(but.x) - r; x <= Math.floor(but.x) + r; x++) if (coutCase(g, x, y) && arrive(g, pointCase(g, x, y), but)) buts.add(y * cote + x);
-  const debut = caseVisible(g, depart, 1) ?? caseVisible(g, depart, 3);
-  if (!buts.size || !debut) return { points: null, cases: 0, motif: debut ? 'place' : 'enferme' };
-
-  const premier = debut.y * cote + debut.x;
-  if (![...buts].some((b) => peutEtreRelie(g, premier, b))) return { points: null, cases: 0, motif: 'eau' };
-  const tour = estClos(g, buts, premier, passe);
-  if (tour.clos) {
-    const motif: Motif = !estClos(g, buts, premier, () => true).clos ? 'barree' : aCote(g, but, 'bati', 8) ? 'murs' : aCote(g, but, 'cloture', 30) ? 'cloture' : 'place';
-    return { points: null, cases: tour.cases, motif };
+  // D'où l'on part : sa case, ou, les pieds dans l'eau d'un gué, l'une ou l'autre de ses têtes.
+  const departs = new Map<number, { cout: number; tete?: Vec }>();
+  const gue = gueEn(g, depart);
+  if (gue) {
+    for (const tete of [gue.a, gue.b]) {
+      const c = caseVisible(g, tete, 1);
+      if (c) departs.set(c.y * cote + c.x, { cout: Math.hypot(tete.x - depart.x, tete.y - depart.y) * MARCHE.gue, tete });
+    }
+  } else {
+    const rive = surGlaceFondue(g, depart) ? caseLibre(g, depart) : null;
+    const c = rive ? { x: Math.floor(rive.x), y: Math.floor(rive.y) } : (caseVisible(g, depart, 1) ?? caseVisible(g, depart, 3));
+    if (c) departs.set(c.y * cote + c.x, { cout: rive ? Math.hypot(rive.x - depart.x, rive.y - depart.y) * MARCHE.glace : 0 });
   }
-  const sortie = estClos(g, new Set([premier]), -1, passe, buts);
-  if (sortie.clos) return { points: null, cases: tour.cases + sortie.cases, motif: estClos(g, new Set([premier]), -1, () => true, buts).clos ? 'enferme' : 'barree' };
+  if (!buts.size || !departs.size) return { points: null, cases: 0, motif: departs.size ? 'place' : 'enferme' };
+  const premiers = new Set(departs.keys());
+  const relies = (avecGues: boolean): boolean => [...buts].some((b) => [...premiers].some((p) => peutEtreRelie(g, p, b, avecGues)));
+  if (!relies(gues)) return { points: null, cases: 0, motif: !gues && relies(true) ? 'gue' : 'eau' };
+  const suite: Suite = { passe, gues, enjambe };
+  const tousPassent: Suite = { ...suite, passe: () => true };
+  const raisonClos = (max?: number): Motif => (!estClos(g, buts, premiers, tousPassent, undefined, max).clos ? 'barree' : aCote(g, but, 'bati', 8) ? 'murs' : aCote(g, but, 'cloture', 30) ? 'cloture' : 'place');
+  const tour = estClos(g, buts, premiers, suite);
+  if (tour.clos) {
+    return { points: null, cases: tour.cases, motif: raisonClos() };
+  }
+  const sortie = estClos(g, premiers, AUCUN, suite, buts);
+  if (sortie.clos) return { points: null, cases: tour.cases + sortie.cases, motif: estClos(g, premiers, AUCUN, tousPassent, buts).clos ? 'enferme' : 'barree' };
 
   /** Coût d'une case avec la neige du moment. */
   const peine = (c: number): number => (neige && c ? c * (1 + neige * (c <= MARCHE.pave ? RALENTI_NEIGE.route : RALENTI_NEIGE.herbe)) : c);
@@ -179,12 +260,19 @@ function explorer(g: Grille, depart: Vec, but: But, passe: (porte: Porte) => boo
     const [dx, dy] = [Math.abs(x + 0.5 - but.x), Math.abs(y + 0.5 - but.y)];
     return espoir * Math.max(0, Math.max(dx, dy) + (Math.SQRT2 - 1) * Math.min(dx, dy) - but.portee);
   };
-  [couts[premier], parents[premier], vues[premier]] = [0, -1, numero];
-  empiler(reste(debut.x, debut.y), premier);
+  for (const [k, { cout }] of departs) {
+    [couts[k], parents[k], vues[k]] = [cout, -1, numero];
+    empiler(cout + reste(k % cote, Math.floor(k / cote)), k);
+  }
   let cases = 0;
+  let proche = -1;
+  let ecart = Infinity;
+  const tracer = (fin: number): Vec[] => retracer(g, depart, fin, empruntes, departs, peine);
   const relacher = (de: number, vers: number, x: number, y: number, c: number, lien: Lien | null): void => {
     if (vues[vers] === numero && couts[vers]! <= c + 1e-6) return;
-    [couts[vers], parents[vers], vues[vers]] = [c, de, numero];
+    couts[vers] = c;
+    parents[vers] = de;
+    vues[vers] = numero;
     if (lien) empruntes.set(vers, lien);
     else if (empruntes.size) empruntes.delete(vers);
     empiler(c + reste(x, y), vers);
@@ -193,49 +281,73 @@ function explorer(g: Grille, depart: Vec, but: But, passe: (porte: Porte) => boo
     const k = depiler();
     if (finies[k] === numero) continue;
     finies[k] = numero;
-    if (buts.has(k)) return { points: retracer(g, depart, k, empruntes, peine), cases };
-    if (++cases > max) return { points: null, cases, motif: 'loin' };
+    if (buts.has(k)) return { points: tracer(k), cases };
+    if (++cases > max) return { points: null, cases, motif: 'loin', ...(proche >= 0 && { proche: tracer(proche) }) };
+    if (cases % TRANCHE === 0) yield TRANCHE;
+    if (cases === GRAND_CLOS.apres) {
+      const grand = estClos(g, buts, premiers, suite, undefined, GRAND_CLOS.max);
+      if (grand.clos) return { points: null, cases: cases + grand.cases, motif: raisonClos(GRAND_CLOS.max) };
+      yield Math.round(grand.cases / 4); // ce tour coûte moins qu'autant de cases cherchées
+    }
     const x = k % cote;
     const y = (k - x) / cote;
+    const loinDuBut = Math.hypot(x + 0.5 - but.x, y + 0.5 - but.y);
+    if (loinDuBut < ecart) [proche, ecart] = [k, loinDuBut];
     const ici = peine(coutCase(g, x, y));
-    const mur = presDunMur(g, x, y);
-    const p = mur ? pointCase(g, x, y) : null;
-    for (const [dx, dy, l] of PAS) {
-      const [u, v] = [x + dx, y + dy];
+    const genes = pasDepuis(g, x, y);
+    for (let d = 0; d < 8; d++) {
+      const [dx, dy, l] = PAS[d]!;
+      const u = x + dx;
+      const v = y + dy;
       const cout = peine(coutCase(g, u, v));
       if (!cout) continue;
       const vers = v * cote + u;
       if (finies[vers] === numero) continue;
       // Pas de diagonale au ras d'un coin infranchissable.
       if (dx && dy && (!coutCase(g, u, y) || !coutCase(g, x, v))) continue;
-      const q = p && pointCase(g, u, v);
-      if (p && !voieLibre(g, p, q!)) continue;
-      relacher(k, vers, u, v, couts[k]! + (l * (ici + cout)) / 2 + (p && encombree(g, p, q!) ? ENJAMBER : 0), null);
+      const gene = (genes >> (2 * d)) & 3;
+      if (gene === MUR || (gene === CLOTURE && !enjambe)) continue;
+      relacher(k, vers, u, v, couts[k]! + (gene === CLOTURE ? DETOUR.cloture : gene === ENCOMBRE ? ENJAMBER : 0) + (l * (ici + cout)) / 2, null);
     }
-    for (const lien of liens.get(k) ?? []) if (finies[lien.vers] !== numero && passe(lien.porte)) relacher(k, lien.vers, lien.vers % cote, Math.floor(lien.vers / cote), couts[k]! + lien.longueur, lien);
+    for (const lien of liens.get(k) ?? []) if (finies[lien.vers] !== numero && emprunte(lien, suite)) relacher(k, lien.vers, lien.vers % cote, Math.floor(lien.vers / cote), couts[k]! + lien.longueur, lien);
   }
   return { points: null, cases, motif: aCote(g, but, 'bati', 8) ? 'murs' : aCote(g, but, 'cloture', 30) ? 'cloture' : 'eau' };
 }
 
 /** Le but est-il enfermé ? On part de lui : un petit espace dont on a fait le tour sans trouver le départ n'a pas d'issue. */
-function estClos(g: Grille, buts: ReadonlySet<number>, depart: number, passe: (porte: Porte) => boolean, sorties?: ReadonlySet<number>): { clos: boolean; cases: number } {
+interface Suite {
+  passe: (porte: Porte) => boolean;
+  gues: boolean;
+  enjambe: boolean;
+}
+const AUCUN: ReadonlySet<number> = new Set();
+const emprunte = (l: Lien, { passe, gues }: Suite): boolean => (l.gue ? gues : passe(l.porte));
+/** Le tour de ce qui entoure une case, sans rien enjamber : son lieu clos, ou null si l'on en sort. */
+export function lieuClos(g: Grille, k: number, passe: (porte: Porte) => boolean, facons: Facons = {}): ReadonlySet<number> | null {
+  const r = estClos(g, new Set([k]), AUCUN, { passe, gues: !!facons.gues, enjambe: !!facons.enjambe });
+  return r.clos ? r.vues : null;
+}
+function estClos(g: Grille, buts: ReadonlySet<number>, departs: ReadonlySet<number>, suite: Suite, sorties?: ReadonlySet<number>, max = CLOS_MAX): { clos: boolean; cases: number; vues: ReadonlySet<number> } {
   const { cote } = g;
   const liens = liensDe(g);
   const vues = new Set(buts);
   for (const k of vues) {
-    if (k === depart || vues.size > CLOS_MAX || sorties?.has(k)) return { clos: false, cases: vues.size };
+    if (departs.has(k) || vues.size > max || sorties?.has(k)) return { clos: false, cases: vues.size, vues };
     const x = k % cote;
     const y = (k - x) / cote;
-    const p = presDunMur(g, x, y) ? pointCase(g, x, y) : null;
-    for (const [dx, dy] of PAS) {
-      const [u, v] = [x + dx, y + dy];
+    const genes = pasDepuis(g, x, y);
+    for (let d = 0; d < 8; d++) {
+      const [dx, dy] = PAS[d]!;
+      const u = x + dx;
+      const v = y + dy;
       const vers = v * cote + u;
-      if (vues.has(vers) || !coutCase(g, u, v) || (dx && dy && (!coutCase(g, u, y) || !coutCase(g, x, v))) || (p && !voieLibre(g, p, pointCase(g, u, v)))) continue;
+      const gene = (genes >> (2 * d)) & 3;
+      if (vues.has(vers) || !coutCase(g, u, v) || (dx && dy && (!coutCase(g, u, y) || !coutCase(g, x, v))) || gene === MUR || (gene === CLOTURE && !suite.enjambe)) continue;
       vues.add(vers);
     }
-    for (const l of liens.get(k) ?? []) if (passe(l.porte)) vues.add(l.vers);
+    for (const l of liens.get(k) ?? []) if (emprunte(l, suite)) vues.add(l.vers);
   }
-  return { clos: true, cases: vues.size };
+  return { clos: true, cases: vues.size, vues };
 }
 
 interface Point {
@@ -243,12 +355,14 @@ interface Point {
   /** Point de porte, à garder absolument. */
   fixe: boolean;
 }
-function retracer(g: Grille, depart: Vec, fin: number, empruntes: ReadonlyMap<number, Lien>, peine: (c: number) => number): Vec[] {
+function retracer(g: Grille, depart: Vec, fin: number, empruntes: ReadonlyMap<number, Lien>, departs: ReadonlyMap<number, { tete?: Vec }>, peine: (c: number) => number): Vec[] {
   const pts: Point[] = [];
   for (let k = fin; k >= 0; k = parents[k]!) {
     pts.push({ p: pointCase(g, k % g.cote, Math.floor(k / g.cote)), fixe: false });
     const lien = empruntes.get(k);
     if (lien) for (let i = lien.points.length - 1; i >= 0; i--) pts.push({ p: lien.points[i]!, fixe: true });
+    const tete = parents[k]! < 0 && departs.get(k)?.tete;
+    if (tete) pts.push({ p: tete, fixe: true });
   }
   pts.push({ p: depart, fixe: false });
   pts.reverse();
@@ -349,12 +463,16 @@ export function coutDroit(g: Grille, a: Vec, b: Vec, peine: (c: number) => numbe
 /** Peut-on aller tout droit de a à b, sans mur, ni case interdite, ni meuble sur le trait ? */
 export const toutDroit = (g: Grille, a: Vec, b: Vec): boolean => coutDroit(g, a, b) < Infinity;
 /** Un trajet en cours est-il encore praticable ? Un mur, une clôture ou un rocher ont pu naître en travers. */
-export function praticable(g: Grille, depart: Vec, points: readonly Vec[]): boolean {
+export function praticable(g: Grille, depart: Vec, points: readonly Vec[], { gues = false, enjambe = false }: Facons = {}): boolean {
+  // On finit toujours de traverser le gué, ou la rivière que le dégel vient d'ouvrir, où l'on est.
+  const ici = gueEn(g, depart);
+  const fondue = surGlaceFondue(g, depart);
+  const passe = (p: Vec): boolean => { if (coutEn(g, p)) return true; if (fondue && surGlaceFondue(g, p)) return true; const q = gueEn(g, p); return !!q && (gues || q === ici); };
   let a = depart;
   for (const b of points) {
-    if (!coutCase(g, Math.floor(b.x), Math.floor(b.y)) || !voieLibre(g, a, b, true)) return false;
+    if (!passe(b) || !voieLibre(g, a, b, true, enjambe)) return false;
     const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 0.5);
-    for (let i = 1; i < n; i++) if (!coutCase(g, Math.floor(a.x + ((b.x - a.x) * i) / n), Math.floor(a.y + ((b.y - a.y) * i) / n))) return false;
+    for (let i = 1; i < n; i++) if (!passe({ x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n })) return false;
     a = b;
   }
   return true;

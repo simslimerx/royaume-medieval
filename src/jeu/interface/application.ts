@@ -13,7 +13,7 @@ import { creerCommandes } from './commandes';
 import { tenirDansLaVue } from './cadre';
 import { type Copie, copierOuReprendre, copierPartie } from './copie';
 import { demander, fermerDialogue } from './dialogue';
-import { bouton, h } from './dom';
+import { bouton, boutonIcone, h } from './dom';
 import { Clavier } from './ecouteClavier';
 import { creerEcriture } from './ecriture';
 import { ecrireToits, lireToits } from './toits';
@@ -23,7 +23,7 @@ import { Gestes, brancher } from './gestes';
 import type { Partie } from './magasin';
 import { creerMiniCarte } from './miniCarte';
 import { estChampTexte, insecables, suivreMode } from './mode';
-import { etiqueterTout, lireDisposition } from './pastilles';
+import { etiqueterTout, lireDisposition, marquer } from './pastilles';
 import { depiler, empiler } from './retour';
 import { type NomTiroir, Session } from './session';
 import { brancherSouris } from './souris';
@@ -227,6 +227,13 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   const prise = brancher(canvas, gestes, souris.prend);
   const fluidite = creerFluidite(s, moteur);
   racine.insertBefore(fluidite.element, bas);
+  // Le personnage est sorti de l'écran : un petit bouton, au coin de la carte, y ramène.
+  const moi = s.promeneur.present ? marquer(boutonIcone('moi', 'moi', 'Moi', () => commandes['moi']!()), 'moi', 'Retrouver mon personnage') : null;
+  if (moi) {
+    moi.hidden = true;
+    racine.insertBefore(moi, bas);
+    if (!dejaVu('royaume-conseil-marche')) s.promeneur.conseil = 'Touche le sol : ton personnage s’y rend.';
+  }
 
   // ── Tiroirs
   const contenus = new Map<NomTiroir, Contenu>();
@@ -402,6 +409,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     // Le retour du téléphone recule d'un cran, comme le bouton.
     if (s.peutRevenir) empiler(coucheBarre);
     else depiler(coucheBarre);
+    if (moi) moi.hidden = !s.promeneur.horsDeVue || s.outil !== 'regarder' || !!s.tiroir || !!s.ecriture;
     invite.hidden = !partie.vide || conseilLu || s.outil !== 'regarder' || !!s.tiroir || !!s.main;
     mesurer();
   };

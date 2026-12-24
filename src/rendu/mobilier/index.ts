@@ -14,6 +14,7 @@ import { bucher, grenierPilotis, meuleFoin, tasPierres, tasSable } from './reser
 import { ruchePaille, rucheTronc, rucherPlanches } from './ruches';
 import { grandeSerre, petiteSerre } from './serres';
 import type { DessinPose, DessinTrace } from './registre';
+import { hutteBranches } from './abris';
 import { bancJardin } from './bancs';
 import { enseigne, horlogePublique, panneau } from './signes';
 import { clotureTressee, fanions, grilleFer, guirlandeLanternes, palissade } from './traces';
@@ -48,6 +49,7 @@ const POSES: Record<Ids<'pose'>, DessinPose> = {
   rucher_planches: rucherPlanches,
   petite_serre: petiteSerre,
   grande_serre: grandeSerre,
+  hutte_branches: hutteBranches,
   bucher,
   meule_foin: meuleFoin,
   tas_pierres: tasPierres,

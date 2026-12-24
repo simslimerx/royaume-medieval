@@ -2,12 +2,12 @@ import { solEn } from '../carte/lecture';
 import { ficheExterieur } from '../donnees/exterieur';
 import type { EtatJeu } from '../jeu/contrat';
 import { carteDe, constructible, estAMoi, estBuisson, estDecouvert, sauvageDe } from '../modele';
-import { rayonCouronne, rayonSauvage } from '../modele/monde';
+import { rayonCouronne, rayonSauvage, sauvagesPres } from '../modele/monde';
 import { rayonPied, rayonTotal } from '../modele/regles';
 import type { Vec } from '../rendu/contrat';
 import type { Priorite, Tache } from './contrat';
 import { AVEC_ARTICLE } from './donnees/ressources';
-import { ABATTAGE, GLANAGE, HEURES_BUISSON, HEURES_JOURNEE, type IdGlanage, ROCHER } from './donnees/travaux';
+import { ABATTAGE, GLANAGE, HEURES_BUISSON, HEURES_JOURNEE, type IdGlanage, ROCHER, SOUCHE } from './donnees/travaux';
 import { type Monde, nouvelId, remplacer, retirer } from './monde';
 import { fauteDestination } from './travaux';
 
@@ -19,6 +19,7 @@ export type Designation =
   | { genre: 'enlever_rocher'; sauvageId: string }
   | { genre: 'deplacer_rocher'; sauvageId: string; vers: Vec }
   | { genre: 'debroussailler'; sauvageId: string }
+  | { genre: 'arracher_souche'; marqueId: string }
   | { genre: 'glaner'; point: Vec; ressource: IdGlanage; quantite?: number };
 
 const LIEUX_GLANAGE = { plaine: 'dans un pré', coteau: 'sur un coteau', foret: 'dans un bois', humide: 'dans un marais', rive: 'au bord de l’eau' } as const;
@@ -29,16 +30,27 @@ const abattage = (cible: Pick<Tache, 'sauvageId' | 'exterieurId'>, p: Vec, couro
   return { genre: 'abattre', ...cible, x: p.x, y: p.y, rayon: pied, heures: n * ABATTAGE.heuresParBuche, produit: { bois: n } };
 };
 
+/** Des branches au pied d'un arbre, des pierres contre un rocher, des baies à un buisson : on en trouve là, quel que soit le sol. */
+function aSaSource(etat: EtatJeu, r: IdGlanage, p: Vec): boolean {
+  const pres = sauvagesPres(etat, { x0: p.x, y0: p.y, x1: p.x, y1: p.y }, 4).filter((s) => Math.hypot(s.x - p.x, s.y - p.y) < rayonSauvage(s) + 2.5);
+  return pres.some((s) => (r === 'bois' ? s.sorte === 'arbre' : r === 'pierre' ? s.sorte === 'rocher' : r === 'fruits' && estBuisson(s)));
+}
 export function preparer(etat: EtatJeu, d: Designation): Neuve | { raison: string; zone?: Vec[] } {
   if (d.genre === 'glaner') {
     const carte = carteDe(etat)!;
     const { x, y } = d.point;
     if (!Number.isFinite(x) || !Number.isFinite(y) || !constructible(carte, Math.floor(x), Math.floor(y))) return { raison: 'On ne peut rien ramasser ici.' };
     const f = Object.hasOwn(GLANAGE, d.ressource) ? GLANAGE[d.ressource] : undefined;
-    if (!f || !(f.sols as readonly string[]).includes(solEn(carte, x, y))) return { raison: f ? `On ne trouve pas ${AVEC_ARTICLE[d.ressource]} ici : cherche ${f.sols.map((s) => LIEUX_GLANAGE[s]).join(' ou ')}.` : 'On ne peut rien ramasser ici.' };
+    if (!f || (!(f.sols as readonly string[]).includes(solEn(carte, x, y)) && !aSaSource(etat, d.ressource, d.point))) return { raison: f ? `On ne trouve pas ${AVEC_ARTICLE[d.ressource]} ici : cherche ${f.sols.map((s) => LIEUX_GLANAGE[s]).join(' ou ')}.` : 'On ne peut rien ramasser ici.' };
     if (!estDecouvert(etat, x, y)) return { raison: 'Cet endroit n’est pas encore découvert.' };
     const q = Math.max(1, Math.min(50, Math.round(Number.isFinite(d.quantite) ? d.quantite! : f.quantite)));
     return { genre: 'glaner', x, y, rayon: 0.5, heures: (q * HEURES_JOURNEE) / f.parJour, produit: { [d.ressource]: q } };
+  }
+  if (d.genre === 'arracher_souche') {
+    const q = etat.simulation?.marques.find((x) => x.id === d.marqueId && x.genre === 'souche');
+    if (!q) return { raison: 'Il n’y a plus de souche ici.' };
+    if (!estAMoi(etat, q.x, q.y)) return { raison: 'Ce n’est pas sur ton terrain : agrandis-le d’abord jusqu’ici.', zone: [{ x: q.x, y: q.y }] };
+    return { genre: d.genre, marqueId: q.id, x: q.x, y: q.y, rayon: q.rayon, heures: Math.max(SOUCHE.min, SOUCHE.heuresParRayon * q.rayon), produit: { bois: SOUCHE.bois } };
   }
   if ('exterieurId' in d) {
     const e = etat.exterieurs.find((x) => x.id === d.exterieurId);
@@ -68,7 +80,7 @@ export function preparer(etat: EtatJeu, d: Designation): Neuve | { raison: strin
     }
   }
 }
-const memeObjet = (t: Tache, n: Neuve): boolean => n.genre !== 'glaner' && ((n.sauvageId !== undefined && t.sauvageId === n.sauvageId) || (n.exterieurId !== undefined && t.exterieurId === n.exterieurId));
+const memeObjet = (t: Tache, n: Neuve): boolean => n.genre !== 'glaner' && ((n.sauvageId !== undefined && t.sauvageId === n.sauvageId) || (n.exterieurId !== undefined && t.exterieurId === n.exterieurId) || (n.marqueId !== undefined && t.marqueId === n.marqueId));
 /** Réserve une tâche à quelqu'un, ou la rend à tout le monde. */
 export function reserver(t: Tache, pour: string | undefined): Tache {
   const { pour: _avant, ...libre } = t;

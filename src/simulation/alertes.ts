@@ -51,14 +51,19 @@ export function alertes(etat: EtatJeu): Alerte[] {
   const res: Alerte[] = [];
   const dit = (id: string, niveau: NiveauAlerte, phrase: string, plus: Pick<Alerte, 'ou' | 'personneId'> = {}): void => void res.push({ id, niveau, phrase, ...plus });
 
+  // Sans besoins (premiers morceaux du chapitre 3), on compte la nourriture mais personne n'a faim ni froid : rien à craindre de l'hiver.
+  const vit = !m.sim.seulement;
+  if (m.sim.seulement === 'deplacements') return res;
+
   // Manger.
   const reste = joursDeNourriture(etat);
   const n = Math.floor(reste);
-  if (reste < 0.05) dit('nourriture', 'grave', 'Il n’y a plus rien à manger : récolte ce qui est mûr, ou ramasse des fruits sauvages dans les bois l’été et l’automne.');
+  if (!vit) void 0;
+  else if (reste < 0.05) dit('nourriture', 'grave', 'Il n’y a plus rien à manger : récolte ce qui est mûr, ou ramasse des fruits sauvages dans les bois l’été et l’automne.');
   else if (n < NOURRITURE.grave) dit('nourriture', 'grave', `Il reste ${n < 1 ? 'moins d’un jour' : jours(n)} de nourriture : récolte ce qui est mûr.`);
   else if (n < NOURRITURE.attention) dit('nourriture', 'attention', `Il reste ${jours(n)} de nourriture : sème des légumes, ils poussent en dix jours.`);
 
-  if (!aDuFeu(etat) && ['ble', 'riz', 'farine', 'viande', 'poisson'].some((r) => quantiteDe(etat, r as 'ble') > 1)) dit('cuire', 'attention', 'Tu as de quoi cuisiner, mais pas de feu : pose un foyer. Le blé et la viande ne se mangent pas crus.');
+  if (vit && !aDuFeu(etat) && ['ble', 'riz', 'farine', 'viande', 'poisson'].some((r) => quantiteDe(etat, r as 'ble') > 1)) dit('cuire', 'attention', 'Tu as de quoi cuisiner, mais pas de feu : pose un foyer. Le blé et la viande ne se mangent pas crus.');
   if (lettres(etat).some((l) => !l.lue)) dit('lettre', 'info', 'Une lettre t’attend : lis-la.');
   const o = m.sim.outillage;
   const seul = nombreOutils(m) === 1;
@@ -68,12 +73,12 @@ export function alertes(etat: EtatJeu): Alerte[] {
   const dansLAnnee = m.jour % JOURS_ANNEE;
   const avant = Math.ceil(DEBUT_HIVER - dansLAnnee);
   const enHiver = m.climat.saison === 'hiver';
-  if (enHiver || avant <= AVANT_HIVER) {
+  if (vit && (enHiver || avant <= AVANT_HIVER)) {
     const quand = enHiver ? 'C’est l’hiver' : `L’hiver arrive dans ${jours(avant)}`;
     const niveau: NiveauAlerte = enHiver || avant <= 6 ? 'grave' : 'attention';
     const maisons = m.etat.maisons.filter((h) => aUnePorte(h) && estCouverte(m.etat, h));
     const dans = (test: (type: string) => boolean): boolean => m.etat.meubles.some((f) => test(f.type) && estFait(m.etat, f.id) && maisons.some((h) => h.id === f.maisonId));
-    if (!maisons.length) dit('toit', niveau, m.etat.maisons.some((h) => !estCouverte(m.etat, h)) ? `${quand} et ta maison n’a pas encore de toit : finis-la d’abord.` : `${quand} et tu n’as pas de toit : bâtis une maison avec une porte.`);
+    if (!maisons.length) dit('toit', niveau, m.etat.maisons.some((h) => !estCouverte(m.etat, h)) ? `${quand} et ta maison n’a pas encore de toit : mets-la en priorité, pour qu’on la finisse d’abord.` : `${quand} et tu n’as pas de toit : trace une petite maison avec une porte, et mets-la en priorité.`);
     else if (!dans((t) => MEUBLES[t]!.categorie === 'cuisson')) dit('feu', niveau, `${quand} et ta maison n’a pas de feu : pose un foyer.`);
     else if (quantiteDe(etat, 'bois') < BOIS_HIVER / (enHiver ? 4 : 1)) dit('bois', enHiver ? 'grave' : 'attention', `${quand} : garde au moins ${BOIS_HIVER} bûches pour le feu, tu en as ${Math.floor(quantiteDe(etat, 'bois'))}.`);
     const voulu = enHiver ? SOUDURE - (dansLAnnee - DEBUT_HIVER) : avant + SOUDURE;
@@ -114,7 +119,7 @@ export function alertes(etat: EtatJeu): Alerte[] {
     dites.add(raison);
     dit(`travail:${t.cle}`, t.genre === 'garnir_feu' ? 'grave' : t.genre === 'semer' || t.genre === 'glaner' ? 'info' : 'attention', raison, { ou: { x: t.x, y: t.y } });
   }
-  if (!aDuTravail(m)) dit('oisif', 'info', 'Il n’y a rien à faire : désigne des arbres à couper, un champ à semer ou des graines à ramasser.');
+  if (!aDuTravail(m) && !m.sim.personnes.some((p) => p.activite.halte || p.activite.genre === 'se_deplacer')) dit('oisif', 'info', 'Il n’y a rien à faire : désigne des arbres à couper, un champ à semer ou des graines à ramasser.');
 
   const rang = { grave: 0, attention: 1, info: 2 };
   return res.sort((a, b) => rang[a.niveau] - rang[b.niveau]);

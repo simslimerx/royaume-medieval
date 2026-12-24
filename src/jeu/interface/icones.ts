@@ -1,5 +1,6 @@
 /** Icônes de l'interface : tracés originaux sur une grille de 24, en traits (`currentColor`). */
 const TRACES = {
+  moi: 'M12 4a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7zM5 20.500c0-4.500 3-7 7-7s7 2.500 7 7',
   regarder: 'M2.5 12s3.5-6.5 9.5-6.5S21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
   batir: 'M4 20h16V10H4zM4 15h16M9 10v5M15 10v5M12 15v5M7 15v0M6 10l6-6 6 6',
   meubler: 'M3 20V6M3 16h18v4M21 16v-3a3 3 0 0 0-3-3h-7v6M3 10h4.500a2 2 0 0 1 2 2v4',

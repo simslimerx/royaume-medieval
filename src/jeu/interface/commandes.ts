@@ -91,6 +91,7 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
     },
     'carte.haut': vers(0, -1), 'carte.bas': vers(0, 1), 'carte.gauche': vers(-1, 0), 'carte.droite': vers(1, 0),
     'zoom.plus': () => s.zoomerDoux(0.25), 'zoom.moins': () => s.zoomerDoux(-0.25),
+    moi: () => s.promeneur.retrouver(),
     'cadrer.terrain': () => s.camera.recadrerTerrain(),
     'cadrer.selection': () => {
       const b = s.boiteDe(s.selection.cible);

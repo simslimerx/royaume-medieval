@@ -13,8 +13,8 @@ import { centreDeGravite } from '../modele/geometrie';
 import { rayonGenant, segmentsTrace } from '../modele/regles';
 import type { Vec } from '../rendu/contrat';
 import { batiMaisonDe, estCouverte, estFait, faitDe } from './bati';
-import type { BatiMaison, Chantier, Contenu, Fait, IdEtape, Personne } from './contrat';
-import { ABRIS, BOIS_CHARPENTE, ETAPES_MAISON, HEURES_POSE, PART_CHARPENTE, PART_FONDATIONS, SANS_METIER } from './donnees/chantiers';
+import type { BatiMaison, Chantier, Contenu, EtapeMaison, Fait, IdEtape, Personne } from './contrat';
+import { ABRIS, BOIS_CHARPENTE, ETAPES_CHANTIER, HEURES_POSE, PART_CHARPENTE, PART_FONDATIONS, type PhaseMaison, SANS_METIER } from './donnees/chantiers';
 import { HEURES_JOURNEE } from './donnees/travaux';
 import { caseLibre, coutEn, grilleDe } from './grille';
 import { type Monde, RIEN, changer, entrees, noter, publier, quantite, remplacer, retirer } from './monde';
@@ -46,22 +46,28 @@ const niveauDe = (poste: string, materiau: string): number =>
   ((poste === 'mur' || poste === 'cloison' ? MURS : poste === 'sol' ? SOLS : poste === 'toit' ? TOITS : OUVERTURES) as Readonly<Record<string, { niveau: number }>>)[materiau]?.niveau ?? 1;
 
 type GenrePoste = 'mur' | 'cloison' | 'sol' | 'toit' | 'porte' | 'fenetre';
-/** Partage la recette d'un poste du devis entre les étapes du chantier. */
-function repartir(poste: GenrePoste, materiau: string, r: Contenu): { etape: IdEtape; materiaux: Contenu; part: number }[] {
-  const deux = (a: IdEtape, b: IdEtape, part: number, premier: (x: IdRessource) => boolean, melange: boolean): { etape: IdEtape; materiaux: Contenu; part: number }[] => {
+/** Partage la recette d'un poste du devis entre les dix étapes du chantier. */
+const repartir = (poste: GenrePoste, materiau: string, r: Contenu): { etape: IdEtape; materiaux: Contenu; part: number }[] =>
+  parPhase(poste, materiau, r).flatMap(({ phase, materiaux, part }): { etape: IdEtape; materiaux: Contenu; part: number }[] => {
+    if (phase === 'ouvertures') return [{ etape: poste === 'porte' ? 'portes' : 'fenetres', materiaux, part }];
+    return ETAPES_CHANTIER.filter((e) => e.phase === phase).map((e) => ({ etape: e.id, part: part * e.part!, materiaux: phase !== 'fondations' ? fois(materiaux, e.part!) : e.id === 'piquets' ? {} : materiaux }));
+  });
+/** Le même partage, entre les six grandes phases. */
+function parPhase(poste: GenrePoste, materiau: string, r: Contenu): { phase: PhaseMaison; materiaux: Contenu; part: number }[] {
+  const deux = (a: PhaseMaison, b: PhaseMaison, part: number, premier: (x: IdRessource) => boolean, melange: boolean): { phase: PhaseMaison; materiaux: Contenu; part: number }[] => {
     const mixte = melange && entrees(r).some(([x]) => premier(x)) && entrees(r).some(([x]) => !premier(x));
     return [
-      { etape: a, materiaux: mixte ? garder(r, premier) : fois(r, part), part },
-      { etape: b, materiaux: mixte ? garder(r, (x) => !premier(x)) : fois(r, 1 - part), part: 1 - part },
+      { phase: a, materiaux: mixte ? garder(r, premier) : fois(r, part), part },
+      { phase: b, materiaux: mixte ? garder(r, (x) => !premier(x)) : fois(r, 1 - part), part: 1 - part },
     ];
   };
   switch (poste) {
     // Un mur de bois repose sur sa pierre ; un mur de pierre a une part de lui-même en terre.
     case 'mur': return deux('fondations', 'murs', PART_FONDATIONS, (x) => x === 'pierre', materiau !== 'pierre');
-    case 'cloison': return [{ etape: 'murs', materiaux: r, part: 1 }];
+    case 'cloison': return [{ phase: 'murs', materiaux: r, part: 1 }];
     case 'toit': return deux('charpente', 'toit', PART_CHARPENTE, (x) => BOIS_CHARPENTE.includes(x), true);
-    case 'sol': return [{ etape: 'sols', materiaux: r, part: 1 }];
-    default: return [{ etape: 'ouvertures', materiaux: r, part: 1 }];
+    case 'sol': return [{ phase: 'sols', materiaux: r, part: 1 }];
+    default: return [{ phase: 'ouvertures', materiaux: r, part: 1 }];
   }
 }
 const plans = new WeakMap<PlanMaison, Map<string, Poste>>();
@@ -160,6 +166,19 @@ export function besoinDe(etat: EtatJeu, c: Chantier): Besoin | null {
   if (c.genre !== 'amelioration') return besoinObjet(x.genre, x.o.type, mesureDe(x));
   const k = coutAmelioration(x.o.type, finitionDe(etat, x.o as MeublePose), c.vers!);
   return { heures: k.jours * HEURES_JOURNEE, materiaux: k.materiaux, metier: 'menuisier', niveau: FINITIONS[c.vers!].niveau };
+}
+/** La phase de l'étape en cours a-t-elle déjà commencé (fondations après les piquets, murs après leur première moitié) ? */
+export function phaseEntamee(c: Chantier): boolean {
+  const i = ETAPES_CHANTIER.findIndex((e) => e.id === c.etape);
+  return i > 0 && ETAPES_CHANTIER[i - 1]!.phase === ETAPES_CHANTIER[i]!.phase;
+}
+/** Ce qu'il faut porter : pour l'étape en cours, et d'avance pour le reste de la même phase (les deux moitiés d'un mur en un voyage). */
+export function materiauxAttendus(etat: EtatJeu, c: Chantier): Contenu {
+  const h = c.genre === 'maison' ? maisonDe(etat, c.id) : undefined;
+  if (!h) return besoinDe(etat, c)?.materiaux ?? {};
+  const i = ETAPES_CHANTIER.findIndex((e) => e.id === c.etape);
+  const suite = new Set<IdEtape>(ETAPES_CHANTIER.filter((e, k) => k >= i && e.phase === ETAPES_CHANTIER[i]?.phase).map((e) => e.id));
+  return additionner(manques(h, batiMaisonDe(etat, c.id)).filter(({ p }) => suite.has(p.etape))).materiaux;
 }
 export const finitionDe = (etat: EtatJeu, m: Pick<MeublePose, 'id' | 'type'>): IdFinition => faitDe(etat, m.id)?.finition ?? finitionNeuve(m.type);
 
@@ -300,7 +319,7 @@ export function accorderChantiers(m: Monde, demolir = true): void {
   if (demolir) accorderMaisons(m);
   for (const h of maisons) {
     if (m.sim.chantiers.some((c) => c.id === h.id) || !manques(h, batiMaisonDe(m.etat, h.id)).length) continue;
-    m.sim.chantiers.push(nouveauChantier(h.id, 'maison', 'fondations', autour(m.etat, h, 0)));
+    m.sim.chantiers.push(nouveauChantier(h.id, 'maison', 'piquets', autour(m.etat, h, 0)));
   }
   accorderObjets(m, demolir);
   if (m.etat.simulation!.faits !== m.sim.faits || m.etat.simulation!.batis !== m.sim.batis) publier(m);
@@ -368,7 +387,7 @@ function materiauxDe(cle: string): Contenu {
 function situerEtape(m: Monde, c: Chantier): void {
   const h = maisonDe(m.etat, c.id)!;
   const bati = batiMaisonDe(m.etat, c.id);
-  const etape = ETAPES_MAISON.find((e) => manques(h, bati, e).length);
+  const etape = ETAPES_CHANTIER.find((e) => manques(h, bati, e.id).length)?.id;
   if (!etape) {
     retirer(m.sim.chantiers, c.id);
     for (const [r, q] of entrees(c.apporte)) poserASol(m, r, q, c.x, c.y);
@@ -506,13 +525,15 @@ export const resteDe = (etat: EtatJeu, c: Chantier): { etape: IdEtape; total: nu
   const b = besoinDe(etat, c);
   if (!b) return [];
   if (c.genre !== 'maison') return [{ etape: c.etape, total: b.heures, fait: c.fait }];
-  const h = maisonDe(etat, c.id)!;
-  const bati = batiMaisonDe(etat, c.id);
-  return ETAPES_MAISON.flatMap((etape) => {
+  return heuresMaison(etat, maisonDe(etat, c.id)!, c);
+};
+/** Les dix étapes d'une maison, toujours toutes : sans fenêtre, celle des fenêtres demande zéro heure. `c` : son chantier. */
+export function heuresMaison(etat: EtatJeu, h: PlanMaison, c: Chantier): { etape: EtapeMaison; total: number; fait: number }[] {
+  const bati = batiMaisonDe(etat, h.id);
+  return ETAPES_CHANTIER.map(({ id: etape }) => {
     const postes = [...planDe(h).values()].filter((p) => p.etape === etape);
     const total = postes.reduce((s, p) => s + p.quantite * p.heures, 0);
-    if (!total) return [];
     const fait = postes.reduce((s, p) => s + Math.min(p.quantite, bati?.postes[p.cle] ?? 0) * p.heures, 0) + (etape === c.etape ? c.fait : 0);
-    return [{ etape, total, fait: Math.min(total, fait) }];
+    return { etape, total, fait: Math.min(total, fait) };
   });
-};
+}

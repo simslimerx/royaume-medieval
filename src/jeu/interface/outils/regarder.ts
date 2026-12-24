@@ -1,4 +1,4 @@
-import { battantSous, contourMaison, maisonDe, memeCible, pieceSous, portailSous, quoiSous, texteDe } from '../../../modele';
+import { battantSous, contourMaison, maisonDe, memeCible, mursSous, pieceSous, portailSous, quoiSous, texteDe } from '../../../modele';
 import { distancePolygone } from '../../../modele/geometrie';
 import type { Vec } from '../../../rendu/contrat';
 import type { Cible } from '../../contrat';
@@ -9,7 +9,8 @@ import type { Outil } from './types';
 /**
  * Regarder : on visite, rien ne se modifie ni ne se choisit. Toucher une porte, un portail ou des volets les ouvre ou les ferme ; toucher
  * le reste de la maison ouvre ou referme son toit. Dans une maison
- * ouverte, un meuble ne répond pas : c'est le sol libre (tapis compris) ou un mur qui referme.
+ * ouverte, un meuble ne répond pas : c'est le sol libre (tapis compris) ou un mur qui referme. Sur la carte, seuls les murs referment :
+ * toucher le sol y envoie le personnage du joueur (`promeneur.ts`).
  */
 
 /** Pancarte sous le doigt : on veut lire son texte. */
@@ -25,6 +26,8 @@ export function maisonAVisiter(s: Session, p: Vec): string | null {
   if (dedans) {
     const { id } = dedans.maison;
     if (!s.toits.has(id)) return id;
+    // Le personnage peut marcher sur ce sol : ce sont les murs qui referment.
+    if (s.promeneur.present) return mursSous(etat, p, { tolerance: s.camera.metres(12), maisonId: id }).length ? id : null;
     const meuble = quoiSous(etat, p, { tolerance: 0, genres: ['meuble'] }).some((c) => c.genre === 'meuble' && !aPlat(etat.meubles.find((m) => m.id === c.meubleId)?.type ?? ''));
     return meuble ? null : id;
   }

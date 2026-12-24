@@ -1,0 +1,329 @@
+import { ficheExterieur } from '../../../donnees/exterieur';
+import { MEUBLES } from '../../../donnees/meubles';
+import { METIERS } from '../../../donnees/metiers';
+import { type IdRessource, RESSOURCES } from '../../../donnees/ressources';
+import { nombre, quantiteEnClair } from '../../../economie';
+import { estHalle, jourDe } from '../../../modele';
+import type { Vec } from '../../../rendu/contrat';
+import type { Personne as Apparence } from '../../../rendu/personnages';
+import { type Alerte, type NiveauAlerte, type VueChantier, type VueStock, ABRIS, ID_JOUEUR, TRAVAUX, alertes, champs, chantiers, estCouverte, estFait, gens, inventaire, joursDeNourriture, lettres, pieces, stocks, tachesMarquees } from '../../../simulation';
+import type { EtatJeu } from '../../contrat';
+import { climatPour } from '../../../carte';
+import { texteJour } from '../barre';
+
+/**
+ * Ce que montrent la bande et la page Royaume, tiré de la simulation, sans DOM et sans rien changer.
+ * Aucun chiffre n'est inventé : ce que la simulation ne sait pas n'est pas rendu.
+ */
+
+const MINI = 1e-6;
+/** Un pas de simulation vaut une minute de jeu. */
+const MINUTES_JOUR = 24 * 60;
+/** On ne montre que ce que l'on a en entier : « 3 bûches », jamais « 3,42 ». */
+const entier = (q: number): number => Math.floor(q + MINI);
+const contenu = (c: Readonly<Partial<Record<IdRessource, number>>>): [IdRessource, number][] => (Object.entries(c) as [IdRessource, number][]).filter(([, q]) => q > MINI);
+/** Il manque 2,2 bûches : il faut en trouver 3. */
+const plafond = (q: number): number => Math.ceil(q - MINI);
+
+/** « 6 j », « moins d'un jour ». */
+export const joursCourts = (j: number): string => (j < MINI ? '0 j' : j < 1 ? '< 1 j' : `${nombre(entier(j))} j`);
+export const joursEnMots = (j: number): string => (j < 0.05 ? 'plus rien' : j < 1 ? 'moins d’un jour' : `${nombre(entier(j))} jour${entier(j) > 1 ? 's' : ''}`);
+
+/**
+ * Le royaume vit-il ? Non dans l'Atelier, ni tant que la simulation ne fait que marcher le personnage (`seulement`) : il n'y a alors ni
+ * réserves, ni besoins, ni travail, et des zéros seraient faux.
+ */
+export const royaumeVivant = (etat: EtatJeu): boolean => !!etat.carte && !!etat.simulation && !etat.simulation.seulement;
+
+// ── La bande
+
+export interface CaseBande {
+  id: 'bois' | 'pierre' | 'nourriture' | 'pieces';
+  texte: string;
+  /** Dit en entier, pour les lecteurs d'écran. */
+  dit: string;
+  /** La simulation prévient que cela manque, ou un chantier en attend plus qu'on n'en a. */
+  alerte: boolean;
+}
+/** Les quatre ressources toujours visibles ; null tant qu'il n'y a ni gens ni réserves (`royaumeVivant`). */
+export function lireBande(etat: EtatJeu): CaseBande[] | null {
+  if (!royaumeVivant(etat)) return null;
+  const tout = inventaire(etat);
+  const inquiets = new Set(alertes(etat).filter((a) => a.niveau !== 'info').map((a) => a.id));
+  for (const m of aTrouver(etat, chantiers(etat))) inquiets.add(m.id);
+  const j = joursDeNourriture(etat);
+  const or = entier(pieces(etat));
+  const case_ = (id: 'bois' | 'pierre'): CaseBande => {
+    const q = entier(tout[id] ?? 0);
+    return { id, texte: nombre(q), dit: quantiteEnClair(id, q), alerte: inquiets.has(id) };
+  };
+  return [
+    case_('bois'), case_('pierre'),
+    { id: 'nourriture', texte: joursCourts(j), dit: j < 0.05 ? 'plus rien à manger' : `à manger pour ${joursEnMots(j)}`, alerte: inquiets.has('nourriture') },
+    { id: 'pieces', texte: nombre(or), dit: `${nombre(or)} pièce${or > 1 ? 's' : ''}`, alerte: false },
+  ];
+}
+
+// ── La page
+
+export interface Manque {
+  id: string;
+  niveau: NiveauAlerte;
+  phrase: string;
+  ou?: Vec;
+  /** À montrer à côté de la phrase. */
+  ressource?: IdRessource;
+}
+/** Ce que l'on garde d'une ressource. */
+export interface LigneStock {
+  id: IdRessource;
+  nom: string;
+  quantite: number;
+}
+export interface Rangement {
+  id: string;
+  nom: string;
+  ou: Vec;
+  occupe: number;
+  /** Absente : un tas à terre n'a pas de limite. */
+  capacite?: number;
+  contenu: LigneStock[];
+}
+export interface Ouvrage {
+  id: string;
+  nom: string;
+  detail: string;
+  /** 0..1 ; absent : rien à mesurer. */
+  avancement?: number;
+  /** « Manque 8 bûches ». */
+  manque?: string;
+  raison?: string;
+  ou: Vec;
+}
+export type NomJauge = 'repas' | 'sommeil' | 'chaleur' | 'repos';
+export interface Habitant {
+  id: string;
+  nom: string;
+  metier: string;
+  /** Ce qu'il fait en ce moment. */
+  phrase: string;
+  /** « Va bien », « A faim »… */
+  etat: string;
+  va: 'bien' | 'gene' | 'mal';
+  /** 0..1 : plein, tout va bien. Par pas d'un vingtième, pour ne pas redessiner sans raison. */
+  jauges: Record<NomJauge, number>;
+  sante: number;
+  entrain: number;
+  ordres: number;
+  consignes: string[];
+  attend: boolean;
+  personne: Apparence;
+  ou: Vec;
+}
+export interface Logement {
+  id: string;
+  nom: string;
+  detail: string;
+  couchages: number;
+  /** 0..1 pendant les travaux. */
+  avancement?: number;
+  ou: Vec;
+}
+/** Une lettre reçue, telle que l'écrit la simulation. */
+export interface LettreRecue {
+  id: string;
+  de: string;
+  titre: string;
+  texte: readonly string[];
+  /** « Printemps, jour 2 ». */
+  date: string;
+  lue: boolean;
+  /** Mètres carrés offerts, et ce qu'il en reste à choisir. */
+  surface?: number;
+  reste?: number;
+}
+export interface VueRoyaume {
+  habitants: Habitant[];
+  /** Des gens de passage, comme le messager : ni logés, ni nourris. */
+  passants: { id: string; nom: string; phrase: string }[];
+  couchages: number;
+  nourriture: number;
+  /** La simulation s'inquiète de la nourriture. */
+  faim: boolean;
+  pieces: number;
+  manques: Manque[];
+  aSavoir: Manque[];
+  reserves: LigneStock[];
+  rangements: Rangement[];
+  courrier: LettreRecue[];
+  ouvrages: Ouvrage[];
+  logements: Logement[];
+}
+
+const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
+const cran = (x: number): number => Math.round(Math.max(0, Math.min(1, x)) * 20) / 20;
+const lignes = (c: Readonly<Partial<Record<IdRessource, number>>>): LigneStock[] => contenu(c).map(([id, q]) => ({ id, nom: RESSOURCES[id].nom, quantite: entier(q) })).filter((l) => l.quantite > 0).sort((a, b) => b.quantite - a.quantite || a.nom.localeCompare(b.nom, 'fr'));
+
+/** Nom d'une chose posée ou tracée, d'après son identifiant. */
+function nomDe(etat: EtatJeu, id: string): string {
+  const meuble = etat.meubles.find((m) => m.id === id);
+  if (meuble) return MEUBLES[meuble.type]?.nom ?? 'Meuble';
+  const type = etat.exterieurs.find((x) => x.id === id)?.type ?? etat.traces.find((x) => x.id === id)?.type;
+  if (type) return ficheExterieur(type)?.nom ?? 'Ouvrage';
+  const h = etat.maisons.findIndex((x) => x.id === id);
+  return h < 0 ? 'Ouvrage' : nomMaison(etat, h);
+}
+/** Les maisons n'ont pas de nom : on les compte quand il y en a plusieurs. */
+function nomMaison(etat: EtatJeu, i: number): string {
+  const h = etat.maisons[i]!;
+  const nom = h.pieces.some((p) => !estHalle(h, p.id)) ? 'Maison' : h.pieces.length ? 'Halle' : 'Murs';
+  return etat.maisons.length > 1 ? `${nom} ${i + 1}` : nom;
+}
+
+function nomRangement(etat: EtatJeu, s: VueStock): string {
+  if (s.baluchon) return 'Baluchon';
+  return s.objetId === undefined ? 'Tas à terre' : nomDe(etat, s.objetId);
+}
+
+/** Ce qui reste à apporter à une étape. */
+const resteAApporter = (c: VueChantier): [IdRessource, number][] => c.materiaux.map((m): [IdRessource, number] => [m.ressource, m.voulu - m.apporte]).filter(([, q]) => q > MINI);
+const enumerer = (mots: string[]): string => (mots.length < 2 ? mots.join('') : `${mots.slice(0, -1).join(', ')} et ${mots[mots.length - 1]}`);
+/** Ce qu'il faut trouver, une fois utilisé tout ce que l'on a. */
+function aTrouver(etat: EtatJeu, cs: readonly VueChantier[]): { id: IdRessource; texte: string }[] {
+  const tout = inventaire(etat);
+  const besoin = new Map<IdRessource, number>();
+  for (const [r, q] of cs.flatMap(resteAApporter)) besoin.set(r, (besoin.get(r) ?? 0) + q);
+  return [...besoin].flatMap(([r, q]) => (q - (tout[r] ?? 0) > MINI ? [{ id: r, texte: quantiteEnClair(r, plafond(q - (tout[r] ?? 0))) }] : []));
+}
+
+/** Dit d'un mot comment va quelqu'un, d'après ce dont la simulation prévient. La plus grave d'abord : les alertes sont déjà rangées. */
+const ETATS: Readonly<Record<string, [etat: string, va: Habitant['va']]>> = {
+  enferme: ['Est enfermé', 'mal'], sante: ['S’affaiblit', 'mal'], faim: ['A faim', 'gene'], froid: ['A froid', 'gene'], sommeil: ['Manque de sommeil', 'gene'],
+  lit: ['Dort mal', 'gene'], moral: ['Se lasse', 'gene'], ordre: ['N’a pas pu obéir', 'gene'], voix: ['N’a pas entendu ton ordre', 'gene'],
+};
+const etatDe = (id: string, liste: readonly Alerte[]): [string, Habitant['va']] => {
+  const a = liste.find((x) => x.personneId === id);
+  return (a && ETATS[a.id.split(':')[0]!]) ?? ['Va bien', 'bien'];
+};
+
+/** « Paillasse, souche × 2, bougie » */
+function enumererNoms(noms: readonly string[]): string {
+  const n = new Map<string, number>();
+  for (const x of noms) n.set(x, (n.get(x) ?? 0) + 1);
+  return majuscule([...n].map(([nom, k]) => (k > 1 ? `${nom.toLowerCase()} × ${k}` : nom.toLowerCase())).join(', '));
+}
+
+const estLit = (type: string): boolean => MEUBLES[type]?.categorie === 'lit';
+const pluriel = (n: number, un: string, plusieurs = `${un}s`): string => `${nombre(n)} ${n > 1 ? plusieurs : un}`;
+
+function logementsDe(etat: EtatJeu, enCours: ReadonlyMap<string, VueChantier>): Logement[] {
+  const maisons = etat.maisons.flatMap((h, i): Logement[] => {
+    if (!h.pieces.some((p) => !estHalle(h, p.id))) return [];
+    const lits = etat.meubles.filter((m) => m.maisonId === h.id && estLit(m.type));
+    const prets = estCouverte(etat, h) ? lits.filter((m) => estFait(etat, m.id)).length : 0;
+    const c = enCours.get(h.id);
+    const detail = c ? `En chantier : ${c.nom.toLowerCase()}` : prets ? pluriel(prets, 'lit') : lits.length ? 'Son lit n’est pas encore fait' : 'Aucun lit';
+    return [{ id: h.id, nom: nomMaison(etat, i), detail, couchages: prets, ou: { x: h.x, y: h.y }, ...(c && { avancement: cran(c.avancement) }) }];
+  });
+  const abris = etat.exterieurs.filter((x) => Object.hasOwn(ABRIS, x.type)).map((x): Logement => {
+    const c = enCours.get(x.id);
+    const couchages = estFait(etat, x.id) ? ABRIS[x.type]!.dormeurs : 0;
+    return { id: x.id, nom: nomDe(etat, x.id), detail: c ? 'En chantier' : `${pluriel(couchages, 'place')}, on y dort mal`, couchages, ou: { x: x.x, y: x.y }, ...(c && { avancement: cran(c.avancement) }) };
+  });
+  return [...maisons, ...abris];
+}
+
+function ouvragesDe(etat: EtatJeu, cs: readonly VueChantier[]): Ouvrage[] {
+  const bras = (n: number): string => (n ? `, ${pluriel(n, 'personne')} dessus` : '');
+  // Une maison neuve attend tous ses meubles pour la même raison : une seule ligne.
+  const memes = new Map<string, VueChantier[]>();
+  for (const c of cs) if (c.genre === 'meuble' && !c.gens && c.raison && !aTrouver(etat, [c]).length) memes.set(c.raison, [...(memes.get(c.raison) ?? []), c]);
+  const groupes = [...memes.values()].filter((l) => l.length > 1);
+  const groupe = new Set(groupes.flat());
+  const attendre = groupes.map((l): Ouvrage => ({
+    id: `meubles:${l[0]!.id}`, nom: pluriel(l.length, 'meuble'), detail: enumererNoms(l.map((c) => nomDe(etat, c.id))), raison: l[0]!.raison!.replace(/^Ce meuble attend /, 'Ils attendent '), ou: { x: l[0]!.x, y: l[0]!.y },
+  }));
+  const batir = cs.filter((c) => !groupe.has(c)).map((c): Ouvrage => {
+    const manque = aTrouver(etat, [c]);
+    const reste = resteAApporter(c).length > 0;
+    const etape = c.genre === 'maison' ? `Étape ${c.etapes.findIndex((x) => x.etape === c.etape) + 1} sur ${c.etapes.length} : ${c.nom.toLowerCase()}` : c.genre === 'amelioration' ? 'Amélioration' : c.nom;
+    return {
+      id: c.id, nom: nomDe(etat, c.id), detail: `${etape}${bras(c.gens)}`, avancement: cran(c.avancement), ou: { x: c.x, y: c.y },
+      ...(manque.length ? { manque: `Il manque ${enumerer(manque.map((m) => m.texte))}` } : c.raison ? { raison: c.raison } : reste && !c.gens ? { raison: 'Les matériaux sont là : il reste à les apporter.' } : {}),
+    };
+  });
+  const cultiver = champs(etat).map((c): Ouvrage => {
+    const nom = c.exterieurId === undefined ? `Champ de ${c.culture === 'ble' ? 'blé' : 'légumes'}` : nomDe(etat, c.exterieurId);
+    const attente = c.mur === undefined ? null : Math.ceil(c.mur - MINI);
+    const phase = { friche: 'À bêcher', bechee: 'À semer', pousse: attente === null ? 'Pousse' : attente > 0 ? `Mûr dans ${pluriel(attente, 'jour')} environ` : 'Presque mûr', mure: 'Mûr : à récolter' }[c.phase];
+    const avancement = c.phase === 'pousse' ? c.croissance : c.travail?.avancement;
+    return { id: c.id, nom, detail: phase, ou: { x: c.x, y: c.y }, ...(avancement !== undefined && { avancement: cran(avancement) }), ...(c.raison && { raison: c.raison }) };
+  });
+  // Dix arbres désignés font une seule ligne.
+  const parGenre = new Map<string, ReturnType<typeof tachesMarquees>>();
+  for (const t of tachesMarquees(etat)) parGenre.set(t.tache.genre, [...(parGenre.get(t.tache.genre) ?? []), t]);
+  const designer = [...parGenre].map(([genre, l]): Ouvrage => {
+    const active = l.find((t) => t.gens) ?? l[0]!;
+    const raison = l.every((t) => t.raison) ? l[0]!.raison : undefined;
+    return {
+      id: `taches:${genre}`, nom: TRAVAUX[l[0]!.tache.genre].nom, detail: l.length > 1 ? `${nombre(l.length)} à faire${bras(l.reduce((n, t) => n + t.gens, 0))}` : active.gens ? 'En cours' : 'À faire',
+      ...(l.length === 1 && { avancement: cran(active.avancement) }), ou: { x: active.tache.x, y: active.tache.y }, ...(raison && { raison }),
+    };
+  });
+  return [...batir, ...attendre, ...cultiver, ...designer];
+}
+
+/** Les lettres reçues, la plus récente d'abord. */
+export function lireCourrier(etat: EtatJeu): LettreRecue[] {
+  // Les bons se dépensent ensemble : le reste se compte d'abord sur le plus récent.
+  let bon = entier(etat.simulation?.terrainOffert ?? 0);
+  return lettres(etat).map((l): LettreRecue => {
+    const reste = Math.min(bon, l.surface ?? 0);
+    bon -= reste;
+    // `l.jour` oublie l'heure qu'il est et tombe un jour trop tôt : on compte depuis le pas où elle a été remise.
+    const recue = etat.simulation!.lettres.find((x) => x.id === l.id)!.recue!;
+    const jour = Math.floor(jourDe(etat) - (etat.simulation!.pas - recue) / MINUTES_JOUR + MINI);
+    return { id: l.id, de: l.de, titre: l.titre, texte: l.texte, date: texteJour(climatPour(jour)), lue: l.lue, ...(l.surface && { surface: l.surface, reste }) };
+  });
+}
+
+/** Toute la page ; null tant que rien ne vit (`royaumeVivant`). À demander une fois par seconde quand elle est ouverte. */
+export function lireRoyaume(etat: EtatJeu): VueRoyaume | null {
+  const sim = etat.simulation;
+  if (!sim || !royaumeVivant(etat)) return null;
+  const prevenir = alertes(etat);
+  const cs = chantiers(etat);
+  const parId = new Map(sim.personnes.map((p) => [p.id, p]));
+  const tous = gens(etat);
+  const habitants = tous.filter((g) => g.statut !== 'libre').map((g): Habitant => {
+    const p = parId.get(g.id)!;
+    const [dit, va] = etatDe(g.id, prevenir);
+    return {
+      id: g.id, nom: g.id === ID_JOUEUR && g.nom !== 'Toi' ? `${g.nom} (toi)` : g.nom, metier: majuscule(METIERS[g.vocation].nom), phrase: g.phrase, etat: dit, va,
+      jauges: { repas: cran(1 - p.besoins.faim), sommeil: cran(1 - p.besoins.sommeil), chaleur: cran(1 - p.besoins.froid), repos: cran(1 - p.besoins.repos) },
+      sante: cran(p.sante), entrain: cran(p.moral), ordres: g.ordres.length, consignes: g.consignes.map((c) => enumerer(c.travaux.map((t, i) => (i ? TRAVAUX[t].nom.toLowerCase() : TRAVAUX[t].nom)))), attend: g.enAttente, personne: g.personne, ou: { x: g.x, y: g.y },
+    };
+  });
+  const logements = logementsDe(etat, new Map(cs.map((c) => [c.id, c])));
+  const couchages = logements.reduce((n, l) => n + l.couchages, 0);
+
+  const dites = prevenir.map((a): Manque => ({ id: a.id, niveau: a.niveau, phrase: a.phrase, ...(a.ou && { ou: a.ou }) }));
+  const manques = dites.filter((a) => a.niveau !== 'info');
+  const materiaux = aTrouver(etat, cs);
+  if (materiaux.length) {
+    // Juste après ce que la simulation dit des chantiers arrêtés.
+    const apres = manques.reduce((n, a, i) => (/^travail:[ca]:/.test(a.id) ? i + 1 : n), manques.length);
+    manques.splice(apres, 0, { id: 'materiaux', niveau: 'attention', phrase: `Pour tes chantiers, il manque en tout ${enumerer(materiaux.map((m) => m.texte))}.`, ressource: materiaux[0]!.id });
+  }
+  const sansLit = habitants.length - couchages;
+  // Quand quelqu'un dort mal, la simulation le dit déjà.
+  if (sansLit > 0 && !prevenir.some((a) => a.id.startsWith('lit:'))) manques.push({ id: 'lits', niveau: 'attention', phrase: `Il manque ${pluriel(sansLit, 'lit')} : bâtis une maison et pose un lit dedans.` });
+
+  return {
+    habitants, passants: tous.filter((g) => parId.get(g.id)!.visite).map((g) => ({ id: g.id, nom: g.nom, phrase: g.phrase })), couchages,
+    nourriture: joursDeNourriture(etat), faim: prevenir.some((a) => a.id === 'nourriture'), pieces: entier(pieces(etat)),
+    manques, aSavoir: dites.filter((a) => a.niveau === 'info'), reserves: lignes(inventaire(etat)),
+    rangements: stocks(etat).map((s): Rangement => ({ id: s.id, nom: nomRangement(etat, s), ou: { x: s.x, y: s.y }, occupe: entier(s.occupe), contenu: lignes(s.contenu), ...(s.capacite !== undefined && !s.baluchon && { capacite: s.capacite }) })),
+    courrier: lireCourrier(etat), ouvrages: ouvragesDe(etat, cs), logements,
+  };
+}

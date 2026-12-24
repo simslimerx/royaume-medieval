@@ -1,0 +1,305 @@
+import { type Climat, COTE_DEPART } from '../carte/contrat';
+import { guesOuverts } from '../carte/gues';
+import type { EtatJeu } from '../jeu/contrat';
+import { carteDe, estAMoi, estDecouvert, lieuSous } from '../modele';
+import { boiteMasque } from '../modele/masque';
+import { type ResultatDetaille, echec } from '../modele/resultat';
+import type { Vec } from '../rendu/contrat';
+import { type Facons, type Motif, PART, type ParTranches, type Trajet, avecPart, chercherParTranches, lieuClos, toutDroit } from './chemin';
+import type { Personne, Simulation } from './contrat';
+import { HABILETES_DEPART, ID_JOUEUR, NOM_JOUEUR } from './donnees/depart';
+import { HALTE_ORDRE } from './donnees/vocations';
+import { avancee, marcher, nouvellePersonne, tenirPorte } from './gens';
+import { type Grille, auSecSelonCarte, coutCase, encombree, grilleDe, liensDe, lireLeSol, peutEtreRelie, pointCase } from './grille';
+import { type Monde, fermer, grille, ouvrir, vue } from './monde';
+import { compterTrajet, vieillirPistes } from './pistes';
+import { portes } from './portes';
+
+/**
+ * Le premier morceau du chapitre 3 : « ton personnage sur la carte ». Il se tient sur ses terres et va où l'on touche. Rien d'autre ne
+ * tourne : ni faim, ni sommeil, ni travail (`Simulation.seulement`). Le reste de la simulation se branche ensuite par `commencer`.
+ */
+
+/** Jusqu'où (m) on cherche un endroit où s'arrêter, quand celui que l'on touche est hors d'atteinte. */
+const RAYON_PROCHE = 150;
+/** Endroits de repli essayés au plus. */
+const ESSAIS = 3;
+/** En dessous de cet écart (m) avec l'endroit touché, on y est : rien à dire. */
+const ECART_MUET = 1.6;
+/** Terrain lu d'avance autour de lui (m). */
+const AUTOUR = 96;
+/** Portée d'arrivée (m). */
+const PORTEE = 0.75;
+/** Nouveaux trajets permis pour une même promenade, si l'on ne cesse de bâtir en travers. */
+const DETOURS = 20;
+
+export const RAISONS_PROMENADE: Readonly<Record<Motif | 'enjambe' | 'pause' | 'bloque', string>> = {
+  eau: 'L’eau ou la montagne barre le passage : il s’arrête au plus près. Il faudrait un pont.',
+  gue: 'L’eau est trop froide pour passer à gué : il s’arrête au plus près. Il faudrait un pont, ou que la rivière gèle.',
+  murs: 'Des murs sans porte ferment cet endroit : il s’arrête au plus près.',
+  barree: 'La porte est barrée : il s’arrête au plus près.',
+  cloture: 'Une clôture ferme cet endroit : il s’arrête au plus près. Pose-y un portail.',
+  enferme: 'Il est enfermé : il lui faut une porte ou un portail pour sortir.',
+  place: 'On ne peut pas se tenir là : il s’arrête au plus près.',
+  loin: 'C’est trop loin pour y aller d’une traite : il s’en approche. Touche encore pour continuer.',
+  brume: 'Tu ne connais pas encore cet endroit : il va au bord de la brume. Touche encore pour continuer.',
+  enjambe: 'Il n’y a pas d’autre chemin : il enjambe la clôture. Un portail serait plus commode.',
+  pause: 'Le temps est arrêté : il partira quand tu le relanceras.',
+  bloque: 'Il ne trouve plus de chemin : il s’arrête ici.',
+};
+
+interface Plan {
+  points: Vec[];
+  /** À dire au joueur. */
+  dire?: Motif | 'enjambe';
+  enjambe?: true;
+}
+
+/** Cases autour d'un point, de la plus proche à la plus éloignée. */
+function* autour(p: Vec, rayon: number): Generator<readonly [number, number]> {
+  const [cx, cy] = [Math.floor(p.x), Math.floor(p.y)];
+  // Par anneaux carrés d'un mètre, triés dans l'anneau ; les coins attendent leur tour.
+  let attente: { x: number; y: number; d: number }[] = [];
+  for (let r = 0; r <= rayon; r++) {
+    for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x += y === cy - r || y === cy + r ? 1 : Math.max(1, 2 * r)) attente.push({ x, y, d: Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y) });
+    attente.sort((a, b) => a.d - b.d || a.y - b.y || a.x - b.x);
+    const n = attente.findIndex((c) => c.d > r + 0.5);
+    for (const c of n < 0 ? attente : attente.slice(0, n)) yield [c.x, c.y];
+    attente = n < 0 ? [] : attente.slice(n);
+  }
+}
+
+/** Le chemin vers un endroit ; à défaut, vers le plus proche où l'on puisse aller. */
+export function* planifier(etat: EtatJeu, g: Grille, depart: Vec, but: Vec, passe: Parameters<typeof chercherParTranches>[3], climat: Pick<Climat, 'saison' | 'gel' | 'neige'>): ParTranches<Plan> {
+  // La grille ne se refait pas quand la brume se lève : ce qu'on connaît se lit dans l'état.
+  const { cote } = g;
+  const gues = guesOuverts(climat);
+  const chercher = (vers: Vec, portee: number, facons: Facons): ParTranches<Trajet> => chercherParTranches(g, depart, { x: vers.x, y: vers.y, portee }, passe, climat.neige, facons);
+  let motif: Motif = 'brume';
+  if (!estDecouvert(etat, but.x, but.y)) but = auBordDeLaBrume(etat, depart, but);
+  else {
+    const r = yield* chercher(but, PORTEE, { gues });
+    if (r.points) return { points: jusquAuBout(g, depart, r.points, but) };
+    motif = r.motif ?? 'murs';
+    if (motif !== 'eau' && motif !== 'gue' && motif !== 'place' && motif !== 'loin' && motif !== 'barree') {
+      const e = yield* chercher(but, PORTEE, { gues, enjambe: true });
+      if (e.points) return { points: jusquAuBout(g, depart, e.points, but), dire: 'enjambe', enjambe: true };
+    }
+    if (motif === 'loin') return { points: r.proche ?? [], dire: 'loin' };
+  }
+  // Au plus près : la première case, en s'éloignant du but, que rien ne sépare de lui.
+  const ici = Math.floor(depart.y) * cote + Math.floor(depart.x);
+  const mien = lieuClos(g, ici, passe!, { gues });
+  const exclus = new Set<number>();
+  let essais = 0;
+  let clos = 0;
+  for (const [x, y] of autour(but, RAYON_PROCHE)) {
+    const k = y * cote + x;
+    if (!auSecSelonCarte(g, x, y) || exclus.has(k) || (mien && !mien.has(k)) || !peutEtreRelie(g, ici, k, gues) || !estDecouvert(etat, x, y) || !coutCase(g, x, y)) continue;
+    if (!mien && clos < 40) {
+      const enclos = lieuClos(g, k, passe!, { gues });
+      if (enclos && !enclos.has(ici)) {
+        clos++;
+        yield enclos.size;
+        for (const q of enclos) exclus.add(q);
+        continue;
+      }
+    }
+    const r = yield* chercher(pointCase(g, x, y), 0.3, { gues });
+    const muet = motif === 'place' && Math.hypot(x + 0.5 - but.x, y + 0.5 - but.y) < ECART_MUET;
+    if (r.points) return { points: r.points, ...(!muet && { dire: motif }) };
+    if (r.proche) return { points: r.proche, dire: 'loin' };
+    if (++essais >= ESSAIS) break;
+  }
+  return { points: [], dire: motif };
+}
+/** Le dernier endroit connu en allant tout droit vers un endroit qui ne l'est pas. */
+function auBordDeLaBrume(etat: EtatJeu, depart: Vec, but: Vec): Vec {
+  const l = Math.hypot(but.x - depart.x, but.y - depart.y);
+  let bord = depart;
+  for (let s = 0; s < l; s += 2) {
+    const p = { x: depart.x + ((but.x - depart.x) * s) / l, y: depart.y + ((but.y - depart.y) * s) / l };
+    if (!estDecouvert(etat, p.x, p.y)) break;
+    bord = p;
+  }
+  return bord;
+}
+/** Du dernier point de la grille à l'endroit exact que l'on a touché, s'il est libre. */
+function jusquAuBout(g: Grille, depart: Vec, points: Vec[], but: Vec): Vec[] {
+  const fin = points[points.length - 1] ?? depart;
+  return Math.hypot(fin.x - but.x, fin.y - but.y) > 0.05 && toutDroit(g, fin, but) && !encombree(g, but, but) ? [...points, { x: but.x, y: but.y }] : points;
+}
+
+const joueurDe = (sim: Pick<Simulation, 'personnes'>): number => sim.personnes.findIndex((p) => p.id === ID_JOUEUR);
+
+/** Où il se tient au début : au milieu de son premier terrain, sinon au milieu de ce qu'il possède ; dehors, et jamais enfermé. */
+function premierePlace(etat: EtatJeu, g: Grille): Vec {
+  const { depart } = g.carte;
+  let milieu: Vec = { x: depart.x + COTE_DEPART / 2 + 0.5, y: depart.y + COTE_DEPART / 2 + 0.5 };
+  if (!estAMoi(etat, milieu.x, milieu.y)) {
+    const b = boiteMasque(etat.carte!.possede);
+    if (b) milieu = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 };
+  }
+  let secours: Vec | null = null;
+  for (const aMoi of [true, false]) {
+    let clos = 0;
+    for (const [x, y] of autour(milieu, aMoi ? 400 : 100)) {
+      if (!auSecSelonCarte(g, x, y) || (aMoi && !estAMoi(etat, x, y)) || !coutCase(g, x, y)) continue;
+      const p = pointCase(g, x, y);
+      if (encombree(g, p, p) || lieuSous(etat, p) !== 'dehors') continue;
+      secours ??= p;
+      if (!lieuClos(g, y * g.cote + x, () => true)) return p;
+      if (++clos > 200) break;
+    }
+  }
+  return secours ?? milieu;
+}
+
+/** Une simulation où l'on ne fait que se déplacer. */
+const simulationVide = (joueur: Personne): Simulation => ({
+  seulement: 'deplacements', pas: 0, personnes: [joueur], stocks: [], pieces: 0, taches: [], parcelles: [], fruitiers: [], marques: [], importances: {}, inaccessibles: {}, enleves: [], chantiers: [],
+  outillage: { fortune: 0, usureFer: 0, usureFortune: 0, taille: 0 }, lettres: [], terrainOffert: 0, bilan: { depart: {}, recolte: {}, fabrique: {}, rendu: {}, mange: {}, brule: {}, utilise: {}, use: {}, perdu: {} }, numero: 1,
+});
+/**
+ * Fait entrer le personnage du joueur dans une partie sur la carte, neuve ou ancienne. Sans effet s'il y est déjà : à appeler à chaque
+ * ouverture d'un pays. Rien de ce qui est bâti ne change.
+ */
+export function placerJoueur(etat: EtatJeu, options: { nom?: string } = {}): ResultatDetaille {
+  if (!carteDe(etat)) return echec('Dans l’Atelier, il n’y a pas de personnage.');
+  if (etat.simulation && joueurDe(etat.simulation) >= 0) return { ok: true, etat };
+  const ici = premierePlace(etat, grilleDe(etat));
+  const joueur = nouvellePersonne({ id: ID_JOUEUR, nom: options.nom?.trim() || NOM_JOUEUR, statut: 'joueur', vocation: 'paysan', metiers: HABILETES_DEPART, x: ici.x, y: ici.y });
+  return { ok: true, etat: { ...etat, simulation: etat.simulation ? { ...etat.simulation, personnes: [joueur, ...etat.simulation.personnes] } : simulationVide(joueur) } };
+}
+/** Calcule d'avance ce qui ne se calcule qu'une fois par pays (gués, régions, portes, sol d'alentour). À appeler derrière l'écran de chargement. */
+export function preparerMarche(etat: EtatJeu): void {
+  if (!carteDe(etat)) return;
+  const g = grilleDe(etat);
+  liensDe(g);
+  peutEtreRelie(g, 0, 1, true);
+  // Le sol autour de lui et sur ses terres : un village meublé se lit lentement la première fois.
+  const p = etat.simulation?.personnes.find((x) => x.id === ID_JOUEUR);
+  const terres = boiteMasque(etat.carte!.possede);
+  const zones = [...(p ? [{ x0: p.x - AUTOUR, y0: p.y - AUTOUR, x1: p.x + AUTOUR, y1: p.y + AUTOUR }] : []), ...(terres ? [terres] : [])];
+  for (const z of zones) for (let y = Math.max(0, z.y0); y < Math.min(g.cote, z.y1 + 32); y += 32) for (let x = Math.max(0, z.x0); x < Math.min(g.cote, z.x1 + 32); x += 32) lireLeSol(g, Math.floor(x), Math.floor(y));
+}
+
+export type ResultatAller = ResultatDetaille & {
+  /** Où il s'arrêtera. */
+  arrivee?: Vec;
+  /** Le chemin est long à trouver : il se met en route dans un instant, et `avisJoueur` dira s'il y a quelque chose à dire. */
+  cherche?: true;
+  /** Faux : il va au plus près de l'endroit touché, et `avis` dit pourquoi. */
+  atteint?: boolean;
+};
+const AILLEURS = 'Il n’y a personne à envoyer.';
+const passeDe = (m: Monde, p: Personne): Parameters<typeof chercherParTranches>[3] => {
+  const etat = vue(m);
+  return (porte) => portes().peutPasser(etat, p.id, porte, m.heure);
+};
+/** Le plan, s'il se trouve avec la part de travail permise après tant de minutes ; null : il faut encore chercher. */
+function chercherPlan(m: Monde, p: Personne, but: Vec, minutes: number): Plan | null {
+  const g = grille(m);
+  const cle = `aller,${p.id},${p.x},${p.y},${but.x},${but.y},${m.climat.neige},${guesOuverts(m.climat)}`;
+  return avecPart(cle, [g, m.etat.carte!.decouvert], () => planifier(m.etat, g, p, but, passeDe(m, p), m.climat), PART.toucher + minutes * PART.minute);
+}
+/** `p` prend le chemin de `but`, ou continue de le chercher. */
+function envoyer(m: Monde, p: Personne, but: Vec, reste: number, minutes = 0): { p: Personne; plan: Plan | null } {
+  const plan = chercherPlan(m, p, but, minutes);
+  const { enjambe: _enjambe, refus: _refus, file: _file, cherche: _cherche, ...libre } = p;
+  const part = !plan || plan.points.length > 0;
+  if (plan?.points.length) compterTrajet(m, p, plan.points);
+  return {
+    plan,
+    p: {
+      ...libre, chemin: plan?.points ?? [], ...(!plan && { cherche: minutes }), ...(plan?.enjambe && { enjambe: true as const }),
+      activite: part ? { genre: 'se_deplacer', etape: 'aller', lieu: { x: but.x, y: but.y, portee: PORTEE }, reste } : { genre: 'oisif', etape: 'faire' },
+    },
+  };
+}
+
+/**
+ * Le joueur touche un endroit : son personnage s'y rend. S'il ne peut pas l'atteindre, il va au plus près et `avis` le dit.
+ * S'il travaillait, il s'interrompt, reste là une heure de jeu, puis reprend ses ordres. Il repart de là où on le voit, même au milieu d'un pas. À passer à `passerLeTemps` : ce n'est pas une action à annuler.
+ */
+export function allerA(etat: EtatJeu, point: Vec): ResultatAller {
+  const carte = carteDe(etat);
+  if (!etat.simulation || !carte) return echec(AILLEURS);
+  if (!Number.isFinite(point.x) || !Number.isFinite(point.y) || point.x < 0 || point.y < 0 || point.x >= carte.cote || point.y >= carte.cote) return echec('Cet endroit est hors du pays.');
+  const m = ouvrir(etat);
+  const i = joueurDe(m.sim);
+  const avant = m.sim.personnes[i];
+  if (!avant) return echec(AILLEURS);
+  const { p, plan } = envoyer(m, sousLesYeux(etat, m, avant), { x: point.x, y: point.y }, DETOURS);
+  m.sim.personnes[i] = p;
+  if (!plan) return { ok: true, etat: { ...etat, simulation: fermer(m).simulation! }, cherche: true, ...(etat.horloge.vitesse === 0 && { avis: RAISONS_PROMENADE.pause }) };
+  const arrivee = plan.points[plan.points.length - 1] ?? { x: p.x, y: p.y };
+  const dire = plan.dire ?? (plan.points.length && etat.horloge.vitesse === 0 ? 'pause' : null);
+  return { ok: true, etat: { ...etat, simulation: fermer(m).simulation! }, arrivee, atteint: plan.dire === undefined || plan.dire === 'enjambe', ...(dire && { avis: RAISONS_PROMENADE[dire], zone: [arrivee] }) };
+}
+/** S'il se promène, il s'arrête là où on le voit ; s'il avait des ordres, il les reprend. Pour arrêter un travail : `annulerTache`. */
+export function arreterJoueur(etat: EtatJeu): ResultatDetaille {
+  if (!etat.simulation || !etat.carte) return echec(AILLEURS);
+  const m = ouvrir(etat);
+  const i = joueurDe(m.sim);
+  const p = m.sim.personnes[i];
+  if (!p) return echec(AILLEURS);
+  if (p.activite.genre !== 'se_deplacer' || p.activite.ordre !== undefined) return { ok: true, etat };
+  m.sim.personnes[i] = sansBut(sousLesYeux(etat, m, p));
+  return { ok: true, etat: { ...etat, simulation: fermer(m).simulation! } };
+}
+/** Sa personne déplacée là où elle est dessinée, entre deux minutes. */
+export function sousLesYeux(etat: EtatJeu, m: Monde, p: Personne): Personne {
+  const minute = etat.horloge.heure * 60;
+  const part = Math.min(1, Math.max(0, minute - Math.floor(minute + 1e-6)));
+  const v = avancee(etat, m, p);
+  return { ...p, x: v.ou.x, y: v.ou.y, metres: ((p.metres ?? 0) + v.metres) % 1000, entame: part };
+}
+/** Là où il va, tant qu'il marche : pour une petite marque au sol. */
+export function destination(etat: EtatJeu): Vec | null {
+  const p = etat.simulation?.personnes[joueurDe(etat.simulation)];
+  return p?.chemin[p.chemin.length - 1] ?? null;
+}
+/** Ce qui l'a arrêté ou détourné en route, à dire une seule fois : `cle` change à chaque nouvel avis. */
+export function avisJoueur(etat: EtatJeu): { cle: string; phrase: string; ou: Vec } | null {
+  const p = etat.simulation?.personnes[joueurDe(etat.simulation)];
+  return p?.refus ? { cle: `${p.refus.pas}`, phrase: p.refus.phrase, ou: { x: p.x, y: p.y } } : null;
+}
+
+/** Une minute, quand on ne fait que se déplacer. */
+export function pasDePromenade(m: Monde): void {
+  m.sim.pas++;
+  m.sim.personnes.forEach((q, i) => {
+    m.sim.personnes[i] = tenirPorte(m, avancerPromenade(m, q));
+  });
+  if (m.sim.pas % 60 === 0) vieillirPistes(m);
+}
+/** Une minute de promenade de quelqu'un que `allerA` a envoyé quelque part. */
+export function avancerPromenade(m: Monde, q: Personne): Personne {
+  let p = q;
+  const { lieu, genre } = p.activite;
+  if (p.chemin.length) p = marcher(m, p);
+  else if (p.entame !== undefined) p = sansEntame(p);
+  if (genre === 'se_deplacer' && lieu && !p.chemin.length) {
+    const fin = q.chemin[q.chemin.length - 1];
+    if (fin && Math.hypot(fin.x - p.x, fin.y - p.y) < 0.05) p = arrive(m, p);
+    else {
+      // Il cherche encore, ou l'on a bâti en travers : il lui faut un autre chemin.
+      const essais = (p.activite.reste ?? DETOURS) - (p.cherche === undefined ? 1 : 0);
+      const r = essais > 0 ? envoyer(m, p, lieu, essais, p.cherche === undefined ? 0 : p.cherche + 1) : null;
+      const dire = r ? r.plan?.dire : 'bloque';
+      p = { ...(r?.p ?? sansBut(p)), ...(dire && { refus: { phrase: RAISONS_PROMENADE[dire], pas: m.sim.pas } }) };
+    }
+  }
+  return p;
+}
+/** Il y est. Quand il a autre chose à faire, il y reste un moment avant d'y retourner. */
+const arrive = (m: Monde, p: Personne): Personne => {
+  const q = sansBut(p);
+  return m.sim.seulement === 'deplacements' ? q : { ...q, activite: { ...q.activite, reste: HALTE_ORDRE, halte: true } };
+};
+export const sansEntame = ({ entame: _entame, ...p }: Personne): Personne => p;
+const sansBut = (p: Personne): Personne => {
+  const { enjambe: _enjambe, cherche: _cherche, ...reste } = p;
+  return { ...reste, chemin: [], activite: { genre: 'oisif', etape: 'faire' } };
+};

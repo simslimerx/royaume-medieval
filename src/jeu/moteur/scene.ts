@@ -10,6 +10,9 @@ import { creerPont, emprisePont } from '../../rendu/exterieur/ponts';
 import { creerBattant } from '../../rendu/exterieur/portails';
 import { creerMaison } from '../../rendu/maison';
 import { creerMeuble } from '../../rendu/meubles';
+import { centreAuSol, creerAuraJoueur, creerPersonnage } from '../../rendu/personnages';
+import { creerTraces, milieuDuTerrain, tassement } from '../../rendu/nature/traces';
+import { gens, traces } from '../../simulation';
 import { placer } from '../../rendu/volume';
 import type { EtatJeu } from '../contrat';
 import { objetSol, solsEnAttente } from './atelier';
@@ -53,6 +56,19 @@ export function sceneReference(etat: EtatJeu, opaciteToit: (maisonId: string) =>
   for (const { pose, place } of posesTraces(etat.traces)) {
     if (pose.sujet.genre !== 'trace' || (morceau && !seTouchent(place, morceau.zone))) continue;
     objets.push(...creerTrace(pose.sujet.type, pose.sujet.trace, pose.sujet).map((o) => placer(o, pose.x, pose.y)));
+  }
+  if (morceau && etat.simulation) {
+    const { climat } = morceau.options;
+    if (climat.neige > 0) {
+      const { pistes, sentiers } = traces(etat);
+      objets.splice(1, 0, creerTraces({ pistes, sentiers: sentiers.map((q) => ({ ...q, passages: tassement(q.nombre) })) }, morceau.zone, { milieu: milieuDuTerrain(morceau.carte, climat, morceau.zone, { echelle: morceau.options.echelle }) }));
+    }
+    for (const g of gens(etat)) {
+      if (loin(g.x, g.y, 3) || (g.lieu !== 'dehors' && g.maisonId && opaciteToit(g.maisonId) > 0.5)) continue;
+      const dehors = g.lieu === 'dehors';
+      if (g.personne.joueur) objets.push(creerAuraJoueur(centreAuSol(g.personne, g.dessin), dehors ? 'mur' : 'tapis'));
+      objets.push(creerPersonnage(g.personne, g.dessin, dehors ? 'exterieurBas' : 'meuble', climat));
+    }
   }
   for (const p of etat.ponts ?? []) if (!morceau || seTouchent(emprisePont(p), morceau.zone)) objets.push(...creerPont(p, { graineSol: etat.dallages?.find((d) => d.sol === p.sol)?.graine }));
   for (const t of etat.traces) for (const { portail, a, b } of portailsPlaces(t)) if (!loin(a.x, a.y, 5)) objets.push(creerBattant(t, portail.modele, a, b, portails[portail.id]));

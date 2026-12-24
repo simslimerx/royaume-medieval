@@ -2,6 +2,7 @@ import { COTE_BLOC_SAUVAGES, type Sauvage } from '../../carte/contrat';
 import type { Boite } from '../../rendu/formes';
 import type { Masque } from '../contrat';
 import type { Fiche, Partie } from './atelier';
+import { unir } from './blocs';
 import { seTouchent } from './camera';
 import type { Etape } from './etapes';
 import type { Atelier3D, Image, Surface } from './gl';
@@ -219,6 +220,8 @@ export interface BlocForet {
   faits: number;
   manque: boolean;
   vu: number;
+  /** Si sa dernière version ne diffère de la précédente que là où la brume s'est levée : cette place. Sinon null. */
+  brume: Boite | null;
 }
 
 /** Sommets en cours d'écriture : gardés d'un bloc à l'autre, pour ne rien allouer. */
@@ -298,7 +301,7 @@ export class Foret {
   }
 
   /** Met à jour les blocs de la scène. Renvoie vrai si tous les dessins voulus sont en place. */
-  monter(voulus: readonly { bx: number; by: number; sauvages: readonly Sauvage[] }[], decouvert: Masque, estVu: (s: Sauvage) => boolean, vue: Boite, palier: number, a: Etape, b: Etape, tout: () => boolean): boolean {
+  monter(voulus: readonly { bx: number; by: number; sauvages: readonly Sauvage[] }[], decouvert: Masque, estVu: (s: Sauvage) => boolean, vue: Boite, palier: number, a: Etape, b: Etape, tout: () => boolean, levee: Boite | null = null): boolean {
     this.image++;
     const besoins: Besoins = new Map();
     const listes = voulus.map(({ bx, by, sauvages }) => {
@@ -308,6 +311,8 @@ export class Foret {
       if (q.de !== sauvages || q.decouvert !== decouvert) {
         const liste = sauvages.filter(estVu);
         if (liste.length !== q.liste.length || q.de !== sauvages) {
+          // Rien d'autre n'a changé, ou pas encore été montré : on retient seulement la place découverte.
+          q.brume = levee && q.de === sauvages && !q.manque && (q.plan || q.brume) ? unir(q.brume, levee) : null;
           // Du fond vers le devant : celui du bas passe devant.
           q.liste = liste.sort((p, r) => p.y - r.y);
           q.plan = null;
@@ -354,7 +359,10 @@ export class Foret {
     const montrer = complet || tout();
     for (const q of listes) {
       const change = q.plan !== this.plan || q.a !== a.rang || q.b !== b.rang;
-      if (change ? q.plan || montrer || !seTouchent(q.boite, vue) : montrer && q.manque && q.faits !== faits) this.composer(q, this.plan, a.rang, b.rang);
+      if (change ? q.plan || montrer || !seTouchent(q.boite, vue) : montrer && q.manque && q.faits !== faits) {
+        if (q.plan) q.brume = null;
+        this.composer(q, this.plan, a.rang, b.rang);
+      }
     }
     return complet;
   }
@@ -371,7 +379,7 @@ export class Foret {
     gl.enableVertexAttribArray(1);
     gl.vertexAttribPointer(1, 3, gl.FLOAT, false, PAS * 4, 16);
     gl.bindVertexArray(null);
-    return { cle, boite: { x0: bx * c, y0: by * c, x1: (bx + 1) * c, y1: (by + 1) * c }, hauteur: 0, version: 0, vao, tampon, ombres: 0, bas: 0, hauts: 0, liste: [], de: [], decouvert, plan: null, a: -1, b: -1, faits: 0, manque: false, vu: 0 };
+    return { cle, boite: { x0: bx * c, y0: by * c, x1: (bx + 1) * c, y1: (by + 1) * c }, hauteur: 0, version: 0, vao, tampon, ombres: 0, bas: 0, hauts: 0, liste: [], de: [], decouvert, plan: null, a: -1, b: -1, faits: 0, manque: false, vu: 0, brume: null };
   }
 
   private composer(q: BlocForet, plan: Plan, a: number, b: number): void {

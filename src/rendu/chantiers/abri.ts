@@ -1,7 +1,7 @@
 import { hacher } from '../alea';
 import type { ObjetScene, Vec } from '../contrat';
 import { contourEncre, ligneEncre, polyligneEncre, remplir, tracer } from '../encre';
-import { HERBACE, type TeintesFeuillage } from '../exterieur/feuillage';
+import { HERBACE, PERSISTANT, type TeintesFeuillage } from '../exterieur/feuillage';
 import { neigeSur } from '../exterieur/neige';
 import { type Lame, axeCourbe, contourLame, lame, peindreLame, teintesDuMoment } from '../exterieur/pinceaux';
 import { etatDe } from '../exterieur/saisons';
@@ -28,7 +28,16 @@ const FEUILLES: readonly TeintesFeuillage[] = [
   { creux: '#41301c', base: '#8a6a3a', clair: '#c39c5c' },
 ];
 
+/** Branches de sapin : elles restent vertes l'hiver, quelques-unes roussissent en séchant. */
+const SAPIN: readonly TeintesFeuillage[] = [
+  { creux: '#16302b', base: '#2f6048', clair: '#7ba673' },
+  { creux: '#1d3a30', base: '#3f7350', clair: '#93b87a' },
+  { creux: '#3a2f1c', base: '#77693a', clair: '#b3a35e' },
+];
+
 export interface OptionsHutte {
+  /** Couverture, comme dans la fiche `hutte_branches` : 0 = fougères et feuillage (défaut), 1 = branches de sapin. */
+  modele?: number;
   /** 1 = toit fermé (défaut), 0 = on voit la litière. */
   opaciteToit?: number;
   /** Avancement du chantier, 0..1 (défaut 1) : perches, puis branchages. */
@@ -38,6 +47,9 @@ export interface OptionsHutte {
 /** Hutte de branches, centrée sur (0, 0), entrée vers +y. */
 export function creerHutte(graine: number, o: OptionsHutte = {}): ObjetScene[] {
   const k = borner(o.avancement ?? 1);
+  const sapin = o.modele === 1;
+  /** Une branche de sapin est plus étroite et finit en pointe. */
+  const fin = sapin ? 0.68 : 1;
   const perches = part(0.05, 0.5, k);
   const couvert = part(0.45, 1, k);
   const opacite = borner(o.opaciteToit ?? 1);
@@ -62,14 +74,14 @@ export function creerHutte(graine: number, o: OptionsHutte = {}): ObjetScene[] {
         const x = s * large(t) * u * 0.66;
         const a = (s > 0 ? 0 : Math.PI) + (g - 0.5) * 0.8 + s * (0.5 - t) * -0.5;
         const l = 0.5 + 0.22 * hacher(graine, i, r, s);
-        palmes.push({ rang: (r + g * 0.8) / rangs, teinte: Math.floor(hacher(graine, i, r, s + 5) * 3), l: lame(axeCourbe(x - Math.cos(a) * l * 0.35, yDe(t) - Math.sin(a) * l * 0.35, a, l, (g - 0.5) * 1.1, 5), 0.2 + 0.08 * g, (q) => (q < 0.2 ? 0.4 + q * 3 : 1) * (1 - q) ** 0.55, 5) });
+        palmes.push({ rang: (r + g * 0.8) / rangs, teinte: Math.floor(hacher(graine, i, r, s + 5) * 3), l: lame(axeCourbe(x - Math.cos(a) * l * 0.35, yDe(t) - Math.sin(a) * l * 0.35, a, l, (g - 0.5) * 1.1, 5), (0.2 + 0.08 * g) * fin, (q) => (q < 0.2 ? 0.4 + q * 3 : 1) * (1 - q) ** (sapin ? 0.8 : 0.55), 5) });
       }
     }
   }
   // Le fond : un bouquet qui ferme le petit côté.
   for (let i = 0; i < 9; i++) {
     const a = -Math.PI / 2 + ((i - 4) / 4) * 1.15;
-    palmes.push({ rang: 0.1 + i * 0.03, teinte: i % 3, l: lame(axeCourbe(Math.cos(a) * 0.3, HUTTE.fond + 0.3, a, 0.52, (hacher(graine, i, 8) - 0.5) * 0.8, 5), 0.22, (q) => (1 - q) ** 0.55, 5) });
+    palmes.push({ rang: 0.1 + i * 0.03, teinte: i % 3, l: lame(axeCourbe(Math.cos(a) * 0.3, HUTTE.fond + 0.3, a, 0.52, (hacher(graine, i, 8) - 0.5) * 0.8, 5), 0.22 * fin, (q) => (1 - q) ** 0.55, 5) });
   }
   const faite = v([0.02, HUTTE.fond - 0.2], [-0.02, 0], [0.03, HUTTE.avant + 0.24]);
   const bas = objet('exterieurBas', (ctx, env) => {
@@ -108,7 +120,7 @@ export function creerHutte(graine: number, o: OptionsHutte = {}): ObjetScene[] {
   }, { emprise: 1.9, graine, neige: { epargne: () => (couvert > 0.6 ? [{ forme: sol, part: 0.12 }] : []) } });
 
   const toit: ObjetScene = {
-    couche: 'toit',
+    couche: 'exterieurHaut',
     opacite,
     dessiner(ctx, env) {
       const L = versLumiere(ctx);
@@ -119,7 +131,7 @@ export function creerHutte(graine: number, o: OptionsHutte = {}): ObjetScene[] {
         remplir(ctx, porte, alpha('#1a1016', 0.86 * couvert));
       }
       for (const [i, c] of chevrons.entries()) if (c.rang < perches) perche(ctx, c.pts, c.ep, varierDe('#8a6640', hacher(graine, i, 11), hacher(graine, i, 12), 0.18));
-      const tons = FEUILLES.map((t) => teintesDuMoment(t, env, graine, HERBACE));
+      const tons = (sapin ? SAPIN : FEUILLES).map((t) => teintesDuMoment(t, env, graine, sapin ? PERSISTANT : HERBACE));
       const visibles = palmes.filter((p) => p.rang < couvert * 1.02);
       for (const p of visibles) {
         const t = tons[p.teinte]!;
@@ -140,7 +152,7 @@ export function creerHutte(graine: number, o: OptionsHutte = {}): ObjetScene[] {
       if (perches > 0.2) for (const y of [HUTTE.fond - 0.05, HUTTE.avant + 0.06]) ligature(ctx, 0, y, 0.055);
     },
     dessinerOmbre(ctx, env) {
-      // Deux pentes : la base au sol, le faîte en haut.
+      // Deux pentes : la base au sol, le faîte en haut. Elles se chevauchent un peu : sans quoi un fil clair les sépare.
       const { dx, dy } = env.ombre;
       const h = HUTTE.haut * Math.max(0.25, couvert);
       const en = (x: number, y: number, z: number): Vec => ({ x: x + dx * z, y: y + dy * z });
@@ -153,7 +165,7 @@ export function creerHutte(graine: number, o: OptionsHutte = {}): ObjetScene[] {
         return;
       }
       for (const s of [-1, 1]) {
-        tracer(ctx, [en(s * large(0.05), HUTTE.fond, 0), en(s * large(1), HUTTE.avant, 0), en(0, HUTTE.avant + 0.1, h), en(0, HUTTE.fond, h)]);
+        tracer(ctx, [en(s * large(0.05), HUTTE.fond, 0), en(s * large(1), HUTTE.avant, 0), en(-s * 0.04, HUTTE.avant + 0.1, h), en(-s * 0.04, HUTTE.fond, h)]);
         ctx.fill();
       }
       tracer(ctx, sol);

@@ -11,6 +11,7 @@ import { NOM_VILLAGE, creerVillage } from './essai/village';
 import { Partie, lireInstantane, nomDeCopie, surveillerStockage, unirPlans } from './magasin';
 import { mainsDeLaPage } from './mains';
 import { chacunSonTour, disparus, partager } from './partage';
+import { placerJoueur, preparerMarche } from '../../simulation';
 
 /** Démarrage : retrouver la partie, prévenir si elle est abîmée, puis lancer le jeu. */
 
@@ -42,6 +43,14 @@ async function rangementInterdit(): Promise<boolean> {
   } catch {
     return true;
   }
+}
+
+/** Le personnage du joueur entre dans le pays, neuf ou ancien. Un peu long sur un grand pays : derrière l'écran d'attente. */
+function peupler(etat: EtatJeu): EtatJeu {
+  const r = placerJoueur(etat);
+  if (!r.ok) return etat;
+  preparerMarche(r.etat);
+  return r.etat;
 }
 
 const NON_GARDEE = 'Ici, le navigateur ne garde pas ta partie : elle sera perdue en fermant la page.';
@@ -227,12 +236,15 @@ export async function demarrer(racine: HTMLElement, montree: (app: Application |
       if (fiche) await chargerCarte(fiche, avance);
       if (!(await mains.prendre(id))) return { ok: false as const, raison: OCCUPEE };
       const lu = await surLaListe(() => pays.ouvrir(id));
-      if (lu.ok) paysEnJeu = id;
-      else mains.rendre(id);
-      return lu;
+      if (!lu.ok) {
+        mains.rendre(id);
+        return lu;
+      }
+      paysEnJeu = id;
+      return { ...lu, etat: peupler(o.depuis ?? lu.etat) };
     });
     if (!r.ok) return r.raison;
-    return jouer(o.depuis ?? r.etat, () => ouvrirPays(id), { ...o, annonces: [r.avis, r.reparations?.join(' ')].filter((x): x is string => !!x) });
+    return jouer(r.etat, () => ouvrirPays(id), { ...o, annonces: [r.avis, r.reparations?.join(' ')].filter((x): x is string => !!x) });
   };
   const ouvrirAtelier = async (): Promise<Sortie | string> => {
     const lu = await patienter(racine, 'L’atelier s’ouvre…', async () => (await mains.prendre(ATELIER)) && charger(racine, atelier));
@@ -328,11 +340,10 @@ export async function demarrer(racine: HTMLElement, montree: (app: Application |
         const r = await patienter(racine, 'Ton pays se dessine…', async (avance) => {
           await chargerCarte({ graine, taille }, avance);
           const cree = await surLaListe(() => pays.creer({ taille, graine, nom }));
-          if (cree.ok) {
-            await mains.prendre(cree.id);
-            paysEnJeu = cree.id;
-          }
-          return cree;
+          if (!cree.ok) return cree;
+          await mains.prendre(cree.id);
+          paysEnJeu = cree.id;
+          return { ...cree, etat: peupler(cree.etat) };
         });
         suite = r.ok ? await jouer(r.etat, () => ouvrirPays(r.id), { neuve: true, ...(r.avis && { annonces: [r.avis] }) }) : r.raison;
       } else {

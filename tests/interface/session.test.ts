@@ -244,7 +244,7 @@ describe('partie', () => {
     t.s.changerOutil('jardin');
     t.s.prendre({ genre: 'trace', type: 'haie', modele: 0 });
     const debut = t.s.partie.etat.horloge.heure;
-    t.glisser([[6, 7], [11, 11]], () => t.s.avancer(10));
+    t.glisser([[6, 7], [11, 11]], () => { for (let i = 0; i < 10; i++) t.s.avancer(1); });
     expect(t.s.partie.etat.horloge.heure).toBeCloseTo(debut + 1, 5);
     expect(t.pas()).toBe(1);
   });

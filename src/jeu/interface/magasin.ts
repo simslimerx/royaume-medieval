@@ -1,8 +1,10 @@
 import type { EtatJeu, Horloge } from '../contrat';
 import {
-  type Historique, type Magasin, type PlanPersonnel, annuler, avancer, creerHistorique, deserialiser, deserialiserPlans, enregistrerPlan, etatInitial, mettreEnMurs, passerLeTemps, peutAnnuler, peutRefaire,
+  type Historique, type Magasin, type PlanPersonnel, annuler, creerHistorique, deserialiser, deserialiserPlans, enregistrerPlan, etatInitial, mettreEnMurs, passerLeTemps, peutAnnuler, peutRefaire,
   pousser, refaire, reglerHeure, reglerVitesse, serialiser, serialiserPlans, supprimerPlan,
 } from '../../modele';
+import { unir } from '../../modele/masque';
+import { avancerPartie } from '../../simulation';
 
 /** L'état de la partie, son historique et sa sauvegarde : la seule source de vérité de l'interface. */
 
@@ -88,9 +90,9 @@ export class Partie {
     this.changer();
   }
 
-  /** Le temps passe : ni pas d'annulation, ni sauvegarde. */
+  /** Le temps passe, et les gens marchent : ni pas d'annulation, ni sauvegarde. */
   avancer(dt: number): void {
-    this.h = pousser(this.h, avancer(this.h.present, dt));
+    this.h = passerLeTemps(this.h, avancerPartie(this.h.present, dt));
   }
   reglerHeure(heure: number): void {
     const r = reglerHeure(this.etat, heure);
@@ -194,7 +196,14 @@ export class Partie {
 const VECU = ['portes', 'volets', 'simulation'] as const;
 /** Ce que la vie du jeu a changé entre `base` et `present`, et que le geste (`etat`) n'a pas touché lui-même. */
 function vecuDepuis(etat: EtatJeu, base: EtatJeu, present: EtatJeu): Partial<EtatJeu> {
-  return Object.fromEntries(VECU.filter((k) => etat[k] === base[k] && present[k] !== base[k]).map((k) => [k, present[k]]));
+  const vecu: Partial<EtatJeu> = Object.fromEntries(VECU.filter((k) => etat[k] === base[k] && present[k] !== base[k]).map((k) => [k, present[k]]));
+  const carte = garderVu(etat, present);
+  return carte ? { ...vecu, carte } : vecu;
+}
+/** La carte d'`etat`, avec ce que la marche a découvert entre-temps : la brume ne revient jamais. Rien s'il n'y a rien à ajouter. */
+export function garderVu({ carte }: EtatJeu, { carte: vue }: EtatJeu): EtatJeu['carte'] {
+  if (!carte || !vue || carte.decouvert === vue.decouvert) return undefined;
+  return { ...carte, decouvert: unir(vue.decouvert, carte.decouvert) };
 }
 
 /** Les plans du joueur, et ceux d'une copie qu'il n'a pas encore. */

@@ -1,6 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
-
-vi.mock('../../src/donnees/exterieur', async (o) => (await import('./hutte')).avecHutte(await o<typeof import('../../src/donnees/exterieur')>()));
+import { describe, expect, it } from 'vitest';
 
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';

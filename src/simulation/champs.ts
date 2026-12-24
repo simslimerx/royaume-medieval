@@ -55,6 +55,13 @@ export const recolteDe = (p: Parcelle): [IdRessource, number][] => (Object.entri
 
 const passer = (m: Monde, p: Parcelle, phase: Parcelle['phase']): Parcelle => ({ ...p, phase, depuis: m.sim.pas, fait: 0 });
 
+/** On récolte cette part du champ : elle est aussitôt là, à manger ou à ranger. Un champ à moitié fait nourrit déjà. */
+export function moissonner(m: Monde, p: Parcelle, part: number): void {
+  for (const [r, q] of recolteDe(p)) {
+    poserASol(m, r, q * part, p.x, p.y);
+    noter(m, 'recolte', r, q * part);
+  }
+}
 /** Le travail en cours est fini : la parcelle change. */
 export function acheverParcelle(m: Monde, p: Parcelle, genre: 'becher' | 'semer' | 'desherber' | 'recolter'): void {
   switch (genre) {
@@ -64,10 +71,7 @@ export function acheverParcelle(m: Monde, p: Parcelle, genre: 'becher' | 'semer'
       return remplacer(m.sim.parcelles, { ...passer(m, p, 'pousse'), graines: 0, croissance: 0, herbes: 0, soin: 1 });
     case 'desherber': return remplacer(m.sim.parcelles, { ...p, herbes: 0, fait: 0 });
     case 'recolter':
-      for (const [r, q] of recolteDe(p)) {
-        poserASol(m, r, q, p.x, p.y);
-        noter(m, 'recolte', r, q);
-      }
+      // Elle a déjà été rapportée à mesure : voir `moissonner`.
       return remplacer(m.sim.parcelles, { ...passer(m, p, 'friche'), croissance: 0, herbes: 0, soin: 1 });
   }
 }

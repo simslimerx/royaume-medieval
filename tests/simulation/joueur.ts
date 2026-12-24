@@ -131,8 +131,13 @@ export function bonJoueur(): (e: EtatJeu, a: Annee) => EtatJeu {
       noter('trace une cabane et son foyer');
     }
     const h = e.maisons[0];
+    // Les murs finis, il fait passer le toit avant tout le reste : sans toit, pas d'hiver.
+    if (unefois('presse', !!h && S.estDebout(e, h))) chantier(h!.id, 3);
     if (unefois('toit', !!h && S.estCouverte(e, h))) {
       noter('la cabane a son toit');
+      // Le feu ensuite, et le reste de la maison à son tour.
+      chantier(h!.id, 1);
+      chantier(e.meubles.find((m) => m.type === 'foyer')?.id, 3);
       a.jourAbri = jour;
     }
     const foyer = e.meubles.find((m) => m.type === 'foyer');
@@ -170,6 +175,8 @@ export function bonJoueur(): (e: EtatJeu, a: Annee) => EtatJeu {
       for (const s of chezMoi) essayer(S.designer(e, { genre: 'abattre', sauvageId: s.id }, quantite('bois') < 10 ? 3 : 2));
       if (!chezMoi.length) glaner('bois', 10, 3);
     }
+    // Quand le jeu prévient qu'il n'y a presque plus de bois, il fait passer devant ce qui était déjà désigné.
+    if (quantite('bois') < 10) for (const t of e.simulation!.taches) if (t.produit.bois && t.priorite < 3) essayer(S.prioriser(e, t.id, 3));
     const saison = M.climatDe(e).saison;
     if (saison !== 'hiver') {
       const graines = e.simulation!.parcelles.filter((p) => p.phase !== 'pousse').reduce((s, p) => s + p.surface * 0.05 - p.graines, 0) + 1 - quantite('graines_plants');
@@ -177,7 +184,11 @@ export function bonJoueur(): (e: EtatJeu, a: Annee) => EtatJeu {
       if (jour > 3 && !lit && quantite('pierre') < 8 && !h?.id) glaner('pierre', 6);
     }
     // Des vivres pour l'hiver.
-    if ((saison === 'automne' || jour > 20) && saison !== 'hiver' && S.joursDeNourriture(e) < 34) glaner('fruits', saison === 'automne' ? 10 : 5);
+    if ((saison === 'automne' || jour > 20) && saison !== 'hiver' && S.joursDeNourriture(e) < 34) {
+      glaner('fruits', saison === 'automne' ? 10 : 5);
+      // Et le bois d'abord s'il n'y en a plus, sinon les vivres : c'est ce que disent les alertes.
+      if (saison === 'automne' && quantite('bois') >= 10) for (const t of e.simulation!.taches) if (t.produit.fruits && t.priorite < 3) essayer(S.prioriser(e, t.id, 3));
+    }
     return e;
   };
 }

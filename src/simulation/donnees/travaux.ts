@@ -14,6 +14,7 @@ export const HEURES_JOURNEE = 8;
 /** Métier demandé, nombre de personnes utiles ensemble, outil en main ou non, et utilité de base pour choisir. */
 export const TRAVAUX: Readonly<Record<GenreTravail, { nom: string; fait: string; metier: IdMetier; ensemble: number; outil: boolean; utilite: number }>> = {
   abattre: { nom: 'Abattre un arbre', fait: 'abat un arbre', metier: 'bucheron', ensemble: 2, outil: true, utilite: 1 },
+  arracher_souche: { nom: 'Arracher une souche', fait: 'arrache une souche', metier: 'bucheron', ensemble: 2, outil: true, utilite: 1 },
   enlever_rocher: { nom: 'Enlever un rocher', fait: 'casse un rocher', metier: 'carrier', ensemble: 4, outil: true, utilite: 1 },
   deplacer_rocher: { nom: 'Déplacer un rocher', fait: 'pousse un rocher', metier: 'carrier', ensemble: 4, outil: true, utilite: 1 },
   debroussailler: { nom: 'Débroussailler', fait: 'débroussaille', metier: 'paysan', ensemble: 1, outil: true, utilite: 1 },
@@ -37,6 +38,8 @@ export const TRAVAUX: Readonly<Record<GenreTravail, { nom: string; fait: string;
 export const POIDS_IMPORTANCE = [0, 1, 4, 16] as const;
 /** Quand il reste moins de tant de jours de nourriture, récolter et cueillir passent devant : on ne meurt pas de faim devant un champ mûr. */
 export const URGENCE_FAIM = { jours: 4, poids: 10 };
+/** Par temps froid, un feu qui baisse passe avant tout autre ouvrage : on ne gèle pas à côté d'un tas de bois. */
+export const URGENCE_FEU = 20;
 /** À cette distance (m), un travail paraît deux fois moins utile. */
 export const DISTANCE_REFERENCE = 40;
 
@@ -45,7 +48,14 @@ export const ABATTAGE = {
   parRayon: 2.4,
   min: 2,
   heuresParBuche: HEURES_JOURNEE / 6,
+  /** Part du travail où l'arbre est encore debout ; ensuite on l'ébranche, puis on le débite. Pour le dessin. */
+  debout: 0.5,
+  ebranche: 0.75,
 };
+/** Arracher une souche : heures pour un pied d'un mètre de rayon, au moins `min`, et bûches qu'on en tire. */
+export const SOUCHE = { heuresParRayon: 5, min: 1.5, bois: 1 };
+/** Ce que propose « Ramasser » au pied d'un arbre, d'un rocher ou d'un buisson : ce qu'on rapporte en un voyage. */
+export const RAMASSAGE = { bois: 4, pierre: 3, fruits: 4 } as const;
 export const ROCHER = {
   /** Blocs : `parSurface` × rayon². */
   parSurface: 8,
@@ -72,7 +82,7 @@ export const GLANAGE = {
 } as const satisfies Partial<Record<IdRessource, { parJour: number; quantite: number; sols: readonly Sol[]; saisons: readonly Saison[] }>>;
 export type IdGlanage = keyof typeof GLANAGE;
 
-/** Jours pour qu'une souche disparaisse et que l'herbe recouvre la terre nue. */
+/** Jours pour qu'une souche soit toute grise (elle reste ensuite telle quelle) et que l'herbe recouvre la terre nue. */
 export const REPOUSSE = { souche: 24, terre_nue: 20 };
 /** Part perdue chaque jour par la nourriture et la paille laissées à terre. */
 export const PERTE_AU_SOL = 0.02;
@@ -138,8 +148,21 @@ export const VERGER = { jours: 48, heuresParPanier: HEURES_JOURNEE / 2.5 };
  * sols durs (`RALENTI_NEIGE`) : l'ordre reste sol peint, herbe, champ, forêt, neige, marécage.
  * Les sols peints ont chacun le leur (`marche`, dans `src/donnees/materiaux.ts`) ; `pave` est le plus lent d'entre eux.
  */
-export const MARCHE: Readonly<Record<Sol, number>> & { pave: number; champ: number; dedans: number; porte: number } = {
+export const MARCHE: Readonly<Record<Sol, number>> & { pave: number; champ: number; dedans: number; porte: number; gue: number; glace: number } = {
   plaine: 1, coteau: 1.2, rive: 1.2, foret: 1.5, humide: 2.4, montagne: 0, eau: 0, pave: 0.8, champ: 1.35, dedans: 1,
   // Ouvrir et refermer : le temps de faire tant de mètres.
   porte: 1,
+  // Dans l'eau d'un gué, à petits pas.
+  gue: 2.5,
+  // Sur une rivière gelée, avec prudence ; la neige, s'il y en a, ralentit encore.
+  glace: 2,
 };
+/** Gel (0..1, `Climat.gel`) à partir duquel une rivière porte quelqu'un : le cœur de l'hiver, quand le dessin la montre prise d'une rive à l'autre. Lacs et mer ne portent jamais (décision du créateur). */
+export const GEL_PORTEUR = 0.95;
+/**
+ * Détours (m) que l'on préfère : à un gué (décision du créateur : si un pont est proche, on prend le pont), et à enjamber une clôture basse,
+ * ce qui n'arrive que s'il n'y a pas d'autre chemin.
+ */
+export const DETOUR = { gue: 70, cloture: 40 };
+/** Clôtures que l'on peut enjamber faute de mieux. Ni haie, ni palissade, ni grille, ni muret bâti avec l'outil Mur. */
+export const CLOTURES_BASSES: ReadonlySet<string> = new Set(['cloture_piquets', 'cloture_tressee', 'muret_pierre']);

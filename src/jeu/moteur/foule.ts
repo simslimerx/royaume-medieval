@@ -1,0 +1,270 @@
+import type { Env } from '../../rendu/contrat';
+import type { Boite } from '../../rendu/formes';
+import { GRANDEUR, POSES, RAYON, RAYON_AURA, centreAuSol, dessinerAuraJoueur, dessinerPersonne, type OptionsPersonne, type Personne } from '../../rendu/personnages';
+import { seTouchent } from './camera';
+import { type Atelier3D, Flux, type Surface } from './gl';
+
+/**
+ * Les gens. Ils bougent à chaque image et ne passent ni par les ouvriers, ni par les blocs : chaque attitude est peinte une fois
+ * dans une grande image, à la demande, puis la carte graphique la glisse et la tourne. Le moteur les ajoute à une copie des
+ * quelques morceaux de blocs qu'ils traversent (`peindreGens`) : ombres, feuillages, toits et murs passent donc devant eux.
+ */
+
+/** Ce que le moteur lit d'une personne (`gens`, src/simulation). */
+export interface Passant {
+  id: string;
+  x: number;
+  y: number;
+  personne: Personne;
+  dessin: OptionsPersonne;
+  lieu: 'dehors' | 'halle' | 'dedans';
+  maisonId?: string;
+  passage?: string;
+}
+
+interface Attitude {
+  case: number;
+  /** Angle auquel elle est peinte : la lumière vient toujours du même côté. */
+  angle: number;
+  vu: number;
+}
+interface Vu {
+  id: string;
+  x: number;
+  y: number;
+  angle: number;
+  attitude: Attitude;
+  /** Agrandi de loin, pour qu'on le retrouve. */
+  k: number;
+  aura: { x: number; y: number; k: number } | null;
+  interieur: boolean;
+  zone: Boite;
+}
+
+/** Finesses des attitudes (pixels par mètre) : zoomer un peu ne repeint rien. */
+const FINESSES = [16, 24, 34, 48, 68, 96, 136] as const;
+/** Directions peintes : entre deux, l'image tourne d'un rien. */
+const DIRECTIONS = 24;
+const TOUR = Math.PI * 2;
+const COTE = 1024;
+/** Demi-côté d'une case (m), et vide autour. */
+const DEMI = RAYON * 1.04;
+/** Attitudes neuves peintes par image : la première d'une personne passe toujours. */
+const NEUVES = 2;
+/** De loin, une personne et son aura gardent au moins ces tailles (px CSS, en rayon). */
+const CORPS_MIN = 5;
+const AURA_MIN = 9;
+/** Hauteurs où l'on répète la silhouette pour faire l'ombre (m) : la même que `ombrePersonne`, sans la repeindre à chaque heure. */
+const TRANCHES = [0.12, 0.3, 0.48, 0.6] as const;
+/** Sommet : x, y, u, v, hauteur, forces de l'ombre. Comme les forêts. */
+const PAS = 7;
+
+export type PartGens = 'ombres' | 'ombre' | 'aurasDedans' | 'aurasDehors' | 'dedans' | 'dehors';
+
+export class Foule {
+  readonly flux: Flux;
+  readonly parts: Record<PartGens, [debut: number, nombre: number]> = { ombres: [0, 0], ombre: [0, 0], aurasDedans: [0, 0], aurasDehors: [0, 0], dedans: [0, 0], dehors: [0, 0] };
+  /** Ceux qu'on voit, avec la place à repeindre autour d'eux. */
+  vus: readonly Vu[] = [];
+  /** Quelqu'un se déplace à l'écran ; ou seulement un geste, une respiration. */
+  marche = false;
+  anime = false;
+  /** Portes et portails tenus ouverts en ce moment. */
+  tenus: ReadonlySet<string> = new Set();
+  /** Change dès que l'image d'une personne change. */
+  private empreinte = '';
+  private surface: Surface | null = null;
+  private readonly toile: CanvasRenderingContext2D;
+  private taille = 0;
+  private finesse = 0;
+  private readonly attitudes = new Map<string, Attitude>();
+  private readonly numeros = new WeakMap<Personne, number>();
+  private numero = 0;
+  private image = 0;
+  private aura = '';
+
+  constructor(private readonly outils: Atelier3D) {
+    this.flux = new Flux(outils.gl, PAS, [4, 3]);
+    this.toile = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+  }
+
+  get tex(): WebGLTexture | null {
+    return this.surface?.tex ?? null;
+  }
+  get octets(): number {
+    return this.surface ? COTE * COTE * 4 : 0;
+  }
+
+  /**
+   * À chaque image, avant de décider s'il faut redessiner. `cache` : cette personne est-elle sous un toit fermé ?
+   * `phase` de l'aura : elle respire en quatre secondes.
+   */
+  suivre(gens: readonly Passant[], zone: Boite, echelle: number, ratio: number, temps: number, nuit: number, neige: number, soleil: { dx: number; dy: number }, cache: (g: Passant) => boolean): void {
+    this.marche = this.anime = false;
+    const tenus = gens.flatMap((g) => (g.passage === undefined ? [] : [g.passage]));
+    if (tenus.length !== this.tenus.size || tenus.some((t) => !this.tenus.has(t))) this.tenus = new Set(tenus);
+    if (!gens.length) {
+      if (this.vus.length) this.vider();
+      return;
+    }
+    this.image++;
+    this.preparer(echelle * ratio);
+    const vus: Vu[] = [];
+    let neuves = 0;
+    let empreinte = '';
+    const souffle = 0.97 + 0.03 * Math.sin((temps / 4) * TOUR);
+    for (const g of gens) {
+      const kCorps = Math.max(1, CORPS_MIN / (0.42 * GRANDEUR * echelle));
+      const kAura = g.personne.joueur ? Math.max(1, AURA_MIN / (RAYON_AURA * echelle)) : 0;
+      const r = Math.max(DEMI * kCorps, RAYON_AURA * 1.1 * kAura) + 0.05;
+      const [sx, sy] = [soleil.dx * TRANCHES[3] * kCorps, soleil.dy * TRANCHES[3] * kCorps];
+      const boite = { x0: g.x - r + Math.min(0, sx), y0: g.y - r + Math.min(0, sy), x1: g.x + r + Math.max(0, sx), y1: g.y + r + Math.max(0, sy) };
+      if (!seTouchent(boite, zone) || cache(g)) continue;
+      const angle = g.dessin.angle ?? 0;
+      const attitude = this.attitude(g, angle, () => neuves++ < NEUVES);
+      if (!attitude) {
+        // Trop d'attitudes neuves à la fois : elle paraîtra à l'image suivante.
+        this.anime = true;
+        continue;
+      }
+      let aura: Vu['aura'] = null;
+      if (kAura) {
+        const c = centreAuSol(g.personne, { ...g.dessin, x: g.x, y: g.y });
+        aura = { x: c.x, y: c.y, k: kAura * souffle };
+      }
+      vus.push({ id: g.id, x: g.x, y: g.y, angle: angle - attitude.angle, attitude, k: kCorps, aura, interieur: g.lieu !== 'dehors', zone: boite });
+      empreinte += `${g.id}:${attitude.case};`;
+      const avant = this.vus.find((v) => v.id === g.id);
+      if (avant && Math.hypot(avant.x - g.x, avant.y - g.y) * echelle > 0.05) this.marche = true;
+      if (!avant) this.anime = true;
+    }
+    if (empreinte !== this.empreinte) this.anime = true;
+    this.empreinte = empreinte;
+    this.vus = vus;
+    if (vus.some((v) => v.aura)) this.peindreAura(nuit, neige);
+    this.composer();
+  }
+
+  private vider(): void {
+    this.vus = [];
+    this.empreinte = '';
+    for (const k of Object.keys(this.parts) as PartGens[]) this.parts[k] = [0, 0];
+    this.anime = true;
+  }
+
+  private preparer(px: number): void {
+    const finesse = FINESSES.find((f) => f >= px * 0.9) ?? FINESSES[FINESSES.length - 1]!;
+    if (!this.surface) {
+      this.surface = this.outils.surface(false);
+      this.outils.viser(this.surface, COTE, COTE);
+      this.outils.gl.bindFramebuffer(this.outils.gl.FRAMEBUFFER, null);
+    }
+    if (finesse === this.finesse) return;
+    this.finesse = finesse;
+    this.taille = Math.ceil((2 * DEMI * finesse) / 8) * 8;
+    this.attitudes.clear();
+    this.aura = '';
+  }
+
+  private get colonnes(): number {
+    return Math.floor(COTE / this.taille);
+  }
+
+  private attitude(g: Passant, angle: number, permis: () => boolean): Attitude | null {
+    const { pose = 'debout', phase = 0, x: _x, y: _y, angle: _a, ...reste } = g.dessin;
+    const fiche = POSES[pose];
+    const n = fiche.avance ? 16 : Math.max(6, Math.min(24, Math.round(fiche.duree * 5)));
+    const etape = fiche.unique ? Math.min(n - 1, Math.floor(phase * n)) : Math.floor((((phase % 1) + 1) % 1) * n);
+    const direction = ((Math.round((angle / TOUR) * DIRECTIONS) % DIRECTIONS) + DIRECTIONS) % DIRECTIONS;
+    let qui = this.numeros.get(g.personne);
+    if (qui === undefined) this.numeros.set(g.personne, (qui = this.numero++));
+    // La nuit n'allume que la lanterne qu'on porte.
+    const options = { ...reste, nuit: reste.lumiere ? reste.nuit : 0 };
+    const debut = `${qui}|${pose}|`;
+    const cle = `${debut}${etape}|${direction}|${JSON.stringify(options)}`;
+    let a = this.attitudes.get(cle);
+    if (!a) {
+      const memes = [...this.attitudes].filter(([c]) => c.startsWith(debut));
+      if (!permis() && memes.length) return memes[memes.length - 1]![1];
+      const place = this.place();
+      if (place < 0) return memes[memes.length - 1]?.[1] ?? null;
+      a = { case: place, angle: (direction * TOUR) / DIRECTIONS, vu: this.image };
+      this.peindre(place, (c) => dessinerPersonne(c, g.personne, { ...options, pose, phase: (etape + 0.5) / n, x: 0, y: 0, angle: a!.angle }));
+    } else this.attitudes.delete(cle);
+    // Remise en queue : les plus anciennes laissent leur place les premières.
+    this.attitudes.set(cle, a);
+    a.vu = this.image;
+    return a;
+  }
+
+  /** Une case libre, au besoin celle de l'attitude oubliée depuis le plus longtemps ; -1 si toutes servent en ce moment. La première est à l'aura. */
+  private place(): number {
+    const total = this.colonnes ** 2;
+    if (this.attitudes.size < total - 1) return this.attitudes.size + 1;
+    for (const [cle, a] of this.attitudes) {
+      if (a.vu >= this.image) break;
+      this.attitudes.delete(cle);
+      return a.case;
+    }
+    return -1;
+  }
+
+  private peindre(place: number, dessin: (c: CanvasRenderingContext2D) => void): void {
+    const { gl } = this.outils;
+    const t = this.taille;
+    const c = this.toile.canvas;
+    if (c.width !== t) c.width = c.height = t;
+    this.toile.setTransform(1, 0, 0, 1, 0, 0);
+    this.toile.clearRect(0, 0, t, t);
+    const k = t / 2 / DEMI;
+    this.toile.setTransform(k, 0, 0, k, t / 2, t / 2);
+    dessin(this.toile);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.surface!.tex);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, (place % this.colonnes) * t, Math.floor(place / this.colonnes) * t, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  }
+
+  private peindreAura(nuit: number, neige: number): void {
+    const [n, g] = [Math.round(nuit * 8) / 8, Math.round(neige * 4) / 4];
+    const cle = `${n}|${g}`;
+    if (cle === this.aura) return;
+    this.aura = cle;
+    this.peindre(0, (c) => dessinerAuraJoueur(c, { nuit: n, neige: g }));
+  }
+
+  private composer(): void {
+    const f = this.flux;
+    f.vider();
+    const e = this.taille / COTE;
+    const quad = (place: number, x: number, y: number, angle: number, k: number, haut: number): void => {
+      const [c, s] = [Math.cos(angle) * DEMI * k, Math.sin(angle) * DEMI * k];
+      const [u, v] = [(place % this.colonnes) * e, Math.floor(place / this.colonnes) * e];
+      const p = (a: number, b: number): void => f.ajouter(x + a * c - b * s, y + a * s + b * c, u + ((a + 1) / 2) * e, v + ((b + 1) / 2) * e, haut, 1, 1);
+      p(-1, -1); p(1, -1); p(1, 1);
+      p(-1, -1); p(1, 1); p(-1, 1);
+    };
+    const lot = (nom: PartGens, poser: () => void): void => {
+      const debut = f.sommets;
+      poser();
+      this.parts[nom] = [debut, f.sommets - debut];
+    };
+    lot('ombres', () => { for (const v of this.vus) for (const h of TRANCHES) quad(v.attitude.case, v.x, v.y, v.angle, v.k, h * v.k); });
+    lot('ombre', () => { for (const v of this.vus) quad(v.attitude.case, v.x, v.y, v.angle, v.k, TRANCHES[2] * v.k); });
+    for (const interieur of [true, false]) {
+      const siens = this.vus.filter((v) => v.interieur === interieur);
+      lot(interieur ? 'aurasDedans' : 'aurasDehors', () => { for (const v of siens) if (v.aura) quad(0, v.aura.x, v.aura.y, 0, v.aura.k, 0); });
+      lot(interieur ? 'dedans' : 'dehors', () => { for (const v of siens) quad(v.attitude.case, v.x, v.y, v.angle, v.k, 0); });
+    }
+    f.envoyer();
+  }
+
+  detruire(): void {
+    if (this.surface) this.outils.liberer(this.surface);
+    this.surface = null;
+  }
+}
+
+/** Lueur du personnage du joueur, la nuit : la même que `creerAuraJoueur`. */
+export const lueurAura = (v: { x: number; y: number }, _env?: Env): { x: number; y: number; rayon: number; couleur: string; intensite: number } => ({ x: v.x, y: v.y, rayon: RAYON_AURA * 1.25, couleur: '#ffc98a', intensite: 0.85 });

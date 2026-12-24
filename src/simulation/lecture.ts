@@ -1,16 +1,18 @@
 import type { IdRessource } from '../donnees/ressources';
 import type { EtatJeu } from '../jeu/contrat';
+import { graineTexte } from '../rendu/alea';
+import { estHalle, pieceSous } from '../modele';
 import type { Vec } from '../rendu/contrat';
 import { jourMur, recolteDe } from './champs';
 import type { IdMetier } from '../donnees/metiers';
-import type { Chantier, IdEtape, Priorite, Consigne, Contenu, GenreTravail, MarqueSol, Ordre, Personne, PhaseParcelle, Statut, Tache } from './contrat';
-import { REPOUSSE, TRAVAUX } from './donnees/travaux';
-import { allure, ralentiNeige } from './gens';
-import { coutEn, grilleDe } from './grille';
-import { DT, MINUTES_JOUR, type Monde, changer, entrees, froideur, ouvrir, quantite, total } from './monde';
+import type { Chantier, IdEtape, Priorite, Consigne, Contenu, EtapeMaison, GenreTravail, MarqueSol, Ordre, Personne, PhaseParcelle, Statut, Tache } from './contrat';
+import { ABATTAGE, REPOUSSE, TRAVAUX } from './donnees/travaux';
+import { avancee } from './gens';
+import { grilleDe } from './grille';
+import { MINUTES_JOUR, type Monde, changer, entrees, froideur, ouvrir, quantite, total } from './monde';
 import { SAC } from './donnees/ressources';
-import { NOMS_ETAPES } from './donnees/chantiers';
-import { attenteDePose, besoinDe, resteDe } from './chantiers';
+import { ETAPES_CHANTIER, ETAPES_MAISON, NOMS_ETAPES, type PhaseMaison } from './donnees/chantiers';
+import { attenteDePose, besoinDe, heuresMaison, materiauxAttendus, resteDe } from './chantiers';
 import { capaciteDe, conteneursDe, rationsDe } from './stocks';
 import type { Personne as Apparence } from '../rendu/personnages/apparence';
 import type { OptionsPersonne } from '../rendu/personnages/dessin';
@@ -66,30 +68,16 @@ export interface Gens {
   dessin: OptionsPersonne;
   /** « Abat un arbre », « Dort dehors »… */
   phrase: string;
-}
-
-/** Où elle en est à cet instant, entre deux minutes ; le reste de son chemin ; et les mètres faits depuis la dernière minute. */
-function avancee(etat: EtatJeu, m: Monde, p: Personne): { ou: Vec; reste: readonly Vec[]; metres: number } {
-  const minute = etat.horloge.heure * 60;
-  // Elle attend devant une porte : elle ne glisse pas.
-  let reste = (p.file ?? 0) > 0 ? 0 : allure(p) * DT * Math.max(0, minute - Math.floor(minute + 1e-6));
-  let ou: Vec = { x: p.x, y: p.y };
-  let metres = 0;
-  const g = p.chemin.length ? grilleDe(etat) : null;
-  for (const [i, q] of p.chemin.entries()) {
-    const d = Math.hypot(q.x - ou.x, q.y - ou.y);
-    const cout = coutEn(g!, ou) || 1;
-    const portee = reste / (cout * ralentiNeige(m.climat.neige, cout));
-    if (d > portee) return { ou: { x: ou.x + ((q.x - ou.x) * portee) / d, y: ou.y + ((q.y - ou.y) * portee) / d }, reste: p.chemin.slice(i), metres: metres + portee };
-    ou = q;
-    metres += d;
-    reste -= portee > 0 ? (d * reste) / portee : 0;
-  }
-  return { ou, reste: [], metres };
+  /** Où elle est : sous un toit fermé (à cacher tant que le toit l'est), sous une halle, ou dehors. `maisonId` : la maison ou la halle. */
+  lieu: 'dehors' | 'halle' | 'dedans';
+  maisonId?: string;
+  /** Porte ou portail qu'elle tient ouvert en passant : à dessiner ouvert, quoi que dise l'état d'un portail. */
+  passage?: string;
 }
 
 const majuscule = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
-function phraseDe(p: Personne, t: Travail | null): string {
+/** `seul` : on ne fait que se déplacer. */
+function phraseDe(p: Personne, t: Travail | null, seul: boolean): string {
   if (p.visite) return p.visite.etape === 'aller' ? 'T’apporte une lettre' : 'S’en retourne';
   const a = p.activite;
   const enRoute = a.etape !== 'faire';
@@ -100,12 +88,16 @@ function phraseDe(p: Personne, t: Travail | null): string {
     case 'souffler': return 'Reprend son souffle';
     case 'porter': return t ? majuscule(TRAVAUX[t.genre].fait) : 'Porte à la réserve';
     case 'travailler': return t ? majuscule(TRAVAUX[t.genre].fait) : 'Attend du travail';
-    case 'se_deplacer': return p.ordres.some((o) => o.id === a.ordre && o.genre === 'prevenir') ? 'Va donner un ordre' : 'Va où tu l’envoies';
+    case 'se_deplacer': return p.cherche !== undefined ? 'Cherche son chemin' : p.ordres.some((o) => o.id === a.ordre && o.genre === 'prevenir') ? 'Va donner un ordre' : 'Va où tu l’envoies';
     case 'vaquer': return phraseVocation(p);
-    case 'oisif': return 'Attend du travail';
+    case 'oisif': return seul ? 'Regarde autour de lui' : 'Attend du travail';
   }
 }
 
+function lieuDe(etat: EtatJeu, p: Vec): Pick<Gens, 'lieu' | 'maisonId'> {
+  const ici = pieceSous(etat, p);
+  return ici ? { lieu: estHalle(ici.maison, ici.piece.id) ? 'halle' : 'dedans', maisonId: ici.maison.id } : { lieu: 'dehors' };
+}
 /** Les gens, tels qu'il faut les dessiner à cet instant. À appeler à chaque image. */
 export function gens(etat: EtatJeu): Gens[] {
   const m = lire(etat);
@@ -129,8 +121,8 @@ export function gens(etat: EtatJeu): Gens[] {
         ? 'debout'
         : ({ travailler: 'travaille', manger: 'mange', dormir: 'dort', se_chauffer: 'se_chauffe', souffler: 'se_repose', oisif: 'debout', porter: 'debout', se_deplacer: 'debout', vaquer: 'debout' } as const)[a.genre];
     return {
-      id: p.id, nom: p.nom, statut: p.statut, vocation: p.vocation, ordres: p.ordres, consignes: p.consignes, enAttente: enAttente(p), aPortee: p.statut !== 'libre' && entend(m, p, ID_JOUEUR), x: ou.x, y: ou.y, angle, pose, porte: p.porte, phrase: phraseDe(p, t),
-      personne: apparence(p), dessin: optionsDe(etat, m, p, poseDe(p, t?.genre, enMarche, froid), ou, angle, enMarche ? v.metres : -1),
+      id: p.id, nom: p.nom, statut: p.statut, vocation: p.vocation, ordres: p.ordres, consignes: p.consignes, enAttente: enAttente(p), aPortee: p.statut !== 'libre' && entend(m, p, ID_JOUEUR), x: ou.x, y: ou.y, angle, pose, porte: p.porte, phrase: phraseDe(p, t, !!m.sim.seulement),
+      ...lieuDe(etat, ou), ...(p.passage !== undefined && { passage: p.passage }), personne: apparence(p), dessin: optionsDe(etat, m, p, poseDe(p, t?.genre, enMarche, froid), ou, angle, enMarche ? v.metres : -1),
       ...(t && { travail: t.genre }), ...(a.meubleId !== undefined && a.etape === 'faire' && { meubleId: a.meubleId }),
     };
   });
@@ -145,6 +137,22 @@ export interface Marquee {
   gens: number;
   /** Pourquoi rien ne se passe, s'il y a une raison. */
   raison?: string;
+  /** Un arbre que l'on abat : quoi montrer à sa place. Absent tant que rien n'est commencé. */
+  abattage?: Abattage;
+}
+/** Debout, on l'entaille ; puis il est couché, on l'ébranche et on le débite. Chaque part va de 0 à 1. */
+export interface Abattage {
+  debout: boolean;
+  entaille: number;
+  ebranche: number;
+  debite: number;
+  /** Vers où il tombe (radians), toujours le même pour le même arbre. */
+  angle: number;
+}
+const part = (a: number, b: number, x: number): number => Math.max(0, Math.min(1, (x - a) / (b - a)));
+function abattageDe(t: Tache): Abattage {
+  const k = t.fait / t.heures;
+  return { debout: k < ABATTAGE.debout, entaille: part(0, ABATTAGE.debout, k), ebranche: part(ABATTAGE.debout, ABATTAGE.ebranche, k), debite: part(ABATTAGE.ebranche, 1, k), angle: (graineTexte(t.sauvageId ?? t.exterieurId ?? t.id) % 628) / 100 };
 }
 export function tachesMarquees(etat: EtatJeu): Marquee[] {
   const m = lire(etat);
@@ -153,9 +161,35 @@ export function tachesMarquees(etat: EtatJeu): Marquee[] {
     const cle = `t:${tache.id}`;
     const n = m.sim.personnes.filter((p) => p.activite.cle === cle).length;
     const raison = n ? null : raisonBlocage(m, travailDe(m, cle)!);
-    return { tache, avancement: tache.fait / tache.heures, gens: n, ...(raison && { raison }) };
+    return { tache, avancement: tache.fait / tache.heures, gens: n, ...(raison && { raison }), ...(tache.genre === 'abattre' && tache.fait > 0 && { abattage: abattageDe(tache) }) };
   });
 }
+/** Ce que fait le personnage du joueur quand il travaille ou porte ; null quand il se promène ou attend. */
+export interface OuvrageDuJoueur {
+  /** « Abat un arbre ». */
+  phrase: string;
+  genre: GenreTravail;
+  /** 0..1 ; absent pour un transport. */
+  avancement?: number;
+  /** Pour `annulerTache`. */
+  tacheId?: string;
+  ou: Vec;
+  /** Ordres qui attendent après celui-ci. */
+  suite: number;
+}
+export function ouvrageDuJoueur(etat: EtatJeu): OuvrageDuJoueur | null {
+  const m = lire(etat);
+  const p = m?.sim.personnes.find((q) => q.id === ID_JOUEUR);
+  const t = m && p && travailDe(m, p.activite.cle ?? p.ordres.find((o) => o.transmis)?.cle);
+  if (!m || !p) return null;
+  const suite = Math.max(0, p.ordres.length - 1);
+  if (!t) return p.activite.genre === 'porter' ? { phrase: phraseDe(p, null, false), genre: 'ranger', ou: { x: p.x, y: p.y }, suite } : null;
+  return { phrase: majuscule(TRAVAUX[t.genre].fait), genre: t.genre, ...(t.heures > 0 && { avancement: Math.min(1, t.fait / t.heures) }), ...(t.cle[0] === 't' && { tacheId: t.cle.slice(2) }), ou: { x: t.x, y: t.y }, suite };
+}
+/** Les gens ont-ils faim, sommeil et froid dans cette partie ? Faux tant que seuls les premiers morceaux du chapitre 3 tournent : ne pas montrer de jauges. */
+export const besoinsActifs = (etat: EtatJeu): boolean => !!etat.simulation && !etat.simulation.seulement;
+/** Peut-on récolter et ranger ? */
+export const recolteActive = (etat: EtatJeu): boolean => !!etat.simulation && etat.simulation.seulement !== 'deplacements';
 
 /** Un ouvrage en cours : maison, meuble, objet, tracé ou amélioration. */
 export interface VueChantier {
@@ -163,12 +197,12 @@ export interface VueChantier {
   id: string;
   genre: Chantier['genre'];
   etape: IdEtape;
-  /** « Murs ». */
+  /** « Murs à mi-hauteur ». */
   nom: string;
   /** Étape en cours, puis l'ensemble : 0..1. */
   fraction: number;
   avancement: number;
-  /** Chaque étape, dans l'ordre : 0 pas commencée, 1 finie. Une maison qu'on agrandit garde ce qui est déjà bâti. */
+  /** Chaque étape, dans l'ordre (toujours dix pour une maison) : 0 pas commencée, 1 finie. Une maison qu'on agrandit garde ce qui est déjà bâti. */
   etapes: readonly { etape: IdEtape; nom: string; fraction: number }[];
   /** Matériaux de l'étape en cours : voulus et déjà sur place. */
   materiaux: readonly { ressource: IdRessource; voulu: number; apporte: number }[];
@@ -195,13 +229,51 @@ export function chantiers(etat: EtatJeu): VueChantier[] {
     const raison = n || raisons.some((x) => x === null) ? null : raisons[0];
     return [{
       id: c.id, genre: c.genre, etape: c.etape, nom: NOMS_ETAPES[c.etape], fraction: b.heures ? Math.min(1, c.fait / b.heures) : 1, avancement: tout ? fait / tout : 1,
-      etapes: r.map((x) => ({ etape: x.etape, nom: NOMS_ETAPES[x.etape], fraction: x.fait / x.total })),
+      etapes: r.map((x, i) => ({ etape: x.etape, nom: NOMS_ETAPES[x.etape], fraction: x.total ? x.fait / x.total : i < r.findIndex((y) => y.etape === c.etape) ? 1 : 0 })),
       materiaux: entrees(b.materiaux).map(([ressource, voulu]) => ({ ressource, voulu, apporte: Math.min(voulu, quantite(c.apporte, ressource)) })), x: c.x, y: c.y, priorite: c.priorite, gens: n, ...(raison && { raison }),
     }];
   });
 }
 /** Le chantier d'une chose, ou null si elle est finie. */
 export const chantierDe = (etat: EtatJeu, id: string): VueChantier | null => chantiers(etat).find((c) => c.id === id) ?? null;
+
+/** Où en est une maison, pour le dessin comme pour la page Royaume. */
+export interface EtapeDeMaison {
+  /** 1 à 10 ; 10 quand elle est finie. */
+  numero: number;
+  etape: EtapeMaison;
+  /** « Murs à mi-hauteur ». */
+  nom: string;
+  /** Part faite de cette étape, puis de toute la maison (en heures d'ouvrage) : 0..1. */
+  fraction: number;
+  avancement: number;
+  finie: boolean;
+  /** À donner tel quel à `creerMaisonEnChantier(plan, dessin)`. */
+  dessin: Readonly<Record<PhaseMaison, number>> & { readonly portes: number; readonly fenetres: number };
+}
+/** L'étape en cours d'une maison ; null si elle n'existe pas. Ce qui se bâtit sans chantier (Atelier, premier morceau du chapitre 3) est fini. */
+export function etapeMaison(etat: EtatJeu, maisonId: string): EtapeDeMaison | null {
+  const h = etat.maisons.find((x) => x.id === maisonId);
+  if (!h) return null;
+  const m = lire(etat);
+  const c = m?.sim.chantiers.find((x) => x.id === maisonId && x.genre === 'maison');
+  const heures = m && c ? heuresMaison(m.etat, h, c) : [];
+  const part = (id: EtapeMaison): number => {
+    const x = heures.find((y) => y.etape === id);
+    return x?.total ? x.fait / x.total : 1;
+  };
+  const i = c ? ETAPES_CHANTIER.findIndex((e) => e.id === c.etape) : ETAPES_CHANTIER.length - 1;
+  const { id, nom } = ETAPES_CHANTIER[i]!;
+  const [fait, tout] = [heures.reduce((s, x) => s + x.fait, 0), heures.reduce((s, x) => s + x.total, 0)];
+  const [portes, fenetres] = [part('portes'), part('fenetres')];
+  const np = h.ouvertures.filter((o) => o.type === 'porte').length;
+  const n = h.ouvertures.length;
+  const phases = Object.fromEntries(ETAPES_MAISON.map((p) => [p, ETAPES_CHANTIER.filter((e) => e.phase === p).reduce((s, e) => s + (e.part ?? 0) * part(e.id), 0)])) as Record<PhaseMaison, number>;
+  return {
+    numero: i + 1, etape: id, nom, fraction: part(id), avancement: tout ? fait / tout : 1, finie: !c,
+    dessin: { ...phases, ouvertures: n ? (portes * np + fenetres * (n - np)) / n : 1, portes, fenetres },
+  };
+}
 
 /** Un champ ou un potager. Le dessin suit `phase` et `croissance`. */
 export interface Champ {
@@ -216,7 +288,7 @@ export interface Champ {
   herbes: number;
   /** Ce qu'il y a à y faire, et la part déjà faite. */
   travail?: { genre: GenreTravail; avancement: number };
-  /** Récolte attendue en l'état. */
+  /** Récolte attendue en l'état ; pendant la moisson, ce qui reste sur pied. */
   recolte: readonly (readonly [IdRessource, number])[];
   /** Jours avant la récolte, à peu près (quand cela pousse). */
   mur?: number;
@@ -231,14 +303,14 @@ export function champs(etat: EtatJeu): Champ[] {
     const semis = Math.floor(m.jour - (m.sim.pas - p.depuis) / MINUTES_JOUR);
     const mur = p.phase === 'pousse' ? jourMur(p.culture, Math.max(0, semis)) : null;
     return {
-      id: p.id, culture: p.culture, cases: p.cases, x: p.x, y: p.y, phase: p.phase, croissance: p.croissance, herbes: p.herbes, recolte: recolteDe(p),
+      id: p.id, culture: p.culture, cases: p.cases, x: p.x, y: p.y, phase: p.phase, croissance: p.croissance, herbes: p.herbes, recolte: recolteDe(p).map(([r, q]) => [r, t?.genre === 'recolter' ? q * (1 - p.fait / t.heures) : q] as const),
       ...(p.exterieurId !== undefined && { exterieurId: p.exterieurId }), ...(mur !== null && { mur: Math.max(0, mur - m.jour) }),
       ...(t && { travail: { genre: t.genre, avancement: t.heures ? p.fait / t.heures : 0 } }), ...(raison && { raison }),
     };
   });
 }
 
-/** Souches et terre nue, avec ce qui en reste : 1 toute fraîche, 0 effacée. */
+/** Souches et terre nue. `reste` : 1 toute fraîche ; à 0 la terre nue est effacée, et la souche grise reste jusqu'à ce qu'on l'arrache. */
 export const marquesAuSol = (etat: EtatJeu): (MarqueSol & { reste: number })[] =>
   (etat.simulation?.marques ?? []).map((x) => ({ ...x, reste: Math.max(0, 1 - (etat.simulation!.pas - x.depuis) / (REPOUSSE[x.genre] * MINUTES_JOUR)) }));
 
@@ -302,7 +374,7 @@ export const bloques = (m: Monde): { travail: Travail; raison: string }[] => {
     if (travail.genre === 'apporter_graines' && enRoute('graines_plants')) return [];
     if (travail.genre === 'apporter_materiaux' && !travail.transport) {
       const c = chantier!;
-      const manque = entrees(besoinDe(m.etat, c)?.materiaux ?? {}).filter(([r, q]) => quantite(c.apporte, r) < q - 1e-6);
+      const manque = entrees(materiauxAttendus(m.etat, c)).filter(([r, q]) => quantite(c.apporte, r) < q - 1e-6);
       if (manque.every(([r]) => enRoute(r))) return [];
     }
     const raison = raisonBlocage(m, travail);

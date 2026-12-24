@@ -1,9 +1,12 @@
 import { DUREE_JOUR_S, type EtatJeu } from '../jeu/contrat';
+import { guesOuverts } from '../carte/gues';
 import { ALLURES, auMatin } from '../modele/horloge';
 import { accorderPlantations, pousser } from './champs';
 import { accorderChantiers } from './chantiers';
+import { GEL_PORTEUR } from './donnees/travaux';
 import { BUDGET_PAS } from './chemin';
 import { vieillirPistes } from './pistes';
+import { pasDePromenade } from './promenade';
 import { envoyerMessager } from './visites';
 import { degager, vivre } from './gens';
 import { MINUTES_JOUR, type Monde, fermer, ouvrir, situer } from './monde';
@@ -26,13 +29,15 @@ function avancerHorloge(etat: EtatJeu, heures: number): EtatJeu {
 
 /** Met la simulation d'accord avec ce que le joueur a posé, déplacé ou enlevé. `demolir` : le temps passe, ce qui est enlevé est perdu. */
 export function accorder(m: Monde, demolir = false): void {
-  accorderChantiers(m, demolir);
+  if (m.sim.seulement === 'deplacements') return degager(m);
+  if (!m.sim.seulement) accorderChantiers(m, demolir);
   accorderStocks(m);
   accorderPlantations(m);
   degager(m);
 }
 
 function unPas(m: Monde): void {
+  if (m.sim.seulement === 'deplacements') return pasDePromenade(m);
   m.sim.pas++;
   m.budget = BUDGET_PAS;
   const avant = m.etat;
@@ -44,7 +49,7 @@ function unPas(m: Monde): void {
   if (m.sim.pas % 60) return;
   pousser(m);
   vieillirPistes(m);
-  envoyerMessager(m);
+  if (!m.sim.seulement) envoyerMessager(m);
   const perimes = Object.entries(m.sim.inaccessibles).filter(([, pas]) => pas > m.sim.pas);
   if (perimes.length !== Object.keys(m.sim.inaccessibles).length) {
     m.sim.inaccessibles = Object.fromEntries(perimes);
@@ -67,14 +72,19 @@ export function avancer(etat: EtatJeu, heures: number): EtatJeu {
   if (fin <= debut) return apres;
   const m = ouvrir(etat);
   accorder(m, true);
+  let saison = passages(m);
   for (let t = debut + 1; t <= fin; t++) {
     const h = ((t - 1) % MINUTES_JOUR) / 60;
     m.etat = auMatin(m.etat, h, h + 1 / 60);
     situer(m, t);
+    // La glace a pris ou cédé, les gués se sont fermés : les trajets en cours sont à revoir.
+    if (saison !== (saison = passages(m))) degager(m);
     unPas(m);
   }
   return { ...fermer(m), horloge: apres.horloge };
 }
+
+const passages = (m: Monde): string => `${m.climat.gel >= GEL_PORTEUR}/${guesOuverts(m.climat)}`;
 
 /** Au plus une seconde réelle d'un coup : après une longue pause de l'onglet, on ne rattrape pas une journée. */
 const SECONDES_MAX = 1;
