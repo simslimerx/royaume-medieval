@@ -43,7 +43,7 @@ export function botte(ctx: Ctx, x: number, y: number, l: number, w: number, angl
 }
 
 /** Pile de petites pièces de champ (tuiles, ardoises, briques) : des rangées serrées, l'une sur l'autre. */
-function pile(ctx: Ctx, l: number, h: number, n: number, rang: number, teinte: string, graine: number, plein: number): void {
+export function pile(ctx: Ctx, l: number, h: number, n: number, rang: number, teinte: string, graine: number, plein: number): void {
   const rangs = Math.max(1, Math.round(h / rang));
   const total = rangs * n;
   const garde = Math.ceil(total * plein);
@@ -135,7 +135,7 @@ const DESSINS: Record<TypeTas, (ctx: Ctx, g: number, plein: number) => void> = {
 };
 
 /** Terre à bâtir ou sable, en tas mou. */
-function tasMeuble(ctx: Ctx, g: number, plein: number, teinte: string): void {
+export function tasMeuble(ctx: Ctx, g: number, plein: number, teinte: string): void {
   const k = 0.45 + 0.55 * Math.sqrt(plein);
   const f = ovale(0, 0, 0.74 * k, 0.58 * k, g, 0.14);
   ombreContact(ctx, f, 0.12, 0.45);
@@ -149,12 +149,21 @@ function tasMeuble(ctx: Ctx, g: number, plein: number, teinte: string): void {
   contourEncre(ctx, f, { ep: 0.03, graine: g });
 }
 
+/** Ce qui se range par lits, du fond vers l'avant : lits au sol, et pièces par tas plein (celles d'après montent sur les premières). */
+const LITS: Partial<Record<TypeTas, readonly [lits: number, pieces: number]>> = { bois: [4, 9], planches: [5, 10], paille: [4, 6], tuiles: [3, 3], ardoise: [3, 3], briques: [4, 4], pierre_taillee: [2, 3.25] };
+
 /** Tas de matériaux centré sur (0, 0), rangé selon x. Rien si `plein` vaut 0. */
 export function creerTas(type: TypeTas, graine: number, plein = 1): ObjetScene[] {
   const p = borner(plein);
   if (p <= 0.004) return [];
   const { l, h, haut } = TAILLE_TAS[type];
-  const pied = rectangleArrondi(0, 0, l * (0.25 + 0.75 * Math.sqrt(p)) * 0.9, h * (0.4 + 0.6 * Math.sqrt(p)) * 0.86, 0.2);
+  const lits = LITS[type];
+  // L'ombre part de ce qui est vraiment là : un tas entamé n'occupe plus que le fond de sa place.
+  const large = lits ? (h * 0.86 * Math.min(lits[0], Math.ceil(lits[1] * p))) / lits[0] : h * (0.4 + 0.6 * Math.sqrt(p)) * 0.86;
+  // Tuiles, briques et blocs ne remplissent leur premier lit que peu à peu ; une bille ou une botte le prend en entier.
+  const petites = type !== 'bois' && type !== 'planches' && type !== 'paille';
+  const long = l * 0.9 * (!lits ? 0.25 + 0.75 * Math.sqrt(p) : petites ? Math.min(1, lits[1] * p) : 1);
+  const pied = rectangleArrondi(lits ? (long - l * 0.9) / 2 : 0, lits ? (large - h * 0.86) / 2 : 0, long, large, Math.min(0.2, large * 0.4));
   return [objet('exterieurBas', (ctx) => DESSINS[type](ctx, graine, p), { emprise: Math.max(l, h) * 0.62, graine, ombre: (ctx, env) => ombreVolume(ctx, pied, haut * (0.35 + 0.65 * p), env) })];
 }
 

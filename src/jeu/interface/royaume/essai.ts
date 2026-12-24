@@ -8,7 +8,7 @@ import { bouton, boutonIcone, h } from '../dom';
 import { incidents } from '../incidents';
 import { suivreMode } from '../mode';
 import { type Exemple, creerExemple } from './exemple';
-import { type OngletRoyaume, creerBande, creerPageRoyaume, creerVueLettre, iconeRoyaume } from '.';
+import { type OngletRoyaume, creerBande, creerPageRoyaume, creerVueLettre } from '.';
 
 /**
  * Essai hors du jeu. `npm run dev`, puis /src/jeu/interface/royaume/essai.html
@@ -35,7 +35,7 @@ const bande = creerBande(peintre, { ouvrir: () => page.ouvrir(etat, 'Réserves')
 const heure = h('button', 'heure', h('span', 'cadran', h('span', 'aiguille')), h('span', 'moment', h('span', '', texteHeure(etat.horloge.heure)), etat.carte ? h('span', 'date', texteJour(climatDe(etat))) : null));
 const haut = h('header', `haut avec-bande${adresse.has('construire') ? '' : ' sans-annuler'}`, heure, boutonIcone('vitesse', 'lecture', '×1', () => {}), bande.element,
   h('div', 'espace', adresse.has('construire') ? h('div', 'consigne', h('span', '', 'Touche le premier coin du mur.')) : null), boutonIcone('', 'annuler', 'Annuler', () => {}), boutonIcone('', 'refaire', 'Refaire', () => {}));
-const royaume = bouton('bi', () => page.ouvrir(etat), iconeRoyaume('royaume'), h('span', '', 'Royaume'));
+const royaume = boutonIcone('', 'royaume', 'Royaume', () => page.ouvrir(etat));
 const bas = h('div', 'bas', h('nav', 'outils', h('div', 'rangee', boutonIcone('', 'regarder', 'Regarder', () => {}), boutonIcone('', 'construire', 'Construire', () => {}), royaume, boutonIcone('', 'mini', 'Carte', () => {}), boutonIcone('', 'menu', 'Menu', () => {}))));
 const fond = h('div', 'scene');
 fond.style.background = nuit ? '#27382c' : '#76a83f';

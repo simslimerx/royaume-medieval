@@ -1,4 +1,5 @@
 import type { EtatJeu } from '../../src/jeu/contrat';
+import { ficheExterieur } from '../../src/donnees/exterieur';
 import { climatPour, generateur } from '../../src/carte';
 import { toutEstFait } from '../../src/simulation/chantiers';
 import { fermer, ouvrir } from '../../src/simulation/monde';
@@ -8,6 +9,9 @@ import * as S from '../../src/simulation';
 import { tracerPiece } from '../modele/outils';
 
 /** Un joueur qui s'y prend correctement, pour vérifier l'équilibre d'une première année. Il ne fait que ce que le vrai joueur peut faire. */
+
+/** Sa fiche est dans le catalogue des objets du dehors. */
+export const EPOUVANTAIL_CONNU = ficheExterieur('epouvantail') !== undefined;
 
 export const brancher = (): void => M.brancherCarte(generateur, climatPour);
 export function ok<T extends { ok: boolean }>(r: T): Extract<T, { ok: true }> {
@@ -98,7 +102,7 @@ export function bonJoueur(): (e: EtatJeu, a: Annee) => EtatJeu {
     const essayer = (r: { ok: boolean; etat?: EtatJeu }): boolean => (r.ok ? ((e = r.etat!), true) : false);
     const camp = { x: d.x + 20, y: d.y + 20 };
     const coin = { x: d.x + 24, y: d.y + 14 };
-    const glaner = (ressource: 'bois' | 'pierre' | 'graines_plants' | 'fruits', quantite: number, priorite: 1 | 2 | 3 = 2): boolean => {
+    const glaner = (ressource: 'bois' | 'pierre' | 'graines_plants' | 'fruits' | 'legumes', quantite: number, priorite: 1 | 2 | 3 = 2): boolean => {
       if (e.simulation!.taches.some((t) => t.genre === 'glaner' && t.produit[ressource])) return false;
       const c = M.carteDe(e)!;
       // Le terrain le plus proche où cela se trouve.
@@ -165,6 +169,13 @@ export function bonJoueur(): (e: EtatJeu, a: Annee) => EtatJeu {
       essayer(M.poserExterieur(e, { type: 'bucher', point: { x: coin.x + 5, y: coin.y + 1 } }));
       noter('commande une paillasse et un bûcher');
     }
+    // Quand le jeu lui montre les oiseaux, il pose un épouvantail au milieu du champ, dès que le toit est couvert.
+    if (EPOUVANTAIL_CONNU && !!h && S.estCouverte(e, h)) for (const x of S.pillages(e)) {
+      const c = e.simulation!.parcelles.find((p) => p.id === x.parcelleId)!;
+      if (x.part > 0.3 && unefois(`oiseaux:${c.id}`, true) && essayer(M.poserExterieur(e, { type: 'epouvantail', point: { x: c.x, y: c.y } }))) noter('commande un épouvantail');
+    }
+    // « Moissonne vite » : ce qui est mûr passe devant, avant les oiseaux et le gel.
+    for (const p of e.simulation!.parcelles) if (p.phase === 'mure' && p.priorite < 3) essayer(S.prioriser(e, p.id, 3));
     const lit = e.meubles.find((m) => m.type === 'paillasse');
     if (unefois('lit', !!lit && S.estFait(e, lit.id))) noter('dort dans son lit');
 
@@ -183,6 +194,8 @@ export function bonJoueur(): (e: EtatJeu, a: Annee) => EtatJeu {
       if (graines > 0) glaner('graines_plants', Math.ceil(graines), 3);
       if (jour > 3 && !lit && quantite('pierre') < 8 && !h?.id) glaner('pierre', 6);
     }
+    // « D'ici là, ramasse des racines » : la soudure, avant les premiers légumes du printemps.
+    if (saison === 'printemps' && jour > 40 && S.joursDeNourriture(e) < 6) glaner('legumes', 5, 3);
     // Des vivres pour l'hiver.
     if ((saison === 'automne' || jour > 20) && saison !== 'hiver' && S.joursDeNourriture(e) < 34) {
       glaner('fruits', saison === 'automne' ? 10 : 5);

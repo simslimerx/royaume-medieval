@@ -77,6 +77,8 @@ void main() {
 
 const FS_ECRAN = (mode: 'jour' | 'sombre' | 'eclaire'): string => `${ENTETE}
 uniform sampler2D uA; uniform vec3 uFond; uniform float uGain;
+/** 1 : quelqu'un posé par-dessus l'écran déjà composé, avec sa transparence ; 0 : un bloc, opaque. */
+uniform float uDessus;
 ${mode === 'eclaire' ? 'uniform sampler2D uLumiere;' : 'uniform vec3 uAmbiance;'}
 ${mode === 'sombre' ? 'uniform vec2 uPale;' : ''} ${mode === 'jour' ? '' : 'uniform vec3 uVoile;'}
 in vec2 vUv; in vec2 vCarte;
@@ -97,7 +99,8 @@ ${
   c.rgb = mix(c.rgb, vec3(dot(c.rgb, LUMINANCE)), pale.r) * lumiere;
   c.rgb = mix(c.rgb, vec3(dot(c.rgb, LUMINANCE)), pale.g) + uVoile * c.a;`
 }
-  sortie = vec4(c.rgb + uFond * (1. - c.a)${mode === 'eclaire' ? ' + vec3(gauche.a, droite.ba)' : ''}, 1.);
+  vec3 halo = ${mode === 'eclaire' ? 'vec3(gauche.a, droite.ba)' : 'vec3(0.)'};
+  sortie = uDessus > .5 ? vec4(c.rgb + halo * c.a, c.a) : vec4(c.rgb + uFond * (1. - c.a) + halo, 1.);
 }`;
 
 // ---------------------------------------------------------------- Ombres

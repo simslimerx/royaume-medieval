@@ -1,12 +1,13 @@
 import type { IdRessource } from '../donnees/ressources';
 import type { EtatJeu } from '../jeu/contrat';
-import { estBuisson, sauvageDe } from '../modele';
+import type { Sauvage } from '../carte/contrat';
+import { climatDe, estBuisson, sauvageDe } from '../modele';
 import { rayonSauvage } from '../modele/monde';
 import type { Vec } from '../rendu/contrat';
 import { type Designation, ajouterTache, preparer, resteARamasser } from './designation';
 import { OUTILS } from './donnees/chantiers';
 import { ID_JOUEUR } from './donnees/depart';
-import { type IdGlanage, RAMASSAGE } from './donnees/travaux';
+import { GLANAGE, type IdGlanage, RAMASSAGE } from './donnees/travaux';
 import { vigueur } from './gens';
 import { caseLibre, grilleDe } from './grille';
 import { lire } from './lecture';
@@ -84,6 +85,26 @@ export function actionsSur(etat: EtatJeu, cible: CibleRecolte): ActionRecolte[] 
   if (s.sorte === 'arbre') return [action('couper', NOMS.couper, { genre: 'abattre', sauvageId: s.id }), ramasser('bois')];
   if (s.sorte === 'rocher') return [action('casser', NOMS.casser, { genre: 'enlever_rocher', sauvageId: s.id }), ramasser('pierre')];
   return estBuisson(s) ? [ramasser('fruits'), action('debroussailler', NOMS.debroussailler, { genre: 'debroussailler', sauvageId: s.id })] : [];
+}
+
+/** Ce qui traîne au pied d'un arbre (branches), d'un rocher (pierres) ou sur un buisson (baies), et la part qu'il en reste. */
+export interface ARamasser {
+  ressource: 'bois' | 'pierre' | 'fruits';
+  /** 1 : rien n'a été pris, ou tout est revenu ; 0 : plus rien, ou ce n'est pas la saison. */
+  part: number;
+  /** En unités : ce que donnerait « Ramasser ». */
+  quantite: number;
+}
+/** Pour montrer au sol ce qu'on peut ramasser. Null : il n'y a jamais rien là (fougère, herbes), ou ce morceau du jeu n'est pas encore là. */
+export function aRamasserAuPied(etat: EtatJeu, s: Pick<Sauvage, 'id' | 'sorte' | 'type' | 'x' | 'y'>): ARamasser | null {
+  const sim = etat.simulation;
+  if (!sim || !etat.carte || sim.seulement === 'deplacements') return null;
+  const ressource = s.sorte === 'arbre' ? 'bois' : s.sorte === 'rocher' ? 'pierre' : estBuisson(s) ? 'fruits' : null;
+  if (!ressource) return null;
+  const plein = RAMASSAGE[ressource];
+  const saison = (GLANAGE[ressource].saisons as readonly string[]).includes(climatDe(etat).saison);
+  const quantite = saison ? Math.min(plein, sim.ramasses?.length ? resteARamasser(etat, ressource, s, s.id).quantite : plein) : 0;
+  return { ressource, part: quantite / plein, quantite };
 }
 
 /** La souche sous le doigt, la plus proche ; null sinon. Le modèle ne connaît pas les souches : elles sont à la simulation. */

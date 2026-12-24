@@ -75,6 +75,6 @@ export function selonMode(texte: string, m: ModeDeJeu): string {
     .replace(/Garde le doigt posé et glisse/g, 'Garde le bouton enfoncé et glisse')
     .replace(/Appui long pour modifier/g, 'Double clic pour modifier')
     .replace(/glisse le doigt/g, 'glisse la souris').replace(/Glisse le doigt/g, 'Glisse la souris')
-    .replace(/touche (d’abord )?(la|le|les|un|une) /g, 'clique $1sur $2 ').replace(/Touche (d’abord )?(la|le|les|un|une) /g, 'Clique $1sur $2 ').replace(/Touche Construire/g, 'Clique sur Construire')
+    .replace(/touche (d’abord )?(la|le|les|un|une) /g, 'clique $1sur $2 ').replace(/Touche (d’abord )?(la|le|les|un|une) /g, 'Clique $1sur $2 ').replace(/Touche (Construire|Agir)/g, 'Clique sur $1')
     .replace(/sur le terrain pour (planter|poser)\./, 'pour $1.');
 }

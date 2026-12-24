@@ -17,6 +17,8 @@ export interface OptionsRocherExploite {
   /** Rayon du rocher de départ (m) : ceux de `ROCHERS` (src/donnees/nature.ts), 1,7 pour le gros rocher fendu. */
   rayon?: number;
   hauteur?: number;
+  /** Faux : sans les blocs taillés alignés devant, quand le jeu montre ceux qu'on a vraiment tirés. */
+  tas?: boolean;
 }
 
 /** Coin de fer planté dans la roche, vu du dessus. */
@@ -45,7 +47,7 @@ export function creerRocherExploite(k: number, o: OptionsRocherExploite): ObjetS
   // Face taillée : gradins clairs entre le rocher et le sol.
   const haut = Math.min(R * 0.72, R * 0.8 * Math.sqrt(Math.max(0.05, 1 - (front / (R * 1.04)) ** 2)));
   const gradins = [0.34, 0.17].map((d, i) => contourDentele(v([front - 0.12, -haut * (0.96 - i * 0.1)], [front + d, -haut * (0.8 - i * 0.12)], [front + d * 1.15, 0], [front + d, haut * (0.78 - i * 0.1)], [front - 0.12, haut * (0.92 - i * 0.1)]), 0.035, graine + i, 0.16));
-  const nb = Math.round(q * 9);
+  const nb = o.tas === false ? 0 : Math.round(q * 9);
   const blocs = Array.from({ length: nb }, (_, i) => {
     const l = 0.34 + 0.1 * hacher(graine, i, 1);
     return rectangle(R * 1.12 + 0.35 + (i % 3) * 0.44, -0.62 + Math.floor(i / 3) * 0.42 + (hacher(graine, i, 2) - 0.5) * 0.05, l, 0.3, (hacher(graine, i, 3) - 0.5) * 0.12);

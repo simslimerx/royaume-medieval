@@ -3,11 +3,11 @@ import type { EtatJeu } from '../jeu/contrat';
 import { graineTexte } from '../rendu/alea';
 import { estHalle, pieceSous } from '../modele';
 import type { Vec } from '../rendu/contrat';
-import { jourMur, recolteDe } from './champs';
+import { perduAuGel, recolteDe, resteAMurir } from './champs';
 import type { IdMetier } from '../donnees/metiers';
-import type { Chantier, IdEtape, Priorite, Consigne, Contenu, EtapeMaison, GenreTravail, MarqueSol, Ordre, Personne, PhaseParcelle, Statut, Tache } from './contrat';
+import type { Chantier, IdEtape, Priorite, Consigne, Contenu, EtapeMaison, GenreTravail, MarqueSol, Ordre, OrigineFriche, Personne, PhaseParcelle, Statut, Tache } from './contrat';
 import { ABATTAGE, REPOUSSE, TRAVAUX } from './donnees/travaux';
-import { avancee } from './gens';
+import { type Feu, avancee, feuxDe } from './gens';
 import { grilleDe } from './grille';
 import { MINUTES_JOUR, type Monde, changer, entrees, froideur, ouvrir, quantite, total } from './monde';
 import { SAC } from './donnees/ressources';
@@ -16,7 +16,7 @@ import { attenteDePose, besoinDe, heuresMaison, materiauxAttendus, resteDe } fro
 import { capaciteDe, conteneursDe, rationsDe } from './stocks';
 import type { Personne as Apparence } from '../rendu/personnages/apparence';
 import type { OptionsPersonne } from '../rendu/personnages/dessin';
-import { apparence, croiser, optionsDe, poseDe, regard } from './dessin';
+import { type Signe, apparence, croiser, optionsDe, poseDe, regard, signeDe } from './dessin';
 import { enAttente, entend } from './ordres';
 import { ID_JOUEUR } from './donnees/depart';
 import { accorder } from './temps';
@@ -66,6 +66,8 @@ export interface Gens {
   /** À donner tels quels à `dessinerPersonne(ctx, personne, dessin)`. `personne` est toujours le même objet pour la même personne. */
   personne: Apparence;
   dessin: OptionsPersonne;
+  /** Un besoin qui presse : le signe à montrer au-dessus d'elle. Absent quand tout va, et tant que les besoins n'existent pas. */
+  signe?: Signe;
   /** « Abat un arbre », « Dort dehors »… */
   phrase: string;
   /** Où elle est : sous un toit fermé (à cacher tant que le toit l'est), sous une halle, ou dehors. `maisonId` : la maison ou la halle. */
@@ -110,6 +112,7 @@ export function gens(etat: EtatJeu): Gens[] {
   return m.sim.personnes.map((p, i) => {
     const t = travailDe(m, p.activite.cle);
     const v = vues[i]!;
+    const signe = m.sim.seulement || p.statut === 'libre' ? undefined : signeDe(p);
     const a = p.activite;
     const enMarche = v.reste.length > 0 && !(p.file ?? 0);
     const ou = vues.length > 1 && enMarche ? croiser(grilleDe(etat), vues, i) : v.ou;
@@ -122,8 +125,8 @@ export function gens(etat: EtatJeu): Gens[] {
         : ({ travailler: 'travaille', manger: 'mange', dormir: 'dort', se_chauffer: 'se_chauffe', souffler: 'se_repose', oisif: 'debout', porter: 'debout', se_deplacer: 'debout', vaquer: 'debout' } as const)[a.genre];
     return {
       id: p.id, nom: p.nom, statut: p.statut, vocation: p.vocation, ordres: p.ordres, consignes: p.consignes, enAttente: enAttente(p), aPortee: p.statut !== 'libre' && entend(m, p, ID_JOUEUR), x: ou.x, y: ou.y, angle, pose, porte: p.porte, phrase: phraseDe(p, t, !!m.sim.seulement),
-      ...lieuDe(etat, ou), ...(p.passage !== undefined && { passage: p.passage }), personne: apparence(p), dessin: optionsDe(etat, m, p, poseDe(p, t?.genre, enMarche, froid), ou, angle, enMarche ? v.metres : -1),
-      ...(t && { travail: t.genre }), ...(a.meubleId !== undefined && a.etape === 'faire' && { meubleId: a.meubleId }),
+      ...lieuDe(etat, ou), ...(p.passage !== undefined && { passage: p.passage }), personne: apparence(p), dessin: optionsDe(etat, m, p, poseDe(p, t?.genre, enMarche, froid, t?.genre === 'batir' ? m.sim.chantiers.find((c) => c.id === t.cle.slice(2)) : undefined), ou, angle, enMarche ? v.metres : -1),
+      ...(signe && { signe }), ...(t && { travail: t.genre }), ...(a.meubleId !== undefined && a.etape === 'faire' && { meubleId: a.meubleId }),
     };
   });
 }
@@ -204,6 +207,8 @@ export interface VueChantier {
   avancement: number;
   /** Chaque étape, dans l'ordre (toujours dix pour une maison) : 0 pas commencée, 1 finie. Une maison qu'on agrandit garde ce qui est déjà bâti. */
   etapes: readonly { etape: IdEtape; nom: string; fraction: number }[];
+  /** Une maison déjà couverte que l'on agrandit ou change : on y habite, dessine-la entière. */
+  transforme?: true;
   /** Matériaux de l'étape en cours : voulus et déjà sur place. */
   materiaux: readonly { ressource: IdRessource; voulu: number; apporte: number }[];
   /** Où sont déposés les matériaux, et où se fabrique un meuble. */
@@ -230,7 +235,7 @@ export function chantiers(etat: EtatJeu): VueChantier[] {
     return [{
       id: c.id, genre: c.genre, etape: c.etape, nom: NOMS_ETAPES[c.etape], fraction: b.heures ? Math.min(1, c.fait / b.heures) : 1, avancement: tout ? fait / tout : 1,
       etapes: r.map((x, i) => ({ etape: x.etape, nom: NOMS_ETAPES[x.etape], fraction: x.total ? x.fait / x.total : i < r.findIndex((y) => y.etape === c.etape) ? 1 : 0 })),
-      materiaux: entrees(b.materiaux).map(([ressource, voulu]) => ({ ressource, voulu, apporte: Math.min(voulu, quantite(c.apporte, ressource)) })), x: c.x, y: c.y, priorite: c.priorite, gens: n, ...(raison && { raison }),
+      materiaux: entrees(b.materiaux).map(([ressource, voulu]) => ({ ressource, voulu, apporte: Math.min(voulu, quantite(c.apporte, ressource)) })), x: c.x, y: c.y, priorite: c.priorite, gens: n, ...(c.transforme && { transforme: true as const }), ...(raison && { raison }),
     }];
   });
 }
@@ -248,6 +253,8 @@ export interface EtapeDeMaison {
   fraction: number;
   avancement: number;
   finie: boolean;
+  /** Déjà couverte avant ces travaux (agrandissement, autre matériau) : on y habite, dessine-la entière avec `creerMaison`. */
+  transforme?: true;
   /** À donner tel quel à `creerMaisonEnChantier(plan, dessin)`. */
   dessin: Readonly<Record<PhaseMaison, number>> & { readonly portes: number; readonly fenetres: number };
 }
@@ -270,7 +277,7 @@ export function etapeMaison(etat: EtatJeu, maisonId: string): EtapeDeMaison | nu
   const n = h.ouvertures.length;
   const phases = Object.fromEntries(ETAPES_MAISON.map((p) => [p, ETAPES_CHANTIER.filter((e) => e.phase === p).reduce((s, e) => s + (e.part ?? 0) * part(e.id), 0)])) as Record<PhaseMaison, number>;
   return {
-    numero: i + 1, etape: id, nom, fraction: part(id), avancement: tout ? fait / tout : 1, finie: !c,
+    numero: i + 1, etape: id, nom, fraction: part(id), avancement: tout ? fait / tout : 1, finie: !c, ...(c?.transforme && { transforme: true as const }),
     dessin: { ...phases, ouvertures: n ? (portes * np + fenetres * (n - np)) / n : 1, portes, fenetres },
   };
 }
@@ -284,6 +291,8 @@ export interface Champ {
   x: number;
   y: number;
   phase: PhaseParcelle;
+  /** En friche : d'où elle vient, et son âge (0 le jour même, 1 quand l'herbe a tout repris). À donner tel quel à `etatDuChamp(champ, champ.friche)`. */
+  friche?: { de: 'neuf' | OrigineFriche; age: number };
   croissance: number;
   herbes: number;
   /** Ce qu'il y a à y faire, et la part déjà faite. */
@@ -292,6 +301,10 @@ export interface Champ {
   recolte: readonly (readonly [IdRessource, number])[];
   /** Jours avant la récolte, à peu près (quand cela pousse). */
   mur?: number;
+  /** Part du semis mangée par les oiseaux, 0..1 : à montrer par des trous. */
+  pille?: number;
+  /** Cela pousse, mais le gel viendra avant que ce soit mûr. */
+  perdu?: true;
   raison?: string;
 }
 export function champs(etat: EtatJeu): Champ[] {
@@ -300,11 +313,12 @@ export function champs(etat: EtatJeu): Champ[] {
   return m.sim.parcelles.map((p) => {
     const t = travailDe(m, `p:${p.id}`) ?? travailDe(m, `s:${p.id}`);
     const raison = t && !m.sim.personnes.some((x) => x.activite.cle === t.cle) ? raisonBlocage(m, t) : null;
-    const semis = Math.floor(m.jour - (m.sim.pas - p.depuis) / MINUTES_JOUR);
-    const mur = p.phase === 'pousse' ? jourMur(p.culture, Math.max(0, semis)) : null;
+    const perdu = p.phase === 'pousse' && perduAuGel(p, m.jour);
+    const mur = p.phase === 'pousse' && !perdu ? resteAMurir(p, m.jour) : null;
     return {
       id: p.id, culture: p.culture, cases: p.cases, x: p.x, y: p.y, phase: p.phase, croissance: p.croissance, herbes: p.herbes, recolte: recolteDe(p).map(([r, q]) => [r, t?.genre === 'recolter' ? q * (1 - p.fait / t.heures) : q] as const),
-      ...(p.exterieurId !== undefined && { exterieurId: p.exterieurId }), ...(mur !== null && { mur: Math.max(0, mur - m.jour) }),
+      ...(p.phase === 'friche' && { friche: p.origine ? { de: p.origine, age: Math.min(1, (m.sim.pas - p.depuis) / (REPOUSSE.terre_nue * MINUTES_JOUR)) } : { de: 'neuf' as const, age: 0 } }),
+      ...(p.exterieurId !== undefined && { exterieurId: p.exterieurId }), ...(mur !== null && { mur }), ...(p.pille !== undefined && { pille: p.pille }), ...(perdu && { perdu: true as const }),
       ...(t && { travail: { genre: t.genre, avancement: t.heures ? p.fait / t.heures : 0 } }), ...(raison && { raison }),
     };
   });
@@ -313,6 +327,12 @@ export function champs(etat: EtatJeu): Champ[] {
 /** Souches et terre nue. `reste` : 1 toute fraîche ; à 0 la terre nue est effacée, et la souche grise reste jusqu'à ce qu'on l'arrache. */
 export const marquesAuSol = (etat: EtatJeu): (MarqueSol & { reste: number })[] =>
   (etat.simulation?.marques ?? []).map((x) => ({ ...x, reste: Math.max(0, 1 - (etat.simulation!.pas - x.depuis) / (REPOUSSE[x.genre] * MINUTES_JOUR)) }));
+
+/** Les feux bâtis et leur état. Vide tant que les besoins n'existent pas. */
+export function feux(etat: EtatJeu): Feu[] {
+  const m = lire(etat);
+  return m ? feuxDe(m) : [];
+}
 
 /** Contenu d'une réserve posée, d'un feu ou d'un tas. */
 export interface VueStock {

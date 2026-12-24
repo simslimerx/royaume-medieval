@@ -7,6 +7,7 @@ import { RESSOURCES } from '../src/donnees/ressources';
 import { LONGUEUR_TEXTE_MAX } from '../src/jeu/contrat';
 import type { Vec } from '../src/rendu/contrat';
 import { envPourHeure } from '../src/rendu/env';
+import { creerExterieur } from '../src/rendu/exterieur';
 import { creerMeuble } from '../src/rendu/meubles';
 import { ancreTexteTrace, creerMobilier, creerTraceMobilier } from '../src/rendu/mobilier';
 import { mettreEnPage } from '../src/rendu/mobilier/ecriture';
@@ -181,5 +182,64 @@ describe('objets muraux décrochés', () => {
     expect(lumieres(creerMeuble('torche', 0, 0, 0, { modele: 1 }))).toBe(1);
     expect(lumieres(creerMeuble('torche', 0, 0, 0, { modele: 0, decroche: true }))).toBe(1);
     expect(lumieres(creerMobilier('brasero', 0, 0, 0, { modele: 0, decroche: true }))).toBe(1);
+  });
+});
+
+describe('réserves du dehors plus ou moins pleines', () => {
+  const RESERVES = fiches.flatMap(([id, f]) => (f.mode === 'pose' && f.capacite ? [{ id, modeles: f.modeles.length }] : []));
+  /** Contexte d'ombre factice : aire des polygones remplis. */
+  const ombre = (id: string, modele: number, plein?: number): number => {
+    let total = 0;
+    let pts: Vec[] = [];
+    const ctx = new Proxy({} as Record<string, unknown>, {
+      get: (_, nom) => (...a: number[]) => {
+        if (nom === 'beginPath') pts = [];
+        else if (nom === 'moveTo' || nom === 'lineTo') {
+          for (const v of a) if (!Number.isFinite(v)) throw new Error('coordonnée invalide');
+          pts.push({ x: a[0]!, y: a[1]! });
+        } else if (nom === 'fill') total += Math.abs(pts.reduce((s, p, i) => s + p.x * pts[(i + 1) % pts.length]!.y - pts[(i + 1) % pts.length]!.x * p.y, 0)) / 2;
+      },
+      set: () => true,
+    });
+    for (const o of creerExterieur(id, 0, 0, 0, { graine: 4, modele, plein })) o.dessinerOmbre?.(ctx as unknown as CanvasRenderingContext2D, envPourHeure(15));
+    return total;
+  };
+
+  it('grandissent avec leur contenu ; absent vaut plein', () => {
+    for (const { id, modeles } of RESERVES) for (let m = 0; m < modeles; m++) {
+      const o = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1].map((p) => ombre(id, m, p));
+      if (id !== 'grenier_pilotis') expect(o[8], `${id} ${m}`).toBeCloseTo(ombre(id, m), 9);
+      expect(o[0]!, `${id} ${m}`).toBeLessThanOrEqual(o[4]!);
+      expect(o[4]!, `${id} ${m}`).toBeLessThanOrEqual(o[8]! + 1e-9);
+    }
+  });
+
+  it('se dessinent par huitièmes : vide ou plein seulement quand c’est vrai', () => {
+    expect(ombre('tas_pierres', 0, 0)).toBe(0);
+    expect(ombre('tas_pierres', 0, 0.01)).toBe(ombre('tas_pierres', 0, 0.125));
+    expect(ombre('tas_pierres', 0, 0.99)).toBe(ombre('tas_pierres', 0, 0.875));
+    expect(ombre('tas_pierres', 0, 7)).toBe(ombre('tas_pierres', 0, 1));
+    expect(ombre('tas_pierres', 0, -1)).toBe(0);
+  });
+});
+
+describe('feux garnis ou vides', () => {
+  const nuit = envPourHeure(23);
+  const eclaire = (o: ReturnType<typeof creerMobilier>): boolean => o.some((q) => (q.lumieres?.(nuit) ?? []).length > 0);
+  const cuisson = Object.values(MEUBLES).filter((f) => f.categorie === 'cuisson');
+
+  it('n’éclairent plus, pour chaque meuble de cuisson et le brasero', () => {
+    expect(cuisson.length).toBeGreaterThanOrEqual(9);
+    for (const feu of ['garni', 'vide'] as const) {
+      for (const f of cuisson) for (let modele = 0; modele < f.modeles.length; modele++) expect(eclaire(creerMeuble(f.id, 0, 0, 0, { modele, feu })), `${f.id} ${modele}`).toBe(false);
+      for (const modele of [0, 1]) expect(eclaire(creerExterieur('brasero', 0, 0, 0, { modele, feu }))).toBe(false);
+    }
+  });
+
+  it('brûlent comme avant sans l’option ; torches et bougies ne la lisent pas', () => {
+    for (const f of cuisson) expect(eclaire(creerMeuble(f.id, 0, 0, 0)), f.id).toBe(true);
+    expect(eclaire(creerExterieur('brasero', 0, 0, 0, { modele: 0 }))).toBe(true);
+    for (const id of ['torche', 'bougie', 'torchere']) expect(eclaire(creerMeuble(id, 0, 0, 0, { feu: 'vide' })), id).toBe(true);
+    expect(eclaire(creerMobilier('torche_jardin', 0, 0, 0, { feu: 'vide' }))).toBe(true);
   });
 });

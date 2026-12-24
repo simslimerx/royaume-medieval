@@ -38,6 +38,8 @@ export const TRAVAUX: Readonly<Record<GenreTravail, { nom: string; fait: string;
 export const POIDS_IMPORTANCE = [0, 1, 4, 16] as const;
 /** Quand il reste moins de tant de jours de nourriture, récolter et cueillir passent devant : on ne meurt pas de faim devant un champ mûr. */
 export const URGENCE_FAIM = { jours: 4, poids: 10 };
+/** En dessous de tant de jours de vivres, bêcher, semer et désherber les légumes, qui poussent en dix jours, passe avant un ouvrage de même priorité. Moins que le poids d'une priorité : le joueur garde le dernier mot. */
+export const PREVOYANCE = { jours: 12, poids: 3 };
 /** Par temps froid, un feu qui baisse passe avant tout autre ouvrage : on ne gèle pas à côté d'un tas de bois. */
 export const URGENCE_FEU = 20;
 /** À cette distance (m), un travail paraît deux fois moins utile. */
@@ -86,6 +88,10 @@ export type IdGlanage = keyof typeof GLANAGE;
 export const REGARNIR = { rayon: 3, jours: { bois: 4, pierre: 8, fruits: 5, legumes: 5, graines_plants: 5, osier: 6, argile: 3, sable: 3 } satisfies Record<IdGlanage, number> };
 /** Jours pour qu'une souche soit toute grise (elle reste ensuite telle quelle) et que l'herbe recouvre la terre nue. */
 export const REPOUSSE = { souche: 24, terre_nue: 20 };
+/** Un tas à terre tient tant de charges, une charge étant ce que quelqu'un porte en un voyage (`CAPACITE_PORTAGE`) ; la suivante commence un tas à côté. Le dessin suit ce nombre. */
+export const CHARGES_PAR_TAS = 12;
+/** Deux dépôts à moins de `meme` m vont au même tas ; un nouveau tas se pose entre `ecart` et `loin` m du premier, le temps d'un pas. */
+export const TAS = { meme: 1.5, ecart: 2, loin: 4.5 };
 /** Part perdue chaque jour par la nourriture et la paille laissées à terre. */
 export const PERTE_AU_SOL = 0.02;
 
@@ -96,34 +102,41 @@ export interface FicheCulture {
   /** Jours pour mûrir à vitesse 1, et vitesse de chaque saison. */
   jours: number;
   vitesse: Readonly<Record<Saison, number>>;
-  /** Passe l'hiver en terre. */
-  hiverne: boolean;
   /** Graines par m². */
   graines: number;
   /** Heures de travail par m². */
   heures: { becher: number; semer: number; desherber: number; recolter: number };
-  /** Récolte par m² sur un sol idéal. */
-  recolte: Partial<Record<'ble' | 'paille' | 'legumes', number>>;
+  /** Récolte par m² sur un sol idéal. Un champ rend la semence du suivant, même sur un sol médiocre. */
+  recolte: Partial<Record<'ble' | 'paille' | 'legumes' | 'graines_plants', number>>;
   sols: Readonly<Record<Sol, number>>;
 }
 
 export const CULTURES: Readonly<Record<IdCulture, FicheCulture>> = {
   ble: {
-    nom: 'Blé', semis: ['printemps', 'automne'], jours: 18, vitesse: { printemps: 1, ete: 1.1, automne: 0.6, hiver: 0 }, hiverne: true, graines: 0.05,
-    heures: { becher: 0.14, semer: 0.07, desherber: 0.03, recolter: 0.16 }, recolte: { ble: 0.2, paille: 0.2 },
+    nom: 'Blé', semis: ['printemps', 'ete'], jours: 18, vitesse: { printemps: 1, ete: 1.1, automne: 0.6, hiver: 0 }, graines: 0.05,
+    heures: { becher: 0.14, semer: 0.07, desherber: 0.03, recolter: 0.16 }, recolte: { ble: 0.25, paille: 0.2, graines_plants: 0.075 },
     sols: { plaine: 1, coteau: 0.8, humide: 0.6, foret: 0.7, rive: 0.5, montagne: 0, eau: 0 },
   },
   legumes: {
-    nom: 'Légumes', semis: ['printemps', 'ete'], jours: 10, vitesse: { printemps: 1, ete: 1, automne: 0.7, hiver: 0 }, hiverne: false, graines: 0.05,
-    heures: { becher: 0.25, semer: 0.12, desherber: 0.12, recolter: 0.23 }, recolte: { legumes: 0.3 },
+    nom: 'Légumes', semis: ['printemps', 'ete'], jours: 10, vitesse: { printemps: 1, ete: 1, automne: 0.7, hiver: 0 }, graines: 0.05,
+    heures: { becher: 0.25, semer: 0.12, desherber: 0.12, recolter: 0.23 }, recolte: { legumes: 0.36, graines_plants: 0.075 },
     sols: { plaine: 1, coteau: 0.8, humide: 1.1, foret: 0.8, rive: 0.7, montagne: 0, eau: 0 },
   },
 };
+/**
+ * Les oiseaux pillent les champs, de jour et hors de l'hiver : le semis tant de jours après les semailles, puis la récolte mûre.
+ * Parts de la récolte perdues sans épouvantail : un dixième environ (décision du créateur) : 6 % sur le semis, 1 % par jour une fois mûr, comme on moissonne en trois ou quatre jours.
+ */
+export const OISEAUX = { joursSemis: 3, semis: 0.06, mure: 0.01, heuresParJour: 14 };
+/** Rayon protégé (m) : un seul suffit pour un champ carré de 400 m². `efficace` : part des pertes évitée dans ce rayon. */
+export const EPOUVANTAIL = { type: 'epouvantail', rayon: 15, efficace: 0.9 };
 export const CHAMP = {
   min: 4,
   max: 400,
   /** Surface cultivée d'un potager posé, en m². */
   potager: 10,
+  /** Faute de graines, on sème quand même à partir de cette part de la semence : la récolte est réduite d'autant. */
+  clair: 0.5,
   /** On prépare la terre jusqu'à tant de jours avant la saison des semis. */
   avance: 3,
   /** Mauvaises herbes : pousse par jour, seuil où l'on désherbe, seuil où la récolte souffre et part perdue par jour au plus. */
@@ -133,8 +146,9 @@ export const CHAMP = {
   perte: 0.06,
   /** Jours pendant lesquels une récolte mûre attend sans se perdre. */
   attente: 12,
-  /** Gel (0..1) qui tue une culture fragile. */
+  /** Gel (0..1) qui tue ce qui n'est pas moissonné, mûr ou non (décision du créateur) ; et jours d'avance pour prévenir. */
   gel: 0.1,
+  avertirGel: 6,
 };
 
 /** Arbres fruitiers plantés : saison et paniers par an, une fois l'arbre bien installé. */

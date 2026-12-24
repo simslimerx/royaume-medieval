@@ -13,6 +13,7 @@ import { OUTILS } from './donnees/chantiers';
 import { lettres } from './visites';
 import { aDuFeu, aDuTravail, bloques, joursDeNourriture, lire, quantiteDe } from './lecture';
 import { MINUTES_JOUR } from './monde';
+import { joursAvantGel, perduAuGel, peutSemer, pillages, resteAMurir } from './champs';
 import { nomCulture, nombreOutils } from './travaux';
 import { ID_JOUEUR } from './donnees/depart';
 import { enAttente } from './ordres';
@@ -55,16 +56,27 @@ export function alertes(etat: EtatJeu): Alerte[] {
   const vit = !m.sim.seulement;
   if (m.sim.seulement === 'deplacements') return res;
 
-  // Manger.
+  // Manger. Le conseil dépend de ce qui est possible aujourd'hui.
+  const conseil = (): string => {
+    if (m.sim.parcelles.some((p) => p.phase === 'mure')) return 'récolte ce qui est mûr';
+    const legumes = m.sim.parcelles.filter((p) => p.culture === 'legumes' && p.phase === 'pousse' && !perduAuGel(p, m.jour));
+    const cueillir = { printemps: 'ramasse des racines dans les prés et les bois', ete: 'ramasse des fruits dans les bois', automne: 'ramasse des fruits et des racines dans les bois', hiver: '' }[m.climat.saison];
+    const hiver = m.climat.saison === 'hiver';
+    if (legumes.length) return `tes légumes seront mûrs dans ${jours(Math.min(...legumes.map((p) => resteAMurir(p, m.jour))))}${hiver ? '' : ` ; d’ici là, ${cueillir}`}`;
+    if (peutSemer('legumes', m.jour)) return 'sème des légumes, ils poussent en dix jours';
+    return hiver ? 'plus rien ne pousse avant le printemps, repose-toi près du feu' : cueillir;
+  };
   const reste = joursDeNourriture(etat);
   const n = Math.floor(reste);
   if (!vit) void 0;
-  else if (reste < 0.05) dit('nourriture', 'grave', 'Il n’y a plus rien à manger : récolte ce qui est mûr, ou ramasse des fruits sauvages dans les bois l’été et l’automne.');
-  else if (n < NOURRITURE.grave) dit('nourriture', 'grave', `Il reste ${n < 1 ? 'moins d’un jour' : jours(n)} de nourriture : récolte ce qui est mûr.`);
-  else if (n < NOURRITURE.attention) dit('nourriture', 'attention', `Il reste ${jours(n)} de nourriture : sème des légumes, ils poussent en dix jours.`);
+  else if (reste < 0.05) dit('nourriture', 'grave', `Il n’y a plus rien à manger : ${conseil()}.`);
+  else if (n < NOURRITURE.grave) dit('nourriture', 'grave', `Il reste ${n < 1 ? 'moins d’un jour' : jours(n)} de nourriture : ${conseil()}.`);
+  else if (n < NOURRITURE.attention) dit('nourriture', 'attention', `Il reste ${jours(n)} de nourriture : ${conseil()}.`);
 
   if (vit && !aDuFeu(etat) && ['ble', 'riz', 'farine', 'viande', 'poisson'].some((r) => quantiteDe(etat, r as 'ble') > 1)) dit('cuire', 'attention', 'Tu as de quoi cuisiner, mais pas de feu : pose un foyer. Le blé et la viande ne se mangent pas crus.');
   if (lettres(etat).some((l) => !l.lue)) dit('lettre', 'info', 'Une lettre t’attend : lis-la.');
+  const repit = Math.ceil(((m.sim.grace ?? 0) - m.sim.pas) / MINUTES_JOUR);
+  if (repit > 0) dit('repit', 'info', `Tu as encore ${jours(repit)} pour t’installer : d’ici là, ni la faim ni le froid ne t’affaiblissent.`);
   const o = m.sim.outillage;
   const seul = nombreOutils(m) === 1;
   if (seul && (o.fortune ? o.usureFortune > OUTILS.fortune.duree * OUTILS.alerte : o.usureFer > OUTILS.fer.duree * OUTILS.alerte)) dit('outil', 'attention', 'Ton dernier outil va bientôt casser : garde deux bûches pour en tailler un en bois.');
@@ -79,7 +91,7 @@ export function alertes(etat: EtatJeu): Alerte[] {
     const maisons = m.etat.maisons.filter((h) => aUnePorte(h) && estCouverte(m.etat, h));
     const dans = (test: (type: string) => boolean): boolean => m.etat.meubles.some((f) => test(f.type) && estFait(m.etat, f.id) && maisons.some((h) => h.id === f.maisonId));
     if (!maisons.length) dit('toit', niveau, m.etat.maisons.some((h) => !estCouverte(m.etat, h)) ? `${quand} et ta maison n’a pas encore de toit : mets-la en priorité, pour qu’on la finisse d’abord.` : `${quand} et tu n’as pas de toit : trace une petite maison avec une porte, et mets-la en priorité.`);
-    else if (!dans((t) => MEUBLES[t]!.categorie === 'cuisson')) dit('feu', niveau, `${quand} et ta maison n’a pas de feu : pose un foyer.`);
+    else if (!dans((t) => MEUBLES[t]!.categorie === 'cuisson')) dit('feu', niveau, m.sim.chantiers.some((c) => c.genre === 'meuble' && MEUBLES[c.type ?? '']?.categorie === 'cuisson') ? `${quand} et ton feu n’est pas encore fait : mets-le en priorité.` : `${quand} et ta maison n’a pas de feu : pose un foyer.`);
     else if (quantiteDe(etat, 'bois') < BOIS_HIVER / (enHiver ? 4 : 1)) dit('bois', enHiver ? 'grave' : 'attention', `${quand} : garde au moins ${BOIS_HIVER} bûches pour le feu, tu en as ${Math.floor(quantiteDe(etat, 'bois'))}.`);
     const voulu = enHiver ? SOUDURE - (dansLAnnee - DEBUT_HIVER) : avant + SOUDURE;
     if (reste < voulu && n >= NOURRITURE.attention) dit('provisions', !enHiver && avant > 6 ? 'attention' : n < voulu / 2 ? 'grave' : 'attention', `${quand} : il faut ${jours(Math.ceil(voulu))} de nourriture pour tenir jusqu’aux récoltes, tu en as ${n}.`);
@@ -106,10 +118,18 @@ export function alertes(etat: EtatJeu): Alerte[] {
   }
 
   // Les champs qui vont se perdre.
+  const gel = joursAvantGel(m.jour);
+  const pilles = new Map(pillages(etat).map((x) => [x.parcelleId, x]));
   for (const p of m.sim.parcelles) {
-    if (p.phase !== 'mure') continue;
+    const ou = { ou: { x: p.x, y: p.y } };
+    const ble = p.culture === 'ble';
+    const pousse = p.phase === 'pousse';
+    if (!pousse && p.phase !== 'mure') continue;
     const attente = CHAMP.attente - (m.sim.pas - p.depuis) / MINUTES_JOUR;
-    if (attente < 5) dit(`champ:${p.id}`, 'attention', `${nomCulture(p.culture)} : la récolte est mûre et sera perdue dans ${jours(Math.max(1, Math.ceil(attente)))}.`, { ou: { x: p.x, y: p.y } });
+    if (pousse && perduAuGel(p, m.jour)) dit(`gel:${p.id}`, 'attention', ble ? 'Ton blé ne sera pas mûr avant le gel : il sera perdu.' : 'Tes légumes ne seront pas mûrs avant le gel : ils seront perdus.', ou);
+    else if (gel <= CHAMP.avertirGel && !pousse) dit(`gel:${p.id}`, gel <= 3 ? 'grave' : 'attention', `Moissonne ${ble ? 'ton blé' : 'tes légumes'} avant le gel : il arrive dans ${jours(Math.max(1, Math.floor(gel)))}.`, ou);
+    else if (!pousse && attente < 5) dit(`champ:${p.id}`, 'attention', `${nomCulture(p.culture)} : la récolte est mûre et sera perdue dans ${jours(Math.max(1, Math.ceil(attente)))}.`, ou);
+    if ((pilles.get(p.id)?.part ?? 0) > 0.3) dit(`oiseaux:${p.id}`, 'attention', pousse ? 'Les oiseaux mangent ton semis : pose un épouvantail.' : `Les oiseaux mangent ${ble ? 'ton blé mûr' : 'tes légumes mûrs'} : moissonne vite, ou pose un épouvantail.`, ou);
   }
 
   // Le travail arrêté : une phrase par raison.

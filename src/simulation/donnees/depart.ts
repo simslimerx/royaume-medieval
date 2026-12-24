@@ -18,6 +18,8 @@ export const BALUCHON: Contenu = {
 export const PIECES_DEPART = 30;
 /** Le premier bon de terrain : jour et heure où le messager entre dans le pays, et mètres carrés offerts. */
 export const PREMIER_BON = { jour: 1, heure: 8, surface: 400 };
+/** Les lettres d'après : jours au moins entre deux lettres, et mètres carrés offerts avec chacune . */
+export const LETTRES_SUIVANTES = { ecart: 2, moisson: 100, maison: 100 };
 /** Le messager part au plus de cette distance (m) ; s'il n'a pas trouvé le joueur après tant d'heures, il laisse la lettre. */
 export const MESSAGER = { nom: 'Le messager', distance: 180, patience: 30 };
 /** Le personnage du joueur porte toujours cet identifiant ; le modèle le connaît comme propriétaire des maisons. */

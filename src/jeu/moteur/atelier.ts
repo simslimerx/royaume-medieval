@@ -14,10 +14,12 @@ import type { Gue } from '../../carte/gues';
 import { COTE_DALLE, type Masque } from '../contrat';
 import { solsDedans } from '../../modele/sols-dedans';
 import { ETAPES, ETAPES_EXTREMES } from './etapes';
+import { boiteRecolte, objetsRecolte } from './recolte-dessin';
 import { FAMILLES, type Famille } from './places';
 import { type Ilot, ilotsDe } from './dallages';
 import { TUILE_SOL } from './pavage';
 import type { Couche, Env, Lumiere, ObjetScene, Vec } from '../../rendu/contrat';
+import { creerBornage, creerCarreau, creerMaisonEnChantier } from '../../rendu/chantiers';
 import { envPourHeure } from '../../rendu/env';
 import { creerExterieur, creerTrace } from '../../rendu/exterieur';
 import { creerPont, emprisePont } from '../../rendu/exterieur/ponts';
@@ -334,6 +336,52 @@ export function objetSol(l: number, h: number, graine: number): ObjetScene {
   };
 }
 
+/** Une maison en travaux : le sol, les murs, la charpente et sa couverture, puis ce qui l'entoure, chacun à sa place. */
+function contenuChantier(cle: string, s: Extract<Sujet, { genre: 'chantier' }>): Contenu {
+  // Les tas sont ceux de la simulation : le dessin n'en invente pas.
+  const objets = creerMaisonEnChantier(s.plan, s.dessin, { tas: false });
+  const b = boite([...s.plan.pieces.flatMap((p) => p.contour), ...(s.plan.coins ?? [])].map((q) => tourner(q, s.plan.angle)));
+  const marge: Partial<Record<Couche, number>> = { sol: 1.9, mur: 0.9, toit: (TOITS[s.plan.toit]?.debord ?? 0.44) + 0.5 };
+  const groupes = objets.flatMap((o, i): Contenu['groupes'] => {
+    const m = marge[o.couche];
+    const boites = m !== undefined ? [agrandir(b, m)] : morceauxDe(`${cle}/${i}`, [o], agrandir(b, 5.5));
+    return boites.map((boite, k) => ({ cle: `${cle}/${i}.${k}`, objets: [o], boite, nuit: false, phases: 1 }));
+  });
+  const ombres = (role: 'normal' | 'toit'): Contenu['ombres'][number] => ({ groupe: 'B', role, objets: objets.filter((o) => o.dessinerOmbre && (o.couche === 'toit') === (role === 'toit')) });
+  return { groupes, ombres: [ombres('normal'), ombres('toit')].filter((o) => o.objets.length), climat: s.climat, lumieres: [], lumieresFermees: [], pastilles: [] };
+}
+
+const morceauxVus = new Map<string, readonly Boite[]>();
+/** Places des morceaux séparés d'un dessin, relevées une fois sur un petit essai d'été ; les mêmes toute l'année. */
+function morceauxDe(cle: string, objets: readonly ObjetScene[], zone: Boite): readonly Boite[] {
+  let res = morceauxVus.get(cle);
+  if (res) return res;
+  const px = 16;
+  const { data, l, h } = essai(objets, zone, px, 'jour', 0.4, ETAPES_EXTREMES[0]!.climat);
+  const vu = new Uint8Array(l * h);
+  const plein = (i: number): boolean => !vu[i] && data[i * 4 + 3]! > 3;
+  const boites: Boite[] = [];
+  for (let i = 0; i < l * h; i++) {
+    if (!plein(i)) continue;
+    const b = { x0: l, y0: h, x1: 0, y1: 0 };
+    vu[i] = 1;
+    for (const file = [i]; file.length; ) {
+      const q = file.pop()!;
+      const [x, y] = [q % l, Math.floor(q / l)];
+      Object.assign(b, { x0: Math.min(b.x0, x), y0: Math.min(b.y0, y), x1: Math.max(b.x1, x + 1), y1: Math.max(b.y1, y + 1) });
+      for (let v = Math.max(0, y - 2); v <= Math.min(h - 1, y + 2); v++) for (let u = Math.max(0, x - 2); u <= Math.min(l - 1, x + 2); u++) if (plein(v * l + u)) {
+        vu[v * l + u] = 1;
+        file.push(v * l + u);
+      }
+    }
+    boites.push({ x0: zone.x0 + (b.x0 - 2) / px, y0: zone.y0 + (b.y0 - 2) / px, x1: zone.x0 + (b.x1 + 2) / px, y1: zone.y0 + (b.y1 + 2) / px });
+  }
+  res = boites.length ? boites : [zone];
+  if (morceauxVus.size > 400) morceauxVus.clear();
+  morceauxVus.set(cle, res);
+  return res;
+}
+
 function preparer(cle: string, s: Sujet): Contenu {
   switch (s.genre) {
     case 'sol': {
@@ -341,6 +389,7 @@ function preparer(cle: string, s: Sujet): Contenu {
       return { ...regrouper(cle, []), groupes: [{ cle: `${cle}/0`, objets: [objetSol(s.largeur, s.hauteur, s.graine), ...(s.ilots ?? []).flatMap(objetsIlot)], boite: { x0: -M, y0: -M, x1: s.largeur + M, y1: s.hauteur + M }, nuit: false, phases: 1 }] };
     }
     case 'meuble':
+      if (s.feu) return fixer(regrouper(cle, creerMeuble(s.type, 0, 0, s.angle, s)));
       return regrouper(cle, creerMeuble(s.type, 0, 0, s.angle, s), { pas: s.type === 'baquet' ? 0.9 : PAS_FLAMME });
     case 'exterieur':
       return { ...regrouper(cle, creerExterieur(s.type, 0, 0, s.angle, s)), heure: s.heure, climat: s.climat };
@@ -360,6 +409,20 @@ function preparer(cle: string, s: Sujet): Contenu {
       return contenuBattant(cle, s.plan, s.ouvertureId, s.etat);
     case 'sauvage':
       return { ...fixer(regrouper(cle, estRocherSauvage(s.type) ? creerRocherSauvage({ id: `g${s.graine}`, type: s.type, modele: s.modele, x: 0, y: 0, angle: s.angle, echelle: s.echelle }, { climat: s.climat }) : creerExterieur(s.type, 0, 0, s.angle, s))), climat: s.climat };
+    case 'chantier':
+      return contenuChantier(cle, s);
+    case 'carreau': {
+      const place = (o: ObjetScene): ObjetScene => placer(o, -s.origine.x, -s.origine.y);
+      const objets = [...creerCarreau(s.carreau), ...(s.bornage ? creerBornage(s.bornage, s.carreau.graine) : [])].map(place);
+      return { ...fixer(regrouper(cle, objets, { boite: s.boite })), climat: s.climat };
+    }
+    case 'recolte': {
+      const objets = objetsRecolte(s);
+      const c = regrouper(cle, objets, { boite: boiteRecolte(s) });
+      // Quatre branches autour d'une couronne : une petite image chacune, plutôt qu'une grande presque vide.
+      if (s.quoi === 'branches' && objets.length) c.groupes = morceauxDe([s.quoi, s.type, s.modele, s.graine, s.angle, s.part].join('|'), objets, boiteRecolte(s)).map((b, i) => ({ cle: `${cle}/${i}`, objets, boite: b }));
+      return { ...fixer(c), climat: s.climat };
+    }
     case 'lieu': {
       const eau = s.lieu.type === 'cascade' || s.lieu.type === 'source';
       const c = regrouper(cle, creerLieu(s.lieu, { climat: s.climat }), eau ? { pas: PERIODE_CASCADE / PHASES } : {});
@@ -398,7 +461,15 @@ function peindre(ctx: CanvasRenderingContext2D, objets: readonly ObjetScene[], b
   for (const o of objets) {
     ctx.save();
     ctx.setTransform(palier, 0, 0, palier, px - b.x0 * palier, py - b.y0 * palier);
-    o.dessiner(ctx, env);
+    // Un calque, pour que l'objet s'éclaircisse d'un seul bloc (la couronne d'un arbre qu'on abat).
+    if (o.opacite !== undefined && o.opacite < 0.997 && o.opacite > 0.003) {
+      const calque = contexte(ctx.canvas.width, ctx.canvas.height);
+      calque.setTransform(ctx.getTransform());
+      o.dessiner(calque, env);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = o.opacite;
+      ctx.drawImage(calque.canvas, 0, 0);
+    } else o.dessiner(ctx, env);
     ctx.restore();
   }
 }

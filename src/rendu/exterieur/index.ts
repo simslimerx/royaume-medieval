@@ -97,7 +97,7 @@ export function creerExterieur(
   x: number,
   y: number,
   angle: number,
-  options: { graine?: number; modele?: number; echelle?: number; teinte?: string; texte?: string; decroche?: boolean } = {},
+  options: { graine?: number; modele?: number; echelle?: number; teinte?: string; texte?: string; decroche?: boolean; plein?: number; feu?: 'garni' | 'vide' } = {},
 ): ObjetScene[] {
   if (ficheMobilier(type)) return creerMobilier(type, x, y, angle, options);
   const fiche = ficheExterieur(type);

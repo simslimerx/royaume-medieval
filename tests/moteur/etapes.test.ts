@@ -6,12 +6,14 @@ import { ETAPES, NB_ETAPES, Saisons, situer } from '../../src/jeu/moteur/etapes'
 
 describe('étapes de l’année', () => {
   it('avance sans saut toute l’année, et reste sur place au cœur des saisons', () => {
+    const glace = (m: ReturnType<typeof situer>): boolean => (ETAPES[m.a]!.climat.gel >= GEL_PORTEUR) !== (ETAPES[m.b]!.climat.gel >= GEL_PORTEUR);
     let avant = situer(48);
     for (let j = 48; j < 144; j += 0.05) {
       const m = situer(j);
       if (m.a === avant.a) expect(m.t).toBeGreaterThanOrEqual(avant.t - 0.02);
       else expect([m.a, avant.t > 0.8 || avant.t === 0 || m.t < 0.05]).toEqual([(avant.a + 1) % NB_ETAPES, true]);
-      expect(Math.abs(m.a === avant.a ? m.t - avant.t : 1 - avant.t + m.t)).toBeLessThan(0.12);
+      // D'une glace à l'autre, on change d'un coup, au moment où elle porte.
+      if (!glace(m) && !glace(avant)) expect(Math.abs(m.a === avant.a ? m.t - avant.t : 1 - avant.t + m.t)).toBeLessThan(0.12);
       avant = m;
     }
     expect(situer(20).t).toBe(0);
@@ -22,8 +24,10 @@ describe('étapes de l’année', () => {
     const blanche = (j: number): boolean => { const { a, b, t } = situer(j); return (t === 1 || ETAPES[a]!.climat.gel >= GEL_PORTEUR) && (t === 0 || ETAPES[b]!.climat.gel >= GEL_PORTEUR); };
     let ecarts = 0;
     for (let j = 84; j < 98; j += 0.01) if (porte(j) !== blanche(j)) ecarts++;
-    // Quelques minutes de jeu, à l'arrondi des étapes près.
+    // Deux fois une demi-heure de jeu, le temps du changement.
     expect(ecarts).toBeLessThan(5);
+    const mince = (j: number): boolean => { const { a, b, t } = situer(j); return ETAPES[t > 0.5 ? b : a]!.climat.gel < GEL_PORTEUR; };
+    expect([89.7, 89.85, 95.15, 95.3].every(mince)).toBe(true);
   });
   it('mêle deux étapes au plus près du vrai climat', () => {
     let pire = 0;
@@ -56,7 +60,7 @@ describe('climat affiché', () => {
   });
   it('saute droit au but, sans montrer les étapes d’entre deux', () => {
     const s = new Saisons(situer(20));
-    expect(finir(s, 41.9)).toEqual([2, 9]);
+    expect(finir(s, 41.9)).toEqual([2, 10]);
     expect(s.part).toBe(0);
     expect(s.presse).toBe(false);
     expect(finir(s, 26.5).length).toBeLessThanOrEqual(3);

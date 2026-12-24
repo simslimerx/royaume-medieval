@@ -98,3 +98,26 @@
 .habitude .segments button { height: auto; min-height: 44px; padding: 4px 3px; font-size: 13.5px; line-height: 1.15; }
 .habitude .sous { min-height: 15px; font-size: 12.5px; }
 @media (orientation: landscape) { .habitudes { align-content: start; padding-inline: 10px; overflow: hidden auto; } }
+
+/* La petite carte d'une chose à récolter : une ligne et un bouton par travail. */
+.recolte { padding: 0 12px 10px; }
+.ligne-recolte { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 6px 0; }
+.ligne-recolte + .ligne-recolte { border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
+.ligne-recolte > :is(.image-res, .sans-image) { flex: none; width: 30px; height: 30px; }
+.ligne-recolte > p { flex: 1; min-width: 0; line-height: 1.25; }
+.ligne-recolte p > :is(b, .detail) { display: block; }
+.ligne-recolte .detail { color: var(--encre-douce); font-size: 13.5px; }
+.ligne-recolte[data-sorte='refusee'] .image-res { filter: grayscale(1); opacity: 0.5; }
+.ligne-recolte > .faire { flex: none; min-width: 104px; min-height: 48px; padding: 0 12px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); font-weight: 600; }
+.ligne-recolte > .faire.principal { border-color: transparent; background: var(--accent); }
+.ligne-recolte > .faire:disabled { background: none; color: color-mix(in srgb, var(--encre) 45%, transparent); }
+.jauge-recolte { display: block; height: 6px; margin-top: 5px; border-radius: 3px; background: color-mix(in srgb, var(--trait) 50%, transparent); overflow: hidden; }
+.jauge-recolte i { display: block; height: 100%; border-radius: 3px; background: #6d8f3c; }
+.recolte > .sous { padding-top: 4px; font-size: 13px; }
+/* De côté, la place manque en largeur : le bouton passe sous sa ligne. */
+@media (orientation: landscape) {
+  .recolte { overflow: hidden auto; touch-action: pan-y; }
+  .ligne-recolte { flex-wrap: wrap; gap: 6px 8px; padding: 9px 0; }
+  .ligne-recolte > p { flex-basis: calc(100% - 40px); }
+  .ligne-recolte > .faire { flex: 1 0 100%; }
+}

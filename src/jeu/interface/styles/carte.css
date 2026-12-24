@@ -79,3 +79,14 @@
 .moi.moi.moi { position: absolute; right: calc(var(--cote, 0px) + 10px); bottom: calc(var(--bas, 68px) + 10px); width: 52px; height: 52px; border-radius: 50%; background: var(--verre); border: 1px solid var(--trait); }
 .moi .icone { width: 22px; height: 22px; }
 @media (orientation: landscape) { .moi.moi.moi { bottom: calc(10px + env(safe-area-inset-bottom)); } }
+/* La petite carte ronde, en bas à gauche : elle ouvre la grande. Le bouton Moi, lui, est à droite. (Triplé, comme lui.) */
+.petite-carte.petite-carte.petite-carte { position: absolute; left: calc(10px + env(safe-area-inset-left)); bottom: calc(var(--bas, 68px) + 10px); width: 64px; height: 64px; padding: 0; border: 3px solid var(--carte); border-radius: 50%; background: #2c3a40; box-shadow: 0 0 0 1px var(--bord-fort), 0 2px 8px rgb(20 10 5 / 0.35); }
+.petite-carte canvas { display: block; width: 100%; height: 100%; border-radius: 50%; }
+.ecrit .petite-carte { visibility: hidden; }
+.petite-carte ~ .fluidite { left: 86px; }
+/* Le panneau de départ se range à côté d'elle, pour ne pas monter sur le personnage. */
+@media (orientation: portrait) { .petite-carte ~ .invite { left: auto; right: 8px; transform: none; width: min(300px, calc(100% - 94px)); gap: 8px; padding: 12px 14px; font-size: 16px; line-height: 1.3; } }
+@media (orientation: landscape) { .petite-carte.petite-carte.petite-carte { bottom: calc(10px + env(safe-area-inset-bottom)); } .petite-carte ~ .indication { bottom: 84px; } }
+@media (min-width: 1100px) and (min-height: 600px) { .petite-carte.petite-carte.petite-carte { width: 92px; height: 92px; } .petite-carte ~ .fluidite { left: 114px; } .petite-carte ~ .indication { bottom: 112px; } }
+/* Téléphone couché : trois boutons tiennent sous la bande des ressources. */
+@media (orientation: landscape) and (max-height: 520px) { .petite-carte ~ .invite { gap: 8px; padding: 12px 18px; } }

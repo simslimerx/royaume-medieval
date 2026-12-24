@@ -1,5 +1,6 @@
 import { type Devis, type ResultatDetaille, agrandirTerrain, casesDuPinceau, debroussailler, devisDebroussaillage, devisTerrain, estAMoi, rendreTerrain } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
+import { recolteActive } from '../../../simulation';
 import type { EtatJeu } from '../../contrat';
 
 /** Le pinceau du terrain : on peint des cases d'un mètre, on voit ce qu'elles donneraient, puis on valide le tout. */
@@ -108,6 +109,10 @@ export class Pinceau {
     this.version++;
   }
 
+  /** Les cases peintes. */
+  zone(etat: EtatJeu): Cases {
+    return this.cases(etat.terrain.largeur);
+  }
   private cases(largeur: number): Cases {
     return [...this.peintes].map((k) => ({ x: k % largeur, y: Math.floor(k / largeur) }));
   }
@@ -138,7 +143,7 @@ export class Pinceau {
         : { acceptees: [], refusees: cases, possible: false, resume: `${texteSurface(cases.length)} : impossible`, raison: r.raison };
     }
     const { buissons: n } = devisDebroussaillage(etat, cases);
-    return { acceptees: cases, refusees: [], possible: n > 0, resume: n ? `${nombre(n)} buisson${n > 1 ? 's' : ''} à couper, gratuit pour l’instant` : 'Aucun buisson dans cette zone' };
+    return { acceptees: cases, refusees: [], possible: n > 0, resume: n ? `${nombre(n)} buisson${n > 1 ? 's' : ''} à couper${recolteActive(etat) ? '' : ', gratuit pour l’instant'}` : 'Aucun buisson dans cette zone' };
   }
 
   /** Ce que donnerait Valider maintenant. */

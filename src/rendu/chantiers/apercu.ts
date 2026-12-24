@@ -1,4 +1,6 @@
 import type { Climat } from '../../carte/contrat';
+import { ficheExterieur } from '../../donnees/exterieur';
+import { ROCHERS } from '../../donnees/nature';
 import { PLANS } from '../../donnees/plans';
 import type { PlanMaison } from '../../modele/plan';
 import type { ObjetScene } from '../contrat';
@@ -9,7 +11,7 @@ import { herbe } from '../textures';
 import { placer } from '../volume';
 import { creerExterieur } from '../exterieur';
 import { creerRocherSauvage } from '../nature';
-import { CULTURES_DESSINEES, type CultureDessinee, type EtatChamp, ESSENCES_ABATTUES, MARQUES_BABILLARD, OUTILS_DESSINES, creerArbreCouche, creerArbreEntame, creerBabillard, creerBaluchon, creerBranchages, creerChamp, creerFagots, creerFeuDeCamp, creerGerbes, creerHutte, creerLettre, creerMaisonEnChantier, creerOutil, creerRocherExploite, creerSacGraines, creerSiege, creerSouche, creerStere, creerTas, etapesChantier } from '.';
+import { creerPilleurs, positionPilleur, type EspecePilleur, type Friche, type VueChamp, carreauxDuChamp, creerApercuChamp, creerBornage, creerCarreau, etatDuChamp, creerBaiesDeBuisson, creerBranchesAuSol, creerPierresAuSol, CULTURES_DESSINEES, type CultureDessinee, type EtatChamp, ESSENCES_ABATTUES, MARQUES_BABILLARD, OUTILS_DESSINES, creerArbreCouche, creerArbreEntame, creerBabillard, creerBaluchon, creerBranchages, creerChamp, creerFagots, creerFeuDeCamp, creerGerbes, creerHutte, creerLettre, creerMaisonEnChantier, creerOutil, creerRocherExploite, creerSacGraines, creerSiege, creerSouche, creerStere, creerTas, CHARGES_MAX, chargeDUnVoyage, creerTasAuSol, creerTerreNue, etapesChantier } from '.';
 import { creerMeuble } from '../meubles';
 
 /** Planches de contrôle, chargées par scripts/apercu-chantiers.mjs ; absent de la page du jeu. */
@@ -19,6 +21,7 @@ const CLIMATS: Record<string, Climat> = {
   ete: ETE,
   printemps: { ...ETE, saison: 'printemps', poids: { printemps: 1, ete: 0, automne: 0, hiver: 0 } },
   automne: { ...ETE, saison: 'automne', poids: { printemps: 0, ete: 0, automne: 1, hiver: 0 } },
+  redoux: { ...ETE, saison: 'hiver', poids: { printemps: 0, ete: 0, automne: 0.5, hiver: 0.5 }, neige: 0.4, gel: 0.4 },
   hiver: { ...ETE, saison: 'hiver', poids: { printemps: 0, ete: 0, automne: 0, hiver: 1 }, neige: 1, gel: 1 },
 };
 
@@ -98,7 +101,68 @@ function depart(climat: string, heure: number, titre: string): Case {
   };
 }
 
+/** Un champ tracé au doigt, dans l'ordre où la simulation le travaille : un aller, un retour. */
+const TRACE = Array.from({ length: 6 }, (_, y) => Array.from({ length: 9 }, (_, x) => ({ x: y % 2 ? 8 - x : x, y }))).flat().filter((c) => !(c.x > 6 && c.y < 2) && !(c.x < 1 && c.y > 4)).map((c) => ({ x: c.x + 3, y: c.y + 5 }));
+/** Comme le jeu : par carreaux, d'après ce que disent les règles. */
+const enCarreaux = (vue: VueChamp, friche?: Friche, cases = TRACE): ObjetScene[] => en(carreauxDuChamp(cases, etatDuChamp(vue, friche), 5).flatMap((c) => creerCarreau(c.sujet)), -2.5, -4.5);
+const ETATS_CHAMP: readonly [string, Omit<VueChamp, 'culture'>, Friche?, boolean?][] = [
+  ['tout neuf, borné', { phase: 'friche', croissance: 0, herbes: 0 }, { de: 'neuf', age: 0 }, true], ['bêché à moitié', { phase: 'friche', croissance: 0, herbes: 0, travail: { genre: 'becher', avancement: 0.5 } }, { de: 'neuf', age: 0 }],
+  ['bêché', { phase: 'bechee', croissance: 0, herbes: 0 }], ['semé à moitié', { phase: 'bechee', croissance: 0, herbes: 0, travail: { genre: 'semer', avancement: 0.5 } }],
+  ['levée', { phase: 'pousse', croissance: 0.07, herbes: 0 }], ['pousse 25 %', { phase: 'pousse', croissance: 0.25, herbes: 0.1 }], ['pousse 50 %', { phase: 'pousse', croissance: 0.5, herbes: 0.2 }], ['pousse 80 %', { phase: 'pousse', croissance: 0.8, herbes: 0.2 }],
+  ['désherbé à moitié', { phase: 'pousse', croissance: 0.4, herbes: 0.8, travail: { genre: 'desherber', avancement: 0.5 } }], ['mûr', { phase: 'mure', croissance: 1, herbes: 0 }], ['récolté à moitié', { phase: 'mure', croissance: 1, herbes: 0, travail: { genre: 'recolter', avancement: 0.5 } }],
+  ['récolté du jour', { phase: 'friche', croissance: 0, herbes: 0 }, { de: 'moisson', age: 0 }], ['récolté, plus tard', { phase: 'friche', croissance: 0, herbes: 0 }, { de: 'moisson', age: 0.5 }], ['tué par le gel', { phase: 'friche', croissance: 0, herbes: 0 }, { de: 'gel', age: 0 }],
+  ['perdu sur pied', { phase: 'friche', croissance: 0, herbes: 0 }, { de: 'perdue', age: 0 }], ['vieille friche', { phase: 'friche', croissance: 0, herbes: 0 }],
+];
+
 const PLANCHES: Record<string, Planche> = {
+  // L'épouvantail de près, puis au champ ; les pilleurs posés, en l'air ; ce qu'ils laissent.
+  epouvantail: {
+    l: 2.2, h: 2, colonnes: 6, echelle: 150,
+    cases: () => {
+      const un = (modele: number, graine = 5): ObjetScene[] => creerExterieur('epouvantail', 1.1, 0.9, 0, { graine, modele });
+      const oiseau = (espece: EspecePilleur, k: number): ObjetScene[] => {
+        const cases = [{ x: 0, y: 0 }];
+        const t = 3.1 + k * 0.9;
+        const p = positionPilleur(cases, 3, k, t, { espece, envol: k > 2 ? 0.3 : 0 });
+        const echelle = espece === 'corneille' ? 2 : 4.2;
+        return creerPilleurs(cases, 3, t, { espece, nombre: k + 1, envol: k > 2 ? 0.3 : 0 }).slice(k).map((o) => placer(o, 1.1 - p.x * echelle, 1 - p.y * echelle, 0, echelle));
+      };
+      return [
+        ...[0, 1, 2].map((m) => ({ titre: ['Chapeau de paille', 'Vieux manteau', 'Tête de sac'][m]!, objets: un(m) })), ...[0, 1, 2].map((m) => ({ titre: `Autre exemplaire ${m + 1}`, objets: un(m, 17) })),
+        { titre: 'Automne', climat: 'automne', objets: un(0) }, { titre: 'Neige légère', climat: 'redoux', objets: un(1) }, ...[0, 2].map((m) => ({ titre: 'Hiver', climat: 'hiver', objets: un(m) })), { titre: 'Nuit', heure: 23, objets: un(0) }, { titre: "Nuit d'hiver", heure: 23, climat: 'hiver', objets: un(1) },
+        ...(['corneille', 'moineau'] as const).flatMap((e) => [0, 1, 3].map((k) => ({ titre: `${e} ${k > 2 ? 'qui s’envole' : k ? 'qui picore' : 'posée'} (grossi)`.replace('moineau posée', 'moineau posé'), objets: oiseau(e, k) }))),
+      ];
+    },
+  },
+  'champ-pille': {
+    l: 10.2, h: 7.2, colonnes: 4, echelle: 62,
+    cases: () => {
+      const seme = (culture: 'ble' | 'legumes', croissance: number, pille: number): ObjetScene[] => enCarreaux({ culture, phase: 'pousse', croissance, herbes: 0, pille });
+      const bande = (espece: EspecePilleur, envol: number, nombre: number, quoi: 'semis' | 'mure' = 'semis'): ObjetScene[] => en(creerPilleurs(TRACE.map((c) => ({ x: c.x + 0.5, y: c.y + 0.5 })), 8, 12.4, { espece, quoi, envol, nombre }), -2.5, -4.5);
+      const garde = creerExterieur('epouvantail', 4.6, 3, 0.1, { graine: 5, modele: 0 });
+      return [
+        { titre: 'Semé, intact, épouvantail', objets: [...seme('ble', 0.03, 0), ...garde] }, { titre: 'Corneilles posées, semis entamé', objets: [...seme('ble', 0.03, 0.5), ...bande('corneille', 0, 6)] },
+        { titre: 'Elles s’envolent', objets: [...seme('ble', 0.03, 0.5), ...bande('corneille', 0.28, 6)] }, { titre: 'Moineaux, semis pillé', objets: [...seme('ble', 0.03, 1), ...bande('moineau', 0, 12)] },
+        { titre: 'Blé levé après pillage', objets: seme('ble', 0.25, 1) }, { titre: 'Blé mi-haut après pillage', objets: seme('ble', 0.45, 1) }, { titre: 'Légumes après pillage', objets: seme('legumes', 0.6, 1) }, { titre: 'Blé mûr, corneilles, épouvantail', objets: [...enCarreaux({ culture: 'ble', phase: 'mure', croissance: 1, herbes: 0 }), ...bande('corneille', 0, 5, 'mure'), ...garde] },
+      ];
+    },
+  },
+  // Tous les états que connaissent les règles, puis les saisons, la nuit et le tracé en cours.
+  'champs-regles': {
+    l: 10.2, h: 7.2, colonnes: 8, echelle: 36,
+    cases: () => (['ble', 'legumes'] as const).flatMap((culture) => {
+      const nom = NOMS[culture];
+      const vue = (croissance: number, phase: VueChamp['phase'] = 'pousse'): VueChamp => ({ culture, phase, croissance, herbes: 0.15 });
+      const moitie: VueChamp = { ...vue(1, 'mure'), travail: { genre: 'recolter', avancement: 0.5 } };
+      return [
+        ...ETATS_CHAMP.map(([titre, v, friche, borne]) => ({ titre: `${nom} : ${titre}`, objets: [...enCarreaux({ culture, ...v }, friche), ...(borne ? en(creerBornage(TRACE, 3), -2.5, -4.5) : [])] })),
+        { titre: `${nom}, printemps`, climat: 'printemps', objets: enCarreaux(vue(0.3)) }, { titre: `${nom}, automne`, climat: 'automne', objets: enCarreaux(vue(culture === 'ble' ? 0.2 : 0.7)) },
+        { titre: `${nom}, neige légère`, climat: 'redoux', objets: enCarreaux(vue(0.25)) }, { titre: `${nom}, hiver`, climat: 'hiver', objets: enCarreaux(culture === 'ble' ? vue(0.25) : { ...vue(0, 'friche') }, culture === 'ble' ? undefined : { de: 'gel', age: 0.2 }) },
+        { titre: `${nom}, bêché, hiver`, climat: 'hiver', objets: enCarreaux(vue(0, 'bechee')) }, { titre: `${nom} récolté à moitié, nuit`, heure: 23, objets: enCarreaux(moitie) },
+        { titre: `${nom} : tracé en cours`, objets: en(creerApercuChamp(TRACE.slice(0, 40), 3, { culture, refusees: TRACE.slice(40, 46) }), -2.5, -4.5) }, { titre: 'Tracé impossible', objets: en(creerApercuChamp(TRACE.slice(0, 3), 3, { culture, valide: false }), -2.5, -4.5) },
+      ];
+    }),
+  },
   scene: { l: 29, h: 19.6, colonnes: 1, echelle: 60, cases: () => [depart('ete', 15.5, 'Le terrain de départ, jour 20, 15 h 30')] },
   'scene-nuit': { l: 29, h: 19.6, colonnes: 1, echelle: 60, cases: () => [depart('ete', 22.5, 'La même place, 22 h 30')] },
   'scene-hiver': { l: 29, h: 19.6, colonnes: 1, echelle: 60, cases: () => [depart('hiver', 14, 'La même place, sous la neige')] },
@@ -180,6 +244,57 @@ const PLANCHES: Record<string, Planche> = {
         { titre: `${nom} : nuit`, heure: 23, objets: finie() }, { titre: `${nom} : nuit d'hiver`, heure: 23, climat: 'hiver', objets: finie() },
       ];
     }),
+  },
+  // Ce qu'on peut ramasser : par arbre, par rocher, sur un buisson ; ce qui reste ; les saisons ; puis à l'échelle du jeu.
+  ramassage: {
+    l: 7, h: 6.6, colonnes: 5, echelle: 62,
+    cases: () => {
+      const arbre = (t: string, reste = 1, x = 3.5, y = 3.3, g = 7): ObjetScene[] => {
+        const f = ficheExterieur(t) as { rayon: number };
+        return [...en(creerBranchesAuSol(g, { reste, rayon: f.rayon, essence: t }), x, y), ...creerExterieur(t, x, y, 0, { graine: g, modele: 0 })];
+      };
+      const rocher = (modele: number, x: number, y: number, reste = 1, climat = 'ete', g = 3): ObjetScene[] => {
+        const id = `s:${modele}`;
+        return [...en(creerPierresAuSol(g + modele, { reste, rayon: ROCHERS.rocher_sauvage.modeles[modele]!.rayon, rocher: { id, modele } }), x, y), ...creerRocherSauvage({ id, type: 'rocher_sauvage', modele, x, y, angle: 0, echelle: 1 }, { climat: CLIMATS[climat] })];
+      };
+      const buisson = (modele: number, x: number, y: number, reste = 1, g = 4): ObjetScene[] => [...creerExterieur('buisson', x, y, 0, { graine: g + modele, modele }), ...en(creerBaiesDeBuisson(g + modele, { reste }), x, y)];
+      const melange = (climat: string): ObjetScene[] => [...arbre('chene', 1, 2.6, 2.6), ...rocher(2, 5.7, 4.9, 1, climat), ...buisson(0, 5.9, 1.2), ...buisson(1, 1, 5.7)];
+      return [
+        ...['chene', 'hetre', 'bouleau', 'sapin', 'pin'].map((t) => ({ titre: `${t} : quatre branches`, objets: arbre(t) })),
+        ...[1, 0.75, 0.5, 0.25, 0].map((r) => ({ titre: `reste ${String(r).replace('.', ',')}`, objets: [...arbre('chene', r, 2.6, 2.6), ...rocher(0, 5.7, 5, r), ...buisson(1, 6, 1.2, r), ...buisson(0, 1, 5.7, r)] })),
+        { titre: 'Pierres : les quatre rochers', objets: [...rocher(0, 1.4, 1.5), ...rocher(1, 5, 1.7), ...rocher(2, 1.6, 4.8), ...rocher(3, 4.9, 4.5)] },
+        { titre: 'Printemps', climat: 'printemps', objets: melange('printemps') }, { titre: 'Automne', climat: 'automne', objets: melange('automne') },
+        { titre: 'Neige légère', climat: 'redoux', objets: melange('redoux') }, { titre: 'Neige épaisse', climat: 'hiver', objets: melange('hiver') },
+        { titre: 'Nuit', heure: 23, objets: melange('ete') }, { titre: "Nuit d'hiver", heure: 23, climat: 'hiver', objets: melange('hiver') },
+      ];
+    },
+  },
+  // Le même tas, charge après charge : un tiers de charge, de 1 à 8, 10, et le plafond.
+  'tas-charges': {
+    l: 2.5, h: 2.3, colonnes: 11, echelle: 72,
+    cases: () => [
+      ...(['bois', 'pierre', 'ble', 'fruits', 'legumes', 'paille', 'fourrage', 'farine', 'outils', 'osier', 'planches', 'briques', 'argile'] as const).flatMap((r) => [0.3, 1, 2, 3, 4, 5, 6, 7, 8, 10, 40].map((n) => ({ titre: `${r} : ${n === 40 ? `plafond (${CHARGES_MAX})` : n < 1 ? 'entamée' : `${String(n).replace('.', ',')}`}`, objets: en(creerTasAuSol(r, n * chargeDUnVoyage(r), 3), 1.22, 1.1) }))),
+      ...(['bois', 'pierre', 'ble', 'fruits', 'legumes', 'paille', 'fourrage', 'farine', 'outils', 'osier', 'argile'] as const).map((r) => ({ titre: `${r}, hiver`, climat: 'hiver', objets: en(creerTasAuSol(r, 9 * chargeDUnVoyage(r), 3), 1.22, 1.1) })),
+      ...(['bois', 'pierre', 'ble', 'fruits', 'legumes', 'paille', 'fourrage', 'farine', 'outils', 'osier', 'argile'] as const).map((r) => ({ titre: `${r}, nuit`, heure: 23, objets: en(creerTasAuSol(r, 9 * chargeDUnVoyage(r), 3), 1.22, 1.1) })),
+    ],
+  },
+  // Les petits tas à terre : trois tailles par ressource, puis la neige et la nuit ; et la terre nue qui reverdit.
+  recoltes: {
+    l: 5.4, h: 2, colonnes: 3, echelle: 100,
+    cases: () => {
+      const trois = (r: string, g = 3): ObjetScene[] => [2, 9, 30].flatMap((q, i) => en(creerTasAuSol(r, q, g + i), 0.8 + i * 1.85, 1));
+      const NOMS_TAS = [['fruits', 'Fruits et baies'], ['legumes', 'Légumes'], ['ble', 'Blé'], ['paille', 'Paille'], ['fourrage', 'Foin'], ['farine', 'Farine'], ['pain', 'Vivres en sac'], ['outils', 'Divers'], ['osier', 'Osier']] as const;
+      const terre = (rs: number[], rayon = 0.55): ObjetScene[] => rs.flatMap((reste, i) => en(creerTerreNue(4 + (rs.length > 4 ? i : 0), { reste, rayon }), 0.85 + i * 1.85, 1));
+      return [
+        ...NOMS_TAS.map(([r, nom]) => ({ titre: `${nom} : 2, 9, 30`, objets: trois(r) })),
+        ...(['automne', 'hiver'] as const).flatMap((climat) => [{ titre: `Mélange, ${climat}`, climat, objets: ['fruits', 'ble', 'outils'].flatMap((r, i) => en(creerTasAuSol(r, 30, 3), 0.9 + i * 1.85, 1)) }]),
+        { titre: 'Hiver : légumes, foin, sacs', climat: 'hiver', objets: ['legumes', 'fourrage', 'farine'].flatMap((r, i) => en(creerTasAuSol(r, 30, 3), 0.9 + i * 1.85, 1)) },
+        ...(['bois', 'planches', 'pierre', 'pierre_taillee', 'argile', 'tuiles', 'briques'] as const).map((r) => ({ titre: `${r.replace('_', ' ')} : 2, 9, 30`, objets: [2, 9, 30].flatMap((q, i) => en(creerTasAuSol(r, q, 3), 0.9 + i * 1.8, 1, 0, 0.85)) })),
+        { titre: 'Nuit', heure: 23, objets: ['fruits', 'legumes', 'outils'].flatMap((r, i) => en(creerTasAuSol(r, 30, 3), 0.9 + i * 1.85, 1)) },
+        { titre: 'Terre nue : 1, 0,75, 0,5', objets: terre([1, 0.75, 0.5]) }, { titre: 'Terre nue : 0,3, 0,15, 0,05', objets: terre([0.3, 0.15, 0.05]) },
+        { titre: 'Terre nue, automne', climat: 'automne', objets: terre([1, 0.5, 0.2]) }, { titre: 'Terre nue, hiver', climat: 'hiver', objets: terre([1, 0.5, 0.2]) }, { titre: 'Terre nue, nuit', heure: 23, objets: terre([1, 0.5, 0.2]) },
+      ];
+    },
   },
   'babillard-outils': {
     l: 3.6, h: 3, colonnes: 5, echelle: 110,

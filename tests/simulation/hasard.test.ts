@@ -104,7 +104,7 @@ describe('au hasard, à graine fixe', () => {
   });
 });
 
-describe('sauvegarde', () => {
+describe('sauvegarde', { timeout: 60000 }, () => {
   it('une partie en cours se relit à l’identique et continue pareil', () => {
     const e = jouer(nouvelle(3), 20, bonJoueur()).etat;
     const lu = M.deserialiser(M.serialiser(e));

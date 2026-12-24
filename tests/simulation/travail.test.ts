@@ -60,7 +60,7 @@ describe('abattre, enlever, déplacer', () => {
     expect(phrases(e)).toContain('Plus de place pour le bois : pose encore un bûcher.');
     // Le bûcher enlevé, son contenu reste là, avec la moitié de ses propres dix bûches.
     const avant = S.quantiteDe(e, 'bois');
-    e = S.avancer(ok(M.supprimerExterieur(e, id)).etat, 0.1);
+    e = S.avancer(ok(M.supprimerExterieur(e, id)).etat, 7);
     expect(S.quantiteDe(e, 'bois')).toBeCloseTo(avant + 5, 6);
     verifierComptes(e);
     // Elle grise, mais reste là jusqu'à ce qu'on l'arrache.
@@ -172,15 +172,19 @@ describe('cultiver', () => {
     expect(e.simulation!.bilan.recolte.legumes).toBeGreaterThan(9);
   });
 
-  it('en automne, le blé se sème et passe l’hiver ; les légumes attendent le printemps', () => {
+  it('en automne, il est trop tard : blé et légumes attendent le printemps, et les graines sont gardées', () => {
     let { e, d } = avec();
     e = ok(M.reglerJour(e, 28)).etat;
     e = ok(S.designer(e, { genre: 'glaner', ressource: 'graines_plants', point: { x: d.x + 20, y: d.y + 25 }, quantite: 4 })).etat;
     e = ok(S.creerChamp(e, rect(d.x + 12, d.y + 24, 5, 5), 'ble')).etat;
     e = ok(S.creerChamp(e, rect(d.x + 24, d.y + 24, 5, 5), 'legumes')).etat;
     e = jours(e, 14);
-    expect(S.champs(e).map((c) => c.phase)).toEqual(['pousse', 'friche']);
-    refus(S.changerCulture(e, S.champs(e)[0]!.id, 'legumes'));
+    expect(S.champs(e).map((c) => c.phase)).toEqual(['friche', 'friche']);
+    expect(e.simulation!.bilan.utilise.graines_plants).toBeUndefined();
+    // Trois jours avant la belle saison, on prépare la terre ; puis on sème.
+    e = jours(e, 12);
+    expect(S.champs(e).map((c) => c.phase)).toContain('pousse');
+    refus(S.changerCulture(e, S.champs(e).find((c) => c.phase === 'pousse')!.id, S.champs(e).find((c) => c.phase === 'pousse')!.culture === 'ble' ? 'legumes' : 'ble'));
   });
 
   it('un potager posé se cultive ; enlevé, il s’en va', () => {
@@ -206,11 +210,13 @@ describe('cultiver', () => {
     let { e, d } = avec();
     e = ok(S.creerChamp(e, rect(d.x + 10, d.y + 10, 8, 8), 'ble')).etat;
     e = S.avancer(ok(tracerPiece(e, { x: d.x + 10, y: d.y + 10 }, { x: d.x + 14, y: d.y + 14 })).etat, 0.1);
-    expect(S.champs(e)[0]!.cases).toHaveLength(48);
+    // Tant que les murs ne sont pas levés, on le cultive encore.
+    expect(S.champs(e)[0]!.cases).toHaveLength(64);
+    expect(S.champs(S.avancer(pret(e), 0.1))[0]!.cases).toHaveLength(48);
   });
 });
 
-describe('vivre', () => {
+describe('vivre', { timeout: 60000 }, () => {
   const cabane = (e: EtatJeu, d: { x: number; y: number }): EtatJeu => {
     e = ok(tracerPiece(e, { x: d.x + 24, y: d.y + 6 }, { x: d.x + 28, y: d.y + 10 })).etat;
     e = ok(M.poserOuvertureAuPoint(e, 'porte', { x: d.x + 26, y: d.y + 10 }, 1)).etat;

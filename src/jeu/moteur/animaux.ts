@@ -24,8 +24,20 @@ const PAS_MS = 95;
 
 export type CoucheAnimal = 'eau' | 'sol' | 'air';
 
+/** Une bête à montrer à cet instant, d'où qu'elle vienne. */
+export interface Bete {
+  cle: string;
+  ou: PositionAnimal;
+  longueur: number;
+  hauteur: number;
+  couche: CoucheAnimal;
+  /** Son pas suit la distance parcourue. */
+  marcheur: boolean;
+  peindre: (ctx: CanvasRenderingContext2D, pose: PoseAnimal, env: Env, climat: Etape) => void;
+}
+
 interface Individu {
-  animal: AnimalSauvage;
+  bete: Bete;
   rang: number;
   ou: PositionAnimal;
   /** Case de l'image, ou -1 s'il n'en a pas encore. */
@@ -76,7 +88,7 @@ export class Animaux {
   /**
    * Fait un pas s'il est temps. `groupes` : ceux des blocs visibles. Renvoie les zones à repeindre, ou null si rien n'a bougé.
    */
-  avancer(groupes: readonly AnimalSauvage[], estVu: (x: number, y: number) => boolean, zone: Boite, echelle: number, ratio: number, temps: number, t: number, env: Env, climat: Etape, lent: boolean): Boite[] | null {
+  avancer(groupes: readonly AnimalSauvage[], estVu: (x: number, y: number) => boolean, zone: Boite, echelle: number, ratio: number, temps: number, t: number, env: Env, climat: Etape, lent: boolean, autres: readonly Bete[] = []): Boite[] | null {
     if (t - this.dernier < (lent ? PAS_MS * 2 : PAS_MS)) return null;
     this.dernier = t;
     this.pas++;
@@ -91,6 +103,7 @@ export class Animaux {
       this.libres = Array.from({ length: Math.min(160, n * n) }, (_, i) => Math.min(160, n * n) - 1 - i);
       for (const i of this.individus.values()) Object.assign(i, { case: -1, peint: '' });
     }
+    const betes: Bete[] = [...autres];
     for (const animal of groupes) {
       const f = ANIMAUX[animal.espece];
       if (f.longueur * echelle < LISIBLE) continue;
@@ -98,14 +111,24 @@ export class Animaux {
       if (!seTouchent({ x0: animal.x - d, y0: animal.y - d, x1: animal.x + d, y1: animal.y + d }, zone)) continue;
       for (let k = 0; k < animal.nombre; k++) {
         const ou = positionAnimal(animal, k, temps);
-        const r = f.longueur * 0.95 + ou.pose.altitude * 0.1;
+        betes.push({
+          cle: `${animal.id}#${k}`, ou, longueur: f.longueur, hauteur: f.hauteur, marcheur: f.allure === 'marcheur' || f.allure === 'bondissant', couche: animal.espece === 'poisson' ? 'eau' : ou.pose.altitude > 0.6 ? 'air' : 'sol',
+          peindre: (ctx, pose, jour, etape) => dessinerAnimal(ctx, animal.espece, pose, jour, { graine: graineTexte(animal.id) + k * 7, climat: etape.climat }),
+        });
+      }
+    }
+    {
+      for (const [k, bete] of betes.entries()) {
+        const { ou, cle } = bete;
+        if (bete.longueur * echelle < LISIBLE) continue;
+        const r = bete.longueur * 0.95 + ou.pose.altitude * 0.1;
         const place = { x0: ou.x - r, y0: ou.y - r, x1: ou.x + r, y1: ou.y + r };
         if (!seTouchent(place, zone) || !estVu(ou.x, ou.y)) continue;
-        const cle = `${animal.id}#${k}`;
         let i = this.individus.get(cle);
-        if (!i) this.individus.set(cle, (i = { animal, rang: k, ou, case: -1, peint: '', angle: 0, zone: place, vu: 0 }));
+        if (!i) this.individus.set(cle, (i = { bete, rang: k, ou, case: -1, peint: '', angle: 0, zone: place, vu: 0 }));
+        i.bete = bete;
         // L'ombre est comprise dans la zone à repeindre.
-        const h = ou.pose.altitude + f.hauteur * 0.5;
+        const h = ou.pose.altitude + bete.hauteur * 0.5;
         const [sx, sy] = [env.ombre.dx * h, env.ombre.dy * h];
         const z = { x0: place.x0 + Math.min(0, sx), y0: place.y0 + Math.min(0, sy), x1: place.x1 + Math.max(0, sx), y1: place.y1 + Math.max(0, sy) };
         const bouge = Math.hypot(ou.x - i.ou.x, ou.y - i.ou.y) * px > 0.35;
@@ -136,8 +159,7 @@ export class Animaux {
     const jour: Env = { ...env, nuit: 0, climat: climat.climat };
     // Les moins récemment peints d'abord : sur un appareil lent, chacun a son tour.
     for (const i of [...this.individus.values()].sort((a, b) => Number(a.case >= 0) - Number(b.case >= 0) || ((a.rang + this.pas) % 7) - ((b.rang + this.pas) % 7))) {
-      const f = ANIMAUX[i.animal.espece];
-      const attitude = allure(i.ou.pose, f.allure === 'marcheur' || f.allure === 'bondissant');
+      const attitude = allure(i.ou.pose, i.bete.marcheur);
       let ecart = i.ou.angle - i.angle;
       ecart -= Math.round(ecart / (2 * Math.PI)) * 2 * Math.PI;
       if (i.case >= 0 && attitude === i.peint && Math.abs(ecart) < 0.2) continue;
@@ -152,9 +174,9 @@ export class Animaux {
       if (c.width !== t) c.width = c.height = t;
       this.toile.setTransform(1, 0, 0, 1, 0, 0);
       this.toile.clearRect(0, 0, t, t);
-      const k = this.echelleCase(f.longueur);
+      const k = this.echelleCase(i.bete.longueur);
       this.toile.setTransform(k * Math.cos(i.ou.angle), k * Math.sin(i.ou.angle), -k * Math.sin(i.ou.angle), k * Math.cos(i.ou.angle), t / 2, t / 2);
-      dessinerAnimal(this.toile as CanvasRenderingContext2D, i.animal.espece, i.ou.pose, jour, { graine: graineTexte(i.animal.id) + i.rang * 7, climat: climat.climat });
+      i.bete.peindre(this.toile as CanvasRenderingContext2D, i.ou.pose, jour, climat);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this.surface.tex);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -176,7 +198,7 @@ export class Animaux {
     const f = this.flux;
     f.vider();
     const quad = (i: Individu, haut: number): void => {
-      const demi = this.taille / 2 / this.echelleCase(ANIMAUX[i.animal.espece].longueur);
+      const demi = this.taille / 2 / this.echelleCase(i.bete.longueur);
       const d = i.ou.angle - i.angle;
       const [c, s] = [Math.cos(d) * demi, Math.sin(d) * demi];
       const [u, v, e] = [((i.case % n) * this.taille) / COTE, (Math.floor(i.case / n) * this.taille) / COTE, this.taille / COTE];
@@ -185,8 +207,8 @@ export class Animaux {
       p(-1, -1); p(1, 1); p(-1, 1);
     };
     const peints = [...this.individus.values()].filter((i) => i.case >= 0 && i.peint);
-    const couche = (i: Individu): CoucheAnimal => (i.animal.espece === 'poisson' ? 'eau' : i.ou.pose.altitude > 0.6 ? 'air' : 'sol');
-    for (const i of peints) if (couche(i) !== 'eau') quad(i, i.ou.pose.altitude + ANIMAUX[i.animal.espece].hauteur * 0.5);
+    const couche = (i: Individu): CoucheAnimal => i.bete.couche;
+    for (const i of peints) if (couche(i) !== 'eau') quad(i, i.ou.pose.altitude + i.bete.hauteur * 0.5);
     this.parts.ombres = [0, f.sommets];
     for (const q of ['eau', 'sol', 'air'] as const) {
       const debut = f.sommets;

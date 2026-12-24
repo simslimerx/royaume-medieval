@@ -1,0 +1,203 @@
+import { climatPour } from '../../carte/saisons';
+import { sauvageDe } from '../../modele';
+import { SAC } from '../../simulation/donnees/ressources';
+import { aRamasserAuPied, marquesAuSol, recolteActive, stocks, tachesMarquees } from '../../simulation';
+import type { RAMASSAGE } from '../../simulation/donnees/travaux';
+import type { Sauvage } from '../../carte/contrat';
+import type { Vec } from '../../rendu/contrat';
+import { graineTexte } from '../../rendu/alea';
+import type { Boite } from '../../rendu/formes';
+import type { EtatJeu } from '../contrat';
+import { paliersDeTas, piecesQuiRestent, quantiteDuPalier } from '../../rendu/chantiers';
+import { type Pose, type SujetRecolte, poseAuSol, poseRecolte, poseSauvage } from './sujets';
+
+/**
+ * Ce que le travail des gens laisse voir : l'arbre qu'on entaille, couché puis débité, sa souche, le rocher qu'on casse, les tas
+ * à terre, et les réserves plus ou moins pleines. Le moteur en fait des poses comme les autres ; l'avancement va par crans, chacun
+ * peint une fois par un ouvrier pendant que le précédent reste à l'écran.
+ */
+
+/** Crans de l'entaille, de l'ébranchage, du débitage et du rocher ; de l'âge d'une souche ; d'un tas ou d'une réserve. */
+const CRANS = { entame: 16, couche: 10, rocher: 10, souche: 8, plein: 8 } as const;
+/** Les crans changent lentement : lire la simulation cinq fois par seconde suffit. */
+const CADENCE = 200;
+/** Réserves dont le dessin suit ce qu'elles contiennent (option `plein` de `creerExterieur`). */
+const SE_REMPLISSENT: ReadonlySet<string> = new Set(['bucher', 'tas_pierres', 'tas_sable', 'meule_foin', 'grenier_pilotis']);
+
+export interface Recoltee {
+  pose: Pose;
+  /** Ce qu'elle remplace dans le décor, dès qu'elle est prête : identifiant du sauvage ou de l'objet planté. */
+  cache?: string;
+  rayon: number;
+  /** Dessins à préparer d'avance : la suite se montre alors sans attendre. */
+  suite: readonly Pose[];
+}
+
+/** Un arbre, tel que le décor le montre. */
+interface Origine {
+  type: string;
+  modele: number;
+  graine: number;
+  angle: number;
+  echelle: number;
+  rocher?: boolean;
+}
+
+/** Par huitièmes : vide seulement à 0, plein seulement à 1. */
+export const remplissage = (v: number): number => (v <= 0 ? 0 : v >= 1 ? 1 : Math.max(1, Math.min(CRANS.plein - 1, Math.round(v * CRANS.plein))) / CRANS.plein);
+const cran = (v: number, n: number): number => Math.max(0, Math.min(n, Math.round(v * n))) / n;
+
+/** Pièces encore à ramasser au pied de ce sauvage : branches, pierres ou baies. */
+function piecesDe(etat: EtatJeu, s: Sauvage | undefined): number {
+  const q = s && aRamasserAuPied(etat, s);
+  return q ? piecesQuiRestent(q.ressource as keyof typeof RAMASSAGE, q.part) : 0;
+}
+/** Ce qu'il y a à ramasser au pied d'un sauvage, ou null. À lire peu souvent : `Recolte.auSol` s'en souvient. */
+export function aRamasser(etat: EtatJeu, s: Sauvage): Pose | null {
+  const n = recolteActive(etat) ? piecesDe(etat, s) : 0;
+  return n ? poseAuSol(s, n) : null;
+}
+
+export class Recolte {
+  liste: readonly Recoltee[] = [];
+  /** Part remplie des réserves du dehors, par identifiant d'objet. */
+  pleins: ReadonlyMap<string, number> = new Map();
+  /** Travaux demandés mais pas commencés : place et rayon. */
+  designes: readonly { x: number; y: number; r: number }[] = [];
+  private auSolLu: { cle: string; ramasses: unknown; poses: Map<Sauvage, Pose | null> } = { cle: '', ramasses: null, poses: new Map() };
+  /** Ce qu'il y a à ramasser au pied d'un sauvage ; relu quand on a ramassé, quand un endroit se regarnit, et à la saison suivante. */
+  auSol(etat: EtatJeu, s: Sauvage): Pose | null {
+    const jour = Math.floor(etat.horloge.jour ?? 0);
+    if (jour !== this.jour) [this.jour, this.saison] = [jour, climatPour(jour + 0.5).saison];
+    const cle = `${this.saison}|${etat.simulation?.seulement ?? ''}|${this.etatRamasses}`;
+    const ramasses = etat.simulation?.ramasses;
+    if (this.auSolLu.cle !== cle || this.auSolLu.ramasses !== ramasses) this.auSolLu = { cle, ramasses, poses: new Map() };
+    let p = this.auSolLu.poses.get(s);
+    if (p === undefined) this.auSolLu.poses.set(s, (p = aRamasser(etat, s)));
+    return p;
+  }
+  private jour = -1;
+  private saison = '';
+  private etatRamasses = '';
+  private lu: { taches: unknown; stocks: unknown; marques: unknown; ramasses: unknown; sauvages: unknown; a: number } | null = null;
+  private places = new Map<string, { cle: string; zone: Boite }>();
+  /** Arbres plantés vus en train de tomber : une souche ne retient pas son essence. */
+  private readonly tombes: (Origine & Vec)[] = [];
+  private enleves: { de: unknown; liste: (Origine & Vec)[] } = { de: null, liste: [] };
+
+  /** Relit la simulation si elle a changé ; rend les places où le dessin n'est plus le même. */
+  suivre(etat: EtatJeu, t: number): Boite[] {
+    const s = etat.simulation;
+    if (!s || !etat.carte) {
+      if (!this.lu) return [];
+      this.lu = null;
+      return this.changer([], new Map(), etat);
+    }
+    const { lu } = this;
+    const meme = !!lu && lu.taches === s.taches && lu.stocks === s.stocks && lu.marques === s.marques && lu.ramasses === s.ramasses && lu.sauvages === etat.carte.sauvages;
+    // Les souches vieillissent même quand rien d'autre ne bouge.
+    if (lu && t - lu.a < (meme ? 5000 : CADENCE)) return [];
+    this.lu = { taches: s.taches, stocks: s.stocks, marques: s.marques, ramasses: s.ramasses, sauvages: etat.carte.sauvages, a: t };
+    const liste: Recoltee[] = [];
+    const designes: { x: number; y: number; r: number }[] = [];
+    if (s.taches.length) for (const { tache, avancement, abattage } of tachesMarquees(etat)) {
+      const sauvage = tache.sauvageId === undefined ? undefined : sauvageDe(etat, tache.sauvageId);
+      const plante = tache.exterieurId === undefined ? undefined : etat.exterieurs.find((e) => e.id === tache.exterieurId);
+      const cache = tache.sauvageId ?? tache.exterieurId;
+      if (!tache.fait) {
+        if (tache.genre !== 'glaner' && tache.genre !== 'deplacer_rocher') designes.push({ x: tache.x, y: tache.y, r: Math.max(0.55, tache.rayon + 0.25) });
+        continue;
+      }
+      const ou = sauvage ?? plante;
+      if (!ou || cache === undefined) continue;
+      const o: Origine = sauvage ? origineDe(sauvage) : { type: plante!.type, modele: plante!.modele, graine: plante!.graine, angle: plante!.angle, echelle: plante!.echelle ?? 1 };
+      const pose = (q: Partial<SujetRecolte> & Pick<SujetRecolte, 'quoi'>): Pose => poseRecolte(`r:${tache.id}`, ou, { ...o, part: 0, fin: 0, vers: abattage?.angle ?? 0, ...q });
+      if (abattage) {
+        if (!this.tombes.some((q) => q.x === ou.x && q.y === ou.y)) this.tombes.push({ ...o, x: ou.x, y: ou.y });
+        if (this.tombes.length > 40) this.tombes.shift();
+        const { debout, entaille, ebranche, debite } = abattage;
+        const [n, m] = [CRANS.entame, CRANS.couche];
+        const a = cran(entaille, n);
+        const [b, c] = [cran(ebranche, m), cran(debite, m)];
+        const suivante = debout ? (a < 1 ? pose({ quoi: 'entame', part: a + 1 / n }) : pose({ quoi: 'couche' })) : b < 1 ? pose({ quoi: 'couche', part: b + 1 / m }) : c < 1 ? pose({ quoi: 'couche', part: 1, fin: c + 1 / m }) : null;
+        liste.push({
+          pose: debout ? pose({ quoi: 'entame', part: Math.max(1 / n, a) }) : pose({ quoi: 'couche', part: b, fin: c }), cache, rayon: 8,
+          suite: [suivante, debout ? pose({ quoi: 'couche' }) : poseSouche('suite', ou, o, 0)].flatMap((q) => (q ? [q] : [])),
+        });
+      } else if (tache.genre === 'enlever_rocher' && sauvage) {
+        const k = cran(avancement, CRANS.rocher);
+        liste.push({ pose: pose({ quoi: 'rocher', part: k }), cache, rayon: 4, suite: k < 1 ? [pose({ quoi: 'rocher', part: k + 1 / CRANS.rocher })] : [] });
+      }
+    }
+    for (const q of marquesAuSol(etat)) {
+      const connue = this.origine(etat, q);
+      if (q.genre === 'terre_nue') {
+        const reste = Math.ceil(q.reste * CRANS.souche - 1e-6) / CRANS.souche;
+        if (reste > 0) liste.push({ pose: poseRecolte(`r:${q.id}`, q, { quoi: 'terre', type: '', modele: 0, graine: graineTexte(q.id) % 7, angle: 0, echelle: q.rayon, vers: 0, part: reste, fin: connue?.rocher ? 1 : 0 }), rayon: 3, suite: [] });
+        continue;
+      }
+      const o = connue ?? { type: '', modele: 0, graine: graineTexte(q.id) % 997, angle: 0, echelle: 1 };
+      liste.push({ pose: poseSouche(q.id, q, o, cran(1 - q.reste, CRANS.souche)), rayon: 2, suite: [] });
+    }
+    const pleins = new Map<string, number>();
+    for (const q of stocks(etat)) {
+      if (q.objetId !== undefined && q.capacite) {
+        const e = etat.exterieurs.find((x) => x.id === q.objetId);
+        if (e && SE_REMPLISSENT.has(e.type)) pleins.set(e.id, remplissage(q.occupe / q.capacite));
+      }
+      if (q.genre !== 'sol') continue;
+      const graine = graineTexte(q.id) % 7;
+      const base = { type: '', modele: 0, graine, angle: 0, echelle: 1, vers: 0, fin: 0 };
+      if (q.baluchon) {
+        liste.push({ pose: poseRecolte(`r:${q.id}`, q, { ...base, quoi: 'baluchon', part: Math.max(0.25, cran(q.occupe / SAC, 4)) }), rayon: 2, suite: [] });
+        continue;
+      }
+      // Un tas mêlé montre sa plus grosse part.
+      const [r, n] = Object.entries(q.contenu).filter(([, y]) => y! > 0).sort((a, b) => b[1]! - a[1]!)[0] ?? [];
+      if (r === undefined) continue;
+      liste.push({ pose: poseRecolte(`r:${q.id}`, q, { ...base, quoi: 'tas', type: r, part: quantiteDuPalier(r, paliersDeTas(r, n!)) }), rayon: 2.5, suite: [] });
+    }
+    this.designes = designes;
+    // Endroits déjà ramassés, en tout ou en partie, et pas encore regarnis.
+    const ramasses = (s.ramasses ?? []).map((e) => ({ x: e.x, y: e.y, id: e.id, n: piecesDe(etat, e.sauvageId === undefined ? undefined : sauvageDe(etat, e.sauvageId)) }));
+    return this.changer(liste, pleins, etat, designes, ramasses);
+  }
+
+  private changer(liste: readonly Recoltee[], pleins: ReadonlyMap<string, number>, etat: EtatJeu, designes: readonly { x: number; y: number; r: number }[] = [], ramasses: readonly { x: number; y: number; id: string; n: number }[] = []): Boite[] {
+    const places = new Map<string, { cle: string; zone: Boite }>();
+    const carre = (p: Vec, r: number): Boite => ({ x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r });
+    for (const q of liste) places.set(q.pose.id, { cle: q.pose.cle, zone: carre(q.pose, q.rayon) });
+    for (const [id, k] of pleins) places.set(`p:${id}`, { cle: String(k), zone: carre(etat.exterieurs.find((e) => e.id === id)!, 3) });
+    for (const q of designes) places.set(`d:${q.x},${q.y}`, { cle: '', zone: carre(q, 0) });
+    this.etatRamasses = ramasses.map((q) => `${q.id}:${q.n}`).join();
+    // Le dessin entoure l'arbre, l'endroit est à son pied.
+    for (const q of ramasses) places.set(`x:${q.id}`, { cle: String(q.n), zone: carre(q, 7) });
+    const zones: Boite[] = [];
+    for (const [id, q] of places) if (this.places.get(id)?.cle !== q.cle) zones.push(q.zone);
+    for (const [id, q] of this.places) if (!places.has(id)) zones.push(q.zone);
+    this.places = places;
+    this.liste = liste;
+    this.pleins = pleins;
+    return zones;
+  }
+
+  /** D'où vient une souche ou une terre nue : on le retrouve parmi ce que le travail a enlevés du pays. */
+  private origine(etat: EtatJeu, p: Vec): Origine | undefined {
+    const { sauvages } = etat.carte!;
+    if (this.enleves.de !== sauvages) {
+      const intact: EtatJeu = { ...etat, carte: { ...etat.carte!, sauvages: [] } };
+      this.enleves = { de: sauvages, liste: sauvages.flatMap((c) => {
+        const s = c.x === undefined ? sauvageDe(intact, c.id) : undefined;
+        return s && s.sorte !== 'buisson' ? [{ ...origineDe(s), x: s.x, y: s.y, rocher: s.sorte === 'rocher' }] : [];
+      }) };
+    }
+    const ici = (q: Vec): boolean => Math.hypot(q.x - p.x, q.y - p.y) < 0.3;
+    return this.tombes.find(ici) ?? this.enleves.liste.find(ici);
+  }
+}
+
+function origineDe(s: Parameters<typeof poseSauvage>[0]): Origine {
+  const p = poseSauvage(s);
+  return { type: s.type, modele: s.modele, graine: p.sujet.genre === 'sauvage' ? p.sujet.graine : 1, angle: p.angle, echelle: s.echelle };
+}
+const poseSouche = (id: string, ou: Vec, { type, graine, angle, echelle }: Origine, age: number): Pose => poseRecolte(`r:${id}`, ou, { quoi: 'souche', type, modele: 0, graine, angle, echelle, vers: 0, part: age, fin: 0 });

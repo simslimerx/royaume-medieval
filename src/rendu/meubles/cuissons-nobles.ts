@@ -4,24 +4,25 @@ import { ovale, rectangle, rectangleArrondi } from '../formes';
 import { PALETTE, alpha, assombrir, eclaircir } from '../palette';
 import { blocsPierre, carreaux } from '../textures';
 import { biseau, bomber, ombreContact, ombreInterne } from '../volume';
-import { braises, buche, chaudron, flammes, rangee, suieDuFond } from './feux';
+import { buchePour, chaudron, flammes, litDeFeu, petitBois, rangee, suieDuFond } from './feux';
 import { bouche, conduit, rouleau } from './fours';
 import { plateauDe, provision } from './objets';
 import { metalDe } from './finir';
 import { baguette, bouquet, dorure, etoile, gemme, lys, marbre, metal, perles, rinceau } from './ornements';
-import { type Ctx, type Plan, boule, eclairage, ferrure, filet, lustre, moellon, objetMeuble, patine, rivet } from './outils';
+import { type Ctx, type EtatFeu, type Plan, boule, eclairage, ferrure, filet, lustre, moellon, objetMeuble, patine, rivet } from './outils';
 import { bougie, chope, coupeDeFruits, couteau, ecuelle, miche, planchePain } from './vaisselle';
 
 /** Cuisson des niveaux 5 à 9. Deux formes : le fourneau (brique, pierre, marbre) et la grande cheminée (tournebroche, écu doré). */
 
 /** Trou de cuisson dans la plaque : cercle de fonte, braises et flamme au fond. */
-function trouDeFeu(ctx: Ctx, env: Env, x: number, y: number, r: number, bord: string, graine: number): void {
+function trouDeFeu(ctx: Ctx, env: Env, x: number, y: number, r: number, bord: string, graine: number, feu?: EtatFeu): void {
   const anneau = ovale(x, y, r, r, graine, 0.008, 0, 36);
   metal(ctx, anneau, bord, graine, { ep: 0.02 });
   const creux = ovale(x, y, r * 0.76, r * 0.76, graine, 0.01, 0, 32);
   remplir(ctx, creux, '#2a171a');
-  braises(ctx, creux, x, y, r * 0.66, r * 0.66, graine, 22, env.eteint);
-  if (!env.eteint) flammes(ctx, x, y, r * 0.42, r * 0.42, graine, env.temps);
+  litDeFeu(ctx, feu, creux, x, y, r * 0.66, r * 0.66, graine, 22, env.eteint);
+  if (feu === 'garni') petitBois(ctx, x, y, r * 0.36, r * 0.52, graine);
+  if (!env.eteint && !feu) flammes(ctx, x, y, r * 0.42, r * 0.42, graine, env.temps);
   // Croisillon qui porte les marmites.
   for (const a of [0.4, 0.4 + Math.PI / 2]) {
     const q = [{ x: x - Math.cos(a) * r * 0.82, y: y - Math.sin(a) * r * 0.82 }, { x: x + Math.cos(a) * r * 0.82, y: y + Math.sin(a) * r * 0.82 }];
@@ -174,10 +175,10 @@ export function fourneau(p: Plan) {
         dorure(ctx, rectangleArrondi(0, yp, plaque - 0.045, hp - 0.045, 0.02), rang === 1 ? '#85838d' : or, royal ? 0.018 : 0.013, true);
         const r = Math.min(0.155, (plaque / nb) * 0.42, hp * 0.4);
         const xs = Array.from({ length: nb }, (_, i) => (i - (nb - 1) / 2) * (plaque / nb) * 0.98);
-        xs.forEach((x, i) => trouDeFeu(ctx, env, x, yp, r, rang === 1 ? '#6d6b75' : or, graine + i));
+        xs.forEach((x, i) => trouDeFeu(ctx, env, x, yp, r, rang === 1 ? '#6d6b75' : or, graine + i, p.feu));
 
         for (const [i, x] of bouches.entries()) {
-          bouche(ctx, env, x, front, rang === 1 ? 0.62 : 0.54, royal ? eclaircir(mTeinte, 0.12) : rang === 1 ? eclaircir(brique, 0.1) : pierre, graine + 5 + i);
+          bouche(ctx, env, x, front, rang === 1 ? 0.62 : 0.54, royal ? eclaircir(mTeinte, 0.12) : rang === 1 ? eclaircir(brique, 0.1) : pierre, graine + 5 + i, p.feu);
           if (rang >= 2) dorure(ctx, rectangle(x, front - 0.075, 0.54, 0.15), or, royal ? 0.018 : 0.013, true);
           if (royal) etoile(ctx, x, front - 0.075, 0.05, 8, 0.5, eclaircir(or, 0.2), assombrir(or, 0.4));
         }
@@ -294,12 +295,12 @@ export function cheminee(p: Plan) {
         carreaux(ctx, ame, { teinte: '#7f4a3a', taille: 0.09, decale: true, graine });
         remplir(ctx, ovale(0, yf, l * 0.3, 0.24, graine, 0.15), alpha('#241a1e', 0.65));
         ombreInterne(ctx, ame, 0.16, 0.75);
-        braises(ctx, ame, 0, yf, l * 0.27, 0.19, graine, 70, env.eteint);
+        litDeFeu(ctx, p.feu, ame, 0, yf, l * 0.27, 0.19, graine, 70, env.eteint);
         const L = l * 0.36;
-        buche(ctx, -l * 0.06, yf - 0.1, L, 0.04, graine + 1, 0.12);
-        buche(ctx, l * 0.07, yf + 0.1, L, -0.05, graine + 2, 0.12);
-        buche(ctx, 0.02, yf, L * 0.8, 0.3, graine + 3, 0.1);
-        if (!env.eteint) {
+        buchePour(ctx, p.feu, -l * 0.06, yf - 0.1, L, 0.04, graine + 1, 0.12);
+        buchePour(ctx, p.feu, l * 0.07, yf + 0.1, L, -0.05, graine + 2, 0.12);
+        buchePour(ctx, p.feu, 0.02, yf, L * 0.8, 0.3, graine + 3, 0.1);
+        if (!env.eteint && !p.feu) {
           flammes(ctx, 0, yf, 0.27, 0.2, graine, env.temps);
           flammes(ctx, -l * 0.17, yf + 0.02, 0.19, 0.15, graine + 5, env.temps + 1);
           flammes(ctx, l * 0.17, yf - 0.01, 0.19, 0.15, graine + 8, env.temps + 2.3);

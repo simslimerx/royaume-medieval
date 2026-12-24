@@ -402,6 +402,19 @@ export const MOBILIER = {
     modeles: [{ nom: 'Nef de fer et de verre' }, { nom: 'Serre à lanternon' }, { nom: 'Voûte aux cercles de plomb' }],
   },
   // ---------------------------------------------------------------- Réserves d'extérieur
+  epouvantail: {
+    nom: 'Épouvantail',
+    categorie: 'mobilier',
+    niveau: 1,
+    mode: 'pose',
+    rayon: 0.75,
+    rayonPied: 0.15,
+    l: 1.5,
+    h: 0.5,
+    hauteur: 1.75,
+    modeles: [{ nom: 'Chapeau de paille' }, { nom: 'Vieux manteau' }, { nom: 'Tête de sac' }],
+    notice: 'Éloigne les oiseaux des champs autour de lui. Plante-le au milieu ou au bord de ce que tu as semé.',
+  },
   hutte_branches: {
     nom: 'Hutte de branches',
     categorie: 'mobilier',

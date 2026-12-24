@@ -1,16 +1,34 @@
 import { hacher } from '../alea';
-import type { ObjetScene, Vec } from '../contrat';
+import type { Env, ObjetScene, Vec } from '../contrat';
 import { contourEncre, petitsTraits, remplir, tracer } from '../encre';
-import { ovale, rectangle, rectangleArrondi } from '../formes';
+import { contourDentele, ovale, rectangle, rectangleArrondi } from '../formes';
 import { ombreCone } from '../exterieur/pinceaux';
+import { etatDe } from '../exterieur/saisons';
 import { type Ctx, bords, brins, filet, latte, leLong, moellon, onduler, plateau, poteau, rondin } from '../meubles/outils';
 import { PALETTE, alpha, assombrir, eclaircir, melanger, varierDe } from '../palette';
 import { bardeaux, chaume, paille, voilePeint } from '../textures';
 import { biseau, bomber, eclairerPan, ombreContact, ombreInterne, ombreSuspendue, ombreVolume } from '../volume';
-import { bloc, bosse, corde, dans, herbes, objet, ombreEntre, seau, tige } from './outils';
+import { bloc, bosse, corde, dans, herbes, objet, ombreEntre, sac, seau, tige } from './outils';
 import type { DemandePose, DessinPose } from './registre';
 
-/** Réserves en plein air : ce qu'on entasse dehors, et le grenier sur ses pieds. Capacité dans la fiche. */
+/**
+ * Réserves en plein air : ce qu'on entasse dehors, et le grenier sur ses pieds. Capacité dans la fiche.
+ * `plein` (0 à 1) règle le contenu ; à 0 il ne reste que le support, à 1 le dessin est celui d'une réserve pleine.
+ */
+
+/** Largeur et hauteur d'un tas, en part du tas plein : il s'étale vite, puis monte. */
+const ampleur = (plein: number): number => plein ** 0.42;
+const reduire = (forme: readonly Vec[], k: number): Vec[] => (k === 1 ? [...forme] : forme.map((p) => ({ x: p.x * k, y: p.y * k })));
+
+/** Emplacement foulé : terre nue aux bords perdus dans l'herbe, visible autour d'un tas entamé. */
+function aire(ctx: Ctx, env: Env, forme: readonly Vec[], teinte: string, graine: number): void {
+  ctx.save();
+  // La neige recouvre la terre nue comme le pré autour.
+  ctx.globalAlpha *= 1 - 0.8 * (etatDe(env)?.neige ?? 0);
+  for (const [k, a] of [[1.02, 0.3], [0.94, 0.4], [0.8, 0.35]] as const) remplir(ctx, contourDentele(reduire(forme, k), 0.05, graine + k * 10, 0.09), alpha(teinte, a));
+  petitsTraits(ctx, reduire(forme, 0.92), { graine, densite: 45, longueur: 0.05, desordre: 2, couleur: assombrir(teinte, 0.45), opacite: 0.45 });
+  ctx.restore();
+}
 
 /** Outil à long manche posé en travers : fourche ou pelle, la tête vers x négatif. */
 function outil(ctx: Ctx, x: number, y: number, angle: number, L: number, sorte: 'fourche' | 'pelle' | 'hache', graine: number): void {
@@ -35,14 +53,26 @@ export const bucher: DessinPose = (d) => {
   const x0 = modele === 2 ? -0.28 : 0;
   const pile = rectangle(x0, 0.08, large, h - 0.24);
   const toit = rectangle(x0, -0.2, large + 0.28, h - 0.42);
+  const plein = d.plein ?? 1;
+  // On empile d'un bout à l'autre, à pleine hauteur : la largeur garnie dit ce qui reste.
+  const garni = rectangle(x0 - (large * (1 - plein)) / 2, 0.08, large * plein, h - 0.24);
   const poteaux = [-1, 1].flatMap((s) => [-h / 2 + 0.1, 0.26].map((y) => ({ x: x0 + s * (large / 2 + 0.07), y })));
   return [
-    objet('exterieurBas', [pile], (ctx) => {
+    objet('exterieurBas', plein === 1 ? [pile] : plein ? [garni] : [], (ctx, env) => {
       herbes(ctx, pile, graine, 0.4);
-      remplir(ctx, pile, '#33221f');
+      if (plein < 1) {
+        // Terre battue, éclats d'écorce, et les deux rondins qui gardent le bois au sec.
+        aire(ctx, env, pile, '#6a4a33', graine);
+        for (let i = 0; i < 16; i++) latte(ctx, x0 + (hacher(graine, i, 61) - 0.5) * large * 0.96, 0.22 + hacher(graine, i, 62) * 0.36, 0.05 + 0.04 * hacher(graine, i, 63), 0.022, i % 3 ? '#c39a68' : '#7a5133', { angle: hacher(graine, i, 64) * 6, graine: graine + i, ep: 0.009 });
+        for (const y of [-0.16, 0.38]) {
+          ombreContact(ctx, rectangle(x0, y, large, 0.12), 0.05, 0.45);
+          rondin(ctx, x0, y, large, 0.12, d.nuance('#7a5537', 6, 0.1), { graine: graine + y * 10 });
+        }
+      }
+      if (plein) remplir(ctx, garni, '#33221f');
       // Deux lits : le lit du dessous dépasse, celui du dessus est décalé d'une demi-bûche.
       const n = Math.round(large / 0.17);
-      for (const lit of [0, 1]) for (let i = 0; i < n - lit; i++) {
+      for (const lit of [0, 1]) for (let i = 0; i < Math.round(n * plein) - lit; i++) {
         const g = graine + i * 5 + lit * 77;
         const w = (large / n) * (0.96 + 0.16 * hacher(g, 1));
         const x = x0 - large / 2 + (large * (i + 0.5 + lit * 0.5)) / n;
@@ -71,7 +101,7 @@ export const bucher: DessinPose = (d) => {
         outil(ctx, bx + 0.02, by - 0.26, 2.2, 0.62, 'hache', graine);
       }
     }, (ctx, env) => {
-      ombreVolume(ctx, pile, H * 0.55, env);
+      if (plein) ombreVolume(ctx, garni, H * 0.55, env);
       if (modele === 2) ombreVolume(ctx, ovale(l / 2 - 0.3, 0.1, 0.24, 0.23), 0.35, env);
     }),
     objet('exterieurHaut', [], (ctx) => {
@@ -119,40 +149,71 @@ export const meuleFoin: DessinPose = (d) => {
   const { fiche, graine, modele } = d;
   const { l, h, hauteur: H } = fiche;
   const teinte = d.nuance(d.teinte ?? ['#cfae4e', '#d8b55c', '#b9ac52'][modele]!, 1, 0.09);
+  const plein = d.plein ?? 1;
+  const k0 = plein ? ampleur(plein) : 0;
+  const H1 = H * k0;
+  /** Sol pelé sous la meule, brins oubliés. */
+  const place = (ctx: Ctx, env: Env, forme: readonly Vec[]): void => {
+    aire(ctx, env, forme, '#8a6a40', graine);
+    brins(ctx, Array.from({ length: 70 }, (_, i) => {
+      const a = hacher(graine, i, 71) * 6.283;
+      const q = Math.sqrt(hacher(graine, i, 72)) * 0.88;
+      return { x: Math.cos(a) * q * l * 0.44, y: Math.sin(a) * q * h * 0.42, a: hacher(graine, i, 73) * 6.283 };
+    }), teinte, graine, 0.1);
+  };
   if (modele === 1) {
-    const etage = (k: number): Vec[] => onduler(rectangleArrondi(0, 0, (l - 0.7) * 1 + 0.55 * k, (h - 0.55) * (0.15 + 0.85 * k), 0.34 * k + 0.04), 0.02 * k, graine, 0.12);
-    return [objet('exterieurBas', [etage(1)], (ctx) => {
-      herbes(ctx, etage(1.02), graine, 0.5);
-      coifferMeule(ctx, etage, teinte, graine);
+    const entier = (k: number): Vec[] => onduler(rectangleArrondi(0, 0, (l - 0.7) * 1 + 0.55 * k, (h - 0.55) * (0.15 + 0.85 * k), 0.34 * k + 0.04), 0.02 * k, graine, 0.12);
+    const etage = (k: number): Vec[] => reduire(entier(k), k0);
+    return [objet('exterieurBas', plein ? [etage(1)] : [], (ctx, env) => {
+      herbes(ctx, entier(1.02), graine, 0.5);
+      if (plein < 1) {
+        // Claie de perches qui tient le foin hors de l'humidité.
+        place(ctx, env, entier(1));
+        for (const y of [-0.42, 0.42]) rondin(ctx, 0, y, l - 0.5, 0.09, '#7a5537', { graine: graine + y * 10 });
+        for (let i = 0; i < 7; i++) rondin(ctx, -0.6 + i * 0.2, 0, h - 0.8, 0.075, d.nuance('#9a6f46', 20 + i, 0.12), { angle: Math.PI / 2 + (hacher(graine, i, 74) - 0.5) * 0.08, graine: graine + i });
+      }
+      if (plein) coifferMeule(ctx, etage, teinte, graine);
       // Sangles lestées de pierres de chaque côté.
       for (const x of [-0.5, 0.02, 0.52]) {
         const y = h / 2 - 0.22;
-        corde(ctx, [{ x: x - 0.03, y: -y }, { x: x + 0.02, y: -0.3 }, { x: x + 0.02, y: 0.3 }, { x: x - 0.02, y }], 0.034, '#97683a');
+        if (Math.abs(x) < (l * k0) / 2 - 0.2) corde(ctx, [{ x: x - 0.03, y: -y }, { x: x + 0.02, y: -0.3 }, { x: x + 0.02, y: 0.3 }, { x: x - 0.02, y }], 0.034, '#97683a');
         for (const s of [-1, 1]) moellon(ctx, ovale(x - 0.025, s * (y + 0.05), 0.095, 0.08, graine + x * 9 + s, 0.12), PALETTE.pierreGrise, graine + x * 7 + s, { rond: true });
       }
     }, (ctx, env) => {
-      ombreVolume(ctx, etage(0.95), H * 0.5, env);
-      ombreEntre(ctx, etage(0.4), H * 0.5, H * 0.8, env);
+      if (!plein) return ombreVolume(ctx, rectangle(0, 0, l - 0.6, h - 0.85), 0.12, env);
+      ombreVolume(ctx, etage(0.95), H1 * 0.5, env);
+      ombreEntre(ctx, etage(0.4), H1 * 0.5, H1 * 0.8, env);
     })];
   }
   const R = l / 2 - 0.12;
   // La meule entamée a perdu une tranche, vers y positif.
-  const etage = (k: number): Vec[] => {
+  const entier = (k: number): Vec[] => {
     const o = onduler(ovale(0, 0, R * k, (h / 2 - 0.12) * k, graine, 0.03, 0, 44), 0.025 * k, graine, 0.12);
     return modele === 0 ? o : [...o.filter((p) => { const a = Math.atan2(p.y, p.x); return a < 0.55 || a > 1.75; })].concat().sort((p, q) => ((Math.atan2(p.y, p.x) - 1.75 + 12.566) % 6.283) - ((Math.atan2(q.y, q.x) - 1.75 + 12.566) % 6.283)).concat({ x: 0.03, y: 0.05 });
   };
-  return [objet('exterieurBas', [etage(1)], (ctx) => {
-    herbes(ctx, etage(1.02), graine, 0.45);
-    if (modele === 2) {
+  // Entamée, la meule se resserre autour de sa perche.
+  const pivot = modele ? -0.12 : 0;
+  const etage = (k: number): Vec[] => (k0 === 1 ? entier(k) : entier(k).map((p) => ({ x: pivot + (p.x - pivot) * k0, y: pivot + (p.y - pivot) * k0 })));
+  return [objet('exterieurBas', plein ? [etage(1)] : [], (ctx, env) => {
+    herbes(ctx, entier(1.02), graine, 0.45);
+    if (plein < 1) {
+      place(ctx, env, ovale(0, 0, R, h / 2 - 0.12, graine, 0.03, 0, 44));
+      if (!plein) {
+        // Couronne de pierres au pied de la perche.
+        for (let i = 0; i < 7; i++) moellon(ctx, ovale(pivot + Math.cos(i * 0.9) * 0.19, pivot + Math.sin(i * 0.9) * 0.18, 0.085, 0.065, graine + i, 0.12, i * 0.9 + 1.57, 11), PALETTE.pierre, graine + i, { rond: true });
+      }
+    }
+    if (modele === 2 && plein) {
       // Foin tombé au pied de la coupe.
       brins(ctx, Array.from({ length: 90 }, (_, i) => ({ x: 0.33 + (hacher(graine, i, 1) - 0.5) * 0.75, y: 0.6 + (hacher(graine, i, 2) - 0.5) * 0.6, a: hacher(graine, i, 3) * 6.283 })), teinte, graine, 0.13);
     }
-    coifferMeule(ctx, etage, teinte, graine);
+    if (plein) coifferMeule(ctx, etage, teinte, graine);
     if (modele === 2) {
       // Coupe franche : tranche plus sombre le long des deux faces.
-      const c = { x: 0.03, y: 0.05 };
-      for (const a of [0.55, 1.75]) {
-        const b = { x: Math.cos(a) * R * 0.97, y: Math.sin(a) * R * 0.97 };
+      const vers = (p: Vec): Vec => (k0 === 1 ? p : { x: pivot + (p.x - pivot) * k0, y: pivot + (p.y - pivot) * k0 });
+      const c = vers({ x: 0.03, y: 0.05 });
+      if (plein) for (const a of [0.55, 1.75]) {
+        const b = vers({ x: Math.cos(a) * R * 0.97, y: Math.sin(a) * R * 0.97 });
         filet(ctx, [c, b], alpha(PALETTE.fondOmbre, 0.4), 0.12);
         filet(ctx, [c, b], assombrir(teinte, 0.7), 0.035);
       }
@@ -160,18 +221,25 @@ export const meuleFoin: DessinPose = (d) => {
     }
     // Perche plantée au cœur, tortillon de paille noué autour.
     const s = { x: modele ? -0.12 : 0, y: modele ? -0.12 : 0 };
-    bosse(ctx, ovale(s.x, s.y, 0.17, 0.165, graine, 0.06), eclaircir(teinte, 0.3), graine, { ep: 0.024, ombre: 0.06 });
-    filet(ctx, ovale(s.x, s.y, 0.115, 0.11, graine, 0.05), '#97683a', 0.028, true);
+    if (plein) {
+      bosse(ctx, ovale(s.x, s.y, 0.17, 0.165, graine, 0.06), eclaircir(teinte, 0.3), graine, { ep: 0.024, ombre: 0.06 });
+      filet(ctx, ovale(s.x, s.y, 0.115, 0.11, graine, 0.05), '#97683a', 0.028, true);
+    }
     poteau(ctx, s.x, s.y, 0.11, '#a9764a', graine, true);
     if (modele === 0) for (let i = 0; i < 4; i++) {
       // Cordes qui descendent en croix, lestées.
       const a = 0.6 + (i / 4) * 6.283;
-      corde(ctx, [{ x: Math.cos(a) * 0.17, y: Math.sin(a) * 0.17 }, { x: Math.cos(a + 0.05) * R * 0.6, y: Math.sin(a + 0.05) * R * 0.6 }, { x: Math.cos(a) * R, y: Math.sin(a) * R }], 0.028, '#97683a');
-      moellon(ctx, ovale(Math.cos(a) * (R + 0.03), Math.sin(a) * (R + 0.03), 0.085, 0.075, graine + i, 0.12), PALETTE.pierreGrise, graine + i, { rond: true });
+      const Rc = R * k0;
+      if (!plein) break;
+      if (Rc > 0.45) corde(ctx, [{ x: Math.cos(a) * 0.17, y: Math.sin(a) * 0.17 }, { x: Math.cos(a + 0.05) * Rc * 0.6, y: Math.sin(a + 0.05) * Rc * 0.6 }, { x: Math.cos(a) * Rc, y: Math.sin(a) * Rc }], 0.028, '#97683a');
+      moellon(ctx, ovale(Math.cos(a) * (Rc + 0.03), Math.sin(a) * (Rc + 0.03), 0.085, 0.075, graine + i, 0.12), PALETTE.pierreGrise, graine + i, { rond: true });
     }
   }, (ctx, env) => {
-    ombreVolume(ctx, etage(0.97), H * 0.3, env);
-    ombreCone(ctx, etage(0.95), H * 0.3, H, env);
+    // La perche reste debout, quoi qu'il reste autour.
+    if (plein < 1) ombreVolume(ctx, ovale(pivot, pivot, 0.05, 0.05, 1, 0, 0, 10), H, env);
+    if (!plein) return;
+    ombreVolume(ctx, etage(0.97), H1 * 0.3, env);
+    ombreCone(ctx, etage(0.95), H1 * 0.3, H1, env);
   })];
 };
 
@@ -183,9 +251,11 @@ export const tasPierres: DessinPose = (d) => {
   const teinte = d.nuance(d.teinte ?? [PALETTE.pierreGrise, PALETTE.pierreClaire, PALETTE.pierre][modele]!, 1, 0.08);
   const emprise = ovale(0, 0, l * 0.44, h * 0.42);
   const caisse = rectangle(0, 0, l - 0.1, h - 0.1);
+  const plein = d.plein ?? 1;
+  const k0 = plein ? ampleur(plein) : 0;
   /** Tas en vrac : du pied vers le sommet, les pierres du haut sont plus claires et posées sur les autres. */
-  const vrac = (ctx: Ctx, rx: number, ry: number): void => {
-    const n = 60;
+  const vrac = (ctx: Ctx, rx0: number, ry0: number): void => {
+    const [n, rx, ry] = [Math.round(60 * plein), rx0 * k0, ry0 * k0];
     remplir(ctx, ovale(0, 0, rx * 1.02, ry * 1.02, graine, 0.06), assombrir(teinte, 0.62));
     for (let i = 0; i < n; i++) {
       const g = graine + i * 3;
@@ -200,10 +270,21 @@ export const tasPierres: DessinPose = (d) => {
       moellon(ctx, f, clair > 0 ? eclaircir(c, clair) : assombrir(c, -clair), g, { ep: 0.028 });
     }
   };
-  return [objet('exterieurBas', [modele ? caisse : emprise], (ctx) => {
+  // Cales de bois et blocs, du fond vers le devant, puis le second lit.
+  const [w, t] = [(l - 0.16) / 3, (h - 0.2) / 3];
+  const poses = Math.round(12 * plein);
+  return [objet('exterieurBas', modele === 2 || (modele && plein) ? [caisse] : plein ? [reduire(emprise, k0)] : [], (ctx, env) => {
+    if (plein < 1 && modele < 2) aire(ctx, env, modele ? caisse : emprise, '#7d6a52', graine);
     if (modele === 0) {
       herbes(ctx, emprise, graine, 0.6);
-      vrac(ctx, l * 0.38, h * 0.36);
+      if (plein) vrac(ctx, l * 0.38, h * 0.36);
+      // Éclats restés au sol, et le rond de grosses pierres qui borne la place.
+      if (plein < 1) for (let i = 0; i < 14; i++) {
+        const a = hacher(graine, i, 81) * 6.283;
+        const q = k0 + (0.95 - k0) * hacher(graine, i, 82);
+        const r = 0.025 + 0.035 * hacher(graine, i, 83);
+        moellon(ctx, ovale(Math.cos(a) * l * 0.4 * q, Math.sin(a) * h * 0.38 * q, r, r * 0.8, graine + i, 0.15, a, 9), teinte, graine + i + 200, { rond: true, ep: 0.015 });
+      }
     } else if (modele === 1) {
       // Blocs équarris : trois rangs au sol, deux dessus en quinconce, un ciseau oublié.
       const cale = (y: number): void => latte(ctx, 0, y, l - 0.08, 0.1, '#8a5a38', { graine: graine + y, ep: 0.026 });
@@ -215,11 +296,11 @@ export const tasPierres: DessinPose = (d) => {
         moellon(ctx, f, eclaircir(teinte, k), g, { ep: 0.03 });
         petitsTraits(ctx, f, { graine: g, densite: 60, longueur: 0.05, angle: 0.8, desordre: 0.3, opacite: 0.3 });
       };
-      const [w, t] = [(l - 0.16) / 3, (h - 0.2) / 3];
-      for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) poser((i - 1) * w, (j - 1) * t, w, t, graine + i + j * 5, 0);
+      for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) if (i + j * 3 < poses) poser((i - 1) * w, (j - 1) * t, w, t, graine + i + j * 5, 0);
       const manque = Math.floor(d.tirage(4) * 4);
-      for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) if (j * 2 + i !== manque) poser((i - 0.5) * w, (j - 0.5) * t, w, t, graine + 40 + i + j * 3, 0.16);
-      const o = { x: ((manque % 2) - 0.5) * w, y: (Math.floor(manque / 2) - 0.5) * t };
+      for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) if (j * 2 + i !== manque && 9 + j * 2 + i - (j * 2 + i > manque ? 1 : 0) < poses) poser((i - 0.5) * w, (j - 0.5) * t, w, t, graine + 40 + i + j * 3, 0.16);
+      // Le marteau traîne à la place du prochain bloc.
+      const o = poses < 9 ? { x: ((poses % 3) - 1) * w, y: (Math.floor(poses / 3) - 1) * t } : { x: ((manque % 2) - 0.5) * w, y: (Math.floor(manque / 2) - 0.5) * t };
       dans(ctx, o.x, o.y, 0.5, () => {
         latte(ctx, 0.03, 0, 0.26, 0.04, '#c4955c', { graine, ep: 0.018 });
         bloc(ctx, rectangleArrondi(-0.11, 0, 0.09, 0.16, 0.015), eclaircir(PALETTE.fer, 0.25), graine, { ep: 0.02, biseau: 0.02 });
@@ -227,10 +308,11 @@ export const tasPierres: DessinPose = (d) => {
     } else {
       herbes(ctx, caisse, graine, 0.45);
       remplir(ctx, caisse, '#5a4636');
+      if (plein < 1) petitsTraits(ctx, caisse, { graine, densite: 60, longueur: 0.05, desordre: 2, couleur: '#a08a6a', opacite: 0.5 });
       ctx.save();
       tracer(ctx, caisse);
       ctx.clip();
-      vrac(ctx, l * 0.42, h * 0.42);
+      if (plein) vrac(ctx, l * 0.42, h * 0.42);
       ctx.restore();
       ombreInterne(ctx, caisse, 0.12, 0.45);
       const bois = d.nuance('#80573a', 5, 0.12);
@@ -242,11 +324,17 @@ export const tasPierres: DessinPose = (d) => {
     }
   }, (ctx, env) => {
     if (modele === 0) {
-      ombreVolume(ctx, emprise, H * 0.35, env);
-      ombreCone(ctx, emprise, H * 0.35, H, env);
+      if (!plein) return;
+      ombreVolume(ctx, reduire(emprise, k0), H * k0 * 0.35, env);
+      ombreCone(ctx, reduire(emprise, k0), H * k0 * 0.35, H * k0, env);
+    } else if (modele === 1 && plein < 1) {
+      for (const y of [-0.42, 0.42]) ombreVolume(ctx, rectangle(0, y, l - 0.08, 0.1), 0.08, env);
+      for (let i = 0; i < Math.min(9, poses); i++) ombreVolume(ctx, rectangle(((i % 3) - 1) * w, (Math.floor(i / 3) - 1) * t, w, t), H * 0.55, env);
+      if (poses > 9) ombreEntre(ctx, rectangle(0, -t / 2, w * Math.min(2, poses - 9), t), H * 0.55, H, env);
     } else {
       ombreVolume(ctx, caisse, H * 0.55, env);
-      ombreEntre(ctx, rectangle(0, 0, l * 0.62, h * 0.6), H * 0.55, H, env);
+      // Au-dessus des rondins, seulement ce qui dépasse.
+      if (plein === 1) ombreEntre(ctx, rectangle(0, 0, l * 0.62, h * 0.6), H * 0.55, H, env);
     }
   })];
 };
@@ -296,13 +384,20 @@ export const tasSable: DessinPose = (d) => {
   const argile = d.nuance('#b0683f', 2, 0.08);
   const bac = rectangle(0, 0, l - 0.08, h - 0.08);
   const libre = onduler(ovale(-0.03, 0, l * 0.45, h * 0.42, graine, 0.07), 0.02, graine, 0.1);
-  return [objet('exterieurBas', [modele ? bac : libre], (ctx) => {
+  const plein = d.plein ?? 1;
+  const k0 = plein ? ampleur(plein) : 0;
+  /** Tas resserré autour de (cx, cy), à mesure qu'on y puise. */
+  const reste = (forme: Vec[], cx = 0, cy = 0): Vec[] => (k0 === 1 ? forme : forme.map((p) => ({ x: cx + (p.x - cx) * k0, y: cy + (p.y - cy) * k0 })));
+  return [objet('exterieurBas', modele ? [bac] : plein ? [reste(libre)] : [], (ctx, env) => {
     if (modele === 0) {
       herbes(ctx, libre, graine, 0.35);
+      if (plein < 1) aire(ctx, env, libre, '#a98a58', graine);
       // Sable répandu tout autour.
       remplir(ctx, libre.map((p) => ({ x: p.x * 1.05, y: p.y * 1.06 })), alpha(sable, 0.5));
-      tasMeuble(ctx, libre, sable, graine, false);
-      filet(ctx, libre, alpha(assombrir(sable, 0.68), 0.85), 0.024, true);
+      if (plein) {
+        tasMeuble(ctx, reste(libre), sable, graine, false);
+        filet(ctx, reste(libre), alpha(assombrir(sable, 0.68), 0.85), 0.024, true);
+      }
       outil(ctx, 0.26, 0.12, -0.75, 1.05, 'pelle', graine);
       seau(ctx, -l / 2 + 0.22, h / 2 - 0.24, 0.16, '#a5703f', graine);
       return;
@@ -310,20 +405,31 @@ export const tasSable: DessinPose = (d) => {
     herbes(ctx, bac, graine, 0.45);
     remplir(ctx, bac, assombrir(modele === 1 ? argile : sable, 0.5));
     const bois = d.nuance('#96683f', 5, 0.12);
-    if (modele === 1) tasMeuble(ctx, onduler(rectangleArrondi(0, 0, l - 0.24, h - 0.24, 0.12), 0.015, graine), argile, graine, true);
-    else for (const s of [-1, 1]) tasMeuble(ctx, onduler(rectangleArrondi(s * (l / 4 - 0.02), 0, l / 2 - 0.16, h - 0.24, 0.12), 0.015, graine + s), s < 0 ? sable : argile, graine + s, s > 0);
+    if (plein < 1) {
+      // Fond de planches, sali par ce qu'on y a gardé.
+      plateau(ctx, 0, 0, l - 0.12, h - 0.12, 6, assombrir(bois, 0.12), { graine: graine + 8, usure: 0.8 });
+      for (const s of modele === 1 ? [0] : [-1, 1]) {
+        const c = s < 0 ? sable : argile;
+        const f = rectangleArrondi(s * (l / 4 - 0.02), 0, (s ? l / 2 : l) - 0.2, h - 0.22, 0.1);
+        remplir(ctx, contourDentele(f, 0.04, graine + s, 0.08), alpha(c, 0.28));
+        petitsTraits(ctx, f, { graine: graine + s, densite: 90, longueur: 0.035, desordre: 2, couleur: c, opacite: 0.8 });
+      }
+    }
+    if (plein && modele === 1) tasMeuble(ctx, reste(onduler(rectangleArrondi(0, 0, l - 0.24, h - 0.24, 0.12), 0.015, graine)), argile, graine, true);
+    else if (plein) for (const s of [-1, 1]) tasMeuble(ctx, reste(onduler(rectangleArrondi(s * (l / 4 - 0.02), 0, l / 2 - 0.16, h - 0.24, 0.12), 0.015, graine + s), s * (l / 4 - 0.02)), s < 0 ? sable : argile, graine + s, s > 0);
     ombreInterne(ctx, bac, 0.12, 0.35);
     for (const s of [-1, 1]) latte(ctx, 0, s * (h / 2 - 0.07), l - 0.06, 0.11, d.nuance(bois, 10 + s, 0.1), { graine: graine + s, usure: d.usure, ep: 0.028, relief: 1 });
     for (const x of modele === 1 ? [-1, 1] : [-1, 0, 1]) latte(ctx, x * (l / 2 - 0.07), 0, h - 0.24, 0.1, d.nuance(bois, 13 + x, 0.1), { angle: Math.PI / 2, graine: graine + 5 + x, usure: d.usure, ep: 0.028, relief: 1 });
     for (const x of [-1, 1]) for (const y of [-1, 1]) poteau(ctx, x * (l / 2 - 0.07), y * (h / 2 - 0.07), 0.14, eclaircir(bois, 0.2), graine);
     if (modele === 1) {
       // Pains d'argile moulés sur le bord, et la pelle plantée.
-      for (let i = 0; i < 3; i++) bloc(ctx, rectangleArrondi(-0.45 + i * 0.2, 0.36 + (hacher(graine, i) - 0.5) * 0.05, 0.17, 0.12, 0.02, (hacher(graine, i, 1) - 0.5) * 0.3), eclaircir(argile, 0.18), graine + i, { ep: 0.022, biseau: 0.025 });
+      for (let i = 0; i < Math.ceil(plein * 3); i++) bloc(ctx, rectangleArrondi(-0.45 + i * 0.2, 0.36 + (hacher(graine, i) - 0.5) * 0.05, 0.17, 0.12, 0.02, (hacher(graine, i, 1) - 0.5) * 0.3), eclaircir(argile, 0.18), graine + i, { ep: 0.022, biseau: 0.025 });
       outil(ctx, 0.3, -0.04, 2.35, 0.95, 'pelle', graine);
     } else seau(ctx, 0, h / 2 - 0.36, 0.15, '#a5703f', graine);
   }, (ctx, env) => {
-    if (modele === 0) ombreCone(ctx, libre, 0, H, env);
-    else ombreVolume(ctx, bac, H * 0.7, env);
+    if (modele === 0) {
+      if (plein) ombreCone(ctx, reste(libre), 0, H * k0, env);
+    } else ombreVolume(ctx, bac, H * 0.7, env);
   })];
 };
 
@@ -353,6 +459,9 @@ export const grenierPilotis: DessinPose = (d): ObjetScene[] => {
   const bas = cy + cote / 2 - 0.2;
   const haut = -h / 2;
   const my = (haut + bas) / 2;
+  // Un sac par quart, un petit pour le huitième qui reste ; aucun si `plein` n'est pas donné.
+  const quarts = (d.plein ?? 0) * 4;
+  const sacs = [-0.42, 0.42, -0.68, 0.68].slice(0, Math.ceil(quarts)).map((x, i) => ({ x, y: h / 2 - 0.15, r: i + 1 <= quarts ? 0.145 : 0.095 }));
   const toitForme = modele === 2 ? ovale(0, cy - 0.06, T * 0.98, T * 0.95, graine, 0.015, 0, 48) : rectangle(0, my, l, bas - haut);
   return [
     objet('exterieurBas', pilotis.map((p) => ovale(p.x, p.y, 0.16, 0.16)), (ctx) => {
@@ -385,12 +494,17 @@ export const grenierPilotis: DessinPose = (d): ObjetScene[] => {
       echelle(ctx, cy + cote / 2 + 0.03, h / 2, d.nuance('#8f623d', 7, 0.1), graine);
       const s = d.tirage(8) < 0.5 ? -1 : 1;
       const grain = ovale(s * 0.23, cy + cote / 2 - 0.02, 0.075, 0.03, graine, 0.2);
-      remplir(ctx, grain, '#e2b950');
-      filet(ctx, grain, alpha(PALETTE.encreDouce, 0.7), 0.01, true);
+      if (d.plein !== 0) {
+        remplir(ctx, grain, '#e2b950');
+        filet(ctx, grain, alpha(PALETTE.encreDouce, 0.7), 0.01, true);
+      }
+      // Le toit cache le grain : quand on suit la réserve, des sacs au pied de l'échelle en donnent la mesure.
+      sacs.forEach((q, i) => sac(ctx, q.x, q.y, q.r, s * 0.4 + i * 1.3, graine + i * 3, i % 2 ? '#e2b950' : undefined));
     }, (ctx, env) => {
       for (const p of pilotis) ombreVolume(ctx, ovale(p.x, p.y, 0.1, 0.1), H * 0.3, env);
       ombreEntre(ctx, corps, H * 0.25, H * 0.65, env);
       for (const s of [-1, 1]) ombreVolume(ctx, rectangle(s * 0.18, h / 2 - 0.12, 0.05, 0.24), 0.3, env);
+      for (const q of sacs) ombreVolume(ctx, ovale(q.x, q.y, q.r * 0.95, q.r * 0.85), 0.3, env);
     }),
     objet('exterieurHaut', [], (ctx) => {
       ombreContact(ctx, toitForme, 0.12, 0.55);

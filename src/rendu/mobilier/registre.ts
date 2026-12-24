@@ -1,5 +1,6 @@
 import type { MobilierPose, MobilierTrace, TexteLibre } from '../../donnees/mobilier';
 import type { ObjetScene, Vec } from '../contrat';
+import type { EtatFeu } from '../meubles/outils';
 
 /** Ce que reçoit une fonction de dessin d'objet posé : elle dessine autour de (0, 0), sans rotation. */
 export interface DemandePose {
@@ -9,6 +10,10 @@ export interface DemandePose {
   teinte?: string;
   /** Objet mural sans mur : couché par terre, éteint. Lu par l'enseigne et la lanterne murale. */
   decroche?: boolean;
+  /** Réserves du dehors : part remplie, déjà ramenée au huitième. Absente = pleine. */
+  plein?: number;
+  /** Brasero éteint : bûches neuves prêtes, ou cendres froides seules. Absent = il brûle la nuit. */
+  feu?: EtatFeu;
   /** Surface à écrire du modèle choisi, si l'objet en a une, et ce que le joueur y a écrit. */
   surface?: TexteLibre;
   texte?: string;

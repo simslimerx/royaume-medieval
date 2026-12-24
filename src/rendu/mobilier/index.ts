@@ -2,6 +2,7 @@ import { MOBILIER, ficheMobilier, texteLibreDe } from '../../donnees/mobilier';
 import { hacher } from '../alea';
 import type { ObjetScene, Vec } from '../contrat';
 import { boite } from '../formes';
+import type { EtatFeu } from '../meubles/outils';
 import { varierDe } from '../palette';
 import { placer } from '../volume';
 import { abreuvoir, fontaine, puits } from './eau';
@@ -15,6 +16,7 @@ import { ruchePaille, rucheTronc, rucherPlanches } from './ruches';
 import { grandeSerre, petiteSerre } from './serres';
 import type { DessinPose, DessinTrace } from './registre';
 import { hutteBranches } from './abris';
+import { epouvantail } from './epouvantail';
 import { bancJardin } from './bancs';
 import { enseigne, horlogePublique, panneau } from './signes';
 import { clotureTressee, fanions, grilleFer, guirlandeLanternes, palissade } from './traces';
@@ -49,6 +51,7 @@ const POSES: Record<Ids<'pose'>, DessinPose> = {
   rucher_planches: rucherPlanches,
   petite_serre: petiteSerre,
   grande_serre: grandeSerre,
+  epouvantail,
   hutte_branches: hutteBranches,
   bucher,
   meule_foin: meuleFoin,
@@ -74,9 +77,14 @@ const TRACES: Record<Ids<'trace'>, DessinTrace> = {
 const choisirModele = (demande: number | undefined, graine: number, nb: number): number =>
   demande === undefined ? Math.floor(hacher(graine, 91) * nb) : ((Math.floor(demande) % nb) + nb) % nb;
 
+/** Part remplie au huitième près : vide seulement si rien ne reste, pleine seulement si rien ne manque. */
+const huitieme = (part: number): number => (part > 0 ? (part >= 1 ? 1 : Math.max(1, Math.min(7, Math.round(part * 8))) / 8) : 0);
+
 /**
  * Objet posé ; (x, y) = centre au sol, ou point de fixation sur le mur (`contreMur`).
  * Le dos de l'objet est son bord y négatif. Sans graine, elle vient de la position.
+ * `plein` : part remplie d'une réserve du dehors, de 0 (vide) à 1, dessinée par huitièmes ; absent = pleine. Sans effet ailleurs.
+ * `feu` : brasero qui ne brûle pas, `garni` de bûches ou `vide` (cendres froides), sans lumière ; absent = comme avant. Sans effet ailleurs.
  * `decroche` : objet mural qui a perdu son mur (enseigne, lanterne murale), posé à plat par terre et éteint ; sans effet ailleurs.
  * `texte` : ce que le joueur a écrit, pour les objets dont la fiche porte `texteLibre` ; ignoré ailleurs.
  */
@@ -85,7 +93,7 @@ export function creerMobilier(
   x: number,
   y: number,
   angle: number,
-  options: { graine?: number; modele?: number; echelle?: number; teinte?: string; texte?: string; decroche?: boolean } = {},
+  options: { graine?: number; modele?: number; echelle?: number; teinte?: string; texte?: string; decroche?: boolean; plein?: number; feu?: EtatFeu } = {},
 ): ObjetScene[] {
   const fiche = ficheMobilier(type);
   if (!fiche || fiche.mode !== 'pose') throw new Error(`Mobilier à poser inconnu : ${type}`);
@@ -99,6 +107,8 @@ export function creerMobilier(
     modele,
     teinte: options.teinte,
     decroche: options.decroche,
+    feu: options.feu,
+    ...(options.plein === undefined ? {} : { plein: huitieme(options.plein) }),
     surface,
     texte: options.texte,
     usure: 0.15 + 0.7 * tirage(0),

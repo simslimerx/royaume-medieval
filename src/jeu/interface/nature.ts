@@ -2,6 +2,7 @@ import type { TypeLieu } from '../../carte/contrat';
 import { ficheExterieur } from '../../donnees/exterieur';
 import { LIEUX, ROCHERS } from '../../donnees/nature';
 import { PHRASES_SAUVAGES, boiteTerrain, estAMoi, estBuisson, lieuxDe, lieuxDecouverts, sauvageDe } from '../../modele';
+import { recolteActive } from '../../simulation';
 import type { CibleNature, EtatJeu } from '../contrat';
 
 /** Ce que l'interface dit de la nature sauvage et des lieux à découvrir. */
@@ -24,8 +25,10 @@ export function direNature(etat: EtatJeu, c: CibleNature, visite = false): DitNa
   const s = sauvageDe(etat, c.sauvageId);
   if (!s) return null;
   const titre = ficheExterieur(s.type)?.nom ?? ROCHES[s.type]?.nom ?? { arbre: 'Arbre', rocher: 'Rocher', buisson: 'Buisson' }[s.sorte];
+  if (s.sorte !== 'buisson' && recolteActive(etat)) return { titre, phrase: `En Agir, touche ${s.sorte === 'arbre' ? 'cet arbre' : 'ce rocher'} pour savoir quoi en faire.`, buisson: false };
   if (s.sorte !== 'buisson') return { titre, phrase: PHRASES_SAUVAGES[s.sorte], buisson: false };
   if (!estBuisson(s)) return { titre, phrase: 'Ces herbes ne gênent pas : elles disparaissent quand on bâtit dessus.', buisson: false };
+  if (visite && recolteActive(etat)) return { titre, phrase: 'En Agir, touche ce buisson pour le cueillir ou le couper.', buisson: false };
   if (visite && estAMoi(etat, s.x, s.y)) return { titre, phrase: 'Ce buisson gêne pour bâtir : coupe-le dans Construire, onglet Terrain.', buisson: false };
   return estAMoi(etat, s.x, s.y) ? { titre, phrase: 'Ce buisson gêne pour bâtir : tu peux le couper à la serpe.', buisson: true } : { titre, phrase: 'Ce buisson n’est pas sur ton terrain.', buisson: false };
 }

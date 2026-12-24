@@ -1,4 +1,6 @@
 import type { IdMetier } from '../donnees/metiers';
+import { ficheExterieur } from '../donnees/exterieur';
+import { MEUBLES } from '../donnees/meubles';
 import type { IdRessource } from '../donnees/ressources';
 import { DUREE_JOUR_S, type EtatJeu } from '../jeu/contrat';
 import { poseMonde } from '../modele';
@@ -9,8 +11,8 @@ import type { Personne as Apparence } from '../rendu/personnages/apparence';
 import type { OptionsPersonne } from '../rendu/personnages/dessin';
 import { POSES, type Pose as PoseDessin } from '../rendu/personnages/poses';
 import type { Objet, Role } from '../rendu/personnages/roles';
-import type { Contenu, GenreTravail, Personne } from './contrat';
-import { FOULE } from './donnees/besoins';
+import type { Besoin, Chantier, Contenu, GenreTravail, Personne } from './contrat';
+import { FOULE, SANTE, SIGNES } from './donnees/besoins';
 import { type Grille, coutEn, ecartAuMur } from './grille';
 import { type Monde, entrees, froideur } from './monde';
 
@@ -45,14 +47,46 @@ export function apparence(p: Personne): Apparence {
   return a;
 }
 
+/** Le geste du bâtisseur, d'après l'étape : on scie d'abord, puis on assemble. */
+function gesteDuChantier(c: Pick<Chantier, 'genre' | 'etape' | 'type' | 'fait' | 'total'>): PoseDessin {
+  const debut = c.total > 0 && c.fait / c.total < 0.4;
+  switch (c.etape) {
+    case 'fondations': case 'sols': return 'becher';
+    case 'charpente': case 'portes': case 'fenetres': return debut ? 'scier' : 'marteler';
+    case 'ouvrage': {
+      const categorie = c.genre === 'exterieur' ? ficheExterieur(c.type ?? '')?.categorie : undefined;
+      if (categorie === 'arbre' || categorie === 'vegetation' || categorie === 'fleurs') return 'becher';
+      return c.genre === 'meuble' && debut && MEUBLES[c.type ?? '']?.categorie !== 'cuisson' ? 'scier' : 'marteler';
+    }
+    default: return 'marteler';
+  }
+}
+/** Ce qui ne va pas : le signe à montrer au-dessus d'elle. Le plus pressant d'abord ; rien quand tout va. */
+export interface Signe {
+  besoin: Besoin;
+  /** Elle s'affaiblit déjà. */
+  grave: boolean;
+}
+export function signeDe(p: Personne): Signe | undefined {
+  let mieux: Signe | undefined;
+  let n = 0;
+  for (const besoin of ['faim', 'froid', 'sommeil', 'repos'] as const) {
+    const b = p.besoins[besoin];
+    // Au même point que l'alerte : le signe et la phrase viennent ensemble.
+    if (b < SIGNES[besoin] || b <= n) continue;
+    [mieux, n] = [{ besoin, grave: besoin !== 'repos' && b >= SANTE.bout }, b];
+  }
+  return mieux;
+}
+
 /** Le geste du moment. `enMarche` : elle avance vraiment. */
-export function poseDe(p: Personne, travail: GenreTravail | undefined, enMarche: boolean, froid: number): PoseDessin {
+export function poseDe(p: Personne, travail: GenreTravail | undefined, enMarche: boolean, froid: number, chantier?: Chantier): PoseDessin {
   if (enMarche && p.aDeux) return 'porter_a_deux';
   if (enMarche) return entrees(p.porte).length ? 'porter' : p.sante < 0.3 || p.besoins.repos > 0.85 ? 'fatigue' : 'marcher';
   const a = p.activite;
   if (a.etape !== 'faire') return (p.file ?? 0) > 0 ? 'attendre' : 'debout';
   switch (a.genre) {
-    case 'travailler': return travail ? GESTES[travail] : 'debout';
+    case 'travailler': return travail === 'batir' && chantier ? gesteDuChantier(chantier) : travail ? GESTES[travail] : 'debout';
     case 'porter': return 'pousser';
     case 'manger': return 'manger_debout';
     case 'dormir': return a.meubleId && !a.meubleId.startsWith('objet') ? 'dormir_lit' : 'dormir';

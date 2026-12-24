@@ -42,7 +42,7 @@ export function marquerPas(m: Monde, p: Personne, avant: Vec): void {
   m.sim.pistes = pistes;
 }
 
-/** Quelqu'un part pour ce trajet dans la neige : un passage de plus. L'aller et le retour comptent pour le même sentier. */
+/** Quelqu'un a fait ce trajet dans la neige : un passage de plus. L'aller et le retour comptent pour le même sentier. */
 export function compterTrajet(m: Monde, depart: Vec, points: readonly Vec[]): void {
   const fin = points[points.length - 1];
   if (m.climat.neige < PISTES.neige || !fin || Math.hypot(fin.x - depart.x, fin.y - depart.y) < PISTES.trajet) return;
@@ -58,6 +58,22 @@ export function compterTrajet(m: Monde, depart: Vec, points: readonly Vec[]): vo
   m.sim.trajets = trajets;
 }
 
+/** Il vient de marcher, en passant par `passes` : allonge son sillage, et compte le passage quand il s'arrête ou qu'il a changé de but. */
+export function tracerSillage(m: Monde, avant: Personne, apres: Personne, passes: readonly Vec[]): Personne {
+  const { sillage: vieux, ...libre } = apres;
+  if (m.climat.neige < PISTES.neige) return vieux ? libre : apres;
+  const fin = avant.chemin[avant.chemin.length - 1]!;
+  let s = vieux;
+  if (s && (s.fin.x !== fin.x || s.fin.y !== fin.y)) {
+    compterTrajet(m, s.depart, [...s.points, { x: avant.x, y: avant.y }]);
+    s = undefined;
+  }
+  const { depart, points } = s ?? { depart: { x: avant.x, y: avant.y }, points: [] };
+  const marches = passes.length ? [...points, ...passes] : points;
+  if (apres.chemin.length) return { ...libre, sillage: { depart, points: marches, fin: { x: fin.x, y: fin.y } } };
+  compterTrajet(m, depart, [...marches, { x: apres.x, y: apres.y }]);
+  return libre;
+}
 /** Une fois par heure : la neige recouvre les vieux pas, et le dégel les efface. */
 export function vieillirPistes(m: Monde): void {
   if (m.climat.neige < PISTES.neige) {

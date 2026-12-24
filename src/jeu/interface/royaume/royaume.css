@@ -28,7 +28,8 @@
   .haut > .bande-res { padding: 0 2px; }
   .case-res { font-size: 12px; }
 }
-.mode-clavier .haut.avec-bande > .heure + .vitesse.longue { flex-basis: 110px; }
+.mode-clavier .haut.avec-bande > .heure + .vitesse.longue { flex-basis: 84px; }
+.mode-clavier .haut.avec-bande .vitesse.longue::after { content: attr(data-touche); }
 
 /* ── Page ──────────────────────────────────────────────── */
 .royaume .onglets { flex: none; background: var(--carte); border-bottom: 1px solid var(--trait); }

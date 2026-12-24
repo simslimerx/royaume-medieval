@@ -256,6 +256,14 @@ function coller(p: Plume, x: number, y: number, k: number, c: number, sn: number
   p.n = n;
 }
 
+/** Place des arbres qui ne sont que dans l'une des deux listes ; null s'il y en a trop pour que cela vaille la peine. */
+function difference(a: readonly Sauvage[], b: readonly Sauvage[]): Boite | null {
+  const [ia, ib] = [new Set(a.map((s) => s.id)), new Set(b.map((s) => s.id))];
+  const autres = [...a.filter((s) => !ib.has(s.id)), ...b.filter((s) => !ia.has(s.id))];
+  if (!autres.length || autres.length > 12) return null;
+  return autres.reduce<Boite | null>((z, s) => unir(z, { x0: s.x, y0: s.y, x1: s.x, y1: s.y }), null);
+}
+
 export class Foret {
   private plan: Plan | null = null;
   /** Plan du palier suivant, montré quand il est complet. */
@@ -311,8 +319,9 @@ export class Foret {
       if (q.de !== sauvages || q.decouvert !== decouvert) {
         const liste = sauvages.filter(estVu);
         if (liste.length !== q.liste.length || q.de !== sauvages) {
-          // Rien d'autre n'a changé, ou pas encore été montré : on retient seulement la place découverte.
-          q.brume = levee && q.de === sauvages && !q.manque && (q.plan || q.brume) ? unir(q.brume, levee) : null;
+          // Rien d'autre n'a changé, ou pas encore été montré : on retient seulement la place découverte, ou celle des arbres abattus.
+          const place = q.de === sauvages ? levee : difference(q.liste, liste);
+          q.brume = place && !q.manque && (q.plan || q.brume) ? unir(q.brume, place) : null;
           // Du fond vers le devant : celui du bas passe devant.
           q.liste = liste.sort((p, r) => p.y - r.y);
           q.plan = null;
@@ -365,6 +374,17 @@ export class Foret {
       }
     }
     return complet;
+  }
+
+  /** Un arbre est-il assez près pour couvrir ou ombrager ce point ? `allonge` : longueur de l'ombre par mètre de hauteur. */
+  proche(x: number, y: number, allonge: number): boolean {
+    const c = COTE_BLOC_SAUVAGES;
+    const R = 5 + 7 * allonge;
+    for (let by = Math.floor((y - R) / c); by <= Math.floor((y + R) / c); by++) for (let bx = Math.floor((x - R) / c); bx <= Math.floor((x + R) / c); bx++) {
+      const b = this.blocs.get(by * 4096 + bx);
+      if (b) for (const s of b.liste) if (Math.hypot(s.x - x, s.y - y) < (s.sorte === 'arbre' ? 3.6 + b.hauteur * allonge : 2.2 + allonge)) return true;
+    }
+    return false;
   }
 
   /** De combien un point est sous les feuillages, 0..1 : 1 dès un mètre à l'intérieur d'une couronne. */

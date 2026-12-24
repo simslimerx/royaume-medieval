@@ -11,7 +11,7 @@ import { NOM_VILLAGE, creerVillage } from './essai/village';
 import { Partie, lireInstantane, nomDeCopie, surveillerStockage, unirPlans } from './magasin';
 import { mainsDeLaPage } from './mains';
 import { chacunSonTour, disparus, partager } from './partage';
-import { placerJoueur, preparerMarche } from '../../simulation';
+import { commencerRecolte, preparerMarche } from '../../simulation';
 
 /** Démarrage : retrouver la partie, prévenir si elle est abîmée, puis lancer le jeu. */
 
@@ -45,9 +45,9 @@ async function rangementInterdit(): Promise<boolean> {
   }
 }
 
-/** Le personnage du joueur entre dans le pays, neuf ou ancien. Un peu long sur un grand pays : derrière l'écran d'attente. */
+/** Le personnage du joueur entre dans le pays, neuf ou ancien, et peut y récolter ; son baluchon n'est donné qu'une fois. Un peu long sur un grand pays : derrière l'écran d'attente. */
 function peupler(etat: EtatJeu): EtatJeu {
-  const r = placerJoueur(etat);
+  const r = commencerRecolte(etat);
   if (!r.ok) return etat;
   preparerMarche(r.etat);
   return r.etat;

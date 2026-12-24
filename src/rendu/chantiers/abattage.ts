@@ -266,26 +266,31 @@ export function creerSouche(type: string, age: number, graine: number): ObjetSce
   }, { emprise: Math.max(1.1, r * 3.3), graine, ombre: (ctx, env) => ombreVolume(ctx, pied, 0.35, env) })];
 }
 
+/** Un fagot lié de deux cordes, centré sur (0, 0) et couché selon x. `k` : son numéro dans le tas. */
+export function fagot(ctx: Ctx, graine: number, k = 0, ecorce: string = PALETTE.bois): void {
+  ombreContact(ctx, rectangle(0, 0, 1, 0.3), 0.08, 0.45);
+  for (let i = 0; i < 9; i++) {
+    const w = (i - 4) * 0.036;
+    const l = 0.5 + 0.1 * hacher(graine, k, i);
+    const c = varierDe(ecorce, hacher(graine, k, i, 1), hacher(graine, k, i, 2), 0.24);
+    perche(ctx, v([-l, w * 1.5 + (hacher(i, k, 3) - 0.5) * 0.03], [0, w], [l, w * 1.6 + (hacher(i, k, 4) - 0.5) * 0.05]), 0.036, c);
+    if (i % 3 === 0) perche(ctx, v([l * 0.6, w * 1.3], [l * 0.95, w * 1.6 + (i > 4 ? 0.12 : -0.12)]), 0.02, c);
+  }
+  for (const u of [-0.2, 0.2]) {
+    filet(ctx, v([u, -0.17], [u + 0.015, 0], [u, 0.17]), PALETTE.encre, 0.05);
+    filet(ctx, v([u, -0.17], [u + 0.015, 0], [u, 0.17]), CORDE, 0.028);
+  }
+}
+
 /** Fagots liés, couchés côte à côte (1 à 5). */
-export function creerFagots(nb: number, graine: number, ecorce = PALETTE.bois): ObjetScene[] {
+export function creerFagots(nb: number, graine: number, ecorce: string = PALETTE.bois): ObjetScene[] {
   const poses = [[0, 0], [0.04, 0.36], [-0.05, -0.36], [0.02, 0.17], [-0.02, -0.18]] as const;
   const n = Math.max(1, Math.min(5, Math.round(nb)));
   return [objet('exterieurBas', (ctx) => poses.slice(0, n).forEach(([x, y], k) => {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate((hacher(graine, k) - 0.5) * 0.14);
-    ombreContact(ctx, rectangle(0, 0, 1, 0.3), 0.08, 0.45);
-    for (let i = 0; i < 9; i++) {
-      const w = (i - 4) * 0.036;
-      const l = 0.5 + 0.1 * hacher(graine, k, i);
-      const c = varierDe(ecorce, hacher(graine, k, i, 1), hacher(graine, k, i, 2), 0.24);
-      perche(ctx, v([-l, w * 1.5 + (hacher(i, k, 3) - 0.5) * 0.03], [0, w], [l, w * 1.6 + (hacher(i, k, 4) - 0.5) * 0.05]), 0.036, c);
-      if (i % 3 === 0) perche(ctx, v([l * 0.6, w * 1.3], [l * 0.95, w * 1.6 + (i > 4 ? 0.12 : -0.12)]), 0.02, c);
-    }
-    for (const u of [-0.2, 0.2]) {
-      filet(ctx, v([u, -0.17], [u + 0.015, 0], [u, 0.17]), PALETTE.encre, 0.05);
-      filet(ctx, v([u, -0.17], [u + 0.015, 0], [u, 0.17]), CORDE, 0.028);
-    }
+    fagot(ctx, graine, k, ecorce);
     ctx.restore();
   }), { emprise: 0.95, graine, ombre: (ctx, env) => ombreVolume(ctx, rectangle(0, 0, 1, 0.25 + 0.14 * n), 0.28, env) })];
 }

@@ -5,7 +5,8 @@ import { MOBILIER } from '../../src/donnees/mobilier';
 import { recetteExterieur } from '../../src/economie';
 import { RAYONS_JARDIN, entrees } from '../../src/jeu/interface/tiroirs/contenus';
 import { creerExterieur } from '../../src/rendu/exterieur';
-import { ABRIS } from '../../src/simulation/donnees/chantiers';
+import { ABRIS, RECETTES_OBJETS } from '../../src/simulation/donnees/chantiers';
+import { EPOUVANTAIL } from '../../src/simulation/donnees/travaux';
 import type { Climat } from '../../src/carte/contrat';
 import { PLANS } from '../../src/donnees/plans';
 import { enregistrerOmbre } from '../../src/jeu/moteur/enregistreur';
@@ -13,13 +14,21 @@ import type { PlanMaison } from '../../src/modele/plan';
 import { versMurs } from '../../src/modele/pont';
 import {
   CULTURES_DESSINEES, ESSENCES_ABATTUES, OUTILS_DESSINES, TAS, avancementDe, avancementGlobal, creerArbreCouche, creerArbreEntame, creerBabillard, creerBaluchon, creerBranchages, creerChamp,
-  creerEchafaudage, creerEchelle, creerEtabli, creerFagots, creerFeuDeCamp, creerGerbes, creerHutte, creerLettre, creerMaisonEnChantier, creerOutil, creerRocherExploite, creerSacGraines, creerSiege, creerSouche, creerStere, creerTas, creerMenuiseries, etapeEnCours, etapesChantier, partPortes,
+  creerEchafaudage, creerEchelle, creerEtabli, creerFagots, creerFeuDeCamp, creerGerbes, creerHutte, creerLettre, creerMaisonEnChantier, creerOutil, creerRocherExploite, creerSacGraines, creerSiege, creerSouche, creerStere, creerTas, creerMenuiseries, CHARGES_MAX, chargeDUnVoyage, creerTasAuSol, creerTerreNue, creerBaiesDeBuisson, creerBranchesAuSol, creerPierresAuSol, piecesQuiRestent, paliersDeTas, quantiteDuPalier, estTas, sorteDeTas, tailleDeTas, etapeEnCours, etapesChantier, partPortes,
 } from '../../src/rendu/chantiers';
+import { type VueChamp, carreauxDuChamp, creerApercuChamp, creerBornage, creerCarreau, etatDuChamp } from '../../src/rendu/chantiers';
+import { PILLEURS, creerPilleurs, positionPilleur } from '../../src/rendu/chantiers';
+import { creerEpouvantail } from '../../src/rendu/mobilier/epouvantail';
 import { contoursCases } from '../../src/rendu/chantiers/champs';
 import type { ObjetScene } from '../../src/rendu/contrat';
 import { envPourHeure } from '../../src/rendu/env';
 import { aire } from '../../src/rendu/formes';
 import { RESSOURCES } from '../../src/donnees/ressources';
+import { creerAlea } from '../../src/rendu/alea';
+import { TEINTES_ROCHE } from '../../src/rendu/nature/roche';
+import { teinteDeRocher } from '../../src/rendu/nature/rochers';
+import { RAMASSAGE } from '../../src/simulation/donnees/travaux';
+import { CAPACITE_PORTAGE } from '../../src/simulation/donnees/besoins';
 import { ETAPES_MAISON } from '../../src/simulation/donnees/chantiers';
 
 const HIVER: Climat = { saison: 'hiver', jourDeSaison: 5, annee: 1, poids: { printemps: 0, ete: 0, automne: 0.2, hiver: 0.8 }, neige: 0.7, gel: 0.5 };
@@ -106,6 +115,19 @@ describe('maison en chantier', () => {
     for (const t of [0.1, 0.3, 0.6, 0.8, 0.97]) verifier(creerMaisonEnChantier(m, t));
   });
 
+  it('peut garder ses abords sans les tas inventés', () => {
+    const p = plan('chaumiere_simple');
+    for (const t of [0.15, 0.35, 0.6, 0.75, 0.9]) {
+      const [tout, sansTas, rien] = [{}, { tas: false }, { abords: false }].map((o) => creerMaisonEnChantier(p, t, o).length) as [number, number, number];
+      expect(sansTas).toBeLessThan(tout);
+      expect(creerMaisonEnChantier(p, t, { tas: true })).toHaveLength(tout);
+      // L'échelle, l'établi ou les menuiseries sont toujours là.
+      if (t > 0.3 && t < 0.9) expect(sansTas).toBeGreaterThan(rien);
+    }
+    const ombre = (tas?: boolean): number => enregistrerOmbre(creerRocherExploite(0.5, { graine: 5, tas }), envPourHeure(15)).maillage!.sommets.length;
+    expect(ombre(false)).toBeLessThan(ombre());
+  });
+
   it('peut se passer de ses abords', () => {
     expect(creerMaisonEnChantier(plan('chaumiere_simple'), 0.5, { abords: false }).length).toBeLessThan(creerMaisonEnChantier(plan('chaumiere_simple'), 0.5).length);
   });
@@ -128,6 +150,94 @@ describe('champs', () => {
       expect(creerChamp([], { culture, phase: 'mure' }, 5)).toEqual([]);
     });
   }
+});
+
+describe('épouvantail et pilleurs', () => {
+  const ou = Array.from({ length: 30 }, (_, i) => ({ x: (i % 6) + 0.5, y: Math.floor(i / 6) + 0.5 }));
+
+  it('a sa fiche, la recette des règles et une ombre, même quand il se balance', () => {
+    expect(recetteExterieur('epouvantail')).toEqual({ par: 'objet', ...RECETTES_OBJETS.epouvantail });
+    expect(EPOUVANTAIL.type in MOBILIER).toBe(true);
+    MOBILIER.epouvantail.modeles.forEach((_, modele) => {
+      verifier(creerExterieur('epouvantail', 2, 2, 0.3, { graine: 5, modele }));
+      verifier(creerEpouvantail({ graine: 5, modele, usure: 0.5, nuance: (c) => c }, 0.06));
+    });
+    expect(explicationDe(entrees.find((e) => e.id === 'epouvantail')!)).toMatch(/oiseaux des champs/);
+  });
+
+  it('les oiseaux restent près de leur case, sans saut, puis s’en vont', () => {
+    for (const espece of ['corneille', 'moineau'] as const) for (let i = 0; i < 4; i++) {
+      let avant = positionPilleur(ou, 3, i, 0, { espece });
+      for (let t = 0.05; t < 20; t += 0.05) {
+        const p = positionPilleur(ou, 3, i, t, { espece });
+        expect(Math.hypot(p.x - avant.x, p.y - avant.y)).toBeLessThan(0.35);
+        expect(p.x > -1.1 && p.x < 7.1 && p.y > -1.1 && p.y < 6.1).toBe(true);
+        avant = p;
+      }
+      const loin = positionPilleur(ou, 3, i, 20, { espece, envol: 0.99 });
+      expect(Math.hypot(loin.x - avant.x, loin.y - avant.y)).toBeGreaterThan(12);
+      expect(positionPilleur(ou, 3, i, 20, { espece, arrivee: 1 })).toEqual(positionPilleur(ou, 3, i, 20, { espece }));
+    }
+    verifier(creerPilleurs(ou, 3, 5, { envol: 0.4 }));
+    expect(creerPilleurs(ou, 3, 5)).toHaveLength(5);
+    expect(creerPilleurs(ou, 3, 5, { quoi: 'mure' }).every((o) => o.couche === 'exterieurHaut')).toBe(true);
+    for (const vide of [creerPilleurs([], 3, 5), creerPilleurs(ou, 3, 5, { envol: 1 }), creerPilleurs(ou, 3, 5, { arrivee: 0 })]) expect(vide).toEqual([]);
+    expect(PILLEURS.corneille.longueur).toBeGreaterThan(PILLEURS.moineau.longueur);
+  });
+
+  it('un champ pillé se repeint, un champ intact garde ses clés', () => {
+    const v: VueChamp = { culture: 'ble', phase: 'pousse', croissance: 0.05, herbes: 0 };
+    const cles = (x: VueChamp): string[] => carreauxDuChamp(CASES, etatDuChamp(x), 5).map((c) => c.cle);
+    expect(cles({ ...v, pille: 0 })).toEqual(cles(v));
+    expect(cles({ ...v, pille: 1 })).not.toEqual(cles(v));
+  });
+});
+
+describe('champs par carreaux', () => {
+  // En L, à cheval sur plusieurs carreaux, dans l'ordre du travail : un aller, un retour.
+  const GRAND = Array.from({ length: 19 }, (_, y) => Array.from({ length: 21 }, (_, x) => ({ x: (y % 2 ? 20 - x : x) + 5, y: y + 6 }))).flat().filter((c) => c.x < 14 || c.y > 12);
+  const vue = (v: Partial<VueChamp>): VueChamp => ({ culture: 'ble', phase: 'mure', croissance: 1, herbes: 0, ...v });
+  const cles = (v: VueChamp, cases = GRAND): string[] => carreauxDuChamp(cases, etatDuChamp(v), 5).map((c) => c.cle);
+
+  it('peint chaque mètre carré une seule fois, bord compris', () => {
+    const vus = new Map<string, number>();
+    for (const { sujet } of carreauxDuChamp(GRAND, etatDuChamp(vue({})), 5)) for (const p of sujet.places) for (let y = p.y0; y < Math.floor(p.y1); y++) for (let x = p.x0; x < Math.floor(p.x1); x++) vus.set(`${x},${y}`, (vus.get(`${x},${y}`) ?? 0) + 1);
+    expect([...vus.values()].every((n) => n === 1)).toBe(true);
+    for (const c of GRAND) for (const dx of [-1, 0, 1]) for (const dy of [-1, 0, 1]) expect(vus.get(`${c.x + dx},${c.y + dy}`), `${c.x + dx},${c.y + dy}`).toBe(1);
+  });
+
+  it('ne repeint que les carreaux touchés par la case travaillée', () => {
+    const a = (n: number): string[] => cles(vue({ travail: { genre: 'recolter', avancement: n / GRAND.length } }));
+    const tout = a(0).length;
+    expect(tout).toBeGreaterThan(6);
+    expect(new Set(a(0)).size).toBe(tout);
+    for (let n = 1; n < GRAND.length; n += 7) {
+      const avant = new Set(a(n - 1));
+      const neuves = a(n).filter((c) => !avant.has(c)).length;
+      expect(neuves).toBeGreaterThan(0);
+      expect(neuves).toBeLessThanOrEqual(4);
+    }
+    // Rien ne change entre deux paliers ; tout change au suivant.
+    expect(cles(vue({ phase: 'pousse', croissance: 0.5 }))).toEqual(cles(vue({ phase: 'pousse', croissance: 0.52 })));
+    expect(cles(vue({ phase: 'pousse', croissance: 0.6 }))).not.toEqual(cles(vue({ phase: 'pousse', croissance: 0.5 })));
+  });
+
+  it('dit l’état que donnent les règles, et se passe à un ouvrier', () => {
+    expect(etatDuChamp(vue({ phase: 'friche', travail: { genre: 'becher', avancement: 0.3 } }))).toEqual({ culture: 'ble', phase: 'friche', fait: 0.3 });
+    expect(etatDuChamp(vue({ phase: 'bechee', travail: { genre: 'apporter_graines', avancement: 0 } })).fait).toBe(0);
+    expect(etatDuChamp(vue({ phase: 'pousse', croissance: 0.4, herbes: 0.6, travail: { genre: 'desherber', avancement: 0.5 } }))).toMatchObject({ desherbe: 0.5, herbes: 0.6 });
+    expect(carreauxDuChamp([], etatDuChamp(vue({})), 5)).toEqual([]);
+    for (const { sujet } of carreauxDuChamp(GRAND, etatDuChamp(vue({})), 5)) {
+      expect(JSON.parse(JSON.stringify(sujet))).toEqual(sujet);
+      verifier(creerCarreau(sujet), false);
+    }
+  });
+
+  it('borne et annonce le tracé', () => {
+    verifier(creerBornage(GRAND, 3));
+    verifier(creerApercuChamp(GRAND, 3, { culture: 'legumes', refusees: [{ x: 1, y: 1 }], valide: false }));
+    expect(creerApercuChamp([], 3)).toEqual([]);
+  });
 });
 
 describe('bois, pierre et campement', () => {
@@ -169,6 +279,69 @@ describe('bois, pierre et campement', () => {
     const e = entrees.find((x) => x.id === 'hutte_branches')!;
     expect(coutsDe(e)[0]!.recette.materiaux).toEqual(ABRIS.hutte_branches!.recette.materiaux);
     expect(explicationDe(e)).toMatch(/premier abri.*Une seule personne/);
+  });
+
+  it('pose un petit tas à terre pour chaque ressource, en trois tailles', () => {
+    expect([1, 4, 5, 14, 15, 200].map(tailleDeTas)).toEqual([1, 1, 2, 2, 3, 3]);
+    expect(['fruits', 'legumes', 'ble', 'fourrage', 'farine', 'outils', 'inconnue'].map(sorteDeTas)).toEqual(['fruits', 'legumes', 'gerbes', 'foin', 'sacs', 'divers', 'divers']);
+    for (const r of [...Object.keys(RESSOURCES), 'inconnue']) for (const q of [0.5, 9, 40]) verifier(creerTasAuSol(r, q, 5));
+    for (const r of ['fruits', 'bois', 'toString']) expect(creerTasAuSol(r, 0, 5)).toEqual([]);
+    expect(estTas('fruits')).toBe(false);
+  });
+
+  it('fait grandir le tas d’un élément à chaque charge, sans bouger les autres', () => {
+    expect([chargeDUnVoyage('bois'), chargeDUnVoyage('ble'), chargeDUnVoyage('toString')]).toEqual([4, 8, 4].map((n) => (n * CAPACITE_PORTAGE) / 4));
+    const ombre = (r: string, n: number): number[] => [...enregistrerOmbre(creerTasAuSol(r, n * chargeDUnVoyage(r), 5), envPourHeure(15)).maillage!.sommets];
+    for (const r of [...Object.keys(RESSOURCES), 'inconnue']) {
+      // Chaque palier se retrouve à partir de sa quantité, et le nombre ne redescend jamais.
+      for (let p = 0; p <= CHARGES_MAX * 3; p++) expect(paliersDeTas(r, quantiteDuPalier(r, p)), `${r} ${p}`).toBe(p);
+      expect(paliersDeTas(r, 1e6)).toBe(CHARGES_MAX * 3);
+    }
+    for (const r of ['bois', 'pierre', 'ble', 'fruits', 'outils']) {
+      let avant = ombre(r, 1);
+      for (let n = 2; n <= CHARGES_MAX; n++) {
+        const s = ombre(r, n);
+        expect(s.length, `${r} ${n}`).toBeGreaterThan(avant.length);
+        expect(s.slice(0, avant.length)).toEqual(avant);
+        avant = s;
+      }
+      // Au-delà du plafond, plus rien ne change.
+      expect(ombre(r, 40)).toEqual(avant);
+    }
+    expect([0, -1, NaN].map((q) => paliersDeTas('bois', q))).toEqual([0, 0, 0]);
+    expect(paliersDeTas('bois', 0.01)).toBe(1);
+  });
+
+  it('montre autant de branches, de pierres et de baies que les règles en donnent', () => {
+    for (const r of ['bois', 'pierre', 'fruits'] as const) {
+      const nb = RAMASSAGE[r];
+      for (let n = 0; n <= nb; n++) expect(piecesQuiRestent(r, n / nb)).toBe(n);
+      expect([piecesQuiRestent(r, 5), piecesQuiRestent(r, -1)]).toEqual([nb, 0]);
+    }
+    const rocher = { id: 's:1:2:3', modele: 2 };
+    for (const reste of [1, 0.5, 0.2]) {
+      const objets = [...ESSENCES_ABATTUES, 'pommier'].flatMap((essence) => creerBranchesAuSol(3, { reste, essence, rayon: 2 }));
+      objets.push(...creerPierresAuSol(3, { reste, rocher }), ...creerBaiesDeBuisson(3, { reste }));
+      expect(objets).toHaveLength(ESSENCES_ABATTUES.length + 3);
+      // Des milliers sur la carte : ni ombre portée, ni lumière.
+      expect(objets.every((o) => !o.dessinerOmbre && !o.lumieres)).toBe(true);
+    }
+    for (const creer of [creerBranchesAuSol, creerPierresAuSol, creerBaiesDeBuisson]) expect(creer(3, { reste: 0 })).toEqual([]);
+  });
+
+  it('les petites pierres ont la teinte de leur rocher', () => {
+    const alea = creerAlea(12 + 2 * 71);
+    alea.entre(0.92, 1.05);
+    expect(teinteDeRocher(2, 12)).toBe(alea.choix(TEINTES_ROCHE));
+  });
+
+  it('referme la terre nue avec le temps, sans jamais projeter d’ombre', () => {
+    for (const reste of [1, 0.4, 0.05]) for (const rayon of [0.2, 0.6, 5]) {
+      const o = creerTerreNue(4, { reste, rayon });
+      expect(o.map((q) => q.couche)).toEqual(['sol']);
+      expect(o[0]!.dessinerOmbre).toBeUndefined();
+    }
+    expect(creerTerreNue(4, { reste: 0 })).toEqual([]);
   });
 
   it('dresse la hutte, et n’éclaire que si le feu brûle', () => {

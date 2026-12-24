@@ -3,7 +3,7 @@ import type { EtatJeu } from '../../contrat';
 import { indiquerSuite } from '../defilement';
 import { bouton, h } from '../dom';
 import { type LettreRecue, lireCourrier } from './donnees';
-import { iconeRoyaume } from './icones';
+import { icone } from '../icones';
 
 /** Une lettre ouverte, sur son parchemin. Elle montre ce que la simulation a écrit ; ce qui change l'état passe par les fonctions données. */
 export interface VueLettre {
@@ -48,7 +48,7 @@ export function creerVueLettre(o: OptionsLettre): VueLettre {
       texte.tabIndex = 0;
       const aChoisir = !!l.reste;
       const principal = aChoisir ? bouton('principal', () => { o.ferme(); o.choisirTerrain(); }, 'Choisir ma terre') : bouton('principal', o.ferme, 'Refermer la lettre');
-      const boite = h('article', 'parchemin', h('span', 'sceau-r', iconeRoyaume('royaume')),
+      const boite = h('article', 'parchemin', h('span', 'sceau-r', icone('royaume')),
         h('header', '', titre, h('p', '', `Reçue : ${l.date}`)), texte,
         h('footer', '', l.surface ? encadreBon(l) : null, principal, aChoisir ? bouton('plus-tard', o.ferme, 'Plus tard : le bon ne se perd pas') : null));
       boite.setAttribute('role', 'dialog');

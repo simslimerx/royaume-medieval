@@ -38,6 +38,8 @@ export const DUREE_REPAS = 0.4;
 /** Une ration nourrit une personne un jour. Sans manger, la faim est au plus haut en trois jours. */
 export const FAIM_PAR_RATION = 1 / 3;
 export const RATIONS_MAX_REPAS = 1.2;
+/** On ne se met pas à table pour des miettes : pendant une moisson, mieux vaut en couper d'abord de quoi manger. */
+export const RATIONS_MIN_REPAS = 0.3;
 /** Cuisiner : durée en plus, bois brûlé, et distance (m) à laquelle on porte son repas jusqu'au feu. */
 export const CUISINE = { duree: 0.3, bois: 0.25, distance: 40 };
 /** L'entrain : au départ, part de chemin faite à chaque repas vers le plaisir de ce repas, et effet sur l'ouvrage (à 0, puis à 1). */
@@ -95,6 +97,13 @@ export const GENE: Readonly<Record<Besoin, { seuil: number; reste: number }>> = 
 
 /** Santé : jours pour tomber de 1 à 0 quand un besoin est à bout, et jours pour s'en remettre. */
 export const SANTE = { bout: 0.97, jours: { faim: 5, froid: 3, sommeil: 10 }, guerison: 8 };
+
+/** En passant d'un palier sans besoins au jeu entier : jours de répit au moins, pendant lesquels faim et froid gênent sans jamais affaiblir (`PLAFOND_REPIT`). Passé le jour `tard` de l'année, on n'a plus le temps de semer et de bâtir avant l'hiver : le répit va alors jusqu'au jour `printemps` de l'année suivante, celui des premiers légumes. */
+export const REPIT = { jours: 10, tard: 14, printemps: 18 };
+export const PLAFOND_REPIT = 0.8;
+
+/** À partir de quand un besoin se montre au-dessus de la personne. */
+export const SIGNES: Readonly<Record<Besoin, number>> = { faim: 0.5, froid: 0.5, sommeil: 0.85, repos: 0.85 };
 
 /** Même à bout de forces, on garde cette part de ses moyens : assez pour se tirer d'affaire. */
 export const VIGUEUR_MIN = 0.25;

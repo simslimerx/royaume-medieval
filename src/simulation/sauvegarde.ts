@@ -4,7 +4,7 @@ import type { Vec } from '../rendu/contrat';
 import { FINITIONS, type IdFinition } from '../donnees/finitions';
 import { ETAPES_CHANTIER } from './donnees/chantiers';
 import type { Motif } from './chemin';
-import type { EndroitRamasse, PisteGens, TrajetFoule, Activite, Avis, BatiMaison, Cause, Chantier, Fait, IdEtape, Lettre, Consigne, Contenu, Fruitier, GenreActivite, GenreTache, GenreTravail, IdCulture, MarqueSol, Ordre, Parcelle, Personne, PhaseParcelle, Priorite, Simulation, Stock, Tache } from './contrat';
+import type { EndroitRamasse, PisteGens, TrajetFoule, Activite, Avis, BatiMaison, Cause, Chantier, Fait, IdEtape, Lettre, Consigne, Contenu, Fruitier, GenreActivite, GenreTache, GenreTravail, IdCulture, MarqueSol, Ordre, OrigineFriche, Parcelle, Personne, PhaseParcelle, Priorite, Simulation, Stock, Tache } from './contrat';
 import { ID_JOUEUR } from './donnees/depart';
 import { CULTURES, GLANAGE, TRAVAUX } from './donnees/travaux';
 
@@ -31,6 +31,7 @@ const priorite = (v: unknown): Priorite => parmi(v, [1, 2, 3] as const, 2);
 const GENRES: readonly GenreActivite[] = ['oisif', 'travailler', 'porter', 'manger', 'dormir', 'se_chauffer', 'souffler', 'se_deplacer', 'vaquer'];
 const TACHES: readonly GenreTache[] = ['arracher_souche', 'abattre', 'enlever_rocher', 'deplacer_rocher', 'debroussailler', 'glaner'];
 const PHASES: readonly PhaseParcelle[] = ['friche', 'bechee', 'pousse', 'mure'];
+const ORIGINES: readonly OrigineFriche[] = ['moisson', 'gel', 'perdue'];
 const CAUSES: readonly Cause[] = ['depart', 'recolte', 'fabrique', 'rendu', 'mange', 'brule', 'utilise', 'use', 'perdu'];
 const ETAPES: readonly IdEtape[] = [...ETAPES_CHANTIER.map((e) => e.id), 'ouvrage', 'pose'];
 const PREMIERE_MOITIE: Readonly<Record<string, string>> = { fondations: 'piquets', murs: 'murs_bas', toit: 'toit_bas' };
@@ -61,7 +62,7 @@ function activite(v: unknown): Activite {
     ...(ressource && Object.hasOwn(RESSOURCES, ressource) && { ressource: ressource as keyof typeof RESSOURCES }),
     ...(t('meubleId') && { meubleId: t('meubleId')! }),
     ...(point(lieu) && { lieu: { x: lieu.x, y: lieu.y, portee: positif((lieu as unknown as Brut)['portee'], 1) } }),
-    ...(fini(v['reste']) && { reste: Math.max(0, v['reste']) }), ...(v['halte'] === true && { halte: true as const }), ...(t('ordre') && { ordre: t('ordre')! }), ...(estObjet(v['repas']) && { repas: contenu(v['repas']) }), ...(v['cuit'] === true && { cuit: true as const }),
+    ...(fini(v['reste']) && { reste: Math.max(0, v['reste']) }), ...(v['halte'] === true && { halte: true as const }), ...(v['dit'] === true && { dit: true as const }), ...(t('ordre') && { ordre: t('ordre')! }), ...(estObjet(v['repas']) && { repas: contenu(v['repas']) }), ...(v['cuit'] === true && { cuit: true as const }),
   } satisfies Activite;
   // Une occupation à laquelle il manque l'essentiel : la personne en choisira une autre.
   const bonne = (a.genre !== 'porter' || (a.cle?.[0] === 'c' && (a.etape !== 'faire' || a.reste !== undefined)) || (a.vers && a.ressource && (a.etape === 'livrer' || a.de))) && (a.genre !== 'manger' || a.etape !== 'faire' || a.reste !== undefined) && ((a.genre !== 'dormir' && a.genre !== 'se_chauffer') || a.etape === 'faire' || a.lieu) && (a.genre !== 'se_chauffer' || a.de) && (a.genre !== 'se_deplacer' || a.lieu) && (a.genre !== 'vaquer' || (a.lieu && a.reste !== undefined));
@@ -85,13 +86,13 @@ const consignes = (v: unknown): Consigne[] =>
     return travaux.length ? [{ travaux, ...(point(zone) && { zone: { x: zone.x, y: zone.y, rayon: positif((zone as unknown as Brut)['rayon'], 1) } }), ...(parcelleId && { parcelleId }) }] : [];
   });
 /** Champs facultatifs d'une personne. */
-function facultatifs(b: Brut): Pick<Personne, 'refus' | 'passage' | 'aDeux' | 'entame' | 'cherche' | 'enjambe' | 'file' | 'metres' | 'visite' | 'contrat' | 'parente' | 'consignesEnAttente'> {
+function facultatifs(b: Brut): Pick<Personne, 'refus' | 'passage' | 'aDeux' | 'entame' | 'cherche' | 'sillage' | 'enjambe' | 'file' | 'metres' | 'visite' | 'contrat' | 'parente' | 'consignesEnAttente'> {
   const [refus, attente, contrat, parente, visite] = [b['refus'], b['consignesEnAttente'], b['contrat'], b['parente'], b['visite']];
   const parents = estObjet(parente) && Array.isArray(parente['parents']) ? parente['parents'].filter((x): x is string => typeof x === 'string') : null;
   return {
     ...(estObjet(attente) && texte(attente['donnePar']) && { consignesEnAttente: { donnePar: texte(attente['donnePar'])!, liste: consignes(attente['liste']) } }),
     ...(estObjet(refus) && texte(refus['phrase']) && { refus: { phrase: texte(refus['phrase'])!, pas: positif(refus['pas']) } }),
-    ...(texte(b['passage']) && { passage: texte(b['passage'])! }), ...(texte(b['aDeux']) && { aDeux: texte(b['aDeux'])! }), ...(fini(b['entame']) && { entame: part(b['entame']) }), ...(fini(b['cherche']) && { cherche: positif(b['cherche']) }), ...(b['enjambe'] === true && { enjambe: true as const }), ...(fini(b['file']) && { file: positif(b['file']) }), ...(fini(b['metres']) && { metres: positif(b['metres']) }),
+    ...(texte(b['passage']) && { passage: texte(b['passage'])! }), ...(texte(b['aDeux']) && { aDeux: texte(b['aDeux'])! }), ...(fini(b['entame']) && { entame: part(b['entame']) }), ...(fini(b['cherche']) && { cherche: positif(b['cherche']) }), ...(estObjet(b['sillage']) && point(b['sillage']['depart']) && point(b['sillage']['fin']) && { sillage: { depart: { x: b['sillage']['depart'].x, y: b['sillage']['depart'].y }, points: points(b['sillage']['points']), fin: { x: b['sillage']['fin'].x, y: b['sillage']['fin'].y } } }), ...(b['enjambe'] === true && { enjambe: true as const }), ...(fini(b['file']) && { file: positif(b['file']) }), ...(fini(b['metres']) && { metres: positif(b['metres']) }),
     ...(estObjet(visite) && texte(visite['lettreId']) && point(visite['sortie']) && { visite: { lettreId: texte(visite['lettreId'])!, etape: parmi(visite['etape'], ['aller', 'repartir'] as const, 'repartir'), sortie: { x: visite['sortie'].x, y: visite['sortie'].y }, depuis: positif(visite['depuis']) } }),
     ...(estObjet(contrat) && { contrat: { salaire: positif(contrat['salaire']), payeJusqua: positif(contrat['payeJusqua']) } }),
     ...(estObjet(parente) && { parente: { ...(texte(parente['conjoint']) && { conjoint: texte(parente['conjoint'])! }), ...(parents && { parents }) } }),
@@ -147,7 +148,8 @@ export function lireSimulation(v: unknown): Simulation | null {
     const surface = cases.length || positif(b['surface']);
     if (!point(b) || !(surface > 0) || typeof b['culture'] !== 'string' || !Object.hasOwn(CULTURES, b['culture'])) return null;
     return {
-      id, culture: b['culture'] as IdCulture, priorite: priorite(b['priorite']), ...(exterieurId && { exterieurId }), cases, x: b.x, y: b.y, surface, sol: positif(b['sol'], 1), phase: parmi(b['phase'], PHASES, 'friche'),
+      id, culture: b['culture'] as IdCulture, priorite: priorite(b['priorite']), ...(exterieurId && { exterieurId }), cases, x: b.x, y: b.y, surface, sol: positif(b['sol'], 1), phase: parmi(b['phase'], PHASES, 'friche'), ...(ORIGINES.includes(b['origine'] as OrigineFriche) && { origine: b['origine'] as OrigineFriche }),
+      ...(fini(b['pille']) && { pille: part(b['pille']) }), ...(b['risque'] === true && { risque: true as const }),
       depuis: positif(b['depuis']), fait: positif(b['fait']), graines: positif(b['graines']), croissance: part(b['croissance']), herbes: part(b['herbes']), soin: part(b['soin'], 1),
     };
   });
@@ -167,18 +169,18 @@ export function lireSimulation(v: unknown): Simulation | null {
     if (!id || !point(b) || (genre === 'amelioration' && !vers)) return [];
     return [{
       id, genre, etape: parmi(b['etape'], ETAPES, genre === 'maison' ? 'piquets' : 'ouvrage'), fait: positif(b['fait']), total: positif(b['total']), ...(type && { type }), ...(fini(b['mesure']) && { mesure: positif(b['mesure']) }),
-      apporte: contenu(b['apporte']), priorite: priorite(b['priorite']), x: b.x, y: b.y, soin: positif(b['soin']), heures: positif(b['heures']), ...(vers && { vers }),
+      apporte: contenu(b['apporte']), priorite: priorite(b['priorite']), x: b.x, y: b.y, soin: positif(b['soin']), heures: positif(b['heures']), ...(vers && { vers }), ...(b['transforme'] === true && { transforme: true as const }), ...(fini(b['absent']) && { absent: positif(b['absent']) }),
     }];
   }));
   const faits = uniques(liste(v['faits']).flatMap((b): Fait[] => {
     const [id, type, f] = [texte(b['id']), texte(b['type']), finition(b['finition'])];
     if (!id || !type || !point(b)) return [];
-    return [{ id, genre: parmi(b['genre'], ['meuble', 'exterieur', 'trace'] as const, 'meuble'), type, x: b.x, y: b.y, ...(fini(b['mesure']) && { mesure: positif(b['mesure']) }), qualite: part(b['qualite'], 1), ...(f && { finition: f }) }];
+    return [{ id, genre: parmi(b['genre'], ['meuble', 'exterieur', 'trace'] as const, 'meuble'), type, x: b.x, y: b.y, ...(fini(b['mesure']) && { mesure: positif(b['mesure']) }), qualite: part(b['qualite'], 1), ...(f && { finition: f }), ...(b['offert'] === true && { offert: true as const }), ...(fini(b['enTrop']) && { enTrop: positif(b['enTrop']) }) }];
   }));
   const batis = uniques(liste(v['batis']).flatMap((b): BatiMaison[] => {
     const id = texte(b['id']);
     if (!id || !point(b)) return [];
-    return [{ id, pieces: Array.isArray(b['pieces']) ? b['pieces'].filter((x): x is string => typeof x === 'string') : [], x: b.x, y: b.y, postes: postesLus(b['postes']) }];
+    return [{ id, pieces: Array.isArray(b['pieces']) ? b['pieces'].filter((x): x is string => typeof x === 'string') : [], x: b.x, y: b.y, postes: postesLus(b['postes']), ...(estObjet(b['offerts']) && { offerts: postesLus(b['offerts']) }), ...(fini(b['enTrop']) && { enTrop: positif(b['enTrop']) }) }];
   }));
   const pistes = uniques(liste(v['pistes']).flatMap((b): PisteGens[] => {
     const id = texte(b['id']);
@@ -193,7 +195,7 @@ export function lireSimulation(v: unknown): Simulation | null {
     const [ressource, sauvageId] = [texte(b['ressource']), texte(b['sauvageId'])];
     return point(b) && ressource && Object.hasOwn(GLANAGE, ressource) ? { id, ressource: ressource as keyof typeof RESSOURCES, ...(sauvageId && { sauvageId }), x: b.x, y: b.y, pris: positif(b['pris']), depuis: positif(b['depuis']) } : null;
   });
-  const lettres = lire<Lettre>(v['lettres'], (b, id) => ({ id, genre: 'bon_terrain', surface: positif(b['surface']), ...(fini(b['recue']) && { recue: positif(b['recue']) }), ...(b['lue'] === true && { lue: true as const }) }));
+  const lettres = lire<Lettre>(v['lettres'], (b, id) => ({ id, genre: parmi(b['genre'], ['bon_terrain', 'moisson', 'maison'] as const, 'bon_terrain'), surface: positif(b['surface']), ...(fini(b['recue']) && { recue: positif(b['recue']) }), ...(b['lue'] === true && { lue: true as const }) }));
   const outillage = estObjet(v['outillage']) ? v['outillage'] : {};
   const objets = new Set<string>();
   const fruitiers = liste(v['fruitiers']).flatMap((b): Fruitier[] => {
@@ -215,6 +217,7 @@ export function lireSimulation(v: unknown): Simulation | null {
     outillage: { fortune: positif(outillage['fortune']), usureFer: positif(outillage['usureFer']), usureFortune: positif(outillage['usureFortune']), taille: positif(outillage['taille']) },
     importances: table(v['importances'], TRAVAUX, (n) => n === 0 || n === 1 || n === 2 || n === 3) as Simulation['importances'],
     inaccessibles: estObjet(v['inaccessibles']) ? (Object.fromEntries(Object.entries(v['inaccessibles']).filter(([, n]) => fini(n))) as Record<string, number>) : {},
+    ...(fini(v['grace']) && { grace: positif(v['grace']) }),
     ...(estObjet(v['motifs']) && { motifs: Object.fromEntries(Object.entries(v['motifs']).filter((x): x is [string, Motif] => MOTIFS.includes(x[1] as Motif))) }),
     ...(Array.isArray(v['ramasses']) && { ramasses }), ...(Array.isArray(v['pistes']) && { pistes }), ...(Array.isArray(v['trajets']) && { trajets }),
     enleves: Array.isArray(v['enleves']) ? v['enleves'].filter((x): x is string => typeof x === 'string') : [],

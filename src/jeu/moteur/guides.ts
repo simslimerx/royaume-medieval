@@ -179,3 +179,113 @@ export function peindreTexte(texte: string, k: number): HTMLCanvasElement {
   ctx.fillText(texte, c.width / 2, c.height / 2 + k);
   return c;
 }
+
+/** Petit fanion rouge et or planté en `p` (pixels de canevas), de hauteur `h` : le joueur est sous ce toit. */
+export function peindreFanion(f: Plume, p: Vec, h: number, ambiance: readonly [number, number, number]): void {
+  // La nuit l'assombrit, sans jamais l'éteindre.
+  const c = (hex: string, a = 1): Rvba => {
+    const [r, v, b, o] = teinte(hex, a);
+    return [r * Math.max(0.55, ambiance[0]), v * Math.max(0.55, ambiance[1]), b * Math.max(0.55, ambiance[2]), o];
+  };
+  const en = (x: number, y: number): Vec => ({ x: p.x + x * h, y: p.y + y * h });
+  const forme = (d: number): Vec[] => [en(0.02 - d, -0.95 - d), en(0.42, -0.9 - d), en(0.8 + d * 2.4, -0.98 - d), en(0.62 + d, -0.72), en(0.8 + d * 2.4, -0.46 + d), en(0.42, -0.42 + d), en(0.02 - d, -0.44 + d)];
+  // Ombre sur le toit, hampe, étoffe bordée d'or, pomme dorée.
+  ligne(f, en(0, 0), en(0.42, 0.2), 0.05 * h, [0.08, 0.05, 0.08, 0.35]);
+  ligne(f, en(0, 0.03), en(0, -1.02), 0.065 * h, c('#24160f'));
+  ligne(f, en(0, 0), en(0, -1), 0.035 * h, c('#a8743c'));
+  const [bord, or, rouge] = [forme(0.06), forme(0.025), forme(-0.045)];
+  for (const [q, teinteQ] of [[bord, c('#24160f')], [or, c('#f2bf49')], [rouge, c('#c8322a')]] as const) {
+    // Deux moitiés convexes : la queue du fanion est fendue.
+    remplirForme(f, [q[0]!, q[1]!, q[2]!, q[3]!], teinteQ);
+    remplirForme(f, [q[0]!, q[3]!, q[4]!, q[5]!, q[6]!], teinteQ);
+  }
+  disque(f, en(0, -1.05), 0.085 * h, c('#24160f'));
+  disque(f, en(0, -1.05), 0.055 * h, c('#ffd76a'));
+}
+
+/** Signe d'un besoin : une bulle de parchemin (vermillon si c'est grave) et son dessin. `r` : demi-taille (px CSS), `k` : densité. */
+export function peindreSigne(besoin: 'faim' | 'froid' | 'sommeil' | 'repos', grave: boolean, r: number, k: number): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = Math.ceil(2 * r * k);
+  c.height = Math.ceil((2 * r + 4) * k);
+  const x = c.getContext('2d')!;
+  x.scale(k, k);
+  x.translate(r, r);
+  x.lineJoin = x.lineCap = 'round';
+  // La bulle et sa pointe.
+  const R = r - 2;
+  x.beginPath();
+  x.arc(0, 0, R, 0.5 * Math.PI + 0.35, 2.5 * Math.PI - 0.35);
+  x.lineTo(0, R + 4.5);
+  x.closePath();
+  x.fillStyle = grave ? '#d8452f' : '#f6e8c3';
+  x.strokeStyle = '#2b1a12';
+  x.lineWidth = 2.4;
+  x.stroke();
+  x.fill();
+  x.beginPath();
+  x.arc(0, 0, R - 1.6, 0, 7);
+  x.strokeStyle = grave ? '#ffd9a0' : '#d9b979';
+  x.lineWidth = 0.9;
+  x.stroke();
+  const encre = grave ? '#fff4d8' : '#4a2f1f';
+  x.strokeStyle = x.fillStyle = encre;
+  x.lineWidth = 1.7;
+  switch (besoin) {
+    case 'faim': {
+      // Une écuelle et sa cuillère.
+      x.beginPath();
+      x.arc(0, 0.5, 6, 0, Math.PI);
+      x.closePath();
+      x.fill();
+      x.beginPath();
+      x.moveTo(-7, 0.5);
+      x.lineTo(7, 0.5);
+      x.moveTo(1.5, -0.5);
+      x.lineTo(5.2, -6);
+      x.moveTo(-2.6, -2.2);
+      x.quadraticCurveTo(-4.2, -4, -2.6, -6);
+      x.stroke();
+      break;
+    }
+    case 'froid':
+      x.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * 2 * Math.PI + Math.PI / 6;
+        const [u, v] = [Math.cos(a), Math.sin(a)];
+        x.moveTo(0, 0);
+        x.lineTo(u * 7, v * 7);
+        for (const s of [-0.75, 0.75]) {
+          x.moveTo(u * 4.2, v * 4.2);
+          x.lineTo(u * 4.2 + Math.cos(a + s) * 2.8, v * 4.2 + Math.sin(a + s) * 2.8);
+        }
+      }
+      x.lineWidth = 1.4;
+      x.strokeStyle = grave ? '#ffffff' : '#2f6f9c';
+      x.stroke();
+      break;
+    case 'sommeil':
+      // Un croissant de lune.
+      x.beginPath();
+      x.arc(-0.6, 0, 6.2, 0.75, 5.1);
+      x.quadraticCurveTo(-3.6, 0.6, 3.9, 4.2);
+      x.closePath();
+      x.fillStyle = grave ? '#fff4d8' : '#4d4a86';
+      x.fill();
+      x.beginPath();
+      x.arc(4.6, -2.6, 1.1, 0, 7);
+      x.fill();
+      break;
+    case 'repos':
+      // Une goutte de sueur.
+      x.beginPath();
+      x.moveTo(0, -7);
+      x.bezierCurveTo(1.8, -3.2, 5, -0.6, 5, 2.2);
+      x.arc(0, 2.2, 5, 0, Math.PI);
+      x.bezierCurveTo(-5, -0.6, -1.8, -3.2, 0, -7);
+      x.fillStyle = grave ? '#ffffff' : '#3f86b8';
+      x.fill();
+      break;
+  }
+  return c;
+}

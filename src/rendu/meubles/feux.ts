@@ -5,9 +5,10 @@ import { decaler, ovale, rectangle, rectangleArrondi } from '../formes';
 import { PALETTE, alpha, assombrir, eclaircir } from '../palette';
 import { carreaux } from '../textures';
 import { bomber, ombreContact, ombreInterne } from '../volume';
-import { type Ctx, type Plan, eclairage, ferrure, filet, moellon, objetMeuble, onduler, patine, rondin } from './outils';
+import { type Ctx, type EtatFeu, type Plan, eclairage, ferrure, filet, moellon, objetMeuble, onduler, patine, rondin } from './outils';
 
-/** Foyers : le feu brûle et éclaire la nuit, sauf dans une pièce où personne ne veille (`env.eteint`) : il ne reste que cendres et bûches. */
+/** Foyers : le feu brûle et éclaire la nuit, sauf dans une pièce où personne ne veille (`env.eteint`) : il ne reste que cendres et bûches.
+ * `Plan.feu` le tient éteint à toute heure, garni de bûches neuves ou réduit à ses cendres. */
 
 /** Langues de feu vues du dessus ; elles ondulent avec le temps. */
 export function flammes(ctx: Ctx, x: number, y: number, rx: number, ry: number, graine: number, temps: number): void {
@@ -73,6 +74,44 @@ export function braises(ctx: Ctx, zone: readonly Vec[], x: number, y: number, rx
 /** Bûche entamée par le feu. */
 export const buche = (ctx: Ctx, x: number, y: number, L: number, angle: number, graine: number, W = 0.085): void => rondin(ctx, x, y, L, W, '#6b4329', { angle, graine, brule: true });
 
+/** Cendres froides : un lit gris clair aux bords flous, quelques charbons morts. */
+export function cendres(ctx: Ctx, zone: readonly Vec[], x: number, y: number, rx: number, ry: number, graine: number, n: number): void {
+  ctx.save();
+  tracer(ctx, zone);
+  ctx.clip();
+  for (const [k, c, a] of [[1.02, '#8d8580', 0.55], [0.84, '#a9a19a', 0.6], [0.58, '#c3bcb3', 0.6], [0.3, '#d8d2c8', 0.55]] as const) remplir(ctx, ovale(x + rx * 0.05 * k, y - ry * 0.04, rx * k, ry * k, graine + k * 10, 0.16, 0, 26), alpha(c, a));
+  // Poudre en petits tas, puis des restes de charbon sur les bords.
+  for (let i = 0; i < n; i++) {
+    const a = hacher(graine, i, 11) * 6.283;
+    const d = Math.sqrt(hacher(graine, i, 12)) * 0.95;
+    const t = 0.012 + 0.02 * hacher(graine, i, 13);
+    const f = ovale(x + Math.cos(a) * d * rx, y + Math.sin(a) * d * ry, t * 1.3, t * 0.8, graine + i, 0.25, a, 8);
+    if (i % 5) remplir(ctx, f, alpha(i % 2 ? '#e6e0d6' : '#7a716d', 0.45));
+    else {
+      remplir(ctx, f, '#3c2f31');
+      filet(ctx, f, alpha(PALETTE.encre, 0.75), 0.009, true);
+    }
+  }
+  ctx.restore();
+}
+
+/** Lit du feu selon son état : braises (ou charbons éteints) sous les bûches, ou cendres froides. */
+export function litDeFeu(ctx: Ctx, etat: EtatFeu | undefined, zone: readonly Vec[], x: number, y: number, rx: number, ry: number, graine: number, n: number, eteint = false): void {
+  if (etat === 'vide') cendres(ctx, zone, x, y, rx, ry, graine, n);
+  else braises(ctx, zone, x, y, rx, ry, graine, etat ? Math.round(n / 3) : n, eteint || !!etat);
+}
+
+/** Bûche du foyer : entamée d'ordinaire, neuve quand le feu est seulement garni, absente quand il est vide. */
+export function buchePour(ctx: Ctx, etat: EtatFeu | undefined, x: number, y: number, L: number, angle: number, graine: number, W = 0.085): void {
+  if (etat === 'garni') rondin(ctx, x, y, L, W * 1.08, ['#a07045', '#8f6340', '#b08153'][Math.floor(hacher(graine, 14) * 3)]!, { angle, graine });
+  else if (!etat) buche(ctx, x, y, L, angle, graine, W);
+}
+
+/** Petit bois croisé, là où le feu brûle d'ordinaire sans bûche visible. */
+export function petitBois(ctx: Ctx, x: number, y: number, rx: number, ry: number, graine: number, n = 3): void {
+  for (let i = 0; i < n; i++) buchePour(ctx, 'garni', x + (hacher(graine, i, 15) - 0.5) * rx * 0.3, y + ((i + 0.5) / n - 0.5) * ry * 1.1, rx * 1.7, (hacher(graine, i, 16) - 0.5) * 0.7, graine + i, Math.min(0.075, (ry * 1.5) / n));
+}
+
 /** Marmite de fonte pleine de soupe. */
 export function chaudron(ctx: Ctx, x: number, y: number, r: number, graine: number): void {
   const forme = ovale(x, y, r, r, graine, 0.015);
@@ -135,11 +174,11 @@ export function atrePierre(p: Plan) {
           carreaux(ctx, sol, { teinte: '#7f4a3a', taille: 0.09, decale: true, graine });
           remplir(ctx, ovale(feuX, feuY, 0.34, 0.24, graine, 0.2), alpha('#241a1e', 0.65));
           ombreInterne(ctx, sol, 0.16, 0.7);
-          braises(ctx, sol, feuX, feuY, 0.27, 0.17, graine, 34, env.eteint);
-          buche(ctx, feuX - 0.02, feuY - 0.08, 0.46, 0.12, graine + 1);
-          buche(ctx, feuX + 0.03, feuY + 0.09, 0.44, -0.16, graine + 2);
-          buche(ctx, feuX, feuY, 0.42, 0.75, graine + 3, 0.075);
-          if (!env.eteint) flammes(ctx, feuX, feuY, 0.19, 0.155, graine, env.temps);
+          litDeFeu(ctx, p.feu, sol, feuX, feuY, 0.27, 0.17, graine, 34, env.eteint);
+          buchePour(ctx, p.feu, feuX - 0.02, feuY - 0.08, 0.46, 0.12, graine + 1);
+          buchePour(ctx, p.feu, feuX + 0.03, feuY + 0.09, 0.44, -0.16, graine + 2);
+          buchePour(ctx, p.feu, feuX, feuY, 0.42, 0.75, graine + 3, 0.075);
+          if (!env.eteint && !p.feu) flammes(ctx, feuX, feuY, 0.19, 0.155, graine, env.temps);
           chaudron(ctx, 0.33, 0.015, 0.145, graine + 4);
           for (let i = 0; i < n; i++) {
             const g = 0.012;
@@ -172,11 +211,11 @@ export function atrePierre(p: Plan) {
         remplir(ctx, ame, '#4d3a36');
         remplir(ctx, ovale(0, feuY, 0.42, 0.22, graine, 0.15), alpha('#8a7b74', 0.5));
         ombreInterne(ctx, ame, 0.16, 0.8);
-        braises(ctx, ame, 0, feuY, 0.4, 0.17, graine, 44, env.eteint);
-        buche(ctx, 0.01, feuY - 0.08, 0.66, 0.05, graine + 1, 0.095);
-        buche(ctx, -0.02, feuY + 0.09, 0.64, -0.07, graine + 2, 0.095);
-        buche(ctx, 0.02, feuY + 0.01, 0.52, 0.42, graine + 3, 0.08);
-        if (!env.eteint) flammes(ctx, 0, feuY, 0.23, 0.15, graine, env.temps);
+        litDeFeu(ctx, p.feu, ame, 0, feuY, 0.4, 0.17, graine, 44, env.eteint);
+        buchePour(ctx, p.feu, 0.01, feuY - 0.08, 0.66, 0.05, graine + 1, 0.095);
+        buchePour(ctx, p.feu, -0.02, feuY + 0.09, 0.64, -0.07, graine + 2, 0.095);
+        buchePour(ctx, p.feu, 0.02, feuY + 0.01, 0.52, 0.42, graine + 3, 0.08);
+        if (!env.eteint && !p.feu) flammes(ctx, 0, feuY, 0.23, 0.15, graine, env.temps);
         rangee(ctx, graine, -x, x, seuil, y, 4, 5, assombrir(eclaircir(pierre, 0.1), 0.06));
         ombreInterne(ctx, rectangle(0, seuil + 0.03, l - 2 * pilier, 0.06), 0.03, 0.3);
         rangee(ctx, graine, -x, x, -y, fond, 5, 6, eclaircir(pierre, 0.06));
@@ -221,14 +260,14 @@ export function foyer(p: Plan) {
         const lit = ovale(0, 0, r - 0.07, r - 0.07, graine, 0.06);
         remplir(ctx, lit, '#6d5f5a');
         for (const k of [0.85, 0.65, 0.45]) remplir(ctx, ovale(0, 0, r * k, r * k, graine + 1, 0.14), alpha('#231820', 0.3));
-        braises(ctx, lit, 0, 0, r * 0.62, r * 0.62, graine, modele ? 75 : 40, env.eteint);
+        litDeFeu(ctx, p.feu, lit, 0, 0, r * 0.62, r * 0.62, graine, modele ? 75 : 40, env.eteint);
         ombreInterne(ctx, lit, 0.09, 0.55);
         if (modele === 0) {
           for (let i = 0; i < 4; i++) {
             const a = 0.4 + p.tirage(3) + i * 1.57 + (p.tirage(10 + i) - 0.5) * 0.4;
-            buche(ctx, Math.cos(a) * r * 0.36, Math.sin(a) * r * 0.36, r * 0.72, a, graine + i, 0.08);
+            buchePour(ctx, p.feu, Math.cos(a) * r * 0.36, Math.sin(a) * r * 0.36, r * 0.72, a, graine + i, 0.08);
           }
-          if (!env.eteint) flammes(ctx, 0, 0, r * 0.38, r * 0.38, graine, env.temps);
+          if (!env.eteint && !p.feu) flammes(ctx, 0, 0, r * 0.38, r * 0.38, graine, env.temps);
         }
         for (let i = 0; i < n; i++) {
           const a = (i / n) * Math.PI * 2 + (p.tirage(20 + i) - 0.5) * 0.14 + graine;
@@ -247,8 +286,10 @@ export function foyer(p: Plan) {
           ctx.restore();
         }
         if (modele) {
-          if (!env.eteint) flammes(ctx, -0.09, 0.1, 0.1, 0.1, graine, env.temps);
-          if (!env.eteint) flammes(ctx, 0.11, -0.07, 0.085, 0.085, graine + 1, env.temps + 2);
+          // Sous la grille, il ne reste que les braises : garnie, elle attend trois bûches.
+          if (p.feu === 'garni') petitBois(ctx, 0, 0, r * 0.48, r * 0.46, graine, 4);
+          if (!env.eteint && !p.feu) flammes(ctx, -0.09, 0.1, 0.1, 0.1, graine, env.temps);
+          if (!env.eteint && !p.feu) flammes(ctx, 0.11, -0.07, 0.085, 0.085, graine + 1, env.temps + 2);
           // Grille de fer posée en travers.
           const gl = r * 1.3;
           for (const k of [-1, 1]) ferrure(ctx, 0, k * r * 0.4, gl, 0.03, { graine: graine + k });

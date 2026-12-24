@@ -149,7 +149,7 @@ describe('de la visite à la construction', () => {
   it('Entrée modifie ce qui est sous la souris', () => {
     const t = village();
     const rien = (): void => {};
-    const c = creerCommandes(t.s, { catalogue: rien, aide: rien, diagnostic: rien, heure: rien, pointeur: () => t.px(5, 15), fermerCouche: () => false, abandonnerGeste: () => false });
+    const c = creerCommandes(t.s, { catalogue: rien, aide: rien, royaume: rien, diagnostic: rien, heure: rien, pointeur: () => t.px(5, 15), fermerCouche: () => false, abandonnerGeste: () => false });
     c['valider']!();
     expect([t.s.onglet, t.s.selection.cible?.genre]).toEqual(['jardin', 'exterieur']);
   });

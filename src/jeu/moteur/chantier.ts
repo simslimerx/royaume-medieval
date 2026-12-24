@@ -165,7 +165,10 @@ export class Chantier {
     this.attente = new Map();
   }
 
+  /** Au-delà de cette priorité, on ne demande plus rien (voir `Moteur.monter`). */
+  seuil = Infinity;
   vouloir(cle: string, priorite: number, creer: () => Demande): void {
+    if (priorite > this.seuil) return;
     const parti = this.enCours.get(cle);
     // Commencé d'avance, et maintenant attendu à l'écran : son arrivée comptera.
     if (parti !== undefined && parti > priorite) this.enCours.set(cle, priorite);

@@ -5,9 +5,9 @@ import type { Touchee } from '../selection';
 import type { Session } from '../session';
 
 /** Onglets de Construire. */
-export type Onglet = Exclude<NomOutil, 'regarder'>;
+export type Onglet = Exclude<NomOutil, 'regarder' | 'agir'>;
 /** `terrain` : seulement dans une partie sur la carte. */
-export type NomOutil = 'regarder' | 'batir' | 'meubler' | 'jardin' | 'terrain';
+export type NomOutil = 'regarder' | 'agir' | 'batir' | 'meubler' | 'jardin' | 'terrain';
 
 /** Objet qui reste en main après la pose. `fixe` : le joueur a choisi ce modèle ; sinon il change à chaque pose. */
 interface Serie<G> {

@@ -582,9 +582,15 @@ const OISEAUX = [
   { dos: '#8a6d50', ventre: '#d9c4a0', aile: '#66503c' },
 ] as const;
 
+interface Plumage {
+  dos: string;
+  ventre: string;
+  aile: string;
+  bec?: string;
+}
 /** Oiseau posé ou en vol : l'aile se replie le long du corps ou s'ouvre, selon `vol`. */
-const oiseau: Dessin = (ctx, env, pose, g, robe) => {
-  const t = OISEAUX[Math.floor(hacher(g, 6) * OISEAUX.length)]!;
+const oiseau: Dessin = (ctx, env, pose, g, robe) => volatile(ctx, env, pose, robe, OISEAUX[Math.floor(hacher(g, 6) * OISEAUX.length)]!);
+const volatile = (ctx: Ctx, env: Env, pose: PoseAnimal, robe: (c: string) => string, t: Plumage): void => {
   const dos = robe(t.dos);
   const v = pose.vol;
   const battement = Math.sin(pose.t * 13);
@@ -602,7 +608,7 @@ const oiseau: Dessin = (ctx, env, pose, g, robe) => {
   const queue = 0.06 + 0.07 * v;
   peindrePieces(ctx, env, [
     { f: [{ x: -0.25, y: -0.05 }, { x: -0.6, y: -queue }, { x: -0.57, y: 0 }, { x: -0.6, y: queue }, { x: -0.25, y: 0.05 }], c: robe(t.aile) },
-    { f: [T({ x: 0.4, y: -0.045 }), T({ x: 0.56, y: 0 }), T({ x: 0.4, y: 0.045 })], c: sourdine('#e0a23a', 0.28) },
+    { f: [T({ x: 0.4, y: -0.045 }), T({ x: 0.56, y: 0 }), T({ x: 0.4, y: 0.045 })], c: sourdine(t.bec ?? '#e0a23a', 0.28) },
     { f: fuseau([[-0.34, 0.05], [-0.18, 0.14], [0.04, 0.175], [0.2, 0.13], [0.28, 0.08]]), c: dos, v: 1 },
     { f: aile(-1), c: eclaircir(robe(t.aile), 0.16) },
     { f: aile(1), c: robe(t.aile) },
@@ -741,6 +747,29 @@ export function dessinerAnimal(ctx: Ctx, espece: Espece, pose: PoseAnimal, env: 
   ctx.scale(l, l);
   DESSINS[espece](ctx, env, pose, g, robe, options);
   ctx.restore();
+}
+
+/** Voleurs de grain : ils ne font pas partie des animaux de la carte. Longueur en mètres. */
+export const PILLEURS = {
+  corneille: { longueur: 0.46, plumage: { dos: '#33323d', ventre: '#474654', aile: '#282733', bec: '#4d4a50' } },
+  moineau: { longueur: 0.17, plumage: { dos: '#8d6642', ventre: '#d3bf9d', aile: '#5f4632', bec: '#6b5a48' } },
+} as const satisfies Record<string, { longueur: number; plumage: Plumage }>;
+export type EspecePilleur = keyof typeof PILLEURS;
+
+/** Corneille ou moineau, dans le même repère que `dessinerAnimal` ; `ombrePilleur` de même. */
+export function dessinerPilleur(ctx: Ctx, espece: EspecePilleur, pose: PoseAnimal, env: Env, graine = 1): void {
+  const { longueur, plumage } = PILLEURS[espece];
+  const l = longueur * (0.92 + 0.16 * hacher(graine, 31)) * (1 + 0.06 * pose.altitude);
+  ctx.save();
+  ctx.scale(l, l);
+  volatile(ctx, env, pose, (c) => varierDe(c, hacher(graine, 32), hacher(graine, 33), 0.1), plumage);
+  ctx.restore();
+}
+export function ombrePilleur(ctx: Ctx, espece: EspecePilleur, pose: PoseAnimal, env: Env): void {
+  const l = PILLEURS[espece].longueur;
+  const h = pose.altitude + l * 0.2;
+  ombreSuspendue(ctx, ovale(-0.05 * l, 0, 0.42 * l, 0.15 * l, 1, 0, 0, 14), h, env);
+  if (pose.vol > 0.01) ombreSuspendue(ctx, ovale(0.05 * l, 0, 0.17 * l, (0.15 + 0.85 * pose.vol) * l, 1, 0, 0, 18), h, env);
 }
 
 /** Ombre portée du même animal, dans le même repère : corps, tête, et ailes ouvertes. Le poisson n'en a pas. */

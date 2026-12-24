@@ -30,7 +30,7 @@ describe('le temps', () => {
         expect(y.portes).toEqual(grand.portes);
         expect(M.jourDe(y)).toBeCloseTo(M.jourDe(grand), 6);
       };
-      for (const n of [289, 4335]) {
+      for (const n of [289, 4335, 17]) {
         let petit = x;
         for (let i = 0; i < n; i++) petit = S.avancer(petit, 72.25 / n);
         pareil(petit);

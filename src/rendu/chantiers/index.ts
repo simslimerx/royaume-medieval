@@ -14,13 +14,22 @@
  *   creerBabillard(graine, { avis, marque })     les feuilles s'accumulent ; le jeu donne la couleur de la zone
  *                                                (`MARQUES_BABILLARD`), le joueur peut la changer
  *   creerOutil(type, graine, { matiere }), creerBaluchon, creerSacGraines, creerLettre
+ *   etatDuChamp(vue) → carreauxDuChamp(cases, etat, graine) → creerCarreau(sujet)   un champ par morceaux de 8 m, chacun sa clé
+ *   creerPilleurs(ou, graine, temps, { espece, quoi, envol })   corneilles et moineaux dans un champ semé
+ *   creerApercuChamp, creerBornage(cases, graine)   le tracé en cours ; piquets et cordeau
+ *   creerTasAuSol(ressource, quantite, graine)  petit tas à terre, pour toute ressource : un élément de plus à chaque charge déposée
+ *   creerBranchesAuSol, creerPierresAuSol, creerBaiesDeBuisson(graine, { reste, rayon })   ce qu'on peut ramasser
+ *   creerTerreNue(graine, { rayon, reste })     terre remuée qui reverdit (marque `terre_nue`)
  *   creerTas(ressource, graine, plein), creerEchafaudage, creerEchelle, creerEtabli
  */
 export { type AvancementMaison, type EtapeChantier, type EtapeMaison, type OptionsChantier, avancementDe, avancementGlobal, creerMaisonEnChantier, etapeEnCours, etapesChantier, partPortes } from './maison';
 export { TAILLE_TAS, TAS, type TypeTas, creerEchafaudage, creerEchelle, creerEtabli, creerMenuiseries, creerTas, estTas } from './materiaux';
-export { CULTURES_DESSINEES, type CultureDessinee, type EtatChamp, type PhaseChamp, creerChamp, creerGerbes } from './champs';
+export { CULTURES_DESSINEES, type CultureDessinee, type EtatChamp, type PhaseChamp, COTE_CARREAU, type Carreau, type Friche, type OptionsApercuChamp, type SujetCarreau, type VueChamp, carreauxDuChamp, creerApercuChamp, creerBornage, creerCarreau, creerChamp, creerGerbes, etatDuChamp } from './champs';
 export { ESSENCES_ABATTUES, type OptionsArbre, creerArbreCouche, creerArbreEntame, creerBranchages, creerEntaille, creerFagots, creerSouche, creerStere } from './abattage';
 export { type OptionsRocherExploite, creerRocherExploite } from './carriere';
 export { type EtatFeu, type OptionsFeu, type OptionsHutte, creerFeuDeCamp, creerHutte, creerSiege } from './abri';
 export { type FeuilletAffiche, MARQUES_BABILLARD, type OptionsBabillard, creerBabillard } from './babillard';
 export { type MatiereOutil, OUTILS_DESSINES, type OptionsOutil, type OutilDessine, type SorteGraines, creerBaluchon, creerLettre, creerOutil, creerSacGraines } from './outillage';
+export { CHARGES_MAX, type OptionsTerreNue, SORTES_TAS, type SorteTas, type TailleTas, chargeDUnVoyage, creerTasAuSol, creerTerreNue, paliersDeTas, quantiteDuPalier, sorteDeTas, tailleDeTas } from './recoltes';
+export { type OptionsRamassage, creerBaiesDeBuisson, creerBranchesAuSol, creerPierresAuSol, piecesQuiRestent } from './ramassage';
+export { type EspecePilleur, type OptionsPilleurs, PILLEURS, creerPilleurs, positionPilleur } from './pilleurs';

@@ -4,7 +4,9 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import type { Vec } from '../../src/rendu/contrat';
 import * as S from '../../src/simulation';
-import { coutEn, grilleDe } from '../../src/simulation/grille';
+import { coince, coutEn, grilleDe } from '../../src/simulation/grille';
+import { fermer, noter, ouvrir } from '../../src/simulation/monde';
+import { poserASol } from '../../src/simulation/stocks';
 import { brancher, jours, ok, phrases, proches, rallier } from './joueur';
 import { verifierComptes } from './verifier';
 
@@ -235,9 +237,11 @@ describe('abattre, rapporter, ranger', () => {
     e = jusqua(e, (x) => (S.champs(x)[0]!.travail?.avancement ?? 0) > 0.5);
     const pris = S.quantiteDe(e, 'legumes') - avant;
     expect(pris).toBeGreaterThan(attendu * 0.45);
-    expect(pris + S.champs(e)[0]!.recolte[0]![1]).toBeCloseTo(attendu, 5);
+    // Les oiseaux en mangent un peu pendant qu'on moissonne.
+    const entier = (q: number): void => { expect(q).toBeLessThanOrEqual(attendu + 1e-6); expect(q).toBeGreaterThan(attendu * 0.97); };
+    entier(pris + S.champs(e)[0]!.recolte[0]![1]);
     e = jusqua(e, (x) => S.champs(x)[0]!.phase === 'friche');
-    expect(S.quantiteDe(e, 'legumes') - avant).toBeCloseTo(attendu, 5);
+    entier(S.quantiteDe(e, 'legumes') - avant);
     verifierComptes(e);
   });
 
@@ -264,6 +268,77 @@ describe('abattre, rapporter, ranger', () => {
     expect(brindilles(f)).toMatchObject({ possible: true, donne: [['bois', 4]] });
     expect(f.simulation!.ramasses).toEqual([]);
     verifierComptes(f);
+  });
+
+  it('ce qu’on voit au sol suit ce qu’on ramasse, puis revient ; et suit la saison', () => {
+    const { e: e0 } = pre();
+    const [s, voisin] = proches(e0, 'arbre', 2);
+    const part = (x: EtatJeu, q = s!) => S.aRamasserAuPied(x, q)!.part;
+    expect(S.aRamasserAuPied(e0, s!)).toEqual({ ressource: 'bois', part: 1, quantite: 4 });
+    let e = ok(S.ordonner(e0, J, S.actionsSur(e0, { sauvageId: s!.id }).find((a) => a.id === 'ramasser')!.demande)).etat;
+    const vues = new Set<number>();
+    e = jusqua(e, (x) => {
+      const avant = e.simulation!.ramasses;
+      vues.add(part(x));
+      e = x;
+      if (part(x) !== [...vues][vues.size - 2] && vues.size > 1) expect(x.simulation!.ramasses).toBeDefined();
+      return part(x) === 0 && avant !== undefined;
+    });
+    expect([...vues]).toEqual([1, 0.75, 0.5, 0.25, 0]);
+    expect(part(e, voisin!)).toBe(1);
+    // Il revient, et la liste change de référence à ce moment-là.
+    const epuise = e.simulation!.ramasses;
+    e = jusqua(e, (x) => part(x) === 1, 60 * 24 * 5);
+    e = S.avancer(e, 1);
+    expect(e.simulation!.ramasses).not.toBe(epuise);
+    const en = (jour: number): EtatJeu => ({ ...e, horloge: { ...e.horloge, jour } });
+    const [r, b] = [cible(e, 'rocher'), cible(e, 'buisson')];
+    expect([2, 15, 30, 42].map((j) => [part(en(j)), part(en(j), r), part(en(j), b)])).toEqual([[1, 1, 0], [1, 1, 1], [1, 1, 1], [1, 0, 0]]);
+    const herbe = { ...b, type: 'fougere' };
+    expect(S.aRamasserAuPied(e, herbe)).toBeNull();
+    expect(S.aRamasserAuPied(marcheur(), s!)).toBeNull();
+  });
+
+  it('un tas plein : la charge suivante commence un tas à côté ; on les vide l’un après l’autre, les bras pleins', () => {
+    const { e: e0, p } = pre();
+    const coin = p(20.5, 20.5);
+    const verser = (e: EtatJeu, lots: number, r: 'bois' | 'pierre' = 'bois', q = 4): EtatJeu => {
+      const m = ouvrir(e);
+      for (let i = 0; i < lots; i++) {
+        noter(m, 'recolte', r, q);
+        poserASol(m, r, q, coin.x, coin.y);
+      }
+      return fermer(m);
+    };
+    const tas = (e: EtatJeu) => S.stocks(e).filter((s) => s.genre === 'sol' && !s.baluchon);
+    expect(tas(verser(e0, S.CHARGES_PAR_TAS))).toMatchObject([{ contenu: { bois: 48 } }]);
+    // Un mur à l'ouest, un chemin pavé à l'est : le nouveau tas va ailleurs.
+    const pave = ok(M.peindreSol(ok(M.poserMur(e0, p(19.5, 15), p(19.5, 26))).etat, Array.from({ length: 6 * 24 }, (_, i) => ({ x: Math.floor(p(22, 0).x * 2) + (i % 6), y: Math.floor(p(0, 15).y * 2) + Math.floor(i / 6) })), 'paves')).etat;
+    let e = verser(pave, 30);
+    expect(tas(e).map((s) => s.contenu.bois)).toEqual([48, 48, 24]);
+    for (const [i, s] of tas(e).entries()) {
+      expect(coince(grilleDe(e), s)).toBe(false);
+      expect(s.x).toBeGreaterThan(p(19.5, 0).x);
+      if (i) expect(M.coutMarche(e, s)).toBeNull();
+      for (const t of tas(e).slice(0, i)) expect(Math.hypot(s.x - t.x, s.y - t.y)).toBeGreaterThanOrEqual(2 - 1e-6);
+    }
+    // Des pierres entières, même quand le compte ne tombe pas juste.
+    expect(tas(verser(e0, 15, 'pierre', 3)).map((s) => s.contenu.pierre)).toEqual([38, 7]);
+    verifierComptes(e);
+    for (const y of [10, 13, 16]) e = ok(M.poserExterieur(e, { type: 'bucher', point: p(30, y) })).etat;
+    const range = (x: EtatJeu): number => S.stocks(x).filter((s) => s.genre === 'reserve').reduce((n, s) => n + (s.contenu.bois ?? 0), 0);
+    let entames = 0;
+    let avant = 0;
+    e = jusqua(e, (x) => {
+      // Jamais deux tas à demi vidés à la fois, sinon le dernier, qui ne fut jamais plein.
+      entames = Math.max(entames, tas(x).filter((s) => (s.contenu.bois ?? 0) < 48).length);
+      const n = range(x);
+      if (n > avant && n < 116) expect(n - avant).toBe(4);
+      avant = n;
+      return n >= 116;
+    }, 72 * 60 * 3);
+    expect(entames).toBeLessThanOrEqual(2);
+    verifierComptes(e);
   });
 
   it('un rocher : le tas de pierres est atteignable, et la pierre y arrive', () => {

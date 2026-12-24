@@ -1,4 +1,4 @@
-import { COTE_DEPART } from '../carte/contrat';
+import { COTE_DEPART, JOURS_ANNEE } from '../carte/contrat';
 import type { IdRessource } from '../donnees/ressources';
 import type { EtatJeu } from '../jeu/contrat';
 import { solEn } from '../carte/lecture';
@@ -10,14 +10,15 @@ import { gene, rayonSauvage, sauvagesPres } from '../modele/monde';
 import { rayonGenant } from '../modele/regles';
 import { type ResultatDetaille, echec } from '../modele/resultat';
 import type { Vec } from '../rendu/contrat';
-import { nouvelleParcelle, supprimerParcelle } from './champs';
+import { enSaison, milieuDe, peutSemer, nouvelleParcelle, solMoyen, trierChamp, supprimerParcelle } from './champs';
 import type { Consigne, Contenu, GenreTache, GenreTravail, IdCulture, Ordre, Personne, Priorite, Simulation } from './contrat';
 import { BALUCHON, HABILETES_DEPART, ID_JOUEUR, NOM_JOUEUR, PIECES_DEPART } from './donnees/depart';
+import { REPIT } from './donnees/besoins';
 import { AVEC_ARTICLE } from './donnees/ressources';
 import { CHAMP, CULTURES, TRAVAUX } from './donnees/travaux';
 import { OISIF, nouvellePersonne } from './gens';
 import { caseLibre, coutCase, grilleDe } from './grille';
-import { type Monde, RIEN, entrees, fermer, noter, nouvelId, ouvrir, quantite, remplacer, retirer } from './monde';
+import { MINUTES_JOUR, type Monde, RIEN, entrees, fermer, noter, nouvelId, ouvrir, quantite, remplacer, retirer } from './monde';
 import { placePour, prendre } from './stocks';
 import { CONSIGNES_MAX, ORDRES_MAX } from './donnees/vocations';
 import { fauteAmelioration, nouveauChantier, toutEstFait } from './chantiers';
@@ -25,7 +26,7 @@ import { accorder } from './temps';
 import { type Designation, ajouterTache, preparer, reserver } from './designation';
 import { entend } from './ordres';
 import { sansEntame, sousLesYeux } from './promenade';
-import { raisonBlocage, travailDe } from './travaux';
+import { TROP_TARD, raisonBlocage, travailDe } from './travaux';
 
 /** Les commandes du joueur : commencer, désigner, régler les priorités, tracer un champ. Mêmes règles que celles du modèle. */
 
@@ -35,6 +36,7 @@ export type ResultatTache = ResultatDetaille & { tacheId?: string; parcelleId?: 
 const PAS_DE_GENS = 'Il n’y a personne pour travailler ici.';
 const VIDE = { depart: {}, recolte: {}, fabrique: {}, rendu: {}, mange: {}, brule: {}, utilise: {}, use: {}, perdu: {} } satisfies Simulation['bilan'];
 
+const joursDeRepit = (jour: number): number => Math.ceil(jour <= REPIT.tard ? REPIT.jours : JOURS_ANNEE - jour + REPIT.printemps);
 /**
  * Fait entrer les gens dans une partie sur la carte : le joueur, seul, et son baluchon. Tout tourne : besoins, chantiers, lettres. Sans
  * effet si c'est déjà fait. Une partie du palier `recolte` garde tout ce qu'elle a, et ne reçoit pas un second baluchon.
@@ -45,7 +47,10 @@ export function commencer(etat: EtatJeu, options: { nom?: string } = {}): Result
   const { seulement: _seulement, ...simulation } = debut.etat.simulation!;
   const m = ouvrir({ ...debut.etat, simulation });
   // Ce qui est déjà bâti l'est pour de bon.
-  toutEstFait(m);
+  toutEstFait(m, true);
+  // Il n'avait ni faim ni froid, et peut-être aucun abri : il commence en forme, avec un répit pour s'en bâtir un.
+  m.sim.personnes = m.sim.personnes.map((p) => ({ ...p, sante: 1, besoins: { faim: 0, sommeil: 0, froid: 0, repos: 0 } }));
+  if ((etat.horloge.jour ?? 0) > 0) m.sim.grace = m.sim.pas + joursDeRepit(m.jour % JOURS_ANNEE) * MINUTES_JOUR;
   accorder(m);
   return { ok: true, etat: fermer(m) };
 }
@@ -125,7 +130,8 @@ export const annulerTache = (etat: EtatJeu, tacheId: string): ResultatTache =>
 export type Demande =
   | Designation
   | { genre: 'tache'; tacheId: string }
-  | { genre: 'champ'; parcelleId: string }
+  /** `risque` : semer même trop tard pour récolter avant le gel (« Semer quand même »). */
+  | { genre: 'champ'; parcelleId: string; risque?: true }
   | { genre: 'cueillir'; exterieurId: string }
   /** Une maison, un meuble ou un objet à bâtir : apporter les matériaux et y travailler jusqu'au bout. */
   | { genre: 'chantier'; chantierId: string }
@@ -149,8 +155,10 @@ function traduire(m: Monde, p: Personne, d: Demande): Omit<Ordre, 'id' | 'donneP
     case 'champ': {
       const c = m.sim.parcelles.find((x) => x.id === d.parcelleId);
       if (!c) return { raison: 'Ce champ n’existe plus.' };
+      if (d.risque && (c.phase === 'friche' || c.phase === 'bechee')) remplacer(m.sim.parcelles, { ...c, risque: true });
       const t = travailDe(m, `p:${c.id}`) ?? travailDe(m, `s:${c.id}`);
-      const raison = t ? raisonBlocage(m, t, p.id) : 'Il n’y a rien à faire dans ce champ pour le moment.';
+      const tard = (c.phase === 'friche' || c.phase === 'bechee') && !d.risque && enSaison(c.culture, m.jour) && !peutSemer(c.culture, m.jour);
+      const raison = tard ? TROP_TARD[c.culture] : t ? raisonBlocage(m, t, p.id) : 'Il n’y a rien à faire dans ce champ pour le moment.';
       return raison ? { raison } : { genre: 'travailler', cle: `p:${c.id}`, phase: c.phase };
     }
     case 'chantier': return m.sim.chantiers.some((x) => x.id === d.chantierId) ? { genre: 'travailler', cle: `c:${d.chantierId}` } : { raison: 'Il n’y a plus rien à bâtir ici.' };
@@ -261,31 +269,14 @@ export const reglerImportance = (etat: EtatJeu, genre: GenreTravail | GenreTache
 /** Trace un champ sur des cases peintes. Celles qui ne conviennent pas (pas à soi, eau, maison, arbre, chemin peint…) sont laissées. */
 export const creerChamp = (etat: EtatJeu, cases: Iterable<Case>, culture: IdCulture): ResultatTache =>
   commander(etat, (m) => {
-    const g = grilleDe(m.etat);
-    const pris = new Set(m.sim.parcelles.flatMap((p) => p.cases.map((c) => c.y * g.cote + c.x)));
-    const toutes = [...new Map([...cases].map((c) => [c.y * g.cote + c.x, c])).entries()];
-    const bonnes = toutes.filter(([k, c]) => {
-      const p = { x: c.x + 0.5, y: c.y + 0.5 };
-      if (pris.has(k) || !estAMoi(m.etat, c.x, c.y) || !coutCase(g, c.x, c.y) || coutMarche(m.etat, p) !== null) return false;
-      const b = { x0: c.x, y0: c.y, x1: c.x + 1, y1: c.y + 1 };
-      return (
-        !maisonsAutour(m.etat, b, 1).some((h) => contoursMonde(h).some((k2) => distancePolygone(k2, p) < 0.5)) &&
-        !sauvagesPres(m.etat, b).some((s) => gene(s) && Math.hypot(s.x - p.x, s.y - p.y) < rayonSauvage(s) + 0.5) &&
-        !objetsAutour(m.etat, b).some((e) => Math.hypot(e.x - p.x, e.y - p.y) < rayonGenant(e) + 0.5) &&
-        !g.carte.lieux.some((l) => Math.hypot(l.x - p.x, l.y - p.y) < l.rayon)
-      );
-    }).map(([, c]) => ({ x: c.x, y: c.y }));
-    if (bonnes.length < CHAMP.min) return { raison: `Un champ demande au moins ${CHAMP.min} mètres carrés de terre libre, sur ton terrain.` };
-    if (bonnes.length > CHAMP.max) return { raison: `Ce champ est trop grand : ${CHAMP.max} mètres carrés au plus.` };
+    const { bonnes, refusees, valide, raison } = trierChamp(m.etat, cases, culture);
+    if (!valide) return { raison: refusees.length && bonnes.length < CHAMP.min ? `Un champ demande au moins ${CHAMP.min} mètres carrés de terre libre, sur ton terrain. ${raison}` : (raison ?? 'Trace d’abord ton champ.') };
     // On travaille rang par rang, en revenant sur ses pas : un aller, un retour.
     const y0 = Math.min(...bonnes.map((c) => c.y));
     bonnes.sort((a, b) => a.y - b.y || ((a.y - y0) % 2 ? b.x - a.x : a.x - b.x));
-    const milieu = { x: bonnes.reduce((s, c) => s + c.x, 0) / bonnes.length, y: bonnes.reduce((s, c) => s + c.y, 0) / bonnes.length };
-    const centre = bonnes.reduce((a, b) => (Math.hypot(b.x - milieu.x, b.y - milieu.y) < Math.hypot(a.x - milieu.x, a.y - milieu.y) - 1e-9 ? b : a));
-    const sol = bonnes.reduce((s, c) => s + CULTURES[culture].sols[solEn(g.carte, c.x, c.y)], 0) / bonnes.length;
-    const p = nouvelleParcelle(m, culture, { x: centre.x + 0.5, y: centre.y + 0.5 }, bonnes, bonnes.length, sol);
+    const p = nouvelleParcelle(m, culture, milieuDe(bonnes), bonnes, bonnes.length, solMoyen(m.etat, culture, bonnes));
     m.sim.parcelles.push(p);
-    return { parcelleId: p.id, ...(bonnes.length < toutes.length && { avis: 'Une partie de la zone ne peut pas être cultivée : elle a été laissée.' }) };
+    return { parcelleId: p.id, ...(refusees.length > 0 && { avis: 'Une partie de la zone ne peut pas être cultivée : elle a été laissée.' }) };
   });
 /** Change ce qu'on sème. Ce qui pousse déjà se récolte d'abord. */
 export const changerCulture = (etat: EtatJeu, parcelleId: string, culture: IdCulture): ResultatTache =>
@@ -294,7 +285,7 @@ export const changerCulture = (etat: EtatJeu, parcelleId: string, culture: IdCul
     if (!p) return { raison: 'Ce champ n’existe plus.' };
     if (p.culture === culture) return undefined;
     if (p.phase === 'pousse' || p.phase === 'mure') return { raison: 'Quelque chose pousse déjà ici : récolte d’abord.' };
-    const sol = p.cases.length ? p.cases.reduce((s, c) => s + CULTURES[culture].sols[solEn(grilleDe(m.etat).carte, c.x, c.y)], 0) / p.cases.length : p.sol;
+    const sol = p.cases.length ? solMoyen(m.etat, culture, p.cases) : p.sol;
     remplacer(m.sim.parcelles, { ...p, culture, sol, fait: 0 });
     return undefined;
   });

@@ -3,6 +3,7 @@ import { climatPour, generateur } from '../../src/carte';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { brancherCarte, carteDe, deserialiser, eauEn, lieuxDecouverts, nouvellePartieCarte, planToutFait, poserPlan, poserMur, serialiser } from '../../src/modele';
 import { RAISONS_PROMENADE, destination, gens, placerJoueur } from '../../src/simulation';
+import { maisonAVisiter } from '../../src/jeu/interface/outils/regarder';
 import { telephone } from './outils';
 
 let base: EtatJeu;
@@ -19,9 +20,10 @@ type Tel = ReturnType<typeof telephone>;
 const etat = (t: Tel) => t.s.partie.etat;
 const lui = (t: Tel) => { const [g] = gens(etat(t)); return { x: g!.x, y: g!.y }; };
 const ecart = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
-/** La carte à 20 px par mètre, autour du personnage. */
-const pays = (e = base): Tel => {
+/** La carte à 20 px par mètre, autour du personnage ; en Agir, sauf mention contraire. */
+const pays = (e = base, outil: 'agir' | 'regarder' = 'agir'): Tel => {
   const t = telephone(e);
+  t.s.changerOutil(outil);
   const p = lui(t);
   Object.assign(t.s.camera.vue, { cx: p.x, cy: p.y, echelle: 20 });
   return t;
@@ -30,7 +32,7 @@ const attendre = (t: Tel, secondes: number): void => { for (let i = 0; i < secon
 /** Un endroit dégagé à quelques mètres de lui. */
 const pres = (t: Tel, dx = 4, dy = 3) => { const p = lui(t); return { x: Math.floor(p.x + dx) + 0.5, y: Math.floor(p.y + dy) + 0.5 }; };
 
-describe('toucher le sol en Regarder', () => {
+describe('toucher le sol en Agir', () => {
   it('il s’y rend, un repère reste jusqu’à l’arrivée, et rien ne s’ajoute à Annuler', () => {
     const t = pays();
     const but = pres(t);
@@ -95,13 +97,43 @@ describe('toucher le sol en Regarder', () => {
   });
 });
 
+describe('Regarder ne donne aucun ordre', () => {
+  it('toucher le sol, un arbre ou un toit ne déplace personne et n’ouvre aucune carte', () => {
+    const t = pays(base, 'regarder');
+    const [p, avant] = [pres(t), etat(t).simulation];
+    t.toucher(p.x, p.y);
+    expect([t.s.promeneur.but(), t.s.tiroir, t.s.promeneur.repere()]).toEqual([null, null, null]);
+    expect(etat(t).simulation).toBe(avant);
+  });
+  it('en quittant Construire, on revient au mode d’où l’on venait', () => {
+    for (const mode of ['agir', 'regarder'] as const) {
+      const t = pays(base, mode);
+      t.s.changerOnglet('jardin');
+      t.s.changerOnglet('batir');
+      while (!t.s.visite) expect(t.s.revenir()).toBe(true);
+      expect(t.s.outil).toBe(mode);
+    }
+  });
+  it('on arrive en Regarder ; Agir se quitte d’un cran, et le conseil de chaque mode ne se dit qu’une fois', () => {
+    const t = telephone(base);
+    expect(t.s.outil).toBe('regarder');
+    t.s.promeneur.conseils.regarder = () => 'Touche Agir pour commander ton personnage.';
+    attendre(t, 4);
+    expect(t.s.message?.texte).toMatch(/Agir/);
+    t.s.changerOutil('agir');
+    expect([t.s.peutRevenir, t.s.revenir(), t.s.outil]).toEqual([true, true, 'regarder']);
+    attendre(t, 12);
+    expect(t.s.message).toBeNull();
+  });
+});
+
 describe('avec une maison', () => {
   /** Une chaumière près de lui, posée comme le joueur la poserait. */
-  const maison = () => {
+  const maison = (outil: 'agir' | 'regarder' = 'agir') => {
     const p = gens(base)[0]!;
     for (let r = 7; r < 16; r++) for (let a = 0; a < 16; a++) {
       const e = poserPlan(base, planToutFait('chaumiere_simple')!, { x: p.x + r * Math.cos(a), y: p.y + r * Math.sin(a) });
-      if (e.ok) { const t = pays(e.etat); return { t, m: etat(t).maisons[0]! }; }
+      if (e.ok) { const t = pays(e.etat, outil); return { t, m: etat(t).maisons[0]! }; }
     }
     throw new Error('pas de place');
   };
@@ -118,6 +150,16 @@ describe('avec une maison', () => {
     expect(t.s.promeneur.but()).toEqual(but);
     // Un mur, ou la porte qui s'y trouve, a répondu.
     expect(!t.s.toits.has(m.id) || !!etat(t).portes).toBe(true);
+  });
+  it('en Regarder, comme au chapitre 2 : le sol d’une maison ouverte la referme', () => {
+    const { t, m } = maison('regarder');
+    const b = milieu(t);
+    t.toucher(b.x, b.y);
+    expect(t.s.toits.has(m.id)).toBe(true);
+    // Un sol libre, sans meuble.
+    const libre = [0.5, 1, 1.5, 2, 2.5, 3].flatMap((d) => [{ x: b.x - d, y: b.y }, { x: b.x + d, y: b.y }, { x: b.x, y: b.y + d }]).find((q) => maisonAVisiter(t.s, q) === m.id)!;
+    t.toucher(libre.x, libre.y);
+    expect([t.s.toits.has(m.id), t.s.promeneur.but()]).toEqual([false, null]);
   });
   it('caché sous un toit fermé, « Moi » le propose, et ouvre ce toit', () => {
     const { t, m } = maison();

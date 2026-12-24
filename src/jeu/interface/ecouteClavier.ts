@@ -25,7 +25,7 @@ export class Clavier {
     if (!r || o.champ) return false;
     const { commande } = r;
     if (o.couche) {
-      const permis = commande === 'echapper' || commande === 'catalogue' || commande === 'aide';
+      const permis = commande === 'echapper' || commande === 'catalogue' || commande === 'royaume' || commande === 'aide';
       if (permis && !e.repeat) this.commandes[commande]!();
       return permis;
     }

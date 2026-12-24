@@ -4,7 +4,7 @@ import type { EtatJeu } from '../contrat';
 import type { Session } from './session';
 
 /**
- * Le personnage du joueur, vu de l'interface : on touche le sol en Regarder, il s'y rend. Rien ici n'est une action à annuler. Dans
+ * Le personnage du joueur, vu de l'interface : on touche le sol en Agir, il s'y rend. Rien ici n'est une action à annuler. Dans
  * l'Atelier il n'y a personne, et tout ce qui suit reste muet.
  */
 
@@ -14,7 +14,7 @@ const REGARD = 0.25;
 /** À « Moi », on s'approche au moins jusque-là (px par mètre). */
 const ECHELLE_MOI = 26;
 /** Le conseil de départ attend que le joueur ait regardé un peu (s). */
-const CONSEIL = 3;
+const CONSEIL = { regarder: 3, agir: 0.5 };
 /** Ce qu'il découvre en marchant s'enregistre au plus aussi souvent (s). */
 const ENREGISTRER = 4;
 
@@ -23,8 +23,8 @@ const joueur = (etat: EtatJeu) => etat.simulation?.personnes.find((p) => p.id ==
 export class Promeneur {
   /** Hors de l'écran, ou caché sous un toit fermé : un bouton propose de le retrouver. */
   horsDeVue = false;
-  /** Dit une fois, quand rien d'autre ne se passe. */
-  conseil: string | null = null;
+  /** Un conseil par mode, demandé quand rien d'autre ne se passe ; null s'il a déjà été lu. */
+  readonly conseils: Record<'regarder' | 'agir', (() => string | null) | null> = { regarder: null, agir: null };
   private vise: Vec | null = null;
   private entendu: string | null;
   private enMarche = false;
@@ -51,6 +51,10 @@ export class Promeneur {
     const { etat } = this.s.partie;
     return destination(etat) ?? (joueur(etat)?.cherche !== undefined ? this.vise : null);
   }
+  /** Le même endroit, pour la marque au sol : seulement s'il y va parce qu'on l'a touché, pas quand il va au travail. */
+  repere(): Vec | null {
+    return joueur(this.s.partie.etat)?.activite.genre === 'se_deplacer' ? this.but() : null;
+  }
   /** Là où on le voit. */
   ou(): Vec | null {
     const g = gens(this.s.partie.etat).find((x) => x.id === ID_JOUEUR);
@@ -67,7 +71,7 @@ export class Promeneur {
       return null;
     }
     this.vise = p;
-    this.conseil = null;
+    this.conseils.agir = null;
     s.partie.vivre(r.etat);
     if (r.avis) s.avis(r.avis, 'info', true);
     return () => {
@@ -88,7 +92,7 @@ export class Promeneur {
   retrouver(): void {
     const p = this.ou();
     if (!p) return;
-    const toit = this.s.outil === 'regarder' ? this.toitDessus() : null;
+    const toit = this.s.visite ? this.toitDessus() : null;
     if (toit) this.s.basculerToitDe(toit);
     this.s.camera.approcher({ x0: p.x - 2, y0: p.y - 2, x1: p.x + 2, y1: p.y + 2 }, ECHELLE_MOI);
     this.horsDeVue = false;
@@ -113,11 +117,11 @@ export class Promeneur {
       this.avis = AVIS;
       this.ecouter();
     }
-    this.repos = s.outil === 'regarder' && !s.message && !s.tiroir ? this.repos + dt : 0;
-    if (this.conseil && this.repos > CONSEIL) {
-      s.avis(this.conseil, 'info', true);
-      this.conseil = null;
-    }
+    this.repos = s.visite && !s.message && !s.tiroir ? this.repos + dt : 0;
+    const mode = s.outil === 'agir' ? 'agir' : 'regarder';
+    const conseil = this.repos > CONSEIL[mode] && this.conseils[mode]?.();
+    if (conseil) s.avis(conseil, 'info', true);
+    if (this.repos > CONSEIL[mode]) this.conseils[mode] = null;
     if ((this.regard -= dt) > 0) return;
     this.regard = REGARD;
     const p = this.ou();

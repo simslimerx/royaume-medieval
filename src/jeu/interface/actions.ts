@@ -99,7 +99,7 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
     };
   }
   if (!c) {
-    const dit = s.nature && direNature(etat, s.nature, s.outil === 'regarder');
+    const dit = s.nature && direNature(etat, s.nature, s.visite);
     if (dit) return { titre: dit.titre, actions: dit.buisson ? [a('couper', 'Couper', 'serpe', () => s.couperBuisson())] : [] };
     if (s.outil === 'terrain') return { titre: '', actions: outilTerrain(s, a) };
     if (s.outil !== 'batir') return { titre: '', actions: [] };

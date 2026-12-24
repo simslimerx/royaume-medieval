@@ -164,7 +164,7 @@ describe('un mur de maison', () => {
 
   it('au clavier, Alt et les flèches bougent le coin ou le mur choisi', () => {
     const t = maison();
-    const c = creerCommandes(t.s, { catalogue() {}, aide() {}, diagnostic() {}, heure() {}, pointeur: () => null, fermerCouche: () => false, abandonnerGeste: () => false });
+    const c = creerCommandes(t.s, { catalogue() {}, aide() {}, royaume() {}, diagnostic() {}, heure() {}, pointeur: () => null, fermerCouche: () => false, abandonnerGeste: () => false });
     t.toucher(11, 9);
     c['decaler.Right']!();
     expect(Math.max(...contoursMonde(etat(t).maisons[0]!)[0]!.map((p) => p.x))).toBeCloseTo(11.5, 6);

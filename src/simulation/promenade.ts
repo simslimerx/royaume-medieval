@@ -1,18 +1,18 @@
 import { type Climat, COTE_DEPART } from '../carte/contrat';
 import { guesOuverts } from '../carte/gues';
 import type { EtatJeu } from '../jeu/contrat';
-import { carteDe, estAMoi, estDecouvert, lieuSous } from '../modele';
+import { carteDe, eauEn, estAMoi, estDecouvert, lieuSous } from '../modele';
 import { boiteMasque } from '../modele/masque';
 import { type ResultatDetaille, echec } from '../modele/resultat';
 import type { Vec } from '../rendu/contrat';
-import { type Facons, type Motif, PART, type ParTranches, type Trajet, avecPart, chercherParTranches, lieuClos, toutDroit } from './chemin';
+import { type Facons, type Motif, PART, type ParTranches, type Trajet, avecPart, chercherParTranches, lieuClos, longueurChemin, toutDroit } from './chemin';
 import type { Personne, Simulation } from './contrat';
 import { HABILETES_DEPART, ID_JOUEUR, NOM_JOUEUR } from './donnees/depart';
 import { HALTE_ORDRE } from './donnees/vocations';
 import { avancee, degager, marcher, nouvellePersonne, tenirPorte } from './gens';
 import { type Grille, auSecSelonCarte, autourDeLaChose, caseVisible, coince, coutCase, encombree, grilleDe, liensDe, lireLeSol, peutEtreRelie, placeLibre, pointCase } from './grille';
-import { type Monde, fermer, grille, ouvrir, vue } from './monde';
-import { compterTrajet, vieillirPistes } from './pistes';
+import { type Monde, fermer, grille, ouvrir, saisonLe, vue } from './monde';
+import { vieillirPistes } from './pistes';
 import { portes } from './portes';
 
 /**
@@ -32,8 +32,10 @@ const AUTOUR = 96;
 const PORTEE = 0.75;
 /** Nouveaux trajets permis pour une même promenade, si l'on ne cesse de bâtir en travers. */
 const DETOURS = 20;
+/** On parle d'un détour à partir de tant de fois la ligne droite. */
+const DETOUR_DIT = 1.15;
 
-export const RAISONS_PROMENADE: Readonly<Record<Motif | 'enjambe' | 'pause' | 'bloque', string>> = {
+export const RAISONS_PROMENADE: Readonly<Record<Motif | 'enjambe' | 'pause' | 'bloque' | AvisGlace, string>> = {
   eau: 'L’eau ou la montagne barre le passage : il s’arrête au plus près. Il faudrait un pont.',
   gue: 'L’eau est trop froide pour passer à gué : il s’arrête au plus près. Il faudrait un pont, ou que la rivière gèle.',
   murs: 'Des murs sans porte ferment cet endroit : il s’arrête au plus près.',
@@ -44,6 +46,10 @@ export const RAISONS_PROMENADE: Readonly<Record<Motif | 'enjambe' | 'pause' | 'b
   loin: 'C’est trop loin pour y aller d’une traite : il s’en approche. Touche encore pour continuer.',
   brume: 'Tu ne connais pas encore cet endroit : il va au bord de la brume. Touche encore pour continuer.',
   enjambe: 'Il n’y a pas d’autre chemin : il enjambe la clôture. Un portail serait plus commode.',
+  glaceTot: 'La glace ne porte pas encore : il fait le tour.',
+  glaceTard: 'La glace cède : il fait le tour.',
+  glaceTotArret: 'La glace ne porte pas encore : il s’arrête au bord.',
+  glaceTardArret: 'La glace cède : il s’arrête au bord.',
   pause: 'Le temps est arrêté : il partira quand tu le relanceras.',
   bloque: 'Il ne trouve plus de chemin : il s’arrête ici.',
 };
@@ -51,7 +57,7 @@ export const RAISONS_PROMENADE: Readonly<Record<Motif | 'enjambe' | 'pause' | 'b
 interface Plan {
   points: Vec[];
   /** À dire au joueur. */
-  dire?: Motif | 'enjambe';
+  dire?: Motif | 'enjambe' | AvisGlace | undefined;
   enjambe?: true;
 }
 
@@ -223,17 +229,38 @@ function chercherPlan(m: Monde, p: Personne, but: Vec, minutes: number): Plan | 
   const cle = `aller,${p.id},${p.x},${p.y},${but.x},${but.y},${m.climat.neige},${guesOuverts(m.climat)}`;
   return avecPart(cle, [g, m.etat.carte!.decouvert], () => planifier(m.etat, g, p, but, passeDe(m, p), m.climat), PART.toucher + minutes * PART.minute);
 }
+type AvisGlace = 'glaceTot' | 'glaceTard' | 'glaceTotArret' | 'glaceTardArret';
+/** La rivière paraît prise mais ne porte pas, et c'est elle qui l'empêche d'aller tout droit : on le dit, qu'il fasse le tour ou s'arrête. */
+function direLaGlace(m: Monde, p: Vec, but: Vec, plan: Plan): AvisGlace | null {
+  const g = grille(m);
+  if (g.glace || guesOuverts(m.climat) || m.climat.gel <= 0 || (plan.dire && plan.dire !== 'eau' && plan.dire !== 'gue' && plan.dire !== 'place')) return null;
+  const l = Math.hypot(but.x - p.x, but.y - p.y);
+  let riviere = false;
+  for (let s = 0; s <= l && !riviere; s += 0.5) {
+    const q = { x: p.x + ((but.x - p.x) * s) / (l || 1), y: p.y + ((but.y - p.y) * s) / (l || 1) };
+    riviere = !coutCase(g, Math.floor(q.x), Math.floor(q.y)) && eauEn(g.carte, q.x, q.y) === 'riviere';
+  }
+  if (!riviere) return null;
+  const tot = saisonLe(m.jour + 0.25).gel > m.climat.gel;
+  if (plan.dire) return tot ? 'glaceTotArret' : 'glaceTardArret';
+  // Un pont juste à côté n'est pas un détour.
+  return plan.points.length && longueurChemin(p, plan.points) > l * DETOUR_DIT ? (tot ? 'glaceTot' : 'glaceTard') : null;
+}
 /** `p` prend le chemin de `but`, ou continue de le chercher. */
 function envoyer(m: Monde, p: Personne, but: Vec, reste: number, minutes = 0): { p: Personne; plan: Plan | null } {
-  const plan = chercherPlan(m, p, but, minutes);
+  const trouve = chercherPlan(m, p, but, minutes);
+  const deja = p.activite.genre === 'se_deplacer' && !!p.activite.dit && p.activite.lieu?.x === but.x && p.activite.lieu.y === but.y;
+  const glace = trouve && direLaGlace(m, p, but, trouve);
+  // Une seule fois par trajet, même s'il doit chercher un autre chemin en route.
+  const plan = trouve && glace ? { ...trouve, dire: deja ? undefined : glace } : trouve;
+  const dit = deja || !!glace;
   const { enjambe: _enjambe, refus: _refus, file: _file, cherche: _cherche, ...libre } = p;
   const part = !plan || plan.points.length > 0;
-  if (plan?.points.length) compterTrajet(m, p, plan.points);
   return {
     plan,
     p: {
       ...libre, chemin: plan?.points ?? [], ...(!plan && { cherche: minutes }), ...(plan?.enjambe && { enjambe: true as const }),
-      activite: part ? { genre: 'se_deplacer', etape: 'aller', lieu: { x: but.x, y: but.y, portee: PORTEE }, reste } : { genre: 'oisif', etape: 'faire' },
+      activite: part ? { genre: 'se_deplacer', etape: 'aller', lieu: { x: but.x, y: but.y, portee: PORTEE }, reste, ...(dit && { dit: true as const }) } : { genre: 'oisif', etape: 'faire' },
     },
   };
 }
@@ -257,7 +284,7 @@ export function allerA(etat: EtatJeu, point: Vec): ResultatAller {
   if (!plan) return { ok: true, etat: { ...etat, simulation: fermer(m).simulation! }, cherche: true, ...(etat.horloge.vitesse === 0 && { avis: RAISONS_PROMENADE.pause }) };
   const arrivee = plan.points[plan.points.length - 1] ?? { x: p.x, y: p.y };
   const dire = plan.dire ?? (plan.points.length && etat.horloge.vitesse === 0 ? 'pause' : null);
-  return { ok: true, etat: { ...etat, simulation: fermer(m).simulation! }, arrivee, atteint: plan.dire === undefined || plan.dire === 'enjambe', ...(dire && { avis: RAISONS_PROMENADE[dire], zone: [arrivee] }) };
+  return { ok: true, etat: { ...etat, simulation: fermer(m).simulation! }, arrivee, atteint: plan.dire === undefined || plan.dire === 'enjambe' || plan.dire === 'glaceTot' || plan.dire === 'glaceTard', ...(dire && { avis: RAISONS_PROMENADE[dire], zone: [arrivee] }) };
 }
 /** S'il se promène, il s'arrête là où on le voit ; s'il avait des ordres, il les reprend. Pour arrêter un travail : `annulerTache`. */
 export function arreterJoueur(etat: EtatJeu): ResultatDetaille {

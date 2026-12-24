@@ -13,6 +13,9 @@ import { biseau, bomber, ombreContact, ombreVolume, versLumiere } from '../volum
 
 export type Ctx = CanvasRenderingContext2D;
 
+/** Feu au repos : « garni » de bûches neuves, ou « vide », cendres froides seules. */
+export type EtatFeu = 'garni' | 'vide';
+
 /** Ce que reçoit chaque fonction de dessin : la fiche du catalogue, plus les choix de cet exemplaire. */
 export interface Plan {
   fiche: FicheMeuble;
@@ -23,6 +26,8 @@ export interface Plan {
   teinte?: string;
   /** Objet mural sans mur : couché par terre, éteint. Lu par le trophée et la torche sur support. */
   decroche?: boolean;
+  /** Feu de chauffage ou de cuisine qui ne brûle pas : bûches prêtes, ou cendres froides seules. Absent = comme avant. */
+  feu?: EtatFeu;
   /**
    * Finition d'origine, celle de la fiche : elle fait partie du meuble. Formes, tissus, motifs, pierre et objets posés s'y
    * réfèrent, et ne changent donc jamais.

@@ -24,12 +24,15 @@ import type { Partie } from './magasin';
 import { creerMiniCarte } from './miniCarte';
 import { estChampTexte, insecables, suivreMode } from './mode';
 import { etiqueterTout, lireDisposition, marquer } from './pastilles';
+import { creerPastille } from './pastille';
 import { depiler, empiler } from './retour';
+import { type OngletRoyaume, type PageRoyaume, creerBande, creerPageRoyaume } from './royaume';
 import { type NomTiroir, Session } from './session';
 import { brancherSouris } from './souris';
 import { type Contenu, enMain, tiroirMateriaux, tiroirModeles, tiroirObjets, tiroirBattants, tiroirOutilMur, tiroirOutilSol, tiroirOuvertures, tiroirPlus, tiroirPortail, tiroirTeintes } from './tiroirs/contenus';
 import { tiroirMenu } from './tiroirs/menu';
 import { tiroirPlans } from './tiroirs/plans';
+import { tiroirRecolte } from './tiroirs/recolte';
 import { creerTiroir } from './tiroirs/tiroir';
 
 /** Assemble la page du jeu : la carte, les barres, les tiroirs, et tout ce qui les relie. */
@@ -72,6 +75,8 @@ const PAYSAGE = '(orientation: landscape)';
 /** Le thème bascule un peu avant la nuit noire, pour ne jamais éblouir ; deux seuils évitent les va-et-vient. */
 const NUIT_ON = 0.55;
 const NUIT_OFF = 0.45;
+/** Pixels par mètre, au moins, pour ce qu'on demande à voir depuis la page Royaume. */
+const ECHELLE_VOIR = 26;
 /** Pixels par mètre où une pancarte se lit bien. */
 const ECHELLE_LECTURE = 72;
 
@@ -151,12 +156,46 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     empiler(coucheAide);
   };
 
+  /** Le royaume, en page entière : le temps continue derrière. */
+  let pageRoyaume: PageRoyaume | null = null;
+  const coucheRoyaume = {
+    reculer: () => {
+      if (pageRoyaume!.reculer()) return false;
+      pageRoyaume!.fermer();
+      return true;
+    },
+  };
+  const fermerRoyaume = (): void => {
+    pageRoyaume?.fermer();
+    depiler(coucheRoyaume);
+    canvas.focus({ preventScroll: true });
+  };
+  const ouvrirRoyaume = (onglet?: OngletRoyaume): void => {
+    if (!s.surLaCarte) return;
+    if (pageRoyaume && !pageRoyaume.element.hidden) return fermerRoyaume();
+    s.arreterGeste();
+    s.ouvrir(null);
+    pageRoyaume ??= creerPageRoyaume(peintre, {
+      ferme: fermerRoyaume,
+      montrer(ou) {
+        s.camera.approcher({ x0: ou.x - 3, y0: ou.y - 3, x1: ou.x + 3, y1: ou.y + 3 }, ECHELLE_VOIR);
+        s.version++;
+      },
+      // Personne n'écrit encore : l'écran de la lettre attend l'étape des visites.
+      lire: () => {},
+    });
+    if (!pageRoyaume.element.isConnected) racine.append(pageRoyaume.element);
+    pageRoyaume.ouvrir(s.partie.etat, onglet);
+    empiler(coucheRoyaume);
+  };
+
   // ── Commandes : les boutons, le clavier et la souris passent tous par elles
   const gestes = new Gestes(s);
   const souris = brancherSouris(canvas, s, () => detecteur.mode);
   const commandes = creerCommandes(s, {
     catalogue: ouvrirCatalogue,
     aide: ouvrirAide,
+    royaume: () => ouvrirRoyaume(),
     diagnostic: () => { diagnostic.hidden = !diagnostic.hidden; },
     heure() {
       s.ouvrir(s.tiroir === 'menu' ? null : 'menu');
@@ -168,6 +207,10 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       if (fermerDialogue()) return true;
       if (aide && !aide.element.hidden) {
         fermerAide();
+        return true;
+      }
+      if (pageRoyaume && !pageRoyaume.element.hidden) {
+        if (!pageRoyaume.reculer()) fermerRoyaume();
         return true;
       }
       if (!vueCatalogue || vueCatalogue.element.hidden) return false;
@@ -186,6 +229,9 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   void lireDisposition().then(() => etiqueterTout(racine, detecteur.mode));
 
   const barres = creerBarres(s, peintre, commandes, () => detecteur.mode);
+  // Heure et ressources sur une seule ligne.
+  const bande = s.surLaCarte ? creerBande(peintre, { ouvrir: () => ouvrirRoyaume('Réserves') }) : null;
+  if (bande) barres.vitesse.after(bande.element);
   const tiroir = creerTiroir(() => {
     // Fermer le tiroir ne lâche pas l'objet : on voit mieux la carte pour continuer à poser.
     s.ouvrir(null);
@@ -193,6 +239,10 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
 
   // ── Invitation sur un terrain vide
   const invite = h('div', 'invite', h('p', '', 'Trace tes murs de coin en coin : quand ils se referment, c’est une maison.'), bouton('principal', () => s.prendreMur(), 'Tracer des murs'), bouton('principal', () => s.ouvrir('plans'), 'Poser une maison toute faite'));
+  if (s.promeneur.present) invite.append(bouton('principal', () => {
+    conseilLu = true;
+    commandes['outil.agir']!();
+  }, 'Commander mon personnage'));
   if (partie.vide && !dejaVu('royaume-conseil-terrain')) invite.append(h('p', 'conseil si-doigt', 'Écarte deux doigts pour zoomer.'), h('p', 'conseil si-clavier', 'Tourne la molette pour zoomer.'));
 
   // ── Diagnostic du moteur
@@ -227,12 +277,16 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   const prise = brancher(canvas, gestes, souris.prend);
   const fluidite = creerFluidite(s, moteur);
   racine.insertBefore(fluidite.element, bas);
+  const pastille = s.surLaCarte ? creerPastille(s, (cote) => moteur.miniCarte(s.partie.etat, cote), () => commandes['carte']!()) : null;
+  if (pastille) racine.insertBefore(pastille.element, calque.element.nextSibling);
   // Le personnage est sorti de l'écran : un petit bouton, au coin de la carte, y ramène.
   const moi = s.promeneur.present ? marquer(boutonIcone('moi', 'moi', 'Moi', () => commandes['moi']!()), 'moi', 'Retrouver mon personnage') : null;
   if (moi) {
     moi.hidden = true;
     racine.insertBefore(moi, bas);
-    if (!dejaVu('royaume-conseil-marche')) s.promeneur.conseil = 'Touche le sol : ton personnage s’y rend.';
+    const unefois = (cle: string, texte: string) => (): string | null => (dejaVu(cle) ? null : texte);
+    s.promeneur.conseils.regarder = unefois('royaume-conseil-agir', 'Touche Agir pour commander ton personnage.');
+    s.promeneur.conseils.agir = unefois('royaume-conseil-ordres', 'Touche le sol pour l’y envoyer, un arbre ou un rocher pour récolter.');
   }
 
   // ── Tiroirs
@@ -252,6 +306,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       case 'plans': return tiroirPlans(s, peintre, { tirer: prise.reprendre, supprimer: (p) => void supprimerPlan(p) });
       case 'menu': return tiroirMenu(s, { nouveau: () => void nouveauTerrain(), aide: ouvrirAide, emporter, accueil: dehors.accueil, catalogue: ouvrirCatalogue, aimant: commandes['aimant']!, mesurer: fluidite.basculer });
       case 'carte': return miniCarte!;
+      case 'recolte': return tiroirRecolte(s, peintre);
     }
   };
   for (const id of lireToits(dehors.cle)) if (maisonDe(partie.etat, id)) s.toits.add(id);
@@ -349,7 +404,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       if (b) s.camera.approcher({ ...b, y0: b.y0 - 0.9 }, ECHELLE_LECTURE);
     }
     s.camera.recaler();
-    if (arrivee) {
+    // Pas avant que les barres soient remplies : leur place compte.
+    if (arrivee && vue !== -1) {
       arrivee = false;
       const lui = s.promeneur.ou();
       const place = { ...s.camera.zone };
@@ -397,6 +453,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     if (s.main?.genre === 'mur') indiquerMur();
     else racine.querySelector('.indication')?.remove();
     barres.rafraichir();
+    barres.haut.classList.toggle('avec-bande', !!bande && !bande.element.hidden);
+    barres.haut.classList.toggle('sans-annuler', s.visite && !s.peutAnnuler && !s.peutRefaire);
     if (s.ecriture && !vueAvantEcriture) vueAvantEcriture = { ...s.camera.vue };
     ecriture.rafraichir();
     racine.classList.toggle('ecrit', !!s.ecriture);
@@ -422,7 +480,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     // Le retour du téléphone recule d'un cran, comme le bouton.
     if (s.peutRevenir) empiler(coucheBarre);
     else depiler(coucheBarre);
-    if (moi) moi.hidden = !s.promeneur.horsDeVue || s.outil !== 'regarder' || !!s.tiroir || !!s.ecriture;
+    if (moi) moi.hidden = !s.promeneur.horsDeVue || !s.visite || !!s.tiroir || !!s.ecriture;
+    if (pastille) pastille.element.hidden = s.tiroir === 'carte';
     invite.hidden = !partie.vide || conseilLu || s.outil !== 'regarder' || !!s.tiroir || !!s.main;
     mesurer();
   };
@@ -431,6 +490,12 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   let vueSelection = -1;
   let prochainDiagnostic = 0;
   const interfaceAJour = (): void => {
+    if (bande) {
+      const cachee = bande.element.hidden;
+      bande.suivre(s.partie.etat);
+      if (bande.element.hidden !== cachee) s.version++;
+      pageRoyaume?.suivre(s.partie.etat);
+    }
     if (s.version !== vue || s.selection.version !== vueSelection) {
       vue = s.version;
       vueSelection = s.selection.version;
@@ -438,6 +503,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     }
     barres.battre();
     miniCarte?.suivre();
+    pastille?.suivre(performance.now());
     fluidite.suivre(performance.now());
     souris.suivre();
     if (s.tiroir === 'menu') contenus.get('menu')?.rafraichir();
@@ -529,6 +595,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       if (aide) depiler(coucheAide);
       depiler(coucheCatalogue);
       depiler(coucheBarre);
+      depiler(coucheRoyaume);
       moteur.detruire();
       racine.replaceChildren();
       racine.removeAttribute('style');

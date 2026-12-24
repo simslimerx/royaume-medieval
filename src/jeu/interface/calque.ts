@@ -24,6 +24,10 @@ const CREME = '#fff6e0';
 const SOMBRE = 'rgba(26,16,18,0.75)';
 const ROUGE = '#e0523c';
 
+/** De plus loin (px par mètre), les petits signes couvriraient la carte. */
+const ECHELLE_TRAVAUX = 9;
+const AUCUN: readonly never[] = [];
+
 export interface Calque {
   element: HTMLCanvasElement;
   /** À chaque image ; ne redessine que si quelque chose a changé. */
@@ -193,26 +197,71 @@ export function creerCalque(s: Session, calme = false): Calque {
     rond(p, 2, CREME, SOMBRE);
   };
 
+  /** Un travail demandé : un petit cadran sous la chose, qui se remplit sans la cacher. */
+  const marquerTravail = (t: { x: number; y: number; part: number }): void => {
+    const q = ecran(t);
+    q.y += Math.max(14, 1.3 * s.camera.vue.echelle);
+    g.beginPath();
+    g.arc(q.x, q.y, 8, 0, 7);
+    g.fillStyle = SOMBRE;
+    g.fill();
+    g.lineWidth = 2.5;
+    g.strokeStyle = 'rgba(255,246,224,0.4)';
+    g.stroke();
+    if (!t.part) return;
+    g.beginPath();
+    g.arc(q.x, q.y, 8, -Math.PI / 2, -Math.PI / 2 + t.part * 2 * Math.PI);
+    g.strokeStyle = OR;
+    g.stroke();
+  };
+  /** Il a besoin de quelque chose : une goutte claire au-dessus de lui. */
+  const appeler = (p: Vec): void => {
+    const q = ecran(p);
+    // Sous un toit fermé, le moteur plante un fanion : le signe se tient au-dessus.
+    const y = q.y - (s.promeneur.horsDeVue ? Math.max(56, 3 * s.camera.vue.echelle) : Math.max(30, 1.1 * s.camera.vue.echelle));
+    g.beginPath();
+    g.moveTo(q.x, y + 21);
+    g.lineTo(q.x - 9, y + 11);
+    g.arc(q.x, y, 14, Math.PI * 0.72, Math.PI * 0.28);
+    g.closePath();
+    g.fillStyle = CREME;
+    g.fill();
+    g.lineWidth = 2.5;
+    g.lineJoin = 'round';
+    g.strokeStyle = '#b8641c';
+    g.stroke();
+    g.fillStyle = '#7a3a12';
+    g.font = '700 18px system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('!', q.x, y + 1);
+  };
+
   return {
     element,
     dessiner() {
       const { vue, largeur, hauteur } = s.camera;
       const dpr = Math.min(3, devicePixelRatio || 1);
-      const pouls = s.outil === 'regarder' ? s.attente.pouls(performance.now(), calme) : [];
-      const but = s.outil === 'regarder' ? s.promeneur.but() : null;
-      const cle = [but?.x, but?.y, s.trace.version, vue.cx, vue.cy, vue.echelle, largeur, hauteur, dpr, s.camera.zone.y0, pouls.length, s.brosse.version, s.hauteur, s.materiaux, s.main?.genre];
+      const pouls = s.visite ? s.attente.pouls(performance.now(), calme) : [];
+      const but = s.outil === 'agir' ? s.promeneur.repere() : null;
+      const pres = s.camera.vue.echelle >= ECHELLE_TRAVAUX;
+      const travaux = pres && s.outil === 'agir' ? s.recolte.travaux : AUCUN;
+      const appel = pres && s.visite && s.recolte.besoin ? s.promeneur.ou() : null;
+      const cle = [travaux, appel?.x, appel?.y, but?.x, but?.y, s.trace.version, vue.cx, vue.cy, vue.echelle, largeur, hauteur, dpr, s.camera.zone.y0, pouls.length, s.brosse.version, s.hauteur, s.materiaux, s.main?.genre];
       if (!pouls.length && cle.length === vu.length && cle.every((x, i) => x === vu[i])) return;
       vu = cle;
       const [l, ht] = [Math.round(largeur * dpr), Math.round(hauteur * dpr)];
       if (element.width !== l || element.height !== ht) [element.width, element.height] = [l, ht];
-      const utile = !!but || pouls.length > 0 || s.brosse.restes.length > 0 || s.main?.genre === 'sol' || !!s.trace.visee || s.trace.coins > 0 || s.trace.questions.length > 0;
+      const utile = !!but || travaux.length > 0 || !!appel || pouls.length > 0 || s.brosse.restes.length > 0 || s.main?.genre === 'sol' || !!s.trace.visee || s.trace.coins > 0 || s.trace.questions.length > 0;
       if (!utile && !plein) return;
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, l, ht);
       plein = utile;
       if (!utile) return;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      travaux.forEach(marquerTravail);
       if (but) marquerBut(but);
+      if (appel) appeler(appel);
       peindreTrait();
       pulser(pouls);
       tracer();

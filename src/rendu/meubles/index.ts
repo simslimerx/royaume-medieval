@@ -20,7 +20,7 @@ import { litPlanches, litSculpte } from './lits-ouvrages';
 import { litACiel } from './lits-nobles';
 import { candelabre, lampeHuile, lustre, torchere } from './luminaires-nobles';
 import { bougie, chandelier, lanterne, torche } from './luminaires';
-import type { Dessinateur, Plan } from './outils';
+import type { EtatFeu, Dessinateur, Plan } from './outils';
 import { plantePot } from './plantes';
 import { chat, chien } from './animaux';
 import { armure, balaiSeau, buste, cageOiseau, crucheBols, harpe, horloge, instrument, metierTapisserie, miroir, peauBete, portrait, tropheeChasse, vaseFleurs } from './decor';
@@ -178,6 +178,11 @@ export interface OptionsMeuble {
   /** Objet mural qui a perdu son mur (trophée, torche sur support) : posé à plat par terre, éteint. Sans effet sur les autres meubles. */
   decroche?: boolean;
   /**
+   * Meubles de cuisson seulement : le feu ne brûle pas, ni de jour ni de nuit, et n'éclaire pas. `garni` : bûches prêtes ;
+   * `vide` : cendres froides. Absent : il brûle, sauf si `env.eteint`.
+   */
+  feu?: EtatFeu;
+  /**
    * Finition offerte à ce meuble ; par défaut celle de sa fiche. Elle embellit le bâti, ou, sur les meubles de pierre et de
    * métal (`amelioration: 'garniture'`), ajoute des accessoires si elle est plus riche que celle de la fiche.
    * Sans effet sur les dessins des niveaux 1 à 4.
@@ -203,6 +208,7 @@ function preparer(fiche: FicheMeuble, o: OptionsMeuble): Plan {
     modele: (((Math.trunc(o.modele ?? 0) || 0) % n) + n) % n,
     teinte: o.teinte,
     decroche: o.decroche,
+    feu: fiche.categorie === 'cuisson' ? o.feu : undefined,
     finition: origine,
     bati: garnie || fiche.finitionVisible === false || !o.finition ? origine : offerte,
     // Sculpté, marqueté, doré, serti : crans 1 à 4.
@@ -221,5 +227,7 @@ export function creerMeuble(type: string, x: number, y: number, angle: number, o
   const fiche = MEUBLES[type];
   if (!fiche) throw new Error(`Meuble inconnu : ${type}`);
   const p = preparer(fiche, options);
-  return garnir(DESSINS[type as IdMeuble](p), p).map((o) => placer(o, x, y, angle));
+  const objets = garnir(DESSINS[type as IdMeuble](p), p);
+  if (p.feu) for (const o of objets) delete o.lumieres;
+  return objets.map((o) => placer(o, x, y, angle));
 }

@@ -3,7 +3,7 @@ import type { Lumiere, ObjetScene, Vec } from '../contrat';
 import { contourEncre, remplir, tracer } from '../encre';
 import { ovale, rectangle, rectangleArrondi } from '../formes';
 import { lumiereFlamme } from '../lumieres';
-import { braises } from '../meubles/feux';
+import { braises, buchePour, litDeFeu } from '../meubles/feux';
 import { allumage } from '../meubles/luminaires';
 import { type Ctx, ferrure, filet, latte, moellon, rivet, rondin } from '../meubles/outils';
 import { PALETTE, alpha, assombrir, eclaircir } from '../palette';
@@ -103,6 +103,11 @@ export const brasero: DessinPose = (d) => {
   /** Charbon noir le jour, rouge la nuit, flammes courtes par-dessus. */
   const foyer = (ctx: Ctx, zone: readonly Vec[], r: number, nuit: number, env: Parameters<typeof feu>[1]): void => {
     remplir(ctx, zone, '#2c2027');
+    if (d.feu) {
+      litDeFeu(ctx, d.feu, zone, 0, 0, r * 0.95, r * 0.95, graine, 62);
+      for (let i = 0; i < 4; i++) buchePour(ctx, d.feu, (hacher(graine, i, 1) - 0.5) * r * 0.6, (i - 1.5) * r * 0.32, r * 1.15, (hacher(graine, i, 2) - 0.5) * 1.1, graine + i, 0.08);
+      return ombreInterne(ctx, zone, r * 0.24, 0.5);
+    }
     braises(ctx, zone, 0, 0, r * 0.95, r * 0.95, graine, 62, nuit < 0.02);
     if (nuit < 0.02) {
       // Bûchettes prêtes pour le soir.
@@ -111,7 +116,7 @@ export const brasero: DessinPose = (d) => {
     ombreInterne(ctx, zone, r * 0.24, 0.5 * (1 - nuit * 0.7));
     feu(ctx, env, 0, 0, r * 0.72, graine);
   };
-  const lumieres = (): Lumiere[] => [{ ...lueur(d, 0, 0, 1.3), couleur: '#ffae69' }];
+  const lumieres = (): Lumiere[] => (d.feu ? [] : [{ ...lueur(d, 0, 0, 1.3), couleur: '#ffae69' }]);
 
   if (modele === 0) {
     const pieds = [0, 1, 2].map((i) => tour + (i / 3) * 6.283);

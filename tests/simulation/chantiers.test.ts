@@ -113,7 +113,7 @@ describe('bâtir une maison', () => {
     const e = pret(cabane(e0, d));
     const h = e.maisons[0]!;
     const devis = devisMaison(h).materiaux;
-    const demolie = S.avancer(ok(M.supprimerMaison(e, h.id)).etat, 0.1);
+    const demolie = S.avancer(ok(M.supprimerMaison(e, h.id)).etat, 7);
     expect(S.quantiteDe(demolie, 'paille') - S.quantiteDe(e, 'paille')).toBeCloseTo(devis.paille! / 2, 5);
     expect(S.quantiteDe(demolie, 'pierre') - S.quantiteDe(e, 'pierre')).toBeCloseTo(devis.pierre! / 2, 5);
     verifierComptes(demolie);
@@ -177,7 +177,7 @@ describe('meubles et objets', () => {
     expect(S.faitDe(e, id)!.qualite).toBeGreaterThan(0.5);
     verifierComptes(e);
     // Enlevée, elle rend la moitié.
-    const sans = S.avancer(ok(M.supprimerMeuble(e, id)).etat, 0.1);
+    const sans = S.avancer(ok(M.supprimerMeuble(e, id)).etat, 7);
     expect(sans.simulation!.bilan.rendu.paille).toBeCloseTo(6, 6);
     verifierComptes(sans);
   });
@@ -186,7 +186,7 @@ describe('meubles et objets', () => {
     const { e: e0, d } = avec();
     const materiaux = { planches: 99, clous: 99, tissu: 99, laine: 99, teinture: 99 };
     const e = jours(ok(M.poserMeuble(riche(e0, materiaux), { type: 'lit_bois', point: { x: d.x + 10, y: d.y + 10 } })).etat, 1);
-    expect(S.chantiers(e)[0]!.raison).toBe('Il faut un menuisier pour cet ouvrage.');
+    expect(S.chantiers(e)[0]!.raison).toBe('Il faut un menuisier pour cet ouvrage : seul, choisis un modèle plus simple.');
     expect(S.chantiers(e)[0]!.materiaux.every((x) => x.apporte === 0)).toBe(true);
   });
 

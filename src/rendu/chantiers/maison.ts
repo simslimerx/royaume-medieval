@@ -124,6 +124,8 @@ export interface OptionsChantier {
   opaciteToit?: number;
   /** Tas de matériaux, échafaudage, échelle et établi autour (vrai par défaut). À couper si le jeu montre ses vrais tas. */
   abords?: boolean;
+  /** Faux : les abords sans leurs tas de matériaux, quand le jeu montre ceux qu'on a vraiment apportés (`creerTasAuSol`). */
+  tas?: boolean;
   /** Cheminées de la maison finie (voir `creerMaison`) : maçonnées à la dernière étape. */
   cheminees?: OptionsMaison['cheminees'];
   /** Meubles, posés quand tout est fini. */
@@ -408,7 +410,7 @@ export function creerMaisonEnChantier(plan: PlanMaison, avancement: number | Ava
     const k = autre.segment.normale;
     poser(creerEchelle(g + 8, 2.3), e.x + k.x * 0.12, e.y + k.y * 0.12, Math.atan2(k.y, k.x));
   }
-  const tas = besoinsDe(murs, plan.toit, a, travaux ? 0.85 * couvert + 0.15 * travaux.faitage : 1);
+  const tas = options.tas === false ? [] : besoinsDe(murs, plan.toit, a, travaux ? 0.85 * couvert + 0.15 * travaux.faitage : 1);
   const places: { x: number; y: number; angle: number }[] = [
     { x: tout.x1 + 2.1, y: tout.y0 + 0.9, angle: 0.06 }, { x: tout.x1 + 2.15, y: tout.y0 + 2.7, angle: -0.09 }, { x: tout.x0 + 0.8, y: tout.y1 + 2, angle: 0.05 },
     { x: tout.x0 + 3.3, y: tout.y1 + 2.15, angle: -0.07 }, { x: tout.x1 + 1.9, y: tout.y1 + 0.6, angle: 0.12 }, { x: tout.x0 - 2, y: tout.y1 - 0.7, angle: 1.5 },

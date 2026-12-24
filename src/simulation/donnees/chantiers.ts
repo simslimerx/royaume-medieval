@@ -33,6 +33,10 @@ export const PART_FONDATIONS = 0.2;
 export const PART_CHARPENTE = 0.35;
 /** Ce dont est faite une charpente, quand la couverture est d'autre chose. */
 export const BOIS_CHARPENTE: readonly IdRessource[] = ['bois', 'planches'];
+/** Heures de jeu pour changer d'avis : ce qu'on enlève n'est démoli qu'après. Annuler dans l'intervalle ne coûte rien. */
+export const DELAI_DEMOLITION = 6;
+/** Pour l'instant, se posent aussitôt et sans rien coûter : clôtures et haies (les tracés). Murs libres, sols peints, ponts et portails n'ont pas de chantier non plus. */
+export const IMMEDIATS: ReadonlySet<string> = new Set(['trace']);
 /** Heures pour mettre un meuble en place une fois porté. */
 export const HEURES_POSE = 0.2;
 /** Sans le métier, on ne sait faire que des ouvrages de ce niveau de richesse au plus, moins bien et moins vite. */
@@ -56,6 +60,11 @@ export interface FicheAbri {
 /** Abris de fortune posés dehors. */
 export const ABRIS: Readonly<Record<string, FicheAbri>> = {
   hutte_branches: { sommeil: 0.058, froid: 0.75, dormeurs: 1, recette: { materiaux: { bois: 8 }, jours: 1.5, metier: 'paysan' } },
+};
+
+/** Recettes des objets du dehors que le catalogue ne connaît pas encore ; la sienne passe devant dès qu'il l'a. */
+export const RECETTES_OBJETS: Readonly<Record<string, Recette>> = {
+  epouvantail: { materiaux: { bois: 2, paille: 1 }, jours: 0.4, metier: 'paysan' },
 };
 
 /** Outils : heures d'usage avant la casse, efficacité ; fabrication d'un outil de bois. */

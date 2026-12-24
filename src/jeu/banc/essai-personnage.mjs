@@ -253,6 +253,7 @@ await photo('sous-arbre');
 dire(cache.faux < 20 && cache.visible > 400 && cache.rouge > 4, `sous un arbre (${cache.type}) : il se devine, ${cache.visible} pixels de lui, ${cache.faux} de couture`);
 
 // Dans une maison, toit fermé puis ouvert.
+await page.exposeFunction('photographier', photo);
 const maison = await page.evaluate(async () => {
   const { session: s, moteur: m } = window.jeu;
   const e = s.partie.etat;
@@ -265,12 +266,15 @@ const maison = await page.evaluate(async () => {
   window.o.vue(x, y, 38);
   await window.o.pret();
   const ferme = m.foule.vus.length;
+  const fanion = m.fanion === h.id;
+  await window.photographier('maison-fermee');
   if (!s.toits.has(h.id)) s.basculerToitDe(h.id);
   await window.o.pret();
   await window.o.attendre(800);
-  return { ferme, ouvert: await window.o.couture() };
+  return { ferme, fanion: fanion && m.fanion === null, ouvert: await window.o.couture() };
 });
 await photo('maison-ouverte');
+dire(maison.fanion, `fanion sur le toit fermé, parti quand il s'ouvre`);
 dire(maison.ferme === 0 && maison.ouvert.places === 1 && maison.ouvert.visible > 500 && maison.ouvert.faux < 20, `dans une maison : ${maison.ferme ? 'visible' : 'caché'} sous le toit fermé, ${maison.ouvert.visible} pixels de lui toit ouvert, ${maison.ouvert.faux} de couture`);
 
 // Un portail toujours fermé : il s'ouvre devant lui, et se referme.
@@ -365,6 +369,43 @@ await heure(22.5);
 r = await page.evaluate(async () => { const { x, y } = window.dehors; window.o.poser(x - 3, y); window.o.vue(x - 3, y, 34); await window.o.pret(); return window.o.couture(); });
 await photo('nuit');
 dire(r.visible > 500 && r.faux < 20, `la nuit : ${r.visible} pixels de lui et de sa lueur, ${r.faux} de couture`);
+
+// L'heure saute de 18 h 48 à 21 h, sans que rien ne bouge : les grandes ombres du soir ne traînent pas.
+const saut = await page.evaluate(async () => {
+  const { session: s, moteur: m } = window.jeu;
+  s.partie.reglerHeure(18.8);
+  await window.o.pret();
+  await window.o.attendre(1500);
+  const avant = Math.hypot(m.soleil.dx, m.soleil.dy) * m.soleil.force;
+  s.partie.reglerHeure(21);
+  const t = performance.now();
+  await window.o.attendre(120);
+  while (performance.now() - t < 9000 && (m.sautSoleil || Math.hypot(m.soleil.dx - m.astre.dx, m.soleil.dy - m.astre.dy) > 0.05 || Math.abs(m.soleil.force - m.astre.force) > 0.02)) await window.o.image();
+  return { avant, ms: performance.now() - t };
+});
+dire(saut.avant > 0.05 && saut.ms < 2500, `saut d'heure du soir, immobile : ombres à l'heure en ${(saut.ms / 1000).toFixed(1)} s`);
+
+// La glace d'une rivière est blanche quand elle porte, mince et sombre avant et après, à une heure près.
+const glace = await page.evaluate(async () => {
+  const { session: s, moteur: m } = window.jeu;
+  const g = m.chantier.gues[0];
+  const e = s.partie.etat;
+  const d = e.carte.decouvert;
+  const res = {};
+  window.o.vue(g.x, g.y, 24);
+  for (const [nom, jour, heure] of [['mince', 41, 13], ['encore-mince', 41, 20], ['porte', 41, 23], ['blanche', 44, 12], ['porte-encore', 47, 1], ['mince-de-nouveau', 47, 4], ['mince-au-jour', 47, 13]]) {
+    s.partie.remplacer({ ...e, carte: { ...e.carte, decouvert: { ...d, lignes: d.lignes.map(() => [0, d.largeur]) } }, horloge: { ...e.horloge, jour, heure, vitesse: 0 } });
+    await window.o.pret(25000);
+    const { a, b, part } = m.monde.saisons;
+    const { climat } = part > 0.5 ? m.monde.voisine : m.monde.etape;
+    res[nom] = { gel: climat.gel, part, a, b };
+    await window.photographier(`glace-${nom}`);
+  }
+  s.partie.remplacer({ ...e, horloge: { ...e.horloge, vitesse: 0 } });
+  await window.o.attendre(500);
+  return res;
+});
+dire(['porte', 'blanche', 'porte-encore'].every((k) => glace[k].gel >= 0.95) && ['mince', 'encore-mince', 'mince-de-nouveau', 'mince-au-jour'].every((k) => glace[k].gel < 0.9), `glace : ${Object.entries(glace).map(([k, v]) => `${k} ${v.gel.toFixed(2)}`).join(', ')}`);
 
 // Dans la neige, avec ses pas.
 const neige = await page.evaluate(async () => {

@@ -3,24 +3,41 @@ import { type Case, agrandirTerrain, devisTerrain, jourDe, prixCase, prixZone } 
 import { hacher } from '../rendu/alea';
 import type { Vec } from '../rendu/contrat';
 import { arrive, chercherChemin } from './chemin';
-import type { Lettre, Personne } from './contrat';
-import { ID_JOUEUR, MESSAGER, PREMIER_BON } from './donnees/depart';
+import type { BatiMaison, Lettre, Personne } from './contrat';
+import { ID_JOUEUR, LETTRES_SUIVANTES, MESSAGER, PREMIER_BON } from './donnees/depart';
 import { guesOuverts } from '../carte/gues';
 import { portes } from './portes';
 import { coutCase, coutSurPlace, pointCase } from './grille';
-import { type Monde, DT, MINUTES_JOUR, grille, nouvelId, vue } from './monde';
+import { type Monde, DT, MINUTES_JOUR, grille, nouvelId, quantite, vue } from './monde';
 
 /**
  * Le messager du seigneur et ses lettres. Une vraie personne : elle entre dans le pays à pied, rejoint le joueur, lui remet sa lettre et repart.
- * Aujourd'hui, une seule sorte de lettre : le bon de terrain. Les nouvelles, commandes et impôts prendront le même chemin (`Lettre.genre`).
+ * Trois lettres : le bon de terrain, puis la première moisson et la première maison. Les nouvelles, commandes et impôts prendront le même chemin (`Lettre.genre`).
  */
+
+/** La lettre à porter, s'il y en a une : jamais deux à la fois, et le bon de terrain d'abord. */
+function prochaineLettre(m: Monde): Pick<Lettre, 'genre' | 'surface'> | null {
+  const { lettres, pas } = m.sim;
+  if (!lettres.length) return pas >= PREMIER_BON.jour * MINUTES_JOUR ? { genre: 'bon_terrain', surface: PREMIER_BON.surface } : null;
+  if (lettres.some((l) => l.recue === undefined || pas - l.recue < LETTRES_SUIVANTES.ecart * MINUTES_JOUR)) return null;
+  const neuve = (genre: Lettre['genre']): boolean => !lettres.some((l) => l.genre === genre);
+  // La paille ne vient que du blé moissonné.
+  if (neuve('moisson') && quantite(m.sim.bilan.recolte, 'paille') >= 1) return { genre: 'moisson', surface: LETTRES_SUIVANTES.moisson };
+  if (neuve('maison') && m.sim.batis?.some((b) => aBatiSoiMeme(m, b))) return { genre: 'maison', surface: LETTRES_SUIVANTES.maison };
+  return null;
+}
+/** Une maison finie, et non reçue toute faite d'un palier où bâtir était gratuit. */
+const aBatiSoiMeme = (m: Monde, b: BatiMaison): boolean =>
+  m.etat.maisons.some((h) => h.id === b.id) && !m.sim.chantiers.some((c) => c.id === b.id) && Object.entries(b.postes).some(([k, q]) => k.startsWith('toit/') && q - (b.offerts?.[k] ?? 0) > 0.01);
 
 /** Une fois par heure : est-ce le moment d'envoyer quelqu'un ? */
 export function envoyerMessager(m: Monde): void {
-  if (m.sim.lettres.length || m.sim.pas < PREMIER_BON.jour * MINUTES_JOUR || m.heure < PREMIER_BON.heure || m.heure > PREMIER_BON.heure + 8) return;
+  if (m.heure < PREMIER_BON.heure || m.heure > PREMIER_BON.heure + 8) return;
+  const suite = prochaineLettre(m);
+  if (!suite) return;
   const joueur = m.sim.personnes.find((p) => p.id === ID_JOUEUR);
   if (!joueur) return;
-  const lettre: Lettre = { id: nouvelId(m, 'lettre'), genre: 'bon_terrain', surface: PREMIER_BON.surface };
+  const lettre: Lettre = { id: nouvelId(m, 'lettre'), ...suite };
   const entree = trouverEntree(m, joueur);
   m.sim.lettres = [...m.sim.lettres, lettre];
   // Une île sans accès : la lettre arrive par un pêcheur, sans qu'on voie personne.
@@ -54,7 +71,7 @@ function remettre(m: Monde, id: string): void {
   const l = m.sim.lettres.find((x) => x.id === id);
   if (!l || l.recue !== undefined) return;
   m.sim.lettres = m.sim.lettres.map((x) => (x === l ? { ...l, recue: m.sim.pas } : x));
-  if (l.genre === 'bon_terrain') m.sim.terrainOffert += l.surface;
+  m.sim.terrainOffert += l.surface;
 }
 
 /** Une minute de la visite. Rend la personne, ou null quand elle a quitté le pays. `avancer` la fait marcher d'une minute. */
@@ -94,19 +111,41 @@ export interface LettreLue {
   /** Jour de la partie où elle a été remise. */
   jour: number;
 }
+const bon = (l: Lettre): string[] => (l.surface ? [`Avec cette lettre, prends ${l.surface} mètres carrés de terre de plus, sans rien payer.`] : []);
+const TEXTES: Readonly<Record<Lettre['genre'], (l: Lettre) => { titre: string; texte: string[] }>> = {
+  bon_terrain: (l) => ({
+    titre: 'Bon de terrain',
+    texte: [
+      'À toi qui viens de t’établir sur mes terres, salut.',
+      `On m’a dit ton courage. Par cette lettre, je te donne le droit de prendre ${l.surface} mètres carrés de terre, sans rien payer.`,
+      'Choisis-les où tu veux, à côté de ce que tu possèdes déjà : un champ, un coin de bois, un bord de rivière. Ce droit est à toi et ne se perd pas.',
+      'Fais vivre ce pays, et tu auras d’autres nouvelles de moi.',
+    ],
+  }),
+  moisson: (l) => ({
+    titre: 'Ta première moisson',
+    texte: [
+      'À toi qui as fauché ton premier blé, salut.',
+      'Mes gens ont vu les gerbes debout dans ton champ. Là où il n’y avait que de l’herbe, il y a maintenant du grain : c’est ainsi qu’un pays commence.',
+      ...bon(l),
+      'Garde une part de ta récolte pour l’hiver. La terre dort longtemps, et la faim ne dort pas.',
+    ],
+  }),
+  maison: (l) => ({
+    titre: 'Ta première maison',
+    texte: [
+      'À toi qui as maintenant un toit, salut.',
+      'On me dit que ta maison est debout, et que tu l’as bâtie de tes mains. Celui qui bâtit a choisi de rester : désormais, tu es d’ici.',
+      ...bon(l),
+      'Tiens ton feu allumé. D’autres verront ta fumée de loin, et viendront peut-être s’établir près de toi.',
+    ],
+  }),
+};
 /** Les lettres reçues, de la plus récente à la plus ancienne. */
 export const lettres = (etat: EtatJeu): LettreLue[] =>
   (etat.simulation?.lettres ?? [])
     .filter((l) => l.recue !== undefined)
-    .map((l): LettreLue => ({
-      id: l.id, de: 'Le seigneur du pays', titre: 'Bon de terrain', surface: l.surface, lue: !!l.lue, jour: Math.floor(jourDe(etat) - (etat.simulation!.pas - l.recue!) / MINUTES_JOUR + 1e-6),
-      texte: [
-        'À toi qui viens de t’établir sur mes terres, salut.',
-        `On m’a dit ton courage. Par cette lettre, je te donne le droit de prendre ${l.surface} mètres carrés de terre, sans rien payer.`,
-        'Choisis-les où tu veux, à côté de ce que tu possèdes déjà : un champ, un coin de bois, un bord de rivière. Ce droit est à toi et ne se perd pas.',
-        'Fais vivre ce pays, et tu auras d’autres nouvelles de moi.',
-      ],
-    }))
+    .map((l): LettreLue => ({ id: l.id, de: 'Le seigneur du pays', ...TEXTES[l.genre](l), ...(l.surface > 0 && { surface: l.surface }), lue: !!l.lue, jour: Math.floor(jourDe(etat) - (etat.simulation!.pas - l.recue!) / MINUTES_JOUR + 1e-6) }))
     .reverse();
 
 // ───────────── Le terrain ─────────────

@@ -31,6 +31,7 @@ export const texteJour = (c: Pick<Climat, 'saison' | 'jourDeSaison'>): string =>
 
 export interface Barres {
   haut: HTMLElement;
+  vitesse: HTMLElement;
   /** La seule barre d'actions : principale, onglets de Construire, ou actions du moment, toujours à la même place. */
   outils: HTMLElement;
   annonces: HTMLElement;
@@ -87,16 +88,15 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
       if (actions.length < c.actions.length) actions.push({ id: 'plus', libelle: 'Plus', icone: 'plus', actif: s.tiroir === 'plus', faire: () => s.ouvrir(s.tiroir === 'plus' ? null : 'plus') });
       return { cle: 'actions', titre: c.titre, actions: [retour, ...actions] };
     }
-    if (s.outil !== 'regarder') {
+    if (!s.visite) {
       const onglets = ONGLETS.filter(([nom]) => s.surLaCarte || nom !== 'terrain');
       return { cle: 'onglets', titre: c.titre, actions: [retour, ...onglets.map(([nom, ic, libelle]) => passer(`onglet.${nom}`, libelle, ic, s.onglet === nom))] };
     }
-    // Quatre boutons aujourd'hui ; un cinquième prendra place entre Construire et Carte sans rien bousculer.
     return {
       cle: 'principale', titre: c.titre,
       actions: [
-        passer('outil.regarder', 'Regarder', 'regarder', !s.tiroir), passer('construire', 'Construire', 'construire', false),
-        ...(s.surLaCarte ? [passer('carte', 'Carte', 'mini', s.tiroir === 'carte')] : []), passer('menu', 'Menu', 'menu', s.tiroir === 'menu'),
+        passer('outil.regarder', 'Regarder', 'regarder', s.outil === 'regarder' && !s.tiroir), ...(s.surLaCarte ? [passer('outil.agir', 'Agir', 'agir', s.outil === 'agir')] : []), passer('construire', 'Construire', 'construire', false),
+        ...(s.surLaCarte ? [passer('royaume', 'Royaume', 'royaume')] : []), passer('menu', 'Menu', 'menu', s.tiroir === 'menu'),
       ],
     };
   };
@@ -167,13 +167,13 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
   let solVu = -1;
   let dit: string | null = '';
   return {
-    haut, outils, annonces,
+    haut, vitesse, outils, annonces,
     rafraichir() {
       const v = s.partie.etat.horloge.vitesse;
       // Une pause voulue par le jeu se distingue d'une pause voulue par le joueur.
       vitesse.classList.toggle('chantier', s.partie.enChantier);
-      habillerBouton(vitesse, ICONES_VITESSE[v]!, s.partie.enChantier ? 'Pause chantier' : v ? `Temps ${texteVitesse(v)}` : 'Pause');
-      vitesse.setAttribute('aria-label', s.partie.enChantier ? 'Temps en pause pendant la construction ; toucher pour le relancer' : vitesse.textContent!);
+      habillerBouton(vitesse, ICONES_VITESSE[v]!, s.partie.enChantier ? (s.surLaCarte ? 'Pause' : 'Pause chantier') : v ? texteVitesse(v) : 'Pause');
+      vitesse.setAttribute('aria-label', s.partie.enChantier ? 'Temps en pause pendant la construction ; toucher pour le relancer' : v ? `Temps ${texteVitesse(v)}` : 'Pause');
       annuler.disabled = !s.peutAnnuler;
       refaire.disabled = !s.peutRefaire;
       montrerMain();

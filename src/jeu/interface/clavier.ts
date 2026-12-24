@@ -47,11 +47,13 @@ const fleche = (sens: string): Raccourci[] => [
 
 export const RACCOURCIS: readonly Raccourci[] = [
   { commande: 'outil.regarder', libelle: 'Regarder', groupe: 'Outils', touches: [c('Digit1'), c('Numpad1')] },
+  { commande: 'outil.agir', libelle: 'Agir : commander son personnage', groupe: 'Outils', touches: [c('Digit9'), c('Numpad9')], carte: true },
   { commande: 'construire', libelle: 'Construire', groupe: 'Outils', touches: [c('Digit2'), c('Numpad2')] },
   { commande: 'onglet.batir', libelle: 'Construire : Bâtir', groupe: 'Outils', touches: [c('Digit3'), c('Numpad3')] },
   { commande: 'onglet.meubler', libelle: 'Construire : Meubler', groupe: 'Outils', touches: [c('Digit4'), c('Numpad4')] },
   { commande: 'onglet.jardin', libelle: 'Construire : Jardin', groupe: 'Outils', touches: [c('Digit5'), c('Numpad5')] },
   { commande: 'onglet.terrain', libelle: 'Construire : Terrain', groupe: 'Outils', touches: [c('Digit6'), c('Numpad6')], carte: true },
+  { commande: 'royaume', libelle: 'Royaume : réserves, travaux, habitants', groupe: 'Outils', touches: [c('Digit7'), c('Numpad7')], carte: true },
   { commande: 'catalogue', libelle: 'Catalogue', groupe: 'Outils', touches: [c('Digit8'), c('Numpad8')] },
   { commande: 'carte', libelle: 'Carte du pays', groupe: 'Outils', touches: [l('c')], carte: true },
   { commande: 'menu', libelle: 'Menu', groupe: 'Outils', touches: [l('m')] },
@@ -106,7 +108,8 @@ export const RACCOURCIS: readonly Raccourci[] = [
 
 /** Ce que fait la souris, pour le panneau des touches. */
 export const SOURIS: readonly [string, string][] = [
-  ['Clic', 'Choisir, poser, tracer de coin en coin ; en Regarder, ouvrir un toit, une porte, un portail ou des volets ; sur le sol, y envoyer son personnage'],
+  ['Clic', 'Choisir, poser, tracer de coin en coin ; en Regarder ou en Agir, ouvrir un toit, une porte, un portail ou des volets'],
+  ['Clic, en Agir', 'Sur le sol, y envoyer son personnage ; sur un arbre, un rocher ou un buisson, récolter ; sur un mur, refermer le toit'],
   ['Glisser', 'Bouger la carte ; tirer un coin, un mur, un bord ; déplacer la chose choisie ; avec une clôture, dessiner à main levée ; avec un sol, peindre'],
   ['Glisser, bouton droit ou du milieu', 'Bouger la carte'],
   ['Espace + glisser', 'Bouger la carte'],

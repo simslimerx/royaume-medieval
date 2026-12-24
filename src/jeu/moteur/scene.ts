@@ -21,7 +21,10 @@ import { ilotsDe } from './dallages';
 import { repartir } from './placement';
 import { seTouchent } from './camera';
 import { blocsNature } from './nature';
-import { poseSauvage, posesTraces } from './sujets';
+import { PALIER_FORET } from './foret';
+import { Recolte, aRamasser } from './recolte';
+import { objetsRecolte } from './recolte-dessin';
+import { angleDe, poseSauvage, posesTraces } from './sujets';
 
 export const ETE: Climat = { saison: 'ete', jourDeSaison: 7, annee: 1, poids: { printemps: 0, ete: 1, automne: 0, hiver: 0 }, neige: 0, gel: 0 };
 
@@ -39,7 +42,10 @@ export interface MorceauDeCarte {
 export function sceneReference(etat: EtatJeu, opaciteToit: (maisonId: string) => number, morceau?: MorceauDeCarte): ObjetScene[] {
   const { places } = repartir(etat, objetsDecroches(etat));
   const { largeur, hauteur, graine } = etat.terrain;
-  const objets: ObjetScene[] = morceau ? nature(etat, morceau) : [objetSol(largeur, hauteur, graine)];
+  const travail = new Recolte();
+  if (morceau) travail.suivre(etat, 0);
+  const remplaces = new Set(travail.liste.flatMap((q) => q.cache ?? []));
+  const objets: ObjetScene[] = morceau ? nature(etat, morceau, remplaces) : [objetSol(largeur, hauteur, graine)];
   objets.splice(1, 0, ...ilotsDe(etat.dallages ?? []).flatMap((i) => creerDallages(i.dallages)));
   const portails = etatsPortails(etat);
   const loin = (x: number, y: number, r: number): boolean => !!morceau && !seTouchent({ x0: x - r, y0: y - r, x1: x + r, y1: y + r }, morceau.zone);
@@ -53,7 +59,8 @@ export function sceneReference(etat: EtatJeu, opaciteToit: (maisonId: string) =>
   }
   for (const plan of etat.enceintes ?? []) if (!loin(plan.x, plan.y, 25)) objets.push(...solsEnAttente(plan), ...creerMaison(plan, { opaciteToit: 0, etats: etatsOuvertures(etat, plan) }));
   for (const p of places) if (!p.pieceId && !loin(p.x, p.y, 6)) objets.push(...creerMeuble(p.meuble.type, p.x, p.y, p.angle, { ...p.meuble, decroche: p.decroche }));
-  for (const e of etat.exterieurs) if (!loin(e.x, e.y, 12)) objets.push(...creerExterieur(e.type, e.x, e.y, e.angle, { graine: e.graine, modele: e.modele, echelle: e.echelle, decroche: objetsDecroches(etat).has(e.id) }));
+  for (const { pose } of travail.liste) if (pose.sujet.genre === 'recolte' && !loin(pose.x, pose.y, 10)) objets.push(...objetsRecolte(pose.sujet).map((o) => placer(o, pose.x, pose.y)));
+  for (const e of etat.exterieurs) if (!loin(e.x, e.y, 12) && !remplaces.has(e.id)) objets.push(...creerExterieur(e.type, e.x, e.y, e.angle, { graine: e.graine, modele: e.modele, echelle: e.echelle, decroche: objetsDecroches(etat).has(e.id), ...pleinDe(travail, e.id) }));
   for (const { pose, place } of posesTraces(etat.traces)) {
     if (pose.sujet.genre !== 'trace' || (morceau && !seTouchent(place, morceau.zone))) continue;
     objets.push(...creerTrace(pose.sujet.type, pose.sujet.trace, pose.sujet).map((o) => placer(o, pose.x, pose.y)));
@@ -76,7 +83,9 @@ export function sceneReference(etat: EtatJeu, opaciteToit: (maisonId: string) =>
   return objets;
 }
 
-function nature(etat: EtatJeu, m: MorceauDeCarte): ObjetScene[] {
+const pleinDe = (r: Recolte, id: string): { plein?: number } => (r.pleins.has(id) ? { plein: r.pleins.get(id)! } : {});
+
+function nature(etat: EtatJeu, m: MorceauDeCarte, remplaces: ReadonlySet<string>): ObjetScene[] {
   const { zone: z, carte, options } = m;
   const objets: ObjetScene[] = [{
     couche: 'sol',
@@ -92,11 +101,15 @@ function nature(etat: EtatJeu, m: MorceauDeCarte): ObjetScene[] {
   const large = { x0: z.x0 - 6, y0: z.y0 - 6, x1: z.x1 + 6, y1: z.y1 + 6 };
   for (const { bx, by } of blocsNature(large, carte.cote)) {
     for (const s of sauvagesDuBloc(etat, bx, by)) {
-      if (!estDecouvert(etat, s.x, s.y) || s.x < large.x0 || s.x > large.x1 || s.y < large.y0 || s.y > large.y1) continue;
+      if (remplaces.has(s.id) || !estDecouvert(etat, s.x, s.y) || s.x < large.x0 || s.x > large.x1 || s.y < large.y0 || s.y > large.y1) continue;
       const { sujet, angle } = poseSauvage(s);
       if (sujet.genre !== 'sauvage') continue;
       objets.push(...(estRocherSauvage(s.type) ? creerRocherSauvage({ ...s, id: `g${sujet.graine}`, angle }, { climat }) : creerExterieur(s.type, s.x, s.y, angle, { graine: sujet.graine, modele: s.modele, echelle: s.echelle })));
     }
+  }
+  if (options.echelle > PALIER_FORET) for (const { bx, by } of blocsNature(large, carte.cote)) for (const s of sauvagesDuBloc(etat, bx, by)) {
+    const p = remplaces.has(s.id) || !estDecouvert(etat, s.x, s.y) || !seTouchent({ x0: s.x - 5, y0: s.y - 5, x1: s.x + 5, y1: s.y + 5 }, z) ? null : aRamasser(etat, s);
+    if (p?.sujet.genre === 'recolte') objets.push(...objetsRecolte(p.sujet).map((o) => placer(o, p.x, p.y, p.angle - angleDe(p.sujet), p.taille)));
   }
   for (const l of lieuxDecouverts(etat)) if (seTouchent({ x0: l.x - 9, y0: l.y - 9, x1: l.x + 9, y1: l.y + 9 }, z)) objets.push(...creerLieu(l, { climat }));
   return objets;

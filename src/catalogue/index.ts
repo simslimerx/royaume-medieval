@@ -316,7 +316,7 @@ const MOTS_PROPRES: Readonly<Record<string, string>> = {
   ruche_paille: 'abeille miel cire', ruche_tronc: 'abeille miel cire', rucher_planches: 'ruche abeille miel cire', petite_serre: 'légume verre', grande_serre: 'légume verre',
   cerf: 'animal', biche: 'animal', lapin: 'animal', renard: 'animal', sanglier: 'animal', oiseau: 'animal', canard: 'animal', poisson: 'animal',
   ruines: 'lieu', vieux_pont: 'lieu', cercle_pierres: 'lieu', grotte: 'lieu', cascade: 'lieu', arbre_ancien: 'lieu', source: 'lieu', tour_effondree: 'lieu', affleurement: 'rocher',
-  hutte_branches: 'abri cabane dormir', bucher: 'réserve bois', meule_foin: 'réserve paille fourrage', tas_pierres: 'réserve', tas_sable: 'réserve', grenier_pilotis: 'réserve grain blé',
+  epouvantail: 'champ oiseau corneille blé semis', hutte_branches: 'abri cabane dormir', bucher: 'réserve bois', meule_foin: 'réserve paille fourrage', tas_pierres: 'réserve', tas_sable: 'réserve', grenier_pilotis: 'réserve grain blé',
 };
 function motsCles(e: EntreeCatalogue): string {
   const rayon = e.source === 'meuble' ? MEUBLES[e.id]?.categorie

@@ -5,8 +5,8 @@ import { ovale, rectangle, rectangleArrondi } from '../formes';
 import { PALETTE, alpha, assombrir, eclaircir, varierDe } from '../palette';
 import { blocsPierre } from '../textures';
 import { bomber, ombreContact, ombreInterne, versLumiere } from '../volume';
-import { braises, flammes, rangee } from './feux';
-import { type Ctx, type Plan, cylindre, eclairage, ferrure, filet, latte, moellon, objetMeuble, patine, rondin, veines } from './outils';
+import { buchePour, flammes, litDeFeu, rangee } from './feux';
+import { type Ctx, type EtatFeu, type Plan, cylindre, eclairage, ferrure, filet, latte, moellon, objetMeuble, patine, rondin, veines } from './outils';
 import { ecuelle, miche, pain, pichet } from './vaisselle';
 
 /** Fours maçonnés. Le dos est au mur (y négatif), les bouches s'ouvrent vers la pièce : c'est de là que vient la lumière. */
@@ -99,7 +99,7 @@ export function conduit(ctx: Ctx, x: number, y: number, l: number, h: number, te
 }
 
 /** Bouche : braises au ras du seuil, sous une voûte de claveaux. (x, y) = milieu du front de la voûte. */
-export function bouche(ctx: Ctx, env: Env, x: number, y: number, l: number, claveau: string, graine: number): void {
+export function bouche(ctx: Ctx, env: Env, x: number, y: number, l: number, claveau: string, graine: number, feu?: EtatFeu): void {
   const e = 0.15;
   const profond = 0.17;
   const ouverture: Vec[] = [
@@ -108,8 +108,16 @@ export function bouche(ctx: Ctx, env: Env, x: number, y: number, l: number, clav
     ...Array.from({ length: 13 }, (_, i) => ({ x: x + Math.cos((i / 12) * Math.PI) * (l / 2 - 0.07), y: y + Math.sin((i / 12) * Math.PI) * profond })),
   ];
   remplir(ctx, ouverture, '#2a171a');
-  braises(ctx, ouverture, x, y + 0.045, l * 0.36, 0.1, graine, 34, env.eteint);
-  if (!env.eteint) {
+  litDeFeu(ctx, feu, ouverture, x, y + 0.045, l * 0.36, 0.1, graine, 34, env.eteint);
+  if (feu === 'garni') {
+    // Bouts de bûches qui sortent de la voûte.
+    ctx.save();
+    tracer(ctx, ouverture);
+    ctx.clip();
+    for (let i = 0; i < 4; i++) buchePour(ctx, feu, x + (i - 1.5) * l * 0.15, y - 0.02, 0.24, Math.PI / 2 + (hacher(graine, i, 23) - 0.5) * 0.3, graine + i, 0.075);
+    ctx.restore();
+  }
+  if (!env.eteint && !feu) {
     flammes(ctx, x - l * 0.12, y + 0.035, l * 0.14, 0.075, graine, env.temps);
     flammes(ctx, x + l * 0.13, y + 0.03, l * 0.12, 0.065, graine + 3, env.temps + 1.7);
   }
@@ -198,7 +206,7 @@ export function fourPain(p: Plan) {
         else dome(ctx, 0, cy + 0.06, R, brique, graine, 7);
         // La cheminée monte plus haut que le dôme : elle passe par-dessus son bord.
         conduit(ctx, 0, -y + 0.14, 0.36, 0.27, modele ? eclaircir(pierre, 0.12) : eclaircir(brique, 0.05), graine + 2);
-        bouche(ctx, env, 0, front, lb, modele ? pierre : eclaircir(brique, 0.06), graine);
+        bouche(ctx, env, 0, front, lb, modele ? pierre : eclaircir(brique, 0.06), graine, p.feu);
         // Pain qui attend sur le seuil.
         miche(ctx, lb * 0.33, seuil - 0.075, 0.062, graine + 4);
         const manche = p.nuance('#b98a55', 5);
@@ -263,7 +271,7 @@ export function fourDouble(p: Plan) {
             filet(ctx, cercle, cuivre, 0.026, true);
             filet(ctx, cercle.slice(29, 44), alpha(PALETTE.jour, 0.7), 0.011);
           }
-          bouche(ctx, env, s * ecart, front, lb, modele ? pierre : eclaircir(brique, 0.08), graine + 5 + s);
+          bouche(ctx, env, s * ecart, front, lb, modele ? pierre : eclaircir(brique, 0.08), graine + 5 + s, p.feu);
         }
         hotte(ctx, p, 0, -y + 0.31, l * 0.16, 0.6, modele ? brique : pierre, cuivre);
         // Ouvrage en cours : pâte et rouleau au milieu, pains sortis d'un côté, cruche de l'autre.

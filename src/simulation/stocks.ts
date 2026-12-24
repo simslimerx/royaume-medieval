@@ -3,14 +3,15 @@ import type { CapaciteReserve } from '../donnees/meubles';
 import { MOBILIER } from '../donnees/mobilier';
 import { RESSOURCES, type IdRessource } from '../donnees/ressources';
 import type { EtatJeu } from '../jeu/contrat';
-import { poseMonde, tailleMeuble } from '../modele';
+import { coutMarche, poseMonde, tailleMeuble } from '../modele';
 import { rayonGenant } from '../modele/regles';
 import type { Contenu, Stock } from './contrat';
-import { FEU } from './donnees/besoins';
+import { CAPACITE_PORTAGE, FEU } from './donnees/besoins';
+import { coince, coutEn, voieLibre } from './grille';
 import { estFait } from './bati';
 import { AVEC_ARTICLE, FRAGILES, NOURRITURE, POIDS, RESERVES_ARTICLE, SAC } from './donnees/ressources';
-import { PERTE_AU_SOL } from './donnees/travaux';
-import { type Monde, changer, entrees, estVide, nouvelId, noter, quantite, remplacer, retirer, total } from './monde';
+import { CHARGES_PAR_TAS, PERTE_AU_SOL, TAS } from './donnees/travaux';
+import { type Monde, RIEN, changer, entrees, estVide, grille, nouvelId, noter, quantite, remplacer, retirer, total } from './monde';
 
 /** Les stocks : réserves posées, bois près du feu, tas à terre. */
 
@@ -71,13 +72,42 @@ export function accorderStocks(m: Monde): void {
   for (const k of c.values()) if (!la.has(k.id)) m.sim.stocks.push({ id: k.id, genre: k.genre, objetId: k.objetId, x: k.x, y: k.y, contenu: {} });
 }
 
-/** Deux tas à moins de cette distance (m) n'en font qu'un. */
-const TAS = 1.5;
+/** Unités de cette ressource qui tiennent encore sur un tas. */
+const placeSurTas = (s: Stock, r: IdRessource): number => Math.max(0, (CHARGES_PAR_TAS * CAPACITE_PORTAGE - chargeDe(s.contenu)) / poidsDe(r));
+/** Des choses entières restent entières : on ne coupe pas une bûche pour finir un tas. */
+const tenir = (q: number, place: number): number => Math.min(q, Number.isInteger(q) ? Math.floor(place + 1e-9) : place);
+/** Pose à terre. Un tas plein n'en prend plus : la suite va au tas voisin, ou en commence un juste à côté. Rien ne se perd. */
 export function poserASol(m: Monde, r: IdRessource, q: number, x: number, y: number): void {
-  if (!(q > 0)) return;
-  const tas = m.sim.stocks.find((s) => s.genre === 'sol' && !s.baluchon && Math.hypot(s.x - x, s.y - y) < TAS);
-  if (tas) remplacer(m.sim.stocks, { ...tas, contenu: changer(tas.contenu, r, q) });
-  else m.sim.stocks.push({ id: nouvelId(m, 'sol'), genre: 'sol', x, y, contenu: changer({}, r, q) });
+  let reste = q;
+  while (reste > RIEN) {
+    const tas = m.sim.stocks.filter((s) => s.genre === 'sol' && !s.baluchon).map((s) => ({ s, d: Math.hypot(s.x - x, s.y - y) })).filter((t) => t.d < TAS.loin).sort((a, b) => a.d - b.d);
+    const ici = tas[0] && tas[0].d < TAS.meme;
+    // Un tas plein a commencé la rangée : les suivants en font partie.
+    const ouvert = ici ? tas.find((t) => tenir(reste, placeSurTas(t.s, r)) > RIEN && (t === tas[0] || memeCote(m, t.s, x, y)))?.s : undefined;
+    const ou = ouvert ? null : ici ? placeDeTas(m, x, y) : { x, y };
+    // Plus un mètre de libre autour : on empile, tant pis.
+    const la = ouvert ?? (ou ? null : tas[0]!.s);
+    const n = la ? (ouvert ? tenir(reste, placeSurTas(la, r)) : reste) : tenir(reste, (CHARGES_PAR_TAS * CAPACITE_PORTAGE) / poidsDe(r));
+    if (la) remplacer(m.sim.stocks, { ...la, contenu: changer(la.contenu, r, n) });
+    else m.sim.stocks.push({ id: nouvelId(m, 'sol'), genre: 'sol', x: ou!.x, y: ou!.y, contenu: changer({}, r, n) });
+    reste -= n;
+  }
+}
+const memeCote = (m: Monde, a: { x: number; y: number }, x: number, y: number): boolean => voieLibre(grille(m), { x, y }, a);
+/** La place libre la plus proche pour un nouveau tas : du même côté des murs, à l'écart des autres tas, et hors des chemins si possible. */
+function placeDeTas(m: Monde, x: number, y: number): { x: number; y: number } | null {
+  const g = grille(m);
+  let chemin: { x: number; y: number } | null = null;
+  for (let r = TAS.ecart; r <= TAS.loin; r += 0.5) {
+    for (let i = 0; i < 16; i++) {
+      const a = ((i % 4) * Math.PI) / 2 + (Math.floor(i / 4) * Math.PI) / 8;
+      const p = { x: x + Math.cos(a) * r, y: y + Math.sin(a) * r };
+      if (!coutEn(g, p) || coince(g, p, 0.6) || !voieLibre(g, { x, y }, p) || m.sim.stocks.some((s) => Math.hypot(s.x - p.x, s.y - p.y) < TAS.ecart - 1e-6)) continue;
+      if (coutMarche(m.etat, p) === null) return p;
+      chemin ??= p;
+    }
+  }
+  return chemin;
 }
 export const stockDe = (m: Pick<Monde, 'sim'>, id: string | undefined): Stock | undefined => m.sim.stocks.find((s) => s.id === id);
 
@@ -112,6 +142,12 @@ export const rationsUnite = (r: IdRessource, feu: boolean): number => {
 /** Les rations d'un contenu : une ration nourrit une personne un jour. Sans feu, le blé et la viande ne comptent pas. */
 export const rationsDe = (c: Contenu, feu: boolean): number => entrees(c).reduce((s, [r, q]) => s + q * rationsUnite(r, feu), 0);
 
+/** Un tas voisin où finir de se charger : le plus proche qui a de la même chose. */
+export function tasVoisin(m: Monde, de: Stock, r: IdRessource): Stock | undefined {
+  return m.sim.stocks
+    .filter((s) => s.id !== de.id && s.genre === 'sol' && !s.baluchon && quantite(s.contenu, r) > RIEN && Math.hypot(s.x - de.x, s.y - de.y) <= TAS.loin && memeCote(m, s, de.x, de.y))
+    .sort((a, b) => Math.hypot(a.x - de.x, a.y - de.y) - Math.hypot(b.x - de.x, b.y - de.y))[0];
+}
 /** Une fois par jour : ce qui reste à terre se gâte un peu, sauf dans le baluchon. */
 export function gater(m: Monde): void {
   for (const s of [...m.sim.stocks]) {

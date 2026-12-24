@@ -15,6 +15,8 @@ export type Commandes = Readonly<Record<string, (appui?: boolean) => void>>;
 export interface Exterieur {
   catalogue(): void;
   aide(): void;
+  /** La page du royaume. */
+  royaume(): void;
   /** Panneau de mesures, pour qui sait qu'il existe. */
   diagnostic(): void;
   /** Ouvre le menu avec le curseur d'heure sous la main. */
@@ -35,7 +37,7 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
     if (nom === 'terrain' && !s.surLaCarte) return;
     const t = TIROIRS[nom];
     // Redemander le même onglet ouvre ou ferme son tiroir.
-    if (s.outil !== 'regarder' && s.onglet === nom && t) {
+    if (!s.visite && s.onglet === nom && t) {
       s.prendre(null);
       s.ouvrir(s.tiroir === t ? null : t);
       return;
@@ -45,7 +47,7 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
     s.actionsOutil = !t;
   };
   const construire = (): void => {
-    if (s.outil === 'regarder') return s.changerOnglet();
+    if (s.visite) return s.changerOnglet();
     // Déjà en train de construire : on retrouve les onglets.
     s.prendre(null);
     s.selection.choisir(null);
@@ -78,11 +80,13 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
   };
 
   return {
-    'outil.regarder': () => s.changerOutil('regarder'), construire,
+    'outil.regarder': () => s.changerOutil('regarder'),
+    'outil.agir': () => { if (s.surLaCarte) s.changerOutil('agir'); },
+    construire,
     'onglet.batir': onglet('batir'), 'onglet.meubler': onglet('meubler'), 'onglet.jardin': onglet('jardin'), 'onglet.terrain': onglet('terrain'),
     catalogue: o.catalogue,
     menu: () => s.ouvrir(s.tiroir === 'menu' ? null : 'menu'),
-    aide: o.aide,
+    aide: o.aide, royaume: o.royaume,
     diagnostic: o.diagnostic,
     heure: o.heure,
     echapper: () => {
@@ -103,7 +107,7 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
     valider: () => {
       // « Ajouter une porte ici ? » : Entrée dit oui, Échap dit non.
       if (s.trace.questions.length) return void action('oui-porte')();
-      if (!s.main && s.outil === 'regarder') {
+      if (!s.main && s.visite) {
         const p = o.pointeur();
         if (!p || !s.modifier(p)) s.avis('Mets la souris sur ce que tu veux modifier, puis Entrée.');
         return;

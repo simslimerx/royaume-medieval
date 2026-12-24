@@ -10,7 +10,9 @@ import type { DeuxDoigts, EcouteurGestes } from './gestes';
 import { Partie, garderVu } from './magasin';
 import { Promeneur } from './promeneur';
 import { direDecouverte, direNature } from './nature';
+import { Recolte } from './recolte';
 import { batir } from './outils/batir';
+import type { CibleRecolte } from '../../simulation';
 import { Brosse, type ModeSol } from './outils/brosse';
 import { deplacer } from './outils/deplacer';
 import { jardin } from './outils/jardin';
@@ -25,7 +27,7 @@ import { Traceur, enChaine } from './outils/tracer';
 import type { GesteOutil, Main, NomOutil, Onglet, Outil } from './outils/types';
 import { type Choisie, Selection, type Touchee, enChoisie, enMaison, estPartieDeMur, maisonDeCible, nombreHalles, nombrePieces, ongletDe, portailDe, seTourne } from './selection';
 
-export type NomTiroir = 'meubles' | 'jardin' | 'sol' | 'mur' | 'toit' | 'ouverture' | 'teinte' | 'menu' | 'plans' | 'plus' | 'modele' | 'carte' | 'battants' | 'portail' | 'outilMur' | 'outilSol';
+export type NomTiroir = 'meubles' | 'jardin' | 'sol' | 'mur' | 'toit' | 'ouverture' | 'teinte' | 'menu' | 'plans' | 'plus' | 'modele' | 'carte' | 'battants' | 'portail' | 'outilMur' | 'outilSol' | 'recolte';
 
 export interface Guides {
   marques: readonly Marque[];
@@ -45,7 +47,7 @@ export interface Avis {
 /** Première phrase d'un message qui en colle plusieurs. */
 export const unePhrase = (texte: string): string => /^.*?[.!?](?=\s+\p{Lu})/u.exec(texte)?.[0] ?? texte;
 
-const OUTILS: Record<NomOutil, Outil> = { regarder, batir, meubler, jardin, terrain };
+const OUTILS: Record<NomOutil, Outil> = { regarder, agir: regarder, batir, meubler, jardin, terrain };
 /** Tiroir propre à un onglet de Construire. */
 export const TIROIRS: Partial<Record<NomOutil | Onglet, NomTiroir>> = { meubler: 'meubles', jardin: 'jardin' };
 /** En deçà (px par mètre), un arbre est trop petit pour être touché. */
@@ -75,6 +77,8 @@ const GLISSER_DEUX = 26;
  */
 export class Session implements EcouteurGestes {
   outil: NomOutil = 'regarder';
+  /** D'où l'on est entré dans Construire : on y revient en le quittant. */
+  private avantConstruire: 'regarder' | 'agir' = 'regarder';
   /** Dernier onglet de Construire : c'est lui que le bouton rouvre. */
   onglet: Onglet = 'batir';
   /** Bâtir et Terrain : leurs propres actions ont pris la place des onglets dans la barre. */
@@ -111,6 +115,8 @@ export class Session implements EcouteurGestes {
   readonly trace = new Traceur(this);
   /** Sur la carte : le personnage du joueur, qui va où l'on touche. */
   readonly promeneur: Promeneur;
+  /** Sur la carte : ce qu'on récolte, et la petite carte d'un arbre ou d'un rocher. */
+  readonly recolte = new Recolte(this);
   /** Arbre, rocher, buisson sauvage ou lieu touché : on le montre et on l'explique, rien de plus. */
   nature: CibleNature | null = null;
   guides: Guides = { marques: [] };
@@ -165,6 +171,10 @@ export class Session implements EcouteurGestes {
     });
   }
 
+  /** On se promène sans rien bâtir : Regarder, qui ne donne aucun ordre, ou Agir, qui commande le personnage. */
+  get visite(): boolean {
+    return this.outil === 'regarder' || this.outil === 'agir';
+  }
   /** Partie sur la carte, et non dans l'Atelier. */
   get surLaCarte(): boolean {
     return !!this.partie.etat.carte;
@@ -190,7 +200,10 @@ export class Session implements EcouteurGestes {
   validerPinceau(): void {
     const { pinceau } = this;
     if (pinceau.vide) return this.avis('Peins d’abord une zone sur la carte.');
-    if (!this.appliquer(pinceau.resultat(this.partie.etat), false)) return;
+    const { etat } = this.partie;
+    // Un buisson se coupe à la main : on désigne, le personnage y va.
+    const fait = pinceau.travail === 'debroussailler' && this.recolte.active ? this.recolte.marquerBuissons(pinceau.zone(etat)) : this.appliquer(pinceau.resultat(etat), false);
+    if (!fait) return;
     pinceau.vider();
     pinceau.suivre(this.partie.etat);
   }
@@ -198,6 +211,7 @@ export class Session implements EcouteurGestes {
     if (this.nature?.genre !== 'sauvage') return;
     const { sauvageId } = this.nature;
     this.nature = null;
+    if (this.recolte.active) return this.recolte.marquerBuisson(sauvageId);
     this.appliquer(debroussailler(this.partie.etat, sauvageId), false);
   }
   get peutAnnuler(): boolean {
@@ -211,9 +225,10 @@ export class Session implements EcouteurGestes {
 
   /** Le temps s'arrête pendant la construction, et reprend quand on la quitte. */
   private entrerDans(o: NomOutil): void {
+    if (this.outil === 'regarder' || this.outil === 'agir') this.avantConstruire = this.outil;
     this.outil = o;
     this.actionsOutil = o === 'terrain';
-    if (o !== 'regarder') this.onglet = o;
+    if (o !== 'regarder' && o !== 'agir') this.onglet = o;
     this.toitsFermes.clear();
     if (o === 'batir') this.partie.suspendre();
     else this.partie.reprendre();
@@ -230,7 +245,7 @@ export class Session implements EcouteurGestes {
     this.maisonEntiere = false;
     this.tiroir = TIROIRS[o] ?? null;
     const c = this.selection.cible;
-    const garder = !!c && (o === 'regarder' ? false : o === 'batir' ? 'maisonId' in c : o === 'terrain' ? false : o === 'meubler' ? c.genre === 'meuble' : c.genre === 'exterieur' || c.genre === 'trace');
+    const garder = !!c && (o === 'regarder' || o === 'agir' ? false : o === 'batir' ? 'maisonId' in c : o === 'terrain' ? false : o === 'meubler' ? c.genre === 'meuble' : c.genre === 'exterieur' || c.genre === 'trace');
     if (!garder) this.selection.choisir(null);
     this.version++;
   }
@@ -248,8 +263,8 @@ export class Session implements EcouteurGestes {
     if (this.main || this.ecriture || this.outil === 'terrain') return false;
     const p = this.camera.versMonde(ecran);
     // Une porte se choisit elle-même, y compris sous un toit fermé.
-    const battant = this.outil === 'regarder' ? battantEn(this, p) : null;
-    const portail = battant || this.outil !== 'regarder' ? null : portailEn(this, p);
+    const battant = this.visite ? battantEn(this, p) : null;
+    const portail = battant || !this.visite ? null : portailEn(this, p);
     const c: Choisie | null = battant ?? (portail ? { genre: 'trace', traceId: portail.traceId } : this.choseEn(p));
     if (!c) return this.debroussaillerEn(p);
     const onglet = ongletDe(c);
@@ -274,6 +289,8 @@ export class Session implements EcouteurGestes {
   }
   /** Un buisson de chez soi : l'onglet Terrain s'ouvre, prêt à couper. */
   private debroussaillerEn(p: Vec): boolean {
+    // En Agir, un buisson a sa petite carte.
+    if (this.outil === 'agir') return false;
     const n = this.natureEn(p);
     if (!n || !direNature(this.partie.etat, n)?.buisson) return false;
     this.changerOnglet('terrain');
@@ -383,7 +400,8 @@ export class Session implements EcouteurGestes {
   /** Montre la chose choisie au-dessus du tiroir ; appelé quand la place des barres et du tiroir est connue. */
   montrerSelection(): void {
     const maison = this.tiroir === 'toit' ? maisonDeCible(this.partie.etat, this.selection.cible) : null;
-    const b = this.boiteDe(maison ? { genre: 'maison', maisonId: maison } : this.selection.cible);
+    const chose = this.recolte.contour();
+    const b = chose ? boite(chose) : this.boiteDe(maison ? { genre: 'maison', maisonId: maison } : this.selection.cible);
     if (b) this.camera.montrer(b);
   }
 
@@ -501,12 +519,12 @@ export class Session implements EcouteurGestes {
     const p = this.camera.versMonde(ecran);
     if (double && this.outil !== 'terrain') {
       const [c] = quoiSous(this.partie.etat, p, { tolerance: this.camera.metres(22) });
-      if (!c && !this.choseEn(p) && !this.natureEn(p)) {
+      if (!c && !this.choseEn(p) && !this.natureEn(p) && !this.aRecolter(p, ecran)) {
         this.rebasculer?.();
         this.rebasculer = null;
         return this.camera.recadrerTerrain();
       }
-      if (this.outil === 'regarder' && this.souris) {
+      if (this.visite && this.souris) {
         this.rebasculer?.();
         this.rebasculer = null;
         if (this.modifier(ecran)) return;
@@ -514,8 +532,14 @@ export class Session implements EcouteurGestes {
     }
     this.rebasculer = null;
     this.trace.oublierQuestions();
-    if (this.outil === 'regarder') {
+    if (this.visite) {
       this.nature = null;
+      const chose = this.aRecolter(p, ecran);
+      // La petite carte passe d'une chose à l'autre sans se refermer.
+      if (chose && (!this.tiroir || this.tiroir === 'recolte')) {
+        this.lue = null;
+        return this.recolte.ouvrir(chose);
+      }
       // Un tiroir ouvert : ce toucher ne fait que le refermer.
       if (this.tiroir) {
         this.tiroir = null;
@@ -525,16 +549,22 @@ export class Session implements EcouteurGestes {
     }
     // Toucher la carte referme le tiroir ; l'outil peut en rouvrir un.
     this.tiroir = null;
-    const visite = this.outil === 'regarder';
+    const { visite } = this;
+    const agit = this.outil === 'agir';
     // Ce qui répond au toucher se lit avant lui : une maison qui vient de s'ouvrir montre un sol, mais ce toucher n'était pas pour lui.
     const visee = visite && regarder.viser(this, ecran);
     OUTILS[this.outil].toucher(this, ecran);
     this.selection.ici = this.selection.cible && p;
-    this.nature = this.selection.cible || this.lue || visee || this.outil === 'terrain' || this.outil === 'meubler' ? null : this.natureEn(p, visite && this.promeneur.present ? PORTEE_VISITE : undefined);
+    const rien = agit && this.recolte.active && this.natureEn(p, PORTEE_VISITE)?.genre === 'sauvage';
+    this.nature = rien || this.selection.cible || this.lue || visee || this.outil === 'terrain' || this.outil === 'meubler' ? null : this.natureEn(p, agit ? PORTEE_VISITE : undefined);
     const dit = this.nature && direNature(this.partie.etat, this.nature, visite);
     if (dit) this.avis(dit.phrase);
     // Rien ici ne répond : c'est le sol, le personnage s'y rend.
-    if (visite && !visee && !this.lue && !this.nature && this.promeneur.present) this.rebasculer = this.promeneur.aller(p);
+    if (agit && !visee && !this.lue && !this.nature && this.promeneur.present) this.rebasculer = this.promeneur.aller(p);
+  }
+  /** Agir : arbre, rocher, buisson ou souche sous le doigt, si rien d'autre ne répond à cet endroit. */
+  private aRecolter(p: Vec, ecran: Vec): CibleRecolte | null {
+    return this.outil !== 'agir' || this.camera.vue.echelle < ECHELLE_NATURE || regarder.viser(this, ecran) ? null : this.recolte.sous(p, PORTEE_VISITE);
   }
   /** Vue de loin : les maisons ne sont plus que des dessins, leur toit ne s'ouvre pas. */
   private get deLoin(): boolean {
@@ -548,7 +578,7 @@ export class Session implements EcouteurGestes {
   toucherLong(ecran: Vec): void {
     this.muette = false;
     if (this.main || this.ecriture || this.outil === 'terrain') return;
-    if (this.outil === 'regarder') {
+    if (this.visite) {
       this.muette = this.modifier(ecran);
       if (this.muette) this.vibrer(12);
       return;
@@ -758,14 +788,14 @@ export class Session implements EcouteurGestes {
     } else if (this.actionsOutil) {
       this.actionsOutil = false;
       this.maisonEntiere = false;
-    } else this.changerOutil('regarder');
+    } else this.changerOutil(this.visite ? 'regarder' : this.avantConstruire);
     this.version++;
     return true;
   }
 
   /** Touche T : en Regarder, tous les toits ; en Construire, celui de la maison choisie. */
   basculerToit(): void {
-    if (this.outil === 'regarder') return this.basculerTousToits();
+    if (this.visite) return this.basculerTousToits();
     const id = maisonDeCible(this.partie.etat, this.selection.cible) ?? (this.partie.etat.maisons.length === 1 ? this.partie.etat.maisons[0]!.id : null);
     if (!id) return this.avis('Choisis d’abord une maison.');
     if (!this.toitsFermes.delete(id)) this.toitsFermes.add(id);
@@ -809,7 +839,7 @@ export class Session implements EcouteurGestes {
       return { curseur: dx * dy > 0 ? 'nwse-resize' : 'nesw-resize', cible: null };
     }
     const cible = OUTILS[this.outil].viser(this, p);
-    if (cible) return { curseur: this.estChoisie(cible) && this.outil !== 'regarder' ? 'move' : 'pointer', cible };
+    if (cible) return { curseur: this.estChoisie(cible) && !this.visite ? 'move' : 'pointer', cible };
     return { curseur: 'grab', cible: null };
   }
 
@@ -821,6 +851,7 @@ export class Session implements EcouteurGestes {
     // En marchant, on découvre : la brume se lève sans aucune commande.
     this.guetter();
     this.promeneur.suivre(dt);
+    this.recolte.suivre(dt);
     this.camera.avancer(dt);
     // La chose rattrape en douceur l'angle qu'il a fallu pour reconnaître le geste.
     const d = this.deuxDoigts;
@@ -935,7 +966,7 @@ export class Session implements EcouteurGestes {
       if (lue) res.push(lue);
     }
     // En visite, le pointeur suffit à dire qu'on peut toucher : rien ne s'entoure.
-    if (this.survol && !enGeste && this.outil !== 'regarder') {
+    if (this.survol && !enGeste && !this.visite) {
       const c = this.survol;
       const mur = estPartieDeMur(c) ? contourMur(etat, c)?.points : null;
       if (mur) res.push({ style: 'fantome', points: mur });
@@ -943,6 +974,8 @@ export class Session implements EcouteurGestes {
     }
     const nature = !cible && this.nature && contourNature(etat, this.nature);
     if (nature) res.push({ style: 'selection', points: this.rebondi(nature.points), ferme: true });
+    const chose = this.recolte.contour();
+    if (chose) res.push({ style: 'selection', points: chose, ferme: true });
     if (this.outil === 'terrain' && this.pinceau.ici) res.push({ style: 'aimant', points: rondPinceau(this.pinceau), ferme: true });
     res.push(...this.guides.marques);
     return res;

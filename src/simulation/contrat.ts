@@ -46,6 +46,8 @@ export interface Activite {
   reste?: number;
   /** Oisif parce qu'on l'a envoyé là : il y reste un moment (`reste`) avant de reprendre ses ordres. */
   halte?: true;
+  /** On a déjà dit, pour ce trajet, que la glace ne portait pas. */
+  dit?: true;
   /** Ordre auquel cette occupation obéit. */
   ordre?: string;
 }
@@ -145,6 +147,8 @@ export interface Personne {
   entame?: number;
   /** Il cherche encore son chemin : minutes déjà passées à chercher. */
   cherche?: number;
+  /** Ce qu'il a vraiment marché dans la neige depuis `depart`, tant qu'il va vers `fin` : compté comme un passage quand il s'arrête ou change de but. */
+  sillage?: { depart: Vec; points: readonly Vec[]; fin: Vec };
   /** Son chemin enjambe une clôture basse, faute de mieux. */
   enjambe?: true;
   /** Minutes passées à attendre son tour devant une porte. */
@@ -203,6 +207,10 @@ export interface Fait {
   qualite: number;
   /** Absente : celle du meuble neuf. */
   finition?: IdFinition;
+  /** Posé quand bâtir était gratuit : enlevé, il ne rend rien. */
+  offert?: true;
+  /** Le joueur l'a enlevé à ce pas ; il a quelques heures pour changer d'avis (`DELAI_DEMOLITION`). */
+  enTrop?: number;
 }
 /** Ce qui est bâti d'une maison, en quantités : « murs/mur/bois » → mètres. Le reste du plan est à faire. */
 export interface BatiMaison {
@@ -212,6 +220,10 @@ export interface BatiMaison {
   x: number;
   y: number;
   postes: Readonly<Record<string, number>>;
+  /** Part des postes bâtie quand c'était gratuit : démolie, elle ne rend rien. */
+  offerts?: Readonly<Record<string, number>>;
+  /** Pas depuis lequel il y a plus de bâti que le plan n'en veut. */
+  enTrop?: number;
 }
 /** Un ouvrage en cours. Il porte l'identifiant de la maison, du meuble, de l'objet ou du tracé. */
 export interface Chantier {
@@ -233,6 +245,10 @@ export interface Chantier {
   /** Somme des heures × habileté, pour la qualité ; et heures comptées. */
   soin: number;
   heures: number;
+  /** Une maison déjà bâtie que l'on agrandit ou change : on l'habite pendant les travaux. */
+  transforme?: true;
+  /** Pas auquel ce qu'on bâtissait a disparu du plan : abandonné après `DELAI_DEMOLITION`. */
+  absent?: number;
   /** Amélioration : finition visée. */
   vers?: IdFinition;
 }
@@ -240,8 +256,8 @@ export interface Chantier {
 /** Une lettre reçue. Son texte se compose à la lecture (`lettres`). */
 export interface Lettre {
   id: string;
-  genre: 'bon_terrain';
-  /** Mètres carrés offerts. */
+  genre: 'bon_terrain' | 'moisson' | 'maison';
+  /** Mètres carrés offerts (`bon_terrain`), sinon 0. */
   surface: number;
   /** Pas auquel elle a été remise ; absent : en route. */
   recue?: number;
@@ -279,6 +295,8 @@ export interface Tache {
 
 export type IdCulture = 'ble' | 'legumes';
 export type PhaseParcelle = 'friche' | 'bechee' | 'pousse' | 'mure';
+/** Un champ redevenu friche : moissonné, tué par le gel, ou laissé mûr trop longtemps. */
+export type OrigineFriche = 'moisson' | 'gel' | 'perdue';
 /** Un champ tracé, ou un potager posé (`exterieurId`, alors sans cases). */
 export interface Parcelle {
   id: string;
@@ -296,6 +314,12 @@ export interface Parcelle {
   phase: PhaseParcelle;
   /** Pas auquel la phase a commencé. */
   depuis: number;
+  /** Part du semis mangée par les oiseaux, 0..1 (1 : tout ce qu'ils peuvent en prendre, `OISEAUX.semis`). */
+  pille?: number;
+  /** Le joueur l'a demandé : semer même s'il est trop tard pour récolter avant le gel. */
+  risque?: true;
+  /** D'où vient cette friche. Absent : champ neuf. */
+  origine?: OrigineFriche;
   /** Heures déjà faites du travail en cours (bêcher, semer, désherber, récolter). */
   fait: number;
   /** Graines apportées, pas encore semées. */
@@ -304,7 +328,7 @@ export interface Parcelle {
   croissance: number;
   /** Mauvaises herbes, 0..1. */
   herbes: number;
-  /** Part de la récolte gardée malgré les mauvaises herbes, 0..1. */
+  /** Part de la récolte gardée malgré les mauvaises herbes et les oiseaux, 0..1. */
   soin: number;
 }
 
@@ -394,6 +418,8 @@ export interface Simulation {
   importances: Readonly<Partial<Record<GenreTravail, 0 | Priorite>>>;
   /** Ce qu'on n'a pas su atteindre à pied, et le pas auquel on réessaiera. */
   inaccessibles: Readonly<Record<string, number>>;
+  /** Jusqu'à ce pas, ni la faim ni le froid n'affaiblissent : on arrive d'un palier sans besoins, peut-être sans abri. */
+  grace?: number;
   /** Pourquoi, pour chacun. */
   motifs?: Readonly<Record<string, Motif>>;
   /** Absent : nulle part. */

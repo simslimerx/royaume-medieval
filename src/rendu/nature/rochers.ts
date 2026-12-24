@@ -36,6 +36,13 @@ function auPied(pied: readonly Vec[], nb: number, graine: number): Vec[] {
   });
 }
 
+/** La teinte que `dessinRocher` tire pour cette roche : ses petites pierres tombées sont de la même. */
+export function teinteDeRocher(modele: number, graine: number): string {
+  const alea = creerAlea(graine + modele * 71);
+  alea.suivant(); // le rayon
+  return alea.choix(TEINTES_ROCHE);
+}
+
 export function dessinRocher(type: TypeRocher, modele: number, graine: number, climat?: Climat): ObjetScene[] {
   const fiche = ROCHERS[type].modeles[modele]!;
   const alea = creerAlea(graine + modele * 71);

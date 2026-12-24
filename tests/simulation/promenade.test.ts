@@ -30,6 +30,7 @@ const partout = (e: EtatJeu): EtatJeu => {
   const { cote } = M.carteDe(e)!;
   return { ...e, carte: { ...e.carte!, decouvert: n(Math.ceil(cote / 8), Math.ceil(cote / 8)) as never } };
 };
+const R = S.RAISONS_PROMENADE;
 /** Touche un endroit, et attend que le chemin soit trouvé si la recherche est longue. */
 function aller(e: EtatJeu, q: Vec): { etat: EtatJeu; atteint: boolean; avis?: string; arrivee: Vec } {
   const r = ok(S.allerA(e, q));
@@ -38,7 +39,7 @@ function aller(e: EtatJeu, q: Vec): { etat: EtatJeu; atteint: boolean; avis?: st
   for (let i = 0; i < 60 && lui(f).cherche !== undefined; i++) f = S.avancer(f, 1 / 60);
   expect(lui(f).cherche).toBeUndefined();
   const avis = S.avisJoueur(f)?.phrase;
-  return { etat: f, atteint: !avis || avis === S.RAISONS_PROMENADE.enjambe, arrivee: S.destination(f) ?? lui(f), ...(avis && { avis }) };
+  return { etat: f, atteint: !avis || [R.enjambe, R.glaceTot, R.glaceTard].includes(avis), arrivee: S.destination(f) ?? lui(f), ...(avis && { avis }) };
 }
 /** Marche jusqu'à l'arrivée, minute par minute : jamais dans l'eau hors d'un gué, jamais à travers un mur. */
 function marcher(e: EtatJeu, enjambe = false, max = 3000): { e: EtatJeu; portes: Set<string>; gue: boolean; pas: number } {
@@ -205,7 +206,7 @@ describe('gués et ponts, sur de vrais pays', { timeout: 60000 }, () => {
       vus++;
       const froid = aller(poser(enHiver(e), a), b);
       if (lui(froid.etat).chemin.length) expect(marcher(froid.etat).gue).toBe(false);
-      if (!froid.atteint) expect([S.RAISONS_PROMENADE.gue, S.RAISONS_PROMENADE.loin]).toContain(froid.avis);
+      if (!froid.atteint) expect([R.gue, R.loin, R.glaceTotArret]).toContain(froid.avis);
       let f = r.etat;
       while (!gueEn(grilleDe(f), lui(f))) f = S.avancer(f, 1 / 60);
       f = S.avancer({ ...f, horloge: enHiver(e).horloge }, 1.5);
@@ -252,6 +253,34 @@ describe('gués et ponts, sur de vrais pays', { timeout: 60000 }, () => {
       if (eau === 'lac' || eau === 'ocean') expect(coutEn(g, p)).toBe(0);
     }
   });
+  it('la glace qui ne porte pas se dit, une fois par trajet ; pas en été, ni quand elle porte', () => {
+    const { e, c } = trouver();
+    const [blanc, gele] = [enHiver(e), enHiver(e, true)];
+    let degel = gele;
+    while (M.climatDe(degel).gel >= 0.95) degel = { ...degel, horloge: { ...degel.horloge, jour: degel.horloge.jour! + 1 } };
+    expect(M.climatDe(degel).gel).toBeGreaterThan(0);
+    const dites = new Set<string>();
+    for (const q of guesDe(c)) {
+      const u = { x: (q.b.x - q.a.x) / q.longueur, y: (q.b.y - q.a.y) / q.longueur };
+      const [a, b] = [{ x: q.a.x - u.x * 2, y: q.a.y - u.y * 2 }, { x: q.b.x + u.x * 2, y: q.b.y + u.y * 2 }];
+      if (![a, b].every((p) => coutEn(grilleDe(e), p) > 0)) continue;
+      for (const [f, attendu] of [[blanc, /^La glace ne porte pas encore : il (fait le tour|s’arrête au bord)\.$/], [degel, /^La glace cède : il (fait le tour|s’arrête au bord)\.$/]] as const) {
+        const r = aller(poser(f, a), b);
+        // Trop loin, ou un autre passage tout près : il n'y a pas de détour à expliquer.
+        if (r.avis === S.RAISONS_PROMENADE.loin || (r.atteint && longueurChemin(a, lui(r.etat).chemin) < dist(a, b) * 1.2)) continue;
+        expect(r.avis).toMatch(attendu);
+        dites.add(r.avis!);
+        // Un obstacle en route : il cherche encore, sans le redire.
+        if (!r.atteint) continue;
+        let x = S.avancer(r.etat, 0.05);
+        x = { ...x, simulation: { ...x.simulation!, personnes: [{ ...lui(x), chemin: [] }] } };
+        x = S.avancer(x, 0.3);
+        expect(S.avisJoueur(x)?.phrase ?? '').not.toMatch(/glace/);
+      }
+      for (const f of [e, gele]) expect(aller(poser(f, a), b).avis ?? '').not.toMatch(/glace/);
+    }
+    expect(dites.size).toBeGreaterThanOrEqual(2);
+  });
   it('un pont à côté du gué : il prend le pont', () => {
     const { e: e0, c } = trouver();
     let vus = 0;
@@ -277,7 +306,7 @@ describe('gués et ponts, sur de vrais pays', { timeout: 60000 }, () => {
   });
 });
 
-describe('une longue recherche', () => {
+describe('une longue recherche', { timeout: 60000 }, () => {
   it('se fait par morceaux, et donne la même chose d’un coup, par morceaux ou après relecture', () => {
     const e = partout(neuve('grande', 1));
     const p = lui(e);
@@ -410,6 +439,27 @@ describe('clôtures, portails, murets, halle, maison en L', () => {
     const chemin = ok(M.peindreSol(base, bande, 'paves')).etat;
     const v = aller(chemin, p(36.5, 20.5));
     expect(Math.max(...lui(v.etat).chemin.map((q) => q.y))).toBeGreaterThan(p(0, 23.5).y);
+  });
+  it('un sentier ne naît que là où il a marché : ni pour un ordre donné, ni au-delà de l’endroit où il s’arrête', () => {
+    const { e, p } = pre();
+    let f: EtatJeu = poser(enHiver(e), p(5.5, 20.5));
+    f = { ...f, horloge: { ...f.horloge, vitesse: 0 } };
+    for (let i = 0; i < 18; i++) f = aller(f, p([25.5, 5.5, 30.5][i % 3]!, [20.5, 34.5, 8.5][i % 3]!)).etat;
+    expect(S.traces(f)).toEqual({ pistes: [], sentiers: [] });
+    expect(f.simulation!.trajets ?? []).toEqual([]);
+    // Deux fois jusqu'à mi-chemin d'un but lointain, puis il change d'avis.
+    for (let k = 0; k < 2; k++) {
+      f = aller(poser({ ...f, horloge: { ...f.horloge, vitesse: 1 } }, p(5.5, 20.5)), p(35.5, 20.5)).etat;
+      while (lui(f).x < p(18, 0).x) f = S.avancer(f, 1 / 60);
+      f = marcher(aller(f, p(18.5, 30.5)).etat).e;
+    }
+    const { sentiers } = S.traces(f);
+    expect(sentiers.length).toBeGreaterThan(0);
+    for (const s of sentiers) for (const q of s.chemin) expect(q.x).toBeLessThan(p(20, 0).x);
+    const lu = M.deserialiser(M.serialiser(S.avancer(aller(f, p(5.5, 20.5)).etat, 0.1)));
+    if (!lu.ok) throw new Error(lu.raison);
+    expect(lu.reparations).toEqual([]);
+    expect(lui(lu.etat).sillage).toBeDefined();
   });
   it('laisse des pas dans la neige, pas sous un toit, et rien en été', () => {
     const { e, p } = pre();

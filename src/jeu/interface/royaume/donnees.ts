@@ -6,7 +6,7 @@ import { nombre, quantiteEnClair } from '../../../economie';
 import { estHalle, jourDe } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
 import type { Personne as Apparence } from '../../../rendu/personnages';
-import { type Alerte, type NiveauAlerte, type VueChantier, type VueStock, ABRIS, ID_JOUEUR, TRAVAUX, alertes, champs, chantiers, estCouverte, estFait, gens, inventaire, joursDeNourriture, lettres, pieces, stocks, tachesMarquees } from '../../../simulation';
+import { type Alerte, type NiveauAlerte, type VueChantier, type VueStock, ABRIS, ID_JOUEUR, TRAVAUX, alertes, besoinsActifs, champs, chantiers, estCouverte, estFait, gens, inventaire, joursDeNourriture, lettres, pieces, recolteActive, stocks, tachesMarquees } from '../../../simulation';
 import type { EtatJeu } from '../../contrat';
 import { climatPour } from '../../../carte';
 import { texteJour } from '../barre';
@@ -33,7 +33,7 @@ export const joursEnMots = (j: number): string => (j < 0.05 ? 'plus rien' : j < 
  * Le royaume vit-il ? Non dans l'Atelier, ni tant que la simulation ne fait que marcher le personnage (`seulement`) : il n'y a alors ni
  * réserves, ni besoins, ni travail, et des zéros seraient faux.
  */
-export const royaumeVivant = (etat: EtatJeu): boolean => !!etat.carte && !!etat.simulation && !etat.simulation.seulement;
+export const royaumeVivant = (etat: EtatJeu): boolean => !!etat.carte && recolteActive(etat);
 
 // ── La bande
 
@@ -143,6 +143,8 @@ export interface LettreRecue {
   reste?: number;
 }
 export interface VueRoyaume {
+  /** Les gens ont-ils faim, sommeil et froid ? Sinon ni jauges, ni santé, ni lits à compter. */
+  vit: boolean;
   habitants: Habitant[];
   /** Des gens de passage, comme le messager : ni logés, ni nourris. */
   passants: { id: string; nom: string; phrase: string }[];
@@ -291,6 +293,7 @@ export function lireCourrier(etat: EtatJeu): LettreRecue[] {
 export function lireRoyaume(etat: EtatJeu): VueRoyaume | null {
   const sim = etat.simulation;
   if (!sim || !royaumeVivant(etat)) return null;
+  const vit = besoinsActifs(etat);
   const prevenir = alertes(etat);
   const cs = chantiers(etat);
   const parId = new Map(sim.personnes.map((p) => [p.id, p]));
@@ -317,10 +320,10 @@ export function lireRoyaume(etat: EtatJeu): VueRoyaume | null {
   }
   const sansLit = habitants.length - couchages;
   // Quand quelqu'un dort mal, la simulation le dit déjà.
-  if (sansLit > 0 && !prevenir.some((a) => a.id.startsWith('lit:'))) manques.push({ id: 'lits', niveau: 'attention', phrase: `Il manque ${pluriel(sansLit, 'lit')} : bâtis une maison et pose un lit dedans.` });
+  if (vit && sansLit > 0 && !prevenir.some((a) => a.id.startsWith('lit:'))) manques.push({ id: 'lits', niveau: 'attention', phrase: `Il manque ${pluriel(sansLit, 'lit')} : bâtis une maison et pose un lit dedans.` });
 
   return {
-    habitants, passants: tous.filter((g) => parId.get(g.id)!.visite).map((g) => ({ id: g.id, nom: g.nom, phrase: g.phrase })), couchages,
+    vit, habitants, passants: tous.filter((g) => parId.get(g.id)!.visite).map((g) => ({ id: g.id, nom: g.nom, phrase: g.phrase })), couchages,
     nourriture: joursDeNourriture(etat), faim: prevenir.some((a) => a.id === 'nourriture'), pieces: entier(pieces(etat)),
     manques, aSavoir: dites.filter((a) => a.niveau === 'info'), reserves: lignes(inventaire(etat)),
     rangements: stocks(etat).map((s): Rangement => ({ id: s.id, nom: nomRangement(etat, s), ou: { x: s.x, y: s.y }, occupe: entier(s.occupe), contenu: lignes(s.contenu), ...(s.capacite !== undefined && !s.baluchon && { capacite: s.capacite }) })),

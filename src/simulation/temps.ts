@@ -1,9 +1,7 @@
 import { DUREE_JOUR_S, type EtatJeu } from '../jeu/contrat';
-import { guesOuverts } from '../carte/gues';
 import { ALLURES, auMatin } from '../modele/horloge';
 import { accorderPlantations, pousser } from './champs';
-import { accorderChantiers } from './chantiers';
-import { GEL_PORTEUR } from './donnees/travaux';
+import { accorderChantiers, enSuspens } from './chantiers';
 import { BUDGET_PAS } from './chemin';
 import { vieillirPistes } from './pistes';
 import { pasDePromenade } from './promenade';
@@ -47,8 +45,10 @@ function unPas(m: Monde): void {
   // Un arbre abattu, un rocher posé : le monde a changé.
   if (m.etat !== avant) accorder(m, true);
   if (m.sim.pas % 60) return;
+  if (!m.sim.seulement && enSuspens(m)) accorderChantiers(m, true);
   pousser(m);
   vieillirPistes(m);
+  regarnir(m);
   if (!m.sim.seulement) envoyerMessager(m);
   const perimes = Object.entries(m.sim.inaccessibles).filter(([, pas]) => pas > m.sim.pas);
   if (perimes.length !== Object.keys(m.sim.inaccessibles).length) {
@@ -58,7 +58,6 @@ function unPas(m: Monde): void {
   if (m.sim.pas % MINUTES_JOUR) return;
   gater(m);
   repousser(m);
-  regarnir(m);
 }
 
 /**
@@ -73,19 +72,16 @@ export function avancer(etat: EtatJeu, heures: number): EtatJeu {
   if (fin <= debut) return apres;
   const m = ouvrir(etat);
   accorder(m, true);
-  let saison = passages(m);
   for (let t = debut + 1; t <= fin; t++) {
     const h = ((t - 1) % MINUTES_JOUR) / 60;
     m.etat = auMatin(m.etat, h, h + 1 / 60);
     situer(m, t);
-    // La glace a pris ou cédé, les gués se sont fermés : les trajets en cours sont à revoir.
-    if (saison !== (saison = passages(m))) degager(m);
+    // À chaque minute, et pas seulement à chaque appel : un grand pas vaut tous ses petits. La glace a pu céder, un gué se fermer.
+    degager(m);
     unPas(m);
   }
   return { ...fermer(m), horloge: apres.horloge };
 }
-
-const passages = (m: Monde): string => `${m.climat.gel >= GEL_PORTEUR}/${guesOuverts(m.climat)}`;
 
 /** Au plus une seconde réelle d'un coup : après une longue pause de l'onglet, on ne rattrape pas une journée. */
 const SECONDES_MAX = 1;

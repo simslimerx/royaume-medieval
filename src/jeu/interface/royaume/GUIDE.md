@@ -11,7 +11,7 @@ haut.classList.toggle('avec-bande', !bande.element.hidden);
 haut.classList.toggle('sans-annuler', s.outil === 'regarder' && !s.peutAnnuler && !s.peutRefaire);
 bande.suivre(s.partie.etat);               // à chaque image (dans `battre`)
 ```
-- Elle se cache seule dans l'Atelier et tant que `simulation.seulement` est posé : refaire le premier `toggle` après `suivre`.
+- Branchée dans `../application.ts`. Elle se cache seule dans l'Atelier et tant que `recolteActive(etat)` est faux : refaire le premier `toggle` après `suivre`.
 - Sur un téléphone debout, Annuler et Refaire passent sous la bande. Quand `sans-annuler` change, la barre change de hauteur : appeler `mesurer()`.
 
 ## Page
@@ -24,10 +24,11 @@ page.suivre(s.partie.etat);                // à chaque image : ne lit qu'une fo
 page.reculer() || fermerRoyaume();         // Échap et retour du téléphone
 ```
 - `fermerRoyaume` appelle `page.fermer()` et dépile la couche. « Voir » appelle `ferme`, puis `montrer`.
-- Le bouton : `iconeRoyaume('royaume')`, entre Construire et Carte. Il lui faut une commande et une touche dans `clavier.ts`.
+- Le bouton : `icone('royaume')`, entre Construire et Carte ; commande `royaume`, touche 7.
+- Tant que `besoinsActifs(etat)` est faux (`vue.vit`), ni jauges, ni santé, ni lits à compter.
 - Le temps continue quand la page est ouverte (décision du créateur) : ne pas le mettre en pause.
 
-## Lettre
+## Lettre (pas encore branchée : aucune lettre n'arrive avant l'étape des visites)
 
 ```ts
 const lettre = creerVueLettre({

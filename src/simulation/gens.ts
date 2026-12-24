@@ -7,11 +7,11 @@ import { faitNuit, ouvrirPour, refermerApres } from '../modele/portes';
 import { rayonGenant } from '../modele/regles';
 import type { Vec } from '../rendu/contrat';
 import { type But, COUT_RECHERCHE, type Motif, PART, PHRASES_MOTIF, type ParTranches, type Trajet, arrive, avecPart, chercherParTranches, praticable, toutDroit } from './chemin';
-import { compterTrajet, marquerPas } from './pistes';
+import { marquerPas, tracerSillage } from './pistes';
 import { grainesVoulues } from './champs';
 import type { Activite, Besoin, Contenu, Personne, Stock } from './contrat';
 import {
-  ALLURE, APPRENTISSAGE, CAPACITE_PORTAGE, CUISINE, DISTANCE_REPAS, DUREE_REPAS, FAIM_PAR_RATION, FEU, FEU_DEHORS, FOULE, FROID, FROIDEUR_FEU, GENE, MORAL, RALENTI_CHARGE, RALENTI_NEIGE, RATIONS_MAX_REPAS, REPAS, REPOS, SANTE, SEUILS, SOMMEIL, VIGUEUR_MIN, VUE_EN_MARCHE,
+  ALLURE, APPRENTISSAGE, CAPACITE_PORTAGE, CUISINE, DISTANCE_REPAS, DUREE_REPAS, FAIM_PAR_RATION, FEU, FEU_DEHORS, FOULE, FROID, FROIDEUR_FEU, GENE, MORAL, PLAFOND_REPIT, RALENTI_CHARGE, RALENTI_NEIGE, RATIONS_MAX_REPAS, RATIONS_MIN_REPAS, REPAS, REPOS, SANTE, SEUILS, SOMMEIL, VIGUEUR_MIN, VUE_EN_MARCHE,
 } from './donnees/besoins';
 import { NOURRITURE, REPAS_VARIE } from './donnees/ressources';
 import { ABRIS, HEURES_POSE, OUTILS, SANS_METIER } from './donnees/chantiers';
@@ -30,7 +30,7 @@ import { ajouterPlages, contientPlage } from '../modele/masque';
 import { portes } from './portes';
 import { intention } from './vocation';
 import { DT, type Monde, RIEN, changer, entrees, heureDeRepos, estVide, froideur, grille, noter, quantite, remplacer, total, vue } from './monde';
-import { abordStock, chargeDe, conteneursDe, deposer, estNourriture, placePour, poidsDe, poserASol, prendre, rationsDe, rationsUnite, stockDe, tientDansLeSac } from './stocks';
+import { abordStock, chargeDe, conteneursDe, deposer, estNourriture, placePour, poidsDe, poserASol, prendre, rationsDe, rationsUnite, stockDe, tasVoisin, tientDansLeSac } from './stocks';
 import { estInaccessible, estTransport, habilete, metierDe, outilDe, ouvrer, reservePour, travailDe, userOutil } from './travaux';
 
 /** Une minute de la vie de chacun : ses besoins, ce qu'il décide, ce qu'il fait. */
@@ -84,6 +84,27 @@ function chauffer(m: Monde, maisonId: string): boolean {
   return feu;
 }
 
+/** Un feu posé, tel qu'il faut le dessiner. */
+export interface Feu {
+  /** Meuble qui le porte. */
+  objetId: string;
+  /** Il flambe ; il a du bois mais ne brûle pas ; il est vide et froid. */
+  etat: 'allume' | 'garni' | 'vide';
+  /** Bûches gardées près de lui, 0..1. */
+  plein: number;
+}
+/** Les feux bâtis. La même règle que `chauffer` : on ne brûle du bois que par temps froid et si quelqu'un est là, ou s'il s'y chauffe ou y cuit son repas. */
+export function feuxDe(m: Monde): Feu[] {
+  if (m.sim.seulement) return [];
+  const habitees = new Set(froideur(m) >= FROIDEUR_FEU ? m.sim.personnes.flatMap((p) => maisonOu(m, p)?.id ?? []) : []);
+  const chauffees = new Set([...habitees].flatMap((id) => foyers(m, id).find((s) => quantite(s.contenu, 'bois') > 0)?.id ?? []));
+  return m.sim.stocks.filter((s) => s.genre === 'foyer').map((s): Feu => {
+    const bois = quantite(s.contenu, 'bois');
+    const sert = m.sim.personnes.some(({ activite: a }) => a.etape === 'faire' && ((a.genre === 'se_chauffer' && a.de === s.id) || (a.genre === 'manger' && a.meubleId === s.objetId)));
+    return { objetId: s.objetId!, etat: sert || (bois > 0 && chauffees.has(s.id)) ? 'allume' : bois > 0 ? 'garni' : 'vide', plein: Math.min(1, bois / FEU.capacite) };
+  });
+}
+
 /** Sous un toit : le feu réchauffe, les ouvertures restées ouvertes refroidissent. */
 function froidDedans(m: Monde, p: Personne, f: number, feu: boolean): number {
   const n = portes().ouvertesDehors(vue(m), p);
@@ -114,6 +135,8 @@ function subir(m: Monde, p: Personne): Personne {
     froid: borner(b.froid + froid * DT),
     repos: borner(b.repos + repos * DT),
   };
+  // Le répit de qui arrive d'une partie sans besoins.
+  if ((m.sim.grace ?? 0) > m.sim.pas) for (const k of ['faim', 'froid'] as const) besoins[k] = Math.min(besoins[k], PLAFOND_REPIT);
   let sante = 0;
   for (const k of ['faim', 'froid', 'sommeil'] as const) if (besoins[k] >= SANTE.bout) sante -= 1 / SANTE.jours[k];
   if (sante === 0) sante = 1 / SANTE.guerison;
@@ -183,7 +206,7 @@ const aCuire = (s: Stock): boolean => entrees(s.contenu).some(([r]) => rationsUn
 function repas(m: Monde, p: Personne): Activite | null {
   // Les réserves sont au joueur : les autres familles auront les leurs (étape 4).
   if (p.statut === 'libre') return null;
-  if (rationsDe(p.porte, false) > 0) return { genre: 'manger', etape: 'aller' };
+  if (rationsDe(p.porte, false) >= RATIONS_MIN_REPAS) return { genre: 'manger', etape: 'aller' };
   let mieux: Stock | null = null;
   let feu: Stock | null = null;
   let d = Infinity;
@@ -192,7 +215,7 @@ function repas(m: Monde, p: Personne): Activite | null {
     const e = Math.hypot(s.x - p.x, s.y - p.y);
     if (e >= d || !entrees(s.contenu).some(([r]) => estNourriture(r))) continue;
     const f = aCuire(s) ? feuPour(m, s) : null;
-    if (rationsDe(s.contenu, !!f) > 0) [mieux, feu, d] = [s, f, e];
+    if (rationsDe(s.contenu, !!f) >= RATIONS_MIN_REPAS) [mieux, feu, d] = [s, f, e];
   }
   return mieux && { genre: 'manger', etape: 'aller', de: mieux.id, ...(feu && { vers: feu.id }) };
 }
@@ -284,7 +307,8 @@ export function marcher(m: Monde, p: Personne): Personne {
   let n = 0;
   let metres = p.metres ?? 0;
   const { file: _file, entame: _entame, ...libre } = p;
-  const arreter = (): Personne => ({ ...libre, ...ici, metres: metres % 1000, chemin: [] });
+  const finir = (chemin: readonly Vec[]): Personne => tracerSillage(m, p, { ...libre, ...ici, metres: metres % 1000, chemin }, p.chemin.slice(0, n));
+  const arreter = (): Personne => finir([]);
   while (reste > RIEN && n < p.chemin.length) {
     const q = p.chemin[n]!;
     const d = Math.hypot(q.x - ici.x, q.y - ici.y);
@@ -304,7 +328,7 @@ export function marcher(m: Monde, p: Personne): Personne {
     n++;
   }
   if (p.statut === 'joueur') leverLaBrume(m, ici);
-  return { ...libre, ...ici, metres: metres % 1000, chemin: n ? p.chemin.slice(n) : p.chemin };
+  return finir(n ? p.chemin.slice(n) : p.chemin);
 }
 /** Où elle en est à cet instant, entre deux minutes ; le reste de son chemin ; et les mètres faits depuis la dernière minute. */
 export function avancee(etat: EtatJeu, m: Pick<Monde, 'climat'>, p: Personne): { ou: Vec; reste: readonly Vec[]; metres: number } {
@@ -376,7 +400,6 @@ function rejoindre(m: Monde, p: Personne, but: But): { ou: 'la' | 'route' | 'imp
   if (p.cherche !== undefined) p = sansRecherche(p);
   m.budget -= r.cases + COUT_RECHERCHE;
   if (!r.points) return { ou: 'impossible', p, ...(r.motif && { motif: r.motif }) };
-  compterTrajet(m, p, r.points);
   // Le premier pas est pour la minute suivante : l'affichage, qui devance d'une fraction de minute, part alors sans saut.
   return r.points.length ? { ou: 'route', p: { ...p, chemin: r.points } } : { ou: 'la', p };
 }
@@ -512,6 +535,10 @@ function porter(m: Monde, p: Personne): Personne {
       porte = changer(porte, res, q);
       libre -= q * poidsDe(res);
     }
+    // Il reste de la place dans ses bras : il finit de se charger au tas d'à côté. On vide ainsi un tas après l'autre.
+    const r1 = a.ressource!;
+    const voisin = s.genre === 'sol' && !s.baluchon && libre / poidsDe(r1) >= 1 ? tasVoisin(m, s, r1) : undefined;
+    if (voisin && placeVers(m, a.vers!, r1) - (stockDe(m, a.vers) ? total(porte) : quantite(porte, r1)) >= 1 && !estInaccessible(m, `g:${voisin.id}`)) return { ...p, porte, chemin: [], activite: { ...a, de: voisin.id, ...(a.cle?.startsWith('g:') && { cle: `g:${voisin.id}` }) } };
     return { ...p, porte, chemin: [], activite: { ...a, etape: 'livrer' } };
   }
   const s = stockDe(m, a.vers);
@@ -656,7 +683,7 @@ export function degager(m: Monde): void {
     if (!p.chemin.length) {
       // Debout sur la rivière au moment du dégel : il regagne la rive la plus proche, à pied.
       const rive = m.climat.gel > 0 && surGlaceFondue(g, p) ? caseLibre(g, p) : null;
-      const libre = p.activite.genre === 'oisif' || p.activite.genre === 'se_deplacer';
+      const libre = !p.visite && (p.activite.genre === 'oisif' || p.activite.genre === 'se_deplacer');
       if (rive) p = { ...p, chemin: [rive] };
       // Au travail, on peut se tenir contre la chose dont on s'occupe ; sans rien faire, non.
       else if (libre ? coince(g, p) : !coutSurPlace(g, p) || surGlaceFondue(g, p) || ecartAuMur(g, p) < DANS_LE_MUR) {

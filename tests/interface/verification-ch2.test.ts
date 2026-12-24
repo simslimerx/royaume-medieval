@@ -10,7 +10,7 @@ afterEach(() => void vi.useRealTimers());
 type Tel = ReturnType<typeof telephone>;
 const etat = (t: Tel) => t.s.partie.etat;
 const faire = (t: Tel, id: string): void => { contexte(t.s).actions.find((x) => x.id === id)!.faire(); };
-const clavier = (t: Tel) => creerCommandes(t.s, { catalogue() {}, aide() {}, diagnostic() {}, heure() {}, pointeur: () => t.px(3, 3), fermerCouche: () => false, abandonnerGeste: () => false });
+const clavier = (t: Tel) => creerCommandes(t.s, { catalogue() {}, aide() {}, royaume() {}, diagnostic() {}, heure() {}, pointeur: () => t.px(3, 3), fermerCouche: () => false, abandonnerGeste: () => false });
 const RECTANGLE: [number, number][] = [[4, 7], [12, 7], [12, 12], [4, 12], [4, 7]];
 
 describe('« Ajouter une porte ici ? » au clavier', () => {
