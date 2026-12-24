@@ -390,6 +390,8 @@ Sources de revenus : ventes, magasins, loyers, exportation, impôts.
 
 ### Décisions du créateur pour l'économie de base (étape 3)
 
+**Personnages (planches approuvées par le créateur) :** soixante rôles vus du dessus, en neuf familles, chacun avec trois tenues ; quarante-cinq poses ; dessin dans `src/rendu/personnages`. Les gens sont dessinés **un quart plus grands** que la taille vraie. Le joueur se reconnaît à son chapeau de paille à ruban rouge, son foulard rouge et **un cercle discret au sol**. Les petits signes (tremblement, sueur, buée) sont gardés. Les dessins des chantiers (maison par étapes, champs, arbre abattu, hutte, babillard, outils) sont dans `src/rendu/chantiers`.
+
 **En pause** (décision du créateur) : le chapitre 3 ne reprend que lorsque le chapitre 2 est terminé et validé par lui. Deux briques de règles existent déjà, sans affichage : « Récolter et stocker » et les chantiers (src/simulation). La suite prévue : engager, loger et payer des ouvriers ; vendre ; la montagne.
 
 - **Au début, le joueur est seul** : un seul personnage, le sien. Il engage d'autres gens ensuite.
