@@ -49,10 +49,10 @@ Un pont a le coût de son sol. Un chemin de terre ralentit donc un peu : il vala
 Un sol peint n'ouvre rien : une cour pavée des deux côtés d'une clôture ferait un trou que personne n'a voulu. À la place, un **vrai portail** :
 
 - `TracePose.portails?: readonly { id; ou; largeur; modele; habitude? }[]`, `ou` en mètres le long de la clôture. Il suit la clôture qu'on déplace. Commandes : `poserPortail`, `glisserPortail`, `supprimerPortail`.
-- **Posé tout seul** quand un chemin tracé **de point en point** traverse une clôture ou une haie, avec un avis (« Un portail est posé dans la clôture. »). Le pinceau libre n'en pose pas.
+- **Posé tout seul**, avec l'avis « Un portail est posé dans la clôture. », dans trois cas : un chemin tracé de point en point traverse la clôture ; un chemin peint à main levée passe pour de bon de l'autre côté (60 cm) ; une clôture est posée après coup en travers d'un chemin. Rien si l'on longe la clôture, ni pour une cour (4,5 m et plus d'un bord à l'autre).
 - À la conversion, chaque endroit où une route traversait une clôture reçoit son portail : aucun passage ne se ferme.
 - **C'est une porte** : son identifiant vit dans `etat.portes` ; on l'ouvre, on le ferme, on le barre. Ouvert au départ. Habitudes : « Toujours ouvert » (par défaut), « Fermé la nuit », « Toujours fermé ». **?** Le client peut encore préférer un simple passage : il suffit de ne pas proposer ces boutons.
-- **Muret** tracé avec l'outil Mur : rien de neuf, il a déjà ses portillons, un chemin n'y perce rien. Le « muret de pierre » du Jardin, lui, est une clôture : il reçoit un portail.
+- **Muret** tracé avec l'outil Mur : même règle, mais c'est un passage libre qui s'ouvre, de 3 m au plus. Le « muret de pierre » du Jardin est une clôture : il reçoit un portail.
 
 ## 7. Convertir les parties
 

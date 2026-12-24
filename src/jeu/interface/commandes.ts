@@ -100,6 +100,8 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
     annuler: () => s.annuler(),
     refaire: () => s.refaire(),
     valider: () => {
+      // « Ajouter une porte ici ? » : Entrée dit oui, Échap dit non.
+      if (s.trace.questions.length) return void action('oui-porte')();
       if (!s.main && s.outil === 'regarder') {
         const p = o.pointeur();
         if (!p || !s.modifier(p)) s.avis('Mets la souris sur ce que tu veux modifier, puis Entrée.');

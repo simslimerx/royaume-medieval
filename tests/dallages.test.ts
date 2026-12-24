@@ -6,7 +6,7 @@ import { cleCase, ecrireCarreaux } from '../src/modele/sols-dedans';
 import { accorder } from '../src/modele/pont';
 import type { ObjetScene } from '../src/rendu/contrat';
 import { envPourHeure } from '../src/rendu/env';
-import { contoursMasque, creerDallages } from '../src/rendu/exterieur/dallages';
+import { adoucir, contoursMasque, creerDallages } from '../src/rendu/exterieur/dallages';
 import { creerMaison } from '../src/rendu/maison';
 import { creerMeuble } from '../src/rendu/meubles';
 
@@ -211,5 +211,35 @@ describe('sols peints dans les pièces', () => {
     for (const t of apres) if (t === avant[i]) i++;
     expect(i).toBe(avant.length);
     expect(apres.length).toBeGreaterThan(avant.length);
+  });
+});
+
+describe('bords adoucis', () => {
+  const points = (...l: string[]) => contoursMasque(masque(...l)).map(adoucir);
+  it('une terrasse garde ses angles, et un décroché d’un mètre aussi', () => {
+    for (const l of [['####', '####', '####'], ['######', '######', '######', '######', '####..', '####..', '####..', '####..']]) {
+      expect(points(...l)).toEqual([contoursMasque(masque(...l))[0]!.map((p) => ({ p, doux: false }))]);
+    }
+  });
+  it('un biais régulier devient une droite, quelle que soit sa pente', () => {
+    for (const palier of [1, 2, 3, 5]) {
+      const lignes = Array.from({ length: 12 }, (_, y) => '.'.repeat(y * palier) + '#'.repeat(20) + '.'.repeat((11 - y) * palier));
+      const milieu = points(...lignes)[0]!.filter(({ p }) => p.y > 3 && p.y < 9).map(({ p }) => p.x - p.y * palier);
+      for (const x of milieu) expect(Math.min(Math.abs(x - milieu[0]!), Math.abs(Math.abs(x - milieu[0]!) - 20))).toBeLessThan(1e-9);
+    }
+  });
+  it('le bout rond d’un chemin n’a plus d’angle, et le bord ne s’écarte jamais de plus d’une demi-case', () => {
+    const bout = ['...........', '..########.', '.#########.', '.#########.', '..########.', '...........'];
+    const [bord] = points(...bout);
+    expect(bord!.filter((q) => !q.doux).map((q) => q.p.x)).toEqual([10, 10]);
+    const [angles] = contoursMasque(masque(...bout));
+    for (const { p } of bord!) {
+      const ecart = Math.min(...angles!.map((a, i) => {
+        const b = angles![(i + 1) % angles!.length]!;
+        const t = Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / ((b.x - a.x) ** 2 + (b.y - a.y) ** 2)));
+        return Math.hypot(p.x - a.x - (b.x - a.x) * t, p.y - a.y - (b.y - a.y) * t);
+      }));
+      expect(ecart).toBeLessThanOrEqual(0.5);
+    }
   });
 });

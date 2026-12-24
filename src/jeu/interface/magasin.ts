@@ -22,6 +22,8 @@ export class Partie {
   ecritureAutorisee = true;
   /** Un pays qu'on vient de créer : ses premiers lieux s'annoncent. */
   neuve = false;
+  /** Nom du pays, ou null en Atelier. Il voyage avec la partie copiée. */
+  nom: string | null = null;
   private readonly abonnes: (() => void)[] = [];
 
   constructor(etat: EtatJeu = etatInitial(1), private rangement: Rangement | null = null) {
@@ -140,6 +142,12 @@ export class Partie {
   supprimerPlan(id: string): void {
     this.changerPlans(supprimerPlan(this.plans, id));
   }
+  /** Les plans ont changé dans une autre fenêtre : ils sont déjà enregistrés. */
+  recevoirPlans(plans: readonly PlanPersonnel[]): void {
+    this.plans = plans;
+    this.version++;
+    for (const f of this.abonnes) f();
+  }
   private changerPlans(plans: readonly PlanPersonnel[]): void {
     this.plans = plans;
     if (this.ecritureAutorisee) void this.rangement?.plans.sauver(plans);
@@ -179,7 +187,7 @@ export class Partie {
 
   /** Partie et plans en un seul texte, pour l'instantané d'une page republiée. */
   instantane(): string {
-    return JSON.stringify({ partie: serialiser(this.aRanger), plans: serialiserPlans(this.plans) });
+    return JSON.stringify({ ...(this.nom && { nom: this.nom }), partie: serialiser(this.aRanger), plans: serialiserPlans(this.plans) });
   }
 }
 
@@ -203,19 +211,23 @@ export function lireCopie(texte: string): ReturnType<typeof lireInstantane> {
   return lireInstantane(net) ?? lireInstantane({ partie: net });
 }
 
-/** Relit un instantané ; null s'il ne contient pas de partie lisible. */
-export function lireInstantane(donnees: unknown): { etat: EtatJeu; plans: readonly PlanPersonnel[] | null } | null {
+/** Relit un instantané ; null s'il ne contient pas de partie lisible. `nom` : absent des copies d'avant, et de l'Atelier. */
+export function lireInstantane(donnees: unknown): { etat: EtatJeu; plans: readonly PlanPersonnel[] | null; nom?: string } | null {
   try {
-    const b = (typeof donnees === 'string' ? JSON.parse(donnees) : donnees) as { partie?: unknown; plans?: unknown } | null;
+    const b = (typeof donnees === 'string' ? JSON.parse(donnees) : donnees) as { partie?: unknown; plans?: unknown; nom?: unknown } | null;
     if (typeof b?.partie !== 'string') return null;
     const r = deserialiser(b.partie);
     if (!r.ok) return null;
     const p = typeof b.plans === 'string' ? deserialiserPlans(b.plans) : null;
-    return { etat: r.etat, plans: p?.ok ? p.valeur : null };
+    const nom = typeof b.nom === 'string' ? b.nom.trim() : '';
+    return { etat: r.etat, plans: p?.ok ? p.valeur : null, ...(nom && { nom }) };
   } catch {
     return null;
   }
 }
+
+/** Le nom d'un pays collé : celui du joueur, suivi de « (copie) » s'il est déjà dans la liste, comme pour « Faire une copie ». */
+export const nomDeCopie = (nom: string, pris: readonly string[]): string => (pris.includes(nom) ? `${nom.slice(0, 32).trimEnd()} (copie)` : nom);
 
 /** Prévient une seule fois si le stockage lâche en cours de route : la partie ne tient plus que dans la page. */
 export function surveillerStockage(partie: Partie, magasin: Pick<Magasin<EtatJeu>, 'support'>, prevenir: (texte: string) => void): void {

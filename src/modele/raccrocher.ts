@@ -1,14 +1,16 @@
 import { MURS } from '../donnees/materiaux';
-import type { EtatJeu, MeublePose } from '../jeu/contrat';
+import { ficheExterieur } from '../donnees/exterieur';
+import type { EtatJeu, ExterieurPose, MeublePose } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { contoursMonde, pieceSous, poseMonde, rattacherA, tailleMeuble } from './etat';
-import { contient, distance, fois, moins, normaliserAngle, plus, projeter, scalaire, segmentDans, versMonde } from './geometrie';
+import { contient, distance, fois, moins, normaliserAngle, plus, projeter, rectangle, scalaire, segmentDans, versMonde } from './geometrie';
 import { facade } from './halles';
 import type { Boite } from '../rendu/formes';
 import { batisAutour, boitePoint } from './index-spatial';
 import { mursMonde } from './murs-monde';
 import { estMeubleMural } from './muraux';
-import { type PlanMaison, segmentsMur } from './plan';
+import { type PlanMaison, placerOuvertures, segmentsMur } from './plan';
+import type { Faute } from './resultat';
 import { dansPolygone } from './segments-graphe';
 import { estMural, noyau } from './regles';
 
@@ -29,9 +31,12 @@ interface Face {
   /** Vers l'objet. */
   n: Vec;
   demi: number;
+  /** Portes, fenêtres et passages de ce mur : de tant à tant depuis `a` (m). On n'y accroche rien. */
+  trous: readonly (readonly [number, number])[];
 }
 /** Faces de mur où l'on peut accrocher : des deux côtés pour un meuble, la façade seule pour un objet du dehors. */
 function faces(m: PlanMaison, dehors: boolean): Face[] {
+  const ouvertures = placerOuvertures(m).map((o) => ({ o, c: versMonde(m, o.centre) }));
   return segmentsMur(m).flatMap((s): Face[] => {
     if (s.genre === 'poteaux') return [];
     // Un mur libre (enclos, maison rouverte) porte des deux côtés.
@@ -43,7 +48,8 @@ function faces(m: PlanMaison, dehors: boolean): Face[] {
     const n = moins(o, versMonde(m, { x: 0, y: 0 }));
     const mat = MURS[s.mur] ?? MURS['bois']!;
     const demi = (s.type === 'cloison' && !facade(m, s) ? mat.epaisseurCloison : mat.epaisseur) / 2;
-    return uneFace ? [{ a, b, n, demi }] : [{ a, b, n, demi }, { a, b, n: fois(n, -1), demi }];
+    const trous = ouvertures.filter(({ c }) => projeter(c, a, b).d < 0.05).map(({ o, c }) => { const x = distance(c, a); return [x - o.largeur / 2, x + o.largeur / 2] as const; });
+    return uneFace ? [{ a, b, n, demi, trous }] : [{ a, b, n, demi, trous }, { a, b, n: fois(n, -1), demi, trous }];
   });
 }
 /** Direction que regarde un objet dont le dos est au mur. */
@@ -53,10 +59,42 @@ interface Pose extends Vec {
   angle: number;
 }
 
-function tientAu(liste: readonly Face[], p: Pose, h: number): boolean {
+/** Faces auxquelles l'objet a le dos. */
+function auDos(liste: readonly Face[], p: Pose, h: number): Face[] {
   const d = devant(p.angle);
   const dos = plus(p, fois(d, -h / 2));
-  return liste.some((f) => scalaire(f.n, d) > 0.99 && projeter(dos, f.a, f.b).d <= f.demi + JEU);
+  return liste.filter((f) => scalaire(f.n, d) > 0.99 && projeter(dos, f.a, f.b).d <= f.demi + JEU);
+}
+/** Un objet large de `l` serait-il devant une porte, une fenêtre ou un passage ? */
+const surTrou = (f: Face, p: Vec, l: number): boolean => { const s = projeter(p, f.a, f.b).t * distance(f.a, f.b); return f.trous.some(([x, y]) => s + l / 2 > x + 1e-6 && s - l / 2 < y - 1e-6); };
+/** `dessus` : il pend au-dessus de l'entrée, une ouverture ne le gêne pas. */
+const tientAu = (liste: readonly Face[], p: Pose, h: number, dessus = false): boolean => auDos(liste, p, h).some((f) => dessus || !surTrou(f, p, 0));
+/** Une enseigne pend au-dessus de la porte. */
+const pend = (type: string): boolean => type === 'enseigne';
+const large = (type: string): number => (ficheExterieur(type) as { l?: number } | undefined)?.l ?? 0.4;
+
+const PLACE_PRISE = 'Un autre objet est déjà à cette place.';
+const SUR_OUVERTURE = 'Il y a une porte, une fenêtre ou un passage ici : choisis un bout de mur.';
+/** Une torche sur pied se range contre le mur comme l'autre : ni dans une porte, ni l'une dans l'autre. */
+export const veutSaPlace = (m: Pick<MeublePose, 'type' | 'modele'>): boolean => estMeubleMural(m) || m.type === 'torche';
+/** Ce qui empêche de mettre là un meuble qui veut sa place (monde), ou null. */
+export function geneMeubleMural(etat: EtatJeu, m: MeublePose, p: Pose): Faute | null {
+  const { l, h } = tailleMeuble(m);
+  const zone = rectangle(p.x, p.y, l, h, p.angle);
+  if (auDos(autourDe(etat, p, false), p, h).some((f) => surTrou(f, p, l))) return { raison: SUR_OUVERTURE, zone };
+  const pris = etat.meubles.some((x) => {
+    if (x.id === m.id || !veutSaPlace(x)) return false;
+    const q = poseMonde(etat, x);
+    return (Math.cos(q.angle - p.angle) > 0.9 || !estMeubleMural(x) || !estMeubleMural(m)) && distance(q, p) < (tailleMeuble(x).l + l) / 2 - 0.02;
+  });
+  return pris ? { raison: PLACE_PRISE, zone } : null;
+}
+/** Le même, pour un objet de façade. */
+export function geneObjetMural(etat: EtatJeu, e: ExterieurPose): Faute | null {
+  const l = large(e.type) * (e.echelle ?? 1);
+  if (!pend(e.type) && auDos(autourDe(etat, e, true), e, 0).some((f) => surTrou(f, e, l))) return { raison: SUR_OUVERTURE, zone: [{ x: e.x, y: e.y }] };
+  const pris = etat.exterieurs.some((x) => x.id !== e.id && estMural(x.type) && Math.cos(x.angle - e.angle) > 0.9 && distance(x, e) < (large(x.type) * (x.echelle ?? 1) + l) / 2 - 0.02);
+  return pris ? { raison: PLACE_PRISE, zone: [{ x: e.x, y: e.y }] } : null;
 }
 function plusProche(liste: readonly Face[], p: Pose, l: number, h: number, bon: (q: Pose) => boolean): Pose | null {
   const d = devant(p.angle);
@@ -67,7 +105,7 @@ function plusProche(liste: readonly Face[], p: Pose, l: number, h: number, bon: 
     const t = Math.max(Math.min(0.5, l / 2 / long), Math.min(Math.max(0.5, 1 - l / 2 / long), projeter(p, f.a, f.b).t));
     const q = { ...plus(plus(f.a, fois(moins(f.b, f.a), t)), fois(f.n, f.demi + h / 2)), angle: angleFace(f.n) };
     const note = distance(p, q) + (scalaire(f.n, d) > 0.99 ? 0 : AUTRE_SENS);
-    if ((!mieux || note < mieux.note - 1e-9) && bon(q)) mieux = { q, note };
+    if ((!mieux || note < mieux.note - 1e-9) && !surTrou(f, q, l) && bon(q)) mieux = { q, note };
   }
   return mieux && (mieux as { q: Pose }).q;
 }
@@ -97,7 +135,7 @@ export function objetsDecroches(etat: EtatJeu): ReadonlySet<string> {
     const p = poseMonde(etat, m);
     if (!tientAu(autourDe(etat, p, false), p, tailleMeuble(m).h)) r.add(m.id);
   }
-  for (const e of etat.exterieurs) if (estMural(e.type) && !tientAu(autourDe(etat, e, true), e, 0)) r.add(e.id);
+  for (const e of etat.exterieurs) if (estMural(e.type) && !tientAu(autourDe(etat, e, true), e, 0, pend(e.type))) r.add(e.id);
   memo.set(etat.meubles, { de: etat, r });
   return r;
 }

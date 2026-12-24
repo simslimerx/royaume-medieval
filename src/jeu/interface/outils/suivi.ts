@@ -93,6 +93,9 @@ export class Suivi implements GesteOutil {
   }
 }
 
+/** Largeur du doigt sur le terrain (m) : d'elle dépend l'angle jusqu'où un mur se redresse. */
+export const largeurDoigt = (s: Session): number => s.camera.metres(14);
+
 /** Mots des repères : ce que l'aimant a reconnu, sans répéter, deux au plus. */
 export const direAimants = (sens: readonly (SensAimant | undefined)[]): string[] => [...new Set(sens.flatMap((x) => (x && x !== 'longueur' ? [NOMS_AIMANT[x]] : [])))].slice(0, 2);
 /** Mètres écrits à la française : 3 m, 4,5 m, 2,75 m. */

@@ -10,7 +10,7 @@ import { type Choisie, enMaison, nombrePieces, portailDe } from '../selection';
 import type { Session } from '../session';
 import { deplacer } from './deplacer';
 import { estAccroche } from './mural';
-import { Suivi, direAimants, enMetres } from './suivi';
+import { Suivi, direAimants, enMetres, largeurDoigt } from './suivi';
 import { rotationAuDoigt } from './tourner';
 import type { Essai, GesteOutil } from './types';
 
@@ -164,7 +164,7 @@ function cotes(etat: EtatJeu, maisonId: string, coins: readonly string[], sauf: 
 
 /** Ce que donne un coin tiré en `voulu`. */
 export function essaiCoin(s: Session, base: EtatJeu, c: Extract<CibleMur, { genre: 'coin' }>, voulu: Vec, aimant = s.aimant): Essai {
-  const a = aimanterCoin(base, c.maisonId, c.coinId, voulu, { ...s.optionsAimant(), aimant });
+  const a = aimanterCoin(base, c.maisonId, c.coinId, voulu, { ...s.optionsAimant(), aimant, doigt: largeurDoigt(s) });
   const r = deplacerCoin(base, c.maisonId, c.coinId, a.point);
   const id = r.ok ? (r.maisonId ?? c.maisonId) : c.maisonId;
   const ici = r.ok ? contourMur(r.etat, { ...c, maisonId: id })?.points[0] : null;
@@ -172,7 +172,7 @@ export function essaiCoin(s: Session, base: EtatJeu, c: Extract<CibleMur, { genr
 }
 /** Ce que donne un mur tiré de `voulue` mètres. */
 export function essaiPan(s: Session, base: EtatJeu, c: Extract<CibleMur, { genre: 'pan' }>, voulue: number, aimant = s.aimant): Essai {
-  const a = aimanterPan(base, c.maisonId, c.murId, voulue, { ...s.optionsAimant(), aimant });
+  const a = aimanterPan(base, c.maisonId, c.murId, voulue, { ...s.optionsAimant(), aimant, doigt: largeurDoigt(s) });
   const r = deplacerPan(base, c.maisonId, c.murId, a.distance);
   const id = r.ok ? (r.maisonId ?? c.maisonId) : c.maisonId;
   const etat = r.ok ? r.etat : base;

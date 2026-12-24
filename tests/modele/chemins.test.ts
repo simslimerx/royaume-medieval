@@ -184,7 +184,7 @@ describe('les portails', () => {
     const encore = chemin(r.etat, p(9, 4), p(9, 16), 'paves');
     expect(encore.ok && portails(encore.etat)).toHaveLength(1);
     juste(r.etat);
-    expect(portails(ok(trait(e, 'gravier', 2, p(9, 4), p(9, 16))).etat)).toHaveLength(0);
+    expect(portails(ok(trait(e, 'gravier', 2, p(9, 4), p(9, 16))).etat)[0]!.largeur).toBeCloseTo(1.9);
   });
   it('est ouvert au départ, puis se ferme, se barre et se rouvre comme une porte', () => {
     const lu = (e: EtatJeu) => { const b = M.battantDe(e, id)!; return [b.ouverte, b.barree]; };
@@ -279,6 +279,55 @@ describe('les portails', () => {
       juste(r.etat);
     });
   });
+  describe('à main levée', () => {
+    const haie = cloture(vide(), 'haie', p(2, 10), p(18, 10));
+    it('traverser en ouvre un, avec son avis et dans le même pas ; longer, toucher ou s’arrêter dessus, non', () => {
+      for (const l of M.PINCEAUX_SOL) {
+        const r = ok(trait(haie, 'gravier', l, p(9, 4), p(9.4, 8), p(8.8, 11), p(9, 16)));
+        expect([r.avis, portails(r.etat).length], `${l}`).toEqual(['Un portail est posé dans la clôture.', 1]);
+        juste(r.etat);
+        expect(ok(trait(r.etat, 'gravier', l, p(9, 4), p(9, 16))).etat.traces).toBe(r.etat.traces);
+      }
+      for (const pts of [[p(4, 9.8), p(6, 10.2), p(8, 9.7), p(9, 10.3)], [p(9, 4), p(9, 10.3)], [p(9, 4), p(9, 10.4), p(10, 10.4), p(10, 4)]]) expect(portails(ok(trait(haie, 'gravier', 2, ...pts)).etat)).toEqual([]);
+      expect(portails(ok(trait(haie, 'gravier', 4, p(4, 3), p(16, 17))).etat)).toHaveLength(1);
+      const devis = M.devisSol(haie, M.casesPinceauSol(haie, [p(9, 4), p(9, 16)], 2), 'paves', { trait: [p(9, 4), p(9, 16)], largeur: 2 });
+      expect(devis.portails).toBe(1);
+    });
+  });
+  describe('un muret de l’outil Mur', () => {
+    const passages = (e: EtatJeu) => M.batis(e).flatMap((m) => m.ouvertures).filter((o) => o.libre);
+    const MURET: M.OutilChaine = { genre: 'mur', options: { genre: 'muret' } };
+    it.each([1, 2, 3, 4])('en travers d’un chemin de %i m : il laisse un passage', (l) => {
+      const e = ok(trait(vide(), 'gravier', l, p(9, 3), p(9, 17))).etat;
+      const r = enChaine(e, MURET, p(3, 10), p(16, 10));
+      expect(r.avis).toBe('Un passage est ouvert dans le muret, pour le chemin.');
+      const [o] = passages(r.etat);
+      const m = M.batis(r.etat)[0]!;
+      const { a, b } = M.bordsOuverture(r.etat, m.id, o!.id)!;
+      expect((a.x + b.x) / 2).toBeCloseTo(9, 0);
+      expect(Math.abs(distance(a, b) - Math.min(3, l))).toBeLessThan(0.3);
+      juste(r.etat);
+      expect(passages(enChaine(e, { genre: 'mur' }, p(3, 10), p(16, 10)).etat)).toEqual([]);
+      const change = M.changerGenreMur(enChaine(e, { genre: 'mur' }, p(3, 10), p(16, 10)).etat, m.id, m.murs![0]!.id, 'muret');
+      expect(change.ok && passages(change.etat)).toHaveLength(1);
+    });
+    it('un chemin peint ou tracé à travers lui y ouvre un passage, une seule fois', () => {
+      const e = geler(enChaine(vide(), MURET, p(3, 10), p(16, 10)).etat);
+      const doigt = ok(trait(e, 'gravier', 2, p(9, 4), p(9, 16)));
+      const droit = chemin(e, p(9, 4), p(9, 16));
+      if (!droit.ok) throw new Error(droit.raison);
+      for (const r of [doigt, droit]) {
+        expect([r.avis, passages(r.etat).length]).toEqual(['Un passage est ouvert dans le muret, pour le chemin.', 1]);
+        juste(r.etat);
+        expect(passages(ok(trait(r.etat, 'paves', 2, p(9, 4), p(9, 16))).etat)).toHaveLength(1);
+      }
+      expect(passages(ok(trait(e, 'gravier', 2, p(4, 11), p(14, 11))).etat)).toEqual([]);
+    });
+    it('un enclos au bord d’une cour reste fermé', () => {
+      const cour = ok(M.peindreSol(vide(), Array.from({ length: 400 }, (_, i) => ({ x: 10 + (i % 20), y: 10 + Math.floor(i / 20) })), 'paves')).etat;
+      expect(passages(enChaine(cour, MURET, p(5, 5), p(15, 5), p(15, 15), p(5, 15), p(5, 5)).etat)).toEqual([]);
+    });
+  });
   it('annuler ne referme pas un portail', () => {
     const h = M.pousser(M.pousser(M.creerHistorique(avec), ok(M.fermerBattant(avec, id)).etat), ok(M.peindreSol(ok(M.fermerBattant(avec, id)).etat, [{ x: 2, y: 2 }], 'bois')).etat);
     expect(M.battantDe(M.annuler(h).present, id)!.ouverte).toBe(false);
@@ -367,6 +416,8 @@ describe('au hasard', () => {
       for (let k = 0; k < 3 && r.ok; k++) { const s: M.ResultatChaine = M.avancerChaine(r.etat, r.chaine, d(a.entre(2, 40), a.entre(4, 38))); if (!s.ok) break; r = s; }
       return r;
     },
+    muret: (e, a) => M.poserMur(e, d(a.entre(2, 40), a.entre(4, 38)), d(a.entre(2, 40), a.entre(4, 38)), { genre: 'muret' }),
+    doigt2: (e, a) => trait(e, 'gravier', a.choix([1, 2, 4]), d(a.entre(2, 40), a.entre(4, 38)), d(a.entre(2, 40), a.entre(4, 38))),
     portail: (e, a) => (e.traces.length ? M.poserPortail(e, { traceId: a.choix(e.traces).id, ou: point(a), largeur: a.entre(0.5, 5) }) : null),
     glisser: (e, a) => (portails(e).length ? M.glisserPortail(e, a.choix(portails(e)).id, point(a)) : null),
     battant: (e, a) => (portails(e).length ? a.choix([M.basculerBattant, M.barrerPorte, M.debarrerPorte])(e, a.choix(portails(e)).id) : null),

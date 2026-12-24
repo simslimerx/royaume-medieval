@@ -1,14 +1,16 @@
 import type { EtatJeu } from '../contrat';
 import { chargerCarte, generateurPret } from '../moteur';
 import { climatPour } from '../../carte';
-import { type Magasin, type PlanPersonnel, brancherCarte, creerCollectionPays, etatInitial, magasinPartie, magasinPlans } from '../../modele';
-import { type Gardees, montrerAccueil, patienter, peindre } from './accueil';
+import { type CollectionPays, type Magasin, type PlanPersonnel, brancherCarte, creerCollectionPays, etatInitial, magasinPartie, magasinPlans, supportsDisponibles } from '../../modele';
+import { type Gardees, NOM_MAX, montrerAccueil, patienter, peindre } from './accueil';
 import { type Application, creerApplication } from './application';
 import { type Copie, reprendrePartie } from './copie';
-import { demander } from './dialogue';
+import { demander, fermerDialogue } from './dialogue';
 import { bouton, h } from './dom';
 import { NOM_VILLAGE, creerVillage } from './essai/village';
-import { Partie, lireInstantane, surveillerStockage, unirPlans } from './magasin';
+import { Partie, lireInstantane, nomDeCopie, surveillerStockage, unirPlans } from './magasin';
+import { mainsDeLaPage } from './mains';
+import { chacunSonTour, disparus, partager } from './partage';
 
 /** Démarrage : retrouver la partie, prévenir si elle est abîmée, puis lancer le jeu. */
 
@@ -61,8 +63,17 @@ async function charger(racine: HTMLElement, magasin: Magasin<EtatJeu>): Promise<
   }
 }
 
-/** Ce qu'on rapporte d'une partie qu'on quitte : une partie collée à ouvrir, ou rien. */
-type Sortie = Copie | null;
+/** La partie s'est ouverte dans une autre fenêtre. `aussitot` : la reprendre sans rien demander. */
+interface Ailleurs {
+  reprendre(): Promise<Sortie | string>;
+  atelier: boolean;
+  aussitot?: boolean;
+}
+/** Ce qu'on rapporte d'une partie qu'on quitte : une partie collée à ouvrir, une partie passée à une autre fenêtre, ou rien. */
+type Sortie = Copie | Ailleurs | null;
+
+const ATELIER = 'partie';
+const OCCUPEE = 'Cette partie est ouverte dans une autre fenêtre, qui la garde pour ne rien perdre. Va d’abord voir cette autre fenêtre.';
 
 /** Conduit le joueur de l'écran de départ à sa partie, et retour. `montree` reçoit la partie ouverte, ou null à l'écran de départ. */
 export async function demarrer(racine: HTMLElement, montree: (app: Application | null) => void): Promise<void> {
@@ -90,9 +101,52 @@ export async function demarrer(racine: HTMLElement, montree: (app: Application |
         }
       }, 'Recharger')))));
   };
-  const atelier = magasinPartie();
-  const pays = creerCollectionPays();
-  const plans = magasinPlans();
+  /** Pays où l'on joue : la seule fiche de la liste que cette page tient à jour. */
+  let paysEnJeu: string | null = null;
+  const mains = mainsDeLaPage(() => void plans.charger().then(({ valeur }) => { if (valeur) partie?.recevoirPlans(valeur); }));
+  const bruts = supportsDisponibles();
+  const supports = partager(bruts, mains, () => paysEnJeu);
+  const atelier = magasinPartie({ supports });
+  const pays = creerCollectionPays({ supports });
+  const plans = magasinPlans({ supports });
+  const plansPartages: Pick<typeof plans, 'sauver' | 'finir'> = {
+    finir: plans.finir,
+    async sauver(v) {
+      const ok = await plans.sauver(v);
+      mains.direPlans();
+      return ok;
+    },
+  };
+  /** Relit la liste des pays, qu'une autre fenêtre a pu changer. Toujours à son tour, et jamais pendant qu'on joue. */
+  const relireListe = async (): ReturnType<typeof pays.charger> => {
+    const r = await pays.charger();
+    for (const id of await disparus(bruts, pays.lister().map((f) => f.id))) await pays.supprimer(id);
+    return r;
+  };
+  const surLaListe = <T>(faire: () => Promise<T>): Promise<T> => chacunSonTour(async () => {
+    await relireListe();
+    return faire();
+  });
+  /** Renommer, copier ou supprimer un pays : une autre fenêtre où il serait ouvert l'enregistre et le ferme d'abord. */
+  const enMain = async <T>(id: string, faire: () => Promise<T>): Promise<T | { ok: false; raison: string }> => {
+    if (!(await mains.prendre(id))) return { ok: false, raison: OCCUPEE };
+    try {
+      return await surLaListe(faire);
+    } finally {
+      mains.rendre(id);
+    }
+  };
+  const paysAccueil: Pick<CollectionPays, 'lister' | 'renommer' | 'dupliquer' | 'supprimer'> = {
+    lister: pays.lister,
+    renommer: (id, nom) => enMain(id, () => pays.renommer(id, nom)),
+    dupliquer: (id) => enMain(id, () => pays.dupliquer(id)),
+    supprimer: (id) => enMain(id, () => pays.supprimer(id)),
+  };
+  // Pendant une partie, Échap appartient au jeu ; ailleurs, il ferme la fenêtre ouverte.
+  let enJeu = false;
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !e.isComposing && !enJeu && fermerDialogue()) e.preventDefault();
+  });
   addEventListener('error', (e) => {
     // Avertissement sans gravité du navigateur, pas une erreur du jeu.
     if (!e.error && /ResizeObserver/.test(e.message)) return;
@@ -100,31 +154,70 @@ export async function demarrer(racine: HTMLElement, montree: (app: Application |
   });
   addEventListener('unhandledrejection', (e) => enPanne(e.reason));
 
-  const lesPlans = async (): Promise<readonly PlanPersonnel[]> => partie?.plans ?? (await plans.charger()).valeur ?? [];
+  const lesPlans = async (): Promise<readonly PlanPersonnel[]> => {
+    if (partie && !partie.ecritureAutorisee) return partie.plans;
+    // Une autre fenêtre a pu en garder d'autres : on relit toujours, après avoir écrit les nôtres.
+    await plans.finir();
+    return (await plans.charger()).valeur ?? partie?.plans ?? [];
+  };
 
-  /** Ouvre une partie, et rend la main quand le joueur en sort. */
-  const jouer = async (etat: EtatJeu, o: { ecrire?: boolean; annonces?: string[]; perdue?: boolean; neuve?: boolean; plans?: readonly PlanPersonnel[] } = {}): Promise<Sortie> => {
+  /** Ouvre une partie, que cette page a déjà en main, et la rend quand le joueur en sort. `rouvrir` : la même, relue. */
+  const jouer = async (etat: EtatJeu, rouvrir: () => Promise<Sortie | string>, o: { ecrire?: boolean; annonces?: string[]; perdue?: boolean; neuve?: boolean; plans?: readonly PlanPersonnel[] } = {}): Promise<Sortie> => {
     const mesPlans = unirPlans(await lesPlans(), o.plans ?? []);
     const magasin = etat.carte ? pays : atelier;
+    const cle = (etat.carte && pays.ouvert()?.id) || ATELIER;
     const sortie = await new Promise<Sortie>((sortir) => {
-      const p = (partie = new Partie(etat, { partie: magasin, plans }));
+      const p = (partie = new Partie(etat, { partie: magasin, plans: plansPartages }));
       p.plans = mesPlans;
       p.ecritureAutorisee = o.ecrire ?? true;
       p.stockagePerdu = !!o.perdue || magasin.support() === 'memoire';
       p.neuve = !!o.neuve;
+      p.nom = etat.carte ? (pays.ouvert()?.nom ?? null) : null;
+      let sorti = false;
       const quitter = (copie: Sortie): void => {
+        if (sorti) return;
+        sorti = true;
         app.detruire();
+        enJeu = false;
         montree(null);
         sortir(copie);
       };
-      const app = creerApplication(racine, p, enPanne, { nom: etat.carte ? (pays.ouvert()?.nom ?? null) : null, cle: etat.carte ? (pays.ouvert()?.id ?? 'pays') : 'atelier', accueil: () => quitter(null), ouvrir: quitter });
+      const app = creerApplication(racine, p, enPanne, { nom: p.nom, cle: etat.carte ? (pays.ouvert()?.id ?? 'pays') : 'atelier', accueil: () => quitter(null), ouvrir: quitter });
       const annonces = o.annonces?.length || !p.stockagePerdu ? (o.annonces ?? []) : [NON_GARDEE];
       for (const a of annonces) app.annoncer(a);
       if (!p.stockagePerdu) surveillerStockage(p, magasin, app.annoncer);
+      enJeu = true;
       montree(app);
+      const ailleurs = (aussitot = false): void => quitter({ reprendre: rouvrir, atelier: !etat.carte, aussitot });
+      // Rien ne s'écrit ici : une autre fenêtre peut l'ouvrir sans risque.
+      if (!p.ecritureAutorisee) return mains.rendre(cle);
+      mains.confier(cle, {
+        async ceder() {
+          p.finir();
+          await magasin.finir();
+          // La partie ne tient que dans cette page : la fermer la perdrait.
+          if (p.stockagePerdu || magasin.support() === 'memoire') return false;
+          ailleurs();
+          return true;
+        },
+        perdue() {
+          p.ecritureAutorisee = false;
+          ailleurs();
+        },
+        revenue() {
+          p.ecritureAutorisee = false;
+          ailleurs(true);
+        },
+      });
+      mains.verifier();
     });
-    // La partie quittée a déjà rangé son dernier état ; le pays se referme.
-    if (etat.carte) await pays.fermer();
+    // La partie quittée a déjà rangé son dernier état ; le pays se referme, et une autre fenêtre peut le prendre.
+    await (etat.carte ? pays.fermer() : atelier.finir());
+    await plans.finir();
+    paysEnJeu = null;
+    mains.rendre(cle);
+    // Ce que cette page en savait devient ancien.
+    if (sortie && 'reprendre' in sortie) partie = null;
     return sortie;
   };
   /** Ouvre un pays de la liste ; rend une phrase s'il ne s'ouvre pas. */
@@ -132,24 +225,46 @@ export async function demarrer(racine: HTMLElement, montree: (app: Application |
     const fiche = pays.lister().find((f) => f.id === id);
     const r = await patienter(racine, 'Ton pays se déplie…', async (avance) => {
       if (fiche) await chargerCarte(fiche, avance);
-      return pays.ouvrir(id);
+      if (!(await mains.prendre(id))) return { ok: false as const, raison: OCCUPEE };
+      const lu = await surLaListe(() => pays.ouvrir(id));
+      if (lu.ok) paysEnJeu = id;
+      else mains.rendre(id);
+      return lu;
     });
     if (!r.ok) return r.raison;
-    return jouer(o.depuis ?? r.etat, { ...o, annonces: [r.avis, r.reparations?.join(' ')].filter((x): x is string => !!x) });
+    return jouer(o.depuis ?? r.etat, () => ouvrirPays(id), { ...o, annonces: [r.avis, r.reparations?.join(' ')].filter((x): x is string => !!x) });
+  };
+  const ouvrirAtelier = async (): Promise<Sortie | string> => {
+    const lu = await patienter(racine, 'L’atelier s’ouvre…', async () => (await mains.prendre(ATELIER)) && charger(racine, atelier));
+    if (!lu) return OCCUPEE;
+    return jouer(lu.etat ?? etatInitial(1), ouvrirAtelier, { ecrire: lu.ecrire, annonces: lu.annonces, ...(lu.perdue && { perdue: true }) });
+  };
+  /** Une copie d'avant ne porte pas son nom : c'est au joueur de le dire, jamais au jeu d'en inventer un. */
+  const nommer = async (): Promise<string | null> => {
+    for (;;) {
+      const nom = await demander(racine, 'Quel nom pour ce pays ?', 'Cette copie ne contient pas le nom de ton pays.', [{ texte: 'Annuler', valeur: '' }, { texte: 'Garder ce nom', valeur: 'oui', principal: true }], { saisie: '', longueur: NOM_MAX });
+      if (nom === null || nom.trim()) return nom?.trim() ?? null;
+    }
   };
   /** Une partie collée : un pays rejoint la liste et s'ouvre ; un terrain va dans l'Atelier. */
   const recevoir = async (lu: Copie): Promise<Sortie | string> => {
     const siens = lu.plans ?? [];
     if (lu.etat.carte) {
-      const r = await pays.ajouter(lu.etat);
+      const nom = lu.nom ?? (await nommer());
+      if (!nom) return null;
+      const r = await surLaListe(() => pays.ajouter(lu.etat, nomDeCopie(nom, pays.lister().map((f) => f.nom))));
       return r.ok ? ouvrirPays(r.fiche.id, { plans: siens }) : r.raison;
     }
+    if (!(await mains.prendre(ATELIER))) return OCCUPEE;
     const { valeur } = await atelier.charger();
     if (valeur && !new Partie(valeur).vide) {
       const sur = await demander(racine, 'Remplacer le terrain de l’Atelier ?', 'Le texte collé contient un terrain d’Atelier. Il prendra la place de celui qui s’y trouve.', [{ texte: 'Garder le mien', valeur: '' }, { texte: 'Remplacer', valeur: 'oui', principal: true }]);
-      if (sur !== 'oui') return null;
+      if (sur !== 'oui') {
+        mains.rendre(ATELIER);
+        return null;
+      }
     }
-    return jouer(lu.etat, { plans: siens });
+    return jouer(lu.etat, ouvrirAtelier, { plans: siens });
   };
 
   try {
@@ -161,7 +276,7 @@ export async function demarrer(racine: HTMLElement, montree: (app: Application |
       // Page hébergée ailleurs : la sauvegarde ordinaire suffit.
     }
     /** Lecture des pays : une seule fois, tout de suite. */
-    const lecture = peindre().then(() => pays.charger());
+    const lecture = peindre().then(() => chacunSonTour(relireListe));
     let suite: Sortie | string = null;
     /** Ce que la lecture a trouvé d'anormal ne se dit qu'une fois. */
     let premiere = true;
@@ -170,9 +285,17 @@ export async function demarrer(racine: HTMLElement, montree: (app: Application |
       const { carte } = garde.etat;
       // La page a été republiée en pleine partie : on y revient, sans doubler le pays s'il est déjà dans la liste.
       const connu = carte && pays.lister().find((f) => f.graine === carte.graine && f.taille === carte.taille);
-      suite = connu ? await ouvrirPays(connu.id, { depuis: garde.etat, plans: garde.plans ?? [] }) : carte ? await recevoir(garde) : await jouer(garde.etat, { plans: garde.plans ?? [] });
+      suite = connu ? await ouvrirPays(connu.id, { depuis: garde.etat, plans: garde.plans ?? [] }) : carte ? await recevoir(garde) : (await mains.prendre(ATELIER)) ? await jouer(garde.etat, ouvrirAtelier, { plans: garde.plans ?? [] }) : OCCUPEE;
     }
     for (;;) {
+      if (suite && typeof suite !== 'string' && 'reprendre' in suite) {
+        const { reprendre, atelier: enAtelier, aussitot } = suite;
+        const ici = aussitot || (await demander(racine, enAtelier ? 'L’Atelier est ouvert dans une autre fenêtre' : 'Ce pays est ouvert dans une autre fenêtre',
+          'On joue dans une seule fenêtre à la fois, pour ne rien perdre. Continue là-bas, ou reprends ici avec la dernière version enregistrée.',
+          [{ texte: 'Retour à l’accueil', valeur: '' }, { texte: 'Reprendre ici', valeur: 'oui', principal: true }], { obligatoire: true })) === 'oui';
+        suite = ici ? await reprendre() : null;
+        continue;
+      }
       if (suite && typeof suite !== 'string') {
         suite = await recevoir(suite);
         continue;
@@ -180,12 +303,14 @@ export async function demarrer(racine: HTMLElement, montree: (app: Application |
       const avis = suite ?? undefined;
       suite = null;
       racine.querySelector('#attente')?.remove();
+      const relecture = premiere ? undefined : surLaListe(async () => {});
       const gardees = lecture.then(async (r): Promise<Gardees> => {
+        await relecture;
         const { valeur, erreur } = await atelier.charger();
         const refuse = !!erreur && (await rangementInterdit());
         return { atelier: erreur && !refuse ? 'abimee' : valeur && !new Partie(valeur).vide ? valeur : null, ...(premiere && r.avis && !refuse && { avis: r.avis }) };
       });
-      const choix = await montrerAccueil(racine, { pays, gardees, graine: graineNeuve, ...(avis && { avis }) });
+      const choix = await montrerAccueil(racine, { pays: paysAccueil, relire: () => surLaListe(async () => {}), gardees, graine: graineNeuve, ...(avis && { avis }) });
       await gardees;
       premiere = false;
       if (choix.quoi === 'copie') {
@@ -193,18 +318,25 @@ export async function demarrer(racine: HTMLElement, montree: (app: Application |
       } else if (choix.quoi === 'pays') {
         suite = await ouvrirPays(choix.id);
       } else if (choix.quoi === 'village') {
-        const r = await patienter(racine, 'Le village se bâtit…', async (avance) => pays.ajouter(await creerVillage(avance, peindre), NOM_VILLAGE));
+        const r = await patienter(racine, 'Le village se bâtit…', async (avance) => {
+          const village = await creerVillage(avance, peindre);
+          return surLaListe(() => pays.ajouter(village, NOM_VILLAGE));
+        });
         suite = r.ok ? await ouvrirPays(r.fiche.id) : r.raison;
       } else if (choix.quoi === 'nouveau') {
         const { taille, graine, nom } = choix;
         const r = await patienter(racine, 'Ton pays se dessine…', async (avance) => {
           await chargerCarte({ graine, taille }, avance);
-          return pays.creer({ taille, graine, nom });
+          const cree = await surLaListe(() => pays.creer({ taille, graine, nom }));
+          if (cree.ok) {
+            await mains.prendre(cree.id);
+            paysEnJeu = cree.id;
+          }
+          return cree;
         });
-        suite = r.ok ? await jouer(r.etat, { neuve: true, ...(r.avis && { annonces: [r.avis] }) }) : r.raison;
+        suite = r.ok ? await jouer(r.etat, () => ouvrirPays(r.id), { neuve: true, ...(r.avis && { annonces: [r.avis] }) }) : r.raison;
       } else {
-        const lu = await patienter(racine, 'L’atelier s’ouvre…', () => charger(racine, atelier));
-        suite = await jouer(lu.etat ?? etatInitial(1), { ecrire: lu.ecrire, annonces: lu.annonces, ...(lu.perdue && { perdue: true }) });
+        suite = await ouvrirAtelier();
       }
     }
   } catch (e) {

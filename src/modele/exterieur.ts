@@ -9,6 +9,7 @@ import { PLUS_DE_ROUTES, estRoute } from './ponts';
 import { avecPortails, copierPortails, direPortails, longueurLigne } from './portails';
 import { ouvrirSurChemins } from './portails-chemin';
 import { NE_TOURNE_PAS, PORTEE_MURALE } from './muraux';
+import { geneObjetMural } from './raccrocher';
 import { borner, calerExterieur, calerPied, dansTerrain, empriseObjet, estGrand, estMural, fauteEmprise, fauteExterieur, fauteTrace, placeFranche, rayonTotal, tailleObjet } from './regles';
 import { type Faute, type OptionsGeste, IMMOBILE, INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec, glisser, refuser, surPlace } from './resultat';
 import { PAS_DE_TEXTE, type TraceEcrite, champTexte, texteRefuse } from './texte';
@@ -41,7 +42,10 @@ function accrocher(etat: EtatJeu, e: ExterieurPose): ExterieurPose | null {
 /** L'objet à la place valable la plus proche de celle qu'il demande. */
 function caler(etat: EtatJeu, e: ExterieurPose, rentrer = true): ExterieurPose | Faute {
   if (!estPoint(e) || !Number.isFinite(e.angle)) return { raison: POSITION_ILLISIBLE };
-  if (estMural(e.type)) return accrocher(etat, e) ?? { raison: SANS_MUR, zone: [{ x: e.x, y: e.y }] };
+  if (estMural(e.type)) {
+    const a = accrocher(etat, e);
+    return a ? (geneObjetMural(etat, a) ?? a) : { raison: SANS_MUR, zone: [{ x: e.x, y: e.y }] };
+  }
   const p = calerExterieur(etat, e, rentrer);
   return p ? { ...e, ...p } : (fauteExterieur(etat, e) ?? { raison: 'Il n’y a pas de place ici.' });
 }
@@ -147,7 +151,7 @@ function placeCopie(etat: EtatJeu, e: ExterieurPose, poser: (d: Vec) => Exterieu
       if (x.x < 0 || x.y < 0 || x.x > largeur || x.y > hauteur) continue;
       if (mural) {
         const m = accrocher(etat, x);
-        if (m && etat.exterieurs.every((y) => !estMural(y.type) || distance(y, m) > pas - 0.15)) return m;
+        if (m && !geneObjetMural(etat, m) && etat.exterieurs.every((y) => !estMural(y.type) || distance(y, m) > pas - 0.15)) return m;
       } else if (franche ? placeFranche(etat, x) : !fauteExterieur(etat, x)) return x;
     }
   }

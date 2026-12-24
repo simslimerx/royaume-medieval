@@ -5,7 +5,7 @@ import { ficheMobilier } from '../../../donnees/mobilier';
 import { SOLS } from '../../../donnees/materiaux';
 import { MEUBLES } from '../../../donnees/meubles';
 import type { EtatJeu } from '../../contrat';
-import { HABITUDES, HABITUDES_PORTAIL, HABITUDES_VOLETS, type ResultatDetaille, habitudePortail, reglerHabitudePortail, habitudeDe, habitudeVoletsDe, reglerHabitude, reglerHabitudeVolets, batiDe, changerMateriauMur, changerMeuble, estRoute, changerMur, changerSol, changerStyleOuverture, changerToit, SANS_SOL, estHalle, estPortillon, longueurTexte, maisonDe, pieceDe, typeDuStyle } from '../../../modele';
+import { HABITUDES, HABITUDES_PORTAIL, HABITUDES_VOLETS, type ResultatDetaille, habitudePortail, reglerHabitudePortail, habitudeDe, habitudeVoletsDe, reglerHabitude, reglerHabitudeVolets, batiDe, changerMateriauMur, changerMeuble, changerMur, changerSol, changerStyleOuverture, changerToit, SANS_SOL, estHalle, estPortillon, longueurTexte, maisonDe, pieceDe, typeDuStyle } from '../../../modele';
 import { contexte } from '../actions';
 import { indiquerSuite } from '../defilement';
 import { bouton, boutonIcone, h, presser } from '../dom';
@@ -66,7 +66,7 @@ export const RAYONS_JARDIN: readonly Rayon[] = [
   { titre: 'Réserves', prend: (e) => reserve(e) && !eleve(e) },
   { titre: 'Pancartes', prend: pancarte },
   { titre: 'Lumières', prend: (e) => dehors(e) === 'lumiere' },
-  { titre: 'Clôtures et tracés', prend: (e) => !!dehors(e) && trace(e) && !estRoute(e.id) },
+  { titre: 'Clôtures et tracés', prend: (e) => !!dehors(e) && trace(e) },
 ];
 
 /** Contenu d'un tiroir, et comment le remettre à jour quand la sélection change. */

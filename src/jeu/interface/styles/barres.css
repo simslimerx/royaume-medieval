@@ -70,6 +70,11 @@
   /* Au milieu de la carte visible, donc du terrain. */
   .invite { left: calc((100% - var(--cote, 74px)) / 2); top: 54%; }
 }
+/* Écran bas, téléphone couché : le panneau de départ se range à droite et les messages à sa gauche, sans se couvrir. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .invite { left: auto; right: calc(var(--cote, 74px) + 12px); transform: translateY(-50%); }
+  .annonces:has(~ .invite:not([hidden])) { right: calc(var(--cote, 74px) + 320px); }
+}
 @media (prefers-reduced-motion: reduce) { .bulle { transition: none; } }
 
 /* Écrire sur une pancarte : tout en haut, le clavier du téléphone prend le bas. */

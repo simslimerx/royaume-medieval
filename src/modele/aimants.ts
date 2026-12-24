@@ -36,6 +36,8 @@ export interface OptionsAimant {
    * Elle est plafonnée par genre d'aimant (`PORTEES`), pour qu'un réglage fin reste possible en vue large.
    */
   distance: number;
+  /** Largeur du doigt sur le terrain (m), sans plafond : 14 px / échelle. Règle jusqu'à quel angle un mur tracé se redresse (`REDRESSE`). */
+  doigt?: number;
   /** Pas de la grille (m). */
   pas?: number;
   /** Repère de la grille et des alignements : celui d'une maison… */
@@ -55,6 +57,8 @@ export interface Ligne {
   p: Vec;
   u: Vec;
   bouts?: [Vec, Vec];
+  /** Sa propre portée (m), au lieu de celle de son genre et de la capture : un angle se juge en degrés, pas en mètres. */
+  portee?: number;
   guide: (q: Vec) => Vec[];
 }
 export interface Fixe {
@@ -77,6 +81,8 @@ export const JOUR_MIN = 0.2;
 export const PORTEES: Record<Aimant['genre'], number> = { sommet: 0.35, arete: 0.35, mur: 0.35, angle: 0.25, alignement: 0.25, grille: 0.2 };
 const portee = (genre: Aimant['genre'], distance: number): number => Math.max(genre === 'arete' ? JOUR_MIN : 0, Math.min(PORTEES[genre], distance));
 
+const porteeDe = (l: Ligne, capture: number): number => l.portee ?? portee(l.genre, capture);
+
 export function resoudre(p: Vec, fixes: readonly Fixe[], lignes: readonly Ligne[], capture: number): { point: Vec; aimants: Aimant[] } {
   const d = portee('sommet', capture);
   const proche = fixes.map((f) => ({ f, e: distance(f.p, p) })).filter((x) => x.e <= d).sort((x, y) => x.e - y.e)[0];
@@ -85,22 +91,26 @@ export function resoudre(p: Vec, fixes: readonly Fixe[], lignes: readonly Ligne[
   const candidates = lignes
     .map((l) => {
       const q = l.bouts ? projeter(p, ...l.bouts).point : plus(l.p, fois(l.u, scalaire(moins(p, l.p), l.u)));
-      return { l, q, e: distance(p, q), cout: distance(p, q) + COUT[l.genre] * d };
+      const e = distance(p, q);
+      // Une portée large ne pèse pas plus lourd qu'une autre : on compare des parts de portée.
+      return { l, q, e, cout: (l.portee ? (e / l.portee) * d : e) + COUT[l.genre] * d };
     })
-    .filter((c) => c.e <= portee(c.l.genre, capture))
+    .filter((c) => c.e <= porteeDe(c.l, capture) + 1e-9)
     .sort((x, y) => x.cout - y.cout)
     .slice(0, 14);
   if (!candidates.length) return { point: p, aimants: [] };
   // Un vrai mur à portée l'emporte : le point s'y pose, puis cherche le long de lui.
   const murs = candidates.filter((c) => c.l.genre === 'arete');
-  const base = murs.length ? murs : candidates;
+  // Sinon une direction qui veut dire quelque chose : le trait est droit avant d'être aligné.
+  const droits = candidates.filter((c) => c.l.genre === 'angle' && c.l.portee);
+  const base = murs.length ? murs : droits.length ? droits : candidates;
   let mieux = { q: base[0]!.q, cout: base[0]!.cout + SEUL * d, lignes: [base[0]!.l] };
   for (const x of base) {
     for (const y of candidates) {
       if (x === y) continue;
       const q = croiser(x.l.p, x.l.u, y.l.p, y.l.u, 0.25);
-      if (!q || distance(q, p) > Math.max(d, portee(x.l.genre, capture)) || !surBouts(x.l, q) || !surBouts(y.l, q)) continue;
-      const cout = distance(q, p) + (COUT[x.l.genre] + COUT[y.l.genre]) * d;
+      if (!q || distance(q, p) > (x.l.portee || y.l.portee ? Math.hypot(porteeDe(x.l, capture), porteeDe(y.l, capture)) * 1.05 : Math.max(d, portee(x.l.genre, capture))) || !surBouts(x.l, q) || !surBouts(y.l, q)) continue;
+      const cout = (x.l.portee || y.l.portee ? Math.hypot(x.cout - COUT[x.l.genre] * d, y.cout - COUT[y.l.genre] * d) : distance(q, p)) + (COUT[x.l.genre] + COUT[y.l.genre]) * d;
       if (cout < mieux.cout - 1e-9) mieux = { q, cout, lignes: [x.l, y.l] };
     }
   }

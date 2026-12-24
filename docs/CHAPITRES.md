@@ -1,6 +1,6 @@
 # Où en est le jeu
 
-Le projet, chapitre par chapitre. État au 23 décembre 2026.
+Le projet, chapitre par chapitre. État au 24 décembre 2026.
 
 ## Chapitre 1 · Construire une maison
 
@@ -8,7 +8,9 @@ Le projet, chapitre par chapitre. État au 23 décembre 2026.
 
 *Le but : vérifier que bâtir au doigt est agréable.*
 
-- **Maisons :** pièces tracées au doigt, de forme libre, accolées ; 7 murs, 10 toits, 15 sols, 5 portes, 6 fenêtres.
+- **Maisons :** on bâtit mur par mur, de coin en coin, avec des angles libres et un aimant pour tracer droit. Quand la forme se ferme, elle devient un bâtiment avec son toit ; un mur tracé à l'intérieur coupe une pièce en deux.
+- **Autres constructions :** murets et enclos sans toit, poteaux pour faire halles, galeries et porches, passages sans porte.
+- **Choix :** 7 murs, 10 toits, 17 sols, 5 portes, 6 fenêtres et 3 portillons.
 - **Meubles :** environ 120, en 12 catégories et 9 niveaux de richesse, avec 2 ou 3 modèles chacun et 9 finitions.
 - **Extérieur :** arbres, jardins, potagers, clôtures, puits, lanternes, pancartes, ruches, serres, réserves.
 - **Jour et nuit :** chaque pièce est éclairée par ses propres lumières.
@@ -24,19 +26,27 @@ Le projet, chapitre par chapitre. État au 23 décembre 2026.
 - **Un pays différent à chaque partie**, en trois tailles : 200, 500 ou 1 000 mètres.
 - **Paysage :** plaines, 5 types de forêt, coteaux, marais, rives, 4 types de montagne, rivières, lacs, océan.
 - **Terrain :** départ de 40 × 40 mètres, agrandi mètre par mètre au pinceau.
-- **Routes et ponts :** trois sortes de routes, pont automatique au-dessus de l'eau, croisements en dégradé.
+- **Sols et chemins :** plus de routes à part. On peint le sol au pinceau, dehors ou dans une pièce, à main levée ou de point en point ; dehors, un sol peint sert de chemin.
+- **Ponts :** peindre par-dessus l'eau, d'une rive à l'autre, bâtit le pont tout seul (30 mètres au plus, les deux rives sur son terrain).
+- **Portails :** un chemin tracé de point en point ouvre un portail dans les clôtures qu'il traverse ; on peut aussi en poser un soi-même.
+- **Portes et volets :** ils s'ouvrent et se ferment d'un toucher, et chaque maison a ses habitudes.
 - **Nature sauvage :** arbres et rochers bloqués jusqu'au chapitre 3, buissons à débroussailler, 8 lieux à découvrir, 8 animaux.
 - **Exploration :** brouillard à dissiper, mini-carte, retour à la maison.
 - **Saisons :** printemps 12 jours, été 14, automne 12, hiver 10, avec un changement en douceur.
-- **Interface :** une seule barre à la fois ; Regarder ne modifie rien, toucher un bâtiment ouvre ou referme son toit.
+- **Interface :** une seule barre à la fois ; en mode Regarder, on ne change rien aux constructions : on ouvre ou referme un toit, une porte, des volets, un portail.
 - **Plusieurs pays** gardés côte à côte, et l'**application installable** sur téléphone.
-- **Reste à faire :** le moteur rapide (vue complète en 2 secondes environ), puis une vérification indépendante et l'accord du créateur.
+- **Affichage :** le nouveau moteur, plus rapide, est en place.
+- **Reste à faire :** les finitions, une vérification indépendante avec la correction des défauts, la mise en ligne, puis l'accord du créateur.
 
 ## Chapitre 3 · L'économie de base
 
 **État : à venir.**
 
 *Le but : de paysan à marchand. La boucle : récolter, engager, produire, vendre.*
+
+Rien n'est encore jouable : ce chapitre attend que le chapitre 2 soit terminé et validé. Sont déjà préparés, hors du jeu, les dessins des personnages et des chantiers, et les premières règles (récolte, réserves, chantiers).
+
+- **Ton personnage sur la carte :** ce sera le premier morceau ; on touche un endroit et il s'y rend.
 
 - **Récolter et stocker :** bûcheron, carrier, champs ; les réserves se remplissent ; la bande de ressources et le bouton Royaume apparaissent.
 - **Ouvriers :** les engager, les loger, les voir travailler.
@@ -53,11 +63,11 @@ Le projet, chapitre par chapitre. État au 23 décembre 2026.
 
 *Le but : le village se peuple de gens qui vivent leur vie.*
 
-- **Le joueur vend des parcelles** à des familles et perçoit l'impôt.
+- **Le joueur vend ou loue des parcelles** (ou des maisons toutes faites) à des familles et perçoit l'impôt.
 - **Chaque famille** a un nom, des membres, un métier, un caractère, des goûts, une fortune et un niveau de bonheur.
 - **Sur leurs terres, le joueur ne fixe que l'impôt :** elles décident de leurs bâtiments, de leur métier et de leurs prix.
 - **Les maisons évoluent par la dépense :** une famille qui s'enrichit achète un élément à la fois, et sa maison change peu à peu, sur 9 niveaux, de Paysan à Royal.
-- **Acheter ou améliorer :** garder un meuble et lui donner une finition, ou acheter celui du niveau supérieur.
+- **Acheter ou améliorer :** garder un meuble et lui donner une finition, acheter celui du niveau supérieur, ou faire les deux.
 - **Une famille qui s'appauvrit** garde sa maison, mais l'entretien baisse : tuiles cassées, lierre.
 - **L'argent circule vraiment :** chaque pièce dépensée par quelqu'un est reçue par quelqu'un d'autre.
 
@@ -85,6 +95,7 @@ Le projet, chapitre par chapitre. État au 23 décembre 2026.
 - **Les pouvoirs grandissent avec le rang :** d'abord aucun droit sur les autres familles, puis zones, règlements et lois.
 - **Devenir roi demande de bâtir un château.**
 - **Gestion passive :** déléguer à un intendant, puis régner depuis son château.
+- **Embellissements de prestige** pour les meubles royaux.
 - **Difficultés :** dettes et faillite, familles mécontentes qui partent, hiver rude, incendie, mauvaise récolte. Le jeu prévient toujours assez tôt et explique la cause.
 - **La partie continue ensuite sans fin.**
 
@@ -92,7 +103,7 @@ Le projet, chapitre par chapitre. État au 23 décembre 2026.
 
 **État : à venir.**
 
-- Lieux de prestige et embellissements pour les meubles royaux.
+- Lieux de prestige.
 - Petites histoires.
 - Météo.
 - Ambiance sonore.
@@ -102,7 +113,7 @@ Le projet, chapitre par chapitre. État au 23 décembre 2026.
 | Chapitre | Thème | État |
 |---|---|---|
 | 1 | Construire une maison | Terminé et validé |
-| 2 | La carte | En cours ; reste le moteur rapide et la vérification |
+| 2 | La carte | En cours de finition ; reste la vérification et l'accord |
 | 3 | L'économie de base | À venir |
 | 4 | Les familles | À venir |
 | 5 | La vie du village | À venir |

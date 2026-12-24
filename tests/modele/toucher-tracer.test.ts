@@ -275,7 +275,7 @@ it('au hasard : viser puis avancer donne toujours une phrase ou une partie saine
     for (let k = 0; k < 60; k++) {
       const point = p(a.entre(0, 20), a.entre(0, 20));
       const t = M.viserChaine(e, chaine, point, { aimant: a.chance(0.8), distance: 0.35 });
-      expect(Math.hypot(t.point.x - point.x, t.point.y - point.y), `graine ${graine}, pas ${k}`).toBeLessThan(0.8);
+      expect(Math.hypot(t.point.x - point.x, t.point.y - point.y), `graine ${graine}, pas ${k}`).toBeLessThan(2.3);
       const r = M.avancerChaine(e, chaine, t.point);
       if (!r.ok) {
         expect(r.raison).toMatch(/\.$/);

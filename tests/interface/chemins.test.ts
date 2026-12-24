@@ -79,14 +79,27 @@ describe('chemin de point en point', () => {
 });
 
 describe('portails', () => {
-  it('un chemin de point en point en ouvre un dans la clôture qu’il traverse ; le pinceau libre, non', () => {
+  it('un chemin de point en point en ouvre un dans la clôture qu’il traverse ; le pinceau libre aussi, et l’avis le dit', () => {
     const t = cloture();
     t.s.prendreSol('gravier');
-    t.glisser([[6.5, 6.5], [6.5, 12]]);
-    expect(portails(t)).toHaveLength(0);
+    t.glisser([[6.5, 6.5], [6.5, 12]], () => {
+      t.s.avancer(0.05);
+      expect(consigneSol(t.s.brosse)).toMatch(/un portail$/);
+    });
+    expect([portails(t).length, t.s.message?.texte]).toEqual([1, 'Un portail est posé dans la clôture.']);
     t.toucher(10, 6.5);
     t.toucher(10, 12);
-    expect([portails(t).length, t.s.message?.texte]).toEqual([1, 'Un portail est posé dans la clôture.']);
+    expect([portails(t).length, t.s.message?.texte]).toEqual([2, 'Un portail est posé dans la clôture.']);
+  });
+  it('un muret tracé en travers d’un chemin s’ouvre d’un passage, et l’avis le dit', () => {
+    const t = telephone();
+    t.s.prendreSol('gravier');
+    t.toucher(9, 5);
+    t.toucher(9, 13);
+    t.s.hauteur = 'muret';
+    t.s.prendreMur();
+    t.murs([[5, 9], [13, 9]]);
+    expect([etat(t).enceintes![0]!.ouvertures.map((o) => !!o.libre), t.s.message?.texte]).toEqual([[true], 'Un passage est ouvert dans le muret, pour le chemin.']);
   });
   it('à la main : posé là où l’on a touché, il glisse, change, et s’enlève', () => {
     const t = cloture();

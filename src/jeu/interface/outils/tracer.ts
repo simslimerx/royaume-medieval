@@ -7,7 +7,8 @@ import { distance, projeter } from '../../../modele/geometrie';
 import type { Vec } from '../../../rendu/contrat';
 import type { EtatJeu } from '../../contrat';
 import type { Session } from '../session';
-import { Suivi } from './suivi';
+import { avisDuTrait } from './brosse';
+import { Suivi, largeurDoigt } from './suivi';
 import type { GesteOutil, Main } from './types';
 
 /**
@@ -133,7 +134,7 @@ export class Traceur {
   private viser(chaine: Chaine, p: Vec): Visee {
     const { s } = this;
     const { etat } = s.partie;
-    const trait = viserChaine(etat, chaine, this.rapprocher(chaine, p), s.optionsAimant());
+    const trait = viserChaine(etat, chaine, this.rapprocher(chaine, p), { ...s.optionsAimant(), doigt: largeurDoigt(s) });
     return { depuis: chaine.points[chaine.points.length - 1] ?? null, trait, r: avancerChaine(etat, chaine, trait.point) };
   }
   /** Montre ce que donnerait ce coin. `geste` : le doigt est posé, l'aperçu complet suit. */
@@ -345,7 +346,7 @@ export class Traceur {
       return;
     }
     if (pas && s.main?.genre === 'sol' && v.depuis) s.brosse.montrerFini(avant, s.partie.etat, [v.depuis, v.trait.point]);
-    s.avis(r.avis ?? '');
+    s.avis(avisDuTrait(r, avant));
     if (r.finie) this.finTrace(r.chaine);
   }
 

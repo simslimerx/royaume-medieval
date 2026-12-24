@@ -3,10 +3,9 @@ import { MEUBLES } from '../../donnees/meubles';
 import { MURS, TOITS } from '../../donnees/materiaux';
 import { OUVERTURES } from '../../donnees/ouvertures';
 import {
-  type GenreMur, type PortailPlace, type ResultatMur, barrerPorte, batiDe, batis, battantDe, changerGenreMur, changerOuverture, contourMur, couperMur, debarrerPorte, dupliquerExterieur, estHalle, estPortillon, dupliquerMaison, dupliquerMeuble, dupliquerTrace, maisonDe, mursSous,
+  type GenreMur, type PortailPlace, type ResultatDetaille, type ResultatMur, barrerPorte, batiDe, batis, battantDe, changerGenreMur, changerOuverture, contourMur, couperMur, debarrerPorte, dupliquerExterieur, estHalle, estPortillon, dupliquerMaison, dupliquerMeuble, dupliquerTrace, maisonDe,
   LARGEUR_PORTAIL, acceptePortail, changerPortail, centreCible, poserPortail, porteUnTexte, poserOuverture, supprimerPortail, supprimerExterieur, supprimerMaison, supprimerMeuble, supprimerMur, supprimerOuverture, supprimerTrace,
 } from '../../modele';
-import { projeter } from '../../modele/geometrie';
 import type { Vec } from '../../rendu/contrat';
 import type { Cible, CibleMur } from '../contrat';
 import { QUART, changerModele, modelesDe, tournerDe } from './edition';
@@ -50,6 +49,19 @@ const direPieces = (n: number, halles: number): string => {
   return `Maison, ${fermees} pièce${fermees > 1 ? 's' : ''}${halles ? ` et ${halles > 1 ? `${halles} abris` : 'un abri'}` : ''}`;
 };
 
+/** Applique une copie, et la montre en entier : elle naît à côté, parfois hors de l'écran. */
+function copier(s: Session, r: ResultatDetaille): void {
+  const b = s.appliquer(r) && s.boiteDe(s.selection.cible);
+  if (!b) return;
+  const { camera } = s;
+  const marge = camera.metres(24);
+  const large = { x0: b.x0 - marge, y0: b.y0 - marge, x1: b.x1 + marge, y1: b.y1 + marge };
+  const z = camera.zone;
+  const tient = (large.x1 - large.x0) * camera.vue.echelle <= z.x1 - z.x0 - 24 && (large.y1 - large.y0) * camera.vue.echelle <= z.y1 - z.y0 - 24;
+  if (tient) camera.montrer(large);
+  else camera.recadrer(b, { marge: 1 });
+}
+
 /** Nom de ce qui est choisi, et ses boutons. */
 export function contexte(s: Session): { titre: string; actions: Action[] } {
   const { etat } = s.partie;
@@ -66,8 +78,8 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
   if (s.trace.questions.length) return {
     titre: 'Ajouter une porte ici ?',
     actions: [
-      a('oui-porte', 'Ajouter', 'porte', () => s.trace.repondre(true), { principal: true }),
-      a('sans-porte', 'Plus tard', 'croix', () => s.trace.repondre(false)),
+      a('oui-porte', 'Ajouter', 'porte', () => s.trace.repondre(true), { principal: true, commande: 'valider' }),
+      a('sans-porte', 'Plus tard', 'croix', () => s.trace.repondre(false), { commande: 'echapper' }),
     ],
   };
   const aimant = a('aimant', 'Aimant', 'aimant', () => { s.aimant = !s.aimant; }, { actif: s.aimant });
@@ -118,7 +130,7 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
           a('modele', 'Modèle suivant', 'modele', () => changerModele(s, 1)),
           ...(estAccroche(etat, c) ? [] : [a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART))]),
           ...(m.type === 'tapis' ? [tiroir('teinte', 'Couleur', 'teinte')] : []),
-          a('dupliquer', 'Dupliquer', 'dupliquer', () => s.appliquer(dupliquerMeuble(etat, m.id))),
+          a('dupliquer', 'Dupliquer', 'dupliquer', () => copier(s, dupliquerMeuble(etat, m.id))),
           a('supprimer', 'Supprimer', 'supprimer', () => s.appliquer(supprimerMeuble(etat, m.id)), { danger: true }),
         ],
       };
@@ -133,7 +145,7 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
           ...plume(c),
           a('modele', 'Modèle suivant', 'modele', () => changerModele(s, 1)),
           ...(estAccroche(etat, c) ? [] : [a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART))]),
-          a('dupliquer', 'Dupliquer', 'dupliquer', () => s.appliquer(dupliquerExterieur(etat, e.id))),
+          a('dupliquer', 'Dupliquer', 'dupliquer', () => copier(s, dupliquerExterieur(etat, e.id))),
           a('supprimer', 'Supprimer', 'supprimer', () => s.appliquer(supprimerExterieur(etat, e.id)), { danger: true }),
         ],
       };
@@ -156,7 +168,7 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
             s.selection.choisirPortail({ traceId: t.id, portailId: r.portailId });
             s.avis('Tire le portail pour le faire glisser.');
           })] : []),
-          a('dupliquer', 'Dupliquer', 'dupliquer', () => s.appliquer(dupliquerTrace(etat, t.id))),
+          a('dupliquer', 'Dupliquer', 'dupliquer', () => copier(s, dupliquerTrace(etat, t.id))),
           a('supprimer', 'Supprimer', 'supprimer', () => s.appliquer(supprimerTrace(etat, t.id)), { danger: true }),
         ],
       };
@@ -202,7 +214,7 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
             }),
           ...(libres ? [tiroir('mur', 'Matériau', 'mur')] : [tiroir('toit', 'Toit', 'toit')]),
           a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART)),
-          a('dupliquer', 'Dupliquer', 'dupliquer', () => s.appliquer(dupliquerMaison(etat, m.id))),
+          a('dupliquer', 'Dupliquer', 'dupliquer', () => copier(s, dupliquerMaison(etat, m.id))),
           ...(libres ? [] : [{ ...tiroir('mur', 'Murs', 'mur'), second: true }]),
           a('garder', 'Garder le plan', 'enregistrer', () => s.garderPlan(m.id), { second: true }),
           ...(libres ? [] : [{ ...tiroir('battants', 'Portes et volets', 'porte'), second: true }]),
@@ -229,7 +241,7 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
           { ...tiroir('battants', 'Portes et volets', 'porte'), second: true },
           // Une pièce parmi d'autres s'enlève en supprimant ses murs ; une maison d'une seule pièce, d'un bouton.
           ...(seule ? [
-            a('dupliquer', 'Dupliquer', 'dupliquer', () => s.appliquer(dupliquerMaison(etat, m.id)), { second: true }),
+            a('dupliquer', 'Dupliquer', 'dupliquer', () => copier(s, dupliquerMaison(etat, m.id)), { second: true }),
             a('supprimer', 'Supprimer', 'supprimer', () => s.appliquer(supprimerMaison(etat, m.id)), { danger: true, second: true }),
           ] : []),
         ],
@@ -276,12 +288,8 @@ function menuMur(s: Session, a: Faire, c: Extract<CibleMur, { genre: 'pan' }>, m
   const poser = (type: 'porte' | 'fenetre', libre = false) => (): unknown =>
     s.appliquer(poserOuverture(etat, { type, maisonId: m.id, murId: c.murId, ou: milieu, ...(libre ? { libre } : { style: muret && type === 'porte' ? s.portillon : s.styles[type] }) }));
   const couper = (): void => {
-    // Un mur où s'appuie une cloison est fait de plusieurs morceaux : on coupe celui du milieu.
-    const morceau = mursSous(etat, milieu, { tolerance: 0.05, maisonId: m.id }).find((x) => x.genre === 'pan') ?? c;
-    const id = morceau.genre === 'pan' ? morceau.murId : c.murId;
-    const x = m.murs!.find((y) => y.id === id)!;
-    const [u, v] = [x.a, x.b].map((k) => contourMur(etat, { genre: 'coin', maisonId: m.id, coinId: k })!.points[0]!) as [Vec, Vec];
-    const r = couperMur(etat, m.id, id, projeter(milieu, u, v).t);
+    // Là où le joueur a touché le mur ; sur une porte, le modèle coupe juste à côté.
+    const r = couperMur(etat, m.id, c.murId, s.selection.ici ?? milieu);
     // Le coin neuf est choisi : il n'y a plus qu'à le tirer.
     if (s.appliquer(r, false) && r.ok && r.arrivee) {
       s.selection.choisir({ genre: 'coin', maisonId: r.maisonId ?? m.id, coinId: r.arrivee.coinId });

@@ -26,7 +26,7 @@ export type { OptionsMur, ResultatMur } from './murs';
 export type { CibleBord, OptionsToucheMur, ToucheMur } from './toucher-murs';
 export { PORTEES_MUR, contourMur, memeTouche, mursSous, poigneesMurs } from './toucher-murs';
 export type { OptionsTrait, TraitAimante } from './aimants-traits';
-export { NOMS_AIMANT, aimanterCoin, aimanterPan, aimanterTrait } from './aimants-traits';
+export { NOMS_AIMANT, REDRESSE, aimanterCoin, aimanterPan, aimanterTrait } from './aimants-traits';
 export type { Chaine, OutilChaine, ResultatChaine } from './chaine';
 export { avancerChaine, nouvelleChaine, reculerChaine, viserChaine } from './chaine';
 export { RAISONS_MUR, couperMur, fermerMurs, murExiste, poserMur, supprimerMur } from './murs';

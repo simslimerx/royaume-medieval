@@ -240,6 +240,8 @@ const CADENCE_REPOS = { vivant: 95, calme: 330 } as const;
 const CADENCE_ATTENTE = 200;
 /** Au repos, une ombre peut retarder d'un pixel CSS avant qu'on repeigne, et pas plus souvent que `PASSAGE_OMBRES` (ms). */
 const RETARD_REPOS = 1;
+/** Au-delà de cet écart d'une image à l'autre (heures de jeu), le joueur a changé l'heure : le temps qui passe n'en fait jamais autant. */
+const SAUT_HEURE = 0.25;
 /** Battants dont on garde toutes les positions prêtes : les plus proches du centre de l'écran. */
 const BATTANTS_PRETS = 14;
 /** Portée de la lanterne d'une halle au-delà de son toit fermé (m). */
@@ -568,6 +570,8 @@ export class MoteurGl implements MoteurJeu {
     if (monde?.cible === 'loin') return this.rendreLoin(monde, vu, camera, affichage, heure, dt, t);
     const nouveauPalier = this.regler(camera, t);
     const env = envDuJeu(heure, { pxParM: this.palier, temps: tempsS });
+    const heures = Math.abs(heure - (this.envDessine?.heure ?? heure));
+    if (Math.min(heures, 24 - heures) > SAUT_HEURE) this.sautSoleil = true;
     this.soleil = env.ombre;
     this.envDessine = env;
     const cran = env.nuit <= 0.004 ? 0 : Math.max(1, Math.round(env.nuit * CRANS_NUIT)) / CRANS_NUIT;
@@ -2220,6 +2224,21 @@ export class MoteurGl implements MoteurJeu {
     // Sans retouche en coulisse, les lumières de la nouvelle scène valent tout de suite.
     const urgents = this.contenuChange && !enLot ? this.urgentsVisibles() : [];
     if (!enLot) this.contenuChange = false;
+    // L'heure a sauté : toutes les ombres changent ensemble, en coulisse, au lieu de laisser un damier de jour et de nuit.
+    if (this.sautSoleil && !enLot && !this.enCoulisse) {
+      this.sautSoleil = false;
+      const reste = [...urgents];
+      for (const c of jeu.cases(this.zone, this.limite)) {
+        const bloc = jeu.lire(c.i, c.j);
+        if (bloc?.peint && !reste.some((q) => q.bloc === bloc) && retardSoleil(bloc.soleil, this.soleil, jeu.px) > RETARD_REPOS * this.ratio) reste.push({ j: jeu, bloc });
+      }
+      if (reste.length > 1) {
+        this.lot = { jeu, reste, faits: [], images: 0 };
+        this.avancerLot();
+        this.aFinir = this.aFinirIci = true;
+        return;
+      }
+    }
     if (urgents.length > this.cadence.blocs * 1.5 && this.eclairee !== s) {
       this.lot = { jeu, reste: urgents, faits: [], images: 0 };
       this.avancerLot();
@@ -2313,6 +2332,8 @@ export class MoteurGl implements MoteurJeu {
     }
   }
 
+  /** L'heure vient de sauter : voir `SAUT_HEURE`. */
+  private sautSoleil = false;
   /** Blocs peints à l'instant, encore cachés : ceux d'une même arrivée se montrent ensemble, sinon une maison paraîtrait coupée. */
   private caches: Bloc[] = [];
   private cachesA = 0;

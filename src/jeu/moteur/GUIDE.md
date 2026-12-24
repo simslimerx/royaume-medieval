@@ -176,6 +176,7 @@ const image = (t: number): void => {
 - Très loin et sur la mini-carte (`loin.ts`, `aplatsDe`) : sols peints en aplats cernés, jamais plus étroits qu'un ou deux pixels ; murs libres d'un trait fin.
 - Ponts (`etat.ponts`, `posePont`) : un objet du plancher et ses garde-corps, demandé et montré avec le sol, donc jamais après le chemin. Portails : la clôture percée (`portails` dans le sujet `trace`), et un battant à part (`posePortail`) animé comme une porte ; `portailsDe` relit leur état, contenu et non référence. Essai : `essai-ponts.mjs`.
 - Un battant visible a toutes ses positions peintes d'avance (`preparerBattants`) : le mouvement part dès l'image qui suit le toucher.
+- Saut d'heure (`SAUT_HEURE`) : les blocs visibles se repeignent en coulisse et s'échangent d'un coup, comme une grande retouche ; jamais un damier d'ombres.
 - Atlas de la forêt : un arbre qui arrive ne refait que ses propres réductions (`reduireZone`). Ne jamais rappeler `reduire` sur l'atlas entier : 8 millions de pixels à chaque fois, donc un à-coup.
 - Finesse (`diagnostic.ts`) : elle baisse sous 54 images/s et ne remonte qu'à l'essai ; un essai raté triple l'attente. L'encart de fluidité garde la mesure du dernier geste : un chiffre figé n'est pas une cadence en cours.
 - Portes et volets : jamais peints avec les murs. `etatsOuvertures` dit leur état ; `heureDesVolets` le relit deux fois par seconde, car ils se ferment aussi tout seuls. La lumière qui sort d'une maison et l'ombre de ses battants en dépendent (`etats` du sujet), pas ses images.

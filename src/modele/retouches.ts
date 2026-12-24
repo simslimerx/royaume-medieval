@@ -5,7 +5,7 @@ import { batiDe, boiteMaison, compteurDe, contoursMonde, numeros, tailleMeuble }
 import { aire, boite, centreDeGravite, croiser, distance, estPoint, fois, moins, normaliserAngle, plus, projeter, scalaire, segmentDans, tourner, unitaire, versLocal, versMonde } from './geometrie';
 import { panDe } from './graphe';
 import { batisAutour, elargir, meublesDehorsAutour, objetsAutour, tracesAutour } from './index-spatial';
-import { RAISONS_MUR, type ResultatMur, conclure, copierMurs, fauteBati, fondre, numeroteur, prendre, refusee, trouverBati } from './murs';
+import { RAISONS_MUR, type ResultatMur, conclure, copierMurs, fauteBati, fondre, numeroteur, prendre, refusee, trouverBati, laisserPasser } from './murs';
 import { type Trait, mursMonde, seCoupent, seTouchent } from './murs-monde';
 import { hallesDe } from './halles';
 import { sansPeinture } from './sols-dedans';
@@ -343,7 +343,13 @@ export function changerGenreMur(etat: EtatJeu, maisonId: string, murId: string, 
     return genre ? { ...plein, genre } : plein;
   });
   const r = conclure({ etat, n, anciens: [ancien], avant, voulu: { ...avant, murs }, ferme: true });
-  return r.ok ? { ...r, mur: cible } : r;
+  if (!r.ok) return r;
+  const bouts = avant.murs.filter((m) => pan.has(m.id)).flatMap((m) => [m.a, m.b]).map((c) => versMonde(avant, avant.coins.find((x) => x.id === c)!));
+  // Les deux bouts du mur, d'un angle à l'autre.
+  const a = bouts.reduce((x, y) => (distance(y, bouts[0]!) > distance(x, bouts[0]!) ? y : x));
+  const b = bouts.reduce((x, y) => (distance(y, a) > distance(x, a) ? y : x));
+  const fini = genre === 'muret' ? laisserPasser(r, [a, b]) : r;
+  return fini.ok ? { ...fini, mur: cible } : fini;
 }
 
 /** Change tout le sol d'une pièce, même en plusieurs morceaux, et retire ce qui y était peint. Sous une halle, `SANS_SOL` l'enlève : on revoit le terrain. */

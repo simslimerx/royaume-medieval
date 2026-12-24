@@ -1,5 +1,5 @@
 import { SOLS } from '../../../donnees/materiaux';
-import { type Case, type DevisSol, PINCEAUX_SOL, RAISONS_SOL, type ResultatDetaille, casesPinceauSol, devisSol, gommerSol, peindreSol, remplirSol, solPeintEn } from '../../../modele';
+import { type Case, type DevisSol, PINCEAUX_SOL, RAISONS_PONT, RAISONS_SOL, type ResultatDetaille, casesPinceauSol, devisSol, gommerSol, peindreSol, remplirSol, solPeintEn } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
 import { COTE_DALLE, type EtatJeu } from '../../contrat';
 import type { Session } from '../session';
@@ -22,7 +22,7 @@ const TRAIT_VOULU = 70;
 
 const nombre = (n: number): string => n.toLocaleString('fr-FR', { maximumFractionDigits: 1 }).replace(/\u202f/g, '\u00a0');
 /** Ce que donnerait le trait : une liste de mesures. Le prix (`devis.cout.total`) s'y ajoutera quand l'argent existera. */
-export const mesuresSol = (d: Pick<DevisSol, 'surface' | 'ponts'>): string[] => [`${nombre(d.surface)}\u00a0m²`, ...(d.ponts?.length ? ['un pont'] : [])];
+export const mesuresSol = (d: Pick<DevisSol, 'surface' | 'ponts' | 'portails' | 'passages'>): string[] => [`${nombre(d.surface)}\u00a0m²`, ...(d.ponts?.length ? ['un pont'] : []), ...(d.portails ? ['un portail'] : []), ...(d.passages ? ['un passage'] : [])];
 
 export class Brosse {
   mode: ModeSol = 'peindre';
@@ -117,6 +117,16 @@ export class Brosse {
   }
 }
 
+/**
+ * L'avis à montrer. Un trait qui bâtit un pont puis finit sur l'eau porte deux phrases : ce qui est fait passe avant la règle des deux
+ * rives, qui ferait croire que rien n'est bâti.
+ */
+export function avisDuTrait(r: Extract<ResultatDetaille, { ok: true }>, avant: EtatJeu): string {
+  const regles: readonly string[] = [...Object.values(RAISONS_PONT), ...Object.values(RAISONS_SOL)];
+  const neuf = !!r.etat.ponts?.some((p) => !avant.ponts?.includes(p));
+  return (neuf && r.avis && regles.includes(r.avis) ? r.autresAvis?.find((x) => /pont/i.test(x) && !regles.includes(x)) : undefined) ?? r.avis ?? '';
+}
+
 /** Applique le résultat d'un trait : un pas d'annulation, une phrase si besoin. */
 function appliquer(s: Session, r: ResultatDetaille, base: EtatJeu): void {
   if (!r.ok) {
@@ -127,7 +137,7 @@ function appliquer(s: Session, r: ResultatDetaille, base: EtatJeu): void {
     s.trace.noter();
     s.vibrer(8);
   }
-  if (r.avis) s.avis(r.avis);
+  s.avis(avisDuTrait(r, base));
   s.version++;
 }
 

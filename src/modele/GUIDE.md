@@ -229,6 +229,7 @@ Voir « Portes et volets » plus bas.
 Voir « Chemins, ponts et portails » plus bas.
 
 ### Meubles
+- Torche, trophée, lanterne murale : refusés sur une porte, une fenêtre ou un passage, et sur un autre objet accroché. L'enseigne pend au-dessus de la porte. Une ouverture percée derrière un objet accroché le décroche (`objetsDecroches`), et `avis` le dit.
 - `poserMeuble(etat, { type, point, angle?, modele?, l?, h?, teinte?, graine? }) → R`
 - `deplacerMeuble(etat, id, point, angle?) → R` · `tournerMeuble(etat, id, angleMonde) → R`
 - `changerMeuble(etat, id, { modele?, l?, h?, teinte? }) → R` (taille et teinte : tapis seulement)
@@ -314,6 +315,8 @@ if (r.ok) { h = pousser(h, r.etat); chaine = r.finie ? nouvelleChaine(chaine.out
 ```
 - Le premier toucher ne change pas l'état : il pose le départ. Chacun des suivants ajoute un trait et un pas d'annulation. Un refus laisse la chaîne intacte : montre `raison` et `zone`.
 - `v.aimants` sont les repères à dessiner. `sens` dit ce qui est reconnu, et `NOMS_AIMANT[sens]` donne le mot (« Angle droit », « Fermer »…). `v.longueur` est à afficher ; `v.ferme` : ce toucher fermera la forme.
+- **Tracer droit.** Un trait à moins de `REDRESSE` (8 à 12°) d'un angle droit, du prolongement ou d'une parallèle la prend, dans toutes les vues ; 5° pour le 45°. Au-delà, il est voulu de biais et reste libre. Donne `doigt: metres(14)`, sans plafond, avec `distance` : de près, la marge se resserre à 8° ; sans `doigt`, elle est toujours de 12°. Le bout ne bouge jamais de plus de 1,6 m. Le coin d'avant la fermeture se met d'équerre avec le premier, pour que le dernier mur soit droit.
+- **Rejoindre un mur.** Un mur qui part d'un autre ou qui y va le rejoint d'aussi loin que 2,5 fois `distance` (90 cm au plus ; 45 cm pour le premier coin, dont on ne sait pas où il va), et prend son coin s'il en est à moins de 55 cm. Un mur qui le longe n'est pas attiré.
 - `aimant: false` : angle et longueur libres. Le premier coin, les coins et les murs attirent encore, de plus près, sinon rien ne se fermerait au doigt.
 - `finie` : la forme est fermée, ou le trait a rejoint un mur déjà là. Bouton « Terminer » : oublie la chaîne, ce qui est tracé reste.
 - Après « Annuler » pendant un tracé : `chaine = reculerChaine(chaine) ?? nouvelleChaine(chaine.outil)`.
@@ -330,7 +333,7 @@ if (r.ok) { h = pousser(h, r.etat); chaine = r.finie ? nouvelleChaine(chaine.out
 | `bord` | `reglerLargeur(base, maisonId, ouvertureId, bord, doigt)` |
 | maison ou enceinte | `aimanterDeplacement`, `deplacerMaison`, `tournerMaison`, comme avant |
 
-Une limite n'annule pas le geste : il s'arrête au plus loin, avec `bloque: true`, la phrase dans `avis` et l'endroit dans `zone`. Pour qu'un mur se plie, propose « Couper en deux » (`couperMur`) avant de tirer.
+Une limite n'annule pas le geste : il s'arrête au plus loin, avec `bloque: true`, la phrase dans `avis` et l'endroit dans `zone`. Pour qu'un mur se plie, propose « Couper en deux » (`couperMur(etat, maisonId, murId, point)`, là où l'on a touché : sur une porte, le coin va juste à côté) avant de tirer.
 
 **5. Menu d'un mur.** `changerMateriauMur(etat, maisonId, materiau, murId?)` (sans `murId` : toute la maison) · `changerGenreMur(etat, maisonId, murId, 'muret' | 'poteaux' | null)` · `couperMur` · `supprimerMur` · `poserOuverture(etat, { type, maisonId, murId, ou, style?, libre? })` (`libre` : passage sans porte). Pas de fenêtre dans un muret. Un portillon (`estPortillon(style)`) ne va que dans un muret : ne le propose que là, à côté des portes ordinaires. Un muret redevenu mur plein change ses portillons en portes du même niveau.
 
@@ -401,7 +404,8 @@ peindreSol(base, cases, sol, options);
 
 **Vieux ponts.** Le lieu à découvrir « vieux pont » se traverse, même rompu : des planches passent le trou. Un chemin qui le croise ne bâtit rien ; il est mené jusqu'à ses deux têtes, et `avis` le dit. `pontsPraticables(etat)` donne tous les ponts où l'on marche, ceux du joueur et ceux-là ; ne dessine que `etat.ponts`. Aucun sol n'est jamais enregistré sur l'eau.
 
-**Portails.** `trace.portails`, pour toute clôture (`acceptePortail(type)`) : piquets, muret de pierre, haie, palissade, clôture tressée, grille. Un chemin de point en point en pose un tout seul à chaque clôture qu'il traverse, et `avis` le dit ; le pinceau libre, jamais. L'inverse aussi : une clôture posée, prolongée, fermée, copiée ou déplacée en travers d'un chemin peint y met un portail, dans le même pas d'annulation. Compte comme chemin tout sol peint dehors qu'elle traverse d'un bord à l'autre sur moins de 4,5 m (`CHEMIN_MAX`), avec du sol peint des deux côtés : longer le bord d'une cour, ou finir sur le chemin, n'en pose pas. À la main : bouton « Portail » dans le menu d'une clôture, puis `poserPortail`.
+**Portails.** `trace.portails`, pour toute clôture (`acceptePortail(type)`) : piquets, muret de pierre, haie, palissade, clôture tressée, grille. Un chemin de point en point en pose un tout seul à chaque clôture qu'il traverse, et `avis` le dit. Le pinceau aussi, dès que tu passes `trait`, si le doigt passe pour de bon de l'autre côté (60 cm) ; longer la clôture n'en pose pas. L'inverse aussi : une clôture posée, prolongée, fermée, copiée ou déplacée en travers d'un chemin peint y met un portail, dans le même pas d'annulation. Compte comme chemin tout sol peint dehors qu'elle traverse d'un bord à l'autre sur moins de 4,5 m (`CHEMIN_MAX`), avec du sol peint des deux côtés : longer le bord d'une cour, ou finir sur le chemin, n'en pose pas. À la main : bouton « Portail » dans le menu d'une clôture, puis `poserPortail`.
+- **Muret de l'outil Mur** : même règle dans les deux sens, avec un passage libre (3 m au plus) au lieu d'un portail, et l'avis « Un passage est ouvert dans le muret, pour le chemin. ». `devisSol` rend `passages`. Un mur plein, lui, barre le chemin.
 - Il suit sa clôture, déplacée, copiée ou prolongée. Son identifiant vit dans `etat.portes` : `basculerBattant`, `ouvrirBattant`, `fermerBattant`, `barrerPorte`, `debarrerPorte`, `battantDe` et `peutPasser` le prennent tel quel. `battantSous` ne le voit pas : essaie `portailSous` ensuite.
 - Il est ouvert au départ, habitude « Toujours ouvert ». Touché à la main, il reste ainsi jusqu'à ce qu'on le touche de nouveau ou qu'on règle son habitude. Barré, il n'arrête que les gens d'ailleurs. Quelqu'un qui le passe le referme derrière lui : l'état ne change pas.
 

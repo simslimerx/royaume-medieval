@@ -12,6 +12,7 @@ import { mursMonde } from './murs-monde';
 import { type PlanMaison, SANS_SOL } from './plan';
 import { versMurs } from './pont';
 import { direPortails, ouvrirClotures } from './portails';
+import { direPassages, ouvrirAuDoigt, ouvrirMurets } from './portails-chemin';
 import { accorderPonts, avecTabliers, batirPonts, caseMouillee, pontSous, pontsGommes, pontsPraticables, repartir, sousTablier, surfacePont, traversees, vieuxPontPres } from './tabliers';
 import { PROPRIETAIRE_JOUEUR, proprietaireDe } from './portes';
 import { rayonPied, segmentsTrace } from './regles';
@@ -136,13 +137,18 @@ export interface DevisSol {
   ponts?: readonly PontPose[];
   /** Combien de portails seraient posés. */
   portails?: number;
+  /** Combien de passages seraient ouverts dans des murets. */
+  passages?: number;
 }
 export interface OptionsPeinture {
   /** Chemin du doigt, dans le monde : sans lui, pas de pont. */
   trait?: readonly Vec[];
   /** Largeur du pinceau (m) : celle du pont. */
   largeur?: number;
-  /** Un portail dans chaque clôture que le trait traverse. */
+  /**
+   * Vrai : tracé de point en point, un portail partout où le trait croise une clôture. Absent : à main levée, seulement là où il passe pour
+   * de bon de l'autre côté. Faux : jamais, ni passage dans un muret.
+   */
   portails?: boolean;
 }
 /** Coût d'une surface de sol (m²), dedans comme dehors. */
@@ -158,6 +164,7 @@ interface Coup {
   surface: number;
   ponts: PontPose[];
   portails: string[];
+  passages: number;
   /** Le chemin passe par un vieux pont, déjà là. */
   vieux: boolean;
   /** Pourquoi un pont ne s'est pas bâti. */
@@ -203,11 +210,11 @@ const remplacer = (etat: EtatJeu, m: PlanMaison): EtatJeu => ({ ...etat, maisons
 /** Peint, ou gomme si `sol` est null : dehors sur le terrain, dedans par-dessus le sol de la pièce. */
 function donner(etat: EtatJeu, cases: Iterable<Case>, sol: string | null, options: OptionsPeinture = {}): Coup {
   const { largeur, hauteur } = grilleDe(etat);
-  const passages = sol !== null && options.trait?.length ? traversees(etat, options.trait) : null;
-  const { neufs, raccords } = repartir(etat, passages?.ponts ?? [], options.largeur ?? 1);
+  const eau = sol !== null && options.trait?.length ? traversees(etat, options.trait) : null;
+  const { neufs, raccords } = repartir(etat, eau?.ponts ?? [], options.largeur ?? 1);
   const liaisons = raccords.flatMap((r) => casesPinceauSol(etat, [r.a, r.b], options.largeur ?? 1)).filter((c) => !c.lieu);
   const toutes = [...cases, ...liaisons].map((c) => ({ ...c, x: Math.floor(c.x), y: Math.floor(c.y) })).filter((c) => c.x >= 0 && c.y >= 0 && c.x < largeur && c.y < hauteur);
-  if (!toutes.length) return { etat, changees: [], refusees: [], surface: 0, ponts: [], portails: [], vieux: false };
+  if (!toutes.length) return { etat, changees: [], refusees: [], surface: 0, ponts: [], portails: [], passages: 0, vieux: false };
   const changees = new Map<string, Case>();
   const { bonnes, refusees } = trier(etat, toutes.filter((c) => !c.lieu));
   let surface = 0;
@@ -255,6 +262,7 @@ function donner(etat: EtatJeu, cases: Iterable<Case>, sol: string | null, option
   // ── Au-dessus de l'eau, et à travers les clôtures.
   let ponts: PontPose[] = [];
   let portails: string[] = [];
+  let passages = 0;
   let sansPont: Coup['sansPont'];
   let vieux = false;
   if (sol === null) {
@@ -264,8 +272,8 @@ function donner(etat: EtatJeu, cases: Iterable<Case>, sol: string | null, option
       surface += partis.reduce((s, p) => s + surfacePont(p), 0);
       for (const c of toutes) if (caseMouillee(etat, c)) changees.set(cleDe(c), c);
     }
-  } else if (passages && options.trait) {
-    const t = passages;
+  } else if (eau && options.trait) {
+    const t = eau;
     const parLeVieux = !!t.raison && !!t.zone?.[0] && vieuxPontPres(etat, t.zone[0], options.largeur ?? 1);
     vieux = raccords.length > 0 || parLeVieux;
     if (t.raison && !parLeVieux) sansPont = { raison: t.raison, ...(t.zone && { zone: t.zone }) };
@@ -274,17 +282,19 @@ function donner(etat: EtatJeu, cases: Iterable<Case>, sol: string | null, option
     suite = accorderPonts(r.etat);
     ponts = r.faits.filter((p) => suite.ponts?.includes(p));
     surface += ponts.reduce((s, p) => s + surfacePont(p), 0);
+    const largeur = options.largeur ?? 1;
     if (options.portails) for (let i = 1; i < options.trait.length; i++) {
-      const o = ouvrirClotures(suite, options.trait[i - 1]!, options.trait[i]!, options.largeur ?? 1);
+      const o = ouvrirClotures(suite, options.trait[i - 1]!, options.trait[i]!, largeur);
       suite = o.etat;
       portails = [...portails, ...o.portails];
-    }
+    } else if (options.portails === undefined) ({ etat: suite, portails } = ouvrirAuDoigt(suite, options.trait, largeur));
+    if (options.portails !== false) ({ etat: suite, passages } = ouvrirMurets(suite, options.trait, largeur, options.portails === true));
     // L'eau que le pont franchit n'est pas un refus.
     if (t.ponts.length || sansPont || vieux) for (let i = refusees.length - 1; i >= 0; i--) if (refusees[i]!.raison === 'eau') refusees.splice(i, 1);
   }
   const accorde = accorderPonts(suite);
   if (accorde !== suite) suite = accorde;
-  return { ponts, portails, vieux, ...(sansPont && { sansPont }), etat: suite, changees: [...changees.values()].map(({ x, y }) => ({ x, y })), refusees: refusees.map(({ c, raison }) => ({ c: { x: c.x, y: c.y }, raison })), surface };
+  return { ponts, portails, passages, vieux, ...(sansPont && { sansPont }), etat: suite, changees: [...changees.values()].map(({ x, y }) => ({ x, y })), refusees: refusees.map(({ c, raison }) => ({ c: { x: c.x, y: c.y }, raison })), surface };
 }
 
 /** Pose ces cases sur le terrain, sol par sol ; la clé `null` les efface. Rien n'est vérifié. */
@@ -343,10 +353,10 @@ export function suivreSols(etat: EtatJeu, repere: Repere, reste: Carreaux, maiso
 /** Ce que ferait `peindreSol`, ou `gommerSol` si `sol` est null : à montrer pendant que le doigt peint. */
 export function devisSol(etat: EtatJeu, cases: Iterable<Case>, sol: string | null, options: OptionsPeinture = {}): DevisSol {
   if (sol !== null && !Object.hasOwn(SOLS, sol)) return { acceptees: [], refusees: [], surface: 0, cout: RIEN, raison: RAISONS_SOL.inconnu };
-  const { changees, refusees, surface, ponts, portails, sansPont } = donner(etat, cases, sol, options);
+  const { changees, refusees, surface, ponts, portails, passages, sansPont } = donner(etat, cases, sol, options);
   if (sol === null) return { acceptees: changees, refusees: [], surface, cout: RIEN, ...(!changees.length && { raison: RAISONS_SOL.vide }) };
   const [premiere] = refusees;
-  return { acceptees: changees, refusees: refusees.map((r) => r.c), surface, cout: coutSol(sol, surface), ...(ponts.length && { ponts }), ...(portails.length && { portails: portails.length }), ...((sansPont || premiere) && { raison: sansPont?.raison ?? RAISONS_SOL[premiere!.raison] }) };
+  return { acceptees: changees, refusees: refusees.map((r) => r.c), surface, cout: coutSol(sol, surface), ...(ponts.length && { ponts }), ...(portails.length && { portails: portails.length }), ...(passages && { passages }), ...((sansPont || premiere) && { raison: sansPont?.raison ?? RAISONS_SOL[premiere!.raison] }) };
 }
 
 const dallageDe = (etat: EtatJeu, c: Case): Dallage | undefined => etat.dallages?.find((d) => contientCase(d.cases, c.x, c.y));
@@ -359,6 +369,9 @@ export function solPeintEn(etat: EtatJeu, p: Vec): string | null {
   const c = caseEn(l);
   return s?.peints.find((d) => contientCase(d.cases, c.x - d.x, c.y - d.y))?.sol ?? null;
 }
+/** Matériau peint par terre sous ce point, dehors ; null dans une pièce, même si on y a peint. */
+export const solDehorsEn = (etat: EtatJeu, p: Vec): string | null =>
+  dallageDe(etat, { x: enCase(p.x), y: enCase(p.y) })?.sol === undefined || maisonsAutour(etat, boitePoint(p)).some((x) => lieuxSol(x).some((l) => !l.ouverte && dansLieu(l, versLocal(x, p)))) ? null : dallageDe(etat, { x: enCase(p.x), y: enCase(p.y) })!.sol;
 /** Boîte d'un dallage dans le monde (m), ou null s'il est vide. */
 export function boiteDallage(d: Dallage): { x0: number; y0: number; x1: number; y1: number } | null {
   const b = boiteMasque(d.cases);
@@ -380,10 +393,10 @@ const sans = (d: Dallage, plages: ReadonlyMap<number, readonly number[]>): Dalla
 export function peindreSol(etat: EtatJeu, cases: Iterable<Case>, sol: string, options: OptionsPeinture = {}): ResultatDetaille {
   if (!Object.hasOwn(SOLS, sol)) return echec(RAISONS_SOL.inconnu);
   const liste = [...cases];
-  const { etat: suite, refusees, changees, ponts, portails, vieux, sansPont } = donner(etat, liste, sol, options);
+  const { etat: suite, refusees, changees, ponts, portails, passages, vieux, sansPont } = donner(etat, liste, sol, options);
   // Contourner un arbre va de soi ; sortir du terrain se dit.
   const dit = refusees.find((r) => r.raison !== 'pied');
-  if (!changees.length && !ponts.length && !portails.length) {
+  if (!changees.length && !ponts.length && !portails.length && !passages) {
     if (sansPont) return echec(sansPont.raison, sansPont.zone);
     const { largeur, hauteur } = grilleDe(etat);
     const dansGrille = plagesDe(liste, largeur, hauteur).size > 0;
@@ -393,7 +406,7 @@ export function peindreSol(etat: EtatJeu, cases: Iterable<Case>, sol: string, op
     return r && !liste.some((c) => !refusees.some((x) => x.c.x === Math.floor(c.x) && x.c.y === Math.floor(c.y))) ? echec(RAISONS_SOL[r.raison], carreau(r.c)) : { ok: true, etat };
   }
   // Du plus important au moins : ce qui n'a pas pu se faire, puis ce qui s'est ajouté.
-  const phrases = [sansPont?.raison, dit && RAISONS_SOL[dit.raison], ponts.length ? (ponts.length > 1 ? `${ponts.length} ponts sont bâtis ici.` : 'Un pont est bâti ici.') : undefined, vieux ? 'Ton chemin passe par le vieux pont.' : undefined, direPortails(portails.length)].filter((x): x is string => !!x);
+  const phrases = [sansPont?.raison, dit && RAISONS_SOL[dit.raison], ponts.length ? (ponts.length > 1 ? `${ponts.length} ponts sont bâtis ici.` : 'Un pont est bâti ici.') : undefined, vieux ? 'Ton chemin passe par le vieux pont.' : undefined, direPortails(portails.length), direPassages(passages)].filter((x): x is string => !!x);
   const [avis, ...autresAvis] = phrases;
   const zone = sansPont ? sansPont.zone : dit && carreau(dit.c);
   return { ok: true, etat: suite, ...(avis && { avis }), ...(autresAvis.length && { autresAvis }), ...(zone && { zone }) };

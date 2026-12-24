@@ -54,3 +54,10 @@ it('de point en point aussi, et Annuler défait le trait', () => {
   t.s.annuler();
   expect([t.s.partie.etat.ponts, t.s.partie.etat.dallages, t.s.trace.coins]).toEqual([undefined, undefined, 1]);
 });
+
+it('un trait qui bâtit un pont puis finit sur l’eau annonce le pont, pas la règle des deux rives', () => {
+  const { t, b, y } = riverain(true);
+  // D'une rive à l'autre, puis retour au-dessus de la rivière.
+  t.glisser([[b.x1 - 8, y], [b.x1 + 15, y], [b.x1 + 15, y + 4], [b.x1 + 8, y + 4]]);
+  expect([t.s.message?.texte, t.s.partie.etat.ponts?.length]).toEqual(['Un pont est bâti ici.', 1]);
+});

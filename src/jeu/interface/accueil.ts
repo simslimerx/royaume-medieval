@@ -32,7 +32,7 @@ const PHRASES: Record<TailleCarte, string> = {
   grande: 'Un vaste pays à explorer. Il demande quelques secondes de plus à créer.',
 };
 /** Longueur d'un nom de pays, en caractères. */
-const NOM_MAX = 30;
+export const NOM_MAX = 30;
 const PLEIN = `Tu as ${PAYS_MAX} pays, le plus possible : supprimes-en un pour en ajouter.`;
 
 const entree = (classe: string, ic: NomIcone, titre: string, sous: string, faire: () => void, marque?: string): HTMLButtonElement =>
@@ -46,7 +46,9 @@ const direPays = (f: FichePays): string =>
   `${texteJour(f)}, année ${f.annee} · ${texteSurface(f.surface)}${f.maisons ? ` · ${f.maisons} maison${f.maisons > 1 ? 's' : ''}` : ''}`;
 
 export interface OptionsAccueil {
-  pays: CollectionPays;
+  pays: Pick<CollectionPays, 'lister' | 'renommer' | 'dupliquer' | 'supprimer'>;
+  /** Relit la liste : une autre fenêtre a pu la changer. */
+  relire(): Promise<void>;
   /** Arrive un peu plus tard : l'écran n'attend pas la lecture. */
   gardees: Promise<Gardees>;
   graine(): number;
@@ -71,7 +73,18 @@ export function montrerAccueil(racine: HTMLElement, o: OptionsAccueil): Promise<
     dire(o.avis);
     /** Le retour du téléphone ramène du choix de la taille à la liste. */
     const couche = { reculer: () => { accueil(); return true; } };
+    const auRetour = async (): Promise<void> => {
+      if (document.hidden || !lues) return;
+      const avant = JSON.stringify(o.pays.lister());
+      await o.relire();
+      // Rien n'a bougé : on ne refait pas les boutons, l'un d'eux est peut-être sous le doigt.
+      if (element.isConnected && retour.hidden && JSON.stringify(o.pays.lister()) !== avant) accueil();
+    };
+    const coupure = new AbortController();
+    addEventListener('focus', () => void auRetour(), { signal: coupure.signal });
+    document.addEventListener('visibilitychange', () => void auRetour(), { signal: coupure.signal });
     const choisir = (d: Depart): void => {
+      coupure.abort();
       depiler(couche);
       element.remove();
       repondre(d);

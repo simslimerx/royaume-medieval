@@ -58,6 +58,8 @@ export async function copierPartie(racine: HTMLElement, partie: Partie): Promise
 export interface Copie {
   etat: EtatJeu;
   plans: readonly PlanPersonnel[] | null;
+  /** Nom du pays, s'il voyageait avec la partie. */
+  nom?: string;
 }
 /** `recevoir` met la partie lue en place, une fois la fenêtre fermée. `suite` : ce que deviendra la partie d'avant. */
 export function reprendrePartie(racine: HTMLElement, suite: string, recevoir: (lu: Copie) => void, renoncer: () => void = () => {}): void {

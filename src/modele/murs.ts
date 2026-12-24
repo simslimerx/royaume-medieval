@@ -12,6 +12,7 @@ import { aire, boite, contient, distance, estPoint, fois, intersection, largeurM
 import { type Graphe, type Numeroteur, composantes, deduireSalles, normaliserMurs, panDe } from './graphe';
 import { batisAutour, boitePoint, elargir, meublesDeMaison, meublesDehorsAutour, objetsAutour, tracesAutour } from './index-spatial';
 import { LIEU_PROTEGE, PHRASES_SAUVAGES, chezSoi, maisonsPres } from './monde';
+import { direPassages, passagesDuMuret } from './portails-chemin';
 import { hallesDe } from './halles';
 import { type Trait, contoursFermes, croise, estAjoure, mursMonde, seCoupent, seTouchent } from './murs-monde';
 import { MEUBLE_COINCE, chercherPlace } from './place-meuble';
@@ -516,7 +517,16 @@ export function poserMur(etat: EtatJeu, depuis: Vec, vers: Vec, options: Options
   const avant = fondre(groupe);
   const [a, b] = trait.map((p): Coin => ({ id: n.id('coin'), ...versLocal(avant, p) })) as [Coin, Coin];
   const neuf: Mur = { id: n.id('mur'), a: a.id, b: b.id, materiau: mur, ...(genre && { genre }) };
-  return conclure({ etat, n, anciens, avant, voulu: { ...avant, coins: [...avant.coins, a, b], murs: [...avant.murs, neuf] }, trait, sol });
+  const r = conclure({ etat, n, anciens, avant, voulu: { ...avant, coins: [...avant.coins, a, b], murs: [...avant.murs, neuf] }, trait, sol });
+  return genre === 'muret' ? laisserPasser(r, trait) : r;
+}
+/** Un muret ne barre pas un chemin peint : il y laisse un passage. */
+export function laisserPasser(r: ResultatMur, trait: Trait): ResultatMur {
+  if (!r.ok) return r;
+  const { etat, passages } = passagesDuMuret(r.etat, [trait[0], trait[1]]);
+  if (!passages) return r;
+  const dit = direPassages(passages)!;
+  return { ...r, etat, ...(r.avis ? { autresAvis: [...(r.autresAvis ?? []), dit] } : { avis: dit }) };
 }
 
 /** Ferme la chaîne : le dernier mur, du coin où l'on est au tout premier. */
@@ -541,20 +551,30 @@ export function supprimerMur(etat: EtatJeu, maisonId: string, murId: string): Re
   return conclure({ etat, n: t.n, anciens: [t.ancien], avant, voulu });
 }
 
-/** Ajoute un coin au milieu d'un mur (`position` : 0..1 de son coin `a` à son coin `b`), pour pouvoir le plier ensuite. */
-export function couperMur(etat: EtatJeu, maisonId: string, murId: string, position = 0.5): ResultatMur {
+/**
+ * Ajoute un coin sur un mur, pour pouvoir le plier ensuite. `position` : un point du monde, là où l'on a touché (sur tout le mur, d'un angle
+ * à l'autre), ou 0..1 de son coin `a` à son coin `b`. Contre un angle, le coin va juste à côté. Sur une porte ou une fenêtre aussi, si c'est un point ;
+ * sinon c'est refusé.
+ */
+export function couperMur(etat: EtatJeu, maisonId: string, murId: string, position: number | Vec = 0.5): ResultatMur {
   const t = trouverBati(etat, maisonId);
   if ('ok' in t) return t;
   const { avant, n } = t;
-  const mur = avant.murs.find((m) => m.id === murId);
-  if (!mur) return echec(RAISONS_MUR.introuvable);
-  if (!Number.isFinite(position)) return echec(POSITION_ILLISIBLE);
-  const [a, b] = [mur.a, mur.b].map((c) => avant.coins.find((x) => x.id === c)!) as [Coin, Coin];
+  if (!avant.murs.some((m) => m.id === murId)) return echec(RAISONS_MUR.introuvable);
+  if (typeof position === 'number' ? !Number.isFinite(position) : !estPoint(position)) return echec(POSITION_ILLISIBLE);
+  const boutsDe = (id: string): [Coin, Coin] => { const m = avant.murs.find((x) => x.id === id)!; return [m.a, m.b].map((c) => avant.coins.find((x) => x.id === c)!) as [Coin, Coin]; };
+  const vise = typeof position === 'number' ? null : versLocal(avant, position);
+  const ici = vise ? panDe(avant, murId).reduce((x, y) => (projeter(vise, ...boutsDe(y)).d < projeter(vise, ...boutsDe(x)).d - 1e-9 ? y : x), murId) : murId;
+  const [a, b] = boutsDe(ici);
   const l = distance(a, b);
   if (l < 2 * ARETE_MIN) return echec(RAISONS_MUR.court, [versMonde(avant, a), versMonde(avant, b)]);
-  const s = Math.max(ARETE_MIN, Math.min(l - ARETE_MIN, position * l));
+  const voulu = (vise ? projeter(vise, a, b).t : (position as number)) * l;
+  const prises = placerOuvertures(avant).filter((o) => o.ouverture.murId === ici).map((o) => { const s = distance(o.centre, a); return [s - o.largeur / 2 - MARGE_ANGLE - 1e-6, s + o.largeur / 2 + MARGE_ANGLE + 1e-6] as const; });
+  const libre = (s: number): boolean => s >= ARETE_MIN - 1e-9 && s <= l - ARETE_MIN + 1e-9 && !prises.some(([x, y]) => s > x && s < y);
+  const net = Math.max(ARETE_MIN, Math.min(l - ARETE_MIN, voulu));
+  const s = [net, ...(vise ? prises.flat() : [])].filter(libre).sort((x, y) => Math.abs(x - voulu) - Math.abs(y - voulu))[0];
+  if (s === undefined) return echec(RAISONS_MUR.ouverture, [versMonde(avant, plus(a, fois(moins(b, a), net / l)))]);
   const point = plus(a, fois(moins(b, a), s / l));
-  if (placerOuvertures(avant).some((o) => o.ouverture.murId === murId && distance(o.centre, point) < o.largeur / 2 + MARGE_ANGLE)) return echec(RAISONS_MUR.ouverture, [versMonde(avant, point)]);
   const coin: Coin = { id: n.id('coin'), ...point, voulu: true };
   const r = conclure({ etat, n, anciens: [t.ancien], avant, voulu: { ...avant, coins: [...avant.coins, coin] } });
   return r.ok ? { ...r, arrivee: { coinId: coin.id, point: versMonde(avant, point) } } : r;
