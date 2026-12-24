@@ -1204,10 +1204,12 @@ export class MoteurGl implements MoteurJeu {
       if (ouvert && o.t === 1 && !pret) {
         if (!this.solTroue) o.attente ||= t;
         // Des meubles peuvent arriver en retard ; des murs, non.
-        if (this.solTroue || t - o.attente < ATTENTE_TOIT * (murs ? 1 : 4)) {
+        if (this.solTroue || t - o.attente < ATTENTE_TOIT * (murs ? 1 : 4) * (this.monde ? 2 : 1)) {
           this.toitAttend = true;
           return 1;
         }
+        // Assez attendu : le toit s'ouvre sur ce qui est là ; ce qui manque viendra ensuite d'un seul coup.
+        this.forcees.add(id);
       }
       this.remuant = this.fondu = true;
       o.attente = 0;
@@ -1277,6 +1279,7 @@ export class MoteurGl implements MoteurJeu {
     if (affichage.apercu) this.changeA = t;
     this.absents.clear();
     this.routesAbsentes = false;
+    this.logis.clear();
     // Vitesse du glissement, lissée : elle dit de quel côté préparer.
     const e = m.elan;
     const dt = Math.max(1, t - e.a);
@@ -1291,6 +1294,15 @@ export class MoteurGl implements MoteurJeu {
   /** Familles de choses à l'écran dont un morceau n'est pas encore peint. */
   private readonly absents = new Set<string>();
   private routesAbsentes = false;
+  /** Maison de chaque meuble visible (par identifiant de pose) : l'intérieur paraît d'un bloc. */
+  private readonly logis = new Map<string, string>();
+  /** Toits ouverts avant que l'intérieur soit complet. */
+  private readonly forcees = new Set<string>();
+
+  private familleDe(id: string): string {
+    const logis = this.logis.get(id);
+    return logis ? `h:${logis}/meubles` : familleDe(id);
+  }
 
   /** Presque plus de place : un préparatif lointain chasserait ce qu'on vient de voir, et il faudrait tout repeindre en revenant. */
   private get memoirePleine(): boolean {
@@ -1324,10 +1336,18 @@ export class MoteurGl implements MoteurJeu {
     // Une chose en plusieurs morceaux (route, clôture) paraît entière ou pas du tout.
     let montre = false;
     for (const a of neuves) {
-      if (this.absents.has(familleDe(a.pose.id)) || !(presse || (routesPretes && enRoute(a.pose.sujet)))) continue;
+      const logis = this.logis.get(a.pose.id);
+      if (logis) {
+        // Un meuble n'attend que les autres meubles de sa maison, jamais le reste de la vue.
+        if (this.absents.has(`h:${logis}/meubles`) && !this.forcees.has(logis) && t - this.changeA > 1500) continue;
+        m.montrees.add(a.pose.id);
+        continue;
+      }
+      if (this.absents.has(this.familleDe(a.pose.id)) || !(presse || (routesPretes && enRoute(a.pose.sujet)))) continue;
       m.montrees.add(a.pose.id);
       montre ||= !enRoute(a.pose.sujet);
     }
+    this.forcees.clear();
     if (attend && montre) m.attenteDepuis = t;
     return acteurs.filter((a) => m.montrees.has(a.pose.id));
   }
@@ -1557,14 +1577,14 @@ export class MoteurGl implements MoteurJeu {
       const { s, f } = this.suivre(pose, options.dessous ?? (pose.id === 'sol' ? PRIORITE.sol : priorite(attendu) - (route ? 0.05 : 0)), t, options.roles);
       if (!f) {
         if (monde && options.dessous === undefined && !this.chantier.aRate(pose.cle) && seTouchent(attendu, this.zone)) {
-          this.absents.add(familleDe(pose.id));
+          this.absents.add(this.familleDe(pose.id));
           this.routesAbsentes ||= route;
         }
         return false;
       }
       if (options.dessous !== undefined) return true;
       const a = this.acteur(pose, s, f, options.toit, options.interieur);
-      if (monde && !this.basesVues(a) && seTouchent(a.emprise, this.zone)) this.absents.add(familleDe(pose.id));
+      if (monde && !this.basesVues(a) && seTouchent(a.emprise, this.zone)) this.absents.add(this.familleDe(pose.id));
       if (pose.sujet.genre === 'maison') {
         allumer(a, f.fiche.lumieres, 1 - a.toit, null);
         allumer(a, f.fiche.lumieresFermees, a.toit, null);
@@ -1590,7 +1610,9 @@ export class MoteurGl implements MoteurJeu {
 
     // Intérieurs d'abord : on saura si le toit peut s'ouvrir.
     // L'intérieur d'une maison qu'on ouvre passe devant tout, sauf devant un terrain qui n'est pas encore là.
-    const dessous = (id: string): number => (!ouverts.has(id) ? (monde ? PRIORITE.phases + 0.3 : PRIORITE.dessous) : this.solTroue ? PRIORITE.sol + 0.5 : PRIORITE.ouverture);
+    /** Une maison qu'on voit peut être touchée d'un instant à l'autre : ses meubles se préparent avant les lointains. */
+    const enVue = new Set(monde ? maisonsPres(maisons, this.zone, 0).map((m) => m.id) : []);
+    const dessous = (id: string): number => (!ouverts.has(id) ? (!monde ? PRIORITE.dessous : enVue.has(id) ? PRIORITE.dessous - 0.17 : PRIORITE.phases + 0.3) : this.solTroue ? PRIORITE.sol + 0.5 : PRIORITE.ouverture);
     const prets = new Map<string, boolean>();
     for (const p of places) {
       if (!p.maison || (proches && !proches.has(p.maison.id)) || (haut && !affichage.toitsOuverts.includes(p.maison.id))) continue;
@@ -1623,7 +1645,9 @@ export class MoteurGl implements MoteurJeu {
       const toit = p.maison ? opacites.get(p.maison.id)! : 0;
       if (toit < 0.997 || !p.pieceId) {
         const i = p.pieceId ? p.maison!.pieces.findIndex((q) => q.id === p.pieceId) : -1;
-        ajouter(poseMeuble(p), autour(p, 1.5), { piece: i >= 0 ? this.piecesMonde(p.maison!)[i]! : null, part: 1 - toit });
+        const pose = poseMeuble(p);
+        if (p.pieceId) this.logis.set(pose.id, p.maison!.id);
+        ajouter(pose, autour(p, 1.5), { piece: i >= 0 ? this.piecesMonde(p.maison!)[i]! : null, part: 1 - toit });
       }
       if (p.meuble.type === 'atre_pierre' && p.maison && p.pieceId) {
         const rang = rangs.get(p.maison.id) ?? 0;

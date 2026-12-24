@@ -54,7 +54,7 @@ Points en mètres, **dans le monde** (convertir ceux d'une maison : position, pu
 
 ## Toits, grille, lumière
 
-- `toitsOuverts` : le moteur anime le fondu (250 ms). Avant de s'ouvrir, le toit attend au plus 4 s que tous les meubles soient peints, et jamais il ne s'ouvre sur une maison sans murs (sauf panne : 16 s). Cet intérieur passe devant tout autre travail. Le toit s'ouvre d'un bloc, à toutes les échelles visibles.
+- `toitsOuverts` : le moteur anime le fondu (250 ms). Avant de s'ouvrir, le toit attend au plus 4 s (8 sur la carte) que tous les meubles soient peints ; ce qui manque encore vient ensuite d'un seul coup ; et jamais il ne s'ouvre sur une maison sans murs (sauf panne : 16 s). Cet intérieur passe devant tout autre travail. Le toit s'ouvre d'un bloc, à toutes les échelles visibles.
 - `grille: true` : 0,5 m, 1 m et 5 m ; les traits fins s'effacent en dézoomant.
 - Chaque `atre_pierre` posé dans une pièce reçoit sa cheminée fumante sur le toit. Rien à faire.
 - Toutes les pièces sont tenues pour habitées : leurs lampes s'allument la nuit.
@@ -173,5 +173,5 @@ const image = (t: number): void => {
 - `equipe.ts` : un à trois ouvriers, selon les cœurs. Le navigateur met une trentaine de dessins à compiler le code : on les échauffe.
 - `animaux.ts` : peints dans la page, dix pas par seconde au plus, seulement s'ils sont visibles et mesurent 6 px.
 - `places.ts` : place de chaque famille d'objets, faite par `node src/jeu/banc/places.mjs` (`--verifier` pour contrôler). Sans elle, il fallait deux à cinq essais par objet pour savoir où il dessine. Un objet absent de la table, ou qui en déborde, est mesuré sur place.
-- `src/jeu/banc/essai-coupe.mjs` (rien de tranché au bord des blocs) et `essai-vagues.mjs` (une vue neuve paraît d'un coup) : à relancer après tout changement de priorité, de bloc ou d'attente.
+- `src/jeu/banc/essai-coupe.mjs` (rien de tranché au bord des blocs) `essai-vagues.mjs` (une vue neuve paraît d'un coup) et `essai-interieur.mjs` (un toit s'efface sur un intérieur complet) : à relancer après tout changement de priorité, de bloc ou d'attente.
 - Essais : `banc.html?carte=grande&graine=12&maisons=30&echelle=14&jour=30&tout=1&accueil=4`, et `&reference=1` pour le rendu de référence.
