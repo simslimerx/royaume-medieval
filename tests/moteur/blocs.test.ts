@@ -58,8 +58,9 @@ describe('réglages automatiques', () => {
     passer(60, 6);
     passer(16.7, 60);
     expect(f.part).toBe(1);
-    passer(25, 200);
-    expect(f.part).toBe(NIVEAUX[NIVEAUX.length - 1]);
+    // La carte graphique ne suit pas : chaque image coûte selon le nombre de pixels.
+    for (let i = 0; i < 400; i++) f.noter(Math.max(16.7, 45 * f.part ** 2), (t += 45 * f.part ** 2));
+    expect(f.part).toBeLessThanOrEqual(0.7);
     passer(16.7, 3000);
     expect(f.part).toBe(1);
   });
@@ -81,10 +82,33 @@ describe('réglages automatiques', () => {
     expect(c.blocs).toBeGreaterThan(20);
     expect(chrono.lire(t).manquees).toBe(0);
   });
+  it('une baisse qui n’accélère rien est annulée, et on n’y revient pas de sitôt', () => {
+    const f = new Finesse();
+    let t = 0;
+    let flou = 0;
+    for (let i = 0; i < 900; i++) {
+      f.noter(25, (t += 25)); // l'appareil peine ailleurs que dans l'affichage
+      if (f.part < 1) flou++;
+    }
+    expect(f.part).toBe(1);
+    expect(flou).toBeLessThan(80);
+  });
+  it('la cadence de l’écran reste juste quand la page est chargée', () => {
+    const chrono = new Chronometre();
+    let t = 1000;
+    let x = 7;
+    const hasard = (): number => (x = (x * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 400; i++) {
+      // Un écran à 60, une image sur deux manquée, et une horloge qui tremble.
+      chrono.debut((t += 16.667 * (hasard() < 0.5 ? 1 : 1 + Math.floor(hasard() * 4)) + (hasard() - 0.5) * 2));
+      if (i % 3) chrono.fin(8, t);
+      if (i > 60) expect(chrono.lire(t).cadenceEcran).toBe(60);
+    }
+  });
   it('un portable qu’on rebranche retrouve aussitôt sa pleine finesse', () => {
     const f = new Finesse();
     let t = 0;
-    for (let i = 0; i < 200; i++) f.noter(60, (t += 60), 33.3);
+    for (let i = 0; i < 200; i++) f.noter(80 * f.part ** 2, (t += 80 * f.part ** 2), 33.3);
     expect(f.part).toBeLessThan(1);
     f.noter(16.7, (t += 16.7), 16.7);
     expect(f.part).toBe(1);

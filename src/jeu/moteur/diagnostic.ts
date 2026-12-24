@@ -43,7 +43,13 @@ const N = 120;
 export const PERIODE_VISEE = 1000 / 60;
 /** Cadences d'écran usuelles. */
 const CADENCES = [24, 30, 40, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 240] as const;
-const mediane = (l: readonly number[]): number => [...l].sort((a, b) => a - b)[l.length >> 1] ?? 0;
+/** Le quart le plus court : sous la charge, des images manquent, mais aucune n'arrive en avance sur l'écran. */
+const quartCourt = (l: readonly number[]): number => [...l].sort((a, b) => a - b)[l.length >> 2] ?? 0;
+/** L'heure de l'image selon le navigateur, calée sur l'écran. `performance.now()` dépend de ce que la page a fait avant nous. */
+export const heureImage = (): number => {
+  const t = typeof document === 'undefined' ? null : document.timeline?.currentTime;
+  return typeof t === 'number' && t > 0 ? t : performance.now();
+};
 
 export class Chronometre {
   private readonly ecarts: number[] = [];
@@ -64,7 +70,7 @@ export class Chronometre {
     this.dessinait = false;
     if (e > 1000) {
       // La page était cachée : l'écran ou le mode d'énergie a pu changer.
-      this.vides.length = this.pleins.length = 0;
+      this.vides.length = this.pleins.length = this.cadence = this.fois = 0;
     }
     if (e <= 0 || e > 1000) return 0;
     const l = dessinait ? this.pleins : this.vides;
@@ -72,6 +78,7 @@ export class Chronometre {
     if (l.length > (dessinait ? N : 30)) l.shift();
     this.ecarts.push(e);
     if (this.ecarts.length > N) this.ecarts.shift();
+    if (++this.lus % 8 === 0) this.estimer();
     return e;
   }
   /** Fin d'une image dessinée, commencée à l'heure `t`. */
@@ -82,14 +89,24 @@ export class Chronometre {
     this.couts.push(cout);
     if (this.couts.length > N) this.couts.shift();
   }
+  private lus = 0;
+  private cadence = 0;
+  private candidate = 0;
+  private fois = 0;
+  /** Une nouvelle cadence doit se confirmer trois fois : un à-coup ne change pas l'écran. */
+  private estimer(): void {
+    if (this.vides.length < 10) return;
+    let p = quartCourt(this.vides);
+    // Certains écrans accélèrent sous le doigt : si l'on dessine plus vite qu'au repos, c'est cette cadence qui compte.
+    if (this.pleins.length >= 10) p = Math.min(p, quartCourt(this.pleins.slice(-24)));
+    const ips = CADENCES.reduce((m, c) => (Math.abs(Math.log((c * p) / 1000)) < Math.abs(Math.log((m * p) / 1000)) ? c : m));
+    this.fois = ips === this.candidate ? this.fois + 1 : 1;
+    this.candidate = ips;
+    if (!this.cadence || this.fois >= 3) this.cadence = ips;
+  }
   /** Temps entre deux images de l'écran, ms ; 0 tant qu'on l'ignore. */
   get periode(): number {
-    if (this.vides.length < 10) return 0;
-    let p = mediane(this.vides);
-    // Certains écrans accélèrent sous le doigt : si l'on dessine plus vite qu'au repos, c'est cette cadence qui compte.
-    if (this.pleins.length >= 10) p = Math.min(p, mediane(this.pleins.slice(-20)));
-    const ips = CADENCES.reduce((m, c) => (Math.abs(c - 1000 / p) < Math.abs(m - 1000 / p) ? c : m));
-    return 1000 / ips;
+    return this.cadence ? 1000 / this.cadence : 0;
   }
   lire(maintenant = 0): Pick<Diagnostic, 'ips' | 'dessinees' | 'msMoyen' | 'msPire' | 'ecartPire' | 'cadenceEcran' | 'manquees'> {
     const somme = (l: number[]): number => l.reduce((a, b) => a + b, 0);
@@ -112,7 +129,8 @@ export const NIVEAUX = [1, 0.85, 0.7, 0.58, 0.5] as const;
 
 /**
  * Baisse la finesse quand le débit chute, la remonte quand il est bon depuis un moment.
- * Une remontée qui échoue double l'attente avant la suivante, pour ne pas osciller sans fin.
+ * Une remontée qui échoue double l'attente avant la suivante, pour ne pas osciller sans fin. Une baisse qui ne rend pas
+ * l'image plus rapide était inutile (l'appareil peine ailleurs) : elle est aussitôt annulée.
  */
 export class Finesse {
   private rang = 0;
@@ -123,6 +141,9 @@ export class Finesse {
   private attente = 4000;
   private monteeA = -Infinity;
   private periode = 0;
+  /** Baisse à l'essai : d'où l'on vient, et le débit d'avant. */
+  private essai: { rang: number; moyen: number } | null = null;
+  private inutileJusque = -Infinity;
 
   get part(): number {
     return NIVEAUX[this.rang]!;
@@ -134,7 +155,7 @@ export class Finesse {
     if (periode && this.periode && Math.abs(periode / this.periode - 1) > 0.2) {
       // Portable branché, économie d'énergie levée : on repart de la pleine finesse, sans rancune.
       const change = this.rang > 0;
-      Object.assign(this, { rang: 0, lent: 0, n: 0, somme: 0, bonDepuis: t, attente: 4000, periode });
+      Object.assign(this, { rang: 0, lent: 0, n: 0, somme: 0, bonDepuis: t, attente: 4000, periode, essai: null, inutileJusque: -Infinity });
       return change;
     }
     if (periode) this.periode = periode;
@@ -144,13 +165,28 @@ export class Finesse {
     if (this.n < 12) return false;
     const moyen = this.somme / this.n;
     this.n = this.somme = 0;
+    if (this.essai) {
+      // La première mesure suit le changement de taille : elle ne compte pas.
+      if (++this.lent < 3) return false;
+      const { rang, moyen: avant } = this.essai;
+      this.essai = null;
+      this.lent = 0;
+      if (moyen > p * 1.23 && moyen > avant * 0.9) {
+        this.rang = rang;
+        this.bonDepuis = t;
+        this.inutileJusque = t + 30000;
+        return true;
+      }
+    }
     if (moyen > p * 1.23) {
       this.bonDepuis = t;
+      if (t < this.inutileJusque) return false;
       // Trois mesures lentes de suite : un simple à-coup ne compte pas.
       if (++this.lent < 3 || this.rang >= NIVEAUX.length - 1) return false;
       this.lent = 0;
       if (t - this.monteeA < 5000) this.attente = Math.min(20000, this.attente * 2);
       // Débit effondré : inutile de descendre marche par marche.
+      this.essai = { rang: this.rang, moyen };
       this.rang = Math.min(NIVEAUX.length - 1, this.rang + (moyen > p * 1.8 ? 2 : 1));
       return true;
     }

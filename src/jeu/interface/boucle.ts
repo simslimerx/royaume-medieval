@@ -1,5 +1,6 @@
 import type { Affichage } from '../contrat';
 import type { MoteurJeu } from '../moteur';
+import { toitsEnAttente } from './attenteToits';
 import type { Session } from './session';
 
 /** À chaque image : le temps avance, l'interface se met à jour si besoin, le moteur dessine. */
@@ -26,6 +27,7 @@ export function lancerBoucle(s: Session, moteur: MoteurJeu, interfaceAJour: () =
       couts.push(performance.now() - debut);
       if (couts.length > 180) couts.shift();
       moteur.rendre(s.partie.etat, s.camera.vue, affichage, t / 1000);
+      s.attente.suivre(toitsEnAttente(moteur), performance.now());
     } catch (e) {
       actif = false;
       enPanne(e);

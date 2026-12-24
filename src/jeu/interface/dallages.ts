@@ -148,16 +148,18 @@ function decouper(g: CanvasRenderingContext2D, etat: EtatJeu, zones: readonly Bo
   g.globalCompositeOperation = 'destination-out';
   g.fillStyle = g.strokeStyle = '#000';
   for (const m of batis(etat)) {
-    if (!m.pieces.length || !contourMaison(m).some((c) => c.some((p) => pres(p, 30)))) continue;
-    if (!v.toitsOuverts.includes(m.id)) {
+    const coins = (m.coins ?? []).map((c) => versMonde(m, c));
+    if (![...coins, ...contoursMonde(m).flat()].some((p) => pres(p, 30))) continue;
+    if (m.pieces.length && !v.toitsOuverts.includes(m.id)) {
       for (const c of contourMaison(m)) enlever(c, 0.45);
       continue;
     }
     for (const x of segmentsMur(m)) if (x.genre !== 'poteaux') enlever([versMonde(m, x.a), versMonde(m, x.b)], 0.17);
     // Toit ouvert : le sol peint se voit sous une halle, entre ses poteaux.
     contoursMonde(m).forEach((c, i) => { if (m.pieces[i]!.sol !== SANS_SOL) enlever(c, 0.2); });
-    for (const c of m.coins ?? []) {
-      const p = versMonde(m, c);
+    // Le sol d'une maison rouverte attend, sous son voile gris.
+    for (const x of m.souvenirs ?? []) enlever(x.contour.map((p) => versMonde(m, p)));
+    for (const p of coins) {
       enlever([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => ({ x: p.x + x! * 0.22, y: p.y + y! * 0.22 })));
     }
   }

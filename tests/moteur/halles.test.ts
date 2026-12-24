@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fabriquer, solBrillant } from '../../src/jeu/moteur/atelier';
-import { clePlan, poseMaison } from '../../src/jeu/moteur/sujets';
+import { FERME, clePlan, poseBattant, poseMaison, poseMurs } from '../../src/jeu/moteur/sujets';
 import { type GenreMur, type PlanMurs, SANS_SOL } from '../../src/modele/plan';
 import { accorder } from '../../src/modele/pont';
+import { ETAT_MURS } from '../../src/jeu/banc/scene-murs';
 
 /** Un canevas qui accepte tout : on vérifie que l'image se fabrique, pas ce qu'elle montre. */
 const contexte = (l: number, h: number): unknown => {
@@ -47,5 +48,27 @@ describe('halles et galeries, sans sol', () => {
   it('changer un mur en poteaux, ou bouger un coin, change l’image de la maison', () => {
     const cles = [GALERIE, { ...GALERIE, murs: GALERIE.murs.map((m) => (m.id === 'm0' ? { ...m, genre: 'muret' as const } : m)) }, { ...GALERIE, coins: GALERIE.coins.map((c) => (c.id === 'c4' ? { ...c, y: 7 } : c)) }].map((p) => clePlan(p).cle);
     expect(new Set(cles).size).toBe(3);
+  });
+});
+
+describe('murs libres', () => {
+  const [enclos, muret, , ouverte] = ETAT_MURS.enceintes!;
+  const fabrique = (pose: ReturnType<typeof poseMurs>) => fabriquer({ type: 'fiche', cle: pose.cle, sujet: pose.sujet, palier: 32, variantes: ['jour', 'nuit'], deja: [] });
+
+  it.each(ETAT_MURS.enceintes!.map((p) => [p.id, p] as const))('%s se fabrique sans toit, avec son ombre', (_, plan) => {
+    const { fiche } = fabrique(poseMurs(plan, {}));
+    expect(fiche!.parties.map((p) => p.couche)).toEqual(['plancher', 'mur']);
+    expect(fiche!.ombres.some((o) => o.maillage!.hauteurMax > 0.5)).toBe(true);
+    for (const o of plan.ouvertures) if (!o.libre) expect(fabrique(poseBattant(plan, o.id, FERME)).images.length).toBeGreaterThan(0);
+  });
+  it('ouvrir une porte ne refait que son battant ; ouvrir un portillon, l’ombre du muret aussi', () => {
+    const ouvert = { ouverture: 1, barree: false };
+    expect(poseMurs(ouverte!, { 'ouverte-o0': ouvert }).cle).toBe(poseMurs(ouverte!, {}).cle);
+    expect(poseMurs(muret!, { 'muret-o0': ouvert }).cle).not.toBe(poseMurs(muret!, {}).cle);
+    expect(poseBattant(ouverte!, 'ouverte-o0', ouvert).cle).not.toBe(poseBattant(ouverte!, 'ouverte-o0', FERME).cle);
+  });
+  it('matériau, genre et sol en attente changent l’image', () => {
+    const cles = [enclos!, { ...enclos!, murs: enclos!.murs!.map((m) => ({ ...m, materiau: 'pierre' })) }, { ...enclos!, murs: enclos!.murs!.map((m) => ({ ...m, genre: 'muret' as const })) }, { ...enclos!, souvenirs: ouverte!.souvenirs }].map((p) => poseMurs(p, {}).cle);
+    expect(new Set(cles).size).toBe(4);
   });
 });

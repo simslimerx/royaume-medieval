@@ -219,7 +219,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   let conseilLu = false;
   if (s.surLaCarte) canvas.addEventListener('pointerdown', () => { conseilLu = true; s.version++; }, { once: true });
 
-  const calque = creerCalque(s);
+  const calque = creerCalque(s, mouvementReduit);
   racine.append(canvas, calque.element, barres.haut, barres.annonces, invite, bas, diagnostic, ecriture.element);
   etiqueterTout(racine, detecteur.mode);
 

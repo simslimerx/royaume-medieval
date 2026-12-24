@@ -1,0 +1,138 @@
+/**
+ * Murs libres : enclos, muret, bout de mur, cour accolée, maison rouverte.
+ *   node src/jeu/banc/essai-murs.mjs [dossier d'une page déjà construite] [captures]
+ * Compare l'écran au rendu de référence, de jour et de nuit ; ouvre une porte et un portillon ; bouge un coin et retire un mur,
+ * et compare chaque fois à la même vue repeinte de zéro.
+ */
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { build, preview } from 'vite';
+import { chargerPlaywright } from '../../../scripts/capture-pages.mjs';
+
+const captures = process.argv[3];
+let dossier = process.argv[2] && resolve(process.argv[2]);
+if (!dossier) {
+  dossier = mkdtempSync(join(tmpdir(), 'essai-murs-'));
+  await build({ logLevel: 'error', build: { outDir: dossier, emptyOutDir: true } });
+}
+const serveur = await preview({ logLevel: 'error', build: { outDir: dossier }, preview: { port: 7600 + (process.pid % 300) } });
+const navigateur = await chargerPlaywright().chromium.launch();
+const erreurs = [];
+let fautes = 0;
+const dire = (bon, texte) => {
+  if (!bon) fautes++;
+  console.log(`${texte}${bon ? '' : '  ← FAUTE'}`);
+};
+const L = 760;
+const ouvrir = async (options) => {
+  const page = await navigateur.newPage({ viewport: { width: L, height: L }, deviceScaleFactor: 1 });
+  page.on('pageerror', (e) => erreurs.push(String(e.stack)));
+  page.on('console', (m) => m.type() === 'error' && erreurs.push(m.text()));
+  await page.goto(`${serveur.resolvedUrls.local[0]}banc.html?nu=1&fixe=1&temps=1.3&scene=murs&carte=petite&graine=12&maisons=1&tout=1&cx=0&cy=-1&echelle=36&${options}`);
+  await page.waitForFunction(() => document.body.dataset.pret === 'oui', null, { timeout: 60000 });
+  await page.waitForTimeout(1500);
+  return page;
+};
+/** Outils posés dans la page : photo, attente, comparaison. */
+const outiller = (page) => page.evaluate((L) => {
+  const attendre = (ms) => new Promise((f) => setTimeout(f, ms));
+  const m = () => window.banc.lire().moteur;
+  const lire = (source) => {
+    const k = Object.assign(document.createElement('canvas'), { width: L, height: L }).getContext('2d', { willReadFrequently: true });
+    k.drawImage(source, 0, 0, L, L);
+    return k.getImageData(0, 0, L, L).data;
+  };
+  window.o = {
+    attendre,
+    ecart: (a, b) => {
+      let n = 0;
+      for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 100) n++;
+      return n;
+    },
+    photo: () => new Promise((f) => {
+      const g = m();
+      const vrai = g.peindreGuides;
+      g.peindreGuides = (...a) => { vrai.apply(g, a); delete g.peindreGuides; f(lire(g.canvas)); };
+      g.retaille = true;
+    }),
+    pret: async () => {
+      await attendre(150);
+      for (const t = performance.now(); performance.now() - t < 20000 && !m().pret(); await attendre(40));
+      await attendre(500);
+    },
+    aNeuf: async () => {
+      const g = m();
+      for (const b of g.jeu.blocs.values()) b.sale = { x0: -1e4, y0: -1e4, x1: 1e4, y1: 1e4 };
+      g.aRefaire = true;
+      await attendre(300);
+      for (let i = 0; i < 100 && [...g.jeu.cases(g.zone, g.limite)].some((q) => g.jeu.lire(q.i, q.j)?.sale !== null); i++) await attendre(50);
+      await attendre(300);
+    },
+  };
+}, L);
+
+for (const [nom, heure] of [['jour', 13], ['nuit', 23]]) {
+  const images = [];
+  for (const reference of [0, 1]) {
+    const page = await ouvrir(`heure=${heure}${reference ? '&reference=1' : ''}`);
+    images.push(await page.screenshot());
+    if (captures) writeFileSync(join(captures, `murs-${nom}-${reference ? 'reference' : 'moteur'}.png`), images.at(-1));
+    if (reference) {
+      const n = await page.evaluate(async (urls) => {
+        const lire = async (u) => {
+          const i = await createImageBitmap(await (await fetch(u)).blob());
+          const k = Object.assign(document.createElement('canvas'), { width: i.width, height: i.height }).getContext('2d');
+          k.drawImage(i, 0, 0);
+          return k.getImageData(0, 0, i.width, i.height).data;
+        };
+        const [a, b] = await Promise.all(urls.map(lire));
+        let n = 0;
+        for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 100) n++;
+        return (100 * n) / (a.length / 4);
+      }, images.map((i) => `data:image/png;base64,${i.toString('base64')}`));
+      dire(n < 1, `${nom} : ${n.toFixed(2)} % de l'écran s'écarte du rendu de référence`);
+    }
+    await page.close();
+  }
+}
+
+const page = await ouvrir('heure=13');
+await outiller(page);
+for (const [nom, id] of [['porte de l’enclos', 'enclos-o0'], ['portillon du muret', 'muret-o0'], ['porte de la maison rouverte', 'ouverte-o0']]) {
+  for (const sens of ['ouvre', 'ferme']) {
+    const r = await page.evaluate(async (id) => {
+      const { photo, ecart, pret, aNeuf, attendre } = window.o;
+      const avant = await photo();
+      const ok = window.banc.basculer(id);
+      const vues = [];
+      for (const t = performance.now(); performance.now() - t < 1500; await attendre(20)) vues.push(await photo());
+      await pret();
+      const apres = await photo();
+      let pas = 0;
+      for (let i = 1; i < vues.length; i++) if (ecart(vues[i - 1], vues[i]) > 3) pas++;
+      await aNeuf();
+      return { ok, change: ecart(avant, apres), pas, faux: ecart(apres, await photo()) };
+    }, id);
+    dire(r.ok && r.change > 60 && r.pas >= 3 && r.faux < 30, `${nom} s'${sens} en ${r.pas} images, ${r.change} pixels changés, ${r.faux} faux`);
+  }
+}
+for (const [nom, id, quoi] of [['un coin de l’enclos tiré', 'enclos', 'coin'], ['un mur du bout retiré', 'muret', 'mur'], ['un matériau changé', 'bout', 'materiau']]) {
+  const r = await page.evaluate(async ({ id, quoi }) => {
+    const { photo, ecart, pret, aNeuf } = window.o;
+    const avant = await photo();
+    window.banc.retoucher(id, (m) => quoi === 'coin' ? { ...m, coins: m.coins.map((c, i) => (i === 2 ? { ...c, x: c.x + 1.2, y: c.y + 0.8 } : c)) }
+      : quoi === 'mur' ? { ...m, murs: m.murs.slice(0, 1) } : { ...m, murs: m.murs.map((w) => ({ ...w, materiau: 'pierre' })) });
+    await pret();
+    const apres = await photo();
+    await aNeuf();
+    return { change: ecart(avant, apres), faux: ecart(apres, await photo()) };
+  }, { id, quoi });
+  dire(r.change > 300 && r.faux < 30, `${nom} : ${r.change} pixels changés, ${r.faux} faux`);
+}
+if (captures) writeFileSync(join(captures, 'murs-retouches.png'), await page.screenshot());
+await navigateur.close();
+await serveur.close();
+for (const e of erreurs) console.error(e);
+console.log(fautes || erreurs.length ? `Essai raté : ${fautes} fautes.` : 'Essai réussi.');
+process.exit(fautes || erreurs.length ? 1 : 0);

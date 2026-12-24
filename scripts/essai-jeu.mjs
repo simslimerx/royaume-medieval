@@ -1157,6 +1157,25 @@ async function village(vue) {
   };
   verifier((await t.etat()).maisons.length === 15, 'quinze bâtiments');
   await photo('arrivee');
+  // Un toit qui tarde : sur un appareil lent, le contour de la maison pulse jusqu'à l'ouverture.
+  const lent = await contexte.newCDPSession(page);
+  await lent.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+  await t.lire(() => {
+    const { session: s } = window.jeu;
+    window.pouls = [];
+    const suivre = s.attente.suivre.bind(s.attente);
+    s.attente.suivre = (ids, x) => { suivre(ids, x); window.pouls.push([ids.length, s.attente.pouls(x).length]); };
+    const m = s.partie.etat.maisons[7];
+    s.camera.recadrer({ x0: m.x - 5, y0: m.y - 5, x1: m.x + 16, y1: m.y + 16 }, { anime: false });
+    s.basculerToitDe(m.id);
+  });
+  const vu = await page.waitForFunction(() => window.pouls.some(([, n]) => n), null, { timeout: 6000, polling: 30 }).catch(() => null);
+  if (vu) await page.screenshot({ path: join(sortie, `village-${vue}-toit-qui-tarde.png`) });
+  else remarques.add(`Village ${vue} : le toit s’est ouvert trop vite pour voir le contour.`);
+  await lent.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  await page.waitForFunction(() => window.pouls.at(-1)[0] === 0, null, { timeout: 20000 });
+  verifier(await t.lire(() => { const { session: s } = window.jeu; const [id] = s.toits; const ok = s.attente.pouls(1e12).length === 0; s.basculerToitDe(id); return ok; }), 'le contour s’arrête quand le toit s’ouvre');
+
   // Une riche demeure, toit ouvert.
   const la = await t.lire(() => { const { session: s } = window.jeu; const m = s.partie.etat.maisons.find((x) => x.toit === 'toit_dore'); s.camera.recadrer({ x0: m.x - 2, y0: m.y - 2, x1: m.x + 13, y1: m.y + 13 }, { anime: false }); return { x: m.x + 5, y: m.y + 5 }; });
   await t.toucher(await t.m(la.x, la.y));

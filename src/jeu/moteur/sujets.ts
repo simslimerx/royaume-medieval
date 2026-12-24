@@ -13,6 +13,10 @@ import type { PlaceMeuble } from './placement';
  * et déplacer un meuble ne redessine rien. L'angle en fait partie, parce que la lumière peinte vient
  * toujours du haut-gauche de l'écran. Un sujet n'est fait que de données : il voyage jusqu'aux ouvriers.
  */
+/** État des portes et des volets, par identifiant d'ouverture. */
+export type Etats = Readonly<Record<string, { ouverture: number; barree: boolean }>>;
+export const FERME: Etats[string] = { ouverture: 0, barree: false };
+
 export type Sujet =
   | { genre: 'sol'; largeur: number; hauteur: number; graine: number }
   | { genre: 'meuble'; type: string; modele: number; graine: number; angle: number; l?: number; h?: number; teinte?: string }
@@ -22,13 +26,17 @@ export type Sujet =
       /** Route : morceau à peindre, en parts de longueur. */ portion?: { debut: number; fin: number };
       /** À la place de la route, le pont qui la porte entre ces deux points. */ pont?: { a: Vec; b: Vec } }
   | { genre: 'maison'; plan: PlanMaison; puissances: number[]; climat?: Climat }
+  /** Murs libres : enclos, ruine, bout de mur. Ni toit ni sol, et sans leurs battants, qui sont à part pour bouger. */
+  | { genre: 'murs'; plan: PlanMaison; etats: Etats }
+  /** Une porte ou des volets, seuls. `etat.ouverture` : 0 fermé, 1 ouvert, par huitièmes pendant le mouvement. */
+  | { genre: 'battant'; plan: PlanMaison; ouvertureId: string; etat: Etats[string] }
   | { genre: 'sauvage'; type: string; modele: number; graine: number; angle: number; echelle: number; climat?: Climat }
   | { genre: 'lieu'; lieu: Lieu; angle: number; climat?: Climat }
   | { genre: 'cheminee'; angle: number; graine: number }
   | { genre: 'fumee'; angle: number; graine: number };
 
 /** Angle auquel un sujet est peint : ses images le portent déjà. */
-export const angleDe = (s: Sujet): number => ('angle' in s ? s.angle : s.genre === 'maison' ? s.plan.angle : 0);
+export const angleDe = (s: Sujet): number => ('angle' in s ? s.angle : 'plan' in s ? s.plan.angle : 0);
 
 export interface Pose {
   /** Identifiant stable dans l'état : c'est lui qui relie l'ancienne image à la nouvelle. */
@@ -198,7 +206,7 @@ const clesPlan = new WeakMap<PlanMaison, { cle: string; sansAngle: string }>();
 export function clePlan(plan: PlanMaison): { cle: string; sansAngle: string } {
   let c = clesPlan.get(plan);
   if (!c) {
-    const sansAngle = `h|${plan.toit}|${plan.graine}|${JSON.stringify([plan.pieces.map((p) => [p.id, p.sol, p.mur, p.contour.map((q) => [m3(q.x), m3(q.y)])]), plan.ouvertures.map((o) => [o.id, o.type, o.pieceId, o.cote, m3(o.position), m3(o.largeur), o.style ?? 0, ...(o.murId ? [o.murId, m3(o.surMur ?? 0), o.libre ? 1 : 0] : [])]), ...(estEnMurs(plan) ? [plan.coins.map((q) => [q.id, m3(q.x), m3(q.y)]), plan.murs.map((q) => [q.a, q.b, q.materiau, q.genre ?? 0]), plan.salles.map((q) => [q.id, q.sol, q.cour ? 1 : 0])] : [])])}`;
+    const sansAngle = `h|${plan.toit}|${plan.graine}|${JSON.stringify([plan.pieces.map((p) => [p.id, p.sol, p.mur, p.contour.map((q) => [m3(q.x), m3(q.y)])]), plan.ouvertures.map((o) => [o.id, o.type, o.pieceId, o.cote, m3(o.position), m3(o.largeur), o.style ?? 0, ...(o.murId ? [o.murId, m3(o.surMur ?? 0), o.libre ? 1 : 0] : [])]), ...(estEnMurs(plan) ? [plan.coins.map((q) => [q.id, m3(q.x), m3(q.y)]), plan.murs.map((q) => [q.a, q.b, q.materiau, q.genre ?? 0]), plan.salles.map((q) => [q.id, q.sol, q.cour ? 1 : 0]), (plan.souvenirs ?? []).map((q) => [q.sol, q.contour.map((c) => [m3(c.x), m3(c.y)])])] : [])])}`;
     c = { sansAngle, cle: `${sansAngle}|${arrondirAngle(plan.angle).toFixed(4)}` };
     clesPlan.set(plan, c);
   }
@@ -215,6 +223,26 @@ export function poseMaison(plan: PlanMaison, puissances: number[]): Pose {
     sujet: { genre: 'maison', plan: { ...plan, x: 0, y: 0, angle: arrondirAngle(plan.angle) }, puissances },
     x: plan.x, y: plan.y, angle: plan.angle,
   };
+}
+
+/** Crans du mouvement d'un battant : autant d'images, faites à la demande. */
+export const CRANS_BATTANT = 8;
+
+const aLorigine = (plan: PlanMaison): PlanMaison => ({ ...plan, x: 0, y: 0, angle: arrondirAngle(plan.angle) });
+
+/** Une enceinte. L'ombre d'un portillon suit son état : lui seul entre dans la clé, l'image des murs n'en dépend pas. */
+export function poseMurs(plan: PlanMaison, etats: Etats): Pose {
+  const { cle, sansAngle } = clePlan(plan);
+  const murets = new Set((plan.murs ?? []).filter((m) => m.genre === 'muret').map((m) => m.id));
+  const utiles = Object.fromEntries(plan.ouvertures.filter((o) => o.type === 'porte' && !o.libre && murets.has(o.murId ?? '')).map((o) => [o.id, etats[o.id] ?? FERME]));
+  const s = Object.entries(utiles).map(([id, e]) => `${id}:${e.ouverture}`).join();
+  return { id: `n:${plan.id}`, cle: `n|${cle}|${s}`, cleSansAngle: `n|${sansAngle}|${s}`, sujet: { genre: 'murs', plan: aLorigine(plan), etats: utiles }, x: plan.x, y: plan.y, angle: plan.angle };
+}
+
+export function poseBattant(plan: PlanMaison, ouvertureId: string, etat: Etats[string]): Pose {
+  const { cle, sansAngle } = clePlan(plan);
+  const s = `${ouvertureId}|${etat.ouverture}|${etat.barree ? 1 : 0}`;
+  return { id: `b:${ouvertureId}`, cle: `b|${cle}|${s}`, cleSansAngle: `b|${sansAngle}|${s}`, sujet: { genre: 'battant', plan: aLorigine(plan), ouvertureId, etat }, x: plan.x, y: plan.y, angle: plan.angle };
 }
 
 /** Une cheminée fumante au-dessus de chaque âtre, un peu en avant de son dos. */
@@ -260,7 +288,7 @@ export function zoneModifiee(a: PlanMaison, b: PlanMaison): Boite | null {
 /** La même chose à une étape de l'année. Ce qui vit à l'abri garde sa pose. */
 export function saisonner(p: Pose, etape: Etape): Pose {
   const { genre } = p.sujet;
-  if (genre === 'meuble' || genre === 'sol' || genre === 'fumee' || genre === 'cheminee') return p;
+  if (genre === 'meuble' || genre === 'sol' || genre === 'fumee' || genre === 'cheminee' || genre === 'murs' || genre === 'battant') return p;
   return { ...p, nue: p, cle: `${p.cle}${etape.cle}`, cleSansAngle: `${p.cleSansAngle}${etape.cle}`, sujet: { ...p.sujet, climat: etape.climat } as Sujet };
 }
 

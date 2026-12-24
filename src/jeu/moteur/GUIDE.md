@@ -99,7 +99,7 @@ Une barre HTML **entièrement opaque**, collée en haut ou en bas du canevas, pe
 
 - `dessinees` : images vraiment dessinées par seconde. Au repos, 0 à 10 : c'est voulu, pour la batterie. Tout changement de caméra, de marque, d'aperçu ou d'état ramène aussitôt la pleine cadence.
 - `ips`, `ecartPire` : fluidité réelle. `msMoyen`, `msPire` : part du moteur dans le fil principal (viser moins de 4 ms).
-- `densite` : pixels par pixel CSS. Le moteur la baisse seul pendant un geste si le débit chute, jamais sous 1, et repeint la carte à pleine densité dès que le geste s'arrête.
+- `densite` : pixels par pixel CSS. Le moteur la baisse seul pendant un geste si l'affichage lui-même ne tient pas la cadence de l'écran (les images où il range des dessins ou peint beaucoup de blocs ne comptent pas), jamais sous 1 ; il annule une baisse qui n'accélère rien. Il repeint la carte à pleine densité dès que le geste s'arrête.
 - `blocsParImage` : effort de peinture que l'appareil supporte. 1 ou 2 : carte graphique à la peine.
 - `retardGesteMs` : entre un changement de plan et son affichage.
 - Sur un appareil lent (`blocsParImage` sous 8), les images d'une maison qu'on tire sont espacées d'environ 85 ms : c'est voulu, la carte et les marques restent fluides.
@@ -170,6 +170,7 @@ const image = (t: number): void => {
 - `manque` ne parle que de l'écran. Les abords et les préparatifs ont leurs priorités (`PRIORITE`) : écran, abords, un écran de plus tout autour (`preparerObjets`), forêt voisine, meubles sous les toits fermés, zooms voisins. Au-delà de 80 % du plafond d'images, les préparatifs lointains s'arrêtent (`memoirePleine`).
 - Les routes sont peintes par tronçons de 10 m, avec leurs voisines (`posesTraces`) : en poser une ne repeint que les tronçons proches.
 - `heure.ts` : le soir, les ombres s'allongent et pâlissent ; la nuit, il n'y en a pas.
+- Murs libres (`etat.enceintes`) : `poseMurs` pour les murs, une `poseBattant` par porte ou volet, qui bouge en 0,4 s quand `etat.portes` ou `etat.volets` change. Une maison rouverte montre ses sols en attente (`souvenirs`), voilés de gris, et ses meubles. Essai : `src/jeu/banc/essai-murs.mjs` ; à l'œil : `banc.html?scene=murs`.
 - `equipe.ts` : un à trois ouvriers, selon les cœurs. Le navigateur met une trentaine de dessins à compiler le code : on les échauffe.
 - `animaux.ts` : peints dans la page, dix pas par seconde au plus, seulement s'ils sont visibles et mesurent 6 px.
 - `places.ts` : place de chaque famille d'objets, faite par `node src/jeu/banc/places.mjs` (`--verifier` pour contrôler). Sans elle, il fallait deux à cinq essais par objet pour savoir où il dessine. Un objet absent de la table, ou qui en déborde, est mesuré sur place.

@@ -1,5 +1,5 @@
 import type { Carte, Climat, OptionsTerrain } from '../../carte/contrat';
-import { estDecouvert, lieuxDecouverts, sauvagesDuBloc } from '../../modele';
+import { estDecouvert, etatsOuvertures, lieuxDecouverts, sauvagesDuBloc } from '../../modele';
 import type { ObjetScene } from '../../rendu/contrat';
 import { estRocherSauvage, creerLieu, creerRocherSauvage } from '../../rendu/nature';
 import { dessinerTerrain } from '../../rendu/terrain';
@@ -9,7 +9,7 @@ import { creerMaison } from '../../rendu/maison';
 import { creerMeuble } from '../../rendu/meubles';
 import { placer } from '../../rendu/volume';
 import type { EtatJeu } from '../contrat';
-import { objetSol } from './atelier';
+import { objetSol, solsEnAttente } from './atelier';
 import { repartir } from './placement';
 import { seTouchent } from './camera';
 import { blocsNature } from './nature';
@@ -41,6 +41,7 @@ export function sceneReference(etat: EtatJeu, opaciteToit: (maisonId: string) =>
     const cheminees = dedans.filter((p) => p.meuble.type === 'atre_pierre').map(({ meuble: m }) => ({ x: m.x - Math.sin(m.angle) * 0.2, y: m.y + Math.cos(m.angle) * 0.2, fume: true }));
     objets.push(...creerMaison(plan, { opaciteToit: opaciteToit(plan.id), piecesEclairees: plan.pieces.map((p) => p.id), meubles, cheminees }));
   }
+  for (const plan of etat.enceintes ?? []) if (!loin(plan.x, plan.y, 25)) objets.push(...solsEnAttente(plan), ...creerMaison(plan, { opaciteToit: 0, etats: etatsOuvertures(etat, plan) }));
   for (const p of places) if (!p.pieceId && !loin(p.x, p.y, 6)) objets.push(...creerMeuble(p.meuble.type, p.x, p.y, p.angle, p.meuble));
   for (const e of etat.exterieurs) if (!loin(e.x, e.y, 12)) objets.push(...creerExterieur(e.type, e.x, e.y, e.angle, { graine: e.graine, modele: e.modele, echelle: e.echelle }));
   for (const poses of posesTraces(etat.traces, false)) {

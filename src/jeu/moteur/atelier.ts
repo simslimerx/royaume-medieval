@@ -3,7 +3,7 @@ import { MEUBLES } from '../../donnees/meubles';
 import { MOBILIER } from '../../donnees/mobilier';
 import { MURS, TOITS } from '../../donnees/materiaux';
 import { FENETRES, PORTES } from '../../donnees/ouvertures';
-import { type PlanMaison, estEnMurs, segmentsMur } from '../../modele/plan';
+import { type PlanMaison, estEnMurs, placerOuvertures, segmentsMur } from '../../modele/plan';
 import { creerCanevas } from '../../rendu/canevas';
 import type { Carte, Climat } from '../../carte/contrat';
 import { ROCHERS, estRocherSauvage } from '../../donnees/nature';
@@ -18,7 +18,7 @@ import { envPourHeure } from '../../rendu/env';
 import { creerExterieur, creerTrace } from '../../rendu/exterieur';
 import { silhouetteFeuillage } from '../../rendu/exterieur/feuillage';
 import { type Boite, boite, rectangle, tourner } from '../../rendu/formes';
-import { creerMaison } from '../../rendu/maison';
+import { creerMaison, creerVantaux } from '../../rendu/maison';
 import { porteBrillante } from '../../rendu/maison/ouvertures-styles';
 import { dessinerSol } from '../../rendu/maison/sols';
 import { toitBrillant } from '../../rendu/maison/toits-riches';
@@ -29,7 +29,7 @@ import { herbe } from '../../rendu/textures';
 import { placer } from '../../rendu/volume';
 import { TUILE, grilleDe, palierEntier } from './camera';
 import { type Maillage, type Tampon, enregistrerOmbre, enregistrerPastilles } from './enregistreur';
-import { MARGE_SOL, type Sujet, angleDe, clePlan, groupeOmbre, largeurRoute, portion, suffixeLumiere } from './sujets';
+import { type Etats, MARGE_SOL, type Sujet, angleDe, clePlan, groupeOmbre, largeurRoute, portion, suffixeLumiere } from './sujets';
 
 /**
  * L'atelier fabrique les images et les mesures d'un sujet. Il tourne dans un ouvrier (Web Worker), donc
@@ -246,20 +246,23 @@ function contenuMaison(plan: PlanMaison, puissances: readonly number[], climat?:
   const ouverte = creerMaison(plan, { opaciteToit: 0, piecesEclairees, meubles });
   const fermee = creerMaison(plan, { opaciteToit: 1, piecesEclairees, meubles });
   const saillies = plan.ouvertures.some((o) => !!FENETRES[o.style ?? '']?.saillie);
+  /** Un enclos accolé se voit aussi quand le toit est fermé. */
+  const libres = estEnMurs(plan) && segmentsMur(plan).some((s) => s.type === 'libre');
   // La lueur sous l'égout est la même pour une avancée : on l'enregistre sans son petit toit, peint à part.
   const bati = sansMursLibres(plan);
   const sansSaillie = saillies || bati !== plan ? creerMaison({ ...bati, ouvertures: bati.ouvertures.map((o) => (FENETRES[o.style ?? '']?.saillie ? { ...o, style: undefined } : o)) }, { opaciteToit: 1, piecesEclairees, meubles }) : fermee;
   const de = (liste: ObjetScene[], couche: Couche): ObjetScene => liste.find((o) => o.couche === couche)!;
-  const b = boite(plan.pieces.flatMap((p) => p.contour.map((q) => tourner(q, plan.angle))));
+  const toitures = boite(plan.pieces.flatMap((p) => p.contour.map((q) => tourner(q, plan.angle))));
+  const b = boite([...plan.pieces.flatMap((p) => p.contour), ...(plan.coins ?? [])].map((q) => tourner(q, plan.angle)));
   const debord = TOITS[plan.toit]?.debord ?? 0.44;
   return {
     groupes: [
       { cle: `${base}/plancher`, objets: [de(ouverte, 'plancher')], boite: agrandir(b, 1.55), nuit: plan.pieces.some((p) => solBrillant(p.sol)) },
-      { cle: `${base}/mur`, objets: [de(ouverte, 'mur')], boite: agrandir(b, saillies ? 1 : 0.45), clarte: true, nuit: plan.ouvertures.some((o) => o.type === 'fenetre' || porteBrillante(PORTES[o.style ?? ''])) || plan.pieces.some((p) => !!MURS[p.mur]?.filet) },
+      { cle: `${base}/mur`, objets: [de(ouverte, 'mur')], boite: agrandir(b, saillies ? 1 : 0.45), clarte: true, nuit: plan.ouvertures.some((o) => o.type === 'fenetre' || porteBrillante(PORTES[o.style ?? ''])) || [...plan.pieces.map((p) => p.mur), ...(plan.murs ?? []).map((m) => m.materiau)].some((m) => !!MURS[m]?.filet) },
       // De jour, sous un toit fermé, les murs ne montrent que les petits toits des avancées.
-      ...(saillies ? [{ cle: `${base}/saillies${cleClimat}`, objets: [de(fermee, 'mur')], boite: agrandir(b, 1), nuit: false, avecToit: true }] : []),
-      { cle: `${base}/toit${cleClimat}`, objets: [de(fermee, 'toit')], boite: agrandir(b, debord + 0.35), nuit: toitBrillant(TOITS[plan.toit]!) },
-      ...(de(fermee, 'toit').brille ? [{ cle: `${base}/reflet${cleClimat}`, objets: [de(fermee, 'toit')], boite: agrandir(b, debord + 0.35), nuit: false, reflet: true }] : []),
+      ...(saillies || libres ? [{ cle: `${base}/saillies${cleClimat}`, objets: [de(fermee, 'mur')], boite: agrandir(b, 1), nuit: false, avecToit: true }] : []),
+      { cle: `${base}/toit${cleClimat}`, objets: [de(fermee, 'toit')], boite: agrandir(toitures, debord + 0.35), nuit: toitBrillant(TOITS[plan.toit]!) },
+      ...(de(fermee, 'toit').brille ? [{ cle: `${base}/reflet${cleClimat}`, objets: [de(fermee, 'toit')], boite: agrandir(toitures, debord + 0.35), nuit: false, reflet: true }] : []),
     ],
     ombres: [
       { groupe: 'B', role: 'mur', objets: [de(ouverte, 'mur')] },
@@ -271,6 +274,47 @@ function contenuMaison(plan: PlanMaison, puissances: readonly number[], climat?:
     pastilles: enregistrerPastilles(de(sansSaillie, 'mur'), NUIT_NOIRE).map((p) => ({ poly: p.poly, couleur: p.couleur, force: Number(p.couleur.match(/,([\d.]+)\)$/)?.[1] ?? 1) })),
   };
 }
+
+/** Maison rouverte : ses sols restent, à ciel ouvert et voilés de gris, en attendant qu'on la referme. */
+export function solsEnAttente(plan: PlanMaison): ObjetScene[] {
+  return (plan.souvenirs ?? []).filter((s) => s.sol).map((s, i) => placer({
+    couche: 'plancher',
+    dessiner(ctx, env) {
+      const contour = s.contour.map(({ x, y }) => ({ x, y }));
+      dessinerSol(ctx, { id: s.id, contour, sol: s.sol }, contour, plan.graine + i * 11, env);
+      ctx.fillStyle = 'rgba(119,114,108,0.34)';
+      ctx.beginPath();
+      contour.forEach((p, k) => (k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+      ctx.closePath();
+      ctx.fill();
+    },
+  }, plan.x, plan.y, plan.angle));
+}
+
+/** Enclos, ruine, bout de mur : les pieds et les murs, avec leur ombre de toute leur hauteur. */
+function contenuMurs(plan: PlanMaison, etats: Etats): Contenu {
+  const base = clePlan(plan).cle;
+  const objets = creerMaison(plan, { opaciteToit: 0, vantaux: false, etats });
+  const b = boite((plan.coins ?? []).map((q) => tourner(q, plan.angle)));
+  const saillies = plan.ouvertures.some((o) => !!FENETRES[o.style ?? '']?.saillie);
+  const de = (couche: Couche): ObjetScene[] => objets.filter((o) => o.couche === couche);
+  const souvenirs = solsEnAttente(plan);
+  return {
+    groupes: [
+      { cle: `n/${base}/plancher`, objets: [...souvenirs, ...de('plancher')], boite: agrandir(b, 1.55), nuit: false, phases: 1 },
+      { cle: `n/${base}/mur`, objets: de('mur'), boite: agrandir(b, saillies ? 1 : 0.6), phases: 1, nuit: plan.ouvertures.some((o) => o.type === 'fenetre' || porteBrillante(PORTES[o.style ?? ''])) || (plan.murs ?? []).some((m) => !!MURS[m.materiau]?.filet) },
+    ],
+    ombres: [{ groupe: 'B', role: 'normal', objets: de('mur') }],
+    lumieres: [], lumieresFermees: [], pastilles: [],
+  };
+}
+
+function contenuBattant(cle: string, plan: PlanMaison, id: string, etat: Etats[string]): Contenu {
+  const o = placerOuvertures(plan).find((q) => q.ouverture.id === id);
+  const c = tourner(o?.centre ?? { x: 0, y: 0 }, plan.angle);
+  return regrouperBattant(cle, creerVantaux(plan, { [id]: etat }, [id]), agrandir({ x0: c.x, y0: c.y, x1: c.x, y1: c.y }, (o?.largeur ?? 0) + 0.7), porteBrillante(PORTES[o?.ouverture.style ?? '']));
+}
+const regrouperBattant = (cle: string, objet: ObjetScene, b: Boite, nuit: boolean): Contenu => ({ groupes: [{ cle: `${cle}/0`, objets: [objet], boite: b, nuit, phases: 1 }], ombres: [], lumieres: [], lumieresFermees: [], pastilles: [] });
 
 /** L'herbe du terrain, puis une marge éteinte qui se fond dans le noir : le joueur voit où finit sa parcelle. */
 export function objetSol(l: number, h: number, graine: number): ObjetScene {
@@ -322,6 +366,10 @@ function preparer(cle: string, s: Sujet): Contenu {
       return contenuTrace(cle, s);
     case 'maison':
       return contenuMaison(s.plan, s.puissances, s.climat, cle.includes('~') ? cle.slice(cle.lastIndexOf('~')) : '');
+    case 'murs':
+      return contenuMurs(s.plan, s.etats);
+    case 'battant':
+      return contenuBattant(cle, s.plan, s.ouvertureId, s.etat);
     case 'sauvage':
       return { ...fixer(regrouper(cle, estRocherSauvage(s.type) ? creerRocherSauvage({ id: `g${s.graine}`, type: s.type, modele: s.modele, x: 0, y: 0, angle: s.angle, echelle: s.echelle }, { climat: s.climat }) : creerExterieur(s.type, 0, 0, s.angle, s))), climat: s.climat };
     case 'lieu': {

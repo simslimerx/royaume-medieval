@@ -8,7 +8,6 @@ import { bouton, h } from '../dom';
 import { indiquerSuite } from '../defilement';
 import { peindreOuNeutre } from '../incidents';
 import { icone } from '../icones';
-import { peindreMursLibres } from '../mursLibres';
 import type { Session } from '../session';
 import { carte } from './etagere';
 import type { Contenu } from './contenus';
@@ -22,9 +21,6 @@ function dessinerPlan(c: HTMLCanvasElement, plan: PlanTout): void {
   rendreScene(c.getContext('2d')!, sceneReference(r.etat, () => 0), envPourHeure(13, { pxParM: echelle }), {
     cx: (b.x0 + b.x1) / 2, cy: (b.y0 + b.y1) / 2, echelle, px: 0, py: 0, largeur: c.width, hauteur: c.height,
   });
-  const g = c.getContext('2d')!;
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  peindreMursLibres(g, r.etat.enceintes, { versEcran: (p) => ({ x: (p.x - (b.x0 + b.x1) / 2) * echelle + c.width / 2, y: (p.y - (b.y0 + b.y1) / 2) * echelle + c.height / 2 }), echelle, nuit: 0 });
 }
 
 export function tiroirPlans(s: Session, peintre: Peintre, o: { tirer(ev: PointerEvent, depart: { x: number; y: number }): void; supprimer(plan: PlanTout): void }): Contenu {

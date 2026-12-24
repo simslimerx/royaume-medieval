@@ -3,6 +3,7 @@ import type { Vec } from '../../rendu/contrat';
 import { type Boite, boite } from '../../rendu/formes';
 import type { Affichage, Cible, CibleNature, EtatJeu, Marque, ZonePeinte } from '../contrat';
 import { seuilsVueLointaine } from '../moteur/camera';
+import { AttenteToits } from './attenteToits';
 import { CameraJeu } from './camera';
 import type { DeuxDoigts, EcouteurGestes } from './gestes';
 import { Partie } from './magasin';
@@ -111,6 +112,8 @@ export class Session implements EcouteurGestes {
   vibrer: (ms: number) => void = () => {};
   /** Regarder : maisons que le joueur a ouvertes. Il les retrouve en revenant de Construire. */
   readonly toits = new Set<string>();
+  /** Toits qui tardent à s'ouvrir, l'intérieur n'étant pas prêt. */
+  readonly attente = new AttenteToits();
   /** Les toits ouverts ont changé ; `premier` : la première maison ouverte. Fourni par la page, qui s'en souvient. */
   toitsChanges: (premier: boolean) => void = () => {};
   /** Le joueur vient de toucher une porte ou des volets : plus besoin de le lui apprendre. */
