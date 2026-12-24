@@ -1,5 +1,5 @@
 import type { Climat, Lieu, Sauvage } from '../../carte/contrat';
-import type { PlanMaison } from '../../modele/plan';
+import { type PlanMaison, estEnMurs } from '../../modele/plan';
 import { ficheExterieur } from '../../donnees/exterieur';
 import { PORTEE_CARREFOUR } from '../../rendu/exterieur';
 import type { Couche, Vec } from '../../rendu/contrat';
@@ -198,7 +198,7 @@ const clesPlan = new WeakMap<PlanMaison, { cle: string; sansAngle: string }>();
 export function clePlan(plan: PlanMaison): { cle: string; sansAngle: string } {
   let c = clesPlan.get(plan);
   if (!c) {
-    const sansAngle = `h|${plan.toit}|${plan.graine}|${JSON.stringify([plan.pieces.map((p) => [p.id, p.sol, p.mur, p.contour.map((q) => [m3(q.x), m3(q.y)])]), plan.ouvertures.map((o) => [o.id, o.type, o.pieceId, o.cote, m3(o.position), m3(o.largeur), o.style ?? 0])])}`;
+    const sansAngle = `h|${plan.toit}|${plan.graine}|${JSON.stringify([plan.pieces.map((p) => [p.id, p.sol, p.mur, p.contour.map((q) => [m3(q.x), m3(q.y)])]), plan.ouvertures.map((o) => [o.id, o.type, o.pieceId, o.cote, m3(o.position), m3(o.largeur), o.style ?? 0, ...(o.murId ? [o.murId, m3(o.surMur ?? 0), o.libre ? 1 : 0] : [])]), ...(estEnMurs(plan) ? [plan.coins.map((q) => [q.id, m3(q.x), m3(q.y)]), plan.murs.map((q) => [q.a, q.b, q.materiau, q.genre ?? 0]), plan.salles.map((q) => [q.id, q.sol, q.cour ? 1 : 0])] : [])])}`;
     c = { sansAngle, cle: `${sansAngle}|${arrondirAngle(plan.angle).toFixed(4)}` };
     clesPlan.set(plan, c);
   }
@@ -240,7 +240,7 @@ export const groupeOmbre = (c: Couche): 'A' | 'B' => (c === 'sol' || c === 'plan
 
 /** Place, autour de l'origine, des pièces qui diffèrent entre deux plans ; null si presque tout a changé. */
 export function zoneModifiee(a: PlanMaison, b: PlanMaison): Boite | null {
-  if (a.angle !== b.angle || a.toit !== b.toit || a.graine !== b.graine || a.pieces.length !== b.pieces.length) return null;
+  if (a.angle !== b.angle || a.toit !== b.toit || a.graine !== b.graine || a.pieces.length !== b.pieces.length || a.murs !== b.murs || a.coins !== b.coins) return null;
   const pts: Vec[] = [];
   const dit = (p: PlanMaison, id: string): string => JSON.stringify([p.pieces.find((q) => q.id === id), p.ouvertures.filter((o) => o.pieceId === id)]);
   for (const p of b.pieces) {

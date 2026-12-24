@@ -2,9 +2,10 @@ import { type EntreeCatalogue, entreesDe, listerCatalogue } from '../../../catal
 import type { Peintre } from '../../../catalogue/peintre';
 import { ficheExterieur } from '../../../donnees/exterieur';
 import { ficheMobilier } from '../../../donnees/mobilier';
+import { SOLS } from '../../../donnees/materiaux';
 import { MEUBLES } from '../../../donnees/meubles';
 import type { EtatJeu } from '../../contrat';
-import { HABITUDES, HABITUDES_VOLETS, type PlanMaison, type ResultatDetaille, habitudeDe, habitudeVoletsDe, reglerHabitude, reglerHabitudeVolets, batiDe, changerMateriauMur, changerMeuble, estRoute, changerMur, changerSol, changerStyleOuverture, changerToit, estPortillon, longueurTexte, maisonDe, pieceDe, typeDuStyle } from '../../../modele';
+import { HABITUDES, HABITUDES_VOLETS, type PlanMaison, type ResultatDetaille, habitudeDe, habitudeVoletsDe, reglerHabitude, reglerHabitudeVolets, batiDe, changerMateriauMur, changerMeuble, estRoute, changerMur, changerSol, changerStyleOuverture, changerToit, SANS_SOL, estHalle, estPortillon, longueurTexte, maisonDe, pieceDe, typeDuStyle } from '../../../modele';
 import { contexte } from '../actions';
 import { indiquerSuite } from '../defilement';
 import { bouton, boutonIcone, h, presser } from '../dom';
@@ -25,7 +26,8 @@ export function enMain(e: EntreeCatalogue, modele?: number): Main {
   const choix = modele === undefined ? { modele: 0 } : { modele, fixe: true };
   switch (e.source) {
     case 'meuble': return { genre: 'meuble', type: e.id, ...choix };
-    case 'sol': case 'mur': case 'toit': return { genre: 'materiau', source: e.source, id: e.id };
+    case 'sol': return { genre: 'sol' };
+    case 'mur': case 'toit': return { genre: 'materiau', source: e.source, id: e.id };
     case 'ouverture': return { genre: 'ouverture', type: typeDuStyle(e.id) ?? 'porte', style: e.id };
     default: return { genre: e.taille?.forme === 'trace' ? 'trace' : 'exterieur', type: e.id, ...choix };
   }
@@ -123,16 +125,26 @@ export function tiroirMateriaux(s: Session, peintre: Peintre, source: 'sol' | 'm
     if (!partout && p) return changerMateriauMur(etat, p.maisonId, id, p.murId);
     return !partout && c.pieceId ? changerMur(etat, c.maisonId, c.pieceId, id) : changerMateriauMur(etat, c.maisonId, id);
   };
-  const cartes = entrees.filter((e) => e.source === source).map((e) => carte({
+  // Les sols du dehors conviennent aussi à une pièce, mais ils viennent en dernier.
+  const dehors = (e: EntreeCatalogue): number => Number(source === 'sol' && !!SOLS[e.id]?.dehors);
+  const cartes = entrees.filter((e) => e.source === source).sort((x, y) => dehors(x) - dehors(y)).map((e) => carte({
     cle: e.id, nom: e.nom, sous: niveauDe(e), dessin: vignette(peintre, e),
     choisir() {
       const c = cible();
-      if (!c) return s.prendre(enMain(e));
+      if (!c) return source === 'sol' ? s.prendreSol(e.id) : s.prendre(enMain(e));
       const { etat } = s.partie;
       const r = source === 'toit' ? changerToit(etat, c.maisonId, e.id) : source === 'sol' ? changerSol(etat, c.maisonId, c.pieceId ?? '', e.id) : peindreMurs(e.id);
       if (s.appliquer(r, false)) s.materiaux = { ...s.materiaux, [source]: e.id };
     },
   }));
+  // Une halle n'a pas besoin de sol : on y marche sur l'herbe, ou sur ce qu'on y peint.
+  const sansSol = source === 'sol' ? carte({
+    cle: SANS_SOL, nom: 'Sans sol', sous: 'Comme dehors', dessin: h('div', 'vignette herbe'),
+    choisir() {
+      const c = cible();
+      if (c?.pieceId) s.appliquer(changerSol(s.partie.etat, c.maisonId, c.pieceId, SANS_SOL), false);
+    },
+  }) : null;
   const portees = [false, true].map((tout) => bouton('', () => {
     partout = tout;
     s.version++;
@@ -142,11 +154,15 @@ export function tiroirMateriaux(s: Session, peintre: Peintre, source: 'sol' | 'm
   barre.setAttribute('aria-label', 'Quels murs');
   return {
     titre: { sol: 'Sol de la pièce', mur: 'Matériau des murs', toit: 'Toit de la maison' }[source],
-    corps: source === 'mur' ? h('div', 'avec-onglets', barre, h('div', 'rayon', etagere(cartes))) : etagere(cartes),
+    corps: source === 'mur' ? h('div', 'avec-onglets', barre, h('div', 'rayon', etagere(cartes))) : etagere([...(sansSol ? [sansSol] : []), ...cartes]),
     rafraichir() {
       const c = cible();
       const m = c && batiDe(s.partie.etat, c.maisonId);
       const p = c?.pieceId ? pieceDe(s.partie.etat, c.maisonId, c.pieceId) : null;
+      if (sansSol) {
+        sansSol.element.hidden = !(m && c?.pieceId && estHalle(m, c.pieceId));
+        presser(sansSol.element, p?.sol === SANS_SOL);
+      }
       if (source !== 'mur') return marquer(cartes, source === 'toit' ? m?.toit : p?.sol);
       const un = pan();
       const seul = un ? 'Ce mur' : c?.pieceId ? 'Cette pièce' : '';
@@ -161,7 +177,20 @@ export function tiroirMateriaux(s: Session, peintre: Peintre, source: 'sol' | 'm
   };
 }
 
-/** L'outil Mur : mur plein ou muret, et son matériau. Le tiroir reste ouvert jusqu'au premier toucher sur la carte. */
+/** L'outil Sol : la matière à peindre, celles du dehors en tête. Le tiroir reste ouvert jusqu'au premier toucher sur la carte. */
+export function tiroirOutilSol(s: Session, peintre: Peintre): Contenu {
+  const cartes = entrees.filter((e) => e.source === 'sol').sort((x, y) => Number(!!SOLS[y.id]?.dehors) - Number(!!SOLS[x.id]?.dehors)).map((e) => carte({
+    cle: e.id, nom: e.nom, sous: niveauDe(e), dessin: vignette(peintre, e),
+    choisir() {
+      s.brosse.sol = e.id;
+      if (s.brosse.mode === 'gommer') s.brosse.mode = 'peindre';
+      s.version++;
+    },
+  }));
+  return { titre: 'Sol à peindre', corps: etagere(cartes), rafraichir: () => marquer(cartes, s.brosse.mode === 'gommer' ? null : s.brosse.sol) };
+}
+
+/** L'outil Mur : mur plein, muret ou poteaux, et son matériau. Le tiroir reste ouvert jusqu'au premier toucher sur la carte. */
 export function tiroirOutilMur(s: Session, peintre: Peintre): Contenu {
   const cartes = entrees.filter((e) => e.source === 'mur').map((e) => carte({
     cle: e.id, nom: e.nom, sous: niveauDe(e), dessin: vignette(peintre, e),
@@ -170,8 +199,8 @@ export function tiroirOutilMur(s: Session, peintre: Peintre): Contenu {
       s.version++;
     },
   }));
-  const hauteurs = ([['Mur plein', false], ['Muret', true]] as const).map(([nom, muret]) => ({ muret, b: bouton('', () => {
-    s.muret = muret;
+  const hauteurs = ([['Mur plein', null], ['Muret', 'muret'], ['Poteaux', 'poteaux']] as const).map(([nom, genre]) => ({ genre, b: bouton('', () => {
+    s.hauteur = genre;
     s.version++;
   }, nom) }));
   const barre = h('div', 'onglets', ...hauteurs.map((x) => x.b));
@@ -181,7 +210,7 @@ export function tiroirOutilMur(s: Session, peintre: Peintre): Contenu {
     titre: 'Mur à tracer',
     corps: h('div', 'avec-onglets', barre, h('div', 'rayon', etagere(cartes))),
     rafraichir() {
-      hauteurs.forEach(({ b, muret }) => presser(b, muret === s.muret));
+      hauteurs.forEach(({ b, genre }) => presser(b, genre === s.hauteur));
       marquer(cartes, s.materiaux.mur ?? 'bois');
     },
   };

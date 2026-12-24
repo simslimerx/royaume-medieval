@@ -33,7 +33,7 @@ const MUR = 0.17;
 /** Quatre pièces autour d'une grande salle ; tout ce qu'elle contient suit son rang. */
 function demeure(n: number): PlanTout {
   const rect = (x0: number, y0: number, x1: number, y1: number): Vec[] => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
-  const sols = Object.keys(SOLS).filter((id) => SOLS[id]!.niveau <= n).sort((a, b) => SOLS[b]!.niveau - SOLS[a]!.niveau);
+  const sols = Object.keys(SOLS).filter((id) => SOLS[id]!.niveau <= n && !SOLS[id]!.dehors).sort((a, b) => SOLS[b]!.niveau - SOLS[a]!.niveau);
   const mur = meilleur(MURS, n);
   const style = (type: 'porte' | 'fenetre'): string => meilleur(OUVERTURES, n, (id) => typeDuStyle(id) === type);
   const [porte, fenetre] = [style('porte'), style('fenetre')];

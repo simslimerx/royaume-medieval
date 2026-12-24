@@ -163,8 +163,8 @@ function plancher(sol: string, zone: Vec[], c: Cadre, graine: number, lampe: boo
 }
 
 /** Le matériau d'un niveau donné, ou le meilleur en dessous : une chaumière n'a pas de sol en marbre. */
-function assorti(liste: Readonly<Record<string, { id: string; niveau: number }>>, niveau = 1): string {
-  const tous = Object.values(liste).sort((a, b) => a.niveau - b.niveau);
+function assorti(liste: Readonly<Record<string, { id: string; niveau: number; dehors?: true }>>, niveau = 1): string {
+  const tous = Object.values(liste).filter((m) => !m.dehors).sort((a, b) => a.niveau - b.niveau);
   return (tous.filter((m) => m.niveau <= niveau).pop() ?? tous[0]!).id;
 }
 

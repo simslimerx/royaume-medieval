@@ -213,6 +213,8 @@ const solsBrillants = new Map<string, boolean>();
  * une fois par matériau, en peignant une petite pièce et en regardant s'il consulte la nuit.
  */
 export function solBrillant(sol: string): boolean {
+  // Une halle ou une galerie n'a pas de sol à elle : on y voit l'herbe.
+  if (!sol) return false;
   let brillant = solsBrillants.get(sol);
   if (brillant === undefined) {
     const contour = rectangle(1.5, 1.5, 3, 3);

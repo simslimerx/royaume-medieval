@@ -1,5 +1,5 @@
 import type { Cible, CibleMur, EtatJeu } from '../contrat';
-import { batiDe, batis, contourCible, estRoute, murExiste } from '../../modele';
+import { batiDe, batis, contourCible, estHalle, estRoute, murExiste } from '../../modele';
 import { estAccroche } from './outils/mural';
 import type { Onglet } from './outils/types';
 
@@ -19,6 +19,12 @@ export const enMaison = (c: Choisie): Choisie => (c.genre === 'piece' ? { genre:
 export const nombrePieces = (etat: EtatJeu, maisonId: string): number => {
   const m = batiDe(etat, maisonId);
   return m?.salles?.filter((x) => !x.cour).length ?? m?.pieces.length ?? 0;
+};
+
+/** Parmi elles, celles qui n'ont pas de murs de tous les côtés : halles, galeries, porches. */
+export const nombreHalles = (etat: EtatJeu, maisonId: string | undefined): number => {
+  const m = maisonId === undefined ? undefined : batiDe(etat, maisonId);
+  return m?.salles?.filter((x) => !x.cour && estHalle(m, x.id)).length ?? 0;
 };
 
 export class Selection {

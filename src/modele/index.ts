@@ -5,6 +5,7 @@ export { etatDeDemonstration } from './demonstration';
 export type { Faute, ResultatDetaille } from './resultat';
 export type { Coin, GenreMur, Habitude, HabitudeVolets, Mur, Ouverture, OuverturePlacee, Piece, PlanMaison, PlanMurs, Salle, SalleOuverte, SegmentMur } from './plan';
 export { SANS_SOL, estEnMurs, placerOuvertures, segmentsMur } from './plan';
+export { estHalle, facade } from './halles';
 export { versLocal, versMonde } from './geometrie';
 export { LARGEURS } from './assemblage';
 export { PORTEE_MURALE, estMeubleMural } from './muraux';
@@ -41,7 +42,7 @@ export { murSous } from './ouvertures';
 export type { BattantLu, EtatsOuvertures, Moment, OuvertSurDehors, Passant } from './portes';
 export {
   HABITUDES, HABITUDES_VOLETS, HABITUDE_DEFAUT, HABITUDE_VOLETS_DEFAUT, PROPRIETAIRE_JOUEUR, REGLES_PORTES, aDesVolets, barreeSelon, barrerPorte, basculerBattant, battantDe, battantSous, battantsDe, debarrerPorte,
-  estHabitant, etatsOuvertures, faitNuit, fermerBattant, habitudeDe, habitudeVoletsDe, heureCoucher, maisonOccupee, ouvertSurDehors, ouvrirBattant, ouvrirPour, peutPasser, proprietaireDe, refermerApres,
+  estHabitant, etatsOuvertures, faitNuit, fermerBattant, habitudeDe, habitudeVoletsDe, heureCoucher, lieuSous, maisonOccupee, ouvertSurDehors, ouvrirBattant, ouvrirPour, peutPasser, proprietaireDe, refermerApres,
   reglerHabitude, reglerHabitudeVolets, voletsFermesSelon,
 } from './portes';
 export type { ApparenceMeuble } from './meubles';

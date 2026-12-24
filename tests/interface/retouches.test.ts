@@ -127,11 +127,11 @@ describe('un mur de maison', () => {
   it('matériau de ce mur seulement, et muret qui rouvre puis referme', () => {
     const t = maison();
     t.toucher(11, 9);
-    faire(t, 'hauteur');
+    faire(t, 'en-muret');
     expect(t.s.message?.texte).toBe('Cette maison n’est plus fermée.');
     expect([etat(t).maisons.length, etat(t).enceintes!.length, t.s.selection.partie?.genre]).toEqual([0, 1, 'pan']);
     expect(actions(t)).not.toContain('fenetre');
-    faire(t, 'hauteur');
+    faire(t, 'en-plein');
     expect(etat(t).maisons).toHaveLength(1);
   });
 
@@ -232,7 +232,7 @@ describe('portes, fenêtres et passages', () => {
 
   it('un passage en main se pose sur un muret d’enclos', () => {
     const t = telephone();
-    t.s.muret = true;
+    t.s.hauteur = 'muret';
     t.murs([[6, 9], [11, 9], [11, 13], [6, 13], [6, 9]]);
     faire(t, 'terminer');
     faire(t, 'porte');
@@ -248,7 +248,7 @@ describe('portes, fenêtres et passages', () => {
 
 it('un muret reçoit un portillon, sans changer la porte des maisons', () => {
   const t = telephone();
-  t.s.muret = true;
+  t.s.hauteur = 'muret';
   t.murs([[6, 9], [11, 9], [11, 13], [6, 13], [6, 9]]);
   t.s.prendre(null);
   t.toucher(8.5, 9);
@@ -258,7 +258,7 @@ it('un muret reçoit un portillon, sans changer la porte des maisons', () => {
   expect(t.s.styles.porte).toBe('porte_planches');
   // En main, il est refusé par un mur plein, avec sa phrase.
   faire(t, 'porte');
-  t.s.muret = false;
+  t.s.hauteur = null;
   const u = maison();
   u.s.prendre({ genre: 'ouverture', type: 'porte', style: 'portillon_lattes' });
   u.toucher(8.5, 7);

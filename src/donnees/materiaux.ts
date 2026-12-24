@@ -12,9 +12,11 @@ interface Materiau {
 }
 
 export interface MateriauSol extends Materiau {
-  texture: 'terre' | 'planches' | 'dalles' | 'carreaux' | 'parquet' | 'damier' | 'emailles' | 'marbre' | 'mosaique' | 'cabochons' | 'panneaux' | 'marqueterie' | 'marqueterie_doree' | 'dalles_polies' | 'marbres';
+  texture: 'terre' | 'planches' | 'dalles' | 'carreaux' | 'parquet' | 'damier' | 'emailles' | 'marbre' | 'mosaique' | 'cabochons' | 'panneaux' | 'marqueterie' | 'marqueterie_doree' | 'dalles_polies' | 'marbres' | 'gravier' | 'paves';
   /** Largeur d'une planche, taille d'une dalle ou d'un carreau (m). */
   taille: number;
+  /** Fait d'abord pour les cours et les allées : permis dans une pièce, mais le jeu ne l'y met pas de lui-même. */
+  dehors?: true;
   /** Seconde couleur : pose en damier. */
   teinte2?: string;
   /** Pose décalée, comme des briques. */
@@ -83,9 +85,11 @@ const parId = <T extends { id: string }>(liste: T[]): Readonly<Record<string, T>
 
 export const SOLS = parId<MateriauSol>([
   { id: 'terre_battue', nom: 'Terre battue', niveau: 1, texture: 'terre', teinte: melanger(PALETTE.terre, PALETTE.terreClaire, 0.55), usure: 0.45, taille: 1 },
+  { id: 'gravier', nom: 'Gravier', niveau: 1, texture: 'gravier', teinte: '#c4b18d', usure: 0.3, taille: 0.1, dehors: true },
   { id: 'bois', nom: 'Plancher de bois', niveau: 2, texture: 'planches', teinte: PALETTE.boisDore, usure: 0.35, taille: 0.27 },
   { id: 'pierre', nom: 'Dalles de pierre', niveau: 3, texture: 'dalles', teinte: PALETTE.pierre, usure: 0.4, taille: 0.55, irregularite: 0.75 },
   { id: 'brique', nom: 'Brique', niveau: 4, texture: 'carreaux', teinte: PALETTE.brique, usure: 0.45, taille: 0.2, decale: true },
+  { id: 'paves', nom: 'Pavés de pierre', niveau: 4, texture: 'paves', teinte: '#aba393', usure: 0.35, taille: 0.24, dehors: true },
   { id: 'parquet', nom: 'Parquet ciré', niveau: 5, texture: 'parquet', teinte: '#c98a3e', teintes: ['#7d4a28'], usure: 0.2, taille: 0.62, bordure: 0.3 },
   { id: 'carreaux', nom: 'Carreaux', niveau: 6, texture: 'cabochons', teinte: '#bd6d47', teintes: ['#383440', '#d8bf97'], usure: 0.35, taille: 0.5, bordure: 0.24 },
   { id: 'damier', nom: 'Damier de pierre', niveau: 7, texture: 'damier', teinte: '#ddd3bd', teintes: ['#3d3842'], usure: 0.25, taille: 0.52, bordure: 0.36 },

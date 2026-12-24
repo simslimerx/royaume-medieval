@@ -1,4 +1,5 @@
 import type { Vec } from '../rendu/contrat';
+import { hallesDe } from './halles';
 import { decouper } from './faces';
 import { type Graphe, type Numeroteur, deduireSalles, normaliserMurs } from './graphe';
 import { aire, centreDeGravite, contient, distance, projeter } from './geometrie';
@@ -27,8 +28,8 @@ function materiauDominant(plan: Pick<PlanMurs, 'coins' | 'murs'>, salle: Salle, 
   return [...longueurs].reduce((x, y) => (y[1] > x[1] + 1e-9 ? y : x))[0];
 }
 
-/** Retrouve la pièce et le côté qui portent l'ouverture, pour les lecteurs d'aujourd'hui. `pieceId` est vide sur un mur libre. */
-function situer(o: Ouverture, pieces: readonly Piece[], coins: ReadonlyMap<string, Coin>, murs: ReadonlyMap<string, Mur>): Ouverture {
+/** Retrouve la pièce et le côté qui portent l'ouverture, pour les lecteurs d'aujourd'hui. Null sur un mur libre. */
+function situer(o: Ouverture, pieces: readonly Piece[], coins: ReadonlyMap<string, Coin>, murs: ReadonlyMap<string, Mur>): Ouverture | null {
   const m = murs.get(o.murId!)!;
   const [a, b] = [coins.get(m.a)!, coins.get(m.b)!];
   const t = o.surMur ?? 0.5;
@@ -41,7 +42,8 @@ function situer(o: Ouverture, pieces: readonly Piece[], coins: ReadonlyMap<strin
       if (x.d <= TOLERANCE && (!mieux || (x.d < mieux.d - 1e-6 && mieux.pieceId === q.id))) mieux = { pieceId: q.id, cote, position: x.t, d: x.d };
     });
   }
-  const { pieceId, cote, position } = (mieux as { pieceId: string; cote: number; position: number } | null) ?? { pieceId: '', cote: 0, position: t };
+  if (!mieux) return null;
+  const { pieceId, cote, position } = mieux as { pieceId: string; cote: number; position: number };
   return { ...o, pieceId, cote, position };
 }
 
@@ -58,9 +60,13 @@ export function deriver(plan: PlanMaison, g: Graphe, salles: Salle[]): PlanMurs 
   const couvertes = salles.filter((s) => !s.cour);
   const [vus, mitoyens] = [new Set<string>(), new Set<string>()];
   for (const m of couvertes.flatMap((s) => s.murs)) (vus.has(m) ? mitoyens : vus).add(m);
+  // Le mur devant une halle reste la façade de la pièce, et une porte entre les deux est celle de la pièce.
+  const halles = hallesDe({ murs: g.murs, salles });
+  const devant = new Set(couvertes.filter((s) => halles.has(s.id)).flatMap((s) => s.murs));
+  if (halles.size) for (const m of couvertes.filter((s) => !halles.has(s.id)).flatMap((s) => s.murs)) if (devant.has(m)) mitoyens.delete(m);
   const pieces = couvertes.flatMap((s) => piecesDe(g, s, mitoyens));
   const [coins, murs] = [new Map(g.coins.map((c) => [c.id, c])), new Map(g.murs.map((m) => [m.id, m]))];
-  return { ...plan, coins: g.coins, murs: g.murs, salles, pieces, ouvertures: g.ouvertures.map((o) => situer(o, pieces, coins, murs)) };
+  return { ...plan, coins: g.coins, murs: g.murs, salles, pieces, ouvertures: g.ouvertures.map((o) => situer(o, pieces.filter((p) => !halles.has(p.salle ?? p.id)), coins, murs) ?? situer(o, pieces, coins, murs) ?? { ...o, pieceId: '', cote: 0, position: o.surMur ?? 0.5 }) };
 }
 
 /**

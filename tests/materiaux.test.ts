@@ -77,7 +77,7 @@ const dessin = (o: ObjetScene, px = 48): string[] => {
 
 describe('données des matériaux et des ouvertures', () => {
   for (const [nom, liste, ordre] of [
-    ['sols', SOLS, 'terre_battue bois pierre brique parquet carreaux damier carreaux_emailles parquet_panneaux dalles_cabochons marbre parquet_marquete mosaique_lapis parquet_royal marbre_couleurs'],
+    ['sols', SOLS, 'terre_battue gravier bois pierre brique paves parquet carreaux damier carreaux_emailles parquet_panneaux dalles_cabochons marbre parquet_marquete mosaique_lapis parquet_royal marbre_couleurs'],
     ['murs', MURS, 'bois torchis colombages pierre brique pierre_taille marbre'],
     ['toits', TOITS, 'chaume bardeaux lauzes tuiles tuiles_brunes ardoise tuiles_vernissees plomb cuivre toit_dore'],
     ['portes', PORTES, 'porte_planches porte_cloutee porte_chene porte_double porte_ferree'],

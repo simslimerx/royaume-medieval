@@ -4,11 +4,12 @@ import { hacher } from '../alea';
 import type { Env, Vec } from '../contrat';
 import { petitsTraits } from '../encre';
 import { type Boite, boite, ovale, tourner } from '../formes';
-import { PALETTE, eclaircir, varierDe } from '../palette';
-import { carreaux, dallesIrregulieres, planches, terreBattue, voilePeint } from '../textures';
+import { type Galet, PAS_GALETS, formeGalet, galet, peindreGalets } from '../exterieur/routes-matieres';
+import { PALETTE, assombrir, eclaircir, varierDe } from '../palette';
+import { blocsPierre, carreaux, dallesIrregulieres, planches, terreBattue, voilePeint } from '../textures';
 import { ombreInterne } from '../volume';
-import { dessinerSolRiche } from './sols-riches';
-import { convexe, mesurer } from './textures-riches';
+import { dessinerMotifRiche, dessinerSolRiche } from './sols-riches';
+import { convexe, dansRepere, mesurer } from './textures-riches';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -27,10 +28,26 @@ export function orientation(contour: readonly Vec[]): number {
   return angle > Math.PI / 2 + 1e-6 ? angle - Math.PI : angle <= -Math.PI / 2 + 1e-6 ? angle + Math.PI : angle;
 }
 
+/** Lit de terre claire sous une couche serrée de cailloux, les mêmes que ceux des chemins. */
+function gravier(ctx: Ctx, poly: readonly Vec[], o: { graine: number; usure: number; teinte: string }): void {
+  terreBattue(ctx, poly, { graine: o.graine, usure: 0, teinte: assombrir(o.teinte, 0.16) });
+  dansRepere(ctx, poly, { x: 0, y: 0 }, 0, (b, px) => {
+    if (px < 14) return;
+    const galets: Galet[] = [];
+    for (let u = Math.floor(b.x0 / PAS_GALETS) - 2; u * PAS_GALETS < b.x1 + PAS_GALETS; u++) {
+      for (let v = Math.floor(b.y0 / PAS_GALETS) - 2; v * PAS_GALETS < b.y1 + PAS_GALETS; v++) galets.push(formeGalet(u, v, galet(u, v)));
+    }
+    peindreGalets(ctx, galets, o.teinte);
+  });
+  voilePeint(ctx, poly, { graine: o.graine, force: 0.2, taille: 4 });
+}
+
 function texturer(ctx: Ctx, m: MateriauSol, poly: readonly Vec[], angle: number, graine: number): void {
   const o = { graine, angle, usure: m.usure, teinte: varierDe(m.teinte, hacher(graine, 1), hacher(graine, 2), 0.06) };
   if (m.texture === 'planches') planches(ctx, poly, { ...o, largeur: m.taille });
   else if (m.texture === 'dalles') dallesIrregulieres(ctx, poly, { ...o, taille: m.taille, irregularite: m.irregularite, mousse: 0 });
+  else if (m.texture === 'paves') blocsPierre(ctx, poly, { ...o, largeur: m.taille * 1.3, hauteur: m.taille });
+  else if (m.texture === 'gravier') gravier(ctx, poly, o);
   else if (m.texture === 'carreaux') carreaux(ctx, poly, { ...o, taille: m.taille, teinte2: m.teinte2, decale: m.decale });
   else {
     terreBattue(ctx, poly, o);
@@ -65,4 +82,12 @@ export function dessinerSol(ctx: Ctx, piece: Pick<Piece, 'contour' | 'sol'> & Pa
   ctx.restore();
   ombreInterne(ctx, interieur, 0.62, 0.34);
   ombreInterne(ctx, interieur, 0.16, 0.42);
+}
+
+/** La matière d'un sol sur toute une zone, sans rien de ce qui dit « pièce ». À découper par l'appelant ; rien n'y dépend de la zone. */
+export function dessinerRevetement(ctx: Ctx, m: MateriauSol, zone: Boite, graine: number, env?: Env): void {
+  const poly = [{ x: zone.x0, y: zone.y0 }, { x: zone.x1, y: zone.y0 }, { x: zone.x1, y: zone.y1 }, { x: zone.x0, y: zone.y1 }];
+  if (dessinerMotifRiche(ctx, m, poly, graine, env)) return;
+  if (m.texture === 'terre') terreBattue(ctx, poly, { graine, usure: m.usure, teinte: varierDe(m.teinte, hacher(graine, 1), hacher(graine, 2), 0.06) });
+  else texturer(ctx, m, poly, 0, graine);
 }

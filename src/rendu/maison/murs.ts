@@ -4,7 +4,7 @@ import { hacher } from '../alea';
 import type { Vec } from '../contrat';
 import { TRAIT, contourEncre, ligneEncre } from '../encre';
 import { rectangle } from '../formes';
-import { PALETTE, assombrir, eclaircir, varierDe } from '../palette';
+import { PALETTE, assombrir, eclaircir, melanger, varierDe } from '../palette';
 import { blocsPierre, planches } from '../textures';
 import { biseau } from '../volume';
 import { chainage, contourPropre, corpsRiche, estMaconne, poteauRiche, teinteTaille } from './murs-riches';
@@ -243,20 +243,43 @@ export interface Poteau {
   materiau: MateriauMur;
   /** Il tient un mur qui n'est sous aucun toit. */
   libre: boolean;
+  /** Il est d'une rangée de poteaux, sans mur. */
+  seul: boolean;
 }
 /** Plus grand écart entre deux poteaux d'une rangée (m). */
-const TRAVEE = 2.4;
+const TRAVEE = 3;
+
+/** Pilier d'une halle : de pierre si le mur l'est, même là où les angles d'un mur plein sont tenus par du bois. */
+function pilier(m: MateriauMur): Pick<Poteau, 'teinte' | 'materiau'> {
+  if (m.poteau.style || !estMaconne(m.texture)) return { teinte: m.poteau.teinte, materiau: m };
+  return { teinte: teinteTaille(m), materiau: { ...m, poteau: { ...m.poteau, style: 'bloc', teinte: teinteTaille(m) } } };
+}
+
+/** Sablière : la poutre qui court d'un poteau à l'autre sous le toit. Un trait fin : on doit voir ce qui est dessous. */
+export function dessinerSabliere(ctx: Ctx, m: MurTrace, graine: number): void {
+  if (plein(m.segment)) return;
+  const l = 0.095;
+  dansMur(ctx, m, () => {
+    const q = rectangle(m.longueur / 2, 0, m.longueur, l);
+    const teinte = estMaconne(m.materiau.texture) ? melanger(PALETTE.bois, PALETTE.boisFonce, 0.35) : m.materiau.poteau.teinte;
+    planches(ctx, q, { graine, teinte, largeur: l, longueur: 3.2, usure: 0.3 });
+    biseau(ctx, q, 0.025, 0.8);
+    contourEncre(ctx, q, { ep: TRAIT.fin, graine });
+  });
+}
 
 /** Poteaux : aux jonctions et aux bouts de mur, qu'ils ferment, puis le long des murs trop longs. */
 export function poteaux(noeuds: readonly Noeud[], murs: readonly MurTrace[]): Poteau[] {
   const res = noeuds.map((n): Poteau => {
     const hauts = n.murs.filter((m) => m.segment.genre !== 'muret');
     const muret = !hauts.length;
-    const ici = muret ? n.murs : hauts;
+    // Une rangée de poteaux qui part d'un mur ne change rien au poteau de ce mur.
+    const murs = hauts.filter((m) => plein(m.segment));
+    const ici = muret ? n.murs : murs.length ? murs : hauts;
     const libre = ici.some((m) => m.segment.type === 'libre');
     const dehors = ici.filter((m) => m.segment.type !== 'cloison');
     // Deux matériaux se rejoignent : le mur le plus épais donne le poteau. Là où une cloison s'appuie, c'est le premier mur.
-    const maitre = libre || dehors.length === n.murs.length
+    const maitre = libre || dehors.length === ici.length && ici.length === n.murs.length
       ? dehors.reduce((x, y) => (materiauMur(y.segment.mur).epaisseur > materiauMur(x.segment.mur).epaisseur ? y : x), dehors[0] ?? ici[0]!)
       : (dehors[0] ?? ici[0]!);
     const mat = materiauMur(maitre.segment.mur);
@@ -271,13 +294,13 @@ export function poteaux(noeuds: readonly Noeud[], murs: readonly MurTrace[]): Po
       if (c > 0.05 && c < 0.98) angle = Math.atan2(u!.vers.y + v.vers.y, u!.vers.x + v.vers.x);
     }
     const seuls = ici.every((m) => m.segment.genre === 'poteaux');
-    return { p: n.p, angle, taille: mat.poteau.taille * (muret ? 0.68 : dehors.length && !seuls ? 1 : 0.75), teinte: mat.poteau.teinte, materiau: mat, libre };
+    return { p: n.p, angle, taille: mat.poteau.taille * (muret ? 0.68 : dehors.length && !seuls ? 1 : 0.75), ...(seuls ? pilier(mat) : { teinte: mat.poteau.teinte, materiau: mat }), libre, seul: seuls };
   });
   for (const m of murs) {
     const { taille, teinte } = m.materiau.poteau;
-    const en = (s: number, t: number): Poteau => ({ p: { x: m.segment.a.x + Math.cos(m.angle) * s, y: m.segment.a.y + Math.sin(m.angle) * s }, angle: m.angle, taille: t, teinte, materiau: m.materiau, libre: m.segment.type === 'libre' });
+    const en = (s: number, t: number): Poteau => ({ p: { x: m.segment.a.x + Math.cos(m.angle) * s, y: m.segment.a.y + Math.sin(m.angle) * s }, angle: m.angle, taille: t, ...(m.segment.genre === 'poteaux' ? pilier(m.materiau) : { teinte, materiau: m.materiau }), libre: m.segment.type === 'libre', seul: m.segment.genre === 'poteaux' });
     if (m.segment.genre === 'poteaux') {
-      const n = Math.ceil(m.longueur / TRAVEE);
+      const n = Math.max(1, Math.ceil(m.longueur / TRAVEE - 0.02));
       for (let k = 1; k < n; k++) res.push(en((m.longueur * k) / n, taille * 0.75));
       continue;
     }

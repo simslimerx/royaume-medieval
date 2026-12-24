@@ -1,19 +1,24 @@
-import { MURS } from '../../donnees/materiaux';
-import { contourCible } from '../../modele';
+import { MURS, SOLS } from '../../donnees/materiaux';
+import { contourCible, solPeintEn } from '../../modele';
 import type { Vec } from '../../rendu/contrat';
-import type { Affichage, Marque } from '../contrat';
+import { type Affichage, COTE_DALLE, type Marque } from '../contrat';
+import { PeintreDallages } from './dallages';
 import { h } from './dom';
+import { mesuresSol, rondBrosse } from './outils/brosse';
 import { EPAISSEUR_MURET, peindreMursLibres } from './mursLibres';
 import { direAimants, enMetres } from './outils/suivi';
 import type { Session } from './session';
 
 /**
  * Le calque de l'outil Mur, par-dessus la scène : le mur qu'on vise, ses repères et leur mot, les coins posés, la porte proposée.
- * Il dessine aussi, simplement, les murs libres (`etat.enceintes`) tant que le moteur ne les peint pas lui-même.
+ * Il dessine aussi les murs libres (`etat.enceintes`) et le sol peint dehors (`etat.dallages`) tant que le moteur ne les peint pas lui-même.
  */
 
 /** À mettre à faux dès que le moteur peint `etat.enceintes`. */
 const MURS_LIBRES_ICI = true;
+
+/** À mettre à faux dès que le moteur peint `etat.dallages`. */
+const DALLAGES_ICI = true;
 
 const OR = '#f0c04a';
 const CREME = '#fff6e0';
@@ -32,6 +37,14 @@ export function creerCalque(s: Session): Calque {
   const g = element.getContext('2d')!;
   let vu: unknown[] = [];
   let plein = false;
+  const sols = new PeintreDallages();
+  const numeros = new WeakMap<object, number>();
+  let prochain = 0;
+  /** Un numéro par liste : elle change de référence quand son contenu change. */
+  const numero = (x: object): number => {
+    if (!numeros.has(x)) numeros.set(x, ++prochain);
+    return numeros.get(x)!;
+  };
 
   const ecran = (p: Vec): Vec => s.camera.versEcran(p);
   const ligne = (points: readonly Vec[], couleur: string, ep: number, o: { ferme?: boolean; tirets?: number[]; bout?: CanvasLineCap } = {}): void => {
@@ -89,6 +102,31 @@ export function creerCalque(s: Session): Calque {
     }
   };
 
+  /** Le trait de l'outil Sol : les cases qu'il changerait, celles qu'il laisse, et le rond du pinceau. */
+  const peindreTrait = (): void => {
+    const { brosse: b, camera } = s;
+    if (s.main?.genre !== 'sol') return;
+    const c = COTE_DALLE * camera.vue.echelle;
+    const cases = (liste: readonly { x: number; y: number }[], teinte: string, alpha: number): void => {
+      g.beginPath();
+      for (const k of liste) { const q = ecran({ x: k.x * COTE_DALLE, y: k.y * COTE_DALLE }); g.rect(q.x, q.y, c + 0.5, c + 0.5); }
+      g.globalAlpha = alpha;
+      g.fillStyle = teinte;
+      g.fill();
+      g.globalAlpha = 1;
+    };
+    if (b.devis) {
+      cases(b.devis.refusees, ROUGE, 0.3);
+      if (b.mode === 'gommer') cases(b.devis.acceptees, '#4f7f34', 0.75);
+      else cases(b.devis.acceptees, SOLS[b.sol]?.teinte ?? OR, 0.85);
+    }
+    const bord = rondBrosse(b);
+    if (!bord.length) return;
+    ligne(bord, SOMBRE, 4, { ferme: true });
+    ligne(bord, OR, 2, { ferme: true });
+    if (b.devis && b.ici) etiquette({ x: b.ici.x, y: b.ici.y - b.largeur / 2 - camera.metres(16) }, mesuresSol(b.devis).join(' · '));
+  };
+
   const tracer = (): void => {
     const { trace: t, camera } = s;
     const { visee: v, chaine } = t;
@@ -100,10 +138,11 @@ export function creerCalque(s: Session): Calque {
       const teinte = v.r.ok ? OR : ROUGE;
       for (const a of v.r.ok ? aimants : []) if (a.points.length > 1) ligne(a.points, a.sens === 'equerre' || a.sens === 'biais' ? 'rgba(240,192,74,0.5)' : OR, 1.5, { tirets: [6, 5] });
       if (v.depuis) {
-        const ep = mur ? Math.max(5, (s.muret ? EPAISSEUR_MURET : (MURS[s.materiaux.mur ?? 'bois']?.epaisseur ?? 0.3)) * camera.vue.echelle) : 5;
+        const ep = mur ? Math.max(5, (s.hauteur === 'muret' ? EPAISSEUR_MURET : (MURS[s.materiaux.mur ?? 'bois']?.epaisseur ?? 0.3)) * camera.vue.echelle) : 5;
         g.globalAlpha = 0.75;
-        ligne([v.depuis, point], SOMBRE, ep + 3, { bout: 'round' });
-        ligne([v.depuis, point], v.r.ok ? (mur ? (MURS[s.materiaux.mur ?? 'bois']?.teinte ?? OR) : OR) : ROUGE, ep, { bout: 'round' });
+        // Des poteaux : une file de ronds, pas un mur.
+        ligne([v.depuis, point], SOMBRE, mur && s.hauteur === 'poteaux' ? 4 : ep + 3, { bout: 'round' });
+        ligne([v.depuis, point], v.r.ok ? (mur ? (MURS[s.materiaux.mur ?? 'bois']?.teinte ?? OR) : OR) : ROUGE, ep, { bout: 'round', ...(mur && s.hauteur === 'poteaux' && { tirets: [0.1, 1.2 * camera.vue.echelle] }) });
         g.globalAlpha = 1;
         ligne([v.depuis, point], v.r.ok ? CREME : '#ffd9cf', 1.5);
       }
@@ -150,22 +189,30 @@ export function creerCalque(s: Session): Calque {
       const dpr = Math.min(3, devicePixelRatio || 1);
       const etat = s.guides.apercu ?? s.partie.etat;
       const libres = MURS_LIBRES_ICI ? etat.enceintes : undefined;
+      const dalles = DALLAGES_ICI ? etat.dallages : undefined;
       const { cible } = s.selection;
       const dessus = !!cible && 'maisonId' in cible && !!libres?.some((m) => m.id === cible.maisonId);
-      const cle = [libres, dessus && affichage.marques, etat.meubles, s.trace.version, vue.cx, vue.cy, vue.echelle, largeur, hauteur, dpr, Math.round(nuit * 20), s.camera.zone.y0, s.muret, s.materiaux, s.main?.genre];
-      if (cle.length === vu.length && cle.every((x, i) => x === vu[i])) return;
+      const cle = [libres, (dessus || (dalles && affichage.marques.length)) && affichage.marques, etat.meubles, s.trace.version, vue.cx, vue.cy, vue.echelle, largeur, hauteur, dpr, Math.round(nuit * 20), s.camera.zone.y0, dalles, dalles && [etat.exterieurs, etat.maisons, etat.traces].map(numero).join(), dalles && affichage.toitsOuverts.join(), s.brosse.version, s.hauteur, s.materiaux, s.main?.genre];
+      if (!sols.enAttente && cle.length === vu.length && cle.every((x, i) => x === vu[i])) return;
       vu = cle;
       const [l, ht] = [Math.round(largeur * dpr), Math.round(hauteur * dpr)];
       if (element.width !== l || element.height !== ht) [element.width, element.height] = [l, ht];
-      const utile = !!libres?.length || !!s.trace.visee || s.trace.coins > 0 || s.trace.questions.length > 0;
+      const utile = !!libres?.length || !!dalles || s.main?.genre === 'sol' || !!s.trace.visee || s.trace.coins > 0 || s.trace.questions.length > 0;
       if (!utile && !plein) return;
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, l, ht);
       plein = utile;
       if (!utile) return;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const [a, b] = [s.camera.versMonde({ x: 0, y: 0 }), s.camera.versMonde({ x: largeur, y: hauteur })];
+      sols.enAttente = false;
+      if (dalles) {
+        sols.peindre(g, etat, { versEcran: ecran, echelle: vue.echelle, finesse: dpr, fenetre: { x0: a.x, y0: a.y, x1: b.x, y1: b.y }, toitsOuverts: affichage.toitsOuverts, nuit });
+        // Le moteur a dessiné la sélection dessous : elle revient par-dessus le sol.
+        if (!dessus) marques(affichage.marques.filter((m) => m.points.some((p) => solPeintEn(etat, p))));
+      }
+      peindreTrait();
       if (libres?.length) {
-        const [a, b] = [s.camera.versMonde({ x: 0, y: 0 }), s.camera.versMonde({ x: largeur, y: hauteur })];
         peindreMursLibres(g, libres, { versEcran: ecran, echelle: vue.echelle, nuit, meubles: () => etat.meubles.flatMap((x) => { const c = contourCible(etat, { genre: 'meuble', meubleId: x.id })?.points; return c && c[0]!.x > a.x - 3 && c[0]!.x < b.x + 3 && c[0]!.y > a.y - 3 && c[0]!.y < b.y + 3 ? [c] : []; }), fenetre: { x0: a.x, y0: a.y, x1: b.x, y1: b.y } });
         if (dessus) marques(affichage.marques);
       }

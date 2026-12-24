@@ -312,7 +312,7 @@ function lire(b: Brut, version: number): Lecture {
     const fiche = ficheExterieur(type);
     const trace = points(x['trace']);
     const ferme = x['ferme'] === true && trace.length > 2;
-    if (fiche?.mode !== 'trace' || trace.length < 2 || fauteTrace(etat, { type, trace, ferme })) {
+    if (fiche?.mode !== 'trace' || trace.length < 2 || fauteTrace(etat, { type, trace, ferme }, true)) {
       reparer('Un tracé impossible a été retiré.');
       continue;
     }

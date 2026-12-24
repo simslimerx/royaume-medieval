@@ -27,7 +27,7 @@ import { etiqueterTout, lireDisposition } from './pastilles';
 import { depiler, empiler } from './retour';
 import { type NomTiroir, Session } from './session';
 import { brancherSouris } from './souris';
-import { type Contenu, enMain, tiroirMateriaux, tiroirModeles, tiroirObjets, tiroirBattants, tiroirOutilMur, tiroirOuvertures, tiroirPlus, tiroirTeintes } from './tiroirs/contenus';
+import { type Contenu, enMain, tiroirMateriaux, tiroirModeles, tiroirObjets, tiroirBattants, tiroirOutilMur, tiroirOutilSol, tiroirOuvertures, tiroirPlus, tiroirTeintes } from './tiroirs/contenus';
 import { tiroirMenu } from './tiroirs/menu';
 import { tiroirPlans } from './tiroirs/plans';
 import { creerTiroir } from './tiroirs/tiroir';
@@ -111,7 +111,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
         const m = enMain(e, modele);
         s.changerOnglet(m.genre === 'meuble' ? 'meubler' : m.genre === 'trace' && s.surLaCarte && estRoute(m.type) ? 'routes' : m.genre === 'exterieur' || m.genre === 'trace' ? 'jardin' : 'batir');
         s.ouvrir(null);
-        s.prendre(m);
+        if (m.genre === 'sol') s.prendreSol(e.id);
+        else s.prendre(m);
       },
     });
     if (!vueCatalogue.element.isConnected) racine.append(vueCatalogue.element);
@@ -237,6 +238,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       case 'teinte': return tiroirTeintes(s);
       case 'modele': return tiroirModeles(s, peintre);
       case 'plus': return tiroirPlus(s);
+      case 'outilSol': return tiroirOutilSol(s, peintre);
       case 'outilMur': return tiroirOutilMur(s, peintre);
       case 'battants': return tiroirBattants(s);
       case 'plans': return tiroirPlans(s, peintre, { tirer: prise.reprendre, supprimer: (p) => void supprimerPlan(p) });
@@ -383,7 +385,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     }
     // Un tiroir lié à une chose se referme avec elle.
     const c = s.selection.cible;
-    if ((s.tiroir === 'ouverture' && c?.genre !== 'ouverture') || (s.tiroir === 'teinte' && c?.genre !== 'meuble') || (s.tiroir === 'sol' && c?.genre !== 'piece') || (s.tiroir === 'mur' && !(c && 'maisonId' in c)) || ((s.tiroir === 'toit' || s.tiroir === 'battants') && !(c && 'maisonId' in c)) || (s.tiroir === 'plus' && c?.genre !== 'piece' && c?.genre !== 'maison' && c?.genre !== 'ouverture') || (s.tiroir === 'modele' && !s.main) || (s.tiroir === 'outilMur' && s.main?.genre !== 'mur')) s.tiroir = null;
+    if ((s.tiroir === 'ouverture' && c?.genre !== 'ouverture') || (s.tiroir === 'teinte' && c?.genre !== 'meuble') || (s.tiroir === 'sol' && c?.genre !== 'piece') || (s.tiroir === 'mur' && !(c && 'maisonId' in c)) || ((s.tiroir === 'toit' || s.tiroir === 'battants') && !(c && 'maisonId' in c)) || (s.tiroir === 'plus' && c?.genre !== 'piece' && c?.genre !== 'maison' && c?.genre !== 'ouverture') || (s.tiroir === 'modele' && !s.main) || (s.tiroir === 'outilMur' && s.main?.genre !== 'mur') || (s.tiroir === 'outilSol' && s.main?.genre !== 'sol')) s.tiroir = null;
     let contenu: Contenu | null = null;
     if (s.tiroir) {
       contenu = contenus.get(s.tiroir) ?? creerContenu(s.tiroir);
@@ -393,7 +395,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     racine.dataset.tiroir = s.tiroir ?? '';
     tiroir.montrer(contenu);
     if (s.tiroir !== tiroirVu) {
-      montrerApres = !!s.tiroir && !['menu', 'plans', 'plus', 'modele', 'carte', 'outilMur'].includes(s.tiroir);
+      montrerApres = !!s.tiroir && !['menu', 'plans', 'plus', 'modele', 'carte', 'outilMur', 'outilSol'].includes(s.tiroir);
       tiroirVu = s.tiroir;
     }
     // Le retour du téléphone recule d'un cran, comme le bouton.

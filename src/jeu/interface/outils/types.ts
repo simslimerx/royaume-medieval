@@ -26,7 +26,9 @@ export type Main =
   /** Outil Mur : matériau et hauteur sont dans la session. */
   | { genre: 'mur' }
   | { genre: 'ouverture'; type: 'porte' | 'fenetre'; style?: string; /** Passage sans porte. */ libre?: boolean }
-  | { genre: 'materiau'; source: 'sol' | 'mur' | 'toit'; id: string }
+  /** Outil Sol : matière, travail et largeur sont dans `session.brosse`. */
+  | { genre: 'sol' }
+  | { genre: 'materiau'; source: 'mur' | 'toit'; id: string }
   | { genre: 'plan'; plan: PlanTout };
 
 /** Un geste à un doigt en cours. `doigt` est donné en pixels : la carte peut bouger sous lui. */

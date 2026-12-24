@@ -245,7 +245,7 @@ function veine(chemin: Path2D, a: Vec, b: Vec, graine: number, ampleur = 0.12): 
 }
 
 /** Deux jeux de veines (large et pâle, fine et nette) pour une série de dalles à quatre côtés, en deux tracés. */
-export function veiner(ctx: Ctx, dalles: readonly (readonly Vec[])[], teinte: string, graine: number, px: number, force = 1): void {
+export function veiner(ctx: Ctx, dalles: readonly (readonly Vec[])[], teinte: string, graine: number, px: number, force = 1, ancre = false): void {
   const larges = new Path2D();
   const fines = new Path2D();
   const surBord = (q: readonly Vec[], cote: number, t: number): Vec => {
@@ -254,7 +254,8 @@ export function veiner(ctx: Ctx, dalles: readonly (readonly Vec[])[], teinte: st
     return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
   };
   dalles.forEach((q, i) => {
-    const g = graine + i * 13;
+    // Dehors, la veine suit la place de la dalle dans le monde, et non son rang : le sol se peint par blocs.
+    const g = ancre ? graine + Math.floor(hacher(Math.round(q[0]!.x * 40), Math.round(q[0]!.y * 40), graine, 69) * 1e5) : graine + i * 13;
     const cote = hacher(g, 61) < 0.5 ? 0 : 1;
     const t = 0.15 + 0.7 * hacher(g, 62);
     const s = 0.15 + 0.7 * hacher(g, 63);

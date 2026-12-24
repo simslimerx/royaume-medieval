@@ -334,7 +334,7 @@ Le modèle est prêt ; l'interface n'est pas encore branchée. Conception et tab
 
 **2. Tracer, en chaîne.** Le même geste sert aux murs, murets, clôtures, haies et routes ; seul l'outil change.
 ```ts
-let chaine = nouvelleChaine({ genre: 'mur', options: { mur, toit, sol } });     // muret : options.genre = 'muret'
+let chaine = nouvelleChaine({ genre: 'mur', options: { mur, toit, sol } });     // muret : options.genre = 'muret' ; poteaux : 'poteaux'
 // clôture, haie, route : nouvelleChaine({ genre: 'trace', type, modele })
 
 const v = viserChaine(etat, chaine, doigt, { aimant, distance });               // à chaque mouvement ; distance = 14 px en mètres, 0,35 au plus
@@ -361,7 +361,7 @@ if (r.ok) { h = pousser(h, r.etat); chaine = r.finie ? nouvelleChaine(chaine.out
 
 Une limite n'annule pas le geste : il s'arrête au plus loin, avec `bloque: true`, la phrase dans `avis` et l'endroit dans `zone`. Pour qu'un mur se plie, propose « Couper en deux » (`couperMur`) avant de tirer.
 
-**5. Menu d'un mur.** `changerMateriauMur(etat, maisonId, materiau, murId?)` (sans `murId` : toute la maison) · `changerGenreMur(etat, maisonId, murId, 'muret' | null)` · `couperMur` · `supprimerMur` · `poserOuverture(etat, { type, maisonId, murId, ou, style?, libre? })` (`libre` : passage sans porte). Pas de fenêtre dans un muret. Un portillon (`estPortillon(style)`) ne va que dans un muret : ne le propose que là, à côté des portes ordinaires. Un muret redevenu mur plein change ses portillons en portes du même niveau.
+**5. Menu d'un mur.** `changerMateriauMur(etat, maisonId, materiau, murId?)` (sans `murId` : toute la maison) · `changerGenreMur(etat, maisonId, murId, 'muret' | 'poteaux' | null)` · `couperMur` · `supprimerMur` · `poserOuverture(etat, { type, maisonId, murId, ou, style?, libre? })` (`libre` : passage sans porte). Pas de fenêtre dans un muret. Un portillon (`estPortillon(style)`) ne va que dans un muret : ne le propose que là, à côté des portes ordinaires. Un muret redevenu mur plein change ses portillons en portes du même niveau.
 
 **6. Pièce sans entrée.** `poserMur`, `avancerChaine`, `supprimerMur` et les gestes rendent `sansEntree` quand une pièce naît sans porte ou perd la sienne. Pose la question une fois, puis `poserOuverture(etat, sansEntree[0].proposition)` telle quelle (`proposition` peut manquer si aucun mur n'a la place).
 
@@ -370,6 +370,19 @@ Une limite n'annule pas le geste : il s'arrête au plus loin, avec `bloque: true
 **8. Phrases.** `raison` (refus) et `avis` sont toujours UNE phrase prête à montrer ; `autresAvis` donne les suivantes, à montrer au plus une par une. N'en écris pas d'autres pour ces cas.
 
 À retirer avec l'ancien outil : `creerPiece`, `rectangleTrace`, `deplacerSommet`, `deplacerArete`, `deplacerPiece`, `detacherPiece`, `tournerPiece`, `couperCoin`, et les cibles `sommet` et `mur` de `quoiSous`. D'ici là, elles marchent encore sur une maison dont toutes les pièces sont convexes, et refusent les autres.
+
+## Poteaux et toits sans murs (pour l'interface)
+
+Halle, auvent, galerie, porche, appentis : une forme fermée dont au moins un côté est une rangée de poteaux **qui donne dehors**. Elle a un toit, compte dans `etat.maisons`, et le reste se passe comme dehors.
+
+- **Tracer.** Le même outil Mur, avec `options.genre = 'poteaux'` et un matériau. Un appentis : pars d'un mur de la maison, trace trois côtés de poteaux, reviens sur le mur. On peut mêler murs et poteaux dans une même chaîne.
+- **Changer un côté.** `changerGenreMur(etat, maisonId, murId, 'poteaux' | 'muret' | null)`. Un mur devenu poteaux perd portes et fenêtres (`ouverturesRetirees`) ; la pièce garde son sol, et l'avis dit qu'elle est ouverte sur le dehors. Une halle fermée de tous côtés redevient une pièce : sans sol, elle reçoit de la terre battue, et `sansEntree` propose une porte. C'est refusé si cela enferme un objet du dehors.
+- **Sol, facultatif.** Aucun au départ, quel que soit `options.sol`. `changerSol(etat, maisonId, pieceId, sol)` en pose un ; `changerSol(…, SANS_SOL)` l'enlève : à ne proposer que si `estHalle(maison, pieceId)`. Sans sol, on y peint comme dehors (`peindreSol`).
+- **Dessous.** Meubles (ils suivent la halle), objets du dehors (ils restent où ils sont si on la bouge), routes et clôtures : tout se pose, avec les mêmes commandes. Ne refuse donc pas un objet parce que `pieceSous` répond : demande `lieuSous(etat, point)`, qui dit `'dehors'`, `'halle'` ou `'dedans'`. Les arbres n'y vont pas. Rien ne se pose à cheval sur une rangée de poteaux, sauf une route ou une clôture.
+- **Menus.** Pas de porte ni de fenêtre sur des poteaux. `piecesSansEntree` ne parle jamais d'une halle.
+- **Salle à colonnes.** Des poteaux entre deux pièces fermées ne font pas une halle : les deux parts gardent leur sol et leur chaleur, et une seule porte leur suffit.
+
+Le mur entre une pièce et une halle est une façade : portes barrées par l'habitude, volets, froid, prix. `segmentsMur` en fait pourtant une `cloison`, et le calcul du toit en a besoin. Pour savoir si un mur donne dehors, demande `facade(maison, segment)` : le segment tourné vers le dehors, ou null.
 
 ## Le sol peint dehors (pour l'interface)
 
@@ -397,7 +410,7 @@ Une porte est ouverte ou fermée, barrée (verrouillée) ou non ; barrée, elle 
 - **Maison d'un autre** (`proprietaire`) : le joueur ne peut ni la barrer, ni la débarrer, ni toucher ses volets, ni régler ses habitudes ; il peut pousser une porte non barrée.
 - **Interface.** En mode Regarder : `battantSous`, puis `basculerBattant`. Il trouve les battants du dehors même sous un toit fermé, là où `quoiSous` ne rend que « maison ». Ces commandes passent par `pousser` sans créer de pas d'annulation : ne jette donc pas l'état parce que `h.passe` n'a pas bougé, et pense à sauver. Régler une habitude s'annule, comme changer le toit.
 - **Moteur.** `etatsOuvertures` se donne tel quel à `OptionsMaison.etats` ; au moteur d'animer de 0 à 1. Même objet tant que rien n'a changé. À relire à chaque image : l'heure et les gens suffisent à changer un battant sans que `maison` change.
-- **Simulation.** `brancherPortes(REGLES_PORTES)`. Au passage d'une porte : `ouvrirPour`, puis `refermerApres` une fois la personne de l'autre côté. Quand l'horloge avance sans passer par `avancer` du modèle : `auMatin(etat, heureAvant, heureAvant + heures)`. Froid : `ouvertSurDehors` compte tout ce qui est ouvert, à toute heure ; `REGLES_PORTES.ouvertesDehors` ne compte les volets que la nuit.
+- **Simulation.** `brancherPortes(REGLES_PORTES)`. Au passage d'une porte : `ouvrirPour`, puis `refermerApres` une fois la personne de l'autre côté. Quand l'horloge avance sans passer par `avancer` du modèle : `auMatin(etat, heureAvant, heureAvant + heures)`. Froid : `ouvertSurDehors` compte tout ce qui est ouvert, à toute heure ; `REGLES_PORTES.ouvertesDehors` ne compte les volets que la nuit. Sous une halle, chaque rangée de poteaux compte comme un passage ouvert ; qui s'y trouve n'occupe pas la maison.
 - **Ce qui suit.** La sauvegarde garde tout. « Dupliquer » et les plans gardent les habitudes, pas l'état du moment ni le propriétaire. « Annuler » ne touche jamais à un battant.
 
 ## Pour qui modifie le modèle

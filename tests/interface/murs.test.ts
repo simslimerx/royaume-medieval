@@ -108,7 +108,7 @@ describe('tracer des murs de coin en coin', () => {
 
   it('un muret ferme un enclos, sans toit ni question', () => {
     const t = telephone();
-    t.s.muret = true;
+    t.s.hauteur = 'muret';
     t.murs(RECTANGLE);
     expect(etat(t).maisons).toHaveLength(0);
     expect(etat(t).enceintes![0]!.murs!.every((m) => m.genre === 'muret')).toBe(true);

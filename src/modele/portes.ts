@@ -3,11 +3,12 @@ import type { Cible, EtatJeu, EtatPorte } from '../jeu/contrat';
 import { hacher } from '../rendu/alea';
 import type { Vec } from '../rendu/contrat';
 import { COUCHER, LEVER } from '../rendu/env';
+import { espaceDe, estHalle, facade } from './halles';
 import { batis, boiteMaison, contoursMonde, maisonDe, pieceSous } from './etat';
 import { contient, distance, fois, plus, projeter, versMonde } from './geometrie';
 import { batisAutour, boitePoint } from './index-spatial';
 import { remplacerMaison } from './pieces';
-import { type Habitude, type HabitudeVolets, type Ouverture, type OuverturePlacee, type PlanMaison, placerOuvertures } from './plan';
+import { type Habitude, type HabitudeVolets, type Ouverture, type OuverturePlacee, type PlanMaison, estEnMurs, placerOuvertures, segmentsMur } from './plan';
 import { INTROUVABLE, type ResultatDetaille, echec, surPlace } from './resultat';
 
 /**
@@ -95,10 +96,11 @@ function presents(etat: EtatJeu, maison: PlanMaison): { pieceId: string; dort: b
   const gens = etat.simulation?.personnes;
   if (!gens?.length) return null;
   const b = boiteMaison(maison);
+  // Sous une halle, on est dehors.
   return gens.flatMap((g) => {
     if (g.x < b.x0 || g.y < b.y0 || g.x > b.x1 || g.y > b.y1) return [];
     const i = contoursMonde(maison).findIndex((c) => contient(c, g));
-    return i < 0 ? [] : [{ pieceId: maison.pieces[i]!.id, dort: g.activite.genre === 'dormir' && g.activite.etape === 'faire' }];
+    return i < 0 || estHalle(maison, maison.pieces[i]!.id) ? [] : [{ pieceId: maison.pieces[i]!.id, dort: g.activite.genre === 'dormir' && g.activite.etape === 'faire' }];
   });
 }
 /** Quelqu'un est-il dans la maison ? Vrai tant que la partie n'a pas de gens. */
@@ -109,7 +111,7 @@ function lire(etat: EtatJeu, maison: PlanMaison, liste: readonly OuverturePlacee
   const pleine = occupee ?? gens?.length !== 0;
   return liste.map(({ ouverture: o, segment, largeur }) => {
     const genre = o.type === 'porte' ? 'porte' : 'volet';
-    const exterieure = segment.type === 'exterieur';
+    const exterieure = !!facade(maison, segment);
     let ouverte: boolean;
     let barree = false;
     if (genre === 'porte') {
@@ -163,7 +165,7 @@ export function battantSous(etat: EtatJeu, point: Vec, options: { tolerance: num
   for (const maison of batisAutour(etat, boitePoint(point), 1)) {
     const ouvert = !options.toitsOuverts || options.toitsOuverts.includes(maison.id);
     for (const o of battantsPlaces(maison)) {
-      if (!ouvert && o.segment.type === 'cloison') continue;
+      if (!ouvert && o.segment.type === 'cloison' && !facade(maison, o.segment)) continue;
       const { a, b } = o.segment;
       const u = fois({ x: b.x - a.x, y: b.y - a.y }, o.largeur / 2 / distance(a, b));
       const e = projeter(point, versMonde(maison, plus(o.centre, fois(u, -1))), versMonde(maison, plus(o.centre, u))).d;
@@ -173,6 +175,12 @@ export function battantSous(etat: EtatJeu, point: Vec, options: { tolerance: num
   return mieux;
 }
 
+/** Où est ce point : `dehors`, sous une `halle` (à l'abri de la pluie et de la neige, pas du froid), ou `dedans`. */
+export function lieuSous(etat: EtatJeu, point: Vec): 'dehors' | 'halle' | 'dedans' {
+  const p = pieceSous(etat, point);
+  return !p ? 'dehors' : estHalle(p.maison, p.piece.id) ? 'halle' : 'dedans';
+}
+
 export interface OuvertSurDehors {
   /** Portes et volets ouverts sur le dehors. */
   nombre: number;
@@ -180,7 +188,7 @@ export interface OuvertSurDehors {
   surface: number;
   portes: { nombre: number; surface: number };
   volets: { nombre: number; surface: number };
-  /** Passages sans porte : toujours ouverts. */
+  /** Passages sans porte, et rangées de poteaux d'une halle : toujours ouverts. */
   passages: { nombre: number; surface: number };
 }
 /** Par où l'air du dehors entre dans une pièce. Une fenêtre sans volets n'y compte pas. */
@@ -188,8 +196,14 @@ export function ouvertSurDehors(etat: EtatJeu, maisonId: string, pieceId: string
   const maison = maisonDe(etat, maisonId);
   // Une pièce en L est faite de plusieurs morceaux : ses ouvertures comptent toutes.
   const salle = salleDe(pieceId);
-  const ouverts = maison ? battantsDe(etat, maison, moment).filter((b) => salleDe(b.pieceId) === salle && b.exterieure && b.ouverte) : [];
-  const passages = maison ? placerOuvertures(maison).filter((o) => o.ouverture.libre && o.segment.type === 'exterieur' && salleDe(o.ouverture.pieceId) === salle).map((o) => ({ surface: o.largeur * HAUTEUR.porte })) : [];
+  // Ce que seuls des poteaux séparent respire le même air.
+  const espace = maison && estEnMurs(maison) ? espaceDe(maison, salle) : new Set([salle]);
+  const ouverts = maison ? battantsDe(etat, maison, moment).filter((b) => espace.has(salleDe(b.pieceId)) && b.exterieure && b.ouverte) : [];
+  const passages = maison ? placerOuvertures(maison).filter((o) => o.ouverture.libre && !!facade(maison, o.segment) && espace.has(salleDe(o.ouverture.pieceId))).map((o) => ({ surface: o.largeur * HAUTEUR.porte })) : [];
+  if (maison && estHalle(maison, salle)) {
+    const cotes = segmentsMur(maison).filter((s) => s.genre === 'poteaux' && s.type === 'exterieur' && espace.has(s.piece));
+    passages.push(...cotes.map((s) => ({ surface: distance(s.a, s.b) * HAUTEUR.porte })));
+  }
   const somme = (liste: readonly { surface: number }[]) => ({ nombre: liste.length, surface: liste.reduce((s, b) => s + b.surface, 0) });
   return { ...somme([...ouverts, ...passages]), passages: somme(passages), portes: somme(ouverts.filter((b) => b.genre === 'porte')), volets: somme(ouverts.filter((b) => b.genre === 'volet')) };
 }

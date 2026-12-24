@@ -38,8 +38,8 @@ export class Partie {
     return peutRefaire(this.h);
   }
   get vide(): boolean {
-    const { maisons, enceintes = [], meubles, exterieurs, traces } = this.etat;
-    return !maisons.length && !enceintes.length && !meubles.length && !exterieurs.length && !traces.length;
+    const { maisons, enceintes = [], dallages = [], meubles, exterieurs, traces } = this.etat;
+    return !maisons.length && !enceintes.length && !dallages.length && !meubles.length && !exterieurs.length && !traces.length;
   }
 
   ecouter(f: () => void): void {

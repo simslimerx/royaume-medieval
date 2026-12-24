@@ -9,7 +9,8 @@ import {
   type Recette, type RecetteExterieur, type RecetteMeuble, type Transformation,
 } from '../donnees/recettes';
 import { RESSOURCES, type FicheRessource, type IdDeBase, type IdRessource } from '../donnees/ressources';
-import { type Ouverture, type PlanMaison, placerOuvertures, segmentsMur } from '../modele/plan';
+import { facade } from '../modele/halles';
+import { type Ouverture, type PlanMaison, SANS_SOL, placerOuvertures, segmentsMur } from '../modele/plan';
 import { aire } from '../rendu/formes';
 
 /**
@@ -240,7 +241,10 @@ export interface Devis extends Cout {
   joursChantier: number;
 }
 
-export type PlanAChiffrer = Pick<PlanMaison, 'pieces' | 'ouvertures' | 'toit'>;
+export type PlanAChiffrer = Pick<PlanMaison, 'pieces' | 'ouvertures' | 'toit' | 'coins' | 'murs' | 'salles'>;
+
+/** Ce que coûte une rangée de poteaux, au mètre, par rapport au mur du dehors dans le même matériau. */
+export const PART_POTEAUX = 0.25;
 
 /**
  * Devis d'une maison sans ses meubles. Les longueurs suivent l'axe des murs ; une cloison entre deux pièces compte une fois,
@@ -258,14 +262,18 @@ export function devisMaison(plan: PlanAChiffrer, options: { ouvriers?: number; p
     mesures.set(cle, m);
   };
 
+  // Le mur entre une pièce et une halle est une façade. Des poteaux comptent pour une part du mur qu'ils remplacent, même au milieu d'une salle.
   for (const type of ['exterieur', 'cloison'] as const) {
-    for (const s of segments) if (s.type === type) mesurer(type === 'exterieur' ? 'mur' : 'cloison', Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y), s.mur);
+    for (const s of segments) {
+      if (s.type === 'libre' || (s.genre === 'poteaux' || facade(plan, s) ? 'exterieur' : 'cloison') !== type) continue;
+      mesurer(type === 'exterieur' ? 'mur' : 'cloison', Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y) * (s.genre === 'poteaux' ? PART_POTEAUX : 1), s.mur);
+    }
   }
   let surface = 0;
   for (const p of plan.pieces) {
     const a = Math.abs(aire(p.contour));
     surface += a;
-    mesurer('sol', a, p.sol);
+    if (p.sol !== SANS_SOL) mesurer('sol', a, p.sol);
   }
   if (surface > 0) mesurer('toit', surface, plan.toit);
   const placees = placerOuvertures({ id: '', x: 0, y: 0, angle: 0, graine: 0, ...plan }, segments);

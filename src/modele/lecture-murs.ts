@@ -58,7 +58,7 @@ export function lireMurs(base: Omit<PlanMaison, 'pieces' | 'ouvertures'>, b: Bru
   const ouvertures = [...table(liste(b['ouvertures']), 'ouverture', (x, id): Ouverture | null => {
     const mur = typeof x['murId'] === 'string' ? murs.get(x['murId']) : undefined;
     const { type, surMur, largeur } = x;
-    if (!mur || (type !== 'porte' && type !== 'fenetre') || typeof surMur !== 'number' || !(surMur >= 0 && surMur <= 1)) return null;
+    if (!mur || mur.genre === 'poteaux' || (type !== 'porte' && type !== 'fenetre') || typeof surMur !== 'number' || !(surMur >= 0 && surMur <= 1)) return null;
     const lu = x['style'];
     const egare = type === 'porte' && typeof lu === 'string' && estPortillon(lu) && mur.genre !== 'muret';
     if (egare) reparer(PORTILLON_DEVENU);

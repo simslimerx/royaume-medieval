@@ -2,6 +2,7 @@ import { batis } from '../../modele';
 import type { Vec } from '../../rendu/contrat';
 import { contexte } from './actions';
 import { changerModele, decalerDe, tournerDe } from './edition';
+import { MODES_SOL } from './outils/brosse';
 import { TRAVAUX } from './outils/pinceau';
 import { enChaine } from './outils/tracer';
 import type { Onglet } from './outils/types';
@@ -119,6 +120,17 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
       if (!action('couper')()) s.avis('Choisis d’abord un mur à couper.');
     },
     entiere: action('entiere'),
+    'outil.sol': () => {
+      s.arreterGeste();
+      s.prendreSol();
+    },
+    'sol.travail': () => {
+      if (s.main?.genre !== 'sol') return;
+      const { brosse: b } = s;
+      b.mode = MODES_SOL[(MODES_SOL.indexOf(b.mode) + 1) % MODES_SOL.length]!;
+      s.version++;
+    },
+    'largeur-sol': action('largeur-sol'), gommer: action('gommer'),
     'outil.mur': () => {
       s.arreterGeste();
       s.prendreMur();

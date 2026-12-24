@@ -1,0 +1,401 @@
+import { type MateriauSol, SOLS } from '../../donnees/materiaux';
+import { COTE_DALLE, type Dallage, type Masque } from '../../jeu/contrat';
+import { bruit2, hacher } from '../alea';
+import type { Env, ObjetScene, Vec } from '../contrat';
+import { TRAIT, ajouter, remplir } from '../encre';
+import { type Boite, aire, boite, ovale } from '../formes';
+import { dessinerRevetement } from '../maison/sols';
+import { PALETTE, alpha, assombrir, eclaircir, melanger, varierDe } from '../palette';
+import { lisiere } from '../textures';
+import { biseau } from '../volume';
+import { motifNeige, neigeSur } from './neige';
+import { type Etat, etatDe, pendant, verdure } from './saisons';
+
+/**
+ * Sol peint dehors : terrasse, cour pavée, parvis. Les matières sont celles des pièces, sans leur cadre.
+ *
+ * Tout est ancré sur le monde : ajouter une case ne fait bouger aucune pierre déjà posée, et la scène peut se peindre par
+ * blocs. Un tableau de cases en escalier donne une diagonale ; les angles sont arrondis. La terre et le gravier se perdent dans l'herbe ;
+ * les autres sols ont une bordure de pierre, de briques ou de planches.
+ */
+type Ctx = CanvasRenderingContext2D;
+
+/** Bord d'un sol : `terre` sans bordure, sinon ce dont la bordure est faite. */
+type Bord = 'terre' | 'pierre' | 'brique' | 'bois';
+const BOIS: ReadonlySet<MateriauSol['texture']> = new Set(['planches', 'parquet', 'panneaux', 'marqueterie', 'marqueterie_doree']);
+const bordDe = (m: MateriauSol): Bord => (m.texture === 'terre' || m.texture === 'gravier' ? 'terre' : m.id === 'brique' ? 'brique' : BOIS.has(m.texture) ? 'bois' : 'pierre');
+/** Largeur de la bordure, et longueur d'une de ses pièces (m). */
+const RIVE: Record<Exclude<Bord, 'terre'>, { l: number; pas: number }> = { pierre: { l: 0.17, pas: 0.46 }, brique: { l: 0.2, pas: 0.115 }, bois: { l: 0.13, pas: 1.7 } };
+
+const occupe = (m: Masque, x: number, y: number): boolean => {
+  const l = m.lignes[y];
+  if (!l) return false;
+  for (let i = 0; i < l.length; i += 2) if (x >= l[i]! && x < l[i + 1]!) return true;
+  return false;
+};
+const contientPoint = (m: Masque, p: Vec): boolean => occupe(m, Math.floor(p.x / COTE_DALLE), Math.floor(p.y / COTE_DALLE));
+
+/** Angles du bord, en cases, l'intérieur à droite. Un trou tourne dans l'autre sens. Deux cases qui se touchent par la pointe restent séparées. */
+export function contoursMasque(m: Pick<Masque, 'lignes'>): Vec[][] {
+  const plein = m as Masque;
+  type Cote = { de: Vec; vers: Vec };
+  const departs = new Map<string, Cote[]>();
+  const poser = (x0: number, y0: number, x1: number, y1: number): void => {
+    const cle = `${x0},${y0}`;
+    const c = { de: { x: x0, y: y0 }, vers: { x: x1, y: y1 } };
+    const l = departs.get(cle);
+    if (l) l.push(c);
+    else departs.set(cle, [c]);
+  };
+  m.lignes.forEach((ligne, y) => {
+    for (let i = 0; i < ligne.length; i += 2) {
+      const [a, b] = [ligne[i]!, ligne[i + 1]!];
+      poser(a, y + 1, a, y);
+      poser(b, y, b, y + 1);
+      for (let x = a; x < b; x++) {
+        if (!occupe(plein, x, y - 1)) poser(x, y, x + 1, y);
+        if (!occupe(plein, x, y + 1)) poser(x + 1, y + 1, x, y + 1);
+      }
+    }
+  });
+  const res: Vec[][] = [];
+  for (const liste of departs.values()) {
+    while (liste.length) {
+      const premier = liste.pop()!;
+      const tour = [premier];
+      for (let c = premier; ; ) {
+        const suite = departs.get(`${c.vers.x},${c.vers.y}`);
+        if (!suite?.length) break;
+        const [dx, dy] = [c.vers.x - c.de.x, c.vers.y - c.de.y];
+        // À une pointe commune, on serre à droite : on reste autour de la même case.
+        const k = suite.length === 1 ? 0 : suite.findIndex((s) => dx * (s.vers.y - s.de.y) - dy * (s.vers.x - s.de.x) > 0);
+        c = suite.splice(Math.max(0, k), 1)[0]!;
+        tour.push(c);
+      }
+      const angles = tour.filter((c, i) => {
+        const p = tour[(i - 1 + tour.length) % tour.length]!;
+        return (p.vers.x - p.de.x) * (c.vers.y - c.de.y) !== (p.vers.y - p.de.y) * (c.vers.x - c.de.x);
+      }).map((c) => c.de);
+      // Toujours le même départ, quelle que soit la case ajoutée ailleurs.
+      const i0 = angles.reduce((m0, p, i) => (p.y < angles[m0]!.y || (p.y === angles[m0]!.y && p.x < angles[m0]!.x) ? i : m0), 0);
+      res.push([...angles.slice(i0), ...angles.slice(0, i0)]);
+    }
+  }
+  return res;
+}
+
+/** Marches d'escalier de une ou deux cases : une diagonale à la place. Deux marches seulement restent des marches. */
+function diagonales(angles: readonly Vec[]): Vec[] {
+  const n = angles.length;
+  const en = (i: number): Vec => angles[(i + n) % n]!;
+  const tourne = (i: number): number => {
+    const [a, b, c] = [en(i - 1), en(i), en(i + 1)];
+    return Math.sign((b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x));
+  };
+  const long = (i: number): number => Math.abs(en(i + 1).x - en(i).x) + Math.abs(en(i + 1).y - en(i).y);
+  /** Le côté i est une marche s'il est court et tourne d'un côté puis de l'autre. */
+  const marche = angles.map((_, i) => long(i) <= 2 && tourne(i) === -tourne(i + 1));
+  const debut = marche.indexOf(false);
+  if (debut < 0) return [...angles];
+  const res: Vec[] = [];
+  for (let k = 0; k < n; ) {
+    const i = debut + k;
+    if (!marche[i % n]) {
+      res.push(en(i));
+      k++;
+      continue;
+    }
+    let l = 1;
+    while (k + l < n && marche[(i + l) % n]) l++;
+    const longs = Array.from({ length: l }, (_, q) => long(i + q));
+    if (l < 3 || longs.some((v, q) => q > 0 && v + longs[q - 1]! > 3)) for (let q = 0; q < l; q++) res.push(en(i + q));
+    else {
+      res.push(en(i));
+      for (let q = 1; q < l - 1; q++) res.push({ x: (en(i + q).x + en(i + q + 1).x) / 2, y: (en(i + q).y + en(i + q + 1).y) / 2 });
+    }
+    k += l;
+  }
+  return res;
+}
+
+/** Points serrés le long du bord, angles arrondis de `r` mètres. */
+function assouplir(poly: readonly Vec[], r: number, pas: number): Vec[] {
+  const res: Vec[] = [];
+  const n = poly.length;
+  const vers = (a: Vec, b: Vec): Vec => {
+    const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const d = Math.min(r, l * 0.45);
+    return { x: a.x + ((b.x - a.x) * d) / l, y: a.y + ((b.y - a.y) * d) / l };
+  };
+  poly.forEach((p, i) => {
+    const [a, b] = [vers(p, poly[(i - 1 + n) % n]!), vers(p, poly[(i + 1) % n]!)];
+    for (let k = 0; k <= 5; k++) {
+      const t = k / 5;
+      res.push({ x: (1 - t) ** 2 * a.x + 2 * t * (1 - t) * p.x + t * t * b.x, y: (1 - t) ** 2 * a.y + 2 * t * (1 - t) * p.y + t * t * b.y });
+    }
+    const q = vers(poly[(i + 1) % n]!, p);
+    const l = Math.hypot(q.x - b.x, q.y - b.y);
+    const m = Math.floor(l / pas);
+    for (let k = 1; k < m; k++) res.push({ x: b.x + ((q.x - b.x) * k) / m, y: b.y + ((q.y - b.y) * k) / m });
+  });
+  return res;
+}
+
+interface Morceau {
+  p: Vec[];
+  g: number;
+}
+/** Un bord : son tracé, sa boîte, ses pièces de bordure, et les bouts de tracé qui donnent sur l'herbe. */
+interface Tour {
+  trace: Vec[];
+  b: Boite;
+  pieces: Morceau[];
+  /** Morceaux courts, chacun avec sa boîte : on ne peint que ceux qu'on voit. */
+  herbe: { p: Vec[]; g: number }[];
+}
+
+const touche = (a: Boite, b: Boite, m = 0): boolean => a.x0 - m < b.x1 && a.x1 + m > b.x0 && a.y0 - m < b.y1 && a.y1 + m > b.y0;
+
+/** `sansHerbe` et `sansRive` : ce qui se trouve en ce point, juste au-delà du bord, dispense-t-il d'herbe ou de bordure ? */
+function decrireTour(enMetres: readonly Vec[], bord: Bord, graine: number, sansHerbe: (p: Vec) => boolean, sansRive: (p: Vec) => boolean): Tour {
+  let trace = assouplir(enMetres, bord === 'terre' ? 0.42 : 0.17, 0.09);
+  // Bord mangé : le bruit vient du monde, deux sols voisins ondulent ensemble.
+  if (bord === 'terre') trace = trace.map((p) => ({ x: p.x + (bruit2(p.x * 1.5, p.y * 1.5, 881) - 0.5) * 0.3 + (bruit2(p.x * 5, p.y * 5, 883) - 0.5) * 0.09, y: p.y + (bruit2(p.x * 1.5, p.y * 1.5, 882) - 0.5) * 0.3 + (bruit2(p.x * 5, p.y * 5, 884) - 0.5) * 0.09 }));
+  const n = trace.length;
+  // Vers l'intérieur, qui est à droite.
+  const normales = trace.map((_, i) => {
+    const [a, b] = [trace[(i - 1 + n) % n]!, trace[(i + 1) % n]!];
+    const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    return { x: -(b.y - a.y) / l, y: (b.x - a.x) / l };
+  });
+  const dehors = trace.map((p, i) => ({ x: p.x - normales[i]!.x * 0.2, y: p.y - normales[i]!.y * 0.2 }));
+  const longs = trace.map((p, i) => Math.hypot(trace[(i + 1) % n]!.x - p.x, trace[(i + 1) % n]!.y - p.y));
+  const total = longs.reduce((s, l) => s + l, 0);
+
+  const pieces: Morceau[] = [];
+  if (bord !== 'terre') {
+    const { l, pas } = RIVE[bord];
+    const nb = Math.max(3, Math.round(total / pas));
+    /** Point du bord à la distance s, avec sa normale. */
+    let i = 0;
+    let fait = 0;
+    const en = (s: number): { i: number; p: Vec; v: Vec } => {
+      while (i < n - 1 && fait + longs[i]! < s) fait += longs[i++]!;
+      const t = longs[i]! > 0 ? Math.min(1, (s - fait) / longs[i]!) : 0;
+      const [a, b, u, v] = [trace[i]!, trace[(i + 1) % n]!, normales[i]!, normales[(i + 1) % n]!];
+      return { i, p: { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }, v: { x: u.x + (v.x - u.x) * t, y: u.y + (v.y - u.y) * t } };
+    };
+    const jeu = bord === 'brique' ? 0.007 : 0.01;
+    const coupes = Array.from({ length: nb + 1 }, (_, k) => ((k + (k % nb ? (hacher(k, graine, 21) - 0.5) * (bord === 'brique' ? 0.1 : 0.4) : 0)) * total) / nb);
+    for (let k = 0; k < nb; k++) {
+      const a = en(coupes[k]! + jeu);
+      const suite = [a];
+      const fin = coupes[k + 1]! - jeu;
+      for (let q = a.i + 1; q < n && somme(longs, a.i, q, a, trace) < fin - coupes[k]! - jeu; q++) suite.push({ i: q, p: trace[q]!, v: normales[q]! });
+      suite.push(en(fin));
+      const m = suite[suite.length >> 1]!;
+      // Contre un autre sol pavé, une seule bordure suffit : celle du premier.
+      if (sansRive({ x: m.p.x - m.v.x * 0.2, y: m.p.y - m.v.y * 0.2 })) continue;
+      pieces.push({ p: [...suite.map((q) => q.p), ...suite.reverse().map((q) => ({ x: q.p.x + q.v.x * l, y: q.p.y + q.v.y * l }))], g: graine + k });
+    }
+  }
+  const herbe: Tour['herbe'] = [];
+  for (let i = 0; i < n; i += 8) {
+    const suite = Array.from({ length: Math.min(8, n - i) + 1 }, (_, k) => (i + k) % n);
+    let p: Vec[] = [];
+    const clore = (): void => {
+      if (p.length > 1) herbe.push({ p, g: graine + i });
+      p = [];
+    };
+    for (const k of suite) {
+      if (sansHerbe(dehors[k]!)) clore();
+      else p.push(trace[k]!);
+    }
+    clore();
+  }
+  return { trace, b: boite(trace), pieces, herbe };
+}
+/** Longueur du bord entre le point de départ `a` et le sommet `q`. */
+function somme(longs: readonly number[], de: number, q: number, a: { p: Vec }, trace: readonly Vec[]): number {
+  const s = trace[de + 1];
+  let l = s ? Math.hypot(s.x - a.p.x, s.y - a.p.y) : 0;
+  for (let k = de + 1; k < q; k++) l += longs[k]!;
+  return l;
+}
+
+/** Élargit les cases d'un sol sous les sols à bordure qui le touchent : pas d'herbe entre les deux. */
+function glisserDessous(m: Masque, durs: readonly Masque[]): Masque {
+  if (!durs.length) return m;
+  return {
+    ...m,
+    lignes: m.lignes.map((_, y) => {
+      const res: number[] = [];
+      const cases = new Set<number>();
+      for (const dy of [-1, 0, 1]) {
+        const l = m.lignes[y + dy];
+        for (let i = 0; l && i < l.length; i += 2) for (let x = Math.max(0, l[i]! - 1); x < Math.min(m.largeur, l[i + 1]! + 1); x++) if (occupe(m, x, y) || durs.some((d) => occupe(d, x, y))) cases.add(x);
+      }
+      for (const x of [...cases].sort((a, b) => a - b)) {
+        if (res.length && res[res.length - 1] === x) res[res.length - 1] = x + 1;
+        else res.push(x, x + 1);
+      }
+      return res;
+    }),
+  };
+}
+
+interface Etendue {
+  m: MateriauSol;
+  bord: Bord;
+  graine: number;
+  tours: Tour[];
+  /** Sous un toit : la neige s'arrête au bord. */
+  couvert?: true;
+}
+
+function peindre(ctx: Ctx, e: Etendue, env: Env, etat: Etat | null, vue: Boite): void {
+  const tours = e.tours.filter((t) => touche(t.b, vue, 0.5));
+  if (!tours.length) return;
+  const { m, graine } = e;
+  const chemin = (): void => {
+    ctx.beginPath();
+    for (const t of tours) ajouter(ctx, t.trace);
+  };
+  // Terre nue au bord : le sol est posé dans l'herbe, pas collé dessus.
+  chemin();
+  ctx.lineJoin = 'round';
+  const neige = etat?.neige ?? 0;
+  for (const [l, a] of [[0.34, 0.22], [0.2, 0.32]] as const) {
+    ctx.strokeStyle = alpha(assombrir(PALETTE.terre, 0.35), a * (1 - neige));
+    ctx.lineWidth = l;
+    ctx.stroke();
+  }
+  ctx.save();
+  chemin();
+  ctx.clip('evenodd');
+  const zone = { x0: Math.min(...tours.map((t) => t.b.x0)), y0: Math.min(...tours.map((t) => t.b.y0)), x1: Math.max(...tours.map((t) => t.b.x1)), y1: Math.max(...tours.map((t) => t.b.y1)) };
+  dessinerRevetement(ctx, m, zone, graine, env);
+  ctx.restore();
+
+  const visibles = (p: readonly Vec[], marge: number): boolean => touche(boite(p), vue, marge);
+  if (e.bord === 'terre') {
+    // Le bord s'use : un liseré plus sombre, sans trait net.
+    ctx.save();
+    chemin();
+    ctx.clip('evenodd');
+    chemin();
+    ctx.strokeStyle = alpha(assombrir(m.teinte, 0.45), 0.2);
+    for (const l of [0.5, 0.26]) {
+      ctx.lineWidth = l;
+      ctx.stroke();
+    }
+    ctx.restore();
+  } else {
+    const teinte = e.bord === 'bois' ? assombrir(m.teintes?.[m.teintes.length > 2 ? 2 : 0] ?? m.teinte, 0.18) : e.bord === 'brique' ? assombrir(m.teinte, 0.08) : melanger(PALETTE.pierreClaire, m.teinte, 0.35);
+    const pieces = tours.flatMap((t) => t.pieces).filter((q) => visibles(q.p, 0.1));
+    ctx.beginPath();
+    for (const q of pieces) ajouter(ctx, q.p);
+    ctx.strokeStyle = PALETTE.encre;
+    ctx.lineWidth = TRAIT.moyen;
+    ctx.stroke();
+    for (const q of pieces) {
+      remplir(ctx, q.p, varierDe(teinte, hacher(q.g, 861), hacher(q.g, 862), e.bord === 'brique' ? 0.16 : 0.1));
+      biseau(ctx, q.p, e.bord === 'brique' ? 0.02 : 0.035, 0.85);
+      if (e.bord === 'bois') for (const k of [0, q.p.length / 2 - 1]) {
+        const [a, b] = [q.p[k]!, q.p[q.p.length - 1 - k]!];
+        const c = q.p[k ? k - 1 : 1]!;
+        const d = Math.hypot(c.x - a.x, c.y - a.y) || 1;
+        remplir(ctx, ovale((a.x + b.x) / 2 + ((c.x - a.x) / d) * 0.08, (a.y + b.y) / 2 + ((c.y - a.y) / d) * 0.08, 0.014, 0.014, 1), PALETTE.encreDouce);
+      }
+    }
+  }
+
+  const touffes = tours.flatMap((t) => t.herbe).filter((q) => visibles(q.p, 0.4));
+  const verte = verdure(PALETTE.herbe, etat);
+  if (e.bord === 'terre') for (const q of touffes) lisiere(ctx, q.p, { graine: q.g, teinte: verte, ferme: false });
+  else peindreBrins(ctx, touffes, verte);
+
+  if (neige <= 0.002) return;
+  ctx.save();
+  // Balayée par les pas, la neige y tient moins que dans le pré : on devine toujours la matière.
+  if (!e.couvert) for (const [taille, k] of [[0.83, 0], [1.37, 9]] as const) neigeSur(ctx, tours.map((t) => t.trace), neige * 0.36, env.nuit, { graine: 41 + k, taille, regle: 'evenodd' });
+  ctx.lineJoin = ctx.lineCap = 'round';
+  ctx.strokeStyle = motifNeige(ctx, neige * 0.94, env.nuit, 1, 1.2);
+  ctx.lineWidth = e.bord === 'terre' ? 0.44 : 0.3;
+  ctx.beginPath();
+  for (const q of touffes) ajouter(ctx, q.p, false);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Quelques touffes qui débordent sur une bordure : elle reste nette. */
+function peindreBrins(ctx: Ctx, bords: readonly { p: Vec[]; g: number }[], verte: string): void {
+  const lots = [new Path2D(), new Path2D(), new Path2D()] as const;
+  for (const { p, g } of bords) {
+    p.forEach((q, i) => {
+      if (i && bruit2(q.x * 0.9, q.y * 0.9, 885) + 0.45 * hacher(g, i, 5) < 0.62) return;
+      if (!i) return;
+      for (let k = 0; k < 3; k++) {
+        const r = 0.028 + 0.034 * hacher(g, i, k, 6);
+        const x = q.x + (hacher(g, i, k, 7) - 0.5) * 0.13;
+        const y = q.y + (hacher(g, i, k, 8) - 0.5) * 0.13;
+        lots[k as 0 | 1 | 2].moveTo(x + r, y);
+        lots[k as 0 | 1 | 2].arc(x, y, r, 0, 7);
+      }
+    });
+  }
+  ctx.strokeStyle = alpha(assombrir(PALETTE.herbeFoncee, 0.45), 0.7);
+  ctx.lineWidth = 0.03;
+  for (const l of lots) ctx.stroke(l);
+  [melanger(verte, PALETTE.herbeFoncee, 0.7), verte, eclaircir(verte, 0.16)].forEach((c, k) => {
+    ctx.fillStyle = c;
+    ctx.fill(lots[k]!);
+  });
+}
+
+/** Ce que montre le canevas, dans le repère courant. */
+function vueDe(ctx: Ctx): Boite {
+  const inv = ctx.getTransform().inverse();
+  const { width: w, height: h } = ctx.canvas;
+  return boite([[0, 0], [w, 0], [w, h], [0, h]].map(([x, y]) => ({ x: inv.a * x! + inv.c * y! + inv.e, y: inv.b * x! + inv.d * y! + inv.f })));
+}
+
+/** Sol d'une halle, sur son contour : celui du dehors, mais au sec. `contre` : ce point est-il sous une maison ou une autre halle ? */
+export function solDeHalle(sol: string, contour: readonly Vec[], graine: number, contre: (p: Vec) => boolean): (ctx: Ctx, env: Env) => void {
+  const m = SOLS[sol];
+  if (!m) throw new Error(`Sol inconnu : ${sol}`);
+  const bord = bordDe(m);
+  // L'intérieur à droite, comme pour un masque.
+  const tour = aire(contour) > 0 ? contour : [...contour].reverse();
+  let e: Etendue | null = null;
+  return (ctx, env) => {
+    const etat = etatDe(env);
+    pendant(etat, () => peindre(ctx, (e ??= { m, bord, graine, tours: [decrireTour(tour, bord, graine, contre, contre)], couvert: true }), env, etat, vueDe(ctx)));
+  };
+}
+
+/** Sols peints dehors, tous ensemble : ils se connaissent, pour se rejoindre sans herbe entre eux. Rien si la liste est vide. */
+export function creerDallages(dallages: readonly Pick<Dallage, 'sol' | 'graine' | 'cases'>[]): ObjetScene[] {
+  const connus = dallages.flatMap((d) => (SOLS[d.sol] ? [{ d, m: SOLS[d.sol]!, bord: bordDe(SOLS[d.sol]!) }] : [])).sort((a, b) => Number(a.bord !== 'terre') - Number(b.bord !== 'terre'));
+  if (!connus.length) return [];
+  const durs = connus.filter((c) => c.bord !== 'terre');
+  // Calculé au premier dessin : créer l'objet ne coûte rien.
+  let etendues: Etendue[] | null = null;
+  const decrire = (): Etendue[] => connus.map(({ d, m, bord }) => {
+    const cases = bord === 'terre' ? glisserDessous(d.cases, durs.map((x) => x.d.cases)) : d.cases;
+    const autres = connus.filter((x) => x.d !== d).map((x) => x.d.cases);
+    const avant = durs.slice(0, Math.max(0, durs.findIndex((x) => x.d === d))).map((x) => x.d.cases);
+    return { m, bord, graine: d.graine, tours: contoursMasque(cases).map((a) => decrireTour(diagonales(a).map((p) => ({ x: p.x * COTE_DALLE, y: p.y * COTE_DALLE })), bord, d.graine + (a[0]!.x * 7 + a[0]!.y * 131) % 9973,
+      (p) => autres.some((x) => contientPoint(x, p)), (p) => avant.some((x) => contientPoint(x, p)))) };
+  });
+  return [{
+    couche: 'sol',
+    dessiner(ctx, env) {
+      const vue = vueDe(ctx);
+      const etat = etatDe(env);
+      pendant(etat, () => {
+        for (const e of (etendues ??= decrire())) peindre(ctx, e, env, etat, vue);
+      });
+    },
+  }];
+}

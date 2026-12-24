@@ -522,9 +522,11 @@ export const RECETTES_MURS: Readonly<Record<string, { exterieur: Recette; cloiso
 /** Au mètre carré. */
 export const RECETTES_SOLS: Readonly<Record<string, Recette>> = {
   terre_battue: { materiaux: {}, jours: 0.1, metier: 'paysan' },
+  gravier: { materiaux: { pierre: 1 }, jours: 0.2, metier: 'paysan' },
   bois: { materiaux: { planches: 4, clous: 0.5 }, jours: 0.2, metier: 'charpentier' },
   pierre: { materiaux: { pierre_taillee: 2.5, chaux: 0.5 }, jours: 0.25, metier: 'macon' },
   brique: { materiaux: { briques: 3, chaux: 0.5, sable: 1 }, jours: 0.3, metier: 'macon' },
+  paves: { materiaux: { pierre_taillee: 2.5, sable: 2 }, jours: 0.4, metier: 'macon' },
   parquet: { materiaux: { planches: 6, clous: 0.5, cire: 0.5 }, jours: 0.7, metier: 'menuisier' },
   carreaux: { materiaux: { pierre_taillee: 2.5, briques: 2, chaux: 1 }, jours: 0.5, metier: 'macon' },
   damier: { materiaux: { pierre_taillee: 3, ardoise: 2, chaux: 1 }, jours: 1.1, metier: 'macon' },

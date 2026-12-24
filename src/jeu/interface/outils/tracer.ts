@@ -2,6 +2,7 @@ import { ficheExterieur } from '../../../donnees/exterieur';
 import {
   type Chaine, type OutilChaine, type PieceSansEntree, type ResultatChaine, type ResultatDetaille, type TraitAimante, avancerChaine, batiDe, contourMur, creerTraceObjet, mursSous, nouvelleChaine, piecesSansEntree, porteUnTexte, poserOuverture, viserChaine,
 } from '../../../modele';
+import { nombreHalles } from '../selection';
 import { distance, projeter } from '../../../modele/geometrie';
 import type { Vec } from '../../../rendu/contrat';
 import type { EtatJeu } from '../../contrat';
@@ -84,7 +85,7 @@ export class Traceur {
   /** Le matériau et la hauteur du moment : on peut en changer en cours de route. */
   private outil(m: MainChaine): OutilChaine {
     if (m.genre === 'trace') return { genre: 'trace', type: m.type, modele: m.modele };
-    return { genre: 'mur', options: { ...this.s.materiaux, ...(this.s.muret && { genre: 'muret' as const }) } };
+    return { genre: 'mur', options: { ...this.s.materiaux, ...(this.s.hauteur && { genre: this.s.hauteur }) } };
   }
   /** La chaîne en cours, avec les réglages du moment. */
   private courante(): Chaine {
@@ -333,7 +334,9 @@ export class Traceur {
       this.questions = (r.sansEntree ?? []).filter((x) => x.proposition);
       const [a, b] = [nombreSalles(avant, r.maisonId), nombreSalles(s.partie.etat, r.maisonId)];
       const neuve = !avant.maisons.some((m) => m.id === r.maisonId);
-      s.avis(r.avis ?? (b > a ? (neuve ? 'Ta maison est fermée : son toit est posé.' : 'Une pièce de plus.') : r.finie && v.trait.ferme && s.muret ? 'Ton enclos est fermé.' : ''));
+      const halles = nombreHalles(s.partie.etat, r.maisonId) - nombreHalles(avant, r.maisonId);
+      const forme = halles > 0 ? (neuve ? 'Ta halle est couverte.' : 'Cet abri est couvert.') : neuve ? 'Ta maison est fermée : son toit est posé.' : 'Une pièce de plus.';
+      s.avis(r.avis ?? (b > a ? forme : r.finie && v.trait.ferme && s.hauteur === 'muret' ? 'Ton enclos est fermé.' : ''));
       this.montrerQuestion();
       return;
     }

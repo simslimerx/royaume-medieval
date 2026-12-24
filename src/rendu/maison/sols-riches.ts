@@ -7,10 +7,10 @@ import { eclatMetal } from '../metaux';
 import { PALETTE, alpha, assombrir, eclaircir, melanger, varierDe } from '../palette';
 import { voilePeint } from '../textures';
 import { versLumiere } from '../volume';
-import { type Salle, anneau, bordure, carre, cases } from './cadre-sol';
+import { type Salle, anneau, bordure, carre, cases, polir } from './cadre-sol';
 import { bordsDe } from './geometrie-toit';
 import { SOLS_NOBLES } from './sols-nobles';
-import { convexe, dallePolie, dansRepere, fond, losange, lustre, mesurer, rentrer, veiner } from './textures-riches';
+import { convexe, dallePolie, dansRepere, fond, losange, mesurer, rentrer, veiner } from './textures-riches';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -61,7 +61,7 @@ function parquet(ctx: Ctx, m: MateriauSol, s: Salle): void {
   // Cadre de lames droites, plus sombres, avec un filet clair.
   bordure(ctx, m, s, m.teintes?.[0] ?? assombrir(m.teinte, 0.4), eclaircir(m.teinte, 0.2), 0.52, 0.7);
   voilePeint(ctx, s.contour, { graine, force: 0.2 + m.usure * 0.15, taille: 4 });
-  lustre(ctx, s.pied, graine, 0.26);
+  polir(ctx, s, 0.26);
 }
 
 /** Grands carreaux polis, noirs et blancs, sur la pointe. */
@@ -80,12 +80,12 @@ function damier(ctx: Ctx, m: MateriauSol, s: Salle): void {
       lots[sombre ? 1 : 0].push(q);
     }
     if (px < 20) return;
-    veiner(ctx, lots[0], melanger(PALETTE.pierreGrise, PALETTE.encreDouce, 0.3), graine, px, 0.6);
-    veiner(ctx, lots[1], eclaircir(noir, 0.6), graine + 3, px, 0.45);
+    veiner(ctx, lots[0], melanger(PALETTE.pierreGrise, PALETTE.encreDouce, 0.3), graine, px, 0.6, s.nu);
+    veiner(ctx, lots[1], eclaircir(noir, 0.6), graine + 3, px, 0.45, s.nu);
   });
   bordure(ctx, m, s, m.teinte, noir, 0.3, 0.62);
   voilePeint(ctx, s.contour, { graine, force: 0.16 + m.usure * 0.12, taille: 4 });
-  lustre(ctx, s.pied, graine, 0.24);
+  polir(ctx, s, 0.24);
 }
 
 /** Grandes dalles veinées, séparées par des filets de marbre de couleur, avec un cabochon à chaque croisée. */
@@ -102,7 +102,7 @@ function marbre(ctx: Ctx, m: MateriauSol, s: Salle): void {
       dallePolie(ctx, q, varierDe((i + j) & 1 ? autre : m.teinte, hacher(i, j, graine, 1), hacher(i, j, graine, 2), 0.05), L, px);
       dalles.push(q);
     }
-    veiner(ctx, dalles, veines, graine, px);
+    veiner(ctx, dalles, veines, graine, px, 1, s.nu);
     ctx.beginPath();
     for (const [i, j] of cases({ x0: b.x0 - T, y0: b.y0 - T, x1: b.x1, y1: b.y1 }, T)) losange(ctx, (i + 0.5) * T, (j + 0.5) * T, 0.145);
     ctx.fillStyle = cabochon;
@@ -113,7 +113,7 @@ function marbre(ctx: Ctx, m: MateriauSol, s: Salle): void {
   });
   bordure(ctx, m, s, filet, cabochon, 0.22, 0.8);
   voilePeint(ctx, s.contour, { graine, force: 0.15 + m.usure * 0.1, taille: 4.5 });
-  lustre(ctx, s.pied, graine, 0.42);
+  polir(ctx, s, 0.42);
 }
 
 /** Carreaux émaillés : quatre carreaux forment une rosace, les quatre suivants un bouquet de fleurs de lys, en couleurs inversées. */
@@ -194,7 +194,7 @@ function emailles(ctx: Ctx, m: MateriauSol, s: Salle): void {
   });
   bordure(ctx, m, s, brun, ocre, 0.28, 0.72);
   voilePeint(ctx, s.contour, { graine, force: 0.2 + m.usure * 0.15, taille: 3.6 });
-  lustre(ctx, s.pied, graine, 0.2);
+  polir(ctx, s, 0.2);
 }
 
 const losangeDans = (p: Path2D, x: number, y: number, a: number): void => {
@@ -244,11 +244,11 @@ function mosaique(ctx: Ctx, m: MateriauSol, s: Salle): void {
   const joint = assombrir(m.teinte, 0.62);
   const j = Math.max(0.014, 0.45 / px);
 
-  const nbFrise = Math.max(3, Math.min(5, Math.floor(Math.min(m.bordure ?? 0, s.etroit * 0.36) / T + 0.01)));
+  const nbFrise = s.nu ? 0 : Math.max(3, Math.min(5, Math.floor(Math.min(m.bordure ?? 0, s.etroit * 0.36) / T + 0.01)));
   const frise = nbFrise * T;
   const R = Math.max(T * 2, Math.min(1.75, (s.r - frise) * 0.68));
   const axe = tourner({ x: 1, y: 0 }, s.angle);
-  const medaillons: { c: Vec; R: number }[] = [{ c: s.c, R }];
+  const medaillons: { c: Vec; R: number }[] = s.nu ? [] : [{ c: s.c, R }];
   const champ = rentrer(s.pied, frise);
   // Médaillons secondaires : deux ou aucun, et seulement s'ils tiennent entièrement dans le champ.
   const bords = bordsDe(champ);
@@ -257,7 +257,7 @@ function mosaique(ctx: Ctx, m: MateriauSol, s: Salle): void {
     const c = { x: s.c.x + (axe.x * k * (R + libre)) / 2, y: s.c.y + (axe.y * k * (R + libre)) / 2 };
     return { c, R: Math.min(R * 0.55, (libre - R) * 0.42, Math.min(...bords.map((f) => f.a * c.x + f.b * c.y + f.c)) - T) };
   });
-  if (convexe(champ) && satellites.every((d) => d.R > 0.3)) medaillons.push(...satellites);
+  if (!s.nu && convexe(champ) && satellites.every((d) => d.R > 0.3)) medaillons.push(...satellites);
 
   dansRepere(ctx, s.contour, s.c, s.angle, (b) => {
     fond(ctx, b, joint);
@@ -279,6 +279,8 @@ function mosaique(ctx: Ctx, m: MateriauSol, s: Salle): void {
     }
     t.peindre(ctx);
   });
+
+  if (s.nu) return voilePeint(ctx, s.contour, { graine, force: 0.2 + m.usure * 0.12, taille: 4 });
 
   // Frise : deux filets d'or, et entre eux des losanges clairs sur fond de nuit.
   ctx.save();
@@ -348,7 +350,7 @@ function mosaique(ctx: Ctx, m: MateriauSol, s: Salle): void {
   ctx.restore();
   contourEncre(ctx, champ, { ep: TRAIT.detail * 1.3, graine });
   voilePeint(ctx, s.contour, { graine, force: 0.2 + m.usure * 0.12, taille: 4 });
-  lustre(ctx, s.pied, graine, 0.24);
+  polir(ctx, s, 0.24);
 }
 
 /** Grands carreaux de terre cuite aux angles rabattus, un petit carreau sombre sur la pointe à chaque croisée. */
@@ -388,7 +390,7 @@ function cabochons(ctx: Ctx, m: MateriauSol, s: Salle): void {
   });
   bordure(ctx, m, s, assombrir(m.teinte, 0.16), pierre, 0.45, 0.72);
   voilePeint(ctx, s.contour, { graine, force: 0.2 + m.usure * 0.2, taille: 3.6 });
-  lustre(ctx, s.pied, graine, 0.1);
+  polir(ctx, s, 0.1);
 }
 
 const PEINTRES: Partial<Record<MateriauSol['texture'], (ctx: Ctx, m: MateriauSol, s: Salle) => void>> = { parquet, damier, marbre, emailles, mosaique, cabochons, ...SOLS_NOBLES };
@@ -399,6 +401,16 @@ export function dessinerSolRiche(ctx: Ctx, m: MateriauSol, contour: readonly Vec
   if (!peindre) return false;
   ctx.save();
   peindre(ctx, m, { contour, pied, angle, graine, ...mesurer(pied, angle), dorer: (or) => (env ? eclatMetal(or, env, 0.5) : or) });
+  ctx.restore();
+  return true;
+}
+
+/** Le motif d'un sol riche, seul, ancré sur l'origine du repère : pour un sol peint dehors. Faux si ce n'en est pas un. */
+export function dessinerMotifRiche(ctx: Ctx, m: MateriauSol, zone: readonly Vec[], graine: number, env?: Env): boolean {
+  const peindre = PEINTRES[m.texture];
+  if (!peindre) return false;
+  ctx.save();
+  peindre(ctx, m, { contour: zone, pied: zone, angle: 0, graine, c: { x: 0, y: 0 }, r: 9, etroit: 9, utile: { x0: -9, y0: -9, x1: 9, y1: 9 }, nu: true, dorer: (or) => (env ? eclatMetal(or, env, 0.5) : or) });
   ctx.restore();
   return true;
 }

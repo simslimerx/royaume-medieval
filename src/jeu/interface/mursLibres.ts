@@ -61,7 +61,23 @@ function peindre(g: CanvasRenderingContext2D, m: PlanMurs, { versEcran, echelle:
     g.strokeStyle = couleur;
     g.stroke();
   };
-  const segments = segmentsMur(m).map((x) => ({ x, p: [versMonde(m, x.a), versMonde(m, x.b)], ep: Math.max(3, (x.genre === 'muret' ? EPAISSEUR_MURET : (MURS[x.mur]?.epaisseur ?? 0.3)) * e) }));
+  // Une rangée de poteaux qui n'abrite encore rien : des piquets, un tous les deux mètres au plus.
+  const tous = segmentsMur(m);
+  for (const x of tous) {
+    if (x.genre !== 'poteaux') continue;
+    const [a, b] = [versMonde(m, x.a), versMonde(m, x.b)];
+    const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 2));
+    ligne([a, b], 'rgba(40,24,16,0.35)', 2);
+    const c = Math.max(6, 0.36 * e);
+    for (let i = 0; i <= n; i++) {
+      const q = versEcran({ x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n });
+      g.fillStyle = 'rgba(40,24,16,0.9)';
+      g.fillRect(q.x - c / 2 - 1, q.y - c / 2 - 1, c + 2, c + 2);
+      g.fillStyle = MURS[x.mur]?.poteau.teinte ?? '#8a5a34';
+      g.fillRect(q.x - c / 2, q.y - c / 2, c, c);
+    }
+  }
+  const segments = tous.filter((x) => x.genre !== 'poteaux').map((x) => ({ x, p: [versMonde(m, x.a), versMonde(m, x.b)], ep: Math.max(3, (x.genre === 'muret' ? EPAISSEUR_MURET : (MURS[x.mur]?.epaisseur ?? 0.3)) * e) }));
   for (const { p, ep, x } of segments) ligne(p.map((q) => ({ x: q.x + (x.genre === 'muret' ? 0.05 : 0.14), y: q.y + (x.genre === 'muret' ? 0.08 : 0.2) })), 'rgba(20,12,8,0.28)', ep);
   for (const { p, ep } of segments) ligne(p, 'rgba(40,24,16,0.9)', ep + 2);
   for (const { x, p, ep } of segments) {

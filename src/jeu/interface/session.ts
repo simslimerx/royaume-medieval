@@ -1,4 +1,4 @@
-import { type ResultatDetaille, basculerBattant, battantDe, boiteTerrain, changerTexte, contourCible, contourMaison, batiDe, contourMur, contourNature, debroussailler, lieuxDecouverts, maisonDe, memeCible, memeTouche, mursSous, natureSous, poigneesMurs, quoiSous } from '../../modele';
+import { type GenreMur, type ResultatDetaille, basculerBattant, battantDe, boiteTerrain, changerTexte, contourCible, contourMaison, batiDe, contourMur, contourNature, debroussailler, lieuxDecouverts, maisonDe, memeCible, memeTouche, mursSous, natureSous, poigneesMurs, quoiSous } from '../../modele';
 import type { Vec } from '../../rendu/contrat';
 import { type Boite, boite } from '../../rendu/formes';
 import type { Affichage, Cible, CibleNature, EtatJeu, Marque, ZonePeinte } from '../contrat';
@@ -8,6 +8,7 @@ import type { DeuxDoigts, EcouteurGestes } from './gestes';
 import { Partie } from './magasin';
 import { direDecouverte, direNature } from './nature';
 import { batir } from './outils/batir';
+import { Brosse } from './outils/brosse';
 import { deplacer } from './outils/deplacer';
 import { jardin } from './outils/jardin';
 import { meubler } from './outils/meubler';
@@ -19,9 +20,9 @@ import { terrain } from './outils/terrain';
 import { RotationDeux } from './outils/tourner';
 import { Traceur, enChaine } from './outils/tracer';
 import type { GesteOutil, Main, NomOutil, Onglet, Outil } from './outils/types';
-import { type Choisie, Selection, type Touchee, enChoisie, enMaison, estPartieDeMur, maisonDeCible, ongletDe, seTourne } from './selection';
+import { type Choisie, Selection, type Touchee, enChoisie, enMaison, estPartieDeMur, maisonDeCible, nombreHalles, nombrePieces, ongletDe, seTourne } from './selection';
 
-export type NomTiroir = 'meubles' | 'jardin' | 'sol' | 'mur' | 'toit' | 'ouverture' | 'teinte' | 'menu' | 'plans' | 'plus' | 'modele' | 'routes' | 'carte' | 'battants' | 'outilMur';
+export type NomTiroir = 'meubles' | 'jardin' | 'sol' | 'mur' | 'toit' | 'ouverture' | 'teinte' | 'menu' | 'plans' | 'plus' | 'modele' | 'routes' | 'carte' | 'battants' | 'outilMur' | 'outilSol';
 
 export interface Guides {
   marques: readonly Marque[];
@@ -83,10 +84,11 @@ export class Session implements EcouteurGestes {
   set main(m: Main | null) {
     const avant = this.enMain;
     this.enMain = m;
+    if (m?.genre !== 'sol' && avant?.genre === 'sol') this.brosse.survoler(null);
     if (m?.genre !== avant?.genre || (m?.genre === 'trace' && avant?.genre === 'trace' && m.type !== avant.type)) this.trace.recommencer(m);
   }
-  /** Outil Mur : un muret plutôt qu'un mur plein. */
-  muret = false;
+  /** Outil Mur : muret ou poteaux ; null, mur plein. */
+  hauteur: GenreMur | null = null;
   tiroir: NomTiroir | null = null;
   aimant = true;
   /** Derniers matériaux choisis : les prochaines pièces les reprennent. */
@@ -98,6 +100,8 @@ export class Session implements EcouteurGestes {
   readonly selection = new Selection();
   readonly camera: CameraJeu;
   readonly pinceau = new Pinceau();
+  /** Outil Sol : peindre une terrasse, une cour, ou changer le sol d'une pièce. */
+  readonly brosse = new Brosse();
   /** Tracés de coin en coin : murs, murets, clôtures, haies, routes. */
   readonly trace = new Traceur(this);
   /** Arbre, rocher, buisson sauvage ou lieu touché : on le montre et on l'explique, rien de plus. */
@@ -325,6 +329,18 @@ export class Session implements EcouteurGestes {
   terminer(): void {
     this.nouvelleAction();
     if (!enChaine(this.main) || !this.trace.terminer()) this.prendre(null, true);
+  }
+  /** Prend l'outil Sol, avec son tiroir ; `sol` : la matière est déjà choisie, la carte reste grande. */
+  prendreSol(sol?: string): void {
+    if (this.outil !== 'batir') this.changerOnglet('batir');
+    this.maisonEntiere = false;
+    this.actionsOutil = true;
+    this.prendre({ genre: 'sol' });
+    if (sol) {
+      this.brosse.sol = sol;
+      this.brosse.mode = 'peindre';
+    }
+    this.tiroir = sol ? null : 'outilSol';
   }
   /** Prend l'outil Mur, avec son tiroir de matériaux ; le toucher suivant pose le premier coin. */
   prendreMur(): void {
@@ -702,7 +718,7 @@ export class Session implements EcouteurGestes {
     if (!this.peutRevenir) return false;
     this.nouvelleAction();
     if (this.trace.questions.length) this.trace.repondre(false);
-    else if (this.tiroir === 'outilMur') this.tiroir = null;
+    else if (this.tiroir === 'outilMur' || this.tiroir === 'outilSol') this.tiroir = null;
     else if (enChaine(this.main) && this.trace.terminer()) this.selection.choisir(null);
     else if (this.main) {
       this.prendre(null, true);
@@ -736,6 +752,7 @@ export class Session implements EcouteurGestes {
       return p ? 'crosshair' : '';
     }
     if (enChaine(this.main) && !this.geste && !this.ecriture) this.trace.survoler(p);
+    if (this.main?.genre === 'sol' && !this.geste && !this.ecriture) this.brosse.survoler(p && this.camera.versMonde(p));
     const avant = this.survol;
     const { curseur, cible } = this.viser(p);
     this.survol = cible && !this.estChoisie(cible) ? cible : null;
@@ -748,8 +765,8 @@ export class Session implements EcouteurGestes {
   }
   private viser(p: Vec | null): { curseur: string; cible: Touchee | null } {
     if (!p || this.ecriture) return { curseur: '', cible: null };
-    if (this.geste) return { curseur: enChaine(this.main) ? 'crosshair' : 'grabbing', cible: null };
-    if (this.main) return { curseur: enChaine(this.main) ? 'crosshair' : 'copy', cible: null };
+    if (this.geste) return { curseur: enChaine(this.main) || this.main?.genre === 'sol' ? 'crosshair' : 'grabbing', cible: null };
+    if (this.main) return { curseur: enChaine(this.main) || this.main?.genre === 'sol' ? 'crosshair' : 'copy', cible: null };
     const prise = attraper(this, p);
     if (prise) {
       if (prise.genre === 'rotation') return { curseur: 'tourner', cible: null };
@@ -784,6 +801,7 @@ export class Session implements EcouteurGestes {
     this.rebond = Math.max(0, this.rebond - dt);
     if (this.message && (this.message.reste -= dt) <= 0) this.message = null;
     this.trace.suivre();
+    this.brosse.suivre(dt);
     if (!this.message && this.aDire.length) this.avis(this.aDire.shift()!);
     if (this.outil === 'terrain') {
       const { version } = this.pinceau;
@@ -810,7 +828,9 @@ export class Session implements EcouteurGestes {
     if (toit) return [];
     // Bâtir et Meubler travaillent dans les maisons : toutes ouvertes. Ailleurs, ce que le joueur a choisi en visitant.
     const dedans = this.outil === 'batir' || this.outil === 'meubler';
-    return etat.maisons.map((x) => x.id).filter((id) => (dedans ? !this.toitsFermes.has(id) : this.toits.has(id)));
+    // Au Jardin, une halle seule s'ouvre aussi : on y pose des étals et des bancs.
+    const halle = (id: string): boolean => this.outil === 'jardin' && nombreHalles(etat, id) > 0 && nombreHalles(etat, id) === nombrePieces(etat, id);
+    return etat.maisons.map((x) => x.id).filter((id) => (dedans || halle(id) ? !this.toitsFermes.has(id) : this.toits.has(id)));
   }
 
   /** Place prise par les barres et le tiroir : les bulles de pancarte restent à côté. */

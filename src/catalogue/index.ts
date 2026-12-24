@@ -297,6 +297,7 @@ const MOTS_CLES: Readonly<Record<string, string>> = {
 /** Mots propres à quelques objets, en plus de ceux de leur famille. */
 const MOTS_PROPRES: Readonly<Record<string, string>> = {
   portillon_lattes: 'muret barrière jardin', portillon_barreaux: 'muret barrière jardin', grille_forgee: 'portillon muret barrière jardin',
+  gravier: 'allée cour dehors', paves: 'pavé cour parvis dehors',
   chat: 'animal compagnon adopter', chien: 'animal compagnon adopter', cage_oiseau: 'animal', instrument: 'musique', harpe: 'musique instrument',
   ruche_paille: 'abeille miel cire', ruche_tronc: 'abeille miel cire', rucher_planches: 'ruche abeille miel cire', petite_serre: 'légume verre', grande_serre: 'légume verre',
   cerf: 'animal', biche: 'animal', lapin: 'animal', renard: 'animal', sanglier: 'animal', oiseau: 'animal', canard: 'animal', poisson: 'animal',

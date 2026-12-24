@@ -1,5 +1,7 @@
 import type { Vec } from '../rendu/contrat';
+import { contoursMonde } from './etat';
 import { croix, moins, projeter, versMonde } from './geometrie';
+import { estHalle } from './halles';
 import { type PlanMaison, type SegmentMur, TOLERANCE, estEnMurs, segmentsMur } from './plan';
 
 /** Les murs dans le monde, et comment ils se touchent. */
@@ -16,12 +18,23 @@ function segmentsDe(m: PlanMaison): SegmentMur[] {
   return s;
 }
 
-const memoire = new WeakMap<PlanMaison, { tous: Trait[]; libres: Trait[] }>();
-function traitsDe(m: PlanMaison): { tous: Trait[]; libres: Trait[] } {
+interface Traits {
+  tous: Trait[];
+  libres: Trait[];
+  obstacles: Trait[];
+}
+const memoire = new WeakMap<PlanMaison, Traits>();
+const ajoures = new WeakSet<Trait>();
+function traitsDe(m: PlanMaison): Traits {
   let r = memoire.get(m);
   if (!r) {
     const s = segmentsDe(m).map((x) => ({ x, t: [versMonde(m, x.a), versMonde(m, x.b)] as Trait }));
-    memoire.set(m, (r = { tous: s.map(({ t }) => t), libres: s.filter(({ x }) => x.type === 'libre').map(({ t }) => t) }));
+    for (const { x, t } of s) if (x.genre === 'poteaux') ajoures.add(t);
+    const halle = (id: string): boolean => estHalle(m, id);
+    memoire.set(m, (r = {
+      tous: s.map(({ t }) => t), libres: s.filter(({ x }) => x.type === 'libre').map(({ t }) => t),
+      obstacles: s.filter(({ x }) => x.type === 'libre' || (halle(x.piece) && (x.autre === undefined || halle(x.autre)))).map(({ t }) => t),
+    }));
   }
   return r;
 }
@@ -29,6 +42,18 @@ function traitsDe(m: PlanMaison): { tous: Trait[]; libres: Trait[] } {
 export const mursMonde = (m: PlanMaison): readonly Trait[] => traitsDe(m).tous;
 /** Ceux qui ne bordent aucune pièce : les pièces ne suffisent pas à dire qu'il y a quelque chose là. */
 export const mursLibres = (m: PlanMaison): readonly Trait[] => (estEnMurs(m) ? traitsDe(m).libres : []);
+
+/** Ceux qu'aucune pièce fermée ne borde : les murs libres, et ceux d'une halle, poteaux compris. Sous une halle, c'est le dehors. */
+export const mursObstacles = (m: PlanMaison): readonly Trait[] => (estEnMurs(m) ? traitsDe(m).obstacles : []);
+/** Une rangée de poteaux, d'après un trait rendu par `mursMonde` : on passe au travers. */
+export const estAjoure = (t: Trait): boolean => ajoures.has(t);
+const fermes = new WeakMap<PlanMaison, readonly Vec[][]>();
+/** Contours des pièces fermées, dans le monde : là où rien du dehors ne peut se trouver. */
+export function contoursFermes(m: PlanMaison): readonly Vec[][] {
+  let r = fermes.get(m);
+  if (!r) fermes.set(m, (r = m.murs?.some((x) => x.genre === 'poteaux') ? contoursMonde(m).filter((_, i) => !estHalle(m, m.pieces[i]!.id)) : contoursMonde(m)));
+  return r;
+}
 
 /** Les deux segments se traversent franchement. */
 export const croise = (a: Vec, b: Vec, c: Vec, d: Vec): boolean => {

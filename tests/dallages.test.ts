@@ -1,0 +1,136 @@
+import { describe, expect, it, vi } from 'vitest';
+import { SOLS } from '../src/donnees/materiaux';
+import type { Dallage, Masque } from '../src/jeu/contrat';
+import { type PlanMurs, SANS_SOL } from '../src/modele/plan';
+import { accorder } from '../src/modele/pont';
+import type { ObjetScene } from '../src/rendu/contrat';
+import { envPourHeure } from '../src/rendu/env';
+import { contoursMasque, creerDallages } from '../src/rendu/exterieur/dallages';
+import { creerMaison } from '../src/rendu/maison';
+import { creerMeuble } from '../src/rendu/meubles';
+
+function espion(px = 48, decal = 0) {
+  const journal: string[] = [];
+  const noter = (cle: string, args: unknown[]): void => {
+    if (args.some((a) => typeof a === 'number' && !Number.isFinite(a))) throw new Error(`${cle} : nombre invalide`);
+    journal.push(`${cle} ${args.filter((a) => typeof a === 'number').join()}`);
+  };
+  const base: Record<string, unknown> = {
+    canvas: { width: 512, height: 512 }, globalAlpha: 1,
+    getTransform: () => ({ a: px, b: 0, c: 0, d: px, e: -decal * px, f: 0, inverse: () => ({ a: 1 / px, b: 0, c: 0, d: 1 / px, e: decal, f: 0 }) }),
+    createLinearGradient: () => ({ addColorStop: () => undefined }), createRadialGradient: () => ({ addColorStop: () => undefined }),
+    createPattern: () => ({ setTransform: () => undefined }),
+    getImageData: (_x: number, _y: number, l: number, h: number) => ({ data: new Uint8ClampedArray(l * h * 4) }),
+  };
+  const ctx = new Proxy(base, { get: (o, cle: string) => (cle in o ? o[cle] : (...a: unknown[]) => noter(cle, a)), set: (o, cle: string, v) => ((o[cle] = v), true) }) as unknown as CanvasRenderingContext2D;
+  return { ctx, journal };
+}
+vi.stubGlobal('document', { createElement: () => ({ getContext: () => espion().ctx }) });
+vi.stubGlobal('DOMMatrix', class {});
+vi.stubGlobal('Path2D', class { constructor() { return new Proxy(this, { get: () => () => undefined }); } });
+
+/** « # » : case peinte. */
+const masque = (...lignes: string[]): Masque => ({
+  largeur: lignes[0]!.length, hauteur: lignes.length,
+  lignes: lignes.map((l) => [...l].reduce<number[]>((p, c, x) => (c !== '#' ? p : p[p.length - 1] === x ? [...p.slice(0, -1), x + 1] : [...p, x, x + 1]), [])),
+});
+const CLIMAT = { saison: 'hiver', jourDeSaison: 5, annee: 1, poids: { printemps: 0, ete: 0, automne: 0, hiver: 1 }, neige: 0.8, gel: 1 } as const;
+const sol = (nom: string, cases: Masque): Pick<Dallage, 'sol' | 'graine' | 'cases'> => ({ sol: nom, graine: 4, cases });
+const COUDE = masque('..........', '.#######..', '.#######..', '.###.##...', '.#####....', '.####.....', '..........');
+
+describe('contours d’un masque', () => {
+  it('un rectangle : quatre angles, l’intérieur à droite', () => {
+    expect(contoursMasque(masque('....', '.##.', '.##.'))).toEqual([[{ x: 1, y: 1 }, { x: 3, y: 1 }, { x: 3, y: 3 }, { x: 1, y: 3 }]]);
+  });
+  it('un trou tourne dans l’autre sens ; deux cases en pointe restent séparées', () => {
+    const aire = (p: { x: number; y: number }[]): number => p.reduce((s, a, i) => s + a.x * p[(i + 1) % p.length]!.y - p[(i + 1) % p.length]!.x * a.y, 0) / 2;
+    expect(contoursMasque(masque('###', '#.#', '###')).map(aire).sort((a, b) => a - b)).toEqual([-1, 9]);
+    expect(contoursMasque(masque('#.', '.#')).map(aire)).toEqual([1, 1]);
+  });
+  it('la surface des contours est celle des cases, sur des masques au hasard', () => {
+    for (let g = 0; g < 60; g++) {
+      const lignes = Array.from({ length: 9 }, (_, y) => Array.from({ length: 11 }, (_x, x) => (((x * 7349 + y * 9151 + g * 31337) * 2654435761) >>> 9) % 100 < 58 ? '#' : '.').join(''));
+      const m = masque(...lignes);
+      const total = contoursMasque(m).reduce((s, p) => s + p.reduce((t, a, i) => t + a.x * p[(i + 1) % p.length]!.y - p[(i + 1) % p.length]!.x * a.y, 0) / 2, 0);
+      expect(total).toBe(lignes.join('').split('#').length - 1);
+    }
+  });
+});
+
+describe('sols peints dehors', () => {
+  it.each(Object.keys(SOLS))('%s se dessine de jour, de nuit et sous la neige', (nom) => {
+    const [o] = creerDallages([sol(nom, COUDE), sol('terre_battue', masque('..........', '..........', '..........', '....#.....'))].slice(0, nom === 'terre_battue' ? 1 : 2));
+    expect(o!.couche).toBe('sol');
+    expect(o!.dessinerOmbre).toBeUndefined();
+    for (const env of [envPourHeure(13), envPourHeure(23), envPourHeure(13, { climat: CLIMAT } as never)]) {
+      const { ctx, journal } = espion();
+      o!.dessiner(ctx, env);
+      expect(journal.length).toBeGreaterThan(20);
+    }
+  });
+  it('hors de vue, rien n’est peint ; sans case ou de matière inconnue, il n’y a pas d’objet', () => {
+    const { ctx, journal } = espion(48, 100);
+    creerDallages([sol('pierre', COUDE)])[0]!.dessiner(ctx, envPourHeure(13));
+    expect(journal).toEqual([]);
+    expect(creerDallages([])).toEqual([]);
+    expect(creerDallages([sol('perdu', COUDE)])).toEqual([]);
+  });
+});
+
+describe('toits sur poteaux', () => {
+  /** Une maison de 6 × 4 et, contre sa façade, une galerie de 2 m. `envers` : la galerie est tracée la première. */
+  const plan = (envers = false): PlanMurs => {
+    let n = 0;
+    const id = (g: string): string => `${g}-${++n}`;
+    const coins = [[0, 0], [6, 0], [6, 4], [0, 4], [6, 6], [0, 6]].map(([x, y]) => ({ id: id('coin'), x: x!, y: y! }));
+    const mur = (a: number, b: number, poteaux = false) => ({ id: id('mur'), a: coins[a]!.id, b: coins[b]!.id, materiau: 'pierre', ...(poteaux && { genre: 'poteaux' as const }) });
+    const corps = (): ReturnType<typeof mur>[] => [mur(0, 1), mur(1, 2), mur(2, 3), mur(3, 0)];
+    const galerie = (): ReturnType<typeof mur>[] => [mur(2, 4, true), mur(4, 5, true), mur(5, 3, true)];
+    const murs = envers ? [...galerie(), ...corps()] : [...corps(), ...galerie()];
+    const vide: PlanMurs = { id: 'm', x: 0, y: 0, angle: 0, graine: 5, toit: 'chaume', pieces: [], ouvertures: [], coins, murs, salles: [] };
+    const p = accorder(vide, id, null);
+    const facade = p.murs.find((m) => [m.a, m.b].every((c) => [coins[2]!.id, coins[3]!.id].includes(c)))!;
+    return accorder({ ...p, ouvertures: [{ id: 'o', type: 'fenetre', pieceId: '', cote: 0, position: 0.5, largeur: 1, murId: facade.id, surMur: 0.5 }] }, id, p);
+  };
+  const NUIT = envPourHeure(23);
+  const mur = (o: ObjetScene[]): ObjetScene => o.find((x) => x.couche === 'mur')!;
+  it.each([false, true])('le mur commun est un mur du dehors : la pièce éclaire la galerie (galerie tracée d’abord : %s)', (envers) => {
+    const p = plan(envers);
+    const piece = p.salles.find((s) => s.sol !== SANS_SOL)!;
+    expect(p.salles).toHaveLength(2);
+    const objets = creerMaison(p, { opaciteToit: 0, piecesEclairees: p.pieces.map((x) => x.id), meubles: { [piece.id]: creerMeuble('atre_pierre', 3, 1, 0, { graine: 1 }) } });
+    const lueurs = mur(objets).lumieres!(NUIT).filter((l) => !l.remplit);
+    expect(lueurs.length).toBeGreaterThan(0);
+    for (const l of lueurs) expect(l.decoupe!.every((q) => q.y > 4)).toBe(true);
+    for (const o of objets) for (const env of [envPourHeure(13), NUIT]) {
+      const { ctx } = espion();
+      o.dessiner(ctx, env);
+      o.dessinerOmbre?.(ctx, env);
+    }
+  });
+  it('sous une halle, une lanterne n’est pas enfermée', () => {
+    const p = plan();
+    const halle = p.salles.find((s) => s.sol === SANS_SOL)!;
+    const objets = creerMaison(p, { opaciteToit: 0, piecesEclairees: [halle.id], meubles: { [halle.id]: creerMeuble('lanterne', 3, 5, 0, { graine: 1 }) } });
+    const lumieres = objets.flatMap((o) => o.lumieres?.(NUIT) ?? []);
+    expect(lumieres.length).toBeGreaterThan(0);
+    expect(lumieres.every((l) => !l.decoupe)).toBe(true);
+  });
+  it('une halle peut avoir un sol : toujours une halle, avec un sol de dehors et sans cadre de pièce', () => {
+    const p = plan();
+    for (const nom of ['pierre', 'gravier', 'parquet_royal', 'mosaique_lapis']) {
+      const dallee = { ...p, salles: p.salles.map((s) => (s.sol === SANS_SOL ? { ...s, sol: nom } : s)), pieces: p.pieces.map((q) => (q.sol === SANS_SOL ? { ...q, sol: nom } : q)) };
+      const halle = p.salles.find((s) => s.sol === SANS_SOL)!;
+      const objets = creerMaison(dallee, { opaciteToit: 0, piecesEclairees: [halle.id], meubles: { [halle.id]: creerMeuble('lanterne', 3, 5, 0, { graine: 1 }) } });
+      expect(objets.flatMap((o) => o.lumieres?.(NUIT) ?? []).every((l) => !l.decoupe), nom).toBe(true);
+      const nu = creerMaison(p, { opaciteToit: 0 });
+      const traits = (o: ObjetScene[], env = NUIT): number => {
+        const { ctx, journal } = espion();
+        o.find((x) => x.couche === 'plancher')!.dessiner(ctx, env);
+        return journal.length;
+      };
+      expect(traits(objets), nom).toBeGreaterThan(traits(nu) + 20);
+      expect(traits(objets, envPourHeure(13, { climat: CLIMAT } as never)), nom).toBeGreaterThan(0);
+    }
+  });
+});

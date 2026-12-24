@@ -8,6 +8,7 @@ import { batisAutour, elargir, meublesDehorsAutour, objetsAutour, tracesAutour }
 import { RAISONS_MUR, type ResultatMur, conclure, copierMurs, fauteBati, fondre, numeroteur, prendre, refusee, trouverBati } from './murs';
 import { type Trait, mursMonde, seCoupent, seTouchent } from './murs-monde';
 import { type OptionsGeste, decalagesPossibles } from './pieces';
+import { hallesDe } from './halles';
 import { type Coin, type GenreMur, type Mur, type PlanMaison, type PlanMurs, SANS_SOL, TOLERANCE, estEnMurs } from './plan';
 import { accorder } from './pont';
 import { chezSoi } from './monde';
@@ -324,7 +325,10 @@ export function changerMateriauMur(etat: EtatJeu, maisonId: string, materiau: st
   return r.ok && murId !== undefined ? { ...r, mur: { genre: 'pan', maisonId, murId } } : r;
 }
 
-/** Fait d'un mur un muret, ou l'inverse (`null` : mur plein). Une pièce peut s'ouvrir ou se fermer ; un muret perd ses fenêtres. */
+/**
+ * Fait d'un mur un muret, une rangée de poteaux, ou de nouveau un mur plein (`null`). Une pièce peut s'ouvrir ou se fermer ; un muret
+ * perd ses fenêtres, des poteaux perdent tout. Une pièce qui devient halle garde son sol ; une halle qu'on ferme en reçoit un.
+ */
 export function changerGenreMur(etat: EtatJeu, maisonId: string, murId: string, genre: GenreMur | null): ResultatMur {
   const pris = trouverBati(etat, maisonId);
   if ('ok' in pris) return pris;
@@ -342,14 +346,14 @@ export function changerGenreMur(etat: EtatJeu, maisonId: string, murId: string, 
   return r.ok ? { ...r, mur: cible } : r;
 }
 
-/** Change le sol d'une pièce, même en plusieurs morceaux. */
+/** Change le sol d'une pièce, même en plusieurs morceaux. Sous une halle, `SANS_SOL` l'enlève : on revoit le terrain. */
 export function changerSolSalle(etat: EtatJeu, maisonId: string, pieceId: string, sol: string): ResultatMur {
-  if (!Object.hasOwn(SOLS, sol)) return echec('Ce sol n’existe pas.');
+  if (sol !== SANS_SOL && !Object.hasOwn(SOLS, sol)) return echec('Ce sol n’existe pas.');
   const id = pieceId.split('~')[0];
   return repeindre(etat, maisonId, (m) => {
     const s = m.salles.find((x) => x.id === id && !x.cour);
     if (!s) return 'Cette pièce n’existe plus.';
-    if (s.sol === SANS_SOL) return 'Un toit sur poteaux n’a pas de sol.';
+    if (sol === SANS_SOL && !hallesDe(m).has(s.id)) return 'Seul un toit sur poteaux peut se passer de sol.';
     return s.sol === sol ? m : { ...m, salles: m.salles.map((x) => (x === s ? { ...x, sol } : x)) };
   });
 }

@@ -10,7 +10,7 @@ export interface Coin {
   voulu?: true;
 }
 
-/** Absent : mur plein. Un muret ne ferme pas de salle. Une rangée de poteaux en ferme une, couverte, où l'on entre de partout. */
+/** Absent : mur plein. Un muret ne ferme pas de salle. Une rangée de poteaux en ferme une, couverte, où l'on entre de partout (voir `halles.ts`). */
 export type GenreMur = 'muret' | 'poteaux';
 
 /** Mur droit entre deux coins. Deux murs ne se touchent qu'à un coin commun. */
@@ -26,7 +26,7 @@ export interface Mur {
 /** Forme fermée par des murs. Son contour se retrouve en suivant `murs` à partir de `depart`. */
 export interface Salle {
   id: string;
-  /** Matériau de sol, ou `SANS_SOL` sous un toit sans murs. */
+  /** Matériau de sol, ou `SANS_SOL` : une halle montre alors le terrain, ou le sol peint dehors. */
   sol: string;
   /** Fermée, mais à ciel ouvert : ni sol ni toit. */
   cour?: true;
@@ -125,7 +125,7 @@ export interface SegmentMur {
   /** Salle (sa première pièce porte le même identifiant) ; vide pour un mur libre. */
   piece: string;
   cote: number;
-  /** Pièce de l'autre côté d'une cloison ; la même que `piece` pour un mur qui avance dans une salle sans la couper. */
+  /** Pièce de l'autre côté d'une cloison (une halle : voir `facade`) ; la même que `piece` pour un mur qui avance dans une salle sans la couper. */
   autre?: string;
   /** Vecteur unitaire qui sort de `piece`. */
   normale: Vec;

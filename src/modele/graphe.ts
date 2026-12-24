@@ -1,6 +1,7 @@
 import type { Vec } from '../rendu/contrat';
 import { type Face, contourNet, decouper, facesDe, plusAncien } from './faces';
 import { aire, croix, distance, fois, intersection, moins, plus, projeter, scalaire } from './geometrie';
+import { hallesDe } from './halles';
 import { type Coin, type Mur, type Ouverture, type PlanMurs, SANS_SOL, type Salle, type SalleOuverte, TOLERANCE } from './plan';
 import { contourSalle } from './segments-graphe';
 
@@ -251,7 +252,6 @@ export function deduireSalles(g: Pick<Graphe, 'coins' | 'murs'>, avant: Pick<Pla
     }
   }
 
-  const poteaux = new Set(g.murs.filter((m) => m.genre === 'poteaux').map((m) => m.id));
   const salles = faces.map(({ face, net }): Salle => {
     const suite = reprises.get(face);
     const modele = suite ?? modeles.get(face);
@@ -260,13 +260,16 @@ export function deduireSalles(g: Pick<Graphe, 'coins' | 'murs'>, avant: Pick<Pla
     const i = face.coins.findIndex((c) => c.id === depart.id);
     return {
       id: suite?.id ?? id('salle'),
-      sol: modele?.sol ?? (face.murs.some((m) => poteaux.has(m)) ? SANS_SOL : sol),
+      sol: modele?.sol ?? SANS_SOL,
       ...(modele?.cour && { cour: true }),
       depart: depart.id,
       ...(suite?.envers && { envers: true }),
       murs: [...face.murs.slice(i), ...face.murs.slice(0, i)],
     };
   });
+  // Une halle neuve n'a pas de sol ; une pièce fermée en a toujours un.
+  const halles = hallesDe({ murs: g.murs, salles });
+  for (const s of salles) if (s.sol === SANS_SOL && !s.cour && !halles.has(s.id)) s.sol = sol;
   const ordre = new Map((avant?.salles ?? []).map((s, i) => [s.id, i]));
   return salles.sort((x, y) => (ordre.get(x.id) ?? Infinity) - (ordre.get(y.id) ?? Infinity) || plusAncien(x.id, y.id));
 }

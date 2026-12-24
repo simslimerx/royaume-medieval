@@ -6,9 +6,9 @@ import { type Boite, aire, ovale, polygoneRegulier, tourner } from '../formes';
 import { PALETTE, alpha, assombrir, eclaircir, varierDe } from '../palette';
 import { voilePeint } from '../textures';
 import { versLumiere } from '../volume';
-import { type Salle, bordure, carre, cases, largeurBordure } from './cadre-sol';
+import { type Salle, bordure, carre, cases, largeurBordure, polir } from './cadre-sol';
 import { type Affine, bordsDe, couper } from './geometrie-toit';
-import { dallePolie, dansRepere, fond, losange, lustre, rentrer, veiner } from './textures-riches';
+import { dallePolie, dansRepere, fond, losange, rentrer, veiner } from './textures-riches';
 
 /** Sols des derniers niveaux : parquets d'assemblage et de marqueterie, dalles polies, marbres de couleurs. Motifs larges et calmes : les meubles passent devant. */
 type Ctx = CanvasRenderingContext2D;
@@ -19,6 +19,7 @@ type Ctx = CanvasRenderingContext2D;
  * son plus grand rectangle et continue dans le reste.
  */
 function caler(m: MateriauSol, s: Salle): { T: number; origine: Vec } {
+  if (s.nu) return { T: m.taille, origine: s.c };
   const b = s.utile;
   const l = largeurBordure(m, s);
   const lx = b.x1 - b.x0 - 2 * l;
@@ -153,7 +154,7 @@ function panneaux(ctx: Ctx, m: MateriauSol, s: Salle): void {
 
 function finirBois(ctx: Ctx, m: MateriauSol, s: Salle, reflet: number): void {
   voilePeint(ctx, s.contour, { graine: s.graine, force: 0.18 + m.usure * 0.15, taille: 4 });
-  lustre(ctx, s.pied, s.graine, reflet);
+  polir(ctx, s, reflet);
 }
 
 /** Étoile à `n` branches : chaque branche est fendue en une moitié claire et une moitié sombre. */
@@ -218,6 +219,7 @@ function marqueterieDoree(ctx: Ctx, m: MateriauSol, s: Salle): void {
     ctx.stroke();
   });
   const l = bordure(ctx, m, s, sombre, m.teinte, 0.34, 0.74);
+  if (s.nu) return finirBois(ctx, m, s, 0.3);
   ctx.beginPath();
   for (const d of [0.34, 0.74]) ajouter(ctx, rentrer(s.pied, l * d));
   ctx.strokeStyle = or;
@@ -246,7 +248,7 @@ function dallesPolies(ctx: Ctx, m: MateriauSol, s: Salle): void {
       dallePolie(ctx, q, varierDe(m.teinte, hacher(i, j, graine, 1), hacher(i, j, graine, 2), 0.055), L, px, 0.8);
       dalles.push(carre(x, y, e));
     }
-    if (px > 20) veiner(ctx, dalles, veines, graine, px, 0.45);
+    if (px > 20) veiner(ctx, dalles, veines, graine, px, 0.45, s.nu);
     for (const [i, j] of cases({ x0: b.x0 - T, y0: b.y0 - T, x1: b.x1, y1: b.y1 }, T)) {
       const [x, y, r] = [(i + 0.5) * T, (j + 0.5) * T, D - 0.008];
       dallePolie(ctx, [{ x: x + r, y }, { x, y: y + r }, { x: x - r, y }, { x, y: y - r }], varierDe(cabochon, hacher(i, j, graine, 31), hacher(i, j, graine, 32), 0.14), L, px, 0.6);
@@ -254,7 +256,7 @@ function dallesPolies(ctx: Ctx, m: MateriauSol, s: Salle): void {
   });
   bordure(ctx, m, s, assombrir(m.teinte, 0.08), cabochon, 0.55, 0.78);
   voilePeint(ctx, s.contour, { graine, force: 0.16 + m.usure * 0.12, taille: 4 });
-  lustre(ctx, s.pied, graine, 0.34);
+  polir(ctx, s, 0.34);
 }
 
 /** Compartiments de marbres : un losange clair dans chaque carré, un cœur de couleur, un disque au milieu. */
@@ -290,8 +292,8 @@ function marbres(ctx: Ctx, m: MateriauSol, s: Salle): void {
       poser(quart([{ x: r2, y: 0 }, { x: 0, y: r2 }, { x: -r2, y: 0 }, { x: 0, y: -r2 }], 0, x, y), pair ? vert : rouge, 9, colores);
     }
     if (px > 20) {
-      veiner(ctx, clairs, gris, graine, px, 0.5);
-      veiner(ctx, colores, eclaircir(filet, 0.2), graine + 5, px, 0.45);
+      veiner(ctx, clairs, gris, graine, px, 0.5, s.nu);
+      veiner(ctx, colores, eclaircir(filet, 0.2), graine + 5, px, 0.45, s.nu);
     }
     for (const [i, j] of cases(b, T)) {
       const r = r2 * 0.42;
@@ -306,7 +308,7 @@ function marbres(ctx: Ctx, m: MateriauSol, s: Salle): void {
   });
   bordure(ctx, m, s, vert, m.teinte, 0.36, 0.72);
   voilePeint(ctx, s.contour, { graine, force: 0.17 + m.usure * 0.1, taille: 4.5 });
-  lustre(ctx, s.pied, graine, 0.36);
+  polir(ctx, s, 0.36);
 }
 
 export const SOLS_NOBLES: Partial<Record<MateriauSol['texture'], (ctx: Ctx, m: MateriauSol, s: Salle) => void>> = {

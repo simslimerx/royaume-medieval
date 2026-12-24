@@ -9,6 +9,7 @@ import { enPieces } from './en-pieces';
 import { batisAutour, boitePoint, maisonsAutour } from './index-spatial';
 import { mursLibres } from './murs-monde';
 import { contourSalle } from './segments-graphe';
+import { facade } from './halles';
 import { batiDe, batis, boiteMaison, contoursMonde, maisonDe, pieceSous, poseMonde, tailleMeuble } from './etat';
 import { type Repere, contient, cote, croiser, distance, fois, moins, normaliserAngle, plus, projeter, scalaire, tourner, versLocal, versMonde } from './geometrie';
 import { JOUR_MIN, memeMur } from './pieces';
@@ -407,8 +408,9 @@ export function aimanterExterieur(
   const demi = ((ficheExterieur(objet.type) as { l?: number }).l ?? 0) / 2;
   let ecart = options.distance;
   for (const maison of maisonsAutour(etat, boitePoint(point), options.distance + 2)) {
-    for (const s of segmentsMur(maison)) {
-      if (s.type !== 'exterieur') continue;
+    for (const x of segmentsMur(maison)) {
+      const s = facade(maison, x);
+      if (!s || s.genre === 'poteaux') continue;
       const recul = (MURS[s.mur] ?? MURS['bois']!).epaisseur / 2;
       const [a, b] = [s.a, s.b].map((p) => versMonde(maison, plus(p, fois(s.normale, recul)))) as [Vec, Vec];
       const l = distance(a, b);
@@ -429,6 +431,7 @@ function contreUnMur(autour: readonly PlanMaison[], point: Vec, h: number, l: nu
   let mieux: { ecart: number; recul: number; n: Vec; a: Vec; b: Vec } | null = null;
   for (const m of autour) {
     for (const s of segmentsMur(m)) {
+      if (s.genre === 'poteaux') continue;
       const [a, b] = [versMonde(m, s.a), versMonde(m, s.b)];
       const d = moins(b, a);
       const long = Math.hypot(d.x, d.y);
@@ -438,7 +441,7 @@ function contreUnMur(autour: readonly PlanMaison[], point: Vec, h: number, l: nu
       const n = { x: (cote * d.y) / long, y: (-cote * d.x) / long };
       const recul = scalaire(moins(point, a), n);
       const mat = MURS[s.mur] ?? MURS['bois']!;
-      const ecart = recul - h / 2 - (s.type === 'cloison' ? mat.epaisseurCloison : mat.epaisseur) / 2;
+      const ecart = recul - h / 2 - (s.type === 'cloison' && !facade(m, s) ? mat.epaisseurCloison : mat.epaisseur) / 2;
       if (ecart <= portee && (!mieux || recul < mieux.recul)) mieux = { ecart, recul, n, a, b };
     }
   }

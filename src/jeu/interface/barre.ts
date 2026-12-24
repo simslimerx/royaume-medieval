@@ -7,6 +7,7 @@ import { indiquerSuite } from './defilement';
 import { bouton, boutonIcone, h, habillerBouton, presser } from './dom';
 import { type NomIcone, icone } from './icones';
 import { type ModeDeJeu, insecables, selonMode } from './mode';
+import { consigneSol } from './outils/brosse';
 import { estEnSerie } from './outils/poser';
 import type { Onglet } from './outils/types';
 import { entrees } from './tiroirs/contenus';
@@ -145,9 +146,9 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
     bandeau.classList.remove('refus');
     bandeau.hidden = !m || s.trace.questions.length > 0;
     if (!m) return;
-    texteConsigne.textContent = selonMode(consigne(m, s.trace.coins), mode());
-    const id = m.genre === 'materiau' ? m.id : m.genre === 'mur' ? (s.materiaux.mur ?? 'bois') : m.genre === 'ouverture' ? m.style : 'type' in m ? m.type : undefined;
-    const e = id && entrees.find((x) => x.id === id && (m.genre === 'mur' ? x.source === 'mur' : m.genre === 'materiau' ? x.source === m.source : (x.source === 'meuble') === (m.genre === 'meuble')));
+    texteConsigne.textContent = selonMode(m.genre === 'sol' ? consigneSol(s.brosse) : consigne(m, s.trace.coins), mode());
+    const id = m.genre === 'materiau' ? m.id : m.genre === 'mur' ? (s.materiaux.mur ?? 'bois') : m.genre === 'sol' ? s.brosse.sol : m.genre === 'ouverture' ? m.style : 'type' in m ? m.type : undefined;
+    const e = id && entrees.find((x) => x.id === id && (m.genre === 'mur' || m.genre === 'sol' ? x.source === m.genre : m.genre === 'materiau' ? x.source === m.source : (x.source === 'meuble') === (m.genre === 'meuble')));
     const modele = estEnSerie(m) ? m.modele : 0;
     const cle = e ? `${e.cle}/${modele}` : '';
     image.hidden = !e;
@@ -163,6 +164,7 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
   let minute = -1;
   let jour = '';
   let zoneVue = -1;
+  let solVu = -1;
   let dit: string | null = '';
   return {
     haut, outils, annonces,
@@ -197,6 +199,10 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
       // Le devis suit le doigt, sans refaire les barres.
       if (s.outil === 'terrain' && s.pinceau.version !== zoneVue) {
         zoneVue = s.pinceau.version;
+        montrerMain();
+      }
+      if (s.main?.genre === 'sol' && s.brosse.version !== solVu) {
+        solVu = s.brosse.version;
         montrerMain();
       }
       const texte = s.message?.texte ?? null;

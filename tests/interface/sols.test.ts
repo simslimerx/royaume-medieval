@@ -1,0 +1,154 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { contexte } from '../../src/jeu/interface/actions';
+import { consigneSol } from '../../src/jeu/interface/outils/brosse';
+import { SANS_SOL, solPeintEn } from '../../src/modele';
+import { telephone } from './outils';
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+type Tel = ReturnType<typeof telephone>;
+const faire = (t: Tel, id: string): void => {
+  const a = contexte(t.s).actions.find((x) => x.id === id);
+  if (!a) throw new Error(`pas de bouton ${id} : ${contexte(t.s).actions.map((x) => x.id).join()}`);
+  a.faire();
+};
+const etat = (t: Tel) => t.s.partie.etat;
+const sol = (t: Tel, x: number, y: number) => solPeintEn(etat(t), { x, y });
+const outil = (t = telephone()) => {
+  t.s.prendreSol();
+  return t;
+};
+
+describe('peindre dehors', () => {
+  it('l’outil ouvre son tiroir ; un trait peint, montre sa surface, et fait un seul pas', () => {
+    const t = outil();
+    expect([t.s.main, t.s.tiroir]).toEqual([{ genre: 'sol' }, 'outilSol']);
+    t.glisser([[4, 5], [9, 5], [9, 9]], () => {
+      t.s.avancer(0.05);
+      expect(t.s.brosse.devis!.surface).toBeGreaterThan(8);
+      expect(consigneSol(t.s.brosse)).toMatch(/^Gravier · [\d,]+.m²$/);
+      expect(etat(t).dallages).toBeUndefined();
+    });
+    expect([sol(t, 6, 5), sol(t, 9, 8), sol(t, 6, 8), t.s.tiroir, t.s.brosse.devis]).toEqual(['gravier', 'gravier', null, null, null]);
+    expect(t.pas()).toBe(1);
+    t.s.annuler();
+    expect(sol(t, 6, 5)).toBeNull();
+    t.s.refaire();
+    expect(sol(t, 6, 5)).toBe('gravier');
+  });
+
+  it('gommer efface, et le dit quand il n’y a rien', () => {
+    const t = outil();
+    t.glisser([[4, 5], [9, 5]]);
+    faire(t, 'gommer');
+    t.glisser([[7, 5], [9, 5]]);
+    expect([sol(t, 5, 5), sol(t, 8, 5)]).toEqual(['gravier', null]);
+    const pas = t.pas();
+    t.toucher(8, 12);
+    expect([t.s.message?.texte, t.pas()]).toEqual(['Il n’y a pas de sol peint ici.', pas]);
+  });
+
+  it('la largeur du pinceau change, et la matière remplace l’autre', () => {
+    const t = outil();
+    t.toucher(8, 8);
+    faire(t, 'largeur-sol');
+    faire(t, 'largeur-sol');
+    expect(t.s.brosse.largeur).toBe(4);
+    t.s.brosse.sol = 'paves';
+    t.toucher(8, 8);
+    expect([sol(t, 8, 8), sol(t, 9.4, 8)]).toEqual(['paves', 'paves']);
+  });
+
+  it('remplit une cour fermée par des murets, et refuse une zone ouverte', () => {
+    const t = telephone();
+    t.s.hauteur = 'muret';
+    t.murs([[5, 6], [11, 6], [11, 11], [5, 11], [5, 6]]);
+    outil(t);
+    faire(t, 'remplir');
+    t.toucher(8, 8);
+    expect([sol(t, 5.5, 6.5), sol(t, 10.5, 10.5), sol(t, 12, 8)]).toEqual(['gravier', 'gravier', null]);
+    t.toucher(14, 14);
+    expect([t.s.message?.texte, t.s.message?.ton, sol(t, 14, 14)]).toEqual(['Cette zone n’est pas fermée.', 'limite', null]);
+    // Glisser ne peint pas : c'est la carte qui bouge.
+    const { cx } = t.s.camera.vue;
+    t.glisser([[14, 14], [12, 14]]);
+    expect(t.s.camera.vue.cx).toBeGreaterThan(cx);
+  });
+
+  it('deux doigts bougent la carte sans rien peindre', () => {
+    const t = outil();
+    t.deux({ x: 195, y: 400 }, 0, 1.5);
+    expect(etat(t).dallages).toBeUndefined();
+  });
+});
+
+describe('dedans', () => {
+  const chezMoi = () => {
+    const t = telephone();
+    t.piece(6, 7, 11, 11);
+    return outil(t);
+  };
+  it('toucher une pièce change tout son sol ; gommer ne l’efface pas', () => {
+    const t = chezMoi();
+    t.s.brosse.sol = 'brique';
+    t.toucher(8, 9);
+    expect(etat(t).maisons[0]!.pieces[0]!.sol).toBe('brique');
+    expect(etat(t).dallages).toBeUndefined();
+    faire(t, 'gommer');
+    t.toucher(8, 9);
+    expect(t.s.message?.texte).toMatch(/ne s’efface pas/);
+  });
+  it('un trait qui déborde dans une pièce ne peint que le dehors, et le dit simplement', () => {
+    const t = chezMoi();
+    t.glisser([[13, 9], [9, 9]]);
+    expect([sol(t, 12.5, 9), sol(t, 9, 9), t.s.message?.texte]).toEqual(['gravier', null, 'Pour une pièce, touche-la : tout son sol change.']);
+  });
+});
+
+describe('poteaux', () => {
+  const halle = () => {
+    const t = telephone();
+    t.s.hauteur = 'poteaux';
+    t.murs([[5, 6], [12, 6], [12, 11], [5, 11], [5, 6]]);
+    return t;
+  };
+  it('une forme en poteaux devient une halle, sans proposer de porte', () => {
+    const t = halle();
+    expect([t.s.message?.texte, t.s.trace.questions.length]).toEqual(['Ta halle est couverte.', 0]);
+    expect(etat(t).maisons[0]!.pieces[0]!.sol).toBe(SANS_SOL);
+    t.s.prendre(null);
+    t.toucher(8, 8);
+    expect(contexte(t.s).titre).toBe('Halle');
+    expect(contexte(t.s).actions.map((a) => a.id)).not.toContain('porte');
+  });
+  it('dessous, on pose et on peint comme dehors ; un arbre n’y va pas', () => {
+    const t = halle();
+    outil(t);
+    t.toucher(8, 8);
+    expect(sol(t, 8, 8)).toBe('gravier');
+    t.s.changerOutil('jardin');
+    t.s.prendre({ genre: 'exterieur', type: 'etal', modele: 0 });
+    t.toucher(10, 9);
+    expect(etat(t).exterieurs).toHaveLength(1);
+    t.s.prendre({ genre: 'exterieur', type: 'chene', modele: 0 });
+    t.toucher(6.5, 9.5);
+    expect(etat(t).exterieurs).toHaveLength(1);
+  });
+  it('une galerie contre la maison, et un côté de halle fermé en mur puis rouvert', () => {
+    const t = telephone();
+    t.piece(6, 7, 11, 11);
+    t.s.hauteur = 'poteaux';
+    t.murs([[6, 11], [6, 13], [11, 13], [11, 11]]);
+    expect([t.s.message?.texte, etat(t).maisons.length, t.s.trace.questions.length]).toEqual(['Cet abri est couvert.', 1, 0]);
+    t.s.prendre(null);
+    t.toucher(8.5, 13);
+    expect(contexte(t.s).titre).toBe('Poteaux, 5 m');
+    faire(t, 'en-plein');
+    expect(contexte(t.s).titre).toBe('Mur, 5 m');
+    faire(t, 'en-poteaux');
+    t.s.passerEnMaison();
+    t.s.selection.choisir({ genre: 'maison', maisonId: etat(t).maisons[0]!.id });
+    expect(contexte(t.s).titre).toBe('Maison, 1 pièce et un abri');
+  });
+});

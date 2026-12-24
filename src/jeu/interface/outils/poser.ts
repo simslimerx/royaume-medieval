@@ -1,13 +1,14 @@
 import { ficheExterieur } from '../../../donnees/exterieur';
 import { MEUBLES } from '../../../donnees/meubles';
 import {
-  aimanterContours, aimanterMeuble, changerMateriauMur, changerMur, changerSol, changerToit, contoursPlan, empriseObjet, memeCible, murSous, mursSous, pieceSous, porteUnTexte, poserExterieur, poserMeuble, poserOuvertureAuPoint, poserPlan,
+  aimanterContours, aimanterMeuble, changerMateriauMur, changerMur, changerToit, contoursPlan, empriseObjet, lieuSous, memeCible, murSous, mursSous, pieceSous, porteUnTexte, poserExterieur, poserMeuble, poserOuvertureAuPoint, poserPlan,
   quoiSous, tailleMeuble,
 } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
 import { polygoneRegulier } from '../../../rendu/formes';
 import type { EtatJeu } from '../../contrat';
 import type { Session } from '../session';
+import { gesteSol, toucherSol } from './brosse';
 import { deplacer } from './deplacer';
 import { estMural } from './mural';
 import { cadreMeuble } from './poignees';
@@ -42,7 +43,7 @@ function surPosee(s: Session, ecran: Vec): boolean {
   return quoiSous(etat, p, { tolerance: s.camera.metres(cible.genre === 'ouverture' ? 30 : 18), genres: [cible.genre], preferer: cible }).some((c) => memeCible(c, cible));
 }
 
-type Posable = Exclude<Main, { genre: 'materiau' | 'mur' | 'trace' }>;
+type Posable = Exclude<Main, { genre: 'materiau' | 'mur' | 'sol' | 'trace' }>;
 
 function essai(s: Session, base: EtatJeu, m: Posable, p: Vec): Essai | null {
   switch (m.genre) {
@@ -55,8 +56,10 @@ function essai(s: Session, base: EtatJeu, m: Posable, p: Vec): Essai | null {
       const f = ficheExterieur(m.type);
       const angle = m.angle ?? 0;
       const fantomes = [empriseObjet({ type: m.type, ...p, angle }) ?? polygoneRegulier(p.x, p.y, f?.mode === 'pose' ? Math.min(f.rayon, 1) : 0.5, 20)];
-      // Une enseigne ou une lanterne se vise sur le mur même ; le reste, touché dans une maison, n'a rien à y faire.
-      if (pieceSous(base, p) && !estMural(m)) return { r: { ok: false, raison: f?.categorie === 'arbre' ? 'Un arbre se plante dehors, pas dans une maison.' : 'Cet objet se pose dehors, pas dans une maison.' }, fantomes };
+      // Une enseigne ou une lanterne se vise sur le mur même ; le reste, touché dans une maison, n'a rien à y faire. Une halle, elle, est ouverte.
+      const ou = estMural(m) ? 'dehors' : lieuSous(base, p);
+      if (ou === 'halle' && f?.categorie === 'arbre') return { r: { ok: false, raison: 'Un arbre ne pousse pas sous un toit.' }, fantomes };
+      if (ou === 'dedans') return { r: { ok: false, raison: f?.categorie === 'arbre' ? 'Un arbre se plante dehors, pas dans une maison.' : 'Cet objet se pose dehors, pas dans une maison.' }, fantomes };
       const r = poserExterieur(base, { type: m.type, modele: m.modele, point: p, angle });
       return { r, fantomes };
     }
@@ -91,6 +94,7 @@ const surUnMur = (s: Session, p: Vec): boolean => !!murSous(s.partie.etat, p, ra
 /** Geste pour l'objet en main quand le doigt glisse ; null : la carte bouge. */
 export function gestePoser(s: Session, m: Main, depart: Vec): GesteOutil | null {
   if (enChaine(m)) return s.trace.geste(depart);
+  if (m.genre === 'sol') return gesteSol(s, depart);
   // Ce qu'on vient de poser s'ajuste tout de suite, sans lâcher l'objet.
   if (surPosee(s, depart)) return deplacer(s, s.selection.cible!, depart);
   if (m.genre === 'ouverture') return surUnMur(s, s.camera.versMonde(depart)) ? poseur(s, m) : null;
@@ -102,6 +106,10 @@ export function gestePoser(s: Session, m: Main, depart: Vec): GesteOutil | null 
 export function toucherAvec(s: Session, m: Main, ecran: Vec): boolean {
   const { etat } = s.partie;
   const p = s.camera.versMonde(ecran);
+  if (m.genre === 'sol') {
+    toucherSol(s, ecran);
+    return true;
+  }
   if (enChaine(m)) {
     s.trace.toucher(ecran);
     return true;
@@ -122,7 +130,7 @@ export function toucherAvec(s: Session, m: Main, ecran: Vec): boolean {
         return true;
       }
       const { maison, piece } = lieu;
-      s.appliquer(m.source === 'toit' ? changerToit(etat, maison.id, m.id) : m.source === 'sol' ? changerSol(etat, maison.id, piece.id, m.id) : changerMur(etat, maison.id, piece.id, m.id), false);
+      s.appliquer(m.source === 'toit' ? changerToit(etat, maison.id, m.id) : changerMur(etat, maison.id, piece.id, m.id), false);
       return true;
     }
     case 'ouverture': {
