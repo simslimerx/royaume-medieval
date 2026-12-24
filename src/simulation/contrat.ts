@@ -329,6 +329,20 @@ export interface MarqueSol {
   depuis: number;
 }
 
+/** Un endroit où l'on a ramassé : il se regarnit tout seul après quelques jours (`REGARNIR`). */
+export interface EndroitRamasse {
+  id: string;
+  ressource: IdRessource;
+  /** L'arbre, le rocher ou le buisson au pied duquel on a ramassé. */
+  sauvageId?: string;
+  x: number;
+  y: number;
+  /** Ce qu'on y a pris. */
+  pris: number;
+  /** Pas de la dernière prise. */
+  depuis: number;
+}
+
 /** Travaux dont le joueur règle l'importance d'un coup. */
 export type GenreTravail = GenreTache | 'becher' | 'semer' | 'desherber' | 'recolter' | 'cueillir' | 'ranger' | 'garnir_feu' | 'apporter_graines' | 'apporter_materiaux' | 'batir' | 'poser' | 'fabriquer_outil';
 /** Pourquoi une ressource est entrée ou sortie : rien ne se crée ni ne disparaît autrement. */
@@ -382,6 +396,8 @@ export interface Simulation {
   inaccessibles: Readonly<Record<string, number>>;
   /** Pourquoi, pour chacun. */
   motifs?: Readonly<Record<string, Motif>>;
+  /** Absent : nulle part. */
+  ramasses?: readonly EndroitRamasse[];
   pistes?: readonly PisteGens[];
   trajets?: readonly TrajetFoule[];
   /** Objets d'extérieur (arbres plantés) enlevés par le travail : « annuler » ne les ramène pas. */

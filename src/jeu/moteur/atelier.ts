@@ -9,7 +9,8 @@ import { creerCanevas } from '../../rendu/canevas';
 import type { Carte, Climat } from '../../carte/contrat';
 import { ROCHERS, estRocherSauvage } from '../../donnees/nature';
 import { creerLieu, creerRocherSauvage } from '../../rendu/nature';
-import { dessinerBrouillard, dessinerTerrain } from '../../rendu/terrain';
+import { dessinerBrouillard, dessinerGues, dessinerTerrain } from '../../rendu/terrain';
+import type { Gue } from '../../carte/gues';
 import { COTE_DALLE, type Masque } from '../contrat';
 import { solsDedans } from '../../modele/sols-dedans';
 import { ETAPES, ETAPES_EXTREMES } from './etapes';
@@ -724,10 +725,12 @@ function silhouettes(cle: string, objets: ObjetScene[], palier: number, images: 
 // ---------------------------------------------------------------- Sol de la carte
 
 let carte: Carte | null = null;
+let gues: readonly Gue[] = [];
 
 /** Donne à l'atelier la carte dont il peindra les tuiles. Elle voyage une seule fois. */
-export function poserCarte(c: Carte): void {
+export function poserCarte(c: Carte, g: readonly Gue[] = []): void {
   carte = c;
+  gues = g;
 }
 
 const ETE: Climat = { saison: 'ete', jourDeSaison: 7, annee: 1, poids: { printemps: 0, ete: 1, automne: 0, hiver: 0 }, neige: 0, gel: 0 };
@@ -794,7 +797,12 @@ function peindreTuile(d: Extract<Demande, { type: 'tuile' | 'voile' }>): ImageFa
   const ctx = contexte(n, n);
   ctx.setTransform(e, 0, 0, e, 0, 0);
   if (d.type === 'voile') dessinerBrouillard(ctx, d.decouvert, x, y, n / e, n / e, { echelle: e, graine: carte.graine });
-  else dessinerTerrain(ctx, carte, x, y, n / e, n / e, { echelle: e, climat: d.climat ?? ETE, simplifie: d.famille === 'ancien' });
+  else {
+    const options = { echelle: e, climat: d.climat ?? ETE, simplifie: d.famille === 'ancien' };
+    dessinerTerrain(ctx, carte, x, y, n / e, n / e, options);
+    // La clé d'une tuile dit son étape de l'année : crue, glace et neige du gué y sont toujours celles du climat peint.
+    dessinerGues(ctx, carte, gues, x, y, n / e, n / e, options);
+  }
   if (d.type === 'tuile' && d.ilots) {
     ctx.setTransform(e, 0, 0, e, -x * e, -y * e);
     const env: Env = { ...JOUR, pxParM: e, ...(d.climat && { climat: d.climat }) };

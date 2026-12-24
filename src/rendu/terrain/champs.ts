@@ -61,6 +61,10 @@ export const C = {
   glisseY: 25,
   /** Grandes plages plus claires ou plus sombres, -1..1. */
   plage: 26,
+  /** Part de rivière dans l'eau proche, 0 (lac, océan) à 1. Rempli à la demande par `rivieres()`. */
+  riviere: 27,
+  /** Place dans la rivière : 0 à la berge, 1 au milieu du lit. Rempli à la demande par `rivieres()`. */
+  milieu: 28,
 } as const;
 const NB_CANAUX = 27;
 const SOL_EAU = SOLS.indexOf('eau');
@@ -203,6 +207,46 @@ function aretes(x: number, y: number, g: number): number {
   return a * a * 30 + a * b * 16 + b * c * 5;
 }
 
+/** Place de chaque case dans sa rivière, 0..255 : distance à la rive, rapportée à la plus grande des environs. */
+const lits = new WeakMap<Carte, Uint8Array>();
+const RIVIERE = EAUX.indexOf('riviere');
+
+function litsDe(carte: Carte): Uint8Array {
+  const connu = lits.get(carte);
+  if (connu) return connu;
+  const { cote, sols, eaux } = carte;
+  const cases: number[] = [];
+  const loin = new Float32Array(cote * cote);
+  // Distance à la terre, en deux balayages.
+  const passer = (k: number, x: number, y: number, s: number): void => {
+    const v = (dx: number, dy: number, c: number): number => (x + dx < 0 || x + dx >= cote || y + dy < 0 || y + dy >= cote ? 99 : loin[k + dy * cote + dx]! + c);
+    loin[k] = Math.min(loin[k]!, v(-s, 0, 1), v(0, -s, 1), v(-s, -s, 1.414), v(s, -s, 1.414));
+  };
+  for (let k = 0; k < loin.length; k++) {
+    if (sols[k] !== SOL_EAU) continue;
+    loin[k] = 99;
+    if (eaux[k] === RIVIERE) cases.push(k);
+    passer(k, k % cote, Math.floor(k / cote), 1);
+  }
+  for (let k = loin.length - 1; k >= 0; k--) if (loin[k]! > 0) passer(k, k % cote, Math.floor(k / cote), -1);
+  const res = new Uint8Array(cote * cote);
+  for (const k of cases) {
+    const [x, y] = [k % cote, Math.floor(k / cote)];
+    // Près d'un lac ou de la mer, le large ne compte pas : seules les cases de rivière donnent la largeur du lit.
+    const r = Math.min(7, Math.ceil(loin[k]!) + 2);
+    let max = loin[k]!;
+    for (let j = Math.max(0, y - r); j <= Math.min(cote - 1, y + r); j++) {
+      for (let i = Math.max(0, x - r); i <= Math.min(cote - 1, x + r); i++) {
+        const q = j * cote + i;
+        if (loin[q]! > max && eaux[q] === RIVIERE && sols[q] === SOL_EAU) max = loin[q]!;
+      }
+    }
+    res[k] = 255 * Math.min(1, (loin[k]! - 0.4) / Math.max(0.6, max - 0.4));
+  }
+  lits.set(carte, res);
+  return res;
+}
+
 // ───────────── Réseau fin, pour un rectangle ─────────────
 
 /** Poids d'une B-spline cubique pour la fraction t. */
@@ -238,7 +282,7 @@ export class Champs {
 
   /** Couvre [x0, x1] × [y0, y1] du monde. */
   constructor(
-    carte: Carte,
+    private readonly carte: Carte,
     x0: number,
     y0: number,
     x1: number,
@@ -427,6 +471,63 @@ export class Champs {
       }
     }
   }
+
+  /** Remplit `C.riviere` et `C.milieu`, dont seule la glace a besoin. Faux s'il n'y a pas de rivière ici. */
+  rivieres(): boolean {
+    if (this.canaux[C.riviere]) return this.aRiviere;
+    const { nx, ny, pas, carte, i0, j0 } = this;
+    const { cote, sols, eaux } = carte;
+    const [riviere, milieu] = [(this.canaux[C.riviere] = new Float32Array(nx * ny)), (this.canaux[C.milieu] = new Float32Array(nx * ny))];
+    const borne = (v: number): number => (v < 0 ? 0 : v >= cote ? cote - 1 : v);
+    const [x0, x1] = [Math.floor(i0 * pas - 0.5) - 1, Math.floor((i0 + nx - 1) * pas - 0.5) + 2];
+    const [y0, y1] = [Math.floor(j0 * pas - 0.5) - 1, Math.floor((j0 + ny - 1) * pas - 0.5) + 2];
+    let vu = false;
+    for (let y = y0; y <= y1 && !vu; y++) for (let x = x0; x <= x1; x++) {
+      const k = borne(y) * cote + borne(x);
+      if (sols[k] === SOL_EAU && eaux[k] === RIVIERE) {
+        vu = true;
+        break;
+      }
+    }
+    // Les mares des marais n'ont pas de case d'eau : on y marche déjà, elles gèlent comme une rivière.
+    if (!vu && !this.presentes.includes(M.humide)) return false;
+    this.aRiviere = true;
+    const lit = litsDe(carte);
+    const larg = x1 - x0 + 1;
+    const fondu = new Float32Array(larg * 3);
+    for (let j = 0; j < ny; j++) {
+      const v = (j0 + j) * pas - 0.5;
+      const py = spline(v - Math.floor(v));
+      fondu.fill(0);
+      for (let b = 0; b < 4; b++) {
+        const ligne = borne(Math.floor(v) - 1 + b) * cote;
+        for (let a = 0; a < larg; a++) {
+          const k = ligne + borne(x0 + a);
+          if (sols[k] !== SOL_EAU) continue;
+          fondu[a * 3]! += py[b]!;
+          if (eaux[k] !== RIVIERE) continue;
+          fondu[a * 3 + 1]! += py[b]!;
+          fondu[a * 3 + 2]! += (py[b]! * lit[k]!) / 255;
+        }
+      }
+      for (let i = 0; i < nx; i++) {
+        const u = (i0 + i) * pas - 0.5;
+        const px = spline(u - Math.floor(u));
+        const base = (Math.floor(u) - 1 - x0) * 3;
+        let [eau, riv, mil] = [0, 0, 0];
+        for (let a = 0; a < 4; a++) {
+          eau += px[a]! * fondu[base + a * 3]!;
+          riv += px[a]! * fondu[base + a * 3 + 1]!;
+          mil += px[a]! * fondu[base + a * 3 + 2]!;
+        }
+        const n = j * nx + i;
+        riviere[n] = (riv + 1e-4) / (eau + 1e-4);
+        milieu[n] = riv > 0 ? mil / Math.max(riv, 0.5) : 0;
+      }
+    }
+    return true;
+  }
+  private aRiviere = false;
 
   /** Valeur d'un canal en un point du monde. */
   lire(canal: number, x: number, y: number): number {

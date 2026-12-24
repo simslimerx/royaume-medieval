@@ -4,6 +4,7 @@ import { ficheExterieur } from '../../../donnees/exterieur';
 import { ficheMobilier } from '../../../donnees/mobilier';
 import { SOLS } from '../../../donnees/materiaux';
 import { MEUBLES } from '../../../donnees/meubles';
+import { ABRIS } from '../../../simulation/donnees/chantiers';
 import type { EtatJeu } from '../../contrat';
 import { HABITUDES, HABITUDES_PORTAIL, HABITUDES_VOLETS, type ResultatDetaille, habitudePortail, reglerHabitudePortail, habitudeDe, habitudeVoletsDe, reglerHabitude, reglerHabitudeVolets, batiDe, changerMateriauMur, changerMeuble, changerMur, changerSol, changerStyleOuverture, changerToit, SANS_SOL, estHalle, estPortillon, longueurTexte, maisonDe, pieceDe, typeDuStyle } from '../../../modele';
 import { contexte } from '../actions';
@@ -57,11 +58,15 @@ const pancarte = (e: EntreeCatalogue): boolean => (e.source === 'exterieur' || e
 const reserve = (e: EntreeCatalogue): boolean => { const f = dehors(e) === 'mobilier' ? ficheMobilier(e.id) : undefined; return !!f && 'capacite' in f && !!f.capacite; };
 /** Rien dans les fiches ne distingue ruches et serres du reste du mobilier : on les reconnaît à leur id. */
 const eleve = (e: EntreeCatalogue): boolean => dehors(e) === 'mobilier' && /(^|_)(ruche|rucher|serre)(_|$)/.test(e.id);
+/** Où dormir avant d'avoir une maison : ce que les règles comptent comme abri. Une fiche de plus dans `ABRIS` s'y range d'elle-même. */
+const abri = (e: EntreeCatalogue): boolean => e.source === 'mobilier' && Object.hasOwn(ABRIS, e.id);
+/** Les abris d'abord : c'est la première chose qu'il faut à un nouveau venu. */
 export const RAYONS_JARDIN: readonly Rayon[] = [
+  { titre: 'Abris', prend: abri },
   { titre: 'Arbres', prend: (e) => dehors(e) === 'arbre' },
   { titre: 'Végétation', prend: (e) => dehors(e) === 'vegetation' && !trace(e) },
   { titre: 'Fleurs', prend: (e) => dehors(e) === 'fleurs' && !trace(e) },
-  { titre: 'Mobilier urbain', prend: (e) => dehors(e) === 'mobilier' && !trace(e) && !pancarte(e) && !eleve(e) && !reserve(e) },
+  { titre: 'Mobilier urbain', prend: (e) => dehors(e) === 'mobilier' && !trace(e) && !pancarte(e) && !eleve(e) && !reserve(e) && !abri(e) },
   { titre: 'Ruches et serres', prend: eleve },
   { titre: 'Réserves', prend: (e) => reserve(e) && !eleve(e) },
   { titre: 'Pancartes', prend: pancarte },

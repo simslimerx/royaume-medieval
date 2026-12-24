@@ -1,6 +1,6 @@
 /**
  * Le personnage du joueur, dans le vrai jeu (pays d'essai) : dehors, sous un arbre, dans une maison fermée puis ouverte, par un
- * portail, sur un pont, dans la neige, la nuit, de très loin.
+ * portail, sur un pont, dans la neige, la nuit, à tous les zooms, au bord de la brume.
  *   node src/jeu/banc/essai-personnage.mjs [dossier d'une page déjà construite] [captures] [ralentissement, 1 par défaut]
  * Vérifie que sa place repeinte à chaque image se fond au pixel près dans les blocs, qu'aucun bloc n'est repeint à cause de lui, et
  * mesure la fluidité avec et sans lui.
@@ -26,7 +26,7 @@ const page = await contexte.newPage();
 page.setDefaultTimeout(90000);
 const erreurs = [];
 page.on('pageerror', (e) => { erreurs.push(String(e.stack)); console.error(String(e.stack).slice(0, 600)); });
-page.on('console', (m) => m.type() === 'error' && erreurs.push(m.text()));
+page.on('console', (m) => (m.type() === 'error' || /GL_INVALID|Feedback/.test(m.text())) && erreurs.push(m.text()));
 let fautes = 0;
 const dire = (bon, texte) => {
   if (!bon) fautes++;
@@ -101,12 +101,62 @@ await page.evaluate(() => {
       }
       return { faux, visible, places: f.vus.length };
     },
+    /** Pendant qu'il marche : ce qu'on recompose autour de lui est-il le même, au pixel près, que l'écran recomposé en entier ? */
+    partiel: async (ms) => {
+      const { composerAutour } = m;
+      let [n, faux] = [0, 0];
+      m.composerAutour = function (coin, etat, affichage, t) {
+        composerAutour.call(m, coin, etat, affichage, t);
+        if (n++ % 8) return;
+        const a = lire();
+        const { temps } = m;
+        m.temps = m.compose.temps;
+        m.afficherEcran(m.compose.env, etat, t);
+        m.peindreGuides(etat, affichage, m.compose.env, 0);
+        m.temps = temps;
+        const b = lire();
+        let q = 0;
+        for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 6) q++;
+        faux = Math.max(faux, q);
+      };
+      await attendre(ms);
+      delete m.composerAutour;
+      return { n, faux };
+    },
+    /** Rouge du personnage ou de son point autour d'un endroit : nombre de pixels CSS. */
+    rouge: (x, y, rayon = 14) => {
+      const { cx, cy, echelle } = s.camera.vue;
+      const d = lire();
+      const [l, h] = [m.canvas.width, m.canvas.height];
+      const k = l / m.largeur;
+      const [px, py] = [(x - cx) * echelle * k + l / 2, (y - cy) * echelle * k + h / 2];
+      let n = 0;
+      for (let j = Math.max(0, Math.floor(py - rayon * k)); j < Math.min(h, py + rayon * k); j++) for (let i = Math.max(0, Math.floor(px - rayon * k)); i < Math.min(l, px + rayon * k); i++) {
+        const q = (j * l + i) * 4;
+        if (d[q] > 110 && d[q] > 1.7 * d[q + 1] && d[q] > 1.5 * d[q + 2]) n++;
+      }
+      return n / k / k;
+    },
+    /** Carrés unis de l'écran (36 px CSS de côté) : un vide, jamais un paysage ni une brume dessinée. */
+    unis: () => {
+      const d = lire();
+      const [l, h] = [m.canvas.width, m.canvas.height];
+      const c = Math.round((36 * l) / m.largeur);
+      let n = 0;
+      for (let y = 0; y + c <= h; y += c) for (let x = 0; x + c <= l; x += c) {
+        let uni = true;
+        const o = (y * l + x) * 4;
+        for (let j = 0; uni && j < c; j += 3) for (let i = 0; uni && i < c; i += 3) { const q = ((y + j) * l + x + i) * 4; uni = d[q] === d[o] && d[q + 1] === d[o + 1] && d[q + 2] === d[o + 2]; }
+        if (uni) n++;
+      }
+      return n;
+    },
     /** Fluidité, et blocs repeints (hors de sa place), pendant qu'une vue fixe vit. */
     mesurer: async (ms, bouger = null) => {
       let [blocs, images, dessinees, avant] = [0, 0, 0, 0];
       const ecarts = [];
       const { rendre, peindreBloc } = m;
-      m.peindreBloc = function (...a) { const e = peindreBloc.apply(this, a); if (!a[2]) blocs += e; return e; };
+      m.peindreBloc = function (...a) { const e = peindreBloc.apply(this, a); if (!a[2] && a[0] !== m.passe?.jeu) blocs += e; return e; };
       const js = [];
       m.rendre = (...a) => { const t = performance.now(); const n = m.image; rendre.apply(m, a); js.push(performance.now() - t); if (avant) ecarts.push(t - avant); avant = t; images++; if (m.image !== n) dessinees++; };
       const t0 = performance.now();
@@ -159,9 +209,32 @@ const mesures = await page.evaluate(async () => {
   return res;
 });
 for (const [nom, v] of Object.entries(mesures)) console.log(`  ${nom} : ${v.ips.toFixed(1)} images/s, 95 % sous ${v.p95.toFixed(0)} ms, moteur ${v.js.toFixed(1)} ms, ${v.dessinees.toFixed(0)} dessinées/s, ${v.blocs.toFixed(1)} blocs/s`);
-dire(mesures['fixe, il marche'].blocs < mesures['fixe, sans lui'].blocs + 2, 'aucun bloc repeint à cause de lui');
+// Plus d'images dessinées, donc un peu plus de retouches de bêtes et d'ombres ; un bloc repeint pour lui à chaque image en ferait plus de trente.
+dire(mesures['fixe, il marche'].blocs < mesures['fixe, sans lui'].blocs + 10, 'aucun bloc repeint à cause de lui');
 if (frein > 1) await (await contexte.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 1 });
 await photo('marche');
+const partiel = await page.evaluate(async () => { const { session: s } = window.jeu; const p = window.o.ici(); window.o.vue(p.x, p.y, 17); await window.o.attendre(2500); s.promeneur.aller({ x: p.x > window.dehors.x - 8 ? p.x - 9 : p.x + 9, y: p.y }); return window.o.partiel(6000); });
+dire(partiel.n > 5 && partiel.faux < 5, `recomposé autour de lui seulement : ${partiel.n} images, ${partiel.faux} pixels différents d'un écran entier`);
+
+// Sur des blocs encore anciens (chemin rare, ici forcé) : jamais une texture lue et peinte à la fois.
+const gl = await page.evaluate(async () => {
+  const { session: s, moteur: m } = window.jeu;
+  const { peindreBloc, poserSurCopie } = m;
+  let [copies, fautes] = [0, 0];
+  m.peindreBloc = function (j, b, f, c) { return peindreBloc.call(m, j, b, f, f ? j.lire(b.i, b.j).s : c); };
+  m.poserSurCopie = function (...a) { copies++; while (m.gl.getError()); const r = poserSurCopie.apply(m, a); if (m.gl.getError()) fautes++; return r; };
+  const depart = window.o.ici();
+  s.partie.reglerVitesse(1);
+  for (const h of [12, 19, 22, 14.5]) {
+    s.partie.reglerHeure(h);
+    for (let k = 0; k < 2; k++) { const p = window.o.ici(); window.o.vue(p.x, p.y, 17 + 12 * k); s.promeneur.aller({ x: p.x + (k ? 6 : -6), y: p.y }); await window.o.attendre(1200); }
+  }
+  delete m.peindreBloc;
+  delete m.poserSurCopie;
+  window.o.poser(depart.x, depart.y);
+  return { copies, fautes };
+});
+dire(gl.copies > 20 && gl.fautes === 0, `posé sur des blocs anciens : ${gl.copies} fois, ${gl.fautes} refus de la carte graphique`);
 
 // Sous un arbre, puis derrière un toit.
 const cache = await page.evaluate(async () => {
@@ -173,10 +246,11 @@ const cache = await page.evaluate(async () => {
   window.o.poser(a.x + 0.9, a.y - 0.5);
   window.o.vue(a.x, a.y, 30);
   await window.o.pret();
-  return { ...(await window.o.couture()), type: a.type };
+  const rouge = window.o.rouge(a.x + 0.9, a.y - 0.5, 34);
+  return { ...(await window.o.couture()), type: a.type, rouge };
 });
 await photo('sous-arbre');
-dire(cache.faux < 20 && cache.visible < r.visible * 0.8, `sous un arbre (${cache.type}) : ${cache.visible} pixels de lui, ${cache.faux} de couture`);
+dire(cache.faux < 20 && cache.visible > 400 && cache.rouge > 4, `sous un arbre (${cache.type}) : il se devine, ${cache.visible} pixels de lui, ${cache.faux} de couture`);
 
 // Dans une maison, toit fermé puis ouvert.
 const maison = await page.evaluate(async () => {
@@ -250,6 +324,42 @@ const pont = await page.evaluate(async () => {
 await photo('pont');
 dire(!!pont && pont.visible > 500 && pont.faux < 20, `sur le pont : ${pont?.visible} pixels de lui, ${pont?.faux} de couture`);
 
+// Il traverse une rivière à gué, en été.
+const gue = await page.evaluate(async () => {
+  const { session: s, moteur: m } = window.jeu;
+  const p = window.o.ici();
+  const g = [...m.chantier.gues].sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+  if (!g) return null;
+  const e = s.partie.etat;
+  const d = e.carte.decouvert;
+  // Tout est découvert, le temps de cette photo.
+  s.partie.remplacer({ ...e, carte: { ...e.carte, decouvert: { ...d, lignes: d.lignes.map(() => [0, d.largeur]) } }, horloge: { ...e.horloge, jour: 19, heure: 11, vitesse: 1 } });
+  const l = Math.hypot(g.b.x - g.a.x, g.b.y - g.a.y);
+  const [ux, uy] = [(g.b.x - g.a.x) / l, (g.b.y - g.a.y) / l];
+  window.o.poser(g.a.x - ux, g.a.y - uy);
+  window.o.vue(g.x, g.y, 30);
+  await window.o.pret(20000);
+  s.promeneur.aller({ x: g.b.x + ux, y: g.b.y + uy });
+  await window.o.attendre(400);
+  // Un passage à sec, même plus loin, a sa préférence : on lui montre la traversée.
+  const q0 = s.partie.etat;
+  s.partie.vivre({ ...q0, simulation: { ...q0.simulation, personnes: q0.simulation.personnes.map((h, i) => (i ? h : { ...h, x: g.a.x, y: g.a.y, chemin: [{ x: g.b.x, y: g.b.y }] })) } });
+  let pres = Infinity;
+  for (const t = performance.now(); performance.now() - t < 9000;) {
+    await window.o.image();
+    const q = window.o.ici();
+    const r = Math.hypot(q.x - g.x, q.y - g.y);
+    pres = Math.min(pres, r);
+    if (r < 0.7) { s.partie.reglerVitesse(0); break; }
+  }
+  await window.o.pret();
+  window.avantGue = e;
+  return { pres, ...(await window.o.couture()) };
+});
+await photo('gue');
+dire(!!gue && gue.pres < 0.8 && gue.visible > 400 && gue.faux < 20, gue ? `à gué : à ${gue.pres.toFixed(1)} m du milieu, ${gue.visible} pixels de lui, ${gue.faux} de couture` : 'aucun gué trouvé');
+await page.evaluate(async () => { const { session: s } = window.jeu; s.partie.remplacer({ ...window.avantGue, horloge: { ...window.avantGue.horloge, vitesse: 0 } }); await window.o.attendre(500); });
+
 // La nuit.
 await heure(22.5);
 r = await page.evaluate(async () => { const { x, y } = window.dehors; window.o.poser(x - 3, y); window.o.vue(x - 3, y, 34); await window.o.pret(); return window.o.couture(); });
@@ -278,9 +388,10 @@ await photo('neige');
 dire(neige.tuiles > 0 && neige.pistes > 0 && neige.faux < 20, `dans la neige : ${neige.pistes} piste(s) sur ${neige.tuiles} tuiles, ${neige.faux} de couture ; en marche ${neige.v.ips.toFixed(0)} images/s, ${neige.v.blocs.toFixed(1)} blocs/s`);
 
 // De loin, puis de très loin.
-for (const [nom, e] of [['loin', 8], ['tres-loin', 2.4]]) {
-  await page.evaluate(async (e) => { const p = window.o.ici(); window.o.vue(p.x, p.y, e); await window.o.pret(); }, e);
+for (const [nom, e] of [['moyen-20', 20], ['moyen-14', 14], ['moyen-11', 11], ['loin', 8], ['loin-5', 5], ['tres-loin', 2.4]]) {
+  const rouge = await page.evaluate(async (e) => { const p = window.o.ici(); window.o.vue(p.x, p.y, e); await window.o.pret(); return window.o.rouge(p.x, p.y); }, e);
   await photo(nom);
+  dire(rouge > 12, `à ${e} pixels par mètre : ${rouge.toFixed(0)} px de rouge`);
 }
 
 // Dans la brume : elle se lève devant lui, sans à-coup, et sans repeindre tout l'écran.
@@ -305,6 +416,9 @@ const brume = await page.evaluate(async () => {
   m.peindreBloc = function (...a) { const v = peindreBloc.apply(this, a); if (!a[2]) blocs += v; return v; };
   let fin = 0;
   let pire = 0;
+  let [images, unis] = [0, 0];
+  const attentes = [];
+  let attente = 0;
   m.rendre = (...a) => {
     blocs = 0;
     const t = performance.now();
@@ -312,7 +426,10 @@ const brume = await page.evaluate(async () => {
     if (a[0].carte.decouvert !== masque) { masque = a[0].carte.decouvert; changements++; fin = t + 500; }
     if (avant) (t < fin ? levee : calme).push(performance.now() - t);
     if (t < fin) pire = Math.max(pire, blocs);
+    const b = m.monde.brume;
+    if (b && b.suivante?.depuis !== attente) { if (attente) attentes.push(t - attente); attente = b.suivante?.depuis ?? 0; }
     avant = t;
+    if (images++ % 12 === 0) { const u = window.o.unis(); if (u > unis) { unis = u; window.vide = m.canvas.toDataURL('image/jpeg', 0.7); } }
   };
   for (let n = 0; n < 4; n++) {
     const p = window.o.ici();
@@ -322,10 +439,11 @@ const brume = await page.evaluate(async () => {
   m.rendre = rendre;
   delete m.peindreBloc;
   const p95 = (l) => { l.sort((a, b) => a - b); return l[Math.floor(l.length * 0.95)] ?? 0; };
-  return { changements, calme: p95(calme), levee: p95(levee), pire, max: Math.max(0, ...levee) };
+  return { changements, calme: p95(calme), levee: p95(levee), pire, unis, attente: Math.max(0, ...attentes), max: Math.max(0, ...levee) };
 });
 await photo('brume');
-dire(!!brume && brume.changements > 1 && brume.levee < 3 * brume.calme + 4 && brume.pire < 24, brume ? `dans la brume : levée ${brume.changements} fois ; moteur ${brume.levee.toFixed(1)} ms (95 %, au pire ${brume.max.toFixed(0)}) contre ${brume.calme.toFixed(1)} le reste du temps, ${brume.pire.toFixed(1)} blocs au pire` : 'aucun bord de brume trouvé');
+if (captures) { const v = await page.evaluate(() => window.vide); if (v) writeFileSync(join(captures, 'personnage-brume-vide.jpg'), Buffer.from(v.split(',')[1], 'base64')); }
+dire(!!brume && brume.changements > 1 && brume.levee < 3 * brume.calme + 4 && brume.pire < 24 && brume.unis === 0, brume ? `dans la brume : levée ${brume.changements} fois ; moteur ${brume.levee.toFixed(1)} ms (95 %, au pire ${brume.max.toFixed(0)}) contre ${brume.calme.toFixed(1)} le reste du temps, ${brume.pire.toFixed(1)} blocs au pire, ${brume.unis} carrés vides, paysage attendu ${(brume.attente / 1000).toFixed(1)} s au plus` : 'aucun bord de brume trouvé');
 
 await navigateur.close();
 await serveur.close();

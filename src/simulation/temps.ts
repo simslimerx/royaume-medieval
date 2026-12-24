@@ -11,7 +11,7 @@ import { envoyerMessager } from './visites';
 import { degager, vivre } from './gens';
 import { MINUTES_JOUR, type Monde, fermer, ouvrir, situer } from './monde';
 import { accorderStocks, gater } from './stocks';
-import { repousser } from './travaux';
+import { regarnir, repousser } from './travaux';
 
 /** Le temps qui passe. */
 
@@ -58,6 +58,7 @@ function unPas(m: Monde): void {
   if (m.sim.pas % MINUTES_JOUR) return;
   gater(m);
   repousser(m);
+  regarnir(m);
 }
 
 /**

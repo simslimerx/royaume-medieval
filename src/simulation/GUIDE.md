@@ -46,6 +46,9 @@ for (const g of gens(etat)) if (g.lieu !== 'dedans' || toitOuvert(g.maisonId)) d
 - Un gué compte 70 m de détour en plus (`DETOUR.gue`) et se passe lentement ; jamais l'hiver, ni tant qu'il reste de la glace. S'il est surpris au milieu, il finit de passer.
 - Au cœur de l'hiver (`Climat.gel` d'au moins 0,95, `GEL_PORTEUR` : quatre jours environ), une RIVIÈRE gelée se traverse n'importe où, lentement. Jamais un lac ni la mer. Surpris par le dégel, il finit de traverser, ou regagne la rive s'il était arrêté.
 - Il n'enjambe une clôture basse (piquets, tressée, muret de pierre tracé) que s'il n'y a aucun autre chemin, et l'avis le dit. Jamais une haie, une palissade, une grille, ni un muret de l'outil Mur.
+- Un puits, un banc, une fontaine, un meuble, un tronc : il va juste à côté, du côté d'où il vient, sans avis.
+- Quoi qu'on bâtisse, pose ou déplace sur lui, il est poussé aussitôt à côté, même temps arrêté (`degager`), de préférence là d'où il peut encore aller partout. `placerJoueur`, appelé à l'ouverture, répare de même une partie enregistrée alors qu'il était dans un mur : passe toujours son résultat à `passerLeTemps`.
+- Enfermé pour de bon, il bouge à l'intérieur, et l'avis dit d'ouvrir un passage.
 - Endroit inaccessible, dans la brume, dans l'eau : il va au plus près, jusqu'à 150 m autour.
 - Calcul borné (`PART` dans `promenade.ts`) : 4 000 cases au toucher, puis 3 000 par minute de jeu ; 30 000 en tout, au-delà il s'approche et le dit.
 
@@ -76,6 +79,7 @@ if (o.ok) h = passerLeTemps(h, o.etat); else dire(o.raison);
 - **La carte** : chaque action a `nom` (« Couper », « Ramasser des branches »), `possible`, `raison` (une phrase, à montrer sous le bouton grisé), `donne` (`[['bois', 6]]`), `heures` de jeu une fois sur place. Si `tacheId` est là, c'est déjà demandé : montre `avancement` et un bouton pour arrêter.
 - Arbre : couper chez soi, ramasser des branches partout. Rocher : casser chez soi, ramasser des pierres partout. Buisson : ramasser des baies l'été et l'automne, débroussailler chez soi. Souche : arracher. N'appelle plus le `debroussailler` ni l'`enleverSauvage` immédiats du modèle dans ces parties.
 - **Annuler** : `annulerTache(etat, tacheId)`. `annulerOrdres` seul ne suffit pas : la chose reste désignée, et il y reviendrait de lui-même.
+- **Un endroit s'épuise** : après 4 branches, 3 pierres ou 4 baies, l'action est refusée, `raison` dit « On a déjà tout ramassé ici : reviens dans 3 jours. » et `revient` donne ce nombre. Il se regarnit en 4 à 8 jours selon la chose (`REGARNIR`, `donnees/travaux.ts`). Ramassé à moitié, il propose le reste. Le moteur n'a rien à montrer ; s'il le veut un jour, `etat.simulation.ramasses` a la place et l'arbre.
 - **À mesure** : les branches, les baies et la moisson s'ajoutent à la bande pendant le travail, pièce par pièce ; le bois d'un arbre, d'un coup à la fin.
 - **Pendant le travail** : `ouvrageDuJoueur(etat)` rend `{ phrase, genre, avancement?, tacheId?, ou, suite }`, ou null. `tachesMarquees(etat)` donne tout ce qui est désigné, à marquer sur la carte.
 - **Toucher le sol en plein travail** (`allerA`) : il y va, y reste une heure de jeu, puis reprend. L'ordre n'est pas perdu.
@@ -102,7 +106,6 @@ if (o.ok) h = passerLeTemps(h, o.etat); else dire(o.raison);
 
 ### Pas géré à ce palier
 
-- Ramasser des branches, des pierres ou des baies n'épuise pas l'endroit : on peut recommencer au même arbre.
 - Pousser un rocher (`deplacer_rocher`) existe dans les règles, mais pas dans la carte : il faut aussi choisir où.
 - La souche n'empêche pas de bâtir dessus, et reste alors sous la maison.
 - Il n'enjambe pas de clôture pour travailler, contrairement à une promenade.

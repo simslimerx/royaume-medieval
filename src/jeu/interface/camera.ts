@@ -144,6 +144,13 @@ export class CameraJeu {
     this.aller({ cx: cx - dx / echelle, cy: cy - dy / echelle, echelle }, true);
   }
 
+  /** Pousse la carte juste assez pour que ce point soit au milieu de cette place (px), s'il n'y est pas déjà bien en vue. */
+  degager(p: Vec, place: Boite): void {
+    const q = this.versEcran(p);
+    if (q.x >= place.x0 + 30 && q.x <= place.x1 - 30 && q.y >= place.y0 + 30 && q.y <= place.y1 - 30) return;
+    this.deplacer((place.x0 + place.x1) / 2 - q.x, (place.y0 + place.y1) / 2 - q.y);
+  }
+
   /** S'approche de `b` jusqu'à `echelle` au moins, au milieu de la zone libre. */
   approcher(b: Boite, echelle: number): void {
     const cadre = this.cadre(b, 0.6, ECHELLE_MAX);

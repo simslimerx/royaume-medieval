@@ -33,6 +33,7 @@ describe('nouveaux contenus dans les tiroirs', () => {
     expect(rayon('Réserves')).toEqual(['bucher', 'grenier_pilotis', 'meule_foin', 'tas_pierres', 'tas_sable']);
     for (const e of entrees.filter((x) => x.source === 'exterieur' || x.source === 'mobilier')) expect(RAYONS_JARDIN.some((r) => r.prend(e)), e.id).toBe(!estRoute(e.id));
     expect(rayon('Mobilier urbain')).not.toContain('bucher');
+    expect([RAYONS_JARDIN[0]!.titre, rayon('Abris'), rayon('Mobilier urbain').includes('hutte_branches')]).toEqual(['Abris', ['hutte_branches'], false]);
   });
 });
 

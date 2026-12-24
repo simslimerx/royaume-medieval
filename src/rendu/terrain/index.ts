@@ -41,6 +41,7 @@ export function dessinerTerrain(ctx: Toile, carte: Carte, x: number, y: number, 
 
 export { type OptionsBrouillard, dessinerBrouillard } from './brouillard';
 export { type OptionsCarriere, type Taille, dessinerCarriere, tailleDepuisMasque } from './carriere';
+export { type OptionsGue, crueDe, dessinerGues, empriseGue } from './gue';
 export { type OptionsMine, dessinerDeblais, dessinerEntreeMine, dessinerRails, dessinerWagonnet } from './mine';
 export { APPUI_PONT, type MateriauPont, type OptionsPont, dessinerPont } from './pont';
 export { type OptionsRepousse, type ZoneNue, zoneDepuisMasque } from './repousse';

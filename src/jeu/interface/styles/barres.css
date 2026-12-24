@@ -45,7 +45,8 @@
 .bulle.visible { opacity: 1; transform: none; }
 .bulle.limite { border: 2px solid var(--accent); }
 
-.invite { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); width: min(300px, 80%); display: grid; gap: 14px; padding: 18px; border-radius: 16px; background: var(--verre); border: 1px solid var(--trait); text-align: center; font: 18px/1.35 var(--serif); pointer-events: none; }
+/* Au-dessus de la barre, et non au milieu : c'est là que se tient le personnage. */
+.invite { position: absolute; left: 50%; bottom: calc(var(--bas, 68px) + 12px); transform: translateX(-50%); width: min(300px, 80%); display: grid; gap: 14px; padding: 18px; border-radius: 16px; background: var(--verre); border: 1px solid var(--trait); text-align: center; font: 18px/1.35 var(--serif); pointer-events: none; }
 .invite .principal { pointer-events: auto; }
 .invite p { text-wrap: balance; }
 .invite .principal { font: 600 15px system-ui, sans-serif; }
@@ -67,12 +68,11 @@
   .tiroir:not([hidden]) + .outils { display: none; }
   .haut { right: var(--cote, 74px); padding-right: 6px; }
   .annonces { right: var(--cote, 74px); }
-  /* Au milieu de la carte visible, donc du terrain. */
-  .invite { left: calc((100% - var(--cote, 74px)) / 2); top: 54%; }
+  /* À droite de la carte visible : le milieu du terrain, où se tient le personnage, reste libre. */
+  .invite { left: auto; bottom: auto; right: calc(var(--cote, 74px) + 12px); top: 54%; transform: translateY(-50%); }
 }
-/* Écran bas, téléphone couché : le panneau de départ se range à droite et les messages à sa gauche, sans se couvrir. */
+/* Écran bas, téléphone couché : les messages se rangent à gauche du panneau de départ, sans se couvrir. */
 @media (orientation: landscape) and (max-height: 520px) {
-  .invite { left: auto; right: calc(var(--cote, 74px) + 12px); transform: translateY(-50%); }
   .annonces:has(~ .invite:not([hidden])) { right: calc(var(--cote, 74px) + 320px); }
 }
 @media (prefers-reduced-motion: reduce) { .bulle { transition: none; } }

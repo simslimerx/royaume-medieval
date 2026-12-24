@@ -1,4 +1,5 @@
 import type { Carte } from '../../carte/contrat';
+import { type Gue, guesDe } from '../../carte/gues';
 import { type Demande, type Livraison, fabriquer, poserCarte } from './atelier';
 import { embaucher, enService, nombreOuvriers } from './equipe';
 
@@ -80,6 +81,8 @@ export class Chantier {
   }
 
   private carte: Carte | null = null;
+  /** Gués de la carte. */
+  gues: readonly Gue[] = [];
 
   /** Rien ne presse : les ouvriers s'échauffent. */
   chauffer(): void {
@@ -89,12 +92,14 @@ export class Chantier {
   /** Donne la carte à chaque ouvrier : ses tuiles se peignent chez eux. */
   poserCarte(carte: Carte): void {
     this.carte = carte;
-    for (const { w } of this.ouvriers) w.postMessage({ type: 'carte', carte });
-    if (this.local) poserCarte(carte);
+    // Cherchés une fois (30 à 45 ms), puis donnés tout faits : la page en a besoin de toute façon pour les trajets.
+    const gues = (this.gues = guesDe(carte));
+    for (const { w } of this.ouvriers) w.postMessage({ type: 'carte', carte, gues });
+    if (this.local) poserCarte(carte, gues);
   }
 
   private passerEnLocal(): void {
-    if (this.carte) poserCarte(this.carte);
+    if (this.carte) poserCarte(this.carte, this.gues);
     for (const { w } of this.ouvriers.splice(0)) w.terminate();
     this.enCours.clear();
     this.local = fabriquer;

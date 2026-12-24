@@ -621,10 +621,13 @@ export function liensDe(g: Grille): Map<number, Lien[]> {
   return (g.liens = liens);
 }
 
+const PIEDS: ReadonlySet<string> = new Set(['buisson', 'rocher', 'bac_fleurs', 'lampadaire']);
+/** Un objet sans emprise que l'on contourne : un arbre planté, un lampadaire. Les fleurs et les herbes se piétinent. */
+const aUnPied = (e: ExterieurPose): boolean => ficheExterieur(e.type)?.categorie === 'arbre' || PIEDS.has(e.type);
 /** Obstacles ronds près d'un trait : troncs, rochers, buissons. On les frôle, on ne les traverse pas. */
 export function rondsPres(g: Grille, b: Boite): { x: number; y: number; r: number }[] {
   const res = sauvagesPres(g.etat, b, 1).filter((s) => gene(s)).map((s) => ({ x: s.x, y: s.y, r: rayonSauvage(s) }));
-  for (const e of objetsAutour(g.etat, b)) if (ficheExterieur(e.type)?.categorie === 'arbre' && touche({ x0: e.x, y0: e.y, x1: e.x, y1: e.y }, b, 1) && estFait(g.etat, e.id)) res.push({ x: e.x, y: e.y, r: rayonPied(e) });
+  for (const e of objetsAutour(g.etat, b)) if (aUnPied(e) && touche({ x0: e.x, y0: e.y, x1: e.x, y1: e.y }, b, 1) && estFait(g.etat, e.id)) res.push({ x: e.x, y: e.y, r: rayonPied(e) });
   return res;
 }
 
@@ -643,6 +646,106 @@ export function caseVisible(g: Grille, p: Vec, rayon: number): { x: number; y: n
   }
   return mieux;
 }
+// ───────────── Ni dans un mur, ni dans un objet ─────────────
+
+/** À moins de tant (m) d'un mur, d'une clôture ou d'une porte, on est dedans : quelqu'un a l'épaisseur de ses épaules. */
+export const EPAULES = 0.2;
+const contourDe = (f: readonly Vec[], p: Vec): number => Math.min(...f.map((q, k) => projeter(p, q, f[(k + 1) % f.length]!).d));
+/** Est-on dans un meuble, un objet, un tronc, un rocher ou l'eau ? */
+export function dansUneChose(g: Grille, p: Vec): boolean {
+  if (!coutSurPlace(g, p) || surGlaceFondue(g, p) || encombree(g, p, p)) return true;
+  return rondsPres(g, { x0: p.x, y0: p.y, x1: p.x, y1: p.y }).some((o) => Math.hypot(o.x - p.x, o.y - p.y) < o.r);
+}
+export const coince = (g: Grille, p: Vec, marge = EPAULES): boolean => ecartAuMur(g, p) < marge || dansUneChose(g, p);
+
+/** Anneaux où l'on cherche une place autour de quelqu'un (m). */
+const ANNEAUX = [0.3, 0.45, 0.6, 0.8, 1, 1.3, 1.6, 2, 2.5, 3];
+/**
+ * Où se ranger quand on vient de bâtir ou de poser quelque chose sur soi : la place libre la plus proche, de préférence du côté d'où l'on peut
+ * encore aller partout. On ne traverse pas pour cela un mur dont on était à l'écart. Null : la terre entière est occupée.
+ */
+export function placeLibre(g: Grille, p: Vec): Vec | null {
+  // Le mur dans lequel il se trouve ne compte pas : les deux côtés s'offrent.
+  const loin = dedans(g, Math.floor(p.x), Math.floor(p.y))
+    ? ((t) => [...t.murs, ...t.bas, ...t.seuils])(tuile(g, Math.floor(p.x / T), Math.floor(p.y / T))).filter(([a, b]) => projeter(p, a, b).d >= EPAULES)
+    : [];
+  const clos = new Map<number, number>();
+  let secours: { q: Vec; n: number } | null = null;
+  const juger = (q: Vec): boolean => {
+    if (coince(g, q, 0.3) || !coutEn(g, q)) return false;
+    const c = caseVisible(g, q, 1);
+    if (!c) return false;
+    const k = c.y * g.cote + c.x;
+    let n = clos.get(k);
+    if (n === undefined) {
+      const vues = tourDe(g, k);
+      n = vues ? vues.size : Infinity;
+      if (vues) for (const v of vues) clos.set(v, n);
+      else clos.set(k, n);
+    }
+    if (n === Infinity) return true;
+    if (!secours || n > secours.n * 1.5) secours = { q, n };
+    return false;
+  };
+  for (const rayon of ANNEAUX) {
+    for (let i = 0; i < 16; i++) {
+      // Les quatre côtés d'abord : devant un mur, on se range tout droit.
+      const a = ((i % 4) * Math.PI) / 2 + (Math.floor(i / 4) * Math.PI) / 8;
+      const q = { x: p.x + Math.cos(a) * rayon, y: p.y + Math.sin(a) * rayon };
+      if (!loin.some((m) => croise(p, q, m)) && juger(q)) return q;
+    }
+  }
+  if (secours) return (secours as { q: Vec }).q;
+  // Une grande chose, ou de l'eau : la case libre la plus proche, où qu'elle soit.
+  const [cx, cy] = [Math.floor(p.x), Math.floor(p.y)];
+  for (let rayon = 1; rayon <= 60; rayon++) {
+    const anneau: Vec[] = [];
+    for (let y = cy - rayon; y <= cy + rayon; y++) for (let x = cx - rayon; x <= cx + rayon; x += y === cy - rayon || y === cy + rayon ? 1 : 2 * rayon) if (coutCase(g, x, y)) anneau.push(pointCase(g, x, y));
+    anneau.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+    const q = anneau.find(juger);
+    if (q) return q;
+    if (secours && rayon > 6) return (secours as { q: Vec }).q;
+  }
+  return secours ? (secours as { q: Vec }).q : caseLibre(g, p);
+}
+/** Ce qui entoure une case, toutes portes comprises, si l'on n'en sort pas ; null sinon. */
+const PETIT = 400;
+function tourDe(g: Grille, depart: number): ReadonlySet<number> | null {
+  const vues = new Set([depart]);
+  const liens = liensDe(g);
+  for (const k of vues) {
+    if (vues.size > PETIT) return null;
+    const x = k % g.cote;
+    const y = (k - x) / g.cote;
+    const genes = pasDepuis(g, x, y);
+    for (let d = 0; d < 8; d++) {
+      const [dx, dy] = PAS[d]!;
+      if (((genes >> (2 * d)) & 3) < CLOTURE && coutCase(g, x + dx, y + dy) && (!dx || !dy || (coutCase(g, x + dx, y) && coutCase(g, x, y + dy)))) vues.add((y + dy) * g.cote + x + dx);
+    }
+    for (const l of liens.get(k) ?? []) if (!l.gue) vues.add(l.vers);
+  }
+  return vues;
+}
+
+/** Les cases tout autour d'une chose posée à cet endroit (puits, banc, meuble, tronc) : là où se tenir pour s'en servir. Vide s'il n'y a rien. */
+export function autourDeLaChose(g: Grille, p: Vec): number[] {
+  if (!dedans(g, Math.floor(p.x), Math.floor(p.y))) return [];
+  const forme = tuile(g, Math.floor(p.x / T), Math.floor(p.y / T)).mous.find((m) => contient(m.forme, p))?.forme;
+  const rond = forme ? undefined : rondsPres(g, { x0: p.x, y0: p.y, x1: p.x, y1: p.y }).find((o) => Math.hypot(o.x - p.x, o.y - p.y) < o.r + 0.05);
+  if (!forme && !rond) return [];
+  const ecart = (q: Vec): number => (forme ? contourDe(forme, q) : Math.hypot(rond!.x - q.x, rond!.y - q.y) - rond!.r);
+  const b = forme ? { x0: Math.min(...forme.map((q) => q.x)), y0: Math.min(...forme.map((q) => q.y)), x1: Math.max(...forme.map((q) => q.x)), y1: Math.max(...forme.map((q) => q.y)) } : { x0: rond!.x - rond!.r, y0: rond!.y - rond!.r, x1: rond!.x + rond!.r, y1: rond!.y + rond!.r };
+  const res: number[] = [];
+  for (let y = Math.floor(b.y0 - 1.2); y <= Math.floor(b.y1 + 1.2); y++) {
+    for (let x = Math.floor(b.x0 - 1.2); x <= Math.floor(b.x1 + 1.2); x++) {
+      if (!coutCase(g, x, y)) continue;
+      const q = pointCase(g, x, y);
+      if (!coince(g, q) && ecart(q) <= 1.15 && voieLibre(g, q, p)) res.push(y * g.cote + x);
+    }
+  }
+  return res;
+}
+
 /** Case franchissable la plus proche, murs ou pas : pour quelqu'un sur qui l'on vient de poser quelque chose. */
 export function caseLibre(g: Grille, p: Vec, rayon = 60): Vec | null {
   const [cx, cy] = [Math.floor(p.x), Math.floor(p.y)];

@@ -146,10 +146,10 @@ void main() {
 
 /** Brouillard : son parchemin s'assombrit la nuit comme le reste, sans recevoir les lampes. */
 const FS_VOILE = `${ENTETE}
-uniform sampler2D uA; uniform vec3 uAmbiance;
+uniform sampler2D uA; uniform vec3 uAmbiance; uniform float uPart;
 in vec2 vUv; in vec2 vCarte;
 out vec4 sortie;
-void main() { vec4 c = texture(uA, vUv); sortie = vec4(c.rgb * uAmbiance, c.a); }`;
+void main() { vec4 c = texture(uA, vUv); sortie = vec4(c.rgb * uAmbiance, c.a) * uPart; }`;
 
 // ---------------------------------------------------------------- Lumières
 

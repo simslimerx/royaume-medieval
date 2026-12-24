@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { climatPour } from '../../src/carte';
 import { SAISONS } from '../../src/carte/contrat';
+import { GEL_PORTEUR } from '../../src/simulation/donnees/travaux';
 import { ETAPES, NB_ETAPES, Saisons, situer } from '../../src/jeu/moteur/etapes';
 
 describe('étapes de l’année', () => {
@@ -15,6 +16,14 @@ describe('étapes de l’année', () => {
     }
     expect(situer(20).t).toBe(0);
     expect(situer(0)).toEqual({ a: 0, b: 1, t: 0 });
+  });
+  it('montre la glace entièrement blanche quand elle porte, et pas après', () => {
+    const porte = (j: number): boolean => climatPour(j).gel >= GEL_PORTEUR;
+    const blanche = (j: number): boolean => { const { a, b, t } = situer(j); return (t === 1 || ETAPES[a]!.climat.gel >= GEL_PORTEUR) && (t === 0 || ETAPES[b]!.climat.gel >= GEL_PORTEUR); };
+    let ecarts = 0;
+    for (let j = 84; j < 98; j += 0.01) if (porte(j) !== blanche(j)) ecarts++;
+    // Quelques minutes de jeu, à l'arrondi des étapes près.
+    expect(ecarts).toBeLessThan(5);
   });
   it('mêle deux étapes au plus près du vrai climat', () => {
     let pire = 0;
@@ -47,7 +56,7 @@ describe('climat affiché', () => {
   });
   it('saute droit au but, sans montrer les étapes d’entre deux', () => {
     const s = new Saisons(situer(20));
-    expect(finir(s, 43.5)).toEqual([2, 9]);
+    expect(finir(s, 41.9)).toEqual([2, 9]);
     expect(s.part).toBe(0);
     expect(s.presse).toBe(false);
     expect(finir(s, 26.5).length).toBeLessThanOrEqual(3);

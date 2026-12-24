@@ -40,6 +40,8 @@ export interface But {
   y: number;
   /** On est arrivé à cette distance (m), s'il n'y a pas de mur entre les deux. */
   portee: number;
+  /** Seulement à ces cases-là (`autourDeLaChose`) ; on va à celle qui demande le moins de chemin. */
+  cases?: readonly number[];
 }
 /** Pourquoi il n'y a pas de chemin. */
 export type Motif = 'eau' | 'barree' | 'murs' | 'cloture' | 'enferme' | 'place' | 'loin' | 'gue' | 'brume';
@@ -68,6 +70,8 @@ export interface Facons {
   gues?: boolean;
   /** Peut-on enjamber les clôtures basses ? */
   enjambe?: boolean;
+  /** La glace vient de céder : qui est sur la rivière finit de la traverser. Sans gel, c'est qu'on lui a retiré son pont. */
+  degel?: boolean;
 }
 
 let taille = 0;
@@ -178,7 +182,7 @@ export function chercherChemin(...args: Parameters<typeof chercherParTranches>):
   }
 }
 export function* chercherParTranches(g: Grille, depart: Vec, but: But, passe: (porte: Porte) => boolean = () => true, neige = 0, facons: Facons = {}, max = CASES_MAX): ParTranches<Trajet> {
-  if (arrive(g, depart, but)) return { points: [], cases: 0 };
+  if (!but.cases && arrive(g, depart, but)) return { points: [], cases: 0 };
   // Les troncs que l'on frôle ne sont pas dans les tuiles : un arbre de moins, et l'on oublie tout.
   const { sauvages } = g.etat.carte!;
   if (souvenirsDe?.carte !== g.carte || souvenirsDe.ponts !== g.ponts || souvenirsDe.sauvages !== sauvages) {
@@ -186,7 +190,7 @@ export function* chercherParTranches(g: Grille, depart: Vec, but: But, passe: (p
     souvenirsDe = { carte: g.carte, ponts: g.ponts, sauvages };
   }
   const n = quart(neige);
-  const cle = `${depart.x},${depart.y},${but.x},${but.y},${but.portee},${n},${max},${facons.gues ? 'g' : ''}${facons.enjambe ? 'e' : ''}`;
+  const cle = `${depart.x},${depart.y},${but.x},${but.y},${but.portee},${n},${max},${facons.gues ? 'g' : ''}${facons.enjambe ? 'e' : ''}${but.cases ? `,${but.cases.join()}` : ''}`;
   const connu = souvenirs.get(cle);
   if (connu && connu.tuiles.every(([k, t]) => memeTuile(g, k, t)) && connu.portes.every(([p, oui]) => passe(p) === oui)) {
     // Le même travail que la première fois : s'en souvenir ne le fait pas partir plus tôt.
@@ -218,9 +222,9 @@ export function* chercherParTranches(g: Grille, depart: Vec, but: But, passe: (p
 function* explorer(g: Grille, depart: Vec, but: But, passe: (porte: Porte) => boolean, neige: number, { gues = false, enjambe = false }: Facons, max: number): ParTranches<Trajet> {
   const { cote } = g;
   // Les cases d'arrivée : assez près, et sans mur entre elles et le but.
-  const buts = new Set<number>();
+  const buts = new Set<number>(but.cases);
   const r = Math.ceil(but.portee) + 1;
-  for (let y = Math.floor(but.y) - r; y <= Math.floor(but.y) + r; y++) for (let x = Math.floor(but.x) - r; x <= Math.floor(but.x) + r; x++) if (coutCase(g, x, y) && arrive(g, pointCase(g, x, y), but)) buts.add(y * cote + x);
+  if (!but.cases) for (let y = Math.floor(but.y) - r; y <= Math.floor(but.y) + r; y++) for (let x = Math.floor(but.x) - r; x <= Math.floor(but.x) + r; x++) if (coutCase(g, x, y) && arrive(g, pointCase(g, x, y), but)) buts.add(y * cote + x);
   // D'où l'on part : sa case, ou, les pieds dans l'eau d'un gué, l'une ou l'autre de ses têtes.
   const departs = new Map<number, { cout: number; tete?: Vec }>();
   const gue = gueEn(g, depart);
@@ -463,10 +467,10 @@ export function coutDroit(g: Grille, a: Vec, b: Vec, peine: (c: number) => numbe
 /** Peut-on aller tout droit de a à b, sans mur, ni case interdite, ni meuble sur le trait ? */
 export const toutDroit = (g: Grille, a: Vec, b: Vec): boolean => coutDroit(g, a, b) < Infinity;
 /** Un trajet en cours est-il encore praticable ? Un mur, une clôture ou un rocher ont pu naître en travers. */
-export function praticable(g: Grille, depart: Vec, points: readonly Vec[], { gues = false, enjambe = false }: Facons = {}): boolean {
+export function praticable(g: Grille, depart: Vec, points: readonly Vec[], { gues = false, enjambe = false, degel = false }: Facons = {}): boolean {
   // On finit toujours de traverser le gué, ou la rivière que le dégel vient d'ouvrir, où l'on est.
   const ici = gueEn(g, depart);
-  const fondue = surGlaceFondue(g, depart);
+  const fondue = degel && surGlaceFondue(g, depart);
   const passe = (p: Vec): boolean => { if (coutEn(g, p)) return true; if (fondue && surGlaceFondue(g, p)) return true; const q = gueEn(g, p); return !!q && (gues || q === ici); };
   let a = depart;
   for (const b of points) {

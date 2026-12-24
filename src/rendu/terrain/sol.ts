@@ -1,8 +1,9 @@
 import type { Climat } from '../../carte/contrat';
+import { GEL_PORTEUR } from '../../simulation/donnees/travaux';
 import { PALETTE, lireCouleur } from '../palette';
-import { TABLE, borner01, tablesDeBruit } from './bruit';
+import { TABLE, borner01, palier, tablesDeBruit } from './bruit';
 import { BOIS, C, type Champs, M, NB_MATIERES, ROCHE } from './champs';
-import { BERGE, DEMI, EAUX_TONS, GLACE, MATIERES, NEIGE, RETENUE, gammeAnnee, gammeFixe } from './teintes';
+import { BERGE, DEMI, EAUX_TONS, GLACE, GLACE_FERME, GLACE_MINCE, MATIERES, NEIGE, RETENUE, gammeAnnee, gammeFixe } from './teintes';
 
 /**
  * Fond peint du terrain, pixel par pixel : tons, mélange des sols, berges, eau, neige et glace.
@@ -28,9 +29,23 @@ export function couverture(quantite: number, rang: number): number {
 }
 
 /** Rang de fonte d'un point : plaques de quelques mètres, bords découpés. */
-const rangNeige = (a: number, b: number, plage: number): number => borner01(0.5 + a * 0.3 + b * 0.11 + plage * 0.12);
+export const rangNeige = (a: number, b: number, plage: number): number => borner01(0.5 + a * 0.3 + b * 0.11 + plage * 0.12);
 /** La glace part des berges. */
 const rangGlace = (a: number, b: number, large: number): number => borner01(0.42 + a * 0.24 + b * 0.08 + (large < -4 ? -4 : large > 9 ? 9 : large) * 0.034);
+
+/**
+ * Les rivières ont deux glaces. Tant qu'elle ne porte pas, elle est mince et sombre, et l'eau reste libre au milieu du lit ;
+ * au seuil de la simulation, elle est blanche et opaque d'une rive à l'autre. 0 = mince, 1 = porte.
+ * Le chenal se referme juste avant le seuil, et se rouvre juste après l'avoir repassé.
+ */
+export const glaceFerme = (gel: number): number => palier(GEL_PORTEUR - 0.05, GEL_PORTEUR, gel);
+/** Quantité de glace d'une rivière : elle gagne lentement depuis les berges, puis se referme d'un coup. */
+export const glaceDeRiviere = (gel: number): number => {
+  const lente = gel * 0.57;
+  return lente + (1 - lente) * glaceFerme(gel);
+};
+/** La glace d'une rivière part des berges ; `milieu` : voir `C.milieu`. */
+export const rangRiviere = (a: number, b: number, milieu: number): number => borner01(0.1 + milieu * 0.72 + a * 0.13 + b * 0.05);
 
 /** Les deux bruits qui dessinent les plaques, en un point du monde. */
 function bruitsEn(champs: Champs, x: number, y: number): [number, number] {
@@ -52,7 +67,9 @@ export function neigeEn(champs: Champs, x: number, y: number, neige: number): nu
 export function glaceEn(champs: Champs, x: number, y: number, gel: number): number {
   if (gel <= 0) return 0;
   const [a, b] = bruitsEn(champs, x, y);
-  return couverture(gel, rangGlace(a, b, champs.lire(C.large, x, y)));
+  const lac = couverture(gel, rangGlace(a, b, champs.lire(C.large, x, y)));
+  if (!champs.rivieres()) return lac;
+  return lac + (couverture(glaceDeRiviere(gel), rangRiviere(a, b, champs.lire(C.milieu, x, y))) - lac) * champs.lire(C.riviere, x, y);
 }
 
 /** Direction du vent d'hiver, qui couche les congères. */
@@ -82,6 +99,11 @@ export function peindreSol(champs: Champs, px0: number, py0: number, l: number, 
   const gSable = sols[M.rive]!;
   const [gRiv, gLac, gOce] = [gammeAnnee(EAUX_TONS.riviere, climat), gammeAnnee(EAUX_TONS.lac, climat), gammeAnnee(EAUX_TONS.ocean, climat)];
   const [gNeige, gGlace] = [gammeFixe(NEIGE), gammeFixe(GLACE)];
+  const glaceRiv = climat.gel > 0 && champs.rivieres();
+  const ferme = glaceFerme(climat.gel);
+  const quantiteRiv = glaceDeRiviere(climat.gel);
+  const gGlaceRiv = gammeFixe(GLACE_MINCE);
+  if (ferme > 0) gammeFixe(GLACE_FERME).forEach((c, i) => (gGlaceRiv[i]! += (c - gGlaceRiv[i]!) * ferme));
   const encre = lireCouleur(PALETTE.encre);
   const ombre = lireCouleur(PALETTE.fondOmbre);
   const clarte = lireCouleur(PALETTE.jour);
@@ -159,6 +181,11 @@ export function peindreSol(champs: Champs, px0: number, py0: number, l: number, 
       const oc1 = mouille ? g(C.ocean, k + 1) : 0;
       const lc0 = mouille ? g(C.lac, k) : 0;
       const lc1 = mouille ? g(C.lac, k + 1) : 0;
+      const gele = glaceRiv && mouille;
+      const ri0 = gele ? g(C.riviere, k) : 0;
+      const ri1 = gele ? g(C.riviere, k + 1) : 0;
+      const mi0 = gele ? g(C.milieu, k) : 0;
+      const mi1 = gele ? g(C.milieu, k + 1) : 0;
 
       for (; i < fin; i++) {
         const f = frac[i]!;
@@ -395,7 +422,9 @@ export function peindreSol(champs: Champs, px0: number, py0: number, l: number, 
               ev += (ombre[1] - ev) * s;
               eb += (ombre[2] - eb) * s;
             }
-            const glace = gel > 0 ? couverture(gel, rangGlace(A, B, large)) : 0;
+            const ri = ri0 + (ri1 - ri0) * f;
+            let glace = gel > 0 && ri < 1 ? couverture(gel, rangGlace(A, B, large)) : 0;
+            if (ri > 0) glace += (couverture(quantiteRiv, rangRiviere(A, B, mi0 + (mi1 - mi0) * f)) - glace) * ri;
             // Écume : un liseré au bord, puis des vagues parallèles à la côte sur l'océan.
             if (dd < 3.6 && glace < 1) {
               const onde = dd + A2 * 0.22;
@@ -419,20 +448,23 @@ export function peindreSol(champs: Champs, px0: number, py0: number, l: number, 
               const bordure = glace * (1 - glace) * 4;
               // Reflets : de longues traînées lisses, en biais, comme le ciel sur un parquet ciré.
               const reflet = taches[((((X * 0.45 + Y * 0.89) * 46 + 160 + RECUL) & MASQUE) << 9) | (((X * 0.89 - Y * 0.45) * 7 + 20 + RECUL) & MASQUE)]!;
-              let ton = -0.12 + A * 0.2 + B * 0.12 - bordure * 0.7 - larg * 0.3;
-              if (reflet < -0.25) ton += (reflet < -0.75 ? 0.5 : -reflet - 0.25) * 1.7;
+              // Mince, elle n'a ni fêlures ni grands reflets, mais un liseré clair du côté de l'eau libre.
+              const mince = ri * (1 - ferme);
+              let ton = -0.12 + A * 0.2 + B * 0.12 - bordure * (0.7 - 1.35 * mince) - larg * 0.3 * (1 - ri);
+              const vif = 1 - 0.8 * mince;
+              if (reflet < -0.25) ton += (reflet < -0.75 ? 0.5 : -reflet - 0.25) * 1.7 * vif;
               // Fissures : un trait clair doublé d'un filet sombre.
               const fel = A2 - 0.12;
-              if (fel > -0.03 && fel < 0.03) ton += (1 - Math.abs(fel) / 0.03) * 1.2 * fin2;
-              else if (fel >= 0.03 && fel < 0.075) ton -= (1 - (fel - 0.03) / 0.045) * 0.45 * fin2;
+              if (fel > -0.03 && fel < 0.03) ton += (1 - Math.abs(fel) / 0.03) * 1.2 * fin2 * vif;
+              else if (fel >= 0.03 && fel < 0.075) ton -= (1 - (fel - 0.03) / 0.045) * (0.45 + 0.9 * ri * ferme) * fin2 * vif;
               ton = ton < -1 ? -1 : ton > 1 ? 1 : ton;
               const qg = (((ton + 1) * DEMI) | 0) * 3;
-              const s = glace * 0.93;
-              er += (gGlace[qg]! - er) * s;
-              ev += (gGlace[qg + 1]! - ev) * s;
-              eb += (gGlace[qg + 2]! - eb) * s;
+              const s = glace * (0.93 - 0.2 * mince + 0.05 * ri * ferme);
+              er += (gGlace[qg]! + (gGlaceRiv[qg]! - gGlace[qg]!) * ri - er) * s;
+              ev += (gGlace[qg + 1]! + (gGlaceRiv[qg + 1]! - gGlace[qg + 1]!) * ri - ev) * s;
+              eb += (gGlace[qg + 2]! + (gGlaceRiv[qg + 2]! - gGlace[qg + 2]!) * ri - eb) * s;
               // Un peu de neige soufflée sur la glace, jamais sur l'eau libre.
-              const n = neige > 0 ? couverture(neige * 0.36, rangNeige(A, B, plage)) * glace : 0;
+              const n = neige > 0 ? couverture(neige * 0.36, rangNeige(A, B, plage)) * glace * (1 - 0.85 * mince) : 0;
               if (n > 0) {
                 const tn = 0.1 - B * 0.3 - n * (1 - n) * 2;
                 const qn = (((tn < -1 ? 0 : tn > 1 ? 2 : tn + 1) * DEMI) | 0) * 3;

@@ -186,8 +186,8 @@ export function bonJoueur(): (e: EtatJeu, a: Annee) => EtatJeu {
     // Des vivres pour l'hiver.
     if ((saison === 'automne' || jour > 20) && saison !== 'hiver' && S.joursDeNourriture(e) < 34) {
       glaner('fruits', saison === 'automne' ? 10 : 5);
-      // Et le bois d'abord s'il n'y en a plus, sinon les vivres : c'est ce que disent les alertes.
-      if (saison === 'automne' && quantite('bois') >= 10) for (const t of e.simulation!.taches) if (t.produit.fruits && t.priorite < 3) essayer(S.prioriser(e, t.id, 3));
+      // Le toit d'abord, puis le bois s'il n'y en a plus, enfin les vivres : c'est ce que disent les alertes.
+      if (saison === 'automne' && quantite('bois') >= 10 && !!h && S.estCouverte(e, h)) for (const t of e.simulation!.taches) if (t.produit.fruits && t.priorite < 3) essayer(S.prioriser(e, t.id, 3));
     }
     return e;
   };

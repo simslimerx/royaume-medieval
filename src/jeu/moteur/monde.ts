@@ -1,4 +1,6 @@
 import type { Carte } from '../../carte/contrat';
+import type { Masque } from '../contrat';
+import type { Boite } from '../../rendu/formes';
 import { Animaux } from './animaux';
 import { ETAPES, type Etape, Saisons, situer } from './etapes';
 import { Foret, type Obtenir } from './foret';
@@ -40,6 +42,11 @@ export class Monde {
   /** L'écran entier a au moins des tuiles grossières : on peut y basculer sans trou. */
   loinCouvert = false;
   voilePret = false;
+  /**
+   * Brume à l'écran. Elle ne suit pas aussitôt ce que le joueur découvre : `suivante` attend que le paysage qu'elle cache soit
+   * peint, puis remplace `montree` en un fondu commencé à `a`.
+   */
+  readonly brume: { montree: Masque | null; suivante: { masque: Masque; zone: Boite; depuis: number } | null; a: number | null } = { montree: null, suivante: null, a: null };
 
   /** Finesse montrée : la même sur tout l'écran. Sol (demandé, montré), objets, forêts. */
   readonly sol = { voulu: 0, montre: 0 };

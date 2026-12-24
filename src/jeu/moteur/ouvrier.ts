@@ -1,5 +1,6 @@
 import type { Carte, TailleCarte } from '../../carte/contrat';
 import { genererCarte } from '../../carte';
+import type { Gue } from '../../carte/gues';
 import { type Demande, type Livraison, fabriquer, poserCarte } from './atelier';
 import { EXTERIEUR } from '../../donnees/exterieur';
 import { MOBILIER } from '../../donnees/mobilier';
@@ -7,7 +8,7 @@ import { ETAPES } from './etapes';
 import { TUILE_SOL } from './pavage';
 
 /** Ce que l'ouvrier comprend : une demande d'image, la carte à garder sous la main, ou une carte à fabriquer. */
-export type Message = Demande | { type: 'carte'; carte: Carte } | { type: 'generer'; graine: number; taille: TailleCarte } | { type: 'chauffer' };
+export type Message = Demande | { type: 'carte'; carte: Carte; gues: readonly Gue[] } | { type: 'generer'; graine: number; taille: TailleCarte } | { type: 'chauffer' };
 export type Reponse = Livraison | 'pret' | { type: 'essai'; ms: number } | { type: 'generee'; carte: Carte };
 
 /** Ouvrier : reçoit des demandes, renvoie des images. Il ne garde que ses propres brouillons. */
@@ -59,7 +60,7 @@ function chauffer(): void {
 moi.onmessage = ({ data }) => {
   if (data.type === 'chauffer') return chauffer();
   chauffe++;
-  if (data.type === 'carte') return poserCarte(data.carte);
+  if (data.type === 'carte') return poserCarte(data.carte, data.gues);
   if (data.type === 'generer') {
     // Une petite carte d'abord : sa durée dit à la page combien de temps prendra la vraie.
     const debut = performance.now();

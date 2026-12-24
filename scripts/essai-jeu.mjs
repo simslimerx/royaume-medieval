@@ -348,6 +348,7 @@ async function partie(vue) {
 
   // ── Jardin
   await t.bouton('Jardin', '.outils');
+  await t.bouton('Arbres', '.tiroir');
   await t.bouton('Pommier', '.tiroir');
   await t.toucher(await m(4, 12.6));
   await t.bouton('Terminer', '.outils');
@@ -1818,6 +1819,7 @@ async function decisions(vue) {
   };
   const heure = async () => (await t.etat()).horloge.heure;
   await t.bouton('Jardin', '.outils');
+  await t.bouton('Arbres', '.tiroir');
   await t.bouton('Chêne', '.tiroir');
   for (let i = 0; i < 5; i++) {
     await t.toucher(await t.m(6.5 + (i % 3) * 3.2, 5.5 + Math.floor(i / 3) * 3.6));
@@ -2124,7 +2126,18 @@ async function personnage(vue) {
   await t.toucher(await m(maison.x, maison.y));
   verifier((await lire((id) => window.jeu.session.toits.has(id), maison.id)) && !(await but()), 'toucher un toit l’ouvre, sans envoyer personne');
 
+  // Entré dans une maison au toit fermé, on ne le voit plus : « Moi » ouvre ce toit.
+  await lire((k) => { const { session: s } = window.jeu; s.partie.reglerVitesse(3); s.promeneur.aller(k); s.basculerToitDe(k.id); }, maison);
+  await arrive();
+  await lire(() => window.jeu.session.partie.reglerVitesse(1));
+  await page.waitForSelector('.moi:visible');
+  await (ordi ? page.locator('.moi').click() : page.locator('.moi').tap());
+  await attendre(1500);
+  verifier((await lire((id) => window.jeu.session.toits.has(id), maison.id)) && !(await page.locator('.moi').isVisible()), '« Moi » ouvre le toit qui le cache');
+  await photo('sous-son-toit');
+
   // Sorti de l'écran, un bouton le ramène.
+  Object.assign(la, await ou());
   await autour({ x: la.x + 60, y: la.y });
   await page.waitForSelector('.moi:visible');
   await photo('hors-de-vue');
@@ -2172,6 +2185,11 @@ async function personnage(vue) {
   await page.locator('.creer').click();
   await page.waitForFunction(() => window.jeu?.moteur, null, { timeout: 90000 });
   await t.net();
+  const ouLibre = await ou().then((q) => ({ x: Math.floor(q.x) + 0.5, y: Math.floor(q.y) + 0.5 }));
+  // À l'arrivée, le panneau de départ ne le cache pas.
+  const [luiPx, panneau] = [await m((await ou()).x, (await ou()).y), await page.locator('.invite').boundingBox()];
+  verifier(panneau && !(luiPx.x > panneau.x - 12 && luiPx.x < panneau.x + panneau.width + 12 && luiPx.y > panneau.y - 12 && luiPx.y < panneau.y + panneau.height + 12), `on voit son personnage à l’arrivée (${JSON.stringify([luiPx, panneau])})`);
+  await photo('arrivee-pays-neuf');
   // Un premier toucher à côté du panneau de départ le referme.
   await t.toucher({ x: 40, y: vue === 'portrait' ? 600 : 250 });
   await attendre(6500);
@@ -2235,6 +2253,27 @@ async function personnage(vue) {
   await entrer(page, 'Reprendre');
   await t.net();
   verifier((await connu()) >= vuAvant && ecart(await ou(), ici) < 0.05, 'ce qu’il a découvert est gardé, et sa place aussi');
+
+  // Un mur bâti sur lui, en pause : il est poussé à côté aussitôt, et l'écran le montre. Enfermé, il le dit ; une porte le libère.
+  await lire((q) => { const { session: s } = window.jeu; const e = s.partie.etat; s.partie.vivre({ ...e, simulation: { ...e.simulation, personnes: e.simulation.personnes.map((x) => ({ ...x, x: q.x, y: q.y, chemin: [], activite: { genre: 'oisif', etape: 'faire' } })) } }); s.partie.reglerVitesse(1); s.partie.reglerHeure(12); }, ouLibre);
+  await t.bouton('Bâtir', '.outils');
+  await autour(ouLibre, 7);
+  await t.bouton('Mur', '.outils');
+  await t.bouton('Mur plein', '.tiroir');
+  const { x: px, y: py } = ouLibre;
+  for (const [x, y] of [[px - 3, py], [px + 3, py], [px + 3, py + 5], [px - 3, py + 5], [px - 3, py]]) await t.toucher(await m(x, y));
+  if (await page.locator('.outils button', { hasText: 'Plus tard' }).count()) await t.bouton('Plus tard', '.outils');
+  await t.bouton('Terminer', '.outils');
+  const pousse = await ou();
+  verifier((await t.etat()).horloge.vitesse === 0 && Math.abs(pousse.y - py) > 0.25, `poussé hors du mur, le temps arrêté (${JSON.stringify([ouLibre, pousse])})`);
+  await photo('pousse-hors-du-mur');
+  await lire((q) => { const { session: s } = window.jeu; const e = s.partie.etat; s.partie.vivre({ ...e, simulation: { ...e.simulation, personnes: e.simulation.personnes.map((x) => ({ ...x, x: q.x, y: q.y + 2.5, chemin: [] })) } }); }, ouLibre);
+  await t.bouton('Regarder', '.outils');
+  await autour(ouLibre, 9);
+  await t.toucher(await m(px + 1, py - 5));
+  await page.waitForFunction(() => /^Il est enfermé/.test(document.querySelector('.bulle').textContent), null, { timeout: 15000 }).catch(() => {});
+  verifier((await bulle()).replace(/\s+/g, ' ') === 'Il est enfermé : ouvre-lui un passage, une porte ou un portail dans ce qui l’entoure.', `enfermé, il le dit en entier (${await bulle()})`);
+  await photo('enferme');
   await contexte.close();
   console.log(`Le personnage marche, s’arrête au plus près et se retrouve (${vue}).`);
 }

@@ -20,6 +20,8 @@ export interface Soleil {
 }
 
 export interface Bloc {
+  /** Peint alors qu'une tuile de sol manquait, sous la brume : son fond a peut-être un trou. */
+  troue?: boolean;
   i: number;
   j: number;
   s: Surface;

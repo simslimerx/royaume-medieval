@@ -9,8 +9,8 @@ import { type Facons, type Motif, PART, type ParTranches, type Trajet, avecPart,
 import type { Personne, Simulation } from './contrat';
 import { HABILETES_DEPART, ID_JOUEUR, NOM_JOUEUR } from './donnees/depart';
 import { HALTE_ORDRE } from './donnees/vocations';
-import { avancee, marcher, nouvellePersonne, tenirPorte } from './gens';
-import { type Grille, auSecSelonCarte, coutCase, encombree, grilleDe, liensDe, lireLeSol, peutEtreRelie, pointCase } from './grille';
+import { avancee, degager, marcher, nouvellePersonne, tenirPorte } from './gens';
+import { type Grille, auSecSelonCarte, autourDeLaChose, caseVisible, coince, coutCase, encombree, grilleDe, liensDe, lireLeSol, peutEtreRelie, placeLibre, pointCase } from './grille';
 import { type Monde, fermer, grille, ouvrir, vue } from './monde';
 import { compterTrajet, vieillirPistes } from './pistes';
 import { portes } from './portes';
@@ -39,7 +39,7 @@ export const RAISONS_PROMENADE: Readonly<Record<Motif | 'enjambe' | 'pause' | 'b
   murs: 'Des murs sans porte ferment cet endroit : il s’arrête au plus près.',
   barree: 'La porte est barrée : il s’arrête au plus près.',
   cloture: 'Une clôture ferme cet endroit : il s’arrête au plus près. Pose-y un portail.',
-  enferme: 'Il est enfermé : il lui faut une porte ou un portail pour sortir.',
+  enferme: 'Il est enfermé : ouvre-lui un passage, une porte ou un portail dans ce qui l’entoure.',
   place: 'On ne peut pas se tenir là : il s’arrête au plus près.',
   loin: 'C’est trop loin pour y aller d’une traite : il s’en approche. Touche encore pour continuer.',
   brume: 'Tu ne connais pas encore cet endroit : il va au bord de la brume. Touche encore pour continuer.',
@@ -73,11 +73,20 @@ function* autour(p: Vec, rayon: number): Generator<readonly [number, number]> {
 export function* planifier(etat: EtatJeu, g: Grille, depart: Vec, but: Vec, passe: Parameters<typeof chercherParTranches>[3], climat: Pick<Climat, 'saison' | 'gel' | 'neige'>): ParTranches<Plan> {
   // La grille ne se refait pas quand la brume se lève : ce qu'on connaît se lit dans l'état.
   const { cote } = g;
+  // D'où il part, du bon côté du mur qu'il touche peut-être.
+  const debout = caseVisible(g, depart, 1) ?? caseVisible(g, depart, 3) ?? { x: Math.floor(depart.x), y: Math.floor(depart.y) };
   const gues = guesOuverts(climat);
   const chercher = (vers: Vec, portee: number, facons: Facons): ParTranches<Trajet> => chercherParTranches(g, depart, { x: vers.x, y: vers.y, portee }, passe, climat.neige, facons);
   let motif: Motif = 'brume';
   if (!estDecouvert(etat, but.x, but.y)) but = auBordDeLaBrume(etat, depart, but);
   else {
+    // Un puits, un banc, un meuble, un tronc : on va juste à côté, du côté d'où l'on vient.
+    const cases = autourDeLaChose(g, but);
+    if (cases.length) {
+      const vers = { x: but.x, y: but.y, portee: Math.max(...cases.map((k) => Math.hypot((k % cote) + 0.5 - but.x, Math.floor(k / cote) + 0.5 - but.y))), cases };
+      const a = yield* chercherParTranches(g, depart, vers, passe, climat.neige, { gues });
+      if (a.points) return { points: a.points };
+    }
     const r = yield* chercher(but, PORTEE, { gues });
     if (r.points) return { points: jusquAuBout(g, depart, r.points, but) };
     motif = r.motif ?? 'murs';
@@ -88,7 +97,7 @@ export function* planifier(etat: EtatJeu, g: Grille, depart: Vec, but: Vec, pass
     if (motif === 'loin') return { points: r.proche ?? [], dire: 'loin' };
   }
   // Au plus près : la première case, en s'éloignant du but, que rien ne sépare de lui.
-  const ici = Math.floor(depart.y) * cote + Math.floor(depart.x);
+  const ici = debout.y * cote + debout.x;
   const mien = lieuClos(g, ici, passe!, { gues });
   const exclus = new Set<number>();
   let essais = 0;
@@ -127,7 +136,12 @@ function auBordDeLaBrume(etat: EtatJeu, depart: Vec, but: Vec): Vec {
 /** Du dernier point de la grille à l'endroit exact que l'on a touché, s'il est libre. */
 function jusquAuBout(g: Grille, depart: Vec, points: Vec[], but: Vec): Vec[] {
   const fin = points[points.length - 1] ?? depart;
-  return Math.hypot(fin.x - but.x, fin.y - but.y) > 0.05 && toutDroit(g, fin, but) && !encombree(g, but, but) ? [...points, { x: but.x, y: but.y }] : points;
+  const la = coince(g, but) ? placeLibre(g, but) : but;
+  if (la && Math.hypot(la.x - but.x, la.y - but.y) < ECART_MUET && toutDroit(g, fin, la)) return Math.hypot(fin.x - la.x, fin.y - la.y) > 0.05 ? [...points, { x: la.x, y: la.y }] : points;
+  if (!points.length || !coince(g, fin)) return points;
+  // La place est étroite : on s'écarte d'un pas du mur ou de la chose.
+  const q = placeLibre(g, fin);
+  return q && toutDroit(g, fin, q) ? [...points, q] : points;
 }
 
 const joueurDe = (sim: Pick<Simulation, 'personnes'>): number => sim.personnes.findIndex((p) => p.id === ID_JOUEUR);
@@ -161,12 +175,18 @@ const simulationVide = (joueur: Personne): Simulation => ({
   outillage: { fortune: 0, usureFer: 0, usureFortune: 0, taille: 0 }, lettres: [], terrainOffert: 0, bilan: { depart: {}, recolte: {}, fabrique: {}, rendu: {}, mange: {}, brule: {}, utilise: {}, use: {}, perdu: {} }, numero: 1,
 });
 /**
- * Fait entrer le personnage du joueur dans une partie sur la carte, neuve ou ancienne. Sans effet s'il y est déjà : à appeler à chaque
+ * Fait entrer le personnage du joueur dans une partie sur la carte, neuve ou ancienne. Sans effet s'il y est déjà et debout au bon endroit : à appeler à chaque
  * ouverture d'un pays. Rien de ce qui est bâti ne change.
  */
 export function placerJoueur(etat: EtatJeu, options: { nom?: string } = {}): ResultatDetaille {
   if (!carteDe(etat)) return echec('Dans l’Atelier, il n’y a pas de personnage.');
-  if (etat.simulation && joueurDe(etat.simulation) >= 0) return { ok: true, etat };
+  if (etat.simulation && joueurDe(etat.simulation) >= 0) {
+    // Une partie enregistrée alors qu'il était dans un mur ou sous un meuble : il s'en écarte.
+    const m = ouvrir(etat);
+    degager(m);
+    const { simulation } = fermer(m);
+    return { ok: true, etat: simulation === etat.simulation ? etat : { ...etat, simulation: simulation! } };
+  }
   const ici = premierePlace(etat, grilleDe(etat));
   const joueur = nouvellePersonne({ id: ID_JOUEUR, nom: options.nom?.trim() || NOM_JOUEUR, statut: 'joueur', vocation: 'paysan', metiers: HABILETES_DEPART, x: ici.x, y: ici.y });
   return { ok: true, etat: { ...etat, simulation: etat.simulation ? { ...etat.simulation, personnes: [joueur, ...etat.simulation.personnes] } : simulationVide(joueur) } };
@@ -227,6 +247,8 @@ export function allerA(etat: EtatJeu, point: Vec): ResultatAller {
   if (!etat.simulation || !carte) return echec(AILLEURS);
   if (!Number.isFinite(point.x) || !Number.isFinite(point.y) || point.x < 0 || point.y < 0 || point.x >= carte.cote || point.y >= carte.cote) return echec('Cet endroit est hors du pays.');
   const m = ouvrir(etat);
+  // On a pu bâtir sur lui depuis la dernière minute.
+  degager(m);
   const i = joueurDe(m.sim);
   const avant = m.sim.personnes[i];
   if (!avant) return echec(AILLEURS);

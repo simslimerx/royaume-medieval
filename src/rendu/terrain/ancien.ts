@@ -3,7 +3,7 @@ import type { Boite } from '../formes';
 import { PALETTE, lireCouleur } from '../palette';
 import { TABLE, borner01, palier, tablesDeBruit, tirer } from './bruit';
 import { BOIS, C, type Champs, M, ROCHE } from './champs';
-import { neigeEn } from './sol';
+import { couverture, glaceDeRiviere, glaceFerme, neigeEn, rangRiviere } from './sol';
 import { MATIERES, RETENUE, type Rvb, css, dosage, parSaison, plusClair, plusSombre, teinte, vers } from './teintes';
 import type { Toile } from './toile';
 
@@ -31,6 +31,11 @@ export function peindreAplats(ch: Champs, px0: number, py0: number, l: number, h
   const eauDouce = parSaison(['#79b0ba', '#7eb2b6', '#78a5ab', '#7da0ac'], climat);
   const eauLarge = parSaison(['#4f8fae', '#5291ae', '#4a87a3', '#50829d'], climat);
   const glace: Rvb = [150, 192, 210];
+  // Les deux glaces des rivières, comme de près : sombre tant qu'elle ne porte pas, blanche ensuite.
+  const rivieres = climat.gel > 0 && ch.rivieres();
+  const ferme = glaceFerme(climat.gel);
+  const quantite = glaceDeRiviere(climat.gel);
+  const glaceRiv = vers([62, 108, 130], [214, 230, 238], ferme);
   const neige: Rvb = [244, 243, 238];
   const trait = Math.max(0.06, 0.62 / vue);
   // Traits de côte : l'écart suit l'échelle, par puissances de deux.
@@ -65,9 +70,10 @@ export function peindreAplats(ch: Champs, px0: number, py0: number, l: number, h
     }
     return max > 0.002;
   };
-  const lignes = new Map<number, Float32Array>([C.berge, C.large, C.ocean, C.lac, C.jour, C.montagne, C.glisseX, C.glisseY, C.plage].map((q) => [q, new Float32Array(l)]));
+  const lignes = new Map<number, Float32Array>([C.berge, C.large, C.ocean, C.lac, C.jour, C.montagne, C.glisseX, C.glisseY, C.plage, ...(rivieres ? [C.riviere, C.milieu] : [])].map((q) => [q, new Float32Array(l)]));
   const de = (q: number): Float32Array => lignes.get(q)!;
   const [lGx, lGy, lPlage, lBerge, lLarge, lOcean, lLac, lJour, lMont] = [de(C.glisseX), de(C.glisseY), de(C.plage), de(C.berge), de(C.large), de(C.ocean), de(C.lac), de(C.jour), de(C.montagne)];
+  const [lRiv, lMil] = [lignes.get(C.riviere), lignes.get(C.milieu)];
   const lCoteau = new Float32Array(l);
   const tousSols = presentes.map((m) => ({ m, part: m === M.coteau ? lCoteau : new Float32Array(l), ton: tons[m]!, tient: 0.3 + 0.6 * RETENUE[m]!, signe: m & 1 ? 0.3 : -0.3 }));
   const poids = new Float32Array(tousSols.length);
@@ -160,9 +166,12 @@ export function peindreAplats(ch: Champs, px0: number, py0: number, l: number, h
         }
         if (climat.gel > 0) {
           const q = borner01((climat.gel * 1.26 - 0.13 - borner01(0.42 + A * 0.24 + B * 0.08 + Math.min(9, large) * 0.034)) / 0.26 + 0.5) * 0.85;
-          r += (glace[0] - r) * q;
-          g += (glace[1] - g) * q;
-          b += (glace[2] - b) * q;
+          const ri = lRiv ? lRiv[i]! : 0;
+          const qr = ri > 0 ? couverture(quantite, rangRiviere(A, B, lMil![i]!)) * (0.8 + 0.15 * ferme) : 0;
+          const [pl, pr] = [q * (1 - ri), qr * ri];
+          r += (glace[0] - r) * pl + (glaceRiv[0] - r) * pr;
+          g += (glace[1] - g) * pl + (glaceRiv[1] - g) * pr;
+          b += (glace[2] - b) * pl + (glaceRiv[2] - b) * pr;
         }
       }
       const enc = borner01(0.5 + (trait * (0.62 + A * 0.2) - Math.abs(d)) * e) * 0.8;

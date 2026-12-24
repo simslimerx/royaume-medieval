@@ -119,6 +119,19 @@ describe('avec une maison', () => {
     // Un mur, ou la porte qui s'y trouve, a répondu.
     expect(!t.s.toits.has(m.id) || !!etat(t).portes).toBe(true);
   });
+  it('caché sous un toit fermé, « Moi » le propose, et ouvre ce toit', () => {
+    const { t, m } = maison();
+    const c = milieu(t);
+    t.s.promeneur.aller({ x: c.x, y: c.y });
+    attendre(t, 60);
+    expect(gens(etat(t))[0]).toMatchObject({ lieu: 'dedans', maisonId: m.id });
+    Object.assign(t.s.camera.vue, { cx: c.x, cy: c.y });
+    attendre(t, 0.5);
+    expect(t.s.promeneur.horsDeVue).toBe(true);
+    t.s.promeneur.retrouver();
+    attendre(t, 2);
+    expect([t.s.toits.has(m.id), t.s.promeneur.horsDeVue]).toEqual([true, false]);
+  });
 });
 
 describe('le reste du jeu ne change pas', () => {
@@ -218,6 +231,8 @@ describe('la brume', () => {
     const p = lui(t);
     Object.assign(t.s.camera.vue, { cx: p.x + 14, cy: p.y });
     t.toucher(p.x + 18.5, p.y);
+    // Un chemin long à trouver donne son avis un instant plus tard.
+    for (let i = 0; i < 200 && !t.s.message; i++) t.s.avancer(0.05);
     expect(t.s.message?.texte).toBe(RAISONS_PROMENADE.brume);
     expect(t.s.promeneur.but()).not.toBeNull();
   });
@@ -239,4 +254,15 @@ describe('la brume', () => {
     t.s.annuler();
     expect(aire(etat(t))).toBe(vu);
   });
+});
+
+it('à l’arrivée, la vue le sort de derrière un panneau ; bien en vue, elle ne bouge pas', () => {
+  const t = pays();
+  const { cx, cy } = t.s.camera.vue;
+  t.s.camera.degager(lui(t), t.s.camera.zone);
+  expect(t.s.camera.vue).toMatchObject({ cx, cy });
+  const place = { ...t.s.camera.zone, y1: 300 };
+  t.s.camera.degager(lui(t), place);
+  const q = t.px(lui(t).x, lui(t).y);
+  expect([q.y > place.y0 + 30, q.y < 270]).toEqual([true, true]);
 });

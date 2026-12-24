@@ -367,6 +367,24 @@ export class Foret {
     return complet;
   }
 
+  /** De combien un point est sous les feuillages, 0..1 : 1 dès un mètre à l'intérieur d'une couronne. */
+  couverture(x: number, y: number): number {
+    const c = COTE_BLOC_SAUVAGES;
+    let mieux = 0;
+    for (let by = Math.floor((y - 8) / c); by <= Math.floor((y + 8) / c); by++) for (let bx = Math.floor((x - 8) / c); bx <= Math.floor((x + 8) / c); bx++) {
+      for (const s of this.blocs.get(by * 4096 + bx)?.liste ?? []) {
+        if (Math.abs(s.x - x) > 8 || Math.abs(s.y - y) > 8) continue;
+        const pose = poseSauvage(s);
+        for (const m of this.plan?.places.get(pose.cle) ?? []) {
+          if (!m.haut) continue;
+          const r = ((m.b.x1 - m.b.x0 + m.b.y1 - m.b.y0) / 4) * pose.taille! * 0.92;
+          mieux = Math.max(mieux, Math.min(1, r - Math.hypot(s.x - x, s.y - y)));
+        }
+      }
+    }
+    return mieux;
+  }
+
   private creer(cle: number, bx: number, by: number, decouvert: Masque): BlocForet {
     const { gl } = this.outils;
     const c = COTE_BLOC_SAUVAGES;

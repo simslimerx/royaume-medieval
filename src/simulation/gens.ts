@@ -22,7 +22,7 @@ import { avancerPromenade, sansEntame } from './promenade';
 import { visiter } from './visites';
 import { HALTE_ORDRE, SEUILS_ORDRE } from './donnees/vocations';
 import { MARCHE, TRAVAUX } from './donnees/travaux';
-import { aUnePorte, caseLibre, coutEn, coutSurPlace, grilleDe, porteFranchie, porteProche, surGlaceFondue, voieLibre } from './grille';
+import { aUnePorte, caseLibre, coince, coutEn, coutSurPlace, ecartAuMur, grilleDe, placeLibre, porteFranchie, porteProche, surGlaceFondue, voieLibre } from './grille';
 import { debuter, etapeOrdre, ordreActif, prochainTravail, transmettre } from './ordres';
 import { COTE_CELLULE_BROUILLARD } from '../carte/contrat';
 import { guesOuverts } from '../carte/gues';
@@ -641,22 +641,31 @@ export function vivre(m: Monde, i: number): boolean {
   return true;
 }
 
-/** Quelqu'un pris sous ce qu'on vient de poser se range à côté. */
+/** À ce point d'un mur (m), même en plein travail, on est dedans. */
+const DANS_LE_MUR = 0.05;
+/**
+ * Quoi qu'on bâtisse, pose ou déplace, personne ne reste dans un mur ni dans une chose : il se range aussitôt à côté. Un trajet que l'on
+ * coupe s'efface, et il en cherchera un autre.
+ */
 export function degager(m: Monde): void {
   const g = grille(m);
-  m.sim.personnes.forEach((p, i) => {
-    // Un mur, une clôture ou un rocher né en travers de son trajet : il en cherchera un autre.
-    if (coutSurPlace(g, p)) {
-      // Debout sur la rivière au moment du dégel : il regagne la rive la plus proche.
-      const rive = !p.chemin.length && surGlaceFondue(g, p) ? caseLibre(g, p) : null;
-      if (rive) {
-        m.sim.personnes[i] = { ...p, chemin: [rive] };
-        return;
+  const gues = guesOuverts(m.climat);
+  m.sim.personnes.forEach((q, i) => {
+    let p = q;
+    if (p.chemin.length && !(coutSurPlace(g, p) && praticable(g, p, p.chemin, { gues, degel: m.climat.gel > 0, ...(p.enjambe && { enjambe: true }) }))) p = { ...p, chemin: [] };
+    if (!p.chemin.length) {
+      // Debout sur la rivière au moment du dégel : il regagne la rive la plus proche, à pied.
+      const rive = m.climat.gel > 0 && surGlaceFondue(g, p) ? caseLibre(g, p) : null;
+      const libre = p.activite.genre === 'oisif' || p.activite.genre === 'se_deplacer';
+      if (rive) p = { ...p, chemin: [rive] };
+      // Au travail, on peut se tenir contre la chose dont on s'occupe ; sans rien faire, non.
+      else if (libre ? coince(g, p) : !coutSurPlace(g, p) || surGlaceFondue(g, p) || ecartAuMur(g, p) < DANS_LE_MUR) {
+        const la = placeLibre(g, p);
+        if (la) p = sansEntame({ ...p, x: la.x, y: la.y });
+        // Il voit autour de lui, là où on vient de le pousser.
+        if (la && p.statut === 'joueur') leverLaBrume(m, p);
       }
-      if (p.chemin.length && !praticable(g, p, p.chemin, { gues: guesOuverts(m.climat), ...(p.enjambe && { enjambe: true }) })) m.sim.personnes[i] = { ...p, chemin: [] };
-      return;
     }
-    const q = caseLibre(g, p);
-    if (q) m.sim.personnes[i] = { ...p, x: q.x, y: q.y, chemin: [] };
+    if (p !== q) m.sim.personnes[i] = p;
   });
 }

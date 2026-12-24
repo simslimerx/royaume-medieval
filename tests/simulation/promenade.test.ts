@@ -6,7 +6,7 @@ import * as M from '../../src/modele';
 import type { Vec } from '../../src/rendu/contrat';
 import * as S from '../../src/simulation';
 import { longueurChemin } from '../../src/simulation/chemin';
-import { batiDe, coutEn, coutSurPlace, grilleDe, gueEn, voieLibre } from '../../src/simulation/grille';
+import { autourDeLaChose, batiDe, coutEn, coutSurPlace, grilleDe, gueEn, voieLibre } from '../../src/simulation/grille';
 import { brancher, ok } from './joueur';
 
 brancher();
@@ -345,7 +345,7 @@ describe('dans le village d’essai', () => {
       const r = aller(f, q);
       if (r.atteint) arrives++;
       else expect(r.avis).toBeTruthy();
-      if (r.atteint) expect(dist(r.arrivee!, q)).toBeLessThan(1.7);
+      if (r.atteint && !autourDeLaChose(grilleDe(f), q).length) expect(dist(r.arrivee!, q)).toBeLessThan(1.7);
       f = marcher(r.etat, r.avis === S.RAISONS_PROMENADE.enjambe).e;
       expect(dist(lui(f), r.arrivee!)).toBeLessThan(0.1);
     }

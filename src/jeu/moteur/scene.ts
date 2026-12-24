@@ -2,7 +2,8 @@ import type { Carte, Climat, OptionsTerrain } from '../../carte/contrat';
 import { estDecouvert, etatsOuvertures, etatsPortails, lieuxDecouverts, objetsDecroches, portailsPlaces, sauvagesDuBloc } from '../../modele';
 import type { ObjetScene } from '../../rendu/contrat';
 import { estRocherSauvage, creerLieu, creerRocherSauvage } from '../../rendu/nature';
-import { dessinerTerrain } from '../../rendu/terrain';
+import { guesDe } from '../../carte/gues';
+import { dessinerGues, dessinerTerrain } from '../../rendu/terrain';
 import type { Boite } from '../../rendu/formes';
 import { creerExterieur, creerTrace } from '../../rendu/exterieur';
 import { creerDallages } from '../../rendu/exterieur/dallages';
@@ -83,6 +84,7 @@ function nature(etat: EtatJeu, m: MorceauDeCarte): ObjetScene[] {
       ctx.save();
       ctx.translate(z.x0, z.y0);
       dessinerTerrain(ctx, carte, z.x0, z.y0, z.x1 - z.x0, z.y1 - z.y0, options);
+      dessinerGues(ctx, carte, guesDe(carte), z.x0, z.y0, z.x1 - z.x0, z.y1 - z.y0, options);
       ctx.restore();
     },
   }];

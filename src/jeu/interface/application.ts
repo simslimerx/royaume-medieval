@@ -311,6 +311,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   /** Tout le terrain, une fois les tiroirs refermés et leur place rendue à la carte. */
   let cadrerApres = false;
   let placeBarre = 0;
+  /** À l'ouverture d'un pays, on voit son personnage : ni hors de l'écran, ni derrière le panneau de départ. */
+  let arrivee = true;
   const mesurer = (): void => {
     const [l, haut] = [racine.clientWidth, racine.clientHeight];
     const paysage = matchMedia(PAYSAGE).matches;
@@ -347,6 +349,17 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       if (b) s.camera.approcher({ ...b, y0: b.y0 - 0.9 }, ECHELLE_LECTURE);
     }
     s.camera.recaler();
+    if (arrivee) {
+      arrivee = false;
+      const lui = s.promeneur.ou();
+      const place = { ...s.camera.zone };
+      if (!invite.hidden) {
+        const r = zone(invite);
+        if (paysage) place.x1 = Math.min(place.x1, r.left);
+        else place.y1 = Math.min(place.y1, r.top);
+      }
+      if (lui) s.camera.degager(lui, place);
+    }
     if (cadrerApres) {
       cadrerApres = false;
       s.camera.recadrerTerrain();

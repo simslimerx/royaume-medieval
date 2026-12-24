@@ -2,7 +2,8 @@ import type { Vec } from '../../rendu/contrat';
 import { envDuJeu } from './heure';
 import { carteDe } from '../../modele';
 import { rendreScene } from '../../rendu/pipeline';
-import { dessinerBrouillard, dessinerTerrain } from '../../rendu/terrain';
+import { guesDe } from '../../carte/gues';
+import { dessinerBrouillard, dessinerGues, dessinerTerrain } from '../../rendu/terrain';
 import type { Affichage, Camera, EtatJeu } from '../contrat';
 import { ecranVersMonde, mondeVersEcran, seuilsVueLointaine, zoneVisible } from './camera';
 import { climatPour } from '../../carte/saisons';
@@ -76,7 +77,10 @@ export class MoteurSecours implements MoteurJeu {
           const [l, h] = [zone.x1 - zone.x0, zone.y1 - zone.y0];
           f.save();
           f.setTransform(camera.echelle, 0, 0, camera.echelle, 0, 0);
-          if (this.vueLointaine) dessinerTerrain(f, carte, zone.x0, zone.y0, l, h, options);
+          if (this.vueLointaine) {
+            dessinerTerrain(f, carte, zone.x0, zone.y0, l, h, options);
+            dessinerGues(f, carte, guesDe(carte), zone.x0, zone.y0, l, h, options);
+          }
           dessinerBrouillard(f, vu.carte!.decouvert, zone.x0, zone.y0, l, h, { echelle: camera.echelle, graine: carte.graine });
           f.restore();
         }

@@ -63,7 +63,7 @@ class Lots {
   }
 }
 
-const rond = (p: Path2D, x: number, y: number, rx: number, ry = rx, a = 0): void => {
+export const rond = (p: Path2D, x: number, y: number, rx: number, ry = rx, a = 0): void => {
   p.moveTo(x + Math.cos(a) * rx, y + Math.sin(a) * rx);
   p.ellipse(x, y, rx, ry, a, 0, 6.2832);
 };
@@ -380,7 +380,7 @@ function sousBois(s: Semis): void {
 // ───────────── Pierres ─────────────
 
 /** Pierres groupées par teinte : pied sombre, dessus clair tourné vers la lumière, contour d'encre. */
-class Pierres {
+export class Pierres {
   private readonly pied = new Lots();
   private readonly dessus = new Lots();
   private readonly eclat = new Lots();
@@ -435,8 +435,8 @@ class Pierres {
   }
 }
 
-type Trois = readonly [string, string, string];
-const troisTons = (m: number, climat: Climat, clarte = 0): Trois => {
+export type Trois = readonly [string, string, string];
+export const troisTons = (m: number, climat: Climat, clarte = 0): Trois => {
   const t = MATIERES[m]!;
   const c = (v: Rvb): string => css(clarte > 0 ? plusClair(v, clarte) : plusSombre(v, -clarte));
   return [c(plusSombre(teinte(t, 0, climat), 0.12)), c(vers(teinte(t, 1, climat), teinte(t, 2, climat), 0.25)), c(plusClair(teinte(t, 2, climat), 0.2))];

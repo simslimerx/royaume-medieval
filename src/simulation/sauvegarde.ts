@@ -4,7 +4,7 @@ import type { Vec } from '../rendu/contrat';
 import { FINITIONS, type IdFinition } from '../donnees/finitions';
 import { ETAPES_CHANTIER } from './donnees/chantiers';
 import type { Motif } from './chemin';
-import type { PisteGens, TrajetFoule, Activite, Avis, BatiMaison, Cause, Chantier, Fait, IdEtape, Lettre, Consigne, Contenu, Fruitier, GenreActivite, GenreTache, GenreTravail, IdCulture, MarqueSol, Ordre, Parcelle, Personne, PhaseParcelle, Priorite, Simulation, Stock, Tache } from './contrat';
+import type { EndroitRamasse, PisteGens, TrajetFoule, Activite, Avis, BatiMaison, Cause, Chantier, Fait, IdEtape, Lettre, Consigne, Contenu, Fruitier, GenreActivite, GenreTache, GenreTravail, IdCulture, MarqueSol, Ordre, Parcelle, Personne, PhaseParcelle, Priorite, Simulation, Stock, Tache } from './contrat';
 import { ID_JOUEUR } from './donnees/depart';
 import { CULTURES, GLANAGE, TRAVAUX } from './donnees/travaux';
 
@@ -189,6 +189,10 @@ export function lireSimulation(v: unknown): Simulation | null {
     const [id, chemin] = [texte(b['id']), points(b['chemin'])];
     return id && chemin.length > 1 ? [{ id, chemin, passages: positif(b['passages']), pas: positif(b['pas']) }] : [];
   }));
+  const ramasses = lire<EndroitRamasse>(v['ramasses'], (b, id) => {
+    const [ressource, sauvageId] = [texte(b['ressource']), texte(b['sauvageId'])];
+    return point(b) && ressource && Object.hasOwn(GLANAGE, ressource) ? { id, ressource: ressource as keyof typeof RESSOURCES, ...(sauvageId && { sauvageId }), x: b.x, y: b.y, pris: positif(b['pris']), depuis: positif(b['depuis']) } : null;
+  });
   const lettres = lire<Lettre>(v['lettres'], (b, id) => ({ id, genre: 'bon_terrain', surface: positif(b['surface']), ...(fini(b['recue']) && { recue: positif(b['recue']) }), ...(b['lue'] === true && { lue: true as const }) }));
   const outillage = estObjet(v['outillage']) ? v['outillage'] : {};
   const objets = new Set<string>();
@@ -201,7 +205,7 @@ export function lireSimulation(v: unknown): Simulation | null {
   const marques = lire<MarqueSol>(v['marques'], (b, id) => (point(b) ? { id, genre: parmi(b['genre'], ['souche', 'terre_nue'] as const, 'terre_nue'), x: b.x, y: b.y, rayon: positif(b['rayon'], 0.5), depuis: positif(b['depuis']) } : null));
   const bilan = estObjet(v['bilan']) ? v['bilan'] : {};
   // Seulement ceux que donne `nouvelId` : une réserve porte le numéro de son meuble, compté par le modèle.
-  const numeros = [...ids].map((id) => Number(/^(?:marque|ordre|parcelle|lettre|messager|tache|sol)-(\d+)$/.exec(id)?.[1] ?? 0)).filter(Number.isSafeInteger);
+  const numeros = [...ids].map((id) => Number(/^(?:endroit|marque|ordre|parcelle|lettre|messager|tache|sol)-(\d+)$/.exec(id)?.[1] ?? 0)).filter(Number.isSafeInteger);
   const entier = (n: unknown): number => (Number.isSafeInteger(n) && (n as number) >= 0 ? (n as number) : 0);
   return {
     ...((v['seulement'] === 'deplacements' || v['seulement'] === 'recolte') && { seulement: v['seulement'] as 'deplacements' | 'recolte' }), pas: entier(v['pas']), personnes, stocks, pieces: positif(v['pieces']), taches, parcelles, fruitiers, marques,
@@ -212,7 +216,7 @@ export function lireSimulation(v: unknown): Simulation | null {
     importances: table(v['importances'], TRAVAUX, (n) => n === 0 || n === 1 || n === 2 || n === 3) as Simulation['importances'],
     inaccessibles: estObjet(v['inaccessibles']) ? (Object.fromEntries(Object.entries(v['inaccessibles']).filter(([, n]) => fini(n))) as Record<string, number>) : {},
     ...(estObjet(v['motifs']) && { motifs: Object.fromEntries(Object.entries(v['motifs']).filter((x): x is [string, Motif] => MOTIFS.includes(x[1] as Motif))) }),
-    ...(Array.isArray(v['pistes']) && { pistes }), ...(Array.isArray(v['trajets']) && { trajets }),
+    ...(Array.isArray(v['ramasses']) && { ramasses }), ...(Array.isArray(v['pistes']) && { pistes }), ...(Array.isArray(v['trajets']) && { trajets }),
     enleves: Array.isArray(v['enleves']) ? v['enleves'].filter((x): x is string => typeof x === 'string') : [],
     bilan: Object.fromEntries(CAUSES.map((c) => [c, contenu(bilan[c])])) as Record<Cause, Contenu>,
     numero: Math.max(entier(v['numero']), ...numeros),

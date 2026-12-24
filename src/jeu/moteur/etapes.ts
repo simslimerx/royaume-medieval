@@ -8,8 +8,11 @@ import { climatPour } from '../../carte/saisons';
  * mêle les deux étapes voisines. Une étape sert plusieurs jours, et se peint à l'avance pendant que rien ne presse.
  */
 
-/** Jour de chaque étape, dans une année ordinaire (l'hiver précédent finit de fondre au début du printemps). */
-const JOURS = [6, 12, 19, 26, 32, 36.5, 38, 39.5, 41, 43.5, 46.5, 48, 49.5] as const;
+/**
+ * Jour de chaque étape, dans une année ordinaire (l'hiver précédent finit de fondre au début du printemps). À 41,9 et 47,1,
+ * le gel vaut 0,951 : la glace des rivières est entièrement blanche juste quand elle se met à porter (`GEL_PORTEUR`).
+ */
+const JOURS = [6, 12, 19, 26, 32, 36.5, 38, 39.5, 41, 41.9, 47.1, 48, 49.5] as const;
 export const NB_ETAPES = JOURS.length;
 
 export interface Etape {

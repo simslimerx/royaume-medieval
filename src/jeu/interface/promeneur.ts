@@ -21,7 +21,7 @@ const ENREGISTRER = 4;
 const joueur = (etat: EtatJeu) => etat.simulation?.personnes.find((p) => p.id === ID_JOUEUR);
 
 export class Promeneur {
-  /** Hors de l'écran : un bouton propose de le retrouver. */
+  /** Hors de l'écran, ou caché sous un toit fermé : un bouton propose de le retrouver. */
   horsDeVue = false;
   /** Dit une fois, quand rien d'autre ne se passe. */
   conseil: string | null = null;
@@ -78,10 +78,18 @@ export class Promeneur {
     };
   }
 
-  /** Amène la vue sur lui, assez près pour le voir. */
+  /** La maison dont le toit fermé le cache, ou null. */
+  private toitDessus(): string | null {
+    const g = gens(this.s.partie.etat).find((x) => x.id === ID_JOUEUR);
+    return g?.lieu === 'dedans' && g.maisonId && !this.s.toitsOuverts().includes(g.maisonId) ? g.maisonId : null;
+  }
+
+  /** Amène la vue sur lui, assez près pour le voir ; un toit qui le cache s'ouvre, comme si on l'avait touché. */
   retrouver(): void {
     const p = this.ou();
     if (!p) return;
+    const toit = this.s.outil === 'regarder' ? this.toitDessus() : null;
+    if (toit) this.s.basculerToitDe(toit);
     this.s.camera.approcher({ x0: p.x - 2, y0: p.y - 2, x1: p.x + 2, y1: p.y + 2 }, ECHELLE_MOI);
     this.horsDeVue = false;
     this.s.version++;
@@ -115,7 +123,7 @@ export class Promeneur {
     const p = this.ou();
     const q = p && s.camera.versEcran(p);
     const z = s.camera.zone;
-    const loin = !!q && (q.x < z.x0 || q.y < z.y0 || q.x > z.x1 || q.y > z.y1);
+    const loin = !!q && (q.x < z.x0 || q.y < z.y0 || q.x > z.x1 || q.y > z.y1 || !!this.toitDessus());
     if (loin === this.horsDeVue) return;
     this.horsDeVue = loin;
     s.version++;

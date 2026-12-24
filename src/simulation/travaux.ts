@@ -1,4 +1,5 @@
 import type { IdRessource } from '../donnees/ressources';
+import { memeEndroit } from './designation';
 import type { SauvageChange } from '../jeu/contrat';
 import { constructible, contoursMonde, estAMoi } from '../modele';
 import { distancePolygone } from '../modele/geometrie';
@@ -15,7 +16,7 @@ import { HEURES_AVANCE, OU_TROUVER, OUTILS } from './donnees/chantiers';
 import type { Consigne, GenreTravail, Personne, Priorite, Stock, Tache } from './contrat';
 import { CAPACITE_PORTAGE, FEU, FROIDEUR_FEU, HABILETE_ORDINAIRE } from './donnees/besoins';
 import { AVEC_ARTICLE } from './donnees/ressources';
-import { CULTURES, DISTANCE_REFERENCE, FRUITIERS, GLANAGE, HEURES_JOURNEE, type IdGlanage, POIDS_IMPORTANCE, REPOUSSE, TRAVAUX, URGENCE_FAIM, URGENCE_FEU, VERGER } from './donnees/travaux';
+import { CULTURES, DISTANCE_REFERENCE, FRUITIERS, GLANAGE, HEURES_JOURNEE, type IdGlanage, POIDS_IMPORTANCE, REGARNIR, REPOUSSE, TRAVAUX, URGENCE_FAIM, URGENCE_FEU, VERGER } from './donnees/travaux';
 import { type Monde, MINUTES_JOUR, RIEN, changer, entrees, froideur, grille, nouvelId, noter, quantite, remplacer, retirer } from './monde';
 import { chargeDe, phraseSansPlace, placePour, poserASol, prendre, rationsDe, stockDe, tientDansLeSac } from './stocks';
 
@@ -366,7 +367,12 @@ function ramasser(m: Monde, t: Tache, fait: number): void {
   const pieces = (q: number, h: number): number => (h >= t.heures - RIEN ? q : Math.floor((q * h) / t.heures + 1e-9));
   for (const [r, q] of entrees(t.produit)) {
     const n = pieces(q, fait) - pieces(q, t.fait);
-    if (n > 0) recolter(m, r, n, t.x, t.y);
+    if (n <= 0) continue;
+    recolter(m, r, n, t.x, t.y);
+    const autres = m.sim.ramasses ?? [];
+    const la = autres.find((e) => e.ressource === r && memeEndroit(e, t, t.sauvageId));
+    const frais = la && m.sim.pas - la.depuis < REGARNIR.jours[r as IdGlanage] * MINUTES_JOUR ? la.pris : 0;
+    m.sim.ramasses = [...autres.filter((e) => e !== la), { id: la?.id ?? nouvelId(m, 'endroit'), ressource: r, ...(t.sauvageId !== undefined && { sauvageId: t.sauvageId }), x: t.x, y: t.y, pris: frais + n, depuis: m.sim.pas }];
   }
 }
 function acheverTache(m: Monde, t: Tache): void {
@@ -387,6 +393,11 @@ function acheverTache(m: Monde, t: Tache): void {
   m.etat = { ...m.etat, carte: { ...carte, sauvages: [...carte.sauvages.filter((s) => s.id !== t.sauvageId), change] } };
 }
 
+/** Les endroits où l'on avait ramassé se sont regarnis. */
+export function regarnir(m: Monde): void {
+  const reste = m.sim.ramasses?.filter((e) => m.sim.pas - e.depuis < REGARNIR.jours[e.ressource as IdGlanage] * MINUTES_JOUR);
+  if (reste && reste.length !== m.sim.ramasses!.length) m.sim.ramasses = reste;
+}
 /** L'herbe recouvre la terre nue. Une souche reste jusqu'à ce qu'on l'arrache. */
 export function repousser(m: Monde): void {
   const reste = m.sim.marques.filter((x) => x.genre === 'souche' || m.sim.pas - x.depuis < REPOUSSE.terre_nue * MINUTES_JOUR);

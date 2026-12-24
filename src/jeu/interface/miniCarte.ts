@@ -49,6 +49,14 @@ export function creerMiniCarte(s: Session, nom: string | null, image: (cote: num
       x.strokeStyle = '#2a1a16';
       x.stroke();
     }
+    // Le personnage du joueur : rouge et or, comme son chapeau et son aura.
+    const lui = s.promeneur.ou();
+    if (lui) for (const [r, c2] of [[6.6, '#2a1a16'], [5.4, '#f0c04a'], [3.4, '#b3261c']] as const) {
+      x.beginPath();
+      x.arc(lui.x * e, lui.y * e, r * k, 0, 7);
+      x.fillStyle = c2;
+      x.fill();
+    }
     // Ce que montre l'écran en ce moment ; jamais plus petit qu'un repère lisible.
     const { camera } = s;
     const z = camera.zone;
@@ -79,7 +87,10 @@ export function creerMiniCarte(s: Session, nom: string | null, image: (cote: num
       const k = Math.min(2, devicePixelRatio || 1);
       const cote = Math.round(canevas.clientWidth * k);
       const { vue: v, zone: z } = s.camera;
-      const cle = [cote, v.cx.toFixed(1), v.cy.toFixed(1), v.echelle.toFixed(2), z.x1, z.y1, s.partie.version].join();
+      // En marche, on ne redessine que s'il a bougé d'un point de cette petite image.
+      const lui = s.promeneur.ou();
+      const pas = cote / s.partie.etat.terrain.largeur;
+      const cle = [lui && Math.round(lui.x * pas), lui && Math.round(lui.y * pas), cote, v.cx.toFixed(1), v.cy.toFixed(1), v.echelle.toFixed(2), z.x1, z.y1, s.partie.version].join();
       const decouvert = s.partie.etat.carte?.decouvert;
       if (!cote || (cle === vue && decouvert === brume)) return;
       [vue, brume] = [cle, decouvert];

@@ -241,6 +241,31 @@ describe('abattre, rapporter, ranger', () => {
     verifierComptes(e);
   });
 
+  it('un endroit se vide, le dit, et se regarnit ; l’arbre voisin n’en souffre pas', () => {
+    const { e: e0 } = pre();
+    const [s, voisin] = proches(e0, 'arbre', 2);
+    const brindilles = (x: EtatJeu, id = s!.id) => S.actionsSur(x, { sauvageId: id }).find((a) => a.id === 'ramasser')!;
+    let e = ok(S.ordonner(e0, J, brindilles(e0).demande)).etat;
+    expect(brindilles(e).tacheId).toBeDefined();
+    // Interrompu après deux branches : il en reste deux.
+    e = jusqua(e, (x) => S.quantiteDe(x, 'bois') >= 42);
+    e = S.avancer(ok(S.annulerTache(e, brindilles(e).tacheId!)).etat, 0.1);
+    expect(brindilles(e)).toMatchObject({ possible: true, donne: [['bois', 2]] });
+    e = jusqua(ok(S.ordonner(e, J, brindilles(e).demande)).etat, (x) => S.quantiteDe(x, 'bois') >= 44);
+    expect(brindilles(e)).toMatchObject({ possible: false, revient: 4, raison: 'On a déjà tout ramassé ici : reviens dans 4 jours.' });
+    expect(S.ordonner(e, J, brindilles(e).demande)).toMatchObject({ ok: false });
+    expect(brindilles(e, voisin!.id).possible).toBe(true);
+    // Couper l'arbre reste possible, et la partie relue s'en souvient.
+    expect(S.actionsSur(rallier(e, s!), { sauvageId: s!.id })[0]!.possible).toBe(true);
+    const r = M.deserialiser(M.serialiser(e));
+    expect(r.ok && r.etat.simulation).toEqual(e.simulation);
+    expect(brindilles(jours(e, 3.5))).toMatchObject({ revient: 1, raison: 'On a déjà tout ramassé ici : reviens dans 1 jour.' });
+    const f = jours(e, 6);
+    expect(brindilles(f)).toMatchObject({ possible: true, donne: [['bois', 4]] });
+    expect(f.simulation!.ramasses).toEqual([]);
+    verifierComptes(f);
+  });
+
   it('un rocher : le tas de pierres est atteignable, et la pierre y arrive', () => {
     const { e: e0, p } = pre();
     const s = cible(e0, 'rocher');

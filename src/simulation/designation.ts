@@ -5,10 +5,10 @@ import { carteDe, constructible, estAMoi, estBuisson, estDecouvert, sauvageDe } 
 import { rayonCouronne, rayonSauvage, sauvagesPres } from '../modele/monde';
 import { rayonPied, rayonTotal } from '../modele/regles';
 import type { Vec } from '../rendu/contrat';
-import type { Priorite, Tache } from './contrat';
+import type { EndroitRamasse, Priorite, Tache } from './contrat';
 import { AVEC_ARTICLE } from './donnees/ressources';
-import { ABATTAGE, GLANAGE, HEURES_BUISSON, HEURES_JOURNEE, type IdGlanage, ROCHER, SOUCHE } from './donnees/travaux';
-import { type Monde, nouvelId, remplacer, retirer } from './monde';
+import { ABATTAGE, GLANAGE, HEURES_BUISSON, HEURES_JOURNEE, type IdGlanage, RAMASSAGE, REGARNIR, ROCHER, SOUCHE } from './donnees/travaux';
+import { MINUTES_JOUR, type Monde, nouvelId, remplacer, retirer } from './monde';
 import { fauteDestination } from './travaux';
 
 /** Désigner une chose : vérifier qu'elle peut l'être, chiffrer le travail et ce qu'il donnera, l'ajouter à la liste. */
@@ -20,7 +20,7 @@ export type Designation =
   | { genre: 'deplacer_rocher'; sauvageId: string; vers: Vec }
   | { genre: 'debroussailler'; sauvageId: string }
   | { genre: 'arracher_souche'; marqueId: string }
-  | { genre: 'glaner'; point: Vec; ressource: IdGlanage; quantite?: number };
+  | { genre: 'glaner'; point: Vec; ressource: IdGlanage; quantite?: number; /** Au pied de cet arbre, de ce rocher ou de ce buisson. */ sauvageId?: string };
 
 const LIEUX_GLANAGE = { plaine: 'dans un pré', coteau: 'sur un coteau', foret: 'dans un bois', humide: 'dans un marais', rive: 'au bord de l’eau' } as const;
 export type Neuve = Omit<Tache, 'id' | 'priorite' | 'fait'>;
@@ -35,6 +35,19 @@ function aSaSource(etat: EtatJeu, r: IdGlanage, p: Vec): boolean {
   const pres = sauvagesPres(etat, { x0: p.x, y0: p.y, x1: p.x, y1: p.y }, 4).filter((s) => Math.hypot(s.x - p.x, s.y - p.y) < rayonSauvage(s) + 2.5);
   return pres.some((s) => (r === 'bois' ? s.sorte === 'arbre' : r === 'pierre' ? s.sorte === 'rocher' : r === 'fruits' && estBuisson(s)));
 }
+/** Ce qu'il y a encore à ramasser à un endroit ; `revient` : jours avant qu'il se regarnisse, quand il n'y a plus rien. */
+export function resteARamasser(etat: EtatJeu, r: IdGlanage, p: Vec, sauvageId?: string): { quantite: number; revient?: number } {
+  const sim = etat.simulation;
+  const duree = REGARNIR.jours[r] * MINUTES_JOUR;
+  const la = sim?.ramasses?.find((e) => e.ressource === r && sim.pas - e.depuis < duree && memeEndroit(e, p, sauvageId));
+  if (!la) return { quantite: Infinity };
+  const quantite = Math.floor(PAR_ENDROIT(r) - la.pris + 1e-9);
+  return quantite >= 1 ? { quantite } : { quantite: 0, revient: Math.max(1, Math.ceil((duree - (sim!.pas - la.depuis)) / MINUTES_JOUR)) };
+}
+/** Deux arbres voisins sont deux endroits ; sans arbre, c'est la distance qui compte. */
+export const memeEndroit = (e: EndroitRamasse, p: Vec, sauvageId?: string): boolean =>
+  e.sauvageId !== undefined && sauvageId !== undefined ? e.sauvageId === sauvageId : Math.hypot(e.x - p.x, e.y - p.y) < REGARNIR.rayon;
+const PAR_ENDROIT = (r: IdGlanage): number => (RAMASSAGE as Partial<Record<IdGlanage, number>>)[r] ?? GLANAGE[r].quantite;
 export function preparer(etat: EtatJeu, d: Designation): Neuve | { raison: string; zone?: Vec[] } {
   if (d.genre === 'glaner') {
     const carte = carteDe(etat)!;
@@ -43,8 +56,10 @@ export function preparer(etat: EtatJeu, d: Designation): Neuve | { raison: strin
     const f = Object.hasOwn(GLANAGE, d.ressource) ? GLANAGE[d.ressource] : undefined;
     if (!f || (!(f.sols as readonly string[]).includes(solEn(carte, x, y)) && !aSaSource(etat, d.ressource, d.point))) return { raison: f ? `On ne trouve pas ${AVEC_ARTICLE[d.ressource]} ici : cherche ${f.sols.map((s) => LIEUX_GLANAGE[s]).join(' ou ')}.` : 'On ne peut rien ramasser ici.' };
     if (!estDecouvert(etat, x, y)) return { raison: 'Cet endroit n’est pas encore découvert.' };
-    const q = Math.max(1, Math.min(50, Math.round(Number.isFinite(d.quantite) ? d.quantite! : f.quantite)));
-    return { genre: 'glaner', x, y, rayon: 0.5, heures: (q * HEURES_JOURNEE) / f.parJour, produit: { [d.ressource]: q } };
+    const reste = resteARamasser(etat, d.ressource, d.point, d.sauvageId);
+    if (reste.revient) return { raison: `On a déjà tout ramassé ici : reviens dans ${reste.revient} jour${reste.revient > 1 ? 's' : ''}.`, zone: [{ x, y }] };
+    const q = Math.max(1, Math.min(50, reste.quantite, Math.round(Number.isFinite(d.quantite) ? d.quantite! : f.quantite)));
+    return { genre: 'glaner', ...(d.sauvageId !== undefined && { sauvageId: d.sauvageId }), x, y, rayon: 0.5, heures: (q * HEURES_JOURNEE) / f.parJour, produit: { [d.ressource]: q } };
   }
   if (d.genre === 'arracher_souche') {
     const q = etat.simulation?.marques.find((x) => x.id === d.marqueId && x.genre === 'souche');
@@ -80,7 +95,8 @@ export function preparer(etat: EtatJeu, d: Designation): Neuve | { raison: strin
     }
   }
 }
-const memeObjet = (t: Tache, n: Neuve): boolean => n.genre !== 'glaner' && ((n.sauvageId !== undefined && t.sauvageId === n.sauvageId) || (n.exterieurId !== undefined && t.exterieurId === n.exterieurId) || (n.marqueId !== undefined && t.marqueId === n.marqueId));
+const memeObjet = (t: Tache, n: Neuve): boolean =>
+  n.genre === 'glaner' || t.genre === 'glaner' ? n.genre === t.genre && n.sauvageId !== undefined && n.sauvageId === t.sauvageId && Object.keys(n.produit)[0] === Object.keys(t.produit)[0] : ((n.sauvageId !== undefined && t.sauvageId === n.sauvageId) || (n.exterieurId !== undefined && t.exterieurId === n.exterieurId) || (n.marqueId !== undefined && t.marqueId === n.marqueId));
 /** Réserve une tâche à quelqu'un, ou la rend à tout le monde. */
 export function reserver(t: Tache, pour: string | undefined): Tache {
   const { pour: _avant, ...libre } = t;

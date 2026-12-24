@@ -100,8 +100,8 @@ export interface Sources {
 }
 
 export class Pavage {
-  /** État du voile par tuile, tant que le brouillard ne change pas. */
-  private voiles: { de: Masque; etats: Map<string, string> } | null = null;
+  /** État du voile par tuile, pour chaque dessin du brouillard encore en usage (celui du jeu, le montré, le suivant). */
+  private readonly voiles = new WeakMap<Masque, Map<string, string>>();
 
   constructor(
     private readonly cote: number,
@@ -238,9 +238,10 @@ export class Pavage {
   }
 
   private etat(m: Masque, r: Boite, id: string): string {
-    if (this.voiles?.de !== m) this.voiles = { de: m, etats: new Map() };
-    let e = this.voiles.etats.get(id);
-    if (e === undefined) this.voiles.etats.set(id, (e = etatVoile(m, r)));
+    let etats = this.voiles.get(m);
+    if (!etats) this.voiles.set(m, (etats = new Map()));
+    let e = etats.get(id);
+    if (e === undefined) etats.set(id, (e = etatVoile(m, r)));
     return e;
   }
 
@@ -254,7 +255,7 @@ export class Pavage {
     const vues = this.voilerA(m, zone, voulu, priorite);
     if (!vues.manquent.length) return { ...vues, net: true };
     // En attendant, un voile déjà peint pour un autre zoom, d'un seul tenant.
-    for (const n of [voulu * 2, voulu / 2, voulu * 4, voulu / 4, voulu / 8]) {
+    for (const n of [voulu * 2, voulu / 2, voulu * 4, voulu / 4, voulu / 8, 0.5]) {
       if (!(NIVEAUX.voile as readonly number[]).includes(n)) continue;
       const autre = this.voilerA(m, zone, n, null);
       if (!autre.manquent.length) return { ...autre, net: false };

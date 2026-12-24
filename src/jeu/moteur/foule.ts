@@ -38,6 +38,10 @@ interface Vu {
   k: number;
   aura: { x: number; y: number; k: number } | null;
   interieur: boolean;
+  /** Part de lui cachée par un feuillage, 0..1 : il se devine alors à travers. */
+  couvert: number;
+  /** Part du point rouge et or qui le remplace quand on recule, 0..1. */
+  point: number;
   zone: Boite;
 }
 
@@ -54,16 +58,20 @@ const NEUVES = 2;
 /** De loin, une personne et son aura gardent au moins ces tailles (px CSS, en rayon). */
 const CORPS_MIN = 5;
 const AURA_MIN = 9;
+/** Le point rouge et or du joueur, celui de la vue de très loin : rayon (px CSS), et échelles entre lesquelles il apparaît (px par mètre). */
+export const POINT = { rayon: 10, seul: 11, debut: 22 } as const;
+/** Peint un point de rayon 1 : lueur, anneau crème, cœur rouge. Les mêmes couleurs que de très loin. */
+export const COULEURS_POINT = [[1, '#ffb347', 0.4], [0.7, '#fff0b8', 1], [0.5, '#c8342b', 1]] as const;
 /** Hauteurs où l'on répète la silhouette pour faire l'ombre (m) : la même que `ombrePersonne`, sans la repeindre à chaque heure. */
 const TRANCHES = [0.12, 0.3, 0.48, 0.6] as const;
 /** Sommet : x, y, u, v, hauteur, forces de l'ombre. Comme les forêts. */
 const PAS = 7;
 
-export type PartGens = 'ombres' | 'ombre' | 'aurasDedans' | 'aurasDehors' | 'dedans' | 'dehors';
+export type PartGens = 'ombres' | 'ombre' | 'aurasDedans' | 'aurasDehors' | 'dedans' | 'dehors' | 'fantomeAura' | 'fantome' | 'point';
 
 export class Foule {
   readonly flux: Flux;
-  readonly parts: Record<PartGens, [debut: number, nombre: number]> = { ombres: [0, 0], ombre: [0, 0], aurasDedans: [0, 0], aurasDehors: [0, 0], dedans: [0, 0], dehors: [0, 0] };
+  readonly parts: Record<PartGens, [debut: number, nombre: number]> = { ombres: [0, 0], ombre: [0, 0], aurasDedans: [0, 0], aurasDehors: [0, 0], dedans: [0, 0], dehors: [0, 0], fantomeAura: [0, 0], fantome: [0, 0], point: [0, 0] };
   /** Ceux qu'on voit, avec la place à repeindre autour d'eux. */
   vus: readonly Vu[] = [];
   /** Quelqu'un se déplace à l'écran ; ou seulement un geste, une respiration. */
@@ -82,6 +90,7 @@ export class Foule {
   private numero = 0;
   private image = 0;
   private aura = '';
+  private rayonPoint = 1;
 
   constructor(private readonly outils: Atelier3D) {
     this.flux = new Flux(outils.gl, PAS, [4, 3]);
@@ -99,7 +108,7 @@ export class Foule {
    * À chaque image, avant de décider s'il faut redessiner. `cache` : cette personne est-elle sous un toit fermé ?
    * `phase` de l'aura : elle respire en quatre secondes.
    */
-  suivre(gens: readonly Passant[], zone: Boite, echelle: number, ratio: number, temps: number, nuit: number, neige: number, soleil: { dx: number; dy: number }, cache: (g: Passant) => boolean): void {
+  suivre(gens: readonly Passant[], zone: Boite, echelle: number, ratio: number, temps: number, nuit: number, neige: number, soleil: { dx: number; dy: number }, cache: (g: Passant) => boolean, couverture: (g: Passant) => number = () => 0): void {
     this.marche = this.anime = false;
     const tenus = gens.flatMap((g) => (g.passage === undefined ? [] : [g.passage]));
     if (tenus.length !== this.tenus.size || tenus.some((t) => !this.tenus.has(t))) this.tenus = new Set(tenus);
@@ -116,7 +125,9 @@ export class Foule {
     for (const g of gens) {
       const kCorps = Math.max(1, CORPS_MIN / (0.42 * GRANDEUR * echelle));
       const kAura = g.personne.joueur ? Math.max(1, AURA_MIN / (RAYON_AURA * echelle)) : 0;
-      const r = Math.max(DEMI * kCorps, RAYON_AURA * 1.1 * kAura) + 0.05;
+      const u = Math.max(0, Math.min(1, (POINT.debut - echelle) / (POINT.debut - POINT.seul)));
+      const point = g.personne.joueur ? u * u * (3 - 2 * u) : 0;
+      const r = Math.max(DEMI * kCorps, RAYON_AURA * 1.1 * kAura, point > 0 ? (POINT.rayon * 1.05) / echelle : 0) + 0.05;
       const [sx, sy] = [soleil.dx * TRANCHES[3] * kCorps, soleil.dy * TRANCHES[3] * kCorps];
       const boite = { x0: g.x - r + Math.min(0, sx), y0: g.y - r + Math.min(0, sy), x1: g.x + r + Math.max(0, sx), y1: g.y + r + Math.max(0, sy) };
       if (!seTouchent(boite, zone) || cache(g)) continue;
@@ -132,8 +143,9 @@ export class Foule {
         const c = centreAuSol(g.personne, { ...g.dessin, x: g.x, y: g.y });
         aura = { x: c.x, y: c.y, k: kAura * souffle };
       }
-      vus.push({ id: g.id, x: g.x, y: g.y, angle: angle - attitude.angle, attitude, k: kCorps, aura, interieur: g.lieu !== 'dehors', zone: boite });
-      empreinte += `${g.id}:${attitude.case};`;
+      vus.push({ id: g.id, x: g.x, y: g.y, angle: angle - attitude.angle, attitude, k: kCorps, aura, interieur: g.lieu !== 'dehors', couvert: g.personne.joueur && g.lieu === 'dehors' ? couverture(g) : 0, point, zone: boite });
+      this.rayonPoint = POINT.rayon / echelle;
+      empreinte += `${g.id}:${attitude.case}:${Math.round(vus[vus.length - 1]!.couvert * 8)};`;
       const avant = this.vus.find((v) => v.id === g.id);
       if (avant && Math.hypot(avant.x - g.x, avant.y - g.y) * echelle > 0.05) this.marche = true;
       if (!avant) this.anime = true;
@@ -197,10 +209,18 @@ export class Foule {
     return a;
   }
 
-  /** Une case libre, au besoin celle de l'attitude oubliée depuis le plus longtemps ; -1 si toutes servent en ce moment. La première est à l'aura. */
+  /** Opacités du joueur deviné sous un feuillage, et de son point. */
+  get couvert(): number {
+    return Math.max(0, ...this.vus.map((v) => v.couvert));
+  }
+  get point(): number {
+    return Math.max(0, ...this.vus.map((v) => v.point));
+  }
+
+  /** Une case libre, au besoin celle de l'attitude oubliée depuis le plus longtemps ; -1 si toutes servent en ce moment. Les deux premières sont à l'aura et au point. */
   private place(): number {
     const total = this.colonnes ** 2;
-    if (this.attitudes.size < total - 1) return this.attitudes.size + 1;
+    if (this.attitudes.size < total - 2) return this.attitudes.size + 2;
     for (const [cle, a] of this.attitudes) {
       if (a.vu >= this.image) break;
       this.attitudes.delete(cle);
@@ -232,6 +252,16 @@ export class Foule {
     if (cle === this.aura) return;
     this.aura = cle;
     this.peindre(0, (c) => dessinerAuraJoueur(c, { nuit: n, neige: g }));
+    this.peindre(1, (c) => {
+      for (const [r, couleur, a] of COULEURS_POINT) {
+        c.globalAlpha = a;
+        c.fillStyle = couleur;
+        c.beginPath();
+        c.arc(0, 0, r * RAYON, 0, 7);
+        c.fill();
+      }
+      c.globalAlpha = 1;
+    });
   }
 
   private composer(): void {
@@ -257,6 +287,10 @@ export class Foule {
       lot(interieur ? 'aurasDedans' : 'aurasDehors', () => { for (const v of siens) if (v.aura) quad(0, v.aura.x, v.aura.y, 0, v.aura.k, 0); });
       lot(interieur ? 'dedans' : 'dehors', () => { for (const v of siens) quad(v.attitude.case, v.x, v.y, v.angle, v.k, 0); });
     }
+    // Par-dessus tout le reste : ce qu'on devine de lui sous un feuillage, et son point quand on recule.
+    lot('fantomeAura', () => { for (const v of this.vus) if (v.couvert > 0 && v.aura) quad(0, v.aura.x, v.aura.y, 0, v.aura.k, 0); });
+    lot('fantome', () => { for (const v of this.vus) if (v.couvert > 0) quad(v.attitude.case, v.x, v.y, v.angle, v.k, 0); });
+    lot('point', () => { for (const v of this.vus) if (v.point > 0) quad(1, v.x, v.y, 0, this.rayonPoint / RAYON, 0); });
     f.envoyer();
   }
 

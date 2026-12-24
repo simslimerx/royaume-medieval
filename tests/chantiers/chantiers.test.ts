@@ -164,8 +164,8 @@ describe('bois, pierre et campement', () => {
       expect(ombre(dessins[0]!)).toEqual(ombre(dessins[1]!));
       verifier(dessins[0]!);
     });
-    // Tiroir du jeu et page : elle y est d'elle-même, à la place du mobilier.
-    expect(entrees.filter((e) => e.id === 'hutte_branches' && RAYONS_JARDIN.find((r) => r.titre === 'Mobilier urbain')!.prend(e))).toHaveLength(1);
+    // Tiroir du jeu et page : elle y est d'elle-même, dans l'onglet « Abris ».
+    expect(entrees.filter((e) => e.id === 'hutte_branches' && RAYONS_JARDIN.find((r) => r.titre === 'Abris')!.prend(e))).toHaveLength(1);
     const e = entrees.find((x) => x.id === 'hutte_branches')!;
     expect(coutsDe(e)[0]!.recette.materiaux).toEqual(ABRIS.hutte_branches!.recette.materiaux);
     expect(explicationDe(e)).toMatch(/premier abri.*Une seule personne/);

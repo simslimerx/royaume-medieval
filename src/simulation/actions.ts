@@ -3,7 +3,7 @@ import type { EtatJeu } from '../jeu/contrat';
 import { estBuisson, sauvageDe } from '../modele';
 import { rayonSauvage } from '../modele/monde';
 import type { Vec } from '../rendu/contrat';
-import { type Designation, ajouterTache, preparer } from './designation';
+import { type Designation, ajouterTache, preparer, resteARamasser } from './designation';
 import { OUTILS } from './donnees/chantiers';
 import { ID_JOUEUR } from './donnees/depart';
 import { type IdGlanage, RAMASSAGE } from './donnees/travaux';
@@ -26,6 +26,8 @@ export interface ActionRecolte {
   possible: boolean;
   /** Pourquoi on ne peut pas, en une phrase. */
   raison?: string;
+  /** L'endroit est vide : jours avant qu'il se regarnisse. */
+  revient?: number;
   /** Ce que cela rapportera. */
   donne: readonly (readonly [IdRessource, number])[];
   /** Heures de jeu que cela lui prendra une fois sur place, avec l'outil qu'il a. */
@@ -47,8 +49,11 @@ export function actionsSur(etat: EtatJeu, cible: CibleRecolte): ActionRecolte[] 
 
   const action = (id: ActionRecolte['id'], nom: string, d: Designation): ActionRecolte => {
     const n = preparer(m.etat, d);
-    if ('raison' in n) return { id, nom, demande: d, possible: false, raison: n.raison, donne: [], heures: 0 };
-    const la = n.genre === 'glaner' ? undefined : m.sim.taches.find((t) => t.genre === n.genre && t.sauvageId === n.sauvageId && t.exterieurId === n.exterieurId && t.marqueId === n.marqueId);
+    if ('raison' in n) {
+      const revient = d.genre === 'glaner' ? resteARamasser(m.etat, d.ressource, d.point, d.sauvageId).revient : undefined;
+      return { id, nom, demande: d, possible: false, raison: n.raison, ...(revient !== undefined && { revient }), donne: [], heures: 0 };
+    }
+    const la = m.sim.taches.find((t) => t.genre === n.genre && (n.genre !== 'glaner' || Object.keys(t.produit)[0] === Object.keys(n.produit)[0]) && t.sauvageId === n.sauvageId && t.exterieurId === n.exterieurId && t.marqueId === n.marqueId);
     // On l'essaie sur une copie : les mêmes règles que pour de vrai, saison et outils compris.
     const essai = ouvrir(m.etat);
     const t = travailDe(essai, `t:${ajouterTache(essai, n, 2)}`)!;
@@ -75,7 +80,7 @@ export function actionsSur(etat: EtatJeu, cible: CibleRecolte): ActionRecolte[] 
     const p = { x: s.x + ((joueur.x - s.x) / d) * r, y: s.y + ((joueur.y - s.y) / d) * r };
     return caseLibre(g, p, 3) ?? p;
   };
-  const ramasser = (ressource: IdGlanage & keyof typeof RAMASSAGE): ActionRecolte => action('ramasser', RAMASSER[ressource], { genre: 'glaner', ressource, point: pied(), quantite: RAMASSAGE[ressource] });
+  const ramasser = (ressource: IdGlanage & keyof typeof RAMASSAGE): ActionRecolte => action('ramasser', RAMASSER[ressource], { genre: 'glaner', ressource, sauvageId: s.id, point: pied(), quantite: RAMASSAGE[ressource] });
   if (s.sorte === 'arbre') return [action('couper', NOMS.couper, { genre: 'abattre', sauvageId: s.id }), ramasser('bois')];
   if (s.sorte === 'rocher') return [action('casser', NOMS.casser, { genre: 'enlever_rocher', sauvageId: s.id }), ramasser('pierre')];
   return estBuisson(s) ? [ramasser('fruits'), action('debroussailler', NOMS.debroussailler, { genre: 'debroussailler', sauvageId: s.id })] : [];

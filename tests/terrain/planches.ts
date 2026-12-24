@@ -1,12 +1,13 @@
 import { type Carte, type Climat, ESSENCES, ROCHES, type Roche } from '../../src/carte/contrat';
-import { genererCarte } from '../../src/carte';
+import { genererCarte, guesDe } from '../../src/carte';
 import type { Masque } from '../../src/jeu/contrat';
 import { contourDentele, rectangle, ruban } from '../../src/rendu/formes';
 import { dallesIrregulieres, herbe, lisiere } from '../../src/rendu/textures';
 import { peindreAplats, peindreSymboles } from '../../src/rendu/terrain/ancien';
 import { Champs, pasDuReseau } from '../../src/rendu/terrain/champs';
 import { bruitDoux } from '../../src/rendu/terrain/bruit';
-import { dessinerBrouillard, dessinerCarriere, dessinerDeblais, dessinerEntreeMine, dessinerPont, dessinerRepousse, dessinerTerrain, dessinerWagonnet } from '../../src/rendu/terrain';
+import { dessinerBrouillard, dessinerCarriere, dessinerDeblais, dessinerEntreeMine, dessinerGues, dessinerPont, dessinerRepousse, dessinerTerrain, dessinerWagonnet } from '../../src/rendu/terrain';
+import { poserHeure } from '../../src/apercu/heure';
 import { type CaseEssai, carteEssai, climatEssai, paysage } from './cartes';
 
 /** Planches de contrôle, regardées à l'œil (scripts/apercu-terrain.mjs). */
@@ -33,6 +34,8 @@ interface Vue {
   climat?: Climat;
   simplifie?: boolean;
   titre?: string;
+  /** Peindre les gués de la carte. */
+  gues?: boolean;
   /** Dessin ajouté par-dessus, en mètres du monde. */
   apres?: (ctx: CanvasRenderingContext2D, e: number) => void;
 }
@@ -51,6 +54,7 @@ export function vue(ctx: CanvasRenderingContext2D, v: Vue, X: number, Y: number,
       ctx.translate(X + i * bloc - px, Y + j * bloc - py);
       ctx.scale(e, e);
       dessinerTerrain(ctx, v.carte, (i * bloc) / e, (j * bloc) / e, bloc / e, bloc / e, { echelle: e, climat: v.climat ?? CLIMATS.printemps, simplifie: v.simplifie });
+      if (v.gues) dessinerGues(ctx, v.carte, guesDe(v.carte), (i * bloc) / e, (j * bloc) / e, bloc / e, bloc / e, { echelle: e, climat: v.climat ?? CLIMATS.printemps, simplifie: v.simplifie });
       ctx.restore();
     }
   }
@@ -243,6 +247,87 @@ export const PLANCHES: Record<string, () => HTMLCanvasElement | null> = {
   },
 };
 
+/** Les gués : avant, après, au fil de l'année, de nuit et de loin. */
+PLANCHES.gues = () => {
+  const c = genererCarte(3, 'moyenne');
+  const tous = guesDe(c);
+  const cadre = (g: { x: number; y: number }, e: number, titre: string, climat: Climat, gues = true, simplifie = false): Vue => ({ carte: c, x: g.x - 210 / e, y: g.y - 210 / e, e, titre, climat, gues, simplifie });
+  const [g, h] = [tous[0]!, tous[1] ?? tous[0]!];
+  const degel = climatEssai({ hiver: 0.05, printemps: 0.95 }, 0.05, 0.28);
+  const prise = climatEssai({ automne: 0.35, hiver: 0.65 }, 0.5, 0.5);
+  const vues: Vue[] = [
+    cadre(g, 24, 'avant, printemps', CLIMATS.printemps, false), cadre(g, 24, 'après, printemps', CLIMATS.printemps), cadre(g, 24, 'été', CLIMATS.ete), cadre(g, 24, 'automne', CLIMATS.automne),
+    cadre(g, 24, 'début d’hiver, gel 0,5', prise), cadre(g, 24, 'avant, plein hiver', CLIMATS.hiver, false), cadre(g, 24, 'plein hiver, gel 1', CLIMATS.hiver), cadre(g, 24, 'dégel, eau haute, gel 0,28', degel),
+    cadre(h, 48, 'été, 48 px/m', CLIMATS.ete), cadre(h, 14, 'printemps, 14 px/m', CLIMATS.printemps), cadre(h, 8, 'été, 8 px/m', CLIMATS.ete), cadre(g, 24, 'été, nuit', CLIMATS.ete),
+    cadre(g, 24, 'plein hiver, nuit', CLIMATS.hiver), cadre(g, 5, 'vue de loin, 5 px/m', CLIMATS.ete, true, true), cadre(g, 2, 'vue de loin, 2 px/m', CLIMATS.ete, true, true), cadre(g, 2, 'vue de loin, hiver', CLIMATS.hiver, true, true),
+  ];
+  const image = planche(vues, 4, 420, 420);
+  const ctx = image.getContext('2d')!;
+  vues.forEach((v, i) => {
+    if (!v.titre!.includes('nuit')) return;
+    const [X, Y] = [(i % 4) * 426, Math.floor(i / 4) * 426 + 22];
+    const nuit = toile(420, 398);
+    nuit.drawImage(image, X, Y, 420, 398, 0, 0, 420, 398);
+    poserHeure(nuit, 23, [], (x) => x, (y) => y, v.e, 1);
+    ctx.drawImage(nuit.canvas, X, Y);
+  });
+  return image;
+};
+
+/** Ce qu'un gué ajoute à un bloc de 256 px, et ce que coûte un bloc sans gué. */
+PLANCHES.mesuresgues = () => {
+  const c = genererCarte(3, 'moyenne');
+  const t0 = performance.now();
+  const tous = guesDe(c);
+  console.log(`guesDe : ${tous.length} gués, ${(performance.now() - t0).toFixed(1)} ms`);
+  // Raccords, détails compris : une image d'un seul tenant contre des blocs de 100 px.
+  for (const [e, simplifie] of [[3, true], [8, false], [20, false], [48, false]] as const) {
+    for (const climat of [CLIMATS.ete, climatEssai({ hiver: 0.5, printemps: 0.5 }, 0.4, 0.5)]) {
+      const [a, b] = [400, 100].map((bloc) => {
+        const f = toile(400, 400);
+        for (let j = 0; j < 400; j += bloc) for (let i = 0; i < 400; i += bloc) {
+          f.setTransform(e, 0, 0, e, i, j);
+          dessinerGues(f, c, tous, (Math.round(tous[0]!.x * e) - 200 + i) / e, (Math.round(tous[0]!.y * e) - 200 + j) / e, bloc / e, bloc / e, { echelle: e, climat, simplifie });
+        }
+        return f.getImageData(0, 0, 400, 400).data;
+      }) as [Uint8ClampedArray, Uint8ClampedArray];
+      let [max, nb] = [0, 0];
+      for (let i = 0; i < a.length; i += 4) {
+        // Comparés une fois posés sur un fond gris : la couleur d'un pixel transparent ne compte pas.
+        const d = Math.abs((a[i]! - 128) * a[i + 3]! - (b[i]! - 128) * b[i + 3]!) / 255;
+        max = Math.max(max, d);
+        if (d > 8) nb++;
+      }
+      console.log(`raccord ${e} px/m, gel ${climat.gel} : max ${max.toFixed(0)}, pixels au-delà de 8 : ${nb} sur 160000`);
+    }
+  }
+  const ctx = toile(256, 256);
+  for (const [e, simplifie] of [[2, true], [8, false], [20, false], [48, false]] as const) {
+    for (const [nom, climat] of [['été', CLIMATS.ete], ['hiver', CLIMATS.hiver]] as const) {
+      const [sol, gue, vide] = [[] as number[], [] as number[], [] as number[]];
+      for (let n = 0; n < 24; n++) {
+        const g = tous[n % tous.length]!;
+        const [x, y, l] = [Math.round(g.x * e - 128) / e, Math.round(g.y * e - 128) / e, 256 / e];
+        ctx.setTransform(e, 0, 0, e, 0, 0);
+        const chrono = (ou: number[], faire: () => void): void => {
+          const t = performance.now();
+          faire();
+          ctx.getImageData(0, 0, 1, 1);
+          if (n >= 4) ou.push(performance.now() - t);
+        };
+        chrono(sol, () => dessinerTerrain(ctx, c, x, y, l, l, { echelle: e, climat, simplifie }));
+        chrono(gue, () => dessinerGues(ctx, c, tous, x, y, l, l, { echelle: e, climat, simplifie }));
+        chrono(vide, () => {
+          for (let q = 0; q < 1000; q++) dessinerGues(ctx, c, tous, -500, -500, l, l, { echelle: e, climat, simplifie });
+        });
+      }
+      const m = (a: number[]): string => a.sort((p, q) => p - q)[a.length >> 1]!.toFixed(2);
+      console.log(`${e} px/m ${nom} : terrain ${m(sol)} ms, gué ${m(gue)} ms, bloc sans gué ${m(vide)} µs`);
+    }
+  }
+  return null;
+};
+
 /** Où passe le temps d'un bloc vu de loin. */
 PLANCHES.profil = () => {
   const c = genererCarte(3, 'moyenne');
@@ -293,6 +378,47 @@ PLANCHES.raccords = () => {
       const a = pixels(e, x, y, 508, climat, simplifie);
       console.log(`${e} px/m (${x}, ${y}) raccord : ${ecart(a, pixels(e, x, y, 254, climat, simplifie))} | climat + 0,002 : ${ecart(a, pixels(e, x, y, 508, climatEssai({ automne: 0.598, hiver: 0.402 }, 0.402, 0.402), simplifie))}`);
     }
+  }
+  return null;
+};
+
+/** Les deux glaces : la rivière avant et après le seuil où elle porte, à la prise et au dégel. */
+PLANCHES.glaces = () => {
+  const c = genererCarte(3, 'moyenne');
+  const g = guesDe(c)[0]!;
+  const mer = { x: guesDe(c)[1]!.x, y: guesDe(c)[1]!.y - 24 };
+  const prise = (gel: number): Climat => climatEssai({ automne: Math.max(0, 0.5 - gel), hiver: Math.min(1, 0.5 + gel) }, Math.min(1, 0.15 + gel * 1.1), gel);
+  const degel = (gel: number): Climat => climatEssai({ hiver: gel * 0.6, printemps: 1 - gel * 0.6 }, Math.max(0, gel * 0.75 - 0.15), gel);
+  const ici = (e: number, titre: string, climat: Climat, p: { x: number; y: number } = g, simplifie = false): Vue => ({ carte: c, x: p.x - 200 / e, y: p.y - 60 / e, e, titre, climat, gues: true, simplifie });
+  return planche([
+    ici(20, 'prise, gel 0,26', prise(0.26)), ici(20, 'prise, gel 0,74 : ne porte pas', prise(0.74)), ici(20, 'gel 0,90 : ne porte pas', prise(0.9)), ici(20, 'gel 0,95 : porte', prise(0.95)),
+    ici(20, 'plein hiver, gel 1', prise(1)), ici(20, 'dégel, gel 0,95 : porte', degel(0.95)), ici(20, 'dégel, gel 0,90 : ne porte plus', degel(0.9)), ici(20, 'dégel, gel 0,5', degel(0.5)),
+    ici(8, 'embouchure, gel 0,74', prise(0.74), mer), ici(8, 'embouchure, gel 1 : la mer ne porte pas', prise(1), mer), ici(48, '48 px/m, gel 0,74', prise(0.74)), ici(48, '48 px/m, gel 1', prise(1)),
+    ici(5, 'de loin, gel 0,74', prise(0.74), g, true), ici(5, 'de loin, gel 1', prise(1), g, true), ici(2, 'de loin, gel 0,90', prise(0.9), g, true), ici(2, 'de loin, gel 1', prise(1), g, true),
+  ], 4, 400, 400);
+};
+
+/** Coût du terrain d'hiver, bloc de 256 px sur une rivière et ailleurs. */
+PLANCHES.mesuresglaces = () => {
+  const c = genererCarte(3, 'moyenne');
+  const g = guesDe(c)[0]!;
+  const ctx = toile(256, 256);
+  const cas = [['été', CLIMATS.ete], ['gel 0,74', climatEssai({ hiver: 1 }, 0.97, 0.74)], ['gel 1', CLIMATS.hiver]] as const;
+  // Première lecture des lits de rivière, une fois par carte.
+  const autour = new Champs(c, g.x, g.y, g.x + 4, g.y + 4, 1);
+  const t0 = performance.now();
+  autour.rivieres();
+  console.log(`lits de la carte : ${(performance.now() - t0).toFixed(1)} ms`);
+  for (const [e, simplifie] of [[2, true], [8, false], [20, false], [48, false]] as const) {
+    const temps = cas.map(() => [] as number[]);
+    for (let n = 0; n < 30; n++) cas.forEach(([, climat], q) => {
+      const t = performance.now();
+      ctx.setTransform(e, 0, 0, e, 0, 0);
+      dessinerTerrain(ctx, c, g.x - 128 / e, g.y - 128 / e + 6, 256 / e, 256 / e, { echelle: e, climat, simplifie });
+      ctx.getImageData(0, 0, 1, 1);
+      if (n > 5) temps[q]!.push(performance.now() - t);
+    });
+    console.log(`${e} px/m : ` + cas.map(([nom], q) => `${nom} ${temps[q]!.sort((a, b) => a - b)[12]!.toFixed(1)} ms`).join(', '));
   }
   return null;
 };

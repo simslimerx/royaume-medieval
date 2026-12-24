@@ -82,6 +82,8 @@ export const GLANAGE = {
 } as const satisfies Partial<Record<IdRessource, { parJour: number; quantite: number; sols: readonly Sol[]; saisons: readonly Saison[] }>>;
 export type IdGlanage = keyof typeof GLANAGE;
 
+/** Un endroit où l'on a tout ramassé se regarnit après tant de jours ; deux points à moins de `rayon` m sont le même endroit. */
+export const REGARNIR = { rayon: 3, jours: { bois: 4, pierre: 8, fruits: 5, legumes: 5, graines_plants: 5, osier: 6, argile: 3, sable: 3 } satisfies Record<IdGlanage, number> };
 /** Jours pour qu'une souche soit toute grise (elle reste ensuite telle quelle) et que l'herbe recouvre la terre nue. */
 export const REPOUSSE = { souche: 24, terre_nue: 20 };
 /** Part perdue chaque jour par la nourriture et la paille laissées à terre. */

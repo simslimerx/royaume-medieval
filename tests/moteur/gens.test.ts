@@ -27,8 +27,8 @@ describe('les gens', () => {
     const marcher = (): void => { for (let i = 0; i < 160; i++) suivre(f, [passant(2 + i * 0.1)]); };
     marcher();
     const premiers = envois;
-    // Seize attitudes et l'aura.
-    expect(premiers).toBeLessThanOrEqual(17);
+    // Seize attitudes, l’aura et le point.
+    expect(premiers).toBeLessThanOrEqual(18);
     marcher();
     expect(envois).toBe(premiers);
     expect(f.marche).toBe(true);
