@@ -8,19 +8,23 @@ import { batisAutour } from './index-spatial';
 import { type OptionsMur, type ResultatMur, poserMur } from './murs';
 import { mursMonde } from './murs-monde';
 import { TOLERANCE } from './plan';
-import { avecPonts } from './ponts';
+import { CONVERSION_ROUTES, PLUS_DE_ROUTES, avecPonts, estRoute } from './ponts';
+import { retourner } from './portails';
+import { peindreChemin } from './dallage';
 import { fauteTrace } from './regles';
 import { type ResultatDetaille, POSITION_ILLISIBLE, echec, refuser } from './resultat';
 
 /**
- * Tracer de coin en coin, en chaîne : le même geste pour les murs, les murets, les clôtures, les haies et les routes.
+ * Tracer de coin en coin, en chaîne : le même geste pour les murs, les murets, les clôtures, les haies et les chemins peints.
  * L'interface garde une `Chaine` ; chaque toucher la fait avancer d'un trait, et d'un pas d'annulation.
  */
 
 export type OutilChaine =
   | { genre: 'mur'; options?: OptionsMur }
   /** `type` : id du catalogue d'extérieur, mode « trace ». */
-  | { genre: 'trace'; type: string; modele?: number };
+  | { genre: 'trace'; type: string; modele?: number }
+  /** Un sol peint, droit, de `largeur` mètres : un chemin. */
+  | { genre: 'sol'; sol: string; largeur: number };
 
 export interface Chaine {
   outil: OutilChaine;
@@ -33,7 +37,7 @@ export const nouvelleChaine = (outil: OutilChaine): Chaine => ({ outil, points: 
 
 /** Où irait le prochain coin : à appeler à chaque mouvement du doigt, puis à donner à `avancerChaine`. */
 export const viserChaine = (etat: EtatJeu, chaine: Chaine, point: Vec, options: Omit<OptionsTrait, 'chaine' | 'traces'>): TraitAimante =>
-  aimanterTrait(etat, point, { ...options, chaine: chaine.points, traces: chaine.outil.genre === 'trace' });
+  aimanterTrait(etat, point, { ...options, chaine: chaine.points, traces: chaine.outil.genre !== 'mur' });
 
 export type ResultatChaine =
   | (Extract<ResultatMur, { ok: true }> & {
@@ -54,6 +58,12 @@ export function avancerChaine(etat: EtatJeu, chaine: Chaine, point: Vec): Result
   if (chaine.outil.genre === 'trace') {
     const r = tirerTrace(etat, chaine, chaine.outil, depuis, p, ferme);
     return r.ok ? { ...r, chaine: { ...chaine, points: [...chaine.points, p], traceId: r.traceId }, finie: ferme } : r;
+  }
+  if (chaine.outil.genre === 'sol') {
+    const { sol, largeur } = chaine.outil;
+    if (distance(depuis, p) < TRAIT_MIN) return echec('Ce tracé est trop court.', [depuis, p]);
+    const r = peindreChemin(etat, depuis, p, largeur, sol);
+    return r.ok ? { ...r, chaine: { ...chaine, points: [...chaine.points, p] }, finie: ferme } : r;
   }
   // Rejoindre un mur qui n'est pas de cette chaîne la termine : on vient d'agrandir, ou de poser une cloison.
   const miens = chaine.points.slice(1).map((q, i) => [chaine.points[i]!, q] as const);
@@ -79,6 +89,7 @@ function tirerTrace(etat: EtatJeu, chaine: Chaine, outil: Extract<OutilChaine, {
   const { type, modele = 0 } = outil;
   const fiche = ficheExterieur(type);
   if (fiche?.mode !== 'trace') return echec('Cet objet n’existe pas.');
+  if (CONVERSION_ROUTES.active && estRoute(type)) return echec(PLUS_DE_ROUTES);
   if (!Number.isInteger(modele) || modele < 0 || modele >= fiche.modeles.length) return echec('Ce modèle n’existe pas.');
   if (distance(depuis, p) < TRAIT_MIN) return echec('Ce tracé est trop court.', [depuis, p]);
   const bout = (t: TracePose): 'fin' | 'debut' | null =>
@@ -87,8 +98,8 @@ function tirerTrace(etat: EtatJeu, chaine: Chaine, outil: Extract<OutilChaine, {
   const n = numeros(etat);
   let t: TracePose;
   if (mien && (chaine.traceId !== undefined || bout(mien))) {
-    const trace = chaine.traceId === undefined && bout(mien) === 'debut' ? [...mien.trace].reverse() : mien.trace;
-    t = ferme ? { ...mien, trace, ferme: true } : { ...mien, trace: [...trace, p] };
+    const base = chaine.traceId === undefined && bout(mien) === 'debut' ? retourner(mien) : mien;
+    t = ferme ? { ...base, ferme: true } : { ...base, trace: [...base.trace, p] };
   } else {
     const id = n.id('trace');
     t = { id, type, modele, graine: n.graine(id), trace: [{ ...depuis }, p], ferme: false };

@@ -1,15 +1,17 @@
 import type { Carte, Climat, OptionsTerrain } from '../../carte/contrat';
-import { estDecouvert, etatsOuvertures, lieuxDecouverts, sauvagesDuBloc } from '../../modele';
+import { estDecouvert, etatsOuvertures, lieuxDecouverts, objetsDecroches, sauvagesDuBloc } from '../../modele';
 import type { ObjetScene } from '../../rendu/contrat';
 import { estRocherSauvage, creerLieu, creerRocherSauvage } from '../../rendu/nature';
 import { dessinerTerrain } from '../../rendu/terrain';
 import type { Boite } from '../../rendu/formes';
 import { creerExterieur, creerTrace } from '../../rendu/exterieur';
+import { creerDallages } from '../../rendu/exterieur/dallages';
 import { creerMaison } from '../../rendu/maison';
 import { creerMeuble } from '../../rendu/meubles';
 import { placer } from '../../rendu/volume';
 import type { EtatJeu } from '../contrat';
 import { objetSol, solsEnAttente } from './atelier';
+import { ilotsDe } from './dallages';
 import { repartir } from './placement';
 import { seTouchent } from './camera';
 import { blocsNature } from './nature';
@@ -29,21 +31,22 @@ export interface MorceauDeCarte {
  * Sert au banc d'essai (comparaison) et de secours si WebGL 2 manque.
  */
 export function sceneReference(etat: EtatJeu, opaciteToit: (maisonId: string) => number, morceau?: MorceauDeCarte): ObjetScene[] {
-  const { places } = repartir(etat);
+  const { places } = repartir(etat, objetsDecroches(etat));
   const { largeur, hauteur, graine } = etat.terrain;
   const objets: ObjetScene[] = morceau ? nature(etat, morceau) : [objetSol(largeur, hauteur, graine)];
+  objets.splice(1, 0, ...ilotsDe(etat.dallages ?? []).flatMap((i) => creerDallages(i.dallages)));
   const loin = (x: number, y: number, r: number): boolean => !!morceau && !seTouchent({ x0: x - r, y0: y - r, x1: x + r, y1: y + r }, morceau.zone);
   for (const plan of etat.maisons) {
     if (loin(plan.x, plan.y, 25)) continue;
     const dedans = places.filter((p) => p.maison === plan);
     const meubles: Record<string, ObjetScene[]> = {};
-    for (const p of dedans) if (p.pieceId) (meubles[p.pieceId] ??= []).push(...creerMeuble(p.meuble.type, p.meuble.x, p.meuble.y, p.meuble.angle, p.meuble));
+    for (const p of dedans) if (p.pieceId) (meubles[p.pieceId] ??= []).push(...creerMeuble(p.meuble.type, p.meuble.x, p.meuble.y, p.meuble.angle, { ...p.meuble, decroche: p.decroche }));
     const cheminees = dedans.filter((p) => p.meuble.type === 'atre_pierre').map(({ meuble: m }) => ({ x: m.x - Math.sin(m.angle) * 0.2, y: m.y + Math.cos(m.angle) * 0.2, fume: true }));
     objets.push(...creerMaison(plan, { opaciteToit: opaciteToit(plan.id), piecesEclairees: plan.pieces.map((p) => p.id), meubles, cheminees, etats: etatsOuvertures(etat, plan) }));
   }
   for (const plan of etat.enceintes ?? []) if (!loin(plan.x, plan.y, 25)) objets.push(...solsEnAttente(plan), ...creerMaison(plan, { opaciteToit: 0, etats: etatsOuvertures(etat, plan) }));
-  for (const p of places) if (!p.pieceId && !loin(p.x, p.y, 6)) objets.push(...creerMeuble(p.meuble.type, p.x, p.y, p.angle, p.meuble));
-  for (const e of etat.exterieurs) if (!loin(e.x, e.y, 12)) objets.push(...creerExterieur(e.type, e.x, e.y, e.angle, { graine: e.graine, modele: e.modele, echelle: e.echelle }));
+  for (const p of places) if (!p.pieceId && !loin(p.x, p.y, 6)) objets.push(...creerMeuble(p.meuble.type, p.x, p.y, p.angle, { ...p.meuble, decroche: p.decroche }));
+  for (const e of etat.exterieurs) if (!loin(e.x, e.y, 12)) objets.push(...creerExterieur(e.type, e.x, e.y, e.angle, { graine: e.graine, modele: e.modele, echelle: e.echelle, decroche: objetsDecroches(etat).has(e.id) }));
   for (const poses of posesTraces(etat.traces, false)) {
     for (const { pose, place } of poses) {
       if (pose.sujet.genre !== 'trace' || (morceau && !seTouchent(place, morceau.zone))) continue;

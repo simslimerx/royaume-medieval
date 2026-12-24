@@ -4,7 +4,8 @@ import { ficheExterieur } from '../../donnees/exterieur';
 import { PORTEE_CARREFOUR } from '../../rendu/exterieur';
 import type { Couche, Vec } from '../../rendu/contrat';
 import { type Boite, boite, tourner } from '../../rendu/formes';
-import type { ExterieurPose, Terrain, TracePose } from '../contrat';
+import type { Dallage, ExterieurPose, Terrain, TracePose } from '../contrat';
+import { type Ilot, cleIlots, ilotsDe, pourAtelier } from './dallages';
 import type { Etape } from './etapes';
 import type { PlaceMeuble } from './placement';
 
@@ -18,9 +19,9 @@ export type Etats = Readonly<Record<string, { ouverture: number; barree: boolean
 export const FERME: Etats[string] = { ouverture: 0, barree: false };
 
 export type Sujet =
-  | { genre: 'sol'; largeur: number; hauteur: number; graine: number }
-  | { genre: 'meuble'; type: string; modele: number; graine: number; angle: number; l?: number; h?: number; teinte?: string }
-  | { genre: 'exterieur'; type: string; modele: number; graine: number; angle: number; echelle: number; heure?: number; climat?: Climat }
+  | { genre: 'sol'; largeur: number; hauteur: number; graine: number; ilots?: Ilot[] }
+  | { genre: 'meuble'; type: string; modele: number; graine: number; angle: number; l?: number; h?: number; teinte?: string; decroche?: boolean }
+  | { genre: 'exterieur'; type: string; modele: number; graine: number; angle: number; echelle: number; heure?: number; decroche?: boolean; climat?: Climat }
   | { genre: 'trace'; type: string; modele: number; graine: number; ferme: boolean; trace: Vec[]; climat?: Climat;
       /** Route : les autres routes proches, dans le même repère ; leurs matières se mêlent aux croisements. */ voisins?: readonly Voisine[];
       /** Route : morceau à peindre, en parts de longueur. */ portion?: { debut: number; fin: number };
@@ -69,21 +70,21 @@ const m3 = (v: number): number => Math.round(v * 1000) / 1000;
 export function poseMeuble(p: PlaceMeuble): Pose {
   const { type, modele, graine, l, h, teinte } = p.meuble;
   const angle = arrondirAngle(p.angle);
-  const cleSansAngle = `m|${type}|${modele}|${graine}|${l === undefined ? '' : m3(l)}|${h === undefined ? '' : m3(h)}|${teinte ?? ''}`;
-  return { id: `m:${p.meuble.id}`, cle: `${cleSansAngle}|${angle.toFixed(4)}`, cleSansAngle, sujet: { genre: 'meuble', type, modele, graine, angle, l, h, teinte }, x: p.x, y: p.y, angle: p.angle };
+  const cleSansAngle = `m|${type}|${modele}|${graine}|${l === undefined ? '' : m3(l)}|${h === undefined ? '' : m3(h)}|${teinte ?? ''}${p.decroche ? '|terre' : ''}`;
+  return { id: `m:${p.meuble.id}`, cle: `${cleSansAngle}|${angle.toFixed(4)}`, cleSansAngle, sujet: { genre: 'meuble', type, modele, graine, angle, l, h, teinte, ...(p.decroche && { decroche: true }) }, x: p.x, y: p.y, angle: p.angle };
 }
 
 /** Objets dont le dessin suit l'heure (aiguilles), repeints toutes les cinq minutes de jeu. */
 const SELON_HEURE: ReadonlySet<string> = new Set(['horloge_publique']);
 export const CRANS_HEURE = 12;
 
-export function poseExterieur(e: ExterieurPose, heure = 12): Pose {
+export function poseExterieur(e: ExterieurPose, heure = 12, decroche = false): Pose {
   const h = SELON_HEURE.has(e.type) ? Math.floor(heure * CRANS_HEURE) / CRANS_HEURE : undefined;
   const angle = arrondirAngle(e.angle);
   const echelle = m3(e.echelle ?? 1);
   // Le texte d'une pancarte n'entre pas dans la clé : il ne se lit que dans sa bulle, écrire ne repeint donc rien.
-  const cleSansAngle = `e|${e.type}|${e.modele}|${e.graine}|${echelle}`;
-  return { id: `e:${e.id}`, cle: `${cleSansAngle}|${angle.toFixed(4)}${h === undefined ? '' : `|${h.toFixed(2)}`}`, cleSansAngle, suitHeure: h !== undefined, sujet: { genre: 'exterieur', type: e.type, modele: e.modele, graine: e.graine, angle, echelle, heure: h }, x: e.x, y: e.y, angle: e.angle };
+  const cleSansAngle = `e|${e.type}|${e.modele}|${e.graine}|${echelle}${decroche ? '|terre' : ''}`;
+  return { id: `e:${e.id}`, cle: `${cleSansAngle}|${angle.toFixed(4)}${h === undefined ? '' : `|${h.toFixed(2)}`}`, cleSansAngle, suitHeure: h !== undefined, sujet: { genre: 'exterieur', type: e.type, modele: e.modele, graine: e.graine, angle, echelle, heure: h, ...(decroche && { decroche }) }, x: e.x, y: e.y, angle: e.angle };
 }
 
 /** Largeur d'une route, ou 0 si ce tracé n'en est pas une. */
@@ -263,9 +264,11 @@ export function posesCheminee(p: PlaceMeuble, plan: PlanMaison, rang: number): [
 
 export const MARGE_SOL = 1.6;
 
-export function poseSol(t: Terrain): Pose {
-  const cle = `sol|${t.largeur}|${t.hauteur}|${t.graine}`;
-  return { id: 'sol', cle, cleSansAngle: cle, sujet: { genre: 'sol', largeur: t.largeur, hauteur: t.hauteur, graine: t.graine }, x: 0, y: 0, angle: 0 };
+export function poseSol(t: Terrain, dallages: readonly Dallage[] = []): Pose {
+  const nu = `sol|${t.largeur}|${t.hauteur}|${t.graine}`;
+  const ilots = dallages.length ? pourAtelier(ilotsDe(dallages)) : [];
+  const cle = nu + cleIlots(ilots);
+  return { id: 'sol', cle, fixe: nu, cleSansAngle: cle, sujet: { genre: 'sol', largeur: t.largeur, hauteur: t.hauteur, graine: t.graine, ...(ilots.length && { ilots }) }, x: 0, y: 0, angle: 0 };
 }
 
 /** Quelle ombre au sol reçoit et projette une couche : les meubles entre eux (A), ou les murs, arbres et toits (B). */

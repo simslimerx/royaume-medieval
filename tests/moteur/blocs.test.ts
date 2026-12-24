@@ -93,6 +93,26 @@ describe('réglages automatiques', () => {
     expect(f.part).toBe(1);
     expect(flou).toBeLessThan(80);
   });
+  it('tient 60 images par seconde d’abord : sans marge, la finesse ne remonte presque plus', () => {
+    const f = new Finesse();
+    let t = 0;
+    let lentes = 0;
+    let n = 0;
+    // Un téléphone qui tient la cadence à 85 % de finesse, pas à 100 % : 45 images par seconde.
+    for (; t < 300000; n++) {
+      const e = Math.max(16.7, 22.2 * f.part ** 2);
+      f.noter(e, (t += e), 16.7);
+      if (e > 17) lentes++;
+    }
+    expect(f.part).toBe(0.85);
+    expect(lentes / n).toBeLessThan(0.02);
+  });
+  it('un à-coup isolé, même long, ne baisse pas la finesse', () => {
+    const f = new Finesse();
+    let t = 0;
+    for (let i = 0; i < 3000; i++) f.noter(i % 40 ? 16.7 : 126, (t += 16.7), 16.7);
+    expect(f.part).toBe(1);
+  });
   it('la cadence de l’écran reste juste quand la page est chargée', () => {
     const chrono = new Chronometre();
     let t = 1000;

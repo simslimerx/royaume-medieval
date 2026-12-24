@@ -17,6 +17,8 @@ export interface PlaceMeuble {
   x: number;
   y: number;
   angle: number;
+  /** Objet mural sans mur : par terre, éteint. */
+  decroche?: boolean;
 }
 
 export interface Repartition {
@@ -56,16 +58,17 @@ export function puissanceDe(m: MeublePose): number {
   return p;
 }
 
-export function repartir(etat: Pick<EtatJeu, 'maisons' | 'enceintes' | 'meubles'>): Repartition {
+export function repartir(etat: Pick<EtatJeu, 'maisons' | 'enceintes' | 'meubles'>, decroches: ReadonlySet<string> = new Set()): Repartition {
   // Les meubles d'une maison rouverte restent à leur place, dans le repère de son enceinte.
   const maisons = new Map(batis(etat).map((m) => [m.id, m]));
   const lumiere = new Map(batis(etat).map((m) => [m.id, m.pieces.map(() => 0)]));
   const places = etat.meubles.map((meuble): PlaceMeuble => {
+    const decroche = decroches.has(meuble.id) ? { decroche: true } : {};
     const maison = (meuble.maisonId !== null && maisons.get(meuble.maisonId)) || null;
-    if (!maison) return { meuble, maison: null, pieceId: null, x: meuble.x, y: meuble.y, angle: meuble.angle };
+    if (!maison) return { meuble, maison: null, pieceId: null, x: meuble.x, y: meuble.y, angle: meuble.angle, ...decroche };
     const i = maison.pieces.findIndex((p) => contient(p.contour, meuble));
-    if (i >= 0) lumiere.get(maison.id)![i]! += puissanceDe(meuble);
-    return { meuble, maison, pieceId: maison.pieces[i]?.id ?? null, ...versMonde(maison, meuble), angle: maison.angle + meuble.angle };
+    if (i >= 0 && !decroche.decroche) lumiere.get(maison.id)![i]! += puissanceDe(meuble);
+    return { meuble, maison, pieceId: maison.pieces[i]?.id ?? null, ...versMonde(maison, meuble), angle: maison.angle + meuble.angle, ...decroche };
   });
   return { places, puissances: lumiere };
 }

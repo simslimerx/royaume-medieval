@@ -1596,11 +1596,13 @@ async function sols(vue) {
   await t.bouton('Pavés de pierre', '.tiroir');
   await t.bouton('1 m', '.outils');
   await glisser([[3.6, 8.2], [8.4, 8.2], [8.4, 9.4], [3.6, 9.4]], 'trait');
+  await photo('trait-leve', false);
   const terrasse = await surface();
   verifier(/^paves \d/.test(terrasse), `une terrasse (${terrasse})`);
   await photo('terrasse');
   await t.bouton('Annuler', '.haut');
   verifier((await surface()) === '', 'un seul pas défait le trait');
+  await photo('terrasse-annulee');
   await t.bouton('Refaire', '.haut');
   verifier((await surface()) === terrasse, 'et le refait');
 
@@ -1639,6 +1641,8 @@ async function sols(vue) {
   await glisser([[13.8, 5.5], [16.2, 5.5]], 'gomme');
   const gommee = await surface();
   verifier(!gommee.startsWith('gravier 30'), 'la gomme efface');
+  await t.net();
+  verifier(!(await lire(() => window.jeu.session.brosse.restes.length)), 'le trait fini laisse la place au moteur');
   await photo('gommee');
   await t.bouton('Terminer', '.outils');
 
@@ -1684,6 +1688,7 @@ async function sols(vue) {
   await entrer(page);
   await t.net();
   verifier([await surface(), await dedans(), (await etat()).maisons.length].join() === avant, 'sols et halle reviennent après rechargement');
+  await photo('recharge');
   await lire(() => window.jeu.session.partie.reglerHeure(22.5));
   await photo('nuit');
   await contexte.close();

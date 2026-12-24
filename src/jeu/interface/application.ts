@@ -494,7 +494,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   };
 
   mesurer();
-  const boucle = lancerBoucle(s, moteur, interfaceAJour, enPanne, (a) => calque.dessiner(nuitDe(), a));
+  const boucle = lancerBoucle(s, moteur, interfaceAJour, enPanne, calque.dessiner);
   if (moteur.diagnostic().mode === 'secours') annoncer('Ce navigateur dessine le jeu au ralenti : la carte se met à jour quand le doigt s’arrête. Tout le reste marche.');
   return {
     session: s, moteur, boucle, annoncer,

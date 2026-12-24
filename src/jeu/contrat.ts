@@ -25,7 +25,7 @@ import type { Simulation } from '../simulation/contrat';
 // ───────────────────────────── État du jeu ─────────────────────────────
 
 /** Numéro de version du format de sauvegarde. À augmenter à chaque changement incompatible. */
-export const VERSION_ETAT = 3;
+export const VERSION_ETAT = 4;
 
 /** Le terrain de l'étape 1 : une seule parcelle rectangulaire. */
 export interface Terrain {
@@ -83,8 +83,34 @@ export interface TracePose {
   ferme: boolean;
   /** Texte écrit par le joueur, pour les tracés qui en portent un (banderole). */
   texte?: string;
-  /** Route seulement : les portions au-dessus de l'eau, à dessiner en pont. Calculé par le modèle. */
+  /** Route seulement : les portions au-dessus de l'eau, à dessiner en pont. Calculé par le modèle. Partira avec les routes : voir `PontPose`. */
   ponts?: readonly Pont[];
+  /** Clôture ou haie : ses portails. Absent : aucun. */
+  portails?: readonly Portail[];
+}
+
+/** Quand un portail est ouvert : toujours, le jour seulement (barré la nuit), ou jamais de lui-même. */
+export type HabitudePortail = 'ouvert' | 'nuit' | 'ferme';
+/** Portail dans une clôture ou une haie. Ouvert, fermé ou barré : voir `EtatJeu.portes`, sous le même identifiant. */
+export interface Portail {
+  id: string;
+  /** Son milieu, en mètres parcourus le long de `trace` depuis son premier point. */
+  ou: number;
+  largeur: number;
+  modele: number;
+  /** Absent : toujours ouvert. */
+  habitude?: HabitudePortail;
+}
+
+/** Pont bâti en peignant un sol d'une rive à l'autre : un tablier droit de `a` à `b`, deux points de terre ferme (monde). */
+export interface PontPose {
+  id: string;
+  a: Vec;
+  b: Vec;
+  largeur: number;
+  /** Matériau du sol qu'il porte (`donnees/materiaux.ts`). */
+  sol: string;
+  graine: number;
 }
 
 /** Portion d'une route au-dessus de l'eau, en mètres parcourus le long de `trace` depuis son premier point. */
@@ -164,7 +190,7 @@ export interface EtatJeu {
   horloge: Horloge;
   /** Compteur d'identifiants, tenu par le modèle : ne jamais le modifier, toujours copier l'état avec `{ ...etat }`. */
   compteur?: number;
-  /** Portes touchées, par identifiant d'ouverture ; les autres sont fermées et suivent l'habitude de leur maison. À lire par `src/modele/portes.ts`. « Annuler » n'y change rien. */
+  /** Portes et portails touchés, par identifiant d'ouverture ou de portail ; les autres sont fermées et suivent l'habitude de leur maison. À lire par `src/modele/portes.ts`. « Annuler » n'y change rien. */
   portes?: Readonly<Record<string, EtatPorte>>;
   /** Volets ouverts ou fermés à la main, jusqu'au matin ; les autres suivent l'habitude de leur maison. */
   volets?: Readonly<Record<string, 'ouvert' | 'ferme'>>;
@@ -175,6 +201,8 @@ export interface EtatJeu {
   enceintes?: readonly PlanMaison[];
   /** Sols peints dehors, un par matériau. À dessiner sous tout le reste : là où une maison est posée dessus, c'est son sol qu'on voit. Absent : aucun. */
   dallages?: readonly Dallage[];
+  /** Ponts des chemins peints. Absent : aucun. À dessiner au-dessus de l'eau et du sol peint, sous les objets. */
+  ponts?: readonly PontPose[];
   /** Présent : partie sur la carte (`terrain` couvre alors toute la carte). Absent : Atelier. */
   carte?: PartieCarte;
   /** Étape 3 : les gens, les stocks et le travail (voir `src/simulation`). Jamais en Atelier ; absent d'une partie d'avant l'étape 3. */

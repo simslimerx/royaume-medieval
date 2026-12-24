@@ -18,7 +18,7 @@ export interface Historique {
 export const creerHistorique = (etat: EtatJeu, limite = 100): Historique => ({ present: etat, passe: [], futur: [], geste: null, limite });
 
 const memeContenu = (a: EtatJeu, b: EtatJeu): boolean =>
-  a.maisons === b.maisons && a.enceintes === b.enceintes && a.dallages === b.dallages && a.meubles === b.meubles && a.exterieurs === b.exterieurs && a.traces === b.traces && a.terrain === b.terrain && a.carte === b.carte;
+  a.maisons === b.maisons && a.enceintes === b.enceintes && a.dallages === b.dallages && a.ponts === b.ponts && a.meubles === b.meubles && a.exterieurs === b.exterieurs && a.traces === b.traces && a.terrain === b.terrain && a.carte === b.carte;
 
 function noter(h: Historique, avant: EtatJeu, present: EtatJeu): Historique {
   if (memeContenu(avant, present)) return { ...h, present, geste: null };

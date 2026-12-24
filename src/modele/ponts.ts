@@ -10,8 +10,15 @@ import type { Faute } from './resultat';
 /** Longueur maximale d'un pont (m). Au-delà, il faut chercher un endroit plus étroit. */
 export const PONT_MAX = 30;
 /** Un tracé peut dépasser d'autant de son terrain (m) : le tremblement du doigt le long de la limite. */
-const JEU = 0.35;
+export const JEU = 0.35;
 const PAS = 0.25;
+
+/**
+ * LE DRAPEAU de « plus de routes, seulement des sols ». Éteint tant que le rendu et le moteur ne dessinent pas les bords, les ponts et
+ * les portails. Mettre `active` à vrai ici suffit au modèle : les routes sont converties à la lecture, et on n'en trace plus de nouvelles.
+ */
+export const CONVERSION_ROUTES: { active: boolean } = { active: false };
+export const PLUS_DE_ROUTES = 'Un chemin se peint maintenant avec l’outil Sol.';
 
 /** Le tracé est-il une route ? Lu dans sa fiche : catégorie « route », ou `route: true`. */
 export function estRoute(type: string): boolean {

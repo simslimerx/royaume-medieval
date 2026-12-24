@@ -127,10 +127,16 @@ export class Chronometre {
 /** Part de la densité demandée réellement utilisée. */
 export const NIVEAUX = [1, 0.85, 0.7, 0.58, 0.5] as const;
 
+/** Au-delà de cette part de la période, la cadence n'est plus tenue (54 images par seconde sur un écran à 60). */
+const TENU = 1.12;
+/** Une remontée doit tenir ce nombre de mesures (12 images chacune) ; sinon elle a échoué. */
+const EPREUVE = 25;
+
 /**
- * Baisse la finesse quand le débit chute, la remonte quand il est bon depuis un moment.
- * Une remontée qui échoue double l'attente avant la suivante, pour ne pas osciller sans fin. Une baisse qui ne rend pas
- * l'image plus rapide était inutile (l'appareil peine ailleurs) : elle est aussitôt annulée.
+ * Tenir la cadence d'abord : la finesse baisse dès qu'elle n'est plus tenue, et ne remonte que si elle l'est depuis un moment.
+ * Rien ne dit la marge qui reste à l'appareil : une remontée est donc un essai. S'il échoue, l'attente triple avant le suivant,
+ * pour ne pas osciller sans fin. Deux baisses de suite qui ne rendent pas l'image plus rapide étaient inutiles (l'appareil
+ * peine ailleurs) : elles sont aussitôt annulées.
  */
 export class Finesse {
   private rang = 0;
@@ -139,10 +145,11 @@ export class Finesse {
   private somme = 0;
   private bonDepuis = 0;
   private attente = 4000;
-  private monteeA = -Infinity;
+  /** Mesures faites depuis la dernière remontée. */
+  private depuisMontee = Infinity;
   private periode = 0;
   /** Baisse à l'essai : d'où l'on vient, et le débit d'avant. */
-  private essai: { rang: number; moyen: number } | null = null;
+  private essai: { rang: number; moyen: number; pas: number } | null = null;
   private inutileJusque = -Infinity;
 
   get part(): number {
@@ -161,40 +168,49 @@ export class Finesse {
     if (periode) this.periode = periode;
     if (ecart <= 0) return false;
     this.n++;
-    this.somme += ecart;
+    // Une image isolée très longue est un à-coup, pas un écran trop grand.
+    this.somme += Math.min(ecart, 4 * p);
     if (this.n < 12) return false;
     const moyen = this.somme / this.n;
     this.n = this.somme = 0;
+    this.depuisMontee++;
     if (this.essai) {
       // La première mesure suit le changement de taille : elle ne compte pas.
       if (++this.lent < 3) return false;
-      const { rang, moyen: avant } = this.essai;
+      const { rang, moyen: avant, pas } = this.essai;
       this.essai = null;
       this.lent = 0;
-      if (moyen > p * 1.23 && moyen > avant * 0.9) {
+      if (moyen > p * TENU && moyen > avant * (pas > 1 ? 0.9 : 0.95)) {
+        if (pas < 2 && this.rang < NIVEAUX.length - 1) {
+          this.essai = { rang, moyen: avant, pas: 2 };
+          this.rang++;
+          return true;
+        }
         this.rang = rang;
         this.bonDepuis = t;
         this.inutileJusque = t + 30000;
         return true;
       }
     }
-    if (moyen > p * 1.23) {
+    if (moyen > p * TENU) {
       this.bonDepuis = t;
       if (t < this.inutileJusque) return false;
       // Trois mesures lentes de suite : un simple à-coup ne compte pas.
       if (++this.lent < 3 || this.rang >= NIVEAUX.length - 1) return false;
       this.lent = 0;
-      if (t - this.monteeA < 5000) this.attente = Math.min(20000, this.attente * 2);
+      if (this.depuisMontee < EPREUVE) this.attente = Math.min(120000, this.attente * 3);
       // Débit effondré : inutile de descendre marche par marche.
-      this.essai = { rang: this.rang, moyen };
-      this.rang = Math.min(NIVEAUX.length - 1, this.rang + (moyen > p * 1.8 ? 2 : 1));
+      const pas = Math.min(NIVEAUX.length - 1 - this.rang, moyen > p * 1.8 ? 2 : 1);
+      this.essai = { rang: this.rang, moyen, pas };
+      this.rang += pas;
       return true;
     }
     this.lent = 0;
     if (moyen > p * 1.055) this.bonDepuis = t;
     if (this.rang > 0 && t - this.bonDepuis > this.attente) {
       this.rang--;
-      this.monteeA = this.bonDepuis = t;
+      this.bonDepuis = t;
+      this.depuisMontee = 0;
       return true;
     }
     return false;

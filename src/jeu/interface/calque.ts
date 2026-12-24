@@ -1,23 +1,18 @@
 import { MURS, SOLS } from '../../donnees/materiaux';
-import { contourMaison, lieuSous, maisonDe, solPeintEn } from '../../modele';
+import { contourMaison, maisonDe } from '../../modele';
 import { aire } from '../../modele/geometrie';
 import type { Vec } from '../../rendu/contrat';
 import { decaler } from '../../rendu/formes';
-import { type Affichage, COTE_DALLE, type Marque } from '../contrat';
-import { PeintreDallages } from './dallages';
+import { COTE_DALLE } from '../contrat';
 import { h } from './dom';
-import { mesuresSol, rondBrosse } from './outils/brosse';
+import { type ModeSol, mesuresSol, rondBrosse } from './outils/brosse';
 import { direAimants, enMetres } from './outils/suivi';
 import type { Session } from './session';
 
 /**
  * Le calque de l'outil Mur, par-dessus la scène : le mur qu'on vise, ses repères et leur mot, les coins posés, la porte proposée.
- * Il fait pulser le contour d'une maison dont le toit tarde à s'ouvrir, et dessine le sol peint dehors (`etat.dallages`) tant que le
- * moteur ne le peint pas lui-même.
+ * Il montre aussi le trait de l'outil Sol, jusqu'à ce que le moteur ait peint le sol, et fait pulser le contour d'une maison dont le toit tarde à s'ouvrir.
  */
-
-/** À mettre à faux dès que le moteur peint `etat.dallages`. */
-const DALLAGES_ICI = true;
 
 /** Épaisseur d'un muret (m), pour celui qu'on vise. */
 const EPAISSEUR_MURET = 0.24;
@@ -31,8 +26,8 @@ const ROUGE = '#e0523c';
 
 export interface Calque {
   element: HTMLCanvasElement;
-  /** À chaque image ; ne redessine que si quelque chose a changé. `nuit` : 0 le jour, 1 la nuit noire. */
-  dessiner(nuit: number, affichage: Affichage): void;
+  /** À chaque image ; ne redessine que si quelque chose a changé. */
+  dessiner(): void;
 }
 
 /** `calme` : le joueur a demandé moins de mouvement. */
@@ -42,15 +37,6 @@ export function creerCalque(s: Session, calme = false): Calque {
   const g = element.getContext('2d')!;
   let vu: unknown[] = [];
   let plein = false;
-  const sols = new PeintreDallages();
-  const numeros = new WeakMap<object, number>();
-  let prochain = 0;
-  /** Un numéro par liste : elle change de référence quand son contenu change. */
-  const numero = (x: object): number => {
-    if (!numeros.has(x)) numeros.set(x, ++prochain);
-    return numeros.get(x)!;
-  };
-
   const ecran = (p: Vec): Vec => s.camera.versEcran(p);
   const ligne = (points: readonly Vec[], couleur: string, ep: number, o: { ferme?: boolean; tirets?: number[]; bout?: CanvasLineCap } = {}): void => {
     g.beginPath();
@@ -95,18 +81,6 @@ export function creerCalque(s: Session, calme = false): Calque {
     g.fillText(texte, x, y + 1);
   };
 
-  /** Le contour et les ronds de la chose choisie, redessinés par-dessus le sol peint, que le moteur ne connaît pas ; les textes, eux, se voient déjà. */
-  const marques = (liste: readonly Marque[]): void => {
-    for (const m of liste) {
-      const teinte = m.style === 'erreur' ? ROUGE : OR;
-      if (m.points.length > 1) {
-        const fin = m.style === 'aimant' || m.style === 'fantome';
-        ligne(m.points, SOMBRE, fin ? 3 : 5, { ferme: !!m.ferme });
-        ligne(m.points, teinte, fin ? 1.5 : 2.5, { ferme: !!m.ferme });
-      } else if (m.points[0]) rond(m.points[0], m.style === 'poigneeActive' ? 10 : m.style === 'poignee' ? 7 : 3.5, m.style === 'poignee' ? CREME : teinte, SOMBRE);
-    }
-  };
-
   /** L'intérieur se prépare : un contour doré, autour du toit, qui monte et redescend. */
   const pulser = (liste: readonly { id: string; force: number }[]): void => {
     for (const { id, force } of liste) {
@@ -125,7 +99,6 @@ export function creerCalque(s: Session, calme = false): Calque {
   /** Le trait de l'outil Sol : les cases qu'il changerait, celles qu'il laisse, et le rond du pinceau. */
   const peindreTrait = (): void => {
     const { brosse: b, camera } = s;
-    if (s.main?.genre !== 'sol') return;
     const c = COTE_DALLE * camera.vue.echelle;
     const cases = (liste: readonly { x: number; y: number }[], teinte: string, alpha: number): void => {
       g.beginPath();
@@ -135,10 +108,12 @@ export function creerCalque(s: Session, calme = false): Calque {
       g.fill();
       g.globalAlpha = 1;
     };
+    const trait = (mode: ModeSol, sol: string, liste: readonly { x: number; y: number }[]): void => (mode === 'gommer' ? cases(liste, '#4f7f34', 0.75) : cases(liste, SOLS[sol]?.teinte ?? OR, 0.85));
+    for (const r of b.restes) trait(r.mode, r.sol, r.cases);
+    if (s.main?.genre !== 'sol') return;
     if (b.devis) {
       cases(b.devis.refusees, ROUGE, 0.3);
-      if (b.mode === 'gommer') cases(b.devis.acceptees, '#4f7f34', 0.75);
-      else cases(b.devis.acceptees, SOLS[b.sol]?.teinte ?? OR, 0.85);
+      trait(b.mode, b.sol, b.devis.acceptees);
     }
     const bord = rondBrosse(b);
     if (!bord.length) return;
@@ -204,31 +179,22 @@ export function creerCalque(s: Session, calme = false): Calque {
 
   return {
     element,
-    dessiner(nuit, affichage) {
+    dessiner() {
       const { vue, largeur, hauteur } = s.camera;
       const dpr = Math.min(3, devicePixelRatio || 1);
-      const etat = s.guides.apercu ?? s.partie.etat;
-      const dalles = DALLAGES_ICI ? etat.dallages : undefined;
       const pouls = s.outil === 'regarder' ? s.attente.pouls(performance.now(), calme) : [];
-      const cle = [dalles && affichage.marques.length > 0 && affichage.marques, dalles && etat.meubles, s.trace.version, vue.cx, vue.cy, vue.echelle, largeur, hauteur, dpr, Math.round(nuit * 20), s.camera.zone.y0, dalles, dalles && [etat.exterieurs, etat.maisons, etat.enceintes ?? etat.maisons, etat.traces].map(numero).join(), dalles && affichage.toitsOuverts.join(), pouls.length, s.brosse.version, s.hauteur, s.materiaux, s.main?.genre];
-      if (!sols.enAttente && !pouls.length && cle.length === vu.length && cle.every((x, i) => x === vu[i])) return;
+      const cle = [s.trace.version, vue.cx, vue.cy, vue.echelle, largeur, hauteur, dpr, s.camera.zone.y0, pouls.length, s.brosse.version, s.hauteur, s.materiaux, s.main?.genre];
+      if (!pouls.length && cle.length === vu.length && cle.every((x, i) => x === vu[i])) return;
       vu = cle;
       const [l, ht] = [Math.round(largeur * dpr), Math.round(hauteur * dpr)];
       if (element.width !== l || element.height !== ht) [element.width, element.height] = [l, ht];
-      const utile = !!dalles || pouls.length > 0 || s.main?.genre === 'sol' || !!s.trace.visee || s.trace.coins > 0 || s.trace.questions.length > 0;
+      const utile = pouls.length > 0 || s.brosse.restes.length > 0 || s.main?.genre === 'sol' || !!s.trace.visee || s.trace.coins > 0 || s.trace.questions.length > 0;
       if (!utile && !plein) return;
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, l, ht);
       plein = utile;
       if (!utile) return;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const [a, b] = [s.camera.versMonde({ x: 0, y: 0 }), s.camera.versMonde({ x: largeur, y: hauteur })];
-      sols.enAttente = false;
-      if (dalles) {
-        sols.peindre(g, etat, { versEcran: ecran, echelle: vue.echelle, finesse: dpr, fenetre: { x0: a.x, y0: a.y, x1: b.x, y1: b.y }, toitsOuverts: affichage.toitsOuverts, nuit });
-        // Le moteur a dessiné la sélection dessous : elle revient par-dessus le sol.
-        marques(affichage.marques.filter((m) => m.points.some((p) => solPeintEn(etat, p) && lieuSous(etat, p) !== 'dedans')));
-      }
       peindreTrait();
       pulser(pouls);
       tracer();

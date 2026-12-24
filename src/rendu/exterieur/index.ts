@@ -15,6 +15,7 @@ import { coquelicots, lavande, marguerites, roses, tournesols, tulipes } from '.
 import { bacFleurs, potager } from './potager';
 import { type OptionsNeige, enneiger } from './neige';
 import { pin } from './pin';
+import { type PortailADessiner, creerArche, creerPoteaux, percer } from './portails';
 import type { DessinPose, DessinTrace, ObjetDehors, PortionTrace, VoisinTrace } from './registre';
 import { rocher } from './rochers';
 import { routeGravier, routePavee, routeTerre } from './routes';
@@ -22,6 +23,8 @@ import { cloturePiquets, haie, muretPierre } from './traces';
 import { buisson, massifFleurs } from './vegetation';
 
 export { PORTEE_CARREFOUR } from './carrefours';
+export { DEBORD_PONT, type OptionsPont, type PontADessiner, creerPont, emprisePont } from './ponts';
+export { type CloturePortee, type PortailADessiner, creerBattant } from './portails';
 export type { PortionTrace, VoisinTrace } from './registre';
 
 type Ids<M extends string> = { [K in keyof typeof EXTERIEUR]: (typeof EXTERIEUR)[K]['mode'] extends M ? K : never }[keyof typeof EXTERIEUR];
@@ -112,9 +115,11 @@ export function creerExterieur(
  * Pour les routes seulement :
  * - `voisins` : les AUTRES routes qui passent à moins de `PORTEE_CARREFOUR` mètres, en entier et dans le même repère.
  *   Les matières se mêlent alors au croisement, quel que soit l'ordre des tracés. Le reste est ignoré.
+ * - `portails` (clôtures et haies) : la clôture est percée, avec ses poteaux et l'arche des haies, SANS battant (voir `creerBattant`).
  * - `portion` : ne peindre qu'un morceau d'un long tracé (donné entier) ; les morceaux se raccordent sans trace.
  */
-export function creerTrace(type: string, trace: Vec[], options: { graine?: number; modele?: number; ferme?: boolean; texte?: string; voisins?: readonly VoisinTrace[]; portion?: PortionTrace } = {}): ObjetScene[] {
+export function creerTrace(type: string, trace: Vec[], options: { graine?: number; modele?: number; ferme?: boolean; texte?: string; voisins?: readonly VoisinTrace[]; portion?: PortionTrace; portails?: readonly PortailADessiner[] } = {}): ObjetScene[] {
+  if (options.portails?.length) return creerCloturePercee(type, trace, options.portails, options);
   if (ficheMobilier(type)) return creerTraceMobilier(type, trace, options);
   const fiche = ficheExterieur(type);
   if (!fiche || fiche.mode !== 'trace') throw new Error(`Objet d'extérieur à tracer inconnu : ${type}`);
@@ -129,4 +134,24 @@ export function creerTrace(type: string, trace: Vec[], options: { graine?: numbe
   const b = boite(propre);
   const m = fiche.largeur + 0.4;
   return sousLaNeige(type, TRACES[type as Ids<'trace'>]({ fiche, type, trace: propre, graine, modele, ferme, voisins: options.voisins, portion: options.portion }), { boite: { x0: b.x0 - m, y0: b.y0 - m, x1: b.x1 + m, y1: b.y1 + m }, graine: 1 });
+}
+
+/** Clôture ouverte à chaque portail : ses morceaux, puis les poteaux par-dessus leurs bouts. */
+function creerCloturePercee(type: string, trace: Vec[], portails: readonly PortailADessiner[], options: { graine?: number; modele?: number; ferme?: boolean }): ObjetScene[] {
+  const fiche = ficheExterieur(type);
+  const depart = trace[0];
+  if (fiche?.mode !== 'trace' || !depart) throw new Error(`Objet d'extérieur à tracer inconnu : ${type}`);
+  const graine = options.graine ?? Math.floor(hacher(depart.x, depart.y, 17) * 100000);
+  const modele = choisirModele(options.modele, graine, fiche.modeles.length);
+  const ferme = !!options.ferme && trace.length > 2;
+  const { morceaux, passages } = percer(type, fiche.largeur, trace, ferme, portails);
+  if (!passages.length) return creerTrace(type, trace, { ...options, portails: [] });
+  const cloture = { type, modele, graine };
+  const cordon = (ligne: Vec[], largeur: number, g: number): ObjetScene[] => TRACES.haie({ fiche: { ...EXTERIEUR.haie, largeur }, type, trace: ligne, graine: g, modele, ferme: false });
+  return [
+    // Chaque morceau tire ses propres pieux : la même graine partout les ferait se répéter.
+    ...morceaux.flatMap((m, i) => creerTrace(type, m, { graine: graine + i * 17, modele })),
+    ...passages.map((p) => creerPoteaux(cloture, fiche.largeur, fiche.hauteur, p.portail.modele, p.a, p.b)),
+    ...(type === 'haie' ? passages.flatMap((p, i) => creerArche(p.portail.modele, p.a, p.b, fiche.largeur, cordon, graine + i)) : []),
+  ];
 }

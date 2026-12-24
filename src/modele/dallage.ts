@@ -1,17 +1,19 @@
 import { ficheExterieur } from '../donnees/exterieur';
 import { SOLS } from '../donnees/materiaux';
 import { type Cout, additionner, coutRecette, recettePoste } from '../economie/couts';
-import { COTE_DALLE, type Dallage, type EtatJeu, type Masque } from '../jeu/contrat';
+import { COTE_DALLE, type Dallage, type EtatJeu, type Masque, type PontPose } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { contoursMonde, numeros } from './etat';
 import { boite, contient, croix, distance, estPoint, moins, projeter, versLocal, versMonde } from './geometrie';
 import { batisAutour, boitePoint, maisonsAutour, objetsAutour, tracesAutour } from './index-spatial';
 import { type Case, ajouterPlages, boiteMasque, casesDes, contientCase, masqueVide, nombreCases, plagesDe, retirerPlages } from './masque';
-import { LIEU_PROTEGE, gene, lieuxDe, rayonSauvage, sauvagesPres } from './monde';
+import { gene, rayonSauvage, sauvagesPres } from './monde';
 import { mursMonde } from './murs-monde';
 import { type PlanMaison, SANS_SOL } from './plan';
 import { estRoute } from './ponts';
 import { versMurs } from './pont';
+import { ouvrirClotures } from './portails';
+import { accorderPonts, avecTabliers, batirPonts, caseMouillee, pontSous, pontsGommes, surfacePont, traversees } from './tabliers';
 import { PROPRIETAIRE_JOUEUR, proprietaireDe } from './portes';
 import { rayonPied, segmentsTrace } from './regles';
 import { POSITION_ILLISIBLE, type ResultatDetaille, echec } from './resultat';
@@ -34,7 +36,7 @@ const carreau = (c: Case): Vec[] => [[0, 0], [1, 0], [1, 1], [0, 1]].map(([x, y]
 const grilleDe = (etat: EtatJeu): { largeur: number; hauteur: number } => ({ largeur: Math.floor(etat.terrain.largeur / K), hauteur: Math.floor(etat.terrain.hauteur / K) });
 
 /** Largeurs de pinceau proposées (m). */
-export const PINCEAUX_SOL = [0.5, 1, 2, 4] as const;
+export const PINCEAUX_SOL = [0.5, 1, 2, 3, 4] as const;
 export const RAISONS_SOL = {
   chezSoi: 'On ne peint que sur ton terrain.',
   /** Ne sert plus : on peint aussi dedans. */
@@ -42,7 +44,7 @@ export const RAISONS_SOL = {
   autrui: 'Cette maison n’est pas à toi.',
   ancienne: 'Cette vieille maison ne peut pas être peinte.',
   pied: 'Le sol se peint autour des arbres et des rochers.',
-  lieu: LIEU_PROTEGE,
+  eau: 'On ne peint pas sur l’eau : va d’une rive à l’autre pour bâtir un pont.',
   ouverte: 'Cette zone n’est pas fermée.',
   vide: 'Il n’y a pas de sol peint ici.',
   inconnu: 'Ce sol n’existe pas.',
@@ -85,7 +87,7 @@ export function casesPinceauSol(etat: EtatJeu, points: readonly Vec[], largeurM:
   return [...vues.values()];
 }
 
-type Raison = 'chezSoi' | 'autrui' | 'ancienne' | 'pied' | 'lieu';
+type Raison = 'chezSoi' | 'eau' | 'autrui' | 'ancienne' | 'pied';
 /** Trie les cases du dehors : celles où l'on peut peindre, et les autres avec la raison. Celles d'une pièce n'y sont pas. */
 function trier(etat: EtatJeu, cases: Iterable<Case>): { bonnes: Case[]; refusees: { c: Case; raison: Raison }[] } {
   const { largeur, hauteur } = grilleDe(etat);
@@ -94,7 +96,7 @@ function trier(etat: EtatJeu, cases: Iterable<Case>): { bonnes: Case[]; refusees
   if (!toutes.length) return { bonnes: [], refusees: [] };
   const refus = new Map<number, Raison | 'dedans'>();
   const possede = etat.carte?.possede;
-  if (possede) for (const c of toutes) if (!contientCase(possede, Math.floor(c.x * K), Math.floor(c.y * K))) refus.set(c.y * largeur + c.x, 'chezSoi');
+  if (possede) for (const c of toutes) if (!contientCase(possede, Math.floor(c.x * K), Math.floor(c.y * K))) refus.set(c.y * largeur + c.x, caseMouillee(etat, c) ? 'eau' : 'chezSoi');
   const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
   for (const c of toutes) [b.x0, b.y0, b.x1, b.y1] = [Math.min(b.x0, c.x * K), Math.min(b.y0, c.y * K), Math.max(b.x1, (c.x + 1) * K), Math.max(b.y1, (c.y + 1) * K)];
   /** Refuse les cases dont le centre est dans cette forme ; on ne regarde que son cadre. */
@@ -108,10 +110,8 @@ function trier(etat: EtatJeu, cases: Iterable<Case>): { bonnes: Case[]; refusees
   // Sous un toit sans sol (une halle), on peint comme dehors.
   for (const m of maisonsAutour(etat, b)) contoursMonde(m).forEach((c, i) => { if (m.pieces[i]!.sol !== SANS_SOL) ecarter(boite(c), (p) => contient(c, p), aMoi(m) ? 'dedans' : 'autrui'); });
   for (const e of objetsAutour(etat, b)) if (ficheExterieur(e.type)?.categorie === 'arbre' || e.type === 'rocher') rond(e, rayonPied(e), 'pied');
-  if (etat.carte) {
-    for (const s of sauvagesPres(etat, b)) if (gene(s)) rond(s, rayonSauvage(s), 'pied');
-    for (const l of lieuxDe(etat)) rond(l, l.rayon, 'lieu');
-  }
+  // Un chemin mène à un lieu à découvrir et le traverse, comme les routes d'avant.
+  if (etat.carte) for (const s of sauvagesPres(etat, b)) if (gene(s)) rond(s, rayonSauvage(s), 'pied');
   const bonnes: Case[] = [];
   const refusees: { c: Case; raison: Raison }[] = [];
   for (const c of toutes) {
@@ -133,6 +133,18 @@ export interface DevisSol {
   cout: Cout;
   /** Pourquoi rien, ou pas tout, n'est accepté. */
   raison?: string;
+  /** Ponts qui seraient bâtis ou refaits. */
+  ponts?: readonly PontPose[];
+  /** Combien de portails seraient posés. */
+  portails?: number;
+}
+export interface OptionsPeinture {
+  /** Chemin du doigt, dans le monde : sans lui, pas de pont. */
+  trait?: readonly Vec[];
+  /** Largeur du pinceau (m) : celle du pont. */
+  largeur?: number;
+  /** Un portail dans chaque clôture que le trait traverse. */
+  portails?: boolean;
 }
 /** Coût d'une surface de sol (m²), dedans comme dehors. */
 export const coutSol = (sol: string, surface: number): Cout => coutRecette(recettePoste('sol', sol), surface);
@@ -145,6 +157,10 @@ interface Coup {
   refusees: { c: Case; raison: Raison }[];
   /** m² qui prennent ce sol, ou qui perdent le leur. */
   surface: number;
+  ponts: PontPose[];
+  portails: string[];
+  /** Pourquoi un pont ne s'est pas bâti. */
+  sansPont?: { raison: string; zone?: Vec[] };
 }
 const aMoi = (m: PlanMaison): boolean => proprietaireDe(m) === PROPRIETAIRE_JOUEUR;
 const cleDe = (c: Case): string => `${c.x},${c.y}`;
@@ -184,10 +200,10 @@ function toucheesDans(m: PlanMaison, cases: readonly Case[]): Map<number, { c: C
 const remplacer = (etat: EtatJeu, m: PlanMaison): EtatJeu => ({ ...etat, maisons: etat.maisons.map((x) => (x.id === m.id ? m : x)) });
 
 /** Peint, ou gomme si `sol` est null : dehors sur le terrain, dedans par-dessus le sol de la pièce. */
-function donner(etat: EtatJeu, cases: Iterable<Case>, sol: string | null): Coup {
+function donner(etat: EtatJeu, cases: Iterable<Case>, sol: string | null, options: OptionsPeinture = {}): Coup {
   const { largeur, hauteur } = grilleDe(etat);
   const toutes = [...cases].map((c) => ({ ...c, x: Math.floor(c.x), y: Math.floor(c.y) })).filter((c) => c.x >= 0 && c.y >= 0 && c.x < largeur && c.y < hauteur);
-  if (!toutes.length) return { etat, changees: [], refusees: [], surface: 0 };
+  if (!toutes.length) return { etat, changees: [], refusees: [], surface: 0, ponts: [], portails: [] };
   const changees = new Map<string, Case>();
   const { bonnes, refusees } = trier(etat, toutes.filter((c) => !c.lieu));
   let surface = 0;
@@ -232,7 +248,36 @@ function donner(etat: EtatJeu, cases: Iterable<Case>, sol: string | null): Coup 
     surface += sol === null ? (avant - carreaux.size) * K * K : surfaceSol(neuve, sol) - surfaceSol(m, sol);
     suite = { ...remplacer(suite, neuve), compteur: n.compteur };
   }
-  return { etat: suite, changees: [...changees.values()].map(({ x, y }) => ({ x, y })), refusees: refusees.map(({ c, raison }) => ({ c: { x: c.x, y: c.y }, raison })), surface };
+  // ── Au-dessus de l'eau, et à travers les clôtures.
+  let ponts: PontPose[] = [];
+  let portails: string[] = [];
+  let sansPont: Coup['sansPont'];
+  if (sol === null) {
+    const partis = pontsGommes(suite, toutes.filter((c) => !c.lieu));
+    if (partis.length) {
+      suite = avecTabliers(suite, suite.ponts!.filter((p) => !partis.includes(p)));
+      surface += partis.reduce((s, p) => s + surfacePont(p), 0);
+      for (const c of toutes) if (caseMouillee(etat, c)) changees.set(cleDe(c), c);
+    }
+  } else if (options.trait?.length) {
+    const t = traversees(etat, options.trait);
+    if (t.raison) sansPont = { raison: t.raison, ...(t.zone && { zone: t.zone }) };
+    const r = batirPonts(suite, t.ponts, options.largeur ?? 1, sol);
+    // Un pont sans sol au bout (un arbre sur la rive) ne tient pas.
+    suite = accorderPonts(r.etat);
+    ponts = r.faits.filter((p) => suite.ponts?.includes(p));
+    surface += ponts.reduce((s, p) => s + surfacePont(p), 0);
+    if (options.portails) for (let i = 1; i < options.trait.length; i++) {
+      const o = ouvrirClotures(suite, options.trait[i - 1]!, options.trait[i]!, options.largeur ?? 1);
+      suite = o.etat;
+      portails = [...portails, ...o.portails];
+    }
+    // L'eau que le pont franchit n'est pas un refus.
+    if (t.ponts.length || sansPont) for (let i = refusees.length - 1; i >= 0; i--) if (refusees[i]!.raison === 'eau') refusees.splice(i, 1);
+  }
+  const accorde = accorderPonts(suite);
+  if (accorde !== suite) suite = accorde;
+  return { ponts, portails, ...(sansPont && { sansPont }), etat: suite, changees: [...changees.values()].map(({ x, y }) => ({ x, y })), refusees: refusees.map(({ c, raison }) => ({ c: { x: c.x, y: c.y }, raison })), surface };
 }
 
 /** Pose ces cases sur le terrain, sol par sol ; la clé `null` les efface. Rien n'est vérifié. */
@@ -289,19 +334,19 @@ export function suivreSols(etat: EtatJeu, repere: Repere, reste: Carreaux, maiso
 }
 
 /** Ce que ferait `peindreSol`, ou `gommerSol` si `sol` est null : à montrer pendant que le doigt peint. */
-export function devisSol(etat: EtatJeu, cases: Iterable<Case>, sol: string | null): DevisSol {
+export function devisSol(etat: EtatJeu, cases: Iterable<Case>, sol: string | null, options: OptionsPeinture = {}): DevisSol {
   if (sol !== null && !Object.hasOwn(SOLS, sol)) return { acceptees: [], refusees: [], surface: 0, cout: RIEN, raison: RAISONS_SOL.inconnu };
-  const { changees, refusees, surface } = donner(etat, cases, sol);
+  const { changees, refusees, surface, ponts, portails, sansPont } = donner(etat, cases, sol, options);
   if (sol === null) return { acceptees: changees, refusees: [], surface, cout: RIEN, ...(!changees.length && { raison: RAISONS_SOL.vide }) };
   const [premiere] = refusees;
-  return { acceptees: changees, refusees: refusees.map((r) => r.c), surface, cout: coutSol(sol, surface), ...(premiere && { raison: RAISONS_SOL[premiere.raison] }) };
+  return { acceptees: changees, refusees: refusees.map((r) => r.c), surface, cout: coutSol(sol, surface), ...(ponts.length && { ponts }), ...(portails.length && { portails: portails.length }), ...((sansPont || premiere) && { raison: sansPont?.raison ?? RAISONS_SOL[premiere!.raison] }) };
 }
 
 const dallageDe = (etat: EtatJeu, c: Case): Dallage | undefined => etat.dallages?.find((d) => contientCase(d.cases, c.x, c.y));
 /** Matériau peint sous ce point du monde, dehors ou dedans, ou null. Dans une pièce, null veut dire son sol de base. */
 export function solPeintEn(etat: EtatJeu, p: Vec): string | null {
   const m = maisonsAutour(etat, boitePoint(p)).find((x) => lieuEn(x, versLocal(x, p)));
-  if (!m) return dallageDe(etat, { x: enCase(p.x), y: enCase(p.y) })?.sol ?? null;
+  if (!m) return dallageDe(etat, { x: enCase(p.x), y: enCase(p.y) })?.sol ?? pontSous(etat, p)?.sol ?? null;
   const l = versLocal(m, p);
   const s = solsDedans(m).find((x) => x.salleId === lieuEn(m, l)!.id);
   const c = caseEn(l);
@@ -325,13 +370,14 @@ const sans = (d: Dallage, plages: ReadonlyMap<number, readonly number[]>): Dalla
 };
 
 /** Peint ces cases, dehors et dedans. Ce qui ne peut pas l'être est laissé ; refusé seulement s'il ne reste rien. Un autre sol peint là est remplacé. */
-export function peindreSol(etat: EtatJeu, cases: Iterable<Case>, sol: string): ResultatDetaille {
+export function peindreSol(etat: EtatJeu, cases: Iterable<Case>, sol: string, options: OptionsPeinture = {}): ResultatDetaille {
   if (!Object.hasOwn(SOLS, sol)) return echec(RAISONS_SOL.inconnu);
   const liste = [...cases];
-  const { etat: suite, refusees, changees } = donner(etat, liste, sol);
+  const { etat: suite, refusees, changees, ponts, portails, sansPont } = donner(etat, liste, sol, options);
   // Contourner un arbre va de soi ; sortir du terrain se dit.
   const dit = refusees.find((r) => r.raison !== 'pied');
-  if (!changees.length) {
+  if (!changees.length && !ponts.length && !portails.length) {
+    if (sansPont) return echec(sansPont.raison, sansPont.zone);
     const { largeur, hauteur } = grilleDe(etat);
     const dansGrille = plagesDe(liste, largeur, hauteur).size > 0;
     if (!dansGrille) return echec(RAISONS_SOL.chezSoi);
@@ -339,7 +385,27 @@ export function peindreSol(etat: EtatJeu, cases: Iterable<Case>, sol: string): R
     const [r] = refusees;
     return r && !liste.some((c) => !refusees.some((x) => x.c.x === Math.floor(c.x) && x.c.y === Math.floor(c.y))) ? echec(RAISONS_SOL[r.raison], carreau(r.c)) : { ok: true, etat };
   }
-  return { ok: true, etat: suite, ...(dit && { avis: RAISONS_SOL[dit.raison], zone: carreau(dit.c) }) };
+  // Du plus important au moins : ce qui n'a pas pu se faire, puis ce qui s'est ajouté.
+  const phrases = [sansPont?.raison, dit && RAISONS_SOL[dit.raison], ponts.length ? (ponts.length > 1 ? `${ponts.length} ponts sont bâtis ici.` : 'Un pont est bâti ici.') : undefined, portails.length ? (portails.length > 1 ? `${portails.length} portails sont posés dans les clôtures.` : 'Un portail est posé dans la clôture.') : undefined].filter((x): x is string => !!x);
+  const [avis, ...autresAvis] = phrases;
+  const zone = sansPont ? sansPont.zone : dit && carreau(dit.c);
+  return { ok: true, etat: suite, ...(avis && { avis }), ...(autresAvis.length && { autresAvis }), ...(zone && { zone }) };
+}
+/** Un chemin droit de `a` à `b`, pour le tracé de point en point : il ne peint que les endroits où sont ses deux bouts, pas la maison qu'il longe ou traverse. */
+export function peindreChemin(etat: EtatJeu, a: Vec, b: Vec, largeur: number, sol: string): ResultatDetaille {
+  const bouts = new Set([a, b].flatMap((p) => casesPinceauSol(etat, [p], K).map((c) => c.lieu ?? '')));
+  return peindreSol(etat, casesPinceauSol(etat, [a, b], largeur).filter((c) => bouts.has(c.lieu ?? '')), sol, { trait: [a, b], largeur, portails: true });
+}
+/** Une ancienne route en sol : mêmes cases que le pinceau, seulement dehors. Ce qui dépasse du terrain n'est pas repris. */
+export function convertirCases(etat: EtatJeu, points: readonly Vec[], largeur: number, sol: string): EtatJeu {
+  const { bonnes } = trier(etat, casesPinceauSol(etat, points, largeur).filter((c) => !c.lieu));
+  return bonnes.length ? etalerDehors(etat, new Map([[sol, bonnes]])) : etat;
+}
+/** Coût d'un mètre à pied sur le sol peint ou le pont qui se trouve là (herbe : 1) ; null s'il n'y en a pas, ou dans une pièce. */
+export function coutMarche(etat: EtatJeu, p: Vec): number | null {
+  if (maisonsAutour(etat, boitePoint(p)).some((x) => lieuEn(x, versLocal(x, p)))) return null;
+  const sol = pontSous(etat, p)?.sol ?? dallageDe(etat, { x: enCase(p.x), y: enCase(p.y) })?.sol;
+  return sol === undefined ? null : (SOLS[sol]?.marche ?? null);
 }
 
 /** Efface le sol peint de ces cases : dehors l'herbe revient, dedans le sol de la pièce. */
@@ -429,12 +495,11 @@ function changerSolDe(etat: EtatJeu, m: PlanMaison, id: string, sol: string): Re
   return { ok: true, etat: remplacer(etat, { ...m, pieces: m.pieces.map(change), ...(m.salles && { salles: m.salles.map(change) }) }) };
 }
 
-/** Surface visible (m²) et coût de chaque sol peint dehors : ce qu'une maison recouvre ne compte pas. Dedans, voir `devisMaison`. */
+/** Surface visible (m²) et coût de chaque sol peint dehors, ponts compris : ce qu'une maison recouvre ne compte pas. Dedans, voir `devisMaison`. */
 export function devisDallages(etat: EtatJeu): { lignes: { sol: string; surface: number; cout: Cout }[]; total: Cout } {
-  const lignes = (etat.dallages ?? []).map((d) => {
-    const surface = nombreVisible(etat, d) * K * K;
-    return { sol: d.sol, surface, cout: coutSol(d.sol, surface) };
-  }).filter((l) => l.surface > 0);
+  const surfaces = new Map((etat.dallages ?? []).map((d) => [d.sol, nombreVisible(etat, d) * K * K]));
+  for (const p of etat.ponts ?? []) surfaces.set(p.sol, (surfaces.get(p.sol) ?? 0) + surfacePont(p));
+  const lignes = [...surfaces].filter(([, surface]) => surface > 0).map(([sol, surface]) => ({ sol, surface, cout: coutSol(sol, surface) }));
   return { lignes, total: lignes.length ? additionner(lignes.map((l) => l.cout)) : RIEN };
 }
 function nombreVisible(etat: EtatJeu, d: Dallage): number {

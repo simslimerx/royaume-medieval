@@ -52,9 +52,7 @@ describe('peindre dehors', () => {
   it('la largeur du pinceau change, et la matière remplace l’autre', () => {
     const t = outil();
     t.toucher(8, 8);
-    faire(t, 'largeur-sol');
-    faire(t, 'largeur-sol');
-    expect(t.s.brosse.largeur).toBe(4);
+    while (t.s.brosse.largeur !== 4) faire(t, 'largeur-sol');
     t.s.brosse.sol = 'paves';
     t.toucher(8, 8);
     expect([sol(t, 8, 8), sol(t, 9.4, 8)]).toEqual(['paves', 'paves']);
@@ -170,5 +168,27 @@ describe('poteaux', () => {
     t.s.passerEnMaison();
     t.s.selection.choisir({ genre: 'maison', maisonId: etat(t).maisons[0]!.id });
     expect(contexte(t.s).titre).toBe('Maison, 1 pièce et un abri');
+  });
+});
+
+describe('le trait fini', () => {
+  it('reste montré jusqu’à ce que le moteur soit prêt, ou qu’on annule', () => {
+    const t = telephone();
+    outil(t);
+    const b = t.s.brosse;
+    t.toucher(8, 8);
+    expect(b.restes.map((r) => [r.sol, r.cases.length > 0])).toEqual([['gravier', true]]);
+    const t0 = performance.now();
+    b.quitter(etat(t), () => false, t0);
+    expect(b.restes).toHaveLength(1);
+    b.quitter(etat(t), () => true, t0);
+    expect(b.restes).toHaveLength(0);
+    t.toucher(12, 8);
+    t.s.partie.annuler();
+    b.quitter(etat(t), () => false, t0);
+    expect(b.restes).toHaveLength(0);
+    t.toucher(12, 8);
+    b.quitter(etat(t), () => false, t0 + 60000);
+    expect(b.restes).toHaveLength(0);
   });
 });

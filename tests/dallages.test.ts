@@ -117,6 +117,46 @@ describe('toits sur poteaux', () => {
     expect(lumieres.length).toBeGreaterThan(0);
     expect(lumieres.every((l) => !l.decoupe)).toBe(true);
   });
+  it('toit fermé, la lanterne d’une halle éclaire l’herbe au-delà du toit, et rien dessous ; celle d’une pièce ne sort pas', () => {
+    const p = plan();
+    const halle = p.salles.find((s) => s.sol === SANS_SOL)!;
+    const piece = p.salles.find((s) => s.sol !== SANS_SOL)!;
+    const lumieres = (id: string, y: number, opaciteToit: number) => creerMaison(p, { opaciteToit, piecesEclairees: [id], meubles: { [id]: creerMeuble('lanterne', 3, y, 0, { graine: 1 }) } }).filter((o) => o.couche === 'meuble').flatMap((o) => o.lumieres?.(NUIT) ?? []);
+    const [dehors, ...reste] = lumieres(halle.id, 5, 1);
+    expect(reste).toEqual([]);
+    expect(dehors!.scintille).toBe(false);
+    const aire = (c: { x: number; y: number }[]): number => c.reduce((t, a, i) => t + a.x * c[(i + 1) % c.length]!.y - c[(i + 1) % c.length]!.x * a.y, 0) / 2;
+    const xs = dehors!.decoupe!.map((q) => q.x);
+    const ys = dehors!.decoupe!.map((q) => q.y);
+    const plein = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys));
+    // Le carré, moins le toit : 6 × 6 m et son débord tout autour.
+    expect(plein - Math.abs(aire(dehors!.decoupe!))).toBeGreaterThan(36);
+    expect(dehors!.rayon).toBeGreaterThan(3);
+    expect(lumieres(piece.id, 2, 1)).toEqual([]);
+    expect(lumieres(halle.id, 5, 0.5)).toHaveLength(2);
+    expect(lumieres(halle.id, 5, 0)).toHaveLength(1);
+  });
+  it('une salle à colonnes a partout la même clarté, d’où que vienne la lampe', () => {
+    let n = 0;
+    const id = (g: string): string => `${g}-${++n}`;
+    const coins = [[0, 0], [4, 0], [9, 0], [9, 5], [4, 5], [0, 5]].map(([x, y]) => ({ id: id('coin'), x: x!, y: y! }));
+    const faire = (genre?: 'poteaux'): PlanMurs => accorder({
+      id: 'm', x: 0, y: 0, angle: 0, graine: 5, toit: 'chaume', pieces: [], ouvertures: [], coins, salles: [],
+      murs: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [1, 4]].map(([a, b], i) => ({ id: id('mur'), a: coins[a!]!.id, b: coins[b!]!.id, materiau: 'pierre', ...(i === 6 && genre && { genre }) })),
+    }, id, null, 'pierre');
+    const lire = (p: PlanMurs, i: number) => {
+      const s = p.salles[i]!;
+      const o = creerMaison(p, { opaciteToit: 0, piecesEclairees: [s.id], meubles: { [s.id]: creerMeuble('lanterne', i ? 6 : 2, 2, 0, { graine: 1 }) } });
+      return { ambiance: mur(o).lumieres!(NUIT).filter((l) => l.remplit).map((l) => l.intensite), lampe: o.filter((x) => x.couche === 'meuble').flatMap((x) => x.lumieres?.(NUIT) ?? []) };
+    };
+    const [a, b] = [lire(faire('poteaux'), 0), lire(faire('poteaux'), 1)];
+    expect(a.ambiance).toHaveLength(2);
+    expect(new Set([...a.ambiance, ...b.ambiance].map((x) => x.toFixed(9))).size).toBe(1);
+    expect(a.lampe).toHaveLength(2);
+    // Avec un vrai mur, rien ne passe.
+    expect(lire(faire(), 0).ambiance).toHaveLength(1);
+    expect(lire(faire(), 0).lampe).toHaveLength(1);
+  });
   it('une halle peut avoir un sol : toujours une halle, avec un sol de dehors et sans cadre de pièce', () => {
     const p = plan();
     for (const nom of ['pierre', 'gravier', 'parquet_royal', 'mosaique_lapis']) {

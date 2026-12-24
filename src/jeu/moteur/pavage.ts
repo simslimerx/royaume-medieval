@@ -1,14 +1,16 @@
-import type { Masque } from '../contrat';
+import type { Dallage, Masque } from '../contrat';
 import type { Boite } from '../../rendu/formes';
 import { COTE_CELLULE_BROUILLARD } from '../../carte/contrat';
 import { contientPlage } from '../../modele/masque';
 import type { Demande } from './atelier';
+import { type Ilot, cleIlots, ilotsSous, pourAtelier } from './dallages';
 import type { Etape } from './etapes';
 import type { Image } from './gl';
 
 /**
  * Le sol de la carte, en tuiles carrées attachées au monde. Chaque niveau double la finesse du précédent : une tuile
  * manquante est remplacée par le morceau correspondant d'une tuile plus grossière. Seul ce qui est visible est demandé.
+ * Les sols peints dehors sont peints DANS ces tuiles : ils arrivent avec l'herbe, sans couture, et sous toutes les ombres.
  */
 
 /** Côté utile d'une tuile, en pixels ; un pixel de bord en plus tout autour, pour des raccords invisibles. */
@@ -108,8 +110,47 @@ export class Pavage {
     private readonly sources: Sources,
   ) {}
 
+  private dallages: readonly Dallage[] = [];
+  /** Îlots de sol peint sous chaque tuile, tant que rien ne change. */
+  private dessous = new Map<string, { ilots: readonly Ilot[]; cle: string }>();
+  /** Dernière image eue pour chaque place : elle reste montrée pendant qu'on repeint la tuile avec son nouveau sol. */
+  private readonly dernieres = new Map<string, string>();
+
+  poserDallages(dallages: readonly Dallage[] = []): void {
+    if (dallages === this.dallages || (!dallages.length && !this.dallages.length)) return;
+    this.dallages = dallages;
+    this.dessous = new Map();
+  }
+  private sousTuile(n: number, i: number, j: number): { ilots: readonly Ilot[]; cle: string } {
+    const id = `${n}/${i}/${j}`;
+    let q = this.dessous.get(id);
+    if (!q) {
+      const c = TUILE_SOL / n;
+      const ilots = ilotsSous(this.dallages, { x0: i * c, y0: j * c, x1: (i + 1) * c, y1: (j + 1) * c });
+      this.dessous.set(id, (q = { ilots, cle: cleIlots(ilots) }));
+    }
+    return q;
+  }
+
   cle(famille: 'sol' | 'ancien', niveau: number, i: number, j: number, climat: string): string {
-    return `T${this.nom}|${famille}|${niveau}|${i}|${j}|${climat}`;
+    const nue = `T${this.nom}|${famille}|${niveau}|${i}|${j}|${climat}`;
+    return famille === 'sol' && this.dallages.length ? nue + this.sousTuile(niveau, i, j).cle : nue;
+  }
+
+  /** L'image d'une tuile ; à défaut, celle d'avant le dernier coup de pinceau (`vieille`). */
+  private chercher(famille: 'sol' | 'ancien', n: number, i: number, j: number, etape: Etape): { image: Image; vieille: boolean } | undefined {
+    const cle = this.cle(famille, n, i, j, etape.cle);
+    const image = this.sources.lire(cle);
+    if (famille === 'ancien') return image && { image, vieille: false };
+    const place = `${n}/${i}/${j}/${etape.cle}`;
+    if (image) {
+      this.dernieres.set(place, cle);
+      if (this.dernieres.size > 6000) this.dernieres.clear();
+      return { image, vieille: false };
+    }
+    const avant = this.dernieres.get(place);
+    const vieille = avant && avant !== cle ? this.sources.lire(avant) : undefined;
+    return vieille && { image: vieille, vieille: true };
   }
 
   /**
@@ -122,13 +163,16 @@ export class Pavage {
     let inexactes = 0;
     const [cx, cy] = [(zone.x0 + zone.x1) / 2, (zone.y0 + zone.y1) / 2];
     const portee = Math.max(1, Math.hypot(zone.x1 - zone.x0, zone.y1 - zone.y0) / 2);
-    const demander = (n: number, i: number, j: number, p: number): Image | undefined => {
-      const cle = this.cle(famille, n, i, j, etape.cle);
-      const image = this.sources.lire(cle);
-      if (!image) this.sources.vouloir(cle, p, () => ({ type: 'tuile', cle, famille, niveau: n, i, j, climat: etape.climat }));
-      return image;
+    const demander = (n: number, i: number, j: number, p: number): { image: Image; vieille: boolean } | undefined => {
+      const q = this.chercher(famille, n, i, j, etape);
+      if (!q || q.vieille) {
+        const cle = this.cle(famille, n, i, j, etape.cle);
+        const ilots = famille === 'sol' && this.dallages.length ? this.sousTuile(n, i, j).ilots : [];
+        this.sources.vouloir(cle, p, () => ({ type: 'tuile', cle, famille, niveau: n, i, j, climat: etape.climat, ...(ilots.length && { ilots: pourAtelier(ilots) }) }));
+      }
+      return q;
     };
-    const lire = (n: number, i: number, j: number, e = etape): Image | undefined => this.sources.lire(this.cle(famille, n, i, j, e.cle));
+    const lire = (n: number, i: number, j: number, e = etape): Image | undefined => this.chercher(famille, n, i, j, e)?.image;
     const plusBas = NIVEAUX[famille][0]!;
     const plusHaut = NIVEAUX[famille][NIVEAUX[famille].length - 1]!;
     const poser = (id: string, image: Image, r: Boite, n: number, i: number, j: number, exacte: boolean): void => {
@@ -139,12 +183,12 @@ export class Pavage {
       if (ignorer(r)) continue;
       const id = `${niveau}/${i},${j}`;
       const loin = Math.hypot((r.x0 + r.x1) / 2 - cx, (r.y0 + r.y1) / 2 - cy) / portee;
-      const image = demander(niveau, i, j, priorite + Math.min(1, loin) * 0.15);
-      if (image) {
-        poser(id, image, r, niveau, i, j, true);
+      const la = demander(niveau, i, j, priorite + Math.min(1, loin) * 0.15);
+      if (!la || la.vieille) inexactes++;
+      if (la) {
+        poser(id, la.image, r, niveau, i, j, !la.vieille);
         continue;
       }
-      inexactes++;
       // On vient de reculer : quatre tuiles plus fines valent celle qui manque.
       if (niveau * 2 <= plusHaut) {
         const filles = [0, 1, 2, 3].map((k) => ({ i: i * 2 + (k & 1), j: j * 2 + (k >> 1) }));
@@ -161,7 +205,7 @@ export class Pavage {
         a = Math.floor(a / 2);
         b = Math.floor(b / 2);
         // Une tuile deux fois plus grossière en remplace quatre : l’écran est presque net en quatre fois moins de temps.
-        const parent = n === Math.max(plusBas, niveau / 2) ? demander(n, a, b, priorite - 0.3) : lire(n, a, b);
+        const parent = n === Math.max(plusBas, niveau / 2) ? demander(n, a, b, priorite - 0.3)?.image : lire(n, a, b);
         if (!parent) continue;
         poser(id, parent, r, n, a, b, false);
         trouve = true;
@@ -175,7 +219,7 @@ export class Pavage {
   /** Une zone est-elle entièrement couverte à ce niveau ? */
   complet(famille: 'sol' | 'ancien', zone: Boite, niveau: number, etape: Etape, ignorer: (r: Boite) => boolean): boolean {
     if (!(NIVEAUX[famille] as readonly number[]).includes(niveau)) return false;
-    return casesTuiles(zone, niveau, this.cote).every(({ i, j, r }) => ignorer(r) || !!this.sources.lire(this.cle(famille, niveau, i, j, etape.cle)));
+    return casesTuiles(zone, niveau, this.cote).every(({ i, j, r }) => ignorer(r) || !!this.chercher(famille, niveau, i, j, etape));
   }
 
   /**
@@ -185,7 +229,7 @@ export class Pavage {
   niveauUni(famille: 'sol' | 'ancien', zone: Boite, voulu: number, deja: number, etape: Etape, ignorer: (r: Boite) => boolean): number {
     if (deja === voulu) {
       const cases = casesTuiles(zone, voulu, this.cote).filter(({ r }) => !ignorer(r));
-      const la = cases.filter(({ i, j }) => this.sources.lire(this.cle(famille, voulu, i, j, etape.cle))).length;
+      const la = cases.filter(({ i, j }) => this.chercher(famille, voulu, i, j, etape)).length;
       // Sauf si l'on a sauté ailleurs : presque rien n'est là.
       if (la * 2 >= cases.length) return voulu;
     }

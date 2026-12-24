@@ -1,5 +1,5 @@
 import { type OuverturePlacee, type PlanMaison, SANS_SOL, type SegmentMur, contoursExterieurs, estEnMurs, noeudsMur, placerOuvertures, segmentsMur } from '../../modele/plan';
-import { estHalle, facade } from '../../modele/halles';
+import { espaceDe, estHalle, facade } from '../../modele/halles';
 import { solsDedans } from '../../modele/sols-dedans';
 import { contourSalle, dansPolygone } from '../../modele/segments-graphe';
 import { hacher } from '../alea';
@@ -10,6 +10,7 @@ import { solDeHalle } from '../exterieur/dallages';
 import { clarte, lumiereAmbiance } from '../lumieres';
 import { PALETTE, alpha, varierDe } from '../palette';
 import { ombreContact, ombreVolume, placer } from '../volume';
+import { vacillement } from '../pipeline';
 import { bordsDe, calculerToit, decalerCotes, retirer } from './geometrie-toit';
 import { dessinerMur, dessinerPoteau, dessinerSabliere, emprisePoteau, emprisesMur, epaisseurDe, hauteurDe, materiauMur, poteaux, tracerMurs } from './murs';
 import { dessinerFenetre, dessinerLueurFenetre, dessinerPerron, dessinerPorte, dessinerVantaux, devant, lueurs } from './ouvertures';
@@ -17,6 +18,7 @@ import { empriseSaillie, lueurDe, modeleFenetre, modelePorte, toitSaillie } from
 import { murDeNuit } from './murs-riches';
 import { dessinerRevetement, dessinerSol } from './sols';
 import { peindreMorceaux } from './sols-peints';
+import { reculCoude } from './textures-riches';
 import { toitBrillant, toitDeNuit } from './toits-riches';
 import { dessinerCheminee, dessinerFumee, dessinerToit, materiauToit, ombreToit } from './toit';
 import { type EtatOuverture, emprisesBattants, ombreVantaux, passage } from './vantaux';
@@ -98,6 +100,42 @@ function ombreDouce(ctx: CanvasRenderingContext2D, contour: readonly Vec[], debo
   }
 }
 
+/** La salle, et celles dont seuls des poteaux la séparent. */
+function reliees(plan: PlanMaison, salles: readonly SalleRendue[], id: string): SalleRendue[] {
+  const espace = estEnMurs(plan) ? espaceDe(plan, id) : null;
+  return salles.filter((s) => s.id === id || espace?.has(s.id));
+}
+
+/** Portée de la lanterne d'une halle au-delà de son toit fermé (m) : la même que dans le moteur du jeu (`LUEUR_HALLE`). */
+const LUEUR_HALLE = 3.4;
+
+/** Ce que couvre le toit, d'un seul tenant, dans le repère de la maison. Une cour tourne dans l'autre sens : elle reste sombre. */
+function emprisesToit(plan: PlanMaison): Vec[][] {
+  const tours = contoursExterieurs(segmentsMur(plan));
+  const sens = Math.sign(aire(tours.reduce((a, b) => (Math.abs(aire(b)) > Math.abs(aire(a)) ? b : a), tours[0] ?? [])));
+  return tours.filter((c) => Math.sign(aire(c)) === sens).map((c) => decaler(c, materiauToit(plan.toit).debord));
+}
+
+/** La lanterne d'une halle au toit fermé : on ne la voit plus, mais elle éclaire l'herbe au-delà de l'égout. */
+function autourDuToit(l: Lumiere, toits: readonly Vec[][], temps: number): Lumiere {
+  const bord = Math.max(0, ...toits.map((c) => reculCoude(c, l)));
+  const portee = Math.max(l.rayon, bord + LUEUR_HALLE);
+  // Au pied du toit, il en reste la même part, que la halle soit petite ou grande.
+  const u = (bord / portee) ** 2;
+  const reste = (1 - u) ** 2 / (1 + 5 * u);
+  // C'est une lumière du dehors : une découpe qui scintille passerait pour celle d'une pièce. Le vacillement est donc fait ici.
+  const v = vacillement(l, temps);
+  const b = boite([...toits.flat(), { x: l.x - portee * 1.3, y: l.y - portee * 1.3 }, { x: l.x + portee * 1.3, y: l.y + portee * 1.3 }]);
+  const coin = { x: b.x0 - 1, y: b.y0 - 1 };
+  // Un grand carré percé des toits, d'un seul trait : chaque trou tourne à l'envers.
+  const decoupe = [coin, { x: b.x1 + 1, y: coin.y }, { x: b.x1 + 1, y: b.y1 + 1 }, { x: coin.x, y: b.y1 + 1 }, coin];
+  for (const c of toits) {
+    const trou = aire(c) > 0 ? [...c].reverse() : c;
+    decoupe.push(...trou, trou[0]!, coin);
+  }
+  return { ...l, scintille: false, decoupe, rayon: portee * (0.5 + 0.5 * v), intensite: Math.min(1.9, Math.max(l.intensite, (0.75 * l.intensite) / reste)) * v };
+}
+
 /** Ombre au pied de plusieurs formes qui se touchent, sans double épaisseur aux jonctions. */
 function ombreAuPied(ctx: CanvasRenderingContext2D, formes: readonly Vec[][], largeur: number, force: number): void {
   if (!formes.length) return;
@@ -144,13 +182,18 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
     return decalerCotes(piece.contour, d);
   };
   const interieurs = salles.map((s) => auMur(s.id, -1));
-  /** Clarté d'une salle : la somme de ses sources, si quelqu'un y veille. */
+  /**
+   * Clarté d'une salle : la somme de ses sources, si quelqu'un y veille. Des salles que seuls des poteaux séparent n'en font qu'une :
+   * mêmes sources, surfaces ajoutées.
+   */
   const clair = (id: string | undefined, env: Env): number => {
-    const i = salles.findIndex((s) => s.id === id);
-    if (i < 0 || !eclairees.has(id!)) return 0;
-    const sources = salles[i]!.pieces.flatMap((p) => (options.meubles?.[p] ?? []).flatMap((o) => o.lumieres?.(env) ?? []));
-    return sources.length ? clarte(sources, Math.abs(aire(interieurs[i]!))) : 0;
+    if (id === undefined) return 0;
+    const ensemble = reliees(plan, salles, id);
+    const sources = ensemble.filter((s) => eclairees.has(s.id)).flatMap((s) => s.pieces.flatMap((p) => (options.meubles?.[p] ?? []).flatMap((o) => o.lumieres?.(env) ?? [])));
+    return sources.length ? clarte(sources, ensemble.reduce((t, s) => t + Math.abs(aire(interieurs[salles.indexOf(s)]!)), 0)) : 0;
   };
+  /** Les salles où l'on veille, et celles où leur lumière entre entre les poteaux. */
+  const claires = new Set([...eclairees].flatMap((id) => [id, ...reliees(plan, salles, id).map((s) => s.id)]));
   const e0 = materiauMur(plan.pieces[0]?.mur ?? segments[0]?.mur ?? 'bois');
   // decaler() agrandit : pour une cour intérieure, c'est l'inverse qu'on veut.
   const dehors = segments.some((s) => s.type === 'exterieur' && s.genre === 'poteaux') ? [] : contoursExterieurs(segments).map((c) => decaler(c, (Math.sign(aire(c)) * e0.epaisseur) / 2));
@@ -278,7 +321,7 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
     lumieres(env) {
       const res: Lumiere[] = [];
       // Lueur d'ambiance ; les taches vives viennent des meubles eux-mêmes. Le toit les cache, mais pas ce qui sort par les ouvertures.
-      for (const id of eclairees) {
+      for (const id of claires) {
         const force = clair(id, env) * (1 - opacite);
         // Sous une halle, rien n'arrête la lumière : pas de lueur enfermée entre des murs.
         if (!cache && force > 0 && !estHalle(plan, id)) res.push(lumiereAmbiance(auMur(id, 1, 0), force));
@@ -357,18 +400,30 @@ export function creerVantaux(plan: PlanMaison, etats: Readonly<Record<string, Et
 
 /**
  * Pose dans la maison des objets donnés dans SON repère (meubles, tapis). Leurs lumières restent
- * enfermées dans la salle de `pieceId`, et disparaissent sous un toit opaque. `allume` : quelqu'un veille dans la pièce.
+ * enfermées dans la salle de `pieceId` et celles que des poteaux y relient, et disparaissent sous un toit opaque, sauf autour d'une halle. `allume` : quelqu'un veille dans la pièce.
  * Préférer l'option `meubles` de `creerMaison`, qui règle aussi la clarté de la pièce.
  */
 export function meublerMaison(plan: PlanMaison, pieceId: string, objets: readonly ObjetScene[], opaciteToit = 0, allume = true): ObjetScene[] {
-  const piece = sallesDe(plan).find((s) => s.id === pieceId || s.pieces.includes(pieceId));
-  if (!piece || opaciteToit > 0.997) return [];
+  const salles = sallesDe(plan);
+  const piece = salles.find((s) => s.id === pieceId || s.pieces.includes(pieceId));
+  if (!piece) return [];
+  const halle = estHalle(plan, piece.id);
+  const cache = opaciteToit > 0.997;
+  if (cache && !(halle && allume)) return [];
+  const toits = halle && opaciteToit > 0.003 ? emprisesToit(plan) : [];
+  const ouvertes = reliees(plan, salles, piece.id);
   return objets.map((o) => {
-    const enferme = Object.create(o) as ObjetScene;
+    // Sous un toit fermé, il ne reste d'une halle que la lumière de ses lampes.
+    const enferme: ObjetScene = cache ? { couche: o.couche, dessiner: () => undefined } : (Object.create(o) as ObjetScene);
     if (!allume) {
       enferme.lumieres = undefined;
       enferme.dessiner = (ctx, env) => o.dessiner(ctx, { ...env, eteint: true });
-    } else if (o.lumieres) enferme.lumieres = (env) => o.lumieres!(env).map((l) => ({ ...l, intensite: l.intensite * (1 - opaciteToit), ...(estHalle(plan, piece.id) ? {} : { decoupe: l.decoupe ?? piece.contour }) }));
+    } else if (o.lumieres) enferme.lumieres = (env) => o.lumieres!(env).flatMap((l): Lumiere[] => {
+      const dessous = { ...l, intensite: l.intensite * (1 - opaciteToit) };
+      if (!halle) return l.decoupe ? [dessous] : ouvertes.map((s) => ({ ...dessous, decoupe: s.contour }));
+      const autour = toits.length ? autourDuToit(l, toits, env.temps) : null;
+      return [...(cache ? [] : [dessous]), ...(autour ? [{ ...autour, intensite: autour.intensite * opaciteToit }] : [])];
+    });
     return placer(enferme, plan.x, plan.y, plan.angle);
   });
 }

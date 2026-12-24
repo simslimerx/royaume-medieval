@@ -1,3 +1,4 @@
+import type { Boite } from '../../rendu/formes';
 /**
  * Tout ce qui parle à la carte graphique (WebGL 2) : programmes, textures, surfaces de travail.
  *
@@ -175,7 +176,7 @@ export type Passe = keyof typeof PASSES;
 const VS_LUMIERE = (passe: Passe): string => `${ENTETE}
 layout(location=0) in vec2 aPos;    // sommet (m), ou coin du carré (-1..1)
 layout(location=1) in vec2 aSens;   // de combien pousser le bord, par mètre
-layout(location=2) in vec2 aBord;   // distance au bord (m), forme : 0 carré, 1 découpe
+layout(location=2) in vec2 aBord;   // distance au bord (m ; négatif : dedans, loin du bord), forme : 0 carré, 1 découpe
 layout(location=3) in vec4 aLampe;  // centre, rayon, intensité
 layout(location=4) in vec4 aNature; // part qui remplit, dedans, numéro de flamme (-1 : fixe), distance du centre au bord
 layout(location=5) in vec4 aTeinte; // couleur, part qui passe
@@ -198,7 +199,7 @@ void main() {
   if (decoupe != (aNature.x > 0. || portee > aNature.w)) return;
   if (max(max(a.y, b.y), plein.x) <= .004) return;
   vec2 p = decoupe ? aPos + aSens * (.5 / uPx) : aLampe.xy + aPos * portee;
-  vBord = decoupe ? (aBord.x > 0. ? aBord.x * uPx : -.5) : 99.;
+  vBord = decoupe ? (aBord.x > 0. ? aBord.x * uPx : aBord.x < 0. ? .5 : -.5) : 99.;
   vCentre = p - aLampe.xy; vForces = vec4(a, b); vPlein = plein;
   gl_Position = vec4(p * uCamera.xy + uCamera.zw, 0., 1.);
 }`;
@@ -384,9 +385,11 @@ export class Atelier3D {
 
   /** Tampon de service pour lire une image et la recopier ailleurs. */
   readonly copieur: WebGLFramebuffer;
+  private readonly reducteur: WebGLFramebuffer;
 
   constructor(readonly gl: GL) {
     this.copieur = gl.createFramebuffer();
+    this.reducteur = gl.createFramebuffer();
     this.image = compiler(gl, VS_IMAGE, FS_IMAGE);
     this.ecran = { jour: compiler(gl, VS_ECRAN, FS_ECRAN('jour')), sombre: compiler(gl, VS_ECRAN, FS_ECRAN('sombre')), eclaire: compiler(gl, VS_ECRAN, FS_ECRAN('eclaire')) };
     this.ombre = compiler(gl, VS_OMBRE, FS_OMBRE);
@@ -437,6 +440,24 @@ export class Atelier3D {
     const { gl } = this;
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  }
+
+  /** Refait les réductions d'une partie seulement de la texture : tout refaire coûterait des millions de pixels par retouche. */
+  reduireZone(tex: WebGLTexture, z: Boite, l: number, h: number, niveaux: number): void {
+    const { gl } = this;
+    const pas = 1 << niveaux;
+    const [x0, y0] = [Math.floor(z.x0 / pas) * pas, Math.floor(z.y0 / pas) * pas];
+    const [x1, y1] = [Math.min(l, Math.ceil(z.x1 / pas) * pas), Math.min(h, Math.ceil(z.y1 / pas) * pas)];
+    gl.disable(gl.SCISSOR_TEST);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.copieur);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.reducteur);
+    for (let n = 1; n <= niveaux; n++) {
+      gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, n - 1);
+      gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, n);
+      const [a, b] = [1 << (n - 1), 1 << n];
+      gl.blitFramebuffer(x0 / a, y0 / a, x1 / a, y1 / a, x0 / b, y0 / b, x1 / b, y1 / b, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
   surface(lisse: boolean): Surface {

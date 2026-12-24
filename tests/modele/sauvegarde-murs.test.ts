@@ -84,7 +84,7 @@ describe('aller-retour', () => {
 
   it('n’écrit que ce qui fait foi', () => {
     const b = brut(riche());
-    expect(b.version).toBe(3);
+    expect(b.version).toBe(4);
     for (const m of [...b.maisons, ...b.enceintes]) expect([m['pieces'], Array.isArray(m['murs'])]).toEqual([undefined, true]);
   });
 

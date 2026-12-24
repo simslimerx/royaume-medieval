@@ -4,6 +4,7 @@ import type { Vec } from '../rendu/contrat';
 import { etatInitial } from './etat';
 import { projeter } from './geometrie';
 import { rognerDallages } from './dallage';
+import { accorderPonts } from './tabliers';
 import { batisAutour, meublesDehorsAutour, objetsAutour, tracesAutour } from './index-spatial';
 import { type Case, ajouterPlages, boiteMasque, casesDes, contientCase, difference, garderReferences, masqueRectangle, masqueVide, morceaux, nombreCases, plagesDe, retirerPlages } from './masque';
 import { PHRASES_SAUVAGES, constructible, coteBrouillard, coteDe, estAMoi, estBuisson, genererCarte, sauvageDe, sauvagesPres } from './monde';
@@ -169,7 +170,7 @@ export function rendreTerrain(etat: EtatJeu, cases: Iterable<Case>): ResultatDet
     meublesDehorsAutour(etat, rendues).map((meuble) => (meuble.maisonId === null && !horsDeChezSoi(etat, { meuble }) ? horsDeChezSoi(suivant, { meuble }) : null)).find(Boolean) ??
     tracesAutour(etat, rendues).map((trace) => horsDeChezSoi(suivant, { trace })).find(Boolean);
   if (occupant) return echec('Quelque chose est posé sur cette partie du terrain.', occupant);
-  const rogne = rognerDallages(suivant);
+  const rogne = accorderPonts(rognerDallages(suivant));
   return { ok: true, etat: rogne, ...(rogne !== suivant && { avis: 'Le sol peint sur cette partie est parti avec le terrain.' }) };
 }
 const masqueDe = (plages: ReadonlyMap<number, readonly number[]>, hauteur: number): (readonly number[])[] => Array.from({ length: hauteur }, (_, y) => plages.get(y) ?? []);

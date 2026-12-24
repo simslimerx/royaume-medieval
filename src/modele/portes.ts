@@ -1,5 +1,5 @@
 import { OUVERTURES } from '../donnees/ouvertures';
-import type { Cible, EtatJeu, EtatPorte } from '../jeu/contrat';
+import type { Cible, EtatJeu, EtatPorte, Portail } from '../jeu/contrat';
 import { hacher } from '../rendu/alea';
 import type { Vec } from '../rendu/contrat';
 import { COUCHER, LEVER } from '../rendu/env';
@@ -8,6 +8,7 @@ import { batis, boiteMaison, contoursMonde, maisonDe, pieceSous, remplacerMaison
 import { contient, distance, fois, plus, projeter, versMonde } from './geometrie';
 import { batisAutour, boitePoint } from './index-spatial';
 import { type Habitude, type HabitudeVolets, type Ouverture, type OuverturePlacee, type PlanMaison, estEnMurs, placerOuvertures, segmentsMur } from './plan';
+import { habitudePortail, trouverPortail } from './portails';
 import { INTROUVABLE, type ResultatDetaille, echec, surPlace } from './resultat';
 
 /**
@@ -67,7 +68,9 @@ export interface Moment {
 }
 /** Une porte ou des volets, à un moment donné. */
 export interface BattantLu {
-  genre: 'porte' | 'volet';
+  /** Un portail de clôture n'a ni maison ni pièce : `maisonId` et `pieceId` sont vides. */
+  genre: 'porte' | 'volet' | 'portail';
+  /** Identifiant de l'ouverture, ou du portail. */
   ouvertureId: string;
   maisonId: string;
   pieceId: string;
@@ -151,8 +154,23 @@ function trouver(etat: EtatJeu, ouvertureId: string): { maison: PlanMaison; o: O
   }
   return null;
 }
-/** État d'une porte ou de volets ; null pour une fenêtre sans volets ou une ouverture inconnue. */
+// ── Portails des clôtures.
+
+type EtatPortail = 'ouvert' | 'ferme' | 'barre';
+const portailSelon = (p: Portail, heure: number): EtatPortail => { const h = habitudePortail(p); return h === 'nuit' ? (faitNuit(heure) ? 'barre' : 'ouvert') : h; };
+function lirePortail(etat: EtatJeu, p: Portail, heure = etat.horloge.heure): BattantLu {
+  const e = etat.portes?.[p.id];
+  const ici: EtatPortail = e ? (e.ouverte ? 'ouvert' : e.barree ? 'barre' : 'ferme') : portailSelon(p, heure);
+  return { genre: 'portail', ouvertureId: p.id, maisonId: '', pieceId: '', exterieure: true, ouverte: ici === 'ouvert', barree: ici === 'barre', surface: p.largeur * HAUTEUR.volet };
+}
+/** Tous les portails, tels que le dessin les veut : 0 fermé, 1 ouvert. */
+export const etatsPortails = (etat: EtatJeu, heure?: number): EtatsOuvertures =>
+  Object.fromEntries(etat.traces.flatMap((t) => (t.portails ?? []).map((p) => { const b = lirePortail(etat, p, heure); return [p.id, { ouverture: b.ouverte ? 1 : 0, barree: b.barree }] as const; })));
+
+/** État d'une porte, d'un portail ou de volets ; null pour une fenêtre sans volets ou une ouverture inconnue. */
 export function battantDe(etat: EtatJeu, ouvertureId: string, moment: Moment = {}): BattantLu | null {
+  const x = trouverPortail(etat, ouvertureId);
+  if (x) return lirePortail(etat, x.portail, moment.heure);
   const t = trouver(etat, ouvertureId);
   return t && lire(etat, t.maison, [t.o], moment)[0]!;
 }
@@ -214,6 +232,18 @@ function avecPorte(etat: EtatJeu, id: string, p: EtatPorte | null): EtatJeu {
   const { [id]: _avant, ...autres } = etat.portes ?? {};
   return { ...etat, portes: p ? { ...autres, [id]: p } : autres };
 }
+/** Met un portail dans cet état. Si c'est celui de son habitude, il la suit de nouveau. */
+function reglerPortail(etat: EtatJeu, id: string, voulu: EtatPortail | ((b: BattantLu) => EtatPortail | string)): ResultatDetaille | null {
+  const x = trouverPortail(etat, id);
+  if (!x) return null;
+  const v = typeof voulu === 'function' ? voulu(lirePortail(etat, x.portail)) : voulu;
+  const cible: Cible = { genre: 'trace', traceId: x.trace.id };
+  if (v !== 'ouvert' && v !== 'ferme' && v !== 'barre') return echec(v);
+  const b = lirePortail(etat, x.portail);
+  if (v === (b.ouverte ? 'ouvert' : b.barree ? 'barre' : 'ferme')) return surPlace(etat, cible);
+  return { ok: true, etat: avecPorte(etat, id, v === portailSelon(x.portail, etat.horloge.heure) ? null : v === 'ouvert' ? { ouverte: true } : { barree: v === 'barre' }), cible };
+}
+const PORTAIL_BARRE = 'Ce portail est barré : débarre-le d’abord.';
 function changer(etat: EtatJeu, id: string, faire: (b: BattantLu, aMoi: boolean) => EtatJeu | string): ResultatDetaille {
   const t = trouver(etat, id);
   if (!t) {
@@ -230,27 +260,27 @@ const PAS_A_TOI = 'Cette maison n’est pas à toi : ses habitants décident.';
 
 /** Ouvre une porte ou des volets. Une porte barrée doit d'abord être débarrée. */
 export const ouvrirBattant = (etat: EtatJeu, ouvertureId: string): ResultatDetaille =>
-  changer(etat, ouvertureId, (b, aMoi) => {
+  reglerPortail(etat, ouvertureId, (b) => (b.barree ? PORTAIL_BARRE : 'ouvert')) ?? changer(etat, ouvertureId, (b, aMoi) => {
     if (b.ouverte) return etat;
     if (b.genre === 'volet') return aMoi ? { ...etat, volets: { ...etat.volets, [ouvertureId]: 'ouvert' } } : PAS_A_TOI;
     return b.barree ? 'Cette porte est barrée : débarre-la d’abord.' : avecPorte(etat, ouvertureId, { ouverte: true });
   });
 /** Ferme une porte, qui suit de nouveau l'habitude de la maison ; ou des volets, jusqu'au matin. */
 export const fermerBattant = (etat: EtatJeu, ouvertureId: string): ResultatDetaille =>
-  changer(etat, ouvertureId, (b, aMoi) => {
+  reglerPortail(etat, ouvertureId, (b) => (b.barree ? 'barre' : 'ferme')) ?? changer(etat, ouvertureId, (b, aMoi) => {
     if (!b.ouverte) return etat;
     if (b.genre === 'volet') return aMoi ? { ...etat, volets: { ...etat.volets, [ouvertureId]: 'ferme' } } : PAS_A_TOI;
     return avecPorte(etat, ouvertureId, null);
   });
 /** Barre une porte ; ouverte, elle se ferme. */
 export const barrerPorte = (etat: EtatJeu, ouvertureId: string): ResultatDetaille =>
-  changer(etat, ouvertureId, (b, aMoi) => (b.genre === 'volet' ? PAS_DES_VOLETS : !aMoi ? PAS_A_TOI : etat.portes?.[ouvertureId]?.barree ? etat : avecPorte(etat, ouvertureId, { barree: true })));
+  reglerPortail(etat, ouvertureId, 'barre') ?? changer(etat, ouvertureId, (b, aMoi) => (b.genre === 'volet' ? PAS_DES_VOLETS : !aMoi ? PAS_A_TOI : etat.portes?.[ouvertureId]?.barree ? etat : avecPorte(etat, ouvertureId, { barree: true })));
 /** Débarre une porte, qui reste fermée, jusqu'à ce que quelqu'un y passe ou qu'on règle l'habitude. */
 export const debarrerPorte = (etat: EtatJeu, ouvertureId: string): ResultatDetaille =>
-  changer(etat, ouvertureId, (b, aMoi) => (b.genre === 'volet' ? PAS_DES_VOLETS : !b.barree ? etat : aMoi ? avecPorte(etat, ouvertureId, { barree: false }) : PAS_A_TOI));
+  reglerPortail(etat, ouvertureId, (b) => (b.ouverte ? 'ouvert' : 'ferme')) ?? changer(etat, ouvertureId, (b, aMoi) => (b.genre === 'volet' ? PAS_DES_VOLETS : !b.barree ? etat : aMoi ? avecPorte(etat, ouvertureId, { barree: false }) : PAS_A_TOI));
 /** Un toucher en mode Regarder : ouvre ce qui est fermé, ferme ce qui est ouvert. Chez soi, une porte barrée est débarrée du même geste. */
 export const basculerBattant = (etat: EtatJeu, ouvertureId: string): ResultatDetaille =>
-  changer(etat, ouvertureId, (b, aMoi) => {
+  reglerPortail(etat, ouvertureId, (b) => (b.ouverte ? 'ferme' : 'ouvert')) ?? changer(etat, ouvertureId, (b, aMoi) => {
     if (b.barree) return aMoi ? avecPorte(etat, ouvertureId, { ouverte: true }) : 'Cette porte est barrée, et cette maison n’est pas à toi.';
     const r = (b.ouverte ? fermerBattant : ouvrirBattant)(etat, ouvertureId);
     return r.ok ? r.etat : r.raison;
@@ -296,8 +326,18 @@ export interface Passant {
 /** Est-il chez lui dans cette maison ? Son propriétaire, ou quelqu'un qui y habite. */
 export const estHabitant = (maison: PlanMaison, passant: Passant): boolean => passant.maisonId === maison.id || proprietaireDe(maison) === passant.id;
 
+/** Le joueur, ou quelqu'un qui loge dans une de ses maisons. */
+function estDesMiens(etat: EtatJeu, passant: Passant): boolean {
+  if (passant.id === PROPRIETAIRE_JOUEUR) return true;
+  const logis = passant.maisonId ?? (etat.simulation?.personnes.find((g) => g.id === passant.id) as { maisonId?: string | null } | undefined)?.maisonId;
+  const m = logis ? maisonDe(etat, logis) : undefined;
+  return !!m && proprietaireDe(m) === PROPRIETAIRE_JOUEUR;
+}
 /** Peut-il passer cette porte à ce moment ? Un habitant toujours ; les autres, si elle n'est pas barrée. Faux si ce n'est pas une porte. */
 export function peutPasser(etat: EtatJeu, ouvertureId: string, passant: Passant, moment: Moment = {}): boolean {
+  const x = trouverPortail(etat, ouvertureId);
+  // Un portail est au joueur : barré, il n'arrête que les gens d'ailleurs.
+  if (x) return !lirePortail(etat, x.portail, moment.heure).barree || !!passant.dedans || estDesMiens(etat, passant);
   const t = trouver(etat, ouvertureId);
   // Un passage sans porte laisse entrer tout le monde.
   if (!t) return batis(etat).some((m) => m.ouvertures.some((o) => o.id === ouvertureId && !!o.libre));
@@ -306,9 +346,10 @@ export function peutPasser(etat: EtatJeu, ouvertureId: string, passant: Passant,
 }
 /** Quelqu'un passe : la porte est ouverte devant lui. Rend l'état lui-même si elle l'était, ou s'il ne peut pas passer. */
 export const ouvrirPour = (etat: EtatJeu, ouvertureId: string, passant: Passant, moment: Moment = {}): EtatJeu =>
-  etat.portes?.[ouvertureId]?.ouverte || !peutPasser(etat, ouvertureId, passant, moment) ? etat : avecPorte(etat, ouvertureId, { ouverte: true });
+  // Un portail fermé s'ouvre et se referme derrière lui : son état ne change pas.
+  trouverPortail(etat, ouvertureId) || etat.portes?.[ouvertureId]?.ouverte || !peutPasser(etat, ouvertureId, passant, moment) ? etat : avecPorte(etat, ouvertureId, { ouverte: true });
 /** Il est passé et referme : la porte suit de nouveau l'habitude de la maison, donc se rebarre s'il le faut. */
-export const refermerApres = (etat: EtatJeu, ouvertureId: string): EtatJeu => (etat.portes?.[ouvertureId] ? avecPorte(etat, ouvertureId, null) : etat);
+export const refermerApres = (etat: EtatJeu, ouvertureId: string): EtatJeu => (!trouverPortail(etat, ouvertureId) && etat.portes?.[ouvertureId] ? avecPorte(etat, ouvertureId, null) : etat);
 
 /**
  * À donner à `brancherPortes` de la simulation. Les volets n'y laissent entrer le froid que la nuit : le jour, on les ouvre
@@ -332,7 +373,7 @@ export const REGLES_PORTES = {
 // ───────────────────────────── Sauvegarde ─────────────────────────────
 
 /** Ce qu'on garde des portes et volets d'une sauvegarde : ceux qui existent encore, dans un état possible. */
-export function lireBattants(maisons: readonly PlanMaison[], portesBrutes: unknown, voletsBruts: unknown): Pick<EtatJeu, 'portes' | 'volets'> {
+export function lireBattants(maisons: readonly PlanMaison[], portesBrutes: unknown, voletsBruts: unknown, portails: readonly Portail[] = []): Pick<EtatJeu, 'portes' | 'volets'> {
   const table = (b: unknown): Record<string, unknown> | null => (typeof b === 'object' && b !== null ? (b as Record<string, unknown>) : null);
   const [bp, bv] = [table(portesBrutes), table(voletsBruts)];
   const portes: Record<string, EtatPorte> = {};
@@ -343,6 +384,11 @@ export function lireBattants(maisons: readonly PlanMaison[], portesBrutes: unkno
     else if (p?.['ouverte'] === true) portes[o.id] = { ouverte: true };
     const v = bv && Object.hasOwn(bv, o.id) && aDesVolets(o) ? bv[o.id] : null;
     if (v === 'ouvert' || v === 'ferme') volets[o.id] = v;
+  }
+  for (const { id } of portails) {
+    const p = bp && Object.hasOwn(bp, id) ? table(bp[id]) : null;
+    if (p?.['ouverte'] === true) portes[id] = { ouverte: true };
+    else if (p && typeof p['barree'] === 'boolean') portes[id] = { barree: p['barree'] };
   }
   return { ...(bp && { portes }), ...(bv && { volets }) };
 }

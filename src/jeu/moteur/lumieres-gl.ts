@@ -1,6 +1,7 @@
 import type { Lumiere, Vec } from '../../rendu/contrat';
 import { lireCouleur } from '../../rendu/palette';
 import { estDedans } from '../../rendu/pipeline';
+import { type Triangle, enConvexe, sommetsEntoures, trianguler } from './triangles';
 
 /**
  * Traduit les lumières de la scène en triangles, avec les mêmes règles que `rendreScene`.
@@ -14,6 +15,8 @@ export interface LumierePosee {
   l: Lumiere;
   /** Part qui passe (fondu d'un toit), 0..1. */
   part: number;
+  /** Places qu'elle n'éclaire pas : le toit fermé d'une halle, au-dessus de sa propre lanterne. Seulement sans `decoupe`. */
+  trous?: readonly (readonly Vec[])[];
 }
 
 export interface Plume {
@@ -36,17 +39,23 @@ export const FLAMMES_MAX = 128;
 /**
  * Écrit une lumière, sous deux formes entre lesquelles la carte choisit selon la portée du moment :
  *   - un carré autour du centre, quand la lampe tient dans sa découpe (ou n'en a pas) ;
- *   - sinon la découpe, convexe, en triangles du centre vers chaque côté : la distance au côté adoucit le bord.
+ *   - sinon la découpe. Convexe : des triangles du centre vers chaque côté, où la distance au côté adoucit le bord. En L, ou
+ *     percée de trous : l'intérieur en triangles pleins, et un liseré d'un pixel le long du bord pour l'adoucir.
  */
-export function ecrireLumiere(f: Plume, { l, part }: LumierePosee, flamme: number): void {
+export function ecrireLumiere(f: Plume, { l, part, trous }: LumierePosee, flamme: number): void {
   const [cr, cv, cb] = versRvb(l.couleur);
-  const d = l.decoupe;
+  const d = l.decoupe ?? (trous?.length ? carreDe(l, trous) : undefined);
   const remplit = d ? (l.remplit ?? 0) : 0;
-  const marge = d ? distanceAuBord(d, l) : 1e6;
+  // Une lampe à trous passe toujours par sa découpe.
+  const marge = trous?.length ? -1 : d ? distanceAuBord(d, l) : 1e6;
   const p = (x: number, y: number, sx: number, sy: number, bord: number, forme: number): void =>
     f.ajouter(x, y, sx, sy, bord, forme, l.x, l.y, l.rayon, l.intensite, remplit, estDedans(l) ? 1 : 0, l.scintille ? flamme % FLAMMES_MAX : -1, marge, cr, cv, cb, part);
   if (l.rayon > 0 && !remplit) for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]] as const) p(x, y, 0, 0, 0, 0);
   if (!d) return;
+  if (trous?.length || !enConvexe(d)) {
+    for (const t of remplir(d, trous ?? [])) for (const s of t) p(s.x, s.y, s.sx, s.sy, s.bord, 1);
+    return;
+  }
   const n = d.length;
   let gx = 0;
   let gy = 0;
@@ -68,23 +77,50 @@ export function ecrireLumiere(f: Plume, { l, part }: LumierePosee, flamme: numbe
   }
 }
 
-/** Distance signée d'un point au bord d'un polygone convexe : positive à l'intérieur. */
+/** Tout ce qu'elle peut toucher, trous compris : un trou qui dépasserait ne se découperait pas. */
+const carreDe = (l: Lumiere, trous: readonly (readonly Vec[])[]): Vec[] => {
+  const r = l.rayon * 1.26;
+  const [xs, ys] = [trous.flatMap((t) => t.map((p) => p.x)), trous.flatMap((t) => t.map((p) => p.y))];
+  const [x0, x1, y0, y1] = [Math.min(l.x - r, ...xs) - 1, Math.max(l.x + r, ...xs) + 1, Math.min(l.y - r, ...ys) - 1, Math.max(l.y + r, ...ys) + 1];
+  return [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
+};
+
+/** Bord d'un sommet : 0, au-dehors du liseré ; négatif, à l'intérieur (la carte y met une lumière entière). */
+interface SommetLumiere extends Vec {
+  sx: number;
+  sy: number;
+  bord: number;
+}
+const remplis = new WeakMap<readonly Vec[], SommetLumiere[][]>();
+function remplir(d: readonly Vec[], trous: readonly (readonly Vec[])[]): SommetLumiere[][] {
+  const vu = trous.length ? undefined : remplis.get(d);
+  if (vu) return vu;
+  const tours = sommetsEntoures(d, trous);
+  const dedans = (q: { p: Vec; n: Vec }): SommetLumiere => ({ ...q.p, sx: -q.n.x, sy: -q.n.y, bord: -1 });
+  const res: SommetLumiere[][] = trianguler(tours.map((t) => t.map((q) => q.p))).map((t: Triangle) => t.map(([i, k]) => dedans(tours[i]![k]!)));
+  for (const t of tours) t.forEach((a, i) => {
+    const b = t[(i + 1) % t.length]!;
+    const dehors = (q: { p: Vec; n: Vec }): SommetLumiere => ({ ...q.p, sx: q.n.x, sy: q.n.y, bord: 0 });
+    res.push([dedans(a), dedans(b), dehors(a)], [dehors(a), dedans(b), dehors(b)]);
+  });
+  if (!trous.length) remplis.set(d, res);
+  return res;
+}
+
+/** Distance signée d'un point au bord d'un polygone, convexe ou non : positive à l'intérieur. */
 export function distanceAuBord(poly: readonly Vec[], p: Vec): number {
-  let aire = 0;
-  for (let i = 0; i < poly.length; i++) {
-    const a = poly[i]!;
-    const b = poly[(i + 1) % poly.length]!;
-    aire += a.x * b.y - b.x * a.y;
-  }
-  const s = Math.sign(aire);
+  let dedans = false;
   let min = Infinity;
   for (let i = 0; i < poly.length; i++) {
     const a = poly[i]!;
     const b = poly[(i + 1) % poly.length]!;
-    const L = Math.hypot(b.x - a.x, b.y - a.y);
-    if (L > 1e-6) min = Math.min(min, (((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) / L) * s);
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) dedans = !dedans;
+    const [vx, vy] = [b.x - a.x, b.y - a.y];
+    const l2 = vx * vx + vy * vy;
+    const t = l2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / l2)) : 0;
+    min = Math.min(min, Math.hypot(a.x + vx * t - p.x, a.y + vy * t - p.y));
   }
-  return min;
+  return dedans ? min : -min;
 }
 
 /** Zone que la lumière peut toucher, vacillement et lueur pâlie compris. */

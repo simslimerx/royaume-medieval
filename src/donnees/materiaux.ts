@@ -15,6 +15,8 @@ export interface MateriauSol extends Materiau {
   texture: 'terre' | 'planches' | 'dalles' | 'carreaux' | 'parquet' | 'damier' | 'emailles' | 'marbre' | 'mosaique' | 'cabochons' | 'panneaux' | 'marqueterie' | 'marqueterie_doree' | 'dalles_polies' | 'marbres' | 'gravier' | 'paves';
   /** Largeur d'une planche, taille d'une dalle ou d'un carreau (m). */
   taille: number;
+  /** Coût d'un mètre à pied dehors, l'herbe valant 1 : plus c'est petit, plus on va vite. */
+  marche: number;
   /** Fait d'abord pour les cours et les allées : permis dans une pièce, mais le jeu ne l'y met pas de lui-même. */
   dehors?: true;
   /** Seconde couleur : pose en damier. */
@@ -84,23 +86,23 @@ export interface MateriauToit extends Materiau {
 const parId = <T extends { id: string }>(liste: T[]): Readonly<Record<string, T>> => Object.fromEntries(liste.map((m) => [m.id, m]));
 
 export const SOLS = parId<MateriauSol>([
-  { id: 'terre_battue', nom: 'Terre battue', niveau: 1, texture: 'terre', teinte: melanger(PALETTE.terre, PALETTE.terreClaire, 0.55), usure: 0.45, taille: 1 },
-  { id: 'gravier', nom: 'Gravier', niveau: 1, texture: 'gravier', teinte: '#c4b18d', usure: 0.3, taille: 0.1, dehors: true },
-  { id: 'bois', nom: 'Plancher de bois', niveau: 2, texture: 'planches', teinte: PALETTE.boisDore, usure: 0.35, taille: 0.27 },
-  { id: 'pierre', nom: 'Dalles de pierre', niveau: 3, texture: 'dalles', teinte: PALETTE.pierre, usure: 0.4, taille: 0.55, irregularite: 0.75 },
-  { id: 'brique', nom: 'Brique', niveau: 4, texture: 'carreaux', teinte: PALETTE.brique, usure: 0.45, taille: 0.2, decale: true },
-  { id: 'paves', nom: 'Pavés de pierre', niveau: 4, texture: 'paves', teinte: '#aba393', usure: 0.35, taille: 0.24, dehors: true },
-  { id: 'parquet', nom: 'Parquet ciré', niveau: 5, texture: 'parquet', teinte: '#c98a3e', teintes: ['#7d4a28'], usure: 0.2, taille: 0.62, bordure: 0.3 },
-  { id: 'carreaux', nom: 'Carreaux', niveau: 6, texture: 'cabochons', teinte: '#bd6d47', teintes: ['#383440', '#d8bf97'], usure: 0.35, taille: 0.5, bordure: 0.24 },
-  { id: 'damier', nom: 'Damier de pierre', niveau: 7, texture: 'damier', teinte: '#ddd3bd', teintes: ['#3d3842'], usure: 0.25, taille: 0.52, bordure: 0.36 },
-  { id: 'carreaux_emailles', nom: 'Carreaux émaillés à motifs', niveau: 7, texture: 'emailles', teinte: '#99422d', teintes: ['#d9a349', '#642a20'], usure: 0.25, taille: 0.4, bordure: 0.34 },
-  { id: 'parquet_panneaux', nom: 'Parquet à panneaux', niveau: 7, texture: 'panneaux', teinte: '#c08a50', teintes: ['#a87342', '#8f5d36'], usure: 0.2, taille: 1.05, bordure: 0.28 },
-  { id: 'dalles_cabochons', nom: 'Dalles polies à cabochons', niveau: 7, texture: 'dalles_polies', teinte: '#d9ccb0', teintes: ['#4a434c', '#a8957c'], usure: 0.2, taille: 0.86, bordure: 0.32 },
-  { id: 'marbre', nom: 'Marbre', niveau: 8, texture: 'marbre', teinte: PALETTE.marbre, teintes: ['#66806f', '#b06a5c', '#8f7c78', '#d8c4ac'], usure: 0.15, taille: 1.02, bordure: 0.3 },
-  { id: 'parquet_marquete', nom: 'Parquet marqueté', niveau: 8, texture: 'marqueterie', teinte: '#cfa264', teintes: ['#c08f52', '#a06a3c', '#6b4229'], usure: 0.15, taille: 0.9, bordure: 0.32 },
-  { id: 'mosaique_lapis', nom: 'Mosaïque de lapis-lazuli', niveau: 9, texture: 'mosaique', teinte: '#2a56a4', teintes: [PALETTE.or, '#6fa9cf', '#f0e4c4'], usure: 0.15, taille: 0.1, bordure: 0.5 },
-  { id: 'parquet_royal', nom: 'Parquet royal', niveau: 9, texture: 'marqueterie_doree', teinte: '#a45c38', teintes: ['#94502f', '#57301f', '#cf9d5c', PALETTE.or], usure: 0.1, taille: 1.25, bordure: 0.42 },
-  { id: 'marbre_couleurs', nom: 'Marbre de couleurs', niveau: 9, texture: 'marbres', teinte: '#e0d6c2', teintes: ['#7f9682', '#b07a68', '#c9b189', '#aaa08f', '#d3c6ad'], usure: 0.1, taille: 1.15, bordure: 0.4 },
+  { id: 'terre_battue', nom: 'Terre battue', niveau: 1, marche: 0.8, texture: 'terre', teinte: melanger(PALETTE.terre, PALETTE.terreClaire, 0.55), usure: 0.45, taille: 1 },
+  { id: 'gravier', nom: 'Gravier', niveau: 1, marche: 0.7, texture: 'gravier', teinte: '#c4b18d', usure: 0.3, taille: 0.1, dehors: true },
+  { id: 'bois', nom: 'Plancher de bois', niveau: 2, marche: 0.75, texture: 'planches', teinte: PALETTE.boisDore, usure: 0.35, taille: 0.27 },
+  { id: 'pierre', nom: 'Dalles de pierre', niveau: 3, marche: 0.6, texture: 'dalles', teinte: PALETTE.pierre, usure: 0.4, taille: 0.55, irregularite: 0.75 },
+  { id: 'brique', nom: 'Brique', niveau: 4, marche: 0.6, texture: 'carreaux', teinte: PALETTE.brique, usure: 0.45, taille: 0.2, decale: true },
+  { id: 'paves', nom: 'Pavés de pierre', niveau: 4, marche: 0.6, texture: 'paves', teinte: '#aba393', usure: 0.35, taille: 0.24, dehors: true },
+  { id: 'parquet', nom: 'Parquet ciré', niveau: 5, marche: 0.75, texture: 'parquet', teinte: '#c98a3e', teintes: ['#7d4a28'], usure: 0.2, taille: 0.62, bordure: 0.3 },
+  { id: 'carreaux', nom: 'Carreaux', niveau: 6, marche: 0.65, texture: 'cabochons', teinte: '#bd6d47', teintes: ['#383440', '#d8bf97'], usure: 0.35, taille: 0.5, bordure: 0.24 },
+  { id: 'damier', nom: 'Damier de pierre', niveau: 7, marche: 0.65, texture: 'damier', teinte: '#ddd3bd', teintes: ['#3d3842'], usure: 0.25, taille: 0.52, bordure: 0.36 },
+  { id: 'carreaux_emailles', nom: 'Carreaux émaillés à motifs', niveau: 7, marche: 0.65, texture: 'emailles', teinte: '#99422d', teintes: ['#d9a349', '#642a20'], usure: 0.25, taille: 0.4, bordure: 0.34 },
+  { id: 'parquet_panneaux', nom: 'Parquet à panneaux', niveau: 7, marche: 0.75, texture: 'panneaux', teinte: '#c08a50', teintes: ['#a87342', '#8f5d36'], usure: 0.2, taille: 1.05, bordure: 0.28 },
+  { id: 'dalles_cabochons', nom: 'Dalles polies à cabochons', niveau: 7, marche: 0.65, texture: 'dalles_polies', teinte: '#d9ccb0', teintes: ['#4a434c', '#a8957c'], usure: 0.2, taille: 0.86, bordure: 0.32 },
+  { id: 'marbre', nom: 'Marbre', niveau: 8, marche: 0.65, texture: 'marbre', teinte: PALETTE.marbre, teintes: ['#66806f', '#b06a5c', '#8f7c78', '#d8c4ac'], usure: 0.15, taille: 1.02, bordure: 0.3 },
+  { id: 'parquet_marquete', nom: 'Parquet marqueté', niveau: 8, marche: 0.75, texture: 'marqueterie', teinte: '#cfa264', teintes: ['#c08f52', '#a06a3c', '#6b4229'], usure: 0.15, taille: 0.9, bordure: 0.32 },
+  { id: 'mosaique_lapis', nom: 'Mosaïque de lapis-lazuli', niveau: 9, marche: 0.65, texture: 'mosaique', teinte: '#2a56a4', teintes: [PALETTE.or, '#6fa9cf', '#f0e4c4'], usure: 0.15, taille: 0.1, bordure: 0.5 },
+  { id: 'parquet_royal', nom: 'Parquet royal', niveau: 9, marche: 0.75, texture: 'marqueterie_doree', teinte: '#a45c38', teintes: ['#94502f', '#57301f', '#cf9d5c', PALETTE.or], usure: 0.1, taille: 1.25, bordure: 0.42 },
+  { id: 'marbre_couleurs', nom: 'Marbre de couleurs', niveau: 9, marche: 0.65, texture: 'marbres', teinte: '#e0d6c2', teintes: ['#7f9682', '#b07a68', '#c9b189', '#aaa08f', '#d3c6ad'], usure: 0.1, taille: 1.15, bordure: 0.4 },
 ]);
 
 export const MURS = parId<MateriauMur>([

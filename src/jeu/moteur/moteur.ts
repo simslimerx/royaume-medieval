@@ -1,16 +1,19 @@
 import { climatPour } from '../../carte/saisons';
 import { COTE_BLOC_SAUVAGES, COTE_CELLULE_BROUILLARD, type AnimalSauvage, type Sauvage } from '../../carte/contrat';
 import { TOITS } from '../../donnees/materiaux';
-import { animauxDuBloc, carteDe, estDecouvert, etatsOuvertures, lieuxDecouverts, sauvagesDuBloc } from '../../modele';
+import { MEUBLES } from '../../donnees/meubles';
+import { animauxDuBloc, carteDe, estDecouvert, etatsOuvertures, lieuxDecouverts, objetsDecroches, sauvagesDuBloc } from '../../modele';
 import { batis, boiteMaison } from '../../modele/etat';
 import { contientCase } from '../../modele/masque';
 import { maisonsPres } from '../../modele/monde';
 import { estRoute } from '../../modele/ponts';
-import { type PlanMaison, placerOuvertures } from '../../modele/plan';
+import { espaceDe, estHalle } from '../../modele/halles';
+import { type PlanMaison, contoursExterieurs, estEnMurs, placerOuvertures, segmentsMur } from '../../modele/plan';
+import { contourSalle } from '../../modele/segments-graphe';
 import type { Couche, Env, Lumiere, Vec } from '../../rendu/contrat';
 import { texteLibreDe } from '../../donnees/mobilier';
 import { ancreTexteTrace } from '../../rendu/mobilier';
-import { type Boite, boite, tourner } from '../../rendu/formes';
+import { type Boite, aire, boite, decaler, tourner } from '../../rendu/formes';
 import { REFLET_METAL } from '../../rendu/metaux';
 import { PALETTE, lireCouleur, melanger } from '../../rendu/palette';
 import { PALEUR_APRES, PALEUR_AVANT, VOILE_NUIT, vacillement } from '../../rendu/pipeline';
@@ -29,7 +32,7 @@ import { type Etiquette, type ModeEtiquettes, DESSOUS, HAUTEUR_PIED, LARGEUR_PIE
 import { type BlocForet, PALIER_FORET, cleForet } from './foret';
 import { ligne, marquer, peindreTexte, peindreZone, placeTexte, remplirForme } from './guides';
 import { contourMasque, traitsVus } from './limites';
-import { FLAMMES_MAX, type LumierePosee, ecrireLumiere, porteeDe, versRvb } from './lumieres-gl';
+import { FLAMMES_MAX, type LumierePosee, distanceAuBord, ecrireLumiere, porteeDe, versRvb } from './lumieres-gl';
 import { MiniCarte } from './mini-carte';
 import { ATTENTE_VUE, FONDU_VUE, Monde, PATIENCE, PATIENCE_VUE } from './monde';
 import { blocsNature } from './nature';
@@ -235,6 +238,8 @@ const CADENCE_REPOS = { vivant: 95, calme: 330 } as const;
 const CADENCE_ATTENTE = 200;
 /** Au repos, une ombre peut retarder d'un pixel CSS avant qu'on repeigne, et pas plus souvent que `PASSAGE_OMBRES` (ms). */
 const RETARD_REPOS = 1;
+/** Portée de la lanterne d'une halle au-delà de son toit fermé (m). */
+const LUEUR_HALLE = 3.4;
 const PASSAGE_OMBRES = 480;
 const CALME = 170;
 /** Blocs par image à partir desquels la carte graphique est jugée à l'aise. */
@@ -247,7 +252,7 @@ const BUDGET_ENVOI = 1_300_000;
 
 const adoucir = (t: number): number => t * t * (3 - 2 * t);
 /** Même terrain, à l'horloge près : le temps qui passe donne un nouvel état à chaque image sans rien changer d'autre. */
-const memeEtat = (a: EtatJeu | null, b: EtatJeu): boolean => a === b || (!!a && a.carte === b.carte && a.maisons === b.maisons && a.enceintes === b.enceintes && a.meubles === b.meubles && a.exterieurs === b.exterieurs && a.traces === b.traces && a.terrain === b.terrain);
+const memeEtat = (a: EtatJeu | null, b: EtatJeu): boolean => a === b || (!!a && a.carte === b.carte && a.maisons === b.maisons && a.enceintes === b.enceintes && a.meubles === b.meubles && a.exterieurs === b.exterieurs && a.traces === b.traces && a.dallages === b.dallages && a.terrain === b.terrain);
 /** Portes et volets touchés. À part de `memeEtat` : les gens en ouvrent sans cesse, ce n'est pas construire. */
 const memesBattants = (a: EtatJeu | null, b: EtatJeu): boolean => a === b || (!!a && a.portes === b.portes && a.volets === b.volets);
 /** L'interface refait souvent ses marques à chaque image : on compare ce qu'elles disent. */
@@ -645,6 +650,7 @@ export class MoteurGl implements MoteurJeu {
     }
     const m = this.monde;
     if (!m) return;
+    m.pavage.poserDallages(etat.dallages);
     // L'écran suit la date : le mélange des deux étapes avance avec elle, ou la rattrape si on a sauté des jours.
     const avant = m.cleSaison;
     const [a, b] = [m.saisons.a, m.saisons.b];
@@ -1196,7 +1202,7 @@ export class MoteurGl implements MoteurJeu {
   // ---------------------------------------------------------------- Mise en scène
 
   private repartirMeubles(etat: EtatJeu): Repartition {
-    if (this.repartition?.maisons !== etat.maisons || this.repartition.enceintes !== etat.enceintes || this.repartition.meubles !== etat.meubles) this.repartition = { maisons: etat.maisons, enceintes: etat.enceintes, meubles: etat.meubles, r: repartir(etat) };
+    if (this.repartition?.maisons !== etat.maisons || this.repartition.enceintes !== etat.enceintes || this.repartition.meubles !== etat.meubles) this.repartition = { maisons: etat.maisons, enceintes: etat.enceintes, meubles: etat.meubles, r: repartir(etat, objetsDecroches(etat)) };
     return this.repartition.r;
   }
 
@@ -1206,6 +1212,37 @@ export class MoteurGl implements MoteurJeu {
     if (!p) this.pieces.set(plan, (p = plan.pieces.map((q) => q.contour.map((v) => versMonde(plan, v)))));
     return p;
   }
+
+  /** Contours, dans le monde, de la salle d'une pièce et de celles dont seuls des poteaux la séparent. */
+  private sallesMonde(plan: PlanMaison, pieceId: string): readonly Vec[][] {
+    let par = this.salles.get(plan);
+    if (!par) this.salles.set(plan, (par = new Map()));
+    let r = par.get(pieceId);
+    if (!r) {
+      const i = plan.pieces.findIndex((q) => q.id === pieceId);
+      const salleId = plan.pieces[i]!.salle ?? pieceId;
+      const espace = estEnMurs(plan) ? espaceDe(plan, salleId) : null;
+      const salles = espace && estEnMurs(plan) ? plan.salles.filter((s) => !s.cour && espace.has(s.id)) : [];
+      r = salles.length && estEnMurs(plan) ? salles.map((s) => contourSalle(plan, s).map((q) => versMonde(plan, q))) : [this.piecesMonde(plan)[i]!];
+      par.set(pieceId, r);
+    }
+    return r;
+  }
+  private readonly salles = new WeakMap<PlanMaison, Map<string, readonly Vec[][]>>();
+
+  /** Ce que couvre le toit d'une maison, dans le monde. */
+  private toitMonde(plan: PlanMaison): readonly Vec[][] {
+    let r = this.toitures.get(plan);
+    if (!r) {
+      const debord = TOITS[plan.toit]?.debord ?? 0.44;
+      // Une cour intérieure tourne dans l'autre sens : elle reste sombre.
+      const tours = contoursExterieurs(segmentsMur(plan));
+      const sens = Math.sign(aire(tours.reduce((a, b) => (Math.abs(aire(b)) > Math.abs(aire(a)) ? b : a), tours[0] ?? [])));
+      this.toitures.set(plan, (r = tours.filter((c) => Math.sign(aire(c)) === sens).map((c) => decaler(c, debord).map((q) => versMonde(plan, q)))));
+    }
+    return r;
+  }
+  private readonly toitures = new WeakMap<PlanMaison, readonly Vec[][]>();
 
   private acteur(pose: Pose, s: Suivi, f: FicheGl, toit = 1, interieur = true): Acteur {
     let d = pose.angle - f.angle;
@@ -1464,8 +1501,9 @@ export class MoteurGl implements MoteurJeu {
     for (const plan of maisonsPres(etat.maisons, zone, 0)) preparer(poseMaison(plan, puissances.get(plan.id) ?? [], etatsOuvertures(etat, plan)), ['plancher', 'toit']);
     for (const plan of maisonsPres(etat.enceintes ?? [], zone, 0)) preparer(poseMurs(plan, etatsOuvertures(etat, plan)));
     for (const poses of posesTraces(etat.traces, true)) for (const { pose, place } of poses) if (seTouchent(place, zone)) preparer(pose);
+    const decroches = objetsDecroches(etat);
     for (const l of lieuxDecouverts(etat)) if (seTouchent({ x0: l.x - l.rayon, y0: l.y - l.rayon, x1: l.x + l.rayon, y1: l.y + l.rayon }, zone)) preparer(poseLieu(l));
-    for (const e of etat.exterieurs) if (e.x > zone.x0 && e.x < zone.x1 && e.y > zone.y0 && e.y < zone.y1) preparer(poseExterieur(e));
+    for (const e of etat.exterieurs) if (e.x > zone.x0 && e.x < zone.x1 && e.y > zone.y0 && e.y < zone.y1) preparer(poseExterieur(e, undefined, decroches.has(e.id)));
   }
 
   /** Tuiles du sol autour de la vue, de la plus fine qu'on ait à la plus grossière ; rien sous le brouillard. */
@@ -1525,7 +1563,7 @@ export class MoteurGl implements MoteurJeu {
    */
   private suivreGeste(vu: EtatJeu, t: number): boolean {
     const a = this.vuAvant;
-    if (!a || !memesBattants(a, vu) || a.enceintes !== vu.enceintes || a.meubles !== vu.meubles || a.exterieurs !== vu.exterieurs || a.traces !== vu.traces || a.terrain !== vu.terrain || a.carte !== vu.carte || a.maisons.length !== vu.maisons.length) return false;
+    if (!a || !memesBattants(a, vu) || a.enceintes !== vu.enceintes || a.meubles !== vu.meubles || a.exterieurs !== vu.exterieurs || a.traces !== vu.traces || a.dallages !== vu.dallages || a.terrain !== vu.terrain || a.carte !== vu.carte || a.maisons.length !== vu.maisons.length) return false;
     const changees = vu.maisons.filter((m, i) => m !== a.maisons[i]);
     if (!changees.length) return false;
     for (const m of changees) {
@@ -1622,16 +1660,30 @@ export class MoteurGl implements MoteurJeu {
     const nuit = this.nuit > 0;
     /** Hors de l'écran, on prépare tranquillement. */
     const priorite = (e: Boite): number => (seTouchent(e, monde ? this.zone : scene.zone) ? PRIORITE.visible : monde ? PRIORITE.dessous - 0.6 : PRIORITE.avance);
-    const allumer = (a: Acteur, liste: Fiche['lumieres'], part: number, piece: Vec[] | null): void => {
+    const allumer = (a: Acteur, liste: Fiche['lumieres'], part: number, salles: readonly Vec[][] | null, trous?: readonly Vec[][]): void => {
       if (!nuit || part <= 0.004) return;
       const poser = (p: Vec): Vec => {
         const q = a.tourne ? { x: p.x * a.c - p.y * a.sn, y: p.x * a.sn + p.y * a.c } : p;
         return { x: q.x + a.pose.x, y: q.y + a.pose.y };
       };
-      if (liste.length) scene.cleLumieres += `${a.f.cle}:${a.pose.x},${a.pose.y},${a.sn},${part},${piece ? piece.map((q) => `${q.x} ${q.y}`).join() : ''};`;
-      for (const l of liste) scene.lumieres.push({ l: { ...l, ...poser(l), decoupe: l.decoupe ? l.decoupe.map(poser) : (piece ?? undefined) }, part });
+      if (liste.length) scene.cleLumieres += `${a.f.cle}:${a.pose.x},${a.pose.y},${a.sn},${part},${[...(salles ?? []), ...(trous ?? [])].map((c) => c.map((q) => `${q.x} ${q.y}`).join()).join('/')}${trous ? '!' : ''};`;
+      for (const l of liste) {
+        if (trous) {
+          // Suspendue sous le toit, elle porte au-delà de l'égout, comme une fenêtre éclaire son perron.
+          const q = poser(l);
+          const bord = Math.max(0, ...trous.map((c) => distanceAuBord(c, q)));
+          const rayon = Math.max(l.rayon, bord + LUEUR_HALLE);
+          // Même décroissance que la carte graphique : au pied du toit, il en reste la même part, que la halle soit petite ou grande.
+          const u = (bord / rayon) ** 2;
+          const reste = (1 - u) ** 2 / (1 + 5 * u);
+          scene.lumieres.push({ l: { ...l, ...q, decoupe: undefined, rayon, intensite: Math.min(1.9, Math.max(l.intensite, (0.75 * l.intensite) / reste)) }, part, trous });
+          continue;
+        }
+        const decoupes = l.decoupe ? [l.decoupe.map(poser)] : (salles ?? [undefined]);
+        for (const decoupe of decoupes) scene.lumieres.push({ l: { ...l, ...poser(l), decoupe }, part });
+      }
     };
-    const ajouter = (pose: Pose, attendu: Boite, options: { toit?: number; interieur?: boolean; roles?: Couche[]; dessous?: number; piece?: Vec[] | null; part?: number } = {}): boolean => {
+    const ajouter = (pose: Pose, attendu: Boite, options: { toit?: number; interieur?: boolean; roles?: Couche[]; dessous?: number; salles?: readonly Vec[][] | null; part?: number; /** Sous un toit fermé : rien que sa lumière, hors de ces toits. */ toits?: readonly Vec[][] } = {}): boolean => {
       const route = !!monde && enRoute(pose.sujet);
       const { s, f } = this.suivre(pose, options.dessous ?? (pose.id === 'sol' ? PRIORITE.sol : priorite(attendu) - (route ? 0.05 : 0)), t, options.roles);
       if (!f) {
@@ -1643,11 +1695,15 @@ export class MoteurGl implements MoteurJeu {
       }
       if (options.dessous !== undefined) return true;
       const a = this.acteur(pose, s, f, options.toit, options.interieur);
+      if (options.toits) {
+        allumer(a, f.fiche.lumieres, options.part ?? 1, null, options.toits);
+        return true;
+      }
       if (monde && !this.basesVues(a) && seTouchent(a.emprise, this.zone)) this.absents.add(this.familleDe(pose.id));
       if (pose.sujet.genre === 'maison') {
         allumer(a, f.fiche.lumieres, 1 - a.toit, null);
         allumer(a, f.fiche.lumieresFermees, a.toit, null);
-      } else allumer(a, f.fiche.lumieres, options.part ?? 1, options.piece ?? null);
+      } else allumer(a, f.fiche.lumieres, options.part ?? 1, options.salles ?? null);
       acteurs.push(a);
       return true;
     };
@@ -1657,7 +1713,7 @@ export class MoteurGl implements MoteurJeu {
     /** Marge pour les couronnes et les ombres qui entrent dans la scène. */
     const LARGE = 9;
     const envue = (x0: number, y0: number, x1 = x0, y1 = y0): boolean => !monde || seTouchent({ x0: x0 - LARGE, y0: y0 - LARGE, x1: x1 + LARGE, y1: y1 + LARGE }, scene.zone);
-    if (!monde) ajouter(poseSol(etat.terrain), this.zone);
+    if (!monde) ajouter(poseSol(etat.terrain, etat.dallages), this.zone);
     const maisons = monde ? maisonsPres(etat.maisons, scene.zone, LARGE) : etat.maisons;
     /** Murs libres, et maisons rouvertes : leurs meubles restent en place, à ciel ouvert. */
     const enceintes = monde ? maisonsPres(etat.enceintes ?? [], scene.zone, LARGE) : (etat.enceintes ?? []);
@@ -1731,11 +1787,13 @@ export class MoteurGl implements MoteurJeu {
     for (const p of places) {
       if (proches && (p.maison ? !proches.has(p.maison.id) : !envue(p.x, p.y))) continue;
       const toit = p.maison ? (opacites.get(p.maison.id) ?? 0) : 0;
+      const halle = !!p.pieceId && estHalle(p.maison!, p.pieceId);
+      // La lanterne d'une halle éclaire l'herbe autour, même quand le toit la cache.
+      if (halle && toit > 0.003 && nuit && !p.decroche && MEUBLES[p.meuble.type]?.lumiere) ajouter(poseMeuble(p), autour(p, 1.5), { toits: this.toitMonde(p.maison!), part: toit });
       if (toit < 0.997 || !p.pieceId) {
-        const i = p.pieceId ? p.maison!.pieces.findIndex((q) => q.id === p.pieceId) : -1;
         const pose = poseMeuble(p);
         if (p.pieceId) this.logis.set(pose.id, p.maison!.id);
-        ajouter(pose, autour(p, 1.5), { piece: i >= 0 ? this.piecesMonde(p.maison!)[i]! : null, part: 1 - toit });
+        ajouter(pose, autour(p, 1.5), { salles: p.pieceId && !halle ? this.sallesMonde(p.maison!, p.pieceId) : null, part: 1 - toit });
       }
       if (p.meuble.type === 'atre_pierre' && p.maison && p.pieceId) {
         const rang = rangs.get(p.maison.id) ?? 0;
@@ -1748,11 +1806,12 @@ export class MoteurGl implements MoteurJeu {
       ajouter(poseMurs(plan, etatsOuvertures(etat, plan)), boiteMaison(plan));
       battants(plan);
     }
+    const decroches = objetsDecroches(etat);
     for (const id of this.battants.keys()) if (!this.battants.get(id)!.vu) this.battants.delete(id);
     for (const b of this.battants.values()) b.vu = false;
     for (const e of etat.exterieurs) {
       if (!envue(e.x, e.y)) continue;
-      const pose = sous(poseExterieur(e, scene.heure));
+      const pose = sous(poseExterieur(e, scene.heure, decroches.has(e.id)));
       scene.horloges ||= !!pose.suitHeure;
       ajouter(pose, autour(e, 3));
     }
@@ -1797,6 +1856,7 @@ export class MoteurGl implements MoteurJeu {
     const pres = this.palier > PALIER_FORET;
     // De près, un petit atlas reste prêt : il bouche les trous, et sert dès qu'on recule.
     if (!m.foret.monter(blocs, etat.carte!.decouvert, estVu, this.zone, pres ? 16 : this.palier, m.etape, m.voisine, () => this.presse(m)) && !pres) this.manque = true;
+    if (m.foret.reste) this.aRefaire = true;
     const allonge = Math.hypot(scene.soleil.dx, scene.soleil.dy) * 1.1;
     for (const { bx, by } of blocs) {
       const b = m.foret.blocs.get(by * 4096 + bx)!;

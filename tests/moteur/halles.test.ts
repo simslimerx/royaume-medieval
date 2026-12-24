@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fabriquer, solBrillant } from '../../src/jeu/moteur/atelier';
-import { FERME, clePlan, poseBattant, poseMaison, poseMurs } from '../../src/jeu/moteur/sujets';
+import { objetsDecroches } from '../../src/modele';
+import { repartir } from '../../src/jeu/moteur/placement';
+import { FERME, clePlan, poseBattant, poseExterieur, poseMaison, poseMeuble, poseMurs } from '../../src/jeu/moteur/sujets';
 import { type GenreMur, type PlanMurs, SANS_SOL } from '../../src/modele/plan';
 import { accorder } from '../../src/modele/pont';
 import { ETAT_MURS } from '../../src/jeu/banc/scene-murs';
@@ -77,6 +79,18 @@ describe('murs libres', () => {
     expect(lueurs(fermee).lumieresFermees).toHaveLength(0);
     expect(lueurs(fermee).pastilles).toHaveLength(0);
     expect(lueurs(ouverte).lumieresFermees.length).toBeGreaterThan(0);
+  });
+  it('un objet décroché change d’image et n’éclaire plus', () => {
+    const decroches = objetsDecroches(ETAT_MURS);
+    expect([...decroches].sort()).toEqual(['ens', 'lan2', 'torche']);
+    const lumieres = (p: ReturnType<typeof poseMeuble>) => fabriquer({ type: 'fiche', cle: p.cle, sujet: p.sujet, palier: 32, variantes: ['jour'], deja: [] }).fiche!.lumieres.length;
+    const lan = ETAT_MURS.exterieurs.find((e) => e.id === 'lan2')!;
+    expect(lumieres(poseExterieur(lan))).toBeGreaterThan(0);
+    expect(lumieres(poseExterieur(lan, 12, true))).toBe(0);
+    const { places } = repartir(ETAT_MURS, decroches);
+    const torche = places.find((p) => p.meuble.id === 'torche')!;
+    expect(lumieres(poseMeuble(torche))).toBe(0);
+    expect(lumieres(poseMeuble({ ...torche, decroche: false }))).toBeGreaterThan(0);
   });
   it('peindre un sol dans une pièce change l’image de la maison', () => {
     const plan = ETAT_MURS.maisons[0]!;

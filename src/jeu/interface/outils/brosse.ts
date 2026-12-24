@@ -13,6 +13,9 @@ import type { GesteOutil } from './types';
 export type ModeSol = 'peindre' | 'gommer' | 'remplir';
 export const MODES_SOL: readonly ModeSol[] = ['peindre', 'gommer', 'remplir'];
 
+/** Temps gardé au plus à un trait fini, si le moteur n'arrive pas à être prêt (ms). */
+const RESTE_MAX = 3000;
+
 /** Un trait plus court, interrompu par un deuxième doigt, était le début d'un zoom (px). */
 const TRAIT_VOULU = 70;
 
@@ -31,6 +34,9 @@ export class Brosse {
   devis: DevisSol | null = null;
   /** Augmente quand le dessin doit être refait. */
   version = 0;
+  /** Traits finis, montrés tels quels tant que le moteur n'a pas peint leur sol : sans eux, l'herbe reviendrait un instant. */
+  restes: { mode: ModeSol; sol: string; cases: readonly Case[] }[] = [];
+  private attendu: { dallages: unknown; maisons: unknown; fin: number } | null = null;
   private base: EtatJeu | null = null;
   private readonly cases = new Map<string, Case>();
   private change = false;
@@ -75,6 +81,20 @@ export class Brosse {
     if (!base) return null;
     return this.mode === 'gommer' ? gommerSol(base, this.cases.values()) : peindreSol(base, this.cases.values(), this.sol);
   }
+  /** Le trait est entré dans la partie : il reste montré. */
+  laisser(etat: EtatJeu, cases: readonly Case[], t: number): void {
+    this.restes.push({ mode: this.mode, sol: this.sol, cases });
+    this.attendu = { dallages: etat.dallages, maisons: etat.maisons, fin: t + RESTE_MAX };
+    this.version++;
+  }
+  /** Après chaque dessin du moteur : les traits finis s'en vont dès qu'il est prêt, ou si leur sol a encore changé (Annuler). */
+  quitter(etat: EtatJeu, pret: () => boolean, t: number): void {
+    const a = this.attendu;
+    if (!a || (etat.dallages === a.dallages && etat.maisons === a.maisons && t < a.fin && !pret())) return;
+    this.restes = [];
+    this.attendu = null;
+    this.version++;
+  }
   oublier(): void {
     this.base = null;
     this.cases.clear();
@@ -112,12 +132,17 @@ function peindreTrait(s: Session, passer: () => void): void {
 }
 function conclure(s: Session, base: EtatJeu): void {
   const { brosse: b } = s;
+  b.suivre();
+  const cases = b.devis?.acceptees ?? [];
   const r = b.resultat();
   b.oublier();
   // Au doigt, le rond ne reste pas sur la carte.
   if (!s.souris) b.ici = null;
   if (r?.ok && r.etat === base && b.mode === 'gommer') s.avis(RAISONS_SOL.vide);
-  else if (r) appliquer(s, r, base);
+  else if (r) {
+    appliquer(s, r, base);
+    if (r.ok && r.etat !== base) b.laisser(s.partie.etat, cases, performance.now());
+  }
 }
 
 /** Le doigt glisse : il peint ou gomme. Pour remplir, il n'y a rien à glisser : la carte bouge. */

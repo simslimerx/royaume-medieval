@@ -40,7 +40,7 @@ export { estPortillon, typeDuStyle } from './styles';
 export type { BattantLu, EtatsOuvertures, Moment, OuvertSurDehors, Passant } from './portes';
 export {
   HABITUDES, HABITUDES_VOLETS, HABITUDE_DEFAUT, HABITUDE_VOLETS_DEFAUT, PROPRIETAIRE_JOUEUR, REGLES_PORTES, aDesVolets, barreeSelon, barrerPorte, basculerBattant, battantDe, battantSous, battantsDe, debarrerPorte,
-  estHabitant, etatsOuvertures, faitNuit, fermerBattant, habitudeDe, habitudeVoletsDe, heureCoucher, lieuSous, maisonOccupee, ouvertSurDehors, ouvrirBattant, ouvrirPour, peutPasser, proprietaireDe, refermerApres,
+  estHabitant, etatsOuvertures, etatsPortails, faitNuit, fermerBattant, habitudeDe, habitudeVoletsDe, heureCoucher, lieuSous, maisonOccupee, ouvertSurDehors, ouvrirBattant, ouvrirPour, peutPasser, proprietaireDe, refermerApres,
   reglerHabitude, reglerHabitudeVolets, voletsFermesSelon,
 } from './portes';
 export type { ApparenceMeuble } from './meubles';
@@ -65,10 +65,15 @@ export {
 export type { Devis, DevisDebroussaillage } from './territoire';
 export { agrandirTerrain, blocsVisibles, boiteTerrain, casesDuPinceau, debroussailler, deplacerSauvage, devisDebroussaillage, devisTerrain, enleverSauvage, nouvellePartieCarte, rendreTerrain, surfaceTerrain } from './territoire';
 export { prixCase, prixZone } from './prix-terrain';
-export type { DevisSol } from './dallage';
+export type { DevisSol, OptionsPeinture } from './dallage';
+export type { PortailPlace } from './portails';
+export { HABITUDES_PORTAIL, LARGEUR_PORTAIL, MODELES_PORTAIL, RAISONS_PORTAIL, acceptePortail, changerPortail, glisserPortail, habitudePortail, morceauxCloture, portailSous, portailsPlaces, poserPortail, reglerHabitudePortail, supprimerPortail } from './portails';
+export { LARGEUR_PONT, RAISONS_PONT, pontSous } from './tabliers';
+export { convertirRoutes } from './conversion-routes';
+export { CONVERSION_ROUTES } from './ponts';
 export type { SolDeSalle } from './sols-dedans';
 export { solsDedans } from './sols-dedans';
-export { PINCEAUX_SOL, RAISONS_SOL, boiteDallage, casesPinceauSol, casesZone, coutSol, devisDallages, devisSol, gommerSol, peindreSol, remplirSol, solPeintEn } from './dallage';
+export { PINCEAUX_SOL, RAISONS_SOL, boiteDallage, casesPinceauSol, casesZone, coutMarche, coutSol, devisDallages, devisSol, gommerSol, peindreSol, remplirSol, solPeintEn } from './dallage';
 export { PONT_MAX, estRoute } from './ponts';
 
 export type { Historique } from './historique';

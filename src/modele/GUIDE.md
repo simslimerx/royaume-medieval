@@ -221,6 +221,13 @@ Sans `decalage`, une copie se pose au premier endroit libre à côté.
 
 Voir « Portes et volets » plus bas.
 
+### Portails des clôtures
+- `poserPortail(etat, { traceId, ou, largeur?, modele? }) → R & { portailId? }` (`ou` : point du monde, ou mètres le long du tracé) · `glisserPortail(etat, portailId, point) → R` · `changerPortail(etat, portailId, { largeur?, modele? }) → R` · `supprimerPortail(etat, portailId) → R` · `reglerHabitudePortail(etat, portailId, 'ouvert' | 'nuit' | 'ferme') → R`
+- Lecture : `portailSous(etat, point, tolerance)` · `acceptePortail(type)` · `habitudePortail(portail)` · `HABITUDES_PORTAIL` · `portailsPlaces(trace) → { portail, a, b }[]` · `morceauxCloture(trace) → Vec[][]` · `etatsPortails(etat, heure?)`
+- Ouvrir, fermer, barrer : les commandes des portes, avec l'identifiant du portail.
+
+Voir « Chemins, ponts et portails » plus bas.
+
 ### Meubles
 - `poserMeuble(etat, { type, point, angle?, modele?, l?, h?, teinte?, graine? }) → R`
 - `deplacerMeuble(etat, id, point, angle?) → R` · `tournerMeuble(etat, id, angleMonde) → R`
@@ -296,10 +303,10 @@ Le modèle est prêt ; l'interface n'est pas encore branchée. Conception et tab
 
 **1. À l'ouverture d'une partie.** `etat = mettreEnMurs(etat)`, une fois, avant de créer l'historique. Les parties d'avant la version 3 sont déjà converties à la lecture, mais une maison créée depuis par l'ancien outil est encore en pièces. Une maison ou une **enceinte** (murs qui ne ferment aucune pièce) se cherche par `batiDe(etat, maisonId)` ; `batis(etat)` les donne toutes. L'identifiant ne change pas quand l'une devient l'autre.
 
-**2. Tracer, en chaîne.** Le même geste sert aux murs, murets, clôtures, haies et routes ; seul l'outil change.
+**2. Tracer, en chaîne.** Le même geste sert aux murs, murets, clôtures, haies et chemins peints ; seul l'outil change.
 ```ts
 let chaine = nouvelleChaine({ genre: 'mur', options: { mur, toit, sol } });     // muret : options.genre = 'muret' ; poteaux : 'poteaux'
-// clôture, haie, route : nouvelleChaine({ genre: 'trace', type, modele })
+// clôture, haie : nouvelleChaine({ genre: 'trace', type, modele }) ; chemin : { genre: 'sol', sol, largeur }
 
 const v = viserChaine(etat, chaine, doigt, { aimant, distance });               // à chaque mouvement ; distance = 14 px en mètres, 0,35 au plus
 const r = avancerChaine(etat, chaine, v.point);                                 // au toucher ; et sans l'enregistrer, pour l'aperçu
@@ -361,7 +368,7 @@ Un seul outil, dedans comme dehors. Les cases font un demi-mètre (`COTE_DALLE`)
 - **Dedans** : `maison.dalles`, un masque par matériau, dans le repère de la maison, par-dessus le sol de base de la pièce. Il tient à la maison. Une halle qui a un sol est « dedans ».
 
 ```ts
-const cases = casesPinceauSol(base, pointsDuDoigt, largeurM);   // PINCEAUX_SOL : 0,5 · 1 · 2 · 4 m
+const cases = casesPinceauSol(base, pointsDuDoigt, largeurM);   // PINCEAUX_SOL : 0,5 · 1 · 2 · 3 · 4 m
 const devis = devisSol(base, cases, sol);                       // { acceptees, refusees, surface, cout, raison? } ; sol null : la gomme
 const r = peindreSol(base, cases, sol);                         // au lever du doigt : UN pas d'annulation ; gommerSol(base, cases)
 const z = remplirSol(base, point, sol);                         // dehors : zone fermée ; dans une pièce : toute la pièce ; sol null : efface
@@ -371,12 +378,37 @@ const z = remplirSol(base, point, sol);                         // dehors : zone
 - **Remplir une pièce** change son sol de base et retire ce qui était peint dessus. `changerSol` (toucher la pièce) fait de même, même avec le sol qu'elle a déjà : elle est remise à neuf.
 - Toutes les matières se peignent partout, gravier et pavés compris. Peindre contourne arbres et rochers, sans avis. Refus : hors de ton terrain, maison d'un autre.
 - Pendant le geste, garde tous les points et repars de `base`. `solPeintEn(etat, point)` : le matériau peint sous le doigt, dedans ou dehors ; null dans une pièce veut dire son sol de base.
-- **Prix.** `devis.cout.total` pour le geste ; `devisDallages(etat)` pour le dehors ; `devisMaison(maison)` pour le dedans. Seul ce qui se voit se paie : le fond caché par un sol peint n'y est pas.
+- **Prix.** `devis.cout.total` pour le geste, pont compris ; `devisDallages(etat)` pour le dehors et ses ponts ; `devisMaison(maison)` pour le dedans. Seul ce qui se voit se paie : le fond caché par un sol peint n'y est pas.
 
 **Le sol suit le lieu où il se trouve.** Une cloison ajoutée ou retirée ne le change pas. Un mur tiré vers l'intérieur : ce qui sort de la pièce devient un sol du dehors. Maison déplacée, tournée, copiée, réunie à une autre, gardée en plan : il la suit. Maison supprimée : il part avec elle. Maison rouverte : il attend, avec le sol de base. Halle sans sol qu'on ferme : ce qui était peint par terre entre dans la maison. Si on lui donne un sol avec `changerSol`, il cache ce qui est peint par terre, qui reparaît quand on le retire.
 
 **À dessiner** : `solsDedans(maison)` rend une entrée par pièce, même référence tant que rien ne change :
 `{ salleId, contour, fond, peints: [{ sol, x, y, cases }], surfaces, ouverte? }`. Tout est dans le repère de la maison. Dessine `fond`, puis chaque masque, le tout découpé par `contour` : les cases à cheval continuent exprès sous les murs. La case (i, j) d'un masque commence à ((x + i) ; (y + j)) × `COTE_DALLE`, et `x`, `y` peuvent être négatifs. Les motifs à cadre ou à centre n'ont pas de sens sur un morceau : le modèle ne dit que la forme, le dessin décide.
+
+## Chemins, ponts et portails
+
+Il n'y aura plus de routes : un chemin est un sol peint. Le drapeau `CONVERSION_ROUTES.active` (`ponts.ts`) est **éteint** : les routes des parties restent des routes et se tracent encore. Allumé, elles sont converties à la lecture, et `creerTraceObjet` les refuse. Tout le reste marche déjà, drapeau éteint. `convertirRoutes(etat)` convertit une partie bâtie par du code.
+
+**Interface : au doigt.** Donne le chemin du doigt et la largeur, sinon aucun pont ne naît :
+```ts
+const options = { trait: pointsDuDoigt, largeur };             // points du monde, dans l'ordre
+devisSol(base, cases, sol, options);                           // en plus : ponts?, portails?
+peindreSol(base, cases, sol, options);
+```
+**Interface : de point en point.** `nouvelleChaine({ genre: 'sol', sol, largeur })`, puis `viserChaine`, `avancerChaine`, `reculerChaine` et « Terminer », exactement comme un mur. Un pas d'annulation par trait. Le trait ne peint que là où sont ses deux bouts : il passe derrière une maison sans peindre dedans.
+
+**Ponts.** `etat.ponts`, chacun un tablier droit de `a` à `b`. Il naît quand le trait quitte une rive à soi et en retrouve une autre, à 30 m au plus ; sinon le sol s'arrête à la rive et `avis` dit pourquoi. Repeint d'une rive à l'autre, il change de sol et de largeur. Il part quand on gomme au-dessus de l'eau, quand il n'y a plus de sol peint à l'une de ses têtes, ou quand on rend sa rive. `pontSous(etat, point)` le trouve. Aucun sol n'est jamais enregistré sur l'eau.
+
+**Portails.** `trace.portails`, pour toute clôture (`acceptePortail(type)`) : piquets, muret de pierre, haie, palissade, clôture tressée, grille. Un chemin de point en point en pose un tout seul à chaque clôture qu'il traverse, et `avis` le dit ; le pinceau libre, jamais. À la main : bouton « Portail » dans le menu d'une clôture, puis `poserPortail`.
+- Il suit sa clôture, déplacée, copiée ou prolongée. Son identifiant vit dans `etat.portes` : `basculerBattant`, `ouvrirBattant`, `fermerBattant`, `barrerPorte`, `debarrerPorte`, `battantDe` et `peutPasser` le prennent tel quel. `battantSous` ne le voit pas : essaie `portailSous` ensuite.
+- Il est ouvert au départ, habitude « Toujours ouvert ». Touché à la main, il reste ainsi jusqu'à ce qu'on le touche de nouveau ou qu'on règle son habitude. Barré, il n'arrête que les gens d'ailleurs. Quelqu'un qui le passe le referme derrière lui : l'état ne change pas.
+
+**À dessiner.**
+- Un pont : tablier droit de `a` à `b`, large de `largeur`, qui porte `sol`. Bois pour la terre battue et les planchers, pierre pour le reste. Par-dessus l'eau et les sols peints, sous les objets et les gens.
+- Une clôture : `morceauxCloture(trace)` donne ce qui reste plein ; `portailsPlaces(trace)` les deux poteaux de chaque portail ; `etatsPortails(etat, heure)` s'il est ouvert (objet neuf à chaque appel). Trois dessins (`MODELES_PORTAIL`), dans la matière de la clôture ; pour une haie, une arche ou un portillon de bois.
+- Le bord d'un sol dehors dépend de la matière, et deux sols qui se touchent se fondent. Rien n'est enregistré : tout se lit dans les masques.
+
+**Simulation.** `coutMarche(etat, point)` : coût d'un mètre à pied sur le sol peint ou le pont, null ailleurs (herbe : 1). Un pont rend l'eau praticable. Une clôture arrête sauf entre `a` et `b` de ses portails.
 
 ## Portes et volets
 

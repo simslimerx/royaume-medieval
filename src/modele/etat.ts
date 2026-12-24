@@ -14,7 +14,8 @@ export const batiDe = (etat: Pick<EtatJeu, 'maisons' | 'enceintes'>, id: string)
 /** Oublie l'état des portes et des volets qui n'existent plus. À appeler quand des ouvertures ont pu disparaître. */
 export function oublierBattants(etat: EtatJeu): EtatJeu {
   if (!etat.portes && !etat.volets) return etat;
-  const types = new Map(batis(etat).flatMap((m) => m.ouvertures).filter((o) => !o.libre).map((o) => [o.id, o.type]));
+  const types = new Map(batis(etat).flatMap((m) => m.ouvertures).filter((o) => !o.libre).map((o): [string, 'porte' | 'fenetre'] => [o.id, o.type]));
+  for (const t of etat.traces) for (const p of t.portails ?? []) types.set(p.id, 'porte');
   const garder = <T>(table: Readonly<Record<string, T>> | undefined, type: 'porte' | 'fenetre'): Readonly<Record<string, T>> | undefined => {
     const reste = Object.entries(table ?? {}).filter(([id]) => types.get(id) === type);
     return !table || reste.length === Object.keys(table).length ? table : Object.fromEntries(reste);
@@ -52,6 +53,8 @@ export function tousLesIds(etat: EtatJeu): string[] {
     ...etat.exterieurs.map((e) => e.id),
     ...etat.traces.map((t) => t.id),
     ...(etat.dallages ?? []).map((d) => d.id),
+    ...(etat.ponts ?? []).map((p) => p.id),
+    ...etat.traces.flatMap((t) => (t.portails ?? []).map((p) => p.id)),
   ];
 }
 

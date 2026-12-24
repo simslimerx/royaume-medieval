@@ -1,4 +1,5 @@
 import { EXTERIEUR, ficheExterieur } from '../../donnees/exterieur';
+import { SOLS } from '../../donnees/materiaux';
 import { MEUBLES } from '../../donnees/meubles';
 import { MOBILIER } from '../../donnees/mobilier';
 import { MURS, TOITS } from '../../donnees/materiaux';
@@ -9,14 +10,16 @@ import type { Carte, Climat } from '../../carte/contrat';
 import { ROCHERS, estRocherSauvage } from '../../donnees/nature';
 import { creerLieu, creerRocherSauvage } from '../../rendu/nature';
 import { dessinerBrouillard, dessinerPont, dessinerTerrain } from '../../rendu/terrain';
-import type { Masque } from '../contrat';
+import { COTE_DALLE, type Masque } from '../contrat';
 import { solsDedans } from '../../modele/sols-dedans';
 import { ETAPES, ETAPES_EXTREMES } from './etapes';
 import { FAMILLES, type Famille } from './places';
+import { type Ilot, ilotsDe } from './dallages';
 import { TUILE_SOL } from './pavage';
 import type { Couche, Env, Lumiere, ObjetScene, Vec } from '../../rendu/contrat';
 import { envPourHeure } from '../../rendu/env';
 import { creerExterieur, creerTrace } from '../../rendu/exterieur';
+import { bordDe, contoursMasque, creerDallages, diagonales } from '../../rendu/exterieur/dallages';
 import { silhouetteFeuillage } from '../../rendu/exterieur/feuillage';
 import { type Boite, boite, rectangle, tourner } from '../../rendu/formes';
 import { creerMaison, creerVantaux } from '../../rendu/maison';
@@ -114,7 +117,7 @@ export type Demande =
   /** Peint une case d'une partie déjà mesurée. */
   | { type: 'image'; cle: string; sujet: Sujet; partie: Partie; variante: Variante; phase: number; palier: number; colonne: number; ligne: number; /** Côté du carré de cases peintes d'un seul geste (1 par défaut). */ lot?: number }
   /** Peint une tuile du sol de la carte (détaillée ou « carte ancienne »). La carte est arrivée avant, par `poserCarte`. */
-  | { type: 'tuile'; cle: string; famille: 'sol' | 'ancien'; niveau: number; i: number; j: number; climat?: Climat }
+  | { type: 'tuile'; cle: string; famille: 'sol' | 'ancien'; niveau: number; i: number; j: number; climat?: Climat; /** Sols peints dehors qui la touchent. */ ilots?: Ilot[] }
   /** Peint une tuile du brouillard. */
   | { type: 'voile'; cle: string; niveau: number; i: number; j: number; decouvert: Masque };
 
@@ -354,7 +357,7 @@ function preparer(cle: string, s: Sujet): Contenu {
   switch (s.genre) {
     case 'sol': {
       const M = MARGE_SOL;
-      return { ...regrouper(cle, []), groupes: [{ cle: `${cle}/0`, objets: [objetSol(s.largeur, s.hauteur, s.graine)], boite: { x0: -M, y0: -M, x1: s.largeur + M, y1: s.hauteur + M }, nuit: false, phases: 1 }] };
+      return { ...regrouper(cle, []), groupes: [{ cle: `${cle}/0`, objets: [objetSol(s.largeur, s.hauteur, s.graine), ...(s.ilots ?? []).flatMap(objetsIlot)], boite: { x0: -M, y0: -M, x1: s.largeur + M, y1: s.hauteur + M }, nuit: false, phases: 1 }] };
     }
     case 'meuble':
       return regrouper(cle, creerMeuble(s.type, 0, 0, s.angle, s), { pas: s.type === 'baquet' ? 0.9 : PAS_FLAMME });
@@ -590,6 +593,8 @@ const cleFamille = (s: SujetDeFamille): string => `${s.genre[0]}|${s.type}|${s.m
  * dessin : le faire pour chaque objet doublait ou triplait l'attente devant une vue neuve. `null` : à mesurer soi-même.
  */
 function placesDeFamille(s: Sujet): readonly Boite[] | null {
+  // Par terre, un objet n'a plus la place des siens.
+  if ('decroche' in s && s.decroche) return null;
   if ((s.genre !== 'exterieur' && s.genre !== 'trace' && s.genre !== 'meuble') || (s.genre === 'meuble' && (s.l || s.h))) return null;
   const f = FAMILLES[cleFamille(s)];
   if (!f) return null;
@@ -741,6 +746,60 @@ export function poserCarte(c: Carte): void {
 
 const ETE: Climat = { saison: 'ete', jourDeSaison: 7, annee: 1, poids: { printemps: 0, ete: 1, automne: 0, hiver: 0 }, neige: 0, gel: 0 };
 
+/** Derniers îlots de sol peint décrits : un chemin traverse beaucoup de tuiles, son contour ne se calcule qu'une fois. */
+const ILOTS_GARDES = 24;
+const decrits = new Map<string, ObjetScene[]>();
+function objetsIlot(i: Ilot): ObjetScene[] {
+  const o = decrits.get(i.cle) ?? creerDallages(i.dallages);
+  decrits.delete(i.cle);
+  decrits.set(i.cle, o);
+  if (decrits.size > ILOTS_GARDES) decrits.delete(decrits.keys().next().value!);
+  return o;
+}
+
+/** Jusqu'à ce niveau (px/m), un pavé fait moins d'un pixel : un échantillon de la matière, répété, suffit. Ces tuiles arrivent les premières. */
+const SOLS_DE_LOIN = 4;
+/** Côté de l'échantillon (m) ; il se répète sur la grille du monde. */
+const ECHANTILLON = 16;
+const echantillons = new Map<string, CanvasImageSource>();
+function echantillon(sol: string, graine: number, env: Env, e: number, climat: string): CanvasImageSource {
+  const cle = `${sol}|${graine}|${e}|${climat}`;
+  let q = echantillons.get(cle);
+  if (!q) {
+    // Peint deux fois trop fin, puis réduit : le grain reste, sans scintiller. Au milieu d'une grande étendue, donc sans bord.
+    const [n, debut] = [ECHANTILLON * e, 4];
+    const cote = 2 * (ECHANTILLON + 2 * debut);
+    const fin = contexte(2 * n, 2 * n);
+    fin.setTransform(2 * e, 0, 0, 2 * e, -debut * 2 * e, -debut * 2 * e);
+    const lignes = Array.from({ length: cote }, () => [0, cote]);
+    for (const o of creerDallages([{ sol, graine, cases: { largeur: cote, hauteur: cote, lignes } }])) o.dessiner(fin, { ...env, pxParM: 2 * e });
+    const ctx = contexte(n, n);
+    ctx.drawImage(fin.canvas, 0, 0, n, n);
+    echantillons.set(cle, (q = ctx.canvas));
+    if (echantillons.size > 40) echantillons.delete(echantillons.keys().next().value!);
+  }
+  return q;
+}
+function peindreIlotDeLoin(ctx: CanvasRenderingContext2D, i: Ilot, env: Env, e: number, neige: number): void {
+  for (const { sol, graine, cases } of i.dallages) {
+    const m = SOLS[sol];
+    if (!m) continue;
+    ctx.beginPath();
+    for (const c of contoursMasque(cases)) {
+      diagonales(c).forEach((p, k) => (k ? ctx.lineTo(p.x * COTE_DALLE, p.y * COTE_DALLE) : ctx.moveTo(p.x * COTE_DALLE, p.y * COTE_DALLE)));
+      ctx.closePath();
+    }
+    const motif = ctx.createPattern(echantillon(sol, graine, env, e, env.climat ? JSON.stringify(env.climat.poids) + env.climat.neige : ''), 'repeat');
+    if (!motif) continue;
+    motif.setTransform({ a: 1 / e, b: 0, c: 0, d: 1 / e, e: 0, f: 0 });
+    ctx.fillStyle = motif;
+    ctx.fill('evenodd');
+    ctx.strokeStyle = neige > 0.3 ? `rgba(238,242,248,${0.8 * neige})` : bordDe(m) === 'terre' ? 'rgba(70,92,34,0.4)' : 'rgba(84,78,60,0.4)';
+    ctx.lineWidth = 0.32;
+    ctx.stroke();
+  }
+}
+
 function peindreTuile(d: Extract<Demande, { type: 'tuile' | 'voile' }>): ImageFaite[] {
   if (!carte) throw new Error('Tuile demandée avant la carte.');
   const e = d.niveau;
@@ -750,6 +809,14 @@ function peindreTuile(d: Extract<Demande, { type: 'tuile' | 'voile' }>): ImageFa
   ctx.setTransform(e, 0, 0, e, 0, 0);
   if (d.type === 'voile') dessinerBrouillard(ctx, d.decouvert, x, y, n / e, n / e, { echelle: e, graine: carte.graine });
   else dessinerTerrain(ctx, carte, x, y, n / e, n / e, { echelle: e, climat: d.climat ?? ETE, simplifie: d.famille === 'ancien' });
+  if (d.type === 'tuile' && d.ilots) {
+    ctx.setTransform(e, 0, 0, e, -x * e, -y * e);
+    const env: Env = { ...JOUR, pxParM: e, ...(d.climat && { climat: d.climat }) };
+    for (const i of d.ilots) {
+      if (e <= SOLS_DE_LOIN) peindreIlotDeLoin(ctx, i, env, e, d.climat?.neige ?? 0);
+      else for (const o of objetsIlot(i)) o.dessiner(ctx, env);
+    }
+  }
   return [{ cle: d.cle, image: enImage(ctx), l: n, h: n, bord: 1 }];
 }
 

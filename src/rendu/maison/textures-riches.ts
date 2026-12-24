@@ -107,7 +107,7 @@ const dedans = (poly: readonly Vec[], p: Vec): boolean => {
 };
 
 /** Distance au mur le plus proche ; négative hors de la forme, convexe ou non. */
-function reculCoude(poly: readonly Vec[], p: Vec): number {
+export function reculCoude(poly: readonly Vec[], p: Vec): number {
   const d = Math.min(...poly.map((a, i) => {
     const b = poly[(i + 1) % poly.length]!;
     const l2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2 || 1;

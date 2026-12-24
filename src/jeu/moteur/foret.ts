@@ -18,6 +18,10 @@ export const PALIER_FORET = 32;
 const LARGEUR = 2048;
 /** Vide entre deux dessins : les réductions de l'atlas ne débordent pas sur le voisin. */
 const ECART = 8;
+/** Réductions gardées : jusqu'au seizième. */
+const NIVEAUX = 4;
+/** Pixels recopiés au plus d'un coup : le reste attend l'image suivante. */
+const BUDGET_COPIE = 1_000_000;
 /** Sommet : x, y, u, v, hauteur, force de l'ombre à la première et à la seconde étape. */
 const PAS = 7;
 /** Tranches de silhouette empilées pour faire l'ombre d'un arbre. */
@@ -87,6 +91,8 @@ class Plan {
   /** Images de l'atlas, une par étape. */
   readonly etapes = new Map<number, { surface: Surface; faits: Map<string, Ombre>; vu: number }>();
   plein = false;
+  /** Des dessins arrivés attendent l'image suivante pour être recopiés. */
+  reste = false;
   private x = ECART;
   private y = ECART;
   private ligne = 0;
@@ -107,6 +113,8 @@ class Plan {
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, NIVEAUX);
+      this.outils.reduire();
       this.etapes.set(rang, (e = { surface, faits: new Map(), vu: 0 }));
     }
     return e;
@@ -138,10 +146,10 @@ class Plan {
   }
 
   /** Recopie un dessin à sa place. */
-  private ajouter(rang: number, nom: string, d: { fiche: Fiche; images: Map<Partie, Image> }): void {
+  private ajouter(rang: number, nom: string, d: { fiche: Fiche; images: Map<Partie, Image> }): number {
     const { gl } = this.outils;
     const places = this.placer(nom, d.images);
-    if (!places) return;
+    if (!places) return 0;
     const e = this.etape(rang);
     [...d.images.values()].forEach((i, n) => {
       const m = places[n];
@@ -153,26 +161,25 @@ class Plan {
       gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, m.x, m.y, 0, 0, Math.min(m.l, i.l), Math.min(m.h, i.h));
     });
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    for (const m of places) this.outils.reduireZone(e.surface.tex, { x0: m.x, y0: m.y, x1: m.x + m.l, y1: m.y + m.h }, LARGEUR, this.hauteur, NIVEAUX);
     e.faits.set(nom, ombreDe(d.fiche));
+    return places.reduce((q, m) => q + m.l * m.h, 0);
   }
 
   /** Range ce qui est arrivé pour une étape. Vrai si rien de visible ne manque. */
   remplir(etape: Etape, besoins: Besoins, obtenir: Obtenir): boolean {
     let complet = true;
+    let copies = 0;
+    this.reste = false;
     const faits = this.etapes.get(etape.rang)?.faits;
-    const avant = faits?.size ?? 0;
     for (const [nom, { s, visible }] of besoins) {
       if (faits?.has(nom)) continue;
       const d = obtenir(s, this.palier, etape, visible);
-      if (d && !this.plein) this.ajouter(etape.rang, nom, d);
+      if (d && !this.plein) {
+        if (copies < BUDGET_COPIE) copies += this.ajouter(etape.rang, nom, d);
+        else this.reste = true;
+      }
       if (!this.etapes.get(etape.rang)?.faits.has(nom) && visible) complet = false;
-    }
-    const e = this.etapes.get(etape.rang);
-    if (e && e.faits.size !== avant) {
-      const { gl } = this.outils;
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, e.surface.tex);
-      this.outils.reduire();
     }
     return complet;
   }
@@ -262,6 +269,11 @@ export class Foret {
 
   get octets(): number {
     return (this.plan?.octets ?? 0) + (this.futur?.octets ?? 0);
+  }
+
+  /** Reste-t-il des dessins arrivés à recopier ? Il faut alors remonter la scène à l'image suivante. */
+  get reste(): boolean {
+    return !!this.plan?.reste || !!this.futur?.reste;
   }
 
   /** Finesse des dessins affichés (pixels par mètre). */

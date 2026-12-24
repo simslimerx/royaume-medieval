@@ -15,7 +15,10 @@ import { batisAutour, boitePoint, maisonsAutour } from './index-spatial';
 import { casesDes, coderMasque, decoderMasque, morceaux, plagesDe, retirerPlages } from './masque';
 import { TAILLE_TAPIS } from './meubles';
 import { carteBranchee, constructible, coteBrouillard, genererCarte } from './monde';
-import { avecPonts } from './ponts';
+import { convertirRoutes } from './conversion-routes';
+import { CONVERSION_ROUTES, avecPonts } from './ponts';
+import { avecPortails, lirePortails } from './portails';
+import { accorderPonts, avecTabliers, lirePonts } from './tabliers';
 import { dissiper, nouvellePartieCarte } from './territoire';
 import { type TraceEcrite, champTexte } from './texte';
 import { type Ouverture, type Piece, type PlanMaison, estEnMurs } from './plan';
@@ -52,6 +55,8 @@ export const MIGRATIONS: Migrations = {
   },
   // Les maisons peuvent être faites de murs, et il y a des enceintes. Celles d'avant, faites de pièces, sont converties à la lecture.
   2: (brut) => brut,
+  // Les ponts des sols peints et les portails des clôtures : une page restée sur l'ancienne version les perdrait. Rien à changer dans le fichier.
+  3: (brut) => brut,
 };
 
 /** Partie saine, mais dont la carte vient d'une version précédente du générateur : elle ne se rouvrira plus jamais. */
@@ -180,7 +185,7 @@ function lire(b: Brut, version: number): Lecture {
   // Un seul usage par identifiant : les doublons et les absents en reçoivent un neuf, pris au-dessus de tous les autres.
   const numero = (source: unknown): number => numeroDe(typeof source === 'string' ? source : '');
   const maisonsBrutes = [...liste(b['maisons']), ...liste(b['enceintes'])];
-  const elements = [...maisonsBrutes.flatMap((m) => [m, ...['pieces', 'ouvertures', 'coins', 'murs', 'salles', 'souvenirs'].flatMap((k) => liste(m[k]))]), ...liste(b['meubles']), ...liste(b['exterieurs']), ...liste(b['traces']), ...liste(b['dallages'])];
+  const elements = [...maisonsBrutes.flatMap((m) => [m, ...['pieces', 'ouvertures', 'coins', 'murs', 'salles', 'souvenirs'].flatMap((k) => liste(m[k]))]), ...liste(b['meubles']), ...liste(b['exterieurs']), ...liste(b['traces']), ...liste(b['traces']).flatMap((t) => liste(t['portails'])), ...liste(b['dallages']), ...liste(b['ponts'])];
   const n = numeros(etat, Math.max(compteurValable(b['compteur']) ? b['compteur'] : 0, ...elements.map((e) => numero(e['id']))));
   const pris = new Set<string>();
   const identifier = (v: unknown, genre: string): string => {
@@ -314,7 +319,12 @@ function lire(b: Brut, version: number): Lecture {
       reparer('Un tracé impossible a été retiré.');
       continue;
     }
-    traces.push(avecPonts(etat, { id: identifier(x['id'], 'trace'), type, modele: modele(x['modele'], fiche.modeles.length), graine: nombre(x['graine'], 1), trace, ferme, ...lireTexte(type, x['texte']) } satisfies TraceEcrite));
+    const id = identifier(x['id'], 'trace');
+    const portails = x['portails'] === undefined ? [] : lirePortails(x['portails'], (v) => identifier(v, 'portail'));
+    const nu: TracePose = avecPonts(etat, { id, type, modele: modele(x['modele'], fiche.modeles.length), graine: nombre(x['graine'], 1), trace, ferme, ...lireTexte(type, x['texte']) } satisfies TraceEcrite);
+    const fini = avecPortails(nu, portails ?? []);
+    if (!portails || (fini.portails?.length ?? 0) !== (x['portails'] === undefined ? 0 : (x['portails'] as unknown[]).length)) reparer('Un portail abîmé a été retiré.');
+    traces.push(fini);
   }
   const dallages: Dallage[] = [];
   const { largeur, hauteur } = grilleSol(etat);
@@ -335,9 +345,15 @@ function lire(b: Brut, version: number): Lecture {
     etat = rognerDallages(peint);
     if (etat !== peint) reparer('Un sol peint abîmé a été réparé.');
   }
-  etat = { ...etat, ...lireBattants(batis(etat), b['portes'], b['volets']) };
+  if (b['ponts'] !== undefined) {
+    const { ponts, abimes } = lirePonts(etat, b['ponts'], (v) => identifier(v, 'pont'));
+    const poses = avecTabliers(etat, ponts);
+    etat = accorderPonts(poses);
+    if (abimes || etat !== poses) reparer('Un pont abîmé a été retiré.');
+  }
+  etat = { ...etat, ...lireBattants(batis(etat), b['portes'], b['volets'], traces.flatMap((t) => t.portails ?? [])) };
   const fini = { ...etat, meubles, exterieurs, traces, compteur: n.compteur } as EtatModele;
-  return { ok: true, etat: fini, reparations };
+  return { ok: true, etat: CONVERSION_ROUTES.active ? convertirRoutes(fini) : fini, reparations };
 }
 
 /** Un mur redressé peut mordre d'autant sur un meuble collé contre lui (m) : cela ne se voit pas, et ne se répare pas. */
