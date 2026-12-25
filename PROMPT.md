@@ -412,6 +412,8 @@ Sources de revenus : ventes, magasins, loyers, exportation, impôts.
 
 **Page Royaume (décision du créateur, 25 décembre, sur capture) :** la barre d'onglets (Aujourd'hui, Réserves, Gens, Logements…) se met en bas de l'écran sur téléphone, à portée de pouce ; sur le côté en téléphone couché et sur ordinateur.
 
+**Chantiers vivants (décision du créateur, 25 décembre, après avoir vu sa maison se monter sur son téléphone) :** « Possible de faire en sorte que le personnage monte sur le toit lors de sa construction, et si nous avons plus de 2 personnages, diversifier ce que font les gens comme travaux. » Pendant la charpente et la couverture, l'ouvrier grimpe à l'échelle et travaille sur le toit, là où les pièces se posent. Quand plusieurs personnes travaillent au même chantier, elles ont des postes différents et visibles (poser sur le toit, monter les pièces, scier au chevalet, porter, gâcher le torchis…), sans changer la durée totale ; même idée aux champs et à l'abattage.
+
 **Apparence jour ou nuit (décision du créateur, 25 décembre, sur capture) :** « Dans le menu, avoir une version jour et nuit, lorsqu'on joue dans le noir. » Le Menu offre trois positions : Clair, Sombre, Selon l'heure du jeu (par défaut). Cela ne change que l'habillage de l'interface, jamais la lumière du monde ; le choix est retenu.
 
 **Quand prévenir le créateur (25 décembre) :** « Juste me mentionner quand tu fais une nouvelle mise à jour, avec son contenu : tu as le droit de m'aviser. » Fable ne donne donc plus de nouvelles intermédiaires : il prévient seulement quand une nouvelle version est en ligne, avec ce qu'elle contient ; le reste se dit quand le créateur le demande, ou en cas de vrai blocage.
