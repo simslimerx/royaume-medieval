@@ -9,7 +9,7 @@
 - **Changer de niveau** : tu es plus riche. Tu peux poser, bâtir et faire de nouvelles choses.
 - **Changer de rang** : tu gagnes des **droits nouveaux**, dont un **revenu nouveau** (loyer, taxe, taille…). C'est un grand moment, avec une lettre ou une cérémonie.
 - **Ton niveau se calcule sur ton avoir total**, pas seulement sur l'argent en poche.
-- **Monter demande des années de jeu** : le créateur a choisi le **réglage A**, une demi-année à un an par niveau au début, puis trois à quatre ans. Du bas au sommet, environ **93 ans** : c'est l'histoire d'une **lignée**, pas d'un seul homme.
+- **Monter demande des années de jeu** : trois à quatre ans par niveau, d'après le réglage A choisi par le créateur. Il a ensuite **doublé tous les seuils**, et **encore doublé ceux des niveaux 26 à 30** : le sommet est à **4 000 000 de pièces**. La partie 4 dit ce que cela change et propose comment le rendre jouable, en **cent ans** environ : c'est l'histoire d'une **lignée**, pas d'un seul homme.
 - **Le roi n'est pas dans l'échelle.** Il reste un aboutissement à part, au bout du chapitre 7.
 
 ---
@@ -42,11 +42,11 @@ Le créateur a nommé « paysan libre, bourgeoisie, noblesse ». Ces trois mots 
 | Rang | Niveaux | Richesse d'entrée | Condition d'entrée | Droits nouveaux | Revenu nouveau | Devoirs | Chapitre |
 |---|---|---:|---|---|---|---|---|
 | **1. Gens de peu** | 1 à 5 | 0 | Aucune : on arrive avec sa caravane | Bâtir et clore chez soi ; semer, pêcher, poser des collets ; acheter de la terre, jusqu'à 2 500 m² ; engager des ouvriers | **Ventes** au marchand ambulant | Aucun | 3 |
-| **2. Paysans libres** | 6 à 10 | 3 000 | Une maison bâtie de ses matériaux ; 2 000 m² ; une moisson rentrée. *Lettre du suzerain* | Accueillir jusqu'à 6 familles ; terre jusqu'à 10 000 m² ; planter son fanion ; grange et volière | **Loyer et cens** des familles | Un petit cens au suzerain ; partager son grain en disette | 4 |
-| **3. Gens de métier** | 11 à 15 | 20 000 | Un **chef-d'œuvre** ; un homme de métier à son service ; 3 familles. *Reçu par les maîtres* | Bâtir des ateliers ; prendre des apprentis ; vendre sous sa marque ; ouvrir moulin et four à tous ; jusqu'à 12 familles et 15 000 m² | **Commandes** des familles et **part du meunier** | Former ses apprentis ; bon travail, juste prix | 4 |
-| **4. Bourgeoisie** | 16 à 20 | 75 000 | Une maison de pierre ou de brique ; un atelier ; 8 familles. *Serment devant le village* | Tenir marché sous une halle ; boutique et caravanes ; voix au conseil et règlements du bourg ; bâtir église, maison commune et mur de ville ; armoiries ; jusqu'à 20 familles et 30 000 m² | **Taxe de marché** | Poids justes ; entretenir rues et ponts ; un don au village chaque année | 5 |
-| **5. Petite noblesse** | 21 à 25 | 228 000 | 20 000 m² ; 12 familles ; une église ; estime 60. *Hommage et accord du suzerain* | **Fortifier** : maison forte, tour, donjon ; basse et moyenne justice ; cheval de guerre et bannière ; garenne et colombier ; donner des fiefs : ses premiers vassaux ; jusqu'à 35 familles et 120 000 m² | **Banalités**, **taille** et amendes | Hommage ; protéger ses gens ; ouvrir sa cour en cas de danger | 6 |
-| **6. Haute noblesse** | 26 à 30 | 532 000 | 60 000 m² ; 20 familles ; un donjon ; 2 vassaux ; estime 70. *Lettres de la couronne* | Château et enceintes ; haute justice ; foires et chartes ; petite monnaie ; faire des chevaliers ; pourpre et hermine ; terres et familles sans limite | **Redevances des vassaux**, **péages** et droits de foire | Paix entre ses vassaux ; greniers pleins pour tous ; aider la couronne | 7 |
+| **2. Paysans libres** | 6 à 10 | 6 000 | Une maison bâtie de ses matériaux ; 2 000 m² ; une moisson rentrée. *Lettre du suzerain* | Accueillir jusqu'à 6 familles ; terre jusqu'à 10 000 m² ; planter son fanion ; grange et volière | **Loyer et cens** des familles | Un petit cens au suzerain ; partager son grain en disette | 4 |
+| **3. Gens de métier** | 11 à 15 | 40 000 | Un **chef-d'œuvre** ; un homme de métier à son service ; 3 familles. *Reçu par les maîtres* | Bâtir des ateliers ; prendre des apprentis ; vendre sous sa marque ; ouvrir moulin et four à tous ; jusqu'à 12 familles et 15 000 m² | **Commandes** des familles et **part du meunier** | Former ses apprentis ; bon travail, juste prix | 4 |
+| **4. Bourgeoisie** | 16 à 20 | 150 000 | Une maison de pierre ou de brique ; un atelier ; 8 familles. *Serment devant le village* | Tenir marché sous une halle ; boutique et caravanes ; voix au conseil et règlements du bourg ; bâtir église, maison commune et mur de ville ; armoiries ; jusqu'à 20 familles et 30 000 m² | **Taxe de marché** | Poids justes ; entretenir rues et ponts ; un don au village chaque année | 5 |
+| **5. Petite noblesse** | 21 à 25 | 456 000 | 20 000 m² ; 12 familles ; une église ; estime 60. *Hommage et accord du suzerain* | **Fortifier** : maison forte, tour, donjon ; basse et moyenne justice ; cheval de guerre et bannière ; garenne et colombier ; donner des fiefs : ses premiers vassaux ; jusqu'à 35 familles et 120 000 m² | **Banalités**, **taille** et amendes | Hommage ; protéger ses gens ; ouvrir sa cour en cas de danger | 6 |
+| **6. Haute noblesse** | 26 à 30 | 2 128 000 | 60 000 m² ; 20 familles ; un donjon ; 4 vassaux ; estime 70. *Lettres de la couronne* | Château et enceintes ; haute justice ; foires et chartes ; petite monnaie ; faire des chevaliers ; pourpre et hermine ; terres et familles sans limite | **Redevances des vassaux**, **péages** et droits de foire | Paix entre ses vassaux ; greniers pleins pour tous ; aider la couronne | 7 |
 
 Les droits **s'ajoutent** : on garde tous ceux des rangs d'en dessous. Les surfaces demandées comptent toutes les terres que l'on tient, achetées ou reçues, même louées à des familles. **Sur un petit pays, on ne demande jamais plus de la moitié des terres où l'on peut bâtir.** L'**estime** (à créer) va de 0 à 100 : c'est ce que les gens pensent de toi.
 
@@ -83,7 +83,7 @@ Avec une seule échelle, on traverse la bourgeoisie avant la noblesse, et l'arge
 - **A. Un nom par niveau, recommandée pour le joueur.** « **Fermier** · Paysans libres, niveau 8 ». Chaque marche a son mot, et l'on sent que l'on monte.
 - **B. Le rang et un degré.** « **Paysan libre aisé** ». Les cinq degrés ont les mêmes noms partout : modeste, établi, aisé, cossu, fortuné. Plus sobre, mais on change souvent sans rien ressentir.
 
-**Je recommande A pour le joueur, et B pour les familles du village.** Un boulanger ne peut pas s'appeler « Laboureur » parce qu'il a 11 000 pièces ; « boulanger, paysan libre cossu » se comprend tout de suite.
+**Je recommande A pour le joueur, et B pour les familles du village.** Un boulanger ne peut pas s'appeler « Laboureur » parce qu'il a 22 000 pièces ; « boulanger, paysan libre cossu » se comprend tout de suite.
 
 ### Un niveau par ligne
 
@@ -91,38 +91,38 @@ Avec une seule échelle, on traverse la bourgeoisie avant la noblesse, et l'arge
 - **Dans un rang, un niveau ne donne aucun droit nouveau sur les autres** : seulement de quoi poser, bâtir et faire. Les droits viennent avec le rang.
 - **Les projets en gras** préparent le changement de rang. Un projet est un conseil, jamais une obligation.
 
-| Niveau | Rang | Nom | Avoir total à atteindre | Années pour le franchir | Ce qu'on peut poser ou bâtir de plus | Ce qu'on peut faire de plus | Projet proposé | Chapitre |
+| Niveau | Rang | Nom | Avoir total à atteindre | Années pour le franchir (lecture conseillée) | Ce qu'on peut poser ou bâtir de plus | Ce qu'on peut faire de plus | Projet proposé | Chapitre |
 |---:|---|---|---|---:|---|---|---|---:|
-| 1 | **Gens de peu** | **Quêteux** | **0** : le départ ; ce que l'on apporte ne compte pas | — | Paillasse, foyer, souche et bûche | Bâtir, semer, pêcher à la ligne, poser des collets | Monte ta maison et allume ton foyer | 3 |
-| 2 | Gens de peu | **Vagabond** | **200** : presque un lit en bois | 0,5 | Jarre de terre, sacs de grain, billot de cuisine | Ranger ses récoltes au sec ; vendre au marchand ambulant | Rentre ta première moisson | 3 |
-| 3 | Gens de peu | **Glaneur** | **400** : un lit sculpté | 0,5 | Séchoir à herbes, cruche et bols, meule à affûter | Agrandir sa terre ; poser un babillard | Prépare un lit et des vivres pour un ouvrier | 3 |
-| 4 | Gens de peu | **Journalier** | **800** : une chaumière d'une pièce, meublée, et 200 pièces | 1 | Tabouret, banc, table à tréteaux ; plancher de bois ; finition « raboté et huilé » | Engager un premier ouvrier et lui donner des ordres | Creuse ton puits près des champs | 3 |
-| 5 | Gens de peu | **Manouvrier** | **1 200** : une chaumière de deux pièces, meublée | 1 | Coffre, huche à pain ; toit de bardeaux ; puits | Confier une liste de travaux pour tous les jours | **Possède 2 000 m² et une maison bâtie de tes matériaux**, pour devenir paysan libre | 3 |
-| 6 | **Paysans libres** | **Métayer** | **3 000** : une petite tour de pierre, meublée, et 900 pièces d'outils, de réserves et de terres | 3 | Lit de planches, âtre en pierre ; murs à colombages ; tapis | Installer sa première famille | Accueille ta première famille ; pense à te marier (à créer) | 4 |
-| 7 | Paysans libres | **Paysan** | **5 100** : une maison d'artisan, meublée | 3 | Chaise, étagère ; fenêtre à croisillons ; finition « peint » | Labourer avec l'âne et l'araire | Laboure 500 m² avec ton âne | 4 |
-| 8 | Paysans libres | **Fermier** | **7 800** : une maison d'artisan meublée, et 1 400 m² de terres | 3 | Table en bois, baquet ; murs de pierre ; enseigne, étal de marché | Payer des salaires, pour garder de bons ouvriers | Pose tes premières vitres et un mur de pierre | 4 |
-| 9 | Paysans libres | **Laboureur** | **11 000** : deux maisons d'artisan meublées, et 500 m² de terres | 3 | Lit en bois, four à pain ; dalles de pierre ; toit de tuiles ou de lauzes | Nommer un cuisinier ; apprendre son métier à ses enfants (à créer) | Bâtis ton four à pain | 4 |
-| 10 | Paysans libres | **Franc-tenancier** | **15 000** : trois maisons d'artisan meublées | 3 | Chandelier, coffre à serrure, mortier de bronze ; pavés ; finition « teinté et verni » | Élever des pigeons dans une volière (à créer) | **Réalise ton chef-d'œuvre**, pour entrer dans les métiers | 4 |
-| 11 | **Gens de métier** | **Compagnon** | **20 000** : quatre maisons d'artisan meublées | 3 | Armoire, garde-manger, chaudron de cuivre ; murs et sols de brique ; porte de chêne | Faire tourner son premier atelier (à créer) | Bâtis ton premier atelier | 4 |
-| 12 | Gens de métier | **Artisan** | **26 000** : cinq maisons d'artisan meublées, et 500 m² de terres | 3 | Lit sculpté, pichets d'étain, baignoire en bois ; toit de tuiles plates ; fontaine | Prendre un deuxième apprenti, dans un autre métier | Bâtis le moulin | 4 |
-| 13 | Gens de métier | **Maître artisan** | **34 000** : six maisons d'artisan meublées, et 2 000 m² de terres | 3 | Table ronde, chaise à haut dossier, lampe à huile ; toit d'ardoise ; finition « ciré, ferrures de laiton » | Ouvrir le moulin et le four à tous (à créer) | Couvre ta maison d'ardoise | 4 |
-| 14 | Gens de métier | **Juré** | **44 000** : huit maisons d'artisan meublées, et 2 000 m² de terres | 3 | Buffet, évier de grès, cave voûtée ; parquet ciré ; fenêtre à losanges ; petite serre | Prendre des commandes des familles voisines | Fais ta cave voûtée et remplis-la pour l'hiver | 5 |
-| 15 | Gens de métier | **Doyen de guilde** | **56 000** : dix maisons d'artisan meublées, et 3 000 m² de terres | 3 | Lit à colonnes, fourneau de brique, coffre clouté à serrure d'acier ; grille en fer forgé ; statue ou kiosque | Offrir une fontaine au village, pour gagner l'estime | **Réunis huit familles dans un village de pierre**, pour devenir bourgeois | 5 |
-| 16 | **Bourgeoisie** | **Boutiquier** | **75 000** : treize maisons d'artisan meublées, et 5 000 m² de terres | 4 | Fauteuil, table sculptée, candélabre, cheminée de calcaire ; carreaux ; finition « sculpté » | Tenir son premier marché (à créer) | Bâtis la halle et tiens ton premier marché | 5 |
-| 17 | Bourgeoisie | **Marchand** | **97 000** : dix-sept maisons d'artisan meublées, et 6 000 m² de terres | 4 | Commode, miroir d'argent, secrétaire ; toit de tuiles vernissées ; fenêtre en saillie | Envoyer une charrette vendre à la ville voisine (à créer) | Ouvre une route sûre vers la ville voisine | 5 |
-| 18 | Bourgeoisie | **Négociant** | **123 000** : un palais de marbre de 300 m², vide | 4 | Lit à rideaux, guéridon de marbre, baignoire en cuivre ; murs de pierre de taille ; horloge publique | Commercer avec plusieurs villes à la fois (à créer) | Rebâtis ta maison en pierre de taille | 5 |
-| 19 | Bourgeoisie | **Échevin** | **153 000** : ce palais vide, et 14 000 m² de terres | 4 | Canapé, torchère, portrait ; damier de pierre ; finition « marqueté » | Paver et éclairer les rues du village | Bâtis la maison commune | 5 |
-| 20 | Bourgeoisie | **Patricien** | **188 000** : ce palais, avec tous ses plus beaux meubles | 4 | Table marquetée, aiguière d'argent, horloge astronomique ; carreaux émaillés ; grande serre | Fonder une école ou un hospice (à créer) | **Bâtis l'église et réunis 20 000 m² de terres**, pour être fait écuyer | 5 |
-| 21 | **Petite noblesse** | **Écuyer** | **228 000** : ce palais complet, garnitures comprises, et 6 500 m² de terres | 4 | Lit à courtines de velours, cheminée à tournebroche ; dalles à cabochons ; toit de plomb | Monter un cheval de guerre ; faire porter ses couleurs | Bâtis une tour de pierre | 6 |
-| 22 | Petite noblesse | **Chevalier** | **274 000** : ce palais complet, et douze maisons d'artisan meublées | 4 | Lustre, fauteuil brodé ; parquet marqueté ; finition « sculpté et doré » | Donner un tournoi, une fête sans blessés (à créer) | Donne ton premier fief | 6 |
-| 23 | Petite noblesse | **Châtelain** | **326 000** : ce palais complet, et vingt-deux maisons d'artisan meublées | 4 | Table en marbre, armoire marquetée, buste lauré ; sol de marbre ; porte à ferrures dorées | Tenir sa cour de justice dans la grande salle (à créer) | Bâtis ton donjon | 6 |
-| 24 | Petite noblesse | **Baron** | **386 000** : ce palais complet, trente maisons, et 10 000 m² de terres | 4 | Nef de table en or, bain en pierre, armoire forte ; vitrail ; toit de cuivre | Donner un fief de plus à une famille méritante (à créer) | Pose des vitraux dans ta chapelle | 6 |
-| 25 | Petite noblesse | **Vicomte** | **454 000** : palais, trente maisons, et un donjon | 4 | Baldaquin, grande cheminée, armure d'apparat ; murs de marbre | Confier son domaine à un prévôt (à créer) | **Achève ton donjon et réunis deux vassaux**, pour être fait comte | 6 |
-| 26 | **Haute noblesse** | **Comte** | **532 000** : palais, trente maisons, donjon, et les bâtiments du bourg | 4 | Lustre à diamants, harpe de cour ; parquet à filets d'or ; finition « serti de pierres » | Tenir une grande foire (à créer) | Bâtis ton château et son enceinte | 7 |
-| 27 | Haute noblesse | **Marquis** | **622 000** : tout cela, la moitié d'un château, et 10 000 m² de terres | 4 | Table de banquet, grand cabinet ; marbre de couleurs | Bâtir des tours de guet au bord du pays (à créer) | Ouvre une foire où l'on vient de loin | 7 |
-| 28 | Haute noblesse | **Duc** | **725 000** : tout cela, le château achevé, et 25 000 m² de terres | 4 | Cuisine en marbre, armoire à joyaux ; mosaïque de lapis-lazuli | Tenir sa cour et y recevoir ses vassaux (à créer) | Bâtis une cuisine et un bain de marbre | 7 |
-| 29 | Haute noblesse | **Grand-duc** | **850 000** : tout cela, et 125 000 pièces de bêtes, de réserves et d'argent | 4 | Bassin en marbre, grand trésor ; toit d'ardoise et d'or | Frapper sa monnaie à ses couleurs (à créer) | Couvre ton palais d'ardoise et d'or | 7 |
-| 30 | Haute noblesse | **Prince** | **1 000 000** : tout cela, et 275 000 pièces de bêtes, de réserves et d'argent | 4 | Baldaquin doré ; les garnitures de prestige, en plusieurs crans | Recevoir des ambassades ; se préparer à la couronne (à créer) | Achève ton palais et ouvre-le à tous un jour de fête | 7 |
+| 1 | **Gens de peu** | **Quêteux** | **0** : le départ | — | Paillasse, foyer, souche et bûche | Bâtir, semer, pêcher à la ligne, poser des collets | Monte ta maison et allume ton foyer | 3 |
+| 2 | Gens de peu | **Vagabond** | **400** : un beau lit sculpté | tout de suite | Jarre de terre, sacs de grain, billot de cuisine | Ranger ses récoltes au sec ; vendre au marchand ambulant | Rentre ta première moisson | 3 |
+| 3 | Gens de peu | **Glaneur** | **800** : une chaumière d'une pièce, meublée, et 200 pièces | 0,4 | Séchoir à herbes, cruche et bols, meule à affûter | Agrandir sa terre ; poser un babillard | Prépare un lit et des vivres pour un ouvrier | 3 |
+| 4 | Gens de peu | **Journalier** | **1 600** : une chaumière de deux pièces, meublée, et 300 pièces | 2 | Tabouret, banc, table à tréteaux ; plancher de bois ; finition « raboté et huilé » | Engager un premier ouvrier et lui donner des ordres | Creuse ton puits près des champs | 3 |
+| 5 | Gens de peu | **Manouvrier** | **2 400** : une petite tour de pierre, meublée, et 300 pièces | 2 | Coffre, huche à pain ; toit de bardeaux ; puits | Confier une liste de travaux pour tous les jours | **Possède 2 000 m² et une maison bâtie de tes matériaux**, pour devenir paysan libre | 3 |
+| 6 | **Paysans libres** | **Métayer** | **6 000** : une maison d'artisan meublée, et 1 000 pièces d'outils, de réserves et de terres | 3 | Lit de planches, âtre en pierre ; murs à colombages ; tapis | Installer sa première famille | Accueille ta première famille ; pense à te marier (à créer) | 4 |
+| 7 | Paysans libres | **Paysan** | **10 200** : deux maisons d'artisan meublées | 3 | Chaise, étagère ; fenêtre à croisillons ; finition « peint » | Labourer avec l'âne et l'araire | Laboure 500 m² avec ton âne | 4 |
+| 8 | Paysans libres | **Fermier** | **15 600** : trois maisons d'artisan meublées, et 300 m² de terres | 3 | Table en bois, baquet ; murs de pierre ; enseigne, étal de marché | Payer des salaires, pour garder de bons ouvriers | Pose tes premières vitres et un mur de pierre | 4 |
+| 9 | Paysans libres | **Laboureur** | **22 000** : quatre maisons d'artisan meublées, et 1 000 m² de terres | 3 | Lit en bois, four à pain ; dalles de pierre ; toit de tuiles ou de lauzes | Nommer un cuisinier ; apprendre son métier à ses enfants (à créer) | Bâtis ton four à pain | 4 |
+| 10 | Paysans libres | **Franc-tenancier** | **30 000** : six maisons d'artisan meublées | 3 | Chandelier, coffre à serrure, mortier de bronze ; pavés ; finition « teinté et verni » | Élever des pigeons dans une volière (à créer) | **Réalise ton chef-d'œuvre**, pour entrer dans les métiers | 4 |
+| 11 | **Gens de métier** | **Compagnon** | **40 000** : huit maisons d'artisan meublées | 3 | Armoire, garde-manger, chaudron de cuivre ; murs et sols de brique ; porte de chêne | Faire tourner son premier atelier (à créer) | Bâtis ton premier atelier | 4 |
+| 12 | Gens de métier | **Artisan** | **52 000** : dix maisons d'artisan meublées, et 1 000 m² de terres | 3 | Lit sculpté, pichets d'étain, baignoire en bois ; toit de tuiles plates ; fontaine | Prendre un deuxième apprenti, dans un autre métier | Bâtis le moulin | 4 |
+| 13 | Gens de métier | **Maître artisan** | **68 000** : treize maisons d'artisan meublées, et 1 500 m² de terres | 3 | Table ronde, chaise à haut dossier, lampe à huile ; toit d'ardoise ; finition « ciré, ferrures de laiton » | Ouvrir le moulin et le four à tous (à créer) | Couvre ta maison d'ardoise | 4 |
+| 14 | Gens de métier | **Juré** | **88 000** : dix-sept maisons d'artisan meublées, et 1 500 m² de terres | 3 | Buffet, évier de grès, cave voûtée ; parquet ciré ; fenêtre à losanges ; petite serre | Prendre des commandes des familles voisines | Fais ta cave voûtée et remplis-la pour l'hiver | 5 |
+| 15 | Gens de métier | **Doyen de guilde** | **112 000** : vingt-deux maisons d'artisan meublées, et 1 000 m² de terres | 3 | Lit à colonnes, fourneau de brique, coffre clouté à serrure d'acier ; grille en fer forgé ; statue ou kiosque | Offrir une fontaine au village, pour gagner l'estime | **Réunis huit familles dans un village de pierre**, pour devenir bourgeois | 5 |
+| 16 | **Bourgeoisie** | **Boutiquier** | **150 000** : trente maisons d'artisan meublées | 4 | Fauteuil, table sculptée, candélabre, cheminée de calcaire ; carreaux ; finition « sculpté » | Tenir son premier marché (à créer) | Bâtis la halle et tiens ton premier marché | 5 |
+| 17 | Bourgeoisie | **Marchand** | **194 000** : un palais de marbre avec tous ses plus beaux meubles, et 4 500 m² de terres | 4 | Commode, miroir d'argent, secrétaire ; toit de tuiles vernissées ; fenêtre en saillie | Envoyer une charrette vendre à la ville voisine (à créer) | Ouvre une route sûre vers la ville voisine | 5 |
+| 18 | Bourgeoisie | **Négociant** | **246 000** : ce palais complet, garnitures comprises, et six maisons d'artisan | 4 | Lit à rideaux, guéridon de marbre, baignoire en cuivre ; murs de pierre de taille ; horloge publique | Commercer avec plusieurs villes à la fois (à créer) | Rebâtis ta maison en pierre de taille | 5 |
+| 19 | Bourgeoisie | **Échevin** | **306 000** : ce palais complet, et dix-huit maisons d'artisan | 4 | Canapé, torchère, portrait ; damier de pierre ; finition « marqueté » | Paver et éclairer les rues du village | Bâtis la maison commune | 5 |
+| 20 | Bourgeoisie | **Patricien** | **376 000** : ce palais complet, trente maisons, et 5 000 m² de terres | 4 | Table marquetée, aiguière d'argent, horloge astronomique ; carreaux émaillés ; grande serre | Fonder une école ou un hospice (à créer) | **Bâtis l'église et réunis 20 000 m² de terres**, pour être fait écuyer | 5 |
+| 21 | **Petite noblesse** | **Écuyer** | **456 000** : palais, trente maisons, moulin et ateliers | 4 | Lit à courtines de velours, cheminée à tournebroche ; dalles à cabochons ; toit de plomb | Monter un cheval de guerre ; faire porter ses couleurs | Bâtis une tour de pierre | 6 |
+| 22 | Petite noblesse | **Chevalier** | **548 000** : palais, trente maisons, tous les bâtiments du bourg sauf l'église, et 16 000 m² de terres | 4 | Lustre, fauteuil brodé ; parquet marqueté ; finition « sculpté et doré » | Donner un tournoi, une fête sans blessés (à créer) | Donne ton premier fief | 6 |
+| 23 | Petite noblesse | **Châtelain** | **652 000** : palais, trente maisons, bâtiments du bourg, et un donjon | 4 | Table en marbre, armoire marquetée, buste lauré ; sol de marbre ; porte à ferrures dorées | Tenir sa cour de justice dans la grande salle (à créer) | Bâtis ton donjon | 6 |
+| 24 | Petite noblesse | **Baron** | **772 000** : tout cela, la moitié d'une grande église, et 13 000 m² de terres | 4 | Nef de table en or, bain en pierre, armoire forte ; vitrail ; toit de cuivre | Donner un fief de plus à une famille méritante (à créer) | Pose des vitraux dans ta chapelle | 6 |
+| 25 | Petite noblesse | **Vicomte** | **908 000** : tout cela, la grande église achevée, et 30 000 m² de terres | 4 | Baldaquin, grande cheminée, armure d'apparat ; murs de marbre | Confier son domaine à un prévôt (à créer) | **Achève ton donjon, donne six fiefs et remplis ton trésor**, pour être fait comte | 6 |
+| 26 | **Haute noblesse** | **Comte** | **2 128 000** : tout cela, le mur du bourg, les fiefs de six vassaux, et 370 000 pièces au trésor | 10 | Lustre à diamants, harpe de cour ; parquet à filets d'or ; finition « serti de pierres » | Tenir une grande foire (à créer) | Bâtis ton château et son enceinte | 7 |
+| 27 | Haute noblesse | **Marquis** | **2 488 000** : tout cela, le trésor étant devenu l'enceinte du château | 4 | Table de banquet, grand cabinet ; marbre de couleurs | Bâtir des tours de guet au bord du pays (à créer) | Ouvre une foire où l'on vient de loin | 7 |
+| 28 | Haute noblesse | **Duc** | **2 900 000** : tout cela, huit vassaux, et 225 000 pièces au trésor | 4 | Cuisine en marbre, armoire à joyaux ; mosaïque de lapis-lazuli | Tenir sa cour et y recevoir ses vassaux (à créer) | Bâtis une cuisine et un bain de marbre | 7 |
+| 29 | Haute noblesse | **Grand-duc** | **3 400 000** : tout cela, dix vassaux, et 525 000 pièces au trésor | 4 | Bassin en marbre, grand trésor ; toit d'ardoise et d'or | Frapper sa monnaie à ses couleurs (à créer) | Couvre ton palais d'ardoise et d'or | 7 |
+| 30 | Haute noblesse | **Prince** | **4 000 000** : tout cela, 120 000 m² de terres, et 835 000 pièces au trésor | 4 | Baldaquin doré ; les garnitures de prestige, en plusieurs crans | Recevoir des ambassades ; se préparer à la couronne (à créer) | Achève ton palais et ouvre-le à tous un jour de fête | 7 |
 
 **Un débutant n'est jamais bloqué.** Les choses des niveaux 1 à 9 restent ouvertes dès le premier jour, comme aujourd'hui, à qui a les matériaux et le métier. Le niveau dit seulement « c'est le bon moment ». Il n'ouvre vraiment qu'à partir du niveau 10. De même, ce que l'on peut **faire** aux niveaux 1 à 5 est déjà permis dès l'arrivée.
 
@@ -170,10 +170,14 @@ Tout ce qui **dure** compte en entier. Tout ce qui **s'use** compte selon son é
 ### Trois garde-fous
 
 1. **Les réserves (groupe 3) ne comptent jamais pour plus d'un cinquième de l'avoir total.** Une grosse moisson ou un grand tas de bois ne fait pas sauter des niveaux, et l'hiver qui les vide n'en fait pas perdre beaucoup.
-2. **Ce qui est donné ne compte pas** : la caravane et son chargement, le premier terrain, l'âne, les 30 pièces, les terres reçues par lettre ou avec un rang. Le compteur part de zéro le jour de l'arrivée. Le plus simple : retenir ce que valait l'arrivée et l'ôter du total, sans jamais descendre sous zéro.
+2. **Les terres données ne comptent pas** : ni le terrain de départ, ni celles reçues par lettre ou avec un rang. Une lettre ne doit pas faire sauter un niveau. En revanche, **la maison de la caravane, son lit et les 30 pièces comptent** (environ 660 pièces) : avec les seuils doublés, cela donne le niveau 2 dès la première maison montée, une belle récompense, et rien de plus.
 3. **Acheter un grand terrain ne change rien** : 5 000 pièces de moins en poche, 5 000 pièces de terres en plus. Aucun niveau ne saute, ni vers le haut ni vers le bas. C'est pourquoi on garde le prix **payé**, et non un prix qui monterait tout seul.
 
 **Et si l'avoir baisse tout seul ?** Usure, hiver, disette : le niveau ne bouge pas pour si peu. Il ne redescend qu'après **une saison entière** passée sous le seuil (partie 7).
+
+### Compter aussi le domaine des vassaux
+
+**Proposition, à partir du rang 5 :** les fiefs de tes vassaux comptent dans ton avoir pour **la moitié de leur valeur**. Ils sont à eux, mais tenus de toi. Un vassal bien installé (terres, manoir, village) vaut environ 200 000 pièces, donc 100 000 pour toi. Sans cela, les niveaux 26 à 30 ne pourraient se remplir que d'or.
 
 ---
 
@@ -201,92 +205,128 @@ Tout ce qui **dure** compte en entier. Tout ce qui **s'use** compte selon son é
 
 **Calculé :** la chaumière d'une pièce vaut 526 pièces et demande, matériaux compris, environ 26 à 31 jours à une personne seule. Bâtir rapporte donc 17 à 20 pièces d'avoir par jour.
 
-### Les revenus de chaque rang tiennent-ils le rythme ?
+### Les revenus de chaque rang : aujourd'hui supposés, et à relever
 
-J'ai refait le compte rang par rang : ce que rapportent les gens au travail, plus les revenus nouveaux. **Seule la première ligne est calculée d'après les règles ; la deuxième est en partie estimée ; les autres sont supposées**, puisque ces revenus n'existent pas encore.
+J'ai refait le compte rang par rang. **Seule la première ligne est calculée d'après les règles ; la deuxième est en partie estimée ; les autres sont supposées**, puisque ces revenus n'existent pas encore.
 
-| Rang | Gain demandé par an, pour franchir ses niveaux | D'où il vient | Total possible | Tient ? |
-|---|---:|---|---:|---|
-| 1. Gens de peu | 400, puis 600 | Le travail d'une personne : 400 ; un premier ouvrier : 300 à 450 | 850 | Oui |
-| 2. Paysans libres | 700 à 1 700 | 3 à 5 ouvriers : 1 400 à 2 000 ; **loyers et cens** de 6 familles, à 90 pièces : 540 | 2 500 | Oui, avec de la marge |
-| 3. Gens de métier | 2 000 à 4 800 | 6 apprentis, à 700 pièces : 4 200 ; cens de 12 familles : 1 080 ; **commandes et moulin** : 1 200 | 6 500 | Oui, avec de la marge |
-| 4. Bourgeoisie | 5 500 à 10 000 | 8 gens de métier habiles, à 900 : 7 200 ; cens de 20 familles : 2 000 ; **taxe de marché** : 2 500 ; caravanes : 3 500 | 15 200 | Oui, avec de la marge |
-| 5. Petite noblesse | 11 500 à 19 500 | 12 maîtres, à 1 000 : 12 000 ; cens de 35 familles : 3 500 ; **banalités** : 3 500 ; **taille** : 5 000 ; mine : 4 000 ; 2 vassaux : 2 000 | 30 000 | Oui, avec de la marge |
-| 6. Haute noblesse | 22 500 à 37 500 | Tout ce qui précède : 30 000 ; **6 vassaux**, à 2 500 : 15 000 ; **péages et foires** : 5 000 | 50 000 | Oui, avec de la marge |
+| Rang | Revenu possible, première estimation | Gain à demander par an pour garder 3 à 4 ans par niveau | Revenu à prévoir, avec un quart de marge | Relever de | Comment | Crédible ? |
+|---|---:|---:|---:|---:|---|---|
+| 1. Gens de peu, niveaux 2 à 5 | 400, seul | 800 | 1 100 | × 2,7 | On ne peut pas : 400, c'est ce que font deux bras en une année | **Non** |
+| 1. Gens de peu, niveau 6 | 850, avec un ouvrier | 1 200 | 1 600 | × 1,9 | Trois ouvriers au lieu d'un | Oui |
+| 2. Paysans libres | 2 500 | 1 400 à 3 300 | 4 400 | × 1,8 | Huit ouvriers au lieu de cinq ; un marchand à la bourse plus grosse | Oui |
+| 3. Gens de métier | 6 500 | 4 000 à 9 500 | 12 500 | × 1,9 | Dix apprentis au lieu de six ; les ateliers vendent à la ville | Oui |
+| 4. Bourgeoisie | 15 200 | 11 000 à 20 000 | 27 000 | × 1,8 | Le marché et les caravanes rapportent le double ; douze gens de métier | Oui |
+| 5. Petite noblesse, niveaux 22 à 25 | 30 000 | 23 000 à 34 000 | 45 000 | × 1,5 | Vingt maîtres ; une mine d'or et d'argent | Oui |
+| 5. Petite noblesse, **niveau 26** | 30 000 | **305 000** en 4 ans | 400 000 | × 13 | Rien de raisonnable | **Non, voir plus bas** |
+| 6. Haute noblesse | 50 000 | 90 000 à 150 000 | 190 000 | × 3,8 | Dix vassaux, à 6 000 pièces : 60 000 ; leurs fiefs qui grandissent et comptent pour moitié : 50 000 ; péages et foires : 20 000 ; le domaine : 60 000 | Oui, avec les vassaux |
 
-- **Les cinq niveaux de chaque rang sont franchissables** au rythme du réglage A. On ne demande qu'environ les trois quarts, au plus, de ce qu'un rang bien rempli peut rapporter. Une mauvaise récolte ou un joueur tranquille y ont leur place. **L'envers :** un joueur très appliqué ira plus vite, peut-être en 65 à 70 ans au lieu de 93.
-- **Les impôts seuls ne font jamais la fortune** : de 0 à un tiers du gain environ jusqu'au rang 4, un peu plus chez les nobles. Le travail et les ateliers font le reste. C'est voulu : gouverner ne remplace pas bâtir.
-- **Attention au poids sur les familles.** Au rang 5, cens, banalités et taille font ensemble environ 340 pièces par famille. Avec un revenu de 900 pièces, c'est beaucoup trop. Les familles devront donc s'enrichir d'ici là, jusque vers 1 400 pièces par an. **Règle proposée : tous les impôts réunis ne dépassent jamais un quart de ce que gagne une famille.**
+- **On ne relève pas les revenus en alourdissant l'impôt.** Les familles ne paieraient plus. Ce sont le nombre de gens au travail, les ventes aux villes et les vassaux qui doivent grandir.
+- **Règle gardée : tous les impôts réunis ne dépassent jamais un quart de ce que gagne une famille.** Les impôts font entre un dixième et un tiers du gain ; le travail fait le reste.
+- **Un joueur très appliqué ira plus vite** que prévu, un joueur tranquille un peu moins : c'est à cela que sert la marge.
 
 **Ce que change l'avoir total :**
 
 - **La nourriture mangée** est déjà déduite. Celle qui se gâte ne coûte rien de plus, puisqu'elle ne comptait pas.
-- **L'usure** ôte peu : une cinquantaine de pièces par an pour un petit toit de chaume laissé sans soin, quelques dizaines pour les outils. Une chaumière offerte n'en fait rien perdre, et réparer un toit rend tout.
+- **L'usure** ôte peu : une cinquantaine de pièces par an pour un petit toit de chaume laissé sans soin, quelques dizaines pour les outils. Réparer un toit lui rend toute sa valeur.
 - **Les réserves, les outils, les puits et les clôtures**, comptés en plus, ajoutent à peu près autant la première année. Les deux se compensent : je garde 400.
 - **Les terres** n'ajoutent rien par elles-mêmes : on change des pièces contre du sol.
 
 À partir du deuxième rang, ces gains sont surtout des **objectifs** : il faudra régler cens, taxes et marchés pour les atteindre.
 
-### La courbe retenue, réglage A
+### La courbe retenue : réglage A, seuils doublés
 
-**Le créateur a tranché : « Ce sera la A. »** Seuil suivant = seuil d'avant + gain demandé par an × années voulues, arrondi. J'ai baissé un peu le gain demandé par rapport à ma première estimation du réglage A : la durée reste la même, mais le sommet passe de 1 470 000 à **1 000 000 de pièces**, ce que l'on peut vraiment posséder.
+**Trois décisions du créateur :** « Ce sera la A », puis « Double le nombre de pièces des niveaux », puis « Pour les niveaux de 26 en haut, tu doubles encore ». Les niveaux 2 à 25 sont donc multipliés par deux, les niveaux 26 à 30 par quatre.
 
-*Pour mémoire, les réglages non retenus : B, 60,5 ans et 129 h à ×3 ; C, 33,5 ans et 71 h à ×3.*
+**Il reste une chose à trancher : les gains montent-ils aussi ?** Voici les deux lectures, et celle que je conseille.
 
-| Niveau | Nom | Avoir total | Écart | Gain demandé par an | Années pour le franchir | Années depuis le début | Valeur de la maison (partie 7) |
-|---:|---|---:|---:|---:|---:|---:|---:|
-| 1 | Quêteux | **0** | — | — | — | 0 | 0 |
-| 2 | Vagabond | **200** | 200 | 400 | 0,5 | 0,5 | 30 |
-| 3 | Glaneur | **400** | 200 | 400 | 0,5 | 1 | 70 |
-| 4 | Journalier | **800** | 400 | 400 | 1 | 2 | 110 |
-| 5 | Manouvrier | **1 200** | 400 | 400 | 1 | 3 | 150 |
-| 6 | Métayer | **3 000** | 1 800 | 600 | 3 | 6 | 210 |
-| 7 | Paysan | **5 100** | 2 100 | 700 | 3 | 9 | 270 |
-| 8 | Fermier | **7 800** | 2 700 | 900 | 3 | 12 | 390 |
-| 9 | Laboureur | **11 000** | 3 200 | 1 100 | 3 | 15 | 560 |
-| 10 | Franc-tenancier | **15 000** | 4 000 | 1 300 | 3 | 18 | 800 |
-| 11 | Compagnon | **20 000** | 5 000 | 1 700 | 3 | 21 | 1 100 |
-| 12 | Artisan | **26 000** | 6 000 | 2 000 | 3 | 24 | 1 470 |
-| 13 | Maître artisan | **34 000** | 8 000 | 2 700 | 3 | 27 | 2 000 |
-| 14 | Juré | **44 000** | 10 000 | 3 300 | 3 | 30 | 2 800 |
-| 15 | Doyen de guilde | **56 000** | 12 000 | 4 000 | 3 | 33 | 3 900 |
-| 16 | Boutiquier | **75 000** | 19 000 | 4 800 | 4 | 37 | 5 300 |
-| 17 | Marchand | **97 000** | 22 000 | 5 500 | 4 | 41 | 7 300 |
-| 18 | Négociant | **123 000** | 26 000 | 6 500 | 4 | 45 | 10 000 |
-| 19 | Échevin | **153 000** | 30 000 | 7 500 | 4 | 49 | 13 300 |
-| 20 | Patricien | **188 000** | 35 000 | 8 800 | 4 | 53 | 18 000 |
-| 21 | Écuyer | **228 000** | 40 000 | 10 000 | 4 | 57 | 24 700 |
-| 22 | Chevalier | **274 000** | 46 000 | 11 500 | 4 | 61 | 33 300 |
-| 23 | Châtelain | **326 000** | 52 000 | 13 000 | 4 | 65 | 42 700 |
-| 24 | Baron | **386 000** | 60 000 | 15 000 | 4 | 69 | 53 300 |
-| 25 | Vicomte | **454 000** | 68 000 | 17 000 | 4 | 73 | 65 300 |
-| 26 | Comte | **532 000** | 78 000 | 19 500 | 4 | 77 | 80 000 |
-| 27 | Marquis | **622 000** | 90 000 | 22 500 | 4 | 81 | 98 700 |
-| 28 | Duc | **725 000** | 103 000 | 25 800 | 4 | 85 | 123 300 |
-| 29 | Grand-duc | **850 000** | 125 000 | 31 200 | 4 | 89 | 156 700 |
-| 30 | Prince | **1 000 000** | 150 000 | 37 500 | 4 | 93 | 200 000 |
+| Lecture | Ce que cela veut dire | Durée totale | À ×1 | À ×3 | À ×5 | Générations |
+|---|---|---:|---:|---:|---:|---:|
+| **(a) Gains inchangés** | Chaque niveau dure deux fois plus : 6 à 8 ans, et **62,6 ans** pour le seul niveau 26 | 272,6 ans | 1 745 h | 582 h | 349 h | environ 8 |
+| **(b) Gains relevés partout** | On garde 3 à 4 ans par niveau, même au niveau 26 | 93 ans | 595 h | 198 h | 119 h | 3 |
+| **Conseillée : (b), avec deux aménagements** | Gains relevés du rang 2 au rang 6 ; rang 1 laissé au rythme de deux bras ; **dix ans** pour le niveau 26 | **100,4 ans** | **643 h** | **214 h** | **129 h** | **3** |
+
+**Pourquoi pas (a) ?** À cinq heures par semaine, il faudrait plus de six ans à ×1, et encore plus de deux ans à ×3. Presque personne ne verrait le château. **Pourquoi pas (b) telle quelle ?** Deux bras ne peuvent pas gagner le double, et aucun revenu raisonnable ne donne 305 000 pièces par an au niveau 26. **La lecture conseillée** respecte les seuils du créateur sans rien en retirer : ce sont les revenus et le contenu de l'avoir qui changent.
+
+| Niveau | Nom | Avoir total | Écart | Avant doublement | Années, lecture (a) | Années, lecture (b) | Années, conseillées | Années depuis le début (conseillées) | Valeur de la maison (partie 7) |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | Quêteux | **0** | — | 0 | — | — | — | 0 | 0 |
+| 2 | Vagabond | **400** | 400 | 200 | 1 | 0,5 | tout de suite | 0 | 30 |
+| 3 | Glaneur | **800** | 400 | 400 | 1 | 0,5 | 0,4 | 0,4 | 70 |
+| 4 | Journalier | **1 600** | 800 | 800 | 2 | 1 | 2 | 2,4 | 110 |
+| 5 | Manouvrier | **2 400** | 800 | 1 200 | 2 | 1 | 2 | 4,4 | 150 |
+| 6 | Métayer | **6 000** | 3 600 | 3 000 | 6 | 3 | 3 | 7,4 | 210 |
+| 7 | Paysan | **10 200** | 4 200 | 5 100 | 6 | 3 | 3 | 10,4 | 270 |
+| 8 | Fermier | **15 600** | 5 400 | 7 800 | 6 | 3 | 3 | 13,4 | 390 |
+| 9 | Laboureur | **22 000** | 6 400 | 11 000 | 6 | 3 | 3 | 16,4 | 560 |
+| 10 | Franc-tenancier | **30 000** | 8 000 | 15 000 | 6 | 3 | 3 | 19,4 | 800 |
+| 11 | Compagnon | **40 000** | 10 000 | 20 000 | 6 | 3 | 3 | 22,4 | 1 100 |
+| 12 | Artisan | **52 000** | 12 000 | 26 000 | 6 | 3 | 3 | 25,4 | 1 470 |
+| 13 | Maître artisan | **68 000** | 16 000 | 34 000 | 6 | 3 | 3 | 28,4 | 2 000 |
+| 14 | Juré | **88 000** | 20 000 | 44 000 | 6 | 3 | 3 | 31,4 | 2 800 |
+| 15 | Doyen de guilde | **112 000** | 24 000 | 56 000 | 6 | 3 | 3 | 34,4 | 3 900 |
+| 16 | Boutiquier | **150 000** | 38 000 | 75 000 | 8 | 4 | 4 | 38,4 | 5 300 |
+| 17 | Marchand | **194 000** | 44 000 | 97 000 | 8 | 4 | 4 | 42,4 | 7 300 |
+| 18 | Négociant | **246 000** | 52 000 | 123 000 | 8 | 4 | 4 | 46,4 | 10 000 |
+| 19 | Échevin | **306 000** | 60 000 | 153 000 | 8 | 4 | 4 | 50,4 | 13 300 |
+| 20 | Patricien | **376 000** | 70 000 | 188 000 | 8 | 4 | 4 | 54,4 | 18 000 |
+| 21 | Écuyer | **456 000** | 80 000 | 228 000 | 8 | 4 | 4 | 58,4 | 24 700 |
+| 22 | Chevalier | **548 000** | 92 000 | 274 000 | 8 | 4 | 4 | 62,4 | 33 300 |
+| 23 | Châtelain | **652 000** | 104 000 | 326 000 | 8 | 4 | 4 | 66,4 | 42 700 |
+| 24 | Baron | **772 000** | 120 000 | 386 000 | 8 | 4 | 4 | 70,4 | 53 300 |
+| 25 | Vicomte | **908 000** | 136 000 | 454 000 | 8 | 4 | 4 | 74,4 | 65 300 |
+| 26 | Comte | **2 128 000** | 1 220 000 | 532 000 | 62,6 | 4 | 10 | 84,4 | 80 000 |
+| 27 | Marquis | **2 488 000** | 360 000 | 622 000 | 16 | 4 | 4 | 88,4 | 98 700 |
+| 28 | Duc | **2 900 000** | 412 000 | 725 000 | 16 | 4 | 4 | 92,4 | 123 300 |
+| 29 | Grand-duc | **3 400 000** | 500 000 | 850 000 | 16 | 4 | 4 | 96,4 | 156 700 |
+| 30 | Prince | **4 000 000** | 600 000 | 1 000 000 | 16 | 4 | 4 | 100,4 | 200 000 |
 
 | Entrée dans le rang | 2 | 3 | 4 | 5 | 6 |
 |---|---:|---:|---:|---:|---:|
-| Années depuis le début | 6 | 21 | 37 | 57 | 77 |
-| Heures réelles à ×1 | 38 | 134 | 237 | 365 | 493 |
-| Heures réelles à ×3 | 13 | 45 | 79 | 122 | 164 |
-| Heures réelles à ×5 | 8 | 27 | 47 | 73 | 99 |
+| Années depuis le début | 7,4 | 22,4 | 38,4 | 58,4 | 84,4 |
+| Heures réelles à ×1 | 47 | 143 | 246 | 374 | 540 |
+| Heures réelles à ×3 | 16 | 48 | 82 | 125 | 180 |
+| Heures réelles à ×5 | 9 | 29 | 49 | 75 | 108 |
 
-### Ce que le réglage A donne en temps réel
+### Le mur du niveau 26, et comment le rendre beau
+
+De 908 000 à 2 128 000 pièces, il y a **1 220 000 pièces d'un coup** : plus que tout le chemin parcouru depuis le premier jour. C'est l'entrée dans la haute noblesse.
+
+| | Années pour passer |
+|---|---:|
+| Gains inchangés (lecture a) | 62,6 |
+| Avec 60 000 pièces par an, sans rien changer d'autre | environ 20 |
+| **Avec la proposition ci-dessous** | **environ 10** |
+
+**La proposition : en faire le grand ouvrage d'une vie**, en trois parts que l'on voit monter à l'écran.
+
+| Part | Ce qu'elle apporte à l'avoir | Comment |
+|---|---:|---|
+| **1. Six vassaux** | 600 000 | Tu donnes six fiefs. Leurs villages grandissent, et comptent pour moitié. |
+| **2. Le mur du bourg** | 250 000 | Un chantier de plusieurs années, tour après tour. |
+| **3. Le trésor du comté** | 370 000 | L'or mis de côté pour bâtir le château. |
+| **Total** | **1 220 000** | |
+
+- **Ce que le rang 5 doit rapporter :** environ **60 000 pièces par an** une fois bien rempli, le double de ma première estimation. Par exemple : vingt-quatre maîtres au travail (24 000), cens (3 500), banalités (5 000), taille (8 500), mine d'or et d'argent (13 000), aides des vassaux (6 000). C'est supposé, comme tous les revenus de ce rang.
+- **Trois paliers annoncés** : à 1 300 000, à 1 700 000 et à 2 128 000 pièces. Au premier, le suzerain écrit. Au deuxième, il vient en visite. Au troisième, la couronne envoie ses lettres.
+- **Et après ?** Le trésor devient l'enceinte du château, ce qui fait presque franchir le niveau 27. L'or ne dort pas : il se change en pierre.
+- **On peut s'arrêter avant.** Un Vicomte heureux chez lui n'a rien manqué.
+
+### Ce que cela donne en temps réel
 
 | | ×1 | ×3 | ×5 |
 |---|---:|---:|---:|
-| Du niveau 1 au niveau 30 (93 ans) | **595 h** | **198 h** | **119 h** |
+| Du niveau 1 au niveau 30 (100 ans, lecture conseillée) | **643 h** | **214 h** | **129 h** |
 | Un niveau de trois ans (niveaux 6 à 15) | 19 h 12 | 6 h 24 | 3 h 50 |
-| Un niveau de quatre ans (niveaux 16 à 30) | 25 h 36 | 8 h 32 | 5 h 07 |
+| Un niveau de quatre ans (niveaux 16 à 25, puis 27 à 30) | 25 h 36 | 8 h 32 | 5 h 07 |
+| Le niveau 26 (dix ans) | 64 h | 21 h 20 | 12 h 48 |
 
-C'est un très long jeu, et il faut le savoir : **à cinq heures par semaine et à ×3, le sommet demande environ neuf mois.** Le but n'est donc pas d'y courir. Chaque rang doit être une belle partie à lui seul.
+C'est un très long jeu, et il faut le savoir : **à cinq heures par semaine et à ×3, le sommet demande environ dix mois.** Le but n'est donc pas d'y courir. Chaque rang doit être une belle partie à lui seul.
 
 ### Les premières heures restent généreuses
 
-- **Deux niveaux la première année** (Vagabond à mi-année, Glaneur à la fin), soit un toutes les trois heures à ×1, un par heure à ×3. Le quatrième vient un an plus tard.
-- **Entre les deux, des petites victoires tous les quelques jours** : la maison montée, le premier feu, le premier semis, la lettre du messager, la première récolte, la première vente, le premier hiver passé.
+- **Sans rien changer, le doublement ralentit le début :** 400 pièces pour le niveau 2, c'est **une année entière** seul, soit 6 h 24 à ×1. C'est trop long.
+- **C'est pourquoi la maison de la caravane compte** (660 pièces). Le niveau 2 arrive **dès qu'elle est montée**, vers le troisième jour, soit une demi-heure à ×1. Le niveau 3 suit environ cinq mois plus tard, dans la même année. Le niveau 4 vient deux ans après.
+- **Entre les niveaux, des petites victoires tous les quelques jours** : la maison montée, le premier feu, le premier semis, la lettre du messager, la première récolte, la première vente, le premier hiver passé.
 
 ### Éviter l'ennui entre deux niveaux
 
@@ -300,12 +340,12 @@ C'est un très long jeu, et il faut le savoir : **à cinq heures par semaine et 
 
 **À proposer, le créateur décidera :**
 
-- **Une vitesse ×10** quand tout va bien : 93 ans tiendraient en 60 h. Il faut d'abord mesurer si un téléphone suit avec un village plein.
+- **Une vitesse ×10** quand tout va bien : 100 ans tiendraient en 64 h. Il faut d'abord mesurer si un téléphone suit avec un village plein.
 - **« Passer la saison »** : le temps file jusqu'à la saison suivante, puis une page raconte ce qui s'est passé. Le jeu s'arrête de lui-même dès qu'une décision, un danger ou une visite se présente. Pas possible si les réserves sont trop basses ou si une alerte est ouverte.
 
 ### Le personnage vieillit : la succession
 
-Parti à 20 ans, le personnage en aurait 113 au sommet. **Le réglage A raconte donc trois générations environ.** Voici une proposition simple.
+Parti à 20 ans, le personnage en aurait 120 au sommet. **La lecture conseillée raconte donc trois générations environ** : le premier installe la maison, son enfant fait le bourg, son petit-enfant bâtit le château, et le sommet revient à la fin de sa vie ou au début d'une quatrième. Avec la lecture (a), il en faudrait **huit** : on ne s'attache plus à personne. Voici une proposition simple.
 
 | Moment | Ce qui se passe |
 |---|---|
@@ -327,28 +367,34 @@ Parti à 20 ans, le personnage en aurait 113 au sommet. **Le réglage A raconte 
 
 **Quand doit-elle exister ?**
 
-- **Le mariage et les enfants : au chapitre 4**, avec les premières familles. Le personnage y a entre 26 et 47 ans. S'il attend le chapitre 5, il sera trop vieux pour élever un héritier.
+- **Le mariage et les enfants : au chapitre 4**, avec les premières familles. Le personnage y a entre 27 et 48 ans. S'il attend le chapitre 5, il sera trop vieux pour élever un héritier.
 - **Passer la main : au plus tard au début du chapitre 5.** Le personnage y a environ 50 ans. **Sans succession à ce moment-là, le réglage A n'est pas jouable jusqu'au bout.** Le cahier des charges la prévoyait au chapitre 5 : il faut donc avancer le mariage et les naissances d'un chapitre.
-- **En attendant**, au chapitre 3, on affiche l'âge sans rien d'autre : trois ans y passent seulement.
+- **En attendant**, au chapitre 3, on affiche l'âge sans rien d'autre : quatre ou cinq ans y passent seulement.
 
-**Une solution de secours**, plus simple : les gens vieillissent deux fois moins vite que les saisons. Le personnage aurait 66 ans au sommet, en une seule vie. C'est moins vrai, et l'on perd l'histoire de la famille.
+**Une solution de secours**, plus simple : les gens vieillissent deux fois moins vite que les saisons. Le personnage aurait 70 ans au sommet, en une seule vie. C'est moins vrai, et l'on perd l'histoire de la famille.
 
-### Y a-t-il assez de choses à posséder, sur une petite carte aussi ?
+### De quoi quatre millions sont-ils faits ?
 
-**Oui, avec l'avoir total.** Le calcul d'aujourd'hui (pièces, meubles, maisons) laisserait un palais complet vers le niveau 20.
+**J'avais écrit que 1 000 000 était ce que l'on peut vraiment posséder. À 4 000 000, il faut donc créer de quoi remplir.** Avec ce qui existe aujourd'hui (palais complet et trente maisons, 365 000 pièces), on s'arrêterait au niveau 19, sauf à entasser de l'or. Voici ce qui peut porter le sommet :
 
 | Au sommet, environ | Petite carte (200 × 200 m) | Grande carte | |
 |---|---:|---:|---|
 | Palais de marbre, meubles et garnitures | 215 000 | 215 000 | Existe |
 | Trente maisons bâties par le joueur et louées | 150 000 | 150 000 | Existe |
-| Château : enceinte, tours, donjon | 230 000 | 230 000 | **À créer** ; valeur supposée |
-| Moulin, halle, église, ateliers | 80 000 | 80 000 | **À créer** ; valeur supposée |
-| Bêtes, outils, réserves, ouvrages du dehors | 30 000 | 30 000 | En partie à créer |
+| Château : enceinte, tours, donjon | 600 000 (240 m d'enceinte) | 900 000 (400 m) | **À créer** |
+| Bourg : grande église, moulin, halle, maison commune, ateliers | 350 000 | 350 000 | **À créer** |
+| Mur du bourg | 150 000 | 250 000 | **À créer** |
+| Fiefs des vassaux, comptés pour moitié | 1 200 000 (douze) | 1 000 000 (dix) | **À créer** ; ils vivent hors de la carte |
 | Terres achetées, à 2 pièces le m² | 50 000 (25 000 m²) | 240 000 (120 000 m²) | Prix provisoire |
-| Trésor en pièces et en bijoux | 245 000 | 55 000 | Existe |
-| **Total** | **1 000 000** | **1 000 000** | Le niveau 30 |
+| Bêtes, outils, réserves, ouvrages du dehors | 60 000 | 60 000 | En partie à créer |
+| Trésor en pièces, bijoux et orfèvrerie | 1 225 000 | 835 000 | Existe |
+| **Total** | **4 000 000** | **4 000 000** | Le niveau 30 |
 
-La petite carte demande plus d'or, la grande plus de terres, mais **les deux mènent au sommet**. Trois grands trésors suffisent à garder cet or. Les conditions de rang suivent la même idée : jamais plus de la moitié des terres où l'on peut bâtir, et les vassaux vivent hors de la carte ou dans le village. Les maisons que les familles bâtissent pour elles ne comptent pas dans l'avoir du joueur.
+- **Toutes les valeurs « à créer » sont supposées.** Pour l'enceinte, j'ai pris environ 1 800 pièces par mètre, quinze fois un mur de maison en pierre de taille, parce qu'un rempart est bien plus haut et bien plus épais.
+- **Le sommet existe donc sur les deux cartes, à trois conditions :** le château et le bourg coûtent vraiment cher, les fiefs des vassaux comptent, et l'on peut garder un grand trésor. Sans les vassaux et sans château, il n'existe pas.
+- **Un million de pièces au coffre, c'est beaucoup d'or qui dort.** Le « grand trésor » en garde 100 000 : il en faudrait une douzaine. Je propose une **salle du trésor** au château (à créer), et de l'orfèvrerie, des reliquaires et des œuvres d'art à acheter, pour que l'or se voie.
+- **Pour alléger encore la petite carte** : un second palais, une abbaye fondée, un pont de pierre. Chaque chose belle à bâtir remplace de l'or.
+- Les maisons que les **familles** bâtissent pour elles ne comptent pas. Les fiefs, oui, pour moitié, parce que le vassal les tient du joueur.
 
 ### Le marchand ambulant
 
@@ -357,8 +403,8 @@ Aujourd'hui, sept sommes d'argent décident des meubles qu'il apporte. Il vaut m
 | Il apporte des meubles de l'ancien niveau | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Aujourd'hui, à partir de | 400 | 1 200 | 3 000 | 8 000 | 20 000 | 50 000 | 120 000 |
-| Proposé : à partir du niveau | 3 | 7 | 10 | 13 | 16 | 19 | 22 |
-| Soit, en pièces | 400 | 5 100 | 15 000 | 34 000 | 75 000 | 153 000 | 274 000 |
+| Proposé : à partir du niveau | 2 | 7 | 10 | 13 | 16 | 19 | 22 |
+| Soit, en pièces | 400 | 10 200 | 30 000 | 68 000 | 150 000 | 306 000 | 548 000 |
 
 Le premier seuil ne change pas. En revanche, **sa bourse de 120 pièces devient trop petite** dès le rang 2 : elle devrait grandir avec le village, ou laisser la place au marché (rang 4) et aux villes voisines.
 
@@ -460,7 +506,7 @@ Presque tous les bâtiments de ce tableau, à partir du rang 2, sont **à créer
 
 **En haut de la page Royaume, une ligne compacte :**
 
-> **Fermier** · Paysans libres — encore 1 900 pièces d'avoir pour être **Laboureur** ↑
+> **Fermier** · Paysans libres — encore 4 000 pièces d'avoir pour être **Laboureur** ↑
 
 **Et, quand un rang approche :**
 
@@ -477,7 +523,7 @@ La règle du cahier des charges ne change pas. L'**avoir total** ouvre les choix
 
 **Règle simple proposée :** la maison atteint un niveau quand ce qu'on y a mis (murs, sols, toit, meubles) vaut le montant de la dernière colonne du tableau de la partie 4, sans dépasser le niveau de son avoir. Un embellissement compte pour 0,75 quand du neuf compte pour 1.
 
-> Exemple : avec 34 000 pièces d'avoir, on est **Maître artisan** (niveau 13). Si 1 200 pièces seulement sont dans la maison et le reste en terres et au coffre, la maison est encore au niveau 11. À 2 000 pièces, elle est au niveau 13 elle aussi.
+> Exemple : avec 68 000 pièces d'avoir, on est **Maître artisan** (niveau 13). Si 1 200 pièces seulement sont dans la maison et le reste en terres et au coffre, la maison est encore au niveau 11. À 2 000 pièces, elle est au niveau 13 elle aussi.
 
 ### Peut-on redescendre ?
 
@@ -506,13 +552,13 @@ La règle du cahier des charges ne change pas. L'**avoir total** ouvre les choix
 
 | Chapitre | Niveaux à portée | Années depuis le début | Rang |
 |---|---|---:|---|
-| 3 · L'économie de base | 1 à 5 | 0 à 3 | Gens de peu |
-| 4 · Les familles | 6 à 13 | 6 à 27 | Paysans libres, puis Gens de métier |
-| 5 · La vie du village | 14 à 20 | 30 à 53 | Gens de métier, puis toute la Bourgeoisie |
-| 6 · Le château | 21 à 25 | 57 à 73 | Toute la Petite noblesse |
-| 7 · Le royaume | 26 à 30 | 77 à 93 | Toute la Haute noblesse, puis le roi |
+| 3 · L'économie de base | 1 à 5 | 0 à 4 | Gens de peu |
+| 4 · Les familles | 6 à 13 | 7 à 28 | Paysans libres, puis Gens de métier |
+| 5 · La vie du village | 14 à 20 | 31 à 54 | Gens de métier, puis toute la Bourgeoisie |
+| 6 · Le château | 21 à 25 | 58 à 74 | Toute la Petite noblesse |
+| 7 · Le royaume | 26 à 30 | 84 à 100 | Toute la Haute noblesse, puis le roi |
 
-- **Recalé sur le réglage A.** Un rang nouveau s'ouvre presque à chaque chapitre, et le chapitre 3 correspond tout juste au premier rang.
+- **Recalé sur la lecture conseillée.** Avec la lecture (a), il faudrait à peu près doubler les années jusqu'au niveau 25, et le chapitre 7 commencerait après deux cents ans. Un rang nouveau s'ouvre presque à chaque chapitre, et le chapitre 3 correspond tout juste au premier rang.
 - **Rien n'est changé au chapitre 3.** Un joueur qui y reste longtemps peut atteindre la richesse d'un paysan libre, mais les familles et leur loyer n'arrivent qu'au chapitre 4 : le rang et sa lettre seront donnés à ce moment-là, selon ce que le joueur aura déjà fait. On n'annonce jamais un droit qui n'existe pas encore.
 - **Donjon au chapitre 6, grand château au 7.** Le chapitre 6 garde son sens : maison forte, tour, donjon.
 - **À corriger ailleurs, si le créateur est d'accord :** `docs/CHAPITRES.md` parle encore de vingt niveaux, d'une ancienne liste de rangs, et met le roi au chapitre 6 et le mariage au chapitre 5.
@@ -546,11 +592,9 @@ Les neuf niveaux actuels ne disparaissent pas. Ils deviennent neuf **paliers**, 
 - **Tout ce qui est posé reste posé**, et des terres plus grandes que la limite restent acquises.
 - **Le rang** est donné à l'ouverture, d'après la richesse et les conditions déjà remplies, avec une seule lettre.
 
-### Un piège trouvé dans le jeu actuel
+### La maison de la caravane
 
-La maison de la caravane (4 × 3 m), son lit et les 30 pièces du départ valent environ **660 pièces**. Le calcul d'aujourd'hui les compte. Même avec les nouveaux seuils, un nouveau joueur sauterait du niveau 1 au niveau **3** dès sa première maison montée : deux marches, toute une année de progrès, passeraient sans qu'il les voie.
-
-**Proposition :** le compteur part de zéro à l'arrivée (garde-fou 2 de la partie 3). Le jeu sait déjà marquer une partie des choses comme offertes ; il faudra vérifier que les pièces de maison et le lit de la caravane le sont aussi.
+La maison de la caravane (4 × 3 m), son lit et les 30 pièces du départ valent environ **660 pièces**, et le calcul d'aujourd'hui les compte. Avec les anciens seuils, c'était un piège : le joueur sautait deux marches. **Avec les seuils doublés, c'est une chance** : il atteint le niveau 2 (400) dès sa première maison, sans toucher le niveau 3 (800). Je propose donc de la compter. Le reste du chargement compte comme des réserves, dans la limite du cinquième.
 
 ### Les fichiers touchés
 
@@ -571,12 +615,13 @@ La maison de la caravane (4 × 3 m), son lit et les 30 pièces du départ valent
 1. **Des « 2 », « 3 », « 9 » et « 10 » écrits dans les règles.** Sans métier, on ne fait que le niveau 2 au plus ; le marchand n'achète que jusqu'au niveau 3 ; le niveau 10 désigne un ouvrage de maître. Remplacer les neuf niveaux d'un coup casserait tout cela **sans bruit** : d'où les paliers gardés.
 2. **Le début du jeu.** Un essai fige les prix jusqu'à l'ancien niveau 3 : il doit rester vert.
 3. **Trop de familles.** Le coût a été mesuré jusqu'à dix personnes. Trente-cinq familles, c'est plus de cent personnes : à mesurer sur téléphone avant de garder ces nombres.
-4. **Des gains supposés.** À partir du rang 2, les durées reposent sur des revenus qui n'existent pas encore.
-5. **L'ennui entre deux niveaux.** Avec le réglage A, un niveau dure 6 à 9 heures à ×3. Les petits buts, les fêtes et les événements ne sont pas un luxe : sans eux, le réglage A lasse.
-6. **Le château arrive tard** : 57 ans de jeu avant de pouvoir fortifier, soit 122 heures à ×3 et 73 heures à ×5. Beaucoup de joueurs ne le verront jamais. Les maisons, le bourg et la famille doivent suffire au plaisir.
-7. **La succession devient obligatoire**, et touche à tout : besoins, métiers, maison, sauvegarde, dessins d'enfants et de vieillards.
-8. **Les seuils doivent être fixés avant de les montrer** : les relever ensuite ferait redescendre tout le monde.
-9. **Le prix de la terre est provisoire**, et le petit pays n'a que 40 000 m² en tout.
+4. **Le haut de l'échelle n'existe pas encore.** À partir du niveau 20, presque tout ce qui fait l'avoir est à créer : bourg, donjon, château, vassaux, salle du trésor. Montrer ces niveaux avant de les avoir bâtis serait promettre du vide.
+5. **Des gains supposés**, qu'il faut en plus presque doubler. À partir du rang 2, les durées reposent sur des revenus qui n'existent pas encore.
+6. **L'ennui entre deux niveaux.** Avec le réglage A, un niveau dure 6 à 9 heures à ×3. Les petits buts, les fêtes et les événements ne sont pas un luxe : sans eux, le réglage A lasse.
+7. **Le château arrive tard** : 58 ans de jeu avant de pouvoir fortifier, soit 124 heures à ×3 et 75 heures à ×5, même avec la lecture conseillée. Beaucoup de joueurs ne le verront jamais. Les maisons, le bourg et la famille doivent suffire au plaisir.
+8. **La succession devient obligatoire**, et touche à tout : besoins, métiers, maison, sauvegarde, dessins d'enfants et de vieillards.
+9. **Les seuils doivent être fixés avant de les montrer** : les relever ensuite ferait redescendre tout le monde.
+10. **Le prix de la terre est provisoire**, et le petit pays n'a que 40 000 m² en tout.
 
 ### Ce qu'il vaut mieux ne pas faire
 
@@ -597,17 +642,19 @@ La maison de la caravane (4 × 3 m), son lit et les 30 pièces du départ valent
 | 2 | Les noms des niveaux ? | A. Un nom par niveau (Fermier, Négociant, Baron…) · B. Rang et degré (« Paysan libre aisé ») · C. A pour le joueur, B pour les familles | **C** |
 | 3 | Pour changer de rang ? | A. La richesse et une condition visible · B. La richesse seule | **A** : c'est ce qui rend la noblesse méritée |
 | 4 | Peut-on refuser un rang et rester bourgeois ? | A. Oui, sans rien perdre d'autre que les droits des nobles · B. Non, on monte toujours | **A** |
-| 5 | Quelle durée pour monter ? | **TRANCHÉ PAR LE CRÉATEUR : A**, ½ à 1 an au début, puis 3 à 4 ans par niveau (93 ans, 198 h à ×3) | Fait : toute la courbe est refaite |
+| 5 | Quelle durée, et quels seuils ? | **TRANCHÉ PAR LE CRÉATEUR : réglage A**, seuils **doublés**, et doublés encore à partir du niveau 26 | Fait : toute la courbe est refaite |
 | 6 | Le réglage des impôts ? | A. Un seul pour tous : léger, moyen, lourd · B. Un par impôt | **A** |
 | 7 | Comment compter la nourriture ? | A. La moitié pour ce qui se garde, rien pour le frais · B. Rien du tout · C. Tout, à sa valeur du jour | **A** |
 | 8 | Quand l'avoir baisse, quand perd-on un niveau ? | A. Après une saison entière sous le seuil, en étant prévenu · B. Tout de suite · C. Jamais | **A**, et jamais son rang |
 | 9 | Le niveau interdit-il les objets plus riches ? | A. Oui à partir du niveau 10, avec trois marches d'avance · B. Oui, strictement · C. Non, simple conseil | **A** |
 | 10 | La limite de terre par rang ? | A. Une limite, large · B. Pas de limite, mais plus cher au-delà · C. Rien | **A**, sans toucher aux terres déjà acquises |
 | 11 | Le roi ? | A. À part, au bout du chapitre 7 · B. Au bout du chapitre 6, comme écrit aujourd'hui dans `CHAPITRES.md` | **A** |
-| 12 | Le personnage vieillit : que fait-on ? | A. La succession : un héritier reprend tout · B. Les gens vieillissent deux fois moins vite, une seule vie · C. Personne ne vieillit | **A** : trois générations, c'est la plus belle histoire |
-| 13 | Quand commencer la succession ? | A. Mariage et enfants au chapitre 4, passer la main au début du chapitre 5 · B. Tout au chapitre 5 | **A** : au chapitre 5, il serait trop vieux pour élever un héritier |
-| 14 | Comment finit la vie du personnage ? | A. Le joueur choisit quand passer la main ; sinon une fin paisible, annoncée · B. Seulement quand le joueur le décide, sans jamais mourir | **A**, sans surprise ni image triste |
-| 15 | Aller plus vite quand tout va bien ? | A. « Passer la saison », avec arrêt au moindre souci · B. Une vitesse ×10 · C. Les deux · D. Rien, ×5 suffit | **A** d'abord ; ×10 ensuite, si les téléphones suivent |
+| 12 | **Les seuils ont doublé : les gains montent-ils aussi ?** | A. Oui, pour garder 3 à 4 ans par niveau, avec dix ans pour le niveau 26 (100 ans, 214 h à ×3) · B. Non, tout dure deux fois plus (273 ans, 582 h à ×3, huit générations) | **A** : tes seuils restent, et le sommet reste humain |
+| 13 | Les fiefs des vassaux comptent-ils dans l'avoir ? | A. Oui, pour moitié · B. Non | **A** : sans eux, le niveau 30 demanderait près de deux millions en or |
+| 14 | Le personnage vieillit : que fait-on ? | A. La succession : un héritier reprend tout · B. Les gens vieillissent deux fois moins vite, une seule vie · C. Personne ne vieillit | **A** : trois générations, c'est la plus belle histoire |
+| 15 | Quand commencer la succession ? | A. Mariage et enfants au chapitre 4, passer la main au début du chapitre 5 · B. Tout au chapitre 5 | **A** : au chapitre 5, il serait trop vieux pour élever un héritier |
+| 16 | Comment finit la vie du personnage ? | A. Le joueur choisit quand passer la main ; sinon une fin paisible, annoncée · B. Seulement quand le joueur le décide, sans jamais mourir | **A**, sans surprise ni image triste |
+| 17 | Aller plus vite quand tout va bien ? | A. « Passer la saison », avec arrêt au moindre souci · B. Une vitesse ×10 · C. Les deux · D. Rien, ×5 suffit | **A** d'abord ; ×10 ensuite, si les téléphones suivent |
 
 ---
 
@@ -617,7 +664,7 @@ Dans l'ordre, par petits morceaux. Réponds **oui**, **non** ou **plus tard** à
 
 | N° | Projet | Ce que le joueur y gagne | Il faut d'abord | Chapitre | Oui / non |
 |---:|---|---|---|---:|---|
-| 1 | **L'avoir total et les trente niveaux calculés**, sans rien montrer | Une montée douce, sans sauter deux marches au premier jour | Tes réponses 1, 2 et 7 | 4 | |
+| 1 | **L'avoir total et les trente niveaux calculés**, sans rien montrer | Une montée claire dès le premier jour | Tes réponses 1, 2, 7 et 12 | 4 | |
 | 2 | **Des années d'essai** : faire jouer le jeu tout seul et mesurer le vrai gain par an | Des durées justes, au lieu d'estimations | 1 | 4 | |
 | 3 | **Son niveau à l'écran** : ce qui manque, l'annonce, l'avertissement quand l'avoir baisse | Il sait où il en est et ce qui vient | 2 | 4 | |
 | 4 | **Chaque objet à son niveau**, dans les menus et chez le marchand | Du nouveau à poser à chaque marche | 1 | 4 | |
@@ -629,8 +676,8 @@ Dans l'ordre, par petits morceaux. Réponds **oui**, **non** ou **plus tard** à
 | 8 bis | **La succession, seconde partie** : l'héritier, passer la main, l'histoire de la famille | L'aventure continue après une vie. **Indispensable au réglage A** | 7 bis | début du 5 | |
 | 8 ter | **« Passer la saison »**, avec arrêt au moindre souci | Des années calmes qui filent, sans rien manquer | 5 | 5 | |
 | 9 | **Rang 4, Bourgeoisie** : halle, marché et sa taxe, caravanes, église, conseil | Un vrai bourg, un jour de marché animé | 8, villes voisines | 5 | |
-| 10 | **Rang 5, Petite noblesse** : hommage, tour et donjon, justice, taille, premiers vassaux | Le grand chantier du jeu, étape par étape | 9, étages | 6 | |
-| 11 | **Rang 6, Haute noblesse** : château, foires, péages, redevances, cour | Tout un pays qui vit autour de lui | 10 | 7 | |
+| 10 | **Rang 5, Petite noblesse** : hommage, tour et donjon, justice, taille, fiefs et vassaux, mur du bourg | Le grand chantier du jeu, étape par étape | 9, étages | 6 | |
+| 11 | **Rang 6, Haute noblesse** : château, salle du trésor, foires, péages, redevances, cour | Tout un pays qui vit autour de lui | 10 | 7 | |
 | 12 | **La couronne** | Le sacre, puis régner sans fin | 11 | 7 | |
 
 **Mon conseil :** dire oui aux projets 1 à 7 bis pour le début du chapitre 4, y jouer, puis décider de la suite. Avant le projet 9, il faudra mesurer sur ton téléphone combien d'habitants le jeu supporte.
