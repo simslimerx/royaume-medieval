@@ -63,6 +63,7 @@ Rien n'est encore jouable : ce chapitre attend que le chapitre 2 soit terminé e
 
 *Le but : le village se peuple de gens qui vivent leur vie.*
 
+- **Vingt niveaux de richesse** au lieu de neuf, sans la mention d'un roi, pour une montée plus douce et de la place pour d'autres mentions. Le créateur donnera les détails.
 - **Le joueur vend ou loue des parcelles** (ou des maisons toutes faites) à des familles et perçoit l'impôt.
 - **Chaque famille** a un nom, des membres, un métier, un caractère, des goûts, une fortune et un niveau de bonheur.
 - **Sur leurs terres, le joueur ne fixe que l'impôt :** elles décident de leurs bâtiments, de leur métier et de leurs prix.
