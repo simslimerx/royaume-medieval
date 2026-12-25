@@ -1,8 +1,11 @@
 import { FINITIONS, type IdFinition } from '../donnees/finitions';
 import { METIERS } from '../donnees/metiers';
 import { MEUBLES } from '../donnees/meubles';
-import { RECETTES_GARNITURES_ROYALES, RECETTES_MURS, RECETTES_OUVERTURES, RECETTES_SOLS, RECETTES_TOITS, type Recette, type RecetteGarniture } from '../donnees/recettes';
-import { type Cout, coutAmelioration, coutGarnitureRoyale, coutMeuble, coutRecette, finitionNeuve, nombre, pieces, recetteEtape, recetteExterieur, recetteMeuble } from '../economie';
+import { RECETTES_GARNITURES_ROYALES, RECETTES_MURS, RECETTES_OUVERTURES, RECETTES_PONTS, RECETTE_PASSAGE, RECETTES_SOLS, RECETTES_TOITS, type Recette, type RecetteGarniture } from '../donnees/recettes';
+import { MURS, SOLS } from '../donnees/materiaux';
+import { type Cout, PART_MURET, PART_POTEAUX, coutAmelioration, coutGarnitureRoyale, coutMeuble, coutPont, coutRecette, finitionNeuve, nombre, pieces, recetteEtape, recetteExterieur, recetteMeuble, recetteMur, recettePortail } from '../economie';
+import { cloturePortail } from './chemins';
+import { MURETS, POTEAUX } from './structures';
 import { type Catalogue, type EntreeCatalogue, estDecor, familleDe, texteTaille } from './index';
 
 /** Ce que coûte chaque fiche du catalogue, d'après `src/economie`. Aucun prix ici, aucun dessin. */
@@ -36,6 +39,43 @@ export function joursDePaysan(total: number): string {
 
 export const chiffrer = (recette: Recette, reste: Omit<Addition, 'recette' | 'cout'> = {}): Addition => ({ ...reste, recette, cout: coutRecette(recette) });
 
+/** Largeur (m) à laquelle on donne le prix d'un mètre de pont. */
+export const LARGEUR_PONT = 2;
+const fois = (r: Recette, n: number): Recette => ({ ...r, materiaux: Object.fromEntries(Object.entries(r.materiaux).map(([id, q]) => [id, q * n])), jours: r.jours * n });
+const enFraction = (part: number): string => (Math.abs(part - 1 / 3) < 1e-9 ? 'Le tiers' : part === 0.25 ? 'Le quart' : `${nombre(part * 100)} %`);
+
+/** Muret, poteaux, passage, pont et portails : une recette par matière montrée. */
+function structure(e: EntreeCatalogue): Addition[] {
+  if (e.id === 'muret' || e.id === 'poteaux') {
+    const genre = e.id;
+    return (genre === 'muret' ? MURETS : POTEAUX).map((id) => chiffrer(recetteMur(id, genre), { titre: MURS[id]!.nom.replace(/^Murs /, genre === 'muret' ? 'Muret ' : 'Poteaux '), par: 'par mètre', note: `${enFraction(genre === 'muret' ? PART_MURET : PART_POTEAUX)} du mur plein.` }));
+  }
+  if (e.id === 'passage') return [chiffrer(RECETTE_PASSAGE, { note: 'Le linteau et ses montants. Le mur se compte plein, comme derrière une porte.' })];
+  if (e.id === 'pont') return (['bois', 'pierre'] as const).map((s) => chiffrer(fois(RECETTES_PONTS[s], LARGEUR_PONT), { titre: `Pont de ${s}`, par: `par mètre, sur ${LARGEUR_PONT} m de large`, note: s === 'bois' ? 'Pour la terre, le gravier et les planchers. Le sol s’ajoute.' : 'Pour les pavés, les dalles et les autres sols durs. Le sol s’ajoute.' }));
+  const cloture = cloturePortail(e);
+  if (!cloture) throw new Error(`${e.nom} : aucune recette`);
+  return e.modeles.map((titre, i) => chiffrer(recettePortail(cloture, i), { titre, ...(i === 0 && { note: 'Prix fixe, quelle que soit la largeur, poteaux compris.' }) }));
+}
+
+/** Les mêmes prix dans les autres matières, en une ligne chacun. */
+export interface Tarifs {
+  titre: string;
+  par: string;
+  lignes: { ancre: string; nom: string; prix: number }[];
+}
+const parPrix = (a: { prix: number }, b: { prix: number }): number => a.prix - b.prix;
+export function tarifsDe(e: EntreeCatalogue): Tarifs | undefined {
+  if (e.source !== 'structure') return undefined;
+  const ancre = (source: string, id: string): string => `${source}-${id}`.replace(/_/g, '-');
+  if (e.id === 'muret' || e.id === 'poteaux') {
+    const genre = e.id;
+    const montres: readonly string[] = genre === 'muret' ? MURETS : POTEAUX;
+    return { titre: 'Dans les autres matières', par: 'par mètre', lignes: Object.values(MURS).filter((m) => !montres.includes(m.id)).map((m) => ({ ancre: ancre('mur', m.id), nom: m.nom, prix: coutRecette(recetteMur(m.id, genre)).total })).sort(parPrix) };
+  }
+  if (e.id === 'pont') return { titre: 'Avec son sol', par: `par mètre, sur ${LARGEUR_PONT} m de large`, lignes: Object.values(SOLS).map((m) => ({ ancre: ancre('sol', m.id), nom: m.nom, prix: coutPont(m.id, 1, LARGEUR_PONT).total })).sort(parPrix) };
+  return undefined;
+}
+
 function calculer(e: EntreeCatalogue): Addition[] {
   const lire = <T>(recettes: Readonly<Record<string, T>>): T => {
     if (!Object.hasOwn(recettes, e.id)) throw new Error(`${e.nom} : aucune recette`);
@@ -49,7 +89,7 @@ function calculer(e: EntreeCatalogue): Addition[] {
         chiffrer(r.cloison, { titre: 'Mur entre deux pièces', par: 'par mètre', note: 'Plus mince, et payé une seule fois pour les deux pièces.' }),
       ];
     }
-    case 'sol': return [chiffrer(lire(RECETTES_SOLS), { par: 'par m²' })];
+    case 'sol': return [chiffrer(lire(RECETTES_SOLS), { par: 'par m²', note: 'Le même prix dans la maison et dehors.' })];
     case 'toit': return [chiffrer(lire(RECETTES_TOITS), { par: 'par m²', note: 'Par m² de maison couverte, charpente comprise.' })];
     case 'ouverture': return [chiffrer(lire(RECETTES_OUVERTURES), { note: 'Prix fixe, quelle que soit la largeur.' })];
     case 'meuble': {
@@ -57,10 +97,10 @@ function calculer(e: EntreeCatalogue): Addition[] {
       if (r.par !== 'metre_carre') return [chiffrer(r)];
       return [chiffrer(r, { par: 'par m²', note: `En ${texteTaille(e.taille!)} : ${prixEnClair(coutMeuble(e.id).total)}.` })];
     }
-    // La carte ne s'achète pas à la pièce ; une structure prend le prix de son mur ou de sa porte.
+    // La carte ne s'achète pas à la pièce.
     case 'nature':
-    case 'terrain':
-    case 'structure': return [];
+    case 'terrain': return [];
+    case 'structure': return structure(e);
     case 'exterieur':
     case 'mobilier': {
       const r = recetteExterieur(e.id);

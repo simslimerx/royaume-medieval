@@ -1,4 +1,4 @@
-import { finitionNeuve, coutAmelioration, coutExterieur, coutMeuble, devisMaison, recettePoste, recetteExterieur, recetteMeuble } from '../economie';
+import { PASSAGE, finitionNeuve, quantiteEnClair, coutAmelioration, coutExterieur, coutMeuble, devisMaison, recettePoste, recetteExterieur, recetteMeuble } from '../economie';
 import { ficheExterieur } from '../donnees/exterieur';
 import { FINITIONS, type IdFinition } from '../donnees/finitions';
 import { MURS, SOLS, TOITS } from '../donnees/materiaux';
@@ -9,17 +9,23 @@ import { TAUX_DEMOLITION } from '../donnees/recettes';
 import type { IdRessource } from '../donnees/ressources';
 import type { EtatJeu, ExterieurPose, MeublePose, TracePose } from '../jeu/contrat';
 import { type PlanMaison, contoursMonde, poseMonde, tailleMeuble } from '../modele';
-import { centreDeGravite } from '../modele/geometrie';
+import { centreDeGravite, versMonde } from '../modele/geometrie';
 import { rayonGenant, segmentsTrace } from '../modele/regles';
 import type { Vec } from '../rendu/contrat';
 import { batiMaisonDe, estCouverte, estFait, faitDe } from './bati';
-import type { BatiMaison, Chantier, Contenu, EtapeMaison, Fait, IdEtape, Personne } from './contrat';
-import { ABRIS, BOIS_CHARPENTE, DELAI_DEMOLITION, ETAPES_CHANTIER, HEURES_POSE, IMMEDIATS, OU_TROUVER, PART_CHARPENTE, PART_FONDATIONS, type PhaseMaison, RECETTES_OBJETS, SANS_METIER } from './donnees/chantiers';
+import type { BatiMaison, Chantier, Contenu, EtapeMaison, Fait, IdEtape, Personne, Pieces } from './contrat';
+import { ABRIS, BOIS_CHARPENTE, DELAI_DEMOLITION, ETAPES_CHANTIER, HEURES_POSE, IMMEDIATS, MAISON_CARAVANE, OU_TROUVER, PART_CHARPENTE, PART_FONDATIONS, type PhaseMaison, PREMIERE_MAISON, RECETTES_OBJETS, RYTHME_MAISON, SANS_METIER, HEURES_BATIES_PAR_JOUR } from './donnees/chantiers';
 import { AVEC_ARTICLE } from './donnees/ressources';
 import { HEURES_JOURNEE } from './donnees/travaux';
 import { caseLibre, coutEn, grilleDe } from './grille';
 import { type Monde, RIEN, changer, entrees, noter, publier, quantite, remplacer, retirer } from './monde';
+import { enSaisonDeRamasser, estGlanable, trouverOu } from './lieux';
 import { poserASol } from './stocks';
+import { clePortail, clesPont, ouvrageDe } from './troncons';
+import { accorderCaravane, couvert, litDeCaravane, monter, pieceDe, prendrait, reprendreLit, reste as resteDeCaravane } from './caravane';
+import { LIT_CARAVANE, MONTAGE } from './donnees/caravane';
+import { accorderRanges, faitDuRange } from './mobilier';
+import { besoinAuMetre, estAuMetre, ouvrerAuMetre, placeAuMetre, totalAuMetre } from './ouvrages';
 
 /**
  * Les chantiers. Le joueur trace, pose et retouche librement dans l'état du jeu ; quand le temps passe, on compare ce qu'il veut (son plan)
@@ -82,7 +88,7 @@ export function planDe(maison: PlanMaison): ReadonlyMap<string, Poste> {
     const r = recettePoste(d.poste, d.materiau);
     for (const { etape, materiaux, part } of repartir(d.poste, d.materiau, r.materiaux)) {
       const cle = `${etape}/${d.poste}/${d.materiau}`;
-      p.set(cle, { cle, etape, quantite: d.quantite, materiaux, heures: r.jours * HEURES_JOURNEE * part, metier: r.metier, niveau: niveauDe(d.poste, d.materiau) });
+      p.set(cle, { cle, etape, quantite: d.quantite, materiaux, heures: r.jours * HEURES_JOURNEE * RYTHME_MAISON * part, metier: r.metier, niveau: niveauDe(d.poste, d.materiau) });
     }
   }
   plans.set(maison, p);
@@ -103,18 +109,27 @@ export interface Besoin {
   metier: IdMetier;
   /** Niveau de richesse de l'ouvrage : sans le métier, on s'arrête aux plus simples. */
   niveau: number;
+  /** Ouvrage au mètre : heures que permet ce qui est sur place (les morceaux entiers), et ce qu'il faut apporter pour la suite proche. */
+  possibles?: number;
+  tranche?: Contenu;
 }
-const additionner = (liste: readonly { p: Poste; q: number }[]): Besoin => {
+/** Les mêmes, avec la part `c` que la caravane apporte toute faite. */
+const avecPieces = (etat: EtatJeu, id: string, liste: readonly { p: Poste; q: number }[]): { p: Poste; q: number; c: number }[] => liste.map(({ p, q }) => ({ p, q, c: couvert(etat, id, p.cle, q) }));
+const heuresPour = (p: Poste, q: number, c: number): number => p.heures * (q - c + c * MONTAGE);
+const additionner = (liste: readonly { p: Poste; q: number; c?: number }[]): Besoin => {
   let materiaux: Contenu = {};
   let heures = 0;
   let mieux = -1;
   let metier: IdMetier = 'paysan';
   let niveau = 1;
-  for (const { p, q } of liste) {
-    for (const [r, n] of entrees(p.materiaux)) materiaux = changer(materiaux, r, n * q);
-    heures += p.heures * q;
-    niveau = Math.max(niveau, p.niveau);
-    if (p.heures * q > mieux) [mieux, metier] = [p.heures * q, p.metier];
+  for (const { p, q, c = 0 } of liste) {
+    const h = heuresPour(p, q, c);
+    if (q - c > MINI) {
+      for (const [r, n] of entrees(p.materiaux)) materiaux = changer(materiaux, r, n * (q - c));
+      niveau = Math.max(niveau, p.niveau);
+    }
+    heures += h;
+    if (h > mieux) [mieux, metier] = [h, p.metier];
   }
   return { heures, materiaux, metier, niveau };
 };
@@ -156,12 +171,15 @@ function objetDe(etat: EtatJeu, c: Pick<Chantier, 'id' | 'genre'>): Objet | null
 }
 const maisonDe = (etat: EtatJeu, id: string): PlanMaison | undefined => trouver(etat.maisons, id);
 
+/** Se bâtit-il morceau par morceau ? */
+export const auMetre = (etat: EtatJeu, c: Chantier): boolean => c.genre === 'roche' || (!!etat.simulation?.ouvrages && estAuMetre(c));
 /** Ce que demande l'étape en cours d'un chantier ; null si la chose n'existe plus. */
 export function besoinDe(etat: EtatJeu, c: Chantier): Besoin | null {
   if (c.genre === 'maison') {
     const h = maisonDe(etat, c.id);
-    return h ? additionner(manques(h, batiMaisonDe(etat, c.id), c.etape)) : null;
+    return h ? additionner(avecPieces(etat, h.id, manques(h, batiMaisonDe(etat, c.id), c.etape))) : null;
   }
+  if (auMetre(etat, c)) return besoinAuMetre(etat, c);
   const x = objetDe(etat, c);
   if (!x) return null;
   if (c.etape === 'pose') return { heures: HEURES_POSE, materiaux: {}, metier: 'paysan', niveau: 1 };
@@ -177,17 +195,17 @@ export function phaseEntamee(c: Chantier): boolean {
 /** Ce qu'il faut porter : pour l'étape en cours, et d'avance pour le reste de la même phase (les deux moitiés d'un mur en un voyage). */
 export function materiauxAttendus(etat: EtatJeu, c: Chantier): Contenu {
   const h = c.genre === 'maison' ? maisonDe(etat, c.id) : undefined;
-  if (!h) return besoinDe(etat, c)?.materiaux ?? {};
+  if (!h) return ((b) => b?.tranche ?? b?.materiaux ?? {})(besoinDe(etat, c));
   const i = ETAPES_CHANTIER.findIndex((e) => e.id === c.etape);
   const suite = new Set<IdEtape>(ETAPES_CHANTIER.filter((e, k) => k >= i && e.phase === ETAPES_CHANTIER[i]?.phase).map((e) => e.id));
-  return additionner(manques(h, batiMaisonDe(etat, c.id)).filter(({ p }) => suite.has(p.etape))).materiaux;
+  return additionner(avecPieces(etat, h.id, manques(h, batiMaisonDe(etat, c.id)).filter(({ p }) => suite.has(p.etape)))).materiaux;
 }
 export const finitionDe = (etat: EtatJeu, m: Pick<MeublePose, 'id' | 'type'>): IdFinition => faitDe(etat, m.id)?.finition ?? finitionNeuve(m.type);
 
 /** Part des matériaux de l'étape qui est déjà sur place, 0..1. */
 export const partApportee = (c: Chantier, b: Besoin): number => Math.min(1, ...entrees(b.materiaux).map(([r, q]) => (q > MINI ? quantite(c.apporte, r) / q : 1)));
 /** Heures d'ouvrage possibles avec ce qui est sur place. */
-export const heuresPossibles = (c: Chantier, b: Besoin): number => Math.max(0, partApportee(c, b) * b.heures - c.fait);
+export const heuresPossibles = (c: Chantier, b: Besoin): number => Math.max(0, (b.possibles ?? partApportee(c, b) * b.heures) - c.fait);
 
 /** Peut-elle faire cet ouvrage ? Avec le métier, toujours ; sans lui, seulement les plus simples. */
 export const saitFaire = (p: Personne, b: Pick<Besoin, 'metier' | 'niveau'>): boolean => p.metiers[b.metier] !== undefined || b.niveau <= SANS_METIER.niveau;
@@ -233,6 +251,7 @@ const estDedans = (c: readonly Vec[], p: Vec): boolean => {
 };
 /** Où se tenir pour l'étape en cours, et à quelle distance. */
 export function posteDeTravail(etat: EtatJeu, c: Chantier, b: Besoin): { x: number; y: number; portee: number } {
+  if (auMetre(etat, c)) return placeAuMetre(etat, c);
   const part = b.heures > 0 ? Math.min(0.999, c.fait / b.heures) : 0;
   if (c.genre === 'maison') {
     const h = maisonDe(etat, c.id)!;
@@ -256,7 +275,7 @@ export function posteDeTravail(etat: EtatJeu, c: Chantier, b: Besoin): { x: numb
 // ───────────── Accorder le voulu et le fait ─────────────
 
 /** Rend une part des matériaux à terre. */
-function rendre(m: Monde, materiaux: Contenu, part: number, x: number, y: number): void {
+export function rendre(m: Monde, materiaux: Contenu, part: number, x: number, y: number): void {
   for (const [r, q] of entrees(materiaux)) {
     noter(m, 'rendu', r, q * part);
     poserASol(m, r, q * part, x, y);
@@ -275,7 +294,7 @@ function abandonner(m: Monde, c: Chantier): void {
     poserASol(m, r, q - perdu, c.x, c.y);
   }
   // Un meuble fait mais pas encore posé avait employé toute sa recette.
-  if (c.etape === 'pose' && c.type) rendre(m, besoinObjet('meuble', c.type, c.mesure ?? 1)?.materiaux ?? {}, TAUX_DEMOLITION, c.x, c.y);
+  if (c.etape === 'pose' && c.type && !reprendreLit(m, c.id)) rendre(m, besoinObjet('meuble', c.type, c.mesure ?? 1)?.materiaux ?? {}, TAUX_DEMOLITION, c.x, c.y);
 }
 
 let reglee: { etat: Pick<EtatJeu, 'maisons' | 'meubles' | 'exterieurs' | 'traces'>; faits: unknown; batis: unknown; ouverts: string } | null = null;
@@ -288,7 +307,8 @@ function toutesLesChoses(etat: EtatJeu): Objet[] {
   return [
     ...etat.meubles.map((o): Objet => ({ genre: 'meuble', o })),
     ...etat.exterieurs.map((o): Objet => ({ genre: 'exterieur', o })),
-    ...etat.traces.map((o): Objet => ({ genre: 'trace', o })),
+    // Au mètre, les tracés ont leur propre registre (`ouvrages.ts`).
+    ...(etat.simulation?.ouvrages ? [] : etat.traces.map((o): Objet => ({ genre: 'trace', o }))),
   ];
 }
 const placeDe = (etat: EtatJeu, x: Objet): Vec => {
@@ -302,7 +322,7 @@ const enregistrer = (etat: EtatJeu, x: Objet, qualite: number): Fait => {
 };
 const batiEntier = (h: PlanMaison, offert: boolean): BatiMaison => {
   const postes = Object.fromEntries([...planDe(h).values()].map((p) => [p.cle, p.quantite]));
-  return { id: h.id, pieces: h.pieces.map((p) => p.id), ...centreDeGravite(contoursMonde(h)), postes, ...(offert && { offerts: postes }) };
+  return { id: h.id, pieces: h.pieces.map((p) => p.id), ...centreDeGravite(contoursMonde(h)), reperes: reperesDe(h), postes, ...(offert && { offerts: postes }) };
 };
 
 /** Tout ce qui est posé existe : au début d'une partie, et pour une partie d'avant les chantiers. `offert` : ce fut gratuit, et ne rendra donc rien. */
@@ -313,7 +333,7 @@ export function toutEstFait(m: Monde, offert = false): void {
   publier(m);
 }
 /** Le délai pour changer d'avis est-il passé ? Regardé à l'heure juste seulement : le découpage du temps n'y change rien. */
-const tropTard = (m: Monde, depuis: number): boolean => m.sim.pas % 60 === 0 && m.sim.pas - depuis >= DELAI_DEMOLITION * 60;
+export const tropTard = (m: Monde, depuis: number): boolean => m.sim.pas % 60 === 0 && m.sim.pas - depuis >= DELAI_DEMOLITION * 60;
 /** Quelque chose attend-il d'être démoli ? À revoir toutes les heures (`temps.ts`). */
 export const enSuspens = (m: Monde): boolean => !!m.sim.batis?.some((b) => b.enTrop !== undefined) || !!m.sim.faits?.some((f) => f.enTrop !== undefined) || m.sim.chantiers.some((c) => c.absent !== undefined);
 
@@ -326,7 +346,9 @@ export function accorderChantiers(m: Monde, demolir = true): void {
   const { maisons, meubles, exterieurs, traces } = m.etat;
   const r = reglee;
   if (r && r.etat.maisons === maisons && r.etat.meubles === meubles && r.etat.exterieurs === exterieurs && r.etat.traces === traces && r.faits === m.sim.faits && r.batis === m.sim.batis && r.ouverts === ouverts(m) && !enSuspens(m)) return;
+  convertirPassages(m);
   if (demolir) accorderMaisons(m);
+  accorderCaravane(m);
   for (const h of maisons) {
     if (m.sim.chantiers.some((c) => c.id === h.id) || !manques(h, batiMaisonDe(m.etat, h.id)).length) continue;
     m.sim.chantiers.push({ ...nouveauChantier(h.id, 'maison', 'piquets', autour(m.etat, h, 0)), ...(estCouverte(m.etat, h) && { transforme: true as const }) });
@@ -340,38 +362,90 @@ export function accorderChantiers(m: Monde, demolir = true): void {
 
 /** « murs/mur » : un mur de pierre remplace un mur de bois. */
 const groupe = (cle: string): string => cle.slice(0, cle.lastIndexOf('/'));
-interface Lot {
+export interface Lot {
   b: BatiMaison | null;
   h: PlanMaison | undefined;
   pieces: ReadonlySet<string>;
   postes: Record<string, number>;
   offerts: Record<string, number>;
 }
-const ajouter = (t: Record<string, number>, cle: string, q: number): void => {
+export const ajouter = (t: Record<string, number>, cle: string, q: number): void => {
   t[cle] = (t[cle] ?? 0) + q;
   if (t[cle]! <= MINI) delete t[cle];
 };
 /** Ôte d'un lot, en commençant par ce qui a été payé ; rend cette part-là. */
-function oter(l: Lot, cle: string, q: number): number {
+export function oter(l: Lot, cle: string, q: number): number {
   const offert = Math.min(q, Math.max(0, q - ((l.postes[cle] ?? 0) - (l.offerts[cle] ?? 0))));
   ajouter(l.postes, cle, -q);
   if (offert > 0) ajouter(l.offerts, cle, -offert);
   return q - offert;
 }
+/** Où sont les coins de ses murs, dans le monde. */
+export const reperesDe = (h: PlanMaison): Readonly<Record<string, Vec>> => Object.fromEntries((h.coins ?? []).map((c) => [c.id, versMonde(h, c)]));
+/** La maison entière a-t-elle bougé ? Tirer un mur n'en déplace que des coins. Des piquets, eux, se replantent sans rien perdre. */
+const aBouge = (h: PlanMaison, b: BatiMaison): boolean => {
+  if (!b.reperes || Object.keys(b.postes).every((k) => k.startsWith('piquets/'))) return false;
+  const la = reperesDe(h);
+  const communs = Object.entries(b.reperes).filter(([id]) => la[id]);
+  return communs.length > 2 && communs.every(([id, p]) => Math.hypot(la[id]!.x - p.x, la[id]!.y - p.y) > 0.05);
+};
+/** Peut-on déplacer ou tourner cette maison ? Une maison bâtie ne se déplace plus (décision du créateur) : on la démolit et on la rebâtit. */
+export function peutDeplacerMaison(etat: EtatJeu, id: string): Faisable {
+  const sim = etat.simulation;
+  const b = sim && !sim.seulement ? batiMaisonDe(etat, id) : undefined;
+  return b && !Object.keys(b.postes).every((k) => k.startsWith('piquets/')) ? { possible: false, raison: 'Une maison bâtie ne se déplace plus : démolis-la, puis rebâtis-la ailleurs.' } : { possible: true };
+}
 const pareils = (x: Readonly<Record<string, number>>, y: Readonly<Record<string, number>> = {}): boolean => Object.keys(x).length === Object.keys(y).length && Object.entries(x).every(([k, q]) => y[k] === q);
 
+const PORTE = 'portes/porte/';
+/**
+ * Un passage sans porte n'a pas toujours eu sa propre recette : il comptait comme une porte de planches. Le linteau et ses montants sont
+ * les mêmes : une porte de trop fait un passage déjà bâti, dans une partie d'alors comme quand on ôte le battant.
+ */
+function convertirPassages(m: Monde): void {
+  const passage = `${PORTE}${PASSAGE}`;
+  let change = false;
+  const batis = m.sim.batis!.map((b) => {
+    const h = maisonDe(m.etat, b.id);
+    const plan = h && planDe(h);
+    let manque = (plan?.get(passage)?.quantite ?? 0) - (b.postes[passage] ?? 0);
+    if (!plan || !(manque > 0.01)) return b;
+    const l: Lot = { b, h, pieces: new Set(), postes: { ...b.postes }, offerts: { ...b.offerts } };
+    for (const cle of Object.keys(b.postes)) {
+      if (!cle.startsWith(PORTE) || cle === passage) continue;
+      const n = Math.min(manque, b.postes[cle]! - (plan.get(cle)?.quantite ?? 0));
+      if (n <= MINI) continue;
+      const paye = oter(l, cle, n);
+      ajouter(l.postes, passage, n);
+      if (n - paye > MINI) ajouter(l.offerts, passage, n - paye);
+      manque -= n;
+    }
+    if (pareils(l.postes, b.postes)) return b;
+    change = true;
+    const { offerts: _offerts, ...reste } = b;
+    return { ...reste, postes: l.postes, ...(Object.keys(l.offerts).length && { offerts: l.offerts }) };
+  });
+  if (change) {
+    m.sim.batis = batis;
+    publier(m);
+  }
+}
 function accorderMaisons(m: Monde): void {
   const { maisons, enceintes = [] } = m.etat;
   const avant = m.sim.batis!;
   // Un mur ôté l'a rouverte : elle dort telle quelle, et reprendra quand on la refermera.
   const ouvertes = new Set(enceintes.map((h) => h.id));
-  const lots = avant.map((b): Lot => ({ b, h: maisonDe(m.etat, b.id), pieces: new Set(b.pieces), postes: { ...b.postes }, offerts: { ...b.offerts } }));
+  // Celle qu'on a déplacée quand même : l'ancienne attend sa démolition sous un autre nom ; remise à sa place à temps, elle se retrouve.
+  const plans = new Map(avant.map((b) => [b, ((h) => (h && !aBouge(h, b) ? h : undefined))(maisonDe(m.etat, b.de ?? b.id))]));
+  const prises = new Set<PlanMaison>();
+  for (const [b, h] of [...plans].sort(([a], [c]) => Number(!!c.de) - Number(!!a.de))) if (h) prises.has(h) ? plans.set(b, undefined) : prises.add(h);
+  const lots = avant.map((b): Lot => ({ b, h: plans.get(b), pieces: new Set(b.pieces), postes: { ...b.postes }, offerts: { ...b.offerts } }));
   const siens = maisons.map((h): Lot => lots.find((l) => l.h === h) ?? { b: null, h, pieces: new Set(), postes: {}, offerts: {} });
   const surplus = (l: Lot, cle: string): number => (l.h || !ouvertes.has(l.b!.id) ? (l.postes[cle] ?? 0) - ((l.h && planDe(l.h).get(cle)?.quantite) ?? 0) : 0);
   // Maisons réunies ou coupées : les murs des pièces qui ont changé de maison y sont déjà bâtis.
   for (const l of siens) {
     for (const autre of lots) {
-      if (autre === l || !l.h!.pieces.some((p) => autre.pieces.has(p.id))) continue;
+      if (autre === l || (autre.b!.de ?? autre.b!.id) === l.h!.id || !l.h!.pieces.some((p) => autre.pieces.has(p.id))) continue;
       for (const p of planDe(l.h!).values()) {
         const pris = Math.min(surplus(autre, p.cle), p.quantite - (l.postes[p.cle] ?? 0));
         if (pris <= MINI) continue;
@@ -387,18 +461,21 @@ function accorderMaisons(m: Monde): void {
   };
   const apres: BatiMaison[] = [];
   const garder = (l: Lot, lieu: Vec, pieces: readonly string[], enTrop?: number): void => {
+    const reperes = l.h ? reperesDe(l.h) : l.b?.reperes;
+    const id = l.h?.id ?? (maisonDe(m.etat, l.b!.id) ? `${l.b!.id}~${m.sim.pas}` : l.b!.id);
+    const de = l.h ? undefined : (l.b!.de ?? (id === l.b!.id ? undefined : l.b!.id));
     if (!Object.keys(l.postes).length) return;
     const { b } = l;
-    const meme = b && b.x === lieu.x && b.y === lieu.y && b.enTrop === enTrop && memes(b.pieces, pieces) && pareils(l.postes, b.postes) && pareils(l.offerts, b.offerts);
-    apres.push(meme ? b : { id: b?.id ?? l.h!.id, pieces, x: lieu.x, y: lieu.y, postes: l.postes, ...(Object.keys(l.offerts).length && { offerts: l.offerts }), ...(enTrop !== undefined && { enTrop }) });
+    const meme = b && b.id === id && b.x === lieu.x && b.y === lieu.y && b.enTrop === enTrop && memes(b.pieces, pieces) && pareils(l.postes, b.postes) && pareils(l.offerts, b.offerts) && JSON.stringify(b.reperes) === JSON.stringify(reperes);
+    apres.push(meme ? b : { id, ...(de !== undefined && { de }), pieces, x: lieu.x, y: lieu.y, ...(reperes && { reperes }), postes: l.postes, ...(Object.keys(l.offerts).length && { offerts: l.offerts }), ...(enTrop !== undefined && { enTrop }) });
   };
   for (const l of siens) {
     const plan = planDe(l.h!);
     const manque = (g: string): Poste[] => [...plan.values()].filter((p) => groupe(p.cle) === g && p.quantite - (l.postes[p.cle] ?? 0) > 0.01);
     let enTrop: number | undefined;
     for (const cle of Object.keys(l.postes)) {
-      // Un autre sol dans une maison finie : c'est gratuit pour l'instant, comme les sols du dehors.
-      if (cle.startsWith('sols/')) {
+      // Un autre sol dans une maison finie : gratuit, comme les sols du dehors, tant qu'ils ne sont pas un travail.
+      if (cle.startsWith('sols/') && !m.sim.ouvrages) {
         for (const p of surplus(l, cle) > 0.01 ? manque(groupe(cle)) : []) {
           const n = Math.min(surplus(l, cle), p.quantite - (l.postes[p.cle] ?? 0));
           if (n <= MINI) continue;
@@ -435,7 +512,7 @@ function accorderMaisons(m: Monde): void {
   for (const c of [...m.sim.chantiers]) if (c.genre === 'maison') suspendre(m, c, !!maisonDe(m.etat, c.id) || ouvertes.has(c.id));
 }
 /** Un chantier dont le plan a disparu attend quelques heures avant d'être abandonné. */
-function suspendre(m: Monde, c: Chantier, la: boolean): void {
+export function suspendre(m: Monde, c: Chantier, la: boolean): void {
   if (la) {
     if (c.absent === undefined) return;
     const { absent: _absent, ...reste } = c;
@@ -468,6 +545,7 @@ function situerEtape(m: Monde, c: Chantier): void {
 }
 
 function accorderObjets(m: Monde, demolir: boolean): void {
+  accorderRanges(m);
   const { etat } = m;
   const faits: Fait[] = [];
   let change = false;
@@ -494,6 +572,12 @@ function accorderObjets(m: Monde, demolir: boolean): void {
       }
       continue;
     }
+    // Le lit de la caravane est déjà monté : on n'a qu'à le porter à sa place.
+    const monte = x.genre === 'meuble' && type === LIT_CARAVANE ? litDeCaravane(m, id) : null;
+    if (monte) {
+      m.sim.chantiers.push({ ...nouveauChantier(id, 'meuble', 'pose', monte), type });
+      continue;
+    }
     if (!besoinObjet(x.genre, type, mesureDe(x))) {
       faits.push(enregistrer(etat, x, 1));
       change = true;
@@ -517,7 +601,7 @@ function accorderObjets(m: Monde, demolir: boolean): void {
     change = true;
     if (b && !f.offert) rendre(m, b.materiaux, TAUX_DEMOLITION, f.x, f.y);
   }
-  if (demolir) for (const c of [...m.sim.chantiers]) if (c.genre !== 'maison') suspendre(m, c, vus.has(c.id));
+  if (demolir) for (const c of [...m.sim.chantiers]) if (c.genre !== 'maison' && !auMetre(etat, c)) suspendre(m, c, vus.has(c.id));
   if (change) m.sim.faits = faits;
 }
 /** Où fabriquer un meuble que l'on portera : près du bois, sinon là où il ira. */
@@ -541,6 +625,7 @@ export function ouvrerChantier(m: Monde, id: string, heures: number, habilete: n
   const c = m.sim.chantiers.find((x) => x.id === id);
   const b = c && besoinDe(m.etat, c);
   if (!c || !b) return true;
+  if (auMetre(m.etat, c)) return ouvrerAuMetre(m, id, heures, habilete);
   const fait = Math.min(b.heures, c.fait + Math.min(heures, heuresPossibles(c, b)));
   const suivant: Chantier = { ...c, fait, total: b.heures, soin: c.soin + (fait - c.fait) * habilete, heures: c.heures + fait - c.fait };
   remplacer(m.sim.chantiers, suivant);
@@ -557,11 +642,20 @@ function acheverEtape(m: Monde, c: Chantier, b: Besoin): void {
   }
   if (c.genre === 'maison') {
     const h = maisonDe(m.etat, c.id)!;
-    const bati = batiMaisonDe(m.etat, c.id) ?? { id: h.id, pieces: h.pieces.map((p) => p.id), ...centreDeGravite(contoursMonde(h)), postes: {} };
+    const bati = batiMaisonDe(m.etat, c.id) ?? { id: h.id, pieces: h.pieces.map((p) => p.id), ...centreDeGravite(contoursMonde(h)), reperes: reperesDe(h), postes: {} };
     const postes: Record<string, number> = { ...bati.postes };
-    for (const { p } of manques(h, bati, c.etape)) postes[p.cle] = p.quantite;
-    m.sim.batis = [...m.sim.batis!.filter((x) => x.id !== h.id), { ...bati, postes }];
+    const offerts: Record<string, number> = { ...bati.offerts };
+    const pieces: [string, number][] = [];
+    for (const { p, c: n } of avecPieces(m.etat, h.id, manques(h, bati, c.etape))) {
+      postes[p.cle] = p.quantite;
+      if (n <= MINI) continue;
+      // Démonté, cela rendra la pièce, et non des bûches.
+      ajouter(offerts, p.cle, n);
+      pieces.push([p.cle, n]);
+    }
+    m.sim.batis = [...m.sim.batis!.filter((x) => x.id !== h.id), { ...bati, postes, ...(Object.keys(offerts).length && { offerts }) }];
     publier(m);
+    monter(m, h.id, pieces);
     const suivant = { ...c, apporte, fait: 0 };
     remplacer(m.sim.chantiers, suivant);
     return situerEtape(m, suivant);
@@ -573,7 +667,12 @@ function acheverEtape(m: Monde, c: Chantier, b: Besoin): void {
     m.sim.faits = m.sim.faits!.map((f) => (f.id === c.id ? { ...f, finition: c.vers! } : f));
   } else if (c.etape === 'ouvrage' && x.genre === 'meuble' && portable(x.o.type)) {
     return remplacer(m.sim.chantiers, { ...c, etape: 'pose', fait: 0, apporte: {} });
-  } else m.sim.faits = [...m.sim.faits!, enregistrer(m.etat, x, qualite)];
+  } else {
+    const range = m.sim.ranges?.find((r) => r.id === c.id);
+    const f = enregistrer(m.etat, x, qualite);
+    m.sim.faits = [...m.sim.faits!, range ? faitDuRange(range, f) : m.sim.caravane?.lits.includes(c.id) ? { ...f, qualite: 1, offert: true as const } : f];
+    if (range) m.sim.ranges = m.sim.ranges!.filter((r) => r !== range);
+  }
   retirer(m.sim.chantiers, c.id);
   publier(m);
 }
@@ -590,21 +689,193 @@ export function attenteDePose(etat: EtatJeu, c: Chantier): string | null {
 
 /** Un modèle du catalogue : poste de maison, meuble ou objet du dehors. */
 export type Ouvrage = { genre: GenrePoste | 'meuble' | 'exterieur'; type: string };
+/** `muret`, `poteaux` : le matériau de mur ; `trace` : l'objet tracé ; `portail` : la clôture qui le porte ; `chemin`, `pont` : le sol. */
+export interface OuvrageAuMetre {
+  genre: 'mur_libre' | 'muret' | 'poteaux' | 'trace' | 'portail' | 'chemin' | 'pont';
+  type: string;
+  /** Portail : son dessin. */
+  modele?: number;
+  /** Pont. */
+  largeur?: number;
+}
 export interface Faisable {
   /** Quelqu'un d'ici sait le faire, et tout ce qu'il demande se trouve ou est déjà là. */
   possible: boolean;
   /** Une phrase si non. */
   raison?: string;
 }
+/** Ce qui vient d'un travail toujours offert : abattre, casser, cultiver. */
+const TROUVES_AILLEURS: ReadonlySet<IdRessource> = new Set(['bois', 'pierre', 'ble', 'legumes', 'graines_plants', 'paille']);
+/** Rien aujourd'hui, mais cela reviendra avec la belle saison. */
+const horsSaison = (etat: EtatJeu, r: IdRessource): boolean => estGlanable(r) && !enSaisonDeRamasser(etat, r);
+const AU_METRE: ReadonlySet<string> = new Set(['mur_libre', 'muret', 'poteaux', 'trace', 'portail', 'chemin', 'pont']);
+const estOuvrageAuMetre = (o: Ouvrage | OuvrageAuMetre): o is OuvrageAuMetre => AU_METRE.has(o.genre);
+const clesDe = ({ genre, type, modele = 0, largeur = 1 }: OuvrageAuMetre): string[] => {
+  switch (genre) {
+    case 'mur_libre': return [`mur/plein/${type}`];
+    case 'muret': case 'poteaux': return [`mur/${genre}/${type}`];
+    case 'trace': return [`trace/${type}`];
+    case 'chemin': return [`sol/${type}`];
+    case 'portail': return [clePortail(type, modele)];
+    case 'pont': return clesPont(type, largeur);
+  }
+};
+/** Un mètre, un mètre carré ou une pièce de cet ouvrage. */
+function unAuMetre(o: OuvrageAuMetre): Besoin | null {
+  const l = clesDe(o).flatMap((cle) => ouvrageDe(cle) ?? []);
+  if (!l.length) return null;
+  let materiaux: Contenu = {};
+  for (const x of l) for (const [r, q] of entrees(x.materiaux)) materiaux = changer(materiaux, r, q);
+  return { heures: l.reduce((s, x) => s + x.heures, 0), materiaux, metier: l[0]!.metier, niveau: Math.max(...l.map((x) => x.niveau)) };
+}
+/** Le devis de ce qu'on est en train de tracer. `quantite` : mètres (mur, clôture, pont), mètres carrés (chemin) ou pièces (portail). Tout est à zéro tant que ces ouvrages sont gratuits. */
+export function devisAuMetre(etat: EtatJeu, o: OuvrageAuMetre, quantite: number): DevisChantier {
+  const b = etat.simulation?.ouvrages ? unAuMetre(o) : null;
+  if (!b) return { materiaux: [], heures: 0, jours: 0 };
+  return devisDe(etat, fois(b.materiaux, quantite), b.heures * quantite);
+}
+export const devisDe = (etat: EtatJeu, voulu: Contenu, heures: number): DevisChantier => ({ materiaux: enLignes(voulu, voulu, disponible(etat)), heures, jours: heures / SANS_METIER.habilete / HEURES_BATIES_PAR_JOUR });
 /** À demander avant de poser, pour conseiller un modèle : rien n'est interdit, le chantier attendrait seulement. Toujours possible tant que bâtir est gratuit. */
-export function faisable(etat: EtatJeu, o: Ouvrage): Faisable {
+export function faisable(etat: EtatJeu, o: Ouvrage | OuvrageAuMetre): Faisable {
   const { simulation: sim } = etat;
   if (!sim || sim.seulement) return { possible: true };
-  const b = o.genre === 'meuble' || o.genre === 'exterieur' ? besoinObjet(o.genre, o.type, 1) : { ...recettePoste(o.genre, o.type), niveau: niveauDe(o.genre, o.type) };
+  const b = estOuvrageAuMetre(o) ? (sim.ouvrages ? unAuMetre(o) : null) : o.genre === 'meuble' || o.genre === 'exterieur' ? besoinObjet(o.genre, o.type, 1) : { ...recettePoste(o.genre, o.type), niveau: niveauDe(o.genre, o.type) };
   if (!b) return { possible: true };
   if (!sim.personnes.some((p) => p.statut !== 'libre' && saitFaire(p, b))) return { possible: false, raison: `Il faut un ${nomMetier(b.metier)} pour cet ouvrage : seul, choisis un modèle plus simple.` };
-  const manque = entrees(b.materiaux).find(([r, q]) => q > MINI && OU_TROUVER[r] === undefined && ![...sim.stocks.map((s) => s.contenu), ...sim.personnes.map((p) => p.porte)].some((c) => quantite(c, r) > RIEN));
-  return manque ? { possible: false, raison: `Il manque ${AVEC_ARTICLE[manque[0]]}, et personne ne sait encore en faire ici : choisis un modèle plus simple.` } : { possible: true };
+  const manque = entrees(b.materiaux).find(([r, q]) => q > MINI && !((TROUVES_AILLEURS.has(r) || (r === 'planches' && !!sim.ouvrages) || trouverOu(etat, r) !== null || horsSaison(etat, r))) && ![...sim.stocks.map((s) => s.contenu), ...sim.personnes.map((p) => p.porte)].some((c) => quantite(c, r) > RIEN));
+  return manque ? { possible: false, raison: estGlanable(manque[0]) ? `Tu n’as pas encore découvert où trouver ${AVEC_ARTICLE[manque[0]]} : ${OU_TROUVER[manque[0]]}.` : `Il manque ${AVEC_ARTICLE[manque[0]]}, et personne ne sait encore en faire ici : choisis un modèle plus simple.` } : { possible: true };
+}
+
+export interface MaisonConseillee {
+  /** Mètres, au milieu des murs. */
+  l: number;
+  h: number;
+  mur: string;
+  toit: string;
+  sol: string;
+  porte: string;
+  fenetre: string;
+  /** Combien de fenêtres. */
+  fenetres: number;
+  /** Types de meubles à y poser ensuite, dans l'ordre. */
+  meubles: readonly string[];
+  materiaux: LigneDevis[];
+  /** Jours d'ouvrage pour une personne seule. */
+  jours: number;
+  /** À montrer tel quel. */
+  phrase: string;
+}
+/** La première maison à proposer à un débutant : celle que porte la caravane tant qu'elle est entière, sinon une plus petite. */
+export function maisonConseillee(etat: EtatJeu): MaisonConseillee {
+  const c = etat.simulation?.caravane;
+  const la = c && resteDeCaravane(c);
+  const m = la && la.mur >= 2 * (MAISON_CARAVANE.l + MAISON_CARAVANE.h) && la.toit >= MAISON_CARAVANE.l * MAISON_CARAVANE.h ? MAISON_CARAVANE : PREMIERE_MAISON;
+  const { l, h, mur, toit, sol, porte, fenetre, fenetres } = m;
+  const postes: [GenrePoste, string, number][] = [['mur', mur, 2 * (l + h)], ['toit', toit, l * h], ['sol', sol, l * h], ['porte', porte, 1], ['fenetre', fenetre, fenetres]];
+  let voulu: Contenu = {};
+  let heures = 0;
+  for (const [genre, type, q] of postes) {
+    const s = pieceDe(`x/${genre}/${type}`);
+    const pris = s && la ? Math.min(q, la[s]) : 0;
+    const r = recettePoste(genre, type);
+    for (const [x, n] of entrees(r.materiaux)) if (q - pris > MINI) voulu = changer(voulu, x, n * (q - pris));
+    heures += r.jours * HEURES_JOURNEE * RYTHME_MAISON * (q - pris + pris * MONTAGE);
+  }
+  const jours = heures / SANS_METIER.habilete / HEURES_BATIES_PAR_JOUR;
+  return { ...m, materiaux: enLignes(voulu, voulu, disponible(etat)), jours, phrase: m === MAISON_CARAVANE ? `Ta caravane porte une maison en pièces : ${l} mètres sur ${h}, une porte, deux fenêtres et un lit déjà monté. ${Math.ceil(jours)} jours pour la monter, où tu veux.` : `Pour commencer, une petite maison de ${l} mètres sur ${h}, en bois et en paille, avec une porte : ${Math.ceil(jours)} jours d’ouvrage. Tu l’agrandiras plus tard.` };
+}
+
+export interface DevisTrace extends DevisChantier {
+  /** Pris dans la caravane, sans rien coûter. Vide : rien. */
+  caravane: Partial<Omit<Pieces, 'lit'>>;
+  /** « Pris dans la caravane : 14 m de mur, 12 m² de toit… En plus : 8 bûches. » */
+  phrase: string;
+}
+/** Le devis d'une maison qu'on trace : ce que donne la caravane, et ce qu'il faut en plus. `materiaux` ne compte que le plus. */
+export function devisTrace(etat: EtatJeu, plan: PlanMaison): DevisTrace {
+  const pris = etat.simulation && !etat.simulation.seulement ? prendrait(etat, plan) : {};
+  const siens = etat.simulation?.caravane?.maisons.find((x) => x.id === plan.id)?.montes ?? {};
+  const liste = manques(plan, batiMaisonDe(etat, plan.id)).map(({ p, q }) => { const s = pieceDe(p.cle); return { p, q, c: s ? Math.min(q, Math.max(0, (pris[s] ?? 0) - (siens[p.cle] ?? 0))) : 0 }; });
+  const { materiaux, heures } = additionner(liste);
+  const lignes = enLignes(materiaux, materiaux, disponible(etat));
+  const n = (x: number): string => (Math.round(x * 10) / 10).toLocaleString('fr-FR');
+  const dits = [pris.mur && `${n(pris.mur)} m de mur`, pris.plancher && `${n(pris.plancher)} m² de plancher`, pris.toit && `${n(pris.toit)} m² de toit`, pris.porte && 'la porte', pris.fenetre && (pris.fenetre > 1 ? `${pris.fenetre} fenêtres` : 'une fenêtre')].filter((x): x is string => !!x);
+  const plus = lignes.filter((x) => x.voulu > 0.01).map((x) => quantiteEnClair(x.ressource, Math.ceil(x.voulu - 1e-6)));
+  return { materiaux: lignes, heures, jours: heures / SANS_METIER.habilete / HEURES_BATIES_PAR_JOUR, caravane: pris, phrase: [dits.length ? `Pris dans la caravane : ${dits.join(', ')}.` : '', plus.length ? `${dits.length ? 'En plus' : 'Il faut'} : ${plus.join(', ')}.` : ''].filter(Boolean).join(' ') };
+}
+
+// ───────────── Ce qui reste à apporter ─────────────
+
+export interface LigneDevis {
+  ressource: IdRessource;
+  /** Pour tout l'ouvrage, déjà bâti compris. */
+  voulu: number;
+  /** Encore à porter au chantier : ni bâti, ni sur place. */
+  reste: number;
+  /** Ce qu'on en a, hors des feux. */
+  enReserve: number;
+  /** Ce qu'il faut encore trouver. */
+  manque: number;
+}
+export interface DevisChantier {
+  materiaux: LigneDevis[];
+  /** Heures d'ouvrage qui restent, et jours qu'il y faudrait à une personne sans métier, marche et repas compris. */
+  heures: number;
+  jours: number;
+}
+/** Ce que l'on a et qui peut servir : réserves, tas, et ce que les gens portent. Pas le bois posé près des feux. */
+export function disponible(etat: EtatJeu): Contenu {
+  let c: Contenu = {};
+  for (const x of [...(etat.simulation?.stocks ?? []).filter((s) => s.genre !== 'foyer').map((s) => s.contenu), ...(etat.simulation?.personnes ?? []).map((p) => p.porte)]) for (const [r, q] of entrees(x)) c = changer(c, r, q);
+  return c;
+}
+/** Tout ce que demande encore un chantier, étapes à venir comprises. `jusqua` : pour une maison, s'arrêter après cette étape. */
+function resteDuChantier(etat: EtatJeu, c: Chantier, jusqua?: IdEtape): { reste: Contenu; voulu: Contenu; heures: number } {
+  const h = c.genre === 'maison' ? maisonDe(etat, c.id) : undefined;
+  let voulu: Contenu;
+  let faire: Contenu;
+  let heures: number;
+  if (h) {
+    const fin = jusqua ? ETAPES_CHANTIER.findIndex((e) => e.id === jusqua) : Infinity;
+    const suite = avecPieces(etat, h.id, manques(h, batiMaisonDe(etat, c.id))).filter(({ p }) => ETAPES_CHANTIER.findIndex((e) => e.id === p.etape) <= fin);
+    ({ materiaux: faire, heures } = additionner(suite));
+    const siens = etat.simulation?.caravane?.maisons.find((x) => x.id === h.id)?.pris;
+    voulu = additionner([...planDe(h).values()].map((p) => ({ p, q: p.quantite, c: Math.min(p.quantite, ((s) => (s && siens?.[s]) || 0)(pieceDe(p.cle))) }))).materiaux;
+  } else {
+    const b = besoinDe(etat, c);
+    faire = b?.materiaux ?? {};
+    voulu = auMetre(etat, c) ? totalAuMetre(etat, c).materiaux : faire;
+    heures = b?.heures ?? 0;
+  }
+  const reste = Object.fromEntries(entrees(faire).map(([r, q]) => [r, Math.max(0, q - quantite(c.apporte, r))]));
+  return { reste, voulu, heures: Math.max(0, heures - c.fait) };
+}
+const enLignes = (voulu: Contenu, reste: Contenu, la: Contenu): LigneDevis[] =>
+  entrees(voulu).map(([ressource, q]) => {
+    const a = quantite(reste, ressource);
+    const enReserve = quantite(la, ressource);
+    return { ressource, voulu: q, reste: a, enReserve, manque: Math.max(0, a - enReserve) };
+  });
+/** Le devis d'un chantier en cours, ce qui est livré et bâti déduit ; null si rien n'est en chantier. */
+export function devisChantier(etat: EtatJeu, id: string): DevisChantier | null {
+  const c = etat.simulation?.chantiers.find((x) => x.id === id);
+  if (!c) return null;
+  const { reste, voulu, heures } = resteDuChantier(etat, c);
+  return { materiaux: enLignes(voulu, reste, disponible(etat)), heures, jours: heures / SANS_METIER.habilete / HEURES_BATIES_PAR_JOUR };
+}
+/** Tout ce qu'il manque pour finir TOUS les chantiers, le plus gros d'abord. Une bûche n'y est promise qu'une fois. */
+export function manqueEnTout(etat: EtatJeu): LigneDevis[] {
+  let reste: Contenu = {};
+  for (const c of etat.simulation?.chantiers ?? []) for (const [r, q] of entrees(resteDuChantier(etat, c).reste)) if (q > MINI) reste = changer(reste, r, q);
+  return enLignes(reste, reste, disponible(etat)).sort((a, b) => b.manque - a.manque);
+}
+/** Ce qui manque pour aller jusqu'à une étape (le toit, avant l'hiver), en clair : « 30 bûches et 22 bottes de paille ». Vide : tout est là. */
+export function manquePour(etat: EtatJeu, c: Chantier, jusqua?: IdEtape): { ressource: IdRessource; manque: number }[] {
+  const la = disponible(etat);
+  return entrees(resteDuChantier(etat, c, jusqua).reste).flatMap(([ressource, q]) => {
+    const manque = Math.ceil(q - quantite(la, ressource) - 1e-6);
+    return manque > 0 ? [{ ressource, manque }] : [];
+  }).sort((a, b) => b.manque - a.manque);
 }
 
 /** Un meuble peut-il recevoir cette finition ? Une phrase si non. */
@@ -623,6 +894,7 @@ export function fauteAmelioration(etat: EtatJeu, meuble: MeublePose | undefined,
 export const resteDe = (etat: EtatJeu, c: Chantier): { etape: IdEtape; total: number; fait: number }[] => {
   const b = besoinDe(etat, c);
   if (!b) return [];
+  if (auMetre(etat, c)) return ((total) => [{ etape: c.etape, total, fait: Math.max(0, Math.min(total, total - b.heures + c.fait)) }])(totalAuMetre(etat, c).heures);
   if (c.genre !== 'maison') return [{ etape: c.etape, total: b.heures, fait: c.fait }];
   return heuresMaison(etat, maisonDe(etat, c.id)!, c);
 };
@@ -631,8 +903,11 @@ export function heuresMaison(etat: EtatJeu, h: PlanMaison, c: Chantier): { etape
   const bati = batiMaisonDe(etat, h.id);
   return ETAPES_CHANTIER.map(({ id: etape }) => {
     const postes = [...planDe(h).values()].filter((p) => p.etape === etape);
-    const total = postes.reduce((s, p) => s + p.quantite * p.heures, 0);
-    const fait = postes.reduce((s, p) => s + Math.min(p.quantite, bati?.postes[p.cle] ?? 0) * p.heures, 0) + (etape === c.etape ? c.fait : 0);
+    // Ce qui est monté compte au temps du montage, ce qui est bâti au temps du chantier.
+    const montes = etat.simulation?.caravane?.maisons.find((x) => x.id === h.id)?.montes ?? {};
+    const deja = postes.reduce((s, p) => { const q = Math.min(p.quantite, bati?.postes[p.cle] ?? 0); return s + heuresPour(p, q, Math.min(q, montes[p.cle] ?? 0)); }, 0);
+    const total = deja + additionner(avecPieces(etat, h.id, manques(h, bati, etape))).heures;
+    const fait = deja + (etape === c.etape ? c.fait : 0);
     return { etape, total, fait: Math.min(total, fait) };
   });
 }

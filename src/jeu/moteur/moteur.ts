@@ -32,6 +32,8 @@ import type { Bete } from './animaux';
 import { graineTexte } from '../../rendu/alea';
 import { PILLEURS, dessinerPilleur } from '../../rendu/nature/animaux';
 import { positionPilleur } from '../../rendu/chantiers';
+import { aneDeCaravane } from './caravane-dessin';
+import { coucher } from './dormeurs';
 import { Foule, type PartGens, type Passant, lueurAura } from './foule';
 import { envDuJeu } from './heure';
 import { Chronometre, type Diagnostic, Finesse, PERIODE_VISEE, heureImage } from './diagnostic';
@@ -49,7 +51,7 @@ import { type TuilePosee, niveauPour } from './pavage';
 import { Recolte } from './recolte';
 import { DUREE_VOL, Vie } from './vie';
 import { type Repartition, contient, enveloppe, repartir, versMonde } from './placement';
-import { CRANS_BATTANT, CRANS_HEURE, FERME, type Pose, type Sujet, angleDe, poseExterieur, poseLieu, poseBattant, poseChantier, poseMaison, poseMeuble, poseMurs, posePont, posePortail, poseRecolte, poseSauvage, poseSol, posesCheminee, posesTraces, saisonner, zoneModifiee } from './sujets';
+import { CRANS_BATTANT, CRANS_HEURE, FERME, type Pose, type Sujet, angleDe, poseExterieur, poseLieu, poseBattant, poseCaravane, poseChantier, poseMaison, poseMeuble, poseMurs, posePont, posePortail, poseRecolte, poseSauvage, poseSol, posesCheminee, posesTraces, saisonner, zoneModifiee } from './sujets';
 
 export interface OptionsMoteur {
   /** Plafond de mémoire des images en cache, en Mo. Par défaut 96, ou 64 sur un appareil modeste. */
@@ -111,7 +113,7 @@ interface FicheGl {
   cle: string;
   fiche: Fiche;
   angle: number;
-  ombres: { o: OmbreFaite; hauteur: number; vao: WebGLVertexArrayObject | null; vbo: WebGLBuffer | null; vaoPochoir: WebGLVertexArrayObject | null; vboPochoir: WebGLBuffer | null }[];
+  ombres: { o: OmbreFaite; hauteur: number; vao: WebGLVertexArrayObject | null; vbo: WebGLBuffer | null; vaoPochoir: WebGLVertexArrayObject | null; vboPochoir: WebGLBuffer | null; pied: Boite | null }[];
   /** Emprise peinte de toutes les parties. */
   boite: Boite;
 }
@@ -253,6 +255,12 @@ const CADENCE_ATTENTE = 200;
 const RETARD_REPOS = 1;
 /** Au-delà de cet écart d'une image à l'autre (heures de jeu), le joueur a changé l'heure : le temps qui passe n'en fait jamais autant. */
 const SAUT_HEURE = 0.25;
+/** Blocs repeints par image, au moins, quand l'heure a sauté : quelques images plus longues, plutôt que d'anciennes ombres qui traînent. */
+const BLOCS_SAUT = 6;
+/** Au-delà (ms), les retouches reprennent même si ce passage n'est pas fini. */
+const ATTENTE_SAUT = 1500;
+/** Et au plus, dans une vue fixe où rien ne presse : une image longue s'y remarque plus qu'un détail mis à jour un peu plus tard. */
+const BLOCS_CALME = 5;
 /** Battants dont on garde toutes les positions prêtes : les plus proches du centre de l'écran. */
 const BATTANTS_PRETS = 14;
 /** Portée de la lanterne d'une halle au-delà de son toit fermé (m). */
@@ -283,9 +291,9 @@ const PATIENCE_BRUME = 900;
 const PATIENCE_MAX_BRUME = 2500;
 
 /** Demi-taille d'un signe au-dessus d'une tête (px CSS). */
-const SIGNE = 13;
+export const SIGNE = 13;
 interface Signe { besoin: 'faim' | 'froid' | 'sommeil' | 'repos'; grave: boolean; p: Vec; /** Sous le toit fermé de cette maison. */ chez: string | null }
-const hauteurFanion = (echelle: number): number => Math.max(24, Math.min(46, 1.25 * echelle));
+export const hauteurFanion = (echelle: number): number => Math.max(24, Math.min(46, 1.25 * echelle));
 
 const adoucir = (t: number): number => t * t * (3 - 2 * t);
 /** Ni la brume qui se lève en marchant, ni un arbre qui tombe ne comptent ici : voir `zoneDecouverte` et `sauvagesChanges`. */
@@ -661,7 +669,7 @@ export class MoteurGl implements MoteurJeu {
     const nouveauPalier = this.regler(camera, t);
     const env = envDuJeu(heure, { pxParM: this.palier, temps: tempsS });
     const heures = Math.abs(heure - (this.envDessine?.heure ?? heure));
-    if (Math.min(heures, 24 - heures) > SAUT_HEURE) this.sautSoleil = true;
+    if (Math.min(heures, 24 - heures) > SAUT_HEURE) [this.sautSoleil, this.sautA] = [true, t];
     this.astre = env.ombre;
     // Rien n'est encore peint : autant commencer au bon soleil.
     if (!this.ancien && !this.jeu?.blocs.size) this.soleil = env.ombre;
@@ -708,7 +716,7 @@ export class MoteurGl implements MoteurJeu {
       this.rodage ??= this.preparerRodage();
       this.rodage.shift()?.();
       this.peindreGens();
-      const coin = this.blocsMontres || this.ombresPretes ? null : this.coinDesGens(camera);
+      const coin = this.blocsMontres || this.ombresPretes ? null : this.coinDesGens(camera, (this.flammesNeuves = this.vivant && this.nuit > 0 && t - this.flammesA >= CADENCE_REPOS.vivant - 8));
       if (coin) this.composerAutour(coin, vu, affichage, t);
       else this.afficherEcran(env, vu, t);
       this.rendreDoubles();
@@ -718,9 +726,10 @@ export class MoteurGl implements MoteurJeu {
       this.composeL = this.canvas.width;
       if (!coin) {
         this.peindreGuides(vu, affichage, env, dt);
-        this.entierA = t;
+        this.entierA = this.flammesA = t;
         this.compose = { l: this.canvas.width, h: this.canvas.height, cx: camera.cx, cy: camera.cy, e: camera.echelle, env, temps: tempsS };
       }
+      this.zonesMontrees = [];
       this.placesGens = [...(foule?.vus ?? []).map((v) => v.zone), ...this.placesSignes(camera)];
     }
     if (this.image % 120 === 0) this.balayer();
@@ -948,7 +957,7 @@ export class MoteurGl implements MoteurJeu {
     // Un toit attend ses meubles et rien d'autre ne bouge : sans carte graphique, chaque image volerait du temps aux ouvriers.
     if (this.toitAttend && !this.fondu && t - this.activite >= CALME) return t - this.dessineA >= CADENCE_ATTENTE;
     // Juste après un geste, on dessine à plein débit au cas où ; si rien n'a changé, la place des gens suffit entre deux écrans entiers.
-    this.gensSeuls = pareil && !reste && !this.retaille && !this.fondu && t - this.entierA < (this.vivant ? CADENCE_REPOS.vivant : CADENCE_REPOS.calme);
+    this.gensSeuls = pareil && !reste && !this.retaille && !this.fondu && t - this.entierA < CADENCE_REPOS.calme;
     if (!this.repos || this.ombresPretes) return true;
     // L'heure a sauté : tant que les ombres d'avant sont à l'écran, on dessine à plein débit, même si rien d'autre ne bouge.
     if (this.sautSoleil && this.scene) return true;
@@ -957,8 +966,8 @@ export class MoteurGl implements MoteurJeu {
     // Au repos : ce qui est animé continue de vivre, horloge en marche ou non ; sinon, à peine plus que les ombres qui avancent.
     const vivant = this.vivant;
     const charge = this.cadence.blocs < CADENCE_AISEE && this.chantier.enAttente > 0;
-    // Compté depuis le dernier écran entier : quelqu'un qui marche, recomposé seul, n'arrête ni les flammes ni les bêtes.
-    if (t - this.entierA < (vivant ? (charge ? CADENCE_ATTENTE : CADENCE_REPOS.vivant) : CADENCE_REPOS.calme)) return false;
+    // La nuit, compté depuis le dernier vacillement : quelqu'un qui marche, recomposé seul, n'arrête pas la lueur des flammes.
+    if (t - this.entierA < CADENCE_REPOS.calme && t - (vivant && this.nuit > 0 ? this.flammesA : this.dessineA) < (vivant ? (charge ? CADENCE_ATTENTE : CADENCE_REPOS.vivant) : CADENCE_REPOS.calme)) return false;
     return vivant || this.aFinir || this.heureSeVoit(heure, t);
   }
 
@@ -1210,7 +1219,11 @@ export class MoteurGl implements MoteurJeu {
       const hauteur = Math.max(o.maillage?.hauteurMax ?? 0, ...o.tampons.map((q) => q.haut));
       const [vao, vbo] = o.maillage ? vaoDe(o.maillage.sommets) : [null, null];
       const [vaoPochoir, vboPochoir] = o.maillage?.pochoir.length ? vaoDe(o.maillage.pochoir) : [null, null];
-      return { o, hauteur, vao, vbo, vaoPochoir, vboPochoir };
+      // Ce qui porte l'ombre peut dépasser de l'image (un carreau de champ connaît ses voisins).
+      let pied: Boite | null = null;
+      const v = o.maillage?.sommets ?? [];
+      for (let i = 0; i < v.length; i += 3) pied = unir(pied, { x0: v[i]!, y0: v[i + 1]!, x1: v[i]!, y1: v[i + 1]! });
+      return { o, hauteur, vao, vbo, vaoPochoir, vboPochoir, pied };
     });
     const b = fiche.parties.reduce<Boite>((q, p) => ({ x0: Math.min(q.x0, p.boite.x0), y0: Math.min(q.y0, p.boite.y0), x1: Math.max(q.x1, p.boite.x1), y1: Math.max(q.y1, p.boite.y1) }), { x0: 0, y0: 0, x1: 0, y1: 0 });
     return { cle, fiche, angle: fiche.angle, ombres, boite: b };
@@ -1374,11 +1387,7 @@ export class MoteurGl implements MoteurJeu {
   private toitMonde(plan: PlanMaison): readonly Vec[][] {
     let r = this.toitures.get(plan);
     if (!r) {
-      const debord = TOITS[plan.toit]?.debord ?? 0.44;
-      // Une cour intérieure tourne dans l'autre sens : elle reste sombre.
-      const tours = contoursExterieurs(segmentsMur(plan));
-      const sens = Math.sign(aire(tours.reduce((a, b) => (Math.abs(aire(b)) > Math.abs(aire(a)) ? b : a), tours[0] ?? [])));
-      this.toitures.set(plan, (r = tours.filter((c) => Math.sign(aire(c)) === sens).map((c) => decaler(c, debord).map((q) => versMonde(plan, q)))));
+      this.toitures.set(plan, (r = toitDe(plan)));
     }
     return r;
   }
@@ -2036,6 +2045,10 @@ export class MoteurGl implements MoteurJeu {
     for (const e of etat.exterieurs) {
       if (!envue(e.x, e.y)) continue;
       if (this.remplaces.has(e.id)) continue;
+      if (this.vie.caravane?.objetId === e.id) {
+        ajouter(sous(poseCaravane(e, this.vie.caravane.charge)), autour(e, 4.5));
+        continue;
+      }
       const chantier = this.vie.objets.get(e.id);
       if (chantier) {
         if (e.type === 'hutte_branches') ajouter(sous(poseRecolte(`e:${e.id}`, e, { quoi: 'hutte', type: e.type, modele: e.modele, graine: e.graine, angle: e.angle, echelle: e.echelle ?? 1, vers: 0, part: chantier.part, fin: 0 })), autour(e, 3));
@@ -2084,7 +2097,9 @@ export class MoteurGl implements MoteurJeu {
       }
       res.push({ ...b, sauvages: sauvagesDuBloc(etat, b.bx, b.by) });
     }
-    return res;
+    // Toujours empilés dans le même ordre, du fond vers le devant : selon la vue, deux couronnes qui se croisent changeraient de dessus,
+    // et un bloc peint plus tôt montrerait un arbre tranché à côté du neuf.
+    return res.sort((p, q) => p.by - q.by || p.bx - q.bx);
   }
 
   private readonly restes = new Map<number, { de: readonly Sauvage[]; cle: string; reste: readonly Sauvage[] }>();
@@ -2181,7 +2196,8 @@ export class MoteurGl implements MoteurJeu {
         const force = (g.o.role === 'toit' ? a.toit : 1) * (i < a.f.ombres.length ? de1 : de2);
         if (force <= 0.003) return;
         const h = g.hauteur * allonge * a.taille;
-        const e = a.emprise;
+        const { x, y } = a.pose;
+        const e = g.pied && !a.tourne ? unir(a.emprise, { x0: g.pied.x0 + x, y0: g.pied.y0 + y, x1: g.pied.x1 + x, y1: g.pied.y1 + y }) : a.emprise;
         const silhouettes = new Map<string, Image>();
         for (const t of g.o.tampons) {
           const image = this.images.lire(t.cle, this.image);
@@ -2348,9 +2364,10 @@ export class MoteurGl implements MoteurJeu {
   }
 
   /** Fait avancer flammes et fumées : seul leur petit rectangle est repeint. */
-  /** Les oiseaux des champs : ils se posent, picorent, et s'envolent quand la récolte est gardée ou que quelqu'un approche. */
+  /** L'âne de la caravane, et les oiseaux des champs : ils se posent, picorent, et s'envolent quand la récolte est gardée ou que quelqu'un approche. */
   private pilleurs(etat: EtatJeu): Bete[] {
-    const res: Bete[] = [];
+    const chariot = this.vie.caravane && etat.exterieurs.find((e) => e.id === this.vie.caravane!.objetId);
+    const res: Bete[] = chariot ? [aneDeCaravane(chariot, this.temps)] : [];
     for (const b of this.vie.bandes) {
       const graine = graineTexte(b.id);
       const nombre = Math.max(3, Math.min(9, Math.round(b.ou.length / 14) + 3));
@@ -2414,7 +2431,8 @@ export class MoteurGl implements MoteurJeu {
     return p.u;
   }
 
-  private dessiner(premier: number, n: number): void {
+  /** `place` : ce que cela couvre (px de canevas, depuis le haut), pour ne pas le redessiner dans des rectangles qu'il ne touche pas. */
+  private dessiner(premier: number, n: number, place?: Boite): void {
     const { gl, coins } = this;
     if (!coins) {
       gl.drawArrays(gl.TRIANGLES, premier, n);
@@ -2422,11 +2440,13 @@ export class MoteurGl implements MoteurJeu {
       return;
     }
     // Seuls quelques rectangles de l'écran sont à refaire : le même dessin, rogné à chacun.
+    const H = this.canvas.height;
     for (const c of coins) {
+      if (place && (place.x1 <= c.x || place.x0 >= c.x + c.l || place.y1 <= H - c.y - c.h || place.y0 >= H - c.y)) continue;
       gl.scissor(c.x, c.y, c.l, c.h);
       gl.drawArrays(gl.TRIANGLES, premier, n);
+      this.appels++;
     }
-    this.appels += coins.length;
   }
 
   /** Repères posés dans la file de la carte graphique : elle les atteint quand elle a fini ce qui précède. */
@@ -2464,13 +2484,24 @@ export class MoteurGl implements MoteurJeu {
       return;
     }
     this.preparerTampons();
+    /** Vue fixe et rien de pressé : le travail s'étale, aucune image ne s'allonge. */
+    const calme = !!monde && !this.sautSoleil && !this.enCoulisse && t - this.activite >= CALME;
     if (this.lot) {
       this.avancerLot();
       if (this.lot) {
         this.aFinir = this.aFinirIci = true;
         // La carte glisse : les blocs qui entrent à l'écran n'attendent pas la fin de la retouche.
         if (!monde || t - this.activite >= CALME) return;
+      } else if (calme) {
+        // Cette image a eu sa part ; ce qui s'est ajouté entre-temps passera à la suivante.
+        this.aFinir = this.aFinirIci = true;
+        return;
       }
+    }
+    // L'heure a sauté : le passage d'ombres repeint déjà tout l'écran, contenu neuf compris. Une retouche de plus ne ferait que le retarder.
+    if (monde && this.sautSoleil && !this.lot && !this.enCoulisse && t - this.sautA < ATTENTE_SAUT && this.complet(jeu, this.zone)) {
+      this.aFinir = this.aFinirIci = true;
+      return;
     }
     const enLot = !!this.lot;
     // Sans retouche en coulisse, les lumières de la nouvelle scène valent tout de suite.
@@ -2534,7 +2565,17 @@ export class MoteurGl implements MoteurJeu {
     }
     file.sort((a, b) => Number(b.urgent) - Number(a.urgent) || a.prio - b.prio);
     const coulisse = this.enCoulisse;
-    const max = marge && t - this.activite >= CALME ? 2 : coulisse && t - this.activite >= CALME ? Math.max(3, this.cadence.blocs) : this.cadence.blocs;
+    if (calme && !enLot) {
+      // Beaucoup à refaire d'un seul contenu : en coulisse, quelques blocs par image, puis tout d'un coup.
+      const reste = file.flatMap((f) => (f.urgent && f.j === jeu && f.b?.peint ? [{ j: jeu, bloc: f.b }] : []));
+      if (reste.reduce((q, { bloc }) => { const e = this.effortDe(jeu, bloc); return e < 0.5 ? q : q + e; }, 0) > BLOCS_CALME) {
+        this.lot = { jeu, reste, faits: [], images: 0 };
+        this.avancerLot();
+        this.aFinir = this.aFinirIci = true;
+        return;
+      }
+    }
+    const max = calme && file.every((f) => f.b?.peint) ? Math.min(BLOCS_CALME, this.cadence.blocs) : marge && t - this.activite >= CALME ? 2 : coulisse && t - this.activite >= CALME ? Math.max(3, this.cadence.blocs) : this.cadence.blocs;
     let effort = 0;
     for (const f of file) {
       if ((!f.urgent || coulisse) && effort >= max) break;
@@ -2579,7 +2620,7 @@ export class MoteurGl implements MoteurJeu {
 
   /** À part, pour que les essais puissent peupler l'écran. */
   private lireGens(etat: EtatJeu, _temps: number): readonly Passant[] {
-    return gens(etat);
+    return coucher(etat, gens(etat));
   }
   private readonly recolte = new Recolte();
   private readonly vie = new Vie();
@@ -2711,7 +2752,7 @@ export class MoteurGl implements MoteurJeu {
     const zone = zoneVisible(camera, this.largeur, this.hauteur);
     this.foule.suivre(monde.loin >= 1 ? [] : this.passants, zone, camera.echelle, this.ratio, tempsS, envDuJeu(etat.horloge.heure).nuit, monde.dominante.climat.neige, this.soleil,
       (g) => g.lieu !== 'dehors' && g.maisonId !== undefined && (this.toits.get(g.maisonId)?.t ?? 1) >= 0.997,
-      (g) => Math.max(monde.foret.couverture(g.x, g.y), this.sousFeuillage(g)), (g, z) => this.estSeul(g, z));
+      (g) => Math.max(monde.foret.couverture(g.x, g.y), this.sousFeuillage(g)), (g) => this.ombrageDe(g));
     // Caché par un toit fermé, le joueur y laisse un fanion : on sait dans quelle maison il est, pas où.
     const lui = this.passants.find((g) => g.personne.joueur);
     const sous = lui && lui.lieu !== 'dehors' && lui.maisonId !== undefined && (this.toits.get(lui.maisonId)?.t ?? 1) >= 0.997 ? lui.maisonId : null;
@@ -2721,10 +2762,11 @@ export class MoteurGl implements MoteurJeu {
     }
     // Faim, froid, sommeil, fatigue : un signe au-dessus de la tête ; sous un toit fermé, au-dessus du fanion.
     this.signes = this.passants.flatMap((g): Signe[] => {
-      if (!g.signe) return [];
-      if (this.foule!.vus.some((v) => v.id === g.id)) return [{ ...g.signe, p: { x: g.x, y: g.y }, chez: null }];
+      const { signe } = g;
+      if (!signe) return [];
+      if (this.foule!.vus.some((v) => v.id === g.id)) return [{ ...signe, p: { x: g.x, y: g.y }, chez: null }];
       const plan = g === lui && sous !== null ? etat.maisons.find((m) => m.id === sous) : undefined;
-      return plan ? [{ ...g.signe, p: faiteDe(plan, () => this.toitMonde(plan)), chez: sous }] : [];
+      return plan ? [{ ...signe, p: faiteDe(plan, () => this.toitMonde(plan)), chez: sous }] : [];
     });
     const cle = this.signes.map((q) => q.besoin + q.grave).join();
     if (cle !== this.cleSignes) {
@@ -2737,9 +2779,14 @@ export class MoteurGl implements MoteurJeu {
 
   /** Ce qu'on voit des blocs a changé depuis la dernière image : tout l'écran est à recomposer. */
   private blocsMontres = true;
+  /** Morceaux de blocs repeints depuis la dernière image : bêtes, flammes, retouches. */
+  private zonesMontrees: Boite[] = [];
   /** Dernière image composée en entier, encore à l'écran ; null si on ne peut pas s'appuyer dessus. */
   private compose: { l: number; h: number; cx: number; cy: number; e: number; env: Env; temps: number } | null = null;
   private entierA = -Infinity;
+  /** Dernier vacillement des lumières, et s'il a lieu dans cette image : seules les places qu'elles éclairent sont alors recomposées. */
+  private flammesA = -Infinity;
+  private flammesNeuves = false;
   private signes: Signe[] = [];
   private cleSignes = '';
   /** Place d'un signe à l'écran : son milieu, à partir du point du monde qu'il accompagne (px CSS). */
@@ -2764,48 +2811,114 @@ export class MoteurGl implements MoteurJeu {
    * Quand seuls des gens ont bougé, les rectangles de l'écran (px, depuis le bas) où recomposer : leurs places d'avant et de
    * maintenant. Null s'il faut tout refaire. La nuit, leur lueur s'y ajoute, là où la carte de lumière la montre encore et là où elle sera.
    */
-  private coinDesGens(camera: Camera): Coin[] | null {
+  private coinDesGens(camera: Camera, flammes = false): Coin[] | null {
     const { compose: c, monde, foule, canvas } = this;
-    if (!c || !monde || !foule || c.l !== canvas.width || c.h !== canvas.height || c.cx !== camera.cx || c.cy !== camera.cy || c.e !== camera.echelle) return null;
+    if (!c || !monde || c.l !== canvas.width || c.h !== canvas.height || c.cx !== camera.cx || c.cy !== camera.cy || c.e !== camera.echelle) return null;
     if (monde.loin > 0 || monde.brume.suivante || this.ancien || this.lot || this.fondu) return null;
     const nuit = c.env.nuit > 0.02 && this.eclairee;
     if (nuit && !this.carte) return null;
-    const zones = regrouperBoites([...this.placesGens, ...foule.vus.map((v) => v.zone), ...(nuit ? [...this.carte!.places, ...foule.vus.flatMap((v) => (v.aura ? [porteeDe(lueurAura(v.aura))] : []))] : []), ...this.placesSignes(camera)], 1.6);
-    if (!zones.length || zones.length > 40) return null;
+    const brillent = nuit && flammes ? this.eclairee!.portees.filter((_, i) => this.eclairee!.lumieres[i]!.l.scintille) : [];
+    const zones = [...brillent, ...this.zonesMontrees, ...this.placesGens, ...(foule?.vus ?? []).map((v) => v.zone), ...(nuit ? [...this.carte!.places, ...(foule?.vus ?? []).flatMap((v) => (v.aura ? [porteeDe(lueurAura(v.aura))] : []))] : []), ...this.placesSignes(camera)];
+    if (!zones.length) return null;
     const k = camera.echelle * this.ratio;
     const borner = (v: number, max: number): number => Math.max(0, Math.min(max, v));
-    const coins = zones.flatMap((z): Coin[] => {
+    // Sur une grille de l'écran : des rectangles serrés autour de chacun, qui ne se recouvrent jamais.
+    const G = 40;
+    const [nx, ny] = [Math.ceil(c.l / G), Math.ceil(c.h / G)];
+    const pleines = new Uint8Array(nx * ny);
+    let n = 0;
+    for (const z of zones) {
       const [x0, x1] = [borner(Math.floor((z.x0 - camera.cx) * k + c.l / 2) - 3, c.l), borner(Math.ceil((z.x1 - camera.cx) * k + c.l / 2) + 3, c.l)];
-      const [y0, y1] = [borner(Math.floor((z.y0 - camera.cy) * k + c.h / 2) - 3, c.h), borner(Math.ceil((z.y1 - camera.cy) * k + c.h / 2) + 3, c.h)];
-      return x1 > x0 && y1 > y0 ? [{ x: x0, y: c.h - y1, l: x1 - x0, h: y1 - y0 }] : [];
-    });
+      // La carte graphique compte depuis le bas.
+      const [y0, y1] = [c.h - borner(Math.ceil((z.y1 - camera.cy) * k + c.h / 2) + 3, c.h), c.h - borner(Math.floor((z.y0 - camera.cy) * k + c.h / 2) - 3, c.h)];
+      if (x1 <= x0 || y1 <= y0) continue;
+      for (let j = Math.floor(y0 / G); j * G < y1; j++) for (let i = Math.floor(x0 / G); i * G < x1; i++) if (!pleines[j * nx + i]) {
+        pleines[j * nx + i] = 1;
+        n++;
+      }
+    }
     // Des gens partout : le découpage n'apporterait plus rien.
-    return coins.length && coins.reduce((s, r) => s + r.l * r.h, 0) < 0.6 * c.l * c.h ? coins : null;
+    if (!n || n > 0.65 * nx * ny) return null;
+    const coins: Coin[] = [];
+    let dessus = new Map<string, Coin>();
+    for (let j = 0; j < ny; j++) {
+      const ligne = new Map<string, Coin>();
+      for (let i = 0; i < nx; i++) {
+        if (!pleines[j * nx + i]) continue;
+        const debut = i;
+        while (i + 1 < nx && pleines[j * nx + i + 1]) i++;
+        const cle = `${debut}-${i}`;
+        const q = dessus.get(cle);
+        if (q) q.h = Math.min(c.h, (j + 1) * G) - q.y;
+        else coins.push({ x: debut * G, y: j * G, l: Math.min(c.l, (i + 1) * G) - debut * G, h: Math.min(c.h, (j + 1) * G) - j * G });
+        ligne.set(cle, q ?? coins[coins.length - 1]!);
+      }
+      dessus = ligne;
+    }
+    return coins.length <= 110 ? coins : null;
   }
 
   /** Recompose ces seuls rectangles, à la lumière et à l'instant de l'image restée autour : aucun bord ne se voit. */
   private composerAutour(coins: readonly Coin[], etat: EtatJeu, affichage: Affichage, t: number): void {
     const { gl, temps } = this;
     const { env, temps: alors } = this.compose!;
-    this.temps = alors;
+    // Les lumières vacillent : tout ce qu'elles touchent est dans ces rectangles, le reste n'en dépend pas.
+    if (this.flammesNeuves) {
+      this.compose!.temps = temps;
+      this.flammesA = t;
+    } else this.temps = alors;
     this.coins = coins;
     gl.enable(gl.SCISSOR_TEST);
     this.afficherEcran(env, etat, t);
     this.peindreGuides(etat, affichage, env, 0);
     gl.disable(gl.SCISSOR_TEST);
     this.coins = null;
+    this.flammesNeuves = false;
     this.temps = temps;
   }
   /** Rectangles en cours de recomposition, ou null pour tout l'écran. */
   private coins: readonly Coin[] | null = null;
 
-  /** Personne d'autre que le ciel au-dessus de lui : ni feuillage, ni toit, ni ombre portée. */
-  private estSeul(p: Vec, z: Boite): boolean {
+  /**
+   * Peut-on poser quelqu'un tel quel sur l'écran ? -1 : non, quelque chose passe devant lui (feuillage, toit) ; sinon sa part d'ombre,
+   * 0 ou 1.
+   */
+  private ombrageDe(p: Vec): number {
     const s = this.scene;
-    if (!s?.solPret || (s.forets.length && this.monde!.foret.proche(p.x, p.y, Math.hypot(this.soleil.dx, this.soleil.dy)))) return false;
-    for (let i = s.rangs.gens; i < s.collages.length; i++) if (seTouchent(s.collages[i]!.zone, z)) return false;
-    if (this.soleil.force > 0.01) for (const o of s.ombres) if (seTouchent(o.zone, z)) return false;
-    return true;
+    if (!s?.solPret) return -1;
+    const { dx, dy, force } = this.soleil;
+    let ombre = s.forets.length ? this.monde!.foret.ombrage(p.x, p.y, dx, dy) : 0;
+    if (ombre < 0) return -1;
+    const r = 0.7;
+    const z = { x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r };
+    for (let i = s.rangs.gens; i < s.collages.length; i++) if (seTouchent(s.collages[i]!.zone, z)) return -1;
+    if (force <= 0.01) return 0;
+    for (const { a, g, zone } of s.ombres) {
+      if (ombre || p.x < zone.x0 || p.x > zone.x1 || p.y < zone.y0 || p.y > zone.y1) continue;
+      // Dans le repère de l'objet, chaque triangle de son ombre glisse selon sa hauteur.
+      const k = a.taille * a.taille;
+      const tourner = (x: number, y: number): [number, number] => (a.tourne ? [(x * a.c + y * a.sn) / k, (y * a.c - x * a.sn) / k] : [x, y]);
+      const [px, py] = tourner(p.x - a.pose.x, p.y - a.pose.y);
+      const [ux, uy] = tourner(dx * a.taille, dy * a.taille);
+      for (const t of g.o.tampons) {
+        const h = (t.bas + t.haut) / 2;
+        const [cx, cy] = [(t.boite.x0 + t.boite.x1) / 2 + ux * h, (t.boite.y0 + t.boite.y1) / 2 + uy * h];
+        if (Math.hypot(px - cx, py - cy) < 0.42 * Math.min(t.boite.x1 - t.boite.x0, t.boite.y1 - t.boite.y0)) ombre = 1;
+      }
+      const v = g.o.maillage?.sommets;
+      if (!v || ombre) continue;
+      for (let i = 0; i + 8 < v.length; i += 9) {
+        const [ax, ay] = [v[i]! + ux * v[i + 2]! - px, v[i + 1]! + uy * v[i + 2]! - py];
+        const [bx, by] = [v[i + 3]! + ux * v[i + 5]! - px, v[i + 4]! + uy * v[i + 5]! - py];
+        const [cx, cy] = [v[i + 6]! + ux * v[i + 8]! - px, v[i + 7]! + uy * v[i + 8]! - py];
+        const [d1, d2, d3] = [ax * by - ay * bx, bx * cy - by * cx, cx * ay - cy * ax];
+        if ((d1 >= 0 && d2 >= 0 && d3 >= 0) || (d1 <= 0 && d2 <= 0 && d3 <= 0)) {
+          ombre = 1;
+          break;
+        }
+      }
+    }
+    return ombre * force;
   }
 
   /** De combien un point est sous une couronne de la scène (arbres vus de près, arbres plantés), 0..1. */
@@ -2872,6 +2985,7 @@ export class MoteurGl implements MoteurJeu {
   private passeA = -Infinity;
   /** L'heure vient de sauter (`SAUT_HEURE`) : le passage se fait à plein débit. */
   private sautSoleil = false;
+  private sautA = -Infinity;
   /** Un passage vient d'être échangé : il reste à le montrer. */
   private ombresPretes = false;
 
@@ -2889,12 +3003,16 @@ export class MoteurGl implements MoteurJeu {
       const retard = retardSoleil(this.soleil, this.astre, jeu.px);
       // Sous le doigt, la carte passe d'abord : les ombres attendent un peu plus.
       const calme = this.sautSoleil || t - this.activite >= CALME;
+      // Les ombres sont déjà celles de l'heure : plus rien à rattraper, le passage suivant ira à son pas.
+      if (retard <= RETARD_REPOS * this.ratio && this.astre === this.envDessine?.ombre) this.sautSoleil = false;
       if (retard <= RETARD_REPOS * this.ratio * (calme ? 1 : 3) || (!this.sautSoleil && t - this.passeA < PASSAGE_OMBRES)) return;
       this.passe = { jeu: new Jeu(jeu.px), soleil: this.astre };
     }
     if (this.monde && this.gpuEnRetard && t - this.activite >= CALME && !this.sautSoleil) return;
+    // Cette image a déjà eu sa part : les ombres, elles, peuvent attendre la suivante.
+    if (this.peints >= BLOCS_CALME && !this.sautSoleil) return;
     const reste = this.cadence.blocs - this.peints;
-    this.avancerPasse(t, this.sautSoleil ? Math.max(1, reste) : reste >= 12 ? 2 : 1);
+    this.avancerPasse(t, this.sautSoleil ? Math.max(BLOCS_SAUT, reste) : reste >= 12 ? 2 : 1);
   }
 
   /** Au repos, entre deux images dessinées : un bloc de plus en coulisse, sans rien recomposer. */
@@ -2987,12 +3105,15 @@ export class MoteurGl implements MoteurJeu {
   }
 
   /** Peint en coulisse la suite de la grande retouche ; la montre quand elle est finie. */
-  private avancerLot(tout = false): void {
+  private avancerLot(tout = false, t = this.instant): void {
     const lot = this.lot!;
     const { gl } = this;
     let effort = 0;
-    // Huit images au plus (la carte, elle, n'attend pas le doigt) : au-delà, mieux vaut un à-coup qu'un doigt sans réponse.
-    const max = tout || ++lot.images >= (this.monde ? 24 : 8) ? Infinity : this.cadence.blocs;
+    // Huit images au plus pour l'Atelier : au-delà, mieux vaut un à-coup qu'un doigt sans réponse. La carte, elle, n'attend pas le
+    // doigt : passé un moment elle presse un peu le pas, sans jamais tout peindre dans la même image.
+    lot.images++;
+    const rythme = this.sautSoleil ? Math.max(BLOCS_SAUT, this.cadence.blocs) : lot.images >= 24 ? Math.max(3, this.cadence.blocs) : this.cadence.blocs;
+    const max = tout || (!this.monde && lot.images >= 8) ? Infinity : t - this.activite >= CALME && !this.sautSoleil ? Math.min(BLOCS_CALME, rythme) : rythme;
     while (lot.reste.length && effort < max) {
       const { j, bloc } = lot.reste.pop()!;
       const neuf: Bloc = { ...bloc, s: this.reserve.prendre() };
@@ -3033,6 +3154,12 @@ export class MoteurGl implements MoteurJeu {
     this.poserLumieres(this.scene!);
   }
 
+  /** Part du bloc qu'il faudra repeindre, comme la compte `peindreBloc`. */
+  private effortDe(j: Jeu, b: Bloc): number {
+    if (!b.peint || !b.sale || b.gain !== this.scene!.gain || retardSoleil(b.soleil, this.soleil, j.px) >= 1.5) return 1;
+    return Math.max(0.15, ((b.sale.x1 - b.sale.x0) * (b.sale.y1 - b.sale.y0)) / j.cote ** 2);
+  }
+
   /** Peint un bloc, ou seulement sa partie salie. Renvoie la part de bloc peinte. */
   private peindreBloc(jeu: Jeu, bloc: Bloc, foule: Foule | null = null, copie: Surface | null = null): number {
     const { gl, outils } = this;
@@ -3045,7 +3172,6 @@ export class MoteurGl implements MoteurJeu {
       const q = bloc.sale;
       r = { x0: Math.max(0, Math.floor((q.x0 - e.x0) * jeu.px / 2 - 1) * 2), y0: Math.max(0, Math.floor((q.y0 - e.y0) * jeu.px / 2 - 1) * 2), x1: Math.min(BLOC, Math.ceil((q.x1 - e.x0) * jeu.px / 2 + 1) * 2), y1: Math.min(BLOC, Math.ceil((q.y1 - e.y0) * jeu.px / 2 + 1) * 2) };
     } else bloc.soleil = soleil;
-    if (!foule && jeu === this.jeu) this.blocsMontres = true;
     if (!foule && this.monde) bloc.troue = s.trous.some((q) => seTouchent(q, e));
     bloc.gain = s.gain;
     bloc.peint = true;
@@ -3053,6 +3179,8 @@ export class MoteurGl implements MoteurJeu {
     bloc.urgent = false;
     if (r.x1 <= r.x0 || r.y1 <= r.y0) return 0;
     const zone: Boite = { x0: e.x0 + r.x0 / jeu.px, y0: e.y0 + r.y0 / jeu.px, x1: e.x0 + r.x1 / jeu.px, y1: e.y0 + r.y1 / jeu.px };
+    // Seule cette place de l'écran sera à recomposer.
+    if (!foule && jeu === this.jeu) this.zonesMontrees.push(zone);
     const ax = (2 * jeu.px) / BLOC;
     const camera = [ax, ax, -e.x0 * ax - 1, -e.y0 * ax - 1] as const;
 
@@ -3401,7 +3529,7 @@ export class MoteurGl implements MoteurJeu {
     const { jeu } = this;
     const pres = jeu && (!monde || monde.loin < 1);
     this.fluxBlocs.vider();
-    let lots: { tex: WebGLTexture; premier: number; nombre: number; eclaire: boolean; gain: number }[] = [];
+    let lots: { tex: WebGLTexture; premier: number; nombre: number; eclaire: boolean; gain: number; place: Boite }[] = [];
     const portees = eclaire ? [...this.eclairee!.portees, ...lueurs.map(porteeDe)].filter((p) => seTouchent(p, zone)) : [];
     const reelle = this.cam.echelle * this.ratio;
     let ox = L / 2 - this.cam.cx * reelle;
@@ -3417,8 +3545,11 @@ export class MoteurGl implements MoteurJeu {
       const u = (v: number, o: number): number => ((v - o) * j.px + 1) / BLOC;
       const poser = (q: Boite, clair: boolean): void => {
         const d = lots[lots.length - 1];
-        if (d && d.tex === b.s.tex && d.eclaire === clair) d.nombre += 6;
-        else lots.push({ tex: b.s.tex, premier: this.fluxBlocs.sommets, nombre: 6, eclaire: clair, gain: b.gain });
+        const place = { x0: ox + q.x0 * reelle, y0: oy + q.y0 * reelle, x1: ox + q.x1 * reelle, y1: oy + q.y1 * reelle };
+        if (d && d.tex === b.s.tex && d.eclaire === clair) {
+          d.nombre += 6;
+          d.place = unir(d.place, place);
+        } else lots.push({ tex: b.s.tex, premier: this.fluxBlocs.sommets, nombre: 6, eclaire: clair, gain: b.gain, place });
         coller(this.fluxBlocs, { x: ox, y: oy }, 1, 0, { x0: q.x0 * reelle, y0: q.y0 * reelle, x1: q.x1 * reelle, y1: q.y1 * reelle }, { x0: u(q.x0, x), y0: u(q.y0, y), x1: u(q.x1, x), y1: u(q.y1, y) });
       };
       const proches = portees.filter((p) => seTouchent(p, r));
@@ -3500,7 +3631,7 @@ export class MoteurGl implements MoteurJeu {
         for (const lot of siens) {
           gl.bindTexture(gl.TEXTURE_2D, lot.tex);
           gl.uniform1f(u.uGain!, lot.gain);
-          this.dessiner(lot.premier, lot.nombre);
+          this.dessiner(lot.premier, lot.nombre, lot.place);
         }
       }
       this.fluxBlocs.vider();
@@ -3513,7 +3644,7 @@ export class MoteurGl implements MoteurJeu {
       const kx = (q.u.x1 - q.u.x0) / (a.x1 - a.x0);
       const ky = (q.u.y1 - q.u.y0) / (a.y1 - a.y0);
       const uv = { x0: q.u.x0 + (z.x0 - a.x0) * kx, y0: q.u.y0 + (z.y0 - a.y0) * ky, x1: q.u.x0 + (z.x1 - a.x0) * kx, y1: q.u.y0 + (z.y1 - a.y0) * ky };
-      lots.push({ tex: q.image.tex, premier: this.fluxBlocs.sommets, nombre: 6, eclaire: false, gain: 1 });
+      lots.push({ tex: q.image.tex, premier: this.fluxBlocs.sommets, nombre: 6, eclaire: false, gain: 1, place: { x0: ox + z.x0 * reelle, y0: oy + z.y0 * reelle, x1: ox + z.x1 * reelle, y1: oy + z.y1 * reelle } });
       coller(this.fluxBlocs, { x: ox, y: oy }, 1, 0, { x0: z.x0 * reelle, y0: z.y0 * reelle, x1: z.x1 * reelle, y1: z.y1 * reelle }, uv);
     };
 
@@ -3600,6 +3731,7 @@ export class MoteurGl implements MoteurJeu {
     gl.uniform1i(u.uA!, 0);
     gl.uniform1f(u.uGain!, 1);
     gl.uniform1f(u.uDessus!, 1);
+    gl.uniform3fv(u.uTeinteOmbre!, versRvb(PALETTE.ombre));
     if (mode === 'eclaire') {
       const { zone: z } = this.carte!;
       const [w, h] = [z.x1 - z.x0, z.y1 - z.y0];
@@ -3889,11 +4021,11 @@ export class MoteurGl implements MoteurJeu {
     const { zone: vue } = this;
     const c = this.carte;
     const age = this.cadence.blocs < 4 ? 4 : this.cadence.blocs < 10 ? 2 : 1;
-    if (c && (coin || this.image - c.image < age) && c.cle === this.eclairee!.cleLumieres && ((age > 1 && !coin) || c.mobiles === mobiles) && Math.abs(c.nuit - env.nuit) < 0.01 && px < c.px * 1.35 && px > c.px * 0.6 && vue.x0 >= c.zone.x0 && vue.y0 >= c.zone.y0 && vue.x1 <= c.zone.x1 && vue.y1 <= c.zone.y1) return;
+    if (c && !(coin && this.flammesNeuves) && (coin || this.image - c.image < age) && c.cle === this.eclairee!.cleLumieres && ((age > 1 && !coin) || c.mobiles === mobiles) && Math.abs(c.nuit - env.nuit) < 0.01 && px < c.px * 1.35 && px > c.px * 0.6 && vue.x0 >= c.zone.x0 && vue.y0 >= c.zone.y0 && vue.x1 <= c.zone.x1 && vue.y1 <= c.zone.y1) return;
     const marge = 0.12 * Math.max(vue.x1 - vue.x0, vue.y1 - vue.y0) * (age > 1 ? 1 : 0) + 2 / px;
     const zone = { x0: vue.x0 - marge, y0: vue.y0 - marge, x1: vue.x1 + marge, y1: vue.y1 + marge };
     // Un seul coin de l'écran sera recomposé : la carte garde sa place et ses flammes, pour s'accorder au reste.
-    const instant = coin && c ? c.temps : this.temps;
+    const instant = coin && c && !this.flammesNeuves ? c.temps : this.temps;
     if (coin && c) {
       Object.assign(zone, c.zone);
       px = c.px;
@@ -4236,8 +4368,16 @@ const memoireCarte = (): number => {
 /** Ce qui paraît avec le sol, sans attendre le reste : un chemin ne se montre jamais sans son pont. */
 const avecLeSol = (s: Sujet): boolean => s.genre === 'pont';
 const faites = new WeakMap<PlanMaison, Vec>();
+/** Contours du toit fermé dans le monde, égout compris. */
+export function toitDe(plan: PlanMaison): readonly Vec[][] {
+  const debord = TOITS[plan.toit]?.debord ?? 0.44;
+  // Une cour intérieure tourne dans l'autre sens : elle reste sombre.
+  const tours = contoursExterieurs(segmentsMur(plan));
+  const sens = Math.sign(aire(tours.reduce((a, b) => (Math.abs(aire(b)) > Math.abs(aire(a)) ? b : a), tours[0] ?? [])));
+  return tours.filter((c) => Math.sign(aire(c)) === sens).map((c) => decaler(c, debord).map((q) => versMonde(plan, q)));
+}
 /** Le faîte d'un toit : le point le plus loin de ses bords, et le plus près du milieu s'il y en a plusieurs. */
-function faiteDe(plan: PlanMaison, toit: () => readonly Vec[][]): Vec {
+export function faiteDe(plan: PlanMaison, toit: () => readonly Vec[][]): Vec {
   let p = faites.get(plan);
   if (!p) {
     const contours = toit();

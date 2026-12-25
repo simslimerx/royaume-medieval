@@ -4,21 +4,25 @@ import { graineTexte } from '../rendu/alea';
 import { estHalle, pieceSous } from '../modele';
 import type { Vec } from '../rendu/contrat';
 import { perduAuGel, recolteDe, resteAMurir } from './champs';
-import type { IdMetier } from '../donnees/metiers';
-import type { Chantier, IdEtape, Priorite, Consigne, Contenu, EtapeMaison, GenreTravail, MarqueSol, Ordre, OrigineFriche, Personne, PhaseParcelle, Statut, Tache } from './contrat';
+import { type IdMetier, METIERS } from '../donnees/metiers';
+import type { Avis, Chantier, IdEtape, Priorite, Consigne, Contenu, EtapeMaison, Etal, GenreTravail, MarqueSol, Ordre, OrigineFriche, Personne, PhaseParcelle, Statut, Tache, Venue } from './contrat';
 import { ABATTAGE, REPOUSSE, TRAVAUX } from './donnees/travaux';
 import { type Feu, avancee, feuxDe } from './gens';
 import { grilleDe } from './grille';
-import { MINUTES_JOUR, type Monde, changer, entrees, froideur, ouvrir, quantite, total } from './monde';
+import { MINUTES_JOUR, type Monde, changer, entrees, froideur, ouvrir, quantite, total, vue } from './monde';
+import { metierDit, phrasePlainte } from './embauche';
 import { SAC } from './donnees/ressources';
 import { ETAPES_CHANTIER, ETAPES_MAISON, NOMS_ETAPES, type PhaseMaison } from './donnees/chantiers';
-import { attenteDePose, besoinDe, heuresMaison, materiauxAttendus, resteDe } from './chantiers';
+import { estCouverte } from './bati';
+import { type DevisChantier, type LigneDevis, devisChantier, disponible, manqueEnTout, attenteDePose, auMetre, besoinDe, heuresMaison, materiauxAttendus, resteDe } from './chantiers';
+import { nomOuvrage, totalAuMetre } from './ouvrages';
 import { capaciteDe, conteneursDe, rationsDe } from './stocks';
 import type { Personne as Apparence } from '../rendu/personnages/apparence';
 import type { OptionsPersonne } from '../rendu/personnages/dessin';
-import { type Signe, apparence, croiser, optionsDe, poseDe, regard, signeDe } from './dessin';
+import { type Signe, apparence, couche, croiser, devantSoi, franchit, optionsDe, poseDe, regard, remettreLettre, signeDe } from './dessin';
 import { enAttente, entend } from './ordres';
 import { ID_JOUEUR } from './donnees/depart';
+import { remiseEnCours } from './visites';
 import { accorder } from './temps';
 import { phraseVocation } from './vocation';
 import { type Travail, choisirTravail, estTransport, raisonBlocage, tousLesTravaux, travailDe } from './travaux';
@@ -34,9 +38,15 @@ export function lire(etat: EtatJeu): Monde | null {
     lus.set(etat, (m = ouvrir(etat)));
     // Une réserve qu'on vient de poser, temps arrêté, se voit déjà.
     accorder(m);
+    // Tout ce qui lit `m.etat` voit la même chose que `m` : un chantier ouvert à l'instant y est déjà.
+    m.etat = vue(m);
   }
   return m;
 }
+/** L'état tel que l'écran doit le lire, ce qu'on vient de poser compris. */
+const aJour = (etat: EtatJeu): EtatJeu => lire(etat)?.etat ?? etat;
+export const devisDuChantier = (etat: EtatJeu, id: string): DevisChantier | null => devisChantier(aJour(etat), id);
+export const toutCeQuiManque = (etat: EtatJeu): LigneDevis[] => manqueEnTout(aJour(etat));
 
 export type Pose = 'debout' | 'marche' | 'travaille' | 'mange' | 'dort' | 'se_chauffe' | 'se_repose';
 export interface Gens {
@@ -66,6 +76,16 @@ export interface Gens {
   /** À donner tels quels à `dessinerPersonne(ctx, personne, dessin)`. `personne` est toujours le même objet pour la même personne. */
   personne: Apparence;
   dessin: OptionsPersonne;
+  /** « Bûcheron ». */
+  metier: string;
+  /** Journalier : il arrive, attend qu'on lui parle (`engager`), ou s'en va. */
+  venue?: Venue['etape'];
+  /** Le marchand ambulant : il arrive, tient son étal, ou s'en va. */
+  etal?: Etal['etape'];
+  /** Centre de sa halte quand il tient son étal : `creerHalteMarchand` posé là, lui à `x`, `y`. Absent : pas la place, il est debout tout seul. */
+  halte?: Vec;
+  /** À la solde du joueur : pièces par jour (0 : nourri et logé), jours payés d'avance (négatif : en retard), et ce dont il se plaint, en une phrase. */
+  contrat?: { salaire: number; payes: number; plainte?: string };
   /** Un besoin qui presse : le signe à montrer au-dessus d'elle. Absent quand tout va, et tant que les besoins n'existent pas. */
   signe?: Signe;
   /** « Abat un arbre », « Dort dehors »… */
@@ -73,14 +93,19 @@ export interface Gens {
   /** Où elle est : sous un toit fermé (à cacher tant que le toit l'est), sous une halle, ou dehors. `maisonId` : la maison ou la halle. */
   lieu: 'dehors' | 'halle' | 'dedans';
   maisonId?: string;
+  /** Hutte où elle dort, à `x`, `y` : dessine-la dessous, cachée par les branches. */
+  abri?: string;
   /** Porte ou portail qu'elle tient ouvert en passant : à dessiner ouvert, quoi que dise l'état d'un portail. */
   passage?: string;
 }
 
 const majuscule = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 /** `seul` : on ne fait que se déplacer. */
-function phraseDe(p: Personne, t: Travail | null, seul: boolean): string {
-  if (p.visite) return p.visite.etape === 'aller' ? 'T’apporte une lettre' : 'S’en retourne';
+function phraseDe(p: Personne, t: Travail | null, seul: boolean, attend: boolean): string {
+  if (p.etal) return { aller: 'Vient tenir son étal', tenir: 'Tient son étal', repartir: 'Reprend la route' }[p.etal.etape];
+  if (p.venue && p.venue.etape !== 'attendre') return p.venue.etape === 'aller' ? 'Vient chercher du travail' : 'S’en va';
+  if (p.venue && (p.activite.genre === 'oisif' || p.activite.genre === 'vaquer')) return 'Cherche du travail';
+  if (p.visite) return { aller: attend ? 'T’attend avec une lettre' : 'T’apporte une lettre', remettre: 'Te remet une lettre', repartir: 'S’en retourne' }[p.visite.etape];
   const a = p.activite;
   const enRoute = a.etape !== 'faire';
   switch (a.genre) {
@@ -106,27 +131,35 @@ export function gens(etat: EtatJeu): Gens[] {
   if (!m) return [];
   const vues = m.sim.personnes.map((p) => {
     const v = avancee(etat, m, p);
-    return { ...v, angle: regard(v.ou, v.reste) };
+    const passage = v.reste.length && !(p.file ?? 0) ? franchit(grilleDe(etat), p, v.ou, v.reste) : null;
+    return { ...v, passage, angle: regard(v.ou, v.reste, devantSoi(passage)) };
   });
   const froid = froideur(m);
+  const messager = remiseEnCours(m.sim.personnes);
   return m.sim.personnes.map((p, i) => {
     const t = travailDe(m, p.activite.cle);
     const v = vues[i]!;
     const signe = m.sim.seulement || p.statut === 'libre' ? undefined : signeDe(p);
     const a = p.activite;
-    const enMarche = v.reste.length > 0 && !(p.file ?? 0);
-    const ou = vues.length > 1 && enMarche ? croiser(grilleDe(etat), vues, i) : v.ou;
+    // La lettre passe de main en main : ils se font face.
+    const face = messager && (p === messager ? m.sim.personnes.find((q) => q.id === ID_JOUEUR) : p.id === ID_JOUEUR ? messager : undefined);
+    const enMarche = !face && v.reste.length > 0 && !(p.file ?? 0);
+    const lit = face ? null : couche(etat, p);
+    const { passage } = v;
+    // Par-dessus une clôture, on ne s'écarte pas de son trait.
+    const ou = lit ?? (passage?.pose === 'enjamber' ? v.ou : vues.length > 1 && enMarche ? croiser(grilleDe(etat), vues, i) : v.ou);
     const cible = t && a.etape === 'faire' ? t : undefined;
-    const angle = v.angle ?? (cible && Math.hypot(cible.x - ou.x, cible.y - ou.y) > 0.05 ? Math.atan2(cible.y - ou.y, cible.x - ou.x) : Math.PI / 2);
+    const angle = face ? Math.atan2(face.y - ou.y, face.x - ou.x) : lit?.angle ?? v.angle ?? (cible && Math.hypot(cible.x - ou.x, cible.y - ou.y) > 0.05 ? Math.atan2(cible.y - ou.y, cible.x - ou.x) : Math.PI / 2);
     const pose: Pose = enMarche
       ? 'marche'
-      : a.etape !== 'faire'
+      : a.etape !== 'faire' || face
         ? 'debout'
         : ({ travailler: 'travaille', manger: 'mange', dormir: 'dort', se_chauffer: 'se_chauffe', souffler: 'se_repose', oisif: 'debout', porter: 'debout', se_deplacer: 'debout', vaquer: 'debout' } as const)[a.genre];
     return {
-      id: p.id, nom: p.nom, statut: p.statut, vocation: p.vocation, ordres: p.ordres, consignes: p.consignes, enAttente: enAttente(p), aPortee: p.statut !== 'libre' && entend(m, p, ID_JOUEUR), x: ou.x, y: ou.y, angle, pose, porte: p.porte, phrase: phraseDe(p, t, !!m.sim.seulement),
-      ...lieuDe(etat, ou), ...(p.passage !== undefined && { passage: p.passage }), personne: apparence(p), dessin: optionsDe(etat, m, p, poseDe(p, t?.genre, enMarche, froid, t?.genre === 'batir' ? m.sim.chantiers.find((c) => c.id === t.cle.slice(2)) : undefined), ou, angle, enMarche ? v.metres : -1),
-      ...(signe && { signe }), ...(t && { travail: t.genre }), ...(a.meubleId !== undefined && a.etape === 'faire' && { meubleId: a.meubleId }),
+      id: p.id, nom: p.nom, statut: p.statut, vocation: p.vocation, ordres: p.ordres, consignes: p.consignes, enAttente: enAttente(p), aPortee: p.statut !== 'libre' && entend(m, p, ID_JOUEUR), x: ou.x, y: ou.y, angle, pose, porte: p.porte, phrase: phraseDe(p, t, !!m.sim.seulement, !v.reste.length),
+      ...lieuDe(etat, ou), ...(p.passage !== undefined && { passage: p.passage }), personne: apparence(p), dessin: face ? remettreLettre(etat, m, p, messager!, ou, angle) : optionsDe(etat, m, p, poseDe(p, t?.genre, enMarche, froid, t?.genre === 'batir' ? m.sim.chantiers.find((c) => c.id === t.cle.slice(2)) : undefined, passage), ou, angle, enMarche ? v.metres : -1, passage),
+      metier: p.etal ? 'Marchand' : p.visite ? 'Messager' : metierDit(p), ...(p.venue && { venue: p.venue.etape }), ...(p.etal && { etal: p.etal.etape, ...(p.etal.etape === 'tenir' && p.etal.halte && { halte: p.etal.halte }) }), ...(p.contrat && { contrat: { salaire: p.contrat.salaire, payes: p.contrat.salaire ? Math.floor((p.contrat.payeJusqua - m.sim.pas) / MINUTES_JOUR) : 0, ...(p.contrat.plainte && { plainte: phrasePlainte(m, p)! }) } }),
+      ...(lit?.abri !== undefined && { abri: lit.abri }), ...(signe && { signe }), ...(t && { travail: t.genre }), ...(a.meubleId !== undefined && a.etape === 'faire' && { meubleId: a.meubleId }),
     };
   });
 }
@@ -186,7 +219,7 @@ export function ouvrageDuJoueur(etat: EtatJeu): OuvrageDuJoueur | null {
   const t = m && p && travailDe(m, p.activite.cle ?? p.ordres.find((o) => o.transmis)?.cle);
   if (!m || !p) return null;
   const suite = Math.max(0, p.ordres.length - 1);
-  if (!t) return p.activite.genre === 'porter' ? { phrase: phraseDe(p, null, false), genre: 'ranger', ou: { x: p.x, y: p.y }, suite } : null;
+  if (!t) return p.activite.genre === 'porter' ? { phrase: phraseDe(p, null, false, false), genre: 'ranger', ou: { x: p.x, y: p.y }, suite } : null;
   return { phrase: majuscule(TRAVAUX[t.genre].fait), genre: t.genre, ...(t.heures > 0 && { avancement: Math.min(1, t.fait / t.heures) }), ...(t.cle[0] === 't' && { tacheId: t.cle.slice(2) }), ou: { x: t.x, y: t.y }, suite };
 }
 /** Les gens ont-ils faim, sommeil et froid dans cette partie ? Faux tant que seuls les premiers morceaux du chapitre 3 tournent : ne pas montrer de jauges. */
@@ -218,7 +251,14 @@ export interface VueChantier {
   gens: number;
   /** Pourquoi rien ne se passe. */
   raison?: string;
+  /** Mur, clôture, chemin ou pont : « Muret de pierre », mètres (ou mètres carrés) faits et en tout. */
+  ouvrage?: { nom: string; fait: number; total: number; unite: 'm' | 'm²' };
 }
+const maisonCouverte = (etat: EtatJeu, id: string): boolean => etat.maisons.some((h) => h.id === id && estCouverte(etat, h));
+const mesure = (etat: EtatJeu, c: Chantier): VueChantier['ouvrage'] & object => {
+  const { quantite: n, reste } = totalAuMetre(etat, c);
+  return { nom: nomOuvrage(c), fait: Math.max(0, n - reste), total: n, unite: c.genre === 'sol' ? 'm²' : 'm' };
+};
 /** Tous les chantiers. Ce qui n'y est pas est fini : un meuble ou un objet qui y figure n'est encore qu'une intention, à dessiner en transparence. */
 export function chantiers(etat: EtatJeu): VueChantier[] {
   const m = lire(etat);
@@ -233,9 +273,9 @@ export function chantiers(etat: EtatJeu): VueChantier[] {
     const raisons = travaux.map((t) => raisonBlocage(m, t));
     const raison = n || raisons.some((x) => x === null) ? null : raisons[0];
     return [{
-      id: c.id, genre: c.genre, etape: c.etape, nom: NOMS_ETAPES[c.etape], fraction: b.heures ? Math.min(1, c.fait / b.heures) : 1, avancement: tout ? fait / tout : 1,
+      id: c.id, genre: c.genre, etape: c.etape, nom: NOMS_ETAPES[c.etape], fraction: auMetre(m.etat, c) ? fait / (tout || 1) : b.heures ? Math.min(1, c.fait / b.heures) : 1, avancement: tout ? fait / tout : 1,
       etapes: r.map((x, i) => ({ etape: x.etape, nom: NOMS_ETAPES[x.etape], fraction: x.total ? x.fait / x.total : i < r.findIndex((y) => y.etape === c.etape) ? 1 : 0 })),
-      materiaux: entrees(b.materiaux).map(([ressource, voulu]) => ({ ressource, voulu, apporte: Math.min(voulu, quantite(c.apporte, ressource)) })), x: c.x, y: c.y, priorite: c.priorite, gens: n, ...(c.transforme && { transforme: true as const }), ...(raison && { raison }),
+      materiaux: entrees(b.materiaux).map(([ressource, voulu]) => ({ ressource, voulu, apporte: Math.min(voulu, quantite(c.apporte, ressource)) })), x: c.x, y: c.y, priorite: c.priorite, gens: n, ...(auMetre(m.etat, c) && { ouvrage: mesure(m.etat, c) }), ...(c.transforme && maisonCouverte(m.etat, c.id) && { transforme: true as const }), ...(raison && { raison }),
     }];
   });
 }
@@ -277,7 +317,7 @@ export function etapeMaison(etat: EtatJeu, maisonId: string): EtapeDeMaison | nu
   const n = h.ouvertures.length;
   const phases = Object.fromEntries(ETAPES_MAISON.map((p) => [p, ETAPES_CHANTIER.filter((e) => e.phase === p).reduce((s, e) => s + (e.part ?? 0) * part(e.id), 0)])) as Record<PhaseMaison, number>;
   return {
-    numero: i + 1, etape: id, nom, fraction: part(id), avancement: tout ? fait / tout : 1, finie: !c, ...(c?.transforme && { transforme: true as const }),
+    numero: i + 1, etape: id, nom, fraction: part(id), avancement: tout ? fait / tout : 1, finie: !c, ...(c?.transforme && estCouverte(m!.etat, h) && { transforme: true as const }),
     dessin: { ...phases, ouvertures: n ? (portes * np + fenetres * (n - np)) / n : 1, portes, fenetres },
   };
 }
@@ -297,7 +337,7 @@ export interface Champ {
   herbes: number;
   /** Ce qu'il y a à y faire, et la part déjà faite. */
   travail?: { genre: GenreTravail; avancement: number };
-  /** Récolte attendue en l'état ; pendant la moisson, ce qui reste sur pied. */
+  /** Récolte attendue en l'état, vide si le gel doit tout prendre ; pendant la moisson, ce qui reste sur pied. */
   recolte: readonly (readonly [IdRessource, number])[];
   /** Jours avant la récolte, à peu près (quand cela pousse). */
   mur?: number;
@@ -316,7 +356,7 @@ export function champs(etat: EtatJeu): Champ[] {
     const perdu = p.phase === 'pousse' && perduAuGel(p, m.jour);
     const mur = p.phase === 'pousse' && !perdu ? resteAMurir(p, m.jour) : null;
     return {
-      id: p.id, culture: p.culture, cases: p.cases, x: p.x, y: p.y, phase: p.phase, croissance: p.croissance, herbes: p.herbes, recolte: recolteDe(p).map(([r, q]) => [r, t?.genre === 'recolter' ? q * (1 - p.fait / t.heures) : q] as const),
+      id: p.id, culture: p.culture, cases: p.cases, x: p.x, y: p.y, phase: p.phase, croissance: p.croissance, herbes: p.herbes, recolte: perdu ? [] : recolteDe(p).map(([r, q]) => [r, t?.genre === 'recolter' ? q * (1 - p.fait / t.heures) : q] as const),
       ...(p.phase === 'friche' && { friche: p.origine ? { de: p.origine, age: Math.min(1, (m.sim.pas - p.depuis) / (REPOUSSE.terre_nue * MINUTES_JOUR)) } : { de: 'neuf' as const, age: 0 } }),
       ...(p.exterieurId !== undefined && { exterieurId: p.exterieurId }), ...(mur !== null && { mur }), ...(p.pille !== undefined && { pille: p.pille }), ...(perdu && { perdu: true as const }),
       ...(t && { travail: { genre: t.genre, avancement: t.heures ? p.fait / t.heures : 0 } }), ...(raison && { raison }),
@@ -359,15 +399,44 @@ export function stocks(etat: EtatJeu): VueStock[] {
 /** Contenu d'un meuble ou d'un objet du dehors, ou null s'il ne garde rien. */
 export const stockDeLObjet = (etat: EtatJeu, objetId: string): VueStock | null => stocks(etat).find((s) => s.objetId === objetId) ?? null;
 
-/** Feuilles clouées sur un babillard : celles que le dessin montre (0 tant que les babillards ne servent pas, étape 3). */
+/** Feuilles clouées sur un babillard : celles que le dessin montre. */
 export const avisAffiches = (etat: EtatJeu, babillardId: string): number => (etat.simulation?.avis ?? []).filter((a) => a.babillardId === babillardId && a.etat !== 'a_afficher').length;
 
-/** Tout ce que l'on a, par ressource : réserves, tas, et ce que les gens portent. Pour la bande de ressources. */
-export function inventaire(etat: EtatJeu): Contenu {
-  let c: Contenu = {};
-  for (const x of [...(etat.simulation?.stocks ?? []).map((s) => s.contenu), ...(etat.simulation?.personnes ?? []).map((p) => p.porte)]) for (const [r, q] of entrees(x)) c = changer(c, r, q);
-  return c;
+/** Une feuille, telle qu'on la montre dans la carte du babillard. */
+export interface VueAvis {
+  id: string;
+  babillardId: string;
+  /** Pas encore clouée, clouée, ou à retirer. */
+  etat: Avis['etat'];
+  /** « Abattre un arbre, porter à la réserve ». */
+  travaux: string;
+  travail: Consigne;
+  permanent: boolean;
+  priorite: Priorite;
+  bras: number;
+  /** Noms de ceux qui s'en chargent. */
+  pris: readonly string[];
+  metier?: string;
 }
+/** Les feuilles d'un panneau, et qui le tient. */
+export function babillard(etat: EtatJeu, babillardId: string): { avis: VueAvis[]; intendant?: string; aClouer: number } {
+  const sim = etat.simulation;
+  const nom = (id: string): string => sim?.personnes.find((p) => p.id === id)?.nom ?? '';
+  const avis = (sim?.avis ?? []).filter((a) => a.babillardId === babillardId).map((a): VueAvis => ({
+    id: a.id, babillardId, etat: a.etat, travaux: majuscule(a.travail.travaux.map((g) => TRAVAUX[g].nom.toLowerCase()).join(', ')), travail: a.travail, permanent: a.permanent, priorite: a.priorite, bras: a.bras, pris: a.pris.map(nom), ...(a.metier && { metier: METIERS[a.metier].nom }),
+  }));
+  const intendant = sim?.intendants?.[babillardId];
+  return { avis, ...(intendant !== undefined && { intendant }), aClouer: avis.filter((a) => a.etat !== 'affiche').length };
+}
+
+/** Les feuilles clouées, à donner telles quelles à `creerBabillard(graine, { avis })`. */
+export const feuilles = (etat: EtatJeu, babillardId: string): { id: string; permanent: boolean; presse: boolean }[] =>
+  (etat.simulation?.avis ?? []).filter((a) => a.babillardId === babillardId && a.etat !== 'a_afficher').map((a) => ({ id: a.id, permanent: a.permanent, presse: a.priorite === 3 }));
+
+/** Tout ce que l'on a et qui peut servir, par ressource : réserves, tas, et ce que les gens portent. Pas le bois déjà posé près des feux. Le seul compte du jeu : bande, page Royaume et devis disent le même nombre. */
+export const inventaire = (etat: EtatJeu): Contenu => disponible(etat);
+/** Bûches pour se chauffer : celles qui sont près des feux comptent aussi. */
+export const boisDeChauffage = (etat: EtatJeu): number => quantiteDe(etat, 'bois') + (etat.simulation?.stocks ?? []).reduce((s, x) => s + (x.genre === 'foyer' ? quantite(x.contenu, 'bois') : 0), 0);
 export const quantiteDe = (etat: EtatJeu, r: IdRessource): number => quantite(inventaire(etat), r);
 export const pieces = (etat: EtatJeu): number => etat.simulation?.pieces ?? 0;
 /** Y a-t-il un feu où cuisiner ? Sans lui, ni blé ni viande. */

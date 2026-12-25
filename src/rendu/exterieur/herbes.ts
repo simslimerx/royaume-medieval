@@ -1,4 +1,4 @@
-import { creerAlea } from '../alea';
+import { creerAlea, hacher } from '../alea';
 import type { ObjetScene, Vec } from '../contrat';
 import { TRAIT } from '../encre';
 import { ovale } from '../formes';
@@ -17,6 +17,42 @@ interface Brin {
   /** 0 = couché au sol, 1 = dressé au milieu. */
   h: number;
   v: number;
+  /** Tige coupée : ce qui en reste, en part de sa longueur. */
+  k?: number;
+}
+
+/**
+ * Touffe fauchée : les tiges, coupées net à la faux, ne gardent que leur pied. À mi-chemin, une partie seulement est coupée. Celles de
+ * tête (épis, massettes, fleurs) partent les premières.
+ */
+function faucher(brins: readonly Brin[], part: number, graine: number): Brin[] {
+  return brins.map((b, i) => {
+    const u = hacher(graine, i, 97);
+    if (u >= part * 1.02) return b;
+    const n = b.f.axe.length - 1;
+    const m = Math.max(1, Math.min(n - 1, Math.round(n * (0.3 + 0.12 * hacher(graine, i, 98)))));
+    return { ...b, k: m / n, f: { ...b.f, axe: b.f.axe.slice(0, m + 1), gauche: b.f.gauche.slice(0, m + 1), droite: b.f.droite.slice(0, m + 1) } };
+  });
+}
+/** Une coupe à la faux : le bout des tiges est pâle, et quelques brins oubliés traînent autour. */
+function peindreCoupe(ctx: CanvasRenderingContext2D, brins: readonly Brin[], part: number, R: number, graine: number, clair: string, encre: string): void {
+  const coupes = brins.filter((b) => b.k).map((b) => [b.f.gauche[b.f.gauche.length - 1]!, b.f.droite[b.f.droite.length - 1]!] as const);
+  const restes = Array.from({ length: Math.round(9 * part) }, (_, i) => {
+    const [a, d, t] = [hacher(graine, i, 93) * 6.283, R * (0.35 + 0.6 * hacher(graine, i, 94)), hacher(graine, i, 95) * 6.283];
+    const l = R * (0.13 + 0.1 * hacher(graine, i, 96));
+    const p = { x: Math.cos(a) * d, y: Math.sin(a) * d };
+    return [p, { x: p.x + Math.cos(t) * l, y: p.y + Math.sin(t) * l }] as const;
+  });
+  for (const [traits, ep, c] of [[coupes, 0.04, encre], [restes, 0.03, alpha(encre, 0.6)], [coupes, 0.022, clair], [restes, 0.018, clair]] as const) {
+    ctx.beginPath();
+    for (const [a, b] of traits) {
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+    }
+    ctx.strokeStyle = c;
+    ctx.lineWidth = ep;
+    ctx.stroke();
+  }
 }
 
 /** Longueur d'un brin selon la saison : la plante sort de terre, s'étale, puis se dessèche et se couche. */
@@ -35,7 +71,7 @@ function ombreBrins(ctx: CanvasRenderingContext2D, brins: readonly Brin[], haute
     const n = f.gauche.length - 1;
     // Le brin monte puis retombe un peu : la hauteur suit la longueur.
     const pt = (p: Vec, i: number): Vec => {
-      const z = hauteur * (0.35 + 0.65 * h) * Math.sin((i / n) * 2.2);
+      const z = hauteur * (0.35 + 0.65 * h) * Math.sin((i / n) * (b.k ?? 1) * 2.2);
       return { x: p.x + dx * z, y: p.y + dy * z };
     };
     for (let i = 0; i < n; i++) {
@@ -58,13 +94,13 @@ const FOUGERES: readonly { teintes: TeintesFeuillage; pieds: readonly (readonly 
   { teintes: { creux: '#28481f', base: '#5f9a35', clair: '#cbe26a' }, pieds: [[0, 0, 0.98, 9]], crosses: 5 },
 ];
 
-export const fougere: DessinPose = ({ fiche, graine, modele, teinte }) => {
+export const fougere: DessinPose = ({ fiche, graine, modele, teinte, fauchee = 0 }) => {
   const alea = creerAlea(graine + modele * 59);
   const def = FOUGERES[modele]!;
   const R = fiche.rayon * alea.entre(0.92, 1.06);
   const tour = alea.entre(0, 6.283);
   const teintes = varierTeintes(teinte ? teintesDepuis(teinte) : def.teintes, graine, 0.09);
-  const tousBrins: Brin[] = [];
+  const poussees: Brin[] = [];
   for (const [u, v, r, nb] of def.pieds) {
     const cx = (u * Math.cos(tour) - v * Math.sin(tour)) * R;
     const cy = (u * Math.sin(tour) + v * Math.cos(tour)) * R;
@@ -77,11 +113,12 @@ export const fougere: DessinPose = ({ fiche, graine, modele, teinte }) => {
         const long = R * r * l * alea.entre(0.86, 1);
         const axe = axeCourbe(cx, cy, a, long, sens * alea.entre(0.35, 1), 8);
         // Triangle allongé de folioles, comme une plume.
-        tousBrins.push({ f: lame(axe, long * 0.34, (t) => (t < 0.3 ? 0.4 + t * 2 : 1) * (1 - t) ** 0.6, h ? 9 : 15), h, v: alea.entre(-0.08, 0.08) });
+        poussees.push({ f: lame(axe, long * 0.34, (t) => (t < 0.3 ? 0.4 + t * 2 : 1) * (1 - t) ** 0.6, h ? 9 : 15), h, v: alea.entre(-0.08, 0.08) });
       }
     }
   }
-  const crosses = Array.from({ length: def.crosses }, (_, i) => ({ a: (i / Math.max(1, def.crosses)) * 6.283 + tour, d: R * alea.entre(0.16, 0.28), r: R * alea.entre(0.075, 0.1) }));
+  const tousBrins = fauchee ? faucher(poussees, fauchee, graine) : poussees;
+  const crosses = Array.from({ length: fauchee > 0.1 ? 0 : def.crosses }, (_, i) => ({ a: (i / Math.max(1, def.crosses)) * 6.283 + tour, d: R * alea.entre(0.16, 0.28), r: R * alea.entre(0.075, 0.1) }));
   return [
     {
       couche: 'exterieurBas',
@@ -100,6 +137,7 @@ export const fougere: DessinPose = ({ fiche, graine, modele, teinte }) => {
           const k = 0.42 + 0.2 * face(b.f.angle, L) + 0.22 * b.h + b.v;
           peindreLame(ctx, b.f, ton(t, k + 0.16), ton(t, k - 0.14), alpha(encre, 0.85), TRAIT.detail * 0.9, L, fin ? ton(t, k + 0.42) : undefined);
         }
+        if (fauchee) peindreCoupe(ctx, brins, fauchee, R, graine, eclaircir(ton(t, 0.9), 0.4), encre);
         // Jeunes crosses encore enroulées.
         for (const passe of [0, 1]) {
           ctx.beginPath();
@@ -134,14 +172,14 @@ const HERBES: readonly { teintes: TeintesFeuillage; epi?: string; fleurs?: reado
   { teintes: { creux: '#1f4d2c', base: '#4f9443', clair: '#b3da70' }, fleurs: ['#fff4e2', '#f2cf4c', '#b9a0e0'] },
 ];
 
-export const herbesHautes: DessinPose = ({ fiche, graine, modele, teinte }) => {
+export const herbesHautes: DessinPose = ({ fiche, graine, modele, teinte, fauchee = 0 }) => {
   const alea = creerAlea(graine + modele * 61);
   const def = HERBES[modele]!;
   const R = fiche.rayon * alea.entre(0.92, 1.06);
   const teintes = varierTeintes(teinte ? teintesDepuis(teinte) : def.teintes, graine, 0.09);
   const nb = 46;
   const vent = alea.entre(0, 6.283);
-  const tousBrins: Brin[] = Array.from({ length: nb }, (_, i) => {
+  const poussees: Brin[] = Array.from({ length: nb }, (_, i) => {
     const h = i / nb;
     const a = i * 2.4 + alea.entre(-0.4, 0.4);
     const d = R * 0.2 * Math.sqrt(alea.suivant());
@@ -150,8 +188,9 @@ export const herbesHautes: DessinPose = ({ fiche, graine, modele, teinte }) => {
     const f = lame(axeCourbe(Math.cos(a) * d, Math.sin(a) * d, a, l, alea.entre(-0.8, 0.8), 6), R * alea.entre(0.075, 0.115), (t) => (0.65 + 0.35 * Math.sin(Math.PI * t)) * (1 - t ** 2.2));
     return { f, h, v: alea.entre(-0.14, 0.14) };
   });
+  const tousBrins = fauchee ? faucher(poussees, fauchee, graine) : poussees;
   // Tiges fines portant un épi ou une petite fleur.
-  const tetes = def.epi || def.fleurs
+  const toutesTetes = def.epi || def.fleurs
     ? Array.from({ length: def.epi ? 13 : 11 }, (_, i) => {
         const a = i * 2.4 + 1 + alea.entre(-0.3, 0.3);
         const tige = axeCourbe(0, 0, a, R * alea.entre(0.42, 0.88), alea.entre(-0.5, 0.5), 5);
@@ -161,6 +200,7 @@ export const herbesHautes: DessinPose = ({ fiche, graine, modele, teinte }) => {
         return { tige, b, epi: lame(axeCourbe(b.x, b.y, sens, R * 0.3, alea.entre(-0.4, 0.4), 4), R * 0.13, (t) => Math.sin(Math.PI * (0.2 + t * 0.75)), 5), v: alea.suivant(), w: alea.suivant() };
       })
     : [];
+  const tetes = fauchee ? toutesTetes.filter((_, i) => hacher(graine, i, 92) > fauchee * 1.4) : toutesTetes;
   return [
     {
       couche: 'exterieurBas',
@@ -178,6 +218,7 @@ export const herbesHautes: DessinPose = ({ fiche, graine, modele, teinte }) => {
           const k = 0.28 + 0.2 * face(b.f.angle, L) + 0.36 * b.h + b.v;
           peindreLame(ctx, b.f, ton(t, k + 0.16), ton(t, k - 0.12), alpha(encre, 0.8), TRAIT.detail * 0.8, L);
         }
+        if (fauchee) peindreCoupe(ctx, brins, fauchee, R, graine, eclaircir(ton(t, 0.9), 0.4), encre);
         if (tetes.length) {
           for (const passe of [0, 1]) {
             ctx.beginPath();
@@ -211,20 +252,21 @@ const ROSEAUX: readonly TeintesFeuillage[] = [
   { creux: '#38522c', base: '#7c9a4e', clair: '#d5dc92' },
 ];
 
-export const roseaux: DessinPose = ({ fiche, graine, modele, teinte }) => {
+export const roseaux: DessinPose = ({ fiche, graine, modele, teinte, fauchee = 0 }) => {
   const alea = creerAlea(graine + modele * 67);
   const R = fiche.rayon * alea.entre(0.93, 1.05);
   const teintes = varierTeintes(teinte ? teintesDepuis(teinte) : ROSEAUX[modele]!, graine, 0.08);
   // Plusieurs pieds en ligne sinueuse, comme au bord de l'eau : la touffe est plus longue que large.
   const pieds = [-0.28, -0.1, 0.1, 0.28].map((u) => ({ x: u * R, y: alea.entre(-0.14, 0.14) * R }));
-  const tousBrins: Brin[] = Array.from({ length: 58 }, (_, i) => {
+  const poussees: Brin[] = Array.from({ length: 58 }, (_, i) => {
     const p = pieds[i % pieds.length]!;
     const h = i / 58;
     const a = i * 2.4 + alea.entre(-0.4, 0.4);
     const l = R * alea.entre(0.5, 0.72) * (1 - 0.35 * h) * (1 - 0.12 * Math.abs(Math.cos(a)));
     return { f: lame(axeCourbe(p.x, p.y, a, l, alea.entre(-0.35, 0.35), 5), R * alea.entre(0.06, 0.085), (t) => (1 - t ** 1.8) * 0.95 + 0.05), h, v: alea.entre(-0.14, 0.14) };
   });
-  const tetes = Array.from({ length: modele === 0 ? 9 : 8 }, (_, i) => {
+  const tousBrins = fauchee ? faucher(poussees, fauchee, graine) : poussees;
+  const toutesTetes = Array.from({ length: modele === 0 ? 9 : 8 }, (_, i) => {
     const p = pieds[i % pieds.length]!;
     const a = i * 2.4 + 0.6 + alea.entre(-0.3, 0.3);
     const tige = axeCourbe(p.x, p.y, a, R * alea.entre(0.16, 0.42), alea.entre(-0.2, 0.2), 4);
@@ -237,6 +279,7 @@ export const roseaux: DessinPose = ({ fiche, graine, modele, teinte }) => {
       v: alea.suivant(), w: alea.suivant(),
     };
   });
+  const tetes = fauchee ? toutesTetes.filter((_, i) => hacher(graine, i, 92) > fauchee * 1.4) : toutesTetes;
   return [
     {
       couche: 'exterieurBas',
@@ -254,6 +297,7 @@ export const roseaux: DessinPose = ({ fiche, graine, modele, teinte }) => {
           const k = 0.26 + 0.2 * face(b.f.angle, L) + 0.36 * b.h + b.v;
           peindreLame(ctx, b.f, ton(t, k + 0.17), ton(t, k - 0.12), alpha(encre, 0.8), TRAIT.detail * 0.8, L);
         }
+        if (fauchee) peindreCoupe(ctx, brins, fauchee, R, graine, eclaircir(ton(t, 0.9), 0.4), encre);
         for (const passe of [0, 1]) {
           ctx.beginPath();
           for (const q of tetes) q.tige.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
@@ -288,7 +332,7 @@ export const roseaux: DessinPose = ({ fiche, graine, modele, teinte }) => {
         ctx.restore();
       },
       dessinerOmbre(ctx, env) {
-        ombreVolume(ctx, ovale(0, 0, R * 0.42, R * 0.16, graine), fiche.hauteur * 0.35, env);
+        ombreVolume(ctx, ovale(0, 0, R * 0.42, R * 0.16, graine), fiche.hauteur * 0.35 * (1 - 0.75 * fauchee), env);
         ombreBrins(ctx, tousBrins, fiche.hauteur * 0.7, env);
       },
     },

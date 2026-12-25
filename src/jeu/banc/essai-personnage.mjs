@@ -111,6 +111,8 @@ await page.evaluate(() => {
         const a = lire();
         const { temps } = m;
         m.temps = m.compose.temps;
+        // La carte de lumière affichée est peut-être d'une image ou deux plus vieille, sur un appareil lent : c'est elle qu'on compare.
+        if (m.carte) m.carte.image = m.image;
         m.afficherEcran(m.compose.env, etat, t);
         m.peindreGuides(etat, affichage, m.compose.env, 0);
         m.temps = temps;
@@ -283,7 +285,8 @@ const portail = await page.evaluate(async () => {
   const { x, y } = window.dehors;
   window.o.poser(x - 5, y);
   const q = s.partie.etat;
-  s.partie.vivre({ ...q, traces: [...q.traces, { id: 'essai-cloture', type: 'cloture_piquets', modele: 0, graine: 4, ferme: false, trace: [{ x, y: y - 9 }, { x, y: y + 9 }], portails: [{ id: 'essai-portail', ou: 9, largeur: 1.6, modele: 0, habitude: 'ferme' }] }] });
+  // Comme une partie d'avant les chantiers : la clôture est déjà bâtie.
+  s.partie.vivre({ ...q, simulation: { ...q.simulation, chantiers: [], faits: undefined, batis: undefined }, traces: [...q.traces, { id: 'essai-cloture', type: 'cloture_piquets', modele: 0, graine: 4, ferme: false, trace: [{ x, y: y - 9 }, { x, y: y + 9 }], portails: [{ id: 'essai-portail', ou: 9, largeur: 1.6, modele: 0, habitude: 'ferme' }] }] });
   window.o.vue(x, y, 38);
   await window.o.pret();
   const etat = () => m.scene.acteurs.find((a) => a.pose.id.endsWith('/gessai-portail'))?.pose.sujet.etat.ouverture;

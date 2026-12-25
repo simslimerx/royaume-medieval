@@ -7,9 +7,10 @@ import type { Vec } from '../rendu/contrat';
 import { type Designation, ajouterTache, preparer, resteARamasser } from './designation';
 import { OUTILS } from './donnees/chantiers';
 import { ID_JOUEUR } from './donnees/depart';
-import { GLANAGE, type IdGlanage, RAMASSAGE } from './donnees/travaux';
+import { CUEILLETTE, GLANAGE, type IdGlanage, RAMASSAGE } from './donnees/travaux';
 import { vigueur } from './gens';
 import { caseLibre, grilleDe } from './grille';
+import { duSol, sourcesDe } from './lieux';
 import { lire } from './lecture';
 import { entrees, ouvrir } from './monde';
 import type { Demande } from './taches';
@@ -18,8 +19,10 @@ import { habilete, outilDe, raisonBlocage, travailDe } from './travaux';
 /** Ce que le joueur peut faire d'une chose qu'il touche : la petite carte « Couper, Ramasser ». */
 
 export type CibleRecolte = { sauvageId: string } | { exterieurId: string } | { marqueId: string };
+/** Le sol nu, par un appui long : pré, bois, marais, bord de l'eau. */
+export type CibleSol = { point: Vec };
 export interface ActionRecolte {
-  id: 'couper' | 'casser' | 'debroussailler' | 'arracher' | 'ramasser' | 'cueillir';
+  id: 'couper' | 'casser' | 'debroussailler' | 'arracher' | 'ramasser' | 'cueillir' | 'faucher' | 'graines' | 'racines' | 'osier' | 'argile' | 'sable';
   /** « Couper ». */
   nom: string;
   /** À passer à `ordonner(etat, ID_JOUEUR, demande)`. */
@@ -39,10 +42,14 @@ export interface ActionRecolte {
 }
 
 const NOMS = { couper: 'Couper', casser: 'Casser', debroussailler: 'Débroussailler', arracher: 'Arracher la souche', cueillir: 'Cueillir les fruits' } as const;
-const RAMASSER = { bois: 'Ramasser des branches', pierre: 'Ramasser des pierres', fruits: 'Ramasser des baies' } as const;
+const RAMASSER: Readonly<Record<IdGlanage, { id: ActionRecolte['id']; nom: string }>> = {
+  bois: { id: 'ramasser', nom: 'Ramasser des branches' }, pierre: { id: 'ramasser', nom: 'Ramasser des pierres' }, fruits: { id: 'ramasser', nom: 'Ramasser des baies' },
+  paille: { id: 'faucher', nom: 'Faucher pour la paille' }, graines_plants: { id: 'graines', nom: 'Ramasser des graines' }, legumes: { id: 'racines', nom: 'Déterrer des racines' },
+  osier: { id: 'osier', nom: 'Couper de l’osier' }, argile: { id: 'argile', nom: 'Ramasser de l’argile' }, sable: { id: 'sable', nom: 'Ramasser du sable' },
+};
 
 /** Les actions possibles ou non, dans l'ordre où les proposer. Vide : rien à récolter ici, ou ce morceau du jeu n'est pas encore là. */
-export function actionsSur(etat: EtatJeu, cible: CibleRecolte): ActionRecolte[] {
+export function actionsSur(etat: EtatJeu, cible: CibleRecolte | CibleSol): ActionRecolte[] {
   const m = lire(etat);
   const joueur = m?.sim.personnes.find((p) => p.id === ID_JOUEUR);
   if (!m || !joueur || m.sim.seulement === 'deplacements') return [];
@@ -72,6 +79,7 @@ export function actionsSur(etat: EtatJeu, cible: CibleRecolte): ActionRecolte[] 
     const raison = raisonBlocage(m, t, ID_JOUEUR);
     return [{ id: 'cueillir', nom: NOMS.cueillir, demande: { genre: 'cueillir', exterieurId: cible.exterieurId }, possible: !raison, ...(raison && { raison }), donne: [], heures: (t.heures - t.fait) / (habilete(joueur, t) * vigueur(joueur)), avancement: t.fait / t.heures }, couper];
   }
+  if ('point' in cible) return duSol(m.etat, cible.point).map((r) => action(RAMASSER[r].id, RAMASSER[r].nom, { genre: 'glaner', ressource: r, point: cible.point, quantite: { ...RAMASSAGE, ...CUEILLETTE }[r] }));
   const s = sauvageDe(m.etat, cible.sauvageId);
   if (!s) return [];
   /** Au pied de la chose, du côté d'où il vient. */
@@ -81,10 +89,10 @@ export function actionsSur(etat: EtatJeu, cible: CibleRecolte): ActionRecolte[] 
     const p = { x: s.x + ((joueur.x - s.x) / d) * r, y: s.y + ((joueur.y - s.y) / d) * r };
     return caseLibre(g, p, 3) ?? p;
   };
-  const ramasser = (ressource: IdGlanage & keyof typeof RAMASSAGE): ActionRecolte => action('ramasser', RAMASSER[ressource], { genre: 'glaner', ressource, sauvageId: s.id, point: pied(), quantite: RAMASSAGE[ressource] });
+  const ramasser = (ressource: IdGlanage): ActionRecolte => action(RAMASSER[ressource].id, RAMASSER[ressource].nom, { genre: 'glaner', ressource, sauvageId: s.id, point: pied(), quantite: { ...RAMASSAGE, ...CUEILLETTE }[ressource] });
   if (s.sorte === 'arbre') return [action('couper', NOMS.couper, { genre: 'abattre', sauvageId: s.id }), ramasser('bois')];
   if (s.sorte === 'rocher') return [action('casser', NOMS.casser, { genre: 'enlever_rocher', sauvageId: s.id }), ramasser('pierre')];
-  return estBuisson(s) ? [ramasser('fruits'), action('debroussailler', NOMS.debroussailler, { genre: 'debroussailler', sauvageId: s.id })] : [];
+  return estBuisson(s) ? [ramasser('fruits'), action('debroussailler', NOMS.debroussailler, { genre: 'debroussailler', sauvageId: s.id })] : sourcesDe(s).map(ramasser);
 }
 
 /** Ce qui traîne au pied d'un arbre (branches), d'un rocher (pierres) ou sur un buisson (baies), et la part qu'il en reste. */
@@ -105,6 +113,13 @@ export function aRamasserAuPied(etat: EtatJeu, s: Pick<Sauvage, 'id' | 'sorte' |
   const saison = (GLANAGE[ressource].saisons as readonly string[]).includes(climatDe(etat).saison);
   const quantite = saison ? Math.min(plein, sim.ramasses?.length ? resteARamasser(etat, ressource, s, s.id).quantite : plein) : 0;
   return { ressource, part: quantite / plein, quantite };
+}
+
+/** Part d'une touffe déjà fauchée, 0..1 : pour la dessiner plus courte, le temps qu'elle repousse. */
+export function fauchee(etat: EtatJeu, s: Pick<Sauvage, 'id' | 'x' | 'y'>): number {
+  const sim = etat.simulation;
+  if (!sim?.ramasses?.length || !etat.carte) return 0;
+  return 1 - Math.min(1, resteARamasser(etat, 'paille', s, s.id).quantite / CUEILLETTE.paille);
 }
 
 /** La souche sous le doigt, la plus proche ; null sinon. Le modèle ne connaît pas les souches : elles sont à la simulation. */

@@ -1,6 +1,7 @@
 import type { IdFinition } from '../donnees/finitions';
 import type { IdMetier } from '../donnees/metiers';
 import type { IdRessource } from '../donnees/ressources';
+import type { Masque, MeublePose } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import type { Motif } from './chemin';
 
@@ -69,6 +70,8 @@ export interface Ordre {
   transmis: boolean;
   /** Une fois entendu, il annule ceux d'avant. */
   remplace?: true;
+  /** « Tout de suite » : même un champ qui presse attend. */
+  presse?: true;
   genre: 'aller' | 'travailler' | 'porter' | 'manger' | 'dormir' | 'prevenir';
   /** `aller`. */
   lieu?: Vec;
@@ -81,6 +84,8 @@ export interface Ordre {
   vers?: string;
   /** `prevenir` : la personne à qui aller dire les ordres qui l'attendent. */
   personneId?: string;
+  /** `prevenir` un journalier : l'engager dès qu'on est près de lui, à ce salaire. */
+  embauche?: { salaire: number };
   /** `manger`, `dormir` : c'est commencé. */
   entame?: true;
 }
@@ -99,8 +104,7 @@ export interface Consigne {
 }
 
 /**
- * Un avis affiché sur un babillard (étape 3 : personne ne l'affiche ni ne le lit encore). Le travail se décrit comme un ordre permanent.
- * À l'étape 4, les journaliers et les familles indépendantes y liront les offres payées.
+ * Une feuille d'un babillard. Le travail se décrit comme un ordre permanent. À l'étape 4, les familles indépendantes y liront les offres payées.
  */
 export interface Avis {
   id: string;
@@ -119,8 +123,50 @@ export interface Avis {
   /** Bras voulus, et personnes qui s'en chargent déjà. */
   bras: number;
   pris: readonly string[];
+  /** Quelqu'un l'a déjà pris : une fois le travail fait, la feuille s'en va. */
+  entame?: true;
   /** Pièces par jour proposées. */
   salaire?: number;
+}
+
+/** De quoi se plaint un ouvrier. Sans remède, il s'en va (`CONTRAT.depart`). */
+export interface Plainte {
+  raison: 'impaye' | 'faim' | 'froid' | 'sans_toit' | 'epuise';
+  depuis: number;
+}
+export interface ContratOuvrier {
+  /** Pièces par jour ; 0 : nourri et logé. */
+  salaire: number;
+  /** Pas jusqu'auquel il est payé. */
+  payeJusqua: number;
+  /** Pas de l'embauche, et de sa dernière nuit à l'abri. */
+  depuis: number;
+  abrite: number;
+  plainte?: Plainte;
+}
+export interface Etal {
+  etape: 'aller' | 'tenir' | 'repartir';
+  sortie: Vec;
+  depuis: number;
+  /** Centre de sa halte. Absent : pas de place libre, il se tient debout près du joueur. */
+  halte?: Vec;
+  /** Pièces qui lui restent. */
+  bourse: number;
+  /** Ce qu'il a encore à vendre, et ce qu'il a acheté à ce passage. */
+  coffre: Contenu;
+  achetes: Contenu;
+  /** Meubles qu'il propose. */
+  meubles?: readonly MeubleEtal[];
+}
+export interface Venue {
+  etape: 'aller' | 'attendre' | 'repartir';
+  /** Par où il est venu, et où il repart. */
+  sortie: Vec;
+  depuis: number;
+  /** Où il attend. */
+  attente?: Vec;
+  /** Pourquoi il s'en va, en une phrase. */
+  motif?: string;
 }
 
 export interface Personne {
@@ -155,10 +201,16 @@ export interface Personne {
   file?: number;
   /** Mètres parcourus (repart de zéro tous les mille) : pour que les jambes suivent le sol. */
   metres?: number;
-  /** À la solde du joueur : pièces par jour, et pas jusqu'auquel il est payé. Rien ne le lit avant l'étape 3 (engager). */
-  contrat?: { salaire: number; payeJusqua: number };
-  /** De passage : le messager du seigneur. `etape` : vers le joueur, puis il repart au bord du pays. */
-  visite?: { lettreId: string; etape: 'aller' | 'repartir'; sortie: Vec; depuis: number };
+  /** À la solde du joueur. */
+  contrat?: ContratOuvrier;
+  /** Journalier : il arrive, attend qu'on lui parle, ou s'en va. */
+  venue?: Venue;
+  /** Le marchand ambulant : il arrive, tient son étal, ou s'en va. */
+  etal?: Etal;
+  /** Son lit ou sa hutte : on y revient chaque soir, et les autres le lui laissent. */
+  lit?: string;
+  /** De passage : le messager du seigneur. `etape` : vers le joueur (ou il l'attend), face à lui, puis il repart au bord du pays. */
+  visite?: { lettreId: string; etape: 'aller' | 'remettre' | 'repartir'; sortie: Vec; depuis: number };
   /** Liens de parenté, par identifiant. Personne n'en a au départ (étape 4 : mariages, naissances). */
   parente?: { conjoint?: string; parents?: readonly string[] };
   x: number;
@@ -219,16 +271,126 @@ export interface BatiMaison {
   pieces: readonly string[];
   x: number;
   y: number;
+  /** Où étaient ses coins : déplacée d'un bloc, elle est à rebâtir. */
+  reperes?: Readonly<Record<string, Vec>>;
+  /** L'ancienne place de cette maison, déplacée depuis, en attendant qu'on la démolisse. */
+  de?: string;
   postes: Readonly<Record<string, number>>;
   /** Part des postes bâtie quand c'était gratuit : démolie, elle ne rend rien. */
   offerts?: Readonly<Record<string, number>>;
   /** Pas depuis lequel il y a plus de bâti que le plan n'en veut. */
   enTrop?: number;
 }
+/**
+ * Un morceau bâti de mur libre, de clôture, de portail, de porte d'enclos ou de pont, là où il est vraiment (mètres, dans le monde). Il ne dépend
+ * d'aucun identifiant : couper, prolonger ou réunir des murs n'y change rien. `cle` dit ce que c'est (voir `troncons.ts`) : « mur/plein/pierre »,
+ * « trace/palissade », « portail/lattes », « porte/portillon_lattes », « pont/bois/2 », « tablier/gravier/2 ».
+ */
+export interface Bout {
+  cle: string;
+  a: Vec;
+  b: Vec;
+  /** Bâti quand c'était gratuit : démoli, il ne rend rien. */
+  offert?: true;
+  /** Pas depuis lequel le plan n'en veut plus. */
+  enTrop?: number;
+  /** Haie : pas auquel elle a été plantée, tant qu'elle n'a pas fini de pousser. Elle n'arrête encore personne. */
+  plante?: number;
+}
+/** Tout le sol d'un même matériau réellement posé dehors, en cases de `COTE_DALLE`. */
+export interface SolBati {
+  /** Le matériau. */
+  id: string;
+  cases: Masque;
+  /** Cases posées quand c'était gratuit. */
+  offerts?: Masque;
+  enTrop?: number;
+}
+export type FormeRoche = 'carriere' | 'galerie' | 'salle';
+/** Une case de montagne ouverte. */
+export interface CaseCreusee {
+  x: number;
+  y: number;
+  forme: FormeRoche;
+  depuis: number;
+}
+/** Ce qu'on a demandé de creuser. Son chantier porte le même identifiant. */
+export interface ProjetRoche {
+  id: string;
+  forme: FormeRoche;
+  /** Dans l'ordre où on les ouvre : chacune touche une case ouverte. */
+  cases: readonly { x: number; y: number }[];
+  /** La première case d'une demeure neuve comprend sa porte. */
+  porte?: true;
+}
+/** Pièces toutes faites de la caravane : mètres de mur, mètres carrés de plancher et de toit, porte, fenêtres, lit. */
+export interface Pieces {
+  mur: number;
+  plancher: number;
+  toit: number;
+  porte: number;
+  fenetre: number;
+  lit: number;
+}
+/** Ce qu'une maison doit à la caravane. */
+export interface MaisonMontee {
+  id: string;
+  /** Ses salles : les pièces les suivent quand des maisons se réunissent ou se coupent. */
+  salles: readonly string[];
+  pris: Readonly<Partial<Record<Exclude<keyof Pieces, 'lit'>, number>>>;
+  /** Déjà monté, par poste (« murs/mur/bois »). */
+  montes: Readonly<Record<string, number>>;
+}
+export interface Caravane {
+  /** Son objet posé, que le joueur peut pousser plus loin ou enlever. */
+  objetId: string;
+  /** Où elle est, ou était. */
+  x: number;
+  y: number;
+  lot: Pieces;
+  maisons: readonly MaisonMontee[];
+  /** Lits qui en viennent. */
+  lits: readonly string[];
+}
+/** Un meuble rangé sous un toit : il a quitté le plan, mais il existe toujours. */
+export interface MeubleRange {
+  /** Le même identifiant que lorsqu'il était posé. */
+  id: string;
+  type: string;
+  modele: number;
+  graine: number;
+  teinte?: string;
+  /** Taille libre (tapis). */
+  l?: number;
+  h?: number;
+  finition: IdFinition;
+  qualite: number;
+  offert?: true;
+  /** Maison qui le garde, sous son toit. */
+  maisonId: string;
+  /** Pas auquel on l'a rangé, et sa place d'avant : « annuler » dans la foulée l'y remet sans travail. */
+  depuis: number;
+  avant?: { x: number; y: number; angle: number };
+}
+/** Un meuble sur la charrette du marchand. */
+export interface MeubleEtal {
+  id: string;
+  type: string;
+  modele: number;
+  graine: number;
+  finition: IdFinition;
+  qualite: number;
+  /** Ce qu'il en demande. */
+  prix: number;
+  teinte?: string;
+  l?: number;
+  h?: number;
+}
 /** Un ouvrage en cours. Il porte l'identifiant de la maison, du meuble, de l'objet ou du tracé. */
 export interface Chantier {
   id: string;
-  genre: 'maison' | 'meuble' | 'exterieur' | 'trace' | 'amelioration';
+  /** Au mètre ou au mètre carré : `mur` (« <maison ou enceinte>/murs »), `trace`, `pont`, et `sol` (« sol/<matériau>/<x>/<y> », sa case de départ). `fait` compte alors les heures du seul morceau en cours. */
+  genre: 'maison' | 'meuble' | 'exterieur' | 'trace' | 'amelioration' | 'mur' | 'pont' | 'sol' | 'roche';
   etape: IdEtape;
   /** Heures faites dans cette étape, et heures qu'elle demande (vues au dernier coup de main). */
   fait: number;
@@ -264,7 +426,7 @@ export interface Lettre {
   lue?: true;
 }
 
-export type GenreTache = 'arracher_souche' | 'abattre' | 'enlever_rocher' | 'deplacer_rocher' | 'debroussailler' | 'glaner';
+export type GenreTache = 'arracher_souche' | 'abattre' | 'enlever_rocher' | 'deplacer_rocher' | 'debroussailler' | 'glaner' | 'prospecter';
 /** Priorité donnée par le joueur : 1 basse, 2 normale, 3 haute. */
 export type Priorite = 1 | 2 | 3;
 
@@ -318,6 +480,8 @@ export interface Parcelle {
   pille?: number;
   /** Le joueur l'a demandé : semer même s'il est trop tard pour récolter avant le gel. */
   risque?: true;
+  /** Cases couvertes par un chemin, un objet ou une maison : elles reviennent si on les dégage. */
+  cachees?: readonly Vec[];
   /** D'où vient cette friche. Absent : champ neuf. */
   origine?: OrigineFriche;
   /** Heures déjà faites du travail en cours (bêcher, semer, désherber, récolter). */
@@ -368,9 +532,9 @@ export interface EndroitRamasse {
 }
 
 /** Travaux dont le joueur règle l'importance d'un coup. */
-export type GenreTravail = GenreTache | 'becher' | 'semer' | 'desherber' | 'recolter' | 'cueillir' | 'ranger' | 'garnir_feu' | 'apporter_graines' | 'apporter_materiaux' | 'batir' | 'poser' | 'fabriquer_outil';
+export type GenreTravail = GenreTache | 'becher' | 'semer' | 'desherber' | 'recolter' | 'cueillir' | 'creuser' | 'tailler' | 'scier' | 'ranger' | 'garnir_feu' | 'apporter_graines' | 'apporter_materiaux' | 'batir' | 'poser' | 'fabriquer_outil' | 'afficher' | 'lire_avis';
 /** Pourquoi une ressource est entrée ou sortie : rien ne se crée ni ne disparaît autrement. */
-export type Cause = 'depart' | 'recolte' | 'fabrique' | 'rendu' | 'mange' | 'brule' | 'utilise' | 'use' | 'perdu';
+export type Cause = 'depart' | 'recolte' | 'fabrique' | 'rendu' | 'mange' | 'brule' | 'utilise' | 'use' | 'perdu' | 'vendu' | 'achete';
 
 /** Les derniers pas de quelqu'un dans la neige. */
 export interface PisteGens {
@@ -409,6 +573,12 @@ export interface Simulation {
   taches: readonly Tache[];
   /** Avis des babillards. Absent tant que personne n'en affiche. */
   avis?: readonly Avis[];
+  /** Jour du dernier passage du marchand. */
+  marche?: number;
+  /** RÉGLAGE (`activerVisiteurs`). Présent : des journaliers cherchent du travail, le marchand passe, on affiche des avis au babillard. Absent : seul le messager du seigneur entre dans le pays. */
+  visiteurs?: true;
+  /** Journaliers déjà venus, et pas de la dernière arrivée. */
+  venus?: { nombre: number; pas: number; /** Repartis sans avoir été engagés, d'affilée. */ refus?: number };
   /** Personne de confiance qui tient chaque babillard, par identifiant d'objet ; sans elle, c'est le personnage du joueur. */
   intendants?: Readonly<Record<string, string>>;
   parcelles: readonly Parcelle[];
@@ -418,6 +588,8 @@ export interface Simulation {
   importances: Readonly<Partial<Record<GenreTravail, 0 | Priorite>>>;
   /** Ce qu'on n'a pas su atteindre à pied, et le pas auquel on réessaiera. */
   inaccessibles: Readonly<Record<string, number>>;
+  /** Un premier champ a été moissonné jusqu'au bout : le seigneur l'apprendra. */
+  moissonne?: true;
   /** Jusqu'à ce pas, ni la faim ni le froid n'affaiblissent : on arrive d'un palier sans besoins, peut-être sans abri. */
   grace?: number;
   /** Pourquoi, pour chacun. */
@@ -432,9 +604,32 @@ export interface Simulation {
   /** Meubles, objets et tracés qui existent pour de bon. Absent : partie d'avant les chantiers, tout existe. */
   faits?: readonly Fait[];
   batis?: readonly BatiMaison[];
+  /** RÉGLAGE (`activerOuvrages`). Présent : murs libres, clôtures, ponts, portails et sols peints se bâtissent, et voici ce qui l'est. Absent : ils sont immédiats et gratuits. */
+  ouvrages?: { readonly bouts: readonly Bout[]; readonly sols: readonly SolBati[] };
+  /** RÉGLAGE (`activerMontagne`). Présent : on creuse la montagne. */
+  montagne?: {
+    readonly creusees: readonly CaseCreusee[];
+    readonly projets: readonly ProjetRoche[];
+    /** Gisements trouvés : leur rang dans `Carte.gisements`. */
+    readonly connus: readonly number[];
+    /** Dernier sondage, ou dernier filon rencontré. */
+    readonly trouve?: { readonly pas: number; readonly gisements: readonly number[]; readonly x: number; readonly y: number };
+    /** Blocs taillés à garder en réserve, et heures faites sur les prochains. */
+    readonly taille?: { readonly voulus: number; readonly fait: number };
+    /** Copie des meubles posés dans la roche : en relisant une partie, le modèle les écarte, car il n'y connaît que la montagne. */
+    readonly meubles?: readonly MeublePose[];
+    /** Partie tout juste relue : ces meubles sont à remettre. */
+    readonly aRendre?: true;
+  };
+  /** La caravane du départ, et ce qu'on en a pris. Absente : ce pays n'en a pas reçu. */
+  caravane?: Caravane;
+  /** RÉGLAGE (`activerMobilier`). Présent : on range, vend et achète des meubles, et voici ceux qui sont rangés. */
+  ranges?: readonly MeubleRange[];
   chantiers: readonly Chantier[];
   /** Outils de fortune, en bois, parmi les outils ; et heures d'usage de l'outil entamé de chaque sorte. */
-  outillage: { fortune: number; usureFer: number; usureFortune: number; /** Heures déjà passées à tailler le prochain outil de bois. */ taille: number };
+  outillage: { fortune: number; usureFer: number; usureFortune: number; /** Heures déjà passées à tailler le prochain outil de bois. */ taille: number; /** Et à scier les prochaines planches. */ sciage?: number };
+  /** Le jour où le joueur s'est installé (première maison couverte), et cette maison. Sert à la première lettre ; absent : pas encore, ou lettre reçue avant cette règle. */
+  installe?: { readonly jour: number; readonly maisonId?: string };
   lettres: readonly Lettre[];
   /** Mètres carrés que les bons de terrain donnent encore. */
   terrainOffert: number;

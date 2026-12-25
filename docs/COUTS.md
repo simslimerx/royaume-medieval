@@ -772,17 +772,6 @@ Chaque plante posée consomme des graines ou des plants. Les objets marqués « 
 |---|---:|---|---:|
 | Haie (le mètre) | 2 | 2 lots de graines et plants, ¼ de jour de jardinier | 7 |
 
-## Les routes
-Elles se tracent au doigt. Le prix est celui d’un mètre de long, sur toute la largeur de la route.
-
-### Routes
-
-| Objet | Niv. | Recette | Coût |
-|---|---:|---|---:|
-| Route de terre battue (le mètre) | 1 | 0,5 bloc de pierre, 0,35 jour de paysan | 4,5 |
-| Route empierrée (le mètre) | 3 | 5 blocs de pierre, 0,6 jour de carrier | 18 |
-| Route pavée (le mètre) | 5 | 8 blocs de pierre taillée, 4 seaux de sable, 1,5 jour de maçon | 74 |
-
 ## Le mobilier urbain, les lumières et les clôtures
 Les objets marqués « le mètre » se tracent au doigt : leur coût est celui d’un mètre.
 
@@ -811,12 +800,14 @@ Les objets marqués « le mètre » se tracent au doigt : leur coût est celui d
 
 | Objet | Niv. | Recette | Coût |
 |---|---:|---|---:|
+| Épouvantail | 1 | 2 bûches, 1 botte de paille, 0,4 jour de paysan | 8,5 |
 | Tas de pierres | 1 | 2 bûches, ½ jour de paysan | 9 |
 | Tas de sable et d’argile | 1 | 3 bûches, ½ jour de paysan | 11 |
 | Panneau | 1 | 2 bûches, ½ jour de menuisier | 13 |
 | Meule de foin | 1 | 3 bûches, 4 bottes de paille, ¾ de jour de paysan | 16 |
 | Pancarte sur piquet | 1 | 3 bûches, ¾ de jour de menuisier | 20 |
 | Banc de jardin | 1 | 6 bûches, 1 jour de menuisier | 30 |
+| Hutte de branches | 1 | 8 bûches, 1,5 jour de paysan | 31 |
 | Bûcher | 1 | 10 bûches, 3 bottes de paille, 1,5 jour de charpentier | 49 |
 | Tonneaux et caisses | 1 | 10 bûches, 3 fagots d’osier, 1 botte de paille, 2,5 jours de menuisier | 69 |
 | Ruche de paille | 2 | 6 bottes de paille, 3 fagots d’osier, 2 bûches, 1 jour de vannier | 22 |
@@ -841,6 +832,54 @@ Les objets marqués « le mètre » se tracent au doigt : leur coût est celui d
 | Plaque commémorative | 6 | 6 barres de cuivre, 1 barre d’étain, 2 paniers de charbon, 1 bloc de pierre taillée, 6 jours de fondeur | 241 |
 | Horloge publique | 6 | 20 blocs de pierre taillée, 8 barres de fer, 6 barres de cuivre, 2 plaques de verre, 0,5 pépite d’or, 25 jours de forgeron | 823 |
 | Grande serre | 7 | 34 plaques de verre, 18 barres de fer, 5 barres de plomb, 15 blocs de pierre taillée, 10 lots de graines et plants, 20 jours de forgeron | 1 034 |
+
+## Chemins, ponts et portails
+
+### Chemins
+Un chemin est un sol peint dehors. Il se paie au mètre carré, au même prix que dans la maison : voir « Sols », plus bas.
+
+### Ponts
+Le pont se paie au mètre carré de tablier, et **le sol qu’il porte s’ajoute**. La terre, le gravier et les planchers passent sur un pont de bois, les autres sols sur un pont de pierre.
+
+| Pont (le m²) | Recette | Coût |
+|---|---|---:|
+| Pont de bois | 3 bûches, 3 planches, 0,5 poignée de clous, 0,4 jour de charpentier | 21 |
+| Pont de pierre | 12 blocs de pierre, 3 blocs de pierre taillée, 2 sacs de chaux, 1,2 jour de maçon | 73 |
+
+Avec son sol, pour un pont de 2 mètres de large :
+
+| Sol | Pont | Le mètre | 8 m de long |
+|---|---|---:|---:|
+| Terre battue | bois | 45 | 357 |
+| Gravier | bois | 51 | 405 |
+| Plancher de bois | bois | 70 | 563 |
+| Parquet ciré | bois | 102 | 815 |
+| Parquet à panneaux | bois | 144 | 1 149 |
+| Dalles de pierre | pierre | 188 | 1 501 |
+| Pavés de pierre | pierre | 191 | 1 530 |
+| Brique | pierre | 195 | 1 558 |
+| Carreaux | pierre | 222 | 1 779 |
+| Parquet marqueté | bois | 232 | 1 852 |
+| Damier de pierre | pierre | 245 | 1 962 |
+| Carreaux émaillés à motifs | pierre | 246 | 1 969 |
+| Dalles polies à cabochons | pierre | 254 | 2 030 |
+| Marbre | pierre | 325 | 2 598 |
+| Parquet royal | bois | 370 | 2 960 |
+| Marbre de couleurs | pierre | 472 | 3 776 |
+| Mosaïque de lapis-lazuli | pierre | 491 | 3 926 |
+
+### Portails de clôture
+À la pièce, poteaux compris, quelle que soit la largeur. Le premier dessin est celui de la clôture.
+
+| Façon | Recette | Coût |
+|---|---|---:|
+| En claie | 1 bûche, 3 fagots d’osier, 0,4 jour de vannier | 9,8 |
+| À perches | 2 bûches, 0,4 jour de charpentier | 11 |
+| À lattes | 3 bûches, ½ jour de menuisier | 15 |
+| En pieux | 5 bûches, 0,6 jour de charpentier | 21 |
+| En planches | 6 planches, 1 poignée de clous, ¾ de jour de menuisier | 30 |
+| À barreaux | 6 planches, 1 poignée de clous, 1 barre de fer, 1,75 jour de menuisier | 56 |
+| En fer forgé | 7 barres de fer, 3 paniers de charbon, 2 blocs de pierre taillée, 4 jours de forgeron | 156 |
 
 ## Construire une maison
 
@@ -870,14 +909,32 @@ Au mètre. Ils sont plus minces, et ne se paient qu’une fois pour les deux pi�
 | Pierre de taille | 6 | 6 blocs de pierre taillée, 1 sac de chaux, 1 jour de maçon | 56 |
 | Murs de marbre | 8 | 5 dalles de marbre poli, 1,5 sac de chaux, 1,5 jour de tailleur de pierre | 151 |
 
+### Murets et rangées de poteaux
+Au mètre. Un muret coûte le tiers du mur du dehors, une rangée de poteaux le quart. Un mur libre, qui ne ferme aucune pièce, coûte le prix d’un mur du dehors.
+
+| Matériau | Niv. | Muret | Poteaux |
+|---|---:|---:|---:|
+| Torchis | 1 | 5,5 | 4,1 |
+| Murs de bois | 1 | 5,7 | 4,3 |
+| Colombages et torchis | 2 | 8,8 | 6,6 |
+| Murs de pierre | 3 | 15 | 11 |
+| Murs de brique | 4 | 24 | 18 |
+| Pierre de taille | 6 | 40 | 30 |
+| Murs de marbre | 8 | 111 | 83 |
+
+### Passage sans porte
+À la pièce : 2 bûches, ¼ de jour de charpentier, soit 8,5 pièces. C’est le linteau et ses montants ; le mur se compte plein.
+
 ### Sols
-Au mètre carré.
+Au mètre carré, le même prix dans la maison et dehors.
 
 | Matériau | Niv. | Recette | Coût |
 |---|---:|---|---:|
 | Terre battue | 1 | 0,1 jour de paysan | 1 |
+| Gravier | 1 | 1 bloc de pierre, 0,2 jour de paysan | 4 |
 | Plancher de bois | 2 | 4 planches, 0,5 poignée de clous, 0,2 jour de charpentier | 14 |
 | Dalles de pierre | 3 | 2,5 blocs de pierre taillée, 0,5 sac de chaux, ¼ de jour de maçon | 21 |
+| Pavés de pierre | 4 | 2,5 blocs de pierre taillée, 2 seaux de sable, 0,4 jour de maçon | 23 |
 | Brique | 4 | 3 piles de briques, 0,5 sac de chaux, 1 seau de sable, 0,3 jour de maçon | 24 |
 | Parquet ciré | 5 | 6 planches, 0,5 poignée de clous, 0,5 pain de cire, 0,7 jour de menuisier | 30 |
 | Carreaux | 6 | 2,5 blocs de pierre taillée, 2 piles de briques, 1 sac de chaux, ½ jour de maçon | 38 |
@@ -912,9 +969,12 @@ Au mètre carré de maison couverte, charpente comprise.
 
 | Modèle | Niv. | Recette | Coût |
 |---|---:|---|---:|
+| Portillon de lattes | 1 | 3 bûches, ½ jour de menuisier | 15 |
 | Porte de planches | 1 | 4 bûches, ¾ de jour de menuisier | 22 |
 | Porte cloutée | 2 | 6 planches, 2 poignées de clous, 1 barre de fer, 1 jour de menuisier | 46 |
+| Portillon à barreaux tournés | 4 | 6 planches, 1 poignée de clous, 1 barre de fer, 1,75 jour de menuisier | 56 |
 | Porte de chêne | 4 | 10 planches, 2 poignées de clous, 2 barres de fer, 2 blocs de pierre taillée, 2,5 jours de menuisier | 100 |
+| Grille de fer forgé | 6 | 7 barres de fer, 3 paniers de charbon, 2 blocs de pierre taillée, 4 jours de forgeron | 156 |
 | Double porte sculptée | 6 | 18 planches, 4 poignées de clous, 2 barres de fer, 2 barres de cuivre, 4 blocs de pierre taillée, 7 jours de menuisier | 240 |
 | Porte à ferrures dorées | 8 | 22 planches, 4 poignées de clous, 4 barres de fer, 1 pépite d’or, 6 blocs de pierre taillée, 10 jours de menuisier | 425 |
 

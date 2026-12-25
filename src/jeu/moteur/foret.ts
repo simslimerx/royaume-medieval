@@ -376,15 +376,25 @@ export class Foret {
     return complet;
   }
 
-  /** Un arbre est-il assez près pour couvrir ou ombrager ce point ? `allonge` : longueur de l'ombre par mètre de hauteur. */
-  proche(x: number, y: number, allonge: number): boolean {
+  /** Ce qu'un arbre fait à ce point : -1 il le couvre, 1 il l'ombrage, 0 rien. `dx`, `dy` : l'ombre d'un mètre de haut. */
+  ombrage(x: number, y: number, dx: number, dy: number): number {
     const c = COTE_BLOC_SAUVAGES;
-    const R = 5 + 7 * allonge;
+    const R = 5 + 7 * Math.hypot(dx, dy);
+    let ombre = 0;
     for (let by = Math.floor((y - R) / c); by <= Math.floor((y + R) / c); by++) for (let bx = Math.floor((x - R) / c); bx <= Math.floor((x + R) / c); bx++) {
       const b = this.blocs.get(by * 4096 + bx);
-      if (b) for (const s of b.liste) if (Math.hypot(s.x - x, s.y - y) < (s.sorte === 'arbre' ? 3.6 + b.hauteur * allonge : 2.2 + allonge)) return true;
+      if (!b) continue;
+      const h = b.hauteur * 0.6;
+      for (const s of b.liste) {
+        if (Math.abs(s.x - x) > R || Math.abs(s.y - y) > R) continue;
+        const m = this.plan?.places.get(poseSauvage(s).cle)?.find((q) => q.haut);
+        if (!m) continue;
+        const r = ((m.b.x1 - m.b.x0 + m.b.y1 - m.b.y0) / 4) * poseSauvage(s).taille! * 0.92;
+        if (Math.hypot(s.x - x, s.y - y) < r + 0.7) return -1;
+        if (Math.hypot(s.x + dx * h - x, s.y + dy * h - y) < r * 0.9) ombre = 1;
+      }
     }
-    return false;
+    return ombre;
   }
 
   /** De combien un point est sous les feuillages, 0..1 : 1 dès un mètre à l'intérieur d'une couronne. */

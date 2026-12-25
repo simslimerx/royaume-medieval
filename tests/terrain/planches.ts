@@ -6,7 +6,12 @@ import { dallesIrregulieres, herbe, lisiere } from '../../src/rendu/textures';
 import { peindreAplats, peindreSymboles } from '../../src/rendu/terrain/ancien';
 import { Champs, pasDuReseau } from '../../src/rendu/terrain/champs';
 import { bruitDoux } from '../../src/rendu/terrain/bruit';
-import { dessinerBrouillard, dessinerCarriere, dessinerDeblais, dessinerEntreeMine, dessinerGues, dessinerPont, dessinerRepousse, dessinerTerrain, dessinerWagonnet } from '../../src/rendu/terrain';
+import { clesRoche, lumieresRoche, dessinerBrouillard, dessinerCarriere, dessinerDeblais, dessinerEntreeMine, dessinerGues, dessinerPont, dessinerProjetsRoche, dessinerRepousse, dessinerRocheDehors, dessinerSousRoche, dessinerTerrain, dessinerWagonnet } from '../../src/rendu/terrain';
+import type { ObjetScene } from '../../src/rendu/contrat';
+import { envPourHeure } from '../../src/rendu/env';
+import { creerMeuble } from '../../src/rendu/meubles';
+import { rendreScene } from '../../src/rendu/pipeline';
+import { FILONS_ESSAI, falaise, vueEssai } from './roche-essai';
 import { poserHeure } from '../../src/apercu/heure';
 import { type CaseEssai, carteEssai, climatEssai, paysage } from './cartes';
 
@@ -422,3 +427,129 @@ PLANCHES.mesuresglaces = () => {
   }
   return null;
 };
+
+/** La montagne creusée : fermée, ouverte, en travaux, l'hiver, la nuit, de loin. */
+interface VueMontagne {
+  titre: string;
+  x: number;
+  y: number;
+  e: number;
+  climat?: Climat;
+  ouvert?: boolean;
+  heure?: number;
+  roche?: Roche;
+  part?: number;
+  loin?: boolean;
+}
+const MEUBLES: readonly [string, number, number, number, object][] = [
+  ['atre_pierre', 25.5, 21.35, 0, { graine: 3 }], ['lit_rideaux', 23.2, 25.4, 0, { graine: 5 }], ['table_cuisine', 26.6, 25.7, 0.05, { graine: 5 }], ['tapis', 25, 27.6, 0, { l: 2.4, h: 1.5, graine: 9, teinte: '#8f3a3a' }], ['coffre', 28.4, 24.5, 1.57, { graine: 4 }],
+];
+function peindreMontagne(ctx: CanvasRenderingContext2D, v: VueMontagne, X: number, Y: number, l: number, h: number): void {
+  const [carte, roche, e] = [falaise(v.roche), vueEssai(v.part), v.e];
+  const climat = v.climat ?? CLIMATS.ete;
+  const heure = v.heure ?? 12;
+  const env = envPourHeure(heure, { pxParM: e });
+  const objets: ObjetScene[] = [];
+  const BLOC = 254 / e;
+  const meubles = MEUBLES.flatMap(([t, x, y, a, o]) => creerMeuble(t, x, y, a, o));
+  const lumieres = v.ouvert ? lumieresRoche(carte, roche, meubles.flatMap((m) => m.lumieres?.(env) ?? [])) : [];
+  const o = { echelle: e, climat, filons: FILONS_ESSAI, nuit: env.nuit, simplifie: v.loin };
+  const blocs = (couche: ObjetScene['couche'], faire: (c: CanvasRenderingContext2D, x: number, y: number) => void): void => void objets.push({
+    couche,
+    dessiner(c) {
+      for (let j = Math.floor(v.y / BLOC); j * BLOC < v.y + h / e; j++) for (let i = Math.floor(v.x / BLOC); i * BLOC < v.x + l / e; i++) {
+        c.save();
+        c.translate(i * BLOC, j * BLOC);
+        faire(c, i * BLOC, j * BLOC);
+        c.restore();
+      }
+    },
+  });
+  blocs('sol', (c, x, y) => {
+    dessinerTerrain(c, carte, x, y, BLOC, BLOC, o);
+    dessinerRocheDehors(c, carte, roche, x, y, BLOC, BLOC, o);
+  });
+  if (v.ouvert) {
+    blocs('plancher', (c, x, y) => dessinerSousRoche(c, carte, roche, x, y, BLOC, BLOC, { ...o, lumieres }));
+    objets.push(...meubles.map((m) => ({ ...m, lumieres: undefined })), { couche: 'meuble', dessiner() {}, lumieres: () => lumieres });
+  }
+  blocs('exterieurHaut', (c, x, y) => dessinerProjetsRoche(c, roche, x, y, BLOC, BLOC, o));
+  const f = toile(l, h);
+  rendreScene(f, objets, env, { cx: v.x + l / e / 2, cy: v.y + h / e / 2, echelle: e, px: 0, py: 0, largeur: l, hauteur: h });
+  ctx.drawImage(f.canvas, X, Y);
+  ctx.font = '600 15px sans-serif';
+  ctx.fillStyle = 'rgba(255,248,230,0.85)';
+  ctx.fillRect(X, Y, ctx.measureText(v.titre).width + 12, 22);
+  ctx.fillStyle = '#2a1a16';
+  ctx.fillText(v.titre, X + 6, Y + 16);
+}
+PLANCHES.roche = () => {
+  const hiver = CLIMATS.hiver;
+  const vues: VueMontagne[] = [
+    { titre: 'mine et demeure, montagne fermée', x: 6, y: 16, e: 20 }, { titre: 'montagne ouverte', x: 6, y: 16, e: 20, ouvert: true }, { titre: 'carrière, front qui recule', x: 32, y: 17, e: 20 },
+    { titre: 'hiver, fermée', x: 6, y: 16, e: 20, climat: hiver }, { titre: 'hiver, ouverte', x: 6, y: 16, e: 20, climat: hiver, ouvert: true }, { titre: 'carrière, hiver', x: 32, y: 17, e: 20, climat: hiver },
+    { titre: 'nuit, ouverte', x: 6, y: 16, e: 20, heure: 23, ouvert: true }, { titre: 'galerie, 44 px/m', x: 9.5, y: 17, e: 44, ouvert: true }, { titre: 'bouche de mine, 60 px/m', x: 6.5, y: 26.3, e: 60 }, { titre: 'porte et première entaille, 50 px/m', x: 22.5, y: 26, e: 50 }, { titre: 'nuit, fermée', x: 6, y: 16, e: 20, heure: 23 }, { titre: 'demeure, 44 px/m', x: 19.5, y: 20, e: 44, ouvert: true },
+    { titre: 'grès rouge, case ouverte aux trois quarts', x: 8, y: 17, e: 30, roche: 'gres_rouge', ouvert: true, part: 0.8 }, { titre: '8 px/m', x: 0, y: 5, e: 8, ouvert: true }, { titre: 'vue de loin, 4 px/m', x: -20, y: -10, e: 4, loin: true },
+  ];
+  const [l, h] = [520, 400];
+  const ctx = toile(3 * (l + 6) - 6, 5 * (h + 6) - 6);
+  vues.forEach((v, i) => peindreMontagne(ctx, v, (i % 3) * (l + 6), Math.floor(i / 3) * (h + 6), l, h));
+  return ctx.canvas;
+};
+
+/** Coût de la montagne creusée par bloc de 256 px, et raccords entre blocs, détails compris. */
+PLANCHES.mesuresroche = () => {
+  const [carte, vueR] = [falaise(), vueEssai()];
+  const bloc = (c: CanvasRenderingContext2D, quoi: string, x: number, y: number, l: number, o: { echelle: number; climat: Climat; filons: typeof FILONS_ESSAI; simplifie: boolean; nuit?: number }): void => {
+    if (quoi === 'terrain') dessinerTerrain(c, carte, x, y, l, l, o);
+    else if (quoi === 'projets') dessinerProjetsRoche(c, vueR, x, y, l, l, o);
+    else if (quoi === 'dessous') dessinerSousRoche(c, carte, vueR, x, y, l, l, { ...o, lumieres: o.nuit ? lumieresRoche(carte, vueR) : [] });
+    else dessinerRocheDehors(c, carte, vueR, x, y, l, l, o);
+  };
+  const cas = [['terrain', 10, 25], ['mine', 10, 28], ['porte', 24, 28], ['carrière', 41, 25], ['dessous', 12, 24], ['dessous', 25, 25], ['projets', 19, 22]] as const;
+  for (const [e, simplifie] of [[4, true], [8, false], [20, false], [48, false]] as const) {
+    const o = { echelle: e, climat: CLIMATS.ete, filons: FILONS_ESSAI, simplifie };
+    const ctx = toile(256, 256);
+    const textes = cas.map(([quoi, x, y]) => {
+      const t: number[] = [];
+      for (let n = 0; n < 16; n++) {
+        const a = performance.now();
+        ctx.setTransform(e, 0, 0, e, 0, 0);
+        bloc(ctx, quoi, x - 128 / e, y - 128 / e, 256 / e, o);
+        ctx.getImageData(0, 0, 1, 1);
+        if (n > 4) t.push(performance.now() - a);
+      }
+      return `${quoi} ${t.sort((p, q) => p - q)[5]!.toFixed(1)}`;
+    });
+    console.log(`${e} px/m : ${textes.join(', ')} ms`);
+    for (const quoi of ['dehors', 'dessous', 'projets']) {
+      for (const [cx, cy] of [[12, 25], [41, 24]] as const) {
+        const [a, b] = [400, 100].map((n) => {
+          const f = toile(400, 400);
+          for (let j = 0; j < 400; j += n) for (let i = 0; i < 400; i += n) {
+            f.setTransform(e, 0, 0, e, i, j);
+            bloc(f, quoi, (Math.round(cx * e) - 200 + i) / e, (Math.round(cy * e) - 200 + j) / e, n / e, o);
+          }
+          return f.getImageData(0, 0, 400, 400).data;
+        }) as [Uint8ClampedArray, Uint8ClampedArray];
+        let [max, nb] = [0, 0];
+        for (let i = 0; i < a.length; i += 4) {
+          const d = Math.abs((a[i]! - 128) * a[i + 3]! - (b[i]! - 128) * b[i + 3]!) / 255;
+          max = Math.max(max, d);
+          if (d > 12) nb++;
+        }
+        console.log(`  raccord ${quoi} en ${cx},${cy} : max ${max.toFixed(0)}, au-delà de 12 : ${nb} sur 160000`);
+      }
+    }
+  }
+  const t0 = performance.now();
+  for (let n = 0; n < 1000; n++) clesRoche(carte, vueR, FILONS_ESSAI, 5, 20, 12.8, 12.8);
+  const t1 = performance.now();
+  for (let n = 0; n < 1000; n++) {
+    dessinerRocheDehors(toileVide, carte, vueR, 0, 45, 12, 12, { echelle: 20, climat: CLIMATS.ete });
+    dessinerSousRoche(toileVide, carte, vueR, 0, 45, 12, 12, { echelle: 20, climat: CLIMATS.ete });
+  }
+  console.log(`clés ${(t1 - t0).toFixed(1)} µs, bloc sans rien ${(performance.now() - t1).toFixed(2)} µs`);
+  return null;
+};
+const toileVide = toile(4, 4);

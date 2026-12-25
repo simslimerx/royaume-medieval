@@ -110,6 +110,8 @@ await page.evaluate(() => {
         const a = lire();
         const { temps } = m;
         m.temps = m.compose.temps;
+        // La carte de lumière affichée est peut-être d'une image ou deux plus vieille, sur un appareil lent : c'est elle qu'on compare.
+        if (m.carte) m.carte.image = m.image;
         m.afficherEcran(m.compose.env, etat, t);
         m.peindreGuides(etat, affichage, m.compose.env, 0);
         m.temps = temps;
@@ -262,6 +264,8 @@ const haut = await page.evaluate(async () => {
   await window.o.pret();
   const { rendre } = m;
   m.rendre = (e, c, a) => rendre.call(m, e, c, a, 1.3);
+  // Les bêtes vivent sans attendre l'heure : figées, tout le reste doit être égal.
+  m.monde.animaux.avancer = () => [];
   m.options.finesseAuto = false;
   await window.o.attendre(600);
   const a = window.o.lire();
@@ -270,6 +274,7 @@ const haut = await page.evaluate(async () => {
   await window.o.attendre(3000);
   const z = window.o.lire();
   m.rendre = rendre;
+  delete m.monde.animaux.avancer;
   m.options.finesseAuto = true;
   let faux = 0;
   for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - z[i]) + Math.abs(a[i + 1] - z[i + 1]) + Math.abs(a[i + 2] - z[i + 2]) > 60) faux++;
@@ -290,7 +295,9 @@ const vrai = await page.evaluate(async () => {
   // Le temps que tout ce qui se prépare d'avance soit fini.
   await window.o.attendre(9000);
   const repos = await window.o.mesurer(4000);
-  window.o.sim((q) => ({ stocks: q.stocks.filter((x) => !x.id.startsWith('tas-')), personnes: q.personnes.map((h, i) => (i ? h : { ...h, porte: {}, activite: { genre: 'oisif', etape: 'faire', fin: 0 }, ordres: [{ id: 'essai-ordre', donnePar: h.id, transmis: true, genre: 'travailler', cle: 't:vrai' }] })), taches: [{ id: 'vrai', genre: 'abattre', priorite: 3, sauvageId: c.id, x: c.x, y: c.y, rayon: 0.4, heures: 2.4, fait: 0.05, produit: { bois: 4 } }] }));
+  // Sans champ ni chantier : semer et monter une maison passent avant un arbre.
+  window.o.vivre((e) => ({ ...e, exterieurs: e.exterieurs.filter((x) => x.type !== 'potager') }));
+  window.o.sim((q) => ({ parcelles: [], chantiers: [], stocks: q.stocks.filter((x) => !x.id.startsWith('tas-')), personnes: q.personnes.map((h, i) => (i ? h : { ...h, porte: {}, activite: { genre: 'oisif', etape: 'faire', fin: 0 }, ordres: [{ id: 'essai-ordre', donnePar: h.id, transmis: true, genre: 'travailler', cle: 't:vrai' }] })), taches: [{ id: 'vrai', genre: 'abattre', priorite: 3, sauvageId: c.id, x: c.x, y: c.y, rayon: 0.4, heures: 2.4, fait: 0.05, produit: { bois: 4 } }] }));
   await window.o.attendre(2500);
   const poses = new Set();
   const travail = await window.o.mesurer(12000, () => poses.add(s.partie.etat.simulation.personnes[0].activite.genre));
@@ -298,8 +305,11 @@ const vrai = await page.evaluate(async () => {
   const glisse = await window.o.mesurer(5000, (t) => { s.camera.vue.cx = c.x + Math.sin(t * 1.6) * 5; s.camera.vue.cy = c.y + Math.sin(t * 1.1) * 6; });
   window.o.vue(c.x, c.y, 24);
   const fini = () => !s.partie.etat.simulation.taches.some((x) => x.id === 'vrai');
-  for (const t = performance.now(); performance.now() - t < 70000 && !fini();) await window.o.attendre(100);
-  return { repos, travail, glisse, poses: [...poses], fini: fini() };
+  // Les mesures sont faites : le reste de l'ouvrage à toute allure, il peut être interrompu par un besoin.
+  s.partie.reglerVitesse(3);
+  for (const t = performance.now(); performance.now() - t < 120000 && !fini();) await window.o.attendre(100);
+  s.partie.reglerVitesse(1);
+  return { repos, travail, glisse, poses: [...poses], fini: fini(), ou: fini() ? '' : JSON.stringify([s.partie.etat.horloge, s.partie.etat.simulation.taches.find((x) => x.id === 'vrai'), s.partie.etat.simulation.personnes[0]]) };
 });
 for (const [nom, v] of [['au repos', vrai.repos], ['pendant l’abattage, vue fixe', vrai.travail], ['pendant l’abattage, glissement', vrai.glisse]]) console.log(`  ${nom} : ${v.ips.toFixed(1)} images/s, 95 % sous ${v.p95.toFixed(0)} ms, moteur ${v.js.toFixed(1)} ms, ${v.dessinees.toFixed(0)} dessinées/s, ${v.blocs.toFixed(1)} blocs/s`);
 dire(vrai.fini && vrai.poses.includes('travailler'), `il abat pour de vrai : ${vrai.poses.join(', ')} ; ${vrai.fini ? 'arbre débité' : 'pas fini'}`);
@@ -394,7 +404,8 @@ for (const [nom, porte] of [['bois', { bois: 6 }], ['pierre', { pierre: 4 }], ['
 const la = await page.evaluate(async () => {
   const { x, y } = window.o.ici();
   window.o.sim((q) => ({ personnes: q.personnes.map((h, i) => (i ? h : { ...h, porte: {} })) }));
-  window.o.vivre((e) => ({ ...e, exterieurs: [...e.exterieurs, ...['bucher', 'tas_pierres', 'tas_sable', 'meule_foin'].map((type, k) => ({ id: `essai-${type}`, type, modele: 0, graine: 5, x: x + 9.5 + (k % 2) * 3.4, y: y - 2 + Math.floor(k / 2) * 3.4, angle: 0, echelle: 1 }))] }));
+  // Comme une partie d'avant les chantiers : ce qui est posé est déjà bâti.
+  window.o.vivre((e) => ({ ...e, simulation: { ...e.simulation, chantiers: [], faits: undefined, batis: undefined }, exterieurs: [...e.exterieurs, ...['bucher', 'tas_pierres', 'tas_sable', 'meule_foin'].map((type, k) => ({ id: `essai-${type}`, type, modele: 0, graine: 5, x: x + 9.5 + (k % 2) * 3.4, y: y - 2 + Math.floor(k / 2) * 3.4, angle: 0, echelle: 1 }))] }));
   window.o.vue(x + 11, y, 40);
   await window.o.pret();
   return { x, y };
@@ -419,6 +430,8 @@ await heure(22.5);
 const nuit = await page.evaluate(async () => {
   const { session: s } = window.jeu;
   const p = window.o.ici();
+  // Reposé : à cette heure-ci, il irait dormir au lieu de marcher.
+  window.o.sim((q) => ({ personnes: q.personnes.map((h, i) => (i ? h : { ...h, besoins: { faim: 0, froid: 0, sommeil: 0, repos: 0 }, ordres: [], activite: { genre: 'oisif', etape: 'faire', fin: 0 }, chemin: [] })) }));
   window.o.vue(p.x, p.y, 24);
   await window.o.pret();
   s.partie.reglerVitesse(1);

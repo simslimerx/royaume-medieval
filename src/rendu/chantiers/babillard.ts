@@ -4,7 +4,7 @@ import { contourEncre, remplir, tracer } from '../encre';
 import { contourDentele, ovale, rectangle } from '../formes';
 import { filet, latte, plateau, poteau } from '../meubles/outils';
 import { PALETTE, alpha, assombrir, eclaircir, varierDe } from '../palette';
-import { bardeaux } from '../textures';
+import { bardeaux, chaume } from '../textures';
 import { biseau, eclairerPan, ombreContact, ombreInterne, ombreVolume } from '../volume';
 import { type Ctx, brinsCouches, dansRepere, objet, v } from './outils';
 
@@ -29,6 +29,8 @@ export interface OptionsBabillard {
   avis?: number | readonly FeuilletAffiche[];
   /** Couleur de la zone (voir `MARQUES_BABILLARD`). */
   marque?: string;
+  /** Couverture de l'auvent, comme dans la fiche `babillard` : bardeaux (défaut) ou chaume. */
+  auvent?: 'bardeaux' | 'chaume';
 }
 
 const L = 1.7;
@@ -130,7 +132,8 @@ export function creerBabillard(graine: number, o: OptionsBabillard = {}): ObjetS
       // Cadre, puis l'auvent de bardeaux qui garde les feuilles au sec.
       for (const s of [-1, 1]) latte(ctx, 0, y0 + s * (H / 2), L + 0.06, 0.085, eclaircir(bois, 0.16), { graine: graine + 5 + s, ep: 0.028, relief: 1 });
       ombreContact(ctx, auvent, 0.12, 0.5);
-      bardeaux(ctx, auvent, { angle: Math.PI / 2, teinte: varierDe(PALETTE.toitBardeau, hacher(graine, 6), 0.5, 0.1), graine, rang: 0.15, largeur: 0.13, usure: 0.6 });
+      if (o.auvent === 'chaume') chaume(ctx, auvent, { angle: Math.PI / 2, teinte: varierDe(PALETTE.paille, hacher(graine, 6), 0.5, 0.1), graine, usure: 0.4 });
+      else bardeaux(ctx, auvent, { angle: Math.PI / 2, teinte: varierDe(PALETTE.toitBardeau, hacher(graine, 6), 0.5, 0.1), graine, rang: 0.15, largeur: 0.13, usure: 0.6 });
       eclairerPan(ctx, auvent, Math.PI / 2, 0.35);
       contourEncre(ctx, auvent, { ep: 0.04, graine });
       latte(ctx, 0, -0.72, L + 0.34, 0.1, eclaircir(bois, 0.2), { graine: graine + 8, ep: 0.03, relief: 1 });
@@ -159,3 +162,6 @@ export function creerBabillard(graine: number, o: OptionsBabillard = {}): ObjetS
     }),
   ];
 }
+
+/** La couleur que le jeu donne à un babillard tant que le joueur n'en choisit pas une autre. */
+export const marqueDe = (graine: number): string => MARQUES_BABILLARD[Math.floor(hacher(graine, 61) * MARQUES_BABILLARD.length)]!;

@@ -1,3 +1,5 @@
+import { recevoirCaravane } from './caravane';
+import { accorderRoche } from './montagne';
 import { type Climat, COTE_DEPART } from '../carte/contrat';
 import { guesOuverts } from '../carte/gues';
 import type { EtatJeu } from '../jeu/contrat';
@@ -10,6 +12,7 @@ import type { Personne, Simulation } from './contrat';
 import { HABILETES_DEPART, ID_JOUEUR, NOM_JOUEUR } from './donnees/depart';
 import { HALTE_ORDRE } from './donnees/vocations';
 import { avancee, degager, marcher, nouvellePersonne, tenirPorte } from './gens';
+import { enjamberDroit } from './enjamber';
 import { type Grille, auSecSelonCarte, autourDeLaChose, caseVisible, coince, coutCase, encombree, grilleDe, liensDe, lireLeSol, peutEtreRelie, placeLibre, pointCase } from './grille';
 import { type Monde, fermer, grille, ouvrir, saisonLe, vue } from './monde';
 import { vieillirPistes } from './pistes';
@@ -98,7 +101,7 @@ export function* planifier(etat: EtatJeu, g: Grille, depart: Vec, but: Vec, pass
     motif = r.motif ?? 'murs';
     if (motif !== 'eau' && motif !== 'gue' && motif !== 'place' && motif !== 'loin' && motif !== 'barree') {
       const e = yield* chercher(but, PORTEE, { gues, enjambe: true });
-      if (e.points) return { points: jusquAuBout(g, depart, e.points, but), dire: 'enjambe', enjambe: true };
+      if (e.points) return { points: enjamberDroit(g, depart, jusquAuBout(g, depart, e.points, but)), dire: 'enjambe', enjambe: true };
     }
     if (motif === 'loin') return { points: r.proche ?? [], dire: 'loin' };
   }
@@ -178,7 +181,7 @@ function premierePlace(etat: EtatJeu, g: Grille): Vec {
 /** Une simulation où l'on ne fait que se déplacer. */
 const simulationVide = (joueur: Personne): Simulation => ({
   seulement: 'deplacements', pas: 0, personnes: [joueur], stocks: [], pieces: 0, taches: [], parcelles: [], fruitiers: [], marques: [], importances: {}, inaccessibles: {}, enleves: [], chantiers: [],
-  outillage: { fortune: 0, usureFer: 0, usureFortune: 0, taille: 0 }, lettres: [], terrainOffert: 0, bilan: { depart: {}, recolte: {}, fabrique: {}, rendu: {}, mange: {}, brule: {}, utilise: {}, use: {}, perdu: {} }, numero: 1,
+  outillage: { fortune: 0, usureFer: 0, usureFortune: 0, taille: 0 }, lettres: [], terrainOffert: 0, bilan: { depart: {}, recolte: {}, fabrique: {}, rendu: {}, mange: {}, brule: {}, utilise: {}, use: {}, perdu: {}, vendu: {}, achete: {} }, numero: 1,
 });
 /**
  * Fait entrer le personnage du joueur dans une partie sur la carte, neuve ou ancienne. Sans effet s'il y est déjà et debout au bon endroit : à appeler à chaque
@@ -187,11 +190,16 @@ const simulationVide = (joueur: Personne): Simulation => ({
 export function placerJoueur(etat: EtatJeu, options: { nom?: string } = {}): ResultatDetaille {
   if (!carteDe(etat)) return echec('Dans l’Atelier, il n’y a pas de personnage.');
   if (etat.simulation && joueurDe(etat.simulation) >= 0) {
+    // Un pays d'avant la caravane, sans maison couverte : elle l'attend à la réouverture, une seule fois.
+    etat = recevoirCaravane(etat);
+    if (!etat.simulation) return { ok: true, etat };
     // Une partie enregistrée alors qu'il était dans un mur ou sous un meuble : il s'en écarte.
     const m = ouvrir(etat);
+    // Ses meubles dans la roche, que le modèle a écartés en relisant la partie.
+    if (etat.simulation.montagne?.aRendre) accorderRoche(m);
     degager(m);
-    const { simulation } = fermer(m);
-    return { ok: true, etat: simulation === etat.simulation ? etat : { ...etat, simulation: simulation! } };
+    const { simulation, meubles } = fermer(m);
+    return { ok: true, etat: simulation === etat.simulation ? etat : { ...etat, meubles, simulation: simulation! } };
   }
   const ici = premierePlace(etat, grilleDe(etat));
   const joueur = nouvellePersonne({ id: ID_JOUEUR, nom: options.nom?.trim() || NOM_JOUEUR, statut: 'joueur', vocation: 'paysan', metiers: HABILETES_DEPART, x: ici.x, y: ici.y });

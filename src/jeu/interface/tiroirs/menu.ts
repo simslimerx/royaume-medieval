@@ -1,5 +1,7 @@
 import { climatDe } from '../../../modele';
 import { texteHeure, texteJour, texteVitesse } from '../barre';
+import { apparence, choisirApparence } from '../apparence';
+import { icone } from '../icones';
 import { boutonIcone, bouton, h, habillerBouton, presser } from '../dom';
 import { mesureFluidite } from '../fluidite';
 import { marquer } from '../pastilles';
@@ -32,12 +34,21 @@ export function tiroirMenu(s: Session, o: { nouveau(): void; aide(): void; empor
   const toits = marquer(boutonIcone('', 'toit', 'Ouvrir les toits', () => s.basculerTousToits()), 'voirToit');
   const mesure = boutonIcone('', 'mesure', 'Mesurer la fluidité', () => presser(mesure, o.mesurer()));
   presser(mesure, mesureFluidite());
+  const apparences = ([['jour', 'soleil', 'Clair'], ['nuit', 'lune', 'Sombre'], ['heure', 'heure', 'Selon l’heure']] as const).map(([a, ic, nom]) => {
+    const b = bouton('', () => { choisirApparence(a); direApparence(); }, icone(ic), h('span', '', nom));
+    if (a === 'heure') b.setAttribute('aria-label', 'Selon l’heure du jeu');
+    return { a, b };
+  });
+  const direApparence = (): void => apparences.forEach(({ a, b }) => presser(b, a === apparence()));
+  const habillage = h('div', 'segments apparence', ...apparences.map((x) => x.b));
+  habillage.setAttribute('role', 'group');
+  habillage.setAttribute('aria-label', 'Apparence des boutons et des pages');
   const date = s.surLaCarte ? h('p', 'calendrier') : null;
   let dite = '';
   return {
     titre: 'Menu',
     corps: h('div', 'menu',
-      h('div', 'temps', date, h('label', '', lecture, curseur), choix, note),
+      h('div', 'temps', date, h('label', '', lecture, curseur), choix, note, habillage),
       h('div', 'grille-menu',
         marquer(boutonIcone('', 'catalogue', 'Catalogue', o.catalogue), 'catalogue'),
         boutonIcone('', 'plans', 'Plans tout faits', () => s.ouvrir('plans')),
@@ -46,6 +57,7 @@ export function tiroirMenu(s: Session, o: { nouveau(): void; aide(): void; empor
         boutonIcone('', 'dupliquer', 'Copier ou reprendre', o.emporter), marquer(boutonIcone('', 'aide', 'Aide', o.aide), 'aide'), toits, aimant, mesure)),
     rafraichir() {
       dire();
+      direApparence();
       if (date) {
         const c = climatDe(s.partie.etat);
         const texte = `${texteJour(c)}, année ${c.annee}`;

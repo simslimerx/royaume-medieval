@@ -1,0 +1,86 @@
+import type { EtatJeu } from '../contrat';
+import { type Support, deserialiser, serialiser } from '../../modele';
+import { desserrer, serrer } from './compression';
+
+/**
+ * La copie de secours d'une partie : un seul état par pays, gardé seulement quand le jeu a tourné sans faute avec lui. Si le pays ne s'ouvre
+ * plus, on y revient. Rien ici ne lève d'erreur : au pire, il n'y a pas de copie.
+ */
+export interface Secours {
+  garder(id: string, etat: EtatJeu): Promise<boolean>;
+  lire(id: string): Promise<{ etat: EtatJeu; date: number } | null>;
+  oublier(id: string): Promise<void>;
+}
+const CLE = 'secours/';
+/** Le petit stockage du navigateur (5 Mo en tout) ne prend que des copies modestes, pour ne pas voler la place des parties. */
+const POIDS_MAX = 400_000;
+
+export function creerSecours(supports: readonly Support[]): Secours {
+  const vrais = supports.filter((s) => s.nom !== 'memoire');
+  return {
+    async garder(id, etat) {
+      try {
+        const texte = JSON.stringify({ date: Date.now(), partie: await serrer(serialiser(etat)) });
+        for (const s of vrais) {
+          if (s.nom === 'localStorage' && texte.length > POIDS_MAX) continue;
+          try {
+            await s.ecrire(CLE + id, texte);
+            return true;
+          } catch {
+            // Plein ou interdit : le suivant.
+          }
+        }
+      } catch {
+        // Un état qui ne s'écrit pas n'est pas sain : l'ancienne copie reste.
+      }
+      return false;
+    },
+    async lire(id) {
+      let bonne: { etat: EtatJeu; date: number } | null = null;
+      for (const s of vrais) {
+        try {
+          const { date, partie } = JSON.parse((await s.lire(CLE + id)) ?? 'null') as { date: number; partie: string };
+          if (bonne && bonne.date >= date) continue;
+          const r = deserialiser((await desserrer(partie)) ?? '');
+          if (r.ok) bonne = { etat: r.etat, date };
+        } catch {
+          // Pas de copie ici, ou illisible.
+        }
+      }
+      return bonne;
+    },
+    async oublier(id) {
+      for (const s of vrais) await s.supprimer(CLE + id).catch(() => {});
+    },
+  };
+}
+
+/** Le pays tel qu'il est bâti, sans ses gens ni ses réserves : la vie y recommence, les constructions restent. */
+export function sansLesGens(etat: EtatJeu): EtatJeu {
+  const { simulation: _simulation, ...reste } = etat;
+  return reste;
+}
+
+/** Premier contrôle après tant de millisecondes de jeu sans faute, puis de temps en temps. */
+export const PREMIER = 10_000;
+export const ENSUITE = 60_000;
+/** Garde une copie tant que tout va bien : des images se dessinent, et aucune faute depuis le contrôle d'avant. Rend de quoi arrêter. */
+export function veiller(sante: () => { images: number; fautes: number }, garder: () => void): () => void {
+  let avant = sante();
+  let minuteur = setTimeout(controler, PREMIER);
+  function controler(): void {
+    const la = sante();
+    const sain = la.images > avant.images && la.fautes === avant.fautes;
+    avant = la;
+    if (sain) garder();
+    minuteur = setTimeout(controler, sain ? ENSUITE : PREMIER);
+  }
+  return () => clearTimeout(minuteur);
+}
+
+/** « il y a 3 minutes ». */
+export function ilYA(date: number, maintenant = Date.now()): string {
+  const m = Math.max(0, Math.round((maintenant - date) / 60_000));
+  const dire = (n: number, mot: string): string => `il y a ${n} ${mot}${n > 1 ? 's' : ''}`;
+  return m < 1 ? 'à l’instant' : m < 60 ? dire(m, 'minute') : m < 1440 ? dire(Math.round(m / 60), 'heure') : dire(Math.round(m / 1440), 'jour');
+}

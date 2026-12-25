@@ -5,11 +5,16 @@ import { accorderChantiers, enSuspens } from './chantiers';
 import { BUDGET_PAS } from './chemin';
 import { vieillirPistes } from './pistes';
 import { pasDePromenade } from './promenade';
+import { accorderAvis } from './avis';
+import { envoyerMarchand } from './commerce';
+import { accueillir, congedierVisiteurs, tenirLesContrats } from './embauche';
 import { envoyerMessager } from './visites';
 import { degager, vivre } from './gens';
 import { MINUTES_JOUR, type Monde, fermer, ouvrir, situer } from './monde';
 import { accorderStocks, gater } from './stocks';
 import { regarnir, repousser } from './travaux';
+import { accorderRoche } from './montagne';
+import { accorderOuvrages, ouvragesEnSuspens } from './ouvrages';
 
 /** Le temps qui passe. */
 
@@ -28,9 +33,14 @@ function avancerHorloge(etat: EtatJeu, heures: number): EtatJeu {
 /** Met la simulation d'accord avec ce que le joueur a posé, déplacé ou enlevé. `demolir` : le temps passe, ce qui est enlevé est perdu. */
 export function accorder(m: Monde, demolir = false): void {
   if (m.sim.seulement === 'deplacements') return degager(m);
-  if (!m.sim.seulement) accorderChantiers(m, demolir);
+  if (!m.sim.seulement) {
+    accorderRoche(m);
+    accorderOuvrages(m, demolir);
+    accorderChantiers(m, demolir);
+  }
   accorderStocks(m);
   accorderPlantations(m);
+  accorderAvis(m);
   degager(m);
 }
 
@@ -45,11 +55,19 @@ function unPas(m: Monde): void {
   // Un arbre abattu, un rocher posé : le monde a changé.
   if (m.etat !== avant) accorder(m, true);
   if (m.sim.pas % 60) return;
+  if (!m.sim.seulement && ouvragesEnSuspens(m)) accorderOuvrages(m, true);
   if (!m.sim.seulement && enSuspens(m)) accorderChantiers(m, true);
   pousser(m);
   vieillirPistes(m);
   regarnir(m);
-  if (!m.sim.seulement) envoyerMessager(m);
+  if (!m.sim.seulement) {
+    envoyerMessager(m);
+    if (m.sim.visiteurs) {
+      accueillir(m);
+      envoyerMarchand(m);
+    } else congedierVisiteurs(m);
+    tenirLesContrats(m);
+  }
   const perimes = Object.entries(m.sim.inaccessibles).filter(([, pas]) => pas > m.sim.pas);
   if (perimes.length !== Object.keys(m.sim.inaccessibles).length) {
     m.sim.inaccessibles = Object.fromEntries(perimes);

@@ -2,7 +2,7 @@ import { JOURS_ANNEE, type Saison } from '../carte/contrat';
 import type { IdRessource } from '../donnees/ressources';
 import { solEn } from '../carte/lecture';
 import type { EtatJeu } from '../jeu/contrat';
-import { type Case, carteDe, climatDe, contoursMonde, coutMarche, estAMoi, lieuSous, pieceSous } from '../modele';
+import { type Case, carteDe, climatDe, contoursMonde, coutMarche, estAMoi, jourDe, lieuSous, pieceSous } from '../modele';
 import { distancePolygone } from '../modele/geometrie';
 import { gene, rayonSauvage, sauvagesPres } from '../modele/monde';
 import { maisonsAutour, objetsAutour } from '../modele/index-spatial';
@@ -19,27 +19,6 @@ import { poserASol, rationsDe } from './stocks';
 
 const vitesse = (culture: IdCulture, jour: number): number => selonSaison(saisonLe(jour), (s) => CULTURES[culture].vitesse[s]);
 
-const previsions = new Map<string, number | null>();
-/** Jour où une culture semée ce jour-là serait mûre ; null si le gel la tuerait avant. */
-export function jourMur(culture: IdCulture, semis: number): number | null {
-  const k = `${culture}/${semis}`;
-  let r = previsions.get(k);
-  if (r !== undefined) return r;
-  const f = CULTURES[culture];
-  let pousse = 0;
-  r = null;
-  for (let j = semis; j < semis + 2 * JOURS_ANNEE; j++) {
-    if (saisonLe(j + 0.5).gel > CHAMP.gel) break;
-    pousse += vitesse(culture, j + 0.5) / f.jours;
-    if (pousse >= 1) {
-      r = j + 1;
-      break;
-    }
-  }
-  if (previsions.size > 500) previsions.clear();
-  previsions.set(k, r);
-  return r;
-}
 /** Jours qu'il faut encore à ce champ pour mûrir, sans compter le gel ; l'infini s'il ne mûrira pas cette année. */
 export function resteAMurir(p: Pick<Parcelle, 'culture' | 'croissance'>, jour: number): number {
   let c = p.croissance;
@@ -53,23 +32,40 @@ export function resteAMurir(p: Pick<Parcelle, 'culture' | 'croissance'>, jour: n
 export const perduAuGel = (p: Pick<Parcelle, 'culture' | 'croissance'>, jour: number): boolean => resteAMurir(p, jour) - 1 >= joursAvantGel(jour);
 /** Est-ce la saison de le semer ? */
 export const enSaison = (culture: IdCulture, jour: number): boolean => CULTURES[culture].semis.includes(saisonLe(jour).saison);
-/** Peut-on semer ce jour-là, et récolter avant le gel ? */
-export const peutSemer = (culture: IdCulture, jour: number): boolean => enSaison(culture, jour) && jourMur(culture, Math.floor(jour)) !== null;
+/** Peut-on semer ce jour-là, et récolter avant le gel ? `ouvrage` : heures qu'il faut encore avant que tout soit en terre. On garde une marge : on ne sème pas un champ que le gel prendrait. */
+export const peutSemer = (culture: IdCulture, jour: number, ouvrage = 0): boolean => enSaison(culture, jour) && !perduAuGel({ culture, croissance: 0 }, jour + CHAMP.marge + ouvrage / CHAMP.heuresParJour);
+/** Heures d'ouvrage avant que ce champ soit tout semé. */
+export const heuresAvantSemis = (p: Pick<Parcelle, 'culture' | 'surface' | 'phase' | 'fait'>): number => {
+  const h = CULTURES[p.culture].heures;
+  return Math.max(0, ((p.phase === 'friche' ? h.becher : 0) + h.semer) * p.surface - p.fait);
+};
 /** Jours avant que le gel ne tue les cultures ; 0 s'il gèle déjà. */
 export function joursAvantGel(jour: number): number {
   for (let d = 0; d <= JOURS_ANNEE; d++) if (saisonLe(jour + d).gel > CHAMP.gel) return d;
   return Infinity;
 }
 /** Jours à attendre avant de pouvoir semer (0 : tout de suite). */
-export function attenteSemis(culture: IdCulture, jour: number): number {
-  for (let d = 0; d <= JOURS_ANNEE; d++) if (peutSemer(culture, jour + d)) return d;
+export function attenteSemis(culture: IdCulture, jour: number, ouvrage = 0): number {
+  for (let d = 0; d <= JOURS_ANNEE; d++) if (peutSemer(culture, jour + d, d ? 0 : ouvrage)) return d;
   return JOURS_ANNEE;
+}
+
+/** Va-t-il semer ce champ de lui-même ? Une fois commencé, il finit, sauf si le gel devait tout prendre. */
+export const semable = (p: Parcelle, jour: number): boolean =>
+  !!p.risque && enSaison(p.culture, jour) ? true : p.phase === 'bechee' && p.fait > 0 ? enSaison(p.culture, jour) && !perduAuGel({ culture: p.culture, croissance: 0 }, jour) : peutSemer(p.culture, jour, heuresAvantSemis(p));
+/** Ce qui attend un champ qu'on ne sèmera pas tout de suite, en une phrase ; null s'il va l'être. */
+export function attenteDuChamp(p: Pick<Parcelle, 'culture' | 'surface' | 'phase' | 'fait'>, jour: number): string | null {
+  const heures = heuresAvantSemis(p);
+  if (peutSemer(p.culture, jour, heures)) return null;
+  const d = attenteSemis(p.culture, jour, heures);
+  const quand = `il ira le bêcher et le semer au printemps, dans ${d} jour${d > 1 ? 's' : ''}.`;
+  return enSaison(p.culture, jour) ? `Trop tard cette année, le gel prendrait ${p.culture === 'ble' ? 'ce blé' : 'ces légumes'} : ${quand}` : `Ce n’est pas la saison : ${quand}`;
 }
 
 /** Travail à faire maintenant sur une parcelle, et heures qu'il demande en tout. */
 export function travailParcelle(p: Parcelle, jour: number): { genre: GenreTravail & ('becher' | 'semer' | 'desherber' | 'recolter'); heures: number } | null {
   const h = CULTURES[p.culture].heures;
-  if (p.phase === 'friche') return attenteSemis(p.culture, jour) <= CHAMP.avance || (p.risque && enSaison(p.culture, jour)) ? { genre: 'becher', heures: h.becher * p.surface } : null;
+  if (p.phase === 'friche') return attenteSemis(p.culture, jour, heuresAvantSemis(p)) <= CHAMP.avance || (p.risque && enSaison(p.culture, jour)) ? { genre: 'becher', heures: h.becher * p.surface } : null;
   if (p.phase === 'bechee') return { genre: 'semer', heures: h.semer * p.surface };
   if (p.phase === 'mure') return { genre: 'recolter', heures: h.recolter * p.surface };
   return p.herbes >= CHAMP.desherber || p.fait > 0 ? { genre: 'desherber', heures: h.desherber * p.surface } : null;
@@ -102,6 +98,7 @@ export function acheverParcelle(m: Monde, p: Parcelle, genre: 'becher' | 'semer'
       return remplacer(m.sim.parcelles, { ...passer(m, p, 'pousse'), graines: 0, croissance: 0, herbes: 0, soin: Math.min(1, p.graines / Math.max(1e-6, grainesVoulues(p))) });
     case 'desherber': return remplacer(m.sim.parcelles, { ...p, herbes: 0, fait: 0 });
     case 'recolter':
+      m.sim.moissonne = true;
       // Elle a déjà été rapportée à mesure : voir `moissonner`.
       return remplacer(m.sim.parcelles, enFriche(m, p, 'moisson'));
   }
@@ -180,6 +177,11 @@ function couverte(etat: EtatJeu, c: Vec): boolean {
   if (ici && lieuSous(etat, p) === 'dedans' && estDebout(etat, ici.maison)) return true;
   return objetsAutour(etat, { x0: c.x, y0: c.y, x1: c.x + 1, y1: c.y + 1 }).some((e) => e.type !== EPOUVANTAIL.type && Math.hypot(e.x - p.x, e.y - p.y) < rayonGenant(e) && estFait(etat, e.id));
 }
+/** On travaille rang par rang, en revenant sur ses pas : un aller, un retour. */
+export function enRangs(cases: readonly Vec[]): Vec[] {
+  const y0 = Math.min(...cases.map((c) => c.y));
+  return [...cases].sort((a, b) => a.y - b.y || ((a.y - y0) % 2 ? b.x - a.x : a.x - b.x));
+}
 /** La case du milieu : c'est là qu'on apporte les graines, et que tombe la récolte. */
 export function milieuDe(cases: readonly Vec[]): Vec {
   const m = { x: cases.reduce((s, c) => s + c.x, 0) / cases.length, y: cases.reduce((s, c) => s + c.y, 0) / cases.length };
@@ -201,6 +203,8 @@ export interface TriChamp {
   /** Jours de nourriture que donnerait une récolte à une personne (le blé demande un feu), et graines à semer. */
   jours: number;
   graines: number;
+  /** Il ne serait pas semé tout de suite : la phrase à montrer pendant le tracé. */
+  tard?: string;
   /** Une phrase : pourquoi il ne peut pas l'être ; ou, s'il le peut, ce qui en écarte le plus de cases. */
   raison?: string;
 }
@@ -212,7 +216,7 @@ export function trierChamp(etat: EtatJeu, cases: Iterable<Case>, culture: IdCult
   const cle = (c: Vec): number => c.y * carte.cote + c.x;
   const toutes = [...new Map([...cases].map((c) => [cle(c), c])).values()];
   if (!toutes.length) return res;
-  const pris = new Set((etat.simulation?.parcelles ?? []).flatMap((p) => p.cases.map(cle)));
+  const pris = new Set((etat.simulation?.parcelles ?? []).flatMap((p) => [...p.cases, ...(p.cachees ?? [])].map(cle)));
   const zone = { x0: Math.min(...toutes.map((c) => c.x)), y0: Math.min(...toutes.map((c) => c.y)), x1: Math.max(...toutes.map((c) => c.x)) + 1, y1: Math.max(...toutes.map((c) => c.y)) + 1 };
   // Cherchés une fois pour tout le tracé : on relit cette fonction à chaque mouvement du doigt.
   const murs = maisonsAutour(etat, zone, 1).flatMap((h) => contoursMonde(h));
@@ -243,6 +247,8 @@ export function trierChamp(etat: EtatJeu, cases: Iterable<Case>, culture: IdCult
   res.graines = n * CULTURES[culture].graines;
   if (n) res.jours = rationsDe(Object.fromEntries(Object.entries(CULTURES[culture].recolte).map(([r, q]) => [r, q * n * solMoyen(etat, culture, res.bonnes)])), true);
   res.valide = n >= CHAMP.min && n <= CHAMP.max;
+  const tard = n ? attenteDuChamp({ culture, surface: n, phase: 'friche', fait: 0 }, jourDe(etat)) : null;
+  if (tard) res.tard = tard;
   const principale = [...compte].sort((a, b) => b[1] - a[1])[0]?.[0];
   if (n > CHAMP.max) res.raison = `Ce champ est trop grand : ${CHAMP.max} mètres carrés au plus.`;
   else if (n < CHAMP.min && !res.refusees.length) res.raison = `Un champ demande au moins ${CHAMP.min} mètres carrés.`;
@@ -250,12 +256,19 @@ export function trierChamp(etat: EtatJeu, cases: Iterable<Case>, culture: IdCult
   return res;
 }
 
-/** Le champ a perdu des cases : ce qui y était fait est perdu à proportion, les graines en trop restent à terre. */
-function reduire(m: Monde, p: Parcelle, cases: readonly Vec[]): void {
-  const q: Parcelle = { ...p, ...milieuDe(cases), cases, surface: cases.length, sol: solMoyen(m.etat, p.culture, cases), fait: (p.fait * cases.length) / p.surface };
+/** Le champ a perdu ou retrouvé des cases : ce qui y était fait compte à proportion, les graines en trop restent à terre. */
+function ajuster(m: Monde, p: Parcelle, cases: readonly Vec[], cachees: readonly Vec[]): void {
+  const { cachees: _avant, ...reste } = p;
+  const q: Parcelle = { ...reste, ...milieuDe(cases), cases, surface: cases.length, sol: solMoyen(m.etat, p.culture, cases), fait: (p.fait * cases.length) / p.surface, ...(cachees.length && { cachees }) };
   const graines = Math.min(p.graines, grainesVoulues(q));
   remplacer(m.sim.parcelles, { ...q, graines });
   poserASol(m, 'graines_plants', p.graines - graines, q.x, q.y);
+}
+/** Combien de mètres carrés de champ un sol peint là prendrait : à dire au joueur. `cases` : celles du pinceau du sol (`casesPinceauSol`), d'un demi-mètre. */
+export function champsSous(etat: EtatJeu, cases: Iterable<Vec>): number {
+  const la = new Set([...cases].map((c) => `${Math.floor(c.x)},${Math.floor(c.y)}`));
+  // Une case est prise quand son milieu est peint : la même règle que `couverte`.
+  return (etat.simulation?.parcelles ?? []).reduce((n, p) => n + p.cases.filter((c) => la.has(`${2 * c.x + 1},${2 * c.y + 1}`)).length, 0);
 }
 
 /** Les potagers et les arbres fruitiers posés par le joueur entrent dans la simulation, et en sortent avec leur objet. */
@@ -267,11 +280,16 @@ export function accorderPlantations(m: Monde): void {
   let change = false;
   for (const p of [...m.sim.parcelles]) {
     if (p.exterieurId === undefined) {
-      const cases = p.cases.filter((c) => !couverte(m.etat, c));
-      if (cases.length === p.cases.length) continue;
-      change = true;
-      if (cases.length < CHAMP.min) supprimerParcelle(m, p);
-      else reduire(m, p, cases);
+      const cachees = p.cases.filter((c) => couverte(m.etat, c));
+      // Le chemin gommé, l'objet enlevé, la maison démolie : ses cases lui reviennent.
+      const rendues = p.cachees?.filter((c) => !couverte(m.etat, c)) ?? [];
+      if (!cachees.length && !rendues.length) continue;
+      const perdues = new Set(cachees);
+      const cases = p.cases.filter((c) => !perdues.has(c));
+      const toutes = [...(p.cachees ?? []).filter((c) => !rendues.includes(c)), ...cachees];
+      const visibles = rendues.length ? enRangs([...cases, ...rendues]) : cases;
+      if (visibles.length >= CHAMP.min) [change] = [true, ajuster(m, p, visibles, toutes)];
+      else [change] = [true, supprimerParcelle(m, p)];
       continue;
     }
     const e = objets.get(p.exterieurId);

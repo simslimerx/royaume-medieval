@@ -3,7 +3,7 @@ import { MEUBLES } from '../../src/donnees/meubles';
 import { PORTES } from '../../src/donnees/ouvertures';
 import { envPourHeure } from '../../src/rendu/env';
 import { GRANDEUR, IDS_POSES, IDS_ROLES, POSES, RAYON, ROLES, VARIANTES, creerApparence, creerPersonnage, RAYON_AURA, creerAuraJoueur, dessinerAuraJoueur, dessinerCouverture, dessinerPersonne, habitant, lumierePersonne, ombrePersonne, tenueDe, usagesDe, varianteDe, type OptionsPersonne, type Personne } from '../../src/rendu/personnages';
-import { melangerSquelettes, squelette, type Squelette } from '../../src/rendu/personnages/poses';
+import { FRANCHISSEMENT, melangerSquelettes, phaseEnjamber, squelette, type Squelette } from '../../src/rendu/personnages/poses';
 
 type Mat = [number, number, number, number, number, number];
 
@@ -206,6 +206,29 @@ describe('personnages', () => {
     // Ce qu'on garde d'une pose à l'autre reste plein : au milieu, marcher → porter ressemble à porter.
     const o: OptionsPersonne = { objetPorte: 'sac', phase: 0, pose: 'porter' };
     expect(relever(p, { ...o, de: { pose: 'marcher', phase: 0, k: 0.5 } }).length).toBeCloseTo(relever(p, o).length, -3);
+  });
+
+  it('enjambe sans que les pieds posés glissent, ni se posent sur la clôture', () => {
+    const debout = squelette('debout', 0);
+    for (const t of [0, 1]) for (const c of ['pgx', 'pdx', 'gx', 'dx', 'gy', 'dy', 'x', 'hx'] as const) expect(squelette('enjamber', t)[c], `${c} ${t}`).toBeCloseTo(debout[c], 1);
+    // Position des pieds par rapport à la clôture, en mètres.
+    const pieds = (t: number): number[] => { const s = squelette('enjamber', t); return [s.pgx, s.pdx].map((x) => x * GRANDEUR + (t - 0.5) * FRANCHISSEMENT); };
+    for (const [pied, t0, t1] of [[0, 0.17, 0.53], [1, 0.47, 0.84]] as const) for (let t = t0; t <= t1; t += 0.03) {
+      expect(pieds(t)[pied]).toBeCloseTo(pieds(t0)[pied]!, 6);
+      expect(Math.abs(pieds(t)[pied]!)).toBeGreaterThan(0.25);
+    }
+    expect(phaseEnjamber(-5)).toBe(0);
+    expect(phaseEnjamber(0)).toBe(0.5);
+    expect(phaseEnjamber(0.525, 0.7)).toBeCloseTo(1);
+  });
+
+  it('marche à pas plus courts et plus lents dans l’eau et sur la glace, dans toutes les tenues', () => {
+    for (const pose of ['marcher_gue', 'marcher_glace'] as const) {
+      expect(POSES[pose].avance).toBeLessThan(POSES.marcher.avance!);
+      expect(POSES[pose].duree).toBeGreaterThan(POSES.marcher.duree);
+      for (const role of IDS_ROLES) for (const variante of [0, 1, 2]) expect(relever({ role, graine: 4, variante }, { pose, phase: 0.25 }), role).not.toBe(relever({ role, graine: 4, variante }, { pose: 'marcher', phase: 0.25 }));
+    }
+    expect(squelette('marcher_glace', 0).dy).toBeGreaterThan(squelette('marcher', 0).dy + 0.08);
   });
 
   it('pose l’aura du joueur à part, sur le sol', () => {

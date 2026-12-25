@@ -3,6 +3,10 @@ import { contourMaison, maisonDe } from '../../modele';
 import { aire } from '../../modele/geometrie';
 import type { Vec } from '../../rendu/contrat';
 import { decaler } from '../../rendu/formes';
+import { type ObjetScene } from '../../rendu/contrat';
+import { creerApercuChamp } from '../../rendu/chantiers';
+import { envPourHeure } from '../../rendu/env';
+import { EPOUVANTAIL, casesProtegees } from './lectures';
 import { COTE_DALLE } from '../contrat';
 import { h } from './dom';
 import { type ModeSol, mesuresSol, rondBrosse } from './outils/brosse';
@@ -126,6 +130,50 @@ export function creerCalque(s: Session, calme = false): Calque {
     if (b.devis && b.ici) etiquette({ x: b.ici.x, y: b.ici.y - b.largeur / 2 - camera.metres(16) }, mesuresSol(b.devis).join(' · '));
   };
 
+  let champVu = -1;
+  let champ: readonly ObjetScene[] = [];
+  /** Le champ que l'on peint : cordeau et sillons promis, en rouge ce qui n'ira pas. */
+  const peindreChamp = (dpr: number): void => {
+    const { pinceau: p, camera } = s;
+    if (p.version !== champVu) {
+      champVu = p.version;
+      champ = p.vide ? [] : creerApercuChamp(p.apercu.acceptees, 3, { culture: p.culture, refusees: p.apercu.refusees, valide: p.apercu.possible });
+    }
+    if (!champ.length) return;
+    const o = ecran({ x: 0, y: 0 });
+    const e = camera.vue.echelle;
+    const env = envPourHeure(s.partie.etat.horloge.heure, { pxParM: e * dpr });
+    g.save();
+    g.transform(e, 0, 0, e, o.x, o.y);
+    for (const x of champ) x.dessiner(g, env);
+    g.restore();
+  };
+  /** L'épouvantail que l'on pose ou que l'on a choisi : le rond qu'il garde, et les cases de champ qu'il protège. */
+  const epouvantail = (): Vec | null => {
+    const { apercu } = s.guides;
+    const { etat } = s.partie;
+    if (apercu && s.main?.genre === 'exterieur' && s.main.type === EPOUVANTAIL.type) return apercu.exterieurs.find((x) => x.type === EPOUVANTAIL.type && !etat.exterieurs.includes(x)) ?? null;
+    const c = s.selection.cible;
+    return c?.genre === 'exterieur' ? ((apercu ?? etat).exterieurs.find((x) => x.id === c.exterieurId && x.type === EPOUVANTAIL.type) ?? null) : null;
+  };
+  const garder = (p: Vec): void => {
+    const e = s.camera.vue.echelle;
+    g.beginPath();
+    for (const c of casesProtegees(s.partie.etat, p)) { const q = ecran(c); g.rect(q.x, q.y, e + 0.5, e + 0.5); }
+    g.fillStyle = 'rgba(240,192,74,0.32)';
+    g.fill();
+    const q = ecran(p);
+    for (const [c, ep, tirets] of [[SOMBRE, 4, []], [OR, 2, [8, 6]]] as const) {
+      g.beginPath();
+      g.arc(q.x, q.y, EPOUVANTAIL.rayon * e, 0, 7);
+      g.setLineDash([...tirets]);
+      g.lineWidth = ep;
+      g.strokeStyle = c;
+      g.stroke();
+    }
+    g.setLineDash([]);
+  };
+
   const tracer = (): void => {
     const { trace: t, camera } = s;
     const { visee: v, chaine } = t;
@@ -214,29 +262,6 @@ export function creerCalque(s: Session, calme = false): Calque {
     g.strokeStyle = OR;
     g.stroke();
   };
-  /** Il a besoin de quelque chose : une goutte claire au-dessus de lui. */
-  const appeler = (p: Vec): void => {
-    const q = ecran(p);
-    // Sous un toit fermé, le moteur plante un fanion : le signe se tient au-dessus.
-    const y = q.y - (s.promeneur.horsDeVue ? Math.max(56, 3 * s.camera.vue.echelle) : Math.max(30, 1.1 * s.camera.vue.echelle));
-    g.beginPath();
-    g.moveTo(q.x, y + 21);
-    g.lineTo(q.x - 9, y + 11);
-    g.arc(q.x, y, 14, Math.PI * 0.72, Math.PI * 0.28);
-    g.closePath();
-    g.fillStyle = CREME;
-    g.fill();
-    g.lineWidth = 2.5;
-    g.lineJoin = 'round';
-    g.strokeStyle = '#b8641c';
-    g.stroke();
-    g.fillStyle = '#7a3a12';
-    g.font = '700 18px system-ui, sans-serif';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText('!', q.x, y + 1);
-  };
-
   return {
     element,
     dessiner() {
@@ -246,22 +271,24 @@ export function creerCalque(s: Session, calme = false): Calque {
       const but = s.outil === 'agir' ? s.promeneur.repere() : null;
       const pres = s.camera.vue.echelle >= ECHELLE_TRAVAUX;
       const travaux = pres && s.outil === 'agir' ? s.recolte.travaux : AUCUN;
-      const appel = pres && s.visite && s.recolte.besoin ? s.promeneur.ou() : null;
-      const cle = [travaux, appel?.x, appel?.y, but?.x, but?.y, s.trace.version, vue.cx, vue.cy, vue.echelle, largeur, hauteur, dpr, s.camera.zone.y0, pouls.length, s.brosse.version, s.hauteur, s.materiaux, s.main?.genre];
+      const seme = s.outil === 'terrain' && s.pinceau.travail === 'champ';
+      const garde = s.vit && !s.visite ? epouvantail() : null;
+      const cle = [travaux, seme && s.pinceau.version, garde?.x, garde?.y, s.partie.etat.simulation?.parcelles, but?.x, but?.y, s.trace.version, vue.cx, vue.cy, vue.echelle, largeur, hauteur, dpr, s.camera.zone.y0, pouls.length, s.brosse.version, s.hauteur, s.materiaux, s.main?.genre];
       if (!pouls.length && cle.length === vu.length && cle.every((x, i) => x === vu[i])) return;
       vu = cle;
       const [l, ht] = [Math.round(largeur * dpr), Math.round(hauteur * dpr)];
       if (element.width !== l || element.height !== ht) [element.width, element.height] = [l, ht];
-      const utile = !!but || travaux.length > 0 || !!appel || pouls.length > 0 || s.brosse.restes.length > 0 || s.main?.genre === 'sol' || !!s.trace.visee || s.trace.coins > 0 || s.trace.questions.length > 0;
+      const utile = !!but || travaux.length > 0 || (seme && !s.pinceau.vide) || !!garde || pouls.length > 0 || s.brosse.restes.length > 0 || s.main?.genre === 'sol' || !!s.trace.visee || s.trace.coins > 0 || s.trace.questions.length > 0;
       if (!utile && !plein) return;
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, l, ht);
       plein = utile;
       if (!utile) return;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (seme) peindreChamp(dpr);
+      if (garde) garder(garde);
       travaux.forEach(marquerTravail);
       if (but) marquerBut(but);
-      if (appel) appeler(appel);
       peindreTrait();
       pulser(pouls);
       tracer();

@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Empreintes } from '../../src/jeu/moteur/empreintes';
 import { Foule, type Passant } from '../../src/jeu/moteur/foule';
 import type { Atelier3D } from '../../src/jeu/moteur/gl';
+import { coucher } from '../../src/jeu/moteur/dormeurs';
+import type { EtatJeu } from '../../src/jeu/contrat';
 
 vi.mock('../../src/rendu/nature/traces', async (vrai) => ({ ...(await vrai<object>()), milieuDuTerrain: () => () => ({ neige: 1, glace: 0 }) }));
 
@@ -80,5 +82,34 @@ describe('les pas dans la neige', () => {
     // La neige fond : la place revient au terrain.
     expect(e.suivre({ pistes: [], sentiers: [] }, zone, 32, carte, climat(0), 'a', 3000)).toHaveLength(1);
     expect(e.poses).toHaveLength(0);
+  });
+});
+
+describe('ceux qui dorment', () => {
+  const dort = (id: string, plus: object = {}) => ({ id, x: 10, y: 8, angle: 0, personne: paysan, dessin: { angle: 0, pose: 'dormir_lit' as const, phase: 0.1 }, lieu: 'dedans' as const, maisonId: 'h', meubleId: 'lit1', ...plus });
+  const etat = { meubles: [{ id: 'lit1', type: 'baldaquin', modele: 0, graine: 1, maisonId: 'h', x: 0, y: 0, angle: 0 }] } as unknown as EtatJeu;
+  it('au lit : le lit reste où il est, chacun a sa place dedans', () => {
+    const [a, b] = coucher(etat, [dort('a'), dort('b')]);
+    expect([a!.x, a!.y]).toEqual([10, 8]);
+    expect(a!.lit!.x).toBeLessThan(0);
+    expect(b!.lit!.x).toBeGreaterThan(0);
+    expect(a!.lit!.tous).toHaveLength(2);
+    const f = new Foule(outils);
+    f.suivre([a!], vue, 40, 1, 0, 0, 0, { dx: 0.3, dy: 0.4 }, () => false);
+    expect(f.vus).toHaveLength(1);
+    // La place à repeindre tient tout le lit.
+    expect(f.vus[0]!.zone.x1 - f.vus[0]!.zone.x0).toBeGreaterThan(Math.hypot(1.85, 2.3));
+    expect(f.parts.ombres[1]).toBe(0);
+  });
+  it('sous une hutte : la tête au fond, et le joueur se devine à travers les branches', () => {
+    const [a] = coucher(etat, [dort('a', { abri: 'objet1', meubleId: 'objet1', lieu: 'dehors', angle: Math.PI / 2, dessin: { angle: Math.PI / 2, pose: 'dormir', phase: 0 } })]);
+    expect(a!.dessin.angle).toBeCloseTo(0);
+    const f = new Foule(outils);
+    suivre(f, [a!]);
+    expect(f.vus[0]).toMatchObject({ couvert: 1, direct: false });
+  });
+  it('laisse les autres tels quels', () => {
+    const l = [passant(5)];
+    expect(coucher(etat, l)).toBe(l);
   });
 });

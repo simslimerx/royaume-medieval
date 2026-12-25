@@ -2,6 +2,7 @@ import { SOLS } from '../../../donnees/materiaux';
 import { type Case, type DevisSol, PINCEAUX_SOL, RAISONS_PONT, RAISONS_SOL, type ResultatDetaille, casesPinceauSol, devisSol, gommerSol, peindreSol, remplirSol, solPeintEn } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
 import { COTE_DALLE, type EtatJeu } from '../../contrat';
+import { champsSous } from '../lectures';
 import type { Session } from '../session';
 import type { GesteOutil } from './types';
 
@@ -33,6 +34,10 @@ export class Brosse {
   ici: Vec | null = null;
   /** Ce que donnerait le trait en cours, ou null s'il n'y en a pas. */
   devis: DevisSol | null = null;
+  /** Mètres carrés de champ pris par le dernier trait fini. */
+  pris = 0;
+  /** Mètres carrés de champ que le trait en cours recouvrirait. */
+  champ = 0;
   /** Augmente quand le dessin doit être refait. */
   version = 0;
   /** Traits finis, montrés tels quels tant que le moteur n'a pas peint leur sol : sans eux, l'herbe reviendrait un instant. */
@@ -78,6 +83,7 @@ export class Brosse {
     const debut = performance.now();
     this.change = false;
     this.devis = devisSol(this.base, this.cases.values(), this.mode === 'gommer' ? null : this.sol, this.options);
+    this.champ = this.mode === 'peindre' ? champsSous(this.base, this.devis.acceptees.filter((c) => !c.lieu)) : 0;
     this.version++;
     this.repos = (Math.min(200, 4 * (performance.now() - debut)) - 16) / 1000;
   }
@@ -91,6 +97,7 @@ export class Brosse {
   }
   /** Le trait est entré dans la partie : il reste montré. */
   laisser(etat: EtatJeu, cases: readonly Case[], t: number): void {
+    this.pris = this.mode === 'peindre' ? champsSous(etat, cases.filter((c) => !c.lieu)) : 0;
     this.restes.push({ mode: this.mode, sol: this.sol, cases });
     this.attendu = { dallages: etat.dallages, maisons: etat.maisons, fin: t + RESTE_MAX };
     this.version++;
@@ -151,6 +158,13 @@ export function toucherSol(s: Session, ecran: Vec): void {
   peindreTrait(s, () => b.passer(p, p));
 }
 
+/** Un sol peint sur un champ : le joueur le sait tout de suite, pendant qu'il peut encore annuler. */
+export function direPris(s: Session): void {
+  const { pris } = s.brosse;
+  s.brosse.pris = 0;
+  if (pris) s.avis(`${nombre(pris)}\u00a0m² de ton champ passent sous ce sol. Annuler les rend.`, 'limite', true);
+}
+
 /** Un trait complet : du début au pas d'annulation. */
 function peindreTrait(s: Session, passer: () => void): void {
   s.brosse.commencer(s.partie.etat);
@@ -168,7 +182,10 @@ function conclure(s: Session, base: EtatJeu): void {
   if (r?.ok && r.etat === base && b.mode === 'gommer') s.avis(RAISONS_SOL.vide);
   else if (r) {
     appliquer(s, r, base);
-    if (r.ok && r.etat !== base) b.laisser(s.partie.etat, cases, performance.now());
+    if (r.ok && r.etat !== base) {
+      b.laisser(s.partie.etat, cases, performance.now());
+      direPris(s);
+    }
   }
 }
 
@@ -214,5 +231,5 @@ export function consigneSol(b: Brosse, coins = 0): string {
   const nom = SOLS[b.sol]?.nom ?? 'Sol';
   if (coins && !b.devis) return `${nom} : touche le point suivant.`;
   if (!b.devis) return b.mode === 'gommer' ? CONSIGNES.gommer : `${nom} : ${CONSIGNES[b.mode]}`;
-  return [b.mode === 'gommer' ? 'À effacer' : nom, ...mesuresSol(b.devis)].join(' · ');
+  return [b.mode === 'gommer' ? 'À effacer' : nom, ...mesuresSol(b.devis), ...(b.champ ? [`recouvre ${nombre(b.champ)}\u00a0m² de champ`] : [])].join(' · ');
 }

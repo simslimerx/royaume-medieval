@@ -33,7 +33,8 @@ class Trait implements GesteOutil {
     s.pinceau.ici = null;
     s.pinceau.suivre(s.partie.etat);
     const { raison } = s.pinceau.apercu;
-    if (garder && raison) s.avis(raison, 'limite');
+    // Pour un champ, le bandeau dit déjà pourquoi.
+    if (garder && raison && s.pinceau.travail !== 'champ') s.avis(raison, 'limite');
     s.version++;
   }
   finir(): void {

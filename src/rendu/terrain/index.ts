@@ -52,3 +52,7 @@ export { type OptionsRepousse, type ZoneNue, zoneDepuisMasque } from './repousse
  */
 export const dessinerRepousse = (ctx: Toile, zone: ZoneNue | Masque, repousse: number, x: number, y: number, largeur: number, hauteur: number, options: OptionsRepousse): void =>
   peindreRepousse(dessinerTerrain, ctx, zone, repousse, x, y, largeur, hauteur, options);
+export {
+  type FilonVu, type OptionsPorteRoche, type OptionsRoche, type OptionsSousRoche, clesRoche, contourCases,
+  dessinerPorteRoche, dessinerProjetsRoche, dessinerRocheDehors, dessinerSousRoche, lumieresRoche,
+} from './roche';

@@ -28,7 +28,21 @@ page.reculer() || fermerRoyaume();         // Échap et retour du téléphone
 - Tant que `besoinsActifs(etat)` est faux (`vue.vit`), ni jauges, ni santé, ni lits à compter.
 - Le temps continue quand la page est ouverte (décision du créateur) : ne pas le mettre en pause.
 
-## Lettre (pas encore branchée : aucune lettre n'arrive avant l'étape des visites)
+## Gens et Commerce (branchés dans `../application.ts`)
+
+```ts
+agir(commande) { … },                      // toutes les commandes passent par ici : `partie.vivre(r.etat)`, sans pas d'annulation. La page affiche `avis` ou `raison`
+zoner(travaux, depuis, rendre) { … },      // choisir un coin sur la carte (`../dictee.ts`) : la page se ferme, se rouvre sur Gens, puis `rendre(zone ou null)`
+commerce: { lire: lireCommerce, echanger, nourriture: nourritureApres },
+page.ouvrir(etat, 'Gens', { ecran: 'travaux' | 'salaire' | 'renvoyer' | 'avis', id }); // droit sur ce qui concerne quelqu'un, ou un babillard
+```
+- `page.reculer()` quitte aussi un écran intérieur (travaux, salaire, avis) : ne rien changer à Échap ni au retour du téléphone.
+- Les champs de nombre arrêtent leurs touches : les raccourcis du jeu ne se déclenchent pas pendant la saisie.
+- `passants` : tous les `libre`, dont le journalier et le marchand ; ceux qui cherchent du travail (`candidat`) sont montrés à part.
+- En Agir, les mêmes choses se touchent sur la carte : `../fiches.ts` (`ficheOuvrier`, `ficheMarchand`, `ficheBabillard`) ; `fichePour` adresse la carte d'un arbre ou d'un chantier à quelqu'un d'autre.
+- La couleur d'un babillard vient de sa graine (`peindreBabillard`), qui est déjà enregistrée et dessinée.
+
+## Lettre (branchée : `ouvrirLettre` dans `../application.ts`, annonce dans `../vie.ts`)
 
 ```ts
 const lettre = creerVueLettre({

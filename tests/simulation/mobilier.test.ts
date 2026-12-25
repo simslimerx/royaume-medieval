@@ -1,0 +1,153 @@
+import { describe, expect, it } from 'vitest';
+import type { EtatJeu } from '../../src/jeu/contrat';
+import { coutMeuble } from '../../src/economie';
+import * as M from '../../src/modele';
+import * as S from '../../src/simulation';
+import type { MeubleEtal } from '../../src/simulation';
+import { MOBILIER } from '../../src/simulation/donnees/commerce';
+import { avecAccueil as avec, brancher, ok, pret, refus } from './joueur';
+import { verifierComptes } from './verifier';
+import { tracerPiece } from '../modele/outils';
+
+brancher();
+type Pt = { x: number; y: number };
+/** Une maison finie de 4 m sur 4, meublée, et les réglages voulus. */
+const chezMoi = (types: readonly string[] = ['paillasse', 'panier'], actif = true): { e: EtatJeu; o: Pt; ids: string[] } => {
+  const { e: e0, d } = avec();
+  const o = { x: d.x + 24, y: d.y + 14 };
+  let e = ok(tracerPiece(e0, o, { x: o.x + 4, y: o.y + 4 })).etat;
+  e = ok(M.poserOuvertureAuPoint(e, 'porte', { x: o.x + 2, y: o.y + 4 }, 1)).etat;
+  types.forEach((type, i) => { e = ok(M.poserMeuble(e, { type, point: { x: o.x + 0.8 + (i % 3) * 1.2, y: o.y + 1.2 + Math.floor(i / 3) * 1.6 } })).etat; });
+  e = pret(e);
+  if (actif) e = ok(S.activerMobilier(e)).etat;
+  return { e, o, ids: e.meubles.map((m) => m.id) };
+};
+const bourse = (e: EtatJeu, pieces: number): EtatJeu => ({ ...e, simulation: { ...e.simulation!, pieces } });
+/** Avance jusqu'à ce que le marchand tienne son étal, et amène le joueur devant lui. */
+const auMarche = (e: EtatJeu): EtatJeu => {
+  const la = (x: EtatJeu) => x.simulation!.personnes.find((p) => p.etal?.etape === 'tenir');
+  for (let i = 0; i < 24 * 12 && !la(e); i++) e = S.avancer(e, 1);
+  const p = la(e)!;
+  return { ...e, simulation: { ...e.simulation!, personnes: e.simulation!.personnes.map((q) => (q.id === S.ID_JOUEUR ? { ...q, x: p.x, y: p.y + 1.8, chemin: [], activite: { genre: 'oisif', etape: 'faire' } } : q)) } };
+};
+const relue = (e: EtatJeu): EtatJeu => ok(M.deserialiser(M.serialiser(e)) as { ok: true; etat: EtatJeu }).etat;
+
+describe('ranger et ressortir', () => {
+  it('sans le réglage, rien de tout cela n’existe', () => {
+    const { e, ids } = chezMoi(undefined, false);
+    refus(S.rangerMeuble(e, ids[0]!));
+    expect(S.reserveDeMeubles(e)).toBeNull();
+    expect(S.prixDuMeuble(e, ids[0]!)).toBeNull();
+    expect(S.lireCommerce(e)!.meubles).toBeUndefined();
+  });
+  it('rangé, un lit ne compte plus ; ressorti, on le porte à sa place et il garde sa finition', () => {
+    const { e: e0, o, ids } = chezMoi(['paillasse', 'panier', 'paillasse']);
+    let e: EtatJeu = { ...e0, simulation: { ...e0.simulation!, faits: e0.simulation!.faits!.map((f) => (f.id === ids[0] ? { ...f, qualite: 0.8, finition: 'huile' as const } : f)) } };
+    expect(S.couchages(e)).toBe(2);
+    expect(S.peutRanger(e, ids[0]!)).toEqual({ possible: true });
+    e = ok(S.rangerMeuble(e, ids[0]!)).etat;
+    expect(e.meubles.map((m) => m.id)).toEqual(ids.slice(1));
+    expect(S.couchages(e)).toBe(1);
+    const r = S.reserveDeMeubles(e)!;
+    expect(r.meubles).toHaveLength(1);
+    expect(r.place).toBeCloseTo(16 * MOBILIER.grenier, 5);
+    expect(r.pris).toBeGreaterThan(1);
+    e = S.avancer(e, 24);
+    expect(e.simulation!.bilan.rendu).toEqual({});
+    expect(relue(e).simulation).toEqual(e.simulation);
+    e = ok(S.ressortirMeuble(e, ids[0]!, { x: o.x + 1, y: o.y + 2.6 })).etat;
+    expect(e.meubles.at(-1)!.id).toBe(ids[0]);
+    e = S.avancer(e, 0.05);
+    expect(S.chantierDe(e, ids[0]!)).toMatchObject({ etape: 'pose', materiaux: [] });
+    expect(S.reserveDeMeubles(e)!.meubles[0]!.sorti).toBe(true);
+    for (let i = 0; i < 24 && !S.estFait(e, ids[0]!); i++) e = S.avancer(e, 1);
+    expect(S.faitDe(e, ids[0]!)).toMatchObject({ qualite: 0.8, finition: 'huile' });
+    expect(S.reserveDeMeubles(e)!.meubles).toEqual([]);
+    expect(S.couchages(e)).toBe(2);
+    verifierComptes(e);
+  });
+  it('ranger puis annuler temps arrêté ne coûte ni temps ni travail', () => {
+    const { e, ids } = chezMoi();
+    const r = ok(S.rangerMeuble(e, ids[0]!)).etat;
+    const f = S.avancer({ ...r, meubles: e.meubles }, 0.02);
+    expect(f.simulation!.chantiers).toEqual([]);
+    expect(f.simulation!.ranges).toEqual([]);
+    expect(S.estFait(f, ids[0]!)).toBe(true);
+  });
+  it('ressortir puis annuler : il reste rangé', () => {
+    const { e, o, ids } = chezMoi();
+    const r = S.avancer(ok(S.rangerMeuble(e, ids[0]!)).etat, 1);
+    const s = S.avancer(ok(S.ressortirMeuble(r, ids[0]!, { x: o.x + 1, y: o.y + 2.6 })).etat, 0.02);
+    const f = S.avancer({ ...s, meubles: r.meubles }, 24);
+    expect(f.simulation!.chantiers).toEqual([]);
+    expect(f.simulation!.ranges).toHaveLength(1);
+    expect(f.simulation!.bilan.rendu).toEqual({});
+  });
+  it('refuse un feu, un chat, un meuble pas fini, et quand il n’y a plus de place ou pas de toit', () => {
+    const { e, ids } = chezMoi(['foyer', 'chat', 'paillasse', 'paillasse', 'paillasse', 'paillasse']);
+    expect(refus(S.rangerMeuble(e, ids[0]!))).toMatch(/bâti sur place/);
+    refus(S.rangerMeuble(e, ids[1]!));
+    let f = e;
+    const raisons: string[] = [];
+    for (const id of ids.slice(2)) { const r = S.rangerMeuble(f, id); if (r.ok) f = r.etat; else raisons.push(refus(r)); }
+    expect(raisons.length).toBeGreaterThan(0);
+    expect(raisons[0]).toMatch(/plus de place/);
+    const { d } = avec();
+    const nu = ok(S.activerMobilier(avec().e)).etat;
+    const dehors = ok(M.poserMeuble(nu, { type: 'souche', point: { x: d.x + 20, y: d.y + 20 } })).etat;
+    expect(refus(S.rangerMeuble(dehors, dehors.meubles[0]!.id))).toMatch(/pas encore fait/);
+    expect(refus(S.rangerMeuble(pret(dehors), dehors.meubles[0]!.id))).toMatch(/maison couverte/);
+  });
+});
+
+describe('acheter et vendre', () => {
+  it('le marchand apporte trois meubles de son niveau, toujours les mêmes ; on en achète un, on le pose', () => {
+    let e = auMarche(bourse(chezMoi().e, 300));
+    const v = S.lireCommerce(e)!;
+    expect(v.meubles).toHaveLength(MOBILIER.nombre);
+    const n = S.niveauDuMarchand(S.richesseDe(e));
+    for (const x of v.meubles!) expect(x.prix).toBeGreaterThanOrEqual(coutMeuble(x.type).total);
+    expect(n).toBeGreaterThanOrEqual(2);
+    expect(relue(e).simulation).toEqual(e.simulation);
+    const x = [...v.meubles!].sort((a: MeubleEtal, b: MeubleEtal) => a.prix - b.prix)[0]!;
+    refus(S.acheterMeuble(bourse(e, x.prix - 1), x.id));
+    const avant = e.simulation!.pieces;
+    e = ok(S.acheterMeuble(e, x.id)).etat;
+    expect(e.simulation!.pieces).toBeCloseTo(avant - x.prix, 6);
+    expect(S.lireCommerce(e)!.meubles).toHaveLength(MOBILIER.nombre - 1);
+    expect(S.reserveDeMeubles(e)!.meubles.map((m) => m.id)).toEqual([x.id]);
+    refus(S.acheterMeuble(e, x.id));
+    verifierComptes(e);
+  });
+  it('vend un meuble posé ou rangé, dans la limite de sa bourse ; revendre ne rapporte jamais plus que fabriquer', () => {
+    const { e: e0, ids } = chezMoi(['coffre', 'panier']);
+    let e = auMarche(e0);
+    const prix = S.prixDuMeuble(e, ids[0]!)!;
+    expect(prix).toBeGreaterThan(0);
+    expect(prix).toBeLessThan(coutMeuble('coffre').total);
+    const avant = e.simulation!.pieces;
+    e = ok(S.vendreMeuble(e, ids[0]!)).etat;
+    expect(e.simulation!.pieces - avant).toBe(prix);
+    expect(e.meubles.map((m) => m.id)).toEqual([ids[1]]);
+    const reprise = S.lireCommerce(e)!.meubles!.at(-1)!;
+    expect(reprise.prix).toBeGreaterThan(prix);
+    e = ok(S.rangerMeuble(e, ids[1]!)).etat;
+    const vendu = ok(S.vendreMeuble(e, ids[1]!)).etat;
+    expect(vendu.simulation!.ranges).toEqual([]);
+    // « Annuler » une vente ne rend pas le meuble : il serait à refaire.
+    const annule = S.avancer({ ...vendu, meubles: e0.meubles }, 0.05);
+    expect(S.chantierDe(annule, ids[0]!)).toMatchObject({ etape: 'ouvrage' });
+    verifierComptes(vendu);
+  });
+  it('rien à en tirer s’il a été posé gratuitement ; rien à faire quand il n’est pas là', () => {
+    const { e: e0, ids } = chezMoi(['coffre']);
+    expect(refus(S.vendreMeuble(e0, ids[0]!))).toMatch(/pas là/);
+    const e = auMarche(e0);
+    const offert = { ...e, simulation: { ...e.simulation!, faits: e.simulation!.faits!.map((f) => ({ ...f, offert: true as const })) } };
+    expect(refus(S.vendreMeuble(offert, ids[0]!))).toMatch(/rien coûté/);
+  });
+  it('un domaine plus riche attire de plus beaux meubles', () => {
+    const niveaux = [0, 400, 3000, 200_000].map(S.niveauDuMarchand);
+    expect(niveaux).toEqual([2, 3, 5, 9]);
+  });
+});

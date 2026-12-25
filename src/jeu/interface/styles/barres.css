@@ -155,3 +155,54 @@
   .heure { padding: 0 4px; }
   .heure > span:last-child { min-width: 46px; font-size: 14px; }
 }
+
+/* Le devis, sous la consigne : une image, un nombre, et ce qui manque. */
+.consigne .dit { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.devis { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px; line-height: 1.15; }
+.puce { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.puce .image-res { width: 20px; height: 20px; }
+.puce.manque > :is(b, span) { color: #ffb39e; }
+.raison-devis { flex-basis: 100%; font-size: 12.5px; }
+
+/* Les jauges du personnage : cinq petits traits sous la bande, à gauche. */
+.vie { position: absolute; left: calc(6px + env(safe-area-inset-left)); top: calc(56px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 7px; height: 48px; padding: 0 12px 0 9px; border-radius: 12px; background: var(--verre); }
+.vie .icone { width: 20px; height: 20px; }
+.barres-vie { display: flex; gap: 4px; height: 24px; }
+.barres-vie > span { display: flex; align-items: flex-end; width: 6px; border-radius: 3px; background: color-mix(in srgb, var(--trait) 55%, transparent); overflow: hidden; }
+.barres-vie i { display: block; width: 100%; border-radius: 3px; background: #6d8f3c; }
+.barres-vie i.gene { background: #c07f22; }
+.barres-vie i.mal { background: var(--accent); }
+.messages-vie { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 100%; }
+.messages-vie:not(:has(> :not([hidden]))) { display: none; }
+.messages-vie > button { pointer-events: auto; display: flex; align-items: center; gap: 9px; max-width: 420px; min-height: 44px; padding: 6px 14px; border-radius: 14px; background: var(--carte); border: 1px solid var(--trait); font-size: 14px; line-height: 1.25; text-align: left; }
+.messages-vie .icone { width: 22px; height: 22px; }
+.messages-vie > .alerte-grave { border: 2px solid var(--accent); font-weight: 600; }
+.messages-vie > .alerte-grave .icone { color: var(--accent); }
+.messages-vie > .alerte-grave > span { flex: 1; }
+.messages-vie > .alerte-grave > b { flex: none; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.messages-vie > .alerte-grave.douce { border-width: 1px; font-weight: 500; }
+.messages-vie > :is(.annonce-lettre, .annonce-visiteur) { font: 600 16px var(--serif); }
+/* Debout, les annonces passent sous les jauges ; couché, il y a la place à côté. */
+@media (orientation: portrait) { .vie:not([hidden]) ~ .annonces { top: calc(110px + env(safe-area-inset-top)); } }
+@media (orientation: landscape) and (max-width: 1000px) { .vie:not([hidden]) ~ .annonces { left: 128px; } }
+/* Couché, le bandeau et son devis ne tiennent pas dans la barre du haut : ils passent dessous. */
+@media (orientation: landscape) and (max-width: 1100px) { .haut.avec-bande .consigne { position: absolute; top: calc(58px + env(safe-area-inset-top)); left: calc(6px + env(safe-area-inset-left)); max-width: 340px; padding: 5px 14px; } .haut.avec-bande:has(.consigne:not([hidden])) ~ .annonces { top: calc(112px + env(safe-area-inset-top)); } }
+@media (orientation: portrait) { .haut:has(.devis:not([hidden])) ~ .annonces { top: calc(134px + env(safe-area-inset-top)); } }
+/* « Trop tard pour semer… » : la phrase, et les deux réponses. */
+.offre-tard { pointer-events: auto; display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; max-width: 420px; padding: 8px 8px 8px 14px; border: 1px solid var(--trait); border-radius: 14px; background: var(--carte); font-size: 14px; line-height: 1.25; }
+.offre-tard > span { grid-column: 1 / -1; }
+.offre-tard > button { min-height: 44px; padding: 0 14px; border-radius: 10px; font-weight: 600; }
+.offre-tard > button:not(.principal) { border: 1px solid var(--trait); }
+/* Choisir un coin sur la carte, ou montrer un travail à quelqu'un. */
+.dictee { pointer-events: auto; display: flex; flex-wrap: wrap; gap: 6px 10px; padding: 8px 8px 8px 14px; border: 1px solid var(--trait); border-radius: 14px; background: var(--carte); font-size: 14px; line-height: 1.25; width: min(380px, calc(100vw - 24px)); }
+.dictee[hidden] { display: none; }
+.dictee > span { flex: 1 0 100%; }
+.dictee > button { flex: 1; min-height: 44px; padding: 0 14px; border-radius: 10px; font-weight: 600; }
+.dictee > button:not(.principal) { border: 1px solid var(--trait); }
+.dictee > button[hidden] { display: none; }
+.dictee > button:disabled { opacity: 0.45; }
+.offre-tard > button[hidden] { display: none; }
+.messages-vie > .autres-annonces { min-height: 44px; padding: 0 16px; font-weight: 600; font-size: 13.5px; }
+.messages-vie > button[hidden] { display: none; }
+.haut:has(.consigne:not([hidden])) ~ .annonces.annonces { top: max(calc(66px + env(safe-area-inset-top)), var(--sous-consigne, 0px)); }
+.raison-devis.hiver { color: #ffc9a0; font-weight: 600; }

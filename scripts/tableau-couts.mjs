@@ -181,11 +181,21 @@ try {
   const estHaie = ([id, f]) => f.categorie === 'cloture' && R.RECETTES_EXTERIEUR[id].materiaux.graines_plants;
   ecrire('## La végétation', `Chaque plante posée consomme des graines ou des plants. ${TRACES}`);
   dehors(Object.fromEntries(tout.filter((e) => jardin(e) || estHaie(e))));
+  // Les anciennes routes ne se posent plus : un chemin est un sol peint.
   const estRoute = ([, f]) => f.categorie === 'route';
-  ecrire('## Les routes', 'Elles se tracent au doigt. Le prix est celui d’un mètre de long, sur toute la largeur de la route.');
-  dehors(Object.fromEntries(tout.filter(estRoute)));
   ecrire('## Le mobilier urbain, les lumières et les clôtures', TRACES);
   dehors(Object.fromEntries(tout.filter((e) => bati(e) && !estHaie(e) && !estRoute(e))));
+
+  // ------------------------------------------------------------ Chemins, ponts et portails
+  ecrire('## Chemins, ponts et portails');
+  ecrire('### Chemins', 'Un chemin est un sol peint dehors. Il se paie au mètre carré, au même prix que dans la maison : voir « Sols », plus bas.');
+  ecrire('### Ponts', 'Le pont se paie au mètre carré de tablier, et **le sol qu’il porte s’ajoute**. La terre, le gravier et les planchers passent sur un pont de bois, les autres sols sur un pont de pierre.');
+  tableau(['Pont (le m²)', 'Recette', 'Coût:'], Object.entries(R.RECETTES_PONTS).map(([id, r]) => [`Pont de ${id}`, recetteEnClair(r), pieces(coutRecette(r).total)]));
+  ecrire('Avec son sol, pour un pont de 2 mètres de large :');
+  tableau(['Sol', 'Pont', 'Le mètre:', '8 m de long:'], Object.values(SOLS).map((m) => ({ m, un: eco.coutPont(m.id, 1, 2).total })).sort((a, b) => a.un - b.un).map(({ m, un }) => [m.nom, eco.structureDuPont(m.id), pieces(un), pieces(un * 8)]));
+  ecrire('### Portails de clôture', 'À la pièce, poteaux compris, quelle que soit la largeur. Le premier dessin est celui de la clôture.');
+  const FACONS = { perches: 'À perches', lattes: 'À lattes', planches: 'En planches', barreaux: 'À barreaux', grille: 'En fer forgé', pieux: 'En pieux', claie: 'En claie' };
+  tableau(['Façon', 'Recette', 'Coût:'], Object.entries(R.RECETTES_PORTAILS).map(([id, r]) => ({ id, r, c: coutRecette(r).total })).sort((a, b) => a.c - b.c).map(({ id, r, c }) => [FACONS[id], recetteEnClair(r), pieces(c)]));
 
   // ------------------------------------------------------------ Maison
   ecrire('## Construire une maison');
@@ -195,7 +205,10 @@ try {
   };
   materiaux('Murs extérieurs', 'Au mètre. Le mur se compte plein, même derrière une porte ou une fenêtre.', MURS, Object.entries(R.RECETTES_MURS).map(([id, r]) => [id, r.exterieur]));
   materiaux('Murs entre deux pièces', 'Au mètre. Ils sont plus minces, et ne se paient qu’une fois pour les deux pièces.', MURS, Object.entries(R.RECETTES_MURS).map(([id, r]) => [id, r.cloison]));
-  materiaux('Sols', 'Au mètre carré.', SOLS, Object.entries(R.RECETTES_SOLS));
+  ecrire('### Murets et rangées de poteaux', 'Au mètre. Un muret coûte le tiers du mur du dehors, une rangée de poteaux le quart. Un mur libre, qui ne ferme aucune pièce, coûte le prix d’un mur du dehors.');
+  tableau(['Matériau', 'Niv.:', 'Muret:', 'Poteaux:'], Object.values(MURS).map((m) => ({ ...m, a: coutRecette(eco.recetteMur(m.id, 'muret')).total, b: coutRecette(eco.recetteMur(m.id, 'poteaux')).total })).sort((x, y) => x.niveau - y.niveau || x.a - y.a).map((m) => [m.nom, m.niveau, pieces(m.a), pieces(m.b)]));
+  ecrire('### Passage sans porte', `À la pièce : ${recetteEnClair(R.RECETTE_PASSAGE)}, soit ${pieces(coutRecette(R.RECETTE_PASSAGE).total)} pièces. C’est le linteau et ses montants ; le mur se compte plein.`);
+  materiaux('Sols', 'Au mètre carré, le même prix dans la maison et dehors.', SOLS, Object.entries(R.RECETTES_SOLS));
   materiaux('Toits', 'Au mètre carré de maison couverte, charpente comprise.', TOITS, Object.entries(R.RECETTES_TOITS));
   for (const [type, titre] of [['porte', 'Portes'], ['fenetre', 'Fenêtres']]) {
     const choix = Object.values(OUVERTURES).filter((o) => o.type === type);
@@ -209,7 +222,7 @@ try {
     if (p.poste === 'cloison') return `${MURS[p.materiau].nom}, entre pièces`;
     if (p.poste === 'sol') return `Sol : ${SOLS[p.materiau].nom.toLowerCase()}`;
     if (p.poste === 'toit') return `Toit : ${TOITS[p.materiau].nom.toLowerCase()}`;
-    return OUVERTURES[p.materiau].nom;
+    return p.materiau === eco.PASSAGE ? 'Passage sans porte' : OUVERTURES[p.materiau].nom;
   };
   for (const { plan, d, meubles } of devis) {
     ecrire(`### ${plan.nom}`, `Niveau ${plan.niveau}, ${nombre(d.surface, 0)} m², chantier de ${joursEnClair(d.joursChantier)}.`);

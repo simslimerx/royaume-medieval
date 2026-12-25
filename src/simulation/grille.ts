@@ -3,8 +3,8 @@ import { type Gue, gueSous, guesDe } from '../carte/gues';
 import { ficheExterieur } from '../donnees/exterieur';
 import { SOLS as SOLS_PEINTS } from '../donnees/materiaux';
 import { MEUBLES } from '../donnees/meubles';
-import { COTE_DALLE, type Dallage, type EtatJeu, type ExterieurPose, type MeublePose, type PontPose, type TracePose } from '../jeu/contrat';
-import { type PlanMaison, acceptePortail, boiteDallage, carteDe, climatDe, contoursMonde, empriseObjet, estHalle, estMeubleMural, morceauxCloture, placerOuvertures, pontsPraticables, portailsPlaces, poseMonde, segmentsMur, tailleMeuble, versMonde } from '../modele';
+import { COTE_DALLE, type EtatJeu, type ExterieurPose, type MeublePose, type PontPose, type TracePose } from '../jeu/contrat';
+import { type OuverturePlacee, type PlanMaison, type SegmentMur, acceptePortail, boiteDallage, carteDe, climatDe, contoursMonde, empriseObjet, estHalle, estMeubleMural, morceauxCloture, placerOuvertures, portailsPlaces, poseMonde, segmentsMur, tailleMeuble, versMonde } from '../modele';
 import { batis as batisDe, boiteMaison } from '../modele/etat';
 import { contient, projeter } from '../modele/geometrie';
 import { batisAutour, boiteTrace, elargir, meublesDeMaison, meublesDehorsAutour, objetsAutour, tracesAutour } from '../modele/index-spatial';
@@ -17,6 +17,9 @@ import { estDebout, estFait } from './bati';
 import type { Parcelle } from './contrat';
 import { CLOTURES_BASSES, DETOUR, GEL_PORTEUR, MARCHE } from './donnees/travaux';
 import type { Porte } from './portes';
+import { MARCHE_ROCHE } from './donnees/montagne';
+import { creuseDe, cleRoche, estRoche, facadesDe, voisines } from './roche';
+import { familleDe, memePlace, plagesCouvertes, pontsEnService, solsEnService } from './troncons';
 
 /**
  * Où l'on peut marcher : une grille de 1 m, calculée par tuiles de 32 m à la première visite et gardée tant que rien n'y change.
@@ -154,12 +157,35 @@ function unir(g: Grille, unions: Map<number, number>, passages: readonly { a: Ve
   }
   return unions;
 }
+/** Une galerie qui traverse la montagne réunit ses deux versants. */
+function percer(g: Grille, unions: Map<number, number>): Map<number, number> {
+  const { cases } = creuseDe(g.etat);
+  const r = regionsDe(g);
+  const vues = new Set<string>();
+  for (const [cle, c] of cases) {
+    if (vues.has(cle)) continue;
+    let premiere = 0;
+    const suite = new Map([[cle, { x: c.x, y: c.y }]]);
+    for (const [k, q] of suite) {
+      vues.add(k);
+      for (const v of voisines(q)) {
+        const u = cleRoche(v.x, v.y);
+        if (cases.has(u)) { suite.set(u, v); continue; }
+        const n = dedans(g, v.x, v.y) ? r[v.y * g.cote + v.x]! : 0;
+        if (!n) continue;
+        if (!premiere) premiere = racine(unions, n);
+        else if (racine(unions, n) !== racine(unions, premiere)) unions.set(racine(unions, n), racine(unions, premiere));
+      }
+    }
+  }
+  return unions;
+}
 /** Faux si l'eau ou la montagne séparent à coup sûr deux cases, ponts compris (et gués, s'ils sont ouverts). Vrai ne promet rien : un mur ou un rocher peuvent encore gêner. */
 export function peutEtreRelie(g: Grille, a: number, b: number, gues = false): boolean {
   const r = regionsDe(g);
   if (!r[a] || !r[b]) return true; // sur un pont
   if (r[a] === r[b]) return true;
-  g.unions ??= unir(g, new Map(), pontsPraticables(g.etat));
+  g.unions ??= percer(g, unir(g, new Map(), pontsEnService(g.etat)));
   const u = gues ? (g.unionsGues ??= unir(g, new Map(g.unions), guesDe(g.carte))) : g.unions;
   return racine(u, r[a]!) === racine(u, r[b]!);
 }
@@ -189,13 +215,13 @@ export function grilleDe(etat: EtatJeu, labours?: Labours): Grille {
   const e = d?.etat;
   if (
     d && e && d.carte === carte && e.maisons === etat.maisons && e.enceintes === etat.enceintes && e.exterieurs === etat.exterieurs && e.meubles === etat.meubles && e.traces === etat.traces && e.dallages === etat.dallages && e.ponts === etat.ponts &&
-    e.carte!.sauvages === etat.carte!.sauvages && e.simulation?.faits === etat.simulation?.faits && e.simulation?.batis === etat.simulation?.batis && d.labours.texte === labours.texte && d.glace === glace
+    e.carte!.sauvages === etat.carte!.sauvages && e.simulation?.faits === etat.simulation?.faits && e.simulation?.batis === etat.simulation?.batis && e.simulation?.ouvrages === etat.simulation?.ouvrages && e.simulation?.montagne?.creusees === etat.simulation?.montagne?.creusees && d.labours.texte === labours.texte && d.glace === glace
   ) return d;
   const nb = Math.ceil(carte.cote / T);
   const meme = d?.carte === carte ? d : null;
   derniere = {
     etat, carte, cote: carte.cote, nb, tuiles: new Array<Tuile | undefined>(nb * nb), liens: null, unions: null, unionsGues: null, labours, glace, suivi: null,
-    ponts: pontsPraticables(etat).map((p) => `${p.id}:${p.a.x},${p.a.y},${p.b.x},${p.b.y}`).join() + (glace ? '/glace' : ''),
+    ponts: pontsEnService(etat).map((p) => `${p.id}:${p.a.x},${p.a.y},${p.b.x},${p.b.y}`).join() + (glace ? '/glace' : '') + (etat.simulation?.montagne?.creusees.length ?? ''),
     // (`map` sauterait les cases vides du tableau.)
     anciennes: meme ? Array.from(meme.tuiles, (t, i) => t ?? meme.anciennes[i]) : [],
   };
@@ -214,28 +240,39 @@ interface Bati {
 const batis = new WeakMap<PlanMaison, Bati>();
 export function batiDe(maison: PlanMaison): Bati {
   let b = batis.get(maison);
-  if (b) return b;
+  if (!b) batis.set(maison, (b = murer(maison)));
+  return b;
+}
+/** `pleins` : les parties levées d'un segment, en mètres depuis son début (absent : tout). `posee` : cette porte y est-elle ? */
+function murer(maison: PlanMaison, pleins?: (s: SegmentMur) => readonly (readonly [number, number])[], posee: (o: OuverturePlacee) => boolean = () => true): Bati {
   // Une rangée de poteaux laisse passer. Un muret arrête autant qu'un mur ; son portillon est une porte.
   const segments = segmentsMur(maison).filter((s) => s.genre !== 'poteaux');
-  const portes = placerOuvertures(maison, segments).filter((o) => o.ouverture.type === 'porte');
+  const toutes = placerOuvertures(maison, segments).filter((o) => o.ouverture.type === 'porte');
+  const portes = toutes.filter(posee);
   const murs: Mur[] = [];
   const seuils: Mur[] = [];
   const seuilsDe: string[] = [];
   for (const s of segments) {
     const l = Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y);
     const en = (t: number): Vec => versMonde(maison, { x: s.a.x + ((s.b.x - s.a.x) * t) / l, y: s.a.y + ((s.b.y - s.a.y) * t) / l });
-    // Un peu plus long que le mur : deux murs qui se rejoignent ne laissent pas de jour.
-    let t = -0.05;
-    for (const o of portes.filter((x) => x.segment === s).sort((x, y) => x.s - y.s)) {
-      if (o.s - o.largeur / 2 > t) murs.push([en(t), en(o.s - o.largeur / 2)]);
+    const trous = toutes.filter((x) => x.segment === s).sort((x, y) => x.s - y.s);
+    for (const [debut, fin] of pleins?.(s) ?? [[0, l]]) {
+      // Un peu plus long que le mur : deux murs qui se rejoignent ne laissent pas de jour.
+      let t = debut - 0.05;
+      for (const o of trous) {
+        if (o.s + o.largeur / 2 < debut || o.s - o.largeur / 2 > fin) continue;
+        if (o.s - o.largeur / 2 > t) murs.push([en(t), en(o.s - o.largeur / 2)]);
+        t = Math.max(t, o.s + o.largeur / 2);
+      }
+      if (fin + 0.05 > t) murs.push([en(t), en(fin + 0.05)]);
+    }
+    for (const o of trous) if (posee(o)) {
       seuils.push([en(o.s - o.largeur / 2), en(o.s + o.largeur / 2)]);
       seuilsDe.push(o.ouverture.id);
-      t = Math.max(t, o.s + o.largeur / 2);
     }
-    if (l + 0.05 > t) murs.push([en(t), en(l + 0.05)]);
   }
   const o = versMonde(maison, { x: 0, y: 0 });
-  b = {
+  return {
     murs,
     seuils,
     seuilsDe,
@@ -245,8 +282,32 @@ export function batiDe(maison: PlanMaison): Bati {
     }),
     boite: boiteMaison(maison),
   };
-  batis.set(maison, b);
-  return b;
+}
+/** Le dernier bâti partiel d'un plan : le même objet tant que rien n'y a changé, pour ne refaire que les tuiles touchées. */
+const partiels = new WeakMap<object, { bouts: unknown; debout: boolean; texte: string; bati: Bati }>();
+const enTexte = (b: Bati): string => JSON.stringify([b.murs, b.seuils]);
+function partiel(de: object, bouts: unknown, debout: boolean, faire: () => Bati): Bati {
+  const connu = partiels.get(de);
+  if (connu && connu.bouts === bouts && connu.debout === debout) return connu.bati;
+  const neuf = faire();
+  const texte = enTexte(neuf);
+  const bati = connu && connu.texte === texte ? connu.bati : neuf;
+  partiels.set(de, { bouts, debout, texte, bati });
+  return bati;
+}
+/** Ce qui est vraiment debout d'une maison ou d'une enceinte ; null : rien. Ses murs libres comptent là où ils sont bâtis. */
+function deboutDe(etat: EtatJeu, h: PlanMaison): Bati | null {
+  const bouts = etat.simulation?.ouvrages?.bouts;
+  const debout = estDebout(etat, h);
+  if (!bouts) return debout ? batiDe(h) : null;
+  const b = partiel(h, bouts, debout, () => {
+    const levees = bouts.filter((x) => familleDe(x.cle) === 'mur');
+    const portes = bouts.filter((x) => familleDe(x.cle) === 'porte');
+    const monde = (s: { a: Vec; b: Vec }): { a: Vec; b: Vec } => ({ a: versMonde(h, s.a), b: versMonde(h, s.b) });
+    return murer(h, (s) => (s.type === 'libre' ? plagesCouvertes(monde(s), levees) : debout ? [[0, Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y)]] : []),
+      ({ segment, centre }) => (segment.type !== 'libre' ? debout : h.pieces.length ? plagesCouvertes(monde(segment), levees).length > 0 : portes.some((x) => memePlace(x, monde({ a: centre, b: centre })))));
+  });
+  return b.murs.length || b.seuils.length ? b : null;
 }
 const clotures = new WeakMap<TracePose, Bati>();
 /** Une clôture est un trait plein, percé de ses portails : autant de portes. */
@@ -267,11 +328,30 @@ function clotureDe(t: TracePose): Bati {
   clotures.set(t, b);
   return b;
 }
+/** Ce qui est debout d'une clôture ; null : rien. Une haie qui pousse n'arrête personne. */
+function clotureDebout(etat: EtatJeu, t: TracePose): Bati | null {
+  const bouts = etat.simulation?.ouvrages?.bouts;
+  if (!bouts) return estFait(etat, t.id) ? clotureDe(t) : null;
+  const tout = clotureDe(t);
+  const b = partiel(t, bouts, true, () => {
+    const siens = bouts.filter((x) => x.cle === `trace/${t.type}` && x.plante === undefined);
+    const portails = bouts.filter((x) => familleDe(x.cle) === 'portail');
+    const pose = tout.seuils.map(([a, b]) => portails.some((x) => memePlace(x, { a, b })));
+    return {
+      ...tout, seuils: tout.seuils.filter((_, i) => pose[i]), seuilsDe: tout.seuilsDe.filter((_, i) => pose[i]), portes: tout.portes.filter((_, i) => pose[i]),
+      murs: tout.murs.flatMap(([a, b]) => {
+        const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+        return plagesCouvertes({ a, b }, siens).map(([p, q]): Mur => [{ x: a.x + ((b.x - a.x) * p) / l, y: a.y + ((b.y - a.y) * p) / l }, { x: a.x + ((b.x - a.x) * q) / l, y: a.y + ((b.y - a.y) * q) / l }]);
+      }),
+    };
+  });
+  return b.murs.length || b.seuils.length ? b : null;
+}
 /** Ce qui a des portes près de là : maisons debout, et clôtures à portails (sans maison). */
 function percesAutour(g: Grille, z: Boite): { maisonId: string; bati: Bati }[] {
   return [
-    ...batisAutour(g.etat, z, 1).filter((m) => estDebout(g.etat, m)).map((m) => ({ maisonId: m.id, bati: batiDe(m) })),
-    ...tracesAutour(g.etat, elargir(z, 1)).filter((t) => t.portails?.length && estFait(g.etat, t.id)).map((t) => ({ maisonId: '', bati: clotureDe(t) })),
+    ...batisAutour(g.etat, z, 1).flatMap((m) => ((bati) => (bati ? [{ maisonId: m.id, bati }] : []))(deboutDe(g.etat, m))),
+    ...tracesAutour(g.etat, elargir(z, 1)).filter((t) => t.portails?.length).flatMap((t) => ((bati) => (bati ? [{ maisonId: '', bati }] : []))(clotureDebout(g.etat, t))),
   ];
 }
 /** Peut-on entrer ? */
@@ -287,11 +367,13 @@ const bordTrace = (t: TracePose, p: Vec): number => Math.min(...segmentsTrace(t)
 /** Ce qui compte pour une tuile, et rien d'autre : un changement ailleurs ne l'oblige pas à se refaire. */
 interface Voisinage {
   batis: readonly PlanMaison[];
-  traces: readonly TracePose[];
+  /** Murs levés, et clôtures debout. */
+  leves: readonly Bati[];
+  traces: readonly { basse: boolean; bati: Bati }[];
   objets: readonly ExterieurPose[];
   meubles: readonly MeublePose[];
   ponts: readonly PontPose[];
-  dallages: readonly Dallage[];
+  dallages: ReturnType<typeof solsEnService>;
   champs: Labours['parcelles'];
 }
 const touche = (a: Boite, b: Boite, m: number): boolean => a.x0 < b.x1 + m && a.x1 > b.x0 - m && a.y0 < b.y1 + m && a.y1 > b.y0 - m;
@@ -299,16 +381,18 @@ const touche = (a: Boite, b: Boite, m: number): boolean => a.x0 < b.x1 + m && a.
 const encombre = (m: MeublePose): boolean => m.type !== 'tapis' && m.type !== 'peau_bete' && !MEUBLES[m.type]!.suspendu && !estMeubleMural(m);
 function voisinage(g: Grille, b: Boite): Voisinage {
   const { etat } = g;
-  const batis = batisAutour(etat, b, 3).filter((m) => touche(boiteMaison(m), b, 3) && estDebout(etat, m));
+  const proches = batisAutour(etat, b, 3).filter((m) => touche(boiteMaison(m), b, 3));
+  const batis = proches.filter((m) => estDebout(etat, m));
   const pres = (p: Vec, r: number): boolean => touche({ x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r }, b, 3);
   return {
     batis,
-    traces: tracesAutour(etat, b).filter((t) => touche(boiteTrace(t), b, 3) && estFait(etat, t.id)),
+    leves: proches.flatMap((m) => deboutDe(etat, m) ?? []),
+    traces: tracesAutour(etat, b).filter((t) => acceptePortail(t.type) && touche(boiteTrace(t), b, 3)).flatMap((t) => ((bati) => (bati ? [{ basse: CLOTURES_BASSES.has(t.type), bati }] : []))(clotureDebout(etat, t))),
     objets: objetsAutour(etat, b).filter((e) => pres(e, 4) && estFait(etat, e.id)),
     meubles: [...batis.flatMap((m) => meublesDeMaison(etat, m.id)), ...meublesDehorsAutour(etat, b).filter((m) => m.maisonId === null && pres(m, 2))].filter((m) => encombre(m) && estFait(etat, m.id)),
-    ponts: pontsPraticables(etat).filter((p) => touche({ x0: Math.min(p.a.x, p.b.x), y0: Math.min(p.a.y, p.b.y), x1: Math.max(p.a.x, p.b.x), y1: Math.max(p.a.y, p.b.y) }, b, 3)),
-    dallages: (etat.dallages ?? []).filter((d) => {
-      const k = boiteDallage(d);
+    ponts: pontsEnService(etat).filter((p) => touche({ x0: Math.min(p.a.x, p.b.x), y0: Math.min(p.a.y, p.b.y), x1: Math.max(p.a.x, p.b.x), y1: Math.max(p.a.y, p.b.y) }, b, 3)),
+    dallages: solsEnService(etat).filter((d) => {
+      const k = boiteDallage({ ...d, graine: 0 });
       return k && touche(k, b, 0);
     }),
     champs: g.labours.parcelles.filter((p) => touche(p.boite, b, 0)),
@@ -319,9 +403,18 @@ function aUneRiviere({ cote, eaux }: Carte, tx: number, ty: number): boolean {
   for (let y = ty * T; y < Math.min(cote, ty * T + T); y++) for (let x = tx * T; x < Math.min(cote, tx * T + T); x++) if (eaux[y * cote + x] === RIVIERE) return true;
   return false;
 }
-const rochersPres = (g: Grille, b: Boite) => sauvagesPres(g.etat, b, 4).filter((s) => s.sorte === 'rocher');
+/** Un rocher de la montagne ne gêne plus là où l'on a creusé dessous ou devant lui. */
+const surRocheOuverte = (g: Grille, s: { x: number; y: number }): boolean => {
+  const { cases } = creuseDe(g.etat);
+  if (!cases.size || !estRoche(g.etat, Math.floor(s.x), Math.floor(s.y))) return false;
+  for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) if (cases.has(cleRoche(Math.floor(s.x) + x, Math.floor(s.y) + y))) return true;
+  return false;
+};
+const rochersPres = (g: Grille, b: Boite) => sauvagesPres(g.etat, b, 4).filter((s) => s.sorte === 'rocher' && !surRocheOuverte(g, s));
 function dependances(g: Grille, tx: number, ty: number, v: Voisinage): unknown[] {
-  const r: unknown[] = [g.glace && aUneRiviere(g.carte, tx, ty), v.batis.length, ...v.batis, v.traces.length, ...v.traces, v.objets.length, ...v.objets, v.meubles.length, ...v.meubles, v.ponts.length, ...v.ponts, v.champs.map((p) => p.id).join(), ...v.champs.map((p) => p.cases)];
+  const r: unknown[] = [g.glace && aUneRiviere(g.carte, tx, ty), v.batis.length, ...v.batis, v.leves.length, ...v.leves, v.traces.length, ...v.traces.map((t) => t.bati), v.objets.length, ...v.objets, v.meubles.length, ...v.meubles, v.ponts.length, ...v.ponts, v.champs.map((p) => p.id).join(), ...v.champs.map((p) => p.cases)];
+  for (const c of creuseesDans(g, tx, ty)) r.push(c);
+  for (const f of facadesPres(g, { x0: tx * T, y0: ty * T, x1: tx * T + T, y1: ty * T + T })) r.push(`${f.x},${f.y}`);
   // D'un sol peint, seulement les lignes de la tuile.
   for (const d of v.dallages) r.push(d.id, ...d.cases.lignes.slice((ty * T) / COTE_DALLE, ((ty + 1) * T) / COTE_DALLE));
   // Des sauvages, seuls les rochers prennent des cases ; les troncs se frôlent au moment de tracer le chemin (`rondsPres`).
@@ -329,6 +422,9 @@ function dependances(g: Grille, tx: number, ty: number, v: Voisinage): unknown[]
   return r;
 }
 
+/** La façade maçonnée d'une demeure creusée arrête comme un mur ; on passe par sa porte. */
+const facadesPres = (g: Grille, b: Boite) => facadesDe(g.etat).murs.filter((f) => touche({ x0: f.x - 0.5, y0: f.y - 0.5, x1: f.x + 0.5, y1: f.y + 0.5 }, b, 3));
+const creuseesDans = (g: Grille, tx: number, ty: number) => (g.etat.simulation?.montagne?.creusees ?? []).filter((c) => c.x >> 5 === tx && c.y >> 5 === ty);
 function tuile(g: Grille, tx: number, ty: number): Tuile {
   const k = ty * g.nb + tx;
   g.suivi?.add(k);
@@ -362,7 +458,7 @@ function fabriquer(g: Grille, tx: number, ty: number, v: Voisinage, de: readonly
   for (const p of v.champs) for (const c of p.cases) if (c.x >= x0 && c.y >= y0 && c.x < x0 + T && c.y < y0 + T) couts[(c.y - y0) * T + c.x - x0] = Math.max(couts[(c.y - y0) * T + c.x - x0]!, octet(MARCHE.champ));
   for (const d of v.dallages) {
     const cout = octet(SOLS_PEINTS[d.sol]?.marche ?? MARCHE.pave);
-    autour(boiteDallage(d)!, (i, c) => {
+    autour(boiteDallage({ ...d, graine: 0 })!, (i, c) => {
       const [u, w] = [Math.floor((c.x - 0.25) / COTE_DALLE), Math.floor((c.y - 0.25) / COTE_DALLE)];
       let n = 0;
       for (const [k, l] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) if (contientCase(d.cases, u + k, w + l)) n++;
@@ -386,6 +482,7 @@ function fabriquer(g: Grille, tx: number, ty: number, v: Voisinage, de: readonly
     const r = rayonSauvage(s);
     autour({ x0: s.x - r, y0: s.y - r, x1: s.x + r, y1: s.y + r }, (i, c) => { if (Math.hypot(c.x - s.x, c.y - s.y) < r) couts[i] = 0; });
   }
+  for (const c of creuseesDans(g, tx, ty)) couts[(c.y - y0) * T + c.x - x0] = octet(MARCHE_ROCHE);
   const mous: Mou[] = [];
   const encombrer = (forme: readonly Vec[]): void => void mous.push({ forme, boite: boiteDe(forme, 0) });
   for (const e of v.objets) {
@@ -399,12 +496,10 @@ function fabriquer(g: Grille, tx: number, ty: number, v: Voisinage, de: readonly
     const t = tailleMeuble(m);
     encombrer(rectangle(p.x, p.y, t.l, t.h, p.angle));
   }
-  const lignes = v.traces.filter((t) => acceptePortail(t.type));
-  const clotures = lignes.map(clotureDe);
   const pres2 = (m: Mur): boolean => touche(boiteDe(m, 0), b, 3);
-  const murs = [...v.batis.map(batiDe), ...lignes.filter((t) => !CLOTURES_BASSES.has(t.type)).map(clotureDe)].flatMap((m) => m.murs).filter(pres2);
-  const bas = lignes.filter((t) => CLOTURES_BASSES.has(t.type)).flatMap((t) => clotureDe(t).murs).filter(pres2);
-  const seuils = [...v.batis.map(batiDe), ...clotures].flatMap((m) => m.seuils).filter(pres2);
+  const murs = [...[...v.leves, ...v.traces.filter((t) => !t.basse).map((t) => t.bati)].flatMap((m) => m.murs).filter(pres2), ...facadesPres(g, b).map((f): Mur => [f.a, f.b])];
+  const bas = v.traces.filter((t) => t.basse).flatMap((t) => t.bati.murs).filter(pres2);
+  const seuils = [...v.leves, ...v.traces.map((t) => t.bati)].flatMap((m) => m.seuils).filter(pres2);
   const points = new Map<number, Vec>();
   if (!murs.length && !bas.length && !mous.length) return { couts, murs, bas, seuils, mous, pas: null, pres: null, points, de };
 
@@ -545,6 +640,16 @@ export function voieLibre(g: Grille, a: Vec, b: Vec, parPorte = false, enjambe =
   return true;
 }
 
+/** Les clôtures basses autour d'un trait. */
+export function cloturesBasses(g: Grille, a: Vec, b: Vec): Mur[] {
+  const borne = (v: number): number => Math.max(0, Math.min(g.nb - 1, Math.floor(v / T)));
+  const r: Mur[] = [];
+  for (let y = borne(Math.min(a.y, b.y)); y <= borne(Math.max(a.y, b.y)); y++) for (let x = borne(Math.min(a.x, b.x)); x <= borne(Math.max(a.x, b.x)); x++) r.push(...tuile(g, x, y).bas);
+  return r;
+}
+/** Marche-t-on sur une rivière gelée ? Un pont n'en est pas une. */
+export const surGlace = (g: Grille, p: Vec): boolean => surGlaceFondue(g, p) || (g.glace && dedans(g, Math.floor(p.x), Math.floor(p.y)) && g.carte.eaux[Math.floor(p.y) * g.cote + Math.floor(p.x)] === RIVIERE && Math.abs(coutEn(g, p) - MARCHE.glace) < 1e-6);
+
 /** Le gué où l'on a les pieds dans l'eau, s'il y en a un. */
 export const gueEn = (g: Grille, p: Vec): Gue | null => (dedans(g, Math.floor(p.x), Math.floor(p.y)) && !coutEn(g, p) ? gueSous(g.carte, p) : null);
 /** A-t-on sous les pieds une rivière qui ne porte plus ? Le dégel a surpris quelqu'un sur la glace : il regagne la rive. */
@@ -588,8 +693,8 @@ export function liensDe(g: Grille): Map<number, Lien[]> {
   const liens = new Map<number, Lien[]>();
   const tous = (liste: readonly LienDe[]): void => { for (const [de, l] of liste) if (!liens.get(de)?.push(l)) liens.set(de, [l]); };
   const perces = [
-    ...batisDe(g.etat).filter((m) => estDebout(g.etat, m)).map((m) => ({ maisonId: m.id, bati: batiDe(m) })),
-    ...g.etat.traces.filter((t) => t.portails?.length && estFait(g.etat, t.id)).map((t) => ({ maisonId: '', bati: clotureDe(t) })),
+    ...batisDe(g.etat).flatMap((m) => ((bati) => (bati ? [{ maisonId: m.id, bati }] : []))(deboutDe(g.etat, m))),
+    ...g.etat.traces.filter((t) => t.portails?.length).flatMap((t) => ((bati) => (bati ? [{ maisonId: '', bati }] : []))(clotureDebout(g.etat, t))),
   ];
   for (const { maisonId, bati } of perces) tous(memoriserLiens(g, bati, (ajouter) => {
     for (const { id, centre, normale, libre } of bati.portes) {
@@ -626,7 +731,7 @@ const PIEDS: ReadonlySet<string> = new Set(['buisson', 'rocher', 'bac_fleurs', '
 const aUnPied = (e: ExterieurPose): boolean => ficheExterieur(e.type)?.categorie === 'arbre' || PIEDS.has(e.type);
 /** Obstacles ronds près d'un trait : troncs, rochers, buissons. On les frôle, on ne les traverse pas. */
 export function rondsPres(g: Grille, b: Boite): { x: number; y: number; r: number }[] {
-  const res = sauvagesPres(g.etat, b, 1).filter((s) => gene(s)).map((s) => ({ x: s.x, y: s.y, r: rayonSauvage(s) }));
+  const res = sauvagesPres(g.etat, b, 1).filter((s) => gene(s) && !surRocheOuverte(g, s)).map((s) => ({ x: s.x, y: s.y, r: rayonSauvage(s) }));
   for (const e of objetsAutour(g.etat, b)) if (aUnPied(e) && touche({ x0: e.x, y0: e.y, x1: e.x, y1: e.y }, b, 1) && estFait(g.etat, e.id)) res.push({ x: e.x, y: e.y, r: rayonPied(e) });
   return res;
 }

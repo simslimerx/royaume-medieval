@@ -24,6 +24,7 @@ const enHiver = (e: EtatJeu, gele = false): EtatJeu => {
 };
 const neuve = (taille: 'petite' | 'moyenne' | 'grande' = 'petite', graine = 1): EtatJeu => aLEte(ok(S.placerJoueur(M.nouvellePartieCarte({ taille, graine }))).etat);
 const poser = (e: EtatJeu, p: Vec): EtatJeu => ({ ...e, simulation: { ...e.simulation!, personnes: e.simulation!.personnes.map((q) => ({ ...q, x: p.x, y: p.y, chemin: [], activite: { genre: 'oisif' as const, etape: 'faire' as const } })) } });
+const charger = (e: EtatJeu): EtatJeu => ({ ...e, simulation: { ...e.simulation!, personnes: e.simulation!.personnes.map((q) => ({ ...q, porte: { pierre: 2 } })) } });
 /** Tout est découvert et à soi : pour essayer loin du départ. */
 const partout = (e: EtatJeu): EtatJeu => {
   const n = (c: number, l: number) => ({ y0: 0, lignes: Array.from({ length: c }, () => [0, l]) });
@@ -209,6 +210,8 @@ describe('gués et ponts, sur de vrais pays', { timeout: 60000 }, () => {
       if (!froid.atteint) expect([R.gue, R.loin, R.glaceTotArret]).toContain(froid.avis);
       let f = r.etat;
       while (!gueEn(grilleDe(f), lui(f))) f = S.avancer(f, 1 / 60);
+      expect(S.gens(f)[0]!.dessin).toMatchObject({ pose: 'marcher_gue' });
+      expect(S.gens(charger(f))[0]!.dessin).toMatchObject({ pose: 'marcher_gue', objetPorte: 'pierre' });
       f = S.avancer({ ...f, horloge: enHiver(e).horloge }, 1.5);
       expect(coutEn(grilleDe(f), lui(f))).toBeGreaterThan(0);
     }
@@ -238,6 +241,8 @@ describe('gués et ponts, sur de vrais pays', { timeout: 60000 }, () => {
         let f = r.etat;
         while (M.eauEn(c, lui(f).x, lui(f).y) !== 'riviere') f = S.avancer(f, 1 / 60);
         f = S.avancer(f, 1 / 60);
+        expect(S.gens(f)[0]!.dessin.pose).toBe('marcher_glace');
+        expect(S.gens(charger(f))[0]!.dessin).toMatchObject({ pose: 'marcher_glace', objetPorte: 'pierre' });
         for (const x of [f, ok(S.arreterJoueur(f)).etat]) {
           const apres = S.avancer({ ...x, horloge: blanc.horloge }, 2);
           expect(coutEn(grilleDe(apres), lui(apres))).toBeGreaterThan(0);
@@ -409,6 +414,38 @@ describe('clôtures, portails, murets, halle, maison en L', () => {
     const haie = aller(clore(dehors, 'haie', carre(p, 12, 28)), p(20.5, 20.5));
     expect(haie).toMatchObject({ atteint: false, avis: S.RAISONS_PROMENADE.cloture });
     expect(dist(haie.arrivee!, p(20.5, 20.5))).toBeLessThan(10);
+  });
+  it('enjamber se voit : d’équerre, sur un mètre et demi, au pas lent, la charge dans les bras', () => {
+    const { e, p } = pre();
+    const c = clore(poser(e, p(4.5, 17.2)), 'cloture_piquets', carre(p, 12, 28));
+    const lourd = { ...c, simulation: { ...c.simulation!, personnes: c.simulation!.personnes.map((q) => ({ ...q, porte: { bois: 3 } })) } };
+    for (const [f, chargee] of [[c, false], [lourd, true]] as const) {
+      let x = aller(f, p(20.5, 22.5)).etat;
+      const vus: { x: number; y: number; phase: number; angle: number; h: number; objet: unknown }[] = [];
+      const poses = new Set<string>();
+      for (let i = 0; i < 6000 && lui(x).chemin.length; i++) {
+        x = S.avancer(x, 1 / 600);
+        const d = S.gens(x)[0]!.dessin;
+        poses.add(d.pose!);
+        if (d.pose === 'enjamber') vus.push({ x: d.x!, y: d.y!, phase: d.phase!, angle: d.angle!, h: i / 600, objet: d.objetPorte });
+      }
+      expect(poses.has(chargee ? 'porter' : 'marcher')).toBe(true);
+      const [a, b] = [vus[0]!, vus.at(-1)!];
+      expect(dist(a, b)).toBeGreaterThan(1.3);
+      expect(dist(a, b)).toBeLessThanOrEqual(1.5001);
+      expect(a.phase).toBeLessThan(0.07);
+      expect(b.phase).toBeGreaterThan(0.93);
+      for (const [i, v] of vus.entries()) {
+        if (i) expect(v.phase).toBeGreaterThan(vus[i - 1]!.phase);
+        if (v.phase < 0.6) expect(Math.abs(Math.sin(v.angle) * Math.cos(v.angle))).toBeLessThan(0.02);
+        expect(v.objet).toBe(chargee ? 'fagot' : undefined);
+      }
+      // 10 s d'écran par heure de jeu.
+      const vitesse = dist(a, b) / ((b.h - a.h) * 10);
+      expect(vitesse).toBeGreaterThan(0.4);
+      expect(vitesse).toBeLessThan(0.75);
+      expect(dist(lui(x), p(20.5, 22.5))).toBeLessThan(0.1);
+    }
   });
   it('ne va pas enjamber quand un détour existe', () => {
     const { e, p } = pre();

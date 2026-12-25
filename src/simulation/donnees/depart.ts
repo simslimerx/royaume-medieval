@@ -16,12 +16,12 @@ export const BALUCHON: Contenu = {
   paille: 32,
 };
 export const PIECES_DEPART = 30;
-/** Le premier bon de terrain : jour et heure où le messager entre dans le pays, et mètres carrés offerts. */
-export const PREMIER_BON = { jour: 1, heure: 8, surface: 400 };
+/** Le premier bon de terrain : le messager entre à cette heure, le lendemain du jour où la première maison est couverte, ou au plus tard après tant de jours ; dans un pays d'avant la caravane, au premier matin. Mètres carrés offerts. */
+export const PREMIER_BON = { auPlusTard: 10, sansCaravane: 1, heure: 8, surface: 400 };
 /** Les lettres d'après : jours au moins entre deux lettres, et mètres carrés offerts avec chacune . */
 export const LETTRES_SUIVANTES = { ecart: 2, moisson: 100, maison: 100 };
-/** Le messager part au plus de cette distance (m) ; s'il n'a pas trouvé le joueur après tant d'heures, il laisse la lettre. */
-export const MESSAGER = { nom: 'Le messager', distance: 180, patience: 30 };
+/** Le messager vient du bord du pays connu, à cette distance (m) au plus ; s'il n'a pas pu joindre le joueur après tant d'heures, il laisse la lettre. `remise` : minutes de jeu du face-à-face, le temps du geste (2 s à ×1). */
+export const MESSAGER = { nom: 'Le messager', distance: 180, patience: 30, remise: 12 };
 /** Le personnage du joueur porte toujours cet identifiant ; le modèle le connaît comme propriétaire des maisons. */
 export const ID_JOUEUR = 'joueur';
 export const NOM_JOUEUR = 'Toi';

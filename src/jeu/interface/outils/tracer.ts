@@ -7,7 +7,7 @@ import { distance, projeter } from '../../../modele/geometrie';
 import type { Vec } from '../../../rendu/contrat';
 import type { EtatJeu } from '../../contrat';
 import type { Session } from '../session';
-import { avisDuTrait } from './brosse';
+import { avisDuTrait, direPris } from './brosse';
 import { Suivi, largeurDoigt } from './suivi';
 import type { GesteOutil, Main } from './types';
 
@@ -58,6 +58,8 @@ export class Traceur {
   visee: Visee | null = null;
   /** Pièces où l'on ne peut pas entrer : on propose une porte, une pièce à la fois. */
   questions: PieceSansEntree[] = [];
+  /** Maison que la dernière chaîne vient de fermer ou d'agrandir : son prix reste affiché jusqu'au tracé suivant. */
+  fermee: string | null = null;
   /** Augmente quand le dessin doit être refait. */
   version = 0;
   private poses: Entree[] = [];
@@ -86,6 +88,7 @@ export class Traceur {
     this.poses = [];
     this.defaits = [];
     this.questions = [];
+    this.fermee = null;
     this.oublierVisee();
     this.version++;
   }
@@ -336,17 +339,19 @@ export class Traceur {
     s.version++;
     if (!pas) return s.selection.choisir(null);
     if ('maisonId' in r) {
+      this.fermee = r.finie && r.maisonId ? r.maisonId : null;
       this.questions = (r.sansEntree ?? []).filter((x) => x.proposition);
       const [a, b] = [nombreSalles(avant, r.maisonId), nombreSalles(s.partie.etat, r.maisonId)];
       const neuve = !avant.maisons.some((m) => m.id === r.maisonId);
       const halles = nombreHalles(s.partie.etat, r.maisonId) - nombreHalles(avant, r.maisonId);
-      const forme = halles > 0 ? (neuve ? 'Ta halle est couverte.' : 'Cet abri est couvert.') : neuve ? 'Ta maison est fermée : son toit est posé.' : 'Une pièce de plus.';
+      const forme = halles > 0 ? (neuve ? 'Ta halle est couverte.' : 'Cet abri est couvert.') : neuve ? (s.vit ? 'Ta maison est tracée : elle se bâtira quand tu quitteras Construire.' : 'Ta maison est fermée : son toit est posé.') : 'Une pièce de plus.';
       s.avis(r.avis ?? (b > a ? forme : r.finie && v.trait.ferme && s.hauteur === 'muret' ? 'Ton enclos est fermé.' : ''));
       this.montrerQuestion();
       return;
     }
     if (pas && s.main?.genre === 'sol' && v.depuis) s.brosse.montrerFini(avant, s.partie.etat, [v.depuis, v.trait.point]);
     s.avis(avisDuTrait(r, avant));
+    if (s.main?.genre === 'sol') direPris(s);
     if (r.finie) this.finTrace(r.chaine);
   }
 

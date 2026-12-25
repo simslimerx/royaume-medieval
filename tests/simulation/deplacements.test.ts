@@ -11,7 +11,7 @@ import { allure, ralentiNeige } from '../../src/simulation/gens';
 import { RIVIERE, brancher, climat, generateur } from '../modele/fausse-carte';
 import { SOLS } from '../../src/donnees/materiaux';
 import { chemin } from '../modele/outils';
-import { ok, pret } from './joueur';
+import { ok, pret, nouvelle } from './joueur';
 import { verifierPas } from './verifier';
 
 // Le terrain de départ est un pré nu : arbres et rochers ne sont qu'autour.
@@ -22,7 +22,7 @@ const nu = (): void => M.brancherCarte({
 nu();
 afterAll(brancher);
 const neuve = (): { e: EtatJeu; d: Vec } => {
-  const e = ok(S.commencer(M.nouvellePartieCarte({ taille: 'petite', graine: 3 }))).etat;
+  const e = nouvelle(3);
   return { e, d: M.carteDe(e)!.depart };
 };
 const p = (d: Vec, x: number, y: number): Vec => ({ x: d.x + x, y: d.y + y });
@@ -305,7 +305,7 @@ describe('une foule', () => {
       e = { ...e, simulation: { ...s, personnes: s.personnes.map((q, i) => {
         // On ne regarde que la marche : ni faim ni sommeil.
         const sain = { ...q, sante: 1, besoins: { faim: 0, sommeil: 0, froid: 0, repos: 0 } as typeof q.besoins };
-        if (q.statut === 'joueur' || q.visite || q.ordres.length || q.activite.genre === 'se_deplacer') return sain;
+        if (q.statut === 'joueur' || q.visite || q.etal || q.venue || q.ordres.length || q.activite.genre === 'se_deplacer') return sain;
         const k = (tours.get(q.id) ?? 0) + 1;
         tours.set(q.id, k);
         return { ...sain, ordres: [{ id: `o${q.id}-${k}`, donnePar: q.id, transmis: true, genre: 'aller' as const, lieu: but(d, i, k) }] };
@@ -351,5 +351,34 @@ describe('le cache', () => {
     expect(h).not.toBe(g);
     coutEn(h, a);
     expect(tuileNumero(h, k)).toBe(t);
+  });
+});
+
+describe('enfermé par une clôture basse, sans portail', () => {
+  const enclos = (type: string): EtatJeu => {
+    const { e, d } = neuve();
+    const s = e.simulation!;
+    const [x, y] = [d.x + 28.3, d.y + 28.3];
+    const la = { ...e, simulation: { ...s, personnes: s.personnes.map((q) => ({ ...q, x: x + 3.2, y: y + 3.2, chemin: [], besoins: { ...q.besoins, faim: 0.6 } })) } };
+    return ok(M.creerTraceObjet(la, { type, points: [{ x, y }, { x: x + 6, y }, { x: x + 6, y: y + 6 }, { x, y: y + 6 }], ferme: true })).etat;
+  };
+  it('il l’enjambe pour aller manger, et le geste se voit ; le temps se découpe et se relit sans rien changer', () => {
+    let e = enclos('cloture_piquets');
+    const suite = S.avancer(e, 6);
+    let vu = false;
+    let avant = 0;
+    for (let i = 0; i < 360; i++) {
+      e = S.avancer(e, 1 / 60);
+      if (i % 40 === 0 || (e.simulation!.personnes[0]!.enjambe && i % 3 === 0)) e = ok(deserialiser(serialiser(e)) as { ok: true; etat: EtatJeu }).etat;
+      const { pose, phase = 0 } = S.gens(e)[0]!.dessin;
+      if (pose === 'enjamber') expect(phase).toBeGreaterThanOrEqual(avant);
+      if (pose === 'enjamber') [vu, avant] = [true, phase];
+    }
+    expect(vu).toBe(true);
+    expect(e.simulation!.personnes[0]!.besoins.faim).toBeLessThan(0.3);
+    expect(e.simulation!.personnes).toEqual(suite.simulation!.personnes);
+  });
+  it('une palissade, elle, le retient', () => {
+    expect(S.avancer(enclos('palissade'), 6).simulation!.personnes[0]!.besoins.faim).toBeGreaterThan(0.6);
   });
 });

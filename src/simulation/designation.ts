@@ -6,9 +6,12 @@ import { rayonCouronne, rayonSauvage, sauvagesPres } from '../modele/monde';
 import { rayonPied, rayonTotal } from '../modele/regles';
 import type { Vec } from '../rendu/contrat';
 import type { EndroitRamasse, Priorite, Tache } from './contrat';
+import { PROSPECTION } from './donnees/montagne';
+import { lieuDeSonde } from './montagne';
 import { AVEC_ARTICLE } from './donnees/ressources';
-import { ABATTAGE, GLANAGE, HEURES_BUISSON, HEURES_JOURNEE, type IdGlanage, RAMASSAGE, REGARNIR, ROCHER, SOUCHE } from './donnees/travaux';
+import { ABATTAGE, CUEILLETTE, GLANAGE, HEURES_BUISSON, HEURES_JOURNEE, type IdGlanage, RAMASSAGE, REGARNIR, ROCHER, SOUCHE } from './donnees/travaux';
 import { MINUTES_JOUR, type Monde, nouvelId, remplacer, retirer } from './monde';
+import { sourcesDe } from './lieux';
 import { fauteDestination } from './travaux';
 
 /** Désigner une chose : vérifier qu'elle peut l'être, chiffrer le travail et ce qu'il donnera, l'ajouter à la liste. */
@@ -20,6 +23,7 @@ export type Designation =
   | { genre: 'deplacer_rocher'; sauvageId: string; vers: Vec }
   | { genre: 'debroussailler'; sauvageId: string }
   | { genre: 'arracher_souche'; marqueId: string }
+  | { genre: 'prospecter'; point: Vec }
   | { genre: 'glaner'; point: Vec; ressource: IdGlanage; quantite?: number; /** Au pied de cet arbre, de ce rocher ou de ce buisson. */ sauvageId?: string };
 
 const LIEUX_GLANAGE = { plaine: 'dans un pré', coteau: 'sur un coteau', foret: 'dans un bois', humide: 'dans un marais', rive: 'au bord de l’eau' } as const;
@@ -33,7 +37,7 @@ const abattage = (cible: Pick<Tache, 'sauvageId' | 'exterieurId'>, p: Vec, couro
 /** Des branches au pied d'un arbre, des pierres contre un rocher, des baies à un buisson : on en trouve là, quel que soit le sol. */
 function aSaSource(etat: EtatJeu, r: IdGlanage, p: Vec): boolean {
   const pres = sauvagesPres(etat, { x0: p.x, y0: p.y, x1: p.x, y1: p.y }, 4).filter((s) => Math.hypot(s.x - p.x, s.y - p.y) < rayonSauvage(s) + 2.5);
-  return pres.some((s) => (r === 'bois' ? s.sorte === 'arbre' : r === 'pierre' ? s.sorte === 'rocher' : r === 'fruits' && estBuisson(s)));
+  return pres.some((s) => sourcesDe(s).includes(r));
 }
 /** Ce qu'il y a encore à ramasser à un endroit ; `revient` : jours avant qu'il se regarnisse, quand il n'y a plus rien. */
 export function resteARamasser(etat: EtatJeu, r: IdGlanage, p: Vec, sauvageId?: string): { quantite: number; revient?: number } {
@@ -47,7 +51,7 @@ export function resteARamasser(etat: EtatJeu, r: IdGlanage, p: Vec, sauvageId?: 
 /** Deux arbres voisins sont deux endroits ; sans arbre, c'est la distance qui compte. */
 export const memeEndroit = (e: EndroitRamasse, p: Vec, sauvageId?: string): boolean =>
   e.sauvageId !== undefined && sauvageId !== undefined ? e.sauvageId === sauvageId : Math.hypot(e.x - p.x, e.y - p.y) < REGARNIR.rayon;
-const PAR_ENDROIT = (r: IdGlanage): number => (RAMASSAGE as Partial<Record<IdGlanage, number>>)[r] ?? GLANAGE[r].quantite;
+const PAR_ENDROIT = (r: IdGlanage): number => ({ ...RAMASSAGE, ...CUEILLETTE } as Partial<Record<IdGlanage, number>>)[r] ?? GLANAGE[r].quantite;
 export function preparer(etat: EtatJeu, d: Designation): Neuve | { raison: string; zone?: Vec[] } {
   if (d.genre === 'glaner') {
     const carte = carteDe(etat)!;
@@ -60,6 +64,12 @@ export function preparer(etat: EtatJeu, d: Designation): Neuve | { raison: strin
     if (reste.revient) return { raison: `On a déjà tout ramassé ici : reviens dans ${reste.revient} jour${reste.revient > 1 ? 's' : ''}.`, zone: [{ x, y }] };
     const q = Math.max(1, Math.min(50, reste.quantite, Math.round(Number.isFinite(d.quantite) ? d.quantite! : f.quantite)));
     return { genre: 'glaner', ...(d.sauvageId !== undefined && { sauvageId: d.sauvageId }), x, y, rayon: 0.5, heures: (q * HEURES_JOURNEE) / f.parJour, produit: { [d.ressource]: q } };
+  }
+  if (d.genre === 'prospecter') {
+    const ou = lieuDeSonde(etat, d.point);
+    if (typeof ou === 'string') return { raison: ou };
+    if (etat.simulation!.taches.some((t) => t.genre === 'prospecter' && Math.hypot(t.x - ou.x, t.y - ou.y) < 3)) return { raison: 'On doit déjà sonder ici.' };
+    return { genre: d.genre, x: ou.x, y: ou.y, vers: { x: d.point.x, y: d.point.y }, rayon: 0.3, heures: PROSPECTION.heures, produit: {} };
   }
   if (d.genre === 'arracher_souche') {
     const q = etat.simulation?.marques.find((x) => x.id === d.marqueId && x.genre === 'souche');

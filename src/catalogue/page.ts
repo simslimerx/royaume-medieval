@@ -9,7 +9,7 @@ import { creerAtelier } from './atelier';
 import { ALLURES, PHRASE_SOLS, allureSol } from './chemins';
 import { catalogueComplet, explicationDe } from './complet';
 import { ADRESSES } from './config';
-import { type Addition, ameliorerOuAcheter, coutsDe, embellissementsDe, nomGarniture, prixEnClair } from './couts';
+import { type Addition, ameliorerOuAcheter, coutsDe, embellissementsDe, nomGarniture, prixEnClair, tarifsDe } from './couts';
 import { type Demande, executer } from './demandes';
 import { bouton, h, icone, lien, lienPage, pluriel } from './dom';
 import { confierPastilles, encadreCout, jeton, mentionPrix, pastille } from './encadres';
@@ -324,7 +324,9 @@ function pageFiche(e: EntreeCatalogue): HTMLElement[] {
 
 function blocCout(e: EntreeCatalogue): HTMLElement[] {
   const couts = coutsConnus(e);
-  return couts.length ? [bloc(estAnimal(e) ? 'Pour l’adopter' : 'Ce que ça coûte', '', ...couts.map((a) => encadreCout(a)))] : [];
+  const t = essayer(() => tarifsDe(e));
+  return couts.length ? [bloc(estAnimal(e) ? 'Pour l’adopter' : 'Ce que ça coûte', '', ...couts.map((a) => encadreCout(a)),
+    ...(t ? [h('div', 'cout', h('h3', '', t.titre), h('p', 'sous', `${t.par[0]!.toUpperCase()}${t.par.slice(1)}.`), h('ul', '', ...t.lignes.map((l) => h('li', '', lien(`#${l.ancre}`, '', h('span', 'nom', l.nom), h('span', 'montant', prixEnClair(l.prix)))))))] : []))] : [];
 }
 
 const paniersDe = (e: EntreeCatalogue): string => `environ ${nombre(bilanSerre(e.id as IdSerre).paniers, 0)} paniers par an`;

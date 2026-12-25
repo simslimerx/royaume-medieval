@@ -11,8 +11,9 @@ import { clarte, lumiereAmbiance } from '../lumieres';
 import { PALETTE, alpha, varierDe } from '../palette';
 import { ombreContact, ombreVolume, placer } from '../volume';
 import { vacillement } from '../pipeline';
+import { type MursBatis, ouvrirChantier } from './au-metre';
 import { bordsDe, calculerToit, decalerCotes, retirer } from './geometrie-toit';
-import { dessinerMur, dessinerPoteau, dessinerSabliere, emprisePoteau, emprisesMur, epaisseurDe, hauteurDe, materiauMur, poteaux, tracerMurs } from './murs';
+import { type MurTrace, type Poteau, dessinerMur, dessinerPoteau, dessinerSabliere, emprisePoteau, emprisesMur, epaisseurDe, hauteurDe, materiauMur, poteaux, tracerMurs } from './murs';
 import { dessinerFenetre, dessinerLueurFenetre, dessinerPerron, dessinerPorte, dessinerVantaux, devant, lueurs } from './ouvertures';
 import { empriseSaillie, lueurDe, modeleFenetre, modelePorte, toitSaillie } from './ouvertures-styles';
 import { murDeNuit } from './murs-riches';
@@ -24,6 +25,7 @@ import { dessinerCheminee, dessinerFumee, dessinerToit, materiauToit, ombreToit 
 import { type EtatOuverture, emprisesBattants, ombreVantaux, passage } from './vantaux';
 
 export type { EtatOuverture } from './vantaux';
+export { type MorceauMur, type MursBatis, avecSolsDe, cleMurs, lireMursBatis } from './au-metre';
 
 export interface OptionsMaison {
   /** 1 = toit en place (par défaut), 0 = toit retiré, entre les deux = fondu. */
@@ -43,6 +45,8 @@ export interface OptionsMaison {
   etats?: Readonly<Record<string, EtatOuverture>>;
   /** Faux : les murs sont peints sans battants ni volets, que `creerVantaux` dessine à part pour les animer. */
   vantaux?: boolean;
+  /** Murs libres bâtis en partie : ce que rend `lireMursBatis`. Absent ou null : tout est debout. */
+  bati?: MursBatis | null;
 }
 
 /** Hauteur d'ombre des murs DANS les pièces : courte, pour garder l'intérieur lisible. */
@@ -203,13 +207,21 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
   const usurer = (c: string, k: number): string => varierDe(c, hacher(g, k), hacher(g, k, 1), 0.08);
   for (const m of murs) m.materiau = { ...m.materiau, teinte: usurer(m.materiau.teinte, 1), teinteCloison: usurer(m.materiau.teinteCloison, 2) };
 
-  const piliers = poteaux(noeuds, murs);
+  const enCours = options.bati ? ouvrirChantier(options.bati, murs, ouvertures) : null;
+  /** Emprises de ce qui est debout de ce mur. */
+  const emprises = (m: MurTrace, avecOuvertures: boolean): Vec[][] => emprisesMur(m, avecOuvertures, enCours?.debout(murs.indexOf(m)));
+  /** Null : ce poteau attend encore ; les autres gardent leur rang. */
+  const piliers = poteaux(noeuds, murs).map((p) => (enCours ? enCours.poteau(p) : p));
+  const debout = piliers.filter((p): p is Poteau => !!p);
+  /** Sa porte ou sa fenêtre est-elle posée ? Cadre compris. */
+  const posee = (o: OuverturePlacee): boolean => !enCours || enCours.pose(o) > 0;
   // Sous un toit fermé, seuls les murs libres se voient encore.
   const visible = (s: SegmentMur): boolean => !cache || estLibre(s);
   /** Pieds des murs qu'aucun contour de maison n'entoure. */
   const pieds = [
-    ...murs.filter((m) => estLibre(m.segment) || (m.segment.type === 'exterieur' && !dehors.length)).flatMap((m) => emprisesMur(m, false)),
-    ...(segments.some((s) => s.genre === 'poteaux') ? piliers.map(emprisePoteau) : []),
+    ...murs.filter((m) => estLibre(m.segment) || (m.segment.type === 'exterieur' && !dehors.length)).flatMap((m) => emprises(m, false)),
+    ...(enCours?.anciens ?? []).flatMap(({ m, plages }) => emprisesMur(m, false, plages)),
+    ...(segments.some((s) => s.genre === 'poteaux') ? debout.map(emprisePoteau) : []),
   ];
   /** Morceaux d'autres sols peints au pinceau, par salle. */
   const morceaux = new Map(plan.dalles?.length ? solsDedans(plan).filter((s) => !s.ouverte).map((s) => [s.salleId, s.peints] as const) : []);
@@ -238,6 +250,7 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
       // Le sol d'une halle passe sous les marches des portes qui y donnent.
       if (!cache) for (const peindre of solsHalles) peindre(ctx, env);
       ombreAuPied(ctx, pieds, 0.32, 0.42);
+      enCours?.dessinerReste(ctx, g);
       ouvertures.forEach((o, i) => {
         if (o.ouverture.type === 'porte' && o.segment.type === 'exterieur') dessinerPerron(ctx, murs[segments.indexOf(o.segment)]!, o, g + i * 3);
       });
@@ -257,25 +270,26 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
         // Les filets d'or des murs de marbre gardent un éclat la nuit.
         const peints = murs.map((m) => (m.materiau.filet ? { ...m, materiau: murDeNuit(m.materiau, env) } : m));
         const ordre = peints.map((m, i) => ({ m, i })).sort((a, b) => Number(a.m.segment.type !== 'cloison') - Number(b.m.segment.type !== 'cloison'));
-        for (const { m, i } of ordre) if (visible(m.segment)) dessinerMur(ctx, m, g + i * 5);
+        for (const { m, i } of ordre) if (visible(m.segment)) (enCours ? enCours.dessinerMur(ctx, m, i, g + i * 5) : dessinerMur(ctx, m, g + i * 5));
+        enCours?.dessinerAnciens(ctx);
         ouvertures.forEach((o, i) => {
-          if (!visible(o.segment) || o.segment.genre === 'poteaux') return;
+          if (!visible(o.segment) || o.segment.genre === 'poteaux' || !posee(o)) return;
           const m = peints[segments.indexOf(o.segment)]!;
           if (o.ouverture.type === 'porte') dessinerPorte(ctx, env, m, o, g + i * 17);
           else dessinerFenetre(ctx, env, m, o, Math.max(clair(o.segment.piece, env), clair(o.segment.autre, env)), g + i * 17);
-          if (options.vantaux !== false) dessinerVantaux(ctx, env, m, o, g + i * 17, etat(o));
+          if (options.vantaux !== false && (!enCours || enCours.pose(o) === 1)) dessinerVantaux(ctx, env, m, o, g + i * 17, etat(o));
         });
         murs.forEach((m, i) => {
-          if (visible(m.segment)) dessinerSabliere(ctx, m, g + i * 5);
+          if (visible(m.segment)) (enCours ? enCours.dessinerSabliere(ctx, m, i, g + i * 5) : dessinerSabliere(ctx, m, g + i * 5));
         });
         piliers.forEach((p, i) => {
-          if (!cache || p.libre) dessinerPoteau(ctx, p.p, p.angle, p.taille, p.teinte, g + i * 13, murDeNuit(p.materiau, env));
+          if (p && (!cache || p.libre)) dessinerPoteau(ctx, p.p, p.angle, p.taille, p.teinte, g + i * 13, murDeNuit(p.materiau, env));
         });
       }
       if (opacite > 0) {
         ctx.save();
         ctx.globalAlpha *= opacite;
-        ouvertures.forEach((o, i) => toitSaillie(ctx, murs[segments.indexOf(o.segment)]!, o, g + i * 17));
+        ouvertures.forEach((o, i) => { if (posee(o)) toitSaillie(ctx, murs[segments.indexOf(o.segment)]!, o, g + i * 17); });
         ctx.restore();
         for (const o of ouvertures) {
           if (o.segment.type === 'exterieur') dessinerLueurFenetre(ctx, env, murs[segments.indexOf(o.segment)]!, o, mat.debord, clair(o.segment.piece, env), passage(o, etat(o)));
@@ -284,27 +298,30 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
     },
     dessinerOmbre(ctx, env) {
       // Dehors : la hauteur réelle. Dedans : une ombre courte, sinon on ne verrait plus la pièce.
-      const b = boite([...dehors.flat(), ...pieds.flat()]);
+      const points = [...dehors.flat(), ...pieds.flat()];
+      if (!points.length) return;
+      const b = boite(points);
       ctx.save();
       ctx.beginPath();
       ajouter(ctx, [{ x: b.x0 - 20, y: b.y0 - 20 }, { x: b.x1 + 20, y: b.y0 - 20 }, { x: b.x1 + 20, y: b.y1 + 20 }, { x: b.x0 - 20, y: b.y1 + 20 }]);
       for (const p of interieurs) ajouter(ctx, p);
       ctx.clip('evenodd');
-      for (const m of murs) if (m.segment.type !== 'cloison') for (const p of emprisesMur(m, m.segment.genre !== 'muret')) ombreVolume(ctx, p, hauteurDe(m), env);
+      for (const m of murs) if (m.segment.type !== 'cloison') for (const p of emprises(m, m.segment.genre !== 'muret')) ombreVolume(ctx, p, hauteurDe(m), env);
+      for (const { m, plages } of enCours?.anciens ?? []) for (const p of emprisesMur(m, m.segment.genre !== 'muret', plages)) ombreVolume(ctx, p, hauteurDe(m), env);
       // Rien ne passe au-dessus d'un muret : dans une embrasure, seul le battant fait de l'ombre.
       ouvertures.forEach((o, i) => {
-        if (o.ouverture.type !== 'porte' || o.ouverture.libre || o.segment.genre !== 'muret' || !estLibre(o.segment)) return;
+        if (o.ouverture.type !== 'porte' || o.ouverture.libre || o.segment.genre !== 'muret' || !estLibre(o.segment) || (enCours && enCours.pose(o) < 1)) return;
         for (const p of emprisesBattants(murs[segments.indexOf(o.segment)]!, o, modelePorte(o), g + i * 17, etat(o))) ombreVolume(ctx, p, OMBRE_PORTILLON, env);
       });
-      if (segments.some((s) => s.genre === 'poteaux')) for (const p of piliers) if (p.seul && p.libre) ombreVolume(ctx, emprisePoteau(p), p.materiau.hauteur, env);
+      if (segments.some((s) => s.genre === 'poteaux')) for (const p of debout) if (p.seul && p.libre) ombreVolume(ctx, emprisePoteau(p), p.materiau.hauteur, env);
       for (const o of ouvertures) {
-        const avancee = empriseSaillie(murs[segments.indexOf(o.segment)]!, o);
+        const avancee = posee(o) && empriseSaillie(murs[segments.indexOf(o.segment)]!, o);
         if (avancee) ombreVolume(ctx, avancee, 1.9, env);
       }
       ctx.restore();
       if (cache) return;
       // Sous un toit, l'ombre d'un poteau est courte, dedans comme dehors.
-      if (halles.length) for (const p of piliers) if (p.seul && !p.libre) ombreVolume(ctx, emprisePoteau(p), OMBRE_INTERIEURE, env);
+      if (halles.length) for (const p of debout) if (p.seul && !p.libre) ombreVolume(ctx, emprisePoteau(p), OMBRE_INTERIEURE, env);
       for (const piece of interieurs) {
         ctx.save();
         ctx.beginPath();

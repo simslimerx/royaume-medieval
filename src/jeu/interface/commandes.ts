@@ -109,6 +109,11 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
       if (s.trace.questions.length) return void action('oui-porte')();
       if (!s.main && s.visite) {
         const p = o.pointeur();
+        if (s.outil === 'agir') {
+          const z = s.camera.zone;
+          s.derouler(p ?? { x: (z.x0 + z.x1) / 2, y: (z.y0 + z.y1) / 2 });
+          return;
+        }
         if (!p || !s.modifier(p)) s.avis('Mets la souris sur ce que tu veux modifier, puis Entrée.');
         return;
       }

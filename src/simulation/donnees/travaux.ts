@@ -19,6 +19,10 @@ export const TRAVAUX: Readonly<Record<GenreTravail, { nom: string; fait: string;
   deplacer_rocher: { nom: 'Déplacer un rocher', fait: 'pousse un rocher', metier: 'carrier', ensemble: 4, outil: true, utilite: 1 },
   debroussailler: { nom: 'Débroussailler', fait: 'débroussaille', metier: 'paysan', ensemble: 1, outil: true, utilite: 1 },
   glaner: { nom: 'Ramasser', fait: 'ramasse', metier: 'paysan', ensemble: 1, outil: false, utilite: 1.2 },
+  prospecter: { nom: 'Sonder la roche', fait: 'sonde la roche', metier: 'mineur', ensemble: 1, outil: true, utilite: 1.2 },
+  creuser: { nom: 'Creuser la montagne', fait: 'creuse la montagne', metier: 'mineur', ensemble: 2, outil: true, utilite: 1.4 },
+  tailler: { nom: 'Tailler la pierre', fait: 'taille la pierre', metier: 'tailleur_pierre', ensemble: 1, outil: true, utilite: 1.2 },
+  scier: { nom: 'Scier des planches', fait: 'scie des planches', metier: 'menuisier', ensemble: 1, outil: true, utilite: 2.8 },
   becher: { nom: 'Bêcher', fait: 'bêche', metier: 'paysan', ensemble: 4, outil: true, utilite: 1.3 },
   semer: { nom: 'Semer', fait: 'sème', metier: 'paysan', ensemble: 4, outil: false, utilite: 1.6 },
   desherber: { nom: 'Désherber', fait: 'désherbe', metier: 'paysan', ensemble: 2, outil: false, utilite: 1.4 },
@@ -26,11 +30,13 @@ export const TRAVAUX: Readonly<Record<GenreTravail, { nom: string; fait: string;
   cueillir: { nom: 'Cueillir les fruits', fait: 'cueille des fruits', metier: 'paysan', ensemble: 2, outil: false, utilite: 1.6 },
   ranger: { nom: 'Porter à la réserve', fait: 'porte à la réserve', metier: 'paysan', ensemble: 99, outil: false, utilite: 1.25 },
   garnir_feu: { nom: 'Garnir le feu', fait: 'porte du bois au feu', metier: 'paysan', ensemble: 1, outil: false, utilite: 3 },
-  apporter_materiaux: { nom: 'Porter au chantier', fait: 'porte des matériaux au chantier', metier: 'paysan', ensemble: 3, outil: false, utilite: 1.5 },
+  apporter_materiaux: { nom: 'Porter au chantier', fait: 'porte des matériaux au chantier', metier: 'paysan', ensemble: 3, outil: false, utilite: 2.8 },
   // Le vrai métier est celui de la recette.
-  batir: { nom: 'Bâtir et fabriquer', fait: 'travaille à un ouvrage', metier: 'charpentier', ensemble: 4, outil: true, utilite: 1.6 },
+  batir: { nom: 'Bâtir et fabriquer', fait: 'travaille à un ouvrage', metier: 'charpentier', ensemble: 4, outil: true, utilite: 3.2 },
   poser: { nom: 'Mettre un meuble en place', fait: 'met un meuble en place', metier: 'paysan', ensemble: 1, outil: false, utilite: 2 },
   fabriquer_outil: { nom: 'Tailler un outil de bois', fait: 'taille un outil de bois', metier: 'paysan', ensemble: 1, outil: false, utilite: 3 },
+  afficher: { nom: 'Tenir le babillard', fait: 'cloue des avis', metier: 'paysan', ensemble: 1, outil: false, utilite: 3 },
+  lire_avis: { nom: 'Lire le babillard', fait: 'lit le babillard', metier: 'paysan', ensemble: 99, outil: false, utilite: 1 },
   apporter_graines: { nom: 'Apporter les graines', fait: 'porte des graines au champ', metier: 'paysan', ensemble: 1, outil: false, utilite: 1.6 },
 };
 
@@ -40,6 +46,8 @@ export const POIDS_IMPORTANCE = [0, 1, 4, 16] as const;
 export const URGENCE_FAIM = { jours: 4, poids: 10 };
 /** En dessous de tant de jours de vivres, bêcher, semer et désherber les légumes, qui poussent en dix jours, passe avant un ouvrage de même priorité. Moins que le poids d'une priorité : le joueur garde le dernier mot. */
 export const PREVOYANCE = { jours: 12, poids: 3 };
+/** Ce qui n'attend pas : moissonner un champ mûr, et semer à temps quand les vivres ne mènent pas au printemps. Plus que le poids d'une mise en priorité (4) : une maison ne se finit pas sur une récolte perdue. */
+export const URGENCE_CHAMP = 14;
 /** Par temps froid, un feu qui baisse passe avant tout autre ouvrage : on ne gèle pas à côté d'un tas de bois. */
 export const URGENCE_FEU = 20;
 /** À cette distance (m), un travail paraît deux fois moins utile. */
@@ -47,7 +55,7 @@ export const DISTANCE_REFERENCE = 40;
 
 export const ABATTAGE = {
   /** Bûches : `parRayon` × rayon de la couronne (m) à l'échelle de l'arbre, au moins `min`. */
-  parRayon: 2.4,
+  parRayon: 3.6,
   min: 2,
   heuresParBuche: HEURES_JOURNEE / 6,
   /** Part du travail où l'arbre est encore debout ; ensuite on l'ébranche, puis on le débite. Pour le dessin. */
@@ -58,10 +66,19 @@ export const ABATTAGE = {
 export const SOUCHE = { heuresParRayon: 5, min: 1.5, bois: 1 };
 /** Ce que propose « Ramasser » au pied d'un arbre, d'un rocher ou d'un buisson : ce qu'on rapporte en un voyage. */
 export const RAMASSAGE = { bois: 4, pierre: 3, fruits: 4 } as const;
+/** La même chose pour ce qu'on prend dans les herbes et au bord de l'eau. */
+export const CUEILLETTE = { paille: 10, graines_plants: 5, legumes: 4, osier: 5, argile: 6, sable: 10 } as const;
+/** Ce que donnent les herbes que l'on touche. Le roseau et l'herbe sèche couvrent un toit aussi bien que la paille du blé. */
+export const SOURCES: Readonly<Record<string, readonly IdGlanage[]>> = { herbes_hautes: ['paille', 'graines_plants'], fougere: ['legumes', 'paille'], roseaux: ['paille', 'osier'] };
+/** Ce que donne le sol touché, sans plante dessus. */
+export const SOLS_TOUCHES: Readonly<Partial<Record<Sol, readonly IdGlanage[]>>> = { rive: ['argile', 'sable', 'osier'], humide: ['osier', 'paille'], plaine: ['paille', 'graines_plants'], foret: ['legumes'] };
+/** Jusqu'où l'on conseille d'aller ramasser (m), et finesse de la recherche. */
+export const RECHERCHE = { rayon: 120, pas: 3 };
 export const ROCHER = {
   /** Blocs : `parSurface` × rayon². */
   parSurface: 8,
-  min: 1,
+  // Jamais moins que ce qu'on ramasse à son pied.
+  min: 4,
   heuresParBloc: HEURES_JOURNEE / 6.5,
   /** Pour le déplacer : heures par bloc, plus par bloc et par mètre. */
   heuresLever: 0.4,
@@ -78,6 +95,8 @@ export const GLANAGE = {
   // Baies, noix ; racines, jeunes pousses et champignons.
   fruits: { parJour: 2.5, quantite: 5, sols: ['foret', 'coteau'], saisons: ['ete', 'automne'] },
   legumes: { parJour: 2.5, quantite: 5, sols: ['foret', 'plaine'], saisons: ['printemps', 'automne'] },
+  // Herbes sèches, fougères et roseaux. Une botte vaut celle du blé.
+  paille: { parJour: 20, quantite: 10, sols: ['plaine', 'humide', 'rive'], saisons: ['printemps', 'ete', 'automne'] },
   osier: { parJour: 10, quantite: 5, sols: ['rive', 'humide'], saisons: ['printemps', 'ete', 'automne', 'hiver'] },
   argile: { parJour: 5, quantite: 5, sols: ['rive'], saisons: ['printemps', 'ete', 'automne'] },
   sable: { parJour: 10, quantite: 10, sols: ['rive'], saisons: ['printemps', 'ete', 'automne', 'hiver'] },
@@ -85,7 +104,7 @@ export const GLANAGE = {
 export type IdGlanage = keyof typeof GLANAGE;
 
 /** Un endroit où l'on a tout ramassé se regarnit après tant de jours ; deux points à moins de `rayon` m sont le même endroit. */
-export const REGARNIR = { rayon: 3, jours: { bois: 4, pierre: 8, fruits: 5, legumes: 5, graines_plants: 5, osier: 6, argile: 3, sable: 3 } satisfies Record<IdGlanage, number> };
+export const REGARNIR = { rayon: 3, jours: { bois: 4, pierre: 8, fruits: 5, legumes: 5, graines_plants: 5, paille: 8, osier: 6, argile: 3, sable: 3 } satisfies Record<IdGlanage, number> };
 /** Jours pour qu'une souche soit toute grise (elle reste ensuite telle quelle) et que l'herbe recouvre la terre nue. */
 export const REPOUSSE = { souche: 24, terre_nue: 20 };
 /** Un tas à terre tient tant de charges, une charge étant ce que quelqu'un porte en un voyage (`CAPACITE_PORTAGE`) ; la suivante commence un tas à côté. Le dessin suit ce nombre. */
@@ -119,7 +138,7 @@ export const CULTURES: Readonly<Record<IdCulture, FicheCulture>> = {
   },
   legumes: {
     nom: 'Légumes', semis: ['printemps', 'ete'], jours: 10, vitesse: { printemps: 1, ete: 1, automne: 0.7, hiver: 0 }, graines: 0.05,
-    heures: { becher: 0.25, semer: 0.12, desherber: 0.12, recolter: 0.23 }, recolte: { legumes: 0.36, graines_plants: 0.075 },
+    heures: { becher: 0.25, semer: 0.12, desherber: 0.12, recolter: 0.23 }, recolte: { legumes: 0.45, graines_plants: 0.075 },
     sols: { plaine: 1, coteau: 0.8, humide: 1.1, foret: 0.8, rive: 0.7, montagne: 0, eau: 0 },
   },
 };
@@ -131,12 +150,21 @@ export const OISEAUX = { joursSemis: 3, semis: 0.06, mure: 0.01, heuresParJour: 
 /** Rayon protégé (m) : un seul suffit pour un champ carré de 400 m². `efficace` : part des pertes évitée dans ce rayon. */
 export const EPOUVANTAIL = { type: 'epouvantail', rayon: 15, efficace: 0.9 };
 export const CHAMP = {
+  /** Mètres carrés de légumes à conseiller par personne, semés au printemps et ressemés en été : de quoi passer l'hiver avec de la marge. */
+  parPersonne: 100,
+  /** Part de la récolte qui arrive jusqu'à l'assiette, le reste se gâte ou se perd. */
+  garde: 0.85,
+  /** Au printemps, on ne court pas : tant de jours de vivres, en réserve ou en terre, suffisent à passer à autre chose. */
+  printemps: 30,
   min: 4,
   max: 400,
   /** Surface cultivée d'un potager posé, en m². */
   potager: 10,
   /** Faute de graines, on sème quand même à partir de cette part de la semence : la récolte est réduite d'autant. */
   clair: 0.5,
+  /** Avant de semer, on compte tant de jours de marge avant le gel, et tant d'heures d'ouvrage par jour. */
+  marge: 1,
+  heuresParJour: 7,
   /** On prépare la terre jusqu'à tant de jours avant la saison des semis. */
   avance: 3,
   /** Mauvaises herbes : pousse par jour, seuil où l'on désherbe, seuil où la récolte souffre et part perdue par jour au plus. */

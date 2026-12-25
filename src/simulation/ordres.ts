@@ -1,14 +1,18 @@
 import type { Vec } from '../rendu/contrat';
 import { estAMoi } from '../modele';
 import { estBuisson, sauvagesPres } from '../modele/monde';
-import type { Activite, Consigne, Ordre, Personne } from './contrat';
+import type { Activite, Avis, Consigne, Ordre, Personne } from './contrat';
+import { placeDuClient } from './commerce';
+import { consigneDe, lacher, lecture } from './avis';
+import { babillardDe, embaucher } from './embauche';
 import { SOMMEIL } from './donnees/besoins';
+import { TRAVAUX } from './donnees/travaux';
 import { VOIX } from './donnees/vocations';
 import { voieLibre } from './grille';
 import { type Monde, RIEN, grille, quantite } from './monde';
 import { phraseSansPlace, placePour, stockDe } from './stocks';
 import { type Designation, ajouterTache, preparer } from './designation';
-import { type Travail, choisirTravail, estInaccessible, estTransport, lePlusUtile, raisonBlocage, repondA, reservePour, travailDe } from './travaux';
+import { type Travail, choisirTravail, estInaccessible, estTransport, lePlusUtile, outilDe, raisonBlocage, repondA, reservePour, tousLesTravaux, travailDe } from './travaux';
 
 /**
  * Entendre et suivre les ordres. La hiérarchie de chacun :
@@ -52,7 +56,16 @@ export function etapeOrdre(m: Monde, p: Personne, o: Ordre, manger: () => Activi
     case 'aller': return suivi ? p.activite : { genre: 'se_deplacer', etape: 'aller', lieu: { ...o.lieu!, portee: 0.75 }, ordre: o.id };
     case 'prevenir': {
       const q = m.sim.personnes.find((x) => x.id === o.personneId);
-      if (!q || !enAttente(q) || sEntendent(m, p, q)) return 'fini';
+      if (q?.etal) {
+        // Le marchand : on s'arrête devant sa toile.
+        const but = placeDuClient(q);
+        if (q.etal.etape !== 'tenir' || Math.hypot(p.x - but.x, p.y - but.y) <= but.portee + 0.3) return 'fini';
+        return suivi ? p.activite : { genre: 'se_deplacer', etape: 'aller', lieu: but, ordre: o.id };
+      }
+      if (!q || (!enAttente(q) && !q.venue && !q.etal) || (sEntendent(m, p, q) && ((!q.venue && !q.etal) || Math.hypot(p.x - q.x, p.y - q.y) < 5))) {
+        const faute = o.embauche && q?.venue && q.venue.etape !== 'repartir' ? embaucher(m, q, o.embauche.salaire) : null;
+        return faute ? { raison: faute } : 'fini';
+      }
       // Celui qu'on cherche bouge aussi : on change de but quand il s'est trop éloigné.
       const but = p.activite.lieu;
       return suivi && but && Math.hypot(but.x - q.x, but.y - q.y) < 6 ? p.activite : { genre: 'se_deplacer', etape: 'aller', lieu: { x: q.x, y: q.y, portee: 3 }, ordre: o.id };
@@ -106,11 +119,34 @@ export function travailPermanent(m: Monde, p: Personne): Travail | null {
   }
   return null;
 }
-/**
- * Point d'accroche du BABILLARD (étape 3) : l'avis le plus utile du babillard le plus proche, pour qui n'a plus d'ordre à suivre.
- * Les avis existent dans le contrat (`Avis`), mais rien ne les affiche ni ne les prend encore.
- */
-export const travailAffiche = (_m: Monde, _p: Personne): Travail | null => null;
+const travailDAvis = (m: Monde, p: Personne, a: Avis): Travail | null => {
+  const c = consigneDe(m, a);
+  return lePlusUtile(m, p, (x) => repondA(x, c)) ?? choisirDansLaZone(m, p, c);
+};
+/** Pour ses gens qui n'ont plus d'ordre à suivre : l'avis qu'ils ont pris, sinon aller en lire un au babillard le plus proche. */
+export function travailAffiche(m: Monde, p: Personne): Travail | null {
+  if (p.statut !== 'solde' || !m.sim.avis?.length) return null;
+  const mien = m.sim.avis.find((a) => a.etat === 'affiche' && a.pris.includes(p.id));
+  if (mien) {
+    const t = travailDAvis(m, p, mien);
+    if (t) return t;
+    const c = consigneDe(m, mien);
+    // Sans outil libre, le travail n'est pas fini : il attend.
+    const outil = !c.travaux.some((g) => TRAVAUX[g].outil) || outilDe(m, p) !== null;
+    lacher(m, p, mien, outil && !tousLesTravaux(m).some((x) => repondA(x, c)));
+  }
+  const la = babillardDe(m.etat, p);
+  if (!la) return null;
+  const libres = m.sim.avis.filter((a) => a.babillardId === la.id && a.etat === 'affiche' && a.pris.length < a.bras && (a.metier === undefined || p.metiers[a.metier] !== undefined));
+  for (const a of [...libres].sort((x, y) => y.priorite - x.priorite)) {
+    // On regarde seulement s'il y a à faire : rien n'est désigné avant qu'il ait lu la feuille.
+    const n = m.sim.taches.length;
+    const t = travailDAvis(m, p, a);
+    if (m.sim.taches.length > n) m.sim.taches.pop();
+    if (t) return lecture(m, a.id);
+  }
+  return null;
+}
 /** Hors des ordres directs : ordres permanents, puis babillard, puis tâches désignées. */
 export const prochainTravail = (m: Monde, p: Personne): Travail | null => travailPermanent(m, p) ?? travailAffiche(m, p) ?? choisirTravail(m, p);
 const SORTES = { abattre: 'arbre', enlever_rocher: 'rocher', debroussailler: 'buisson' } as const;

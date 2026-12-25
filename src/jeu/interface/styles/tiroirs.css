@@ -121,3 +121,30 @@
   .ligne-recolte > p { flex-basis: calc(100% - 40px); }
   .ligne-recolte > .faire { flex: 1 0 100%; }
 }
+/* En tête de la petite carte : où en est la chose, et ce qu'elle demande ou garde. */
+.avance-fiche { padding-bottom: 4px; }
+.avance-fiche p > span { flex: none; }
+.avance-fiche p { display: flex; justify-content: space-between; gap: 10px; line-height: 1.25; }
+.jauge-recolte.gene i { background: #c07f22; }
+.jauge-recolte.mal i { background: var(--accent); }
+.jauges-fiche { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px 14px; padding: 2px 0 6px; font-size: 13px; line-height: 1.1; }
+.jauges-fiche .jauge-recolte { margin-top: 3px; }
+.info-fiche { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 14px; line-height: 1.2; }
+.info-fiche > .image-res { width: 24px; height: 24px; }
+.info-fiche > span { flex: 1; min-width: 0; }
+.info-fiche > b { flex: none; font-size: 13px; font-weight: 600; color: var(--encre-douce); }
+.info-fiche > b.bon, .carte .bon { color: #3f6a26; }
+.info-fiche > b.manque, .carte .manque { color: var(--accent); }
+:root[data-moment='nuit'] :is(.info-fiche > b.bon, .carte .bon) { color: #a9c67c; }
+.tete-fiche:not(:empty) + div > .ligne-recolte:first-child { border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
+/* Ce que coûte une chose du tiroir, et si l'on a de quoi. */
+.carte .prix-carte { white-space: normal; letter-spacing: -0.01em; line-height: 1.15; }
+.carte .dispo { padding-top: 1px;  font-size: 11.5px; font-weight: 600; line-height: 1.2; }
+.champ-vignette { display: grid; place-items: center; background: repeating-linear-gradient(0deg, #6b4a2c 0 7px, #7d5836 7px 14px); }
+.champ-vignette .image-res { width: 70%; height: 70%; }
+/* Clair, sombre, ou selon l'heure. */
+.segments.apparence button { font-size: 14px; padding: 0 4px; line-height: 1.1; }
+.apparence button:last-child { flex: 1.35; }
+.apparence button { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.apparence .icone { flex: none; width: 19px; height: 19px; }
+@media (orientation: landscape) { .segments.apparence button { flex-direction: column; gap: 1px; height: 52px; font-size: 12.5px; padding: 0 2px; } .apparence button:last-child { flex: 1.2; } }

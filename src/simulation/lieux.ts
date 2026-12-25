@@ -1,0 +1,66 @@
+import { solEn } from '../carte/lecture';
+import type { IdRessource } from '../donnees/ressources';
+import type { Sauvage } from '../carte/contrat';
+import type { EtatJeu } from '../jeu/contrat';
+import { carteDe, climatDe, constructible, estBuisson, estDecouvert, jourDe } from '../modele';
+import { sauvagesPres } from '../modele/monde';
+import type { Vec } from '../rendu/contrat';
+import { resteARamasser } from './designation';
+import { ID_JOUEUR } from './donnees/depart';
+import { GLANAGE, type IdGlanage, RECHERCHE, SOLS_TOUCHES, SOURCES } from './donnees/travaux';
+
+/** Où trouver ce qui se ramasse : tout ce que le jeu conseille doit pouvoir se toucher. */
+
+/** Ce qu'un sauvage donne à qui le touche, dans l'ordre où le proposer. */
+export const sourcesDe = (s: Pick<Sauvage, 'sorte' | 'type'>): readonly IdGlanage[] =>
+  s.sorte === 'arbre' ? ['bois'] : s.sorte === 'rocher' ? ['pierre'] : estBuisson(s) ? ['fruits'] : (SOURCES[s.type] ?? []);
+/** Ce que donne le sol lui-même, touché sans rien dessus. */
+export const duSol = (etat: EtatJeu, p: Vec): readonly IdGlanage[] => {
+  const carte = carteDe(etat);
+  return carte && constructible(carte, Math.floor(p.x), Math.floor(p.y)) ? (SOLS_TOUCHES[solEn(carte, p.x, p.y)] ?? []) : [];
+};
+export const estGlanable = (r: IdRessource): r is IdGlanage => Object.hasOwn(GLANAGE, r);
+export const enSaisonDeRamasser = (etat: EtatJeu, r: IdGlanage): boolean => (GLANAGE[r].saisons as readonly string[]).includes(climatDe(etat).saison);
+
+export interface Endroit {
+  /** À passer à `actionsSur(etat, cible)` : ce que le joueur touche. */
+  cible: { sauvageId: string } | { point: Vec };
+  x: number;
+  y: number;
+}
+let vus: { cle: string; decouvert: unknown; ramasses: unknown; sauvages: unknown; trouves: Map<IdGlanage, Endroit | null> } | null = null;
+/**
+ * L'endroit touchable le plus proche du joueur où ramasser cette ressource aujourd'hui ; null s'il n'y en a pas de découvert.
+ * Sert aux alertes (« montrer l'endroit ») et à dire ce qui est vraiment à sa portée.
+ */
+export function trouverOu(etat: EtatJeu, r: IdRessource): Endroit | null {
+  const carte = carteDe(etat);
+  const joueur = etat.simulation?.personnes.find((p) => p.id === ID_JOUEUR);
+  if (!carte || !joueur || !estGlanable(r) || !enSaisonDeRamasser(etat, r)) return null;
+  // Depuis chez soi plutôt que depuis ses pieds : la réponse ne change pas à chaque pas.
+  const o = { x: carte.depart.x + 20, y: carte.depart.y + 20 };
+  const { decouvert, sauvages } = etat.carte!;
+  const { ramasses } = etat.simulation!;
+  const cle = `${carte.graine}/${Math.floor(jourDe(etat))}`;
+  if (vus?.cle !== cle || vus.decouvert !== decouvert || vus.ramasses !== ramasses || vus.sauvages !== sauvages) vus = { cle, decouvert, ramasses, sauvages, trouves: new Map() };
+  const la = vus.trouves.get(r);
+  if (la !== undefined) return la;
+  const libre = (p: Vec, id?: string): boolean => constructible(carte, Math.floor(p.x), Math.floor(p.y)) && estDecouvert(etat, p.x, p.y) && resteARamasser(etat, r, p, id).revient === undefined;
+  let mieux: Endroit | null = null;
+  let d = RECHERCHE.rayon;
+  for (const s of sauvagesPres(etat, { x0: o.x - d, y0: o.y - d, x1: o.x + d, y1: o.y + d }, 0)) {
+    const e = Math.hypot(s.x - o.x, s.y - o.y);
+    if (e < d && sourcesDe(s).includes(r) && libre(s, s.id)) [mieux, d] = [{ cible: { sauvageId: s.id }, x: s.x, y: s.y }, e];
+  }
+  if (!mieux) {
+    for (let y = -RECHERCHE.rayon; y <= RECHERCHE.rayon; y += RECHERCHE.pas) {
+      for (let x = -RECHERCHE.rayon; x <= RECHERCHE.rayon; x += RECHERCHE.pas) {
+        const p = { x: Math.floor(o.x + x) + 0.5, y: Math.floor(o.y + y) + 0.5 };
+        const e = Math.hypot(x, y);
+        if (e < d && p.x > 0 && p.y > 0 && p.x < carte.cote && p.y < carte.cote && duSol(etat, p).includes(r) && libre(p)) [mieux, d] = [{ cible: { point: p }, ...p }, e];
+      }
+    }
+  }
+  vus.trouves.set(r, mieux);
+  return mieux;
+}

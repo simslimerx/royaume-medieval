@@ -11,7 +11,10 @@ import { Chronometre, type Diagnostic } from './diagnostic';
 import { contourMasque } from './limites';
 import { MiniCarte } from './mini-carte';
 import type { MoteurJeu } from './moteur';
-import { sceneReference } from './scene';
+import { dessinerFanion, peindreSigne } from './guides';
+import { SIGNE, faiteDe, hauteurFanion, toitDe } from './moteur';
+import { gens } from '../../simulation';
+import { estCouverte, sceneReference } from './scene';
 
 /**
  * Sans WebGL 2 (très rare en 2026) : le rendu de référence, repeint au calme, étiré pendant les gestes.
@@ -121,8 +124,22 @@ export class MoteurSecours implements MoteurJeu {
       ctx.strokeStyle = m.style === 'erreur' ? '#e2452f' : '#f0c04a';
       ctx.stroke();
     }
+    if (vu.simulation && !this.vueLointaine) for (const g of gens(vu)) {
+      // Sous un toit fermé, seul le joueur laisse une marque, au faîte : on sait dans quelle maison il est, pas où.
+      const toit = g.lieu !== 'dehors' && g.maisonId !== undefined && !affichage.toitsOuverts.includes(g.maisonId) && estCouverte(vu, g.maisonId) ? vu.maisons.find((m) => m.id === g.maisonId) : undefined;
+      if (toit && !g.personne.joueur) continue;
+      const p = this.mondeVersEcran(camera, toit ? faiteDe(toit, () => toitDe(toit)) : g);
+      const h = hauteurFanion(camera.echelle);
+      if (toit) dessinerFanion(ctx, p, h);
+      if (!g.signe) continue;
+      const cle = `${g.signe.besoin}${g.signe.grave}`;
+      let image = this.signes.get(cle);
+      if (!image) this.signes.set(cle, (image = peindreSigne(g.signe.besoin, g.signe.grave, SIGNE, 2)));
+      ctx.drawImage(image, Math.round(p.x - SIGNE), Math.round(p.y - (toit ? h * 1.12 : Math.max(15, 0.85 * camera.echelle)) - 2 * SIGNE), image.width / 2, image.height / 2);
+    }
     this.chrono.fin(performance.now() - t);
   }
+  private readonly signes = new Map<string, HTMLCanvasElement>();
 
   miniCarte(etat: EtatJeu, cote = 200): HTMLCanvasElement | null {
     const carte = carteDe(etat);

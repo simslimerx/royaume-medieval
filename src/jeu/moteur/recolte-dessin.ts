@@ -6,6 +6,7 @@ import { RAMASSAGE } from '../../simulation/donnees/travaux';
 import { creerArbreCouche, creerArbreEntame, creerBaiesDeBuisson, creerBaluchon, creerBranchesAuSol, creerEtabli, creerHutte, creerPierresAuSol, creerRocherExploite, creerSouche, creerTasAuSol, creerTerreNue } from '../../rendu/chantiers';
 import { essenceDe } from '../../rendu/chantiers/abattage';
 import { placer } from '../../rendu/volume';
+import { boiteChariot, objetsCaravane } from './caravane-dessin';
 import type { SujetRecolte } from './sujets';
 
 /** Dessins de ce que laisse le travail (voir `recolte.ts`). À part : l'ouvrier n'a pas besoin de la simulation. */
@@ -33,6 +34,7 @@ export function boiteRecolte(s: SujetRecolte): Boite {
     case 'baluchon': return carre(1.15);
     case 'hutte': return carre(1.95 * k);
     case 'etabli': return carre(1.4);
+    case 'caravane': return boiteChariot(s.angle);
     case 'branches': return carre(couronneDe(s.type) * 1.2 + 0.6);
     case 'pierres': return carre(rocherDe(s).rayon * 1.12 + 0.65);
     case 'baies': return carre(couronneDe(s.type) * 0.62 + 0.25);
@@ -67,6 +69,8 @@ export function objetsRecolte(s: SujetRecolte): ObjetScene[] {
     case 'baluchon': return creerBaluchon(s.graine, s.part);
     case 'hutte': return poser(creerHutte(s.graine, { avancement: s.part, modele: s.modele }), s.angle);
     case 'etabli': return creerEtabli(s.graine);
+    // L'âne, qui bouge, est peint à part (`aneDeCaravane`).
+    case 'caravane': return poser(objetsCaravane(s.type, s.graine).slice(0, 1), s.angle, 1);
     case 'branches': return poser(creerBranchesAuSol(s.graine, { reste: s.part / RAMASSAGE.bois, rayon: couronneDe(s.type), essence: s.type }), s.angle);
     // La teinte du rocher vient du nom qu'il porte dans `preparer`.
     case 'pierres': return poser(creerPierresAuSol(s.graine, { reste: s.part / RAMASSAGE.pierre, rayon: rocherDe(s).rayon, rocher: { id: `g${s.graine}`, modele: s.modele } }), s.angle);

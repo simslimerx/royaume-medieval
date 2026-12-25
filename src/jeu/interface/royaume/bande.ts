@@ -8,11 +8,11 @@ import { imageRessource } from './images';
 export interface Bande {
   /** À glisser dans la barre du haut, juste après l'heure et la vitesse. */
   element: HTMLButtonElement;
-  /** À chaque image : ne relit l'état que deux fois par seconde, et ne touche la page que si un chiffre change. */
+  /** À chaque image : ne relit l'état que qu'une fois par seconde, et ne touche la page que si un chiffre change. */
   suivre(etat: EtatJeu, maintenant?: number): void;
 }
 
-const PAUSE = 500;
+const PAUSE = 1000;
 
 export function creerBande(peintre: Peintre, o: { /** On touche la bande : tout ce que l'on a. */ ouvrir(): void }): Bande {
   const element = bouton('bande-res', o.ouvrir);

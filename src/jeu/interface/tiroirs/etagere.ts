@@ -9,16 +9,19 @@ import { bouton, h, presser } from '../dom';
 export interface Carte {
   cle: string;
   element: HTMLButtonElement;
+  /** Dit si l'on a de quoi, sous le prix ; absent en Atelier. */
+  etat?: HTMLElement;
 }
 
 /** Appelé quand une carte est tirée vers la carte du jeu. */
 export type Extraire = (ev: PointerEvent, depart: { x: number; y: number }) => void;
 
-export function carte(o: { cle: string; nom: string; sous?: string; dessin: HTMLElement; choisir(): void; tirer?: Extraire }): Carte {
+export function carte(o: { cle: string; nom: string; sous?: string; cout?: string; dessin: HTMLElement; choisir(): void; tirer?: Extraire }): Carte {
+  const etat = o.cout === undefined ? null : h('span', 'dispo');
   const element = bouton('carte', () => {
     if (!tiree) o.choisir();
     tiree = false;
-  }, o.dessin, h('b', '', o.nom), o.sous ? h('span', 'sous', o.sous) : null);
+  }, o.dessin, h('b', '', o.nom), etat ? h('span', 'sous prix-carte', o.cout) : o.sous ? h('span', 'sous', o.sous) : null, etat);
   let depart: { x: number; y: number } | null = null;
   let tiree = false;
   element.addEventListener('pointerdown', (e) => {
@@ -40,7 +43,7 @@ export function carte(o: { cle: string; nom: string; sous?: string; dessin: HTML
     tiree = true;
     o.tirer(e, d);
   });
-  return { cle: o.cle, element };
+  return { cle: o.cle, element, ...(etat && { etat }) };
 }
 
 /** Dessin d'un élément du catalogue, peint quand il approche de l'écran. */

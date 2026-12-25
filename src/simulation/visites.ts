@@ -1,5 +1,7 @@
 import type { EtatJeu } from '../jeu/contrat';
-import { type Case, agrandirTerrain, devisTerrain, jourDe, prixCase, prixZone } from '../modele';
+import { type Case, agrandirTerrain, devisTerrain, estDecouvert, jourDe, pieceSous, prixCase, prixZone } from '../modele';
+import { estCouverte } from './bati';
+import { creuseDe } from './roche';
 import { hacher } from '../rendu/alea';
 import type { Vec } from '../rendu/contrat';
 import { arrive, chercherChemin } from './chemin';
@@ -7,49 +9,77 @@ import type { BatiMaison, Lettre, Personne } from './contrat';
 import { ID_JOUEUR, LETTRES_SUIVANTES, MESSAGER, PREMIER_BON } from './donnees/depart';
 import { guesOuverts } from '../carte/gues';
 import { portes } from './portes';
-import { coutCase, coutSurPlace, pointCase } from './grille';
+import { batiDe, coutCase, coutEn, coutSurPlace, pointCase, voieLibre } from './grille';
 import { type Monde, DT, MINUTES_JOUR, grille, nouvelId, quantite, vue } from './monde';
 
 /**
  * Le messager du seigneur et ses lettres. Une vraie personne : elle entre dans le pays à pied, rejoint le joueur, lui remet sa lettre et repart.
- * Trois lettres : le bon de terrain, puis la première moisson et la première maison. Les nouvelles, commandes et impôts prendront le même chemin (`Lettre.genre`).
+ * Trois lettres : le bon de terrain, le lendemain du jour où l'on s'est installé ; puis la première moisson, et la première maison bâtie de ses mains
+ * (ni celle de l'installation, ni une maison montée avec la caravane). Les nouvelles, commandes et impôts prendront le même chemin (`Lettre.genre`).
  */
 
+/** Est-il arrivé avec une caravane chargée ? Les pays d'avant elle gardent leurs anciennes dates. */
+const enCaravane = (m: Monde): boolean => (m.sim.caravane?.lot.toit ?? 0) > 0;
 /** La lettre à porter, s'il y en a une : jamais deux à la fois, et le bon de terrain d'abord. */
 function prochaineLettre(m: Monde): Pick<Lettre, 'genre' | 'surface'> | null {
   const { lettres, pas } = m.sim;
-  if (!lettres.length) return pas >= PREMIER_BON.jour * MINUTES_JOUR ? { genre: 'bon_terrain', surface: PREMIER_BON.surface } : null;
+  if (!lettres.length) return (m.sim.installe && Math.floor(m.jour + 1e-9) > m.sim.installe.jour) || pas >= (enCaravane(m) ? PREMIER_BON.auPlusTard : PREMIER_BON.sansCaravane) * MINUTES_JOUR ? { genre: 'bon_terrain', surface: PREMIER_BON.surface } : null;
   if (lettres.some((l) => l.recue === undefined || pas - l.recue < LETTRES_SUIVANTES.ecart * MINUTES_JOUR)) return null;
   const neuve = (genre: Lettre['genre']): boolean => !lettres.some((l) => l.genre === genre);
-  // La paille ne vient que du blé moissonné.
-  if (neuve('moisson') && quantite(m.sim.bilan.recolte, 'paille') >= 1) return { genre: 'moisson', surface: LETTRES_SUIVANTES.moisson };
+  if (neuve('moisson') && (m.sim.moissonne || m.sim.parcelles.some((p) => p.origine === 'moisson'))) return { genre: 'moisson', surface: LETTRES_SUIVANTES.moisson };
   if (neuve('maison') && m.sim.batis?.some((b) => aBatiSoiMeme(m, b))) return { genre: 'maison', surface: LETTRES_SUIVANTES.maison };
   return null;
 }
-/** Une maison finie, et non reçue toute faite d'un palier où bâtir était gratuit. */
+/** Une maison finie, ni reçue toute faite d'un palier où bâtir était gratuit, ni montée avec la caravane, ni déjà saluée par le bon de terrain. */
 const aBatiSoiMeme = (m: Monde, b: BatiMaison): boolean =>
-  m.etat.maisons.some((h) => h.id === b.id) && !m.sim.chantiers.some((c) => c.id === b.id) && Object.entries(b.postes).some(([k, q]) => k.startsWith('toit/') && q - (b.offerts?.[k] ?? 0) > 0.01);
+  b.id !== m.sim.installe?.maisonId && !m.sim.caravane?.maisons.some((h) => h.id === b.id && Object.keys(h.montes).length > 0) && m.etat.maisons.some((h) => h.id === b.id) && !m.sim.chantiers.some((c) => c.id === b.id) && Object.entries(b.postes).some(([k, q]) => k.startsWith('toit/') && q - (b.offerts?.[k] ?? 0) > 0.01);
 
+/** Retient le jour où le joueur a enfin un toit : une maison couverte, ou une demeure dans la roche. */
+function noterInstallation(m: Monde): void {
+  if (m.sim.installe || m.sim.lettres.length || !enCaravane(m)) return;
+  const h = m.etat.maisons.find((x) => estCouverte(m.etat, x));
+  if (h || (m.sim.montagne && creuseDe(m.etat).demeures.length)) m.sim.installe = { jour: Math.floor(m.jour + 1e-9), ...(h && { maisonId: h.id }) };
+}
 /** Une fois par heure : est-ce le moment d'envoyer quelqu'un ? */
 export function envoyerMessager(m: Monde): void {
+  noterInstallation(m);
   if (m.heure < PREMIER_BON.heure || m.heure > PREMIER_BON.heure + 8) return;
   const suite = prochaineLettre(m);
   if (!suite) return;
   const joueur = m.sim.personnes.find((p) => p.id === ID_JOUEUR);
   if (!joueur) return;
   const lettre: Lettre = { id: nouvelId(m, 'lettre'), ...suite };
-  const entree = trouverEntree(m, joueur);
+  const entree = bordDuPays(m, joueur) ?? trouverEntree(m, joueur);
   m.sim.lettres = [...m.sim.lettres, lettre];
   // Une île sans accès : la lettre arrive par un pêcheur, sans qu'on voie personne.
   if (!entree) return remettre(m, lettre.id);
   m.sim.personnes.push({
     id: nouvelId(m, 'messager'), nom: MESSAGER.nom, statut: 'libre', vocation: 'copiste', ordres: [], consignes: [], autonome: false, x: entree.x, y: entree.y, metiers: {}, porte: {},
-    besoins: { faim: 0, sommeil: 0, froid: 0, repos: 0 }, moral: 1, regime: [], sante: 1, activite: { genre: 'se_deplacer', etape: 'aller' }, chemin: [],
+    besoins: { faim: 0, sommeil: 0, froid: 0, repos: 0 }, moral: 1, regime: [], sante: 1, activite: { genre: 'oisif', etape: 'faire' }, chemin: [],
     visite: { lettreId: lettre.id, etape: 'aller', sortie: entree, depuis: m.sim.pas },
   });
 }
+/** Il sort de la brume : quelques pas au-delà de ce que l'on connaît, là d'où l'on peut venir à pied. */
+function bordDuPays(m: Monde, vers: Vec): Vec | null {
+  const g = grille(m);
+  let essais = 0;
+  for (let k = 0; k < 24 && essais < 3; k++) {
+    const a = 2 * Math.PI * hacher(m.etat.carte!.graine, k, m.sim.lettres.length, 78);
+    const case_ = (r: number): Vec => ({ x: Math.floor(vers.x + Math.cos(a) * r), y: Math.floor(vers.y + Math.sin(a) * r) });
+    let r = 0;
+    while (r < MESSAGER.distance && ((q) => estDecouvert(m.etat, q.x, q.y))(case_(r + 4))) r += 4;
+    if (r < 20) continue;
+    const c = [r + 8, r + 4, r, r - 4, r - 8].map(case_).find((q) => q.x >= 0 && q.y >= 0 && q.x < g.cote && q.y < g.cote && coutCase(g, q.x, q.y) > 0);
+    if (!c) continue;
+    const p = pointCase(g, c.x, c.y);
+    const t = chercherChemin(g, p, { x: vers.x, y: vers.y, portee: 2.5 });
+    if (t.cases) essais++;
+    if (t.points?.length) return p;
+  }
+  return null;
+}
 /** Par où entrer : le bord du pays s'il est proche, sinon un point éloigné d'où l'on peut venir à pied. */
-function trouverEntree(m: Monde, vers: Vec): Vec | null {
+export function trouverEntree(m: Monde, vers: Vec): Vec | null {
   const g = grille(m);
   const but = { x: vers.x, y: vers.y, portee: 2.5 };
   for (const rayon of [MESSAGER.distance, MESSAGER.distance * 0.65, MESSAGER.distance * 0.35]) {
@@ -74,19 +104,57 @@ function remettre(m: Monde, id: string): void {
   m.sim.terrainOffert += l.surface;
 }
 
+/** Le messager qui remet sa lettre en ce moment. */
+export const remiseEnCours = (personnes: readonly Personne[]): Personne | undefined => personnes.find((p) => p.visite?.etape === 'remettre');
+/** Devant la porte la plus proche de lui, dehors ; à défaut, là où il est. */
+function devantChez(m: Monde, joueur: Personne): Vec & { portee: number } {
+  const chez = pieceSous(m.etat, joueur)?.maison;
+  const g = grille(m);
+  if (chez) {
+    const portes = batiDe(chez).portes.map((o) => o.centre).sort((a, b) => Math.hypot(a.x - joueur.x, a.y - joueur.y) - Math.hypot(b.x - joueur.x, b.y - joueur.y));
+    for (const c of portes) for (const r of [1.6, 1.2, 2.2]) for (let k = 0; k < 8; k++) {
+      const q = { x: c.x + Math.cos((k * Math.PI) / 4) * r, y: c.y + Math.sin((k * Math.PI) / 4) * r };
+      if (coutEn(g, q) && !pieceSous(m.etat, q) && voieLibre(g, c, q, true)) return { ...q, portee: 0.7 };
+    }
+  }
+  return { x: joueur.x, y: joueur.y, portee: 2.5 };
+}
 /** Une minute de la visite. Rend la personne, ou null quand elle a quitté le pays. `avancer` la fait marcher d'une minute. */
 export function visiter(m: Monde, p: Personne, avancer: (p: Personne) => Personne): Personne | null {
   const v = p.visite!;
   const g = grille(m);
-  const joueur = m.sim.personnes.find((q) => q.id === ID_JOUEUR);
-  const but = v.etape === 'aller' && joueur ? { x: joueur.x, y: joueur.y, portee: 2.5 } : { ...v.sortie, portee: 1.5 };
-  if (arrive(g, p, but) || (v.etape === 'aller' && (m.sim.pas - v.depuis) * DT > MESSAGER.patience)) {
-    if (v.etape === 'repartir') return null;
+  const repartir = (): Personne => {
     remettre(m, v.lettreId);
     return { ...p, chemin: [], visite: { ...v, etape: 'repartir', depuis: m.sim.pas } };
-  }
+  };
+  if (v.etape === 'remettre') return m.sim.pas - v.depuis >= MESSAGER.remise ? repartir() : p;
+  const las = (m.sim.pas - v.depuis) * DT > MESSAGER.patience;
   // Il s'en va aussi s'il ne trouve plus la sortie.
-  if (v.etape === 'repartir' && (m.sim.pas - v.depuis) * DT > MESSAGER.patience) return null;
+  if (v.etape === 'repartir') {
+    if (las) return null;
+    const r = rejoindreEnVisite(m, p, { ...v.sortie, portee: 1.5 }, avancer);
+    return r === 'arrive' ? null : r;
+  }
+  const joueur = m.sim.personnes.find((q) => q.id === ID_JOUEUR);
+  if (!joueur || las) return repartir();
+  const dort = joueur.activite.genre === 'dormir' && joueur.activite.etape === 'faire';
+  // Face à face, à portée de bras ; de plus loin s'il est en marche, car il s'arrête alors.
+  if (!dort && !joueur.aDeux && arrive(g, p, { x: joueur.x, y: joueur.y, portee: joueur.chemin.length ? 2.5 : 1.5 })) return { ...p, chemin: [], visite: { ...v, etape: 'remettre', depuis: m.sim.pas } };
+  // Il ne le réveille pas : il attend devant chez lui. De même s'il ne peut pas le joindre.
+  const attente = dort ? devantChez(m, joueur) : null;
+  if (attente && arrive(g, p, attente)) return p.chemin.length ? { ...p, chemin: [] } : p;
+  // Arrêté sans l'avoir trouvé : il rend sa recherche plus rare.
+  if (!p.chemin.length && !joueur.chemin.length && m.sim.pas > v.depuis + 1 && m.sim.pas % 5) return p;
+  const r = rejoindreEnVisite(m, p, attente ?? { x: joueur.x, y: joueur.y, portee: 1.4 }, avancer);
+  if (r === 'arrive' || r.chemin.length || dort) return r === 'arrive' ? p : r;
+  const seuil = devantChez(m, joueur);
+  const q = arrive(g, p, seuil) ? 'arrive' : rejoindreEnVisite(m, p, seuil, avancer);
+  return q === 'arrive' ? p : q;
+}
+/** Marche d'une minute vers un but qui peut bouger ; « arrive » quand il y est. */
+export function rejoindreEnVisite(m: Monde, p: Personne, but: Vec & { portee: number }, avancer: (p: Personne) => Personne): Personne | 'arrive' {
+  const g = grille(m);
+  if (arrive(g, p, but)) return 'arrive';
   const fin = p.chemin[p.chemin.length - 1];
   // Le joueur a bougé : nouveau chemin.
   if (fin && Math.hypot(fin.x - but.x, fin.y - but.y) < 8 && coutSurPlace(g, p)) return avancer(p);
@@ -125,8 +193,8 @@ const TEXTES: Readonly<Record<Lettre['genre'], (l: Lettre) => { titre: string; t
   moisson: (l) => ({
     titre: 'Ta première moisson',
     texte: [
-      'À toi qui as fauché ton premier blé, salut.',
-      'Mes gens ont vu les gerbes debout dans ton champ. Là où il n’y avait que de l’herbe, il y a maintenant du grain : c’est ainsi qu’un pays commence.',
+      'À toi qui as rentré ta première récolte, salut.',
+      'Mes gens ont vu tes paniers pleins au bord du champ. Là où il n’y avait que de l’herbe, il y a maintenant de quoi vivre : c’est ainsi qu’un pays commence.',
       ...bon(l),
       'Garde une part de ta récolte pour l’hiver. La terre dort longtemps, et la faim ne dort pas.',
     ],
@@ -134,7 +202,7 @@ const TEXTES: Readonly<Record<Lettre['genre'], (l: Lettre) => { titre: string; t
   maison: (l) => ({
     titre: 'Ta première maison',
     texte: [
-      'À toi qui as maintenant un toit, salut.',
+      'À toi qui bâtis sur mes terres, salut.',
       'On me dit que ta maison est debout, et que tu l’as bâtie de tes mains. Celui qui bâtit a choisi de rester : désormais, tu es d’ici.',
       ...bon(l),
       'Tiens ton feu allumé. D’autres verront ta fumée de loin, et viendront peut-être s’établir près de toi.',

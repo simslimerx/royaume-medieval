@@ -32,7 +32,22 @@
 .mode-clavier .haut.avec-bande .vitesse.longue::after { content: attr(data-touche); }
 
 /* ── Page ──────────────────────────────────────────────── */
-.royaume .onglets { flex: none; background: var(--carte); border-bottom: 1px solid var(--trait); }
+/* Les rubriques en bas, sous le pouce, comme la barre du jeu ; couché ou sur ordinateur, sur le côté. Le haut ne garde que Retour, le titre et la date. */
+.royaume:not([hidden]) { display: grid; grid-template: 'tete' auto 'reponse' auto 'contenu' minmax(0, 1fr) 'onglets' auto / minmax(0, 1fr); }
+.royaume > header { grid-area: tete; }
+.royaume > .reponse-r { grid-area: reponse; }
+.royaume > .contenu { grid-area: contenu; touch-action: pan-y; }
+.royaume > .onglets { grid-area: onglets; gap: 1px; padding: 4px 4px calc(5px + env(safe-area-inset-bottom)); background: var(--carte); border-top: 1px solid var(--trait); }
+.royaume > .onglets .bi { flex: 1 0 58px; min-width: 58px; height: 54px; padding-inline: 1px; border: 0; font: inherit; color: var(--encre); }
+.royaume > .onglets .bi .icone { width: 26px; height: 26px; }
+.royaume > .onglets .bi span { font-size: 12px; font-weight: 500; letter-spacing: -0.01em; }
+.royaume > .onglets .bi[aria-pressed='true'] { background: var(--actif); color: var(--actif-texte); }
+@media (orientation: landscape) {
+  .royaume:not([hidden]) { grid-template: 'tete tete' auto 'reponse onglets' auto 'contenu onglets' minmax(0, 1fr) / minmax(0, 1fr) auto; }
+  .royaume > .onglets { flex-direction: column; justify-content: center; width: 82px; padding: 4px 3px; border-top: 0; border-left: 1px solid var(--trait); overflow: hidden auto; touch-action: pan-y; }
+  .royaume > .onglets .bi { flex: 0 1 66px; min-height: 44px; width: 100%; touch-action: pan-y; }
+}
+@media (orientation: landscape) and (max-height: 500px) { .royaume > .onglets { justify-content: flex-start; } .royaume > .onglets .bi { flex: 1 1 58px; } }
 .date-royaume { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 8px; margin-left: auto; font-size: 13px; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .royaume .contenu > * { max-width: 1240px; }
 .royaume .contenu h2 { padding: 16px 0 6px; font-size: 18px; }
@@ -149,3 +164,89 @@ p.manque-r { font-weight: 600; font-size: 13.5px; }
 }
 @media (min-width: 1000px) and (min-height: 600px) { .parchemin { width: 520px; padding: 28px 8px 22px; } .texte-lettre { font-size: 19px; } }
 @media (max-width: 345px) { .parchemin > :is(header, footer), .texte-lettre { padding-inline: 14px; } .texte-lettre { font-size: 16.5px; } }
+/* La nuit : le même dessin, un peu éteint. */
+:root[data-moment='nuit'] .image-res { filter: brightness(0.82) saturate(0.9); }
+:root[data-moment='nuit'] :is(.stock-r.aucun, .ligne-recolte[data-sorte='refusee']) .image-res { filter: grayscale(1) brightness(0.8); }
+/* Fenêtre étroite au clavier : Annuler et Refaire portent leur touche, il leur faut plus de place sous la bande. */
+@media (max-width: 640px) { .mode-clavier .haut.avec-bande > .espace { flex-basis: calc(100% - 170px); } .mode-clavier .haut.avec-bande > .espace ~ .bi.longue { flex: 0 0 82px; min-width: 0; } .mode-clavier .haut.avec-bande .consigne { max-width: calc(100% - 184px); } }
+
+/* ── Gens et Commerce ──────────────────────────────────── */
+.reponse-r { flex: none; padding: 9px 16px; background: var(--actif); color: var(--actif-texte); font-weight: 600; font-size: 14.5px; line-height: 1.3; }
+.reponse-r.refus { background: var(--accent); color: #fff6e0; }
+:root[data-moment='nuit'] .reponse-r.refus { color: #1c1410; }
+.royaume h3 { margin: 0; padding: 12px 0 6px; font: 700 15.5px var(--serif); color: var(--titre); }
+.royaume button:disabled { opacity: 0.45; cursor: default; }
+.actions-r { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 0 4px; }
+.actions-r > button { flex: 1 1 auto; }
+.plat-r { min-height: 44px; padding: 0 14px; border: 1px solid var(--trait); border-radius: 10px; background: var(--fond); font-weight: 600; font-size: 14.5px; }
+.plat-r.fort { border-color: var(--accent); color: var(--accent); }
+.contrat-r { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 8px 0 0; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); font-size: 14px; line-height: 1.3; }
+.contrat-r dt { color: var(--encre-douce); }
+.contrat-r dd { min-width: 0; margin: 0; }
+.contrat-r ol { margin: 0; padding-left: 18px; }
+.personne-r > .manque-r { padding: 8px 0 0; }
+.candidat-r { border-color: var(--accent); }
+.fiches-r > .cadre-r { align-self: start; }
+.champ-r .segments { max-width: 460px; }
+.choix-r button { height: auto; min-height: 44px; padding: 3px 6px; font-size: 14px; line-height: 1.15; }
+.compteur-r { flex: none; display: flex; width: max-content; border: 1px solid var(--trait); border-radius: 10px; background: var(--fond); overflow: hidden; }
+.compteur-r button { width: 44px; height: 44px; font-size: 21px; font-weight: 700; }
+.compteur-r input { width: 44px; height: 44px; padding: 0; border: 0; border-inline: 1px solid var(--trait); border-radius: 0; background: var(--carte); text-align: center; font: 700 16px system-ui, sans-serif; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
+.salaire-r { display: flex; align-items: center; gap: 12px; line-height: 1.25; }
+.salaire-r p > :is(b, span) { display: block; }
+.accueil-r { padding: 12px 0 0; }
+.titre-r { display: flex; align-items: end; justify-content: space-between; }
+.note-r { padding: 8px 0 0; }
+/* Le babillard : des feuilles sur des planches. */
+.panneau-r { display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 10px; margin: 0; padding: 12px; list-style: none; border: 3px solid #3a2116; border-radius: 10px; background: repeating-linear-gradient(0deg, #8a5a35 0 34px, #7c4f2d 34px 36px, #92613a 36px 70px, #7c4f2d 70px 72px); }
+.panneau-r.rien { display: block; color: #f8eed3; text-align: center; }
+.papier-r { position: relative; display: grid; align-content: start; gap: 2px; min-height: 84px; padding: 14px 10px 8px; border: 1.5px solid #3a2116; background: #f4e7c5; color: #2a1a16; box-shadow: 1px 3px 4px rgb(20 10 5 / 0.35); font-size: 13px; line-height: 1.25; }
+.papier-r::before { content: ''; position: absolute; left: 50%; top: 4px; width: 7px; height: 7px; margin-left: -3px; border-radius: 50%; background: #45424c; }
+.papier-r b { padding-right: 26px; font: 700 15px/1.15 var(--serif); }
+.papier-r .qui-r { font-weight: 600; }
+.papier-r:not(.affiche) { border-style: dashed; opacity: 0.88; }
+.papier-r:not(.affiche)::before { display: none; }
+.papier-r:not(.affiche) .qui-r { color: #963a26; }
+:root[data-moment='nuit'] .papier-r { background: #cdbb8f; }
+.oter-r { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 44px; height: 44px; color: #963a26; }
+.oter-r .icone { width: 18px; height: 18px; }
+.retour-r { display: flex; align-items: center; gap: 4px; min-height: 44px; padding-right: 12px; color: var(--accent); font-weight: 600; }
+.ecran-r { padding-top: 0; }
+.ecran-r > h2 { padding-top: 4px !important; }
+.liste-r { margin: 8px 0 0; list-style: none; }
+.liste-r .ligne-r { gap: 2px; }
+.liste-r .lien-r { min-height: 44px; font-size: 13.5px; font-weight: 500; text-align: left; line-height: 1.25; }
+.rang-r { flex: none; width: 26px; font: 700 18px var(--serif); color: var(--titre); }
+.petit-r { flex: none; display: grid; place-items: center; width: 44px; height: 44px; }
+.petit-r .icone { width: 20px; height: 20px; }
+.petit-r.monter .icone { transform: rotate(90deg); }
+.petit-r.descendre .icone { transform: rotate(-90deg); }
+.petit-r.oter { color: var(--accent); }
+.puces-r { display: flex; flex-wrap: wrap; gap: 8px; }
+.puce-r { min-height: 44px; padding: 0 14px; border: 1px solid var(--trait); border-radius: 22px; background: var(--carte); font-size: 14px; }
+.puce-r[aria-pressed='true'] { background: var(--actif); border-color: var(--actif-bord); color: var(--actif-texte); }
+.precis-r { padding-top: 4px; }
+.precis-r summary { display: flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 600; cursor: pointer; }
+.marchand-r { margin-bottom: 10px; }
+.marchand-r .portrait { width: 54px; height: 54px; }
+.offres-r { margin-top: 10px; }
+.offre-r > .image-res { width: 36px; height: 36px; }
+.compte-r { position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom)); z-index: 1; display: flex; align-items: center; gap: 8px; margin: 12px -12px 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--carte); border-top: 1px solid var(--trait); }
+.compte-r p { flex: 1; line-height: 1.25; }
+.compte-r p > :is(b, span) { display: block; }
+.compte-r span { font-size: 13.5px; }
+.compte-r .principal { padding: 0 16px; }
+.compte-r .plat-r { padding: 0 10px; }
+@media (min-width: 1000px) { .commerce-r { max-width: 760px !important; } .compte-r { margin-inline: 0; border: 1px solid var(--trait); border-radius: 12px 12px 0 0; } .cadre-r.offres-r { padding-inline: 16px; } }
+@media (orientation: landscape) and (min-width: 640px) { .offres-r { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; } .offres-r .ligne-r { border-top: 0; border-bottom: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); } }
+@media (max-width: 345px) { .offre-r > .image-res { width: 28px; height: 28px; } .compteur-r button { width: 40px; } .compteur-r input { width: 36px; } .compte-r .principal { padding: 0 12px; } .liste-r .rang-r { width: 18px; } .panneau-r { grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px; } }
+@media (orientation: landscape) and (max-height: 500px) {
+  .marchand-r { margin-bottom: 6px; }
+  .marchand-r .ligne-r { min-height: 0; padding: 3px 0; }
+  .marchand-r .portrait { width: 34px; height: 34px; }
+  .offres-r { margin-top: 6px; }
+  .compte-r { padding-block: 5px; }
+  .compte-r .principal { min-height: 44px; }
+}
+/* Où se fait un travail : partout, ou dans un coin choisi sur la carte. */
+.royaume .ou-r.ou-r { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }

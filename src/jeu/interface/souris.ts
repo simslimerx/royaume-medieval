@@ -1,5 +1,6 @@
 import type { Vec } from '../../rendu/contrat';
 import { lieu } from './cadre';
+import { SEUIL_GLISSER } from './gestes';
 import { peutTourner } from './commandes';
 import { tournerDe } from './edition';
 import type { ModeDeJeu } from './mode';
@@ -52,7 +53,7 @@ export interface Souris {
 
 export function brancherSouris(canvas: HTMLCanvasElement, s: Session, mode: () => ModeDeJeu): Souris {
   let position: Vec | null = null;
-  let carte: { id: number; p: Vec } | null = null;
+  let carte: { id: number; p: Vec; depart: Vec; droit: boolean } | null = null;
   let vu = '';
   const rouleau = new Rouleau(s);
   const prend = (e: PointerEvent): boolean => e.pointerType === 'mouse' && (e.button === 1 || e.button === 2 || (e.button === 0 && s.espaceTenue));
@@ -60,7 +61,8 @@ export function brancherSouris(canvas: HTMLCanvasElement, s: Session, mode: () =
   canvas.addEventListener('pointerdown', (e) => {
     if (!prend(e)) return;
     e.preventDefault();
-    carte = { id: e.pointerId, p: lieu(e) };
+    carte = { id: e.pointerId, p: lieu(e), depart: lieu(e), droit: e.button === 2 };
+    s.roulette.fermer();
     s.espaceServie = true;
     try { canvas.setPointerCapture(e.pointerId); } catch { /* bouton déjà relâché */ }
   });
@@ -74,13 +76,18 @@ export function brancherSouris(canvas: HTMLCanvasElement, s: Session, mode: () =
     carte.p = position;
   });
   for (const nom of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(nom, (e) => {
-    if (carte?.id === e.pointerId) carte = null;
+    if (carte?.id !== e.pointerId) return;
+    const { droit, depart, p } = carte;
+    carte = null;
+    // Un clic droit sans glisser : ce qu'on peut faire ici.
+    if (nom === 'pointerup' && droit && s.outil === 'agir' && Math.hypot(p.x - depart.x, p.y - depart.y) < SEUIL_GLISSER) s.derouler(depart);
   });
   canvas.addEventListener('pointerleave', () => {
     if (!carte) position = null;
   });
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
+    if (s.roulette.ouverte) return s.roulette.tourner(Math.sign(e.deltaY));
     // Une roue avance par multiples de 120 ; un pavé tactile, de façon continue.
     const roue = (e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY ?? 0;
     const cote = (e as WheelEvent & { wheelDeltaX?: number }).wheelDeltaX ?? 0;

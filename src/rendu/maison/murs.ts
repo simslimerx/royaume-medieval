@@ -149,13 +149,14 @@ export function dansMur(ctx: Ctx, m: Pick<MurTrace, 'segment' | 'angle'>, f: () 
   ctx.restore();
 }
 
-/** Emprises au sol (repère de la maison), pour les ombres. */
-export function emprisesMur(m: MurTrace, avecOuvertures: boolean): Vec[][] {
+/** Emprises au sol (repère de la maison), pour les ombres. `debout` : ne garder que ces mètres du mur. */
+export function emprisesMur(m: MurTrace, avecOuvertures: boolean, debout?: readonly { de: number; a: number }[]): Vec[][] {
   const c = Math.cos(m.angle);
   const s = Math.sin(m.angle);
   const { a } = m.segment;
   if (!plein(m.segment)) return [];
-  const morceaux: [number, number][] = avecOuvertures ? [[0, m.longueur]] : m.pleins;
+  const entiers: [number, number][] = avecOuvertures ? [[0, m.longueur]] : m.pleins;
+  const morceaux = debout ? entiers.flatMap(([p, q]) => debout.map((x): [number, number] => [Math.max(p, x.de), Math.min(q, x.a)])).filter(([p, q]) => q > p + 0.02) : entiers;
   return morceaux.map((p) => morceau(m, p).poly.map((q) => ({ x: a.x + q.x * c - q.y * s, y: a.y + q.x * s + q.y * c })));
 }
 
@@ -248,6 +249,11 @@ export interface Poteau {
 }
 /** Plus grand écart entre deux poteaux d'une rangée (m). */
 const TRAVEE = 3;
+/** Places des poteaux d'une rangée de cette longueur, bouts compris. */
+export function positionsPoteaux(longueur: number): number[] {
+  const n = Math.max(1, Math.ceil(longueur / TRAVEE - 0.02));
+  return Array.from({ length: n + 1 }, (_, k) => (longueur * k) / n);
+}
 
 /** Pilier d'une halle : de pierre si le mur l'est, même là où les angles d'un mur plein sont tenus par du bois. */
 function pilier(m: MateriauMur): Pick<Poteau, 'teinte' | 'materiau'> {
@@ -300,8 +306,7 @@ export function poteaux(noeuds: readonly Noeud[], murs: readonly MurTrace[]): Po
     const { taille, teinte } = m.materiau.poteau;
     const en = (s: number, t: number): Poteau => ({ p: { x: m.segment.a.x + Math.cos(m.angle) * s, y: m.segment.a.y + Math.sin(m.angle) * s }, angle: m.angle, taille: t, ...(m.segment.genre === 'poteaux' ? pilier(m.materiau) : { teinte, materiau: m.materiau }), libre: m.segment.type === 'libre', seul: m.segment.genre === 'poteaux' });
     if (m.segment.genre === 'poteaux') {
-      const n = Math.max(1, Math.ceil(m.longueur / TRAVEE - 0.02));
-      for (let k = 1; k < n; k++) res.push(en((m.longueur * k) / n, taille * 0.75));
+      for (const s of positionsPoteaux(m.longueur).slice(1, -1)) res.push(en(s, taille * 0.75));
       continue;
     }
     if (m.segment.type === 'cloison' || m.segment.genre) continue;

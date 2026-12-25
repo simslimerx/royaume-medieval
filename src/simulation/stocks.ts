@@ -9,6 +9,8 @@ import type { Contenu, Stock } from './contrat';
 import { CAPACITE_PORTAGE, FEU } from './donnees/besoins';
 import { coince, coutEn, voieLibre } from './grille';
 import { estFait } from './bati';
+import { logementDe } from './roche';
+import { CARAVANE } from './donnees/caravane';
 import { AVEC_ARTICLE, FRAGILES, NOURRITURE, POIDS, RESERVES_ARTICLE, SAC } from './donnees/ressources';
 import { CHARGES_PAR_TAS, PERTE_AU_SOL, TAS } from './donnees/travaux';
 import { type Monde, RIEN, changer, entrees, estVide, grille, nouvelId, noter, quantite, remplacer, retirer, total } from './monde';
@@ -21,6 +23,12 @@ export function capaciteDe(type: string): CapaciteReserve | null {
   let c = capacites.get(type);
   if (c === undefined) {
     const meuble = Object.hasOwn(MEUBLES, type) ? MEUBLES[type]! : undefined;
+    // Sous la bâche de la caravane : tout ce qui craint la pluie.
+    if (type === CARAVANE.id) {
+      c = { quantite: CARAVANE.capacite, ressources: [...(Object.keys(NOURRITURE) as IdRessource[]), 'graines_plants', 'farine', 'outils'] };
+      capacites.set(type, c);
+      return c;
+    }
     const brute = meuble?.capacite ?? (Object.hasOwn(MOBILIER, type) ? (MOBILIER as Readonly<Record<string, { capacite?: CapaciteReserve }>>)[type]!.capacite : undefined);
     c = meuble?.categorie === 'cuisson' ? { quantite: FEU.capacite, ressources: ['bois'] } : brute && 'quantite' in brute ? brute : null;
     capacites.set(type, c);
@@ -40,19 +48,21 @@ interface Conteneur {
   rayon: number;
   maisonId: string | null;
 }
-let connus: { de: Pick<EtatJeu, 'meubles' | 'exterieurs' | 'maisons'>; faits: unknown; par: Map<string, Conteneur> } | null = null;
+let connus: { de: Pick<EtatJeu, 'meubles' | 'exterieurs' | 'maisons'>; faits: unknown; creusees: unknown; chariot: unknown; par: Map<string, Conteneur> } | null = null;
 /** Tout ce qui garde des ressources, par identifiant de stock. Gardé en mémoire tant que rien n'est posé ni déplacé. */
 export function conteneursDe(etat: EtatJeu): ReadonlyMap<string, Conteneur> {
-  if (connus && connus.de.meubles === etat.meubles && connus.de.exterieurs === etat.exterieurs && connus.de.maisons === etat.maisons && connus.faits === etat.simulation?.faits) return connus.par;
+  if (connus && connus.de.meubles === etat.meubles && connus.de.exterieurs === etat.exterieurs && connus.de.maisons === etat.maisons && connus.faits === etat.simulation?.faits && connus.creusees === etat.simulation?.montagne?.creusees && connus.chariot === etat.simulation?.caravane?.objetId) return connus.par;
   const par = new Map<string, Conteneur>();
   for (const f of etat.meubles) {
     if (!capaciteDe(f.type) || !estFait(etat, f.id)) continue;
     const { x, y } = poseMonde(etat, f);
     const t = tailleMeuble(f);
-    par.set(`k:${f.id}`, { id: `k:${f.id}`, objetId: f.id, type: f.type, genre: estFeu(f.type) ? 'foyer' : 'reserve', x, y, rayon: Math.hypot(t.l, t.h) / 2, maisonId: f.maisonId });
+    par.set(`k:${f.id}`, { id: `k:${f.id}`, objetId: f.id, type: f.type, genre: estFeu(f.type) ? 'foyer' : 'reserve', x, y, rayon: Math.hypot(t.l, t.h) / 2, maisonId: logementDe(etat, f) });
   }
-  for (const e of etat.exterieurs) if (capaciteDe(e.type) && estFait(etat, e.id)) par.set(`k:${e.id}`, { id: `k:${e.id}`, objetId: e.id, type: e.type, genre: 'reserve', x: e.x, y: e.y, rayon: rayonGenant(e), maisonId: null });
-  connus = { de: { meubles: etat.meubles, exterieurs: etat.exterieurs, maisons: etat.maisons }, faits: etat.simulation?.faits, par };
+  const chariot = etat.simulation?.caravane?.objetId;
+  const typeDe = (e: { id: string; type: string }): string => (e.id === chariot ? CARAVANE.id : e.type);
+  for (const e of etat.exterieurs) if (capaciteDe(typeDe(e)) && estFait(etat, e.id)) par.set(`k:${e.id}`, { id: `k:${e.id}`, objetId: e.id, type: typeDe(e), genre: 'reserve', x: e.x, y: e.y, rayon: rayonGenant(e), maisonId: null });
+  connus = { de: { meubles: etat.meubles, exterieurs: etat.exterieurs, maisons: etat.maisons }, faits: etat.simulation?.faits, creusees: etat.simulation?.montagne?.creusees, chariot, par };
   return par;
 }
 

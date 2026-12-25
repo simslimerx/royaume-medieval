@@ -4,6 +4,7 @@ import { graineTexte } from '../../rendu/alea';
 import type { Vec } from '../../rendu/contrat';
 import type { Boite } from '../../rendu/formes';
 import type { EtatJeu } from '../contrat';
+import { type ChargeVue, chargeDe } from './caravane';
 import { type DessinChantier, type Pose, poseCarreau, poseRecolte } from './sujets';
 
 /**
@@ -60,6 +61,8 @@ export class Vie {
   /** Feux éteints. Un feu qui n'y est pas brûle, comme dans l'Atelier. */
   eteints: ReadonlyMap<string, 'garni' | 'vide'> = new Map();
   cleEteints = '';
+  /** Le chariot du départ, et ce qu'il porte encore. */
+  caravane: ChargeVue | null = null;
   carreaux: readonly Placee[] = [];
   bandes: Bande[] = [];
 
@@ -73,7 +76,7 @@ export class Vie {
     const { simulation: sim } = etat;
     if (!sim || !etat.carte || !recolteActive(etat)) {
       if (!this.places.size) return [];
-      Object.assign(this, { maisons: new Map(), objets: new Map(), abords: [], eteints: new Map(), cleEteints: '', carreaux: [], bandes: [] });
+      Object.assign(this, { maisons: new Map(), objets: new Map(), abords: [], eteints: new Map(), cleEteints: '', caravane: null, carreaux: [], bandes: [] });
       return this.changer(new Map());
     }
     const zones: Boite[] = [];
@@ -117,7 +120,9 @@ export class Vie {
         const r = Math.max(3, ...plan.pieces.flatMap((p) => p.contour.map((q) => Math.hypot(q.x, q.y)))) + 5;
         places.set(`h:${c.id}`, { cle: Object.values(dessin).join(), zone: carre(plan, r) });
       } else if (c.genre === 'meuble' || c.genre === 'exterieur') {
-        const pret = c.etape === 'pose';
+        // Le lit de la caravane arrive tout monté : jusqu'à ce qu'on le pose, c'est sur le chariot qu'on le voit.
+        const enCaravane = !!etat.simulation?.caravane?.lits.includes(c.id);
+        const pret = c.etape === 'pose' && !enCaravane;
         const part = pret ? 1 : cranDe(c.avancement, 8);
         objets.set(c.id, { part, pret, x: c.x, y: c.y });
         const e = etat.exterieurs.find((q) => q.id === c.id);
@@ -125,13 +130,17 @@ export class Vie {
         const ici = e ?? { x: c.x, y: c.y };
         places.set(`o:${c.id}`, { cle: `${part}|${pret}`, zone: carre(ici, 4) });
         // Un meuble se fabrique à l'établi, près du bois, tant qu'il n'est pas fini.
-        if (m && !pret && c.avancement > 0) poser(poseRecolte(`b:${c.id}`, c, { ...base, quoi: 'etabli', type: '', graine: graineTexte(c.id) % 7 }), 2);
+        if (m && !pret && !enCaravane && c.avancement > 0) poser(poseRecolte(`b:${c.id}`, c, { ...base, quoi: 'etabli', type: '', graine: graineTexte(c.id) % 7 }), 2);
       } else continue;
       // Ce qu'on a vraiment apporté, en petits tas autour du point de dépôt.
       c.materiaux.filter((q) => q.apporte > 0).forEach((q, i) => {
-        const a = 0.7 + i * 1.9;
-        const d = c.genre === 'maison' ? 0.4 + i * 0.9 : 1.3 + i * 0.3;
-        poser(poseRecolte(`a:${c.id}/${q.ressource}`, { x: c.x + Math.cos(a) * d, y: c.y + Math.sin(a) * d }, { ...base, quoi: 'tas', type: q.ressource, graine: graineTexte(c.id + q.ressource) % 7, part: quantiteDuPalier(q.ressource, paliersDeTas(q.ressource, q.apporte)) }), 2.5);
+        // Une maison les reçoit devant son mur, côte à côte ; un objet, tout autour.
+        const plan = c.genre === 'maison' ? etat.maisons.find((m) => m.id === c.id) : undefined;
+        const vers = plan ? Math.atan2(c.y - plan.y, c.x - plan.x) : 0;
+        const [a, d] = [0.7 + i * 1.9, 1.3 + i * 0.3];
+        const rang = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 1.8;
+        const ou = plan ? { x: c.x + Math.cos(vers) * 1.6 - Math.sin(vers) * rang, y: c.y + Math.sin(vers) * 1.6 + Math.cos(vers) * rang } : { x: c.x + Math.cos(a) * d, y: c.y + Math.sin(a) * d };
+        poser(poseRecolte(`a:${c.id}/${q.ressource}`, ou, { ...base, quoi: 'tas', type: q.ressource, graine: graineTexte(c.id + q.ressource) % 7, part: quantiteDuPalier(q.ressource, paliersDeTas(q.ressource, q.apporte)) }), 2.5);
       });
     }
     const eteints = new Map<string, 'garni' | 'vide'>();
@@ -142,7 +151,10 @@ export class Vie {
       // Un feu change la clarté de toute sa maison ; ses blocs hors de l'écran seront refaits en y revenant.
       if (m) places.set(`f:${f.objetId}`, { cle: f.etat, zone: carre(h ?? m, h ? 12 : 3) });
     }
-    Object.assign(this, { maisons, objets, abords, eteints, cleEteints: [...eteints].map(([id, e]) => id + e).join() });
+    const caravane = chargeDe(etat);
+    const chariot = caravane && etat.exterieurs.find((e) => e.id === caravane.objetId);
+    if (chariot) places.set(`o:${chariot.id}`, { cle: caravane.charge, zone: carre(chariot, 4.5) });
+    Object.assign(this, { caravane, maisons, objets, abords, eteints, cleEteints: [...eteints].map(([id, e]) => id + e).join() });
   }
 
   private lireChamps(etat: EtatJeu, places: Map<string, { cle: string; zone: Boite }>): void {

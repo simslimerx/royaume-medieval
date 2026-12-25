@@ -6,6 +6,7 @@ import { distance, projeter } from '../../../modele/geometrie';
 import type { Vec } from '../../../rendu/contrat';
 import { boite, rectangle, tourner } from '../../../rendu/formes';
 import type { Cible, CibleMur, EtatJeu, Marque } from '../../contrat';
+import { peutDeplacerMaison } from '../lectures';
 import { type Choisie, enMaison, nombrePieces, portailDe } from '../selection';
 import type { Session } from '../session';
 import { deplacer } from './deplacer';
@@ -80,7 +81,7 @@ export function prises(s: Session, etat: EtatJeu, cible: Choisie): Prise[] {
   }
   // Une maison d'une seule pièce, ou des murs libres, se tournent sans passer par « Maison entière ».
   const bloc = enMaison(cible);
-  if (!s.selection.partie && (cible.genre !== 'piece' || nombrePieces(etat, cible.maisonId) === 1) && !estAccroche(etat, cible)) {
+  if (!s.selection.partie && (cible.genre !== 'piece' || nombrePieces(etat, cible.maisonId) === 1) && !estAccroche(etat, cible) && (!('maisonId' in cible) || peutDeplacerMaison(etat, cible.maisonId).possible)) {
     for (const p of poignees(etat, bloc, 36 / e)) if (p.genre === 'rotation') res.push({ genre: 'rotation', pivot: p.pivot, point: ramenerAlEcran(s, etat, bloc, p.point) });
   }
   const tapis = cible.genre === 'meuble' && etat.meubles.find((m) => m.id === cible.meubleId && m.type === 'tapis');

@@ -68,6 +68,21 @@ export function repere(m: Matrice): Repere {
   };
 }
 
+/**
+ * Le grand rectangle est d'ordinaire hors d'atteinte. S'il serre les trous (un carreau de champ, dont l'ombre s'arrête à ses voisins),
+ * ce qui l'entoure devient un trou de plus : quatre bandes.
+ */
+function autour(cadre: readonly Vec[], trous: readonly Vec[][]): Vec[][] {
+  const bornes = (pts: readonly Vec[]): [number, number, number, number] => [Math.min(...pts.map((p) => p.x)), Math.min(...pts.map((p) => p.y)), Math.max(...pts.map((p) => p.x)), Math.max(...pts.map((p) => p.y))];
+  if (!cadre.length || !trous.some((t) => t.length)) return [];
+  const [x0, y0, x1, y1] = bornes(cadre);
+  const [a0, b0, a1, b1] = bornes(trous.flat());
+  if (Math.min(a0 - x0, b0 - y0, x1 - a1, y1 - b1) > 3) return [];
+  const L = 9;
+  const bande = (p: number, q: number, r: number, s: number): Vec[] => [{ x: p, y: q }, { x: r, y: q }, { x: r, y: s }, { x: p, y: s }];
+  return [bande(x0 - L, y0 - L, x1 + L, y0), bande(x0 - L, y1, x1 + L, y1 + L), bande(x0 - L, y0, x0, y1), bande(x1, y0, x1 + L, y1)];
+}
+
 /** Faux contexte de canevas : comprend juste ce dont les fonctions d'ombre se servent, et refuse le reste. */
 class Carnet implements BalayeurFeuillage {
   fillStyle = '#000';
@@ -146,7 +161,7 @@ class Carnet implements BalayeurFeuillage {
   clip(regle?: unknown): void {
     if (this.decoupe) throw new Error('Ombre : une seule découpe à la fois.');
     // « Partout sauf ces pièces » s'écrit : un grand rectangle, puis des trous, en règle « evenodd ».
-    this.decoupe = regle === 'evenodd' ? { hors: true, polys: this.chemin.slice(1) } : { hors: false, polys: this.chemin };
+    this.decoupe = regle === 'evenodd' ? { hors: true, polys: [...this.chemin.slice(1), ...autour(this.chemin[0] ?? [], this.chemin.slice(1))] } : { hors: false, polys: this.chemin };
   }
   fillRect(x: number, y: number, l: number, h: number): void {
     this.pastilles.push({ poly: [this.pt(x, y), this.pt(x + l, y), this.pt(x + l, y + h), this.pt(x, y + h)], couleur: this.fillStyle });

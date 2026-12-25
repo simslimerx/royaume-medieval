@@ -81,7 +81,7 @@ export const tonneauxCaisses: DessinPose = (d) => {
 // ---------------------------------------------------------------- Charrette
 
 /** Roue un peu ouverte vers le haut : jante, bandage de fer, rais et moyeu se lisent vus du dessus. */
-function roue(ctx: Ctx, x: number, y: number, rx: number, ry: number, bois: string, graine: number, cote: number): void {
+export function roue(ctx: Ctx, x: number, y: number, rx: number, ry: number, bois: string, graine: number, cote: number): void {
   const e = (k: number, dx = 0): Vec[] => ovale(x + dx, y, rx * k, ry * (k < 1 ? 1 - (1 - k) * 0.42 : k), graine, 0.004, 0, 44);
   ombreContact(ctx, e(1), 0.08, 0.5);
   // Épaisseur de la jante, du côté du sol.

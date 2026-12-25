@@ -8,18 +8,24 @@ import type { EtatJeu } from '../../contrat';
 import { texteHeure, texteJour } from '../barre';
 import { indiquerSuite } from '../defilement';
 import { bouton, h, presser } from '../dom';
-import { icone } from '../icones';
+import { type NomIcone, icone } from '../icones';
 import { type Habitant, type LigneStock, type Manque, type NomJauge, type Ouvrage, type Rangement, type VueRoyaume, joursEnMots, lireRoyaume } from './donnees';
+import { OUVRIERS_ET_MARCHAND } from '../ajouts';
+import { type SourceCommerce, creerCommerce } from './commerce';
+import { ARRIVEE } from './lettre';
+import { creerGens } from './gens';
 import { type NomIconeRoyaume, iconeRoyaume } from './icones';
-import { imageRessource, portrait } from './images';
+import { MARCHAND_DESSINE, imageRessource, portrait } from './images';
+import type { Commande, Outils, Rubrique, SujetGens, Zoner } from './outils';
+import type { ResultatTache } from '../lectures';
 
 /** La page Royaume, plein écran. Elle montre et ne change rien ; elle commence par ce qui manque. */
-export const ONGLETS_ROYAUME = ['Aujourd’hui', 'Réserves', 'Gens', 'Logements', 'Commerce'] as const;
-export type OngletRoyaume = (typeof ONGLETS_ROYAUME)[number];
+export type OngletRoyaume = 'Aujourd’hui' | 'Réserves' | 'Gens' | 'Logements' | 'Commerce';
+export const ONGLETS_ROYAUME: readonly OngletRoyaume[] = ['Aujourd’hui', 'Réserves', 'Gens', 'Logements', ...(OUVRIERS_ET_MARCHAND ? ['Commerce' as const] : [])];
 
 export interface PageRoyaume {
   element: HTMLElement;
-  ouvrir(etat: EtatJeu, onglet?: OngletRoyaume): void;
+  ouvrir(etat: EtatJeu, onglet?: OngletRoyaume, sujet?: SujetGens): void;
   fermer(): void;
   /** Revient au premier onglet ; faux si on y était déjà : la page se ferme alors. */
   reculer(): boolean;
@@ -27,20 +33,26 @@ export interface PageRoyaume {
   suivre(etat: EtatJeu, maintenant?: number): void;
 }
 
+const ICONES: Readonly<Record<OngletRoyaume, NomIcone>> = { 'Aujourd’hui': 'soleil', Réserves: 'reserve', Gens: 'moi', Logements: 'maison', Commerce: 'commerce' };
 const PAUSE = 1000;
 const JAUGES: readonly [NomJauge, NomIconeRoyaume, string][] = [['repas', 'repas', 'Repas'], ['sommeil', 'sommeil', 'Sommeil'], ['chaleur', 'chaleur', 'Chaleur'], ['repos', 'repos', 'Repos']];
 
-export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */ ferme(): void; /** « Voir » : la page se referme et la carte va à cet endroit. */ montrer(ou: Vec): void; /** « Lire » : ouvrir cette lettre, par-dessus la page. */ lire(id: string): void }): PageRoyaume {
+export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */ ferme(): void; /** « Voir » : la page se referme et la carte va à cet endroit. */ montrer(ou: Vec): void; /** « Lire » : ouvrir cette lettre, par-dessus la page. */ lire(id: string): void; /** Applique une commande de la simulation et rend sa réponse. Absent : la page ne fait que montrer. */ agir?(commande: Commande): ResultatTache; /** Choisir un coin sur la carte, puis revenir ici. */ zoner?: Zoner; /** Absent tant que la simulation n'a pas de marchand. */ commerce?: SourceCommerce }): PageRoyaume {
   const contenu = h('div', 'contenu');
+  /** La réponse à la dernière commande. */
+  const reponse = h('p', 'reponse-r');
+  reponse.setAttribute('role', 'status');
+  reponse.hidden = true;
+  let effacer = 0;
   const date = h('span', 'date-royaume');
-  const boutons = ONGLETS_ROYAUME.map((t) => bouton('', () => aller(t), t));
+  const boutons = ONGLETS_ROYAUME.map((t) => bouton('bi', () => aller(t), icone(ICONES[t]), h('span', '', t)));
   const barre = h('nav', 'onglets', ...boutons);
   barre.setAttribute('aria-label', 'Rubriques du royaume');
   indiquerSuite(barre);
-  const element = h('div', 'plein royaume', h('header', '', bouton('retour', () => o.ferme(), icone('retour'), h('span', '', 'Retour')), h('h1', '', 'Royaume'), date), barre, contenu);
+  const element = h('div', 'plein royaume', h('header', '', bouton('retour', () => o.ferme(), icone('retour'), h('span', '', 'Retour')), h('h1', '', 'Royaume'), date), barre, reponse, contenu);
   element.hidden = true;
 
-  let onglet: OngletRoyaume = ONGLETS_ROYAUME[0];
+  let onglet: OngletRoyaume = ONGLETS_ROYAUME[0]!;
   let vue: VueRoyaume | null = null;
   let montre = '';
   let prochain = 0;
@@ -49,6 +61,11 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
   let appui = false;
   element.addEventListener('pointerdown', () => { appui = true; });
   for (const fin of ['pointerup', 'pointercancel', 'pointerleave'] as const) element.addEventListener(fin, () => { appui = false; });
+
+  glisserDeCote(contenu, (sens) => {
+    const vers = ONGLETS_ROYAUME[ONGLETS_ROYAUME.indexOf(onglet) + sens];
+    if (vers && !barre.hidden) aller(vers);
+  });
 
   /** Où se trouve chaque chose en ce moment : les gens bougent, les boutons restent. */
   const lieux = new Map<string, Vec>();
@@ -107,6 +124,13 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     v.logements.length ? cadre('', v.logements.map((l) => h('div', 'ligne-r ouvrage', icone('maison'), h('div', 'texte-r', h('p', '', h('b', '', l.nom), h('span', 'doux', l.detail)), l.avancement === undefined ? null : jauge(l.avancement)), voir(`logement/${l.id}`, l.nom)))) : vide(v.vit ? 'Aucune maison pour le moment. On dort dehors.' : 'Aucune maison pour le moment.');
 
   // ── Les rubriques
+  const dire = (texte: string, refus: boolean): void => {
+    reponse.textContent = texte;
+    reponse.classList.toggle('refus', refus);
+    reponse.hidden = !texte;
+    clearTimeout(effacer);
+    if (texte) effacer = window.setTimeout(() => { reponse.hidden = true; }, 6000);
+  };
   const tuile = (valeur: string, texte: string, alerte = false): HTMLElement => h('div', '', h('b', alerte ? 'manque-r' : '', valeur), h('span', '', texte));
   function aujourdhui(v: VueRoyaume): HTMLElement {
     const n = v.habitants.length;
@@ -117,7 +141,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
         tuile(majuscule(joursEnMots(v.nourriture)), 'à manger', v.faim), tuile(nombre(v.pieces), v.pieces > 1 ? 'pièces' : 'pièce')),
       h('div', 'colonnes-r',
         h('div', '', section('Ce qui manque', v.manques.length ? cadre('alerte-r', v.manques.map(manque)) : cadre('', [h('div', 'ligne-r', iconeRoyaume('valide'), h('p', '', 'Rien ne manque pour le moment.'))])),
-          v.aSavoir.length ? section('À savoir', cadre('', v.aSavoir.map((m) => aSavoir(m, v)))) : null, lues.length ? section('Lettres', cadre('', lues.map((l) => h('div', 'ligne-r', iconeRoyaume('lettre'), h('p', '', h('b', '', l.titre), h('span', 'doux', l.reste ? `${l.date}. Il reste ${nombre(l.reste)} m² à choisir.` : `${l.date}.`)), boutonLire(l.id, l.titre, true))))) : null),
+          v.aSavoir.length ? section('À savoir', cadre('', v.aSavoir.map((m) => aSavoir(m, v)))) : null, lues.length || v.arrivee ? section('Lettres', cadre('', [...(v.arrivee ? [{ id: ARRIVEE.id, titre: ARRIVEE.titre, date: 'Le premier jour', reste: 0 }] : []), ...lues].map((l) => h('div', 'ligne-r', iconeRoyaume('lettre'), h('p', '', h('b', '', l.titre), h('span', 'doux', l.reste ? `${l.date}. Il reste ${nombre(l.reste)} m² à choisir.` : `${l.date}.`)), boutonLire(l.id, l.titre, true))))) : null),
         h('div', '', section('Travaux en cours', v.ouvrages.length ? cadre('', v.ouvrages.map(ouvrage)) : vide(v.vit ? 'Aucun chantier, aucun champ, rien de désigné.' : 'Aucun travail demandé. Choisis un arbre, un rocher ou un buisson sur la carte.')),
           section('Réserves', cadre('deux', base.map((l) => ligneStock('base', l))), bouton('lien-r', () => aller('Réserves'), 'Voir toutes les réserves'))),
         h('div', '', section('Habitants', cadre('', v.habitants.map(habitant))), section('Logements', logements(v)))));
@@ -137,31 +161,60 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
         h('div', '', ...(groupes.length ? groupes.map((g) => section(g.titre, cadre('deux', g.lignes.map((l) => ligneStock('reserve', l))))) : [vide('Les réserves sont vides.')]), bascule),
         h('div', '', section('Où c’est rangé', v.rangements.length ? cadre('', v.rangements.map(rangement)) : vide('Aucune réserve.')))));
   }
-  function gens(v: VueRoyaume): HTMLElement {
-    const fiche = (p: Habitant): HTMLElement =>
-      h('article', 'cadre-r personne-r', h('div', 'ligne-r', dessinGens('fiche', p), h('p', '', h('b', '', p.nom), h('span', 'doux', p.metier)), h('span', `etat-r ${p.va}`, p.etat)),
-        h('p', 'fait-r', h('span', '', p.phrase), voir(`gens/${p.id}`, p.nom)),
-        v.vit ? h('div', 'jauges-r', ...JAUGES.map(([id, ic, nom]) => mesure(iconeRoyaume(ic), nom, p.jauges[id])), mesure(null, 'Santé', p.sante), mesure(null, 'Entrain', p.entrain)) : null,
-        p.ordres ? h('p', 'doux', `${nombre(p.ordres)} ordre${p.ordres > 1 ? 's' : ''} à suivre${p.attend ? ', pas encore entendu' : ''}.`) : null,
-        p.consignes.length ? h('p', 'doux', `Chaque jour : ${p.consignes.join(' ; ')}.`) : null);
-    const seul = v.habitants.length === 1;
-    return h('div', '', h('div', 'fiches-r', ...v.habitants.map(fiche)),
-      seul ? vide('Tu es seul pour le moment.') : null,
-      v.passants.length ? section('De passage', cadre('', v.passants.map((p) => h('div', 'ligne-r', h('p', '', h('b', '', p.nom), h('span', 'doux', p.phrase)))))) : null);
-  }
+  const fiche = (p: Habitant, plus: (HTMLElement | null)[]): HTMLElement =>
+    h('article', 'cadre-r personne-r', h('div', 'ligne-r', dessinGens('fiche', p), h('p', '', h('b', '', p.nom), h('span', 'doux', p.metier)), h('span', `etat-r ${p.va}`, p.etat)),
+      h('p', 'fait-r', h('span', '', p.phrase), voir(`gens/${p.id}`, p.nom)),
+      vue?.vit ? h('div', 'jauges-r', ...JAUGES.map(([id, ic, nom]) => mesure(iconeRoyaume(ic), nom, p.jauges[id])), mesure(null, 'Santé', p.sante), mesure(null, 'Entrain', p.entrain)) : null,
+      p.ordres ? h('p', 'doux', `${nombre(p.ordres)} ordre${p.ordres > 1 ? 's' : ''} à suivre${p.attend ? ', pas encore entendu' : ''}.`) : null, ...plus);
   const mesure = (ic: SVGElement | null, nom: string, part: number): HTMLElement => {
     const b = h('span', 'mesure-r', ic, h('span', '', nom), jauge(part, part < 0.25 ? 'mal' : part <= 0.5 ? 'gene' : ''));
     b.setAttribute('role', 'img');
     b.setAttribute('aria-label', `${nom} : ${Math.round(part * 100)} sur 100`);
     return b;
   };
+  /** Moins, le nombre, plus ; le nombre s'écrit aussi au clavier. */
+  const compteur: Outils['compteur'] = ({ cle, nom, valeur, min, max, regler }) => {
+    const pas = (d: number, signe: string, dit: string): HTMLButtonElement => {
+      const b = bouton('', () => regler(Math.max(min, Math.min(max, valeur + d))), signe);
+      b.dataset.cle = `${cle}/${dit}`;
+      b.setAttribute('aria-label', `${nom} : ${dit}`);
+      b.disabled = d < 0 ? valeur <= min : valeur >= max;
+      return b;
+    };
+    const champ = h('input');
+    Object.assign(champ, { type: 'text', inputMode: 'numeric', value: String(valeur), autocomplete: 'off' });
+    champ.dataset.cle = `${cle}/champ`;
+    champ.setAttribute('aria-label', nom);
+    champ.addEventListener('focus', () => champ.select());
+    champ.addEventListener('change', () => { const n = parseInt(champ.value, 10); regler(Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : valeur); });
+    champ.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') champ.blur(); });
+    return h('div', 'compteur-r', pas(-1, '−', 'moins'), champ, pas(1, '+', 'plus'));
+  };
+  const outils: Outils = {
+    peindre: () => peindre(), section, cadre, vide, tuile, compteur, dessinRes, peutAgir: !!o.agir, ...(o.zoner && { zoner: o.zoner }),
+    agir(commande, dit) {
+      const r = o.agir?.(commande) ?? null;
+      if (r) dire(r.ok ? (r.avis ?? dit ?? '') : r.raison, !r.ok);
+      // L'état a changé : on relit à la prochaine image.
+      prochain = 0;
+      montre = '';
+      return r;
+    },
+    voir(cle, quoi, ou) { lieux.set(cle, ou); return voir(cle, quoi); },
+    dessinGens: (ou, p) => garder(`${ou}/${p.id}`, () => portrait(peintre, p.id, p.nom, p.personne)),
+    marchand: () => garder('marchand', () => portrait(peintre, 'marchand', 'Le marchand', MARCHAND_DESSINE)),
+  };
+  const rubriques: Partial<Record<OngletRoyaume, Rubrique>> = !OUVRIERS_ET_MARCHAND ? {} : { Gens: creerGens(outils, fiche, () => vue?.habitants ?? []), Commerce: creerCommerce(outils, o.commerce) };
+  function gens(v: VueRoyaume): HTMLElement {
+    return h('div', '', rubriques.Gens?.corps() ?? h('div', 'fiches-r', ...v.habitants.map((p) => fiche(p, []))), v.passants.some((p) => !p.candidat) ? section('De passage', cadre('', v.passants.filter((p) => !p.candidat).map((p) => h('div', 'ligne-r', h('p', '', h('b', '', p.nom), h('span', 'doux', p.phrase)))))) : null);
+  }
   function corps(v: VueRoyaume): HTMLElement {
     switch (onglet) {
       case 'Aujourd’hui': return aujourdhui(v);
       case 'Réserves': return reserves(v);
       case 'Gens': return gens(v);
       case 'Logements': return h('div', '', h('div', 'resume-r deux', tuile(nombre(v.habitants.length), v.habitants.length > 1 ? 'habitants' : 'habitant'), tuile(nombre(v.couchages), v.couchages > 1 ? 'lits prêts' : 'lit prêt', v.vit && v.couchages < v.habitants.length)), h('div', 'une-r', logements(v)));
-      case 'Commerce': return h('div', 'une-r', vide('Rien à vendre ni à acheter pour le moment. Le commerce viendra plus tard.'));
+      case 'Commerce': return rubriques.Commerce?.corps() ?? h('div');
     }
   }
 
@@ -175,15 +228,22 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     // Sa ligne a disparu : le clavier reste dans la page, sur l'onglet ouvert.
     if (tenait) ([...contenu.querySelectorAll<HTMLElement>('[data-cle]')].find((x) => x.dataset.cle === tenait) ?? boutons[ONGLETS_ROYAUME.indexOf(onglet)]!).focus({ preventScroll: true });
   }
-  function aller(vers: OngletRoyaume): void {
+  function aller(vers: OngletRoyaume, sujet?: SujetGens): void {
+    // Une rubrique en attente n'a pas de page.
+    if (!ONGLETS_ROYAUME.includes(vers)) vers = ONGLETS_ROYAUME[0]!;
     onglet = vers;
     boutons.forEach((b, i) => presser(b, ONGLETS_ROYAUME[i] === vers));
     const actif = boutons[ONGLETS_ROYAUME.indexOf(vers)]!;
     barre.scrollLeft = actif.offsetLeft - (barre.clientWidth - actif.offsetWidth) / 2;
     contenu.scrollTop = 0;
+    dire('', false);
+    rubriques[vers]?.ouvrir(sujet);
+    if (dernier) rubriques[vers]?.lire(dernier);
     peindre();
   }
+  let dernier: EtatJeu | null = null;
   function lire(etat: EtatJeu): void {
+    dernier = etat;
     const c = climatDe(etat);
     // L'Atelier n'a pas de calendrier.
     date.hidden = !etat.carte;
@@ -195,20 +255,21 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     for (const [sorte, liste] of [['manque', [...vue.manques, ...vue.aSavoir]], ['ouvrage', vue.ouvrages], ['logement', vue.logements], ['rangement', vue.rangements], ['gens', vue.habitants]] as const) {
       for (const x of liste) if (x.ou) lieux.set(`${sorte}/${x.id}`, x.ou);
     }
-    const cle = JSON.stringify(vue, (nom, x: unknown) => (nom === 'ou' || nom === 'personne' ? undefined : x));
+    const cle = JSON.stringify([vue, rubriques[onglet]?.lire(etat)], (nom, x: unknown) => (nom === 'ou' || nom === 'personne' || nom === 'joueur' ? undefined : x));
     if (cle === montre) return;
     montre = cle;
     peindre();
   }
   return {
     element,
-    ouvrir(etat, vers = ONGLETS_ROYAUME[0]) {
+    ouvrir(etat, vers = ONGLETS_ROYAUME[0]!, sujet) {
       element.hidden = false;
       appui = false;
       montre = '';
       prochain = 0;
       vue = null;
-      aller(vers);
+      dernier = etat;
+      aller(vers, sujet);
       lire(etat);
     },
     fermer() {
@@ -218,8 +279,9 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
       images.clear();
     },
     reculer() {
+      if (rubriques[onglet]?.reculer()) return true;
       if (onglet === ONGLETS_ROYAUME[0]) return false;
-      aller(ONGLETS_ROYAUME[0]);
+      aller(ONGLETS_ROYAUME[0]!);
       return true;
     },
     suivre(etat, maintenant = performance.now()) {
@@ -228,6 +290,21 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
       lire(etat);
     },
   };
+}
+
+/** Un doigt qui glisse franchement de côté : `sens` 1, vers l'onglet de droite. De haut en bas, la page défile comme toujours. */
+function glisserDeCote(el: HTMLElement, faire: (sens: 1 | -1) => void): void {
+  let depart: { id: number; x: number; y: number; t: number } | null = null;
+  el.addEventListener('pointerdown', (e) => {
+    depart = e.pointerType === 'mouse' || (e.target as Element).closest('input, .compteur-r') ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp };
+  });
+  el.addEventListener('pointercancel', () => { depart = null; });
+  el.addEventListener('pointerup', (e) => {
+    if (depart?.id !== e.pointerId) return;
+    const [dx, dy, dt] = [e.clientX - depart.x, e.clientY - depart.y, e.timeStamp - depart.t];
+    depart = null;
+    if (Math.abs(dx) > 64 && Math.abs(dx) > 2.2 * Math.abs(dy) && dt < 1200) faire(dx < 0 ? 1 : -1);
+  });
 }
 
 const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);

@@ -3,9 +3,11 @@ import { explicationDe } from '../../src/catalogue/complet';
 import { coutsDe } from '../../src/catalogue/couts';
 import { MOBILIER } from '../../src/donnees/mobilier';
 import { recetteExterieur } from '../../src/economie';
+import { entreesDe, listerCatalogue } from '../../src/catalogue';
 import { RAYONS_JARDIN, entrees } from '../../src/jeu/interface/tiroirs/contenus';
 import { creerExterieur } from '../../src/rendu/exterieur';
 import { ABRIS, RECETTES_OBJETS } from '../../src/simulation/donnees/chantiers';
+import { BABILLARD } from '../../src/simulation/donnees/vocations';
 import { EPOUVANTAIL } from '../../src/simulation/donnees/travaux';
 import type { Climat } from '../../src/carte/contrat';
 import { PLANS } from '../../src/donnees/plans';
@@ -17,6 +19,8 @@ import {
   creerEchafaudage, creerEchelle, creerEtabli, creerFagots, creerFeuDeCamp, creerGerbes, creerHutte, creerLettre, creerMaisonEnChantier, creerOutil, creerRocherExploite, creerSacGraines, creerSiege, creerSouche, creerStere, creerTas, creerMenuiseries, CHARGES_MAX, chargeDUnVoyage, creerTasAuSol, creerTerreNue, creerBaiesDeBuisson, creerBranchesAuSol, creerPierresAuSol, piecesQuiRestent, paliersDeTas, quantiteDuPalier, estTas, sorteDeTas, tailleDeTas, etapeEnCours, etapesChantier, partPortes,
 } from '../../src/rendu/chantiers';
 import { type VueChamp, carreauxDuChamp, creerApercuChamp, creerBornage, creerCarreau, etatDuChamp } from '../../src/rendu/chantiers';
+import { EMPRISE_HALTE, MARQUES_BABILLARD, PLACE_CLIENT, PLACE_MARCHAND, creerHalteMarchand, marqueDe } from '../../src/rendu/chantiers';
+import { CHARGE_PLEINE, EMPRISE_CARAVANE, cleCaravane, creerCaravane, piecesDeCaravane } from '../../src/rendu/chantiers';
 import { PILLEURS, creerPilleurs, positionPilleur } from '../../src/rendu/chantiers';
 import { creerEpouvantail } from '../../src/rendu/mobilier/epouvantail';
 import { contoursCases } from '../../src/rendu/chantiers/champs';
@@ -150,6 +154,61 @@ describe('champs', () => {
       expect(creerChamp([], { culture, phase: 'mure' }, 5)).toEqual([]);
     });
   }
+});
+
+describe('babillard, touffes fauchées et marchand', () => {
+  const ombre = (o: ObjetScene[]): number[] => [...enregistrerOmbre(o, envPourHeure(15)).maillage!.sommets];
+
+  it('le babillard a sa fiche, la recette des règles et ses feuilles', () => {
+    expect(BABILLARD.type in MOBILIER).toBe(true);
+    expect(recetteExterieur('babillard')).toEqual({ par: 'objet', ...RECETTES_OBJETS.babillard });
+    for (const modele of [0, 1]) for (const feuilles of [undefined, 0, 8, [{ id: 'avis-1', permanent: true, presse: false }]]) verifier(creerExterieur('babillard', 0, 0, 0, { graine: 3, modele, feuilles }));
+    expect(new Set(Array.from({ length: 200 }, (_, g) => marqueDe(g))).size).toBe(MARQUES_BABILLARD.length);
+    // Le tiroir peut le cacher tant que les ouvriers attendent : on lit le catalogue entier.
+    const fiche = listerCatalogue().sections.flatMap(entreesDe).find((e) => e.id === 'babillard')!;
+    expect(explicationDe(fiche)).toMatch(/tes gens viennent les lire/);
+    expect(RAYONS_JARDIN.find((r) => r.titre === 'Mobilier urbain')!.prend(fiche)).toBe(true);
+  });
+
+  it('une touffe fauchée raccourcit peu à peu ; sans l’option, rien ne change', () => {
+    for (const type of ['herbes_hautes', 'fougere', 'roseaux']) for (const modele of [0, 1]) {
+      const de = (fauchee?: number): number[] => ombre(creerExterieur(type, 0, 0, 0, { graine: 9, modele, fauchee }));
+      expect(de(0)).toEqual(de());
+      const tailles = [0, 0.25, 0.5, 0.75, 1].map((f) => de(f).length);
+      expect(tailles).toEqual([...tailles].sort((a, b) => b - a));
+      expect(tailles[4]).toBeLessThan(tailles[0]!);
+    }
+  });
+
+  it('la halte du marchand tient dans son emprise, marchand et client compris', () => {
+    for (const temps of [undefined, 3, 40]) verifier(creerHalteMarchand(3, { temps }));
+    for (const p of [PLACE_MARCHAND, PLACE_CLIENT]) expect(p.x > EMPRISE_HALTE.x0 && p.x < EMPRISE_HALTE.x1 && p.y > EMPRISE_HALTE.y0 && p.y < EMPRISE_HALTE.y1).toBe(true);
+  });
+});
+
+describe('caravane du départ', () => {
+  const VIDE = { murs: 0, plancher: 0, toit: 0, portes: 0, fenetres: 0, lits: 0 };
+
+  it('se dessine pleine, entamée et vide, dans son emprise', () => {
+    for (const reste of [undefined, { murs: 7.5, toit: 3, lits: 0 }, VIDE]) for (const ane of [true, false]) verifier(creerCaravane(5, { reste, ane }));
+    expect(creerCaravane(5, { reste: VIDE, ane: false })).toHaveLength(1);
+    expect(EMPRISE_CARAVANE.x1 - EMPRISE_CARAVANE.x0).toBeGreaterThan(3);
+  });
+
+  it('les pièces partent une à une, la dernière à zéro seulement', () => {
+    for (const k of ['murs', 'plancher', 'toit'] as const) {
+      const vues = Array.from({ length: 201 }, (_, i) => piecesDeCaravane({ [k]: CHARGE_PLEINE[k] * (1 - i / 200) })[k]);
+      for (let i = 1; i < vues.length; i++) expect([0, 1]).toContain(vues[i - 1]! - vues[i]!);
+      expect(vues[0]).toBe(piecesDeCaravane()[k]);
+      expect(vues[199]).toBe(1);
+      expect(vues[200]).toBe(0);
+    }
+    expect(piecesDeCaravane(VIDE)).toEqual(VIDE);
+    expect(cleCaravane({ murs: 15.9 })).toBe(cleCaravane());
+    expect(cleCaravane({ lits: 0 })).not.toBe(cleCaravane());
+    // Une charge de départ sans plancher, ou un reste plus grand que prévu, ne casse rien.
+    expect(piecesDeCaravane({ murs: 99, plancher: 3 }, { ...CHARGE_PLEINE, plancher: 0 })).toMatchObject({ murs: 8, plancher: 0 });
+  });
 });
 
 describe('épouvantail et pilleurs', () => {

@@ -1,5 +1,5 @@
 import type { Vec } from '../../rendu/contrat';
-import { ID_JOUEUR, allerA, arreterJoueur, avisJoueur, destination, gens } from '../../simulation';
+import { ID_JOUEUR, allerA, arreterJoueur, avisJoueur, destination, gens } from './lectures';
 import type { EtatJeu } from '../contrat';
 import type { Session } from './session';
 

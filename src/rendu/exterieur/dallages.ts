@@ -9,6 +9,9 @@ import { PALETTE, alpha, assombrir, eclaircir, melanger, varierDe } from '../pal
 import { lisiere } from '../textures';
 import { biseau } from '../volume';
 import { motifNeige, neigeSur } from './neige';
+import { CORDE } from '../chantiers/outils';
+import { filet } from '../meubles/outils';
+import { fournir, piquet } from './au-metre';
 import { type Etat, etatDe, pendant, verdure } from './saisons';
 
 /**
@@ -447,8 +450,203 @@ export function solDeHalle(sol: string, contour: readonly Vec[], graine: number,
   };
 }
 
-/** Sols peints dehors, tous ensemble : ils se connaissent, pour se rejoindre sans herbe entre eux. Rien si la liste est vide. */
-export function creerDallages(dallages: readonly Pick<Dallage, 'sol' | 'graine' | 'cases'>[]): ObjetScene[] {
+/** Un sol à dessiner. `prevu` : ces cases ne sont que tracées (`solsDehors(etat).traces`), elles attendent l'ouvrier. */
+export type SolADessiner = Pick<Dallage, 'sol' | 'graine' | 'cases'> & { prevu?: true };
+
+/** Cases de `a` que garde `f`, qui reçoit la case. */
+function filtrer(a: Masque, f: (x: number, y: number) => boolean): Masque {
+  return { ...a, lignes: a.lignes.map((l, y) => {
+    const res: number[] = [];
+    for (let i = 0; i < l.length; i += 2) for (let x = l[i]!; x < l[i + 1]!; x++) if (f(x, y)) {
+      if (res.length && res[res.length - 1] === x) res[res.length - 1] = x + 1;
+      else res.push(x, x + 1);
+    }
+    return res;
+  }) };
+}
+function reunir(a: Masque, b: Masque): Masque {
+  const lignes = Array.from({ length: Math.max(a.lignes.length, b.lignes.length) }, (_, y) => {
+    const paires = [a.lignes[y] ?? [], b.lignes[y] ?? []].flatMap((l) => Array.from({ length: l.length / 2 }, (_x, i) => [l[2 * i]!, l[2 * i + 1]!] as const)).sort((p, q) => p[0] - q[0]);
+    const res: number[] = [];
+    for (const [de, vers] of paires) {
+      if (res.length && de <= res[res.length - 1]!) res[res.length - 1] = Math.max(res[res.length - 1]!, vers);
+      else res.push(de, vers);
+    }
+    return res;
+  });
+  return { ...a, largeur: Math.max(a.largeur, b.largeur), hauteur: Math.max(a.hauteur, b.hauteur), lignes };
+}
+
+/** Un sol qui se pose : la terre préparée, et le contour de ce qui manque encore. */
+interface Travaux {
+  m: MateriauSol;
+  graine: number;
+  /** Contours de l'ouvrage entier. */
+  tours: Tour[];
+  /** Là où rien n'est posé, une case de plus tout autour. */
+  vide: Vec[][];
+  /** Où poser quelques matériaux. */
+  tas: Vec[];
+}
+/** Hors de `vide` si `dehors`, dedans sinon. */
+function decouperVide(ctx: Ctx, vide: readonly Vec[][], dehors: boolean, vue: Boite): void {
+  ctx.beginPath();
+  if (dehors) ajouter(ctx, [{ x: vue.x0 - 1, y: vue.y0 - 1 }, { x: vue.x1 + 1, y: vue.y0 - 1 }, { x: vue.x1 + 1, y: vue.y1 + 1 }, { x: vue.x0 - 1, y: vue.y1 + 1 }]);
+  for (const v of vide) ajouter(ctx, v);
+  ctx.clip('evenodd');
+}
+/** Terre décapée et ratissée, sous le futur sol. */
+function peindrePreparation(ctx: Ctx, t: Travaux, env: Env, etat: Etat | null, vue: Boite): void {
+  const tours = t.tours.filter((q) => touche(q.b, vue, 0.5));
+  if (!tours.length) return;
+  const neige = etat?.neige ?? 0;
+  const chemin = (): void => {
+    ctx.beginPath();
+    for (const q of tours) ajouter(ctx, q.trace);
+  };
+  ctx.save();
+  decouperVide(ctx, t.vide, false, vue);
+  chemin();
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = alpha(assombrir(PALETTE.terre, 0.35), 0.35 * (1 - neige));
+  ctx.lineWidth = 0.2;
+  ctx.stroke();
+  ctx.save();
+  chemin();
+  ctx.clip('evenodd');
+  const zone = { x0: Math.min(...tours.map((q) => q.b.x0)), y0: Math.min(...tours.map((q) => q.b.y0)), x1: Math.max(...tours.map((q) => q.b.x1)), y1: Math.max(...tours.map((q) => q.b.y1)) };
+  dessinerRevetement(ctx, SOLS['terre_battue']!, zone, t.graine, env);
+  ctx.fillStyle = alpha(PALETTE.jour, 0.13);
+  ctx.fillRect(zone.x0, zone.y0, zone.x1 - zone.x0, zone.y1 - zone.y0);
+  // Traits de râteau, ancrés sur le monde : seulement ceux que l'on voit.
+  const [x0, x1, y0, y1] = [Math.max(zone.x0, vue.x0), Math.min(zone.x1, vue.x1), Math.max(zone.y0, vue.y0), Math.min(zone.y1, vue.y1)];
+  ctx.beginPath();
+  for (let k = Math.floor((x0 - y1) / 0.22); k * 0.22 < x1 - y0; k++) {
+    const x = k * 0.22 + (hacher(k, 71) - 0.5) * 0.08;
+    ctx.moveTo(x + y0, y0);
+    ctx.lineTo(x + y1, y1);
+  }
+  ctx.strokeStyle = alpha(assombrir(PALETTE.terre, 0.45), 0.3);
+  ctx.lineWidth = 0.03;
+  ctx.stroke();
+  ctx.strokeStyle = alpha(assombrir(PALETTE.terre, 0.5), 0.35);
+  ctx.lineWidth = 0.16;
+  chemin();
+  ctx.stroke();
+  ctx.restore();
+  if (neige > 0.002) neigeSur(ctx, tours.map((q) => q.trace), neige * 0.3, env.nuit, { graine: 41, taille: 0.83, regle: 'evenodd' });
+  ctx.restore();
+}
+/** Cordeau, piquets et matériaux, par-dessus tous les sols. */
+function peindreCordeau(ctx: Ctx, t: Travaux, vue: Boite): void {
+  ctx.save();
+  decouperVide(ctx, t.vide, false, vue);
+  for (const { trace, b } of t.tours) {
+    if (!touche(b, vue, 0.5)) continue;
+    // Un point sur six suit la courbe ; un piquet tous les mètres et demi environ.
+    const ligne = trace.filter((_, i) => i % 6 === 0);
+    const boucle = [...ligne, ligne[0]!];
+    filet(ctx, boucle.map((p) => ({ x: p.x + 0.03, y: p.y + 0.05 })), alpha(PALETTE.fondOmbre, 0.3), 0.03);
+    filet(ctx, boucle, PALETTE.encre, 0.034);
+    filet(ctx, boucle, CORDE, 0.018);
+    let s = 1.5;
+    ligne.forEach((p, i) => {
+      const a = ligne[i - 1] ?? p;
+      s += Math.hypot(p.x - a.x, p.y - a.y);
+      if (s < 1.5) return;
+      s = 0;
+      if (p.x > vue.x0 - 0.3 && p.x < vue.x1 + 0.3 && p.y > vue.y0 - 0.3 && p.y < vue.y1 + 0.3) piquet(ctx, p, t.graine + i);
+    });
+  }
+  ctx.restore();
+  const bord = bordDe(t.m);
+  const quoi = bord === 'terre' ? 'terre' : bord === 'bois' ? 'planches' : 'pierres';
+  for (const [i, p] of t.tas.entries()) if (p.x > vue.x0 - 0.7 && p.x < vue.x1 + 0.7 && p.y > vue.y0 - 0.7 && p.y < vue.y1 + 0.7) fournir(ctx, quoi, p, hacher(i, t.graine) * 3, t.graine + i);
+}
+
+/**
+ * Sols peints dehors, tous ensemble : ils se connaissent, pour se rejoindre sans herbe entre eux. Rien si la liste est vide.
+ *
+ * Avec des sols `prevu`, les cases à venir sont en terre ratissée, au cordeau. Un sol à moitié posé a déjà ses bords définitifs : rien
+ * de ce qui est posé ne bouge quand il avance. Donner alors les deux moitiés, posée et prévue, avec la même `graine`.
+ */
+export function creerDallages(dallages: readonly SolADessiner[]): ObjetScene[] {
+  const prevus = dallages.filter((d) => d.prevu && SOLS[d.sol] && d.cases.lignes.some((l) => l.length));
+  if (prevus.length) return creerDallagesEnChantier(dallages.filter((d) => !d.prevu), prevus);
+  return dallagesPoses(dallages, []);
+}
+
+function creerDallagesEnChantier(poses: readonly SolADessiner[], prevus: readonly SolADessiner[]): ObjetScene[] {
+  let faits: { travaux: Travaux[]; sols: ObjetScene[] } | null = null;
+  const preparer = (): NonNullable<typeof faits> => {
+    const vides = new Map<string, Vec[][]>();
+    const entiers = new Map<string, Masque>();
+    const travaux = prevus.map((d): Travaux => {
+      // Un ancien sol reste en place jusqu'à ce que le nouveau le remplace : on ne creuse pas dessous.
+      const autres = poses.filter((x) => x.sol !== d.sol).map((x) => x.cases);
+      const nu = filtrer(d.cases, (x, y) => !autres.some((m) => occupe(m, x, y)));
+      const pose = poses.find((x) => x.sol === d.sol)?.cases;
+      const entier = pose ? reunir(pose, nu) : d.cases;
+      const manque = pose ? nu : d.cases;
+      if (pose) entiers.set(d.sol, entier);
+      // Une case de plus autour du vide, sauf sur ce qui est posé : le bord adouci déborde un peu de ses cases.
+      const lignes = Array.from({ length: manque.lignes.length + 2 }, (_, k): number[] => {
+        const y = k - 1;
+        const cases = new Set<number>();
+        for (const dy of [-1, 0, 1]) {
+          const l = manque.lignes[y + dy] ?? [];
+          for (let i = 0; i < l.length; i += 2) for (let x = l[i]! - 1; x < l[i + 1]! + 1; x++) if (!pose || !occupe(pose, x, y)) cases.add(x);
+        }
+        return [...cases].sort((a, b) => a - b).reduce<number[]>((res, x) => {
+          if (res.length && res[res.length - 1] === x) res[res.length - 1] = x + 1;
+          else res.push(x, x + 1);
+          return res;
+        }, []);
+      });
+      const vide = contoursMasque({ lignes }).map((c) => c.map((p) => ({ x: p.x * COTE_DALLE, y: (p.y - 1) * COTE_DALLE })));
+      vides.set(d.sol, vide);
+      const tours = contoursMasque(entier, (p) => sentierEn(entier, p)).map((a) => tourDe(entier, a, 'pierre', d.graine));
+      return { m: SOLS[d.sol]!, graine: d.graine, tours, vide, tas: placesTas(manque, pose) };
+    });
+    const dessinables = poses.map((d) => (entiers.has(d.sol) ? { ...d, cases: entiers.get(d.sol)! } : d));
+    return { travaux, sols: dallagesPoses(dessinables, [...vides].map(([sol, vide]) => ({ sol, vide }))) };
+  };
+  return [{
+    couche: 'sol',
+    dessiner(ctx, env) {
+      const { travaux, sols } = (faits ??= preparer());
+      const vue = vueDe(ctx);
+      const etat = etatDe(env);
+      pendant(etat, () => { for (const t of travaux) peindrePreparation(ctx, t, env, etat, vue); });
+      for (const o of sols) o.dessiner(ctx, env);
+      pendant(etat, () => { for (const t of travaux) peindreCordeau(ctx, t, vue); });
+    },
+  }];
+}
+/** Contour adouci d'un masque, sans herbe ni bordure à y trouver. */
+const tourDe = (cases: Masque, a: readonly Vec[], bord: Bord, graine: number): Tour =>
+  decrireTour(adoucir(a).map(({ p, doux }) => ({ p: { x: p.x * COTE_DALLE, y: p.y * COTE_DALLE }, doux })), bord, graine, () => true, () => true, (p) => !epaisse(cases, Math.floor(p.x / COTE_DALLE), Math.floor(p.y / COTE_DALLE)));
+/** Deux tas au plus : au bord de ce qui est posé, ou là où l'on commencera. */
+function placesTas(manque: Masque, pose: Masque | undefined): Vec[] {
+  const libres: Vec[] = [];
+  let premier: Vec | null = null;
+  manque.lignes.forEach((l, y) => {
+    for (let i = 0; i < l.length; i += 2) for (let x = l[i]!; x < l[i + 1]!; x++) {
+      const c = { x: (x + 0.5) * COTE_DALLE, y: (y + 0.5) * COTE_DALLE };
+      premier ??= c;
+      // À deux cases du travail, pas dessus.
+      if (pose && libres.length < 2 && !libres.some((p) => Math.hypot(p.x - c.x, p.y - c.y) < 1.2) && !voisine(pose, x, y, 1) && voisine(pose, x, y, 2)) libres.push(c);
+    }
+  });
+  return libres.length ? libres : premier ? [premier] : [];
+}
+const voisine = (m: Masque, x: number, y: number, d: number): boolean => {
+  for (let j = -d; j <= d; j++) for (let i = -d; i <= d; i++) if (occupe(m, x + i, y + j)) return true;
+  return false;
+};
+
+/** `vides` : là où un sol de cette matière est prévu et pas encore posé ; `cases` le comprend déjà. */
+function dallagesPoses(dallages: readonly SolADessiner[], vides: readonly { sol: string; vide: Vec[][] }[]): ObjetScene[] {
   const connus = dallages.flatMap((d) => (SOLS[d.sol] ? [{ d, m: SOLS[d.sol]!, bord: bordDe(SOLS[d.sol]!) }] : [])).sort((a, b) => Number(a.bord !== 'terre') - Number(b.bord !== 'terre'));
   if (!connus.length) return [];
   // Calculé au premier dessin : créer l'objet ne coûte rien.
@@ -467,7 +665,16 @@ export function creerDallages(dallages: readonly Pick<Dallage, 'sol' | 'graine' 
       const vue = vueDe(ctx);
       const etat = etatDe(env);
       pendant(etat, () => {
-        for (const e of (etendues ??= decrire())) peindre(ctx, e, env, etat, vue);
+        for (const [i, e] of (etendues ??= decrire()).entries()) {
+          const vide = vides.find((v) => v.sol === connus[i]!.d.sol)?.vide;
+          if (!vide) peindre(ctx, e, env, etat, vue);
+          else {
+            ctx.save();
+            decouperVide(ctx, vide, true, boite([{ x: vue.x0, y: vue.y0 }, { x: vue.x1, y: vue.y1 }, ...e.tours.map((t) => ({ x: t.b.x0, y: t.b.y0 })), ...e.tours.map((t) => ({ x: t.b.x1, y: t.b.y1 }))]));
+            peindre(ctx, e, env, etat, vue);
+            ctx.restore();
+          }
+        }
       });
     },
   }];

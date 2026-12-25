@@ -8,6 +8,7 @@ import type { Vec } from '../../../rendu/contrat';
 import { polygoneRegulier } from '../../../rendu/formes';
 import type { EtatJeu } from '../../contrat';
 import type { Session } from '../session';
+import { planComplet } from '../devis';
 import { gesteSol, toucherSol } from './brosse';
 import { deplacer } from './deplacer';
 import { estMural } from './mural';
@@ -68,7 +69,7 @@ function essai(s: Session, base: EtatJeu, m: Posable, p: Vec): Essai | null {
     case 'plan': {
       const c = contoursPlan(m.plan, p);
       const { d, aimants } = aimanterContours(base, c, { x: 0, y: 0 }, s.optionsAimant());
-      return { r: poserPlan(base, m.plan, { x: p.x + d.x, y: p.y + d.y }), aimants, fantomes: c };
+      return { r: poserPlan(base, planComplet(s, m.plan), { x: p.x + d.x, y: p.y + d.y }), aimants, fantomes: c };
     }
   }
 }

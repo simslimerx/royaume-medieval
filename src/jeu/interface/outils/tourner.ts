@@ -1,5 +1,6 @@
 import { type ResultatDetaille, aimanterAngle, batiDe, centreCible, poseMonde, tournerExterieur, tournerMaison, tournerMeuble } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
+import { peutDeplacerMaison } from '../lectures';
 import type { EtatJeu, Marque } from '../../contrat';
 import type { Choisie } from '../selection';
 import type { Session } from '../session';
@@ -48,7 +49,10 @@ export function essaiTourner(s: Session, base: EtatJeu, cible: Choisie, delta: n
 export function appliquerRotation(base: EtatJeu, c: Choisie, depart: number, delta: number): ResultatDetaille {
   if (c.genre === 'meuble') return tournerMeuble(base, c.meubleId, depart + delta);
   if (c.genre === 'exterieur') return tournerExterieur(base, c.exterieurId, depart + delta);
-  if (c.genre === 'maison' || c.genre === 'piece') return tournerMaison(base, c.maisonId, delta);
+  if (c.genre === 'maison' || c.genre === 'piece') {
+    const p = peutDeplacerMaison(base, c.maisonId);
+    return p.possible ? tournerMaison(base, c.maisonId, delta) : { ok: false, raison: p.raison! };
+  }
   return { ok: true, etat: base, cible: c };
 }
 

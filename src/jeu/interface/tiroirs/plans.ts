@@ -9,7 +9,8 @@ import { indiquerSuite } from '../defilement';
 import { peindreOuNeutre } from '../incidents';
 import { icone } from '../icones';
 import type { Session } from '../session';
-import { carte } from './etagere';
+import { cartePlan, premiereMaison } from '../devis';
+import { type Carte, carte } from './etagere';
 import type { Contenu } from './contenus';
 
 /** Vue du dessus, toit ouvert, d'une maison toute faite. */
@@ -27,13 +28,21 @@ export function tiroirPlans(s: Session, peintre: Peintre, o: { tirer(ev: Pointer
   const corps = h('div', 'etagere plans');
   indiquerSuite(corps);
   const faites = new Map<PlanTout, HTMLElement>();
+  const chiffres: [Carte, PlanTout][] = [];
+  const chiffrer = ([c, plan]: [Carte, PlanTout]): void => {
+    const p = cartePlan(s, plan);
+    if (!p || !c.etat) return;
+    c.etat.textContent = p.texte;
+    c.etat.className = `dispo ${p.ton}`;
+  };
   const faire = (plan: PlanTout, perso: boolean): HTMLElement => {
     const deja = faites.get(plan);
     if (deja) return deja;
     const c = h('canvas', 'vignette');
     peintre.poser(c, (canevas) => peindreOuNeutre(canevas, plan.nom, () => dessinerPlan(canevas, plan)), { nom: plan.nom });
-    const { element } = carte({
-      cle: plan.id, nom: plan.nom, sous: perso ? 'Mon plan' : `${plan.maison.pieces.length} pièce${plan.maison.pieces.length > 1 ? 's' : ''}`, dessin: c,
+    const prix = cartePlan(s, plan);
+    const fiche = carte({
+      cle: plan.id, nom: plan.nom, sous: perso ? 'Mon plan' : `${plan.maison.pieces.length} pièce${plan.maison.pieces.length > 1 ? 's' : ''}`, ...(prix && { cout: prix.cout }), dessin: c,
       choisir: () => {
         s.prendre({ genre: 'plan', plan });
         s.ouvrir(null);
@@ -43,6 +52,9 @@ export function tiroirPlans(s: Session, peintre: Peintre, o: { tirer(ev: Pointer
         o.tirer(ev, d);
       },
     });
+    const { element } = fiche;
+    chiffres.push([fiche, plan]);
+    chiffrer([fiche, plan]);
     const enlever = perso && bouton('enlever', () => o.supprimer(plan), icone('supprimer'));
     if (enlever) enlever.setAttribute('aria-label', `Supprimer le plan ${plan.nom}`);
     const bloc = h('div', 'plan', element, enlever || null);
@@ -50,13 +62,19 @@ export function tiroirPlans(s: Session, peintre: Peintre, o: { tirer(ev: Pointer
     return bloc;
   };
   let montres: unknown = null;
+  let prochain = 0;
   return {
     titre: 'Plans tout faits',
     corps,
     rafraichir() {
+      if (performance.now() > prochain) {
+        prochain = performance.now() + 1500;
+        chiffres.forEach(chiffrer);
+      }
       if (montres === s.partie.plans) return;
       montres = s.partie.plans;
-      corps.replaceChildren(...s.partie.plans.map((p) => faire(p, true)), ...PLANS.map((p) => faire(p, false)));
+      const premiere = premiereMaison(s.partie.etat)?.plan;
+      corps.replaceChildren(...(premiere ? [faire(premiere, false)] : []), ...s.partie.plans.map((p) => faire(p, true)), ...PLANS.map((p) => faire(p, false)));
     },
   };
 }

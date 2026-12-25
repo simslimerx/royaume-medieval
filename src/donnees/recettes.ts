@@ -481,6 +481,7 @@ export const RECETTES_EXTERIEUR: Readonly<Record<string, RecetteExterieur>> = {
   // Réserves du dehors : l'abri, le bac ou la perche, jamais ce qu'on y range. La paille de la meule est sa couverture.
   // Écrites une seule fois, avec leurs règles.
   epouvantail: { par: 'objet', ...RECETTES_OBJETS.epouvantail! },
+  babillard: { par: 'objet', ...RECETTES_OBJETS.babillard! },
   hutte_branches: { par: 'objet', ...ABRIS.hutte_branches!.recette },
   bucher: { par: 'objet', materiaux: { bois: 10, paille: 3 }, jours: 1.5, metier: 'charpentier' },
   meule_foin: { par: 'objet', materiaux: { bois: 3, paille: 4 }, jours: 0.75, metier: 'paysan' },
@@ -587,6 +588,43 @@ export const RECETTES_OUVERTURES: Readonly<Record<string, Recette>> = {
  * des modèles, mais une porte de planches à un vantail : elle en prend le prix.
  */
 export const OUVERTURES_PAR_DEFAUT = { porte: 'porte_planches', fenetre: 'fenetre_croisillons' } as const;
+
+/** Un passage sans porte : le linteau et ses deux montants. Le mur derrière se compte plein, comme pour une porte. */
+export const RECETTE_PASSAGE: Recette = { materiaux: { bois: 2 }, jours: 0.25, metier: 'charpentier' };
+
+// ---------------------------------------------------------------- Dehors : murs bas, ponts, portails
+
+/** Part du mur du dehors, dans la même matière, que coûte un mètre de muret (bas et mince, mais fondé) ou de rangée de poteaux. */
+export const PART_MURET = 1 / 3;
+export const PART_POTEAUX = 0.25;
+
+/** Le pont lui-même, au mètre carré de tablier ; le sol qu'il porte s'ajoute à son prix habituel. */
+export const RECETTES_PONTS: Readonly<Record<'bois' | 'pierre', Recette>> = {
+  bois: { materiaux: { bois: 3, planches: 3, clous: 0.5 }, jours: 0.4, metier: 'charpentier' },
+  pierre: { materiaux: { pierre: 12, pierre_taillee: 3, chaux: 2 }, jours: 1.2, metier: 'macon' },
+};
+
+/** Un portail se paie à la pièce, comme une porte : d'après la façon de son battant, quelle que soit sa largeur, poteaux compris. */
+export type FaconPortail = 'perches' | 'lattes' | 'planches' | 'barreaux' | 'grille' | 'pieux' | 'claie';
+export const RECETTES_PORTAILS: Readonly<Record<FaconPortail, Recette>> = {
+  perches: { materiaux: { bois: 2 }, jours: 0.4, metier: 'charpentier' },
+  // Les mêmes prix que les portillons de muret de la même façon.
+  lattes: RECETTES_OUVERTURES.portillon_lattes!,
+  barreaux: RECETTES_OUVERTURES.portillon_barreaux!,
+  grille: RECETTES_OUVERTURES.grille_forgee!,
+  planches: { materiaux: { planches: 6, clous: 1 }, jours: 0.75, metier: 'menuisier' },
+  pieux: { materiaux: { bois: 5 }, jours: 0.6, metier: 'charpentier' },
+  claie: { materiaux: { bois: 1, osier: 3 }, jours: 0.4, metier: 'vannier' },
+};
+/** Les trois façons de portail de chaque clôture, pour chacun de ses modèles : le même tableau que le dessin (`rendu/exterieur/portails.ts`). */
+export const FACONS_PORTAIL: Readonly<Record<string, readonly (readonly [FaconPortail, FaconPortail, FaconPortail])[]>> = {
+  cloture_piquets: [['perches', 'lattes', 'planches'], ['lattes', 'perches', 'planches']],
+  muret_pierre: [['lattes', 'barreaux', 'grille']],
+  haie: [['lattes', 'barreaux', 'grille']],
+  palissade: [['pieux', 'planches', 'perches'], ['planches', 'pieux', 'perches']],
+  cloture_tressee: [['claie', 'lattes', 'perches']],
+  grille_fer: [['grille', 'barreaux', 'planches']],
+};
 
 // ---------------------------------------------------------------- En attente
 

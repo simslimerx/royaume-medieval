@@ -1,0 +1,60 @@
+import type { Saison } from '../../carte/contrat';
+import type { IdRessource } from '../../donnees/ressources';
+
+/** Le marchand ambulant, seul acheteur avant les familles et les villes (étape 4). Aucune logique ici. */
+export const MARCHAND = {
+  nom: 'Le marchand ambulant',
+  /** Jours de chaque saison où il passe. L'hiver, il ne prend pas la route. */
+  jours: [4, 10],
+  saisons: ['printemps', 'ete', 'automne'] as readonly Saison[],
+  /** Heures où il tient son étal, près du babillard, sinon près du joueur ; et heure où il entre dans le pays. */
+  heures: [9, 17] as const,
+  depart: 4,
+  /** Pièces dans sa bourse à chaque passage : il ne peut pas acheter davantage. */
+  bourse: 120,
+  /** Il achète aux trois quarts de la valeur, et vend un quart plus cher : c'est ainsi qu'il vit. */
+  achat: 0.75,
+  vente: 1.25,
+  /** Au-delà de tant d'unités de la même chose, à un même passage, il ne paie plus que cette part. */
+  abondance: 20,
+  part: 0.5,
+  /** Il n'achète que ce qui est débloqué jusqu'à ce niveau de richesse. */
+  niveau: 3,
+  /** Combien de sortes de choses il apporte. */
+  sortes: 6,
+  /** Jours de nourriture sous lesquels on prévient qu'une vente en prend trop. */
+  vivres: 6,
+} as const;
+/**
+ * La place de sa halte (charrette, âne, toile) autour de son centre, où il se tient et où s'arrête un client, en mètres. Les nombres du
+ * dessin (`src/rendu/chantiers/marchand.ts`) : un essai vérifie qu'ils restent pareils, sans que les règles chargent les dessins.
+ */
+export const HALTE = { emprise: { x0: -2.1, y0: -2.8, x1: 2.7, y1: 2 }, marchand: { x: 0.3, y: -0.22 }, client: { x: 0.1, y: 1.62 }, loin: 14 } as const;
+/** Ce qu'il peut apporter, et combien. */
+export const COFFRE: readonly (readonly [IdRessource, number])[] = [
+  ['outils', 2], ['clous', 12], ['graines_plants', 12], ['pain', 16], ['sel', 6], ['fer', 4], ['tissu', 4], ['poterie', 3], ['planches', 20], ['bougies', 8], ['fromage', 5], ['charbon', 10],
+];
+
+/** Ranger, vendre et acheter des meubles (`activerMobilier`). */
+export const MOBILIER = {
+  /** Un meuble rangé prend sa place au sol ; un toit en garde tant de mètres carrés, par mètre carré couvert. */
+  grenier: 0.35,
+  /** Place que prend au moins un petit objet (m²). */
+  encombrement: 0.1,
+  /** Ce qui ne se met pas sous un toit : bâti sur place, ou vivant. */
+  fixes: ['cuisson'] as readonly string[],
+  vivants: ['chat', 'chien'] as readonly string[],
+  /** Part du prix que donne le marchand pour un meuble d'occasion, quand il est parfait. Mal fait, il perd jusqu'à la moitié de cela. */
+  occasion: 0.5,
+  /** Un meuble neuf coûte plus cher chez lui que fait chez soi. */
+  neuf: 1.3,
+  /** Combien il en apporte. */
+  nombre: 3,
+  /** Il apporte des meubles de ce niveau et du précédent : valeur du domaine à partir de laquelle il monte d'un niveau, depuis le niveau 2. */
+  richesse: [400, 1200, 3000, 8000, 20000, 50000, 120000] as readonly number[],
+  /** Ce qui se vend surtout à chaque saison : ces sortes-là passent devant. */
+  saisons: {
+    printemps: ['table', 'siege', 'preparation'], ete: ['bain', 'decor', 'bureau'], automne: ['reserve', 'rangement', 'lit', 'lumiere'], hiver: [],
+  } as Readonly<Record<Saison, readonly string[]>>,
+  faveur: 0.45,
+} as const;

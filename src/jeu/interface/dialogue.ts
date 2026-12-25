@@ -13,7 +13,7 @@ let fermerDessus: (() => void) | null = null;
 export const fermerAvec = (f: (() => void) | null): void => { fermerDessus = f; };
 /** Échap : referme la question ouverte, sauf si elle attend vraiment une réponse. Vrai s'il y en avait une. */
 export function fermerDialogue(): boolean {
-  if (!document.querySelector('.voile')) return false;
+  if (!document.querySelector('.voile:not([hidden])')) return false;
   fermerDessus?.();
   return true;
 }

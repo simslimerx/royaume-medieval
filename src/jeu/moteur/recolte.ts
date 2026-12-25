@@ -1,7 +1,7 @@
 import { climatPour } from '../../carte/saisons';
 import { sauvageDe } from '../../modele';
 import { SAC } from '../../simulation/donnees/ressources';
-import { aRamasserAuPied, marquesAuSol, recolteActive, stocks, tachesMarquees } from '../../simulation';
+import { aRamasserAuPied, fauchee, marquesAuSol, recolteActive, stocks, tachesMarquees } from '../../simulation';
 import type { RAMASSAGE } from '../../simulation/donnees/travaux';
 import type { Sauvage } from '../../carte/contrat';
 import type { Vec } from '../../rendu/contrat';
@@ -9,7 +9,7 @@ import { graineTexte } from '../../rendu/alea';
 import type { Boite } from '../../rendu/formes';
 import type { EtatJeu } from '../contrat';
 import { paliersDeTas, piecesQuiRestent, quantiteDuPalier } from '../../rendu/chantiers';
-import { type Pose, type SujetRecolte, poseAuSol, poseRecolte, poseSauvage } from './sujets';
+import { type Pose, type SujetRecolte, poseAuSol, poseFauchee, poseRecolte, poseSauvage } from './sujets';
 
 /**
  * Ce que le travail des gens laisse voir : l'arbre qu'on entaille, couché puis débité, sa souche, le rocher qu'on casse, les tas
@@ -18,7 +18,7 @@ import { type Pose, type SujetRecolte, poseAuSol, poseRecolte, poseSauvage } fro
  */
 
 /** Crans de l'entaille, de l'ébranchage, du débitage et du rocher ; de l'âge d'une souche ; d'un tas ou d'une réserve. */
-const CRANS = { entame: 16, couche: 10, rocher: 10, souche: 8, plein: 8 } as const;
+const CRANS = { entame: 16, couche: 10, rocher: 10, souche: 8, plein: 8, fauche: 5 } as const;
 /** Les crans changent lentement : lire la simulation cinq fois par seconde suffit. */
 const CADENCE = 200;
 /** Réserves dont le dessin suit ce qu'elles contiennent (option `plein` de `creerExterieur`). */
@@ -138,6 +138,12 @@ export class Recolte {
       }
       const o = connue ?? { type: '', modele: 0, graine: graineTexte(q.id) % 997, angle: 0, echelle: 1 };
       liste.push({ pose: poseSouche(q.id, q, o, cran(1 - q.reste, CRANS.souche)), rayon: 2, suite: [] });
+    }
+    // Une touffe fauchée reste rase le temps de repousser.
+    for (const id of new Set((s.ramasses ?? []).flatMap((e) => e.sauvageId ?? []))) {
+      const touffe = sauvageDe(etat, id);
+      const part = touffe?.sorte === 'buisson' ? cran(fauchee(etat, touffe), CRANS.fauche) : 0;
+      if (part > 0) liste.push({ pose: poseFauchee(touffe!, part), cache: id, rayon: 2, suite: [] });
     }
     const pleins = new Map<string, number>();
     for (const q of stocks(etat)) {

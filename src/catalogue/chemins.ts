@@ -50,7 +50,7 @@ export const estPont = (e: EntreeCatalogue): boolean => e.cle === PONT.cle;
 export const cloturePortail = (e: EntreeCatalogue): string | undefined => (e.source === 'structure' && e.id.startsWith(PORTAIL) ? e.id.slice(PORTAIL.length) : undefined);
 
 export function texteChemin(e: EntreeCatalogue): string | undefined {
-  if (estPont(e)) return `Il se bâtit tout seul quand tu peins un sol d’une rive à l’autre, jusqu’à ${PONT_MAX} m. Les deux rives doivent être à toi. C’est le sol choisi qui décide du pont : bois ou pierre. Il coûte le prix de ce sol, sur toute sa surface.`;
+  if (estPont(e)) return `Il se bâtit tout seul quand tu peins un sol d’une rive à l’autre, jusqu’à ${PONT_MAX} m. Les deux rives doivent être à toi. C’est le sol choisi qui décide du pont : bois ou pierre.`;
   if (cloturePortail(e)) return 'Il s’ouvre et se ferme comme une porte. Il se pose tout seul quand un sol tracé de point en point traverse la clôture. Tu peux le laisser ouvert, le fermer la nuit ou le garder fermé.';
   return undefined;
 }

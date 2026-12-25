@@ -35,8 +35,16 @@ export const PART_CHARPENTE = 0.35;
 export const BOIS_CHARPENTE: readonly IdRessource[] = ['bois', 'planches'];
 /** Heures de jeu pour changer d'avis : ce qu'on enlève n'est démoli qu'après. Annuler dans l'intervalle ne coûte rien. */
 export const DELAI_DEMOLITION = 6;
-/** Pour l'instant, se posent aussitôt et sans rien coûter : clôtures et haies (les tracés). Murs libres, sols peints, ponts et portails n'ont pas de chantier non plus. */
+/** Se posent aussitôt et sans rien coûter, tant que `activerOuvrages` n'a pas été appelé : clôtures et haies (les tracés). Murs libres, sols peints, ponts et portails n'ont alors pas de chantier non plus. */
 export const IMMEDIATS: ReadonlySet<string> = new Set(['trace']);
+/** Une maison se bâtit plus vite que ne le comptent les prix de l'artisan : part des heures de la recette. Seul, une petite maison prend une semaine. */
+export const RYTHME_MAISON = 0.5;
+/** La première maison que l'on conseille à qui commence : tout s'y trouve à portée de main, et elle est couverte avant l'hiver. */
+export const PREMIERE_MAISON = { l: 3, h: 3, mur: 'bois', toit: 'chaume', sol: 'terre_battue', porte: 'porte_planches', fenetre: 'volet_bois', fenetres: 0, meubles: ['foyer', 'paillasse'] } as const;
+/** Celle que la caravane apporte en pièces. */
+export const MAISON_CARAVANE = { l: 4, h: 3, mur: 'bois', toit: 'chaume', sol: 'bois', porte: 'porte_planches', fenetre: 'volet_bois', fenetres: 2, meubles: ['lit_planches', 'foyer'] } as const;
+/** Heures d'ouvrage qu'une personne seule fait en un jour, marche et repas ôtés : pour annoncer une durée. */
+export const HEURES_BATIES_PAR_JOUR = 9.5;
 /** Heures pour mettre un meuble en place une fois porté. */
 export const HEURES_POSE = 0.2;
 /** Sans le métier, on ne sait faire que des ouvrages de ce niveau de richesse au plus, moins bien et moins vite. */
@@ -45,8 +53,8 @@ export const SANS_METIER = { niveau: 2, habilete: 0.7, qualite: 0.6 };
 export const HEURES_AVANCE = 1.5;
 /** Ressources que l'on n'a pas : où en trouver. */
 export const OU_TROUVER: Readonly<Partial<Record<IdRessource, string>>> = {
-  bois: 'abats un arbre ou ramasse des branches', pierre: 'casse un rocher ou ramasse des pierres', paille: 'sème et moissonne du blé', osier: 'ramasse-en au bord de l’eau', argile: 'ramasse-en au bord de l’eau',
-  sable: 'ramasse-en au bord de l’eau', graines_plants: 'ramasse-en dans les prés', legumes: 'cultive un champ de légumes', ble: 'cultive un champ de blé',
+  bois: 'abats un arbre ou ramasse des branches', pierre: 'casse un rocher ou ramasse des pierres', paille: 'coupe des herbes hautes, des fougères ou des roseaux, ou moissonne du blé', osier: 'coupe-en dans les roseaux ou au bord de l’eau', argile: 'ramasse-en au bord de l’eau',
+  sable: 'ramasse-en au bord de l’eau', graines_plants: 'ramasse-en dans les herbes hautes', legumes: 'cultive un champ de légumes', ble: 'cultive un champ de blé',
 };
 
 export interface FicheAbri {
@@ -64,6 +72,7 @@ export const ABRIS: Readonly<Record<string, FicheAbri>> = {
 
 /** Recettes des objets du dehors que le catalogue ne connaît pas encore ; la sienne passe devant dès qu'il l'a. */
 export const RECETTES_OBJETS: Readonly<Record<string, Recette>> = {
+  babillard: { materiaux: { bois: 5 }, jours: 0.75, metier: 'charpentier' },
   epouvantail: { materiaux: { bois: 2, paille: 1 }, jours: 0.4, metier: 'paysan' },
 };
 
@@ -75,3 +84,26 @@ export const OUTILS = {
   /** Au-delà de cette part de sa vie, on prévient que le dernier outil va casser. */
   alerte: 0.8,
 };
+
+/** Ce qui se bâtit au mètre ou au mètre carré (`activerOuvrages`). Part des heures de la recette, par famille : comme pour les maisons, on va plus vite que ne le comptent les prix de l'artisan. */
+export const OUVRAGES = {
+  rythme: { mur: RYTHME_MAISON, porte: RYTHME_MAISON, fenetre: RYTHME_MAISON, trace: 0.25, portail: 0.25, pont: 0.35, tablier: 0.2, sol: 0.2 } as Readonly<Record<string, number>>,
+  /** Part des matériaux de la recette : une bûche fendue donne plusieurs piquets, un petit pont n'est qu'un tablier de rondins. Un débutant peut clore un champ et passer un ruisseau. */
+  matiere: { 'trace/cloture_piquets': 1 / 6, 'pont/bois': 0.4 } as Readonly<Record<string, number>>,
+  /** Clore et paver peuvent attendre : à priorité normale ou basse, on les fait après le toit, le feu et les champs, et moins encore quand les vivres baissent. */
+  confort: 0.5,
+  sansVivres: 0.2,
+  /** Quand il gèle, tant de bûches restent pour le feu : une clôture ne les prend pas, sauf mise en priorité. */
+  boisDuFeu: 14,
+  /** On finit un morceau avant de passer au suivant : mètres d'un mur, d'une clôture ou d'un pont, cases de sol. */
+  morceau: 1,
+  cases: 4,
+  /** On n'apporte que de quoi travailler tant d'heures : le tas suit l'ouvrage. */
+  tranche: 10,
+  /** Un pont de bois se cheville : des bûches à la place des clous, que personne ne sait encore forger. */
+  chevilles: 0.5,
+  /** Un paysan scie ses planches lui-même, lentement (décision du créateur) : la recette de la scierie, en une fois et demie plus de temps sans le métier. */
+  sciage: { bois: 2, planches: 4, heures: 2, sansMetier: 1.5 },
+  /** Jours pour qu'une haie plantée arrête quelqu'un. */
+  haie: 10,
+} as const;

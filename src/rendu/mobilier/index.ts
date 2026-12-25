@@ -15,7 +15,8 @@ import { bucher, grenierPilotis, meuleFoin, tasPierres, tasSable } from './reser
 import { ruchePaille, rucheTronc, rucherPlanches } from './ruches';
 import { grandeSerre, petiteSerre } from './serres';
 import type { DessinPose, DessinTrace } from './registre';
-import { hutteBranches } from './abris';
+import type { FeuilletAffiche } from '../chantiers/babillard';
+import { babillard, hutteBranches } from './abris';
 import { epouvantail } from './epouvantail';
 import { bancJardin } from './bancs';
 import { enseigne, horlogePublique, panneau } from './signes';
@@ -51,6 +52,7 @@ const POSES: Record<Ids<'pose'>, DessinPose> = {
   rucher_planches: rucherPlanches,
   petite_serre: petiteSerre,
   grande_serre: grandeSerre,
+  babillard,
   epouvantail,
   hutte_branches: hutteBranches,
   bucher,
@@ -85,6 +87,7 @@ const huitieme = (part: number): number => (part > 0 ? (part >= 1 ? 1 : Math.max
  * Le dos de l'objet est son bord y négatif. Sans graine, elle vient de la position.
  * `plein` : part remplie d'une réserve du dehors, de 0 (vide) à 1, dessinée par huitièmes ; absent = pleine. Sans effet ailleurs.
  * `feu` : brasero qui ne brûle pas, `garni` de bûches ou `vide` (cendres froides), sans lumière ; absent = comme avant. Sans effet ailleurs.
+ * `feuilles` : babillard, ses avis cloués (`feuilles(etat, id)` de la simulation) ou leur nombre ; absent = aucun. `teinte` y est la couleur de sa zone.
  * `decroche` : objet mural qui a perdu son mur (enseigne, lanterne murale), posé à plat par terre et éteint ; sans effet ailleurs.
  * `texte` : ce que le joueur a écrit, pour les objets dont la fiche porte `texteLibre` ; ignoré ailleurs.
  */
@@ -93,7 +96,7 @@ export function creerMobilier(
   x: number,
   y: number,
   angle: number,
-  options: { graine?: number; modele?: number; echelle?: number; teinte?: string; texte?: string; decroche?: boolean; plein?: number; feu?: EtatFeu } = {},
+  options: { graine?: number; modele?: number; echelle?: number; teinte?: string; texte?: string; decroche?: boolean; plein?: number; feu?: EtatFeu; feuilles?: number | readonly FeuilletAffiche[] } = {},
 ): ObjetScene[] {
   const fiche = ficheMobilier(type);
   if (!fiche || fiche.mode !== 'pose') throw new Error(`Mobilier à poser inconnu : ${type}`);
@@ -108,6 +111,7 @@ export function creerMobilier(
     teinte: options.teinte,
     decroche: options.decroche,
     feu: options.feu,
+    feuilles: options.feuilles,
     ...(options.plein === undefined ? {} : { plein: huitieme(options.plein) }),
     surface,
     texte: options.texte,

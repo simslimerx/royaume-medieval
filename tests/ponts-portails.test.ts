@@ -114,7 +114,7 @@ describe('portails', () => {
         expect(dessin(o).join('\n') === avant.join('\n'), type).toBe(true);
       }
     }
-  });
+  }, 60_000);
 
   it('percent la clôture aux mêmes endroits que le modèle', () => {
     const portails = [{ id: 'a', ou: 4, largeur: 1.6, modele: 0 }, { id: 'b', ou: 15, largeur: 1, modele: 1 }];

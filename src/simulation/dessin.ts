@@ -7,13 +7,15 @@ import { poseMonde } from '../modele';
 import { graineTexte } from '../rendu/alea';
 import type { Vec } from '../rendu/contrat';
 // Types et durées seulement : la simulation ne dessine rien.
-import type { Personne as Apparence } from '../rendu/personnages/apparence';
+import { type Personne as Apparence, creerApparence } from '../rendu/personnages/apparence';
 import type { OptionsPersonne } from '../rendu/personnages/dessin';
-import { POSES, type Pose as PoseDessin } from '../rendu/personnages/poses';
+import { FRANCHISSEMENT, POSES, phaseEnjamber, type Pose as PoseDessin } from '../rendu/personnages/poses';
 import type { Objet, Role } from '../rendu/personnages/roles';
 import type { Besoin, Chantier, Contenu, GenreTravail, Personne } from './contrat';
 import { FOULE, SANTE, SIGNES } from './donnees/besoins';
-import { type Grille, coutEn, ecartAuMur } from './grille';
+import { MESSAGER } from './donnees/depart';
+import { depasse } from './enjamber';
+import { type Grille, coutEn, ecartAuMur, gueEn, surGlace } from './grille';
 import { type Monde, entrees, froideur } from './monde';
 
 /** De la simulation au dessin : qui dessiner, dans quelle pose, à quel moment du geste (`dessinerPersonne`, `src/rendu/personnages`). */
@@ -24,8 +26,8 @@ const ROLES: Readonly<Partial<Record<IdMetier, Role>>> = {
   tailleur_pierre: 'tailleur_pierre', forgeron: 'forgeron', verrier: 'verrier', copiste: 'scribe', orfevre: 'orfevre',
 };
 const GESTES: Readonly<Record<GenreTravail, PoseDessin>> = {
-  abattre: 'bucheronner', arracher_souche: 'becher', enlever_rocher: 'piocher', deplacer_rocher: 'pousser', debroussailler: 'faucher', glaner: 'cueillir', becher: 'becher', semer: 'semer', desherber: 'cueillir', recolter: 'faucher', cueillir: 'cueillir',
-  ranger: 'debout', garnir_feu: 'debout', apporter_graines: 'debout', apporter_materiaux: 'debout', batir: 'marteler', poser: 'pousser', fabriquer_outil: 'scier',
+  abattre: 'bucheronner', arracher_souche: 'becher', enlever_rocher: 'piocher', deplacer_rocher: 'pousser', debroussailler: 'faucher', glaner: 'cueillir', prospecter: 'piocher', creuser: 'piocher', tailler: 'marteler', scier: 'scier', becher: 'becher', semer: 'semer', desherber: 'cueillir', recolter: 'faucher', cueillir: 'cueillir',
+  ranger: 'debout', garnir_feu: 'debout', apporter_graines: 'debout', apporter_materiaux: 'debout', batir: 'marteler', poser: 'pousser', fabriquer_outil: 'scier', afficher: 'marteler', lire_avis: 'lire',
 };
 const OBJETS: Readonly<Partial<Record<IdRessource, Objet>>> = {
   bois: 'fagot', planches: 'planche', pierre: 'pierre', pierre_taillee: 'pierre', paille: 'gerbe', ble: 'gerbe', fourrage: 'gerbe', osier: 'fagot', legumes: 'panier', fruits: 'panier', graines_plants: 'semence', pain: 'pains', farine: 'sac', riz: 'sac',
@@ -40,11 +42,22 @@ export function objetPorte(c: Contenu): Objet | null {
 const connues = new Map<string, Apparence>();
 /** La même personne garde le même objet : le dessin s'en sert pour retrouver son apparence. */
 export function apparence(p: Personne): Apparence {
-  const role: Role = p.visite ? 'messager' : (ROLES[p.vocation] ?? 'manoeuvre');
-  const cle = `${p.id}/${role}/${p.statut}`;
+  const role: Role = p.visite ? 'messager' : p.etal ? 'marchand' : (ROLES[p.vocation] ?? 'manoeuvre');
+  const cle = `${p.id}/${role}`;
   let a = connues.get(cle);
   if (!a) connues.set(cle, (a = { graine: graineTexte(p.id), role, ...(p.statut === 'joueur' && { joueur: true }) }));
   return a;
+}
+
+/** Couché dans un lit ou sous une hutte : c'est là qu'il faut le dessiner, et non là où il s'est arrêté pour s'y mettre. */
+export function couche(etat: EtatJeu, p: Personne): { x: number; y: number; angle: number; abri?: string } | null {
+  const { genre, etape, meubleId } = p.activite;
+  if (genre !== 'dormir' || etape !== 'faire' || meubleId === undefined) return null;
+  const lit = etat.meubles.find((f) => f.id === meubleId);
+  if (lit) return poseMonde(etat, lit);
+  const hutte = etat.exterieurs.find((e) => e.id === meubleId);
+  // Les pieds vers l'entrée.
+  return hutte ? { x: hutte.x, y: hutte.y, angle: hutte.angle, abri: hutte.id } : null;
 }
 
 /** Le geste du bâtisseur, d'après l'étape : on scie d'abord, puis on assemble. */
@@ -54,6 +67,7 @@ function gesteDuChantier(c: Pick<Chantier, 'genre' | 'etape' | 'type' | 'fait' |
     case 'fondations': case 'sols': return 'becher';
     case 'charpente': case 'portes': case 'fenetres': return debut ? 'scier' : 'marteler';
     case 'ouvrage': {
+      if (c.genre === 'sol' || c.type === 'trace/haie' || c.type === 'trace/bordure_fleurs' || c.type === 'trace/rang_vigne') return 'becher';
       const categorie = c.genre === 'exterieur' ? ficheExterieur(c.type ?? '')?.categorie : undefined;
       if (categorie === 'arbre' || categorie === 'vegetation' || categorie === 'fleurs') return 'becher';
       return c.genre === 'meuble' && debut && MEUBLES[c.type ?? '']?.categorie !== 'cuisson' ? 'scier' : 'marteler';
@@ -79,9 +93,19 @@ export function signeDe(p: Personne): Signe | undefined {
   return mieux;
 }
 
-/** Le geste du moment. `enMarche` : elle avance vraiment. */
-export function poseDe(p: Personne, travail: GenreTravail | undefined, enMarche: boolean, froid: number, chantier?: Chantier): PoseDessin {
+/** Ce que l'on franchit en marchant : l'eau d'un gué, une rivière gelée, une clôture basse (`depasse` : mètres faits au-delà d'elle). */
+export type Franchit = { pose: 'marcher_gue' | 'marcher_glace' } | { pose: 'enjamber'; depasse: number };
+export function franchit(g: Grille, p: Personne, ou: Vec, reste: readonly Vec[]): Franchit | null {
+  const d = p.enjambe ? depasse(g, ou, reste[0], reste[1]) : null;
+  if (d !== null) return { pose: 'enjamber', depasse: d };
+  return gueEn(g, ou) ? { pose: 'marcher_gue' } : surGlace(g, ou) ? { pose: 'marcher_glace' } : null;
+}
+/** Jusqu'où regarder devant soi : par-dessus une clôture, droit devant, puis vers la suite du chemin une fois le pied reposé. */
+export const devantSoi = (passage: Franchit | null): number => (passage?.pose === 'enjamber' ? FRANCHISSEMENT / 2 - passage.depasse + Math.max(0, passage.depasse - 0.25) * 1.8 : 0.9);
+/** Le geste du moment. `enMarche` : elle avance vraiment ; `passage` : ce qu'elle franchit. */
+export function poseDe(p: Personne, travail: GenreTravail | undefined, enMarche: boolean, froid: number, chantier?: Chantier, passage?: Franchit | null): PoseDessin {
   if (enMarche && p.aDeux) return 'porter_a_deux';
+  if (enMarche && passage) return passage.pose;
   if (enMarche) return entrees(p.porte).length ? 'porter' : p.sante < 0.3 || p.besoins.repos > 0.85 ? 'fatigue' : 'marcher';
   const a = p.activite;
   if (a.etape !== 'faire') return (p.file ?? 0) > 0 ? 'attendre' : 'debout';
@@ -96,15 +120,20 @@ export function poseDe(p: Personne, travail: GenreTravail | undefined, enMarche:
   }
 }
 /** Options toutes prêtes pour `dessinerPersonne(ctx, personne, options)`. */
-export function optionsDe(etat: EtatJeu, m: Monde, p: Personne, pose: PoseDessin, ou: Vec, angle: number, avance: number): OptionsPersonne {
+export function optionsDe(etat: EtatJeu, m: Monde, p: Personne, pose: PoseDessin, ou: Vec, angle: number, avance: number, passage?: Franchit | null): OptionsPersonne {
   const fiche = POSES[pose];
   // En marche, la phase suit les mètres parcourus : les pieds ne glissent pas. Sinon, elle suit les secondes de jeu à ×1.
   const secondes = (((etat.horloge.jour ?? 0) % 7) * 24 + etat.horloge.heure) * (DUREE_JOUR_S / 24) + (graineTexte(p.id) % 97) / 10;
-  const phase = fiche.avance && avance >= 0 ? (((p.metres ?? 0) + avance) / (fiche.avance * ECHELLE)) % 1 : (secondes / fiche.duree) % 1;
-  let [x, y, a] = [ou.x, ou.y, angle];
-  const lit = pose === 'dormir_lit' ? etat.meubles.find((f) => f.id === p.activite.meubleId) : undefined;
-  if (lit) ({ x, y, angle: a } = poseMonde(etat, lit));
-  return { x, y, angle: a, pose, phase, ...(pose === 'porter' && { objetPorte: objetPorte(p.porte) }), ...(froideur(m) > 0.3 && { hiver: true }), nuit: etat.horloge.heure < 6 || etat.horloge.heure >= 20 ? 1 : 0 };
+  const phase = pose === 'enjamber' && passage?.pose === 'enjamber' ? phaseEnjamber(passage.depasse, creerApparence(apparence(p)).taille) : fiche.avance && avance >= 0 ? (((p.metres ?? 0) + avance) / (fiche.avance * ECHELLE)) % 1 : (secondes / fiche.duree) % 1;
+  return { x: ou.x, y: ou.y, angle, pose, phase, ...((pose === 'porter' || (CHARGEE.has(pose) && entrees(p.porte).length > 0)) && { objetPorte: objetPorte(p.porte) }), ...(froideur(m) > 0.3 && { hiver: true }), nuit: etat.horloge.heure < 6 || etat.horloge.heure >= 20 ? 1 : 0 };
+}
+/** Ce que l'on franchit chargé comme les mains vides : la charge se voit s'il y en a une. */
+const CHARGEE: ReadonlySet<PoseDessin> = new Set(['marcher_gue', 'marcher_glace', 'enjamber']);
+/** Le messager tend la lettre, le joueur la prend : un seul geste, joué une fois. */
+export function remettreLettre(etat: EtatJeu, m: Monde, p: Personne, messager: Personne, ou: Vec, angle: number): OptionsPersonne {
+  const minute = etat.horloge.heure * 60;
+  const faites = m.sim.pas - messager.visite!.depuis + Math.max(0, minute - Math.floor(minute + 1e-6));
+  return { ...optionsDe(etat, m, p, p === messager ? 'donner' : 'recevoir', ou, angle, -1), phase: Math.max(0, Math.min(1, faites / MESSAGER.remise)), objetPorte: 'lettre' };
 }
 /** `GRANDEUR` du dessin des personnages : elles sont peintes un quart plus grandes que nature, leurs pas aussi. */
 const ECHELLE = 1.25;

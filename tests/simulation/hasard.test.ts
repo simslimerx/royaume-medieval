@@ -68,7 +68,7 @@ const ORDRES: Record<string, Ordre> = {
 };
 
 describe('au hasard, à graine fixe', () => {
-  it.each([1, 2, 3, 4, 5, 6])('ressources conservées, personne dans un mur ni dans l’eau, relu à l’identique (graine %i)', { timeout: 60000 }, (graine) => {
+  it.each([1, 2, 3, 4, 5, 6, 13, 22])('ressources conservées, personne dans un mur ni dans l’eau, relu à l’identique (graine %i)', { timeout: 60000 }, (graine) => {
     const a = creerAlea(graine);
     let e = ok(M.reglerJour(nouvelle(graine), a.entier(0, 40))).etat;
     const faits = new Set<string>();

@@ -1,0 +1,104 @@
+import { METIERS } from '../../../donnees/metiers';
+import type { Vec } from '../../../rendu/contrat';
+import type { Personne as Apparence } from '../../../rendu/personnages';
+import { BABILLARD, type Consigne, type GenreTravail, ID_JOUEUR, TRAVAUX, type VueAvis, attrait, babillard, ceQuOnDoit, engager, estFait, gens, pieces } from '../lectures';
+import type { EtatJeu } from '../../contrat';
+import { nomDe, royaumeVivant } from './donnees';
+
+/** Ce que montre l'onglet Gens, tiré de la simulation, sans DOM. */
+
+export interface Candidat {
+  id: string;
+  nom: string;
+  metier: string;
+  phrase: string;
+  /** Il attend qu'on lui parle ; sinon il est encore en chemin. */
+  attend: boolean;
+  /** Trop loin pour s'entendre : le personnage ira lui parler. */
+  loin: boolean;
+  /** Le personnage est déjà en route pour l'engager. */
+  enRoute: boolean;
+  /** Pourquoi on ne peut pas l'engager. */
+  raison?: string;
+  /** Ce que gagne d'ordinaire quelqu'un de ce métier. */
+  habituel: number;
+  personne: Apparence;
+  ou: Vec;
+}
+export interface Ouvrier {
+  id: string;
+  nom: string;
+  salaire: number;
+  /** « Payé jusqu'à demain ». */
+  paie: string;
+  /** Pièces qu'on lui doit. */
+  du: number;
+  plainte?: string;
+  /** Où il dort ; absent : pas de lit à lui. */
+  lit?: string;
+  aPortee: boolean;
+  ou: Vec;
+  /** Des ordres l'attendent, qu'il n'a pas entendus. */
+  attend: boolean;
+  autonome: boolean;
+  consignes: readonly Consigne[];
+}
+export interface Panneau {
+  id: string;
+  nom: string;
+  bati: boolean;
+  avis: VueAvis[];
+  aClouer: number;
+  intendant?: string;
+  ou: Vec;
+}
+export interface VueGens {
+  /** Faux avant que l'on puisse engager. */
+  ouvert: boolean;
+  accueil?: { phrase: string; places: number };
+  candidats: Candidat[];
+  ouvriers: Ouvrier[];
+  parJour: number;
+  pieces: number;
+  panneaux: Panneau[];
+  joueur?: Vec;
+}
+
+const jours = (n: number): string => `${n} jour${n > 1 ? 's' : ''}`;
+const direPaie = (salaire: number, payes: number, du: number): string =>
+  !salaire ? 'Nourri et logé' : du ? `Tu lui dois ${du} pièces` : payes > 1 ? `Payé pour encore ${jours(payes)}` : payes === 1 ? 'Payé jusqu’à demain' : 'Payé pour aujourd’hui';
+
+/** Le personnage va-t-il lui parler pour l'engager ? */
+export const vaEngager = (etat: EtatJeu, id: string): boolean => !!etat.simulation?.personnes.find((p) => p.id === ID_JOUEUR)?.ordres.some((o) => o.personneId === id && o.embauche);
+
+export function lireGens(etat: EtatJeu): VueGens | null {
+  const sim = etat.simulation;
+  if (!sim || !royaumeVivant(etat)) return null;
+  const accueil = attrait(etat);
+  const tous = gens(etat);
+  const parId = new Map(sim.personnes.map((p) => [p.id, p]));
+  const candidats = tous.filter((g) => g.venue === 'attendre' || g.venue === 'aller').map((g): Candidat => {
+    // La simulation dit elle-même si l'on peut l'engager : on essaie, sans garder le résultat.
+    const essai = engager(etat, g.id, { aller: true });
+    return { id: g.id, nom: g.nom, metier: g.metier, phrase: g.phrase, attend: g.venue === 'attendre', loin: !g.aPortee, enRoute: vaEngager(etat, g.id), ...(!essai.ok && { raison: essai.raison }), habituel: METIERS[g.vocation].salaire, personne: g.personne, ou: { x: g.x, y: g.y } };
+  });
+  const ouvriers = tous.flatMap((g): Ouvrier[] => {
+    const p = parId.get(g.id)!;
+    if (g.statut !== 'solde') return [];
+    const du = ceQuOnDoit(etat, g.id);
+    const salaire = g.contrat?.salaire ?? 0;
+    const lit = p.lit !== undefined ? etat.meubles.find((m) => m.id === p.lit) : undefined;
+    const abri = lit?.maisonId ? nomDe(etat, lit.maisonId) : p.lit !== undefined && etat.exterieurs.some((x) => x.id === p.lit) ? nomDe(etat, p.lit) : undefined;
+    return [{ id: g.id, nom: g.nom, salaire, paie: direPaie(salaire, g.contrat?.payes ?? 0, du), du, ...(g.contrat?.plainte && { plainte: g.contrat.plainte }), ...(abri && { lit: abri }), aPortee: g.aPortee, ou: { x: g.x, y: g.y }, attend: g.enAttente, autonome: p.autonome, consignes: p.consignesEnAttente?.liste ?? g.consignes }];
+  });
+  const panneaux = etat.exterieurs.filter((e) => e.type === BABILLARD.type);
+  const moi = tous.find((g) => g.id === ID_JOUEUR);
+  return {
+    ouvert: !!accueil, ...(accueil && { accueil: { phrase: accueil.phrase, places: accueil.places } }), candidats, ouvriers, parJour: ouvriers.reduce((s, x) => s + x.salaire, 0), pieces: Math.floor(pieces(etat)),
+    panneaux: panneaux.map((e, i): Panneau => ({ id: e.id, nom: panneaux.length > 1 ? `Babillard ${i + 1}` : 'Babillard', bati: estFait(etat, e.id), ...babillard(etat, e.id), ou: { x: e.x, y: e.y } })),
+    ...(moi && { joueur: { x: moi.x, y: moi.y } }),
+  };
+}
+
+/** « Abattre un arbre, porter à la réserve ». */
+export const direTravaux = (travaux: readonly GenreTravail[]): string => travaux.map((t, i) => (i ? TRAVAUX[t].nom.toLowerCase() : TRAVAUX[t].nom)).join(', ');

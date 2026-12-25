@@ -10,6 +10,8 @@ import type { Vec } from '../../rendu/contrat';
 import type { Cible, CibleMur } from '../contrat';
 import { QUART, changerModele, modelesDe, tournerDe } from './edition';
 import type { NomIcone } from './icones';
+import { OUVRIERS_ET_MARCHAND } from './ajouts';
+import { BABILLARD, peutDeplacerMaison } from './lectures';
 import { direNature } from './nature';
 import type { ModeSol } from './outils/brosse';
 import { estAccroche, estMural } from './outils/mural';
@@ -145,6 +147,7 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
           ...plume(c),
           a('modele', 'Modèle suivant', 'modele', () => changerModele(s, 1)),
           ...(estAccroche(etat, c) ? [] : [a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART))]),
+          ...(OUVRIERS_ET_MARCHAND && e.type === BABILLARD.type ? [tiroir('teinte', 'Couleur', 'teinte')] : []),
           a('dupliquer', 'Dupliquer', 'dupliquer', () => copier(s, dupliquerExterieur(etat, e.id))),
           a('supprimer', 'Supprimer', 'supprimer', () => s.appliquer(supprimerExterieur(etat, e.id)), { danger: true }),
         ],
@@ -209,6 +212,8 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
               s.selection.choisir({ genre: 'maison', maisonId: m.id });
             })
             : a('entiere', 'Déplacer', 'main', () => {
+              const p = peutDeplacerMaison(etat, m.id);
+              if (!p.possible) return s.avis(p.raison!, 'limite', true);
               s.passerEnMaison();
               s.selection.choisir({ genre: 'maison', maisonId: m.id });
             }),
@@ -364,9 +369,13 @@ function outilSol(s: Session, a: Faire, matiere: Action): Action[] {
 function outilTerrain(s: Session, a: Faire): Action[] {
   const { pinceau: p } = s;
   const travail = (t: Travail, libelle: string, icone: NomIcone): Action => a(t, libelle, icone, () => p.choisirTravail(t), { actif: p.travail === t });
+  const semer = (c: 'ble' | 'legumes', libelle: string): Action => a(c, libelle, c, () => p.choisirCulture(c), { actif: p.culture === c });
   return [
     ...(p.vide ? [] : [a('valider-zone', 'Valider', 'valider', () => s.validerPinceau(), { principal: true })]),
-    travail('agrandir', 'Agrandir', 'agrandir'), travail('rendre', 'Rendre', 'rendre'), travail('debroussailler', 'Buissons', 'serpe'),
+    ...(p.travail === 'champ' ? [semer('legumes', 'Légumes'), semer('ble', 'Blé')] : [
+      travail('agrandir', 'Agrandir', 'agrandir'), travail('rendre', 'Rendre', 'rendre'), travail('debroussailler', 'Buissons', 'serpe'),
+      ...(p.vide && s.recolte.active ? [travail('champ', 'Champ', 'ble')] : []),
+    ]),
     a('largeur', `Pinceau ${p.largeur}\u00a0m`, 'pinceau', () => p.largeurSuivante()),
     a('gomme', 'Gomme', 'gomme', () => { p.gomme = !p.gomme; }, { actif: p.gomme }),
   ];
@@ -376,6 +385,7 @@ const CONSIGNES: Record<Travail, string> = {
   agrandir: 'Peins les cases à ajouter, en partant de ton terrain.',
   rendre: 'Peins les cases de ton terrain que tu veux rendre.',
   debroussailler: 'Peins les buissons à couper sur ton terrain.',
+  champ: 'Peins ton champ sur ta terre : 100 m² de légumes par personne, ressemés en été.',
 };
 /** Ce que dit le bandeau du pinceau : quoi faire, puis ce que donnerait la zone peinte. */
 export const consignePinceau = (s: Session): string => (s.pinceau.vide ? (s.pinceau.gomme ? 'La gomme efface ce que tu as peint.' : CONSIGNES[s.pinceau.travail]) : s.pinceau.apercu.resume);

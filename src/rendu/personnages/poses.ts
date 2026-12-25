@@ -43,6 +43,7 @@ export type Pose =
   | 'asseoir' | 'assis' | 'assis_sol' | 'manger' | 'manger_debout' | 'boire' | 'dormir' | 'dormir_lit' | 'laver' | 'chauffer' | 'prier'
   | Travail
   | 'parler' | 'ecouter' | 'saluer' | 'ordonner' | 'obeir' | 'donner' | 'recevoir' | 'main_gauche' | 'main_droite' | 'porter_a_deux'
+  | 'marcher_gue' | 'marcher_glace' | 'enjamber'
   | 'ouvrir_coffre' | 'puiser' | 'pousser' | 'tenir_etal' | 'ouvrir_porte' | 'lire';
 
 export interface FichePose {
@@ -61,6 +62,9 @@ export const POSES: Readonly<Record<Pose, FichePose>> = {
   debout: { nom: 'Debout', duree: 3.6, garde: 'tout' },
   attendre: { nom: 'Attendre', duree: 7, garde: 'dos' },
   marcher: { nom: 'Marcher', duree: 1.1, garde: 'tout', avance: 1.3 },
+  marcher_gue: { nom: 'Passer à gué', duree: 1.9, garde: 'tout', avance: 0.85 },
+  marcher_glace: { nom: 'Marcher sur la glace', duree: 1.7, garde: 'tout', avance: 0.62 },
+  enjamber: { nom: 'Enjamber une clôture', duree: 2.4, garde: 'tout', unique: true },
   courir: { nom: 'Courir', duree: 0.72, garde: 'dos', avance: 2 },
   retourner: { nom: 'Se retourner', duree: 0.8, garde: 'tout', unique: true },
   fatigue: { nom: 'Fatigué', duree: 2, garde: 'dos', avance: 0.85 },
@@ -128,6 +132,15 @@ function pas(s: Squelette, t: number, e: number, bras: number): void {
   s.y = s.hy = 0.012 * Math.cos(TOUR * t);
 }
 
+/** Mètres du monde parcourus pendant tout le geste d'enjamber, la clôture au milieu. */
+export const FRANCHISSEMENT = 1.5;
+/**
+ * Phase de la pose `enjamber`, d'après le chemin déjà fait au-delà de la clôture (m, négatif avant elle). Pendant
+ * le geste, la personne continue d'avancer ; ses pieds posés, eux, ne bougent pas par rapport à la clôture.
+ * `taille` : celle de l'apparence ; un enfant fait le même geste sur un trajet plus court.
+ */
+export const phaseEnjamber = (depasse: number, taille = 1): number => Math.max(0, Math.min(1, 0.5 + depasse / (FRANCHISSEMENT * taille)));
+
 /** Frappe : lever lentement, abattre vite, un temps d'arrêt. Rend l'élévation du manche, en radians. */
 const frappe = (t: number, haut: number): number => haut * lisse(0.02, 0.45, t) * (1 - lisse(0.5, 0.62, t));
 
@@ -180,6 +193,71 @@ const GESTES: Readonly<Record<Pose, (s: Squelette, t: number, o: number) => void
     s.pda = 0.4;
   },
   marcher: (s, t) => pas(s, t, 0.19, 0.14),
+  marcher_gue(s, t) {
+    // De l'eau jusqu'aux genoux : pas courts, buste qui force, bras relevés pour rester au sec.
+    pas(s, t, 0.125, 0.05);
+    s.hx = -0.04;
+    s.x = 0.035;
+    s.tx = 0.045;
+    s.gy = -0.3;
+    s.dy = 0.3;
+    s.gx += 0.07;
+    s.dx += 0.07;
+    s.gc = s.dc = 0.08;
+    s.pgy = -0.1;
+    s.pdy = 0.1;
+    s.y = s.hy = 0.022 * Math.cos(TOUR * t);
+  },
+  marcher_glace(s, t) {
+    // Petits pas à plat, pieds écartés en canard, bras en balancier.
+    pas(s, t, 0.085, 0.03);
+    const v = Math.sin(TOUR * t + 0.9);
+    s.pgy = -0.125;
+    s.pdy = 0.125;
+    s.pga = -0.45;
+    s.pda = 0.45;
+    s.gx = 0.04 - 0.05 * v;
+    s.dx = 0.04 + 0.05 * v;
+    s.gy = -0.385 + 0.025 * v;
+    s.dy = 0.385 + 0.025 * v;
+    s.gc = s.dc = 0.025;
+    s.hx = -0.035;
+    s.x = 0.015;
+    s.tx = 0.055;
+    s.y = 0.022 * v;
+    s.a = 0.07 * v;
+    s.ta = -0.07 * v;
+  },
+  enjamber(s, t) {
+    // Tout est calculé dans le repère de la clôture (x = 0), puis ramené à celui du corps, qui avance sans s'arrêter.
+    const corps = (t - 0.5) * (FRANCHISSEMENT / 1.25);
+    const passeD = lisse(0.18, 0.46, t);
+    const passeG = lisse(0.54, 0.82, t);
+    // Le pied gauche s'approche, la jambe droite passe, la gauche suit, puis le pied droit reprend la marche.
+    s.pgx = -0.57 + 0.29 * lisse(0, 0.16, t) + 0.9 * passeG - corps;
+    s.pdx = -0.57 + 0.87 * passeD + 0.32 * lisse(0.85, 1, t) - corps;
+    const leveD = Math.sin(Math.PI * passeD);
+    const leveG = Math.sin(Math.PI * passeG);
+    s.pdy += 0.25 * leveD;
+    s.pgy -= 0.25 * leveG;
+    s.pda += 0.5 * leveD;
+    s.pga -= 0.5 * leveG;
+    // Les mains prennent appui sur la lisse : la droite la lâche une fois la première jambe passée.
+    const appuiD = cloche(0.03, 0.16, 0.46, 0.6, t);
+    const appuiG = cloche(0.03, 0.16, 0.62, 0.78, t);
+    const lisseX = -corps;
+    s.dx += (lisseX - s.dx) * appuiD;
+    s.gx += (lisseX - s.gx) * appuiG;
+    s.dy += (0.2 - s.dy) * appuiD;
+    s.gy += (-0.2 - s.gy) * appuiG;
+    const penche = cloche(0.03, 0.2, 0.5, 0.75, t);
+    s.hx = -0.01 - 0.09 * penche;
+    s.x = 0.065 * penche;
+    s.tx = 0.03 + 0.045 * penche;
+    s.a = -0.16 * leveD + 0.22 * leveG;
+    s.ta = -0.6 * s.a;
+    s.y = s.hy = -0.03 * leveD + 0.03 * leveG;
+  },
   courir(s, t) {
     pas(s, t, 0.29, 0.2);
     s.hx = -0.06;

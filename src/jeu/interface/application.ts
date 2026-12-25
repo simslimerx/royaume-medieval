@@ -1,4 +1,5 @@
-import { habiller, momentAffiche } from '../../catalogue/moment';
+import { type Moment, habiller, momentAffiche } from '../../catalogue/moment';
+import { apparence } from './apparence';
 import { type Peintre, creerPeintre } from '../../catalogue/peintre';
 import { type PlanTout, batiDe, etatInitial, maisonDe } from '../../modele';
 import { envPourHeure } from '../../rendu/env';
@@ -26,8 +27,14 @@ import { estChampTexte, insecables, suivreMode } from './mode';
 import { etiqueterTout, lireDisposition, marquer } from './pastilles';
 import { creerPastille } from './pastille';
 import { depiler, empiler } from './retour';
-import { type OngletRoyaume, type PageRoyaume, creerBande, creerPageRoyaume } from './royaume';
+import { echanger, lireCommerce, lireLettre, nourritureApres } from './lectures';
+import { type OngletRoyaume, type PageRoyaume, type SujetGens, type VueLettre, creerBande, creerPageRoyaume, creerVueLettre } from './royaume';
 import { type NomTiroir, Session } from './session';
+import { maisonEnPieces } from './caravane';
+import { creerRouleau } from './rouleau';
+import { creerOrdres } from './ordres';
+import { creerDebuts } from './debuts';
+import { creerVie } from './vie';
 import { brancherSouris } from './souris';
 import { type Contenu, enMain, tiroirMateriaux, tiroirModeles, tiroirObjets, tiroirBattants, tiroirOutilMur, tiroirOutilSol, tiroirOuvertures, tiroirPlus, tiroirPortail, tiroirTeintes } from './tiroirs/contenus';
 import { tiroirMenu } from './tiroirs/menu';
@@ -60,7 +67,11 @@ export interface Dehors {
 
 /** Part de la carte qu'un tiroir peut couvrir, et place prise par autre chose que les images (px). */
 const PART_TIROIR = 0.395;
+/** Le menu, lui, se lit en entier : la carte n'a pas à rester visible derrière. */
+const PART_MENU = 0.66;
 const PLACE_TEXTES = 134;
+/** Avec le prix et « Possible » sous chaque nom. */
+const PLACE_PRIX = 178;
 /** Vrai si ce conseil a déjà été montré, et retient qu'il l'est. Sans stockage, il revient à chaque visite. */
 function dejaVu(cle: string): boolean {
   try {
@@ -89,7 +100,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   const canvas = h('canvas', 'scene');
   canvas.setAttribute('aria-label', 'Carte du terrain');
   const nuitDe = (): number => envPourHeure(s.partie.etat.horloge.heure).nuit;
-  habiller(nuitDe() > 0.5 ? 'nuit' : 'jour');
+  const voulu = (nuit: boolean): Moment => { const a = apparence(); return a === 'heure' ? (nuit ? 'nuit' : 'jour') : a; };
+  habiller(voulu(nuitDe() > 0.5));
   const peintre: Peintre = creerPeintre(momentAffiche() === 'nuit', noterIncident);
 
   const mouvementReduit = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -170,7 +182,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     depiler(coucheRoyaume);
     canvas.focus({ preventScroll: true });
   };
-  const ouvrirRoyaume = (onglet?: OngletRoyaume): void => {
+  const ouvrirRoyaume = (onglet?: OngletRoyaume, sujet?: SujetGens): void => {
     if (!s.surLaCarte) return;
     if (pageRoyaume && !pageRoyaume.element.hidden) return fermerRoyaume();
     s.arreterGeste();
@@ -181,13 +193,67 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
         s.camera.approcher({ x0: ou.x - 3, y0: ou.y - 3, x1: ou.x + 3, y1: ou.y + 3 }, ECHELLE_VOIR);
         s.version++;
       },
-      // Personne n'écrit encore : l'écran de la lettre attend l'étape des visites.
-      lire: () => {},
+      lire: ouvrirLettre,
+      agir(commande) {
+        const r = commande(partie.etat);
+        if (r.ok) partie.vivre(r.etat);
+        return r;
+      },
+      zoner(travaux, depuis, rendre) {
+        fermerRoyaume();
+        s.dictee.choisirZone(travaux, depuis, (z) => {
+          ouvrirRoyaume('Gens');
+          rendre(z);
+        });
+      },
+      commerce: { lire: lireCommerce, echanger, nourriture: nourritureApres },
     });
     if (!pageRoyaume.element.isConnected) racine.append(pageRoyaume.element);
-    pageRoyaume.ouvrir(s.partie.etat, onglet);
+    pageRoyaume.ouvrir(s.partie.etat, onglet, sujet);
     empiler(coucheRoyaume);
   };
+
+  s.ouvrirRoyaume = ouvrirRoyaume;
+
+  /** Une lettre ouverte, par-dessus tout le reste. */
+  let vueLettre: VueLettre | null = null;
+  const coucheLettre = {
+    reculer: () => {
+      vueLettre!.fermer();
+      apresRecit?.();
+      apresRecit = null;
+      return true;
+    },
+  };
+  /** À faire une fois le récit de l'arrivée refermé. */
+  let apresRecit: (() => void) | null = null;
+  const fermerLettre = (): void => {
+    vueLettre?.fermer();
+    depiler(coucheLettre);
+    apresRecit?.();
+    apresRecit = null;
+    canvas.focus({ preventScroll: true });
+  };
+  const parchemin = (): VueLettre => {
+    s.arreterGeste();
+    s.ouvrir(null);
+    vueLettre ??= creerVueLettre({
+      lue: (x) => partie.vivre(lireLettre(partie.etat, x)),
+      choisirTerrain() {
+        if (pageRoyaume && !pageRoyaume.element.hidden) fermerRoyaume();
+        s.changerOutil('terrain');
+        s.pinceau.choisirTravail('agrandir');
+        s.avis('Peins la terre que tu veux, à côté de la tienne : ton bon la paie.', 'info', true);
+      },
+      ferme: fermerLettre,
+    });
+    // Toujours la dernière posée : elle s'ouvre aussi depuis la page Royaume.
+    racine.append(vueLettre.element);
+    return vueLettre;
+  };
+  function ouvrirLettre(id: string): void {
+    if (parchemin().ouvrir(partie.etat, id)) empiler(coucheLettre);
+  }
 
   // ── Commandes : les boutons, le clavier et la souris passent tous par elles
   const gestes = new Gestes(s);
@@ -204,6 +270,10 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     },
     pointeur: souris.position,
     fermerCouche() {
+      if (vueLettre && !vueLettre.element.hidden) {
+        fermerLettre();
+        return true;
+      }
       if (fermerDialogue()) return true;
       if (aide && !aide.element.hidden) {
         fermerAide();
@@ -232,18 +302,40 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   // Heure et ressources sur une seule ligne.
   const bande = s.surLaCarte ? creerBande(peintre, { ouvrir: () => ouvrirRoyaume('Réserves') }) : null;
   if (bande) barres.vitesse.after(bande.element);
+  // Ses jauges, l'alerte grave, la lettre qui attend.
+  const vie = s.surLaCarte ? creerVie(s, { alerte() {
+    const ou = s.recolte.grave?.ou;
+    if (!ou) return ouvrirRoyaume();
+    s.camera.approcher({ x0: ou.x - 3, y0: ou.y - 3, x1: ou.x + 3, y1: ou.y + 3 }, ECHELLE_VOIR);
+    s.version++;
+  }, lettre: ouvrirLettre, visiteur(personneId, ou) {
+    s.changerOutil('agir');
+    s.recolte.recevoir(personneId);
+    s.camera.approcher({ x0: ou.x - 3, y0: ou.y - 3, x1: ou.x + 3, y1: ou.y + 3 }, ECHELLE_VOIR);
+  } }) : null;
+  if (vie) barres.annonces.prepend(vie.messages);
+  const rouleau = creerRouleau(s, peintre);
+  const ordres = creerOrdres(s);
+  barres.annonces.prepend(ordres.element);
   const tiroir = creerTiroir(() => {
     // Fermer le tiroir ne lâche pas l'objet : on voit mieux la carte pour continuer à poser.
     s.ouvrir(null);
   });
 
+  // On trace avec ce que porte la caravane : murs de bois, plancher, toit de chaume.
+  if (maisonEnPieces(partie.etat)) s.materiaux = { mur: 'bois', sol: 'bois', toit: 'chaume' };
+
   // ── Invitation sur un terrain vide
-  const invite = h('div', 'invite', h('p', '', 'Trace tes murs de coin en coin : quand ils se referment, c’est une maison.'), bouton('principal', () => s.prendreMur(), 'Tracer des murs'), bouton('principal', () => s.ouvrir('plans'), 'Poser une maison toute faite'));
-  if (s.promeneur.present) invite.append(bouton('principal', () => {
-    conseilLu = true;
-    commandes['outil.agir']!();
-  }, 'Commander mon personnage'));
-  if (partie.vide && !dejaVu('royaume-conseil-terrain')) invite.append(h('p', 'conseil si-doigt', 'Écarte deux doigts pour zoomer.'), h('p', 'conseil si-clavier', 'Tourne la molette pour zoomer.'));
+  const poser = (type: string, onglet: 'jardin' | 'meubler') => (): void => {
+    s.changerOnglet(onglet);
+    s.ouvrir(null);
+    s.prendre({ genre: onglet === 'jardin' ? 'exterieur' : 'meuble', type, modele: 0 });
+  };
+  // Sur la carte, on arrive avec son baluchon : un abri, un feu, de quoi manger, dans cet ordre.
+  const premiersPas = s.surLaCarte ? creerDebuts(s, { abri: poser('hutte_branches', 'jardin'), feu: poser('foyer', 'meubler'), champ: () => s.prendreChamp('legumes'), commander: () => commandes['outil.agir']!(), tracer: () => s.prendreMur(), maison: () => s.prendreMaison() }) : null;
+  const invite = premiersPas?.panneau
+    ?? h('div', 'invite', h('p', '', 'Trace tes murs de coin en coin : quand ils se referment, c’est une maison.'), bouton('principal', () => s.prendreMur(), 'Tracer des murs'), bouton('principal', () => s.ouvrir('plans'), 'Poser une maison toute faite'));
+  if (!s.surLaCarte && partie.vide && !dejaVu('royaume-conseil-terrain')) invite.append(h('p', 'conseil si-doigt', 'Écarte deux doigts pour zoomer.'), h('p', 'conseil si-clavier', 'Tourne la molette pour zoomer.'));
 
   // ── Diagnostic du moteur
   const diagnostic = h('pre', 'diagnostic');
@@ -265,12 +357,11 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       s.version++;
     },
   }) : null;
-  // Le conseil de départ s'efface dès qu'on touche la carte : on est là pour l'explorer.
-  let conseilLu = false;
-  if (s.surLaCarte) canvas.addEventListener('pointerdown', () => { conseilLu = true; s.version++; }, { once: true });
+  // Toucher la carte replie le panneau de départ : on est là pour l'explorer.
+  if (premiersPas) canvas.addEventListener('pointerdown', premiersPas.replier);
 
   const calque = creerCalque(s, mouvementReduit);
-  racine.append(canvas, calque.element, barres.haut, barres.annonces, invite, bas, diagnostic, ecriture.element);
+  racine.append(canvas, calque.element, barres.haut, ...(vie ? [vie.jauges] : []), ...(premiersPas ? [premiersPas.pastille] : []), barres.annonces, invite, bas, diagnostic, ecriture.element, rouleau.element);
   etiqueterTout(racine, detecteur.mode);
 
   const moteur = creerMoteur(canvas);
@@ -286,7 +377,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     racine.insertBefore(moi, bas);
     const unefois = (cle: string, texte: string) => (): string | null => (dejaVu(cle) ? null : texte);
     s.promeneur.conseils.regarder = unefois('royaume-conseil-agir', 'Touche Agir pour commander ton personnage.');
-    s.promeneur.conseils.agir = unefois('royaume-conseil-ordres', 'Touche le sol pour l’y envoyer, un arbre ou un rocher pour récolter.');
+    s.promeneur.conseils.agir = unefois('royaume-conseil-ordres', 'Touche le sol pour l’y envoyer. Tiens le doigt sur un arbre pour choisir quoi faire.');
   }
 
   // ── Tiroirs
@@ -316,6 +407,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     if (ouvre && !dejaVu('royaume-conseil-modifier')) s.avis('Appui long pour modifier.');
     else if (ouvre && !dejaVu('royaume-conseil-porte')) s.avis('Touche une porte pour l’ouvrir.');
   };
+  s.recolte.apprendre = () => [1, 2, 3].some((n) => !dejaVu(`royaume-conseil-tenir-${n}`));
   s.porteTouchee = () => void dejaVu('royaume-conseil-porte');
   s.garderPlan = (id) => void enregistrerPlan(id);
   const emporter = (): void => {
@@ -386,10 +478,13 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       // Au départ, tout le terrain est visible, quel que soit l'écran.
       if (premiere) s.camera.recadrerTerrain(false);
     } else s.camera.marges = m;
+    // Les annonces passent sous le bandeau de ce qu'on a en main, aussi haut soit-il.
+    const dit = barres.haut.querySelector<HTMLElement>('.consigne');
+    racine.style.setProperty('--sous-consigne', `${dit?.offsetParent ? Math.ceil(zone(dit).bottom) + 8 : 0}px`);
     // Le tiroir ne couvre jamais plus de 40 % de ce qui reste entre les barres ; ses images s'y ajustent.
     const carte = paysage ? l : haut - m.haut - fixe;
-    racine.style.setProperty('--tiroir-max', `${Math.floor(carte * PART_TIROIR)}px`);
-    racine.style.setProperty('--vignette-cote', `${Math.max(40, Math.min(88, Math.floor(carte * PART_TIROIR) - PLACE_TEXTES))}px`);
+    racine.style.setProperty('--tiroir-max', `${Math.floor(carte * (s.tiroir === 'menu' && !paysage ? PART_MENU : PART_TIROIR))}px`);
+    racine.style.setProperty('--vignette-cote', `${Math.max(40, Math.min(88, Math.floor(carte * PART_TIROIR) - (s.vit ? PLACE_PRIX : PLACE_TEXTES)))}px`);
     const variable = Math.max(0, place(tiroir.element) - (paysage ? fixe : 0));
     s.camera.masque = { haut: 0, gauche: 0, bas: paysage ? 0 : variable, droite: paysage ? variable : 0 };
     // Les annonces restent au-dessus de la partie visible de la carte.
@@ -464,7 +559,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     }
     // Un tiroir lié à une chose se referme avec elle.
     const c = s.selection.cible;
-    if ((s.tiroir === 'ouverture' && c?.genre !== 'ouverture') || (s.tiroir === 'teinte' && c?.genre !== 'meuble') || (s.tiroir === 'sol' && c?.genre !== 'piece') || (s.tiroir === 'mur' && !(c && 'maisonId' in c)) || ((s.tiroir === 'toit' || s.tiroir === 'battants') && !(c && 'maisonId' in c)) || (s.tiroir === 'plus' && c?.genre !== 'piece' && c?.genre !== 'maison' && c?.genre !== 'ouverture') || (s.tiroir === 'portail' && !s.selection.portail) || (s.tiroir === 'modele' && !s.main) || (s.tiroir === 'outilMur' && s.main?.genre !== 'mur') || (s.tiroir === 'outilSol' && s.main?.genre !== 'sol')) s.tiroir = null;
+    if ((s.tiroir === 'ouverture' && c?.genre !== 'ouverture') || (s.tiroir === 'teinte' && c?.genre !== 'meuble' && c?.genre !== 'exterieur') || (s.tiroir === 'sol' && c?.genre !== 'piece') || (s.tiroir === 'mur' && !(c && 'maisonId' in c)) || ((s.tiroir === 'toit' || s.tiroir === 'battants') && !(c && 'maisonId' in c)) || (s.tiroir === 'plus' && c?.genre !== 'piece' && c?.genre !== 'maison' && c?.genre !== 'ouverture') || (s.tiroir === 'portail' && !s.selection.portail) || (s.tiroir === 'modele' && !s.main) || (s.tiroir === 'outilMur' && s.main?.genre !== 'mur') || (s.tiroir === 'outilSol' && s.main?.genre !== 'sol')) s.tiroir = null;
     let contenu: Contenu | null = null;
     if (s.tiroir) {
       contenu = contenus.get(s.tiroir) ?? creerContenu(s.tiroir);
@@ -480,9 +575,13 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     // Le retour du téléphone recule d'un cran, comme le bouton.
     if (s.peutRevenir) empiler(coucheBarre);
     else depiler(coucheBarre);
-    if (moi) moi.hidden = !s.promeneur.horsDeVue || !s.visite || !!s.tiroir || !!s.ecriture;
+    vie?.rafraichir();
+    ordres.rafraichir();
     if (pastille) pastille.element.hidden = s.tiroir === 'carte';
-    invite.hidden = !partie.vide || conseilLu || s.outil !== 'regarder' || !!s.tiroir || !!s.main;
+    if (premiersPas) premiersPas.rafraichir(!s.tiroir && !s.main && !s.ecriture && !s.dictee.enCours);
+    else invite.hidden = !partie.vide || s.outil !== 'regarder' || !!s.tiroir || !!s.main;
+    // Le panneau de départ occupe ce coin de l'écran.
+    if (moi) moi.hidden = !s.promeneur.horsDeVue || !s.visite || !!s.tiroir || !!s.ecriture || !invite.hidden;
     mesurer();
   };
 
@@ -504,14 +603,18 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     barres.battre();
     miniCarte?.suivre();
     pastille?.suivre(performance.now());
+    vie?.suivre(performance.now());
+    rouleau.suivre();
     fluidite.suivre(performance.now());
     souris.suivre();
     if (s.tiroir === 'menu') contenus.get('menu')?.rafraichir();
     const nuit = nuitDe();
     const moment = momentAffiche();
-    if (nuit > NUIT_ON !== (moment === 'nuit') && (nuit > NUIT_ON || nuit < NUIT_OFF)) {
-      habiller(nuit > NUIT_ON ? 'nuit' : 'jour');
-      peintre.changerNuit(nuit > NUIT_ON);
+    // Le choix du joueur passe avant l'heure ; entre les deux seuils, rien ne bouge.
+    const cible = voulu(nuit > NUIT_ON || (nuit >= NUIT_OFF && moment === 'nuit'));
+    if (cible !== moment) {
+      habiller(cible);
+      peintre.changerNuit(cible === 'nuit');
     }
     const t = performance.now();
     if (!diagnostic.hidden && t > prochainDiagnostic) {
@@ -558,10 +661,18 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   addEventListener('keydown', (e) => {
     if (e.isComposing) return;
     const cible = e.target as HTMLElement | null;
+    if (s.roulette.ouverte && !racine.querySelector('.voile:not([hidden]), .plein:not([hidden])')) {
+      const sens = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key];
+      if (sens) s.roulette.tourner(sens);
+      else if (e.key === 'Enter' || e.key === ' ') s.roulette.lancer();
+      else if (e.key === 'Escape') s.roulette.fermer();
+      else return;
+      return e.preventDefault();
+    }
     const pris = clavier.appuyer(e, {
       champ: estChampTexte(cible) || !!s.ecriture,
       commande: cible?.matches?.('input[type="range"]') ? 'curseur' : cible?.closest?.('button, a[href]') ? 'bouton' : null,
-      couche: !!racine.querySelector('.voile, .plein:not([hidden])'),
+      couche: !!racine.querySelector('.voile:not([hidden]), .plein:not([hidden])'),
     });
     if (pris) e.preventDefault();
   }, { signal });
@@ -581,6 +692,18 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     racine.append(bandeau);
   };
 
+  // Un pays tout neuf commence par dire pourquoi l'on est là ; le temps attend qu'on ait lu.
+  if (partie.neuve && partie.etat.simulation?.caravane) {
+    partie.suspendre();
+    parchemin().raconter('Décharger ma caravane');
+    empiler(coucheLettre);
+    apresRecit = () => {
+      partie.reprendre();
+      arrivee = true;
+      s.version++;
+    };
+  } else if (partie.caravaneRecue) s.avis('Une charrette t’attend près de toi : elle porte une maison en pièces, à monter où tu veux.', 'info', true);
+
   mesurer();
   const boucle = lancerBoucle(s, moteur, interfaceAJour, enPanne, calque.dessiner);
   if (moteur.diagnostic().mode === 'secours') annoncer('Ce navigateur dessine le jeu au ralenti : la carte se met à jour quand le doigt s’arrête. Tout le reste marche.');
@@ -596,6 +719,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       depiler(coucheCatalogue);
       depiler(coucheBarre);
       depiler(coucheRoyaume);
+      depiler(coucheLettre);
       moteur.detruire();
       racine.replaceChildren();
       racine.removeAttribute('style');

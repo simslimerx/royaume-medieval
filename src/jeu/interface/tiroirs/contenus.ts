@@ -1,3 +1,5 @@
+import { OUVRIERS_ET_MARCHAND } from '../ajouts';
+import { MARQUES_BABILLARD, marqueDe } from '../../../rendu/chantiers';
 import { type EntreeCatalogue, entreesDe, listerCatalogue } from '../../../catalogue/index';
 import type { Peintre } from '../../../catalogue/peintre';
 import { ficheExterieur } from '../../../donnees/exterieur';
@@ -8,6 +10,8 @@ import { ABRIS } from '../../../simulation/donnees/chantiers';
 import type { EtatJeu } from '../../contrat';
 import { HABITUDES, HABITUDES_PORTAIL, HABITUDES_VOLETS, type ResultatDetaille, habitudePortail, reglerHabitudePortail, habitudeDe, habitudeVoletsDe, reglerHabitude, reglerHabitudeVolets, batiDe, changerMateriauMur, changerMeuble, changerMur, changerSol, changerStyleOuverture, changerToit, SANS_SOL, estHalle, estPortillon, longueurTexte, maisonDe, pieceDe, typeDuStyle } from '../../../modele';
 import { contexte } from '../actions';
+import { imageRessource } from '../royaume/images';
+import { coutCourt, etatCarte } from '../devis';
 import { indiquerSuite } from '../defilement';
 import { bouton, boutonIcone, h, presser } from '../dom';
 import { estEnSerie } from '../outils/poser';
@@ -19,7 +23,11 @@ import { type Carte, carte, etagere, niveauDe, onglets, vignette } from './etage
 
 /** Ce que contiennent les tiroirs d'objets et de matériaux, tiré des données du jeu. */
 
-export const catalogue = listerCatalogue();
+const toutLeCatalogue = listerCatalogue();
+/** Sans ce qui attend encore d'avoir un usage. */
+export const catalogue: typeof toutLeCatalogue = OUVRIERS_ET_MARCHAND ? toutLeCatalogue : {
+  ...toutLeCatalogue, sections: toutLeCatalogue.sections.map((s) => ({ ...s, groupes: s.groupes.map((g) => ({ ...g, entrees: g.entrees.filter((e) => e.id !== 'babillard') })) })),
+};
 export const entrees: readonly EntreeCatalogue[] = catalogue.sections.flatMap(entreesDe);
 
 /** Transforme une fiche du catalogue en objet à prendre en main. */
@@ -81,17 +89,52 @@ export interface Contenu {
   rafraichir(): void;
 }
 
+/** Relire si l'on a de quoi, sur des dizaines de cartes : pas plus souvent (ms). */
+const RELIRE = 1500;
+/** Le prix d'une fiche et si l'on peut s'y mettre, dans une partie où l'on bâtit pour de bon ; rien en Atelier. */
+function chiffrage(s: Session): { cout(e: EntreeCatalogue): { cout?: string }; suivre(c: Carte, e: EntreeCatalogue): Carte; dire(e: EntreeCatalogue): void; rafraichir(): void } {
+  const suivies: [Carte, EntreeCatalogue][] = [];
+  let prochain = 0;
+  const un = ([c, e]: [Carte, EntreeCatalogue]): void => {
+    if (!c.etat) return;
+    const x = etatCarte(s.partie.etat, e);
+    c.etat.textContent = x.texte;
+    c.etat.className = `dispo ${x.ton}`;
+  };
+  return {
+    cout: (e) => (s.vit ? { cout: coutCourt(e) } : {}),
+    suivre(c, e) {
+      suivies.push([c, e]);
+      un([c, e]);
+      return c;
+    },
+    // On pose quand même ce que l'on veut : une phrase prévient seulement.
+    dire(e) {
+      const { raison } = s.vit ? etatCarte(s.partie.etat, e) : {};
+      if (raison) s.avis(raison, 'info', true);
+    },
+    rafraichir() {
+      if (!s.vit || performance.now() < prochain) return;
+      prochain = performance.now() + RELIRE;
+      suivies.forEach(un);
+    },
+  };
+}
+
 /** Marque la carte choisie. */
 const marquer = (cartes: readonly Carte[], cle: string | null | undefined): void => cartes.forEach((c) => presser(c.element, c.cle === cle));
 
 export function tiroirObjets(s: Session, peintre: Peintre, quoi: 'meubles' | 'jardin', tirer: (ev: PointerEvent, depart: { x: number; y: number }) => void): Contenu {
   const cartes: Carte[] = [];
+  const prix = chiffrage(s);
   const faire = (e: EntreeCatalogue): Carte => {
     const c = carte({
-      cle: e.id, nom: e.nom, sous: niveauDe(e), dessin: vignette(peintre, e),
+      cle: e.id, nom: e.nom, sous: niveauDe(e), ...prix.cout(e), dessin: vignette(peintre, e),
       // Déjà en main : rien à faire, « Terminer » le lâche.
       choisir: () => {
-        if (!estEnSerie(s.main) || s.main.type !== e.id) s.prendreDuTiroir(enMain(e));
+        if (estEnSerie(s.main) && s.main.type === e.id) return;
+        s.prendreDuTiroir(enMain(e));
+        prix.dire(e);
       },
       tirer: (ev, d) => {
         s.prendre(enMain(e));
@@ -100,15 +143,23 @@ export function tiroirObjets(s: Session, peintre: Peintre, quoi: 'meubles' | 'ja
     });
     cartes.push(c);
     presser(c.element, false);
-    return c;
+    return prix.suivre(c, e);
   };
   const rayons: readonly Rayon[] = quoi === 'jardin' ? RAYONS_JARDIN : rayonsMeubles().map(([cat, titre]) => ({ titre, prend: (e) => e.source === 'meuble' && MEUBLES[e.id]?.categorie === cat }));
   const cartesDe = (r: Rayon): Carte[] => entrees.filter((e) => r.prend(e)).sort((a, b) => (a.niveau ?? 0) - (b.niveau ?? 0)).map(faire);
-  const { element } = onglets(rayons.filter((r) => entrees.some((e) => r.prend(e))).map((r) => ({ titre: r.titre, cartes: () => cartesDe(r) })));
+  const champ = (culture: 'ble' | 'legumes', nom: string, sous: string): Carte =>
+    carte({ cle: `champ/${culture}`, nom, sous, dessin: h('div', 'vignette champ-vignette', imageRessource(peintre, culture)), choisir: () => s.prendreChamp(culture) });
+  const etageres = rayons.filter((r) => entrees.some((e) => r.prend(e))).map((r) => ({ titre: r.titre, cartes: () => cartesDe(r) }));
+  // Un nouveau venu cherche où semer juste après avoir cherché où dormir.
+  if (quoi === 'jardin' && s.vit) etageres.splice(1, 0, { titre: 'Champs', cartes: () => [champ('legumes', 'Légumes', 'Mûrs en 10 jours'), champ('ble', 'Blé', 'Mûr en 18 jours')] });
+  const { element } = onglets(etageres);
   return {
     titre: { meubles: 'Meubles', jardin: 'Jardin' }[quoi],
     corps: element,
-    rafraichir: () => marquer(cartes, s.main && 'type' in s.main ? s.main.type : null),
+    rafraichir() {
+      marquer(cartes, s.main && 'type' in s.main ? s.main.type : null);
+      prix.rafraichir();
+    },
   };
 }
 
@@ -130,16 +181,19 @@ export function tiroirMateriaux(s: Session, peintre: Peintre, source: 'sol' | 'm
   };
   // Les sols du dehors conviennent aussi à une pièce, mais ils viennent en dernier.
   const dehors = (e: EntreeCatalogue): number => Number(source === 'sol' && !!SOLS[e.id]?.dehors);
-  const cartes = entrees.filter((e) => e.source === source).sort((x, y) => dehors(x) - dehors(y)).map((e) => carte({
-    cle: e.id, nom: e.nom, sous: niveauDe(e), dessin: vignette(peintre, e),
+  const prix = chiffrage(s);
+  const cartes = entrees.filter((e) => e.source === source).sort((x, y) => dehors(x) - dehors(y)).map((e) => prix.suivre(carte({
+    cle: e.id, nom: e.nom, sous: niveauDe(e), ...prix.cout(e), dessin: vignette(peintre, e),
     choisir() {
       const c = cible();
       if (!c) return source === 'sol' ? s.prendreSol(e.id) : s.prendre(enMain(e));
       const { etat } = s.partie;
       const r = source === 'toit' ? changerToit(etat, c.maisonId, e.id) : source === 'sol' ? changerSol(etat, c.maisonId, c.pieceId ?? '', e.id) : peindreMurs(e.id);
-      if (s.appliquer(r, false)) s.materiaux = { ...s.materiaux, [source]: e.id };
+      if (!s.appliquer(r, false)) return;
+      s.materiaux = { ...s.materiaux, [source]: e.id };
+      prix.dire(e);
     },
-  }));
+  }), e));
   // Une halle n'a pas besoin de sol : on y marche sur l'herbe, ou sur ce qu'on y peint.
   const sansSol = source === 'sol' ? carte({
     cle: SANS_SOL, nom: 'Sans sol', sous: 'Comme dehors', dessin: h('div', 'vignette herbe'),
@@ -159,6 +213,7 @@ export function tiroirMateriaux(s: Session, peintre: Peintre, source: 'sol' | 'm
     titre: { sol: 'Sol de la pièce', mur: 'Matériau des murs', toit: 'Toit de la maison' }[source],
     corps: source === 'mur' ? h('div', 'avec-onglets', barre, h('div', 'rayon', etagere(cartes))) : etagere([...(sansSol ? [sansSol] : []), ...cartes]),
     rafraichir() {
+      prix.rafraichir();
       const c = cible();
       const m = c && batiDe(s.partie.etat, c.maisonId);
       const p = c?.pieceId ? pieceDe(s.partie.etat, c.maisonId, c.pieceId) : null;
@@ -195,13 +250,16 @@ export function tiroirOutilSol(s: Session, peintre: Peintre): Contenu {
 
 /** L'outil Mur : mur plein, muret ou poteaux, et son matériau. Le tiroir reste ouvert jusqu'au premier toucher sur la carte. */
 export function tiroirOutilMur(s: Session, peintre: Peintre): Contenu {
-  const cartes = entrees.filter((e) => e.source === 'mur').map((e) => carte({
-    cle: e.id, nom: e.nom, sous: niveauDe(e), dessin: vignette(peintre, e),
+  const prix = chiffrage(s);
+  const cartes = entrees.filter((e) => e.source === 'mur').map((e) => prix.suivre(carte({
+    cle: e.id, nom: e.nom, sous: niveauDe(e), ...prix.cout(e), dessin: vignette(peintre, e),
     choisir() {
       s.materiaux = { ...s.materiaux, mur: e.id };
+      s.nouvelleAction();
+      prix.dire(e);
       s.version++;
     },
-  }));
+  }), e));
   const hauteurs = ([['Mur plein', null], ['Muret', 'muret'], ['Poteaux', 'poteaux']] as const).map(([nom, genre]) => ({ genre, b: bouton('', () => {
     s.hauteur = genre;
     s.version++;
@@ -215,6 +273,7 @@ export function tiroirOutilMur(s: Session, peintre: Peintre): Contenu {
     rafraichir() {
       hauteurs.forEach(({ b, genre }) => presser(b, genre === s.hauteur));
       marquer(cartes, s.materiaux.mur ?? 'bois');
+      prix.rafraichir();
     },
   };
 }
@@ -229,16 +288,18 @@ export function tiroirOuvertures(s: Session, peintre: Peintre): Contenu {
     const muret = batiDe(s.partie.etat, c.maisonId)?.murs?.find((x) => x.id === o.murId)?.genre === 'muret';
     return { c, o, muret };
   };
+  const prix = chiffrage(s);
   const faire = (type: 'porte' | 'fenetre'): { cartes: Carte[]; corps: HTMLElement } => {
-    const cartes = entrees.filter((e) => e.source === 'ouverture' && typeDuStyle(e.id) === type).map((e) => carte({
-      cle: e.id, nom: e.nom, sous: niveauDe(e), dessin: vignette(peintre, e),
+    const cartes = entrees.filter((e) => e.source === 'ouverture' && typeDuStyle(e.id) === type).map((e) => prix.suivre(carte({
+      cle: e.id, nom: e.nom, sous: niveauDe(e), ...prix.cout(e), dessin: vignette(peintre, e),
       choisir() {
         const x = choisie();
         if (!x || !s.appliquer(changerStyleOuverture(s.partie.etat, x.c, e.id))) return;
         if (estPortillon(e.id)) s.portillon = e.id;
         else s.styles[type] = e.id;
+        prix.dire(e);
       },
-    }));
+    }), e));
     return { cartes, corps: etagere(cartes) };
   };
   const rayons = { porte: faire('porte'), fenetre: faire('fenetre') };
@@ -251,6 +312,7 @@ export function tiroirOuvertures(s: Session, peintre: Peintre): Contenu {
     rafraichir() {
       const x = choisie();
       if (!x) return;
+      prix.rafraichir();
       const r = rayons[x.o.type];
       contenu.titre = x.o.type === 'porte' ? 'Modèle de porte' : 'Modèle de fenêtre';
       if (corps.firstElementChild !== r.corps) corps.replaceChildren(r.corps);
@@ -330,24 +392,47 @@ export function tiroirBattants(s: Session): Contenu {
 const TEINTES: readonly [string, string][] = [
   ['Garance', '#a8322a'], ['Brique', '#b9583a'], ['Safran', '#cf9a34'], ['Mousse', '#5f7d43'], ['Sapin', '#2f5d4c'], ['Pastel', '#5b86a8'], ['Nuit', '#2c3f6e'], ['Prune', '#6b3a5e'], ['Noix', '#7a5638'], ['Lin', '#c9b68c'],
 ];
+/** Les couleurs qu'un babillard peut porter, pour reconnaître le sien. */
+const NOMS_MARQUES = ['Garance', 'Pastel', 'Safran', 'Sapin', 'Prune', 'Canard', 'Rouille', 'Lin'];
+/** La couleur d'un babillard vient de sa graine : on prend la première qui donne celle-là. */
+export function peindreBabillard(etat: EtatJeu, id: string, couleur: string): EtatJeu {
+  let graine = 0;
+  while (marqueDe(graine) !== couleur && graine < 999) graine++;
+  return { ...etat, exterieurs: etat.exterieurs.map((e) => (e.id === id && marqueDe(e.graine) !== couleur ? { ...e, graine } : e)) };
+}
 export function tiroirTeintes(s: Session): Contenu {
   const tapis = () => {
     const c = s.selection.cible;
     return c?.genre === 'meuble' ? s.partie.etat.meubles.find((m) => m.id === c.meubleId) : undefined;
   };
-  const boutons = TEINTES.map(([nom, teinte]) => {
-    const pastille = h('span', 'laine');
-    pastille.style.background = teinte;
-    return bouton('teinte', () => {
-      const m = tapis();
-      if (m) s.appliquer(changerMeuble(s.partie.etat, m.id, { teinte }));
-    }, pastille, h('span', '', nom));
-  });
-  return {
-    titre: 'Couleur du tapis',
-    corps: h('div', 'etagere teintes', ...boutons),
-    rafraichir: () => boutons.forEach((b, i) => presser(b, TEINTES[i]![1] === tapis()?.teinte)),
+  const panneau = () => {
+    const c = s.selection.cible;
+    return c?.genre === 'exterieur' ? s.partie.etat.exterieurs.find((e) => e.id === c.exterieurId) : undefined;
   };
+  const pastille = (nom: string, couleur: string, choisir: () => void): HTMLButtonElement => {
+    const p = h('span', 'laine');
+    p.style.background = couleur;
+    return bouton('teinte', choisir, p, h('span', '', nom));
+  };
+  const laines = TEINTES.map(([nom, teinte]) => pastille(nom, teinte, () => {
+    const m = tapis();
+    if (m) s.appliquer(changerMeuble(s.partie.etat, m.id, { teinte }));
+  }));
+  const marques = MARQUES_BABILLARD.map((couleur, i) => pastille(NOMS_MARQUES[i]!, couleur, () => {
+    const e = panneau();
+    if (e && marqueDe(e.graine) !== couleur) s.appliquer({ ok: true, etat: peindreBabillard(s.partie.etat, e.id, couleur) }, false);
+  }));
+  const contenu: Contenu = {
+    titre: '',
+    corps: h('div', 'etagere teintes', ...laines, ...marques),
+    rafraichir() {
+      const e = panneau();
+      contenu.titre = e ? 'Couleur du babillard' : 'Couleur du tapis';
+      laines.forEach((b, i) => { b.hidden = !!e; presser(b, TEINTES[i]![1] === tapis()?.teinte); });
+      marques.forEach((b, i) => { b.hidden = !e; presser(b, !!e && marqueDe(e.graine) === MARQUES_BABILLARD[i]); });
+    },
+  };
+  return contenu;
 }
 
 /** Modèle de l'objet en main : toujours le même, ou un autre à chaque pose. */

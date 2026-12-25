@@ -157,6 +157,15 @@ function contenu(etat: EtatJeu, morceaux: readonly Vec[][], siens: ReadonlySet<s
   return faute && { faute };
 }
 
+/** L'emprise d'un objet du dehors où ces pièces entrent plus que le jeu permis, alors qu'`avant` ne le faisait pas ; null sinon. */
+function objetMordu(etat: EtatJeu, formes: readonly Vec[][], avant: readonly Vec[][]): Vec[] | null {
+  for (const c of formes) for (const e of objetsAutour(etat, boite(c))) {
+    const emprise = estMural(e.type) ? null : empriseObjet(e);
+    if (emprise && mord(c, emprise) && !avant.some((v) => mord(v, emprise))) return emprise;
+  }
+  return null;
+}
+
 // ───────────────────────────── Le cœur ─────────────────────────────
 
 /** Plusieurs maisons ou enceintes ramenées dans le repère de la première. */
@@ -326,6 +335,9 @@ export function conclure({ etat, n, anciens, avant, voulu, trait, neufs = trait 
     const dedans = s.cour || !neuve ? null : contenu(etat, forme.map((c) => c.map((p) => versMonde(voulu, p))), siens, halle);
     if (dedans && 'faute' in dedans) return refuser(dedans.faute);
     if (dedans && (tire || refermee)) return refuser({ raison: RAISONS.arbre, zone: dedans.zone ?? forme.flat().map((p) => versMonde(voulu, p)) });
+    // La soudure de deux murs a pu décaler un coin de quelques centimètres, sur un objet que la pièce frôlait.
+    const mordu = s.cour || halle || neuve ? null : objetMordu(etat, forme.map((c) => c.map((p) => versMonde(voulu, p))), closesAvant.flatMap((x) => x.forme).map((c) => c.map((p) => versMonde(avant, p))));
+    if (mordu) return refuser({ raison: RAISONS.arbre, zone: mordu });
     if (dedans) avis.push(dedans.avis);
     salles.push(dedans ? { ...s, cour: true } : s);
   }

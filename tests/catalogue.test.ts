@@ -4,7 +4,8 @@ import { chercher, entreesDe, familleDe, filtrerCatalogue, listerCatalogue, meme
 import { EAUX, ESSENCES, ROCHES, SAISONS, SOLS as SOLS_CARTE } from '../src/carte/contrat';
 import { catalogueComplet, explicationDe } from '../src/catalogue/complet';
 import { PONTS, allureDe, cloturePortail } from '../src/catalogue/chemins';
-import { coutsDe } from '../src/catalogue/couts';
+import { coutsDe, tarifsDe } from '../src/catalogue/couts';
+import { coutRecette } from '../src/economie';
 import { ajouterNature, sorteNature } from '../src/catalogue/nature';
 import { changeAvecSaisons, climatDe } from '../src/catalogue/saisons';
 import { EXTERIEUR } from '../src/donnees/exterieur';
@@ -170,8 +171,22 @@ describe('catalogue', () => {
     expect(ids('structure')).toEqual(['muret', 'poteaux', 'passage', 'pont', ...CLOTURES.map((id) => `portail_${id}`)]);
     for (const x of tout.filter((y) => ['terrain', 'structure', 'nature'].includes(y.source))) {
       expect(explicationDe(x), x.cle).toBeTruthy();
-      expect(coutsDe(x), x.cle).toEqual([]);
+      if (x.source !== 'structure') expect(coutsDe(x), x.cle).toEqual([]);
     }
+    // Rien de ce qui se construit n'est sans prix : matériaux ou travail, un métier, un total.
+    for (const x of tout.filter((y) => !['terrain', 'nature'].includes(y.source))) {
+      expect(coutsDe(x).length, `${x.cle} : prix manquant`).toBeGreaterThan(0);
+      for (const a of coutsDe(x)) {
+        expect(a.cout.total, x.cle).toBeGreaterThan(0);
+        expect(a.recette.jours, x.cle).toBeGreaterThan(0);
+        expect(a.cout, x.cle).toEqual(coutRecette(a.recette));
+      }
+    }
+    // Un prix par matière : tous les murs, tous les sols ; un par dessin pour les portails.
+    const matieres = (id: string) => { const x = tout.find((y) => y.cle === `structure-${id}`)!; return (id === 'pont' ? 0 : coutsDe(x).length) + tarifsDe(x)!.lignes.length; };
+    expect([matieres('muret'), matieres('poteaux'), matieres('pont')]).toEqual([Object.keys(MURS).length, Object.keys(MURS).length, Object.keys(SOLS).length]);
+    for (const x of tout.filter((y) => cloturePortail(y))) expect(coutsDe(x).map((a) => a.titre), x.cle).toEqual(x.modeles);
+    for (const x of tout) for (const l of tarifsDe(x)?.lignes ?? []) expect(tout.some((y) => y.ancre === l.ancre), l.ancre).toBe(true);
     expect(ids('ouverture')).toEqual(expect.arrayContaining(Object.keys(PORTILLONS)));
     expect(ids('sol')).toEqual(expect.arrayContaining(['gravier', 'paves']));
     const trouve = (t: string) => chercher(page, t).flatMap((r) => r.trouvailles.map((y) => y.e.nom));

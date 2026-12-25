@@ -19,7 +19,7 @@ describe('la bande des ressources', () => {
   it('dit exactement ce que dit la simulation, en nombres entiers', () => {
     for (const e of [debut, campement, hameau]) {
       const c = Object.fromEntries(lireBande(e)!.map((x) => [x.id, x]));
-      expect(c['bois']!.texte).toBe(String(Math.floor(S.quantiteDe(e, 'bois') + 1e-6)));
+      expect(c['bois']!.texte).toBe(String(Math.floor((S.disponible(e).bois ?? 0) + 1e-6)));
       expect(c['pierre']!.texte).toBe(String(Math.floor(S.quantiteDe(e, 'pierre') + 1e-6)));
       expect(c['pieces']!.texte).toBe(String(Math.floor(S.pieces(e))));
       expect(c['nourriture']!.texte).toBe(joursCourts(S.joursDeNourriture(e)));

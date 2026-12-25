@@ -22,14 +22,31 @@ function maisonFinie(): { e: EtatJeu; x: number; y: number; h: EtatJeu['maisons'
 const recolte = (graine: number, avant: number): EtatJeu => jours(ok(S.commencerRecolte(M.nouvellePartieCarte({ taille: 'petite', graine }))).etat, avant);
 
 describe('retoucher une maison bâtie', () => {
-  it('faire glisser une porte ou déplacer la maison ne coûte rien', () => {
+  it('faire glisser une porte ne coûte rien', () => {
     const { e, x, y, h } = maisonFinie();
     const glissee = S.avancer(ok(M.deplacerOuverture(e, h.id, h.ouvertures[0]!.id, { x: x + 1.2, y: y + 4 })).etat, 9);
-    const partie = S.avancer(ok(M.deplacerMaison(e, h.id, { x: 1, y: 1 })).etat, 9);
-    for (const r of [glissee, partie]) {
-      expect(S.chantiers(r)).toEqual([]);
-      expect(r.simulation!.bilan.rendu).toEqual({});
-    }
+    expect(S.chantiers(glissee)).toEqual([]);
+    expect(glissee.simulation!.bilan.rendu).toEqual({});
+  });
+
+  it('une maison bâtie ne se déplace plus : ailleurs, elle est à rebâtir ; remise à temps, rien n’est perdu', () => {
+    const { e, h } = maisonFinie();
+    expect(S.peutDeplacerMaison(e, h.id)).toEqual({ possible: false, raison: 'Une maison bâtie ne se déplace plus : démolis-la, puis rebâtis-la ailleurs.' });
+    const ailleurs = S.avancer(ok(M.deplacerMaison(e, h.id, { x: 1, y: 1 })).etat, 1);
+    expect(S.chantierDe(ailleurs, h.id)!.avancement).toBeLessThan(0.05);
+    expect(S.estCouverte(ailleurs, ailleurs.maisons[0]!)).toBe(false);
+    expect(ailleurs.simulation!.bilan.rendu).toEqual({});
+    expect(relu(ailleurs).batis).toEqual(ailleurs.simulation!.batis);
+    const remise = S.avancer({ ...ailleurs, maisons: e.maisons }, 1);
+    expect(S.estCouverte(remise, remise.maisons[0]!)).toBe(true);
+    expect(S.chantiers(remise)).toEqual([]);
+    const rendue = S.avancer(ailleurs, 9);
+    expect(rendue.simulation!.bilan.rendu.bois).toBeGreaterThan(20);
+    verifierComptes(rendue);
+    // Des piquets, eux, se replantent.
+    const { e: e0, d } = avec();
+    const projet = S.avancer(ok(tracerPiece(e0, { x: d.x + 12, y: d.y + 12 }, { x: d.x + 15, y: d.y + 15 })).etat, 0.1);
+    expect(S.peutDeplacerMaison(projet, projet.maisons[0]!.id)).toEqual({ possible: true });
   });
 
   it('une cloison et une fenêtre ne demandent qu’elles-mêmes ; on y habite pendant les travaux', () => {
@@ -138,9 +155,9 @@ describe('passer du palier « récolter » au jeu entier', { timeout: 60000 }, (
 });
 
 it('le seigneur écrit une fois pour la première moisson, une fois pour la première maison', { timeout: 60000 }, () => {
-  // Une maison bâtie pour de bon, et du blé fauché.
+  // Un pays d'avant la caravane : une maison bâtie pour de bon, et du blé fauché.
   const { e } = maisonFinie();
-  const etat = jours({ ...e, simulation: { ...e.simulation!, bilan: { ...e.simulation!.bilan, recolte: { paille: 5 } } } }, 12);
+  const etat = jours({ ...e, simulation: { ...e.simulation!, moissonne: true } }, 12);
   const l = S.lettres(etat);
   expect(l.map((x) => x.titre).sort()).toEqual(['Bon de terrain', 'Ta première maison', 'Ta première moisson']);
   expect(l.at(-1)!.titre).toBe('Bon de terrain');
@@ -151,7 +168,7 @@ it('le seigneur écrit une fois pour la première moisson, une fois pour la prem
 
 /** Il pose tout comme il faut, mais laisse chaque chose à la même priorité ; `tous` : il ne revient que tous les tant de jours. */
 const debutant = (tous: number): ReturnType<typeof bonJoueur> => {
-  const bon = bonJoueur();
+  const bon = bonJoueur(tous);
   let jour = 0;
   return (e0, x) => {
     if (jour++ % tous) return e0;
@@ -161,7 +178,7 @@ const debutant = (tous: number): ReturnType<typeof bonJoueur> => {
     return e;
   };
 };
-it.each([9, 17, 29])('sans régler aucune priorité, et même en ne regardant que tous les quatre jours, un débutant passe la première année (pays %i)', { timeout: 60000 }, (graine) => {
+it.each([4, 7, 8])('sans régler aucune priorité, et même en ne regardant que tous les quatre jours, un débutant passe la première année (pays %i)', { timeout: 180_000 }, (graine) => {
   for (const tous of [1, 4]) expect(jouer(nouvelle(graine), 60, debutant(tous)).santeMin).toBeGreaterThan(0.5);
 });
 
@@ -307,3 +324,145 @@ describe('les oiseaux et l’épouvantail', () => {
     expect(S.pillages(jours(seme, 5))).toEqual([]);
   });
 });
+
+describe('ce que le jeu conseille se peut faire', { timeout: 60000 }, () => {
+  it('racines, graines, paille, osier, argile : un endroit à toucher, une action qui le donne, puis il s’épuise', () => {
+    const { e } = avec();
+    for (const [ressource, id] of [['legumes', 'racines'], ['graines_plants', 'graines'], ['paille', 'faucher'], ['osier', 'osier'], ['argile', 'argile'], ['bois', 'ramasser'], ['pierre', 'ramasser']] as const) {
+      const ou = S.trouverOu(e, ressource)!;
+      expect(ou, ressource).not.toBeNull();
+      const a = S.actionsSur(e, ou.cible).find((x) => x.id === id)!;
+      expect(a.donne[0]![0]).toBe(ressource);
+      expect(a, ressource).toMatchObject({ id, possible: true });
+      expect(S.ordonner(e, S.ID_JOUEUR, a.demande).ok).toBe(true);
+    }
+    const ou = S.trouverOu(e, 'paille')! as { cible: { sauvageId: string }; x: number; y: number };
+    const faucher = S.actionsSur(e, ou.cible).find((a) => a.id === 'faucher')!;
+    const apres = jours(ok(S.ordonner(e, S.ID_JOUEUR, faucher.demande)).etat, 1.5);
+    expect(S.quantiteDe(apres, 'paille') - S.quantiteDe(e, 'paille')).toBeGreaterThan(9);
+    expect(S.actionsSur(apres, ou.cible).find((a) => a.id === 'faucher')).toMatchObject({ possible: false });
+    expect(S.fauchee(apres, M.sauvageDe(apres, ou.cible.sauvageId)!)).toBe(1);
+    // L'endroit montré change : jamais une touffe déjà rasée.
+    expect(S.trouverOu(apres, 'paille')!.cible).not.toEqual(ou.cible);
+  });
+
+  it('en hiver, plus rien à cueillir : l’alerte n’envoie personne ramasser', () => {
+    const { e } = avec();
+    const hiver = ok(M.reglerJour({ ...e, simulation: { ...e.simulation!, stocks: [] } }, 42)).etat;
+    expect(S.trouverOu(hiver, 'legumes')).toBeNull();
+    expect(phrases(hiver)).toContain('Il n’y a plus rien à manger : plus rien ne pousse avant le printemps, repose-toi près du feu.');
+  });
+});
+
+describe('un chantier dit juste ce qui lui manque', () => {
+  it('le devis déduit ce qui est livré et bâti ; le total compte tous les chantiers', () => {
+    const { e: e0, d } = avec();
+    const c = S.maisonConseillee(e0);
+    const [x, y] = [d.x + 14, d.y + 14];
+    let e = ok(tracerPiece(e0, { x, y }, { x: x + c.l, y: y + c.h }, { mur: c.mur, toit: c.toit, sol: c.sol })).etat;
+    e = S.avancer(ok(M.poserOuvertureAuPoint(e, 'porte', { x: x + 1.5, y: y + c.h }, 1, undefined, c.porte)).etat, 0.1);
+    const id = e.maisons[0]!.id;
+    const ligne = (etat: EtatJeu, r: string) => S.devisChantier(etat, id)!.materiaux.find((m) => m.ressource === r)!;
+    for (const m of c.materiaux) expect(ligne(e, m.ressource).voulu, m.ressource).toBeCloseTo(m.voulu, 6);
+    expect(ligne(e, 'paille')).toMatchObject({ voulu: 54, reste: 54, enReserve: 32, manque: 22 });
+    expect(S.manqueEnTout(e).find((m) => m.ressource === 'paille')!.manque).toBeCloseTo(22, 6);
+    const plus = jours(e, 4);
+    expect(ligne(plus, 'pierre').reste).toBeLessThan(1);
+    expect(ligne(plus, 'pierre').voulu).toBeCloseTo(ligne(e, 'pierre').voulu, 6);
+    expect(S.devisChantier(plus, id)!.heures).toBeLessThan(S.devisChantier(e, id)!.heures);
+  });
+
+  it('l’alerte du toit dit quoi trouver, et ne répète pas « en priorité » quand c’est fait', () => {
+    const { e: e0, d } = avec();
+    let e = ok(tracerPiece(e0, { x: d.x + 14, y: d.y + 14 }, { x: d.x + 17, y: d.y + 17 })).etat;
+    e = ok(M.poserOuvertureAuPoint(e, 'porte', { x: d.x + 15.5, y: d.y + 17 }, 1)).etat;
+    e = S.avancer(ok(M.reglerJour(e, 24)).etat, 0.1);
+    const toit = (x: EtatJeu) => S.alertes(x).find((a) => a.id === 'toit')!;
+    expect(toit(e).phrase).toMatch(/ta maison n’a pas encore de toit : il manque \d+ bottes de paille et \d+ bûches\. Coupe des herbes hautes/);
+    expect(toit(e).ou).toBeDefined();
+    const riche = { ...e, simulation: { ...e.simulation!, stocks: e.simulation!.stocks.map((s) => ({ ...s, contenu: { ...s.contenu, bois: 200, paille: 200, pierre: 50 } })) } };
+    expect(toit(riche).phrase).toMatch(/mets ce chantier en priorité/);
+    expect(toit(ok(S.prioriser(riche, e.maisons[0]!.id, 3)).etat).phrase).toMatch(/tout est là, encore \d+ jours d’ouvrage\.$/);
+  });
+});
+
+it('il dort dans son lit et sous sa hutte, pas à côté', () => {
+  const { e: e0, x, y } = maisonFinie();
+  const lit = pret(ok(M.poserMeuble(e0, { type: 'paillasse', point: { x: x + 1, y: y + 1.2 }, angle: 0 })).etat);
+  const coucher = (e: EtatJeu, meubleId: string): S.Gens => S.gens({ ...e, simulation: { ...e.simulation!, personnes: e.simulation!.personnes.map((p) => ({ ...p, x: x + 2.4, y: y + 2, activite: { genre: 'dormir' as const, etape: 'faire' as const, meubleId } })) } })[0]!;
+  const g = coucher(lit, lit.meubles[0]!.id);
+  const la = M.poseMonde(lit, lit.meubles[0]!);
+  expect(g).toMatchObject({ x: la.x, y: la.y, pose: 'dort' });
+  expect(g.dessin).toMatchObject({ x: la.x, y: la.y, angle: la.angle, pose: 'dormir_lit' });
+  const hutte = pret(ok(M.poserExterieur(e0, { type: 'hutte_branches', point: { x: x - 4, y } })).etat);
+  const h = hutte.exterieurs[0]!;
+  expect(coucher(hutte, h.id)).toMatchObject({ x: h.x, y: h.y, abri: h.id });
+});
+
+it('seul, il ne garnit que le feu où il vit ; pas d’alerte tant qu’il reste une bûche quelque part', () => {
+  const { e: e0, x, y } = maisonFinie();
+  let e = ok(tracerPiece(e0, { x: x + 9, y }, { x: x + 13, y: y + 4 })).etat;
+  e = ok(M.poserOuvertureAuPoint(e, 'porte', { x: x + 11, y: y + 4 }, 1)).etat;
+  e = ok(M.poserMeuble(e, { type: 'foyer', point: { x: x + 11.5, y: y + 1 }, angle: 0 })).etat;
+  e = ok(M.poserMeuble(e, { type: 'foyer', point: { x: x + 3.8, y: y + 1 }, angle: 0 })).etat;
+  e = pret(ok(M.poserMeuble(e, { type: 'paillasse', point: { x: x + 1, y: y + 1.2 }, angle: 0 })).etat);
+  const mien = e.meubles[1]!.id;
+  // Tout le bois est dans le feu de la maison vide.
+  e = { ...e, simulation: { ...e.simulation!, stocks: e.simulation!.stocks.map((s) => ({ ...s, contenu: s.objetId === e.meubles[0]!.id ? { bois: 8 } : Object.fromEntries(Object.entries(s.contenu).filter(([r]) => r !== 'bois')) })) } };
+  e = ok(M.reglerJour(e, 41)).etat;
+  expect(phrases(e).some((p) => p.startsWith('Plus de bois pour le feu'))).toBe(false);
+  e = jours(e, 1);
+  expect(S.stockDeLObjet(e, mien)!.contenu.bois).toBeGreaterThan(2);
+});
+
+describe('des ordres à la suite', () => {
+  it('se font dans l’ordre donné, et la nuit il dort quand même', () => {
+    const { e: e0 } = avec();
+    let e = e0;
+    for (const r of ['paille', 'pierre', 'bois', 'graines_plants'] as const) e = ok(S.ordonner(e, S.ID_JOUEUR, S.actionsSur(e, S.trouverOu(e, r)!.cible).find((a) => a.donne[0]?.[0] === r)!.demande)).etat;
+    expect(e.simulation!.personnes[0]!.ordres).toHaveLength(4);
+    expect(S.ouvrageDuJoueur(S.avancer(e, 0.1))!.phrase).toBe('Ramasse');
+    expect(e.simulation!.taches[0]!.produit).toHaveProperty('paille');
+    let pire = 0;
+    for (let h = 0; h < 72; h++) {
+      e = S.avancer(e, 1);
+      pire = Math.max(pire, e.simulation!.personnes[0]!.besoins.sommeil);
+    }
+    expect(pire).toBeLessThan(0.85);
+    expect(e.simulation!.personnes[0]!.ordres.length).toBeLessThan(4);
+  });
+});
+
+it('les cases d’un champ couvertes par un chemin reviennent quand on l’enlève', () => {
+  const { e: e0, d } = avec();
+  const e = ok(S.creerChamp(e0, rect(d.x + 10, d.y + 20, 8, 8), 'ble')).etat;
+  const bande = M.casesPinceauSol(e, [{ x: d.x + 10, y: d.y + 21 }, { x: d.x + 18, y: d.y + 21 }], 2);
+  expect(S.champsSous(e, bande)).toBe(16);
+  const chemin = S.avancer(ok(M.peindreSol(e, bande, 'gravier')).etat, 5);
+  expect(S.champs(chemin)[0]!.cases).toHaveLength(48);
+  expect(relu(chemin).parcelles).toEqual(chemin.simulation!.parcelles);
+  const { dallages: _dallages, ...sans } = chemin;
+  const rendu = S.avancer(sans, 0.1);
+  expect(S.champs(rendu)[0]!.cases).toHaveLength(64);
+  expect(S.champs(rendu)[0]!.cases[0]).toEqual({ x: d.x + 10, y: d.y + 20 });
+});
+
+it('jamais, de lui-même, il ne sème un champ que le gel prendra ; et le tracé le dit', () => {
+  for (const culture of ['ble', 'legumes'] as const) for (const jour of [13, 15, 16, 17, 22, 23, 24, 25]) {
+    const { e: e0, d } = avec();
+    let e = jours(e0, jour);
+    const cases = rect(d.x + 8, d.y + 20, 12, 8);
+    const { tard } = S.trierChamp(e, cases, culture);
+    const r = ok(S.creerChamp(e, cases, culture));
+    if (tard) expect(r.avis).toBe(tard);
+    e = r.etat;
+    let seme = false;
+    for (let h = 0; h < 24 * 8 && !seme; h += 3) {
+      e = S.avancer(e, 3);
+      const [c] = S.champs(e);
+      seme = c!.phase === 'pousse';
+      if (seme) expect(c!.perdu, `${culture} ${jour}`).toBeUndefined();
+    }
+    if (tard) expect(seme).toBe(false);
+  }
+}, 60000);

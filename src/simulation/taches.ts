@@ -10,7 +10,7 @@ import { gene, rayonSauvage, sauvagesPres } from '../modele/monde';
 import { rayonGenant } from '../modele/regles';
 import { type ResultatDetaille, echec } from '../modele/resultat';
 import type { Vec } from '../rendu/contrat';
-import { enSaison, milieuDe, peutSemer, nouvelleParcelle, solMoyen, trierChamp, supprimerParcelle } from './champs';
+import { attenteDuChamp, enRangs, enSaison, milieuDe, semable, nouvelleParcelle, solMoyen, trierChamp, supprimerParcelle } from './champs';
 import type { Consigne, Contenu, GenreTache, GenreTravail, IdCulture, Ordre, Personne, Priorite, Simulation } from './contrat';
 import { BALUCHON, HABILETES_DEPART, ID_JOUEUR, NOM_JOUEUR, PIECES_DEPART } from './donnees/depart';
 import { REPIT } from './donnees/besoins';
@@ -18,14 +18,17 @@ import { AVEC_ARTICLE } from './donnees/ressources';
 import { CHAMP, CULTURES, TRAVAUX } from './donnees/travaux';
 import { OISIF, nouvellePersonne } from './gens';
 import { caseLibre, coutCase, grilleDe } from './grille';
-import { MINUTES_JOUR, type Monde, RIEN, entrees, fermer, noter, nouvelId, ouvrir, quantite, remplacer, retirer } from './monde';
+import { MINUTES_JOUR, type Monde, RIEN, entrees, fermer, noter, nouvelId, ouvrir, publier, quantite, remplacer, retirer } from './monde';
 import { placePour, prendre } from './stocks';
 import { CONSIGNES_MAX, ORDRES_MAX } from './donnees/vocations';
+import { recevoirCaravane } from './caravane';
+import { toutEstBati } from './ouvrages';
 import { fauteAmelioration, nouveauChantier, toutEstFait } from './chantiers';
 import { accorder } from './temps';
 import { type Designation, ajouterTache, preparer, reserver } from './designation';
 import { entend } from './ordres';
 import { sansEntame, sousLesYeux } from './promenade';
+import { responsable } from './avis';
 import { TROP_TARD, raisonBlocage, travailDe } from './travaux';
 
 /** Les commandes du joueur : commencer, désigner, régler les priorités, tracer un champ. Mêmes règles que celles du modèle. */
@@ -34,7 +37,7 @@ import { TROP_TARD, raisonBlocage, travailDe } from './travaux';
 export type ResultatTache = ResultatDetaille & { tacheId?: string; parcelleId?: string; nombre?: number };
 
 const PAS_DE_GENS = 'Il n’y a personne pour travailler ici.';
-const VIDE = { depart: {}, recolte: {}, fabrique: {}, rendu: {}, mange: {}, brule: {}, utilise: {}, use: {}, perdu: {} } satisfies Simulation['bilan'];
+const VIDE = { depart: {}, recolte: {}, fabrique: {}, rendu: {}, mange: {}, brule: {}, utilise: {}, use: {}, perdu: {}, vendu: {}, achete: {} } satisfies Simulation['bilan'];
 
 const joursDeRepit = (jour: number): number => Math.ceil(jour <= REPIT.tard ? REPIT.jours : JOURS_ANNEE - jour + REPIT.printemps);
 /**
@@ -48,6 +51,12 @@ export function commencer(etat: EtatJeu, options: { nom?: string } = {}): Result
   const m = ouvrir({ ...debut.etat, simulation });
   // Ce qui est déjà bâti l'est pour de bon.
   toutEstFait(m, true);
+  // Il arrive avec sa caravane, sauf s'il a déjà un toit. Les gens et leurs réserves ne changent pas.
+  const avec = recevoirCaravane({ ...m.etat, simulation: { ...m.sim } as Simulation });
+  if (avec.simulation!.caravane) {
+    m.etat = avec;
+    Object.assign(m.sim, { caravane: avec.simulation!.caravane, faits: avec.simulation!.faits });
+  }
   // Il n'avait ni faim ni froid, et peut-être aucun abri : il commence en forme, avec un répit pour s'en bâtir un.
   m.sim.personnes = m.sim.personnes.map((p) => ({ ...p, sante: 1, besoins: { faim: 0, sommeil: 0, froid: 0, repos: 0 } }));
   if ((etat.horloge.jour ?? 0) > 0) m.sim.grace = m.sim.pas + joursDeRepit(m.jour % JOURS_ANNEE) * MINUTES_JOUR;
@@ -83,7 +92,7 @@ function arriver(etat: EtatJeu, options: { nom?: string }): ResultatDetaille {
 }
 
 /** Exécute une commande sur un plan de travail à jour. */
-function commander(etat: EtatJeu, f: (m: Monde) => { raison: string; zone?: Vec[] } | Omit<Extract<ResultatTache, { ok: true }>, 'ok' | 'etat'> | void): ResultatTache {
+export function commander(etat: EtatJeu, f: (m: Monde) => { raison: string; zone?: Vec[] } | Omit<Extract<ResultatTache, { ok: true }>, 'ok' | 'etat'> | void): ResultatTache {
   if (!etat.simulation || !etat.carte) return echec(PAS_DE_GENS);
   if (etat.simulation.seulement === 'deplacements') return echec('Ton personnage ne sait encore que marcher.');
   const m = ouvrir(etat);
@@ -133,6 +142,8 @@ export type Demande =
   /** `risque` : semer même trop tard pour récolter avant le gel (« Semer quand même »). */
   | { genre: 'champ'; parcelleId: string; risque?: true }
   | { genre: 'cueillir'; exterieurId: string }
+  /** Clouer et retirer les feuilles qui attendent sur ce panneau. */
+  | { genre: 'afficher'; babillardId: string }
   /** Une maison, un meuble ou un objet à bâtir : apporter les matériaux et y travailler jusqu'au bout. */
   | { genre: 'chantier'; chantierId: string }
   | { genre: 'porter'; ressource: IdRessource; de: string; vers?: string }
@@ -147,7 +158,7 @@ function traduire(m: Monde, p: Personne, d: Demande): Omit<Ordre, 'id' | 'donneP
   if (m.sim.seulement && (d.genre === 'manger' || d.genre === 'dormir' || d.genre === 'chantier')) return { raison: PAS_ENCORE };
   switch (d.genre) {
     case 'manger': case 'dormir': return { genre: d.genre };
-    case 'prevenir': return d.personneId !== p.id && m.sim.personnes.some((x) => x.id === d.personneId && x.statut === 'solde') ? { genre: 'prevenir', personneId: d.personneId } : { raison: 'Cette personne n’attend pas d’ordre de toi.' };
+    case 'prevenir': return d.personneId !== p.id && m.sim.personnes.some((x) => x.id === d.personneId && (x.statut === 'solde' || x.venue?.etape === 'attendre' || x.etal?.etape === 'tenir')) ? { genre: 'prevenir', personneId: d.personneId } : { raison: 'Cette personne n’attend pas d’ordre de toi.' };
     case 'aller': {
       const ou = Number.isFinite(d.vers.x) && Number.isFinite(d.vers.y) && coutCase(grilleDe(m.etat), Math.floor(d.vers.x), Math.floor(d.vers.y));
       return ou ? { genre: 'aller', lieu: { x: d.vers.x, y: d.vers.y } } : { raison: 'On ne peut pas se tenir à cet endroit.', zone: [d.vers] };
@@ -157,11 +168,12 @@ function traduire(m: Monde, p: Personne, d: Demande): Omit<Ordre, 'id' | 'donneP
       if (!c) return { raison: 'Ce champ n’existe plus.' };
       if (d.risque && (c.phase === 'friche' || c.phase === 'bechee')) remplacer(m.sim.parcelles, { ...c, risque: true });
       const t = travailDe(m, `p:${c.id}`) ?? travailDe(m, `s:${c.id}`);
-      const tard = (c.phase === 'friche' || c.phase === 'bechee') && !d.risque && enSaison(c.culture, m.jour) && !peutSemer(c.culture, m.jour);
-      const raison = tard ? TROP_TARD[c.culture] : t ? raisonBlocage(m, t, p.id) : 'Il n’y a rien à faire dans ce champ pour le moment.';
+      const tard = (c.phase === 'friche' || c.phase === 'bechee') && !d.risque && enSaison(c.culture, m.jour) && !semable(c, m.jour);
+      const raison = tard ? TROP_TARD[c.culture] : t ? raisonBlocage(m, t, p.id) : c.phase === 'friche' ? (attenteDuChamp(c, m.jour) ?? 'Il n’y a rien à faire dans ce champ pour le moment.') : 'Il n’y a rien à faire dans ce champ pour le moment.';
       return raison ? { raison } : { genre: 'travailler', cle: `p:${c.id}`, phase: c.phase };
     }
     case 'chantier': return m.sim.chantiers.some((x) => x.id === d.chantierId) ? { genre: 'travailler', cle: `c:${d.chantierId}` } : { raison: 'Il n’y a plus rien à bâtir ici.' };
+    case 'afficher': return !travailDe(m, `v:${d.babillardId}`) ? { raison: 'Aucune feuille n’attend sur ce panneau.' } : responsable(m, d.babillardId) !== p.id ? { raison: `Ce panneau est confié à ${m.sim.personnes.find((x) => x.id === responsable(m, d.babillardId))!.nom}.` } : { genre: 'travailler', cle: `v:${d.babillardId}` };
     case 'cueillir': return travailDe(m, `f:${d.exterieurId}`) ? { genre: 'travailler', cle: `f:${d.exterieurId}` } : { raison: 'Il n’y a pas de fruits à cueillir sur cet arbre pour le moment.' };
     case 'porter': {
       const s = m.sim.stocks.find((x) => x.id === d.de);
@@ -192,22 +204,29 @@ const aMonService = (m: Monde, id: string): Personne | { raison: string } => {
 };
 
 /**
- * Donne un ordre direct à son personnage, ou à quelqu'un à sa solde. L'ordre remplace les précédents, ou s'y ajoute (`file: true`).
+ * Donne un ordre direct à son personnage, ou à quelqu'un à sa solde. Les travaux se font dans l'ordre où on les demande ; aller, manger ou
+ * dormir passent tout de suite. `file` tranche : `true` ajoute à la suite, `false` remplace tout.
  * Il est donné PAR le personnage du joueur, qui doit être à portée de voix : sinon l'ordre attend, et `avis` le dit.
  */
-export const ordonner = (etat: EtatJeu, personneId: string, demande: Demande, options: { file?: boolean } = {}): ResultatTache =>
+export const ordonner = (etat: EtatJeu, personneId: string, demande: Demande, options: { file?: boolean; /** Avant ses autres ordres, qui suivront. */ devant?: boolean } = {}): ResultatTache =>
   commander(etat, (m) => {
     const p = aMonService(m, personneId);
     if ('raison' in p) return p;
-    if (options.file && p.ordres.length >= ORDRES_MAX) return { raison: 'Cela fait déjà beaucoup d’ordres : attends qu’il en finisse.' };
+    const SUITE: readonly Ordre['genre'][] = ['travailler', 'porter'];
+    const travail = !['aller', 'manger', 'dormir', 'prevenir'].includes(demande.genre);
+    const file = options.devant ? false : options.file ?? (travail && p.ordres.some((x) => SUITE.includes(x.genre)));
+    if (file && p.ordres.length >= ORDRES_MAX) return { raison: 'Cela fait déjà beaucoup d’ordres : attends qu’il en finisse.' };
     const o = traduire(m, p, demande);
     if ('raison' in o) return o;
+    // Déjà demandé : il le fera à son tour.
+    if (file && o.cle !== undefined && p.ordres.some((x) => x.cle === o.cle)) return p.activite.halte ? remplacer(m.sim.personnes, { ...p, activite: OISIF }) : undefined;
     const transmis = entend(m, p, ID_JOUEUR);
-    const ordre: Ordre = { ...o, id: nouvelId(m, 'ordre'), donnePar: ID_JOUEUR, transmis, ...(!transmis && !options.file && { remplace: true as const }) };
+    const remplace = !file && !options.devant && (travail || options.file === false);
+    const ordre: Ordre = { ...o, id: nouvelId(m, 'ordre'), donnePar: ID_JOUEUR, transmis, ...(!transmis && remplace && { remplace: true as const }), ...((options.file === false || options.devant) && { presse: true as const }) };
     const { refus: _refus, ...reste } = p;
-    const remplace = transmis && !options.file;
-    if (remplace) liberer(m, p, [ordre]);
-    remplacer(m.sim.personnes, { ...reste, ordres: remplace ? [ordre] : [...p.ordres.filter((x) => options.file || x.transmis), ordre], ...(remplace && p.activite.halte && { activite: OISIF }) });
+    const garder = remplace ? (transmis ? [] : p.ordres.filter((x) => x.transmis)) : options.devant ? p.ordres.filter((x) => x.cle === undefined || x.cle !== o.cle) : file ? p.ordres : p.ordres.filter((x) => SUITE.includes(x.genre));
+    if (remplace && transmis) liberer(m, p, [ordre]);
+    remplacer(m.sim.personnes, { ...reste, ordres: file || remplace ? [...garder, ordre] : [ordre, ...garder], ...(transmis && p.activite.halte && { activite: OISIF }) });
     return transmis ? undefined : { avis: PAS_ENTENDU };
   });
 /** Oublie ses ordres directs. Hors de portée de voix, seuls ceux qu'il n'a pas encore entendus s'oublient. */
@@ -269,14 +288,12 @@ export const reglerImportance = (etat: EtatJeu, genre: GenreTravail | GenreTache
 /** Trace un champ sur des cases peintes. Celles qui ne conviennent pas (pas à soi, eau, maison, arbre, chemin peint…) sont laissées. */
 export const creerChamp = (etat: EtatJeu, cases: Iterable<Case>, culture: IdCulture): ResultatTache =>
   commander(etat, (m) => {
-    const { bonnes, refusees, valide, raison } = trierChamp(m.etat, cases, culture);
-    if (!valide) return { raison: refusees.length && bonnes.length < CHAMP.min ? `Un champ demande au moins ${CHAMP.min} mètres carrés de terre libre, sur ton terrain. ${raison}` : (raison ?? 'Trace d’abord ton champ.') };
-    // On travaille rang par rang, en revenant sur ses pas : un aller, un retour.
-    const y0 = Math.min(...bonnes.map((c) => c.y));
-    bonnes.sort((a, b) => a.y - b.y || ((a.y - y0) % 2 ? b.x - a.x : a.x - b.x));
+    const { bonnes: cases_, refusees, valide, raison, tard } = trierChamp(m.etat, cases, culture);
+    if (!valide) return { raison: refusees.length && cases_.length < CHAMP.min ? `Un champ demande au moins ${CHAMP.min} mètres carrés de terre libre, sur ton terrain. ${raison}` : (raison ?? 'Trace d’abord ton champ.') };
+    const bonnes = enRangs(cases_);
     const p = nouvelleParcelle(m, culture, milieuDe(bonnes), bonnes, bonnes.length, solMoyen(m.etat, culture, bonnes));
     m.sim.parcelles.push(p);
-    return { parcelleId: p.id, ...(refusees.length > 0 && { avis: 'Une partie de la zone ne peut pas être cultivée : elle a été laissée.' }) };
+    return { parcelleId: p.id, ...((tard ?? refusees.length > 0) && { avis: tard ?? `Une partie a été laissée : ${raison!.charAt(0).toLowerCase()}${raison!.slice(1)}` }) };
   });
 /** Change ce qu'on sème. Ce qui pousse déjà se récolte d'abord. */
 export const changerCulture = (etat: EtatJeu, parcelleId: string, culture: IdCulture): ResultatTache =>
@@ -303,12 +320,36 @@ export const ameliorer = (etat: EtatJeu, meubleId: string, vers: IdFinition): Re
     const meuble = m.etat.meubles.find((x) => x.id === meubleId);
     if (m.sim.seulement) return { raison: PAS_ENCORE };
     const faute = fauteAmelioration(m.etat, meuble, vers);
-    if (faute) return { raison: faute };
+    if (faute) return { raison: m.sim.ranges?.some((r) => r.id === meubleId) ? 'Ce meuble est rangé : ressors-le d’abord.' : faute };
     if (m.sim.chantiers.some((c) => c.id === meubleId)) return { raison: 'On travaille déjà sur ce meuble.' };
     m.sim.chantiers.push({ ...nouveauChantier(meubleId, 'amelioration', 'ouvrage', poseMonde(m.etat, meuble!)), type: meuble!.type, vers });
     return undefined;
   });
 
+/**
+ * RÉGLAGE. À partir de là, murs libres, clôtures, portails, ponts et sols peints sont du travail et coûtent des matériaux. Ce qui est déjà tracé
+ * est tenu pour bâti, gratuitement. L'état lui-même si c'est déjà fait. À appeler une fois, après `commencer`.
+ */
+export const activerOuvrages = (etat: EtatJeu): ResultatTache =>
+  etat.simulation?.ouvrages ? { ok: true, etat } : commander(etat, (m) => {
+    if (m.sim.seulement) return { raison: PAS_ENCORE };
+    toutEstBati(m);
+    m.sim.faits = m.sim.faits!.filter((f) => f.genre !== 'trace');
+    publier(m);
+    return undefined;
+  });
+/**
+ * RÉGLAGE. À partir de là, des journaliers cherchent du travail, le marchand ambulant passe et l'on affiche des avis au babillard. L'état
+ * lui-même si c'est déjà fait. Éteint, seul le messager du seigneur entre dans le pays, et rien ne parle des autres.
+ */
+export const activerVisiteurs = (etat: EtatJeu): ResultatTache =>
+  etat.simulation?.visiteurs ? { ok: true, etat } : commander(etat, (m) => {
+    if (m.sim.seulement) return { raison: PAS_ENCORE };
+    m.sim.visiteurs = true;
+    return undefined;
+  });
+/** Ce réglage est-il en route ? Sinon, ne montre ni Commerce, ni embauche, ni babillard. */
+export const visiteursActifs = (etat: EtatJeu): boolean => !!etat.simulation?.visiteurs;
 /** Retire des ressources des réserves et des tas, pour s'en servir. Refusé en bloc s'il en manque. Servira aux chantiers. */
 export const depenser = (etat: EtatJeu, quoi: Contenu): ResultatTache =>
   commander(etat, (m) => {

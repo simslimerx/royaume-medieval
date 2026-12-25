@@ -71,7 +71,7 @@ export const RACCOURCIS: readonly Raccourci[] = [
 
   { commande: 'annuler', libelle: 'Annuler', groupe: 'La chose choisie ou en main', touches: [l('z', { ctrl: true })], repete: true },
   { commande: 'refaire', libelle: 'Refaire', groupe: 'La chose choisie ou en main', touches: [l('y', { ctrl: true }), l('z', { ctrl: true, maj: true })], repete: true },
-  { commande: 'valider', libelle: 'En Regarder, modifier ce qui est sous la souris ; sinon poser l’objet en main, ou écrire sur une pancarte', groupe: 'La chose choisie ou en main', touches: [l('enter')] },
+  { commande: 'valider', libelle: 'En Regarder, modifier ce qui est sous la souris ; en Agir, choisir quoi y faire ; sinon poser l’objet en main, ou écrire sur une pancarte', groupe: 'La chose choisie ou en main', touches: [l('enter')] },
   { commande: 'supprimer', libelle: 'Supprimer ; en traçant, reculer d’un coin', groupe: 'La chose choisie ou en main', touches: [l('delete'), l('backspace')] },
   { commande: 'dupliquer', libelle: 'Dupliquer', groupe: 'La chose choisie ou en main', touches: [l('d', { ctrl: true })] },
   { commande: 'tourner.cran', libelle: 'Tourner de 15°', groupe: 'La chose choisie ou en main', touches: [l('r')], repete: true },
@@ -92,7 +92,7 @@ export const RACCOURCIS: readonly Raccourci[] = [
   { commande: 'entiere', libelle: 'Maison entière : la bouger d’un bloc', groupe: 'Bâtir', outil: 'batir', touches: [l('i')] },
   { commande: 'voirToit', libelle: 'Tous les toits en Regarder ; celui de la maison choisie en Bâtir', groupe: 'Temps et aides', touches: [l('t')] },
 
-  { commande: 'travail', libelle: 'Agrandir, rendre, débroussailler', groupe: 'Terrain', outil: 'terrain', touches: [l('v')], carte: true },
+  { commande: 'travail', libelle: 'Agrandir, rendre, débroussailler, champ', groupe: 'Terrain', outil: 'terrain', touches: [l('v')], carte: true },
   { commande: 'largeur', libelle: 'Largeur du pinceau', groupe: 'Terrain', outil: 'terrain', touches: [l('l')], carte: true },
   { commande: 'gomme', libelle: 'Gomme', groupe: 'Terrain', outil: 'terrain', touches: [l('x')], carte: true },
   { commande: 'valider-zone', libelle: 'Valider la zone peinte', groupe: 'Terrain', outil: 'terrain', touches: [l('enter')], carte: true },
@@ -109,7 +109,8 @@ export const RACCOURCIS: readonly Raccourci[] = [
 /** Ce que fait la souris, pour le panneau des touches. */
 export const SOURIS: readonly [string, string][] = [
   ['Clic', 'Choisir, poser, tracer de coin en coin ; en Regarder ou en Agir, ouvrir un toit, une porte, un portail ou des volets'],
-  ['Clic, en Agir', 'Sur le sol, y envoyer son personnage ; sur un arbre, un rocher ou un buisson, récolter ; sur un mur, refermer le toit'],
+  ['Clic, en Agir', 'Sur le sol, y envoyer son personnage ; sur un arbre, un champ, un chantier, dire ce que c’est ; sur un mur, refermer le toit'],
+  ['Clic droit ou long, en Agir', 'Ce que l’on peut y faire : molette ou flèches pour choisir, clic ou Entrée pour valider, Échap pour renoncer'],
   ['Glisser', 'Bouger la carte ; tirer un coin, un mur, un bord ; déplacer la chose choisie ; avec une clôture, dessiner à main levée ; avec un sol, peindre'],
   ['Glisser, bouton droit ou du milieu', 'Bouger la carte'],
   ['Espace + glisser', 'Bouger la carte'],

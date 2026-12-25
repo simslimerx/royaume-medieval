@@ -7,6 +7,8 @@ export interface DemandePose {
   graine: number;
   modele: number;
   teinte?: string;
+  /** Fougère, herbes hautes, roseaux : part fauchée, 0..1. Absente ou 0 : la touffe entière. */
+  fauchee?: number;
 }
 
 /** Ce que reçoit une fonction de dessin d'objet tracé : elle dessine directement dans le monde. */

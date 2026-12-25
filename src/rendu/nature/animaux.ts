@@ -772,6 +772,64 @@ export function ombrePilleur(ctx: Ctx, espece: EspecePilleur, pose: PoseAnimal, 
   if (pose.vol > 0.01) ombreSuspendue(ctx, ovale(0.05 * l, 0, 0.17 * l, (0.15 + 0.85 * pose.vol) * l, 1, 0, 0, 18), h, env);
 }
 
+/** Longueur de l'âne, du museau à la croupe (m). */
+const ANE = 1.75;
+/** L'âne du marchand, au repos, museau vers +x, dans le même repère que `dessinerAnimal`. `ombreAne` de même. */
+export function dessinerAne(ctx: Ctx, env: Env, graine: number, pose: PoseAnimal): void {
+  const ep = Math.max(0.0085, 0.4 / env.pxParM) / ANE;
+  const dos = varierDe('#8d8478', hacher(graine, 32), hacher(graine, 33), 0.1);
+  const sombre = '#40382f';
+  const creme = '#e6dcc8';
+  ctx.save();
+  ctx.scale(ANE, ANE);
+  const c = porter(pose, 0.12, 0.2, 0.12);
+  pattes(ctx, pose, { attache: [0.05, 0.06], coude: [0.065, 0.12], pied: [0.1, 0.142] }, { attache: [-0.28, 0.07], coude: [-0.345, 0.135], pied: [-0.31, 0.16] }, 0.07, 0.046, eclaircir(dos, 0.12), '#2f2723', 0.6, ep);
+  // Queue nue, houppe au bout, qui chasse les mouches.
+  const q = 0.6 * Math.sin(pose.t * 2.1) * Math.max(0, Math.sin(pose.t * 0.6)) ** 4;
+  const queue = courbe([{ x: -0.4, y: 0 }, { x: -0.47, y: 0.02 * q }, { x: -0.53, y: 0.09 * q }], 5);
+  cerner(ctx, [effile(queue.filter((_, i) => i % 5 === 0), 0.03, 0.02), ovale(-0.55, 0.1 * q, 0.045, 0.024, 1, 0, 0, 12)], ep);
+  trait(ctx, queue, dos, 0.024);
+  tracer(ctx, ovale(-0.55, 0.1 * q, 0.045, 0.024, 1, 0, 0, 12));
+  ctx.fillStyle = sombre;
+  ctx.fill();
+  const corps = symetrique([[-0.42, 0.04], [-0.37, 0.108], [-0.27, 0.138], [-0.14, 0.142], [-0.02, 0.135], [0.07, 0.112], [0.14, 0.065], [0.17, 0.025]]);
+  const cou = effile(c.axe, 0.13, 0.088, 4);
+  cerner(ctx, [corps, cou], ep);
+  pelage(ctx, corps, dos, graine, { flancs: creme, meches: 40, long: 0.03 });
+  for (const s of [-1, 1]) {
+    masse(ctx, -0.28, s * 0.078, 0.088, 0.05, s * 0.2, eclaircir(dos, 0.05), graine + 2 + s, sombre);
+    masse(ctx, 0.05, s * 0.066, 0.07, 0.04, s * 0.3, eclaircir(dos, 0.05), graine + 5 + s, sombre);
+  }
+  pelage(ctx, cou, dos, graine + 3, { force: 0.6, meches: 14 });
+  // La croix de l'âne : raie sur l'échine, barre sur les épaules ; crinière courte et dressée.
+  trait(ctx, courbe([{ x: -0.38, y: 0 }, { x: -0.1, y: 0 }, c.axe[0]!], 5), alpha(sombre, 0.8), 0.02);
+  trait(ctx, [{ x: 0.045, y: -0.1 }, { x: 0.06, y: 0 }, { x: 0.045, y: 0.1 }], alpha(sombre, 0.7), 0.018);
+  trait(ctx, courbe(c.axe, 5), sombre, 0.034);
+  trait(ctx, courbe(c.axe, 5), alpha(eclaircir(sombre, 0.35), 0.8), 0.01);
+  dans(ctx, c.x, c.y, c.angle, () => {
+    const bouge = (s: number): number => 0.3 * Math.max(0, Math.sin(pose.t * 0.9 + s * 1.7)) ** 5;
+    oreilles(ctx, -0.015, 0.036, 0.165, 0.055, 2.05, eclaircir(dos, 0.06), '#d9c2ac', ep, bouge);
+    const crane = symetrique([[-0.05, 0.026], [-0.015, 0.054], [0.035, 0.055], [0.1, 0.04], [0.155, 0.038], [0.19, 0.034], [0.207, 0.014]]);
+    pelage(ctx, crane, dos, graine + 7, { ep, force: 0.55, meches: 12, long: 0.022, motif() {
+      // Museau farineux.
+      tracer(ctx, symetrique([[0.125, 0.06], [0.16, 0.06], [0.22, 0.05]]));
+      ctx.fillStyle = alpha(creme, 0.9);
+      ctx.fill();
+    } });
+    yeux(ctx, 0.045, 0.046, 0.0115);
+    pois(ctx, [{ x: 0.187, y: -0.015 }, { x: 0.187, y: 0.015 }], 0.006, '#4a3a36');
+    // Licol de corde.
+    trait(ctx, [{ x: 0.115, y: -0.044 }, { x: 0.12, y: 0 }, { x: 0.115, y: 0.044 }], '#7a3f2c', 0.013);
+    trait(ctx, [{ x: 0.0, y: -0.05 }, { x: 0.005, y: 0 }, { x: 0.0, y: 0.05 }], '#7a3f2c', 0.013);
+  }, c.k);
+  ctx.restore();
+}
+export function ombreAne(ctx: Ctx, env: Env, pose: PoseAnimal): void {
+  const en = (f: readonly Vec[]): Vec[] => f.map((p) => ({ x: p.x * ANE, y: p.y * ANE }));
+  ombreVolume(ctx, en(ovale(-0.13, 0, 0.29, 0.125, 1, 0, 0, 18)), 0.75, env);
+  ombreSuspendue(ctx, en(ovale(0.33, 0.12 * Math.sin(pose.regard), 0.2, 0.055, 1, 0, pose.regard * 0.5, 14)), 0.85, env);
+}
+
 /** Ombre portée du même animal, dans le même repère : corps, tête, et ailes ouvertes. Le poisson n'en a pas. */
 export function ombreAnimal(ctx: Ctx, espece: Espece, pose: PoseAnimal, env: Env, options: OptionsAnimal = {}): void {
   if (espece === 'poisson') return;

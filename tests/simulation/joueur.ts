@@ -1,5 +1,4 @@
 import type { EtatJeu } from '../../src/jeu/contrat';
-import { ficheExterieur } from '../../src/donnees/exterieur';
 import { climatPour, generateur } from '../../src/carte';
 import { toutEstFait } from '../../src/simulation/chantiers';
 import { fermer, ouvrir } from '../../src/simulation/monde';
@@ -10,15 +9,22 @@ import { tracerPiece } from '../modele/outils';
 
 /** Un joueur qui s'y prend correctement, pour vérifier l'équilibre d'une première année. Il ne fait que ce que le vrai joueur peut faire. */
 
-/** Sa fiche est dans le catalogue des objets du dehors. */
-export const EPOUVANTAIL_CONNU = ficheExterieur('epouvantail') !== undefined;
-
 export const brancher = (): void => M.brancherCarte(generateur, climatPour);
 export function ok<T extends { ok: boolean }>(r: T): Extract<T, { ok: true }> {
   if (!r.ok) throw new Error(`refusé : ${(r as unknown as { raison: string }).raison}`);
   return r as Extract<T, { ok: true }>;
 }
-export const nouvelle = (graine: number, taille: 'petite' | 'moyenne' | 'grande' = 'petite'): EtatJeu => ok(S.commencer(M.nouvellePartieCarte({ taille, graine }))).etat;
+/** Un pays neuf, tel que le joueur le reçoit : son baluchon et sa caravane. */
+export const depart = (graine: number, taille: 'petite' | 'moyenne' | 'grande' = 'petite'): EtatJeu => ok(S.commencer(M.nouvellePartieCarte({ taille, graine }))).etat;
+/** Le même sans caravane, comme un ancien pays où elle est déjà vide : pour les essais où tout se bâtit de ses mains. */
+export const nouvelle = (graine: number, taille: 'petite' | 'moyenne' | 'grande' = 'petite'): EtatJeu => {
+  const e = depart(graine, taille);
+  const s = e.simulation!;
+  return { ...e, exterieurs: e.exterieurs.filter((x) => x.id !== 'caravane'), simulation: { ...s, caravane: { ...s.caravane!, lot: { mur: 0, plancher: 0, toit: 0, porte: 0, fenetre: 0, lit: 0 } }, faits: s.faits!.filter((f) => f.id !== 'caravane'), stocks: s.stocks.filter((x) => x.objetId !== 'caravane') } };
+};
+/** Les mêmes, quand journaliers et marchand entrent dans le pays (`activerVisiteurs`, éteint par défaut). */
+export const accueillant: typeof nouvelle = (graine, taille) => ok(S.activerVisiteurs(nouvelle(graine, taille))).etat;
+export const avecAccueil: typeof avec = (graine = 1) => { const e = accueillant(graine); return { e, d: M.carteDe(e)!.depart }; };
 export const heureDe = (e: EtatJeu): number => M.jourDe(e) * 24;
 export const rect = (x: number, y: number, l: number, h: number): M.Case[] => Array.from({ length: l * h }, (_, i) => ({ x: x + (i % l), y: y + Math.floor(i / l) }));
 
@@ -91,8 +97,17 @@ export function pret(e: EtatJeu): EtatJeu {
   return fermer(m);
 }
 
-/** Le bon joueur : il désigne, trace et pose, comme le vrai ; les gens font le reste, aux vrais prix et aux vraies durées. */
-export function bonJoueur(): (e: EtatJeu, a: Annee) => EtatJeu {
+/** Un geste de l'écran : toucher l'endroit que le jeu montre, et choisir l'action qui donne cette ressource. Faux s'il n'y a rien à toucher. */
+export function toucherPour(e: EtatJeu, ressource: 'bois' | 'pierre' | 'paille' | 'graines_plants' | 'fruits' | 'legumes'): EtatJeu | null {
+  if (e.simulation!.taches.some((t) => t.genre === 'glaner' && t.produit[ressource])) return null;
+  const ou = S.trouverOu(e, ressource);
+  const a = ou && S.actionsSur(e, ou.cible).find((x) => x.possible && x.donne[0]?.[0] === ressource);
+  const r = a && S.ordonner(e, S.ID_JOUEUR, a.demande);
+  return r?.ok ? r.etat : null;
+}
+
+/** Le bon joueur : il n'a que les gestes de l'écran (toucher, tracer, poser, ordonner, presser un chantier), et suit les alertes. `parVisite` : ordres qu'il donne à la suite avant de partir. Les gens font le reste, aux vrais prix. */
+export function bonJoueur(parVisite = 1): (e: EtatJeu, a: Annee) => EtatJeu {
   const faits = new Set<string>();
   const unefois = (cle: string, oui: boolean): boolean => oui && !faits.has(cle) && !!faits.add(cle);
   return (e, a) => {
@@ -102,25 +117,20 @@ export function bonJoueur(): (e: EtatJeu, a: Annee) => EtatJeu {
     const essayer = (r: { ok: boolean; etat?: EtatJeu }): boolean => (r.ok ? ((e = r.etat!), true) : false);
     const camp = { x: d.x + 20, y: d.y + 20 };
     const coin = { x: d.x + 24, y: d.y + 14 };
-    const glaner = (ressource: 'bois' | 'pierre' | 'graines_plants' | 'fruits' | 'legumes', quantite: number, priorite: 1 | 2 | 3 = 2): boolean => {
-      if (e.simulation!.taches.some((t) => t.genre === 'glaner' && t.produit[ressource])) return false;
-      const c = M.carteDe(e)!;
-      // Le terrain le plus proche où cela se trouve.
-      for (let r = 6; r < 90; r += 3) for (let k = 0; k < 16; k++) {
-        const p = { x: Math.floor(camp.x + Math.cos(k * 0.3927) * r) + 0.5, y: Math.floor(camp.y + Math.sin(k * 0.3927) * r) + 0.5 };
-        if (p.x < 1 || p.y < 1 || p.x > c.cote - 1 || p.y > c.cote - 1) continue;
-        if (essayer(S.designer(e, { genre: 'glaner', ressource, point: p, quantite }, priorite))) return true;
-      }
-      return false;
+    const toucher = (r: Parameters<typeof toucherPour>[1]): boolean => {
+      const suite = toucherPour(e, r);
+      if (suite) e = suite;
+      return !!suite;
     };
     const quantite = (r: 'bois' | 'pierre' | 'paille' | 'graines_plants'): number => S.quantiteDe(e, r);
-    const chantier = (id: string | undefined, p: 1 | 2 | 3): void => void (id && essayer(S.prioriser(e, id, p)));
+    const presser = (id: string | undefined, p: 2 | 3): void => void (id && essayer(S.prioriser(e, id, p)));
+    const ordres = (): number => e.simulation!.personnes[0]!.ordres.length;
+    const saison = M.climatDe(e).saison;
 
     if (unefois('debut', true)) {
-      essayer(S.creerChamp(e, rect(d.x + 13, d.y + 24, 6, 6), 'legumes'));
-      essayer(S.prioriser(e, e.simulation!.parcelles[0]!.id, 3));
+      essayer(S.creerChamp(e, rect(d.x + 13, d.y + 24, 7, 7), 'legumes'));
       essayer(S.creerChamp(e, rect(d.x + 21, d.y + 24, 12, 10), 'ble'));
-      if (essayer(M.poserExterieur(e, { type: 'hutte_branches', point: { x: camp.x - 4, y: camp.y } }))) chantier(e.exterieurs[e.exterieurs.length - 1]!.id, 2);
+      essayer(M.poserExterieur(e, { type: 'hutte_branches', point: { x: camp.x - 4, y: camp.y } }));
       noter('trace deux champs, commande une hutte');
     }
     const hutte = e.exterieurs.find((x) => x.type === 'hutte_branches');
@@ -128,80 +138,188 @@ export function bonJoueur(): (e: EtatJeu, a: Annee) => EtatJeu {
       noter('dort dans sa hutte');
       a.jourHutte = jour;
     }
-    if (unefois('cabane', jour >= 3)) {
-      e = ok(tracerPiece(e, coin, { x: coin.x + 2, y: coin.y + 2.5 })).etat;
-      e = ok(M.poserOuvertureAuPoint(e, 'porte', { x: coin.x + 1.4, y: coin.y + 2.5 }, 1)).etat;
-      e = ok(M.poserMeuble(e, { type: 'foyer', point: { x: coin.x + 1.45, y: coin.y + 0.65 }, angle: 0 })).etat;
-      noter('trace une cabane et son foyer');
+    if (unefois('maison', jour >= 3)) {
+      const { l, h, mur, toit, sol, porte } = S.maisonConseillee(e);
+      e = ok(tracerPiece(e, coin, { x: coin.x + l, y: coin.y + h }, { mur, toit, sol })).etat;
+      e = ok(M.poserOuvertureAuPoint(e, 'porte', { x: coin.x + l / 2, y: coin.y + h }, 1, undefined, porte)).etat;
+      e = ok(M.poserMeuble(e, { type: 'foyer', point: { x: coin.x + 2.3, y: coin.y + 0.7 }, angle: 0 })).etat;
+      noter('trace la maison conseillée et son foyer');
     }
     const h = e.maisons[0];
-    // Les murs finis, il fait passer le toit avant tout le reste : sans toit, pas d'hiver.
-    if (unefois('presse', !!h && S.estDebout(e, h))) chantier(h!.id, 3);
-    if (unefois('toit', !!h && S.estCouverte(e, h))) {
-      noter('la cabane a son toit');
-      // Le feu ensuite, et le reste de la maison à son tour.
-      chantier(h!.id, 1);
-      chantier(e.meubles.find((m) => m.type === 'foyer')?.id, 3);
-      a.jourAbri = jour;
-    }
     const foyer = e.meubles.find((m) => m.type === 'foyer');
+    // La hutte d'abord : une nuit dehors de moins. Puis la maison, puis son feu, comme le disent les alertes.
+    if (unefois('presse', !!h && !!hutte && S.estFait(e, hutte.id))) presser(h!.id, 3);
+    if (unefois('toit', !!h && S.estCouverte(e, h))) {
+      noter('la maison a son toit');
+      a.jourAbri = jour;
+      presser(h!.id, 2);
+      presser(foyer?.id, 3);
+    }
     if (unefois('foyer', !!foyer && S.estFait(e, foyer.id))) {
       noter('allume son foyer');
       a.jourFoyer = jour;
     }
-    // Le bon de terrain : un second carré de légumes, et le chemin des arbres.
+    // Le bon de terrain : le chemin des arbres.
     for (const l of S.lettres(e)) if (!l.lue) e = S.lireLettre(e, l.id);
-    if (unefois('bon', e.simulation!.terrainOffert > 0)) {
-      noter(`reçoit un bon de ${e.simulation!.terrainOffert} m²`);
-      for (const s of proches(e, 'arbre', 6)) {
-        const cases = M.casesDuPinceau(e, [{ x: d.x + 20, y: d.y + 20 }, s], 1.5);
+    if (e.simulation!.terrainOffert > 0 && unefois(`bon${S.lettres(e).length}`, true)) {
+      noter(`a un bon de ${e.simulation!.terrainOffert} m²`);
+      for (const s of proches(e, 'arbre', 12)) {
+        const cases = M.casesDuPinceau(e, [camp, s], 1.5);
         const devis = S.devisAchat(e, cases);
         if (devis.assez && devis.pieces === 0) essayer(S.acheterTerrain(e, cases));
       }
     }
     if (unefois('legumes2', jour >= 9)) {
       essayer(S.creerChamp(e, rect(d.x + 4, d.y + 24, 8, 8), 'legumes'));
-      essayer(S.prioriser(e, e.simulation!.parcelles[e.simulation!.parcelles.length - 1]!.id, 3));
       noter('trace un second carré de légumes');
     }
     if (unefois('ameublement', !!foyer && S.estFait(e, foyer.id))) {
-      essayer(M.poserMeuble(e, { type: 'paillasse', point: { x: coin.x + 0.65, y: coin.y + 1.15 }, angle: 0 }));
-      essayer(M.poserExterieur(e, { type: 'bucher', point: { x: coin.x + 5, y: coin.y + 1 } }));
+      essayer(M.poserMeuble(e, { type: 'paillasse', point: { x: coin.x + 0.7, y: coin.y + 1.2 }, angle: 0 }));
+      essayer(M.poserExterieur(e, { type: 'bucher', point: { x: coin.x + 6, y: coin.y + 1 } }));
       noter('commande une paillasse et un bûcher');
     }
-    // Quand le jeu lui montre les oiseaux, il pose un épouvantail au milieu du champ, dès que le toit est couvert.
-    if (EPOUVANTAIL_CONNU && !!h && S.estCouverte(e, h)) for (const x of S.pillages(e)) {
+    // Quand le jeu lui montre les oiseaux, il pose un épouvantail au milieu du champ, une fois à l'abri.
+    if (h && S.estCouverte(e, h)) for (const x of S.pillages(e)) {
       const c = e.simulation!.parcelles.find((p) => p.id === x.parcelleId)!;
       if (x.part > 0.3 && unefois(`oiseaux:${c.id}`, true) && essayer(M.poserExterieur(e, { type: 'epouvantail', point: { x: c.x, y: c.y } }))) noter('commande un épouvantail');
     }
-    // « Moissonne vite » : ce qui est mûr passe devant, avant les oiseaux et le gel.
-    for (const p of e.simulation!.parcelles) if (p.phase === 'mure' && p.priorite < 3) essayer(S.prioriser(e, p.id, 3));
     const lit = e.meubles.find((m) => m.type === 'paillasse');
     if (unefois('lit', !!lit && S.estFait(e, lit.id))) noter('dort dans son lit');
 
-    // Du bois : abattre chez soi, sinon ramasser des branches.
-    const voulu = jour < 25 ? 30 : 45;
-    if (quantite('bois') < voulu && !e.simulation!.taches.some((t) => t.genre === 'abattre')) {
-      const chezMoi = proches(e, 'arbre', 60).filter((s) => M.estAMoi(e, s.x, s.y)).slice(0, 2);
-      for (const s of chezMoi) essayer(S.designer(e, { genre: 'abattre', sauvageId: s.id }, quantite('bois') < 10 ? 3 : 2));
-      if (!chezMoi.length) glaner('bois', 10, 3);
+    // Peu d'ordres à la fois : le reste du temps, il bâtit et cultive de lui-même.
+    const unOrdre = (): boolean => {
+      const ordonner = (demande: S.Demande): boolean => essayer(S.ordonner(e, S.ID_JOUEUR, demande));
+      // Ce qui est mûr d'abord : les alertes le disent.
+      const demandes = new Set(e.simulation!.personnes[0]!.ordres.map((o) => o.cle));
+      const mur = e.simulation!.parcelles.find((p) => p.phase === 'mure' && !demandes.has(`p:${p.id}`));
+      if (mur && ordonner({ genre: 'champ', parcelleId: mur.id })) return true;
+      if (hutte && !S.estFait(e, hutte.id) && jour > 0 && !demandes.has(`c:${hutte.id}`) && ordonner({ genre: 'chantier', chantierId: hutte.id })) return true;
+      // Ce qui manque aux chantiers, tel que la page Royaume le dit.
+      const manque = new Map(S.manqueEnTout(e).map((x) => [x.ressource, x.manque]));
+      const vivres = S.joursDeNourriture(e);
+      if (vivres < 2 && saison !== 'hiver' && (toucher('fruits') || toucher('legumes'))) return true;
+      if (saison !== 'hiver' && (manque.get('paille') ?? 0) > 0 && toucher('paille')) return true;
+      if (saison !== 'hiver' && (manque.get('pierre') ?? 0) > 0 && toucher('pierre')) return true;
+      const graines = e.simulation!.parcelles.filter((p) => p.phase !== 'pousse').reduce((s, p) => s + p.surface * 0.05 - p.graines, 0) - quantite('graines_plants');
+      if (graines > 1 && jour < 20 && saison !== 'hiver' && toucher('graines_plants')) return true;
+      // L'automne : des vivres d'abord, le jeu dit combien il en faut.
+      if (saison === 'automne' && vivres < 20 && quantite('bois') > 10 && (toucher('fruits') || toucher('legumes'))) return true;
+      if (quantite('bois') < (jour < 25 ? 8 : 25) || (manque.get('bois') ?? 0) > 0) {
+        const s = proches(e, 'arbre', 60).find((x) => M.estAMoi(e, x.x, x.y) && !e.simulation!.taches.some((t) => t.sauvageId === x.id));
+        if ((s && ordonner({ genre: 'abattre', sauvageId: s.id })) || toucher('bois')) return true;
+      }
+      return saison !== 'hiver' && (vivres < 5 || (jour > 24 && jour < 38 && vivres < 36)) && (toucher('fruits') || toucher('legumes'));
+    };
+    for (let n = -1; !ordres() || n >= 0; ) {
+      if (ordres() === n || ordres() >= parVisite) break;
+      n = ordres();
+      if (!unOrdre()) break;
     }
-    // Quand le jeu prévient qu'il n'y a presque plus de bois, il fait passer devant ce qui était déjà désigné.
-    if (quantite('bois') < 10) for (const t of e.simulation!.taches) if (t.produit.bois && t.priorite < 3) essayer(S.prioriser(e, t.id, 3));
-    const saison = M.climatDe(e).saison;
-    if (saison !== 'hiver') {
-      const graines = e.simulation!.parcelles.filter((p) => p.phase !== 'pousse').reduce((s, p) => s + p.surface * 0.05 - p.graines, 0) + 1 - quantite('graines_plants');
-      if (graines > 0) glaner('graines_plants', Math.ceil(graines), 3);
-      if (jour > 3 && !lit && quantite('pierre') < 8 && !h?.id) glaner('pierre', 6);
+    return e;
+  };
+}
+
+/** Il loge et engage des journaliers, tant qu'il en veut, et trace de quoi nourrir tout le monde. À appeler toutes les heures : on n'engage qu'à portée de voix. */
+export function patron(voulus: number, tot = false): (e: EtatJeu, a: Annee) => EtatJeu {
+  let huttes = 0;
+  let champs = 0;
+  return (e, a) => {
+    const d = M.carteDe(e)!.depart;
+    const essayer = (r: { ok: boolean; etat?: EtatJeu }): boolean => (r.ok ? ((e = r.etat!), true) : false);
+    const siens = e.simulation!.personnes.filter((p) => p.statut === 'solde').length;
+    const h = e.maisons[0];
+    if (huttes < voulus && (tot && !huttes ? a.jourHutte !== null : h && S.estCouverte(e, h) && a.jourFoyer !== null) && siens >= huttes - 1 && e.horloge.heure > 5 && !S.chantiers(e).some((c) => c.genre === 'exterieur')) {
+      if (essayer(M.poserExterieur(e, { type: 'hutte_branches', point: { x: d.x + 10, y: d.y + 8 + 5 * huttes } }))) huttes++;
     }
-    // « D'ici là, ramasse des racines » : la soudure, avant les premiers légumes du printemps.
-    if (saison === 'printemps' && jour > 40 && S.joursDeNourriture(e) < 6) glaner('legumes', 5, 3);
-    // Des vivres pour l'hiver.
-    if ((saison === 'automne' || jour > 20) && saison !== 'hiver' && S.joursDeNourriture(e) < 34) {
-      glaner('fruits', saison === 'automne' ? 10 : 5);
-      // Le toit d'abord, puis le bois s'il n'y en a plus, enfin les vivres : c'est ce que disent les alertes.
-      if (saison === 'automne' && quantite('bois') >= 10 && !!h && S.estCouverte(e, h)) for (const t of e.simulation!.taches) if (t.produit.fruits && t.priorite < 3) essayer(S.prioriser(e, t.id, 3));
+    // Il voit plus grand dès le début : un journalier ne vient que chez qui peut le nourrir.
+    if (champs === 0 && M.jourDe(e) > 5 && voulus > 0 && !e.simulation!.parcelles.some((p) => p.cases[0]?.x === d.x + 3)) essayer(S.creerChamp(e, rect(d.x + 3, d.y + 12, 7, 10), 'legumes'));
+    // Un champ de plus par bouche.
+    if (champs < siens) {
+      essayer(S.creerChamp(e, rect(d.x + 3, d.y + 33 - 9 * champs, 9, 8), champs % 2 ? 'ble' : 'legumes'));
+      essayer(S.creerChamp(e, rect(d.x + 27, d.y + 26 + 6 * champs, 10, 6), 'legumes'));
+      champs++;
     }
+    const venu = e.simulation!.personnes.find((p) => p.venue?.etape === 'attendre');
+    if (venu && siens < voulus && !e.simulation!.personnes[0]!.ordres.some((o) => o.genre === 'prevenir')) essayer(S.engager(e, venu.id, { aller: true }));
+    return e;
+  };
+}
+/** Comme `jouer`, mais regarde aussi toutes les deux heures. */
+export function jouerPatron(depart: EtatJeu, jours: number, voulus: number, tot = false): Annee {
+  const [bon, chef] = [bonJoueur(), patron(voulus, tot)];
+  const a: Annee = { etat: depart, journal: [], santeMin: 1, alertes: new Map(), jourAbri: null, jourHutte: null, jourFoyer: null };
+  const fin = M.jourDe(depart) + jours;
+  let matin = -1;
+  while (M.jourDe(a.etat) < fin - 1e-6) {
+    const jour = Math.floor(M.jourDe(a.etat) - 5 / 24);
+    if (jour !== matin) [matin, a.etat] = [jour, bon(a.etat, a)];
+    a.etat = S.avancer(chef(a.etat, a), 2);
+    for (const p of a.etat.simulation!.personnes) if (!p.visite && !p.venue) a.santeMin = Math.min(a.santeMin, p.sante);
+    for (const x of S.alertes(a.etat)) if (!a.alertes.has(x.id)) a.alertes.set(x.id, { jour: Math.floor(M.jourDe(a.etat)), phrase: x.phrase, niveau: x.niveau });
+  }
+  return a;
+}
+/** Le débutant qui suit le jeu : huit ordres le jour 1, un champ de la surface conseillée, la première maison, puis il fait ce que disent les alertes. */
+export function suiveur(surface: readonly [number, number] = [10, 10], ordres1 = 8): (e: EtatJeu, a: Annee) => EtatJeu {
+  let debut = false; let meuble = false; let reserves = false;
+  return (e, a) => {
+    const d = M.carteDe(e)!.depart; const f = (r: { ok: boolean; etat?: EtatJeu }): boolean => (r.ok ? ((e = r.etat!), true) : false);
+    const coin = { x: d.x + 25, y: d.y + 12 };
+    const donner = (demande: S.Demande): boolean => f(S.ordonner(e, S.ID_JOUEUR, demande));
+    const toucher = (r: 'bois' | 'pierre' | 'paille' | 'fruits' | 'legumes'): boolean => { if (e.simulation!.taches.some((t) => t.genre === 'glaner' && t.produit[r])) return false; const ou = S.trouverOu(e, r); const x = ou && S.actionsSur(e, ou.cible).find((y) => y.possible && y.donne[0]?.[0] === r); return !!x && donner(x.demande); };
+    const abattre = (): boolean => { const s = proches(e, 'arbre', 60).find((x) => M.estAMoi(e, x.x, x.y) && !e.simulation!.taches.some((t) => t.sauvageId === x.id)); return (!!s && donner({ genre: 'abattre', sauvageId: s.id })) || toucher('bois'); };
+    if (!debut) {
+      debut = true;
+      f(S.creerChamp(e, rect(d.x + 8, d.y + 24, ...surface), 'legumes'));
+      f(M.poserExterieur(e, { type: 'hutte_branches', point: { x: d.x + 16, y: d.y + 20 } }));
+      const { l, h, mur, toit, sol, porte, fenetre, fenetres } = S.maisonConseillee(e);
+      e = ok(tracerPiece(e, coin, { x: coin.x + l, y: coin.y + h }, { mur, toit, sol })).etat;
+      e = ok(M.poserOuvertureAuPoint(e, 'porte', { x: coin.x + l / 2, y: coin.y + h }, 1, undefined, porte)).etat;
+      for (let i = 0; i < fenetres; i++) f(M.poserOuvertureAuPoint(e, 'fenetre', { x: coin.x + 1 + i * (l - 2), y: coin.y }, 1, undefined, fenetre));
+      const r = proches(e, 'rocher', 20).find((x) => M.estAMoi(e, x.x, x.y)); if (r && ordres1) donner({ genre: 'enlever_rocher', sauvageId: r.id });
+      for (let i = 0; i < Math.min(4, ordres1); i++) abattre();
+      for (let i = 0; i < ordres1 - 5; i++) { const ou = S.trouverOu(e, 'paille'); const x = ou && S.actionsSur(e, ou.cible).find((y) => y.possible && y.donne[0]?.[0] === 'paille'); if (x) donner(x.demande); }
+      return e;
+    }
+    const h = e.maisons[0]!; const jour = Math.floor(M.jourDe(e));
+    if (S.estCouverte(e, h) && a.jourAbri === null) a.jourAbri = jour;
+    if (!S.chantierDe(e, h.id) && a.jourHutte === null) a.jourHutte = jour; // finie
+    if (S.estCouverte(e, h) && !meuble) { meuble = f(M.poserMeuble(e, { type: 'foyer', point: { x: coin.x + 2.3, y: coin.y + 0.7 } })); f(M.poserMeuble(e, { type: S.caravane(e)?.reste.lits ? 'lit_planches' : 'paillasse', point: { x: coin.x + 0.8, y: coin.y + 1.3 } })); }
+    for (const l of S.lettres(e)) if (!l.lue) e = S.lireLettre(e, l.id);
+    if (e.simulation!.terrainOffert > 0) for (const s of proches(e, 'arbre', 10)) { const c = M.casesDuPinceau(e, [{ x: d.x + 20, y: d.y + 20 }, s], 1.5); const q = S.devisAchat(e, c); if (q.assez && q.pieces === 0) f(S.acheterTerrain(e, c)); }
+    const al = S.alertes(e); const de = (id: string) => al.find((x) => x.id === id);
+    const toit = de('toit') ?? de('feu');
+    if (toit && /priorité/.test(toit.phrase)) { const c = S.chantiers(e).find((x) => (toit.id === 'toit' ? x.genre === 'maison' : x.genre === 'meuble')); if (c) f(S.prioriser(e, c.id, 3)); }
+    // Il lit l'alerte et sème la surface qu'elle dit.
+    const semer = /(?:de|encore) (\d+) m²/.exec([de('provisions'), de('ressemer'), de('nourriture')].map((x) => x?.phrase ?? '').join(' '))?.[1];
+    if (semer && e.simulation!.parcelles.length < 4 && !e.simulation!.parcelles.some((p) => p.phase === 'friche' || p.phase === 'bechee')) { const n = Math.min(110, +semer); f(S.creerChamp(e, rect(d.x + (e.simulation!.parcelles.length === 1 ? 20 : 3), d.y + (e.simulation!.parcelles.length === 1 ? 24 : 12), 10, Math.ceil(n / 10)), 'legumes')); }
+    if (e.simulation!.personnes[0]!.ordres.length < 2) {
+      const manque = new Map(S.manqueEnTout(e).map((x) => [x.ressource, x.manque]));
+      const faim = de('nourriture');
+      if (faim && (toucher('fruits') || toucher('legumes'))) { /* */ }
+      else if ((manque.get('paille') ?? 0) > 0 && toucher('paille')) { /* */ }
+      else if ((manque.get('pierre') ?? 0) > 0 && toucher('pierre')) { /* */ }
+      else if ((manque.get('bois') ?? 0) > 0 || de('bois') || S.quantiteDe(e, 'bois') < 8) abattre();
+      else if (de('provisions') && /paniers/.test(de('provisions')!.phrase)) { if (!toucher('fruits')) toucher('legumes'); }
+    }
+    return e;
+  };
+}
+/** Le débutant passif : le champ conseillé et la maison de la caravane le premier jour, son lit et son foyer, puis plus rien. */
+export function passif(): (e: EtatJeu, a: Annee) => EtatJeu {
+  let pas = 0;
+  return (e, a) => {
+    const d = M.carteDe(e)!.depart;
+    const f = (r: { ok: boolean; etat?: EtatJeu }): void => { if (r.ok) e = r.etat!; };
+    const o = { x: d.x + 25, y: d.y + 12 };
+    if (!pas++) {
+      f(S.creerChamp(e, rect(d.x + 8, d.y + 24, 10, 10), 'legumes'));
+      e = ok(tracerPiece(e, o, { x: o.x + 4, y: o.y + 3 }, { mur: 'bois', toit: 'chaume', sol: 'bois' })).etat;
+      e = ok(M.poserOuvertureAuPoint(e, 'porte', { x: o.x + 2, y: o.y + 3 }, 1, undefined, 'porte_planches')).etat;
+      f(M.poserMeuble(e, { type: 'lit_planches', point: { x: o.x + 0.8, y: o.y + 1.3 } }));
+      f(M.poserMeuble(e, { type: 'foyer', point: { x: o.x + 3.2, y: o.y + 0.8 } }));
+    }
+    if (a.jourAbri === null && S.estCouverte(e, e.maisons[0]!)) a.jourAbri = Math.floor(M.jourDe(e));
     return e;
   };
 }

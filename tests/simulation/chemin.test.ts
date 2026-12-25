@@ -7,13 +7,13 @@ import { climatPour, generateur } from '../../src/carte';
 import { CASES_MAX, chercherChemin, longueurChemin, toutDroit } from '../../src/simulation/chemin';
 import { batiDe, coutEn, grilleDe } from '../../src/simulation/grille';
 import { RIVIERE, brancher } from '../modele/fausse-carte';
-import { ok, pret } from './joueur';
+import { ok, pret, nouvelle } from './joueur';
 import { croise } from './verifier';
 import { chemin, tracerPiece } from '../modele/outils';
 
 brancher();
 const neuve = (): { e: EtatJeu; d: Vec } => {
-  const e = ok(S.commencer(M.nouvellePartieCarte({ taille: 'petite', graine: 3 }))).etat;
+  const e = nouvelle(3);
   return { e, d: M.carteDe(e)!.depart };
 };
 const p = (d: Vec, x: number, y: number): Vec => ({ x: d.x + x, y: d.y + y });

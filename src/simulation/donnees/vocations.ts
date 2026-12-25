@@ -31,8 +31,8 @@ export const HALTE_VOCATION = 1.5;
 /** Portée de voix, en mètres (décision du créateur : il faut l'approcher pour donner un ordre). `mur` : ce qu'il en reste à travers un mur ou une porte. */
 export const VOIX = { portee: 18, mur: 0.4 };
 
-/** Sous un ordre, on tient plus longtemps ; mais personne ne se laisse mourir pour obéir. */
-export const SEUILS_ORDRE = { faim: 0.8, sommeil: 0.9, froid: 0.85, repos: 0.97, reveil: 0.5 };
+/** Sous un ordre, on tient un peu plus longtemps ; mais les besoins passent avant : la nuit, on dort dès qu'on en a besoin (`nuit`), et l'ordre reprend au réveil (`reveil`, de jour ; `reveilNuit`). */
+export const SEUILS_ORDRE = { faim: 0.6, sommeil: 0.8, froid: 0.8, repos: 0.92, nuit: 0.5, reveil: 0.45, reveilNuit: 0.1 };
 /** Arrivé là où on l'a envoyé, on y reste un moment (heures) avant de reprendre sa vie. */
 export const HALTE_ORDRE = 1;
 /** Heures pendant lesquelles on explique au joueur pourquoi un ordre n'a pas pu être suivi. */

@@ -9,6 +9,7 @@ import { PALETTE, alpha, assombrir, eclaircir, varierDe } from '../palette';
 import { blocsPierre, planches } from '../textures';
 import { biseau, bomber, ombreContact, ombreVolume } from '../volume';
 import { bordDe } from './dallages';
+import { type MorceauBati, type Plage, faites, fournir, manques, tendre } from './au-metre';
 import { neigeSur, surCalque } from './neige';
 import { type Etat, etatDe, pendant } from './saisons';
 
@@ -36,6 +37,8 @@ export interface OptionsPont {
   origine?: Vec;
   /** `graine` du dallage de même sol (`Dallage.graine`) ; celle du pont si absente. */
   graineSol?: number;
+  /** Pont en chantier : ce que rend `troncons(etat, id)`. Absent ou null : le pont fini, comme toujours. */
+  bati?: readonly MorceauBati[] | null;
 }
 
 /** Emprise du pont, piles, parapets, ombre et raccords compris, dans le repère de `a` et de `b`. */
@@ -124,9 +127,9 @@ function congere({ L, W, graine }: Mesures, s: number): Vec[] {
 }
 
 /** Raccord : le sol sort du pont et se fond peu à peu dans celui de la rive. */
-function raccorder(ctx: Ctx, q: Mesures, env: Env, etat: Etat | null): void {
+function raccorder(ctx: Ctx, q: Mesures, env: Env, etat: Etat | null, bouts: readonly number[] = [0, 1]): void {
   const { L, W } = q;
-  for (const s of [0, 1]) {
+  for (const s of bouts) {
     const x = (u: number): number => (s ? L - u : u);
     // Un peu plus étroit au loin : il ne mord pas sur la bordure du chemin.
     const demi = (u: number): number => W / 2 - 0.02 - 0.24 * Math.min(1, W / 1.6) * Math.max(0, -u / RACCORD);
@@ -405,6 +408,7 @@ export function creerPont(pont: PontADessiner, options: OptionsPont = {}): Objet
     const r = tourner(p, angle);
     return { x: r.x + q.o.x, y: r.y + q.o.y };
   });
+  if (options.bati) return pontEnChantier(q, l, options.bati, versMonde);
   return [
     {
       couche: 'plancher',
@@ -457,4 +461,128 @@ function remplirOmbre(ctx: Ctx, poly: readonly Vec[]): void {
   ctx.beginPath();
   ajouter(ctx, poly);
   ctx.fill();
+}
+
+/**
+ * Pont en chantier. Les piles d'abord, une travée en avant ; puis les longerons (ou, en pierre, le corps de moellons bruts) ; puis le
+ * tablier et ses garde-corps. Tout avance d'une rive à l'autre, chaque pièce à la place qu'elle aura dans le pont fini.
+ */
+function pontEnChantier(q: Mesures, l: number, bati: readonly MorceauBati[], versMonde: (p: readonly Vec[]) => Vec[]): ObjetScene[] {
+  const { L, W, graine } = q;
+  const pierre = structurePont(q.m.id) === 'pierre';
+  const lit = bordDe(q.m) === 'terre';
+  const travee = l / (q.piles.length + 1);
+  /** Du passage au tablier, dont les bouts s'appuient sur les rives. */
+  const surPont = (p: Plage): Plage => ({ de: p.de < 0.05 ? 0 : p.de + APPUI, a: p.a > l - 0.05 ? L : p.a + APPUI });
+  const corps = faites(bati, ['pont']).map(surPont);
+  // Une planche est posée ou ne l'est pas.
+  const planche = L / Math.round(L / 0.3);
+  const dessus = faites(bati, ['tablier']).map(surPont).map((p) => (pierre || lit ? p : { de: Math.round(p.de / planche) * planche, a: Math.round(p.a / planche) * planche })).filter((p) => p.a > p.de);
+  const proche = (x: number, d: number): boolean => corps.some((p) => x > p.de - d && x < p.a + d);
+  const plantees = { ...q, piles: q.piles.filter((x) => proche(x, travee + 0.05)) };
+  const reste = manques(corps, L);
+  const y1 = W / 2 + DEBORD_PONT;
+  /** Coupe en travers du pont ; en pierre et sur un lit de terre, le bord du travail est inégal. */
+  const couper = (ctx: Ctx, plages: readonly Plage[], inegal: boolean): void => {
+    ctx.beginPath();
+    for (const { de, a } of plages) {
+      const bord = (x: number, libre: boolean): Vec[] => Array.from({ length: 9 }, (_, i) => ({ x: x + (libre ? (x ? 2 : -2) : inegal ? (hacher(i, graine, 77) - 0.5) * 0.24 : 0), y: i === 0 ? -y1 : i === 8 ? y1 : -W / 2 + ((i - 0.5) * W) / 7 }));
+      ajouter(ctx, [...bord(de, de < 0.01), ...bord(a, a > L - 0.01).reverse()]);
+    }
+    ctx.clip();
+  };
+  const dans = (ctx: Ctx, plages: readonly Plage[], inegal: boolean, f: () => void): void => {
+    if (!plages.length) return;
+    ctx.save();
+    couper(ctx, plages, inegal);
+    f();
+    ctx.restore();
+  };
+  const objets: ObjetScene[] = [{
+    couche: 'plancher',
+    dessiner(ctx, env) {
+      const etat = etatDe(env);
+      const neige = etat?.neige ?? 0;
+      pendant(etat, () => {
+        enPont(ctx, q, () => dans(ctx, corps, false, () => {
+          ctx.rotate(-q.angle);
+          ctx.translate(-q.o.x, -q.o.y);
+          ombrePont(ctx, q, env);
+        }));
+        enPont(ctx, q, () => {
+          // Les piles ont toute leur place ; les culées, seulement là où le pont a commencé.
+          const piles = [...corps, ...plantees.piles.map((x) => ({ de: x - 0.9, a: x + 0.9 }))];
+          for (const p of piles) dans(ctx, [p], false, () => (pierre ? dessousPierre : dessousBois)(ctx, plantees, neige, env.nuit));
+          // Une pile de pierre sort de l'eau entière, avant que le corps du pont ne la rejoigne.
+          if (pierre) for (const x of plantees.piles) dans(ctx, [{ de: x - 0.45, a: x + 0.45 }], false, () => corpsBrut(ctx, q, neige, env.nuit));
+          dans(ctx, corps, pierre, () => (pierre ? corpsBrut : longerons)(ctx, q, neige, env.nuit));
+          dans(ctx, dessus, pierre || lit, () => {
+            if (pierre) tablierPierre(ctx, q, env);
+            else {
+              planchesPont(ctx, q);
+              if (lit) litSurMadriers(ctx, q, env);
+            }
+            neigeDuChemin(ctx, q, rectangle(L / 2, 0, L, W), neige, env.nuit);
+          });
+          if (pierre || lit) raccorder(ctx, q, env, etat, [...(dessus.some((p) => p.de < 0.01) ? [0] : []), ...(dessus.some((p) => p.a > L - 0.01) ? [1] : [])]);
+        });
+      });
+    },
+  }, {
+    couche: 'exterieurBas',
+    dessiner(ctx, env) {
+      enPont(ctx, q, () => {
+        dans(ctx, dessus, false, () => (pierre ? parapets : gardeCorps)(ctx, q, etatDe(env)?.neige ?? 0, env.nuit));
+        for (const p of reste) for (const s of [-1, 1]) {
+          const y = s * (W / 2 + 0.02);
+          // D'un piquet à l'autre par-dessus l'eau : seuls ses bouts tiennent dans la rive ou sur l'ouvrage.
+          tendre(ctx, [{ x: Math.max(0.15, p.de), y }, { x: Math.min(L - 0.15, p.a), y }], graine + s, 99);
+        }
+        // De quoi continuer, sur la rive d'où l'on vient.
+        const arrivee = corps.length > 0 && !corps.some((p) => p.de < 0.01) && corps.some((p) => p.a > L - 0.01);
+        const x = arrivee ? L + 0.95 : -0.95;
+        fournir(ctx, pierre ? 'pierres' : 'planches', { x, y: -(W / 2 + 0.55) }, 0.1, graine);
+        if (lit) fournir(ctx, 'terre', { x, y: W / 2 + 0.6 }, 0, graine + 1);
+      });
+    },
+    dessinerOmbre(ctx, env) {
+      for (const { de, a } of dessus) for (const s of [-1, 1]) {
+        if (pierre) ombreVolume(ctx, versMonde(rectangle((de + a) / 2, s * (W / 2 + 0.15), a - de, 0.28)), HAUTEUR * 0.8, env);
+        else {
+          const y = s * placeLisse(W);
+          remplirOmbre(ctx, versMonde(rectangle((de + a) / 2, y, a - de - 0.1, 0.1)).map((p) => ({ x: p.x + env.ombre.dx * HAUTEUR, y: p.y + env.ombre.dy * HAUTEUR })));
+          const nb = Math.max(2, Math.round(L / 1.35));
+          for (let i = 0; i <= nb; i++) {
+            const x = 0.16 + ((L - 0.32) * i) / nb;
+            if (x > de && x < a) ombreVolume(ctx, versMonde(rectangle(x, y, 0.14, 0.14)), HAUTEUR, env);
+          }
+        }
+      }
+    },
+  }];
+  return objets;
+}
+
+/** Charpente nue du pont de bois : des poutres d'une rive à l'autre, l'eau entre elles. */
+function longerons(ctx: Ctx, { L, W, graine }: Mesures, neige: number, nuit: number): void {
+  const poutres: Vec[][] = [];
+  const n = Math.max(2, Math.round(W / 0.7) + 1);
+  for (let i = 0; i < n; i++) {
+    const p = rectangle(L / 2, (W / 2 - 0.12) * ((2 * i) / (n - 1) - 1), L - 0.1, 0.19);
+    ombreContact(ctx, p, 0.1, 0.5);
+    planches(ctx, p, { graine: graine + i * 5, largeur: 0.2, longueur: 3.4, teinte: PALETTE.boisClair });
+    biseau(ctx, p, 0.05, 0.9);
+    contourEncre(ctx, p, { ep: TRAIT.moyen, graine: graine + i });
+    poutres.push(p);
+  }
+  if (neige > 0) neigeSur(ctx, poutres, neige * 0.5, nuit, { graine: graine + 1, taille: 0.45 });
+}
+/** Corps du pont de pierre avant son sol : moellons bruts et mortier. */
+function corpsBrut(ctx: Ctx, { L, W, graine }: Mesures, neige: number, nuit: number): void {
+  const p = rectangle(L / 2, 0, L - 0.1, W + 0.6);
+  ombreContact(ctx, p, 0.12, 0.4);
+  remplir(ctx, p, assombrir(tonPierre(), 0.4));
+  blocsPierre(ctx, p, { graine, teinte: assombrir(tonPierre(), 0.26), largeur: 0.3, hauteur: 0.27 });
+  contourEncre(ctx, p, { ep: TRAIT.moyen, graine });
+  if (neige > 0) neigeSur(ctx, [p], neige * 0.42, nuit, { graine: graine + 1, taille: 0.7 });
 }

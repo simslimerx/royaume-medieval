@@ -1,11 +1,12 @@
 import { FINITIONS, type IdFinition } from '../donnees/finitions';
 import { METIERS, type IdMetier } from '../donnees/metiers';
 import { MEUBLES } from '../donnees/meubles';
+import { SOLS } from '../donnees/materiaux';
 import { MOBILIER } from '../donnees/mobilier';
 import { OUVERTURES } from '../donnees/ouvertures';
 import {
   COPRODUCTIONS, CULTURE_SERRE, EN_ATTENTE, OUVERTURES_PAR_DEFAUT, OUVRIERS_HABITUELS, RECETTES_EXTERIEUR, RECETTES_FINITIONS, RECETTES_GARNITURES, RECETTES_GARNITURES_ROYALES, RECETTES_MEUBLES, RECETTES_MURS,
-  RECETTES_OUVERTURES, RECETTES_SOLS, RECETTES_TOITS, SORTES_BIJOUX, TAUX_DEMOLITION, TRANSFORMATIONS, type Coproduction, type Quantites,
+  FACONS_PORTAIL, PART_MURET, PART_POTEAUX, RECETTES_OUVERTURES, RECETTES_PONTS, RECETTES_PORTAILS, RECETTE_PASSAGE, RECETTES_SOLS, RECETTES_TOITS, SORTES_BIJOUX, TAUX_DEMOLITION, TRANSFORMATIONS, type Coproduction, type Quantites,
   type Recette, type RecetteExterieur, type RecetteMeuble, type Transformation,
 } from '../donnees/recettes';
 import { RESSOURCES, type FicheRessource, type IdDeBase, type IdRessource } from '../donnees/ressources';
@@ -215,8 +216,10 @@ export type SorteBijou = keyof typeof SORTES_BIJOUX;
 /** Coût d'un bijou selon sa pierre. */
 export const coutBijou = (sorte: SorteBijou, prix?: PrixPrimaires): Cout => coutRecette(chercher<Recette>(sorte, 'bijou', SORTES_BIJOUX), 1, prix);
 
+/** Le « modèle » d'un passage sans porte, dans un devis. */
+export const PASSAGE = 'passage';
 /** Modèle dont une porte ou une fenêtre prend le prix. */
-export const modeleOuverture = (o: Pick<Ouverture, 'type' | 'style'>): string => o.style ?? OUVERTURES_PAR_DEFAUT[o.type];
+export const modeleOuverture = (o: Pick<Ouverture, 'type' | 'style' | 'libre'>): string => (o.libre ? PASSAGE : o.style ?? OUVERTURES_PAR_DEFAUT[o.type]);
 
 /** Coût d'un objet d'extérieur ; `longueurM` ne compte que pour un objet tracé (1 mètre par défaut). */
 export function coutExterieur(id: string, longueurM = 1, prix?: PrixPrimaires): Cout {
@@ -244,8 +247,38 @@ export interface Devis extends Cout {
 
 export type PlanAChiffrer = Pick<PlanMaison, 'pieces' | 'ouvertures' | 'toit' | 'coins' | 'murs' | 'salles' | 'dalles'>;
 
-/** Ce que coûte une rangée de poteaux, au mètre, par rapport au mur du dehors dans le même matériau. */
-export const PART_POTEAUX = 0.25;
+export { PART_MURET, PART_POTEAUX };
+/** Une part d'une recette : « le quart d'un mur ». */
+const partDe = (r: Recette, part: number): Recette => ({ ...r, materiaux: Object.fromEntries(entrees(r.materiaux).map(([id, q]) => [id, q * part])) as Quantites, jours: r.jours * part });
+export type GenreDeMur = 'plein' | 'muret' | 'poteaux';
+/** Un mètre de mur dehors, plein ou libre, de muret ou de rangée de poteaux. */
+export function recetteMur(materiau: string, genre: GenreDeMur = 'plein'): Recette {
+  const r = chercher(materiau, 'mur', RECETTES_MURS).exterieur;
+  return genre === 'plein' ? r : partDe(r, genre === 'muret' ? PART_MURET : PART_POTEAUX);
+}
+/** Ce que coûtent les murs qui ne bordent aucune salle (enclos, murets, bouts de mur). `devisMaison` ne les compte pas ; leurs portillons, si. */
+export function devisMursLibres(plan: PlanAChiffrer, prix?: PrixPrimaires): Cout {
+  return additionner(segmentsMur(plan).filter((s) => s.type === 'libre').map((s) =>
+    coutRecette(recetteMur(s.mur, s.genre === 'muret' || s.genre === 'poteaux' ? s.genre : 'plein'), Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y), prix)));
+}
+
+/** Ce qui porte ce sol au-dessus de l'eau : le bois pour la terre, le gravier et les planchers, la pierre pour le reste. Comme le dessin. */
+export const structureDuPont = (sol: string): 'bois' | 'pierre' =>
+  (['terre', 'gravier', 'planches', 'parquet', 'panneaux', 'marqueterie', 'marqueterie_doree'].includes(chercher(sol, 'sol', SOLS).texture) ? 'bois' : 'pierre');
+/** Un pont, tablier et sol compris. Mètres de rive à rive, et de large. */
+export function coutPont(sol: string, longueurM: number, largeurM: number, prix?: PrixPrimaires): Cout {
+  const surface = longueurM * largeurM;
+  if (!Number.isFinite(surface) || surface < 0) throw new Error(`Taille de pont illisible : ${longueurM} × ${largeurM}`);
+  return additionner([RECETTES_PONTS[structureDuPont(sol)], recettePoste('sol', sol)].map((r) => coutRecette(r, surface, prix)));
+}
+
+/** Recette d'un portail : `modele` est son dessin, `modeleCloture` celui de la clôture qui le porte. */
+export function recettePortail(cloture: string, modele = 0, modeleCloture = 0): Recette {
+  const facons = chercher(cloture, 'portail', FACONS_PORTAIL);
+  const tour = <T>(l: readonly T[], i: number): T => l[((Math.floor(i) % l.length) + l.length) % l.length]!;
+  return RECETTES_PORTAILS[tour(tour(facons, modeleCloture), modele)];
+}
+export const coutPortail = (cloture: string, modele = 0, modeleCloture = 0, prix?: PrixPrimaires): Cout => coutRecette(recettePortail(cloture, modele, modeleCloture), 1, prix);
 
 /**
  * Devis d'une maison sans ses meubles. Les longueurs suivent l'axe des murs ; une cloison entre deux pièces compte une fois,
@@ -301,6 +334,7 @@ export function recettePoste(poste: PosteDevis['poste'], materiau: string): Rece
     case 'sol': return chercher(materiau, 'sol', RECETTES_SOLS);
     case 'toit': return chercher(materiau, 'toit', RECETTES_TOITS);
     default:
+      if (poste === 'porte' && materiau === PASSAGE) return RECETTE_PASSAGE;
       if (Object.hasOwn(OUVERTURES, materiau) && OUVERTURES[materiau]!.type !== poste) throw new Error(`« ${materiau} » n’est pas un modèle de ${poste}`);
       return chercher(materiau, poste, RECETTES_OUVERTURES);
   }

@@ -1,6 +1,7 @@
 import { EXTERIEUR, ficheExterieur } from '../../donnees/exterieur';
 import { ficheMobilier } from '../../donnees/mobilier';
 import { hacher } from '../alea';
+import type { FeuilletAffiche } from '../chantiers/babillard';
 import type { ObjetScene, Vec } from '../contrat';
 import { creerMobilier, creerTraceMobilier } from '../mobilier';
 import { boite } from '../formes';
@@ -15,7 +16,8 @@ import { coquelicots, lavande, marguerites, roses, tournesols, tulipes } from '.
 import { bacFleurs, potager } from './potager';
 import { type OptionsNeige, enneiger } from './neige';
 import { pin } from './pin';
-import { type PortailADessiner, creerArche, creerPoteaux, percer } from './portails';
+import { type Fourniture, type MorceauBati, bandeAutour, cran, decoupe, faites, fournir, longueur, manques, tendre, unir } from './au-metre';
+import { type PortailADessiner, coteePoteau, creerArche, creerPoteaux, entre, peindrePoteau, percer } from './portails';
 import type { DessinPose, DessinTrace, ObjetDehors, PortionTrace, VoisinTrace } from './registre';
 import { rocher } from './rochers';
 import { routeGravier, routePavee, routeTerre } from './routes';
@@ -24,7 +26,8 @@ import { buisson, massifFleurs } from './vegetation';
 
 export { PORTEE_CARREFOUR } from './carrefours';
 export { DEBORD_PONT, type OptionsPont, type PontADessiner, creerPont, emprisePont } from './ponts';
-export { type CloturePortee, type PortailADessiner, creerBattant } from './portails';
+export { type CloturePortee, type PortailADessiner, creerBattant, partPortail } from './portails';
+export { type MorceauBati, cleBati } from './au-metre';
 export type { PortionTrace, VoisinTrace } from './registre';
 
 type Ids<M extends string> = { [K in keyof typeof EXTERIEUR]: (typeof EXTERIEUR)[K]['mode'] extends M ? K : never }[keyof typeof EXTERIEUR];
@@ -97,7 +100,7 @@ export function creerExterieur(
   x: number,
   y: number,
   angle: number,
-  options: { graine?: number; modele?: number; echelle?: number; teinte?: string; texte?: string; decroche?: boolean; plein?: number; feu?: 'garni' | 'vide' } = {},
+  options: { graine?: number; modele?: number; echelle?: number; teinte?: string; texte?: string; decroche?: boolean; plein?: number; feu?: 'garni' | 'vide'; feuilles?: number | readonly FeuilletAffiche[]; /** Fougère, herbes hautes, roseaux : part fauchée, 0..1 (`fauchee` de la simulation). Sans effet ailleurs. */ fauchee?: number } = {},
 ): ObjetScene[] {
   if (ficheMobilier(type)) return creerMobilier(type, x, y, angle, options);
   const fiche = ficheExterieur(type);
@@ -105,7 +108,7 @@ export function creerExterieur(
   const graine = options.graine ?? Math.floor(hacher(x, y, 17) * 100000);
   const modele = choisirModele(options.modele, graine, fiche.modeles.length);
   const r = Math.max(fiche.rayon * 1.5, fiche.portee ?? 0) + (fiche.portee ? fiche.rayon * 1.6 : 0.3);
-  const objets = POSES[type as Ids<'pose'>]({ fiche, graine, modele, teinte: options.teinte });
+  const objets = POSES[type as Ids<'pose'>]({ fiche, graine, modele, teinte: options.teinte, ...(options.fauchee && { fauchee: options.fauchee }) });
   return sousLaNeige(type, objets, { boite: { x0: -r, y0: -r, x1: r, y1: r }, graine }).map((o) => placer(o, x, y, angle, options.echelle ?? 1));
 }
 
@@ -116,9 +119,11 @@ export function creerExterieur(
  * - `voisins` : les AUTRES routes qui passent à moins de `PORTEE_CARREFOUR` mètres, en entier et dans le même repère.
  *   Les matières se mêlent alors au croisement, quel que soit l'ordre des tracés. Le reste est ignoré.
  * - `portails` (clôtures et haies) : la clôture est percée, avec ses poteaux et l'arche des haies, SANS battant (voir `creerBattant`).
+ * - `bati` (clôtures et haies) : ce que rend `troncons(etat, id)`. Ce qui est fait est à sa place définitive ; le reste, en piquets et cordeau.
  * - `portion` : ne peindre qu'un morceau d'un long tracé (donné entier) ; les morceaux se raccordent sans trace.
  */
-export function creerTrace(type: string, trace: Vec[], options: { graine?: number; modele?: number; ferme?: boolean; texte?: string; voisins?: readonly VoisinTrace[]; portion?: PortionTrace; portails?: readonly PortailADessiner[] } = {}): ObjetScene[] {
+export function creerTrace(type: string, trace: Vec[], options: { graine?: number; modele?: number; ferme?: boolean; texte?: string; voisins?: readonly VoisinTrace[]; portion?: PortionTrace; portails?: readonly PortailADessiner[]; bati?: readonly MorceauBati[] | null } = {}): ObjetScene[] {
+  if (options.bati) return creerTraceEnChantier(type, trace, options.bati, options);
   if (options.portails?.length) return creerCloturePercee(type, trace, options.portails, options);
   if (ficheMobilier(type)) return creerTraceMobilier(type, trace, options);
   const fiche = ficheExterieur(type);
@@ -154,4 +159,93 @@ function creerCloturePercee(type: string, trace: Vec[], portails: readonly Porta
     ...passages.map((p) => creerPoteaux(cloture, fiche.largeur, fiche.hauteur, p.portail.modele, p.a, p.b)),
     ...(type === 'haie' ? passages.flatMap((p, i) => creerArche(p.portail.modele, p.a, p.b, fiche.largeur, cordon, graine + i)) : []),
   ];
+}
+
+const FOURNITURES: Record<string, Fourniture> = { muret_pierre: 'pierres', grille_fer: 'pierres', haie: 'plants' };
+
+/** Clôture ou haie bâtie par endroits. `de` se compte le long du tracé, boucle fermée comprise. */
+function creerTraceEnChantier(type: string, trace: Vec[], bati: readonly MorceauBati[], options: { graine?: number; modele?: number; ferme?: boolean; portails?: readonly PortailADessiner[] }): ObjetScene[] {
+  const fiche = ficheExterieur(type);
+  const depart = trace[0];
+  if (fiche?.mode !== 'trace' || !depart) throw new Error(`Objet d'extérieur à tracer inconnu : ${type}`);
+  if (trace.length < 2) return [];
+  const graine = options.graine ?? Math.floor(hacher(depart.x, depart.y, 17) * 100000);
+  const modele = choisirModele(options.modele, graine, fiche.modeles.length);
+  const ferme = !!options.ferme && trace.length > 2;
+  const portails = options.portails ?? [];
+  const ligne = ferme ? [...trace, depart] : trace;
+  const total = ligne.reduce((s, p, i) => (i ? s + Math.hypot(p.x - ligne[i - 1]!.x, p.y - ligne[i - 1]!.y) : 0), 0);
+  const cloture = { type, modele, graine };
+  const t = coteePoteau(type, fiche.largeur);
+  const plagesTrait = faites(bati, ['trace']);
+  /** Un portail en train de se monter montre un poteau, puis les deux. */
+  const montants = bati.filter((m) => m.famille === 'portail').flatMap((m) => {
+    const fin = m.de + longueur(m);
+    if (m.etat === 'fait') return [{ de: m.de - t, a: fin + t }];
+    if (m.etat !== 'en_cours') return [];
+    return [...(cran(m.part) >= 0.25 ? [{ de: m.de - t, a: m.de }] : []), ...(cran(m.part) >= 0.5 ? [{ de: fin, a: fin + t }] : [])];
+  });
+  const plein = unir([...plagesTrait, ...montants].map((p) => ({ de: Math.max(0, p.de), a: Math.min(total, p.a) })));
+  // Chaque mètre de haie a sa date : ceux qui en sont au même point ne font qu'une haie.
+  const pousses = [0, 0.25, 0.5, 0.75].flatMap((k) => unir(bati.filter((m) => m.famille === 'trace' && m.etat === 'pousse' && cran(m.part) === k).map((m) => ({ de: m.de, a: m.de + longueur(m) }))).map((p) => ({ ...p, part: k })));
+  const reste = manques(unir([...plein, ...pousses]), total);
+  const entier = { graine, modele, ferme };
+  const res: ObjetScene[] = [];
+  const r = fiche.largeur / 2 + 0.5;
+  if (plein.length) {
+    const chemin = (ctx: CanvasRenderingContext2D): void => {
+      for (const p of plein) {
+        // Un bout libre du tracé dépasse un peu ; une coupe, non.
+        const bout = entre(ligne, p);
+        bandeAutour(ctx, bout, r);
+        for (const [q, libre] of [[bout[0]!, !ferme && p.de < 0.01], [bout[bout.length - 1]!, !ferme && p.a > total - 0.01], [bout[0]!, ferme && p.de < 0.01]] as const) if (libre) {
+          ctx.moveTo(q.x + r, q.y);
+          ctx.arc(q.x, q.y, r, 0, Math.PI * 2);
+          ctx.closePath();
+        }
+      }
+    };
+    res.push(...creerTrace(type, trace, { ...entier, portails }).map((o) => decoupe(o, chemin)));
+    // L'ombre tombe à côté de l'ouvrage : elle vient de clôtures aussi longues que ce qui est debout.
+    const debout = [
+      ...plagesTrait.flatMap((p) => creerTrace(type, entre(ligne, p), { graine, modele })),
+      ...portails.flatMap((p) => (montants.some((m) => m.de < p.ou && m.a > p.ou) ? percer(type, fiche.largeur, trace, ferme, [p]).passages.map((q) => creerPoteaux(cloture, fiche.largeur, fiche.hauteur, p.modele, q.a, q.b)) : [])),
+    ];
+    for (const o of debout) if (o.dessinerOmbre) res.push({ couche: o.couche, dessiner: () => undefined, dessinerOmbre: (ctx, env) => o.dessinerOmbre!(ctx, env) });
+  }
+  // Une haie plantée est basse et mince ; elle s'étoffe par quarts.
+  if (type === 'haie') for (const m of pousses) {
+    const k = 0.4 + 0.6 * m.part;
+    const jeune = { ...EXTERIEUR.haie, largeur: EXTERIEUR.haie.largeur * k, hauteur: EXTERIEUR.haie.hauteur * k };
+    res.push(...TRACES.haie({ fiche: jeune, type, trace: entre(ligne, m), graine: graine + Math.round(m.de * 10), modele, ferme: false }));
+  }
+  /** Coupe au milieu du travail : un poteau y tient le bout, ou les pierres attendent la suite. */
+  const fronts = plagesTrait.flatMap((p) => [[p.de, 1], [p.a, -1]] as const).filter(([s]) => !(s < 0.05 || s > total - 0.05) && reste.some((q) => Math.abs(q.de - s) < 0.06 || Math.abs(q.a - s) < 0.06)
+    && !portails.some((p) => Math.abs(Math.abs(s - p.ou) - p.largeur / 2) < 0.06));
+  const m = fiche.largeur + 0.9;
+  const b = boite(ligne);
+  const travaux: ObjetScene = {
+    couche: 'exterieurBas',
+    dessiner(ctx) {
+      for (const p of reste) tendre(ctx, entre(ligne, p), graine + Math.round(p.de * 10));
+      for (const [s, sens] of fronts) {
+        const [q, v] = [entre(ligne, { de: s, a: s })[0]!, entre(ligne, { de: Math.max(0, s - 0.05), a: Math.min(total, s + 0.05) })];
+        const angle = Math.atan2(v[v.length - 1]!.y - v[0]!.y, v[v.length - 1]!.x - v[0]!.x);
+        ctx.save();
+        ctx.translate(q.x, q.y);
+        ctx.rotate(angle);
+        if (type === 'muret_pierre' || type === 'grille_fer') fournir(ctx, 'pierres', { x: -sens * 0.12, y: 0 }, Math.PI / 2, graine + Math.round(s * 10));
+        else if (type !== 'haie') peindrePoteau(ctx, cloture, sens * 0.05, t * 0.9, sens, false);
+        ctx.restore();
+      }
+      // De quoi continuer, posé sur le tracé : au bord de l'ouvrage, sinon au départ.
+      for (const p of reste.slice(0, 3)) if (p.a - p.de > 1.6) {
+        const s = plein.some((q) => Math.abs(q.de - p.a) < 0.1) && !plein.some((q) => Math.abs(q.a - p.de) < 0.1) ? p.a - 0.95 : p.de + 0.95;
+        const v = entre(ligne, { de: s - 0.1, a: s + 0.1 });
+        fournir(ctx, FOURNITURES[type] ?? 'perches', v[0]!, Math.atan2(v[v.length - 1]!.y - v[0]!.y, v[v.length - 1]!.x - v[0]!.x), graine + 5);
+      }
+    },
+  };
+  if (reste.length || fronts.length) res.push(enneiger(travaux, { boite: { x0: b.x0 - m, y0: b.y0 - m, x1: b.x1 + m, y1: b.y1 + m }, graine: 1, force: 0.6 }));
+  return res;
 }

@@ -121,21 +121,24 @@ export class Animaux {
       for (const [k, bete] of betes.entries()) {
         const { ou, cle } = bete;
         if (bete.longueur * echelle < LISIBLE) continue;
-        const r = bete.longueur * 0.95 + ou.pose.altitude * 0.1;
+        // Toute sa case, un peu tournée : les ailes ouvertes d'un oiseau dépassent de loin sa longueur, et leur bout resterait à l'écran.
+        const r = Math.max(bete.longueur * 1.04, 0.79) + ou.pose.altitude * 0.1;
         const place = { x0: ou.x - r, y0: ou.y - r, x1: ou.x + r, y1: ou.y + r };
         if (!seTouchent(place, zone) || !estVu(ou.x, ou.y)) continue;
         let i = this.individus.get(cle);
+        const monte = !!i && (i.bete.couche !== bete.couche || Math.abs(ou.pose.altitude - i.ou.pose.altitude) * px > 0.35);
         if (!i) this.individus.set(cle, (i = { bete, rang: k, ou, case: -1, peint: '', angle: 0, zone: place, vu: 0 }));
         i.bete = bete;
         // L'ombre est comprise dans la zone à repeindre.
         const h = ou.pose.altitude + bete.hauteur * 0.5;
         const [sx, sy] = [env.ombre.dx * h, env.ombre.dy * h];
         const z = { x0: place.x0 + Math.min(0, sx), y0: place.y0 + Math.min(0, sy), x1: place.x1 + Math.max(0, sx), y1: place.y1 + Math.max(0, sy) };
-        const bouge = Math.hypot(ou.x - i.ou.x, ou.y - i.ou.y) * px > 0.35;
+        // Tourner sur place ou s'élever est aussi un mouvement : sans quoi sa place à l'écran garderait l'ancienne direction, ou l'ancienne ombre.
+        const bouge = monte || Math.hypot(ou.x - i.ou.x, ou.y - i.ou.y) * px > 0.35 || Math.abs(Math.sin((ou.angle - i.ou.angle) / 2)) > 0.03;
         const neuf = i.vu < this.pas - 1 || i.vu === 0;
         if (bouge || neuf) salies.push(neuf ? z : unir(i.zone, z));
         if (bouge || neuf) i.ou = ou;
-        else i.ou = { ...ou, x: i.ou.x, y: i.ou.y };
+        else i.ou = { pose: { ...ou.pose, altitude: i.ou.pose.altitude }, x: i.ou.x, y: i.ou.y, angle: i.ou.angle };
         i.zone = z;
         i.vu = this.pas;
       }

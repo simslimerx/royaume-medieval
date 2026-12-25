@@ -4,7 +4,7 @@ import {
   pousser, refaire, reglerHeure, reglerVitesse, serialiser, serialiserPlans, supprimerPlan,
 } from '../../modele';
 import { unir } from '../../modele/masque';
-import { avancerPartie } from '../../simulation';
+import { avancerPartie } from './lectures';
 
 /** L'état de la partie, son historique et sa sauvegarde : la seule source de vérité de l'interface. */
 
@@ -24,6 +24,8 @@ export class Partie {
   ecritureAutorisee = true;
   /** Un pays qu'on vient de créer : ses premiers lieux s'annoncent. */
   neuve = false;
+  /** Un pays d'avant vient de recevoir la caravane du départ. */
+  caravaneRecue = false;
   /** Nom du pays, ou null en Atelier. Il voyage avec la partie copiée. */
   nom: string | null = null;
   private readonly abonnes: (() => void)[] = [];
@@ -42,8 +44,10 @@ export class Partie {
     return peutRefaire(this.h);
   }
   get vide(): boolean {
-    const { maisons, enceintes = [], dallages = [], meubles, exterieurs, traces } = this.etat;
-    return !maisons.length && !enceintes.length && !dallages.length && !meubles.length && !exterieurs.length && !traces.length;
+    const { maisons, enceintes = [], dallages = [], meubles, exterieurs, traces, simulation } = this.etat;
+    // La caravane du départ est arrivée avec le joueur : il n'a encore rien bâti.
+    const siens = exterieurs.filter((e) => e.id !== simulation?.caravane?.objetId);
+    return !maisons.length && !enceintes.length && !dallages.length && !meubles.length && !siens.length && !traces.length;
   }
 
   ecouter(f: () => void): void {
@@ -73,14 +77,38 @@ export class Partie {
     this.h = passerLeTemps(this.h, { ...etat, horloge: this.etat.horloge });
     this.changer();
   }
+  /** Terres achetées depuis l'ouverture : annuler l'achat rend le bon et les pièces, refaire les reprend. */
+  private readonly achats = new Map<unknown, { avant: unknown; offerts: number; pieces: number }>();
+  /** À appeler juste avant de valider un achat de terrain. */
+  noterAchat(apres: EtatJeu): void {
+    const [a, b] = [this.etat, apres];
+    if (!a.simulation || !b.simulation || a.carte?.possede === b.carte?.possede) return;
+    const [offerts, pieces] = [a.simulation.terrainOffert - b.simulation.terrainOffert, a.simulation.pieces - b.simulation.pieces];
+    if (offerts || pieces) this.achats.set(b.carte?.possede, { avant: a.carte?.possede, offerts, pieces });
+  }
+  /** L'historique ne touche pas à la vie des gens, donc ni au bon ni aux pièces : on remet les comptes d'accord avec le terrain. */
+  private solder(de: EtatJeu): void {
+    const { etat } = this;
+    const [p, q] = [de.carte?.possede, etat.carte?.possede];
+    const rendu = this.achats.get(p);
+    const repris = this.achats.get(q);
+    const [achat, signe] = rendu?.avant === q ? [rendu, 1] : repris?.avant === p ? [repris, -1] : [null, 0];
+    if (p === q || !achat || !etat.simulation) return;
+    const { simulation } = etat;
+    this.h = passerLeTemps(this.h, { ...etat, simulation: { ...simulation, terrainOffert: simulation.terrainOffert + signe * achat.offerts, pieces: simulation.pieces + signe * achat.pieces } });
+  }
   annuler(): void {
     if (!this.peutAnnuler) return;
+    const { etat } = this;
     this.h = annuler(this.h);
+    this.solder(etat);
     this.changer();
   }
   refaire(): void {
     if (!this.peutRefaire) return;
+    const { etat } = this;
     this.h = refaire(this.h);
+    this.solder(etat);
     this.changer();
   }
 

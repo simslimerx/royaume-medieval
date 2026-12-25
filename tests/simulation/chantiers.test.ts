@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { coutMeuble, devisMaison } from '../../src/economie';
 import * as M from '../../src/modele';
+import { RYTHME_MAISON } from '../../src/simulation/donnees/chantiers';
 import * as S from '../../src/simulation';
 import { planDe } from '../../src/simulation/chantiers';
 import { etapeEnCours, etapesChantier, partPortes } from '../../src/rendu/chantiers';
@@ -38,7 +39,8 @@ describe('bâtir une maison', () => {
       heures += p.heures * p.quantite;
       for (const [r, q] of Object.entries(p.materiaux)) total[r] = (total[r] ?? 0) + q! * p.quantite;
     }
-    expect(heures / 8).toBeCloseTo(devis.jours, 6);
+    // Les prix comptent les jours d'un artisan payé ; ici, une maison se monte plus vite.
+    expect(heures / 8).toBeCloseTo(devis.jours * RYTHME_MAISON, 6);
     for (const [r, q] of Object.entries(devis.materiaux)) expect(total[r], r).toBeCloseTo(q!, 6);
   });
 
@@ -105,7 +107,7 @@ describe('bâtir une maison', () => {
     const { e: e0, d } = avec();
     const e = jours(cabane(ok(S.depenser(e0, { pierre: 15 })).etat, d), 1);
     expect(S.chantiers(e)[0]!.fraction).toBe(0);
-    expect(phrases(e)).toContain('Il manque la pierre pour ce chantier : casse un rocher ou ramasse des pierres.');
+    expect(phrases(e).some((p) => /^Il manque \d+ blocs? de pierre pour ce chantier : casse un rocher ou ramasse des pierres\.$/.test(p))).toBe(true);
   });
 
   it('démolir rend la moitié des matériaux ; essayer puis annuler, temps arrêté, ne coûte rien', () => {
@@ -279,7 +281,7 @@ describe('le messager et le terrain', () => {
     expect(l).toMatchObject({ titre: 'Bon de terrain', lue: false, surface: 400 });
     expect(l!.texte.join(' ')).toContain('400 mètres carrés');
     expect(phrases(e)).toContain('Une lettre t’attend : lis-la.');
-    // Le messager est entré le matin du jour 2 (jour 1 en comptant de zéro) : la date reste la même ensuite, à toute heure.
+    // Un pays d'avant la caravane : le messager est entré le matin du jour 2 (jour 1 en comptant de zéro). La date reste la même ensuite, à toute heure.
     expect(l!.jour).toBe(1);
     for (const h of [0.5, 7, 13, 23]) expect(S.lettres(S.avancer(e, h))[0]!.jour).toBe(1);
     e = S.lireLettre(e, l!.id);

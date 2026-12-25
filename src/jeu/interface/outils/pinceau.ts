@@ -1,12 +1,12 @@
 import { type Devis, type ResultatDetaille, agrandirTerrain, casesDuPinceau, debroussailler, devisDebroussaillage, devisTerrain, estAMoi, rendreTerrain } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
-import { recolteActive } from '../../../simulation';
+import { acheterTerrain, besoinsActifs, devisAchat, quantiteDe, recolteActive, trierChamp } from '../lectures';
 import type { EtatJeu } from '../../contrat';
 
 /** Le pinceau du terrain : on peint des cases d'un mètre, on voit ce qu'elles donneraient, puis on valide le tout. */
 
-export type Travail = 'agrandir' | 'rendre' | 'debroussailler';
-export const TRAVAUX: readonly Travail[] = ['agrandir', 'rendre', 'debroussailler'];
+export type Travail = 'agrandir' | 'rendre' | 'debroussailler' | 'champ';
+export const TRAVAUX: readonly Travail[] = ['agrandir', 'rendre', 'debroussailler', 'champ'];
 /** Largeurs du pinceau, en mètres. */
 export const LARGEURS_PINCEAU = [1, 3, 7] as const;
 
@@ -31,6 +31,8 @@ export class Pinceau {
   travail: Travail = 'agrandir';
   largeur: (typeof LARGEURS_PINCEAU)[number] = 3;
   gomme = false;
+  /** Ce qu'on sème dans le champ que l'on peint. */
+  culture: 'ble' | 'legumes' = 'legumes';
   /** Où se trouve le pinceau (m) : sous le doigt pendant qu'il peint, sous la souris le reste du temps. */
   ici: Vec | null = null;
   /** Augmente dès que la zone peinte ou son devis change. */
@@ -57,6 +59,12 @@ export class Pinceau {
     this.gomme = false;
     this.vider();
   }
+  choisirCulture(c: 'ble' | 'legumes'): void {
+    this.choisirTravail('champ');
+    this.culture = c;
+    this.change = true;
+    this.version++;
+  }
   largeurSuivante(): void {
     this.largeur = LARGEURS_PINCEAU[(LARGEURS_PINCEAU.indexOf(this.largeur) + 1) % LARGEURS_PINCEAU.length]!;
     this.version++;
@@ -75,7 +83,7 @@ export class Pinceau {
     for (const c of casesDuPinceau(etat, [auMilieu(a), auMilieu(b)], this.largeur / 2)) {
       const k = c.y * largeur + c.x;
       // Ce qui ne change rien ne se peint pas : son propre terrain quand on agrandit, celui des autres sinon.
-      if (!t.gomme && estAMoi(etat, c.x, c.y) === (this.travail === 'agrandir')) continue;
+      if (!t.gomme && this.travail !== 'champ' && estAMoi(etat, c.x, c.y) === (this.travail === 'agrandir')) continue;
       if (t.gomme ? !this.peintes.delete(k) : this.peintes.has(k)) continue;
       if (!t.gomme) this.peintes.add(k);
       t.cases.push(k);
@@ -131,6 +139,23 @@ export class Pinceau {
   }
 
   private evaluer(etat: EtatJeu, cases: Cases): ApercuZone {
+    if (this.travail === 'champ') {
+      const t = trierChamp(etat, cases, this.culture);
+      const graines = Math.ceil(t.graines);
+      // Des cases bonnes et d'autres non : on dit combien, et pourquoi.
+      const refus = t.valide && t.refusees.length && t.raison ? ` · ${nombre(t.refusees.length)}\u00a0m² impossibles : ${t.raison}` : '';
+      return {
+        acceptees: t.bonnes, refusees: t.refusees, possible: t.valide, ...(t.raison && { raison: t.raison }),
+        resume: t.valide || !t.raison ? `${texteSurface(t.bonnes.length)} · nourrit ${nombre(Math.floor(t.jours))}\u00a0jour${t.jours >= 2 ? 's' : ''} · ${nombre(graines)}\u00a0graine${graines > 1 ? 's' : ''}, tu en as ${nombre(Math.floor(quantiteDe(etat, 'graines_plants')))}${refus}${t.tard ? ` · ${t.tard}` : ''}` : t.raison,
+      };
+    }
+    if (this.travail === 'agrandir' && besoinsActifs(etat)) {
+      const d = devisAchat(etat, cases);
+      const n = d.acceptees.length;
+      const prix = d.pieces ? `${nombre(d.pieces)}\u00a0pièce${d.pieces > 1 ? 's' : ''}` : '';
+      const bon = d.offerts ? `${d.offerts === n ? '' : `${texteSurface(d.offerts)} `}avec ton bon, il en reste ${texteSurface(d.resteDuBon)}` : '';
+      return { acceptees: d.acceptees, refusees: d.refusees, possible: n > 0 && d.assez, ...(d.raison && { raison: d.raison }), resume: !n ? 'Rien à ajouter ici' : !d.assez ? d.raison! : `+${texteSurface(n)} · ${[bon, prix].filter(Boolean).join(' · ')}` };
+    }
     if (this.travail === 'agrandir') {
       const d = devisTerrain(etat, cases);
       const n = d.acceptees.length;
@@ -149,12 +174,12 @@ export class Pinceau {
   /** Ce que donnerait Valider maintenant. */
   resultat(etat: EtatJeu): ResultatDetaille {
     const cases = this.cases(etat.terrain.largeur);
-    return this.travail === 'agrandir' ? agrandirTerrain(etat, cases) : this.travail === 'rendre' ? rendreTerrain(etat, cases) : debroussailler(etat, cases);
+    return this.travail === 'agrandir' ? (besoinsActifs(etat) ? acheterTerrain : agrandirTerrain)(etat, cases) : this.travail === 'rendre' ? rendreTerrain(etat, cases) : debroussailler(etat, cases);
   }
 }
 
 /** Rien de ce qui compte pour le devis n'a bougé (l'heure, elle, change à chaque image). */
-const memeTerrain = (a: EtatJeu, b: EtatJeu): boolean => a.carte === b.carte && a.maisons === b.maisons && a.exterieurs === b.exterieurs && a.traces === b.traces && a.meubles === b.meubles;
+const memeTerrain = (a: EtatJeu, b: EtatJeu): boolean => a.carte === b.carte && a.maisons === b.maisons && a.exterieurs === b.exterieurs && a.traces === b.traces && a.meubles === b.meubles && a.simulation?.parcelles === b.simulation?.parcelles && a.simulation?.terrainOffert === b.simulation?.terrainOffert && a.simulation?.pieces === b.simulation?.pieces;
 
 /** Rond du pinceau, à montrer sous le doigt ou la souris. */
 export function rondPinceau(p: Pinceau): Vec[] {

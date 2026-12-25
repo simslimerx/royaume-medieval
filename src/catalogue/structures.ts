@@ -7,6 +7,8 @@ import { type Catalogue, type EntreeCatalogue, ajouterAuGroupe } from './index';
  * et ils n'ont pas de fiche dans les données ; la page les range à côté des murs. Le jeu les propose dans ses propres outils.
  */
 export type Structure = 'muret' | 'poteaux' | 'passage';
+/** Matériaux dont la fiche des poteaux donne la recette. */
+export const POTEAUX = ['bois', 'pierre'] as const;
 /** Matériaux montrés pour le muret. */
 export const MURETS = ['bois', 'pierre', 'brique'] as const;
 

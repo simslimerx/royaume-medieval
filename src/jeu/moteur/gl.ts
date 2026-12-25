@@ -67,26 +67,27 @@ void main() {
 
 /** Sommet : x, y à l'écran (px), u, v dans le bloc. La carte de lumière, elle, est attachée au monde. */
 const VS_ECRAN = `${ENTETE}
-layout(location=0) in vec4 aPos;
+layout(location=0) in vec4 aPos; layout(location=1) in vec3 aHaut; // part d'ombre d'une personne ; 0 pour un bloc
 uniform vec4 uCamera; uniform vec4 uCarte;
-out vec2 vUv; out vec2 vCarte;
+out vec2 vUv; out vec2 vCarte; out float vOmbre;
 void main() {
   gl_Position = vec4(aPos.xy * uCamera.xy + uCamera.zw, 0., 1.);
-  vUv = aPos.zw; vCarte = aPos.xy * uCarte.xy + uCarte.zw;
+  vUv = aPos.zw; vCarte = aPos.xy * uCarte.xy + uCarte.zw; vOmbre = aHaut.x;
 }`;
 
 const FS_ECRAN = (mode: 'jour' | 'sombre' | 'eclaire'): string => `${ENTETE}
 uniform sampler2D uA; uniform vec3 uFond; uniform float uGain;
 /** 1 : quelqu'un posé par-dessus l'écran déjà composé, avec sa transparence ; 0 : un bloc, opaque. */
-uniform float uDessus;
+uniform float uDessus; uniform vec3 uTeinteOmbre;
 ${mode === 'eclaire' ? 'uniform sampler2D uLumiere;' : 'uniform vec3 uAmbiance;'}
 ${mode === 'sombre' ? 'uniform vec2 uPale;' : ''} ${mode === 'jour' ? '' : 'uniform vec3 uVoile;'}
-in vec2 vUv; in vec2 vCarte;
+in vec2 vUv; in vec2 vCarte; in float vOmbre;
 out vec4 sortie;
 const vec3 LUMINANCE = vec3(.3, .59, .11);
 void main() {
   vec4 c = texture(uA, vUv);
   c.rgb *= uGain;
+  if (uDessus > .5) c.rgb *= mix(vec3(1.), uTeinteOmbre, vOmbre);
 ${
   mode === 'jour'
     ? '  c.rgb *= uAmbiance;'

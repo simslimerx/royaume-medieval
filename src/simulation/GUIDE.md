@@ -45,6 +45,7 @@ for (const g of gens(etat)) if (g.lieu !== 'dedans' || toitOuvert(g.maisonId)) d
 - Il préfère les sols bâtis, évite les cultures et le marécage, contourne murs, murets, clôtures, eau, montagne, rochers, objets et meubles.
 - Un gué compte 70 m de détour en plus (`DETOUR.gue`) et se passe lentement ; jamais l'hiver, ni tant qu'il reste de la glace. S'il est surpris au milieu, il finit de passer.
 - Au cœur de l'hiver (`Climat.gel` d'au moins 0,95, `GEL_PORTEUR` : quatre jours environ), une RIVIÈRE gelée se traverse n'importe où, lentement. Jamais un lac ni la mer. Tant qu'elle paraît prise sans porter (ou ne porte plus), un toucher de l'autre côté le dit une fois par trajet : « La glace ne porte pas encore : il fait le tour. », « La glace cède : … » (`v.avis`, ou `avisJoueur` si cela arrive en route). Surpris par le dégel, il finit de traverser, ou regagne la rive s'il était arrêté.
+- `dessin.pose` : `marcher_gue` dans l'eau d'un gué, `marcher_glace` sur une rivière gelée, `enjamber` par-dessus une clôture basse (phase donnée par `phaseEnjamber`, trajet d'équerre de 1,5 m, 0,6 m/s). Chargé aussi : `objetPorte` est alors rempli. À deux, `porter_a_deux` reste.
 - Il n'enjambe une clôture basse (piquets, tressée, muret de pierre tracé) que s'il n'y a aucun autre chemin, et l'avis le dit. Jamais une haie, une palissade, une grille, ni un muret de l'outil Mur.
 - Un puits, un banc, une fontaine, un meuble, un tronc : il va juste à côté, du côté d'où il vient, sans avis.
 - Quoi qu'on bâtisse, pose ou déplace sur lui, il est poussé aussitôt à côté, même temps arrêté (`degager`), de préférence là d'où il peut encore aller partout. `placerJoueur`, appelé à l'ouverture, répare de même une partie enregistrée alors qu'il était dans un mur : passe toujours son résultat à `passerLeTemps`.
@@ -55,7 +56,6 @@ for (const g of gens(etat)) if (g.lieu !== 'dedans' || toitOuvert(g.maisonId)) d
 ### Pas géré
 
 - Les lieux à découvrir (ruines, tour, cercle de pierres) ne l'arrêtent pas, sauf la grotte, qui est dans la montagne. Le vieux pont se traverse.
-- Il n'y a pas de pose pour enjamber, ni pour marcher dans l'eau ou sur la glace : il marche, plus lentement dans le gué, à la même allure par-dessus la clôture.
 - Les bêtes ne s'écartent pas, et il passe à travers elles.
 - Au-delà de 80 m environ, le chemin est bon mais pas toujours le plus court.
 
@@ -79,6 +79,10 @@ if (o.ok) h = passerLeTemps(h, o.etat); else dire(o.raison);
 - **La carte** : chaque action a `nom` (« Couper », « Ramasser des branches »), `possible`, `raison` (une phrase, à montrer sous le bouton grisé), `donne` (`[['bois', 6]]`), `heures` de jeu une fois sur place. Si `tacheId` est là, c'est déjà demandé : montre `avancement` et un bouton pour arrêter.
 - Arbre : couper chez soi, ramasser des branches partout. Rocher : casser chez soi, ramasser des pierres partout. Buisson : ramasser des baies l'été et l'automne, débroussailler chez soi. Souche : arracher. N'appelle plus le `debroussailler` ni l'`enleverSauvage` immédiats du modèle dans ces parties.
 - **Annuler** : `annulerTache(etat, tacheId)`. `annulerOrdres` seul ne suffit pas : la chose reste désignée, et il y reviendrait de lui-même.
+- **Herbes et sol** (tout ce que les alertes conseillent se touche) :
+  - hautes herbes : « Faucher pour la paille » (`faucher`), « Ramasser des graines » (`graines`) ; fougère : « Déterrer des racines » (`racines`), faucher ; roseaux : faucher, « Couper de l'osier » (`osier`). Le roseau et l'herbe sèche donnent de la paille : ils couvrent un toit comme celle du blé.
+  - sol nu, par un appui long : `actionsSur(etat, { point })`. Bord de l'eau : `argile`, `sable`, `osier`. Pré : `faucher`, `graines`. Bois : `racines`. Marais : `osier`, `faucher`. Vide ailleurs.
+  - `trouverOu(etat, ressource)` : `{ cible, x, y }`, l'endroit touchable le plus proche de chez soi, ou null. `cible` se passe à `actionsSur`. Les alertes `nourriture`, `toit` et `feu` portent déjà ce point dans `ou` : un toucher sur l'alerte doit y mener la vue.
 - **Un endroit s'épuise** : après 4 branches, 3 pierres ou 4 baies, l'action est refusée, `raison` dit « On a déjà tout ramassé ici : reviens dans 3 jours. » et `revient` donne ce nombre. Il se regarnit en 4 à 8 jours selon la chose (`REGARNIR`, `donnees/travaux.ts`). Ramassé à moitié, il propose le reste.
 - **À mesure** : les branches, les baies et la moisson s'ajoutent à la bande pendant le travail, pièce par pièce ; le bois d'un arbre, d'un coup à la fin.
 - **Pendant le travail** : `ouvrageDuJoueur(etat)` rend `{ phrase, genre, avancement?, tacheId?, ou, suite }`, ou null. `tachesMarquees(etat)` donne tout ce qui est désigné, à marquer sur la carte.
@@ -94,7 +98,7 @@ if (o.ok) h = passerLeTemps(h, o.etat); else dire(o.raison);
 - **Arbre que l'on abat** : `tachesMarquees(etat)` donne `tache.sauvageId` (ou `exterieurId`) et `abattage`, dès le premier coup : `{ debout, entaille, ebranche, debite, angle }`. Cache alors l'arbre du décor. `debout` : `creerArbreEntame(type, entaille, …)`. Sinon : `creerArbreCouche(type, { ebranche, debite, … })` tourné de `angle`. Pour un rocher, `creerRocherExploite(avancement, …)`.
 - **Fini** : l'arbre quitte `sauvagesDuBloc` (ou `etat.exterieurs`), une souche paraît dans `marquesAuSol`, un tas dans `stocks`. Tout cela à la même minute.
 - **Ce qui se ramasse, à montrer au sol** : `aRamasserAuPied(etat, sauvage)` rend `{ ressource, part, quantite }`, ou null. `part` va de 1 (rien de pris) à 0 (tout est pris), puis revient d'un coup à 1 après quelques jours.
-  - Tous les arbres sauvages ont des branches, en toute saison. Tous les rochers ont des pierres, sauf l'hiver. Tous les vrais buissons (`estBuisson`) ont des baies, l'été et l'automne seulement. Hors saison, `part` vaut 0 : ne montre rien. Fougères, herbes et roseaux : null. Les arbres et rochers plantés par le joueur n'ont rien.
+  - Tous les arbres sauvages ont des branches, en toute saison. Tous les rochers ont des pierres, sauf l'hiver. Tous les vrais buissons (`estBuisson`) ont des baies, l'été et l'automne seulement. Hors saison, `part` vaut 0 : ne montre rien. Fougères, herbes et roseaux : null ; `fauchee(etat, sauvage)` dit la part déjà coupée (0..1), pour les dessiner plus courts. Les arbres et rochers plantés par le joueur n'ont rien.
   - À relire quand `etat.simulation.ramasses` change de référence, et au changement de saison (`climatDe(etat).saison`). Pas à chaque image.
 - **Souche** : `creerSouche(type, 1 - reste, graine)`. Elle grise en 24 jours puis reste jusqu'à ce qu'on l'arrache. `genre: 'terre_nue'` s'efface avec `reste`. La souche ne retient pas l'essence de l'arbre.
 - **À terre** : les `stocks` de genre `sol` ; `creerTas(ressource, graine, quantité / 8)` si `estTas(ressource)`, `creerBaluchon` pour `baluchon`.
@@ -111,7 +115,7 @@ if (o.ok) h = passerLeTemps(h, o.etat); else dire(o.raison);
 
 - Pousser un rocher (`deplacer_rocher`) existe dans les règles, mais pas dans la carte : il faut aussi choisir où.
 - La souche n'empêche pas de bâtir dessus, et reste alors sous la maison.
-- Il n'enjambe pas de clôture pour travailler, contrairement à une promenade.
+- Il n'enjambe pas de clôture pour travailler. Seule exception : enfermé par une clôture basse sans portail, il l'enjambe pour en sortir.
 - L'arbre couché ne barre pas le chemin, et ne pousse pas de côté ce qui l'entoure.
 
 ## Brancher les champs
@@ -125,6 +129,8 @@ const t = trierChamp(etat, cases, culture);     // à chaque mouvement du doigt 
 const r = creerChamp(etat, cases, culture);     // au lever du doigt, même règle. r.parcelleId, r.avis si des cases ont été laissées
 ```
 - **Où** : cases de 1 m peintes, sur sa terre seulement, 4 m² au moins, 400 au plus. Refusés, avec leur phrase : terre d'un autre, champ déjà là, eau et roche, chemin peint ou pont, moins de 50 cm d'un mur, arbre ou rocher, objet posé. Une clôture et un épouvantail ne gênent pas. `raison` se montre près du doigt.
+- **Trop tard** : `t.tard` est une phrase quand le champ ne serait pas semé tout de suite (« Trop tard cette année, le gel prendrait ce blé : il ira le bêcher et le semer au printemps, dans 28 jours. »). Montre-la pendant le tracé ; `creerChamp` la rend dans `avis`. Ne dis « ton personnage ira le bêcher et le semer » que si `avis` est absent. Il ne sème jamais de lui-même un champ que le gel prendrait.
+- **Un sol peint sur un champ** : `champsSous(etat, casesPinceauSol(…))` rend les mètres carrés pris, à dire au joueur. Ils reviennent si l'on enlève le sol, l'objet ou la maison.
 - **Aide au tracé** : `jours`, ce qu'une récolte nourrit une personne (le blé demande un feu) ; `graines`, ce qu'il faudra semer, à comparer à `quantiteDe(etat, 'graines_plants')`. Conseille 80 m² de légumes et 120 m² de blé la première année : avec un feu, cela nourrit une personne jusqu'au printemps.
 - **Toucher un champ** : nom de `champs(etat)[i].culture`, `phase`, travail en cours. Bouton « S'en occuper » : `ordonner(etat, ID_JOUEUR, { genre: 'champ', parcelleId })`. Refus en une phrase : rien à faire, pas la saison, pas de graines, pas d'outil.
 - **Trop tard pour semer** : l'ordre est refusé (« Trop tard pour semer du blé : il ne sera pas mûr avant le gel. »). Propose « Semer quand même » : le même ordre avec `risque: true`.
@@ -142,13 +148,14 @@ const r = creerChamp(etat, cases, culture);     // au lever du doigt, même règ
 
 ### (c) Page Royaume
 
+- `recolte` est vide quand le gel doit tout prendre : ne promets rien.
 - `champs(etat)` : `mur` pour « Mûr dans N jours », absent si le gel passera avant (`perdu` : « Le gel viendra avant »). `recolte` : ce qu'il donnerait en l'état. `raison` : pourquoi rien ne s'y fait.
 
 ### Règles et limites
 
 - Blé : semé au printemps ou en été, 18 jours. Légumes : printemps ou été, 10 jours. Le gel tue tout ce qui n'est pas moissonné ; mûr, un champ attend 12 jours.
 - Oiseaux : un dixième de la récolte environ sans épouvantail (`OISEAUX`), le jour, hors de l'hiver.
-- Un chemin peint, un objet posé ou une maison dont les murs sont levés prend la place des cases, sans retour, même si on l'annule ensuite. Une souche ne gêne pas.
+- Un chemin peint, un objet posé ou une maison dont les murs sont levés prend la place des cases ; elles reviennent quand on les dégage. Sous 4 m², le champ disparaît pour de bon. Une souche ne gêne pas.
 
 ## Brancher le morceau 3 : le jeu entier
 
@@ -158,17 +165,21 @@ const r = commencer(etat, { nom? });            // à l'ouverture d'un pays, à 
 Sans effet si c'est fait. Un pays du palier `recolte` garde tout : personnage, stocks, champs, souches ; pas de second baluchon ; ce qui est bâti est fini, et ne rend rien si on le démolit. `besoinsActifs(etat)` devient vrai.
 **Répit** : un pays déjà entamé a dix jours, ou jusqu'aux premiers légumes du printemps s'il est tard dans l'année, pendant lesquels faim et froid gênent sans affaiblir. L'alerte `repit` le dit. Un pays neuf n'en a pas besoin.
 
-**Ce qui est un chantier** : maisons, hutte, meubles, feux, objets du dehors, plantations. **Ce qui reste gratuit et immédiat** : murs libres, clôtures et haies, sols et chemins, ponts, portails (`IMMEDIATS`). Tracer, déplacer et annuler se font comme avant, avec les commandes du modèle.
+**Ce qui est un chantier** : maisons, hutte, meubles, feux, objets du dehors, plantations. **Ce qui reste gratuit et immédiat** : murs libres, clôtures et haies, sols et chemins, ponts, portails (`IMMEDIATS`). Tracer et annuler se font comme avant, avec les commandes du modèle.
 
 ### (a) Interface
 
 - **Jauges** (`etat.simulation.personnes`, celle dont l'`id` est `ID_JOUEUR`) : `besoins.faim`, `.sommeil`, `.froid`, `.repos` (0 tout va, 1 à bout), `sante` et `moral` (1 au mieux).
 - **Alertes** : `alertes(etat)`, une fois par seconde. Les graves toujours visibles. Ce sont elles qui sauvent un débutant : `nourriture`, `toit`, `feu`, `bois`, `provisions`, `gel:`, `oiseaux:`.
+- **La première maison** : `maisonConseillee(etat)` rend `{ l, h, mur, toit, sol, porte, fenetre, meubles, materiaux, jours, phrase }` : 3 mètres sur 3, bois et paille. Propose-la au départ, toute tracée ou en gabarit. Seul, elle prend 6 jours d'ouvrage (24 minutes à ×1) quand tout est là ; avec un ouvrier 3 jours, avec deux 2. Une 5 × 4 : 10, 5 et 4 jours. Une 6 × 5 : 13, 7 et 5.
+- **Le devis d'un chantier** : `devisChantier(etat, id)` rend `{ materiaux: [{ ressource, voulu, reste, enReserve, manque }], heures, jours }`, ce qui est livré et bâti déduit, toutes étapes comprises. À montrer à la place de `devisMaison` dès que le chantier existe, et après un agrandissement (seul le supplément reste). `manqueEnTout(etat)` : les mêmes lignes pour tous les chantiers ensemble, le plus gros d'abord.
+- **Déplacer une maison** : `peutDeplacerMaison(etat, id)` avant de montrer la poignée. Une maison bâtie ne se déplace ni ne se tourne plus ; de simples piquets, si. Si on le fait quand même, l'ancienne est démolie au bout de six heures et la nouvelle est à rebâtir.
+- **Ordres à la suite** : par défaut, les travaux s'ajoutent dans l'ordre où on les demande ; manger, dormir et aller passent tout de suite. `{ file: false }` remplace tout. La nuit, et dès qu'un besoin presse, il s'interrompt, puis reprend.
 - **Un chantier touché** : `chantierDe(etat, id)` : `nom` de l'étape, `avancement`, `materiaux` (`voulu`, `apporte`), `raison`. Boutons : « Bâtir » `ordonner(etat, ID_JOUEUR, { genre: 'chantier', chantierId: id })` et « En priorité » `prioriser(etat, id, 3)`. Les matériaux y sont portés tout seuls.
 - **Ordres sur soi** : `{ genre: 'manger' }`, `{ genre: 'dormir' }`. Garnir le feu : `{ genre: 'porter', ressource: 'bois', de, vers }`, où `de` et `vers` sont des `id` de `stocks(etat)` (le feu est de genre `foyer`). Tout cela se fait aussi sans ordre, au bon moment.
 - **Conseiller un modèle** : `faisable(etat, { genre, type })` rend `{ possible, raison? }`. `genre` : `mur`, `cloison`, `sol`, `toit`, `porte`, `fenetre`, `meuble`, `exterieur`. À montrer sur les cartes du tiroir ; rien n'est interdit, le chantier attendrait. Seul, on sait faire `volet_bois`, `porte_planches`, murs de `bois` ou de `torchis`, toit de `chaume`. Garde `volet_bois` comme fenêtre par défaut (`session.styles`), et passe toujours le `style` à `poserOuvertureAuPoint` : sans lui, le modèle choisit une fenêtre à croisillons, qui demande du verre.
 - **Démolir** : la moitié des matériaux revient, six heures de jeu plus tard. D'ici là, annuler ne coûte rien.
-- **Lettres** : `lettres(etat)` ; une nouvelle dont `lue` est faux : annonce « Une lettre t'attend », et `lireLettre(etat, id)` à l'ouverture. Trois lettres : bon de terrain (400 m², au premier matin après le début), première moisson et première maison (100 m² chacune).
+- **Lettres** : `lettres(etat)` ; une nouvelle dont `lue` est faux : annonce « Une lettre t'attend », et `lireLettre(etat, id)` à l'ouverture. Quand elles viennent : voir « Lettres et terrain ».
 - **Dépenser les bons** : pinceau du terrain avec `devisAchat(etat, cases)` pendant que le doigt peint (`offerts`, `resteDuBon`, `pieces`, `assez`, `raison`) et `acheterTerrain(etat, cases)` au lever, À LA PLACE de `devisTerrain` et `agrandirTerrain`. Solde : `etat.simulation.terrainOffert`.
 
 ### (b) Moteur
@@ -177,8 +188,9 @@ Sans effet si c'est fait. Un pays du palier `recolte` garde tout : personnage, s
 - **Hutte** : `creerHutte(graine, { avancement: chantierDe(etat, id)?.avancement ?? 1, modele })`.
 - **Meuble ou objet encore en chantier** : absent de sa place, à montrer en transparence. Pendant l'étape `ouvrage`, on le fabrique au point `x`, `y` du chantier ; à l'étape `pose`, il y attend, puis `gens` a le travail `poser`.
 - **Feu** : `feux(etat)` rend `{ objetId, etat: 'allume' | 'garni' | 'vide', plein }`. `creerFeuDeCamp` ou l'âtre flambe si `allume`.
+- **Couché** : `x`, `y` et `angle` sont ceux du lit ; sous une hutte, ceux de la hutte, et `abri` donne son identifiant : dessine-le dessous, caché par les branches.
 - **Gens** : `dessin` porte déjà la bonne pose : `marteler`, `scier` ou `becher` selon l'étape du chantier, `dormir_lit`, `manger_debout`, `chauffer`, `grelotter`, `fatigue`. `signe` : `{ besoin: 'faim' | 'froid' | 'sommeil' | 'repos', grave }`, à dessiner au-dessus de la tête, absent quand tout va.
-- **Messager** : une personne de plus dans `gens`, `statut: 'libre'`, qui arrive à pied, remet et repart. Rien de spécial à faire.
+- **Messager** : une personne de plus dans `gens`, `statut: 'libre'`, qui arrive à pied, remet sa lettre face à face et repart. Rien de spécial à faire : poses et phases sont dans `dessin`.
 - **Fréquence** : `gens` à chaque image. `chantiers`, `champs`, `feux`, `tachesMarquees`, `alertes` : quand `etat.simulation` change et au plus quelques fois par seconde.
 
 ### (c) Page Royaume
@@ -196,11 +208,19 @@ Sans effet si c'est fait. Un pays du palier `recolte` garde tout : personnage, s
 | Une fenêtre à verre, un meuble de planches | `faisable` avant, `raison` du chantier après |
 | Plus d'outil | alerte `outil` ; il en taille un en bois tout seul |
 
-Mesuré sur 40 pays, première année : sans régler aucune priorité, personne ne tombe à bout. En ne regardant que tous les quatre jours non plus. Celui qui abandonne tout au bout de cinq jours tombe à bout de forces en hiver, sans mourir, et se relève au printemps.
+Mesuré sur 40 pays, première année, avec les seuls gestes de l'écran, en bâtissant la maison conseillée (l'hiver commence le jour 38) :
+
+| Le joueur | Maison couverte avant l'hiver | Santé |
+|---|---|---|
+| suit les alertes et met la maison en priorité | 40 sur 40, vers le jour 19 | jamais sous 86 % |
+| ne règle aucune priorité, malgré l'alerte | 32 sur 40, vers le jour 34 | 31 restent au-dessus de 60 % |
+| en plus, ne regarde que tous les quatre jours | 29 sur 40, vers le jour 36 | 27 restent au-dessus de 60 % |
+
+Les autres ont froid quelques jours, sans mourir. L'alerte `toit` doit donc rester bien visible : c'est elle qui fait la différence.
 
 ### Coût et limites
 
-- Règles : 0,01 ms par image en moyenne, 0,1 ms dans 99 images sur 100, quelques millisecondes au pire. `trierChamp` sur 400 cases : 1,5 ms. `alertes` : 0,3 ms.
+- Règles : 0,03 ms par image en moyenne, 0,15 ms dans 99 images sur 100, une quinzaine de millisecondes au pire. `gens` : 0,04 ms. `trierChamp` sur 400 cases : 1,5 ms. `alertes` et `manqueEnTout` ensemble : 1,5 ms, jusqu'à 9 : une fois par seconde, jamais à chaque image.
 - Des murs libres que l'on referme en maison redeviennent un chantier : ils avaient été gratuits.
 - Un sol changé dans une maison finie est gratuit, comme dehors.
 
@@ -208,6 +228,58 @@ Mesuré sur 40 pays, première année : sans régler aucune priorité, personne 
 
 - `passerLeTemps` (modèle) ne crée pas de pas d'annulation. « Annuler » ne défait jamais ce que les gens ont fait. Le contenu d'une réserve enlevée tombe à terre.
 - Un pas vaut une minute de jeu ; dix petits appels à `avancer` donnent exactement la même chose qu'un grand.
+
+## Brancher les ouvriers
+
+Au palier complet seulement. Avant les familles (étape 4), ceux qu'on engage sont des **journaliers de passage** : il en vient un quand on peut le loger et le nourrir.
+
+### (a) Interface
+
+- **Qui se présente** : alerte `journalier:<id>` (« Guillot, paysan, cherche du travail : va lui parler. »), avec `ou` et `personneId`. Dans `gens(etat)`, `venue` vaut `aller`, `attendre` ou `repartir`. Il attend 40 heures de jeu près du babillard, ou du joueur s'il n'y en a pas. Laissé sans réponse, il repart, et le suivant tarde davantage.
+- **Pourquoi personne ne vient** : `attrait(etat)` rend `{ pret, places, vivres, phrase }`. `phrase` se montre telle quelle dans l'onglet Gens.
+- **Carte d'une personne, en Agir** :
+  - journalier (`venue` présent, pas `repartir`) : `nom`, `metier`, bouton « Engager » : `engager(etat, id, { salaire? })`. `salaire` en pièces par jour, 0 par défaut : nourri et logé. Trop loin de lui, c'est refusé ; avec `aller: true`, le personnage va d'abord lui parler et l'engage en arrivant (`r.avis` le dit). C'est ce que doit faire le bouton ;
+  - à sa solde (`statut: 'solde'`) : `phrase`, `contrat: { salaire, payes, plainte? }`, `reglerSalaire(etat, id, n)`, `payer(etat, id, jours)` si `contrat.salaire`, `ceQuOnDoit(etat, id)`, `renvoyer(etat, id)` ;
+  - ordres : les mêmes demandes que pour le joueur, avec l'id de la personne. Trop loin, `avis` le dit et l'ordre attend ; bouton « Aller le lui dire » : `prevenir`. `annulerOrdres(etat, id)` ;
+  - chaque jour : `donnerConsignes(etat, id, [{ travaux, zone?, parcelleId? }])`, dans l'ordre d'importance. `BOUQUETS` donne des listes prêtes (« Couper du bois », « Tenir les champs », « Bâtir »…), `TRAVAUX_A_CONFIER` le détail, dont le nom est `TRAVAUX[g].nom`. `reglerAutonomie(etat, id, oui)` : prend-il aussi le reste ?
+- **La paie** se fait seule chaque jour tant qu'il y a des pièces. Au début, nourri et logé suffit ; vendre au marchand donne de quoi payer.
+- **S'il est mal traité** : alerte `plainte:<id>` (« Aubin n'est pas payé et travaille mal : paie-le, ou il partira dans 3 jours. »), grave le dernier jour, puis `depart:<id>`. Causes : pas payé depuis un jour, faim, grand froid, plus de deux nuits dehors, à bout de forces.
+- **Le babillard**, objet du dehors `babillard`. Sa carte : `babillard(etat, objetId)` rend `{ avis, intendant?, aClouer }` ; chaque avis a `etat` (`a_afficher`, `affiche`, `a_retirer`), `travaux` en clair, `pris` (noms), `permanent`, `priorite`, `bras`, `metier?`.
+  - Préparer : `preparerAvis(etat, objetId, { travail: { travaux, zone?, parcelleId? }, permanent?, priorite?, bras?, metier? })`, avec les mêmes `BOUQUETS`. Sans zone, il vaut à `BABILLARD.zone` mètres autour. Pas de bouton « changer » : retire, puis prépare.
+  - **Un coin choisi au doigt**, pour un avis comme pour un ordre permanent : `zone: zoneAuDoigt(centre, bord)`, du point touché à celui où le doigt se lève (5 à 60 m). `aFaireDans(etat, { travaux, zone })` dit combien de choses à faire s'y trouvent, à montrer pendant le geste.
+  - Il ne vaut qu'une fois cloué. Le personnage y va de lui-même s'il n'a pas d'ordre ; bouton « Aller l'afficher » : `ordonner(etat, ID_JOUEUR, { genre: 'afficher', babillardId })`.
+  - `retirerAvis(etat, avisId)` ; `nommerIntendant(etat, objetId, personneId | null)` : quelqu'un à sa solde cloue à la place du joueur.
+- **Page Royaume, onglet Gens** : habitants (`statut` autre que `libre`) avec `metier`, `contrat`, `phrase` ; de passage : ceux qui ont `venue` (aujourd'hui la page ne lit que `visite`, le messager). En tête, `attrait(etat).phrase` et `couchages(etat)`.
+
+### (b) Moteur
+
+- `gens(etat)` rend tout le monde ; la tenue suit le métier (`personne`), et reste la même quand on l'engage. Le journalier arrive et repart à pied par le bord du pays.
+- Poses nouvelles : `lire` devant le panneau, `marteler` pour clouer. `signe` au-dessus de ses gens comme du joueur ; `contrat.plainte` mérite aussi un signe.
+- Le panneau : `creerBabillard(graine, { avis: feuilles(etat, objetId) })`. À repeindre quand `etat.simulation.avis` change de référence.
+- Il manque une fiche `babillard` dans `src/donnees/mobilier.ts` (2 m sur 1,5) et sa ligne dans `src/donnees/recettes.ts` : `babillard: { par: 'objet', ...RECETTES_OBJETS.babillard! }` (5 bûches, 0,75 jour).
+
+### Règles
+
+- **Il en vient un** à partir du jour 3, hors de l'hiver, le matin, tous les quatre jours au plus (deux s'il y a une feuille au babillard), s'il reste une place (`couchages` : lits sous un toit, une place par terre dans une maison sans lit, huttes) et assez de vivres pour chacun, lui compris : quatre jours au printemps et au début de l'été, de quoi tenir jusqu'aux récoltes suivantes ensuite.
+- **Il fait seul** ce que ferait le joueur : tâches désignées, champs, chantiers, rangement, feu, chacun selon son métier ; puis sa vocation. Il mange sur les réserves, garde le même lit, se chauffe au feu commun. On n'entretient qu'un feu par maison habitée.
+- **Portes** : ses gens entrent chez lui, même la nuit. Une porte que le joueur barre lui-même les arrête, sauf s'ils ont leur lit derrière.
+- **Avis** : il ne le prend que s'il y a à faire, et s'il connaît le métier demandé. Ponctuel, la feuille s'en va une fois le travail fait ; permanente, elle reste.
+- Tout est dans `donnees/embauche.ts`.
+
+### Mesures, coût et limites
+
+- Pays 1 à 6, deux années, avec un ou deux ouvriers : la santé ne descend pas sous 96 %. Compte environ 130 m² de légumes ou de blé de plus par bouche. Le premier vient d'ordinaire au printemps de la deuxième année ; dès la première si l'on a deux huttes et des vivres au printemps.
+- Coût des règles par image, à ×1 (machine chargée) : 0,04 ms seul, 0,09 à cinq, 0,13 à dix ; 4 ms dans une image sur cent à dix, une trentaine au pire quand plusieurs cherchent leur chemin. `gens` : 0,1 ms à dix. `alertes` : 5 ms à dix, une fois par seconde.
+- Pas encore : apprendre un métier, porter à deux, avis payés pour des gens d'ailleurs.
+
+## Brancher le marchand ambulant
+
+Au palier complet. Il passe les jours 4 et 10 du printemps, de l'été et de l'automne. Il entre à 4 h, arrive vers 9 h, tient son étal jusqu'à 17 h et repart. Nombres : `donnees/commerce.ts`, exportés par `MARCHAND`.
+
+- **Interface** : `commerce: { lire: lireCommerce, echanger, nourriture: nourritureApres }` remplit `SourceCommerce` tel quel. `lireCommerce(etat)` rend `{ date, dans, la, raison?, pieces, bourse, vendre, acheter, achetes }`. `compter(vendre, acheter, vue.achetes)` donne le compte exact, abondance d'un échange à l'autre comprise : à prendre à la place de celui de `marchand.ts`. `echanger` refuse avec une phrase ; `avis` prévient quand la vente laisse moins de six jours de vivres.
+- **Aller le voir** : `ordonner(etat, ID_JOUEUR, { genre: 'prevenir', personneId })`. Alerte `marchand`, la veille puis pendant qu'il est là, avec `ou` et `personneId`.
+- **Moteur** : une personne de plus dans `gens`, tenue `marchand`, `etal` : `aller`, `tenir` ou `repartir`. Quand il tient étal, `halte` donne le centre où poser `creerHalteMarchand(graine, { temps })`, sans la tourner : la place (`EMPRISE_HALTE`, 4,8 m sur 4,8) est libre, dehors, au sec et hors des champs. Il se tient déjà à `PLACE_MARCHAND`, tourné vers le client ; « Aller le voir » arrête le joueur à `PLACE_CLIENT`. Sans place à 14 m, ou si l'on bâtit dessus, `halte` est absent : il reste debout, seul. Ce n'est pas un objet de la partie, on passe à travers. En route, il marche seul, sans charrette.
+- **Règles** : il achète aux trois quarts de la valeur, vend un quart plus cher ; moitié prix au-delà de 20 de la même chose dans un passage ; 120 pièces, plus ce qu'on lui achète ; six sortes de choses, les mêmes pour un pays et un jour donnés. Ce qu'on vend quitte les réserves aussitôt, ce qu'on achète est posé à ses pieds. `bilan.vendu` et `bilan.achete`.
 
 ## Trois sortes de gens
 
@@ -220,10 +292,10 @@ Mesuré sur 40 pays, première année : sans régler aucune priorité, personne 
 Au départ le joueur est seul, sans famille. Il pourra se marier quand d'autres familles seront arrivées (étape 4) : `parente` garde la place.
 
 **Ce que fait une personne, dans cet ordre :**
-1. ses **besoins vitaux** (faim, sommeil, froid, repos). Sous un ordre, elle tient plus longtemps (`SEUILS_ORDRE`), puis s'interrompt et reprend l'ordre ensuite ;
+1. ses **besoins vitaux** (faim, sommeil, froid, repos). Sous un ordre, elle tient un peu plus longtemps (`SEUILS_ORDRE`), mais dort la nuit quand elle en a besoin ; l'ordre reprend ensuite. Qui a froid sans feu bâtit d'abord le foyer commandé ;
 2. ses **ordres directs** (`ordonner`), en file, faits une fois ;
 3. ses **ordres permanents** (`donnerConsignes`), une liste suivie chaque jour jusqu'à nouvel ordre : le premier travail de la liste qui a quelque chose à faire ;
-4. les avis du **babillard** (étape 3) ;
+4. les avis du **babillard** le plus proche, pour ses gens (voir « Brancher les ouvriers ») ;
 5. les **tâches désignées** restantes (`designer`, `designerZone`, champs, rangement) si `autonome` ;
 6. sa **vocation** : la routine de son métier (`donnees/vocations.ts`), à ses heures. Le personnage du joueur, lui, attend.
 
@@ -233,15 +305,13 @@ Au départ le joueur est seul, sans famille. Il pourra se marier quand d'autres 
 
 ## Prévu, pas encore fait
 
-- **Obéissance** (étape 3) : à la solde, on obéit si l'on est payé (`contrat`) et pas à bout. Sinon on travaille mal, puis on s'en va, après avoir prévenu le joueur, avec un délai lisible.
-- **Babillard** (étape 3) : objet du dehors `babillard`. Plusieurs possibles, chacun pour sa zone (`BABILLARD.zone`) ; chacun va au plus proche. Un `Avis` est un travail décrit comme un ordre permanent, ponctuel ou quotidien, avec priorité, métier, bras voulus, salaire, et qui s'en charge (`pris`). Le joueur prépare ses avis quand il veut (`a_afficher`) ; ils ne se voient des autres qu'une fois cloués, au babillard même, par son personnage ou par la personne de confiance qui le tient (`intendants`). Clouer, changer, retirer est une tâche comme une autre, prioritaire pour l'intendant. Pas de gestion à distance. Point d'accroche : `travailAffiche` (`ordres.ts`). Dessin : `avisAffiches(etat, objetId)` donne le nombre de feuilles.
 - **Familles indépendantes** (étape 4) : `statut: 'libre'`, leur vocation, leurs réserves à elles, les offres payées lues au babillard.
 - **Autres lettres** : le messager peut porter d'autres `Lettre.genre` (nouvelles, commandes, impôts du seigneur).
 
 ## Chantiers
 
 L'état du jeu contient ce que le joueur VEUT (maisons tracées, meubles et objets posés) ; la simulation retient ce qui est FAIT (`faits`, `batis`). Le joueur trace, pose, étire et annule avec les commandes habituelles du modèle, sans rien appeler de plus.
-- **Quand le temps passe**, ce qui manque devient un chantier. Ce qui est en trop est démoli au bout de six heures de jeu (`DELAI_DEMOLITION`) et rend la moitié de ses matériaux, jamais le travail ; ce qui fut bâti gratuitement ne rend rien. D'ici là, annuler ne coûte rien. L'ancien mur tient tant que le nouveau n'est pas monté ; une maison rouverte garde tout jusqu'à ce qu'on la referme. Agrandir une maison garde ce qui est bâti et ne demande que le reste. Déplacer ne coûte rien.
+- **Quand le temps passe**, ce qui manque devient un chantier. Ce qui est en trop est démoli au bout de six heures de jeu (`DELAI_DEMOLITION`) et rend la moitié de ses matériaux, jamais le travail ; ce qui fut bâti gratuitement ne rend rien. D'ici là, annuler ne coûte rien. L'ancien mur tient tant que le nouveau n'est pas monté ; une maison rouverte garde tout jusqu'à ce qu'on la referme. Agrandir une maison garde ce qui est bâti et ne demande que le reste. Une maison bâtie ne se déplace plus.
 - **Maison** : dix étapes, les mêmes que les dessins (`ETAPES_CHANTIER`) : piquets, fondations, murs à mi-hauteur, murs finis, charpente, début du toit, toit, portes, fenêtres, sols. Le devis de `src/economie`, inchangé, est partagé entre elles ; les piquets ne demandent que du travail. Une étape sans objet (maison sans fenêtre) est passée, mais compte toujours parmi les dix. Elle arrête une fois les murs finis (`estDebout`, étape 4), abrite une fois le toit posé (`estCouverte`, étape 7) ; aux étapes 8 et 9 le dessin en finit les pans et le faîte.
 - `etapeMaison(etat, maisonId)` : `{ numero, etape, nom, fraction, avancement, finie, dessin }`, ou null. `dessin` se donne tel quel à `creerMaisonEnChantier(plan, dessin)`. Une maison sans chantier est à l'étape 10, `finie: true` : dessine-la par `creerMaison`.
 - **Meuble** : fabriqué près du bois, puis porté et posé, une fois la maison couverte. Un feu et un objet du dehors se font sur place.
@@ -260,11 +330,20 @@ L'état du jeu contient ce que le joueur VEUT (maisons tracées, meubles et obje
 - Quand il reste moins de quatre jours de vivres, récolter passe devant tout le reste.
 - **On récolte à mesure** : ce qu'on ramasse et ce qu'on moissonne tombe à terre au fil du travail. Interrompu par l'hiver ou par un ordre, on garde ce qui est fait. Un arbre et un rocher, eux, ne donnent qu'à la fin.
 - **Tas à terre** : douze charges au plus (`CHARGES_PAR_TAS`, `donnees/travaux.ts`), tout compris ; la suivante commence un tas à côté, du même côté des murs et hors des chemins si possible. On vide le plus proche d'abord, et on finit de se charger au tas voisin.
+- **Un feu par personne** : seul celui où l'on vit est garni, jamais ceux des maisons vides ; leur bois peut être repris.
 - **Le feu** : par temps froid, un feu qui baisse passe avant tout autre ouvrage, et qui a froid devant des feux vides va d'abord y porter du bois.
 
 ## Lettres et terrain
 
-- Le jour 2 à 8 h, puis après la première moisson et la première maison bâtie, à deux jours d'écart au moins, un messager entre dans le pays, rejoint le joueur, lui remet une lettre et repart. C'est une personne `libre` de plus dans `gens`.
+- Trois lettres au plus, à deux jours d'écart au moins, portées par le messager, une personne `libre` de plus dans `gens`.
+  1. **Bon de terrain** (400 m²) : à 8 h, le lendemain du jour où la première maison est couverte (ou une demeure creusée). Sans toit, le dixième jour. Dans un pays d'avant la caravane, rien ne change : au premier matin.
+  2. **Première moisson** (100 m²).
+  3. **Première maison** (100 m²) : la première bâtie avec ses propres matériaux. Ni celle de l'installation, ni une maison montée avec la caravane.
+- **Ce qu'on voit.** Il sort de la brume, au bord du pays connu (180 m au plus), marche jusqu'au joueur, lui remet la lettre et repart par où il est venu.
+  - Le joueur dort, ou il ne peut pas le joindre : il attend devant sa porte. Après 30 heures, il laisse la lettre et s'en va.
+  - La remise dure 12 minutes de jeu (2 s à ×1). Le joueur s'arrête, puis reprend ce qu'il faisait. `dessin` est prêt des deux côtés : poses `donner` et `recevoir`, même `phase`, `objetPorte: 'lettre'`, tournés l'un vers l'autre. Le moteur n'a rien de spécial à faire.
+  - Phrases : « T’apporte une lettre », « T’attend avec une lettre », « Te remet une lettre », « S’en retourne ». `visite.etape` : `aller`, `remettre`, `repartir`.
+- La lettre n'est dans `lettres(etat)`, et le bon dans `terrainOffert`, qu'une fois le geste fini : c'est là que l'interface l'annonce. Avant, l'alerte `messager` dit qu'il arrive, avec l'endroit (`ou`).
 - `lettres(etat)` : `{ id, de, titre, texte, surface, lue, jour }`. `lireLettre(etat, id)` rend l'état où elle est lue.
 - `devisAchat(etat, cases)` pendant que le doigt peint, `acheterTerrain(etat, cases)` au lever, À LA PLACE de `devisTerrain` et `agrandirTerrain` : le bon paie d'abord les cases les plus chères, les pièces le reste. Solde : `etat.simulation.terrainOffert`.
 
@@ -305,3 +384,100 @@ L'état du jeu contient ce que le joueur VEUT (maisons tracées, meubles et obje
 - Un champ ajouté au contrat doit être lu dans `sauvegarde.ts`, sinon il est perdu au rechargement. Ce fichier ne doit rien importer du modèle, qui l'appelle.
 - Dans un pas, on REMPLACE les éléments des listes de `Monde`, on ne les modifie jamais.
 - Toute ressource qui entre ou sort passe par `noter`. Aucun hasard : à égalité, l'ordre des listes décide.
+
+## Brancher les ouvrages au mètre
+
+**Inactif par défaut.** Tant que `simulation.ouvrages` est absent, murs libres, clôtures, portails, ponts et sols peints restent immédiats et gratuits. `activerOuvrages(etat)`, une fois après `commencer`, le met en route : tout ce qui est déjà tracé est tenu pour bâti (et ne rendra rien si on l'efface). Il n'y a pas de retour en arrière. Fichiers : `troncons.ts` (géométrie et lecture), `ouvrages.ts` (chantiers), réglages `OUVRAGES` dans `donnees/chantiers.ts`.
+
+**Interface.** Aucun geste ne change : on trace, le chantier s'ouvre seul.
+- Pendant le tracé : `devisAuMetre(etat, { genre, type, modele?, largeur? }, quantite)` (matériaux, heures, jours) et `faisable(etat, { genre, type })`. Genres : `mur_libre`, `muret`, `poteaux`, `trace`, `portail`, `chemin`, `pont`. Mètres, mètres carrés pour un chemin, pièces pour un portail.
+- Chose touchée : `ouvragesDe(etat, idOuPoint)` rend les identifiants de ses chantiers. Un mur : l'identifiant de la maison ou de l'enceinte ; un sol : le point touché. Puis `chantierDe`, `devisChantier`, `prioriser`, et `ordonner(etat, qui, { genre: 'chantier', chantierId })`.
+- Une maison peut avoir deux chantiers : le sien, et `<id>/murs` pour ses murs libres.
+- Annuler temps arrêté ne coûte rien. Temps en marche, on a six heures (`DELAI_DEMOLITION`), puis la moitié des matériaux est rendue à terre.
+
+**Moteur et dessin.** Chaque fonction rend `null` quand il n'y a rien de spécial : dessine alors comme aujourd'hui.
+- `troncons(etat, id)` : maison ou enceinte (murs libres et ses portes), clôture, pont. Des tronçons `a`→`b` dans le monde, avec `de` (mètres depuis le début) et `etat` : `fait`, `en_cours` (`part` faite), `a_faire` (piquets et cordeau), `pousse` (haie basse, `part` : sa taille). Pour un pont, `pont` est la structure et `tablier` son sol.
+- `solsDehors(etat)` : `poses`, à dessiner à la place de `etat.dallages`, et `traces`, ce qui n'est que prévu.
+- `bientotDemolis(etat)` : ce qu'on a effacé et qui est encore debout (facultatif).
+- Il faut redessiner quand `simulation.ouvrages` ou le `fait` d'un chantier change, pas à chaque image.
+- Sols peints DANS une maison finie : c'est un chantier de la maison, étape `sols`, `transforme`. Le registre compte des mètres carrés, pas des cases : montre l'ancien sol jusqu'à la fin de l'étape.
+
+**Page Royaume.** `chantiers(etat)` donne ces chantiers avec les autres ; `ouvrage` porte le nom et la mesure (« Mur : bois », 12 m sur 40). `genre` peut valoir `mur`, `trace`, `pont` ou `sol`. Sans étape à montrer : une seule barre, `avancement`.
+
+**Règles.**
+- On avance morceau par morceau (1 m, ou 1 m² de sol). Fait, il sert aussitôt : un mètre de mur arrête, un mètre de clôture aussi, un mètre carré de chemin se marche. Le reste n'existe pas : on passe par les trous.
+- Un pont ne se traverse que fini, tablier compris. Il se bâtit depuis la rive où est le joueur.
+- Une haie plantée n'arrête personne pendant dix jours ; arrachée, elle ne rend rien.
+- Les matériaux s'apportent par tranches de dix heures d'ouvrage : le tas suit le travail.
+- Changer de matière : l'ancien reste jusqu'au nouveau, mètre par mètre, puis rend sa moitié.
+- Fermer un enclos bâti en maison donne ses murs à la maison ; ôter un mur d'une maison les rend à l'enclos. Rien n'est payé deux fois.
+- Sans portail, celui qui ferme un enclos finit du dehors.
+
+## Brancher les meubles : ranger, vendre, acheter
+
+**Inactif par défaut.** `activerMobilier(etat)`, une fois après `commencer`. Fichier `mobilier.ts`, réglages `MOBILIER` dans `donnees/commerce.ts`.
+
+**Interface.**
+- Fiche d'un meuble : `rangerMeuble(etat, id)` ; `peutRanger(etat, id)` dit pourquoi non ; `prixDuMeuble(etat, id)` ; `ameliorer` existe déjà.
+- `reserveDeMeubles(etat)` : les meubles rangés (nom, place, prix, `sorti`) et la place sous chaque toit.
+- `ressortirMeuble(etat, id, point, angle)` : le même geste que poser un meuble neuf ; quelqu'un le porte à sa place.
+- Onglet Commerce : `lireCommerce(etat).meubles`, puis `acheterMeuble(etat, id)` et `vendreMeuble(etat, id)` (posé ou rangé). Il faut être près de lui.
+
+**Moteur et dessin.** Rien de nouveau : un meuble rangé n'est plus dans `etat.meubles`, un meuble ressorti est un chantier à l'étape `pose`. Les meubles de l'étal ne se dessinent pas.
+
+**Règles.**
+- Rangé, un meuble ne compte ni comme lit, ni comme réserve, ni pour le confort. Ce qu'il contenait est posé à terre.
+- Un toit garde 35 % de sa surface. Pas de maison couverte, pas de rangement, donc pas d'achat.
+- Un feu est bâti sur place : ni rangé, ni vendu. Le chat et le chien non plus.
+- Le marchand reprend à la moitié de la valeur au plus, selon le soin de l'ouvrage, dans la limite de sa bourse. Il vend le neuf 30 % plus cher que fait chez soi.
+- Il apporte trois meubles, selon la saison (tables et sièges au printemps, réserves et lits en automne) et la valeur du domaine (`richesseDe`, `niveauDuMarchand`).
+- Une vente ne s'annule pas : « annuler » ramène le meuble dans le plan, mais il est à refaire.
+
+## Lire sans jamais planter
+
+Toutes les lectures de l'écran passent par `lectures.ts` : une faute se dit une fois dans la console et la lecture rend « rien » (liste vide, `null`, 0). Dans un essai, `lecturesSeveres(true)` la laisse passer. Une lecture voit ce qu'on vient de poser, temps arrêté : `devisChantier` et `manqueEnTout` connaissent déjà le chantier.
+
+## La caravane du départ
+
+`caravane(etat)` : `{ objetId?, x, y, angle, reste, plein }`, `reste` et `plein` de la forme `ChargeCaravane` du dessin. Charge : 16 m de mur, 14 m² de plancher, 14 m² de toit, 1 porte, 2 fenêtres, 1 lit. Une maison de 4 × 3 m en prend 14, 12 et 12.
+- C'est un objet posé (`charrette`, identifiant `caravane`), qui garde aussi 60 unités de nourriture, de graines et d'outils au sec. Enlevée, ses pièces restent à prendre au même endroit.
+- `devisTrace(etat, plan)` : `caravane` (ce qu'elle donne), `materiaux` (en plus seulement), `heures`, `jours`, et `phrase` toute prête. `maisonConseillee(etat)` est la maison du lot tant qu'il est entier (`fenetres` : combien).
+- Pièces : murs `bois`, plancher `bois`, toit `chaume` ou `bardeaux`, porte `porte_planches`, fenêtre `volet_bois`, lit `lit_planches`. Un autre matériau se paie comme d'habitude.
+- Tracer réserve, effacer rend. Monter prend 30 % du temps de bâtir, et passe avant la file d'ordres.
+- Un pays ancien la reçoit à l'ouverture (`placerJoueur`), une seule fois, s'il n'a aucune maison couverte.
+
+## La première année
+
+- `vivres(etat)` : jours en réserve, `enTerre`, `voulu`, `manque`, `aSemer` (m²), `delai` (jours pour semer). Conseil : `CHAMP.parPersonne`, 100 m² de légumes par personne, semés au printemps et ressemés en été.
+- `avantHiver(etat, maison)` pendant le tracé : `phrase` si elle ne sera pas prête avant l'hiver.
+- Un champ mûr, et des légumes à semer quand les vivres ne suffisent pas, passent avant une mise en priorité et avant la file d'ordres. Priorité basse sur le champ : il attend.
+- `ordonner(etat, qui, demande, { devant: true })` : avant ses autres ordres, qui suivront. `{ file: false }` : tout de suite, à la place des autres.
+
+## Brancher la montagne
+
+**Inactif par défaut.** `activerMontagne(etat)`, une fois après `commencer` ; va aux pays déjà créés. Fichiers `roche.ts` (lecture), `montagne.ts` (règles), réglages dans `donnees/montagne.ts`.
+
+**Interface.**
+- Montagne touchée : `actionsRoche(etat, point)` : `prospecter`, `galerie` (« Ouvrir une mine »), `carriere`, `salle` (« Creuser une demeure »), avec `possible` et `raison`. Vide : ce n'est pas la montagne, ou c'est inactif.
+- `prospecter` : `ordonner(etat, qui, { genre: 'prospecter', point })`. La réponse est l'alerte `roche`, et les filons connus sont dans `filons(etat)` (`raison` s'il faut un mineur).
+- Les trois autres ouvrent un pinceau. Pendant le geste, `trierRoche(etat, forme, cases)` : `bonnes`, `refusees`, `raison`, `devis`, `donne`. Au relâcher, `creuser(etat, forme, cases)` rend `chantierId`. Galerie : `casesGalerie(points)` donne ses cases le long du trait.
+- C'est un chantier comme un autre (`roche-N`) : `devisChantier`, `prioriser`, `ordonner(… { genre: 'chantier', chantierId })`. L'arrêter : `annulerCreusement(etat, id)`.
+- Demeure finie : `meublerDemeure(etat, { type, point, angle?, meubleId? })` au lieu de `poserMeuble` et `deplacerMeuble`, qui refusent la montagne.
+- Pierre taillée : `reglerTaille(etat, blocs)`, la réserve à garder. Il faut un tailleur de pierre.
+
+**Moteur et dessin.** `roche(etat)`, ou `null` si c'est inactif. Toujours le MÊME objet tant que rien ne change : compare la référence.
+- `carriere` : le masque que `dessinerCarriere` et `tailleDepuisMasque` attendent.
+- `galeries` (cases), `etais` (milieu et direction), `bouches` (pour `dessinerEntreeMine`, tournées vers dehors, `de` : mine ou demeure).
+- `demeures` : cases et meubles, dès la première case creusée (`enCours` tant qu'elle est trop petite pour qu'on y vive). `bouches` ne donne qu'une porte : là où on l'a ouverte. `murs` : les autres bords donnant dehors, maçonnés, qui arrêtent comme un mur. Galeries et demeures se montrent comme une maison au toit ouvert, et se cachent de même ; les gens dedans aussi.
+- `projets` : cases qui restent, et `front`, la case attaquée avec sa part faite (`part` : 0,25, 0,5, 0,75 ou 1 ; absent avant le premier quart).
+
+**Règles.**
+- On part du pied de la montagne, sur son terrain ou contre ce qui est creusé, jusqu'à 40 m. La roche elle-même ne s'achète pas.
+- On avance case par case ; ouverte, une case se marche aussitôt. Galerie : 4 h 30, 2 pierres, 2 bûches d'étais toutes les 2 cases. Carrière : 7 h 24, 6 pierres, 1 bûche toutes les 4 cases, sur tout son front. Salle : 6 h, 3 pierres, 4 cases au moins, et une porte (6 bûches). Temps d'une personne du métier ; seul et sans métier, c'est plus long.
+- Sans métier : pierre, charbon, fer. Le reste demande un mineur, ou un carrier pour les pierres. Or, argent et pierres précieuses ne se reconnaissent qu'avec un mineur.
+- La roche use les outils deux fois plus vite. Rien ne s'effondre.
+- Une demeure loge comme une maison ; sans feu, on y sent 60 % du froid du dehors.
+
+## Les visiteurs
+
+`activerVisiteurs(etat)`, éteint par défaut ; `visiteursActifs(etat)`. Éteint : ni journalier, ni marchand, ni phrase qui en parle, `lireCommerce` rend `null` et les avis se refusent. Le messager vient toujours.

@@ -4,7 +4,8 @@ import { envPourHeure } from '../env';
 import { rectangle } from '../formes';
 import { rendreScene } from '../pipeline';
 import { herbe } from '../textures';
-import { creerExterieur } from '../exterieur';
+import { creerExterieur, creerTrace } from '../exterieur';
+import { nappeEau } from '../nature/outils';
 import { creerMaison } from '../maison';
 import { creerMeuble } from '../meubles';
 import { placer } from '../volume';
@@ -13,7 +14,7 @@ import { maison } from '../../style/scenes';
 import { MEUBLES } from '../../donnees/meubles';
 import { NIVEAUX } from '../../donnees/niveaux';
 import { creerAlea } from '../alea';
-import { GRANDEUR as G, apparenceDe, centreAuSol, creerAuraJoueur, type OptionsPersonne, type Personne, type Pose, IDS_POSES, IDS_ROLES, POSES, ROLES, type Role, creerPersonnage, dansLeMonde, dessinerCouverture, dessinerPoutre, habitant, usagesDe } from '.';
+import { GRANDEUR as G, apparenceDe, centreAuSol, creerAuraJoueur, type OptionsPersonne, type Personne, type Pose, FRANCHISSEMENT, phaseEnjamber, IDS_POSES, IDS_ROLES, POSES, ROLES, type Role, creerPersonnage, dansLeMonde, dessinerCouverture, dessinerPoutre, habitant, usagesDe } from '.';
 
 /** Planches de contrôle, chargées par scripts/planche-personnages.mjs ; absent de la page du jeu. */
 
@@ -325,10 +326,41 @@ function enchainements(): Planche {
   };
 }
 
+/** Le gué, la rivière gelée et la clôture basse. */
+function passages(echelle: number): Planche {
+  const hiver = { ...HIVER, neige: 0 };
+  const eau = (y: number, c: Climat): ObjetScene => ({ couche: 'sol', dessiner: (ctx, env) => nappeEau(ctx, env, { forme: rectangle(7.15, y, 14.6, 1.9), graine: 4 }, c) });
+  // La nappe garde un trou d'eau au milieu : ici, la glace porte partout.
+  const glace: ObjetScene = { couche: 'sol', dessiner(ctx) { ctx.fillStyle = 'rgba(190,214,230,0.92)'; ctx.fillRect(4.5, 5.75, 5.3, 1.15); } };
+  const objets: ObjetScene[] = [eau(1.45, ETE), eau(6.35, hiver), glace];
+  const textes: Texte[] = [
+    { x: 7.15, y: 0.25, t: 'Passer à gué : un cycle, puis d’autres gens', taille: 0.2 },
+    { x: 7.15, y: 5.15, t: 'Sur la rivière gelée', taille: 0.2 },
+    { x: 7.15, y: 7.6, t: 'Enjamber une clôture basse : s’appuyer, passer une jambe, puis l’autre', taille: 0.2 },
+  ];
+  const ph = [0, 0.25, 0.5, 0.75];
+  const autres = ['paysanne', 'marchand', 'moine', 'bucheron'] as const;
+  objets.push(eau(3.7, ETE));
+  ph.forEach((phase, i) => {
+    objets.push(gens(JOUEUR, 1 + i * 1.65, 1.45, 0, { pose: 'marcher_gue', phase }), gens(JOUEUR, 1 + i * 1.65, 6.35, 0, { pose: 'marcher_glace', phase, hiver: true }));
+    objets.push(gens(qui(autres[i]!, 5 + i), 8 + i * 1.7, 1.45, 0, { pose: 'marcher_gue', phase }), gens(qui(autres[i]!, 5 + i), 8 + i * 1.7, 6.35, 0, { pose: 'marcher_glace', phase, hiver: true }));
+    objets.push(gens(qui((['vachere', 'dame', 'garde', 'enfant'] as const)[i]!, 9 + i), 1.4 + i * 3.3, 3.7, [0.5, 1.6, 3.4, 5.2][i], { pose: 'marcher_gue', phase: phase + 0.1 }));
+  });
+  [[JOUEUR, 'cloture_piquets', 8.9], [qui('servante', 5), 'muret_pierre', 11]].forEach(([p, type, y]) => {
+    [0.04, 0.17, 0.31, 0.48, 0.67, 0.8, 0.97].forEach((t, i) => {
+      const x = 1.35 + i * 2 - (t - 0.5) * 0.7;
+      objets.push(...creerTrace(type as string, [{ x, y: (y as number) - 0.75 }, { x, y: (y as number) + 0.75 }], { graine: 3, modele: 0 }));
+      objets.push(gens(p as Personne, x + (t - 0.5) * FRANCHISSEMENT, y as number, 0, { pose: 'enjamber', phase: phaseEnjamber((t - 0.5) * FRANCHISSEMENT), objetPorte: null }));
+    });
+  });
+  return { l: 14.3, h: 12, echelle, objets, textes };
+}
+
 /** Plusieurs planches l'une sous l'autre. */
 export const SERIES: Record<string, () => Planche[]> = {
 joueur: () => [joueur(ETE, 13.5, 80), joueur(ETE, 23, 80), joueur(HIVER, 13.5, 80), joueur(ETE, 13.5, 32), joueur(HIVER, 13.5, 32), joueur(ETE, 23, 32)],
   humeurs: () => [humeurs(80), humeurs(32)],
+  passages: () => [passages(100), passages(32)],
   'saisons-nuit': () => [saison(ETE, 13.5), saison(HIVER, 13.5), saison(ETE, 23, true), saison(HIVER, 20.6, true)],
 };
 
@@ -341,6 +373,7 @@ export const PLANCHES: Record<string, () => Planche> = {
   joueur: () => joueur(ETE, 13.5, 80),
   enchainements,
   humeurs: () => humeurs(80),
+  passages: () => passages(100),
   soixante: () => soixante(84),
   'soixante-taille-reelle': () => soixante(32),
   vie: () => vie(110),

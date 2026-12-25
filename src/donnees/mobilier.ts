@@ -402,6 +402,19 @@ export const MOBILIER = {
     modeles: [{ nom: 'Nef de fer et de verre' }, { nom: 'Serre à lanternon' }, { nom: 'Voûte aux cercles de plomb' }],
   },
   // ---------------------------------------------------------------- Réserves d'extérieur
+  babillard: {
+    nom: 'Babillard',
+    categorie: 'mobilier',
+    niveau: 1,
+    mode: 'pose',
+    rayon: 1.1,
+    rayonPied: 0.6,
+    l: 2,
+    h: 1.5,
+    hauteur: 2,
+    modeles: [{ nom: 'Auvent de bardeaux' }, { nom: 'Auvent de chaume' }],
+    notice: 'Affiche ici tes travaux : tes gens viennent les lire.',
+  },
   epouvantail: {
     nom: 'Épouvantail',
     categorie: 'mobilier',

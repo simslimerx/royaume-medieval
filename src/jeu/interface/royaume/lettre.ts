@@ -5,11 +5,23 @@ import { bouton, h } from '../dom';
 import { type LettreRecue, lireCourrier } from './donnees';
 import { icone } from '../icones';
 
+/** Pourquoi l'on est là : lu une fois en arrivant, puis relu depuis la page Royaume. */
+export const ARRIVEE = {
+  id: 'arrivee', titre: 'Mon arrivée',
+  texte: [
+    'Tu as quitté ton village au dernier dégel. La terre de ton père ne pouvait plus nourrir tout le monde, et elle est revenue à ton aîné.',
+    'Tu as chargé sur une charrette ce que tu as pu bâtir de tes mains pendant l’hiver : des pans de mur, des planches, de quoi couvrir un toit, une porte, deux volets et un lit.',
+    'On dit qu’ici, le seigneur laisse la terre à qui la fait vivre. Te voilà arrivé. Il n’y a encore rien : tout est à faire.',
+  ],
+} as const;
+
 /** Une lettre ouverte, sur son parchemin. Elle montre ce que la simulation a écrit ; ce qui change l'état passe par les fonctions données. */
 export interface VueLettre {
   element: HTMLElement;
   /** Ouvre cette lettre, ou la première qui n'est pas lue ; faux s'il n'y a rien à lire. */
   ouvrir(etat: EtatJeu, id?: string): boolean;
+  /** Le récit de l'arrivée. `bouton` : ce que dit le seul bouton. */
+  raconter(bouton: string): void;
   fermer(): void;
 }
 
@@ -36,28 +48,37 @@ export function creerVueLettre(o: OptionsLettre): VueLettre {
   const element = h('div', 'voile voile-lettre');
   element.hidden = true;
   element.addEventListener('click', (e) => { if (e.target === element) o.ferme(); });
+  const montrer = (titreDit: string, sous: string | null, paragraphes: readonly string[], signature: string | null, sceau: SVGElement, pied: (HTMLElement | null)[], principal: HTMLElement): void => {
+    const titre = h('h2', '', titreDit);
+    titre.id = 'titre-lettre';
+    const texte = h('div', 'texte-lettre', ...paragraphes.map((p) => h('p', '', p)), signature ? h('p', 'signature-r', signature) : null);
+    texte.tabIndex = 0;
+    const boite = h('article', 'parchemin', h('span', 'sceau-r', sceau), h('header', '', titre, sous ? h('p', '', sous) : null), texte, h('footer', '', ...pied));
+    boite.setAttribute('role', 'dialog');
+    boite.setAttribute('aria-modal', 'true');
+    boite.setAttribute('aria-labelledby', titre.id);
+    element.replaceChildren(boite);
+    element.hidden = false;
+    indiquerSuite(texte);
+    principal.focus({ preventScroll: true });
+  };
+  const raconter = (mot: string): void => {
+    const b = bouton('principal', o.ferme, mot);
+    montrer(ARRIVEE.titre, null, ARRIVEE.texte, null, icone('maison'), [b], b);
+  };
   return {
-    element,
+    element, raconter,
     ouvrir(etat, id) {
+      if (id === ARRIVEE.id) {
+        raconter('Refermer');
+        return true;
+      }
       const courrier = lireCourrier(etat);
       const l = id === undefined ? courrier.find((x) => !x.lue) : courrier.find((x) => x.id === id);
       if (!l) return false;
-      const titre = h('h2', '', l.titre);
-      titre.id = 'titre-lettre';
-      const texte = h('div', 'texte-lettre', ...l.texte.map((p) => h('p', '', p)), h('p', 'signature-r', l.de));
-      texte.tabIndex = 0;
       const aChoisir = !!l.reste;
       const principal = aChoisir ? bouton('principal', () => { o.ferme(); o.choisirTerrain(); }, 'Choisir ma terre') : bouton('principal', o.ferme, 'Refermer la lettre');
-      const boite = h('article', 'parchemin', h('span', 'sceau-r', icone('royaume')),
-        h('header', '', titre, h('p', '', `Reçue : ${l.date}`)), texte,
-        h('footer', '', l.surface ? encadreBon(l) : null, principal, aChoisir ? bouton('plus-tard', o.ferme, 'Plus tard : le bon ne se perd pas') : null));
-      boite.setAttribute('role', 'dialog');
-      boite.setAttribute('aria-modal', 'true');
-      boite.setAttribute('aria-labelledby', titre.id);
-      element.replaceChildren(boite);
-      element.hidden = false;
-      indiquerSuite(texte);
-      principal.focus({ preventScroll: true });
+      montrer(l.titre, `Reçue : ${l.date}`, l.texte, l.de, icone('royaume'), [l.surface ? encadreBon(l) : null, principal, aChoisir ? bouton('plus-tard', o.ferme, 'Plus tard : le bon ne se perd pas') : null], principal);
       if (!l.lue) o.lue(l.id);
       return true;
     },

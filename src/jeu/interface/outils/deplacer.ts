@@ -4,6 +4,7 @@ import {
 } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
 import { projeter } from '../../../modele/geometrie';
+import { peutDeplacerMaison } from '../lectures';
 import type { EtatJeu } from '../../contrat';
 import type { Choisie } from '../selection';
 import type { Session } from '../session';
@@ -34,6 +35,8 @@ export function essaiDeplacer(s: Session, base: EtatJeu, cible: Choisie, d: Vec,
   switch (cible.genre) {
     case 'maison':
     case 'piece': {
+      const p = peutDeplacerMaison(base, cible.maisonId);
+      if (!p.possible) return { r: { ok: false, raison: p.raison! } };
       const a = aimanterDeplacement(base, { maisonId: cible.maisonId }, d, options);
       return { r: deplacerMaison(base, cible.maisonId, a.d), aimants: a.aimants, fantomes: decales(base, { genre: 'maison', maisonId: cible.maisonId }, d) };
     }

@@ -1,5 +1,6 @@
 import type { MobilierPose, MobilierTrace, TexteLibre } from '../../donnees/mobilier';
 import type { ObjetScene, Vec } from '../contrat';
+import type { FeuilletAffiche } from '../chantiers/babillard';
 import type { EtatFeu } from '../meubles/outils';
 
 /** Ce que reçoit une fonction de dessin d'objet posé : elle dessine autour de (0, 0), sans rotation. */
@@ -14,6 +15,8 @@ export interface DemandePose {
   plein?: number;
   /** Brasero éteint : bûches neuves prêtes, ou cendres froides seules. Absent = il brûle la nuit. */
   feu?: EtatFeu;
+  /** Babillard : ses feuilles clouées, ou leur nombre. Absent = aucune. */
+  feuilles?: number | readonly FeuilletAffiche[];
   /** Surface à écrire du modèle choisi, si l'objet en a une, et ce que le joueur y a écrit. */
   surface?: TexteLibre;
   texte?: string;

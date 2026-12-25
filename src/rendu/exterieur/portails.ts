@@ -8,6 +8,7 @@ import type { EtatOuverture } from '../maison/vantaux';
 import { PALETTE, alpha, assombrir, eclaircir, varierDe } from '../palette';
 import { planches } from '../textures';
 import { biseau, bomber, ombreContact, ombreSuspendue, ombreVolume } from '../volume';
+import { type MorceauBati, cran, longueur } from './au-metre';
 import { enneiger } from './neige';
 
 /**
@@ -61,7 +62,7 @@ const decorDe = (c: CloturePortee, modele: number): Decor => {
 };
 /** Haies : les dessins 1 et 2 passent sous une arche taillée. */
 const arche = (type: string, modele: number): boolean => type === 'haie' && entier(modele, 3) > 0;
-const coteePoteau = (type: string, largeurCloture: number): number => {
+export const coteePoteau = (type: string, largeurCloture: number): number => {
   const [k, min, max] = famille(type).taille;
   return Math.max(min, Math.min(max, k * largeurCloture));
 };
@@ -87,7 +88,7 @@ function pointEn(pts: readonly Vec[], s: number): Vec {
   }
   return { ...pts[0]! };
 }
-function entre(pts: readonly Vec[], { de, a }: Portion): Vec[] {
+export function entre(pts: readonly Vec[], { de, a }: Portion): Vec[] {
   const res = [pointEn(pts, de)];
   let s = 0;
   for (let i = 0; i + 1 < pts.length; i++) {
@@ -133,7 +134,7 @@ export function percer(type: string, largeurCloture: number, trace: readonly Vec
 
 // ---------------------------------------------------------------- Poteaux et arche
 
-function peindrePoteau(ctx: Ctx, c: CloturePortee, x: number, t: number, cote: number, grille: boolean): void {
+export function peindrePoteau(ctx: Ctx, c: CloturePortee, x: number, t: number, cote: number, grille: boolean): void {
   const f = famille(c.type);
   const g = c.graine * 7 + cote * 3 + 40;
   const [h1, h2] = [hacher(g, 1), hacher(g, 2)];
@@ -332,14 +333,16 @@ const HAUTEURS: Record<string, number> = { palissade: 1.8, grille_fer: 1.55, hai
  * Battant d'un portail, entre les bords `a` et `b` de son passage (`percer`, ou `portailsPlaces` du modèle), seul et avec son ombre : à
  * refaire à chaque cran. `etat.ouverture` va de 0 (fermé) à 1 (grand ouvert, un peu au-delà de l'équerre), du côté droit du tracé.
  * Sans état, il est ouvert, comme un portail neuf. `barree` : une barre en travers, portail fermé.
+ * `part` : portail en train de se monter (`partPortail`). Les poteaux d'abord, puis un vantail à la moitié, l'autre aux trois quarts.
  */
-export function creerBattant(c: CloturePortee, modele: number, a: Vec, b: Vec, etat: EtatOuverture = {}): ObjetScene {
+export function creerBattant(c: CloturePortee, modele: number, a: Vec, b: Vec, etat: EtatOuverture = {}, part = 1): ObjetScene {
   const r = repere(a, b);
   const decor = decorDe(c, modele);
   const v = Math.max(0, Math.min(1, etat.ouverture ?? 1));
   const deux = r.l > 1.5 || (decor === 'grille' && r.l > 1.05);
   const g = c.graine + 211;
-  const cotes = deux ? [-1, 1] : [hacher(g, 5) < 0.5 ? -1 : 1];
+  const toutes = deux ? [-1, 1] : [hacher(g, 5) < 0.5 ? -1 : 1];
+  const cotes = toutes.slice(0, part >= 1 ? 2 : cran(part) < 0.5 ? 0 : cran(part) < 0.75 ? 1 : 2);
   const L = deux ? r.l / 2 - 0.02 : r.l - 0.03;
   const e = EPAISSEUR[decor];
   const pose = cotes.map((cote, k) => ({ cote, angle: OUVERT * v * (deux && k ? 1 - 0.05 * Math.sin(v * Math.PI) : 1), x: cote * (r.l / 2 - 0.01) }));
@@ -347,7 +350,7 @@ export function creerBattant(c: CloturePortee, modele: number, a: Vec, b: Vec, e
     const q = rectangle(L / 2, 0, L, e * 0.8).map((u) => tourner(u, p.angle)).map((u) => ({ x: p.x + (p.cote > 0 ? -u.x : u.x), y: u.y }));
     return versDehors(r, p.cote > 0 ? q.reverse() : q);
   };
-  const barre = !!etat.barree && v < 0.01;
+  const barre = !!etat.barree && v < 0.01 && part >= 1;
   const objet: ObjetScene = {
     couche: 'exterieurBas',
     dessiner(ctx) {
@@ -378,4 +381,10 @@ export function creerBattant(c: CloturePortee, modele: number, a: Vec, b: Vec, e
   const m = r.l + 0.5;
   // Un battant qui bouge secoue sa neige : il en garde moins que la clôture.
   return enneiger(objet, { boite: { x0: r.milieu.x - m, y0: r.milieu.y - m, x1: r.milieu.x + m, y1: r.milieu.y + m }, graine: 1, force: 0.8 });
+}
+
+/** Part montée d'un portail : 1 s'il est fait (ou si rien ne se bâtit), 0 s'il n'est que prévu : pas de battant alors. */
+export function partPortail(bati: readonly MorceauBati[] | null | undefined, portail: Pick<PortailADessiner, 'ou'>): number {
+  const m = bati?.find((x) => x.famille === 'portail' && Math.abs(x.de + longueur(x) / 2 - portail.ou) < 0.75);
+  return !m || m.etat === 'fait' ? 1 : m.etat === 'en_cours' ? Math.min(0.99, m.part) : 0;
 }

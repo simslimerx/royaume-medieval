@@ -1,3 +1,4 @@
+import { indiquerSuite } from '../defilement';
 import { bouton, h } from '../dom';
 import { icone } from '../icones';
 
@@ -14,6 +15,7 @@ export function creerTiroir(fermer: () => void): Tiroir {
   croix.setAttribute('aria-label', 'Fermer');
   const tete = h('div', 'tete', h('span', 'prise'), titre, croix);
   const place = h('div', 'place');
+  indiquerSuite(place);
   const element = h('section', 'tiroir', tete, place);
   element.hidden = true;
 

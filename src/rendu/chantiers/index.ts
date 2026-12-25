@@ -20,6 +20,7 @@
  *   creerTasAuSol(ressource, quantite, graine)  petit tas à terre, pour toute ressource : un élément de plus à chaque charge déposée
  *   creerBranchesAuSol, creerPierresAuSol, creerBaiesDeBuisson(graine, { reste, rayon })   ce qu'on peut ramasser
  *   creerTerreNue(graine, { rayon, reste })     terre remuée qui reverdit (marque `terre_nue`)
+ *   creerCaravane(graine, { reste, plein })      le chariot du départ et sa maison en pièces, qui partent une à une ; `cleCaravane`
  *   creerTas(ressource, graine, plein), creerEchafaudage, creerEchelle, creerEtabli
  */
 export { type AvancementMaison, type EtapeChantier, type EtapeMaison, type OptionsChantier, avancementDe, avancementGlobal, creerMaisonEnChantier, etapeEnCours, etapesChantier, partPortes } from './maison';
@@ -28,8 +29,10 @@ export { CULTURES_DESSINEES, type CultureDessinee, type EtatChamp, type PhaseCha
 export { ESSENCES_ABATTUES, type OptionsArbre, creerArbreCouche, creerArbreEntame, creerBranchages, creerEntaille, creerFagots, creerSouche, creerStere } from './abattage';
 export { type OptionsRocherExploite, creerRocherExploite } from './carriere';
 export { type EtatFeu, type OptionsFeu, type OptionsHutte, creerFeuDeCamp, creerHutte, creerSiege } from './abri';
-export { type FeuilletAffiche, MARQUES_BABILLARD, type OptionsBabillard, creerBabillard } from './babillard';
+export { type FeuilletAffiche, MARQUES_BABILLARD, type OptionsBabillard, creerBabillard, marqueDe } from './babillard';
 export { type MatiereOutil, OUTILS_DESSINES, type OptionsOutil, type OutilDessine, type SorteGraines, creerBaluchon, creerLettre, creerOutil, creerSacGraines } from './outillage';
 export { CHARGES_MAX, type OptionsTerreNue, SORTES_TAS, type SorteTas, type TailleTas, chargeDUnVoyage, creerTasAuSol, creerTerreNue, paliersDeTas, quantiteDuPalier, sorteDeTas, tailleDeTas } from './recoltes';
 export { type OptionsRamassage, creerBaiesDeBuisson, creerBranchesAuSol, creerPierresAuSol, piecesQuiRestent } from './ramassage';
 export { type EspecePilleur, type OptionsPilleurs, PILLEURS, creerPilleurs, positionPilleur } from './pilleurs';
+export { EMPRISE_HALTE, PLACE_CLIENT, PLACE_MARCHAND, creerHalteMarchand } from './marchand';
+export { CHARGE_PLEINE, type ChargeCaravane, EMPRISE_CARAVANE, EMPRISE_CHARIOT, type OptionsCaravane, PLACE_DECHARGE, cleCaravane, creerCaravane, piecesDeCaravane } from './caravane';

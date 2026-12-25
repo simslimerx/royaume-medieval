@@ -28,15 +28,16 @@ afterEach(() => void vi.useRealTimers());
 type Tel = ReturnType<typeof telephone>;
 const etat = (t: Tel) => t.s.partie.etat;
 const autour = (t: Tel, p: { x: number; y: number }): void => void Object.assign(t.s.camera.vue, { cx: p.x, cy: p.y, echelle: 20 });
-const sur = (p: { x: number; y: number }, e = base): Tel => { const t = telephone(e); t.s.changerOutil('agir'); autour(t, p); t.toucher(p.x, p.y); return t; };
+const sur = (p: { x: number; y: number }, e = base): Tel => { const t = telephone(e); t.s.changerOutil('agir'); autour(t, p); t.s.toucherLong(t.px(p.x, p.y)); return t; };
 const ligne = (t: Tel, id: string) => t.s.recolte.lire()!.lignes.find((l) => l.id === id)!;
 /** Laisse passer des heures de jeu d'un coup. */
 const heures = (t: Tel, n: number): void => { t.s.partie.vivre(avancer(etat(t), n)); t.s.avancer(0.6); };
 
-describe('la petite carte', () => {
+describe('la barre roulante', () => {
   it('s’ouvre sur un arbre, avec ce qu’il donne et le temps qu’il faut, sans envoyer personne', () => {
     const t = sur(arbres[0]!);
-    expect(t.s.tiroir).toBe('recolte');
+    expect([t.s.roulette.ouverte, t.s.tiroir]).toEqual([true, null]);
+    expect(t.s.roulette.crans.map((c) => c.nom)).toEqual(['Couper', 'Ramasser des branches', 'Annuler']);
     const c = t.s.recolte.lire()!;
     expect(c.lignes.map((l) => [l.bouton, l.sorte])).toEqual([['Couper', 'proposee'], ['Ramasser', 'proposee']]);
     expect(c.lignes[0]!.detail).toMatch(/^Donne \d+ bûches · \d+ h de travail$/);
@@ -47,21 +48,78 @@ describe('la petite carte', () => {
     expect(t.s.affichage().marques).toEqual([]);
     expect([t.s.outil, t.s.promeneur.but()]).toEqual(['agir', null]);
   });
-  it('passe d’une chose à l’autre ; ailleurs, le toucher la referme sans déplacer personne', () => {
-    const t = sur(arbres[0]!);
+  it('un toucher simple nomme la chose et apprend le geste ; sur le sol, il y va', () => {
+    const t = telephone(base);
+    t.s.changerOutil('agir');
     autour(t, rocher);
     t.toucher(rocher.x, rocher.y);
-    expect(t.s.recolte.ouverte).toEqual({ sauvageId: rocher.id });
-    expect(t.s.recolte.lire()!.lignes.map((l) => l.bouton)).toEqual(['Casser', 'Ramasser']);
+    expect([t.s.roulette.ouverte, t.s.tiroir, t.s.promeneur.but()]).toEqual([false, null, null]);
+    expect(t.s.message?.texte).toMatch(/Tiens le doigt pour agir\.$/);
+    expect(t.s.recolte.contours()).toHaveLength(1);
+    for (let i = 0; i < 30; i++) t.s.avancer(0.1);
+    expect(t.s.recolte.contours()).toEqual([]);
     const [g] = gens(etat(t));
     autour(t, g!);
-    t.toucher(g!.x + 0.4, g!.y);
-    expect([t.s.tiroir, t.s.promeneur.but()]).toEqual([null, null]);
+    t.toucher(g!.x + 3, g!.y + 3);
+    expect(t.s.promeneur.but()).toBeTruthy();
+  });
+  it('se place près du doigt, jamais dessous ni hors de l’écran, où que l’on touche', () => {
+    const t = sur(arbres[0]!);
+    const z = t.s.camera.zone;
+    for (const y of [z.y0 + 4, 200, 380, 520, z.y1 - 4]) for (const x of [z.x0 + 4, 120, 195, 300, z.x1 - 4]) {
+      t.s.roulette.fermer();
+      t.s.recolte.derouler({ sauvageId: arbres[0]!.id }, arbres[0]!, { x, y }, false);
+      const { place: p } = t.s.roulette;
+      expect(p.x >= z.x0 && p.x + p.l <= z.x1 && p.y >= z.y0 && p.y + p.h <= z.y1, `dans l’écran en ${x}, ${y}`).toBe(true);
+      expect(x > p.x && x < p.x + p.l && y > p.y && y < p.y + p.h, `pas sous le doigt en ${x}, ${y}`).toBe(false);
+    }
+  });
+  it('tenir, glisser, lever : le cran du milieu est lancé ; dehors ou sur Annuler, rien', () => {
+    const tenir = (glisse: { x: number; y: number }) => {
+      const t = telephone(base);
+      t.s.changerOutil('agir');
+      autour(t, arbres[0]!);
+      const p = t.px(arbres[0]!.x, arbres[0]!.y);
+      t.gestes.poser(1, p.x, p.y);
+      vi.advanceTimersByTime(600);
+      expect(t.s.roulette.ouverte).toBe(true);
+      for (let k = 1; k <= 8; k++) t.gestes.bouger(1, p.x + (glisse.x * k) / 8, p.y + (glisse.y * k) / 8);
+      const vise = t.s.roulette.visee!.id;
+      t.gestes.lever(1);
+      expect(t.s.roulette.ouverte).toBe(false);
+      return [vise, tachesMarquees(etat(t)).map((x) => x.tache.genre)];
+    };
+    expect(tenir({ x: 0, y: 38 })).toEqual(['ramasser', ['glaner']]);
+    expect(tenir({ x: 0, y: 300 })).toEqual(['+annuler', []]);
+    expect(tenir({ x: 190, y: 0 })[1]).toEqual([]);
+    // Lever sans avoir glissé la laisse ouverte : on choisit alors d'un toucher, ou l'on touche à côté.
+    const t = telephone(base);
+    t.s.changerOutil('agir');
+    autour(t, arbres[0]!);
+    const p = t.px(arbres[0]!.x, arbres[0]!.y);
+    t.gestes.poser(1, p.x, p.y);
+    vi.advanceTimersByTime(600);
+    t.gestes.lever(1);
+    expect(t.s.roulette.ouverte).toBe(true);
+    t.s.roulette.tourner(1);
+    t.s.roulette.lancer();
+    expect(tachesMarquees(etat(t)).map((x) => x.tache.genre)).toEqual(['glaner']);
+    t.s.toucherLong(p);
+    t.toucher(arbres[0]!.x, arbres[0]!.y);
+    expect([t.s.roulette.ouverte, tachesMarquees(etat(t)).length]).toEqual([false, 1]);
   });
   it('dit pourquoi on ne peut pas : au printemps, pas de baies', () => {
     const t = sur(buisson);
     expect(ligne(t, 'ramasser')).toMatchObject({ sorte: 'refusee', detail: expect.stringMatching(/saison/) });
     expect(ligne(t, 'debroussailler').sorte).toBe('proposee');
+  });
+  it('un refus se lit, et le choisir le redit sans rien demander', () => {
+    const t = sur(buisson);
+    t.s.roulette.viserId('ramasser');
+    expect(t.s.roulette.visee!.sorte).toBe('refusee');
+    t.s.roulette.lancer();
+    expect(t.s.message?.texte).toMatch(/saison/);
+    expect(tachesMarquees(etat(t))).toEqual([]);
   });
   it('un appui long sur un buisson n’ouvre plus le pinceau du terrain', () => {
     const t = telephone(base);
@@ -75,19 +133,19 @@ describe('la petite carte', () => {
     autour(t, arbres[0]!);
     t.toucher(arbres[0]!.x, arbres[0]!.y);
     expect([t.s.tiroir, t.s.promeneur.but(), tachesMarquees(etat(t))]).toEqual([null, null, []]);
-    expect(t.s.message?.texte).toMatch(/En Agir, touche cet arbre/);
+    expect(t.s.message?.texte).toMatch(/En Agir, tiens le doigt sur cet arbre/);
   });
   it('n’existe ni dans une partie qui ne fait que marcher, ni en Construire', () => {
     const r = placerJoueur(nouvellePartieCarte({ taille: 'moyenne', graine: 7 }));
     const t = sur(arbres[0]!, r.ok ? r.etat : base);
-    expect([t.s.tiroir, t.s.nature?.genre]).toEqual([null, 'sauvage']);
+    expect([t.s.tiroir, t.s.roulette.ouverte]).toEqual([null, false]);
     const u = telephone(base);
     u.s.changerOutil('jardin');
     u.s.ouvrir(null);
     autour(u, arbres[0]!);
     u.toucher(arbres[0]!.x, arbres[0]!.y);
     expect(u.s.tiroir).toBeNull();
-    expect(u.s.message?.texte).toMatch(/En Agir, touche cet arbre/);
+    expect(u.s.message?.texte).toMatch(/En Agir, tiens le doigt sur cet arbre/);
   });
 });
 
@@ -101,14 +159,14 @@ describe('demander, suivre, arrêter', () => {
     heures(t, 5);
     expect(ligne(t, 'couper').detail).toMatch(/^\d+ % fait$/);
     expect(t.s.recolte.travaux[0]!.part).toBeGreaterThan(0.2);
-    heures(t, 8);
-    // L'arbre est tombé : la carte se referme toute seule.
-    expect([t.s.tiroir, t.s.recolte.travaux]).toEqual([null, []]);
+    heures(t, 11);
+    // L'arbre est tombé : la barre se referme toute seule.
+    expect([t.s.roulette.ouverte, t.s.recolte.travaux]).toEqual([false, []]);
     expect(quantiteDe(etat(t), 'bois')).toBeGreaterThan(avant);
     const [souche] = etat(t).simulation!.marques;
     autour(t, souche!);
     t.s.nouvelleAction();
-    t.toucher(souche!.x, souche!.y);
+    t.s.toucherLong(t.px(souche!.x, souche!.y));
     expect(t.s.recolte.lire()).toMatchObject({ titre: 'Souche', lignes: [{ bouton: 'Arracher' }] });
   });
   it('un ordre s’arrête depuis la même carte', () => {
@@ -119,7 +177,7 @@ describe('demander, suivre, arrêter', () => {
     expect(tachesMarquees(etat(t))).toEqual([]);
     expect(ligne(t, 'couper').sorte).toBe('proposee');
   });
-  it('un second ordre passe d’abord ; le premier attend son tour, et la carte le dit', () => {
+  it('un second ordre attend son tour, et sa carte le dit', () => {
     const t = sur(arbres[0]!);
     t.s.recolte.faire('couper');
     heures(t, 3);
@@ -127,8 +185,9 @@ describe('demander, suivre, arrêter', () => {
     t.toucher(arbres[1]!.x, arbres[1]!.y);
     t.s.recolte.faire('ramasser');
     heures(t, 1);
+    expect(ligne(t, 'ramasser').detail).toBe('À faire ensuite');
     t.s.recolte.ouvrir({ sauvageId: arbres[0]!.id });
-    expect(ligne(t, 'couper').detail).toMatch(/% fait, il y reviendra$/);
+    expect(ligne(t, 'couper').detail).toMatch(/% fait$/);
   });
   it('ramasser jusqu’à l’épuisement : le refus dit quand revenir', () => {
     const t = sur(arbres[0]!);
@@ -160,16 +219,6 @@ describe('demander, suivre, arrêter', () => {
     heures(u, 24);
     const id = etat(u).exterieurs[0]!.id;
     expect(etat(u).simulation!.stocks.find((s) => s.objetId === id)!.contenu.bois).toBeGreaterThan(3);
-  });
-  it('un signe paraît au-dessus de lui quand il a besoin de quelque chose, pas quand il travaille', () => {
-    const t = sur(arbres[0]!);
-    t.s.recolte.faire('couper');
-    heures(t, 2);
-    expect(t.s.recolte.besoin).toBe(false);
-    const s = etat(t).simulation!;
-    t.s.partie.vivre({ ...etat(t), simulation: { ...s, personnes: s.personnes.map((p) => (p.id === ID_JOUEUR ? { ...p, refus: { phrase: 'On ne peut pas y aller.', pas: s.pas } } : p)) } });
-    t.s.avancer(0.6);
-    expect(t.s.recolte.besoin).toBe(true);
   });
   it('l’onglet Terrain désigne les buissons au lieu de les effacer', () => {
     const t = telephone(base);

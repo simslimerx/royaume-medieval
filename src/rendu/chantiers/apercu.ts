@@ -11,8 +11,9 @@ import { herbe } from '../textures';
 import { placer } from '../volume';
 import { creerExterieur } from '../exterieur';
 import { creerRocherSauvage } from '../nature';
-import { creerPilleurs, positionPilleur, type EspecePilleur, type Friche, type VueChamp, carreauxDuChamp, creerApercuChamp, creerBornage, creerCarreau, etatDuChamp, creerBaiesDeBuisson, creerBranchesAuSol, creerPierresAuSol, CULTURES_DESSINEES, type CultureDessinee, type EtatChamp, ESSENCES_ABATTUES, MARQUES_BABILLARD, OUTILS_DESSINES, creerArbreCouche, creerArbreEntame, creerBabillard, creerBaluchon, creerBranchages, creerChamp, creerFagots, creerFeuDeCamp, creerGerbes, creerHutte, creerLettre, creerMaisonEnChantier, creerOutil, creerRocherExploite, creerSacGraines, creerSiege, creerSouche, creerStere, creerTas, CHARGES_MAX, chargeDUnVoyage, creerTasAuSol, creerTerreNue, etapesChantier } from '.';
+import { type OptionsCaravane, creerCaravane, PLACE_CLIENT, PLACE_MARCHAND, creerHalteMarchand, creerPilleurs, positionPilleur, type EspecePilleur, type Friche, type VueChamp, carreauxDuChamp, creerApercuChamp, creerBornage, creerCarreau, etatDuChamp, creerBaiesDeBuisson, creerBranchesAuSol, creerPierresAuSol, CULTURES_DESSINEES, type CultureDessinee, type EtatChamp, ESSENCES_ABATTUES, MARQUES_BABILLARD, OUTILS_DESSINES, creerArbreCouche, creerArbreEntame, creerBabillard, creerBaluchon, creerBranchages, creerChamp, creerFagots, creerFeuDeCamp, creerGerbes, creerHutte, creerLettre, creerMaisonEnChantier, creerOutil, creerRocherExploite, creerSacGraines, creerSiege, creerSouche, creerStere, creerTas, CHARGES_MAX, chargeDUnVoyage, creerTasAuSol, creerTerreNue, etapesChantier } from '.';
 import { creerMeuble } from '../meubles';
+import { creerPersonnage } from '../personnages';
 
 /** Planches de contrôle, chargées par scripts/apercu-chantiers.mjs ; absent de la page du jeu. */
 
@@ -115,6 +116,47 @@ const ETATS_CHAMP: readonly [string, Omit<VueChamp, 'culture'>, Friche?, boolean
 ];
 
 const PLANCHES: Record<string, Planche> = {
+  // La fiche `babillard` : deux auvents, feuilles qui s'accumulent, couleur donnée ou choisie.
+  babillard: {
+    l: 3, h: 2.6, colonnes: 5, echelle: 120,
+    cases: () => {
+      const un = (o: Parameters<typeof creerExterieur>[4], graine = 5): ObjetScene[] => creerExterieur('babillard', 1.5, 1.25, 0, { graine, ...o });
+      const liste = [{ id: 'avis-1', permanent: true, presse: false }, { id: 'avis-4', permanent: false, presse: true }, { id: 'avis-7', permanent: false, presse: false }];
+      return [
+        ...[0, 1, 5, 12].map((n) => ({ titre: n ? `${n} feuille${n > 1 ? 's' : ''}` : 'Sans feuille', objets: un({ modele: 0, feuilles: n }) })), { titre: 'Feuilles de la simulation', objets: un({ modele: 0, feuilles: liste }) },
+        { titre: 'Auvent de chaume', objets: un({ modele: 1, feuilles: 5 }, 8) }, { titre: 'Couleur choisie', objets: un({ modele: 1, feuilles: 5, teinte: '#7d5a94' }, 8) }, { titre: 'Hiver', climat: 'hiver', objets: un({ modele: 0, feuilles: 5 }) }, { titre: 'Hiver, chaume', climat: 'hiver', objets: un({ modele: 1, feuilles: 5 }, 8) }, { titre: 'Nuit', heure: 23, objets: un({ modele: 0, feuilles: 5 }) },
+      ];
+    },
+  },
+  'touffes-fauchees': {
+    l: 1.9, h: 1.7, colonnes: 8, echelle: 120,
+    cases: () => (['herbes_hautes', 'fougere', 'roseaux'] as const).flatMap((type) => {
+      const nom = { herbes_hautes: 'Herbes', fougere: 'Fougère', roseaux: 'Roseaux' }[type];
+      const un = (fauchee?: number, modele = 0): ObjetScene[] => creerExterieur(type, 0.95, 0.8, 0, { graine: 7, modele, fauchee });
+      return [...[0, 0.25, 0.5, 0.75, 1].map((f) => ({ titre: `${nom} : ${String(f).replace('.', ',')}`, objets: un(f) })), { titre: 'Autre modèle : 1', objets: un(1, 1) }, { titre: 'Automne : 1', climat: 'automne', objets: un(1) }, { titre: 'Hiver : 1', climat: 'hiver', objets: un(1) }];
+    }),
+  },
+  marchand: {
+    l: 6, h: 5.2, colonnes: 3, echelle: 120,
+    cases: () => {
+      const halte = (g: number, gens = true, temps = 0.6): ObjetScene[] => en([...creerHalteMarchand(g, { temps }), ...(gens ? [placer(creerPersonnage({ graine: 4, role: 'marchand' }, { pose: 'attendre', phase: 0.2 }), PLACE_MARCHAND.x, PLACE_MARCHAND.y, PLACE_MARCHAND.angle), placer(creerPersonnage({ graine: 7, role: 'paysanne' }, { pose: 'attendre', phase: 0.5 }), PLACE_CLIENT.x, PLACE_CLIENT.y, PLACE_CLIENT.angle)] : [])], 2.75, 3);
+      return [{ titre: 'La halte du marchand', objets: halte(3) }, { titre: 'Sans les gens, l’âne regarde', objets: halte(3, false, 5) }, { titre: 'Automne', climat: 'automne', objets: halte(8) }, { titre: 'Neige légère', climat: 'redoux', objets: halte(3) }, { titre: 'Neige épaisse', climat: 'hiver', objets: halte(3) }, { titre: 'Nuit', heure: 23, objets: halte(3) }];
+    },
+  },
+  // La maison en pièces du départ, de la pleine charge au chariot vide.
+  caravane: {
+    l: 5.8, h: 6.4, colonnes: 4, echelle: 100,
+    cases: () => {
+      const un = (o: OptionsCaravane = {}, g = 3): ObjetScene[] => en(creerCaravane(g, o), 2, 3.6);
+      const moitie = { murs: 8, plancher: 7, toit: 10, fenetres: 1, lits: 0 };
+      const vide = { murs: 0, plancher: 0, toit: 0, portes: 0, fenetres: 0, lits: 0 };
+      return [
+        { titre: 'Pleine, le baluchon à côté', objets: [...un(), ...en(creerBaluchon(3), 4.4, 4.6)] }, { titre: 'Lit posé, murs entamés', objets: un({ reste: { murs: 11, lits: 0 } }) }, { titre: 'À moitié', objets: un({ reste: moitie }) }, { titre: 'Vide', objets: un({ reste: vide }) },
+        { titre: 'Bardeaux, autre exemplaire', objets: un({ couverture: 'bardeaux' }, 8) }, { titre: 'Automne', climat: 'automne', objets: un() }, { titre: 'Neige légère', climat: 'redoux', objets: un() }, { titre: 'Neige épaisse', climat: 'hiver', objets: un() },
+        { titre: 'Vide, sans l’âne, hiver', climat: 'hiver', objets: un({ reste: vide, ane: false }) }, { titre: 'Presque finie', objets: un({ reste: { murs: 1, plancher: 0.5, toit: 2, portes: 0, fenetres: 0, lits: 1 } }) }, { titre: 'Nuit', heure: 23, objets: un() }, { titre: "Nuit d'hiver", heure: 23, climat: 'hiver', objets: un({ reste: moitie }) },
+      ];
+    },
+  },
   // L'épouvantail de près, puis au champ ; les pilleurs posés, en l'air ; ce qu'ils laissent.
   epouvantail: {
     l: 2.2, h: 2, colonnes: 6, echelle: 150,

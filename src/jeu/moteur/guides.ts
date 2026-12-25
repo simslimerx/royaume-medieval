@@ -188,7 +188,7 @@ export function peindreFanion(f: Plume, p: Vec, h: number, ambiance: readonly [n
     return [r * Math.max(0.55, ambiance[0]), v * Math.max(0.55, ambiance[1]), b * Math.max(0.55, ambiance[2]), o];
   };
   const en = (x: number, y: number): Vec => ({ x: p.x + x * h, y: p.y + y * h });
-  const forme = (d: number): Vec[] => [en(0.02 - d, -0.95 - d), en(0.42, -0.9 - d), en(0.8 + d * 2.4, -0.98 - d), en(0.62 + d, -0.72), en(0.8 + d * 2.4, -0.46 + d), en(0.42, -0.42 + d), en(0.02 - d, -0.44 + d)];
+  const forme = (d: number): Vec[] => etoffeFanion(en, d);
   // Ombre sur le toit, hampe, étoffe bordée d'or, pomme dorée.
   ligne(f, en(0, 0), en(0.42, 0.2), 0.05 * h, [0.08, 0.05, 0.08, 0.35]);
   ligne(f, en(0, 0.03), en(0, -1.02), 0.065 * h, c('#24160f'));
@@ -201,6 +201,41 @@ export function peindreFanion(f: Plume, p: Vec, h: number, ambiance: readonly [n
   }
   disque(f, en(0, -1.05), 0.085 * h, c('#24160f'));
   disque(f, en(0, -1.05), 0.055 * h, c('#ffd76a'));
+}
+
+/** Contour de l'étoffe, élargi de `d`. */
+const etoffeFanion = (en: (x: number, y: number) => Vec, d: number): Vec[] => [en(0.02 - d, -0.95 - d), en(0.42, -0.9 - d), en(0.8 + d * 2.4, -0.98 - d), en(0.62 + d, -0.72), en(0.8 + d * 2.4, -0.46 + d), en(0.42, -0.42 + d), en(0.02 - d, -0.44 + d)];
+
+/** Le même fanion sur un canevas ordinaire, pour le mode de secours. */
+export function dessinerFanion(ctx: CanvasRenderingContext2D, p: Vec, h: number): void {
+  const en = (x: number, y: number): Vec => ({ x: p.x + x * h, y: p.y + y * h });
+  const trait = (a: Vec, b: Vec, ep: number, couleur: string): void => {
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.lineWidth = ep;
+    ctx.strokeStyle = couleur;
+    ctx.stroke();
+  };
+  const plein = (pts: readonly Vec[], couleur: string): void => {
+    ctx.beginPath();
+    pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
+    ctx.fillStyle = couleur;
+    ctx.fill();
+  };
+  const pomme = (r: number, couleur: string): void => {
+    const c = en(0, -1.05);
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, r * h, 0, 7);
+    ctx.fillStyle = couleur;
+    ctx.fill();
+  };
+  trait(en(0, 0), en(0.42, 0.2), 0.1 * h, 'rgba(20,13,20,0.35)');
+  trait(en(0, 0.03), en(0, -1.02), 0.13 * h, '#24160f');
+  trait(en(0, 0), en(0, -1), 0.07 * h, '#a8743c');
+  for (const [d, couleur] of [[0.06, '#24160f'], [0.025, '#f2bf49'], [-0.045, '#c8322a']] as const) plein(etoffeFanion(en, d), couleur);
+  pomme(0.085, '#24160f');
+  pomme(0.055, '#ffd76a');
 }
 
 /** Signe d'un besoin : une bulle de parchemin (vermillon si c'est grave) et son dessin. `r` : demi-taille (px CSS), `k` : densité. */

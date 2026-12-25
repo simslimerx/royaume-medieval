@@ -22,8 +22,8 @@ export const FERME: Etats[string] = { ouverture: 0, barree: false };
 /** Ce que laisse le travail (voir `recolte.ts`). `part` et `fin` : avancement, par crans (tas : quantité ; terre nue : ce qui en reste, et `echelle` son rayon ; à ramasser : nombre de pièces) ; `vers` : où l'arbre tombe. */
 export interface SujetRecolte {
   genre: 'recolte';
-  quoi: 'entame' | 'couche' | 'souche' | 'rocher' | 'tas' | 'baluchon' | 'terre' | 'branches' | 'pierres' | 'baies' | 'hutte' | 'etabli';
-  /** Essence, rocher ou ressource. */
+  quoi: 'entame' | 'couche' | 'souche' | 'rocher' | 'tas' | 'baluchon' | 'terre' | 'branches' | 'pierres' | 'baies' | 'hutte' | 'etabli' | 'caravane';
+  /** Essence, rocher ou ressource ; chargement de la caravane. */
   type: string;
   modele: number;
   graine: number;
@@ -53,7 +53,7 @@ export type Sujet =
   | { genre: 'murs'; plan: PlanMaison; etats: Etats }
   /** Une porte ou des volets, seuls. `etat.ouverture` : 0 fermé, 1 ouvert, par huitièmes pendant le mouvement. */
   | { genre: 'battant'; plan: PlanMaison; ouvertureId: string; etat: Etats[string] }
-  | { genre: 'sauvage'; type: string; modele: number; graine: number; angle: number; echelle: number; climat?: Climat }
+  | { genre: 'sauvage'; type: string; modele: number; graine: number; angle: number; echelle: number; /** Touffe fauchée, 0..1. */ fauchee?: number; climat?: Climat }
   | { genre: 'lieu'; lieu: Lieu; angle: number; climat?: Climat }
   | SujetRecolte
   /** Maison en travaux, à une étape donnée (`creerMaisonEnChantier`). */
@@ -279,6 +279,11 @@ export function saisonner(p: Pose, etape: Etape): Pose {
   return { ...p, nue: p, cle: `${p.cle}${etape.cle}`, cleSansAngle: `${p.cleSansAngle}${etape.cle}`, sujet: { ...p.sujet, climat: etape.climat } as Sujet };
 }
 
+/** La caravane du départ, à la place de l'objet qui la porte. Son chargement qui diminue n'est pas un geste du joueur. */
+export function poseCaravane(e: ExterieurPose, charge: string): Pose {
+  return poseRecolte(`e:${e.id}`, e, { quoi: 'caravane', type: charge, modele: 0, graine: e.graine, angle: e.angle, echelle: 1, vers: 0, part: 0, fin: 0 });
+}
+
 /** Des milliers d'arbres, mais peu de dessins : deux par modèle, posés à des tailles et sous des angles variés. */
 const VARIANTES = 2;
 /** Chacun tourne un peu autour de l'angle peint (radians) : assez pour ne pas se répéter, trop peu pour que la lumière sonne faux. */
@@ -303,6 +308,14 @@ export function poseSauvage(s: Sauvage): Pose {
     posesSauvages.set(s, p);
   }
   return p;
+}
+
+/** Une touffe fauchée (`part` coupée, 0..1) : même place, même taille, tiges tranchées. */
+export function poseFauchee(s: Sauvage, part: number): Pose {
+  const p = poseSauvage(s);
+  const id = `r:fauche/${s.id}`;
+  const cle = `${p.cle}|f${part}`;
+  return { ...p, id, fixe: id, cle, cleSansAngle: cle, sujet: { ...p.sujet, fauchee: part } as Sujet };
 }
 
 const AU_SOL = { arbre: 'branches', rocher: 'pierres', buisson: 'baies' } as const;

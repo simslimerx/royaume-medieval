@@ -161,12 +161,60 @@ function objetsPortes(a: Apparence, pose: Pose, phase: number, o: OptionsPersonn
   return r;
 }
 
+const ECUME = 'rgba(238,248,252,';
+
+/** L'eau du gué autour des jambes : un rond qui s'élargit à chaque pas, un sillage, quelques gouttes. */
+function remous(c: Scene): void {
+  const { b, s, a } = c;
+  const { ctx } = b;
+  const w = 0.02;
+  const large = a.robe ? 0.045 : 0;
+  // Pourtour sombre et liseré clair, là où le corps entre dans l'eau.
+  ctx.beginPath();
+  ctx.ellipse(s.hx + 0.02, s.hy, 0.225 + large, 0.235 + large, 0, 0, 7);
+  ctx.fillStyle = `rgba(20,52,78,${0.34 * c.fondu})`;
+  ctx.fill();
+  ctx.strokeStyle = `${ECUME}${0.8 * c.fondu})`;
+  ctx.lineWidth = w * 1.2;
+  ctx.stroke();
+  for (const [decale, q] of [[0, 1], [0.5, -1]] as const) {
+    const k = (c.t + decale) % 1;
+    ctx.beginPath();
+    ctx.ellipse(0.05 - 0.12 * k, 0.05 * q, 0.26 + 0.27 * k, 0.25 + 0.24 * k, 0, 0, 7);
+    ctx.strokeStyle = `${ECUME}${0.62 * (1 - k) * c.fondu})`;
+    ctx.lineWidth = w * (1.3 - 0.6 * k);
+    ctx.stroke();
+  }
+  const v = 0.02 * Math.sin(6.283 * c.t);
+  traits(b, [[-0.17, 0.24, -0.36, 0.3 + v, -0.56, 0.4], [-0.17, -0.24, -0.36, -0.3 + v, -0.56, -0.4], [-0.27, 0.07, -0.4, 0.1 - v, -0.52, 0.08], [-0.27, -0.1, -0.36, -0.12 - v, -0.46, -0.1]], `${ECUME}${0.5 * c.fondu})`, w);
+  // La jambe qui avance pousse l'eau devant elle et l'éclabousse.
+  const avance = Math.sin(6.283 * c.t);
+  const y = avance > 0 ? -0.1 : 0.1;
+  const f = Math.abs(avance);
+  traits(b, [[0.25 + 0.05 * f, y - 0.11, 0.33 + 0.07 * f, y, 0.25 + 0.05 * f, y + 0.11]], `${ECUME}${0.9 * f * c.fondu})`, w * 1.5);
+  points(b, [[0.36 + 0.09 * f, y - 0.07], [0.39 + 0.07 * f, y + 0.045], [0.32 + 0.08 * f, y + 0.12]], 0.013, `${ECUME}${0.95 * f * c.fondu})`);
+}
+
+/** Sur la glace, chaque semelle laisse une courte rayure pâle. */
+function glissades(c: Scene): void {
+  const { b, s } = c;
+  const l = [[s.pgx, s.pgy], [s.pdx, s.pdy]].flatMap(([x, y]) => [-0.022, 0.022].map((e) => [x! - 0.05, y! + e, x! - 0.27, y! + e * 1.2]));
+  traits(b, l, `rgba(70,110,150,${0.32 * c.fondu})`, 0.022);
+  traits(b, l, `rgba(255,255,255,${0.85 * c.fondu})`, 0.011);
+}
+
 /** Jambes, souliers, bas de la tunique ou de la robe. */
 function dessinerBas(c: Scene): void {
   const { b, a, s } = c;
   if (c.pose === 'laver') return;
   const e = a.carrure;
   const jupe = a.robe && c.hiver ? a.manteau : c.haut;
+  const { ctx } = b;
+  const alpha0 = ctx.globalAlpha;
+  const gue = c.pose === 'marcher_gue';
+  // Dans l'eau, on devine à peine les jambes.
+  if (gue) ctx.globalAlpha = alpha0 * (1 - 0.68 * c.fondu);
+  else if (c.pose === 'marcher_glace') glissades(c);
   const pieds = [[s.pgx, s.pgy, s.pga, -1], [s.pdx, s.pdy, s.pda, 1]] as const;
   for (const [x, y, u, q] of pieds) {
     piece(b, rond(x + 0.035 * Math.cos(u), y + 0.035 * Math.sin(u), 0.074, 0.043, u), a.souliers, 0.8);
@@ -174,6 +222,8 @@ function dessinerBas(c: Scene): void {
     const genou: P = [(s.hx + x) / 2 + s.kx, (s.hy + y) / 2 + s.ky + q * (0.03 + s.ecart)];
     tige(b, [hanche, genou, [x, y]], s.couche || Math.hypot(x - s.hx, y - s.hy) > 0.26 ? 0.095 : 0.075, a.bas);
   }
+  ctx.globalAlpha = alpha0;
+  if (gue) remous(c);
   if (s.couche) {
     // Couché, l'étoffe suit les jambes.
     const bout = a.robe ? 0.82 : 0.38;
