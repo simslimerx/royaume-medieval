@@ -8,6 +8,7 @@
 - **La richesse** dit ce que tu **possèdes**. Trente niveaux, calculés tout seuls. Elle décide de ce que tu peux te **payer**.
 - **Le titre** dit ce que tu **es**. Il s'obtient. Il décide de ce que tu as le **droit** de faire.
 - **Roi** n'est pas un niveau de richesse : c'est le plus haut des titres.
+- **La partie 2 bis** donne tout, niveau par niveau : la richesse à avoir, ce qu'on peut mettre, les droits, un projet.
 - **Un droit ouvre toujours quelque chose de nouveau.** Il ne retire jamais ce que le joueur peut déjà faire aujourd'hui.
 
 ---
@@ -126,6 +127,60 @@ Tout ce qui est cité existe déjà au catalogue, sauf mention « à créer ». 
 
 ---
 
+## 2 bis. Les trente niveaux, un par un
+
+- **Richesse à avoir** : la valeur de tout ce qu'on possède (pièces, meubles, maisons couvertes), et entre parenthèses ce qui s'ajoute depuis le niveau d'avant. Rien n'est à payer pour passer ; les comparaisons sont des ordres de grandeur, aux prix d'aujourd'hui.
+- **Droits et titres** : la richesse ouvre la porte, les conditions entre parenthèses font entrer. Quand aucun titre ne s'ouvre, « À faire » propose un bon usage de ce niveau ; sauf mention « à créer », c'est une chose que les règles du jeu savent déjà faire, et elle n'est jamais interdite avant.
+- **Projet proposé** : un petit but conseillé, jamais obligé. « (chap. 5) » veut dire que cela n'arrivera qu'à ce chapitre ; sans mention, c'est le chapitre 3 ou 4. Les nombres de familles sont ceux que le titre permet d'accueillir.
+
+| Niveau | Nom | Richesse à avoir | Ce qu'on peut mettre de plus | Droits et titres qui s'ouvrent | Projet proposé |
+|---:|---|---|---|---|---|
+| 1 | **Sans-le-sou** | **0** : le départ : 30 pièces en poche, sans compter ce que la caravane offre | Paillasse, foyer, souche et bûche | **Nouvel arrivant** (aucune condition) : bâtir, semer, pêcher, poser des collets. **Hôte** (une première maison couverte) : acheter de la terre, engager des ouvriers | Monte ta maison et allume ton foyer |
+| 2 | **Besogneux** | **50** (+50) : une paillasse et un foyer | Jarre de terre, sacs de grain, billot de cuisine | *Pas de titre.* À faire : mettre ses récoltes à l'abri dans de vrais meubles, pour en perdre moins | Rentre ta première moisson |
+| 3 | **Gagne-petit** | **100** (+50) : dix jours de travail d'un paysan | Séchoir à herbes, cruche et bols, meule à affûter | *Pas de titre.* À faire : poser un babillard et y clouer ses travaux ; loger un premier ouvrier | Prépare un lit et des vivres pour un ouvrier |
+| 4 | **Modeste** | **160** (+60) : une petite clôture de piquets et une paillasse | Tabouret, banc, table à tréteaux ; plancher de bois ; finition « raboté et huilé » | **Paysan libre** (2 000 m², une moisson rentrée) : accueillir 1 famille contre un loyer (chap. 4), planter son fanion, tenir jusqu'à 4 000 m² | Agrandis ta terre jusqu'à 2 000 m² |
+| 5 | **Économe** | **230** (+70) : un puits | Coffre, huche à pain ; toit de bardeaux ; puits | *Pas de titre.* À faire : confier à un ouvrier une liste de travaux pour tous les jours | Creuse ton puits près des champs |
+| 6 | **Prévoyant** | **310** (+80) : un grenier sur pilotis | Lit de planches, âtre en pierre ; murs à colombages ; tapis | **Compagnon** (dix ouvrages faits de ses mains) : vendre sous son nom, avoir son enseigne, loger 2 familles (chap. 4) | Fabrique dix ouvrages de tes mains |
+| 7 | **Établi** | **400** (+90) : un beau lit sculpté | Chaise, étagère ; fenêtre à croisillons ; finition « peint » | **Laboureur** (2 500 m² dont 500 en champs, une bête de trait, un araire) : grange et grand attelage, 2 familles (chap. 4), jusqu'à 6 000 m² | Laboure 500 m² avec ton âne |
+| 8 | **Bien pourvu** | **580** (+180) : une chaumière d'une pièce, meublée | Table en bois, baquet ; murs de pierre ; enseigne, étal de marché | *Pas de titre.* À faire : payer un salaire, pour garder de bons ouvriers et les voir de meilleure humeur | Pose tes premières vitres et un mur de pierre |
+| 9 | **Aisé** | **840** (+260) : presque une chaumière de deux pièces, vide | Lit en bois, four à pain ; dalles de pierre ; toit de tuiles ou de lauzes | **Franc-tenancier** (3 500 m², aucune dette, 1 famille) : donner des terres à cens, volière, 4 familles. **Maître artisan** (un atelier, un chef-d'œuvre) : apprentis, ateliers, sa marque | Bâtis ton four à pain, puis accueille ta première famille |
+| 10 | **Bien loti** | **1 200** (+360) : une chaumière de deux pièces, meublée | Chandelier, coffre à serrure, mortier de bronze ; pavés ; finition « teinté et verni » | *Pas de titre.* À faire : nommer un cuisinier parmi ses gens, pour de meilleurs repas | Creuse un étang à poissons ; réalise ton chef-d'œuvre |
+| 11 | **Prospère** | **1 650** (+450) : une petite tour de pierre, vide | Armoire, garde-manger, chaudron de cuivre ; murs et sols de brique ; porte de chêne | **Vavasseur** (5 000 m², 2 familles, un four commun, estime 50) : moulin, église, garenne, basse justice, quartiers, 6 familles. **Marchand** (un étal, 500 pièces de ventes) : boutique, commandes au marchand ambulant, 6 familles | Ouvre un four commun, puis bâtis le moulin |
+| 12 | **Argenté** | **2 200** (+550) : une petite tour de pierre, meublée | Lit sculpté, pichets d'étain, baignoire en bois ; toit de tuiles plates ; fontaine | *Pas de titre.* À faire : offrir une fontaine au village et gagner l'estime des gens (à créer) | Bâtis l'église du village (à créer) |
+| 13 | **Cossu** | **3 000** (+800) : deux chaumières de deux pièces meublées, et 450 pièces | Table ronde, chaise à haut dossier, lampe à huile ; toit d'ardoise ; finition « ciré, ferrures de laiton » | **Écuyer** (7 000 m², 4 familles, cheval de selle et écurie, estime 55 ; chap. 5) : épée, pennon, maison forte à porte fortifiée, colombier, 10 familles. **Négociant** (charrette et bête, 2 villes voisines ; chap. 5) : caravanes, entrepôt, 8 familles | Achète un cheval et bâtis-lui une écurie |
+| 14 | **Bien renté** | **4 200** (+1 200) : une maison d'artisan, vide, et 400 pièces | Buffet, évier de grès, cave voûtée ; parquet ciré ; fenêtre à losanges ; petite serre | **Chevalier** (10 000 m², 7 familles, destrier et harnois, une église, estime 60 ; chap. 6) : bannière carrée, tour de pierre, chapelle privée, tournoi, 15 familles | Fais ta cave voûtée et remplis-la pour l'hiver |
+| 15 | **Nanti** | **5 800** (+1 600) : une maison d'artisan meublée, et 800 pièces | Lit à colonnes, fourneau de brique, coffre clouté à serrure d'acier ; grille en fer forgé ; statue ou kiosque | **Bourgeois** (maison de pierre ou de brique depuis un an et un jour, 6 familles, trois étals ; chap. 5) : tenir marché, bâtir une halle, acheter un fief, 12 familles | Fais venir trois étals au village |
+| 16 | **Riche** | **8 000** (+2 200) : une maison d'artisan meublée, et 3 000 pièces | Fauteuil, table sculptée, candélabre, cheminée de calcaire ; carreaux ; finition « sculpté » | *Pas de titre.* À faire : donner un festin à ses gens, avec un bon cuisinier | Bâtis la halle et tiens ton premier marché (chap. 5) |
+| 17 | **Huppé** | **11 000** (+3 000) : deux maisons d'artisan meublées, et 1 000 pièces | Commode, miroir d'argent, secrétaire ; toit de tuiles vernissées ; fenêtre en saillie | **Châtelain** (15 000 m², 10 familles, une tour, un moulin, estime 60 ; chap. 6) : donjon, créneaux, pont-levis, banalités, moyenne justice, règlements, marché, 22 familles. **Échevin** (10 familles, une halle, 3 métiers, estime 60, un vote ; chap. 5) : voix au conseil, maison commune, travaux communs, 18 familles | Réunis dix familles et trois métiers (chap. 5) |
+| 18 | **Fortuné** | **15 000** (+4 000) : trois maisons d'artisan meublées | Lit à rideaux, guéridon de marbre, baignoire en cuivre ; murs de pierre de taille ; horloge publique | *Pas de titre.* À faire : offrir une horloge publique au village | Rebâtis ta maison en pierre de taille |
+| 19 | **Opulent** | **20 000** (+5 000) : quatre maisons d'artisan meublées | Canapé, torchère, portrait ; damier de pierre ; finition « marqueté » | **Baron** (25 000 m², 15 familles, un donjon, un marché, estime 65 ; chap. 6) : château, haute justice, premiers vassaux, taille, 30 familles. **Bourgmestre** (15 familles, une maison commune, estime 65 ; chap. 6) : quartiers, règlements, taxe de marché, foire, beffroi, mur de ville, 25 familles | Bâtis la maison commune (chap. 5) |
+| 20 | **Cousu d'or** | **27 000** (+7 000) : cinq maisons d'artisan meublées, et 2 000 pièces | Table marquetée, aiguière d'argent, horloge astronomique ; carreaux émaillés ; grande serre | *Pas de titre.* À faire : récolter des légumes en plein hiver dans sa grande serre | Dessine un jardin clos autour de la grande serre |
+| 21 | **Richissime** | **37 000** (+10 000) : sept maisons d'artisan meublées, et 2 000 pièces | Lit à courtines de velours, cheminée à tournebroche ; dalles à cabochons ; toit de plomb | **Vicomte** (35 000 m², 20 familles, 1 vassal, estime 65 ; chap. 6) : nommer un prévôt qui gère à sa place, péage sur un pont, 40 familles | Donne un fief à une famille méritante (chap. 6) |
+| 22 | **Fastueux** | **50 000** (+13 000) : dix maisons d'artisan meublées | Lustre, fauteuil brodé ; parquet marqueté ; finition « sculpté et doré » | **Patricien** (un grand hôtel, 2 comptoirs dans d'autres villes, un don au village, estime 70 ; chap. 6) : banque et change, place à vie au conseil, lettres d'anoblissement, 30 familles | Offre un pont, une école ou un hospice (chap. 6) |
+| 23 | **Somptueux** | **64 000** (+14 000) : la moitié d'un palais de marbre | Table en marbre, armoire marquetée, buste lauré ; sol de marbre ; porte à ferrures dorées | **Comte** (50 000 m², 25 familles, 2 vassaux, un bourg et son marché, estime 70 ; chap. 6) : foires, chartes de ville, petite monnaie, seconde enceinte ; terres et familles sans limite | Achève ton château et son enceinte (chap. 6) |
+| 24 | **Magnifique** | **80 000** (+16 000) : seize maisons d'artisan meublées | Nef de table en or, bain en pierre, armoire forte ; vitrail ; toit de cuivre | **Marquis** (65 000 m², 3 vassaux, une tour de garde au bord du pays ; chap. 7) : garder une frontière, tours de guet, droit de passage | Pose des vitraux dans ta chapelle (chap. 6) |
+| 25 | **Munificent** | **98 000** (+18 000) : près de vingt maisons d'artisan meublées | Baldaquin, grande cheminée, armure d'apparat ; murs de marbre | *Pas de titre.* À faire : fonder une œuvre à son nom, école ou hospice (à créer ; chap. 6) | Commence ton hôtel de marbre autour d'une cour (chap. 6) |
+| 26 | **Fabuleux** | **120 000** (+22 000) : un palais de marbre de 300 m², vide | Lustre à diamants, harpe de cour ; parquet à filets d'or ; finition « serti de pierres » | **Duc** (80 000 m², 4 vassaux, un palais, estime 75 ; chap. 7) : couronne ducale, pourpre et hermine, cour ducale, faire des chevaliers et des barons | Ouvre ta cour et reçois tes vassaux (chap. 7) |
+| 27 | **Pactole** | **148 000** (+28 000) : ce palais, et la moitié de ses plus beaux meubles | Table de banquet, grand cabinet ; marbre de couleurs | **Prince** (100 000 m², 5 vassaux, estime 80 ; chap. 7) : souverain chez lui, ses propres lois, ambassades, château royal | Écris ta première loi (chap. 7) |
+| 28 | **Midas** | **185 000** (+37 000) : ce palais, et tous ses plus beaux meubles | Cuisine en marbre, armoire à joyaux ; mosaïque de lapis-lazuli | **Roi** (120 000 m², 6 vassaux, un château royal, une grande église, estime 85 ; chap. 7) : trône, couronne, vraie monnaie, dernier appel, régner par un intendant | Bâtis le château royal et prépare le sacre (chap. 7) |
+| 29 | **Crésus** | **235 000** (+50 000) : le palais, ses meubles, leurs garnitures, et 20 000 pièces | Bassin en marbre, grand trésor ; toit d'ardoise et d'or | *Pas de titre.* À faire : confier ses affaires à l'intendant et parcourir son royaume (chap. 7) | Couvre ton palais d'ardoise et d'or (chap. 7) |
+| 30 | **Nonpareil** | **300 000** (+65 000) : le même palais complet, et 85 000 pièces au trésor | Baldaquin doré ; les garnitures de prestige, en plusieurs crans | *Pas de titre.* À faire : embellir sans fin, et laisser un héritage à sa famille (à créer ; chap. 7) | Achève ton palais et ouvre-le à tous un jour de fête (chap. 7) |
+
+**En résumé, par paliers de cinq niveaux**
+
+| Niveaux | Richesse | Ce qui change dans la vie du joueur | Titres qui s'ouvrent |
+|---|---|---|---|
+| 1 à 5 | 0 à 309 | On s'installe : un toit, un feu, des réserves, un premier ouvrier | Nouvel arrivant, Hôte, Paysan libre |
+| 6 à 10 | 310 à 1 649 | On vit bien de son travail : vitres, pierre, four ; la première famille arrive | Compagnon, Laboureur, Franc-tenancier, Maître artisan |
+| 11 à 15 | 1 650 à 7 999 | Un village naît : moulin, église, boutique, puis les premiers insignes | Vavasseur, Marchand ; Écuyer, Négociant, Bourgeois (chap. 5) ; Chevalier (chap. 6) |
+| 16 à 20 | 8 000 à 36 999 | Le village devient un bourg : halle, conseil, horloge, belle demeure | Échevin (chap. 5) ; Châtelain, Baron, Bourgmestre (chap. 6) |
+| 21 à 25 | 37 000 à 119 999 | Le château, les vassaux, l'or et le marbre | Vicomte, Patricien, Comte (chap. 6) ; Marquis (chap. 7) |
+| 26 à 30 | 120 000 et plus | Le palais et la couronne | Duc, Prince, Roi (chap. 7) |
+
+**Un titre peut s'ouvrir par la richesse avant son chapitre.** Un joueur au niveau 14 est assez riche pour être Chevalier, mais ce titre n'arrive qu'au chapitre 6 : le jeu ne l'annonce pas avant.
+
+---
+
 ## 3. La hiérarchie des titres
 
 ### Deux voies, trois marches communes
@@ -166,9 +221,9 @@ Nouvel arrivant         │                   → Châtelain → Baron → Vicom
 | Titre | Il faut | Qui le donne | Droits nouveaux | Devoirs |
 |---|---|---|---|---|
 | **Laboureur** | Richesse 7 ; 2 500 m² dont 500 en champs ; un âne ou un cheval et un araire | On le prend | Terre jusqu'à 6 000 m² ; 2 foyers ; **grange et grand attelage** (à créer) | Le cens |
-| **Franc-tenancier** | Richesse 9 ; 3 500 m² ; aucune dette ; 1 foyer | Le suzerain, par une **charte** | Terre jusqu'à 10 000 m² ; 4 foyers ; **donner des terres à cens** ; **étang et volière** (petit pigeonnier, à créer) | Le cens ; aider ses gens en disette |
+| **Franc-tenancier** | Richesse 9 ; 3 500 m² ; aucune dette ; 1 foyer | Le suzerain, par une **charte** | Terre jusqu'à 10 000 m² ; 4 foyers ; **donner des terres à cens** ; **volière** (petit pigeonnier, à créer) | Le cens ; aider ses gens en disette |
 | **Vavasseur** | Richesse 11 ; 5 000 m² ; 2 foyers ; un four commun ; estime 50 | Le suzerain : premier **hommage** | Terre jusqu'à 15 000 m² ; 6 foyers ; **basse justice** ; bâtir un **moulin** et une **église** ; **garenne** à lapins ; tracer des quartiers | Hommage ; une journée de conseil par an |
-| **Écuyer** | Richesse 13 ; 7 000 m² ; 4 foyers ; un cheval de selle et son écurie ; estime 55 | Le suzerain, ou les lettres d'anoblissement | Terre jusqu'à 20 000 m² ; 10 foyers ; **épée à la ceinture**, **pennon** (bannière en pointe) ; **maison forte** : fossé en eau, porte fortifiée ; colombier en tour | Hommage ; servir le suzerain quelques jours, ou payer une taxe à la place |
+| **Écuyer** | Richesse 13 ; 7 000 m² ; 4 foyers ; un cheval de selle et son écurie ; estime 55 | Le suzerain, ou les lettres d'anoblissement | Terre jusqu'à 20 000 m² ; 10 foyers ; **épée à la ceinture**, **pennon** (bannière en pointe) ; **maison forte** : porte fortifiée, pont sur le fossé ; colombier en tour | Hommage ; servir le suzerain quelques jours, ou payer une taxe à la place |
 | **Chevalier** | Richesse 14 ; 10 000 m² ; 7 foyers ; un **destrier** et un harnois (environ 2 000 pièces) ; une église ; estime 60 | Le suzerain : **adoubement** | Terre jusqu'à 30 000 m² ; 15 foyers ; **bannière carrée** ; **tour de pierre** ; **chapelle privée** ; tenir un tournoi (fête, sans blessés) | Protéger ses gens ; tenir son équipement |
 | **Châtelain** | Richesse 17 ; 15 000 m² ; 10 foyers ; une tour ; un moulin ; estime 60 | Le suzerain : **licence de fortifier** | Terre jusqu'à 50 000 m² ; 22 foyers ; **droit de créneler : donjon, créneaux, pont-levis** ; **banalités** (moulin, four, pressoir) ; **moyenne justice** ; **tenir marché** ; publier des **règlements** | Ouvrir sa cour aux gens en danger ; entretenir moulin, four et chemins |
 | **Baron** | Richesse 19 ; 25 000 m² ; 15 foyers ; un donjon ; un marché ; estime 65 | Le suzerain, par lettres scellées | Terre jusqu'à 80 000 m² ; 30 foyers ; **château** et son enceinte ; **haute justice** ; **donner un fief** : ses premiers **vassaux** ; accorder un marché ; taille (impôt direct) | Conseil et aide au suzerain ; défendre ses vassaux |
@@ -218,7 +273,7 @@ Le roi ne prend la place de personne et ne fait la guerre à personne : on **ér
 | **Dîme** | Une part des récoltes, en principe un dixième, pour **l'Église**, pas pour le seigneur. | Elle va à l'église du village, jamais dans la bourse du joueur. |
 | **Marché et foire** | Autorisés par un seigneur ou un prince ; ils rapportent des taxes sur les étals. | Marché : un jour par semaine, plus de clients. Foire : une fois par an, des marchands de loin. |
 | **Justice** | Trois degrés : basse (petites affaires), moyenne, haute (affaires graves). | Basse : une borne déplacée, une vache dans le champ du voisin. Moyenne : vols et amendes. Haute : grandes affaires et tribunal. On lit deux versions, on tranche, les gens réagissent. Aucun supplice montré. |
-| **Créneler** | En bien des lieux, bâtir une vraie forteresse demandait l'accord d'un supérieur ; en Angleterre, on gardait trace de ces licences. Elles étaient aussi une marque de rang. | Palissade et murs simples : à tous. Fossé : Écuyer. Tour : Chevalier. Donjon et créneaux : Châtelain. Château : Baron. Comme le jeu n'a pas d'ennemi, cela sert au prestige, aux réserves, à l'abri des gens et contre les voleurs. |
+| **Créneler** | En bien des lieux, bâtir une vraie forteresse demandait l'accord d'un supérieur ; en Angleterre, on gardait trace de ces licences. Elles étaient aussi une marque de rang. | Palissade, murs simples et fossés, même en eau : à tous, puisqu'on sait déjà creuser. Porte fortifiée : Écuyer. Tour : Chevalier. Donjon et créneaux : Châtelain. Château : Baron. Comme le jeu n'a pas d'ennemi, cela sert au prestige, aux réserves, à l'abri des gens et contre les voleurs. |
 | **Chasse et garenne** | Peu à peu réservées aux seigneurs ; les paysans gardaient souvent un peu de petit gibier. | Collets et pêche à la ligne : libres pour tous, toujours. Garenne : Vavasseur. **Gros gibier : le créateur a dit non à cette chasse.** On propose à la place un **parc à cerfs** et une **fauconnerie**, pour les yeux et le prestige, à partir de Baron. |
 | **Colombier** | Selon les régions, la grande tour à pigeons était réservée aux terres seigneuriales. | Volière : Franc-tenancier. Colombier en tour : Écuyer. Il donne de la viande et de l'engrais. |
 | **Monnaie** | Un droit des rois, mais bien des comtes, ducs et évêques en ont frappé, surtout avant le XIIIe siècle. | Comte : une petite monnaie locale. Roi : la vraie. Elle porte les couleurs du joueur et ne crée **aucune** richesse gratuite. |
@@ -266,9 +321,9 @@ La taille et les étages sont des **repères**, pas des interdits : une grande m
 
 | Palier | Titres | Clôtures et défenses | Bâtiments | Bêtes | Gens | Revenus |
 |---|---|---|---|---|---|---|
-| Libre | Nouvel arrivant à Paysan libre | Piquets, haie, palissade, muret, murs, fossé sec, canal | Maisons, réserves, puits, serre | Âne, cheval, ruches ; collets, pêche | Ouvriers selon les lits et les vivres ; 1 foyer | Ventes, loyer |
+| Libre | Nouvel arrivant à Paysan libre | Piquets, haie, palissade, muret, murs, fossé, canal, étang | Maisons, réserves, puits, serre | Âne, cheval, ruches ; collets, pêche | Ouvriers selon les lits et les vivres ; 1 foyer | Ventes, loyer |
 | Exploitant | Laboureur, Franc-tenancier · Compagnon, Maître, Marchand | Les mêmes | Grange, volière · ateliers, boutique | Attelage | 2 à 6 foyers ; apprentis | Cens |
-| Petit seigneur, bourgeois | Vavasseur, Écuyer · Négociant, Bourgeois | Fossé en eau, maison forte | Moulin, église, colombier · entrepôt, marché | Garenne, écurie, destrier | 6 à 12 foyers | Taxes de marché, amendes |
+| Petit seigneur, bourgeois | Vavasseur, Écuyer · Négociant, Bourgeois | Maison forte, porte fortifiée | Moulin, église, colombier · entrepôt, marché | Garenne, écurie, destrier | 6 à 12 foyers | Taxes de marché, amendes |
 | Seigneur, notable | Chevalier, Châtelain · Échevin, Bourgmestre | Tour, puis donjon, créneaux, pont-levis · mur de ville | Chapelle · halle, maison commune, beffroi | Grande écurie | 15 à 25 foyers ; garde, prévôt | Banalités |
 | Grand seigneur | Baron, Vicomte, Comte · Patricien | Château, puis deux enceintes | Tribunal, atelier de monnaie · banque | Parc à cerfs, fauconnerie | 30 foyers et plus ; vassaux | Taille, péage, foire |
 | Prince | Marquis, Duc, Prince, Roi | Tours de guet, château royal | Palais, cour, grande église | Toutes | Vassaux et leurs villages | Redevances des vassaux |
@@ -476,3 +531,30 @@ La maison de la caravane (4 × 3 m), son lit et les 30 pièces du départ valent
 **Ce qui a été vérifié en ligne, et ce qui ne l'a pas été.** Une recherche rapide confirme le vavasseur et sa basse justice, la taxe payée dès 1275 par les non-nobles qui achetaient un fief, le lien entre grand colombier et terre noble (avec des propriétaires parfois roturiers), et la valeur de prestige des licences de fortifier. Elle confirme aussi qu'une loi somptuaire existait en France en 1294, mais pas le détail de ses interdits. Le reste vient de connaissances générales et mérite une relecture avant d'être écrit dans le jeu comme un fait.
 
 Sources : [Vavasseur](https://franco.wiki/fr/Vavasseur.html) · [Franc-fief, étude HAL](https://halshs.archives-ouvertes.fr/halshs-01471106v1/file/6__BB_CB_BD_immob_foncieres_revu_hn%20FINAL.pdf) · [Droit de colombier](https://books.openedition.org/pur/107679) · [Licence to crenellate](https://en.wikipedia.org/wiki/Licence_to_crenellate) · [Lois somptuaires](https://byjus.com/question-answer/what-were-the-sumptuary-laws-in-france)
+
+---
+
+## 10. Projets proposés au créateur
+
+Voici ce qu'il faudrait construire, dans l'ordre, par petits morceaux. Réponds **oui**, **non** ou **plus tard** à chacun. Chaque morceau peut partir en petite version. Les projets 1 à 5 se suffisent à eux-mêmes : on peut s'arrêter là et avoir déjà les trente niveaux.
+
+| N° | Projet | Ce que le joueur y gagne | Il faut d'abord | Chapitre | Oui / non |
+|---:|---|---|---|---|---|
+| 1 | **Les trente niveaux calculés**, sans compter ce que la caravane offre | Une montée douce, sans sauter sept marches au premier jour | Ta réponse sur les noms | 4 | |
+| 2 | **Sa richesse à l'écran** : le niveau, ce qui manque, l'annonce | Il sait où il en est et ce qui vient | 1 | 4 | |
+| 3 | **Chaque objet à son niveau**, dans les menus et chez le marchand | Du nouveau à poser à chaque marche | 1 | 4 | |
+| 4 | **Les projets proposés** : le petit but de chaque niveau, dans la page Royaume | Toujours une idée de quoi faire, sans obligation | 2 | 4 | |
+| 5 | **La maison qui suit la dépense** | Il voit la différence entre être riche et bien vivre | 3 | 4 | |
+| 6 | **Les premiers titres** : Hôte, Paysan libre, Laboureur, Compagnon | Des lettres, un fanion, un nom à lui | 2 | 4 | |
+| 7 | **La première famille** : loyer, cens, estime | Des voisins, un revenu, des gens à satisfaire | 6 | 4 | |
+| 8 | **Franc-tenancier et Maître artisan** : cens, volière, premier atelier | Deux façons de grandir, par la terre ou par le métier | 7 | 4 | |
+| 9 | **Le four commun et le moulin** | De la farine et du pain pour tous | 7 | 4 | |
+| 10 | **Vavasseur et Marchand** : église, boutique, petite justice | Un vrai village, et ses premières querelles à régler | 8, 9 | 4 | |
+| 11 | **Le marché et la halle**, avec Négociant, Bourgeois et Échevin | Un jour de marché animé, des caravanes, un vote | 10, villes voisines | 5 | |
+| 12 | **Écuyer** : cheval de selle, colombier, maison forte | Les premiers insignes et une demeure qui en impose | 10, creuser et remblayer | 5 | |
+| 13 | **La tour, le donjon, le château**, de Chevalier à Baron | Le grand chantier du jeu, étape par étape | 12, étages | 6 | |
+| 14 | **La ville** : maison commune, beffroi, foire, avec Bourgmestre et Patricien | Une fin de parcours entière pour qui préfère le commerce | 11 | 6 | |
+| 15 | **Les vassaux**, avec Vicomte et Comte | Des familles qui montent grâce à lui | 13 | 6 | |
+| 16 | **La cour et la couronne**, de Marquis à Roi | Le sacre, le trône, puis régner sans fin | 15 | 7 | |
+
+**Mon conseil :** dire oui aux projets 1 à 7 pour le début du chapitre 4, y jouer, puis décider de la suite. Avant le projet 11, il faudra mesurer sur ton téléphone combien d'habitants le jeu supporte.
