@@ -1,3 +1,4 @@
+import type { Horloge } from '../contrat';
 import { ALLURES, climatDe } from '../../modele';
 import type { Climat } from '../../carte/contrat';
 import { type Action, consigne, consignePinceau, contexte } from './actions';
@@ -21,9 +22,9 @@ import type { Session } from './session';
 
 /** Onglets de Construire ; les deux derniers n'existent que sur la carte. */
 const ONGLETS: readonly [Onglet, NomIcone, string][] = [['batir', 'batir', 'Bâtir'], ['meubler', 'meubler', 'Meubler'], ['jardin', 'jardin', 'Jardin'], ['terrain', 'terrain', 'Terrain']];
-const ICONES_VITESSE: readonly NomIcone[] = ['pause', 'lecture', 'vite', 'vite'];
+const ICONES_VITESSE: Readonly<Record<Horloge['vitesse'], NomIcone>> = { 0: 'pause', 1: 'lecture', 2: 'vite', 3: 'vite', 5: 'vite' };
 /** Ce que le modèle annonce pour chaque vitesse : aucun chiffre écrit ici. */
-export const texteVitesse = (v: 0 | 1 | 2 | 3): string => (v ? `×${String(ALLURES[v]).replace('.', ',')}` : 'Pause');
+export const texteVitesse = (v: Horloge['vitesse']): string => (v ? `×${String(ALLURES[v]).replace('.', ',')}` : 'Pause');
 
 export const texteHeure = (heure: number): string => `${Math.floor(heure)} h ${String(Math.floor((heure % 1) * 60)).padStart(2, '0')}`;
 
@@ -69,7 +70,7 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
   const refaire = cmd('refaire', 'refaire', 'Refaire');
   const image = h('span', 'image');
   const texteConsigne = h('span', '');
-  const devis = creerBandeauDevis(peintre);
+  const devis = creerBandeauDevis(peintre, (choix, maisonId) => s.changerPlancher(choix, maisonId));
   const bandeau = h('div', 'consigne', image, h('div', 'dit', texteConsigne, devis.element));
   const haut = h('header', 'haut', heure, vitesse, h('div', 'espace', bandeau), annuler, refaire);
 
@@ -187,7 +188,7 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
       const v = s.partie.etat.horloge.vitesse;
       // Une pause voulue par le jeu se distingue d'une pause voulue par le joueur.
       vitesse.classList.toggle('chantier', s.partie.enChantier);
-      habillerBouton(vitesse, ICONES_VITESSE[v]!, s.partie.enChantier ? (s.surLaCarte ? 'Pause' : 'Pause chantier') : v ? texteVitesse(v) : 'Pause');
+      habillerBouton(vitesse, ICONES_VITESSE[v], s.partie.enChantier ? (s.surLaCarte ? 'Pause' : 'Pause chantier') : v ? texteVitesse(v) : 'Pause');
       vitesse.setAttribute('aria-label', s.partie.enChantier ? 'Temps en pause pendant la construction ; toucher pour le relancer' : v ? `Temps ${texteVitesse(v)}` : 'Pause');
       annuler.disabled = !s.peutAnnuler;
       refaire.disabled = !s.peutRefaire;

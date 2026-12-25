@@ -1,12 +1,14 @@
-import type { Climat, Espece } from '../../carte/contrat';
+import type { AnimalSauvage, Climat, Espece } from '../../carte/contrat';
 import { ANIMAUX } from '../../donnees/nature';
 import { hacher } from '../alea';
+import { CHARPENTES, peindreMembres, placerMembres } from '../attelage/membres';
 import type { Env, Vec } from '../contrat';
 import { ajouter, echelleCtx, tracer } from '../encre';
 import { boite, courbe, normaleEn, ovale, tourner } from '../formes';
 import { PALETTE, alpha, assombrir, eclaircir, melanger, varierDe } from '../palette';
 import { ombreSuspendue, ombreVolume, versLumiere } from '../volume';
 import type { PoseAnimal } from './deplacement';
+import { estLievre } from './lievre';
 import { type Ctx, dans, deplacer, gelDe, neigeDe } from './outils';
 
 /**
@@ -385,55 +387,178 @@ function ramure(ctx: Ctx, cors: number, ep: number): void {
   pois(ctx, [{ x: 0.002, y: -0.021 }, { x: 0.002, y: 0.021 }], 0.015, '#7c5a3a');
 }
 
-const lapin: Dessin = (ctx, env, pose, g, robe, o) => {
-  // Pelage d'été brun-gris, qui blanchit avec l'hiver.
-  const blanc = 0.72 * Math.max(neigeDe(o.climat), o.climat?.poids.hiver ?? 0);
-  const ep = cerne(env, 'lapin');
-  const dos = melanger(robe(['#a88657', '#94806b', '#b8935f'][Math.floor(hacher(g, 7) * 3)]!), '#f1eee8', blanc);
-  const pli = assombrir(dos, 0.5);
-  const clair = melanger(eclaircir(dos, 0.35), '#fbf3e2', 0.4);
-  // Le bond : le corps s'étire et les pattes arrière se détendent ; à l'arrêt, une boule ramassée.
-  const s = Math.sin(Math.PI * pose.phase) ** 2 * pose.marche;
-  const e = 1 + 0.24 * s;
-  const c = porter(pose, 0.14 + 0.07 * s, 0.13, 0.5);
-  // Longs pieds arrière, repliés sous les cuisses puis tendus derrière.
-  const pieds = [-1, 1].map((k) => ovale(-0.18 - 0.28 * s, k * (0.222 - 0.05 * s), 0.16, 0.056, 1, 0, k * (0.1 - 0.05 * s), 20));
-  const mains = [-1, 1].map((k) => ovale(0.25 + 0.17 * s, k * 0.088, 0.078, 0.04, 1, 0, 0, 14));
-  cerner(ctx, [...pieds, ...mains], ep);
-  for (const f of [...pieds, ...mains]) {
+/** Ce qui sépare le lapin de garenne du lièvre. Mesures en parts de la longueur, comme tout dessin d'animal. */
+interface Leporide {
+  longueur: number;
+  robes: readonly string[];
+  nuque: string;
+  /** Largeur du corps, taille de la tête. */
+  corps: number;
+  tete: number;
+  oreille: number;
+  /** Part noire au bout de l'oreille. */
+  noir: number;
+  /** Longueur des pattes. */
+  patte: number;
+  queue: string;
+}
+const LAPIN: Leporide = { longueur: ANIMAUX.lapin.longueur, robes: ['#8f7a5c', '#857662', '#96805a'], nuque: '#ad6f3c', corps: 1, tete: 1.17, oreille: 0.32, noir: 0.1, patte: 1, queue: '#574839' };
+const LIEVRE: Leporide = { longueur: 0.62, robes: ['#a3733f', '#ad7a42', '#996a3c'], nuque: '#b8763c', corps: 0.84, tete: 1, oreille: 0.4, noir: 0.3, patte: 1.25, queue: '#241d1c' };
+
+/** Valeur au moment `t` (0..1) d'un cycle décrit par ses repères [t, valeur], en fondu ; le dernier repère vaut le premier. */
+function auCycle(t: number, reperes: readonly (readonly [number, number])[]): number {
+  let i = 0;
+  while (i < reperes.length - 2 && t > reperes[i + 1]![0]) i++;
+  const [[t0, v0], [t1, v1]] = [reperes[i]!, reperes[i + 1]!];
+  const u = (1 - Math.cos(Math.PI * Math.max(0, Math.min(1, (t - t0) / (t1 - t0))))) / 2;
+  return v0 + (v1 - v0) * u;
+}
+
+const leporide = (G: Leporide): Dessin => (ctx, env, pose, g, robe, o) => {
+  // Le garenne ne blanchit pas : son poil d'hiver est seulement plus gris et plus pâle.
+  const pale = 0.24 * Math.max(neigeDe(o.climat), o.climat?.poids.hiver ?? 0);
+  const ep = Math.max(0.0055, 0.4 / env.pxParM) / G.longueur;
+  const hiver = (c: string): string => melanger(c, '#cfc8ba', pale);
+  const dos = hiver(robe(G.robes[Math.floor(hacher(g, 7) * 3)]!));
+  const pli = assombrir(dos, 0.55);
+  const flanc = melanger(eclaircir(dos, 0.3), '#d8c4a0', 0.35);
+  const roux = hiver(sourdine(G.nuque, 0.1));
+
+  // ── Le bond, de réception en réception. Les postérieurs se posent devant les antérieurs, détendent tout le corps, traînent, reviennent.
+  const m = pose.marche;
+  const f = ((pose.phase % 1) + 1) % 1;
+  const enBond = (repos: number, reperes: readonly (readonly [number, number])[]): number => repos + (auCycle(f, reperes) - repos) * m;
+  const talon = enBond(-0.3, [[0, 0.03], [0.14, -0.08], [0.32, -0.38], [0.5, -0.43], [0.72, -0.27], [0.9, 0], [1, 0.03]]);
+  /** Où pointent les orteils : 1 devant le talon, -1 derrière lui quand la patte a fini de pousser. */
+  const orteils = enBond(1, [[0, 1], [0.12, 1], [0.32, -0.8], [0.5, -1], [0.7, -0.35], [0.86, 0.9], [1, 1]]);
+  const main = enBond(0.15, [[0, 0.06], [0.22, 0.2], [0.5, 0.42], [0.72, 0.36], [0.88, 0.14], [1, 0.06]]);
+  const s = enBond(0, [[0, -0.35], [0.2, 0.3], [0.45, 1], [0.7, 0.55], [1, -0.35]]);
+  const e = 1 + 0.17 * s;
+  const w = G.corps * (1 - 0.13 * s);
+  const c = porter(pose, 0.15 * e, 0.12, 0.6);
+
+  // ── Pattes : le pied long et étroit, à plat contre la cuisse à l'arrêt ; de petites mains sous le poitrail.
+  const L = 0.23 * G.patte;
+  const membres = [-1, 1].flatMap((k) => {
+    // Un postérieur devance un peu l'autre, et les mains se posent l'une après l'autre.
+    const d = k * 0.022 * m;
+    const recul = (1 - orteils) / 2;
+    const [tx, ty] = [talon + d, k * (0.142 * G.corps + 0.012 * m - 0.055 * recul)];
+    // Talon fin, plante large, orteils arrondis ; dressé pendant l'élan, le pied se voit raccourci.
+    const pied = symetrique([[-0.02, 0.012], [0.02, 0.02], [0.5, 0.021], [0.78, 0.027], [0.94, 0.022], [1, 0.008]]).map((p) => ({ x: tx + p.x * L * (Math.abs(orteils) < 0.3 ? Math.sign(orteils || 1) * 0.3 : orteils), y: ty + p.y + k * 0.01 * Math.sin(Math.PI * p.x) }));
+    const jambe = effile([{ x: -0.17 * e, y: k * 0.085 * w }, { x: (-0.2 * e + tx) / 2, y: k * 0.12 * w }, { x: tx + 0.015, y: ty }], 0.085, 0.046, 4);
+    const mx = main * (0.9 + 0.1 * G.patte) - d * 1.6;
+    const bras = effile([{ x: 0.08 * e, y: k * 0.06 }, { x: (0.08 * e + mx) / 2 + 0.02, y: k * 0.068 }, { x: mx + 0.03, y: k * 0.052 }], 0.05, 0.034, 4);
+    const patte = ovale(mx + 0.035, k * 0.052, 0.034, 0.021, 1, 0, 0, 14);
+    return [jambe, pied, bras, patte];
+  });
+  cerner(ctx, membres, ep);
+  for (const f of membres) {
     tracer(ctx, f);
-    ctx.fillStyle = clair;
+    ctx.fillStyle = melanger(flanc, dos, 0.25);
     ctx.fill();
   }
-  // Pompon blanc bien rond, à bord duveteux.
-  const x = -0.41 * e;
-  const pompon = Array.from({ length: 36 }, (_, i) => {
-    const a = (i / 36) * TOUR;
-    const r = 0.092 * (1 + 0.09 * Math.sin(a * 9));
-    return { x: x - 0.03 + Math.cos(a) * r, y: Math.sin(a) * r };
-  });
-  const corps = symetrique([[-0.41, 0.06], [-0.34, 0.155], [-0.2, 0.208], [-0.04, 0.178], [0.09, 0.128], [0.18, 0.09], [0.23, 0.035]].map(([a, w]) => [a! * e, w! / Math.sqrt(e)] as const));
-  pelage(ctx, corps, dos, g, { ep, flancs: clair, meches: 44, long: 0.07 });
-  for (const k of [-1, 1]) masse(ctx, (-0.17 - 0.05 * s) * e, k * 0.118, 0.15 + 0.03 * s, 0.092 - 0.012 * s, k * 0.16, eclaircir(dos, 0.07), g + 2 + k, pli);
-  trait(ctx, [{ x: -0.3 * e, y: 0 }, { x: 0.1, y: 0 }], alpha(pli, 0.3), 0.05);
-  pelage(ctx, pompon, sourdine('#fdf8ee', 0.12), g + 4, { ep, force: 0.35, meches: 0 });
+
+  // ── Queue courte, brune dessus ; relevée en fuite, elle montre son blanc.
+  const [q, fuite] = [-0.415 * e, m];
+  const queue = symetrique([[q - 0.085, 0.012], [q - 0.066, 0.036], [q - 0.015, 0.044], [q + 0.04, 0.03]]);
+  cerner(ctx, [queue], ep);
+  tracer(ctx, queue);
+  ctx.fillStyle = sourdine('#f2ece0', 0.1);
+  ctx.fill();
+  tracer(ctx, symetrique([[q - 0.082 + 0.044 * fuite, 0.009], [q - 0.062 + 0.036 * fuite, 0.031 - 0.012 * fuite], [q, 0.041 - 0.01 * fuite], [q + 0.05, 0.028]]));
+  ctx.fillStyle = G.queue;
+  ctx.fill();
+
+  // ── Corps souple : croupe ronde, taille prise, épaules ; il se plie un peu vers où la bête regarde.
+  const onde = (p: Vec): Vec => ({ x: p.x, y: p.y + 0.05 * pose.regard * Math.max(0, p.x + 0.05) });
+  const corps = symetrique([[-0.425, 0.045], [-0.385, 0.098], [-0.29, 0.146], [-0.18, 0.148], [-0.07, 0.12], [0.03, 0.109], [0.11, 0.1], [0.18, 0.068], [0.22, 0.03]].map(([x, l]) => [x! * e, l! * w] as const)).map(onde);
+  pelage(ctx, corps, dos, g, { ep, flancs: flanc, meches: 64, long: 0.05, motif() {
+    // Échine sombre, nuque rousse.
+    const dosse = [{ x: -0.36 * e, y: 0 }, { x: -0.05, y: 0 }, { x: 0.1 * e, y: 0 }];
+    trait(ctx, dosse, alpha(pli, 0.16), 0.13 * w);
+    trait(ctx, dosse, alpha(pli, 0.2), 0.055 * w);
+    for (const r of [0.075, 0.05]) pois(ctx, [onde({ x: 0.14 * e, y: 0 })], r, alpha(roux, 0.45));
+  } });
+  for (const k of [-1, 1]) {
+    masse(ctx, -0.235 * e, k * 0.084 * w, 0.135 + 0.02 * s, 0.063 * w, k * 0.2, eclaircir(dos, 0.05), g + 2 + k, pli);
+    masse(ctx, 0.075 * e, k * 0.066 * w, 0.075 + 0.015 * s, 0.038 * w, k * 0.25, eclaircir(dos, 0.04), g + 5 + k, pli);
+  }
+  // Poil mêlé : de courtes touches rousses parmi les sombres et les claires.
+  if (echelleCtx(ctx) > 24) {
+    ctx.beginPath();
+    for (let i = 0; i < 26; i++) {
+      const x = (-0.38 + 0.52 * hacher(g, i, 61)) * e;
+      const y = (hacher(g, i, 62) - 0.5) * 0.2 * w;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - 0.035, y + y * 0.12);
+    }
+    ctx.strokeStyle = alpha(roux, 0.6);
+    ctx.lineWidth = 0.009;
+    ctx.stroke();
+  }
+
+  // Le cou, qui s'allonge pour brouter.
+  const cou = effile(c.axe, 0.155 * G.corps, 0.115 * G.tete, 4);
+  cerner(ctx, [cou.slice(6, 12)], ep * 0.5);
+  pelage(ctx, cou, melanger(dos, roux, 0.3), g + 3, { force: 0.35, meches: 14, long: 0.03 });
+
   dans(ctx, c.x, c.y, c.angle, () => {
-    const crane = symetrique([[-0.09, 0.05], [-0.04, 0.098], [0.04, 0.1], [0.11, 0.066], [0.155, 0.042], [0.175, 0.016]]);
-    pelage(ctx, crane, eclaircir(dos, 0.06), g + 7, {
-      ep,
-      meches: 16,
-      long: 0.045,
-      motif() {
-        for (const k of [-1, 1]) pois(ctx, [{ x: 0.135, y: k * 0.045 }], 0.04, alpha(clair, 0.85));
-      },
-    });
-    // Oreilles couchées vers le dos, qui se redressent et pivotent quand il écoute.
-    oreilles(ctx, -0.045, 0.036, 0.29, 0.09, Math.PI - 0.24 + 0.12 * s, eclaircir(dos, 0.1), sourdine('#e2a797', 0.25), ep, (k) => 0.1 * Math.sin(pose.t * 1.3 + k));
-    yeux(ctx, 0.05, 0.074, 0.023);
-    pois(ctx, [{ x: 0.17, y: 0 }], 0.018, '#c4736e');
-    for (const k of [-1, 1]) for (const d of [0.03, 0.075]) trait(ctx, [{ x: 0.14, y: k * 0.035 }, { x: 0.15 + d, y: k * 0.125 }], alpha('#fbf4e4', 0.75), 0.008);
+    // Oreilles : dressées et tournées quand il écoute, basses quand il broute, plaquées sur le dos quand il file.
+    const guet = (1 - m) * (1 - 0.8 * pose.broute);
+    const oreille = (k: number): { f: Vec[]; creux: Vec[]; bout: Vec[]; axe: Vec[] } => {
+      const tourne = 0.16 * guet * Math.sin(pose.t * 1.3 + k * 1.9);
+      const a = k * (Math.PI - 0.13 - 0.1 * (1 - m) - 0.42 * guet + tourne);
+      // Dressée, on la voit d'en haut : plus courte, plus ouverte.
+      const [l, h] = [G.oreille * (1 - 0.24 * guet), 0.03 * (1 + 0.25 * guet)];
+      const en = (x: number, y: number): Vec => {
+        const p = tourner({ x: x * l, y: y * h }, a);
+        return { x: -0.03 * G.tete + p.x, y: k * 0.034 * G.tete + p.y };
+      };
+      const bord = (n: number, d = 0): Vec[] => courbe([[0, -0.5], [0.25, -0.9], [0.52, -1], [0.82, -0.55], [1, 0], [0.82, 0.55], [0.52, 1], [0.25, 0.9], [0, 0.5]].map(([x, y]) => en(d + x! * (1 - 1.6 * d), y! * n)), 3);
+      const n0 = 1 - G.noir;
+      return { f: bord(1), creux: bord(0.5, 0.08), axe: [en(0.05, 0), en(0.85, 0)], bout: [en(n0, -1.2), en(1.08, -1.2), en(1.08, 1.2), en(n0, 1.2)] };
+    };
+    const crane = symetrique([[-0.085, 0.042], [-0.05, 0.064], [0, 0.077], [0.045, 0.075], [0.085, 0.062], [0.12, 0.049], [0.148, 0.04], [0.164, 0.02]].map(([x, l]) => [x! * G.tete, l! * G.tete] as const));
+    const k = G.tete;
+    pelage(ctx, crane, eclaircir(dos, 0.05), g + 7, { ep, force: 0.5, meches: 20, long: 0.028, flancs: flanc, motif() {
+      // Front et chanfrein sombres, joues claires, nuque rousse.
+      tracer(ctx, symetrique([[-0.05, 0.03], [0.02, 0.038], [0.09, 0.02], [0.15, 0.012]].map(([x, l]) => [x! * k, l! * k] as const)));
+      ctx.fillStyle = alpha(pli, 0.28);
+      ctx.fill();
+      pois(ctx, [{ x: 0.145 * k, y: 0 }], 0.034 * k, alpha(flanc, 0.75));
+      pois(ctx, [{ x: -0.075 * k, y: 0 }], 0.04 * k, alpha(roux, 0.6));
+    } });
+    // L'œil sombre, sur le côté, dans son cercle pâle.
+    for (const j of [-1, 1]) pois(ctx, [{ x: 0.052 * k, y: j * 0.059 * k }], 0.021 * k, alpha(eclaircir(flanc, 0.35), 0.9));
+    yeux(ctx, 0.053 * k, 0.064 * k, 0.0135);
+    // Bout du nez brun, moustaches fines.
+    trait(ctx, [{ x: 0.155 * k, y: -0.01 }, { x: 0.161 * k, y: 0 }, { x: 0.155 * k, y: 0.01 }], alpha('#4a352c', 0.9), 0.01);
+    if (echelleCtx(ctx) > 40) for (const j of [-1, 1]) for (const d of [0.0, 0.03, 0.055]) trait(ctx, [{ x: 0.148 * k, y: j * 0.024 }, { x: 0.135 + d, y: j * (0.09 - d * 0.3) }], alpha('#efe6d2', 0.6), 0.0045);
+    const paire = [oreille(-1), oreille(1)];
+    cerner(ctx, paire.map((q) => q.f), ep);
+    for (const q of paire) {
+      ctx.save();
+      tracer(ctx, q.f);
+      ctx.fillStyle = eclaircir(dos, 0.18);
+      ctx.fill();
+      ctx.clip();
+      // Le creux ne se voit que dressé ; plaquée, elle ne montre que son dos.
+      if (guet > 0.05) {
+        tracer(ctx, q.creux);
+        ctx.fillStyle = alpha(sourdine('#c2a48f', 0.15), 0.9 * guet);
+        ctx.fill();
+      }
+      trait(ctx, q.f, alpha('#2f2420', 0.55), 0.02, true);
+      tracer(ctx, q.bout);
+      ctx.fillStyle = '#2b2220';
+      ctx.fill();
+      ctx.restore();
+      trait(ctx, q.axe, alpha(pli, 0.4 * (1 - guet)), 0.007);
+    }
   }, c.k);
 };
+const lapin = leporide(LAPIN);
 
 const renard: Dessin = (ctx, env, pose, g, robe) => {
   const ep = cerne(env, 'renard');
@@ -749,6 +874,40 @@ export function dessinerAnimal(ctx: Ctx, espece: Espece, pose: PoseAnimal, env: 
   ctx.restore();
 }
 
+/** Longueur du lièvre (m) : celle de la bête prise au collet. */
+export const LONGUEUR_LIEVRE = LIEVRE.longueur;
+const HAUTEUR_LIEVRE = 0.28;
+/** Un lièvre vivant, dans le même repère et avec les mêmes poses que `dessinerAnimal('lapin')`. Voir `aspectAnimal`. */
+export function dessinerLievre(ctx: Ctx, pose: PoseAnimal, env: Env, options: OptionsAnimal = {}): void {
+  const g = options.graine ?? 1;
+  const l = LONGUEUR_LIEVRE * (0.9 + 0.2 * hacher(g, 31)) * (1 + 0.06 * pose.altitude);
+  ctx.save();
+  ctx.scale(l, l);
+  leporide(LIEVRE)(ctx, env, pose, g, (c) => sourdine(varierDe(c, hacher(g, 32), hacher(g, 33), 0.13)), options);
+  ctx.restore();
+}
+export function ombreLievre(ctx: Ctx, pose: PoseAnimal, env: Env, options: OptionsAnimal = {}): void {
+  const l = LONGUEUR_LIEVRE * (0.9 + 0.2 * hacher(options.graine ?? 1, 31));
+  const corps = ovale(-0.08 * l, 0, 0.38 * l, 0.13 * l, 1, 0, 0, 16);
+  if (pose.altitude > 0.005) ombreSuspendue(ctx, corps, pose.altitude + HAUTEUR_LIEVRE * 0.5, env);
+  else ombreVolume(ctx, corps, HAUTEUR_LIEVRE * 0.38, env);
+}
+
+/** Tout ce qu'il faut pour montrer un animal de la carte : certains lapins sont des lièvres, plus grands. */
+export interface AspectAnimal {
+  /** Mètres, du museau à la croupe ; et au garrot. */
+  longueur: number;
+  hauteur: number;
+  dessiner: (ctx: Ctx, pose: PoseAnimal, env: Env, options?: OptionsAnimal) => void;
+  ombre: (ctx: Ctx, pose: PoseAnimal, env: Env, options?: OptionsAnimal) => void;
+}
+export function aspectAnimal(animal: Pick<AnimalSauvage, 'id' | 'espece'>): AspectAnimal {
+  if (estLievre(animal)) return { longueur: LONGUEUR_LIEVRE, hauteur: HAUTEUR_LIEVRE, dessiner: dessinerLievre, ombre: ombreLievre };
+  const { espece } = animal;
+  const { longueur, hauteur } = ANIMAUX[espece];
+  return { longueur, hauteur, dessiner: (ctx, pose, env, o) => dessinerAnimal(ctx, espece, pose, env, o), ombre: (ctx, pose, env, o) => ombreAnimal(ctx, espece, pose, env, o) };
+}
+
 /** Voleurs de grain : ils ne font pas partie des animaux de la carte. Longueur en mètres. */
 export const PILLEURS = {
   corneille: { longueur: 0.46, plumage: { dos: '#33323d', ventre: '#474654', aile: '#282733', bec: '#4d4a50' } },
@@ -783,7 +942,7 @@ export function dessinerAne(ctx: Ctx, env: Env, graine: number, pose: PoseAnimal
   ctx.save();
   ctx.scale(ANE, ANE);
   const c = porter(pose, 0.12, 0.2, 0.12);
-  pattes(ctx, pose, { attache: [0.05, 0.06], coude: [0.065, 0.12], pied: [0.1, 0.142] }, { attache: [-0.28, 0.07], coude: [-0.345, 0.135], pied: [-0.31, 0.16] }, 0.07, 0.046, eclaircir(dos, 0.12), '#2f2723', 0.6, ep);
+  peindreMembres(ctx, placerMembres(CHARPENTES.ane, pose, false), CHARPENTES.ane.canon, { haut: eclaircir(dos, 0.12), bas: eclaircir(dos, 0.12), sabot: '#2f2723' }, ep);
   // Queue nue, houppe au bout, qui chasse les mouches.
   const q = 0.6 * Math.sin(pose.t * 2.1) * Math.max(0, Math.sin(pose.t * 0.6)) ** 4;
   const queue = courbe([{ x: -0.4, y: 0 }, { x: -0.47, y: 0.02 * q }, { x: -0.53, y: 0.09 * q }], 5);
@@ -836,7 +995,7 @@ export function ombreAnimal(ctx: Ctx, espece: Espece, pose: PoseAnimal, env: Env
   const l = longueurIndividu(espece, options.graine ?? 1);
   const h = ANIMAUX[espece].hauteur;
   const en = (f: readonly Vec[]): Vec[] => f.map((p) => ({ x: p.x * l, y: p.y * l }));
-  const large = espece === 'lapin' || espece === 'canard' ? 0.19 : espece === 'sanglier' ? 0.15 : 0.095;
+  const large = espece === 'canard' ? 0.19 : espece === 'lapin' ? 0.155 : espece === 'sanglier' ? 0.15 : 0.095;
   const corps = en(ovale(-0.08, 0, 0.36, large, 1, 0, 0, 16));
   const tetiere = en(ovale(0.24, 0.12 * Math.sin(pose.regard), 0.26, 0.065, 1, 0, pose.regard * 0.5, 14));
   if (pose.altitude > 0.005) {

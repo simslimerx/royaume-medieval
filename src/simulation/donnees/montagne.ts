@@ -1,3 +1,4 @@
+import type { Roche } from '../../carte/contrat';
 import type { IdRessource } from '../../donnees/ressources';
 import type { FormeRoche } from '../contrat';
 import { HEURES_JOURNEE } from './travaux';
@@ -30,6 +31,19 @@ export const PROFONDEUR = 40;
 export const FILON = { journee: 15, pauvre: 0.7, riche: 0.8, pierre: 0.5, massif: 1.5, /** On devine un filon à tant de mètres de lui, en creusant. */ flair: 1.5 };
 /** Sonder la roche. Les gisements rares ne se reconnaissent qu'avec le métier. */
 export const PROSPECTION = { heures: 4, rayon: 14, pied: 12, annonce: 24 };
+/** Ce qu'on sait tirer d'un filon sans être mineur. Le reste demande le métier. */
+export const SANS_MINEUR: ReadonlySet<IdRessource> = new Set(['pierre', 'charbon', 'fer', 'cuivre', 'etain']);
+/**
+ * Petites poches cachées dans la roche ordinaire, que seule une galerie rencontre : plus on s'enfonce, plus elles sont rares et précieuses. Elles
+ * viennent du numéro du pays : la carte n'a rien à fournir. `de` : mètres depuis le pied de la montagne ; une poche : 3 m de côté.
+ */
+export const POCHES = { cote: 3, chance: 0.12, richesse: 0.5 };
+export const PAR_PROFONDEUR: readonly { ressource: IdRessource; de: number; poids: number }[] = [
+  { ressource: 'charbon', de: 6, poids: 6 }, { ressource: 'fer', de: 6, poids: 6 }, { ressource: 'cuivre', de: 10, poids: 5 }, { ressource: 'etain', de: 12, poids: 4 }, { ressource: 'plomb', de: 14, poids: 3 },
+  { ressource: 'argent', de: 20, poids: 4 }, { ressource: 'or', de: 28, poids: 4 }, { ressource: 'lapis_lazuli', de: 28, poids: 2 }, { ressource: 'emeraude', de: 32, poids: 2 }, { ressource: 'diamant', de: 34, poids: 2 },
+];
+/** Part des blocs d'une carrière qui sont de la belle pierre, dans un massif de grès ou de calcaire. Le reste est de la pierre ordinaire. */
+export const BELLE_PIERRE = { part: 1 / 3, massifs: { gres_rouge: 'gres', calcaire: 'calcaire' } as Readonly<Partial<Record<Roche, IdRessource>>> };
 export const RARES: ReadonlySet<IdRessource> = new Set(['or', 'argent', 'lapis_lazuli', 'emeraude', 'diamant']);
 /** La roche use les outils deux fois plus vite. */
 export const USURE_ROCHE = 2;

@@ -8,7 +8,7 @@ import { bomber, ombreContact, ombreInterne } from '../volume';
 import { boiseries, borderFini, decorTraverse, metalBati, metalDe } from './finir';
 import { provision } from './objets';
 import { dorure, metal, rinceau } from './ornements';
-import { type Ctx, type Plan, boule, couture, cylindre, etoffe, ferrure, filet, latte, objetMeuble, onduler, patine, plateau, rivet } from './outils';
+import { type Ctx, type Plan, boule, couture, cylindre, etoffe, ferrure, filet, latte, objetMeuble, onduler, combien, patine, plateau, rivet } from './outils';
 import { FER, cercle, couronne, douelles } from './tonnellerie';
 import { carotte } from './vannerie';
 import { bouteille, miche, pain, panier, pot, tasDeFruits } from './vaisselle';
@@ -41,7 +41,13 @@ export function grain(ctx: Ctx, forme: readonly Vec[], teinte: string, graine: n
 }
 
 /** Sac de toile : ventru, noué par une corde, ou ouvert, bord roulé sur ce qu'il contient. */
-function sac(ctx: Ctx, x: number, y: number, r: number, teinte: string, graine: number, dedans?: string): void {
+function sac(ctx: Ctx, x: number, y: number, r: number, teinte: string, graine: number, dedans?: string, plein = 1): void {
+  if (plein <= 0) return sacVide(ctx, x, y, r, teinte, graine);
+  if (plein < 1) {
+    // Entamé : ouvert, affaissé, le grain au fond.
+    dedans ??= '#ddae4f';
+    r *= 0.86 + 0.14 * plein;
+  }
   const forme = onduler(ovale(x, y, r, r * 0.9, graine, 0.07, 0, 30), r * 0.05, graine, 0.07);
   ombreContact(ctx, forme, 0.05, 0.55);
   tissu(ctx, forme, { graine, teinte, plis: 0.5, usure: 0.4 });
@@ -53,8 +59,12 @@ function sac(ctx: Ctx, x: number, y: number, r: number, teinte: string, graine: 
     remplir(ctx, bord, eclaircir(teinte, 0.25));
     contourEncre(ctx, bord, { ep: 0.018, graine });
     const creux = ovale(x, y, r * 0.56, r * 0.47, graine + 2, 0.05, 0, 24);
-    grain(ctx, creux, dedans, graine);
-    ombreInterne(ctx, creux, 0.035, 0.45);
+    if (plein < 1) {
+      const k = 0.5 + 0.42 * plein;
+      remplir(ctx, creux, assombrir(teinte, 0.6));
+      grain(ctx, ovale(x, y + r * 0.03, r * 0.56 * k, r * 0.47 * k, graine + 2, 0.06, 0, 22), dedans, graine);
+    } else grain(ctx, creux, dedans, graine);
+    ombreInterne(ctx, creux, plein < 1 ? 0.035 + 0.05 * (1 - plein) : 0.035, 0.45);
     contourEncre(ctx, creux, { ep: 0.014, graine });
     return;
   }
@@ -69,6 +79,17 @@ function sac(ctx: Ctx, x: number, y: number, r: number, teinte: string, graine: 
   for (const [c, ep] of [[PALETTE.encre, 0.03], ['#8a6237', 0.016]] as const) filet(ctx, ovale(x, y, r * 0.2, r * 0.18, 1, 0, 0, 18), c, ep, true);
 }
 
+/** Sac vide, aplati, jeté au sol. */
+function sacVide(ctx: Ctx, x: number, y: number, r: number, teinte: string, graine: number): void {
+  const forme = onduler(rectangleArrondi(x, y, r * 1.5, r * 1.15, r * 0.2, (hacher(graine, 61) - 0.5) * 0.9), r * 0.07, graine, 0.06);
+  ombreContact(ctx, forme, 0.025, 0.4);
+  tissu(ctx, forme, { graine, teinte, plis: 1, usure: 0.6 });
+  contourEncre(ctx, forme, { ep: 0.02, graine });
+}
+
+/** Part du i-ème contenant quand on en vide `n` l'un après l'autre. */
+const part = (p: Plan, n: number, i: number): number => Math.max(0, Math.min(1, (p.plein ?? 1) * n - i));
+
 export function sacsGrain(p: Plan) {
   const { l, h, modele, graine } = p;
   const toile = (k: number): string => p.nuance(TOILE, k, 0.11);
@@ -77,19 +98,19 @@ export function sacsGrain(p: Plan) {
     objetMeuble(p, contour, (ctx) => {
       const ble = p.nuance('#ddae4f', 5, 0.06);
       if (modele === 0) {
-        sac(ctx, -l * 0.22, -h * 0.13, l * 0.24, toile(1), graine);
-        sac(ctx, l * 0.21, -h * 0.17, l * 0.22, toile(2), graine + 1);
-        sac(ctx, l * 0.03, h * 0.17, l * 0.255, toile(3), graine + 2, ble);
+        sac(ctx, -l * 0.22, -h * 0.13, l * 0.24, toile(1), graine, undefined, part(p, 3, 0));
+        sac(ctx, l * 0.21, -h * 0.17, l * 0.22, toile(2), graine + 1, undefined, part(p, 3, 1));
+        sac(ctx, l * 0.03, h * 0.17, l * 0.255, toile(3), graine + 2, ble, part(p, 3, 2));
       } else if (modele === 1) {
-        sac(ctx, l * 0.21, -h * 0.02, l * 0.265, toile(1), graine, ble);
-        sac(ctx, -l * 0.22, 0.01, l * 0.27, toile(2), graine + 1);
+        sac(ctx, l * 0.21, -h * 0.02, l * 0.265, toile(1), graine, ble, part(p, 2, 1));
+        sac(ctx, -l * 0.22, 0.01, l * 0.27, toile(2), graine + 1, undefined, part(p, 2, 0));
       } else {
-        sac(ctx, -l * 0.24, h * 0.1, l * 0.235, toile(1), graine, ble);
-        sac(ctx, l * 0.02, -h * 0.17, l * 0.23, toile(2), graine + 1);
-        sac(ctx, l * 0.25, h * 0.12, l * 0.225, toile(3), graine + 2, '#efe6d0');
+        sac(ctx, -l * 0.24, h * 0.1, l * 0.235, toile(1), graine, ble, part(p, 3, 1));
+        sac(ctx, l * 0.02, -h * 0.17, l * 0.23, toile(2), graine + 1, undefined, part(p, 3, 0));
+        sac(ctx, l * 0.25, h * 0.12, l * 0.225, toile(3), graine + 2, '#efe6d0', part(p, 3, 2));
       }
       // Grains tombés au pied des sacs, et la pelle à main.
-      for (let i = 0; i < 9; i++) remplir(ctx, ovale((hacher(graine, i, 7) - 0.5) * l * 0.7, h * (0.38 + 0.07 * hacher(graine, i, 8)), 0.011, 0.006, 1, 0, hacher(graine, i, 9) * 3, 8), ble);
+      for (let i = 0; i < combien(p, 9); i++) remplir(ctx, ovale((hacher(graine, i, 7) - 0.5) * l * 0.7, h * (0.38 + 0.07 * hacher(graine, i, 8)), 0.011, 0.006, 1, 0, hacher(graine, i, 9) * 3, 8), ble);
     }),
   ];
 }
@@ -116,7 +137,23 @@ export function jarre(p: Plan) {
       remplir(ctx, col, eclaircir(terre, 0.16));
       bomber(ctx, col, 0.4);
       contourEncre(ctx, col, { ep: 0.022, graine });
-      if (modele === 0) {
+      const plein = p.plein ?? 1;
+      if (plein < 1) {
+        // Entamée ou vide : on voit le niveau baisser au fond, et le linge est rabattu.
+        const creux = rond(0.42);
+        remplir(ctx, creux, assombrir(terre, 0.72));
+        if (plein > 0) {
+          const k = 0.42 * (0.42 + 0.55 * plein);
+          remplir(ctx, rond(k), ['#d9a03a', '#3d8fae', '#4f4a20'][modele]!);
+          if (modele === 2) for (let i = 0; i < Math.ceil(plein * 13); i++) {
+            const d = R * (k - 0.09) * Math.sqrt(i / 13);
+            boule(ctx, Math.cos(i * 2.4) * d, Math.sin(i * 2.4) * d, R * 0.085, i % 3 ? '#7f8f3a' : '#4d3a52', graine + i);
+          } else filet(ctx, rond(k * 0.6).slice(3, 24), alpha('#fff4d8', 0.7), 0.011);
+        }
+        ombreInterne(ctx, creux, 0.05 + 0.05 * (1 - plein), 0.7);
+        contourEncre(ctx, creux, { ep: 0.018, graine });
+        if (modele === 0) etoffe(ctx, onduler(ovale(-R * 0.5, -R * 0.42, R * 0.38, R * 0.2, graine, 0.1, -0.7, 26), 0.012, graine), { graine, teinte: p.nuance('#e6d7b2', 4, 0.05), plis: 1, usure: 0.2, epaisseur: 0.02, ep: 0.018 });
+      } else if (modele === 0) {
         // Linge noué d'une ficelle.
         const linge = Array.from({ length: 34 }, (_, i) => ({ x: Math.cos((i / 34) * 6.283) * R * (i & 1 ? 0.7 : 0.62), y: Math.sin((i / 34) * 6.283) * R * (i & 1 ? 0.7 : 0.62) }));
         etoffe(ctx, linge, { graine, teinte: p.nuance('#e6d7b2', 4, 0.05), plis: 0.4, usure: 0.2, epaisseur: 0.025, ep: 0.02 });
@@ -147,22 +184,31 @@ export function caisse(p: Plan) {
   return [
     objetMeuble(p, contour, (ctx, env) => {
       const fer = metalBati(p, env, 3);
-      if (modele === 0) {
+      const plein = p.plein ?? 1;
+      if (modele === 0 && plein === 1) {
         // Fermée : planches clouées, écharpe en travers.
         plateau(ctx, 0, 0, L, H, 5, bois, { graine, usure });
         latte(ctx, 0, 0, L * 1.2, 0.09, moulure, { angle: Math.PI / 4, graine: graine + 3, usure, ep: 0.022 });
       } else {
         const dedans = rectangle(0, 0, L - 2 * e + 0.02, H - 2 * e + 0.02);
         remplir(ctx, dedans, assombrir(bois, 0.7));
-        if (modele === 1) {
-          paille(ctx, dedans, { graine, teinte: '#d8b45a', desordre: 1 });
-          for (const [i, [u, v, a]] of ([[-0.14, -0.13, 0.4], [0.1, -0.16, 0.9], [-0.02, 0.05, 0.2], [0.13, 0.13, 0.6], [-0.15, 0.16, 1.1]] as const).entries()) carotte(ctx, u, v, 0.27, a, graine + i);
-          for (const [u, v] of [[0.16, -0.02], [-0.18, 0.02]] as const) {
+        if (plein < 1) plateau(ctx, 0, 0, L - 2 * e + 0.02, H - 2 * e + 0.02, 4, assombrir(bois, 0.42), { graine: graine + 8, usure });
+        if (modele < 2) {
+          if (plein) paille(ctx, plein < 1 ? onduler(rectangleArrondi(0, 0, (L - 2 * e) * (0.62 + 0.34 * plein), (H - 2 * e) * (0.62 + 0.34 * plein), 0.12), 0.03, graine) : dedans, { graine, teinte: '#d8b45a', desordre: 1 });
+          for (const [i, [u, v, a]] of ([[-0.14, -0.13, 0.4], [0.1, -0.16, 0.9], [-0.02, 0.05, 0.2], [0.13, 0.13, 0.6], [-0.15, 0.16, 1.1]] as const).slice(0, combien(p, 7)).entries()) carotte(ctx, u, v, 0.27, a, graine + i);
+          for (const [u, v] of ([[0.16, -0.02], [-0.18, 0.02]] as const).slice(0, Math.max(0, combien(p, 7) - 5))) {
             boule(ctx, u, v, 0.062, '#8db04e', graine);
             filet(ctx, ovale(u, v, 0.036, 0.036, graine, 0.2, 0, 14), alpha('#3f6a2c', 0.8), 0.012, true);
           }
+        } else if (plein < 1) {
+          // Entamée : les pommes une à une, au fond de la caisse.
+          for (let i = 0; i < Math.round(plein * 32); i++) {
+            const c = (i * 11 + 14) % 36;
+            const [x, y] = [((c % 6) + 0.5 + (hacher(graine, i, 71) - 0.5) * 0.7) / 6 - 0.5, (Math.floor(c / 6) + 0.5 + (hacher(graine, i, 72) - 0.5) * 0.7) / 6 - 0.5].map((q, k) => q * ((k ? H : L) - 2 * e - 0.05)) as [number, number];
+            boule(ctx, x, y, 0.05, ['#c23b2c', '#cf5a30', '#9aa53c', '#c8542f'][i % 4]!, graine + i);
+          }
         } else for (const [u, v] of [[-0.14, -0.14], [0.14, -0.13], [-0.13, 0.14], [0.14, 0.14], [0, 0]] as const) tasDeFruits(ctx, u, v, 0.14, ['#c23b2c', '#cf5a30', '#9aa53c', '#c8542f'], graine + u * 10 + v * 30);
-        ombreInterne(ctx, dedans, 0.07, 0.5);
+        ombreInterne(ctx, dedans, 0.07 + (plein < 1 ? 0.05 * (1 - plein) : 0), 0.5);
       }
       for (const s of [-1, 1]) {
         latte(ctx, 0, s * (H / 2 - e / 2), L, e, moulure, { graine: graine + s, usure, ep: 0.024 });
@@ -182,6 +228,19 @@ export function caisse(p: Plan) {
   ];
 }
 
+/** Pain entamé : à mi-part, la moitié droite est mangée et la mie se voit. */
+function entamer(ctx: Ctx, x: number, y: number, r: number, reste: number, dessin: () => void): void {
+  if (reste >= 0.75) return dessin();
+  ctx.save();
+  tracer(ctx, rectangle(x - r, y, r * 2, r * 3));
+  ctx.clip();
+  dessin();
+  ctx.restore();
+  const mie = ovale(x + 0.004, y, r * 0.16, r * 0.86, 1, 0.03, 0, 20);
+  remplir(ctx, mie, '#f1dcae');
+  filet(ctx, mie, PALETTE.encre, 0.014, true);
+}
+
 export function huchePain(p: Plan) {
   const { l, h, modele, graine } = p;
   const { bois, moulure } = boiseries(p, [1, 2], [0.1, 0.08]);
@@ -198,10 +257,10 @@ export function huchePain(p: Plan) {
       const dedans = rectangle(0, cy, l - 0.13, H - 0.12);
       etoffe(ctx, onduler(rectangle(0, cy, l - 0.1, H - 0.08), 0.01, graine), { graine, teinte: p.nuance('#e9dcbc', 5, 0.04), plis: 0.8, usure: 0, epaisseur: 0.02, ep: 0.016 }, () => filet(ctx, rectangle(0, cy, l - 0.15, H - 0.13), alpha('#a5342b', 0.8), 0.013, true));
       if (modele === 0) {
-        for (const [i, u] of [-0.33, -0.11, 0.11, 0.33].entries()) miche(ctx, u * l, cy + (i & 1 ? 0.025 : -0.02), 0.1, graine + i);
+        for (const [i, u] of [-0.33, -0.11, 0.11, 0.33].entries()) if (part(p, 4, i) > 0) entamer(ctx, u * l, cy + (i & 1 ? 0.025 : -0.02), 0.1, part(p, 4, i), () => miche(ctx, u * l, cy + (i & 1 ? 0.025 : -0.02), 0.1, graine + i));
       } else {
-        for (const [i, [u, v, a]] of ([[-0.31, -0.03, 0.3], [-0.25, 0.06, -0.15], [0.02, -0.045, 0.1], [0.05, 0.055, -0.3]] as const).entries()) pain(ctx, u * l, cy + v, 0.24, a, graine + i);
-        for (const v of [-0.045, 0.06]) miche(ctx, l * 0.32, cy + v, 0.08, graine + 9 + v * 10);
+        for (const [i, [u, v, a]] of ([[-0.31, -0.03, 0.3], [-0.25, 0.06, -0.15], [0.02, -0.045, 0.1], [0.05, 0.055, -0.3]] as const).slice(0, combien(p, 6)).entries()) pain(ctx, u * l, cy + v, 0.24, a, graine + i);
+        for (const v of [-0.045, 0.06].slice(0, Math.max(0, combien(p, 6) - 4))) miche(ctx, l * 0.32, cy + v, 0.08, graine + 9 + v * 10);
       }
       ombreInterne(ctx, dedans, 0.05, 0.3);
       for (const s of [-1, 1]) latte(ctx, s * (l / 2 - 0.028), cy, H, 0.056, moulure, { angle: Math.PI / 2, graine: graine + s, usure, ep: 0.022 });
@@ -229,18 +288,25 @@ export function saloir(p: Plan) {
       contourEncre(ctx, bord, { ep: 0.032, graine });
       // Lit de gros sel, et les pièces à conserver.
       const sel = couronne(rx, ry, 0.088, graine);
-      grain(ctx, sel, '#f3efe4', graine);
-      ombreInterne(ctx, sel, 0.07, 0.45);
+      const plein = p.plein ?? 1;
+      if (plein < 1) {
+        // Le sel baisse avec les pièces ; vide, il n'en reste qu'une croûte.
+        remplir(ctx, sel, assombrir(bois, 0.5));
+        const k = 0.55 + 0.42 * plein;
+        grain(ctx, onduler(sel.map((q) => ({ x: q.x * k, y: q.y * k })), 0.02, graine), plein ? '#f3efe4' : '#cfc7bb', graine);
+      } else grain(ctx, sel, '#f3efe4', graine);
+      ombreInterne(ctx, sel, plein < 1 ? 0.07 + 0.05 * (1 - plein) : 0.07, 0.45);
+      const pieces = combien(p, 4);
       contourEncre(ctx, sel, { ep: 0.02, graine });
       ctx.save();
       tracer(ctx, sel);
       ctx.clip();
       if (modele === 0) {
-        provision(ctx, -l * 0.17, -h * 0.05, 0.27, 'jambon', graine);
-        provision(ctx, l * 0.1, h * 0.17, 0.25, 'jambon', graine + 1);
-        for (const [u, v] of [[0.17, -0.16], [0.25, -0.02]] as const) lard(ctx, u * l, v * h, 0.17, 0.085, 0.3 + u, graine);
+        if (pieces > 0) provision(ctx, -l * 0.17, -h * 0.05, 0.27, 'jambon', graine);
+        if (pieces > 1) provision(ctx, l * 0.1, h * 0.17, 0.25, 'jambon', graine + 1);
+        for (const [u, v] of ([[0.17, -0.16], [0.25, -0.02]] as const).slice(0, Math.max(0, pieces - 2))) lard(ctx, u * l, v * h, 0.17, 0.085, 0.3 + u, graine);
       } else {
-        for (const [i, [u, v, a]] of ([[-0.2, -0.14, 0.15], [-0.12, 0.06, -0.1], [0.12, -0.1, 0.2], [0.16, 0.13, -0.15]] as const).entries()) poisson(ctx, u * l, v * h, 0.25, a, i % 2 ? '#8fa3ad' : '#c98a78', graine + i);
+        for (const [i, [u, v, a]] of ([[-0.2, -0.14, 0.15], [-0.12, 0.06, -0.1], [0.12, -0.1, 0.2], [0.16, 0.13, -0.15]] as const).slice(0, pieces).entries()) poisson(ctx, u * l, v * h, 0.25, a, i % 2 ? '#8fa3ad' : '#c98a78', graine + i);
       }
       ctx.restore();
       // Demi-couvercle posé de travers.
@@ -327,7 +393,7 @@ export function ratelierOutils(p: Plan) {
       latte(ctx, 0, -h / 2 + 0.035, l, 0.06, moulure, { graine: graine + 2, usure, ep: 0.024 });
       if (p.bati.ornement > 0) decorTraverse(ctx, p, 0, -h / 2 + 0.035, l - 0.08, 0.05, fer);
       const genres = (modele ? ['pelle', 'scie', 'hache', 'houe', 'marteau', 'faux'] : ['houe', 'faux', 'hache', 'pelle', 'marteau', 'scie']) as readonly ('hache' | 'marteau' | 'pelle' | 'houe' | 'faux' | 'scie')[];
-      genres.forEach((g, i) => {
+      genres.slice(0, combien(p, 6)).forEach((g, i) => {
         const x = ((i + 0.5) / 6 - 0.5) * (l - 0.08) + (g === 'faux' ? 0.075 : 0);
         for (const s of [-1, 1]) rivet(ctx, x + s * 0.024, -h / 2 + 0.06, 0.01, fer);
         outil(ctx, x, -h / 2 + 0.03, h - 0.055, g, p.nuance('#c99a5c', 10 + i, 0.1), '#c3c9d2', graine + i);
@@ -376,13 +442,15 @@ export function gardeManger(p: Plan) {
       const fer = metalBati(p, env, 3);
       const s = modele ? -1 : 1;
       rayonnage(ctx, q, bois, moulure, fer, () => {
-        provision(ctx, -s * l * 0.3, -0.1, 0.32, 'jambon', graine);
-        provision(ctx, -s * l * 0.27, 0.12, 0.3, 'jambon', graine + 1);
-        fromage(ctx, s * l * 0.07, -0.09, 0.115, '#e6bf5a', graine);
-        fromage(ctx, s * l * 0.1, 0.13, 0.1, '#efe0b0', graine + 1, true);
-        fromage(ctx, -s * l * 0.06, 0.13, 0.085, '#d9893c', graine + 2);
-        for (const [i, [u, v]] of ([[0.27, -0.12], [0.39, -0.1], [0.3, 0.1], [0.41, 0.12]] as const).entries()) pot(ctx, s * u * l, v, 0.082, ['#b5683f', '#d2b98c', '#5f7f86', '#a8794a'][i]!, graine + i, i % 2 ? '#c98f3a' : undefined);
-        provision(ctx, s * l * 0.2, 0.0, 0.17, 'ail', graine);
+        // Dix pièces : on se sert d'abord à droite, l'ail en dernier.
+        const reste = combien(p, 10);
+        if (reste > 0) provision(ctx, -s * l * 0.3, -0.1, 0.32, 'jambon', graine);
+        if (reste > 2) provision(ctx, -s * l * 0.27, 0.12, 0.3, 'jambon', graine + 1);
+        if (reste > 1) fromage(ctx, s * l * 0.07, -0.09, 0.115, '#e6bf5a', graine);
+        if (reste > 4) fromage(ctx, s * l * 0.1, 0.13, 0.1, '#efe0b0', graine + 1, true);
+        if (reste > 5) fromage(ctx, -s * l * 0.06, 0.13, 0.085, '#d9893c', graine + 2);
+        for (const [i, [u, v]] of ([[0.27, -0.12], [0.39, -0.1], [0.3, 0.1], [0.41, 0.12]] as const).entries()) if (reste > [3, 6, 7, 8][i]!) pot(ctx, s * u * l, v, 0.082, ['#b5683f', '#d2b98c', '#5f7f86', '#a8794a'][i]!, graine + i, i % 2 ? '#c98f3a' : undefined);
+        if (reste > 9) provision(ctx, s * l * 0.2, 0.0, 0.17, 'ail', graine);
       });
       // Claire-voie : grillage de lattes au-dessus d'une moitié ; l'autre porte est ouverte.
       const x = -s * l * 0.245;
@@ -438,12 +506,13 @@ export function casierVin(p: Plan) {
         const n = 7;
         const zone = l * 0.52;
         const x0 = s > 0 ? -l / 2 + 0.07 : l / 2 - 0.07 - zone;
-        for (let i = 0; i < n; i++) {
+        const reste = combien(p, n + 2);
+        for (let i = 0; i < Math.min(n, Math.max(0, reste - 1)); i++) {
           const x = x0 + ((i + 0.5) / n) * zone;
           couchee(ctx, x, 0.012, h - 0.13, 0.082, p.nuance(verres[(i + modele * 2) % 7]!, 20 + i, 0.08), graine + i, i % 3 ? '#a5342b' : '#d9a441');
         }
         for (let i = 1; i < n; i++) latte(ctx, x0 + (i / n) * zone, 0.01, h - 0.1, 0.014, moulure, { angle: Math.PI / 2, graine: graine + 40 + i, usure: 0.1, ep: 0.012 });
-        for (const k of [0, 1]) tonnelet(ctx, s * (l * 0.155 + k * 0.215), 0.01, h - 0.12, 0.2, p.nuance('#a56b3a', 50 + k, 0.1), FER, graine + k);
+        for (const k of [0, 1]) if (reste > (k ? n + 1 : 0)) tonnelet(ctx, s * (l * 0.155 + k * 0.215), 0.01, h - 0.12, 0.2, p.nuance('#a56b3a', 50 + k, 0.1), FER, graine + k);
       });
       patine(ctx, rectangle(0, 0, l, h), p, 0.07);
     }),
@@ -490,7 +559,8 @@ export function coffreGrain(p: Plan) {
       const fer = metalBati(p, env, 3);
       const y0 = -h / 2 + 0.01;
       const bas = h / 2 - 0.01;
-      if (modele === 0) {
+      const plein = p.plein ?? 1;
+      if (modele === 0 && plein === 1) {
         // Fermée : couvercle en pente, charnières, mesure et pelle posées dessus.
         const pente = rectangle(0, y0 + (h - 0.02) * 0.54, l, (h - 0.02) * 0.92);
         plateau(ctx, 0, y0 + (h - 0.02) * 0.54, l, (h - 0.02) * 0.92, 5, bois, { graine, usure: 0.1 });
@@ -511,15 +581,28 @@ export function coffreGrain(p: Plan) {
         const [cy, H] = [(y0 + 0.14 + bas) / 2, bas - y0 - 0.14];
         const dedans = rectangle(0, cy, l - 0.13, H - 0.12);
         remplir(ctx, rectangle(0, cy, l, H), assombrir(bois, 0.5));
-        grain(ctx, dedans, ble, graine);
-        for (const [u, r] of [[-0.24, 0.2], [0.2, 0.24]] as const) bomber(ctx, ovale(u * l, cy, r, r * 0.65, graine, 0.1), 0.35);
-        ombreInterne(ctx, dedans, 0.07, 0.5);
+        if (plein < 1) {
+          // Le blé se retire vers un bout, et le fond de planches reparaît.
+          const L = l - 0.13;
+          plateau(ctx, 0, cy, L, H - 0.12, 3, assombrir(bois, 0.35), { graine: graine + 8, usure: 0.2 });
+          if (plein) {
+            const w = L * (0.16 + 0.8 * plein);
+            const tas = onduler(rectangleArrondi(-L / 2 + w / 2 + 0.01, cy, w, (H - 0.13) * (0.78 + 0.2 * plein), 0.09), 0.035, graine, 0.08);
+            ombreContact(ctx, tas, 0.03, 0.4);
+            grain(ctx, tas, ble, graine);
+            bomber(ctx, tas, 0.35);
+          }
+        } else {
+          grain(ctx, dedans, ble, graine);
+          for (const [u, r] of [[-0.24, 0.2], [0.2, 0.24]] as const) bomber(ctx, ovale(u * l, cy, r, r * 0.65, graine, 0.1), 0.35);
+        }
+        ombreInterne(ctx, dedans, plein < 1 ? 0.07 + 0.05 * (1 - plein) : 0.07, 0.5);
         contourEncre(ctx, dedans, { ep: 0.02, graine });
         for (const s of [-1, 1]) latte(ctx, s * (l / 2 - 0.034), cy, H, 0.068, moulure, { angle: Math.PI / 2, graine: graine + s, usure: 0.1, ep: 0.022 });
         for (const s of [-1, 1]) latte(ctx, 0, cy + s * (H / 2 - 0.034), l, 0.068, moulure, { graine: graine + 4 + s, usure: 0.1, ep: 0.022 });
         decorTraverse(ctx, p, 0, cy + H / 2 - 0.034, l - 0.16, 0.055, fer);
-        boisseau(ctx, l * 0.27, cy - 0.01, 0.12, moulure, ble, graine);
-        pelleAMain(ctx, -l * 0.18, cy + 0.03, 0.34, 0.3, '#c99a5c', eclaircir(ble, 0.2), graine);
+        if (plein) boisseau(ctx, l * 0.27, cy - 0.01, 0.12, moulure, ble, graine);
+        if (plein) pelleAMain(ctx, -l * 0.18, cy + 0.03, 0.34, 0.3, '#c99a5c', eclaircir(ble, 0.2), graine);
       }
       patine(ctx, contour, p, 0.07);
       contourEncre(ctx, contour, { ep: 0.036, graine });
@@ -538,24 +621,26 @@ function etiquette(ctx: Ctx, x: number, y: number, graine: number): void {
 export function cellier(p: Plan) {
   const { l, h, modele, graine } = p;
   const { bois, moulure } = boiseries(p, [1, 2], [0.08, 0.07]);
-  const cases: readonly ((ctx: Ctx, x: number) => void)[] = [
-    (ctx, x) => {
-      for (const [i, [u, v]] of ([[-0.1, -0.1], [0.11, -0.11], [0, 0.1]] as const).entries()) pot(ctx, x + u, v, 0.105, ['#b5683f', '#8c4a36', '#d2b98c'][i]!, graine + i, i === 2 ? '#7f8f3a' : undefined);
+  // Chaque case reçoit le nombre de pièces qui s'y voient encore.
+  const parCase = [3, 2, 2, 5];
+  const cases: readonly ((ctx: Ctx, x: number, reste: number) => void)[] = [
+    (ctx, x, reste) => {
+      for (const [i, [u, v]] of ([[-0.1, -0.1], [0.11, -0.11], [0, 0.1]] as const).slice(0, reste).entries()) pot(ctx, x + u, v, 0.105, ['#b5683f', '#8c4a36', '#d2b98c'][i]!, graine + i, i === 2 ? '#7f8f3a' : undefined);
     },
-    (ctx, x) => {
-      sac(ctx, x - 0.08, -0.08, 0.145, p.nuance(TOILE, 60, 0.1), graine);
-      sac(ctx, x + 0.075, 0.08, 0.15, p.nuance(TOILE, 61, 0.1), graine + 1, '#ddae4f');
+    (ctx, x, reste) => {
+      if (reste > 0) sac(ctx, x - 0.08, -0.08, 0.145, p.nuance(TOILE, 60, 0.1), graine);
+      if (reste > 1) sac(ctx, x + 0.075, 0.08, 0.15, p.nuance(TOILE, 61, 0.1), graine + 1, '#ddae4f');
     },
-    (ctx, x) => {
-      panier(ctx, x, -0.1, 0.18, 0.11, '#c79a55', graine, () => tasDeFruits(ctx, x, -0.1, 0.115, ['#c23b2c', '#c8542f', '#9aa53c'], graine));
-      panier(ctx, x, 0.115, 0.18, 0.105, '#b5834a', graine + 1, () => {
+    (ctx, x, reste) => {
+      if (reste > 0) panier(ctx, x, -0.1, 0.18, 0.11, '#c79a55', graine, () => tasDeFruits(ctx, x, -0.1, 0.115, ['#c23b2c', '#c8542f', '#9aa53c'], graine));
+      if (reste > 1) panier(ctx, x, 0.115, 0.18, 0.105, '#b5834a', graine + 1, () => {
         for (const d of [-0.07, 0, 0.07]) boule(ctx, x + d, 0.115, 0.045, d ? '#d9702c' : '#8db04e', graine);
       });
     },
-    (ctx, x) => {
-      fromage(ctx, x - 0.06, -0.09, 0.115, '#e6bf5a', graine);
-      fromage(ctx, x + 0.08, 0.09, 0.105, '#d9893c', graine + 1);
-      for (const [u, v] of [[0.12, -0.13], [-0.13, 0.12], [-0.04, 0.14]] as const) bouteille(ctx, x + u, v, 0.045, u > 0 ? '#3e6a47' : '#6d2434', graine);
+    (ctx, x, reste) => {
+      if (reste > 0) fromage(ctx, x - 0.06, -0.09, 0.115, '#e6bf5a', graine);
+      if (reste > 1) fromage(ctx, x + 0.08, 0.09, 0.105, '#d9893c', graine + 1);
+      for (const [u, v] of ([[0.12, -0.13], [-0.13, 0.12], [-0.04, 0.14]] as const).slice(0, Math.max(0, reste - 2))) bouteille(ctx, x + u, v, 0.045, u > 0 ? '#3e6a47' : '#6d2434', graine);
     },
   ];
   return [
@@ -563,7 +648,12 @@ export function cellier(p: Plan) {
       const fer = metalBati(p, env, 3);
       const w = (l - 0.11) / 4;
       rayonnage(ctx, p, bois, moulure, fer, () => {
-        for (let i = 0; i < 4; i++) cases[(i + modele) % 4]!(ctx, (i - 1.5) * w);
+        let reste = combien(p, 12);
+        for (let i = 0; i < 4; i++) {
+          const k = (i + modele) % 4;
+          cases[k]!(ctx, (i - 1.5) * w, Math.max(0, reste));
+          reste -= parCase[k]!;
+        }
         for (let i = 1; i < 4; i++) latte(ctx, (i - 2) * w, 0, h - 0.06, 0.032, moulure, { angle: Math.PI / 2, graine: graine + 9 + i, usure: 0.1, ep: 0.018 });
       });
       for (let i = 0; i < 4; i++) etiquette(ctx, (i - 1.5) * w, h / 2 - 0.027, graine + i);
@@ -610,13 +700,14 @@ export function armoireEtoffes(p: Plan) {
       rayonnage(ctx, p, bois, moulure, fer, () => {
         const n = 10;
         const w = (l - 0.14) / n;
-        for (let i = 0; i < n; i++) {
+        for (let i = 0; i < combien(p, n); i++) {
           const k = modele ? n - 1 - i : i;
           rouleau(ctx, (i - (n - 1) / 2) * w, 0.01 + (i % 2) * 0.012, h - 0.17, w * 0.94, p.nuance(teintes[k]!, 20 + k, 0.05), i % 2 ? or : eclaircir(teintes[k]!, 0.55), i % 3 === modele, graine + i);
         }
         // Coupon déplié sur les rouleaux, avec l'aune.
         const x = (modele ? 1 : -1) * l * 0.16;
         const coupon = onduler(rectangle(x, 0.05, 0.4, 0.3, 0.06), 0.012, graine);
+        if ((p.plein ?? 1) < 1) return;
         etoffe(ctx, coupon, { graine, teinte: p.nuance('#efe4c9', 40, 0.04), teinte2: '#a5342b', motif: 'carreaux', pas: 0.05, plis: 0.8, usure: 0 });
         couture(ctx, rectangle(x, 0.05, 0.34, 0.24, 0.06), '#a5342b', true, 0.02);
         ferrure(ctx, -x * 1.05, 0.12, 0.6, 0.03, { angle: -0.04, couleur: or, graine });

@@ -11,6 +11,7 @@ import { bureauSimple, comptoir, ecritoire, tablette } from './bureaux';
 import { baignoireMetal, bassin, cuveDrap } from './bains-nobles';
 import { bureauRiche } from './bureaux-nobles';
 import { armoireForte, bourseCuir, coffreDeBois, coffreFort, potCache, tresorRoyal } from './coffres';
+import { caveVoutee, crochetsCheminee, sechoirHerbes } from './conserves';
 import { cheminee, fourneau } from './cuissons-nobles';
 import { atrePierre, foyer } from './feux';
 import { fourDouble, fourPain } from './fours';
@@ -20,7 +21,8 @@ import { litPlanches, litSculpte } from './lits-ouvrages';
 import { litACiel } from './lits-nobles';
 import { candelabre, lampeHuile, lustre, torchere } from './luminaires-nobles';
 import { bougie, chandelier, lanterne, torche } from './luminaires';
-import type { EtatFeu, Dessinateur, Plan } from './outils';
+import { type EtatFeu, type Dessinateur, type Plan, huitieme } from './outils';
+import { aiguiereArgent, chaudronCuivre, chemineeCalcaire, coutellerieAcier, evierGres, gardeFeu, gueridonMarbre, miroirArgent, mortierBronze, nefOr, pichetsEtain, vaisselier } from './metaux';
 import { plantePot } from './plantes';
 import { chat, chien } from './animaux';
 import { armure, balaiSeau, buste, cageOiseau, crucheBols, harpe, horloge, instrument, metierTapisserie, miroir, peauBete, portrait, tropheeChasse, vaseFleurs } from './decor';
@@ -137,6 +139,9 @@ const DESSINS: Record<IdMeuble, Dessinateur> = {
   coffre_grain: coffreGrain,
   cellier,
   armoire_etoffes: armoireEtoffes,
+  sechoir_herbes: sechoirHerbes,
+  crochets_cheminee: crochetsCheminee,
+  cave_voutee: caveVoutee,
   // Plans de travail.
   billot,
   table_cuisine: planDeTravail,
@@ -164,6 +169,19 @@ const DESSINS: Record<IdMeuble, Dessinateur> = {
   armure,
   buste,
   harpe,
+  // Métaux et belles pierres.
+  garde_feu: gardeFeu,
+  chaudron_cuivre: chaudronCuivre,
+  mortier_bronze: mortierBronze,
+  pichets_etain: pichetsEtain,
+  vaisselier_etain: vaisselier,
+  evier_gres: evierGres,
+  coutellerie_acier: coutellerieAcier,
+  miroir_argent: miroirArgent,
+  gueridon_marbre: gueridonMarbre,
+  cheminee_calcaire: chemineeCalcaire,
+  aiguiere_argent: aiguiereArgent,
+  nef_or: nefOr,
 };
 
 export interface OptionsMeuble {
@@ -182,6 +200,8 @@ export interface OptionsMeuble {
    * `vide` : cendres froides. Absent : il brûle, sauf si `env.eteint`.
    */
   feu?: EtatFeu;
+  /** Réserves (catégorie `reserve`) seulement : part remplie, de 0 (vide) à 1, dessinée par huitièmes. Absent = plein, comme avant. */
+  plein?: number;
   /**
    * Finition offerte à ce meuble ; par défaut celle de sa fiche. Elle embellit le bâti, ou, sur les meubles de pierre et de
    * métal (`amelioration: 'garniture'`), ajoute des accessoires si elle est plus riche que celle de la fiche.
@@ -209,6 +229,7 @@ function preparer(fiche: FicheMeuble, o: OptionsMeuble): Plan {
     teinte: o.teinte,
     decroche: o.decroche,
     feu: fiche.categorie === 'cuisson' ? o.feu : undefined,
+    ...(fiche.categorie === 'reserve' && o.plein !== undefined && { plein: huitieme(o.plein) }),
     finition: origine,
     bati: garnie || fiche.finitionVisible === false || !o.finition ? origine : offerte,
     // Sculpté, marqueté, doré, serti : crans 1 à 4.

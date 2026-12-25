@@ -12,6 +12,7 @@ import { AVEC_ARTICLE } from './donnees/ressources';
 import { ABATTAGE, CUEILLETTE, GLANAGE, HEURES_BUISSON, HEURES_JOURNEE, type IdGlanage, RAMASSAGE, REGARNIR, ROCHER, SOUCHE } from './donnees/travaux';
 import { MINUTES_JOUR, type Monde, nouvelId, remplacer, retirer } from './monde';
 import { sourcesDe } from './lieux';
+import { preparerNature } from './nature';
 import { fauteDestination } from './travaux';
 
 /** Désigner une chose : vérifier qu'elle peut l'être, chiffrer le travail et ce qu'il donnera, l'ajouter à la liste. */
@@ -24,6 +25,13 @@ export type Designation =
   | { genre: 'debroussailler'; sauvageId: string }
   | { genre: 'arracher_souche'; marqueId: string }
   | { genre: 'prospecter'; point: Vec }
+  /** La berge touchée, à la terre ou dans l'eau. */
+  | { genre: 'pecher'; point: Vec }
+  | { genre: 'poser_collet'; point: Vec }
+  | { genre: 'relever_collet'; colletId: string }
+  | { genre: 'reparer'; maisonId: string }
+  | { genre: 'reparer'; traceId: string }
+  | { genre: 'reparer'; degatId: string }
   | { genre: 'glaner'; point: Vec; ressource: IdGlanage; quantite?: number; /** Au pied de cet arbre, de ce rocher ou de ce buisson. */ sauvageId?: string };
 
 const LIEUX_GLANAGE = { plaine: 'dans un pré', coteau: 'sur un coteau', foret: 'dans un bois', humide: 'dans un marais', rive: 'au bord de l’eau' } as const;
@@ -53,6 +61,7 @@ export const memeEndroit = (e: EndroitRamasse, p: Vec, sauvageId?: string): bool
   e.sauvageId !== undefined && sauvageId !== undefined ? e.sauvageId === sauvageId : Math.hypot(e.x - p.x, e.y - p.y) < REGARNIR.rayon;
 const PAR_ENDROIT = (r: IdGlanage): number => ({ ...RAMASSAGE, ...CUEILLETTE } as Partial<Record<IdGlanage, number>>)[r] ?? GLANAGE[r].quantite;
 export function preparer(etat: EtatJeu, d: Designation): Neuve | { raison: string; zone?: Vec[] } {
+  if (d.genre === 'pecher' || d.genre === 'poser_collet' || d.genre === 'relever_collet' || d.genre === 'reparer') return preparerNature(etat, d);
   if (d.genre === 'glaner') {
     const carte = carteDe(etat)!;
     const { x, y } = d.point;
@@ -106,7 +115,7 @@ export function preparer(etat: EtatJeu, d: Designation): Neuve | { raison: strin
   }
 }
 const memeObjet = (t: Tache, n: Neuve): boolean =>
-  n.genre === 'glaner' || t.genre === 'glaner' ? n.genre === t.genre && n.sauvageId !== undefined && n.sauvageId === t.sauvageId && Object.keys(n.produit)[0] === Object.keys(t.produit)[0] : ((n.sauvageId !== undefined && t.sauvageId === n.sauvageId) || (n.exterieurId !== undefined && t.exterieurId === n.exterieurId) || (n.marqueId !== undefined && t.marqueId === n.marqueId));
+  n.genre === 'glaner' || t.genre === 'glaner' ? n.genre === t.genre && n.sauvageId !== undefined && n.sauvageId === t.sauvageId && Object.keys(n.produit)[0] === Object.keys(t.produit)[0] : ((n.sauvageId !== undefined && t.sauvageId === n.sauvageId) || (n.exterieurId !== undefined && t.exterieurId === n.exterieurId) || (n.marqueId !== undefined && t.marqueId === n.marqueId) || (n.objetId !== undefined && t.objetId === n.objetId));
 /** Réserve une tâche à quelqu'un, ou la rend à tout le monde. */
 export function reserver(t: Tache, pour: string | undefined): Tache {
   const { pour: _avant, ...libre } = t;

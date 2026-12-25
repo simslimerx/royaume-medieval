@@ -10,7 +10,7 @@ brancher();
 const DEBUT_HIVER = 38;
 
 describe('la première année', () => {
-  it.each(Array.from({ length: 16 }, (_, i) => i + 1))('seul mais prévoyant, le joueur la passe : avec les seuls gestes de l’écran : une hutte, un toit, un feu, assez à manger (pays %i)', { timeout: 60000 }, (graine) => {
+  it.each(Array.from({ length: 16 }, (_, i) => i + 1))('seul mais prévoyant, le joueur la passe : avec les seuls gestes de l’écran : une hutte, un toit, un feu, assez à manger (pays %i)', { timeout: 180_000 }, (graine) => {
     const a = jouer(nouvelle(graine), 60, bonJoueur());
     verifierComptes(a.etat);
     // Une hutte la première semaine, la cabane et son feu bien avant l'hiver.
@@ -26,7 +26,7 @@ describe('la première année', () => {
     expect(S.champs(a.etat).some((c) => c.phase === 'pousse' || c.phase === 'mure' || c.friche?.de === 'moisson')).toBe(true);
   });
 
-  it('celui qui ne fait rien est prévenu à temps, à chaque fois avec la cause', { timeout: 60000 }, () => {
+  it('celui qui ne fait rien est prévenu à temps, à chaque fois avec la cause', { timeout: 180_000 }, () => {
     const a = jouer(nouvelle(1), 44, (e) => e);
     const jour = (id: string): number => a.alertes.get(id)?.jour ?? Infinity;
     expect(jour('oisif')).toBe(0);

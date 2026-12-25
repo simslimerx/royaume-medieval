@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LIGNE } from '../../src/jeu/interface/roulette';
 import { climatPour, generateur } from '../../src/carte';
 import type { Sauvage } from '../../src/carte/contrat';
 import type { EtatJeu } from '../../src/jeu/contrat';
@@ -63,6 +64,15 @@ describe('la barre roulante', () => {
     t.toucher(g!.x + 3, g!.y + 3);
     expect(t.s.promeneur.but()).toBeTruthy();
   });
+  it('montre toutes ses lignes d’un coup, chacune avec son icône et un effet court ; au-delà de sept, il défile', () => {
+    const t = sur(arbres[0]!);
+    const { place, crans } = t.s.roulette;
+    expect(place.lignes).toBe(crans.length);
+    expect(place.h).toBe(place.tete + crans.length * LIGNE + 2);
+    expect(place.l).toBeLessThanOrEqual(270);
+    expect(crans.every((c) => c.donne || c.icone)).toBe(true);
+    expect(crans.find((c) => c.id === 'couper')!.detail).toMatch(/^\d+ bûches · \d+ h$/);
+  });
   it('se place près du doigt, jamais dessous ni hors de l’écran, où que l’on touche', () => {
     const t = sur(arbres[0]!);
     const z = t.s.camera.zone;
@@ -74,8 +84,8 @@ describe('la barre roulante', () => {
       expect(x > p.x && x < p.x + p.l && y > p.y && y < p.y + p.h, `pas sous le doigt en ${x}, ${y}`).toBe(false);
     }
   });
-  it('tenir, glisser, lever : le cran du milieu est lancé ; dehors ou sur Annuler, rien', () => {
-    const tenir = (glisse: { x: number; y: number }) => {
+  it('tenir, glisser jusqu’à une ligne, lever : elle est lancée ; dehors ou sur Annuler, rien', () => {
+    const tenir = (vers: string | { x: number; y: number }) => {
       const t = telephone(base);
       t.s.changerOutil('agir');
       autour(t, arbres[0]!);
@@ -83,15 +93,17 @@ describe('la barre roulante', () => {
       t.gestes.poser(1, p.x, p.y);
       vi.advanceTimersByTime(600);
       expect(t.s.roulette.ouverte).toBe(true);
-      for (let k = 1; k <= 8; k++) t.gestes.bouger(1, p.x + (glisse.x * k) / 8, p.y + (glisse.y * k) / 8);
-      const vise = t.s.roulette.visee!.id;
+      const { place, crans } = t.s.roulette;
+      const q = typeof vers === 'string' ? { x: place.x + place.l / 2, y: place.y + place.tete + LIGNE * (crans.findIndex((c) => c.id === vers) + 0.5) } : { x: p.x + vers.x, y: p.y + vers.y };
+      for (let k = 1; k <= 8; k++) t.gestes.bouger(1, p.x + ((q.x - p.x) * k) / 8, p.y + ((q.y - p.y) * k) / 8);
+      const vise = t.s.roulette.visee?.id;
       t.gestes.lever(1);
       expect(t.s.roulette.ouverte).toBe(false);
       return [vise, tachesMarquees(etat(t)).map((x) => x.tache.genre)];
     };
-    expect(tenir({ x: 0, y: 38 })).toEqual(['ramasser', ['glaner']]);
-    expect(tenir({ x: 0, y: 300 })).toEqual(['+annuler', []]);
-    expect(tenir({ x: 190, y: 0 })[1]).toEqual([]);
+    expect(tenir('ramasser')).toEqual(['ramasser', ['glaner']]);
+    expect(tenir('+annuler')).toEqual(['+annuler', []]);
+    expect(tenir({ x: 0, y: 240 })).toEqual([undefined, []]);
     // Lever sans avoir glissé la laisse ouverte : on choisit alors d'un toucher, ou l'on touche à côté.
     const t = telephone(base);
     t.s.changerOutil('agir');

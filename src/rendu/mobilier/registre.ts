@@ -15,6 +15,8 @@ export interface DemandePose {
   plein?: number;
   /** Brasero éteint : bûches neuves prêtes, ou cendres froides seules. Absent = il brûle la nuit. */
   feu?: EtatFeu;
+  /** Fumoir en service : braises et fumée. Absent = foyer froid. */
+  fume?: boolean;
   /** Babillard : ses feuilles clouées, ou leur nombre. Absent = aucune. */
   feuilles?: number | readonly FeuilletAffiche[];
   /** Surface à écrire du modèle choisi, si l'objet en a une, et ce que le joueur y a écrit. */

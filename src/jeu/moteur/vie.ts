@@ -1,11 +1,11 @@
-import { besoinsActifs, champs, chantiers, etapeMaison, feux, pillages, recolteActive } from '../../simulation';
-import { COTE_CARREAU, carreauxDuChamp, etatDuChamp, paliersDeTas, quantiteDuPalier } from '../../rendu/chantiers';
+import { besoinsActifs, champs, chantiers, etapeMaison, feuilles, feux, pillages, recolteActive } from '../../simulation';
+import { COTE_CARREAU, type FeuilletAffiche, carreauxDuChamp, etatDuChamp, paliersDeTas, quantiteDuPalier } from '../../rendu/chantiers';
 import { graineTexte } from '../../rendu/alea';
 import type { Vec } from '../../rendu/contrat';
 import type { Boite } from '../../rendu/formes';
 import type { EtatJeu } from '../contrat';
 import { type ChargeVue, chargeDe } from './caravane';
-import { type DessinChantier, type Pose, poseCarreau, poseRecolte } from './sujets';
+import { type DessinChantier, type Pose, poseCarreau, posePieces, poseRecolte } from './sujets';
 
 /**
  * Ce que la simulation bâtit, cultive et chauffe : maisons, meubles et objets en chantier, feux, champs, oiseaux pillards. Lu
@@ -61,13 +61,15 @@ export class Vie {
   /** Feux éteints. Un feu qui n'y est pas brûle, comme dans l'Atelier. */
   eteints: ReadonlyMap<string, 'garni' | 'vide'> = new Map();
   cleEteints = '';
+  /** Feuilles clouées sur chaque babillard qui en porte. */
+  feuilles: ReadonlyMap<string, readonly FeuilletAffiche[]> = new Map();
   /** Le chariot du départ, et ce qu'il porte encore. */
   caravane: ChargeVue | null = null;
   carreaux: readonly Placee[] = [];
   bandes: Bande[] = [];
 
   private luA = { chantiers: -Infinity, champs: -Infinity };
-  private lu: { simulation: unknown; parcelles: unknown; saison: string } = { simulation: null, parcelles: null, saison: '' };
+  private lu: { simulation: unknown; exterieurs: unknown; parcelles: unknown; saison: string } = { simulation: null, exterieurs: null, parcelles: null, saison: '' };
   private places = new Map<string, { cle: string; zone: Boite }>();
   private posesCarreaux = new Map<string, Placee>();
 
@@ -76,14 +78,16 @@ export class Vie {
     const { simulation: sim } = etat;
     if (!sim || !etat.carte || !recolteActive(etat)) {
       if (!this.places.size) return [];
-      Object.assign(this, { maisons: new Map(), objets: new Map(), abords: [], eteints: new Map(), cleEteints: '', caravane: null, carreaux: [], bandes: [] });
+      Object.assign(this, { maisons: new Map(), objets: new Map(), abords: [], eteints: new Map(), cleEteints: '', feuilles: new Map(), caravane: null, carreaux: [], bandes: [] });
       return this.changer(new Map());
     }
     const zones: Boite[] = [];
     const nouvelles = new Map(this.places);
     let relu = false;
-    if (sim !== this.lu.simulation && t - this.luA.chantiers >= CADENCE.chantiers) {
+    // Enlever la charrette ou pousser un objet, temps arrêté, ne touche pas à la simulation.
+    if ((sim !== this.lu.simulation || etat.exterieurs !== this.lu.exterieurs) && t - this.luA.chantiers >= CADENCE.chantiers) {
       this.lu.simulation = sim;
+      this.lu.exterieurs = etat.exterieurs;
       this.luA.chantiers = t;
       relu = true;
       for (const id of nouvelles.keys()) if (!id.startsWith('c:')) nouvelles.delete(id);
@@ -152,9 +156,16 @@ export class Vie {
       if (m) places.set(`f:${f.objetId}`, { cle: f.etat, zone: carre(h ?? m, h ? 12 : 3) });
     }
     const caravane = chargeDe(etat);
-    const chariot = caravane && etat.exterieurs.find((e) => e.id === caravane.objetId);
-    if (chariot) places.set(`o:${chariot.id}`, { cle: caravane.charge, zone: carre(chariot, 4.5) });
-    Object.assign(this, { caravane, maisons, objets, abords, eteints, cleEteints: [...eteints].map(([id, e]) => id + e).join() });
+    if (caravane?.objetId !== undefined) places.set(`o:${caravane.objetId}`, { cle: caravane.charge, zone: carre(caravane, 4.5) });
+    else if (caravane) poser(posePieces(caravane, caravane.charge), 3);
+    const panneaux = new Map<string, readonly FeuilletAffiche[]>();
+    if (etat.simulation?.avis?.length) for (const e of etat.exterieurs) {
+      const l = e.type === 'babillard' ? feuilles(etat, e.id) : [];
+      if (!l.length) continue;
+      panneaux.set(e.id, l);
+      places.set(`v:${e.id}`, { cle: JSON.stringify(l), zone: carre(e, 3) });
+    }
+    Object.assign(this, { feuilles: panneaux, caravane, maisons, objets, abords, eteints, cleEteints: [...eteints].map(([id, e]) => id + e).join() });
   }
 
   private lireChamps(etat: EtatJeu, places: Map<string, { cle: string; zone: Boite }>): void {

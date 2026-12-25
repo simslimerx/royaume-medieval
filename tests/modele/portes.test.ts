@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { EtatJeu } from '../../src/jeu/contrat';
+import { DUREE_JOUR_S, type EtatJeu } from '../../src/jeu/contrat';
 import {
   HABITUDES, HABITUDES_VOLETS, REGLES_PORTES, annuler, auMatin, avancer, barrerPorte, basculerBattant, changerOuverture, deplacerOuverture, supprimerMaison, supprimerOuverture, battantDe, battantSous, battantsDe, centreCible, changerToit, creerHistorique,   debarrerPorte, deserialiser, deserialiserPlans, dupliquerMaison, enregistrerPlan, etatsOuvertures, fermerBattant, habitudeDe, habitudeVoletsDe, heureCoucher, ouvertSurDehors,
   ouvrirBattant, ouvrirPour, peutPasser, poserOuvertureAuPoint, poserPlan, pousser, proprietaireDe, quoiSous, refaire, refermerApres, reglerHabitude, reglerHabitudeVolets, reglerHeure, serialiser,
@@ -164,10 +164,10 @@ describe('volets', () => {
     const { etat, volet } = decor();
     const e = geler(ok(basculerBattant(a(etat, 23.8), volet)).etat);
     expect(battantDe(e, volet)!.ouverte).toBe(true);
-    const plusTard = avancer({ ...e, horloge: { ...e.horloge, vitesse: 1 } }, 10);
+    const plusTard = avancer({ ...e, horloge: { ...e.horloge, vitesse: 1 } }, DUREE_JOUR_S / 24);
     expect(plusTard.horloge.heure).toBeLessThan(6);
     expect(battantDe(plusTard, volet)!.ouverte).toBe(true);
-    expect(avancer({ ...e, horloge: { ...e.horloge, vitesse: 1 } }, 70).volets).toBeUndefined();
+    expect(avancer({ ...e, horloge: { ...e.horloge, vitesse: 1 } }, (7 * DUREE_JOUR_S) / 24).volets).toBeUndefined();
     expect(ok(reglerHeure(e, 3)).etat.volets).toBeDefined();
     expect(ok(reglerHeure(e, 9)).etat.volets).toBeUndefined();
     expect(auMatin(e, 23, 29)).toBe(e);

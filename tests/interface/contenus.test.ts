@@ -7,7 +7,8 @@ import { estMural } from '../../src/jeu/interface/outils/mural';
 import { prises } from '../../src/jeu/interface/outils/poignees';
 import type { Session } from '../../src/jeu/interface/session';
 import { estRoute } from '../../src/modele';
-import { RAYONS_JARDIN, entrees } from '../../src/jeu/interface/tiroirs/contenus';
+import { CULTURES_BRANCHEES, OUTILS_BRANCHES } from '../../src/jeu/interface/ajouts';
+import { RAYONS_JARDIN, catalogue, entrees } from '../../src/jeu/interface/tiroirs/contenus';
 import { poseMonde } from '../../src/modele';
 import { telephone } from './outils';
 
@@ -152,4 +153,14 @@ it('les bulles de pancarte laissent la place aux ronds d’une maison choisie', 
   expect(t.s.affichage().etiquettes).toBe('jamais');
   t.s.selection.choisir(null);
   expect(t.s.affichage().etiquettes).toBeUndefined();
+});
+
+it('ce dont les règles attendent encore ne se montre ni dans les tiroirs, ni dans le catalogue du jeu', () => {
+  const tiroirs = entrees.map((e) => e.id);
+  const page = catalogue.sections.flatMap((s) => s.groupes).flatMap((g) => [...g.entrees, ...(g.rappels ?? [])]).map((e) => e.id);
+  for (const id of ['meule_affuter', 'sechoir_herbes', 'crochets_cheminee', 'cave_voutee', 'fumoir']) {
+    const montre = id === 'meule_affuter' ? OUTILS_BRANCHES : CULTURES_BRANCHEES;
+    expect([id, tiroirs.includes(id), page.includes(id)]).toEqual([id, montre, montre]);
+  }
+  expect(tiroirs).toEqual(expect.arrayContaining(['babillard', 'lit_planches']));
 });

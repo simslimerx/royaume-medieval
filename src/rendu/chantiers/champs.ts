@@ -3,7 +3,7 @@ import { bruit2, hacher } from '../alea';
 import { TRAIT, ajouter, contourEncre, echelleCtx, remplir, tracer } from '../encre';
 import { neigeSur } from '../exterieur/neige';
 import { etatDe, verdure } from '../exterieur/saisons';
-import { type Boite, boite, ovale, rectangle } from '../formes';
+import { type Boite, boite, ovale, rectangle, rectangleArrondi } from '../formes';
 import { filet } from '../meubles/outils';
 import { PALETTE, alpha, assombrir, eclaircir, melanger, varierDe } from '../palette';
 import { terreBattue, voilePeint } from '../textures';
@@ -17,7 +17,7 @@ import { CORDE, type Ctx, borner, bout, brinsCouches, objet, part, v } from './o
 
 /** Phases de la simulation, et `moisson` : la récolte en cours ou qui vient d'être faite (chaumes et gerbes). */
 export type PhaseChamp = 'friche' | 'bechee' | 'pousse' | 'mure' | 'moisson';
-export const CULTURES_DESSINEES = ['ble', 'orge', 'avoine', 'lin', 'chanvre', 'legumes'] as const;
+export const CULTURES_DESSINEES = ['legumes', 'ble', 'raves', 'choux', 'pois', 'oignons', 'seigle', 'orge', 'avoine', 'herbes', 'lin', 'chanvre'] as const;
 export type CultureDessinee = (typeof CULTURES_DESSINEES)[number];
 
 export interface EtatChamp {
@@ -33,6 +33,10 @@ export interface EtatChamp {
   desherbe?: number;
   /** 0..1 : part du semis mangée par les oiseaux : grains picorés, puis pieds qui manquent. */
   pille?: number;
+  /** 0..1 : manque d'eau. Le feuillage jaunit et s'affaisse, la terre pâlit et se fend. Sans effet sur une friche. */
+  soif?: number;
+  /** 0..1 : part des cases arrosées, dans l'ordre du travail : terre sombre, plantes qui se redressent. */
+  arrose?: number;
   /** D'où vient une friche ; absent : une vieille jachère. */
   friche?: Friche;
 }
@@ -53,16 +57,29 @@ interface Fiche {
   jeune: string;
   mur: string;
   tete: string;
-  forme: 'epi' | 'barbe' | 'grappe' | 'fleur' | 'palme' | 'legume';
+  forme: 'epi' | 'barbe' | 'grappe' | 'fleur' | 'palme' | FormePotager;
+  /** Taille des tiges, de l'épi et de ses barbes, quand ce ne sont pas celles du blé. */
+  tige?: number;
+  epi?: { long: number; large: number; barbe: number };
 }
+/** Ce qui pousse par pieds séparés, la terre visible entre eux, et s'arrache au lieu de se faucher. */
+type FormePotager = 'legume' | 'raves' | 'choux' | 'pois' | 'oignons' | 'herbes';
 const FICHES: Record<CultureDessinee, Fiche> = {
   ble: { rang: 0.25, haut: 1, jeune: '#6fa83c', mur: '#d9ab45', tete: '#eec762', forme: 'epi' },
-  orge: { rang: 0.25, haut: 0.9, jeune: '#7cae4a', mur: '#dcbf72', tete: '#f0dc9c', forme: 'barbe' },
-  avoine: { rang: 0.25, haut: 1, jeune: '#6aa257', mur: '#cdb982', tete: '#e9dcb0', forme: 'grappe' },
-  lin: { rang: 0.2, haut: 0.7, jeune: '#6ea36a', mur: '#a9a35a', tete: '#5f82e0', forme: 'fleur' },
+  seigle: { rang: 0.25, haut: 1.4, jeune: '#6d9f86', mur: '#a3a68c', tete: '#c6cbb0', forme: 'epi', tige: 1.22, epi: { long: 0.1, large: 0.27, barbe: 0.05 } },
+  orge: { rang: 0.25, haut: 0.85, jeune: '#8fb84e', mur: '#dccb86', tete: '#f6eab6', forme: 'barbe', tige: 0.95, epi: { long: 0.066, large: 0.5, barbe: 0.15 } },
+  avoine: { rang: 0.25, haut: 1, jeune: '#6aa257', mur: '#c2ab78', tete: '#f3e8c8', forme: 'grappe' },
+  lin: { rang: 0.2, haut: 0.7, jeune: '#6ea36a', mur: '#a9a35a', tete: '#5f86f0', forme: 'fleur' },
   chanvre: { rang: 0.36, haut: 1.7, jeune: '#4f8f3c', mur: '#6d8f3a', tete: '#a8b85a', forme: 'palme' },
   legumes: { rang: 0.5, haut: 0.35, jeune: '#6fae45', mur: '#4f9a3f', tete: '#8fc46a', forme: 'legume' },
+  raves: { rang: 0.5, haut: 0.35, jeune: '#86b440', mur: '#7fa83a', tete: '#a4527c', forme: 'raves' },
+  choux: { rang: 0.5, haut: 0.4, jeune: '#7fb08a', mur: '#6fa38a', tete: '#cfe0a0', forme: 'choux' },
+  pois: { rang: 0.5, haut: 1.5, jeune: '#6fb04a', mur: '#8fae4a', tete: '#f6eef2', forme: 'pois' },
+  oignons: { rang: 0.25, haut: 0.45, jeune: '#5f9f7a', mur: '#7fa262', tete: '#d9963f', forme: 'oignons' },
+  herbes: { rang: 0.5, haut: 0.45, jeune: '#7aa860', mur: '#7aa860', tete: '#9a78c8', forme: 'herbes' },
 };
+const POTAGERS: readonly string[] = ['legume', 'raves', 'choux', 'pois', 'oignons', 'herbes'] satisfies FormePotager[];
+const estPotager = (f: Fiche): boolean => POTAGERS.includes(f.forme);
 
 const TERRE = '#7c5637';
 /** Au-delà, la culture se dresse : elle se peint par-dessus les ombres du sol, et porte la sienne. */
@@ -236,10 +253,10 @@ function picorage(ctx: Ctx, cases: readonly Vec[], pille: number, graine: number
 }
 
 /** Une case plantée : ses pieds s'ajoutent aux chemins communs du champ. `t` 0..1 : de la levée à la maturité. */
-function planterCase(lots: Lots, c: Vec, f: Fiche, t: number, mur: number, graine: number, pille = 0): void {
+function planterCase(lots: Lots, c: Vec, f: Fiche, t: number, mur: number, graine: number, pille = 0, mou = 0): void {
   const nx = f.forme === 'palme' ? 4 : 7 + Math.round(t);
   const rangs = Math.round(1 / f.rang);
-  const taille = 0.045 + (f.forme === 'palme' ? 0.24 : 0.2) * Math.min(1, t * 1.25);
+  const taille = (0.045 + (f.forme === 'palme' ? 0.24 : 0.2 * (f.tige ?? 1)) * Math.min(1, t * 1.25)) * (1 - 0.22 * mou);
   for (let r = 0; r < rangs; r++) {
     for (let i = 0; i < nx; i++) {
       const g = hacher(c.x * 9 + i, c.y * 9 + r, graine);
@@ -250,7 +267,7 @@ function planterCase(lots: Lots, c: Vec, f: Fiche, t: number, mur: number, grain
       if (pille && estPille(x, y, pille, graine)) continue;
       // Le vent couche tout un carré dans le même sens.
       const couche = part(0.3, 0.8, t);
-      const vent = -1.57 * (1 - couche) + couche * (-0.55 + (bruit2(c.x * 0.45 + i * 0.07, c.y * 0.45, 8) - 0.5) * 1.6);
+      const vent = -1.57 * (1 - couche) + couche * (-0.55 + (bruit2(c.x * 0.45 + i * 0.07, c.y * 0.45, 8) - 0.5) * 1.6) + (mou ? (h - 0.5) * 2.4 * mou : 0); // assoiffées, elles versent chacune de son côté
       const n = t < 0.18 ? 3 : t < 0.35 ? 4 : 5 - Math.round(t);
       const lot = lots.tiges[Math.floor(h * 3) as 0 | 1 | 2]!;
       for (let k = 0; k < n; k++) {
@@ -269,30 +286,38 @@ function planterCase(lots: Lots, c: Vec, f: Fiche, t: number, mur: number, grain
         }
       }
       const s = part(0.55, 0.85, t);
-      if (s <= 0 || (f.forme === 'fleur' && (g > 0.72 || mur > 0.8)) || (f.forme === 'palme' && g > 0.6)) continue;
+      if (s <= 0 || (f.forme === 'fleur' && g > 0.72) || (f.forme === 'grappe' && g > 0.8) || (f.forme === 'palme' && g > 0.6)) continue;
       const a = vent + (h - 0.5) * 0.6;
       const [ex, ey] = [x + Math.cos(a) * taille * 0.95, y + Math.sin(a) * taille * 0.95];
       const tete = lots.tetes[h < 0.5 ? 0 : 1]!;
       if (f.forme === 'fleur') {
-        const q = 0.044 * s;
+        // Une fleur sur cinq tarde encore quand les capsules sont mûres.
+        const fane = hacher(g, h, 6) < mur * 0.85;
+        const q = (fane ? 0.026 : 0.058) * s;
+        const tete = lots.tetes[fane ? 1 : 0];
         tete.moveTo(ex + q, ey);
         tete.arc(ex, ey, q, 0, 7);
         continue;
       }
       if (f.forme === 'grappe') {
+        // Panicule lâche : des grains qui pendent, chacun au bout de son fil.
         for (let k = 0; k < 4; k++) {
-          const [u, w] = [ex + (hacher(i, r, k, 5) - 0.5) * 0.1, ey + (hacher(i, r, k, 6) - 0.5) * 0.09];
-          tete.moveTo(u + 0.019 * s, w);
-          tete.ellipse(u, w, 0.021 * s, 0.012 * s, a, 0, 7);
+          const b = a + (k - 1.5) * 0.78 + (hacher(i, r, k, 5) - 0.5) * 0.4;
+          const d = (0.05 + 0.055 * hacher(i, r, k, 6)) * s;
+          const [u, w] = [ex + Math.cos(b) * d, ey + Math.sin(b) * d];
+          lots.detail.moveTo(ex, ey);
+          lots.detail.lineTo(u, w);
+          tete.moveTo(u, w);
+          tete.lineTo(u + Math.cos(b) * 0.026 * s, w + Math.sin(b) * 0.026 * s);
         }
         continue;
       }
-      const L = (f.forme === 'palme' ? 0.05 : 0.075) * s;
+      const L = (f.forme === 'palme' ? 0.05 : (f.epi?.long ?? 0.075)) * s;
       tete.moveTo(ex + Math.cos(a) * L, ey + Math.sin(a) * L);
-      tete.ellipse(ex, ey, L, L * 0.4, a, 0, 6.2832);
+      tete.ellipse(ex, ey, L, L * (f.epi?.large ?? 0.4), a, 0, 6.2832);
       if (f.forme === 'epi' || f.forme === 'barbe') {
-        const long = f.forme === 'barbe' ? 0.085 : 0.03;
-        for (const d of f.forme === 'barbe' ? [-0.3, -0.1, 0.1, 0.3] : [-0.25, 0.25]) {
+        const long = f.epi?.barbe ?? 0.03;
+        for (const d of f.forme === 'barbe' ? [-0.42, -0.15, 0.15, 0.42] : [-0.25, 0.25]) {
           lots.detail.moveTo(ex + Math.cos(a) * L * 0.6, ey + Math.sin(a) * L * 0.6);
           lots.detail.lineTo(ex + Math.cos(a + d) * (L + long * s), ey + Math.sin(a + d) * (L + long * s));
         }
@@ -301,11 +326,11 @@ function planterCase(lots: Lots, c: Vec, f: Fiche, t: number, mur: number, grain
   }
 }
 
-function moissonVerte(ctx: Ctx, cases: readonly Vec[], f: Fiche, t: number, mur: number, graine: number, teinter: (c: string) => string, pille = 0): void {
+function moissonVerte(ctx: Ctx, cases: readonly Vec[], f: Fiche, t: number, mur: number, graine: number, teinter: (c: string) => string, pille = 0, mou = 0): void {
   const lots: Lots = { tiges: [new Path2D(), new Path2D(), new Path2D()], tetes: [new Path2D(), new Path2D()], detail: new Path2D() };
-  for (const c of cases) planterCase(lots, c, f, t, mur, graine, pille);
+  for (const c of cases) planterCase(lots, c, f, t, mur, graine, pille, mou);
   const base = teinter(melanger(f.jeune, f.mur, mur));
-  const dense = part(0.1, 0.6, t);
+  const dense = part(0.1, 0.6, t) * (1 - 0.6 * mou * (1 - mur));
   ctx.save();
   ctx.lineCap = 'round';
   // La masse d'abord : à maturité on ne voit plus la terre.
@@ -331,14 +356,22 @@ function moissonVerte(ctx: Ctx, cases: readonly Vec[], f: Fiche, t: number, mur:
     ctx.lineWidth = ep;
     ctx.stroke(lots.tiges[k]!);
   });
-  const tete = f.forme === 'fleur' ? melanger(f.tete, '#8a6a34', part(0.6, 0.9, mur)) : teinter(melanger(eclaircir(f.jeune, 0.3), f.tete, mur));
+  const fleur = f.forme === 'fleur';
+  const tete = fleur ? f.tete : teinter(melanger(eclaircir(f.jeune, 0.3), f.tete, mur));
   ctx.strokeStyle = alpha(eclaircir(tete, 0.35), 0.85);
-  ctx.lineWidth = 0.009;
+  ctx.lineWidth = f.forme === 'barbe' ? 0.011 : 0.009;
   ctx.stroke(lots.detail);
   ctx.strokeStyle = alpha(assombrir(tete, 0.62), 0.8);
-  ctx.lineWidth = 0.022;
+  // Les grains d'avoine sont de simples traits à bouts ronds : cent ellipses au mètre carré coûteraient cinq fois le blé.
+  const grains = f.forme === 'grappe';
+  ctx.lineWidth = grains ? 0.04 : 0.022;
   for (const p of lots.tetes) ctx.stroke(p);
-  [assombrir(tete, 0.08), eclaircir(tete, 0.24)].forEach((c, k) => {
+  [assombrir(tete, 0.08), fleur && mur > 0.02 ? '#b08a48' : eclaircir(tete, 0.24)].forEach((c, k) => {
+    if (grains) {
+      ctx.strokeStyle = c;
+      ctx.lineWidth = 0.022;
+      return ctx.stroke(lots.tetes[k]!);
+    }
     ctx.fillStyle = c;
     ctx.fill(lots.tetes[k]!);
   });
@@ -346,9 +379,9 @@ function moissonVerte(ctx: Ctx, cases: readonly Vec[], f: Fiche, t: number, mur:
 }
 
 /** Légumes : un rang de choux, un rang de fanes, un rang de poireaux, un rang de pois, et l'on recommence. */
-function legumes(ctx: Ctx, cases: readonly Vec[], t: number, graine: number, teinter: (c: string) => string, pille = 0): void {
+function legumes(ctx: Ctx, cases: readonly Vec[], t: number, graine: number, teinter: (c: string) => string, pille = 0, mou = 0): void {
   const L = versLumiere(ctx);
-  const k = 0.18 + 0.82 * t;
+  const k = (0.18 + 0.82 * t) * (1 - 0.24 * mou);
   const feuille = (x: number, y: number, a: number, l: number, w: number): void => {
     const [c, s] = [Math.cos(a), Math.sin(a)];
     ctx.moveTo(x, y);
@@ -424,9 +457,247 @@ function legumes(ctx: Ctx, cases: readonly Vec[], t: number, graine: number, tei
   ctx.restore();
 }
 
+/** Un pied du potager : sa place, son rang, et de quoi varier. */
+interface Pied {
+  x: number;
+  y: number;
+  r: number;
+  g: number;
+  h: number;
+}
+/** Feuilles en rosette : combien, leur longueur, et leur largeur (part de la longueur). */
+interface Rosette {
+  n: number;
+  l: number;
+  w: number;
+}
+const piedsDe = (cases: readonly Vec[], rangs: number, n: number, graine: number, pille: number, desordre = 0.24): Pied[] =>
+  cases.flatMap((c) => Array.from({ length: rangs * n }, (_, k) => {
+    const [r, i] = [Math.floor(k / n), k % n];
+    const [g, h] = [hacher(c.x, c.y, k, graine + 31), hacher(c.x, c.y, k, graine + 32)];
+    return { x: c.x + (i + 0.5 + (g - 0.5) * desordre) / n, y: c.y + (r + 0.5 + (h - 0.5) * desordre * 0.6) / rangs, r: Math.round(c.y) * rangs + r, g, h };
+  })).filter((p) => !pille || !estPille(p.x, p.y, pille, graine));
+
+/** Un chemin commun à tous les pieds, puis son contour et son fond. */
+function semer(ctx: Ctx, pieds: readonly Pied[], tracerUn: (p: Pied) => void, fond: string | null, trait: string | null, ep = 0.014): void {
+  if (!pieds.length) return;
+  ctx.beginPath();
+  for (const p of pieds) tracerUn(p);
+  if (trait) {
+    ctx.strokeStyle = trait;
+    ctx.lineWidth = ep;
+    ctx.stroke();
+  }
+  if (fond) {
+    ctx.fillStyle = fond;
+    ctx.fill();
+  }
+}
+const disque = (ctx: Ctx, x: number, y: number, r: number): void => {
+  ctx.moveTo(x + r, y);
+  ctx.arc(x, y, r, 0, 7);
+};
+/** Quatre passes : cerne, ombre, ton, lumière. */
+function rosettes(ctx: Ctx, pieds: readonly Pied[], o: Rosette, c: string): void {
+  const L = versLumiere(ctx);
+  const passe = (garder: (jour: number) => boolean) => (p: Pied): void => {
+    for (let i = 0; i < o.n; i++) {
+      const a = p.g * 6.283 + (i / o.n) * 6.283;
+      const [u, w] = [Math.cos(a), Math.sin(a)];
+      if (!garder(u * L.x + w * L.y)) continue;
+      const l = o.l * (0.82 + 0.36 * hacher(p.g, i));
+      const e = l * o.w;
+      ctx.moveTo(p.x, p.y);
+      ctx.bezierCurveTo(p.x + u * l * 0.4 - w * e, p.y + w * l * 0.4 + u * e, p.x + u * l * 0.95 - w * e * 0.8, p.y + w * l * 0.95 + u * e * 0.8, p.x + u * l, p.y + w * l);
+      ctx.bezierCurveTo(p.x + u * l * 0.95 + w * e * 0.8, p.y + w * l * 0.95 - u * e * 0.8, p.x + u * l * 0.4 + w * e, p.y + w * l * 0.4 - u * e, p.x, p.y);
+    }
+  };
+  semer(ctx, pieds, passe(() => true), assombrir(c, 0.24), alpha(assombrir(c, 0.72), 0.9), 0.028);
+  semer(ctx, pieds, passe((j) => j > -0.4), c, null);
+  semer(ctx, pieds, passe((j) => j > 0.35), eclaircir(c, 0.24), null);
+}
+/** Traits partant du pied (tiges, nervures, brins) : cernés, puis clairs. */
+function traits(ctx: Ctx, pieds: readonly Pied[], un: (p: Pied) => void, c: string, ep: number, cerne = 0.018): void {
+  if (cerne) semer(ctx, pieds, un, null, alpha(assombrir(c, 0.68), 0.75), ep + cerne);
+  semer(ctx, pieds, un, null, c, ep);
+}
+
+/**
+ * Le potager, une culture à la fois. `t` 0..1 : de la levée à la maturité. `teinter` : la saison et la soif ; `vif` : pour fleurs,
+ * racines et bois, que seule la mort de la plante éteint. `mou` 0..1 : feuilles affaissées.
+ */
+function potager(ctx: Ctx, cases: readonly Vec[], f: Fiche, t: number, graine: number, teinter: (c: string) => string, vif: (c: string) => string, pille = 0, mou = 0): void {
+  if (f.forme === 'legume') return legumes(ctx, cases, t, graine, teinter, pille, mou);
+  const k = (0.2 + 0.8 * t) * (1 - 0.24 * mou);
+  const mince = 1 - 0.4 * mou;
+  const vert = teinter(melanger(f.jeune, f.mur, t));
+  const encre = alpha(PALETTE.encre, 0.75);
+  /** Autour du pied, `n` directions régulières. */
+  const autour = (n: number, un: (p: Pied, a: number, i: number) => void) => (p: Pied): void => { for (let i = 0; i < n; i++) un(p, p.g * 6.283 + (i / n) * 6.283, i); };
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  if (f.forme === 'raves') {
+    const pieds = piedsDe(cases, 2, 4, graine, pille);
+    rosettes(ctx, pieds, { n: 7, l: 0.2 * k, w: 0.24 * mince }, vert);
+    // Côtes pâles, puis le collet violet qui sort de terre.
+    traits(ctx, pieds, autour(7, (p, a) => { ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + Math.cos(a) * 0.12 * k, p.y + Math.sin(a) * 0.12 * k); }), eclaircir(vert, 0.5), 0.01, 0);
+    const s = part(0.4, 0.95, t);
+    if (s > 0) {
+      const R = (p: Pied): number => (0.03 + 0.05 * s) * (0.85 + 0.3 * p.h);
+      semer(ctx, pieds, (p) => disque(ctx, p.x, p.y, R(p)), vif('#f1e4d4'), encre, 0.024);
+      semer(ctx, pieds, (p) => disque(ctx, p.x - 0.004, p.y - 0.004, R(p) * 0.86), vif('#ad4f84'), null);
+      semer(ctx, pieds, (p) => disque(ctx, p.x - R(p) * 0.35, p.y - R(p) * 0.4, R(p) * 0.22), alpha(vif('#f0c4d8'), 0.85), null);
+      semer(ctx, pieds, (p) => disque(ctx, p.x, p.y, R(p) * 0.3), eclaircir(vert, 0.12), alpha(assombrir(vert, 0.6), 0.8), 0.012);
+    }
+  } else if (f.forme === 'choux') {
+    const pieds = piedsDe(cases, 2, 2, graine, pille, 0.16);
+    rosettes(ctx, pieds, { n: 8, l: 0.27 * k, w: 0.46 * mince }, vert);
+    traits(ctx, pieds, autour(8, (p, a) => { ctx.moveTo(p.x + Math.cos(a) * 0.08 * k, p.y + Math.sin(a) * 0.08 * k); ctx.lineTo(p.x + Math.cos(a) * 0.21 * k, p.y + Math.sin(a) * 0.21 * k); }), eclaircir(vert, 0.45), 0.012, 0);
+    const s = part(0.3, 1, t);
+    if (s > 0) {
+      const pomme = teinter(melanger(melanger(f.jeune, f.mur, t), f.tete, 0.45 + 0.5 * s));
+      const R = (p: Pied): number => (0.05 + 0.095 * s) * (0.9 + 0.2 * p.h) * (1 - 0.15 * mou);
+      semer(ctx, pieds, (p) => disque(ctx, p.x, p.y, R(p)), assombrir(pomme, 0.14), alpha(assombrir(vert, 0.75), 0.9), 0.03);
+      semer(ctx, pieds, (p) => disque(ctx, p.x - R(p) * 0.12, p.y - R(p) * 0.15, R(p) * 0.8), pomme, null);
+      semer(ctx, pieds, (p) => disque(ctx, p.x - R(p) * 0.3, p.y - R(p) * 0.36, R(p) * 0.36), eclaircir(pomme, 0.4), null);
+      // Feuilles serrées l'une sur l'autre.
+      semer(ctx, pieds, autour(3, (p, a) => {
+        const q = (d: number, l: number): [number, number] => [p.x + Math.cos(a + d) * R(p) * l, p.y + Math.sin(a + d) * R(p) * l];
+        ctx.moveTo(...q(0, 0.95));
+        ctx.quadraticCurveTo(...q(0.9, 0.65), ...q(2.2, 0.3));
+      }), null, alpha(assombrir(pomme, 0.5), 0.75), 0.013);
+    }
+  } else if (f.forme === 'oignons') {
+    // Trois rangs d'oignons, un rang de poireaux.
+    const tous = piedsDe(cases, 4, 6, graine, pille, 0.2);
+    const [oignons, poireaux] = [tous.filter((p) => p.r & 3), tous.filter((p) => !(p.r & 3))];
+    const verse = Math.max(part(0.8, 1, t), mou * 0.8);
+    const s = part(0.5, 1, t);
+    if (s > 0) {
+      semer(ctx, oignons, (p) => disque(ctx, p.x, p.y, 0.02 + 0.03 * s), vif(f.tete), encre, 0.02);
+      semer(ctx, oignons, (p) => disque(ctx, p.x - 0.012, p.y - 0.014, 0.014 * s), vif('#f6d79a'), null);
+    }
+    // Tiges creuses et fines, presque droites ; elles se couchent quand l'oignon est mûr.
+    traits(ctx, oignons, (p) => {
+      for (let i = 0; i < 4; i++) {
+        const a = -1.57 + (i - 1.5) * (0.62 - 0.2 * verse) + (p.g - 0.5) * 0.4 + verse * 1.1;
+        const q = 0.2 * k * (0.75 + 0.45 * hacher(p.g, i));
+        ctx.moveTo(p.x, p.y);
+        ctx.quadraticCurveTo(p.x + Math.cos(a) * q * 0.55, p.y + Math.sin(a) * q * 0.55, p.x + Math.cos(a + 0.28) * q, p.y + Math.sin(a + 0.28) * q);
+      }
+    }, melanger(vert, vif('#c9b45c'), 0.35 * part(0.8, 1, t)), 0.016, 0.02);
+    rosettes(ctx, poireaux, { n: 5, l: 0.2 * k, w: 0.13 * mince }, teinter('#5f9696'));
+    if (s > 0) semer(ctx, poireaux, (p) => disque(ctx, p.x, p.y, 0.016 + 0.018 * s), vif('#f1f0dc'), encre, 0.016);
+  } else if (f.forme === 'pois') {
+    // Un rang par mètre, sur ses rames : on passe entre deux.
+    const bois = vif('#a37a4c');
+    const pieds = piedsDe(cases, 1, 5, graine, pille, 0.3);
+    const rames = piedsDe(cases, 1, 3, graine + 5, 0, 0.2);
+    const large = 0.06 + 0.17 * Math.min(1, t * 1.2) * (1 - 0.2 * mou);
+    const feuille = Math.min(1, t * 1.2) * (1 - 0.24 * mou);
+    // La haie : un pied de chaque côté du faîte, puis un au milieu.
+    const touffes = pieds.flatMap((p) => [-1, 1].map((c) => ({ ...p, x: p.x + c * 0.03, y: p.y + c * large * 0.62, g: (p.g + 0.37 * (c + 1)) % 1 })));
+    if (t > 0.3) semer(ctx, pieds, (p) => ctx.rect(p.x - 0.13, p.y - large * 0.9, 0.26, large * 1.8), alpha(assombrir(vert, 0.42), 0.85 * part(0.3, 0.6, t) * (1 - 0.6 * mou)), null);
+    rosettes(ctx, touffes, { n: 6, l: 0.05 + 0.11 * feuille, w: 0.4 * mince }, vert);
+    traits(ctx, rames, (p) => { for (const c of [-1, 1]) { ctx.moveTo(p.x - 0.05 * c, p.y + 0.3 * c); ctx.lineTo(p.x + 0.035 * c, p.y - 0.07 * c); } }, bois, 0.024, 0.026);
+    traits(ctx, cases.map((c) => ({ x: c.x, y: c.y + 0.5, r: 0, g: 0, h: 0 })), (p) => { ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + 1, p.y); }, eclaircir(bois, 0.15), 0.026, 0.026);
+    if (t > 0.35) rosettes(ctx, pieds.map((p) => ({ ...p, x: p.x + 0.09, g: (p.g * 7) % 1 })), { n: 5, l: 0.1 * feuille, w: 0.42 * mince }, eclaircir(vert, 0.12));
+    const fleur = part(0.45, 0.6, t) * (1 - 0.65 * part(0.8, 1, t)) * (1 - 0.6 * mou);
+    if (fleur > 0) [vif('#fbf4f4'), vif('#d98ab4')].forEach((c, rose) => semer(ctx, touffes.filter((p) => hacher(p.g, 4) < 0.8 * fleur && +(p.h > 0.6) === rose), (p) => { for (const d of [-0.022, 0.022]) disque(ctx, p.x + d, p.y + 0.04 * (p.g - 0.5), 0.024); }, c, encre, 0.016));
+    const cosses = part(0.7, 0.95, t);
+    if (cosses > 0) traits(ctx, touffes.filter((p) => p.h < 0.75 * cosses || p.g < 0.3), (p) => {
+      const [u, w] = [Math.cos(p.g * 3 + 0.2) * 0.05, Math.sin(p.g * 3 + 0.2) * 0.05];
+      ctx.moveTo(p.x - u, p.y + 0.05 - w);
+      ctx.quadraticCurveTo(p.x + 0.02, p.y + 0.09, p.x + u, p.y + 0.05 + w);
+    }, vif('#cfe07a'), 0.026, 0.022);
+  } else {
+    // Herbes : chaque touffe a sa sorte. Lavande, sauge, persil, ciboulette, camomille.
+    const tous = piedsDe(cases, 2, 3, graine, pille, 0.42).map((p) => ({ ...p, r: Math.floor(hacher(p.g, p.h, 9) * 5) }));
+    const [lavande, sauge, persil, ciboulette, camomille] = [0, 1, 2, 3, 4].map((q) => tous.filter((p) => p.r === q)) as [Pied[], Pied[], Pied[], Pied[], Pied[]];
+    const s = part(0.45, 0.8, t) * (1 - 0.3 * mou);
+    const bouts = (n: number, l: number, un: (x: number, y: number, a: number) => void): ((p: Pied) => void) => autour(n, (p, a, i) => { const q = l * k * (0.75 + 0.5 * hacher(p.g, i)); un(p.x + Math.cos(a) * q, p.y + Math.sin(a) * q, a); });
+    const eventail = (n: number, l: number): ((p: Pied) => void) => autour(n, (p, a, i) => { const q = l * k * (0.75 + 0.5 * hacher(p.g, i)); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + Math.cos(a) * q, p.y + Math.sin(a) * q); });
+    const ronds = (r: number) => (x: number, y: number): void => disque(ctx, x, y, r);
+    traits(ctx, lavande, eventail(13, 0.16), teinter('#8fa58a'), 0.016);
+    rosettes(ctx, sauge, { n: 9, l: 0.17 * k, w: 0.3 * mince }, teinter('#9fb59a'));
+    rosettes(ctx, sauge, { n: 6, l: 0.09 * k, w: 0.4 * mince }, teinter('#b7c8ae'));
+    const frise = teinter('#4f9a34');
+    semer(ctx, persil, bouts(9, 0.12, ronds(0.045 * k)), frise, alpha(assombrir(frise, 0.7), 0.9), 0.026);
+    semer(ctx, persil, bouts(9, 0.07, ronds(0.032 * k)), eclaircir(frise, 0.28), null);
+    traits(ctx, ciboulette, eventail(16, 0.16), teinter('#5fa650'), 0.013);
+    traits(ctx, camomille, eventail(11, 0.13), teinter('#86ae4a'), 0.018);
+    if (s > 0) {
+      semer(ctx, lavande, bouts(13, 0.15, (x, y, a) => { ctx.moveTo(x + Math.cos(a) * 0.045 * s, y + Math.sin(a) * 0.045 * s); ctx.ellipse(x, y, 0.045 * s, 0.02 * s, a, 0, 6.2832); }), vif('#8f6fcb'), alpha('#3a2458', 0.8), 0.016);
+      semer(ctx, ciboulette, bouts(6, 0.1, ronds(0.028 * s)), vif('#d58bc6'), alpha('#5a2450', 0.8), 0.016);
+      semer(ctx, camomille, bouts(7, 0.12, ronds(0.034 * s)), vif('#fbf8ee'), encre, 0.016);
+      semer(ctx, camomille, bouts(7, 0.12, ronds(0.015 * s)), vif('#f0b93a'), null);
+    }
+  }
+  ctx.restore();
+}
+
+// ───────────── L'eau ─────────────
+
+/** Terre assoiffée : pâle, fendue en plaques. Les fentes se tirent de leur place : elles se suivent d'une case à l'autre. */
+function terreSeche(ctx: Ctx, cases: readonly Vec[], soif: number, graine: number): void {
+  ctx.beginPath();
+  for (const c of cases) ctx.rect(c.x, c.y, 1, 1);
+  ctx.fillStyle = alpha('#cfab7c', 0.5 * soif);
+  ctx.fill();
+  const n = 4;
+  const noeud = (i: number, j: number): [number, number] => [(i + 0.5 + (hacher(i, j, graine, 61) - 0.5) * 0.8) / n, (j + 0.5 + (hacher(i, j, graine, 62) - 0.5) * 0.8) / n];
+  const fentes = (dx: number, dy: number): void => {
+    ctx.beginPath();
+    for (const c of cases) for (let k = 0; k < n * n; k++) {
+      const [i, j] = [Math.round(c.x * n) + (k % n), Math.round(c.y * n) + Math.floor(k / n)];
+      const [x, y] = noeud(i, j);
+      for (const [u, w, s] of [[1, 0, 63], [0, 1, 64]] as const) {
+        if (hacher(i, j, graine, s) > 0.25 + 0.65 * soif) continue;
+        const [x2, y2] = noeud(i + u, j + w);
+        ctx.moveTo(x + dx, y + dy);
+        ctx.lineTo((x + x2) / 2 + dx + (hacher(i, j, s) - 0.5) * 0.06, (y + y2) / 2 + dy + (hacher(j, i, s) - 0.5) * 0.06);
+        ctx.lineTo(x2 + dx, y2 + dy);
+      }
+    }
+  };
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  fentes(0.012, 0.014);
+  ctx.strokeStyle = alpha('#f3dfb8', 0.6 * soif);
+  ctx.lineWidth = 0.02;
+  ctx.stroke();
+  fentes(0, 0);
+  ctx.strokeStyle = alpha('#4a2f20', 0.3 + 0.35 * soif);
+  ctx.lineWidth = 0.011 + 0.008 * soif;
+  ctx.stroke();
+}
+/** Terre qui vient d'être arrosée : sombre, avec un peu d'eau qui brille au creux des sillons. */
+function terreMouillee(ctx: Ctx, cases: readonly Vec[], graine: number): void {
+  decouper(ctx, bordsDe(cases, graine + 60), () => {
+    ctx.beginPath();
+    for (const c of cases) ctx.rect(c.x - 0.1, c.y - 0.1, 1.2, 1.2);
+    ctx.fillStyle = alpha('#2b1a18', 0.55);
+    ctx.fill('nonzero');
+    for (const [k, c] of [[1, alpha('#5f7488', 0.75)], [0.5, alpha('#c8dbe6', 0.85)]] as const) {
+      ctx.beginPath();
+      for (const q of cases) for (let i = 0; i < 5; i++) {
+        const [x, y, l] = [q.x + hacher(q.x, q.y, i, graine + 65), q.y + (Math.floor(hacher(q.x, q.y, i, graine + 66) * 4) + 0.98) / 4, 0.03 + 0.05 * hacher(q.x, q.y, i, graine + 67)];
+        ctx.moveTo(x + l * k, y);
+        ctx.ellipse(x - l * 0.2 * (1 - k), y, l * k, 0.016 * k, 0, 0, 7);
+      }
+      ctx.fillStyle = c;
+      ctx.fill();
+    }
+  });
+}
+
+/** La paille que laisse chaque culture fauchée. */
+const paillis = (f: Fiche): string => (f.forme === 'fleur' || f.forme === 'palme' ? '#a99a62' : f === FICHES.ble ? PALETTE.paille : f.mur);
+
 /** Chaumes : tiges coupées court, en rangs, sur une terre blonde de paille. */
 function chaumes(ctx: Ctx, cases: readonly Vec[], f: Fiche, graine: number, ton?: string): void {
-  const teinte = ton ?? (f.forme === 'fleur' || f.forme === 'palme' ? '#a99a62' : PALETTE.paille);
+  const teinte = ton ?? paillis(f);
   ctx.beginPath();
   for (const c of cases) ctx.rect(c.x, c.y, 1, 1);
   ctx.fillStyle = alpha(assombrir(teinte, 0.2), 0.34);
@@ -502,7 +773,7 @@ function herbesFolles(ctx: Ctx, cases: readonly Vec[], k: number, graine: number
 }
 
 /** Gerbe liée, debout ou couchée. Vue de dessus : un éventail d'épis serré à la taille. */
-export function gerbe(ctx: Ctx, x: number, y: number, r: number, angle: number, graine: number, teinte: string = PALETTE.paille): void {
+export function gerbe(ctx: Ctx, x: number, y: number, r: number, angle: number, graine: number, teinte: string = PALETTE.paille, epis = '#efcb6a'): void {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
@@ -532,7 +803,7 @@ export function gerbe(ctx: Ctx, x: number, y: number, r: number, angle: number, 
     ctx.moveTo(u + 0.03, w * u);
     ctx.ellipse(u, w * u, 0.04, 0.016, w, 0, 7);
   }
-  ctx.fillStyle = '#efcb6a';
+  ctx.fillStyle = epis;
   ctx.fill();
   ctx.strokeStyle = alpha(PALETTE.encre, 0.6);
   ctx.lineWidth = 0.01;
@@ -551,9 +822,9 @@ export function creerChamp(cases: readonly Vec[], e: EtatChamp, graine: number):
   if (!cases.length) return [];
   const coupe = Math.round(borner(e.fait ?? 0) * cases.length);
   const passees = cases.slice(0, coupe);
-  const res = peindreCases({ passees, reste: cases.slice(coupe), propres: cases.slice(0, Math.round(borner(e.desherbe ?? 0) * cases.length)) }, e, graine);
+  const res = peindreCases({ passees, reste: cases.slice(coupe), propres: cases.slice(0, Math.round(borner(e.desherbe ?? 0) * cases.length)), ...(e.arrose && { mouillees: cases.slice(0, Math.round(borner(e.arrose) * cases.length)) }) }, e, graine);
   const f = FICHES[e.culture];
-  if (e.phase === 'moisson' && f.forme !== 'legume') res.push(...gerbesDuChamp(passees, f, graine));
+  if (e.phase === 'moisson' && !estPotager(f)) res.push(...gerbesDuChamp(passees, f, graine));
   return res;
 }
 
@@ -562,16 +833,18 @@ interface Lotissement {
   passees: readonly Vec[];
   reste: readonly Vec[];
   propres: readonly Vec[];
+  /** Arrosées depuis peu. */
+  mouillees?: readonly Vec[];
 }
 
 /**
  * Le sol, puis la culture debout. Tout se tire de la place de chaque case : deux morceaux voisins se raccordent. `portee` : où ce
  * morceau porte son ombre ; au-delà, son bord n'est pas celui du champ.
  */
-function peindreCases({ passees, reste, propres }: Lotissement, e: EtatChamp, graine: number, portee?: Boite): ObjetScene[] {
+function peindreCases({ passees, reste, propres, mouillees = [] }: Lotissement, e: EtatChamp, graine: number, portee?: Boite): ObjetScene[] {
   const cases = [...passees, ...reste];
   const f = FICHES[e.culture];
-  const legume = f.forme === 'legume';
+  const legume = estPotager(f);
   const tout = bordsDe(cases, graine);
   const jeune = borner(e.croissance ?? (e.phase === 'mure' || e.phase === 'moisson' ? 1 : 0));
   const debout = e.phase === 'moisson' || e.phase === 'mure' ? reste : e.phase === 'pousse' && (e.croissance ?? 0) > LEVE ? cases : [];
@@ -583,11 +856,23 @@ function peindreCases({ passees, reste, propres }: Lotissement, e: EtatChamp, gr
   const proches = (l: readonly Vec[]): readonly Vec[] => (v0 ? l.filter((c) => c.x >= v0.x0 + 1 - 1e-6 && c.y >= v0.y0 + 1 - 1e-6 && c.x < v0.x1 - 1e-6 && c.y < v0.y1 - 1e-6) : l);
   const faites = new Set(propres.map((c) => `${c.x},${c.y}`));
   const sales = (l: readonly Vec[]): readonly Vec[] => (faites.size ? proches(l).filter((c) => !faites.has(`${c.x},${c.y}`)) : proches(l));
+  const soif = e.phase === 'friche' ? 0 : borner(e.soif ?? 0);
+  const trempees = new Set(e.phase === 'friche' ? [] : mouillees.map((c) => `${c.x},${c.y}`));
+  const trempee = (c: Vec): boolean => trempees.has(`${c.x},${c.y}`);
+  const pousserLot = (ctx: Ctx, liste: readonly Vec[], t: number, saison: (c: string) => string, mou: number): void => {
+    if (!liste.length) return;
+    // Une céréale mûre est déjà sèche : la soif ne s'y voit presque plus.
+    const jaunir = mou * (legume ? 0.5 : 0.72 * (1 - 0.8 * murit));
+    const teinter = jaunir ? (c: string): string => melanger(saison(c), '#cdb05a', jaunir) : saison;
+    if (legume) potager(ctx, liste, f, t, graine, teinter, (c) => c, pille, mou);
+    else moissonVerte(ctx, liste, f, t, murit, graine, teinter, pille, mou * (1 - 0.8 * murit));
+  };
   const pousseDe = (liste: readonly Vec[], ctx: Ctx, t: number, teinter: (c: string) => string): void => {
     liste = proches(liste);
-    if (!liste.length) return;
-    if (legume) legumes(ctx, liste, t, graine, teinter, pille);
-    else moissonVerte(ctx, liste, f, t, murit, graine, teinter, pille);
+    if (!soif || !trempees.size) return pousserLot(ctx, liste, t, teinter, soif);
+    // Arrosées, les plantes se redressent déjà un peu.
+    pousserLot(ctx, liste.filter((c) => !trempee(c)), t, teinter, soif);
+    pousserLot(ctx, liste.filter(trempee), t, teinter, soif * 0.35);
   };
   const pille = borner(e.pille ?? 0);
   const b = boiteCases(cases);
@@ -600,6 +885,9 @@ function peindreCases({ passees, reste, propres }: Lotissement, e: EtatChamp, gr
       const friche = e.phase === 'friche' ? reste : [];
       if (friche.length) peindreFriche(ctx, friche, f, e.friche, graine, teinter, s ? s.p * 0.7 + s.e : 1);
       if (nus.length) labour(ctx, nus, nus.length === cases.length ? tout : bordsDe(nus, graine), f.rang, e.phase === 'bechee' || e.phase === 'friche' ? 1 : 0.7 - 0.4 * jeune, graine);
+      if (soif) decouper(ctx, tout, () => terreSeche(ctx, proches(nus).filter((c) => !trempee(c)), soif, graine));
+      const mouille = trempees.size ? nus.filter(trempee) : [];
+      if (mouille.length) terreMouillee(ctx, mouille, graine);
       const semees = e.phase === 'bechee' ? passees : e.phase === 'pousse' && jeune < 0.1 ? cases : [];
       if (semees.length) semence(ctx, proches(semees), f, graine, pille);
       const picorees = pille && jeune < 0.35 ? (e.phase === 'bechee' ? passees : e.phase === 'pousse' ? cases : []) : [];
@@ -608,7 +896,7 @@ function peindreCases({ passees, reste, propres }: Lotissement, e: EtatChamp, gr
       if (neige > 0.004) decouper(ctx, tout, () => sillonsNeige(ctx, b, f.rang, neige, graine));
       decouper(ctx, tout, () => {
         const coupees = e.phase === 'moisson' || e.phase === 'mure' ? passees : [];
-        if (coupees.length) legume ? fanes(ctx, proches(coupees), graine, 1) : chaumes(ctx, proches(coupees), f, graine);
+        if (coupees.length) legume ? restes(ctx, proches(coupees), f, graine, 1) : chaumes(ctx, proches(coupees), f, graine);
         if (e.phase === 'pousse' && !debout.length) {
           pousseDe(cases, ctx, Math.max(0.02, jeune), teinter);
           herbesFolles(ctx, sales(cases), (e.herbes ?? 0) * 0.85, graine + 9, teinter, 1);
@@ -671,6 +959,16 @@ function fanes(ctx: Ctx, cases: readonly Vec[], graine: number, k: number, teint
   brinsEpars(ctx, points, 0.13, 0.4, 1.6, teinte, graine, 0.04);
 }
 
+/** Ce qui reste d'un potager vidé : fanes de la couleur du feuillage, trognons coupés pour les choux. */
+function restes(ctx: Ctx, cases: readonly Vec[], f: Fiche, graine: number, k: number): void {
+  if (f.forme === 'legume') return fanes(ctx, cases, graine, k);
+  fanes(ctx, cases, graine, k, melanger(f.mur, f.forme === 'pois' ? '#c9b45c' : '#8f9a45', 0.45));
+  if (f.forme !== 'choux') return;
+  const pieds = piedsDe(cases, 2, 2, graine, 0, 0.16);
+  semer(ctx, pieds, (p) => disque(ctx, p.x, p.y, 0.042), '#dfe6bd', alpha(PALETTE.encre, 0.75), 0.026);
+  semer(ctx, pieds, (p) => disque(ctx, p.x, p.y, 0.018), '#a9b878', null);
+}
+
 /** Terre au repos : ce qu'y a laissé la dernière culture s'efface à mesure que l'herbe revient. */
 function peindreFriche(ctx: Ctx, cases: readonly Vec[], f: Fiche, d: Friche | undefined, graine: number, teinter: (c: string) => string, fleurs: number): void {
   const z = bordsDe(cases, graine);
@@ -686,11 +984,11 @@ function peindreFriche(ctx: Ctx, cases: readonly Vec[], f: Fiche, d: Friche | un
     labour(ctx, cases, z, f.rang, 0.25, graine);
     decouper(ctx, z, () => {
       ctx.globalAlpha *= 1 - part(0.35, 1, age);
-      if (d!.de === 'moisson') return f.forme === 'legume' ? fanes(ctx, cases, graine, 1 - 0.6 * age) : chaumes(ctx, cases, f, graine, melanger(PALETTE.paille, '#9a8f74', age));
+      if (d!.de === 'moisson') return estPotager(f) ? restes(ctx, cases, f, graine, 1 - 0.6 * age) : chaumes(ctx, cases, f, graine, melanger(paillis(f), '#9a8f74', age));
       // Culture morte sur pied : noircie par le gel, ou grise et versée d'avoir trop attendu.
       const mort = d!.de === 'gel' ? '#57462f' : '#978a70';
       const eteindre = (c: string): string => melanger(c, mort, 0.82);
-      if (f.forme === 'legume') legumes(ctx, cases, 0.72, graine, eteindre);
+      if (estPotager(f)) potager(ctx, cases, f, 0.72, graine, eteindre, eteindre);
       else {
         chaumes(ctx, cases, f, graine, mort);
         moissonVerte(ctx, cases, f, 0.5, 1, graine, eteindre);
@@ -725,31 +1023,40 @@ function peindreFriche(ctx: Ctx, cases: readonly Vec[], f: Fiche, d: Friche | un
 
 /** Ce que le dessin lit d'un champ de la simulation (`champs(etat)`). */
 export interface VueChamp {
-  culture: 'ble' | 'legumes';
+  culture: CultureDessinee;
+  /** Ce qui y pousse vraiment, quand `culture` n'en donne que la famille : passe avant elle. */
+  espece?: CultureDessinee;
   phase: 'friche' | 'bechee' | 'pousse' | 'mure';
   croissance: number;
   herbes: number;
   travail?: { genre: string; avancement: number };
   /** Ce que les oiseaux ont pris, 0..1 : 1 = tout ce qu'ils pouvaient prendre. */
   pille?: number;
+  /** Manque d'eau : 0 = bien, 1 = très sec. */
+  soif?: number;
+  /** Vrai un jour ou deux après l'arrosage. Pendant le travail `arroser`, les cases se mouillent une à une sans lui. */
+  arrose?: boolean;
 }
 /** Taches visibles quand les oiseaux ont pris tout ce qu'ils pouvaient : grossies, car ils ne mangent qu'une petite part du semis. */
 const PILLE_VISIBLE = 0.42;
 /** L'état à dessiner, d'après les règles. La moisson tombe en tas au milieu du champ : pas de gerbes éparses ici. */
 export function etatDuChamp(c: VueChamp, friche?: Friche): EtatChamp {
   const fait = (genre: string): number => (c.travail?.genre === genre ? borner(c.travail.avancement) : 0);
+  const mouille = c.arrose ? 1 : fait('arroser');
+  const eau = { ...(c.soif && { soif: borner(c.soif) }), ...(mouille && { arrose: mouille }) };
+  const culture = c.espece ?? c.culture;
   switch (c.phase) {
-    case 'friche': return { culture: c.culture, phase: 'friche', fait: fait('becher'), ...(friche && { friche }) };
-    case 'bechee': return { culture: c.culture, phase: 'bechee', fait: fait('semer'), ...(c.pille && { pille: borner(c.pille) * PILLE_VISIBLE }) };
-    case 'pousse': return { culture: c.culture, phase: 'pousse', croissance: c.croissance, herbes: c.herbes, desherbe: fait('desherber'), ...(c.pille && { pille: borner(c.pille) * PILLE_VISIBLE }) };
-    case 'mure': return { culture: c.culture, phase: 'mure', herbes: c.herbes, fait: fait('recolter'), ...(c.pille && { pille: borner(c.pille) * PILLE_VISIBLE }) };
+    case 'friche': return { culture, phase: 'friche', fait: fait('becher'), ...(friche && { friche }) };
+    case 'bechee': return { culture, phase: 'bechee', fait: fait('semer'), ...(c.pille && { pille: borner(c.pille) * PILLE_VISIBLE }), ...eau };
+    case 'pousse': return { culture, phase: 'pousse', croissance: c.croissance, herbes: c.herbes, desherbe: fait('desherber'), ...(c.pille && { pille: borner(c.pille) * PILLE_VISIBLE }), ...eau };
+    case 'mure': return { culture, phase: 'mure', herbes: c.herbes, fait: fait('recolter'), ...(c.pille && { pille: borner(c.pille) * PILLE_VISIBLE }), ...eau };
   }
 }
 
 /** Côté d'un carreau de champ (m), aligné sur la carte. */
 export const COTE_CARREAU = 8;
 /** Paliers de croissance, d'herbes et de friche : entre deux, rien n'est à repeindre. */
-const PALIERS = { croissance: 16, herbes: 5, friche: 6, pille: 8 };
+const PALIERS = { croissance: 16, herbes: 5, friche: 6, pille: 8, soif: 4 };
 /** Cases voisines dont dépend un carreau : leurs tiges penchent chez lui, et son ombre s'arrête à elles. */
 const VOISINAGE = 2;
 
@@ -776,8 +1083,9 @@ function arrondir(e: EtatChamp): EtatChamp {
   const croissance = a(e.croissance, PALIERS.croissance);
   const herbes = a(e.herbes, PALIERS.herbes);
   const pille = a(e.pille, PALIERS.pille);
+  const soif = a(e.soif, PALIERS.soif);
   return {
-    culture: e.culture, phase: e.phase, ...(pille && e.phase !== 'friche' && { pille }),
+    culture: e.culture, phase: e.phase, ...(pille && e.phase !== 'friche' && { pille }), ...(soif && e.phase !== 'friche' && { soif }),
     ...(e.phase === 'pousse' && croissance !== undefined && { croissance }),
     ...((e.phase === 'pousse' || e.phase === 'mure') && herbes && { herbes }),
     ...(e.phase === 'friche' && e.friche && { friche: { de: e.friche.de, age: e.friche.de === 'neuf' ? 0 : a(e.friche.age, PALIERS.friche)! } }),
@@ -791,6 +1099,7 @@ function arrondir(e: EtatChamp): EtatChamp {
 export function carreauxDuChamp(cases: readonly Vec[], e: EtatChamp, graine: number): Carreau[] {
   const coupe = Math.round(borner(e.fait ?? 0) * cases.length);
   const nettes = Math.round(borner(e.desherbe ?? 0) * cases.length);
+  const trempees = e.phase === 'friche' ? 0 : Math.round(borner(e.arrose ?? 0) * cases.length);
   const etat = arrondir(e);
   const groupes = new Map<string, { i: number; j: number }>();
   for (const c of cases) {
@@ -807,10 +1116,11 @@ export function carreauxDuChamp(cases: readonly Vec[], e: EtatChamp, graine: num
   };
   return [...groupes].map(([nom, { i, j }]) => {
     const m = { x0: i * COTE_CARREAU, y0: j * COTE_CARREAU, x1: (i + 1) * COTE_CARREAU, y1: (j + 1) * COTE_CARREAU };
-    const lots = { passees: [] as Vec[], reste: [] as Vec[], propres: [] as Vec[] };
+    const lots = { passees: [] as Vec[], reste: [] as Vec[], propres: [] as Vec[], ...(trempees && { mouillees: [] as Vec[] }) };
     cases.forEach((c, k) => {
       if (c.x < m.x0 - VOISINAGE || c.y < m.y0 - VOISINAGE || c.x >= m.x1 + VOISINAGE || c.y >= m.y1 + VOISINAGE) return;
       (k < coupe ? lots.passees : lots.reste).push({ x: c.x, y: c.y });
+      if (k < trempees) lots.mouillees!.push({ x: c.x, y: c.y });
       if (k < nettes) lots.propres.push({ x: c.x, y: c.y });
     });
     const b = boiteCases([...lots.passees, ...lots.reste]);
@@ -836,7 +1146,7 @@ export function carreauxDuChamp(cases: readonly Vec[], e: EtatChamp, graine: num
     const forme = [...lots.passees, ...lots.reste].map((c) => (c.x - m.x0 + VOISINAGE) * 16 + c.y - m.y0 + VOISINAGE).sort((x, y) => x - y).reduce((h, k) => (Math.imul(h, 31) + k) | 0, 7);
     // Une case peut être travaillée puis enlevée : le nombre ne suffit pas, la dernière case faite si.
     const fin = (l: readonly Vec[]): string => (l.length ? `${l.length}@${l[l.length - 1]!.x},${l[l.length - 1]!.y}` : '0');
-    const cle = [nom, graine, etat.culture, etat.phase, etat.croissance ?? '', etat.herbes ?? '', etat.pille ? `p${etat.pille}` : '', etat.friche ? `${etat.friche.de}${etat.friche.age}` : '', forme, places.map((p) => `${p.x0}:${p.y0}:${p.x1}:${p.y1}`).join(), fin(lots.passees), etat.herbes ? fin(lots.propres) : ''].join('|');
+    const cle = [nom, graine, etat.culture, etat.phase, etat.croissance ?? '', etat.herbes ?? '', etat.pille ? `p${etat.pille}` : '', etat.friche ? `${etat.friche.de}${etat.friche.age}` : '', forme, places.map((p) => `${p.x0}:${p.y0}:${p.x1}:${p.y1}`).join(), fin(lots.passees), etat.herbes ? fin(lots.propres) : '', ...(etat.soif ? [`s${etat.soif}`] : []), ...(lots.mouillees?.length ? [`a${fin(lots.mouillees)}`] : [])].join('|');
     return { cle, boite: boiteVue, sujet: { ...lots, etat, graine, places, portee } };
   });
 }
@@ -886,7 +1196,7 @@ export function creerBornage(cases: readonly Vec[], graine: number): ObjetScene[
 
 export interface OptionsApercuChamp {
   /** Teinte et écart des rangs annoncés. Blé par défaut. */
-  culture?: 'ble' | 'legumes';
+  culture?: CultureDessinee;
   /** Cases touchées par le doigt mais qu'on ne pourra pas cultiver. */
   refusees?: readonly Vec[];
   /** Faux : le champ est trop petit, trop grand ou hors du terrain. */
@@ -916,7 +1226,7 @@ export function creerApercuChamp(cases: readonly Vec[], graine: number, o: Optio
           ctx.moveTo(q.x, q.y + y);
           ctx.lineTo(q.x + 1, q.y + y);
         }
-        ctx.strokeStyle = alpha(valide ? f.forme === 'legume' ? '#4f7f34' : '#8a5f24' : '#7c2018', 0.55);
+        ctx.strokeStyle = alpha(valide ? estPotager(f) ? '#4f7f34' : '#8a5f24' : '#7c2018', 0.55);
         ctx.lineWidth = 0.07;
         ctx.stroke();
       }
@@ -1061,4 +1371,32 @@ export function creerGerbes(sorte: 'gerbes' | 'moyette' | 'meule', graine: numbe
     ombreVolume(ctx, bord, 0.9, env);
     ombreVolume(ctx, ovale(0, 0, R * 0.55, R * 0.53, graine), 1.9, env);
   } })];
+}
+
+// ───────────── Vignette ─────────────
+
+/** Demi-côté de la vignette (m) : tout tient dedans, centré sur (0, 0). */
+export const DEMI_VIGNETTE_CULTURE = 0.6;
+/** Une culture pour un menu : un carré de terre et la plante à son plus reconnaissable. Sans ombre portée ni saison. */
+export function vignetteCulture(culture: CultureDessinee, graine = 5): ObjetScene[] {
+  const f = FICHES[culture];
+  // Les légumes mêlés veulent quatre rangs ; les autres se montrent de plus près.
+  const n = f.forme === 'legume' ? 2 : 1;
+  const cases = Array.from({ length: (n + 2) ** 2 }, (_, i) => ({ x: (i % (n + 2)) - 1, y: Math.floor(i / (n + 2)) - 1 }));
+  const carre = rectangleArrondi(0, 0, 1.08, 1.08, 0.2);
+  return [{
+    couche: 'exterieurBas',
+    dessiner(ctx) {
+      ombreContact(ctx, carre, 0.05, 0.4);
+      decouper(ctx, [carre], () => {
+        ctx.scale(1 / n, 1 / n);
+        ctx.translate(-n / 2, -n / 2);
+        labour(ctx, cases, [rectangle(n / 2, n / 2, n + 2, n + 2)], f.rang, 0.7, graine);
+        const lin = f.forme === 'fleur';
+        if (estPotager(f)) potager(ctx, cases, f, 1, graine, (c) => c, (c) => c);
+        else moissonVerte(ctx, cases, f, lin ? 0.8 : 1, lin ? 0 : 1, graine, (c) => c);
+      });
+      contourEncre(ctx, carre, { ep: 0.03, graine });
+    },
+  }];
 }

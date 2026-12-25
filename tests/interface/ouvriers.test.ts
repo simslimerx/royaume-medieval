@@ -1,16 +1,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
-import { OUVRIERS_ET_MARCHAND } from '../../src/jeu/interface/ajouts';
-import { contexte } from '../../src/jeu/interface/actions';
 import { avecMarchand, creerExemple } from '../../src/jeu/interface/royaume/exemple';
-import { marqueDe } from '../../src/rendu/chantiers';
-import { peindreBabillard } from '../../src/jeu/interface/tiroirs/contenus';
 import { sauvagesPres } from '../../src/modele/monde';
 import { estAMoi } from '../../src/modele';
-import { catalogue, entrees } from '../../src/jeu/interface/tiroirs/contenus';
-import { ONGLETS_ROYAUME } from '../../src/jeu/interface/royaume/page';
-import { lireRoyaume } from '../../src/jeu/interface/royaume/donnees';
-import { alertes } from '../../src/jeu/interface/lectures';
 import * as S from '../../src/simulation';
 import { telephone } from './outils';
 
@@ -24,15 +16,17 @@ const etat = (t: Tel) => t.s.partie.etat;
 const personne = (e: EtatJeu, id: string) => e.simulation!.personnes.find((p) => p.id === id)!;
 const deplacer = (e: EtatJeu, id: string, dx: number): EtatJeu => ({ ...e, simulation: { ...e.simulation!, personnes: e.simulation!.personnes.map((p) => (p.id === id ? { ...p, x: p.x + dx, chemin: [] } : p)) } });
 const heures = (t: Tel, n: number): void => { t.s.partie.vivre(S.avancer(etat(t), n)); t.s.avancer(0.6); };
+/** La barre roulante de cette chose, comme après un appui long. */
+const tenir = (t: Tel, c: Parameters<Tel['s']['recolte']['derouler']>[0]): void => { expect(t.s.recolte.derouler(c, { x: 0, y: 0 }, { x: 195, y: 500 }, false)).toBe(true); };
 const devant = (e: EtatJeu, id: string): Tel => {
   const t = telephone(e);
   t.s.changerOutil('agir');
-  t.s.recolte.ouvrir({ personneId: id });
+  tenir(t, { personneId: id });
   return t;
 };
 const lignes = (t: Tel) => t.s.recolte.lire()!.lignes;
 
-describe.skipIf(!OUVRIERS_ET_MARCHAND)('engager et commander, en Agir', () => {
+describe('engager et commander, en Agir', () => {
   it('engage de loin : le personnage va d’abord lui parler', () => {
     const t = devant(deplacer(village, 'perrin', 30), 'perrin');
     t.s.recolte.faire('engager');
@@ -48,14 +42,14 @@ describe.skipIf(!OUVRIERS_ET_MARCHAND)('engager et commander, en Agir', () => {
     expect(t.s.dictee.phrase()).toMatch(/Montre à Aubin/);
     const moi = personne(village, S.ID_JOUEUR);
     const arbre = sauvagesPres(village, { x0: moi.x - 60, y0: moi.y - 60, x1: moi.x + 60, y1: moi.y + 60 }, 0).find((s) => s.sorte === 'arbre' && estAMoi(village, s.x, s.y) && S.ordonner(village, 'aubin', { genre: 'abattre', sauvageId: s.id }).ok)!;
-    t.s.recolte.ouvrir({ sauvageId: arbre.id });
+    tenir(t, { sauvageId: arbre.id });
     expect(t.s.recolte.lire()!.titre).toMatch(/, pour Aubin$/);
     const avant = personne(etat(t), S.ID_JOUEUR).ordres;
     t.s.recolte.faire('couper');
     expect(personne(etat(t), 'aubin').ordres.length).toBeGreaterThan(0);
     expect(personne(etat(t), S.ID_JOUEUR).ordres).toEqual(avant);
     expect(lignes(t).find((l) => l.id === 'couper')).toMatchObject({ sorte: 'demandee', bouton: 'Arrêter' });
-    t.s.ouvrir(null);
+    t.s.roulette.fermer();
     t.s.recolte.envoyer('aubin', { x: moi.x + 1, y: moi.y + 4 });
     expect(personne(etat(t), 'aubin').ordres[0]!.genre).toBe('aller');
     expect(t.s.revenir()).toBe(true);
@@ -90,19 +84,19 @@ describe.skipIf(!OUVRIERS_ET_MARCHAND)('engager et commander, en Agir', () => {
   });
 });
 
-describe.skipIf(!OUVRIERS_ET_MARCHAND)('le marchand et le babillard, en Agir', () => {
+describe('le marchand et le babillard, en Agir', () => {
   it('« Aller le voir » mène devant l’étal, puis Commerce s’ouvre tout seul', () => {
     const t = telephone(deplacer(avecMarchand(village), 'exemple-marchand', 26));
     const ouverts: string[] = [];
     t.s.ouvrirRoyaume = (o) => void ouverts.push(o);
     t.s.changerOutil('agir');
-    t.s.recolte.ouvrir({ personneId: 'exemple-marchand' });
+    tenir(t, { personneId: 'exemple-marchand' });
     expect(lignes(t).map((l) => l.id)).toEqual(['marchand']);
     t.s.recolte.faire('marchand');
     expect([t.s.tiroir, ouverts]).toEqual([null, []]);
     for (let i = 0; i < 40 && !ouverts.length; i++) heures(t, 0.1);
     expect(ouverts).toEqual(['Commerce']);
-    t.s.recolte.ouvrir({ personneId: 'exemple-marchand' });
+    tenir(t, { personneId: 'exemple-marchand' });
     expect(lignes(t)[0]!.id).toBe('commerce');
   });
 
@@ -123,7 +117,7 @@ describe.skipIf(!OUVRIERS_ET_MARCHAND)('le marchand et le babillard, en Agir', (
     const demandes: unknown[] = [];
     t.s.ouvrirRoyaume = (...x) => void demandes.push(x);
     t.s.changerOutil('agir');
-    t.s.recolte.ouvrir({ exterieurId: 'exemple-babillard' });
+    tenir(t, { exterieurId: 'exemple-babillard' });
     const f = t.s.recolte.lire()!;
     expect(f.infos!.map((i) => i.texte)).toEqual(['Couper du bois', 'Casser des rochers', 'Bâtir']);
     expect(f.infos![0]!.etat).toBe('Aubin');
@@ -133,32 +127,16 @@ describe.skipIf(!OUVRIERS_ET_MARCHAND)('le marchand et le babillard, en Agir', (
     t.s.recolte.faire('afficher');
     expect(personne(etat(t), S.ID_JOUEUR).ordres.length).toBeGreaterThan(0);
   });
-
-  it('sa couleur se change, et s’annule', () => {
-    const e = peindreBabillard(village, 'exemple-babillard', '#4c7f4a');
-    expect(marqueDe(e.exterieurs.find((x) => x.id === 'exemple-babillard')!.graine)).toBe('#4c7f4a');
-    expect(S.estFait(e, 'exemple-babillard')).toBe(true);
-    const t = telephone(village);
-    t.s.changerOnglet('jardin');
-    t.s.selection.choisir({ genre: 'exterieur', exterieurId: 'exemple-babillard' });
-    expect(contexte(t.s).actions.map((a) => a.id)).toContain('teinte');
-  });
-});
-
-describe.skipIf(OUVRIERS_ET_MARCHAND)('en attente : rien n’en paraît au joueur', () => {
-  it('ni carte, ni annonce, ni onglet, ni objet à poser, ni passant', () => {
-    const e = avecMarchand(village);
-    const t = telephone(e);
+  it('« Détails » ouvre la bonne rubrique ; le messager n’en a pas', () => {
+    const t = telephone(avecMarchand(village));
+    const pages: unknown[] = [];
+    t.s.ouvrirRoyaume = (...x) => void pages.push(x[0]);
     t.s.changerOutil('agir');
-    for (const c of [{ personneId: 'perrin' }, { personneId: 'exemple-marchand' }]) {
-      t.s.recolte.ouvrir(c);
-      expect(t.s.recolte.lire()).toBeNull();
+    for (const c of [{ personneId: 'aubin' }, { personneId: 'perrin' }, { personneId: 'exemple-marchand' }, { exterieurId: 'exemple-babillard' }]) {
+      tenir(t, c);
+      t.s.roulette.lancer('+details');
     }
-    for (let i = 0; i < 4; i++) t.s.avancer(0.6);
-    expect(t.s.recolte.visiteur).toBeNull();
-    expect(alertes(e).filter((a) => /journalier|marchand|babillard|cherche du travail/i.test(`${a.id} ${a.phrase}`))).toEqual([]);
-    expect(ONGLETS_ROYAUME).not.toContain('Commerce');
-    expect([...entrees, ...catalogue.sections.flatMap((s) => s.groupes.flatMap((g) => g.entrees))].some((x) => x.id === 'babillard')).toBe(false);
-    expect(lireRoyaume(e)!.passants).toEqual([]);
+    expect(pages).toEqual(['Gens', 'Gens', 'Commerce', 'Gens']);
+    expect(t.s.tiroir).toBeNull();
   });
 });

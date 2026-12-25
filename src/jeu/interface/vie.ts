@@ -1,4 +1,3 @@
-import { ID_JOUEUR } from './lectures';
 import { bouton, h } from './dom';
 import { jaugesDuJoueur } from './fiches';
 import { icone } from './icones';
@@ -26,8 +25,9 @@ const PAUSE = 1000;
 export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): void; visiteur(personneId: string, ou: Vec): void }): Vie {
   const barres = h('span', 'barres-vie');
   const jauges = bouton('vie', () => {
+    const la = s.fileOuverte;
     s.changerOutil('agir');
-    s.recolte.ouvrir({ personneId: ID_JOUEUR });
+    s.montrerFile(!la);
   }, icone('moi'), barres);
   jauges.hidden = true;
   const texteAlerte = h('span', '');
@@ -89,7 +89,7 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
         plein.style.height = `${Math.round(j.part * 100)}%`;
         return h('span', '', plein);
       }));
-      jauges.setAttribute('aria-label', `Toi : ${liste.map((j) => `${j.nom.toLowerCase()} ${Math.round(j.part * 100)} sur 100`).join(', ')}. Voir et commander.`);
+      jauges.setAttribute('aria-label', `Toi : ${liste.map((j) => `${j.nom.toLowerCase()} ${Math.round(j.part * 100)} sur 100`).join(', ')}. Voir ce qu’il fait et ce qui l’attend.`);
     },
   };
 }

@@ -6,11 +6,12 @@ import { dallesIrregulieres, herbe, lisiere } from '../../src/rendu/textures';
 import { peindreAplats, peindreSymboles } from '../../src/rendu/terrain/ancien';
 import { Champs, pasDuReseau } from '../../src/rendu/terrain/champs';
 import { bruitDoux } from '../../src/rendu/terrain/bruit';
-import { clesRoche, lumieresRoche, dessinerBrouillard, dessinerCarriere, dessinerDeblais, dessinerEntreeMine, dessinerGues, dessinerPont, dessinerProjetsRoche, dessinerRepousse, dessinerRocheDehors, dessinerSousRoche, dessinerTerrain, dessinerWagonnet } from '../../src/rendu/terrain';
+import { carteTerrassee, clesEauxCreusees, clesRoche, dessinerEauxCreusees, lumieresRoche, dessinerBrouillard, dessinerCarriere, dessinerDeblais, dessinerEntreeMine, dessinerGues, dessinerPont, dessinerProjetsRoche, dessinerRepousse, dessinerRocheDehors, dessinerSousRoche, dessinerTerrain, dessinerWagonnet } from '../../src/rendu/terrain';
 import type { ObjetScene } from '../../src/rendu/contrat';
 import { envPourHeure } from '../../src/rendu/env';
 import { creerMeuble } from '../../src/rendu/meubles';
 import { rendreScene } from '../../src/rendu/pipeline';
+import { vallee, vueEaux } from './eaux-essai';
 import { FILONS_ESSAI, falaise, vueEssai } from './roche-essai';
 import { poserHeure } from '../../src/apercu/heure';
 import { type CaseEssai, carteEssai, climatEssai, paysage } from './cartes';
@@ -553,3 +554,85 @@ PLANCHES.mesuresroche = () => {
   return null;
 };
 const toileVide = toile(4, 4);
+
+/** Eaux creusées : canal, étang, fossé, remblai, chantiers, front d'eau. */
+PLANCHES.eaux = () => {
+  const c = vallee();
+  const v = vueEaux(c);
+  const poser = (climat: Climat, simplifie = false) => (ctx: CanvasRenderingContext2D, e: number): void => {
+    const b = 200 / e;
+    for (let j = 0; j * b < 72; j++) for (let i = 0; i * b < 72; i++) {
+      ctx.save();
+      ctx.translate(i * b, j * b);
+      dessinerEauxCreusees(ctx, c, v, i * b, j * b, b, b, { echelle: e, climat, simplifie });
+      ctx.restore();
+    }
+  };
+  const la = (titre: string, x: number, y: number, e: number, climat = CLIMATS.ete, simplifie = false): Vue => ({ carte: c, x, y, e, titre, climat, simplifie, apres: poser(climat, simplifie) });
+  const mince = climatEssai({ hiver: 1 }, 0.95, 0.74);
+  return planche([
+    { carte: c, x: 6, y: 8, e: 13, titre: 'avant', climat: CLIMATS.ete }, la('dérivation, étang (été)', 6, 8, 13), la('la jonction, 40 px/m', 14, 10, 40),
+    la('un biais, 40 px/m', 24, 16, 40), la('étang, 24 px/m', 30, 20, 24), la('front d’eau, 40 px/m', 32, 13, 40),
+    la('fossé sec, 24 px/m', 25, 42, 24), la('en cours de creusement, 48 px/m', 39, 51, 48), la('remblai et versement, 32 px/m', 7, 46, 32),
+    la('automne', 6, 8, 13, CLIMATS.automne), la('gel 0,74 : ne porte pas', 6, 8, 13, mince), la('plein hiver : porte', 6, 8, 13, CLIMATS.hiver),
+    la('fossé, plein hiver', 25, 42, 24, CLIMATS.hiver), la('de loin, 5 px/m', 0, 0, 6, CLIMATS.ete, true), la('de loin, 2 px/m', 0, 0, 2, CLIMATS.ete, true),
+  ], 3, 520, 460);
+};
+
+PLANCHES.mesureseaux = () => {
+  const c = vallee();
+  const v = vueEaux(c);
+  const cas = [['canal', 31, 22], ['étang', 42, 28], ['fossé', 34, 49], ['remblai', 14, 52], ['rien', 66, 5]] as const;
+  for (const [nom, climat] of [['été', CLIMATS.ete], ['hiver', CLIMATS.hiver]] as const) for (const [e, simplifie] of [[4, true], [8, false], [20, false], [48, false]] as const) {
+    const o = { echelle: e, climat, simplifie };
+    const ctx = toile(256, 256);
+    const chrono = (faire: () => void): string => {
+      const t: number[] = [];
+      for (let n = 0; n < 16; n++) {
+        const a = performance.now();
+        ctx.setTransform(e, 0, 0, e, 0, 0);
+        faire();
+        ctx.getImageData(0, 0, 1, 1);
+        if (n > 4) t.push(performance.now() - a);
+      }
+      return t.sort((p, q) => p - q)[5]!.toFixed(1);
+    };
+    const l = 256 / e;
+    const coin = (a: number): number => Math.round(a * e - 128) / e;
+    const seul = carteTerrassee(c, v);
+    console.log(`${nom}, ${e} px/m : terrain ${chrono(() => dessinerTerrain(ctx, c, coin(31), coin(22), l, l, o))}, terrain sur carteTerrassee ${chrono(() => dessinerTerrain(ctx, seul, coin(31), coin(22), l, l, o))}, ${cas.map(([n, x, y]) => `${n} ${chrono(() => dessinerEauxCreusees(ctx, c, v, coin(x), coin(y), l, l, o))} (sans terrain ${chrono(() => dessinerEauxCreusees(ctx, c, v, coin(x), coin(y), l, l, { ...o, terrain: false }))})`).join(', ')} ms`);
+    if (climat !== CLIMATS.ete) continue;
+    for (const [cx, cy] of [[31, 22], [18, 15], [14, 52], [40, 53]] as const) {
+      // Un seul tenant, blocs de 100 px, et le chemin rapide : tout doit se ressembler.
+      const rendu = (n: number, rapide: boolean): Uint8ClampedArray => {
+        const f = toile(400, 400);
+        for (let j = 0; j < 400; j += n) for (let i = 0; i < 400; i += n) {
+          f.setTransform(e, 0, 0, e, i, j);
+          const [x, y] = [(Math.round(cx * e) - 200 + i) / e, (Math.round(cy * e) - 200 + j) / e];
+          dessinerTerrain(f, rapide ? seul : c, x, y, n / e, n / e, o);
+          dessinerEauxCreusees(f, c, v, x, y, n / e, n / e, { ...o, terrain: !rapide });
+        }
+        return f.getImageData(0, 0, 400, 400).data;
+      };
+      const a = rendu(400, false);
+      const ecart = (b: Uint8ClampedArray): string => {
+        let [max, nb] = [0, 0];
+        for (let i = 0; i < a.length; i++) {
+          const d = Math.abs(a[i]! - b[i]!);
+          max = Math.max(max, d);
+          if (d > 12) nb++;
+        }
+        return `max ${max}, ${nb} au-delà de 12`;
+      };
+      console.log(`  ${cx},${cy} blocs : ${ecart(rendu(100, false))} | chemin rapide : ${ecart(rendu(400, true))}`);
+    }
+  }
+  const t0 = performance.now();
+  for (let n = 0; n < 1000; n++) clesEauxCreusees(c, v, 25, 16, 12.8, 12.8);
+  const t1 = performance.now();
+  for (let n = 0; n < 1000; n++) clesEauxCreusees(c, v, 60, 60, 12.8, 12.8);
+  const t2 = performance.now();
+  for (let n = 0; n < 50; n++) carteTerrassee(c, { ...v });
+  console.log(`clé ${(t1 - t0).toFixed(1)} µs, clé vide ${(t2 - t1).toFixed(2)} µs, lecture d'une vue neuve ${((performance.now() - t2) / 50).toFixed(2)} ms`);
+  return null;
+};

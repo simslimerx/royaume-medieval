@@ -176,11 +176,11 @@ export function gater(m: Monde): void {
 }
 
 const conseils = new Map<IdRessource, string>();
-/** La plus modeste réserve qui garde une ressource : « un bûcher ». */
+/** La plus modeste réserve qui garde une ressource : « un bûcher ». À niveau égal, un meuble de la maison d'abord. */
 export function reserveConseillee(r: IdRessource): string {
   let c = conseils.get(r);
   if (c === undefined) {
-    const fiches = [...Object.entries(MOBILIER as Readonly<Record<string, { niveau: number }>>), ...Object.entries(MEUBLES)].filter(([id]) => {
+    const fiches = [...Object.entries(MEUBLES), ...Object.entries(MOBILIER as Readonly<Record<string, { niveau: number }>>)].filter(([id]) => {
       const k = !estFeu(id) && capaciteDe(id);
       return k && accepte(k, r);
     });

@@ -167,7 +167,7 @@ function lire(b: Brut, version: number): Lecture {
     ...defaut,
     version,
     terrain: { largeur: cote(t['largeur']), hauteur: cote(t['hauteur']), graine: nombre(t['graine'], 1) },
-    horloge: { heure: ((nombre(h['heure'], 10) % 24) + 24) % 24, vitesse: ([0, 1, 2, 3] as const).find((v) => v === h['vitesse']) ?? 1 },
+    horloge: { heure: ((nombre(h['heure'], 10) % 24) + 24) % 24, vitesse: ([0, 1, 2, 3, 5] as const).find((v) => v === h['vitesse']) ?? 1 },
   };
   if (carte) {
     const jour = h['jour'];

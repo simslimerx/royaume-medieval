@@ -116,6 +116,9 @@ describe('la page Royaume', () => {
   it('range tout : le total des rangements et des mains fait l’inventaire', () => {
     const v = lireRoyaume(hameau)!;
     expect(v.rangements).toHaveLength(S.stocks(hameau).length);
+    // Rien à zéro, sauf ce qu'un chantier réclame.
+    expect(v.reserves.every((r) => r.quantite > 0 || (r.manque ?? 0) > 0)).toBe(true);
+    expect(v.epuisees.every((r) => !v.reserves.some((x) => x.id === r.id))).toBe(true);
     for (const r of v.reserves) expect(r.quantite).toBe(Math.floor(S.quantiteDe(hameau, r.id) + 1e-6));
     const bucher = v.rangements.find((r) => r.nom === 'Bûcher')!;
     expect(bucher.capacite).toBeGreaterThan(0);

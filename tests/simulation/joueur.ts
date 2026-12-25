@@ -305,6 +305,35 @@ export function suiveur(surface: readonly [number, number] = [10, 10], ordres1 =
     return e;
   };
 }
+/** Le maladroit : une maison de 6 mètres sur 5, bien plus grande que le lot de la caravane, un champ tardif, et il ne regarde sa partie que tous les trois jours. */
+export function maladroit(l = 6, h = 5): (e: EtatJeu, a: Annee) => EtatJeu {
+  let trace = false; let champ = false; let meuble = false;
+  return (e, a) => {
+    const d = M.carteDe(e)!.depart; const o = { x: d.x + 24, y: d.y + 10 }; const jour = Math.floor(M.jourDe(e));
+    const f = (r: { ok: boolean; etat?: EtatJeu }): boolean => (r.ok ? ((e = r.etat!), true) : false);
+    if (!trace) {
+      trace = true;
+      e = ok(tracerPiece(e, o, { x: o.x + l, y: o.y + h }, { mur: 'bois', toit: 'chaume', sol: 'bois' })).etat;
+      e = ok(M.poserOuvertureAuPoint(e, 'porte', { x: o.x + l / 2, y: o.y + h }, 1, undefined, 'porte_planches')).etat;
+      return e;
+    }
+    if (!champ && jour >= 7) champ = f(S.creerChamp(e, rect(d.x + 8, d.y + 24, 10, 10), 'legumes'));
+    const m = e.maisons[0]!;
+    if (S.estCouverte(e, m)) a.jourAbri ??= jour;
+    if (S.estCouverte(e, m) && !meuble) { meuble = f(M.poserMeuble(e, { type: 'foyer', point: { x: o.x + 4.5, y: o.y + 0.9 } })); f(M.poserMeuble(e, { type: 'lit_planches', point: { x: o.x + 0.8, y: o.y + 1.3 } })); }
+    if (jour % 3 || e.simulation!.personnes[0]!.ordres.length > 1) return e;
+    const manque = new Map(S.manqueEnTout(e).map((x) => [x.ressource, x.manque]));
+    const toucher = (r: 'bois' | 'paille' | 'fruits' | 'legumes'): boolean => { const s = toucherPour(e, r); if (s) e = s; return !!s; };
+    const al = S.alertes(e);
+    if (al.some((x) => x.id === 'nourriture')) void (toucher('fruits') || toucher('legumes'));
+    if ((manque.get('paille') ?? 0) > 0) for (let i = 0; i < 5; i++) toucher('paille');
+    else if ((manque.get('bois') ?? 0) > 0 || al.some((x) => x.id === 'bois')) for (let i = 0; i < 3; i++) {
+      const s = proches(e, 'arbre', 60).find((x) => M.estAMoi(e, x.x, x.y) && !e.simulation!.taches.some((t) => t.sauvageId === x.id));
+      if (!s || !f(S.ordonner(e, S.ID_JOUEUR, { genre: 'abattre', sauvageId: s.id }))) toucher('bois');
+    }
+    return e;
+  };
+}
 /** Le débutant passif : le champ conseillé et la maison de la caravane le premier jour, son lit et son foyer, puis plus rien. */
 export function passif(): (e: EtatJeu, a: Annee) => EtatJeu {
   let pas = 0;

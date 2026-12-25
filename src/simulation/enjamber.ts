@@ -11,7 +11,7 @@ import { type Grille, coutEn, cloturesBasses, voieLibre } from './grille';
 const DEMI = FRANCHISSEMENT / 2;
 const JEU = 0.04;
 /** Combien de fois plus lent que la marche : le geste se fait à 0,6 m/s environ. */
-export const LENTEUR_ENJAMBER = 5;
+export const LENTEUR_ENJAMBER = 2.5;
 
 const sur = (a: Vec, b: Vec, d: number): Vec => {
   const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;

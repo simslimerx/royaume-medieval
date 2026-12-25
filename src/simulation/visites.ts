@@ -106,6 +106,8 @@ function remettre(m: Monde, id: string): void {
 
 /** Le messager qui remet sa lettre en ce moment. */
 export const remiseEnCours = (personnes: readonly Personne[]): Personne | undefined => personnes.find((p) => p.visite?.etape === 'remettre');
+/** Le messager est au pied de l'échelle : il redescend le voir. */
+export const attendLettre = (m: Monde, p: Personne): boolean => p.id === ID_JOUEUR && m.sim.personnes.some((q) => q.visite?.etape === 'aller' && arrive(grille(m), q, { x: p.x, y: p.y, portee: 2.5 }));
 /** Devant la porte la plus proche de lui, dehors ; à défaut, là où il est. */
 function devantChez(m: Monde, joueur: Personne): Vec & { portee: number } {
   const chez = pieceSous(m.etat, joueur)?.maison;
@@ -118,6 +120,14 @@ function devantChez(m: Monde, joueur: Personne): Vec & { portee: number } {
     }
   }
   return { x: joueur.x, y: joueur.y, portee: 2.5 };
+}
+/** Des endroits où se tenir autour de lui, du plus près au plus loin. */
+function* autourDe(m: Monde, o: Vec): Generator<Vec & { portee: number }> {
+  const g = grille(m);
+  for (let r = 3; r <= 18; r += 3) for (let k = 0; k < 8; k++) {
+    const q = { x: Math.floor(o.x + Math.cos((k * Math.PI) / 4) * r) + 0.5, y: Math.floor(o.y + Math.sin((k * Math.PI) / 4) * r) + 0.5 };
+    if (coutEn(g, q) && !pieceSous(m.etat, q)) yield { ...q, portee: 0.7 };
+  }
 }
 /** Une minute de la visite. Rend la personne, ou null quand elle a quitté le pays. `avancer` la fait marcher d'une minute. */
 export function visiter(m: Monde, p: Personne, avancer: (p: Personne) => Personne): Personne | null {
@@ -139,7 +149,7 @@ export function visiter(m: Monde, p: Personne, avancer: (p: Personne) => Personn
   if (!joueur || las) return repartir();
   const dort = joueur.activite.genre === 'dormir' && joueur.activite.etape === 'faire';
   // Face à face, à portée de bras ; de plus loin s'il est en marche, car il s'arrête alors.
-  if (!dort && !joueur.aDeux && arrive(g, p, { x: joueur.x, y: joueur.y, portee: joueur.chemin.length ? 2.5 : 1.5 })) return { ...p, chemin: [], visite: { ...v, etape: 'remettre', depuis: m.sim.pas } };
+  if (!dort && !joueur.aDeux && !joueur.perche && arrive(g, p, { x: joueur.x, y: joueur.y, portee: joueur.chemin.length || joueur.poste ? 2.5 : 1.5 })) return { ...p, chemin: [], visite: { ...v, etape: 'remettre', depuis: m.sim.pas } };
   // Il ne le réveille pas : il attend devant chez lui. De même s'il ne peut pas le joindre.
   const attente = dort ? devantChez(m, joueur) : null;
   if (attente && arrive(g, p, attente)) return p.chemin.length ? { ...p, chemin: [] } : p;
@@ -147,9 +157,15 @@ export function visiter(m: Monde, p: Personne, avancer: (p: Personne) => Personn
   if (!p.chemin.length && !joueur.chemin.length && m.sim.pas > v.depuis + 1 && m.sim.pas % 5) return p;
   const r = rejoindreEnVisite(m, p, attente ?? { x: joueur.x, y: joueur.y, portee: 1.4 }, avancer);
   if (r === 'arrive' || r.chemin.length || dort) return r === 'arrive' ? p : r;
+  // Enfermé, ou dans une maison sans porte : il vient au plus près et attend qu'on lui ouvre.
   const seuil = devantChez(m, joueur);
-  const q = arrive(g, p, seuil) ? 'arrive' : rejoindreEnVisite(m, p, seuil, avancer);
-  return q === 'arrive' ? p : q;
+  const arrete: Personne = p.chemin.length ? { ...p, chemin: [] } : p;
+  for (const but of [seuil, ...autourDe(m, joueur)]) {
+    if (arrive(g, p, but) || m.budget <= 0) return arrete;
+    const q = rejoindreEnVisite(m, arrete, but, avancer);
+    if (q !== 'arrive' && q.chemin.length) return q;
+  }
+  return arrete;
 }
 /** Marche d'une minute vers un but qui peut bouger ; « arrive » quand il y est. */
 export function rejoindreEnVisite(m: Monde, p: Personne, but: Vec & { portee: number }, avancer: (p: Personne) => Personne): Personne | 'arrive' {

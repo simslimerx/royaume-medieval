@@ -1,3 +1,4 @@
+import { type IdLegende, IDS_LEGENDE } from '../donnees/legendes';
 import { type IdRessource, RESSOURCES } from '../donnees/ressources';
 import { MEUBLES } from '../donnees/meubles';
 import type { EtatJeu, Masque, MeublePose, SauvageChange } from '../jeu/contrat';
@@ -12,10 +13,11 @@ import { contient } from '../modele/geometrie';
 import { estFait } from './bati';
 import { type DevisChantier, devisDe, nouveauChantier } from './chantiers';
 import type { Contenu, FormeRoche, Personne, Priorite, ProjetRoche } from './contrat';
-import { FILON, PROFONDEUR, PROSPECTION, RARES, ROCHE, TAILLE } from './donnees/montagne';
+import { MAITRE } from './donnees/legendes';
+import { FILON, PROFONDEUR, PROSPECTION, RARES, ROCHE, SANS_MINEUR, TAILLE } from './donnees/montagne';
 import { caseLibre, coutCase, grilleDe } from './grille';
 import { type Monde, changer, entrees, noter, nouvelId, quantite, retirer } from './monde';
-import { cleRoche, creuseDe, creuseEn, demeureEn, estRoche, extrait, facadesDe, gisementEn, logementDe, morceauxDuProjet, resteDeRoche, voisines } from './roche';
+import { cleRoche, creuseDe, creuseEn, demeureEn, estRoche, extrait, facadesDe, gisementEn, gisementsDe, logementDe, morceauxDuProjet, resteDeRoche, voisines } from './roche';
 import { poserASol, prendre } from './stocks';
 import { type ResultatTache, commander } from './taches';
 
@@ -123,7 +125,7 @@ export function trierRoche(etat: EtatJeu, forme: FormeRoche, cases: Iterable<Cas
   let donne: Contenu = {};
   for (const c of bonnes) {
     const la = gisementEn(etat, c);
-    for (const [r, q] of entrees(extrait(etat, forme, c))) if (r === 'pierre' || (la && mt.connus.includes(la.i))) donne = changer(donne, r, q);
+    for (const [r, q] of entrees(extrait(etat, forme, c))) if (r === 'pierre' || r === 'gres' || r === 'calcaire' || (la && mt.connus.includes(la.i))) donne = changer(donne, r, q);
   }
   const l = morceauxDuProjet(etat, p);
   let materiaux: Contenu = {};
@@ -178,7 +180,7 @@ export function ouvrirCase(m: Monde, forme: FormeRoche, c: Case, ou: Vec): void 
   const donne = extrait(m.etat, forme, c);
   const mt = m.sim.montagne!;
   ecrire(m, { creusees: [...mt.creusees, { x: c.x, y: c.y, forme, depuis: m.sim.pas }] });
-  decouvrir(m, { x: c.x + 0.5, y: c.y + 0.5 }, FILON.flair, () => true);
+  decouvrir(m, { x: c.x + 0.5, y: c.y + 0.5 }, FILON.flair, (r) => !estLegende(r) || m.sim.personnes.some((q) => q.statut !== 'libre' && estMaitreMineur(q)));
   for (const [r, q] of entrees(donne)) {
     noter(m, 'recolte', r, q);
     poserASol(m, r, q, ou.x, ou.y);
@@ -189,10 +191,13 @@ export function ouvrirCase(m: Monde, forme: FormeRoche, c: Case, ou: Vec): void 
   const partis = sauvagesPres(m.etat, { x0: c.x, y0: c.y, x1: c.x + 1, y1: c.y + 1 }, 0).filter((s) => Math.floor(s.x) === c.x && Math.floor(s.y) === c.y);
   if (partis.length) m.etat = { ...m.etat, carte: { ...carte, sauvages: [...carte.sauvages.filter((s) => !partis.some((p) => p.id === s.id)), ...partis.map((s): SauvageChange => ({ id: s.id, parTravail: true }))] } };
 }
+const LEGENDES: ReadonlySet<string> = new Set(IDS_LEGENDE);
+const estLegende = (r: IdRessource): r is IdLegende => LEGENDES.has(r);
+const estMaitreMineur = (p: Personne): boolean => (p.metiers.mineur ?? 0) >= MAITRE.habilete;
 /** Les gisements de la montagne dont le bord est à moins de `marge` m. */
 function decouvrir(m: Monde, p: Vec, marge: number, reconnu: (r: IdRessource) => boolean): number[] {
   const connus = new Set(m.sim.montagne!.connus);
-  const neufs = carteDe(m.etat)!.gisements.flatMap((g, i) => (!connus.has(i) && Math.hypot(g.x - p.x, g.y - p.y) < g.rayon + marge && estRoche(m.etat, Math.floor(g.x), Math.floor(g.y)) && reconnu(g.ressource as IdRessource) ? [i] : []));
+  const neufs = gisementsDe(m.etat).flatMap((g, i) => (!connus.has(i) && Math.hypot(g.x - p.x, g.y - p.y) < g.rayon + marge && estRoche(m.etat, Math.floor(g.x), Math.floor(g.y)) && reconnu(g.ressource as IdRessource) ? [i] : []));
   if (neufs.length) ecrire(m, { connus: [...m.sim.montagne!.connus, ...neufs], trouve: { pas: m.sim.pas, gisements: neufs, x: p.x, y: p.y } });
   return neufs;
 }
@@ -211,7 +216,8 @@ export function lieuDeSonde(etat: EtatJeu, p: Vec): Vec | string {
 export function acheverSonde(m: Monde, tacheId: string, p: Vec): void {
   if (!m.sim.montagne) return;
   const mineur = m.sim.personnes.some((q) => q.activite.cle === `t:${tacheId}` && q.metiers.mineur !== undefined);
-  const neufs = decouvrir(m, p, PROSPECTION.rayon, (r) => mineur || !RARES.has(r));
+  const maitre = m.sim.personnes.some((q) => q.activite.cle === `t:${tacheId}` && estMaitreMineur(q));
+  const neufs = decouvrir(m, p, PROSPECTION.rayon, (r) => (estLegende(r) ? maitre : mineur || !RARES.has(r)));
   if (!neufs.length) ecrire(m, { trouve: { pas: m.sim.pas, gisements: [], x: p.x, y: p.y } });
 }
 
@@ -311,13 +317,13 @@ export interface Filon {
   /** Personne ici ne sait l'exploiter : la phrase à montrer. */
   raison?: string;
 }
-const saitLe = (p: Personne, r: IdRessource): boolean => p.statut !== 'libre' && (RESSOURCES[r].niveau <= 2 || p.metiers.mineur !== undefined || (RESSOURCES[r].metier === 'carrier' && p.metiers.carrier !== undefined));
+const saitLe = (p: Personne, r: IdRessource): boolean => p.statut !== 'libre' && (estLegende(r) ? estMaitreMineur(p) : SANS_MINEUR.has(r) || p.metiers.mineur !== undefined || (RESSOURCES[r].metier === 'carrier' && p.metiers.carrier !== undefined));
 export const filons = (etat: EtatJeu): Filon[] =>
   (etat.simulation?.montagne?.connus ?? []).flatMap((i) => {
-    const g = carteDe(etat)?.gisements[i];
+    const g = gisementsDe(etat)[i];
     if (!g || !Object.hasOwn(RESSOURCES, g.ressource)) return [];
     const r = g.ressource as IdRessource;
-    return [{ ressource: r, x: g.x, y: g.y, rayon: g.rayon, richesse: g.richesse < 0.4 ? 'pauvre' : g.richesse < 0.7 ? 'bon' : 'riche', ...(!etat.simulation!.personnes.some((p) => saitLe(p, r)) && { raison: 'Il faut un mineur pour l’exploiter.' }) }];
+    return [{ ressource: r, x: g.x, y: g.y, rayon: g.rayon, richesse: g.richesse < 0.4 ? 'pauvre' : g.richesse < 0.7 ? 'bon' : 'riche', ...(!etat.simulation!.personnes.some((p) => saitLe(p, r)) && { raison: `Il faut un ${estLegende(r) ? 'maître ' : ''}mineur pour l’exploiter.` }) }];
   });
 
 /** Tout ce que le dessin doit savoir de la roche creusée ; null tant que ce réglage est inactif. */
@@ -406,6 +412,6 @@ export function actionsRoche(etat: EtatJeu, point: Vec): ActionRoche[] {
 export function trouvaille(m: Pick<Monde, 'etat' | 'sim'>): { phrase: string; ou: Vec } | null {
   const t = m.sim.montagne?.trouve;
   if (!t || m.sim.pas - t.pas > PROSPECTION.annonce * 60) return null;
-  const noms = [...new Set(t.gisements.map((i) => carteDe(m.etat)!.gisements[i]?.ressource).filter((r): r is IdRessource => !!r && Object.hasOwn(RESSOURCES, r)))].map((r) => RESSOURCES[r].nom.toLowerCase());
+  const noms = [...new Set(t.gisements.map((i) => gisementsDe(m.etat)[i]?.ressource).filter((r): r is IdRessource => !!r && Object.hasOwn(RESSOURCES, r)))].map((r) => RESSOURCES[r].nom.toLowerCase());
   return { phrase: noms.length ? `Tu as trouvé dans la roche : ${noms.join(', ')}.` : 'La roche sonne plein ici : rien que de la pierre.', ou: { x: t.x, y: t.y } };
 }

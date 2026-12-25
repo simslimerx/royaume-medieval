@@ -1,3 +1,4 @@
+import { DUREE_JOUR_S } from '../../src/jeu/contrat';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { contexte } from '../../src/jeu/interface/actions';
 import { Partie, lireInstantane } from '../../src/jeu/interface/magasin';
@@ -245,7 +246,7 @@ describe('partie', () => {
     t.s.prendre({ genre: 'trace', type: 'haie', modele: 0 });
     const debut = t.s.partie.etat.horloge.heure;
     t.glisser([[6, 7], [11, 11]], () => { for (let i = 0; i < 10; i++) t.s.avancer(1); });
-    expect(t.s.partie.etat.horloge.heure).toBeCloseTo(debut + 1, 5);
+    expect(t.s.partie.etat.horloge.heure).toBeCloseTo(debut + (10 * 24) / DUREE_JOUR_S, 5);
     expect(t.pas()).toBe(1);
   });
 

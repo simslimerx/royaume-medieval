@@ -43,6 +43,9 @@ export function versMonde(m: { x: number; y: number; angle: number }, p: Vec): V
   return { x: m.x + q.x, y: m.y + q.y };
 }
 
+/** Feux maçonnés dont le conduit sort du toit, et fume. */
+export const A_CONDUIT: ReadonlySet<string> = new Set(['atre_pierre', 'cheminee_calcaire']);
+
 const ENV = envPourHeure(0);
 const puissances = new WeakMap<MeublePose, number>();
 

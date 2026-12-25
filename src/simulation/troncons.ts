@@ -12,7 +12,7 @@ import { type Case, contientCase } from '../modele/masque';
 import { segmentsTrace } from '../modele/regles';
 import type { Vec } from '../rendu/contrat';
 import type { Bout, Contenu, SolBati } from './contrat';
-import { OUVRAGES } from './donnees/chantiers';
+import { CHEVILLES, OUVRAGES } from './donnees/chantiers';
 import { HEURES_JOURNEE } from './donnees/travaux';
 
 /**
@@ -73,7 +73,7 @@ function chiffrer(cle: string): Ouvrage | null {
       case 'portail': return de(RECETTES_PORTAILS[x as 'lattes'], niveauDe(RECETTES_PORTAILS[x as 'lattes']));
       case 'pont': {
         const { clous = 0, bois = 0, ...reste } = RECETTES_PONTS[x as 'bois'].materiaux;
-        const r = { ...RECETTES_PONTS[x as 'bois'], materiaux: { ...reste, ...(bois + clous > 0 && { bois: bois + clous * OUVRAGES.chevilles }) } };
+        const r = { ...RECETTES_PONTS[x as 'bois'], materiaux: { ...reste, ...(bois + clous > 0 && { bois: bois + clous * CHEVILLES }) } };
         return de(r, x === 'bois' ? 1 : niveauDe(r), Number(y));
       }
       case 'tablier': return de(recettePoste('sol', x), SOLS[x]!.niveau, Number(y));

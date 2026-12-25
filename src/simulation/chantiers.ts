@@ -14,7 +14,8 @@ import { rayonGenant, segmentsTrace } from '../modele/regles';
 import type { Vec } from '../rendu/contrat';
 import { batiMaisonDe, estCouverte, estFait, faitDe } from './bati';
 import type { BatiMaison, Chantier, Contenu, EtapeMaison, Fait, IdEtape, Personne, Pieces } from './contrat';
-import { ABRIS, BOIS_CHARPENTE, DELAI_DEMOLITION, ETAPES_CHANTIER, HEURES_POSE, IMMEDIATS, MAISON_CARAVANE, OU_TROUVER, PART_CHARPENTE, PART_FONDATIONS, type PhaseMaison, PREMIERE_MAISON, RECETTES_OBJETS, RYTHME_MAISON, SANS_METIER, HEURES_BATIES_PAR_JOUR } from './donnees/chantiers';
+import { MAITRE } from './donnees/legendes';
+import { ABRIS, BOIS_CHARPENTE, CHEVILLES, DELAI_DEMOLITION, ETAPES_CHANTIER, HEURES_POSE, IMMEDIATS, MAISON_CARAVANE, OU_TROUVER, PART_CHARPENTE, PART_FONDATIONS, MODELES_SIMPLES, NOMS_SIMPLES, type PhaseMaison, PREMIERE_MAISON, SCIAGE, RECETTES_OBJETS, RYTHME_MAISON, SANS_METIER, HEURES_BATIES_PAR_JOUR } from './donnees/chantiers';
 import { AVEC_ARTICLE } from './donnees/ressources';
 import { HEURES_JOURNEE } from './donnees/travaux';
 import { caseLibre, coutEn, grilleDe } from './grille';
@@ -52,7 +53,17 @@ const garder = (c: Contenu, f: (r: IdRessource) => boolean): Contenu => Object.f
 const niveauDe = (poste: string, materiau: string): number =>
   ((poste === 'mur' || poste === 'cloison' ? MURS : poste === 'sol' ? SOLS : poste === 'toit' ? TOITS : OUVERTURES) as Readonly<Record<string, { niveau: number }>>)[materiau]?.niveau ?? 1;
 
-type GenrePoste = 'mur' | 'cloison' | 'sol' | 'toit' | 'porte' | 'fenetre';
+/** Sans clous, un ouvrage simple se cheville. */
+const cheviller = (c: Contenu, niveau: number): Contenu => {
+  const clous = quantite(c, 'clous');
+  return clous && niveau <= SANS_METIER.niveau ? { ...garder(c, (r) => r !== 'clous'), bois: quantite(c, 'bois') + clous * CHEVILLES } : c;
+};
+/** La recette d'un poste, chevillée si elle est simple. Une porte cloutée garde ses clous. */
+const recetteDe = (poste: GenrePoste, materiau: string): ReturnType<typeof recettePoste> => {
+  const r = recettePoste(poste, materiau);
+  return poste === 'porte' || poste === 'fenetre' || !quantite(r.materiaux, 'clous') ? r : { ...r, materiaux: cheviller(r.materiaux, niveauDe(poste, materiau)) };
+};
+export type GenrePoste = 'mur' | 'cloison' | 'sol' | 'toit' | 'porte' | 'fenetre';
 /** Partage la recette d'un poste du devis entre les dix étapes du chantier. */
 const repartir = (poste: GenrePoste, materiau: string, r: Contenu): { etape: IdEtape; materiaux: Contenu; part: number }[] =>
   parPhase(poste, materiau, r).flatMap(({ phase, materiaux, part }): { etape: IdEtape; materiaux: Contenu; part: number }[] => {
@@ -85,7 +96,7 @@ export function planDe(maison: PlanMaison): ReadonlyMap<string, Poste> {
   p = new Map();
   for (const d of devisMaison(maison).postes) {
     if (!(d.quantite > MINI)) continue;
-    const r = recettePoste(d.poste, d.materiau);
+    const r = recetteDe(d.poste, d.materiau);
     for (const { etape, materiaux, part } of repartir(d.poste, d.materiau, r.materiaux)) {
       const cle = `${etape}/${d.poste}/${d.materiau}`;
       p.set(cle, { cle, etape, quantite: d.quantite, materiaux, heures: r.jours * HEURES_JOURNEE * RYTHME_MAISON * part, metier: r.metier, niveau: niveauDe(d.poste, d.materiau) });
@@ -148,11 +159,12 @@ function besoinObjet(genre: Fait['genre'], type: string, mesure: number): Besoin
     if (genre === 'meuble') {
       const r = recetteMeuble(type);
       const c = r.par === 'metre_carre' ? coutMeuble(type, { l: mesure, h: 1 }) : coutMeuble(type);
-      return { heures: c.jours * HEURES_JOURNEE, materiaux: c.materiaux, metier: r.metier, niveau: MEUBLES[type]!.niveau };
+      return { heures: c.jours * HEURES_JOURNEE, materiaux: cheviller(c.materiaux, MEUBLES[type]!.niveau), metier: r.metier, niveau: MEUBLES[type]!.niveau };
     }
     const r = recetteExterieur(type);
     const c = coutExterieur(type, mesure);
-    return { heures: c.jours * HEURES_JOURNEE, materiaux: c.materiaux, metier: r.metier, niveau: ficheExterieur(type)?.niveau ?? 1 };
+    const niveau = ficheExterieur(type)?.niveau ?? 1;
+    return { heures: c.jours * HEURES_JOURNEE, materiaux: cheviller(c.materiaux, niveau), metier: r.metier, niveau };
   } catch {
     const r = Object.hasOwn(ABRIS, type) ? ABRIS[type]!.recette : Object.hasOwn(RECETTES_OBJETS, type) ? RECETTES_OBJETS[type]! : null;
     return r && { heures: r.jours * HEURES_JOURNEE, materiaux: r.materiaux, metier: r.metier, niveau: 1 };
@@ -208,8 +220,8 @@ export const partApportee = (c: Chantier, b: Besoin): number => Math.min(1, ...e
 export const heuresPossibles = (c: Chantier, b: Besoin): number => Math.max(0, (b.possibles ?? partApportee(c, b) * b.heures) - c.fait);
 
 /** Peut-elle faire cet ouvrage ? Avec le métier, toujours ; sans lui, seulement les plus simples. */
-export const saitFaire = (p: Personne, b: Pick<Besoin, 'metier' | 'niveau'>): boolean => p.metiers[b.metier] !== undefined || b.niveau <= SANS_METIER.niveau;
-export const nomMetier = (id: IdMetier): string => METIERS[id].nom;
+export const saitFaire = (p: Personne, b: Pick<Besoin, 'metier' | 'niveau'>): boolean => (b.niveau >= MAITRE.niveau ? (p.metiers[b.metier] ?? 0) >= MAITRE.habilete : p.metiers[b.metier] !== undefined || b.niveau <= SANS_METIER.niveau);
+export const nomMetier = (id: IdMetier, niveau = 0): string => `${niveau >= MAITRE.niveau ? 'maître ' : ''}${METIERS[id].nom}`;
 
 // ───────────── Où l'on travaille ─────────────
 
@@ -217,10 +229,9 @@ export const nomMetier = (id: IdMetier): string => METIERS[id].nom;
 const SUR_PLACE: ReadonlySet<string> = new Set(['cuisson']);
 const portable = (type: string): boolean => !SUR_PLACE.has(MEUBLES[type]!.categorie);
 
-/** Tour de la maison, un pas en dehors des murs. */
-function autour(etat: EtatJeu, maison: PlanMaison, part: number): Vec {
+/** Tour de la maison, un pas en dehors des murs : deux places devant chaque mur, dans l'ordre où l'on bâtit. */
+export function tourDe(etat: EtatJeu, maison: PlanMaison): Vec[] {
   const g = grilleDe(etat);
-  const centre = centreDeGravite(contoursMonde(maison));
   const pts = contoursMonde(maison).flatMap((c) => {
     const o = centreDeGravite([c]);
     return c.flatMap((a, i) => {
@@ -235,9 +246,12 @@ function autour(etat: EtatJeu, maison: PlanMaison, part: number): Vec {
       });
     });
   });
-  const dehors = pts.filter((p) => coutEn(g, p) > 0 && !contoursMonde(maison).some((c) => estDedans(c, p)));
+  return pts.filter((p) => coutEn(g, p) > 0 && !contoursMonde(maison).some((c) => estDedans(c, p)));
+}
+function autour(etat: EtatJeu, maison: PlanMaison, part: number): Vec {
+  const dehors = tourDe(etat, maison);
   const p = dehors[Math.min(dehors.length - 1, Math.floor(part * dehors.length))];
-  return p ? { x: p.x, y: p.y } : centre;
+  return p ? { x: p.x, y: p.y } : centreDeGravite(contoursMonde(maison));
 }
 const estDedans = (c: readonly Vec[], p: Vec): boolean => {
   let s = 0;
@@ -524,7 +538,7 @@ export function suspendre(m: Monde, c: Chantier, la: boolean): void {
 function materiauxDe(cle: string): Contenu {
   const [etape, poste, materiau] = cle.split('/') as [IdEtape, GenrePoste, string];
   try {
-    return repartir(poste, materiau, recettePoste(poste, materiau).materiaux).find((x) => x.etape === etape)?.materiaux ?? {};
+    return repartir(poste, materiau, recetteDe(poste, materiau).materiaux).find((x) => x.etape === etape)?.materiaux ?? {};
   } catch {
     return {}; // un matériau que le jeu ne connaît plus
   }
@@ -565,6 +579,14 @@ function accorderObjets(m: Monde, demolir: boolean): void {
       continue;
     }
     const c = m.sim.chantiers.find((k) => k.id === id);
+    // Commencé pour de bon ou pas encore touché ? Un lit revenu dans la caravane entre-temps vaut mieux qu'un lit à fabriquer.
+    if (c?.etape === 'ouvrage' && type === LIT_CARAVANE && !c.fait && !entrees(c.apporte).length) {
+      const monte = litDeCaravane(m, id);
+      if (monte) {
+        remplacer(m.sim.chantiers, { ...nouveauChantier(id, 'meuble', 'pose', monte), type, priorite: c.priorite });
+        continue;
+      }
+    }
     if (c) {
       if (c.etape !== 'pose' && (x.genre === 'exterieur' || (x.genre === 'meuble' && !portable(type)))) {
         const p = placeDe(etat, x);
@@ -703,6 +725,11 @@ export interface Faisable {
   possible: boolean;
   /** Une phrase si non. */
   raison?: string;
+  /** Le modèle du même genre que l'on peut vraiment obtenir, à proposer d'un bouton. */
+  alternative?: { genre: Ouvrage['genre']; type: string; nom: string };
+  /** Il attend tout fait dans la caravane : pièces, mètres ou mètres carrés qui restent. À montrer avec `note`, sans prix. */
+  caravane?: number;
+  note?: string;
 }
 /** Ce qui vient d'un travail toujours offert : abattre, casser, cultiver. */
 const TROUVES_AILLEURS: ReadonlySet<IdRessource> = new Set(['bois', 'pierre', 'ble', 'legumes', 'graines_plants', 'paille']);
@@ -735,15 +762,100 @@ export function devisAuMetre(etat: EtatJeu, o: OuvrageAuMetre, quantite: number)
   return devisDe(etat, fois(b.materiaux, quantite), b.heures * quantite);
 }
 export const devisDe = (etat: EtatJeu, voulu: Contenu, heures: number): DevisChantier => ({ materiaux: enLignes(voulu, voulu, disponible(etat)), heures, jours: heures / SANS_METIER.habilete / HEURES_BATIES_PAR_JOUR });
+const besoinOuvrage = (etat: EtatJeu, o: Ouvrage | OuvrageAuMetre): Besoin | null => {
+  if (estOuvrageAuMetre(o)) return etat.simulation?.ouvrages ? unAuMetre(o) : null;
+  if (o.genre === 'meuble' || o.genre === 'exterieur') return besoinObjet(o.genre, o.type, 1);
+  const r = recetteDe(o.genre, o.type);
+  return { heures: r.jours * HEURES_JOURNEE * RYTHME_MAISON, materiaux: r.materiaux, metier: r.metier, niveau: niveauDe(o.genre, o.type) };
+};
+/** Pourquoi personne ici ne peut faire cet ouvrage : pas le métier, ou une matière que rien ne donne. */
+export function obstacleDe(etat: EtatJeu, b: Pick<Besoin, 'materiaux' | 'metier' | 'niveau'>): { metier: IdMetier } | { ressource: IdRessource } | null {
+  const sim = etat.simulation!;
+  if (!sim.personnes.some((p) => p.statut !== 'libre' && saitFaire(p, b))) return { metier: b.metier };
+  const la = [...sim.stocks.map((s) => s.contenu), ...sim.personnes.map((p) => p.porte)];
+  const manque = entrees(b.materiaux).find(([r, q]) => q > MINI && !(TROUVES_AILLEURS.has(r) || r === 'planches' || trouverOu(etat, r) !== null || horsSaison(etat, r)) && !la.some((c) => quantite(c, r) > RIEN));
+  return manque ? { ressource: manque[0] } : null;
+}
+/** Le modèle le plus simple du même genre que l'on sait faire ici : « des murs de bois », « Paillasse ». */
+function simple(etat: EtatJeu, o: Ouvrage | OuvrageAuMetre): NonNullable<Faisable['alternative']> | null {
+  if (estOuvrageAuMetre(o) || o.genre === 'exterieur') return null;
+  const va = (type: string): boolean => type !== o.type && !obstacleDe(etat, besoinOuvrage(etat, { genre: o.genre, type })!);
+  if (o.genre !== 'meuble') return va(MODELES_SIMPLES[o.genre]) ? { genre: o.genre, type: MODELES_SIMPLES[o.genre], nom: NOMS_SIMPLES[o.genre] } : null;
+  const { categorie } = MEUBLES[o.type] ?? {};
+  if (!categorie || SANS_EQUIVALENT.has(categorie)) return null;
+  const l = Object.values(MEUBLES).filter((x) => x.categorie === categorie && besoinObjet('meuble', x.id, 1) && va(x.id)).sort((a, b) => a.niveau - b.niveau);
+  return l[0] ? { genre: 'meuble', type: l[0].id, nom: `« ${l[0].nom} »` } : null;
+}
+/** Un miroir ne remplace pas une horloge. */
+const SANS_EQUIVALENT: ReadonlySet<string> = new Set(['decor', 'tresor']);
+/** Combien de ce modèle attend dans la caravane, tout fait : pièces, mètres ou mètres carrés. */
+export function dansLaCaravane(etat: EtatJeu, o: Ouvrage | OuvrageAuMetre): number {
+  const c = etat.simulation?.caravane;
+  if (!c || etat.simulation!.seulement || estOuvrageAuMetre(o) || o.genre === 'exterieur') return 0;
+  const la = resteDeCaravane(c);
+  if (o.genre === 'meuble') return o.type === LIT_CARAVANE ? la.lit : 0;
+  const s = pieceDe(`x/${o.genre}/${o.type}`);
+  return s ? la[s] : 0;
+}
+const EN_CARAVANE = 'Dans ta caravane, déjà fait.';
 /** À demander avant de poser, pour conseiller un modèle : rien n'est interdit, le chantier attendrait seulement. Toujours possible tant que bâtir est gratuit. */
 export function faisable(etat: EtatJeu, o: Ouvrage | OuvrageAuMetre): Faisable {
   const { simulation: sim } = etat;
   if (!sim || sim.seulement) return { possible: true };
-  const b = estOuvrageAuMetre(o) ? (sim.ouvrages ? unAuMetre(o) : null) : o.genre === 'meuble' || o.genre === 'exterieur' ? besoinObjet(o.genre, o.type, 1) : { ...recettePoste(o.genre, o.type), niveau: niveauDe(o.genre, o.type) };
-  if (!b) return { possible: true };
-  if (!sim.personnes.some((p) => p.statut !== 'libre' && saitFaire(p, b))) return { possible: false, raison: `Il faut un ${nomMetier(b.metier)} pour cet ouvrage : seul, choisis un modèle plus simple.` };
-  const manque = entrees(b.materiaux).find(([r, q]) => q > MINI && !((TROUVES_AILLEURS.has(r) || (r === 'planches' && !!sim.ouvrages) || trouverOu(etat, r) !== null || horsSaison(etat, r))) && ![...sim.stocks.map((s) => s.contenu), ...sim.personnes.map((p) => p.porte)].some((c) => quantite(c, r) > RIEN));
-  return manque ? { possible: false, raison: estGlanable(manque[0]) ? `Tu n’as pas encore découvert où trouver ${AVEC_ARTICLE[manque[0]]} : ${OU_TROUVER[manque[0]]}.` : `Il manque ${AVEC_ARTICLE[manque[0]]}, et personne ne sait encore en faire ici : choisis un modèle plus simple.` } : { possible: true };
+  const la = dansLaCaravane(etat, o);
+  if (la >= 0.5) return { possible: true, caravane: la, note: EN_CARAVANE };
+  const b = besoinOuvrage(etat, o);
+  const x = b && obstacleDe(etat, b);
+  if (!x) return { possible: true };
+  const autre = simple(etat, o);
+  const plutot = autre ? `choisis plutôt ${autre.nom}` : 'choisis un modèle plus simple';
+  const raison = 'metier' in x ? `Il faut un ${nomMetier(x.metier)} pour cet ouvrage : seul, ${plutot}.`
+    : estGlanable(x.ressource) ? `Tu n’as pas encore découvert où trouver ${AVEC_ARTICLE[x.ressource]} : ${OU_TROUVER[x.ressource]}.` : `Il manque ${AVEC_ARTICLE[x.ressource]}, et personne ne sait encore en faire ici : ${plutot}.`;
+  return { possible: false, raison, ...(autre && { alternative: autre }) };
+}
+/** Planches que l'on tire de deux bûches, ici et maintenant. */
+export const planchesParSciage = (sim: Pick<NonNullable<EtatJeu['simulation']>, 'personnes'>): number => (sim.personnes.some((p) => p.statut !== 'libre' && p.metiers.menuisier !== undefined) ? SCIAGE.planches : SCIAGE.sansMetier);
+const sciagePour = (etat: EtatJeu, planches: number): { planches: number; bois: number; jours: number } | null => {
+  const n = planches - quantite(disponible(etat), 'planches');
+  if (n <= MINI) return null;
+  const fois_ = Math.ceil(n / planchesParSciage(etat.simulation!) - MINI);
+  return { planches: n, bois: fois_ * SCIAGE.bois, jours: (fois_ * SCIAGE.heures) / SANS_METIER.habilete / HEURES_BATIES_PAR_JOUR };
+};
+export interface DevisOuvrage extends DevisChantier {
+  /** Sur la quantité demandée, ce que la caravane donne : rien à payer, rien à fabriquer. */
+  caravane: number;
+  /** « Dans ta caravane, déjà fait. », si tout en vient. */
+  note?: string;
+  /** Planches qu'il devra scier, bûches qu'il y faut, jours qu'il y passera. */
+  sciage?: { planches: number; bois: number; jours: number };
+}
+/** Le devis d'un modèle seul : une porte, un volet, un lit, un mètre de mur, un mètre carré de sol ou de toit. */
+export function devisOuvrage(etat: EtatJeu, o: Ouvrage, quantite_ = 1): DevisOuvrage {
+  const caravane = Math.min(quantite_, dansLaCaravane(etat, o));
+  const b = !etat.simulation || etat.simulation.seulement ? null : besoinOuvrage(etat, o);
+  const reste = quantite_ - caravane;
+  const materiaux = b && reste > MINI ? fois(b.materiaux, reste) : {};
+  const sciage = quantite(materiaux, 'planches') ? sciagePour(etat, quantite(materiaux, 'planches')) : null;
+  return { ...devisDe(etat, materiaux, !b ? 0 : o.genre === 'meuble' && caravane ? HEURES_POSE : b.heures * (reste + caravane * MONTAGE)), caravane, ...(caravane > 0 && reste <= MINI && { note: EN_CARAVANE }), ...(sciage && { sciage }) };
+}
+/** Pour une maison : les postes qui restent à payer, ceux de la caravane déduits. */
+export function postesManquants(etat: EtatJeu, h: PlanMaison): { poste: GenrePoste; type: string; q: number }[] {
+  const pris = new Map(Object.entries(prendrait(etat, h)) as [string, number][]);
+  const montes = etat.simulation?.caravane?.maisons.find((x) => x.id === h.id)?.montes ?? {};
+  const vus = new Map<string, { poste: GenrePoste; type: string; q: number }>();
+  for (const { p, q } of manques(h, batiMaisonDe(etat, h.id))) {
+    const [, poste, type] = p.cle.split('/') as [string, GenrePoste, string];
+    const s = pieceDe(p.cle);
+    const paye = q - (s ? Math.min(q, Math.max(0, (pris.get(s) ?? 0) - (montes[p.cle] ?? 0))) : 0);
+    const cle = `${poste}/${type}`;
+    if (paye > 0.01) vus.set(cle, { poste, type, q: Math.max(paye, vus.get(cle)?.q ?? 0) });
+  }
+  return [...vus.values()];
+}
+export function devisDePoste(etat: EtatJeu, poste: GenrePoste, type: string, q: number): { materiaux: Contenu; sciage: ReturnType<typeof sciagePour> } {
+  const materiaux = fois(recetteDe(poste, type).materiaux, q);
+  const n = quantite(materiaux, 'planches');
+  return { materiaux, sciage: n ? sciagePour(etat, n) : null };
 }
 
 export interface MaisonConseillee {
@@ -777,7 +889,7 @@ export function maisonConseillee(etat: EtatJeu): MaisonConseillee {
   for (const [genre, type, q] of postes) {
     const s = pieceDe(`x/${genre}/${type}`);
     const pris = s && la ? Math.min(q, la[s]) : 0;
-    const r = recettePoste(genre, type);
+    const r = recetteDe(genre, type);
     for (const [x, n] of entrees(r.materiaux)) if (q - pris > MINI) voulu = changer(voulu, x, n * (q - pris));
     heures += r.jours * HEURES_JOURNEE * RYTHME_MAISON * (q - pris + pris * MONTAGE);
   }
@@ -867,6 +979,9 @@ export function devisChantier(etat: EtatJeu, id: string): DevisChantier | null {
 export function manqueEnTout(etat: EtatJeu): LigneDevis[] {
   let reste: Contenu = {};
   for (const c of etat.simulation?.chantiers ?? []) for (const [r, q] of entrees(resteDuChantier(etat, c).reste)) if (q > MINI) reste = changer(reste, r, q);
+  // Les planches se scient : ce sont des bûches qu'il faut trouver.
+  const sciage = etat.simulation && quantite(reste, 'planches') ? sciagePour(etat, quantite(reste, 'planches')) : null;
+  if (sciage) reste = changer(reste, 'bois', sciage.bois);
   return enLignes(reste, reste, disponible(etat)).sort((a, b) => b.manque - a.manque);
 }
 /** Ce qui manque pour aller jusqu'à une étape (le toit, avant l'hiver), en clair : « 30 bûches et 22 bottes de paille ». Vide : tout est là. */

@@ -18,9 +18,10 @@ import {
   CULTURES_DESSINEES, ESSENCES_ABATTUES, OUTILS_DESSINES, TAS, avancementDe, avancementGlobal, creerArbreCouche, creerArbreEntame, creerBabillard, creerBaluchon, creerBranchages, creerChamp,
   creerEchafaudage, creerEchelle, creerEtabli, creerFagots, creerFeuDeCamp, creerGerbes, creerHutte, creerLettre, creerMaisonEnChantier, creerOutil, creerRocherExploite, creerSacGraines, creerSiege, creerSouche, creerStere, creerTas, creerMenuiseries, CHARGES_MAX, chargeDUnVoyage, creerTasAuSol, creerTerreNue, creerBaiesDeBuisson, creerBranchesAuSol, creerPierresAuSol, piecesQuiRestent, paliersDeTas, quantiteDuPalier, estTas, sorteDeTas, tailleDeTas, etapeEnCours, etapesChantier, partPortes,
 } from '../../src/rendu/chantiers';
-import { type VueChamp, carreauxDuChamp, creerApercuChamp, creerBornage, creerCarreau, etatDuChamp } from '../../src/rendu/chantiers';
+import { type VueChamp, carreauxDuChamp, creerApercuChamp, creerBornage, creerCarreau, etatDuChamp, vignetteCulture } from '../../src/rendu/chantiers';
 import { EMPRISE_HALTE, MARQUES_BABILLARD, PLACE_CLIENT, PLACE_MARCHAND, creerHalteMarchand, marqueDe } from '../../src/rendu/chantiers';
 import { CHARGE_PLEINE, EMPRISE_CARAVANE, cleCaravane, creerCaravane, piecesDeCaravane } from '../../src/rendu/chantiers';
+import { ETATS_COLLET, ETATS_LIGNE, VIGNETTES_PECHE, creerCollet, creerFilDePeche, creerGibier, creerLigne, creerPoissons, creerTrouDansLaGlace, optionsDuCollet, vignettePeche } from '../../src/rendu/chantiers';
 import { PILLEURS, creerPilleurs, positionPilleur } from '../../src/rendu/chantiers';
 import { creerEpouvantail } from '../../src/rendu/mobilier/epouvantail';
 import { contoursCases } from '../../src/rendu/chantiers/champs';
@@ -211,6 +212,54 @@ describe('caravane du départ', () => {
   });
 });
 
+describe('retouches du chantier', () => {
+  const dessous = (o: ObjetScene[]): number[] => [...enregistrerOmbre(o, envPourHeure(17)).maillage!.sommets];
+
+  it('des volets de bois à la place des vitres, sans rien changer d’autre', () => {
+    for (const volets of [undefined, false, true, 1, 9]) for (const [p, f] of [[1, 2], [0, 4], [1, 0]] as const) verifier(creerMenuiseries(p, f, 3, { volets }));
+    expect(dessous(creerMenuiseries(1, 2, 3, { volets: true }))).toEqual(dessous(creerMenuiseries(1, 2, 3)));
+    expect(creerMenuiseries(0, 0, 3, { volets: true })).toEqual([]);
+  });
+
+  it('la caravane vide ne porte plus l’ombre de ses arceaux', () => {
+    // Rien au-delà de la caisse et de la bâche roulée : l'arceau arrière projetait à 1,95 m de haut.
+    const env = envPourHeure(17);
+    const vide = creerCaravane(3, { ane: false, reste: { murs: 0, plancher: 0, toit: 0, portes: 0, fenetres: 0, lits: 0 } });
+    const { maillage } = enregistrerOmbre(vide, env);
+    const s = maillage!.sommets;
+    const arriere = Array.from({ length: s.length / 3 }, (_, i) => [s[i * 3 + 1]!, s[i * 3 + 2]!] as const).filter(([y]) => y > 1.2);
+    expect(arriere.length).toBeGreaterThan(0);
+    expect(Math.max(...arriere.map(([, h]) => h))).toBeLessThan(1);
+  });
+});
+
+describe('pêche et collets', () => {
+  it('collets, lignes, prises et trou de glace, dans tous leurs états', () => {
+    for (const etat of ETATS_COLLET) for (const espece of ['lapin', 'lievre'] as const) verifier(creerCollet(5, { etat, espece }));
+    for (const etat of ETATS_LIGNE) for (const temps of [undefined, 3.3]) {
+      verifier(creerLigne(5, { etat, temps }));
+      verifier(creerFilDePeche(5, { etat, temps, de: { x: 1, y: 0 }, vers: { x: 2, y: 1 } }), false);
+      verifier(creerTrouDansLaGlace(5, { ligne: etat, temps }));
+    }
+    for (const ouvert of [0, 0.5, 1]) verifier(creerTrouDansLaGlace(5, { ouvert }), false);
+    for (const pose of ['herbe', 'jonc', 'panier'] as const) for (const nombre of [1, 3, 40]) verifier(creerPoissons(5, { nombre, pose }));
+    for (const espece of ['lapin', 'lievre'] as const) verifier(creerGibier(5, { espece, nombre: 9 }));
+    expect([...creerPoissons(5, { nombre: 0 }), ...creerGibier(5, { nombre: 0 })]).toEqual([]);
+    for (const q of VIGNETTES_PECHE) expect(vignettePeche(q)).toHaveLength(1);
+  });
+
+  it('un poisson de plus ne déplace pas les autres, et les règles choisissent l’état du collet', () => {
+    const ombre = (o: ObjetScene[]): number[] => [...enregistrerOmbre(o, envPourHeure(15)).maillage!.sommets];
+    for (const pose of ['herbe', 'jonc'] as const) for (let n = 1; n < 5; n++) {
+      const avant = ombre(creerPoissons(7, { nombre: n, pose }));
+      expect(ombre(creerPoissons(7, { nombre: n + 1, pose })).slice(0, avant.length)).toEqual(avant);
+    }
+    expect(optionsDuCollet({})).toEqual({ etat: 'tendu' });
+    expect(optionsDuCollet({ prise: { espece: 'lievre' } })).toEqual({ etat: 'pris', espece: 'lievre' });
+    expect(['poisson', 'poisson_fume', 'viande'].map(sorteDeTas)).toEqual(['poissons', 'poissons', 'viandes']);
+  });
+});
+
 describe('épouvantail et pilleurs', () => {
   const ou = Array.from({ length: 30 }, (_, i) => ({ x: (i % 6) + 0.5, y: Math.floor(i / 6) + 0.5 }));
 
@@ -289,6 +338,41 @@ describe('champs par carreaux', () => {
     for (const { sujet } of carreauxDuChamp(GRAND, etatDuChamp(vue({})), 5)) {
       expect(JSON.parse(JSON.stringify(sujet))).toEqual(sujet);
       verifier(creerCarreau(sujet), false);
+    }
+  });
+
+  it('la soif et l’arrosage : quatre crans, case par case, rien sans eux', () => {
+    const pousse = vue({ phase: 'pousse', croissance: 0.5 });
+    expect(etatDuChamp({ ...pousse, soif: 0, arrose: false })).toEqual(etatDuChamp(pousse));
+    expect(cles({ ...pousse, soif: 0, arrose: false })).toEqual(cles(pousse));
+    expect(new Set(Array.from({ length: 101 }, (_, i) => cles({ ...pousse, soif: i / 100 })[0])).size).toBe(5);
+    expect(etatDuChamp({ ...pousse, soif: 0.7, travail: { genre: 'arroser', avancement: 0.5 } })).toMatchObject({ soif: 0.7, arrose: 0.5 });
+    expect(etatDuChamp({ ...pousse, arrose: true }).arrose).toBe(1);
+    // Une friche n'a pas soif.
+    expect(cles(vue({ phase: 'friche', soif: 1, arrose: true }))).toEqual(cles(vue({ phase: 'friche' })));
+    const seau = (n: number): string[] => cles({ ...pousse, soif: 1, travail: { genre: 'arroser', avancement: n / GRAND.length } });
+    for (let n = 1; n < GRAND.length; n += 23) {
+      const avant = new Set(seau(n - 1));
+      const neuves = seau(n).filter((c) => !avant.has(c)).length;
+      expect(neuves).toBeGreaterThan(0);
+      expect(neuves).toBeLessThanOrEqual(4);
+    }
+    for (const { sujet } of carreauxDuChamp(GRAND, etatDuChamp({ ...pousse, soif: 1, arrose: true }), 5)) {
+      expect(JSON.parse(JSON.stringify(sujet))).toEqual(sujet);
+      verifier(creerCarreau(sujet), false);
+    }
+  });
+
+  it('chaque culture a sa clé, son tracé, son tas et sa vignette', () => {
+    const vues = CULTURES_DESSINEES.map((culture) => cles(vue({ culture }))[0]);
+    expect(new Set(vues).size).toBe(CULTURES_DESSINEES.length);
+    expect(cles(vue({ culture: 'ble', espece: 'seigle' }))).toEqual(cles(vue({ culture: 'seigle' })));
+    for (const culture of CULTURES_DESSINEES) {
+      verifier(creerApercuChamp(GRAND, 3, { culture }));
+      expect(vignetteCulture(culture)).toHaveLength(1);
+      if (culture === 'chanvre') continue;
+      expect(sorteDeTas(culture), culture).not.toBe('divers');
+      verifier(creerTasAuSol(culture, 3 * chargeDUnVoyage(culture), 5));
     }
   });
 

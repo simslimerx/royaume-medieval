@@ -1,3 +1,4 @@
+import { dessinerFile } from '../carteFile';
 import type { Peintre } from '../../../catalogue/peintre';
 import { listerRessources } from '../../../catalogue/ressources';
 import type { IdRessource } from '../../../donnees/ressources';
@@ -10,7 +11,6 @@ import { indiquerSuite } from '../defilement';
 import { bouton, h, presser } from '../dom';
 import { type NomIcone, icone } from '../icones';
 import { type Habitant, type LigneStock, type Manque, type NomJauge, type Ouvrage, type Rangement, type VueRoyaume, joursEnMots, lireRoyaume } from './donnees';
-import { OUVRIERS_ET_MARCHAND } from '../ajouts';
 import { type SourceCommerce, creerCommerce } from './commerce';
 import { ARRIVEE } from './lettre';
 import { creerGens } from './gens';
@@ -21,7 +21,7 @@ import type { ResultatTache } from '../lectures';
 
 /** La page Royaume, plein écran. Elle montre et ne change rien ; elle commence par ce qui manque. */
 export type OngletRoyaume = 'Aujourd’hui' | 'Réserves' | 'Gens' | 'Logements' | 'Commerce';
-export const ONGLETS_ROYAUME: readonly OngletRoyaume[] = ['Aujourd’hui', 'Réserves', 'Gens', 'Logements', ...(OUVRIERS_ET_MARCHAND ? ['Commerce' as const] : [])];
+export const ONGLETS_ROYAUME: readonly OngletRoyaume[] = ['Aujourd’hui', 'Réserves', 'Gens', 'Logements', 'Commerce'];
 
 export interface PageRoyaume {
   element: HTMLElement;
@@ -57,6 +57,8 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
   let montre = '';
   let prochain = 0;
   let toutes = false;
+  /** La ligne dépliée dans « Toi ». */
+  let fileChoisie: string | null = null;
   /** Un doigt est posé : on ne remplace pas ce qu'il touche. */
   let appui = false;
   element.addEventListener('pointerdown', () => { appui = true; });
@@ -117,7 +119,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
   const ouvrage = (x: Ouvrage): HTMLElement =>
     h('div', 'ligne-r ouvrage', h('div', 'texte-r', h('p', '', h('b', '', x.nom), h('span', 'doux', x.detail)), x.avancement === undefined ? null : jauge(x.avancement),
       x.manque ? h('p', 'manque-r', x.manque) : null, x.raison ? h('p', 'doux', x.raison) : null), voir(`ouvrage/${x.id}`, x.nom));
-  const ligneStock = (ou: string, l: LigneStock): HTMLElement => h('div', `stock-r${l.quantite ? '' : ' aucun'}`, dessinRes(ou, l.id), h('span', '', l.nom), h('b', '', l.quantite ? nombre(l.quantite) : '0'));
+  const ligneStock = (ou: string, l: LigneStock): HTMLElement => h('div', `stock-r${l.quantite ? '' : ' aucun'}`, dessinRes(ou, l.id), h('span', '', l.nom, l.manque ? h('small', 'manque-r', `il en manque ${nombre(l.manque)}`) : l.ou ? h('small', '', l.ou) : null), h('b', '', nombre(l.quantite)));
   const habitant = (p: Habitant): HTMLElement =>
     h('div', 'ligne-r', dessinGens('resume', p), h('p', '', h('b', '', p.nom), h('span', 'doux', p.phrase)), h('span', `etat-r ${p.va}`, p.etat));
   const logements = (v: VueRoyaume): HTMLElement =>
@@ -135,28 +137,30 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
   function aujourdhui(v: VueRoyaume): HTMLElement {
     const n = v.habitants.length;
     const lues = v.courrier.filter((l) => l.lue);
-    const base = (['bois', 'pierre', 'paille', 'planches'] as const).map((id) => v.reserves.find((l) => l.id === id) ?? { id, nom: { bois: 'Bois', pierre: 'Pierre', paille: 'Paille', planches: 'Planches' }[id], quantite: 0 });
+    // D'abord ce qui manque, puis de quoi bâtir et manger ; jamais une ligne vide.
+    const rang = (l: LigneStock): number => (l.manque ? 0 : ['bois', 'pierre', 'paille', 'planches'].includes(l.id) ? 1 : 2);
+    const base = [...v.reserves].sort((x, y) => rang(x) - rang(y)).slice(0, 6);
     return h('div', '',
       h('div', v.vit ? 'resume-r' : 'resume-r trois', tuile(nombre(n), n > 1 ? 'habitants' : 'habitant'), v.vit ? tuile(nombre(v.couchages), `${v.couchages > 1 ? 'lits' : 'lit'} pour ${nombre(n)}`, v.couchages < n) : null,
         tuile(majuscule(joursEnMots(v.nourriture)), 'à manger', v.faim), tuile(nombre(v.pieces), v.pieces > 1 ? 'pièces' : 'pièce')),
       h('div', 'colonnes-r',
-        h('div', '', section('Ce qui manque', v.manques.length ? cadre('alerte-r', v.manques.map(manque)) : cadre('', [h('div', 'ligne-r', iconeRoyaume('valide'), h('p', '', 'Rien ne manque pour le moment.'))])),
+        h('div', '', v.file ? section('Toi', cadre('file-r', [dessinerFile((id, cle) => dessinRes(`file/${cle}`, id), v.file, { ...(o.agir && { agir: (f: Commande, dit: string) => void outils.agir(f, dit) }), voir: o.montrer, choisie: fileChoisie, choisir(c) { fileChoisie = c; peindre(); } })])) : null, section('Ce qui manque', v.manques.length ? cadre('alerte-r', v.manques.map(manque)) : cadre('', [h('div', 'ligne-r', iconeRoyaume('valide'), h('p', '', 'Rien ne manque pour le moment.'))])),
           v.aSavoir.length ? section('À savoir', cadre('', v.aSavoir.map((m) => aSavoir(m, v)))) : null, lues.length || v.arrivee ? section('Lettres', cadre('', [...(v.arrivee ? [{ id: ARRIVEE.id, titre: ARRIVEE.titre, date: 'Le premier jour', reste: 0 }] : []), ...lues].map((l) => h('div', 'ligne-r', iconeRoyaume('lettre'), h('p', '', h('b', '', l.titre), h('span', 'doux', l.reste ? `${l.date}. Il reste ${nombre(l.reste)} m² à choisir.` : `${l.date}.`)), boutonLire(l.id, l.titre, true))))) : null),
         h('div', '', section('Travaux en cours', v.ouvrages.length ? cadre('', v.ouvrages.map(ouvrage)) : vide(v.vit ? 'Aucun chantier, aucun champ, rien de désigné.' : 'Aucun travail demandé. Choisis un arbre, un rocher ou un buisson sur la carte.')),
-          section('Réserves', cadre('deux', base.map((l) => ligneStock('base', l))), bouton('lien-r', () => aller('Réserves'), 'Voir toutes les réserves'))),
+          section('Réserves', base.length ? cadre('deux', base.map((l) => ligneStock('base', l))) : vide('Les réserves sont vides.'), bouton('lien-r', () => aller('Réserves'), 'Voir toutes les réserves'))),
         h('div', '', section('Habitants', cadre('', v.habitants.map(habitant))), section('Logements', logements(v)))));
   }
   function reserves(v: VueRoyaume): HTMLElement {
     const la = new Map(v.reserves.map((l) => [l.id, l]));
-    const groupes = listerRessources().map((g) => ({ titre: g.titre, lignes: g.entrees.flatMap((r): LigneStock[] => (la.has(r.id) ? [la.get(r.id)!] : toutes ? [{ id: r.id, nom: r.nom, quantite: 0 }] : [])) })).filter((g) => g.lignes.length);
-    const total = listerRessources().reduce((n, g) => n + g.entrees.length, 0);
-    const bascule = bouton('lien-r', () => { toutes = !toutes; peindre(); }, toutes ? 'Voir seulement ce que j’ai' : `Voir les ${total} ressources`);
+    const groupes = listerRessources().map((g) => ({ titre: g.titre, lignes: g.entrees.flatMap((r): LigneStock[] => (la.has(r.id) ? [la.get(r.id)!] : toutes ? v.epuisees.filter((l) => l.id === r.id) : [])) })).filter((g) => g.lignes.length);
+    const bascule = bouton('lien-r', () => { toutes = !toutes; peindre(); }, toutes ? 'Voir seulement ce que j’ai' : `Voir aussi ce que je n’ai plus (${v.epuisees.length})`);
+    bascule.hidden = !v.epuisees.length;
     bascule.dataset.cle = 'toutes';
     const rangement = (r: Rangement): HTMLElement =>
       h('div', 'ligne-r ouvrage', h('div', 'texte-r', h('p', '', h('b', '', r.nom), h('span', 'doux', r.capacite === undefined ? (r.contenu.length ? r.contenu.map((l) => `${l.nom} ${nombre(l.quantite)}`).join(', ') : 'Vide') : `${nombre(r.occupe)} sur ${nombre(r.capacite)}${r.contenu.length ? ` : ${r.contenu.map((l) => l.nom.toLowerCase()).join(', ')}` : ', vide'}`)),
         r.capacite ? jauge(r.occupe / r.capacite, r.occupe >= r.capacite ? 'plein-r' : '') : null), voir(`rangement/${r.id}`, r.nom));
     return h('div', '',
-      h('div', 'resume-r trois', tuile(majuscule(joursEnMots(v.nourriture)), 'à manger', v.faim), tuile(nombre(v.reserves.length), v.reserves.length > 1 ? 'ressources' : 'ressource'), tuile(nombre(v.pieces), v.pieces > 1 ? 'pièces' : 'pièce')),
+      h('div', 'resume-r trois', tuile(majuscule(joursEnMots(v.nourriture)), 'à manger', v.faim), tuile(nombre(v.reserves.filter((l) => l.quantite).length), v.reserves.filter((l) => l.quantite).length > 1 ? 'ressources' : 'ressource'), tuile(nombre(v.pieces), v.pieces > 1 ? 'pièces' : 'pièce')),
       h('div', 'colonnes-r deux-un',
         h('div', '', ...(groupes.length ? groupes.map((g) => section(g.titre, cadre('deux', g.lignes.map((l) => ligneStock('reserve', l))))) : [vide('Les réserves sont vides.')]), bascule),
         h('div', '', section('Où c’est rangé', v.rangements.length ? cadre('', v.rangements.map(rangement)) : vide('Aucune réserve.')))));
@@ -204,9 +208,9 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     dessinGens: (ou, p) => garder(`${ou}/${p.id}`, () => portrait(peintre, p.id, p.nom, p.personne)),
     marchand: () => garder('marchand', () => portrait(peintre, 'marchand', 'Le marchand', MARCHAND_DESSINE)),
   };
-  const rubriques: Partial<Record<OngletRoyaume, Rubrique>> = !OUVRIERS_ET_MARCHAND ? {} : { Gens: creerGens(outils, fiche, () => vue?.habitants ?? []), Commerce: creerCommerce(outils, o.commerce) };
+  const rubriques: Partial<Record<OngletRoyaume, Rubrique>> = { Gens: creerGens(outils, fiche, () => vue?.habitants ?? []), Commerce: creerCommerce(outils, o.commerce) };
   function gens(v: VueRoyaume): HTMLElement {
-    return h('div', '', rubriques.Gens?.corps() ?? h('div', 'fiches-r', ...v.habitants.map((p) => fiche(p, []))), v.passants.some((p) => !p.candidat) ? section('De passage', cadre('', v.passants.filter((p) => !p.candidat).map((p) => h('div', 'ligne-r', h('p', '', h('b', '', p.nom), h('span', 'doux', p.phrase)))))) : null);
+    return h('div', '', rubriques.Gens!.corps(), v.passants.some((p) => !p.candidat) ? section('De passage', cadre('', v.passants.filter((p) => !p.candidat).map((p) => h('div', 'ligne-r', h('p', '', h('b', '', p.nom), h('span', 'doux', p.phrase)))))) : null);
   }
   function corps(v: VueRoyaume): HTMLElement {
     switch (onglet) {
@@ -214,7 +218,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
       case 'Réserves': return reserves(v);
       case 'Gens': return gens(v);
       case 'Logements': return h('div', '', h('div', 'resume-r deux', tuile(nombre(v.habitants.length), v.habitants.length > 1 ? 'habitants' : 'habitant'), tuile(nombre(v.couchages), v.couchages > 1 ? 'lits prêts' : 'lit prêt', v.vit && v.couchages < v.habitants.length)), h('div', 'une-r', logements(v)));
-      case 'Commerce': return rubriques.Commerce?.corps() ?? h('div');
+      case 'Commerce': return rubriques.Commerce!.corps();
     }
   }
 
@@ -229,8 +233,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     if (tenait) ([...contenu.querySelectorAll<HTMLElement>('[data-cle]')].find((x) => x.dataset.cle === tenait) ?? boutons[ONGLETS_ROYAUME.indexOf(onglet)]!).focus({ preventScroll: true });
   }
   function aller(vers: OngletRoyaume, sujet?: SujetGens): void {
-    // Une rubrique en attente n'a pas de page.
-    if (!ONGLETS_ROYAUME.includes(vers)) vers = ONGLETS_ROYAUME[0]!;
+    toutes = false;
     onglet = vers;
     boutons.forEach((b, i) => presser(b, ONGLETS_ROYAUME[i] === vers));
     const actif = boutons[ONGLETS_ROYAUME.indexOf(vers)]!;

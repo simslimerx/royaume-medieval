@@ -11,7 +11,7 @@ const neuf = (f: FicheMeuble): number => coutMeuble(f.id).total;
 const ameliorable = (f: FicheMeuble): boolean => recetteMeuble(f.id).ouvrage !== undefined;
 
 /** Ces décors ont un bâti de bois à enrichir ; les autres restent tels quels. */
-const DECORS_AMELIORABLES = ['miroir', 'metier_tapisserie', 'horloge', 'portrait'];
+const DECORS_AMELIORABLES = ['miroir', 'metier_tapisserie', 'horloge', 'portrait', 'coutellerie_acier', 'miroir_argent', 'aiguiere_argent', 'nef_or'];
 
 /** Finition la plus riche à laquelle on s'attend à un niveau. */
 const finitionDuNiveau = (niveau: number): IdFinition => ordre.filter((f) => FINITIONS[f].niveau <= niveau).at(-1)!;
@@ -135,7 +135,7 @@ describe('les garnitures', () => {
 
   it('un meuble sans finition visible n’a aucune amélioration chiffrée', () => {
     const sans = fiches.filter((f) => f.finitionVisible === false);
-    expect(sans.filter((f) => f.categorie !== 'decor').map((f) => f.id).sort()).toEqual(['billot', 'jarre', 'pot_cache', 'sacs_grain']);
+    expect(sans.filter((f) => f.categorie !== 'decor').map((f) => f.id).sort()).toEqual(['billot', 'jarre', 'pot_cache', 'sacs_grain', 'sechoir_herbes']);
     for (const f of sans) for (const vers of ordre.slice(1)) expect(() => coutAmelioration(f.id, 'brut', vers), f.id).toThrow('ne s’améliore pas');
   });
 });
@@ -150,7 +150,7 @@ describe('les données des finitions', () => {
     expect(couts).toEqual([...couts].sort((a, b) => a - b));
   });
 
-  it('s’appliquent aux meubles des niveaux 2 à 8, et aux quatre décors qui ont un bâti ; le niveau 9 est déjà serti', () => {
+  it('s’appliquent aux meubles des niveaux 2 à 8, et aux huit décors qui ont un bâti ; le niveau 9 est déjà serti', () => {
     for (const f of fiches) expect(ameliorable(f), f.id).toBe(f.niveau >= 2 && f.niveau <= 8 && (f.categorie !== 'decor' || DECORS_AMELIORABLES.includes(f.id)));
     for (const f of fiches) if (f.niveau >= 5) expect(finitionNeuve(f.id), f.id).toBe(finitionDuNiveau(f.niveau));
   });

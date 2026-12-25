@@ -3,7 +3,7 @@ import { ANIMAUX } from '../../donnees/nature';
 import { graineTexte } from '../../rendu/alea';
 import type { Env } from '../../rendu/contrat';
 import type { Boite } from '../../rendu/formes';
-import { type PoseAnimal, type PositionAnimal, dessinerAnimal, positionAnimal } from '../../rendu/nature';
+import { type PoseAnimal, type PositionAnimal, aspectAnimal, positionAnimal } from '../../rendu/nature';
 import { seTouchent } from './camera';
 import type { Etape } from './etapes';
 import { type Atelier3D, Flux } from './gl';
@@ -106,14 +106,16 @@ export class Animaux {
     const betes: Bete[] = [...autres];
     for (const animal of groupes) {
       const f = ANIMAUX[animal.espece];
-      if (f.longueur * echelle < LISIBLE) continue;
+      // Un lapin sur cinq est un lièvre, plus grand.
+      const aspect = aspectAnimal(animal);
+      if (aspect.longueur * echelle < LISIBLE) continue;
       const d = animal.domaine + 3;
       if (!seTouchent({ x0: animal.x - d, y0: animal.y - d, x1: animal.x + d, y1: animal.y + d }, zone)) continue;
       for (let k = 0; k < animal.nombre; k++) {
         const ou = positionAnimal(animal, k, temps);
         betes.push({
-          cle: `${animal.id}#${k}`, ou, longueur: f.longueur, hauteur: f.hauteur, marcheur: f.allure === 'marcheur' || f.allure === 'bondissant', couche: animal.espece === 'poisson' ? 'eau' : ou.pose.altitude > 0.6 ? 'air' : 'sol',
-          peindre: (ctx, pose, jour, etape) => dessinerAnimal(ctx, animal.espece, pose, jour, { graine: graineTexte(animal.id) + k * 7, climat: etape.climat }),
+          cle: `${animal.id}#${k}`, ou, longueur: aspect.longueur, hauteur: aspect.hauteur, marcheur: f.allure === 'marcheur' || f.allure === 'bondissant', couche: animal.espece === 'poisson' ? 'eau' : ou.pose.altitude > 0.6 ? 'air' : 'sol',
+          peindre: (ctx, pose, jour, etape) => aspect.dessiner(ctx, pose, jour, { graine: graineTexte(animal.id) + k * 7, climat: etape.climat }),
         });
       }
     }

@@ -238,8 +238,13 @@ export function dessinerFanion(ctx: CanvasRenderingContext2D, p: Vec, h: number)
   pomme(0.055, '#ffd76a');
 }
 
+/** Un besoin, ou une plainte (salaire, logis) d'une personne à la solde du joueur. */
+export type BesoinMontre = 'faim' | 'froid' | 'sommeil' | 'repos' | 'plainte';
+/** Ce qu'il faut montrer au-dessus de quelqu'un : son besoin d'abord, sa plainte ensuite. */
+export const signeMontre = (g: { signe?: { besoin: BesoinMontre; grave: boolean }; contrat?: { plainte?: string } }): { besoin: BesoinMontre; grave: boolean } | undefined => g.signe ?? (g.contrat?.plainte ? { besoin: 'plainte', grave: false } : undefined);
+
 /** Signe d'un besoin : une bulle de parchemin (vermillon si c'est grave) et son dessin. `r` : demi-taille (px CSS), `k` : densité. */
-export function peindreSigne(besoin: 'faim' | 'froid' | 'sommeil' | 'repos', grave: boolean, r: number, k: number): HTMLCanvasElement {
+export function peindreSigne(besoin: BesoinMontre, grave: boolean, r: number, k: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = Math.ceil(2 * r * k);
   c.height = Math.ceil((2 * r + 4) * k);
@@ -267,6 +272,15 @@ export function peindreSigne(besoin: 'faim' | 'froid' | 'sommeil' | 'repos', gra
   x.strokeStyle = x.fillStyle = encre;
   x.lineWidth = 1.7;
   switch (besoin) {
+    case 'plainte':
+      x.lineWidth = 2.8;
+      x.beginPath();
+      x.moveTo(0, -5.6);
+      x.lineTo(0, 1.4);
+      x.moveTo(0, 5.4);
+      x.lineTo(0, 5.5);
+      x.stroke();
+      break;
     case 'faim': {
       // Une écuelle et sa cuillère.
       x.beginPath();

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { IDS_LEGENDE } from '../src/donnees/legendes';
 import { type IdRessource, RESSOURCES } from '../src/donnees/ressources';
 import { RESSOURCES_DESSINEES, dessinerRessource } from '../src/rendu/ressources';
 
@@ -70,7 +71,8 @@ afterAll(() => {
 });
 
 describe('images des ressources', () => {
-  const ids = Object.keys(RESSOURCES) as IdRessource[];
+  // Les métaux de légende ne sont dans aucune liste, mais ont leur image.
+  const ids = [...(Object.keys(RESSOURCES) as IdRessource[]), ...IDS_LEGENDE];
 
   it('chaque ressource a une image, et aucune image n’est orpheline', () => {
     expect([...RESSOURCES_DESSINEES].sort()).toEqual([...ids].sort());

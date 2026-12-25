@@ -1,8 +1,9 @@
 import { type Case, contourCible, contourMaison, contourNature, jourDe, natureSous, pieceSous, quoiSous, sauvageDe } from '../../modele';
 import type { Vec } from '../../rendu/contrat';
 import {
-  type Alerte, ABRIS, ID_JOUEUR, RAISONS_PROMENADE, actionsSur, alertes, avisJoueur, besoinsActifs, caravane, chantierDe, creerChamp, designer, designerZone, estCouverte, estFait, gens, lettres, lireCommerce, ordonner, recolteActive, soucheSous, tachesMarquees,
+  type Alerte, ABRIS, alternatives, choisirAlternative, ID_JOUEUR, RAISONS_PROMENADE, actionsSur, alertes, avisJoueur, besoinsActifs, caravane, chantierDe, creerChamp, designer, designerZone, estCouverte, estFait, gens, lettres, lireCommerce, ordonner, recolteActive, soucheSous, tachesMarquees,
 } from './lectures';
+import { lireFile } from './file';
 import { EMPRISE } from '../../simulation/donnees/caravane';
 import { EMPRISE_HALTE } from '../../rendu/chantiers';
 import type { EtatJeu } from '../contrat';
@@ -18,6 +19,8 @@ import type { Session } from './session';
 
 /** Écart entre deux relectures de l'état (s). */
 const LIRE = 0.5;
+/** Le temps que la carte aille jusqu'à quelqu'un (s). */
+const PRESENTER = 0.7;
 /** Une chose touchée reste entourée ce temps-là (s). */
 const NOMMER = 2.4;
 /** Une même alerte ne se redit pas avant ce délai (s). */
@@ -30,14 +33,18 @@ const PRES_DE_LUI = 0.45;
 const JOURS_DEBUT = 20;
 /** On ne cherche si un champ attend « Semer quand même » que de temps en temps (s) : il faut essayer l'ordre. */
 const TARD = 3;
+/** Ces lignes ouvrent une page, ou mènent quelque part : le voir suffit. */
+const PAGES: ReadonlySet<string> = new Set(['conditions', 'travaux', 'salaire', 'renvoyer', 'avis', 'commerce', 'marchand']);
 
 type Rendu = { ok: true; etat: EtatJeu; avis?: string } | { ok: false; raison: string };
 
 export interface EtapeDebut {
-  id: 'maison' | 'abri' | 'feu' | 'champ';
+  id: 'maison' | 'abri' | 'lit' | 'feu' | 'champ';
   fait: boolean;
   /** Posé, mais pas encore bâti. */
   enCours: boolean;
+  /** Pas encore possible : ce qu'il faut d'abord. */
+  attend?: string;
 }
 /** Les trois premiers pas d'un nouveau venu, et où il en est ; null hors de ses débuts (Atelier, pays d'avant, ou une fois passés ces jours). */
 export function debuts(etat: EtatJeu): EtapeDebut[] | null {
@@ -48,8 +55,12 @@ export function debuts(etat: EtatJeu): EtapeDebut[] | null {
   const enPieces = !!etat.simulation!.caravane;
   const abri = (!enPieces && abris.some((e) => estFait(etat, e.id))) || etat.maisons.some((m) => estCouverte(etat, m));
   const feu = feux.some((m) => estFait(etat, m.id));
+  // Une fois à couvert, le lit tout monté sort de la caravane.
+  const lits = etat.meubles.filter((m) => MEUBLES[m.type]?.categorie === 'lit');
+  const couche = lits.some((m) => estFait(etat, m.id));
+  const lit: EtapeDebut[] = enPieces ? [{ id: 'lit', fait: couche, enCours: !couche && lits.length > 0, ...(!abri && { attend: 'quand le toit sera posé' }) }] : [];
   return [
-    { id: enPieces ? 'maison' : 'abri', fait: abri, enCours: !abri && ((!enPieces && abris.length > 0) || etat.maisons.length > 0) }, { id: 'feu', fait: feu, enCours: !feu && feux.length > 0 },
+    { id: enPieces ? 'maison' : 'abri', fait: abri, enCours: !abri && ((!enPieces && abris.length > 0) || etat.maisons.length > 0) }, ...lit, { id: 'feu', fait: feu, enCours: !feu && feux.length > 0 },
     { id: 'champ', fait: etat.simulation!.parcelles.length > 0, enCours: false },
   ];
 }
@@ -59,7 +70,7 @@ export class Recolte {
   private cible: CibleAgir | null = null;
   private ici: Vec | undefined;
   /** Travaux demandés, à marquer sur la carte. */
-  travaux: readonly { x: number; y: number; part: number }[] = [];
+  travaux: readonly { x: number; y: number; part: number; rang?: number }[] = [];
   /** L'alerte qui reste affichée tant qu'elle dure : la plus grave, ou celles qui décident du premier hiver. */
   grave: Alerte | null = null;
   /** Une lettre attend d'être lue : son identifiant. */
@@ -115,11 +126,13 @@ export class Recolte {
     const permis = (c: CibleAgir): CibleAgir | null => (ficheDe(etat, c) ? c : null);
     // Quand on montre un travail à quelqu'un, les gens ne cachent pas ce qu'on désigne.
     const montre = !!s.dictee.qui;
-    // Il travaille à cet arbre : c'est l'arbre que l'on veut, pour arrêter ou voir où il en est. Ses jauges mènent à lui.
-    const [dessous] = natureSous(etat, p, { tolerance: 0 });
-    if (dessous?.genre === 'sauvage' && etat.simulation!.taches.some((x) => x.sauvageId === dessous.sauvageId)) return permis({ sauvageId: dessous.sauvageId });
     const lui = montre ? null : s.promeneur.ou();
-    if (lui && Math.hypot(lui.x - p.x, lui.y - p.y) < Math.max(PRES_DE_LUI, s.camera.metres(PORTEE_LUI))) return permis({ personneId: ID_JOUEUR });
+    if (lui && Math.hypot(lui.x - p.x, lui.y - p.y) < Math.max(PRES_DE_LUI, s.camera.metres(PORTEE_LUI))) {
+      // Il travaille à cet arbre : c'est l'arbre que l'on veut, pour arrêter ou voir où il en est. Ses jauges mènent à lui.
+      const [dessous] = natureSous(etat, p, { tolerance: 0 });
+      const sien = dessous?.genre === 'sauvage' && etat.simulation!.taches.some((x) => x.sauvageId === dessous.sauvageId);
+      return permis(sien ? { sauvageId: dessous.sauvageId } : { personneId: ID_JOUEUR });
+    }
     const tous = gens(etat);
     const pres = (g: { x: number; y: number }): number => Math.hypot(g.x - p.x, g.y - p.y);
     // Un toit fermé cache qui est dessous ; toute la halte du marchand répond pour lui.
@@ -163,6 +176,8 @@ export class Recolte {
   }
   /** La fiche à lire, en bas : le devis d'un chantier, un champ, ses jauges. */
   detailler(): void {
+    const vers = this.lire()?.details;
+    if (vers) return this.s.ouvrirRoyaume(vers.onglet, vers.sujet);
     this.s.ouvrir('recolte');
   }
   /** Un toucher simple : son nom, et comment agir, sans rien ouvrir. */
@@ -176,15 +191,21 @@ export class Recolte {
   }
   /** Faut-il encore apprendre le geste ? Fourni par la page, qui s'en souvient. */
   apprendre: () => boolean = () => true;
-  /** Le doigt tenu : la barre roulante de cette chose. Faux si elle n'a rien à proposer. */
+  /** Le doigt tenu : le petit menu de cette chose. Faux s'il n'a rien à proposer. */
   derouler(c: CibleAgir, ici: Vec, ecran: Vec, modifiable: boolean): boolean {
     this.choisir(c, ici);
     this.s.ouvrir(null);
+    // Sur lui-même : ce qu'il fait, et ce qui l'attend.
+    if ('personneId' in c && c.personneId === ID_JOUEUR) {
+      this.s.montrerFile(true);
+      this.s.vibrer(12);
+      return true;
+    }
     return this.s.roulette.ouvrir(ecran, modifiable);
   }
   /** Ces lignes-là se voient toutes seules : rien à confirmer. */
   muette(id: string): boolean {
-    return id === 'toit' || id === 'maison' || id === 'lit' || id === 'ici' || id === 'montrer';
+    return PAGES.has(id) || id === 'toit' || id === 'maison' || id === 'lit' || id === 'ici' || id === 'montrer';
   }
   /** Ce que montre la petite carte ; null si la chose n'est plus là. */
   lire(): Fiche | null {
@@ -204,6 +225,11 @@ export class Recolte {
     const { cible: c0 } = this;
     if (l.geste === 'maison') this.s.prendreMaison();
     else if (l.geste === 'lit') this.s.prendreLit();
+    else if (l.geste === 'sol' && c0 && 'maisonId' in c0) this.s.changerPlancher('reste', c0.maisonId);
+    else if (l.geste === 'autre' && c0 && 'maisonId' in c0) {
+      const a = alternatives(this.etat, c0.maisonId).find((x) => `autre-${x.poste}-${x.de}` === l.id);
+      if (a) this.s.appliquer(choisirAlternative(this.etat, a), false);
+    }
     else if (l.geste === 'montrer') {
       if (c0 && 'personneId' in c0) this.s.dictee.montrer(c0.personneId);
     } else if (l.geste === 'toit') {
@@ -223,7 +249,18 @@ export class Recolte {
   recevoir(personneId: string): void {
     this.recus.add(personneId);
     this.visiteur = null;
-    this.ouvrir({ personneId });
+    this.presenter = { personneId, dans: PRESENTER };
+  }
+  /** Celui que l'on vient voir : son petit menu s'ouvre dès que la carte s'est arrêtée sur lui. */
+  private presenter: { personneId: string; dans: number } | null = null;
+  private presenterSuite(dt: number): void {
+    const q = this.presenter;
+    if (!q || (q.dans -= dt) > 0) return;
+    this.presenter = null;
+    const g = gens(this.etat).find((x) => x.id === q.personneId);
+    if (!g || this.s.outil !== 'agir' || this.s.tiroir || this.s.roulette.ouverte) return;
+    this.choisir({ personneId: g.id }, { x: g.x, y: g.y });
+    this.s.roulette.ouvrir(this.s.camera.versEcran(g), false, false);
   }
   /** Arrivé devant l'étal, l'onglet Commerce s'ouvre ; un autre ordre entre-temps, et l'on n'y pense plus. */
   private arriverMarchand(): void {
@@ -302,11 +339,20 @@ export class Recolte {
   /** À chaque image ; ne relit l'état que deux fois par seconde. */
   suivre(dt: number): void {
     this.heure += dt;
+    this.presenterSuite(dt);
     if (this.vise > 0 && (this.vise -= dt) <= 0) this.s.version++;
     const { s, etat } = this;
     if ((this.attente -= dt) > 0 || !this.active) return;
     this.attente = LIRE;
-    const travaux = tachesMarquees(etat).map((t) => ({ x: t.tache.x, y: t.tache.y, part: Math.round(t.avancement * 60) / 60 }));
+    // Chaque travail demandé, avec sa place dans la file ; un chantier ou un champ n'est marqué que s'il est dans la file.
+    const file = lireFile(etat);
+    const rangs = new Map((file ? [...file.ensuite, ...(file.maintenant.suivi ? [file.maintenant.suivi] : [])] : []).map((l) => [l.cle, l]));
+    const marques = tachesMarquees(etat).map((t) => {
+      const rang = rangs.get(`t:${t.tache.id}`)?.rang;
+      return { x: t.tache.x, y: t.tache.y, part: Math.round(t.avancement * 60) / 60, ...(rang && { rang }) };
+    });
+    const ailleurs = [...rangs.values()].filter((l) => /^[cp]:/.test(l.cle) && l.ou).map((l) => ({ ...l.ou!, part: Math.round((l.part ?? 0) * 60) / 60, ...(l.rang && { rang: l.rang }) }));
+    const travaux = [...marques, ...ailleurs];
     if (JSON.stringify(travaux) !== JSON.stringify(this.travaux)) this.travaux = travaux;
     // Une fois par seconde suffit, et c'est la lecture la plus lourde.
     if ((this.tour = !this.tour)) this.ecouter(alertes(etat));
@@ -357,6 +403,12 @@ export class Recolte {
     this.prochainTard = 0;
     this.s.version++;
   }
+  /** Cette phrase vient-elle d'être dite, ou l'a-t-elle déjà été ? Pour ce qui ne se redit pas de la partie. */
+  dejaDite(phrase: string): boolean {
+    if (this.dites.has(phrase)) return true;
+    this.dites.set(phrase, this.heure);
+    return false;
+  }
   /** Chaque alerte se dit une fois quand la bulle est libre ; la plus grave reste affichée tant qu'elle dure. */
   private ecouter(liste: readonly Alerte[]): void {
     const { s, etat } = this;
@@ -375,7 +427,7 @@ export class Recolte {
     const parle = avisJoueur(etat)?.phrase === RAISONS_PROMENADE.enferme;
     // Le nombre de jours change : c'est la cause qui compte. Un travail arrêté, lui, se reconnaît à sa phrase.
     const cle = (a: Alerte): string => (a.id.startsWith('travail:') ? a.phrase : a.id);
-    const a = liste.find((x) => (x.niveau !== 'info' || x.id === 'repit' || x.id === 'ressemer' || x.id === 'caravane' || x.id.startsWith('depart:') || (x.id === 'marchand' && !x.personneId)) && x !== grave && !x.id.startsWith('ordre:') && !(parle && x.id.startsWith('enferme:')) && this.heure - (this.dites.get(cle(x)) ?? -Infinity) > (/saison/.test(x.phrase) ? Infinity : REDIRE));
+    const a = liste.find((x) => (x.niveau !== 'info' || x.id === 'repit' || x.id === 'ressemer' || x.id === 'caravane' || x.id === 'poser_lit' || x.id.startsWith('depart:') || (x.id === 'marchand' && !x.personneId)) && x !== grave && !x.id.startsWith('ordre:') && !(parle && x.id.startsWith('enferme:')) && this.heure - (this.dites.get(cle(x)) ?? -Infinity) > (/saison/.test(x.phrase) ? Infinity : REDIRE));
     if (a) {
       this.dites.set(cle(a), this.heure);
       return s.avis(a.phrase, 'info', true);

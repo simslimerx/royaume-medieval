@@ -254,11 +254,16 @@ export function creerEtabli(graine: number): ObjetScene[] {
   }, { emprise: 1.2, graine, ombre: (ctx, env) => ombreVolume(ctx, pied, 0.65, env) })];
 }
 
+export interface OptionsMenuiseries {
+  /** Fenêtres sans verre : des paires de volets de bois empilées. `true` : toutes ; un nombre : tant d'entre elles, les autres vitrées. */
+  volets?: boolean | number;
+}
 /** Portes et fenêtres prêtes à poser, couchées sur deux tréteaux. */
-export function creerMenuiseries(portes: number, fenetres: number, graine: number): ObjetScene[] {
+export function creerMenuiseries(portes: number, fenetres: number, graine: number, o: OptionsMenuiseries = {}): ObjetScene[] {
   const p = Math.min(3, Math.max(0, portes));
   const f = Math.min(4, Math.max(0, fenetres));
   if (!p && !f) return [];
+  const volets = o.volets === true ? f : Math.min(f, Math.max(0, Math.ceil(Number(o.volets ?? 0))));
   return [objet('exterieurBas', (ctx) => {
     for (const x of [...(p ? [-0.95, 0.35] : []), ...(f ? [0.82, 1.32] : [])]) perche(ctx, v([x, -0.62], [x, 0.62]), 0.07, '#8f6a40');
     for (let i = 0; i < p; i++) {
@@ -279,7 +284,7 @@ export function creerMenuiseries(portes: number, fenetres: number, graine: numbe
       filet(ctx, poignee, '#3a363e', 0.022, true);
       ctx.restore();
     }
-    for (let i = 0; i < f; i++) {
+    for (let i = 0; i < f - volets; i++) {
       const [x, y] = [1.02 + (i % 2) * 0.1, (i - (f - 1) / 2) * 0.32];
       const cadre = rectangle(x, y, 0.74, 0.62, (hacher(graine, i, 2) - 0.5) * 0.1);
       ombreContact(ctx, cadre, 0.05, 0.4);
@@ -302,5 +307,20 @@ export function creerMenuiseries(portes: number, fenetres: number, graine: numbe
       }
       ctx.restore();
     }
-  }, { emprise: 1.9, graine, ombre: (ctx, env) => ombreVolume(ctx, p ? rectangle(f ? 0.15 : -0.3, 0, f ? 2.6 : 1.8, 0.86) : rectangle(1.05, 0, 0.8, 0.3 + 0.3 * f), 0.55, env) })];
+    // Volets : la paire d'une fenêtre côte à côte, chaque paire en retrait sur la précédente, pour qu'on les compte.
+    for (let i = 0; i < volets; i++) for (const s of [-1, 1]) {
+      const [x, y] = [1.06 + i * 0.06, (volets < f ? 0.16 : 0) + s * 0.175 + (i - (volets - 1) / 2) * 0.07];
+      ombreContact(ctx, rectangle(x, y, 0.8, 0.32), 0.05, 0.45);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate((hacher(graine, i, s, 4) - 0.5) * 0.05);
+      for (const k of [-1, 1]) latte(ctx, 0, k * 0.08, 0.8, 0.156, varierDe('#7f8f6a', hacher(graine, i, k, s), 0.5, 0.1), { graine: graine + i * 9 + k + s * 3, ep: 0.02, usure: 0.2 });
+      for (const u of [-0.25, 0.25]) {
+        latte(ctx, u, 0, 0.29, 0.075, '#626f50', { angle: Math.PI / 2, graine: graine + u, ep: 0.02, relief: 1 });
+        // La penture, du côté du gond.
+        remplir(ctx, ovale(u, s * 0.1, 0.017, 0.017, 1, 0, 0, 9), '#3a363e');
+      }
+      ctx.restore();
+    }
+  }, { emprise: 1.9, graine, ombre: (ctx, env) => ombreVolume(ctx, p ? rectangle(f ? 0.15 : -0.3, 0, f ? 2.6 : 1.8, 0.86) : rectangle(1.05, 0, 0.8, f && volets === f ? 0.6 + 0.07 * f : 0.3 + 0.3 * f), 0.55, env) })];
 }

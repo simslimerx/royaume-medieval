@@ -8,6 +8,7 @@ import type { Vec } from '../../../rendu/contrat';
 import { polygoneRegulier } from '../../../rendu/formes';
 import type { EtatJeu } from '../../contrat';
 import type { Session } from '../session';
+import { pieceToutePrete } from '../caravane';
 import { planComplet } from '../devis';
 import { gesteSol, toucherSol } from './brosse';
 import { deplacer } from './deplacer';
@@ -22,8 +23,15 @@ import type { EnSerie, Essai, GesteOutil, Main } from './types';
 const rayonMur = (s: Session): number => Math.min(1.2, Math.max(0.35, s.camera.metres(30)));
 
 /** L'objet reste en main, avec un autre modèle si le joueur n'en a pas choisi un. Une pancarte, elle, attend son texte. */
-function apresPose(s: Session, m: Main): void {
+function apresPose(s: Session, m: Main, base: EtatJeu): void {
   const c = s.selection.cible;
+  // Le lit de la caravane : il n'y en a qu'un, on ne continue pas avec un lit à fabriquer.
+  if (s.vit && m.genre === 'meuble' && pieceToutePrete(base, 'meuble', m.type)) {
+    s.main = null;
+    s.avis('Ton lit sortira tout monté de la caravane.');
+    s.version++;
+    return;
+  }
   if (c && porteUnTexte(s.partie.etat, c)) return s.ecrire(c);
   if (estEnSerie(m) && !m.fixe) s.main = { ...m, modele: (m.modele + 1) % nombreDeModeles(m) };
   s.version++;
@@ -84,7 +92,7 @@ function poseur(s: Session, m: Posable): Suivi {
         s.prendre(null);
         return s.passerEnMaison();
       }
-      apresPose(s, m);
+      apresPose(s, m, base);
     },
   });
 }

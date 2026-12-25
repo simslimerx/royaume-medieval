@@ -34,18 +34,18 @@ const recettes: [string, Recette][] = [
   ...Object.entries(RECETTES_OUVERTURES),
 ];
 
-describe('les 61 ressources', () => {
+describe('les ressources', () => {
   it('suivent la liste du cahier des charges, groupe par groupe', () => {
-    expect(ressources).toHaveLength(61);
+    expect(ressources).toHaveLength(65);
     expect(groupe('primaire')).toEqual([
       'bois', 'pierre', 'argile', 'sable', 'charbon', 'fer', 'cuivre', 'argent', 'or', 'marbre', 'lapis_lazuli', 'emeraude', 'diamant', 'ble', 'riz', 'legumes',
-      'fruits', 'laine', 'lait', 'poisson', 'peaux', 'fourrage', 'graines_plants', 'paille', 'osier', 'plomb', 'etain', 'ardoise', 'teinture', 'plumes', 'sel',
+      'fruits', 'laine', 'lait', 'poisson', 'peaux', 'fourrage', 'graines_plants', 'paille', 'osier', 'plomb', 'etain', 'ardoise', 'gres', 'calcaire', 'teinture', 'plumes', 'sel',
     ]);
     expect(groupe('importee')).toEqual(['bois_precieux']);
-    expect(groupe('construction')).toEqual(['planches', 'briques', 'tuiles', 'verre', 'pierre_taillee', 'marbre_poli', 'clous', 'chaux']);
+    expect(groupe('construction')).toEqual(['planches', 'briques', 'tuiles', 'verre', 'pierre_taillee', 'marbre_poli', 'clous', 'chaux', 'bronze', 'acier']);
     expect(groupe('nourriture')).toEqual(['farine', 'pain', 'fromage', 'biere', 'vin', 'viande', 'poisson_fume', 'legumes_serre', 'miel']);
     expect(groupe('bien')).toEqual(['outils', 'tissu', 'vetements', 'cuir', 'tapis', 'meubles', 'poterie', 'bougies', 'livres', 'bijoux', 'suif', 'cire']);
-    expect(Object.fromEntries(['primaire', 'importee', 'construction', 'nourriture', 'bien'].map((g) => [g, groupe(g).length]))).toEqual({ primaire: 31, importee: 1, construction: 8, nourriture: 9, bien: 12 });
+    expect(Object.fromEntries(['primaire', 'importee', 'construction', 'nourriture', 'bien'].map((g) => [g, groupe(g).length]))).toEqual({ primaire: 33, importee: 1, construction: 10, nourriture: 9, bien: 12 });
   });
 
   it('sont exactement huit au départ : les quatre premières, et de quoi faire chaume, torchis, paniers et jardin', () => {
@@ -83,7 +83,7 @@ describe('les 61 ressources', () => {
 
   it('ont toutes un nom et une unité lisibles', () => {
     for (const r of ressources) for (const t of [r.nom, r.unite, ...r.compte]) expect(t.trim(), r.id).toBeTruthy();
-    expect(new Set(ressources.map((r) => r.nom)).size).toBe(61);
+    expect(new Set(ressources.map((r) => r.nom)).size).toBe(65);
   });
 });
 

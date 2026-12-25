@@ -189,14 +189,7 @@ export function creerCaravane(graine: number, o: OptionsCaravane = {}): ObjetSce
       if (p.portes) ombreVolume(ctx, rectangle(1.17, 0.02, 0.5, 0.84), 0.9, env);
       if (p.fenetres) ombreVolume(ctx, rectangle(-1.09, p.fenetres > 1 ? 0 : -0.36, 0.33, p.fenetres > 1 ? 1.34 : 0.62), 0.6, env);
       ombreVolume(ctx, rectangle(0, -1.76, L + 0.2, 0.28), 1.9, env);
-      // Un arceau : deux montants et son dos.
-      for (const y of [-0.42, 1.66]) {
-        ombreSuspendue(ctx, rectangle(0, y, 1, 0.05), 1.95, env);
-        for (const s of [-1, 1]) {
-          const coin = (x: number, h: number, w: number) => ({ x: s * x + env.ombre.dx * h, y: y + w + env.ombre.dy * h });
-          ombreSuspendue(ctx, [coin(0.92, 0.95, -0.025), coin(0.5, 1.95, -0.025), coin(0.5, 1.95, 0.025), coin(0.92, 0.95, 0.025)], 0, env);
-        }
-      }
+      // Les arceaux nus n'en portent pas : des baguettes de 5 cm, si haut, ne feraient qu'un trait autour de celle du chariot.
     },
   })];
   if (o.ane === false) return objets;

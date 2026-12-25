@@ -9,8 +9,8 @@ import { aire } from '../../modele/geometrie';
 import { type PlanTout, maisonDe, mursSous, typeDuStyle } from '../../modele';
 import { type Chantier, type Ouvrage, avantHiver, besoinsActifs, caravane, chantierDe, devisChantier, disponible, estCouverte, faisable, maisonConseillee } from './lectures';
 import type { EtatJeu } from '../contrat';
-import { type Compteur, compterMurs, compterPieces, fourni, maisonEnPieces } from './caravane';
-import { LIT_CARAVANE } from '../../simulation/donnees/caravane';
+import { type Compteur, compterMurs, compterPieces, direReste, fourni, litDuDepart, maisonEnPieces, pieceToutePrete } from './caravane';
+import { type ProblemeSol, planPossible, problemeSol, solPossible } from './plancher';
 import type { Session } from './session';
 
 /** Ce que demande un ouvrage, à côté de ce que l'on a. Les chiffres viennent des recettes ; ici on ne fait que comparer. Sans DOM. */
@@ -36,6 +36,8 @@ export interface Devis {
   pieces?: Compteur[];
   /** « Trop grande pour être prête avant l'hiver… » : à dire dès le tracé. */
   hiver?: string;
+  /** Le plancher de la caravane ne suffit pas : ce qui est choisi, ou ce qu'il faut changer. `maisonId` : la maison déjà tracée. */
+  sol?: ProblemeSol & { maisonId?: string };
   /** Pourquoi on ne saurait pas le faire aujourd'hui, en une phrase. */
   raison?: string;
 }
@@ -88,7 +90,7 @@ function chiffrer(etat: EtatJeu, genre: 'maison' | 'meuble' | 'exterieur', id: s
 
 export function devisObjet(etat: EtatJeu, genre: 'meuble' | 'exterieur', type: string, id?: string): Devis | null {
   // Le lit de la caravane est tout monté : rien à fournir, on le met où l'on veut.
-  if (type === LIT_CARAVANE && !id && (caravane(etat)?.reste.lits ?? 0) >= 1) return { nom: 'Lit de la caravane', lignes: [], duree: 'déjà monté', sources: [] };
+  if (genre === 'meuble' && (id ? litDuDepart(etat, id) : pieceToutePrete(etat, genre, type))) return { nom: 'Lit de ta caravane', lignes: [], duree: 'déjà monté', sources: [] };
   const essai = { id: 'devis', type, modele: 0, graine: 0, x: 0, y: 0, angle: 0 };
   const c = id ? chiffrer(etat, genre, id) : chiffrer(genre === 'meuble' ? { ...etat, meubles: [...etat.meubles, { ...essai, maisonId: null }] } : { ...etat, exterieurs: [...etat.exterieurs, essai] }, genre, 'devis');
   const nom = (genre === 'meuble' ? MEUBLES[type]?.nom : ficheExterieur(type)?.nom) ?? 'Objet';
@@ -103,7 +105,14 @@ function devisDeMaison(etat: EtatJeu, m: EtatJeu['maisons'][number], nom = 'Cett
   if (!c) return null;
   // Une maison déjà habitée que l'on agrandit reste couverte pendant les travaux.
   const hiver = etat.simulation?.batis?.some((b) => b.id === m.id) && estCouverte(etat, m) ? undefined : avantHiver(etat, m)?.phrase;
-  return { ...dresser(nom, c.lignes, c.jours, obstacle(etat, m, pieces)), ...(hiver && { hiver }), ...(pieces.length && { pieces }) };
+  const sol = problemeSol(etat, m);
+  // Un sol impossible se change : c'est ce qu'on dit, et non de choisir une autre maison.
+  return { ...dresser(nom, c.lignes, c.jours, sol?.bloque ? undefined : obstacle(etat, m, pieces)), ...(sol && { sol }), ...(hiver && { hiver }), ...(pieces.length && { pieces }) };
+}
+/** Une maison déjà tracée : ses boutons agissent sur elle. */
+function surPlace(etat: EtatJeu, m: EtatJeu['maisons'][number]): Devis | null {
+  const d = devisDeMaison(etat, m);
+  return d?.sol ? { ...d, sol: { ...d.sol, maisonId: m.id } } : d;
 }
 /** Un plan qui n'est posé nulle part. */
 function devisDePlan(etat: EtatJeu, plan: PlanTout['maison'], nom: string): Devis | null {
@@ -114,11 +123,12 @@ function devisDePlan(etat: EtatJeu, plan: PlanTout['maison'], nom: string): Devi
 /** Un plan sans modèle de porte ou de fenêtre prend ceux du joueur : sinon il recevrait des croisillons, qui demandent du verre. */
 const complets = new WeakMap<PlanTout, { cle: string; plan: PlanTout }>();
 export function planComplet(s: Session, plan: PlanTout): PlanTout {
-  if (!s.vit || plan.maison.ouvertures.every((o) => o.style || o.libre)) return plan;
-  const cle = `${s.styles.porte}/${s.styles.fenetre}`;
+  if (!s.vit) return plan;
+  const cle = `${s.styles.porte}/${s.styles.fenetre}/${caravane(s.partie.etat)?.reste.plancher}/${faisable(s.partie.etat, { genre: 'sol', type: 'bois' }).possible}`;
   const deja = complets.get(plan);
   if (deja?.cle === cle) return deja.plan;
-  const neuf = { ...plan, maison: { ...plan.maison, ouvertures: plan.maison.ouvertures.map((o) => (o.style || o.libre ? o : { ...o, style: s.styles[o.type] })) } };
+  const maison = planPossible(s.partie.etat, plan.maison);
+  const neuf = maison === plan.maison && maison.ouvertures.every((o) => o.style || o.libre) ? plan : { ...plan, maison: { ...maison, ouvertures: maison.ouvertures.map((o) => (o.style || o.libre ? o : { ...o, style: s.styles[o.type] })) } };
   complets.set(plan, { cle, plan: neuf });
   return neuf;
 }
@@ -148,10 +158,10 @@ function devisDuTrace(s: Session): Devis | null {
     return r && { ...dresser('Ces murs', payes > 0.05 ? comparer(etat, Object.fromEntries((Object.entries(r.materiaux) as [IdRessource, number][]).map(([x, q]) => [x, q * payes]))) : [], null), ...(pieces.length && { pieces }) };
   }
   const plan: PlanTout['maison'] = {
-    pieces: [{ id: 'piece', contour: aire(contour) < 0 ? [...contour].reverse() : contour, sol: s.materiaux.sol ?? 'terre_battue', mur }], toit: s.materiaux.toit ?? 'chaume',
+    pieces: [{ id: 'piece', contour: aire(contour) < 0 ? [...contour].reverse() : contour, sol: s.solTrace ?? 'terre_battue', mur }], toit: s.materiaux.toit ?? 'chaume',
     ouvertures: [{ id: 'porte', type: 'porte', pieceId: 'piece', cote: 0, position: 0.5, largeur: 0.9, style: s.styles.porte }],
   };
-  const d = devisDePlan(etat, plan, `Fermée ici, ${nombre(Math.round(surface))}\u00a0m²`);
+  const d = devisDePlan(etat, planPossible(etat, plan, !s.materiaux.sol), `Fermée ici, ${nombre(Math.round(surface))}\u00a0m²`);
   // On trace encore : une seule ligne de conseil, pour garder la carte en vue.
   return d && { ...d, sources: d.hiver ? [] : d.sources.slice(0, 1) };
 }
@@ -167,20 +177,25 @@ export function devisDuMoment(s: Session): Devis | null {
   if (main?.genre === 'ouverture') {
     if (main.libre) return null;
     const style = main.style ?? s.styles[main.type];
+    const prete = pieceToutePrete(etat, main.type, style);
+    if (prete) return { nom: OUVERTURES[style]?.nom ?? '', lignes: [], duree: `déjà prête, dans ta caravane (${direReste(prete.piece, prete.reste)})`, sources: [] };
     const r = essayer(() => recettePoste(main.type, style));
     return r && dresser(OUVERTURES[style]?.nom ?? '', comparer(etat, r.materiaux), null, faisable(etat, { genre: main.type, type: style }).raison);
   }
   if (main?.genre === 'mur') {
     const neuve = apercu?.maisons.find((m) => !etat.maisons.includes(m));
-    if (neuve) return devisDeMaison(apercu!, neuve);
+    if (neuve) {
+      const m = solPossible(apercu!, neuve, !s.materiaux.sol);
+      return devisDeMaison(m === neuve ? apercu! : { ...apercu!, maisons: apercu!.maisons.map((x) => (x === neuve ? m : x)) }, m);
+    }
     const fermee = s.trace.coins || s.trace.visee?.depuis ? null : etat.maisons.find((m) => m.id === s.trace.fermee);
-    return fermee && chantierDe(etat, fermee.id) ? devisDeMaison(etat, fermee) : devisDuTrace(s);
+    return fermee && chantierDe(etat, fermee.id) ? surPlace(etat, fermee) : devisDuTrace(s);
   }
   if (main) return null;
   const c = s.selection.cible;
   if (c && 'maisonId' in c) {
     const m = chantierDe(etat, c.maisonId) && maisonDe(etat, c.maisonId);
-    return m ? devisDeMaison(etat, m) : null;
+    return m ? surPlace(etat, m) : null;
   }
   const id = c?.genre === 'meuble' ? c.meubleId : c?.genre === 'exterieur' ? c.exterieurId : null;
   const o = id && chantierDe(etat, id) && (etat.meubles.find((x) => x.id === id) ?? etat.exterieurs.find((x) => x.id === id));
@@ -203,6 +218,7 @@ export function cartePlan(s: Session, plan: PlanTout): { cout: string; texte: st
   const d = s.vit ? devisDePlan(s.partie.etat, planComplet(s, plan).maison, plan.nom) : null;
   if (!d) return null;
   const cout = `${d.lignes.slice(0, 3).map((l) => `${nombre(l.voulu)} ${RESSOURCES[l.ressource].nom.toLowerCase()}`).join(', ')} · ${d.duree}`;
+  if (d.sol?.bloque) return { cout, texte: 'Change le sol une fois posée', ton: 'manque' };
   if (d.raison) return { cout, texte: d.raison.split(/ :|, et /)[0]!.replace(' pour cet ouvrage', ''), ton: 'manque' };
   const manque = [...d.lignes].sort((a, b) => b.manque - a.manque)[0];
   return manque?.manque ? { cout, texte: `Il manque ${nombre(manque.manque)} ${RESSOURCES[manque.ressource].nom.toLowerCase()}`, ton: 'manque' } : { cout, texte: 'Possible', ton: 'bon' };
@@ -225,8 +241,9 @@ function materiauxDe(o: Ouvrage): Quantites | null {
   return essayer(() => (o.genre === 'meuble' ? coutMeuble(o.type).materiaux : o.genre === 'exterieur' ? coutExterieur(o.type).materiaux : recettePoste(o.genre, o.type).materiaux));
 }
 /** Ce que coûte une fiche, en deux ressources au plus : « 12 paille, 3 bois », court pour tenir sous l'image. */
-export function coutCourt(e: EntreeCatalogue): string {
+export function coutCourt(e: EntreeCatalogue, etat?: EtatJeu): string {
   const o = ouvrageDe(e);
+  if (o && etat && pieceToutePrete(etat, o.genre, o.type)) return parMetre[o.genre] ? 'Déjà prêt' : o.genre === 'meuble' ? 'Déjà monté' : 'Déjà prête';
   const m = o && materiauxDe(o);
   if (!m) return 'Gratuit';
   const tout = (Object.entries(m) as [IdRessource, number][]).sort((a, b) => b[1] - a[1]);
@@ -242,6 +259,9 @@ export interface EtatCarte {
 export function etatCarte(etat: EtatJeu, e: EntreeCatalogue): EtatCarte {
   const o = ouvrageDe(e);
   if (!o) return { texte: 'Tout de suite', ton: 'bon' };
+  // Ce que la caravane apporte tout fait ne se fabrique pas.
+  const prete = pieceToutePrete(etat, o.genre, o.type);
+  if (prete) return { texte: `Dans ta caravane : ${direReste(prete.piece, prete.reste)}`, ton: 'bon' };
   const f = faisable(etat, o);
   if (!f.possible) return { texte: f.raison!.split(/ :|, et /)[0]!.replace(' pour cet ouvrage', ''), ton: 'manque', raison: f.raison! };
   const m = parMetre[o.genre] ? null : materiauxDe(o);

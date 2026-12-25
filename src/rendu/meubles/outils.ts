@@ -28,6 +28,8 @@ export interface Plan {
   decroche?: boolean;
   /** Feu de chauffage ou de cuisine qui ne brûle pas : bûches prêtes, ou cendres froides seules. Absent = comme avant. */
   feu?: EtatFeu;
+  /** Réserves : part remplie, déjà ramenée au huitième. Absente = le dessin d'origine, plein. */
+  plein?: number;
   /**
    * Finition d'origine, celle de la fiche : elle fait partie du meuble. Formes, tissus, motifs, pierre et objets posés s'y
    * réfèrent, et ne changent donc jamais.
@@ -47,6 +49,11 @@ export interface Plan {
 
 /** Ce que voient les fonctions de literie et de contenu : le meuble, sans la finition offerte. Le compilateur y veille. */
 export type PlanFiche = Omit<Plan, 'bati' | 'garniture'>;
+
+/** Part remplie au huitième près : vide seulement si rien ne reste, pleine seulement si rien ne manque. */
+export const huitieme = (part: number): number => (part > 0 ? (part >= 1 ? 1 : Math.max(1, Math.min(7, Math.round(part * 8))) / 8) : 0);
+/** Combien des `n` pièces d'une réserve se voient encore : toujours une au moins tant qu'elle n'est pas vide. */
+export const combien = (p: Plan, n: number): number => (p.plein === undefined ? n : Math.ceil(p.plein * n - 1e-6));
 
 export type Dessinateur = (p: Plan) => ObjetScene[];
 

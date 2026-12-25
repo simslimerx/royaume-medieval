@@ -3,7 +3,8 @@ import type { PlanPersonnel } from '../../modele';
 import { desserrer, serrer } from './compression';
 import { fermerAvec } from './dialogue';
 import { bouton, h } from './dom';
-import { type Partie, lireCopie } from './magasin';
+import { Partie, lireCopie } from './magasin';
+import { sansLesGens } from './secours';
 
 /** Emporter sa partie sans fichier : un texte à copier, puis à recoller. Tout reste dans la page. */
 
@@ -46,9 +47,21 @@ function fenetre(racine: HTMLElement, titre: string, texte: string, champ: HTMLT
 
 export async function copierPartie(racine: HTMLElement, partie: Partie): Promise<void> {
   const champ = h('textarea');
-  champ.value = await serrer(partie.instantane());
+  let texte: string;
+  let entiere = true;
+  try {
+    texte = partie.instantane();
+  } catch {
+    // Les gens ne s'écrivent plus : on sauve au moins ce qui est bâti.
+    entiere = false;
+    const nue = new Partie(sansLesGens(partie.etat));
+    nue.nom = partie.nom;
+    nue.plans = partie.plans;
+    texte = nue.instantane();
+  }
+  champ.value = await serrer(texte);
   champ.readOnly = true;
-  fenetre(racine, 'Copier ma partie', 'Ce texte contient ton terrain et tes plans. Copie-le et garde-le, dans une note ou un message à toi-même.', champ, (fermer, dire) => [
+  fenetre(racine, 'Copier ma partie', entiere ? 'Ce texte contient ton terrain et tes plans. Copie-le et garde-le, dans une note ou un message à toi-même.' : 'Tes gens et leurs réserves sont illisibles : ce texte contient tes constructions et tes plans. Copie-le et garde-le, dans une note ou un message à toi-même.', champ, (fermer, dire) => [
     bouton('', fermer, 'Fermer'),
     bouton('principal', () => void copier(champ).then((ok) => dire(ok ? 'C’est copié. Colle-le dans une note pour le garder.' : 'Le texte est sélectionné : garde le doigt dessus et choisis « Copier ».')), 'Copier'),
   ]);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { COTE_DEPART } from '../../src/carte/contrat';
-import type { EtatJeu } from '../../src/jeu/contrat';
+import { DUREE_JOUR_S, type EtatJeu } from '../../src/jeu/contrat';
 import {
   type Case, PLANS, agrandirTerrain, animauxDuBloc, annuler, avancer, blocsVisibles, boiteTerrain, brancherCarte, carteDe, casesDuPinceau, climatDe, contourNature, creerHistorique,   creerTraceObjet, deplacerExterieur, deplacerMaison, deplacerMeuble, debroussailler, deplacerSauvage, deserialiser, devisDebroussaillage, devisTerrain, enleverSauvage, enregistrerPlan, estAMoi, estBuisson, estDecouvert, etatInitial,
   jourDe, lieuxDecouverts, magasinCarte, magasinPartie, modeDe, natureSous, nouvellePartieCarte, poserExterieur, poserMeuble, poserPlan, pousser, prixCase, prixZone, refaire, reglerJour, reglerVitesse, rendreTerrain,
@@ -273,20 +273,23 @@ describe('calendrier', () => {
   it('les jours passent, l’horloge garde ses vitesses', () => {
     let e = neuve();
     expect(jourDe(e)).toBeCloseTo(10 / 24);
-    e = avancer(e, 240);
+    e = avancer(e, DUREE_JOUR_S);
     expect(e.horloge.jour).toBe(1);
     expect(e.horloge.heure).toBeCloseTo(10);
-    e = avancer(ok(reglerVitesse(e, 3)).etat, 240);
+    e = avancer(ok(reglerVitesse(e, 3)).etat, DUREE_JOUR_S);
     expect(jourDe(e)).toBeCloseTo(4 + 10 / 24);
     expect(climatDe(e).saison).toBe('printemps');
     expect(climatDe(ok(reglerJour(e, 40)).etat)).toMatchObject({ saison: 'hiver', jourDeSaison: 3, neige: 1 });
+    // ×5 (décision du créateur) ; ×4 n'existe pas.
+    expect(jourDe(avancer(ok(reglerVitesse(e, 5)).etat, DUREE_JOUR_S)) - jourDe(e)).toBeCloseTo(5);
+    refus(reglerVitesse(e, 4));
     const pause = ok(reglerVitesse(e, 0)).etat;
     expect(avancer(pause, 100)).toBe(pause);
     refus(reglerJour(e, -1));
   });
   it('mille petits pas ne perdent ni ne gagnent un jour', () => {
     let e = neuve();
-    for (let i = 0; i < 1000; i++) e = avancer(e, 2.4);
+    for (let i = 0; i < 1000; i++) e = avancer(e, DUREE_JOUR_S / 100);
     expect(jourDe(e)).toBeCloseTo(10 + 10 / 24, 6);
   });
   it('en Atelier : toujours l’été, pas de jours', () => {

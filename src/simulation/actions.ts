@@ -10,10 +10,13 @@ import { ID_JOUEUR } from './donnees/depart';
 import { CUEILLETTE, GLANAGE, type IdGlanage, RAMASSAGE } from './donnees/travaux';
 import { vigueur } from './gens';
 import { caseLibre, grilleDe } from './grille';
+import { actionsNature } from './nature';
 import { duSol, sourcesDe } from './lieux';
 import { lire } from './lecture';
+import { vitesseOutil, outilPour } from './outils';
 import { entrees, ouvrir } from './monde';
 import type { Demande } from './taches';
+import { actionsTerre } from './terrassement';
 import { habilete, outilDe, raisonBlocage, travailDe } from './travaux';
 
 /** Ce que le joueur peut faire d'une chose qu'il touche : la petite carte « Couper, Ramasser ». */
@@ -22,7 +25,7 @@ export type CibleRecolte = { sauvageId: string } | { exterieurId: string } | { m
 /** Le sol nu, par un appui long : pré, bois, marais, bord de l'eau. */
 export type CibleSol = { point: Vec };
 export interface ActionRecolte {
-  id: 'couper' | 'casser' | 'debroussailler' | 'arracher' | 'ramasser' | 'cueillir' | 'faucher' | 'graines' | 'racines' | 'osier' | 'argile' | 'sable';
+  id: 'couper' | 'casser' | 'debroussailler' | 'arracher' | 'ramasser' | 'cueillir' | 'faucher' | 'graines' | 'racines' | 'osier' | 'argile' | 'sable' | 'creuser' | 'remblayer' | 'pecher' | 'collet';
   /** « Couper ». */
   nom: string;
   /** À passer à `ordonner(etat, ID_JOUEUR, demande)`. */
@@ -36,6 +39,8 @@ export interface ActionRecolte {
   donne: readonly (readonly [IdRessource, number])[];
   /** Heures de jeu que cela lui prendra une fois sur place, avec l'outil qu'il a. */
   heures: number;
+  /** Ne pas l'ordonner : rouvrir l'outil Terrain sur ce geste. */
+  pinceau?: 'creuser' | 'remblayer';
   /** Déjà demandé : la tâche à annuler, et ce qui en est fait (0..1). */
   tacheId?: string;
   avancement?: number;
@@ -49,7 +54,12 @@ const RAMASSER: Readonly<Record<IdGlanage, { id: ActionRecolte['id']; nom: strin
 };
 
 /** Les actions possibles ou non, dans l'ordre où les proposer. Vide : rien à récolter ici, ou ce morceau du jeu n'est pas encore là. */
-export function actionsSur(etat: EtatJeu, cible: CibleRecolte | CibleSol): ActionRecolte[] {
+export const actionsSur = (etat: EtatJeu, cible: CibleRecolte | CibleSol): ActionRecolte[] => {
+  const m = lire(etat);
+  const plus = m && ('point' in cible || 'sauvageId' in cible) ? actionsNature(m, cible) : [];
+  return plus.length ? [...plus, ...recoltesSur(etat, cible)] : recoltesSur(etat, cible);
+};
+function recoltesSur(etat: EtatJeu, cible: CibleRecolte | CibleSol): ActionRecolte[] {
   const m = lire(etat);
   const joueur = m?.sim.personnes.find((p) => p.id === ID_JOUEUR);
   if (!m || !joueur || m.sim.seulement === 'deplacements') return [];
@@ -67,7 +77,7 @@ export function actionsSur(etat: EtatJeu, cible: CibleRecolte | CibleSol): Actio
     const t = travailDe(essai, `t:${ajouterTache(essai, n, 2)}`)!;
     const raison = raisonBlocage(essai, t, ID_JOUEUR);
     const sorte = outilDe(essai, joueur);
-    const allure = habilete(joueur, t) * vigueur(joueur) * (n.genre !== 'glaner' && sorte ? OUTILS[sorte].efficacite : 1);
+    const allure = habilete(joueur, t) * vigueur(joueur) * (m.sim.outils ? vitesseOutil(essai, outilPour(essai, joueur, t), t) : n.genre !== 'glaner' && sorte ? OUTILS[sorte].efficacite : 1);
     return { id, nom, demande: d, possible: !raison, ...(raison && { raison }), donne: entrees(n.produit), heures: (n.heures - (la?.fait ?? 0)) / allure, ...(la && { tacheId: la.id, avancement: la.fait / la.heures }) };
   };
   if ('marqueId' in cible) return m.sim.marques.some((x) => x.id === cible.marqueId && x.genre === 'souche') ? [action('arracher', NOMS.arracher, { genre: 'arracher_souche', marqueId: cible.marqueId })] : [];
@@ -79,6 +89,8 @@ export function actionsSur(etat: EtatJeu, cible: CibleRecolte | CibleSol): Actio
     const raison = raisonBlocage(m, t, ID_JOUEUR);
     return [{ id: 'cueillir', nom: NOMS.cueillir, demande: { genre: 'cueillir', exterieurId: cible.exterieurId }, possible: !raison, ...(raison && { raison }), donne: [], heures: (t.heures - t.fait) / (habilete(joueur, t) * vigueur(joueur)), avancement: t.fait / t.heures }, couper];
   }
+  const terre = 'point' in cible && m.sim.terrassement ? actionsTerre(m, cible.point) : [];
+  if (terre.length) return terre;
   if ('point' in cible) return duSol(m.etat, cible.point).map((r) => action(RAMASSER[r].id, RAMASSER[r].nom, { genre: 'glaner', ressource: r, point: cible.point, quantite: { ...RAMASSAGE, ...CUEILLETTE }[r] }));
   const s = sauvageDe(m.etat, cible.sauvageId);
   if (!s) return [];

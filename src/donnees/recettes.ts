@@ -93,6 +93,9 @@ const transformations = {
   marbre_poli: { materiaux: { marbre: 1 }, jours: 1, metier: 'tailleur_pierre', produit: 2, atelier: 'Atelier de taille' },
   clous: { materiaux: { fer: 1, charbon: 1 }, jours: 0.5, metier: 'forgeron', produit: 6, atelier: 'Forge' },
   chaux: { materiaux: { pierre: 4, charbon: 2 }, jours: 0.5, metier: 'macon', produit: 4, atelier: 'Four à chaux' },
+  // Quatre parts de cuivre pour une d'étain. L'acier est du fer recuit longtemps dans le charbon, puis battu.
+  bronze: { materiaux: { cuivre: 4, etain: 1, charbon: 1 }, jours: 0.5, metier: 'fondeur', produit: 5, atelier: 'Fonderie' },
+  acier: { materiaux: { fer: 3, charbon: 4 }, jours: 1, metier: 'forgeron', produit: 3, atelier: 'Forge' },
 
   farine: { materiaux: { ble: 4 }, jours: 0.25, metier: 'meunier', produit: 1, atelier: 'Moulin' },
   pain: { materiaux: { farine: 1, bois: 1 }, jours: 0.5, metier: 'boulanger', produit: 10, atelier: 'Boulangerie' },
@@ -171,7 +174,7 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   coffre: { materiaux: { planches: 6, clous: 2, fer: 1 }, jours: 1.5, metier: 'menuisier', ouvrage: 1 },
   tonneau: { materiaux: { planches: 6, fer: 1 }, jours: 1.5, metier: 'menuisier', ouvrage: 1 },
   etagere: { materiaux: { planches: 10, clous: 2, poterie: 3 }, jours: 2.25, metier: 'menuisier', ouvrage: 1.5 },
-  armoire: { materiaux: { planches: 20, clous: 4, fer: 2 }, jours: 6, metier: 'menuisier', ouvrage: 1.7 },
+  armoire: { materiaux: { planches: 20, clous: 4, bronze: 1 }, jours: 6, metier: 'menuisier', ouvrage: 1.7 },
   // Avec sa vaisselle d'étain.
   buffet: { materiaux: { planches: 26, clous: 5, cuivre: 2, etain: 2, cire: 2 }, jours: 10, metier: 'menuisier', ouvrage: 2.2 },
   commode: { materiaux: { planches: 30, clous: 5, cuivre: 3, argent: 1, cire: 3 }, jours: 14, metier: 'ebeniste', ouvrage: 2.4 },
@@ -183,9 +186,9 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   atre_pierre: { materiaux: { pierre: 20, argile: 6, fer: 1 }, jours: 2.5, metier: 'macon', ouvrage: 2 },
   four_pain: { materiaux: { pierre: 14, briques: 10, chaux: 3 }, jours: 4, metier: 'macon', ouvrage: 2.5 },
   four_double: { materiaux: { pierre: 20, briques: 20, chaux: 6, fer: 2 }, jours: 7, metier: 'macon', ouvrage: 2.6 },
-  fourneau_brique: { materiaux: { briques: 36, pierre: 10, chaux: 8, fer: 4, cuivre: 2 }, jours: 10, metier: 'macon', ouvrage: 3.5 },
-  cuisiniere_pierre: { materiaux: { pierre_taillee: 40, briques: 12, chaux: 10, fer: 6, cuivre: 6 }, jours: 17.5, metier: 'tailleur_pierre', ouvrage: 3.2 },
-  cheminee_tournebroche: { materiaux: { pierre_taillee: 60, briques: 16, chaux: 14, fer: 16, charbon: 6, cuivre: 8 }, jours: 34, metier: 'tailleur_pierre', ouvrage: 3.5 },
+  fourneau_brique: { materiaux: { briques: 36, gres: 8, chaux: 8, fer: 4, cuivre: 2 }, jours: 10, metier: 'macon', ouvrage: 3.5 },
+  cuisiniere_pierre: { materiaux: { pierre_taillee: 30, gres: 16, briques: 12, chaux: 10, fer: 6, cuivre: 6 }, jours: 17.5, metier: 'tailleur_pierre', ouvrage: 3.2 },
+  cheminee_tournebroche: { materiaux: { pierre_taillee: 44, calcaire: 26, briques: 16, chaux: 14, fer: 8, acier: 4, charbon: 4, cuivre: 8 }, jours: 34, metier: 'tailleur_pierre', ouvrage: 3.5 },
   grande_cheminee: { materiaux: { marbre_poli: 36, pierre_taillee: 30, chaux: 14, fer: 8, or: 4 }, jours: 50, metier: 'marbrier', ouvrage: 3.6 },
   cuisine_marbre: { materiaux: { marbre_poli: 60, pierre_taillee: 20, chaux: 16, fer: 8, cuivre: 10, or: 12, lapis_lazuli: 4, emeraude: 3 }, jours: 94, metier: 'marbrier' },
 
@@ -215,7 +218,8 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   tablette: { materiaux: { bois: 2 }, jours: 0.5, metier: 'paysan' },
   ecritoire: { materiaux: { planches: 4, clous: 1 }, jours: 1.25, metier: 'menuisier', ouvrage: 1 },
   bureau_simple: { materiaux: { planches: 10, clous: 2 }, jours: 3.25, metier: 'menuisier', ouvrage: 1.3 },
-  comptoir: { materiaux: { planches: 18, clous: 4, fer: 1 }, jours: 5, metier: 'menuisier', ouvrage: 1.4 },
+  // Avec ses mesures d'étain.
+  comptoir: { materiaux: { planches: 18, clous: 4, etain: 1 }, jours: 5, metier: 'menuisier', ouvrage: 1.4 },
   bureau_casiers: { materiaux: { planches: 26, clous: 5, cuivre: 2, cire: 2 }, jours: 9, metier: 'menuisier', ouvrage: 2.2 },
   secretaire: { materiaux: { planches: 30, clous: 5, cuivre: 2, argent: 2, cire: 3, cuir: 3 }, jours: 10, metier: 'ebeniste', ouvrage: 2.4 },
   // Avec sa longue-vue ou sa mappemonde.
@@ -232,7 +236,7 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   // Avec son guéridon d'argent.
   baignoire_etain: { materiaux: { etain: 36, argent: 3, charbon: 10 }, jours: 23, metier: 'fondeur', ouvrage: 2.6 },
   // Le plomb sert aux conduites d'eau.
-  bain_pierre: { materiaux: { pierre_taillee: 80, chaux: 20, plomb: 8, cuivre: 4, or: 4 }, jours: 48, metier: 'marbrier', ouvrage: 3 },
+  bain_pierre: { materiaux: { pierre_taillee: 56, calcaire: 40, chaux: 20, plomb: 8, cuivre: 4, or: 4 }, jours: 48, metier: 'marbrier', ouvrage: 3 },
   bassin_marbre: { materiaux: { marbre_poli: 70, pierre_taillee: 20, chaux: 20, plomb: 10, or: 10, lapis_lazuli: 10, emeraude: 3 }, jours: 58, metier: 'marbrier' },
 
   // Au niveau 1, une mèche de fortune : paille et bois résineux.
@@ -240,14 +244,14 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   torche: { materiaux: { bois: 1, fer: 1, suif: 1 }, jours: 0.25, metier: 'forgeron', ouvrage: 0.35 },
   lanterne: { materiaux: { fer: 1, verre: 1, bougies: 1 }, jours: 0.75, metier: 'forgeron', ouvrage: 0.62 },
   // Bougies de cire comprises.
-  chandelier: { materiaux: { cuivre: 2, cire: 3 }, jours: 2, metier: 'forgeron', ouvrage: 0.6 },
+  chandelier: { materiaux: { bronze: 1.5, cire: 3 }, jours: 2, metier: 'forgeron', ouvrage: 0.6 },
   // L'huile est du suif fondu.
-  lampe_huile: { materiaux: { cuivre: 4, verre: 1, suif: 1 }, jours: 2.25, metier: 'fondeur', ouvrage: 0.6 },
+  lampe_huile: { materiaux: { bronze: 3, verre: 1, suif: 1 }, jours: 2.25, metier: 'fondeur', ouvrage: 0.6 },
   // Bougies de cire comprises, ici et sur les lustres.
-  candelabre: { materiaux: { cuivre: 7, charbon: 2, cire: 5 }, jours: 4, metier: 'fondeur', ouvrage: 0.9 },
-  // Vasque de bronze (du cuivre et un peu d'étain) rehaussée d'argent.
-  torchere: { materiaux: { cuivre: 12, etain: 2, argent: 1, charbon: 4, bois: 4 }, jours: 8, metier: 'fondeur', ouvrage: 1.1 },
-  lustre: { materiaux: { cuivre: 12, fer: 4, cire: 8, or: 4 }, jours: 13, metier: 'fondeur', ouvrage: 1.6 },
+  candelabre: { materiaux: { bronze: 6, cire: 5 }, jours: 4, metier: 'fondeur', ouvrage: 0.9 },
+  // Vasque de bronze rehaussée d'argent.
+  torchere: { materiaux: { bronze: 12, argent: 1, bois: 4 }, jours: 8, metier: 'fondeur', ouvrage: 1.1 },
+  lustre: { materiaux: { bronze: 9, fer: 4, cire: 8, or: 4 }, jours: 13, metier: 'fondeur', ouvrage: 1.6 },
   lustre_diamants: { materiaux: { cuivre: 8, fer: 4, cire: 12, or: 10, diamant: 4 }, jours: 18, metier: 'orfevre' },
 
   // Trésor : le prix est celui du meuble vide, jamais celui de l'or qu'il garde.
@@ -256,12 +260,13 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   bourse_cuir: { materiaux: { planches: 3, clous: 0.5, peaux: 0.5 }, jours: 0.75, metier: 'menuisier', ouvrage: 0.6 },
   cassette: { materiaux: { planches: 4, clous: 1, fer: 2 }, jours: 1.75, metier: 'menuisier', ouvrage: 1.2 },
   coffre_serrure: { materiaux: { planches: 12, clous: 4, fer: 4 }, jours: 4, metier: 'menuisier', ouvrage: 1.6 },
-  coffre_cloute: { materiaux: { planches: 18, clous: 10, fer: 6, cuivre: 3, cire: 2 }, jours: 7.5, metier: 'menuisier', ouvrage: 2 },
-  coffre_fort: { materiaux: { fer: 26, charbon: 10, clous: 8, cuivre: 3, planches: 8 }, jours: 15, metier: 'forgeron', ouvrage: 2.4 },
-  coffre_fort_scelle: { materiaux: { fer: 44, charbon: 18, clous: 10, cuivre: 10 }, jours: 34, metier: 'forgeron', ouvrage: 2.6 },
-  armoire_forte: { materiaux: { fer: 70, charbon: 28, clous: 12, tissu: 4, teinture: 2, or: 4 }, jours: 64, metier: 'forgeron', ouvrage: 3.2 },
+  coffre_cloute: { materiaux: { planches: 18, clous: 10, fer: 2, acier: 2, cuivre: 3, cire: 2 }, jours: 7.5, metier: 'menuisier', ouvrage: 2 },
+  // La serrure et les bandes sont d'acier.
+  coffre_fort: { materiaux: { fer: 14, acier: 6, charbon: 4, clous: 8, cuivre: 3, planches: 8 }, jours: 15, metier: 'forgeron', ouvrage: 2.4 },
+  coffre_fort_scelle: { materiaux: { fer: 22, acier: 11, charbon: 7, clous: 10, cuivre: 10 }, jours: 34, metier: 'forgeron', ouvrage: 2.6 },
+  armoire_forte: { materiaux: { fer: 34, acier: 18, charbon: 10, clous: 12, tissu: 4, teinture: 2, or: 4 }, jours: 64, metier: 'forgeron', ouvrage: 3.2 },
   // Le tapis et les trois coffres sertis.
-  tresor_royal: { materiaux: { planches: 40, bois_precieux: 6, clous: 8, fer: 12, tissu: 14, teinture: 8, or: 16, lapis_lazuli: 4, emeraude: 4, diamant: 3 }, jours: 35, metier: 'orfevre' },
+  tresor_royal: { materiaux: { planches: 40, bois_precieux: 6, clous: 8, fer: 4, acier: 4, tissu: 14, teinture: 8, or: 16, lapis_lazuli: 4, emeraude: 4, diamant: 3 }, jours: 35, metier: 'orfevre' },
   
   // Réserves : vides aussi. Les sacs du niveau 1 sont en paille tressée, le tissu venant au niveau 2.
   sacs_grain: { materiaux: { paille: 4, osier: 1 }, jours: 0.7, metier: 'paysan' },
@@ -275,16 +280,19 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   coffre_grain: { materiaux: { planches: 26, clous: 4, fer: 2, cuivre: 1, cire: 2 }, jours: 9, metier: 'menuisier', ouvrage: 2.2 },
   cellier: { materiaux: { planches: 40, clous: 7, cuivre: 2, cire: 3, osier: 3, poterie: 6 }, jours: 13, metier: 'ebeniste', ouvrage: 2.5 },
   armoire_etoffes: { materiaux: { planches: 40, bois_precieux: 7, clous: 7, cuivre: 5, cire: 4 }, jours: 24, metier: 'ebeniste', ouvrage: 2.7 },
+  sechoir_herbes: { materiaux: { bois: 2, osier: 1 }, jours: 0.4, metier: 'paysan' },
+  crochets_cheminee: { materiaux: { bois: 1, fer: 2, clous: 1 }, jours: 1, metier: 'forgeron', ouvrage: 1.3 },
+  cave_voutee: { materiaux: { pierre: 20, pierre_taillee: 10, planches: 8, chaux: 3, fer: 2, cuivre: 1 }, jours: 9, metier: 'macon', ouvrage: 2 },
 
   // Préparation : les plans de travail de la cuisine.
   billot: { materiaux: { bois: 2 }, jours: 0.35, metier: 'bucheron' },
   table_cuisine: { materiaux: { planches: 6, clous: 1 }, jours: 1, metier: 'menuisier', ouvrage: 1 },
   etabli_cuisine: { materiaux: { planches: 10, clous: 2, fer: 1 }, jours: 2.75, metier: 'menuisier', ouvrage: 1.3 },
   comptoir_cuisine: { materiaux: { planches: 18, clous: 4, fer: 1 }, jours: 5.5, metier: 'menuisier', ouvrage: 1.4 },
-  // Les briques sont les carreaux de terre cuite.
-  plan_carrele: { materiaux: { planches: 20, clous: 4, briques: 10, chaux: 3, cuivre: 1 }, jours: 8, metier: 'menuisier', ouvrage: 2.2 },
+  // Les briques sont les carreaux de terre cuite ; le bord et le bac sont de grès.
+  plan_carrele: { materiaux: { planches: 20, gres: 3, clous: 4, briques: 10, chaux: 3, cuivre: 1 }, jours: 8, metier: 'menuisier', ouvrage: 2.2 },
   // Le plomb pour l'évier et son écoulement.
-  pierre_eau: { materiaux: { pierre_taillee: 34, planches: 10, chaux: 6, plomb: 2, cuivre: 2 }, jours: 12, metier: 'tailleur_pierre', ouvrage: 2.4 },
+  pierre_eau: { materiaux: { pierre_taillee: 26, gres: 12, planches: 10, chaux: 6, plomb: 2, cuivre: 2 }, jours: 12, metier: 'tailleur_pierre', ouvrage: 2.4 },
   comptoir_patissier: { materiaux: { marbre_poli: 10, planches: 26, bois_precieux: 5, clous: 5, cuivre: 8 }, jours: 20, metier: 'ebeniste', ouvrage: 2.6 },
   comptoir_marbre: { materiaux: { marbre_poli: 28, planches: 12, chaux: 5, argent: 5, or: 4 }, jours: 31.5, metier: 'marbrier', ouvrage: 2.8 },
   // Plats sous cloche d'argent.
@@ -310,9 +318,24 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   horloge: { materiaux: { cuivre: 10, or: 1, planches: 8, bois_precieux: 3 }, jours: 25, metier: 'fondeur', ouvrage: 1.1 },
   // Le copiste est aussi enlumineur : c'est lui qui peint.
   portrait: { materiaux: { tissu: 4, teinture: 10, planches: 6, bois_precieux: 4 }, jours: 27, metier: 'copiste', ouvrage: 1.1 },
-  armure: { materiaux: { fer: 30, cuir: 4, plumes: 4, marbre_poli: 4, or: 3 }, jours: 62, metier: 'forgeron' },
-  buste: { materiaux: { marbre_poli: 16, or: 3, cuivre: 8 }, jours: 42, metier: 'marbrier' },
+  armure: { materiaux: { fer: 6, acier: 10, cuir: 4, plumes: 4, marbre_poli: 4, or: 3 }, jours: 62, metier: 'forgeron' },
+  buste: { materiaux: { marbre_poli: 16, or: 3, bronze: 6 }, jours: 42, metier: 'marbrier' },
   harpe: { materiaux: { bois_precieux: 16, or: 10, lapis_lazuli: 4, emeraude: 2, tissu: 3 }, jours: 50, metier: 'ebeniste' },
+  // Les métaux et les belles pierres.
+  garde_feu: { materiaux: { fer: 4, clous: 1 }, jours: 1.5, metier: 'forgeron' },
+  chaudron_cuivre: { materiaux: { cuivre: 6, fer: 2, charbon: 2 }, jours: 2.5, metier: 'forgeron' },
+  mortier_bronze: { materiaux: { bronze: 3, bois: 2 }, jours: 1.5, metier: 'fondeur' },
+  pichets_etain: { materiaux: { etain: 4, planches: 3, clous: 1 }, jours: 2, metier: 'fondeur' },
+  vaisselier_etain: { materiaux: { planches: 24, clous: 5, etain: 6, cire: 2 }, jours: 10, metier: 'menuisier', ouvrage: 2.2 },
+  // La pierre creusée, et le plomb de son goulot.
+  evier_gres: { materiaux: { gres: 20, planches: 10, clous: 2, plomb: 1 }, jours: 9.5, metier: 'tailleur_pierre', ouvrage: 2.2 },
+  coutellerie_acier: { materiaux: { acier: 4, planches: 4, cire: 1 }, jours: 4, metier: 'forgeron', ouvrage: 0.88 },
+  miroir_argent: { materiaux: { argent: 4, verre: 1, planches: 8, cire: 1 }, jours: 6, metier: 'orfevre', ouvrage: 1 },
+  gueridon_marbre: { materiaux: { marbre_poli: 6, planches: 6, cuivre: 1, cire: 2 }, jours: 10, metier: 'marbrier', ouvrage: 2.2 },
+  cheminee_calcaire: { materiaux: { calcaire: 50, pierre_taillee: 14, briques: 12, chaux: 12, fer: 6 }, jours: 22, metier: 'tailleur_pierre', ouvrage: 3.2 },
+  aiguiere_argent: { materiaux: { argent: 9, planches: 8, bois_precieux: 2, tissu: 1 }, jours: 11, metier: 'orfevre', ouvrage: 1.1 },
+  // Coque d'or, voile et vagues d'argent, nappe de velours.
+  nef_or: { materiaux: { or: 8, argent: 2, lapis_lazuli: 1, planches: 8, bois_precieux: 2, tissu: 3, teinture: 2 }, jours: 22, metier: 'orfevre', ouvrage: 1.3 },
 };
 
 /**
@@ -454,13 +477,14 @@ export const RECETTES_EXTERIEUR: Readonly<Record<string, RecetteExterieur>> = {
   // Une plaque de pierre sombre et de la craie : l'ardoise des toits n'est débloquée qu'au niveau 5.
   ardoise_chevalet: { par: 'objet', materiaux: { planches: 4, clous: 1, pierre: 2, chaux: 0.5 }, jours: 1.5, metier: 'menuisier' },
   pierre_gravee: { par: 'objet', materiaux: { pierre_taillee: 3, chaux: 0.5 }, jours: 4.5, metier: 'tailleur_pierre' },
-  plaque_bronze: { par: 'objet', materiaux: { cuivre: 6, etain: 1, charbon: 2, pierre_taillee: 1 }, jours: 6, metier: 'fondeur' },
+  plaque_bronze: { par: 'objet', materiaux: { bronze: 6, pierre_taillee: 1 }, jours: 6, metier: 'fondeur' },
   banderole: { par: 'metre', materiaux: { bois: 0.5, tissu: 1, teinture: 0.5 }, jours: 0.3, metier: 'tailleur' },
   enseigne: { par: 'objet', materiaux: { planches: 2, fer: 2 }, jours: 1, metier: 'forgeron' },
   fontaine: { par: 'objet', materiaux: { pierre_taillee: 30, chaux: 6, cuivre: 2 }, jours: 15, metier: 'tailleur_pierre' },
   statue: { par: 'objet', materiaux: { pierre_taillee: 10, chaux: 1 }, jours: 25, metier: 'tailleur_pierre' },
   kiosque: { par: 'objet', materiaux: { planches: 40, clous: 10, pierre_taillee: 10, tuiles: 20 }, jours: 20, metier: 'charpentier' },
-  horloge_publique: { par: 'objet', materiaux: { pierre_taillee: 20, fer: 8, cuivre: 6, verre: 2, or: 0.5 }, jours: 25, metier: 'forgeron' },
+  // Aiguilles et chiffres argentés : l'or n'est débloqué qu'au niveau 7.
+  horloge_publique: { par: 'objet', materiaux: { pierre_taillee: 20, fer: 8, bronze: 6, verre: 2, argent: 1 }, jours: 25, metier: 'forgeron' },
   torche_jardin: { par: 'objet', materiaux: { bois: 2, paille: 2 }, jours: 0.25, metier: 'paysan' },
   brasero: { par: 'objet', materiaux: { fer: 3, charbon: 2 }, jours: 1, metier: 'forgeron' },
   // Volets ajourés dans la pierre : le verre n'est pas débloqué au niveau 2.
@@ -481,7 +505,9 @@ export const RECETTES_EXTERIEUR: Readonly<Record<string, RecetteExterieur>> = {
   // Réserves du dehors : l'abri, le bac ou la perche, jamais ce qu'on y range. La paille de la meule est sa couverture.
   // Écrites une seule fois, avec leurs règles.
   epouvantail: { par: 'objet', ...RECETTES_OBJETS.epouvantail! },
+  meule_affuter: { par: 'objet', ...RECETTES_OBJETS.meule_affuter! },
   babillard: { par: 'objet', ...RECETTES_OBJETS.babillard! },
+  fumoir: { par: 'objet', materiaux: { planches: 14, pierre: 8, clous: 2, fer: 1 }, jours: 2.5, metier: 'charpentier' },
   hutte_branches: { par: 'objet', ...ABRIS.hutte_branches!.recette },
   bucher: { par: 'objet', materiaux: { bois: 10, paille: 3 }, jours: 1.5, metier: 'charpentier' },
   meule_foin: { par: 'objet', materiaux: { bois: 3, paille: 4 }, jours: 0.75, metier: 'paysan' },

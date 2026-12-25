@@ -2,7 +2,7 @@
  * Captures et contrôles de la bande et de la page Royaume, hors du jeu.
  *   node src/jeu/interface/royaume/capture.mjs <dossier>
  */
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { createServer } from 'vite';
@@ -22,8 +22,6 @@ const base = `${serveur.resolvedUrls.local[0]}src/jeu/interface/royaume/essai.ht
 const navigateur = await chromium.launch();
 const fautes = [];
 const FORMATS = { 320: [320, 640], 360: [360, 740], 390: [390, 844], couche: [844, 390], ordinateur: [1366, 768] };
-/** Ouvriers et marchand en attente (`../ajouts.ts`) : ni leurs vues, ni leurs gestes. */
-const AJOUTS = /OUVRIERS_ET_MARCHAND: boolean = true/.test(readFileSync(new URL('../ajouts.ts', import.meta.url), 'utf8'));
 const VUES = [
   ['bande', 'exemple=campement'], ['bande-construire', 'exemple=campement&construire=1'], ['bande-nuit', 'exemple=campement&nuit=1'],
   ['aujourdhui', 'exemple=campement&page='], ['aujourdhui-debut', 'exemple=debut&page='], ['aujourdhui-hameau', 'exemple=hameau&page='], ['aujourdhui-nuit', 'exemple=hameau&page=&nuit=1'],
@@ -33,7 +31,7 @@ const VUES = [
   ['commerce-vendre', 'exemple=village&page=Commerce&marchand=la', [...Array(8).fill('vendre/bois/plus'), ...Array(3).fill('vendre/pierre/plus')]], ['commerce-vendre-nuit', 'exemple=village&page=Commerce&marchand=la&nuit=1', Array(4).fill('vendre/bois/plus')],
   ['commerce-acheter', 'exemple=village&page=Commerce&marchand=la', ['sens/acheter']], ['commerce-attente', 'exemple=village&page=Commerce&marchand=absent'],
   ['lettre', 'exemple=campement&lettre=1'], ['recit', 'exemple=debut&recit=1'], ['recit-nuit', 'exemple=debut&recit=1&nuit=1'], ['lettre-nuit', 'exemple=campement&lettre=1&nuit=1'], ['lettre-entamee', 'exemple=campement&lettre=1&bon=150'], ['lettre-finie', 'exemple=campement&lettre=1&bon=0'],
-].filter(([nom]) => AJOUTS || !/^commerce|^gens-(village|travaux|renvoyer|avis)/.test(nom));
+];
 try {
   for (const [format, [width, height]] of Object.entries(FORMATS)) {
     const page = await navigateur.newPage({ reducedMotion: 'reduce', viewport: { width, height }, deviceScaleFactor: 2, hasTouch: format !== 'ordinateur', isMobile: format !== 'ordinateur' });
@@ -114,7 +112,6 @@ try {
     await page.click('.voir:text-is("Relire")');
     await page.click('.parchemin .principal');
     verifier(await page.evaluate(() => window.essai.terrain && document.querySelector('.voile-lettre').hidden), '« Choisir ma terre » ne mène pas au terrain');
-    if (!AJOUTS) { await page.close(); continue; }
     // Gens : engager, donner des travaux, afficher un avis. Commerce : vendre.
     await page.goto(`${base}?exemple=village&page=Gens&marchand=la`);
     await page.waitForSelector('body[data-pret]', { timeout: 120000 });

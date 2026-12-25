@@ -14,7 +14,7 @@ import type { Gue } from '../../carte/gues';
 import { COTE_DALLE, type Masque } from '../contrat';
 import { solsDedans } from '../../modele/sols-dedans';
 import { ETAPES, ETAPES_EXTREMES } from './etapes';
-import { boiteRecolte, objetsRecolte } from './recolte-dessin';
+import { BOITES_HALTE, boiteRecolte, objetsRecolte } from './recolte-dessin';
 import { FAMILLES, type Famille } from './places';
 import { type Ilot, ilotsDe } from './dallages';
 import { TUILE_SOL } from './pavage';
@@ -421,6 +421,7 @@ function preparer(cle: string, s: Sujet): Contenu {
       const c = regrouper(cle, objets, { boite: boiteRecolte(s) });
       // Quatre branches autour d'une couronne : une petite image chacune, plutôt qu'une grande presque vide.
       if (s.quoi === 'branches' && objets.length) c.groupes = morceauxDe([s.quoi, s.type, s.modele, s.graine, s.angle, s.part].join('|'), objets, boiteRecolte(s)).map((b, i) => ({ cle: `${cle}/${i}`, objets, boite: b }));
+      if (s.quoi === 'halte') c.groupes = objets.map((o, i) => ({ cle: `${cle}/${i}`, objets: [o], boite: BOITES_HALTE[i]! }));
       return { ...fixer(c), climat: s.climat };
     }
     case 'lieu': {

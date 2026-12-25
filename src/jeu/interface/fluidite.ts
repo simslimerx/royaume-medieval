@@ -1,6 +1,6 @@
 import { Chronometre } from '../moteur/diagnostic';
 import type { MoteurJeu } from '../moteur';
-import { h } from './dom';
+import { bouton, h } from './dom';
 import type { Session } from './session';
 
 /** Mesure de la fluidité, à la demande : images par seconde pendant les gestes, et pire image des cinq dernières secondes. */
@@ -14,9 +14,9 @@ let active: boolean | null = null;
 export function mesureFluidite(): boolean {
   if (active !== null) return active;
   try {
-    active = localStorage.getItem(CLE) === 'oui';
+    active = localStorage.getItem(CLE) !== 'non';
   } catch {
-    active = false;
+    active = true;
   }
   return active;
 }
@@ -74,7 +74,15 @@ export interface Fluidite {
 
 export function creerFluidite(s: Session, moteur: MoteurJeu): Fluidite {
   const [mot, detail] = [h('b'), h('span')];
-  const element = h('div', 'fluidite', mot, detail);
+  /** Réduite à « 60 i/s », sa couleur dit l'état ; un toucher montre le détail. */
+  let ouverte = false;
+  const element = bouton('fluidite', () => {
+    ouverte = !ouverte;
+    detail.hidden = !ouverte;
+    element.setAttribute('aria-expanded', String(ouverte));
+  }, h('span', 'pastille-fluidite', mot, detail));
+  detail.hidden = true;
+  element.setAttribute('aria-label', 'Fluidité : voir le détail');
   let suivi = new SuiviFluidite();
   let vue = '';
   let prochain = 0;
@@ -98,14 +106,16 @@ export function creerFluidite(s: Session, moteur: MoteurJeu): Fluidite {
       prochain = t + 250;
       const { ips } = suivi;
       if (ips === null) {
-        mot.textContent = 'Bouge la carte pour mesurer';
+        mot.textContent = '– i/s';
+        detail.textContent = 'Bouge la carte pour mesurer';
         return;
       }
       const pire = suivi.pire(t);
       // Le moteur baisse la finesse du dessin quand l'appareil peine : le dire évite de croire l'image nette ET rapide.
       const finesse = Math.round((100 * moteur.diagnostic().densite) / Math.min(2, devicePixelRatio || 1));
-      mot.textContent = element.dataset.mot = motFluidite(ips, pire);
-      detail.textContent = `${Math.round(ips)} images/s · pire ${pire ? `${Math.round(pire)} ms` : '–'}${finesse < 99 ? ` · finesse ${finesse} %` : ''}`;
+      element.dataset.mot = motFluidite(ips, pire);
+      mot.textContent = `${Math.round(ips)} i/s`;
+      detail.textContent = `${element.dataset.mot} · pire ${pire ? `${Math.round(pire)} ms` : '–'}${finesse < 99 ? ` · finesse ${finesse} %` : ''}`;
     },
   };
 }

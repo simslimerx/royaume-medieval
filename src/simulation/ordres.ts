@@ -6,13 +6,14 @@ import { placeDuClient } from './commerce';
 import { consigneDe, lacher, lecture } from './avis';
 import { babillardDe, embaucher } from './embauche';
 import { SOMMEIL } from './donnees/besoins';
+import { outilLibre } from './outils';
 import { TRAVAUX } from './donnees/travaux';
 import { VOIX } from './donnees/vocations';
 import { voieLibre } from './grille';
 import { type Monde, RIEN, grille, quantite } from './monde';
 import { phraseSansPlace, placePour, stockDe } from './stocks';
 import { type Designation, ajouterTache, preparer } from './designation';
-import { type Travail, choisirTravail, estInaccessible, estTransport, lePlusUtile, outilDe, raisonBlocage, repondA, reservePour, tousLesTravaux, travailDe } from './travaux';
+import { type Travail, choisirTravail, estInaccessible, estTransport, horsSaison, lePlusUtile, outilDe, raisonBlocage, repondA, reservePour, tousLesTravaux, travailDe } from './travaux';
 
 /**
  * Entendre et suivre les ordres. La hiérarchie de chacun :
@@ -75,7 +76,8 @@ export function etapeOrdre(m: Monde, p: Personne, o: Ordre, manger: () => Activi
       const parcelle = o.cle![0] === 'p' ? m.sim.parcelles.find((x) => x.id === id) : undefined;
       if (o.cle![0] === 'p' && parcelle?.phase !== o.phase) return 'fini';
       const t = travailDe(m, o.cle) ?? (parcelle ? travailDe(m, `s:${id}`) : o.cle![0] === 'c' ? travailDe(m, `a:${id}`) : null);
-      if (!t) return 'fini';
+      // La saison est passée depuis qu'on l'a demandé : l'ordre s'oublie, sans reproche.
+      if (!t || (t.genre === 'glaner' && horsSaison(m, id))) return 'fini';
       if (suivi && p.activite.cle === t.cle) return p.activite;
       const raison = raisonBlocage(m, t, p.id);
       return raison ? { raison } : { ...debuter(t), ordre: o.id };
@@ -132,7 +134,7 @@ export function travailAffiche(m: Monde, p: Personne): Travail | null {
     if (t) return t;
     const c = consigneDe(m, mien);
     // Sans outil libre, le travail n'est pas fini : il attend.
-    const outil = !c.travaux.some((g) => TRAVAUX[g].outil) || outilDe(m, p) !== null;
+    const outil = m.sim.outils ? outilLibre(m, p, c.travaux) : !c.travaux.some((g) => TRAVAUX[g].outil) || outilDe(m, p) !== null;
     lacher(m, p, mien, outil && !tousLesTravaux(m).some((x) => repondA(x, c)));
   }
   const la = babillardDe(m.etat, p);

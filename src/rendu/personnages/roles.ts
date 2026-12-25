@@ -16,6 +16,7 @@ export type Objet =
   | 'seau' | 'panier' | 'semence' | 'poule' | 'enfumoir' | 'joug' | 'pierre' | 'auge' | 'brouette' | 'pince' | 'pot' | 'ciseaux' | 'coupe' | 'chandelles'
   | 'pains' | 'couperet' | 'chopes' | 'marmite' | 'poissons' | 'bourse' | 'lettre' | 'luth' | 'bol' | 'epee' | 'ecu' | 'parchemin' | 'livre' | 'plume' | 'fioles' | 'linge' | 'cerceau' | 'arc' | 'eventail' | 'chapelet'
   | 'hotte_raisin' | 'hotte_charbon' | 'hotte_minerai' | 'ballot' | 'colportage' | 'carquois'
+  | 'chevron' | 'plat' | 'pelle' | 'lapin' | 'bourriche' | 'seau_vide'
   | 'lanterne' | 'torche';
 
 export type Marque =
@@ -59,7 +60,7 @@ const CUIR = '#8a5a33';
 export const ROLES = {
   paysan: { nom: 'Paysan', famille: 'La terre', niveau: 1, sexe: 'homme', coiffe: 'bonnet', coiffeC: '#8a5a3c', objets: ['fourche'], travail: 'cueillir' },
   paysanne: { nom: 'Paysanne', famille: 'La terre', niveau: 1, sexe: 'femme', coiffe: 'fichu', coiffeC: '#c98a3a', haut: '#8d6f86', tablier: '#d9cba6', objets: ['panier'], travail: 'cueillir' },
-  laboureur: { nom: 'Laboureur', famille: 'La terre', niveau: 2, sexe: 'homme', coiffe: 'paille', ruban: '#4d6f91', haut: '#5f7f9c', bas: '#6d5138', objets: ['beche'], travail: 'becher' },
+  laboureur: { nom: 'Laboureur', famille: 'La terre', niveau: 2, sexe: 'homme', coiffe: 'paille', ruban: '#4d6f91', haut: '#5f7f9c', bas: '#6d5138', objets: ['pelle'], travail: 'becher' },
   faucheur: { nom: 'Faucheur', famille: 'La terre', niveau: 2, sexe: 'homme', coiffe: 'paille', ruban: '#5b4030', haut: '#efe5cc', bas: '#7a5a3a', marques: ['bretelles'], objets: ['faux'], travail: 'faucher' },
   semeur: { nom: 'Semeur', famille: 'La terre', niveau: 2, sexe: 'homme', coiffe: 'calotte', coiffeC: '#b5703a', haut: '#a98a5e', objets: ['semence'], travail: 'semer' },
   vigneron: { nom: 'Vigneron', famille: 'La terre', niveau: 3, sexe: 'homme', coiffe: 'feutre', coiffeC: '#6b3a5c', haut: '#c7a878', tablier: '#8a5a78', objets: ['hotte_raisin'], travail: 'cueillir' },
@@ -97,7 +98,7 @@ export const ROLES = {
   boucher: { nom: 'Boucher', famille: 'La bouche', niveau: 3, sexe: 'homme', coiffe: 'aucune', haut: '#8c3b34', tablier: '#efe4d2', marques: ['nu', 'sang'], objets: ['couperet'] },
   tavernier: { nom: 'Tavernier', famille: 'La bouche', niveau: 4, sexe: 'homme', coiffe: 'aucune', haut: '#2f6a62', gilet: '#7a3b2c', tablier: '#e9dfc6', objets: ['chopes'] },
   cuisiniere: { nom: 'Cuisinière', famille: 'La bouche', niveau: 3, sexe: 'femme', coiffe: 'toque', coiffeC: '#e9d9ae', haut: '#6f8fae', tablier: '#f1e8d2', objets: ['marmite'], travail: 'cuisiner' },
-  pecheur: { nom: 'Pêcheur', famille: 'La bouche', niveau: 2, sexe: 'homme', coiffe: 'paille', ruban: '#2d5f7d', haut: '#36617d', bas: '#7b6a50', objets: ['canne_peche', 'poissons'] },
+  pecheur: { nom: 'Pêcheur', famille: 'La bouche', niveau: 2, sexe: 'homme', coiffe: 'paille', ruban: '#2d5f7d', haut: '#36617d', bas: '#7b6a50', objets: ['canne_peche', 'bourriche'] },
 
   marchand: { nom: 'Marchand', famille: 'Le commerce et la route', niveau: 4, sexe: 'homme', coiffe: 'chaperon', coiffeC: '#c98f2c', haut: '#2f5f8c', cape: '#7a4a2c', objets: ['ballot', 'bourse'] },
   colporteur: { nom: 'Colporteur', famille: 'Le commerce et la route', niveau: 2, sexe: 'homme', coiffe: 'feutre', coiffeC: '#6d5138', haut: '#8f6a50', objets: ['colportage', 'canne'] },

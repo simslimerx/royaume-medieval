@@ -1,0 +1,115 @@
+import type { Peintre } from '../../catalogue/peintre';
+import type { IdRessource } from '../../donnees/ressources';
+import type { Vec } from '../../rendu/contrat';
+import type { EtatJeu } from '../contrat';
+import { bouton, h } from './dom';
+import { type FileJoueur, type LigneFile, deplacerOrdre, lireFile, ordreDAbord, oublierOrdre, toutArreter } from './file';
+import { type NomIcone, icone } from './icones';
+import { ID_JOUEUR } from './lectures';
+import { insecables } from './mode';
+import { imageRessource } from './royaume/images';
+import type { Session } from './session';
+
+type Rendu = ReturnType<typeof toutArreter>;
+export interface GestesFile {
+  /** Absent : on lit, sans rien changer. */
+  agir?(ordre: (etat: EtatJeu) => Rendu, dit: string): void;
+  voir(ou: Vec): void;
+  /** La ligne dépliée, qui montre ses boutons. */
+  choisie: string | null;
+  choisir(cle: string | null): void;
+}
+const RIEN_A_FAIRE = 'Rien à faire : tiens le doigt sur un arbre, un champ, un chantier.';
+const AUCUN_ORDRE = 'Aucun ordre ensuite : tiens le doigt sur un arbre, un champ, un chantier.';
+
+/** La file d'ordres, la même sur la carte et dans la page Royaume : maintenant, ensuite, puis de lui-même. */
+export function dessinerFile(dessin: (id: IdRessource, cle: string) => Element, f: FileJoueur, o: GestesFile): HTMLElement {
+  const image = (l: { cle?: string; donne?: IdRessource; icone: NomIcone }): Element => (l.donne ? dessin(l.donne, l.cle ?? 'maintenant') : icone(l.icone));
+  const jauge = (part: number | undefined): HTMLElement | null => {
+    if (part === undefined) return null;
+    const plein = h('i', '');
+    plein.style.width = `${Math.round(part * 100)}%`;
+    return h('span', 'jauge-recolte', plein);
+  };
+  const outil = (cle: string, ic: NomIcone, dire: string, faire: () => void, inactif = false): HTMLElement => {
+    const b = bouton('outil-file', faire, icone(ic), h('span', '', dire));
+    b.dataset.cle = `file/${cle}`;
+    b.disabled = inactif;
+    return b;
+  };
+  const ligne = (l: LigneFile, classe = ''): HTMLElement => {
+    const ouverte = o.choisie === l.cle;
+    const b = bouton(`ligne-file ${classe}`.trim(), () => o.choisir(ouverte ? null : l.cle), h('span', 'rang-file', l.rang ? String(l.rang) : ''), image(l), h('span', 'mots-cran', h('b', '', l.nom), l.detail ? h('span', '', insecables(l.detail)) : null), jauge(l.part));
+    b.setAttribute('aria-expanded', String(ouverte));
+    b.dataset.cle = `file/${l.cle}`;
+    if (!ouverte) return b;
+    const id = l.ordreId;
+    const { agir } = o;
+    return h('div', 'file-ouverte', b, h('div', 'outils-file', ...(l.ou ? [outil('voir', 'loupe', 'Voir', () => o.voir(l.ou!))] : []),
+      ...(id && agir ? [
+        outil('monter', 'monter', 'Monter', () => agir((e) => deplacerOrdre(e, id, -1), 'Il le fera plus tôt.'), !f.mobile || l.rang === 1),
+        outil('descendre', 'descendre', 'Descendre', () => agir((e) => deplacerOrdre(e, id, 1), 'Il le fera plus tard.'), !f.mobile || l.rang === f.ordres),
+        outil('dabord', 'vite', 'D’abord', () => agir((e) => ordreDAbord(e, id), 'Avant tout le reste.')),
+        outil('oter', 'croix', 'Oublier', () => agir((e) => oublierOrdre(e, id), 'C’est oublié.')),
+      ] : [])));
+  };
+  const m = f.maintenant;
+  return h('div', 'file-joueur',
+    // Le travail du moment, s'il vient d'un ordre, se déplace et s'oublie comme les autres.
+    m.suivi ? ligne({ ...m.suivi, detail: `${m.nom}.`, ...(m.part !== undefined && { part: m.part }) }, 'maintenant-file')
+      : h('div', 'maintenant-file', image(m), h('span', 'mots-cran', h('b', '', m.nom), m.avant ? h('span', '', insecables(m.avant)) : null), jauge(m.part)),
+    ...(f.ensuite.length ? [h('h4', '', 'Ensuite'), ...f.ensuite.map((l) => ligne(l))] : []),
+    ...(f.apres.length ? [h('h4', '', 'Puis, de lui-même'), ...f.apres.map((l) => ligne(l))] : []),
+    ...(!f.ordres && !f.apres.length ? [h('p', 'sous', insecables(/^Attend/.test(m.nom) ? RIEN_A_FAIRE : AUCUN_ORDRE))] : []));
+}
+
+/** La carte « Ce que je fais », sous la pastille du personnage. */
+export function creerCarteFile(s: Session, peintre: Peintre, o: { voir(ou: Vec): void }): { element: HTMLElement; suivre(maintenant: number): void } {
+  const corps = h('div', 'corps-file');
+  const fermer = bouton('fermer', () => s.montrerFile(false), icone('croix'));
+  fermer.setAttribute('aria-label', 'Fermer');
+  const arreter = bouton('', () => agir(toutArreter, 'Il oublie tous ses ordres.'), 'Tout arrêter');
+  const besoins = bouton('', () => {
+    s.montrerFile(false);
+    s.recolte.ouvrir({ personneId: ID_JOUEUR });
+  }, 'Ses besoins');
+  const element = h('div', 'carte-file', h('p', 'tete-crans', h('b', '', 'Ce que je fais')), fermer, corps, h('div', 'pied-file', besoins, arreter));
+  element.hidden = true;
+  element.setAttribute('role', 'dialog');
+  element.setAttribute('aria-label', 'Ce que je fais');
+  let choisie: string | null = null;
+  let vu = '';
+  let prochain = 0;
+  /** Un doigt est posé : on ne remplace pas ce qu'il touche. */
+  let appui = false;
+  element.addEventListener('pointerdown', () => { appui = true; });
+  for (const fin of ['pointerup', 'pointercancel', 'pointerleave'] as const) element.addEventListener(fin, () => { appui = false; });
+  const agir = (ordre: (etat: EtatJeu) => Rendu, dit: string): void => {
+    s.nouvelleAction();
+    if (s.recolte.appliquer(ordre(s.partie.etat)) && !s.message) s.avis(dit);
+    prochain = 0;
+  };
+  return {
+    element,
+    suivre(maintenant) {
+      const la = s.fileOuverte && s.visite && !s.tiroir;
+      if (element.hidden === la) {
+        element.hidden = !la;
+        [vu, choisie, prochain] = ['', null, 0];
+      }
+      if (!la || maintenant < prochain || appui) return;
+      prochain = maintenant + 500;
+      const f = lireFile(s.partie.etat);
+      if (!f) return s.montrerFile(false);
+      const arrondi = (x?: number): number | undefined => x && Math.round(x * 100);
+      const cle = JSON.stringify([f.maintenant.nom, f.maintenant.avant, arrondi(f.maintenant.part), [...f.ensuite, ...f.apres].map((l) => [l.cle, l.nom, l.detail, l.rang, arrondi(l.part)]), f.mobile, choisie]);
+      arreter.hidden = !f.ordres;
+      if (cle === vu) return;
+      vu = cle;
+      const haut = corps.scrollTop;
+      peintre.oublier(corps);
+      corps.replaceChildren(dessinerFile((id) => imageRessource(peintre, id), f, { agir, voir: o.voir, choisie, choisir(c) { choisie = c; prochain = 0; appui = false; } }));
+      corps.scrollTop = haut;
+    },
+  };
+}

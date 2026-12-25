@@ -38,6 +38,8 @@ export const AVIS_MAX = 12;
 export const TRAVAUX_A_CONFIER: readonly GenreTravail[] = ['abattre', 'enlever_rocher', 'becher', 'semer', 'apporter_graines', 'desherber', 'recolter', 'cueillir', 'batir', 'apporter_materiaux', 'ranger', 'garnir_feu', 'glaner', 'debroussailler', 'arracher_souche'];
 /** À y ajouter quand on creuse la montagne (`activerMontagne`). */
 export const TRAVAUX_ROCHE: readonly GenreTravail[] = ['creuser', 'prospecter', 'tailler'];
+/** À y ajouter quand on creuse la terre (`activerTerrassement`). */
+export const TRAVAUX_TERRE: readonly GenreTravail[] = ['creuser_terre', 'remblayer'];
 /** Des bouquets tout prêts, pour l'écran. */
 export const BOUQUETS: readonly { id: string; nom: string; travaux: readonly GenreTravail[] }[] = [
   { id: 'bois', nom: 'Couper du bois', travaux: ['abattre', 'ranger'] },

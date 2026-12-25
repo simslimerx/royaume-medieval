@@ -313,6 +313,8 @@ const MOTS_PROPRES: Readonly<Record<string, string>> = {
   granit: 'roche pierre', calcaire: 'roche pierre', gres_rouge: 'roche pierre',
   gravier: 'cour dehors', paves: 'pavé cour parvis dehors',
   chat: 'animal compagnon adopter', chien: 'animal compagnon adopter', cage_oiseau: 'animal', instrument: 'musique', harpe: 'musique instrument',
+  garde_feu: 'foyer cheminée fer bûche', chaudron_cuivre: 'cuisine marmite foyer', mortier_bronze: 'cuisine épice herbe pilon', pichets_etain: 'boisson vin bière vaisselle', vaisselier_etain: 'vaisselle assiette étagère', evier_gres: 'eau laver pierre',
+  coutellerie_acier: 'cuisine couteau', miroir_argent: 'glace console', gueridon_marbre: 'petite table ronde', cheminee_calcaire: 'foyer âtre pierre chauffer', aiguiere_argent: 'bassin laver eau argenterie', nef_or: 'navire bateau orfèvrerie',
   ruche_paille: 'abeille miel cire', ruche_tronc: 'abeille miel cire', rucher_planches: 'ruche abeille miel cire', petite_serre: 'légume verre', grande_serre: 'légume verre',
   cerf: 'animal', biche: 'animal', lapin: 'animal', renard: 'animal', sanglier: 'animal', oiseau: 'animal', canard: 'animal', poisson: 'animal',
   ruines: 'lieu', vieux_pont: 'lieu', cercle_pierres: 'lieu', grotte: 'lieu', cascade: 'lieu', arbre_ancien: 'lieu', source: 'lieu', tour_effondree: 'lieu', affleurement: 'rocher',

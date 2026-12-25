@@ -54,7 +54,7 @@ export const HEURES_AVANCE = 1.5;
 /** Ressources que l'on n'a pas : où en trouver. */
 export const OU_TROUVER: Readonly<Partial<Record<IdRessource, string>>> = {
   bois: 'abats un arbre ou ramasse des branches', pierre: 'casse un rocher ou ramasse des pierres', paille: 'coupe des herbes hautes, des fougères ou des roseaux, ou moissonne du blé', osier: 'coupe-en dans les roseaux ou au bord de l’eau', argile: 'ramasse-en au bord de l’eau',
-  sable: 'ramasse-en au bord de l’eau', graines_plants: 'ramasse-en dans les herbes hautes', legumes: 'cultive un champ de légumes', ble: 'cultive un champ de blé',
+  planches: 'il les scie lui-même, trois dans deux bûches', sable: 'ramasse-en au bord de l’eau', graines_plants: 'ramasse-en dans les herbes hautes', legumes: 'cultive un champ de légumes', ble: 'cultive un champ de blé',
 };
 
 export interface FicheAbri {
@@ -74,6 +74,8 @@ export const ABRIS: Readonly<Record<string, FicheAbri>> = {
 export const RECETTES_OBJETS: Readonly<Record<string, Recette>> = {
   babillard: { materiaux: { bois: 5 }, jours: 0.75, metier: 'charpentier' },
   epouvantail: { materiaux: { bois: 2, paille: 1 }, jours: 0.4, metier: 'paysan' },
+  // On y répare les outils deux fois plus vite (`outils.ts`).
+  meule_affuter: { materiaux: { bois: 4, pierre: 3 }, jours: 1, metier: 'paysan' },
 };
 
 /** Outils : heures d'usage avant la casse, efficacité ; fabrication d'un outil de bois. */
@@ -85,6 +87,13 @@ export const OUTILS = {
   alerte: 0.8,
 };
 
+/** Un paysan scie ses planches lui-même, lentement et avec de la perte (décision du créateur) : trois planches là où la scierie en tire quatre, et sa main est moins sûre (`SANS_METIER`). */
+export const SCIAGE = { bois: 2, planches: 4, sansMetier: 3, heures: 2 };
+/** Un ouvrage simple se cheville : une demi-bûche à la place d'un clou, que personne ne sait encore forger. */
+export const CHEVILLES = 0.5;
+/** Pour chaque poste d'une maison, le modèle que l'on peut toujours faire seul, et comment le dire. */
+export const MODELES_SIMPLES = { mur: 'bois', cloison: 'bois', toit: 'chaume', sol: 'terre_battue', porte: 'porte_planches', fenetre: 'volet_bois' } as const;
+export const NOMS_SIMPLES = { mur: 'des murs de bois', cloison: 'des murs de bois', toit: 'un toit de chaume', sol: 'un sol en terre battue', porte: 'une porte de planches', fenetre: 'des volets de bois' } as const;
 /** Ce qui se bâtit au mètre ou au mètre carré (`activerOuvrages`). Part des heures de la recette, par famille : comme pour les maisons, on va plus vite que ne le comptent les prix de l'artisan. */
 export const OUVRAGES = {
   rythme: { mur: RYTHME_MAISON, porte: RYTHME_MAISON, fenetre: RYTHME_MAISON, trace: 0.25, portail: 0.25, pont: 0.35, tablier: 0.2, sol: 0.2 } as Readonly<Record<string, number>>,
@@ -100,10 +109,6 @@ export const OUVRAGES = {
   cases: 4,
   /** On n'apporte que de quoi travailler tant d'heures : le tas suit l'ouvrage. */
   tranche: 10,
-  /** Un pont de bois se cheville : des bûches à la place des clous, que personne ne sait encore forger. */
-  chevilles: 0.5,
-  /** Un paysan scie ses planches lui-même, lentement (décision du créateur) : la recette de la scierie, en une fois et demie plus de temps sans le métier. */
-  sciage: { bois: 2, planches: 4, heures: 2, sansMetier: 1.5 },
   /** Jours pour qu'une haie plantée arrête quelqu'un. */
   haie: 10,
 } as const;

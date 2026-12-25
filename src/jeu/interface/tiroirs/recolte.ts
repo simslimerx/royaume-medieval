@@ -50,7 +50,7 @@ export function tiroirRecolte(s: Session, peintre: Peintre): Contenu {
     rafraichir() {
       const lue = s.recolte.lire();
       if (!lue) return;
-      // On lit ici ; on agit avec la barre roulante. Seuls ses propres besoins gardent leurs boutons, sous ses jauges.
+      // On lit ici ; on agit avec le petit menu. Seuls ses propres besoins gardent leurs boutons, sous ses jauges.
       const vue = lue.jauges ? lue : { ...lue, lignes: [] };
       contenu.titre = vue.titre;
       montrerTete(vue);

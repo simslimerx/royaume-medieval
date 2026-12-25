@@ -3,10 +3,10 @@ import { ficheExterieur } from '../../donnees/exterieur';
 import type { ObjetScene } from '../../rendu/contrat';
 import type { Boite } from '../../rendu/formes';
 import { RAMASSAGE } from '../../simulation/donnees/travaux';
-import { creerArbreCouche, creerArbreEntame, creerBaiesDeBuisson, creerBaluchon, creerBranchesAuSol, creerEtabli, creerHutte, creerPierresAuSol, creerRocherExploite, creerSouche, creerTasAuSol, creerTerreNue } from '../../rendu/chantiers';
+import { creerArbreCouche, creerArbreEntame, creerBaiesDeBuisson, creerBaluchon, creerBranchesAuSol, creerEtabli, creerHalteMarchand, creerHutte, creerPierresAuSol, creerRocherExploite, creerSouche, creerTasAuSol, creerTerreNue } from '../../rendu/chantiers';
 import { essenceDe } from '../../rendu/chantiers/abattage';
 import { placer } from '../../rendu/volume';
-import { boiteChariot, objetsCaravane } from './caravane-dessin';
+import { boiteChariot, objetsCaravane, piecesATerre } from './caravane-dessin';
 import type { SujetRecolte } from './sujets';
 
 /** Dessins de ce que laisse le travail (voir `recolte.ts`). À part : l'ouvrier n'a pas besoin de la simulation. */
@@ -35,6 +35,8 @@ export function boiteRecolte(s: SujetRecolte): Boite {
     case 'hutte': return carre(1.95 * k);
     case 'etabli': return carre(1.4);
     case 'caravane': return boiteChariot(s.angle);
+    case 'pieces': return carre(2.7);
+    case 'halte': return carre(3.1);
     case 'branches': return carre(couronneDe(s.type) * 1.2 + 0.6);
     case 'pierres': return carre(rocherDe(s).rayon * 1.12 + 0.65);
     case 'baies': return carre(couronneDe(s.type) * 0.62 + 0.25);
@@ -48,6 +50,9 @@ const rocherDe = (s: { type: string; modele: number }): { rayon: number; hauteur
   const f = ROCHERS[s.type as keyof typeof ROCHERS]?.modeles ?? ROCHERS.rocher_sauvage.modeles;
   return f[s.modele % f.length]!;
 };
+
+/** Place de la toile, puis de la charrette, autour du centre de la halte. */
+export const BOITES_HALTE: readonly Boite[] = [{ x0: -2.3, y0: -2, x1: 2.95, y1: 1.9 }, { x0: -2.5, y0: -3.1, x1: 0.3, y1: 0.3 }];
 
 /** Le dessin, autour de l'origine. Chez l'ouvrier. */
 export function objetsRecolte(s: SujetRecolte): ObjetScene[] {
@@ -69,7 +74,9 @@ export function objetsRecolte(s: SujetRecolte): ObjetScene[] {
     case 'baluchon': return creerBaluchon(s.graine, s.part);
     case 'hutte': return poser(creerHutte(s.graine, { avancement: s.part, modele: s.modele }), s.angle);
     case 'etabli': return creerEtabli(s.graine);
-    // L'âne, qui bouge, est peint à part (`aneDeCaravane`).
+    // Les ânes, qui bougent, sont peints à part (`aneDeCaravane`, `aneDuMarchand`).
+    case 'halte': return creerHalteMarchand(s.graine).slice(0, 2);
+    case 'pieces': return piecesATerre(s.type, s.graine);
     case 'caravane': return poser(objetsCaravane(s.type, s.graine).slice(0, 1), s.angle, 1);
     case 'branches': return poser(creerBranchesAuSol(s.graine, { reste: s.part / RAMASSAGE.bois, rayon: couronneDe(s.type), essence: s.type }), s.angle);
     // La teinte du rocher vient du nom qu'il porte dans `preparer`.

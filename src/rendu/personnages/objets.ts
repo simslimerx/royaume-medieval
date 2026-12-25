@@ -1,4 +1,4 @@
-import { type P, type Pinceau, type Teinte, ENCRE, M, aplat, dans, piece, plaque, points, rond, teinte, tige, traits } from './pinceaux';
+import { type MatiereOutil, type P, type Pinceau, type Teinte, ENCRE, M, aplat, dans, piece, plaque, points, rond, teinte, tige, traits } from './pinceaux';
 import type { Objet } from './roles';
 
 /** Outils, charges et attributs, vus du dessus. */
@@ -37,18 +37,20 @@ const PLUMES_N = teinte('#8f4326');
 const CIRE = teinte('#f1dc9c', 0.7);
 const PAIN = teinte('#c98a42');
 const GOURDE = teinte('#d39a4a');
+const ROTI = teinte('#b9682c');
+const PELAGE = teinte('#a58358');
 const SOUPE = teinte('#c98d3f');
 
 const ligne = (b: Pinceau, x0: number, y0: number, x1: number, y1: number, w: number, t: Teinte): void => tige(b, [[x0, y0], [x1, y1]], w, t);
 
 /** Un fer au bout d'un manche de longueur `l`. */
 const outil = (l: number, w: number, bois: Teinte, fer: (b: Pinceau) => void) => (b: Pinceau, k: number): void => {
-  ligne(b, -0.09 * Math.sign(k || 1), 0, l * k, 0, w, bois);
+  ligne(b, -0.09 * Math.sign(k || 1), 0, l * k, 0, w, b.outil?.manche ?? bois);
   dans(b, l * k, 0, k < 0 ? Math.PI : 0, () => fer(b));
 };
 const lame = (b: Pinceau, pts: readonly P[], fil: readonly (readonly number[])[], t: Teinte = M.fer): void => {
-  piece(b, pts, t, 0.7);
-  traits(b, fil, 'rgba(240,244,250,0.85)', 0.014);
+  piece(b, pts, b.outil?.tete ?? t, 0.7);
+  traits(b, fil, b.outil?.fil ?? 'rgba(240,244,250,0.85)', 0.017);
 };
 
 function osier(b: Pinceau, rx: number, ry: number, dedans: Teinte): void {
@@ -97,21 +99,21 @@ export const OBJETS: Readonly<Record<Objet, FicheObjet>> = {
   hache: {
     place: 'epaule',
     ombre: [0, 0, 0.55, 0, 0.05, 1],
-    dessin: outil(0.56, 0.032, M.manche, (b) => lame(b, [[-0.05, -0.04], [0.04, -0.04], [0.045, 0.03], [0.09, 0.15], [0, 0.175], [-0.09, 0.15], [-0.045, 0.03]], [[-0.07, 0.148, 0, 0.168, 0.07, 0.148]])),
+    dessin: outil(0.56, 0.032, M.manche, (b) => lame(b, [[-0.055, -0.045], [0.045, -0.045], [0.05, 0.03], [0.105, 0.16], [0, 0.195], [-0.105, 0.16], [-0.05, 0.03]], [[-0.085, 0.158, 0, 0.186, 0.085, 0.158]])),
   },
   pic: {
     place: 'epaule',
     ombre: [0, 0, 0.52, 0, 0.05, 1],
     dessin: outil(0.53, 0.034, M.manche, (b) => lame(b, [[0.045, 0], [0.03, 0.12], [-0.045, 0.24], [-0.05, 0.22], [-0.035, 0.1], [-0.045, 0], [-0.035, -0.1], [-0.05, -0.22], [-0.045, -0.24], [0.03, -0.12]], [[0.02, -0.1, 0.03, 0, 0.02, 0.1]])),
   },
-  marteau: { place: 'bas', dessin: outil(0.26, 0.032, M.manchePale, (b) => lame(b, plaque(0, 0.01, 0.08, 0.17), [[-0.015, -0.05, -0.015, 0.07]])) },
+  marteau: { place: 'bas', dessin: outil(0.26, 0.032, M.manchePale, (b) => lame(b, plaque(0, 0.01, 0.095, 0.195), [[-0.02, -0.06, -0.02, 0.08], [0.045, 0.085, -0.045, 0.085]])) },
   maillet: { place: 'bas', dessin: outil(0.24, 0.03, M.manche, (b) => piece(b, plaque(0, 0, 0.1, 0.17), M.manchePale, 0.7)) },
   beche: {
     place: 'epaule',
     ombre: [0, 0, 0.55, 0, 0.05, 1],
     dessin: outil(0.5, 0.032, M.manchePale, (b) => {
-      piece(b, plaque(0.08, 0, 0.21, 0.17), M.ferNoir, 0.7);
-      traits(b, [[0.165, -0.06, 0.165, 0.06]], '#dfe3ea', 0.02);
+      piece(b, plaque(0.08, 0, 0.21, 0.17), b.outil?.tete ?? M.ferNoir, 0.7);
+      traits(b, [[0.165, -0.06, 0.165, 0.06]], b.outil?.fil ?? '#dfe3ea', 0.02);
     }),
   },
   fourche: {
@@ -246,6 +248,30 @@ export const OBJETS: Readonly<Record<Objet, FicheObjet>> = {
       points(b, [[0.22, 0.01], [-0.35, 0.02]], 0.016, M.manche.o);
     },
   },
+  chevron: {
+    place: 'charge',
+    ombre: [-0.66, 0, 0.66, 0, 0.1, 1.3],
+    dessin(b) {
+      tige(b, [[-0.64, 0.01], [0.64, 0.01]], 0.095, M.aubier, { plat: true });
+      traits(b, [[-0.55, 0, 0, -0.015, 0.55, 0], [-0.3, 0.035, 0.1, 0.025, 0.5, 0.035]], M.aubier.t, 0.01);
+      for (const x of [-0.65, 0.65]) piece(b, plaque(x, 0.01, 0.03, 0.095), M.manche, 0.3, b.ep * 0.7);
+      // Le tenon taillé au bout.
+      traits(b, [[0.52, -0.03, 0.52, 0.05]], M.manche.o, 0.018);
+    },
+  },
+  plat: {
+    place: 'bras',
+    ombre: [0.07, -0.06, 0.07, 0.06, 0.26, 0.9],
+    dessin(b) {
+      piece(b, rond(0.08, 0, 0.17, 0.225), M.fer, 0.5);
+      piece(b, rond(0.08, 0, 0.13, 0.185), M.farine, 0.3, b.ep * 0.5);
+      // Volaille rôtie, racines et herbes.
+      piece(b, [[0.16, 0], [0.13, 0.07], [0.05, 0.095], [-0.01, 0.05], [-0.01, -0.05], [0.05, -0.095], [0.13, -0.07]], ROTI, 1, b.ep * 0.8);
+      for (const q of [-1, 1]) piece(b, rond(0.06, q * 0.085, 0.045, 0.024, q * 0.5), ROTI, 0.9, b.ep * 0.6);
+      for (const [x, y] of [[0.15, 0.12], [0.02, 0.145], [0.03, -0.14]] as const) piece(b, rond(x, y, 0.028), M.orange, 1, b.ep * 0.5);
+      points(b, [[0.15, -0.12], [0.1, -0.15], [0.08, 0.15]], 0.02, M.verdure.c);
+    },
+  },
   tonneau: {
     place: 'bras',
     ombre: [0.05, 0, 0.05, 0, 0.36, 0.9],
@@ -305,6 +331,22 @@ export const OBJETS: Readonly<Record<Objet, FicheObjet>> = {
       r(0, 0.01, 0.06, M.bleu);
       r(0.13, -0.02, -0.05, M.orange);
       r(0.065, 0, 0.02, M.pourpre);
+    },
+  },
+  seau_vide: { place: 'bas', ombre: [0, 0.02, 0, 0.02, 0.22, 0.4], dessin: (b) => seau(b, M.ecorce) },
+  pelle: {
+    place: 'epaule',
+    ombre: [0, 0, 0.6, 0, 0.06, 1],
+    dessin(b, k) {
+      const t = b.outil?.tete ?? M.fer;
+      // Poignée en T, manche, puis le fer arrondi, creux et pointu.
+      ligne(b, -0.13 * Math.sign(k || 1), -0.05, -0.13 * Math.sign(k || 1), 0.05, 0.03, b.outil?.manche ?? M.manche);
+      ligne(b, -0.12 * Math.sign(k || 1), 0, 0.46 * k, 0, 0.034, b.outil?.manche ?? M.manchePale);
+      dans(b, 0.46 * k, 0, k < 0 ? Math.PI : 0, () => {
+        piece(b, [[0.23, 0], [0.17, 0.07], [0.09, 0.1], [-0.015, 0.1], [-0.03, 0], [-0.015, -0.1], [0.09, -0.1], [0.17, -0.07]], t, 0.8);
+        traits(b, [[0, 0, 0.1, 0]], t.t, 0.022);
+        traits(b, [[0.1, 0.082, 0.19, 0.05, 0.208, 0], [0.1, -0.082, 0.19, -0.05, 0.208, 0]], b.outil?.fil ?? 'rgba(240,244,250,0.85)', 0.017);
+      });
     },
   },
   seau: { place: 'bas', ombre: [0, 0.02, 0, 0.02, 0.22, 0.4], dessin: (b) => seau(b, M.eau) },
@@ -505,6 +547,32 @@ export const OBJETS: Readonly<Record<Objet, FicheObjet>> = {
     },
   },
   poissons: {
+    place: 'gauche',
+    dessin(b) {
+      // Trois poissons enfilés par les ouïes sur un jonc.
+      tige(b, [[-0.03, 0.03], [0.05, -0.16], [0.17, -0.13]], 0.018, M.verdure, { ep: b.ep * 0.7 });
+      poisson(b, 0.05, -0.02, -2.2);
+      poisson(b, 0.11, -0.06, -2.5);
+      poisson(b, 0.17, -0.06, -2.85);
+      piece(b, rond(0, 0, 0.02), M.verdure, 0.6, b.ep * 0.6);
+    },
+  },
+  lapin: {
+    place: 'gauche',
+    ombre: [0.02, 0, 0.18, -0.03, 0.12, 0.6],
+    dessin(b) {
+      // Tenu par les pattes de derrière, la tête en bas.
+      dans(b, 0, 0, -0.35, () => {
+        for (const q of [-1, 1]) tige(b, [[-0.02, q * 0.012], [0.07, q * 0.045]], 0.026, PELAGE, { ep: b.ep * 0.8 });
+        piece(b, [[0.24, 0], [0.19, 0.055], [0.1, 0.075], [0.03, 0.04], [0.02, 0], [0.03, -0.04], [0.1, -0.075], [0.19, -0.055]], PELAGE, 1);
+        piece(b, rond(0.045, 0, 0.028), M.farine, 0.8, b.ep * 0.6);
+        for (const q of [-1, 1]) piece(b, [[0.3, q * 0.02], [0.37, q * 0.055], [0.41, q * 0.07], [0.37, q * 0.025], [0.31, q * 0.005]], PELAGE, 0.5, b.ep * 0.8);
+        piece(b, rond(0.275, 0, 0.048, 0.04), PELAGE, 0.9);
+        for (const q of [-1, 1]) tige(b, [[0.18, q * 0.05], [0.23, q * 0.085]], 0.02, PELAGE, { ep: b.ep * 0.7 });
+      });
+    },
+  },
+  bourriche: {
     place: 'gauche',
     dessin(b) {
       dans(b, 0.02, -0.02, 0, () => {
@@ -756,6 +824,24 @@ export const OBJETS: Readonly<Record<Objet, FicheObjet>> = {
     },
   },
 };
+
+/** Qualités d'outil, sous les mêmes noms que les règles (`IdQualite`). */
+export type QualiteOutil = 'bois' | 'fer' | 'bronze' | 'acier' | 'mithril' | 'runite';
+const matiere = (tete: string, fil: string, manche: string, contraste = 1.1): MatiereOutil => ({ tete: teinte(tete, contraste), fil, manche: teinte(manche) });
+/** Mêmes couleurs que les outils du catalogue (`src/rendu/outils/matieres.ts`). */
+const MATIERES: Readonly<Record<QualiteOutil | 'pierre', MatiereOutil>> = {
+  bois: matiere('#a5713f', '#ecca90', '#bd9160'),
+  pierre: matiere('#9b958c', '#dcd6ca', '#bd9160'),
+  fer: matiere('#686b76', '#b4b9c3', '#a9794a', 1.2),
+  bronze: matiere('#c08a3e', '#f7dc94', '#9c6b3f', 1.2),
+  acier: matiere('#aeb8c4', '#fbfdff', '#9c6b3f', 1.2),
+  mithril: matiere('#dcebea', '#ffffff', '#d3b482', 0.9),
+  runite: matiere('#3d4a6e', '#7fb2ee', '#6b4632', 1.2),
+};
+/** Un outil de premier rang est de pierre liée s'il frappe, de bois dur s'il racle. */
+export const matiereOutil = (o: Objet, q: QualiteOutil): MatiereOutil => MATIERES[q === 'bois' && (o === 'hache' || o === 'pic' || o === 'marteau') ? 'pierre' : q];
+/** Les cinq outils du jeu, et la bêche : seuls ceux-là changent de matière. */
+export const OUTILS_A_QUALITE: ReadonlySet<Objet> = new Set<Objet>(['hache', 'pelle', 'beche', 'faux', 'pic', 'marteau']);
 
 type Tenue = readonly [x: number, y: number, coude: number];
 /** Pour chaque façon de porter : point d'ancrage, direction, étage de dessin, et les mains qu'elle occupe. */

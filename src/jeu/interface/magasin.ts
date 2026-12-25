@@ -68,9 +68,12 @@ export class Partie {
       this.h = avant;
       return false;
     }
+    this.gestes++;
     this.changer();
     return true;
   }
+  /** Gestes de construction validés depuis l'ouverture. */
+  gestes = 0;
   /** Applique et sauvegarde ce qui n'est pas de la construction (ouvrir une porte, la barrer) : « Annuler » n'y touche pas. */
   vivre(etat: EtatJeu): void {
     if (etat === this.etat) return;

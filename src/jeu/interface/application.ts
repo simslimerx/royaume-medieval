@@ -32,6 +32,7 @@ import { type OngletRoyaume, type PageRoyaume, type SujetGens, type VueLettre, c
 import { type NomTiroir, Session } from './session';
 import { maisonEnPieces } from './caravane';
 import { creerRouleau } from './rouleau';
+import { creerCarteFile } from './carteFile';
 import { creerOrdres } from './ordres';
 import { creerDebuts } from './debuts';
 import { creerVie } from './vie';
@@ -43,6 +44,9 @@ import { tiroirRecolte } from './tiroirs/recolte';
 import { creerTiroir } from './tiroirs/tiroir';
 
 /** Assemble la page du jeu : la carte, les barres, les tiroirs, et tout ce qui les relie. */
+/** Hors de Construire, Annuler reste proposé tant de temps après un geste (ms). */
+const ANNULER_ENCORE = 10_000;
+
 export interface Application {
   session: Session;
   moteur: MoteurJeu;
@@ -315,6 +319,11 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   } }) : null;
   if (vie) barres.annonces.prepend(vie.messages);
   const rouleau = creerRouleau(s, peintre);
+  const carteFile = creerCarteFile(s, peintre, { voir(ou) {
+    s.montrerFile(false);
+    s.camera.approcher({ x0: ou.x - 3, y0: ou.y - 3, x1: ou.x + 3, y1: ou.y + 3 }, ECHELLE_VOIR);
+    s.version++;
+  } });
   const ordres = creerOrdres(s);
   barres.annonces.prepend(ordres.element);
   const tiroir = creerTiroir(() => {
@@ -323,7 +332,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   });
 
   // On trace avec ce que porte la caravane : murs de bois, plancher, toit de chaume.
-  if (maisonEnPieces(partie.etat)) s.materiaux = { mur: 'bois', sol: 'bois', toit: 'chaume' };
+  if (maisonEnPieces(partie.etat)) s.materiaux = { mur: 'bois', toit: 'chaume' };
 
   // ── Invitation sur un terrain vide
   const poser = (type: string, onglet: 'jardin' | 'meubler') => (): void => {
@@ -332,7 +341,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     s.prendre({ genre: onglet === 'jardin' ? 'exterieur' : 'meuble', type, modele: 0 });
   };
   // Sur la carte, on arrive avec son baluchon : un abri, un feu, de quoi manger, dans cet ordre.
-  const premiersPas = s.surLaCarte ? creerDebuts(s, { abri: poser('hutte_branches', 'jardin'), feu: poser('foyer', 'meubler'), champ: () => s.prendreChamp('legumes'), commander: () => commandes['outil.agir']!(), tracer: () => s.prendreMur(), maison: () => s.prendreMaison() }) : null;
+  const premiersPas = s.surLaCarte ? creerDebuts(s, { abri: poser('hutte_branches', 'jardin'), lit: () => s.prendreLit(), feu: poser('foyer', 'meubler'), champ: () => s.prendreChamp('legumes'), commander: () => commandes['outil.agir']!(), tracer: () => s.prendreMur(), maison: () => s.prendreMaison() }) : null;
   const invite = premiersPas?.panneau
     ?? h('div', 'invite', h('p', '', 'Trace tes murs de coin en coin : quand ils se referment, c’est une maison.'), bouton('principal', () => s.prendreMur(), 'Tracer des murs'), bouton('principal', () => s.ouvrir('plans'), 'Poser une maison toute faite'));
   if (!s.surLaCarte && partie.vide && !dejaVu('royaume-conseil-terrain')) invite.append(h('p', 'conseil si-doigt', 'Écarte deux doigts pour zoomer.'), h('p', 'conseil si-clavier', 'Tourne la molette pour zoomer.'));
@@ -361,7 +370,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   if (premiersPas) canvas.addEventListener('pointerdown', premiersPas.replier);
 
   const calque = creerCalque(s, mouvementReduit);
-  racine.append(canvas, calque.element, barres.haut, ...(vie ? [vie.jauges] : []), ...(premiersPas ? [premiersPas.pastille] : []), barres.annonces, invite, bas, diagnostic, ecriture.element, rouleau.element);
+  racine.append(canvas, calque.element, barres.haut, ...(vie ? [vie.jauges] : []), ...(premiersPas ? [premiersPas.pastille] : []), barres.annonces, invite, bas, diagnostic, ecriture.element, carteFile.element, rouleau.element);
   etiqueterTout(racine, detecteur.mode);
 
   const moteur = creerMoteur(canvas);
@@ -543,13 +552,30 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       return !s.peutRevenir;
     },
   };
+  // Annuler et Refaire défont la construction : ils n'ont leur place qu'en Construire. Juste après un geste, Annuler reste un moment.
+  let batis = partie.gestes;
+  let annulerJusqua = 0;
+  const montrerAnnuler = (): void => {
+    const la = performance.now();
+    if (partie.gestes !== batis) {
+      batis = partie.gestes;
+      annulerJusqua = Infinity;
+    }
+    // Le temps compte à partir du retour en Regarder ou en Agir.
+    if (s.visite && annulerJusqua === Infinity) annulerJusqua = la + ANNULER_ENCORE;
+    const encore = la < annulerJusqua && s.peutAnnuler && !s.peutRefaire;
+    const cachees = s.visite && (s.surLaCarte ? !encore : !s.peutAnnuler && !s.peutRefaire);
+    barres.haut.classList.toggle('sans-annuler', cachees);
+    barres.haut.classList.toggle('annuler-seul', s.visite && s.surLaCarte && encore);
+    if (!s.visite && annulerJusqua !== Infinity) annulerJusqua = 0;
+  };
   const rafraichir = (): void => {
     racine.dataset.outil = s.outil;
     if (s.main?.genre === 'mur') indiquerMur();
     else racine.querySelector('.indication')?.remove();
     barres.rafraichir();
     barres.haut.classList.toggle('avec-bande', !!bande && !bande.element.hidden);
-    barres.haut.classList.toggle('sans-annuler', s.visite && !s.peutAnnuler && !s.peutRefaire);
+    montrerAnnuler();
     if (s.ecriture && !vueAvantEcriture) vueAvantEcriture = { ...s.camera.vue };
     ecriture.rafraichir();
     racine.classList.toggle('ecrit', !!s.ecriture);
@@ -559,7 +585,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     }
     // Un tiroir lié à une chose se referme avec elle.
     const c = s.selection.cible;
-    if ((s.tiroir === 'ouverture' && c?.genre !== 'ouverture') || (s.tiroir === 'teinte' && c?.genre !== 'meuble' && c?.genre !== 'exterieur') || (s.tiroir === 'sol' && c?.genre !== 'piece') || (s.tiroir === 'mur' && !(c && 'maisonId' in c)) || ((s.tiroir === 'toit' || s.tiroir === 'battants') && !(c && 'maisonId' in c)) || (s.tiroir === 'plus' && c?.genre !== 'piece' && c?.genre !== 'maison' && c?.genre !== 'ouverture') || (s.tiroir === 'portail' && !s.selection.portail) || (s.tiroir === 'modele' && !s.main) || (s.tiroir === 'outilMur' && s.main?.genre !== 'mur') || (s.tiroir === 'outilSol' && s.main?.genre !== 'sol')) s.tiroir = null;
+    if ((s.tiroir === 'ouverture' && c?.genre !== 'ouverture') || (s.tiroir === 'teinte' && c?.genre !== 'meuble') || (s.tiroir === 'sol' && c?.genre !== 'piece') || (s.tiroir === 'mur' && !(c && 'maisonId' in c)) || ((s.tiroir === 'toit' || s.tiroir === 'battants') && !(c && 'maisonId' in c)) || (s.tiroir === 'plus' && c?.genre !== 'piece' && c?.genre !== 'maison' && c?.genre !== 'ouverture') || (s.tiroir === 'portail' && !s.selection.portail) || (s.tiroir === 'modele' && !s.main) || (s.tiroir === 'outilMur' && s.main?.genre !== 'mur') || (s.tiroir === 'outilSol' && s.main?.genre !== 'sol')) s.tiroir = null;
     let contenu: Contenu | null = null;
     if (s.tiroir) {
       contenu = contenus.get(s.tiroir) ?? creerContenu(s.tiroir);
@@ -601,11 +627,17 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       rafraichir();
     }
     barres.battre();
+    if (annulerJusqua && annulerJusqua !== Infinity && performance.now() >= annulerJusqua) {
+      annulerJusqua = 0;
+      montrerAnnuler();
+      mesurer();
+    }
     miniCarte?.suivre();
     pastille?.suivre(performance.now());
     vie?.suivre(performance.now());
     rouleau.suivre();
     fluidite.suivre(performance.now());
+    carteFile.suivre(performance.now());
     souris.suivre();
     if (s.tiroir === 'menu') contenus.get('menu')?.rafraichir();
     const nuit = nuitDe();

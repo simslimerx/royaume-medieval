@@ -123,13 +123,13 @@ export interface Pont {
 export interface Horloge {
   heure: number; // 0..24
   /** 0 = en pause ; 1 = une journée en `DUREE_JOUR_S` secondes réelles ; 2 et 3 = plus vite. */
-  vitesse: 0 | 1 | 2 | 3;
+  vitesse: 0 | 1 | 2 | 3 | 5;
   /** Jours entiers écoulés depuis le début de la partie (partie sur la carte). Absent en Atelier : pas de calendrier. */
   jour?: number;
 }
 
 /** Durée réelle d'une journée de jeu à la vitesse 1, en secondes. */
-export const DUREE_JOUR_S = 240;
+export const DUREE_JOUR_S = 480;
 
 /**
  * Ensemble de cases d'une grille. `lignes[y]` donne les plages occupées de la ligne : [début, fin exclue, début, fin exclue…],

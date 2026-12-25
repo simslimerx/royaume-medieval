@@ -1,4 +1,4 @@
-import { type GenreMur, type ResultatDetaille, basculerBattant, battantDe, boiteTerrain, changerTexte, contourCible, contourMaison, batiDe, contourMur, contourNature, debroussailler, lieuxDecouverts, maisonDe, maisonDePancarte, memeCible, memeTouche, mursSous, natureSous, pancartesDe, poigneesMurs, quoiSous, segmentsMur, versMonde } from '../../modele';
+import { type GenreMur, type ResultatDetaille, basculerBattant, battantDe, boiteTerrain, changerTexte, contourCible, contourMaison, batiDe, contourMur, contourNature, debroussailler, lieuxDecouverts, maisonDe, maisonDePancarte, memeCible, memeTouche, mursSous, natureSous, pancartesDe, pieceSous, poigneesMurs, quoiSous, segmentsMur, versMonde } from '../../modele';
 import { projeter } from '../../modele/geometrie';
 import type { Vec } from '../../rendu/contrat';
 import { type Boite, boite } from '../../rendu/formes';
@@ -6,8 +6,9 @@ import type { Affichage, Cible, CibleNature, EtatJeu, Marque, ZonePeinte } from 
 import { seuilsVueLointaine } from '../moteur/camera';
 import { AttenteToits } from './attenteToits';
 import { CameraJeu } from './camera';
-import { LIT_CARAVANE } from '../../simulation/donnees/caravane';
+import { LIT_CARAVANE, PIECES } from '../../simulation/donnees/caravane';
 import { premiereMaison } from './devis';
+import { type ChoixSol, avecPlancher } from './plancher';
 import { Roulette } from './roulette';
 import { Dictee } from './dictee';
 import type { DeuxDoigts, EcouteurGestes } from './gestes';
@@ -18,7 +19,7 @@ import type { SujetGens } from './royaume/outils';
 import { Recolte } from './recolte';
 import { batir } from './outils/batir';
 import { type CibleAgir } from './fiches';
-import { besoinsActifs, estCouverte, estFait } from './lectures';
+import { besoinsActifs, caravane, estCouverte, estFait } from './lectures';
 import { Brosse, type ModeSol } from './outils/brosse';
 import { deplacer } from './outils/deplacer';
 import { jardin } from './outils/jardin';
@@ -114,6 +115,10 @@ export class Session implements EcouteurGestes {
   aimant = true;
   /** Derniers matériaux choisis : les prochaines pièces les reprennent. */
   materiaux: { sol?: string; mur?: string; toit?: string } = {};
+  /** Le sol d'une maison tracée quand le joueur n'en a pas choisi : le plancher de la caravane tant qu'il y en a, sinon celui du modèle. */
+  get solTrace(): string | undefined {
+    return this.materiaux.sol ?? (this.vit && (caravane(this.partie.etat)?.reste.plancher ?? 0) >= 1 ? 'bois' : undefined);
+  }
   /** Derniers modèles de porte et de fenêtre choisis : les prochaines les reprennent. */
   readonly styles: { porte: string; fenetre: string } = { porte: 'porte_planches', fenetre: 'volet_bois' };
   /** Dernier portillon choisi : lui ne va que dans un muret. */
@@ -129,8 +134,18 @@ export class Session implements EcouteurGestes {
   readonly promeneur: Promeneur;
   /** Sur la carte : ce qu'on récolte, et la petite carte d'un arbre ou d'un rocher. */
   readonly recolte = new Recolte(this);
-  /** Agir : la barre roulante qui paraît quand on tient le doigt sur une chose. */
+  /** Agir : le petit menu qui paraît quand on tient le doigt sur une chose. */
   readonly roulette = new Roulette(this);
+  /** La carte « Ce que je fais » du personnage est ouverte. */
+  fileOuverte = false;
+  montrerFile(oui: boolean): void {
+    if (oui) {
+      this.roulette.fermer();
+      this.tiroir = null;
+    }
+    this.fileOuverte = oui;
+    this.version++;
+  }
   /** Dire ses ordres sur la carte : un coin choisi au doigt, ou montrer à quelqu'un quoi faire. */
   readonly dictee = new Dictee(this);
   /** Ouvre la page Royaume sur un onglet, et sur ce qui concerne quelqu'un ; fourni par la page. */
@@ -263,6 +278,7 @@ export class Session implements EcouteurGestes {
     this.entrerDans(o);
     this.dictee.oublier();
     this.roulette.fermer();
+    this.fileOuverte = false;
     this.main = null;
     this.nature = null;
     this.lue = null;
@@ -418,11 +434,33 @@ export class Session implements EcouteurGestes {
     // Le bandeau dit déjà tout : la taille, le prix et ce qui manque.
     this.prendre({ genre: 'plan', plan: m.plan });
   }
+  /** Un sol que l'on peut avoir, pour cette maison. */
+  changerPlancher(choix: ChoixSol, maisonId: string): void {
+    if (this.appliquer({ ok: true, etat: avecPlancher(this.partie.etat, maisonId, choix) }, false)) {
+      this.trace.noter();
+      this.avis(choix === 'tout' ? 'Toute la maison sera en terre battue.' : 'Le plancher de ta caravane, puis de la terre battue.');
+    }
+  }
+  /** La maison où va ce que l'on sort de la caravane se met sous les yeux. */
+  private montrerMaMaison(): void {
+    const { maisons } = this.partie.etat;
+    const m = maisons.find((x) => estCouverte(this.partie.etat, x)) ?? maisons[0];
+    const b = m && this.boiteDe({ genre: 'maison', maisonId: m.id });
+    if (b) this.camera.montrer(b);
+  }
+  /** Une porte ou une fenêtre de la caravane : reste à toucher un mur. */
+  prendreOuverture(type: 'porte' | 'fenetre'): void {
+    this.changerOnglet('batir');
+    this.ouvrir(null);
+    this.prendre({ genre: 'ouverture', type, style: PIECES[type].materiaux[0]! });
+    this.montrerMaMaison();
+  }
   /** Le lit tout monté de la caravane : il n'y a qu'à le poser. */
   prendreLit(): void {
     this.changerOnglet('meubler');
     this.ouvrir(null);
     this.prendre({ genre: 'meuble', type: LIT_CARAVANE, modele: 0, fixe: true });
+    this.montrerMaMaison();
   }
   /** Prend l'outil Mur, avec son tiroir de matériaux ; le toucher suivant pose le premier coin. */
   prendreMur(): void {
@@ -441,6 +479,7 @@ export class Session implements EcouteurGestes {
   }
   ouvrir(t: NomTiroir | null): void {
     this.tiroir = t;
+    if (t) this.fileOuverte = false;
     this.version++;
   }
   /** Montre la chose choisie au-dessus du tiroir ; appelé quand la place des barres et du tiroir est connue. */
@@ -466,7 +505,7 @@ export class Session implements EcouteurGestes {
     if (choisir) this.selection.choisir(r.cible ?? (r.maisonId && batiDe(r.etat, r.maisonId) ? { genre: 'maison', maisonId: r.maisonId } : null));
     this.selection.revalider(this.partie.etat);
     if (r.avis) this.avis(r.avis, r.bloque ? 'limite' : 'info');
-    else if (this.vit && ote(avant, r.etat)) this.avis('Démoli dans six heures de jeu : d’ici là, Annuler ne coûte rien.');
+    else if (this.vit && ote(avant, r.etat)) this.avis('Démoli dans six heures de jeu : d’ici là, Annuler ne coûte rien. Ensuite, la moitié des matériaux te revient.');
     this.trace.demander(r);
     this.rebondir();
     this.version++;
@@ -565,8 +604,9 @@ export class Session implements EcouteurGestes {
       if (toucherAvec(this, this.main, ecran)) return;
       this.main = null;
     }
-    // Toucher à côté de la barre roulante la referme, et rien d'autre.
+    // Toucher à côté du petit menu le referme, et rien d'autre.
     if (this.roulette.ouverte) return this.roulette.fermer();
+    if (this.fileOuverte) return this.montrerFile(false);
     if (this.dictee.zone) return this.dictee.toucher(ecran);
     const p = this.camera.versMonde(ecran);
     if (double && this.outil !== 'terrain') {
@@ -636,7 +676,8 @@ export class Session implements EcouteurGestes {
     const p = this.camera.versMonde(ecran);
     const visee = regarder.viser(this, ecran);
     // La chose sous le doigt, une maison finie, ou le sol nu.
-    const c = this.aRecolter(p, ecran) ?? (visee?.genre === 'maison' && this.recolte.active ? { maisonId: visee.maisonId } : null) ?? (this.camera.vue.echelle >= ECHELLE_NATURE && !visee ? this.recolte.sol(p) : null);
+    const dedans = visee || this.camera.vue.echelle < ECHELLE_NATURE ? null : pieceSous(this.partie.etat, p)?.maison.id;
+    const c = this.aRecolter(p, ecran) ?? (visee?.genre === 'maison' && this.recolte.active ? { maisonId: visee.maisonId } : null) ?? (dedans !== undefined && dedans !== null && this.recolte.active ? { maisonId: dedans } : null) ?? (this.camera.vue.echelle >= ECHELLE_NATURE && !visee ? this.recolte.sol(p) : null);
     if (c && this.recolte.derouler(c, p, ecran, !('sauvageId' in c || 'marqueId' in c || 'personneId' in c || 'point' in c || 'parcelleId' in c) && !!this.choseEn(p))) return true;
     // Une porte, une clôture, un objet sans usage : le même geste les modifie, comme en Regarder.
     this.muette = this.modifier(ecran);
@@ -647,7 +688,7 @@ export class Session implements EcouteurGestes {
   /** Doigt maintenu : ouvre Construire sur la chose qui est dessous ; si on y est déjà, la prend, quel que soit l'onglet. */
   toucherLong(ecran: Vec): void {
     this.muette = false;
-    if (this.main || this.ecriture || this.outil === 'terrain' || this.dictee.enCours) return;
+    if (this.main || this.ecriture || this.outil === 'terrain' || this.dictee.zone) return;
     if (this.visite) {
       if (this.outil === 'agir') return void this.derouler(ecran);
       this.muette = this.modifier(ecran);
@@ -846,7 +887,7 @@ export class Session implements EcouteurGestes {
 
   /** Y a-t-il quelque chose à quitter ? Sinon la barre principale est là, et la carte seule. */
   get peutRevenir(): boolean {
-    return this.roulette.ouverte || !!this.dictee.enCours || !!this.main || !!this.tiroir || !!this.nature || !!this.selection.cible || this.outil !== 'regarder';
+    return this.roulette.ouverte || this.fileOuverte || !!this.dictee.enCours || !!this.main || !!this.tiroir || !!this.nature || !!this.selection.cible || this.outil !== 'regarder';
   }
   /** Le bouton Retour, Échap et le retour du téléphone : un cran en arrière. Faux s'il n'y a rien à quitter. */
   revenir(): boolean {
@@ -854,6 +895,10 @@ export class Session implements EcouteurGestes {
     this.nouvelleAction();
     if (this.roulette.ouverte) {
       this.roulette.fermer();
+      return true;
+    }
+    if (this.fileOuverte) {
+      this.montrerFile(false);
       return true;
     }
     if (!this.tiroir && this.dictee.quitter()) return true;

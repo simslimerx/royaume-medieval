@@ -40,7 +40,7 @@ page.ouvrir(etat, 'Gens', { ecran: 'travaux' | 'salaire' | 'renvoyer' | 'avis', 
 - Les champs de nombre arrêtent leurs touches : les raccourcis du jeu ne se déclenchent pas pendant la saisie.
 - `passants` : tous les `libre`, dont le journalier et le marchand ; ceux qui cherchent du travail (`candidat`) sont montrés à part.
 - En Agir, les mêmes choses se touchent sur la carte : `../fiches.ts` (`ficheOuvrier`, `ficheMarchand`, `ficheBabillard`) ; `fichePour` adresse la carte d'un arbre ou d'un chantier à quelqu'un d'autre.
-- La couleur d'un babillard vient de sa graine (`peindreBabillard`), qui est déjà enregistrée et dessinée.
+- La couleur d'un babillard ne se choisit pas encore : il faut une `teinte` sur les objets du dehors.
 
 ## Lettre (branchée : `ouvrirLettre` dans `../application.ts`, annonce dans `../vie.ts`)
 

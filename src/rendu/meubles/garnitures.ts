@@ -464,6 +464,7 @@ const GARNITURES: Partial<Record<IdMeuble, Garniture>> = {
   cuisine_marbre: fourneaux,
   cheminee_tournebroche: cheminees,
   grande_cheminee: cheminees,
+  cheminee_calcaire: cheminees,
   baignoire_cuivre: baignoires,
   baignoire_etain: baignoires,
   bain_pierre: bassins,

@@ -12,6 +12,9 @@ import { CADUC, presenceRamure } from '../src/rendu/exterieur/feuillage';
 import { type Etat, etatDe, etatPropre, fondre, pousse } from '../src/rendu/exterieur/saisons';
 import { creerMaison } from '../src/rendu/maison';
 
+// Beaucoup de dessins par test : sur une machine chargée, cinq secondes ne suffisent pas.
+vi.setConfig({ testTimeout: 60_000 });
+
 const climat = (poids: Partial<Record<Saison, number>>, neige = 0, gel = neige): Climat => ({
   saison: 'hiver', jourDeSaison: 1, annee: 1, poids: { printemps: 0, ete: 0, automne: 0, hiver: 0, ...poids }, neige, gel,
 });

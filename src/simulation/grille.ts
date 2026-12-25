@@ -19,6 +19,7 @@ import { CLOTURES_BASSES, DETOUR, GEL_PORTEUR, MARCHE } from './donnees/travaux'
 import type { Porte } from './portes';
 import { MARCHE_ROCHE } from './donnees/montagne';
 import { creuseDe, cleRoche, estRoche, facadesDe, voisines } from './roche';
+import { coutsTerre, memeTerre, terreDe, terreEn, texteTerre } from './terre';
 import { familleDe, memePlace, plagesCouvertes, pontsEnService, solsEnService } from './troncons';
 
 /**
@@ -158,8 +159,7 @@ function unir(g: Grille, unions: Map<number, number>, passages: readonly { a: Ve
   return unions;
 }
 /** Une galerie qui traverse la montagne réunit ses deux versants. */
-function percer(g: Grille, unions: Map<number, number>): Map<number, number> {
-  const { cases } = creuseDe(g.etat);
+function percer(g: Grille, unions: Map<number, number>, cases: ReadonlyMap<string, Vec> = creuseDe(g.etat).cases): Map<number, number> {
   const r = regionsDe(g);
   const vues = new Set<string>();
   for (const [cle, c] of cases) {
@@ -185,7 +185,8 @@ export function peutEtreRelie(g: Grille, a: number, b: number, gues = false): bo
   const r = regionsDe(g);
   if (!r[a] || !r[b]) return true; // sur un pont
   if (r[a] === r[b]) return true;
-  g.unions ??= percer(g, unir(g, new Map(), pontsEnService(g.etat)));
+  // L'eau comblée réunit aussi ses deux bords.
+  g.unions ??= percer(g, percer(g, unir(g, new Map(), pontsEnService(g.etat))), new Map(terreDe(g.etat).remblais.map((c) => [cleRoche(c.x, c.y), c])));
   const u = gues ? (g.unionsGues ??= unir(g, new Map(g.unions), guesDe(g.carte))) : g.unions;
   return racine(u, r[a]!) === racine(u, r[b]!);
 }
@@ -215,13 +216,13 @@ export function grilleDe(etat: EtatJeu, labours?: Labours): Grille {
   const e = d?.etat;
   if (
     d && e && d.carte === carte && e.maisons === etat.maisons && e.enceintes === etat.enceintes && e.exterieurs === etat.exterieurs && e.meubles === etat.meubles && e.traces === etat.traces && e.dallages === etat.dallages && e.ponts === etat.ponts &&
-    e.carte!.sauvages === etat.carte!.sauvages && e.simulation?.faits === etat.simulation?.faits && e.simulation?.batis === etat.simulation?.batis && e.simulation?.ouvrages === etat.simulation?.ouvrages && e.simulation?.montagne?.creusees === etat.simulation?.montagne?.creusees && d.labours.texte === labours.texte && d.glace === glace
+    e.carte!.sauvages === etat.carte!.sauvages && e.simulation?.faits === etat.simulation?.faits && e.simulation?.batis === etat.simulation?.batis && e.simulation?.ouvrages === etat.simulation?.ouvrages && e.simulation?.montagne?.creusees === etat.simulation?.montagne?.creusees && memeTerre(e, etat) && d.labours.texte === labours.texte && d.glace === glace
   ) return d;
   const nb = Math.ceil(carte.cote / T);
   const meme = d?.carte === carte ? d : null;
   derniere = {
     etat, carte, cote: carte.cote, nb, tuiles: new Array<Tuile | undefined>(nb * nb), liens: null, unions: null, unionsGues: null, labours, glace, suivi: null,
-    ponts: pontsEnService(etat).map((p) => `${p.id}:${p.a.x},${p.a.y},${p.b.x},${p.b.y}`).join() + (glace ? '/glace' : '') + (etat.simulation?.montagne?.creusees.length ?? ''),
+    ponts: pontsEnService(etat).map((p) => `${p.id}:${p.a.x},${p.a.y},${p.b.x},${p.b.y}`).join() + (glace ? '/glace' : '') + (etat.simulation?.montagne?.creusees.length ?? '') + terreDe(etat).remblais.map((c) => `;${c.x},${c.y}`).join(''),
     // (`map` sauterait les cases vides du tableau.)
     anciennes: meme ? Array.from(meme.tuiles, (t, i) => t ?? meme.anciennes[i]) : [],
   };
@@ -414,6 +415,8 @@ const rochersPres = (g: Grille, b: Boite) => sauvagesPres(g.etat, b, 4).filter((
 function dependances(g: Grille, tx: number, ty: number, v: Voisinage): unknown[] {
   const r: unknown[] = [g.glace && aUneRiviere(g.carte, tx, ty), v.batis.length, ...v.batis, v.leves.length, ...v.leves, v.traces.length, ...v.traces.map((t) => t.bati), v.objets.length, ...v.objets, v.meubles.length, ...v.meubles, v.ponts.length, ...v.ponts, v.champs.map((p) => p.id).join(), ...v.champs.map((p) => p.cases)];
   for (const c of creuseesDans(g, tx, ty)) r.push(c);
+  const terre = texteTerre(g.etat, g.carte, tx, ty);
+  r.push(terre && g.glace ? `${terre}/glace` : terre);
   for (const f of facadesPres(g, { x0: tx * T, y0: ty * T, x1: tx * T + T, y1: ty * T + T })) r.push(`${f.x},${f.y}`);
   // D'un sol peint, seulement les lignes de la tuile.
   for (const d of v.dallages) r.push(d.id, ...d.cases.lignes.slice((ty * T) / COTE_DALLE, ((ty + 1) * T) / COTE_DALLE));
@@ -465,6 +468,8 @@ function fabriquer(g: Grille, tx: number, ty: number, v: Voisinage, de: readonly
       if (couts[i] && n >= 2) couts[i] = cout;
     });
   }
+  // Ce qu'on a creusé coupe un chemin comme un pré ; un canal pris par la glace porte comme une rivière.
+  for (const c of coutsTerre(etat, carte, tx, ty)) couts[(c.y - y0) * T + c.x - x0] = octet(c.gelee && g.glace ? MARCHE.glace : c.cout);
   // Un pont ouvre l'eau qu'il couvre, et un peu de ses rives.
   for (const p of v.ponts) {
     const demi = Math.max(PONT_LARGEUR_MIN, p.largeur / 2);
@@ -647,13 +652,15 @@ export function cloturesBasses(g: Grille, a: Vec, b: Vec): Mur[] {
   for (let y = borne(Math.min(a.y, b.y)); y <= borne(Math.max(a.y, b.y)); y++) for (let x = borne(Math.min(a.x, b.x)); x <= borne(Math.max(a.x, b.x)); x++) r.push(...tuile(g, x, y).bas);
   return r;
 }
+/** Une rivière ou un canal : ce que l'hiver fait prendre assez pour porter. */
+const eauQuiGele = (g: Grille, p: Vec): boolean => { const t = terreEn(g.etat, p); return t === 'canal' || (t === null && g.carte.eaux[Math.floor(p.y) * g.cote + Math.floor(p.x)] === RIVIERE); };
 /** Marche-t-on sur une rivière gelée ? Un pont n'en est pas une. */
-export const surGlace = (g: Grille, p: Vec): boolean => surGlaceFondue(g, p) || (g.glace && dedans(g, Math.floor(p.x), Math.floor(p.y)) && g.carte.eaux[Math.floor(p.y) * g.cote + Math.floor(p.x)] === RIVIERE && Math.abs(coutEn(g, p) - MARCHE.glace) < 1e-6);
+export const surGlace = (g: Grille, p: Vec): boolean => surGlaceFondue(g, p) || (g.glace && dedans(g, Math.floor(p.x), Math.floor(p.y)) && eauQuiGele(g, p) && Math.abs(coutEn(g, p) - MARCHE.glace) < 1e-6);
 
 /** Le gué où l'on a les pieds dans l'eau, s'il y en a un. */
 export const gueEn = (g: Grille, p: Vec): Gue | null => (dedans(g, Math.floor(p.x), Math.floor(p.y)) && !coutEn(g, p) ? gueSous(g.carte, p) : null);
 /** A-t-on sous les pieds une rivière qui ne porte plus ? Le dégel a surpris quelqu'un sur la glace : il regagne la rive. */
-export const surGlaceFondue = (g: Grille, p: Vec): boolean => dedans(g, Math.floor(p.x), Math.floor(p.y)) && !coutEn(g, p) && g.carte.eaux[Math.floor(p.y) * g.cote + Math.floor(p.x)] === RIVIERE && !gueSous(g.carte, p);
+export const surGlaceFondue = (g: Grille, p: Vec): boolean => dedans(g, Math.floor(p.x), Math.floor(p.y)) && !coutEn(g, p) && eauQuiGele(g, p) && !gueSous(g.carte, p);
 /** Coût là où l'on se trouve vraiment, gué compris ; 0 : on ne peut pas y être. */
 export const coutSurPlace = (g: Grille, p: Vec): number => coutEn(g, p) || (gueEn(g, p) ? MARCHE.gue : surGlaceFondue(g, p) ? MARCHE.glace : 0);
 const auSec = (g: Grille, a: Vec, b: Vec): boolean => [0, 0.25, 0.5, 0.75].every((t) => coutEn(g, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }) > 0);

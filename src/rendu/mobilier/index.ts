@@ -2,8 +2,9 @@ import { MOBILIER, ficheMobilier, texteLibreDe } from '../../donnees/mobilier';
 import { hacher } from '../alea';
 import type { ObjetScene, Vec } from '../contrat';
 import { boite } from '../formes';
-import type { EtatFeu } from '../meubles/outils';
+import { type EtatFeu, huitieme } from '../meubles/outils';
 import { varierDe } from '../palette';
+import { creerMeuleAffuter } from '../outils';
 import { placer } from '../volume';
 import { abreuvoir, fontaine, puits } from './eau';
 import { mobilierSousLaNeige, traceSousLaNeige } from './hiver';
@@ -18,6 +19,7 @@ import type { DessinPose, DessinTrace } from './registre';
 import type { FeuilletAffiche } from '../chantiers/babillard';
 import { babillard, hutteBranches } from './abris';
 import { epouvantail } from './epouvantail';
+import { fumoir } from './fumoir';
 import { bancJardin } from './bancs';
 import { enseigne, horlogePublique, panneau } from './signes';
 import { clotureTressee, fanions, grilleFer, guirlandeLanternes, palissade } from './traces';
@@ -54,6 +56,8 @@ const POSES: Record<Ids<'pose'>, DessinPose> = {
   grande_serre: grandeSerre,
   babillard,
   epouvantail,
+  meule_affuter: ({ graine, modele }) => creerMeuleAffuter({ graine, modele, neige: false }),
+  fumoir,
   hutte_branches: hutteBranches,
   bucher,
   meule_foin: meuleFoin,
@@ -79,14 +83,12 @@ const TRACES: Record<Ids<'trace'>, DessinTrace> = {
 const choisirModele = (demande: number | undefined, graine: number, nb: number): number =>
   demande === undefined ? Math.floor(hacher(graine, 91) * nb) : ((Math.floor(demande) % nb) + nb) % nb;
 
-/** Part remplie au huitième près : vide seulement si rien ne reste, pleine seulement si rien ne manque. */
-const huitieme = (part: number): number => (part > 0 ? (part >= 1 ? 1 : Math.max(1, Math.min(7, Math.round(part * 8))) / 8) : 0);
-
 /**
  * Objet posé ; (x, y) = centre au sol, ou point de fixation sur le mur (`contreMur`).
  * Le dos de l'objet est son bord y négatif. Sans graine, elle vient de la position.
  * `plein` : part remplie d'une réserve du dehors, de 0 (vide) à 1, dessinée par huitièmes ; absent = pleine. Sans effet ailleurs.
  * `feu` : brasero qui ne brûle pas, `garni` de bûches ou `vide` (cendres froides), sans lumière ; absent = comme avant. Sans effet ailleurs.
+ * `fume` : fumoir en service, avec ses braises et sa fumée ; absent = foyer froid. Sans effet ailleurs.
  * `feuilles` : babillard, ses avis cloués (`feuilles(etat, id)` de la simulation) ou leur nombre ; absent = aucun. `teinte` y est la couleur de sa zone.
  * `decroche` : objet mural qui a perdu son mur (enseigne, lanterne murale), posé à plat par terre et éteint ; sans effet ailleurs.
  * `texte` : ce que le joueur a écrit, pour les objets dont la fiche porte `texteLibre` ; ignoré ailleurs.
@@ -96,7 +98,7 @@ export function creerMobilier(
   x: number,
   y: number,
   angle: number,
-  options: { graine?: number; modele?: number; echelle?: number; teinte?: string; texte?: string; decroche?: boolean; plein?: number; feu?: EtatFeu; feuilles?: number | readonly FeuilletAffiche[] } = {},
+  options: { graine?: number; modele?: number; echelle?: number; teinte?: string; texte?: string; decroche?: boolean; plein?: number; feu?: EtatFeu; fume?: boolean; feuilles?: number | readonly FeuilletAffiche[] } = {},
 ): ObjetScene[] {
   const fiche = ficheMobilier(type);
   if (!fiche || fiche.mode !== 'pose') throw new Error(`Mobilier à poser inconnu : ${type}`);
@@ -111,6 +113,7 @@ export function creerMobilier(
     teinte: options.teinte,
     decroche: options.decroche,
     feu: options.feu,
+    fume: options.fume,
     feuilles: options.feuilles,
     ...(options.plein === undefined ? {} : { plein: huitieme(options.plein) }),
     surface,

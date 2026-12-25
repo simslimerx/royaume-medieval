@@ -597,6 +597,7 @@ function eaux(s: Semis): void {
   const { ctx, ch, e, climat, g } = s;
   const [clair, sombre, creux] = [new Path2D(), new Path2D(), new Path2D()];
   const libre = (x: number, y: number): number => 1 - glaceEn(ch, x, y, climat.gel);
+  const aCanal = !!ch.canaux[C.canal];
   // Courant des rivières : des filets qui suivent les berges.
   semer(s, e < 12 ? 1.1 : 0.72, 1.6, 160, 0.8, (x, y, h, i, j) => {
     const d = ch.lire(C.berge, x, y);
@@ -604,11 +605,13 @@ function eaux(s: Semis): void {
     const calme = Math.min(1, ch.lire(C.ocean, x, y) + ch.lire(C.lac, x, y) + palier(0.05, 0.4, ch.lire(M.humide, x, y)));
     const c2 = ch.lire(C.courant2x, x, y);
     const s2 = ch.lire(C.courant2y, x, y);
-    const k = palier(0.35, 0.8, d) * (1 - calme) * palier(0.15, 0.5, Math.hypot(c2, s2)) * libre(x, y);
+    // Un canal creusé est étroit : ses filets se serrent au milieu.
+    const canal = aCanal ? ch.lire(C.canal, x, y) : 0;
+    const k = palier(0.35 - canal * 0.2, 0.8 - canal * 0.38, d) * (1 - calme) * palier(0.15, 0.5, Math.hypot(c2, s2)) * libre(x, y);
     if (k < 0.1) return;
     const a = Math.atan2(s2, c2) / 2;
     const [px, py] = [Math.cos(a), Math.sin(a)];
-    const l = (0.35 + 0.75 * tirer(i, j, g + 163)) * k;
+    const l = (0.35 + 0.75 * tirer(i, j, g + 163)) * k * (1 - canal * 0.35);
     const c = (tirer(i, j, g + 164) - 0.5) * 0.35;
     const p = h < 0.55 ? clair : sombre;
     p.moveTo(x - px * l, y - py * l);
@@ -699,13 +702,14 @@ function roseaux(s: Semis): void {
   const { ctx, ch, e, climat, g } = s;
   const [bas, haut, epis] = [new Path2D(), new Path2D(), new Path2D()];
   const ample = dosage([0.85, 1, 0.95, 0.75], climat);
+  const aCanal = !!ch.canaux[C.canal];
   semer(s, 0.42, 0.9, 190, 0.85, (x, y, h, i, j) => {
     const d = ch.lire(C.berge, x, y);
     if (d < -1.6 || d > 1.1) return;
     const amas = bruitDoux(x / 5.5, y / 5.5, g + 194);
     const humide = ch.lire(M.humide, x, y);
     const c = palier(0.5, 0.68, amas + humide * 0.12) * (1 - borner01(ch.lire(C.ocean, x, y) * 1.6));
-    const k = borner01((c - h * 0.8) * 4) * palier(-1.1 - humide * 0.5, -0.4, d) * palier(0.95 - humide * 0.3, 0.35 - humide * 0.2, d) * ample;
+    const k = borner01((c - h * 0.8) * 4) * palier(-1.1 - humide * 0.5, -0.4, d) * palier(0.95 - humide * 0.3, 0.35 - humide * 0.2, d) * ample * (aCanal ? ch.lire(C.herbes, x, y) : 1);
     if (k < 0.12) return;
     const nu = 0.75 + 0.25 * s.nu(x, y);
     for (let q = 0; q < 6; q++) {

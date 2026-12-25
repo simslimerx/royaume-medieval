@@ -295,6 +295,7 @@ function pageFiche(e: EntreeCatalogue): HTMLElement[] {
   const trouvailles = terrain ? ressources.filter((r) => RESSOURCES[r.id].terrain === terrain) : [];
   const ecriture = ecritureDe(e);
   const postes = postesDe(e);
+  const utilite = e.source === 'meuble' ? MEUBLES[e.id]?.utilite : undefined;
   return [h('article', 'fiche',
     h('div', 'grand', grand, legende),
     h('div', '',
@@ -309,6 +310,7 @@ function pageFiche(e: EntreeCatalogue): HTMLElement[] {
       ...(ecriture ? [bloc('Ton texte', '', h('p', '', `Tu écris toi-même le texte (jusqu’à ${ecriture.longueurMax} caractères). Il s’affiche dans une bulle quand tu zoomes.`), h('p', 'bulle', ecriture.exemple))] : []),
       ...(explication ? [bloc('Ce que c’est', '', h('p', '', explication))] : []),
       ...(trouvailles.length ? [bloc('Ce que donne ce terrain', '', h('div', 'jetons', ...trouvailles.map(jeton)))] : []),
+      ...(utilite ? [bloc('À quoi il sert', '', h('p', '', utilite))] : []),
       ...blocCapacite(e),
       ...(postes === undefined ? [] : [bloc('Usage', '', h('p', '', postesEnClair(postes)))]),
       ...blocUsage(e),

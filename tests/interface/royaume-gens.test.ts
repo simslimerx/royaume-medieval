@@ -1,6 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
-import { OUVRIERS_ET_MARCHAND } from '../../src/jeu/interface/ajouts';
 import { lireRoyaume } from '../../src/jeu/interface/royaume/donnees';
 import { lireGens } from '../../src/jeu/interface/royaume/donnees-gens';
 import { avecMarchand, creerExemple } from '../../src/jeu/interface/royaume/exemple';
@@ -67,7 +66,7 @@ describe('l’onglet Commerce', () => {
     expect(S.lireCommerce(e)!.achetes).toMatchObject({ bois: 10, pierre: 4 });
     expect(S.nourritureApres(e0, { pain: 12 }, {})).toBeLessThan(S.joursDeNourriture(e0));
     // Il est de passage, comme le messager.
-    if (OUVRIERS_ET_MARCHAND) expect(lireRoyaume(e0)!.passants.map((p) => p.nom)).toContain(S.MARCHAND.nom);
+    expect(lireRoyaume(e0)!.passants.map((p) => p.nom)).toContain(S.MARCHAND.nom);
   });
   it('hors de sa présence, dit quand il revient', () => {
     const v = S.lireCommerce(avec(S.activerVisiteurs(village)))!;

@@ -138,6 +138,8 @@ export class Promeneur {
     const a = avisJoueur(s.partie.etat);
     if (!a || a.cle === this.entendu || s.message || s.ecriture) return;
     this.entendu = a.cle;
+    // La saison ne change pas d'un jour à l'autre : une fois suffit.
+    if (/saison/.test(a.phrase) && s.recolte.dejaDite(a.phrase)) return;
     s.avis(a.phrase, 'info', true);
   }
 }

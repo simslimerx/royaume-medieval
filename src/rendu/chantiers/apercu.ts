@@ -10,8 +10,9 @@ import { rendreScene } from '../pipeline';
 import { herbe } from '../textures';
 import { placer } from '../volume';
 import { creerExterieur } from '../exterieur';
-import { creerRocherSauvage } from '../nature';
-import { type OptionsCaravane, creerCaravane, PLACE_CLIENT, PLACE_MARCHAND, creerHalteMarchand, creerPilleurs, positionPilleur, type EspecePilleur, type Friche, type VueChamp, carreauxDuChamp, creerApercuChamp, creerBornage, creerCarreau, etatDuChamp, creerBaiesDeBuisson, creerBranchesAuSol, creerPierresAuSol, CULTURES_DESSINEES, type CultureDessinee, type EtatChamp, ESSENCES_ABATTUES, MARQUES_BABILLARD, OUTILS_DESSINES, creerArbreCouche, creerArbreEntame, creerBabillard, creerBaluchon, creerBranchages, creerChamp, creerFagots, creerFeuDeCamp, creerGerbes, creerHutte, creerLettre, creerMaisonEnChantier, creerOutil, creerRocherExploite, creerSacGraines, creerSiege, creerSouche, creerStere, creerTas, CHARGES_MAX, chargeDUnVoyage, creerTasAuSol, creerTerreNue, etapesChantier } from '.';
+import { POSE_REPOS, type PoseAnimal, creerAnimaux, creerRocherSauvage, dessinerAnimal, dessinerLievre, estLievre, ombreAnimal, ombreLievre } from '../nature';
+import { VIGNETTES_PECHE, creerCollet, creerFilDePeche, creerGibier, creerLigne, creerPoissons, creerTrouDansLaGlace, vignettePeche, vignetteCulture, type OptionsCaravane, creerCaravane, PLACE_CLIENT, PLACE_MARCHAND, creerHalteMarchand, creerPilleurs, positionPilleur, type EspecePilleur, type Friche, type VueChamp, carreauxDuChamp, creerApercuChamp, creerBornage, creerCarreau, etatDuChamp, creerBaiesDeBuisson, creerBranchesAuSol, creerPierresAuSol, CULTURES_DESSINEES, type CultureDessinee, type EtatChamp, ESSENCES_ABATTUES, MARQUES_BABILLARD, OUTILS_DESSINES, creerArbreCouche, creerArbreEntame, creerBabillard, creerBaluchon, creerBranchages, creerChamp, creerFagots, creerFeuDeCamp, creerGerbes, creerHutte, creerLettre, creerMaisonEnChantier, creerMenuiseries, creerOutil, creerRocherExploite, creerSacGraines, creerSiege, creerSouche, creerStere, creerTas, CHARGES_MAX, chargeDUnVoyage, creerTasAuSol, creerTerreNue, etapesChantier } from '.';
+import { nappeEau } from '../nature/outils';
 import { creerMeuble } from '../meubles';
 import { creerPersonnage } from '../personnages';
 
@@ -73,7 +74,10 @@ const STADES: readonly [string, Omit<EtatChamp, 'culture'>][] = [
   ['jachère', { phase: 'friche' }], ['labour en cours', { phase: 'friche', fait: 0.55 }], ['semé', { phase: 'bechee', fait: 1 }], ['levée', { phase: 'pousse', croissance: 0.16 }],
   ['croissance', { phase: 'pousse', croissance: 0.5 }], ['mûr', { phase: 'mure' }], ['moisson', { phase: 'moisson', fait: 0.62 }], ['chaumes', { phase: 'moisson', fait: 1 }],
 ];
-const NOMS: Record<CultureDessinee, string> = { ble: 'Blé', orge: 'Orge', avoine: 'Avoine', lin: 'Lin', chanvre: 'Chanvre', legumes: 'Légumes' };
+const NOMS: Record<CultureDessinee, string> = { ble: 'Blé', orge: 'Orge', avoine: 'Avoine', lin: 'Lin', chanvre: 'Chanvre', legumes: 'Légumes', raves: 'Raves', choux: 'Choux', pois: 'Pois', oignons: 'Oignons', seigle: 'Seigle', herbes: 'Herbes' };
+const ONZE = CULTURES_DESSINEES.filter((c) => c !== 'chanvre');
+/** Trois mètres sur deux, pour voir de près. */
+const PRES = Array.from({ length: 6 }, (_, i) => ({ x: i % 3, y: i >= 3 ? 1 : 0 }));
 
 /** Terrain de départ au vingtième jour : 40 m de côté sur la vraie carte, ici le coin où l'on vit. */
 function depart(climat: string, heure: number, titre: string): Case {
@@ -188,6 +192,127 @@ const PLANCHES: Record<string, Planche> = {
         { titre: 'Blé levé après pillage', objets: seme('ble', 0.25, 1) }, { titre: 'Blé mi-haut après pillage', objets: seme('ble', 0.45, 1) }, { titre: 'Légumes après pillage', objets: seme('legumes', 0.6, 1) }, { titre: 'Blé mûr, corneilles, épouvantail', objets: [...enCarreaux({ culture: 'ble', phase: 'mure', croissance: 1, herbes: 0 }), ...bande('corneille', 0, 5, 'mure'), ...garde] },
       ];
     },
+  },
+  // Collets, lignes, prises, trou dans la glace. L'eau est à droite.
+  peche: {
+    l: 2.7, h: 2, colonnes: 6, echelle: 130,
+    cases: () => {
+      const eau = (x: number): ObjetScene => ({ couche: 'sol', dessiner: (ctx, env) => nappeEau(ctx, env, { forme: [{ x, y: -1 }, { x: x + 0.1, y: 0.6 }, { x: x - 0.05, y: 1.3 }, { x, y: 3 }, { x: 5, y: 3 }, { x: 5, y: -1 }], graine: 3 }, env.climat) });
+      const lac: ObjetScene = { couche: 'sol', dessiner(ctx) { ctx.fillStyle = '#d3e6ee'; ctx.fillRect(0, 0, 3, 2); } };
+      const au = (o: ObjetScene[], k = 1.7, x = 1.35, y = 1.1): ObjetScene[] => en(o, x, y, 0, k);
+      const ligne = (etat: 'posee' | 'touche', g = 3): ObjetScene[] => [eau(1.25), ...en(creerLigne(g, { etat }), 1.02, 1, 0, 0.95)];
+      const pecheur = (etat: 'posee' | 'touche'): ObjetScene[] => [eau(1.1), placer(creerPersonnage({ graine: 7, role: 'pecheur' }, { pose: 'attendre', phase: 0.3 }), 0.7, 1), ...en(creerFilDePeche(4, { etat, de: { x: 0.68, y: 0.2 }, vers: { x: 1.6, y: 0.1 } }), 0.7, 1), ...en(creerPoissons(5, { nombre: 2 }), 0.6, 1.62)];
+      return [
+        { titre: 'Collet tendu', objets: au(creerCollet(3)) }, { titre: 'Un lapin pris', objets: au(creerCollet(3, { etat: 'pris' })) }, { titre: 'Un lièvre pris', objets: au(creerCollet(8, { etat: 'pris', espece: 'lievre' })) }, { titre: 'Détendu, à retendre', objets: au(creerCollet(3, { etat: 'detendu' })) }, { titre: 'Tendu, neige légère', climat: 'redoux', objets: au(creerCollet(3)) }, { titre: 'Pris, neige épaisse', climat: 'hiver', objets: au(creerCollet(3, { etat: 'pris' })) },
+        { titre: 'Taille réelle : tendu, pris, détendu', objets: [...en(creerCollet(3), 0.5, 1), ...en(creerCollet(4, { etat: 'pris' }), 1.4, 1), ...en(creerCollet(5, { etat: 'detendu' }), 2.2, 1)] }, { titre: 'Collet, automne', climat: 'automne', objets: au(creerCollet(6)) }, { titre: 'Collet, nuit', heure: 23, objets: au(creerCollet(3)) },
+        { titre: 'Ligne posée', objets: ligne('posee') }, { titre: 'Ça mord', objets: ligne('touche') }, { titre: 'Ligne, nuit', heure: 23, objets: ligne('posee') },
+        { titre: 'Fil seul, pour un pêcheur', objets: pecheur('posee') }, { titre: 'Fil seul, ça mord', objets: pecheur('touche') }, ...[1, 2, 3, 5].map((n) => ({ titre: n > 1 ? `${n} poissons sur un jonc` : 'Un poisson', objets: au(creerPoissons(5, { nombre: n }), 2) })),
+        { titre: 'Trois sur l’herbe', objets: au(creerPoissons(9, { nombre: 3, pose: 'herbe' }), 2) }, ...[1, 4, 8].map((n) => ({ titre: `Panier, ${n}`, objets: au(creerPoissons(6, { nombre: n, pose: 'panier' }), 2.4) })), { titre: 'Lapin', objets: au(creerGibier(3), 2.4) }, { titre: 'Lièvre', objets: au(creerGibier(3, { espece: 'lievre' }), 2.4) },
+        { titre: 'Trois lapins', objets: au(creerGibier(5, { nombre: 3 }), 1.7) }, { titre: 'Trou dans la glace', climat: 'hiver', objets: [lac, ...au(creerTrouDansLaGlace(3), 1.5)] }, { titre: 'Trou et ligne', climat: 'hiver', objets: [lac, ...au(creerTrouDansLaGlace(3, { ligne: 'posee' }), 1.5)] }, { titre: 'Trou, ça mord', climat: 'hiver', objets: [lac, ...au(creerTrouDansLaGlace(3, { ligne: 'touche' }), 1.5)] }, { titre: 'Trou qui regèle', climat: 'hiver', objets: [lac, ...au(creerTrouDansLaGlace(3, { ouvert: 0.5 }), 1.5)] }, { titre: 'Trou repris', climat: 'hiver', objets: [lac, ...au(creerTrouDansLaGlace(3, { ouvert: 0 }), 1.5)] },
+        ...VIGNETTES_PECHE.map((q) => ({ titre: `Vignette ${q}`, objets: au(vignettePeche(q), 1.55, 1.35, 1) })), { titre: 'Poissons sous la neige', climat: 'hiver', objets: au(creerPoissons(5, { nombre: 3 }), 2) },
+        ...(['poisson', 'viande', 'poisson_fume'] as const).flatMap((r) => [2, 12].map((n) => ({ titre: `${r} : ${n} charges`, objets: en(creerTasAuSol(r, n * chargeDUnVoyage(r), 5), 1.35, 1, 0, n > 2 ? 0.85 : 1) }))),
+      ];
+    },
+  },
+  // Retouches du chantier et de la caravane : ombres des poteaux d'angle, arceau, volets de bois, lattis qui se cloue.
+  retouches: {
+    l: 8.4, h: 6.6, colonnes: 5, echelle: 52,
+    cases: () => {
+      const m = (t: number, titre: string, heure = 17): Case => ({ titre, heure, objets: creerMaisonEnChantier(planDe('chaumiere_simple', 1.2, 0.9), t, { abords: false }) });
+      const men = (p: number, f: number, volets?: boolean): ObjetScene[] => en(creerMenuiseries(p, f, 5, { volets }), 0, 0, 0, 1.6);
+      return [
+        m(0.225, 'Murs, 1/8 : poteaux d’angle'), m(0.245, 'Murs, 1/4'), m(0.29, 'Murs, presque à mi-hauteur'), { titre: 'Caravane pleine', heure: 15, objets: en(creerCaravane(3), 3, 3.8) }, { titre: 'Caravane vide', heure: 17, objets: en(creerCaravane(3, { reste: { murs: 0, plancher: 0, toit: 0, portes: 0, fenetres: 0, lits: 0 } }), 3, 3.8) },
+        ...[0.507, 0.515, 0.522, 0.529, 0.5305].map((t) => m(t, `Lattis : ${String(t).replace('.', ',')}`, 13)),
+        ...([[1, 2, false], [1, 2, true], [0, 1, true], [0, 2, true], [0, 4, true]] as const).map(([p, f, vol]) => ({ titre: `${p} porte, ${f} fenêtre${f > 1 ? 's' : ''}${vol ? ', volets' : ''}`, objets: en(men(p, f, vol), p ? 3.6 : 2.4, 3.2) })),
+      ];
+    },
+  },
+  // Lapin et lièvre vivants : chaque attitude, un bond décomposé, saisons, nuit ; puis à la taille du jeu avec leurs voisins.
+  lapins: {
+    l: 1.5, h: 1.05, colonnes: 6, echelle: 270,
+    cases: () => (['lapin', 'lievre'] as const).flatMap((espece) => {
+      const nom = espece === 'lapin' ? 'Lapin' : 'Lièvre';
+      const un = (p: Partial<PoseAnimal>, graine = 4, climat = 'ete'): ObjetScene[] => {
+        const pose = { ...POSE_REPOS, t: 1, ...p };
+        const options = { graine, climat: CLIMATS[climat] };
+        return [placer({ couche: 'exterieurBas', dessiner: (ctx, env) => (espece === 'lapin' ? dessinerAnimal(ctx, 'lapin', pose, env, options) : dessinerLievre(ctx, pose, env, options)), dessinerOmbre: (ctx, env) => (espece === 'lapin' ? ombreAnimal(ctx, 'lapin', pose, env, options) : ombreLievre(ctx, pose, env, options)) }, 0.78, 0.5, 0, espece === 'lapin' ? 2 : 1.5)];
+      };
+      const bond = (phase: number): Partial<PoseAnimal> => ({ marche: 1, phase, altitude: 0.16 * Math.abs(Math.sin(Math.PI * phase)) });
+      return [
+        { titre: `${nom} au repos`, objets: un({}) }, { titre: 'Aux aguets', objets: un({ regard: 0.7, t: 2.4 }, 9) }, { titre: 'Broute', objets: un({ broute: 1 }, 14) }, { titre: 'Petit pas', objets: un({ marche: 0.4, phase: 0.3, altitude: 0.05 }) }, { titre: 'Hiver', climat: 'hiver', objets: un({}, 4, 'hiver') }, { titre: 'Nuit', heure: 23, objets: un({ regard: -0.5 }) },
+        ...[0, 0.16, 0.34, 0.5, 0.7, 0.88].map((f) => ({ titre: `Bond ${String(f).replace('.', ',')}`, objets: un(bond(f)) })),
+      ];
+    }),
+  },
+  // Un pré comme la carte en donne : des groupes de lapins, dont deux sont des lièvres d'après leur identifiant.
+  'lievres-pre': {
+    l: 14, h: 9, colonnes: 2, echelle: 60,
+    cases: () => ['printemps', 'ete', 'automne', 'hiver'].map((climat) => {
+      const ids = (lievre: boolean): string[] => Array.from({ length: 80 }, (_, i) => `a:${3 + (i % 9)}:${Math.floor(i / 9)}:0`).filter((id) => estLievre({ id, espece: 'lapin' }) === lievre);
+      const groupe = (id: string, x: number, y: number, nombre: number): ObjetScene[] => creerAnimaux({ id, espece: 'lapin', x, y, domaine: 2.4, nombre }, 41, { climat: CLIMATS[climat] });
+      const [lapins, lievres] = [ids(false), ids(true)];
+      return { titre: { printemps: 'Printemps', ete: 'Été', automne: 'Automne', hiver: 'Hiver' }[climat]!, climat, objets: [
+        ...groupe(lapins[0]!, 3, 2.7, 4), ...groupe(lapins[1]!, 10.8, 6.2, 3), ...groupe(lapins[2]!, 7, 4.6, 2), ...groupe(lievres[0]!, 9.6, 2.6, 2), ...groupe(lievres[1]!, 3.4, 6.4, 3),
+        placer(creerPersonnage({ graine: 4, role: 'paysan' }, { pose: 'attendre', phase: 0.2 }), 13, 1.2),
+      ] };
+    }),
+  },
+  'lapins-jeu': {
+    l: 9, h: 5, colonnes: 2, echelle: 60,
+    cases: () => ['ete', 'automne', 'hiver', 'nuit'].map((nom) => {
+      const climat = nom === 'nuit' ? 'ete' : nom;
+      const bete = (espece: 'cerf' | 'renard' | 'lapin', x: number, y: number, a: number, p: Partial<PoseAnimal> = {}, graine = 4): ObjetScene => placer({ couche: 'exterieurBas', dessiner: (ctx, env) => dessinerAnimal(ctx, espece, { ...POSE_REPOS, ...p }, env, { graine, climat: CLIMATS[climat] }), dessinerOmbre: (ctx, env) => ombreAnimal(ctx, espece, { ...POSE_REPOS, ...p }, env, { graine }) }, x, y, a);
+      const lievre = (x: number, y: number, a: number, p: Partial<PoseAnimal> = {}): ObjetScene => placer({ couche: 'exterieurBas', dessiner: (ctx, env) => dessinerLievre(ctx, { ...POSE_REPOS, ...p }, env, { graine: 5, climat: CLIMATS[climat] }), dessinerOmbre: (ctx, env) => ombreLievre(ctx, { ...POSE_REPOS, ...p }, env, { graine: 5 }) }, x, y, a);
+      return { titre: `Taille du jeu, ${{ ete: 'été', automne: 'automne', hiver: 'hiver', nuit: 'nuit' }[nom]}`, climat, ...(nom === 'nuit' && { heure: 23 }), objets: [
+        bete('cerf', 1.8, 1.2, 0.2), bete('renard', 4, 1, -0.3), placer(creerPersonnage({ graine: 4, role: 'paysan' }, { pose: 'attendre', phase: 0.2 }), 7.8, 1.1),
+        bete('lapin', 1, 3, 0.3), bete('lapin', 1.9, 3.3, -0.9, { broute: 1 }, 9), bete('lapin', 2.8, 2.8, 2.4, { regard: 0.7 }, 14), bete('lapin', 3.8, 3.2, 0.1, { marche: 1, phase: 0.45, altitude: 0.16 }, 4), bete('lapin', 4.6, 2.6, -0.4, { marche: 1, phase: 0 }, 19),
+        lievre(5.6, 2.9, 0.3), lievre(6.7, 3.3, -0.2, { marche: 1, phase: 0.45, altitude: 0.16 }), ...en(creerGibier(3), 1.2, 4.2), ...en(creerGibier(6, { espece: 'lievre' }), 2.6, 4.2), ...en(creerCollet(3, { etat: 'pris' }), 4.2, 4.2),
+      ] };
+    }),
+  },
+  // Les bêtes de près, puis à la taille du jeu, à côté de celles du décor.
+  gibier: {
+    l: 1.5, h: 1.1, colonnes: 5, echelle: 340,
+    cases: () => (['lapin', 'lievre'] as const).flatMap((espece) => {
+      const nom = espece === 'lapin' ? 'Lapin' : 'Lièvre';
+      const un = (g: number, nombre = 1): ObjetScene[] => en(creerGibier(g, { espece, nombre }), 0.75, nombre > 1 ? 0.48 : 0.5, 0, nombre > 1 ? 0.95 : espece === 'lapin' ? 1.7 : 1.4);
+      const collet = (g: number): ObjetScene[] => en(creerCollet(g, { etat: 'pris', espece }), 0.85, 0.62, 0, 1.15);
+      return [
+        { titre: `${nom} posé`, objets: un(3) }, { titre: `${nom}, autre exemplaire`, objets: un(8) }, { titre: `${nom} au collet`, objets: collet(3) }, { titre: `${nom} : trois`, objets: un(5, 3) },
+        ...(espece === 'lapin' ? [{ titre: 'Lapin vivant du décor', objets: [placer({ couche: 'exterieurBas', dessiner: (ctx, env) => dessinerAnimal(ctx, 'lapin', POSE_REPOS, env, { graine: 4 }) } as ObjetScene, 0.8, 0.55, 0, 1.8)] }] : []),
+        { titre: `${nom} sous la neige`, climat: 'hiver', objets: un(3) }, { titre: `${nom} au collet, neige légère`, climat: 'redoux', objets: collet(4) }, { titre: `${nom}, nuit`, heure: 23, objets: un(3) }, { titre: `Vignette ${nom.toLowerCase()}`, objets: en(vignettePeche(espece), 0.75, 0.55, 0, 0.85) },
+      ];
+    }),
+  },
+  'gibier-jeu': {
+    l: 6, h: 4, colonnes: 2, echelle: 60,
+    cases: () => ['ete', 'hiver'].map((climat) => ({ titre: `Taille du jeu, ${climat === 'ete' ? 'été' : 'hiver'} : vivants en haut, pris en bas`, climat, objets: [
+      ...en(creerAnimaux({ id: 'a', espece: 'lapin', x: 0, y: 0, nombre: 3, domaine: 1.2 }, 2, { climat: CLIMATS[climat] }), 1.8, 1.1), placer(creerPersonnage({ graine: 4, role: 'paysan' }, { pose: 'attendre', phase: 0.2 }), 4.6, 1.1),
+      ...en(creerCollet(3, { etat: 'pris' }), 0.9, 2.7), ...en(creerCollet(4, { etat: 'pris', espece: 'lievre' }), 2.2, 2.7), ...en(creerGibier(3), 3.3, 2.5), ...en(creerGibier(6, { espece: 'lievre' }), 3.4, 3.3), ...en(creerGibier(5, { nombre: 3 }), 4.4, 2.8), ...en(creerTasAuSol('viande', 3 * chargeDUnVoyage('viande'), 5), 5.3, 2.8),
+    ] })),
+  },
+  // Les onze cultures du jeu, une ligne chacune, aux états qui comptent.
+  cultures: {
+    l: 7.2, h: 5.2, colonnes: 16, echelle: 36,
+    cases: () => ONZE.flatMap((culture) => {
+      const lopin = Array.from({ length: 4 }, (_, y) => Array.from({ length: 6 }, (_, x) => ({ x: (y % 2 ? 5 - x : x) + 3, y: y + 5 }))).flat();
+      const etat = (titre: string, vue: Partial<VueChamp>, friche?: Friche, plus: Partial<Case> = {}): Case => ({ titre: `${NOMS[culture]} : ${titre}`, objets: enCarreaux({ culture, phase: 'pousse', croissance: 1, herbes: 0, ...vue }, friche, lopin), ...plus });
+      return [
+        etat('semé à moitié', { phase: 'bechee', travail: { genre: 'semer', avancement: 0.5 } }), etat('levée', { croissance: 0.12 }), etat('40 %', { croissance: 0.4 }), etat('75 %', { croissance: 0.75 }), etat('mûr', { phase: 'mure' }),
+        etat('récolté à moitié', { phase: 'mure', travail: { genre: 'recolter', avancement: 0.5 } }), etat('récolté', { phase: 'friche' }, { de: 'moisson', age: 0 }), etat('gelé', { phase: 'friche' }, { de: 'gel', age: 0 }), etat('pillé', { croissance: 0.55, pille: 1 }),
+        etat('un peu soif', { croissance: 0.6, soif: 0.4 }), etat('très soif', { croissance: 0.6, soif: 1 }), etat('arrosé à moitié', { croissance: 0.6, soif: 1, travail: { genre: 'arroser', avancement: 0.5 } }),
+        etat('automne', { croissance: 0.8 }, undefined, { climat: 'automne' }), etat('neige légère', { croissance: 0.4 }, undefined, { climat: 'redoux' }), etat('hiver', { croissance: 0.4 }, undefined, { climat: 'hiver' }), etat('nuit', { phase: 'mure' }, undefined, { heure: 23 }),
+      ];
+    }),
+  },
+  'cultures-pres': {
+    l: 3.4, h: 2.7, colonnes: 6, echelle: 110,
+    cases: () => [...ONZE.map((culture) => ({ titre: `${NOMS[culture]}, mûr`, objets: en(creerChamp(PRES, { culture, phase: 'mure' }, 5), 0.2, 0.3) })), { titre: 'Lin en fleurs', objets: en(creerChamp(PRES, { culture: 'lin', phase: 'pousse', croissance: 0.72 }, 5), 0.2, 0.3) },
+      ...(['ble', 'choux', 'raves'] as const).flatMap((culture) => [0.5, 1].map((soif) => ({ titre: `${NOMS[culture]}, soif ${String(soif).replace('.', ',')}, arrosé à gauche`, objets: en(creerChamp([...PRES].sort((a, b) => a.x - b.x), { culture, phase: 'pousse', croissance: 0.6, soif, arrose: 0.34 }, 5), 0.2, 0.3) })))],
+  },
+  'cultures-tas': {
+    l: 2.6, h: 2.6, colonnes: 11, echelle: 80,
+    cases: () => [...ONZE.map((c) => ({ titre: `Vignette ${NOMS[c]}`, objets: en(vignetteCulture(c), 1.3, 1.3, 0, 1.8) })), ...[1, 7, 12].flatMap((n) => ONZE.map((c) => ({ titre: `${NOMS[c]} : ${n} charge${n > 1 ? 's' : ''}`, objets: en(creerTasAuSol(c, n * chargeDUnVoyage(c), 5), 1.3, 1.3) })))],
   },
   // Tous les états que connaissent les règles, puis les saisons, la nuit et le tracé en cours.
   'champs-regles': {

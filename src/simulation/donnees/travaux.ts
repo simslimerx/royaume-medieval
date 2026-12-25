@@ -20,7 +20,14 @@ export const TRAVAUX: Readonly<Record<GenreTravail, { nom: string; fait: string;
   debroussailler: { nom: 'Débroussailler', fait: 'débroussaille', metier: 'paysan', ensemble: 1, outil: true, utilite: 1 },
   glaner: { nom: 'Ramasser', fait: 'ramasse', metier: 'paysan', ensemble: 1, outil: false, utilite: 1.2 },
   prospecter: { nom: 'Sonder la roche', fait: 'sonde la roche', metier: 'mineur', ensemble: 1, outil: true, utilite: 1.2 },
+  pecher: { nom: 'Pêcher à la ligne', fait: 'pêche à la ligne', metier: 'paysan', ensemble: 1, outil: false, utilite: 1.2 },
+  poser_collet: { nom: 'Poser un collet', fait: 'tend un collet', metier: 'paysan', ensemble: 1, outil: false, utilite: 1.4 },
+  relever_collet: { nom: 'Relever un collet', fait: 'relève un collet', metier: 'paysan', ensemble: 1, outil: false, utilite: 1.8 },
+  reparer: { nom: 'Réparer', fait: 'fait une réparation', metier: 'paysan', ensemble: 1, outil: false, utilite: 2 },
   creuser: { nom: 'Creuser la montagne', fait: 'creuse la montagne', metier: 'mineur', ensemble: 2, outil: true, utilite: 1.4 },
+  creuser_terre: { nom: 'Creuser la terre', fait: 'creuse la terre', metier: 'paysan', ensemble: 3, outil: true, utilite: 1.4 },
+  remblayer: { nom: 'Remblayer', fait: 'remblaie', metier: 'paysan', ensemble: 3, outil: true, utilite: 1.4 },
+  forger: { nom: 'Travailler au four à soufflets', fait: 'travaille au four à soufflets', metier: 'forgeron', ensemble: 1, outil: true, utilite: 1.3 },
   tailler: { nom: 'Tailler la pierre', fait: 'taille la pierre', metier: 'tailleur_pierre', ensemble: 1, outil: true, utilite: 1.2 },
   scier: { nom: 'Scier des planches', fait: 'scie des planches', metier: 'menuisier', ensemble: 1, outil: true, utilite: 2.8 },
   becher: { nom: 'Bêcher', fait: 'bêche', metier: 'paysan', ensemble: 4, outil: true, utilite: 1.3 },
@@ -35,8 +42,13 @@ export const TRAVAUX: Readonly<Record<GenreTravail, { nom: string; fait: string;
   batir: { nom: 'Bâtir et fabriquer', fait: 'travaille à un ouvrage', metier: 'charpentier', ensemble: 4, outil: true, utilite: 3.2 },
   poser: { nom: 'Mettre un meuble en place', fait: 'met un meuble en place', metier: 'paysan', ensemble: 1, outil: false, utilite: 2 },
   fabriquer_outil: { nom: 'Tailler un outil de bois', fait: 'taille un outil de bois', metier: 'paysan', ensemble: 1, outil: false, utilite: 3 },
+  // Avec `activerOutils` seulement.
+  forger_outil: { nom: 'Forger un outil', fait: 'forge un outil', metier: 'forgeron', ensemble: 1, outil: false, utilite: 2 },
+  entretenir_outil: { nom: 'Réparer un outil', fait: 'affûte et remmanche un outil', metier: 'paysan', ensemble: 1, outil: false, utilite: 3 },
   afficher: { nom: 'Tenir le babillard', fait: 'cloue des avis', metier: 'paysan', ensemble: 1, outil: false, utilite: 3 },
   lire_avis: { nom: 'Lire le babillard', fait: 'lit le babillard', metier: 'paysan', ensemble: 99, outil: false, utilite: 1 },
+  cuisiner: { nom: 'Cuisiner', fait: 'cuisine', metier: 'boulanger', ensemble: 1, outil: false, utilite: 2.4 },
+  arroser: { nom: 'Arroser', fait: 'arrose un champ', metier: 'paysan', ensemble: 1, outil: false, utilite: 1.7 },
   apporter_graines: { nom: 'Apporter les graines', fait: 'porte des graines au champ', metier: 'paysan', ensemble: 1, outil: false, utilite: 1.6 },
 };
 
@@ -126,11 +138,12 @@ export interface FicheCulture {
   /** Heures de travail par m². */
   heures: { becher: number; semer: number; desherber: number; recolter: number };
   /** Récolte par m² sur un sol idéal. Un champ rend la semence du suivant, même sur un sol médiocre. */
-  recolte: Partial<Record<'ble' | 'paille' | 'legumes' | 'graines_plants', number>>;
+  recolte: Partial<Record<'ble' | 'paille' | 'legumes' | 'graines_plants' | 'fourrage' | 'tissu', number>>;
   sols: Readonly<Record<Sol, number>>;
 }
 
-export const CULTURES: Readonly<Record<IdCulture, FicheCulture>> = {
+/** Les deux cultures de toujours. Toutes les autres : `TOUTES_CULTURES`, dans `cultures.ts`. */
+export const CULTURES: Readonly<Record<Extract<IdCulture, 'ble' | 'legumes'>, FicheCulture>> = {
   ble: {
     nom: 'Blé', semis: ['printemps', 'ete'], jours: 18, vitesse: { printemps: 1, ete: 1.1, automne: 0.6, hiver: 0 }, graines: 0.05,
     heures: { becher: 0.14, semer: 0.07, desherber: 0.03, recolter: 0.16 }, recolte: { ble: 0.25, paille: 0.2, graines_plants: 0.075 },

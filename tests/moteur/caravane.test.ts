@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
-import { aneDeCaravane, boiteChariot, objetsCaravane } from '../../src/jeu/moteur/caravane-dessin';
+import { aneDeCaravane, boiteChariot, objetsCaravane, piecesATerre } from '../../src/jeu/moteur/caravane-dessin';
 import { chargeDe } from '../../src/jeu/moteur/caravane';
 import { poseCaravane } from '../../src/jeu/moteur/sujets';
 import * as M from '../../src/modele';
@@ -37,10 +37,19 @@ describe('la caravane du départ', { timeout: 60000 }, () => {
     // Il reste la marge du lot : un bout de mur, quelques planches, une botte de chaume.
     expect(avant.slice(3)).toEqual([0, 0, 0]);
     expect(Math.max(...avant.slice(0, 3))).toBeLessThanOrEqual(2);
-    expect(chargeDe({ ...e, exterieurs: [] })).toBeNull();
+    // Le chariot enlevé, ce qui reste est à terre ; tout pris, il n'y a plus rien à voir.
+    const sans = { ...e, exterieurs: [] };
+    expect(chargeDe(sans)).toMatchObject({ charge: avant.join('.'), x: e.simulation!.caravane!.x });
+    expect(chargeDe(sans)!.objetId).toBeUndefined();
+    const c = e.simulation!.caravane!;
+    const vide = { mur: 0, plancher: 0, toit: 0, porte: 0, fenetre: 0, lit: 0 };
+    expect(chargeDe({ ...sans, simulation: { ...e.simulation!, caravane: { ...c, lot: vide, maisons: [], lits: [] } } })).toBeNull();
   });
   it('un chargement se dessine tel qu’il est compté ; l’âne suit le chariot tourné', () => {
     expect(objetsCaravane('3.4.0.1.1.0', 5)).toHaveLength(2);
+    expect(piecesATerre('0.4.0.0.0.0', 5).length).toBe(1);
+    expect(piecesATerre('0.0.0.0.0.0', 5)).toEqual([]);
+    expect(piecesATerre('0.0.0.0.2.0', 5)).toHaveLength(1);
     const e = { id: 'caravane', type: 'charrette', modele: 0, graine: 5, x: 10, y: 20, angle: Math.PI / 2 };
     expect(poseCaravane(e, '8.10.8.1.2.1').cle).not.toBe(poseCaravane(e, '7.10.8.1.2.1').cle);
     expect(poseCaravane(e, '8.10.8.1.2.1').fixe).toBe(poseCaravane(e, '7.10.8.1.2.1').fixe);

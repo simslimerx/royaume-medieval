@@ -6,7 +6,7 @@
  *   creerMaisonEnChantier(plan, avancement)      un nombre 0..1, ou une part par étape (`avancementDe` la lit de la simulation)
  *                                                dix étapes visibles, un dixième chacune (`etapesChantier`, `etapeEnCours`)
  *   creerChamp(cases, { culture, phase, ... })   phases d'une `Parcelle`, plus `moisson` ; `creerGerbes`.
- *                                                Au début du jeu : blé et légumes ; les autres cultures viendront plus tard
+ *                                                cultures : `CULTURES_DESSINEES` ; `vignetteCulture(id)` pour un menu ; eau : `soif`, `arrose`
  *   creerArbreEntame, creerArbreCouche, creerSouche, creerFagots, creerBranchages, creerStere
  *                                                une souche reste (`age` 0 à 1) jusqu'à ce qu'on l'arrache
  *   creerRocherExploite(k)                       du rocher intact aux blocs taillés
@@ -19,13 +19,15 @@
  *   creerApercuChamp, creerBornage(cases, graine)   le tracé en cours ; piquets et cordeau
  *   creerTasAuSol(ressource, quantite, graine)  petit tas à terre, pour toute ressource : un élément de plus à chaque charge déposée
  *   creerBranchesAuSol, creerPierresAuSol, creerBaiesDeBuisson(graine, { reste, rayon })   ce qu'on peut ramasser
+ *   creerCollet(graine, { etat, espece }), creerLigne(graine, { etat }), creerFilDePeche(graine, { de, vers, etat }) ; `temps` les anime
+ *   creerPoissons(graine, { nombre, pose }), creerGibier(graine, { espece, nombre }), creerTrouDansLaGlace, vignettePeche(quoi)
  *   creerTerreNue(graine, { rayon, reste })     terre remuée qui reverdit (marque `terre_nue`)
  *   creerCaravane(graine, { reste, plein })      le chariot du départ et sa maison en pièces, qui partent une à une ; `cleCaravane`
  *   creerTas(ressource, graine, plein), creerEchafaudage, creerEchelle, creerEtabli
  */
 export { type AvancementMaison, type EtapeChantier, type EtapeMaison, type OptionsChantier, avancementDe, avancementGlobal, creerMaisonEnChantier, etapeEnCours, etapesChantier, partPortes } from './maison';
-export { TAILLE_TAS, TAS, type TypeTas, creerEchafaudage, creerEchelle, creerEtabli, creerMenuiseries, creerTas, estTas } from './materiaux';
-export { CULTURES_DESSINEES, type CultureDessinee, type EtatChamp, type PhaseChamp, COTE_CARREAU, type Carreau, type Friche, type OptionsApercuChamp, type SujetCarreau, type VueChamp, carreauxDuChamp, creerApercuChamp, creerBornage, creerCarreau, creerChamp, creerGerbes, etatDuChamp } from './champs';
+export { type OptionsMenuiseries, TAILLE_TAS, TAS, type TypeTas, creerEchafaudage, creerEchelle, creerEtabli, creerMenuiseries, creerTas, estTas } from './materiaux';
+export { CULTURES_DESSINEES, type CultureDessinee, type EtatChamp, type PhaseChamp, COTE_CARREAU, type Carreau, type Friche, type OptionsApercuChamp, type SujetCarreau, type VueChamp, carreauxDuChamp, creerApercuChamp, creerBornage, creerCarreau, creerChamp, creerGerbes, DEMI_VIGNETTE_CULTURE, etatDuChamp, vignetteCulture } from './champs';
 export { ESSENCES_ABATTUES, type OptionsArbre, creerArbreCouche, creerArbreEntame, creerBranchages, creerEntaille, creerFagots, creerSouche, creerStere } from './abattage';
 export { type OptionsRocherExploite, creerRocherExploite } from './carriere';
 export { type EtatFeu, type OptionsFeu, type OptionsHutte, creerFeuDeCamp, creerHutte, creerSiege } from './abri';
@@ -36,3 +38,5 @@ export { type OptionsRamassage, creerBaiesDeBuisson, creerBranchesAuSol, creerPi
 export { type EspecePilleur, type OptionsPilleurs, PILLEURS, creerPilleurs, positionPilleur } from './pilleurs';
 export { EMPRISE_HALTE, PLACE_CLIENT, PLACE_MARCHAND, creerHalteMarchand } from './marchand';
 export { CHARGE_PLEINE, type ChargeCaravane, EMPRISE_CARAVANE, EMPRISE_CHARIOT, type OptionsCaravane, PLACE_DECHARGE, cleCaravane, creerCaravane, piecesDeCaravane } from './caravane';
+export { ETATS_COLLET, ETATS_LIGNE, type EtatCollet, type EtatLigne, type OptionsCollet, type OptionsFil, type OptionsGibier, type OptionsLigne, type OptionsPoissons, type OptionsTrouGlace, RAYON_TROU_GLACE, VIGNETTES_PECHE, type VignettePeche, creerCollet, creerFilDePeche, creerGibier, creerLigne, creerPoissons, creerTrouDansLaGlace, optionsDuCollet, vignettePeche } from './peche';
+export { type EspeceGibier } from './prises';

@@ -1,4 +1,6 @@
-import { creerCaravane } from '../../rendu/chantiers';
+import { creerCaravane, creerMenuiseries, creerTas } from '../../rendu/chantiers';
+import { creerMeuble } from '../../rendu/meubles';
+import { placer } from '../../rendu/volume';
 import type { ObjetScene } from '../../rendu/contrat';
 import { type Boite, boite, tourner } from '../../rendu/formes';
 import { POSE_REPOS } from '../../rendu/nature/deplacement';
@@ -12,6 +14,20 @@ export function objetsCaravane(charge: string, graine: number, temps?: number): 
   const [murs = 0, plancher = 0, toit = 0, portes = 0, fenetres = 0, lits = 0] = charge.split('.').map(Number);
   // Les pièces visibles d'un chargement plein : on les rend telles quelles à `piecesDeCaravane`.
   return creerCaravane(graine, { reste: { murs, plancher, toit, portes, fenetres, lits }, plein: { murs: 8, plancher: 10, toit: 8, portes: 1, fenetres: 2, lits: 1 }, temps });
+}
+
+/** Les mêmes pièces déchargées, en petits tas : panneaux de mur, planches du sol, bottes du toit, porte et volets, lit. */
+export function piecesATerre(charge: string, graine: number): ObjetScene[] {
+  const [murs = 0, plancher = 0, toit = 0, portes = 0, fenetres = 0, lits = 0] = charge.split('.').map(Number);
+  const poser = (l: readonly ObjetScene[], x: number, y: number, angle: number): ObjetScene[] => l.map((o) => placer({ ...o, couche: 'exterieurBas' }, x, y, angle));
+  return [
+    ...poser(murs ? creerTas('planches', graine, murs / 8) : [], -1.2, -1.45, 0.05),
+    ...poser(toit ? creerTas('paille', graine + 1, toit / 8) : [], 1.35, -1.35, -0.08),
+    ...poser(plancher ? creerTas('planches', graine + 2, plancher / 10) : [], -1.2, -0.05, -0.04),
+    ...poser(lits ? creerMeuble('lit_planches', 0, 0, 0, { graine, modele: 1 }) : [], 1.45, 0.65, 0.1),
+    // Sans la porte, les volets restent à droite de l'origine du dessin : on les ramène à leur tas.
+    ...poser(creerMenuiseries(portes, fenetres, graine + 3, { volets: true }), portes ? -0.95 : -1.9, 1.5, 0.03),
+  ];
 }
 
 /** Place du chariot tourné, brancards compris. */

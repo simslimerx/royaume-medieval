@@ -2,6 +2,7 @@ import type { Carte, OptionsTerrain } from '../../carte/contrat';
 import { peindreAplats, peindreSymboles } from './ancien';
 import { Champs, pasDuReseau } from './champs';
 import { peindreDetails } from './details';
+import { type OptionsEauxCreusees, type VueEaux, peindreEauxCreusees } from './eaux-creusees';
 import { peindreSol } from './sol';
 import { type OptionsRepousse, type ZoneNue, peindreRepousse } from './repousse';
 import type { Masque } from '../../jeu/contrat';
@@ -56,3 +57,11 @@ export {
   type FilonVu, type OptionsPorteRoche, type OptionsRoche, type OptionsSousRoche, clesRoche, contourCases,
   dessinerPorteRoche, dessinerProjetsRoche, dessinerRocheDehors, dessinerSousRoche, lumieresRoche,
 } from './roche';
+export { type EauxLues, type OptionsEauxCreusees, type VueEaux, carteTerrassee, clesEauxCreusees, vueDesEaux } from './eaux-creusees';
+
+/**
+ * Canaux, étangs, fossés, remblais et leurs chantiers. À peindre juste après `dessinerTerrain`, avant `dessinerGues`, dans le même
+ * repère et avec les mêmes options. Voir eaux-creusees.ts.
+ */
+export const dessinerEauxCreusees = (ctx: Toile, carte: Carte, vue: VueEaux, x: number, y: number, largeur: number, hauteur: number, options: OptionsEauxCreusees): void =>
+  peindreEauxCreusees(dessinerTerrain, ctx, carte, vue, x, y, largeur, hauteur, options);

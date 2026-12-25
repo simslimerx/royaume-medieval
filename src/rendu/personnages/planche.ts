@@ -14,7 +14,7 @@ import { maison } from '../../style/scenes';
 import { MEUBLES } from '../../donnees/meubles';
 import { NIVEAUX } from '../../donnees/niveaux';
 import { creerAlea } from '../alea';
-import { GRANDEUR as G, apparenceDe, centreAuSol, creerAuraJoueur, type OptionsPersonne, type Personne, type Pose, FRANCHISSEMENT, phaseEnjamber, IDS_POSES, IDS_ROLES, POSES, ROLES, type Role, creerPersonnage, dansLeMonde, dessinerCouverture, dessinerPoutre, habitant, usagesDe } from '.';
+import { GRANDEUR as G, apparenceDe, centreAuSol, creerAuraJoueur, type OptionsPersonne, type Personne, type Pose, ATTACHES, FRANCHISSEMENT, phaseEnjamber, IDS_POSES, IDS_ROLES, POSES, ROLES, type Role, creerPersonnage, dansLeMonde, dessinerCouverture, dessinerPoutre, habitant, usagesDe } from '.';
 
 /** Planches de contrôle, chargées par scripts/planche-personnages.mjs ; absent de la page du jeu. */
 
@@ -356,11 +356,145 @@ function passages(echelle: number): Planche {
   return { l: 14.3, h: 12, echelle, objets, textes };
 }
 
+/** Décors sommaires, seulement pour juger les poses : les vrais viennent d'ailleurs. */
+const decor = (dessiner: ObjetScene['dessiner']): ObjetScene => ({ couche: 'exterieurBas', dessiner });
+const trait = (ctx: CanvasRenderingContext2D, w: number, c: string, ...pts: [number, number][]): void => {
+  for (const [l, k] of [[w + 0.04, '#2a1a16'], [w, c]] as const) {
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.lineWidth = l;
+    ctx.strokeStyle = k;
+    ctx.stroke();
+  }
+};
+const echelle = (x: number, y: number): ObjetScene => decor((ctx) => {
+  for (const q of [-0.27, 0.27]) trait(ctx, 0.06, '#b98a55', [x - 0.55, y + q], [x + 0.75, y + q]);
+  for (let i = 0; i < 9; i++) trait(ctx, 0.04, '#cda06a', [x - 0.48 + i * 0.145, y - 0.27], [x - 0.48 + i * 0.145, y + 0.27]);
+});
+const toit = (x: number, y: number, l: number, chaume: boolean): ObjetScene => decor((ctx) => {
+  ctx.fillStyle = chaume ? '#a98a4c' : '#4a3a30';
+  ctx.fillRect(x, y, l, 1.9);
+  if (chaume) for (let i = 0; i < l * 14; i++) {
+    ctx.strokeStyle = i % 2 ? 'rgba(90,62,30,0.45)' : 'rgba(240,214,140,0.4)';
+    ctx.lineWidth = 0.014;
+    ctx.beginPath();
+    ctx.moveTo(x + i / 14, y);
+    ctx.lineTo(x + i / 14 + 0.02, y + 1.9);
+    ctx.stroke();
+  } else for (let i = 0; i <= l / 0.86; i++) trait(ctx, 0.13, '#b98a55', [x + 0.43 + i * 0.86, y], [x + 0.43 + i * 0.86, y + 1.9]);
+});
+const bete = (x: number, y: number, a: number): ObjetScene => decor((ctx) => {
+  ctx.translate(x, y);
+  ctx.rotate(a);
+  const oval = (cx: number, cy: number, rx: number, ry: number, c: string): void => {
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, 7);
+    ctx.fillStyle = c;
+    ctx.fill();
+    ctx.lineWidth = 0.035;
+    ctx.strokeStyle = '#2a1a16';
+    ctx.stroke();
+  };
+  trait(ctx, 0.07, '#4a3020', [-0.85, 0], [-1.1, 0.06]);
+  oval(0.75, 0, 0.42, 0.15, '#8a5c3a');
+  oval(-0.1, 0, 0.82, 0.29, '#9a6a44');
+  oval(1.1, 0, 0.26, 0.11, '#8a5c3a');
+  trait(ctx, 0.07, '#4a3020', [0.35, 0], [1.0, 0]);
+  oval(0, 0, 0.27, 0.22, '#6a3f28');
+});
+/** Chantier, attelage et cuisine : un cycle par pose, posé sur un décor sommaire. */
+type Ligne = [string, Pose, Personne, readonly number[], OptionsPersonne?, ((x: number, y: number, phase: number) => ObjetScene[])?];
+function metiersNouveaux(echelleM: number): Planche {
+  const f = (r: Role, g: number): Personne => qui(r, g);
+  const c4 = [0, 0.25, 0.5, 0.75];
+  const frappes = [0.05, 0.4, 0.55, 0.7];
+  const chaume = (x: number, y: number): ObjetScene[] => [toit(x - 0.98, y - 0.95, 1.95, true)];
+  const lignes: Ligne[] = [
+    ["grimper_echelle — monter ou descendre l'échelle", 'grimper_echelle', JOUEUR, c4, {}, (x, y) => [echelle(x, y)]],
+    ['monter_piece — avec une botte, avec un chevron', 'monter_piece', JOUEUR, c4, {}, (x, y) => [echelle(x, y)]],
+    ['couvrir_toit — poser, lier, tasser le chaume', 'couvrir_toit', f('chaumier', 5), [0.05, 0.3, 0.55, 0.82], {}, chaume],
+    ['clouer_charpente — à cheval sur la charpente', 'clouer_charpente', f('charpentier', 5), frappes, {}, (x, y) => [toit(x - 0.98, y - 0.95, 1.95, false), decor((ctx) => trait(ctx, 0.16, '#a5713f', [x - 0.98, y], [x + 0.97, y]))]],
+    ['tailler_pierre', 'tailler_pierre', f('tailleur_pierre', 5), frappes],
+    ['gacher_torchis', 'gacher_torchis', f('manoeuvre', 7), c4],
+    ['maconner — étaler le mortier, poser la pierre', 'maconner', f('macon', 5), [0.12, 0.3, 0.62, 0.9]],
+    ['scier (existait déjà)', 'scier', f('scieur', 5), c4],
+    ['mener_bete — la bête suit au bout de la longe', 'mener_bete', f('laboureur', 5), [0, 0.5], {}, (x, y) => [bete(x + ATTACHES.longe.x - 1.3, y + 0.28, 0)]],
+    ["labourer_araire — l'araire et la bête sont devant", 'labourer_araire', f('laboureur', 8), c4, {}, (x, y) => [decor((ctx) => { for (const q of [-1, 1]) trait(ctx, 0.05, '#a5713f', [x + 0.4, y + q * 0.23], [x + 1.0, y + q * 0.05]); })]],
+    ['monter_en_selle — un seul geste', 'monter_en_selle', JOUEUR, [0.05, 0.3, 0.55, 1], {}, (x, y) => [bete(x, y, 0)]],
+    ['cavalier', 'cavalier', f('messager', 2), c4, {}, (x, y) => [bete(x, y, 0)]],
+    ['cuisiner — remuer la marmite', 'cuisiner', f('cuisiniere', 5), c4],
+    ['petrir', 'petrir', f('boulanger', 5), c4],
+    ['servir', 'servir', { role: 'cuisiniere', graine: 9, variante: 2 }, c4],
+    ['cavalières et cavaliers de tous rangs', 'cavalier', f('dame', 5), c4, {}, (x, y) => [bete(x, y, 0)]],
+  ];
+  return grille(lignes, echelleM);
+}
+
+/** Deux colonnes de poses, quatre instants chacune. */
+function grille(lignes: readonly Ligne[], echelleM: number): Planche {
+  const col = 8.6;
+  const lig = 2.35;
+  const objets: ObjetScene[] = [];
+  const textes: Texte[] = [];
+  lignes.forEach(([t, pose, p, ph, o, fond], i) => {
+    const x0 = (i % 2) * col;
+    const y = Math.floor(i / 2) * lig + 1.4;
+    textes.push({ x: x0 + col / 2, y: y - 1.15, t, taille: 0.17 });
+    ph.forEach((phase, k) => {
+      const x = x0 + (ph.length === 2 ? 3.4 + k * 4 : 1.05 + k * 2.1);
+      const q = t.startsWith('cavalières') ? qui((['dame', 'chevalier', 'moine', 'enfant'] as const)[k]!, 5) : p;
+      const oo: OptionsPersonne = pose === 'monter_piece' ? { objetPorte: k < 2 ? 'gerbe' : 'chevron' } : (o ?? {});
+      if (fond) objets.push(...fond(x, y, phase));
+      const g = creerPersonnage(q, { x, y, angle: 0, pose, phase, ...oo });
+      objets.push(g);
+    });
+  });
+  return { l: col * 2, h: Math.ceil(lignes.length / 2) * lig + 0.15, echelle: echelleM, objets, textes };
+}
+
+/** Pêche, collets, terre et eau ; puis les cinq outils en main, dans chaque matière. */
+function gestesNouveaux(echelleM: number): Planche {
+  const c4 = [0.05, 0.32, 0.55, 0.8];
+  const eau = (de: number): Ligne[5] => (x, y) => [{ couche: 'sol', dessiner: (ctx, env) => nappeEau(ctx, env, { forme: rectangle(x + de + 0.35, y, 0.9, 1.7), graine: 4 }, ETE) }];
+  const g = grille([
+    ['pecher_ligne — attendre, un coup de poignet', 'pecher_ligne', qui('pecheur', 5), [0, 0.34, 0.5, 0.75], {}, eau(0.5)],
+    ['pecher_assis', 'pecher_assis', JOUEUR, [0, 0.34, 0.5, 0.75], {}, eau(0.5)],
+    ['ferrer — un seul geste', 'ferrer', qui('pecheur', 5), [0.1, 0.3, 0.55, 0.95], {}, eau(0.5)],
+    ['puiser_riviere — ou « puiser » avec un seau', 'puiser', JOUEUR, [0.02, 0.35, 0.55, 0.85], { objetPorte: 'seau_vide' }, eau(0.45)],
+    ['poser_collet', 'poser_collet', JOUEUR, [0.05, 0.25, 0.6, 0.85]],
+    ['relever_collet', 'relever_collet', JOUEUR, [0.05, 0.3, 0.5, 0.95]],
+    ['creuser_pelle — planter, lever, jeter à gauche', 'creuser_pelle', qui('manoeuvre', 5), [0.2, 0.4, 0.62, 0.95]],
+    ['remblayer — pousser, puis tasser', 'remblayer', qui('manoeuvre', 5), [0.04, 0.36, 0.6, 0.85]],
+    ['arroser — en avançant le long du rang', 'arroser', qui('paysanne', 5), [0, 0.25, 0.5, 0.75]],
+    ['becher (existait) — la pelle remplace la bêche', 'becher', qui('laboureur', 5), [0.05, 0.25, 0.5, 0.72]],
+    ['reparer_toit : couvrir_toit convient', 'couvrir_toit', qui('chaumier', 7), [0.05, 0.3, 0.55, 0.82], {}, (x, y) => [toit(x - 0.98, y - 0.95, 1.95, true)]],
+  ], echelleM);
+  // Objets portés.
+  const y0 = 5 * 2.35 + 1.4;
+  (['lapin', 'poissons', 'seau', 'seau_vide'] as const).forEach((o, i) => g.objets.push(gens(qui('paysan', 12), 8.6 + 1.05 + i * 2.1, y0, 0.3, { pose: 'porter', phase: 0.2, objetPorte: o })));
+  g.textes.push({ x: 8.6 * 1.5, y: y0 - 1.15, t: 'objetPorte : lapin, poissons, seau, seau_vide', taille: 0.17 });
+  // Les cinq outils.
+  const outils = [['hache', 'bucheronner', 'bucheron'], ['pelle', 'creuser_pelle', 'manoeuvre'], ['faux', 'faucher', 'faucheur'], ['pioche', 'piocher', 'carrier'], ['marteau', 'marteler', 'charpentier']] as const;
+  const matieres = [undefined, 'bois', 'fer', 'bronze', 'acier', 'mithril', 'runite'] as const;
+  const h = g.h;
+  g.textes.push({ x: 0.2, y: h + 0.25, t: 'Les cinq outils en main, option qualiteOutil', titre: true, taille: 0.24 });
+  matieres.forEach((m, i) => g.textes.push({ x: 3 + i * 2.25, y: h + 0.75, t: m ?? 'sans option', taille: 0.17 }));
+  outils.forEach(([nom, pose, role], k) => {
+    g.textes.push({ x: 0.95, y: h + 1.7 + k * 1.75, t: nom, taille: 0.2 });
+    matieres.forEach((m, i) => g.objets.push(gens(qui(role, 5), 2.7 + i * 2.25, h + 1.75 + k * 1.75, 0, { pose, phase: pose === 'faucher' ? 0.25 : pose === 'creuser_pelle' ? 0.02 : 0.04, qualiteOutil: m, sansAccessoire: true })));
+  });
+  g.h = h + 1 + 5 * 1.75;
+  g.l = 17.9;
+  return g;
+}
+
 /** Plusieurs planches l'une sous l'autre. */
 export const SERIES: Record<string, () => Planche[]> = {
 joueur: () => [joueur(ETE, 13.5, 80), joueur(ETE, 23, 80), joueur(HIVER, 13.5, 80), joueur(ETE, 13.5, 32), joueur(HIVER, 13.5, 32), joueur(ETE, 23, 32)],
   humeurs: () => [humeurs(80), humeurs(32)],
   passages: () => [passages(100), passages(32)],
+  'gestes-nouveaux': () => [gestesNouveaux(92), gestesNouveaux(32)],
+  'chantier-attelage-cuisine': () => [metiersNouveaux(92), metiersNouveaux(32)],
   'saisons-nuit': () => [saison(ETE, 13.5), saison(HIVER, 13.5), saison(ETE, 23, true), saison(HIVER, 20.6, true)],
 };
 
@@ -374,6 +508,8 @@ export const PLANCHES: Record<string, () => Planche> = {
   enchainements,
   humeurs: () => humeurs(80),
   passages: () => passages(100),
+  'chantier-attelage-cuisine': () => metiersNouveaux(92),
+  'gestes-nouveaux': () => gestesNouveaux(92),
   soixante: () => soixante(84),
   'soixante-taille-reelle': () => soixante(32),
   vie: () => vie(110),

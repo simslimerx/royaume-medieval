@@ -163,6 +163,8 @@
 .puce .image-res { width: 20px; height: 20px; }
 .puce.manque > :is(b, span) { color: #ffb39e; }
 .raison-devis { flex-basis: 100%; font-size: 12.5px; }
+.choix-sol { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; padding: 3px 0; pointer-events: auto; }
+.choix-sol button { min-height: 44px; padding: 0 12px; border: 1px solid rgb(255 255 255 / 45%); border-radius: 10px; font-weight: 600; font-size: 13.5px; color: inherit; }
 
 /* Les jauges du personnage : cinq petits traits sous la bande, à gauche. */
 .vie { position: absolute; left: calc(6px + env(safe-area-inset-left)); top: calc(56px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 7px; height: 48px; padding: 0 12px 0 9px; border-radius: 12px; background: var(--verre); }

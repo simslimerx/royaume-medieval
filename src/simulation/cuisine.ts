@@ -1,0 +1,403 @@
+import type { IdRessource } from '../donnees/ressources';
+import type { EtatJeu } from '../jeu/contrat';
+import type { Vec } from '../rendu/contrat';
+import type { Contenu, IdCulture, Personne, Stock } from './contrat';
+import type { Commande, Plat, RepasPris } from './cuisine-etat';
+import { CUISINE, FAIM_PAR_RATION, MORAL, RATIONS_MAX_REPAS, RATIONS_MIN_REPAS } from './donnees/besoins';
+import { type Atouts, CUISINIER, FEUX, IDS_RECETTES, type IdRecette, type Ingredient, NOMS_FEU, NOMS_INGREDIENTS, PALIERS, type Palier, RECETTES_CUISINE, REPAS_SERVI, type RecetteCuisine, type SorteFeu } from './donnees/cuisine';
+import { ID_JOUEUR } from './donnees/depart';
+import { communeDe, compterGarde, gardeDe, sortir } from './garde-manger';
+import { type Monde, RIEN, nouvelId, noter, quantite } from './monde';
+import { heuresDuPlat } from './rangement';
+import { conteneursDe, prendre, rationsUnite, stockDe } from './stocks';
+import { type ResultatTache, commander } from './taches';
+import { estInaccessible } from './travaux';
+
+/**
+ * La cuisine. Sans cuisinier, chacun se fait une soupe ou une bouillie, comme avant ; un plat commandé, ou celui du cuisinier, attend près du feu
+ * et tout le monde vient y manger. Un bon repas donne des atouts qui durent quelques heures.
+ */
+
+const siens = (m: Pick<Monde, 'sim'>): Personne[] => m.sim.personnes.filter((p) => p.statut !== 'libre');
+const recetteDe = (r: IdRecette): RecetteCuisine => RECETTES_CUISINE[r];
+const borner = (v: number): number => Math.max(0, Math.min(1, v));
+
+// ───────────── Les atouts ─────────────
+
+const SANS: Atouts = PALIERS[1].atouts;
+/** Ce que le dernier bon repas donne encore à cette personne. Réglage éteint, ou effet passé : rien. */
+export function atoutsDe(sim: Pick<Monde['sim'], 'cuisine' | 'pas'>, id: string): Atouts {
+  const r = sim.cuisine?.repas[id];
+  return r && r.jusqua > sim.pas ? PALIERS[recetteDe(r.recette).palier].atouts : SANS;
+}
+/** Il vient de manger ce plat. Un meilleur repas encore dans le ventre garde ses atouts. */
+function profiter(m: Monde, p: Personne, recette: IdRecette): Personne {
+  const c = m.sim.cuisine!;
+  const { palier } = recetteDe(recette);
+  const { atouts } = PALIERS[palier];
+  const avant = c.repas[p.id];
+  const garde = avant && avant.jusqua > m.sim.pas && recetteDe(avant.recette).palier > palier;
+  if (!garde) m.sim.cuisine = { ...c, repas: { ...c.repas, [p.id]: { recette, depuis: m.sim.pas, jusqua: m.sim.pas + atouts.heures * 60 } } };
+  return { ...p, moral: borner(p.moral + (garde ? 0 : atouts.bonheur)), besoins: { ...p.besoins, froid: borner(p.besoins.froid - atouts.rechauffe) } };
+}
+
+// ───────────── Les feux ─────────────
+
+const sortesDe = (m: Pick<Monde, 'etat'>, s: Stock): readonly SorteFeu[] => FEUX[conteneursDe(m.etat).get(s.id)?.type ?? ''] ?? [];
+const feuxDe = (m: Monde): Stock[] => m.sim.stocks.filter((s) => s.genre === 'foyer' && !estInaccessible(m, s.id));
+/** Le feu le plus proche qui convient ; de préférence avec du bois. */
+function feuPourRecette(m: Monde, p: Vec, sorte: SorteFeu): Stock | null {
+  const bons = feuxDe(m).filter((s) => sorte === 'aucun' || sortesDe(m, s).includes(sorte));
+  const d = (s: Stock): number => Math.hypot(s.x - p.x, s.y - p.y) + (quantite(s.contenu, 'bois') < CUISINE.bois ? 1000 : 0);
+  return bons.sort((a, b) => d(a) - d(b))[0] ?? null;
+}
+
+// ───────────── Le repas que l'on se fait soi-même ─────────────
+
+/** Le nom de ce qu'on s'est cuit : sans cuisinier, une soupe, une bouillie ou un pain noir ; du pain blanc ou une potée si l'on a un four. */
+function reconnaitre(m: Monde, plat: Contenu, cuit: boolean, feu: Stock | undefined): IdRecette {
+  if (!cuit) return 'cru';
+  const rations = (r: IdRessource): number => quantite(plat, r) * rationsUnite(r, true);
+  const grain = rations('ble') + rations('farine') + rations('riz');
+  const legumes = rations('legumes') + rations('legumes_serre');
+  const four = !!feu && sortesDe(m, feu).includes('four');
+  const garde = gardeDe(m);
+  const seigle = (garde.seigle ?? 0) > (garde.ble ?? 0) + (garde.orge ?? 0) + (garde.avoine ?? 0);
+  if (four && legumes > 0 && rations('viande') > 0) return 'potee';
+  if (four && rations('poisson') > 0) return 'poisson_grille';
+  if (grain > legumes) return seigle ? 'pain_noir' : four ? 'pain_blanc' : 'bouillie';
+  return 'soupe';
+}
+/** Après un repas pris soi-même dans les réserves (`gens.ts`) : on retient ce que c'était, et ses atouts. */
+export function apresRepas(m: Monde, p: Personne, plat: Contenu, cuit: boolean, feuId: string | undefined): Personne {
+  const recette = reconnaitre(m, plat, cuit, stockDe(m, feuId));
+  for (const r of ['ble', 'legumes'] as const) sortir(m, r, quantite(plat, r));
+  return profiter(m, p, recette);
+}
+
+// ───────────── Le plat commun ─────────────
+
+/** Un plat prêt où aller manger, plutôt que de se faire à manger soi-même. */
+export function platPour(m: Monde, p: Personne): Plat | null {
+  if (!m.sim.cuisine || p.statut === 'libre') return null;
+  const d = (x: Plat): number => Math.hypot(x.x - p.x, x.y - p.y);
+  return [...m.sim.cuisine.plats].filter((x) => x.rations >= RATIONS_MIN_REPAS && !estInaccessible(m, x.id)).sort((a, b) => recetteDe(b.recette).palier - recetteDe(a.recette).palier || d(a) - d(b))[0] ?? null;
+}
+export const estPlat = (id: string | undefined): boolean => !!id?.startsWith('plat-');
+type Rejoindre = (p: Personne, but: Vec & { portee: number }) => { ou: 'la' | 'route' | 'impossible'; p: Personne };
+/** Aller au plat et se servir. Null : il n'y en a plus. « impossible » : on n'y arrive pas à pied. */
+export function mangerAuPlat(m: Monde, p: Personne, rejoindre: Rejoindre): Personne | 'impossible' | null {
+  const plat = m.sim.cuisine?.plats.find((x) => x.id === p.activite.de);
+  if (!plat) return null;
+  const r = rejoindre(p, { x: plat.x, y: plat.y, portee: 1.8 });
+  if (r.ou !== 'la') return r.ou === 'route' ? r.p : 'impossible';
+  const q = Math.min(plat.rations, RATIONS_MAX_REPAS, p.besoins.faim / FAIM_PAR_RATION);
+  const reste = plat.rations - q;
+  const c = m.sim.cuisine!;
+  m.sim.cuisine = { ...c, plats: reste > 0.05 ? c.plats.map((x) => (x === plat ? { ...x, rations: reste } : x)) : c.plats.filter((x) => x !== plat) };
+  const { gout } = PALIERS[recetteDe(plat.recette).palier];
+  const nourri: Personne = { ...r.p, chemin: [], moral: borner(p.moral + (gout - p.moral) * MORAL.pas), besoins: { ...p.besoins, faim: borner(p.besoins.faim - q * FAIM_PAR_RATION) }, activite: { ...p.activite, etape: 'faire', cuit: true, reste: REPAS_SERVI } };
+  return profiter(m, nourri, plat.recette);
+}
+/** Rations déjà cuites : à compter avec les vivres. */
+export const rationsPretes = (sim: { cuisine?: { plats: readonly Plat[] } } | undefined): number => sim?.cuisine?.plats.reduce((s, x) => s + x.rations, 0) ?? 0;
+
+// ───────────── Ce qu'il faut pour un plat ─────────────
+
+export const habileteCuisine = (m: Pick<Monde, 'sim'>, id: string): number | undefined => m.sim.cuisine?.cuisiniers[id];
+/** Jusqu'où il sait aller à ce feu. */
+function palierMax(m: Monde, p: Personne): Palier {
+  const h = habileteCuisine(m, p.id);
+  return h === undefined ? 2 : h >= CUISINIER.palier5 ? 5 : h >= CUISINIER.palier4 ? 4 : 3;
+}
+/** Rations tirées d'une ration d'ingrédients. */
+const rendement = (h: number | undefined): number => (h === undefined ? 1 : 1 + CUISINIER.epargne.base + CUISINIER.epargne.habilete * h);
+const LEGUME: ReadonlySet<Ingredient> = new Set(['legume', 'raves', 'choux', 'pois', 'oignons', 'herbes']);
+const GRAIN: ReadonlySet<Ingredient> = new Set(['grain', 'froment', 'seigle', 'orge', 'avoine']);
+const ressourceDe = (i: Ingredient): IdRessource => (LEGUME.has(i) ? 'legumes' : GRAIN.has(i) ? 'ble' : (i as IdRessource));
+const especeDe = (i: Ingredient): IdCulture | 'autre' | undefined => (i === 'froment' ? 'autre' : communeDe(i as IdCulture) ? (i as IdCulture) : undefined);
+
+interface Prise { ingredient: Ingredient; quantite: number }
+/** Les réserves où l'on puise depuis ce feu. */
+const garnies = (m: Monde, feu: Vec): Stock[] => m.sim.stocks.filter((s) => s.genre !== 'foyer' && !estInaccessible(m, s.id) && Math.hypot(s.x - feu.x, s.y - feu.y) <= CUISINE.distance);
+/** Ce qu'il faut prendre pour tant de rations ; ou les ingrédients qui manquent. */
+function rassembler(m: Monde, feu: Vec, r: RecetteCuisine, rations: number, tire: number): { prises: Prise[] } | { manque: Ingredient[] } {
+  const stocks = garnies(m, feu);
+  const la = (x: IdRessource): number => stocks.reduce((s, y) => s + quantite(y.contenu, x), 0);
+  const garde = gardeDe(m);
+  const pris = new Map<string, number>();
+  const compte = (k: string): number => pris.get(k) ?? 0;
+  const reste = (i: Ingredient): number => {
+    const x = ressourceDe(i);
+    const libre = la(x) - compte(x);
+    const e = especeDe(i);
+    return e ? Math.min(libre, (garde[e === 'autre' ? 'ble' : e] ?? 0) - compte(i)) : libre;
+  };
+  const prises: Prise[] = [];
+  const manque: Ingredient[] = [];
+  for (const l of r.ingredients) {
+    const voulu = (i: Ingredient): number => {
+      const u = rationsUnite(ressourceDe(i), true);
+      return l.parRation ? l.parRation * rations : u > 0 ? ((l.part ?? 0) * rations) / tire / u : Infinity;
+    };
+    const i = l.choix.find((x) => reste(x) >= voulu(x) - 1e-9);
+    if (!i) {
+      manque.push(l.choix.at(-1)!);
+      continue;
+    }
+    const q = voulu(i);
+    prises.push({ ingredient: i, quantite: q });
+    pris.set(i, compte(i) + q);
+    const x = ressourceDe(i);
+    if (x !== i) pris.set(x, compte(x) + q);
+  }
+  return manque.length ? { manque } : { prises };
+}
+const lister = (l: readonly string[]): string => (l.length < 2 ? (l[0] ?? '') : `${l.slice(0, -1).join(', ')} et ${l.at(-1)}`);
+
+interface Possible { feu: Stock; prises: readonly Prise[]; heures: number }
+/** Cette personne peut-elle faire ce plat, maintenant ? Sinon, la raison en une phrase. */
+export function essayerRecette(m: Monde, p: Personne, id: IdRecette, rations: number): Possible | { raison: string } {
+  const r = recetteDe(id);
+  if (r.palier > palierMax(m, p)) {
+    const h = habileteCuisine(m, p.id);
+    // Un four permet à n'importe qui de faire du pain blanc.
+    if (h !== undefined) return { raison: 'Ton cuisinier n’est pas encore assez habile pour ce plat : il apprend à chaque repas qu’il sert.' };
+    if (r.palier > 3) return { raison: 'Ce plat demande un cuisinier : nomme l’un de tes gens, quand vous serez plusieurs.' };
+    if (!feuxDe(m).some((s) => sortesDe(m, s).includes('four'))) return { raison: 'Sans cuisinier, ce plat demande un four à pain : une soupe se fait sur un simple foyer.' };
+  }
+  const feu = feuPourRecette(m, p, r.palier === 3 && habileteCuisine(m, p.id) === undefined && r.feu !== 'aucun' ? 'four' : r.feu);
+  if (!feu) return { raison: `Il faut ${r.feu === 'aucun' ? 'un foyer' : NOMS_FEU[r.feu]} pour ce plat.` };
+  if (r.feu !== 'aucun' && quantite(feu.contenu, 'bois') < CUISINE.bois) return { raison: 'Il n’y a plus de bois près du feu : il faut d’abord le garnir.' };
+  const h = habileteCuisine(m, p.id);
+  const x = rassembler(m, feu, r, rations, rendement(h));
+  if ('manque' in x) return { raison: `Il manque ${lister([...new Set(x.manque.map((i) => NOMS_INGREDIENTS[i] ?? 'un ingrédient'))])} près du feu, pour ${Math.ceil(rations)} ration${rations > 1 ? 's' : ''}.` };
+  // Une grande marmite ne prend pas quatre fois plus de temps qu'une petite.
+  return { feu, prises: x.prises, heures: r.heures * Math.sqrt(Math.max(0.5, rations / 4)) * (h === undefined ? CUISINIER.lenteur : 1 / Math.max(0.3, h)) };
+}
+/** Le menu du jour. Seul, la soupe la plus simple ; à plusieurs, le meilleur que l'on sache faire, sans servir deux fois de suite le même plat si l'on peut. */
+export function choisirMenu(m: Monde, p: Personne, rations: number): { recette: IdRecette; possible: Possible } | null {
+  const seul = siens(m).length <= 1;
+  const dernier = m.sim.cuisine?.repas[p.id]?.recette;
+  const bons = IDS_RECETTES.flatMap((recette) => {
+    const possible = essayerRecette(m, p, recette, rations);
+    return 'raison' in possible ? [] : [{ recette, possible }];
+  });
+  const note = (r: IdRecette): number => (seul ? -recetteDe(r).palier : recetteDe(r).palier) - (r === dernier && !seul ? 0.5 : 0);
+  return bons.sort((a, b) => note(b.recette) - note(a.recette))[0] ?? null;
+}
+
+// ───────────── Cuisiner ─────────────
+
+const commandeDe = (m: Pick<Monde, 'sim'>, id: string): Commande | undefined => m.sim.cuisine?.commandes.find((c) => c.id === id);
+/** Le travail d'une commande, dans la forme attendue par `travaux.ts`. */
+export function travailCuisine(m: Monde, id: string) {
+  const c = commandeDe(m, id);
+  const feu = c && stockDe(m, c.feu);
+  return c && feu ? { cle: `u:${id}`, genre: 'cuisiner' as const, priorite: 2 as const, x: feu.x, y: feu.y, portee: 1.8, heures: c.heures, fait: c.fait, ensemble: 1, pour: c.pour, ...(c.auto && { presse: true as const }) } : null;
+}
+export function raisonCuisine(m: Monde, id: string): string | null {
+  const c = commandeDe(m, id);
+  const p = c && m.sim.personnes.find((x) => x.id === c.pour);
+  if (!c || !p) return 'Ce plat n’est plus demandé.';
+  const r = essayerRecette(m, p, c.recette, c.rations);
+  return 'raison' in r && !(c.menu && choisirMenu(m, p, c.rations)) ? r.raison : null;
+}
+/** Ce feu sert-il à cuisiner en ce moment ? */
+export const feuDeCuisine = (m: Pick<Monde, 'sim'>, cle: string | undefined): string | undefined => (cle?.startsWith('u:') ? commandeDe(m, cle.slice(2))?.feu : undefined);
+
+function ajouterCommande(m: Monde, p: Personne, recette: IdRecette, x: Possible, rations: number, plus: Pick<Commande, 'menu' | 'auto'>): string {
+  const id = nouvelId(m, 'commande');
+  const c = m.sim.cuisine!;
+  // Un seul plat à la fois pour chacun.
+  m.sim.cuisine = { ...c, commandes: [...c.commandes.filter((y) => y.pour !== p.id), { id, recette, rations, pour: p.id, feu: x.feu.id, heures: x.heures, fait: 0, ...plus }] };
+  return id;
+}
+/** Traduit l'ordre « Cuisiner ceci » ou « Faire à manger pour tous » (`taches.ts`). */
+export function commanderPlat(m: Monde, p: Personne, d: { recette?: IdRecette; tous?: boolean }): { cle: string } | { raison: string } {
+  if (!m.sim.cuisine) return { raison: 'On ne cuisine pas encore de plats ici.' };
+  if (d.recette !== undefined && !IDS_RECETTES.includes(d.recette)) return { raison: 'Cette recette n’existe pas.' };
+  compterGarde(m);
+  const rations = CUISINIER.parBouche * (d.tous ? Math.max(1, siens(m).length) : 1);
+  if (d.recette) {
+    const x = essayerRecette(m, p, d.recette, rations);
+    return 'raison' in x ? x : { cle: `u:${ajouterCommande(m, p, d.recette, x, rations, {})}` };
+  }
+  const menu = choisirMenu(m, p, rations);
+  if (menu) return { cle: `u:${ajouterCommande(m, p, menu.recette, menu.possible, rations, { menu: true })}` };
+  const soupe = essayerRecette(m, p, 'soupe', rations);
+  return { raison: 'raison' in soupe ? soupe.raison : 'Il n’y a rien à cuisiner pour le moment.' };
+}
+/** Des heures de cuisine de plus. Rend vrai quand le plat est servi, ou qu'il ne peut plus l'être. */
+export function mijoter(m: Monde, id: string, heures: number): boolean {
+  const c = commandeDe(m, id);
+  const p = c && m.sim.personnes.find((x) => x.id === c.pour);
+  if (!c || !p) return true;
+  const k = m.sim.cuisine!;
+  const autres = k.commandes.filter((x) => x.id !== id);
+  if (c.fait + heures < c.heures) {
+    m.sim.cuisine = { ...k, commandes: k.commandes.map((x) => (x.id === id ? { ...x, fait: x.fait + heures } : x)) };
+    return false;
+  }
+  m.sim.cuisine = { ...k, commandes: autres };
+  let recette = c.recette;
+  let x = essayerRecette(m, p, recette, c.rations);
+  if ('raison' in x) {
+    const menu = c.menu && choisirMenu(m, p, c.rations);
+    if (!menu) return true;
+    [recette, x] = [menu.recette, menu.possible];
+  }
+  for (const { ingredient, quantite: q } of x.prises) puiser(m, x.feu, ingredient, q);
+  if (recetteDe(recette).feu !== 'aucun') {
+    prendre(m, stockDe(m, x.feu.id)!, 'bois', CUISINE.bois);
+    noter(m, 'brule', 'bois', CUISINE.bois);
+  }
+  const ici = m.sim.cuisine;
+  const h = ici.cuisiniers[p.id];
+  m.sim.cuisine = {
+    ...ici, plats: [...ici.plats, { id: nouvelId(m, 'plat'), recette, rations: c.rations, feu: x.feu.id, x: x.feu.x, y: x.feu.y, depuis: m.sim.pas }],
+    ...(h !== undefined && { cuisiniers: { ...ici.cuisiniers, [p.id]: Math.min(CUISINIER.max, h + CUISINIER.gain) } }),
+  };
+  return true;
+}
+/** Prend un ingrédient dans les réserves autour du feu, la plus proche d'abord. */
+function puiser(m: Monde, feu: Vec, i: Ingredient, voulu: number): void {
+  const r = ressourceDe(i);
+  let q = voulu;
+  for (const s of garnies(m, feu).sort((a, b) => Math.hypot(a.x - feu.x, a.y - feu.y) - Math.hypot(b.x - feu.x, b.y - feu.y))) {
+    const n = Math.min(q, quantite(s.contenu, r));
+    if (n <= RIEN) continue;
+    prendre(m, s, r, n);
+    noter(m, 'mange', r, n);
+    q -= n;
+  }
+  sortir(m, r, voulu - q, especeDe(i));
+}
+/** Une fois par heure : les comptes du garde-manger, les plats qui tournent, et le cuisinier qui se met au fourneau. */
+export function tenirCuisine(m: Monde): void {
+  if (!m.sim.cuisine) return;
+  compterGarde(m);
+  const c = m.sim.cuisine;
+  const gens = siens(m);
+  const la = new Set(gens.map((p) => p.id));
+  const plats = c.plats.filter((x) => m.sim.pas - x.depuis < heuresDuPlat(m, x) * 60 && stockDe(m, x.feu));
+  // Un ordre annulé, quelqu'un parti : son plat n'est plus demandé.
+  const commandes = c.commandes.filter((x) => la.has(x.pour) && stockDe(m, x.feu) && (x.auto ? c.cuisiniers[x.pour] !== undefined : m.sim.personnes.some((p) => p.ordres.some((o) => o.cle === `u:${x.id}`))));
+  const cuisiniers = Object.fromEntries(Object.entries(c.cuisiniers).filter(([id]) => la.has(id)));
+  const repas = Object.fromEntries(Object.entries(c.repas).filter(([id, r]) => la.has(id) && m.sim.pas - r.jusqua < 24 * 60));
+  const parti = Object.keys(cuisiniers).length !== Object.keys(c.cuisiniers).length || Object.keys(repas).length !== Object.keys(c.repas).length;
+  if (parti || plats.length !== c.plats.length || commandes.length !== c.commandes.length) m.sim.cuisine = { ...c, plats, commandes, cuisiniers, repas };
+  if (m.heure < CUISINIER.heures[0] || m.heure >= CUISINIER.heures[1]) return;
+  for (const p of gens) {
+    if (cuisiniers[p.id] === undefined || m.sim.cuisine.commandes.length || rationsPretes(m.sim) >= CUISINIER.recommence * gens.length) continue;
+    const rations = CUISINIER.parBouche * gens.length;
+    const menu = choisirMenu(m, p, rations);
+    if (menu) ajouterCommande(m, p, menu.recette, menu.possible, rations, { menu: true, auto: true });
+  }
+}
+
+/** Nomme un cuisinier parmi ses gens, ou lui retire cette charge (`oui` : faux). Il garde ses autres habiletés. */
+export const nommerCuisinier = (etat: EtatJeu, personneId: string, oui = true): ResultatTache =>
+  commander(etat, (m) => {
+    const c = m.sim.cuisine;
+    const p = m.sim.personnes.find((x) => x.id === personneId);
+    if (!c) return { raison: 'On ne cuisine pas encore de plats ici.' };
+    if (!p || p.statut === 'libre') return { raison: 'Cette personne n’est pas à ton service.' };
+    if (p.id === ID_JOUEUR && oui) return { raison: 'Tu peux cuisiner toi-même quand tu veux : nomme plutôt l’un de tes gens, il le fera chaque jour.' };
+    const { [p.id]: avant, ...autres } = c.cuisiniers;
+    if (oui && avant !== undefined) return undefined;
+    m.sim.cuisine = { ...c, cuisiniers: oui ? { ...autres, [p.id]: CUISINIER.depart } : autres, commandes: c.commandes.filter((x) => oui || x.pour !== p.id) };
+    return undefined;
+  });
+
+// ───────────── Pour l'écran ─────────────
+
+const NOM_ATOUTS: readonly { cle: Exclude<keyof Atouts, 'heures' | 'rechauffe'>; dire: (v: number) => string }[] = [
+  { cle: 'abrite', dire: (v) => `Froid −${Math.round(v * 100)} %` },
+  { cle: 'ouvrage', dire: (v) => `Ouvrage +${Math.round(v * 100)} %` },
+  { cle: 'endurance', dire: (v) => `Fatigue −${Math.round(v * 100)} %` },
+  { cle: 'sante', dire: (v) => `Guérison +${Math.round(v * 100)} %` },
+  { cle: 'bonheur', dire: (v) => `Entrain +${Math.round(v * 100)} %` },
+];
+export const direAtouts = (palier: Palier): string[] => NOM_ATOUTS.flatMap(({ cle, dire }) => (PALIERS[palier].atouts[cle] > 0 ? [dire(PALIERS[palier].atouts[cle])] : []));
+
+export interface VueRepas {
+  recette: IdRecette;
+  nom: string;
+  palier: Palier;
+  nomPalier: string;
+  /** « Il réchauffe pour quatre heures. » */
+  phrase: string;
+  /** Il fait encore effet : ce qu'il donne, et heures qui restent. Vide et 0 : c'est passé. */
+  atouts: readonly string[];
+  reste: number;
+}
+/** Le dernier repas de quelqu'un et ses atouts en cours ; null : il n'a pas mangé depuis longtemps, ou le réglage est éteint. */
+export function repasDe(m: Monde, personneId: string): VueRepas | null {
+  const r: RepasPris | undefined = m.sim.cuisine?.repas[personneId];
+  if (!r) return null;
+  const { nom, palier } = recetteDe(r.recette);
+  const reste = Math.max(0, (r.jusqua - m.sim.pas) / 60);
+  return { recette: r.recette, nom, palier, nomPalier: PALIERS[palier].nom, phrase: PALIERS[palier].phrase, atouts: reste > 0 ? direAtouts(palier) : [], reste };
+}
+export interface VueRecette {
+  id: IdRecette;
+  nom: string;
+  palier: Palier;
+  nomPalier: string;
+  /** « des choux », « de la viande ou des pois »… */
+  ingredients: readonly string[];
+  /** « un four à pain » ; absent : aucun feu. */
+  feu?: string;
+  /** Heures que cela prendrait à cette personne, si c'est possible. */
+  heures?: number;
+  atouts: readonly string[];
+  possible: boolean;
+  raison?: string;
+  /** Marquée « plus tard, à plusieurs ». */
+  plusTard?: true;
+}
+const nomIngredient = (i: Ingredient): string => NOMS_INGREDIENTS[i] ?? i;
+/** Les recettes, pour cette personne (le joueur par défaut), pour elle seule ou pour tous. */
+export function listerRecettes(m: Monde, personneId: string = ID_JOUEUR, tous = false): VueRecette[] {
+  const p = m.sim.personnes.find((x) => x.id === personneId);
+  if (!m.sim.cuisine || !p) return [];
+  const n = siens(m).length;
+  return IDS_RECETTES.map((id): VueRecette => {
+    const r = recetteDe(id);
+    const x = essayerRecette(m, p, id, CUISINIER.parBouche * (tous ? Math.max(1, n) : 1));
+    const ingredients = r.ingredients.map((l) => l.choix.map(nomIngredient).join(' ou '));
+    return { id, nom: r.nom, palier: r.palier, nomPalier: PALIERS[r.palier].nom, ingredients, ...(r.feu !== 'aucun' && { feu: NOMS_FEU[r.feu] }), atouts: direAtouts(r.palier), ...('raison' in x ? { possible: false, raison: x.raison } : { possible: true, heures: x.heures }), ...(n <= 1 && r.palier > 3 && { plusTard: true as const }) };
+  });
+}
+export interface VueCuisine {
+  /** Le plat que ferait « Faire à manger pour tous » ; absent : rien de possible, et pourquoi. */
+  menu?: { recette: IdRecette; nom: string; palier: Palier };
+  raison?: string;
+  /** Ce qui attend près du feu, et ce qui mijote (0..1). */
+  plats: readonly { recette: IdRecette; nom: string; palier: Palier; rations: number; feu: string; objetId?: string; x: number; y: number }[];
+  enCours: readonly { recette: IdRecette; nom: string; avancement: number; personneId: string; objetId?: string }[];
+  cuisiniers: readonly { personneId: string; nom: string; habilete: number; palierMax: Palier }[];
+  /** De quoi sont faites les réserves de légumes et de grain, par culture. */
+  gardeManger: Partial<Record<IdCulture, number>>;
+  /** 0..1 : part des gens sous l'effet d'une table riche. */
+  prestige: number;
+}
+export function vueCuisine(m: Monde): VueCuisine | null {
+  const c = m.sim.cuisine;
+  const joueur = m.sim.personnes.find((p) => p.id === ID_JOUEUR);
+  if (!c || !joueur) return null;
+  const gens = siens(m);
+  const chef = gens.find((p) => c.cuisiniers[p.id] !== undefined) ?? joueur;
+  const rations = CUISINIER.parBouche * gens.length;
+  const menu = choisirMenu(m, chef, rations);
+  const refus = menu ? null : essayerRecette(m, chef, 'soupe', rations);
+  const objet = (feu: string): { objetId?: string } => { const o = stockDe(m, feu)?.objetId; return o === undefined ? {} : { objetId: o }; };
+  return {
+    ...(menu && { menu: { recette: menu.recette, nom: recetteDe(menu.recette).nom, palier: recetteDe(menu.recette).palier } }), ...(refus && 'raison' in refus && { raison: refus.raison }),
+    plats: c.plats.map((x) => ({ recette: x.recette, nom: recetteDe(x.recette).nom, palier: recetteDe(x.recette).palier, rations: x.rations, feu: x.feu, ...objet(x.feu), x: x.x, y: x.y })),
+    enCours: c.commandes.map((x) => ({ recette: x.recette, nom: recetteDe(x.recette).nom, avancement: Math.min(1, x.fait / x.heures), personneId: x.pour, ...objet(x.feu) })),
+    cuisiniers: gens.flatMap((p) => (c.cuisiniers[p.id] === undefined ? [] : [{ personneId: p.id, nom: p.nom, habilete: c.cuisiniers[p.id]!, palierMax: palierMax(m, p) }])),
+    gardeManger: gardeDe(m), prestige: gens.length ? gens.filter((p) => atoutsDe(m.sim, p.id).bonheur > 0).length / gens.length : 0,
+  };
+}

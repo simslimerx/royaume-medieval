@@ -15,8 +15,9 @@ import { CAPACITE_PORTAGE } from '../../simulation/donnees/besoins';
 import { POIDS } from '../../simulation/donnees/ressources';
 import { CHARGES_PAR_TAS } from '../../simulation/donnees/travaux';
 import { fagot } from './abattage';
-import { gerbe } from './champs';
+import { type CultureDessinee, gerbe } from './champs';
 import { type TypeTas, botte, estTas, pile, tasMeuble } from './materiaux';
+import { gibierPose, piecesDeViande, poissonPose } from './prises';
 import { BOIS_COUPE, BOIS_NEUF, type Ctx, bille, borner, objet, part, perche, v } from './outils';
 
 /** Ce que la récolte laisse par terre : la terre remuée là où l'on a arraché, et les petits tas qui attendent d'être rangés. */
@@ -103,12 +104,12 @@ export function creerTerreNue(graine: number, o: OptionsTerreNue = {}): ObjetSce
 // ───────────── Petits tas à terre ─────────────
 
 /** Allures d'un tas que `creerTas` ne connaît pas. `divers` : tout le reste. */
-export const SORTES_TAS = ['fruits', 'legumes', 'gerbes', 'paille', 'foin', 'sacs', 'divers'] as const;
+export const SORTES_TAS = ['fruits', 'legumes', 'gerbes', 'paille', 'foin', 'sacs', 'raves', 'choux', 'pois', 'oignons', 'herbes', 'lin', 'poissons', 'viandes', 'divers'] as const;
 export type SorteTas = (typeof SORTES_TAS)[number];
 
-const SORTE_DE: Partial<Record<IdRessource, SorteTas>> = {
-  fruits: 'fruits', legumes: 'legumes', legumes_serre: 'legumes', ble: 'gerbes', paille: 'paille', fourrage: 'foin',
-  riz: 'sacs', farine: 'sacs', sel: 'sacs', graines_plants: 'sacs', pain: 'sacs', fromage: 'sacs', viande: 'sacs', poisson: 'sacs', poisson_fume: 'sacs', plumes: 'sacs', chaux: 'sacs', laine: 'sacs',
+const SORTE_DE: Partial<Record<IdRessource | CultureDessinee, SorteTas>> = {
+  fruits: 'fruits', legumes: 'legumes', legumes_serre: 'legumes', ble: 'gerbes', seigle: 'gerbes', orge: 'gerbes', avoine: 'gerbes', raves: 'raves', choux: 'choux', pois: 'pois', oignons: 'oignons', herbes: 'herbes', lin: 'lin', paille: 'paille', fourrage: 'foin',
+  riz: 'sacs', farine: 'sacs', sel: 'sacs', graines_plants: 'sacs', pain: 'sacs', fromage: 'sacs', viande: 'viandes', poisson: 'poissons', poisson_fume: 'poissons', plumes: 'sacs', chaux: 'sacs', laine: 'sacs',
 };
 /** Ressources qui s'empilent comme un matériau déjà dessiné. */
 const COMME: Partial<Record<IdRessource, TypeTas>> = { bois_precieux: 'planches', marbre: 'pierre_taillee', marbre_poli: 'pierre_taillee' };
@@ -143,7 +144,7 @@ export function paliersDeTas(ressource: string, quantite: number): number {
 export const quantiteDuPalier = (ressource: string, palier: number): number => (palier / CRANS) * chargeDUnVoyage(ressource);
 
 /** Panier rond d'osier, plein à ras bord. */
-function panier(ctx: Ctx, r: number, g: number, dedans: () => void): void {
+export function panier(ctx: Ctx, r: number, g: number, dedans: () => void): void {
   const osier = varierDe('#b98a4e', hacher(g, 1), hacher(g, 2), 0.12);
   const bord = ovale(0, 0, r, r * 0.94, g, 0.02, 0, 32);
   const creux = ovale(0, 0, r * 0.82, r * 0.77, g, 0.02, 0, 28);
@@ -212,6 +213,59 @@ function ballot(ctx: Ctx, r: number, g: number): void {
   }
 }
 
+/** Tige et épis des gerbes : la teinte dit la céréale. */
+const TEINTES_GERBES: Readonly<Record<string, readonly [tige: string, epis: string]>> = { seigle: ['#a3a68c', '#d2d6bd'], orge: ['#dccb86', '#fbf1c4'], avoine: ['#bfa673', '#f6edd2'], lin: ['#b3a865', '#8a6a34'] };
+/** Cosses de pois en vrac. */
+const cosses = (ctx: Ctx, g: number): void => spirale(26, 0.19, g, (x, y, k) => {
+  const [u, w] = [Math.cos(hacher(g, k, 1) * 3.1), Math.sin(hacher(g, k, 1) * 3.1)];
+  const c = v([x - u * 0.055, y - w * 0.055], [x + w * 0.012, y - u * 0.012], [x + u * 0.055, y + w * 0.055]);
+  filet(ctx, c, PALETTE.encre, 0.048);
+  filet(ctx, c, varierDe(k % 6 ? '#8fbf4e' : '#c2ab5c', hacher(g, k, 2), 0.5, 0.16), 0.032);
+  filet(ctx, c, alpha('#e4f0a8', 0.8), 0.008);
+});
+function oignon(ctx: Ctx, x: number, y: number, r: number, g: number): void {
+  const f = ovale(x, y, r, r * 0.94, g, 0.04, 0, 16);
+  ombreContact(ctx, f, 0.02, 0.5);
+  remplir(ctx, f, varierDe(hacher(g, 3) < 0.25 ? '#a5485a' : '#d9963f', hacher(g, 1), 0.5, 0.12));
+  bomber(ctx, f, 0.6);
+  for (const d of [-0.5, 0, 0.5]) filet(ctx, v([x - r * 0.75, y + d * r * 0.4], [x, y + d * r * 1.1], [x + r * 0.75, y + d * r * 0.4]), alpha('#7a4416', 0.6), 0.008);
+  filet(ctx, f, PALETTE.encre, 0.014, true);
+  filet(ctx, v([x + r * 0.7, y], [x + r * 1.25, y + r * 0.2]), '#cdb070', 0.016);
+}
+/** Rave couchée : le blanc de la pointe, le collet violet, un toupet de fanes. */
+function rave(ctx: Ctx, x: number, y: number, r: number, g: number): void {
+  const a = hacher(g, 1) * 6.283;
+  const [u, w] = [Math.cos(a), Math.sin(a)];
+  const f = ovale(x, y, r, r * 0.94, g, 0.04, 0, 16);
+  ombreContact(ctx, f, 0.02, 0.5);
+  remplir(ctx, f, '#f4e8da');
+  remplir(ctx, ovale(x + u * r * 0.3, y + w * r * 0.3, r * 0.7, r * 0.66, g, 0.06, 0, 14), '#b2508a');
+  bomber(ctx, f, 0.4);
+  for (const d of [-0.5, 0, 0.5]) filet(ctx, v([x + u * r * 0.6, y + w * r * 0.6], [x + Math.cos(a + d) * r * 1.15, y + Math.sin(a + d) * r * 1.15]), '#7fb03e', 0.018);
+  filet(ctx, f, PALETTE.encre, 0.014, true);
+}
+/** Bottillon d'herbes lié : feuilles d'un côté, tiges de l'autre. */
+function bouquet(ctx: Ctx, x: number, y: number, a: number, sorte: number, g: number): void {
+  const [vert, fleur] = ([['#86a878', '#9a72dc'], ['#4f9a34', '#7cc04e'], ['#86ae4a', '#fbf8ee'], ['#8fb37c', '#c9dcae']] as const)[(sorte % 4) as 0 | 1 | 2 | 3];
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(a);
+  const corps = ovale(0.07, 0, 0.13, 0.085, g, 0.1, 0, 16);
+  ombreContact(ctx, corps, 0.03, 0.5);
+  for (const w of [-0.03, -0.01, 0.01, 0.03]) for (const [c, ep] of [[PALETTE.encre, 0.022], ['#8aa05a', 0.012]] as const) filet(ctx, v([0, w * 0.6], [-0.17, w * 1.5]), c, ep);
+  remplir(ctx, corps, assombrir(vert, 0.2));
+  for (let i = 0; i < 13; i++) {
+    const [u, w] = [0.17 * hacher(g, i, 1), (hacher(g, i, 2) - 0.5) * 0.14];
+    filet(ctx, v([-0.02, w * 0.3], [u + 0.02, w]), eclaircir(vert, 0.3 * hacher(g, i)), 0.018);
+    if (i % 2) remplir(ctx, ovale(u + 0.02, w, 0.017, 0.013, i, 0, 0, 8), fleur);
+  }
+  filet(ctx, corps, PALETTE.encre, 0.014, true);
+  filet(ctx, v([-0.045, -0.035], [-0.04, 0.035]), PALETTE.encre, 0.038);
+  filet(ctx, v([-0.045, -0.035], [-0.04, 0.035]), '#d9c08a', 0.02);
+  ctx.restore();
+}
+const enPanier = (dedans: (ctx: Ctx, g: number) => void): Charge => ({ range: { rond: 0.53 }, pied: [0.24, 0.22], haut: 0.24, tour: 0, dessiner: (ctx, g) => panier(ctx, 0.245, g, () => dedans(ctx, g)) });
+
 /** Comment se montre UNE charge, et comment les charges se rangent. */
 interface Charge {
   /** `rond` : serrées autour de la première ; `long` : deux colonnes de rangées, couchées selon x. Écarts en mètres. */
@@ -271,6 +325,12 @@ const OSIER: Charge = { range: { long: [0.92, 0.36] }, pied: [0.38, 0.13], haut:
   ctx.scale(0.76, 0.9);
   fagot(ctx, g, 0, '#a98a4a');
 } };
+const enGerbes = (ressource: string): Charge => ({ range: { long: [0.8, 0.33] }, pied: [0.33, 0.13], haut: 0.2, tour: 0.16, dessiner(ctx, g, i) {
+  // Tête-bêche, pour qu'elles se calent.
+  if (i % 4 === 1 || i % 4 === 2) ctx.scale(-1, 1);
+  const [tige, epis] = Object.hasOwn(TEINTES_GERBES, ressource) ? TEINTES_GERBES[ressource]! : ['#d9aa45'];
+  gerbe(ctx, 0, 0, 0.35, 0, g, varierDe(tige, hacher(g, 8), hacher(g, 9), 0.1), epis);
+} });
 const RECOLTES: Record<SorteTas, (ressource: string, graine: number) => Charge> = {
   fruits: (_, graine) => ({ range: { rond: 0.53 }, pied: [0.24, 0.22], haut: 0.24, tour: 0, dessiner(ctx, g, i) {
     ((i + Math.floor(hacher(graine, 31) * 2)) % 2 ? baies(0.245) : pommes(0.245))(ctx, g);
@@ -285,10 +345,23 @@ const RECOLTES: Record<SorteTas, (ressource: string, graine: number) => Charge> 
     if (i % 3 === 2) return panier(ctx, 0.245, g, () => spirale(8, 0.17, g, (x, y, k) => navet(ctx, x, y, 0.07, g + k)));
     for (const [x, y, r] of [[-0.12, -0.08, 0.135], [0.13, -0.05, 0.13], [0, 0.13, 0.14]] as const) chou(ctx, x, y, r, g + x * 9);
   } }),
-  gerbes: () => ({ range: { long: [0.8, 0.33] }, pied: [0.33, 0.13], haut: 0.2, tour: 0.16, dessiner(ctx, g, i) {
-    // Tête-bêche, pour qu'elles se calent.
-    if (i % 4 === 1 || i % 4 === 2) ctx.scale(-1, 1);
-    gerbe(ctx, 0, 0, 0.35, 0, g, varierDe('#d9aa45', hacher(g, 8), hacher(g, 9), 0.1));
+  gerbes: enGerbes, lin: enGerbes,
+  raves: () => enPanier((ctx, g) => spirale(8, 0.165, g, (x, y, k) => rave(ctx, x, y, 0.074, g + k))),
+  choux: () => ({ range: { rond: 0.53 }, pied: [0.24, 0.21], haut: 0.21, tour: 3, dessiner(ctx, g) {
+    for (const [x, y, r] of [[-0.12, -0.09, 0.14], [0.14, -0.06, 0.135], [0, 0.13, 0.145]] as const) chou(ctx, x, y, r, g + x * 9);
+  } }),
+  poissons: (ressource) => enPanier((ctx, g) => {
+    for (let k = 0; k < 6; k++) poissonPose(ctx, (hacher(g, k, 3) - 0.5) * 0.08, -0.12 + ((k * 2) % 6) * 0.047 + (k > 2 ? 0.02 : 0), 0.32, (k % 2 ? 3.14 : 0) + (hacher(g, k, 4) - 0.5) * 0.6, g + k * 7, ressource === 'poisson_fume');
+  }),
+  // Viande découpée ; une charge sur trois est une paire de lapins.
+  viandes: () => ({ range: { rond: 0.5 }, pied: [0.22, 0.19], haut: 0.18, tour: 0.4, dessiner(ctx, g, i) {
+    if (i % 3 !== 2) return piecesDeViande(ctx, g, 2);
+    for (const s of [-1, 1]) gibierPose(ctx, 0.08, s * 0.1, s * 0.08, 'lapin', g + s);
+  } }),
+  pois: () => enPanier(cosses),
+  oignons: () => enPanier((ctx, g) => spirale(10, 0.17, g, (x, y, k) => oignon(ctx, x, y, 0.062, g + k))),
+  herbes: () => ({ range: { rond: 0.5 }, pied: [0.22, 0.2], haut: 0.14, tour: 3, dessiner(ctx, g, i) {
+    for (const [k, [x, y, a]] of ([[-0.08, -0.12, 0.2], [0.05, 0.02, 2.9], [-0.06, 0.14, -0.3]] as const).entries()) bouquet(ctx, x, y, a, i + k, g + k * 5);
   } }),
   paille: () => ({ range: { long: [0.84, 0.36] }, pied: [0.35, 0.15], haut: 0.3, tour: 0.08, dessiner: (ctx, g) => botte(ctx, 0, 0, 0.76, 0.32, 0, g) }),
   foin: () => ({ range: { rond: 0.4 }, pied: [0.25, 0.21], haut: 0.3, tour: 3, dessiner: (ctx, g, i) => tasDeFoin(ctx, ovale(0, 0, 0.29, 0.25, g, 0.09, 0, 26), eclaircir('#b9ac5a', i < 7 ? 0 : 0.12 + 0.06 * (i - 7)), g) }),

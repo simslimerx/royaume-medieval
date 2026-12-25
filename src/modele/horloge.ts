@@ -5,11 +5,14 @@ import { climatBranche } from './monde';
 import { faitNuit } from './portes';
 import { type ResultatDetaille, echec } from './resultat';
 
+/** Les vitesses du jeu, ×5 compris (décision du créateur) : `Horloge['vitesse']` du contrat ne la nomme pas encore. */
+export type Vitesse = Horloge['vitesse'] | 5;
+export const VITESSES: readonly Vitesse[] = [0, 1, 2, 3, 5];
 /** Combien de fois plus vite que la vitesse 1 : le numéro de la vitesse dit exactement son allure. */
-export const ALLURES: Record<Horloge['vitesse'], number> = { 0: 0, 1: 1, 2: 2, 3: 3 };
+export const ALLURES: Record<Vitesse, number> = { 0: 0, 1: 1, 2: 2, 3: 3, 5: 5 };
 
 /** Facteur réel d'une vitesse, pour l'afficher (« ×2 ») sans l'écrire en dur. */
-export const facteurVitesse = (vitesse: Horloge['vitesse']): number => ALLURES[vitesse];
+export const facteurVitesse = (vitesse: Vitesse): number => ALLURES[vitesse];
 
 const boucler = (h: number): number => {
   const r = ((h % 24) + 24) % 24;
@@ -35,8 +38,8 @@ export function reglerHeure(etat: EtatJeu, heure: number): ResultatDetaille {
 }
 
 export function reglerVitesse(etat: EtatJeu, vitesse: number): ResultatDetaille {
-  if (vitesse !== 0 && vitesse !== 1 && vitesse !== 2 && vitesse !== 3) return echec('Cette vitesse n’existe pas.');
-  return { ok: true, etat: etat.horloge.vitesse === vitesse ? etat : { ...etat, horloge: { ...etat.horloge, vitesse } } };
+  if (!(VITESSES as readonly number[]).includes(vitesse)) return echec('Cette vitesse n’existe pas.');
+  return { ok: true, etat: etat.horloge.vitesse === vitesse ? etat : { ...etat, horloge: { ...etat.horloge, vitesse: vitesse as Horloge['vitesse'] } } };
 }
 
 /** Avance le temps de `dt` secondes réelles. En pause, renvoie l'état lui-même. À appeler à chaque image. */

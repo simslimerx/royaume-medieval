@@ -9,6 +9,7 @@ import type { Personne, Plainte } from './contrat';
 import { ABRIS } from './donnees/chantiers';
 import { ID_JOUEUR } from './donnees/depart';
 import { ACCUEIL, CONTRAT, HABILETE_JOURNALIER, METIERS_JOURNALIERS, NOMS_JOURNALIERS, PLAINTES } from './donnees/embauche';
+import { MAITRE } from './donnees/legendes';
 import { JOURNALIERS_ROCHE } from './donnees/montagne';
 import { creuseDe, logementDe } from './roche';
 import { BABILLARD } from './donnees/vocations';
@@ -102,11 +103,15 @@ export function accueillir(m: Monde): void {
   const pris = new Set(m.sim.personnes.map((p) => p.nom));
   const debutNom = Math.floor(hacher(graine, 911) * NOMS_JOURNALIERS.length);
   const noms = NOMS_JOURNALIERS.map((_, i) => NOMS_JOURNALIERS[(debutNom + venus.nombre + i) % NOMS_JOURNALIERS.length]!);
-  const metiers = m.sim.montagne?.creusees.length ? [...JOURNALIERS_ROCHE, ...METIERS_JOURNALIERS] : METIERS_JOURNALIERS;
+  const roche = m.sim.montagne?.creusees.length ? [...JOURNALIERS_ROCHE, ...METIERS_JOURNALIERS] : METIERS_JOURNALIERS;
+  // Le mithril et la runite font venir un maître forgeron.
+  // Et un outil de métal commandé, un forgeron ordinaire, tant qu'on n'en a pas.
+  const forge = m.sim.outils?.commandes.some((c) => c.qualite !== 'bois') && !m.sim.personnes.some((p) => p.metiers.forgeron !== undefined);
+  const metiers = m.sim.legendes || forge ? [...roche, 'forgeron' as const] : roche;
   const vocation = metiers[venus.nombre % metiers.length]!;
   m.sim.personnes.push({
     id: nouvelId(m, 'journalier'), nom: noms.find((n) => !pris.has(n)) ?? noms[0]!, statut: 'libre', vocation, ordres: [], consignes: [], autonome: false, x: entree.x, y: entree.y,
-    metiers: { paysan: HABILETE_JOURNALIER.terre, [vocation]: HABILETE_JOURNALIER.metier }, porte: {}, besoins: { faim: 0.1, sommeil: 0.1, froid: 0, repos: 0 }, moral: 0.6, regime: [], sante: 1,
+    metiers: { paysan: HABILETE_JOURNALIER.terre, [vocation]: vocation === 'forgeron' && m.sim.legendes ? MAITRE.habilete : HABILETE_JOURNALIER.metier }, porte: {}, besoins: { faim: 0.1, sommeil: 0.1, froid: 0, repos: 0 }, moral: 0.6, regime: [], sante: 1,
     activite: { genre: 'oisif', etape: 'faire' }, chemin: [], venue: { etape: 'aller', sortie: entree, depuis: m.sim.pas },
   });
 }

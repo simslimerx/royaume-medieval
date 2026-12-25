@@ -1,7 +1,7 @@
 import type { Saison } from '../../carte/contrat';
 import type { Besoin } from '../contrat';
 
-/** Réglages des gens : besoins, allure, journée. Aucune logique ici. Les vitesses sont par heure de jeu (une heure = 10 s réelles à ×1). */
+/** Réglages des gens : besoins, allure, journée. Aucune logique ici. Les vitesses sont par heure de jeu (une heure = 20 s réelles à ×1 : on marche à 1,5 m/s à l'écran). */
 
 /** Mètres par heure de jeu, sur l'herbe, sans charge : 3 m par seconde réelle à ×1. */
 export const ALLURE = 30;

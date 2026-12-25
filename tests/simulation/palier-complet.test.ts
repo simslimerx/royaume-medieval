@@ -220,8 +220,10 @@ describe('ce que l’on voit des gens au travail', () => {
 it('le jeu sait dire quels modèles sont à la portée d’un débutant', () => {
   const { e } = avec();
   for (const o of [{ genre: 'fenetre', type: 'volet_bois' }, { genre: 'porte', type: 'porte_planches' }, { genre: 'mur', type: 'bois' }, { genre: 'toit', type: 'chaume' }, { genre: 'meuble', type: 'foyer' }, { genre: 'exterieur', type: 'epouvantail' }] as const) expect(S.faisable(e, o)).toEqual({ possible: true });
-  expect(S.faisable(e, { genre: 'fenetre', type: 'fenetre_croisillons' })).toEqual({ possible: false, raison: 'Il faut un menuisier pour cet ouvrage : seul, choisis un modèle plus simple.' });
-  expect(S.faisable(e, { genre: 'toit', type: 'bardeaux' }).raison).toBe('Il manque les planches, et personne ne sait encore en faire ici : choisis un modèle plus simple.');
+  expect(S.faisable(e, { genre: 'fenetre', type: 'fenetre_croisillons' })).toEqual({ possible: false, raison: 'Il faut un menuisier pour cet ouvrage : seul, choisis plutôt des volets de bois.', alternative: { genre: 'fenetre', type: 'volet_bois', nom: 'des volets de bois' } });
+  // Les planches, il les scie lui-même ; le tissu, personne ne sait en faire.
+  for (const o of [{ genre: 'toit', type: 'bardeaux' }, { genre: 'sol', type: 'bois' }, { genre: 'meuble', type: 'tabouret' }] as const) expect(S.faisable(e, o)).toEqual({ possible: true });
+  expect(S.faisable(e, { genre: 'meuble', type: 'lit_planches' })).toMatchObject({ possible: false, raison: 'Il manque le tissu, et personne ne sait encore en faire ici : choisis plutôt « Paillasse ».', alternative: { genre: 'meuble', type: 'paillasse' } });
   expect(S.faisable(recolte(1, 0), { genre: 'fenetre', type: 'fenetre_croisillons' })).toEqual({ possible: true });
 });
 

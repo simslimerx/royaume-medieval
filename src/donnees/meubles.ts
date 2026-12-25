@@ -45,6 +45,23 @@ export interface FicheMeuble {
   amelioration?: 'bati' | 'garniture';
   /** `false` : rien à améliorer, ne pas le proposer (pot caché, sacs de grain, jarre, billot, animaux, armure...). */
   finitionVisible?: boolean;
+  /** À quoi sert le meuble dans le jeu, en une phrase : seulement ce que les règles font DÉJÀ (réserve, chaleur, lumière, valeur). */
+  utilite?: string;
+  /** Avantages voulus, EN ATTENTE d'une règle dans `src/simulation` : rien ne les lit encore, et la fiche ne les annonce donc pas. */
+  effets?: readonly EffetMeuble[];
+}
+
+/** Un petit avantage que donnera le meuble. `valeur` : part en plus ou en moins (0,1 = 10 %), sauf `support`, un nombre d'objets. */
+export interface EffetMeuble {
+  /**
+   * `epargne_bois` : bois en moins au feu voisin ; `rations` : rations en plus par plat ; `aromates` : herbes en moins par plat ; `entrain_boisson` :
+   * entrain au repas quand on sert bière ou vin ; `gout` : goût en plus du plat servi ; `temps_cuisine` : temps en moins pour cuisiner ; `entrain_reveil` :
+   * entrain au lever ; `support` : objets que l'on pose dessus ; `chaleur` : chaleur en plus du foyer ; `sante` : guérison en plus ; `prestige` : prestige de la salle.
+   */
+  genre: 'epargne_bois' | 'rations' | 'aromates' | 'entrain_boisson' | 'gout' | 'temps_cuisine' | 'entrain_reveil' | 'support' | 'chaleur' | 'sante' | 'prestige';
+  valeur: number;
+  /** Portée, en mètres autour du meuble ; absent : toute la pièce, ou le meuble lui-même pour `support` et `chaleur`. */
+  rayon?: number;
 }
 
 /** Trésor : nombre de pièces. */
@@ -172,6 +189,10 @@ const FICHES = {
   coffre_grain: { nom: 'Maie à grain', categorie: 'reserve', niveau: 5, finition: 'cire', l: 1.6, h: 0.7, hauteur: 0.9, modeles: ['Fermée, mesure et pelle', 'Ouverte sur le blé'], contreMur: true, capacite: { quantite: 80, ressources: ['ble', 'riz', 'farine', 'graines_plants'] } },
   cellier: { nom: 'Rayonnage de cellier', categorie: 'reserve', niveau: 6, finition: 'sculpte', l: 2.0, h: 0.6, hauteur: 2, modeles: ['Jarres d’abord', 'Sacs d’abord', 'Paniers d’abord'], contreMur: true, capacite: { quantite: 120, ressources: ['ble', 'riz', 'legumes', 'fruits', 'lait', 'sel', 'poterie', 'bougies', 'suif', 'cire'], groupes: ['nourriture'] } },
   armoire_etoffes: { nom: 'Armoire à étoffes', categorie: 'reserve', niveau: 7, finition: 'marquete', l: 1.6, h: 0.7, hauteur: 2, modeles: ['Du rouge au violet', 'Du violet au rouge'], contreMur: true, capacite: { quantite: 100, ressources: ['tissu', 'laine', 'vetements', 'cuir', 'peaux', 'tapis', 'plumes', 'teinture'] } },
+  // Conserver : sécher, pendre à la fumée, tenir au frais. Le fumoir est dehors, dans `mobilier.ts`.
+  sechoir_herbes: { nom: 'Séchoir à herbes', categorie: 'reserve', niveau: 1, l: 1.2, h: 0.6, hauteur: 1.5, modeles: ['Deux perches', 'Claie d’osier'], finitionVisible: false, capacite: { quantite: 5, ressources: ['legumes'] } },
+  crochets_cheminee: { nom: 'Crochets de cheminée', categorie: 'reserve', niveau: 3, finition: 'huile', l: 1.4, h: 0.45, hauteur: 2, modeles: ['Barre de bois', 'Tringle de fer'], contreMur: true, suspendu: true, capacite: { quantite: 12, ressources: ['viande', 'poisson_fume'] } },
+  cave_voutee: { nom: 'Cave voûtée', categorie: 'reserve', niveau: 5, finition: 'cire', l: 2.0, h: 1.4, hauteur: 0.2, modeles: ['Trappe à droite, pierre blonde', 'Trappe à gauche, voûte de brique'], contreMur: true, capacite: { quantite: 100, ressources: ['legumes', 'legumes_serre', 'fruits', 'lait', 'fromage', 'biere', 'vin', 'viande', 'poisson', 'poisson_fume', 'miel'] } },
   // Plans de travail : dos au mur, bords droits, pour s'aligner et former une cuisine. Nombre de postes proposé.
   billot: { nom: 'Billot de cuisine', categorie: 'preparation', niveau: 1, l: PROFONDEUR_PLAN, h: PROFONDEUR_PLAN, hauteur: 0.9, modeles: ['Tronc scié', 'Bloc de bois debout'], contreMur: true, finitionVisible: false, usage: { postes: 1 } },
   table_cuisine: { nom: 'Table de cuisine', categorie: 'preparation', niveau: 2, finition: 'huile', l: 1.2, h: PROFONDEUR_PLAN, hauteur: 0.9, modeles: ['Légumes et torchon', 'Pain et oignons'], contreMur: true, usage: { postes: 1 } },
@@ -199,6 +220,19 @@ const FICHES = {
   armure: { nom: 'Armure d’apparat', categorie: 'decor', niveau: 8, finition: 'dore', l: 0.8, h: 0.6, hauteur: 2, modeles: ['Épée, plumet rouge', 'Hallebarde et écu, plumet bleu'], finitionVisible: false },
   buste: { nom: 'Buste lauré', categorie: 'decor', niveau: 8, finition: 'dore', l: 0.55, h: 0.55, hauteur: 1.8, modeles: ['Marbre blanc', 'Bronze'], finitionVisible: false },
   harpe: { nom: 'Harpe de cour', categorie: 'decor', niveau: 9, finition: 'serti', l: 1.1, h: 0.7, hauteur: 1.7, modeles: ['Velours violet', 'Velours vert'] },
+  // Les métaux et les belles pierres : chacun sert à quelque chose dès aujourd'hui (`utilite`) ; `effets` attend ses règles.
+  garde_feu: { nom: 'Garde-feu de fer', categorie: 'decor', niveau: 3, l: 1.2, h: 0.45, hauteur: 0.6, modeles: ['Droit à volutes', 'Bombé à fleurons', 'Trois volets à lys'], finitionVisible: false, capacite: { quantite: 6, ressources: ['bois'] }, utilite: 'Garde six bûches au sec, à côté du feu.', effets: [{ genre: 'epargne_bois', valeur: 0.15, rayon: 2 }] },
+  chaudron_cuivre: { nom: 'Chaudron de cuivre', categorie: 'decor', niveau: 4, l: 0.75, h: 0.75, hauteur: 0.8, modeles: ['Sur trépied, soupe et louche', 'Pendu à la crémaillère', 'Sur trépied, couvert'], finitionVisible: false, capacite: { quantite: 4, ressources: ['legumes'] }, utilite: 'Garde quatre paniers de légumes près du feu, prêts pour la soupe.', effets: [{ genre: 'rations', valeur: 0.1, rayon: 5 }] },
+  mortier_bronze: { nom: 'Mortier de bronze', categorie: 'decor', niveau: 4, l: 0.5, h: 0.5, hauteur: 0.85, modeles: ['Herbes fraîches', 'Épices', 'Racines'], finitionVisible: false, capacite: { quantite: 2, ressources: ['sel', 'teinture'] }, utilite: 'Garde deux sacs de sel ou de teinture, prêts à piler.', effets: [{ genre: 'aromates', valeur: 0.5, rayon: 5 }] },
+  pichets_etain: { nom: 'Pichets d’étain', categorie: 'decor', niveau: 4, l: 0.8, h: 0.45, hauteur: 0.85, modeles: ['Trois mesures', 'Plateau et gobelets', 'Vin et fruits'], finitionVisible: false, capacite: { quantite: 2, ressources: ['biere', 'vin'] }, utilite: 'Garde deux tonnelets de bière ou de vin, déjà tirés pour la table.', effets: [{ genre: 'entrain_boisson', valeur: 0.02, rayon: 5 }] },
+  vaisselier_etain: { nom: 'Vaisselier d’étain', categorie: 'rangement', niveau: 5, finition: 'cire', l: 1.5, h: 0.6, hauteur: 2, modeles: ['Plats, gobelets et cuillères', 'Pichets et soupière', 'Piles d’assiettes et linge'], contreMur: true, capacite: { quantite: 20, ressources: ['poterie', 'pain', 'fromage'] }, utilite: 'Garde la vaisselle de terre, le pain et le fromage.', effets: [{ genre: 'gout', valeur: 0.05, rayon: 5 }] },
+  evier_gres: { nom: 'Évier de grès', categorie: 'preparation', niveau: 5, finition: 'cire', l: 1.4, h: PROFONDEUR_PLAN, hauteur: 0.9, modeles: ['Grande cuve, seau à gauche', 'Deux cuves, seau à droite'], contreMur: true, usage: { postes: 2 }, capacite: { quantite: 10, ressources: ['legumes', 'poisson', 'lait'] }, utilite: 'Garde les légumes, le poisson et le lait du jour : ils s’y perdent moins vite qu’en tas.', effets: [{ genre: 'temps_cuisine', valeur: 0.1, rayon: 5 }] },
+  coutellerie_acier: { nom: 'Coutellerie d’acier', categorie: 'decor', niveau: 5, finition: 'cire', l: 0.7, h: 0.4, hauteur: 0.9, modeles: ['Râtelier de six lames', 'Bloc de hêtre et fendoir'], contreMur: true, capacite: { quantite: 4, ressources: ['outils'] }, utilite: 'Garde quatre outils, à portée de la cuisine.', effets: [{ genre: 'temps_cuisine', valeur: 0.15, rayon: 5 }] },
+  miroir_argent: { nom: 'Miroir d’argent', categorie: 'decor', niveau: 6, finition: 'sculpte', l: 0.8, h: 0.45, hauteur: 1.3, modeles: ['Glace ovale', 'Glace carrée'], contreMur: true, capacite: { quantite: 4, ressources: ['bijoux', 'vetements'] }, utilite: 'Sa console garde quatre bijoux ou beaux habits.', effets: [{ genre: 'entrain_reveil', valeur: 0.03 }] },
+  gueridon_marbre: { nom: 'Guéridon de marbre', categorie: 'table', niveau: 6, finition: 'sculpte', l: 0.8, h: 0.8, hauteur: 0.75, modeles: ['Marbre blanc, étoile', 'Marbre vert, rosace', 'Marbre rose, losanges'], capacite: { quantite: 4, ressources: ['fruits', 'fromage'] }, utilite: 'Son marbre garde quatre parts de fruits ou de fromage.', effets: [{ genre: 'support', valeur: 1 }] },
+  cheminee_calcaire: { nom: 'Cheminée de calcaire sculpté', categorie: 'cuisson', niveau: 6, finition: 'sculpte', amelioration: 'garniture', l: 2.2, h: 0.95, hauteur: 2.4, modeles: ['Frise de feuillages', 'Arcatures'], contreMur: true, lumiere: true, eclairage: { rayon: 4.3, intensite: 1.12 }, utilite: 'Un vrai feu : garnie de bûches, elle chauffe et éclaire la maison, et l’on y cuit rôtis et ragoûts.', effets: [{ genre: 'chaleur', valeur: 0.25 }, { genre: 'prestige', valeur: 0.03 }] },
+  aiguiere_argent: { nom: 'Aiguière d’argent', categorie: 'decor', niveau: 7, finition: 'marquete', l: 0.75, h: 0.5, hauteur: 0.95, modeles: ['Bassin perlé', 'Bassin à godrons'], capacite: { quantite: 4, ressources: ['tissu'] }, utilite: 'Sa table garde quatre coupons de tissu, au sec.', effets: [{ genre: 'sante', valeur: 0.1, rayon: 8 }] },
+  nef_or: { nom: 'Nef de table en or', categorie: 'decor', niveau: 8, finition: 'dore', l: 1.15, h: 0.7, hauteur: 1.2, modeles: ['Grande voile, velours pourpre', 'Deux mâts, velours bleu'], capacite: { quantite: 4, ressources: ['sel', 'bijoux'] }, utilite: 'Garde le sel du seigneur et ses bijoux. C’est surtout une fortune : elle compte dans la richesse du domaine, que regarde le marchand.', effets: [{ genre: 'prestige', valeur: 0.1 }] },
 } satisfies Record<string, Fiche>;
 
 export type IdMeuble = keyof typeof FICHES;

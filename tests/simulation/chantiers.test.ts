@@ -188,7 +188,7 @@ describe('meubles et objets', () => {
     const { e: e0, d } = avec();
     const materiaux = { planches: 99, clous: 99, tissu: 99, laine: 99, teinture: 99 };
     const e = jours(ok(M.poserMeuble(riche(e0, materiaux), { type: 'lit_bois', point: { x: d.x + 10, y: d.y + 10 } })).etat, 1);
-    expect(S.chantiers(e)[0]!.raison).toBe('Il faut un menuisier pour cet ouvrage : seul, choisis un modèle plus simple.');
+    expect(S.chantiers(e)[0]!.raison).toBe('Il faut un menuisier pour cet ouvrage : seul, choisis plutôt « Paillasse ».');
     expect(S.chantiers(e)[0]!.materiaux.every((x) => x.apporte === 0)).toBe(true);
   });
 

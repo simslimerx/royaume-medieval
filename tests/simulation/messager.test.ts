@@ -136,4 +136,31 @@ describe('le messager du seigneur vient quand on est installé', () => {
     }
     expect(e.simulation).toEqual(suite.simulation);
   });
+
+  it.each([1, 3, 8])('enfermé derrière une palissade : le messager vient au plus près, attend, et remet la lettre dès qu’on ouvre (pays %i)', { timeout: 60_000 }, (graine) => {
+    const { e: e0 } = installe(graine);
+    const s = e0.simulation!;
+    const d = M.carteDe(e0)!.depart;
+    const c = { x: d.x + 14.3, y: d.y + 6.3 };
+    const [x, y] = [c.x - 3, c.y - 3];
+    let e: EtatJeu = { ...e0, simulation: { ...s, stocks: s.stocks.map((q, i) => (i ? q : { ...q, x: c.x + 1, y: c.y + 1 })), personnes: s.personnes.map((p) => (p.visite ? p : { ...p, x: c.x, y: c.y, chemin: [], ordres: [], activite: { genre: 'oisif' as const, etape: 'faire' as const } })) } };
+    e = ok(M.creerTraceObjet(e, { type: 'palissade', points: [{ x, y }, { x: x + 6, y }, { x: x + 6, y: y + 6 }, { x, y: y + 6 }], ferme: true })).etat;
+    const dedans = (p: { x: number; y: number }): boolean => p.x > x && p.x < x + 6 && p.y > y && p.y < y + 6;
+    e = S.avancer(e, 9);
+    expect(dedans(S.gens(e)[0]!)).toBe(true);
+    const g = messager(e)!;
+    expect(g.phrase).toBe('T’attend avec une lettre');
+    expect(dedans(g)).toBe(false);
+    expect(Math.hypot(g.x - c.x, g.y - c.y)).toBeLessThan(10);
+    expect(S.lettres(e)).toHaveLength(0);
+    // Il ne bouge plus, et rien ne se dépense à chercher sans fin.
+    const plus = messager(S.avancer(e, 1))!;
+    expect(Math.hypot(plus.x - g.x, plus.y - g.y)).toBeLessThan(0.1);
+    // Resté enfermé, il laisse la lettre après trente heures et repart ; libéré, il la reçoit en main propre.
+    expect(S.lettres(S.avancer(e, 24))).toHaveLength(1);
+    let libre = ok(M.supprimerTrace(e, e.traces.at(-1)!.id)).etat;
+    let face = false;
+    for (let i = 0; i < 60 * 16 && !S.lettres(libre).length; i++) { libre = S.avancer(libre, 1 / 60); face ||= visite(libre)?.etape === 'remettre'; }
+    expect(face).toBe(true);
+  });
 });

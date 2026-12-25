@@ -15,7 +15,7 @@ import { NOM_VILLAGE, creerVillage } from './essai/village';
 import { Partie, lireInstantane, nomDeCopie, surveillerStockage, unirPlans } from './magasin';
 import { mainsDeLaPage } from './mains';
 import { chacunSonTour, disparus, partager } from './partage';
-import { commencer, preparerMarche } from './lectures';
+import { activerVisiteurs, commencer, preparerMarche } from './lectures';
 
 /** Démarrage : retrouver la partie, prévenir si elle est abîmée, puis lancer le jeu. */
 
@@ -53,8 +53,11 @@ async function rangementInterdit(): Promise<boolean> {
 function peupler(etat: EtatJeu): EtatJeu {
   const r = commencer(etat);
   if (!r.ok) return etat;
-  preparerMarche(r.etat);
-  return r.etat;
+  // Journaliers, marchand ambulant et babillard : tout le chapitre 3 tourne.
+  const v = activerVisiteurs(r.etat);
+  const complet = v.ok ? v.etat : r.etat;
+  preparerMarche(complet);
+  return complet;
 }
 
 const NON_GARDEE = 'Ici, le navigateur ne garde pas ta partie : elle sera perdue en fermant la page.';
@@ -268,7 +271,7 @@ export async function demarrer(racine: HTMLElement, montree: (app: Application |
       if (o.reprise) p.sauver();
       // Une version qui tourne bien est gardée de côté : si le pays ne s'ouvre plus un jour, on y revient.
       const { boucle } = app;
-      arreterVeille = veiller(boucle.sante, () => { if (p.ecritureAutorisee && !p.stockagePerdu) void secours.garder(cle, p.etat); });
+      arreterVeille = veiller(boucle.sante, () => p.etat, async (e) => { if (p.ecritureAutorisee && !p.stockagePerdu) await secours.garder(cle, e); });
       const annonces = o.annonces?.length || !p.stockagePerdu ? (o.annonces ?? []) : [NON_GARDEE];
       for (const a of annonces) app.annoncer(a);
       if (!p.stockagePerdu) surveillerStockage(p, magasin, app.annoncer);
@@ -327,7 +330,7 @@ export async function demarrer(racine: HTMLElement, montree: (app: Application |
       noterIncident(String(e));
       return { ok: false as const, raison: 'Ce pays n’a pas pu s’ouvrir.' };
     });
-    if (r.ok) return jouer(r.etat, (depuis) => ouvrirPays(id, depuis && { depuis, reprise: true }), { ...o, caravaneRecue: !!r.etat.simulation?.caravane && !(brut as EtatJeu | null)?.simulation?.caravane, annonces: [r.avis, r.reparations?.join(' ')].filter((x): x is string => !!x) });
+    if (r.ok) return jouer(r.etat, (depuis) => ouvrirPays(id, depuis && { depuis, reprise: true }), { ...o, caravaneRecue: !!r.etat.simulation?.caravane && !(brut as EtatJeu | null)?.simulation?.caravane, annonces: [r.avis, o.depuis ? undefined : r.reparations?.join(' ')].filter((x): x is string => !!x) });
     // Occupé ailleurs, ou une copie de secours déjà essayée : rien d'autre à proposer.
     if ('prise' in r || !fiche || o.reprise) return r.raison;
     const lu = brut as EtatJeu | null;

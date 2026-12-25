@@ -96,7 +96,7 @@ export class Dictee {
     if (!e) return '';
     if (e.genre === 'montrer') {
       const g = gens(this.s.partie.etat).find((x) => x.id === e.personneId);
-      return g ? `Montre à ${g.nom} ce qu’il doit faire : touche un arbre, un chantier, un champ, ou le sol.${g.enAttente ? ' Il est trop loin : il n’a pas encore entendu tes ordres.' : ''}` : '';
+      return g ? `Montre à ${g.nom} ce qu’il doit faire : tiens le doigt sur un arbre, un chantier ou un champ, ou touche le sol pour l’y envoyer.${g.enAttente ? ' Il est trop loin : il n’a pas encore entendu tes ordres.' : ''}` : '';
     }
     if (!e.zone) return 'Pose le doigt au milieu du coin, puis éloigne-le jusqu’au bord.';
     const n = this.combien;

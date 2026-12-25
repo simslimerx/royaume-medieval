@@ -1,7 +1,8 @@
+import { FICHES_LEGENDE, type IdLegende } from './legendes';
 import type { IdMetier } from './metiers';
 
 /**
- * Les 61 ressources (cahier des charges, section 8). Aucune logique ici.
+ * Les ressources (cahier des charges, section 8). Aucune logique ici.
  * Seules les ressources simplement RÉCOLTÉES ont une valeur écrite : elle représente le travail de récolte.
  * Les ressources IMPORTÉES ne se trouvent ni ne se fabriquent au village : on les achète aux caravanes, et leur valeur écrite est ce prix d'achat.
  * La valeur des autres se calcule avec leur recette (`recettes.ts`), y compris celle des primaires qui sortent d'un travail
@@ -65,7 +66,7 @@ const PRIMAIRES = {
   cuivre: { nom: 'Cuivre', unite: 'barre', compte: ['barre de cuivre', 'barres de cuivre'], niveau: 4, terrain: 'montagne', metier: 'mineur', valeur: 12 },
   // Débloqué avec l'argenterie du bourgeois (secrétaire, commode, table sculptée).
   argent: { nom: 'Argent', unite: 'barre', compte: ['barre d’argent', 'barres d’argent'], niveau: 6, terrain: 'montagne', metier: 'mineur', valeur: 45 },
-  or: { nom: 'Or', unite: 'pépite', compte: ['pépite d’or', 'pépites d’or'], niveau: 6, terrain: 'montagne', metier: 'mineur', valeur: 120 },
+  or: { nom: 'Or', unite: 'pépite', compte: ['pépite d’or', 'pépites d’or'], niveau: 7, terrain: 'montagne', metier: 'mineur', valeur: 120 },
   marbre: { nom: 'Marbre', unite: 'bloc', compte: ['bloc de marbre', 'blocs de marbre'], niveau: 6, terrain: 'montagne', metier: 'carrier', valeur: 25 },
   lapis_lazuli: { nom: 'Lapis-lazuli', unite: 'pierre', compte: ['pierre de lapis-lazuli', 'pierres de lapis-lazuli'], niveau: 7, terrain: 'montagne', metier: 'mineur', valeur: 90 },
   emeraude: { nom: 'Émeraude', unite: 'gemme', compte: ['émeraude', 'émeraudes'], niveau: 7, terrain: 'montagne', metier: 'mineur', valeur: 180 },
@@ -84,10 +85,13 @@ const PRIMAIRES = {
   graines_plants: { nom: 'Graines et plants', unite: 'lot', compte: ['lot de graines et plants', 'lots de graines et plants'], niveau: 1, terrain: 'plaine', metier: 'jardinier', valeur: 2 },
   paille: { nom: 'Paille', unite: 'botte', compte: ['botte de paille', 'bottes de paille'], niveau: 1, terrain: 'plaine' },
   osier: { nom: 'Osier', unite: 'fagot', compte: ['fagot d’osier', 'fagots d’osier'], niveau: 1, terrain: 'rive', metier: 'vannier', valeur: 1 },
-  plomb: { nom: 'Plomb', unite: 'barre', compte: ['barre de plomb', 'barres de plomb'], niveau: 5, terrain: 'montagne', metier: 'mineur', valeur: 10 },
-  // Débloqué avec la vaisselle du buffet (négociant) ; plus rare que le cuivre.
-  etain: { nom: 'Étain', unite: 'barre', compte: ['barre d’étain', 'barres d’étain'], niveau: 5, terrain: 'montagne', metier: 'mineur', valeur: 14 },
+  plomb: { nom: 'Plomb', unite: 'barre', compte: ['barre de plomb', 'barres de plomb'], niveau: 4, terrain: 'montagne', metier: 'mineur', valeur: 10 },
+  // Débloqué en même temps que le cuivre, avec qui il fait le bronze ; plus rare que lui.
+  etain: { nom: 'Étain', unite: 'barre', compte: ['barre d’étain', 'barres d’étain'], niveau: 4, terrain: 'montagne', metier: 'mineur', valeur: 14 },
   ardoise: { nom: 'Ardoise', unite: 'pile', compte: ['pile d’ardoises', 'piles d’ardoises'], niveau: 5, terrain: 'montagne', metier: 'carrier', valeur: 4 },
+  // Le massif où l'on ouvre une carrière décide de la pierre qu'on y trouve. Le grès tient au feu et à l'eau, le calcaire se sculpte.
+  gres: { nom: 'Grès', unite: 'bloc', compte: ['bloc de grès', 'blocs de grès'], niveau: 5, terrain: 'montagne', metier: 'carrier', valeur: 3 },
+  calcaire: { nom: 'Calcaire', unite: 'bloc', compte: ['bloc de calcaire', 'blocs de calcaire'], niveau: 5, terrain: 'montagne', metier: 'carrier', valeur: 3 },
   // Garance, guède, gaude : des plantes de coteau.
   teinture: { nom: 'Teinture', unite: 'pot', compte: ['pot de teinture', 'pots de teinture'], niveau: 2, terrain: 'coteau', metier: 'paysan', valeur: 6 },
   plumes: { nom: 'Plumes', unite: 'sac', compte: ['sac de plumes', 'sacs de plumes'], niveau: 4, terrain: 'plaine' },
@@ -108,6 +112,8 @@ const CONSTRUCTION = {
   marbre_poli: { nom: 'Marbre poli', unite: 'dalle', compte: ['dalle de marbre poli', 'dalles de marbre poli'], niveau: 6 },
   clous: { nom: 'Clous', unite: 'poignée', compte: ['poignée de clous', 'poignées de clous'], niveau: 2 },
   chaux: { nom: 'Chaux', unite: 'sac', compte: ['sac de chaux', 'sacs de chaux'], niveau: 3 },
+  bronze: { nom: 'Bronze', unite: 'barre', compte: ['barre de bronze', 'barres de bronze'], niveau: 4 },
+  acier: { nom: 'Acier', unite: 'barre', compte: ['barre d’acier', 'barres d’acier'], niveau: 5 },
 } satisfies Record<string, Fabriquee>;
 
 const NOURRITURE = {
@@ -142,7 +148,7 @@ export type IdImportee = keyof typeof IMPORTEES;
 /** Ce qui a un prix de marché propre, au bout de toutes les chaînes. */
 export type IdDeBase = IdPrimaire | IdImportee;
 export type IdFabriquee = keyof typeof CONSTRUCTION | keyof typeof NOURRITURE | keyof typeof BIENS;
-export type IdRessource = IdDeBase | IdFabriquee;
+export type IdRessource = IdDeBase | IdFabriquee | IdLegende;
 
 const ranger = (groupe: GroupeRessource, fiches: Record<string, Recoltee | Importee | Produite | Fabriquee>): [string, FicheRessource][] =>
   Object.entries(fiches).map(([id, f]) => [id, { ...f, id, groupe }]);
@@ -154,3 +160,5 @@ export const RESSOURCES = Object.fromEntries([
   ...ranger('nourriture', NOURRITURE),
   ...ranger('bien', BIENS),
 ]) as Readonly<Record<IdRessource, FicheRessource>>;
+// Métaux de légende : on peut les lire par leur identifiant, mais aucune liste ne les montre.
+for (const [id, f] of Object.entries(FICHES_LEGENDE)) Object.defineProperty(RESSOURCES, id, { value: { ...f, id }, enumerable: false });

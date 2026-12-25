@@ -4,13 +4,13 @@ import type { IdRessource } from '../../donnees/ressources';
 import { quantiteEnClair } from '../../economie';
 import { estHalle } from '../../modele';
 import {
-  type ActionRecolte, type CibleRecolte, type CibleSol, type Champ, type Demande, type VueChantier, type VueStock, type Gens, ABRIS, BABILLARD, BOUQUETS, ID_JOUEUR, MARCHAND, actionsSur, alertes, allerA, annulerOrdres, annulerTache, babillard, besoinsActifs, caravane, ceQuOnDoit, engager, lireCommerce, payer, champs, changerCulture, chantierDe,
+  type ActionRecolte, type CibleRecolte, type CibleSol, type Champ, type Demande, type VueChantier, type VueStock, type Gens, ABRIS, BABILLARD, BOUQUETS, ID_JOUEUR, MARCHAND, actionsSur, alertes, alternatives, allerA, annulerOrdres, annulerTache, babillard, besoinsActifs, caravane, ceQuOnDoit, engager, lireCommerce, payer, champs, changerCulture, chantierDe,
   estCouverte, etapeMaison, feux, gens, inventaire, joursDeNourriture, ordonner, ouvrageDuJoueur, prioriser, stockDeLObjet, stocks, supprimerChamp,
 } from './lectures';
 import type { Vec } from '../../rendu/contrat';
 import type { EtatJeu } from '../contrat';
-import { OUVRIERS_ET_MARCHAND } from './ajouts';
 import { PIECES_CARAVANE, direReste, maisonEnPieces } from './caravane';
+import { problemeSol } from './plancher';
 import { EMPRISE } from '../../simulation/donnees/caravane';
 import { direNature } from './nature';
 import { vaEngager } from './royaume/donnees-gens';
@@ -37,6 +37,8 @@ export interface LigneFiche {
   bouton: string;
   /** Ce que cela donne, ce qui l'empêche, ou où il en est. */
   detail: string;
+  /** La même chose en trois mots, pour le menu : « 5 lots · 9 h ». */
+  court?: string;
   donne?: IdRessource;
   sorte: 'proposee' | 'refusee' | 'demandee';
   /** 0..1, une fois demandée. */
@@ -46,7 +48,7 @@ export interface LigneFiche {
   /** La demande derrière l'ordre : on peut l'adresser à quelqu'un d'autre que son personnage. */
   demande?: Demande;
   /** Un geste de l'interface, sans ordre à personne. `montrer` : lui montrer un travail sur la carte. */
-  geste?: 'toit' | 'montrer' | 'maison' | 'lit';
+  geste?: 'toit' | 'montrer' | 'maison' | 'lit' | 'sol' | 'autre';
   /** Ouvre la page Royaume. */
   page?: { onglet: 'Gens' | 'Commerce'; sujet?: SujetGens };
 }
@@ -65,9 +67,11 @@ export interface Fiche {
   infos?: InfoFiche[];
   lignes: LigneFiche[];
   note?: string;
+  /** Où mène « Détails » : une page du Royaume plutôt que la fiche du bas ; null : rien de plus à lire. */
+  details?: NonNullable<LigneFiche['page']> | null;
 }
 
-const PAUSE = 'Le temps est en pause : relance-le pour que le travail avance.';
+export const PAUSE = 'Le temps est en pause : relance-le pour que le travail avance.';
 const MINI = 1e-6;
 const duree = (h: number): string => (h < 0.75 ? 'moins d’une heure' : `${Math.max(1, Math.round(h))} h de travail`);
 const pourcent = (x: number): string => `${Math.floor(x * 100 + MINI)} %`;
@@ -96,7 +100,7 @@ function ligneRecolte(etat: EtatJeu, a: ActionRecolte): LigneFiche {
   if (a.tacheId === undefined) {
     const gain = a.donne.map(([r, q]) => quantiteEnClair(r, q)).join(', ');
     return a.possible
-      ? { ...commun, bouton: mot, sorte: 'proposee', detail: gain ? `Donne ${gain} · ${duree(a.heures)}` : duree(a.heures).replace(/^m/, 'M'), ordre: demander(a.demande) }
+      ? { ...commun, bouton: mot, sorte: 'proposee', detail: gain ? `Donne ${gain} · ${duree(a.heures)}` : duree(a.heures).replace(/^m/, 'M'), ...(gain && { court: `${gain.replace(/ (de|d’)\s?[^,]*/g, '')} · ${duree(a.heures).replace(' de travail', '')}` }), ordre: demander(a.demande) }
       : { ...commun, bouton: mot, sorte: 'refusee', detail: a.raison ?? '' };
   }
   const { tacheId } = a;
@@ -113,7 +117,7 @@ function ficheRecolte(etat: EtatJeu, cible: CibleRecolte | CibleSol): Fiche | nu
   if (!actions.length) return null;
   if ('point' in cible) {
     const { point } = cible;
-    return { titre: nomSol(actions.map((a) => a.id)), lignes: [...actions.map((a) => ligneRecolte(etat, a)), { id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee', ordre: (e) => allerA(e, point) }] };
+    return { titre: nomSol(actions.map((a) => a.id)), lignes: [...actions.map((a) => ligneRecolte(etat, a)), { id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', court: 'Puis il reprend.', sorte: 'proposee', ordre: (e) => allerA(e, point) }] };
   }
   const titre = 'marqueId' in cible ? 'Souche' : 'sauvageId' in cible ? (direNature(etat, { genre: 'sauvage', sauvageId: cible.sauvageId })?.titre ?? '') : nomExterieur(etat, cible.exterieurId);
   return { titre, lignes: actions.map((a) => ligneRecolte(etat, a)) };
@@ -131,7 +135,7 @@ function ficheCaravane(etat: EtatJeu): Fiche | null {
   const la = PIECES_CARAVANE.filter((p) => c.reste[p.id] > 0.05);
   const lignes: LigneFiche[] = [
     ...(maisonEnPieces(etat) ? [{ id: 'maison', nom: 'Monter ma maison', bouton: 'Monter', detail: 'Touche ensuite l’endroit où tu la veux.', sorte: 'proposee' as const, geste: 'maison' as const }] : []),
-    ...(c.reste.lits >= 1 ? [{ id: 'lit', nom: 'Prendre le lit', bouton: 'Prendre', detail: 'Il est tout monté : pose-le où tu veux.', sorte: 'proposee' as const, geste: 'lit' as const }] : []),
+    ...(c.reste.lits >= 1 ? [{ id: 'lit', nom: 'Prendre le lit', bouton: 'Prendre', detail: 'Il est tout monté : pose-le où tu veux.', court: 'Déjà monté : à poser.', sorte: 'proposee' as const, geste: 'lit' as const }] : []),
     { id: 'ici', nom: 'Aller à côté', bouton: 'Y aller', detail: 'Tes vivres et tes graines y restent au sec.', sorte: 'proposee', ordre: (e) => allerA(e, { x: c.x + EMPRISE.decharge.x, y: c.y + EMPRISE.decharge.y }) },
   ];
   return { titre: 'Ma caravane', infos: la.length ? la.map((p) => ({ texte: p.nom, etat: `${direReste(p, c.reste[p.id])} sur ${direReste(p, c.plein[p.id])}` })) : [{ texte: 'Toute la maison en est sortie. Elle garde encore tes vivres au sec.' }], lignes };
@@ -148,6 +152,9 @@ function ficheChantier(etat: EtatJeu, c: VueChantier, nom: string, { ici, ouvert
     const texte = quantiteEnClair(ressource, Math.ceil(voulu - MINI));
     return reste <= MINI ? { texte, ressource, etat: 'Sur place', ton: 'bon' } : manque > 0 ? { texte, ressource, etat: `Il en manque ${manque}`, ton: 'manque' } : { texte, ressource, etat: 'Tu en as assez', ton: 'bon' };
   });
+  const maison = c.genre === 'maison' ? etat.maisons.find((m) => m.id === c.id) : undefined;
+  const sol = maison ? problemeSol(etat, maison) : null;
+  const autres = maison ? alternatives(etat, maison.id) : [];
   const presse = c.priorite === 3;
   const lignes: LigneFiche[] = [
     proposer(etat, { id: 'batir', nom: 'Y travailler', bouton: 'Bâtir', detail: c.gens ? 'Il y est déjà.' : 'Il apporte les matériaux, puis il bâtit.' }, { genre: 'chantier', chantierId: c.id }, `c:${c.id}`),
@@ -156,18 +163,23 @@ function ficheChantier(etat: EtatJeu, c: VueChantier, nom: string, { ici, ouvert
       detail: presse ? 'Il s’en occupe avant tout le reste.' : 'Avant les autres chantiers.', ordre: (e) => prioriser(e, c.id, presse ? 2 : 3),
     },
   ];
-  if (c.genre === 'maison' && estCouverte(etat, etat.maisons.find((m) => m.id === c.id)!)) lignes.push(TOIT(ouvert));
-  lignes.push({ id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee', ordre: (e) => allerA(e, ici ?? c) });
+  if (sol?.choix.includes('reste')) lignes.push({ id: 'sol-reste', nom: 'Terre battue pour le reste', bouton: 'Changer', detail: 'Le plancher de ta caravane d’abord.', sorte: 'proposee', geste: 'sol' });
+  // Ce qui se fait plus vite, ou ce qui se fait tout court.
+  lignes.push(...autres.map((a): LigneFiche => ({ id: `autre-${a.poste}-${a.de}`, nom: a.bouton, bouton: 'Changer', detail: a.phrase, sorte: 'proposee', geste: 'autre' })));
+  // Arrêté pour de bon : la réponse vient en tête.
+  if (sol?.bloque || autres.some((a) => a.bloque)) lignes.sort((a, b) => Number(!!b.geste) - Number(!!a.geste));
+  if (maison && estCouverte(etat, maison)) lignes.push(TOIT(ouvert));
+  lignes.push({ id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', court: 'Puis il reprend.', sorte: 'proposee', ordre: (e) => allerA(e, ici ?? c) });
   return {
     titre: `${nom} en chantier`,
     avance: etape ? { texte: `Étape ${etape.numero} sur 10 : ${etape.nom.toLowerCase()}`, part: c.avancement } : { texte: c.nom, part: c.avancement },
-    infos, lignes, ...(c.raison && !c.gens && { note: c.raison }),
+    infos, lignes, ...(sol?.bloque ? { note: sol.phrase } : c.raison && !c.gens && { note: c.raison }),
   };
 }
 
 /** Une maison finie : son toit, et y aller. */
 function ficheMaison({ ici, ouvert }: Touche): Fiche {
-  return { titre: 'Maison', lignes: [TOIT(ouvert), ...(ici ? [{ id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee' as const, ordre: (e: EtatJeu) => allerA(e, ici) }] : [])] };
+  return { titre: 'Maison', details: null, lignes: [TOIT(ouvert), ...(ici ? [{ id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', court: 'Puis il reprend.', sorte: 'proposee' as const, ordre: (e: EtatJeu) => allerA(e, ici) }] : [])] };
 }
 
 // ───────────────────────────── Un champ ─────────────────────────────
@@ -302,17 +314,16 @@ const enPieces = (n: number): string => `${n} pièce${n > 1 ? 's' : ''}`;
 function ficheAutre(etat: EtatJeu, id: string): Fiche | null {
   const g = gens(etat).find((x) => x.id === id);
   if (!g) return null;
-  if (!OUVRIERS_ET_MARCHAND && (g.etal || g.venue || g.statut !== 'libre')) return null;
   if (g.etal) return ficheMarchand(etat, g);
   // Un messager porte déjà son métier dans son nom.
   const infos: InfoFiche[] = [{ texte: g.venue || g.statut !== 'libre' ? `${g.metier}. ${g.phrase}.` : `${g.phrase}.` }];
   if (g.statut === 'solde') return { titre: g.nom, ...ficheOuvrier(etat, g, infos) };
-  if (!g.venue || g.venue === 'repartir') return { titre: g.nom, infos, lignes: [{ ...rejoindre(g), nom: g.venue ? 'Le rejoindre' : 'Aller à sa rencontre' }] };
+  if (!g.venue || g.venue === 'repartir') return { titre: g.nom, infos, details: null, lignes: [{ ...rejoindre(g), nom: g.venue ? 'Le rejoindre' : 'Aller à sa rencontre' }] };
   const essai = engager(etat, id, { aller: true });
   const l = { id: 'engager', nom: 'L’engager', bouton: 'Engager' };
   const premiere: LigneFiche = vaEngager(etat, id) ? { ...l, bouton: 'Arrêter', sorte: 'demandee', detail: 'Ton personnage va lui parler.', ordre: arreter }
     : essai.ok ? { ...l, sorte: 'proposee', detail: g.aPortee ? 'Nourri et logé, sans pièces.' : 'Nourri et logé. Ton personnage va d’abord lui parler.', ordre: (e) => engager(e, id, { aller: true }) } : { ...l, sorte: 'refusee', detail: essai.raison };
-  return { titre: g.nom, infos, lignes: [premiere, pages('conditions', 'Lui offrir un salaire', 'Choisir', 'Payé, il travaille de bon cœur.', { onglet: 'Gens' }), rejoindre(g)] };
+  return { titre: g.nom, infos, details: { onglet: 'Gens' }, lignes: [premiere, pages('conditions', 'Lui offrir un salaire', 'Choisir', 'Payé, il travaille de bon cœur.', { onglet: 'Gens' }), rejoindre(g)] };
 }
 /** À sa solde : ce qu'il gagne, ce qui ne va pas, et les ordres de vive voix. */
 function ficheOuvrier(etat: EtatJeu, g: Gens, infos: InfoFiche[]): Omit<Fiche, 'titre'> {
@@ -324,7 +335,7 @@ function ficheOuvrier(etat: EtatJeu, g: Gens, infos: InfoFiche[]): Omit<Fiche, '
   const aLui = (l: Pick<LigneFiche, 'id' | 'nom' | 'bouton' | 'detail'>, d: Demande): LigneFiche => ({ ...l, sorte: 'proposee', ordre: (e) => ordonner(e, id, d) });
   if (g.enAttente) lignes.push({ id: 'prevenir', nom: 'Aller lui dire ses ordres', bouton: 'Prévenir', detail: 'Il n’a pas entendu : il est trop loin.', sorte: 'proposee', ordre: (e) => ordonner(e, ID_JOUEUR, { genre: 'prevenir', personneId: id }) });
   if (du && salaire) lignes.push({ id: 'payer', nom: 'Lui payer ce que tu dois', bouton: 'Payer', detail: enPieces(du), sorte: 'proposee', ordre: (e) => payer(e, id, Math.max(1, Math.round(du / salaire))) });
-  lignes.push({ id: 'montrer', nom: 'Lui montrer un travail', bouton: 'Montrer', detail: 'Touche ensuite un arbre, un chantier, un champ, ou le sol.', sorte: 'proposee', geste: 'montrer' });
+  lignes.push({ id: 'montrer', nom: 'Lui montrer un travail', bouton: 'Montrer', detail: 'Tiens ensuite le doigt sur la chose, ou touche le sol.', sorte: 'proposee', geste: 'montrer' });
   const moi = lui(etat);
   if (moi) lignes.push(aLui({ id: 'venir', nom: 'Viens ici', bouton: 'Appeler', detail: g.aPortee ? 'Il te rejoint.' : 'Il est trop loin pour entendre.' }, { genre: 'aller', vers: { x: Math.floor(moi.x) + 0.5, y: Math.floor(moi.y) + 0.5 } }));
   if (g.ordres.length) lignes.push({ id: 'arreter', nom: 'Oublier tes ordres', bouton: 'Arrêter', detail: 'Il reprend ses travaux de chaque jour.', sorte: 'proposee', ordre: (e) => annulerOrdres(e, id) });
@@ -332,15 +343,15 @@ function ficheOuvrier(etat: EtatJeu, g: Gens, infos: InfoFiche[]): Omit<Fiche, '
     pages('travaux', 'Ses travaux de chaque jour', 'Choisir', g.consignes.length ? `${g.consignes.length} dans sa liste.` : 'Il prend ce qu’il y a à faire.', { onglet: 'Gens', sujet: { ecran: 'travaux', id } }),
     pages('salaire', 'Son salaire', 'Changer', 'Ou nourri et logé.', { onglet: 'Gens', sujet: { ecran: 'salaire', id } }),
     pages('renvoyer', 'Le renvoyer', 'Renvoyer', 'Il quitte le pays.', { onglet: 'Gens', sujet: { ecran: 'renvoyer', id } }), rejoindre(g));
-  return { infos, lignes, ...(plainte && { note: plainte }) };
+  return { infos, lignes, details: { onglet: 'Gens' }, ...(plainte && { note: plainte }) };
 }
 /** Le marchand ambulant : aller le voir, puis traiter. */
 function ficheMarchand(etat: EtatJeu, g: Gens): Fiche {
   const c = lireCommerce(etat);
-  if (g.etal !== 'tenir' || !c) return { titre: g.nom, infos: [{ texte: `${g.phrase}.` }], lignes: [rejoindre(g)], ...(g.etal === 'aller' && { note: `Il s’installe vers ${MARCHAND.heures[0]} h, jusqu’à ${MARCHAND.heures[1]} h.` }) };
+  if (g.etal !== 'tenir' || !c) return { titre: g.nom, infos: [{ texte: `${g.phrase}.` }], details: { onglet: 'Commerce' }, lignes: [rejoindre(g)], ...(g.etal === 'aller' && { note: `Il s’installe vers ${MARCHAND.heures[0]} h, jusqu’à ${MARCHAND.heures[1]} h.` }) };
   const ouvrir = { id: 'commerce', nom: 'Vendre et acheter', bouton: 'Traiter' };
   return {
-    titre: g.nom, infos: [{ texte: `Il est là jusqu’à ${MARCHAND.heures[1]} h, avec ${enPieces(c.bourse)}.` }],
+    titre: g.nom, details: { onglet: 'Commerce' }, infos: [{ texte: `Il est là jusqu’à ${MARCHAND.heures[1]} h, avec ${enPieces(c.bourse)}.` }],
     lignes: c.raison ? [proposer(etat, { id: 'marchand', nom: 'Aller le voir', bouton: 'Y aller', detail: 'Son étal s’ouvre quand ton personnage arrive.' }, { genre: 'prevenir', personneId: g.id })] : [pages(ouvrir.id, ouvrir.nom, ouvrir.bouton, 'Tu es à son étal.', { onglet: 'Commerce' })],
   };
 }
@@ -353,9 +364,9 @@ function ficheBabillard(etat: EtatJeu, id: string): Fiche {
   const tient = b.intendant !== undefined && gens(etat).find((g) => g.id === b.intendant)?.nom;
   const lignes: LigneFiche[] = [];
   if (b.aClouer && !tient) lignes.push(proposer(etat, { id: 'afficher', nom: b.aClouer > 1 ? `Aller s’occuper de ${b.aClouer} feuilles` : 'Aller s’occuper de la feuille', bouton: 'Afficher', detail: 'Une feuille ne vaut qu’une fois clouée.' }, { genre: 'afficher', babillardId: id }));
-  lignes.push(pages('avis', 'Écrire un avis', 'Écrire', 'Un travail à faire, pour tes gens.', { onglet: 'Gens', sujet: { ecran: 'avis', id } }), pages('voir-avis', 'Tous les avis', 'Voir', 'Les retirer, ou confier le panneau à quelqu’un.', { onglet: 'Gens' }));
+  lignes.push(pages('avis', 'Écrire un avis', 'Écrire', 'Un travail à faire, pour tes gens.', { onglet: 'Gens', sujet: { ecran: 'avis', id } }));
   return {
-    titre: nomExterieur(etat, id), lignes,
+    titre: nomExterieur(etat, id), lignes, details: { onglet: 'Gens' },
     infos: b.avis.length ? b.avis.slice(0, 4).map((a) => ({ texte: BOUQUETS.find((q) => q.travaux.join() === a.travail.travaux.join())?.nom ?? a.travaux, etat: a.pris.length ? a.pris.join(', ') : ETATS_AVIS[a.etat], ...(a.pris.length && { ton: 'bon' as const }) })) : [{ texte: 'Aucun avis pour le moment.' }],
     ...(tient && b.aClouer && { note: `${tient} tient ce panneau : il ira s’en occuper.` }),
   };
@@ -415,7 +426,7 @@ function composer(etat: EtatJeu, cible: CibleAgir, touche: Touche): Fiche | null
     if (c) return ficheChantier(etat, c, nomExterieur(etat, x.id), touche);
     const champ = champs(etat).find((p) => p.exterieurId === x.id);
     if (champ) return ficheChamp(etat, champ);
-    if (OUVRIERS_ET_MARCHAND && x.type === BABILLARD.type) return ficheBabillard(etat, x.id);
+    if (x.type === BABILLARD.type) return ficheBabillard(etat, x.id);
     return ficheRecolte(etat, cible) ?? ficheUsage(etat, x.id, nomExterieur(etat, x.id), besoinsActifs(etat) && Object.hasOwn(ABRIS, x.type));
   }
   return ficheRecolte(etat, cible);

@@ -380,7 +380,90 @@ const chaux: Dessin = (t) => {
   });
 };
 
+/** Bronze : deux lingots dorés et une clochette, ce qu'on en fond de plus connu. */
+const bronze: Dessin = (t) => {
+  const c = t.metal('#b98235');
+  const g = { dx: 0.14, dy: 0.12 };
+  lingot(t, -0.27, 0.38, 0.4, 0.2, c, { graine: 2, ...g });
+  lingot(t, 0.13, 0.38, 0.4, 0.2, c, { graine: 3, ...g });
+  tige(t, points(-0.03, -0.42, -0.03, -0.32), 0.05, assombrir(c, 0.2));
+  forme(t, souple(-0.03, -0.36, 0.08, -0.32, 0.12, -0.16, 0.2, 0.05, -0.03, 0.1, -0.26, 0.05, -0.18, -0.16, -0.14, -0.32), eclaircir(c, 0.12), { rond: 0.5, graine: 4 }, () => {
+    trait(t, ligne(-0.24, -0.04, -0.03, 0.01, 0.18, -0.04), assombrir(c, 0.45));
+    remplir(t.ctx, souple(-0.12, -0.26, -0.07, -0.28, -0.1, -0.08, -0.15, -0.07), alpha('#ffffff', 0.5));
+  });
+};
+
+/** Acier : barres claires et droites, sans rouille, liées d'une bague. */
+const acier: Dessin = (t) => {
+  const c = '#8e9db1';
+  for (const [i, [x, y]] of ([[-0.41, 0.36], [-0.22, 0.4], [-0.32, 0.2]] as const).entries()) {
+    pave(t, x, y, 0.17, 0.13, 0.5, 0.42, i === 2 ? eclaircir(c, 0.2) : c, { graine: i + 5 }, (f) => {
+      remplir(t.ctx, f.face, eclaircir(c, 0.45));
+      trait(t, [surFace(f.dessus, 0.28, 0), surFace(f.dessus, 0.28, 1)], alpha('#ffffff', 0.85), t.fin * 1.8);
+    });
+  }
+  etincelle(t, 0.2, -0.24, 0.13);
+};
+
+/** Grès : deux blocs roses, en lits de sable superposés. */
+const gres: Dessin = (t) => {
+  const c = '#c58466';
+  const bloc = (x: number, y: number, l: number, h: number, g: number): void => pave(t, x, y, l, h, 0.18, 0.15, varierDe(c, hacher(g), 0.5, 0.1), { graine: g }, (f) => {
+    for (const [i, v] of [0.22, 0.45, 0.72].entries()) trait(t, [surFace(f.face, 0, v), surFace(f.face, 0.5, v + 0.06), surFace(f.face, 1, v - 0.02)], i === 1 ? eclaircir(c, 0.45) : assombrir(c, 0.3), t.fin * 1.8);
+    if (t.detail) semer(16, g, 0.05, 0.08, 0.95, 0.92, (u, v) => {
+      const p = surFace(f.face, u, v);
+      point(t, p.x, p.y, 0.009, assombrir(c, 0.4));
+    });
+  });
+  bloc(-0.44, 0.4, 0.68, 0.34, 3);
+  bloc(-0.32, 0.04, 0.5, 0.28, 6);
+};
+
+/** Calcaire : un bloc crème à moitié taillé, avec une coquille prise dans la pierre. */
+const calcaire: Dessin = (t) => {
+  const c = '#e3d3a6';
+  pave(t, -0.44, 0.4, 0.64, 0.52, 0.23, 0.2, c, { graine: 4 }, (f) => {
+    const p = surFace(f.face, 0.42, 0.55);
+    for (const r of [0.13, 0.085, 0.04]) trait(t, [...rond(p.x + 0.13 - r, p.y, r, r * 0.85), { x: p.x + 0.13, y: p.y }], assombrir(c, 0.42), t.fin * 1.5);
+    for (const v of [0.12, 0.9]) trait(t, [surFace(f.face, 0.04, v), surFace(f.face, 0.96, v)], assombrir(c, 0.25));
+  });
+  moellon(t, points(0.12, 0.3, 0.24, 0.18, 0.42, 0.22, 0.45, 0.38, 0.3, 0.44, 0.14, 0.42), { x: 0.28, y: 0.3 }, varierDe(c, 0.3, 0.5, 0.1), 7);
+};
+
+/** Minerai de légende : une roche sombre où court une veine de métal. */
+const mineraiLegende = (roche: string, veine: string): Dessin => (t) => {
+  moellon(t, points(-0.44, 0.1, -0.3, -0.24, -0.02, -0.4, 0.28, -0.3, 0.44, 0.02, 0.38, 0.32, 0.06, 0.42, -0.32, 0.36), { x: 0.02, y: 0 }, roche, 5);
+  for (const v of [ligne(-0.34, 0.2, -0.16, 0.02, 0.04, -0.02, 0.26, -0.22), ligne(-0.02, 0, 0.12, 0.16, 0.3, 0.2)]) {
+    trait(t, v, assombrir(veine, 0.4), 0.075);
+    trait(t, v, veine, 0.042);
+  }
+  etincelle(t, 0.2, -0.17, 0.1);
+};
+const mineraiMithril = mineraiLegende('#6c7078', '#e6f1f0');
+const mineraiRunite = mineraiLegende('#55525c', '#5f8fd0');
+
+/** Mithril : un lingot mince et clair, posé sur un autre. */
+const mithril: Dessin = (t) => {
+  const c = t.metal('#dcebea', 0.4);
+  const reflet = (f: { face: Vec[]; dessus: Vec[] }): void => remplir(t.ctx, [surFace(f.dessus, 0.15, 0), surFace(f.dessus, 0.4, 0), surFace(f.dessus, 0.3, 1), surFace(f.dessus, 0.05, 1)], alpha('#ffffff', 0.9));
+  lingot(t, -0.09, 0.36, 0.7, 0.16, c, { graine: 3, dx: 0.17, dy: 0.24 }, reflet);
+  poser(t, 0, 0.02, 0.12, 1, () => lingot(t, -0.05, 0, 0.62, 0.14, c, { graine: 6, dx: 0.16, dy: 0.22 }, reflet));
+  etincelle(t, 0.28, -0.28, 0.16);
+};
+
+/** Runite : un lingot épais, presque noir, aux arêtes bleues. */
+const runite: Dessin = (t) => {
+  const c = t.metal('#3f4a66');
+  lingot(t, -0.09, 0.38, 0.72, 0.36, c, { graine: 4, dx: 0.18, dy: 0.34 }, (f) => {
+    remplir(t.ctx, [surFace(f.dessus, 0.1, 0), surFace(f.dessus, 0.35, 0), surFace(f.dessus, 0.6, 1), surFace(f.dessus, 0.35, 1)], alpha('#7fb2ee', 0.75));
+    trait(t, [surFace(f.face, 0.08, 0.12), surFace(f.face, 0.92, 0.12)], '#7fb2ee', t.fin * 2);
+  });
+  etincelle(t, 0.3, -0.22, 0.12);
+};
+
 export const MATIERES = {
   bois, pierre, argile, sable, charbon, fer, cuivre, argent, or, marbre, lapis_lazuli: lapis, emeraude, diamant, plomb, etain, ardoise,
   bois_precieux: boisPrecieux, planches, briques, tuiles, verre, pierre_taillee: pierreTaillee, marbre_poli: marbrePoli, clous, chaux,
+  bronze, acier, gres, calcaire,
+  minerai_mithril: mineraiMithril, minerai_runite: mineraiRunite, mithril, runite,
 };

@@ -1,4 +1,4 @@
-import { OUVRIERS_ET_MARCHAND } from '../ajouts';
+import { type FileJoueur, lireFile } from '../file';
 import { ficheExterieur } from '../../../donnees/exterieur';
 import { MEUBLES } from '../../../donnees/meubles';
 import { METIERS } from '../../../donnees/metiers';
@@ -82,6 +82,10 @@ export interface LigneStock {
   id: IdRessource;
   nom: string;
   quantite: number;
+  /** Ce qu'un chantier en réclame encore. */
+  manque?: number;
+  /** « Caravane, tas à terre ». */
+  ou?: string;
 }
 export interface Rangement {
   id: string;
@@ -149,6 +153,8 @@ export interface VueRoyaume {
   /** Les gens ont-ils faim, sommeil et froid ? Sinon ni jauges, ni santé, ni lits à compter. */
   vit: boolean;
   habitants: Habitant[];
+  /** Ce que fait le personnage du joueur, et ce qui l'attend. */
+  file: FileJoueur | null;
   /** Des gens de passage, comme le messager : ni logés, ni nourris. */
   passants: { id: string; nom: string; phrase: string; /** Il cherche du travail : l'onglet Gens le montre déjà à part. */ candidat?: true }[];
   couchages: number;
@@ -158,7 +164,10 @@ export interface VueRoyaume {
   pieces: number;
   manques: Manque[];
   aSavoir: Manque[];
+  /** Ce que l'on a, et ce qu'un chantier réclame, même s'il n'y en a plus. */
   reserves: LigneStock[];
+  /** Ce que l'on a déjà eu, et qu'on n'a plus. */
+  epuisees: LigneStock[];
   rangements: Rangement[];
   courrier: LettreRecue[];
   /** Venu avec sa caravane : le récit de l'arrivée se relit. */
@@ -327,11 +336,21 @@ export function lireRoyaume(etat: EtatJeu): VueRoyaume | null {
   // Quand quelqu'un dort mal, la simulation le dit déjà.
   if (vit && sansLit > 0 && !prevenir.some((a) => a.id.startsWith('lit:'))) manques.push({ id: 'lits', niveau: 'attention', phrase: `Il manque ${pluriel(sansLit, 'lit')} : bâtis une maison et pose un lit dedans.` });
 
+  // Ce que l'on a, où c'est, et ce qu'un chantier réclame : une ressource jamais vue ni demandée ne se montre pas.
+  const la = lignes(inventaire(etat));
+  const rangees = stocks(etat).map((s): Rangement => ({ id: s.id, nom: nomRangement(etat, s), ou: { x: s.x, y: s.y }, occupe: entier(s.occupe), contenu: lignes(s.contenu), ...(s.capacite !== undefined && !s.baluchon && { capacite: s.capacite }) }));
+  const voulues = new Map(manqueEnTout(etat).filter((l) => l.manque > MINI).map((l) => [l.ressource, plafond(l.manque)]));
+  const lieux = (id: IdRessource): string => [...new Set(rangees.filter((r) => r.contenu.some((l) => l.id === id)).map((r) => r.nom))].slice(0, 2).join(', ');
+  const reserves = [...la, ...[...voulues.keys()].filter((id) => !la.some((l) => l.id === id)).map((id): LigneStock => ({ id, nom: RESSOURCES[id].nom, quantite: 0 }))]
+    .map((l): LigneStock => ({ ...l, ...(voulues.has(l.id) && { manque: voulues.get(l.id)! }), ...(lieux(l.id) && { ou: lieux(l.id) }) }));
+  const vues = new Set(Object.values(etat.simulation?.bilan ?? {}).flatMap((c) => (Object.entries(c) as [IdRessource, number][]).filter(([, q]) => q > MINI).map(([id]) => id)));
+  const epuisees = [...vues].filter((id) => !reserves.some((l) => l.id === id)).map((id): LigneStock => ({ id, nom: RESSOURCES[id].nom, quantite: 0 }));
+
   return {
-    vit, habitants, passants: tous.filter((g) => g.statut === 'libre' && (OUVRIERS_ET_MARCHAND || (!g.venue && !g.etal))).map((g) => ({ id: g.id, nom: g.nom, phrase: g.phrase, ...((g.venue === 'aller' || g.venue === 'attendre') && { candidat: true as const }) })), couchages,
+    vit, habitants, file: lireFile(etat), passants: tous.filter((g) => g.statut === 'libre').map((g) => ({ id: g.id, nom: g.nom, phrase: g.phrase, ...((g.venue === 'aller' || g.venue === 'attendre') && { candidat: true as const }) })), couchages,
     nourriture: joursDeNourriture(etat), faim: prevenir.some((a) => a.id === 'nourriture'), pieces: entier(pieces(etat)),
-    manques, aSavoir: dites.filter((a) => a.niveau === 'info'), reserves: lignes(inventaire(etat)),
-    rangements: stocks(etat).map((s): Rangement => ({ id: s.id, nom: nomRangement(etat, s), ou: { x: s.x, y: s.y }, occupe: entier(s.occupe), contenu: lignes(s.contenu), ...(s.capacite !== undefined && !s.baluchon && { capacite: s.capacite }) })),
+    manques, aSavoir: dites.filter((a) => a.niveau === 'info'), reserves, epuisees,
+    rangements: rangees,
     courrier: lireCourrier(etat), arrivee: !!etat.simulation?.caravane, ouvrages: ouvragesDe(etat, cs), logements,
   };
 }

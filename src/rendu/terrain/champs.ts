@@ -65,6 +65,9 @@ export const C = {
   riviere: 27,
   /** Place dans la rivière : 0 à la berge, 1 au milieu du lit. Rempli à la demande par `rivieres()`. */
   milieu: 28,
+  /** Présence d'un canal creusé, 0..1, et place laissée aux herbes de rive, 0..1. Absents d'une carte sans terrassement. */
+  canal: 29,
+  herbes: 30,
 } as const;
 const NB_CANAUX = 27;
 const SOL_EAU = SOLS.indexOf('eau');
@@ -207,6 +210,38 @@ function aretes(x: number, y: number, g: number): number {
   return a * a * 30 + a * b * 16 + b * c * 5;
 }
 
+/**
+ * Une carte retouchée (eaux creusées) : copie de la carte dont quelques cases ont changé. Elle garde les champs larges de
+ * l'originale, qui coûtent cher, et `retoucher` corrige ensuite chaque réseau fin.
+ */
+const retouches = new WeakMap<Carte, (ch: Champs) => void>();
+export function retoucherCarte(originale: Carte, sols: Uint8Array, eaux: Uint8Array, varietes: Uint8Array, retoucher: (ch: Champs) => void): Carte {
+  const carte = { ...originale, sols, eaux, varietes };
+  larges.set(carte, champsLarges(originale));
+  retouches.set(carte, retoucher);
+  return carte;
+}
+
+/** Lits de rivière autour d'un rectangle. Une carte retouchée change souvent : on n'y relit que les environs. */
+function litsAutour(carte: Carte, x0: number, y0: number, x1: number, y1: number): (x: number, y: number) => number {
+  const { cote, sols, eaux } = carte;
+  if (!retouches.has(carte)) {
+    const lit = litsDe(carte);
+    return (x, y) => lit[y * cote + x]!;
+  }
+  const M = 18;
+  const n = Math.min(cote, Math.max(x1 - x0, y1 - y0) + 1 + 2 * M);
+  const [ox, oy] = [Math.max(0, Math.min(cote - n, x0 - M)), Math.max(0, Math.min(cote - n, y0 - M))];
+  const [s, e] = [new Uint8Array(n * n), new Uint8Array(n * n)];
+  for (let j = 0; j < n; j++) {
+    const k = (oy + j) * cote + ox;
+    s.set(sols.subarray(k, k + n), j * n);
+    e.set(eaux.subarray(k, k + n), j * n);
+  }
+  const lit = litsDe({ ...carte, cote: n, sols: s, eaux: e });
+  return (x, y) => lit[(y - oy) * n + x - ox]!;
+}
+
 /** Place de chaque case dans sa rivière, 0..255 : distance à la rive, rapportée à la plus grande des environs. */
 const lits = new WeakMap<Carte, Uint8Array>();
 const RIVIERE = EAUX.indexOf('riviere');
@@ -298,6 +333,7 @@ export class Champs {
     this.canaux = Array.from({ length: NB_CANAUX }, () => new Float32Array(nx * ny));
     this.parts(carte);
     this.lointains(carte, leger);
+    retouches.get(carte)?.(this);
   }
 
   /** Part de chaque sol et distance à la berge. */
@@ -492,7 +528,8 @@ export class Champs {
     // Les mares des marais n'ont pas de case d'eau : on y marche déjà, elles gèlent comme une rivière.
     if (!vu && !this.presentes.includes(M.humide)) return false;
     this.aRiviere = true;
-    const lit = litsDe(carte);
+    const lit = litsAutour(carte, borne(x0), borne(y0), borne(x1), borne(y1));
+    const canal = this.canaux[C.canal];
     const larg = x1 - x0 + 1;
     const fondu = new Float32Array(larg * 3);
     for (let j = 0; j < ny; j++) {
@@ -507,7 +544,7 @@ export class Champs {
           fondu[a * 3]! += py[b]!;
           if (eaux[k] !== RIVIERE) continue;
           fondu[a * 3 + 1]! += py[b]!;
-          fondu[a * 3 + 2]! += (py[b]! * lit[k]!) / 255;
+          fondu[a * 3 + 2]! += (py[b]! * lit(borne(x0 + a), borne(Math.floor(v) - 1 + b))) / 255;
         }
       }
       for (let i = 0; i < nx; i++) {
@@ -523,6 +560,9 @@ export class Champs {
         const n = j * nx + i;
         riviere[n] = (riv + 1e-4) / (eau + 1e-4);
         milieu[n] = riv > 0 ? mil / Math.max(riv, 0.5) : 0;
+        // Dans un canal d'un mètre, chaque case est au milieu : c'est la berge toute proche qui prend d'abord.
+        const c = canal ? canal[n]! : 0;
+        if (c > 0) milieu[n] = milieu[n]! * (1 - c + c * palier(0.02, 0.5, this.canaux[C.berge]![n]!));
       }
     }
     return true;

@@ -1,5 +1,4 @@
 import * as S from '../../simulation';
-import { OUVRIERS_ET_MARCHAND } from './ajouts';
 import { noterIncident } from './incidents';
 
 /**
@@ -36,9 +35,8 @@ const REFUS = { ok: false as const, raison: 'Cela n’a pas marché. Essaie autr
 
 // ───────────── Lectures ─────────────
 export const casesProtegees = sure('casesProtegees', S.casesProtegees, []);
-/** Ce que l'on ne dit pas tant que les ouvriers et le marchand attendent : personne ne peut encore y répondre. */
-const EN_ATTENTE = /^(journalier|marchand|depart)(:|$)/;
-export const alertes = sure('alertes', (etat: Parameters<typeof S.alertes>[0]) => { const l = S.alertes(etat); return OUVRIERS_ET_MARCHAND ? l : l.filter((a) => !EN_ATTENTE.test(a.id)); }, []);
+export const alertes = sure('alertes', S.alertes, []);
+export const alternatives = sure('alternatives', S.alternatives, []);
 export const gens = sure('gens', S.gens, []);
 export const champs = sure('champs', S.champs, []);
 export const chantiers = sure('chantiers', S.chantiers, []);
@@ -86,6 +84,7 @@ export const supprimerChamp = sure('supprimerChamp', S.supprimerChamp, REFUS);
 export const designer = sure('designer', S.designer, REFUS);
 export const designerZone = sure('designerZone', S.designerZone, REFUS);
 export const prioriser = sure('prioriser', S.prioriser, REFUS);
+export const choisirAlternative = sure('choisirAlternative', S.choisirAlternative, REFUS);
 export const engager = sure('engager', S.engager, REFUS);
 export const payer = sure('payer', S.payer, REFUS);
 export const reglerSalaire = sure('reglerSalaire', S.reglerSalaire, REFUS);

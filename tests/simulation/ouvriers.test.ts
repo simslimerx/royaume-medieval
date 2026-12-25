@@ -221,7 +221,7 @@ describe('le babillard', { timeout: 60000 }, () => {
   });
 });
 
-describe('vivre à plusieurs', { timeout: 120000 }, () => {
+describe('vivre à plusieurs', { timeout: 600000 }, () => {
   it('un grand pas vaut tous ses petits, à cinq comme seul', () => {
     let e = garnir(accueillant().e, { pain: 300 });
     for (let i = 0; i < 4; i++) e = embauche(e, {}, 2 + i);

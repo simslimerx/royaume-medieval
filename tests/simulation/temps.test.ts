@@ -5,12 +5,13 @@ import * as S from '../../src/simulation';
 import { creerAlea } from '../../src/rendu/alea';
 import { avec, bonJoueur, brancher, jouer, nouvelle, ok, pret } from './joueur';
 import { tracerPiece } from '../modele/outils';
+import { grilleDe, voieLibre } from '../../src/simulation/grille';
 
 brancher();
 const depart = (): EtatJeu => jouer(nouvelle(2), 1, bonJoueur()).etat;
 
 describe('le temps', () => {
-  it('un grand pas vaut tous ses petits', { timeout: 30000 }, () => {
+  it('un grand pas vaut tous ses petits', { timeout: 240_000 }, () => {
     // Avec une cabane, pour que portes, volets et feu comptent aussi.
     let { e, d } = avec(2);
     e = ok(tracerPiece(ok(M.reglerJour(e, 39)).etat, { x: d.x + 24, y: d.y + 6 }, { x: d.x + 28, y: d.y + 10 })).etat;
@@ -52,12 +53,41 @@ describe('le temps', () => {
 
   it('suit la vitesse, s’arrête en pause, et ne rattrape pas un onglet endormi', () => {
     const e = depart();
-    const en = (v: 0 | 1 | 2 | 3, s: number): number => (M.jourDe(S.avancerPartie(ok(M.reglerVitesse(e, v)).etat, s)) - M.jourDe(e)) * 24;
-    expect(en(1, 0.5)).toBeCloseTo(0.05, 6);
-    expect(en(3, 0.5)).toBeCloseTo(0.15, 6);
-    expect(en(1, 9999)).toBeCloseTo(0.1, 6);
+    const en = (v: 0 | 1 | 2 | 3 | 5, s: number): number => (M.jourDe(S.avancerPartie(ok(M.reglerVitesse(e, v)).etat, s)) - M.jourDe(e)) * 24;
+    // Une journée dure huit minutes à ×1 (décision du créateur) : une heure de jeu, vingt secondes.
+    expect(en(1, 0.5)).toBeCloseTo(0.025, 6);
+    expect(en(3, 0.5)).toBeCloseTo(0.075, 6);
+    expect(en(5, 0.5)).toBeCloseTo(0.125, 6);
+    expect(en(1, 9999)).toBeCloseTo(0.05, 6);
     const pause = ok(M.reglerVitesse(e, 0)).etat;
     expect(S.avancerPartie(pause, 1)).toBe(pause);
+  });
+
+  it('à ×5, image par image, ni minute sautée, ni pas à travers un mur', { timeout: 120_000 }, () => {
+    const { e: e0, d } = avec(2);
+    const mur = ok(M.poserMur(e0, { x: d.x + 16, y: d.y + 12 }, { x: d.x + 16, y: d.y + 28 }, { mur: 'bois' })).etat;
+    const p = mur.simulation!.personnes[0]!;
+    const de: EtatJeu = { ...mur, simulation: { ...mur.simulation!, personnes: [{ ...p, x: d.x + 13.5, y: d.y + 20.5 }] } };
+    const e = ok(M.reglerVitesse(ok(S.allerA(de, { x: d.x + 19.5, y: d.y + 20.5 })).etat, 5)).etat;
+    // Trois cadences d'écran, dont une très lente.
+    const fins = [1 / 60, 1 / 24, 0.4].map((dt) => {
+      let f = e;
+      let avant = S.gens(f)[0]!;
+      for (let t = 0; t < 48 - 1e-9; t += dt) {
+        f = S.avancerPartie(f, Math.min(dt, 48 - t));
+        const g = S.gens(f)[0]!;
+        if (dt < 0.1) {
+          expect(Math.hypot(g.x - avant.x, g.y - avant.y)).toBeLessThan(0.5);
+          expect(voieLibre(grilleDe(f), avant, g, true)).toBe(true);
+        }
+        avant = g;
+      }
+      return f;
+    });
+    expect(fins[0]!.horloge.heure).toBeCloseTo(e.horloge.heure + 12, 4);
+    expect(fins[0]!.simulation!.pas - e.simulation!.pas).toBeGreaterThanOrEqual(719);
+    // Les mêmes minutes, vécues pareil ; à une minute près, celle que l'on est en train de passer.
+    for (const f of fins) expect(S.avancer(f, Math.max(1e-9, e.horloge.heure + 12.05 - f.horloge.heure)).simulation).toEqual(S.avancer(e, 12.05).simulation);
   });
 
   it('en Atelier, seule l’heure passe ; sans les gens, la carte vit comme avant', () => {

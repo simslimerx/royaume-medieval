@@ -1,5 +1,5 @@
-import { SOLS } from '../carte/contrat';
-import type { Gisement } from '../carte/contrat';
+import { ROCHES, SOLS } from '../carte/contrat';
+import type { Carte, Gisement } from '../carte/contrat';
 import { type IdRessource, RESSOURCES } from '../donnees/ressources';
 import type { EtatJeu, MeublePose } from '../jeu/contrat';
 import { coutRessource } from '../economie';
@@ -7,7 +7,9 @@ import { carteDe } from '../modele';
 import { hacher } from '../rendu/alea';
 import type { Vec } from '../rendu/contrat';
 import type { CaseCreusee, Contenu, FormeRoche, ProjetRoche } from './contrat';
-import { DEMEURE, FILON, PORTE_ROCHE, ROCHE } from './donnees/montagne';
+import { METAUX_LEGENDE, type Metal } from '../donnees/legendes';
+import { ECART_VEINES, MAITRE, VEINES_LEGENDE } from './donnees/legendes';
+import { BELLE_PIERRE, DEMEURE, FILON, PAR_PROFONDEUR, POCHES, PORTE_ROCHE, ROCHE, SANS_MINEUR } from './donnees/montagne';
 import { HEURES_JOURNEE } from './donnees/travaux';
 import type { Morceau } from './troncons';
 
@@ -108,43 +110,131 @@ export const logementDe = (etat: EtatJeu, f: Pick<MeublePose, 'maisonId' | 'x' |
 
 // ───────────── Ce que donne une case ─────────────
 
+const profondeurs = new WeakMap<Carte, Uint8Array>();
+/** Mètres de roche entre chaque case et le pied de la montagne, 0 dehors, 255 au plus. */
+export function profondeursDe(carte: Carte): Uint8Array {
+  let d = profondeurs.get(carte);
+  if (d) return d;
+  const { cote, sols } = carte;
+  d = new Uint8Array(sols.length).fill(255);
+  let bord: number[] = [];
+  sols.forEach((s, i) => { if (s !== MONTAGNE) [d![i], bord[bord.length]] = [0, i]; });
+  for (let k = 1; k < 255 && bord.length; k++) {
+    const suite: number[] = [];
+    const voir = (i: number): void => { if (d![i] === 255) { d![i] = k; suite.push(i); } };
+    for (const i of bord) {
+      const x = i % cote;
+      if (x) voir(i - 1);
+      if (x < cote - 1) voir(i + 1);
+      if (i >= cote) voir(i - cote);
+      if (i < sols.length - cote) voir(i + cote);
+    }
+    bord = suite;
+  }
+  profondeurs.set(carte, d);
+  return d;
+}
+const legendaires = new WeakMap<Carte, readonly Gisement[]>();
+/** Les veines de mithril et de runite de ce pays : toujours les mêmes pour le même numéro, sans rien demander à la carte. */
+export function veinesLegende(carte: Carte): readonly Gisement[] {
+  const connues = legendaires.get(carte);
+  if (connues) return connues;
+  const d = profondeursDe(carte);
+  const res: Gisement[] = [];
+  METAUX_LEGENDE.forEach((metal, n) => {
+    const v = VEINES_LEGENDE[metal];
+    const notes: { i: number; note: number }[] = [];
+    let surface = 0;
+    d.forEach((p, i) => {
+      if (p < v.de || p > v.a) return;
+      surface++;
+      const [x, y] = [i % carte.cote, Math.floor(i / carte.cote)];
+      if (x > 8 && y > 8 && x < carte.cote - 9 && y < carte.cote - 9) notes.push({ i, note: hacher(carte.graine, x, y, 71 + n) });
+    });
+    if (!surface) return;
+    const voulues = Math.max(1, Math.min(v.max, Math.round(surface / v.surface)));
+    let posees = 0;
+    for (const { i, note } of notes.sort((a, b) => a.note - b.note || a.i - b.i)) {
+      const [x, y] = [(i % carte.cote) + 0.5, Math.floor(i / carte.cote) + 0.5];
+      if (carte.lieux.some((l) => Math.hypot(l.x - x, l.y - y) < l.rayon + 4) || res.some((g) => Math.hypot(g.x - x, g.y - y) < ECART_VEINES)) continue;
+      const part = (note * 7919) % 1;
+      res.push({ ressource: `minerai_${metal}`, x, y, rayon: v.rayon[0] + (v.rayon[1] - v.rayon[0]) * part, richesse: 0.4 + 0.5 * part });
+      if (++posees >= voulues) break;
+    }
+  });
+  legendaires.set(carte, res);
+  return res;
+}
+const complets = new WeakMap<Carte, readonly Gisement[]>();
+/** Les gisements de ce pays. Les veines de légende viennent à la suite, et seulement si elles sont allumées : les rangs des autres ne changent pas. */
+export function gisementsDe(etat: EtatJeu): readonly Gisement[] {
+  const carte = carteDe(etat);
+  if (!carte) return [];
+  if (!etat.simulation?.legendes) return carte.gisements;
+  let l = complets.get(carte);
+  if (!l) complets.set(carte, (l = [...carte.gisements, ...veinesLegende(carte)]));
+  return l;
+}
+const metalDe = (r: string): Metal | null => METAUX_LEGENDE.find((m) => r === `minerai_${m}`) ?? null;
+
 /** Le gisement où tombe cette case : le plus proche de son cœur. */
 export function gisementEn(etat: EtatJeu, c: Vec): { i: number; g: Gisement } | null {
   let mieux: { i: number; g: Gisement } | null = null;
   let d = 1;
-  carteDe(etat)?.gisements.forEach((g, i) => {
+  gisementsDe(etat).forEach((g, i) => {
     const e = Math.hypot(c.x + 0.5 - g.x, c.y + 0.5 - g.y) / g.rayon;
     if (e < d && Object.hasOwn(RESSOURCES, g.ressource)) [mieux, d] = [{ i, g }, e];
   });
   return mieux;
 }
+/** La poche où tombe cette case, loin dans une galerie. */
+function pocheEn(etat: EtatJeu, forme: FormeRoche, c: Vec): Pick<Gisement, 'ressource' | 'richesse'> | null {
+  const carte = carteDe(etat)!;
+  const [x, y] = [Math.floor(c.x / POCHES.cote), Math.floor(c.y / POCHES.cote)];
+  if (forme !== 'galerie' || hacher(carte.graine, x, y, 61) >= POCHES.chance) return null;
+  const p = profondeursDe(carte)[c.y * carte.cote + c.x]!;
+  const l = PAR_PROFONDEUR.filter((q) => q.de <= p);
+  let reste = hacher(carte.graine, x, y, 62) * l.reduce((s, q) => s + q.poids, 0);
+  const q = l.find((o) => (reste -= o.poids) < 0);
+  return q ? { ressource: q.ressource, richesse: POCHES.richesse } : null;
+}
+const filonEn = (etat: EtatJeu, forme: FormeRoche, c: Vec): Pick<Gisement, 'ressource' | 'richesse'> | null => gisementEn(etat, c)?.g ?? pocheEn(etat, forme, c);
+/** Dans un massif de grès ou de calcaire, une carrière rend aussi de la belle pierre, prise sur la pierre ordinaire. */
+function blocs(etat: EtatJeu, forme: FormeRoche, c: Vec, pierre: number): Contenu {
+  const carte = carteDe(etat)!;
+  const belle = forme === 'carriere' ? BELLE_PIERRE.massifs[ROCHES[carte.varietes[c.y * carte.cote + c.x]!]!] : undefined;
+  const n = belle ? Math.round(pierre * BELLE_PIERRE.part) : 0;
+  return { pierre: pierre - n, ...(belle && n > 0 && { [belle]: n }) };
+}
 /** Ce qu'on tire d'une case, en unités entières : toujours pareil pour la même case du même pays. */
 export function extrait(etat: EtatJeu, forme: FormeRoche, c: Vec): Contenu {
   const { pierre, heures } = ROCHE[forme];
-  const la = gisementEn(etat, c);
-  if (!la) return { pierre };
-  const r = la.g.ressource as IdRessource;
-  if (r === 'pierre') return { pierre: Math.round(pierre * FILON.massif) };
-  const q = ((heures / HEURES_JOURNEE) * FILON.journee * (FILON.pauvre + FILON.riche * la.g.richesse)) / coutRessource(r);
+  const la = filonEn(etat, forme, c);
+  if (!la) return blocs(etat, forme, c, pierre);
+  const r = la.ressource as IdRessource;
+  if (r === 'pierre') return blocs(etat, forme, c, Math.round(pierre * FILON.massif));
+  const metal = metalDe(r);
+  if (metal) return { pierre: 1, ...(hacher(carteDe(etat)!.graine, c.x, c.y, 73) < VEINES_LEGENDE[metal].chance && { [r]: 1 }) };
+  const q = ((heures / HEURES_JOURNEE) * FILON.journee * (FILON.pauvre + FILON.riche * la.richesse)) / coutRessource(r);
   const n = Math.floor(q) + (hacher(carteDe(etat)!.graine, c.x, c.y, 47) < q % 1 ? 1 : 0);
   return { pierre: Math.max(1, Math.round(pierre * FILON.pierre)), ...(n > 0 && { [r]: n }) };
 }
-const memoire = new WeakMap<ProjetRoche, { carte: unknown; morceaux: readonly Morceau[] }>();
+const memoire = new WeakMap<ProjetRoche, { gisements: unknown; morceaux: readonly Morceau[] }>();
 /** Tout le projet, case par case, dans l'ordre où on l'ouvre. */
 export function morceauxDuProjet(etat: EtatJeu, p: ProjetRoche): readonly Morceau[] {
-  const carte = carteDe(etat);
+  const gisements = gisementsDe(etat);
   const connu = memoire.get(p);
-  if (connu && connu.carte === carte) return connu.morceaux;
+  if (connu && connu.gisements === gisements) return connu.morceaux;
   const f = ROCHE[p.forme];
   const morceaux = p.cases.map((c, i): Morceau => {
-    const la = gisementEn(etat, c);
-    const r = la && la.g.ressource !== 'pierre' ? RESSOURCES[la.g.ressource as IdRessource] : null;
+    const r = filonEn(etat, p.forme, c)?.ressource as IdRessource | undefined;
+    const metal = r ? metalDe(r) : null;
     const porte = p.porte && i === 0;
     const bois = (f.bois && i % f.tous === 0 ? f.bois : 0) + (porte ? PORTE_ROCHE.bois : 0);
     const o = { x: c.x + 0.5, y: c.y + 0.5 };
-    return { cle: `roche/${p.forme}`, a: o, b: o, quantite: 1, heures: f.heures + (porte ? PORTE_ROCHE.heures : 0), materiaux: bois ? { bois } : {}, metier: p.forme === 'carriere' ? 'carrier' : 'mineur', niveau: r?.niveau ?? 1, cases: [c] };
+    return { cle: `roche/${p.forme}`, a: o, b: o, quantite: 1, heures: f.heures * (metal ? VEINES_LEGENDE[metal].dur : 1) + (porte ? PORTE_ROCHE.heures : 0), materiaux: bois ? { bois } : {}, metier: metal || p.forme !== 'carriere' ? 'mineur' : 'carrier', niveau: metal ? MAITRE.niveau : !r || SANS_MINEUR.has(r) ? 1 : RESSOURCES[r].niveau, cases: [c] };
   });
-  memoire.set(p, { carte, morceaux });
+  memoire.set(p, { gisements, morceaux });
   return morceaux;
 }
 /** Ce qu'il reste à creuser d'un projet ; null s'il n'existe plus. */

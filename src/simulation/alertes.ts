@@ -1,16 +1,22 @@
 import { JOURS_ANNEE } from '../carte/contrat';
 import { MEUBLES } from '../donnees/meubles';
+import type { IdRessource } from '../donnees/ressources';
 import type { EtatJeu } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import type { Chantier, IdEtape, Personne } from './contrat';
 import { SANTE } from './donnees/besoins';
 import { CHAMP } from './donnees/travaux';
+import { cultureVivriere } from './cultures';
+import { TOUTES_CULTURES } from './donnees/cultures';
+import { secheresseDe } from './eau';
+import { alerteRangement, estGardee } from './rangement';
 import { RAPPEL_REFUS } from './donnees/vocations';
 import { aUnePorte } from './grille';
 import { maisonOu } from './gens';
 import { estCouverte, estFait } from './bati';
 import { reste as reste_ } from './caravane';
 import { trouvaille } from './montagne';
+import { alertesTerre } from './terrassement';
 import { creuseDe, logementDe } from './roche';
 import { OU_TROUVER, OUTILS } from './donnees/chantiers';
 import { quantiteEnClair } from '../economie';
@@ -23,8 +29,10 @@ import { joursAvantDepart, metierDit, phrasePlainte } from './embauche';
 import { lettres } from './visites';
 import { aDuFeu, aDuTravail, bloques, boisDeChauffage, joursDeNourriture, lire, quantiteDe } from './lecture';
 import { MINUTES_JOUR } from './monde';
+import { alertesNature, conseilFacile } from './nature';
 import { joursAvantGel, perduAuGel, pillages, resteAMurir, semable } from './champs';
-import { nomCulture, nombreOutils } from './travaux';
+import { alertesOutils } from './outils';
+import { nomCulture, nombreOutils, tousLesTravaux } from './travaux';
 import { ID_JOUEUR } from './donnees/depart';
 import { enAttente } from './ordres';
 
@@ -67,18 +75,23 @@ export function alertes(recu: EtatJeu): Alerte[] {
   if (m.sim.seulement === 'deplacements') return res;
 
   const vivres = provisions(m);
+  // Ce qu'on conseille de semer pour manger : toujours le plus simple.
+  const facile = TOUTES_CULTURES[cultureVivriere(m)];
+  const nourrit = (p: { culture: keyof typeof TOUTES_CULTURES }): boolean => TOUTES_CULTURES[p.culture].vivriere === true;
   // Manger. Le conseil dépend de ce qui est possible aujourd'hui.
   const conseil = (): { dire: string; ou?: Vec } => {
     if (m.sim.parcelles.some((p) => p.phase === 'mure')) return { dire: 'récolte ce qui est mûr' };
-    const legumes = m.sim.parcelles.filter((p) => p.culture === 'legumes' && p.phase === 'pousse' && !perduAuGel(p, m.jour));
+    const legumes = m.sim.parcelles.filter((p) => nourrit(p) && p.phase === 'pousse' && !perduAuGel(p, m.jour));
     // Seulement ce qu'il y a vraiment à toucher quelque part.
     const [fruits, racines] = [trouverOu(m.etat, 'fruits'), trouverOu(m.etat, 'legumes')];
-    const ou = fruits ?? racines;
-    const cueillir = fruits ? 'ramasse des baies en tenant le doigt sur un buisson' : racines ? 'déterre des racines en tenant le doigt sur une fougère' : null;
-    if (legumes.length) return { dire: `tes légumes seront mûrs dans ${jours(Math.min(...legumes.map((p) => resteAMurir(p, m.jour))))}${cueillir ? ` ; d’ici là, ${cueillir}` : ''}`, ...(ou && { ou }) };
-    const attend = m.sim.parcelles.find((p) => p.culture === 'legumes' && (p.phase === 'friche' || p.phase === 'bechee') && semable(p, m.jour));
-    if (attend) return { dire: `ton champ de légumes n’est pas encore semé, ${attend.priorite > 1 ? 'il s’en occupe avant le reste' : 'remets-le en priorité normale'}${cueillir ? ` ; d’ici là, ${cueillir}` : ''}`, ou: ou ?? attend };
-    if (vivres.semable) return { dire: `trace un champ de légumes de ${Math.max(20, vivres.aSemer)} m², ils poussent en dix jours${cueillir ? ` ; d’ici là, ${cueillir}` : ''}`, ...(ou && { ou }) };
+    // Pêcher ou tendre un collet : le plus facile avant la première récolte (`nature.ts`), et quand il n'y a rien d'autre.
+    const geste = !m.sim.moissonne || (!fruits && !racines) ? conseilFacile(m) : null;
+    const ou = geste?.ou ?? fruits ?? racines;
+    const cueillir = geste ? geste.dire : fruits ? 'ramasse des baies en tenant le doigt sur un buisson' : racines ? 'déterre des racines en tenant le doigt sur une fougère' : null;
+    if (legumes.length) return { dire: `${legumes.length === 1 ? TOUTES_CULTURES[legumes[0]!.culture].mots.ton : 'tes légumes'} seront ${legumes.length === 1 ? TOUTES_CULTURES[legumes[0]!.culture].mots.pasMur.split(' ').at(-1) : 'mûrs'} dans ${jours(Math.min(...legumes.map((p) => resteAMurir(p, m.jour))))}${cueillir ? ` ; d’ici là, ${cueillir}` : ''}`, ...(ou && { ou }) };
+    const attend = m.sim.parcelles.find((p) => nourrit(p) && (p.phase === 'friche' || p.phase === 'bechee') && semable(p, m.jour));
+    if (attend) return { dire: `ton champ ${TOUTES_CULTURES[attend.culture].mots.de} n’est pas encore semé, ${attend.priorite > 1 ? 'il s’en occupe avant le reste' : 'remets-le en priorité normale'}${cueillir ? ` ; d’ici là, ${cueillir}` : ''}`, ou: ou ?? attend };
+    if (vivres.semable) return { dire: `trace un champ ${facile.mots.de} de ${Math.max(20, vivres.aSemer)} m², ${facile.mots.pasMur.split(' ')[0]} poussent en ${facile.jours === 10 ? 'dix' : facile.jours} jours${cueillir ? ` ; d’ici là, ${cueillir}` : ''}`, ...(ou && { ou }) };
     return cueillir && ou ? { dire: cueillir, ou } : { dire: 'plus rien ne pousse avant le printemps, repose-toi près du feu' };
   };
   const nourriture = (niveau: NiveauAlerte, debut: string): void => {
@@ -91,17 +104,17 @@ export function alertes(recu: EtatJeu): Alerte[] {
     const paniers = Math.ceil((manque * bouches) / 0.8);
     const [fruits, racines] = [trouverOu(m.etat, 'fruits'), trouverOu(m.etat, 'legumes')];
     const cueillir = fruits || racines ? `ramasse ${paniers} paniers de ${fruits ? 'baies' : 'racines'}` : null;
-    if (aSemer > 0) return `sème encore ${aSemer} m² de légumes d’ici ${jours(Math.max(1, vivres.delai))}${cueillir ? `, ou ${cueillir}` : ''}`;
+    if (aSemer > 0) return `sème encore ${aSemer} m² ${facile.mots.de} d’ici ${jours(Math.max(1, vivres.delai))}${cueillir ? `, ou ${cueillir}` : ''}`;
     if (cueillir) return cueillir;
     const { dans } = prochainPassage(m.jour);
     return Number.isFinite(dans) && dans < 20 && m.sim.visiteurs ? `achète du pain au marchand, il passe dans ${jours(Math.max(1, dans))}` : 'dès le printemps, déterre des racines et sème des légumes';
   };
   // Ressemer : la première récolte ne suffit pas à passer l'hiver, et le jeu doit le dire à temps.
-  if (vit && vivres.aSemer >= 20 && m.sim.moissonne && m.climat.saison !== 'hiver') {
-    const vide = m.sim.parcelles.find((p) => p.culture === 'legumes' && p.phase === 'friche');
+  if (vit && vivres.aSemer >= 20 && m.sim.moissonne && m.climat.saison !== 'hiver' && m.climat.saison !== 'printemps') {
+    const vide = m.sim.parcelles.find((p) => nourrit(p) && p.phase === 'friche');
     dit('ressemer', vivres.delai <= 5 ? 'attention' : 'info', vide
       ? `Ton champ moissonné peut encore donner une récolte avant l’hiver : laisse-le ressemer d’ici ${jours(Math.max(1, vivres.delai))}.`
-      : `Sème encore ${vivres.aSemer} m² de légumes d’ici ${jours(Math.max(1, vivres.delai))}, pour passer l’hiver.`, vide && { ou: { x: vide.x, y: vide.y } });
+      : `Sème encore ${vivres.aSemer} m² ${facile.mots.de} d’ici ${jours(Math.max(1, vivres.delai))}, pour passer l’hiver.`, vide && { ou: { x: vide.x, y: vide.y } });
   }
   const reste = joursDeNourriture(etat);
   const n = Math.floor(reste);
@@ -117,12 +130,16 @@ export function alertes(recu: EtatJeu): Alerte[] {
   const repit = Math.ceil(((m.sim.grace ?? 0) - m.sim.pas) / MINUTES_JOUR);
   if (repit > 0) dit('repit', 'info', `Tu as encore ${jours(repit)} pour t’installer : d’ici là, ni la faim ni le froid ne t’affaiblissent.`);
   const o = m.sim.outillage;
-  const seul = nombreOutils(m) === 1;
+  if (m.sim.outils) res.push(...alertesOutils(m, tousLesTravaux(m)));
+  const seul = !m.sim.outils && nombreOutils(m) === 1;
   if (seul && (o.fortune ? o.usureFortune > OUTILS.fortune.duree * OUTILS.alerte : o.usureFer > OUTILS.fer.duree * OUTILS.alerte)) dit('outil', 'attention', 'Ton dernier outil va bientôt casser : garde deux bûches pour en tailler un en bois.');
 
   // La maison en pièces attend dans la caravane.
   const chariot = m.sim.caravane;
   if (vit && chariot && !m.etat.maisons.length && reste_(chariot).mur >= 10) dit('caravane', 'info', 'Ta caravane porte une maison en pièces, avec son lit : trace-la où tu veux, elle sera montée en deux ou trois jours.', { ou: { x: chariot.x, y: chariot.y } });
+
+  // Et le lit, une fois la maison couverte.
+  if (vit && chariot && reste_(chariot).lit >= 1 && m.etat.maisons.some((h) => estCouverte(m.etat, h)) && !m.etat.meubles.some((f) => MEUBLES[f.type]?.categorie === 'lit')) dit('poser_lit', 'info', 'Ta maison a un toit : pose ton lit, il t’attend tout monté dans ta caravane.', { ou: { x: chariot.x, y: chariot.y } });
 
   // L'hiver.
   const dansLAnnee = m.jour % JOURS_ANNEE;
@@ -164,6 +181,7 @@ export function alertes(recu: EtatJeu): Alerte[] {
   }
 
   const roche = trouvaille(m);
+  for (const x of alertesTerre(m)) dit(x.id, 'info', x.phrase, { ou: x.ou });
   if (roche) dit('roche', 'info', roche.phrase, { ou: roche.ou });
   if (vit && m.sim.visiteurs && prochainPassage(m.jour).dans === 1) dit('marchand', 'info', 'Le marchand passe demain : prépare ce que tu veux vendre.');
 
@@ -194,29 +212,39 @@ export function alertes(recu: EtatJeu): Alerte[] {
   }
 
   // Les champs qui vont se perdre.
-  const gel = joursAvantGel(m.jour);
+  const sec = vit ? secheresseDe(m) : null;
+  if (sec && (!sec.enCours || sec.champs.length)) {
+    const champ = m.sim.parcelles.find((p) => p.id === (sec.champs.find((x) => x.eau) ?? sec.champs[0])?.parcelleId);
+    dit('secheresse', sec.enCours ? 'attention' : 'info', sec.phrase, champ && { ou: { x: champ.x, y: champ.y } });
+  }
   const pilles = new Map(pillages(etat).map((x) => [x.parcelleId, x]));
   for (const p of m.sim.parcelles) {
     const ou = { ou: { x: p.x, y: p.y } };
-    const ble = p.culture === 'ble';
+    const { mots } = TOUTES_CULTURES[p.culture];
+    const gel = joursAvantGel(m.jour, p.culture);
     const pousse = p.phase === 'pousse';
     if (!pousse && p.phase !== 'mure') continue;
     const attente = CHAMP.attente - (m.sim.pas - p.depuis) / MINUTES_JOUR;
-    if (pousse && perduAuGel(p, m.jour)) dit(`gel:${p.id}`, 'attention', ble ? 'Ton blé ne sera pas mûr avant le gel : il sera perdu.' : 'Tes légumes ne seront pas mûrs avant le gel : ils seront perdus.', ou);
-    else if (gel <= CHAMP.avertirGel && !pousse) dit(`gel:${p.id}`, gel <= 3 ? 'grave' : 'attention', `Moissonne ${ble ? 'ton blé' : 'tes légumes'} avant le gel : il arrive dans ${jours(Math.max(1, Math.floor(gel)))}.`, ou);
+    if (pousse && perduAuGel(p, m.jour)) dit(`gel:${p.id}`, 'attention', `${majuscule(mots.ton)} ${mots.pasMur.split(' ').slice(1).join(' ')} avant le gel : ${mots.perdu}.`, ou);
+    else if (gel <= CHAMP.avertirGel && !pousse) dit(`gel:${p.id}`, gel <= 3 ? 'grave' : 'attention', `Moissonne ${mots.ton} avant le gel : il arrive dans ${jours(Math.max(1, Math.floor(gel)))}.`, ou);
     else if (!pousse && attente < 5) dit(`champ:${p.id}`, 'attention', `${nomCulture(p.culture)} : la récolte est mûre et sera perdue dans ${jours(Math.max(1, Math.ceil(attente)))}.`, ou);
-    if ((pilles.get(p.id)?.part ?? 0) > 0.3) dit(`oiseaux:${p.id}`, 'attention', pousse ? 'Les oiseaux mangent ton semis : pose un épouvantail.' : `Les oiseaux mangent ${ble ? 'ton blé mûr' : 'tes légumes mûrs'} : moissonne vite, ou pose un épouvantail.`, ou);
+    if ((pilles.get(p.id)?.part ?? 0) > 0.3) dit(`oiseaux:${p.id}`, 'attention', pousse ? 'Les oiseaux mangent ton semis : pose un épouvantail.' : `Les oiseaux mangent ${mots.ton} ${mots.pasMur.split(' ').at(-1)} : moissonne vite, ou pose un épouvantail.`, ou);
   }
 
   // Le travail arrêté : une phrase par raison.
   const dites = new Set<string>();
+  const perdu = vit ? alerteRangement(m) : null;
+  if (perdu) dit('ranger', 'info', perdu.phrase, { ou: perdu.ou });
   for (const { travail: t, raison } of bloques(m)) {
     if (dites.has(raison)) continue;
+    // Un tas de vivres n'est pas un ennui : l'alerte `ranger` en parle, doucement, et seulement s'il se perd.
+    if (m.sim.cuisine && t.genre === 'ranger' && Object.keys(m.sim.stocks.find((s) => t.cle === `g:${s.id}`)?.contenu ?? {}).every((r) => estGardee(r as IdRessource))) continue;
     dites.add(raison);
     dit(`travail:${t.cle}`, t.genre === 'garnir_feu' ? 'grave' : t.genre === 'semer' || t.genre === 'glaner' ? 'info' : 'attention', raison, { ou: { x: t.x, y: t.y } });
   }
   if (!aDuTravail(m) && !m.sim.personnes.some((p) => p.activite.halte || p.activite.genre === 'se_deplacer')) dit('oisif', 'info', 'Il n’y a rien à faire : tiens le doigt sur un arbre à couper, trace un champ à semer, ou fauche des herbes hautes.');
 
   const rang = { grave: 0, attention: 1, info: 2 };
+  res.push(...alertesNature(m));
   return res.sort((a, b) => rang[a.niveau] - rang[b.niveau]);
 }

@@ -1,4 +1,5 @@
 import { climatDe } from '../../../modele';
+import { VITESSES } from '../../../modele/horloge';
 import { texteHeure, texteJour, texteVitesse } from '../barre';
 import { apparence, choisirApparence } from '../apparence';
 import { icone } from '../icones';
@@ -25,7 +26,7 @@ export function tiroirMenu(s: Session, o: { nouveau(): void; aide(): void; empor
   });
   // Au lâcher du curseur, on enregistre tout de suite.
   curseur.addEventListener('change', () => s.partie.finir());
-  const vitesses = ([0, 1, 2, 3] as const).map((v) => bouton('', () => s.partie.reglerVitesse(v), texteVitesse(v)));
+  const vitesses = VITESSES.map((v) => bouton('', () => s.partie.reglerVitesse(v), texteVitesse(v)));
   const choix = h('div', 'segments', ...vitesses);
   choix.setAttribute('role', 'group');
   choix.setAttribute('aria-label', 'Vitesse du temps');
@@ -66,7 +67,7 @@ export function tiroirMenu(s: Session, o: { nouveau(): void; aide(): void; empor
       presser(aimant, s.aimant);
       habillerBouton(toits, 'toit', s.tousOuverts ? 'Fermer les toits' : 'Ouvrir les toits');
       note.hidden = !s.partie.enChantier;
-      vitesses.forEach((b, v) => presser(b, s.partie.etat.horloge.vitesse === v));
+      vitesses.forEach((b, i) => presser(b, s.partie.etat.horloge.vitesse === VITESSES[i]));
     },
   };
 }

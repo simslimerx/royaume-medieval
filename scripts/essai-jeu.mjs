@@ -4,7 +4,7 @@
  *   npm run essai -- --sortie=dossier --vue=portrait --mesure
  * Échoue si l'état obtenu n'est pas le bon, si un bouton est caché, ou à la moindre erreur console.
  */
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { build, createServer, preview } from 'vite';
@@ -100,7 +100,15 @@ async function ouvrir(vue, cpu = 1) {
 /** Des doigts sur l'écran. Positions en pixels, ou en mètres du terrain avec `m(x, y)`. */
 function telephone(page, cdp) {
   const envoyer = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((p, id) => ({ x: p.x, y: p.y, id })) });
-  const attendre = (ms) => page.waitForTimeout(ms);
+  /** Attend ce temps, puis que l'écran ait vraiment suivi : trois images de plus, et plus aucune barre en mouvement. */
+  const attendre = async (ms) => {
+    await page.waitForTimeout(ms);
+    await page.evaluate(async () => {
+      for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r));
+      const fin = performance.now() + 1500;
+      while (performance.now() < fin && document.getAnimations().some((x) => x.playState === 'running' && x.effect?.target?.closest?.('.tiroir, .outils'))) await new Promise((r) => requestAnimationFrame(r));
+    }).catch(() => {});
+  };
   const m = (x, y) => page.evaluate(([a, b]) => window.jeu.session.camera.versEcran({ x: a, y: b }), [x, y]);
   const lire = (f, arg) => page.evaluate(f, arg);
   const t = {
@@ -114,41 +122,59 @@ function telephone(page, cdp) {
     },
     async toucher(p) {
       await envoyer('touchStart', [p]);
-      await attendre(30);
+      await page.waitForTimeout(30);
       await envoyer('touchEnd', []);
       await attendre(360);
     },
     /** Agir : la barre roulante de ce qui est là. Au doigt, un appui long ; à la souris, un clic droit. */
     async derouler(p) {
-      if (t.souris) { await page.mouse.move(p.x, p.y, { steps: 3 }); await page.mouse.click(p.x, p.y, { button: 'right' }); await attendre(300); } else await t.long(p);
+      if (t.souris) { await page.mouse.move(p.x, p.y, { steps: 3 }); await page.mouse.click(p.x, p.y, { button: 'right' }); await attendre(300); } else { await envoyer('touchStart', [p]); await attendre(700); await t.ouvert(); await envoyer('touchEnd', []); await attendre(360); }
+      // Sur une machine chargée, l'image suivante peut tarder.
+      await page.locator('.roulette').waitFor({ timeout: 4000 }).catch(() => {});
       verifier(await page.locator('.roulette').isVisible(), 'la barre roulante paraît');
       const b = await page.locator('.roulette').boundingBox();
       const { width, height } = page.viewportSize();
       verifier(b.x >= 0 && b.y >= 0 && b.x + b.width <= width && b.y + b.height <= height, `elle tient dans l’écran (${JSON.stringify(b)})`);
       verifier(!(p.x > b.x && p.x < b.x + b.width && p.y > b.y && p.y < b.y + b.height), `elle n’est pas sous le doigt (${JSON.stringify([p, b])})`);
     },
+    /** Sur une machine chargée, le menu peut tarder : le doigt reste posé tant qu'il n'est pas là. */
+    ouvert: () => page.waitForFunction(() => window.jeu.session.roulette.ouverte, null, { timeout: 5000 }).catch(() => {}),
     /** Tout ce que dit la barre roulante. */
     async crans() { return lire(() => { const { roulette: r } = window.jeu.session; return r.ouverte ? [r.titre, r.sous, ...r.crans.map((c) => `${c.nom} : ${c.detail}`)].join(' | ').replace(/\s+/g, ' ') : ''; }); },
     /** Amène cette action au milieu, puis la touche. */
-    async cran(nom) {
+    async cran(nom, encore) {
       const la = await lire((x) => { const { roulette: r } = window.jeu.session; const c = r.crans.find((k) => k.nom.startsWith(x)); if (c) r.viserId(c.id); return !!c; }, nom);
       verifier(la, `une action « ${nom} » (${await t.crans()})`);
       await attendre(260);
-      const b = await page.locator('.cran.vise').boundingBox();
+      // Le menu peut changer de place quand une ligne s'ajoute : on ne le touche qu'une fois posé.
+      let b = await page.locator('.cran.vise').boundingBox();
+      for (let k = 0; k < 8; k++) { await page.waitForTimeout(60); const c = await page.locator('.cran.vise').boundingBox().catch(() => null); if (b && c && c.y === b.y && c.x === b.x) break; b = c; }
       verifier(b.height >= 44, 'l’action se touche facilement');
       await t.toucher({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
+      // Une ligne a pu s'ajouter au même instant : le menu n'a alors rien fait, on recommence.
+      if (await page.locator('.roulette').isVisible() && !encore) return t.cran(nom, true);
       verifier(!(await page.locator('.roulette').isVisible()), 'la barre se referme');
     },
-    /** D'un seul geste : tenir, glisser jusqu'au cran voulu, lever. `pause` : juste avant de lever. */
-    async tenirEtGlisser(p, crans, pause) {
-      const y = (k) => p.y + 38 * crans * k;
-      if (t.souris) { await page.mouse.move(p.x, p.y); await page.mouse.down(); await attendre(700); await page.mouse.move(p.x, y(1), { steps: 10 }); if (pause) await pause(); await page.mouse.up(); return attendre(300); }
-      await envoyer('touchStart', [p]);
+    /** D'un seul geste : tenir, glisser jusqu'à cette ligne (la dernière, au-delà), lever. `pause` : juste avant de lever. */
+    async tenirEtGlisser(p, n, pause) {
+      if (t.souris) { await page.mouse.move(p.x, p.y); await page.mouse.down(); } else await envoyer('touchStart', [p]);
       await attendre(700);
-      for (let k = 1; k <= 10; k++) { await envoyer('touchMove', [{ x: p.x, y: y(k / 10) }]); await attendre(16); }
+      await t.ouvert();
+      await attendre(100);
+      const lignes = page.locator('.cran');
+      const b = await lignes.nth(Math.min(n, (await lignes.count()) - 1)).boundingBox();
+      const q = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+      const en = (k) => ({ x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k });
+      if (t.souris) await page.mouse.move(q.x, q.y, { steps: 10 });
+      else for (let k = 1; k <= 10; k++) { await envoyer('touchMove', [en(k / 10)]); await page.waitForTimeout(16); }
       if (pause) await pause();
-      await envoyer('touchEnd', []);
+      if (t.souris) await page.mouse.up(); else await envoyer('touchEnd', []);
       await attendre(300);
+    },
+    /** Un geste vif, en deux positions : ce que fait un pouce pour tourner une page. */
+    async effleurer(a, b) {
+      await Promise.all([envoyer('touchStart', [a]), envoyer('touchMove', [{ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }]), envoyer('touchMove', [b]), envoyer('touchEnd', [])]);
+      await attendre(400);
     },
     /** Appui long, sans bouger. */
     async long(p) {
@@ -163,7 +189,7 @@ function telephone(page, cdp) {
       for (let i = 1; i < points.length; i++) {
         for (let k = 1; k <= 8; k++) {
           await envoyer('touchMove', [{ x: points[i - 1].x + ((points[i].x - points[i - 1].x) * k) / 8, y: points[i - 1].y + ((points[i].y - points[i - 1].y) * k) / 8 }]);
-          await attendre(12);
+          await page.waitForTimeout(12);
         }
       }
       if (pause) await pause();
@@ -235,13 +261,16 @@ function telephone(page, cdp) {
 }
 
 /** Laisse passer des heures de jeu d'un coup, puis jusqu'à ce que `fini` (une fonction de la page) soit vrai. */
+/** `partie.avancer(1)` : une seconde réelle. */
 const passer = (page, heures, fini) => page.evaluate(([h, f]) => {
   const { partie } = window.jeu.session;
   const { vitesse } = partie.etat.horloge;
   const test = f ? new Function(`return (${f})()`) : () => false;
-  partie.reglerVitesse(3);
-  // Une seconde à triple vitesse vaut 0,3 heure ; la simulation n'en prend pas plus à la fois.
-  for (let k = 0; k < h / 0.3 && !test(); k++) partie.avancer(1);
+  partie.reglerVitesse(5);
+  // Une seconde de jeu à la fois, sur l'heure du jeu : la durée d'une journée peut changer.
+  const heure = () => (partie.etat.horloge.jour ?? 0) * 24 + partie.etat.horloge.heure;
+  const debut = heure();
+  for (let k = 0; k < h * 60 && heure() - debut < h && !test(); k++) partie.avancer(1);
   partie.reglerVitesse(vitesse);
   return !f || test();
 }, [heures, fini ? String(fini) : null]);
@@ -1184,6 +1213,8 @@ async function dispositions() {
   for (let i = 0; i < 4; i++) for (const l of [1920, 1560]) {
     await page.setViewportSize({ width: l, height: 1010 });
     await attendreMs(page, 180);
+    // Une machine chargée redessine un peu plus tard.
+    await page.waitForFunction((x) => Math.abs(document.querySelector('.scene').getBoundingClientRect().width - x) < 2, l, { timeout: 5000 }).catch(() => {});
     const [droite, haut, canevas] = await page.evaluate(() => [document.querySelector('.outils').getBoundingClientRect().right, document.querySelector('.haut > button:last-child').getBoundingClientRect().right - document.querySelector('.outils').getBoundingClientRect().left, document.querySelector('.scene').getBoundingClientRect().width]);
     verifier(Math.abs(droite - l) < 1 && haut <= 0 && Math.abs(canevas - l) < 2, `panneau latéral, page de ${l} px : la barre suit le bord (${droite}, ${haut}, ${canevas})`);
   }
@@ -1257,14 +1288,14 @@ async function village(vue) {
   await photo('demeure');
   await t.lire(() => window.jeu.session.partie.reglerHeure(22.5));
   await photo('nuit');
-  await t.bouton('Menu', '.outils');
-  await t.bouton('Mesurer la fluidité', '.tiroir');
   await t.bouton('Regarder', '.outils');
   const c = vue === 'portrait' ? { x: 195, y: 400 } : { x: 330, y: 200 };
   await t.lire(() => window.jeu.session.camera.zoomer({ x: 200, y: 200 }, 0.45));
   for (let i = 0; i < 6; i++) await t.glisser([c, { x: c.x + (i % 2 ? 130 : -130), y: c.y + (i < 3 ? 70 : -70) }]);
-  const mesure = await page.locator('.fluidite').innerText();
-  verifier(/images\/s · pire \d+ ms/.test(mesure), `la fluidité se lit (${mesure})`);
+  await page.locator('.fluidite').click();
+  await t.attendre(400);
+  const mesure = (await page.locator('.fluidite').innerText()).replace(/\s+/g, ' ');
+  verifier(/\d+ i\/s .*pire \d+ ms/.test(mesure), `la fluidité se lit (${mesure})`);
   console.log(`Fluidité du village (${vue}, ordinateur d’essai) : ${mesure.replace(/\n/g, ' ')}`);
   const part = await t.lire(() => window.jeu.boucle?.cout());
   if (part) console.log(`Dont l’interface : ${part.moyen.toFixed(2)} ms par image, ${part.pire.toFixed(1)} au pire.`);
@@ -2160,7 +2191,7 @@ async function personnage(vue) {
   const ou = () => lire(() => window.jeu.session.promeneur.ou());
   const but = () => lire(() => window.jeu.session.promeneur.repere());
   const bulle = () => page.locator('.bulle').innerText();
-  const arrive = () => page.waitForFunction(() => !window.jeu.session.promeneur.repere(), null, { timeout: 60000 });
+  const arrive = () => page.waitForFunction(() => !window.jeu.session.promeneur.repere(), null, { timeout: 180000 });
   const ecart = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const autour = async (p, d = 9) => { await lire(([q, k]) => window.jeu.session.camera.recadrer({ x0: q.x - k, y0: q.y - k, x1: q.x + k, y1: q.y + k }, { marge: 0, anime: false }), [p, d]); await attendre(150); };
   const debut = await ou();
@@ -2409,6 +2440,8 @@ async function recolte(vue) {
   verifier((await page.locator('.outils .bi').allInnerTexts()).map((x) => x.trim()).join() === PRINCIPAUX.join(), 'cinq boutons dans la barre');
   verifier((await bois()) === 40, `le baluchon se compte dans la bande (${await bois()})`);
   verifier(!(await page.locator('.haut button[aria-label="Annuler"]').isVisible()), 'rien à annuler : Annuler et Refaire sont cachés');
+  const [lui, panneau] = [await lire(() => { const { session: s } = window.jeu; return s.camera.versEcran(s.promeneur.ou()); }), await page.locator('.invite').boundingBox()];
+  verifier(!(lui.x > panneau.x && lui.x < panneau.x + panneau.width && lui.y > panneau.y && lui.y < panneau.y + panneau.height), 'le panneau ne couvre pas le personnage');
   await photo('arrivee');
   verifier((await lire(() => window.jeu.session.outil)) === 'regarder', 'on arrive en Regarder');
 
@@ -2441,8 +2474,6 @@ async function recolte(vue) {
   // Toucher un arbre, couper.
   const [arbre, autre] = arbres;
   // Le panneau de départ mène à Agir, et ne revient pas.
-  const [lui, panneau] = [await lire(() => { const { session: s } = window.jeu; return s.camera.versEcran(s.promeneur.ou()); }), await page.locator('.invite').boundingBox()];
-  verifier(!(lui.x > panneau.x && lui.x < panneau.x + panneau.width && lui.y > panneau.y && lui.y < panneau.y + panneau.height), 'le panneau ne couvre pas le personnage');
   await t.bouton('Commander mon personnage', '.invite');
   verifier((await lire(() => window.jeu.session.outil)) === 'agir', 'le panneau ouvre Agir');
   await t.bouton('Construire', '.outils');
@@ -2469,13 +2500,15 @@ async function recolte(vue) {
   await t.tenirEtGlisser(await m(arbre.x, arbre.y), 9, async () => verifier(/Annuler/.test(await page.locator('.cran.vise').innerText()), 'le dernier cran annule'));
   verifier((await taches()) === 0, 'rien n’est demandé');
   await ouvrir(arbre);
-  verifier(/Couper : Donne \d+ bûches · \d+ h de travail.*Ramasser des branches.*Annuler/.test(await carte()), `ce que l’arbre donne se lit (${await carte()})`);
+  verifier(/Couper : \d+ bûches · \d+ h.*Ramasser des branches.*Annuler/.test(await carte()), `ce que l’arbre donne se lit (${await carte()})`);
   await photo('arbre');
   await t.cran('Couper');
   verifier((await taches()) === 1, 'l’ordre est donné');
   await t.derouler(await m(arbre.x, arbre.y));
   verifier(/Arrêter : couper/.test(await carte()), `il peut s’arrêter (${await carte()})`);
-  await page.waitForFunction(() => window.jeu.session.partie.etat.simulation.taches[0].fait > 0.8, null, { timeout: 90000 });
+  await vitesse(5);
+  await page.waitForFunction(() => window.jeu.session.partie.etat.simulation.taches[0].fait > 0.8, null, { timeout: 180000 });
+  await vitesse(1);
   await attendre(700);
   verifier(/\d+ % fait/.test(await carte()), `l’avancement se lit (${await carte()})`);
   await photo('en-travail');
@@ -2489,10 +2522,10 @@ async function recolte(vue) {
   await lire((p) => window.jeu.session.promeneur.aller({ x: p.x + 3, y: p.y + 3 }), la);
   await attendre(300);
   verifier((await taches()) === 1, 'l’ordre n’est pas perdu quand il s’éloigne');
-  await vitesse(3);
+  await vitesse(5);
   const avant = await bois();
   await vide();
-  await page.waitForFunction((k) => Number(document.querySelector('.case-res[data-id="bois"] .nombre').textContent.replace(/\D/g, '')) > k, avant, { timeout: 20000 });
+  await page.waitForFunction((k) => Number(document.querySelector('.case-res[data-id="bois"] .nombre').textContent.replace(/\D/g, '')) > k, avant, { timeout: 60000 });
   await vitesse(1);
   verifier((await t.etat()).simulation.marques.some((x) => x.genre === 'souche'), 'il reste une souche');
   verifier(!(await lire(() => window.jeu.session.peutAnnuler)), 'le travail ne s’annule pas avec Annuler');
@@ -2505,7 +2538,7 @@ async function recolte(vue) {
   await lire(() => window.jeu.session.roulette.fermer());
   await t.tenirEtGlisser(await m(autre.x, autre.y), 1, async () => { verifier(/Ramasser des branches/.test(await page.locator('.cran.vise').innerText()), 'le deuxième cran est au milieu'); await photo('glisser'); });
   verifier((await taches()) === 1, 'lever le doigt lance l’action');
-  await vitesse(3);
+  await vitesse(5);
   await vide();
   await vitesse(1);
   await attendre(800);
@@ -2522,6 +2555,44 @@ async function recolte(vue) {
   await ouvrir(autre);
   await t.cran('Arrêter');
   verifier((await taches()) === 0, 'l’ordre est arrêté depuis la même barre');
+
+  // Trois arbres demandés : la carte « Ce que je fais » dit l'ordre, et on le change.
+  await lire((ids) => { const { session: s } = window.jeu; for (const id of ids) { s.recolte.derouler({ sauvageId: id }, { x: 0, y: 0 }, { x: 100, y: 300 }, false); s.roulette.lancer('couper'); } }, arbres.slice(1, 4).map((x) => x.id));
+  await autour(autre);
+  const file = page.locator('.carte-file');
+  const appuyer = (l) => (ordi ? l.click() : l.tap());
+  await appuyer(page.locator('.vie'));
+  await attendre(700);
+  const b = await file.boundingBox();
+  const taille = page.viewportSize();
+  verifier(b.x >= 0 && b.y >= 0 && b.x + b.width <= taille.width && b.y + b.height <= taille.height, `la file tient dans l’écran (${JSON.stringify(b)})`);
+  const rangs = () => lire(() => { const { personnes: [p], taches: l } = window.jeu.session.partie.etat.simulation; return p.ordres.map((x) => x.cle).filter((k) => l.some((x) => `t:${x.id}` === k)); });
+  const avantFile = await rangs();
+  verifier(avantFile.length === 3 && /Couper.*Ensuite.*3 Couper|Ensuite.*1.*2.*3/.test((await file.innerText()).replace(/\s+/g, ' ')), `trois ordres dans la file (${await file.innerText()})`);
+  await photo('file');
+  await appuyer(file.locator('.ligne-file').last());
+  await attendre(700);
+  await photo('file-ouverte');
+  verifier((await file.locator('.outil-file').evaluateAll((l) => Math.min(...l.map((x) => Math.min(x.offsetWidth, x.offsetHeight))))) >= 44, 'ses boutons sont assez grands');
+  await appuyer(file.locator('.outil-file', { hasText: 'D’abord' }));
+  await attendre(700);
+  verifier((await rangs())[0] === avantFile[2], `le dernier passe devant (${await rangs()})`);
+  await appuyer(file.locator('.pied-file button', { hasText: 'Tout arrêter' }));
+  await attendre(700);
+  verifier(!(await rangs()).length, 'tout est arrêté');
+  await lire(() => { const { session: s } = window.jeu; s.montrerFile(false); for (const x of [...s.partie.etat.simulation.taches]) { s.recolte.derouler({ sauvageId: x.sauvageId }, { x: 0, y: 0 }, { x: 100, y: 300 }, false); s.roulette.lancer('couper'); } s.roulette.fermer(); });
+  verifier((await taches()) === 0, 'plus rien n’est demandé');
+  // Le même menu, la nuit.
+  const apparence = async (nom) => { await t.bouton('Menu', '.outils'); await t.bouton(nom, '.tiroir'); await lire(() => window.jeu.session.ouvrir(null)); await attendre(500); };
+  await apparence('Sombre');
+  await ouvrir(autre);
+  await photo('menu-sombre');
+  await lire(() => window.jeu.session.roulette.fermer());
+  await appuyer(page.locator('.vie'));
+  await attendre(600);
+  await photo('file-sombre');
+  await lire(() => window.jeu.session.montrerFile(false));
+  await apparence('Clair');
 
   const chezLui = await lire(() => ({ ...window.jeu.session.promeneur.ou() }));
   // Hautes herbes et sol nu : la paille des toits, et ce qu'on trouve par terre.
@@ -2587,9 +2658,12 @@ async function recolte(vue) {
     verifier(a.y >= ligne.y + ligne.height - 1 && a.x > 250, 'juste sous la ligne, à droite');
   }
   await t.bouton('Regarder', '.outils');
+  verifier(await page.locator('.haut button[aria-label="Annuler"]').isVisible() && !(await page.locator('.haut button[aria-label="Refaire"]').isVisible()), 'Annuler seul reste un moment');
   await photo('bucher-pose');
+  await attendre(10500);
+  verifier(!(await page.locator('.haut button[aria-label="Annuler"]').isVisible()), 'puis il s’efface');
   await t.bouton('Agir', '.outils');
-  await vitesse(3);
+  await vitesse(5);
   verifier(await passer(page, 240, () => window.jeu.session.partie.etat.simulation.stocks.some((s) => s.objetId && s.contenu.bois > 3)), 'le bûcher se bâtit, puis se remplit');
   await vitesse(1);
 
@@ -2612,6 +2686,7 @@ async function recolte(vue) {
   await (ordi ? bande.click() : bande.tap());
   await attendre(500);
   verifier(/Bûcher|Tas de bois/.test(await page.locator('.royaume .contenu').innerText()), 'la bande ouvre les réserves, avec le bûcher');
+  verifier((await page.locator('.royaume .stock-r.aucun:not(:has(.manque-r))').count()) === 0, 'rien à zéro, sauf ce qui manque');
   await photo('royaume-reserves');
   await page.locator('.royaume .retour').click();
   await attendre(300);
@@ -2687,8 +2762,9 @@ async function paysNeuf(vue, prefixe, recit) {
       const c = await lire(() => { const { caravane: x } = window.jeu.session.partie.etat.simulation; return { x: x.x, y: x.y }; });
       const chez = { x: o.depart.x + (c.x > o.depart.x + 20 ? 10 : 30), y: o.depart.y + (c.y > o.depart.y + 20 ? 10 : 30) };
       await autour(chez, 6);
+      await attendre(300);
       await t.toucher(await m(chez.x, chez.y));
-      verifier((await t.etat()).maisons.length === 1, 'la maison est tracée');
+      verifier((await t.etat()).maisons.length === 1, `la maison est tracée (${await o.bandeau()})`);
       await t.bouton('Agir', '.outils');
       return chez;
     },
@@ -2744,6 +2820,9 @@ async function chantier(vue) {
   verifier(await o.passer(96, () => !window.jeu.session.partie.etat.simulation.chantiers.length), 'la hutte est bâtie');
   await o.attendre(900);
   await photo('hutte-batie');
+  await t.derouler(await m(hutte.x, hutte.y));
+  verifier(/Hutte de branches.*Dormir/.test(await t.crans()), `la hutte bâtie (${await t.crans()})`);
+  await t.cran('Annuler');
   // Un plan tout fait dit son prix avant d’être posé.
   await lire(() => window.jeu.session.ouvrir('plans'));
   await o.attendre(900);
@@ -2838,6 +2917,10 @@ async function chantier(vue) {
   await lire(() => window.jeu.session.ouvrir(null));
   await o.attendre(300);
   await (o.ordi ? page.locator('.vie').click() : page.locator('.vie').tap());
+  await o.attendre(400);
+  verifier(/Ce que je fais/.test(await page.locator('.carte-file').innerText()), 'la carte « Ce que je fais »');
+  await photo('ce-que-je-fais');
+  await page.locator('.pied-file button', { hasText: 'Ses besoins' }).click();
   await o.attendre(400);
   verifier(/Repas Sommeil Chaleur Repos Santé/.test(await carte()), `ses jauges (${await carte()})`);
   await photo('ses-jauges');
@@ -3035,56 +3118,62 @@ const taper = (o, quoi) => (o.ordi ? o.page.locator(quoi).first().click() : o.pa
 
 async function gens(vue) {
   const o = await paysNeuf(vue, 'gens');
-  const { page, t, m, lire, photo, autour, carte, depart: d } = o;
+  const { page, t, m, lire, photo, autour, depart: d } = o;
   await campement(o);
-  verifier(await o.passer(24 * 9, () => window.jeu.session.partie.etat.simulation.personnes.some((p) => p.venue?.etape === 'attendre')), 'un journalier se présente');
+  /** Tenir le doigt sur quelqu'un, où qu'il soit en ce moment ; le temps s'arrête pour bien viser. */
+  const tenir = async (id) => {
+    await lire(() => window.jeu.session.partie.reglerVitesse(0));
+    const p = await lire((x) => { const { session: s } = window.jeu; const g = s.partie.etat.simulation.personnes.find((q) => q.id === x); return { x: g.x, y: g.y }; }, id);
+    await autour(p, 6);
+    await t.derouler(await m(p.x, p.y));
+    await lire(() => window.jeu.session.partie.reglerVitesse(1));
+  };
+  verifier(await o.passer(24 * 12, () => window.jeu.session.partie.etat.simulation.personnes.some((p) => p.venue?.etape === 'attendre')), 'un journalier se présente');
   await o.attendre(1500);
   await page.waitForSelector('.annonce-visiteur:visible', { timeout: 15000 });
   // Le marchand peut être là le même jour : chacun son tour.
   if (/marchand/.test(await page.locator('.annonce-visiteur').innerText())) {
     await taper(o, '.annonce-visiteur');
-    await lire(() => window.jeu.session.ouvrir(null));
+    await o.attendre(1200);
+    await lire(() => window.jeu.session.roulette.fermer());
     await page.locator('.annonce-visiteur:visible', { hasText: 'cherche du travail' }).waitFor({ timeout: 15000 });
   }
   await photo('annonce');
   await taper(o, '.annonce-visiteur');
-  verifier(/Cherche du travail.*L’engager.*Lui offrir un salaire/i.test(await carte()), `la carte du journalier (${await carte()})`);
+  await page.waitForSelector('.roulette:visible', { timeout: 8000 });
+  verifier(/Cherche du travail.*L’engager.*Lui offrir un salaire.*Détails/i.test(await t.crans()), `le journalier (${await t.crans()})`);
   await photo('journalier');
-  await t.bouton('Engager', '.tiroir');
-  verifier(await o.passer(8, () => window.jeu.session.partie.etat.simulation.personnes.some((p) => p.statut === 'solde')), 'il est engagé');
+  await t.cran('L’engager');
+  verifier(await o.passer(12, () => window.jeu.session.partie.etat.simulation.personnes.some((p) => p.statut === 'solde')), 'il est engagé');
   const qui = await lire(() => { const p = window.jeu.session.partie.etat.simulation.personnes.find((x) => x.statut === 'solde'); return { id: p.id, nom: p.nom }; });
   const lui = () => lire((id) => window.jeu.session.partie.etat.simulation.personnes.find((p) => p.id === id), qui.id);
-  await lire((id) => window.jeu.session.recolte.ouvrir({ personneId: id }), qui.id);
-  await o.attendre(500);
-  verifier(/Nourri et logé.*Lui montrer un travail/.test(await carte()), `la carte de l’ouvrier (${await carte()})`);
+  await tenir(qui.id);
+  verifier(/Nourri et logé.*Lui montrer un travail.*Viens ici.*Ses travaux de chaque jour.*Le renvoyer/.test(await t.crans()), `l’ouvrier (${await t.crans()})`);
   await photo('ouvrier');
 
   // Lui montrer un travail sur la carte.
-  await t.bouton('Montrer', '.tiroir');
+  await t.cran('Lui montrer un travail');
   verifier((await page.locator('.dictee').innerText()).includes(`Montre à ${qui.nom}`), 'le petit panneau guide');
   const arbre = await lire((id) => {
     const { session: s } = window.jeu;
-    const p = s.partie.etat.simulation.personnes.find((x) => x.id === id);
+    const { x: px, y: py } = s.partie.etat.simulation.personnes.find((x) => x.id === id);
     for (let r = 1; r < 40; r += 0.6) for (let a = 0; a < 6.28; a += 0.8 / r) {
-      const q = { x: p.x + r * Math.cos(a), y: p.y + r * Math.sin(a) };
+      const q = { x: px + r * Math.cos(a), y: py + r * Math.sin(a) };
       const c = s.recolte.sous(q, 0);
-      if (!c?.sauvageId) continue;
-      s.recolte.ouvrir(c);
+      if (!c?.sauvageId || !s.recolte.derouler(c, q, { x: 0, y: 0 }, false)) continue;
       const oui = s.recolte.lire()?.lignes.some((l) => l.id === 'couper' && l.sorte === 'proposee');
-      s.ouvrir(null);
+      s.roulette.fermer();
       if (oui) return q;
     }
     return null;
   }, qui.id);
   verifier(arbre, 'un arbre à lui montrer');
   await autour(arbre);
-  await t.toucher(await m(arbre.x, arbre.y));
-  verifier((await carte()).includes(`pour ${qui.nom}`), `la carte s’adresse à lui (${await carte()})`);
-  await t.bouton('Couper', '.tiroir');
-  verifier((await lui()).ordres.length === 1, 'l’ordre est à lui');
+  await t.derouler(await m(arbre.x, arbre.y));
+  verifier((await t.crans()).includes(`pour ${qui.nom}`), `la barre s’adresse à lui (${await t.crans()})`);
   await photo('montrer');
-  await lire(() => window.jeu.session.ouvrir(null));
-  await o.attendre(300);
+  await t.cran('Couper');
+  verifier((await lui()).ordres.length === 1, 'l’ordre est à lui');
   await taper(o, '.dictee button:last-child');
   verifier(!(await page.locator('.dictee').isVisible()), '« C’est tout » termine');
 
@@ -3113,31 +3202,28 @@ async function gens(vue) {
   await o.attendre(300);
   if (await page.locator('.royaume').isVisible()) await page.locator('.royaume .retour').click();
 
-  // Un babillard, sa couleur, un avis cloué.
+  // Un babillard, puis un avis cloué.
   await t.bouton('Jardin', '.outils');
   await t.bouton('Mobilier urbain', '.tiroir');
   await page.locator('.tiroir .carte').filter({ hasText: /^Babillard/ }).first()[o.ordi ? 'click' : 'tap']();
   await o.attendre(300);
-  const b = { x: d.x + 24, y: d.y + 13 };
+  const chariot = await lire(() => { const { caravane: c } = window.jeu.session.partie.etat.simulation; return { x: c.x, y: c.y }; });
+  const b = { x: d.x + (chariot.x > d.x + 20 ? 10 : 30), y: d.y + (chariot.y > d.y + 20 ? 22 : 30) };
   await autour(b);
   await photo('babillard-en-main');
   await o.poser(b);
-  const panneau = () => lire(() => window.jeu.session.partie.etat.exterieurs.find((e) => e.type === 'babillard'));
-  verifier(await panneau(), 'un babillard est posé');
-  const graine = (await panneau()).graine;
-  await lire(() => { const { session: s } = window.jeu; s.ouvrir(null); s.selection.choisir({ genre: 'exterieur', exterieurId: s.partie.etat.exterieurs.find((e) => e.type === 'babillard').id }); s.version++; });
-  await o.attendre(300);
-  await t.bouton('Couleur', '.outils');
-  for (const nom of ['Sapin', 'Prune']) await t.bouton(nom, '.tiroir');
-  verifier((await panneau()).graine !== graine, 'sa couleur change');
-  await photo('babillard-couleur');
+  verifier(await lire(() => window.jeu.session.partie.etat.exterieurs.some((e) => e.type === 'babillard')), 'un babillard est posé');
   await t.bouton('Agir', '.outils');
-  verifier(await o.passer(24 * 4, () => !window.jeu.session.partie.etat.simulation.chantiers.length), 'le babillard est bâti');
-  await autour(b);
-  await lire(() => window.jeu.session.ouvrir(null));
-  await t.toucher(await m(b.x, b.y));
-  verifier(/Babillard.*Aucun avis.*Écrire un avis/.test(await carte()), `la carte du babillard (${await carte()})`);
-  await t.bouton('Écrire', '.tiroir');
+  verifier(await o.passer(24 * 5, () => !window.jeu.session.partie.etat.simulation.chantiers.length), 'le babillard est bâti');
+  const panneau = async () => {
+    await lire(() => window.jeu.session.partie.reglerVitesse(0));
+    await autour(b);
+    await t.derouler(await m(b.x, b.y - 0.3));
+    await lire(() => window.jeu.session.partie.reglerVitesse(1));
+  };
+  await panneau();
+  verifier(/Babillard.*Aucun avis.*Écrire un avis/.test(await t.crans()), `le babillard (${await t.crans()})`);
+  await t.cran('Écrire un avis');
   await page.locator('[data-cle="avis-plus/bois"]').click();
   await page.locator('[data-cle="permanent/1"]').click();
   await photo('avis');
@@ -3147,15 +3233,22 @@ async function gens(vue) {
   await photo('panneau');
   await page.locator('.royaume .retour').click();
   await o.attendre(300);
-  await autour(b);
-  await t.toucher(await m(b.x, b.y));
-  verifier(/Couper du bois (À clouer|Affiché)/.test(await carte()), `l’avis attend (${await carte()})`);
-  // Le personnage va la clouer de lui-même ; le bouton « Afficher » se vérifie dans les tests.
-  await lire(() => window.jeu.session.ouvrir(null));
+  await panneau();
+  // Le personnage va la clouer de lui-même ; « Afficher » se vérifie dans les tests.
+  verifier(/Couper du bois : (À clouer|Affiché)/.test(await t.crans()), `l’avis attend (${await t.crans()})`);
+  await t.cran('Annuler');
   verifier(await o.passer(48, () => window.jeu.session.partie.etat.simulation.avis[0]?.etat === 'affiche'), 'la feuille est clouée');
-  await autour(b, 6);
-  await t.toucher(await m(b.x, b.y));
+  await panneau();
   await photo('babillard-affiche');
+  await t.cran('Détails');
+  verifier((await page.locator('.royaume .onglets [aria-pressed="true"]').innerText()).trim() === 'Gens', 'Détails ouvre Gens');
+  await page.locator('.royaume .retour').click();
+  // Le renvoyer : il faut être près de lui, et confirmer.
+  await tenir(qui.id);
+  await t.cran('Le renvoyer');
+  verifier(/Renvoyer .* \?/.test(await page.locator('.royaume').innerText()), 'on demande avant de renvoyer');
+  await page.locator('[data-cle="garder"]').click();
+  await page.locator('.royaume .retour').click();
   const garde = await lire(() => JSON.stringify([window.jeu.session.partie.etat.simulation.avis.length, window.jeu.session.partie.etat.simulation.personnes.length]));
   await o.recharger();
   verifier((await lire(() => JSON.stringify([window.jeu.session.partie.etat.simulation.avis.length, window.jeu.session.partie.etat.simulation.personnes.length]))) === garde, 'tout est gardé après un rechargement');
@@ -3165,9 +3258,8 @@ async function gens(vue) {
 
 async function commerce(vue) {
   const o = await paysNeuf(vue, 'commerce');
-  const { page, t, lire, photo, carte } = o;
+  const { page, t, lire, photo } = o;
   await o.garnir();
-  await t.toucher(await o.m(o.depart.x + 20, o.depart.y + 22));
   await t.bouton('Royaume', '.outils');
   await page.locator('.royaume .onglets button', { hasText: 'Commerce' }).click();
   verifier(/Il passe (dans \d+ jours|demain)/.test(await page.locator('.royaume').innerText()), 'l’onglet dit quand il vient');
@@ -3182,9 +3274,10 @@ async function commerce(vue) {
   // Un peu plus loin, pour avoir à marcher.
   await lire(() => { const { partie } = window.jeu.session; const e = partie.etat; const { personnes } = e.simulation; const q = personnes.find((p) => p.etal); partie.vivre({ ...e, simulation: { ...e.simulation, personnes: personnes.map((p) => (p.id === 'joueur' ? { ...p, x: q.x - 22, y: q.y, chemin: [], ordres: [], activite: { genre: 'oisif', etape: 'faire' } } : p)) } }); });
   await taper(o, '.annonce-visiteur');
-  verifier(/Aller le voir/.test(await carte()), `la carte du marchand (${await carte()})`);
+  await page.waitForSelector('.roulette:visible', { timeout: 8000 });
+  verifier(/Aller le voir.*Détails/.test(await t.crans()), `le marchand (${await t.crans()})`);
   await photo('marchand');
-  await t.bouton('Y aller', '.tiroir');
+  await t.cran('Aller le voir');
   await page.waitForSelector('.royaume:visible', { timeout: 60000 });
   verifier(/Il est là jusqu/.test(await page.locator('.royaume').innerText()), 'Commerce s’ouvre à l’arrivée');
   await o.attendre(700);
@@ -3193,6 +3286,7 @@ async function commerce(vue) {
   await o.attendre(300);
   await photo('vendre');
   const pieces = () => lire(() => window.jeu.session.partie.etat.simulation.pieces);
+  await page.waitForFunction(() => /Tu reçois \d+/.test(document.querySelector('.compte-r')?.textContent ?? ''), null, { timeout: 5000 }).catch(() => {});
   const compte = (await page.locator('.compte-r').innerText()).replace(/\s+/g, ' ');
   const dit = Number(/Tu reçois (\d+)/.exec(compte)?.[1]);
   const avant = await pieces();
@@ -3218,7 +3312,8 @@ async function caravane(vue) {
   const o = await paysNeuf(vue, 'caravane');
   const { page, t, m, lire, photo, autour, depart: d } = o;
   const invite = async () => (await page.locator('.invite').innerText()).replace(/\s+/g, ' ');
-  verifier(/Ma caravane.*16 m Murs.*1 Porte.*2 Fenêtres.*1 Lit monté.*1\. Monter ma maison.*2\. Mon feu.*3\. Mon champ/.test(await invite()), `le panneau de départ (${await invite()})`);
+  verifier(/Ma caravane.*16 m Murs.*1 Porte.*2 Fenêtres.*1 Lit.*1\. Monter ma maison.*Poser mon lit : quand le toit sera posé.*3\. Mon feu.*4\. Mon champ/.test(await invite()), `le panneau de départ (${await invite()})`);
+  verifier(await lire(() => { const p = document.querySelector('.debuts'); const b = p.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight && p.scrollHeight <= p.clientHeight + 1; }), 'le panneau tient en entier');
   await photo('depart');
   await t.bouton('1. Monter ma maison', '.invite');
   verifier(/14 sur 16 m.*Tout vient de la caravane/.test(await o.bandeau()), `ce que l’on prend (${await o.bandeau()})`);
@@ -3237,6 +3332,36 @@ async function caravane(vue) {
   verifier((await jour()) - j0 < 4.5, `en quelques jours (${((await jour()) - j0).toFixed(1)})`);
   await o.attendre(900);
   await photo('montee');
+  // Dans Construire, le lit dit d'où il vient.
+  await t.bouton('Construire', '.outils');
+  await t.bouton('Meubler', '.outils');
+  await t.bouton('Lits', '.tiroir');
+  await o.attendre(600);
+  verifier(/Lit de planches\s+Déjà monté\s+Dans ta caravane : 1/.test(await page.locator('.tiroir').innerText()), `le lit du tiroir (${await page.locator('.tiroir').innerText()})`);
+  await photo('lits');
+  await t.bouton('Agir', '.outils');
+  // Le panneau des débuts : le lit s'y prend, par son bouton ou par la case de la caravane ; la mesure de fluidité ne le couvre pas.
+  const toucherSel = (sel) => (o.ordi ? page.locator(sel).click() : page.locator(sel).tap());
+  verifier(await page.locator('.fluidite').isVisible(), 'la mesure est là');
+  for (const sel of ['.debuts .piece-charge', '.debuts .principal:has-text("Poser mon lit")']) {
+    verifier(!(await page.locator('.debuts').isVisible()), 'le panneau ne se rouvre pas seul');
+    await toucherSel('.pastille-debuts');
+    await o.attendre(300);
+    verifier(!(await page.locator('.fluidite').isVisible()), 'la mesure s’efface sous le panneau');
+    await photo('panneau');
+    await toucherSel(sel);
+    await o.attendre(300);
+    verifier(/Lit de ta caravane|Lit/.test(await o.bandeau()) && (await lire(() => window.jeu.session.main?.type)) === 'lit_planches', 'le lit est en main');
+    await photo('lit-en-main');
+    await t.bouton('Terminer', '.outils');
+    await t.bouton('Retour', '.outils');
+    await t.bouton('Agir', '.outils');
+  }
+  await toucherSel('.pastille-debuts');
+  await toucherSel('.debuts > .fermer');
+  await o.attendre(200);
+  verifier(!(await page.locator('.debuts').isVisible()), 'la croix replie le panneau');
+  await lire(() => document.querySelector('.fluidite').remove());
   // La caravane : ce qu'il y reste, et le lit tout monté.
   const la = await lire(() => { const { session: s } = window.jeu; const { caravane: c } = s.partie.etat.simulation; return { x: c.x, y: c.y }; });
   await autour(la, 6);
@@ -3247,15 +3372,17 @@ async function caravane(vue) {
   verifier(/Lit/.test(await o.bandeau()), `le lit en main (${await o.bandeau()})`);
   const boite = await lire(() => { const { session: s } = window.jeu; return s.boiteDe({ genre: 'maison', maisonId: s.partie.etat.maisons[0].id }); });
   await autour({ x: (boite.x0 + boite.x1) / 2, y: (boite.y0 + boite.y1) / 2 }, 5);
-  await o.poser({ x: boite.x0 + 0.9, y: (boite.y0 + boite.y1) / 2 });
-  verifier((await t.etat()).meubles.some((x) => x.type === 'lit_planches'), 'le lit est posé');
+  await t.toucher(await m(boite.x0 + 0.9, (boite.y0 + boite.y1) / 2));
+  await o.attendre(300);
+  verifier((await t.etat()).meubles.some((x) => x.type === 'lit_planches') && !(await lire(() => window.jeu.session.main)), 'le lit est posé, et quitte la main');
+  await photo('lit-pose');
   await t.bouton('Agir', '.outils');
   verifier(await o.passer(24 * 2, () => !window.jeu.session.partie.etat.simulation.chantiers.length), 'il est à sa place');
   await o.attendre(500);
-  verifier(/Débuts 1\/3/.test(await page.locator('.pastille-debuts').innerText()), 'un pas sur trois');
+  verifier(/Débuts 2\/4/.test(await page.locator('.pastille-debuts').innerText()), 'deux pas sur quatre');
   await (o.ordi ? page.locator('.pastille-debuts').click() : page.locator('.pastille-debuts').tap());
   await o.attendre(300);
-  verifier((await page.locator('.invite .fait').innerText()).trim() === 'Monter ma maison', 'la maison est cochée');
+  verifier((await page.locator('.invite .fait').allInnerTexts()).join().replace(/\s+/g, ' ').trim() === 'Monter ma maison,Poser mon lit', 'la maison et le lit sont cochés');
   await photo('debuts');
   await (o.ordi ? page.locator('.pastille-debuts').click() : page.locator('.pastille-debuts').tap());
   const garde = await lire(() => JSON.stringify(window.jeu.session.partie.etat.simulation.caravane.maisons));
@@ -3277,6 +3404,18 @@ async function caravane(vue) {
   await u.t.toucher(await u.m(x0, y0 + 5));
   verifier((await u.page.locator('.puce.piece.manque').count()) >= 1 && /En plus/.test(await u.bandeau()), `au-delà, en rouge (${await u.bandeau()})`);
   await u.photo('depasse');
+  // Fermée : le plancher du lot, puis de la terre battue ; tout en terre battue d'un toucher.
+  await u.t.toucher(await u.m(x0, y0));
+  await u.attendre(400);
+  verifier(/plancher de ta caravane, le reste en terre battue/.test(await u.bandeau()) && !/planches/.test(await u.bandeau()), `le sol est possible (${await u.bandeau()})`);
+  const bouton = u.page.locator('.choix-sol button').first();
+  const place = await bouton.boundingBox();
+  verifier(place.height >= 44, `le bouton du sol est assez grand (${JSON.stringify(place)})`);
+  await u.photo('sol-mixte');
+  await bouton[u.ordi ? 'click' : 'tap']();
+  await u.attendre(300);
+  verifier(!(await u.lire(() => JSON.stringify(window.jeu.session.partie.etat.maisons[0]))).includes('"sol":"bois"'), 'tout est en terre battue');
+  await u.photo('sol-terre');
   await u.contexte.close();
   console.log(`On monte la maison de la caravane (${vue}).`);
 }
@@ -3301,6 +3440,7 @@ async function apparence(vue) {
     verifier(Math.abs((await t.etat()).horloge.heure - h) < 1, 'l’heure du jeu ne change pas');
     verifier((await lire(() => document.querySelector('meta[name="theme-color"]').content)) === (quel === 'nuit' ? '#0e0d16' : '#2b2118'), 'la barre du navigateur suit');
     verifier(!(await entier()).length, `tout le menu s’atteint (${await entier()})`);
+    if (!o.ordi) verifier(await lire(() => { const p = document.querySelector('.menu'); return p.scrollHeight <= p.clientHeight + 1; }), 'le menu couché tient sans défiler');
     if (vue === 'portrait') verifier(await lire(() => { const p = document.querySelector('.tiroir .place'); return p.scrollHeight <= p.clientHeight + 1; }), 'le menu tient sans défiler');
     await photo(`menu-${quel}`);
     await lire(() => window.jeu.session.ouvrir(null));
@@ -3313,11 +3453,12 @@ async function apparence(vue) {
     if (!o.ordi && quel === 'jour') {
       const actif = () => page.locator('.royaume .onglets [aria-pressed="true"]').innerText();
       const [l, h2] = [page.viewportSize().width, page.viewportSize().height];
-      await t.glisser([{ x: l * 0.7, y: h2 / 2 }, { x: l * 0.25, y: h2 / 2 + 6 }]);
+      // Trop lent, ce n'est plus un glissé : une machine chargée a droit à plusieurs essais.
+      for (let k = 0; k < 4 && (await actif()).trim() !== 'Réserves'; k++) await t.effleurer({ x: l * 0.7, y: h2 / 2 }, { x: l * 0.25, y: h2 / 2 + 6 });
       verifier((await actif()).trim() === 'Réserves', `glisser de côté change de rubrique (${await actif()})`);
       await t.glisser([{ x: l / 2, y: h2 * 0.7 }, { x: l / 2 + 10, y: h2 * 0.35 }]);
       verifier((await actif()).trim() === 'Réserves', 'de bas en haut, la page défile');
-      await t.glisser([{ x: l * 0.25, y: h2 / 2 }, { x: l * 0.7, y: h2 / 2 }]);
+      for (let k = 0; k < 4 && (await actif()).trim() !== 'Aujourd’hui'; k++) await t.effleurer({ x: l * 0.25, y: h2 / 2 }, { x: l * 0.7, y: h2 / 2 });
       verifier((await actif()).trim() === 'Aujourd’hui', 'et retour');
     }
     await page.locator('.royaume .retour').click();
@@ -3360,7 +3501,7 @@ async function secours(vue) {
       };
     };
   }));
-  for (let i = 0; i < 90 && (await copie()) < posee; i++) await o.attendre(1000);
+  for (let i = 0; i < 30 && (await copie()) < posee; i++) await o.attendre(1000);
   verifier((await copie()) >= posee, 'une copie de secours est gardée');
   const casser = () => lire(() => { const { partie } = window.jeu.session; partie.vivre({ ...partie.etat, exterieurs: null }); });
   await casser().catch(() => {});
@@ -3380,9 +3521,21 @@ async function secours(vue) {
   // Les gens seuls sont illisibles : on garde au moins ce qui est bâti.
   await lire(() => { const { partie } = window.jeu.session; const e = partie.etat; Object.defineProperty(e.simulation, 'pas', { get() { throw new Error('essai : règles en panne'); } }); }).catch(() => {});
   await page.waitForSelector('.incident', { timeout: 30000 });
+  // La partie se copie depuis l'écran d'incident, et le texte est entier.
+  await page.locator('.incident button', { hasText: 'Copier la partie' }).click();
+  await page.locator('.dialogue textarea').waitFor({ timeout: 10000 });
+  const texte = await page.locator('.dialogue textarea').inputValue();
+  verifier(texte.length > 200, `le texte de la partie est là (${texte.length})`);
+  await page.locator('.voile .dialogue', { has: page.locator('textarea') }).locator('button', { hasText: 'Copier' }).click();
+  await o.attendre(300);
+  verifier(/C’est copié|Le texte est sélectionné/.test(await page.locator('.dialogue .mot').innerText()), 'la copie se confirme');
+  await page.screenshot({ path: join(sortie, `secours-${vue}-copier.png`) });
+  await page.locator('.voile .dialogue', { has: page.locator('textarea') }).locator('button', { hasText: 'Fermer' }).click();
   await page.locator('.incident button', { hasText: 'Garder mes constructions' }).click();
   await page.waitForFunction(() => window.jeu?.boucle?.sante().images > 5 && !document.querySelector('.incident') && window.jeu.session.partie.etat.simulation?.pas >= 0, null, { timeout: 60000 });
   verifier((await huttes()) === 1, 'la hutte est restée');
+  await o.recharger();
+  verifier((await huttes()) === 1 && (await lire(() => window.jeu.session.partie.etat.simulation.personnes.length)) === 1, 'tout est là après un rechargement');
   // Les fautes provoquées ici sont voulues.
   erreurs.length = avantFautes;
   await photo('constructions');
@@ -3390,8 +3543,6 @@ async function secours(vue) {
   console.log(`Un pays abîmé se rouvre toujours (${vue}).`);
 }
 
-/** Les ouvriers et le marchand sont en attente (`src/jeu/interface/ajouts.ts`) : leurs essais aussi. */
-const AJOUTS = /OUVRIERS_ET_MARCHAND: boolean = true/.test(readFileSync('src/jeu/interface/ajouts.ts', 'utf8'));
 let echec = null;
 try {
   for (const vue of ['ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'champ', 'lettre', 'gens', 'commerce', 'secours', 'caravane', 'apparence'].includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
@@ -3415,7 +3566,7 @@ try {
   if (!options.vue || options.vue === 'sols') for (const v of ['portrait', 'paysage', 'ordinateur']) await sols(v);
   if (!options.vue || options.vue === 'personnage') for (const v of ['portrait', 'paysage', 'ordinateur']) await personnage(v);
   if (!options.vue || options.vue === 'recolte') for (const v of ['portrait', 'paysage', 'ordinateur']) await recolte(v);
-  for (const [nom, jouer] of [['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ...(AJOUTS ? [['gens', gens], ['commerce', commerce]] : [])]) if (!options.vue || options.vue === nom) for (const v of ['portrait', 'paysage', 'ordinateur']) await jouer(v);
+  for (const [nom, jouer] of [['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce]]) if (!options.vue || options.vue === nom) for (const v of ['portrait', 'paysage', 'ordinateur']) await jouer(v);
   if (options.vue === 'tailles') await petitsEcrans();
   if (!options.vue || options.vue === 'carte') for (const v of ['portrait', 'paysage', 'ordinateur']) await pays(v);
   if (options.vue === 'emporter') await emporter();

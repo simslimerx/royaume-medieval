@@ -100,7 +100,7 @@ export function creerExterieur(
   x: number,
   y: number,
   angle: number,
-  options: { graine?: number; modele?: number; echelle?: number; teinte?: string; texte?: string; decroche?: boolean; plein?: number; feu?: 'garni' | 'vide'; feuilles?: number | readonly FeuilletAffiche[]; /** Fougère, herbes hautes, roseaux : part fauchée, 0..1 (`fauchee` de la simulation). Sans effet ailleurs. */ fauchee?: number } = {},
+  options: { graine?: number; modele?: number; echelle?: number; teinte?: string; texte?: string; decroche?: boolean; plein?: number; feu?: 'garni' | 'vide'; fume?: boolean; feuilles?: number | readonly FeuilletAffiche[]; /** Fougère, herbes hautes, roseaux : part fauchée, 0..1 (`fauchee` de la simulation). Sans effet ailleurs. */ fauchee?: number } = {},
 ): ObjetScene[] {
   if (ficheMobilier(type)) return creerMobilier(type, x, y, angle, options);
   const fiche = ficheExterieur(type);

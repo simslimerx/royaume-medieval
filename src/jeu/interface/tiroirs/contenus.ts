@@ -1,5 +1,4 @@
-import { OUVRIERS_ET_MARCHAND } from '../ajouts';
-import { MARQUES_BABILLARD, marqueDe } from '../../../rendu/chantiers';
+import { CACHES } from '../ajouts';
 import { type EntreeCatalogue, entreesDe, listerCatalogue } from '../../../catalogue/index';
 import type { Peintre } from '../../../catalogue/peintre';
 import { ficheExterieur } from '../../../donnees/exterieur';
@@ -23,11 +22,9 @@ import { type Carte, carte, etagere, niveauDe, onglets, vignette } from './etage
 
 /** Ce que contiennent les tiroirs d'objets et de matériaux, tiré des données du jeu. */
 
-const toutLeCatalogue = listerCatalogue();
-/** Sans ce qui attend encore d'avoir un usage. */
-export const catalogue: typeof toutLeCatalogue = OUVRIERS_ET_MARCHAND ? toutLeCatalogue : {
-  ...toutLeCatalogue, sections: toutLeCatalogue.sections.map((s) => ({ ...s, groupes: s.groupes.map((g) => ({ ...g, entrees: g.entrees.filter((e) => e.id !== 'babillard') })) })),
-};
+const tout = listerCatalogue();
+const montre = (e: EntreeCatalogue): boolean => !CACHES.has(e.id);
+export const catalogue: typeof tout = { ...tout, sections: tout.sections.map((s) => (s.groupes.every((g) => [...g.entrees, ...(g.rappels ?? [])].every(montre)) ? s : { ...s, groupes: s.groupes.map((g) => ({ ...g, entrees: g.entrees.filter(montre), ...(g.rappels && { rappels: g.rappels.filter(montre) }) })).filter((g) => g.entrees.length || g.rappels?.length) })) };
 export const entrees: readonly EntreeCatalogue[] = catalogue.sections.flatMap(entreesDe);
 
 /** Transforme une fiche du catalogue en objet à prendre en main. */
@@ -100,9 +97,11 @@ function chiffrage(s: Session): { cout(e: EntreeCatalogue): { cout?: string }; s
     const x = etatCarte(s.partie.etat, e);
     c.etat.textContent = x.texte;
     c.etat.className = `dispo ${x.ton}`;
+    const prix = c.element.querySelector('.prix-carte');
+    if (prix) prix.textContent = coutCourt(e, s.partie.etat);
   };
   return {
-    cout: (e) => (s.vit ? { cout: coutCourt(e) } : {}),
+    cout: (e) => (s.vit ? { cout: coutCourt(e, s.partie.etat) } : {}),
     suivre(c, e) {
       suivies.push([c, e]);
       un([c, e]);
@@ -392,47 +391,24 @@ export function tiroirBattants(s: Session): Contenu {
 const TEINTES: readonly [string, string][] = [
   ['Garance', '#a8322a'], ['Brique', '#b9583a'], ['Safran', '#cf9a34'], ['Mousse', '#5f7d43'], ['Sapin', '#2f5d4c'], ['Pastel', '#5b86a8'], ['Nuit', '#2c3f6e'], ['Prune', '#6b3a5e'], ['Noix', '#7a5638'], ['Lin', '#c9b68c'],
 ];
-/** Les couleurs qu'un babillard peut porter, pour reconnaître le sien. */
-const NOMS_MARQUES = ['Garance', 'Pastel', 'Safran', 'Sapin', 'Prune', 'Canard', 'Rouille', 'Lin'];
-/** La couleur d'un babillard vient de sa graine : on prend la première qui donne celle-là. */
-export function peindreBabillard(etat: EtatJeu, id: string, couleur: string): EtatJeu {
-  let graine = 0;
-  while (marqueDe(graine) !== couleur && graine < 999) graine++;
-  return { ...etat, exterieurs: etat.exterieurs.map((e) => (e.id === id && marqueDe(e.graine) !== couleur ? { ...e, graine } : e)) };
-}
 export function tiroirTeintes(s: Session): Contenu {
   const tapis = () => {
     const c = s.selection.cible;
     return c?.genre === 'meuble' ? s.partie.etat.meubles.find((m) => m.id === c.meubleId) : undefined;
   };
-  const panneau = () => {
-    const c = s.selection.cible;
-    return c?.genre === 'exterieur' ? s.partie.etat.exterieurs.find((e) => e.id === c.exterieurId) : undefined;
+  const boutons = TEINTES.map(([nom, teinte]) => {
+    const pastille = h('span', 'laine');
+    pastille.style.background = teinte;
+    return bouton('teinte', () => {
+      const m = tapis();
+      if (m) s.appliquer(changerMeuble(s.partie.etat, m.id, { teinte }));
+    }, pastille, h('span', '', nom));
+  });
+  return {
+    titre: 'Couleur du tapis',
+    corps: h('div', 'etagere teintes', ...boutons),
+    rafraichir: () => boutons.forEach((b, i) => presser(b, TEINTES[i]![1] === tapis()?.teinte)),
   };
-  const pastille = (nom: string, couleur: string, choisir: () => void): HTMLButtonElement => {
-    const p = h('span', 'laine');
-    p.style.background = couleur;
-    return bouton('teinte', choisir, p, h('span', '', nom));
-  };
-  const laines = TEINTES.map(([nom, teinte]) => pastille(nom, teinte, () => {
-    const m = tapis();
-    if (m) s.appliquer(changerMeuble(s.partie.etat, m.id, { teinte }));
-  }));
-  const marques = MARQUES_BABILLARD.map((couleur, i) => pastille(NOMS_MARQUES[i]!, couleur, () => {
-    const e = panneau();
-    if (e && marqueDe(e.graine) !== couleur) s.appliquer({ ok: true, etat: peindreBabillard(s.partie.etat, e.id, couleur) }, false);
-  }));
-  const contenu: Contenu = {
-    titre: '',
-    corps: h('div', 'etagere teintes', ...laines, ...marques),
-    rafraichir() {
-      const e = panneau();
-      contenu.titre = e ? 'Couleur du babillard' : 'Couleur du tapis';
-      laines.forEach((b, i) => { b.hidden = !!e; presser(b, TEINTES[i]![1] === tapis()?.teinte); });
-      marques.forEach((b, i) => { b.hidden = !e; presser(b, !!e && marqueDe(e.graine) === MARQUES_BABILLARD[i]); });
-    },
-  };
-  return contenu;
 }
 
 /** Modèle de l'objet en main : toujours le même, ou un autre à chaque pose. */

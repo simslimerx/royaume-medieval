@@ -228,7 +228,7 @@ await page.exposeFunction('photographier', photo);
 {
   const racine = resolve(import.meta.dirname, '../../..');
   const d = mkdtempSync(join(tmpdir(), 'essai-sim-'));
-  writeFileSync(join(d, 'entree.ts'), `import { brancherCarte } from '${racine}/src/modele'; import { climatPour, generateur } from '${racine}/src/carte'; import * as sim from '${racine}/src/simulation'; import * as dessin from '${racine}/src/rendu/chantiers'; import * as modele from '${racine}/src/modele'; import { tracerPiece } from '${racine}/tests/modele/outils'; brancherCarte(generateur, climatPour); Object.assign(window, { modele, tracerPiece, sim, dessin });`);
+  writeFileSync(join(d, 'entree.ts'), `import { brancherCarte } from '${racine}/src/modele'; import { climatPour, generateur } from '${racine}/src/carte'; import * as sim from '${racine}/src/simulation'; import * as dessin from '${racine}/src/rendu/chantiers'; import * as modele from '${racine}/src/modele'; import { tracerPiece } from '${racine}/tests/modele/outils'; import { nouvellePersonne } from '${racine}/src/simulation/gens'; brancherCarte(generateur, climatPour); Object.assign(window, { modele, tracerPiece, nouvellePersonne, sim, dessin });`);
   await build({ configFile: false, logLevel: 'error', build: { outDir: join(d, 'sortie'), lib: { entry: join(d, 'entree.ts'), formats: ['iife'], name: 'essai', fileName: () => 'essai.js' } } });
   await page.addScriptTag({ path: join(d, 'sortie', 'essai.js') });
 }
@@ -505,8 +505,19 @@ await page.evaluate(() => {
     window.logis = { ...o, id: e.maisons.at(-1).id };
     break;
   }
-  window.depart = e;
+  window.depart = window.debutMontage = e;
 });
+await page.evaluate(async () => {
+  const { session: s, moteur: m } = window.jeu;
+  const e = s.partie.etat;
+  s.partie.vivre({ ...e, exterieurs: e.exterieurs.filter((x) => x.id !== e.simulation.caravane.objetId) });
+  window.o.vue(window.chariot.x, window.chariot.y, 60);
+  await window.o.pret();
+  window.aTerre = m.scene.acteurs.filter((a) => a.pose.id === 'r:pieces').length;
+  await window.photographier('caravane-a-terre');
+  s.partie.vivre(e);
+});
+dire((await page.evaluate(() => window.aTerre)) === 1, 'charrette enlevée : ses pièces attendent à terre');
 const montage = [];
 for (const etape of [2, 4, 5, 7, 9, 11]) {
   const r = await page.evaluate(async (etape) => {
@@ -530,6 +541,68 @@ for (const etape of [2, 4, 5, 7, 9, 11]) {
   montage.push(r);
   await photo(`caravane-etape-${String(etape).padStart(2, '0')}`);
 }
+// Celui qui bâtit à cheval sur un mur se voit en entier, à chaque étape sans toit.
+const visible = await page.evaluate(async () => {
+  const { session: s, moteur: m } = window.jeu;
+  const { sim } = window;
+  const res = [];
+  let e = window.debutMontage;
+  const { id, x, y } = window.logis;
+  s.partie.reglerHeure(11);
+  for (const etape of [2, 3, 5, 6]) {
+    for (let i = 0; i < 24 * 8 * 4; i++) { const q = sim.etapeMaison(e, id); if (q.numero > etape || (q.numero === etape && q.fraction > 0.45)) break; e = sim.avancer(e, 0.1); }
+    const [p, ...reste] = e.simulation.personnes;
+    window.o.vue(x + 2, y + 1.5, 70);
+    s.partie.vivre({ ...e, horloge: { ...e.horloge, vitesse: 0 }, simulation: { ...e.simulation, personnes: [{ ...p, perche: undefined, poste: undefined, x: x + 1.4, y: y + 0.05, chemin: [], activite: { genre: 'oisif', etape: 'faire', fin: 0 } }, ...reste] } });
+    s.partie.reglerHeure(11);
+    await window.o.pret();
+    res.push({ etape: sim.etapeMaison(e, id).numero, rouge: Math.round(window.o.rouge(x + 1.4, y + 0.05, 30)) });
+    await window.photographier(`batisseur-${String(etape).padStart(2, '0')}`);
+  }
+  return res;
+});
+dire(visible.every((v) => v.rouge > 60), `au pied du mur qu'il bâtit : ${visible.map((v) => `étape ${v.etape}, ${v.rouge} px de rouge`).join(' ; ')}`);
+// À deux ouvriers, chacun son poste : sur l'échelle, puis sur le toit, on les voit toujours par-dessus la maison.
+const perches = await page.evaluate(async () => {
+  const { session: s, moteur: m } = window.jeu;
+  const { sim } = window;
+  let e = window.debutMontage;
+  const { id, x, y } = window.logis;
+  const [p] = e.simulation.personnes;
+  const { pas } = e.simulation;
+  const q = { ...window.nouvellePersonne({ id: 'essai-ouvrier', nom: 'Aubin', statut: 'solde', vocation: 'charpentier', metiers: { charpentier: 0.9 }, x: p.x + 1, y: p.y + 1 }), autonome: true, contrat: { salaire: 0, payeJusqua: pas + 1e6, depuis: pas, abrite: pas } };
+  e = { ...e, simulation: { ...e.simulation, personnes: [...e.simulation.personnes, q] } };
+  const res = {};
+  const poses = new Set();
+  for (let i = 0; i < 24 * 5 * 30; i++) {
+    e = sim.avancer(e, 1 / 30);
+    const gens = sim.gens(e);
+    for (const g of gens) if (g.poste) poses.add(g.dessin.pose);
+    const heure = e.horloge.heure;
+    const deux = gens.filter((g) => g.perche).length;
+    for (const [cle, bon] of [['echelle', gens.some((g) => g.perche === 'echelle' && g.hauteur > 0.8)], ['toit', gens.some((g) => g.perche === 'toit')], ['ouvrage', deux > 0 && gens.some((g) => g.perche && ['couvrir_toit', 'clouer_charpente', 'monter_piece'].includes(g.dessin.pose))], ['couvre', gens.some((g) => g.perche && g.dessin.pose === 'couvrir_toit')]]) {
+      if (res[cle] || !bon || heure < 5.5 || heure > 19) continue;
+      s.partie.vivre({ ...e, horloge: { ...e.horloge, vitesse: 0 } });
+      s.partie.reglerHeure(heure);
+      window.o.vue(x + 2, y + 1.5, 62);
+      await window.o.pret();
+      const vus = m.foule.vus.filter((v) => gens.some((g) => g.id === v.id && g.perche));
+      const lire = () => { const c = Object.assign(document.createElement('canvas'), { width: m.canvas.width, height: m.canvas.height }); const k = c.getContext('2d'); k.drawImage(m.canvas, 0, 0); return k.getImageData(0, 0, c.width, c.height).data; };
+      const { poserDirects } = m;
+      const prendre = (sans) => new Promise((fin) => { const { peindreGuides } = m; m.poserDirects = sans ? () => {} : poserDirects; m.peindreGuides = (...a) => { peindreGuides.apply(m, a); delete m.peindreGuides; delete m.poserDirects; clearInterval(iv); fin(lire()); }; const iv = setInterval(() => { m.retaille = true; }, 60); });
+      const [a, b] = [await prendre(false), await prendre(true)];
+      let n = 0;
+      for (let k = 0; k < a.length; k += 4) if (Math.abs(a[k] - b[k]) + Math.abs(a[k + 1] - b[k + 1]) + Math.abs(a[k + 2] - b[k + 2]) > 60) n++;
+      res[cle] = { etape: sim.etapeMaison(e, id).numero, heure: +heure.toFixed(1), direct: vus.length > 0 && vus.every((v) => v.direct), n, qui: gens.map((g) => `${g.nom} ${g.perche ?? 'à terre'} ${g.dessin.pose}`).join(', ') };
+      await window.photographier(`perche-${cle}`);
+    }
+    if (res.echelle && res.toit && res.ouvrage && res.couvre) break;
+    if (sim.etapeMaison(e, id).finie) break;
+  }
+  return { ...res, poses: [...poses] };
+});
+for (const cle of ['echelle', 'toit', 'ouvrage', 'couvre']) { const v = perches[cle]; dire(!!v && v.direct && v.n > 600, v ? `perché, ${cle} (étape ${v.etape}, ${v.heure} h) : ${v.n} pixels de gens par-dessus la maison ; ${v.qui}` : `perché, ${cle} : jamais vu`); }
+console.log(`  poses vues au chantier : ${perches.poses.join(', ')}`);
 const somme = (c) => c.split('.').reduce((n, q) => n + Number(q), 0);
 dire(montage.every((r, i) => r.charge === r.peinte && (!i || somme(r.charge) <= somme(montage[i - 1].charge))) && montage.at(-1).finie && somme(montage.at(-1).charge) < 6, `maison de la caravane : ${montage.map((r) => `${r.finie ? 'finie' : `étape ${r.numero}`} ${r.charge}`).join(', ')}, au jour ${montage.at(-1).jour}`);
 await page.evaluate(async () => { const { session: s } = window.jeu; const e = s.partie.etat; s.partie.remplacer({ ...e, horloge: { ...e.horloge, jour: 43, heure: 11, vitesse: 0 } }); await window.o.pret(30000); });

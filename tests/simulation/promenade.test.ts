@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { type Carte, climatPour, generateur as G, guesDe } from '../../src/carte';
-import type { EtatJeu } from '../../src/jeu/contrat';
+import { DUREE_JOUR_S, type EtatJeu } from '../../src/jeu/contrat';
 import { creerVillage } from '../../src/jeu/interface/essai/village';
 import * as M from '../../src/modele';
 import type { Vec } from '../../src/rendu/contrat';
@@ -440,8 +440,7 @@ describe('clôtures, portails, murets, halle, maison en L', () => {
         if (v.phase < 0.6) expect(Math.abs(Math.sin(v.angle) * Math.cos(v.angle))).toBeLessThan(0.02);
         expect(v.objet).toBe(chargee ? 'fagot' : undefined);
       }
-      // 10 s d'écran par heure de jeu.
-      const vitesse = dist(a, b) / ((b.h - a.h) * 10);
+      const vitesse = dist(a, b) / ((b.h - a.h) * (DUREE_JOUR_S / 24));
       expect(vitesse).toBeGreaterThan(0.4);
       expect(vitesse).toBeLessThan(0.75);
       expect(dist(lui(x), p(20.5, 22.5))).toBeLessThan(0.1);

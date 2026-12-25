@@ -5,8 +5,12 @@ import { estHalle, pieceSous } from '../modele';
 import type { Vec } from '../rendu/contrat';
 import { perduAuGel, recolteDe, resteAMurir } from './champs';
 import { type IdMetier, METIERS } from '../donnees/metiers';
-import type { Avis, Chantier, IdEtape, Priorite, Consigne, Contenu, EtapeMaison, Etal, GenreTravail, MarqueSol, Ordre, OrigineFriche, Personne, PhaseParcelle, Statut, Tache, Venue } from './contrat';
+import type { Avis, Chantier, IdEtape, IdCulture, Priorite, Consigne, Contenu, EtapeMaison, Etal, GenreTravail, MarqueSol, Ordre, OrigineFriche, Personne, PhaseParcelle, Statut, Tache, Venue } from './contrat';
 import { ABATTAGE, REPOUSSE, TRAVAUX } from './donnees/travaux';
+import { nomDuChamp } from './cultures';
+import { feuDeCuisine, rationsPretes } from './cuisine';
+import { estArrose } from './eau';
+import { GRAINS } from './garde-manger';
 import { type Feu, avancee, feuxDe } from './gens';
 import { grilleDe } from './grille';
 import { MINUTES_JOUR, type Monde, changer, entrees, froideur, ouvrir, quantite, total, vue } from './monde';
@@ -19,12 +23,16 @@ import { nomOuvrage, totalAuMetre } from './ouvrages';
 import { capaciteDe, conteneursDe, rationsDe } from './stocks';
 import type { Personne as Apparence } from '../rendu/personnages/apparence';
 import type { OptionsPersonne } from '../rendu/personnages/dessin';
-import { type Signe, apparence, couche, croiser, devantSoi, franchit, optionsDe, poseDe, regard, remettreLettre, signeDe } from './dessin';
+import { type Signe, apparence, couche, croiser, devantSoi, franchit, gesteDeTache, optionsDe, poseDe, regard, remettreLettre, seauDe, signeDe } from './dessin';
 import { enAttente, entend } from './ordres';
 import { ID_JOUEUR } from './donnees/depart';
 import { remiseEnCours } from './visites';
+import { ROLES_CHANTIER, type Geste } from './donnees/postes';
+import { avancerPerche, posteAuChantier, posteEnEquipe } from './postes';
 import { accorder } from './temps';
 import { phraseVocation } from './vocation';
+import type { IdOutil, IdQualite } from './donnees/outils';
+import { enMain } from './outils';
 import { type Travail, choisirTravail, estTransport, raisonBlocage, tousLesTravaux, travailDe } from './travaux';
 
 /** Lire la simulation : ce que le moteur dessine et ce que l'interface affiche. Rien ici ne change l'état. */
@@ -70,6 +78,8 @@ export interface Gens {
   pose: Pose;
   /** Le travail en cours, pour choisir le geste et l'outil. */
   travail?: GenreTravail;
+  /** L'outil qu'elle a en main et sa qualité, pour le dessin (`activerOutils`). Absent : les mains nues, ou réglage éteint. */
+  outil?: { outil: IdOutil; qualite: IdQualite };
   /** Lit ou feu occupé. */
   meubleId?: string;
   porte: Contenu;
@@ -86,6 +96,11 @@ export interface Gens {
   halte?: Vec;
   /** À la solde du joueur : pièces par jour (0 : nourri et logé), jours payés d'avance (négatif : en retard), et ce dont il se plaint, en une phrase. */
   contrat?: { salaire: number; payes: number; plainte?: string };
+  /** Son rôle parmi ceux du même ouvrage (`toit`, `passeur`, `scier`…), le geste voulu et la phrase. `geste` : la pose à dessiner dès qu'elle existe ; `dessin.pose` la remplace d'ici là. */
+  poste?: { role: string; geste: Geste; fait: string };
+  /** Il est monté : à dessiner par-dessus les murs et le toit, à `hauteur` mètres du sol. `x`, `y` disent où. */
+  perche?: 'echelle' | 'toit' | 'echafaudage';
+  hauteur?: number;
   /** Un besoin qui presse : le signe à montrer au-dessus d'elle. Absent quand tout va, et tant que les besoins n'existent pas. */
   signe?: Signe;
   /** « Abat un arbre », « Dort dehors »… */
@@ -136,6 +151,7 @@ export function gens(etat: EtatJeu): Gens[] {
   });
   const froid = froideur(m);
   const messager = remiseEnCours(m.sim.personnes);
+  const depuis = etat.horloge.heure * 60 - Math.floor(etat.horloge.heure * 60 + 1e-6);
   return m.sim.personnes.map((p, i) => {
     const t = travailDe(m, p.activite.cle);
     const v = vues[i]!;
@@ -147,19 +163,30 @@ export function gens(etat: EtatJeu): Gens[] {
     const lit = face ? null : couche(etat, p);
     const { passage } = v;
     // Par-dessus une clôture, on ne s'écarte pas de son trait.
-    const ou = lit ?? (passage?.pose === 'enjamber' ? v.ou : vues.length > 1 && enMarche ? croiser(grilleDe(etat), vues, i) : v.ou);
-    const cible = t && a.etape === 'faire' ? t : undefined;
-    const angle = face ? Math.atan2(face.y - ou.y, face.x - ou.x) : lit?.angle ?? v.angle ?? (cible && Math.hypot(cible.x - ou.x, cible.y - ou.y) > 0.05 ? Math.atan2(cible.y - ou.y, cible.x - ou.x) : Math.PI / 2);
-    const pose: Pose = enMarche
+    // Son poste, et ce qu'il y fait à cet instant.
+    const chantier = a.genre === 'travailler' && a.etape === 'faire' && a.cle?.[0] === 'c' ? posteAuChantier(m, p, a.cle, false) : null;
+    const equipe = !chantier && t && a.genre === 'travailler' && a.etape === 'faire' ? posteEnEquipe(m, p, t, false) : null;
+    const haut = p.perche ? avancerPerche(p.perche, Math.max(0, depuis)) : undefined;
+    const enRoute = haut ? (haut.vers && haut.t >= 1 ? Math.hypot(haut.vers.x - haut.x, haut.vers.y - haut.y) > 0.25 : haut.t < 1 && !(haut.but === 'echelle' && haut.vers && haut.t > 0.69)) : false;
+    const geste: Geste | undefined = haut ? (enRoute ? (haut.t < 1 ? (chantier?.role === 'passeur' && haut.vers ? 'monter_piece' : 'grimper_echelle') : 'marcher') : chantier?.place?.geste ?? (haut.t < 1 ? 'grimper_echelle' : 'marcher')) : enMarche ? undefined : chantier?.place?.geste ?? equipe?.geste ?? (a.genre === 'travailler' && a.etape === 'faire' ? gesteDeTache(m, t) : undefined);
+    const objet = haut || enMarche || geste === 'monter_piece' ? chantier?.place?.objet ?? seauDe(p) : undefined;
+    const outil = enMain(m, p, t);
+    const ou = haut ? { x: haut.x, y: haut.y } : lit ?? (passage?.pose === 'enjamber' ? v.ou : vues.length > 1 && enMarche ? croiser(grilleDe(etat), vues, i) : v.ou);
+    const cible = t && a.etape === 'faire' ? (t.regard ?? t) : undefined;
+    const vers = chantier?.place && !enMarche ? (haut ? (haut.t < 1 ? haut.tete : haut.vers ?? haut.tete) : chantier.place.vers) : undefined;
+    const cap = haut && haut.t >= 1 && !enRoute ? chantier?.place?.haut?.cap : undefined;
+    const angle = face ? Math.atan2(face.y - ou.y, face.x - ou.x) : cap !== undefined ? cap : vers && Math.hypot(vers.x - ou.x, vers.y - ou.y) > 0.05 ? Math.atan2(vers.y - ou.y, vers.x - ou.x) : lit?.angle ?? v.angle ?? (cible && Math.hypot(cible.x - ou.x, cible.y - ou.y) > 0.05 ? Math.atan2(cible.y - ou.y, cible.x - ou.x) : Math.PI / 2);
+    const pose: Pose = enMarche || (haut && !chantier)
       ? 'marche'
       : a.etape !== 'faire' || face
         ? 'debout'
         : ({ travailler: 'travaille', manger: 'mange', dormir: 'dort', se_chauffer: 'se_chauffe', souffler: 'se_repose', oisif: 'debout', porter: 'debout', se_deplacer: 'debout', vaquer: 'debout' } as const)[a.genre];
     return {
-      id: p.id, nom: p.nom, statut: p.statut, vocation: p.vocation, ordres: p.ordres, consignes: p.consignes, enAttente: enAttente(p), aPortee: p.statut !== 'libre' && entend(m, p, ID_JOUEUR), x: ou.x, y: ou.y, angle, pose, porte: p.porte, phrase: phraseDe(p, t, !!m.sim.seulement, !v.reste.length),
-      ...lieuDe(etat, ou), ...(p.passage !== undefined && { passage: p.passage }), personne: apparence(p), dessin: face ? remettreLettre(etat, m, p, messager!, ou, angle) : optionsDe(etat, m, p, poseDe(p, t?.genre, enMarche, froid, t?.genre === 'batir' ? m.sim.chantiers.find((c) => c.id === t.cle.slice(2)) : undefined, passage), ou, angle, enMarche ? v.metres : -1, passage),
-      metier: p.etal ? 'Marchand' : p.visite ? 'Messager' : metierDit(p), ...(p.venue && { venue: p.venue.etape }), ...(p.etal && { etal: p.etal.etape, ...(p.etal.etape === 'tenir' && p.etal.halte && { halte: p.etal.halte }) }), ...(p.contrat && { contrat: { salaire: p.contrat.salaire, payes: p.contrat.salaire ? Math.floor((p.contrat.payeJusqua - m.sim.pas) / MINUTES_JOUR) : 0, ...(p.contrat.plainte && { plainte: phrasePlainte(m, p)! }) } }),
-      ...(lit?.abri !== undefined && { abri: lit.abri }), ...(signe && { signe }), ...(t && { travail: t.genre }), ...(a.meubleId !== undefined && a.etape === 'faire' && { meubleId: a.meubleId }),
+      id: p.id, nom: p.nom, statut: p.statut, vocation: p.vocation, ordres: p.ordres, consignes: p.consignes, enAttente: enAttente(p), aPortee: p.statut !== 'libre' && entend(m, p, ID_JOUEUR), x: ou.x, y: ou.y, angle, pose, porte: p.porte, phrase: chantier && chantier.role !== 'base' ? majuscule(ROLES_CHANTIER[chantier.role]) : haut ? 'Redescend' : phraseDe(p, t, !!m.sim.seulement, !v.reste.length),
+      ...(chantier && { poste: { role: chantier.role, geste: geste ?? 'marcher', fait: ROLES_CHANTIER[chantier.role] } }), ...(equipe?.geste && { poste: { role: equipe.poste.role, geste: equipe.geste, fait: t ? TRAVAUX[t.genre].fait : '' } }), ...(haut && { perche: haut.t < 1 ? 'echelle' as const : haut.ou, hauteur: haut.h * haut.t }),
+      ...(haut ? { lieu: 'dehors' as const } : lieuDe(etat, ou)), ...(p.passage !== undefined && { passage: p.passage }), personne: apparence(p), dessin: face ? remettreLettre(etat, m, p, messager!, ou, angle) : { ...optionsDe(etat, m, p, poseDe(p, t?.genre, enMarche, froid, t?.genre === 'batir' ? m.sim.chantiers.find((c) => c.id === t.cle.slice(2)) : undefined, passage, geste), ou, angle, enMarche ? v.metres : -1, passage, objet, haut && haut.t < 1 ? haut.t : undefined), ...(outil && { qualiteOutil: outil.qualite }) },
+      metier: p.etal ? 'Marchand' : p.visite ? 'Messager' : m.sim.cuisine?.cuisiniers[p.id] !== undefined ? 'Cuisinier' : metierDit(p), ...(p.venue && { venue: p.venue.etape }), ...(p.etal && { etal: p.etal.etape, ...(p.etal.etape === 'tenir' && p.etal.halte && { halte: p.etal.halte }) }), ...(p.contrat && { contrat: { salaire: p.contrat.salaire, payes: p.contrat.salaire ? Math.floor((p.contrat.payeJusqua - m.sim.pas) / MINUTES_JOUR) : 0, ...(p.contrat.plainte && { plainte: phrasePlainte(m, p)! }) } }),
+      ...(lit?.abri !== undefined && { abri: lit.abri }), ...(signe && { signe }), ...(t && { travail: t.genre }), ...(outil && { outil }), ...(a.meubleId !== undefined && a.etape === 'faire' && { meubleId: a.meubleId }), ...((f) => f && a.etape === 'faire' && { meubleId: f.slice(2) })(feuDeCuisine(m, a.cle)),
     };
   });
 }
@@ -325,7 +352,13 @@ export function etapeMaison(etat: EtatJeu, maisonId: string): EtapeDeMaison | nu
 /** Un champ ou un potager. Le dessin suit `phase` et `croissance`. */
 export interface Champ {
   id: string;
+  /** La famille, pour un dessin qui ne connaît que ces deux-là : grain ou légume. `espece` : ce qui y pousse vraiment, et son nom. */
   culture: 'ble' | 'legumes';
+  espece: IdCulture;
+  nom: string;
+  /** Période sèche : 0..1, il jaunit. `arrose` : la terre est humide. */
+  soif?: number;
+  arrose?: true;
   exterieurId?: string;
   cases: readonly Vec[];
   x: number;
@@ -356,7 +389,7 @@ export function champs(etat: EtatJeu): Champ[] {
     const perdu = p.phase === 'pousse' && perduAuGel(p, m.jour);
     const mur = p.phase === 'pousse' && !perdu ? resteAMurir(p, m.jour) : null;
     return {
-      id: p.id, culture: p.culture, cases: p.cases, x: p.x, y: p.y, phase: p.phase, croissance: p.croissance, herbes: p.herbes, recolte: perdu ? [] : recolteDe(p).map(([r, q]) => [r, t?.genre === 'recolter' ? q * (1 - p.fait / t.heures) : q] as const),
+      id: p.id, culture: p.culture === 'ble' || p.culture === 'lin' || GRAINS.includes(p.culture) ? 'ble' : 'legumes', espece: p.culture, nom: nomDuChamp(p), ...(p.soif && { soif: p.soif }), ...(estArrose(m.sim.pas, p) && { arrose: true as const }), cases: p.cases, x: p.x, y: p.y, phase: p.phase, croissance: p.croissance, herbes: p.herbes, recolte: perdu ? [] : recolteDe(p).map(([r, q]) => [r, t?.genre === 'recolter' ? q * (1 - p.fait / t.heures) : q] as const),
       ...(p.phase === 'friche' && { friche: p.origine ? { de: p.origine, age: Math.min(1, (m.sim.pas - p.depuis) / (REPOUSSE.terre_nue * MINUTES_JOUR)) } : { de: 'neuf' as const, age: 0 } }),
       ...(p.exterieurId !== undefined && { exterieurId: p.exterieurId }), ...(mur !== null && { mur }), ...(p.pille !== undefined && { pille: p.pille }), ...(perdu && { perdu: true as const }),
       ...(t && { travail: { genre: t.genre, avancement: t.heures ? p.fait / t.heures : 0 } }), ...(raison && { raison }),
@@ -444,7 +477,7 @@ export const aDuFeu = (etat: EtatJeu): boolean => !!etat.simulation && [...conte
 /** Jours de nourriture d'avance, pour soi et les gens à sa solde. */
 export function joursDeNourriture(etat: EtatJeu): number {
   const n = etat.simulation?.personnes.filter((p) => p.statut !== 'libre').length ?? 0;
-  return n ? rationsDe(inventaire(etat), aDuFeu(etat)) / n : 0;
+  return n ? (rationsDe(inventaire(etat), aDuFeu(etat)) + rationsPretes(etat.simulation)) / n : 0;
 }
 /** Y a-t-il quelque chose à faire pour quelqu'un, tout de suite ? */
 export const aDuTravail = (m: Monde): boolean => m.sim.personnes.some((p) => p.activite.cle !== undefined || p.ordres.length > 0 || p.consignes.length > 0 || choisirTravail(m, p) !== null);

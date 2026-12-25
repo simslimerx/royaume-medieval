@@ -37,6 +37,7 @@ export type { Porte, ReglesPortes } from './portes';
 export { brancherPortes } from './portes';
 export { activerOuvrages, activerVisiteurs, visiteursActifs } from './taches';
 export { type ActionRoche, type Filon, type TriRoche, type VueRoche, activerMontagne, annulerCreusement, casesGalerie, creuser, meublerDemeure, reglerTaille, trierRoche } from './montagne';
+export { type OffreLegende, type VueLegendes, activerLegendes, annulerCommandeLegende, batirFourLegende, commanderLegende } from './legendes';
 export { TRAVAUX_ROCHE } from './donnees/embauche';
 export { type MeubleEnReserve, acheterMeuble, activerMobilier, niveauDuMarchand, peutRanger, rangerMeuble, ressortirMeuble, richesseDe, vendreMeuble } from './mobilier';
 export { type OuvrageAuMetre, devisAuMetre } from './chantiers';
@@ -55,9 +56,37 @@ export type { Feu } from './gens';
 export type { Signe } from './dessin';
 export { CHARGES_PAR_TAS, CULTURES, EPOUVANTAIL, GLANAGE, TRAVAUX } from './donnees/travaux';
 // Les lectures de l'écran : gardées, elles ne lèvent jamais d'exception (`lectures.ts`).
-export { caravane, devisTrace, aFaireDans, aRamasserAuPied, actionsRoche, actionsSur, alertes, avantHiver, babillard, bientotDemolis, casesProtegees, champs, champsSous, chantierDe, chantiers, devisChantier, disponible, etapeMaison, faisable, fauchee, feuilles, feux, filons, gens, inventaire, joursDeNourriture, lecturesSeveres, lettres, lireCommerce, manqueEnTout, marquesAuSol, nourritureApres, ouvrageDuJoueur, ouvragesDe, pillages, prixDuMeuble, quantiteDe, reserveDeMeubles, roche, solsDehors, stocks, tachesMarquees, traces, troncons, vivres } from './lectures';
+export { alternatives, caravane, devisOuvrage, devisTrace, aFaireDans, aRamasserAuPied, actionsRoche, actionsSur, alertes, avantHiver, babillard, bientotDemolis, casesProtegees, champs, champsSous, chantierDe, chantiers, devisChantier, disponible, etapeMaison, faisable, fauchee, feuilles, feux, filons, gens, inventaire, joursDeNourriture, lecturesSeveres, legendes, offresFinition, lettres, lireCommerce, manqueEnTout, marquesAuSol, nourritureApres, ouvrageDuJoueur, ouvragesDe, pillages, prixDuMeuble, quantiteDe, reserveDeMeubles, roche, solsDehors, stocks, tachesMarquees, traces, troncons, vivres } from './lectures';
 export type { AvantHiver } from './avant-hiver';
 export type { Provisions } from './provisions';
 export type { VueCaravane } from './caravane';
 export { recevoirCaravane } from './caravane';
-export type { DevisTrace } from './chantiers';
+export type { DevisOuvrage, DevisTrace } from './chantiers';
+export { type Alternative, choisirAlternative, solConseille } from './alternatives';
+export { appuisDuChantier } from './postes';
+export { type Geste, GESTES_REPLI, ROLES_CHANTIER, type RoleChantier } from './donnees/postes';
+// Cultures, cuisine et eau : éteintes tant qu'on n'appelle pas `activerCultures`.
+export { type Conseil, type VueCulture, activerCultures, culturesActives } from './cultures';
+export { type VueCuisine, type VueRecette, type VueRepas, nommerCuisinier } from './cuisine';
+export type { Secheresse } from './eau';
+export { CULTURES_PLUS_TARD, type Difficulte, ORDRE_CULTURES, TOUTES_CULTURES } from './donnees/cultures';
+export { type IdRecette, PALIERS, type Palier, RECETTES_CUISINE } from './donnees/cuisine';
+export type { DenreeRangee, LieuReserves, LigneRangement, SePerd, VueReserve } from './rangement';
+export { type LieuGarde, MEUBLES_A_AJOUTER } from './donnees/rangement';
+export { cultureConseillee, cuisineDuJour, cultures, ouEstRangee, recettes, repasDe, reserveDe, reserves, secheresse, seGate, tableRangement } from './lectures';
+// Pêche, collets et usure douce (`nature.ts`), éteints par défaut.
+export { activerPeche, type Berge } from './peche';
+export { type AReparer, type PalierToit, type VueTempete, type VueToit, activerUsure } from './usure';
+export { type VueCollet, type VuePeche } from './nature';
+export { aReparer, collets, degats, etatCloture, etatToit, lapinsPris, lignesTendues, peche, tempete } from './lectures';
+// Creuser et remblayer la terre, éteint par défaut.
+export { activerTerrassement, annulerTerrassement, effacerTerrassement, ponterCanal, terrasser, terrassementActif, type DevisTerrassement, type VueTerrassement } from './terrassement';
+export type { EauProche, EauxCreusees } from './terre';
+export type { CaseCanal, CaseTerre, GenreTerre, ProjetTerre, Terrassement } from './terrassement-etat';
+export { TERRASSEMENT } from './donnees/terrassement';
+export { TRAVAUX_TERRE } from './donnees/embauche';
+export { creuseSous, deblais, devisTerrassement, eauLaPlusProche, eauxCreusees, estEau, peuplement, roulable, terrassements, terreEn } from './lectures';
+// De vrais outils (`outils.ts`), éteints par défaut.
+export { type FamilleOutil, type OffreOutil, type VueOutil, type VueOutils, activerOutils, annulerCommandeOutil, commanderOutil } from './outils';
+export { FACONS as FACONS_OUTILS, IDS_OUTILS, type IdOutil, type IdQualite, NOM_QUALITE, OBJETS_A_PART, OUTILS_VRAIS, OUTIL_DU_GESTE, QUALITES as QUALITES_OUTILS } from './donnees/outils';
+export { outilTenu, outils, trousse } from './lectures';

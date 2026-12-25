@@ -7,6 +7,7 @@ import { emprisePont } from '../../rendu/exterieur/ponts';
 import type { Dallage, ExterieurPose, PontPose, Terrain, TracePose } from '../contrat';
 import { type Ilot, cleIlots, ilotsDe, pourAtelier } from './dallages';
 import type { AvancementMaison, SujetCarreau } from '../../rendu/chantiers';
+import type { FeuilletAffiche } from '../../rendu/chantiers';
 import type { Etape } from './etapes';
 import type { PlaceMeuble } from './placement';
 
@@ -22,7 +23,7 @@ export const FERME: Etats[string] = { ouverture: 0, barree: false };
 /** Ce que laisse le travail (voir `recolte.ts`). `part` et `fin` : avancement, par crans (tas : quantité ; terre nue : ce qui en reste, et `echelle` son rayon ; à ramasser : nombre de pièces) ; `vers` : où l'arbre tombe. */
 export interface SujetRecolte {
   genre: 'recolte';
-  quoi: 'entame' | 'couche' | 'souche' | 'rocher' | 'tas' | 'baluchon' | 'terre' | 'branches' | 'pierres' | 'baies' | 'hutte' | 'etabli' | 'caravane';
+  quoi: 'entame' | 'couche' | 'souche' | 'rocher' | 'tas' | 'baluchon' | 'terre' | 'branches' | 'pierres' | 'baies' | 'hutte' | 'etabli' | 'caravane' | 'pieces' | 'halte';
   /** Essence, rocher ou ressource ; chargement de la caravane. */
   type: string;
   modele: number;
@@ -41,7 +42,7 @@ export type DessinChantier = AvancementMaison;
 export type Sujet =
   | { genre: 'sol'; largeur: number; hauteur: number; graine: number; ilots?: Ilot[] }
   | { genre: 'meuble'; type: string; modele: number; graine: number; angle: number; l?: number; h?: number; teinte?: string; decroche?: boolean; /** Foyer éteint : bûches prêtes, ou cendres seules. */ feu?: 'garni' | 'vide' }
-  | { genre: 'exterieur'; type: string; modele: number; graine: number; angle: number; echelle: number; heure?: number; decroche?: boolean; /** Réserve plus ou moins pleine, 0..1. */ plein?: number; climat?: Climat }
+  | { genre: 'exterieur'; type: string; modele: number; graine: number; angle: number; echelle: number; heure?: number; decroche?: boolean; /** Réserve plus ou moins pleine, 0..1. */ plein?: number; /** Feuilles clouées sur un babillard. */ feuilles?: readonly FeuilletAffiche[]; climat?: Climat }
   | { genre: 'trace'; type: string; modele: number; graine: number; ferme: boolean; trace: Vec[]; climat?: Climat;
       /** Clôture percée, avec ses poteaux mais sans battants. */ portails?: { ou: number; largeur: number; modele: number }[] }
   /** Pont d'un chemin peint. `origine` : sa place dans le monde, pour que son sol prolonge exactement celui du chemin. */
@@ -105,15 +106,16 @@ export function poseMeuble(p: PlaceMeuble, feu?: 'garni' | 'vide'): Pose {
 const SELON_HEURE: ReadonlySet<string> = new Set(['horloge_publique']);
 export const CRANS_HEURE = 12;
 
-export function poseExterieur(e: ExterieurPose, heure = 12, decroche = false, plein?: number): Pose {
+export function poseExterieur(e: ExterieurPose, heure = 12, decroche = false, plein?: number, feuilles?: readonly FeuilletAffiche[]): Pose {
   const h = SELON_HEURE.has(e.type) ? Math.floor(heure * CRANS_HEURE) / CRANS_HEURE : undefined;
   const angle = arrondirAngle(e.angle);
   const echelle = m3(e.echelle ?? 1);
   // Le texte d'une pancarte n'entre pas dans la clé : il ne se lit que dans sa bulle, écrire ne repeint donc rien.
   const cleSansAngle = `e|${e.type}|${e.modele}|${e.graine}|${echelle}${decroche ? '|terre' : ''}`;
   const cle = `${cleSansAngle}|${angle.toFixed(4)}${h === undefined ? '' : `|${h.toFixed(2)}`}`;
-  // Se remplir n'est pas un geste du joueur : l'ancienne image reste là, sans brouillon, jusqu'à la neuve.
-  return { id: `e:${e.id}`, cle: plein === undefined ? cle : `${cle}|p${plein}`, ...(plein !== undefined && { fixe: cle }), cleSansAngle, suitHeure: h !== undefined, sujet: { genre: 'exterieur', type: e.type, modele: e.modele, graine: e.graine, angle, echelle, heure: h, ...(decroche && { decroche }), ...(plein !== undefined && { plein }) }, x: e.x, y: e.y, angle: e.angle };
+  const suite = `${plein === undefined ? '' : `|p${plein}`}${feuilles?.length ? `|${feuilles.map((f) => `${f.id}${f.permanent ? 'p' : ''}${f.presse ? '!' : ''}`).join()}` : ''}`;
+  // Se remplir ou recevoir une feuille n'est pas un geste du joueur : l'ancienne image reste là, sans brouillon, jusqu'à la neuve.
+  return { id: `e:${e.id}`, cle: cle + suite, ...((plein !== undefined || feuilles) && { fixe: cle }), cleSansAngle, suitHeure: h !== undefined, sujet: { genre: 'exterieur', type: e.type, modele: e.modele, graine: e.graine, angle, echelle, heure: h, ...(decroche && { decroche }), ...(plein !== undefined && { plein }), ...(feuilles?.length && { feuilles }) }, x: e.x, y: e.y, angle: e.angle };
 }
 
 /** L'avancement n'entre pas dans `fixe` : le travail qui avance n'est pas un geste du joueur. */
@@ -283,6 +285,9 @@ export function saisonner(p: Pose, etape: Etape): Pose {
 export function poseCaravane(e: ExterieurPose, charge: string): Pose {
   return poseRecolte(`e:${e.id}`, e, { quoi: 'caravane', type: charge, modele: 0, graine: e.graine, angle: e.angle, echelle: 1, vers: 0, part: 0, fin: 0 });
 }
+
+/** Les mêmes pièces posées à terre, quand le chariot n'est pas là. */
+export const posePieces = (ou: Vec, charge: string): Pose => poseRecolte('r:pieces', ou, { quoi: 'pieces', type: charge, modele: 0, graine: 5, angle: 0, echelle: 1, vers: 0, part: 0, fin: 0 });
 
 /** Des milliers d'arbres, mais peu de dessins : deux par modèle, posés à des tailles et sous des angles variés. */
 const VARIANTES = 2;

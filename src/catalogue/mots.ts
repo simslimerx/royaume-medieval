@@ -9,7 +9,7 @@ type Genre = 'm' | 'f' | 'mp' | 'fp';
 const GENRES: Readonly<Partial<Record<IdRessource, Genre>>> = {
   bois: 'm', pierre: 'f', argile: 'f', sable: 'm', charbon: 'm', fer: 'm', cuivre: 'm', or: 'm', argent: 'm', marbre: 'm', lapis_lazuli: 'm', emeraude: 'f', diamant: 'm',
   ble: 'm', riz: 'm', legumes: 'mp', fruits: 'mp', laine: 'f', lait: 'm', poisson: 'm', peaux: 'fp', fourrage: 'm', graines_plants: 'mp', paille: 'f', osier: 'm', plomb: 'm',
-  etain: 'm', ardoise: 'f', teinture: 'f', plumes: 'fp', sel: 'm', bois_precieux: 'm',
+  etain: 'm', gres: 'm', calcaire: 'm', bronze: 'm', acier: 'm', mithril: 'm', runite: 'f', minerai_mithril: 'm', minerai_runite: 'm', ardoise: 'f', teinture: 'f', plumes: 'fp', sel: 'm', bois_precieux: 'm',
   planches: 'fp', briques: 'fp', tuiles: 'fp', verre: 'm', pierre_taillee: 'f', marbre_poli: 'm', clous: 'mp', chaux: 'f',
   farine: 'f', pain: 'm', fromage: 'm', biere: 'f', vin: 'm', viande: 'f', poisson_fume: 'm', legumes_serre: 'mp', miel: 'm',
   outils: 'mp', tissu: 'm', vetements: 'mp', cuir: 'm', tapis: 'm', meubles: 'mp', poterie: 'f', bougies: 'fp', livres: 'mp', bijoux: 'mp', suif: 'm', cire: 'f',

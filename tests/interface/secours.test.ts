@@ -2,7 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { climatPour, generateur } from '../../src/carte';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as lectures from '../../src/jeu/interface/lectures';
-import { creerSecours, sansLesGens, veiller, PREMIER } from '../../src/jeu/interface/secours';
+import { creerSecours, sansLesGens, veiller, ENSUITE, PREMIER } from '../../src/jeu/interface/secours';
 import { lireRoyaume } from '../../src/jeu/interface/royaume/donnees';
 import { type Support, brancherCarte, deserialiser, nouvellePartieCarte, serialiser, supportMemoire } from '../../src/modele';
 import { avancer, commencer } from '../../src/simulation';
@@ -73,21 +73,33 @@ describe('un pays reste toujours ouvrable', () => {
     expect(await s.garder('p1', sain)).toBe(false);
     expect(await s.lire('p1')).toBeNull();
   });
-  it('on ne garde que ce qui tourne : ni sans image, ni après une faute', () => {
+  it('on ne garde que ce qui tourne : ni sans image, ni après une faute', async () => {
     vi.useFakeTimers();
     const sante = { images: 0, fautes: 0 };
-    const garder = vi.fn();
-    const arreter = veiller(() => ({ ...sante }), garder);
+    const garder = vi.fn(async () => {});
+    let etat = sain;
+    const arreter = veiller(() => ({ ...sante }), () => etat, garder);
     vi.advanceTimersByTime(PREMIER + 1);
     expect(garder).not.toHaveBeenCalled();
     Object.assign(sante, { images: 300, fautes: 2 });
     vi.advanceTimersByTime(PREMIER);
     expect(garder).not.toHaveBeenCalled();
     sante.images = 600;
-    vi.advanceTimersByTime(PREMIER);
+    await vi.advanceTimersByTimeAsync(PREMIER + 1);
     expect(garder).toHaveBeenCalledTimes(1);
+    const tourner = (): Promise<unknown> => { sante.images += 100; return vi.advanceTimersByTimeAsync(ENSUITE + 1); };
+    // Rien n'a bougé : rien à garder. Une heure de jeu, ou une construction, et la copie suit.
+    await tourner();
+    expect(garder).toHaveBeenCalledTimes(1);
+    etat = { ...etat, horloge: { ...etat.horloge, heure: etat.horloge.heure + 1 } };
+    await tourner();
+    expect(garder).toHaveBeenCalledTimes(2);
+    etat = { ...etat, meubles: [...etat.meubles] };
+    await tourner();
+    expect(garder).toHaveBeenCalledTimes(3);
     arreter();
-    vi.advanceTimersByTime(PREMIER * 100);
-    expect(garder).toHaveBeenCalledTimes(1);
+    etat = { ...etat, meubles: [...etat.meubles] };
+    await vi.advanceTimersByTimeAsync(PREMIER * 100);
+    expect(garder).toHaveBeenCalledTimes(3);
   });
 });

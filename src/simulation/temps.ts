@@ -3,6 +3,9 @@ import { ALLURES, auMatin } from '../modele/horloge';
 import { accorderPlantations, pousser } from './champs';
 import { accorderChantiers, enSuspens } from './chantiers';
 import { BUDGET_PAS } from './chemin';
+import { tenirCuisine } from './cuisine';
+import { conserver } from './rangement';
+import { oublierArrosages } from './eau';
 import { vieillirPistes } from './pistes';
 import { pasDePromenade } from './promenade';
 import { accorderAvis } from './avis';
@@ -12,8 +15,11 @@ import { envoyerMessager } from './visites';
 import { degager, vivre } from './gens';
 import { MINUTES_JOUR, type Monde, fermer, ouvrir, situer } from './monde';
 import { accorderStocks, gater } from './stocks';
-import { regarnir, repousser } from './travaux';
+import { oublierHorsSaison, regarnir, repousser } from './travaux';
 import { accorderRoche } from './montagne';
+import { couler } from './terrassement';
+import { passerNature } from './nature';
+import { accorderOutils } from './outils';
 import { accorderOuvrages, ouvragesEnSuspens } from './ouvrages';
 
 /** Le temps qui passe. */
@@ -41,6 +47,7 @@ export function accorder(m: Monde, demolir = false): void {
   accorderStocks(m);
   accorderPlantations(m);
   accorderAvis(m);
+  accorderOutils(m);
   degager(m);
 }
 
@@ -48,18 +55,24 @@ function unPas(m: Monde): void {
   if (m.sim.seulement === 'deplacements') return pasDePromenade(m);
   m.sim.pas++;
   m.budget = BUDGET_PAS;
+  accorderOutils(m);
   const avant = m.etat;
   const partis = new Set<string>();
   for (let i = 0; i < m.sim.personnes.length; i++) if (!vivre(m, i)) partis.add(m.sim.personnes[i]!.id);
   if (partis.size) m.sim.personnes = m.sim.personnes.filter((p) => !partis.has(p.id));
   // Un arbre abattu, un rocher posé : le monde a changé.
   if (m.etat !== avant) accorder(m, true);
+  if (m.sim.terrassement) couler(m);
   if (m.sim.pas % 60) return;
   if (!m.sim.seulement && ouvragesEnSuspens(m)) accorderOuvrages(m, true);
   if (!m.sim.seulement && enSuspens(m)) accorderChantiers(m, true);
   pousser(m);
+  oublierArrosages(m);
+  if (!m.sim.seulement) tenirCuisine(m);
   vieillirPistes(m);
   regarnir(m);
+  oublierHorsSaison(m);
+  passerNature(m);
   if (!m.sim.seulement) {
     envoyerMessager(m);
     if (m.sim.visiteurs) {
@@ -74,7 +87,9 @@ function unPas(m: Monde): void {
     if (m.sim.motifs) m.sim.motifs = Object.fromEntries(Object.entries(m.sim.motifs).filter(([k]) => m.sim.inaccessibles[k] !== undefined));
   }
   if (m.sim.pas % MINUTES_JOUR) return;
-  gater(m);
+  // Cultures allumées : chaque denrée se garde selon l'endroit où elle est, le frais compris.
+  if (m.sim.cuisine) conserver(m);
+  else gater(m);
   repousser(m);
 }
 

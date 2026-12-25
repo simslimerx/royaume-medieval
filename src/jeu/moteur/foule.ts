@@ -22,7 +22,20 @@ export interface Passant {
   maisonId?: string;
   passage?: string;
   signe?: { besoin: 'faim' | 'froid' | 'sommeil' | 'repos'; grave: boolean };
+  /** À la solde du joueur, il peut avoir à se plaindre. */
+  contrat?: { plainte?: string };
+  /** Le marchand tient étal : centre de sa halte. */
+  halte?: { x: number; y: number };
   meubleId?: string;
+  /** Au milieu d'un chantier sans toit. */
+  chantier?: boolean;
+  /** Sur l'échelle, l'échafaudage ou le toit : par-dessus les murs, la charpente et la couverture. */
+  perche?: 'echelle' | 'toit' | 'echafaudage';
+  hauteur?: number;
+  /** De combien son ombre tombe en plus (m) : jusqu'au sol, sauf s'il est debout sur le toit. */
+  chute?: number;
+  /** Sous sa charpente. */
+  dessous?: boolean;
   /** Hutte où elle dort : les branches la cachent. */
   abri?: string;
   /** Lit où elle dort (`coucher`) ; `x`, `y` et l'angle sont alors ceux du lit. */
@@ -55,6 +68,8 @@ interface Vu {
   /** Rien ne passe devant lui et aucune ombre ne le touche : on le pose tel quel sur l'écran, sans repeindre ce qui l'entoure. */
   direct: boolean;
   ombre: number;
+  /** Hauteur de l'ombre en plus de la sienne (m). */
+  chute: number;
   /** Dans un lit : c'est le lit qui fait l'ombre. */
   couche: boolean;
 }
@@ -73,7 +88,7 @@ const MONDE = 5;
 /** Temps de peinture accordé par image quand il y a du monde (ms). */
 const BUDGET = 2;
 /** Poses de travail : le geste est ample, il lui faut deux fois plus d'images qu'à qui attend. */
-const GESTES: ReadonlySet<string> = new Set(['bucheronner', 'piocher', 'becher', 'faucher', 'semer', 'cueillir', 'scier', 'marteler']);
+const GESTES: ReadonlySet<string> = new Set(['bucheronner', 'piocher', 'becher', 'faucher', 'semer', 'cueillir', 'scier', 'marteler', 'enjamber', 'donner', 'recevoir', 'grimper_echelle', 'monter_piece', 'couvrir_toit', 'clouer_charpente', 'tailler_pierre', 'gacher_torchis', 'maconner', 'pecher_ligne', 'creuser_pelle', 'remblayer', 'arroser', 'poser_collet', 'relever_collet']);
 /** Demi-côté d'une case (m), et vide autour. */
 const DEMI = RAYON * 1.04;
 /** Demi-largeur de quelqu'un qui ne manie pas d'outil, charge comprise (m). */
@@ -101,6 +116,8 @@ export class Foule {
   vus: readonly Vu[] = [];
   /** Quelqu'un se déplace à l'écran ; ou seulement un geste, une respiration. */
   marche = false;
+  /** Force de l'aura du joueur, 0..1 : faible sur un chantier, dont elle cacherait l'ouvrage. */
+  lueur = 1;
   private cote: number = COTES[0];
   private debut = 0;
   private nombreux = false;
@@ -168,7 +185,8 @@ export class Foule {
       const point = g.personne.joueur ? u * u * (3 - 2 * u) : 0;
       const kLit = agrandiLit(g.lit);
       const r = Math.max(g.lit ? DEMI * kLit * kCorps : 0, (g.personne.joueur || GESTES.has(g.dessin.pose ?? '') ? DEMI : SERRE) * kCorps, RAYON_AURA * 1.1 * kAura, point > 0 ? (POINT.rayon * 1.05) / echelle : 0) + 0.05;
-      const [sx, sy] = [soleil.dx * TRANCHES[3] * kCorps, soleil.dy * TRANCHES[3] * kCorps];
+      const haut = TRANCHES[3] * kCorps + (g.chute ?? 0);
+      const [sx, sy] = [soleil.dx * haut, soleil.dy * haut];
       const boite = { x0: g.x - r + Math.min(0, sx), y0: g.y - r + Math.min(0, sy), x1: g.x + r + Math.max(0, sx), y1: g.y + r + Math.max(0, sy) };
       if (!seTouchent(boite, zone) || cache(g)) continue;
       const angle = g.dessin.angle ?? 0;
@@ -183,7 +201,7 @@ export class Foule {
         const c = centreAuSol(g.personne, { ...g.dessin, ...(g.lit ? dansLeMonde(g.lit, { x: g.x, y: g.y, angle }) : { x: g.x, y: g.y }) });
         aura = { x: c.x, y: c.y, k: kAura * souffle };
       }
-      vus.push({ id: g.id, x: g.x, y: g.y, angle: angle - attitude.angle, attitude, k: kCorps * kLit, couche: !!g.lit, aura, interieur: g.lieu !== 'dehors', couvert: g.personne.joueur && g.lieu === 'dehors' ? (g.abri !== undefined ? 1 : couverture(g)) : 0, point, zone: boite, ...this.ombrager(g, g.personne.joueur || g.lieu !== 'dehors' || g.abri !== undefined || g.lit ? -1 : seul(g)) });
+      vus.push({ id: g.id, x: g.x, y: g.y, angle: angle - attitude.angle, attitude, k: kCorps * kLit, couche: !!g.lit, chute: g.chute ?? 0, aura, interieur: g.lieu !== 'dehors', couvert: g.personne.joueur && g.lieu === 'dehors' ? (g.abri !== undefined || g.dessous ? 1 : couverture(g)) : 0, point, zone: boite, ...this.ombrager(g, g.perche && !point ? 0 : g.personne.joueur || g.lieu !== 'dehors' || g.abri !== undefined || g.lit || g.dessous ? -1 : seul(g)) });
       this.rayonPoint = POINT.rayon / echelle;
       empreinte += `${g.id}:${attitude.case}:${Math.round(vus[vus.length - 1]!.couvert * 8)};`;
       const avant = this.vus.find((v) => v.id === g.id);
@@ -194,6 +212,7 @@ export class Foule {
     if (empreinte !== this.empreinte) this.anime = true;
     this.empreinte = empreinte;
     this.vus = vus;
+    this.lueur = gens.some((g) => g.personne.joueur && g.chantier) ? 0.35 : 1;
     if (vus.some((v) => v.aura)) this.peindreAura(nuit, neige);
     this.composer();
   }
@@ -386,7 +405,7 @@ export class Foule {
     lot('fantomeAura', () => { for (const v of this.vus) if (v.couvert > 0 && v.aura) quad(0, v.aura.x, v.aura.y, 0, v.aura.k, 0); });
     lot('fantome', () => { for (const v of this.vus) if (v.couvert > 0) quad(v.attitude.case, v.x, v.y, v.angle, v.k, 0); });
     lot('point', () => { for (const v of this.vus) if (v.point > 0) quad(1, v.x, v.y, 0, this.rayonPoint / RAYON, 0); });
-    lot('directOmbre', () => { for (const v of direct) quad(v.attitude.case, v.x, v.y, v.angle, v.k, TRANCHES[2] * v.k); });
+    lot('directOmbre', () => { for (const v of direct) quad(v.attitude.case, v.x, v.y, v.angle, v.k, TRANCHES[2] * v.k + v.chute); });
     lot('direct', () => { for (const v of direct) quad(v.attitude.case, v.x, v.y, v.angle, v.k, v.ombre); });
     f.envoyer();
   }

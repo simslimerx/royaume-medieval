@@ -6,8 +6,8 @@ import { alpha, melanger } from '../palette';
 import { ombreSuspendue, ombreVolume } from '../volume';
 import { type Apparence, type Personne, creerApparence } from './apparence';
 import { criniere, rayonCoiffe, tete } from './coiffes';
-import { OBJETS, PLACES } from './objets';
-import { type Ctx, ENCRE, M, type P, type Pinceau, type Teinte, aplat, dans, miroir, ombrePropre, ourlet, piece, pinceau, plaque, points, rond, tige, traits } from './pinceaux';
+import { OBJETS, OUTILS_A_QUALITE, PLACES, type QualiteOutil, matiereOutil } from './objets';
+import { type Ctx, ENCRE, M, type P, type Pinceau, type Teinte, aplat, dans, miroir, ombrePropre, ourlet, piece, pinceau, plaque, points, rond, teinte, tige, traits } from './pinceaux';
 import { POSES, type Pose, type Squelette, melangerSquelettes, squelette } from './poses';
 import type { Coiffe, Objet } from './roles';
 
@@ -39,6 +39,8 @@ export interface OptionsPersonne {
   teteNue?: boolean;
   /** Le vrai meuble est là : ne pas dessiner l'écuelle, la marmite, la bûche ou l'étoffe du geste. */
   sansAccessoire?: boolean;
+  /** Matière des outils à qualité (hache, pelle, faux, pioche, marteau) que l'on voit en main ou à l'épaule. Absente = le fer ordinaire. */
+  qualiteOutil?: QualiteOutil;
 }
 
 const connues = new WeakMap<Personne, Apparence>();
@@ -49,10 +51,13 @@ export function apparenceDe(p: Personne): Apparence {
   return a;
 }
 
-const OUTIL_DE: Partial<Record<Pose, Objet>> = { bucheronner: 'hache', piocher: 'pic', becher: 'beche', faucher: 'faux', marteler: 'marteau' };
+const OUTIL_DE: Partial<Record<Pose, Objet>> = { bucheronner: 'hache', piocher: 'pic', becher: 'pelle', creuser_pelle: 'pelle', remblayer: 'pelle', faucher: 'faux', marteler: 'marteau', clouer_charpente: 'marteau', tailler_pierre: 'maillet', gacher_torchis: 'pelle' };
 const SANS_COIFFE: ReadonlySet<Pose> = new Set<Pose>(['dormir', 'dormir_lit', 'laver']);
 const NUQUE_LIBRE: ReadonlySet<Coiffe> = new Set<Coiffe>(['aucune', 'bonnet', 'bandeau', 'calotte', 'toque', 'beret', 'casque', 'couronne', 'barrette', 'chaperon', 'coiffe', 'lampe', 'feutre']);
 
+const ECUME = 'rgba(238,248,252,';
+const PATE = teinte('#ecd8ac', 0.8);
+const TORCHIS = teinte('#9a7146');
 const FARINE = 'rgba(255,252,242,0.8)';
 const SUIE = 'rgba(30,24,30,0.5)';
 const SANG = 'rgba(165,40,36,0.85)';
@@ -69,6 +74,7 @@ interface Scene {
   /** Même dosage pour les accessoires du geste (écuelle, louche…). */
   fondu: number;
   seul: boolean;
+  qualite: QualiteOutil | null;
   outil: Objet | null;
   pose: Pose;
   t: number;
@@ -79,7 +85,9 @@ interface Scene {
   haut: Teinte;
 }
 
-function preparer(ctx: Ctx, p: Personne, o: OptionsPersonne): Scene {
+function preparer(ctx: Ctx, p: Personne, o0: OptionsPersonne): Scene {
+  // Puiser avec un seau en main, c'est le plonger dans la rivière ; sans rien, tirer la corde du puits.
+  const o = o0.pose === 'puiser' && (o0.objetPorte === 'seau' || o0.objetPorte === 'seau_vide') ? { ...o0, pose: 'puiser_riviere' as const } : o0;
   const a = apparenceDe(p);
   const pose = o.pose ?? 'debout';
   const phase = o.phase ?? 0;
@@ -111,7 +119,9 @@ function preparer(ctx: Ctx, p: Personne, o: OptionsPersonne): Scene {
   const objets = objetsPortes(a, tenue, phaseT, o, outil);
   // Ce que les deux attitudes portent reste en main ; le reste se pose, ou se prend, peu à peu.
   const constants = de ? new Set(objetsPortes(a, avantMilieu ? pose : de.pose, avantMilieu ? phase : (de.phase ?? 0), o, outil)) : null;
-  const presence = (x: Objet): number => (constants && !constants.has(x) ? fondu : 1);
+  // L'épée gênerait la jambe qui passe : elle ne reparaît au côté qu'une fois presque assis.
+  const assisEnSelle = tenue === 'monter_en_selle' ? lisse(Math.max(0, Math.min(1, (phaseT - 0.62) / 0.3))) : 1;
+  const presence = (x: Objet): number => (constants && !constants.has(x) ? fondu : 1) * assisEnSelle;
   if (tenue !== 'donner' && tenue !== 'recevoir') {
     for (const x of objets) {
       const place = PLACES[OBJETS[x].place];
@@ -134,7 +144,7 @@ function preparer(ctx: Ctx, p: Personne, o: OptionsPersonne): Scene {
   const hiver = !!o.hiver && tenue !== 'laver' && tenue !== 'dormir_lit';
   const nu = SANS_COIFFE.has(tenue) || !!o.teteNue;
   return {
-    b: pinceau(ctx), a, s, objets, presence, fondu, seul: !o.sansAccessoire, outil, pose: tenue, t: POSES[tenue].unique ? phaseT : phaseT - Math.floor(phaseT), nuit: o.nuit ?? 0, hiver,
+    b: pinceau(ctx), a, s, objets, presence, fondu, seul: !o.sansAccessoire, qualite: o.qualiteOutil ?? null, outil, pose: tenue, t: POSES[tenue].unique ? phaseT : phaseT - Math.floor(phaseT), nuit: o.nuit ?? 0, hiver,
     coiffe: nu ? (tenue === 'dormir' && a.coiffe === 'capuchon' ? 'capuchon' : 'aucune') : hiver ? a.coiffeHiver : a.coiffe,
     main: hiver ? M.cuir : a.peau,
     haut: tenue === 'laver' || tenue === 'dormir_lit' ? M.lin : hiver ? a.manteau : a.haut,
@@ -142,6 +152,9 @@ function preparer(ctx: Ctx, p: Personne, o: OptionsPersonne): Scene {
 }
 
 const lisse = (k: number): number => k * k * (3 - 2 * k);
+const rampe = (a: number, b: number, t: number): number => lisse(Math.max(0, Math.min(1, (t - a) / (b - a))));
+/** 0 → 1 entre a et b, 1 → 0 entre c et d. */
+const cloche = (a: number, b: number, c: number, d: number, t: number): number => rampe(a, b, t) * (1 - rampe(c, d, t));
 
 /** Ce que la personne tient ou porte dans une attitude. */
 function objetsPortes(a: Apparence, pose: Pose, phase: number, o: OptionsPersonne, outil: Objet | null): Objet[] {
@@ -157,11 +170,15 @@ function objetsPortes(a: Apparence, pose: Pose, phase: number, o: OptionsPersonn
   if (pose === 'porter' && !r.length) r = ['sac'];
   if (pose === 'semer') r = ['semence'];
   if (pose === 'jouer') r = ['luth'];
+  // À cheval, hotte et ballot vont sur la bête : on ne garde que ce qui pend à la ceinture.
+  if (pose === 'cavalier' || pose === 'monter_en_selle') r = r.filter((x) => OBJETS[x].place === 'ceinture');
+  // Une seule charge à la fois, même pour qui a déjà une hotte.
+  if (pose === 'monter_piece') r = [o.objetPorte ?? 'gerbe'];
+  if (pose === 'servir') r = [o.objetPorte ?? 'plat'];
   if (o.lumiere && garde !== 'rien') r = [...r.filter((x) => !['gauche', 'bras', 'joug', 'brouette'].includes(OBJETS[x].place)), o.lumiere];
   return r;
 }
 
-const ECUME = 'rgba(238,248,252,';
 
 /** L'eau du gué autour des jambes : un rond qui s'élargit à chaque pas, un sillage, quelques gouttes. */
 function remous(c: Scene): void {
@@ -471,11 +488,19 @@ function objet(c: Scene, o: Objet): void {
   ctx.globalAlpha = alpha;
 }
 
+/** Peint un objet, dans la matière de l'outil si c'en est un. */
+function peindreObjet(c: Scene, o: Objet, k: number): void {
+  const b = c.b;
+  if (c.qualite && OUTILS_A_QUALITE.has(o)) b.outil = matiereOutil(o, c.qualite);
+  OBJETS[o].dessin(b, k, c.a.graine, c.nuit);
+  delete b.outil;
+}
+
 function objetPlein(c: Scene, o: Objet, grosseur: number): void {
   const f = OBJETS[o];
   const p = PLACES[f.place];
   const { s, a } = c;
-  if (c.pose === 'donner' || c.pose === 'recevoir') return dans(c.b, s.dx + 0.03, c.pose === 'donner' ? s.dy : (s.dy + s.gy) / 2, 0, () => f.dessin(c.b, 1, a.graine, c.nuit), 0.9);
+  if (c.pose === 'donner' || c.pose === 'recevoir') return dans(c.b, s.dx + 0.03, c.pose === 'donner' ? s.dy : (s.dy + s.gy) / 2, 0, () => peindreObjet(c, o, 1), 0.9);
   let x = p.x;
   let y = p.y;
   let u = p.a;
@@ -493,22 +518,124 @@ function objetPlein(c: Scene, o: Objet, grosseur: number): void {
     y = (s.gy + s.dy) / 2;
   } else if (p.d && !p.g) [x, y] = [s.dx, s.dy];
   else if (p.g && !p.d && f.place !== 'semence') [x, y] = [s.gx, s.gy];
-  dans(c.b, x, y, u, () => f.dessin(c.b, 1, a.graine, c.nuit), grosseur);
+  dans(c.b, x, y, u, () => peindreObjet(c, o, 1), grosseur);
 }
 
 function outilEnMain(c: Scene): void {
   const { s, b } = c;
-  dans(b, s.ux, s.uy, s.ua, () => OBJETS[c.outil!].dessin(b, s.uk, c.a.graine, c.nuit));
+  dans(b, s.ux, s.uy, s.ua, () => peindreObjet(c, c.outil!, s.uk));
 }
 
 /** Petits riens qui accompagnent le geste : écuelle, gobelet, copeaux, graines, étincelles, buée. */
+/** Gestes dont l'accessoire de dessous reste dans la main, avec ou sans meuble. */
+const TENUS: ReadonlySet<Pose> = new Set<Pose>(['mener_bete', 'cavalier', 'monter_en_selle', 'petrir', 'couvrir_toit', 'pecher_ligne', 'pecher_assis', 'ferrer', 'poser_collet', 'relever_collet']);
+
 function accessoires(c: Scene, dessus: boolean): void {
-  if (c.fondu <= 0.02 || (!dessus && !c.seul)) return;
+  if (c.fondu <= 0.02 || (!dessus && !c.seul && !TENUS.has(c.pose))) return;
   const { ctx } = c.b;
   const alpha = ctx.globalAlpha;
   ctx.globalAlpha = alpha * c.fondu;
   peindreAccessoires(c, dessus);
   ctx.globalAlpha = alpha;
+}
+
+const TERRE_NOIRE = teinte('#4a3020');
+function tasDeTerre(b: Pinceau, x: number, y: number, r: number): void {
+  piece(b, [[x + r, y], [x + r * 0.75, y + r * 0.7], [x, y + r * 1.02], [x - r * 0.8, y + r * 0.62], [x - r * 1.02, y - r * 0.1], [x - r * 0.6, y - r * 0.82], [x + r * 0.15, y - r], [x + r * 0.8, y - r * 0.6]], M.terre, 1);
+  // Des mottes, plus claires vers le haut du tas.
+  for (const [u, v, k, a] of [[0.45, 0.4, 0.42, 0.5], [-0.5, 0.25, 0.46, 2], [0.1, -0.45, 0.5, 1.1], [-0.05, 0.05, 0.4, 0.2]] as const) piece(b, rond(x + u * r, y + v * r, k * r, k * r * 0.78, a, 5), M.terre, 1, b.ep * 0.55);
+  points(b, [[x + r * 1.15, y + r * 0.5], [x - r * 1.05, y - r * 0.7], [x - r * 0.6, y + r * 1.1]], 0.016, M.terre.o);
+}
+
+/** Bout de la gaule, dans le repère du corps. */
+const boutDeGaule = (s: Squelette): P => [s.ux + 0.5 * s.uk * Math.cos(s.ua), s.uy + 0.5 * s.uk * Math.sin(s.ua)];
+const FILIN = 'rgba(250,246,230,0.95)';
+/** La gaule, le fil et le bouchon. Le bouchon flotte à 0,9 m environ devant le pêcheur. */
+function gauleEtLigne(c: Scene): void {
+  const { b, s, t, pose } = c;
+  const [x, y] = boutDeGaule(s);
+  dans(b, s.ux, s.uy, s.ua, () => {
+    tige(b, [[-0.17, 0], [0.22 * s.uk, 0]], 0.032, M.manchePale);
+    tige(b, [[0.22 * s.uk, 0], [0.5 * s.uk, 0]], 0.018, M.manchePale);
+  });
+  if (pose === 'ferrer') return;
+  const secousse = cloche(0.3, 0.33, 0.49, 0.54, t);
+  const fx = 0.69 - 0.02 * secousse;
+  const fy = 0.1;
+  // Ronds dans l'eau autour du bouchon.
+  for (const k of [0, 0.5]) {
+    const u = (t * 2 + k) % 1;
+    b.ctx.beginPath();
+    b.ctx.arc(fx, fy, 0.02 + 0.045 * u, 0, 7);
+    b.ctx.strokeStyle = `${ECUME}${(0.45 + 0.5 * secousse) * (1 - u)})`;
+    b.ctx.lineWidth = 0.013;
+    b.ctx.stroke();
+  }
+  traits(b, [[x, y, (x + fx) / 2 + 0.01, (y + fy) / 2 + 0.05 * (1 - secousse), fx, fy]], FILIN, 0.01);
+  points(b, [[fx, fy]], 0.027, ENCRE);
+  points(b, [[fx, fy]], 0.019, M.rouge.m);
+  points(b, [[fx - 0.004, fy - 0.005]], 0.008, '#fff6e0');
+}
+/** Le poisson jaillit de l'eau au bout du fil, frétille, et finit dans la main gauche. */
+function poissonFerre(c: Scene): void {
+  const { b, s, t } = c;
+  if (t < 0.16) return;
+  const [x, y] = boutDeGaule(s);
+  const sort = lisse(Math.min(1, Math.max(0, (t - 0.16) / 0.26)));
+  const prend = lisse(Math.min(1, Math.max(0, (t - 0.6) / 0.32)));
+  const px = 0.67 + (0.5 - 0.67) * sort + (s.gx + 0.05 - 0.5) * prend;
+  const py = 0.1 + (-0.08 - 0.1) * sort + (s.gy - 0.02 + 0.08) * prend;
+  if (t < 0.45) {
+    const u = (t - 0.16) / 0.29;
+    b.ctx.beginPath();
+    b.ctx.arc(0.67, 0.1, 0.03 + 0.05 * u, 0, 7);
+    b.ctx.strokeStyle = `${ECUME}${0.95 * (1 - u)})`;
+    b.ctx.lineWidth = 0.02;
+    b.ctx.stroke();
+    points(b, [[0.7, 0.02 - 0.06 * u], [0.65, 0.18 + 0.06 * u], [0.6, 0.08 - 0.08 * u]], 0.014, `${ECUME}${0.95 * (1 - u)})`);
+  }
+  traits(b, [[x, y, (x + px) / 2, (y + py) / 2 + 0.02, px, py]], FILIN, 0.011);
+  dans(b, px, py, -0.5 + 0.5 * Math.sin(t * 60) * (1 - prend), () => {
+    piece(b, [[0.13, 0], [0.06, 0.05], [-0.06, 0.035], [-0.12, 0.012], [-0.18, 0.06], [-0.165, 0], [-0.18, -0.06], [-0.12, -0.012], [-0.06, -0.035], [0.06, -0.05]], ARGENT, 1);
+    points(b, [[0.085, -0.012]], 0.01, ENCRE);
+  });
+  if (prend > 0.7) piece(b, rond(s.gx, s.gy, 0.036), c.main, 0.7, b.ep * 0.9);
+}
+const ARGENT = teinte('#9db6c4');
+
+/** Deux piquets, le nœud coulant ; et la prise, quand on le relève. */
+function collet(c: Scene): void {
+  const { b, s, t, pose } = c;
+  if (c.seul) for (const q of [-1, 1]) piece(b, rond(0.58, q * 0.21, 0.032), M.manchePale, 0.8);
+  const noeud = (x: number, rx: number, ry: number): void => {
+    for (const [couleur, w] of [[ENCRE, 0.03], ['#d9b878', 0.015]] as const) {
+      b.ctx.beginPath();
+      b.ctx.ellipse(x, 0, rx, ry, 0, 0, 7);
+      b.ctx.moveTo(x, -ry);
+      b.ctx.lineTo(0.58, -0.21);
+      b.ctx.moveTo(x, ry);
+      b.ctx.lineTo(0.58, 0.21);
+      b.ctx.strokeStyle = couleur;
+      b.ctx.lineWidth = w;
+      b.ctx.stroke();
+    }
+  };
+  if (pose === 'poser_collet') return noeud(0.53, 0.03 + 0.03 * Math.min(1, s.dy / 0.13), Math.max(0.03, s.dy - 0.03));
+  if (c.seul) dans(b, 0.6, 0.12, -1.75 + 0.03 * Math.sin(18.85 * t), () => OBJETS.lapin.dessin(b, 1, 0, 0), 1.05);
+  if (t < 0.8) noeud(0.52, 0.03, 0.05);
+}
+
+/** Ce qui saute au choc : copeaux, éclats de pierre ou étincelles. */
+function eclats(c: Scene, choc: number, x0: number): void {
+  const g: P[] = [];
+  for (let i = 0; i < 6; i++) {
+    const u = -1.3 + i * 0.52;
+    const r = 0.05 + 0.12 * choc * (0.6 + 0.4 * ((i * 0.618) % 1));
+    g.push([x0 + Math.cos(u) * r * 0.7, 0.02 + Math.sin(u) * r]);
+  }
+  const col = c.pose === 'piocher' || c.pose === 'tailler_pierre' ? M.pierre.c : c.pose === 'marteler' && c.a.role === 'forgeron' ? '#ffd35a' : M.aubier.c;
+  points(c.b, g, 0.022 * (1 - 0.6 * choc) + 0.006, ENCRE);
+  points(c.b, g, 0.018 * (1 - 0.6 * choc), col);
 }
 
 function peindreAccessoires(c: Scene, dessus: boolean): void {
@@ -548,6 +675,63 @@ function peindreAccessoires(c: Scene, dessus: boolean): void {
       piece(b, plaque(0.46, 0, 0.26, 0.5), M.lin, 0.2);
       piece(b, plaque(0.4, 0, 0.13, 0.5), M.bleu, 0.3, b.ep * 0.5);
       traits(b, [[0.36, -0.2, 0.36, 0.2], [0.41, -0.2, 0.41, 0.2]], M.paille.c, 0.018);
+    } else if (pose === 'pecher_ligne' || pose === 'pecher_assis' || pose === 'ferrer') {
+      gauleEtLigne(c);
+    } else if (pose === 'poser_collet' || pose === 'relever_collet') {
+      collet(c);
+    } else if (pose === 'creuser_pelle') {
+      // Le trou devant, le tas à gauche.
+      piece(b, [[0.68, 0], [0.64, 0.15], [0.52, 0.19], [0.4, 0.12], [0.37, -0.02], [0.41, -0.16], [0.54, -0.2], [0.64, -0.13]], TERRE_NOIRE, 0);
+      traits(b, [[0.44, -0.1, 0.55, -0.15, 0.65, -0.08]], M.terre.c, 0.02);
+      tasDeTerre(b, 0.16, -0.535, 0.185);
+    } else if (pose === 'remblayer') {
+      const k = cloche(0.02, 0.32, 0.42, 0.56, t);
+      aplat(b, rond(0.565, 0, 0.125, 0.23), M.terre.m);
+      traits(b, [[0.55, -0.15, 0.6, -0.05], [0.63, 0.04, 0.6, 0.14], [0.64, -0.1, 0.66, -0.02]], M.terre.t, 0.014);
+      const reste = t < 0.5 ? 1 : Math.max(0, 1 - (t - 0.5) / 0.4);
+      if (reste > 0.05) tasDeTerre(b, 0.49 + 0.08 * k, -0.02, 0.13 * (0.35 + 0.65 * reste));
+    } else if (pose === 'arroser') {
+      // La terre mouillée et deux jeunes plants.
+      aplat(b, rond(0.6, 0.1, 0.12, 0.16), 'rgba(70,46,34,0.6)');
+      for (const y of [0.0, 0.2]) for (const u of [0, 1.26, 2.5, 3.8, 5]) piece(b, rond(0.61 + 0.045 * Math.cos(u), y + 0.045 * Math.sin(u), 0.042, 0.02, u, 6), M.verdure, 0.8, b.ep * 0.6);
+    } else if (pose === 'couvrir_toit') {
+      // La botte glisse à sa place, le chaume dans le sens de la pente.
+      const k = lisse(Math.min(1, t / 0.28)) * (1 - lisse(Math.max(0, (t - 0.94) / 0.06)));
+      dans(b, 0.36 + 0.12 * k, 0, 0, () => {
+        piece(b, [[0.2, -0.13], [0.22, 0], [0.2, 0.13], [0, 0.12], [-0.2, 0.19], [-0.24, 0.06], [-0.22, -0.07], [-0.19, -0.19], [0, -0.12]], M.paille, 0.7);
+        const l: number[][] = [];
+        for (let i = -4; i <= 4; i++) l.push([0.18, i * 0.027, 0, i * 0.025, -0.19 + (i % 2) * 0.02, i * 0.036]);
+        traits(b, l, M.paille.t, 0.009);
+        if (t > 0.5 && t < 0.97) traits(b, [[0.03, -0.12, 0.045, 0, 0.03, 0.12]], '#7a4b2c', 0.028);
+      });
+    } else if (pose === 'clouer_charpente') {
+      // Le chevron posé en travers, et son clou.
+      tige(b, [[0.47, -0.36], [0.47, 0.36]], 0.1, M.aubier, { plat: true });
+      points(b, [[0.45, -0.02]], 0.017, M.ferNoir.o);
+    } else if (pose === 'tailler_pierre') {
+      piece(b, plaque(0.5, 0.0, 0.3, 0.42, 0.04), M.pierre, 0.5);
+      traits(b, [[0.43, 0.08, 0.5, 0.13], [0.55, -0.1, 0.6, -0.04], [0.42, -0.14, 0.47, -0.11], [0.57, 0.1, 0.6, 0.15]], M.pierre.t, 0.012);
+    } else if (pose === 'gacher_torchis') {
+      const v = 0.012 * Math.sin(6.283 * t);
+      piece(b, [[0.72, 0], [0.66, 0.2], [0.49, 0.29 + v], [0.31, 0.2], [0.27, 0], [0.31, -0.21], [0.49, -0.28 - v], [0.66, -0.2]], TORCHIS, 0.3);
+      traits(b, [[0.36, -0.12, 0.44, -0.08], [0.55, 0.16, 0.63, 0.12], [0.5, -0.18, 0.56, -0.22], [0.4, 0.14, 0.45, 0.2], [0.62, -0.06, 0.68, 0], [0.6, -0.14, 0.62, -0.08]], M.paille.c, 0.014);
+    } else if (pose === 'maconner') {
+      // Une assise de mur, et le lit de mortier frais.
+      for (const [y, l] of [[-0.29, 0.2], [0.27, 0.24]] as const) piece(b, plaque(0.5, y, 0.24, l), M.pierre, 0.6);
+      piece(b, plaque(0.5, -0.01, 0.2, 0.31), M.mortier, 0.3, b.ep * 0.6);
+    } else if (pose === 'mener_bete') {
+      tige(b, [[s.dx + 0.05, s.dy - 0.01], [-0.4, 0.37 + 0.02 * Math.sin(6.283 * t)], [-0.69, 0.24]], 0.022, M.jute, { ep: b.ep * 0.7 });
+    } else if (pose === 'cavalier' || (pose === 'monter_en_selle' && t > 0.86)) {
+      for (const q of [-1, 1]) tige(b, [[q < 0 ? s.gx : s.dx, q < 0 ? s.gy : s.dy], [0.5, q * (0.075 + 0.012 * Math.sin(12.566 * t))], [0.735, q * 0.08]], 0.015, M.cuir, { ep: b.ep * 0.6 });
+    } else if (pose === 'petrir') {
+      if (c.seul) {
+        piece(b, plaque(0.47, 0, 0.34, 0.62), M.manchePale, 0.3);
+        points(b, [[0.36, 0.22], [0.42, 0.25], [0.55, -0.23], [0.5, -0.26], [0.58, 0.2]], 0.02, FARINE);
+      }
+      // La pâte s'allonge quand on pousse.
+      const v = Math.sin(6.283 * t);
+      piece(b, rond(0.44 + 0.015 * v, 0, 0.1 + 0.025 * v, 0.15 - 0.02 * v), PATE, 0.9);
+      traits(b, [[0.42, -0.08, 0.45 + 0.02 * v, 0, 0.42, 0.08]], PATE.t, 0.012);
     }
     return;
   }
@@ -566,6 +750,59 @@ function peindreAccessoires(c: Scene, dessus: boolean): void {
     tige(b, [[s.dx, s.dy], [0.44, 0.0]], 0.024, M.manchePale, { ep: b.ep * 0.8 });
     const k = (t * 1.5) % 1;
     points(b, [[0.5 + 0.08 * k, -0.06 - 0.05 * k]], 0.035 + 0.04 * k, `rgba(255,255,255,${0.4 * (1 - k)})`);
+  } else if (pose === 'tailler_pierre') {
+    // Le ciseau, tenu de biais.
+    dans(b, s.gx, s.gy, 0.35, () => tige(b, [[-0.04, 0], [0.11, 0]], 0.024, M.fer));
+    if (choc >= 0) eclats(c, choc, 0.5);
+  } else if (pose === 'maconner') {
+    // La pierre suit la main jusqu'à sa place, où elle reste ; elle se fond ensuite dans l'assise.
+    const reste = t < 0.6 ? 1 : 1 - lisse(Math.max(0, (t - 0.93) / 0.07));
+    const alpha = b.ctx.globalAlpha;
+    b.ctx.globalAlpha = alpha * reste * Math.min(1, t / 0.05);
+    dans(b, t < 0.6 ? s.gx + 0.08 : 0.48, t < 0.6 ? s.gy + 0.05 : -0.01, 0.06, () => piece(b, plaque(0, 0, 0.2, 0.24), M.pierre, 0.6));
+    b.ctx.globalAlpha = alpha;
+    if (t < 0.88) piece(b, rond(s.gx, s.gy, 0.036), c.main, 0.7, b.ep * 0.9);
+    if (t < 0.52 || t > 0.95) dans(b, s.dx, s.dy, -0.5, () => {
+      piece(b, [[0.18, 0], [0.09, 0.055], [0.04, 0], [0.09, -0.055]], M.fer, 0.6, b.ep * 0.8);
+      tige(b, [[-0.05, 0], [0.04, 0]], 0.03, M.manche);
+    });
+  } else if (pose === 'ferrer') {
+    poissonFerre(c);
+  } else if (pose === 'creuser_pelle' || (pose === 'remblayer' && t < 0.42)) {
+    // La motte sur le fer, puis les miettes qui volent.
+    const charge = pose === 'remblayer' ? 0 : cloche(0.3, 0.38, 0.56, 0.64, t);
+    if (charge > 0.05) dans(b, s.ux, s.uy, s.ua, () => piece(b, rond(0.46 * s.uk + 0.08, 0, 0.085 * charge, 0.07 * charge), M.terre, 0.9));
+    const vol = pose === 'creuser_pelle' && t > 0.56 && t < 0.72 ? (t - 0.56) / 0.16 : -1;
+    if (vol >= 0) points(b, [[0.2, -0.42 - 0.14 * vol], [0.12, -0.45 - 0.17 * vol], [0.25, -0.5 - 0.12 * vol], [0.17, -0.38 - 0.2 * vol]], 0.02, M.terre.o);
+  } else if (pose === 'arroser') {
+    // Le seau basculé, et le filet d'eau qui en tombe.
+    const v = 0.012 * Math.sin(18.85 * t);
+    piece(b, [[0.47, 0.03 + v], [0.5, 0.1], [0.47, 0.17 - v], [0.56, 0.18], [0.63, 0.1 + v], [0.56, 0.02]], M.eau, 0.8, 0);
+    traits(b, [[0.42, 0.07, 0.52, 0.07 + v, 0.6, 0.05], [0.42, 0.13, 0.52, 0.13 - v, 0.61, 0.15]], 'rgba(235,248,255,0.9)', 0.013);
+    points(b, [[0.64, 0.02 + v], [0.67, 0.12], [0.63, 0.2 - v], [0.55, -0.02]], 0.012, 'rgba(225,244,252,0.95)');
+    dans(b, 0.34, 0.1, 0, () => {
+      piece(b, [[0.11, -0.09], [0.13, 0], [0.11, 0.09], [-0.06, 0.1], [-0.12, 0.05], [-0.12, -0.05], [-0.06, -0.1]], M.manchePale, 0.8);
+      piece(b, rond(0.1, 0, 0.032, 0.082), M.eau, 0.4, b.ep * 0.7);
+      traits(b, [[-0.05, -0.09, -0.065, 0, -0.05, 0.09]], M.ferNoir.m, 0.018);
+    });
+    points(b, [[s.gx, s.gy], [s.dx, s.dy]], 0.034, c.main.m);
+  } else if (pose === 'puiser_riviere') {
+    const x = s.gx + 0.05;
+    const fond = cloche(0.12, 0.28, 0.58, 0.72, t);
+    const plein = t > 0.4 && t < 0.99;
+    if (fond > 0.02) for (const k of [0, 0.5]) {
+      const u = (t * 2.5 + k) % 1;
+      b.ctx.beginPath();
+      b.ctx.ellipse(x, 0, 0.13 + 0.1 * u, 0.13 + 0.12 * u, 0, 0, 7);
+      b.ctx.strokeStyle = `${ECUME}${0.8 * fond * (1 - u)})`;
+      b.ctx.lineWidth = 0.02;
+      b.ctx.stroke();
+    }
+    dans(b, x, 0, 0, () => OBJETS[plein ? 'seau' : 'seau_vide'].dessin(b, 1, 0, 0));
+    if (t > 0.72 && t < 0.95) points(b, [[x + 0.02, 0.15], [x + 0.09, -0.13], [x - 0.07, -0.14]], 0.013, `${ECUME}0.95)`);
+    for (const [hx, hy] of [[s.gx, s.gy], [s.dx, s.dy]] as const) piece(b, rond(hx, hy, 0.036), c.main, 0.7, b.ep * 0.9);
+  } else if (pose === 'petrir') {
+    points(b, [[0.3, 0.17], [0.27, -0.16]], 0.016, FARINE);
   } else if (pose === 'scier') {
     dans(b, s.dx, s.dy, -0.12, () => {
       piece(b, [[0.06, -0.05], [0.4, -0.02], [0.41, 0.015], [0.08, 0.055]], M.fer, 0.5);
@@ -594,17 +831,8 @@ function peindreAccessoires(c: Scene, dessus: boolean): void {
       g.push([Math.cos(u) * r, Math.sin(u) * r]);
     }
     points(b, g, 0.0125, M.paille.c);
-  } else if (choc >= 0 && (pose === 'bucheronner' || pose === 'piocher' || pose === 'marteler')) {
-    const x0 = pose === 'marteler' ? 0.5 : 0.62;
-    const g: P[] = [];
-    for (let i = 0; i < 6; i++) {
-      const u = -1.3 + i * 0.52;
-      const r = 0.05 + 0.12 * choc * (0.6 + 0.4 * ((i * 0.618) % 1));
-      g.push([x0 + Math.cos(u) * r * 0.7, 0.02 + Math.sin(u) * r]);
-    }
-    const col = pose === 'bucheronner' ? M.aubier.c : pose === 'piocher' ? M.pierre.c : c.a.role === 'forgeron' ? '#ffd35a' : M.aubier.c;
-    points(b, g, 0.022 * (1 - 0.6 * choc) + 0.006, ENCRE);
-    points(b, g, 0.018 * (1 - 0.6 * choc), col);
+  } else if (choc >= 0 && (pose === 'clouer_charpente' || pose === 'bucheronner' || pose === 'piocher' || pose === 'marteler')) {
+    eclats(c, choc, pose === 'marteler' || pose === 'clouer_charpente' ? 0.5 : 0.62);
   } else if (pose === 'becher' && s.uk > 0.75) {
     dans(b, s.ux, s.uy, s.ua, () => piece(b, rond(0.5 * s.uk + 0.08, 0, 0.075, 0.06), M.terre, 0.9));
   } else if (pose === 'grelotter') {
@@ -726,12 +954,15 @@ const HAUTEUR = 0.62;
 /** Forme de l'ombre portée, en couleur opaque quelconque, comme `ObjetScene.dessinerOmbre`. */
 export function ombrePersonne(ctx: Ctx, p: Personne, env: Env, o: OptionsPersonne = {}): void {
   const c = preparer(ctx, p, o);
-  const { a, s } = c;
+  const { a, s, pose } = c;
   const u = (o.angle ?? 0) + s.rot;
   const v = tourner({ x: env.ombre.dx, y: env.ombre.dy }, -u);
   const local: Env = { ...env, ombre: { ...env.ombre, dx: v.x, dy: v.y } };
   const poly = (pts: readonly P[]): Vec[] => pts.map(([x, y]) => ({ x, y }));
+  // En selle, l'ombre du cavalier tombe du haut de la bête : elle s'écarte d'autant.
+  const monte = pose === 'cavalier' ? 1 : pose === 'monter_en_selle' ? lisse(Math.min(1, c.t)) : 0;
   dansCorps(ctx, null, a, s, o, () => {
+    if (monte) ctx.translate(v.x * 0.55 * monte, v.y * 0.55 * monte);
     if (c.objets.includes('brouette')) ctx.translate(-0.22, 0);
     if (s.couche) {
       ombreVolume(ctx, poly(rond((s.x + s.hx) / 2, s.hy, 0.32, 0.2)), 0.16, local);

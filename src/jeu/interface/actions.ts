@@ -10,8 +10,8 @@ import type { Vec } from '../../rendu/contrat';
 import type { Cible, CibleMur } from '../contrat';
 import { QUART, changerModele, modelesDe, tournerDe } from './edition';
 import type { NomIcone } from './icones';
-import { OUVRIERS_ET_MARCHAND } from './ajouts';
-import { BABILLARD, peutDeplacerMaison } from './lectures';
+import { resteCaravane } from './caravane';
+import { peutDeplacerMaison } from './lectures';
 import { direNature } from './nature';
 import type { ModeSol } from './outils/brosse';
 import { estAccroche, estMural } from './outils/mural';
@@ -64,8 +64,25 @@ function copier(s: Session, r: ResultatDetaille): void {
   else camera.recadrer(b, { marge: 1 });
 }
 
-/** Nom de ce qui est choisi, et ses boutons. */
+/** Sur un téléphone, au plus cinq boutons, Retour et Plus compris : le reste passe derrière « Plus », ce qui sert le moins d'abord. */
+const BOUTONS_MAX = 5;
+const MOINS_UTILES = ['dupliquer', 'toit', 'mur', 'couper', 'libre'];
+function alleger(actions: readonly Action[]): Action[] {
+  const l = [...actions];
+  const cacher = (i: number): void => { l[i] = { ...l[i]!, second: true }; };
+  while (1 + l.filter((x) => !x.second).length + Number(l.some((x) => x.second)) > BOUTONS_MAX) {
+    const utile = MOINS_UTILES.map((id) => l.findIndex((x) => x.id === id && !x.second)).find((i) => i >= 0) ?? l.map((x) => !x.second && !x.danger && !x.principal).lastIndexOf(true);
+    if (utile < 0) break;
+    cacher(utile);
+  }
+  return l;
+}
+/** Nom de ce qui est choisi, et ses boutons. L'Atelier les montre tous. */
 export function contexte(s: Session): { titre: string; actions: Action[] } {
+  const c = composer(s);
+  return s.vit && s.selection.cible && !s.main && !s.trace.questions.length ? { ...c, actions: alleger(c.actions) } : c;
+}
+function composer(s: Session): { titre: string; actions: Action[] } {
   const { etat } = s.partie;
   const c = s.selection.cible;
   const a = (id: string, libelle: string, icone: NomIcone, faire: () => void, plus: Partial<Action> = {}): Action => ({ id, libelle, icone, faire, ...plus });
@@ -141,13 +158,16 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
       const e = etat.exterieurs.find((x) => x.id === c.exterieurId);
       const f = e && ficheExterieur(e.type);
       if (!e || !f) return { titre: '', actions: [] };
+      const chariot = s.vit && e.id === etat.simulation?.caravane?.objetId;
       return {
-        titre: nomComplet(f.nom, f.modeles[e.modele]?.nom),
-        actions: [
+        titre: chariot ? 'Ma caravane' : nomComplet(f.nom, f.modeles[e.modele]?.nom),
+        actions: chariot ? [
+          a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART)),
+          a('supprimer', 'Enlever', 'supprimer', () => { if (s.appliquer(supprimerExterieur(etat, e.id))) s.avis(resteCaravane(etat) ? 'La caravane est enlevée. Ses pièces restent à toi : elles serviront quand même.' : 'La caravane est enlevée.'); }, { danger: true }),
+        ] : [
           ...plume(c),
           a('modele', 'Modèle suivant', 'modele', () => changerModele(s, 1)),
           ...(estAccroche(etat, c) ? [] : [a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART))]),
-          ...(OUVRIERS_ET_MARCHAND && e.type === BABILLARD.type ? [tiroir('teinte', 'Couleur', 'teinte')] : []),
           a('dupliquer', 'Dupliquer', 'dupliquer', () => copier(s, dupliquerExterieur(etat, e.id))),
           a('supprimer', 'Supprimer', 'supprimer', () => s.appliquer(supprimerExterieur(etat, e.id)), { danger: true }),
         ],
@@ -202,15 +222,27 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
       const { partie } = s.selection;
       if (partie) return partie.genre === 'coin' ? menuCoin(s, a, partie) : menuMur(s, a, partie, tiroir('mur', 'Matériau', 'mur'));
       const libres = !m.pieces.length;
+      const modifier = a('modifier', 'Modifier', 'tracer', () => {
+        s.changerOutil('batir');
+        s.actionsOutil = true;
+        s.selection.choisir({ genre: 'maison', maisonId: m.id });
+      });
+      // Bâtie, elle ne se déplace ni ne tourne : on ne propose que ce qui peut réussir.
+      if (s.vit && !libres && !peutDeplacerMaison(etat, m.id).possible) return {
+        titre: direPieces(nombrePieces(etat, m.id), nombreHalles(etat, m.id)),
+        actions: [
+          ...(s.maisonEntiere || s.outil !== 'batir' ? [modifier] : [arme('porte', 'Porte'), arme('fenetre', 'Fenêtre')]),
+          a('supprimer', 'Démolir', 'supprimer', () => s.appliquer(supprimerMaison(etat, m.id)), { danger: true }),
+          { ...tiroir('mur', 'Murs', 'mur'), second: true }, { ...tiroir('toit', 'Toit', 'toit'), second: true }, { ...tiroir('battants', 'Portes et volets', 'porte'), second: true },
+          a('garder', 'Garder le plan', 'enregistrer', () => s.garderPlan(m.id), { second: true }),
+          a('dupliquer', 'Rebâtir la même ailleurs', 'dupliquer', () => copier(s, dupliquerMaison(etat, m.id)), { second: true }),
+        ],
+      };
       return {
         titre: libres ? (m.souvenirs?.length ? 'Maison ouverte' : 'Murs libres') : direPieces(nombrePieces(etat, m.id), nombreHalles(etat, m.id)),
         actions: [
           s.maisonEntiere || s.outil !== 'batir'
-            ? a('modifier', 'Modifier', 'tracer', () => {
-              s.changerOutil('batir');
-              s.actionsOutil = true;
-              s.selection.choisir({ genre: 'maison', maisonId: m.id });
-            })
+            ? modifier
             : a('entiere', 'Déplacer', 'main', () => {
               const p = peutDeplacerMaison(etat, m.id);
               if (!p.possible) return s.avis(p.raison!, 'limite', true);
@@ -246,8 +278,8 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
           { ...tiroir('battants', 'Portes et volets', 'porte'), second: true },
           // Une pièce parmi d'autres s'enlève en supprimant ses murs ; une maison d'une seule pièce, d'un bouton.
           ...(seule ? [
-            a('dupliquer', 'Dupliquer', 'dupliquer', () => copier(s, dupliquerMaison(etat, m.id)), { second: true }),
-            a('supprimer', 'Supprimer', 'supprimer', () => s.appliquer(supprimerMaison(etat, m.id)), { danger: true, second: true }),
+            a('dupliquer', s.vit ? 'Rebâtir la même ailleurs' : 'Dupliquer', 'dupliquer', () => copier(s, dupliquerMaison(etat, m.id)), { second: true }),
+            a('supprimer', s.vit ? 'Démolir' : 'Supprimer', 'supprimer', () => s.appliquer(supprimerMaison(etat, m.id)), { danger: true, second: true }),
           ] : []),
         ],
       };

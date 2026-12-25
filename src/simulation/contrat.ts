@@ -1,9 +1,15 @@
 import type { IdFinition } from '../donnees/finitions';
+import type { Metal } from '../donnees/legendes';
 import type { IdMetier } from '../donnees/metiers';
 import type { IdRessource } from '../donnees/ressources';
 import type { Masque, MeublePose } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import type { Motif } from './chemin';
+import type { Terrassement } from './terrassement-etat';
+import type { EtatPeche, EtatUsure } from './contrat-nature';
+export type * from './contrat-nature';
+import type { Cuisine } from './cuisine-etat';
+import type { EtatOutils } from './outils-etat';
 
 /**
  * CONTRAT DE LA SIMULATION (étape 3) : ce que l'état du jeu retient des gens, des stocks et du travail.
@@ -169,6 +175,30 @@ export interface Venue {
   motif?: string;
 }
 
+/** Le rôle tenu dans un ouvrage à plusieurs (`donnees/postes.ts`). */
+export interface PosteTenu {
+  /** Travail et étape où il vaut. */
+  cle: string;
+  role: string;
+  /** Allées et venues déjà faites (`navette`). */
+  tour?: number;
+}
+/** Quelqu'un en hauteur. */
+export interface Perche {
+  ou: 'echelle' | 'toit' | 'echafaudage';
+  /** Où il s'arrête une fois monté. */
+  but: 'echelle' | 'toit' | 'echafaudage';
+  x: number;
+  y: number;
+  /** Part de l'échelle gravie, 0..1. */
+  t: number;
+  /** Hauteur de l'endroit où il travaille (m). */
+  h: number;
+  pied: Vec;
+  tete: Vec;
+  /** Où il va là-haut ; null : il redescend. */
+  vers: Vec | null;
+}
 export interface Personne {
   id: string;
   nom: string;
@@ -197,6 +227,10 @@ export interface Personne {
   sillage?: { depart: Vec; points: readonly Vec[]; fin: Vec };
   /** Son chemin enjambe une clôture basse, faute de mieux. */
   enjambe?: true;
+  /** Ce qu'il fait parmi ceux du même ouvrage. */
+  poste?: PosteTenu;
+  /** Il est monté : `x`, `y` restent au pied de l'échelle, le voici là-haut. */
+  perche?: Perche;
   /** Minutes passées à attendre son tour devant une porte. */
   file?: number;
   /** Mètres parcourus (repart de zéro tous les mille) : pour que les jambes suivent le sol. */
@@ -307,6 +341,14 @@ export interface SolBati {
   enTrop?: number;
 }
 export type FormeRoche = 'carriere' | 'galerie' | 'salle';
+/** Un ouvrage pour le four à soufflets. */
+export type OuvrageLegende = { genre: 'four' } | { genre: 'fondre' | 'outil'; metal: Metal } | { genre: 'finition'; metal: Metal; meubleId: string } | { genre: 'objet'; objet: string };
+export interface CommandeLegende {
+  id: string;
+  quoi: OuvrageLegende;
+  /** Heures déjà faites. Dès la première, la matière est au feu : elle ne se reprend plus. */
+  fait: number;
+}
 /** Une case de montagne ouverte. */
 export interface CaseCreusee {
   x: number;
@@ -426,7 +468,7 @@ export interface Lettre {
   lue?: true;
 }
 
-export type GenreTache = 'arracher_souche' | 'abattre' | 'enlever_rocher' | 'deplacer_rocher' | 'debroussailler' | 'glaner' | 'prospecter';
+export type GenreTache = 'arracher_souche' | 'abattre' | 'enlever_rocher' | 'deplacer_rocher' | 'debroussailler' | 'glaner' | 'prospecter' | 'pecher' | 'poser_collet' | 'relever_collet' | 'reparer';
 /** Priorité donnée par le joueur : 1 basse, 2 normale, 3 haute. */
 export type Priorite = 1 | 2 | 3;
 
@@ -453,9 +495,15 @@ export interface Tache {
   fait: number;
   /** Ce que cela donnera. */
   produit: Contenu;
+  /** Pêche, collets, réparations (`nature.ts`) : le coin de berge, le collet, ou ce qu'on répare (« toit:<maison> », « cloture:<tracé> », « degat:<id> »). */
+  objetId?: string;
+  /** Réparation : ce qu'il faut en tout, et charges déjà prises à la réserve. */
+  besoin?: Contenu;
+  voyages?: number;
 }
 
-export type IdCulture = 'ble' | 'legumes';
+/** Le blé et les légumes de toujours ; les autres avec `activerCultures`. Fiches : `donnees/cultures.ts`. */
+export type IdCulture = 'ble' | 'legumes' | 'raves' | 'choux' | 'pois' | 'oignons' | 'seigle' | 'orge' | 'avoine' | 'herbes' | 'lin';
 export type PhaseParcelle = 'friche' | 'bechee' | 'pousse' | 'mure';
 /** Un champ redevenu friche : moissonné, tué par le gel, ou laissé mûr trop longtemps. */
 export type OrigineFriche = 'moisson' | 'gel' | 'perdue';
@@ -494,6 +542,12 @@ export interface Parcelle {
   herbes: number;
   /** Part de la récolte gardée malgré les mauvaises herbes et les oiseaux, 0..1. */
   soin: number;
+  /** Période sèche : 0..1, il jaunit. Absent : il a assez d'eau. */
+  soif?: number;
+  /** Pas jusqu'auquel la terre reste humide après un arrosage. */
+  arrose?: number;
+  /** Des pois y ont poussé avant : la terre est meilleure. */
+  engraissee?: true;
 }
 
 /** Arbre fruitier planté par le joueur. */
@@ -532,7 +586,7 @@ export interface EndroitRamasse {
 }
 
 /** Travaux dont le joueur règle l'importance d'un coup. */
-export type GenreTravail = GenreTache | 'becher' | 'semer' | 'desherber' | 'recolter' | 'cueillir' | 'creuser' | 'tailler' | 'scier' | 'ranger' | 'garnir_feu' | 'apporter_graines' | 'apporter_materiaux' | 'batir' | 'poser' | 'fabriquer_outil' | 'afficher' | 'lire_avis';
+export type GenreTravail = GenreTache | 'creuser_terre' | 'remblayer' | 'becher' | 'semer' | 'desherber' | 'recolter' | 'cueillir' | 'creuser' | 'tailler' | 'forger' | 'scier' | 'ranger' | 'garnir_feu' | 'apporter_graines' | 'apporter_materiaux' | 'batir' | 'poser' | 'fabriquer_outil' | 'forger_outil' | 'entretenir_outil' | 'afficher' | 'lire_avis' | 'cuisiner' | 'arroser';
 /** Pourquoi une ressource est entrée ou sortie : rien ne se crée ni ne disparaît autrement. */
 export type Cause = 'depart' | 'recolte' | 'fabrique' | 'rendu' | 'mange' | 'brule' | 'utilise' | 'use' | 'perdu' | 'vendu' | 'achete';
 
@@ -621,11 +675,33 @@ export interface Simulation {
     /** Partie tout juste relue : ces meubles sont à remettre. */
     readonly aRendre?: true;
   };
+  /** RÉGLAGE (`activerTerrassement`). Présent : on creuse et l'on remblaie la terre ; voici ce qui l'est (`terrassement-etat.ts`). */
+  terrassement?: Terrassement;
+  /** RÉGLAGE (`activerLegendes`). Présent : le mithril et la runite existent dans ce pays. */
+  legendes?: {
+    readonly four?: { readonly x: number; readonly y: number; /** Absent : on le bâtit encore. */ readonly fini?: true };
+    /** Dans l'ordre où on les fait. */
+    readonly commandes: readonly CommandeLegende[];
+    /** Outils en service, parmi les outils, et heures d'usage de celui qui est entamé. */
+    readonly outils: Readonly<Record<Metal, { readonly nombre: number; readonly usure: number }>>;
+    /** Meubles qui en portent les ferrures. */
+    readonly finitions: Readonly<Record<string, Metal>>;
+    /** Objets de prestige forgés, par identifiant de `PRESTIGE`. */
+    readonly objets: Readonly<Record<string, number>>;
+  };
   /** La caravane du départ, et ce qu'on en a pris. Absente : ce pays n'en a pas reçu. */
   caravane?: Caravane;
+  /** RÉGLAGE (`activerPeche`). Présent : on pêche à la ligne et l'on tend des collets. */
+  peche?: EtatPeche;
+  /** RÉGLAGE (`activerUsure`). Présent : les toits et les clôtures légères vieillissent, une tempête passe parfois. */
+  usure?: EtatUsure;
   /** RÉGLAGE (`activerMobilier`). Présent : on range, vend et achète des meubles, et voici ceux qui sont rangés. */
   ranges?: readonly MeubleRange[];
+  /** RÉGLAGE (`activerCultures`). Présent : cultures nouvelles, cuisine par paliers, périodes sèches et arrosage. */
+  cuisine?: Cuisine;
   chantiers: readonly Chantier[];
+  /** RÉGLAGE (`activerOutils`). Présent : hache, pelle, faux, pioche et marteau, un par un ; `outillage` ne sert plus qu'au sciage. */
+  outils?: EtatOutils;
   /** Outils de fortune, en bois, parmi les outils ; et heures d'usage de l'outil entamé de chaque sorte. */
   outillage: { fortune: number; usureFer: number; usureFortune: number; /** Heures déjà passées à tailler le prochain outil de bois. */ taille: number; /** Et à scier les prochaines planches. */ sciage?: number };
   /** Le jour où le joueur s'est installé (première maison couverte), et cette maison. Sert à la première lettre ; absent : pas encore, ou lettre reçue avant cette règle. */

@@ -8,9 +8,9 @@ import { createServer } from 'vite';
 const serveur = await createServer({ configFile: false, logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true } });
 try {
   const charger = (chemin) => serveur.ssrLoadModule(chemin);
-  const [eco, { RESSOURCES, GROUPES, TERRAINS }, { METIERS }, R, { MEUBLES }, { EXTERIEUR }, { MOBILIER }, { MURS, SOLS, TOITS }, { OUVERTURES }, { PLANS }, { NIVEAUX }, { FINITIONS }] = await Promise.all([
+  const [eco, { RESSOURCES, GROUPES, TERRAINS }, { METIERS }, R, { MEUBLES }, { EXTERIEUR }, { MOBILIER }, { MURS, SOLS, TOITS }, { OUVERTURES }, { PLANS }, { NIVEAUX }, { FINITIONS }, { PALIERS, materiauCaracteristique }] = await Promise.all([
     '/src/economie/index.ts', '/src/donnees/ressources.ts', '/src/donnees/metiers.ts', '/src/donnees/recettes.ts', '/src/donnees/meubles.ts',
-    '/src/donnees/exterieur.ts', '/src/donnees/mobilier.ts', '/src/donnees/materiaux.ts', '/src/donnees/ouvertures.ts', '/src/donnees/plans.ts', '/src/donnees/niveaux.ts', '/src/donnees/finitions.ts',
+    '/src/donnees/exterieur.ts', '/src/donnees/mobilier.ts', '/src/donnees/materiaux.ts', '/src/donnees/ouvertures.ts', '/src/donnees/plans.ts', '/src/donnees/niveaux.ts', '/src/donnees/finitions.ts', '/src/donnees/richesse.ts',
   ].map(charger));
   const { pieces, nombre, recetteEnClair, coutRessource, coutRecette, coutMeuble, coutExterieur, coutBijou, coutAmelioration, devisMaison, additionner, materiauxEnClair, joursEnClair, valeurDemolition } = eco;
 
@@ -68,6 +68,13 @@ try {
       tableau(['Ressource', 'Vient de', 'Niv.:', 'Prix d’achat:'], liste.map((r) => [`${r.nom} (${r.unite})`, 'Caravanes', r.niveau, pieces(r.cout)]));
     } else tableau(['Ressource', 'Niv.:', 'Valeur:'], liste.map((r) => [`${r.nom} (${r.unite})`, r.niveau, pieces(r.cout)]));
   }
+
+  // ------------------------------------------------------------ Richesse
+  ecrire('## Minerais, métaux et richesse', 'Plus une famille est riche, plus ses meubles demandent des matériaux rares. **Le bois, l’argile et la pierre suffisent pour vivre.** Un meuble ne demande jamais un matériau d’un rang plus haut que le sien : ce qu’on tire de la montagne décide donc de ce qu’on peut offrir. Le bronze se fond avec quatre parts de cuivre et une d’étain ; l’acier est du fer longtemps travaillé au charbon ; le grès et le calcaire viennent des carrières.');
+  const nomsDe = (l) => l.map((id) => RESSOURCES[id].nom.toLowerCase()).join(', ');
+  tableau(['Rang', 'Niveaux', 'Matériaux', 'Ce qu’on en fait'], PALIERS.map((p) => [p.nom, p.niveaux[0] === p.niveaux[1] ? p.niveaux[0] : `${p.niveaux[0]} à ${p.niveaux[1]}`, nomsDe(p.materiaux), p.usage]));
+  ecrire('Les meubles de chaque niveau, avec le matériau qui fait leur rang :');
+  tableau(['Niveau:', 'Meubles'], NIVEAUX.map((n) => [n.numero, Object.values(MEUBLES).filter((f) => f.niveau === n.numero).flatMap((f) => { const c = materiauCaracteristique(eco.recetteMeuble(f.id).materiaux); return c ? [`${f.nom.toLowerCase()} (${RESSOURCES[c.materiau].nom.toLowerCase()})`] : []; }).join(', ')]));
 
   // ------------------------------------------------------------ Chaînes
   ecrire('## Qui fabrique quoi', 'Ce qu’il faut pour obtenir chaque produit, et où il se fabrique.');

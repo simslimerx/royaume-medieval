@@ -341,7 +341,7 @@ L'état du jeu contient ce que le joueur VEUT (maisons tracées, meubles et obje
   3. **Première maison** (100 m²) : la première bâtie avec ses propres matériaux. Ni celle de l'installation, ni une maison montée avec la caravane.
 - **Ce qu'on voit.** Il sort de la brume, au bord du pays connu (180 m au plus), marche jusqu'au joueur, lui remet la lettre et repart par où il est venu.
   - Le joueur dort, ou il ne peut pas le joindre : il attend devant sa porte. Après 30 heures, il laisse la lettre et s'en va.
-  - La remise dure 12 minutes de jeu (2 s à ×1). Le joueur s'arrête, puis reprend ce qu'il faisait. `dessin` est prêt des deux côtés : poses `donner` et `recevoir`, même `phase`, `objetPorte: 'lettre'`, tournés l'un vers l'autre. Le moteur n'a rien de spécial à faire.
+  - La remise dure 6 minutes de jeu (2 s à ×1). Le joueur s'arrête, puis reprend ce qu'il faisait. `dessin` est prêt des deux côtés : poses `donner` et `recevoir`, même `phase`, `objetPorte: 'lettre'`, tournés l'un vers l'autre. Le moteur n'a rien de spécial à faire.
   - Phrases : « T’apporte une lettre », « T’attend avec une lettre », « Te remet une lettre », « S’en retourne ». `visite.etape` : `aller`, `remettre`, `repartir`.
 - La lettre n'est dans `lettres(etat)`, et le bon dans `terrainOffert`, qu'une fois le geste fini : c'est là que l'interface l'annonce. Avant, l'alerte `messager` dit qu'il arrive, avec l'endroit (`ou`).
 - `lettres(etat)` : `{ id, de, titre, texte, surface, lue, jour }`. `lireLettre(etat, id)` rend l'état où elle est lue.
@@ -444,7 +444,32 @@ Toutes les lectures de l'écran passent par `lectures.ts` : une faute se dit une
 - `devisTrace(etat, plan)` : `caravane` (ce qu'elle donne), `materiaux` (en plus seulement), `heures`, `jours`, et `phrase` toute prête. `maisonConseillee(etat)` est la maison du lot tant qu'il est entier (`fenetres` : combien).
 - Pièces : murs `bois`, plancher `bois`, toit `chaume` ou `bardeaux`, porte `porte_planches`, fenêtre `volet_bois`, lit `lit_planches`. Un autre matériau se paie comme d'habitude.
 - Tracer réserve, effacer rend. Monter prend 30 % du temps de bâtir, et passe avant la file d'ordres.
+- **Tant qu'il en reste**, `faisable(etat, { genre, type })` répond `possible`, avec `caravane` (combien) et `note` (« Dans ta caravane, déjà fait. ») : montre la note à la place du prix. Vaut pour le lit, la porte, les volets, les murs, le plancher et le toit. `devisOuvrage(etat, { genre, type }, quantite)` donne le prix de ce qui dépasse : 0 bûche pour une fenêtre qui vient d'elle.
+- Alerte `poser_lit`, avec `ou`, une fois la maison couverte et tant qu'aucun lit n'est posé.
 - Un pays ancien la reçoit à l'ouverture (`placerJoueur`), une seule fois, s'il n'a aucune maison couverte.
+
+## Sur le toit, et chacun son poste
+
+Actif tout de suite ; rien à régler. Fichiers `postes.ts`, `donnees/postes.ts`.
+
+**Moteur.**
+- `g.perche` : `echelle`, `toit` ou `echafaudage`, quand il est monté. `g.x`, `g.y` disent où, sur l'emprise de la maison, et `g.hauteur` à combien de mètres du sol. Dessine-le alors PAR-DESSUS les murs, la charpente et la couverture. `g.lieu` vaut `dehors` : il ne se cache jamais avec le toit.
+- `g.poste` : `role` (`toit`, `passeur`, `scier`, `matiere`, `mur`, `navette`…), `fait` (« monte les pièces à l’échelle »), et `geste`, la pose voulue. Tant que `POSES` n'a pas cette pose, `dessin.pose` donne la plus proche (`GESTES_REPLI`) ; dès qu'elle y est, elle sert toute seule.
+- L'échelle, le tréteau de sciage et l'échafaudage sont là où `creerMaisonEnChantier` les met. `appuisDuChantier(etat, maisonId)` rend le `pied` et la `tete` de l'échelle, et le plancher `a`-`b` de l'échafaudage (monde).
+
+**Règles.**
+- Charpente : la faîtière, puis chevron après chevron. Couverture : pan par pan et rang par rang, dans l'ordre du dessin. Seul, il scie d'abord, puis monte ; aux portes et aux fenêtres, il va du toit à la baie.
+- À plusieurs : un poste chacun, repris par un autre quand il se libère, le métier décide d'abord (menuisier au tréteau, maçon au mur). Pièces de la caravane : quelqu'un fait la navette.
+- Appelé ailleurs, il redescend d'abord.
+- Une heure d'ouvrage vaut la même chose qu'avant ; à partir du quatrième, on se gêne.
+- Champ : l'un bêche ou fauche, l'autre passe derrière (râteau, bottes). Arbre : deux hommes face à face, puis l'un débite et l'autre ébranche. Porter les bûches reste un travail à part.
+
+## Planches et alternatives
+
+- **Planches** : il les scie lui-même dès qu'un chantier en demande et qu'il a du bois : 3 planches dans 2 bûches, 2 heures (4 avec un menuisier au pays). Rien à commander. `devisOuvrage(…).sciage` et `manqueEnTout` comptent les bûches. Un ouvrage simple se cheville : une demi-bûche à la place d'un clou.
+- **Matériau hors de portée** : `faisable(…).raison` nomme ce qu'on peut avoir, et `alternative` le donne (`genre`, `type`, `nom`).
+- **D'un seul geste** : `alternatives(etat, maisonId)`, pour une maison tracée, en chantier, ou un aperçu ajouté à `etat.maisons`. Chacune a `phrase`, `bouton` (« Mettre un sol en terre battue ») et `bloque` (vrai : impossible sans cela ; faux : seulement plus long). Au toucher : `choisirAlternative(etat, a)`, qui s'annule comme tout autre changement.
+- Sol par défaut d'une maison neuve : `solConseille(etat, surface)`.
 
 ## La première année
 
@@ -474,10 +499,224 @@ Toutes les lectures de l'écran passent par `lectures.ts` : une faute se dit une
 **Règles.**
 - On part du pied de la montagne, sur son terrain ou contre ce qui est creusé, jusqu'à 40 m. La roche elle-même ne s'achète pas.
 - On avance case par case ; ouverte, une case se marche aussitôt. Galerie : 4 h 30, 2 pierres, 2 bûches d'étais toutes les 2 cases. Carrière : 7 h 24, 6 pierres, 1 bûche toutes les 4 cases, sur tout son front. Salle : 6 h, 3 pierres, 4 cases au moins, et une porte (6 bûches). Temps d'une personne du métier ; seul et sans métier, c'est plus long.
-- Sans métier : pierre, charbon, fer. Le reste demande un mineur, ou un carrier pour les pierres. Or, argent et pierres précieuses ne se reconnaissent qu'avec un mineur.
+- Sans métier : pierre, charbon, fer, cuivre, étain. Le reste demande un mineur, ou un carrier pour les pierres. Voir « Minerais, métaux et richesse ». Or, argent et pierres précieuses ne se reconnaissent qu'avec un mineur.
 - La roche use les outils deux fois plus vite. Rien ne s'effondre.
 - Une demeure loge comme une maison ; sans feu, on y sent 60 % du froid du dehors.
 
 ## Les visiteurs
 
 `activerVisiteurs(etat)`, éteint par défaut ; `visiteursActifs(etat)`. Éteint : ni journalier, ni marchand, ni phrase qui en parle, `lireCommerce` rend `null` et les avis se refusent. Le messager vient toujours.
+
+## Minerais, métaux et richesse
+
+**L'échelle** (`src/donnees/richesse.ts`, `PALIERS`) : pauvre (1) bois, pierre, argile ; modeste (2-3) fer, charbon, verre, pierre taillée ; aisé (4) cuivre, étain, bronze, plomb ; riche (5) acier, grès, calcaire, ardoise ; très riche (6) argent, marbre ; noble (7-9) or, pierres précieuses, bois précieux. `materiauCaracteristique(recette.materiaux)` rend le matériau qui fait le rang d'un meuble ou d'une finition, et son palier : à montrer dans une fiche (« Demande du bronze »).
+
+**De la mine à l'atelier.** Cuivre + étain + charbon → bronze (fondeur). Fer + charbon → acier (forgeron). Pierre → pierre taillée (tailleur de pierre). Or et pierres → bijoux (orfèvre). Le grès et le calcaire s'emploient bruts, taillés sur place. Ce sont des recettes (`TRANSFORMATIONS`) : les ateliers qui les font tourner viendront à l'étape 4 ; seule la taille de la pierre marche déjà (`reglerTaille`).
+
+**Dans la montagne** (rien ne tourne sans `activerMontagne`), sans rien demander à la carte :
+- un massif de grès rouge ou de calcaire rend un tiers de belle pierre dans une carrière (`BELLE_PIERRE`), d'après `Carte.varietes` ;
+- une galerie rencontre de petites poches, tirées du numéro du pays (`POCHES`, `PAR_PROFONDEUR`) : cuivre dès 10 m du pied, étain 12, plomb 14, argent 20, or et lapis-lazuli 28, émeraude 32, diamant 34. Elles ne sont pas dans `filons` : c'est une surprise. `profondeursDe(carte)` donne la profondeur de chaque case.
+- Une poche qui demande le métier arrête la galerie, comme un filon, jusqu'à l'arrivée d'un mineur.
+
+**Règle.** Jusqu'au niveau 3, prix et recettes sont figés par un essai (`tests/economie/richesse.test.ts`).
+
+## Mithril et runite
+
+**ÉTEINTS par défaut, en attente de la décision du créateur.** `activerLegendes(etat)`, une fois, après `activerMontagne` ; va aux pays déjà créés. Éteints, `legendes(etat)` rend `null`, aucune veine n'existe et aucune phrase n'en parle. **Ne montre rien tant que `legendes(etat)` est `null`.** Données et noms affichés : `src/donnees/legendes.ts` (`NOMS_LEGENDE`) ; lieux et maîtres : `donnees/legendes.ts` ; règles : `legendes.ts`. Ce sont des métaux rares, sans aucun pouvoir. `RESSOURCES` les connaît par leur identifiant, mais ne les énumère jamais : une liste ou un magasin doit les ajouter elle-même (`IDS_LEGENDE`) une fois allumés.
+
+**Règles.**
+- Veines : mithril entre 22 et 36 m du pied de la montagne (1 à 6 par pays), runite entre 30 et 38 m (1 à 3), jamais à moins de 14 m l'une de l'autre, toujours les mêmes pour le même pays. Une montagne trop mince n'en a pas.
+- Un **maître mineur** les reconnaît en sondant, et peut seul les ouvrir ; la roche y est 3 à 4 fois plus longue à creuser. Maître : habileté de 1,25 (`MAITRE`), soit environ 200 heures d'ouvrage pour un mineur engagé.
+- Un **four à soufflets**, un seul, et un **maître forgeron** (il en vient un parmi les journaliers si les visiteurs sont allumés). Fonte : 3 blocs et 10 paniers de charbon pour un lingot de mithril (2 jours) ; 4 blocs et 20 paniers pour un de runite (4 jours). Le reste part en scories.
+- Outils : comptés parmi les outils. Mithril : 20 fois la durée du fer, un dixième plus vite partout. Runite : 30 fois, un quart plus vite à la roche. L'usure double de la roche ne les touche pas.
+- Ferrures : meubles de niveau 8 et plus (mithril), de niveau 9 (runite), sauf les décors. Le meuble garde son dessin et son niveau.
+- Objets de prestige (`PRESTIGE`) : ils se forgent et se comptent, mais ne se posent pas encore.
+- Commerce : seulement une valeur (`valeurs`, `coutRessource`). Ni tribut ni cadeau pour l'instant.
+
+**Interface.** `legendes(etat)` : `four`, `offres` (nom, niveau, coût, `possible`, `raison`), `commandes` (avancement), `raison` si le four attend, `outils` (nombre, usure), `objets`, `finitions`, `valeurs`. Actions : `batirFourLegende(etat, point)`, `commanderLegende(etat, offre.quoi)`, `annulerCommandeLegende(etat, id)` (avant le premier coup de marteau seulement). Meuble touché : `offresFinition(etat, meubleId)`. Montagne : `filons` et `actionsRoche` les montrent d'eux-mêmes. Travail `forger` : à ajouter à `TRAVAUX_A_CONFIER` une fois allumé.
+
+**Moteur.** `four` : où dessiner le four, en chantier tant que `fini` est absent ; rien n'empêche encore de marcher dessus. Le forgeron y prend la pose `marteler`. `finitions` : meuble → métal des ferrures.
+
+**Dessins à faire.** Le four à soufflets (en chantier, éteint, allumé) ; les ferrures de mithril et de runite sur les meubles de niveau 8 et 9 ; les veines dans la paroi d'une galerie ; les deux outils ; et les dix objets de `PRESTIGE`. Les images des quatre ressources existent.
+
+## Brancher la pêche et les collets
+
+**Inactif par défaut.** `activerPeche(etat)`, une fois après `commencer` ; va aux pays déjà créés. Fichiers `peche.ts` (berge, ligne, poisson), `pieges.ts` (collets), `nature.ts` (lien avec les tâches, lectures), réglages dans `donnees/peche.ts`.
+
+**Interface.** Rien de nouveau à appeler : `actionsSur` propose les gestes en tête de liste, `ordonner(etat, qui, a.demande)` les lance, `annulerTache` les arrête.
+- **Pêcher à la ligne** (`id: 'pecher'`) : `actionsSur(etat, { point })`, avec un point sur la berge OU dans l'eau à moins de 4 m d'elle. Rivière, lac et mer. Il faut donc laisser passer un appui sur l'eau, qui ne donnait rien jusqu'ici ; plus loin au large, la liste reste vide.
+- **Poser un collet** (`id: 'collet'`) : herbes hautes ou fougère touchées (`{ sauvageId }`), ou sol en lisière (`{ point }`, bois et pré à moins de 4 m).
+- **Collet touché** : `actionsSur(etat, { point })` à moins de 1,2 m donne « Relever le collet » (il tient une bête ; il est aussitôt retendu), « Retendre le collet » (détendu à vide) ou « Reprendre le collet ».
+- `donne` est vide pour la pêche : on ne sait pas si ça mordra. Dis plutôt « meilleur à l'aube et au crépuscule ». Titre conseillé de la fiche : « Bord de l’eau », « Collet ».
+- `peche(etat)` : usure de la `ligne` (0..1), collets `prets` et `poses`, `raison` si rien ne mord, `berge` à montrer. `null` si c'est éteint.
+- Alertes `collet` (une prise attend) et `cuire`. `conseilFacile(m)` est déjà appelé par l'alerte `nourriture`, avant la première récolte et dès qu'il y a un feu.
+
+**Moteur et dessin.**
+- `collets(etat)` : `{ id, x, y, etat, prise? }`, `etat` valant `tendu`, `pris` ou `detendu` (déclenché à vide), `prise` valant `lapin` ou `lievre`. À donner ainsi : `creerCollet(graine, { etat: c.etat, espece: c.prise })` (sans `espece` quand il n'y a pas de prise). `optionsDuCollet` ne connaît pas encore `detendu`.
+- `lignesTendues(etat)` : `{ personneId, eau }`, à donner à `creerFilDePeche` : le fil et le bouchon, du bout de la gaule au point `eau`. Lui est déjà tourné vers l'eau.
+- `lapinsPris(etat)` : par groupe d'animaux (`AnimalSauvage.id`), combien en dessiner en moins (`nombre` moins cette valeur, 0 au moins), pendant dix jours. La carte, elle, ne change pas.
+- **Poses**, déjà dans `dessin` : `pecher_ligne` (il noue d'abord sa ligne près de l'osier, `cueillir`), `poser_collet`, `relever_collet` ; la bête rapportée est `objetPorte: 'lapin'`, le poisson `poissons`.
+- **Dessins** : dans `src/rendu/chantiers/peche.ts` (`creerCollet`, `creerLigne`, `creerFilDePeche`, `creerPoissons`, `creerGibier`, `vignettePeche`). Identifiants : `ligne_peche`, `collet`.
+
+**Page Royaume.** Rubrique nourriture : `peche(etat)`. Le poisson et la viande y sont comptés comme le reste, en fractions de panier et de quartier.
+
+**Règles.**
+- La ligne : une bûche et un fagot d'osier (ou un quart de coupon de tissu), une demi-heure, faite toute seule avant de partir. Elle dure 40 heures.
+- Une partie de pêche dure 2 h, un lancer par heure, une chance sur deux environ : presque le double à l'aube et au crépuscule, moins à midi et la nuit. Un poisson fait 0,15 à 0,25 panier. Rien sous la glace.
+- Deux fonds pour TOUT le pays bornent les prises, où que l'on aille et à combien que l'on soit : 2 poissons au plus, 0,45 de plus par jour ; 1 lapin, 0,22 de plus par jour. Un coin où l'on vient de prendre donne moins pendant quelques jours.
+- Un fagot d'osier fait deux collets ; six tendus au plus. On regarde chaque matin à 5 h : une chance sur deux, moins un quart par autre collet à moins de 25 m (cinq serrés ne prennent rien), un peu plus près d'un groupe de lapins, un peu moins en hiver. Près d'un groupe du décor, la bête est de la même espèce que lui (`estLievre`) ; ailleurs, un lièvre sur cinq. Une prise donne 0,25 quartier de viande et 0,25 peau ; oubliée trois jours, un renard la prend. Un collet casse après quatre prises.
+- Un matin sur dix, un collet se détend à vide. La tâche « Relever un collet » s'ajoute d'elle-même à chaque prise comme à chaque collet détendu.
+- **Tout se fabrique soi-même, dès le premier jour** : ni outil, ni métier, rien dans le baluchon. L'osier se coupe à la main ; il y en a à moins de 80 m du départ dans les 80 pays essayés.
+- Le poisson frais perd 20 % par jour où qu'il soit, la viande 10 % ; quatre fois moins quand il gèle. Fumer viendra plus tard.
+- En pratique : 0,19 à 0,27 ration par jour les quinze premiers jours, 0,18 à 0,24 sur l'année. Jamais plus d'un tiers de ce que mange une personne.
+- Aucun hasard caché : chaque tirage vient de la graine du pays et du nombre de lancers, ou du jour.
+
+## Brancher l'usure
+
+**Inactif par défaut.** `activerUsure(etat)`, une fois après `commencer`. Tous les toits sont alors neufs. Fichier `usure.ts`, réglages dans `donnees/usure.ts`.
+
+**Interface.**
+- Maison touchée : l'élément de `aReparer(etat)` qui a son `maisonId` : `phrase`, `materiaux`, `heures`, `possible`, `raison`, `tacheId` et `avancement` s'il est déjà demandé. « Réparer le toit » : `ordonner(etat, ID_JOUEUR, r.demande)`. Absent : le toit est presque neuf. De même `traceId` pour une clôture, `exterieurId` pour un épouvantail couché.
+- `presse` : le jeu en parle déjà. Sinon, on peut l'entretenir d'avance, sans insister.
+- `tempete(etat)` : `phase` `annoncee` (la veille) ou `en_cours`, `heures`, `phrase`. Alertes `tempete` et `reparer:<id>`.
+
+**Moteur et dessin.**
+- `etatToit(etat, maisonId)` : `palier` (`neuf`, `patine`, `vieilli`, `troue`), `trous` à montrer, `type`. Ne redessine le toit que si `palier` ou `trous` change. `null` : dessine comme aujourd'hui.
+- `etatCloture(etat, traceId)` : 1 bien droite, 0 qui penche. `degats(etat)` : bouts de clôture couchés (`a`, `b`, `type`) et épouvantails couchés (`objetId`). Une clôture couchée arrête encore les gens.
+- `tempete(etat)` : `force` (0..1, monte puis retombe) et `angle` du vent, pour l'herbe, les arbres et la pluie.
+- **Dessins** : toit de chaume et de bardeaux patiné, vieilli, troué ; trous et bottes à terre après une tempête ; clôture qui penche, bout couché, épouvantail couché. **Pose** : `couvrir_toit` pour un toit, `marteler` pour le reste. Il répare depuis le pied du mur ; le faire monter à l'échelle demandera un poste dans `postes.ts`.
+
+**Page Royaume.** Logements : `etatToit` et `aReparer`. Aujourd'hui : `tempete`.
+
+**Règles.**
+- Un toit de chaume va de neuf à bout en deux ans et demi, les bardeaux en trois ans, la tuile en douze, l'ardoise et les lauzes en vingt. On prévient à 45 % ; la chaleur ne se perd que sous 25 %, et au pire comme par une porte à demi ouverte. Il n'est jamais détruit.
+- Réparer rend tout neuf. Un toit de 12 m² à 40 % : 5 bottes de paille, un peu plus de 2 heures ; en plusieurs voyages s'il est grand. Les bardeaux se fendent dans une bûche : pas de planches.
+- Tempête : aucune la première année, puis aucune, une ou deux par an (une en moyenne), en automne ou au printemps, de 14 h à 22 h. Un toit de chaume sur deux, trois au plus, perd 15 à 25 % et un à trois paquets de bottes ; les bardeaux perdent 6 à 10 % ; tuile et pierre rien. Trois mètres de clôture légère au plus et un épouvantail sont couchés. Ni maison, ni meuble, ni récolte.
+- Clôtures de piquets et tressées : six ans, sans jamais rien gêner. La pierre ne s'use pas. Les outils s'usaient déjà : rien n'a changé pour eux.
+
+## Brancher creuser et remblayer
+
+**Inactif par défaut.** `activerTerrassement(etat)`, une fois après `commencer`, va aussi aux pays déjà créés ; `terrassementActif(etat)`. Fichiers : `terrassement.ts` (commandes, travail, l'eau qui vient), `terre.ts` (où est l'eau), `terrassement-etat.ts` (types, relecture), réglages `donnees/terrassement.ts`. La carte générée n'est jamais touchée : tout tient dans `simulation.terrassement`. Une case fait 1 m ; `{ x, y }` est son coin haut-gauche, en mètres entiers. Un seul niveau : creusée, ou non.
+
+### (a) Interface : Construire, Terrain, « Creuser » et « Remblayer »
+
+```ts
+const cases = casesDuPinceau(etat, points, largeur / 2);        // du modèle ; largeurs : TERRASSEMENT.pinceaux (1, 2, 3, 5 m)
+const d = devisTerrassement(etat, cases, 'creuser');            // à chaque mouvement du doigt ; ou 'remblayer'
+const r = terrasser(etat, 'creuser', cases);                    // au lever. r.projetId, r.avis
+```
+- **Aperçu** : `d.bonnes` et `d.refusees` (`{ x, y, raison }`), `d.raison` près du doigt, `d.avis` (« Ce tracé coupe ton chemin : il faudra un pont. », « … il restera à sec. »). Bandeau : `heures`, `jours`, `enEau` (cases qui se rempliront), `champ`, `deblais: { donne, prend, reserve, manque }`. Sans terre de côté, remblayer est plus long (une fois et demie), jamais refusé.
+- **Sur sa terre seulement** (décision du créateur) : `d.aAcheter` donne les cases à acheter d'abord ; `d.raison` ou `r.avis` disent « Ce terrain n'est pas à toi : achète-le pour creuser jusqu'à l'eau. ». S'il n'est pas vide, propose « Acheter ce terrain » : `devisAchat(etat, d.aAcheter)`, puis `acheterTerrain`, puis refais le tracé. Elles doivent toucher son terrain de proche en proche, comme tout achat.
+- **Annuler** : `annulerTerrassement(etat, projetId)`, ou la gomme : `effacerTerrassement(etat, cases)`. Cela ne coûte rien ; ce qui est creusé le reste. Le bouton « Annuler » du jeu ne défait pas un tracé (c'est du travail, comme une désignation) : après un geste, propose `annulerTerrassement`.
+- **Ordonner** : `ordonner(etat, ID_JOUEUR, { genre: 'terrasser', projetId })`. Sans ordre, on s'y met quand l'essentiel est fait ; `prioriser(etat, projetId, 3)` le fait passer devant. À confier à quelqu'un : `TRAVAUX_TERRE`.
+- **Toucher** un fossé, un canal ou un tracé : `actionsSur(etat, { point })` rend « Remblayer », « Continuer à creuser », « Rouvrir l'eau ». Si l'action porte `pinceau`, ne l'ordonne pas : rouvre l'outil sur ce geste.
+- **Pont** : le modèle ne connaît que l'eau de la carte. Au-dessus d'un canal, appelle `ponterCanal(etat, a, b, { sol, largeur })` AVANT `peindreSol` quand le trait passe sur des cases de `eauxCreusees` : c'est un vrai pont d'`etat.ponts`, qui coûte et se bâtit comme les autres si `activerOuvrages` est là. Conseille `terre_battue` au début (un tablier de planches demande des clous). Pour l'enlever : gommer le sol à l'une de ses têtes.
+- **Bâtir** : le modèle laisserait poser une maison ou un objet sur un canal. Vérifie `creuseSous(etat, contour)` : non vide, refuse (« Un canal ou un fossé passe ici. »). `trierChamp` le fait déjà.
+- **Alertes** : `chemin_coupe`, `terre_laissee`, et `travail:` (gel, outil).
+
+### (b) Moteur et dessin
+
+- `eauxCreusees(etat)` : `{ canaux, fosses, remblais, enCours, front }`, toujours un objet (listes vides quand c'est éteint). `canaux` : en eau. `fosses` : à sec. Ces trois listes portent `depuis`, un pas de simulation : l'arrivée de l'eau, le coup de pelle, le comblement. `remblais` : eau de la carte devenue terre, à dessiner en terre nue puis en herbe. `enCours` : `{ x, y, part, genre }`, `part` valant 0, 0,25, 0,5 ou 0,75. `front` : fossés que l'eau prend à la minute suivante ; ils sont aussi dans `fosses`.
+- **Quand repeindre** : le même objet tant que rien ne change, et chaque liste garde aussi sa référence. Compare liste par liste, et ne refais que les blocs de terrain des cases qui ont changé (et leurs voisines, pour les berges). L'eau avance d'une rangée par minute de jeu, quatre cases au plus.
+- **Dessiner** (`src/rendu/terrain`) : `const vue = vueDesEaux(eauxCreusees(etat), etat.simulation.pas)`, à chaque image si l'on veut (même objet tant qu'aucun âge ne franchit un cran).
+  - De près : `dessinerTerrain(ctx, carteTerrassee(carte, vue), x, y, l, h, options)`, puis `dessinerEauxCreusees(ctx, carte, vue, x, y, l, h, { ...options, terrain: false })`.
+  - De loin : `dessinerTerrain` avec la carte d'origine, puis `dessinerEauxCreusees(…, { ...options, simplifie: true })`, sans `terrain: false`.
+  - `carteTerrassee` ne sert QU'AU dessin : partout ailleurs, `guesDe` compris, garde la carte d'origine.
+  - `clesEauxCreusees(carte, vue, x, y, l, h)` : à ajouter à la clé d'un bloc gardé en image ; vide, rien à y dessiner.
+- Gestes : poses `creuser_pelle` et `remblayer`. Sur un canal gelé : `marcher_glace`.
+- Le gel d'un canal suit `Climat.gel`, comme une rivière. Bêtes et canards : `estEau(etat, case)`.
+
+### (c) Page Royaume
+
+`terrassements(etat)` : `{ id, nom, genre, fait, total, heures, jours, priorite, gens, raison?, ou }`, en m². `deblais(etat)` : terre de côté.
+
+### Règles
+
+- **Creuser** : seulement sur sa terre, sans exception pour rejoindre l'eau : on achète d'abord jusqu'à la rive. Pas la roche, un lieu, à moins de 25 cm d'un mur, sous un objet, un meuble, une clôture, un pont, un arbre, un rocher ou un buisson. Un champ perd ses cases (elles reviennent si l'on comble) ; un sol peint est coupé. 0,5 h la case, 0,3 pour combler ; `TERRASSEMENT.allure` est à remonter avec l'âge. On creuse à sec, et on ouvre la case qui touche l'eau en dernier.
+- **L'eau** va d'elle-même dans ce qui est creusé et relié par un côté, jamais ailleurs. Elle s'arrête quand il gèle. Un canal coupé de sa source garde son eau : c'est un étang.
+- **Combler l'eau de la carte** : elle ne s'achète pas ; on la comble donc depuis sa PROPRE rive, de proche en proche, jamais contre la terre d'un autre. Lac et mare : jusqu'à 3 m de la rive. Rivière : ses bords et ses petites anses, moins de la moitié de sa largeur, et jamais une case qui couperait le courant. La mer, jamais. On marche sur ce qui est comblé, mais on ne peut ni le posséder ni y bâtir : la carte y voit toujours de l'eau.
+- **Passer** : un canal d'UN mètre s'enjambe, lentement ; dès deux mètres de large il arrête (des douves font donc deux mètres au moins). Un fossé sec se traverse à pied ; `roulable(etat, case)` est faux pour une charrette. Au cœur de l'hiver, un canal porte comme une rivière.
+
+### Pour les autres règles
+
+`estEau(etat, case)`, `eauLaPlusProche(etat, point, rayon = 80)` (`{ x, y, distance, genre } | null`, milieu de la case d'eau), `terreEn(etat, case)` et `peuplement(etat, case)` (poisson, 0 à 1 : six jours pour un canal relié, vingt-quatre pour un étang fermé de 20 m²) répondent aussi quand le réglage est éteint. `eau.ts` (arrosage) s'en sert déjà ; reste à brancher : `bergeSous` (`peche.ts`), qui ne lit encore que la carte.
+
+Coût : 2 à 4 ms au plus par minute de jeu quand un ouvrage de 2 350 cases se remplit, rien quand il est calme. `devisTerrassement` coûte autant que `trierChamp`.
+
+## De vrais outils
+
+**ÉTEINTS par défaut.** `activerOutils(etat)`, à l'ouverture de tout pays, neuf ou ancien, après `commencer` : rend l'état lui-même si c'est déjà fait. Cinq outils (`hache`, `pelle`, `faux`, `pioche`, `marteau`), chacun avec sa qualité, son usure et ses réparations. Conception, table geste → outil et chiffres : `docs/CONCEPTION-OUTILS.md`. Règles : `outils.ts` ; réglages : `donnees/outils.ts`.
+
+- La ressource `outils` reste ce qui est rangé, vendu et acheté ; `simulation.outils.liste` dit lesquels ce sont. Allumé, `outillage` ne sert plus qu'au sciage.
+- Un pays neuf commence avec les cinq en bois, aussi rapides que les « outils » d’avant ; le fer va 15 % plus vite, et le premier s’annonce (alerte `premier_outil`).
+- Il en taille un en bois tout seul quand un travail en réclame un qui manque, et répare de lui-même à 80 % d'usure.
+- **Interface** : `outils(etat)` (les cinq familles, l'état de chacun, ce qui manque, commandes, offres, prochain achat, objets à part) ; `trousse(etat, personneId)` ; `commanderOutil(etat, { outil, qualite })`, `annulerCommandeOutil(etat, id)`. Éteint : `null` et liste vide. Alerte `outil`.
+- **Moteur** : `gens(etat)[i].outil`, `{ outil, qualite }` tant qu'elle travaille ; absent les mains nues. La pose choisit la forme, `qualite` la matière : `dessin.qualiteOutil` la porte déjà.
+- **Dessins** (`src/rendu/outils`) : `creerOutil(type, qualite, { presentation: 'pose' | 'appuye', usure })`, `iconeOutil(type, qualite)`, `garnirRatelier(liste)`, `creerTrousse({ outils })`, `creerMeuleAffuter({ graine })`. Mêmes identifiants qu'ici ; `usure` vaut `1 - etat`.
+- **Meule à affûter** (`meule_affuter`) : bâtie, on y répare deux fois plus vite. Il manque sa fiche dans le mobilier : voir `docs/CONCEPTION-OUTILS.md`.
+- **Un travail nouveau qui veut un outil** : `outil: true` dans `TRAVAUX`, et une ligne dans `OUTIL_DU_GESTE`.
+
+## Brancher les cultures et la cuisine
+
+**Inactif par défaut.** `activerCultures(etat)`, une fois après `commencer` ; va aux pays déjà créés ; `culturesActives(etat)`. Un seul réglage pour les cultures, la cuisine, l'arrosage et la conservation. Tout tient dans `etat.simulation.cuisine`. Fichiers : `cultures.ts`, `cuisine.ts`, `eau.ts`, `garde-manger.ts`, `rangement.ts`, `cuisine-etat.ts` (types, relecture) ; réglages `donnees/cultures.ts`, `cuisine.ts`, `eau.ts`, `rangement.ts`.
+
+### (a) Interface
+
+- **Choisir une culture** : `cultures(etat)`, déjà dans l'ordre du plus simple au plus savant : `nom`, `phrase`, `quand`, `donne`, `nourrit` (jours pour 10 m²), `conseillee`, `maintenant`, `attente` (jours). Avec `plusTard`, montre la carte en grisé doux, « Plus tard, à plusieurs », et cette phrase dessous ; elle reste choisissable. Avec `refus`, elle ne l'est pas (lin sans tisserand).
+- **Proposée d'office** : `cultureConseillee(etat)`, `{ culture, phrase }`. C'est elle que le bouton « Champ » doit prendre. `trierChamp`, `creerChamp`, `changerCulture` acceptent les onze.
+- **Champ touché** : `champs(etat)` a en plus `espece` (la vraie culture), `nom`, `soif` (0..1) et `arrose`. `culture` reste `ble` ou `legumes`, pour les écrans qui ne connaissent qu'eux.
+- **Arroser** : `ordonner(etat, qui, { genre: 'arroser', parcelleId })`. À ne montrer que si `secheresse(etat)?.enCours`. Refus en une phrase.
+- **Cuisiner** : `ordonner(etat, qui, { genre: 'cuisiner', recette?, tous? })`. « Faire à manger pour tous » : `{ genre: 'cuisiner', tous: true }`, le jeu choisit le menu ; `cuisineDuJour(etat).menu` le dit d'avance, ou `raison`.
+- **Recettes** : `recettes(etat, qui?, tous?)` : `possible` ou `raison`, `ingredients` et `feu` en clair, `heures`, `atouts` (« Ouvrage +4 % »), `plusTard`.
+- **Personne** : `repasDe(etat, id)` : `nom`, `palier` 1 à 5, `atouts` et `reste` (heures), vides quand c'est passé.
+- **Cuisinier** : `nommerCuisinier(etat, id, oui?)`, pour quelqu'un à sa solde. `cuisineDuJour(etat).cuisiniers` : `habilete`, `palierMax`.
+- **Alerte** `secheresse`, avec `ou`.
+
+### (b) Moteur et dessin
+
+- Dessine un champ d'après `espece`. `soif` : il jaunit ; `arrose` : terre foncée, humide.
+- Poses : `cuisiner` au feu (le feu flambe), `puiser` quand il arrose. Il verse avec `arroser` ; sur le trajet, `objetPorte` vaut `seau_vide` vers la rive, `seau` au retour.
+- `cuisineDuJour(etat).plats` : un plat prêt, `objetId` du feu, `rations`. À dessiner : une marmite fumante posée sur ce meuble. `enCours` : ce qui mijote, `avancement`.
+- Le métier affiché par `gens` devient « Cuisinier » ; sa tenue reste celle de sa vocation.
+
+### (c) Page Royaume
+
+`cuisineDuJour(etat)` : menu, plats, cuisiniers, `gardeManger` (combien de raves, de choux, de seigle…) et `prestige` (part des gens qui sortent d'une table riche).
+
+### Règles
+
+- **Onze cultures.** Faciles : raves (8 jours, printemps à automne), pois (9), choux (11), légumes (10). À plusieurs : oignons (13), herbes (9), seigle (16), blé (18), avoine (14, avec du fourrage), orge (15). Avec un tisserand : lin (14, du tissu). Choux, raves et seigle tiennent un ou deux jours de gel de plus. Oiseaux : ni oignons ni herbes. Après des pois, la culture suivante rend un dixième de plus ; rien n'oblige à en semer.
+- **Réserves.** Raves, choux, pois, oignons et herbes comptent en `legumes` ; seigle, orge et avoine en `ble`. Il n'y a donc pas de ressource nouvelle : marchand et comptes ne changent pas. `garde-manger.ts` retient la part de chacune.
+- **Cinq paliers**, `PALIERS` : (1) cru ; (2) soupe, bouillie, pain noir : froid −25 %, 4 h ; (3) pain blanc, potée, poisson, fromage : ouvrage +4 %, 6 h ; (4) tourte, rôti, ragoût : ouvrage +6 %, fatigue −20 %, guérison +50 %, 10 h ; (5) festin, gâteau : ouvrage +8 %, entrain +12 %, 12 h. Le meilleur repas encore dans le ventre garde ses atouts.
+- **Sans cuisinier**, chacun mange comme avant et le jeu nomme son repas : palier 1 ou 2, 3 avec un four. Le joueur peut cuisiner : presque deux fois plus lentement, mêmes rations.
+- **Le cuisinier** fait à manger de lui-même entre 5 h et 19 h dès qu'il reste moins d'une demi-ration par bouche : le meilleur plat possible, en variant. Il tire 20 à 36 % de rations de plus. Palier 3 au début, 4 à 0,7 d'habileté (environ treize plats), 5 à 0,95 (trente).
+- Un plat attend 36 heures près du feu. Les ingrédients sont pris dans les réserves à moins de 40 m du feu, à la fin de la cuisson.
+- **Seul**, le conseil, les alertes et le menu vont toujours au plus facile. À plusieurs, avec vingt jours de vivres, le conseil passe au seigle et au blé.
+
+### L'eau
+
+- `secheresse(etat)` : `null` si rien n'est en vue ; sinon `enCours`, `dans` (jours), `reste` (jours), `champs` qui ont soif (`eau` : peut-on les arroser) et `phrase`. Annoncée deux jours avant.
+- Trois étés sur quatre, 3 à 5 jours ; rarement au printemps et en automne ; jamais au premier printemps, 2 ou 3 jours la première année. Toujours la même pour un pays donné (`periodesSeches`).
+- Une plante ordinaire a tout à fait soif en deux jours et demi et pousse alors 60 % moins vite. Négligée plus longtemps, elle perd 5 % de récolte par jour, jamais plus de 40 % en tout. Pois et seigle résistent, choux et lin souffrent plus. À moins de 15 m d'une rivière, d'un lac ou d'un canal, on ne souffre que d'un tiers.
+- Arroser : au puits, à la fontaine ou à la rive, 80 m au plus ; une charge de seaux pour 50 m², un champ arrosé tient deux jours. Le joueur n'arrose que sur ordre ; ses gens y pensent d'eux-mêmes.
+- Plus tard : verger et vigne, rigoles, citernes, bière et moulin.
+
+## Ranger les récoltes et les plats
+
+Même réglage, `activerCultures`. À ne pas confondre avec `ranges` (`mobilier.ts`), où l'on range les MEUBLES eux-mêmes : les deux s'entendent, un meuble qu'on range pose à terre ce qu'il gardait.
+
+**Interface et page Royaume.**
+- `reserves(etat)` : la page Réserves, lieu par lieu (« Chez toi », « Dehors ») ; dans chacun, chaque meuble ou tas : `nom`, `ou`, `occupe`, `capacite`, `contenu` (`nom`, `quantite`, `garde` : « 2 ans », `parJour` : ce qui s'en perd).
+- `reserveDe(etat, objetId)` : un meuble touché. `ouEstRangee(etat, ressource)` : où elle est, la plus grosse part d'abord.
+- `seGate(etat)` : ce qui se perd, avec `phrase` et `conseil` (meuble à faire, ou `deja` posé). Alerte `ranger`, toujours `info`.
+- `tableRangement()` : quoi se range où, contenance et durée, cultures comprises. `MEUBLES_A_AJOUTER` : ce qui manque au catalogue.
+
+**Moteur et dessin.** `plein` (0..1, par huitièmes) et `principale` (la denrée à montrer), dans `reserveDe`. Les réserves du dehors savent déjà le dessiner ; il reste à le faire pour les meubles d'intérieur (sacs, jarre, caisse, huche, saloir, garde-manger, casier, maie, cellier, armoire).
+
+**Règles.**
+- Le sac et la caravane du départ gardent tout au sec sans rien perdre, sauf le poisson, la viande et le lait frais : au début, il n'y a rien à fabriquer.
+- Ailleurs, chaque jour prend sa part, selon l'endroit : dehors par terre, en tas sous un toit, dans un bon meuble, au frais dans un cellier. « Se garde 24 jours » : il s'en perd un vingt-quatrième par jour. Durées : `RANGEMENT`. Pois, oignons, herbes et raves tiennent mieux que l'ordinaire, les choux et l'avoine moins (`TENUE`). Au saloir, la viande et le poisson se gardent un à deux ans (le sel n'est pas compté).
+- On range de soi-même au plus proche, en préférant un peu le meuble où cela se garde mieux. Ce qui ne tient pas reste en tas.
+- Un plat tient 72 heures s'il y a un garde-manger ou un cellier à moins de 10 m du feu.
+- Une même réserve mêle plusieurs denrées dans une seule contenance : c'est la fiche du meuble qui le veut.
+

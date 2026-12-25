@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
-import { DEMEURE, PORTE_ROCHE, PROFONDEUR, ROCHE } from '../../src/simulation/donnees/montagne';
+import { ROCHES } from '../../src/carte/contrat';
+import { DEMEURE, PAR_PROFONDEUR, PORTE_ROCHE, PROFONDEUR, ROCHE } from '../../src/simulation/donnees/montagne';
 import { chercherChemin } from '../../src/simulation/chemin';
 import { coutEn, grilleDe, voieLibre } from '../../src/simulation/grille';
-import { demeureEn, estRoche, extrait, gisementEn } from '../../src/simulation/roche';
+import { demeureEn, estRoche, extrait, gisementEn, profondeursDe } from '../../src/simulation/roche';
 import { avec, brancher, ok, refus } from './joueur';
 import { verifierComptes, verifierPas } from './verifier';
 
@@ -153,8 +154,8 @@ describe('sonder et exploiter un filon', () => {
       expect(relue(mineur).simulation).toEqual(mineur.simulation);
     } finally { (c as { gisements: unknown }).gisements = vrais; }
   }, 60_000);
-  it('dans un filon de fer on ramène du fer ; dans le cuivre, il faut un mineur', () => {
-    for (const [r, seul] of [['fer', true], ['cuivre', false]] as const) {
+  it('sans métier on tire le fer, le cuivre et l’étain ; pour le plomb, il faut un mineur', () => {
+    for (const [r, seul] of [['fer', true], ['cuivre', true], ['etain', true], ['plomb', false]] as const) {
       const { e: e0, case_ } = auPied();
       const c = M.carteDe(e0)!;
       const vrais = c.gisements;
@@ -164,7 +165,7 @@ describe('sonder et exploiter un filon', () => {
         expect(gisementEn(e0, cases[1]!)!.g.ressource).toBe(r);
         const pose = ok(S.creuser(e0, 'galerie', cases));
         let e = S.avancer(pose.etat, 24 * 8);
-        if (seul) expect(e.simulation!.bilan.recolte[r] ?? 0).toBeGreaterThanOrEqual(3);
+        if (seul) expect(e.simulation!.bilan.recolte[r] ?? 0).toBeGreaterThanOrEqual(r === 'fer' ? 3 : 1);
         else {
           expect(e.simulation!.montagne!.creusees).toEqual([]);
           expect(S.chantierDe(e, pose.chantierId!)!.raison).toMatch(/il faut un mineur/);
@@ -175,6 +176,35 @@ describe('sonder et exploiter un filon', () => {
       } finally { (c as { gisements: unknown }).gisements = vrais; }
     }
   }, 60_000);
+  it('plus la galerie s’enfonce, plus ses poches sont rares et précieuses', () => {
+    const { e } = avec(2);
+    const c = M.carteDe(e)!;
+    const d = profondeursDe(c);
+    const vus: Record<string, number[]> = {};
+    d.forEach((p, i) => {
+      const q = { x: i % c.cote, y: Math.floor(i / c.cote) };
+      if (p && p < 45 && !gisementEn(e, q)) for (const [r, n] of Object.entries(extrait(e, 'galerie', q))) if (r !== 'pierre' && n) (vus[r] ??= []).push(p);
+    });
+    for (const { ressource, de } of PAR_PROFONDEUR) for (const p of vus[ressource] ?? []) expect(p, ressource).toBeGreaterThanOrEqual(de);
+    expect(vus.cuivre!.length).toBeGreaterThan(vus.or!.length);
+    expect(vus.argent!.length).toBeGreaterThan(vus.or!.length);
+  }, 60_000);
+  it('une carrière de grès ou de calcaire rend de la belle pierre, sans en rendre plus en tout', () => {
+    const { e } = avec(1);
+    const c = M.carteDe(e)!;
+    const vus = new Set<string>();
+    c.sols.forEach((_, i) => {
+      const q = { x: i % c.cote, y: Math.floor(i / c.cote) };
+      if (!estRoche(e, q.x, q.y) || gisementEn(e, q)) return;
+      const massif = ROCHES[c.varietes[i]!]!;
+      const { pierre, ...reste } = extrait(e, 'carriere', q);
+      const belle = Object.entries(reste);
+      vus.add(massif);
+      expect(belle.map(([r]) => r)).toEqual(massif === 'gres_rouge' ? ['gres'] : massif === 'calcaire' ? ['calcaire'] : []);
+      expect(pierre! + belle.reduce((s, [, n]) => s + n, 0)).toBe(ROCHE.carriere.pierre);
+    });
+    expect(vus.size).toBeGreaterThan(0);
+  });
   it('un tailleur de pierre garde la réserve voulue ; sans lui, rien', () => {
     const { e: e0 } = auPied();
     const e = ok(S.reglerTaille(riche(e0, { pierre: 30 }), 6)).etat;

@@ -23,6 +23,9 @@
 }
 /* Sans rien à annuler, les deux boutons s'effacent. */
 .haut.avec-bande.sans-annuler > .espace ~ .bi { display: none; }
+/* Juste après avoir bâti : Annuler seul, discret, le temps de se raviser. */
+.haut.annuler-seul > .espace ~ .bi:last-child { display: none; }
+.haut.annuler-seul > .espace ~ .bi { border-radius: 12px; opacity: 0.88; }
 @media (max-width: 345px) {
   .haut.avec-bande > .heure + .bi { flex-basis: 40px; min-width: 40px; }
   .haut > .bande-res { padding: 0 2px; }
@@ -250,3 +253,5 @@ p.manque-r { font-weight: 600; font-size: 13.5px; }
 }
 /* Où se fait un travail : partout, ou dans un coin choisi sur la carte. */
 .royaume .ou-r.ou-r { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
+.stock-r small { display: block; font-size: 11.5px; line-height: 1.2; color: var(--encre-douce); }
+.stock-r small.manque-r { color: var(--accent); font-weight: 600; }

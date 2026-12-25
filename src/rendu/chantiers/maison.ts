@@ -305,6 +305,10 @@ export function creerMaisonEnChantier(plan: PlanMaison, avancement: number | Ava
         const n = Math.max(1, Math.round(t.l / 0.9));
         return Array.from({ length: n }, (_, i) => ({ q: bande(entre(t.a, t.b, i / n), entre(t.a, t.b, (i + 1) / n), t.m.epaisseur), h: hauteurOmbre(t, (i + 0.5) / n, a.murs) * t.m.materiau.hauteur }));
       }).filter((q) => q.h > 0.03);
+      // Les poteaux d'angle, dressés avant les murs : même règle qu'eux.
+      if (enBois && a.murs < 0.6) piliers.forEach((p, i) => {
+        if (a.murs * 1.6 > i / piliers.length && estBois(p)) morceaux.push({ q: emprisePoteau(p), h: p.materiau.hauteur });
+      });
       // Dehors, la vraie hauteur ; dedans, une ombre courte, comme dans une maison finie.
       const b = { x0: tout.x0 - 12, y0: tout.y0 - 12, x1: tout.x1 + 12, y1: tout.y1 + 12 };
       ctx.save();
@@ -322,9 +326,6 @@ export function creerMaisonEnChantier(plan: PlanMaison, avancement: number | Ava
         for (const { q, h } of morceaux) ombreVolume(ctx, q, Math.min(0.55, h), env);
         ctx.restore();
       }
-      if (enBois && a.murs < 0.6) piliers.forEach((p, i) => {
-        if (a.murs * 1.6 > i / piliers.length && estBois(p)) ombreVolume(ctx, emprisePoteau(p), p.materiau.hauteur, env);
-      });
     },
   };
 
@@ -421,7 +422,8 @@ export function creerMaisonEnChantier(plan: PlanMaison, avancement: number | Ava
   });
   // Portes et volets attendent, à plat sur des tréteaux, d'être pendus à leurs gonds.
   const attente = (type: 'porte' | 'fenetre'): number => baies.filter((q) => q.o.ouverture.type === type && q.pose < 0.5).length;
-  if (a.toit > 0.8 && attente('porte') + attente('fenetre')) poser(creerMenuiseries(attente('porte'), attente('fenetre'), g + 33), tout.x1 - 1.5, tout.y1 + 2, -0.05);
+  const volets = baies.filter((q) => q.o.ouverture.type === 'fenetre' && q.pose < 0.5 && q.o.ouverture.style === 'volet_bois').length;
+  if (a.toit > 0.8 && attente('porte') + attente('fenetre')) poser(creerMenuiseries(attente('porte'), attente('fenetre'), g + 33, { volets }), tout.x1 - 1.5, tout.y1 + 2, -0.05);
   // L'échelle suit la fenêtre que l'on pose.
   const fenetre = baies.find((q) => q.o.ouverture.type === 'fenetre' && q.o.segment.type === 'exterieur' && q.pose < 0.999);
   if (kPortes >= 1 && (travaux?.faitage ?? 1) >= 0.95 && kFenetres < 1 && fenetre) {
@@ -873,7 +875,7 @@ function monterCheminee(ctx: Ctx, env: Parameters<ObjetScene['dessiner']>[1], c:
   peindrePierres(ctx, [...m.pierres].sort((p, r) => p.graine - r.graine).slice(0, Math.ceil(n * Math.min(1, k * 1.5))), env.climat, 0.05);
 }
 
-/** Lattes clouées en travers des chevrons, de bas en haut, sur les pans qui ne sont pas encore couverts. */
+/** Lattes clouées en travers des chevrons, de bas en haut et d'un bout à l'autre, sur les pans qui ne sont pas encore couverts. */
 function lattis(ctx: Ctx, toit: Toit, faits: readonly number[], k: number, graine: number): void {
   ctx.beginPath();
   for (const [i, pan] of toit.pans.entries()) {
@@ -881,17 +883,20 @@ function lattis(ctx: Ctx, toit: Toit, faits: readonly number[], k: number, grain
     const n = { x: -Math.sin(pan.angle), y: Math.cos(pan.angle) };
     for (const poly of pan.visibles) {
       const alt = poly.map((p) => valeur(pan.altitude, p));
-      const avance = k >= 1 ? 99 : Math.max(...alt) * k;
-      for (let k = 0; k * 0.3 < Math.max(...alt); k++) {
-        const c = k * 0.3 + 0.12;
-        if (c > avance + (hacher(graine, k, pan.cote) - 0.5) * 0.3) continue;
+      // Trois ou quatre lattes en cours à la fois : la dernière touche au bout quand `k` arrive à 1.
+      const avance = (Math.max(...alt) + 0.9) * k;
+      for (let j = 0; j * 0.3 < Math.max(...alt); j++) {
+        const c = j * 0.3 + 0.12;
+        const clouee = part(0, 1, (avance - c + (hacher(graine, j, pan.cote) - 0.5) * 0.24 + 0.12) / 0.9);
+        if (clouee <= 0.02) continue;
         // Un point du pan à l'altitude c.
         const f = pan.altitude;
         const q = (c - (f.a * pan.egout.x + f.b * pan.egout.y + f.c)) / (f.a * f.a + f.b * f.b);
         const s = traverser(poly, { x: pan.egout.x + f.a * q, y: pan.egout.y + f.b * q }, n);
         if (!s) continue;
         ctx.moveTo(s[0].x, s[0].y);
-        ctx.lineTo(s[1].x, s[1].y);
+        const fin = entre(s[0], s[1], clouee);
+        ctx.lineTo(fin.x, fin.y);
       }
     }
   }

@@ -34,13 +34,14 @@ import { PILLEURS, dessinerPilleur } from '../../rendu/nature/animaux';
 import { positionPilleur } from '../../rendu/chantiers';
 import { aneDeCaravane } from './caravane-dessin';
 import { coucher } from './dormeurs';
+import { type Halte, aneDuMarchand, poseHalte } from './halte';
 import { Foule, type PartGens, type Passant, lueurAura } from './foule';
 import { envDuJeu } from './heure';
 import { Chronometre, type Diagnostic, Finesse, PERIODE_VISEE, heureImage } from './diagnostic';
 import { ATTRIBUTS_LUMIERE, Atelier3D, FLOTTANTS_GUIDE, FLOTTANTS_IMAGE, FLOTTANTS_LUMIERE, Flux, type Image, type Passe, type Programme, type Surface } from './gl';
 import { type Etiquette, type ModeEtiquettes, DESSOUS, HAUTEUR_PIED, LARGEUR_PIED, MARGES_DEFAUT, type Marges, POLICE, mesurerEtiquette, peindreEtiquette, peindrePied, rangerEtiquettes } from './etiquettes';
 import { type BlocForet, PALIER_FORET, cleForet } from './foret';
-import { ligne, marquer, peindreFanion, peindreSigne, peindreTexte, peindreZone, placeTexte, remplirForme } from './guides';
+import { type BesoinMontre, ligne, marquer, peindreFanion, peindreSigne, peindreTexte, peindreZone, placeTexte, remplirForme, signeMontre } from './guides';
 import { contourMasque, traitsVus } from './limites';
 import { FLAMMES_MAX, type LumierePosee, distanceAuBord, ecrireLumiere, porteeDe, versRvb } from './lumieres-gl';
 import { ENCRE_MUR, mursLibres, teinteDeLoin } from './loin';
@@ -50,7 +51,7 @@ import { blocsNature } from './nature';
 import { type TuilePosee, niveauPour } from './pavage';
 import { Recolte } from './recolte';
 import { DUREE_VOL, Vie } from './vie';
-import { type Repartition, contient, enveloppe, repartir, versMonde } from './placement';
+import { A_CONDUIT, type Repartition, contient, enveloppe, repartir, versMonde } from './placement';
 import { CRANS_BATTANT, CRANS_HEURE, FERME, type Pose, type Sujet, angleDe, poseExterieur, poseLieu, poseBattant, poseCaravane, poseChantier, poseMaison, poseMeuble, poseMurs, posePont, posePortail, poseRecolte, poseSauvage, poseSol, posesCheminee, posesTraces, saisonner, zoneModifiee } from './sujets';
 
 export interface OptionsMoteur {
@@ -257,6 +258,8 @@ const RETARD_REPOS = 1;
 const SAUT_HEURE = 0.25;
 /** Blocs repeints par image, au moins, quand l'heure a sauté : quelques images plus longues, plutôt que d'anciennes ombres qui traînent. */
 const BLOCS_SAUT = 6;
+/** Attente la plus longue (ms) pour montrer ensemble des images commandées ensemble. */
+const ATTENTE_GROUPE = 300;
 /** Au-delà (ms), les retouches reprennent même si ce passage n'est pas fini. */
 const ATTENTE_SAUT = 1500;
 /** Et au plus, dans une vue fixe où rien ne presse : une image longue s'y remarque plus qu'un détail mis à jour un peu plus tard. */
@@ -292,7 +295,7 @@ const PATIENCE_MAX_BRUME = 2500;
 
 /** Demi-taille d'un signe au-dessus d'une tête (px CSS). */
 export const SIGNE = 13;
-interface Signe { besoin: 'faim' | 'froid' | 'sommeil' | 'repos'; grave: boolean; p: Vec; /** Sous le toit fermé de cette maison. */ chez: string | null }
+interface Signe { besoin: BesoinMontre; grave: boolean; p: Vec; /** Sous le toit fermé de cette maison. */ chez: string | null }
 export const hauteurFanion = (echelle: number): number => Math.max(24, Math.min(46, 1.25 * echelle));
 
 const adoucir = (t: number): number => t * t * (3 - 2 * t);
@@ -429,6 +432,8 @@ export class MoteurGl implements MoteurJeu {
   /** Un toit s'ouvre ou se ferme. */
   private fondu = false;
   private reporte = false;
+  /** Des images sont arrivées, d'autres sont attendues d'un instant à l'autre : depuis quand. */
+  private groupeA: number | null = null;
   /** Grande retouche peinte en coulisse sur plusieurs images, puis montrée d'un coup. */
   private lot: { jeu: Jeu; reste: { j: Jeu; bloc: Bloc }[]; faits: { bloc: Bloc; neuf: Bloc; /** Ce qui y change, tant que l'échange n'est pas fait. */ sale: Boite | null }[]; images: number } | null = null;
   /** Le contenu vient de changer (geste, toit) : tout ce qu'on en voit doit changer dans la même image. */
@@ -684,7 +689,13 @@ export class MoteurGl implements MoteurJeu {
     const sorti = !s || z.x0 - bord < s.zone.x0 || z.y0 - bord < s.zone.y0 || z.x1 + bord > s.zone.x1 || z.y1 + bord > s.zone.y1;
     // Pendant une grande retouche, la scène ne bouge plus : la suivante partira de l'état du moment.
     if (this.lot && (sorti || this.lot.jeu !== this.jeu)) this.finirLot();
-    const arrivages = !this.lot && this.recevoir(t);
+    let arrivages = !this.lot && this.recevoir(t);
+    // Vue fixe : on attend un peu que toutes les images commandées soient là, pour ne repeindre leur place qu'une fois.
+    if (arrivages) this.groupeA ??= t;
+    if (this.groupeA !== null) {
+      arrivages = !monde || sorti || !!this.lot || this.enCoulisse || this.toitAttend || this.fondu || this.remuant || t - this.activite < CALME || !this.chantier.attendues || t - this.groupeA > ATTENTE_GROUPE;
+      if (arrivages) this.groupeA = null;
+    }
     this.blocsMontres = (tout && !this.gensSeuls) || arrivages || !!this.lot || this.aRefaire || sorti;
     this.aRefaire ||= arrivages || nouveauPalier;
     const memeCadre = !sorti && !this.aRefaire && !this.toitAttend && !this.fondu && derive <= 0.04 && cran === s.nuit && memesListes(this.toitsAvant, affichage.toitsOuverts);
@@ -945,12 +956,12 @@ export class MoteurGl implements MoteurJeu {
     this.avant = { etat, cx: c.cx, cy: c.cy, e: c.echelle, affichage: { ...a } };
     if (!pareil || this.retaille || this.fondu) this.activite = t;
     // Ce qu'un geste a laissé à faire se termine à plein débit : images attendues, blocs à peindre, retour à la pleine densité.
-    const reste = this.etiquettesBougent || this.remuant || this.aRefaire || !!this.lot || this.chantier.livrees > 0 || !this.net || !!this.prochain || !!this.monde?.bouge || !!this.monde?.brume.a || (!!this.monde && (!!this.ancien || this.naissent(t) || t - this.monde.ancienne.a < FONDU_BLOC));
+    const reste = this.groupeA !== null || this.etiquettesBougent || this.remuant || this.aRefaire || !!this.lot || this.chantier.livrees > 0 || !this.net || !!this.prochain || !!this.monde?.bouge || !!this.monde?.brume.a || (!!this.monde && (!!this.ancien || this.naissent(t) || t - this.monde.ancienne.a < FONDU_BLOC));
     // Un pas de climat se fond dans le suivant : une vingtaine d'images par seconde suffisent, sans réveiller le reste.
     // Rien ne bouge, on attend des images : redessiner sans cesse volerait du temps à ceux qui les peignent.
     const m = this.monde;
     if (m && t - this.activite >= CALME && !this.aFinirIci && !this.fondu && !this.lot && this.net && this.echangeA === null && !m.bouge && !this.naissent(t) && (this.manque || m.attenteDepuis !== null)) {
-      if ((m.attenteDepuis !== null && t - m.attenteDepuis > PATIENCE_VUE) || this.chantier.attendues > 0) this.aRefaire = true;
+      if ((m.attenteDepuis !== null && t - m.attenteDepuis > PATIENCE_VUE) || (this.chantier.attendues > 0 && this.groupeA === null)) this.aRefaire = true;
       return t - this.dessineA >= 70;
     }
     this.repos = !reste && t - this.activite >= REPOS_APRES && !(this.aFinir && t - Math.max(this.activite, this.arriveeA) < 3000);
@@ -1680,7 +1691,7 @@ export class MoteurGl implements MoteurJeu {
     for (const { pose, place } of posesTraces(etat.traces)) if (seTouchent(place, zone)) preparer(pose);
     const decroches = objetsDecroches(etat);
     for (const l of lieuxDecouverts(etat)) if (seTouchent({ x0: l.x - l.rayon, y0: l.y - l.rayon, x1: l.x + l.rayon, y1: l.y + l.rayon }, zone)) preparer(poseLieu(l));
-    for (const e of etat.exterieurs) if (e.x > zone.x0 && e.x < zone.x1 && e.y > zone.y0 && e.y < zone.y1) preparer(poseExterieur(e, undefined, decroches.has(e.id), this.recolte.pleins.get(e.id)));
+    for (const e of etat.exterieurs) if (e.x > zone.x0 && e.x < zone.x1 && e.y > zone.y0 && e.y < zone.y1) preparer(poseExterieur(e, undefined, decroches.has(e.id), this.recolte.pleins.get(e.id), this.vie.feuilles.get(e.id)));
   }
 
   /** Tuiles du sol autour de la vue, de la plus fine qu'on ait à la plus grossière ; rien sous le brouillard. */
@@ -2019,7 +2030,7 @@ export class MoteurGl implements MoteurJeu {
         if (p.pieceId) this.logis.set(pose.id, p.maison!.id);
         ajouter(pose, autour(p, 1.5), { salles: p.pieceId && !halle ? this.sallesMonde(p.maison!, p.pieceId) : null, part: 1 - toit });
       }
-      if (p.meuble.type === 'atre_pierre' && p.maison && p.pieceId) {
+      if (A_CONDUIT.has(p.meuble.type) && p.maison && p.pieceId) {
         const rang = rangs.get(p.maison.id) ?? 0;
         rangs.set(p.maison.id, rang + 1);
         // De haut, une fumée ne se voit plus : on garde la cheminée, sans l'animer.
@@ -2039,6 +2050,7 @@ export class MoteurGl implements MoteurJeu {
       for (const q of suite) ajouter(sous({ ...q, id: `${q.id}/${q.cle}` }), place, { dessous: PRIORITE.dessous - 0.17 });
     }
     if (monde) for (const { pose, place } of [...this.vie.carreaux, ...this.vie.abords]) if (envue(place.x0, place.y0, place.x1, place.y1)) ajouter(sous(pose), place);
+    for (const h of this.haltes) if (envue(h.x, h.y)) ajouter(sous(poseHalte(h)), autour(h, 4));
     const decroches = objetsDecroches(etat);
     for (const id of this.battants.keys()) if (!this.battants.get(id)!.vu) this.battants.delete(id);
     for (const b of this.battants.values()) b.vu = false;
@@ -2056,7 +2068,7 @@ export class MoteurGl implements MoteurJeu {
         if (e.type !== 'hutte_branches' || !chantier.part) ajouter({ ...sous(poseExterieur(e, scene.heure, false, this.recolte.pleins.get(e.id) ?? (chantier.pret ? undefined : 0))), ...(e.type === 'hutte_branches' && { id: `r:plan/${e.id}` }) }, autour(e, 3), { voile: 0.35 + 0.5 * chantier.part });
         continue;
       }
-      const pose = sous(poseExterieur(e, scene.heure, decroches.has(e.id), this.recolte.pleins.get(e.id)));
+      const pose = sous(poseExterieur(e, scene.heure, decroches.has(e.id), this.recolte.pleins.get(e.id), this.vie.feuilles.get(e.id)));
       scene.horloges ||= !!pose.suitHeure;
       ajouter(pose, autour(e, 3));
     }
@@ -2364,10 +2376,11 @@ export class MoteurGl implements MoteurJeu {
   }
 
   /** Fait avancer flammes et fumées : seul leur petit rectangle est repeint. */
-  /** L'âne de la caravane, et les oiseaux des champs : ils se posent, picorent, et s'envolent quand la récolte est gardée ou que quelqu'un approche. */
+  /** L'âne de la caravane, celui du marchand, et les oiseaux des champs : ils se posent, picorent, et s'envolent quand la récolte est gardée ou que quelqu'un approche. */
   private pilleurs(etat: EtatJeu): Bete[] {
     const chariot = this.vie.caravane && etat.exterieurs.find((e) => e.id === this.vie.caravane!.objetId);
     const res: Bete[] = chariot ? [aneDeCaravane(chariot, this.temps)] : [];
+    res.push(...this.haltes.map((h) => aneDuMarchand(h, this.temps)));
     for (const b of this.vie.bandes) {
       const graine = graineTexte(b.id);
       const nombre = Math.max(3, Math.min(9, Math.round(b.ou.length / 14) + 3));
@@ -2622,6 +2635,28 @@ export class MoteurGl implements MoteurJeu {
   private lireGens(etat: EtatJeu, _temps: number): readonly Passant[] {
     return coucher(etat, gens(etat));
   }
+  /**
+   * Tant qu'une maison en travaux n'a pas de toit, on y est dehors : qui bâtit à cheval sur un mur passe devant la poutre qu'il pose, au
+   * lieu de disparaître dessous. Et sa lueur baisse : posée sur les pierres et la tranchée, elle les effacerait à moitié.
+   */
+  private surLesChantiers(etat: EtatJeu, gens: readonly Passant[]): readonly Passant[] {
+    const ouverts = [...this.vie.maisons].flatMap(([id, c]) => (c.couverte ? [] : etat.maisons.filter((m) => m.id === id)));
+    if (!ouverts.length && !gens.some((g) => g.perche)) return gens;
+    return gens.map((g) => {
+      if (g.perche) return { ...g, lieu: 'dehors' as const, chute: this.chuteDe(etat, g) };
+      const dans = ouverts.some((m) => m.id === g.maisonId);
+      if (!dans && !ouverts.some((m) => { const b = boiteMaison(m); return g.x > b.x0 - 0.8 && g.x < b.x1 + 0.8 && g.y > b.y0 - 0.8 && g.y < b.y1 + 0.8; })) return g;
+      // Sous les chevrons ou le chaume qu'on pose, le joueur se devine, comme sous un arbre.
+      const dessous = ouverts.some((m) => this.vie.maisons.get(m.id)!.dessin.charpente > 0.05 && this.toitMonde(m).some((c) => contient(c, g)));
+      return { ...g, chantier: true, ...(dessous && { dessous }), ...(dans && { lieu: 'dehors' as const, maisonId: undefined }) };
+    });
+  }
+  /** Debout sur le toit, son ombre reste à ses pieds ; sur l'échelle ou l'échafaudage, elle tombe jusqu'au sol, sauf si c'est la maison qui la reçoit. */
+  private chuteDe(etat: EtatJeu, g: Passant): number {
+    if (g.perche === 'toit' || !g.hauteur) return 0;
+    const p = { x: g.x + this.soleil.dx * g.hauteur, y: g.y + this.soleil.dy * g.hauteur };
+    return etat.maisons.some((m) => Math.hypot(m.x - p.x, m.y - p.y) < 40 && this.toitMonde(m).some((c) => contient(c, p))) ? 0 : g.hauteur;
+  }
   private readonly recolte = new Recolte();
   private readonly vie = new Vie();
   private sauvages: { liste: NonNullable<EtatJeu['carte']>['sauvages']; carte: EtatJeu } | null = null;
@@ -2744,9 +2779,10 @@ export class MoteurGl implements MoteurJeu {
     if (!monde || !etat.simulation) {
       if (this.foule?.vus.length) this.foule.suivre([], this.zone, 1, 1, 0, 0, 0, this.soleil, () => true);
       this.passants = [];
+      this.haltes = [];
       return;
     }
-    this.passants = this.lireGens(etat, tempsS);
+    this.passants = this.surLesChantiers(etat, this.lireGens(etat, tempsS));
     this.foule ??= new Foule(this.outils);
     const avant = this.foule.tenus;
     const zone = zoneVisible(camera, this.largeur, this.hauteur);
@@ -2760,9 +2796,14 @@ export class MoteurGl implements MoteurJeu {
       this.fanion = sous;
       this.aRefaire = true;
     }
+    const haltes = this.passants.flatMap((g) => (g.halte ? [{ id: g.id, x: g.halte.x, y: g.halte.y }] : []));
+    if (haltes.map((h) => `${h.id}${h.x},${h.y}`).join() !== this.haltes.map((h) => `${h.id}${h.x},${h.y}`).join()) {
+      this.haltes = haltes;
+      this.aRefaire = true;
+    }
     // Faim, froid, sommeil, fatigue : un signe au-dessus de la tête ; sous un toit fermé, au-dessus du fanion.
     this.signes = this.passants.flatMap((g): Signe[] => {
-      const { signe } = g;
+      const signe = signeMontre(g);
       if (!signe) return [];
       if (this.foule!.vus.some((v) => v.id === g.id)) return [{ ...signe, p: { x: g.x, y: g.y }, chez: null }];
       const plan = g === lui && sous !== null ? etat.maisons.find((m) => m.id === sous) : undefined;
@@ -2788,6 +2829,8 @@ export class MoteurGl implements MoteurJeu {
   private flammesA = -Infinity;
   private flammesNeuves = false;
   private signes: Signe[] = [];
+  /** Étal du marchand ambulant : sa toile et sa charrette sont des dessins comme les autres, son âne est une bête. */
+  private haltes: readonly Halte[] = [];
   private cleSignes = '';
   /** Place d'un signe à l'écran : son milieu, à partir du point du monde qu'il accompagne (px CSS). */
   private hauteurSigne(q: Signe): number {
@@ -3268,10 +3311,10 @@ export class MoteurGl implements MoteurJeu {
           gl.bindVertexArray(this.fluxImages.vao);
         }
         if (n === rangs.sol) nature('eau');
-        if (n === rangs.meubles && foule) passer('aurasDedans');
+        if (n === rangs.meubles && foule) passer('aurasDedans', foule.lueur);
         if (n === rangs.murs && foule) passer('dedans');
         if (n === rangs.bas) {
-          if (foule) passer('aurasDehors');
+          if (foule) passer('aurasDehors', foule.lueur);
           nature('bas');
         }
         if (n === rangs.gens && foule) passer('dehors');
@@ -3292,7 +3335,7 @@ export class MoteurGl implements MoteurJeu {
     }
     if (foule) {
       // Sous un feuillage, le joueur se devine à travers ; de haut, un point rouge et or le remplace peu à peu.
-      passer('fantomeAura', DEVINE * foule.couvert);
+      passer('fantomeAura', DEVINE * foule.couvert * foule.lueur);
       passer('fantome', DEVINE * foule.couvert);
       passer('point', foule.point);
     }
@@ -3334,8 +3377,10 @@ export class MoteurGl implements MoteurJeu {
       gl.uniform4f(u.uReglage!, 0, 1, 0, 0);
     };
     image();
+    gl.uniform4f(this.utiliser(outils.image).uReglage!, 0, foule.lueur, 0, 0);
     poser('aurasDedans');
     poser('aurasDehors');
+    gl.uniform4f(this.utiliser(outils.image).uReglage!, 0, 1, 0, 0);
     if (this.soleil.force > 0.01) {
       const w = this.utiliser(outils.silhouette);
       gl.uniform1i(w.uA!, 0);

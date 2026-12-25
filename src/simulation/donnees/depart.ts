@@ -21,7 +21,7 @@ export const PREMIER_BON = { auPlusTard: 10, sansCaravane: 1, heure: 8, surface:
 /** Les lettres d'après : jours au moins entre deux lettres, et mètres carrés offerts avec chacune . */
 export const LETTRES_SUIVANTES = { ecart: 2, moisson: 100, maison: 100 };
 /** Le messager vient du bord du pays connu, à cette distance (m) au plus ; s'il n'a pas pu joindre le joueur après tant d'heures, il laisse la lettre. `remise` : minutes de jeu du face-à-face, le temps du geste (2 s à ×1). */
-export const MESSAGER = { nom: 'Le messager', distance: 180, patience: 30, remise: 12 };
+export const MESSAGER = { nom: 'Le messager', distance: 180, patience: 30, remise: 6 };
 /** Le personnage du joueur porte toujours cet identifiant ; le modèle le connaît comme propriétaire des maisons. */
 export const ID_JOUEUR = 'joueur';
 export const NOM_JOUEUR = 'Toi';

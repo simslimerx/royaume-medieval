@@ -1,3 +1,4 @@
+import { NOMS_LEGENDE, deMetal } from '../../donnees/legendes';
 import type { IdRessource } from '../../donnees/ressources';
 
 /** Ce que la simulation sait des ressources : nourriture, poids, façon d'en parler. Aucune logique ici. */
@@ -35,7 +36,7 @@ export const SAC = 40;
 
 /** Charge d'une unité, à comparer à la capacité de portage. Absent : 1. */
 export const POIDS: Readonly<Partial<Record<IdRessource, number>>> = {
-  pierre: 1.25, marbre: 1.5, pierre_taillee: 1.25, briques: 1.25, tuiles: 1.25, ble: 0.5, paille: 0.4, fourrage: 0.4, osier: 0.4, pain: 0.2, graines_plants: 0.2, outils: 0.5, plumes: 0.2, tissu: 0.3, clous: 0.2, bougies: 0.1,
+  pierre: 1.25, gres: 1.25, calcaire: 1.25, minerai_mithril: 1.25, minerai_runite: 1.5, mithril: 0.4, runite: 1.5, plomb: 1.5, marbre: 1.5, pierre_taillee: 1.25, briques: 1.25, tuiles: 1.25, ble: 0.5, paille: 0.4, fourrage: 0.4, osier: 0.4, pain: 0.2, graines_plants: 0.2, outils: 0.5, plumes: 0.2, tissu: 0.3, clous: 0.2, bougies: 0.1,
 };
 
 /** Ressources qui se gâtent à terre, en plus de la nourriture. */
@@ -43,11 +44,13 @@ export const FRAGILES: readonly IdRessource[] = ['paille', 'fourrage', 'graines_
 
 /** Le nom avec son article, au milieu d'une phrase. */
 export const AVEC_ARTICLE: Readonly<Record<IdRessource, string>> = {
+  mithril: `le ${NOMS_LEGENDE.mithril.toLowerCase()}`, runite: `la ${NOMS_LEGENDE.runite.toLowerCase()}`, minerai_mithril: `le minerai ${deMetal('mithril')}`, minerai_runite: `le minerai ${deMetal('runite')}`,
   bois: 'le bois', pierre: 'la pierre', argile: 'l’argile', sable: 'le sable', charbon: 'le charbon', fer: 'le fer', cuivre: 'le cuivre', argent: 'l’argent', or: 'l’or', marbre: 'le marbre',
   lapis_lazuli: 'le lapis-lazuli', emeraude: 'les émeraudes', diamant: 'les diamants', ble: 'le blé', riz: 'le riz', legumes: 'les légumes', fruits: 'les fruits', laine: 'la laine', lait: 'le lait',
   poisson: 'le poisson', peaux: 'les peaux', fourrage: 'le fourrage', graines_plants: 'les graines', paille: 'la paille', osier: 'l’osier', plomb: 'le plomb', etain: 'l’étain', ardoise: 'l’ardoise',
   teinture: 'la teinture', plumes: 'les plumes', sel: 'le sel', bois_precieux: 'le bois précieux', planches: 'les planches', briques: 'les briques', tuiles: 'les tuiles', verre: 'le verre',
   pierre_taillee: 'la pierre taillée', marbre_poli: 'le marbre poli', clous: 'les clous', chaux: 'la chaux', farine: 'la farine', pain: 'le pain', fromage: 'le fromage', biere: 'la bière', vin: 'le vin',
+  bronze: 'le bronze', acier: 'l’acier', gres: 'le grès', calcaire: 'le calcaire',
   viande: 'la viande', poisson_fume: 'le poisson fumé', legumes_serre: 'les légumes de serre', miel: 'le miel', outils: 'les outils', tissu: 'le tissu', vetements: 'les vêtements', cuir: 'le cuir',
   tapis: 'les tapis', meubles: 'les meubles', poterie: 'la poterie', bougies: 'les bougies', livres: 'les livres', bijoux: 'les bijoux', suif: 'le suif', cire: 'la cire',
 };
@@ -57,4 +60,7 @@ export const RESERVES_ARTICLE: Readonly<Record<string, string>> = {
   sacs_grain: 'des sacs de grain', jarre: 'une jarre', caisse: 'une caisse', huche_pain: 'une huche à pain', saloir: 'un saloir', ratelier_outils: 'un râtelier à outils', garde_manger: 'un garde-manger',
   casier_vin: 'un casier à vin', coffre_grain: 'une maie à grain', cellier: 'un rayonnage de cellier', armoire_etoffes: 'une armoire à étoffes', bucher: 'un bûcher', meule_foin: 'une meule de foin',
   tas_pierres: 'un tas de pierres', tas_sable: 'un tas de sable et d’argile', grenier_pilotis: 'un grenier sur pilotis',
+  sechoir_herbes: 'un séchoir à herbes', crochets_cheminee: 'des crochets de cheminée', cave_voutee: 'une cave voûtée', fumoir: 'un fumoir',
+  garde_feu: 'un garde-feu', chaudron_cuivre: 'un chaudron de cuivre', mortier_bronze: 'un mortier de bronze', pichets_etain: 'des pichets d’étain', vaisselier_etain: 'un vaisselier d’étain', evier_gres: 'un évier de grès',
+  coutellerie_acier: 'une coutellerie d’acier', miroir_argent: 'un miroir d’argent', gueridon_marbre: 'un guéridon de marbre', aiguiere_argent: 'une aiguière d’argent', nef_or: 'une nef de table en or',
 };

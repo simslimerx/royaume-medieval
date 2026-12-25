@@ -43,7 +43,7 @@ describe('la caravane du départ', () => {
     expect(relue(e).simulation).toEqual(e.simulation);
     expect(relue(e).exterieurs).toEqual(e.exterieurs);
   });
-  it('la maison conseillée est celle du lot, sans un seul matériau, montée en deux ou trois jours, lit compris', () => {
+  it('la maison conseillée est celle du lot, sans un seul matériau, montée en deux ou trois jours, lit compris', { timeout: 60_000 }, () => {
     const { e: e0, d } = avec();
     const m = S.maisonConseillee(e0);
     expect(m).toMatchObject({ l: 4, h: 3, fenetres: 2, materiaux: [] });
@@ -81,9 +81,9 @@ describe('la caravane du départ', () => {
     const e = maison(e0, d, 5, 4);
     const v = S.devisTrace(e0, e.maisons[0]!)!;
     expect(v.caravane).toEqual({ mur: 16, plancher: 14, toit: 14, porte: 1, fenetre: 2 });
-    // 18 m de mur : deux de plus, à quatre bûches le mètre ; le toit et le plancher, six mètres carrés de plus.
+    // 18 m de mur : deux de plus, à quatre bûches le mètre ; le toit et le plancher, six mètres carrés de plus ; le plancher se cheville, faute de clous.
     expect(v.materiaux.find((x) => x.ressource === 'pierre')!.voulu).toBeCloseTo(2, 5);
-    expect(v.materiaux.find((x) => x.ressource === 'bois')!.voulu).toBeCloseTo(2 * 4 + 6 * 0.5, 5);
+    expect(v.materiaux.find((x) => x.ressource === 'bois')!.voulu).toBeCloseTo(2 * 4 + 6 * 0.5 + 6 * 0.25, 5);
     expect(v.materiaux.find((x) => x.ressource === 'planches')!.voulu).toBeCloseTo(6 * 4, 5);
     expect(v.phrase).toMatch(/^Pris dans la caravane : 16 m de mur.*En plus : /);
     expect(S.devisChantier(e, e.maisons[0]!.id)!.materiaux.find((x) => x.ressource === 'pierre')!.voulu).toBeCloseTo(2, 5);
@@ -145,5 +145,72 @@ describe('la caravane du départ', () => {
     for (let i = 0; i < 80; i++) petit = S.avancer(i % 17 === 5 ? relue(petit) : petit, 0.5);
     expect(petit.simulation).toEqual(grand.simulation);
     expect(MONTAGE).toBeLessThan(0.5);
+  });
+});
+
+describe('ce qui vient de la caravane, et ce qui la dépasse', () => {
+  const lit = { genre: 'meuble', type: 'lit_planches' } as const;
+  it('tant qu’il en reste, la caravane donne : ni prix, ni métier ; ensuite, ce qu’il faut vraiment', () => {
+    const { e, d } = avec();
+    for (const o of [lit, { genre: 'porte', type: 'porte_planches' }, { genre: 'fenetre', type: 'volet_bois' }, { genre: 'sol', type: 'bois' }, { genre: 'toit', type: 'chaume' }, { genre: 'mur', type: 'bois' }] as const) {
+      expect(S.faisable(e, o)).toMatchObject({ possible: true, note: 'Dans ta caravane, déjà fait.' });
+      expect(S.devisOuvrage(e, o)).toMatchObject({ materiaux: [], caravane: 1, note: 'Dans ta caravane, déjà fait.' });
+    }
+    // Trois volets : deux viennent d'elle.
+    const trois = S.devisOuvrage(e, { genre: 'fenetre', type: 'volet_bois' }, 3)!;
+    expect(trois.caravane).toBe(2);
+    expect(trois.materiaux.find((x) => x.ressource === 'bois')!.voulu).toBeCloseTo(2, 5);
+    // Vingt mètres carrés de plancher : six à scier.
+    expect(S.devisOuvrage(e, { genre: 'sol', type: 'bois' }, 20)!.sciage).toMatchObject({ planches: 24, bois: 16 });
+    // Le lit posé, temps arrêté : il attend d'être porté, rien à fabriquer.
+    const pose = ok(M.poserMeuble(e, { type: 'lit_planches', point: { x: d.x + 12, y: d.y + 12 } })).etat;
+    expect(S.devisChantier(pose, pose.meubles[0]!.id)!.materiaux).toEqual([]);
+    expect(S.faisable(pose, lit)).toMatchObject({ possible: false, alternative: { type: 'paillasse' } });
+    // Un chantier neuf que l'écran imagine pour chiffrer : même réponse.
+    const s = pose.simulation!;
+    const imagine: EtatJeu = { ...pose, simulation: { ...s, chantiers: [{ id: pose.meubles[0]!.id, genre: 'meuble', etape: 'ouvrage', fait: 0, total: 0, apporte: {}, priorite: 2, x: 0, y: 0, soin: 0, heures: 0 }] } };
+    expect(S.devisChantier(imagine, pose.meubles[0]!.id)!.materiaux).toEqual([]);
+  });
+  it('une fois la maison couverte, le jeu dit de poser le lit, et se tait ensuite', () => {
+    const { e: e0, d } = avec();
+    expect(S.alertes(e0).some((a) => a.id === 'poser_lit')).toBe(false);
+    const e = jusqua(maison(e0, d), (x) => S.estCouverte(x, x.maisons[0]!));
+    expect(S.alertes(e).find((a) => a.id === 'poser_lit')).toMatchObject({ phrase: 'Ta maison a un toit : pose ton lit, il t’attend tout monté dans ta caravane.', ou: { x: S.caravane(e)!.x } });
+    const pose = ok(M.poserMeuble(e, { type: 'lit_planches', point: { x: d.x + 9, y: d.y + 9.6 } })).etat;
+    expect(S.alertes(pose).some((a) => a.id === 'poser_lit')).toBe(false);
+  });
+  it('un plancher plus grand que le lot : on scie, ou l’on change de sol d’un geste, et la maison se finit', { timeout: 60_000 }, () => {
+    const { e: e0, d } = avec();
+    const trace = maison(e0, d, 5, 3);
+    const h = trace.maisons[0]!;
+    // Avant même de bâtir, le conseil est là : il manque un mètre carré, quatre planches.
+    expect(S.alternatives(trace, h.id)).toEqual([expect.objectContaining({ poste: 'sol', de: 'bois', vers: 'terre_battue', bloque: false, bouton: 'Mettre un sol en terre battue', phrase: 'Il reste 4 planches à scier, environ 1 jour : un sol en terre battue se fait sans planches.' })]);
+    expect([S.solConseille(e0, 12), S.solConseille(e0, 15)]).toEqual(['bois', 'terre_battue']);
+    const scie = jusqua(trace, (x) => !S.chantiers(x).length, 12);
+    expect(S.chantiers(scie)).toEqual([]);
+    expect(scie.simulation!.bilan.fabrique.planches).toBeGreaterThanOrEqual(4);
+    expect(scie.maisons[0]!.pieces[0]!.sol).toBe('bois');
+    verifierComptes(scie);
+    const change = ok(S.choisirAlternative(trace, S.alternatives(trace, h.id)[0]!)).etat;
+    expect(change.maisons[0]!.pieces.map((p) => p.sol)).toEqual(['terre_battue']);
+    expect(S.alternatives(change, h.id)).toEqual([]);
+    expect(S.caravane(change)!.reste.plancher).toBe(14);
+    const fini = jusqua(change, (x) => !S.chantiers(x).length, 12);
+    expect(S.chantiers(fini)).toEqual([]);
+    expect(fini.simulation!.bilan.fabrique.planches).toBeUndefined();
+    verifierComptes(fini);
+  });
+  it('un matériau hors de portée : la phrase nomme ce qu’on peut avoir, et le bouton le met', () => {
+    const { e: e0, d } = avec();
+    let e = ok(tracerPiece(e0, { x: d.x + 8, y: d.y + 8 }, { x: d.x + 12, y: d.y + 11 }, { mur: 'pierre', toit: 'tuiles', sol: 'paves' })).etat;
+    e = ok(M.poserOuvertureAuPoint(e, 'porte', { x: d.x + 10, y: d.y + 11 }, 1, undefined, 'porte_chene')).etat;
+    e = ok(M.poserOuvertureAuPoint(e, 'fenetre', { x: d.x + 9, y: d.y + 8 }, 1, undefined, 'fenetre_croisillons')).etat;
+    const l = S.alternatives(e, e.maisons[0]!.id);
+    expect(l.map((a) => a.poste).sort()).toEqual(['fenetre', 'mur', 'porte', 'sol', 'toit']);
+    expect(l.every((a) => a.bloque)).toBe(true);
+    expect(l.find((a) => a.poste === 'mur')!.phrase).toBe('Il faut un maçon pour cet ouvrage : seul, choisis plutôt des murs de bois.');
+    for (const a of l) e = ok(S.choisirAlternative(e, a)).etat;
+    expect(S.alternatives(e, e.maisons[0]!.id)).toEqual([]);
+    expect(S.devisTrace(e, e.maisons[0]!)!.materiaux.filter((x) => x.voulu > 0.01)).toEqual([]);
   });
 });

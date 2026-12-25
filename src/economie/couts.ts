@@ -1,4 +1,5 @@
 import { FINITIONS, type IdFinition } from '../donnees/finitions';
+import { FONTES } from '../donnees/legendes';
 import { METIERS, type IdMetier } from '../donnees/metiers';
 import { MEUBLES } from '../donnees/meubles';
 import { SOLS } from '../donnees/materiaux';
@@ -59,7 +60,7 @@ export function sourcesDe(transformations: Readonly<Record<string, Transformatio
   return res;
 }
 
-const SOURCES = sourcesDe(TRANSFORMATIONS, COPRODUCTIONS);
+const SOURCES = sourcesDe({ ...TRANSFORMATIONS, ...FONTES }, COPRODUCTIONS);
 
 /** Fonction `id → coût d'une unité`, qui retient ses résultats. Les tests lui donnent d'autres données pour vérifier les boucles. */
 export function evaluateur(prix: PrixPrimaires = {}, sources: Sources = SOURCES, fiches: Fiches = RESSOURCES): (id: string) => number {

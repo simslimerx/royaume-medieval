@@ -6,6 +6,7 @@ import { nombreHalles } from '../selection';
 import { distance, projeter } from '../../../modele/geometrie';
 import type { Vec } from '../../../rendu/contrat';
 import type { EtatJeu } from '../../contrat';
+import { solPossible } from '../plancher';
 import type { Session } from '../session';
 import { avisDuTrait, direPris } from './brosse';
 import { Suivi, largeurDoigt } from './suivi';
@@ -96,7 +97,8 @@ export class Traceur {
   private outil(m: MainChaine): OutilChaine {
     if (m.genre === 'trace') return { genre: 'trace', type: m.type, modele: m.modele };
     if (m.genre === 'sol') return { genre: 'sol', sol: this.s.brosse.sol, largeur: this.s.brosse.largeur };
-    return { genre: 'mur', options: { ...this.s.materiaux, ...(this.s.hauteur && { genre: this.s.hauteur }) } };
+    const sol = this.s.solTrace;
+    return { genre: 'mur', options: { ...this.s.materiaux, ...(sol && { sol }), ...(this.s.hauteur && { genre: this.s.hauteur }) } };
   }
   /** La chaîne en cours, avec les réglages du moment. */
   private courante(): Chaine {
@@ -330,7 +332,7 @@ export class Traceur {
       return s.vibrer(22);
     }
     const apres = r.finie ? nouvelleChaine(r.chaine.outil) : r.chaine;
-    const pas = r.etat !== avant && s.partie.valider(r.etat);
+    const pas = r.etat !== avant && s.partie.valider(r.finie && 'maisonId' in r && r.maisonId ? this.avecSol(avant, r.etat, r.maisonId) : r.etat);
     this.poses.push({ avant: this.chaine, apres, pas });
     this.defaits = [];
     this.chaine = apres;
@@ -353,6 +355,14 @@ export class Traceur {
     s.avis(avisDuTrait(r, avant));
     if (s.main?.genre === 'sol') direPris(s);
     if (r.finie) this.finTrace(r.chaine);
+  }
+
+  /** Une maison neuve, plus grande que le plancher de la caravane, reçoit un sol que l'on peut avoir. */
+  private avecSol(avant: EtatJeu, etat: EtatJeu, maisonId: string): EtatJeu {
+    const m = etat.maisons.find((x) => x.id === maisonId);
+    if (!m || !this.s.vit || avant.maisons.some((x) => x.id === maisonId)) return etat;
+    const neuve = solPossible(etat, m, !this.s.materiaux.sol);
+    return neuve === m ? etat : { ...etat, maisons: etat.maisons.map((x) => (x === m ? neuve : x)) };
   }
 
   /** Une clôture finie reste choisie ; une banderole attend son texte ; la suivante change de modèle. */

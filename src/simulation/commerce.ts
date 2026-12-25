@@ -5,6 +5,7 @@ import type { EtatJeu } from '../jeu/contrat';
 import { hacher } from '../rendu/alea';
 import type { Contenu, Etal, MeubleEtal, Personne } from './contrat';
 import { meublesDuMarchand } from './mobilier';
+import { outilsAVendre, vendreOutils } from './outils';
 import { COFFRE, HALTE, MARCHAND } from './donnees/commerce';
 import { ID_JOUEUR } from './donnees/depart';
 import { babillardDe } from './embauche';
@@ -156,6 +157,8 @@ const SAISONS = { printemps: 'Printemps', ete: 'Été', automne: 'Automne', hive
 function aVendre(m: Monde): Contenu {
   let c: Contenu = {};
   for (const s of m.sim.stocks) if (s.genre !== 'foyer') for (const [r, q] of entrees(s.contenu)) if (ilAchete(r)) c = changer(c, r, q);
+  // Il ne prend pas les outils de bois.
+  if (m.sim.outils && quantite(c, 'outils') > 0) c = changer(c, 'outils', Math.min(0, outilsAVendre(m) - quantite(c, 'outils')));
   return c;
 }
 /** Tout l'onglet Commerce ; null tant que le jeu entier ne tourne pas. */
@@ -208,6 +211,7 @@ export const echanger = (etat: EtatJeu, vendre: Contenu, acheter: Contenu): Resu
         q -= n;
       }
       noter(m, 'vendu', r, q0 - Math.max(0, q));
+      if (r === 'outils' && m.sim.outils) vendreOutils(m, q0);
       achetes = changer(achetes, r, q0);
     }
     for (const [r, q] of entrees(acheter)) {

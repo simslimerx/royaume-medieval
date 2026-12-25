@@ -42,7 +42,15 @@ export interface Monde {
   feux: Map<string, boolean>;
 }
 
-const climatLe = (jour: number): Climat => climatBranche()?.(jour) ?? ETE;
+/** Les climats déjà lus : chacun regarde son champ et demande dans combien de jours il gèle, plusieurs fois par minute. */
+let lus: { de: unknown; par: Map<number, Climat> } = { de: null, par: new Map() };
+function climatLe(jour: number): Climat {
+  const de = climatBranche();
+  if (lus.de !== de || lus.par.size > 2000) lus = { de, par: new Map() };
+  let c = lus.par.get(jour);
+  if (!c) lus.par.set(jour, (c = de?.(jour) ?? ETE));
+  return c;
+}
 export const saisonLe = (jour: number): Climat => climatLe(jour);
 
 export function ouvrir(etat: EtatJeu): Monde {

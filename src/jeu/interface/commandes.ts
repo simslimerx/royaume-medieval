@@ -1,3 +1,4 @@
+import { VITESSES } from '../../modele/horloge';
 import { batis } from '../../modele';
 import type { Vec } from '../../rendu/contrat';
 import { contexte } from './actions';
@@ -73,7 +74,8 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
     const d = PAS * k;
     return { [`${nom}.Up`]: () => decalerDe(s, { x: 0, y: -d }), [`${nom}.Down`]: () => decalerDe(s, { x: 0, y: d }), [`${nom}.Left`]: () => decalerDe(s, { x: -d, y: 0 }), [`${nom}.Right`]: () => decalerDe(s, { x: d, y: 0 }) };
   };
-  const vitesse = (v: number): void => s.partie.reglerVitesse(Math.max(0, Math.min(3, v)));
+  /** Un cran de vitesse de plus ou de moins. */
+  const vitesse = (crans: number): void => s.partie.reglerVitesse(VITESSES[Math.max(0, Math.min(VITESSES.length - 1, VITESSES.indexOf(s.partie.etat.horloge.vitesse) + crans))]!);
   const tourner = (delta: number) => (): void => {
     s.nouvelleAction();
     if (!tournerDe(s, delta) && !s.message) s.avis('Choisis d’abord une chose à tourner.');
@@ -154,8 +156,8 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
     largeur: action('largeur'), gomme: action('gomme'), 'valider-zone': () => s.validerPinceau(),
     voirToit: () => s.basculerToit(),
     pause: (appui = true) => s.tenirEspace(appui),
-    basculerVitesse: () => s.partie.reglerVitesse((s.partie.etat.horloge.vitesse + 1) % 4),
-    ralentir: () => vitesse(s.partie.etat.horloge.vitesse - 1), accelerer: () => vitesse(s.partie.etat.horloge.vitesse + 1),
+    basculerVitesse: () => s.partie.reglerVitesse(VITESSES[(VITESSES.indexOf(s.partie.etat.horloge.vitesse) + 1) % VITESSES.length]!),
+    ralentir: () => vitesse(-1), accelerer: () => vitesse(1),
     aimant: () => {
       s.aimant = !s.aimant;
       s.nouvelleAction();

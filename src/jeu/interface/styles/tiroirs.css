@@ -89,6 +89,15 @@
   .grille-menu, .grille-menu.plus { grid-template-columns: repeat(3, 1fr); }
   .grille-menu.plus { flex: none; }
 }
+/* Téléphone couché : le menu prend plus de largeur, pour tenir sans défiler. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .tiroir:has(.menu) { width: calc(min(470px, 62vw) + env(safe-area-inset-right)); }
+  .temps label { flex-wrap: nowrap; }
+  .menu .curseur { flex: 1; }
+  .menu .temps { gap: 4px; }
+  .menu .grille-menu { grid-template-columns: repeat(4, 1fr); padding-top: 4px; }
+  .menu .grille-menu .bi { min-height: 52px; padding-top: 4px; }
+}
 @media (prefers-reduced-motion: reduce) { .tiroir { animation: none; } }
 
 /* Habitudes d'une maison : trois choix par ligne, et ce que fait celui qui est pris. */

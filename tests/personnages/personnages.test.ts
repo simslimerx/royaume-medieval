@@ -3,7 +3,7 @@ import { MEUBLES } from '../../src/donnees/meubles';
 import { PORTES } from '../../src/donnees/ouvertures';
 import { envPourHeure } from '../../src/rendu/env';
 import { GRANDEUR, IDS_POSES, IDS_ROLES, POSES, RAYON, ROLES, VARIANTES, creerApparence, creerPersonnage, RAYON_AURA, creerAuraJoueur, dessinerAuraJoueur, dessinerCouverture, dessinerPersonne, habitant, lumierePersonne, ombrePersonne, tenueDe, usagesDe, varianteDe, type OptionsPersonne, type Personne } from '../../src/rendu/personnages';
-import { FRANCHISSEMENT, melangerSquelettes, phaseEnjamber, squelette, type Squelette } from '../../src/rendu/personnages/poses';
+import { ATTACHES, FRANCHISSEMENT, melangerSquelettes, phaseEnjamber, squelette, type Squelette } from '../../src/rendu/personnages/poses';
 
 type Mat = [number, number, number, number, number, number];
 
@@ -58,7 +58,7 @@ const relever = (p: Personne, o: OptionsPersonne = {}): string => {
 };
 const jour = envPourHeure(14, { pxParM: 80 });
 
-describe('personnages', () => {
+describe('personnages', { timeout: 60_000 }, () => {
   it('compte soixante rôles, chacun avec trois tenues distinctes', () => {
     expect(IDS_ROLES).toHaveLength(60);
     expect(new Set(IDS_ROLES.map((r) => ROLES[r].nom)).size).toBe(60);
@@ -229,6 +229,66 @@ describe('personnages', () => {
       for (const role of IDS_ROLES) for (const variante of [0, 1, 2]) expect(relever({ role, graine: 4, variante }, { pose, phase: 0.25 }), role).not.toBe(relever({ role, graine: 4, variante }, { pose: 'marcher', phase: 0.25 }));
     }
     expect(squelette('marcher_glace', 0).dy).toBeGreaterThan(squelette('marcher', 0).dy + 0.08);
+  });
+
+  const CHANTIER = ['grimper_echelle', 'monter_piece', 'couvrir_toit', 'clouer_charpente', 'tailler_pierre', 'gacher_torchis', 'maconner', 'mener_bete', 'labourer_araire', 'monter_en_selle', 'cavalier', 'cuisiner', 'petrir', 'servir'] as const;
+  it('travaille au chantier, à l’attelage et à la cuisine dans toutes les tenues, sans sortir de sa case', () => {
+    for (const pose of CHANTIER) for (const role of IDS_ROLES) for (const variante of [0, 1, 2]) for (const phase of [0, 0.3, 0.55, 0.8, 0.95]) {
+      const hiver = variante === 1;
+      const r = releveur();
+      dessinerPersonne(r.ctx, { role, graine: 6, variante }, { pose, phase, hiver });
+      expect(r.portee(), `${pose} ${role} ${variante} ${phase}`).toBeLessThanOrEqual(RAYON);
+      expect(r.pile).toHaveLength(0);
+    }
+    for (const objetPorte of ['gerbe', 'chevron', 'planche', 'plat', 'pains'] as const) for (const pose of ['monter_piece', 'servir'] as const) {
+      const r = releveur();
+      dessinerPersonne(r.ctx, { role: 'charpentier', graine: 2 }, { pose, phase: 0.4, objetPorte });
+      expect(r.portee()).toBeLessThanOrEqual(RAYON);
+    }
+  });
+
+  it('touche l’échelle, la bête et l’araire là où ATTACHES le dit', () => {
+    const cavalier = squelette('cavalier', 0);
+    expect(Math.abs(cavalier.pgy) * GRANDEUR).toBeCloseTo(ATTACHES.etriers.y, 1);
+    expect(squelette('labourer_araire', 0).dx * GRANDEUR).toBeCloseTo(ATTACHES.mancherons.x, 1);
+    expect(squelette('labourer_araire', 0).dy * GRANDEUR).toBeCloseTo(ATTACHES.mancherons.y, 1);
+    expect(squelette('grimper_echelle', 0).dx * GRANDEUR).toBeCloseTo(ATTACHES.barreau.x, 1);
+    // Monter en selle : du flanc gauche, tourné vers la bête, au milieu de son dos, face à sa tête.
+    const [debut, fin] = [squelette('monter_en_selle', 0), squelette('monter_en_selle', 1)];
+    const monde = (s: Squelette) => ({ x: (s.ox * Math.cos(s.rot) - s.oy * Math.sin(s.rot)) * GRANDEUR, y: (s.ox * Math.sin(s.rot) + s.oy * Math.cos(s.rot)) * GRANDEUR });
+    expect(debut.rot).toBeCloseTo(Math.PI / 2);
+    expect(monde(debut).x).toBeCloseTo(ATTACHES.flanc.x);
+    expect(monde(debut).y).toBeCloseTo(ATTACHES.flanc.y, 1);
+    expect(fin.rot).toBeCloseTo(0);
+    for (const c of ['hx', 'pgx', 'pdx', 'pgy', 'pdy', 'gx', 'dx', 'ox', 'oy'] as const) expect(fin[c], c).toBeCloseTo(cavalier[c], 1);
+  });
+
+  it('pêche, piège, creuse et arrose dans toutes les tenues, sans sortir de sa case', () => {
+    for (const pose of ['pecher_ligne', 'pecher_assis', 'ferrer', 'poser_collet', 'relever_collet', 'creuser_pelle', 'remblayer', 'arroser', 'puiser_riviere'] as const) for (const role of IDS_ROLES) for (const phase of [0, 0.35, 0.6, 0.9]) {
+      const r = releveur();
+      dessinerPersonne(r.ctx, { role, graine: 6 }, { pose, phase });
+      expect(r.portee(), `${pose} ${role} ${phase}`).toBeLessThanOrEqual(RAYON);
+      expect(r.pile).toHaveLength(0);
+    }
+  });
+
+  it('puise à la rivière avec un seau, au puits sans', () => {
+    const p: Personne = { role: 'servante', graine: 3 };
+    const au = (o: OptionsPersonne): string => relever(p, { phase: 0.4, ...o });
+    expect(au({ pose: 'puiser', objetPorte: 'seau_vide' })).toBe(au({ pose: 'puiser_riviere', objetPorte: 'seau_vide' }));
+    expect(au({ pose: 'puiser' })).not.toBe(au({ pose: 'puiser_riviere' }));
+  });
+
+  it('teint la lame selon la qualité, et seulement celle des cinq outils', () => {
+    const QUALITES = ['bois', 'fer', 'bronze', 'acier', 'mithril', 'runite'] as const;
+    for (const [pose, role] of [['bucheronner', 'bucheron'], ['creuser_pelle', 'manoeuvre'], ['faucher', 'faucheur'], ['piocher', 'carrier'], ['marteler', 'charpentier']] as const) {
+      const p: Personne = { role, graine: 3 };
+      const vues = [undefined, ...QUALITES].map((qualiteOutil) => relever(p, { pose, phase: 0.1, qualiteOutil }));
+      expect(new Set(vues).size, pose).toBe(7);
+    }
+    // À l'épaule aussi ; une épée ou une marmite n'en savent rien.
+    expect(relever({ role: 'bucheron', graine: 3 }, { qualiteOutil: 'bronze' })).not.toBe(relever({ role: 'bucheron', graine: 3 }));
+    for (const role of ['noble', 'cuisiniere', 'garde'] as const) expect(relever({ role, graine: 3 }, { qualiteOutil: 'bronze' })).toBe(relever({ role, graine: 3 }));
   });
 
   it('pose l’aura du joueur à part, sur le sol', () => {

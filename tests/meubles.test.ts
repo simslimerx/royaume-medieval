@@ -8,6 +8,9 @@ import type { Lumiere, ObjetScene } from '../src/rendu/contrat';
 import { clarte } from '../src/rendu/lumieres';
 import { creerMaison } from '../src/rendu/maison';
 import { creerMeuble } from '../src/rendu/meubles';
+import { accepte, capaciteDe, estFeu } from '../src/simulation/stocks';
+
+const METAUX = ['garde_feu', 'chaudron_cuivre', 'mortier_bronze', 'pichets_etain', 'vaisselier_etain', 'evier_gres', 'coutellerie_acier', 'miroir_argent', 'gueridon_marbre', 'cheminee_calcaire', 'aiguiere_argent', 'nef_or'];
 
 /** Relevé des appels aux fonctions d'étoffe, de literie et d'objets posés, avec leurs arguments (couleurs comprises). */
 const { contenu, releverModule, ETOFFES } = vi.hoisted(() => {
@@ -206,7 +209,7 @@ describe('meubles', () => {
   }, 60_000);
 
   it('une garniture ajoute au dessin de base sans rien lui retirer, et de plus en plus', () => {
-    expect(garnis).toHaveLength(17);
+    expect(garnis).toHaveLength(18);
     for (const f of garnis) {
       for (let modele = 0; modele < f.modeles.length; modele++) {
         const base = tracer(f.id, { modele, garniture: 0 }, false);
@@ -235,7 +238,7 @@ describe('meubles', () => {
     const or = tresors.map((f) => (f.capacite && 'or' in f.capacite ? f.capacite.or : 0));
     or.forEach((n, i) => expect(n, tresors[i]!.id).toBeGreaterThan(i ? or[i - 1]! : 0));
     const reserves = listerMeubles().filter((f) => f.categorie === 'reserve');
-    expect(reserves).toHaveLength(11);
+    expect(reserves).toHaveLength(14);
     for (const f of reserves) {
       const c = f.capacite;
       if (!c || !('quantite' in c)) throw new Error(`${f.id} : capacité de réserve absente`);
@@ -244,7 +247,24 @@ describe('meubles', () => {
       for (const r of c.ressources) expect(RESSOURCES[r], `${f.id}, ${r}`).toBeDefined();
       for (const g of c.groupes ?? []) expect(GROUPES[g], `${f.id}, ${g}`).toBeDefined();
     }
-    for (const f of listerMeubles()) expect(!!f.capacite, f.id).toBe(f.categorie === 'tresor' || f.categorie === 'reserve');
+    // Les meubles des métaux gardent aussi un peu de quelque chose, sans être des réserves.
+    for (const f of listerMeubles()) expect(!!f.capacite, f.id).toBe(f.categorie === 'tresor' || f.categorie === 'reserve' || (METAUX.includes(f.id) && f.id !== 'cheminee_calcaire'));
+  });
+
+  it('donne à chaque meuble des métaux une utilité que les règles tiennent déjà', () => {
+    expect(listerMeubles().filter((f) => f.utilite).map((f) => f.id)).toEqual(expect.arrayContaining(METAUX));
+    for (const id of METAUX) {
+      const f = MEUBLES[id]!;
+      expect(f.utilite, id).toMatch(/^[A-ZÀ-Ü].*\.$/);
+      expect(f.effets?.length, id).toBeGreaterThan(0);
+      for (const e of f.effets!) expect(e.valeur > 0 && (e.genre === 'support' ? Number.isInteger(e.valeur) : e.valeur <= 0.5), `${id}, ${e.genre}`).toBe(true);
+      // Ce que lit la simulation : une réserve qui accepte ce que la phrase annonce, ou un vrai feu, qui garde des bûches.
+      const garde = capaciteDe(id)!;
+      expect(garde.quantite, id).toBeGreaterThan(0);
+      for (const r of f.capacite && 'quantite' in f.capacite ? f.capacite.ressources : (['bois'] as const)) expect(accepte(garde, r), `${id}, ${r}`).toBe(true);
+    }
+    expect(METAUX.filter(estFeu)).toEqual(['cheminee_calcaire']);
+    for (const feu of ['garni', 'vide'] as const) expect(creerMeuble('cheminee_calcaire', 0, 0, 0, { feu }).some((o) => o.lumieres), feu).toBe(false);
   });
 
   it('compte les postes de chaque plan de travail, tous dos au mur', () => {
@@ -261,9 +281,9 @@ describe('meubles', () => {
     for (const f of listerMeubles()) expect(!!f.usage, f.id).toBe(f.categorie === 'preparation');
   });
 
-  it('suspend les lustres : ombre détachée, qui garde les mêmes formes à toute heure', () => {
+  it('suspend les lustres et les crochets de cheminée : ombre détachée, qui garde les mêmes formes à toute heure', () => {
     const suspendus = listerMeubles().filter((f) => f.suspendu);
-    expect(suspendus.map((f) => f.id)).toEqual(['lustre', 'lustre_diamants']);
+    expect(suspendus.map((f) => f.id)).toEqual(['crochets_cheminee', 'lustre', 'lustre_diamants']);
     for (const f of suspendus) {
       const formes = [8, 13, 23].map((h) => {
         const { ctx, remplissages } = fauxContexte();

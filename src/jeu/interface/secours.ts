@@ -63,20 +63,47 @@ export function sansLesGens(etat: EtatJeu): EtatJeu {
 
 /** Premier contrôle après tant de millisecondes de jeu sans faute, puis de temps en temps. */
 export const PREMIER = 10_000;
-export const ENSUITE = 60_000;
-/** Garde une copie tant que tout va bien : des images se dessinent, et aucune faute depuis le contrôle d'avant. Rend de quoi arrêter. */
-export function veiller(sante: () => { images: number; fautes: number }, garder: () => void): () => void {
+export const ENSUITE = 2_000;
+/** Une copie au plus chaque heure de jeu, et après chaque construction ; jamais plus d'une seconde de travail sur cinquante. */
+const HEURES = 1;
+const REPOS = 50;
+const heureDe = ({ horloge }: EtatJeu): number => (horloge.jour ?? 0) * 24 + horloge.heure;
+/** Ce que le joueur bâtit : la vie des gens, elle, change sans arrêt. */
+const BATI = ['maisons', 'enceintes', 'meubles', 'exterieurs', 'traces', 'dallages', 'ponts', 'terrain'] as const;
+/**
+ * Garde une copie tant que tout va bien : des images se dessinent, et aucune faute depuis le contrôle d'avant. L'état est pris tel qu'il
+ * est à cet instant, puis rangé quand la page a un moment. Rend de quoi arrêter.
+ */
+export function veiller(sante: () => { images: number; fautes: number }, lire: () => EtatJeu, garder: (etat: EtatJeu) => Promise<void>): () => void {
   let avant = sante();
+  let garde: EtatJeu | null = null;
+  let libre = 0;
+  let fini = false;
   let minuteur = setTimeout(controler, PREMIER);
   function controler(): void {
     const la = sante();
     const sain = la.images > avant.images && la.fautes === avant.fautes;
     avant = la;
-    if (sain) garder();
+    const etat = lire();
+    const du = !garde || Math.abs(heureDe(etat) - heureDe(garde)) >= HEURES || BATI.some((k) => etat[k] !== garde![k]);
+    if (sain && du && performance.now() >= libre) {
+      garde = etat;
+      // Jusqu'à la fin de l'écriture, on n'en commence pas d'autre.
+      libre = Infinity;
+      quandLibre(() => {
+        if (fini) return;
+        const debut = performance.now();
+        void garder(etat).catch(() => {}).then(() => { libre = performance.now() + (performance.now() - debut) * REPOS; });
+      });
+    }
     minuteur = setTimeout(controler, sain ? ENSUITE : PREMIER);
   }
-  return () => clearTimeout(minuteur);
+  return () => {
+    fini = true;
+    clearTimeout(minuteur);
+  };
 }
+const quandLibre = (f: () => void): void => void (typeof requestIdleCallback === 'function' ? requestIdleCallback(f, { timeout: 1000 }) : setTimeout(f));
 
 /** « il y a 3 minutes ». */
 export function ilYA(date: number, maintenant = Date.now()): string {

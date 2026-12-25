@@ -85,6 +85,22 @@ describe('les pas dans la neige', () => {
   });
 });
 
+describe('ceux qui sont montés', () => {
+  it('sur l’échelle ou le toit, posés par-dessus tout, l’ombre jetée jusqu’au sol', () => {
+    const f = new Foule(outils);
+    suivre(f, [passant(5)]);
+    const bas = f.vus[0]!;
+    expect(bas.direct).toBe(false);
+    suivre(f, [passant(5, { perche: 'echelle', chute: 2 })]);
+    const haut = f.vus[0]!;
+    expect(haut).toMatchObject({ direct: true, ombre: 0, chute: 2 });
+    expect(haut.zone.y1).toBeGreaterThan(bas.zone.y1 + 0.7);
+    // De très loin, c'est son point qu'on montre : il suit alors le chemin ordinaire.
+    suivre(f, [passant(5, { perche: 'toit' })], 8);
+    expect(f.vus[0]!.direct).toBe(false);
+  });
+});
+
 describe('ceux qui dorment', () => {
   const dort = (id: string, plus: object = {}) => ({ id, x: 10, y: 8, angle: 0, personne: paysan, dessin: { angle: 0, pose: 'dormir_lit' as const, phase: 0.1 }, lieu: 'dedans' as const, maisonId: 'h', meubleId: 'lit1', ...plus });
   const etat = { meubles: [{ id: 'lit1', type: 'baldaquin', modele: 0, graine: 1, maisonId: 'h', x: 0, y: 0, angle: 0 }] } as unknown as EtatJeu;

@@ -204,14 +204,14 @@ describe('ressources du catalogue', () => {
 
   it('dit ce que gardent les trésors et les réserves, et où ranger chaque ressource', () => {
     const gardiens = entrees.filter((x) => capaciteDe(x));
-    expect(gardiens.map((x) => x.id).sort()).toEqual([...Object.values(MEUBLES).filter((m) => ['tresor', 'reserve'].includes(m.categorie)).map((m) => m.id), ...Object.entries(MOBILIER).filter(([, f]) => 'capacite' in f).map(([id]) => id)].sort());
+    expect(gardiens.map((x) => x.id).sort()).toEqual([...Object.values(MEUBLES).filter((m) => m.capacite).map((m) => m.id), ...Object.entries(MOBILIER).filter(([, f]) => 'capacite' in f).map(([id]) => id)].sort());
     expect(capaciteDe(e('meuble-coffre_fort'))).toEqual({ or: 10000 });
     const saloir = capaciteDe(e('meuble-saloir'))!;
     expect('ressources' in saloir && saloir.ressources.map((r) => r.nom)).toEqual(['Viande', 'Poisson', 'Poisson fumé', 'Sel']);
     expect(capaciteDe(e('meuble-garde_manger'))).toEqual({ quantite: 40, ressources: [], groupes: ['toute la nourriture'] });
-    expect(rangementsDe('sel', entrees).map((x) => x.e.id)).toEqual(['saloir', 'cellier']);
+    expect(rangementsDe('sel', entrees).map((x) => x.e.id)).toEqual(['saloir', 'mortier_bronze', 'cellier', 'nef_or']);
     // Le garde-manger prend toute la nourriture, viande comprise.
-    expect(rangementsDe('viande', entrees).map((x) => x.e.id)).toEqual(['saloir', 'garde_manger', 'cellier']);
+    expect(rangementsDe('viande', entrees).map((x) => x.e.id).sort()).toEqual(['cave_voutee', 'cellier', 'crochets_cheminee', 'fumoir', 'garde_manger', 'saloir']);
     expect(rangementsDe('marbre', entrees).map((x) => x.e.id)).toEqual(['tas_pierres']);
     expect(rangementsDe('or', entrees)).toEqual([]);
   });

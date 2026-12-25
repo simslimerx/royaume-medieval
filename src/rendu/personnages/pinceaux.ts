@@ -89,6 +89,15 @@ export interface Pinceau {
   /** Détails visibles à partir de 44 px/m, puis finitions à partir de 62 px/m. */
   net: boolean;
   fin: boolean;
+  /** Matière de l'outil en train d'être peint ; absente = le fer ordinaire. */
+  outil?: MatiereOutil;
+}
+
+/** De quoi est fait un outil : tête, fil du tranchant, manche. */
+export interface MatiereOutil {
+  tete: Teinte;
+  fil: string;
+  manche: Teinte;
 }
 
 export function pinceau(ctx: Ctx): Pinceau {

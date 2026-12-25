@@ -18,7 +18,7 @@ import { placer } from '../../rendu/volume';
 import type { EtatJeu } from '../contrat';
 import { objetSol, solsEnAttente } from './atelier';
 import { ilotsDe } from './dallages';
-import { repartir } from './placement';
+import { A_CONDUIT, repartir } from './placement';
 import { seTouchent } from './camera';
 import { blocsNature } from './nature';
 import { PALIER_FORET } from './foret';
@@ -26,8 +26,9 @@ import { Recolte, aRamasser } from './recolte';
 import { objetsRecolte } from './recolte-dessin';
 import { objetsCaravane } from './caravane-dessin';
 import { coucher, peindreDormeur } from './dormeurs';
+import { graineHalte } from './halte';
 import { Vie } from './vie';
-import { creerBornage, creerCarreau, creerHutte, creerMaisonEnChantier } from '../../rendu/chantiers';
+import { creerBornage, creerCarreau, creerHalteMarchand, creerHutte, creerMaisonEnChantier } from '../../rendu/chantiers';
 import { angleDe, poseSauvage, posesTraces } from './sujets';
 
 export const ETE: Climat = { saison: 'ete', jourDeSaison: 7, annee: 1, poids: { printemps: 0, ete: 1, automne: 0, hiver: 0 }, neige: 0, gel: 0 };
@@ -67,7 +68,7 @@ export function sceneReference(etat: EtatJeu, opaciteToit: (maisonId: string) =>
       objets.push(...creerMaisonEnChantier(plan, enTravaux.dessin, { tas: false, meubles, opaciteToit: enTravaux.couverte ? opaciteToit(plan.id) : 1 }));
       continue;
     }
-    const cheminees = dedans.filter((p) => p.meuble.type === 'atre_pierre').map(({ meuble: m }) => ({ x: m.x - Math.sin(m.angle) * 0.2, y: m.y + Math.cos(m.angle) * 0.2, fume: !vie.eteints.has(m.id) }));
+    const cheminees = dedans.filter((p) => A_CONDUIT.has(p.meuble.type)).map(({ meuble: m }) => ({ x: m.x - Math.sin(m.angle) * 0.2, y: m.y + Math.cos(m.angle) * 0.2, fume: !vie.eteints.has(m.id) }));
     objets.push(...creerMaison(plan, { opaciteToit: opaciteToit(plan.id), piecesEclairees: plan.pieces.map((p) => p.id), meubles, cheminees, etats: etatsOuvertures(etat, plan) }));
   }
   for (const plan of etat.enceintes ?? []) if (!loin(plan.x, plan.y, 25)) objets.push(...solsEnAttente(plan), ...creerMaison(plan, { opaciteToit: 0, etats: etatsOuvertures(etat, plan) }));
@@ -97,7 +98,7 @@ export function sceneReference(etat: EtatJeu, opaciteToit: (maisonId: string) =>
     if (e.type === 'hutte_branches' && chantier.part) objets.push(...creerHutte(e.graine, { avancement: chantier.part, modele: e.modele }).map((o) => placer(o, e.x, e.y, e.angle, e.echelle ?? 1)));
     else objets.push(...creerExterieur(e.type, e.x, e.y, e.angle, { graine: e.graine, modele: e.modele, echelle: e.echelle, plein: 0 }).map((o) => ({ ...o, opacite: 0.35 + 0.5 * chantier.part, dessinerOmbre: undefined, lumieres: undefined })));
   }
-  for (const e of etat.exterieurs) if (!loin(e.x, e.y, 12) && !remplaces.has(e.id) && !vie.objets.has(e.id) && e !== chariot) objets.push(...creerExterieur(e.type, e.x, e.y, e.angle, { graine: e.graine, modele: e.modele, echelle: e.echelle, decroche: objetsDecroches(etat).has(e.id), ...pleinDe(travail, e.id) }));
+  for (const e of etat.exterieurs) if (!loin(e.x, e.y, 12) && !remplaces.has(e.id) && !vie.objets.has(e.id) && e !== chariot) objets.push(...creerExterieur(e.type, e.x, e.y, e.angle, { graine: e.graine, modele: e.modele, echelle: e.echelle, decroche: objetsDecroches(etat).has(e.id), ...pleinDe(travail, e.id), feuilles: vie.feuilles.get(e.id) }));
   for (const { pose, place } of posesTraces(etat.traces)) {
     if (pose.sujet.genre !== 'trace' || (morceau && !seTouchent(place, morceau.zone))) continue;
     objets.push(...creerTrace(pose.sujet.type, pose.sujet.trace, pose.sujet).map((o) => placer(o, pose.x, pose.y)));
@@ -108,7 +109,8 @@ export function sceneReference(etat: EtatJeu, opaciteToit: (maisonId: string) =>
       const { pistes, sentiers } = traces(etat);
       objets.splice(1, 0, creerTraces({ pistes, sentiers: sentiers.map((q) => ({ ...q, passages: tassement(q.nombre) })) }, morceau.zone, { milieu: milieuDuTerrain(morceau.carte, climat, morceau.zone, { echelle: morceau.options.echelle }) }));
     }
-    for (const g of coucher(etat, gens(etat))) {
+    for (const g of coucher(etat, gens(etat)).map((q) => (q.maisonId !== undefined && !estCouverte(etat, q.maisonId) ? { ...q, lieu: 'dehors' as const } : q))) {
+      if (g.halte && !loin(g.halte.x, g.halte.y, 5)) objets.push(...creerHalteMarchand(graineHalte(g)).map((o) => placer(o, g.halte!.x, g.halte!.y)));
       if (loin(g.x, g.y, 3) || (g.lieu !== 'dehors' && g.maisonId && opaciteToit(g.maisonId) > 0.5 && estCouverte(etat, g.maisonId))) continue;
       const dehors = g.lieu === 'dehors';
       if (g.lit) {
@@ -117,7 +119,7 @@ export function sceneReference(etat: EtatJeu, opaciteToit: (maisonId: string) =>
         continue;
       }
       if (g.personne.joueur) objets.push(creerAuraJoueur(centreAuSol(g.personne, g.dessin), dehors ? 'mur' : 'tapis'));
-      objets.push(creerPersonnage(g.personne, g.dessin, dehors ? 'exterieurBas' : 'meuble', climat));
+      objets.push(creerPersonnage(g.personne, g.dessin, g.perche ? 'toit' : dehors ? 'exterieurBas' : 'meuble', climat));
     }
   }
   for (const p of etat.ponts ?? []) if (!morceau || seTouchent(emprisePont(p), morceau.zone)) objets.push(...creerPont(p, { graineSol: etat.dallages?.find((d) => d.sol === p.sol)?.graine }));

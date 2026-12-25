@@ -3,7 +3,7 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { CHAMP } from '../../src/simulation/donnees/travaux';
-import { type Annee, accueillant, avec, brancher, jouer, jours, nouvelle, ok, phrases, pret, rect, suiveur } from './joueur';
+import { type Annee, accueillant, avec, brancher, depart, jouer, maladroit, jours, nouvelle, ok, phrases, pret, rect, suiveur } from './joueur';
 import { tracerPiece } from '../modele/outils';
 import { verifierComptes } from './verifier';
 
@@ -25,6 +25,23 @@ describe('le débutant qui suit le jeu', () => {
     expect(finie).toBeGreaterThan(0);
     expect(finie).toBeLessThan(38);
     expect(S.joursDeNourriture(a.etat)).toBeGreaterThan(5);
+    verifierComptes(a.etat);
+  });
+});
+
+describe('le maladroit : une maison plus grande que la caravane', () => {
+  it.each([1, 7, 21, 77])('il scie ses planches et la finit, en santé (pays %i)', { timeout: 90_000 }, (graine) => {
+    const suite = maladroit();
+    let finie = 0;
+    const a = jouer(depart(graine), 72, (e, x) => {
+      const r = suite(e, x);
+      if (!finie && M.jourDe(r) > 1 && !S.chantierDe(r, r.maisons[0]!.id)) finie = Math.floor(M.jourDe(r));
+      return r;
+    });
+    expect(finie).toBeGreaterThan(0);
+    expect(a.jourAbri!).toBeLessThan(38);
+    expect(a.santeMin).toBeGreaterThan(0.5);
+    expect(a.etat.simulation!.bilan.fabrique.planches).toBeGreaterThanOrEqual(64);
     verifierComptes(a.etat);
   });
 });
@@ -64,6 +81,19 @@ describe('ce qui n’attend pas', () => {
 });
 
 describe('le jeu dit quoi faire, et combien', () => {
+  it('la saison passée, un ramassage donné avant s’oublie sans rien dire ; et rien ne parle de l’hiver au printemps suivant', () => {
+    const { e: e0 } = avec();
+    const ou = S.trouverOu(e0, 'legumes')!;
+    let e = ok(S.ordonner(auJour(e0, 11), S.ID_JOUEUR, S.actionsSur(e0, ou.cible).find((a) => a.possible && a.donne[0]?.[0] === 'legumes')!.demande)).etat;
+    expect(e.simulation!.taches).toHaveLength(1);
+    // L'été est là, et il n'a pas eu le temps d'y aller.
+    e = { ...e, horloge: { ...e.horloge, jour: 15 } };
+    for (let i = 0; i < 12; i++) { e = S.avancer(e, 1); expect(phrases(e).join(' ')).not.toMatch(/pas la saison/); }
+    expect(e.simulation!.taches).toEqual([]);
+    expect(personne(e).ordres).toEqual([]);
+    const printemps = { ...e0, horloge: { ...e0.horloge, jour: 48 }, simulation: { ...e0.simulation!, moissonne: true as const } };
+    expect(S.alertes(printemps).some((a) => a.id === 'ressemer')).toBe(false);
+  });
   it('à l’approche de l’hiver, l’alerte de nourriture donne une quantité ; le champ tracé, elle la compte', () => {
     const { e: e0, d } = avec();
     const e = pret(auJour(e0, 19));

@@ -246,7 +246,7 @@ export function creerCalque(s: Session, calme = false): Calque {
   };
 
   /** Un travail demandé : un petit cadran sous la chose, qui se remplit sans la cacher. */
-  const marquerTravail = (t: { x: number; y: number; part: number }): void => {
+  const marquerTravail = (t: { x: number; y: number; part: number; rang?: number }): void => {
     const q = ecran(t);
     q.y += Math.max(14, 1.3 * s.camera.vue.echelle);
     g.beginPath();
@@ -256,6 +256,14 @@ export function creerCalque(s: Session, calme = false): Calque {
     g.lineWidth = 2.5;
     g.strokeStyle = 'rgba(255,246,224,0.4)';
     g.stroke();
+    if (t.rang) {
+      // Sa place dans la file.
+      g.font = '700 10px system-ui, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillStyle = CREME;
+      g.fillText(String(t.rang), q.x, q.y + 0.5);
+    }
     if (!t.part) return;
     g.beginPath();
     g.arc(q.x, q.y, 8, -Math.PI / 2, -Math.PI / 2 + t.part * 2 * Math.PI);

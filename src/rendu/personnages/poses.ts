@@ -44,6 +44,9 @@ export type Pose =
   | Travail
   | 'parler' | 'ecouter' | 'saluer' | 'ordonner' | 'obeir' | 'donner' | 'recevoir' | 'main_gauche' | 'main_droite' | 'porter_a_deux'
   | 'marcher_gue' | 'marcher_glace' | 'enjamber'
+  | 'grimper_echelle' | 'monter_piece' | 'couvrir_toit' | 'clouer_charpente' | 'tailler_pierre' | 'gacher_torchis' | 'maconner'
+  | 'mener_bete' | 'labourer_araire' | 'monter_en_selle' | 'cavalier' | 'petrir' | 'servir'
+  | 'pecher_ligne' | 'pecher_assis' | 'ferrer' | 'poser_collet' | 'relever_collet' | 'creuser_pelle' | 'remblayer' | 'arroser' | 'puiser_riviere'
   | 'ouvrir_coffre' | 'puiser' | 'pousser' | 'tenir_etal' | 'ouvrir_porte' | 'lire';
 
 export interface FichePose {
@@ -104,6 +107,28 @@ export const POSES: Readonly<Record<Pose, FichePose>> = {
   main_gauche: { nom: 'Main dans la main (gauche)', duree: 1.3, garde: 'dos', avance: 1 },
   main_droite: { nom: 'Main dans la main (droite)', duree: 1.3, garde: 'dos', avance: 1 },
   porter_a_deux: { nom: 'Porter à deux', duree: 1.3, garde: 'rien', avance: 1.1 },
+  grimper_echelle: { nom: "Grimper à l'échelle", duree: 1.6, garde: 'dos' },
+  monter_piece: { nom: 'Monter une pièce', duree: 2.2, garde: 'dos' },
+  couvrir_toit: { nom: 'Couvrir le toit', duree: 3.4, garde: 'rien' },
+  clouer_charpente: { nom: 'Clouer la charpente', duree: 0.95, garde: 'rien' },
+  tailler_pierre: { nom: 'Tailler la pierre', duree: 0.85, garde: 'rien' },
+  gacher_torchis: { nom: 'Gâcher le torchis', duree: 1.8, garde: 'rien' },
+  maconner: { nom: 'Maçonner', duree: 2.8, garde: 'rien' },
+  mener_bete: { nom: 'Mener une bête', duree: 1.15, garde: 'dos', avance: 1.2 },
+  labourer_araire: { nom: "Labourer à l'araire", duree: 1.5, garde: 'rien', avance: 0.95 },
+  monter_en_selle: { nom: 'Monter en selle', duree: 2, garde: 'dos', unique: true },
+  cavalier: { nom: 'En selle', duree: 1.1, garde: 'dos' },
+  petrir: { nom: 'Pétrir', duree: 1.5, garde: 'rien' },
+  servir: { nom: 'Servir', duree: 1.2, garde: 'dos', avance: 1.15 },
+  pecher_ligne: { nom: 'Pêcher à la ligne', duree: 5, garde: 'rien' },
+  pecher_assis: { nom: 'Pêcher, assis sur la berge', duree: 5, garde: 'rien' },
+  ferrer: { nom: 'Ferrer', duree: 1.5, garde: 'rien', unique: true },
+  poser_collet: { nom: 'Poser un collet', duree: 3.4, garde: 'dos' },
+  relever_collet: { nom: 'Relever un collet', duree: 2.8, garde: 'dos' },
+  creuser_pelle: { nom: 'Creuser à la pelle', duree: 2.6, garde: 'rien' },
+  remblayer: { nom: 'Remblayer', duree: 2.8, garde: 'rien' },
+  arroser: { nom: 'Arroser', duree: 2, garde: 'rien', avance: 0.7 },
+  puiser_riviere: { nom: 'Remplir un seau', duree: 3, garde: 'rien' },
   ouvrir_coffre: { nom: 'Ouvrir un coffre', duree: 1.4, garde: 'dos', unique: true },
   puiser: { nom: "Puiser de l'eau", duree: 1.6, garde: 'rien' },
   pousser: { nom: 'Pousser', duree: 1.3, garde: 'rien', avance: 1.05 },
@@ -159,6 +184,72 @@ function manche(s: Squelette, e: number, x: number, y: number, a: number, ecart:
   s.gy = y + ecart * n * s.uk;
   s.gh = s.dh = s.uh;
   s.gc = s.dc = 0.07;
+}
+
+/** Sur l'échelle, face au mur (+x) : main et pied opposés montent ensemble, d'un barreau. */
+function grimpe(s: Squelette, t: number, o: number): void {
+  s.hx = -0.07;
+  s.x = 0.04;
+  s.tx = 0.03;
+  s.gx = 0.31 + 0.06 * o;
+  s.dx = 0.31 - 0.06 * o;
+  s.gy = -0.13;
+  s.dy = 0.13;
+  s.gc = s.dc = 0.06;
+  // Le pied qui monte se rapproche du mur ; l'autre dépasse derrière.
+  s.pgx = -0.08 - 0.11 * o;
+  s.pdx = -0.08 + 0.11 * o;
+  s.pgy = -0.13;
+  s.pdy = 0.13;
+  s.kx = 0.05;
+  s.ecart = 0.05;
+  s.a = 0.1 * o;
+  s.ta = -0.1 * o;
+  s.y = s.hy = 0.018 * Math.cos(TOUR * t);
+}
+
+/** À cheval : les cuisses serrent la bête, les pieds pendent dans les étriers. */
+function enSelle(s: Squelette): void {
+  s.hx = -0.05;
+  s.x = -0.01;
+  s.tx = 0.035;
+  s.pgx = s.pdx = 0.09;
+  s.pgy = -0.36;
+  s.pdy = 0.36;
+  s.pga = -0.12;
+  s.pda = 0.12;
+  s.kx = 0.13;
+  s.ecart = 0.09;
+  s.gx = s.dx = 0.25;
+  s.gy = -0.055;
+  s.dy = 0.055;
+  s.gc = s.dc = 0.1;
+}
+
+/** La gaule en main : `ux`, `uy`, `ua` la situent, `uk` dit sa longueur vue du dessus. La gauche la tient plus haut. */
+function gaule(s: Squelette, x: number, y: number, a: number, k: number): void {
+  s.ux = s.dx = x;
+  s.uy = s.dy = y;
+  s.ua = a;
+  s.uk = k;
+  s.gx = x + 0.13 * Math.cos(a);
+  s.gy = y + 0.13 * Math.sin(a) - 0.015;
+  s.gc = s.dc = 0.08;
+}
+/** Le petit coup de poignet du pêcheur qui attend : deux tressaillements par cycle. */
+const poignet = (t: number): number => cloche(0.3, 0.33, 0.35, 0.4, t) + 0.7 * cloche(0.44, 0.47, 0.49, 0.54, t);
+
+/** Accroupi, les mains au ras du sol. */
+function accroupi(s: Squelette): void {
+  s.hx = -0.13;
+  s.x = 0.09;
+  s.tx = 0.095;
+  s.pgx = 0.02;
+  s.pdx = -0.05;
+  s.pgy = -0.14;
+  s.pdy = 0.14;
+  s.kx = 0.12;
+  s.ecart = 0.06;
 }
 
 function assise(s: Squelette): void {
@@ -257,6 +348,303 @@ const GESTES: Readonly<Record<Pose, (s: Squelette, t: number, o: number) => void
     s.a = -0.16 * leveD + 0.22 * leveG;
     s.ta = -0.6 * s.a;
     s.y = s.hy = -0.03 * leveD + 0.03 * leveG;
+  },
+  grimper_echelle: (s, t, o) => grimpe(s, t, o),
+  monter_piece(s, t, o) {
+    // La gauche seule va d'un barreau à l'autre ; la droite tient la charge (voir `dessin.ts`).
+    grimpe(s, t, o);
+    s.gx = 0.33 + 0.05 * o;
+    s.gy = -0.09;
+    s.a = 0.05 * o - 0.08;
+    s.tx = 0.04;
+  },
+  couvrir_toit(s, t) {
+    // À genoux, le faîte devant : poser la botte, la lier, la tasser du plat de la main.
+    const pose = lisse(0, 0.28, t) * (1 - lisse(0.94, 1, t));
+    const lie = cloche(0.3, 0.36, 0.66, 0.72, t);
+    const tasse = cloche(0.72, 0.76, 0.94, 0.99, t) * (0.5 + 0.5 * Math.sin(TOUR * t * 13));
+    s.hx = -0.13;
+    s.x = 0.05 + 0.03 * pose;
+    s.tx = 0.085;
+    s.pgx = s.pdx = -0.33;
+    s.pga = Math.PI - 0.15;
+    s.pda = Math.PI + 0.15;
+    s.kx = 0.15;
+    s.ecart = 0.04;
+    s.gx = 0.27 + 0.12 * pose;
+    s.gy = -0.14 + 0.03 * lie;
+    s.dx = 0.27 + 0.12 * pose + 0.05 * lie * Math.cos(TOUR * t * 5) - 0.05 * tasse;
+    s.dy = 0.14 - 0.08 * lie * (0.6 + 0.4 * Math.sin(TOUR * t * 5));
+    s.gc = s.dc = 0.06;
+    s.a = 0.05 * lie;
+  },
+  clouer_charpente(s, t) {
+    // Assis à cheval sur la poutre, une jambe de chaque côté.
+    const e = frappe(t, 1.5);
+    const k = lisse(0, 1.4, e);
+    manche(s, e, 0.27 - 0.13 * k, 0.09 + 0.05 * k, -0.35, 0);
+    s.uh = s.dh = 0.75 * lisse(0.5, 1, e);
+    s.gh = 0;
+    s.gx = 0.38;
+    s.gy = -0.09;
+    s.gc = 0.05;
+    s.hx = -0.1;
+    s.x = 0.06 - 0.02 * k;
+    s.tx = 0.06;
+    s.a = 0.1 * k;
+    s.pgx = -0.02;
+    s.pdx = 0.03;
+    s.pgy = -0.3;
+    s.pdy = 0.3;
+    s.pga = -0.35;
+    s.pda = 0.35;
+    s.kx = 0.13;
+    s.ecart = 0.06;
+  },
+  tailler_pierre(s, t) {
+    // Le ciseau dans la gauche, le maillet dans la droite : de petits coups serrés.
+    const e = frappe(t, 1.25);
+    const k = lisse(0, 1.2, e);
+    manche(s, e, 0.27 - 0.1 * k, 0.12 + 0.04 * k, -0.45, 0);
+    s.uh = s.dh = 0;
+    s.gh = 0;
+    s.gx = 0.37;
+    s.gy = -0.05;
+    s.gc = 0.08;
+    s.hx = -0.09;
+    s.x = 0.06 - 0.01 * k;
+    s.tx = 0.07;
+    s.ta = -0.12;
+    s.pgx = 0.1;
+    s.pdx = -0.07;
+    s.pgy = -0.13;
+    s.pdy = 0.13;
+  },
+  gacher_torchis(s, t, o) {
+    // La bêche va et vient dans la boue et la paille, et tourne un peu.
+    manche(s, 0, 0.17 + 0.05 * o, 0.09, -0.16 + 0.2 * Math.cos(TOUR * t), 0.22);
+    s.uk = 0.68;
+    s.hx = -0.09;
+    s.x = 0.05 + 0.03 * o;
+    s.tx = 0.06;
+    s.a = 0.1 * Math.cos(TOUR * t);
+    s.pgx = 0.13;
+    s.pdx = -0.1;
+    s.pgy = -0.14;
+    s.pdy = 0.14;
+  },
+  maconner(s, t) {
+    // Étaler le mortier à la truelle, puis poser la pierre et l'ajuster.
+    const etale = cloche(0.02, 0.1, 0.4, 0.48, t);
+    const pose = cloche(0.48, 0.6, 0.86, 0.98, t);
+    s.hx = -0.09;
+    s.x = 0.04 + 0.03 * pose;
+    s.tx = 0.07;
+    s.pgx = 0.08;
+    s.pgy = -0.12;
+    s.pdy = 0.12;
+    s.dx = 0.26 + 0.12 * etale + 0.04 * pose;
+    s.dy = 0.17 - (0.09 + 0.12 * Math.sin(TOUR * 3 * t)) * etale;
+    s.dc = 0.07;
+    s.gx = 0.2 + 0.2 * pose;
+    s.gy = -0.24 + 0.18 * pose;
+    s.gc = 0.07;
+    s.a = 0.1 * pose - 0.08 * etale;
+  },
+  mener_bete(s, t) {
+    // La main droite, en arrière, tient la longe ; un coup d'œil à la bête de temps en temps.
+    pas(s, t, 0.17, 0.12);
+    s.dx = -0.1 + 0.015 * Math.sin(TOUR * t);
+    s.dy = 0.3;
+    s.dc = 0.05;
+    s.a += 0.1;
+    s.x = 0.02;
+  },
+  labourer_araire(s, t, o) {
+    // Penché sur les mancherons, qui tirent d'un côté puis de l'autre.
+    pas(s, t, 0.15, 0);
+    s.hx = -0.13;
+    s.x = 0.06;
+    s.tx = 0.07;
+    s.a = 0.06 * o;
+    s.ta = 0;
+    s.gx = 0.38 + 0.012 * o;
+    s.dx = 0.38 - 0.012 * o;
+    s.gy = -0.17;
+    s.dy = 0.17;
+    s.gc = s.dc = 0.03;
+    s.pgy = -0.11;
+    s.pdy = 0.11;
+  },
+  monter_en_selle(s, t) {
+    // Debout au flanc gauche de la bête, face à elle ; à la fin, en selle, face à sa tête.
+    const k = lisse(0.3, 0.86, t);
+    const appui = cloche(0.02, 0.2, 0.6, 0.86, t);
+    const b: Squelette = { ...REPOS };
+    enSelle(b);
+    for (const c of Object.keys(b) as (keyof Squelette)[]) if (c !== 'souffle') s[c] += (b[c] - s[c]) * k;
+    // Les mains au pommeau, le pied gauche à l'étrier, puis la jambe droite passe par-dessus la croupe.
+    s.gx += (0.34 - s.gx) * appui;
+    s.dx += (0.32 - s.dx) * appui;
+    s.gy += (-0.1 - s.gy) * appui;
+    s.dy += (0.12 - s.dy) * appui;
+    const etrier = cloche(0.12, 0.28, 0.34, 0.6, t);
+    s.pgx += 0.2 * etrier;
+    const passe = Math.sin(Math.PI * lisse(0.34, 0.84, t));
+    s.pdx -= 0.42 * passe;
+    s.pdy += 0.1 * passe;
+    s.x += 0.06 * Math.sin(Math.PI * k);
+    s.rot = (Math.PI / 2) * (1 - k);
+    // Le déplacement se compte dans le repère déjà tourné : du flanc (0,415 à gauche) au milieu du dos.
+    const flanc = 0.415 * (1 - lisse(0.26, 0.74, t));
+    s.ox = -flanc * Math.sin(s.rot);
+    s.oy = -flanc * Math.cos(s.rot);
+  },
+  cavalier(s, t, o) {
+    // Le corps suit le pas de la bête : deux petits élans par cycle.
+    enSelle(s);
+    const v = Math.sin(TOUR * 2 * t);
+    s.x += 0.012 * v;
+    s.tx += 0.006 * v;
+    s.gx += 0.012 * v;
+    s.dx += 0.012 * v;
+    s.y = 0.01 * o;
+    s.a = 0.025 * o;
+  },
+  petrir(s, t, o) {
+    // Pousser de tout son poids, replier, recommencer.
+    s.hx = -0.1;
+    s.x = 0.045 + 0.035 * o;
+    s.tx = 0.06;
+    s.gx = 0.35 + 0.065 * o;
+    s.dx = 0.35 + 0.065 * o;
+    s.gy = -0.065 - 0.02 * Math.cos(TOUR * t);
+    s.dy = 0.065 + 0.02 * Math.cos(TOUR * t);
+    s.gc = s.dc = 0.08;
+    s.pgx = 0.09;
+    s.pdx = -0.04;
+    s.pgy = -0.11;
+    s.pdy = 0.11;
+  },
+  servir(s, t) {
+    // Bien droit, le plat devant soi, à petits pas égaux.
+    pas(s, t, 0.15, 0);
+    s.x = -0.01;
+    s.tx = 0.02;
+    s.a *= 0.4;
+    s.ta = 0;
+  },
+  pecher_ligne(s, t, o) {
+    const p = poignet(t);
+    gaule(s, 0.23 - 0.02 * p, 0.07, -0.1 + 0.04 * o - 0.05 * p, 1 - 0.07 * p);
+    s.x = 0.012 * o * 0.5;
+    s.tx = 0.045;
+    s.pgx = 0.09;
+    s.pdx = -0.02;
+    s.ta = 0.1 * o;
+  },
+  pecher_assis(s, t, o) {
+    assise(s);
+    const p = poignet(t);
+    gaule(s, 0.23 - 0.02 * p, 0.07, -0.1 + 0.04 * o - 0.05 * p, 1 - 0.07 * p);
+    s.pgx = 0.3;
+    s.pdx = 0.34;
+    s.pgy = -0.13;
+    s.ecart = 0.06;
+    s.tx = 0.045;
+  },
+  ferrer(s, t) {
+    // Un temps d'arrêt, la gaule se dresse d'un coup, puis la main gauche cueille le poisson.
+    const leve = lisse(0.18, 0.36, t);
+    const prend = lisse(0.62, 0.92, t);
+    gaule(s, 0.23 - 0.09 * leve, 0.07 + 0.06 * leve, -0.1 + 0.32 * leve, 1 - 0.62 * leve);
+    s.hx = -0.01 + 0.03 * leve;
+    s.x = -0.05 * leve + 0.05 * prend;
+    s.a = 0.2 * leve;
+    s.tx = 0.045 - 0.02 * leve;
+    s.pgx = 0.09;
+    s.pdx = -0.02 - 0.07 * leve;
+    s.gx += (0.33 - s.gx) * prend;
+    s.gy += (-0.12 - s.gy) * prend;
+    s.ta = -0.35 * prend;
+  },
+  poser_collet(s, t) {
+    // Les mains s'écartent en tendant le nœud entre les deux piquets, puis le règlent du bout des doigts.
+    accroupi(s);
+    const tend = lisse(0.05, 0.5, t) * (1 - lisse(0.92, 1, t));
+    const regle = 0.012 * Math.sin(TOUR * 6 * t) * cloche(0.52, 0.58, 0.84, 0.9, t);
+    s.x = 0.06;
+    s.gx = 0.49 + regle;
+    s.dx = 0.49 - regle;
+    s.gy = -0.045 - 0.085 * tend;
+    s.dy = 0.045 + 0.085 * tend;
+    s.gc = s.dc = 0.06;
+  },
+  relever_collet(s, t) {
+    // Une main tient la bête, l'autre défait le lien à petits gestes.
+    accroupi(s);
+    const defait = cloche(0.08, 0.18, 0.72, 0.85, t);
+    s.x = 0.06;
+    s.gx = 0.47;
+    s.gy = -0.13;
+    s.dx = 0.49 + 0.03 * defait * Math.sin(TOUR * 4 * t);
+    s.dy = 0.12 - 0.05 * defait + 0.03 * defait * Math.cos(TOUR * 4 * t);
+    s.gc = s.dc = 0.06;
+    s.ta = 0.15;
+  },
+  creuser_pelle(s, t) {
+    // Planter du pied, faire levier, puis jeter la terre loin sur la gauche.
+    const plante = cloche(0.02, 0.16, 0.26, 0.38, t);
+    const jette = cloche(0.42, 0.58, 0.68, 0.96, t);
+    s.hx = -0.12 + 0.05 * jette;
+    s.x = 0.07 + 0.04 * plante - 0.04 * jette;
+    s.tx = 0.07;
+    s.a = -0.75 * jette;
+    s.ta = -0.3 * jette;
+    s.pgx = 0.1 + 0.16 * plante;
+    s.pgy = -0.12 + 0.07 * plante;
+    s.pdx = -0.08;
+    s.pdy = 0.14;
+    manche(s, 0, 0.15 + 0.06 * plante - 0.05 * jette, 0.11 - 0.13 * jette, -0.2 - 1.45 * jette, 0.23);
+    s.uk = 0.77 - 0.27 * plante + 0.05 * jette;
+  },
+  remblayer(s, t) {
+    // Pousser le tas devant soi, puis tasser à plat, trois fois.
+    const pousse = cloche(0.02, 0.32, 0.42, 0.56, t);
+    const tasse = cloche(0.56, 0.6, 0.92, 0.98, t) * (0.5 - 0.5 * Math.cos(TOUR * 8 * t));
+    s.hx = -0.13;
+    s.x = 0.04 + 0.06 * pousse;
+    s.tx = 0.07;
+    s.pgx = 0.05 + 0.1 * pousse;
+    s.pdx = -0.1;
+    s.pgy = -0.13;
+    s.pdy = 0.13;
+    manche(s, 0, 0.105 + 0.07 * pousse - 0.03 * tasse, 0.1, -0.17, 0.22);
+    s.uk = 0.7 + 0.05 * pousse - 0.14 * tasse;
+  },
+  arroser(s, t, o) {
+    // Le seau penché à deux mains, à petits pas le long du rang.
+    pas(s, t, 0.09, 0);
+    s.hx = -0.07;
+    s.x = 0.04;
+    s.tx = 0.06;
+    s.a = 0.12 + 0.03 * o;
+    s.gx = 0.27;
+    s.gy = -0.02 + 0.015 * o;
+    s.dx = 0.23;
+    s.dy = 0.23 + 0.015 * o;
+    s.gc = s.dc = 0.06;
+  },
+  puiser_riviere(s, t) {
+    // Un genou près de l'eau : plonger le seau, le laisser s'emplir, le remonter.
+    accroupi(s);
+    const plonge = cloche(0.05, 0.28, 0.58, 0.8, t);
+    s.x = 0.05 + 0.06 * plonge;
+    s.gx = 0.29 + 0.17 * plonge;
+    s.dx = 0.29 + 0.17 * plonge;
+    s.gy = -0.1;
+    s.dy = 0.1;
+    s.gc = s.dc = 0.05;
   },
   courir(s, t) {
     pas(s, t, 0.29, 0.2);
@@ -465,7 +853,7 @@ const GESTES: Readonly<Record<Pose, (s: Squelette, t: number, o: number) => void
     s.gc = s.dc = 0.1;
   },
   bucheronner(s, t) {
-    s.ox = -0.17;
+    s.ox = -0.18;
     const e = frappe(t, 2.35);
     const k = lisse(0, 1.8, e);
     s.hx = -0.07 + 0.05 * k;
@@ -784,6 +1172,29 @@ export function squelette(pose: Pose, phase: number): Squelette {
   GESTES[pose](s, t, o);
   return s;
 }
+
+/**
+ * Points où le corps touche ce que dessinent les autres (échelle, bête, araire), en mètres du monde pour une taille
+ * de 1, dans le repère de la personne (x devant, y à droite). À multiplier par `apparenceDe(p).taille` au besoin.
+ */
+export const ATTACHES = {
+  /** Origine de `cavalier` : le milieu de la selle, sur l'échine. La tête de la bête est vers +x. */
+  selle: { x: 0, y: 0 },
+  /** Largeur du dos de la bête sous la selle : les cuisses passent juste au-dessus de ses flancs. */
+  largeurDos: 0.56,
+  /** Bouts de pied, de chaque côté (± y). */
+  etriers: { x: 0.11, y: 0.45 },
+  /** Où finissent les rênes, de chaque côté de la bouche ou de l'encolure (± y). */
+  renes: { x: 0.92, y: 0.1 },
+  /** Debout au flanc gauche, au début de `monter_en_selle`. */
+  flanc: { x: 0, y: -0.52 },
+  /** Bout libre de la longe de `mener_bete` : le licol de la bête, qui suit derrière. */
+  longe: { x: -0.86, y: 0.3 },
+  /** Poignées de l'araire (± y). */
+  mancherons: { x: 0.48, y: 0.21 },
+  /** Mains sur le barreau de l'échelle ; le mur est vers +x. */
+  barreau: { x: 0.39, y: 0.16 },
+} as const;
 
 /** À mi-chemin de deux attitudes : `k` = 0 donne `a`, 1 donne `b`. */
 export function melangerSquelettes(a: Squelette, b: Squelette, k: number): Squelette {

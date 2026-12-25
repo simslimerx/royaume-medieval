@@ -99,6 +99,7 @@ export function peindreSol(champs: Champs, px0: number, py0: number, l: number, 
   const gSable = sols[M.rive]!;
   const [gRiv, gLac, gOce] = [gammeAnnee(EAUX_TONS.riviere, climat), gammeAnnee(EAUX_TONS.lac, climat), gammeAnnee(EAUX_TONS.ocean, climat)];
   const [gNeige, gGlace] = [gammeFixe(NEIGE), gammeFixe(GLACE)];
+  const creusee = !!canaux[C.canal];
   const glaceRiv = climat.gel > 0 && champs.rivieres();
   const ferme = glaceFerme(climat.gel);
   const quantiteRiv = glaceDeRiviere(climat.gel);
@@ -181,6 +182,8 @@ export function peindreSol(champs: Champs, px0: number, py0: number, l: number, 
       const oc1 = mouille ? g(C.ocean, k + 1) : 0;
       const lc0 = mouille ? g(C.lac, k) : 0;
       const lc1 = mouille ? g(C.lac, k + 1) : 0;
+      const ca0 = creusee && mouille ? g(C.canal, k) : 0;
+      const ca1 = creusee && mouille ? g(C.canal, k + 1) : 0;
       const gele = glaceRiv && mouille;
       const ri0 = gele ? g(C.riviere, k) : 0;
       const ri1 = gele ? g(C.riviere, k + 1) : 0;
@@ -402,6 +405,9 @@ export function peindreSol(champs: Champs, px0: number, py0: number, l: number, 
             const dd = d < 0 ? 0 : d;
             const larg = borner01((large + 1) / (10 + oc * 3));
             let p = 0.6 * (1 - 1 / (1 + dd * dd * 0.55 + dd * 0.35)) + 0.42 * larg + (A * 0.07 + B * 0.035) * (dd > 1 ? 1 : dd);
+            // Un canal est taillé droit : profond dès le bord, sans plage qui l'éclaircisse.
+            const ca = ca0 + (ca1 - ca0) * f;
+            if (ca > 0) p += ca * 0.4 * (1 - p) * (dd > 0.3 ? 1 : dd / 0.3);
             p = p < 0 ? 0 : p > 1 ? 1 : p;
             const q = ((p * 2 * DEMI) | 0) * 3;
             let er = (gRiv[q]! * rv + gLac[q]! * lc + gOce[q]! * oc) / somme;
@@ -409,7 +415,7 @@ export function peindreSol(champs: Champs, px0: number, py0: number, l: number, 
             let eb = (gRiv[q + 2]! * rv + gLac[q + 2]! * lc + gOce[q + 2]! * oc) / somme;
             // Fond de sable qui transparaît tout au bord.
             if (dd < 0.7) {
-              const s = (1 - dd / 0.7) * 0.4;
+              const s = (1 - dd / 0.7) * 0.4 * (1 - 0.7 * ca);
               const qs = ((borner01(0.4 + t * 0.2) * 2 * DEMI) | 0) * 3;
               er += (gSable[qs]! - er) * s;
               ev += (gSable[qs + 1]! - ev) * s;

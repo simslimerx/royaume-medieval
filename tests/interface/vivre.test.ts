@@ -9,7 +9,8 @@ import { consigneSol } from '../../src/jeu/interface/outils/brosse';
 import { debuts } from '../../src/jeu/interface/recolte';
 import { sansCaravane } from '../../src/jeu/interface/royaume/exemple';
 import { lireRoyaume } from '../../src/jeu/interface/royaume/donnees';
-import { PLANS, boiteTerrain, brancherCarte, carteDe, etatInitial, nouvellePartieCarte, planToutFait } from '../../src/modele';
+import { PLANS, boiteTerrain, brancherCarte, carteDe, changerSol, etatInitial, nouvellePartieCarte, planToutFait } from '../../src/modele';
+import { devisMaison } from '../../src/economie';
 import { ID_JOUEUR, avancer, chantierDe, champs, commencer, commencerRecolte, creerChamp, estFait, etapeMaison, gens, lettres, lireLettre, trouverOu, caravane } from '../../src/simulation';
 import { telephone } from './outils';
 
@@ -219,9 +220,13 @@ describe('un chantier', () => {
     expect(etat(t).maisons[0]).toBe(avant);
     expect(t.s.message?.texte).toMatch(/ne se déplace plus/);
     t.s.nouvelleAction();
-    contexte(t.s).actions.find((a) => a.id === 'tourner')!.faire();
-    expect(etat(t).maisons[0]!.angle).toBe(avant.angle);
-    expect(t.s.message?.texte).toMatch(/ne se déplace plus/);
+    // La barre ne propose que ce qui peut réussir : ni Déplacer, ni Tourner ; cinq boutons au plus, Retour et Plus compris.
+    const barre = contexte(t.s).actions;
+    expect(barre.filter((x) => !x.second).map((x) => x.libelle)).toEqual(['Modifier', 'Démolir']);
+    expect(barre.some((x) => x.id === 'tourner' || x.id === 'entiere')).toBe(false);
+    expect(barre.find((x) => x.id === 'dupliquer')!.libelle).toBe('Rebâtir la même ailleurs');
+    barre[0]!.faire();
+    expect(contexte(t.s).actions.filter((x) => !x.second).map((x) => x.libelle)).toEqual(['Porte', 'Fenêtre', 'Démolir']);
   }, 60000);
   it('enlever une chose bâtie prévient qu’Annuler reste gratuit six heures', () => {
     const { t, id } = avecHutte();
@@ -308,7 +313,7 @@ describe('un pays d’avant', () => {
 describe('la caravane du départ', () => {
   it('le premier pas est de monter sa maison ; tout vient de la caravane, sans rien payer', () => {
     const t = telephone(avecElle);
-    expect(debuts(etat(t))!.map((e) => e.id)).toEqual(['maison', 'feu', 'champ']);
+    expect(debuts(etat(t))!.map((e) => [e.id, !!e.attend])).toEqual([['maison', false], ['lit', true], ['feu', false], ['champ', false]]);
     expect(t.s.partie.vide).toBe(true);
     t.s.prendreMaison();
     const d = devisDuMoment(t.s)!;
@@ -350,8 +355,119 @@ describe('la caravane du départ', () => {
     expect(fiche(t).infos!.map((i) => i.etat)[0]).toMatch(/^16\sm sur 16\sm$/);
     t.s.roulette.lancer('lit');
     expect(t.s.main).toMatchObject({ genre: 'meuble', type: 'lit_planches' });
-    expect(devisDuMoment(t.s)).toMatchObject({ nom: 'Lit de la caravane', lignes: [] });
+    expect(devisDuMoment(t.s)).toMatchObject({ nom: 'Lit de ta caravane', lignes: [] });
   });
+});
+
+describe('un sol que l’on peut avoir', () => {
+  /** Une maison de neuf mètres sur cinq, tracée au doigt. */
+  const grande = (): Tel => {
+    const t = telephone(avecElle);
+    const c = caravane(avecElle)!;
+    const [x, y] = [c.x > en(20, 20).x ? 4 : 24, 6];
+    autour(t, en(x + 5, y + 5));
+    t.s.changerOnglet('batir');
+    t.s.materiaux = { mur: 'bois', toit: 'chaume' };
+    t.s.prendreMur();
+    for (const [a, b] of [[0, 0], [9, 0], [9, 5], [0, 5], [0, 0]] as const) t.toucher(en(x + a, y + b).x, en(x + a, y + b).y);
+    return t;
+  };
+  const sols = (t: Tel) => Object.fromEntries(devisMaison(etat(t).maisons[0]!).postes.filter((p) => p.poste === 'sol').map((p) => [p.materiau, p.quantite]));
+  it('au-delà du plancher de la caravane, le reste est en terre battue, et cela se dit ; tout l’être tient en un toucher', () => {
+    const t = grande();
+    expect(etat(t).maisons).toHaveLength(1);
+    expect(sols(t).bois).toBeLessThanOrEqual(14.05);
+    expect(sols(t).bois).toBeGreaterThan(10);
+    expect(sols(t).terre_battue).toBeGreaterThan(25);
+    const d = devisDuMoment(t.s)!;
+    expect(d.lignes.some((l) => l.ressource === 'planches')).toBe(false);
+    expect(d.sol).toMatchObject({ bloque: false, choix: ['tout'], phrase: expect.stringMatching(/le reste en terre battue/) });
+    const pas = etat(t);
+    t.s.changerPlancher('tout', d.sol!.maisonId!);
+    expect(sols(t).bois).toBeUndefined();
+    t.s.annuler();
+    expect(etat(t).maisons).toEqual(pas.maisons);
+  });
+  it('un plancher plus grand que le lot dit quoi changer, avec les deux boutons', () => {
+    const t = grande();
+    const { id } = etat(t).maisons[0]!;
+    t.s.terminer();
+    const salle = etat(t).maisons[0]!.pieces[0]!.id;
+    expect(t.s.appliquer(changerSol(etat(t), id, salle, 'bois'))).toBe(true);
+    t.s.changerOutil('agir');
+    heures(t, 1);
+    const f = ficheDe(etat(t), { maisonId: id })!;
+    expect(f.lignes.map((l) => l.id)).toEqual(expect.arrayContaining(['sol-reste', 'autre-sol-bois']));
+    t.s.changerOnglet('batir');
+    t.s.selection.choisir({ genre: 'maison', maisonId: id });
+    expect(devisDuMoment(t.s)!.sol).toMatchObject({ maisonId: id, choix: ['reste', 'tout'], phrase: expect.stringMatching(/14\sm² dans ta caravane, sur 45/) });
+    t.s.changerOutil('agir');
+    t.s.recolte.derouler({ maisonId: id }, { x: 0, y: 0 }, { x: 195, y: 500 }, false);
+    t.s.roulette.lancer('sol-reste');
+    expect(sols(t).bois).toBeLessThanOrEqual(14.05);
+    expect(ficheDe(etat(t), { maisonId: id })!.lignes.some((l) => l.id === 'sol-reste')).toBe(false);
+    t.s.appliquer(changerSol(etat(t), id, salle, 'bois'));
+    t.s.recolte.derouler({ maisonId: id }, { x: 0, y: 0 }, { x: 195, y: 500 }, false);
+    t.s.roulette.lancer('autre-sol-bois');
+    expect(Object.keys(sols(t))).toEqual(['terre_battue']);
+  });
+  it('un sol choisi par le joueur reste le sien : on le lui dit seulement', () => {
+    const t = telephone(avecElle);
+    const [x, y] = [caravane(avecElle)!.x > en(20, 20).x ? 4 : 24, 6];
+    autour(t, en(x + 5, y + 5));
+    t.s.changerOnglet('batir');
+    t.s.materiaux = { mur: 'bois', sol: 'bois', toit: 'chaume' };
+    t.s.prendreMur();
+    for (const [a, b] of [[0, 0], [9, 0], [9, 5], [0, 5]] as const) t.toucher(en(x + a, y + b).x, en(x + a, y + b).y);
+    expect(devisDuMoment(t.s)!.sol).toMatchObject({ choix: ['reste', 'tout'] });
+    t.toucher(en(x, y).x, en(x, y).y);
+    expect(sols(t)).toEqual({ bois: 45 });
+  });
+});
+
+describe('ce que la caravane donne tout fait', () => {
+  it('se lit sur les cartes du tiroir, et en main', () => {
+    const e = (id: string) => listerCatalogue().sections.flatMap(entreesDe).find((x) => x.id === id)!;
+    expect(etatCarte(avecElle, e('lit_planches'))).toEqual({ texte: 'Dans ta caravane : 1', ton: 'bon' });
+    expect(etatCarte(avecElle, e('volet_bois')).texte).toBe('Dans ta caravane : 2');
+    expect(coutCourt(e('lit_planches'), avecElle)).toBe('Déjà monté');
+    expect(etatCarte(base, e('lit_planches')).texte).not.toMatch(/caravane/);
+    const t = telephone(avecElle);
+    t.s.changerOnglet('batir');
+    t.s.prendre({ genre: 'ouverture', type: 'fenetre', style: 'volet_bois' });
+    expect(devisDuMoment(t.s)).toMatchObject({ lignes: [], duree: 'déjà prête, dans ta caravane (2)' });
+  });
+  it('le lit posé quitte la main, et reste gratuit', () => {
+    const t = telephone(avecElle);
+    const p = en(28, 28);
+    autour(t, p);
+    t.s.prendreLit();
+    t.toucher(p.x, p.y);
+    expect(etat(t).meubles).toHaveLength(1);
+    expect(t.s.main).toBeNull();
+    heures(t, 0.1);
+    t.s.selection.choisir({ genre: 'meuble', meubleId: etat(t).meubles[0]!.id });
+    expect(devisDuMoment(t.s)?.lignes ?? []).toEqual([]);
+  });
+  it('dès que la maison est couverte, on dit de poser le lit', () => {
+    const t = telephone(avecElle);
+    t.s.prendreMaison();
+    const p = en(28, 28);
+    autour(t, p);
+    t.toucher(p.x, p.y);
+    t.s.changerOutil('agir');
+    for (let i = 0; i < 12 && !etapeMaison(etat(t), etat(t).maisons[0]!.id)!.finie; i++) heures(t, 12);
+    expect(debuts(etat(t))!.map((e) => e.id)).toEqual(['maison', 'lit', 'feu', 'champ']);
+    const dits: string[] = [];
+    for (let i = 0; i < 40; i++) { t.s.avancer(0.6); if (t.s.message) dits.push(t.s.message.texte); }
+    expect(dits.some((x) => /pose ton lit/.test(x)), JSON.stringify([...new Set(dits)])).toBe(true);
+    // Le toit ouvert, tenir le doigt sur le sol propose d'y aller ou de refermer.
+    const { id } = etat(t).maisons[0]!;
+    t.s.toits.add(id);
+    const loin = [en(27, 27), en(29, 29), en(29, 27), en(27, 29)].find((q) => !t.s.recolte.sous(q, 0))!;
+    expect(t.s.derouler(t.px(loin.x, loin.y))).toBe(true);
+    expect(t.s.roulette.crans.map((c) => c.id)).toEqual(expect.arrayContaining(['toit', 'ici']));
+  }, 60000);
 });
 
 describe('avant l’hiver, et l’ordre des travaux', () => {
