@@ -1,20 +1,19 @@
-import type { IdBrute, IdRessource } from '../../donnees/ressources';
+import type { IdRessource } from '../../donnees/ressources';
 import { creerCanevas } from '../canevas';
 import { echelleCtx } from '../encre';
 import { PALETTE, alpha } from '../palette';
 import { BIENS } from './biens';
 import { MATIERES } from './matieres';
+import { MINERAIS } from './minerais';
 import { type Dessin, creerToile } from './outils';
 import { VIVRES } from './vivres';
 
-const DESSINEES = { ...MATIERES, ...VIVRES, ...BIENS };
-/** En attendant leur dessin, les minerais et pierres brutes du chapitre 4 prennent l'image de ce qu'ils donnent. Une image faite : on retire sa ligne. */
-export const IMAGES_PROVISOIRES = {
-  minerai_fer: 'fer', minerai_cuivre: 'cuivre', minerai_etain: 'etain', minerai_plomb: 'plomb', minerai_argent: 'argent', minerai_or: 'or', lapis_brut: 'lapis_lazuli', emeraude_brute: 'emeraude', diamant_brut: 'diamant', charbon_bois: 'charbon',
-} as const satisfies Partial<Record<IdBrute, keyof typeof DESSINEES>>;
+const DESSINEES = { ...MATIERES, ...MINERAIS, ...VIVRES, ...BIENS };
+/** En attendant son dessin, une ressource neuve prend ici l'image d'une autre (`nouvelle: 'fer'`). Une image faite : on retire sa ligne. */
+export const IMAGES_PROVISOIRES: Partial<Record<IdRessource, keyof typeof DESSINEES>> = {};
 /** Une image par ressource. Le compilateur refuse une ressource oubliée. */
 const DESSINS: Readonly<Record<IdRessource, Dessin>> = {
-  ...(Object.fromEntries(Object.entries(IMAGES_PROVISOIRES).map(([id, comme]) => [id, DESSINEES[comme]])) as Record<keyof typeof IMAGES_PROVISOIRES, Dessin>), ...DESSINEES,
+  ...(Object.fromEntries(Object.entries(IMAGES_PROVISOIRES).map(([id, comme]) => [id, DESSINEES[comme]]))), ...DESSINEES,
 };
 
 /** Identifiants qui ont une image. */

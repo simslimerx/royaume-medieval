@@ -9,9 +9,10 @@ import { estFait } from './bati';
 import type { GenreTravail, Personne, Stock } from './contrat';
 import { ID_JOUEUR } from './donnees/depart';
 import { MAITRE } from './donnees/legendes';
-import { COMMANDES_OUTILS_MAX, FACONS, FORGE, IDS_OUTILS, MEULE_AFFUTER, type IdObjetAPart, type IdOutil, type IdQualite, MIEUX, OBJETS_A_PART, OUTILS_VRAIS, OUTIL_DU_GESTE, OUTIL_ORDINAIRE, type OutilDuGeste, QUALITES, REPARER_OUTIL, USURE_PIOCHE } from './donnees/outils';
+import { COMMANDES_OUTILS_MAX, FACONS, FACONS_AUX_BARRES, FORGE, IDS_OUTILS, MEULE_AFFUTER, type IdObjetAPart, type IdOutil, type IdQualite, MIEUX, OBJETS_A_PART, OUTILS_VRAIS, OUTIL_DU_GESTE, OUTIL_ORDINAIRE, type OutilDuGeste, QUALITES, REPARER_OUTIL, USURE_PIOCHE } from './donnees/outils';
 import { PECHE } from './donnees/peche';
 import { HEURES_JOURNEE, TRAVAUX } from './donnees/travaux';
+import { combustiblePour } from './fours';
 import { lire } from './lecture';
 import { MINUTES_JOUR, type Monde, changer, entrees, noter, nouvelId, quantite, remplacer } from './monde';
 import type { CommandeOutil, EtatOutils, OutilReel } from './outils-etat';
@@ -235,6 +236,12 @@ export function entretenirOutil(m: Monde, t: Travail, heures: number): boolean {
 const enStock = (m: Monde, r: Parameters<typeof quantite>[1]): number => m.sim.stocks.reduce((s, x) => s + (x.genre === 'foyer' ? 0 : quantite(x.contenu, r)), 0);
 const manque = (m: Monde, materiaux: Quantites): string[] => entrees(materiaux).flatMap(([r, q]) => { const n = q - enStock(m, r); return n > 1e-6 ? [quantiteEnClair(r, Math.ceil(n - 1e-6))] : []; });
 const estLegende = (q: IdQualite): q is 'mithril' | 'runite' => QUALITES[q].rang === 4;
+/** Ce qu'un outil demande. Fours allumés : des barres, et le charbon de bois ou de la mine que l'on a. */
+function matieresDe(m: Monde, q: IdQualite): Quantites {
+  if (!m.sim.fours || q === 'bois' || estLegende(q)) return FACONS[q].materiaux;
+  const { materiaux, chaleur } = FACONS_AUX_BARRES[q];
+  return { ...materiaux, ...(combustiblePour(m, chaleur) ?? { charbon_bois: chaleur }) };
+}
 /** Un feu, avec de quoi forger soi-même autour : une enclume et un soufflet. `manque` : ce qu'il faut encore y poser. */
 function maForge(m: Monde): { feu: Stock | null; manque: string[] } {
   const poses = [...m.etat.meubles.map((f) => ({ id: f.id, type: f.type, ...poseMonde(m.etat, f) })), ...m.etat.exterieurs].filter((x) => FORGE.pieces.some((q) => q.type === x.type) && estFait(m.etat, x.id));
@@ -256,7 +263,7 @@ function forge(m: Monde, q: IdQualite): { x: number; y: number; portee: number }
 /** Pourquoi cette commande attend ; null : on peut s'y mettre. Un forgeron engagé a ses outils : un feu lui suffit. Le joueur, lui, forge à sa forge. */
 function refusCommande(m: Monde, c: CommandeOutil, sauf?: string): string | null {
   const materiaux = (): string | null => {
-    const l = c.fait > 0 ? [] : manque(m, FACONS[c.qualite].materiaux);
+    const l = c.fait > 0 ? [] : manque(m, matieresDe(m, c.qualite));
     return l.length ? `Il manque ${l.join(', ')} pour ${un(c.outil)} ${QUALITES[c.qualite].de}${c.qualite === 'bois' ? ' : ramasse des branches au pied d’un arbre' : ''}.` : null;
   };
   if (c.qualite === 'bois') return materiaux();
@@ -290,7 +297,7 @@ export function forgerOutil(m: Monde, t: Travail, heures: number): boolean {
   const c = etat(m).commandes.find((x) => x.id === t.cle.slice(2));
   if (!c) return true;
   if (c.fait <= 0) {
-    const { materiaux } = FACONS[c.qualite];
+    const materiaux = matieresDe(m, c.qualite);
     if (manque(m, materiaux).length) return true;
     for (const [r, q] of entrees(materiaux)) {
       let reste = q;
@@ -488,7 +495,7 @@ export function outils(recu: EtatJeu): VueOutils | null {
   const qui = new Map(m.sim.personnes.flatMap((p) => { const t = p.activite.genre === 'travailler' ? travailDe(m, p.activite.cle) : null; const o = t && outilPour(m, p, t); return o ? [[o.id, p.id] as const] : []; }));
   const offre = (outil: IdOutil, qualite: IdQualite): OffreOutil => {
     const raison = refusCommande(m, { id: '', outil, qualite, fait: 0 });
-    return { outil, qualite, nom: nomOutil({ outil, qualite }), cout: coutRecette(FACONS[qualite]), possible: !raison, ...(raison && { raison }) };
+    return { outil, qualite, nom: nomOutil({ outil, qualite }), cout: { ...coutRecette(FACONS[qualite]), materiaux: matieresDe(m, qualite) }, possible: !raison, ...(raison && { raison }) };
   };
   const { peche, cuisine } = m.sim;
   const nombres: Partial<Record<IdObjetAPart, { nombre: number; etat?: number }>> = {

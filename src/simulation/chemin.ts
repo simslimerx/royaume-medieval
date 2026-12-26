@@ -191,12 +191,12 @@ export function* chercherParTranches(g: Grille, depart: Vec, but: But, passe: (p
   if (!but.cases && arrive(g, depart, but)) return { points: [], cases: 0 };
   // Les troncs que l'on frôle ne sont pas dans les tuiles : un arbre de moins, et l'on oublie tout.
   const { sauvages } = g.etat.carte!;
-  if (souvenirsDe?.carte !== g.carte || souvenirsDe.ponts !== g.ponts || souvenirsDe.sauvages !== sauvages) {
+  if (g.etage === undefined && (souvenirsDe?.carte !== g.carte || souvenirsDe.ponts !== g.ponts || souvenirsDe.sauvages !== sauvages)) {
     souvenirs.clear();
     souvenirsDe = { carte: g.carte, ponts: g.ponts, sauvages };
   }
   const n = quart(neige);
-  const cle = `${depart.x},${depart.y},${but.x},${but.y},${but.portee},${n},${max},${facons.gues ? 'g' : ''}${facons.enjambe ? 'e' : ''}${facons.train ?? ''}${but.cases ? `,${but.cases.join()}` : ''}`;
+  const cle = `${g.etage === undefined ? '' : `e${g.etage}/`}${depart.x},${depart.y},${but.x},${but.y},${but.portee},${n},${max},${facons.gues ? 'g' : ''}${facons.enjambe ? 'e' : ''}${facons.train ?? ''}${but.cases ? `,${but.cases.join()}` : ''}`;
   const connu = souvenirs.get(cle);
   if (connu && connu.tuiles.every(([k, t]) => memeTuile(g, k, t)) && connu.portes.every(([p, oui]) => passe(p) === oui)) {
     // Le même travail que la première fois : s'en souvenir ne le fait pas partir plus tôt.

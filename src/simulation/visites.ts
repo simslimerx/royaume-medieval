@@ -1,12 +1,15 @@
 import type { EtatJeu } from '../jeu/contrat';
 import { type Case, agrandirTerrain, devisTerrain, estDecouvert, jourDe, pieceSous, prixCase, prixZone } from '../modele';
+import { noterAchat } from './avoir';
 import { estCouverte } from './bati';
+import { rangAPorter } from './richesse';
 import { creuseDe } from './roche';
 import { hacher } from '../rendu/alea';
 import type { Vec } from '../rendu/contrat';
 import { arrive, chercherChemin } from './chemin';
 import type { BatiMaison, Lettre, Personne } from './contrat';
 import { ID_JOUEUR, LETTRES_SUIVANTES, MESSAGER, PREMIER_BON } from './donnees/depart';
+import { RANGS } from './donnees/richesse';
 import { guesOuverts } from '../carte/gues';
 import { portes } from './portes';
 import { batiDe, coutCase, coutEn, coutSurPlace, pointCase, voieLibre } from './grille';
@@ -15,20 +18,21 @@ import { type Monde, DT, MINUTES_JOUR, grille, nouvelId, quantite, vue } from '.
 /**
  * Le messager du seigneur et ses lettres. Une vraie personne : elle entre dans le pays à pied, rejoint le joueur, lui remet sa lettre et repart.
  * Trois lettres : le bon de terrain, le lendemain du jour où l'on s'est installé ; puis la première moisson, et la première maison bâtie de ses mains
- * (ni celle de l'installation, ni une maison montée avec la caravane). Les nouvelles, commandes et impôts prendront le même chemin (`Lettre.genre`).
+ * (ni celle de l'installation, ni une maison montée avec la caravane). Puis, avec les niveaux (`richesse.ts`), une lettre pour chaque rang proposé. Les nouvelles, commandes et impôts prendront le même chemin (`Lettre.genre`).
  */
 
 /** Est-il arrivé avec une caravane chargée ? Les pays d'avant elle gardent leurs anciennes dates. */
 const enCaravane = (m: Monde): boolean => (m.sim.caravane?.lot.toit ?? 0) > 0;
 /** La lettre à porter, s'il y en a une : jamais deux à la fois, et le bon de terrain d'abord. */
-function prochaineLettre(m: Monde): Pick<Lettre, 'genre' | 'surface'> | null {
+function prochaineLettre(m: Monde): Pick<Lettre, 'genre' | 'surface' | 'rang'> | null {
   const { lettres, pas } = m.sim;
   if (!lettres.length) return (m.sim.installe && Math.floor(m.jour + 1e-9) > m.sim.installe.jour) || pas >= (enCaravane(m) ? PREMIER_BON.auPlusTard : PREMIER_BON.sansCaravane) * MINUTES_JOUR ? { genre: 'bon_terrain', surface: PREMIER_BON.surface } : null;
   if (lettres.some((l) => l.recue === undefined || pas - l.recue < LETTRES_SUIVANTES.ecart * MINUTES_JOUR)) return null;
   const neuve = (genre: Lettre['genre']): boolean => !lettres.some((l) => l.genre === genre);
   if (neuve('moisson') && (m.sim.moissonne || m.sim.parcelles.some((p) => p.origine === 'moisson'))) return { genre: 'moisson', surface: LETTRES_SUIVANTES.moisson };
   if (neuve('maison') && m.sim.batis?.some((b) => aBatiSoiMeme(m, b))) return { genre: 'maison', surface: LETTRES_SUIVANTES.maison };
-  return null;
+  const rang = rangAPorter(m);
+  return rang === null ? null : { genre: 'rang', surface: 0, rang };
 }
 /** Une maison finie, ni reçue toute faite d'un palier où bâtir était gratuit, ni montée avec la caravane, ni déjà saluée par le bon de terrain. */
 const aBatiSoiMeme = (m: Monde, b: BatiMaison): boolean =>
@@ -192,6 +196,8 @@ export interface LettreLue {
   /** Mètres carrés offerts, pour un bon de terrain. */
   surface?: number;
   lue: boolean;
+  /** Le rang qu'elle propose. Elle attend une réponse tant que `lireRichesse(etat).rangPropose?.lettreId` est son `id`. */
+  rang?: number;
   /** Jour de la partie où elle a été remise. */
   jour: number;
 }
@@ -224,12 +230,13 @@ const TEXTES: Readonly<Record<Lettre['genre'], (l: Lettre) => { titre: string; t
       'Tiens ton feu allumé. D’autres verront ta fumée de loin, et viendront peut-être s’établir près de toi.',
     ],
   }),
+  rang: (l) => { const f = RANGS[(l.rang ?? 2) - 1]!; return { titre: `Un rang pour toi : ${f.nom}`, texte: [...f.lettre] }; },
 };
 /** Les lettres reçues, de la plus récente à la plus ancienne. */
 export const lettres = (etat: EtatJeu): LettreLue[] =>
   (etat.simulation?.lettres ?? [])
     .filter((l) => l.recue !== undefined)
-    .map((l): LettreLue => ({ id: l.id, de: 'Le seigneur du pays', ...TEXTES[l.genre](l), ...(l.surface > 0 && { surface: l.surface }), lue: !!l.lue, jour: Math.floor(jourDe(etat) - (etat.simulation!.pas - l.recue!) / MINUTES_JOUR + 1e-6) }))
+    .map((l): LettreLue => ({ id: l.id, de: 'Le seigneur du pays', ...TEXTES[l.genre](l), ...(l.surface > 0 && { surface: l.surface }), ...(l.rang !== undefined && { rang: l.rang }), lue: !!l.lue, jour: Math.floor(jourDe(etat) - (etat.simulation!.pas - l.recue!) / MINUTES_JOUR + 1e-6) }))
     .reverse();
 
 // ───────────── Le terrain ─────────────
@@ -266,7 +273,7 @@ export function acheterTerrain(etat: EtatJeu, cases: Iterable<Case>): ReturnType
   const r = agrandirTerrain(etat, liste);
   if (!r.ok || !r.etat.simulation || r.etat === etat) return r;
   const { simulation } = r.etat;
-  return { ...r, etat: { ...r.etat, simulation: { ...simulation, terrainOffert: simulation.terrainOffert - d.offerts, pieces: simulation.pieces - d.pieces } } };
+  return { ...r, etat: { ...r.etat, simulation: { ...simulation, terrainOffert: simulation.terrainOffert - d.offerts, pieces: simulation.pieces - d.pieces, ...(simulation.richesse && { richesse: noterAchat(simulation.richesse, { offerts: d.offerts, surface: d.acceptees.length - d.offerts, payees: d.pieces, pas: simulation.pas }) }) } } };
 }
 /** Marque une lettre comme lue. */
 export const lireLettre = (etat: EtatJeu, id: string): EtatJeu =>

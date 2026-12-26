@@ -1,47 +1,552 @@
-import type { IdRessource } from '../donnees/ressources';
-import type { EtatJeu } from '../jeu/contrat';
+import { METIERS } from '../donnees/metiers';
+import { type IdRessource, RESSOURCES } from '../donnees/ressources';
+import { quantiteEnClair } from '../economie';
+import type { EtatJeu, ExterieurPose } from '../jeu/contrat';
+import { contoursMonde } from '../modele';
+import { distancePolygone } from '../modele/geometrie';
+import { maisonsAutour } from '../modele/index-spatial';
+import { rayonGenant } from '../modele/regles';
+import type { Vec } from '../rendu/contrat';
 import type { Alerte } from './alertes';
+import { estFait } from './bati';
 import type { But } from './chemin';
-import type { Fournee } from './fours-etat';
-import type { Monde } from './monde';
-import type { ResultatTache } from './taches';
-import type { Travail } from './travaux';
+import type { Contenu, Personne, Priorite } from './contrat';
+import { FROIDEUR_FEU } from './donnees/besoins';
+import { OUVRAGES, OU_TROUVER } from './donnees/chantiers';
+import { ID_JOUEUR } from './donnees/depart';
+import { ATELIERS, CHALEUR, COMBUSTIBLES, type Combustible, D_OU_VIENT, ENCORE_MAX, IDS_PIERRES, IDS_RECETTES_FOUR, type IdAtelier, type IdPierre, type IdRecetteFour, METIERS_PIERRES, PIERRES, PIERRES_MAX, RECETTES_FOUR, type RecetteFour, SANS_LE_METIER, SURVEILLER } from './donnees/fours';
+import { AVEC_ARTICLE } from './donnees/ressources';
+import { TRAVAUX } from './donnees/travaux';
+import type { EtapeFournee, EtatFours, Fournee } from './fours-etat';
+import { type Monde, changer, entrees, estVide, froideur, noter, nouvelId, quantite, remplacer } from './monde';
+import { poserASol, prendre } from './stocks';
+import { type ResultatTache, commander } from './taches';
+import { type Travail, sourceDe } from './travaux';
 
 /**
  * Meules et fours à minerai : charbon de bois, briques, tuiles, chaux, barres de métal ; et les pierres brutes que l'on dégrossit à terre.
- * PRISES VIDES, posées par le socle du chapitre 4 : à remplir ici. Le reste du jeu ne les appelle que si `simulation.fours` est là. État et
- * relecture : `fours-etat.ts`. Travaux : clés « d:four/… » ; `id` est ce qui suit la barre. Ce que l'écran voit : `facades/fours.ts`.
+ * LE MODÈLE des ateliers qui transforment. Une fournée passe par trois étapes : on y apporte matière et combustible, puis on l'allume
+ * (`charger`) ; elle cuit seule, mais on y passe de temps en temps (`cuire`) ; on l'ouvre et on sort ce qui est cuit (`prete`). Tout le reste
+ * est dans les tables de `donnees/fours.ts`.
+ *
+ * COMPTES. `apporte` est toujours une vraie matière : ce qu'on a mis dedans, puis ce qui est cuit et attend d'être sorti. À l'allumage, tout
+ * part (`utilise`, `brule`) ; à la fin de la cuisson, le produit naît (`fabrique`). Entre les deux, il n'y a rien à compter.
+ *
+ * Le reste du jeu n'appelle ce fichier que si `simulation.fours` est là. Travaux : clés « d:four/… » ; `id` est ce qui suit la barre, une
+ * fournée ou `TRI`. Ce que l'écran voit : `facades/fours.ts`.
  */
 
-/** RÉGLAGE. L'état lui-même si c'est déjà fait. Va aux pays déjà créés. */
-export const activerFours = (etat: EtatJeu): ResultatTache => ({ ok: true, etat });
-/** Le monde a changé (`accorder`, `temps.ts`) : un four enlevé rend ce qu'on y avait apporté. */
-export function accorderFours(_m: Monde): void {}
-/** Une fois par heure de jeu (`temps.ts`) : ce qui cuit sans personne. */
-export function tenirFours(_m: Monde): void {}
+const TRI = 'tri';
+const PETIT = 1e-6;
+const etat = (m: Monde): EtatFours => m.sim.fours!;
+const ecrire = (m: Monde, e: Partial<EtatFours>): void => void (m.sim.fours = { ...etat(m), ...e });
+const cleDe = (id: string): string => `d:four/${id}`;
+const idDe = (t: Pick<Travail, 'cle'>): string => t.cle.slice('d:four/'.length);
+const majuscule = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Charger, allumer, défourner, trier… dans leur état du moment ; null : plus rien à y faire. */
-export const travailFour = (_m: Monde, _id: string): Travail | null => null;
+const recetteDe = (id: string): RecetteFour | undefined => (Object.hasOwn(RECETTES_FOUR, id) ? RECETTES_FOUR[id as IdRecetteFour] : undefined);
+const estAtelier = (type: string): type is IdAtelier => Object.hasOwn(ATELIERS, type);
+const estCombustible = (r: IdRessource): r is Combustible => Object.hasOwn(CHALEUR, r);
+const fourneeDe = (m: Monde, id: string): Fournee | undefined => etat(m).fournees.find((f) => f.id === id);
+/** L'objet posé où elle se fait ; absent : enlevé, ou pas encore démoli. */
+const objetDe = (m: Monde, objetId: string): ExterieurPose | undefined => m.etat.exterieurs.find((e) => e.id === objetId);
+const changerFournee = (m: Monde, f: Fournee): void => ecrire(m, { fournees: etat(m).fournees.map((x) => (x.id === f.id ? f : x)) });
+
+/** RÉGLAGE. L'état lui-même si c'est déjà fait. Va aux pays déjà créés. */
+export const activerFours = (recu: EtatJeu): ResultatTache =>
+  recu.simulation?.fours ? { ok: true, etat: recu } : commander(recu, (m) => {
+    if (m.sim.seulement) return { raison: 'On ne bâtit pas encore ici : rien à cuire pour le moment.' };
+    m.sim.fours = { fournees: [] };
+    return undefined;
+  });
+
+// ───────────── Le combustible ─────────────
+
+/** Ce qu'on a en réserve ou à terre, sans le bois déjà près d'un feu. */
+const enReserve = (m: Monde, r: IdRessource): number => m.sim.stocks.reduce((s, x) => s + (x.genre === 'foyer' ? 0 : quantite(x.contenu, r)), 0);
+const chaleurDe = (c: Contenu): number => COMBUSTIBLES.reduce((s, r) => s + quantite(c, r) * CHALEUR[r], 0);
+/** De quoi chauffer autant avec ce qu'on a : le charbon de bois d'abord, puis celui de la mine, par paniers entiers. Null : il n'y en a pas assez. Sert aussi à la forge (`outils.ts`). */
+export function combustiblePour(m: Monde, chaleur: number): Contenu | null {
+  let reste = chaleur;
+  let res: Contenu = {};
+  for (const r of COMBUSTIBLES) {
+    const n = Math.min(enReserve(m, r), Math.ceil(reste / CHALEUR[r] - PETIT));
+    if (n <= PETIT) continue;
+    res = changer(res, r, n);
+    reste -= n * CHALEUR[r];
+  }
+  return reste > PETIT ? null : res;
+}
+const direCombustible = (chaleur: number): string =>
+  `${quantiteEnClair('charbon_bois', Math.ceil(chaleur / CHALEUR.charbon_bois - PETIT))}, ou ${quantiteEnClair('charbon', Math.ceil(chaleur / CHALEUR.charbon - PETIT))} de la mine`;
+
+// ───────────── Le métier ─────────────
+
+const sait = (p: Personne, metiers: RecetteFour['metiers']): boolean => metiers.some((x) => p.metiers[x] !== undefined);
+const siens = (m: Monde): Personne[] => m.sim.personnes.filter((p) => p.statut !== 'libre');
+const auTravail = (m: Monde, cle: string): Personne | undefined => m.sim.personnes.find((p) => p.activite.cle === cle && p.activite.genre === 'travailler');
+/**
+ * Le métier sous lequel l'ouvrage se compte : celui de qui y est, sinon de qui pourrait venir. Quelqu'un qui n'en sait rien le fait en
+ * paysan : on ne devient pas fondeur en regardant brûler une meule.
+ */
+function metierPour(m: Monde, cle: string, metiers: RecetteFour['metiers']): Pick<Travail, 'metier'> {
+  const la = auTravail(m, cle);
+  return { metier: metiers.find((x) => (la ? [la] : siens(m)).some((p) => p.metiers[x] !== undefined)) ?? 'paysan' };
+}
+const nommer = (metiers: RecetteFour['metiers']): string => metiers.map((x) => `un ${METIERS[x].nom}`).join(' ou ');
+/**
+ * L'AIDE D'UN MÉTIER SUR LE RENDEMENT s'applique ici, et seulement ici (`AIDES`, `donnees/metiers.ts`) : 1, rien de plus. `f.main` dit
+ * l'habileté de qui a mené la fournée. Attention : ne rien casser (`casse`) lui donne déjà un quart de plus qu'à un joueur seul. L'aide sur
+ * la vitesse passe par `aideDuMetier` (`gens.ts`), comme pour tout ouvrage.
+ */
+const gainDuMetier = (_m: Monde, _r: RecetteFour, _f: Fournee): number => 1;
+
+// ───────────── La fournée ─────────────
+
+const heuresAuFeu = (m: Monde, f: Fournee): number => (m.sim.pas - (f.allume ?? m.sim.pas)) / 60;
+const entreVisites = (r: RecetteFour): number => r.cuisson / (r.visites + 1);
+/** Visites déjà dues. */
+const visitesDues = (m: Monde, r: RecetteFour, f: Fournee): number => Math.min(r.visites, Math.floor(heuresAuFeu(m, f) / entreVisites(r) + PETIT));
+const visitesFaites = (r: RecetteFour, f: Fournee): number => (r.visites ? Math.min(r.visites, f.fait / r.visite) : 0);
+/** Ce qui en sortira : entier, et jamais rien du tout. */
+function sortie(m: Monde, r: RecetteFour, f: Fournee): number {
+  const oubli = r.visites ? 1 - visitesFaites(r, f) / r.visites : 0;
+  const q = r.produit.quantite * (f.main === undefined ? 1 - r.casse : 1) * (1 - SURVEILLER.perte * oubli) * gainDuMetier(m, r, f);
+  return Math.max(1, Math.floor(q + PETIT));
+}
+/** Ce qu'il reste à y mettre : matière par matière, puis la chaleur. */
+const resteAMettre = (r: RecetteFour, f: Fournee): [IdRessource, number][] => entrees(r.materiaux).map(([x, q]): [IdRessource, number] => [x, q - quantite(f.apporte, x)]).filter(([, q]) => q > PETIT);
+const resteAChauffer = (r: RecetteFour, f: Fournee): number => Math.max(0, r.chaleur - chaleurDe(f.apporte));
+const estPleine = (r: RecetteFour, f: Fournee): boolean => !resteAMettre(r, f).length && resteAChauffer(r, f) <= PETIT;
+
+/** L'hiver, les dernières bûches sont pour le feu de la maison, sauf mise en priorité. */
+const boisGarde = (m: Monde, f: Fournee): boolean => f.priorite < 3 && froideur(m) >= FROIDEUR_FEU && m.sim.stocks.some((s) => s.genre === 'foyer') && enReserve(m, 'bois') < OUVRAGES.boisDuFeu;
+/** La prochaine chose à y porter que l'on a quelque part. */
+function aPorter(m: Monde, r: RecetteFour, f: Fournee, ou: Vec): Travail['transport'] | undefined {
+  const voulus: IdRessource[] = [...resteAMettre(r, f).map(([x]) => x), ...(resteAChauffer(r, f) > PETIT ? COMBUSTIBLES : [])];
+  for (const ressource of voulus) {
+    if (ressource === 'bois' && boisGarde(m, f)) continue;
+    const de = sourceDe(m, ressource, ou);
+    if (de) return { ressource, de: de.id, vers: f.id };
+  }
+  return undefined;
+}
+
+/** Ce qu'elle contient revient à terre, entier. Au feu, il n'y a plus rien à rendre. */
+function vider(m: Monde, f: Fournee, ou: Vec): void {
+  for (const [r, q] of entrees(f.apporte)) poserASol(m, r, q, ou.x, ou.y);
+  ecrire(m, { fournees: etat(m).fournees.filter((x) => x.id !== f.id) });
+}
+const encoreUne = (m: Monde, f: Fournee): void => {
+  if (f.encore) ecrire(m, { fournees: [...etat(m).fournees, { id: nouvelId(m, 'fournee'), objetId: f.objetId, recette: f.recette, etape: 'charger', priorite: f.priorite, apporte: {}, fait: 0, ...(f.encore > 1 && { encore: f.encore - 1 }) }] });
+};
+/** Le monde a changé (`accorder`, `temps.ts`) : un four enlevé rend ce qu'on y avait apporté. Tant que le joueur peut encore changer d'avis, rien ne bouge. */
+export function accorderFours(m: Monde): void {
+  for (const f of etat(m).fournees) {
+    const e = objetDe(m, f.objetId);
+    if (e && recetteDe(f.recette)?.atelier === e.type) continue;
+    if (!e && m.sim.faits?.some((x) => x.id === f.objetId)) continue;
+    vider(m, f, e ?? m.origine.faits?.find((x) => x.id === f.objetId) ?? m.sim.personnes[0]!);
+  }
+}
+/** Une fois par heure de jeu (`temps.ts`) : ce qui cuit sans personne. */
+export function tenirFours(m: Monde): void {
+  accorderFours(m);
+  for (const f of etat(m).fournees) {
+    const r = recetteDe(f.recette);
+    if (!r || f.etape !== 'cuire') continue;
+    const passe = heuresAuFeu(m, f) - r.cuisson;
+    if (passe < -PETIT || (visitesFaites(r, f) < r.visites - PETIT && passe < SURVEILLER.sursis - PETIT)) continue;
+    const q = sortie(m, r, f);
+    noter(m, 'fabrique', r.produit.ressource, q);
+    const { allume: _allume, ...reste } = f;
+    changerFournee(m, { ...reste, etape: 'prete', fait: 0, apporte: { [r.produit.ressource]: q } });
+  }
+}
+
+// ───────────── Dégrossir les pierres ─────────────
+
+/** La première pierre dont on n'a pas assez, et de quoi la faire. */
+const pierreVoulue = (m: Monde): IdPierre | undefined => {
+  const voulus = etat(m).tri?.voulus ?? {};
+  return IDS_PIERRES.find((p) => enReserve(m, p) < quantite(voulus, p) - PETIT && enReserve(m, PIERRES[p].brute) >= PIERRES[p].nombre - PETIT);
+};
+function travailTri(m: Monde): Travail | null {
+  const pierre = pierreVoulue(m);
+  if (!pierre) return null;
+  const { brute, heures } = PIERRES[pierre];
+  // Là où il y en a le plus.
+  const s = m.sim.stocks.filter((x) => x.genre !== 'foyer').sort((a, b) => quantite(b.contenu, brute) - quantite(a.contenu, brute))[0]!;
+  return { cle: cleDe(TRI), genre: 'trier', priorite: 2, x: s.x, y: s.y, portee: 1.8, heures, fait: Math.min(etat(m).tri!.fait, heures), ensemble: TRAVAUX.trier.ensemble, ...metierPour(m, cleDe(TRI), METIERS_PIERRES), ...(s.etage !== undefined && { etage: s.etage }) };
+}
+function degrossir(m: Monde, t: Travail, heures: number): boolean {
+  const pierre = pierreVoulue(m);
+  const { tri } = etat(m);
+  if (!pierre || !tri) return true;
+  const fait = t.fait + heures;
+  if (fait < t.heures) return ecrire(m, { tri: { ...tri, fait } }), false;
+  const { brute, nombre } = PIERRES[pierre];
+  consommer(m, brute, nombre);
+  noter(m, 'utilise', brute, nombre);
+  noter(m, 'fabrique', pierre, 1);
+  poserASol(m, pierre, 1, t.x, t.y);
+  ecrire(m, { tri: { ...tri, fait: 0 } });
+  return true;
+}
+function consommer(m: Monde, r: IdRessource, q: number): void {
+  let reste = q;
+  for (const s of [...m.sim.stocks]) {
+    const n = s.genre === 'foyer' ? 0 : Math.min(reste, quantite(s.contenu, r));
+    if (n > 0) prendre(m, s, r, n);
+    reste -= Math.max(0, n);
+  }
+}
+
+// ───────────── Le travail ─────────────
+
+const poste = (e: ExterieurPose): But => ({ x: e.x, y: e.y, portee: rayonGenant(e) + 0.95 });
+/** Charger, allumer, surveiller, sortir, dégrossir… dans leur état du moment ; null : plus rien à y faire. */
+export function travailFour(m: Monde, id: string): Travail | null {
+  if (id === TRI) return travailTri(m);
+  const f = fourneeDe(m, id);
+  const r = f && recetteDe(f.recette);
+  const e = f && objetDe(m, f.objetId);
+  if (!f || !r || !e || !estFait(m.etat, e.id)) return null;
+  const cle = cleDe(id);
+  const base = { cle, priorite: f.priorite, ...poste(e) };
+  // Rien à y porter pour le moment : c'est la fournée elle-même qui attend, et `blocageFour` dit quoi.
+  const transport = f.etape === 'charger' && !estPleine(r, f) ? aPorter(m, r, f, e) : undefined;
+  if (transport) return { ...base, genre: 'apporter_materiaux', heures: 0, fait: 0, ensemble: TRAVAUX.apporter_materiaux.ensemble, transport };
+  const heures = f.etape === 'charger' ? r.ouvrage : f.etape === 'cuire' ? visitesDues(m, r, f) * r.visite : r.sortir;
+  if (f.etape === 'cuire' && f.fait >= heures - PETIT) return null;
+  // Un feu n'attend pas.
+  return { ...base, genre: 'fondre', heures, fait: f.fait, ensemble: TRAVAUX.fondre.ensemble, ...metierPour(m, cle, r.metiers), ...(f.etape === 'cuire' && { presse: true as const }) };
+}
 /** Tous ceux du moment, y compris ceux qui sont bloqués. */
-export const travauxFours = (_m: Monde): Travail[] => [];
+export const travauxFours = (m: Monde): Travail[] => [...etat(m).fournees.map((f) => f.id), ...(etat(m).tri ? [TRI] : [])].flatMap((id) => travailFour(m, id) ?? []);
+
 /** Ajoute des heures d'ouvrage. Vrai : fini, ou plus moyen d'avancer. */
-export const ouvrerFour = (_m: Monde, _t: Travail, _heures: number, _soin: number): boolean => true;
+export function ouvrerFour(m: Monde, t: Travail, heures: number, _soin: number): boolean {
+  const id = idDe(t);
+  if (id === TRI) return degrossir(m, t, heures);
+  const f = fourneeDe(m, id);
+  const r = f && recetteDe(f.recette);
+  const e = f && objetDe(m, f.objetId);
+  if (!f || !r || !e || t.genre !== 'fondre' || (f.etape === 'charger' && !estPleine(r, f))) return true;
+  const qui = auTravail(m, t.cle);
+  const duMetier = qui && sait(qui, r.metiers);
+  const fait = Math.min(t.heures, f.fait + heures * (duMetier ? 1 : SANS_LE_METIER));
+  const fini = fait >= t.heures - PETIT;
+  if (!fini || f.etape === 'cuire') return changerFournee(m, { ...f, fait }), fini;
+  if (f.etape === 'prete') {
+    vider(m, f, e);
+    encoreUne(m, f);
+    return true;
+  }
+  // On allume : tout ce qui est dedans part.
+  for (const [x, q] of entrees(f.apporte)) noter(m, estCombustible(x) ? 'brule' : 'utilise', x, q);
+  const main = duMetier ? Math.max(...r.metiers.map((x) => qui.metiers[x] ?? 0)) : undefined;
+  changerFournee(m, { ...f, etape: 'cuire', apporte: {}, fait: 0, allume: m.sim.pas, ...(main !== undefined && { main }) });
+  return true;
+}
+
+/** Personne ici ne sait l'allumer ; null : si. */
+const fauteDeMetier = (m: Monde, r: RecetteFour, sauf?: string): string | null =>
+  r.metierObligatoire && !siens(m).some((p) => (sauf === undefined || p.id === sauf) && sait(p, r.metiers)) ? `Il faut ${nommer(r.metiers)} pour allumer ce four : engage-en un, ou prends une leçon.` : null;
+/** La première chose qu'on ne trouve nulle part. */
+function phraseManque(m: Monde, r: RecetteFour, f: Fournee): string {
+  const [matiere] = resteAMettre(r, f);
+  if (matiere) {
+    const [x, q] = matiere;
+    if (x === 'bois' && enReserve(m, x) > PETIT && boisGarde(m, f)) return 'Le bois qui reste est gardé pour ton feu : abats un arbre, ou mets cette fournée en priorité.';
+    const ou = D_OU_VIENT[x] ?? OU_TROUVER[x];
+    return `Il manque ${quantiteEnClair(x, Math.ceil(q - PETIT))} pour cette fournée${ou ? ` : ${ou}` : ''}.`;
+  }
+  return `Plus de charbon pour ${ATELIERS[r.atelier].ton} : il faut encore ${direCombustible(resteAChauffer(r, f))}. Une meule à charbon en fait avec du bois.`;
+}
 /** Pourquoi il n'avance pas, en une phrase ; null : il peut se faire. `sauf` : la personne qui demande. L'outil est déjà vérifié. */
-export const blocageFour = (_m: Monde, _t: Travail, _sauf?: string): string | null => null;
+export function blocageFour(m: Monde, t: Travail, sauf?: string): string | null {
+  if (t.genre === 'trier') return siens(m).some((p) => (sauf === undefined || p.id === sauf) && sait(p, METIERS_PIERRES)) ? null : `Il faut ${nommer(METIERS_PIERRES)} pour dégrossir ces pierres.`;
+  const f = fourneeDe(m, idDe(t));
+  const r = f && recetteDe(f.recette);
+  if (!f || !r) return null;
+  // Inutile d'y porter ce que personne ne saura cuire ; mais chacun peut porter, surveiller et sortir.
+  const faute = f.etape === 'charger' ? fauteDeMetier(m, r, t.genre === 'fondre' ? sauf : undefined) : null;
+  return faute ?? (f.etape === 'charger' && t.genre === 'fondre' && !estPleine(r, f) ? phraseManque(m, r, f) : null);
+}
+
+// ───────────── Y porter ─────────────
+
 /**
  * Porter à un four (`porter`, `gens.ts`) : un travail de genre `apporter_materiaux`, « d:four/… », dont `transport.vers` est l'identifiant de la
  * fournée. Combien elle prend encore de cette matière ; 0 : rien, ou ce n'est pas une fournée.
  */
-export const placeAuFour = (_m: Monde, _fourneeId: string, _r: IdRessource): number => 0;
-/** Où s'arrêter pour y déposer ; null : ce n'est pas une fournée. */
-export const abordDuFour = (_m: Monde, _fourneeId: string): But | null => null;
-/** Dépose cette quantité : jamais plus que `placeAuFour`. Elle est déjà retirée des bras. */
-export function livrerAuFour(_m: Monde, _fourneeId: string, _r: IdRessource, _q: number): void {}
-export const alertesFours = (_m: Monde): Alerte[] => [];
-
-/** Les fours, pour l'écran et le moteur. À compléter. */
-export interface VueFours {
-  fournees: readonly Fournee[];
+export function placeAuFour(m: Monde, fourneeId: string, r: IdRessource): number {
+  const f = fourneeDe(m, fourneeId);
+  const recette = f && recetteDe(f.recette);
+  if (!f || !recette || f.etape !== 'charger' || !objetDe(m, f.objetId)) return 0;
+  // Un panier entier de charbon, même s'il chauffe un peu trop.
+  if (estCombustible(r)) return Math.ceil(resteAChauffer(recette, f) / CHALEUR[r] - PETIT);
+  return Math.max(0, quantite(recette.materiaux, r) - quantite(f.apporte, r));
 }
-/** Lue par `lireFours` (`lectures.ts`). */
-export const vueFours = (m: Monde): VueFours | null => (m.sim.fours ? { fournees: m.sim.fours.fournees } : null);
+/** Où s'arrêter pour y déposer ; null : ce n'est pas une fournée. */
+export function abordDuFour(m: Monde, fourneeId: string): But | null {
+  const f = fourneeDe(m, fourneeId);
+  const e = f && objetDe(m, f.objetId);
+  return e ? poste(e) : null;
+}
+/** Dépose cette quantité : jamais plus que `placeAuFour`. Elle est déjà retirée des bras. */
+export function livrerAuFour(m: Monde, fourneeId: string, r: IdRessource, q: number): void {
+  const f = fourneeDe(m, fourneeId);
+  if (f) changerFournee(m, { ...f, apporte: changer(f.apporte, r, q) });
+}
+
+// ───────────── Les commandes du joueur ─────────────
+
+const PAS_ACTIF = 'On ne cuit ni ne fond encore rien ici.';
+const PARTIE = 'Cette fournée n’existe plus.';
+/** Trop près d'un toit : une meule couve deux jours. */
+const presDUnToit = (m: Monde, e: ExterieurPose, d: number): boolean =>
+  d > 0 && maisonsAutour(m.etat, { x0: e.x - d, y0: e.y - d, x1: e.x + d, y1: e.y + d }, 1).some((h) => contoursMonde(h).some((c) => distancePolygone(c, e) < d + rayonGenant(e)));
+function refusDeLancer(m: Monde, e: ExterieurPose, r: RecetteFour): string | null {
+  const a = ATELIERS[r.atelier];
+  if (!estFait(m.etat, e.id)) return `${majuscule(a.ton)} n’est pas encore ${a.feminin ? 'bâtie' : 'bâti'}.`;
+  if (etat(m).fournees.some((f) => f.objetId === e.id)) return `${majuscule(a.ton)} a déjà une fournée : attends qu’elle soit finie.`;
+  if (presDUnToit(m, e, a.loinDesToits)) return `${majuscule(a.ton)} est trop près d’un toit : il faut quatre mètres, à cause des étincelles.`;
+  return fauteDeMetier(m, r);
+}
+const fourneesEnPlus = (n: number): number => (Number.isFinite(n) ? Math.max(0, Math.min(ENCORE_MAX, Math.floor(n))) : 0);
+/** Demande une fournée. On y porte ce qu'il faut à mesure qu'on le trouve. `encore` : combien d'autres à la suite. */
+export const lancerFournee = (recu: EtatJeu, demande: { objetId: string; recette: string; encore?: number; priorite?: Priorite }): ResultatTache =>
+  commander(recu, (m) => {
+    if (!m.sim.fours) return { raison: PAS_ACTIF };
+    const e = objetDe(m, demande.objetId);
+    const r = recetteDe(demande.recette);
+    if (!e || !r || r.atelier !== e.type) return { raison: 'On ne sait pas faire cela ici.' };
+    const raison = refusDeLancer(m, e, r);
+    if (raison) return { raison };
+    const encore = fourneesEnPlus(demande.encore ?? 0);
+    ecrire(m, { fournees: [...etat(m).fournees, { id: nouvelId(m, 'fournee'), objetId: e.id, recette: demande.recette, etape: 'charger', priorite: demande.priorite ?? 2, apporte: {}, fait: 0, ...(encore && { encore }) }] });
+    return undefined;
+  });
+/** Y renoncer, tant que ce n'est pas au feu : ce qu'on y avait porté revient à terre, juste à côté. */
+export const annulerFournee = (recu: EtatJeu, id: string): ResultatTache =>
+  commander(recu, (m) => {
+    const f = m.sim.fours && fourneeDe(m, id);
+    if (!f) return { raison: PARTIE };
+    if (f.etape !== 'charger') return { raison: f.etape === 'cuire' ? 'C’est au feu : il faut attendre la fin.' : 'C’est cuit : il n’y a plus qu’à sortir la fournée.' };
+    vider(m, f, objetDe(m, f.objetId) ?? m.sim.personnes[0]!);
+    return undefined;
+  });
+/** Change la priorité, ou le nombre de fournées à la suite (0 : celle-ci est la dernière). */
+export const reglerFournee = (recu: EtatJeu, id: string, choix: { priorite?: Priorite; encore?: number }): ResultatTache =>
+  commander(recu, (m) => {
+    const f = m.sim.fours && fourneeDe(m, id);
+    if (!f) return { raison: PARTIE };
+    const { encore: avant, ...reste } = f;
+    const encore = choix.encore === undefined ? (avant ?? 0) : fourneesEnPlus(choix.encore);
+    changerFournee(m, { ...reste, priorite: choix.priorite ?? f.priorite, ...(encore && { encore }) });
+    return undefined;
+  });
+/** « M'en occuper maintenant » : le personnage du joueur s'y met, avant ses autres ordres. */
+export const menerFournee = (recu: EtatJeu, id: string): ResultatTache =>
+  commander(recu, (m) => {
+    const t = m.sim.fours ? travailFour(m, id) : null;
+    const joueur = m.sim.personnes.find((p) => p.id === ID_JOUEUR);
+    if (!t || !joueur) return { raison: 'Il n’y a rien à y faire pour le moment.' };
+    const raison = blocageFour(m, t, joueur.id);
+    if (raison) return { raison };
+    remplacer(m.sim.personnes, { ...joueur, ordres: [{ id: nouvelId(m, 'ordre'), donnePar: ID_JOUEUR, transmis: true, presse: true, genre: 'travailler', cle: t.cle }, ...joueur.ordres.filter((o) => o.cle !== t.cle)] });
+    return undefined;
+  });
+/** Combien garder en réserve d'une pierre fine, comme pour la pierre taillée. 0 : on n'en dégrossit plus. */
+export const reglerTri = (recu: EtatJeu, pierre: IdPierre, garder: number): ResultatTache =>
+  commander(recu, (m) => {
+    if (!m.sim.fours) return { raison: PAS_ACTIF };
+    if (!Object.hasOwn(PIERRES, pierre)) return { raison: 'Cette pierre ne se dégrossit pas.' };
+    const { tri, ...reste } = etat(m);
+    const { [pierre]: _avant, ...autres } = tri?.voulus ?? {};
+    const n = Number.isFinite(garder) ? Math.max(0, Math.min(PIERRES_MAX, Math.floor(garder))) : 0;
+    const voulus: Contenu = n ? { ...autres, [pierre]: n } : autres;
+    m.sim.fours = estVide(voulus) ? reste : { ...reste, tri: { voulus, fait: tri?.fait ?? 0 } };
+    return undefined;
+  });
+
+// ───────────── Prévenir ─────────────
+
+/** Heures de retard de la visite la plus ancienne qui n'est pas faite. */
+function retard(m: Monde, r: RecetteFour, f: Fournee): number {
+  const faites = Math.floor(visitesFaites(r, f) + PETIT);
+  return faites >= r.visites ? 0 : Math.max(0, heuresAuFeu(m, f) - (faites + 1) * entreVisites(r));
+}
+const sansSurveillance = (m: Monde, r: RecetteFour, f: Fournee): boolean => f.etape === 'cuire' && retard(m, r, f) >= SURVEILLER.alerte && !auTravail(m, cleDe(f.id));
+/** Fournée prête, feu que personne ne surveille, plus de charbon. */
+export function alertesFours(m: Monde): Alerte[] {
+  return etat(m).fournees.flatMap((f): Alerte[] => {
+    const r = recetteDe(f.recette);
+    const e = objetDe(m, f.objetId);
+    if (!r || !e) return [];
+    const { ton, feminin } = ATELIERS[r.atelier];
+    const ou = { x: e.x, y: e.y };
+    if (f.etape === 'prete') return [{ id: `four_pret:${f.id}`, niveau: 'info', phrase: `${majuscule(ton)} est ${feminin ? 'prête' : 'prêt'} : il reste à en sortir ${quantiteEnClair(r.produit.ressource, quantite(f.apporte, r.produit.ressource))}.`, ou }];
+    if (sansSurveillance(m, r, f)) return [{ id: `four_seul:${f.id}`, niveau: 'attention', phrase: `Personne ne surveille ${ton} : envoie quelqu’un, ou une part de la fournée sera perdue.`, ou }];
+    const chaleur = resteAChauffer(r, f);
+    if (f.etape !== 'charger' || chaleur <= PETIT || combustiblePour(m, chaleur)) return [];
+    // Dit d'avance, pendant que l'on porte encore le reste. S'il ne manque plus que lui, l'alerte des travaux arrêtés le dit déjà (`alertes.ts`).
+    const phrase = phraseManque(m, r, { ...f, apporte: { ...f.apporte, ...r.materiaux } });
+    const t = travailFour(m, f.id);
+    if (t && blocageFour(m, t) !== phrase) return [{ id: `four_froid:${f.id}`, niveau: 'attention', phrase, ou }];
+    return [];
+  });
+}
+
+// ───────────── Lire ─────────────
+
+export interface LigneFour {
+  ressource: IdRessource;
+  nom: string;
+  /** Déjà dedans, et combien il en faut en tout. */
+  dedans: number;
+  voulu: number;
+  /** Ce qu'on en a ailleurs. */
+  enReserve: number;
+}
+export interface CombustibleFour {
+  /** En paniers de charbon de bois ; un panier de la mine en vaut deux. */
+  dedans: number;
+  voulu: number;
+  enReserve: number;
+  /** « 3 paniers de charbon de bois, ou 2 paniers de charbon de la mine » : ce qu'il reste à y mettre. Vide : c'est bon. */
+  phrase: string;
+}
+export interface ProduitFour { ressource: IdRessource; nom: string; quantite: number }
+export interface VueFournee {
+  id: string;
+  recette: string;
+  nom: string;
+  etape: EtapeFournee;
+  priorite: Priorite;
+  /** Fournées à la suite de celle-ci. */
+  encore: number;
+  matieres: readonly LigneFour[];
+  combustible?: CombustibleFour;
+  /** 0..1, dans son étape ; pendant la cuisson, le temps passé au feu. */
+  avancement: number;
+  /** Heures de jeu avant la fin de la cuisson. */
+  heures?: number;
+  /** Ce qui en sortira, si l'on ne change rien. */
+  sort: ProduitFour;
+  /** Qui s'en occupe en ce moment. */
+  personneId?: string;
+  /** Où elle en est, en une phrase. */
+  phrase: string;
+  /** Pourquoi elle n'avance pas. */
+  raison?: string;
+  /** On peut encore y renoncer. */
+  annulable: boolean;
+}
+export interface OffreFour {
+  recette: string;
+  nom: string;
+  matieres: readonly LigneFour[];
+  combustible?: CombustibleFour;
+  /** Ce qu'en tireraient ceux qu'on a ; et un homme du métier, si c'est mieux. */
+  sort: ProduitFour;
+  avecLeMetier?: { quantite: number; metier: string };
+  /** Heures au feu. */
+  cuisson: number;
+  possible: boolean;
+  raison?: string;
+}
+export interface VueFour {
+  objetId: string;
+  type: IdAtelier;
+  nom: string;
+  x: number;
+  y: number;
+  /** Faux : encore en chantier. */
+  bati: boolean;
+  /** Pour le dessin : `vide`, ou l'étape de la fournée. Au feu : `cuire`. */
+  etat: 'vide' | EtapeFournee;
+  fournee?: VueFournee;
+  offres: readonly OffreFour[];
+}
+export interface VuePierre {
+  pierre: IdPierre;
+  nom: string;
+  brute: IdRessource;
+  /** Brutes pour une pierre finie, et ce qu'on a des deux. */
+  nombre: number;
+  brutes: number;
+  finies: number;
+  /** Ce qu'on veut en garder (`reglerTri`). */
+  garder: number;
+  raison?: string;
+}
+/** Les fours, pour l'écran et le moteur. */
+export interface VueFours {
+  fours: readonly VueFour[];
+  /** Seulement celles dont on a une brute ou une demande. */
+  pierres: readonly VuePierre[];
+}
+const lignes = (m: Monde, r: RecetteFour, dedans: Contenu): LigneFour[] => entrees(r.materiaux).map(([x, voulu]) => ({ ressource: x, nom: RESSOURCES[x].nom, dedans: quantite(dedans, x), voulu, enReserve: enReserve(m, x) }));
+function combustibleVu(m: Monde, r: RecetteFour, dedans: Contenu): { combustible?: CombustibleFour } {
+  if (!r.chaleur) return {};
+  const reste = Math.max(0, r.chaleur - chaleurDe(dedans));
+  return { combustible: { dedans: chaleurDe(dedans), voulu: r.chaleur, enReserve: COMBUSTIBLES.reduce((s, x) => s + enReserve(m, x) * CHALEUR[x], 0), phrase: reste > PETIT ? direCombustible(reste) : '' } };
+}
+const produitVu = (r: RecetteFour, q: number): ProduitFour => ({ ressource: r.produit.ressource, nom: RESSOURCES[r.produit.ressource].nom, quantite: q });
+const duree = (h: number): string => { const n = Math.max(1, Math.ceil(h - PETIT)); return n < 24 ? `${n} heure${n > 1 ? 's' : ''}` : n < 36 ? 'un jour' : `${Math.round(n / 24)} jours`; };
+/** Comme si elle finissait bien, menée par qui l'a allumée, ou par le plus habile de ceux qu'on a. */
+function attendue(m: Monde, r: RecetteFour, f?: Fournee): number {
+  const fait = r.visites * r.visite;
+  if (f && f.etape !== 'charger') return sortie(m, r, { ...f, fait });
+  const main = siens(m).some((p) => sait(p, r.metiers)) ? 1 : undefined;
+  return sortie(m, r, { id: '', objetId: '', recette: '', etape: 'cuire', priorite: 2, apporte: {}, fait, ...(main && { main }) });
+}
+function vueFournee(m: Monde, f: Fournee, r: RecetteFour): VueFournee {
+  const t = travailFour(m, f.id);
+  const raison = t && blocageFour(m, t);
+  const cle = cleDe(f.id);
+  const qui = m.sim.personnes.find((p) => p.activite.cle === cle && (p.activite.genre === 'travailler' || p.activite.genre === 'porter'))?.id;
+  const auFeu = heuresAuFeu(m, f);
+  const reste = Math.max(0, r.cuisson - auFeu);
+  const pleine = estPleine(r, f);
+  const pret = f.etape === 'prete' ? quantite(f.apporte, r.produit.ressource) : attendue(m, r, f);
+  const voulu = entrees(r.materiaux).reduce((s, [, q]) => s + q, r.chaleur);
+  const manque = resteAMettre(r, f).reduce((s, [, q]) => s + q, resteAChauffer(r, f));
+  const phrase = f.etape === 'prete' ? 'C’est cuit : il reste à sortir la fournée.'
+    : f.etape === 'cuire' ? (sansSurveillance(m, r, f) ? 'Au feu, mais personne ne la surveille.' : reste > PETIT ? `Au feu : encore ${duree(reste)}.` : 'Le feu couve encore : quelqu’un doit y passer.')
+    : pleine ? 'Tout est là : il reste à couvrir et à allumer.' : 'On y porte ce qu’il faut.';
+  return {
+    id: f.id, recette: f.recette, nom: r.nom, etape: f.etape, priorite: f.priorite, encore: f.encore ?? 0,
+    matieres: f.etape === 'charger' ? lignes(m, r, f.apporte) : [], ...(f.etape === 'charger' && combustibleVu(m, r, f.apporte)),
+    avancement: Math.max(0, Math.min(1, f.etape === 'cuire' ? auFeu / r.cuisson : f.etape === 'prete' ? f.fait / r.sortir : pleine ? f.fait / r.ouvrage : 1 - manque / voulu)),
+    ...(f.etape === 'cuire' && { heures: reste }), sort: produitVu(r, pret), ...(qui !== undefined && { personneId: qui }), phrase, ...(raison && { raison }), annulable: f.etape === 'charger',
+  };
+}
+/** Ce que contient chaque four ou meule, ce qui manque, où elle en est, qui s'en occupe, ce qui en sortira. Lue par `lireFours` (`lectures.ts`). */
+export function vueFours(m: Monde): VueFours | null {
+  if (!m.sim.fours) return null;
+  return {
+    fours: m.etat.exterieurs.flatMap((e): VueFour[] => {
+      if (!estAtelier(e.type)) return [];
+      const f = etat(m).fournees.find((x) => x.objetId === e.id);
+      const r = f && recetteDe(f.recette);
+      const offres = IDS_RECETTES_FOUR.filter((id) => RECETTES_FOUR[id].atelier === e.type).map((id): OffreFour => {
+        const o: RecetteFour = RECETTES_FOUR[id];
+        const raison = refusDeLancer(m, e, o);
+        const sort = attendue(m, o);
+        return { recette: id, nom: o.nom, matieres: lignes(m, o, {}), ...combustibleVu(m, o, {}), sort: produitVu(o, sort), ...(sort < o.produit.quantite && { avecLeMetier: { quantite: o.produit.quantite, metier: METIERS[o.metiers[0]!].nom } }), cuisson: o.cuisson, possible: !raison, ...(raison && { raison }) };
+      });
+      return [{ objetId: e.id, type: e.type, nom: ATELIERS[e.type].nom, x: e.x, y: e.y, bati: estFait(m.etat, e.id), etat: f?.etape ?? 'vide', ...(f && r && { fournee: vueFournee(m, f, r) }), offres }];
+    }),
+    pierres: IDS_PIERRES.flatMap((pierre): VuePierre[] => {
+      const { brute, nombre } = PIERRES[pierre];
+      const [brutes, finies, garder] = [enReserve(m, brute), enReserve(m, pierre), quantite(etat(m).tri?.voulus ?? {}, pierre)];
+      if (brutes <= PETIT && !garder) return [];
+      const raison = garder <= finies ? null : brutes < nombre - PETIT ? `Il manque ${quantiteEnClair(brute, Math.ceil(nombre - brutes - PETIT))} pour en tirer une pierre.` : siens(m).some((p) => sait(p, METIERS_PIERRES)) ? null : `Il faut ${nommer(METIERS_PIERRES)} pour dégrossir ${AVEC_ARTICLE[brute]}.`;
+      return [{ pierre, nom: RESSOURCES[pierre].nom, brute, nombre, brutes, finies, garder, ...(raison && { raison }) }];
+    }),
+  };
+}

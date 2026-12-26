@@ -548,7 +548,9 @@ export interface Chantier {
 /** Une lettre reçue. Son texte se compose à la lecture (`lettres`). */
 export interface Lettre {
   id: string;
-  genre: 'bon_terrain' | 'moisson' | 'maison';
+  genre: 'bon_terrain' | 'moisson' | 'maison' | 'rang';
+  /** Le rang proposé (`rang`), 2 à 6. */
+  rang?: number;
   /** Mètres carrés offerts (`bon_terrain`), sinon 0. */
   surface: number;
   /** Pas auquel elle a été remise ; absent : en route. */

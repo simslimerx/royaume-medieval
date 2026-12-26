@@ -1,0 +1,289 @@
+import { JOURS_ANNEE } from '../carte/contrat';
+import { METIERS } from '../donnees/metiers';
+import type { Recette } from '../donnees/recettes';
+import type { IdRessource } from '../donnees/ressources';
+import { coutExterieur, coutRecette, coutRessource, recettePoste } from '../economie';
+import { COTE_DALLE, type EtatJeu } from '../jeu/contrat';
+import { type PlanMaison, carteDe, prixCase } from '../modele';
+import { casesDes, nombreCases } from '../modele/masque';
+import { batiMaisonDe, estFait } from './bati';
+import { pieceDe } from './caravane';
+import { type GenrePoste, finitionDe, planDe } from './chantiers';
+import type { Bout, Contenu, Pieces, Simulation } from './contrat';
+import { ACHATS, EQUIPEMENTS } from './donnees/attelage';
+import { LIT_CARAVANE, PIECES } from './donnees/caravane';
+import { MODELES_SIMPLES, OUVRAGES } from './donnees/chantiers';
+import { FACONS, QUALITES } from './donnees/outils';
+import { SALE } from './donnees/rangement';
+import { COMPTE, DURABLES, SANS_VALEUR, SE_GARDENT } from './donnees/richesse';
+import { TERRASSEMENT } from './donnees/terrassement';
+import { HEURES_JOURNEE } from './donnees/travaux';
+import { valeur as valeurMeuble } from './mobilier';
+import { MINUTES_JOUR, entrees } from './monde';
+import type { EtatRichesse, TerresComptees } from './richesse-etat';
+import { entier, familleDe, ouvrageDe } from './troncons';
+
+/**
+ * L'AVOIR TOTAL du joueur, en pièces : tout ce qu'il possède, au prix où cela vaut encore quelque chose. Lecture seule. À ne pas confondre avec
+ * `richesseDe` (`mobilier.ts`), qui ne sert qu'au marchand. Construire, acheter une terre ou monter la caravane change la forme de l'avoir, pas son total.
+ */
+
+export type FamilleAvoir = 'maisons' | 'meubles' | 'terres' | 'betes' | 'reserves' | 'pieces';
+export interface Avoir {
+  total: number;
+  /** `maisons` : avec les murs, clôtures, ponts, sols, canaux et objets du dehors. `betes` : avec charrettes et araire. `reserves` : avec les outils et les métaux. */
+  familles: Readonly<Record<FamilleAvoir, number>>;
+  /** Ce que l'usure ôte en ce moment : réparer le rend. */
+  use: { toits: number; outils: number; clotures: number };
+}
+const borne = (x: number): number => Math.max(0, Math.min(1, x));
+/** De tout à une part, selon l'état (1 : neuf). */
+const selonEtat = (etat: number, auMoins: number): number => auMoins + (1 - auMoins) * borne(etat);
+/** Un calcul gardé tant que son objet est le même. */
+function garder<K extends object, V>(f: (k: K) => V): (k: K) => V {
+  const connus = new WeakMap<K, { v: V }>();
+  return (k) => {
+    let r = connus.get(k);
+    if (!r) connus.set(k, (r = { v: f(k) }));
+    return r.v;
+  };
+}
+const salaireHeure = (metier: Recette['metier']): number => METIERS[metier].salaire / HEURES_JOURNEE;
+const prixDe = (c: Contenu): number => entrees(c).reduce((s, [r, q]) => s + q * coutRessource(r), 0);
+const prixFacon = (r: Recette): number => coutRecette(r).total;
+
+// ───────────── Maisons ─────────────
+
+interface PartBatie { cle: string; quantite: number; prix: number; toit: boolean }
+const prixPostes = new Map<string, number>();
+const prixPoste = (poste: string, materiau: string): number => {
+  const k = `${poste}/${materiau}`;
+  let p = prixPostes.get(k);
+  if (p === undefined) prixPostes.set(k, (p = prixFacon(recettePoste(poste as GenrePoste, materiau))));
+  return p;
+};
+/** Le prix de chaque poste du devis, partagé entre ses étapes d'après leur matière et leur travail : une maison à moitié bâtie vaut sa moitié. */
+const partsDe = garder((h: PlanMaison): PartBatie[] => {
+  const plan = [...planDe(h).values()];
+  const poids = (p: (typeof plan)[number]): number => prixDe(p.materiaux) + p.heures * salaireHeure(p.metier);
+  const de = (cle: string): string => cle.slice(cle.indexOf('/') + 1);
+  return plan.map((p) => {
+    const [poste, materiau] = de(p.cle).split('/') as [string, string];
+    const tout = plan.reduce((s, q) => s + (de(q.cle) === de(p.cle) ? poids(q) : 0), 0);
+    return { cle: p.cle, quantite: p.quantite, prix: prixPoste(poste, materiau) * (tout > 0 ? poids(p) / tout : 0), toit: poste === 'toit' };
+  });
+});
+function maisons(etat: EtatJeu, sim: Simulation): { valeur: number; use: number } {
+  let [valeur, use] = [0, 0];
+  for (const h of etat.maisons) {
+    const bati = batiMaisonDe(etat, h.id)?.postes;
+    if (!bati && sim.batis) continue;
+    const etatDuToit = sim.usure?.toits.find((t) => t.id === h.id)?.etat ?? 1;
+    for (const p of partsDe(h)) {
+      const v = (bati ? Math.min(p.quantite, bati[p.cle] ?? 0) : p.quantite) * p.prix;
+      const perdu = p.toit ? v * (1 - selonEtat(etatDuToit, COMPTE.toitUse)) : 0;
+      valeur += v - perdu;
+      use += perdu;
+    }
+  }
+  return { valeur, use };
+}
+/** Ce qui n'est pas encore monté de la maison en pièces, et son lit. */
+function caravane(etat: EtatJeu, sim: Simulation): { maison: number; lit: number } {
+  const c = sim.caravane;
+  if (!c) return { maison: 0, lit: 0 };
+  const reste: Pieces = { ...c.lot };
+  for (const x of c.maisons) {
+    const h = etat.maisons.find((y) => y.id === x.id);
+    for (const p of h ? partsDe(h) : []) {
+      const s = pieceDe(p.cle);
+      const [, poste, materiau] = p.cle.split('/') as [string, string, string];
+      const entiere = prixPoste(poste, materiau);
+      if (s && entiere > 0) reste[s] -= ((x.montes[p.cle] ?? 0) * p.prix) / entiere;
+    }
+  }
+  const maison = (Object.keys(PIECES) as (keyof typeof PIECES)[]).reduce((s, k) => s + Math.max(0, reste[k]) * prixPoste(PIECES[k].poste, PIECES[k].poste === 'sol' ? PIECES[k].materiaux[0]! : MODELES_SIMPLES[PIECES[k].poste as 'mur']), 0);
+  const sortis = c.lits.filter((id) => estFait(etat, id) || sim.ranges?.some((r) => r.id === id)).length;
+  return { maison, lit: Math.max(0, c.lot.lit - sortis) * valeurMeuble({ type: LIT_CARAVANE, finition: 'brut' }) };
+}
+
+// ───────────── Dehors ─────────────
+
+const prixCles = new Map<string, number>();
+/** Un mètre (ou un mètre carré, ou une pièce) de ce qui se bâtit au mètre : la matière vraiment employée, et la journée de l'artisan. */
+function prixOuvrage(cle: string): number {
+  let p = prixCles.get(cle);
+  if (p === undefined) {
+    const o = ouvrageDe(cle);
+    prixCles.set(cle, (p = o ? prixDe(o.materiaux) + (o.heures / OUVRAGES.rythme[familleDe(cle)]!) * salaireHeure(o.metier) : 0));
+  }
+  return p;
+}
+const LEGERES = ['trace/cloture_piquets', 'trace/cloture_tressee'];
+const prixBouts = garder((bouts: readonly Bout[]): { solide: number; leger: number } => {
+  let [solide, leger] = [0, 0];
+  for (const b of bouts) {
+    const v = prixOuvrage(b.cle) * (entier(b.cle) ? 1 : Math.hypot(b.b.x - b.a.x, b.b.y - b.a.y));
+    if (LEGERES.includes(b.cle)) leger += v;
+    else solide += v;
+  }
+  return { solide, leger };
+});
+const prixObjets = new Map<string, number>();
+function prixObjet(type: string): number {
+  let p = prixObjets.get(type);
+  if (p === undefined) {
+    // Un objet sans recette ne vaut rien, mais ne gêne pas le compte.
+    try { p = coutExterieur(type).total; } catch { p = 0; }
+    prixObjets.set(type, p);
+  }
+  return p;
+}
+const surfaceSol = garder(nombreCases);
+function dehors(etat: EtatJeu, sim: Simulation): { valeur: number; use: number } {
+  let valeur = 0;
+  // La caravane devenue simple charrette compte avec les bêtes.
+  for (const e of etat.exterieurs) if (e.id !== sim.caravane?.objetId && estFait(etat, e.id)) valeur += prixObjet(e.type);
+  let use = 0;
+  if (sim.ouvrages) {
+    const { solide, leger } = prixBouts(sim.ouvrages.bouts);
+    const clotures = sim.usure?.clotures ?? [];
+    const moyenne = clotures.length ? clotures.reduce((s, c) => s + c.etat, 0) / clotures.length : 1;
+    use = leger * (1 - selonEtat(moyenne, COMPTE.clotureUsee));
+    valeur += solide + leger - use;
+    for (const s of sim.ouvrages.sols) valeur += surfaceSol(s.cases) * COTE_DALLE * COTE_DALLE * prixOuvrage(`sol/${s.id}`);
+  }
+  const t = sim.terrassement;
+  if (t) valeur += ((t.canaux.length + t.fosses.length) * TERRASSEMENT.heures.creuser + t.remblais.length * TERRASSEMENT.heures.remblayer) * salaireHeure('paysan');
+  return { valeur, use };
+}
+
+// ───────────── Meubles, bêtes, outils, réserves ─────────────
+
+function meubles(etat: EtatJeu, sim: Simulation): number {
+  let s = (sim.ranges ?? []).reduce((n, r) => n + valeurMeuble(r), 0);
+  for (const m of etat.meubles) if (estFait(etat, m.id) && !sim.ranges?.some((r) => r.id === m.id)) s += valeurMeuble({ type: m.type, finition: finitionDe(etat, m), ...(m.l !== undefined && { l: m.l }), ...(m.h !== undefined && { h: m.h }) });
+  return s;
+}
+function betes(sim: Simulation): number {
+  const a = sim.attelage;
+  if (!a) return 0;
+  const araire = EQUIPEMENTS.araire;
+  return a.betes.reduce((s, b) => s + ACHATS.prix[b.espece] * selonEtat(b.etat, COMPTE.beteUsee), 0) + a.charrettes.length * ACHATS.prix.charrette + (a.araire ? prixDe(araire.materiaux) + araire.heures * salaireHeure('paysan') : 0);
+}
+/** Tous les tas du joueur : à terre, dans les meubles, dans les bras des siens, sur les chantiers et dans les fours. `ou` : le meuble qui le garde. */
+function tas(etat: EtatJeu, sim: Simulation): { contenu: Contenu; ou?: string }[] {
+  const types = new Map([...etat.meubles, ...etat.exterieurs].map((x) => [x.id, x.type]));
+  return [
+    // Le bois près du feu est bientôt brûlé.
+    ...sim.stocks.flatMap((s) => { const ou = s.objetId !== undefined ? types.get(s.objetId) : undefined; return s.genre === 'foyer' ? [] : [{ contenu: s.contenu, ...(ou !== undefined && { ou }) }]; }),
+    ...sim.personnes.flatMap((p) => (p.statut === 'libre' ? [] : [{ contenu: p.porte }])),
+    ...sim.chantiers.map((c) => ({ contenu: c.apporte })),
+    ...(sim.fours?.fournees ?? []).map((f) => ({ contenu: f.apporte })),
+  ];
+}
+function reserves(etat: EtatJeu, sim: Simulation): { durables: number; reserves: number; use: number } {
+  let [durables, garde, use, outils] = [0, 0, 0, 0];
+  const au = (r: IdRessource, ou: string | undefined): number => (ou !== undefined && SALE[ou]?.[r] !== undefined ? COMPTE.vivres : SANS_VALEUR.has(r) ? 0 : SE_GARDENT.has(r) ? COMPTE.vivres : COMPTE.materiaux);
+  for (const { contenu, ou } of tas(etat, sim)) for (const [r, q] of entrees(contenu)) {
+    if (r === 'outils') outils += q;
+    else if (DURABLES.has(r)) durables += q * coutRessource(r);
+    else garde += q * coutRessource(r) * au(r, ou);
+  }
+  if (sim.outils) {
+    for (const o of sim.outils.liste) {
+      const v = prixFacon(FACONS[o.qualite]);
+      const perdu = v * borne(o.usure / QUALITES[o.qualite].duree);
+      durables += v - perdu;
+      use += perdu;
+    }
+  } else {
+    const bois = Math.min(outils, sim.outillage.fortune);
+    durables += bois * prixFacon(FACONS.bois) + (outils - bois) * coutRessource('outils');
+  }
+  return { durables, reserves: garde, use };
+}
+
+// ───────────── Les terres ─────────────
+
+/** Mètres carrés des lettres que l'on a déjà changés en terre. */
+const prisSurLesBons = (sim: Simulation): number => Math.max(0, sim.lettres.reduce((s, l) => s + (l.recue !== undefined ? l.surface : 0), 0) - sim.terrainOffert);
+const surfacePossedee = garder(nombreCases);
+/** Enlève tant de mètres carrés aux dernières terres reçues. */
+function oterRecues(l: TerresComptees['recues'], surface: number): TerresComptees['recues'] {
+  const res = [...l];
+  let trop = surface;
+  while (trop > 1e-6 && res.length) {
+    const x = res.pop()!;
+    if (x.surface > trop) res.push({ ...x, surface: x.surface - trop });
+    trop -= x.surface;
+  }
+  return res;
+}
+/**
+ * Le compte des terres remis d'accord avec celles que l'on a vraiment : « annuler » un achat, ou rendre un terrain, ne passe pas par ici. Le même
+ * objet si tout est juste. Une terre dont on ne sait rien compte au prix moyen de celles que l'on a achetées, à défaut au forfait.
+ */
+export function terresAJour(etat: EtatJeu, t: TerresComptees): TerresComptees {
+  const sim = etat.simulation;
+  if (!sim || !etat.carte) return t;
+  const possede = surfacePossedee(etat.carte.possede);
+  const depart = Math.min(COMPTE.depart, possede);
+  const bons = Math.min(possede - depart, prisSurLesBons(sim));
+  const notees = t.recues.reduce((s, x) => s + x.surface, 0);
+  const achetee = possede - depart - bons;
+  if (depart === t.depart && Math.abs(notees - bons) < 1e-6 && achetee === t.achetees.surface) return t;
+  const recues = notees > bons ? oterRecues(t.recues, notees - bons) : notees < bons ? [...t.recues, { surface: bons - notees, pas: sim.pas }] : t.recues;
+  const auMetre = t.achetees.surface > 0 ? t.achetees.payees / t.achetees.surface : COMPTE.forfait;
+  return { depart, recues, achetees: { surface: achetee, payees: t.achetees.payees + (achetee - t.achetees.surface) * auMetre } };
+}
+/** Les terres d'un pays déjà commencé, reconstituées une seule fois : le départ au forfait, celles des lettres à leur date, tout le reste au prix du jour. */
+export function terresReconstituees(etat: EtatJeu): TerresComptees {
+  const [sim, carte] = [etat.simulation, carteDe(etat)];
+  if (!sim || !carte || !etat.carte) return { depart: 0, achetees: { surface: 0, payees: 0 }, recues: [] };
+  const { possede } = etat.carte;
+  const surface = surfacePossedee(possede);
+  const depart = Math.min(COMPTE.depart, surface);
+  let bons = Math.min(surface - depart, prisSurLesBons(sim));
+  const recues: { surface: number; pas: number }[] = [];
+  for (const l of [...sim.lettres].filter((x) => x.recue !== undefined).sort((a, b) => a.recue! - b.recue!)) {
+    const s = Math.min(bons, l.surface);
+    if (s > 0) recues.push({ surface: s, pas: l.recue! });
+    bons -= s;
+  }
+  const achetee = surface - depart - recues.reduce((s, x) => s + x.surface, 0);
+  const { x, y } = carte.depart;
+  const cote = Math.sqrt(COMPTE.depart);
+  let [n, prix] = [0, 0];
+  if (achetee > 0) for (const c of casesDes(possede.lignes.entries())) if (c.x < x || c.y < y || c.x >= x + cote || c.y >= y + cote) { n++; prix += prixCase(etat, c.x, c.y); }
+  return { depart, recues, achetees: { surface: achetee, payees: n ? Math.round((prix * achetee) / n) : 0 } };
+}
+/** Un achat de terrain : ce que le bon a donné, ce que l'on a payé. */
+export function noterAchat(r: EtatRichesse, a: { offerts: number; surface: number; payees: number; pas: number }): EtatRichesse {
+  const t = r.terres;
+  const derniere = t.recues.at(-1);
+  // Peindre un bon en dix gestes ne fait pas dix lignes.
+  const meme = derniere && a.pas - derniere.pas < MINUTES_JOUR;
+  const recues = !a.offerts ? t.recues : meme ? [...t.recues.slice(0, -1), { surface: derniere.surface + a.offerts, pas: derniere.pas }] : [...t.recues, { surface: a.offerts, pas: a.pas }];
+  return { ...r, terres: { ...t, recues, achetees: { surface: t.achetees.surface + a.surface, payees: t.achetees.payees + a.payees } } };
+}
+function terres(etat: EtatJeu, sim: Simulation): { tenues: number; payees: number } {
+  const t = sim.richesse ? terresAJour(etat, sim.richesse.terres) : terresReconstituees(etat);
+  const mures = t.recues.reduce((s, x) => s + x.surface * borne((sim.pas - x.pas) / (COMPTE.recue * JOURS_ANNEE * MINUTES_JOUR)), 0);
+  return { tenues: (t.depart + mures) * COMPTE.forfait, payees: t.achetees.payees };
+}
+
+// ───────────── Le total ─────────────
+
+const RIEN_DU_TOUT: Avoir = { total: 0, familles: { maisons: 0, meubles: 0, terres: 0, betes: 0, reserves: 0, pieces: 0 }, use: { toits: 0, outils: 0, clotures: 0 } };
+/** L'avoir total, par grandes familles, non arrondi. Tout à zéro sans simulation (Atelier). Gardé pour un même état ; ailleurs, au plus une fois par heure de jeu. */
+export const avoirDe = garder((etat: EtatJeu): Avoir => {
+  const sim = etat.simulation;
+  if (!sim) return RIEN_DU_TOUT;
+  const [m, c, d, r, t] = [maisons(etat, sim), caravane(etat, sim), dehors(etat, sim), reserves(etat, sim), terres(etat, sim)];
+  const [bati, mobilier, animaux] = [m.valeur + c.maison + d.valeur, meubles(etat, sim) + c.lit, betes(sim)];
+  // Au plus un cinquième du tout : un quart de ce qui n'est pas en réserve. La terre payée y compte comme les pièces qu'elle a coûtées, pour qu'un achat ne change rien.
+  const plafond = ((bati + mobilier + animaux + r.durables + sim.pieces + t.payees) * COMPTE.reserves) / (1 - COMPTE.reserves);
+  const familles = { maisons: bati, meubles: mobilier, terres: t.tenues + t.payees, betes: animaux, reserves: r.durables + Math.min(r.reserves, plafond), pieces: sim.pieces };
+  return { total: Object.values(familles).reduce((s, v) => s + v, 0), familles, use: { toits: m.use, outils: r.use, clotures: d.use } };
+});

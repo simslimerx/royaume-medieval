@@ -21,11 +21,13 @@ import { babillard, hutteBranches } from './abris';
 import { epouvantail } from './epouvantail';
 import { fumoir } from './fumoir';
 import { bancJardin } from './bancs';
+import { type EtatAtelier, basFourneau, fourFondeur, meuleBriques, meuleCharbon, puitsFortune } from './ateliers';
 import { enseigne, horlogePublique, panneau } from './signes';
 import { clotureTressee, fanions, grilleFer, guirlandeLanternes, palissade } from './traces';
 
 /** Où se trouve le texte d'une banderole dans le monde, pour l'étiquette du moteur. */
 export { ancreTexteTrace } from './pancartes';
+export { ETATS_ATELIERS, type EtatAtelier, TAILLES_ATELIERS, type TypeAtelier } from './ateliers';
 
 type Ids<M extends string> = { [K in keyof typeof MOBILIER]: (typeof MOBILIER)[K]['mode'] extends M ? K : never }[keyof typeof MOBILIER];
 
@@ -64,6 +66,11 @@ const POSES: Record<Ids<'pose'>, DessinPose> = {
   tas_pierres: tasPierres,
   tas_sable: tasSable,
   grenier_pilotis: grenierPilotis,
+  meule_charbon: meuleCharbon,
+  meule_briques: meuleBriques,
+  bas_fourneau: basFourneau,
+  four_fondeur: fourFondeur,
+  puits_fortune: puitsFortune,
   torche_jardin: torcheJardin,
   brasero,
   lanterne_jardin: lanterneJardin,
@@ -89,6 +96,7 @@ const choisirModele = (demande: number | undefined, graine: number, nb: number):
  * `plein` : part remplie d'une réserve du dehors, de 0 (vide) à 1, dessinée par huitièmes ; absent = pleine. Sans effet ailleurs.
  * `feu` : brasero qui ne brûle pas, `garni` de bûches ou `vide` (cendres froides), sans lumière ; absent = comme avant. Sans effet ailleurs.
  * `fume` : fumoir en service, avec ses braises et sa fumée ; absent = foyer froid. Sans effet ailleurs.
+ * `atelier`, `avance`, `contenu` : meules, fours et puits de fortune ; états dans `ETATS_ATELIERS`. Sans effet ailleurs.
  * `feuilles` : babillard, ses avis cloués (`feuilles(etat, id)` de la simulation) ou leur nombre ; absent = aucun. `teinte` y est la couleur de sa zone.
  * `decroche` : objet mural qui a perdu son mur (enseigne, lanterne murale), posé à plat par terre et éteint ; sans effet ailleurs.
  * `texte` : ce que le joueur a écrit, pour les objets dont la fiche porte `texteLibre` ; ignoré ailleurs.
@@ -98,7 +106,7 @@ export function creerMobilier(
   x: number,
   y: number,
   angle: number,
-  options: { graine?: number; modele?: number; echelle?: number; teinte?: string; texte?: string; decroche?: boolean; plein?: number; feu?: EtatFeu; fume?: boolean; feuilles?: number | readonly FeuilletAffiche[] } = {},
+  options: { graine?: number; modele?: number; echelle?: number; teinte?: string; texte?: string; decroche?: boolean; plein?: number; feu?: EtatFeu; fume?: boolean; atelier?: EtatAtelier; avance?: number; contenu?: string; feuilles?: number | readonly FeuilletAffiche[] } = {},
 ): ObjetScene[] {
   const fiche = ficheMobilier(type);
   if (!fiche || fiche.mode !== 'pose') throw new Error(`Mobilier à poser inconnu : ${type}`);
@@ -114,6 +122,10 @@ export function creerMobilier(
     decroche: options.decroche,
     feu: options.feu,
     fume: options.fume,
+    atelier: options.atelier,
+    // Par huitièmes, comme les réserves : on ne repeint pas à chaque geste.
+    ...(options.avance === undefined ? {} : { avance: huitieme(options.avance) }),
+    contenu: options.contenu,
     feuilles: options.feuilles,
     ...(options.plein === undefined ? {} : { plein: huitieme(options.plein) }),
     surface,

@@ -10,8 +10,9 @@ import { beteDeTrait } from './attelage';
 import { outilLibre } from './outils';
 import { TRAVAUX } from './donnees/travaux';
 import { VOIX } from './donnees/vocations';
-import { voieLibre } from './grille';
-import { type Monde, RIEN, grille, quantite } from './monde';
+import { allerAEtage, etageVise } from './etages';
+import { grilleDe, voieLibre } from './grille';
+import { type Monde, RIEN, quantite } from './monde';
 import { phraseSansPlace, placePour, stockDe } from './stocks';
 import { type Designation, ajouterTache, preparer } from './designation';
 import { type Travail, choisirTravail, estInaccessible, estTransport, horsSaison, lePlusUtile, outilDe, raisonBlocage, repondA, reservePour, tousLesTravaux, travailDe, TOUT_RANGER, tasARanger } from './travaux';
@@ -22,10 +23,11 @@ import { type Travail, choisirTravail, estInaccessible, estTransport, horsSaison
  * Un besoin interrompt un ordre sans l'oublier : on y revient ensuite.
  */
 
-/** Peut-on s'entendre d'un point à l'autre ? Moins loin à travers un mur ou une porte. */
-export function sEntendent(m: Monde, a: Vec, b: Vec): boolean {
+/** Peut-on s'entendre d'un point à l'autre ? Moins loin à travers un mur ou une porte ; pas d'un étage de la mine à l'autre. */
+export function sEntendent(m: Monde, a: Vec & { etage?: number }, b: Vec & { etage?: number }): boolean {
+  if (a.etage !== b.etage) return false;
   const d = Math.hypot(a.x - b.x, a.y - b.y);
-  return d <= VOIX.portee * VOIX.mur || (d <= VOIX.portee && voieLibre(grille(m), a, b));
+  return d <= VOIX.portee * VOIX.mur || (d <= VOIX.portee && voieLibre(grilleDe(m.etat, m.labours, a.etage), a, b));
 }
 /** Celui qui a donné l'ordre se fait-il entendre ? On s'entend toujours soi-même. */
 export function entend(m: Monde, p: Personne, donnePar: string): boolean {
@@ -55,7 +57,7 @@ export const ordreActif = (p: Personne): Ordre | undefined => p.ordres.find((o) 
 export function etapeOrdre(m: Monde, p: Personne, o: Ordre, manger: () => Activite | null, dormir: () => Activite): Activite | 'fini' | { raison: string } {
   const suivi = p.activite.ordre === o.id;
   switch (o.genre) {
-    case 'aller': return suivi ? p.activite : { genre: 'se_deplacer', etape: 'aller', lieu: { ...o.lieu!, portee: 0.75 }, ordre: o.id };
+    case 'aller': return suivi ? p.activite : { genre: 'se_deplacer', etape: 'aller', lieu: { ...o.lieu!, portee: 0.75 }, ordre: o.id, ...allerAEtage(etageVise(o)) };
     case 'prevenir': {
       const q = m.sim.personnes.find((x) => x.id === o.personneId);
       if (q?.etal) {
@@ -70,7 +72,7 @@ export function etapeOrdre(m: Monde, p: Personne, o: Ordre, manger: () => Activi
       }
       // Celui qu'on cherche bouge aussi : on change de but quand il s'est trop éloigné.
       const but = p.activite.lieu;
-      return suivi && but && Math.hypot(but.x - q.x, but.y - q.y) < 6 ? p.activite : { genre: 'se_deplacer', etape: 'aller', lieu: { x: q.x, y: q.y, portee: 3 }, ordre: o.id };
+      return suivi && but && Math.hypot(but.x - q.x, but.y - q.y) < 6 && etageVise(p.activite) === q.etage ? p.activite : { genre: 'se_deplacer', etape: 'aller', lieu: { x: q.x, y: q.y, portee: 3 }, ordre: o.id, ...allerAEtage(q.etage) };
     }
     case 'travailler': {
       if (o.quoi) {

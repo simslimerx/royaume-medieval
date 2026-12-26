@@ -12,6 +12,7 @@ import { biseau, ombreContact } from '../volume';
 import { TABLE, borner01, bruitDoux, palier, tablesDeBruit, tirer } from './bruit';
 import { dessinerCarriere } from './carriere';
 import { Champs, ROCHE, pasDuReseau } from './champs';
+import { type LampeMine, PORTEE_LAMPE, PORTEE_PUITS, type PuitsMine, aspectEtage, dessinerLampeMine, dessinerPiedEchelle, dessinerPuitsMine, intensiteLampe } from './etages';
 import { dessinerDeblais, dessinerEntreeMine } from './mine';
 import { BERGE, DEMI, MATIERES, NEIGE, css, gammeAnnee, gammeFixe } from './teintes';
 import { type Toile, grille, poserImage } from './toile';
@@ -24,7 +25,10 @@ import { type Toile, grille, poserImage } from './toile';
 
 type Ctx = CanvasRenderingContext2D;
 type Case = { x: number; y: number };
-export type FilonVu = Pick<Filon, 'ressource' | 'x' | 'y' | 'rayon' | 'richesse'>;
+export type FilonVu = Pick<Filon, 'ressource' | 'x' | 'y' | 'rayon' | 'richesse'> & {
+  /** 0..1 : ce qu'il reste du filon. Il s'éclaircit à mesure qu'on le vide. Absent = plein. */
+  reste?: number;
+};
 
 export interface OptionsRoche {
   /** Pixels par mètre : le même que pour `dessinerTerrain`. */
@@ -42,7 +46,21 @@ export interface OptionsRoche {
 export interface OptionsSousRoche extends OptionsRoche {
   /** Ce qui éclaire la nuit : le résultat de `lumieresRoche`. Sans lui, tout est noir. */
   lumieres?: readonly Lumiere[];
+  /** Étage regardé, -1 (défaut) à -5 : la roche fonce et froidit, les étais grossissent. Dès -2, il fait noir à toute heure hors des lampes. */
+  etage?: number;
+  /** Torches et lanternes pendues aux parois : peintes, avec leur rond de lumière, de jour comme de nuit. Voir `soutenementsEtage`. */
+  lampes?: readonly LampeMine[];
+  /** Puits qui descendent, et pieds d'échelle qui arrivent à cet étage. */
+  puits?: readonly PuitsMine[];
+  /** L'étage du dessus, en très pâle sur le noir : gris, sans filons ni lampes. À peindre avant l'étage choisi. */
+  estompe?: boolean;
+  /** Secondes : flammes des torches. */
+  temps?: number;
 }
+/** Ce qu'un étage ajoute à la clé `dessous` de `clesRoche`. */
+export type EtageVu = Pick<OptionsSousRoche, 'etage' | 'lampes' | 'puits' | 'estompe'>;
+/** Force de l'étage estompé. */
+const PALEUR_ESTOMPE = 0.2;
 
 /** Teintes des filons : minerai, puis éclat. */
 const FILONS: Readonly<Record<string, readonly [string, string]>> = {
@@ -51,6 +69,12 @@ const FILONS: Readonly<Record<string, readonly [string, string]>> = {
   marbre: ['#e9e3da', '#ffffff'], ardoise: ['#434d61', '#8794a8'], pierre: ['#b9b2a6', '#e5dfd2'],
 };
 const DENSITE = { pauvre: 0.3, bon: 0.5, riche: 0.75 } as const;
+
+/** Les règles nomment les filons d'après le minerai brut : même teinte que le métal. */
+const NOM_FILON: Readonly<Record<string, string>> = { minerai_fer: 'fer', minerai_cuivre: 'cuivre', minerai_etain: 'etain', minerai_plomb: 'plomb', minerai_argent: 'argent', minerai_or: 'or', lapis_brut: 'lapis_lazuli', emeraude_brute: 'emeraude', diamant_brut: 'diamant' };
+const teinteFilon = (r: string): readonly [string, string] | undefined => FILONS[NOM_FILON[r] ?? r];
+/** Un filon se vide par huitièmes : on ne repeint pas à chaque coup de pic. */
+const resteVu = (f: FilonVu): number => Math.ceil(Math.max(0, Math.min(1, f.reste ?? 1)) * 8) / 8;
 
 /** Gradins d'une carrière : étroits, pour que le sol soit plat et libre dès le deuxième mètre. */
 const [GRADINS, LARGEUR_GRADIN] = [2, 0.8] as const;
@@ -138,6 +162,9 @@ const typeRoche = (c: Carte, x: number, y: number): Roche => ROCHES[c.varietes[M
 const pres = (p: Vec, z: Boite, m: number): boolean => p.x > z.x0 - m && p.x < z.x1 + m && p.y > z.y0 - m && p.y < z.y1 + m;
 const filonPres = (f: FilonVu, z: Boite): boolean => pres(f, z, f.rayon + 1);
 
+/** Un puits se creuse par quarts, comme le reste. */
+const partPuits = (p: PuitsMine): number => ((p.part ?? 1) >= 1 ? 1 : Math.max(0.12, Math.floor((p.part ?? 1) * QUARTS + 1e-6) / QUARTS));
+
 /** Portées : jusqu'où une case creusée se voit dans chaque dessin. */
 const [PORTEE_CARRIERE, PORTEE_BOUCHE, PORTEE_JOUR] = [9, 4, 7] as const;
 
@@ -145,7 +172,7 @@ const [PORTEE_CARRIERE, PORTEE_BOUCHE, PORTEE_JOUR] = [9, 4, 7] as const;
  * Ce qui décide de chaque dessin dans un rectangle, en trois clés. '' : rien à y dessiner. Clé inchangée : image toujours bonne
  * (à même échelle, même climat, même nuit). Coûte quelques microsecondes : à relire quand `simulation.montagne` ou les chantiers changent.
  */
-export function clesRoche(carte: Carte, vue: VueRoche, filons: readonly FilonVu[], x: number, y: number, largeur: number, hauteur: number): { dehors: string; dessous: string; projets: string } {
+export function clesRoche(carte: Carte, vue: VueRoche, filons: readonly FilonVu[], x: number, y: number, largeur: number, hauteur: number, etage: EtageVu = {}): { dehors: string; dessous: string; projets: string } {
   const z = { x0: x, y0: y, x1: x + largeur, y1: y + hauteur };
   const { ouvert, fronts, bouches } = lireVue(carte, vue);
   const [dehors, dessous, projets]: string[][] = [[], [], []];
@@ -178,8 +205,11 @@ export function clesRoche(carte: Carte, vue: VueRoche, filons: readonly FilonVu[
     for (const b of bouches) if (pres(b, z, PORTEE_JOUR)) dessous!.push(`b${b.x},${b.y}${b.de}${b.largeur}`);
     // Une carrière voisine ouvre un mur : le dessous en dépend aussi.
     if (vue.carriere) dessous!.push(...dehors!.filter((c) => c[0] === 'c'));
+    if (etage.etage !== undefined || etage.estompe) dessous!.push(`n${etage.etage ?? -1}${etage.estompe ? 'p' : ''}`);
+    for (const l of etage.lampes ?? []) if (pres(l, z, PORTEE_LAMPE[l.sorte])) dessous!.push(`l${l.x},${l.y}${l.sorte}`);
+    for (const p of etage.puits ?? []) if (pres(p, z, PORTEE_PUITS)) dessous!.push(`p${p.x},${p.y}${p.sens}${partPuits(p)}`);
   }
-  for (const f of filons) if (filonPres(f, z)) for (const l of [dehors!, dessous!]) if (l.length) l.push(`v${f.ressource}${f.x},${f.y},${f.richesse}`);
+  for (const f of filons) if (filonPres(f, z)) for (const l of [dehors!, dessous!]) if (l.length) l.push(`v${f.ressource}${f.x},${f.y},${f.richesse}${resteVu(f) < 1 ? resteVu(f) : ''}`);
   for (const p of vue.projets) for (const c of p.reste) if (pres({ x: c.x + 0.5, y: c.y + 0.5 }, z, 1)) projets!.push(`${c.x},${c.y}${p.forme[0]}`);
   return { dehors: dehors!.join(), dessous: dessous!.join(), projets: projets!.join() };
 }
@@ -202,7 +232,8 @@ function grains(ctx: Ctx, z: Boite, e: number, liste: readonly FilonVu[], ici: (
   if (e < 7) return;
   const PAS = 0.27;
   for (const f of liste) {
-    const tons = FILONS[f.ressource];
+    const tons = teinteFilon(f.ressource);
+    const reste = resteVu(f);
     if (!tons || !filonPres(f, z)) continue;
     const [corps, eclats] = [new Path2D(), new Path2D()];
     const g = Math.round(f.x * 31 + f.y * 17);
@@ -219,7 +250,7 @@ function grains(ctx: Ctx, z: Boite, e: number, liste: readonly FilonVu[], ici: (
         const [u, v] = [x * ca + y * sa, y * ca - x * sa];
         const veine = palier(0.3, 0.05, Math.abs(bruitDoux(u / 3.2, v / 0.9, g + 3) - 0.5));
         const k = borner01((veine * (0.45 + DENSITE[f.richesse]) - h * 0.85) * 4) * dans * ici(x, y);
-        if (k < 0.15) continue;
+        if (k < 0.15 || (reste < 1 && tirer(i, j, g + 9) > reste * reste * 0.85 + 0.12 * reste)) continue;
         const r = (0.055 + 0.085 * tirer(i, j, g + 4)) * Math.sqrt(k);
         // Éclat anguleux : cinq pointes inégales.
         for (let q = 0; q < 5; q++) {
@@ -456,6 +487,10 @@ export interface Creux {
   noir: Float32Array;
   /** Neige soufflée par les bouches de mine. */
   neige: Float32Array;
+  /** Lueur des lampes de mine, 0..1. */
+  chaud: Float32Array | null;
+  etage: number;
+  estompe: boolean;
   ch: Champs;
 }
 
@@ -497,12 +532,17 @@ function relever(carte: Carte, vue: VueRoche, z: Boite, options: OptionsSousRoch
   const plein = { x0: 0, y0: 0, x1: 0, y1: 0 };
   const lampes = options.lumieres ?? [];
   const nuit = options.nuit ?? 0;
+  const etage = Math.round(options.etage ?? -1);
+  const { sombre } = aspectEtage(etage);
+  const estompe = !!options.estompe;
+  const feux = estompe ? [] : feuxDeMine(carte, ouvert, fronts, options, etage).filter((q) => pres(q, z, q.rayon + 1));
+  const chaud = feux.length ? champ() : null;
   for (let b = 0; b < ny; b++) for (let a = 0; a < nx; a++) {
     // Un cheveu à côté de l'arête : un point du réseau n'appartient jamais à deux cases.
     const [x, y] = [(i0 + a) * pas + 1e-4, (j0 + b) * pas + 1e-4];
     const [ci, cj] = [Math.floor(x) - cx0, Math.floor(y) - cy0];
     const n = b * nx + a;
-    let [mur, creux, type] = [1.5, 9, 0];
+    let [mur, creux, type, proche] = [1.5, 9, 0, 0];
     for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) {
       const k = (cj + v) * cn + ci + u;
       const t = etat[k]!;
@@ -512,7 +552,7 @@ function relever(carte: Carte, vue: VueRoche, z: Boite, options: OptionsSousRoch
       if (t === 0) mur = Math.min(mur, ecart(x, y, p ? p.r : plein));
       if (t === GALERIE || t === SALLE || p) {
         const d = ecart(x, y, p ? p.o : plein);
-        if (d < creux) [creux, type] = [d, p ? p.t : t];
+        if (d < creux) [creux, type, proche] = [d, p ? p.t : t, (cj + v + cy0) * carte.cote + ci + u + cx0];
       }
     }
     roche[n] = etat[cj * cn + ci] === 3 ? 0 : 1;
@@ -539,10 +579,50 @@ function relever(carte: Carte, vue: VueRoche, z: Boite, options: OptionsSousRoch
       }
       ombre = ombre * (1 - nuit) + nuit * 0.86 * (1 - borner01(eclaire * 1.15));
     }
-    noir[n] = ombre;
-    neige[n] = souffle * options.climat.neige;
+    // Au fond, ni jour ni nuit : seules les lampes comptent.
+    if (etage <= -2) ombre = sombre;
+    if (chaud) {
+      let clair = 0;
+      for (const q of feux) {
+        const d = Math.hypot(q.x - x, q.y - y);
+        if (d < q.rayon && q.cases.has(proche)) clair = 1 - (1 - clair) * (1 - q.force * palier(q.rayon, 0, d) ** 1.35);
+      }
+      chaud[n] = clair;
+      ombre *= 1 - 0.92 * clair;
+    }
+    noir[n] = estompe ? 0.15 : ombre;
+    neige[n] = estompe || etage <= -2 ? 0 : souffle * options.climat.neige;
   }
-  return { pas, i0, j0, nx, ny, bord, dresse, roche, noir, neige, ch: new Champs(carte, z.x0 - 1, z.y0 - 1, z.x1 + 1, z.y1 + 1, pasDuReseau(e), true) };
+  return { pas, i0, j0, nx, ny, bord, dresse, roche, noir, neige, chaud, etage, estompe, ch: new Champs(carte, z.x0 - 1, z.y0 - 1, z.x1 + 1, z.y1 + 1, pasDuReseau(e), true) };
+}
+
+interface FeuDeMine extends Vec {
+  rayon: number;
+  force: number;
+  /** Cases que la lueur atteint, de proche en proche : elle ne traverse pas la roche. */
+  cases: ReadonlySet<number>;
+}
+/** Cases ouvertes reliées à (x, y), à moins de `portee`. */
+function atteintes(ouvert: ReadonlyMap<number, 1 | 2>, cote: number, x: number, y: number, portee: number): Case[] {
+  const res = [{ x: Math.floor(x), y: Math.floor(y) }];
+  const vues = new Set([res[0]!.y * cote + res[0]!.x]);
+  for (const c of res) for (const [dx, dy] of COTES) {
+    const n = { x: c.x + dx, y: c.y + dy };
+    const k = n.y * cote + n.x;
+    if (vues.has(k) || !ouvert.has(k) || Math.hypot(n.x + 0.5 - x, n.y + 0.5 - y) > portee) continue;
+    vues.add(k);
+    res.push(n);
+  }
+  return res;
+}
+/** Lampes, ronds de lumière sous les puits et, au fond, lanterne de celui qui creuse. */
+function feuxDeMine(carte: Carte, ouvert: ReadonlyMap<number, 1 | 2>, fronts: readonly Front[], o: EtageVu, etage: number): FeuDeMine[] {
+  const feu = (x: number, y: number, rayon: number, force: number): FeuDeMine => ({ x, y, rayon, force, cases: new Set(atteintes(ouvert, carte.cote, x, y, rayon).map((c) => c.y * carte.cote + c.x)) });
+  return [
+    ...(o.lampes ?? []).map((l) => feu(l.x, l.y, PORTEE_LAMPE[l.sorte], l.sorte === 'torche' ? 0.9 : 1)),
+    ...(o.puits ?? []).filter((p) => p.sens === 'arrive').map((p) => feu(p.x, p.y, PORTEE_PUITS, 0.75 * partPuits(p))),
+    ...(etage <= -2 ? fronts : []).map((f) => { const q = lampeDuFront(f); return feu(q.x, q.y, 2.6, 0.85); }),
+  ];
 }
 
 function dansPolygone(x: number, y: number, p: readonly Vec[], marge: number): boolean {
@@ -573,6 +653,7 @@ export function peindreCreuxRoche(c: Creux, px0: number, py0: number, l: number,
   const terre = gammeFixe(BERGE[1]);
   const [gNeige, encre, ombre, clair] = [gammeFixe(NEIGE), lireCouleur(PALETTE.encre), lireCouleur(PALETTE.fondOmbre), lireCouleur(PALETTE.jour)];
   const trait = Math.max(0.035, 0.6 / e);
+  const [fr, fv, fb] = aspectEtage(c.etage).roche;
   const fin = borner01((e - 9) / 10);
   for (let j = 0; j < h; j++) {
     const y = (py0 + j + 0.5) / e;
@@ -644,10 +725,28 @@ export function peindreCreuxRoche(c: Creux, px0: number, py0: number, l: number,
         if (cov > 0) vers(gNeige, ((borner01(0.62 - B * 0.12) * 2 * DEMI) | 0) * 3, palier(0.35, 0.75, cov + A * 0.12 + B * 0.1) * 0.9);
       }
       enc = Math.max(enc, borner01(0.5 + (trait * 1.15 - Math.abs(d)) * e) * 0.92);
+      if (c.etage <= -2) [r, v, b] = [r * fr, v * fv, b * fb];
       vers(encre, 0, enc);
       const g = grain[(((y * 150 + RECUL) & MASQUE) << 9) | ((x * 150 + RECUL) & MASQUE)]! * 5 * fin;
       const lum = 1 - lireCreux(c, c.noir, x, y);
       const o = (j * l + i) * 4;
+      if (c.estompe) {
+        // Un souvenir de l'étage : du gris, à peine violet.
+        const gris = 0.3 * r + 0.55 * v + 0.15 * b;
+        image[o] = gris * 0.92 + 14;
+        image[o + 1] = gris * 0.86 + 12;
+        image[o + 2] = gris * 0.92 + 22;
+        image[o + 3] = 255 * couvre * PALEUR_ESTOMPE;
+        continue;
+      }
+      const lueur = c.chaud ? lireCreux(c, c.chaud, x, y) : 0;
+      if (lueur > 0.004) {
+        // La flamme dore : le bleu se perd, et tout près la pierre prend la couleur du feu.
+        const w = lueur * lueur * 0.2;
+        r = r * (1 + 0.3 * lueur) * (1 - w) + 255 * w;
+        v = v * (1 + 0.1 * lueur) * (1 - w) + 196 * w;
+        b = b * (1 - 0.22 * lueur) * (1 - w) + 104 * w;
+      }
       image[o] = (r - g) * lum + 10 * (1 - lum);
       image[o + 1] = (v - g) * lum + 8 * (1 - lum);
       image[o + 2] = (b - g) * lum + 16 * (1 - lum);
@@ -681,23 +780,33 @@ export function dessinerSousRoche(ctx: Toile, carte: Carte, vue: VueRoche, x: nu
   if (z.x0 >= z.x1 || z.y0 >= z.y1) return;
   const c = relever(carte, vue, z, options);
   if (!c) return;
+  const { etage, estompe } = c;
   const [gx, gy] = [grille(z.x0, z.x1 - z.x0, e), grille(z.y0, z.y1 - z.y0, e)];
   const image = peindreCreuxRoche(c, gx.p0, gy.p0, gx.n, gy.n, e, climat);
   cadrer(ctx, x, y, largeur, hauteur, (t) => {
     poserImage(t, image, gx.n, gy.n, gx.p0, gy.p0, e, 0, 0);
     const noirEn = (p: Vec): number => (pres(p, z, 0) ? lireCreux(c, c.noir, p.x, p.y) : lireCreux(c, c.noir, Math.max(z.x0, Math.min(z.x1, p.x)), Math.max(z.y0, Math.min(z.y1, p.y))));
     // Minerai dans la tranche, tout autour du creux, et quelques éclats au pied des parois.
-    if (nuit < 0.9 || options.lumieres?.length) {
+    if (!estompe && (etage <= -2 || nuit < 0.9 || options.lumieres?.length || options.lampes?.length)) {
       grains(t, z, e, filons, (X, Y) => {
         const p = { x: X, y: Y };
         if (!pres(p, z, 0.4) || lireCreux(c, c.roche, X, Y) < 0.5) return 0;
         const d = lireCreux(c, c.bord, X, Y);
-        return palier(-0.46, -0.3, d) * (d > 0.05 ? palier(0.4, 0.1, d) * 0.7 : 1) * palier(0.72, 0.35, noirEn(p));
+        return palier(-0.46, -0.3, d) * (d > 0.05 ? palier(0.4, 0.1, d) * 0.7 : 1) * (etage <= -2 ? palier(1.1, 0.25, noirEn(p)) : palier(0.72, 0.35, noirEn(p)));
       });
     }
+    if (estompe) {
+      t.globalAlpha *= PALEUR_ESTOMPE;
+      for (const s of vue.etais) if (pres(s, z, 1.4)) etai(t, s, 0.2, carte.cote, ouvert, etage, true);
+      for (const p of options.puits ?? []) if (p.sens === 'descend' && pres(p, z, 1)) dessinerPuitsMine(t, p.x, p.y, { part: partPuits(p), etage });
+      return;
+    }
+    for (const p of options.puits ?? []) if (pres(p, z, 1.2)) (p.sens === 'descend' ? dessinerPuitsMine : dessinerPiedEchelle)(t, p.x, p.y, { part: partPuits(p), etage });
     // Façade d'une demeure : maçonnerie partout où une salle s'ouvre dehors, sauf à la porte.
     for (const b of bouches) if (pres(b, z, 7)) facade(t, b, carte, vue, ouvert, z, noirEn);
-    for (const s of vue.etais) if (pres(s, z, 1.4)) etai(t, s, noirEn(s), carte.cote, ouvert);
+    // Le puits a déjà ses madriers : pas de cadre par-dessus.
+    const surPuits = (s: Vec): boolean => !!options.puits?.some((p) => Math.floor(p.x) === Math.floor(s.x) && Math.floor(p.y) === Math.floor(s.y));
+    for (const s of vue.etais) if (pres(s, z, 1.4) && !surPuits(s)) etai(t, s, noirEn(s), carte.cote, ouvert, etage);
     for (const f of fronts) if (f.forme !== 'carriere' && pres({ x: f.x + 0.5, y: f.y + 0.5 }, z, 1.5)) {
       const [m, w] = [f.part - 0.28, 0.26];
       const o = { x: f.x + 0.5 + f.dx * (m - 0.5), y: f.y + 0.5 + f.dy * (m - 0.5) };
@@ -706,17 +815,20 @@ export function dessinerSousRoche(ctx: Toile, carte: Carte, vue: VueRoche, x: nu
       const q = lampeDuFront(f);
       lanterne(t, q.x, q.y, nuit);
     }
+    for (const l of options.lampes ?? []) if (pres(l, z, 0.6)) dessinerLampeMine(t, l.x, l.y, l.sorte, options.temps);
   });
 }
 
 /** Cadre de bois en travers de la galerie (une poutre, deux poteaux) ; un gros poteau seul là où elle s'élargit en chambre. */
-function etai(ctx: Ctx, pose: { x: number; y: number; angle: number }, noir: number, cote: number, ouvert: ReadonlyMap<number, 1 | 2>): void {
+function etai(ctx: Ctx, pose: { x: number; y: number; angle: number }, noir: number, cote: number, ouvert: ReadonlyMap<number, 1 | 2>, etage = -1, gris = false): void {
   const g = Math.round(pose.x * 7 + pose.y * 13);
-  const sombre = (c: string): string => assombrir(c, noir * 0.85);
+  // Plus bas, la montagne pèse davantage : poutres plus grosses, puis cerclées de fer.
+  const gros = 1 + 0.12 * (-Math.max(-5, Math.min(-1, etage)) - 1);
+  const sombre = (c: string): string => assombrir(gris ? '#9a909a' : c, noir * 0.85);
   const libre = (dx: number, dy: number): boolean => ouvert.has((Math.floor(pose.y) + dy) * cote + Math.floor(pose.x) + dx);
   const [enX, enY] = [libre(-1, 0) || libre(1, 0), libre(0, -1) || libre(0, 1)];
   if (enX && enY) {
-    const pied = rectangle(pose.x, pose.y, 0.34, 0.34, (hacher(g, 1) - 0.5) * 0.3);
+    const pied = rectangle(pose.x, pose.y, 0.34 * gros, 0.34 * gros, (hacher(g, 1) - 0.5) * 0.3);
     ombreContact(ctx, pied.map((q) => ({ x: q.x + 0.1, y: q.y + 0.14 })), 0.12, 0.5);
     polygoneEncre(ctx, pied, sombre(PALETTE.bois), { ep: TRAIT.moyen, graine: g });
     polygoneEncre(ctx, rectangle(pose.x, pose.y, 0.6, 0.17, (g % 2) * (Math.PI / 2)), sombre(PALETTE.boisClair), { ep: TRAIT.fin * 1.3, graine: g });
@@ -724,13 +836,14 @@ function etai(ctx: Ctx, pose: { x: number; y: number; angle: number }, noir: num
   }
   // La direction vient de la galerie elle-même ; `angle` tranche pour une case isolée.
   const s = { ...pose, angle: enX ? 0 : enY ? Math.PI / 2 : pose.angle };
-  const poutre = rectangle(s.x, s.y, 0.2, 1.36, s.angle + (hacher(g, 1) - 0.5) * 0.08);
+  const poutre = rectangle(s.x, s.y, 0.2 * gros, 1.36, s.angle + (hacher(g, 1) - 0.5) * 0.08);
   ombreContact(ctx, poutre.map((q) => ({ x: q.x + 0.09, y: q.y + 0.13 })), 0.1, 0.5);
   polygoneEncre(ctx, poutre, sombre(varierDe(PALETTE.boisClair, hacher(g, 2), 0.5, 0.12)), { ep: TRAIT.moyen, graine: g });
   if (noir < 0.6) biseau(ctx, poutre, 0.06, 0.9);
   for (const c of [-1, 1]) {
     const q = { x: s.x - Math.sin(s.angle) * c * 0.6, y: s.y + Math.cos(s.angle) * c * 0.6 };
-    polygoneEncre(ctx, rectangle(q.x, q.y, 0.25, 0.25, s.angle), sombre(PALETTE.bois), { ep: TRAIT.moyen, graine: g + c });
+    polygoneEncre(ctx, rectangle(q.x, q.y, 0.25 * gros, 0.25, s.angle), sombre(PALETTE.bois), { ep: TRAIT.moyen, graine: g + c });
+    if (etage <= -4 && !gris) polygoneEncre(ctx, rectangle(s.x - Math.sin(s.angle) * c * 0.3, s.y + Math.cos(s.angle) * c * 0.3, 0.2 * gros + 0.03, 0.09, s.angle), sombre('#6d6c78'), { ep: TRAIT.fin, graine: g });
   }
 }
 
@@ -814,9 +927,9 @@ export function contourCases(cases: readonly Case[]): Vec[] {
 /**
  * Lumières de la montagne ouverte. `sources` : celles des meubles posés dans la roche (`lumieres(env)` de leurs dessins), que
  * les parois arrêtent ; une salle éclairée est claire jusque dans les coins, une salle sans feu ni bougie reste noire.
- * S'y ajoute la lanterne de ceux qui creusent. À ne donner au moteur que si la montagne est ouverte.
+ * S'y ajoutent la lanterne de ceux qui creusent, les lampes de mine et le rond de lumière sous les puits (`etage`). À ne donner au moteur que si la montagne est ouverte.
  */
-export function lumieresRoche(carte: Carte, vue: VueRoche, sources: readonly Lumiere[] = []): Lumiere[] {
+export function lumieresRoche(carte: Carte, vue: VueRoche, sources: readonly Lumiere[] = [], etage: EtageVu = {}): Lumiere[] {
   const { ouvert, fronts } = lireVue(carte, vue);
   const res: Lumiere[] = [];
   for (const d of vue.demeures) {
@@ -829,17 +942,13 @@ export function lumieresRoche(carte: Carte, vue: VueRoche, sources: readonly Lum
   for (const f of fronts) {
     if (f.forme === 'carriere' || f.premier) continue;
     // La lueur suit le creux : les cases ouvertes de proche en proche, sur quatre mètres.
-    const cases = [{ x: f.x, y: f.y }];
-    const vues = new Set([`${f.x},${f.y}`]);
-    for (const c of cases) for (const [dx, dy] of COTES) {
-      const n = { x: c.x + dx, y: c.y + dy };
-      if (vues.has(`${n.x},${n.y}`) || !ouvert.has(n.y * carte.cote + n.x) || Math.hypot(n.x - f.x, n.y - f.y) > 4) continue;
-      vues.add(`${n.x},${n.y}`);
-      cases.push(n);
-    }
+    const cases = atteintes(ouvert, carte.cote, f.x + 0.5, f.y + 0.5, 4);
     const p = lampeDuFront(f);
     res.push({ ...lumiereFlamme(p.x, p.y, 3.6, 0.95), decoupe: contourCases(cases) });
   }
+  const lampe = (x: number, y: number, rayon: number, intensite: number): void => void res.push({ ...lumiereFlamme(x, y, rayon, intensite), decoupe: contourCases(atteintes(ouvert, carte.cote, x, y, rayon)) });
+  for (const l of etage.lampes ?? []) lampe(l.x, l.y, PORTEE_LAMPE[l.sorte], intensiteLampe(l.sorte));
+  for (const p of etage.puits ?? []) if (p.sens === 'arrive' && partPuits(p) >= 1) lampe(p.x, p.y, PORTEE_PUITS, intensiteLampe('puits'));
   return res;
 }
 

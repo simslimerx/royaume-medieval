@@ -18,7 +18,7 @@ import type { Parcelle } from './contrat';
 import { CLOTURES_BASSES, DETOUR, GEL_PORTEUR, MARCHE } from './donnees/travaux';
 import type { Porte } from './portes';
 import { MARCHE_ROCHE } from './donnees/montagne';
-import { creuseDe, cleRoche, estRoche, facadesDe, voisines } from './roche';
+import { creuseDe, creuseesA, cleRoche, estRoche, facadesDe, voisines } from './roche';
 import { coutsTerre, memeTerre, terreDe, terreEn, texteTerre } from './terre';
 import { familleDe, memePlace, plagesCouvertes, pontsEnService, solsEnService } from './troncons';
 
@@ -86,6 +86,9 @@ export interface Grille {
   glace: boolean;
   /** Pendant une recherche : les tuiles regardées. Son résultat ne dépend que d'elles (voir le cache de `chemin.ts`). */
   suivi: Set<number> | null;
+  /** −2 à −5, sous la montagne : tout est roche, sauf les cases ouvertes de cet étage. Absent : la surface et la mine de plain-pied. */
+  etage?: number;
+  ouvertes?: readonly Vec[];
 }
 /** Cases cultivées, et un texte qui change avec elles. */
 export interface Labours {
@@ -182,6 +185,7 @@ function percer(g: Grille, unions: Map<number, number>, cases: ReadonlyMap<strin
 }
 /** Faux si l'eau ou la montagne séparent à coup sûr deux cases, ponts compris (et gués, s'ils sont ouverts). Vrai ne promet rien : un mur ou un rocher peuvent encore gêner. */
 export function peutEtreRelie(g: Grille, a: number, b: number, gues = false): boolean {
+  if (g.etage !== undefined) return true;
   const r = regionsDe(g);
   if (!r[a] || !r[b]) return true; // sur un pont
   if (r[a] === r[b]) return true;
@@ -191,7 +195,7 @@ export function peutEtreRelie(g: Grille, a: number, b: number, gues = false): bo
   return racine(u, r[a]!) === racine(u, r[b]!);
 }
 /** De la terre ferme, d'après la carte seule (sans ponts, ni rien de bâti). */
-export const auSecSelonCarte = (g: Grille, x: number, y: number): boolean => dedans(g, x, y) && regionsDe(g)[y * g.cote + x]! > 0;
+export const auSecSelonCarte = (g: Grille, x: number, y: number): boolean => (g.etage !== undefined ? coutCase(g, x, y) > 0 : dedans(g, x, y) && regionsDe(g)[y * g.cote + x]! > 0);
 const racine = (u: ReadonlyMap<number, number>, n: number): number => {
   while (u.has(n)) n = u.get(n)!;
   return n;
@@ -199,10 +203,25 @@ const racine = (u: ReadonlyMap<number, number>, n: number): number => {
 
 let derniere: Grille | null = null;
 const laboursVus = new WeakMap<readonly Parcelle[], Labours>();
-/** La grille d'un état. Elle ne dépend que de l'état : la garder en mémoire ne change aucun résultat. */
-export function grilleDe(etat: EtatJeu, labours?: Labours): Grille {
+const profondes = new Map<number, Grille>();
+/** Un étage profond de la mine : ni mur, ni porte, ni objet, seulement des cases ouvertes. */
+function grilleProfonde(etat: EtatJeu, carte: Carte, etage: number): Grille {
+  const ouvertes = creuseesA(etat, etage);
+  const d = profondes.get(etage);
+  if (d && d.carte === carte && d.ouvertes === ouvertes) return d;
+  const nb = Math.ceil(carte.cote / T);
+  const g: Grille = {
+    etat, carte, cote: carte.cote, nb, tuiles: new Array<Tuile | undefined>(nb * nb), liens: new Map(), unions: null, unionsGues: null, labours: SANS_LABOURS, glace: false, suivi: null, ponts: '', etage, ouvertes,
+    anciennes: d?.carte === carte ? Array.from(d.tuiles, (t, i) => t ?? d.anciennes[i]) : [],
+  };
+  profondes.set(etage, g);
+  return g;
+}
+/** La grille d'un état. Elle ne dépend que de l'état : la garder en mémoire ne change aucun résultat. `etage` : −2 à −5 ; sinon la surface et la mine de plain-pied, qui n'en font qu'une. */
+export function grilleDe(etat: EtatJeu, labours?: Labours, etage?: number): Grille {
   const carte = carteDe(etat);
   if (!carte) throw new Error('La simulation ne marche que sur la carte.');
+  if (etage !== undefined && etage < -1) return grilleProfonde(etat, carte, etage);
   if (!labours) {
     const p = etat.simulation?.parcelles;
     labours = p && laboursVus.get(p);
@@ -216,13 +235,13 @@ export function grilleDe(etat: EtatJeu, labours?: Labours): Grille {
   const e = d?.etat;
   if (
     d && e && d.carte === carte && e.maisons === etat.maisons && e.enceintes === etat.enceintes && e.exterieurs === etat.exterieurs && e.meubles === etat.meubles && e.traces === etat.traces && e.dallages === etat.dallages && e.ponts === etat.ponts &&
-    e.carte!.sauvages === etat.carte!.sauvages && e.simulation?.faits === etat.simulation?.faits && e.simulation?.batis === etat.simulation?.batis && e.simulation?.ouvrages === etat.simulation?.ouvrages && e.simulation?.montagne?.creusees === etat.simulation?.montagne?.creusees && memeTerre(e, etat) && d.labours.texte === labours.texte && d.glace === glace
+    e.carte!.sauvages === etat.carte!.sauvages && e.simulation?.faits === etat.simulation?.faits && e.simulation?.batis === etat.simulation?.batis && e.simulation?.ouvrages === etat.simulation?.ouvrages && creuseesA(e) === creuseesA(etat) && memeTerre(e, etat) && d.labours.texte === labours.texte && d.glace === glace
   ) return d;
   const nb = Math.ceil(carte.cote / T);
   const meme = d?.carte === carte ? d : null;
   derniere = {
     etat, carte, cote: carte.cote, nb, tuiles: new Array<Tuile | undefined>(nb * nb), liens: null, unions: null, unionsGues: null, labours, glace, suivi: null,
-    ponts: pontsEnService(etat).map((p) => `${p.id}:${p.a.x},${p.a.y},${p.b.x},${p.b.y}`).join() + (glace ? '/glace' : '') + (etat.simulation?.montagne?.creusees.length ?? '') + terreDe(etat).remblais.map((c) => `;${c.x},${c.y}`).join(''),
+    ponts: pontsEnService(etat).map((p) => `${p.id}:${p.a.x},${p.a.y},${p.b.x},${p.b.y}`).join() + (glace ? '/glace' : '') + (etat.simulation?.montagne ? creuseesA(etat).length : '') + (etat.simulation?.montagne?.revision ? `/r${etat.simulation.montagne.revision}` : '') + terreDe(etat).remblais.map((c) => `;${c.x},${c.y}`).join(''),
     // (`map` sauterait les cases vides du tableau.)
     anciennes: meme ? Array.from(meme.tuiles, (t, i) => t ?? meme.anciennes[i]) : [],
   };
@@ -350,6 +369,7 @@ function clotureDebout(etat: EtatJeu, t: TracePose): Bati | null {
 }
 /** Ce qui a des portes près de là : maisons debout, et clôtures à portails (sans maison). */
 function percesAutour(g: Grille, z: Boite): { maisonId: string; bati: Bati }[] {
+  if (g.etage !== undefined) return [];
   return [
     ...batisAutour(g.etat, z, 1).flatMap((m) => ((bati) => (bati ? [{ maisonId: m.id, bati }] : []))(deboutDe(g.etat, m))),
     ...tracesAutour(g.etat, elargir(z, 1)).filter((t) => t.portails?.length).flatMap((t) => ((bati) => (bati ? [{ maisonId: '', bati }] : []))(clotureDebout(g.etat, t))),
@@ -427,18 +447,26 @@ function dependances(g: Grille, tx: number, ty: number, v: Voisinage): unknown[]
 
 /** La façade maçonnée d'une demeure creusée arrête comme un mur ; on passe par sa porte. */
 const facadesPres = (g: Grille, b: Boite) => facadesDe(g.etat).murs.filter((f) => touche({ x0: f.x - 0.5, y0: f.y - 0.5, x1: f.x + 0.5, y1: f.y + 0.5 }, b, 3));
-const creuseesDans = (g: Grille, tx: number, ty: number) => (g.etat.simulation?.montagne?.creusees ?? []).filter((c) => c.x >> 5 === tx && c.y >> 5 === ty);
+const creuseesDans = (g: Grille, tx: number, ty: number) => creuseesA(g.etat).filter((c) => c.x >> 5 === tx && c.y >> 5 === ty);
 function tuile(g: Grille, tx: number, ty: number): Tuile {
   const k = ty * g.nb + tx;
   g.suivi?.add(k);
   const connue = g.tuiles[k];
   if (connue) return connue;
+  if (g.etage !== undefined) return (g.tuiles[k] = tuileProfonde(g, tx, ty, g.anciennes[k]));
   const v = voisinage(g, { x0: tx * T, y0: ty * T, x1: tx * T + T, y1: ty * T + T });
   const de = dependances(g, tx, ty, v);
   const avant = g.anciennes[k];
   const t = avant && avant.de.length === de.length && avant.de.every((x, i) => x === de[i]) ? avant : fabriquer(g, tx, ty, v, de);
   g.tuiles[k] = t;
   return t;
+}
+function tuileProfonde(g: Grille, tx: number, ty: number, avant: Tuile | undefined): Tuile {
+  const de = g.ouvertes!.filter((c) => c.x >> 5 === tx && c.y >> 5 === ty);
+  if (avant && avant.de.length === de.length && avant.de.every((x, i) => x === de[i])) return avant;
+  const couts = new Uint8Array(T * T);
+  for (const c of de) couts[((c.y & 31) << 5) | (c.x & 31)] = Math.round(MARCHE_ROCHE * FIN);
+  return { couts, murs: [], bas: [], seuils: [], mous: [], pas: null, pres: null, points: new Map(), de };
 }
 /** La tuile est-elle restée la même ? */
 export const memeTuile = (g: Grille, k: number, t: unknown): boolean => tuile(g, k % g.nb, Math.floor(k / g.nb)) === t;
@@ -630,7 +658,7 @@ export function ecartAuMur(g: Grille, p: Vec): number {
 }
 /** Une clôture passe-t-elle par là ? Pour dire ce qui ferme un endroit. */
 export const aCote = (g: Grille, p: Vec, type: 'cloture' | 'bati', rayon: number): boolean =>
-  type === 'bati'
+  g.etage !== undefined ? false : type === 'bati'
     ? batisAutour(g.etat, { x0: p.x, y0: p.y, x1: p.x, y1: p.y }, rayon).some((m) => touche(boiteMaison(m), { x0: p.x, y0: p.y, x1: p.x, y1: p.y }, rayon))
     : tracesAutour(g.etat, { x0: p.x - rayon, y0: p.y - rayon, x1: p.x + rayon, y1: p.y + rayon }).some((t) => ficheExterieur(t.type)?.categorie === 'cloture' && bordTrace(t, p) < rayon);
 /** Aucun mur ni porte entre deux points proches ? `parPorte` : une porte ne compte pas (on est en train de la franchir) ; `enjambe` : une clôture basse non plus. */
@@ -655,12 +683,12 @@ export function cloturesBasses(g: Grille, a: Vec, b: Vec): Mur[] {
 /** Une rivière ou un canal : ce que l'hiver fait prendre assez pour porter. */
 const eauQuiGele = (g: Grille, p: Vec): boolean => { const t = terreEn(g.etat, p); return t === 'canal' || (t === null && g.carte.eaux[Math.floor(p.y) * g.cote + Math.floor(p.x)] === RIVIERE); };
 /** Marche-t-on sur une rivière gelée ? Un pont n'en est pas une. */
-export const surGlace = (g: Grille, p: Vec): boolean => surGlaceFondue(g, p) || (g.glace && dedans(g, Math.floor(p.x), Math.floor(p.y)) && eauQuiGele(g, p) && Math.abs(coutEn(g, p) - MARCHE.glace) < 1e-6);
+export const surGlace = (g: Grille, p: Vec): boolean => g.etage === undefined && (surGlaceFondue(g, p) || (g.glace && dedans(g, Math.floor(p.x), Math.floor(p.y)) && eauQuiGele(g, p) && Math.abs(coutEn(g, p) - MARCHE.glace) < 1e-6));
 
 /** Le gué où l'on a les pieds dans l'eau, s'il y en a un. */
-export const gueEn = (g: Grille, p: Vec): Gue | null => (dedans(g, Math.floor(p.x), Math.floor(p.y)) && !coutEn(g, p) ? gueSous(g.carte, p) : null);
+export const gueEn = (g: Grille, p: Vec): Gue | null => (g.etage === undefined && dedans(g, Math.floor(p.x), Math.floor(p.y)) && !coutEn(g, p) ? gueSous(g.carte, p) : null);
 /** A-t-on sous les pieds une rivière qui ne porte plus ? Le dégel a surpris quelqu'un sur la glace : il regagne la rive. */
-export const surGlaceFondue = (g: Grille, p: Vec): boolean => dedans(g, Math.floor(p.x), Math.floor(p.y)) && !coutEn(g, p) && eauQuiGele(g, p) && !gueSous(g.carte, p);
+export const surGlaceFondue = (g: Grille, p: Vec): boolean => g.etage === undefined && dedans(g, Math.floor(p.x), Math.floor(p.y)) && !coutEn(g, p) && eauQuiGele(g, p) && !gueSous(g.carte, p);
 /** Coût là où l'on se trouve vraiment, gué compris ; 0 : on ne peut pas y être. */
 export const coutSurPlace = (g: Grille, p: Vec): number => coutEn(g, p) || (gueEn(g, p) ? MARCHE.gue : surGlaceFondue(g, p) ? MARCHE.glace : 0);
 const auSec = (g: Grille, a: Vec, b: Vec): boolean => [0, 0.25, 0.5, 0.75].every((t) => coutEn(g, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }) > 0);
@@ -738,6 +766,7 @@ const PIEDS: ReadonlySet<string> = new Set(['buisson', 'rocher', 'bac_fleurs', '
 const aUnPied = (e: ExterieurPose): boolean => ficheExterieur(e.type)?.categorie === 'arbre' || PIEDS.has(e.type);
 /** Obstacles ronds près d'un trait : troncs, rochers, buissons. On les frôle, on ne les traverse pas. */
 export function rondsPres(g: Grille, b: Boite): { x: number; y: number; r: number }[] {
+  if (g.etage !== undefined) return [];
   const res = sauvagesPres(g.etat, b, 1).filter((s) => gene(s) && !surRocheOuverte(g, s)).map((s) => ({ x: s.x, y: s.y, r: rayonSauvage(s) }));
   for (const e of objetsAutour(g.etat, b)) if (aUnPied(e) && touche({ x0: e.x, y0: e.y, x1: e.x, y1: e.y }, b, 1) && estFait(g.etat, e.id)) res.push({ x: e.x, y: e.y, r: rayonPied(e) });
   return res;

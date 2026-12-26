@@ -39,7 +39,7 @@ function maisonPour(m: Monde, x: Pick<MeublePose, 'type' | 'l' | 'h'>, p: Vec): 
   return libres.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0] ?? 'Il n’y a plus de place sous ton toit : ressors ou vends un meuble.';
 }
 /** Ce que vaut un meuble neuf, avec sa finition : matériaux et travail. */
-function valeur({ type, finition, l, h }: Pick<Decrit, 'type' | 'finition' | 'l' | 'h'>): number {
+export function valeur({ type, finition, l, h }: Pick<Decrit, 'type' | 'finition' | 'l' | 'h'>): number {
   try {
     const base = coutMeuble(type, l !== undefined && h !== undefined ? { l, h } : {}).total;
     const neuve = finitionNeuve(type);

@@ -1,6 +1,7 @@
 import { EXTERIEUR, ficheExterieur } from '../../donnees/exterieur';
 import { ficheMobilier } from '../../donnees/mobilier';
 import { hacher } from '../alea';
+import type { EtatAtelier } from '../mobilier/ateliers';
 import type { FeuilletAffiche } from '../chantiers/babillard';
 import type { ObjetScene, Vec } from '../contrat';
 import { creerMobilier, creerTraceMobilier } from '../mobilier';
@@ -102,7 +103,7 @@ export function creerExterieur(
   x: number,
   y: number,
   angle: number,
-  options: { graine?: number; modele?: number; echelle?: number; teinte?: string; texte?: string; decroche?: boolean; plein?: number; feu?: 'garni' | 'vide'; fume?: boolean; feuilles?: number | readonly FeuilletAffiche[]; /** Fougère, herbes hautes, roseaux : part fauchée, 0..1 (`fauchee` de la simulation). Sans effet ailleurs. */ fauchee?: number; /** Épouvantail renversé par la tempête (`degats`). Sans effet ailleurs. */ couche?: boolean } = {},
+  options: { graine?: number; modele?: number; echelle?: number; teinte?: string; texte?: string; decroche?: boolean; plein?: number; feu?: 'garni' | 'vide'; fume?: boolean; atelier?: EtatAtelier; avance?: number; contenu?: string; feuilles?: number | readonly FeuilletAffiche[]; /** Fougère, herbes hautes, roseaux : part fauchée, 0..1 (`fauchee` de la simulation). Sans effet ailleurs. */ fauchee?: number; /** Épouvantail renversé par la tempête (`degats`). Sans effet ailleurs. */ couche?: boolean } = {},
 ): ObjetScene[] {
   if (options.couche && type === 'epouvantail') {
     const graine = options.graine ?? Math.floor(hacher(x, y, 17) * 100000);

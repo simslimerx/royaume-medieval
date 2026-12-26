@@ -319,7 +319,7 @@ export function lireSimulation(v: unknown): Simulation | null {
     const [ressource, sauvageId] = [texte(b['ressource']), texte(b['sauvageId'])];
     return point(b) && ressource && Object.hasOwn(GLANAGE, ressource) ? { id, ressource: ressource as keyof typeof RESSOURCES, ...(sauvageId && { sauvageId }), x: b.x, y: b.y, pris: positif(b['pris']), depuis: positif(b['depuis']) } : null;
   });
-  const lettres = lire<Lettre>(v['lettres'], (b, id) => ({ id, genre: parmi(b['genre'], ['bon_terrain', 'moisson', 'maison'] as const, 'bon_terrain'), surface: positif(b['surface']), ...(fini(b['recue']) && { recue: positif(b['recue']) }), ...(b['lue'] === true && { lue: true as const }) }));
+  const lettres = lire<Lettre>(v['lettres'], (b, id) => ({ id, genre: parmi(b['genre'], ['bon_terrain', 'moisson', 'maison', 'rang'] as const, 'bon_terrain'), surface: positif(b['surface']), ...(b['genre'] === 'rang' && { rang: Math.max(2, Math.min(6, Math.floor(positif(b['rang'])))) }), ...(fini(b['recue']) && { recue: positif(b['recue']) }), ...(b['lue'] === true && { lue: true as const }) }));
   const outillage = estObjet(v['outillage']) ? v['outillage'] : {};
   const objets = new Set<string>();
   const fruitiers = liste(v['fruitiers']).flatMap((b): Fruitier[] => {

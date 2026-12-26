@@ -516,6 +516,12 @@ export const RECETTES_EXTERIEUR: Readonly<Record<string, RecetteExterieur>> = {
   meule_foin: { par: 'objet', materiaux: { bois: 3, paille: 4 }, jours: 0.75, metier: 'paysan' },
   tas_pierres: { par: 'objet', materiaux: { bois: 2 }, jours: 0.5, metier: 'paysan' },
   tas_sable: { par: 'objet', materiaux: { bois: 3 }, jours: 0.5, metier: 'paysan' },
+  // Meules et fours. La place, le mât et la terre de la meule : le bois à cuire s'y ajoute à chaque fournée (`src/simulation/donnees/fours.ts`).
+  meule_charbon: { par: 'objet', materiaux: { bois: 2 }, jours: 0.25, metier: 'paysan' },
+  meule_briques: { par: 'objet', materiaux: { argile: 4, bois: 1 }, jours: 0.25, metier: 'paysan' },
+  bas_fourneau: { par: 'objet', materiaux: { argile: 20, pierre: 12 }, jours: 2, metier: 'paysan' },
+  four_fondeur: { par: 'objet', materiaux: { briques: 24, argile: 10, pierre: 8, cuir: 1 }, jours: 5, metier: 'macon' },
+  puits_fortune: { par: 'objet', materiaux: { pierre: 20, bois: 6 }, jours: 2.5, metier: 'paysan' },
   grenier_pilotis: { par: 'objet', materiaux: { bois: 20, planches: 30, pierre: 8, paille: 20, clous: 6 }, jours: 10, metier: 'charpentier' },
 };
 

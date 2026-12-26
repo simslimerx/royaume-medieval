@@ -1,5 +1,5 @@
 import { type Metal, NOMS_LEGENDE, OUTILS_LEGENDE, deMetal } from '../../donnees/legendes';
-import type { Recette } from '../../donnees/recettes';
+import type { Quantites, Recette } from '../../donnees/recettes';
 import type { GenreTravail } from '../contrat';
 
 /** Les vrais outils (`activerOutils`). Aucune logique ici. Cinq outils, et c'est tout (décision du créateur) ; le reste est objet à part. */
@@ -66,6 +66,15 @@ export const FACONS: Readonly<Record<IdQualite, Recette>> = {
   acier: { materiaux: { bois: 1, fer: 2, charbon: 3 }, jours: 1, metier: 'forgeron' },
   mithril: OUTILS_LEGENDE.mithril.recette,
   runite: OUTILS_LEGENDE.runite.recette,
+};
+/**
+ * Fours allumés (`activerFours`) : on forge avec des barres sorties du four, bronze et acier compris. `chaleur` : en paniers de charbon de
+ * bois ; celui de la mine en vaut deux (`CHALEUR`, `donnees/fours.ts`). Le prix affiché et la journée de travail restent ceux de `FACONS`.
+ */
+export const FACONS_AUX_BARRES: Readonly<Record<'fer' | 'bronze' | 'acier', { materiaux: Quantites; chaleur: number }>> = {
+  fer: { materiaux: { bois: 1, fer: 1 }, chaleur: 2 },
+  bronze: { materiaux: { bois: 1, bronze: 3 }, chaleur: 2 },
+  acier: { materiaux: { bois: 1, acier: 2 }, chaleur: 2 },
 };
 export const COMMANDES_OUTILS_MAX = 5;
 /** Forger soi-même. Un forgeron engagé a son enclume et son soufflet : un feu lui suffit. */

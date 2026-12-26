@@ -17,6 +17,7 @@ import { CHARGES_PAR_TAS } from '../../simulation/donnees/travaux';
 import { fagot } from './abattage';
 import { type CultureDessinee, gerbe } from './champs';
 import { type TypeTas, botte, estTas, pile, tasMeuble } from './materiaux';
+import { buchettes, cailloux, estBrut, houille } from './minerais';
 import { gibierPose, piecesDeViande, poissonPose } from './prises';
 import { BOIS_COUPE, BOIS_NEUF, type Ctx, bille, borner, objet, part, perche, v } from './outils';
 
@@ -104,7 +105,7 @@ export function creerTerreNue(graine: number, o: OptionsTerreNue = {}): ObjetSce
 // ───────────── Petits tas à terre ─────────────
 
 /** Allures d'un tas que `creerTas` ne connaît pas. `divers` : tout le reste. */
-export const SORTES_TAS = ['fruits', 'legumes', 'gerbes', 'paille', 'foin', 'sacs', 'raves', 'choux', 'pois', 'oignons', 'herbes', 'lin', 'poissons', 'viandes', 'divers'] as const;
+export const SORTES_TAS = ['fruits', 'legumes', 'gerbes', 'paille', 'foin', 'sacs', 'raves', 'choux', 'pois', 'oignons', 'herbes', 'lin', 'poissons', 'viandes', 'mineraux', 'divers'] as const;
 export type SorteTas = (typeof SORTES_TAS)[number];
 
 const SORTE_DE: Partial<Record<IdRessource | CultureDessinee, SorteTas>> = {
@@ -116,7 +117,7 @@ const COMME: Partial<Record<IdRessource, TypeTas>> = { bois_precieux: 'planches'
 /** Ce que montre un sac ouvert. */
 const CONTENU: Partial<Record<IdRessource, string>> = { riz: '#f0e6cc', farine: '#f4ecdc', sel: '#eef0f0', graines_plants: '#b98a45', chaux: '#ece9e2' };
 
-export const sorteDeTas = (ressource: string): SorteTas => (Object.hasOwn(SORTE_DE, ressource) ? SORTE_DE[ressource as IdRessource]! : 'divers');
+export const sorteDeTas = (ressource: string): SorteTas => (estBrut(ressource) || ressource === 'charbon' ? 'mineraux' : Object.hasOwn(SORTE_DE, ressource) ? SORTE_DE[ressource as IdRessource]! : 'divers');
 /** Trois tailles grossières, pour une image ou un texte. Le dessin, lui, suit les charges : voir `paliersDeTas`. */
 export type TailleTas = 1 | 2 | 3;
 export const tailleDeTas = (quantite: number): TailleTas => (quantite < 5 ? 1 : quantite < 15 ? 2 : 3);
@@ -366,6 +367,12 @@ const RECOLTES: Record<SorteTas, (ressource: string, graine: number) => Charge> 
   paille: () => ({ range: { long: [0.84, 0.36] }, pied: [0.35, 0.15], haut: 0.3, tour: 0.08, dessiner: (ctx, g) => botte(ctx, 0, 0, 0.76, 0.32, 0, g) }),
   foin: () => ({ range: { rond: 0.4 }, pied: [0.25, 0.21], haut: 0.3, tour: 3, dessiner: (ctx, g, i) => tasDeFoin(ctx, ovale(0, 0, 0.29, 0.25, g, 0.09, 0, 26), eclaircir('#b9ac5a', i < 7 ? 0 : 0.12 + 0.06 * (i - 7)), g) }),
   sacs: (ressource) => ({ range: { rond: 0.47 }, pied: [0.2, 0.18], haut: 0.32, tour: 3, dessiner: (ctx, g, i) => sac(ctx, 0, 0, 0.225, 0, g, i === 0 && Object.hasOwn(CONTENU, ressource) ? CONTENU[ressource as IdRessource] : undefined) }),
+  // Cinq morceaux par charge ; les bûchettes du charbon de bois sont plus longues, il leur faut un peu plus de place.
+  mineraux: (ressource) => ({ range: { rond: ressource === 'charbon_bois' ? 0.46 : 0.44 }, pied: [0.23, 0.2], haut: 0.24, nb: ressource === 'charbon_bois' ? 6 : 5, tour: ressource === 'charbon_bois' ? 0.9 : 3, dessiner(ctx, g, _, n) {
+    if (ressource === 'charbon') houille(ctx, g, n);
+    else if (ressource === 'charbon_bois' || !estBrut(ressource)) buchettes(ctx, g, n);
+    else cailloux(ctx, ressource, g, n);
+  } }),
   divers: () => ({ range: { rond: 0.52 }, pied: [0.21, 0.18], haut: 0.3, tour: 0.35, dessiner(ctx, g, i) {
     const k = i % 5;
     if (k === 0 || k === 3) caisse(ctx, 0, 0, 0.44, 0.35, 0, varierDe('#a9793f', hacher(g, 1), hacher(g, 2), 0.12), g);

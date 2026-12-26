@@ -13,7 +13,7 @@ import type { DemandePose, DessinPose } from './registre';
 /** Puits, abreuvoirs, fontaines. */
 
 /** Colonne sombre et eau loin au fond, dans un trou de rayon `r` ; `carrure` 6 = presque carré. */
-function fond(ctx: Ctx, r: number, graine: number, paroi: string, carrure = 2): void {
+export function fondDePuits(ctx: Ctx, r: number, graine: number, paroi: string, carrure = 2): void {
   const bord = carrure === 2 ? ovale(0, 0, r, r, graine, 0.01, 0, 48) : rectangle(0, 0, r * 2, r * 2);
   remplir(ctx, bord, assombrir(paroi, 0.66));
   ctx.save();
@@ -61,7 +61,7 @@ export const puits: DessinPose = (d) => {
       objet('exterieurBas', [carre], (ctx) => {
         herbes(ctx, carre, graine, 0.45);
         remplir(ctx, carre, assombrir(bois, 0.6));
-        fond(ctx, R - 0.26, graine, '#7a583c', 6);
+        fondDePuits(ctx, R - 0.26, graine, '#7a583c', 6);
         contourEncre(ctx, rectangle(0, 0, (R - 0.26) * 2, (R - 0.26) * 2), { ep: 0.024, graine });
         // Rondins croisés aux angles, deux par deux, comme une cabane.
         for (const s of [-1, 1]) {
@@ -89,7 +89,7 @@ export const puits: DessinPose = (d) => {
   const pied = objet('exterieurBas', [rond], (ctx) => {
     herbes(ctx, rond, graine, 0.45);
     remplir(ctx, rond, assombrir(PALETTE.joint, 0.5));
-    fond(ctx, R * 0.62, graine, pierre);
+    fondDePuits(ctx, R * 0.62, graine, pierre);
     anneauPierres(ctx, R * 0.6, R * 0.985, 13 + Math.floor(d.tirage(6) * 3), pierre, graine);
     voilePeint(ctx, rond, { graine, force: 0.22, taille: 1.6 });
     contourEncre(ctx, ovale(0, 0, R * 0.6, R * 0.6, graine, 0.01, 0, 40), { ep: 0.03, graine });

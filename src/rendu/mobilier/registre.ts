@@ -1,6 +1,7 @@
 import type { MobilierPose, MobilierTrace, TexteLibre } from '../../donnees/mobilier';
 import type { ObjetScene, Vec } from '../contrat';
 import type { FeuilletAffiche } from '../chantiers/babillard';
+import type { EtatAtelier } from './ateliers';
 import type { EtatFeu } from '../meubles/outils';
 
 /** Ce que reçoit une fonction de dessin d'objet posé : elle dessine autour de (0, 0), sans rotation. */
@@ -17,6 +18,12 @@ export interface DemandePose {
   feu?: EtatFeu;
   /** Fumoir en service : braises et fumée. Absent = foyer froid. */
   fume?: boolean;
+  /** Meules, fours et puits de fortune : où ils en sont. Absent = l'état montré au catalogue. Voir `ETATS_ATELIERS`. */
+  atelier?: EtatAtelier;
+  /** Avancement de cet état, 0..1 : bois ou briques empilés, chantier, charbon qu'il reste à sortir. */
+  avance?: number;
+  /** Ce qui cuit : `briques` (défaut), `tuiles` ou `chaux` dans la meule ; le métal d'un four (`fer` par défaut), vu quand il est prêt. */
+  contenu?: string;
   /** Babillard : ses feuilles clouées, ou leur nombre. Absent = aucune. */
   feuilles?: number | readonly FeuilletAffiche[];
   /** Surface à écrire du modèle choisi, si l'objet en a une, et ce que le joueur y a écrit. */

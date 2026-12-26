@@ -9,8 +9,9 @@ import type { Vec } from '../rendu/contrat';
 import type { CaseCreusee, Contenu, FormeRoche, ProjetRoche } from './contrat';
 import { METAUX_LEGENDE, type Metal } from '../donnees/legendes';
 import { ECART_VEINES, MAITRE, VEINES_LEGENDE } from './donnees/legendes';
-import { BELLE_PIERRE, DEMEURE, FILON, PAR_PROFONDEUR, POCHES, PORTE_ROCHE, ROCHE, SANS_MINEUR } from './donnees/montagne';
+import { BELLE_PIERRE, BRUT, DEMEURE, ETAGES_MINE, FILON, PAR_PROFONDEUR, POCHES, PORTE_ROCHE, PUITS_MINE, ROCHE, SANS_MINEUR } from './donnees/montagne';
 import { HEURES_JOURNEE } from './donnees/travaux';
+import { changer, entrees } from './monde';
 import type { Morceau } from './troncons';
 
 /** La roche creusée : ce qui l'est, ce qu'elle donne, les demeures. Lecture seule ; ce qui change l'état est dans `montagne.ts`. */
@@ -39,9 +40,41 @@ const lus = new WeakMap<readonly CaseCreusee[], Creuse>();
 export const cleRoche = (x: number, y: number): string => `${x},${y}`;
 const VOISINES = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 export const voisines = (c: Vec): Vec[] => VOISINES.map(([dx, dy]) => ({ x: c.x + dx, y: c.y + dy }));
-export function creuseDe(etat: EtatJeu): Creuse {
+const AUCUNE: readonly CaseCreusee[] = [];
+const parEtage = new WeakMap<readonly CaseCreusee[], Map<number, readonly CaseCreusee[]>>();
+/** La dernière liste de chaque étage : la même tant que l'on n'y a rien creusé, même si l'on a creusé ailleurs. */
+const dernieres = new Map<number, readonly CaseCreusee[]>();
+/** Les cases creusées à cet étage. −1 : la mine de plain-pied, les carrières et les demeures, comme avant les étages. */
+export function creuseesA(etat: EtatJeu, etage = -1): readonly CaseCreusee[] {
   const l = etat.simulation?.montagne?.creusees;
-  if (!l?.length) return RIEN;
+  if (!l?.length) return AUCUNE;
+  let par = parEtage.get(l);
+  if (!par) {
+    par = new Map();
+    parEtage.set(l, par);
+    if (!l.some((c) => c.etage !== undefined)) par.set(-1, l);
+    else for (const n of new Set([-1, ...l.map((c) => c.etage ?? -1)])) {
+      const siennes = l.filter((c) => (c.etage ?? -1) === n);
+      const avant = dernieres.get(n);
+      const liste = avant && avant.length === siennes.length && avant.every((c, i) => c === siennes[i]) ? avant : siennes;
+      dernieres.set(n, liste);
+      par.set(n, liste);
+    }
+  }
+  return par.get(etage) ?? AUCUNE;
+}
+/** Les étages sont-ils allumés dans ce pays ? */
+export const aDesEtages = (etat: EtatJeu): boolean => etat.simulation?.montagne?.filons !== undefined;
+/** Ce point n'est que de la roche au premier étage, mais on a creusé dessous : l'étage où l'on est vraiment. Rien : dehors, ou au premier. */
+export function etageSous(etat: EtatJeu, x: number, y: number): number | undefined {
+  if (!aDesEtages(etat) || !estRoche(etat, Math.floor(x), Math.floor(y))) return undefined;
+  const cle = cleRoche(Math.floor(x), Math.floor(y));
+  if (creuseDe(etat).cases.has(cle)) return undefined;
+  return [-2, -3, -4, -5].find((n) => creuseDe(etat, n).cases.has(cle));
+}
+export function creuseDe(etat: EtatJeu, etage = -1): Creuse {
+  const l = creuseesA(etat, etage);
+  if (!l.length) return RIEN;
   let r = lus.get(l);
   if (r) return r;
   const cases = new Map(l.map((c) => [cleRoche(c.x, c.y), c]));
@@ -74,9 +107,9 @@ const SANS_FACADE: Facades = { portes: [], murs: [] };
 const EAU = SOLS.indexOf('eau');
 const facades = new WeakMap<readonly CaseCreusee[], { carte: unknown; f: Facades }>();
 export function facadesDe(etat: EtatJeu): Facades {
-  const l = etat.simulation?.montagne?.creusees;
+  const l = creuseesA(etat);
   const carte = carteDe(etat);
-  if (!l?.length || !carte) return SANS_FACADE;
+  if (!l.length || !carte) return SANS_FACADE;
   const connu = facades.get(l);
   if (connu?.carte === carte) return connu.f;
   const rang = new Map(l.map((c, i) => [cleRoche(c.x, c.y), i]));
@@ -99,7 +132,7 @@ export function facadesDe(etat: EtatJeu): Facades {
   facades.set(l, { carte, f });
   return f;
 }
-export const creuseEn = (etat: EtatJeu, p: Vec): CaseCreusee | undefined => creuseDe(etat).cases.get(cleRoche(Math.floor(p.x), Math.floor(p.y)));
+export const creuseEn = (etat: EtatJeu, p: Vec, etage = -1): CaseCreusee | undefined => creuseDe(etat, etage).cases.get(cleRoche(Math.floor(p.x), Math.floor(p.y)));
 /** La demeure où se trouve ce point. */
 export function demeureEn(etat: EtatJeu, p: Vec): Demeure | undefined {
   const c = creuseEn(etat, p);
@@ -177,13 +210,25 @@ export function gisementsDe(etat: EtatJeu): readonly Gisement[] {
 }
 const metalDe = (r: string): Metal | null => METAUX_LEGENDE.find((m) => r === `minerai_${m}`) ?? null;
 
+/** Un bloc de roche de 3 m de côté : « colonne,rangée ». */
+export const blocDe = (c: Vec): string => `${Math.floor(c.x / POCHES.cote)},${Math.floor(c.y / POCHES.cote)}`;
+/** Combien de fois ce bloc s'est effondré : à chaque fois, il se tire au sort de nouveau. */
+export const tirageDe = (etat: EtatJeu, etage: number, bloc: string): number => etat.simulation?.montagne?.tirages?.[`${etage}/${bloc}`] ?? 0;
+/** Au premier étage de la mine, les étages allumés n'y laissent que le charbon, le fer et la pierre, et ce que le joueur avait déjà trouvé. */
+export function gisementCompte(etat: EtatJeu, i: number, g: Pick<Gisement, 'ressource'>): boolean {
+  if (!aDesEtages(etat) || etat.simulation!.montagne!.gardes?.includes(i)) return true;
+  const brut = BRUT[g.ressource as IdRessource];
+  return brut === undefined ? !metalDe(g.ressource) : brut === 'charbon' || brut === 'minerai_fer';
+}
 /** Le gisement où tombe cette case : le plus proche de son cœur. */
 export function gisementEn(etat: EtatJeu, c: Vec): { i: number; g: Gisement } | null {
   let mieux: { i: number; g: Gisement } | null = null;
   let d = 1;
+  // Une roche effondrée est neuve : la carte n'y dit plus que la nature de la pierre.
+  const neuve = aDesEtages(etat) && tirageDe(etat, -1, blocDe(c)) > 0;
   gisementsDe(etat).forEach((g, i) => {
     const e = Math.hypot(c.x + 0.5 - g.x, c.y + 0.5 - g.y) / g.rayon;
-    if (e < d && Object.hasOwn(RESSOURCES, g.ressource)) [mieux, d] = [{ i, g }, e];
+    if (e < d && Object.hasOwn(RESSOURCES, g.ressource) && gisementCompte(etat, i, g) && !(neuve && BRUT[g.ressource as IdRessource])) [mieux, d] = [{ i, g }, e];
   });
   return mieux;
 }
@@ -198,7 +243,12 @@ function pocheEn(etat: EtatJeu, forme: FormeRoche, c: Vec): Pick<Gisement, 'ress
   const q = l.find((o) => (reste -= o.poids) < 0);
   return q ? { ressource: q.ressource, richesse: POCHES.richesse } : null;
 }
-const filonEn = (etat: EtatJeu, forme: FormeRoche, c: Vec): Pick<Gisement, 'ressource' | 'richesse'> | null => gisementEn(etat, c)?.g ?? pocheEn(etat, forme, c);
+function filonEn(etat: EtatJeu, forme: FormeRoche, c: Vec, etage = -1): Pick<Gisement, 'ressource' | 'richesse'> | null {
+  if (!aDesEtages(etat)) return gisementEn(etat, c)?.g ?? pocheEn(etat, forme, c);
+  // Avec les étages, creuser ne donne que des blocs ; le minerai se frappe ensuite, coup par coup (`filons.ts`).
+  const g = etage === -1 ? gisementEn(etat, c)?.g : undefined;
+  return g && !BRUT[g.ressource as IdRessource] ? g : null;
+}
 /** Dans un massif de grès ou de calcaire, une carrière rend aussi de la belle pierre, prise sur la pierre ordinaire. */
 function blocs(etat: EtatJeu, forme: FormeRoche, c: Vec, pierre: number): Contenu {
   const carte = carteDe(etat)!;
@@ -207,9 +257,9 @@ function blocs(etat: EtatJeu, forme: FormeRoche, c: Vec, pierre: number): Conten
   return { pierre: pierre - n, ...(belle && n > 0 && { [belle]: n }) };
 }
 /** Ce qu'on tire d'une case, en unités entières : toujours pareil pour la même case du même pays. */
-export function extrait(etat: EtatJeu, forme: FormeRoche, c: Vec): Contenu {
+export function extrait(etat: EtatJeu, forme: FormeRoche, c: Vec, etage = -1): Contenu {
   const { pierre, heures } = ROCHE[forme];
-  const la = filonEn(etat, forme, c);
+  const la = filonEn(etat, forme, c, etage);
   if (!la) return blocs(etat, forme, c, pierre);
   const r = la.ressource as IdRessource;
   if (r === 'pierre') return blocs(etat, forme, c, Math.round(pierre * FILON.massif));
@@ -219,28 +269,45 @@ export function extrait(etat: EtatJeu, forme: FormeRoche, c: Vec): Contenu {
   const n = Math.floor(q) + (hacher(carteDe(etat)!.graine, c.x, c.y, 47) < q % 1 ? 1 : 0);
   return { pierre: Math.max(1, Math.round(pierre * FILON.pierre)), ...(n > 0 && { [r]: n }) };
 }
-const memoire = new WeakMap<ProjetRoche, { gisements: unknown; morceaux: readonly Morceau[] }>();
+/** Ce que demande une case de galerie à cet étage : ses étais, et sa lumière. `i` : son rang dans le projet. */
+export function materiauxDeCase(etage: number, i: number): Contenu {
+  const f = ETAGES_MINE[etage]!;
+  let r: Contenu = i % ROCHE.galerie.tous === 0 ? { bois: f.etais } : {};
+  if (f.lumiere && i % f.lumiere.tous === 0) for (const [k, q] of entrees(f.lumiere.materiaux)) r = changer(r, k, q);
+  return r;
+}
+/** Un puits, son échelle, et l'étage où il arrive. */
+function morceauDuPuits(p: ProjetRoche): Morceau {
+  const vers = (p.etage ?? -1) - 1;
+  const o = { x: p.cases[0]!.x + 0.5, y: p.cases[0]!.y + 0.5 };
+  return { cle: 'roche/puits', a: o, b: o, quantite: 1, heures: ETAGES_MINE[vers]!.heures * PUITS_MINE.facteur, materiaux: changer(materiauxDeCase(vers, 0), 'bois', PUITS_MINE.echelle), metier: 'mineur', niveau: 1, cases: [p.cases[0]!] };
+}
+const memoire = new WeakMap<ProjetRoche, { gisements: unknown; etages: boolean; morceaux: readonly Morceau[] }>();
 /** Tout le projet, case par case, dans l'ordre où on l'ouvre. */
 export function morceauxDuProjet(etat: EtatJeu, p: ProjetRoche): readonly Morceau[] {
   const gisements = gisementsDe(etat);
+  const etages = aDesEtages(etat);
   const connu = memoire.get(p);
-  if (connu && connu.gisements === gisements) return connu.morceaux;
+  if (connu && connu.gisements === gisements && connu.etages === etages) return connu.morceaux;
   const f = ROCHE[p.forme];
-  const morceaux = p.cases.map((c, i): Morceau => {
-    const r = filonEn(etat, p.forme, c)?.ressource as IdRessource | undefined;
+  const profond = p.etage === undefined ? null : ETAGES_MINE[p.etage]!;
+  const morceaux = p.puits ? [morceauDuPuits(p)] : p.cases.map((c, i): Morceau => {
+    const r = filonEn(etat, p.forme, c, p.etage)?.ressource as IdRessource | undefined;
     const metal = r ? metalDe(r) : null;
     const porte = p.porte && i === 0;
     const bois = (f.bois && i % f.tous === 0 ? f.bois : 0) + (porte ? PORTE_ROCHE.bois : 0);
     const o = { x: c.x + 0.5, y: c.y + 0.5 };
-    return { cle: `roche/${p.forme}`, a: o, b: o, quantite: 1, heures: f.heures * (metal ? VEINES_LEGENDE[metal].dur : 1) + (porte ? PORTE_ROCHE.heures : 0), materiaux: bois ? { bois } : {}, metier: metal || p.forme !== 'carriere' ? 'mineur' : 'carrier', niveau: metal ? MAITRE.niveau : !r || SANS_MINEUR.has(r) ? 1 : RESSOURCES[r].niveau, cases: [c] };
+    return { cle: `roche/${p.forme}`, a: o, b: o, quantite: 1, heures: (profond?.heures ?? f.heures) * (metal ? VEINES_LEGENDE[metal].dur : 1) + (porte ? PORTE_ROCHE.heures : 0), materiaux: profond ? materiauxDeCase(p.etage!, i) : bois ? { bois } : {}, metier: metal || p.forme !== 'carriere' ? 'mineur' : 'carrier', niveau: metal ? MAITRE.niveau : !r || SANS_MINEUR.has(r) ? 1 : RESSOURCES[r].niveau, cases: [c] };
   });
-  memoire.set(p, { gisements, morceaux });
+  memoire.set(p, { gisements, etages, morceaux });
   return morceaux;
 }
 /** Ce qu'il reste à creuser d'un projet ; null s'il n'existe plus. */
 export function resteDeRoche(etat: EtatJeu, id: string): readonly Morceau[] | null {
-  const p = etat.simulation?.montagne?.projets.find((x) => x.id === id);
+  const mt = etat.simulation?.montagne;
+  const p = mt?.projets.find((x) => x.id === id);
   if (!p) return null;
-  const { cases } = creuseDe(etat);
+  if (p.puits) return mt!.puits?.some((q) => q.x === p.cases[0]!.x && q.y === p.cases[0]!.y && q.de === (p.etage ?? -1)) ? [] : morceauxDuProjet(etat, p);
+  const { cases } = creuseDe(etat, p.etage);
   return morceauxDuProjet(etat, p).filter((m) => !cases.has(cleRoche(m.cases![0]!.x, m.cases![0]!.y)));
 }
