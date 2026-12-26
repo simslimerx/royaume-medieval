@@ -259,3 +259,4 @@
 - Nouveaux métiers du premier lot : TOUS ceux de la liste, d'un coup.
 - Arrivée d'un métier nouveau : parmi les journaliers de passage, et par les leçons.
 - Rangement par le personnage : le bois et la pierre, il les rentre TOUT SEUL ; l'ordre ne vaut que pour les vivres, la paille, le fourrage et le tissu.
+- Fours à minerai : DEUX fours, avec les étages de la mine, au premier lot du chapitre 4. Le bas fourneau (tôt, argile et pierre, dehors : fer, cuivre, étain, lent, avec perte) puis le four de fondeur (brique, avec son soufflet : plus vite, moins de perte, bronze, acier, argent, or). Chaîne : mine → minerai → four (avec charbon de bois, métier de charbonnier) → barres de métal → forge (foyer, soufflet, enclume) → outils, ferrures, meubles. Le métier de fondeur, déjà présent, y trouve son outil. D'ici là (chapitre 3), on forge avec le minerai brut.
