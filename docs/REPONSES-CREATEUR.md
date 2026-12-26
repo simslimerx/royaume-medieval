@@ -149,3 +149,17 @@
 - Remariage : oui, après un temps.
 - Héritier : n'importe lequel des enfants adultes, fille ou garçon ; sans enfant, un neveu, un apprenti, un enfant adopté.
 - L'ancien personnage : il reste à la maison et aide un peu.
+
+## Chapitre 4 : prêts, soif, chasse (26 décembre)
+- Prêt : jusqu'à la valeur de la garantie choisie ; un dixième d'intérêt par an ; le prêteur ne prend que la garantie.
+- Retard : un délai, puis la saisie de la garantie ; la réputation baisse.
+- Prêter soi-même aux familles : oui, en devenant bourgeois.
+- Familles : elles peuvent s'endetter et faire faillite, doucement.
+- Soif : une fois par jour.
+- On boit de l'eau ; la bière et le vin désaltèrent aussi.
+- Toute eau est bonne.
+- Outre et cruche : À FABRIQUER d'abord (peau ou argile).
+- Gibier : viande, peau, et un trophée à poser.
+- Trop chassé, le gibier se fait rare puis revient.
+- Chien de chasse et faucon : on les élève et on les dresse.
+- Pas de braconnage.
