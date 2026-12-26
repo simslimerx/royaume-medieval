@@ -8,7 +8,7 @@ import { coutAmelioration, nombre, quantiteEnClair } from '../../../economie';
 import { SANS_METIER } from '../../../simulation/donnees/chantiers';
 import type { EtatJeu, MeublePose } from '../../contrat';
 import { etatCarte, comparer } from '../devis';
-import { ameliorer, chantierDe, estFait, finitionDe } from '../lectures';
+import { ameliorer, caravane, chantierDe, estFait, finitionDe } from '../lectures';
 import { auxNiveaux, offre, offreCle } from '../tiroirs/offre';
 import { type Rubrique, type Sorte, entreeMeuble, prixNeuf, sorteDe, sorteDuMeuble, sortesDe, versionsDe } from './rubriques';
 
@@ -79,7 +79,10 @@ export function versionsOffertes(etat: EtatJeu, s: Sorte): EntreeCatalogue[] {
 export function sortesOffertes(etat: EtatJeu, r: Rubrique): readonly Sorte[] {
   const l = sortesDe(r);
   if (!auxNiveaux(etat)) return l;
-  return l.map((s) => ({ s, v: versionsOffertes(etat, s) })).filter((x) => x.v.length).map((x) => ({ s: x.s, prix: prixDans(x.s, x.v[0]) })).sort((a, b) => a.prix - b.prix).map((x) => x.s);
+  // Le lit qui attend tout monté dans la caravane passe devant : c'est lui que l'on vient chercher.
+  const lits = caravane(etat)?.reste.lits ?? 0;
+  const dansLaCaravane = (s: Sorte): number => Number(lits > 0 && s.types.includes('lit_planches'));
+  return l.map((s) => ({ s, v: versionsOffertes(etat, s) })).filter((x) => x.v.length).map((x) => ({ s: x.s, prix: prixDans(x.s, x.v[0]) })).sort((a, b) => dansLaCaravane(b.s) - dansLaCaravane(a.s) || a.prix - b.prix).map((x) => x.s);
 }
 export function lireSorte(etat: EtatJeu, s: Sorte): VueSorte {
   const offertes = versionsOffertes(etat, s);

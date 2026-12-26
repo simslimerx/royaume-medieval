@@ -20,7 +20,7 @@ import { telephone } from './outils';
 
 const ok = <T extends { ok: boolean }>(r: T): Extract<T, { ok: true }> => { if (!r.ok) throw new Error((r as unknown as { raison: string }).raison); return r as Extract<T, { ok: true }>; };
 const MOI = S.ID_JOUEUR;
-const neuf = (graine: number): EtatJeu => allumer(ok(S.activerVisiteurs(ok(S.commencer(nouvellePartieCarte({ taille: 'petite', graine }))).etat)).etat, true);
+const neuf = (graine: number): EtatJeu => allumer(ok(S.activerVisiteurs(ok(S.commencer(nouvellePartieCarte({ taille: 'petite', graine }))).etat)).etat, true, false);
 let eteint: EtatJeu;
 let base: EtatJeu;
 let sec: EtatJeu;
@@ -113,7 +113,14 @@ describe('la soif', () => {
   it('un pays sans eau : l’annonce porte son bouton, et il fait la chose', () => {
     const [o] = offresSoif(sec);
     expect(o).toMatchObject({ cle: 'eau_absente', bouton: 'Creuser un puits de fortune', soif: true });
-    const t = telephone(sec);
+    // Trente jours d'eau et pas de toit : rien ne presse, la maison d'abord.
+    const calme = telephone(sec);
+    calme.s.changerOutil('agir');
+    calme.s.recolte.suivre(1);
+    calme.s.recolte.suivre(1);
+    expect(calme.s.recolte.offre?.cle).not.toBe('eau_absente');
+    // L'eau baisse : cette fois, on le dit.
+    const t = telephone(eau(sec, { cruches: { caravane: 4 } }));
     t.s.changerOutil('agir');
     t.s.recolte.suivre(1);
     t.s.recolte.suivre(1);
@@ -122,6 +129,12 @@ describe('la soif', () => {
     t.s.recolte.repondreOffre(true);
     expect(t.s.partie.etat.exterieurs.some((x) => x.type === 'puits_fortune')).toBe(true);
     expect(t.s.message?.texte).toMatch(/puits de fortune/);
+  });
+  it('sans toit ni caravane, « chez toi » ne marche pas avec lui : la distance de l’eau ne saute plus', () => {
+    const { caravane: _caravane, ...s } = base.simulation!;
+    const nu = { ...base, exterieurs: [], simulation: { ...s, soif: { ...s.soif!, cruches: {} } } } as EtatJeu;
+    const dite = (dx: number) => { const j = nu.simulation!.personnes[0]!; return offresSoif(changer(nu, MOI, { x: j.x + dx })).find((o) => o.cle === 'eau_loin' || o.cle === 'eau_absente')?.texte; };
+    expect(dite(12)).toBe(dite(0));
   });
   it('le puits creusé de lui-même s’annule d’un toucher', () => {
     const p = ok(S.creuserPuitsDeFortune(sec)).etat;

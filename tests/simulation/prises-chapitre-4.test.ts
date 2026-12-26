@@ -40,7 +40,7 @@ const { brancher, depart, ok } = await import('./joueur');
 brancher();
 beforeEach(() => appels.clear());
 
-const pays = (): EtatJeu => peupler(depart(7));
+const pays = (): EtatJeu => peupler(depart(7), false);
 const allume = (e: EtatJeu): EtatJeu => ({ ...e, simulation: { ...e.simulation!, montagne: { ...e.simulation!.montagne!, filons: [] }, richesse: { niveau: 1, rang: 1, terres: { depart: 1600, achetees: { surface: 0, payees: 0 }, recues: [] } }, soif: { depuis: 0, cruches: {}, outres: {} }, fours: { fournees: [] }, sentiers: { cases: [], jour: [] }, metiersNouveaux: true } });
 const lire = (e: EtatJeu): void => { S.alertes(e); S.lireRichesse(e); S.lireEtages(e); S.lireFours(e); S.lireSoif(e); S.lireSentiers(e); };
 /** Le joueur, occupé à cela. */

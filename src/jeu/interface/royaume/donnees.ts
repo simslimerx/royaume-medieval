@@ -9,7 +9,7 @@ import { nombre, quantiteEnClair } from '../../../economie';
 import { estHalle, jourDe } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
 import type { Personne as Apparence } from '../../../rendu/personnages';
-import { type VueFilon, type VuePierre, lireEtages, lireFours, type Alerte, type AReparer, type Filon, attelage, deblais, filons, terrassements, type VueOutils, type VuePeche, type VueToit, aReparer, etatToit, outils, peche, type LieuReserves, type NiveauAlerte, type SePerd, culturesActives, ordonner, reserves as lieuxDeReserve, seGate, type VueChantier, type VueStock, ABRIS, ID_JOUEUR, TRAVAUX, alertes, besoinsActifs, champs, chantiers, devisChantier, disponible, estCouverte, estFait, gens, inventaire, joursDeNourriture, lettres, manqueEnTout, pieces, recolteActive, stocks, tachesMarquees } from '../lectures';
+import { type VueFilon, type VuePierre, jaugeDeSoif, lireEtages, lireFours, type Alerte, type AReparer, type Filon, attelage, deblais, filons, terrassements, type VueOutils, type VuePeche, type VueToit, aReparer, etatToit, outils, peche, type LieuReserves, type NiveauAlerte, type SePerd, culturesActives, ordonner, reserves as lieuxDeReserve, seGate, type VueChantier, type VueStock, ABRIS, ID_JOUEUR, TRAVAUX, alertes, besoinsActifs, champs, chantiers, devisChantier, disponible, estCouverte, estFait, gens, inventaire, joursDeNourriture, lettres, manqueEnTout, pieces, recolteActive, stocks, tachesMarquees } from '../lectures';
 import type { EtatJeu } from '../../contrat';
 import { phaseDuChamp } from '../fiches';
 import { deLa } from '../vivres';
@@ -112,7 +112,7 @@ export interface Ouvrage {
   raison?: string;
   ou: Vec;
 }
-export type NomJauge = 'repas' | 'sommeil' | 'chaleur' | 'repos';
+export type NomJauge = 'repas' | 'eau' | 'sommeil' | 'chaleur' | 'repos';
 export interface Habitant {
   id: string;
   nom: string;
@@ -123,7 +123,7 @@ export interface Habitant {
   etat: string;
   va: 'bien' | 'gene' | 'mal';
   /** 0..1 : plein, tout va bien. Par pas d'un vingtième, pour ne pas redessiner sans raison. */
-  jauges: Record<NomJauge, number>;
+  jauges: Record<Exclude<NomJauge, 'eau'>, number> & { /** Absente tant que personne ne connaît la soif. */ eau?: number };
   sante: number;
   entrain: number;
   ordres: number;
@@ -276,7 +276,7 @@ function aTrouver(etat: EtatJeu, c?: VueChantier): { id: IdRessource; texte: str
 
 /** Dit d'un mot comment va quelqu'un, d'après ce dont la simulation prévient. La plus grave d'abord : les alertes sont déjà rangées. */
 const ETATS: Readonly<Record<string, [etat: string, va: Habitant['va']]>> = {
-  enferme: ['Est enfermé', 'mal'], sante: ['S’affaiblit', 'mal'], faim: ['A faim', 'gene'], froid: ['A froid', 'gene'], sommeil: ['Manque de sommeil', 'gene'],
+  enferme: ['Est enfermé', 'mal'], sante: ['S’affaiblit', 'mal'], faim: ['A faim', 'gene'], soif: ['A soif', 'gene'], froid: ['A froid', 'gene'], sommeil: ['Manque de sommeil', 'gene'],
   lit: ['Dort mal', 'gene'], moral: ['Se lasse', 'gene'], ordre: ['N’a pas pu obéir', 'gene'], voix: ['N’a pas entendu ton ordre', 'gene'],
 };
 const etatDe = (id: string, liste: readonly Alerte[]): [string, Habitant['va']] => {
@@ -389,9 +389,10 @@ export function lireRoyaume(etat: EtatJeu): VueRoyaume | null {
   const habitants = tous.filter((g) => g.statut !== 'libre').map((g): Habitant => {
     const p = parId.get(g.id)!;
     const [dit, va] = etatDe(g.id, prevenir);
+    const eau = jaugeDeSoif(etat, g.id);
     return {
       id: g.id, nom: g.id === ID_JOUEUR && g.nom !== 'Toi' ? `${g.nom} (toi)` : g.nom, metier: majuscule(METIERS[g.vocation].nom), phrase: g.phrase, etat: dit, va,
-      jauges: { repas: cran(1 - p.besoins.faim), sommeil: cran(1 - p.besoins.sommeil), chaleur: cran(1 - p.besoins.froid), repos: cran(1 - p.besoins.repos) },
+      jauges: { repas: cran(1 - p.besoins.faim), ...(eau && { eau: cran(eau.part) }), sommeil: cran(1 - p.besoins.sommeil), chaleur: cran(1 - p.besoins.froid), repos: cran(1 - p.besoins.repos) },
       sante: cran(p.sante), entrain: cran(p.moral), ordres: g.ordres.length, consignes: g.consignes.map((c) => enumerer(c.travaux.map((t, i) => (i ? TRAVAUX[t].nom.toLowerCase() : TRAVAUX[t].nom)))), attend: g.enAttente, personne: g.personne, ou: { x: g.x, y: g.y },
     };
   });

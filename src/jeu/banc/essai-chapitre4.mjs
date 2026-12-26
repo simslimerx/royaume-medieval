@@ -1,6 +1,6 @@
 /**
- * Le chapitre 4 dans le moteur : les étages de la mine, les ateliers du dehors, les rangements des minéraux, l'entrée effondrée. Tout est
- * allumé ICI et nulle part ailleurs. L'écran n'a pas encore son sélecteur : le banc donne lui-même `Affichage.etage`.
+ * Le chapitre 4 dans le moteur : les étages de la mine, les ateliers du dehors, les rangements des minéraux, l'entrée effondrée. Le jeu
+ * allume tout à l'ouverture ; le banc repart d'un pays d'avant le chapitre 4 (`o.eteint`), puis allume ce qu'il montre. Il donne lui-même `Affichage.etage`.
  *   node src/jeu/banc/essai-chapitre4.mjs [dossier d'une page déjà construite] [captures] [scènes]
  *   AVANT=<page construite avant ce travail> : la scène `eteint` la compare, pixel par pixel. MEMOIRE=2|4|8 : mémoire de l'appareil.
  */
@@ -86,7 +86,8 @@ async function ouvrir({ secours = false, sur = serveur } = {}) {
     const { decouvert } = o.depart.carte;
     const nu = { ...o.depart, carte: { ...o.depart.carte, decouvert: { ...decouvert, lignes: decouvert.lignes.map(() => [0, decouvert.largeur]) } } };
     // Le pays d'avant le chapitre 4, quoi que le jeu allume à l'ouverture.
-    const { fours: _f, ...reste } = nu.simulation;
+    const { fours: _f, soif: _s, sentiers: _n, richesse: _q, metiersNouveaux: _m, ...reste } = nu.simulation;
+    reste.personnes = reste.personnes.map(({ heures: _h, tenue: _t, ...p }) => { const { soif: _b, ...besoins } = p.besoins; return { ...p, besoins }; });
     const { filons: _i, puits: _p, gardes: _g, tirages: _t, revision: _r, ...montagne } = reste.montagne ?? {};
     o.eteint = { ...nu, simulation: { ...reste, ...(reste.montagne && { montagne }) } };
     if (!o.eteint.simulation.montagne) o.eteint = ok(sim.activerMontagne(o.eteint));

@@ -159,8 +159,6 @@ export function richesseDe(etat: EtatJeu): number {
   return sim.pieces + meubles + (sim.ranges ?? []).reduce((s, r) => s + valeur(r), 0) + etat.maisons.reduce((s, h) => s + (estCouverte(etat, h) ? devisMaison(h).total : 0), 0);
 }
 export const niveauDuMarchand = (richesse: number): number => 2 + MOBILIER.richesse.filter((s) => richesse >= s).length;
-/** Hors des trente niveaux, donc proposé nulle part quand ils comptent : le trône, mis de côté jusqu'au chapitre 7 (`docs/CONCEPTION-RICHESSE.md`). */
-export const HORS_ECHELLE: readonly string[] = ['trone'];
 /** Les meubles de ce passage : toujours les mêmes pour le même jour, le même pays et la même richesse. */
 export function meublesDuMarchand(m: Monde): MeubleEtal[] {
   const graine = m.etat.carte!.graine;
@@ -171,7 +169,7 @@ export function meublesDuMarchand(m: Monde): MeubleEtal[] {
   const etat = vue(m);
   const voulus = MOBILIER.saisons[m.climat.saison];
   return Object.values(MEUBLES)
-    .filter((f) => f.niveau <= niveau && f.niveau >= niveau - 1 && !MOBILIER.fixes.includes(f.categorie) && !MOBILIER.vivants.includes(f.id) && f.id !== 'tapis' && (ranges || !Object.hasOwn(RANGEMENTS_MINERAUX, f.id)) && valeur({ type: f.id, finition: finitionNeuve(f.id) }) > 0 && estOffert(etat, `meuble/${f.id}`).permis && !(etat.simulation!.richesse && HORS_ECHELLE.includes(f.id)))
+    .filter((f) => f.niveau <= niveau && f.niveau >= niveau - 1 && !MOBILIER.fixes.includes(f.categorie) && !MOBILIER.vivants.includes(f.id) && f.id !== 'tapis' && (ranges || !Object.hasOwn(RANGEMENTS_MINERAUX, f.id)) && valeur({ type: f.id, finition: finitionNeuve(f.id) }) > 0 && estOffert(etat, `meuble/${f.id}`).permis)
     .map((f, i) => ({ f, rang: hacher(graine, jour, i, 43) - (voulus.includes(f.categorie) ? MOBILIER.faveur : 0) }))
     .sort((a, b) => a.rang - b.rang || (a.f.id < b.f.id ? -1 : 1)).slice(0, MOBILIER.nombre)
     .map(({ f }, i): MeubleEtal => {

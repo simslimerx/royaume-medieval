@@ -1,5 +1,6 @@
+import { COTE_DEPART } from '../carte/contrat';
 import type { EtatJeu } from '../jeu/contrat';
-import { contoursMonde, estAMoi, poserExterieur, poserMeuble, poseMonde, solPeintEn, supprimerExterieur } from '../modele';
+import { carteDe, contoursMonde, estAMoi, poserExterieur, poserMeuble, poseMonde, solPeintEn, supprimerExterieur } from '../modele';
 import { centreDeGravite, distancePolygone } from '../modele/geometrie';
 import { sauvagesPres } from '../modele/monde';
 import type { Vec } from '../rendu/contrat';
@@ -12,6 +13,7 @@ import { manqueEnTout, manquePour, materiauxAttendus } from './chantiers';
 import type { Activite, Besoins, Chantier, Contenu, Ordre, Personne, Priorite } from './contrat';
 import { ajouterTache, preparer } from './designation';
 import { ALLURE, CUISINE, GENE, SANTE, SIGNES } from './donnees/besoins';
+import { ABRIS } from './donnees/chantiers';
 import { BALUCHON, ID_JOUEUR } from './donnees/depart';
 import { CRUCHES, EQUIPEMENT_PUITS, GORGEES, OUTRE, POINTS_DEAU, PUITS, RESERVE, SOIF, VERRE } from './donnees/soif';
 import { TRAVAUX } from './donnees/travaux';
@@ -360,9 +362,12 @@ export function remplirLaCruche(m: Monde, p: Personne, cle: string, rejoindre: R
 function chezSoi(m: Monde): Vec {
   const h = m.etat.maisons.find((x) => estCouverte(m.etat, x) && x.pieces.length);
   if (h) return centreDeGravite([contoursMonde(h)[0]!]);
-  const c = m.sim.caravane;
+  const c = m.sim.caravane ?? m.etat.exterieurs.find((e) => Object.hasOwn(ABRIS, e.type) && estFait(m.etat, e.id));
+  if (c) return { x: c.x, y: c.y };
+  // Sans toit ni caravane : l'endroit de son arrivée, et non lui, qui marche ; la distance de l'eau changerait à chaque pas.
+  const d = carteDe(m.etat)?.depart;
   const p = m.sim.personnes.find((x) => x.id === ID_JOUEUR) ?? m.sim.personnes[0]!;
-  return c ? { x: c.x, y: c.y } : { x: p.x, y: p.y };
+  return d ? { x: d.x + COTE_DEPART / 2, y: d.y + COTE_DEPART / 2 } : { x: p.x, y: p.y };
 }
 /** L'eau sans fin la plus proche de chez soi, sans regarder si l'on a renoncé à une rive : une réponse qui ne saute pas. */
 const eauDeChezSoi = (m: Monde): { distance: number; ou: Vec } | null => {
@@ -404,7 +409,7 @@ export function alertesSoif(m: Monde): Alerte[] {
     const reserve = attend >= 1 ? `, et il t’en reste pour ${jours(n)}` : '';
     res.push({ id: 'eau_absente', niveau: attend < RESERVE.prevenir && !enRepit(m) ? 'attention' : 'info', phrase: `Il n’y a pas d’eau près de chez toi${reserve} : creuse un puits de fortune${equipementLa(m) && deQuoiCreuser(m) ? ', ta caravane a apporté tout ce qu’il faut' : `, avec ${quantiteEnClair('pierre', 20)} et ${quantiteEnClair('bois', 6)}`}.`, ou: chez, remede: CREUSER });
   } else if (!puits && eau && eau.distance > POINTS_DEAU.cruche && !aUneCruche(m) && attend < RESERVE.prevenir) {
-    res.push({ id: 'eau_loin', niveau: 'info', phrase: `L’eau est à ${Math.round(eau.distance)} mètres de chez toi : fais une cruche, avec deux paniers d’argile et de la paille, ou creuse un puits de fortune.`, ou: eau.ou, remede: m.etat.maisons.some((h) => estCouverte(m.etat, h)) ? { genre: 'cruche', nom: 'Faire une cruche' } : CREUSER });
+    res.push({ id: 'eau_loin', niveau: 'info', phrase: `L’eau est à ${Math.round(eau.distance / 5) * 5} mètres de chez toi : fais une cruche, avec deux paniers d’argile et de la paille, ou creuse un puits de fortune.`, ou: eau.ou, remede: m.etat.maisons.some((h) => estCouverte(m.etat, h)) ? { genre: 'cruche', nom: 'Faire une cruche' } : CREUSER });
   }
   for (const p of siens(m)) {
     const soif = soifDe(p);

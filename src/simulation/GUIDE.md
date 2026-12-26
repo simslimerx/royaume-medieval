@@ -788,6 +788,14 @@ Même réglage, `activerCultures`. À ne pas confondre avec `ranges` (`mobilier.
 - Une même réserve mêle plusieurs denrées dans une seule contenance : c'est la fiche du meuble qui le veut.
 
 
+## Le premier lot du chapitre 4 est allumé
+
+- `peupler` et `allumer` (`src/jeu/interface/morceaux.ts`) l'ajoutent à tout pays, neuf ou ancien : étages, fours, soif, métiers, sentiers, niveaux. `activerLegendes` reste éteint.
+- Pour un essai sur le pays d'avant : `peupler(etat, false)`, `allumer(etat, tout, false)`. À l'adresse : `#eteins=soif,etages`.
+- `Demande` `{ genre: 'reprendre', cle }` : redonne un travail `d:soif/…`, `d:etage/…` ou `d:four/…` déjà demandé, pour changer l'ordre d'une file.
+- Au fond de la mine, on boit à son outre ; sans outre, on remonte à l'eau, puis on redescend à son filon. Aucune règle de plus : `ouBoire` et `rejoindre` y suffisent.
+- `donnees/niveaux-objets.ts` : `attend` met une chose de côté (le trône, jusqu'au chapitre 7). Elle n'est jamais offerte ; qui l'a la garde.
+
 ## Corrections de la v3.042 (ce que l'écran lit)
 
 - **Alerte avec un meuble à poser** : `Alerte.poser?: { type, nom, maisonId? }`, sur `feu`, `cuire` et `sante:<id>` (froid, sans feu). Bouton `nom` (« Poser un foyer ») : prendre le meuble `type` en main, vue sur `ou`. Absent dès qu'un foyer est posé, même pas encore bâti. `feu` paraît dès le toit posé (`info`), puis `attention` vingt jours avant l'hiver et `grave` douze jours avant.

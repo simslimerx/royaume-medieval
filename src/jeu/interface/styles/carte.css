@@ -163,6 +163,8 @@
 .charge li .icone { grid-row: span 2; width: 21px; height: 21px; }
 .charge li b { font-size: 14.5px; }
 .charge li:has(.piece-charge) { display: block; }
+.eau-charge { display: flex; align-items: center; justify-content: center; gap: 4px; margin: 5px 0 0; font-size: 13px; line-height: 1.2; }
+.eau-charge .icone { flex: none; width: 17px; height: 17px; }
 .piece-charge { display: grid; grid-template-columns: 22px 1fr; column-gap: 5px; align-items: center; width: 100%; min-height: 48px; padding: 3px 6px; border: 1px solid var(--accent); border-radius: 10px; font-size: 12px; line-height: 1.15; }
 .piece-charge:disabled { border-color: var(--trait); color: var(--encre-douce); }
 .piece-charge .icone { grid-row: span 2; width: 21px; height: 21px; }

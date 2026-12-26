@@ -64,16 +64,14 @@ export function creerDebuts(s: Session, faire: Record<EtapeDebut['id'] | 'tracer
     ouvert = false;
     s.version++;
   }
-  /** Le tonnelet, et de quoi creuser un puits de fortune : cela se lit, et ne se pose pas. */
-  const eau = (): HTMLElement[] => {
+  /** Le tonnelet, et de quoi creuser un puits de fortune : une seule ligne, qui se lit et ne se pose pas. Le détail est dans la fiche de la caravane. */
+  const eau = (): string => {
     const v = lireSoif(s.partie.etat);
     const t = v?.reserves.find((r) => r.id === 'caravane');
-    const q = v?.puits ? undefined : v?.equipement;
-    const ligne = (ic: Parameters<typeof icone>[0], n: string, nom: string): HTMLElement => h('li', '', icone(ic), h('b', '', n), h('span', '', nom));
-    return [
-      ...(t ? [ligne('goutte', `${Math.floor(t.gorgees + 1e-6)} j`, 'Eau')] : []),
-      ...(q ? [ligne('lien', String(q.objets.length), 'Corde et seau'), ...(q.pret ? [ligne('mur', String(q.materiaux.pierre ?? 0), 'Pierres'), ligne('couper', String(q.materiaux.bois ?? 0), 'Bûches')] : [])] : []),
-    ];
+    const n = Math.floor((t?.gorgees ?? 0) + 1e-6);
+    const puits = v && !v.puits && v.equipement ? 'de quoi creuser un puits' : '';
+    const dit = [n ? `${n} jour${n > 1 ? 's' : ''} d’eau` : '', puits].filter(Boolean).join(', ');
+    return dit.charAt(0).toUpperCase() + dit.slice(1);
   };
   let vu = '';
   return {
@@ -90,15 +88,15 @@ export function creerDebuts(s: Session, faire: Record<EtapeDebut['id'] | 'tracer
       if (!etapes) return;
       maison.hidden = s.partie.etat.maisons.length > 0;
       const c = resteCaravane(s.partie.etat);
-      const cle = JSON.stringify([etapes, c?.reste, !!s.partie.etat.maisons.length, ...(s.partie.etat.simulation?.soif ? [eau().map((x) => x.textContent)] : [])]);
+      const cle = JSON.stringify([etapes, c?.reste, !!s.partie.etat.maisons.length, ...(s.partie.etat.simulation?.soif ? [eau()] : [])]);
       if (cle === vu) return;
       vu = cle;
       premier = etapes[0]!.id === 'maison' ? 'maison' : 'abri';
       maison.textContent = premier === 'maison' ? 'Tracer la mienne' : 'Ma première maison';
       // Une fois la maison tracée, les bouts de murs qui restent n'aident plus : seules comptent les pièces à poser.
       const gouttes = eau();
-      charge.hidden = !gouttes.length && (!c || !PIECES_CARAVANE.some((p) => c.reste[p.id] > 0 && (!p.unite || !s.partie.etat.maisons.length)));
-      if (c || gouttes.length) charge.replaceChildren(h('b', '', 'Ma caravane'), h('ul', '', ...(c ? PIECES_CARAVANE.filter((p) => c.reste[p.id] > 0 && (!p.unite || !s.partie.etat.maisons.length)).map((p) => piece(p, c.reste[p.id])) : []), ...gouttes));
+      charge.hidden = !gouttes && (!c || !PIECES_CARAVANE.some((p) => c.reste[p.id] > 0 && (!p.unite || !s.partie.etat.maisons.length)));
+      if (c || gouttes) charge.replaceChildren(h('b', '', 'Ma caravane'), h('ul', '', ...(c ? PIECES_CARAVANE.filter((p) => c.reste[p.id] > 0 && (!p.unite || !s.partie.etat.maisons.length)).map((p) => piece(p, c.reste[p.id])) : [])), ...(gouttes ? [h('p', 'eau-charge', icone('goutte'), gouttes)] : []));
       const faits = etapes.filter((e) => e.fait).length;
       compte.textContent = `Débuts ${faits}/${etapes.length}`;
       pastille.setAttribute('aria-label', `Tes débuts : ${faits} sur ${etapes.length}. Voir ce qu’il reste à faire.`);

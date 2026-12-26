@@ -1,18 +1,21 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
-import { peupler } from '../../src/jeu/interface/morceaux';
-import { deserialiser, serialiser } from '../../src/modele';
+import { peupler as peuplerTout } from '../../src/jeu/interface/morceaux';
+import { carteDe, deserialiser, poserMeuble, serialiser } from '../../src/modele';
 import * as S from '../../src/simulation';
 import type { Simulation } from '../../src/simulation/contrat';
 import { ouvrir } from '../../src/simulation/monde';
 import { rangAPorter } from '../../src/simulation/richesse';
 import type { EtatRichesse } from '../../src/simulation/richesse-etat';
-import { brancher, depart, jours, nouvelle, ok, phrases, refus } from './joueur';
+import { tracerPiece } from '../modele/outils';
+import { brancher, depart, jours, nouvelle, ok, phrases, pret, refus } from './joueur';
 import { verifierComptes } from './verifier';
 
 beforeAll(brancher);
 const sim = (e: EtatJeu, plus: Partial<Simulation>): EtatJeu => ({ ...e, simulation: { ...e.simulation!, ...plus } });
+/** Le pays d'avant le chapitre 4 : ici, on allume les niveaux seuls. Tout ensemble : `tests/interface/chapitre-4-allume.test.ts`. */
+const peupler = (e: EtatJeu): EtatJeu => peuplerTout(e, false);
 const pays = (graine = 7): EtatJeu => ok(S.activerNiveaux(peupler(depart(graine)))).etat;
 /** Le même pays, avec juste assez de pièces pour valoir tant. */
 const valant = (e: EtatJeu, avoir: number): EtatJeu => sim(e, { pieces: e.simulation!.pieces + avoir - S.avoirDe(e).total });
@@ -216,11 +219,28 @@ describe('trois niveaux d’avance', () => {
     expect([9, 10, 12, 13, 14].map((n) => S.visibleAuNiveau('fourneau_brique', n))).toEqual([false, true, true, true, true]);
     expect([9, 10, 12, 13, 14].map((n) => S.achetableAuNiveau('fourneau_brique', n))).toEqual([false, true, true, true, true]);
     // La même règle pour tout : murs, sols, toits, dehors, finitions, garnitures.
-    for (const [id, n] of [['mur/marbre', 27], ['sol/marbre', 25], ['toit/ardoise', 19], ['dehors/fontaine', 16], ['ouverture/vitrail', 24], ['finition/serti', 25], ['garniture/bain/dore', 24], ['prestige/lustre_diamants/3', 30], ['dehors/four_fondeur', 11]] as const) {
+    for (const [id, n] of [['mur/marbre', 27], ['sol/marbre', 25], ['toit/ardoise', 19], ['dehors/fontaine', 16], ['ouverture/vitrail', 24], ['finition/serti', 25], ['garniture/bain/dore', 24], ['prestige/lustre_diamants/3', 30], ['dehors/four_fondeur', 11], ['lit_bois', 10], ['mur/pierre', 9], ['structure/maison_artisan', 12]] as const) {
       expect(S.niveauObjet(id), id).toBe(n);
       expect([S.visibleAuNiveau(id, n - 4), S.visibleAuNiveau(id, n - 3), S.achetableAuNiveau(id, n - 4), S.achetableAuNiveau(id, n - 3)], id).toEqual([false, true, false, true]);
     }
-    for (const id of ['lit_bois', 'four_pain', 'mur/pierre', 'toit/tuiles', 'culture/lin', 'bete/cheval', 'puits']) expect([S.visibleAuNiveau(id, 1), S.achetableAuNiveau(id, 1)], id).toEqual([true, true]);
+    for (const id of ['lit_planches', 'four_pain', 'mur/bois', 'mur/colombages', 'toit/tuiles', 'culture/lin', 'bete/cheval', 'puits']) expect([S.visibleAuNiveau(id, 1), S.achetableAuNiveau(id, 1)], id).toEqual([true, true]);
+  });
+  it('un lit en bois et un mur de pierre déjà là restent ; on n’en pose pas de nouveaux trop tôt', () => {
+    const e = pays();
+    expect([S.estOffert(e, 'lit_bois'), S.estOffert(e, 'mur/pierre')]).toEqual([{ visible: false, permis: false }, { visible: false, permis: false }]);
+    const { depart: d } = carteDe(e)!;
+    const o = { x: d.x + 24, y: d.y + 12 };
+    let v = ok(tracerPiece(peupler(depart(7)), o, { x: o.x + 5, y: o.y + 4 }, { mur: 'pierre', toit: 'chaume', sol: 'bois' })).etat;
+    v = pret(ok(poserMeuble(v, { type: 'lit_bois', point: { x: o.x + 1.2, y: o.y + 1.5 } })).etat);
+    const lu = deserialiser(serialiser(v));
+    if (!lu.ok) throw new Error(lu.raison);
+    // L'ancienne partie s'ouvre avec les niveaux : au premier, la maison et son lit sont là, et servent encore.
+    const x = jours(peuplerTout(lu.etat), 2);
+    expect(r(x).niveau).toBeLessThan(6);
+    expect(x.maisons).toEqual(v.maisons);
+    expect(x.meubles).toEqual(v.meubles);
+    expect(S.estFait(x, x.meubles[0]!.id)).toBe(true);
+    expect([S.estOffert(x, 'lit_bois'), S.estOffert(x, 'mur/pierre')]).toEqual([{ visible: true, permis: false }, { visible: true, permis: false }]);
   });
   it('une chose inconnue de la table n’est jamais cachée', () => {
     expect([S.niveauObjet('machin'), S.visibleAuNiveau('machin', 1), S.achetableAuNiveau('constructor', 1), S.niveauObjet('constructor/name')]).toEqual([null, true, true, null]);

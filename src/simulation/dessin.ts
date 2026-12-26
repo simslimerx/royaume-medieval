@@ -29,10 +29,10 @@ const ROLES: Readonly<Partial<Record<IdMetier, Role>>> = {
   paysan: 'paysan', eleveur: 'berger', pecheur: 'pecheur', bucheron: 'bucheron', jardinier: 'laboureur', apiculteur: 'apiculteur', carrier: 'carrier', meunier: 'meunier', boulanger: 'boulanger', tanneur: 'tanneur',
   cirier: 'cirier', mineur: 'mineur', vigneron: 'vigneron', potier: 'potier', tisserand: 'tisserande', tailleur: 'tailleur', menuisier: 'charpentier', charpentier: 'charpentier', macon: 'macon',
   tailleur_pierre: 'tailleur_pierre', forgeron: 'forgeron', verrier: 'verrier', copiste: 'scribe', orfevre: 'orfevre',
-  // Chapitre 4. Faute d'une tenue à eux, plusieurs portent celle du métier le plus proche, en attendant la leur (`src/rendu/personnages/roles.ts`).
+  // Chapitre 4 : chacun la sienne.
   couvreur: 'couvreur', charbonnier: 'charbonnier', tonnelier: 'tonnelier', boucher: 'boucher', menestrel: 'menestrel',
-  cuisinier: 'boulanger', chaufournier: 'carrier', tuilier: 'potier', terrassier: 'manoeuvre', puisatier: 'macon', charretier: 'laboureur', marechal_ferrant: 'forgeron', charron: 'charpentier', bourrelier: 'tanneur',
-  saunier: 'pecheur', cordier: 'manoeuvre', fileuse: 'tisserande', herboriste: 'semeur', soigneur: 'medecin', intendant: 'scribe', armurier: 'forgeron',
+  cuisinier: 'cuisinier', chaufournier: 'chaufournier', tuilier: 'tuilier', terrassier: 'terrassier', puisatier: 'puisatier', charretier: 'charretier', marechal_ferrant: 'marechal_ferrant', charron: 'charron', bourrelier: 'bourrelier',
+  saunier: 'saunier', cordier: 'cordier', fileuse: 'fileuse', herboriste: 'herboriste', soigneur: 'soigneur', intendant: 'intendant', armurier: 'armurier',
 };
 const GESTES: Readonly<Record<GenreTravail, PoseDessin>> = {
   soigner: 'debout', abattre: 'bucheronner', arracher_souche: 'becher', enlever_rocher: 'piocher', deplacer_rocher: 'pousser', debroussailler: 'faucher', glaner: 'cueillir', pecher: 'pecher_ligne', poser_collet: 'cueillir', relever_collet: 'cueillir', reparer: 'marteler', prospecter: 'piocher', forger: 'marteler', creuser: 'piocher', creuser_terre: 'creuser_pelle', remblayer: 'becher', tailler: 'marteler', scier: 'scier', becher: 'becher', semer: 'semer', desherber: 'cueillir', recolter: 'faucher', cueillir: 'cueillir',
@@ -51,12 +51,12 @@ export function objetPorte(c: Contenu): Objet | null {
 }
 
 const connues = new Map<string, Apparence>();
-/** La même personne, dans la même tenue, garde le même objet : le dessin s'en sert pour retrouver son apparence. Elle porte le tablier de son dernier vrai ouvrage (`tenue`), sinon celui de sa vocation. */
+/** La même personne, dans la même tenue, garde le même objet : le dessin s'en sert pour retrouver son apparence. Elle porte le tablier de son dernier vrai ouvrage (`tenue`), sinon celui de sa vocation. Un tablier de femme, fileuse ou tisserande, ne change pas l'allure du joueur, ni son chapeau. */
 export function apparence(p: Personne): Apparence {
   const role: Role = p.visite ? 'messager' : p.etal ? 'marchand' : (ROLES[p.tenue ?? p.vocation] ?? 'manoeuvre');
   const cle = `${p.id}/${role}`;
   let a = connues.get(cle);
-  if (!a) connues.set(cle, (a = { graine: graineTexte(p.id), role, ...(p.statut === 'joueur' && { joueur: true }) }));
+  if (!a) connues.set(cle, (a = { graine: graineTexte(p.id), role, ...(p.statut === 'joueur' && { joueur: true, sexe: 'homme', niveau: 1 }) }));
   return a;
 }
 
@@ -88,9 +88,7 @@ function gesteDuChantier(c: Pick<Chantier, 'genre' | 'etape' | 'type' | 'fait' |
 }
 /** Ce qui ne va pas : le signe à montrer au-dessus d'elle. Le plus pressant d'abord ; rien quand tout va. */
 export interface Signe {
-  besoin: Exclude<Besoin, 'soif'>;
-  /** C'est la soif : elle passe avant `besoin`, qui n'est là que pour qui ne la connaît pas (`signeMontre`, `src/jeu/moteur/guides.ts`). */
-  soif?: true;
+  besoin: Besoin;
   /** Elle s'affaiblit déjà. */
   grave: boolean;
 }
@@ -104,7 +102,7 @@ export function signeDe(p: Personne): Signe | undefined {
     [mieux, n] = [{ besoin, grave: besoin !== 'repos' && b >= SANTE.bout }, b];
   }
   const soif = p.besoins.soif ?? 0;
-  return soif >= SIGNES.soif && soif > n ? { besoin: 'repos', soif: true, grave: soif >= SANTE.bout } : mieux;
+  return soif >= SIGNES.soif && soif > n ? { besoin: 'soif', grave: soif >= SANTE.bout } : mieux;
 }
 
 /** Ce que l'on franchit en marchant : l'eau d'un gué, une rivière gelée, une clôture basse (`depasse` : mètres faits au-delà d'elle). */

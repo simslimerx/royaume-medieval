@@ -5,7 +5,7 @@ import { envPourHeure } from '../../src/rendu/env';
 import { rectangle } from '../../src/rendu/formes';
 import { creerMeuble } from '../../src/rendu/meubles';
 import { ETATS_ATELIERS, type EtatAtelier, type TypeAtelier, creerMobilier } from '../../src/rendu/mobilier';
-import { creerPersonnage } from '../../src/rendu/personnages';
+import { type FicheRole, NOUVEAUX_ROLES, type OptionsPersonne, ROLES, type Role, creerPersonnage } from '../../src/rendu/personnages';
 import { rendreScene } from '../../src/rendu/pipeline';
 import { creerCruche, creerOutre } from '../../src/rendu/mobilier/soif';
 import { creerExterieur, creerTrace } from '../../src/rendu/exterieur';
@@ -312,6 +312,49 @@ function sentiers(): HTMLCanvasElement {
   return ctx.canvas;
 }
 
+/** Chaque tenue neuve à côté de celle qui la remplaçait. */
+const TENUES: readonly [Role, Role][] = [
+  ['cuisinier', 'boulanger'], ['chaufournier', 'carrier'], ['puisatier', 'macon'], ['charretier', 'laboureur'], ['saunier', 'pecheur'], ['cordier', 'manoeuvre'], ['fileuse', 'tisserande'], ['herboriste', 'semeur'],
+  ['intendant', 'scribe'], ['tuilier', 'potier'], ['terrassier', 'manoeuvre'], ['marechal_ferrant', 'forgeron'], ['charron', 'charpentier'], ['bourrelier', 'tanneur'], ['armurier', 'forgeron'], ['soigneur', 'medecin'],
+];
+function tenues(): HTMLCanvasElement {
+  const [e, w, h] = [66, 990, 170];
+  const ctx = toile(2 * w + 6, 8 * (h + 20));
+  TENUES.forEach(([r, v], i) => {
+    const [X, Y] = [(i % 2) * (w + 6), Math.floor(i / 2) * (h + 20)];
+    const p = (role: Role, o: object, pose: OptionsPersonne, k: number): ObjetScene => placer(creerPersonnage({ role, graine: 30 + i * 7, variante: 0, ...o }, pose), 1.05 + k * 1.84, 1.2, pose.angle ?? 0);
+    const travail = ROLES[r] as FicheRole;
+    rendreScene(ctx, [pre(w / e, h / e),
+      p(v, {}, { pose: 'debout', angle: 0.78 }, 0), p(r, {}, { pose: 'debout', angle: 0.78 }, 1), p(r, { variante: 1, graine: 3 + i }, { pose: 'marcher', phase: 0.2, angle: 0.3 }, 2), p(r, { variante: 2, graine: 9 + i }, { pose: 'marcher', phase: 0.7, angle: -0.6 }, 3),
+      p(r, {}, { pose: travail.travail ?? 'maconner', phase: 0.3, angle: 0.1 }, 4), p(r, {}, { pose: 'debout', hiver: true, angle: 0.4 }, 5), p(r, { graine: 12, joueur: true, niveau: 1 }, { pose: 'debout', angle: 0.4 }, 6), p(r, { graine: 12, joueur: true, niveau: 1 }, { pose: 'marteler', phase: 0.55, angle: 0.4 }, 7),
+    ], envPourHeure(14, { pxParM: e, climat: ETE }), { cx: w / e / 2, cy: h / e / 2, echelle: e, px: X, py: Y, largeur: w, hauteur: h });
+    titre(ctx, `${ROLES[v].nom} (avant)   |   ${ROLES[r].nom} : debout, ses deux autres tenues, au travail, l’hiver   |   toi, debout et au travail`, X + w / 2, Y + h + 10, 13);
+  });
+  return ctx.canvas;
+}
+function tenuesJeu(): HTMLCanvasElement {
+  const ctx = toile(1180, 1105);
+  const autres: Role[] = ['paysan', 'boulanger', 'macon', 'forgeron', 'charpentier', 'potier', 'laboureur', 'pecheur', 'tisserande', 'medecin'];
+  const neufs = TENUES.map(([r]) => r);
+  const melees: Role[] = Array.from({ length: 26 }, (_, i) => (i % 13 < 8 ? neufs[Math.floor(i / 13) * 8 + (i % 13)]! : autres[Math.floor(i / 13) * 5 + (i % 13) - 8]!));
+  const e = 26;
+  const [w, h] = [1180, 210];
+  [[14, 0], [22, 0], [14, 1]].forEach(([heure, hiver], n) => {
+    const climat = hiver ? HIVER : ETE;
+    rendreScene(ctx, [pre(w / e, h / e, climat.neige), ...melees.map((role, i) => creerPersonnage({ role, graine: 40 + i * 5, variante: 0 }, { x: 1.9 + (i % 13) * 3.4, y: 2 + Math.floor(i / 13) * 3.9, angle: 0.6 + i * 0.35, pose: i % 3 ? 'marcher' : 'debout', phase: (i * 0.17) % 1 }, 'exterieurBas', climat))],
+      envPourHeure(heure!, { pxParM: e, climat }), { cx: w / e / 2, cy: h / e / 2, echelle: e, px: 0, py: n * (h + 34), largeur: w, hauteur: h });
+    melees.forEach((r, i) => titre(ctx, `${NOUVEAUX_ROLES.has(r) ? '* ' : ''}${ROLES[r].nom.split(' ')[0]}`, (1.9 + (i % 13) * 3.4) * e, n * (h + 34) + (i < 13 ? h + 9 : h + 24), 11));
+  });
+  // Les premiers de chaque rang, agrandis deux fois sans lissage : ce que l'œil reçoit vraiment.
+  ctx.imageSmoothingEnabled = false;
+  const copie = document.createElement('canvas');
+  [copie.width, copie.height] = [w, h];
+  copie.getContext('2d')!.drawImage(ctx.canvas, 0, 0, w, h, 0, 0, w, h);
+  ctx.drawImage(copie, 0, 12, 590, 90, 0, 735, 1180, 180);
+  ctx.drawImage(copie, 0, 112, 590, 90, 0, 920, 1180, 180);
+  return ctx.canvas;
+}
+
 export const PLANCHES: Record<string, () => HTMLCanvasElement | null> = {
-  ressources, etages, 'ateliers-jour': () => ateliers(15), 'ateliers-nuit': () => ateliers(23), 'ateliers-hiver': () => ateliers(15, 60, HIVER), jeu, rangements, soif, sentiers, mesures,
+  ressources, etages, 'ateliers-jour': () => ateliers(15), 'ateliers-nuit': () => ateliers(23), 'ateliers-hiver': () => ateliers(15, 60, HIVER), jeu, rangements, soif, sentiers, tenues, 'tenues-jeu': tenuesJeu, mesures,
 };

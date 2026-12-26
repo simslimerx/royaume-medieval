@@ -241,7 +241,7 @@ export function dessinerFanion(ctx: CanvasRenderingContext2D, p: Vec, h: number)
 /** Un besoin, ou une plainte (salaire, logis) d'une personne à la solde du joueur. */
 export type BesoinMontre = 'faim' | 'soif' | 'froid' | 'sommeil' | 'repos' | 'plainte';
 /** Ce qu'il faut montrer au-dessus de quelqu'un : son besoin d'abord, sa plainte ensuite. */
-export const signeMontre = (g: { signe?: { besoin: BesoinMontre; grave: boolean; soif?: true }; contrat?: { plainte?: string } }): { besoin: BesoinMontre; grave: boolean } | undefined => (g.signe?.soif ? { besoin: 'soif', grave: g.signe.grave } : g.signe) ?? (g.contrat?.plainte ? { besoin: 'plainte', grave: false } : undefined);
+export const signeMontre = (g: { signe?: { besoin: BesoinMontre; grave: boolean }; contrat?: { plainte?: string } }): { besoin: BesoinMontre; grave: boolean } | undefined => g.signe ?? (g.contrat?.plainte ? { besoin: 'plainte', grave: false } : undefined);
 
 /** Signe d'un besoin : une bulle de parchemin (vermillon si c'est grave) et son dessin. `r` : demi-taille (px CSS), `k` : densité. */
 export function peindreSigne(besoin: BesoinMontre, grave: boolean, r: number, k: number): HTMLCanvasElement {

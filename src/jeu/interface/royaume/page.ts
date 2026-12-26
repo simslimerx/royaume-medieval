@@ -10,6 +10,7 @@ import { indiquerSuite } from '../defilement';
 import { METIERS_BRANCHES, NIVEAUX_BRANCHES } from '../ajouts';
 import { bouton, h, presser } from '../dom';
 import { icone } from '../icones';
+import { insecables } from '../mode';
 import { type Habitant, type LigneStock, type Manque, type NomJauge, type Ouvrage, type Rangement, type VueRoyaume, bref, joursEnMots, lireRoyaume, parRubrique } from './donnees';
 import { type SourceCommerce, creerCommerce } from './commerce';
 import { ARRIVEE } from './lettre';
@@ -34,7 +35,7 @@ export interface PageRoyaume {
 }
 
 const PAUSE = 1000;
-const JAUGES: readonly [NomJauge, NomIconeRoyaume, string][] = [['repas', 'repas', 'Repas'], ['sommeil', 'sommeil', 'Sommeil'], ['chaleur', 'chaleur', 'Chaleur'], ['repos', 'repos', 'Repos']];
+const JAUGES: readonly [NomJauge, NomIconeRoyaume, string][] = [['repas', 'repas', 'Repas'], ['eau', 'eau', 'Eau'], ['sommeil', 'sommeil', 'Sommeil'], ['chaleur', 'chaleur', 'Chaleur'], ['repos', 'repos', 'Repos']];
 
 export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */ ferme(): void; /** « Voir » : la page se referme et la carte va à cet endroit. */ montrer(ou: Vec): void; /** « Lire » : ouvrir cette lettre, par-dessus la page. */ lire(id: string): void; /** Applique une commande de la simulation et rend sa réponse. Absent : la page ne fait que montrer. */ agir?(commande: Commande): ResultatTache; /** Choisir un coin sur la carte, puis revenir ici. */ zoner?: Zoner; /** Absent tant que la simulation n'a pas de marchand. */ commerce?: SourceCommerce; /** Les cinq rubriques du chapitre 4, et la liste des métiers ; à défaut, ce que disent les réglages. */ niveaux?: boolean; metiers?: boolean }): PageRoyaume {
   const niveaux = o.niveaux ?? NIVEAUX_BRANCHES;
@@ -132,7 +133,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     return b;
   };
   const manque = (m: Manque): HTMLElement =>
-    h('div', `ligne-r ${m.niveau}`, m.ressource ? dessinRes('manque', m.ressource) : iconeRoyaume(m.niveau === 'info' ? 'savoir' : 'alerte'), h('p', '', m.phrase), m.ou ? voir(`manque/${m.id}`, m.phrase) : boutonRichesse(m));
+    h('div', `ligne-r ${m.niveau}`, m.ressource ? dessinRes('manque', m.ressource) : iconeRoyaume(m.niveau === 'info' ? 'savoir' : 'alerte'), h('p', '', insecables(m.phrase)), m.ou ? voir(`manque/${m.id}`, m.phrase) : boutonRichesse(m));
   const ouvrage = (x: Ouvrage): HTMLElement =>
     h('div', 'ligne-r ouvrage', h('div', 'texte-r', h('p', '', h('b', '', x.nom), h('span', 'doux', x.detail)), x.avancement === undefined ? null : jauge(x.avancement),
       x.manque ? h('p', 'manque-r', x.manque) : null, x.raison ? h('p', 'doux', x.raison) : null), voir(`ouvrage/${x.id}`, x.nom));
@@ -280,7 +281,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
   const fiche = (p: Habitant, plus: (HTMLElement | null)[]): HTMLElement =>
     h('article', 'cadre-r personne-r', h('div', 'ligne-r', dessinGens('fiche', p), h('p', '', h('b', '', p.nom), h('span', 'doux', p.metier)), h('span', `etat-r ${p.va}`, p.etat)),
       h('p', 'fait-r', h('span', '', p.phrase), voir(`gens/${p.id}`, p.nom)),
-      vue?.vit ? h('div', 'jauges-r', ...JAUGES.map(([id, ic, nom]) => mesure(iconeRoyaume(ic), nom, p.jauges[id])), mesure(null, 'Santé', p.sante), mesure(null, 'Entrain', p.entrain)) : null,
+      vue?.vit ? h('div', 'jauges-r', ...JAUGES.flatMap(([id, ic, nom]) => { const part = p.jauges[id]; return part === undefined ? [] : [mesure(iconeRoyaume(ic), nom, part)]; }), mesure(null, 'Santé', p.sante), mesure(null, 'Entrain', p.entrain)) : null,
       p.ordres ? h('p', 'doux', `${nombre(p.ordres)} ordre${p.ordres > 1 ? 's' : ''} à suivre${p.attend ? ', pas encore entendu' : ''}.`) : null, ...plus);
   const mesure = (ic: SVGElement | null, nom: string, part: number): HTMLElement => {
     const b = h('span', 'mesure-r', ic, h('span', '', nom), jauge(part, part < 0.25 ? 'mal' : part <= 0.5 ? 'gene' : ''));

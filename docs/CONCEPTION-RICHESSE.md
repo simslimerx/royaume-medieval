@@ -255,7 +255,7 @@ C'est aussi là que le mithril et la runite trouveraient leur place, si le créa
 4. **Une garniture jamais avant le premier meuble qui peut la recevoir.**
 5. **Un peu de tout à chaque niveau** : jamais plus de six meubles, et de plusieurs sortes.
 
-**Ce qui reste libre dès le départ, quel que soit le niveau :** tout ce qui avait un ancien niveau de 1 à 3, et toutes les cultures, plats, outils, bêtes, portails, ponts et passages. Cela fait **186 choses sur 365** : vivre, cultiver, se chauffer, ranger, bâtir en bois, en torchis, à colombages ou en pierre. Pour elles, le niveau est un **conseil**, le moment où le jeu les propose. Les **179 autres** s'ouvrent vraiment à leur niveau, ou trois niveaux plus tôt (partie 6). L'annexe dit lesquelles, une par une.
+**Ce qui reste libre dès le départ, quel que soit le niveau :** tout ce qui avait un ancien niveau de 1 à 3, et toutes les cultures, plats, outils, bêtes, portails, ponts et passages. Cela fait **183 choses sur 365** : vivre, cultiver, se chauffer, ranger, bâtir en bois, en torchis ou à colombages. (Décision du 26 décembre : le lit en bois et les murs de pierre n'en sont plus, ni le plan de la maison d'artisan, qui les contient.) Pour elles, le niveau est un **conseil**, le moment où le jeu les propose. Les **182 autres** s'ouvrent vraiment à leur niveau, ou trois niveaux plus tôt (partie 6). L'annexe dit lesquelles, une par une.
 
 ### Les étages et l'impôt
 
@@ -1396,7 +1396,7 @@ Sources : [Franc-fief, étude HAL](https://halshs.archives-ouvertes.fr/halshs-01
 | meuble | `trophee_chasse` | Trophée de chasse | 4 | 60 | 10 | non |
 | meuble | `baquet` | Baquet | 3 | 82 | 10 | oui |
 | meuble | `comptoir_cuisine` | Comptoir à tiroirs | 4 | 159 | 10 | non |
-| meuble | `lit_bois` | Lit en bois | 3 | 216 | 10 | oui |
+| meuble | `lit_bois` | Lit en bois | 3 | 216 | 10 | non |
 | meuble | `mortier_bronze` | Mortier de bronze | 4 | 86 | 11 | non |
 | meuble | `pichets_etain` | Pichets d’étain | 4 | 114 | 11 | non |
 | meuble | `table_ciree` | Table cirée | 4 | 149 | 11 | non |
@@ -1598,7 +1598,7 @@ Sources : [Franc-fief, étude HAL](https://halshs.archives-ouvertes.fr/halshs-01
 | mur | `torchis` | Murs de torchis | 1 | 16 | 1 | oui |
 | mur | `bois` | Murs de bois | 1 | 17 | 1 | oui |
 | mur | `colombages` | Murs à colombages | 2 | 26 | 7 | oui |
-| mur | `pierre` | Murs de pierre | 3 | 46 | 9 | oui |
+| mur | `pierre` | Murs de pierre | 3 | 46 | 9 | non |
 | mur | `brique` | Murs de brique | 4 | 73 | 16 | non |
 | mur | `pierre_taille` | Murs de pierre de taille | 6 | 121 | 19 | non |
 | mur | `marbre` | Murs de marbre | 8 | 332 | 27 | non |
@@ -1706,6 +1706,6 @@ Sources : [Franc-fief, étude HAL](https://halshs.archives-ouvertes.fr/halshs-01
 | structure | `poteaux` | Poteaux et toit sans murs | — | — | 6 | oui |
 | structure | `pont_bois` | Pont de bois | — | 21 | 7 | oui |
 | structure | `chaumiere_double` | Plan : chaumière de deux pièces | 2 | — | 9 | oui |
-| structure | `maison_artisan` | Plan : maison d’artisan en L | 3 | — | 12 | oui |
+| structure | `maison_artisan` | Plan : maison d’artisan en L | 3 | — | 12 | non |
 | structure | `pont_pierre` | Pont de pierre | — | 73 | 13 | oui |
 | structure | `tour_octogonale` | Plan : petite tour octogonale | 5 | — | 20 | non |

@@ -143,12 +143,15 @@ describe('mon rang', () => {
     }
     expect(ouvrir(riche, 'Échelle').contenu().textContent).not.toContain('Manouvrier');
   });
-  it('ce qu’un niveau ouvre, sans rien de caché ni d’éteint', () => {
+  it('ce qu’un niveau ouvre, les fours et leurs rangements compris, sans rien d’éteint', () => {
+    const tous = new Set<string>();
     for (let n = 1; n <= 30; n++) {
       const noms = [...ouvertPar(n).lots, ...parFamille(S.ouvertesAuNiveau(n))].flatMap((l) => l.noms);
-      expect(noms.join()).not.toMatch(/mithril|runite|fourneau de bas|Bas fourneau|Four de fondeur|Puits de fortune|Meule à charbon|Écrin à gemmes/i);
+      expect(noms.join()).not.toMatch(/mithril|runite|trône/i);
+      for (const x of noms) tous.add(x.toLowerCase());
       expect(direOuvert(n), String(n)).toMatch(/^(|(Cela vient de s’ouvrir|C’est le bon moment pour) : .+\.)$/);
     }
+    for (const x of ['bas fourneau', 'four de fondeur', 'puits de fortune', 'meule à charbon', 'écrin à gemmes']) expect([...tous], x).toContain(x);
   });
   it('sous le seuil : pourquoi, combien, et dans combien de jours', () => {
     const e = valant(valant(riche, 9200), 8000);

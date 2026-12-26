@@ -167,7 +167,11 @@ it('l’entrée d’une mine a son menu : continuer, y aller', () => {
   t.s.changerOutil('agir');
   expect(t.s.recolte.sous({ x: o.x + 0.5, y: o.y + 0.5 }, 12)).toHaveProperty('roche');
   const f = ficheDe(e, { roche: { x: o.x + 0.5, y: o.y + 0.5 } })!;
-  expect([f.titre, ...f.lignes.map((l) => l.id)]).toEqual(['Mine', 'roche-galerie', 'ici']);
+  expect([f.titre, ...f.lignes.map((l) => l.id)]).toEqual(['Mine', 'creuser', 'roche-suite', 'effondrer', 'ici']);
+  // Sans les étages, le menu d'avant.
+  const { filons: _filons, ...roche } = e.simulation!.montagne!;
+  const avant = ficheDe({ ...e, simulation: { ...e.simulation!, montagne: roche } } as EtatJeu, { roche: { x: o.x + 0.5, y: o.y + 0.5 } })!;
+  expect([avant.titre, ...avant.lignes.map((l) => l.id)]).toEqual(['Mine', 'roche-galerie', 'ici']);
 });
 
 it('sans modèle plus simple, on dit qui manque et ce que coûte sa leçon', () => {

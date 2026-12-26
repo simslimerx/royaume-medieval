@@ -1,7 +1,7 @@
 import { type Alea, creerAlea } from '../alea';
 import { melanger, varier } from '../palette';
 import { M, type Teinte, teinte } from './pinceaux';
-import { type Age, type Coiffe, type FicheRole, IDS_ROLES, type Marque, type Objet, type Role, type Sexe, fiche } from './roles';
+import { type Age, type Coiffe, type FicheRole, IDS_ROLES, type Marque, NOUVEAUX_ROLES, type Objet, type Role, type Sexe, fiche } from './roles';
 import { VARIANTES } from './variantes';
 
 /** Qui est cette personne, et à quoi elle ressemble. Tout découle de la description : même graine, même apparence. */
@@ -108,7 +108,8 @@ export function creerApparence(p: Personne): Apparence {
   const costume = !p.civil;
   const tireSexe = corps.suivant();
   const tireAge = corps.suivant();
-  const sexe = p.sexe ?? f.sexe ?? (tireSexe < 0.5 ? 'femme' : 'homme');
+  // Prendre le tablier de la fileuse ne change pas le joueur en femme.
+  const sexe = p.sexe ?? (p.joueur && NOUVEAUX_ROLES.has(p.role) ? 'homme' : f.sexe) ?? (tireSexe < 0.5 ? 'femme' : 'homme');
   const age = p.age ?? f.age ?? (tireAge > 0.88 ? 'vieillard' : 'adulte');
   const femme = sexe === 'femme';
   const enfant = age === 'enfant';
@@ -117,7 +118,7 @@ export function creerApparence(p: Personne): Apparence {
 
   const grandeur = corps.suivant();
   const largeur = corps.suivant();
-  const costaud = ['forgeron', 'bucheron', 'carrier', 'boucher', 'tonnelier', 'chevalier'].includes(p.role) ? 0.07 : 0;
+  const costaud = ['forgeron', 'marechal_ferrant', 'armurier', 'bucheron', 'carrier', 'boucher', 'tonnelier', 'chevalier'].includes(p.role) ? 0.07 : 0;
   const teintPeau = varier(corps.choix(PEAUX), corps, 0.05);
   const teintCheveux = varier(corps.choix(vieux ? GRIS : CHEVEUX), corps, 0.08);
   const [h1, h2, h3] = [corps.suivant(), corps.suivant(), corps.suivant()];
@@ -207,5 +208,5 @@ export function habitant(graine: number): Personne {
   const h = a.suivant();
   if (h < 0.15) return { graine, role: 'enfant', niveau: a.entier(1, 4) };
   if (h < 0.42) return { graine, role: a.choix(['paysan', 'paysanne', 'vieillard', 'servante'] as const), niveau: a.entier(1, 4), civil: true };
-  return { graine, role: a.choix(IDS_ROLES.filter((r) => r !== 'seigneur' && r !== 'enfant')) };
+  return { graine, role: a.choix(IDS_ROLES.filter((r) => r !== 'seigneur' && r !== 'enfant' && !NOUVEAUX_ROLES.has(r))) };
 }

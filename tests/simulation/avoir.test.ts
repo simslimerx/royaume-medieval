@@ -154,9 +154,9 @@ describe('l’avoir total', () => {
 describe('la table des trente niveaux', () => {
   const de = (f: keyof typeof NIVEAUX_OBJETS): string[] => Object.keys(NIVEAUX_OBJETS[f]);
   it('connaît chaque chose des données, et rien d’autre', () => {
-    // Le trône attend le chapitre 7 ; les routes ont laissé la place aux sols peints.
+    // Les routes ont laissé la place aux sols peints.
     const meubles = Object.keys(MEUBLES).filter((id) => !de('meuble').includes(id));
-    expect(meubles).toEqual(['trone']);
+    expect(meubles).toEqual([]);
     expect(de('meuble').filter((id) => !Object.hasOwn(MEUBLES, id))).toEqual([]);
     const poses = [...de('dehors'), ...de('nature'), ...de('cloture')];
     const oublies = [...Object.entries(EXTERIEUR), ...Object.entries(MOBILIER)].filter(([id, f]) => f.categorie !== 'route' && !poses.includes(id)).map(([id]) => id);
@@ -164,7 +164,7 @@ describe('la table des trente niveaux', () => {
     for (const [f, donnees] of [['mur', MURS], ['sol', SOLS], ['toit', TOITS], ['ouverture', OUVERTURES], ['finition', FINITIONS]] as const) expect(de(f).sort(), f).toEqual(Object.keys(donnees).sort());
   });
   it('les meubles vont du niveau 1 au niveau 25, le reste jusqu’à 30', () => {
-    const n = Object.values(NIVEAUX_OBJETS.meuble).map((o) => o.niveau);
+    const n = Object.values(NIVEAUX_OBJETS.meuble).filter((o) => !o.attend).map((o) => o.niveau);
     expect(new Set(n)).toEqual(new Set(Array.from({ length: 25 }, (_, i) => i + 1)));
     for (const l of Object.values(NIVEAUX_OBJETS)) for (const o of Object.values(l)) expect(Number.isInteger(o.niveau) && o.niveau >= 1 && o.niveau <= 30).toBe(true);
   });

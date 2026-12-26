@@ -21,7 +21,7 @@ export interface Passant {
   lieu: 'dehors' | 'halle' | 'dedans';
   maisonId?: string;
   passage?: string;
-  signe?: { besoin: 'faim' | 'froid' | 'sommeil' | 'repos'; grave: boolean };
+  signe?: { besoin: 'faim' | 'soif' | 'froid' | 'sommeil' | 'repos'; grave: boolean };
   /** À la solde du joueur, il peut avoir à se plaindre. */
   contrat?: { plainte?: string };
   /** Le marchand tient étal : centre de sa halte. */

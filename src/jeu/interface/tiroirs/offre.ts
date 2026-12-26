@@ -1,6 +1,5 @@
 import type { Catalogue, EntreeCatalogue } from '../../../catalogue/index';
 import type { EtatJeu } from '../../contrat';
-import { HORS_ECHELLE } from '../../../simulation/mobilier';
 import { estOffert, niveauDesChoses, niveauObjet, sure } from '../lectures';
 
 /**
@@ -24,12 +23,7 @@ export function cleOffre({ source, id }: Pick<EntreeCatalogue, 'source' | 'id'>)
   return `${['cloture', 'nature'].find((f) => niveauObjet(`${f}/${id}`) !== null) ?? 'dehors'}/${id}`;
 }
 export const offreCle = (etat: EtatJeu, cle: string): Offre => (auxNiveaux(etat) ? lire(etat, cle) : TOUT);
-export const offre = (etat: EtatJeu, e: Pick<EntreeCatalogue, 'source' | 'id'>): Offre => {
-  if (!auxNiveaux(etat)) return TOUT;
-  // Absent de l'échelle, les règles le croiraient libre : on ne le montre qu'à qui l'a déjà.
-  if (e.source === 'meuble' && HORS_ECHELLE.includes(e.id)) return { visible: etat.meubles.some((m) => m.type === e.id) || !!etat.simulation!.ranges?.some((r) => r.type === e.id), permis: false };
-  return lire(etat, cleOffre(e));
-};
+export const offre = (etat: EtatJeu, e: Pick<EntreeCatalogue, 'source' | 'id'>): Offre => offreCle(etat, cleOffre(e));
 /** Un plan tout fait ; ceux du joueur sont à lui, on ne les filtre pas. */
 export const planOffert = (etat: EtatJeu, id: string): boolean => offreCle(etat, `structure/${id}`).visible;
 

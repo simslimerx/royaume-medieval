@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { climatPour, generateur } from '../../src/carte';
-import type { EtatJeu } from '../../src/jeu/contrat';
+import type { Cible, EtatJeu } from '../../src/jeu/contrat';
+import { contexte } from '../../src/jeu/interface/actions';
 import { aChercher, chercher } from '../../src/jeu/interface/chercher';
 import { lireMeublePose, lireSorte, ouverture, sortesOffertes, versionsOffertes } from '../../src/jeu/interface/meubler/donnees';
 import { avecMeuble } from '../../src/jeu/interface/meubler/exemple';
@@ -10,11 +11,12 @@ import { sansCaravane } from '../../src/jeu/interface/royaume/exemple';
 import { catalogue } from '../../src/jeu/interface/tiroirs/contenus';
 import { cleOffre, niveauDeFiche, offre, tamiser } from '../../src/jeu/interface/tiroirs/offre';
 import { entreesDe } from '../../src/catalogue/index';
-import { brancherCarte, nouvellePartieCarte } from '../../src/modele';
-import { activerNiveaux, commencer, estOffert, niveauDesChoses, niveauObjet, visibleAuNiveau } from '../../src/simulation';
+import { brancherCarte, carteDe, nouvellePartieCarte } from '../../src/modele';
+import { activerNiveaux, commencer, estOffert, niveauDesChoses, niveauObjet, ouvertesAuNiveau, visibleAuNiveau } from '../../src/simulation';
 import { NIVEAUX_OBJETS } from '../../src/simulation/donnees/niveaux-objets';
-import { HORS_ECHELLE, meublesDuMarchand } from '../../src/simulation/mobilier';
+import { meublesDuMarchand } from '../../src/simulation/mobilier';
 import { ouvrir } from '../../src/simulation/monde';
+import { tracerPiece } from '../modele/outils';
 import { telephone } from './outils';
 
 let eteint: EtatJeu;
@@ -23,7 +25,7 @@ beforeAll(() => {
   brancherCarte(generateur, climatPour);
   const r = commencer(nouvellePartieCarte({ taille: 'petite', graine: 7 }));
   if (!r.ok) throw new Error(r.raison);
-  eteint = allumer(sansCaravane(r.etat), true);
+  eteint = allumer(sansCaravane(r.etat), true, false);
   const n = activerNiveaux(eteint);
   if (!n.ok) throw new Error(n.raison);
   base = n.etat;
@@ -47,14 +49,13 @@ describe('trois niveaux d’avance, dans tous les tiroirs', () => {
       expect(niveauDesChoses(e)).toBe(n);
       const l = offertes(e);
       const ids = new Set(l.map((x) => cleOffre(x)));
-      for (const r of TOUTES) for (const s of sortesDe(r)) for (const x of versionsDe(s)) expect(ids.has(cleOffre(x)), `${n} ${cleOffre(x)}`).toBe(!HORS_ECHELLE.includes(x.id) && visibleAuNiveau(cleOffre(x), n));
+      for (const r of TOUTES) for (const s of sortesDe(r)) for (const x of versionsDe(s)) expect(ids.has(cleOffre(x)), `${n} ${cleOffre(x)}`).toBe(visibleAuNiveau(cleOffre(x), n));
       for (const x of l) expect([cleOffre(x), offre(e, x).permis]).toEqual([cleOffre(x), true]);
     }
     expect(offertes(au(1)).length).toBeLessThan(offertes(au(13)).length);
   });
   it('chaque fiche des tiroirs a un nom que les règles connaissent, et une seule famille', () => {
     for (const r of TOUTES) for (const s of sortesDe(r)) for (const x of versionsDe(s)) {
-      if (HORS_ECHELLE.includes(x.id)) continue;
       expect(niveauObjet(cleOffre(x)), cleOffre(x)).not.toBeNull();
       const [f, id] = cleOffre(x).split('/') as [keyof typeof NIVEAUX_OBJETS, string];
       expect(NIVEAUX_OBJETS[f][id]).toBeDefined();
@@ -74,6 +75,36 @@ describe('trois niveaux d’avance, dans tous les tiroirs', () => {
     const vise = versions[ouverture(versions, 8, (v) => niveauDeFiche(v.entree))]!;
     expect(vise.type).toBe('lit_planches');
     expect(versions.at(-1)!.type).toBe('lit_bois');
+  });
+});
+
+describe('ce qui manquait à l’échelle', () => {
+  it('chaque objet du catalogue a son niveau', () => {
+    const sans = catalogue.sections.flatMap(entreesDe).filter((x) => ['meuble', 'exterieur', 'mobilier', 'mur', 'sol', 'toit', 'ouverture'].includes(x.source) && niveauObjet(cleOffre(x)) === null).map(cleOffre);
+    expect(sans).toEqual([]);
+  });
+  it('le trône est de la haute noblesse, mis de côté : jamais proposé, même au sommet ; qui l’a le garde', () => {
+    const roi = au(30);
+    expect(niveauObjet('meuble/trone')).toBe(30);
+    expect(estOffert(roi, 'meuble/trone')).toEqual({ visible: false, permis: false });
+    expect(estOffert(eteint, 'meuble/trone')).toEqual({ visible: true, permis: true });
+    const pose = { ...roi, meubles: [...roi.meubles, { id: 'tr', type: 'trone', modele: 0, x: 3, y: 3, angle: 0 }] } as EtatJeu;
+    expect(offre(pose, { source: 'meuble', id: 'trone' })).toEqual({ visible: true, permis: false });
+    expect(ouvertesAuNiveau(30).map((o) => o.id)).not.toContain('meuble/trone');
+  });
+  it('« Dupliquer » ne sert pas à copier plus riche que son niveau', () => {
+    const avec = (e: EtatJeu): EtatJeu => ({ ...e, meubles: [...e.meubles, { id: 'x1', type: 'baldaquin', modele: 0, x: 3, y: 3, angle: 0 }, { id: 'x2', type: 'souche', modele: 0, x: 6, y: 3, angle: 0 }], exterieurs: [...e.exterieurs, { id: 'x3', type: 'fontaine', modele: 0, x: 12, y: 3, angle: 0 }], traces: [...e.traces, { id: 'x4', type: 'grille_fer', modele: 0, trace: [{ x: 0, y: 20 }, { x: 5, y: 20 }] }] } as EtatJeu);
+    const copie = (e: EtatJeu, cible: Cible): boolean => { const t = telephone(avec(e)); t.s.selection.choisir(cible); return contexte(t.s).actions.some((a) => a.id === 'dupliquer'); };
+    const cibles: Cible[] = [{ genre: 'meuble', meubleId: 'x1' }, { genre: 'meuble', meubleId: 'x2' }, { genre: 'exterieur', exterieurId: 'x3' }, { genre: 'trace', traceId: 'x4' }];
+    expect(cibles.map((c) => copie(au(1), c))).toEqual([false, true, false, false]);
+    expect(cibles.map((c) => copie(au(30), c))).toEqual([true, true, true, true]);
+    expect(cibles.map((c) => copie(eteint, c))).toEqual([true, true, true, true]);
+  });
+  it('« Rebâtir la même ailleurs » non plus : des murs de pierre attendent le niveau 6', () => {
+    const { depart: d } = carteDe(base)!;
+    const avec = (e: EtatJeu, mur: string): EtatJeu => { const r = tracerPiece(e, { x: d.x + 24, y: d.y + 12 }, { x: d.x + 29, y: d.y + 16 }, { mur, toit: 'chaume', sol: 'bois' }); if (!r.ok) throw new Error(r.raison); return r.etat; };
+    const copie = (e: EtatJeu): boolean => { const t = telephone(e); t.s.selection.choisir({ genre: 'maison', maisonId: e.maisons[0]!.id }); return contexte(t.s).actions.some((a) => a.id === 'dupliquer'); };
+    expect([copie(avec(au(1), 'bois')), copie(avec(au(5), 'pierre')), copie(avec(au(6), 'pierre')), copie(avec(eteint, 'pierre'))]).toEqual([true, false, true, true]);
   });
 });
 
@@ -126,7 +157,9 @@ describe('ce que l’on a déjà', () => {
     expect(chercher(aChercher(t.s), 'baldaquin').map((x) => x.quoi.quoi)).toEqual(['sorte']);
   });
   it('un meuble simple ne propose que ce qui est à portée', () => {
-    const v = lireMeublePose(avecMeuble(au(1), 'lit_planches'), 'essai')!;
+    // Le lit en bois est du niveau 10 : on le voit, et on le pose, à partir du 7.
+    expect(lireMeublePose(avecMeuble(au(6), 'lit_planches'), 'essai')).toMatchObject({ plusRiches: [], tues: true });
+    const v = lireMeublePose(avecMeuble(au(7), 'lit_planches'), 'essai')!;
     expect(v.plusRiches.map((x) => x.type)).toEqual(['lit_bois']);
     expect(v.tues).toBe(false);
   });

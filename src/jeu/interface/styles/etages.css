@@ -1,5 +1,5 @@
-/* La colonne des étages : au bord droit, au-dessus du bouton Moi, sous les annonces. */
-.etages { position: absolute; z-index: 1; right: calc(var(--cote, 0px) + 8px); bottom: calc(var(--bas, 68px) + 74px); display: flex; flex-direction: column; align-items: center; width: 48px; max-height: calc(100% - var(--bas, 68px) - 74px - 196px); padding: 2px; border: 1px solid var(--trait); border-radius: 14px; background: var(--verre); }
+/* La colonne des étages : au bord droit, au-dessus du bouton Moi, sous les annonces ; les pages plein écran, venues après elle, la couvrent. */
+.etages { position: absolute; right: calc(var(--cote, 0px) + 8px); bottom: calc(var(--bas, 68px) + 74px); display: flex; flex-direction: column; align-items: center; width: 48px; max-height: calc(100% - var(--bas, 68px) - 74px - 196px); padding: 2px; border: 1px solid var(--trait); border-radius: 14px; background: var(--verre); }
 .etages[hidden] { display: none; }
 .etages button { flex: none; position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; color: var(--encre); font: 600 16px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 .etages button:disabled { color: color-mix(in srgb, var(--encre) 30%, transparent); }

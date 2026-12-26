@@ -281,6 +281,11 @@ function dessinerBas(c: Scene): void {
     const t: P[] = [[f + 0.004, s.hy - 0.06], [f + 0.004, s.hy + 0.06], [f - 0.03, s.hy + w * 0.68], [0.05, s.hy + w * 0.6], [0.05, s.hy - w * 0.6], [f - 0.03, s.hy - w * 0.68]];
     piece(b, t, a.tablier, 0.4, b.ep * 0.8);
     if (b.net) traits(b, [[f - 0.05, s.hy + 0.05, f - 0.01, s.hy + 0.055], [f - 0.05, s.hy - 0.05, f - 0.01, s.hy - 0.055]], a.tablier.t, 0.01);
+    if (a.marques.has('fendu')) {
+      // Deux pans de cuir, écartés : on voit les chausses entre eux.
+      piece(b, [[f + 0.012, s.hy - 0.028], [f + 0.012, s.hy + 0.028], [f - 0.06, s.hy + 0.012], [0.075, s.hy], [f - 0.06, s.hy - 0.012]], a.bas, 0.2, b.ep * 0.7);
+      points(b, [[0.07, s.hy]], 0.014, M.ferNoir.m);
+    }
     if (a.marques.has('sang')) points(b, [[f - 0.03, 0.03], [f - 0.045, -0.05], [f - 0.02, -0.02]], 0.017, SANG);
   }
 }

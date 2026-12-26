@@ -10,8 +10,8 @@ import { ID_JOUEUR, avancer, gens, inventaire, lireEtages, lireFours, lireRiches
 import type { Simulation } from '../../src/simulation/contrat';
 
 /**
- * Le socle du chapitre 4. Le format passe de 4 à 5 sans que rien se perde ; et tant que tout est éteint, le jeu est EXACTEMENT celui de la
- * version 3.042. Si une correction voulue du chapitre 3 change ces empreintes, on les refait en le disant ; un morceau du chapitre 4, jamais.
+ * Le socle du chapitre 4. Le format passe de 4 à 5 sans que rien se perde ; tout est allumé par défaut depuis l'allumage général, et un pays
+ * peuplé sans le chapitre 4 (`peupler(etat, false)`) reste EXACTEMENT celui de la version 3.042. Si une correction voulue du chapitre 3 change ces empreintes, on les refait en le disant ; un morceau du chapitre 4, jamais.
  * Refaite avec le code de la version corrective (419e015) : l'empreinte de « mine, demeure et cuisinier ». Les trois autres n'ont pas bougé.
  */
 type Brut = Record<string, unknown>;
@@ -40,8 +40,8 @@ function champsNouveaux(e: EtatJeu): string[] {
 }
 beforeAll(() => brancherCarte(generateur, climatPour));
 
-it('tout le chapitre 4 est éteint', () => {
-  expect([NIVEAUX_BRANCHES, ETAGES_BRANCHES, FOURS_BRANCHES, SOIF_BRANCHEE, METIERS_BRANCHES, SENTIERS_BRANCHES]).toEqual(Array(6).fill(false));
+it('tout le chapitre 4 est allumé', () => {
+  expect([NIVEAUX_BRANCHES, ETAGES_BRANCHES, FOURS_BRANCHES, SOIF_BRANCHEE, METIERS_BRANCHES, SENTIERS_BRANCHES]).toEqual(Array(6).fill(true));
   expect(VERSION_ETAT).toBe(5);
 });
 
@@ -65,10 +65,17 @@ describe.each(parties)('une partie du format 4, %s', (_nom, texte) => {
     for (const [r, q] of Object.entries(i0)) expect(i1[r as keyof typeof i1] ?? 0, r).toBeGreaterThanOrEqual(q! - 1e-6);
     expect(pieces(e)).toBe(pieces(avant));
     expect(e.simulation!.montagne!.creusees).toEqual(avant.simulation!.montagne?.creusees ?? []);
+    // Les six morceaux sont là.
+    expect([lireRichesse, lireEtages, lireFours, lireSoif, lireSentiers].map((f) => f(e) !== null)).toEqual(Array(5).fill(true));
+    expect(champsNouveaux(e)).toEqual(expect.arrayContaining(['simulation.richesse', 'simulation.soif', 'simulation.fours', 'simulation.sentiers', 'simulation.metiersNouveaux', 'montagne.filons']));
     const plusTard = avancer(relire(serialiser(e)).etat, 48);
     expect(plusTard.simulation!.pas).toBe(e.simulation!.pas + 48 * 60);
     expect(gens(plusTard).some((g) => g.id === ID_JOUEUR)).toBe(true);
     expect([plusTard.maisons.length, plusTard.meubles.length]).toEqual([e.maisons.length, e.meubles.length]);
+    expect([lireRichesse, lireEtages, lireFours, lireSoif, lireSentiers].map((f) => f(plusTard) !== null)).toEqual(Array(5).fill(true));
+  });
+  it('sans le chapitre 4, rien de nouveau ne s’y écrit', { timeout: 120_000 }, () => {
+    const plusTard = avancer(peupler(relire(texte).etat, false), 48);
     expect(champsNouveaux(plusTard)).toEqual([]);
     expect([lireRichesse, lireEtages, lireFours, lireSoif, lireSentiers].map((f) => f(plusTard))).toEqual(Array(5).fill(null));
   });
@@ -80,7 +87,7 @@ describe('éteint, c’est la version 3.042 au détail près', () => {
     expect(createHash('sha256').update(JSON.stringify(sansVersion(serialiser(e)))).digest('hex')).toBe(v042.apres48h![nom]);
   });
   it('un pays neuf joué dix jours s’enregistre pareil, sans un seul champ nouveau', { timeout: 120_000 }, () => {
-    const e = avancer(peupler(nouvellePartieCarte({ taille: 'petite', graine: 7 })), 240);
+    const e = avancer(peupler(nouvellePartieCarte({ taille: 'petite', graine: 7 }), false), 240);
     expect(champsNouveaux(e)).toEqual([]);
     expect(sansVersion(serialiser(e))).toEqual(sansVersion(v042.parties['pays neuf, dix jours']!));
   });

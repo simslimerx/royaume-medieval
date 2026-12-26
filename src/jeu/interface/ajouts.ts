@@ -21,19 +21,22 @@ export const ATTELAGE_BRANCHE: boolean = true || allume('attelage');
 /** Mines, carrières et demeures dans la roche. */
 export const MONTAGNE_BRANCHEE: boolean = true || allume('montagne');
 
-// Premier lot du chapitre 4. Tous éteints : chacun s'essaie avec `#allume=<nom>`.
-/** L'avoir, les trente niveaux et les rangs : `#allume=niveaux`. */
-export const NIVEAUX_BRANCHES: boolean = false || allume('niveaux');
-/** Les cinq étages de la mine : `#allume=etages`. */
-export const ETAGES_BRANCHES: boolean = false || allume('etages');
-/** Meules et fours à minerai : `#allume=fours`. */
-export const FOURS_BRANCHES: boolean = false || allume('fours');
-/** La soif, la cruche et l'outre : `#allume=soif`. */
-export const SOIF_BRANCHEE: boolean = false || allume('soif');
-/** Les trente-huit métiers nouveaux, la spécialité et le tablier : `#allume=metiers`. */
-export const METIERS_BRANCHES: boolean = false || allume('metiers');
-/** Les sentiers que les gens tracent dans l'herbe : `#allume=sentiers`. */
-export const SENTIERS_BRANCHES: boolean = false || allume('sentiers');
+/** `#eteins=soif,etages` : un essai regarde le jeu sans ce morceau. Le pays, lui, garde ce qu'il a déjà reçu. */
+const reste = (nom: string): boolean => !(typeof location !== 'undefined' && (/eteins=([\w,]+)/.exec(location.hash)?.[1]?.split(',') ?? []).includes(nom));
+
+// Premier lot du chapitre 4. Tous allumés : chacun s'éteint pour un essai avec `#eteins=<nom>`.
+/** L'avoir, les trente niveaux et les rangs : `#eteins=niveaux`. */
+export const NIVEAUX_BRANCHES: boolean = reste('niveaux');
+/** Les cinq étages de la mine : `#eteins=etages`. */
+export const ETAGES_BRANCHES: boolean = reste('etages');
+/** Meules et fours à minerai : `#eteins=fours`. */
+export const FOURS_BRANCHES: boolean = reste('fours');
+/** La soif, la cruche et l'outre : `#eteins=soif`. */
+export const SOIF_BRANCHEE: boolean = reste('soif');
+/** Les trente-huit métiers nouveaux, la spécialité et le tablier : `#eteins=metiers`. */
+export const METIERS_BRANCHES: boolean = reste('metiers');
+/** Les sentiers que les gens tracent dans l'herbe : `#eteins=sentiers`. */
+export const SENTIERS_BRANCHES: boolean = reste('sentiers');
 
 /** Meubles et objets du dehors sans usage pour le moment : leur notice promettrait ce que le jeu ne fait pas encore. */
 export const CACHES: ReadonlySet<string> = new Set([

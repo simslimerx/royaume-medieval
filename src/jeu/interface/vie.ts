@@ -62,6 +62,7 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
     const remede = remedeDe(s.partie.etat, s.recolte.grave);
     if (!remede) return o.alerte();
     s.changerOutil('agir');
+    s.nouvelleAction();
     if (s.recolte.appliquer(remedier(s.partie.etat, remede)) && !s.message) s.avis(ditRemede(remede));
   }, iconeRoyaume('alerte'), texteAlerte);
   const voirAlerte = h('b', '', 'Voir');

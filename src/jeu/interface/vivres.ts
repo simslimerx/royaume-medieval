@@ -245,7 +245,7 @@ const GRAVITE = { grave: 0, attention: 1, info: 2 } as const;
 export function offresSoif(etat: EtatJeu): Offre[] {
   return [...alertesDeSoif(etat)].sort((a, b) => GRAVITE[a.niveau] - GRAVITE[b.niveau]).flatMap((a): Offre[] => {
     const { remede } = a;
-    const commun = { cle: a.id, texte: a.phrase, soif: true as const, ...(a.ou && { ou: a.ou }) };
+    const commun = { cle: a.id, texte: a.phrase, soif: true as const, ...(a.ou && { ou: a.ou }), ...(a.id === 'eau_absente' && a.niveau === 'info' && { patiente: true as const }) };
     if (remede) return [{ ...commun, bouton: remede.nom, dit: DITS[remede.genre], ordre: (e) => remedier(e, remede), ...(remede.genre === 'annuler_puits' && { refus: 'Laisser faire' }) }];
     return a.id === 'soif_nouvelle' && a.ou ? [{ ...commun, bouton: 'Voir l’eau', refus: 'Compris' }] : [];
   });
@@ -260,6 +260,8 @@ export interface Offre {
   bouton: string;
   ordre?(etat: EtatJeu): ReturnType<typeof ordonner>;
   dit?: string;
+  /** Rien ne presse : elle laisse un nouveau venu bâtir d'abord sa maison. */
+  patiente?: true;
   /** On le montre, grisé : la phrase dit ce qui manque. */
   impossible?: true;
   ou?: { x: number; y: number };

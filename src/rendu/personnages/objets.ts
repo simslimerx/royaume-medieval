@@ -9,9 +9,10 @@ import type { Objet } from './roles';
  *   main     dans la main droite, devant                  gauche   dans la main gauche, devant
  *   bas      au bout du bras droit, le long du corps      bras     à deux mains contre la poitrine
  *   charge   posé sur l'épaule droite                     dos      sur le dos
+ *   bandouliere en travers de l'épaule gauche, mains libres
  *   ceinture au côté gauche       hanche   au côté droit   joug, brouette, semence : à leur façon
  */
-export type Place = 'epaule' | 'droit' | 'main' | 'gauche' | 'bas' | 'bras' | 'charge' | 'dos' | 'ceinture' | 'hanche' | 'joug' | 'brouette' | 'semence';
+export type Place = 'epaule' | 'droit' | 'main' | 'gauche' | 'bas' | 'bras' | 'charge' | 'dos' | 'ceinture' | 'hanche' | 'bandouliere' | 'joug' | 'brouette' | 'semence';
 
 export interface FicheObjet {
   place: Place;
@@ -21,6 +22,13 @@ export interface FicheObjet {
   ombre?: readonly [number, number, number, number, number, number];
 }
 
+const CHAUX = teinte('#f7f4ec', 0.7);
+const CHANVRE = teinte('#dcb96a', 1.2);
+const LAINE = teinte('#f2ead6', 0.8);
+const HERBE_SOMBRE = teinte('#2f5a34');
+const HERBE_PALE = teinte('#86b04a');
+const SAUGE = teinte('#4f9088');
+const FER_VIF = teinte('#b9c0cc', 1.3);
 const FIL = 'rgba(42,26,22,0.6)';
 const SANG = '#b23a33';
 const CRETE = '#d8372c';
@@ -603,6 +611,251 @@ export const OBJETS: Readonly<Record<Objet, FicheObjet>> = {
   },
   outre: { place: 'hanche', dessin: (b) => outre(b, 1) },
   outre_vide: { place: 'hanche', dessin: (b) => outre(b, 0) },
+  // ───────────── Métiers du chapitre 4 : un seul signe chacun, assez gros pour se lire de loin. ─────────────
+  poelon: {
+    place: 'main',
+    dessin(b) {
+      ligne(b, -0.06, 0, 0.1, 0, 0.034, M.manche);
+      piece(b, rond(0.2, 0, 0.125), M.ferNoir, 0.7);
+      piece(b, rond(0.2, 0, 0.09), SOUPE, 0.4, b.ep * 0.6);
+      points(b, [[0.23, 0.03], [0.17, -0.03], [0.2, 0.05]], 0.022, M.orange.c);
+      points(b, [[0.24, -0.03], [0.16, 0.025]], 0.017, M.verdure.c);
+    },
+  },
+  pelle_chaux: {
+    place: 'epaule',
+    ombre: [0, 0, 0.6, 0, 0.08, 1],
+    dessin(b, k) {
+      ligne(b, -0.12 * Math.sign(k || 1), 0, 0.4 * k, 0, 0.034, M.manche);
+      dans(b, 0.4 * k, 0, k < 0 ? Math.PI : 0, () => {
+        piece(b, plaque(0.11, 0, 0.27, 0.25), M.ferNoir, 0.6);
+        piece(b, [[0.22, -0.02], [0.18, 0.09], [0.08, 0.1], [0, 0.05], [0, -0.06], [0.08, -0.1], [0.18, -0.08]], CHAUX, 1, b.ep * 0.6);
+      });
+    },
+  },
+  corde_epaule: {
+    place: 'bandouliere',
+    ombre: [0, -0.02, 0, 0.1, 0.12, 1.2],
+    dessin(b) {
+      // Une glène passée en travers : trois tours, liés devant.
+      for (const [r, y] of [[0.185, 0.02], [0.15, 0.035]] as const) {
+        const o = rond(-0.01, y + 0.02, r * 0.94, r * 1.12, 0, 12);
+        tige(b, [...o, o[0]!, o[1]!], 0.044, CHANVRE, { ep: b.ep * 0.8 });
+      }
+      if (b.net) traits(b, [[0.13, -0.08, 0.17, -0.05], [0.16, 0, 0.18, 0.04], [-0.15, -0.1, -0.18, -0.06], [-0.19, 0, -0.18, 0.05], [0.02, -0.15, -0.03, -0.14]], CHANVRE.t, 0.013);
+      piece(b, plaque(0.12, -0.08, 0.07, 0.085, 0.6), M.cuirNoir, 0.4, b.ep * 0.6);
+    },
+  },
+  fouet: {
+    place: 'main',
+    dessin(b) {
+      dans(b, 0, 0, -0.35, () => {
+        // La lanière part en boucle devant lui, claire sous son cerne.
+        tige(b, [[0.24, 0], [0.35, -0.05], [0.4, -0.18], [0.3, -0.27], [0.18, -0.22], [0.2, -0.12], [0.3, -0.12]], 0.02, M.cuir, { ep: b.ep * 0.8 });
+        ligne(b, -0.13, 0, 0.25, 0, 0.038, M.manchePale);
+        ligne(b, -0.13, 0, -0.03, 0, 0.05, M.rouge);
+      });
+    },
+  },
+  rateau_sel: {
+    place: 'epaule',
+    ombre: [0, 0, 0.6, 0, 0.06, 1],
+    dessin(b, k) {
+      ligne(b, -0.12 * Math.sign(k || 1), 0, 0.54 * k, 0, 0.032, M.manchePale);
+      // Pas de dents : une large planche, blanchie par le sel.
+      dans(b, 0.55 * k, 0, 0, () => {
+        piece(b, plaque(0, 0, 0.09, 0.42), M.aubier, 0.5);
+        piece(b, plaque(0.02, 0, 0.045, 0.38), CHAUX, 0.4, b.ep * 0.4);
+      });
+    },
+  },
+  sac_sel: {
+    place: 'bandouliere',
+    ombre: [-0.1, 0, -0.1, 0, 0.2, 1.1],
+    dessin(b) {
+      piece(b, [[0.12, 0.02], [0.08, 0.1], [-0.06, 0.12], [-0.19, 0.08], [-0.21, -0.03], [-0.13, -0.11], [0.03, -0.11], [0.11, -0.05]], CHAUX, 1);
+      piece(b, [[0.11, 0.02], [0.18, 0.055], [0.2, 0], [0.17, -0.04]], CHAUX, 0.8, b.ep * 0.8);
+      traits(b, [[0.115, -0.035, 0.125, 0.055]], '#3f6f94', 0.026);
+    },
+  },
+  echeveau: {
+    place: 'hanche',
+    ombre: [0, 0, 0, 0, 0.2, 0.7],
+    dessin(b) {
+      const o = rond(-0.01, 0.03, 0.13, 0.1, 0.1, 12);
+      tige(b, [...o, o[0]!, o[1]!], 0.062, CHANVRE);
+      if (b.net) for (const q of [0.62, 1.12]) traits(b, [rond(-0.01, 0.03, 0.12 * q + 0.02, 0.09 * q + 0.015, 0.1, 10).flatMap(([x, y]) => [x, y])], CHANVRE.t, 0.009);
+      piece(b, plaque(0.11, 0.02, 0.06, 0.09, 0.2), M.rayure, 0.5, b.ep * 0.6);
+      tige(b, [[-0.13, 0.05], [-0.22, 0.07], [-0.26, 0.03]], 0.026, CHANVRE, { ep: b.ep * 0.7 });
+    },
+  },
+  quenouille: {
+    place: 'gauche',
+    ombre: [0.1, 0, 0.32, -0.06, 0.12, 1.2],
+    dessin(b) {
+      dans(b, 0, 0, -0.35, () => {
+        ligne(b, -0.13, 0, 0.44, 0, 0.026, M.manche);
+        piece(b, [[0.44, 0], [0.38, 0.07], [0.26, 0.1], [0.14, 0.06], [0.11, 0], [0.14, -0.06], [0.26, -0.1], [0.38, -0.07]], LAINE, 1);
+        traits(b, [[0.16, -0.05, 0.22, 0.085], [0.27, -0.09, 0.33, 0.08]], '#b0503a', 0.022);
+      });
+    },
+  },
+  fuseau: {
+    place: 'main',
+    dessin(b) {
+      traits(b, [[0.06, 0, 0.12, -0.2, 0.16, -0.38]], ENCRE, 0.02);
+      traits(b, [[0.06, 0, 0.12, -0.2, 0.16, -0.38]], LAINE.c, 0.011);
+      ligne(b, -0.04, 0, 0.15, 0, 0.018, M.manche);
+      piece(b, rond(0.07, 0, 0.06, 0.042), LAINE, 0.9, b.ep * 0.8);
+      piece(b, rond(0.13, 0, 0.02, 0.045), M.cuir, 0.6, b.ep * 0.6);
+    },
+  },
+  herbes: {
+    place: 'gauche',
+    ombre: [0.05, 0, 0.05, 0, 0.3, 0.7],
+    dessin(b) {
+      dans(b, 0.05, -0.02, 0, () => {
+        osier(b, 0.145, 0.17, HERBE_SOMBRE);
+        for (const [x, y, a] of [[0.06, -0.09, -0.5], [0.1, 0.02, 0.1], [0.05, 0.1, 0.7], [-0.06, -0.06, 2.6], [-0.07, 0.07, 3.6]] as const) piece(b, rond(x, y, 0.075, 0.032, a), HERBE_PALE, 0.8, b.ep * 0.7);
+        points(b, [[0.03, -0.03], [-0.02, 0.05], [0.09, 0.07]], 0.024, '#a878d8');
+        points(b, [[-0.02, -0.09], [0.07, -0.02]], 0.021, '#f4dc6a');
+      });
+    },
+  },
+  serpette: {
+    place: 'main',
+    dessin(b) {
+      ligne(b, -0.05, 0, 0.07, 0, 0.036, M.manche);
+      piece(b, [[0.06, 0.02], [0.17, 0.035], [0.25, -0.02], [0.24, -0.11], [0.19, -0.13], [0.2, -0.05], [0.15, -0.01], [0.06, -0.02]], M.fer, 0.8);
+    },
+  },
+  registre: {
+    place: 'gauche',
+    ombre: [-0.08, 0.02, 0.06, 0.02, 0.2, 0.9],
+    dessin(b) {
+      // Tenu sous le bras : le plat, le dos, les fermoirs, la tranche claire.
+      dans(b, -0.06, 0.01, 0.12, () => {
+        piece(b, plaque(0, -0.015, 0.3, 0.19), M.papier, 0.3);
+        piece(b, plaque(0, 0.012, 0.31, 0.17), M.rougeGarde, 0.5);
+        traits(b, [[-0.08, -0.06, -0.08, 0.085], [0.08, -0.06, 0.08, 0.085]], M.or.m, 0.024);
+        piece(b, plaque(0, 0.012, 0.07, 0.06, 0.785), M.or, 0.7, b.ep * 0.5);
+      });
+    },
+  },
+  cles: {
+    place: 'hanche',
+    dessin(b) {
+      const o = rond(-0.01, 0.02, 0.055, 0.055, 0, 10);
+      for (const [x, y, a] of [[-0.05, 0.06, 2.3], [0, 0.075, 1.5], [0.05, 0.06, 0.75]] as const) dans(b, x, y, a, () => {
+        tige(b, [[0, 0], [0.12, 0]], 0.024, M.or, { ep: b.ep * 0.8 });
+        tige(b, [[0.1, 0], [0.1, 0.035]], 0.022, M.or, { ep: b.ep * 0.7 });
+      });
+      tige(b, [...o, o[0]!, o[1]!], 0.02, M.or, { ep: b.ep * 0.8 });
+    },
+  },
+  moule_briques: {
+    place: 'bras',
+    ombre: [0.08, -0.06, 0.08, 0.06, 0.3, 0.9],
+    dessin(b) {
+      piece(b, plaque(0.08, 0, 0.27, 0.48), M.manchePale, 0.5);
+      for (const y of [-0.145, 0, 0.145]) piece(b, plaque(0.08, y, 0.19, 0.115), y ? BRIQUE : BRIQUE2, 0.5, b.ep * 0.8);
+      for (const y of [-0.27, 0.27]) ligne(b, 0.08, y * 0.86, 0.08, y, 0.04, M.manche);
+    },
+  },
+  brouette_terre: {
+    place: 'brouette',
+    ombre: [0.1, 0, 0.45, 0, 0.36, 0.4],
+    dessin: (b) => dans(b, -0.02, 0, 0, () => {
+      for (const s of [-1, 1]) ligne(b, -0.1, s * 0.2, 0.5, s * 0.09, 0.036, M.manche);
+      piece(b, plaque(0.55, 0, 0.18, 0.05), M.ferNoir, 0.6);
+      piece(b, [[0.52, -0.11], [0.52, 0.11], [0.3, 0.2], [0.08, 0.2], [0.08, -0.2], [0.3, -0.2]], M.manche, 0.4);
+      piece(b, [[0.49, 0], [0.44, 0.1], [0.28, 0.16], [0.12, 0.15], [0.09, 0], [0.13, -0.16], [0.29, -0.15], [0.45, -0.09]], M.terre, 1);
+      points(b, [[0.2, 0.08], [0.33, 0.07], [0.4, -0.03], [0.17, -0.06]], 0.022, M.terre.a);
+      // La pelle large, jetée en travers du tas.
+      dans(b, 0.17, 0.19, -0.95, () => {
+        ligne(b, -0.06, 0, 0.26, 0, 0.03, M.manchePale);
+        piece(b, [[0.45, 0], [0.4, 0.075], [0.25, 0.085], [0.24, -0.085], [0.4, -0.075]], M.fer, 0.8);
+      });
+    }),
+  },
+  fer_cheval: {
+    // À gauche : le marteau pend à droite.
+    place: 'ceinture',
+    dessin(b) {
+      dans(b, 0, -0.045, 0.25, () => {
+        piece(b, [[-0.1, -0.12], [0.02, -0.135], [0.11, -0.085], [0.135, 0], [0.11, 0.085], [0.02, 0.135], [-0.1, 0.12], [-0.1, 0.06], [0, 0.07], [0.055, 0.04], [0.065, 0], [0.055, -0.04], [0, -0.07], [-0.1, -0.06]], FER_VIF, 0.8);
+        points(b, [[-0.03, -0.098], [0.06, -0.078], [0.098, 0], [0.06, 0.078], [-0.03, 0.098]], 0.012, ENCRE);
+      });
+    },
+  },
+  roue: {
+    place: 'bras',
+    ombre: [0.1, 0, 0.1, 0, 0.42, 0.9],
+    dessin(b) {
+      dans(b, 0.1, 0, 0.2, () => {
+        for (let i = 0; i < 4; i++) {
+          const a = (i * Math.PI) / 4;
+          ligne(b, -0.17 * Math.cos(a), -0.17 * Math.sin(a), 0.17 * Math.cos(a), 0.17 * Math.sin(a), 0.03, M.manchePale);
+        }
+        const o = rond(0, 0, 0.185, 0.185, 0, 14);
+        tige(b, [...o, o[0]!, o[1]!], 0.05, M.aubier);
+        piece(b, rond(0, 0, 0.055), M.manche, 0.8);
+        points(b, [[0, 0]], 0.02, ENCRE);
+      });
+    },
+  },
+  collier: {
+    place: 'bras',
+    ombre: [0.1, -0.05, 0.1, 0.05, 0.32, 0.9],
+    dessin(b) {
+      // Collier de cheval : un boudin en goutte, ses attelles de bois, ses deux anneaux.
+      const o: P[] = [[0.27, 0], [0.2, 0.1], [0.06, 0.155], [-0.05, 0.1], [-0.08, 0], [-0.05, -0.1], [0.06, -0.155], [0.2, -0.1]];
+      dans(b, 0.05, 0, 0, () => {
+        tige(b, [...o, o[0]!, o[1]!], 0.085, M.cuir);
+        tige(b, [[0.24, 0.05], [0.13, 0.13], [0, 0.135]], 0.026, M.or, { ep: b.ep * 0.6 });
+        tige(b, [[0.24, -0.05], [0.13, -0.13], [0, -0.135]], 0.026, M.or, { ep: b.ep * 0.6 });
+        points(b, [[0.07, 0.165], [0.07, -0.165]], 0.026, M.fer.c);
+      });
+      // L'alêne, dans la main droite.
+      dans(b, 0.03, 0.19, 0.5, () => {
+        ligne(b, 0.02, 0, 0.13, 0, 0.012, M.fer);
+        piece(b, rond(0, 0, 0.04, 0.026), M.manchePale, 0.8, b.ep * 0.7);
+      });
+    },
+  },
+  gantelet: {
+    place: 'gauche',
+    ombre: [0, 0, 0.12, 0, 0.16, 0.9],
+    dessin(b) {
+      // Manchette évasée, puis les lames des doigts.
+      piece(b, [[-0.11, -0.095], [-0.02, -0.055], [0.02, -0.06], [0.02, 0.06], [-0.02, 0.055], [-0.11, 0.095]], FER_VIF, 0.8);
+      piece(b, plaque(0.06, 0, 0.11, 0.135), FER_VIF, 0.9);
+      for (const [y, l] of [[-0.05, 0.1], [-0.017, 0.125], [0.017, 0.12], [0.05, 0.095]] as const) ligne(b, 0.12, y, 0.12 + l, y * 1.25, 0.03, FER_VIF);
+      ligne(b, 0.03, 0.07, 0.12, 0.125, 0.032, FER_VIF);
+      traits(b, [[-0.085, -0.065, -0.085, 0.065]], M.or.m, 0.022);
+      if (b.net) traits(b, [[0.03, -0.055, 0.03, 0.055], [0.07, -0.06, 0.07, 0.06]], M.ferNoir.m, 0.011);
+    },
+  },
+  besace: {
+    place: 'hanche',
+    ombre: [-0.02, 0.05, -0.02, 0.05, 0.2, 0.7],
+    dessin(b) {
+      tige(b, [[0.07, 0], [0.11, -0.14], [0.02, -0.3], [-0.1, -0.38]], 0.032, M.lin, { ep: b.ep * 0.8 });
+      piece(b, plaque(-0.03, 0.05, 0.25, 0.15, 0.05), M.lin, 0.9);
+      piece(b, [[0.09, -0.02], [0.09, 0.05], [-0.03, 0.085], [-0.15, 0.05], [-0.15, -0.02]], SAUGE, 0.6, b.ep * 0.7);
+      points(b, [[-0.03, 0.065]], 0.017, M.manche.m);
+    },
+  },
+  bandes: {
+    place: 'gauche',
+    dessin(b) {
+      // Un rouleau de toile, et sa bande qui pend.
+      piece(b, [[0.06, 0.03], [0.13, 0.06], [0.2, 0.02], [0.27, 0.05], [0.28, 0], [0.2, -0.04], [0.13, 0], [0.06, -0.03]], CHAUX, 0.4, b.ep * 0.8);
+      piece(b, rond(0.02, 0, 0.082), CHAUX, 0.9);
+      if (b.net) for (const r of [0.052, 0.026]) traits(b, [rond(0.02, 0, r, r, 0, 9).flatMap(([x, y]) => [x, y])], M.lin.t, 0.01);
+      points(b, [[0.02, 0]], 0.013, ENCRE);
+    },
+  },
   lettre: {
     place: 'main',
     dessin(b) {
@@ -869,6 +1122,7 @@ export const PLACES: Readonly<Record<Place, { x: number; y: number; a: number; e
   dos: { x: -0.2, y: 0, a: 0, etage: 'dos' },
   ceinture: { x: 0.03, y: -0.25, a: 0, etage: 'devant' },
   hanche: { x: -0.05, y: 0.265, a: -0.1, etage: 'devant' },
+  bandouliere: { x: -0.02, y: -0.13, a: 0, etage: 'epaule' },
   joug: { x: 0, y: 0, a: 0, etage: 'epaule', g: [0.09, -0.38, 0.03], d: [0.09, 0.38, 0.03] },
   brouette: { x: 0.14, y: 0, a: 0, etage: 'bas', g: [0.1, -0.2, 0.02], d: [0.1, 0.2, 0.02] },
   semence: { x: 0.14, y: -0.17, a: 0.2, etage: 'devant', g: [0.2, -0.23, 0.07] },

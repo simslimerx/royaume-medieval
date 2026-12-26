@@ -23,10 +23,10 @@ const CHAPITRE_4: readonly Morceau[] = [
   [SENTIERS_BRANCHES, activerSentiers],
   [NIVEAUX_BRANCHES, activerNiveaux],
 ];
-/** Ce qui est branché s'ajoute au pays, sans rien lui enlever ; un morceau qui refuse laisse le pays comme il était. `tout` : ceux du chapitre 3, éteints compris, pour les essais. */
-export function allumer(etat: EtatJeu, tout = false): EtatJeu {
+/** Ce qui est branché s'ajoute au pays, sans rien lui enlever ; un morceau qui refuse laisse le pays comme il était. Pour les essais, `tout` : ceux du chapitre 3, éteints compris ; `chapitre4` faux : le pays comme avant le chapitre 4. */
+export function allumer(etat: EtatJeu, tout = false, chapitre4 = true): EtatJeu {
   let e = etat;
-  for (const [branche, activer] of [...MORCEAUX.map(([b, f]): Morceau => [b || tout, f]), ...CHAPITRE_4]) if (branche) {
+  for (const [branche, activer] of [...MORCEAUX.map(([b, f]): Morceau => [b || tout, f]), ...(chapitre4 ? CHAPITRE_4 : [])]) if (branche) {
     const r = activer(e);
     if (r.ok) e = r.etat;
   }
@@ -34,12 +34,12 @@ export function allumer(etat: EtatJeu, tout = false): EtatJeu {
 }
 
 /** Le personnage du joueur entre dans le pays, neuf ou ancien, et tout tourne : récolte, chantiers, besoins, lettres. Sans effet s'il y vit déjà. Un peu long sur un grand pays : derrière l'écran d'attente. */
-export function peupler(etat: EtatJeu): EtatJeu {
+export function peupler(etat: EtatJeu, chapitre4 = true): EtatJeu {
   const r = commencer(etat);
   if (!r.ok) return etat;
   // Journaliers, marchand ambulant et babillard : tout le chapitre 3 tourne.
   const v = activerVisiteurs(r.etat);
-  const complet = allumer(v.ok ? v.etat : r.etat);
+  const complet = allumer(v.ok ? v.etat : r.etat, false, chapitre4);
   preparerMarche(complet);
   return complet;
 }

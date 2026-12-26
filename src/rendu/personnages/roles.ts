@@ -1,5 +1,5 @@
 /**
- * Les soixante rôles du bourg. Une fiche ne dit que ce qui rend le rôle reconnaissable du dessus : la coiffe,
+ * Les soixante-seize rôles du bourg : les soixante premiers, puis les seize métiers du chapitre 4 (`NOUVEAUX_ROLES`). Une fiche ne dit que ce qui rend le rôle reconnaissable du dessus : la coiffe,
  * la silhouette, ce qu'il porte. Peau, cheveux, carrure et nuances viennent de la graine (`apparence.ts`).
  */
 export type Sexe = 'homme' | 'femme';
@@ -17,10 +17,14 @@ export type Objet =
   | 'pains' | 'couperet' | 'chopes' | 'marmite' | 'poissons' | 'bourse' | 'lettre' | 'luth' | 'bol' | 'epee' | 'ecu' | 'parchemin' | 'livre' | 'plume' | 'fioles' | 'linge' | 'cerceau' | 'arc' | 'eventail' | 'chapelet'
   | 'hotte_raisin' | 'hotte_charbon' | 'hotte_minerai' | 'ballot' | 'colportage' | 'carquois'
   | 'chevron' | 'plat' | 'pelle' | 'lapin' | 'bourriche' | 'seau_vide' | 'outre' | 'outre_vide'
+  | 'poelon' | 'pelle_chaux' | 'corde_epaule' | 'fouet' | 'rateau_sel' | 'sac_sel' | 'echeveau' | 'quenouille' | 'fuseau' | 'herbes' | 'serpette' | 'registre' | 'cles'
+  | 'moule_briques' | 'brouette_terre' | 'fer_cheval' | 'roue' | 'collier' | 'gantelet' | 'besace' | 'bandes'
   | 'lanterne' | 'torche';
 
 export type Marque =
-  | 'nu' | 'bretelles' | 'corde' | 'etole' | 'croix' | 'farine' | 'suie' | 'sang' | 'mailles' | 'plates' | 'livree' | 'rayures' | 'losanges' | 'sacoche' | 'metre' | 'chaine' | 'hermine' | 'plumet' | 'coquille' | 'guimpe' | 'haillons' | 'poussiere' | 'echarpe' | 'epaulieres';
+  | 'nu' | 'bretelles' | 'corde' | 'etole' | 'croix' | 'farine' | 'suie' | 'sang' | 'mailles' | 'plates' | 'livree' | 'rayures' | 'losanges' | 'sacoche' | 'metre' | 'chaine' | 'hermine' | 'plumet' | 'coquille' | 'guimpe' | 'haillons' | 'poussiere' | 'echarpe' | 'epaulieres'
+  /** Tablier fendu au milieu, pour tenir un sabot entre les genoux. */
+  | 'fendu';
 
 export type Famille = 'La terre' | 'La forêt et la pierre' | 'Le bâtiment' | "L'atelier" | 'La bouche' | 'Le commerce et la route' | "L'ordre et le savoir" | 'La maison' | 'Les rangs';
 
@@ -126,8 +130,29 @@ export const ROLES = {
   dame: { nom: 'Dame', famille: 'Les rangs', niveau: 8, sexe: 'femme', coiffe: 'touret', coiffeC: '#a83a72', haut: '#a83a72', cape: '#6b2a66', fourrure: 'claire', marques: ['chaine'], objets: ['eventail'] },
   noble: { nom: 'Noble', famille: 'Les rangs', niveau: 8, sexe: 'homme', coiffe: 'beret', coiffeC: '#1f3f86', ruban: '#f7f0df', haut: '#3a5fa8', cape: '#1f3f86', fourrure: 'claire', marques: ['chaine', 'plumet'], objets: ['epee'] },
   seigneur: { nom: 'Seigneur', famille: 'Les rangs', niveau: 9, sexe: 'homme', coiffe: 'couronne', coiffeC: '#a01c2c', haut: '#a01c2c', cape: '#a01c2c', fourrure: 'claire', robe: true, marques: ['chaine', 'hermine'], objets: ['epee'] },
+
+  // Chapitre 4. Même nom que le métier. Tous ont un tablier : c'est lui que porte le joueur, sans l'accessoire.
+  cuisinier: { nom: 'Cuisinier', famille: 'La bouche', niveau: 3, sexe: 'homme', coiffe: 'toque', coiffeC: '#f7f1e3', haut: '#8a3f58', tablier: '#f3ecdc', marques: ['nu'], objets: ['poelon'], travail: 'cuisiner' },
+  chaufournier: { nom: 'Chaufournier', famille: 'La forêt et la pierre', niveau: 2, sexe: 'homme', coiffe: 'bandeau', coiffeC: '#f1ede2', haut: '#7d8794', bas: '#cfc9bd', tablier: '#f6f3ea', marques: ['farine'], objets: ['pelle_chaux'], travail: 'becher' },
+  puisatier: { nom: 'Puisatier', famille: 'Le bâtiment', niveau: 2, sexe: 'homme', coiffe: 'bonnet', coiffeC: '#2f5f7d', haut: '#4a7f94', bas: '#5b5148', tablier: '#6d5a48', objets: ['corde_epaule', 'seau'], travail: 'becher' },
+  charretier: { nom: 'Charretier', famille: 'Le commerce et la route', niveau: 2, sexe: 'homme', coiffe: 'feutre', coiffeC: '#5b4030', ruban: '#d9a640', haut: '#3f63a0', robe: true, tablier: '#c9b48a', objets: ['fouet'] },
+  saunier: { nom: 'Saunier', famille: 'La bouche', niveau: 2, sexe: 'homme', coiffe: 'paille', ruban: '#f3ecdc', haut: '#a9cbd6', bas: '#e6dcc4', tablier: '#5f93a8', marques: ['nu'], objets: ['rateau_sel', 'sac_sel'], travail: 'becher' },
+  cordier: { nom: 'Cordier', famille: "L'atelier", niveau: 2, sexe: 'homme', coiffe: 'bandeau', coiffeC: '#d9b25a', haut: '#76506f', tablier: '#c9ab76', objets: ['echeveau'], travail: 'tisser' },
+  fileuse: { nom: 'Fileuse', famille: "L'atelier", niveau: 2, sexe: 'femme', coiffe: 'coiffe', coiffeC: LIN, haut: '#8a5f9a', tablier: '#d3dfe6', objets: ['quenouille', 'fuseau'], travail: 'tisser' },
+  herboriste: { nom: 'Herboriste', famille: "L'ordre et le savoir", niveau: 3, sexe: 'homme', coiffe: 'capuchon', coiffeC: '#3f5a48', haut: '#6f5a86', tablier: '#a9b58a', objets: ['herbes', 'serpette'], travail: 'cueillir' },
+  intendant: { nom: 'Intendant', famille: "L'ordre et le savoir", niveau: 5, sexe: 'homme', coiffe: 'chaperon', coiffeC: '#a5772f', haut: '#2f3f63', robe: true, tablier: '#5a4a3c', objets: ['registre', 'cles'] },
+
+  tuilier: { nom: 'Tuilier briquetier', famille: "L'atelier", niveau: 2, sexe: 'homme', coiffe: 'calotte', coiffeC: '#b5452c', haut: '#dccba2', tablier: '#b5452c', marques: ['nu'], objets: ['moule_briques'] },
+  terrassier: { nom: 'Terrassier', famille: 'Le bâtiment', niveau: 1, sexe: 'homme', coiffe: 'bonnet', coiffeC: '#c98a3a', haut: '#c7b48c', bas: '#6d5138', tablier: '#6d5138', marques: ['nu', 'bretelles'], objets: ['brouette_terre'], travail: 'becher' },
+  marechal_ferrant: { nom: 'Maréchal-ferrant', famille: "L'atelier", niveau: 3, sexe: 'homme', coiffe: 'calotte', coiffeC: '#8f3f2c', haut: '#d8c8a2', tablier: '#9b6236', marques: ['nu', 'fendu'], objets: ['marteau', 'fer_cheval'], travail: 'marteler' },
+  charron: { nom: 'Charron', famille: "L'atelier", niveau: 3, sexe: 'homme', coiffe: 'bonnet', coiffeC: '#a8432f', haut: '#4f7a78', tablier: '#c08a4a', objets: ['roue'], travail: 'marteler' },
+  bourrelier: { nom: 'Bourrelier sellier', famille: "L'atelier", niveau: 3, sexe: 'homme', coiffe: 'beret', coiffeC: '#3f5480', haut: '#50688f', tablier: '#a5652f', objets: ['collier'] },
+  armurier: { nom: 'Armurier', famille: "L'atelier", niveau: 5, sexe: 'homme', coiffe: 'bandeau', coiffeC: '#c23f35', haut: '#8b909a', tablier: '#322c33', marques: ['nu'], objets: ['marteau', 'gantelet'], travail: 'marteler' },
+  soigneur: { nom: 'Soigneur', famille: "L'ordre et le savoir", niveau: 3, sexe: 'homme', coiffe: 'calotte', coiffeC: LIN, haut: '#4f9088', tablier: LIN, objets: ['besace', 'bandes'] },
 } as const satisfies Record<string, FicheRole>;
 
 export type Role = keyof typeof ROLES;
 export const IDS_ROLES = Object.keys(ROLES) as Role[];
+/** Les métiers venus au chapitre 4. À part : le hasard des habitants (`habitant`) ne tire que parmi les soixante premiers, pour ne changer personne. */
+export const NOUVEAUX_ROLES: ReadonlySet<Role> = new Set<Role>(['cuisinier', 'chaufournier', 'puisatier', 'charretier', 'saunier', 'cordier', 'fileuse', 'herboriste', 'intendant', 'tuilier', 'terrassier', 'marechal_ferrant', 'charron', 'bourrelier', 'armurier', 'soigneur']);
 export const fiche = (role: Role): FicheRole => ROLES[role];

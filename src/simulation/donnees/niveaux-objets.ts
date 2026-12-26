@@ -2,18 +2,22 @@
  * Le niveau de richesse, de 1 à 30, de chaque chose qui se pose, se bâtit ou s'emploie : l'annexe de `docs/CONCEPTION-RICHESSE.md`. Aucune
  * logique ici. Il s'ajoute à l'ancien niveau de 1 à 9 des fiches, qui reste pour les recettes et les métiers.
  * `libre` : sert à vivre, donc toujours montré et toujours permis ; son niveau n'est qu'un conseil.
+ * `attend` : mis de côté jusqu'à une décision du créateur. Jamais proposé, à aucun niveau ; qui l'a déjà le garde.
  */
 export type FamilleObjet = 'meuble' | 'dehors' | 'cloture' | 'outil' | 'bete' | 'nature' | 'culture' | 'plat' | 'mur' | 'sol' | 'toit' | 'ouverture' | 'finition' | 'garniture' | 'prestige' | 'matiere' | 'bijou' | 'structure';
 export interface NiveauObjet {
   readonly nom: string;
   readonly niveau: number;
   readonly libre?: true;
+  readonly attend?: true;
 }
 const libre = (nom: string, niveau: number): NiveauObjet => ({ nom, niveau, libre: true });
 const des = (nom: string, niveau: number): NiveauObjet => ({ nom, niveau });
 
 export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<string, NiveauObjet>>>> = {
   meuble: {
+    // Le siège du sommet de la haute noblesse, mis de côté jusqu'au chapitre 7 (`docs/CONCEPTION-RICHESSE.md`).
+    trone: { nom: 'Trône', niveau: 30, attend: true },
     souche: libre('Souche', 1), billot: libre('Billot de cuisine', 1), foyer: libre('Foyer', 1), paillasse: libre('Paillasse', 1),
     buche: libre('Bûche', 2), bougie: libre('Bougie', 2), chat: libre('Chat', 2), tablette: libre('Tablette', 2), sechoir_herbes: libre('Séchoir à herbes', 2), panier: libre('Panier', 2),
     pot_cache: libre('Pot de terre caché', 3), sacs_grain: libre('Sacs de grain', 3), cruche_bols: libre('Cruche et bols', 3), seau: libre('Seau', 3), ecritoire: libre('Écritoire', 3),
@@ -27,7 +31,7 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     torche: libre('Torche', 7), banc: libre('Banc', 7), saloir: libre('Saloir', 7), ratelier_outils: libre('Râtelier à outils', 7), tapis: libre('Tapis', 7),
     vase_fleurs: libre('Vase de fleurs', 8), lanterne: libre('Lanterne', 8), cassette: libre('Cassette ferrée', 8), etabli_cuisine: libre('Plan de travail à étagère', 8), bureau_simple: libre('Bureau simple', 8), four_pain: libre('Four à pain', 8),
     chaise: libre('Chaise', 9), garde_feu: libre('Garde-feu de fer', 9), etagere: libre('Étagère', 9), table_bois: libre('Table en bois', 9), casier_vin: des('Casier à vin', 9),
-    cage_oiseau: des('Cage à oiseau', 10), trophee_chasse: des('Trophée de chasse', 10), baquet: libre('Baquet', 10), comptoir_cuisine: des('Comptoir à tiroirs', 10), lit_bois: libre('Lit en bois', 10),
+    cage_oiseau: des('Cage à oiseau', 10), trophee_chasse: des('Trophée de chasse', 10), baquet: libre('Baquet', 10), comptoir_cuisine: des('Comptoir à tiroirs', 10), lit_bois: des('Lit en bois', 10),
     mortier_bronze: des('Mortier de bronze', 11), pichets_etain: des('Pichets d’étain', 11), table_ciree: des('Table cirée', 11), garde_manger: des('Garde-manger', 11), comptoir: des('Comptoir', 11),
     chandelier: des('Chandelier', 12), chaudron_cuivre: des('Chaudron de cuivre', 12), baignoire_bois: des('Baignoire en bois', 12), armoire: des('Armoire', 12), four_double: des('Four double', 12),
     banc_coussins: des('Banc à coussins', 13), coffre_serrure: des('Coffre à serrure', 13), coffre_grain: des('Maie à grain', 13), evier_gres: des('Évier de grès', 13), buffet: des('Buffet', 13), fourneau_brique: des('Fourneau de brique', 13),
@@ -150,7 +154,7 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
   mur: {
     torchis: libre('Murs de torchis', 1), bois: libre('Murs de bois', 1),
     colombages: libre('Murs à colombages', 7),
-    pierre: libre('Murs de pierre', 9),
+    pierre: des('Murs de pierre', 9),
     brique: des('Murs de brique', 16),
     pierre_taille: des('Murs de pierre de taille', 19),
     marbre: des('Murs de marbre', 27),
@@ -253,7 +257,8 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     poteaux: libre('Poteaux et toit sans murs', 6),
     pont_bois: libre('Pont de bois', 7),
     chaumiere_double: libre('Chaumière de deux pièces', 9),
-    maison_artisan: libre('Maison d’artisan en L', 12),
+    // Des murs de pierre et un lit en bois : elle suit la même règle qu'eux.
+    maison_artisan: des('Maison d’artisan en L', 12),
     pont_pierre: libre('Pont de pierre', 13),
     tour_octogonale: des('Petite tour octogonale', 20),
   },

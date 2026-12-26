@@ -106,6 +106,8 @@ export class Recolte {
   repondreOffre(oui: boolean): void {
     const { offre } = this;
     if (!offre) return;
+    // La bulle d'avant n'a plus lieu d'être : sinon la confirmation ne se dirait pas.
+    if (oui) this.s.nouvelleAction();
     if (oui && offre.ordre && this.appliquer(offre.ordre(this.etat)) && offre.dit && !this.s.message) this.s.avis(offre.dit);
     // Ce qui se lit dans une page ne se redit pas tant que cela dure.
     this.remises.set(offre.cle, offre.page ? Infinity : this.heure);
@@ -118,7 +120,9 @@ export class Recolte {
     for (const [cle, quand] of this.remises) if (quand === Infinity && !liste.some((a) => a.id === cle)) this.remises.delete(cle);
     const offres: NonNullable<Recolte['offre']>[] = [...offreOutil(liste.find((a) => a.action), this.etat), ...offresVivres(this.etat), ...offreReparer(liste.find((a) => a.id.startsWith('reparer:')), this.etat), ...(range ? [{ cle: 'tout_ranger', texte: range.phrase, bouton: 'Tout ranger', dit: 'Ton personnage va tout rentrer.', ordre: (e: EtatJeu) => ordonner(e, ID_JOUEUR, { genre: 'ranger' }) }] : []),
       ...liste.filter((a) => AU_RANG.test(a.id)).map((a) => ({ cle: a.id, texte: a.phrase, bouton: 'Voir', page: 'Mon rang' as const }))];
-    const o = offres.find((x) => this.heure - (this.remises.get(x.cle) ?? -Infinity) > REDIRE) ?? null;
+    // Ses premiers jours : la maison d'abord. Une chose à la fois.
+    const debute = debuts(this.etat)?.[0]?.fait === false;
+    const o = offres.find((x) => !(debute && x.patiente) && this.heure - (this.remises.get(x.cle) ?? -Infinity) > REDIRE) ?? null;
     if (o?.cle === this.offre?.cle && o?.texte === this.offre?.texte) return;
     this.offre = o;
     this.s.version++;
@@ -129,6 +133,7 @@ export class Recolte {
     const { pointage: d } = this;
     if (!d) return;
     // Un refus laisse choisir un autre endroit.
+    this.s.nouvelleAction();
     if (this.appliquer(d.faire(this.etat, p))) {
       this.pointage = null;
       if (!this.s.message) this.s.avis(d.dit);

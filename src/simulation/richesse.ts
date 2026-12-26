@@ -43,7 +43,7 @@ function objet(id: string): NiveauObjet | undefined {
   if (i >= 0) return dans(id.slice(0, i), id.slice(i + 1));
   return dans('meuble', id) ?? dans('dehors', id) ?? dans('cloture', id) ?? dans('nature', id);
 }
-const jusqua = (id: string, niveau: number, avance: number): boolean => { const o = objet(id); return !o || !!o.libre || o.niveau <= niveau + avance; };
+const jusqua = (id: string, niveau: number, avance: number): boolean => { const o = objet(id); return !o || !!o.libre || (!o.attend && o.niveau <= niveau + avance); };
 /** Le niveau 1 à 30 d'une chose ; null si la table ne la connaît pas (elle est alors toujours montrée et permise : on ne cache rien par erreur). */
 export const niveauObjet = (id: string): number | null => objet(id)?.niveau ?? null;
 /** Le montre-t-on ? Jusqu'à trois niveaux au-dessus du sien, et toujours ce qui sert à vivre. Ce que l'on possède déjà reste visible : à l'appelant de le savoir, ou `estOffert`. */
@@ -90,7 +90,7 @@ export interface Ouverture {
 /** Tout ce que l'échelle place à ce niveau, ce qui n'est pas libre d'abord. On le voit et on le pose déjà trois niveaux plus tôt. */
 export const ouvertesAuNiveau = (niveau: number): Ouverture[] =>
   (Object.entries(NIVEAUX_OBJETS) as [FamilleObjet, Readonly<Record<string, NiveauObjet>>][])
-    .flatMap(([famille, l]) => Object.entries(l).flatMap(([id, o]): Ouverture[] => (o.niveau === niveau ? [{ id: `${famille}/${id}`, famille, nom: o.nom, conseil: !!o.libre }] : [])))
+    .flatMap(([famille, l]) => Object.entries(l).flatMap(([id, o]): Ouverture[] => (o.niveau === niveau && !o.attend ? [{ id: `${famille}/${id}`, famille, nom: o.nom, conseil: !!o.libre }] : [])))
     .sort((a, b) => Number(a.conseil) - Number(b.conseil));
 
 // ───────────── Monter, descendre ─────────────
@@ -239,14 +239,15 @@ function phraseAnnonce(r: EtatRichesse): string {
   // Ce qui vient de paraître est trois niveaux plus haut ; tout en bas, où tout est libre, un conseil.
   const neuf = aMontrer(niveau + AVANCE.visible).filter((o) => !o.conseil);
   const l = neuf.length ? neuf : aMontrer(niveau);
-  return `Te voilà ${nom} !${l.length ? ` Regarde ce que tu peux avoir : ${liste(l)}.` : ''}`;
+  return `Te voilà ${nom} !${l.length ? ` Regarde ce que tu peux avoir : ${liste(l)}${l.length > 4 ? '' : '.'}` : ''}`;
 }
 /** Ce qu'il faut en dire au joueur (`alertes.ts`). */
 export function alertesRichesse(m: Monde): Alerte[] {
   const r = m.sim.richesse!;
   const a = avoirDe(vue(m));
   const res: Alerte[] = [];
-  if (r.annonce && passes(m.sim, r.annonce.pas) < RYTHME_RICHESSE.annonce) res.push({ id: `niveau:${r.annonce.niveau}`, niveau: r.annonce.baisse ? 'attention' : 'info', phrase: phraseAnnonce(r) });
+  // À l'ouverture d'un ancien pays, elle attend que l'on ait lu ce que l'on dit de l'eau : une chose à la fois.
+  if (r.annonce && passes(m.sim, r.annonce.pas) < RYTHME_RICHESSE.annonce * (r.annonce.office && m.sim.soif ? 2 : 1)) res.push({ id: `niveau:${r.annonce.niveau}`, niveau: r.annonce.baisse ? 'attention' : 'info', phrase: phraseAnnonce(r) });
   const { nom, seuil } = fiche(r.niveau);
   if (r.sousDepuis !== undefined && a.total < seuil) {
     const reste = Math.max(1, Math.ceil(RYTHME_RICHESSE.chute - passes(m.sim, r.sousDepuis)));

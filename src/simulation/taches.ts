@@ -174,6 +174,8 @@ export type Demande =
   | { genre: 'aller'; vers: Vec }
   | { genre: 'manger' }
   | { genre: 'dormir' }
+  /** Un travail de la mine, des fours ou de la soif déjà demandé (`d:…`), à redonner tel quel : on change l'ordre de la file. */
+  | { genre: 'reprendre'; cle: string }
   /** Aller dire à quelqu'un les ordres qui l'attendent. */
   | { genre: 'prevenir'; personneId: string };
 
@@ -217,6 +219,7 @@ function traduire(m: Monde, p: Personne, d: Demande): Omit<Ordre, 'id' | 'donneP
       return m.sim.terrassement?.projets.some((x) => x.id === r.projetId) ? { genre: 'travailler', cle: `e:${r.projetId}` } : { raison: 'Ce tracé n’existe plus.' };
     }
     case 'afficher': return !travailDe(m, `v:${d.babillardId}`) ? { raison: 'Aucune feuille n’attend sur ce panneau.' } : responsable(m, d.babillardId) !== p.id ? { raison: `Ce panneau est confié à ${m.sim.personnes.find((x) => x.id === responsable(m, d.babillardId))!.nom}.` } : { genre: 'travailler', cle: `v:${d.babillardId}` };
+    case 'reprendre': return d.cle.startsWith('d:') && (d.cle === `d:soif/boire/${p.id}` || d.cle === `d:soif/plein/${p.id}` || travailDe(m, d.cle)) ? { genre: 'travailler', cle: d.cle } : { raison: 'Ce travail est fini, ou ne peut plus se faire.' };
     case 'cueillir': return travailDe(m, `f:${d.exterieurId}`) ? { genre: 'travailler', cle: `f:${d.exterieurId}` } : { raison: 'Il n’y a pas de fruits à cueillir sur cet arbre pour le moment.' };
     case 'conduire': case 'charger': case 'decharger': {
       const vers = d.genre === 'decharger' ? d.vers : undefined;

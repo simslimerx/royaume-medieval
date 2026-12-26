@@ -293,3 +293,4 @@
 - Avoir : les barres de métal, l'or, l'argent et les pierres taillées comptent à leur pleine valeur ; le minerai brut pour ce qu'il vaut.
 - Avoir : une demeure creusée COMPTE (c'est une maison) ; la mine et la carrière ne comptent pas.
 - Sélecteur d'étage : il se montre SEULEMENT quand on regarde une mine (en touchant une entrée ou en suivant quelqu'un qui descend) ; l'écran suit le personnage quand il change d'étage.
+- Lit en bois et murs de pierre : RÈGLE DES TROIS NIVEAUX, comme tous les autres objets ; ils ne sont plus libres dès le premier niveau (lit en bois : niveau 10, donc visible et posable dès le 7 ; murs de pierre : niveau 9, dès le 6). Ce qui est déjà posé dans une partie en cours reste et sert ; seule la pose de nouveaux suit la règle. Le plan tout fait de la maison d'artisan, qui contient les deux, suit la même règle (niveau 12, dès le 9).

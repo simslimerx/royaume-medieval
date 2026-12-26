@@ -16,7 +16,9 @@ beforeAll(() => {
   brancherCarte(generateur, climatPour);
   const r = commencer(nouvellePartieCarte({ taille: 'petite', graine: 7 }));
   if (!r.ok) throw new Error(r.raison);
-  base = allumer(sansCaravane(r.etat), true);
+  const tout = allumer(sansCaravane(r.etat), true);
+  // Au sommet des trente niveaux, tout ce qui existe se montre : la loupe a tout à trouver.
+  base = { ...tout, simulation: { ...tout.simulation!, richesse: { ...tout.simulation!.richesse!, niveau: 30, rang: 6 } } };
 });
 const dans = (outil: 'batir' | 'meubler' | 'jardin' | 'terrain'): Trouvable[] => {
   const t = telephone(base);
@@ -81,6 +83,8 @@ describe('la loupe des tiroirs', () => {
   it('les mêmes objets que les tiroirs, ni plus ni moins : ce qui est caché ne se trouve pas', () => {
     const meubles = new Set(RUBRIQUES.flatMap((r) => sortesDe(r).flatMap((x) => versionsDe(x).map((e) => e.id))));
     const trouves = new Set(dans('meubler').flatMap((x) => (x.quoi.quoi === 'entree' ? [x.quoi.e.id] : [])));
+    // Le trône est mis de côté jusqu'au chapitre 7 : ni la loupe ni les tiroirs ne le proposent.
+    expect(meubles.delete('trone')).toBe(true);
     expect(trouves).toEqual(meubles);
     const sorte = RUBRIQUES[0]!.sortes[0]!;
     expect(versionsDe(sorte, new Set(['lit_planches'])).some((e) => e.id === 'lit_planches')).toBe(false);

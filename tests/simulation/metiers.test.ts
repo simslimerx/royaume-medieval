@@ -5,6 +5,7 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import type { Contenu, Personne, Simulation } from '../../src/simulation/contrat';
+import { creerApparence, NOUVEAUX_ROLES } from '../../src/rendu/personnages';
 import { apparence } from '../../src/simulation/dessin';
 import { BETES } from '../../src/simulation/donnees/attelage';
 import { SANTE } from '../../src/simulation/donnees/besoins';
@@ -472,7 +473,7 @@ describe('spécialité et tablier', () => {
     expect(p.tenue).toBeUndefined();
     expect(apparence(p).role).toBe('charpentier');
     faire(1);
-    expect([p.tenue, apparence(p).role]).toEqual(['terrassier', 'manoeuvre']);
+    expect([p.tenue, apparence(p).role]).toEqual(['terrassier', 'terrassier']);
     // Un coup de main ne le change pas.
     faire(10, travail('p:x', 'becher'));
     expect(p.tenue).toBe('terrassier');
@@ -489,6 +490,20 @@ describe('spécialité et tablier', () => {
   it('le joueur change de tablier et reste reconnaissable', () => {
     const p = { ...nouvelle(1).simulation!.personnes[0]!, tenue: 'charbonnier' as const };
     expect(apparence(p)).toMatchObject({ role: 'charbonnier', joueur: true });
+  });
+  it('chaque métier utile du chapitre 4 porte sa propre tenue', () => {
+    const p = nouvelle(1).simulation!.personnes[0]!;
+    const utiles = Object.keys(AIDES) as IdMetier[];
+    expect(utiles).toHaveLength(21);
+    for (const id of NOUVEAUX_ROLES) expect(utiles).toContain(id);
+    for (const id of utiles) expect(apparence({ ...p, id: 'autre', statut: 'solde', tenue: id }).role, id).toBe(id);
+  });
+  it('un tablier de femme ne change pas l’allure du joueur : même corps, chapeau et foulard rouges', () => {
+    const p = nouvelle(1).simulation!.personnes[0]!;
+    const vu = (tenue: IdMetier) => { const a = creerApparence(apparence({ ...p, tenue })); return { taille: a.taille, robe: a.robe, coupe: a.coupe, barbe: a.barbe, coiffe: a.coiffe, coiffeT: a.coiffeT, ruban: a.ruban, foulard: a.foulard }; };
+    const paysan = vu('paysan');
+    expect(paysan.foulard).toBe(true);
+    for (const t of ['fileuse', 'tisserand', 'herboriste', 'cuisinier'] as const) expect(vu(t), t).toEqual(paysan);
   });
   it('une leçon n’est pas un ouvrage', () => {
     const m = monde(allume(nouvelle(1)));

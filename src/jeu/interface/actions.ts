@@ -7,12 +7,14 @@ import {
   LARGEUR_PORTAIL, acceptePortail, changerPortail, centreCible, poserPortail, porteUnTexte, poserOuverture, supprimerPortail, supprimerExterieur, supprimerMaison, supprimerMeuble, supprimerMur, supprimerOuverture, supprimerTrace,
 } from '../../modele';
 import type { Vec } from '../../rendu/contrat';
-import type { Cible, CibleMur } from '../contrat';
+import type { PlanMaison } from '../../modele/plan';
+import type { Cible, CibleMur, EtatJeu } from '../contrat';
 import { QUART, changerModele, modelesDe, tournerDe } from './edition';
 import type { NomIcone } from './icones';
 import { resteCaravane } from './caravane';
 import { culturesActives, peutDeplacerMaison, terrassementActif } from './lectures';
 import { ficheDe } from './fiches';
+import { offre } from './tiroirs/offre';
 import { nomCulture } from './vivres';
 import { direNature } from './nature';
 import type { ModeSol } from './outils/brosse';
@@ -152,7 +154,7 @@ function composer(s: Session): { titre: string; actions: Action[] } {
           // Tout le reste est dans son petit menu, qui s'ouvre en le touchant.
           a('menu-meuble', 'Actions', 'construire', () => s.ouvrirMeuble()),
           ...(estAccroche(etat, c) ? [] : [a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART))]),
-          a('dupliquer', 'Dupliquer', 'dupliquer', () => copier(s, dupliquerMeuble(etat, m.id)), { second: true }),
+          ...(offre(etat, { source: 'meuble', id: m.type }).permis ? [a('dupliquer', 'Dupliquer', 'dupliquer', () => copier(s, dupliquerMeuble(etat, m.id)), { second: true })] : []),
           a('supprimer', 'Enlever', 'supprimer', () => s.appliquer(supprimerMeuble(etat, m.id)), { danger: true }),
         ],
       };
@@ -172,7 +174,7 @@ function composer(s: Session): { titre: string; actions: Action[] } {
           a('modele', 'Modèle', 'modele', () => changerModele(s, 1)),
           ...(estAccroche(etat, c) || f.categorie === 'arbre' ? [] : [a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART))]),
           a('details', 'Détails', 'loupe', () => s.ouvrir('meuble'), { second: true }),
-          a('dupliquer', 'Dupliquer', 'dupliquer', () => copier(s, dupliquerExterieur(etat, e.id)), { second: true }),
+          ...(offre(etat, { source: 'exterieur', id: e.type }).permis ? [a('dupliquer', 'Dupliquer', 'dupliquer', () => copier(s, dupliquerExterieur(etat, e.id)), { second: true })] : []),
           a('supprimer', 'Supprimer', 'supprimer', () => s.appliquer(supprimerExterieur(etat, e.id)), { danger: true }),
         ],
       };
@@ -196,7 +198,7 @@ function composer(s: Session): { titre: string; actions: Action[] } {
             s.avis('Tire le portail pour le faire glisser.');
           })] : []),
           a('details', 'Détails', 'loupe', () => s.ouvrir('meuble'), { second: true }),
-          a('dupliquer', 'Dupliquer', 'dupliquer', () => copier(s, dupliquerTrace(etat, t.id)), { second: true }),
+          ...(offre(etat, { source: 'exterieur', id: t.type }).permis ? [a('dupliquer', 'Dupliquer', 'dupliquer', () => copier(s, dupliquerTrace(etat, t.id)), { second: true })] : []),
           a('supprimer', 'Supprimer', 'supprimer', () => s.appliquer(supprimerTrace(etat, t.id)), { danger: true }),
         ],
       };
@@ -227,6 +229,14 @@ function composer(s: Session): { titre: string; actions: Action[] } {
   }
 }
 
+/** Rebâtir la même : seulement si chaque matière, porte, fenêtre et meuble qu'elle contient se pose encore à ce niveau. */
+const copiable = (etat: EtatJeu, m: PlanMaison): boolean => [
+  ...(m.toit ? [{ source: 'toit' as const, id: m.toit }] : []),
+  ...m.pieces.flatMap((p) => [{ source: 'sol' as const, id: p.sol }, ...(p.mur ? [{ source: 'mur' as const, id: p.mur }] : [])]),
+  ...(m.murs ?? []).map((x) => ({ source: 'mur' as const, id: x.materiau })),
+  ...m.ouvertures.flatMap((o) => (o.style ? [{ source: 'ouverture' as const, id: o.style }] : [])),
+  ...etat.meubles.flatMap((x) => (x.maisonId === m.id ? [{ source: 'meuble' as const, id: x.type }] : [])),
+].every((x) => offre(etat, x).permis);
 type Tiroir = (nom: 'sol' | 'mur' | 'toit' | 'battants', libelle: string, icone: NomIcone) => Action;
 /** Une maison, une de ses pièces, ou des murs libres : toujours la même barre. */
 function menuMaison(s: Session, a: Faire, tiroir: Tiroir, id: string, pieceId?: string): { titre: string; actions: Action[] } {
@@ -260,7 +270,7 @@ function menuMaison(s: Session, a: Faire, tiroir: Tiroir, id: string, pieceId?: 
       }))] : []),
       ...(libres ? [] : [rare(tiroir('battants', 'Portes et volets', 'porte'))]),
       rare(a('garder', 'Garder le plan', 'enregistrer', () => s.garderPlan(id))),
-      rare(a('dupliquer', s.vit && !libres ? 'Rebâtir la même ailleurs' : 'Dupliquer', 'dupliquer', () => copier(s, dupliquerMaison(etat, id)))),
+      ...(copiable(etat, m) ? [rare(a('dupliquer', s.vit && !libres ? 'Rebâtir la même ailleurs' : 'Dupliquer', 'dupliquer', () => copier(s, dupliquerMaison(etat, id))))] : []),
       // Une pièce parmi d'autres s'enlève en démolissant ses murs : le bouton parle alors de toute la maison.
       { ...a('supprimer', !s.vit ? 'Supprimer' : pieceId && n > 1 ? 'Démolir la maison' : 'Démolir', 'supprimer', () => s.appliquer(supprimerMaison(etat, id)), { danger: true }), ...(pieceId && n > 1 && { second: true }) },
     ],

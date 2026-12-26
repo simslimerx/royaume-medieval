@@ -258,4 +258,70 @@ export const VARIANTES: Readonly<Record<Role, readonly [Variante, Variante]>> = 
     { haut: '#3a2a68', cape: '#3a2a68', coiffeC: '#3a2a68', marques: ['chaine', 'hermine', 'epaulieres'] },
     { sexe: 'femme' },
   ],
+
+  // Le tablier du métier ne change guère de l'une à l'autre : c'est à lui, et à l'outil, qu'on le reconnaît.
+  cuisinier: [
+    { coiffe: 'calotte', haut: '#c4744f' },
+    { haut: '#e6dcc8', marques: ['bretelles', 'nu'] },
+  ],
+  chaufournier: [
+    { coiffe: 'capuchon', coiffeC: '#d9d4c8', haut: '#8f8578' },
+    { coiffe: 'calotte', coiffeC: '#f1ede2', haut: '#a5674a', marques: ['farine', 'nu'] },
+  ],
+  puisatier: [
+    { coiffe: 'capuchon', coiffeC: '#3f5c6e', haut: '#6d8a94' },
+    { coiffe: 'aucune', haut: '#4a7f94', marques: ['nu'] },
+  ],
+  charretier: [
+    { coiffe: 'capuchon', coiffeC: '#6d5138', haut: '#4f6f9c' },
+    { coiffe: 'paille', ruban: '#3f63a0', haut: '#33528a', marques: ['nu'] },
+  ],
+  saunier: [
+    { coiffe: 'bandeau', coiffeC: '#f3ecdc', haut: '#c3d9de' },
+    { sexe: 'femme', coiffe: 'coiffe', coiffeC: LIN, haut: '#8fb3c4' },
+  ],
+  cordier: [
+    { coiffe: 'bonnet', coiffeC: '#76506f', haut: '#a08a9a' },
+    { coiffe: 'aucune', haut: '#8a5a70', marques: ['nu'] },
+  ],
+  fileuse: [
+    { coiffe: 'fichu', coiffeC: '#8a5f9a', haut: '#a5748a' },
+    { coiffe: 'aucune', haut: '#6f6aa5', marques: ['nu'] },
+  ],
+  herboriste: [
+    { sexe: 'femme', coiffe: 'fichu', coiffeC: '#3f5a48', haut: '#7d6496' },
+    { coiffe: 'paille', ruban: '#6f5a86', haut: '#5f5480', marques: ['nu'] },
+  ],
+  intendant: [
+    { coiffe: 'barrette', coiffeC: '#2f3f63', haut: '#4a3f5c' },
+    { sexe: 'femme', coiffe: 'voile', coiffeC: '#f0dfae', haut: '#2f3f63' },
+  ],
+  tuilier: [
+    { coiffe: 'bandeau', coiffeC: '#e0d2ae', haut: '#c9a58a' },
+    { sexe: 'femme', coiffe: 'fichu', coiffeC: '#c9603c', haut: '#e2d6b4' },
+  ],
+  terrassier: [
+    { coiffe: 'paille', ruban: '#c98a3a', haut: '#b9a27a' },
+    { coiffe: 'aucune', haut: '#d6c49a', marques: ['nu'] },
+  ],
+  marechal_ferrant: [
+    { coiffe: 'bandeau', coiffeC: '#8f3f2c', haut: '#b9a88a' },
+    { coiffe: 'aucune', haut: '#e2d3ad', marques: ['nu', 'fendu', 'bretelles'] },
+  ],
+  charron: [
+    { coiffe: 'calotte', coiffeC: '#c98a3a', haut: '#5f8a86' },
+    { coiffe: 'feutre', coiffeC: '#4a3a30', haut: '#3f6a6d', marques: ['nu'] },
+  ],
+  bourrelier: [
+    { coiffe: 'bonnet', coiffeC: '#50688f', haut: '#6f82a0' },
+    { coiffe: 'aucune', haut: '#475d85', marques: ['nu'] },
+  ],
+  armurier: [
+    { coiffe: 'calotte', coiffeC: '#4a4650', haut: '#a0a4ac' },
+    { coiffe: 'aucune', haut: '#7f848f', marques: ['nu', 'bretelles'] },
+  ],
+  soigneur: [
+    { sexe: 'femme', coiffe: 'coiffe', coiffeC: LIN, haut: '#5fa096' },
+    { coiffe: 'capuchon', coiffeC: '#3f746e', haut: '#6fa59a' },
+  ],
 };
