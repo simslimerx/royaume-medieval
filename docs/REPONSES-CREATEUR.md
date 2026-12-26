@@ -108,3 +108,5 @@
 
 ## Sur les maquettes (26 décembre)
 - Page Impôts : chaque impôt se règle par un POURCENTAGE de 0 à 100, et non par léger / moyen / lourd. Les impôts ne sont PAS limités par le revenu des familles établies (plus de plafond).
+- Maquettes validées : « sinon tout est beau pour moi ».
+- Meubles : on ne VOIT PAS les meubles de plus de trois niveaux au-dessus du sien ; ils deviennent visibles quand l'écart est de trois ou moins (plus de lignes grisées à cadenas).
