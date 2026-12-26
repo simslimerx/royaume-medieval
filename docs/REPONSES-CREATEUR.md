@@ -285,3 +285,4 @@
 - Tiroir Jardin : même présentation que le tiroir des meubles (une carte par sorte, petit menu des versions).
 - Page Réserves : « juste une ligne Tout montrer » (elle déplie aussi les ressources qu'on n'a pas encore).
 - Trois niveaux d'avance, précision : un objet de 1 à 3 niveaux au-dessus du sien est visible ET POSABLE si l'on a de quoi le payer (ni cadenas ni grisé) ; au-delà de +3, rien n'est montré.
+- Effondrer une mine : PAS de refus parce qu'il reste du minerai (le jeu prévient de ce qui sera perdu, puis le fait). Les autres refus restent (chantier, bête ou charrette dedans, seule sortie d'une demeure).
