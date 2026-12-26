@@ -1,11 +1,11 @@
 import { quantiteEnClair } from '../../economie';
-import { type IdMetier, METIERS } from '../../donnees/metiers';
+import type { IdMetier } from '../../donnees/metiers';
 import type { IdRessource } from '../../donnees/ressources';
 import { EQUIPEMENTS } from '../../simulation/donnees/attelage';
 import { ACCUEIL } from '../../simulation/donnees/embauche';
 import type { EtatJeu } from '../contrat';
 import type { Fiche, LigneFiche } from './fiches';
-import { ID_JOUEUR, type IdOutil, type IdQualite, type VueOutil, annulerCommandeOutil, attrait, carriereDe, changerMetier, commanderOutil, fabriquerEquipement, gens, lecons, lireMetiers, outils, prendreLecon, tailleOutil, taillerOutilDeBois, trousse } from './lectures';
+import { ID_JOUEUR, type IdOutil, type IdQualite, type VueOutil, annulerCommandeOutil, attrait, carriereDe, changerMetier, commanderOutil, fabriquerEquipement, gens, lecons, lireMetiers, metierPour, outils, prendreLecon, tailleOutil, taillerOutilDeBois, trousse } from './lectures';
 import { type Offre, auFeminin } from './vivres';
 
 /** Les vrais outils, la trousse de chacun et les leçons, dans les petits menus. Rien n'est changé ici. */
@@ -128,7 +128,7 @@ export function ficheCarriere(etat: EtatJeu, id: string): Fiche | null {
       ...(change ? [{ id: 'apport', nom: 'Ce que cela change', bouton: '', petit: change.chiffre, detail: change.dit, sorte: 'etat' as const }] : []),
       c.specialite ? { id: 'specialite', nom: `Spécialiste : ${c.specialite.nom}`, bouton: '', sorte: 'etat', court: heures(c.specialite.heures), detail: `${f ? 'Elle' : 'Il'} a fait ce métier plus que tout autre : ${Math.floor(c.specialite.heures)} heures.` }
         : { id: 'specialite', nom: 'Pas encore de spécialité', bouton: '', sorte: 'etat', avancement: Math.min(1, plus / 40), court: `${Math.floor(plus)} sur 40 h`, detail: 'On devient spécialiste en faisant quarante heures du même métier.' },
-      ...(c.tenue !== c.metier ? [{ id: 'tenue', nom: `Tablier : ${METIERS[c.tenue].nom}`, bouton: '', sorte: 'etat' as const, detail: 'C’est le tablier de son dernier ouvrage.' }] : []),
+      ...(c.tenue !== c.metier ? [{ id: 'tenue', nom: `Tablier : ${metierPour(c.tenue, p)}`, bouton: '', sorte: 'etat' as const, detail: 'C’est le tablier de son dernier ouvrage.' }] : []),
       ...c.savoirs.slice(0, 6).map((x): LigneFiche => ({ id: `savoir-${x.metier}`, nom: majuscule(x.nom), bouton: '', sorte: 'etat', petit: accorder(x.maitrise, f), avancement: Math.min(1, x.habilete), detail: apport(etat, x.metier, f)?.dit ?? `${majuscule(x.nom)}, ${accorder(x.maitrise, f)}.`, ...(x.heures >= 1 && { court: heures(x.heures) }) })),
       ...(p.statut === 'solde' ? [{ id: 'metier', nom: 'Changer de métier', bouton: 'Choisir', petit: f ? 'elle repart débutante' : 'il repart débutant', detail: `${f ? 'Elle repart débutante' : 'Il repart débutant'} dans le nouveau, et garde ce qu’${f ? 'elle' : 'il'} sait déjà.`, sorte: 'proposee' as const, vers: { metier: id } }] : []),
       ...(moi ? [] : lignesLecon(etat, id)),
@@ -144,13 +144,14 @@ export function ficheMetiers(etat: EtatJeu, id: string | null, tous = false): Fi
   if (!v || (id !== null && !p)) return null;
   const f = id !== null && auFeminin(etat, id);
   const ligne = (x: Metier): LigneFiche => {
-    const l = { id: `metier-${x.id}`, nom: majuscule(x.nom), bouton: 'Choisir' };
+    const nom = p ? metierPour(x.id, p) : x.nom;
+    const l = { id: `metier-${x.id}`, nom: majuscule(nom), bouton: 'Choisir' };
     if (x.grise) return { ...l, sorte: 'refusee', muet: true, pale: true, petit: x.raison ?? '', court: '', detail: majuscule(x.raison ?? '') + '.' };
-    const dit = apport(etat, x.id, f)?.dit ?? `${majuscule(x.nom)}, ${x.salaire} pièces par jour.`;
+    const dit = apport(etat, x.id, f)?.dit ?? `${majuscule(nom)}, ${x.salaire} pièces par jour.`;
     if (!p) return { ...l, bouton: '', sorte: 'etat', detail: dit, ...(x.chiffre && { petit: x.chiffre }), court: x.gens[0]?.nom ?? '' };
     const su = p.metiers[x.id];
     const petit = p.vocation === x.id ? 'son métier' : su === undefined ? (x.chiffre ?? '') : 'déjà su';
-    return { ...l, sorte: p.vocation === x.id ? 'etat' : 'proposee', ...(p.vocation === x.id && { choisie: true as const }), ...(petit && { petit }), detail: dit, dit: () => `${p.nom} : ${x.nom}${su === undefined ? `, ${accorder('débutant', f)}` : ''}.`, ordre: (e) => changerMetier(e, p.id, x.id) };
+    return { ...l, sorte: p.vocation === x.id ? 'etat' : 'proposee', ...(p.vocation === x.id && { choisie: true as const }), ...(petit && { petit }), detail: dit, dit: () => `${p.nom} : ${nom}${su === undefined ? `, ${accorder('débutant', f)}` : ''}.`, ordre: (e) => changerMetier(e, p.id, x.id) };
   };
   const connu = (x: Metier): boolean => !!p && p.metiers[x.id] !== undefined;
   const [prets, attendent] = [v.metiers.filter((x) => !x.grise), v.metiers.filter((x) => x.grise)];

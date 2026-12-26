@@ -49,7 +49,7 @@ import { abordStock, chargeDe, conteneursDe, deposer, estNourriture, placePour, 
 import { outilLegende, userLegende } from './legendes';
 import { ardeurDApprenti, attendSonEleve } from './lecons';
 import { vitesseOutil, outilPour, sansSonOutil, userVraiOutil } from './outils';
-import { type Travail, estInaccessible, estTransport, estUnFeu, raisonBlocage, foyersUtiles, habilete, metierDe, outilDe, ouvrer, reservePour, travailDe, userOutil, champDAbord } from './travaux';
+import { type Travail, avantLeFilon, estInaccessible, estTransport, estUnFeu, raisonBlocage, foyersUtiles, habilete, metierDe, outilDe, ouvrer, reservePour, travailDe, userOutil, champDAbord } from './travaux';
 
 import { changerDEtage, etageDuChantier, etageVise } from './etages';
 import { abordDuFour, livrerAuFour, placeAuFour } from './fours';
@@ -655,6 +655,11 @@ function travailler(m: Monde, p: Personne): Personne {
   const a = p.activite;
   const t = travailDe(m, a.cle);
   if (!t || estTransport(t.genre) || m.sim.importances[t.genre] === 0) return { ...couper(m, p), activite: OISIF };
+  // Il frappait un filon de lui-même, et le joueur vient de demander un puits : il lâche le filon sans attendre le repas.
+  if (t.genre === 'extraire' && a.ordre === undefined && m.sim.pas % 30 === 0 && (m.sim.chantiers.length || m.sim.taches.length)) {
+    const mieux = prochainTravail(m, p);
+    if (mieux && avantLeFilon(m, p, mieux, t)) return { ...couper(m, p), activite: OISIF };
+  }
   if (t.cle[0] === 'v' || t.cle[0] === 'l') return devantLePanneau(m, p, t);
   // Au feu : il jette ses seaux jusqu'à ce qu'il soit éteint (`usure.ts` compte les minutes).
   if (t.cle[0] === 'r') {

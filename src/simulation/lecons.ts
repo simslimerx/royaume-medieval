@@ -36,7 +36,8 @@ export interface EtatLecons {
 
 const etat = (m: Monde): EtatLecons => m.sim.lecons ?? { apprises: [] };
 const joueurDe = (m: Monde): Personne | undefined => m.sim.personnes.find((p) => p.id === ID_JOUEUR);
-const de = (metier: IdMetier): string => `${/^[aeiouéèê]/.test(METIERS[metier].nom) ? 'd’' : 'de '}${METIERS[metier].nom}`;
+/** « de forgeron » : le métier que le joueur apprend, à son genre à lui. */
+const de = (metier: IdMetier): string => ((n) => `${/^[aeiouéèê]/.test(n) ? 'd’' : 'de '}${n}`)(METIERS[metier].lui ?? METIERS[metier].nom);
 const ouvre = (metier: IdMetier): string => OUVRE[metier] ?? `faire les ouvrages d’un ${METIERS[metier].nom}`;
 export const prixLecon = (metier: IdMetier): number => METIERS[metier].salaire * LECON.salaires;
 /** Il est là, et peut enseigner. */

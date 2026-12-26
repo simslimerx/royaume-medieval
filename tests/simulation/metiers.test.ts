@@ -556,7 +556,7 @@ describe('changer de métier, apprendre', () => {
     m.sim.lecons = { ...m.sim.lecons!, enCours: { ...m.sim.lecons!.enCours!, fait: LECON.heures } };
     const f = S.avancer(fermer(m), 1 / 30);
     expect(lui(f, S.ID_JOUEUR).metiers[x]).toBeCloseTo(LECON.habilete, 2);
-    expect(phrases(f).some((y) => y.includes(METIERS[x].nom))).toBe(true);
+    expect(phrases(f).some((y) => y.includes(METIERS[x].lui ?? METIERS[x].nom))).toBe(true);
   });
 });
 

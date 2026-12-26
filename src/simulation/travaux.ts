@@ -40,6 +40,7 @@ import { URGENCE_MONTAGE } from './donnees/caravane';
 import { TAILLE } from './donnees/montagne';
 import { blocageLegende, forgerLegende, travailLegende } from './legendes';
 import { blocageCommande, entretenirOutil, forgerOutil, entretienPresse, raisonOutil, travailCommande, travailEntretien, travauxOutils } from './outils';
+import { OUTIL_DU_GESTE } from './donnees/outils';
 import { apprendre, travailLecon } from './lecons';
 import { prelever, recetteTenue } from './peche';
 import { blocageNature, deNature, ouvrerNature, travailNature } from './nature';
@@ -644,7 +645,7 @@ export function lePlusUtile(m: Monde, p: Personne, voulu: (t: Travail) => boolea
   const approche = m.jour % JOURS_ANNEE >= DEBUT_HIVER - 12;
   const notes = tousLesTravaux(m).filter(voulu).map((t): { t: Travail; note: number } => {
     const f = TRAVAUX[t.genre];
-    const importance = POIDS_IMPORTANCE[m.sim.importances[t.genre] ?? 2] * POIDS_IMPORTANCE[t.priorite];
+    const importance = poidsDe(m, t);
     const d = Math.hypot(t.x - p.x, t.y - p.y);
     // Finir ce qui est commencé plutôt que d'ouvrir dix chantiers.
     return { t, note: (importance * f.utilite * habilete(p, t) * (t.fait > 0 || t.entame ? 1.3 : 1) * (faim && nourrit(t) ? URGENCE_FAIM.poids : court && t.vivres ? PREVOYANCE.poids : 1) * (t.presse ? URGENCE_CHAMP : t.montage ? URGENCE_MONTAGE : t.couche ? URGENCE_LIT : 1) * (t.confort ? OUVRAGES.confort * (court ? OUVRAGES.sansVivres : 1) : 1) * (((t.genre === 'garnir_feu' || t.foyer) && froideur(m) >= FROIDEUR_FEU) || (t.foyer && !feu && approche) ? URGENCE_FEU : 1)) / (1 + d / DISTANCE_REFERENCE) };
@@ -654,8 +655,17 @@ export function lePlusUtile(m: Monde, p: Personne, voulu: (t: Travail) => boolea
   const mieux = notes.find(({ t }) => peutFaire(t))?.t ?? null;
   // Une demi-heure pour mettre son lit en place : aucun champ n'en souffre, sauf la moisson de qui n'a plus rien à manger.
   const lit = mieux?.presse && !(faim && nourrit(mieux)) ? notes.find(({ t }) => t.couche && peutFaire(t))?.t : undefined;
-  return lit ?? mieux;
+  // Un filon dure des semaines : il attend l'ouvrage que le joueur a demandé, sans quoi son puits ne se creuserait jamais.
+  const commande = mieux?.genre === 'extraire' ? notes.find(({ t }) => avantLeFilon(m, p, t, mieux) && peutFaire(t))?.t : undefined;
+  return lit ?? commande ?? mieux;
 }
+const poidsDe = (m: Monde, t: Travail): number => POIDS_IMPORTANCE[m.sim.importances[t.genre] ?? 2] * POIDS_IMPORTANCE[t.priorite];
+/**
+ * L'ouvrage demandé qui passe avant un filon que l'on exploite de soi-même : tout ce qui se fait à la pioche (puits, galerie, rocher), et, pour le
+ * personnage du joueur, tout ce qu'on a désigné. Le joueur garde le dernier mot : une priorité ou une importance plus basse le laisse derrière.
+ */
+export const avantLeFilon = (m: Monde, p: Personne, t: Travail, filon: Travail): boolean =>
+  t.genre !== 'extraire' && (t.cle[0] === 't' || t.cle[0] === 'c' || t.cle[0] === 'k') && (p.statut === 'joueur' || OUTIL_DU_GESTE[t.genre]?.outil === 'pioche') && poidsDe(m, t) >= poidsDe(m, filon);
 
 /** Ajoute des heures d'ouvrage. `soin` : la qualité qu'y met la personne. Rend vrai quand le travail est fini, ou ne peut plus avancer. */
 export function ouvrer(m: Monde, t: Travail, heures: number, soin = 1): boolean {

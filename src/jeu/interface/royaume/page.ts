@@ -253,7 +253,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     }
     const meilleur = f.outils[0];
     return h('div', 'ligne-r', garder(`outil/${f.outil}/${meilleur?.qualite ?? 'bois'}`, () => imageDe(peintre, { genre: 'outil', outil: f.outil, qualite: meilleur?.qualite ?? 'bois', usure: 0 })),
-      h('div', 'texte-r', h('p', '', h('b', '', meilleur ? f.outils.map((x) => x.nom).join(', ') : f.nom), h('span', meilleur ? 'doux' : 'manque-r', meilleur ? meilleur.phrase : (f.manque ?? 'Il manque.'))), meilleur ? jauge(meilleur.etat, meilleur.etat < 0.2 ? 'mal' : meilleur.etat < 0.4 ? 'gene' : '') : null), b);
+      h('div', 'texte-r', h('p', '', h('b', '', meilleur ? f.outils.map((x) => x.nom).join(', ') : f.nom), h('span', meilleur ? 'doux' : 'manque-r', meilleur ? meilleur.phrase : insecables(f.manque ?? 'Il manque.'))), meilleur ? jauge(meilleur.etat, meilleur.etat < 0.2 ? 'mal' : meilleur.etat < 0.4 ? 'gene' : '') : null), b);
   })), ...v.commandes.map((c) => h('p', 'doux', `${c.nom} : ${c.raison ?? `${Math.round(c.avancement * 100)} % fait`}`)));
   const lesBetes = (l: VueRoyaume['betes']): HTMLElement => section('Bêtes et charrettes', cadre('', l.map((b) => h('div', 'ligne-r', icone(b.nom === 'Charrette' ? 'charrette' : 'sabot'),
     h('div', 'texte-r', h('p', '', h('b', '', b.nom), h('span', b.refus ? 'manque-r' : 'doux', b.refus ?? b.phrase)), jauge(b.part, b.nom !== 'Charrette' && b.part < 0.3 ? 'mal' : '')), voirEn(`bete/${b.id}`, b.nom, b.ou)))));

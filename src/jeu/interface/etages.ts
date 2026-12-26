@@ -186,6 +186,7 @@ export function creerSelecteur(s: Session): { element: HTMLElement; suivre(): vo
       const l = selecteur.niveaux.map((x) => x.n).join();
       if (l !== niveaux) {
         niveaux = l;
+        element.classList.toggle('long', selecteur.niveaux.length > 4);
         liste.replaceChildren(...selecteur.niveaux.map((x) => bouton('niveau', () => r.choisir(x.n), signe(x.n))));
       }
       selecteur.niveaux.forEach((x, i) => {

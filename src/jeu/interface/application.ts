@@ -134,6 +134,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
 
   /** Amène la carte sur cet endroit ; quelqu'un qui y est sous terre se montre à son étage, et l'écran le suit. */
   const voir = (ou: { x: number; y: number }): void => {
+    // Le panneau des débuts couvrirait ce que l'on montre.
+    premiersPas?.replier();
     s.camera.approcher({ x0: ou.x - 3, y0: ou.y - 3, x1: ou.x + 3, y1: ou.y + 3 }, ECHELLE_VOIR);
     s.recolte.montrerEtage(ou);
     s.version++;

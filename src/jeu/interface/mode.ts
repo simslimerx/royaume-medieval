@@ -45,6 +45,7 @@ export const modeProbable = (selon: (requete: string) => boolean): ModeDeJeu => 
 /** Suit les événements de la page et pose `mode-doigt` ou `mode-clavier` sur <html>. */
 export function suivreMode(change: (m: ModeDeJeu) => void, signal?: AbortSignal): DetecteurMode {
   const habiller = (m: ModeDeJeu): void => {
+    courant = m;
     document.documentElement.classList.toggle('mode-doigt', m === 'doigt');
     document.documentElement.classList.toggle('mode-clavier', m === 'clavier');
   };
@@ -65,13 +66,23 @@ export function estChampTexte(e: unknown): boolean {
   return x?.tagName === 'TEXTAREA' || (x?.tagName === 'INPUT' && x.type !== 'range') || !!x?.isContentEditable;
 }
 
-/** Aucun signe double ni guillemet ne se retrouve seul au début d'une ligne. */
-export const insecables = (t: string): string => t.replace(/ ([:;!?»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
+/** Le mode du moment, pour les phrases écrites loin de la barre : fiches, alertes, page Royaume. */
+let courant: ModeDeJeu = 'doigt';
+const espaces = (t: string): string => t.replace(/ ([:;!?»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
+/** Tenir le doigt sur une chose, c'est à la souris un clic droit (`souris.ts`). */
+export const auClicDroit = (t: string): string => t
+  .replace(/en tenant le doigt sur/g, 'd’un clic droit sur')
+  .replace(/\b([Tt])iens( ensuite| de nouveau)? le doigt\b/g, (_, t0: string, quand = '') => `${t0 === 'T' ? 'Fais' : 'fais'}${quand} un clic droit`)
+  .replace(/garde le doigt dessus/g, 'fais un clic droit dessus')
+  .replace(/Pose le doigt au milieu du coin, puis éloigne-le/g, 'Appuie au milieu du coin, puis glisse, bouton enfoncé,')
+  .replace(/quand le doigt s’arrête/g, 'quand la souris s’arrête');
+/** Aucun signe double ni guillemet ne se retrouve seul au début d'une ligne ; et, à la souris, on ne parle pas de tenir le doigt. */
+export const insecables = (t: string): string => (courant === 'clavier' ? auClicDroit(espaces(t)) : espaces(t));
 
 /** Les phrases du jeu parlent de doigt ; à la souris, on clique. */
 export function selonMode(texte: string, m: ModeDeJeu): string {
-  if (m === 'doigt') return insecables(texte);
-  return insecables(texte)
+  if (m === 'doigt') return espaces(texte);
+  return auClicDroit(espaces(texte))
     .replace(/Garde le doigt posé et glisse/g, 'Garde le bouton enfoncé et glisse')
     .replace(/Appui long pour modifier/g, 'Double clic pour modifier')
     .replace(/glisse le doigt/g, 'glisse la souris').replace(/Glisse le doigt/g, 'Glisse la souris')

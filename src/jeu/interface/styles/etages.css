@@ -7,6 +7,14 @@
 .niveaux { flex: 0 1 auto; min-height: 44px; display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; }
 .niveaux::-webkit-scrollbar { display: none; }
 .niveau[aria-pressed='true'] { background: radial-gradient(circle, var(--actif) 19px, transparent 20px); color: var(--actif-texte); }
+/* Mine profonde, écran bas : tous les étages d'un coup d'œil, chacun se touche ; les flèches, qui les cacheraient, laissent leur place. */
+@media (orientation: portrait) and (max-height: 760px), (orientation: landscape) and (max-height: 440px) {
+  .etages.long .fleche-etage { display: none; }
+}
+@media (orientation: portrait) and (max-height: 760px) { .annonces:has(~ .etages.long:not([hidden])) { right: 56px; } }
+@media (orientation: portrait) and (max-height: 610px), (orientation: landscape) and (max-height: 345px) {
+  .etages.long .niveau { height: 36px; }
+}
 /* Où est le personnage : rouge et or, comme sur les cartes. */
 .niveau.lui::after { content: ''; position: absolute; right: 5px; top: 5px; width: 8px; height: 8px; border: 1.5px solid #f0c04a; border-radius: 50%; background: #b3261c; box-shadow: 0 0 0 1px #2a1a16; }
 @media (orientation: landscape) {

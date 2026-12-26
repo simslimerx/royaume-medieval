@@ -4468,6 +4468,13 @@ async function soif(vue) {
   await photo('depart');
   verifier(/20 jours d’eau, de quoi creuser un puits/.test(await page.locator('.debuts').innerText()), 'l’eau et de quoi creuser un puits sont dans la liste du départ');
   await entier('.charge :is(b, span, p)', 'la liste du départ');
+  // « Voir » replie cette liste : elle couvrirait ce que l'on montre.
+  await t.bouton('Royaume', '.outils');
+  await o.attendre(600);
+  verifier(await lire(() => { const b = [...document.querySelectorAll('.royaume button.voir')].find((x) => x.offsetParent); b?.click(); return !!b; }), 'la page Royaume a un bouton « Voir »');
+  await o.attendre(900);
+  verifier(await lire(() => !document.querySelector('.royaume')?.offsetParent && document.querySelector('.debuts').hidden && !document.querySelector('.pastille-debuts').hidden), '« Voir » : la carte se voit, la liste du départ est repliée');
+  await photo('voir-du-royaume');
 
   // La caravane : son tonnelet, le puits, et remplir.
   await pause(0);
@@ -4607,7 +4614,7 @@ async function soif(vue) {
   await lire(() => window.jeu.session.roulette.viserId('metier-chasseur'));
   await o.attendre(400);
   await photo('grises');
-  await t.cran('Cuisinier');
+  await t.cran('Cuisinière');
   verifier((await t.etat()).simulation.personnes.find((p) => p.id === 'perrine').vocation === 'cuisinier', 'elle change de métier');
   await menu({ trousse: 'joueur' });
   verifier(/Fabriquer une charrette : Il faut un charron/.test(await t.crans()), 'la charrette dit ce qu’il faut');
@@ -4879,6 +4886,34 @@ async function etages(vue) {
   verifier(/Étage −2 : fer/.test(await o.carte()), `les filons, étage par étage (${await o.carte()})`);
   await photo('filons-connus');
   await lire(() => window.jeu.session.ouvrir(null));
+
+  // Une mine à cinq étages, sur les écrans les plus bas : tout se voit, et tout se touche.
+  if (vue !== 'ordinateur') {
+    await lire(() => {
+      const { etages: r } = window.jeu.session;
+      const creuses = [-1, -2, -3, -4, -5];
+      r.vrai = r.lire;
+      r.lire = (e) => { const l = r.vrai(e); return l && { ...l, selecteur: { ...l.selecteur, niveaux: [0, ...creuses].map((n) => l.selecteur.niveaux.find((x) => x.n === n) ?? { n, nom: `Étage −${-n}`, gens: 0 }) } }; };
+      r.lu = null;
+    });
+    for (const [width, height] of [[360, 640], [390, 844], [844, 390], [667, 375]]) {
+      await page.setViewportSize({ width, height });
+      await attendre(700);
+      for (const n of [-1, -5]) {
+        await lire((x) => window.jeu.session.etages.choisir(x), n);
+        await attendre(500);
+        const caches = await lire(() => [...document.querySelectorAll('.etages .niveau')].filter((b) => { const r = b.getBoundingClientRect(); return [0.25, 0.5, 0.75].some((k) => document.elementFromPoint(r.left + r.width / 2, r.top + r.height * k) !== b) || r.height < 43.5; }).map((b) => b.textContent));
+        const combien = await page.locator('.etages .niveau').count();
+        verifier(combien === 6 && !caches.length, `six étages en ${width} × ${height}, de l’étage ${n} : tous se touchent (${combien}, cachés : ${caches})`);
+        await libre(`six étages en ${width} × ${height}`);
+      }
+      await photo(`six-etages-${width}`);
+    }
+    await lire(() => { const { etages: r } = window.jeu.session; r.lire = r.vrai; r.lu = null; });
+    await page.setViewportSize(VUES[vue]);
+    await attendre(700);
+    await lire(() => window.jeu.session.etages.choisir(-1));
+  }
 
   // Dehors d'un toucher ; puis le parc, une meule et un bas fourneau.
   if ((await vu()).n === 0) await lire(() => window.jeu.session.etages.choisir(-1));

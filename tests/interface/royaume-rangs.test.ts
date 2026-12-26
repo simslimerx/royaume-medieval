@@ -136,6 +136,16 @@ describe('mon rang', () => {
       expect(p.contenu().textContent.length).toBe(n);
     }
   });
+  it('« Ensuite » : le compte annoncé est celui de la liste', () => {
+    for (const avoir of [9200, 14_000, 30_000]) {
+      const p = ouvrir(valant(riche, avoir), 'Mon rang');
+      const lignes = p.contenu().tous().filter((x) => x.dataset['cle']?.startsWith('rang/ensuite/'));
+      const liste = lignes.reduce((n, x) => n + Number(x.tous().find((y) => y.balise === 'b')!.textContent), 0);
+      expect(liste).toBeGreaterThan(0);
+      expect(p.contenu().textContent).toMatch(new RegExp(`(^|\\D)${liste} choses? de ce niveau`));
+      expect(p.contenu().textContent).not.toMatch(/à découvrir/);
+    }
+  });
   it('l’échelle s’arrête trois niveaux au-dessus de soi', () => {
     for (const n of [1, 4, 5, 12, 28, 30]) {
       const vus = echelleVisible(n).flatMap((r) => r.niveaux.map((x) => x.niveau));
@@ -273,6 +283,15 @@ describe('les minéraux dans la page Réserves', () => {
     expect(neuves(avant, true)).toEqual([]);
     expect(neuves(apres, false).sort()).toEqual(['charbon_bois', 'diamant_brut', 'lapis_brut', 'minerai_cuivre', 'minerai_etain', 'minerai_fer']);
     expect(neuves(apres, true).sort()).toEqual([...MINERAUX_NEUFS].sort());
+    // D'où tout cela vient vraiment : la mine, les meules et les fours, plus les ateliers des prix.
+    const dou = (id: string): string | undefined => parRubrique([], true, true).flatMap((g) => g.lignes).find((l) => l.id === id)?.ou;
+    expect(Object.fromEntries(['briques', 'tuiles', 'chaux', 'charbon_bois', 'bronze', 'acier', 'cuivre', 'or', 'charbon', 'minerai_fer', 'minerai_plomb', 'diamant', 'bois', 'marbre'].map((x) => [x, dou(x)]))).toEqual({
+      briques: 'Meule à briques', tuiles: 'Meule à briques', chaux: 'Meule à briques', charbon_bois: 'Meule à charbon', bronze: 'Four de fondeur', acier: 'Four de fondeur',
+      cuivre: 'Minerai de cuivre fondu · Bas fourneau ou four de fondeur', or: 'Minerai d’or fondu · Four de fondeur', charbon: 'Mine, dès le premier étage', minerai_fer: 'Mine, dès le premier étage',
+      minerai_plomb: 'Mine, dès l’étage −2 · Mineur', diamant: 'Diamant brut, à dégrossir · Orfèvre', bois: 'Forêt · Bûcheron', marbre: 'Montagne · Carrier',
+    });
+    for (const g of parRubrique([], true, true)) for (const l of g.lignes) expect(l.ou ?? '', l.nom).not.toMatch(/Four à |Fonderie/);
+    expect(parRubrique([], true).flatMap((g) => g.lignes).find((l) => l.id === 'cuivre')!.ou).toBe('Montagne · Mineur');
     const p = ouvrir(village, 'Réserves', false);
     p.toucher('Tout montrer');
     expect(p.contenu().textContent).not.toMatch(/Minerai|Parc à minerai|Écrin|Charbon de bois|étage −/);

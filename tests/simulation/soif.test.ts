@@ -246,6 +246,24 @@ describe('le puits qu’il creuse de lui-même', () => {
     const commence = jusqua(e, (z) => (z.simulation!.chantiers.find((c) => c.id === id)?.fait ?? 0) > 0, 72);
     expect(refus(S.annulerPuits(commence))).toMatch(/déjà commencé/);
   });
+  it('dans un ancien pays sans eau, il s’y met avant la fin des dix jours : la soif ne le gêne pas', { timeout: 60_000 }, () => {
+    const vieux = S.avancer(recevoir(depart(10), { pain: 60, pierre: 40, bois: 30 }), 50);
+    let e = eau(ok(S.activerSoif(vieux)).etat, { cruches: {} });
+    let [pose, bati, haut] = [0, 0, 0];
+    for (let h = 1; h <= 24 * 20 && !bati; h++) {
+      e = S.avancer(e, 1);
+      if (!pose && e.simulation!.soif!.puits) pose = h / 24;
+      if (pose && S.estFait(e, e.simulation!.soif!.puits!)) bati = h / 24;
+      haut = Math.max(haut, moi(e).besoins.soif!);
+    }
+    if (process.env['MESURE']) console.log({ pose, bati, haut, sante: moi(e).sante });
+    expect(pose).toBeGreaterThan(6);
+    expect(pose).toBeLessThan(9);
+    expect(bati).toBeGreaterThan(0);
+    expect(haut).toBeLessThan(0.7);
+    expect(moi(e).sante).toBe(1);
+    verifierComptes(e);
+  });
   it('près de la rivière, ou sans de quoi le bâtir, il ne pose rien', { timeout: 60_000 }, () => {
     const pres = S.avancer(eau(allume(1), { cruches: { caravane: 5 } }), 48);
     expect(pres.simulation!.soif!.puits).toBeUndefined();

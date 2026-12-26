@@ -138,13 +138,14 @@ export function creerRang(o: Outils, joueur: () => Habitant | undefined): { rang
   function monRang(v: VueRichesse): HTMLElement {
     const ici = ouvertPar(v.niveauDesChoses);
     const p = v.prochain;
-    const neuf = p ? parFamille(ouvertesAuNiveau(p.niveau + AVANCE).filter((x) => !x.conseil)).reduce((n, l) => n + l.noms.length, 0) : 0;
     const bon = p ? parFamille(p.ouvre) : [];
+    // Le compte est celui de la liste qui suit, rien d'autre.
+    const neuf = bon.reduce((n, l) => n + l.noms.length, 0);
     return h('div', '', carte(v), ...aRepondre(v), h('div', 'colonnes-r rang-colonnes',
       h('div', '', o.section('Ton avoir : ce qui compte', o.cadre('', v.familles.map((f) => ligne(`avoir/${f.id}`, icone(ICONES_AVOIR[f.id]), f.nom, nombre(f.valeur), () => h('div', 'dedans-r', ...(detail?.[f.id] ?? []).map((t) => h('p', 'doux', insecables(t))))))))),
       h('div', '', p ? o.section(`Ensuite, ${p.nom}`, o.cadre('', [
         ...(p.nouveauRang ? [h('div', 'ligne-r', icone('royaume'), h('p', '', h('b', '', `Un nouveau rang : ${p.nouveauRang}`), h('span', 'doux', 'Le seigneur te l’écrira. Tu pourras dire oui, ou plus tard.')))] : []),
-        ...(neuf ? [h('div', 'ligne-r', iconeRoyaume('savoir'), h('p', '', `${nombre(neuf)} chose${s(neuf)} nouvelle${s(neuf)} à découvrir`))] : []), ...lots('ensuite', bon),
+        ...(neuf ? [h('div', 'ligne-r', iconeRoyaume('savoir'), h('p', '', `${nombre(neuf)} chose${s(neuf)} de ce niveau`))] : []), ...lots('ensuite', bon),
       ]), bon.length ? h('p', 'doux note-r', 'Tu peux déjà poser ces choses, si tu as de quoi les payer.') : null) : null),
       h('div', '', !ici.lots.length ? null : o.section(ici.neuf ? 'Ce que ton niveau a ouvert' : 'Le bon moment pour…', o.cadre('', lots('ici', ici.lots))))));
   }

@@ -1,5 +1,6 @@
 import type { EtatJeu } from '../contrat';
 import type { PlanPersonnel } from '../../modele';
+import { insecables } from './mode';
 import { desserrer, serrer } from './compression';
 import { fermerAvec } from './dialogue';
 import { bouton, h } from './dom';
@@ -33,7 +34,7 @@ function fenetre(racine: HTMLElement, titre: string, texte: string, champ: HTMLT
     fermerAvec(null);
     ferme();
   };
-  const boite = h('div', 'dialogue', h('h2', '', titre), h('p', '', texte), champ, mot, h('div', 'choix', ...boutons(fermer, (t) => { mot.textContent = t; })));
+  const boite = h('div', 'dialogue', h('h2', '', titre), h('p', '', texte), champ, mot, h('div', 'choix', ...boutons(fermer, (t) => { mot.textContent = insecables(t); })));
   boite.setAttribute('role', 'dialog');
   boite.setAttribute('aria-label', titre);
   champ.setAttribute('aria-label', titre);

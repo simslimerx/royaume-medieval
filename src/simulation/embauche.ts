@@ -1,7 +1,7 @@
 import { JOURS_ANNEE } from '../carte/contrat';
 import type { EtatJeu } from '../jeu/contrat';
 import { MEUBLES } from '../donnees/meubles';
-import { METIERS } from '../donnees/metiers';
+import { type IdMetier, METIERS } from '../donnees/metiers';
 import { hacher } from '../rendu/alea';
 import type { Vec } from '../rendu/contrat';
 import { estCouverte, estFait } from './bati';
@@ -209,8 +209,13 @@ export function phrasePlainte(m: Pick<Monde, 'sim'>, p: Personne): string | null
   const f = motsDe(p, plainte.raison);
   return `${p.nom} ${f.ouvrier} et travaille mal : ${f.remede}, ou ${estFemme(p) ? 'elle' : 'il'} partira dans ${n} jour${n > 1 ? 's' : ''}.`;
 }
+/** Le nom d'un métier pour cette personne : « fileuse », « fileur ». Le personnage du joueur est un homme, quel que soit son nom. */
+export const metierPour = (x: IdMetier, p: Pick<Personne, 'id' | 'nom'>): string => {
+  const { nom, elle, lui } = METIERS[x];
+  return (p.id !== ID_JOUEUR && estFemme(p) ? elle : lui) ?? nom;
+};
 /** « Charpentier ». */
-export const metierDit = (p: Pick<Personne, 'vocation'>): string => {
-  const n = METIERS[p.vocation].nom;
+export const metierDit = (p: Pick<Personne, 'id' | 'nom' | 'vocation'>): string => {
+  const n = metierPour(p.vocation, p);
   return n.charAt(0).toUpperCase() + n.slice(1);
 };

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { type Appui, RACCOURCIS, nomTouche, toucheDe } from '../../src/jeu/interface/clavier';
 import { creerCommandes } from '../../src/jeu/interface/commandes';
 import { Clavier } from '../../src/jeu/interface/ecouteClavier';
-import { DetecteurMode, modeProbable, selonMode } from '../../src/jeu/interface/mode';
+import { readFileSync, readdirSync } from 'node:fs';
+import { DetecteurMode, auClicDroit, modeProbable, selonMode } from '../../src/jeu/interface/mode';
 import { prises, vuePrise } from '../../src/jeu/interface/outils/poignees';
 import { Rouleau } from '../../src/jeu/interface/souris';
 import { poseMonde } from '../../src/modele';
@@ -74,6 +75,19 @@ describe('mode de jeu', () => {
     expect(selonMode(p, 'clavier')).toBe('Chêne en main\u00a0: clique pour planter.');
     expect(selonMode('Touche un mur pour y poser une porte.', 'clavier')).toBe('Clique sur un mur pour y poser une porte.');
     expect(selonMode('Garde le doigt posé et glisse pour tracer.', 'clavier')).not.toMatch(/doigt/);
+  });
+  it('« tiens le doigt » devient un clic droit, partout où ce conseil est écrit', () => {
+    expect(selonMode('Touche le sol pour l’y envoyer. Tiens le doigt sur un arbre pour choisir quoi faire.', 'clavier')).toBe('Clique sur le sol pour l’y envoyer. Fais un clic droit sur un arbre pour choisir quoi faire.');
+    expect(selonMode('Tiens de nouveau le doigt sur l’arbre.', 'clavier')).toBe('Fais de nouveau un clic droit sur l’arbre.');
+    const lire = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? lire(`${d}/${f.name}`) : /\.ts$/.test(f.name) ? [`${d}/${f.name}`] : []));
+    // L'aide a deux pages, une par façon de jouer : la sienne garde ses mots.
+    const phrases = ['src/jeu/interface', 'src/simulation'].flatMap(lire).filter((f) => !/\/(aide|mode)\.ts$/.test(f))
+      .flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/(['`])((?:(?!\1)[^\n\\]|\\.)*?(?:[Tt]iens|tenant|garde)(?: ensuite| de nouveau)? le doigt(?:(?!\1)[^\n])*)\1/g)].map((x) => x[2]!));
+    expect(phrases.length).toBeGreaterThan(12);
+    for (const p of phrases) {
+      expect(auClicDroit(p), p).not.toMatch(/doigt/);
+      expect(selonMode(p, 'doigt')).toMatch(/doigt/);
+    }
   });
 });
 

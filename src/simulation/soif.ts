@@ -52,6 +52,8 @@ const siens = (m: Monde): Personne[] => m.sim.personnes.filter((p) => p.statut !
 const loinDe = (a: Vec, b: Vec): number => Math.hypot(a.x - b.x, a.y - b.y);
 const jours = (n: number): string => `${n} jour${n > 1 ? 's' : ''}`;
 const enRepit = (m: Monde): boolean => (etat(m).repit ?? 0) > m.sim.pas;
+/** Encore loin de la fin du répit : personne ne s'occupe du puits. */
+const rienNePresse = (m: Monde): boolean => (etat(m).repit ?? 0) - SOIF.avance * MINUTES_JOUR > m.sim.pas;
 
 /**
  * RÉGLAGE. L'état lui-même si c'est déjà fait. Un pays neuf a un tonnelet d'eau dans sa caravane, plus gros s'il n'y a pas d'eau à portée ;
@@ -244,7 +246,7 @@ const sansEauChezSoi = (m: Monde): boolean => (eauDeChezSoi(m)?.distance ?? Infi
  */
 export function puitsAuPlusVite(m: Monde, p: Personne): readonly string[] {
   const c = p.statut === 'libre' ? undefined : puitsCommande(m);
-  if (!c || demandeDe(p) || enRepit(m)) return [];
+  if (!c || demandeDe(p) || rienNePresse(m)) return [];
   const presse = soifDe(p) >= SOIF.loin ? !ouBoire(m, p, soifDe(p)) : joursDEau(m) < RESERVE.presser && sansEauChezSoi(m);
   if (!presse) return [];
   const voulus = manquePour(vue(m), c).map((x) => x.ressource);
@@ -551,7 +553,7 @@ function chercherPour(m: Monde, c: Chantier, chez: Vec, priorite: Priorite, tout
 function menerLePuits(m: Monde): void {
   const c = puitsCommande(m);
   if (!c) return creuserDeSoiMeme(m);
-  if (enRepit(m) || joursDEau(m) >= RESERVE.chercher || !sansEauChezSoi(m)) return;
+  if (rienNePresse(m) || joursDEau(m) >= RESERVE.chercher || !sansEauChezSoi(m)) return;
   const priorite = joursDEau(m) < RESERVE.presser ? 3 : c.priorite;
   if (priorite !== c.priorite) remplacer(m.sim.chantiers, { ...c, priorite });
   chercherPour(m, c, chezSoi(m), priorite === 1 ? 2 : priorite, false);
@@ -561,7 +563,7 @@ function menerLePuits(m: Monde): void {
  * lui-même, une seule fois. Le joueur garde la main : il peut l'enlever ou le déplacer, et son personnage ne recommence pas dans son dos.
  */
 function creuserDeSoiMeme(m: Monde): void {
-  if (enRepit(m) || etat(m).puits !== undefined || joursDEau(m) >= RESERVE.presser || !sansEauChezSoi(m)) return;
+  if (rienNePresse(m) || etat(m).puits !== undefined || joursDEau(m) >= RESERVE.presser || !sansEauChezSoi(m)) return;
   if (!(['pierre', 'bois'] as const).every((r) => enReserve(m, r) >= quantite(EQUIPEMENT_PUITS.materiaux, r) - PETIT)) return;
   const chez = chezSoi(m);
   const pose = poserLePuits(vue(m), chez);

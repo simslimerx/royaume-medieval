@@ -11,6 +11,7 @@ import { offresSoif } from '../../src/jeu/interface/vivres';
 import { signeMontre } from '../../src/jeu/moteur/guides';
 import { allumer } from '../../src/jeu/interface/morceaux';
 import { brancherCarte, nouvellePartieCarte } from '../../src/modele';
+import { metierPour } from '../../src/simulation/embauche';
 import * as S from '../../src/simulation';
 import type { Personne } from '../../src/simulation/contrat';
 import { nouvellePersonne } from '../../src/simulation/gens';
@@ -176,13 +177,26 @@ describe('la soif', () => {
 describe('les métiers', () => {
   it('son métier, sa spécialité, ce qu’elle sait : au féminin', () => {
     const e = avec(base, 'Perrine', 'charbonnier', { heures: { charbonnier: 46.5 } });
-    expect(ligne(e, { personneId: 'x' }, 'carriere')!.petit).toBe('charbonnier, spécialiste');
+    expect(ligne(e, { personneId: 'x' }, 'carriere')!.petit).toBe('charbonnière, spécialiste');
     const f = fiche(e, { carriere: 'x' });
-    expect(f.lignes.find((l) => l.id === 'specialite')).toMatchObject({ nom: 'Spécialiste : charbonnier', court: '46 h' });
+    expect(f.lignes.find((l) => l.id === 'specialite')).toMatchObject({ nom: 'Spécialiste : charbonnière', court: '46 h' });
     expect(f.lignes.find((l) => l.id === 'apport')).toMatchObject({ petit: '26 paniers au lieu de 20', detail: expect.stringMatching(/^Elle tire plus de charbon/) });
     expect(f.lignes.find((l) => l.id === 'savoir-charbonnier')!.petit).toBe('confirmée');
     expect(texte(fiche(e, { personneId: 'x' }))).toMatch(/Nourrie et logée.*La renvoyer.*La rejoindre/);
     expect(texte(fiche(avec(base, 'Aubin', 'charbonnier'), { personneId: 'x' }))).toMatch(/Nourri et logé.*Le renvoyer/);
+  });
+  it('le nom du métier va avec la personne ; le joueur, lui, reste un homme', () => {
+    const nom = (qui: string, metier: string): string => ligne(avec(base, qui, metier as 'fileuse'), { personneId: 'x' }, 'carriere')!.petit!;
+    expect([nom('Aubin', 'fileuse'), nom('Margot', 'fileuse'), nom('Aubin', 'tisserand'), nom('Margot', 'tisserand')]).toEqual(['fileur', 'fileuse', 'tisserand', 'tisserande']);
+    const joueur = { id: S.ID_JOUEUR, nom: 'Jeanne' };
+    expect([metierPour('fileuse', joueur), metierPour('tisserand', joueur)]).toEqual(['fileur', 'tisserand']);
+    const t = telephone(avec(base, 'Aubin', 'paysan'));
+    t.s.changerOutil('agir');
+    t.s.recolte.ouvrirMenu({ metier: 'x' });
+    if (!t.s.roulette.crans.some((c) => c.id === 'metier-fileuse')) t.s.roulette.lancer('metiers-tous');
+    t.s.roulette.lancer('metier-fileuse');
+    expect(t.s.message?.texte).toBe('Aubin : fileur, débutant.');
+    expect(S.gens(t.s.partie.etat).find((g) => g.id === 'x')!.metier).toBe('Fileur');
   });
   it('changer de métier : prévenu d’abord ; les métiers sans ouvrage sont grisés et muets', () => {
     const t = telephone(avec(base, 'Aubin', 'paysan'));

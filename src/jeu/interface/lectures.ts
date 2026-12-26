@@ -192,4 +192,4 @@ export const faireCruche = sure('faireCruche', S.faireCruche, REFUS);
 export const creuserPuitsDeFortune = sure('creuserPuitsDeFortune', S.creuserPuitsDeFortune, REFUS);
 export const annulerPuits = sure('annulerPuits', S.annulerPuits, REFUS);
 export const changerMetier = sure('changerMetier', S.changerMetier, REFUS);
-export { estFemme } from '../../simulation/embauche';
+export { estFemme, metierPour } from '../../simulation/embauche';

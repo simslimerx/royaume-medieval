@@ -5,6 +5,7 @@ import { sure } from '../lectures';
 export { type ActionEtage, type ApercuEffondrement, type NiveauDeLieu, type SelecteurDEtage, type VueEtage, type VueEtages, type VueFilon, activerEtages, annulerEffondrement, envoyerAEtage, exploiterFilon, faireEffondrer, fleches } from '../etages';
 /** L'entrée d'une mine, pour dessiner son éboulis. */
 export const seuilDeMine = sure('seuilDeMine', () => etages.seuilDeMine, (_e, p) => ({ x: p.x, y: p.y, angle: 0, largeur: 1 }));
+export { BRUT_SANS_MINEUR, FILONS_MINE } from '../donnees/montagne';
 export { creuserPuits, trierPuits } from '../montagne';
 export type { FilonOuvert, PuitsMine } from '../etages-etat';
 

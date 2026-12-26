@@ -17,7 +17,7 @@ import { AIDES, CARRIERE, CHANTIERS_DE, EFFETS, PRESENCE, RECONNUS } from './don
 import { QUALITES, USURE_PIOCHE } from './donnees/outils';
 import { TOITS_USES } from './donnees/usure';
 import { BABILLARD } from './donnees/vocations';
-import { estFemme } from './embauche';
+import { estFemme, metierPour } from './embauche';
 import { entrer } from './garde-manger';
 import { ardeurDApprenti } from './lecons';
 import { lire } from './lecture';
@@ -360,8 +360,8 @@ export function vueCarriere(etat: EtatJeu, personneId: string): VueCarriere | nu
   const p = m?.sim.personnes.find((x) => x.id === personneId);
   if (!m?.sim.metiersNouveaux || !p) return null;
   const s = specialiteDe(p);
-  const savoirs = (Object.entries(p.metiers) as [IdMetier, number][]).map(([x, h]): SavoirFaire => ({ metier: x, nom: nomDe(x), habilete: h, maitrise: maitrise(h), heures: p.heures?.[x] ?? 0 })).sort((a, b) => b.habilete - a.habilete);
-  return { metier: p.vocation, nom: nomDe(p.vocation), ...(s && { specialite: { ...s, nom: nomDe(s.metier) } }), tenue: p.tenue ?? p.vocation, savoirs };
+  const savoirs = (Object.entries(p.metiers) as [IdMetier, number][]).map(([x, h]): SavoirFaire => ({ metier: x, nom: metierPour(x, p), habilete: h, maitrise: maitrise(h), heures: p.heures?.[x] ?? 0 })).sort((a, b) => b.habilete - a.habilete);
+  return { metier: p.vocation, nom: metierPour(p.vocation, p), ...(s && { specialite: { ...s, nom: metierPour(s.metier, p) } }), tenue: p.tenue ?? p.vocation, savoirs };
 }
 export interface VueMetier {
   id: IdMetier;

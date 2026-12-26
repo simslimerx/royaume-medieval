@@ -86,7 +86,7 @@ p.manque-r { font-weight: 600; font-size: 13.5px; }
 .etat-r:is(.gene, .mal) { color: var(--accent); }
 .portrait { flex: none; display: block; width: 42px; height: 42px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #86b850, #5a9a31); }
 .cadre-r.deux { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
-.stock-r { display: flex; align-items: center; gap: 8px; min-height: 42px; min-width: 0; line-height: 1.15; font-size: 14px; }
+.stock-r { display: flex; align-items: center; gap: 8px; min-height: 42px; padding-block: 4px; min-width: 0; line-height: 1.15; font-size: 14px; }
 .stock-r > span { flex: 1; min-width: 0; hyphens: auto; }
 .stock-r b { font-size: 15px; font-variant-numeric: tabular-nums; }
 .stock-r .image-res { width: 30px; height: 30px; }

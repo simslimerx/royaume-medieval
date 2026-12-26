@@ -9,7 +9,7 @@ import { nombre, quantiteEnClair } from '../../../economie';
 import { estHalle, jourDe } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
 import type { Personne as Apparence } from '../../../rendu/personnages';
-import { type VueFilon, type VuePierre, jaugeDeSoif, lireEtages, lireFours, type Alerte, type AReparer, type Filon, attelage, deblais, filons, terrassements, type VueOutils, type VuePeche, type VueToit, aReparer, etatToit, outils, peche, type LieuReserves, type NiveauAlerte, type SePerd, culturesActives, ordonner, reserves as lieuxDeReserve, seGate, type VueChantier, type VueStock, ABRIS, ID_JOUEUR, TRAVAUX, alertes, besoinsActifs, champs, chantiers, devisChantier, disponible, estCouverte, estFait, gens, inventaire, joursDeNourriture, lettres, manqueEnTout, pieces, recolteActive, stocks, tachesMarquees } from '../lectures';
+import { type VueFilon, type VuePierre, jaugeDeSoif, lireEtages, lireFours, metierPour, BRUT_SANS_MINEUR, FILONS_MINE, METIERS_PIERRES, PIERRES, RECETTES_FOUR, ATELIERS, type Alerte, type AReparer, type Filon, attelage, deblais, filons, terrassements, type VueOutils, type VuePeche, type VueToit, aReparer, etatToit, outils, peche, type LieuReserves, type NiveauAlerte, type SePerd, culturesActives, ordonner, reserves as lieuxDeReserve, seGate, type VueChantier, type VueStock, ABRIS, ID_JOUEUR, TRAVAUX, alertes, besoinsActifs, champs, chantiers, devisChantier, disponible, estCouverte, estFait, gens, inventaire, joursDeNourriture, lettres, manqueEnTout, pieces, recolteActive, stocks, tachesMarquees } from '../lectures';
 import type { EtatJeu } from '../../contrat';
 import { phaseDuChamp } from '../fiches';
 import { deLa } from '../vivres';
@@ -229,6 +229,19 @@ function minerauxDe(etat: EtatJeu): VueMineraux | null {
   };
 }
 
+/** D'où vient ce qui se pioche, se fond, se cuit ou se taille, fours et étages allumés, d'après leurs tables ; rien : comme avant. Les prix gardent leurs ateliers à eux. */
+export function origineMinerale(id: IdRessource): string | undefined {
+  const filon = FILONS_MINE.find((f) => f.ressource === id);
+  if (filon) return [`Mine, ${filon.des === -1 ? 'dès le premier étage' : `dès l’étage −${-filon.des}`}`, !BRUT_SANS_MINEUR.has(id) && 'Mineur'].filter(Boolean).join(' · ');
+  const pierre = Object.entries(PIERRES).find(([x]) => x === id)?.[1];
+  if (pierre) return `${RESSOURCES[pierre.brute].nom}, à dégrossir · ${majuscule(METIERS[METIERS_PIERRES[0]!].nom)}`;
+  const recettes = Object.values(RECETTES_FOUR).filter((r) => r.produit.ressource === id);
+  if (!recettes.length) return undefined;
+  const minerai = (Object.keys(recettes[0]!.materiaux) as IdRessource[]).find((x) => MINERAUX_NEUFS.has(x));
+  const ou = [...new Set(recettes.map((r) => ATELIERS[r.atelier].nom))].join(' ou ');
+  return minerai ? `${RESSOURCES[minerai].nom} fondu · ${ou.replace(' ou F', ' ou f')}` : ou;
+}
+
 /**
  * Les réserves par rubrique. `mineraux` : ceux du chapitre 4 aussi. `tout` : celles que l'on n'a pas aussi, à zéro, avec d'où elles viennent ; `listerRessources` n'a que ce que le
  * joueur peut connaître (le mithril et la runite n'y sont pas).
@@ -238,7 +251,7 @@ export function parRubrique(reserves: readonly LigneStock[], tout: boolean, mine
   return listerRessources((id) => la.has(id) || (mineraux && MINERAUX_NEUFS.has(id))).map((g) => ({ titre: g.titre, lignes: g.entrees.flatMap((r): LigneStock[] => {
     const l = la.get(r.id);
     if (l) return [l];
-    const dou = [r.origine, r.metier].filter(Boolean).join(' · ');
+    const dou = (mineraux ? origineMinerale(r.id) : undefined) ?? [r.origine, r.metier].filter(Boolean).join(' · ');
     return tout ? [{ id: r.id, nom: r.nom, quantite: 0, ...(dou && { ou: dou }) }] : [];
   }) })).filter((g) => g.lignes.length);
 }
@@ -391,7 +404,7 @@ export function lireRoyaume(etat: EtatJeu): VueRoyaume | null {
     const [dit, va] = etatDe(g.id, prevenir);
     const eau = jaugeDeSoif(etat, g.id);
     return {
-      id: g.id, nom: g.id === ID_JOUEUR && g.nom !== 'Toi' ? `${g.nom} (toi)` : g.nom, metier: majuscule(METIERS[g.vocation].nom), phrase: g.phrase, etat: dit, va,
+      id: g.id, nom: g.id === ID_JOUEUR && g.nom !== 'Toi' ? `${g.nom} (toi)` : g.nom, metier: majuscule(metierPour(g.vocation, g)), phrase: g.phrase, etat: dit, va,
       jauges: { repas: cran(1 - p.besoins.faim), ...(eau && { eau: cran(eau.part) }), sommeil: cran(1 - p.besoins.sommeil), chaleur: cran(1 - p.besoins.froid), repos: cran(1 - p.besoins.repos) },
       sante: cran(p.sante), entrain: cran(p.moral), ordres: g.ordres.length, consignes: g.consignes.map((c) => enumerer(c.travaux.map((t, i) => (i ? TRAVAUX[t].nom.toLowerCase() : TRAVAUX[t].nom)))), attend: g.enAttente, personne: g.personne, ou: { x: g.x, y: g.y },
     };

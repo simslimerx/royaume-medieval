@@ -23,6 +23,8 @@ export const SOIF = {
   jours: 12,
   /** Un pays déjà commencé : jours tranquilles, pendant lesquels la soif ne dépasse pas ce plafond. */
   repit: 10,
+  /** Il creuse son puits dans les derniers jours de ce délai : le bâtir prend deux jours, et la soif n'attend pas. */
+  avance: 3,
   plafond: 0.55,
   /** Durée pour boire (heures) : à l'eau ou à la cruche, et à son outre. */
   duree: 0.1,
