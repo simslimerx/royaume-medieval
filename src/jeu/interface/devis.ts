@@ -11,6 +11,7 @@ import { type Chantier, type Ouvrage, avantHiver, besoinsActifs, caravane, chant
 import type { EtatJeu } from '../contrat';
 import { type Compteur, compterMurs, compterPieces, direReste, fourni, litDuDepart, maisonEnPieces, pieceToutePrete } from './caravane';
 import { type ProblemeSol, planPossible, problemeSol, solPossible } from './plancher';
+import { raisonClaire } from './raisons';
 import { nommerPlutot } from './meubler/donnees';
 import { entreeMeuble } from './meubler/rubriques';
 import type { Session } from './session';
@@ -98,7 +99,7 @@ export function devisObjet(etat: EtatJeu, genre: 'meuble' | 'exterieur', type: s
   const nom = (genre === 'meuble' ? MEUBLES[type]?.nom : ficheExterieur(type)?.nom) ?? 'Objet';
   const { raison } = faisable(etat, { genre, type });
   const e = genre === 'meuble' && raison ? entreeMeuble(type) : undefined;
-  return c && c.lignes.length ? dresser(nom, c.lignes, c.jours, e && raison ? nommerPlutot(etat, e, raison) : raison) : null;
+  return c && c.lignes.length ? dresser(nom, c.lignes, c.jours, e && raison ? nommerPlutot(etat, e, raison) : raison && raisonClaire(etat, raison)) : null;
 }
 /** Pourquoi on ne saurait pas bâtir ce plan aujourd'hui. */
 const obstacle = (etat: EtatJeu, plan: PlanAChiffrer, pieces: readonly Compteur[] = []): string | undefined => essayer(() => devisMaison(plan).postes.filter((p) => !fourni(pieces, p.poste)).map((p) => faisable(etat, { genre: p.poste, type: p.materiau })).find((f) => !f.possible)?.raison) ?? undefined;
@@ -184,7 +185,7 @@ export function devisDuMoment(s: Session): Devis | null {
     const prete = pieceToutePrete(etat, main.type, style);
     if (prete) return { nom: OUVERTURES[style]?.nom ?? '', lignes: [], duree: `déjà prête, dans ta caravane (${direReste(prete.piece, prete.reste)})`, sources: [] };
     const r = essayer(() => recettePoste(main.type, style));
-    return r && dresser(OUVERTURES[style]?.nom ?? '', comparer(etat, r.materiaux), null, faisable(etat, { genre: main.type, type: style }).raison);
+    return r && dresser(OUVERTURES[style]?.nom ?? '', comparer(etat, r.materiaux), null, ((x) => x && raisonClaire(etat, x))(faisable(etat, { genre: main.type, type: style }).raison));
   }
   if (main?.genre === 'mur') {
     const neuve = apercu?.maisons.find((m) => !etat.maisons.includes(m));
@@ -267,7 +268,7 @@ export function etatCarte(etat: EtatJeu, e: EntreeCatalogue): EtatCarte {
   const prete = pieceToutePrete(etat, o.genre, o.type);
   if (prete) return { texte: `Dans ta caravane : ${direReste(prete.piece, prete.reste)}`, ton: 'bon' };
   const f = faisable(etat, o);
-  if (!f.possible) return { texte: f.raison!.split(/ :|, et /)[0]!.replace(' pour cet ouvrage', ''), ton: 'manque', raison: f.raison! };
+  if (!f.possible) return { texte: f.raison!.split(/ :|, et /)[0]!.replace(' pour cet ouvrage', ''), ton: 'manque', raison: raisonClaire(etat, f.raison!) };
   const m = parMetre[o.genre] ? null : materiauxDe(o);
   const manque = m ? comparer(etat, m).filter((l) => l.manque) : [];
   return manque.length ? { texte: `Il manque ${quantiteEnClair(manque[0]!.ressource, manque[0]!.manque)}`, ton: 'manque' } : { texte: 'Possible', ton: 'bon' };

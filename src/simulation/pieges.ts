@@ -15,7 +15,7 @@ import { SOURCES } from './donnees/travaux';
 import { coutEn, grilleDe } from './grille';
 import { MINUTES_JOUR, type Monde, nouvelId, retirer } from './monde';
 import { PAS_DE_PECHE, ouPrendre, prelever, prisesPres, recetteTenue, recolter, resteDuFonds } from './peche';
-import type { Travail } from './travaux';
+import type { Lieu } from './travaux';
 
 /** Les collets : un nœud d'osier tendu dans les herbes ou en lisière, qui prend parfois un lapin au petit matin. */
 
@@ -51,7 +51,7 @@ export function preparerCollet(etat: EtatJeu, d: Demandes): Neuve | { raison: st
   return { genre: 'poser_collet', x, y, rayon: 0.2, heures: COLLETS.poser, produit: {} };
 }
 /** D'abord nouer les collets, près de l'osier ; puis les tendre. */
-export function travailDeCollet(m: Monde, t: Tache): Pick<Travail, 'x' | 'y' | 'heures' | 'fait'> {
+export function travailDeCollet(m: Monde, t: Tache): Lieu {
   const s = m.sim.peche;
   const ou = t.genre === 'poser_collet' && s && s.prets < 1 ? ouPrendre(m, recetteTenue(m, COLLETS.recettes) ?? COLLETS.recettes[0]!, t) : null;
   return ou ? { ...ou, heures: COLLETS.facon, fait: s!.facon.collet } : { x: t.x, y: t.y, heures: t.heures, fait: t.fait };

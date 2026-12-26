@@ -6,6 +6,7 @@ import { coutCourt, devisDuMoment, cartePlan, etatCarte, planComplet, premiereMa
 import { contexte } from '../../src/jeu/interface/actions';
 import { ficheDe, jaugesDuJoueur } from '../../src/jeu/interface/fiches';
 import { consigneSol } from '../../src/jeu/interface/outils/brosse';
+import { DUREE_LONG, Gestes } from '../../src/jeu/interface/gestes';
 import { debuts } from '../../src/jeu/interface/recolte';
 import { sansCaravane } from '../../src/jeu/interface/royaume/exemple';
 import { lireRoyaume } from '../../src/jeu/interface/royaume/donnees';
@@ -282,9 +283,38 @@ describe('vivre', () => {
     expect(dits(etat(t))).toEqual(['en chantier', 'à faire', 'à faire']);
     heures(t, 96);
     expect(dits(etat(t))[0]).toBe('fait');
-    expect(debuts(avancer(base, 24 * 21))).toBeNull();
+    // Passé le jour 20, il reste tant qu'il manque un toit, un feu, un lit ou de quoi manger.
+    expect(debuts(avancer(base, 24 * 21))!.some((x) => x.id === 'feu' && !x.fait)).toBe(true);
     expect(debuts(etatInitial(1))).toBeNull();
   });
+});
+
+it('sans feu, l’alerte porte son bouton : un toucher met le foyer en main', () => {
+  const t = telephone(base);
+  t.s.changerOutil('agir');
+  t.s.recolte.grave = { id: 'feu', niveau: 'grave', phrase: 'C’est l’hiver et ta maison n’a pas de feu : pose un foyer.', poser: { type: 'foyer', nom: 'Poser un foyer' } };
+  expect(t.s.recolte.aPoser?.nom).toBe('Poser un foyer');
+  t.s.prendreFoyer(t.s.recolte.aPoser!.type, t.s.recolte.aPoser!.maisonId);
+  expect([t.s.outil, t.s.tiroir, t.s.main]).toMatchObject(['meubler', null, { genre: 'meuble', type: 'foyer' }]);
+});
+
+it('le doigt tenu sur quelqu’un qui marche le garde, même s’il a fait plus d’un mètre avant que l’appui soit long', () => {
+  const messager = (e: EtatJeu, x: number, y: number): EtatJeu => ({ ...e, simulation: { ...e.simulation!, personnes: [e.simulation!.personnes[0]!, { ...e.simulation!.personnes[0]!, id: 'messager-1', nom: 'Le messager', statut: 'libre', vocation: 'copiste', x, y, chemin: [], visite: { lettreId: 'l', etape: 'aller', sortie: { x, y }, depuis: e.simulation!.pas } }] } });
+  const p = en(14, 14);
+  for (const pose of [true, false]) {
+    const t = telephone(messager(base, p.x, p.y));
+    t.s.changerOutil('agir');
+    autour(t, p);
+    const ecran = t.s.camera.versEcran(p);
+    // Comme au doigt : posé, tenu, et l'appui long part de lui-même.
+    const gestes = new Gestes(t.s, () => 0);
+    if (pose) gestes.poser(1, ecran.x, ecran.y);
+    t.s.partie.vivre(messager(etat(t), p.x + 1.5, p.y));
+    if (pose) vi.advanceTimersByTime(DUREE_LONG + 10);
+    else t.s.toucherLong(ecran);
+    // Sans le doigt posé avant, il n'y a plus que le sol à cet endroit.
+    expect(fiche(t).titre === 'Le messager').toBe(pose);
+  }
 });
 
 describe('un pays d’avant', () => {

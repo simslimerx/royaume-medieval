@@ -222,3 +222,8 @@
 .ligne-r > .image-outil { flex: none; width: 34px; height: 34px; }
 .toit-r { display: grid; gap: 2px; margin-top: 4px; }
 .toit-r > .plat-r { justify-self: start; }
+/* Une alerte qui se règle d'un toucher : son bouton se voit comme un bouton. */
+.messages-vie > .alerte-grave.a-faire { flex-wrap: wrap; }
+.messages-vie > .alerte-grave.a-faire > b { flex: 1 0 100%; display: grid; place-items: center; min-height: 44px; border-radius: 10px; background: var(--accent); color: #fff6e6; text-decoration: none; }
+@media (max-width: 430px) { .commerce-r .stock-r { gap: 5px; font-size: 12.5px; } .commerce-r .stock-r .image-res { width: 24px; height: 24px; } .commerce-r .stock-r > span { overflow-wrap: anywhere; } .commerce-r .stock-r b { flex: none; font-size: 13.5px; } }
+.tout-montrer.tout-montrer { display: block; min-height: 44px; margin: 0 auto; padding: 0 16px; }

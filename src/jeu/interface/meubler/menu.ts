@@ -102,13 +102,14 @@ export function creerMenuMeubler(peintre: Peintre, source: SourceMeubler, ev: Ev
     const s = sorte(sorteId);
     if (!s) return null;
     const vue = lireSorte(source.etat(), s);
-    const main = source.main?.() ?? null;
+    const tenu = source.main?.() ?? null;
+    const main = tenu && !!tenu.dehors === !!s.dehors ? tenu : null;
     const courante = vue.versions.find((v) => v.type === main?.type) ?? vue.meilleur;
     const prendre = (x: Choix): void => {
       fermer();
       ev.choisi(x);
     };
-    const choix = (type: string): Choix => ({ type, ...(gardes.has(type) && { modele: gardes.get(type)! }) });
+    const choix = (type: string): Choix => ({ type, ...(s.dehors && { dehors: true as const }), ...(gardes.has(type) && { modele: gardes.get(type)! }) });
     const { entree } = courante;
     const ouvre = reperer(vue.versions);
     return {
@@ -117,7 +118,7 @@ export function creerMenuMeubler(peintre: Peintre, source: SourceMeubler, ev: Ev
       lignes: vue.versions.map((v, i) => ({ cle: v.type, repere: i === ouvre && aSaPortee(v), nom: v.entree.nom, dispo: v.dispo, image: { entree: v.entree, modele: gardes.get(v.type) }, courante: v === courante, faire: () => prendre(choix(v.type)) })),
       ...(entree.modeles.length > 1 && { modeles: { entree, choisi: (main?.type === entree.id ? main.modele : undefined) ?? gardes.get(entree.id) ?? null, prendre: (modele: number) => {
         gardes.set(entree.id, modele);
-        prendre({ type: entree.id, modele });
+        prendre({ type: entree.id, modele, ...(s.dehors && { dehors: true as const }) });
       } } }),
     };
   }

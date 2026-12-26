@@ -12,6 +12,7 @@ import type { Simulation } from '../../src/simulation/contrat';
 /**
  * Le socle du chapitre 4. Le format passe de 4 à 5 sans que rien se perde ; et tant que tout est éteint, le jeu est EXACTEMENT celui de la
  * version 3.042. Si une correction voulue du chapitre 3 change ces empreintes, on les refait en le disant ; un morceau du chapitre 4, jamais.
+ * Refaite avec le code de la version corrective (419e015) : l'empreinte de « mine, demeure et cuisinier ». Les trois autres n'ont pas bougé.
  */
 type Brut = Record<string, unknown>;
 const lireFichier = (nom: string): { parties: Record<string, string>; apres48h?: Record<string, string> } => JSON.parse(readFileSync(new URL(nom, import.meta.url), 'utf8'));

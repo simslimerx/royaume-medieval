@@ -52,7 +52,7 @@ describe('au plus cinq boutons, et rien qui réponde toujours non', () => {
     t.s.prendreMur();
     expect(boutons(t)).toEqual(['Terminer', 'Type de mur']);
     t.s.prendreSol('gravier');
-    expect(boutons(t)).toEqual(['Terminer', 'Matière', 'Peindre', 'Gommer', expect.stringMatching(/^Largeur/)]);
+    expect(boutons(t)).toEqual(['Terminer', 'Matière', 'Peindre', 'Gommer']);
   });
 });
 

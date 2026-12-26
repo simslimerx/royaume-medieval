@@ -14,7 +14,7 @@ import { type Carte, carte } from './etagere';
 import type { Contenu } from './contenus';
 
 /** Vue du dessus, toit ouvert, d'une maison toute faite. */
-function dessinerPlan(c: HTMLCanvasElement, plan: PlanTout): void {
+export function dessinerPlan(c: HTMLCanvasElement, plan: PlanTout): void {
   const r = poserPlan(etatInitial(5), plan, { x: 10, y: 10 });
   if (!r.ok) throw new Error(r.raison);
   const b = boite([...contoursPlan(plan, { x: 10, y: 10 }).flat(), ...batis(r.etat).flatMap((m) => (m.coins ?? []).map((c) => versMonde(m, c)))]);

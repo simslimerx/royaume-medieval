@@ -8,7 +8,8 @@ import { prises } from '../../src/jeu/interface/outils/poignees';
 import type { Session } from '../../src/jeu/interface/session';
 import { estRoute } from '../../src/modele';
 import { CULTURES_BRANCHEES, OUTILS_BRANCHES } from '../../src/jeu/interface/ajouts';
-import { RAYONS_JARDIN, catalogue, entrees } from '../../src/jeu/interface/tiroirs/contenus';
+import { RUBRIQUES_JARDIN, entreeDehors, sortesDe, versionsDe } from '../../src/jeu/interface/meubler/rubriques';
+import { catalogue, enMain, entrees } from '../../src/jeu/interface/tiroirs/contenus';
 import { poseMonde } from '../../src/modele';
 import { telephone } from './outils';
 
@@ -28,13 +29,28 @@ describe('nouveaux contenus dans les tiroirs', () => {
     const niveaux = sols.map((e) => e.niveau!);
     expect(niveaux).toEqual([...niveaux].sort((a, b) => a - b));
   });
-  it('chaque objet du dehors a son onglet, ruches, serres et réserves à part', () => {
-    const rayon = (titre: string): string[] => entrees.filter((e) => RAYONS_JARDIN.find((r) => r.titre === titre)!.prend(e)).map((e) => e.id).sort();
-    expect(rayon('Ruches et serres')).toEqual(['grande_serre', 'petite_serre', 'ruche_paille', 'ruche_tronc', 'rucher_planches']);
-    expect(rayon('Réserves')).toEqual(['bucher', 'fumoir', 'grenier_pilotis', 'meule_foin', 'tas_pierres', 'tas_sable']);
-    for (const e of entrees.filter((x) => x.source === 'exterieur' || x.source === 'mobilier')) expect(RAYONS_JARDIN.some((r) => r.prend(e)), e.id).toBe(!estRoute(e.id));
-    expect(rayon('Mobilier urbain')).not.toContain('bucher');
-    expect([RAYONS_JARDIN[0]!.titre, rayon('Abris'), rayon('Mobilier urbain').includes('hutte_branches')]).toEqual(['Abris', ['hutte_branches'], false]);
+  // Ce qui se posait depuis le Jardin avant ses rubriques d'aujourd'hui (version 3.042) : rien ne doit devenir introuvable.
+  const AVANT = `hutte_branches chene bouleau sapin hetre pin saule pommier cerisier olivier arbre_bleu buisson fougere herbes_hautes roseaux rocher potager bac_fleurs marguerites coquelicots massif_fleurs roses lavande tulipes
+    tournesols banc_jardin tonneaux_caisses babillard epouvantail meule_affuter puits abreuvoir charrette etal enseigne fontaine statue kiosque horloge_publique ruche_paille ruche_tronc rucher_planches petite_serre grande_serre bucher
+    meule_foin tas_pierres tas_sable fumoir grenier_pilotis panneau pancarte_piquet pancarte_poteaux ecriteau_suspendu ardoise_chevalet pierre_gravee plaque_bronze banderole torche_jardin brasero lanterne_jardin lampadaire
+    lanterne_murale guirlande_lanternes cloture_piquets palissade cloture_tressee muret_pierre haie grille_fer bordure_fleurs rang_vigne fanions`.split(/\s+/);
+  it('Jardin : six rubriques, une carte par sorte, chaque objet une fois et une seule, aucun perdu', () => {
+    expect(RUBRIQUES_JARDIN.map((r) => r.nom)).toEqual(['Abris', 'Champs', 'Arbres', 'Végétation', 'Clôtures', 'Village']);
+    const la = RUBRIQUES_JARDIN.flatMap((r) => sortesDe(r).flatMap((s) => versionsDe(s).map((e) => e.id)));
+    expect(new Set(la).size).toBe(la.length);
+    expect(AVANT.filter((x) => !la.includes(x))).toEqual([]);
+    const posables = entrees.filter((x) => (x.source === 'exterieur' || x.source === 'mobilier') && !estRoute(x.id)).map((e) => e.id);
+    expect([...la].sort()).toEqual([...posables].sort());
+    // Rien ne tombe dans « Autres », et chaque carte a un nom court à elle.
+    const cartes = RUBRIQUES_JARDIN.flatMap((r) => sortesDe(r));
+    expect(cartes.some((s) => s.nom === 'Autres')).toBe(false);
+    expect(new Set(cartes.map((s) => s.nom)).size).toBe(cartes.length);
+    // Du plus simple au plus riche.
+    for (const s of cartes) { const n = versionsDe(s).map((e) => e.niveau ?? 0); expect(n, s.id).toEqual([...n].sort((a, b) => a - b)); }
+  });
+  it('un objet du dehors vient en main comme avant : un arbre, une clôture à tracer, son modèle', () => {
+    expect(enMain(entreeDehors('pommier')!)).toMatchObject({ genre: 'exterieur', type: 'pommier' });
+    expect(enMain(entreeDehors('haie')!, 1)).toMatchObject({ genre: 'trace', type: 'haie', modele: 1, fixe: true });
   });
 });
 

@@ -23,6 +23,8 @@ export interface DeuxDoigts {
 }
 
 export interface EcouteurGestes {
+  /** Un premier doigt se pose : on ne sait pas encore ce qu'il fera. */
+  poseDoigt?(p: Vec): void;
   toucher(p: Vec, o: { double: boolean }): void;
   /** Doigt resté posé sans bouger. Il peut ensuite glisser : `glisserDebut` reçoit alors `long`. */
   toucherLong(p: Vec): void;
@@ -66,6 +68,7 @@ export class Gestes {
     if (this.doigts.size === 1) {
       this.phase = 'pose';
       this.depart = { x, y };
+      this.e.poseDoigt?.({ x, y });
       this.attendreLong();
       return;
     }

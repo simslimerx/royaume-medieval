@@ -14,6 +14,8 @@ import type { IdRubrique } from './rubriques';
 export interface Choix {
   type: string;
   modele?: number;
+  /** Un objet du dehors, et non un meuble. */
+  dehors?: true;
 }
 /** Ce que les composants lisent du jeu. */
 export interface SourceMeubler {
@@ -55,6 +57,7 @@ export function image(peintre: Peintre, e: EntreeCatalogue, modele = 0, finition
 const VASE = 'M9 11h6M9.500 11c0 2.500-3 3.500-3 6.500 0 2 1.500 3 3 3h5c1.500 0 3-1 3-3 0-3-3-4-3-6.500M12 11V7M12 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM12 9.500c-2 0-4-.5-4.500-3M12 9.500c2 0 4-.5 4.500-3';
 const ICONES: Readonly<Record<IdRubrique, () => SVGElement>> = {
   dormir: () => icone('meubler'), manger: () => iconeRoyaume('repas'), ranger: () => icone('reserve'), cuisiner: () => iconeRoyaume('chaleur'), travailler: () => icone('plume'),
+  abris: () => icone('maison'), champs: () => icone('ble'), arbres: () => icone('jardin'), vegetation: () => icone('legumes'), clotures: () => icone('portail'), village: () => icone('lieux'),
   decorer: () => {
     const x = icone('croix');
     x.firstElementChild!.setAttribute('d', VASE);

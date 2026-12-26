@@ -1,7 +1,7 @@
 import { type Case, contourCible, contourMaison, contourNature, jourDe, natureSous, pieceSous, quoiSous, sauvageDe } from '../../modele';
 import type { Vec } from '../../rendu/contrat';
 import {
-  type Alerte, type IdCulture, ABRIS, champs, changerCulture, perteSiChange, alternatives, choisirAlternative, ID_JOUEUR, RAISONS_PROMENADE, terrasser, creuser as creuserRoche, actionsRoche, actionsSur, alertes, avisJoueur, besoinsActifs, caravane, chantierDe, creerChamp, designer, designerZone, estCouverte, estFait, gens, lettres, lireCommerce, ordonner, recolteActive, soucheSous, tachesMarquees,
+  type Alerte, type IdCulture, ABRIS, champs, changerCulture, perteSiChange, alternatives, choisirAlternative, ID_JOUEUR, RAISONS_PROMENADE, terrasser, creuser as creuserRoche, actionsRoche, actionsSur, alertes, avisJoueur, besoinsActifs, caravane, chantierDe, creerChamp, designer, designerZone, estCouverte, estFait, gens, joursDeNourriture, lettres, lireCommerce, ordonner, recolteActive, soucheSous, tachesMarquees,
 } from './lectures';
 import { lireFile } from './file';
 import { EMPRISE } from '../../simulation/donnees/caravane';
@@ -12,7 +12,8 @@ import { type Offre, nomCulture, offresVivres } from './vivres';
 import type { Travail } from './outils/pinceau';
 import { beteSous, demandePointee, ouEstBete } from './betes';
 import { creuxSous } from './creux';
-import { creusementSous } from './mine';
+import { SEUIL_GLISSER } from './gestes';
+import { creuseeSous, creusementSous } from './mine';
 import { offreReparer } from './entretien';
 import { offreOutil } from './outillage';
 import { type CibleAgir, type Fiche, colletSous, ficheDe, fichePour, semerQuandMeme, tropTard } from './fiches';
@@ -36,8 +37,11 @@ const REDIRE = 300;
 const PORTEE = 12;
 const PORTEE_LUI = 13;
 const PRES_DE_LUI = 0.45;
-/** Les premiers pas ne se montrent plus après tant de jours. */
+/** Au-delà (s), ce n'est plus le même doigt. */
+const TENU = 3;
+/** Les premiers pas ne se montrent plus après tant de jours, si l'essentiel est fait : un toit, un feu, un lit, de quoi manger. */
 const JOURS_DEBUT = 20;
+const VIVRES_SURS = 20;
 /** On ne cherche si un champ attend « Semer quand même » que de temps en temps (s) : il faut essayer l'ordre. */
 const TARD = 3;
 /** Ces lignes ouvrent une page, ou mènent quelque part : le voir suffit. */
@@ -55,7 +59,7 @@ export interface EtapeDebut {
 }
 /** Les trois premiers pas d'un nouveau venu, et où il en est ; null hors de ses débuts (Atelier, pays d'avant, ou une fois passés ces jours). */
 export function debuts(etat: EtatJeu): EtapeDebut[] | null {
-  if (!besoinsActifs(etat) || etat.simulation!.grace !== undefined || jourDe(etat) >= JOURS_DEBUT) return null;
+  if (!besoinsActifs(etat) || etat.simulation!.grace !== undefined) return null;
   const abris = etat.exterieurs.filter((e) => Object.hasOwn(ABRIS, e.type));
   const feux = etat.meubles.filter((m) => MEUBLES[m.type]?.categorie === 'cuisson');
   // On arrive avec une maison en pièces : la monter est le premier pas ; sans caravane, une hutte.
@@ -66,6 +70,9 @@ export function debuts(etat: EtatJeu): EtapeDebut[] | null {
   const lits = etat.meubles.filter((m) => MEUBLES[m.type]?.categorie === 'lit');
   const couche = lits.some((m) => estFait(etat, m.id));
   const lit: EtapeDebut[] = enPieces ? [{ id: 'lit', fait: couche, enCours: !couche && lits.length > 0, ...(!abri && { attend: 'quand le toit sera posé' }) }] : [];
+  // Passé les premiers jours, il s'efface ; mais pas tant qu'il manque de quoi passer l'hiver.
+  const vivres = etat.simulation!.parcelles.length > 0 || joursDeNourriture(etat) >= VIVRES_SURS;
+  if (jourDe(etat) >= JOURS_DEBUT && abri && feu && (!enPieces || couche) && vivres) return null;
   return [
     { id: enPieces ? 'maison' : 'abri', fait: abri, enCours: !abri && ((!enPieces && abris.length > 0) || etat.maisons.length > 0) }, ...lit, { id: 'feu', fait: feu, enCours: !feu && feux.length > 0 },
     { id: 'champ', fait: etat.simulation!.parcelles.length > 0, enCours: false },
@@ -84,6 +91,10 @@ export class Recolte {
   lettre: string | null = null;
   /** Un champ qu'il ne sèmera pas de lui-même, trop tard dans l'année : la phrase, et de quoi le lui demander quand même. */
   tard: { parcelleId: string; phrase: string } | null = null;
+  /** L'alerte affichée se règle en posant un meuble : elle porte alors ce bouton. */
+  get aPoser(): NonNullable<Alerte['poser']> | null {
+    return this.grave?.poser ?? null;
+  }
   /** Une annonce avec son bouton : arroser, tout ranger… */
   offre: Offre | null = null;
   private readonly remises = new Map<string, number>();
@@ -158,6 +169,29 @@ export class Recolte {
   maisonNue(p: Vec): CibleAgir | null {
     return this.chantierSous(p, true);
   }
+  /** Où l'on voit cette personne, à cet instant. */
+  ouEst(id: string): Vec | null {
+    const g = gens(this.etat).find((x) => x.id === id);
+    return g ? { x: g.x, y: g.y } : null;
+  }
+  /** Qui était sous le doigt quand il s'est posé : en marche, il fait un bon mètre avant que l'appui soit long. */
+  private tenu: { id: string; p: Vec; heure: number } | null = null;
+  retenir(p: Vec): void {
+    this.tenu = null;
+    if (!this.active || this.s.dictee.qui) return;
+    const lui = this.s.promeneur.ou();
+    const id = lui && this.touche(lui, p) ? ID_JOUEUR : this.autreSous(p)?.id;
+    if (id) this.tenu = { id, p, heure: this.heure };
+  }
+  private touche(g: Vec, p: Vec): boolean {
+    return Math.hypot(g.x - p.x, g.y - p.y) < Math.max(PRES_DE_LUI, this.s.camera.metres(PORTEE_LUI));
+  }
+  /** Quelqu'un d'autre que le joueur, à cet endroit. Un toit fermé cache qui est dessous. */
+  private autreSous(p: Vec): ReturnType<typeof gens>[number] | undefined {
+    const ouverts = this.s.toitsOuverts();
+    const pres = (g: Vec): number => Math.hypot(g.x - p.x, g.y - p.y);
+    return gens(this.etat).filter((g) => g.id !== ID_JOUEUR && !(g.lieu === 'dedans' && g.maisonId && !ouverts.includes(g.maisonId)) && this.touche(g, p)).sort((a, b) => pres(a) - pres(b))[0];
+  }
   /** Ce qui a une petite carte à cet endroit, ou null. */
   sous(p: Vec, portee: number): CibleAgir | null {
     if (!this.active) return null;
@@ -171,17 +205,18 @@ export class Recolte {
       const lit = quoiSous(etat, p, { tolerance: 0, genres: ['meuble'], toitsOuverts: s.toitsOuverts() }).find((c) => c.genre === 'meuble' && permis({ meubleId: c.meubleId }));
       if (lit?.genre === 'meuble') return { meubleId: lit.meubleId };
     }
-    if (lui && Math.hypot(lui.x - p.x, lui.y - p.y) < Math.max(PRES_DE_LUI, s.camera.metres(PORTEE_LUI))) {
+    const { tenu } = this;
+    // Le même doigt, au même endroit : celui qu'il a touché en se posant, même s'il a marché depuis.
+    const retenu = tenu && !montre && this.heure - tenu.heure < TENU && Math.hypot(tenu.p.x - p.x, tenu.p.y - p.y) < s.camera.metres(SEUIL_GLISSER + 1) ? tenu.id : null;
+    if (lui && (retenu === ID_JOUEUR || (!retenu && this.touche(lui, p)))) {
       // Il travaille à cet arbre : c'est l'arbre que l'on veut, pour arrêter ou voir où il en est. Ses jauges mènent à lui.
       const [dessous] = natureSous(etat, p, { tolerance: 0 });
       const sien = dessous?.genre === 'sauvage' && etat.simulation!.taches.some((x) => x.sauvageId === dessous.sauvageId);
       return permis(sien ? { sauvageId: dessous.sauvageId } : { personneId: ID_JOUEUR });
     }
     const tous = gens(etat);
-    const pres = (g: { x: number; y: number }): number => Math.hypot(g.x - p.x, g.y - p.y);
-    // Un toit fermé cache qui est dessous ; toute la halte du marchand répond pour lui.
-    const ouverts = s.toitsOuverts();
-    const autre = montre ? undefined : tous.filter((g) => g.id !== ID_JOUEUR && !(g.lieu === 'dedans' && g.maisonId && !ouverts.includes(g.maisonId)) && pres(g) < Math.max(PRES_DE_LUI, s.camera.metres(PORTEE_LUI))).sort((a, b) => pres(a) - pres(b))[0]
+    // Toute la halte du marchand répond pour lui.
+    const autre = montre ? undefined : (retenu ? tous.find((g) => g.id === retenu) : this.autreSous(p))
       ?? tous.find((g) => g.halte && p.x > g.halte.x + EMPRISE_HALTE.x0 && p.x < g.halte.x + EMPRISE_HALTE.x1 && p.y > g.halte.y + EMPRISE_HALTE.y0 && p.y < g.halte.y + EMPRISE_HALTE.y1);
     if (autre) return permis({ personneId: autre.id });
     const attelee = montre ? null : beteSous(etat, p);
@@ -205,7 +240,7 @@ export class Recolte {
     const [cx, cy] = [Math.floor(p.x), Math.floor(p.y)];
     const champ = etat.simulation!.parcelles.find((x) => x.exterieurId === undefined && x.cases.some((k) => k.x === cx && k.y === cy));
     if (champ) return { parcelleId: champ.id };
-    if (actionsRoche(etat, p).length || creusementSous(etat, p)) return permis({ roche: p });
+    if (actionsRoche(etat, p).length || creusementSous(etat, p) || creuseeSous(etat, p)) return permis({ roche: p });
     if (creuxSous(etat, p)) return permis({ point: p });
     // La berge se touche ; un pré ou un sous-bois demande un appui long, car toucher le sol y envoie le personnage.
     return actionsSur(etat, { point: p }).some((a) => a.id === 'argile' || a.id === 'pecher') ? { point: p } : null;
@@ -328,6 +363,8 @@ export class Recolte {
       const c = this.cible!;
       this.s.ouvrir(null);
       if ('maisonId' in c) this.s.basculerToitDe(c.maisonId);
+    } else if (l.dit && l.ordre) {
+      if (this.appliquer(l.ordre(this.etat)) && !this.s.message) this.s.avis(l.dit(this.etat), 'info', true);
     } else if (l.ordre && this.appliquer(l.ordre(this.etat)) && id === 'marchand' && l.sorte === 'proposee' && c0 && 'personneId' in c0) {
       this.versMarchand = c0.personneId;
       this.s.ouvrir(null);
@@ -442,7 +479,7 @@ export class Recolte {
     if ('meubleId' in c) return [contourCible(etat, { genre: 'meuble', meubleId: c.meubleId })?.points ?? []].filter((k) => k.length);
     if ('maisonId' in c) return etat.maisons.filter((m) => m.id === c.maisonId).flatMap((m) => contourMaison(m));
     if ('personneId' in c) {
-      const p = c.personneId === ID_JOUEUR ? this.s.promeneur.ou() : gens(etat).find((g) => g.id === c.personneId);
+      const p = this.ouEst(c.personneId);
       return p ? [rond(p.x, p.y, 0.6)] : [];
     }
     if (parcelleId !== null) {
@@ -535,7 +572,7 @@ export class Recolte {
   private ecouter(liste: readonly Alerte[]): void {
     const { s, etat } = this;
     this.proposer(liste);
-    const grave = liste.find((a) => a.niveau === 'grave') ?? liste.find((a) => ['toit', 'nourriture', 'feu', 'feu_de_toit'].includes(a.id)) ?? null;
+    const grave = liste.find((a) => a.niveau === 'grave') ?? liste.find((a) => a.id === 'feu_de_toit') ?? liste.find((a) => ['toit', 'nourriture', 'feu'].includes(a.id)) ?? liste.find((a) => a.poser) ?? null;
     if (grave?.phrase !== this.grave?.phrase) {
       this.grave = grave;
       s.version++;

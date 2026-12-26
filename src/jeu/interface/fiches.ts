@@ -21,6 +21,7 @@ import type { SujetGens } from './royaume/outils';
 import { ficheBete, ficheCharrette, ligneCaravane, ligneConduire } from './betes';
 import { creuxSous } from './creux';
 import { ficheRoche } from './mine';
+import { raisonClaire } from './raisons';
 import { lignesReparation, lignesToit } from './entretien';
 import { ficheOutil, ficheTrousse, lignesLecon } from './outillage';
 import { deLa, direRepas, ficheCuisinier, fichePlat, ficheSemer, ligneRanger, nomCulture, lignesCuisine, lignesEau, lignesFournee } from './vivres';
@@ -55,6 +56,8 @@ export interface LigneFiche {
   avancement?: number;
   /** Ce que fait le bouton. */
   ordre?(etat: EtatJeu): Rendu;
+  /** Ce qu'on répond quand c'est fait ; sinon « c'est noté ». */
+  dit?(etat: EtatJeu): string;
   /** La demande derrière l'ordre : on peut l'adresser à quelqu'un d'autre que son personnage. */
   demande?: Demande;
   /** Un geste de l'interface, sans ordre à personne. `montrer` : lui montrer un travail sur la carte. */
@@ -215,7 +218,7 @@ function ficheChantier(etat: EtatJeu, c: VueChantier, nom: string, { ici, ouvert
   return {
     titre: `${nom} en chantier`,
     avance: etape ? { texte: `Étape ${etape.numero} sur 10 : ${etape.nom.toLowerCase()}`, part: c.avancement } : { texte: c.nom, part: c.avancement },
-    infos, lignes, ...(sol?.bloque ? { note: sol.phrase } : c.raison && !c.gens && { note: c.raison }),
+    infos, lignes, ...(sol?.bloque ? { note: sol.phrase } : c.raison && !c.gens && { note: raisonClaire(etat, c.raison) }),
   };
 }
 
@@ -327,7 +330,7 @@ function ficheReserve(etat: EtatJeu, nom: string, s: VueStock): Fiche {
   const contenu = (Object.entries(s.contenu) as [IdRessource, number][]).filter(([, q]) => q >= 1).sort((a, b) => b[1] - a[1]);
   return {
     titre: nom, ...(s.capacite && { avance: { texte: `${Math.floor(s.occupe)} sur ${s.capacite}`, part: s.occupe / s.capacite } }),
-    infos: vue?.contenu.length ? vue.contenu.slice(0, 6).map((d) => ({ ressource: d.ressource, texte: quantiteEnClair(d.ressource, Math.floor(d.quantite)), etat: d.jours === undefined ? 'Se garde' : `Se garde ${d.garde}`, ...(d.jours !== undefined && d.jours < 6 && { ton: 'manque' as const }) })) : contenu.length ? contenu.slice(0, 4).map(([ressource, q]) => ({ ressource, texte: quantiteEnClair(ressource, Math.floor(q)) })) : [{ texte: 'Rien dedans pour le moment.' }],
+    infos: vue?.contenu.length ? vue.contenu.slice(0, 6).map((d) => ({ ressource: d.ressource, texte: d.quantite < 1 ? `${d.nom} : moins de 1` : quantiteEnClair(d.ressource, Math.floor(d.quantite)), etat: d.jours === undefined ? 'Se garde' : `Se garde ${d.garde}`, ...(d.jours !== undefined && d.jours < 6 && { ton: 'manque' as const }) })) : contenu.length ? contenu.slice(0, 4).map(([ressource, q]) => ({ ressource, texte: quantiteEnClair(ressource, Math.floor(q)) })) : [{ texte: 'Rien dedans pour le moment.' }],
     lignes: [...(s.objetId === undefined ? [] : lignesFournee(etat, s.objetId)), ...ligneRanger(etat), { id: 'aller', nom: 'Aller à côté', bouton: 'Y aller', detail: 'Il y rapporte de lui-même ce qu’il ramasse.', sorte: 'proposee', ordre: (e) => allerA(e, s) }],
   };
 }

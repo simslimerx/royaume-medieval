@@ -158,7 +158,7 @@ describe('transporter', () => {
     const e = allume(aPorter(avec(1).e, { bois: 12 }));
     const d = M.carteDe(e)!.depart;
     expect(refus(S.ordonner(e, S.ID_JOUEUR, { genre: 'decharger' }))).toBe('La charrette est vide.');
-    expect(refus(S.ordonner(e, S.ID_JOUEUR, { genre: 'charger', point: { x: d.x + 5.5, y: d.y + 35.5 } }))).toBe('Il n’y a pas de tas à charger ici.');
+    expect(refus(S.ordonner(e, S.ID_JOUEUR, { genre: 'charger', point: { x: d.x + 5.5, y: d.y + 35.5 } }))).toBe('Il n’y a rien à charger ici : touche un tas, ton sac ou une réserve.');
     expect(refus(S.ordonner(allume(depart(1)), S.ID_JOUEUR, { genre: 'conduire', point: { x: d.x + 5.5, y: d.y + 35.5 } }))).toMatch(/pièces de ta maison/);
     expect(refus(S.ordonner(depart(1), S.ID_JOUEUR, { genre: 'conduire', point: { x: d.x + 5.5, y: d.y + 35.5 } }))).toMatch(/ne travaille pas encore/);
   });

@@ -59,7 +59,7 @@ export function ficheCharrette(etat: EtatJeu, id: string): Fiche | null {
       ...c.charge.map((x): LigneFiche => ({ id: `charge-${x.ressource}`, nom: RESSOURCES[x.ressource as IdRessource].nom, bouton: '', detail: 'Bâché : cela y reste jusqu’à ce que tu fasses décharger.', sorte: 'etat', donne: x.ressource as IdRessource, court: nombre(Math.round(x.quantite)) })),
       { id: 'conduire', nom: 'Conduire', bouton: 'Conduire', detail: 'Touche ensuite l’endroit où la mener.', sorte: 'proposee', geste: 'pointer' },
       proposer(etat, { id: 'charger', nom: 'Charger ce qui est ici', bouton: 'Charger', detail: 'Les tas à neuf mètres à la ronde.' }, { genre: 'charger', point: ici, ...de }),
-      { id: 'charger-la', nom: 'Aller charger', bouton: 'Charger', detail: 'Touche ensuite les tas à prendre.', sorte: 'proposee', geste: 'pointer' },
+      { id: 'charger-la', nom: 'Aller charger', bouton: 'Charger', detail: 'Touche ensuite le tas, le sac ou la réserve.', sorte: 'proposee', geste: 'pointer' },
       ...(c.charge.length ? [proposer(etat, { id: 'decharger', nom: 'Tout rentrer', bouton: 'Ranger', detail: 'Chaque chose dans sa réserve.' }, { genre: 'decharger', ...de }), proposer(etat, { id: 'decharger-ici', nom: 'Décharger ici', bouton: 'Décharger', detail: 'À terre, à côté d’elle.' }, { genre: 'decharger', point: ici, ...de })] : []),
     ],
   };
@@ -75,7 +75,7 @@ export function ligneCaravane(etat: EtatJeu): LigneFiche[] {
 export function demandePointee(id: string, c: { beteId: string } | { charretteId: string } | { caravane: true }): { texte: string; dit: string; faire(etat: EtatJeu, p: Vec): ReturnType<typeof placerPiquet> } | null {
   if ('beteId' in c) return { texte: 'Touche l’endroit où l’attacher.', dit: 'Son piquet est changé.', faire: (e, p) => placerPiquet(e, c.beteId, p) };
   const genre = id === 'conduire' ? 'conduire' as const : 'charger' as const;
-  return { texte: genre === 'conduire' ? 'Touche l’endroit où conduire la charrette.' : 'Touche les tas à charger.', dit: 'Ton personnage s’en charge.', faire: (e, p) => ordonner(e, ID_JOUEUR, { genre, point: p, ...('charretteId' in c && { charretteId: c.charretteId }) }) };
+  return { texte: genre === 'conduire' ? 'Touche l’endroit où conduire la charrette.' : 'Touche un tas, ton sac ou une réserve.', dit: 'Ton personnage s’en charge.', faire: (e, p) => ordonner(e, ID_JOUEUR, { genre, point: p, ...('charretteId' in c && { charretteId: c.charretteId }) }) };
 }
 /** Toucher le sol propose d'y mener la charrette, s'il n'y en a qu'une. */
 export function ligneConduire(etat: EtatJeu, point: Vec): LigneFiche[] {

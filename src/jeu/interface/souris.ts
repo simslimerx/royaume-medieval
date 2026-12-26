@@ -63,6 +63,7 @@ export function brancherSouris(canvas: HTMLCanvasElement, s: Session, mode: () =
     e.preventDefault();
     carte = { id: e.pointerId, p: lieu(e), depart: lieu(e), droit: e.button === 2 };
     s.roulette.fermer();
+    s.poseDoigt(lieu(e));
     s.espaceServie = true;
     try { canvas.setPointerCapture(e.pointerId); } catch { /* bouton déjà relâché */ }
   });

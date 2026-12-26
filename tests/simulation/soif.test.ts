@@ -268,14 +268,17 @@ describe('la première année, avec la soif', () => {
       return p.etat;
     });
   };
+  /** Le soixante-deuxième jour tombe en pleine moisson, à quelques heures près d'un pays à l'autre : on compte les vivres une fois le champ rentré. */
+  const moissonRentree = (e: EtatJeu): EtatJeu => (e.simulation!.parcelles.some((p) => p.phase === 'mure') ? jusqua(e, (x) => x.simulation!.parcelles.every((p) => p.phase !== 'mure'), 36) : e);
   // Mesuré sur les pays 1 à 20 (sauf le 10, sans eau) : toit au plus un jour plus tard ; la santé ne descend pas plus bas.
   it.each([5, 6, 20])('le passif et le maladroit s’en sortent comme sans elle (pays %i)', { timeout: 200_000 }, (graine) => {
     for (const qui of ['passif', 'maladroit'] as const) {
       const [avant, apres] = [jouerAvec(depart(graine), qui), jouerAvec(allume(graine), qui)];
       expect(apres.santeMin, qui).toBeGreaterThan(Math.min(0.9, avant.santeMin) - 0.15);
       expect(apres.jourAbri! - avant.jourAbri!, qui).toBeLessThanOrEqual(3);
-      expect(S.joursDeNourriture(apres.etat), qui).toBeGreaterThan(20);
-      verifierComptes(apres.etat);
+      const rentre = moissonRentree(apres.etat);
+      expect(S.joursDeNourriture(rentre), qui).toBeGreaterThan(40);
+      verifierComptes(rentre);
     }
   });
   it.each(SANS_EAU)('sans une goutte à 400 mètres, et sans rien toucher, il creuse lui-même et passe l’hiver (pays %i)', { timeout: 200_000 }, (graine) => {

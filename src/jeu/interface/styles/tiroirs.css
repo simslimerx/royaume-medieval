@@ -169,3 +169,31 @@
 .apparence button { display: flex; align-items: center; justify-content: center; gap: 6px; }
 .apparence .icone { flex: none; width: 19px; height: 19px; }
 @media (orientation: landscape) { .segments.apparence button { flex-direction: column; gap: 1px; height: 52px; font-size: 12.5px; padding: 0 2px; } .apparence button:last-child { flex: 1.2; } }
+
+/* La loupe des tiroirs de Construire, à gauche de la croix et de la même taille ; puis son champ, à la place des onglets. */
+.loupe { display: grid; place-items: center; width: 48px; height: 44px; margin-left: auto; }
+.loupe[hidden] { display: none; }
+.champ-recherche { display: flex; align-items: center; gap: 6px; height: 44px; margin: 0 8px; padding: 0 0 0 10px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); }
+.champ-recherche:focus-within { border-color: var(--accent); }
+.champ-recherche > .icone { flex: none; width: 18px; height: 18px; color: var(--encre-douce); }
+/* 16 px au moins : en dessous, le téléphone agrandit toute la page. */
+.champ-recherche input { flex: 1; min-width: 0; height: 42px; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: 17px system-ui, sans-serif; }
+.effacer-recherche { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -1px 0; }
+.effacer-recherche .icone { width: 16px; height: 16px; }
+.rien-recherche { margin: 0; padding: 18px 16px 22px; text-align: center; color: var(--encre-douce); }
+.trouver > .rayon { min-height: 60px; }
+.icone-vignette { display: grid; place-items: center; }
+.icone-vignette .icone { width: 46%; height: 46%; color: var(--encre-douce); }
+.cherche .bas { bottom: var(--clavier, 0px); }
+.au-clavier .outils { display: none; }
+@media (orientation: portrait) {
+  .tiroir:has(.avec-onglets, .menu) .loupe { position: absolute; right: 48px; top: 9px; }
+  .tiroir.cherchable .avec-onglets .onglets { margin-right: 98px; }
+  .trouver .champ-recherche { margin-right: 52px; }
+}
+/* Téléphone couché, clavier ouvert : il reste peu de haut. L'image passe à gauche du nom, une carte par ligne. */
+@media (orientation: landscape) {
+  .au-clavier .trouver .etagere { grid-template-columns: 1fr; gap: 4px; }
+  .au-clavier .trouver .carte { display: grid; grid-template-columns: 38px 1fr; column-gap: 10px; align-content: center; justify-items: start; min-height: 46px; padding: 3px 8px 3px 4px; text-align: left; }
+  .au-clavier .trouver .carte > .vignette { grid-row: 1 / 3; width: 38px; height: 38px; margin: 0; }
+}

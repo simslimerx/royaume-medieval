@@ -94,3 +94,8 @@
 .pied-menu:has(.principal) { padding: 6px 8px; }
 .pied-menu .principal { flex: 1; min-height: 40px; height: 40px; padding: 0; font-size: 14px; border-radius: 8px; }
 .pied-menu .principal:disabled { background: none; border: 1px solid var(--trait); color: var(--encre-douce); }
+
+/* Une carte sans seconde ligne laisse sa place au nom et à ce qui manque. */
+.meubler .carte > .prix-carte:empty { display: none; }
+.meubler .carte > b:has(+ .prix-carte:empty), .meubler .carte > .prix-carte:empty + .dispo { white-space: normal; }
+@media (orientation: landscape) { .meubler .carte > .dispo.dispo { white-space: normal; } }

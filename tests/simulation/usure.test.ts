@@ -183,7 +183,7 @@ describe('un petit feu de toit', { timeout: 180_000 }, () => {
     let e = attendre(avant);
     const f = S.feuDeToit(e)!;
     expect(f).toMatchObject({ maisonId: h, eteint: false, gens: [S.ID_JOUEUR] });
-    expect(phrases(e)).toContain('Une étincelle a pris dans le toit ! On l’éteint déjà, à pleins seaux.');
+    expect(phrases(e)).toContain('Une étincelle a pris dans le toit ! On accourt avec des seaux.');
     expect(phrases(e).some((p) => /a brûlé/.test(p))).toBe(false);
     expect(relue(e).simulation).toEqual(e.simulation);
     const { minutes } = e.simulation!.usure!.feu!;
@@ -194,6 +194,7 @@ describe('un petit feu de toit', { timeout: 180_000 }, () => {
     expect(1 - etat).toBeLessThanOrEqual(FEU_DE_TOIT.ote[1] + 0.06); // quelques jours d'âge en plus
     e = S.avancer(e, 0.25);
     expect(S.feuDeToit(e)!.force).toBeGreaterThan(0.5);
+    expect(phrases(e)).toContain('Une étincelle a pris dans le toit ! On l’éteint déjà, à pleins seaux.');
     e = S.avancer(e, 0.75);
     expect(S.feuDeToit(e)).toMatchObject({ eteint: true, part: 1, force: 0, gens: [] });
     expect(phrases(e)).toContain('Le feu est éteint : seul le toit a souffert, il faudra le réparer.');

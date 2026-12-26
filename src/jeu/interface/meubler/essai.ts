@@ -43,7 +43,7 @@ const niveau = (): number => Number(adresse.get('niveau') ?? (etat.simulation ? 
 const source = { etat: () => etat, main: () => main, niveau };
 const menu = creerMenuMeubler(peintre, source, evenements);
 const contenu = creerTiroirMeubler(peintre, source, menu, (x) => noter('tire')(x));
-const tiroir = creerTiroir(() => { menu.fermer(); tiroir.montrer(null); });
+const tiroir = creerTiroir(() => { menu.fermer(); tiroir.montrer(null); }, () => {});
 
 const haut = h('header', 'haut', h('div', 'espace'), boutonIcone('', 'annuler', 'Annuler', () => {}), boutonIcone('', 'refaire', 'Refaire', () => {}));
 const outils = h('nav', 'outils', h('div', 'rangee', ...(['fleche', 'batir', 'meubler', 'jardin', 'terrain'] as const).map((ic, i) => {

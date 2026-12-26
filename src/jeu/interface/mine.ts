@@ -4,10 +4,12 @@ import type { IdRessource } from '../../donnees/ressources';
 import type { Vec } from '../../rendu/contrat';
 import type { EtatJeu } from '../contrat';
 import { type Fiche, type LigneFiche, PAUSE, proposer } from './fiches';
-import { actionsRoche, annulerCreusement, chantierDe, filons, ordonner, prioriser, roche } from './lectures';
+import { actionsRoche, allerA, annulerCreusement, chantierDe, filons, ordonner, prioriser, roche } from './lectures';
 
 /** La montagne : la sonder, l'ouvrir, et suivre ce que l'on y creuse. */
 const PRES_FILON = 6;
+/** Autour d'une entrée (m). */
+const PRES_BOUCHE = 1.4;
 const NOMS = { galerie: 'Mine', carriere: 'Carrière', salle: 'Demeure' } as const;
 const dansCase = (l: readonly { x: number; y: number }[], p: Vec): boolean => l.some((c) => c.x === Math.floor(p.x) && c.y === Math.floor(p.y));
 
@@ -19,6 +21,8 @@ const filonsPres = (etat: EtatJeu, p: Vec) => filons(etat).filter((f) => Math.hy
 export function ficheRoche(etat: EtatJeu, p: Vec): Fiche | null {
   const q = creusementSous(etat, p);
   if (q) return ficheCreusement(etat, q.id, NOMS[q.forme]);
+  const la = creuseeSous(etat, p);
+  if (la) return ficheOuverte(etat, la);
   const actions = actionsRoche(etat, p);
   if (!actions.length) return null;
   const f = filonsPres(etat, p);
@@ -30,6 +34,29 @@ export function ficheRoche(etat: EtatJeu, p: Vec): Fiche | null {
       if (a.id === 'prospecter') return { ...proposer(etat, l, { genre: 'prospecter', point: p } as Parameters<typeof ordonner>[2]), court: l.court };
       return a.possible ? { ...l, court: '', sorte: 'proposee', geste: 'roche' } : { ...l, sorte: 'refusee' };
     }),
+  };
+}
+/** Déjà ouvert, sous le doigt ou à son entrée : la galerie, la carrière ou la demeure. */
+export function creuseeSous(etat: EtatJeu, p: Vec): { forme: keyof typeof NOMS; x: number; y: number } | null {
+  const l = etat.simulation?.montagne?.creusees ?? [];
+  const c = l.find((q) => q.x === Math.floor(p.x) && q.y === Math.floor(p.y));
+  if (c) return { forme: c.forme, x: c.x + 0.5, y: c.y + 0.5 };
+  const b = roche(etat)?.bouches.find((q) => Math.hypot(q.x - p.x, q.y - p.y) < PRES_BOUCHE);
+  return b ? { forme: b.de, x: b.x, y: b.y } : null;
+}
+function ficheOuverte(etat: EtatJeu, la: NonNullable<ReturnType<typeof creuseeSous>>): Fiche {
+  const n = etat.simulation!.montagne!.creusees.filter((c) => c.forme === la.forme).length;
+  const enCours = roche(etat)?.projets.filter((q) => q.forme === la.forme) ?? [];
+  const f = filonsPres(etat, la);
+  const suite = { galerie: 'Continuer la mine', carriere: 'Agrandir la carrière', salle: 'Agrandir la demeure' }[la.forme];
+  return {
+    titre: NOMS[la.forme],
+    infos: [{ texte: `${n} m² ouverts` }, ...f.map((x) => ({ ressource: x.ressource, texte: `Filon de ${RESSOURCES[x.ressource].nom.toLowerCase()}, ${richesse[x.richesse]}`, ...(x.raison && { etat: x.raison, ton: 'manque' as const }) }))],
+    lignes: [
+      ...enCours.slice(0, 1).map((q) => proposer(etat, { id: 'batir', nom: 'Y travailler', bouton: 'Creuser', detail: 'Il reprend ce qui est tracé.' }, { genre: 'chantier', chantierId: q.id }, `c:${q.id}`)),
+      { id: `roche-${la.forme}`, nom: suite, bouton: 'Peindre', detail: 'Peins la suite, en partant de ce qui est déjà ouvert.', sorte: 'proposee', geste: 'roche' },
+      { id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee', ordre: (e) => allerA(e, la) },
+    ],
   };
 }
 function ficheCreusement(etat: EtatJeu, id: string, nom: string): Fiche | null {
