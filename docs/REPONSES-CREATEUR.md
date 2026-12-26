@@ -163,3 +163,12 @@
 - Trop chassé, le gibier se fait rare puis revient.
 - Chien de chasse et faucon : on les élève et on les dresse.
 - Pas de braconnage.
+
+## Couleurs, blason, chronique, visiteurs (26 décembre)
+- Couleurs : choisies en devenant paysan libre, avec le fanion ; devenu noble, plus de personnalisation, « avec un pinceau ».
+- Blason : on le dessine soi-même, avec des formes et des figures, retouchable au pinceau.
+- Où il se voit : sur un MEUBLE que l'on fabrique (à poser au mur ou à terre), la tenue des gardes, le sceau des lettres, la bannière, etc.
+- Vassaux et nobles voisins : chacun son blason, tiré au sort.
+- Renommer : par le « i » de la fiche.
+- Chronique : les grands moments, notés toute seule.
+- Visiteurs : ils achètent, apportent des nouvelles, peuvent s'installer.
