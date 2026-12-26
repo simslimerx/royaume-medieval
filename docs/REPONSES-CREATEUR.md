@@ -289,3 +289,7 @@
 - Rangement des minéraux : QUATRE rangements d'un coup dans le premier lot du chapitre 4 — le parc à minerai (dehors, par sorte, environ 300), l'appentis à charbon, le râtelier à barres (à la forge), l'écrin à gemmes (dedans). La caisse accepte aussi les barres. Hotte et wagonnet : plus tard.
 - Tiroir Bâtir : même traitement que Meubler et Jardin pour les sols, les murs, les toits, les portes et les fenêtres (une carte par sorte, petit menu des versions) : « fais-le aussi ». Les plans et tout le tiroir Terrain restent des outils.
 - Soif : le tonnelet de la caravane (vingt jours, qui se remplit) est GARDÉ ; la caravane apporte aussi L'ÉQUIPEMENT POUR FAIRE UN PUITS (de quoi creuser un puits de fortune dès le premier jour).
+- Pays sans eau : quand l'eau va manquer et que la caravane a ce qu'il faut, le personnage creuse le puits de fortune DE LUI-MÊME.
+- Avoir : les barres de métal, l'or, l'argent et les pierres taillées comptent à leur pleine valeur ; le minerai brut pour ce qu'il vaut.
+- Avoir : une demeure creusée COMPTE (c'est une maison) ; la mine et la carrière ne comptent pas.
+- Sélecteur d'étage : il se montre SEULEMENT quand on regarde une mine (en touchant une entrée ou en suivant quelqu'un qui descend) ; l'écran suit le personnage quand il change d'étage.
