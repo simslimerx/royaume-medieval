@@ -126,3 +126,12 @@
 - Fête d'un niveau gagné : c'est le joueur qui la lance, quand il veut.
 - Seul au pays : une simple annonce et un bon repas.
 - Emprunter : au marchand ambulant d'abord et au suzerain par lettre ; un banquier quand on monte de rang.
+- Âne sans fourrage ni abri l'hiver : il peut tomber malade (plus de travail jusqu'au printemps) ; jamais de mort.
+- Cheval : environ 600 pièces chez le marchand.
+- Bêtes et charrettes : autant qu'on peut en nourrir.
+- Labour à l'araire : champ prêt trois fois plus vite, récolte un dixième plus généreuse.
+- Outils de métal : par un forgeron ; sinon le joueur les forge lui-même avec une forge (foyer, enclume, soufflet), le métal, et le métier appris par une LEÇON d'un forgeron, puis en pratiquant. Le marchand vend aussi un outil de fer par passage, cher, et du métal.
+- Outil qui casse en plein travail : le travail S'ARRÊTE, avec une alerte.
+- Aucun outil de la bonne sorte : une alerte et un bouton « Tailler un outil de bois » (plus rien d'automatique).
+- Mine et carrière : les deux possibles pour un joueur seul.
+- Demeure creusée dans la roche : oui, comme prévu.
