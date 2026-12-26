@@ -1,0 +1,90 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { climatPour, generateur } from '../../src/carte';
+import type { EtatJeu } from '../../src/jeu/contrat';
+import { CACHES } from '../../src/jeu/interface/ajouts';
+import { type Trouvable, aChercher, aplatir, chercher } from '../../src/jeu/interface/chercher';
+import { sortesDe, versionsDe, RUBRIQUES } from '../../src/jeu/interface/meubler/rubriques';
+import { allumer } from '../../src/jeu/interface/morceaux';
+import { sansCaravane } from '../../src/jeu/interface/royaume/exemple';
+import { choisirMateriau, entrees } from '../../src/jeu/interface/tiroirs/contenus';
+import { brancherCarte, nouvellePartieCarte } from '../../src/modele';
+import { commencer } from '../../src/simulation';
+import { telephone } from './outils';
+
+let base: EtatJeu;
+beforeAll(() => {
+  brancherCarte(generateur, climatPour);
+  const r = commencer(nouvellePartieCarte({ taille: 'petite', graine: 7 }));
+  if (!r.ok) throw new Error(r.raison);
+  base = allumer(sansCaravane(r.etat), true);
+});
+const dans = (outil: 'batir' | 'meubler' | 'jardin' | 'terrain'): Trouvable[] => {
+  const t = telephone(base);
+  if (outil === 'batir') t.s.changerOutil('batir');
+  else t.s.changerOnglet(outil);
+  return aChercher(t.s);
+};
+const noms = (l: readonly Trouvable[]): string[] => l.map((x) => x.nom);
+
+describe('la loupe des tiroirs', () => {
+  it('sans accents ni majuscules, dès la première lettre, toutes rubriques confondues', () => {
+    expect(aplatir('Épouvantail d’Œuf')).toBe('epouvantail d oeuf');
+    const jardin = dans('jardin');
+    expect(noms(chercher(jardin, 'EPOU'))[0]).toBe('Épouvantail');
+    expect(new Set(jardin.map((x) => x.rubrique)).size).toBe(6);
+    const p = chercher(jardin, 'p');
+    expect(p.length).toBeGreaterThan(3);
+    // Ce qui commence par la lettre vient d'abord.
+    expect(aplatir(p[0]!.nom)).toMatch(/^p/);
+    expect(new Set(p.map((x) => x.rubrique)).size).toBeGreaterThan(1);
+  });
+  it('par l’utilité : l’eau mène au puits, dormir au lit', () => {
+    expect(noms(chercher(dans('jardin'), 'arroser'))).toContain('Puits');
+    expect(noms(chercher(dans('meubler'), 'dort'))).toContain('Lit');
+    expect(noms(chercher(dans('terrain'), 'etang'))).toEqual(['Creuser']);
+  });
+  it('les plus proches d’abord : la sorte, puis ses versions', () => {
+    const l = chercher(dans('meubler'), 'lit');
+    expect(l[0]).toMatchObject({ nom: 'Lit', rubrique: 'Dormir', quoi: { quoi: 'sorte' } });
+    expect(noms(l).slice(1, 4).every((n) => /^Lit/.test(n))).toBe(true);
+    expect(noms(chercher(dans('meubler'), 'lit planches'))[0]).toMatch(/planches/);
+  });
+  it('vide, ou inconnu : rien', () => {
+    for (const x of ['', '   ', 'zzzz']) expect(chercher(dans('batir'), x)).toEqual([]);
+  });
+  it('les mêmes objets que les tiroirs, ni plus ni moins : ce qui est caché ne se trouve pas', () => {
+    const meubles = new Set(RUBRIQUES.flatMap((r) => sortesDe(r).flatMap((x) => versionsDe(x).map((e) => e.id))));
+    const trouves = new Set(dans('meubler').flatMap((x) => (x.quoi.quoi === 'entree' ? [x.quoi.e.id] : [])));
+    expect(trouves).toEqual(meubles);
+    const sorte = RUBRIQUES[0]!.sortes[0]!;
+    expect(versionsDe(sorte, new Set(['lit_planches'])).some((e) => e.id === 'lit_planches')).toBe(false);
+    for (const outil of ['batir', 'meubler', 'jardin'] as const) for (const x of dans(outil)) if (x.quoi.quoi === 'entree') {
+      expect(CACHES.has(x.quoi.e.id)).toBe(false);
+      expect(entrees).toContainEqual(x.quoi.e);
+    }
+    const cles = dans('jardin').map((x) => x.cle);
+    expect(new Set(cles).size).toBe(cles.length);
+  });
+  it('Bâtir : murs, sols, toits, portes, fenêtres et plans ; choisir met en main, ou change ce qui est choisi', () => {
+    expect(new Set(dans('batir').map((x) => x.rubrique))).toEqual(new Set(['Murs', 'Sols', 'Toits', 'Portes', 'Fenêtres', 'Plans tout faits']));
+    const t = telephone();
+    t.s.changerOutil('batir');
+    const e = (id: string) => entrees.find((x) => x.id === id && x.source !== 'meuble')!;
+    choisirMateriau(t.s, e('gravier'));
+    expect([t.s.main?.genre, t.s.brosse.sol]).toEqual(['sol', 'gravier']);
+    t.s.prendre(null);
+    choisirMateriau(t.s, entrees.find((x) => x.source === 'mur' && x.id === 'pierre')!);
+    expect([t.s.main?.genre, t.s.materiaux.mur]).toEqual(['mur', 'pierre']);
+    t.piece(6, 7, 11, 11);
+    choisirMateriau(t.s, entrees.find((x) => x.source === 'toit' && x.id === 'tuiles')!);
+    expect(t.s.partie.etat.maisons[0]!.toit).toBe('tuiles');
+  });
+  it('le retour du téléphone referme la recherche avant le tiroir', () => {
+    const t = telephone(base);
+    t.s.changerOnglet('jardin');
+    t.s.ouvrir('jardin');
+    t.s.cherche = true;
+    expect(t.s.revenir()).toBe(true);
+    expect([t.s.cherche, t.s.tiroir]).toEqual([false, 'jardin']);
+  });
+});

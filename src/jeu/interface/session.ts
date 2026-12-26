@@ -225,6 +225,8 @@ export class Session implements EcouteurGestes {
   confirmer: (titre: string, texte: string, oui: string, suite: () => void) => void = (_t, _x, _o, suite) => suite();
   /** La carte « Ce que je fais » du personnage est ouverte. */
   fileOuverte = false;
+  /** La loupe d'un tiroir de Construire est ouverte : son champ remplace les onglets. */
+  cherche = false;
   montrerFile(oui: boolean): void {
     if (oui) {
       this.roulette.fermer();
@@ -556,9 +558,9 @@ export class Session implements EcouteurGestes {
     }
   }
   /** La maison où va ce que l'on sort de la caravane se met sous les yeux. */
-  private montrerMaMaison(): void {
+  private montrerMaMaison(id?: string): void {
     const { maisons } = this.partie.etat;
-    const m = maisons.find((x) => estCouverte(this.partie.etat, x)) ?? maisons[0];
+    const m = maisons.find((x) => x.id === id) ?? maisons.find((x) => estCouverte(this.partie.etat, x)) ?? maisons[0];
     const b = m && this.boiteDe({ genre: 'maison', maisonId: m.id });
     if (b) this.camera.montrer(b);
   }
@@ -575,6 +577,13 @@ export class Session implements EcouteurGestes {
     this.ouvrir(null);
     this.prendre({ genre: 'meuble', type: LIT_CARAVANE, modele: 0, fixe: true });
     this.montrerMaMaison();
+  }
+  /** Un foyer (ou ce que demande l'alerte) en main, la maison sous les yeux : il ne reste qu'à toucher l'endroit. */
+  prendreFoyer(type = 'foyer', maisonId?: string): void {
+    this.changerOnglet('meubler');
+    this.ouvrir(null);
+    this.prendre({ genre: 'meuble', type, modele: 0 });
+    this.montrerMaMaison(maisonId);
   }
   /** Prend l'outil Mur, avec son tiroir de matériaux ; le toucher suivant pose le premier coin. */
   prendreMur(): void {
@@ -593,6 +602,8 @@ export class Session implements EcouteurGestes {
   }
   ouvrir(t: NomTiroir | null): void {
     this.tiroir = t;
+    // Une page, un tiroir, une lettre : le petit menu ne reste jamais par-dessus.
+    this.roulette.fermer();
     if (t) this.fileOuverte = false;
     this.version++;
   }
@@ -800,6 +811,10 @@ export class Session implements EcouteurGestes {
     return this.surLaCarte && this.camera.vue.echelle >= ECHELLE_NATURE ? (natureSous(this.partie.etat, p, { tolerance: this.camera.metres(portee) })[0] ?? null) : null;
   }
 
+  /** Le doigt vient de se poser : quelqu'un qui marche ne lui échappera pas. */
+  poseDoigt(ecran: Vec): void {
+    this.recolte.retenir(this.camera.versMonde(ecran));
+  }
   /** Agir : ce qu'on peut faire de la chose, ou du sol, à cet endroit. Appui long, clic droit, ou Entrée. Faux s'il n'y a rien. */
   derouler(ecran: Vec): boolean {
     this.nouvelleAction();
@@ -1041,6 +1056,11 @@ export class Session implements EcouteurGestes {
       return true;
     }
     if (this.menuMeuble?.reculer()) return true;
+    if (this.cherche) {
+      this.cherche = false;
+      this.version++;
+      return true;
+    }
     if (!this.tiroir && this.dictee.quitter()) return true;
     if (this.trace.questions.length) this.trace.repondre(false);
     else if (this.tiroir === 'outilMur' || this.tiroir === 'outilSol') this.tiroir = null;

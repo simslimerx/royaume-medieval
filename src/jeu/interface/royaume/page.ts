@@ -1,6 +1,5 @@
 import { dessinerFile } from '../carteFile';
 import type { Peintre } from '../../../catalogue/peintre';
-import { listerRessources } from '../../../catalogue/ressources';
 import { type IdRessource, RESSOURCES } from '../../../donnees/ressources';
 import { nombre } from '../../../economie';
 import { climatDe } from '../../../modele';
@@ -10,7 +9,7 @@ import { texteHeure, texteJour } from '../barre';
 import { indiquerSuite } from '../defilement';
 import { bouton, h, presser } from '../dom';
 import { type NomIcone, icone } from '../icones';
-import { type Habitant, type LigneStock, type Manque, type NomJauge, type Ouvrage, type Rangement, type VueRoyaume, joursEnMots, lireRoyaume } from './donnees';
+import { type Habitant, type LigneStock, type Manque, type NomJauge, type Ouvrage, type Rangement, type VueRoyaume, joursEnMots, lireRoyaume, parRubrique } from './donnees';
 import { type SourceCommerce, creerCommerce } from './commerce';
 import { ARRIVEE } from './lettre';
 import { creerGens } from './gens';
@@ -56,6 +55,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
   let vue: VueRoyaume | null = null;
   let montre = '';
   let prochain = 0;
+  /** « Tout montrer » : le temps de la partie, même en quittant la page. */
   let toutes = false;
   /** La ligne dépliée dans « Toi ». */
   let fileChoisie: string | null = null;
@@ -168,7 +168,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     return [
       ...(g.perd.length ? [section('Se gâte bientôt', cadre('', g.perd.map((p) => h('div', 'ligne-r', dessinRes('perd', p.ressource), h('p', '', p.phrase)))), ranger)] : ranger ? [section('Par terre', ranger)] : []),
       ...g.lieux.map((l) => section(l.nom, cadre('', l.reserves.map((r) => h('div', 'ligne-r garde-r', r.principale ? dessinRes(`garde/${r.stockId}`, r.principale) : icone('reserve'),
-        h('div', 'texte-r', h('p', '', h('b', '', r.nom), h('span', 'doux', r.contenu.length ? r.contenu.map((d) => `${d.nom} ${nombre(Math.floor(d.quantite))}${d.jours === undefined ? '' : `, ${d.garde}`}`).join(' · ') : 'Vide')), r.capacite ? jauge(r.occupe / r.capacite, r.occupe >= r.capacite ? 'plein-r' : '') : null),
+        h('div', 'texte-r', h('p', '', h('b', '', r.nom), h('span', 'doux', r.contenu.length ? r.contenu.map((d) => `${d.nom} ${d.quantite < 1 ? 'moins de 1' : nombre(Math.floor(d.quantite))}${d.jours === undefined ? '' : `, ${d.garde}`}`).join(' · ') : 'Vide')), r.capacite ? jauge(r.occupe / r.capacite, r.occupe >= r.capacite ? 'plein-r' : '') : null),
         h('b', 'total-garde', r.capacite ? `${nombre(Math.floor(r.occupe))}/${nombre(r.capacite)}` : nombre(Math.floor(r.occupe))), voirEn(`garde/${r.stockId}`, r.nom, r)))))),
       section('Où va quoi ?', ouRanger()),
     ];
@@ -203,18 +203,18 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     h('div', 'ligne-r', icone('poisson'), h('p', '', h('b', '', 'Ligne à pêche'), h('span', 'doux', p.raison ?? (p.ligne === undefined ? 'Il la noue avant de partir, avec du bois et de l’osier.' : `Usée à ${Math.round(p.ligne * 100)} %`))), p.berge ? voirEn('berge', 'la berge', p.berge.pied) : null),
     h('div', 'ligne-r', icone('collet'), h('p', '', h('b', '', 'Collets'), h('span', 'doux', `${p.poses} sur 6 tendus${p.prets ? `, ${p.prets} prêt${p.prets > 1 ? 's' : ''}` : ''}`)))]));
   function reserves(v: VueRoyaume): HTMLElement {
-    const la = new Map(v.reserves.map((l) => [l.id, l]));
-    const groupes = listerRessources().map((g) => ({ titre: g.titre, lignes: g.entrees.flatMap((r): LigneStock[] => (la.has(r.id) ? [la.get(r.id)!] : toutes ? v.epuisees.filter((l) => l.id === r.id) : [])) })).filter((g) => g.lignes.length);
-    const bascule = bouton('lien-r', () => { toutes = !toutes; peindre(); }, toutes ? 'Voir seulement ce que j’ai' : `Voir aussi ce que je n’ai plus (${v.epuisees.length})`);
-    bascule.hidden = !v.epuisees.length;
+    const groupes = parRubrique(v.reserves, toutes);
+    // Sous les pastilles : on la trouve sans défiler, et ce que l'on a reste en haut.
+    const bascule = bouton('lien-r tout-montrer', () => { toutes = !toutes; peindre(); }, toutes ? 'Montrer seulement ce que j’ai' : 'Tout montrer');
     bascule.dataset.cle = 'toutes';
+    bascule.setAttribute('aria-expanded', String(toutes));
     const rangement = (r: Rangement): HTMLElement =>
       h('div', 'ligne-r ouvrage', h('div', 'texte-r', h('p', '', h('b', '', r.nom), h('span', 'doux', r.capacite === undefined ? (r.contenu.length ? r.contenu.map((l) => `${l.nom} ${nombre(l.quantite)}`).join(', ') : 'Vide') : `${nombre(r.occupe)} sur ${nombre(r.capacite)}${r.contenu.length ? ` : ${r.contenu.map((l) => l.nom.toLowerCase()).join(', ')}` : ', vide'}`)),
         r.capacite ? jauge(r.occupe / r.capacite, r.occupe >= r.capacite ? 'plein-r' : '') : null), voir(`rangement/${r.id}`, r.nom));
     return h('div', '',
-      h('div', 'resume-r trois', tuile(majuscule(joursEnMots(v.nourriture)), 'à manger', v.faim), tuile(nombre(v.reserves.filter((l) => l.quantite).length), v.reserves.filter((l) => l.quantite).length > 1 ? 'ressources' : 'ressource'), tuile(nombre(v.pieces), v.pieces > 1 ? 'pièces' : 'pièce')),
+      h('div', 'resume-r trois', tuile(majuscule(joursEnMots(v.nourriture)), 'à manger', v.faim), tuile(nombre(v.reserves.filter((l) => l.quantite).length), v.reserves.filter((l) => l.quantite).length > 1 ? 'ressources' : 'ressource'), tuile(nombre(v.pieces), v.pieces > 1 ? 'pièces' : 'pièce')), bascule,
       h('div', 'colonnes-r deux-un',
-        h('div', '', ...(groupes.length ? groupes.map((g) => section(g.titre, cadre('deux', g.lignes.map((l) => ligneStock('reserve', l))))) : [vide('Les réserves sont vides.')]), bascule),
+        h('div', '', ...(groupes.length ? groupes.map((g) => section(g.titre, cadre('deux', g.lignes.map((l) => ligneStock('reserve', l))))) : [vide('Les réserves sont vides.')])),
         h('div', '', ...(v.garde ? gardees(v.garde) : []), v.outils ? lesOutils(v.outils) : null, v.peche ? laPeche(v.peche) : null, v.betes.length ? lesBetes(v.betes) : null, v.filons.length ? laMontagne(v.filons) : null, v.terreDeCote ? h('p', 'doux', `Terre de côté : de quoi combler ${nombre(v.terreDeCote)} m².`) : null, v.garde ? null : section('Où c’est rangé', v.rangements.length ? cadre('', v.rangements.map(rangement)) : vide('Aucune réserve.')))));
   }
   const fiche = (p: Habitant, plus: (HTMLElement | null)[]): HTMLElement =>
@@ -285,7 +285,6 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     if (tenait) ([...contenu.querySelectorAll<HTMLElement>('[data-cle]')].find((x) => x.dataset.cle === tenait) ?? boutons[ONGLETS_ROYAUME.indexOf(onglet)]!).focus({ preventScroll: true });
   }
   function aller(vers: OngletRoyaume, sujet?: SujetGens): void {
-    toutes = false;
     onglet = vers;
     boutons.forEach((b, i) => presser(b, ONGLETS_ROYAUME[i] === vers));
     const actif = boutons[ONGLETS_ROYAUME.indexOf(vers)]!;

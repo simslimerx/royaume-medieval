@@ -1,5 +1,7 @@
 import { JOURS_ANNEE } from '../carte/contrat';
 import { MEUBLES } from '../donnees/meubles';
+import { contoursMonde } from '../modele';
+import { centreDeGravite } from '../modele/geometrie';
 import type { IdRessource } from '../donnees/ressources';
 import type { EtatJeu } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
@@ -52,10 +54,18 @@ export interface Alerte {
   personneId?: string;
   /** Un bouton qui y remédie : `taillerOutilDeBois(etat, outil)`. S'il est possible, et ce qu'il coûte : `tailleOutil(etat, outil)`. */
   action?: { genre: 'tailler_outil'; outil: IdOutil; nom: string };
+  /** Un bouton qui met un meuble en main : `type` à poser dans `maisonId`, `nom` à écrire dessus (« Poser un foyer »). À part d'`action`, que l'écran lit déjà pour les outils. */
+  poser?: { type: string; nom: string; maisonId?: string };
 }
+/** Le feu le plus simple : celui que l'on propose à qui n'en a pas. */
+const FOYER = 'foyer';
 
 /** On parle de l'hiver tant de jours d'avance. */
 const AVANT_HIVER = 20;
+/** Sans feu, c'est grave dès tant de jours avant l'hiver : le temps de trouver des pierres et de le bâtir. */
+const FEU_PRESSE = 12;
+/** Santé (0..1) sous laquelle on prévient, même quand rien ne l'affaiblit à cet instant. */
+const SANTE_BASSE = 0.5;
 /** Jours de nourriture sous lesquels on prévient, puis on s'alarme. */
 const NOURRITURE = { attention: 6, grave: 2 };
 /** Bûches à avoir pour passer l'hiver au chaud. */
@@ -73,7 +83,7 @@ export function alertes(recu: EtatJeu): Alerte[] {
   // Ce qu'on vient de poser compte déjà.
   const { etat } = m;
   const res: Alerte[] = [];
-  const dit = (id: string, niveau: NiveauAlerte, phrase: string, plus: Pick<Alerte, 'ou' | 'personneId'> = {}): void => void res.push({ id, niveau, phrase, ...plus });
+  const dit = (id: string, niveau: NiveauAlerte, phrase: string, plus: Pick<Alerte, 'ou' | 'personneId' | 'poser'> = {}): void => void res.push({ id, niveau, phrase, ...plus });
 
   // Sans besoins (premiers morceaux du chapitre 3), on compte la nourriture mais personne n'a faim ni froid : rien à craindre de l'hiver.
   const vit = !m.sim.seulement;
@@ -128,7 +138,12 @@ export function alertes(recu: EtatJeu): Alerte[] {
   else if (n < NOURRITURE.grave) nourriture('grave', `Il reste ${n < 1 ? 'moins d’un jour' : jours(n)} de nourriture`);
   else if (n < NOURRITURE.attention) nourriture('attention', `Il reste ${jours(n)} de nourriture`);
 
-  if (vit && !aDuFeu(etat) && ['ble', 'riz', 'farine', 'viande', 'poisson'].some((r) => quantiteDe(etat, r as 'ble') > 1)) dit('cuire', 'attention', 'Tu as de quoi cuisiner, mais pas de feu : pose un foyer. Le blé et la viande ne se mangent pas crus.');
+  // Sa maison couverte, et le feu qui lui manque : on le dit dès le toit posé, bien avant l'hiver.
+  const logis = m.etat.maisons.filter((h) => aUnePorte(h) && estCouverte(m.etat, h));
+  const feuEnProjet = m.sim.chantiers.find((c) => c.genre === 'meuble' && MEUBLES[c.type ?? '']?.categorie === 'cuisson');
+  const aPoser = feuEnProjet ? {} : { poser: { type: FOYER, nom: 'Poser un foyer', ...(logis[0] && { maisonId: logis[0].id }) }, ...(logis[0] && { ou: centreDeGravite(contoursMonde(logis[0])) }) };
+  const cru = vit && !aDuFeu(etat) && ['ble', 'riz', 'farine', 'viande', 'poisson'].some((r) => quantiteDe(etat, r as 'ble') > 1);
+  if (cru) dit('cuire', 'attention', feuEnProjet ? 'Tu as de quoi cuisiner, mais ton feu n’est pas encore fait. Le blé et la viande ne se mangent pas crus.' : 'Tu as de quoi cuisiner, mais pas de feu : pose un foyer. Le blé et la viande ne se mangent pas crus.', aPoser);
   const messager = m.sim.personnes.find((p) => p.visite?.etape === 'aller');
   if (messager) dit('messager', 'info', 'Le messager du seigneur te cherche : il a une lettre pour toi.', { ou: { x: messager.x, y: messager.y } });
   if (lettres(etat).some((l) => !l.lue)) dit('lettre', 'info', 'Une lettre t’attend : lis-la.');
@@ -150,10 +165,11 @@ export function alertes(recu: EtatJeu): Alerte[] {
   const dansLAnnee = m.jour % JOURS_ANNEE;
   const avant = Math.ceil(DEBUT_HIVER - dansLAnnee);
   const enHiver = m.climat.saison === 'hiver';
+  if (vit && !enHiver && avant > AVANT_HIVER && !feuEnProjet && !cru && logis.length && !aDuFeu(etat)) dit('feu', 'info', 'Ta maison n’a pas encore de feu : pose un foyer. Il sert à cuisiner, et sans lui l’hiver est très dur.', aPoser);
   if (vit && (enHiver || avant <= AVANT_HIVER)) {
     const quand = enHiver ? 'C’est l’hiver' : `L’hiver arrive dans ${jours(avant)}`;
     const niveau: NiveauAlerte = enHiver || avant <= 6 ? 'grave' : 'attention';
-    const maisons = m.etat.maisons.filter((h) => aUnePorte(h) && estCouverte(m.etat, h));
+    const maisons = logis;
     const { demeures } = creuseDe(m.etat);
     const dans = (test: (type: string) => boolean): boolean => m.etat.meubles.some((f) => test(f.type) && estFait(m.etat, f.id) && ((ou) => maisons.some((h) => h.id === ou) || demeures.some((d) => d.id === ou))(logementDe(m.etat, f)));
     /** Où en est ce chantier dont on a besoin avant l'hiver : ce qui manque vraiment, et non toujours « mets-le en priorité ». */
@@ -172,11 +188,11 @@ export function alertes(recu: EtatJeu): Alerte[] {
       dit(id, niveau, c.priorite < 3 ? `${debut} : mets ce chantier en priorité, pour qu’on le finisse d’abord.` : `${debut} : tout est là, encore ${jours(Math.max(1, Math.ceil(devisChantier(m.etat, c.id)?.jours ?? 1)))} d’ouvrage.`, ici);
     };
     const enCours = m.sim.chantiers.find((c) => c.genre === 'maison' && m.etat.maisons.some((h) => h.id === c.id && aUnePorte(h) && !estCouverte(m.etat, h)));
-    const foyer = m.sim.chantiers.find((c) => c.genre === 'meuble' && MEUBLES[c.type ?? '']?.categorie === 'cuisson');
+    const foyer = feuEnProjet;
     const chezSoi = maisons.length > 0 || demeures.length > 0;
     if (!chezSoi && enCours) presser('toit', `${quand} et ta maison n’a pas encore de toit`, enCours, 'toit');
     else if (!chezSoi) dit('toit', niveau, m.etat.maisons.some((h) => !aUnePorte(h)) ? `${quand} et ta maison n’a pas de porte : ajoute-en une.` : `${quand} et tu n’as pas de toit : trace une petite maison de ${maisonConseillee(m.etat).l} mètres sur ${maisonConseillee(m.etat).h}, avec une porte.`);
-    else if (!dans((t) => MEUBLES[t]?.categorie === 'cuisson')) foyer ? presser('feu', `${quand} et ton feu n’est pas encore fait`, foyer) : dit('feu', niveau, `${quand} et ta maison n’a pas de feu : pose un foyer.`);
+    else if (!dans((t) => MEUBLES[t]?.categorie === 'cuisson')) foyer ? presser('feu', `${quand} et ton feu n’est pas encore fait`, foyer) : dit('feu', avant <= FEU_PRESSE ? 'grave' : niveau, `${quand} et ta maison n’a pas de feu : pose un foyer.`, aPoser);
     else if (boisDeChauffage(etat) < BOIS_HIVER / (enHiver ? 4 : 1)) dit('bois', enHiver ? 'grave' : 'attention', `${quand} : garde au moins ${BOIS_HIVER} bûches pour le feu, tu en as ${Math.floor(boisDeChauffage(etat))}.`);
     const { voulu, manque, enTerre, aSemer } = vivres;
     if (manque > 1 && n >= NOURRITURE.attention) {
@@ -206,8 +222,11 @@ export function alertes(recu: EtatJeu): Alerte[] {
     const maison = maisonOu(m, p);
     if (maison && !aUnePorte(maison)) dit(`enferme:${p.id}`, 'grave', dire(p, 'es enfermé : perce une porte dans cette maison.', 'est enfermé : perce une porte dans cette maison.'), plus);
     const cause = b.faim >= SANTE.bout ? 'la faim' : b.froid >= SANTE.bout ? 'le froid' : b.sommeil >= SANTE.bout && p.activite.genre !== 'dormir' ? 'le manque de sommeil' : null;
-    if (p.sante <= 0.02) dit(`sante:${p.id}`, 'grave', dire(p, 'es à bout de forces et travailles très lentement.', 'est à bout de forces et travaille très lentement.') + (cause ? ` La cause : ${cause}.` : ''), plus);
-    else if (cause) dit(`sante:${p.id}`, 'grave', dire(p, `t’affaiblis. La cause : ${cause}.`, `s’affaiblit. La cause : ${cause}.`), plus);
+    const sansFeu = cause === 'le froid' && !aDuFeu(etat) && logis.length > 0 && !feuEnProjet;
+    const remede = sansFeu ? { ...plus, poser: { type: FOYER, nom: 'Poser un foyer', maisonId: logis[0]!.id } } : plus;
+    if (p.sante <= 0.02) dit(`sante:${p.id}`, 'grave', dire(p, 'es à bout de forces et travailles très lentement.', 'est à bout de forces et travaille très lentement.') + (cause ? ` La cause : ${cause}.${sansFeu ? ' Pose un foyer dans ta maison.' : ''}` : ''), remede);
+    else if (cause) dit(`sante:${p.id}`, 'grave', dire(p, `t’affaiblis. La cause : ${cause}.`, `s’affaiblit. La cause : ${cause}.`) + (sansFeu ? ' Pose un foyer dans ta maison.' : ''), remede);
+    else if (p.sante < SANTE_BASSE) dit(`sante:${p.id}`, 'attention', dire(p, 'es affaibli et travailles lentement : mange, dors dans un lit et reste au chaud, la santé revient en quelques jours.', 'est affaibli et travaille lentement : qu’il mange, dorme dans un lit et reste au chaud, la santé revient en quelques jours.'), plus);
     if (b.faim >= 0.5 && b.faim < SANTE.bout) dit(`faim:${p.id}`, 'attention', dire(p, 'as faim et travailles moins vite.', 'a faim et travaille moins vite.'), plus);
     if (b.froid >= 0.5 && b.froid < SANTE.bout) dit(`froid:${p.id}`, 'attention', dire(p, 'as froid : il faut un toit et un feu.', 'a froid : il faut un toit et un feu.'), plus);
     if (p.moral < 0.42) dit(`moral:${p.id}`, 'info', dire(p, 'te lasses de manger toujours la même chose : varie et cuisine.', 'se lasse de manger toujours la même chose : varie et cuisine.'), plus);

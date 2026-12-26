@@ -67,12 +67,14 @@ function copier(s: Session, r: ResultatDetaille): void {
 
 /** Sur un téléphone, au plus cinq boutons, Retour et Plus compris : le reste passe derrière « Plus », ce qui sert le moins d'abord. */
 const BOUTONS_MAX = 5;
-const MOINS_UTILES = ['dupliquer', 'toit', 'mur', 'couper', 'libre'];
+const MOINS_UTILES = ['dupliquer', 'toit', 'mur', 'couper', 'libre', 'plans', 'fenetre', 'largeur-sol', 'largeur', 'gomme', 'debroussailler', 'remblayer', 'salle', 'carriere', 'galerie'];
 function alleger(actions: readonly Action[]): Action[] {
   const l = [...actions];
   const cacher = (i: number): void => { l[i] = { ...l[i]!, second: true }; };
-  while (1 + l.filter((x) => !x.second).length + Number(l.some((x) => x.second)) > BOUTONS_MAX) {
-    const utile = MOINS_UTILES.map((id) => l.findIndex((x) => x.id === id && !x.second)).find((i) => i >= 0) ?? l.map((x) => !x.second && !x.danger && !x.principal).lastIndexOf(true);
+  // Terminer tient lieu de Retour.
+  const retour = l.some((x) => x.id === 'terminer') ? 0 : 1;
+  while (retour + l.filter((x) => !x.second).length + Number(l.some((x) => x.second)) > BOUTONS_MAX) {
+    const utile = MOINS_UTILES.map((id) => l.findIndex((x) => x.id === id && !x.second && !x.actif)).find((i) => i >= 0) ?? l.map((x) => !x.second && !x.danger && !x.principal && !x.actif).lastIndexOf(true);
     if (utile < 0) break;
     cacher(utile);
   }
@@ -81,7 +83,7 @@ function alleger(actions: readonly Action[]): Action[] {
 /** Nom de ce qui est choisi, et ses boutons. Cinq au plus : le reste derrière « Plus ». */
 export function contexte(s: Session): { titre: string; actions: Action[] } {
   const c = composer(s);
-  return s.selection.cible && !s.main && !s.trace.questions.length ? { ...c, actions: alleger(c.actions) } : c;
+  return !s.trace.questions.length ? { ...c, actions: alleger(c.actions) } : c;
 }
 function composer(s: Session): { titre: string; actions: Action[] } {
   const { etat } = s.partie;
@@ -169,6 +171,7 @@ function composer(s: Session): { titre: string; actions: Action[] } {
           ...plume(c),
           a('modele', 'Modèle', 'modele', () => changerModele(s, 1)),
           ...(estAccroche(etat, c) || f.categorie === 'arbre' ? [] : [a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART))]),
+          a('details', 'Détails', 'loupe', () => s.ouvrir('meuble'), { second: true }),
           a('dupliquer', 'Dupliquer', 'dupliquer', () => copier(s, dupliquerExterieur(etat, e.id)), { second: true }),
           a('supprimer', 'Supprimer', 'supprimer', () => s.appliquer(supprimerExterieur(etat, e.id)), { danger: true }),
         ],
@@ -192,6 +195,7 @@ function composer(s: Session): { titre: string; actions: Action[] } {
             s.selection.choisirPortail({ traceId: t.id, portailId: r.portailId });
             s.avis('Tire le portail pour le faire glisser.');
           })] : []),
+          a('details', 'Détails', 'loupe', () => s.ouvrir('meuble'), { second: true }),
           a('dupliquer', 'Dupliquer', 'dupliquer', () => copier(s, dupliquerTrace(etat, t.id)), { second: true }),
           a('supprimer', 'Supprimer', 'supprimer', () => s.appliquer(supprimerTrace(etat, t.id)), { danger: true }),
         ],
@@ -372,7 +376,7 @@ function outilSol(s: Session, a: Faire, matiere: Action): Action[] {
   const mode = (m: ModeSol, libelle: string, icone: NomIcone): Action => a(m, libelle, icone, () => s.choisirTravailSol(m), { actif: b.mode === m });
   return [
     a('terminer', 'Terminer', 'valider', () => s.terminer(), { principal: true }), matiere,
-    mode('peindre', 'Peindre', 'pinceau'), mode('gommer', 'Gommer', 'gomme'), { ...mode('remplir', 'Remplir', 'remplir'), second: true },
+    mode('peindre', 'Peindre', 'pinceau'), mode('gommer', 'Gommer', 'gomme'), { ...mode('remplir', 'Remplir', 'remplir'), second: b.mode !== 'remplir' },
     a('largeur-sol', `Largeur ${String(b.largeur).replace('.', ',')}\u00a0m`, 'largeur', () => b.largeurSuivante()),
   ];
 }

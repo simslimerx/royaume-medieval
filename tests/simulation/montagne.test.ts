@@ -217,6 +217,7 @@ describe('sonder et exploiter un filon', () => {
 });
 
 describe('habiter la roche', () => {
+  const reparations = (e: EtatJeu): readonly string[] => (M.deserialiser(M.serialiser(e)) as { reparations: readonly string[] }).reparations;
   const demeure = (): { e: EtatJeu; centre: Pt; case_: (k: number, n?: number) => Pt } => {
     const { e: e0, case_ } = auPied();
     const cases = [1, 2, 3, 4].flatMap((k) => [0, 1, 2].map((n) => case_(k, n)));
@@ -247,6 +248,12 @@ describe('habiter la roche', () => {
     const lue = relue(e);
     expect(lue.meubles).toEqual(e.meubles);
     expect(lue.simulation).toEqual(e.simulation);
+    // Sans fausse annonce ; un meuble vraiment en travers d'un mur, lui, se dit toujours.
+    expect(reparations(e)).toEqual([]);
+    const d0 = M.carteDe(e)!.depart;
+    const mure = ok(M.poserMur(e, { x: d0.x + 20, y: d0.y + 20 }, { x: d0.x + 26, y: d0.y + 20 })).etat;
+    const travers = { ...mure, meubles: [...mure.meubles, { ...mure.meubles[0]!, id: 'meuble-9999', type: 'table_bois', x: d0.x + 23, y: d0.y + 20 }] };
+    expect(reparations(travers).filter((r) => /en travers d’un mur/.test(r))).toHaveLength(1);
     e = S.avancer(e, 24);
     expect(e.simulation!.personnes[0]!.lit ?? e.meubles[0]!.id).toBe(e.meubles[0]!.id);
     verifierComptes(e);

@@ -5,11 +5,12 @@ import { contexte } from '../../src/jeu/interface/actions';
 import { ponter } from '../../src/jeu/interface/creux';
 import { ficheDe } from '../../src/jeu/interface/fiches';
 import { deplacerOrdre, lireFile } from '../../src/jeu/interface/file';
+import { raisonClaire } from '../../src/jeu/interface/raisons';
 import { allumer } from '../../src/jeu/interface/morceaux';
 import { bref, lireRoyaume } from '../../src/jeu/interface/royaume/donnees';
 import { sansCaravane } from '../../src/jeu/interface/royaume/exemple';
 import { brancherCarte, carteDe, nouvellePartieCarte } from '../../src/modele';
-import { ID_JOUEUR, actionsRoche, attelage, commencer, ordonner } from '../../src/simulation';
+import { ID_JOUEUR, actionsRoche, attelage, commencer, faisable, ordonner } from '../../src/simulation';
 import { telephone } from './outils';
 
 let base: EtatJeu;
@@ -36,7 +37,7 @@ describe('creuser et combler', () => {
   it('la barre Terrain tient en cinq boutons ; Creuser a la sienne', () => {
     const t = pays();
     t.s.changerOnglet('terrain');
-    expect(boutons(t)).toEqual(['Agrandir', 'Défricher', 'Champ', 'Creuser']);
+    expect(boutons(t)).toEqual(['Agrandir', 'Champ', 'Creuser']);
     t.s.prendreTerre('creuser');
     expect(boutons(t)).toEqual(['Creuser', 'Combler', expect.stringMatching(/^Pinceau 2/), 'Gomme']);
     t.s.revenir();
@@ -134,4 +135,53 @@ it('la montagne : sonder est un ordre, ouvrir une mine rouvre le pinceau', () =>
 
 it('une grande fortune tient dans la barre du haut', () => {
   expect([12, 99_999, 120_500, 999_999, 1_000_000, 2_250_000].map((n) => bref(n).replace(/\s/g, ' '))).toEqual(['12', '99 999', '120 k', '999 k', '1 M', '2,2 M']);
+});
+
+describe('jamais plus de cinq boutons, Retour et « Plus » comptés', () => {
+  const compter = (t: ReturnType<typeof pays>): number => {
+    const { actions } = contexte(t.s);
+    return Number(!actions.some((a) => a.id === 'terminer')) + actions.filter((a) => !a.second).length + Number(actions.some((a) => a.second));
+  };
+  const peindre = (t: ReturnType<typeof pays>): void => t.glisser([[o.x + 0.5, o.y + 0.5], [o.x + 5.5, o.y + 0.5]]);
+  it.each<[string, (t: ReturnType<typeof pays>) => void, string]>([
+    ['Bâtir', (t) => { t.s.changerOutil('batir'); t.piece(o.x, o.y, o.x + 6, o.y + 5); t.s.selection.choisir(null); }, 'tracer'],
+    ['Terrain', (t) => t.s.changerOnglet('terrain'), 'agrandir'],
+    ['Sol à peindre', (t) => t.s.prendreSol('gravier'), 'peindre'],
+    ['Sol, remplir', (t) => { t.s.prendreSol('gravier'); t.s.choisirTravailSol('remplir'); }, 'remplir'],
+    ['Creuser, avec Valider', (t) => { t.s.prendreTerre('creuser'); peindre(t); }, 'valider-zone'],
+    ['Mine, avec Valider', (t) => { t.s.prendreTerre('galerie'); peindre(t); t.s.pinceau.apercu = { ...t.s.pinceau.apercu, possible: true }; }, 'valider-zone'],
+  ])('%s', (_nom, mener, visible) => {
+    const t = pays();
+    mener(t);
+    expect(compter(t)).toBeLessThanOrEqual(5);
+    // Ce que l'on fait, et ce qui valide, restent sous le doigt.
+    expect(contexte(t.s).actions.filter((a) => !a.second).map((a) => a.id)).toContain(visible);
+    for (const a of contexte(t.s).actions) if (a.actif || a.principal) expect(a.second, a.id).toBeFalsy();
+  });
+});
+
+it('l’entrée d’une mine a son menu : continuer, y aller', () => {
+  const c = { x: o.x, y: o.y, forme: 'galerie' as const, gisements: [] };
+  const e = { ...base, simulation: { ...base.simulation!, montagne: { ...base.simulation!.montagne!, creusees: [c] } } } as unknown as EtatJeu;
+  const t = pays(e);
+  t.s.changerOutil('agir');
+  expect(t.s.recolte.sous({ x: o.x + 0.5, y: o.y + 0.5 }, 12)).toHaveProperty('roche');
+  const f = ficheDe(e, { roche: { x: o.x + 0.5, y: o.y + 0.5 } })!;
+  expect([f.titre, ...f.lignes.map((l) => l.id)]).toEqual(['Mine', 'roche-galerie', 'ici']);
+});
+
+it('sans modèle plus simple, on dit qui manque et ce que coûte sa leçon', () => {
+  const { possible, raison } = faisable(base, { genre: 'exterieur', type: 'fumoir' });
+  expect(possible).toBe(false);
+  expect(raisonClaire(base, raison!)).toBe('Il faut un charpentier pour cet ouvrage : engage-en un, ou prends sa leçon (36 pièces).');
+  expect(raisonClaire(base, 'Autre chose.')).toBe('Autre chose.');
+});
+
+it('ouvrir une page ferme le petit menu', () => {
+  const t = pays();
+  t.s.changerOutil('agir');
+  t.s.recolte.derouler({ point: o }, o, { x: 200, y: 400 }, true);
+  expect(t.s.roulette.ouverte).toBe(true);
+  t.s.ouvrir(null);
+  expect(t.s.roulette.ouverte).toBe(false);
 });

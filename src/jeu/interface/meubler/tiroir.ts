@@ -4,7 +4,7 @@ import { type Carte, type Extraire, carte, etagere } from '../tiroirs/etagere';
 import { type VueSorte, compter, lireSorte } from './donnees';
 import type { MenuMeubler } from './menu';
 import { type Choix, RELIRE, type SourceMeubler, iconeRubrique, image } from './outils';
-import { type IdRubrique, RUBRIQUES, type Sorte, rubriqueDe, sorteDuMeuble, sortesDe } from './rubriques';
+import { type IdRubrique, RUBRIQUES, type Rubrique, type Sorte, rubriqueDe, sorteDehors, sorteDuMeuble, sortesDe } from './rubriques';
 
 /** Le tiroir « Meubles » : six rubriques toujours visibles, une carte par sorte de meuble. Même forme que les autres contenus de tiroir. */
 export interface TiroirMeubler {
@@ -20,16 +20,31 @@ interface Montree {
   vue: VueSorte;
 }
 
+/** Une carte à part, dans une rubrique : « Champ » ouvre « Que semer ? ». */
+export interface CarteAPart {
+  rubrique: IdRubrique;
+  carte: Carte;
+}
+/** Quel tiroir : ses rubriques, et ce qu'il ajoute. Les meubles par défaut. */
+export interface Rayonnage {
+  titre: string;
+  rubriques: readonly Rubrique[];
+  aPart?: readonly CarteAPart[];
+}
+const MEUBLES_RANGES: Rayonnage = { titre: 'Meubles', rubriques: RUBRIQUES };
 /** `tirer` : une carte sort du tiroir au doigt ; c'est son meilleur modèle que l'on pose. */
-export function creerTiroirMeubler(peintre: Peintre, source: SourceMeubler, menu: MenuMeubler, tirer?: (x: Choix, ...e: Parameters<Extraire>) => void): TiroirMeubler {
+export function creerTiroirMeubler(peintre: Peintre, source: SourceMeubler, menu: MenuMeubler, tirer?: (x: Choix, ...e: Parameters<Extraire>) => void, rayonnage: Rayonnage = MEUBLES_RANGES): TiroirMeubler {
+  const { rubriques } = rayonnage;
+  /** Ce que l'on a en main, si cela vient de ce tiroir-ci. */
+  const enMain = (): Sorte | undefined => { const m = source.main?.(); return m ? (m.dehors ? sorteDehors(m.type) : sorteDuMeuble(m.type)) : undefined; };
   const pretes = new Map<IdRubrique, { element: HTMLElement; cartes: Montree[] }>();
   const place = h('div', 'rayon');
-  const onglets = RUBRIQUES.map((r) => {
+  const onglets = rubriques.map((r) => {
     const b = bouton('', () => ouvrirRubrique(r.id), iconeRubrique(r.id), h('span', '', r.nom));
     b.dataset.cle = r.id;
     return b;
   });
-  let ouverte: IdRubrique = 'dormir';
+  let ouverte: IdRubrique = rubriques[0]!.id;
   let lu = -Infinity;
 
   function faire(s: Sorte): Montree {
@@ -39,7 +54,7 @@ export function creerTiroirMeubler(peintre: Peintre, source: SourceMeubler, menu
       choisir: () => menu.versions(s.id, m.carte.element),
       ...(tirer && { tirer: (e, d) => {
         menu.fermer();
-        tirer({ type: m.vue.meilleur.type }, e, d);
+        tirer({ type: m.vue.meilleur.type, ...(s.dehors && { dehors: true as const }) }, e, d);
       } }),
     }) };
     m.carte.element.dataset.cle = s.id;
@@ -55,7 +70,8 @@ export function creerTiroirMeubler(peintre: Peintre, source: SourceMeubler, menu
       peintre.oublier(cadre);
       cadre.replaceChildren(image(peintre, meilleur.entree));
       cadre.dataset.type = meilleur.type;
-      element.querySelector('.prix-carte')!.textContent = meilleur.entree.nom;
+      // Le nom de la version, sauf quand il ne dirait rien de plus que la carte.
+      element.querySelector('.prix-carte')!.textContent = versions.length > 1 && meilleur.entree.nom !== s.nom ? meilleur.entree.nom : '';
     }
     // Seul sous une image, « Peaux » ne dirait pas que c'est ce qui manque.
     const { mot, texte } = meilleur.dispo;
@@ -64,8 +80,7 @@ export function creerTiroirMeubler(peintre: Peintre, source: SourceMeubler, menu
     element.setAttribute('aria-label', `${s.nom}, ${compter(s, versions.length)}. ${meilleur.entree.nom} : ${meilleur.dispo.texte}`);
   }
   function marquer(): void {
-    const type = source.main?.()?.type;
-    const id = type === undefined ? undefined : sorteDuMeuble(type)?.id;
+    const id = enMain()?.id;
     for (const m of pretes.get(ouverte)!.cartes) presser(m.carte.element, m.sorte.id === id);
   }
   function relire(): void {
@@ -82,17 +97,17 @@ export function creerTiroirMeubler(peintre: Peintre, source: SourceMeubler, menu
     let p = pretes.get(id);
     if (p) relire();
     else {
-      const cartes = sortesDe(RUBRIQUES.find((r) => r.id === id)!).map(faire);
-      pretes.set(id, (p = { element: etagere(cartes.map((m) => m.carte)), cartes }));
+      const cartes = sortesDe(rubriques.find((r) => r.id === id)!).map(faire);
+      pretes.set(id, (p = { element: etagere([...(rayonnage.aPart ?? []).filter((x) => x.rubrique === id).map((x) => x.carte), ...cartes.map((m) => m.carte)]), cartes }));
     }
     place.replaceChildren(p.element);
     marquer();
   }
   // On rouvre là où est rangé ce que l'on a en main.
-  const main = source.main?.()?.type;
-  ouvrirRubrique((main && rubriqueDe(sorteDuMeuble(main)?.id ?? '')?.id) || 'dormir');
+  const rangee = rubriqueDe(enMain()?.id ?? '');
+  ouvrirRubrique(rangee && rubriques.includes(rangee) ? rangee.id : rubriques[0]!.id);
   return {
-    titre: 'Meubles', corps: h('div', 'meubler', h('div', 'six', ...onglets), place), ouvrirRubrique,
+    titre: rayonnage.titre, corps: h('div', 'meubler', h('div', 'six', ...onglets), place), ouvrirRubrique,
     rafraichir() {
       marquer();
       if (performance.now() - lu > RELIRE) relire();

@@ -1,11 +1,12 @@
 import { JOURS_ANNEE, SOLS, type Sol } from '../carte/contrat';
+import type { IdRessource } from '../donnees/ressources';
 import type { EtatJeu } from '../jeu/contrat';
 import { carteDe, contoursMonde, lieuSous } from '../modele';
 import { projeter } from '../modele/geometrie';
 import type { Vec } from '../rendu/contrat';
 import { estCouverte, estFait } from './bati';
 import { type But, type Trajet, chercherChemin, longueurChemin } from './chemin';
-import type { Activite, Charrette, Conduite, Attelage, Bete, Contenu, EspeceBete, Mene, Personne } from './contrat';
+import type { Activite, Charrette, Conduite, Attelage, Bete, Contenu, EspeceBete, Mene, Personne, Stock } from './contrat';
 import { ABRIS } from './donnees/chantiers';
 import { ACHATS, ALLURES, ATTELAGE, BETES, CHARIOT, EQUIPEMENTS, NOMS_BETES, SOINS, TRAIN } from './donnees/attelage';
 import { ALLURE, CAPACITE_PORTAGE, FROIDEUR_FEU } from './donnees/besoins';
@@ -16,7 +17,7 @@ import { type Grille, caseLibre, coutEn, coutSurPlace, grilleDe, voieLibre } fro
 import { DT, type Monde, changer, entrees, coucher, estVide, froideur, grille, remplacer, retirer, nouvelId, noter, quantite, total, vue } from './monde';
 import { type Porte, portes } from './portes';
 import { guesOuverts } from '../carte/gues';
-import { abordStock, chargeDe, deposer, phraseSansPlace, placePour, poidsDe, poserASol, prendre, stockDe } from './stocks';
+import { abordStock, chargeDe, conteneursDe, deposer, phraseSansPlace, placePour, poidsDe, poserASol, prendre, stockDe, tientDansLeSac } from './stocks';
 import { reservePour } from './travaux';
 import { type ResultatTache, commander } from './taches';
 
@@ -312,15 +313,37 @@ export function beteDeTrait(m: Monde, p: Personne, quoi: Conduite = 'conduire', 
   }
   return { raison: (l.length && refusDe(m, l.at(-1)!, 'charrette', p)) || PAS_ACTIF };
 }
-const aCharger = (m: Pick<Monde, 'sim'>, o: Vec) => m.sim.stocks.filter((s) => s.genre === 'sol' && !s.baluchon && !s.charrette && !estVide(s.contenu) && Math.hypot(s.x - o.x, s.y - o.y) <= ATTELAGE.ramasse).sort((a, b) => Math.hypot(a.x - o.x, a.y - o.y) - Math.hypot(b.x - o.x, b.y - o.y));
+const vivresDuSac = (s: Stock): boolean => entrees(s.contenu).every(([r]) => tientDansLeSac(r));
+/** La réserve ou le foyer que l'on a touché, plein ou vide. */
+const toucheReserve = (m: Monde, o: Vec): Stock | undefined => m.sim.stocks.filter((s) => s.genre !== 'sol' && Math.hypot(s.x - o.x, s.y - o.y) <= (conteneursDe(m.etat).get(s.id)?.rayon ?? 0.3) + 0.4).sort((a, b) => Math.hypot(a.x - o.x, a.y - o.y) - Math.hypot(b.x - o.x, b.y - o.y))[0];
+/**
+ * Ce que l'on charge en touchant là : la réserve touchée ; sinon les tas des alentours et le sac du départ ; à défaut, la réserve la plus
+ * proche. Du sac, on laisse les vivres et les graines au sec tant qu'il y a autre chose à prendre.
+ */
+function aCharger(m: Monde, o: Vec): { s: Stock; charge: [IdRessource, number][] }[] {
+  const loin = (s: Stock): number => Math.hypot(s.x - o.x, s.y - o.y);
+  const touchee = toucheReserve(m, o);
+  if (touchee) return touchee.genre === 'reserve' && !estVide(touchee.contenu) ? [{ s: touchee, charge: entrees(touchee.contenu) }] : [];
+  const autour = m.sim.stocks.filter((s) => !s.charrette && s.genre !== 'foyer' && !estVide(s.contenu) && loin(s) <= ATTELAGE.ramasse).sort((a, b) => loin(a) - loin(b));
+  const tas = autour.filter((s) => s.genre === 'sol' && !(s.baluchon && vivresDuSac(s)));
+  const l = tas.length ? tas : autour.slice(0, 1);
+  return l.map((s) => ({ s, charge: entrees(s.contenu).filter(([r]) => !s.baluchon || vivresDuSac(s) || !tientDansLeSac(r)) }));
+}
+/** Pourquoi il n'y a rien à charger là : à dire au joueur. */
+function rienACharger(m: Monde, o: Vec): string {
+  const s = toucheReserve(m, o);
+  return s?.genre === 'foyer' ? 'Ce bois est gardé pour le feu : touche plutôt un tas, ton sac ou une réserve.' : s ? 'Cette réserve est vide : il n’y a rien à y charger.' : 'Il n’y a rien à charger ici : touche un tas, ton sac ou une réserve.';
+}
 const chargee = (m: Pick<Monde, 'sim'>): boolean => m.sim.stocks.some((s) => s.charrette) || m.sim.personnes.some((p) => p.mene?.avec === 'charrette' && !estVide(p.porte));
 /** Pourquoi cet ordre est impossible ; null : il peut le donner. */
 export function refusDeConduire(m: Monde, p: Personne, quoi: Conduite, lieu: Vec | undefined, vers: string | undefined, charrette?: string): string | null {
   const b = beteDeTrait(m, p, quoi, charrette, lieu);
   if ('raison' in b) return b.raison;
-  if (lieu && !(Number.isFinite(lieu.x) && Number.isFinite(lieu.y) && coutEn(grille(m), lieu) > 0)) return 'La charrette ne peut pas aller là.';
+  const charge = quoi === 'charger' && lieu && Number.isFinite(lieu.x) && Number.isFinite(lieu.y) ? aCharger(m, lieu) : [];
+  if (lieu && !charge.length && quoi === 'charger' && toucheReserve(m, lieu)) return rienACharger(m, lieu);
+  if (lieu && !charge.length && !(Number.isFinite(lieu.x) && Number.isFinite(lieu.y) && coutEn(grille(m), lieu) > 0)) return 'La charrette ne peut pas aller là.';
   if (quoi !== 'decharger' && !lieu) return 'Touche l’endroit où mener la charrette.';
-  if (quoi === 'charger' && !aCharger(m, lieu!).length) return 'Il n’y a pas de tas à charger ici.';
+  if (quoi === 'charger' && !charge.length) return rienACharger(m, lieu!);
   if (quoi === 'decharger' && !chargee(m) && !p.ordres.some((o) => o.quoi === 'charger')) return 'La charrette est vide.';
   return vers !== undefined && !m.sim.stocks.some((s) => s.id === vers && s.genre === 'reserve') ? 'Cette réserve n’existe plus.' : null;
 }
@@ -333,8 +356,18 @@ export function conduire(m: Monde, p0: Personne, rejoindre: Rejoindre): { p: Per
   if (!pris.pret) return { p: pris.p };
   let { p } = pris;
   const pause = (charges: number, plus = 0): Personne => ({ ...p, chemin: [], activite: { ...p.activite, etape: 'faire', reste: Math.max(DT, (charges * ATTELAGE.charger) / 60 + plus) } });
+  let quaiDeCharge: Quai | undefined;
   if (a.quoi !== 'decharger' || a.lieu) {
-    const r = rejoindre(m, p, { ...a.lieu!, portee: a.quoi === 'conduire' ? 1 : 2.5 });
+    // Une réserve se charge du bord ; si elle est dans la maison, la charrette attend devant la porte.
+    const reserve = a.quoi === 'charger' ? aCharger(m, a.lieu!).find((x) => x.s.genre === 'reserve')?.s : undefined;
+    if (reserve && (a.vers !== reserve.id || p.activite.attele === undefined)) {
+      const { quai } = suiteDuVoyage(m, p, abordStock(m.etat, reserve));
+      const { quai: _quai, ...attele } = a.attele;
+      p = { ...p, activite: { ...p.activite, vers: reserve.id, attele: { ...attele, ...(quai && { quai }) } } };
+    }
+    quaiDeCharge = reserve && p.activite.attele !== 'non' ? p.activite.attele?.quai : undefined;
+    const bord = reserve && abordStock(m.etat, reserve);
+    const r = rejoindre(m, p, quaiDeCharge ? { x: quaiDeCharge.x, y: quaiDeCharge.y, portee: quaiDeCharge.portee } : bord ? { ...bord, portee: Math.max(2.5, bord.portee) } : { ...a.lieu!, portee: a.quoi === 'conduire' ? 1 : 2.5 });
     if (r.ou === 'impossible') return { p: r.p, fini: true, refus: NE_PASSE_PAS };
     if (r.ou === 'route') return { p: r.p };
     p = r.p;
@@ -346,7 +379,7 @@ export function conduire(m: Monde, p0: Personne, rejoindre: Rejoindre): { p: Per
     let { porte } = p;
     const avant = chargeDe(porte);
     let libre = portage(m, p) - avant;
-    for (const s of aCharger(m, a.lieu!)) for (const [res, q0] of entrees(s.contenu)) {
+    for (const { s, charge } of aCharger(m, a.lieu!)) for (const [res, q0] of charge) {
       const q = Math.min(q0, libre / poidsDe(res));
       if (q <= 1e-6 || !prendSorte(p, porte, res)) continue;
       const la = m.sim.stocks.find((x) => x.id === s.id);
@@ -356,9 +389,9 @@ export function conduire(m: Monde, p0: Personne, rejoindre: Rejoindre): { p: Per
       libre -= q * poidsDe(res);
     }
     const charges = (chargeDe(porte) - avant) / CAPACITE_PORTAGE;
-    if (charges <= 1e-6) return { p, fini: true, refus: libre < 0.5 ? 'La charrette est pleine : décharge-la d’abord.' : aCharger(m, a.lieu!).length ? 'La charrette porte déjà quatre sortes de choses : décharge-la d’abord.' : 'Il n’y a plus rien à charger ici.' };
+    if (charges <= 1e-6) return { p, fini: true, refus: libre < 0.5 ? 'La charrette est pleine : décharge-la d’abord.' : aCharger(m, a.lieu!).length ? 'La charrette porte déjà quatre sortes de choses : décharge-la d’abord.' : rienACharger(m, a.lieu!) };
     p = { ...p, porte };
-    return { p: pause(charges) };
+    return { p: pause(charges, quaiDeCharge ? (2 * quaiDeCharge.reste * Math.ceil(charges - 1e-6)) / ALLURE : 0) };
   }
   if (estVide(p.porte)) return { p, fini: true };
   // Décharger : la réserve choisie, sinon celle qui convient à chaque sorte, l'une après l'autre.

@@ -30,7 +30,7 @@ import { CONTRAT } from './donnees/embauche';
 import { tenirEtal } from './commerce';
 import { passer, seLasse } from './embauche';
 import { type PosteDeChantier, avancerPerche, passeurEnHaut, posteAuChantier, posteEnEquipe, poserPerche } from './postes';
-import { fuiteDuToit } from './usure';
+import { appelAuFeu, fuiteDuToit } from './usure';
 import { ATTELAGE } from './donnees/attelage';
 import { aSaMonture, cheminMonte, conduire, descendre, detacher, enSelle, gardeLaBete, gesteDeSelle, lenteur, oublierMonture, passeAvec, portage, pourLabourer, pourPorter, prendSorte, prendreBete, ramener, rendementAraire, suiteDuVoyage, trainDe, trainer } from './attelage';
 import { attendLettre, remiseEnCours, visiter } from './visites';
@@ -303,6 +303,9 @@ function decider(m: Monde, p: Personne): Activite | null {
   const s = ordre ? SEUILS_ORDRE : SEUILS;
   const { genre } = p.activite;
   const { faim, sommeil, froid, repos } = p.besoins;
+  // Le feu au toit : on lâche tout, même le sommeil. Sauf un joueur que l'on mène ailleurs du doigt.
+  const alarme = promene(p) ? null : appelAuFeu(m, p);
+  if (alarme && !estInaccessible(m, alarme.cle)) return p.activite.cle === alarme.cle ? null : { genre: 'travailler', etape: 'aller', cle: alarme.cle };
   if (genre === 'manger') return null;
   const nuit = heureDeRepos(m);
   const heureDeRepas = REPAS.some(([a, b]) => m.heure >= a && m.heure < b);
@@ -420,6 +423,15 @@ export function tenirPorte(m: Monde, p: Personne): Personne {
   m.etat = ouvrirPour(m.etat, devant, { id: passantDe(vue(m), p.id, { maisonId: la!.porte.maisonId, ouvertureId: devant }), dedans: maisonOu(m, p)?.id === la!.porte.maisonId }, { heure: m.heure });
   return { ...reste, passage: devant };
 }
+/** Le tas, la réserve ou le chantier devant lequel il doit se tenir en ce moment pour manger ou porter ; null : on ne sait pas, qu'il ne bouge pas. */
+function ouSeServir(m: Monde, p: Personne): But | null {
+  const { genre, etape, de, vers } = p.activite;
+  if (genre !== 'manger' && genre !== 'porter') return null;
+  const s = stockDe(m, etape === 'livrer' ? vers : de);
+  if (s) return genre === 'manger' && etape === 'livrer' ? { x: s.x, y: s.y, portee: 1.8 } : abordStock(m.etat, s);
+  const c = genre === 'porter' && etape === 'livrer' ? m.sim.chantiers.find((x) => x.id === vers) : undefined;
+  return c ? { x: c.x, y: c.y, portee: 2 } : null;
+}
 /** Deux personnes arrêtées au même endroit : la dernière venue fait un pas de côté, sans s'éloigner de ce qu'elle fait. */
 function sePlacer(m: Monde, p: Personne, i: number): Personne {
   if (p.perche || p.chemin.length || p.visite || p.etal || (p.venue && p.venue.etape !== 'attendre')) return p;
@@ -427,11 +439,15 @@ function sePlacer(m: Monde, p: Personne, i: number): Personne {
   const gene = (x: Vec): boolean => autres.some((q) => Math.hypot(q.x - x.x, q.y - x.y) < FOULE.place);
   if (!autres.some((q) => m.sim.personnes.indexOf(q) < i && Math.hypot(q.x - p.x, q.y - p.y) < FOULE.place)) return p;
   const g = grille(m);
-  const but = p.activite.cle ? travailDe(m, p.activite.cle) : p.activite.lieu;
+  // Il vient prendre ou poser quelque chose : il reste à portée, sans quoi il reviendrait sans fin ; pas de place à côté, il se sert d'où il est.
+  // Un transport de chantier, lui, se tient près de l'ouvrage (`travailDe`).
+  const sert = p.activite.etape !== 'faire' && (p.activite.genre === 'manger' || (p.activite.genre === 'porter' && !p.activite.cle) || p.activite.cle?.[0] === 'w');
+  const but = sert ? ouSeServir(m, p) : p.activite.cle ? travailDe(m, p.activite.cle) : p.activite.lieu;
+  if (sert && !but) return p;
   for (let k = 0; k < 16; k++) {
     const r = FOULE.pas * (k < 8 ? 1 : 1.7);
     const x = { x: p.x + Math.cos((k * Math.PI) / 4) * r, y: p.y + Math.sin((k * Math.PI) / 4) * r };
-    if (gene(x) || !coutEn(g, x) || !toutDroit(g, p, x) || (but && Math.hypot(but.x - x.x, but.y - x.y) > but.portee)) continue;
+    if (gene(x) || !coutEn(g, x) || !toutDroit(g, p, x) || (but && (sert ? !arrive(g, x, but) : Math.hypot(but.x - x.x, but.y - x.y) > but.portee))) continue;
     return { ...p, chemin: [x] };
   }
   return p;
@@ -602,6 +618,11 @@ function travailler(m: Monde, p: Personne): Personne {
   const t = travailDe(m, a.cle);
   if (!t || estTransport(t.genre) || m.sim.importances[t.genre] === 0) return { ...couper(m, p), activite: OISIF };
   if (t.cle[0] === 'v' || t.cle[0] === 'l') return devantLePanneau(m, p, t);
+  // Au feu : il jette ses seaux jusqu'à ce qu'il soit éteint (`usure.ts` compte les minutes).
+  if (t.cle[0] === 'r') {
+    const r = rejoindre(m, p, t);
+    return r.ou === 'impossible' ? renoncer(m, p, t.cle, r.motif) : { ...r.p, activite: { ...a, etape: r.ou === 'la' ? 'faire' : 'aller' } };
+  }
   if (t.cle[0] === 'w') {
     const q = arroser(m, p, t.cle.slice(2), t, habilete(p, t) * vigueur(p), (x, but) => rejoindre(m, x, but));
     return q === 'impossible' ? renoncer(m, p, t.cle) : (q ?? { ...p, activite: OISIF, chemin: [] });
@@ -631,6 +652,11 @@ function travailler(m: Monde, p: Personne): Personne {
   // On n'arrive pas à cette place : il se contente de celle où l'ouvrage avance.
   if (r.ou === 'impossible' && la?.place && la.poste.role !== 'base') return { ...p, chemin: [], poste: { ...la.poste, role: 'base' }, activite: { ...a, etape: 'aller' } };
   if (r.ou === 'impossible' && equipe?.but && !surPlace) return { ...p, chemin: [], poste: { ...equipe.poste, role: '0' }, activite: { ...a, etape: 'aller' } };
+  // Cette réserve-là est hors d'atteinte : on prend ailleurs, s'il y en a une autre.
+  if (r.ou === 'impossible' && t.source !== undefined && !estInaccessible(m, t.source)) {
+    noterInaccessible(m, t.source, r.motif, PAS_AVANT_SOURCE);
+    if (travailDe(m, t.cle)?.source !== t.source) return { ...p, chemin: [], activite: { ...a, etape: 'aller' } };
+  }
   if (r.ou === 'impossible' && !surPlace) return renoncer(m, p, t.cle, r.motif);
   if (r.ou === 'route' && !surPlace) return { ...r.p, activite: { ...a, etape: 'aller' } };
   // Le temps de se placer là-haut, l'ouvrage n'avance pas ; à l'échelle, si : il monte ses pièces.

@@ -17,7 +17,7 @@ import { MINUTES_JOUR, type Monde, changer, entrees, noter, nouvelId, quantite, 
 import type { CommandeOutil, EtatOutils, OutilReel } from './outils-etat';
 import { abordStock, deposer, poserASol, prendre } from './stocks';
 import { type ResultatTache, commander } from './taches';
-import { type Travail, estInaccessible, nombreOutils, sourceDe, travailDe } from './travaux';
+import { type Travail, estInaccessible, nombreOutils, pres, sourceDe, travailDe } from './travaux';
 
 /**
  * De vrais outils : hache, pelle, faux, pioche, marteau. ÉTEINT par défaut : sans `simulation.outils`, rien ici ne tourne et l'on garde la
@@ -193,10 +193,9 @@ export function userVraiOutil(m: Monde, o: OutilReel, t: Travail, heures: number
 
 // ───────────── Façonner ─────────────
 
-const lieuDuBois = (m: Monde): { x: number; y: number } => {
+const lieuDuBois = (m: Monde): { x: number; y: number; portee: number } => {
   const joueur = m.sim.personnes[0]!;
-  const { x, y } = sourceDe(m, 'bois', joueur, FACONS.bois.materiaux.bois) ?? joueur;
-  return { x, y };
+  return pres(m, sourceDe(m, 'bois', joueur, FACONS.bois.materiaux.bois), joueur);
 };
 function livrer(m: Monde, outil: IdOutil, qualite: IdQualite, ou: { x: number; y: number }): void {
   noter(m, 'fabrique', 'outils', 1);
@@ -249,7 +248,7 @@ function maForge(m: Monde): { feu: Stock | null; manque: string[] } {
 /** Où l'on forge : la forge du joueur, sinon n'importe quel feu ; le four à soufflets pour les métaux de légende. */
 function forge(m: Monde, q: IdQualite): { x: number; y: number; portee: number } | null {
   if (estLegende(q)) return m.sim.legendes?.four?.fini ? { x: m.sim.legendes.four.x, y: m.sim.legendes.four.y, portee: 1.6 } : null;
-  if (q === 'bois') return { ...lieuDuBois(m), portee: 1.6 };
+  if (q === 'bois') return lieuDuBois(m);
   const { feu } = maForge(m);
   return feu && abordStock(m.etat, feu);
 }

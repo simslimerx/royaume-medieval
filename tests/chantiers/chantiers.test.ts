@@ -168,7 +168,7 @@ describe('babillard, touffes fauchées et marchand', () => {
     // Le tiroir peut le cacher tant que les ouvriers attendent : on lit le catalogue entier.
     const fiche = listerCatalogue().sections.flatMap(entreesDe).find((e) => e.id === 'babillard')!;
     expect(explicationDe(fiche)).toMatch(/tes gens viennent les lire/);
-    expect(RAYONS_JARDIN.find((r) => r.titre === 'Mobilier urbain')!.prend(fiche)).toBe(true);
+    expect(RAYONS_JARDIN.find((r) => r.titre === 'Village')!.prend(fiche)).toBe(true);
   });
 
   it('une touffe fauchée raccourcit peu à peu ; sans l’option, rien ne change', () => {

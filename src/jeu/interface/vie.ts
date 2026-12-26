@@ -62,6 +62,7 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
     s.version++;
   }, 'Suivant');
   const messages = h('div', 'messages-vie', alerte, offre, tard, visiteur, lettre, suite);
+  let lettreLa = false;
   let vu = '';
   let prochain = 0;
   return {
@@ -75,7 +76,10 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
       alerte.hidden = !libre || !grave;
       if (grave) texteAlerte.textContent = insecables(grave.phrase);
       alerte.classList.toggle('douce', grave?.niveau !== 'grave');
-      voirAlerte.hidden = !grave?.ou;
+      const { aPoser } = s.recolte;
+      voirAlerte.hidden = !grave?.ou && !aPoser;
+      voirAlerte.textContent = aPoser?.nom ?? 'Voir';
+      alerte.classList.toggle('a-faire', !!aPoser);
       tard.hidden = !libre || !s.recolte.tard;
       if (s.recolte.tard) texteTard.textContent = insecables(s.recolte.tard.phrase);
       const { pointage } = s.recolte;
@@ -89,7 +93,17 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
       lettre.hidden = !libre || !s.recolte.lettre;
       semer.hidden = s.outil !== 'agir';
       agir.hidden = s.outil === 'agir';
-      const la = pointage ? [offre] : (grave?.niveau === 'grave' || grave?.id === 'feu_de_toit' ? [alerte, tard, offre, visiteur, lettre] : [tard, offre, visiteur, lettre, alerte]).filter((x) => !x.hidden);
+      // On attend un toucher sur la carte : rien d'autre ne parle. Sinon le grave d'abord. Un foyer à poser se rappelle pendant des jours : il ne cache jamais une lettre ou un visiteur.
+      if (pointage) for (const x of [alerte, tard, visiteur, lettre]) x.hidden = true;
+      const urgent = grave?.niveau === 'grave';
+      const presse = urgent || grave?.id === 'feu_de_toit';
+      // En plein hiver, la maison sans feu et la lettre se voient ensemble : ni l'une ni l'autre n'attend.
+      const deux = urgent && !!aPoser;
+      const la = (presse ? [alerte, tard, offre, visiteur, ...(deux ? [] : [lettre])] : [tard, offre, visiteur, lettre, alerte]).filter((x) => !x.hidden);
+      // Une lettre qui arrive se voit tout de suite, même si l'on avait fait défiler les annonces.
+      const recue = la.includes(lettre);
+      if (recue && !lettreLa) rang = 0;
+      lettreLa = recue;
       rang = la.length ? rang % la.length : 0;
       la.forEach((x, i) => { x.hidden = i !== rang; });
       suite.hidden = la.length < 2;

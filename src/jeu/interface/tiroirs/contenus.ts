@@ -1,4 +1,5 @@
 import { CACHES } from '../ajouts';
+import { RUBRIQUES_JARDIN, sortesDe, versionsDe } from '../meubler/rubriques';
 import { type EntreeCatalogue, entreesDe, listerCatalogue } from '../../../catalogue/index';
 import type { Peintre } from '../../../catalogue/peintre';
 import { ficheExterieur } from '../../../donnees/exterieur';
@@ -55,30 +56,8 @@ export function rayonsMeubles(): [string, string][] {
   return ordre.map((cat) => [cat, titre(cat)]);
 }
 
-type Rayon = { titre: string; prend(e: EntreeCatalogue): boolean };
-const dehors = (e: EntreeCatalogue): string | null => (e.source === 'exterieur' || e.source === 'mobilier' ? (ficheExterieur(e.id)?.categorie ?? null) : null);
-const trace = (e: EntreeCatalogue): boolean => e.taille?.forme === 'trace';
-/** Ce sur quoi le joueur écrit ; montré aussi dans le rayon des tracés s'il se trace. */
-const pancarte = (e: EntreeCatalogue): boolean => (e.source === 'exterieur' || e.source === 'mobilier') && longueurTexte(e.id) > 0;
-/** Ce qui met des ressources à l'abri dehors : sa fiche porte une `capacite`. */
-const reserve = (e: EntreeCatalogue): boolean => { const f = dehors(e) === 'mobilier' ? ficheMobilier(e.id) : undefined; return !!f && 'capacite' in f && !!f.capacite; };
-/** Rien dans les fiches ne distingue ruches et serres du reste du mobilier : on les reconnaît à leur id. */
-const eleve = (e: EntreeCatalogue): boolean => dehors(e) === 'mobilier' && /(^|_)(ruche|rucher|serre)(_|$)/.test(e.id);
-/** Où dormir avant d'avoir une maison : ce que les règles comptent comme abri. Une fiche de plus dans `ABRIS` s'y range d'elle-même. */
-const abri = (e: EntreeCatalogue): boolean => e.source === 'mobilier' && Object.hasOwn(ABRIS, e.id);
-/** Les abris d'abord : c'est la première chose qu'il faut à un nouveau venu. */
-export const RAYONS_JARDIN: readonly Rayon[] = [
-  { titre: 'Abris', prend: abri },
-  { titre: 'Arbres', prend: (e) => dehors(e) === 'arbre' },
-  { titre: 'Végétation', prend: (e) => dehors(e) === 'vegetation' && !trace(e) },
-  { titre: 'Fleurs', prend: (e) => dehors(e) === 'fleurs' && !trace(e) },
-  { titre: 'Mobilier urbain', prend: (e) => dehors(e) === 'mobilier' && !trace(e) && !pancarte(e) && !eleve(e) && !reserve(e) && !abri(e) },
-  { titre: 'Ruches et serres', prend: eleve },
-  { titre: 'Réserves', prend: (e) => reserve(e) && !eleve(e) },
-  { titre: 'Pancartes', prend: pancarte },
-  { titre: 'Lumières', prend: (e) => dehors(e) === 'lumiere' },
-  { titre: 'Clôtures et tracés', prend: (e) => !!dehors(e) && trace(e) },
-];
+/** Les rubriques du Jardin, vues d'une fiche du catalogue. */
+export const RAYONS_JARDIN: readonly { titre: string; prend(e: EntreeCatalogue): boolean }[] = RUBRIQUES_JARDIN.map((r) => ({ titre: r.nom, prend: (e) => e.source !== 'meuble' && sortesDe(r).some((s) => versionsDe(s).some((x) => x.id === e.id)) }));
 
 /** Contenu d'un tiroir, et comment le remettre à jour quand la sélection change. */
 export interface Contenu {
@@ -123,47 +102,6 @@ function chiffrage(s: Session): { cout(e: EntreeCatalogue): { cout?: string }; s
 
 /** Marque la carte choisie. */
 const marquer = (cartes: readonly Carte[], cle: string | null | undefined): void => cartes.forEach((c) => presser(c.element, c.cle === cle));
-
-export function tiroirObjets(s: Session, peintre: Peintre, quoi: 'meubles' | 'jardin', tirer: (ev: PointerEvent, depart: { x: number; y: number }) => void): Contenu {
-  const cartes: Carte[] = [];
-  const prix = chiffrage(s);
-  const faire = (e: EntreeCatalogue): Carte => {
-    const c = carte({
-      cle: e.id, nom: e.nom, sous: niveauDe(e), ...prix.cout(e), dessin: vignette(peintre, e),
-      // Déjà en main : rien à faire, « Terminer » le lâche.
-      choisir: () => {
-        if (estEnSerie(s.main) && s.main.type === e.id) return;
-        s.prendreDuTiroir(enMain(e));
-        prix.dire(e);
-      },
-      tirer: (ev, d) => {
-        s.prendre(enMain(e));
-        tirer(ev, d);
-      },
-    });
-    cartes.push(c);
-    presser(c.element, false);
-    return prix.suivre(c, e);
-  };
-  const rayons: readonly Rayon[] = quoi === 'jardin' ? RAYONS_JARDIN : rayonsMeubles().map(([cat, titre]) => ({ titre, prend: (e) => e.source === 'meuble' && MEUBLES[e.id]?.categorie === cat }));
-  const cartesDe = (r: Rayon): Carte[] => entrees.filter((e) => r.prend(e)).sort((a, b) => (a.niveau ?? 0) - (b.niveau ?? 0)).map(faire);
-  const champ = (culture: 'ble' | 'legumes', nom: string, sous: string): Carte =>
-    carte({ cle: `champ/${culture}`, nom, sous, dessin: h('div', 'vignette champ-vignette', imageRessource(peintre, culture)), choisir: () => s.prendreChamp(culture) });
-  const etageres = rayons.filter((r) => entrees.some((e) => r.prend(e))).map((r) => ({ titre: r.titre, cartes: () => cartesDe(r) }));
-  // Un nouveau venu cherche où semer juste après avoir cherché où dormir.
-  if (quoi === 'jardin' && s.vit) etageres.splice(1, 0, { titre: 'Champs', cartes: () => culturesActives(s.partie.etat)
-    ? [carte({ cle: 'champ', nom: 'Champ', sous: 'Choisir', dessin: h('div', 'vignette champ-vignette', imageCulture(peintre, derniereCulture(s.partie.etat))), choisir: () => s.choisirChamp() })]
-    : [champ('legumes', 'Légumes', 'Mûrs en 10 jours'), champ('ble', 'Blé', 'Mûr en 18 jours')] });
-  const { element } = onglets(etageres);
-  return {
-    titre: { meubles: 'Meubles', jardin: 'Jardin' }[quoi],
-    corps: element,
-    rafraichir() {
-      marquer(cartes, s.main && 'type' in s.main ? s.main.type : null);
-      prix.rafraichir();
-    },
-  };
-}
 
 /** Sols, murs et toits : un toucher change ce qui est choisi, l'aperçu est la maison elle-même. Pour les murs, on dit lesquels. */
 export function tiroirMateriaux(s: Session, peintre: Peintre, source: 'sol' | 'mur' | 'toit'): Contenu {
@@ -235,6 +173,33 @@ export function tiroirMateriaux(s: Session, peintre: Peintre, source: 'sol' | 'm
       marquer(cartes, !tous && un ? m?.murs?.find((x) => x.id === un.murId)?.materiau : !tous && p ? p.mur : murs.size === 1 ? [...murs][0] : null);
     },
   };
+}
+
+/** Une matière, une porte ou une fenêtre trouvée par la loupe : elle change ce qui est choisi, sinon elle vient en main. */
+export function choisirMateriau(s: Session, e: EntreeCatalogue): void {
+  const { etat } = s.partie;
+  const c = s.selection.cible;
+  if (e.source === 'ouverture') {
+    const type = typeDuStyle(e.id) ?? 'porte';
+    const o = c?.genre === 'ouverture' ? batiDe(etat, c.maisonId)?.ouvertures.find((x) => x.id === c.ouvertureId) : undefined;
+    if (o?.type === type && c?.genre === 'ouverture') return void s.appliquer(changerStyleOuverture(etat, c, e.id));
+    if (estPortillon(e.id)) s.portillon = e.id;
+    else s.styles[type] = e.id;
+    return s.prendre({ genre: 'ouverture', type, style: e.id });
+  }
+  const maison = c && 'maisonId' in c && c.genre !== 'ouverture' ? c : null;
+  const piece = maison?.genre === 'piece' ? maison.pieceId : undefined;
+  const p = s.selection.partie?.genre === 'pan' ? s.selection.partie : null;
+  if (maison && !s.main && (e.source !== 'sol' || piece)) {
+    const r = e.source === 'toit' ? changerToit(etat, maison.maisonId, e.id) : e.source === 'sol' ? changerSol(etat, maison.maisonId, piece!, e.id)
+      : p ? changerMateriauMur(etat, p.maisonId, e.id, p.murId) : piece ? changerMur(etat, maison.maisonId, piece, e.id) : changerMateriauMur(etat, maison.maisonId, e.id);
+    if (s.appliquer(r, false)) s.materiaux = { ...s.materiaux, [e.source]: e.id };
+    return;
+  }
+  if (e.source === 'sol') return s.prendreSol(e.id);
+  if (e.source === 'toit') return s.prendre(enMain(e));
+  s.materiaux = { ...s.materiaux, mur: e.id };
+  s.prendreMur();
 }
 
 /** L'outil Sol : la matière à peindre, celles du dehors en tête. Le tiroir reste ouvert jusqu'au premier toucher sur la carte. */

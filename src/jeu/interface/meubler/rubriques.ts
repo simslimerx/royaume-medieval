@@ -1,6 +1,7 @@
 import { type EntreeCatalogue, entreesDe, listerCatalogue } from '../../../catalogue/index';
 import { MEUBLES } from '../../../donnees/meubles';
-import { coutMeuble } from '../../../economie';
+import { coutExterieur, coutMeuble } from '../../../economie';
+import { estRoute } from '../../../modele';
 import { CACHES } from '../ajouts';
 
 /** Le rangement du tiroir : six rubriques par usage, et une carte par sorte de meuble. Sans DOM. */
@@ -13,8 +14,11 @@ export interface Sorte {
   types: readonly string[];
   /** Des choses différentes (un chat, un chien) : la suivante n'est pas la même en plus riche. */
   melange?: true;
+  /** Se pose dehors, depuis le tiroir Jardin. */
+  dehors?: true;
 }
-export type IdRubrique = 'dormir' | 'manger' | 'ranger' | 'cuisiner' | 'travailler' | 'decorer';
+export type IdRubrique = IdRubriqueJardin | 'dormir' | 'manger' | 'ranger' | 'cuisiner' | 'travailler' | 'decorer';
+export type IdRubriqueJardin = 'abris' | 'champs' | 'arbres' | 'vegetation' | 'clotures' | 'village';
 export interface Rubrique {
   id: IdRubrique;
   nom: string;
@@ -60,28 +64,61 @@ export const RUBRIQUES: readonly Rubrique[] = [
   ] },
 ];
 
-const parType = new Map<string, EntreeCatalogue>(listerCatalogue().sections.flatMap(entreesDe).filter((e) => e.source === 'meuble').map((e) => [e.id, e]));
+const seul = (id: string, nom: string, ...types: string[]): Sorte => ({ id: `d-${id}`, nom, types: types.length ? types : [id], dehors: true });
+const mele = (id: string, nom: string, ...types: string[]): Sorte => ({ ...seul(id, nom, ...types), melange: true });
+/** Le tiroir Jardin, rangé de même. Chaque objet du dehors est ici une fois et une seule : un test le vérifie. */
+export const RUBRIQUES_JARDIN: readonly Rubrique[] = [
+  // Où dormir d'abord : c'est la première chose qu'il faut à un nouveau venu. Puis ce qui met le reste à l'abri.
+  { id: 'abris', nom: 'Abris', sortes: [
+    seul('hutte_branches', 'Hutte'), mele('reserves', 'Réserves', 'bucher', 'meule_foin', 'tas_pierres', 'tas_sable', 'grenier_pilotis'), seul('fumoir', 'Fumoir'), seul('serre', 'Serre', 'petite_serre', 'grande_serre'),
+  ] },
+  { id: 'champs', nom: 'Champs', sortes: [
+    seul('potager', 'Potager'), seul('epouvantail', 'Épouvantail'), seul('puits', 'Puits'), seul('abreuvoir', 'Abreuvoir'), seul('ruche', 'Ruche', 'ruche_paille', 'ruche_tronc', 'rucher_planches'),
+  ] },
+  { id: 'arbres', nom: 'Arbres', sortes: [
+    seul('chene', 'Chêne'), seul('bouleau', 'Bouleau'), seul('sapin', 'Sapin'), seul('hetre', 'Hêtre'), seul('pin', 'Pin'), seul('saule', 'Saule'), seul('pommier', 'Pommier'), seul('cerisier', 'Cerisier'), seul('olivier', 'Olivier'), seul('arbre_bleu', 'Arbre bleu'),
+  ] },
+  { id: 'vegetation', nom: 'Végétation', sortes: [
+    seul('buisson', 'Buisson'), mele('fleurs', 'Fleurs', 'marguerites', 'coquelicots', 'massif_fleurs', 'roses', 'lavande', 'tulipes', 'tournesols'), seul('bac_fleurs', 'Bac de fleurs'), mele('herbes', 'Herbes', 'fougere', 'herbes_hautes', 'roseaux'), seul('rocher', 'Rocher'),
+  ] },
+  { id: 'clotures', nom: 'Clôtures', sortes: [
+    seul('cloture', 'Clôture', 'cloture_piquets', 'cloture_tressee', 'palissade', 'muret_pierre', 'grille_fer'), seul('haie', 'Haie'), seul('bordure_fleurs', 'Bordure'), seul('rang_vigne', 'Vigne'),
+  ] },
+  { id: 'village', nom: 'Village', sortes: [
+    seul('banc_jardin', 'Banc'), seul('eclairage', 'Lumière', 'torche_jardin', 'brasero', 'lanterne_jardin', 'lampadaire', 'lanterne_murale', 'guirlande_lanternes'),
+    mele('pancartes', 'Pancarte', 'panneau', 'pancarte_piquet', 'pancarte_poteaux', 'ecriteau_suspendu', 'ardoise_chevalet', 'pierre_gravee', 'plaque_bronze', 'enseigne'), seul('babillard', 'Babillard'),
+    seul('etal', 'Étal'), seul('fontaine', 'Fontaine'), seul('statue', 'Statue'), seul('kiosque', 'Kiosque'), seul('horloge_publique', 'Horloge'), mele('fete', 'Fête', 'fanions', 'banderole'), seul('meule_affuter', 'Meule à affûter'), mele('charrois', 'Charrois', 'charrette', 'tonneaux_caisses'),
+  ] },
+];
+
+const toutes = listerCatalogue().sections.flatMap(entreesDe);
+const parTypeDehors = new Map<string, EntreeCatalogue>(toutes.filter((e) => (e.source === 'exterieur' || e.source === 'mobilier') && !estRoute(e.id)).map((e) => [e.id, e]));
+const parType = new Map<string, EntreeCatalogue>(toutes.filter((e) => e.source === 'meuble').map((e) => [e.id, e]));
 /** La fiche du catalogue d'un meuble ; absente si ce type n'existe pas. */
 export const entreeMeuble = (type: string): EntreeCatalogue | undefined => parType.get(type);
+export const entreeDehors = (type: string): EntreeCatalogue | undefined => parTypeDehors.get(type);
 
 const RANGES = new Set(RUBRIQUES.flatMap((r) => r.sortes.flatMap((s) => s.types)));
 /** Un meuble ajouté aux données sans être rangé ici reste accessible : sous « Autres », dans Décorer. */
 const AUTRES: Sorte = { id: 'autres', nom: 'Autres', types: Object.keys(MEUBLES).filter((t) => !RANGES.has(t)), melange: true };
-/** Ce que coûte un meuble neuf, en pièces ; 0 s'il n'a pas de recette. */
-export function prixNeuf(type: string): number {
+const RANGES_DEHORS = new Set(RUBRIQUES_JARDIN.flatMap((r) => r.sortes.flatMap((s) => s.types)));
+const AUTRES_DEHORS: Sorte = { ...mele('autres', 'Autres'), types: [...parTypeDehors.keys()].filter((t) => !RANGES_DEHORS.has(t)) };
+/** Ce que coûte un meuble neuf, ou un objet du dehors (au mètre pour un tracé), en pièces ; 0 s'il n'a pas de recette. */
+export function prixNeuf(type: string, dehors = false): number {
   try {
-    return coutMeuble(type).total;
+    return (dehors ? coutExterieur(type) : coutMeuble(type)).total;
   } catch {
     return 0;
   }
 }
 /** Les meubles d'une sorte, du plus simple au plus riche ; à richesse égale, le moins cher d'abord. Ceux dont les règles attendent leur tour (`../ajouts.ts`) n'y sont pas. */
 export const versionsDe = (s: Sorte, caches: ReadonlySet<string> = CACHES): EntreeCatalogue[] =>
-  s.types.filter((t) => !caches.has(t)).flatMap((t) => parType.get(t) ?? []).sort((a, b) => (a.niveau ?? 0) - (b.niveau ?? 0) || prixNeuf(a.id) - prixNeuf(b.id));
+  s.types.filter((t) => !caches.has(t)).flatMap((t) => (s.dehors ? parTypeDehors : parType).get(t) ?? []).sort((a, b) => (a.niveau ?? 0) - (b.niveau ?? 0) || prixNeuf(a.id, s.dehors) - prixNeuf(b.id, s.dehors));
 /** Les cartes d'une rubrique ; une sorte dont tout est caché n'a pas de carte. */
-export const sortesDe = (r: Rubrique, caches: ReadonlySet<string> = CACHES): readonly Sorte[] => (r.id === 'decorer' ? [...r.sortes, AUTRES] : r.sortes).filter((s) => versionsDe(s, caches).length > 0);
+export const sortesDe = (r: Rubrique, caches: ReadonlySet<string> = CACHES): readonly Sorte[] => (r.id === 'decorer' ? [...r.sortes, AUTRES] : r.id === 'village' ? [...r.sortes, AUTRES_DEHORS] : r.sortes).filter((s) => versionsDe(s, caches).length > 0);
 /** Toutes, même cachées : un meuble déjà posé garde son menu. */
-const SORTES: readonly Sorte[] = [...RUBRIQUES.flatMap((r) => r.sortes), AUTRES];
+const SORTES: readonly Sorte[] = [...RUBRIQUES.flatMap((r) => r.sortes), AUTRES, ...RUBRIQUES_JARDIN.flatMap((r) => r.sortes), AUTRES_DEHORS];
 export const sorte = (id: string): Sorte | undefined => SORTES.find((s) => s.id === id);
-export const sorteDuMeuble = (type: string): Sorte | undefined => SORTES.find((s) => s.types.includes(type));
-export const rubriqueDe = (sorteId: string): Rubrique | undefined => RUBRIQUES.find((r) => sortesDe(r).some((s) => s.id === sorteId));
+export const sorteDuMeuble = (type: string): Sorte | undefined => SORTES.find((s) => !s.dehors && s.types.includes(type));
+export const sorteDehors = (type: string): Sorte | undefined => SORTES.find((s) => s.dehors && s.types.includes(type));
+export const rubriqueDe = (sorteId: string): Rubrique | undefined => [...RUBRIQUES, ...RUBRIQUES_JARDIN].find((r) => sortesDe(r).some((s) => s.id === sorteId));

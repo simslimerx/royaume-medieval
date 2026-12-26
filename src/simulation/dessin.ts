@@ -130,7 +130,7 @@ export function gesteDeTache(m: Pick<Monde, 'sim'>, t: { cle: string; genre: Gen
   return t?.genre === 'reparer' && m.sim.taches.find((x) => `t:${x.id}` === t.cle)?.objetId?.startsWith('toit:') ? 'couvrir_toit' : undefined;
 }
 /** Le seau de qui arrose, sur le trajet : vide jusqu'à la rive, plein au retour. */
-export const seauDe = (p: Personne): Objet | undefined => (p.activite.genre !== 'travailler' || p.activite.cle?.[0] !== 'w' ? undefined : (p.activite.reste ?? 0) > 1e-6 ? 'seau' : 'seau_vide');
+export const seauDe = (p: Personne): Objet | undefined => (p.activite.genre !== 'travailler' || (p.activite.cle?.[0] !== 'w' && p.activite.cle?.[0] !== 'r') ? undefined : p.activite.cle[0] === 'r' || (p.activite.reste ?? 0) > 1e-6 ? 'seau' : 'seau_vide');
 /** Options toutes prêtes pour `dessinerPersonne(ctx, personne, options)`. */
 export function optionsDe(etat: EtatJeu, m: Monde, p: Personne, pose: PoseDessin, ou: Vec, angle: number, avance: number, passage?: Franchit | null, objet?: Objet, gravi?: number): OptionsPersonne {
   const fiche = POSES[pose];

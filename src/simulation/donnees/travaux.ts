@@ -63,6 +63,8 @@ export const URGENCE_FAIM = { jours: 4, poids: 10 };
 export const PREVOYANCE = { jours: 12, poids: 3 };
 /** Ce qui n'attend pas : moissonner un champ mûr, et semer à temps quand les vivres ne mènent pas au printemps. Plus que le poids d'une mise en priorité (4) : une maison ne se finit pas sur une récolte perdue. */
 export const URGENCE_CHAMP = 14;
+/** Un lit tout prêt, quand quelqu'un dort par terre : une demi-heure d'ouvrage. Après la maison à monter et le feu qui presse ; et toujours avant un champ (`lePlusUtile`), sauf la moisson de qui n'a plus rien à manger. */
+export const URGENCE_LIT = 25;
 /** Par temps froid, un feu qui baisse passe avant tout autre ouvrage : on ne gèle pas à côté d'un tas de bois. */
 export const URGENCE_FEU = 20;
 /** À cette distance (m), un travail paraît deux fois moins utile. */

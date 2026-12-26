@@ -27,7 +27,7 @@ import { estChampTexte, insecables, suivreMode } from './mode';
 import { etiqueterTout, lireDisposition, marquer } from './pastilles';
 import { creerPastille } from './pastille';
 import { depiler, empiler } from './retour';
-import { echanger, lireCommerce, lireLettre, nourritureApres } from './lectures';
+import { derniereCulture, echanger, lireCommerce, lireLettre, nourritureApres } from './lectures';
 import { type OngletRoyaume, type PageRoyaume, type SujetGens, type VueLettre, creerBande, creerPageRoyaume, creerVueLettre } from './royaume';
 import { type NomTiroir, Session } from './session';
 import { maisonEnPieces } from './caravane';
@@ -36,7 +36,10 @@ import { contexte } from './actions';
 import { ESSAIS } from './ajouts';
 import { creerCarteFile } from './carteFile';
 import { lireVersion } from './meubler/donnees';
-import { entreeMeuble } from './meubler/rubriques';
+import { RUBRIQUES_JARDIN, entreeDehors, entreeMeuble } from './meubler/rubriques';
+import { imageCulture } from './royaume/images';
+import { estEnSerie } from './outils/poser';
+import { carte } from './tiroirs/etagere';
 import { type Choix, type SourceMeubler, creerMenuMeubler, creerTiroirMeubler } from './meubler';
 import { QUART, tournerDe } from './edition';
 import { ameliorer, niveauDuMarchand, richesseDe } from './lectures';
@@ -46,10 +49,11 @@ import { creerOrdres } from './ordres';
 import { creerDebuts } from './debuts';
 import { creerVie } from './vie';
 import { brancherSouris } from './souris';
-import { type Contenu, enMain, tiroirMateriaux, tiroirModeles, tiroirObjets, tiroirBattants, tiroirOutilMur, tiroirOutilSol, tiroirOuvertures, tiroirPlus, tiroirPortail, tiroirTeintes } from './tiroirs/contenus';
+import { type Contenu, enMain, tiroirMateriaux, tiroirModeles, tiroirBattants, tiroirOutilMur, tiroirOutilSol, tiroirOuvertures, tiroirPlus, tiroirPortail, tiroirTeintes } from './tiroirs/contenus';
 import { tiroirMenu } from './tiroirs/menu';
 import { tiroirPlans } from './tiroirs/plans';
 import { tiroirRecolte } from './tiroirs/recolte';
+import { type Recherche, creerRecherche } from './tiroirs/recherche';
 import { creerTiroir } from './tiroirs/tiroir';
 
 /** Assemble la page du jeu : la carte, les barres, les tiroirs, et tout ce qui les relie. */
@@ -319,6 +323,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   if (bande) barres.vitesse.after(bande.element);
   // Ses jauges, l'alerte grave, la lettre qui attend.
   const vie = s.surLaCarte ? creerVie(s, { alerte() {
+    const { aPoser } = s.recolte;
+    if (aPoser) return s.prendreFoyer(aPoser.type, aPoser.maisonId);
     const ou = s.recolte.grave?.ou;
     if (!ou) return ouvrirRoyaume();
     s.camera.approcher({ x0: ou.x - 3, y0: ou.y - 3, x1: ou.x + 3, y1: ou.y + 3 }, ECHELLE_VOIR);
@@ -337,10 +343,32 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   } });
   const ordres = creerOrdres(s);
   barres.annonces.prepend(ordres.element);
+  const chercherIci = (): void => {
+    s.cherche = true;
+    s.version++;
+    menuMeubler.fermer();
+    // Tout de suite, pendant le toucher : le téléphone n'ouvre son clavier qu'à cette condition.
+    recherche ??= creerRecherche(s, peintre, {
+      versions: (id, ancre) => menuMeubler.versions(id, ancre),
+      prendreMeuble(type) {
+        s.prendreDuTiroir(meubleEnMain({ type }));
+        const { raison } = lireVersion(s.partie.etat, entreeMeuble(type)!).dispo;
+        if (raison) s.avis(raison, 'info', true);
+      },
+      tirer: (ev, d) => prise.reprendre(ev, d),
+      fermer() {
+        s.cherche = false;
+        s.version++;
+      },
+    });
+    tiroir.montrer(recherche);
+    recherche.viser();
+  };
+  let recherche: Recherche | null = null;
   const tiroir = creerTiroir(() => {
     // Fermer le tiroir ne lâche pas l'objet : on voit mieux la carte pour continuer à poser.
     s.ouvrir(null);
-  });
+  }, chercherIci);
 
   // On trace avec ce que porte la caravane : murs de bois, plancher, toit de chaume.
   if (maisonEnPieces(partie.etat)) s.materiaux = { mur: 'bois', toit: 'chaume' };
@@ -352,7 +380,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     s.prendre({ genre: onglet === 'jardin' ? 'exterieur' : 'meuble', type, modele: 0 });
   };
   // Sur la carte, on arrive avec son baluchon : un abri, un feu, de quoi manger, dans cet ordre.
-  const premiersPas = s.surLaCarte ? creerDebuts(s, { abri: poser('hutte_branches', 'jardin'), lit: () => s.prendreLit(), feu: poser('foyer', 'meubler'), champ: () => s.choisirChamp(), tracer: () => s.prendreMur(), maison: () => s.prendreMaison() }) : null;
+  const premiersPas = s.surLaCarte ? creerDebuts(s, { abri: poser('hutte_branches', 'jardin'), lit: () => s.prendreLit(), feu: () => s.prendreFoyer(), champ: () => s.choisirChamp(), tracer: () => s.prendreMur(), maison: () => s.prendreMaison() }) : null;
   const invite = premiersPas?.panneau
     ?? h('div', 'invite', h('p', '', 'Trace tes murs de coin en coin : quand ils se referment, c’est une maison.'), bouton('principal', () => s.prendreMur(), 'Tracer des murs'), bouton('principal', () => s.ouvrir('plans'), 'Poser une maison toute faite'));
   if (!s.surLaCarte && partie.vide && !dejaVu('royaume-conseil-terrain')) invite.append(h('p', 'conseil si-doigt', 'Écarte deux doigts pour zoomer.'), h('p', 'conseil si-clavier', 'Tourne la molette pour zoomer.'));
@@ -402,17 +430,19 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
 
   // ── Les meubles : une carte par sorte, et le petit menu (versions, ou meuble déjà posé)
   const meubleEnMain = (x: Choix) => ({ genre: 'meuble' as const, type: x.type, modele: x.modele ?? 0, ...(x.modele !== undefined && { fixe: true }) });
+  /** Une version choisie dans le tiroir : un meuble, ou un objet du dehors. */
+  const choisiEnMain = (x: Choix) => (x.dehors ? enMain(entreeDehors(x.type)!, x.modele) : meubleEnMain(x));
   const sourceMeubler: SourceMeubler = {
     etat: () => s.partie.etat,
-    main: () => (s.main?.genre === 'meuble' ? { type: s.main.type, ...(s.main.fixe && { modele: s.main.modele }) } : null),
+    main: () => (estEnSerie(s.main) ? { type: s.main.type, ...(s.main.fixe && { modele: s.main.modele }), ...(s.main.genre !== 'meuble' && { dehors: true as const }) } : null),
     niveau: () => (s.vit ? niveauDuMarchand(richesseDe(s.partie.etat)) : 1),
     accroche: (meubleId) => estAccroche(s.partie.etat, { genre: 'meuble', meubleId }),
     libre: () => s.camera.zone,
   };
   const menuMeubler = creerMenuMeubler(peintre, sourceMeubler, {
     choisi: (x) => {
-      s.prendreDuTiroir(meubleEnMain(x));
-      const { raison } = lireVersion(s.partie.etat, entreeMeuble(x.type)!).dispo;
+      s.prendreDuTiroir(choisiEnMain(x));
+      const { raison } = lireVersion(s.partie.etat, (x.dehors ? entreeDehors(x.type) : entreeMeuble(x.type))!).dispo;
       if (raison) s.avis(raison, 'info', true);
     },
     ameliorer: ({ meubleId, vers }) => { if (s.appliquer(ameliorer(s.partie.etat, meubleId, vers)) && !s.message) s.avis('C’est commandé : le chantier l’attend.'); },
@@ -439,7 +469,14 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
         prise.reprendre(ev, depart);
       });
       case 'meuble': return tiroirMeuble(s);
-      case 'jardin': return tiroirObjets(s, peintre, nom, prise.reprendre);
+      case 'jardin': {
+        // « Champ » demande d'abord ce que l'on y sème : ce n'est pas un objet que l'on pose.
+        const champ = s.vit ? carte({ cle: 'champ', nom: 'Champ', sous: 'Choisir', dessin: h('div', 'vignette champ-vignette', imageCulture(peintre, derniereCulture(s.partie.etat))), choisir: () => s.choisirChamp() }) : null;
+        return creerTiroirMeubler(peintre, sourceMeubler, menuMeubler, (x, ev, depart) => {
+          s.prendre(choisiEnMain(x));
+          prise.reprendre(ev, depart);
+        }, { titre: 'Jardin', rubriques: RUBRIQUES_JARDIN, ...(champ && { aPart: [{ rubrique: 'champs', carte: champ }] }) });
+      }
       case 'sol': case 'mur': case 'toit': return tiroirMateriaux(s, peintre, nom);
       case 'ouverture': return tiroirOuvertures(s, peintre);
       case 'teinte': return tiroirTeintes(s);
@@ -527,6 +564,11 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     // En paysage, un tiroir ouvert prend la place de la barre : on retient la place qu'elle occupe, pour que la carte ne saute pas.
     if (barres.outils.offsetParent) placeBarre = paysage ? l - zone(barres.outils).left : haut - zone(barres.outils).top;
     const fixe = placeBarre;
+    // Le clavier du téléphone couvre le bas de la page : pendant une recherche, le tiroir se pose au-dessus de lui.
+    const v = window.visualViewport;
+    const touches = s.cherche && v ? Math.max(0, Math.round(haut - v.height - v.offsetTop)) : 0;
+    racine.style.setProperty('--clavier', `${touches}px`);
+    racine.classList.toggle('au-clavier', touches > 80);
     const m = { haut: zone(barres.haut).bottom, bas: paysage ? 0 : fixe, gauche: 0, droite: paysage ? fixe : 0 };
     if (cle !== taille) {
       const premiere = !taille;
@@ -594,6 +636,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     canvas.addEventListener('pointerdown', () => carteIndication.remove(), { once: true });
   };
   let tiroirVu: NomTiroir | null = null;
+  let modeCherche = s.outil;
   const coucheBarre = {
     reculer: () => {
       interrompre();
@@ -634,15 +677,21 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     }
     // Un tiroir lié à une chose se referme avec elle.
     const c = s.selection.cible;
-    if ((s.tiroir === 'ouverture' && c?.genre !== 'ouverture') || ((s.tiroir === 'teinte' || s.tiroir === 'meuble') && c?.genre !== 'meuble') || (s.tiroir === 'sol' && c?.genre !== 'piece') || (s.tiroir === 'mur' && !(c && 'maisonId' in c)) || ((s.tiroir === 'toit' || s.tiroir === 'battants') && !(c && 'maisonId' in c)) || (s.tiroir === 'plus' && !contexte(s).actions.some((x) => x.second)) || (s.tiroir === 'portail' && !s.selection.portail) || (s.tiroir === 'modele' && !s.main) || (s.tiroir === 'outilMur' && s.main?.genre !== 'mur') || (s.tiroir === 'outilSol' && s.main?.genre !== 'sol')) s.tiroir = null;
+    if ((s.tiroir === 'ouverture' && c?.genre !== 'ouverture') || (s.tiroir === 'teinte' && c?.genre !== 'meuble') || (s.tiroir === 'meuble' && c?.genre !== 'meuble' && c?.genre !== 'exterieur' && c?.genre !== 'trace') || (s.tiroir === 'sol' && c?.genre !== 'piece') || (s.tiroir === 'mur' && !(c && 'maisonId' in c)) || ((s.tiroir === 'toit' || s.tiroir === 'battants') && !(c && 'maisonId' in c)) || (s.tiroir === 'plus' && !contexte(s).actions.some((x) => x.second)) || (s.tiroir === 'portail' && !s.selection.portail) || (s.tiroir === 'modele' && !s.main) || (s.tiroir === 'outilMur' && s.main?.genre !== 'mur') || (s.tiroir === 'outilSol' && s.main?.genre !== 'sol')) s.tiroir = null;
     let contenu: Contenu | null = null;
     if (s.tiroir) {
       contenu = contenus.get(s.tiroir) ?? creerContenu(s.tiroir);
       contenus.set(s.tiroir, contenu);
       contenu.rafraichir();
     }
+    // La loupe : dans tous les tiroirs de Construire. Changer de mode ou refermer le tiroir la range.
+    const cherchable = !!s.tiroir && !s.visite && s.tiroir !== 'menu';
+    if (!cherchable || s.outil !== modeCherche) s.cherche = false;
+    modeCherche = s.outil;
+    if (s.cherche && recherche) contenu = recherche;
+    racine.classList.toggle('cherche', s.cherche);
     racine.dataset.tiroir = s.tiroir ?? '';
-    tiroir.montrer(contenu);
+    tiroir.montrer(contenu, cherchable && !s.cherche);
     if (s.tiroir !== tiroirVu) {
       menuMeubler.fermer();
       montrerApres = !!s.tiroir && !['menu', 'plans', 'plus', 'modele', 'carte', 'outilMur', 'outilSol'].includes(s.tiroir);
@@ -728,8 +777,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     interrompre();
     s.quitterPage();
   }, { signal });
-  window.visualViewport?.addEventListener('resize', () => { if (s.ecriture) s.version++; }, { signal });
-  window.visualViewport?.addEventListener('scroll', () => { if (s.ecriture) s.version++; }, { signal });
+  window.visualViewport?.addEventListener('resize', () => { if (s.ecriture || s.cherche) s.version++; }, { signal });
+  window.visualViewport?.addEventListener('scroll', () => { if (s.ecriture || s.cherche) s.version++; }, { signal });
   const observateur = new ResizeObserver(() => { s.version++; });
   observateur.observe(racine);
 

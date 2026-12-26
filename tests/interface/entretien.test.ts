@@ -48,9 +48,16 @@ describe('les outils', () => {
     expect(r.crans.filter((c) => c.ou === 'ligne').map((c) => c.id)).toEqual(expect.arrayContaining(['outil-hache', 'outil-pelle', 'outil-faux', 'outil-pioche', 'outil-marteau']));
     r.lancer('outil-hache');
     expect(r.titre).toBe('Hache');
-    expect(r.crans.find((c) => c.id === 'forger-fer')).toMatchObject({ sorte: 'refusee' });
+    expect(r.crans.find((c) => c.id === 'forger-fer')).toMatchObject({ sorte: 'proposee', note: 'Forgeron à venir' });
     r.lancer('+retour');
     expect(r.titre).toBe('Ma trousse');
+  });
+  it('commander du fer sans forgeron : la commande passe, et l’on sait qu’il viendra', () => {
+    const t = pays(base);
+    t.s.recolte.ouvrirMenu({ outil: 'hache' });
+    t.s.roulette.lancer('forger-fer');
+    expect(t.s.partie.etat.simulation!.outils!.commandes).toMatchObject([{ outil: 'hache', qualite: 'fer' }]);
+    expect(t.s.message?.texte).toMatch(/^C’est commandé : un forgeron viendra|un forgeron se présentera/);
   });
   it('cassé : l’annonce porte le bouton, qui passe la commande', () => {
     const s = base.simulation!;

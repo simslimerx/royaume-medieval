@@ -776,3 +776,11 @@ Même réglage, `activerCultures`. À ne pas confondre avec `ranges` (`mobilier.
 - Un plat tient 72 heures s'il y a un garde-manger ou un cellier à moins de 10 m du feu.
 - Une même réserve mêle plusieurs denrées dans une seule contenance : c'est la fiche du meuble qui le veut.
 
+
+## Corrections de la v3.042 (ce que l'écran lit)
+
+- **Alerte avec un meuble à poser** : `Alerte.poser?: { type, nom, maisonId? }`, sur `feu`, `cuire` et `sante:<id>` (froid, sans feu). Bouton `nom` (« Poser un foyer ») : prendre le meuble `type` en main, vue sur `ou`. Absent dès qu'un foyer est posé, même pas encore bâti. `feu` paraît dès le toit posé (`info`), puis `attention` vingt jours avant l'hiver et `grave` douze jours avant.
+- **Santé basse** : `sante:<id>` reste (`attention`) tant que la santé est sous la moitié, même quand plus rien n'affaiblit.
+- **Charger la charrette** : `{ genre: 'charger', point }` accepte un tas, le sac du départ ou une réserve touchée, même dans la maison (la charrette attend devant la porte). Du sac, les vivres et les graines restent au sec tant qu'il y a autre chose. Refus : `raison`, prête à afficher.
+- **Petit feu de toit** : la maisonnée et les voisins à moins de `FEU_DE_TOIT.appel` mètres se lèvent et accourent (`feuDeToit(etat).gens`). `phrase` dit s'ils accourent ou s'ils l'éteignent déjà ; leur pose est `arroser`.
+- **Lit prêt à poser** : quand quelqu'un dort par terre, il passe avant les champs, après la maison à monter et le feu qui presse.

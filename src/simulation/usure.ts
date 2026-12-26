@@ -8,7 +8,7 @@ import { graineTexte, hacher } from '../rendu/alea';
 import type { Vec } from '../rendu/contrat';
 import { estCouverte, estFait } from './bati';
 import { planDe, tourDe } from './chantiers';
-import type { Contenu, Degat, EtatToit, EtatUsure, Tache } from './contrat';
+import type { Contenu, Degat, EtatToit, EtatUsure, FeuPris, Personne, Tache } from './contrat';
 import type { Designation, Neuve } from './designation';
 import { CAPACITE_PORTAGE } from './donnees/besoins';
 import { AVEC_ARTICLE } from './donnees/ressources';
@@ -22,7 +22,7 @@ import { ouPrendre, prelever, recetteTenue } from './peche';
 import { chargeDe, conteneursDe } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import { eauLaPlusProche } from './terre';
-import type { Travail } from './travaux';
+import type { Lieu, Travail } from './travaux';
 
 /**
  * L'usure douce : un toit vieillit, une tempête rare arrache quelques bottes, et l'on répare. Rien n'est jamais détruit : ni maison, ni meuble,
@@ -141,7 +141,22 @@ export function feuPrevu(graine: number, annee: number): number | null {
   for (let n = 1; an < annee; n++) an += ecart(n);
   return an === annee ? (annee - 1) * JOURS_ANNEE + a + Math.floor(hacher(graine, annee, 2, 331) * (b - a + 1)) : null;
 }
-/** Une étincelle saute d'un foyer allumé, sous un toit qui brûle. Ceux qui sont là l'éteignent aussitôt. */
+/** Ceux que le feu appelle : qui est dans la maison, et les voisins tout près, même endormis. Ni messager, ni marchand, ni passant sur le départ. */
+const accourt = (m: Pick<Monde, 'etat'>, p: Personne, f: Pick<FeuPris, 'maisonId' | 'x' | 'y'>): boolean =>
+  !p.visite && !p.etal && (!p.venue || p.venue.etape === 'attendre') && (maisonOu(m, p)?.id === f.maisonId || Math.hypot(p.x - f.x, p.y - f.y) <= FEU_DE_TOIT.appel);
+/** Le feu qui brûle encore, comme un ouvrage : on y court de partout, et l'on y reste jusqu'à ce qu'il soit éteint. */
+export function feuAEteindre(m: Monde, maisonId: string): Travail | null {
+  const f = m.sim.usure?.feu;
+  if (!f || f.maisonId !== maisonId || m.sim.pas - f.depuis >= f.minutes || !m.etat.maisons.some((h) => h.id === maisonId)) return null;
+  return { cle: `r:${maisonId}`, genre: 'arroser', priorite: 3, x: f.x, y: f.y, portee: 2.2, heures: f.minutes / 60, fait: (m.sim.pas - f.depuis) / 60, ensemble: 99 };
+}
+/** Le feu que cette personne doit aller éteindre maintenant ; null : rien ne l'appelle. */
+export function appelAuFeu(m: Monde, p: Personne): Travail | null {
+  const f = m.sim.usure?.feu;
+  const t = f ? feuAEteindre(m, f.maisonId) : null;
+  return t && (p.activite.cle === t.cle || accourt(m, p, f!)) ? t : null;
+}
+/** Une étincelle saute d'un foyer allumé, sous un toit qui brûle. Ceux qui sont là et les voisins l'éteignent aussitôt : le feu réveille tout le monde. */
 function prendreFeu(m: Monde): void {
   const u = m.sim.usure!;
   const graine = m.etat.carte!.graine;
@@ -151,8 +166,8 @@ function prendreFeu(m: Monde): void {
   for (const s of m.sim.stocks) {
     const maisonId = s.genre === 'foyer' && allumes.has(s.objetId!) ? conteneursDe(m.etat).get(s.id)?.maisonId : undefined;
     const t = u.toits.find((x) => x.id === maisonId);
-    const la = t ? m.sim.personnes.filter((p) => maisonOu(m, p)?.id === t.id).length : 0;
-    if (!t || !la) continue;
+    if (!t || !m.sim.personnes.some((p) => maisonOu(m, p)?.id === t.id)) continue;
+    const la = Math.max(1, m.sim.personnes.filter((p) => accourt(m, p, { maisonId: t.id, x: s.x, y: s.y })).length);
     const garde = meublesActifs(m.etat, 'epargne_bois', s, t.id).some((x) => x.type === 'garde_feu');
     if (hacher(graine, prevu, graineTexte(s.id), 332) >= (FEU_DE_TOIT.chance[t.type] ?? 0) * (garde ? FEU_DE_TOIT.gardeFeu : 1)) continue;
     const eau = eauLaPlusProche(vue(m), s, FEU_DE_TOIT.eau) !== null || m.etat.exterieurs.some((e) => EAU.puits.includes(e.type) && estFait(m.etat, e.id) && Math.hypot(e.x - s.x, e.y - s.y) <= FEU_DE_TOIT.eau);
@@ -251,7 +266,7 @@ const voyages = (t: Tache): number => Math.max(1, Math.ceil(chargeDe(t.besoin ??
 const charge = (t: Tache): Contenu => Object.fromEntries(entrees(t.besoin ?? {}).map(([r, q]) => [r, q / voyages(t)]));
 const aChercher = (t: Tache): boolean => entrees(t.besoin ?? {}).length > 0 && (t.voyages ?? 0) < voyages(t) && t.fait >= (t.heures * (t.voyages ?? 0)) / voyages(t) - 1e-6;
 /** D'abord prendre une charge à la réserve, puis la poser ; et ainsi de suite. */
-export function travailDeReparation(m: Monde, t: Tache): Pick<Travail, 'x' | 'y' | 'heures' | 'fait' | 'regard'> {
+export function travailDeReparation(m: Monde, t: Tache): Lieu {
   const ou = aChercher(t) ? ouPrendre(m, charge(t), t) : null;
   return ou ? { ...ou, heures: 0.05, fait: 0 } : { x: t.x, y: t.y, heures: t.heures, fait: t.fait, ...(t.vers && { regard: t.vers }) };
 }
@@ -389,7 +404,7 @@ export function feuDeToitDe(m: Monde, minuteEntamee = 0): VueFeuDeToit | null {
   const part = Math.min(1, passe / Math.max(1, f.minutes));
   const eteint = part >= 1;
   return {
-    maisonId: f.maisonId, ou: { x: f.x, y: f.y }, part, eteint, force: eteint ? 0 : Math.min(1, part / 0.25, (1 - part) / 0.5), gens: eteint ? [] : m.sim.personnes.filter((p) => maisonOu(m, p)?.id === f.maisonId).map((p) => p.id),
-    phrase: eteint ? 'Le feu est éteint : seul le toit a souffert, il faudra le réparer.' : 'Une étincelle a pris dans le toit ! On l’éteint déjà, à pleins seaux.',
+    maisonId: f.maisonId, ou: { x: f.x, y: f.y }, part, eteint, force: eteint ? 0 : Math.min(1, part / 0.25, (1 - part) / 0.5), gens: eteint ? [] : m.sim.personnes.filter((p) => accourt(m, p, f) || p.activite.cle === `r:${f.maisonId}`).map((p) => p.id),
+    phrase: eteint ? 'Le feu est éteint : seul le toit a souffert, il faudra le réparer.' : m.sim.personnes.some((p) => p.activite.cle === `r:${f.maisonId}` && p.activite.etape === 'faire') ? 'Une étincelle a pris dans le toit ! On l’éteint déjà, à pleins seaux.' : 'Une étincelle a pris dans le toit ! On accourt avec des seaux.',
   };
 }

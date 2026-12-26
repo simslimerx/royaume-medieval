@@ -132,7 +132,7 @@ function phraseDe(p: Personne, t: Travail | null, seul: boolean, attend: boolean
     case 'se_chauffer': return enRoute ? 'Va se chauffer' : 'Se chauffe près du feu';
     case 'souffler': return 'Reprend son souffle';
     case 'porter': return t ? majuscule(TRAVAUX[t.genre].fait) : 'Porte à la réserve';
-    case 'travailler': return t ? majuscule(TRAVAUX[t.genre].fait) : 'Attend du travail';
+    case 'travailler': return t?.cle[0] === 'r' ? (enRoute ? 'Accourt avec un seau' : 'Éteint le feu à pleins seaux') : t ? majuscule(TRAVAUX[t.genre].fait) : 'Attend du travail';
     case 'se_deplacer': return p.cherche !== undefined ? 'Cherche son chemin' : p.ordres.some((o) => o.id === a.ordre && o.genre === 'prevenir') ? 'Va donner un ordre' : 'Va où tu l’envoies';
     case 'vaquer': return phraseVocation(p);
     case 'conduire': return a.quoi === 'charger' ? 'Charge la charrette' : a.quoi === 'decharger' ? 'Décharge la charrette' : 'Mène la charrette';

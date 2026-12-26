@@ -1,4 +1,5 @@
 import { type FileJoueur, lireFile } from '../file';
+import { listerRessources } from '../../../catalogue/ressources';
 import { ficheExterieur } from '../../../donnees/exterieur';
 import { MEUBLES } from '../../../donnees/meubles';
 import { METIERS } from '../../../donnees/metiers';
@@ -180,8 +181,6 @@ export interface VueRoyaume {
   filons: readonly Filon[];
   terreDeCote: number;
   garde: { lieux: readonly LieuReserves[]; perd: readonly SePerd[]; ranger: boolean } | null;
-  /** Ce que l'on a déjà eu, et qu'on n'a plus. */
-  epuisees: LigneStock[];
   rangements: Rangement[];
   courrier: LettreRecue[];
   /** Venu avec sa caravane : le récit de l'arrivée se relit. */
@@ -193,6 +192,20 @@ export interface VueRoyaume {
 const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 const cran = (x: number): number => Math.round(Math.max(0, Math.min(1, x)) * 20) / 20;
 const lignes = (c: Readonly<Partial<Record<IdRessource, number>>>): LigneStock[] => contenu(c).map(([id, q]) => ({ id, nom: RESSOURCES[id].nom, quantite: entier(q) })).filter((l) => l.quantite > 0).sort((a, b) => b.quantite - a.quantite || a.nom.localeCompare(b.nom, 'fr'));
+
+/**
+ * Les réserves par rubrique. `tout` : celles que l'on n'a pas aussi, à zéro, avec d'où elles viennent ; `listerRessources` n'a que ce que le
+ * joueur peut connaître (le mithril et la runite n'y sont pas).
+ */
+export function parRubrique(reserves: readonly LigneStock[], tout: boolean): { titre: string; lignes: LigneStock[] }[] {
+  const la = new Map(reserves.map((l) => [l.id, l]));
+  return listerRessources().map((g) => ({ titre: g.titre, lignes: g.entrees.flatMap((r): LigneStock[] => {
+    const l = la.get(r.id);
+    if (l) return [l];
+    const dou = [r.origine, r.metier].filter(Boolean).join(' · ');
+    return tout ? [{ id: r.id, nom: r.nom, quantite: 0, ...(dou && { ou: dou }) }] : [];
+  }) })).filter((g) => g.lignes.length);
+}
 
 /** Nom d'une chose posée ou tracée, d'après son identifiant. */
 export function nomDe(etat: EtatJeu, id: string): string {
@@ -368,15 +381,13 @@ export function lireRoyaume(etat: EtatJeu): VueRoyaume | null {
   const lieux = (id: IdRessource): string => [...new Set(rangees.filter((r) => r.contenu.some((l) => l.id === id)).map((r) => r.nom))].slice(0, 2).join(', ');
   const reserves = [...la, ...[...voulues.keys()].filter((id) => !la.some((l) => l.id === id)).map((id): LigneStock => ({ id, nom: RESSOURCES[id].nom, quantite: 0 }))]
     .map((l): LigneStock => ({ ...l, ...(voulues.has(l.id) && { manque: voulues.get(l.id)! }), ...(lieux(l.id) && { ou: lieux(l.id) }) }));
-  const vues = new Set(Object.values(etat.simulation?.bilan ?? {}).flatMap((c) => (Object.entries(c) as [IdRessource, number][]).filter(([, q]) => q > MINI).map(([id]) => id)));
-  const epuisees = [...vues].filter((id) => !reserves.some((l) => l.id === id)).map((id): LigneStock => ({ id, nom: RESSOURCES[id].nom, quantite: 0 }));
 
   return {
     vit, habitants, file: lireFile(etat), passants: tous.filter((g) => g.statut === 'libre').map((g) => ({ id: g.id, nom: g.nom, phrase: g.phrase, ...((g.venue === 'aller' || g.venue === 'attendre') && { candidat: true as const }) })), couchages,
     nourriture: joursDeNourriture(etat), faim: prevenir.some((a) => a.id === 'nourriture'), pieces: entier(pieces(etat)),
     outils: outils(etat), peche: peche(etat), betes: betesDe(etat), filons: filons(etat), terreDeCote: deblais(etat),
     garde: culturesActives(etat) ? { lieux: lieuxDeReserve(etat), perd: seGate(etat), ranger: ordonner(etat, ID_JOUEUR, { genre: 'ranger' }).ok } : null,
-    manques, aSavoir: dites.filter((a) => a.niveau === 'info'), reserves, epuisees,
+    manques, aSavoir: dites.filter((a) => a.niveau === 'info'), reserves,
     rangements: rangees,
     courrier: lireCourrier(etat), arrivee: !!etat.simulation?.caravane, ouvrages: ouvragesDe(etat, cs), logements,
   };

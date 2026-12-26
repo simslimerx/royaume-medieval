@@ -76,6 +76,8 @@ export const FEU_DE_TOIT = {
   parBras: 5,
   min: 15,
   eau: 40,
+  /** Les voisins à moins de tant de mètres accourent aussi : plus loin, il serait éteint avant qu'ils arrivent. */
+  appel: 15,
   /** Part d'entretien ôtée au toit : la plus petite s'il est éteint au plus vite, la plus grande au plus lent. */
   ote: [0.1, 0.2] as const,
   /** On en parle encore tant d'heures après. */

@@ -9,9 +9,9 @@ import type { Designation, Neuve } from './designation';
 import { COLLETS, CONSEIL_PECHE, FRAIS, PECHE } from './donnees/peche';
 import { coutCase, grilleDe, pointCase } from './grille';
 import { MINUTES_JOUR, type Monde, changer, coucher, entrees, estVide, lever, noter, nouvelId, quantite, remplacer, retirer } from './monde';
-import { poserASol, prendre } from './stocks';
+import { abordStock, poserASol, prendre } from './stocks';
 import { type ResultatTache, commander } from './taches';
-import type { Travail } from './travaux';
+import { type Lieu, sourceDe } from './travaux';
 import { estEau, peuplement, relieAuPays, terreEn } from './terre';
 
 /**
@@ -41,11 +41,14 @@ export const prisesPres = (coins: readonly CoinPris[], genre: CoinPris['genre'],
 const disponible = (m: Pick<Monde, 'sim'>, r: Parameters<typeof quantite>[1]): number => m.sim.stocks.reduce((s, x) => s + (x.genre === 'foyer' ? 0 : quantite(x.contenu, r)), 0);
 /** La première recette dont on a tout, dans l'ensemble des réserves et des tas. */
 export const recetteTenue = (m: Pick<Monde, 'sim'>, recettes: readonly Contenu[]): Contenu | undefined => recettes.find((c) => entrees(c).every(([r, q]) => disponible(m, r) >= q - 1e-6));
-/** Le tas ou la réserve où se tenir pour s'y mettre : le plus proche qui a la matière la plus rare. */
-export function ouPrendre(m: Pick<Monde, 'sim'>, c: Contenu, p: Vec): Vec | null {
+/**
+ * Le tas ou la réserve où se tenir pour s'y mettre : le plus proche qui a la matière la plus rare, et à quelle distance on y prend (`abordStock` :
+ * on se tient au bord d'une meule, pas en son centre). On préfère ce qu'on peut atteindre ; `source` : le stock, pour en changer s'il est hors d'atteinte.
+ */
+export function ouPrendre(m: Monde, c: Contenu, p: Vec): { x: number; y: number; portee: number; source: string } | null {
   const r = entrees(c).at(-1)![0];
-  const s = m.sim.stocks.filter((x) => x.genre !== 'foyer' && quantite(x.contenu, r) > 0.01).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
-  return s ? { x: s.x, y: s.y } : null;
+  const s = sourceDe(m, r, p) ?? m.sim.stocks.filter((x) => x.genre !== 'foyer' && quantite(x.contenu, r) > 0.01).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+  return s ? { ...abordStock(m.etat, s), source: s.id } : null;
 }
 /** Prend tout cela dans les réserves et les tas, pour s'en servir. Faux, et rien n'est pris, s'il en manque. */
 export function prelever(m: Monde, c: Contenu): boolean {
@@ -148,7 +151,7 @@ export function preparerPeche(etat: EtatJeu, d: Extract<Designation, { genre: 'p
   return { genre: 'pecher', objetId: cleDuCoin(b.pied), x: b.pied.x, y: b.pied.y, vers: b.eau, rayon: 0.3, heures: PECHE.heures, produit: {} };
 }
 /** Le travail du moment : d'abord faire sa ligne, près de l'osier ; puis pêcher. */
-export function travailDePeche(m: Monde, t: Tache): Pick<Travail, 'x' | 'y' | 'heures' | 'fait' | 'regard'> {
+export function travailDePeche(m: Monde, t: Tache): Lieu {
   const s = m.sim.peche;
   const ou = s && !s.ligne ? ouPrendre(m, recetteTenue(m, PECHE.recettes) ?? PECHE.recettes[0]!, t) : null;
   return ou ? { ...ou, heures: PECHE.facon, fait: s!.facon.ligne } : { x: t.x, y: t.y, heures: t.heures, fait: t.fait, ...(t.vers && { regard: t.vers }) };

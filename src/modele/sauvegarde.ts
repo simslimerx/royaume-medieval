@@ -269,8 +269,10 @@ function lire(b: Brut, version: number): Lecture {
       reparer('Un meuble a changé de maison.');
       meubles.push(rattacherA(meuble, lieu?.maison ?? null, lieu ? pose : { ...pose, ...borner(etat.terrain, pose) }));
     } else meubles.push(meuble);
-    // En travers d'un mur : on le range à côté, ou on le retire s'il ne tient nulle part.
     const dernier = meubles[meubles.length - 1]!;
+    // Dans une demeure creusée, la roche n'est pas un mur en travers : la simulation connaît ce meuble et le garde à sa place (`montagne.ts`).
+    if (dernier.maisonId === null && etat.simulation?.montagne?.meubles?.some((f) => f.id === dernier.id && f.type === dernier.type && f.x === dernier.x && f.y === dernier.y)) continue;
+    // En travers d'un mur : on le range à côté, ou on le retire s'il ne tient nulle part.
     const place = poseMonde(etat, dernier);
     const { l: large, h: long } = tailleMeuble(dernier);
     if (!malPlace(etat, place, large, long) && !(dernier.maisonId === null && horsDeChezSoi(etat, { meuble: dernier }))) continue;

@@ -1,8 +1,9 @@
 import { quantiteEnClair } from '../../economie';
 import type { IdRessource } from '../../donnees/ressources';
+import { ACCUEIL } from '../../simulation/donnees/embauche';
 import type { EtatJeu } from '../contrat';
 import type { Fiche, LigneFiche } from './fiches';
-import { ID_JOUEUR, type IdOutil, type VueOutil, annulerCommandeOutil, commanderOutil, gens, lecons, outils, prendreLecon, tailleOutil, taillerOutilDeBois, trousse } from './lectures';
+import { ID_JOUEUR, type IdOutil, type IdQualite, type VueOutil, annulerCommandeOutil, attrait, commanderOutil, gens, lecons, outils, prendreLecon, tailleOutil, taillerOutilDeBois, trousse } from './lectures';
 import type { Offre } from './vivres';
 
 /** Les vrais outils, la trousse de chacun et les leçons, dans les petits menus. Rien n'est changé ici. */
@@ -25,6 +26,27 @@ export function ficheTrousse(etat: EtatJeu, id: string): Fiche | null {
     })),
   };
 }
+const sansForgeron = (etat: EtatJeu): boolean => !etat.simulation?.personnes.some((p) => p.statut !== 'libre' && p.metiers.forgeron !== undefined);
+/** Quand le forgeron peut venir : la commande faite, c'est lui le prochain à se présenter. */
+export function direForgeron(etat: EtatJeu): string {
+  if (etat.simulation?.personnes.some((p) => p.statut === 'libre' && p.metiers.forgeron !== undefined)) return 'C’est commandé. Un forgeron est là : engage-le.';
+  const a = attrait(etat);
+  if (!a?.pret) return `C’est commandé : un forgeron viendra. ${a?.phrase ?? ''}`.trim();
+  if (etat.simulation?.personnes.some((p) => p.venue && p.venue.etape !== 'repartir')) return 'C’est commandé : un forgeron viendra après celui qui attend déjà.';
+  // Le même calcul que la route des journaliers : un avis cloué les fait venir plus vite.
+  const { venus, pas = 0, avis } = etat.simulation!;
+  const ecart = avis?.some((x) => x.etat === 'affiche') ? ACCUEIL.ecartAvis : ACCUEIL.ecart + ACCUEIL.refus * Math.min(3, venus?.refus ?? 0);
+  const n = venus ? Math.max(1, Math.ceil(ecart - (pas - venus.pas) / 1440)) : 1;
+  return `C’est commandé : un forgeron se présentera ${n <= 1 ? 'demain' : `d’ici ${n} jours`}.`;
+}
+/** Commander se peut toujours : ce qui manque se trouve ensuite, et la commande attend. */
+function commandable(etat: EtatJeu, outil: IdOutil, qualite: IdQualite, commun: Pick<LigneFiche, 'id' | 'nom' | 'dessin'>, possible: boolean, detail: string): LigneFiche {
+  const ordre = (e: EtatJeu): ReturnType<typeof commanderOutil> => commanderOutil(e, { outil, qualite });
+  const r = ordre(etat);
+  if (!r.ok) return { ...commun, bouton: 'Commander', sorte: 'refusee', detail: r.raison, court: 'Pas possible' };
+  const seul = sansForgeron(etat);
+  return { ...commun, bouton: 'Commander', sorte: 'proposee', detail, ...(possible ? { court: 'Commander' } : { pale: true as const, court: seul ? 'Forgeron à venir' : 'Il manque' }), ordre, dit: (e) => (seul ? direForgeron(e) : possible ? 'C’est commandé à la forge.' : `C’est commandé. ${detail}`) };
+}
 /** Un outil : ceux que l'on a, en tailler un de bois, en commander un meilleur. */
 export function ficheOutil(etat: EtatJeu, outil: IdOutil): Fiche | null {
   const v = outils(etat);
@@ -40,7 +62,7 @@ export function ficheOutil(etat: EtatJeu, outil: IdOutil): Fiche | null {
     const c = v.commandes.find((x) => x.outil === outil && x.qualite === o.qualite);
     const commun = { id: `forger-${o.qualite}`, nom: o.nom, dessin: { genre: 'outil' as const, outil, qualite: o.qualite, usure: 0 } };
     lignes.push(c ? { ...commun, bouton: 'Arrêter', sorte: 'demandee', detail: c.raison ?? 'Commandé à la forge.', avancement: c.avancement, ordre: (e) => annulerCommandeOutil(e, c.id) }
-      : { ...commun, bouton: 'Commander', sorte: o.possible ? 'proposee' : 'refusee', detail: o.raison ?? cout(o.cout), court: o.possible ? 'Commander' : /forge/i.test(o.raison ?? '') ? 'Forgeron' : 'Il manque', ordre: (e) => commanderOutil(e, { outil, qualite: o.qualite }) });
+      : commandable(etat, outil, o.qualite, commun, o.possible, o.raison ?? cout(o.cout)));
   }
   return { titre: f.nom, infos: [{ texte: f.sert }, ...(f.manque ? [{ texte: f.manque, ton: 'manque' as const }] : []), { texte: `Au marchand : ${v.prochainAchat.nom.toLowerCase()}, quand il en a.` }], lignes };
 }

@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { joursCourts, joursEnMots, lireBande, lireCourrier, lireRoyaume, royaumeVivant } from '../../src/jeu/interface/royaume/donnees';
+import { joursCourts, joursEnMots, lireBande, lireCourrier, lireRoyaume, parRubrique, royaumeVivant } from '../../src/jeu/interface/royaume/donnees';
 import { creerExemple } from '../../src/jeu/interface/royaume/exemple';
 import type { EtatJeu } from '../../src/jeu/contrat';
+import { RESSOURCES } from '../../src/donnees/ressources';
 import { MEUBLES } from '../../src/donnees/meubles';
 import { etatInitial } from '../../src/modele';
 import * as S from '../../src/simulation';
@@ -118,7 +119,6 @@ describe('la page Royaume', () => {
     expect(v.rangements).toHaveLength(S.stocks(hameau).length);
     // Rien à zéro, sauf ce qu'un chantier réclame.
     expect(v.reserves.every((r) => r.quantite > 0 || (r.manque ?? 0) > 0)).toBe(true);
-    expect(v.epuisees.every((r) => !v.reserves.some((x) => x.id === r.id))).toBe(true);
     for (const r of v.reserves) expect(r.quantite).toBe(Math.floor(S.quantiteDe(hameau, r.id) + 1e-6));
     const bucher = v.rangements.find((r) => r.nom === 'Bûcher')!;
     expect(bucher.capacite).toBeGreaterThan(0);
@@ -148,4 +148,18 @@ describe('les lettres', () => {
     const deux: EtatJeu = { ...campement, simulation: { ...s, terrainOffert: 500, lettres: [...s.lettres, { ...s.lettres[0]!, id: 'lettre-bis' }] } };
     expect(lireCourrier(deux).map((l) => l.reste)).toEqual([400, 100]);
   });
+});
+
+it('« Tout montrer » : ce que l’on n’a pas aussi, à zéro, avec d’où cela vient ; jamais les métaux de légende', () => {
+  const v = lireRoyaume(creerExemple('debut'))!;
+  const [court, long] = [parRubrique(v.reserves, false), parRubrique(v.reserves, true)];
+  const ids = (l: typeof court): string[] => l.flatMap((g) => g.lignes.map((x) => x.id));
+  expect(ids(court).sort()).toEqual(v.reserves.map((l) => l.id).sort());
+  expect(ids(long)).toHaveLength(Object.keys(RESSOURCES).length);
+  expect(ids(long)).toEqual(expect.arrayContaining(ids(court)));
+  expect(ids(long).some((x) => /mithril|runite/.test(x))).toBe(false);
+  const absentes = long.flatMap((g) => g.lignes).filter((l) => !ids(court).includes(l.id));
+  expect(absentes.every((l) => l.quantite === 0)).toBe(true);
+  expect(absentes.find((l) => l.id === 'sable')?.ou).toMatch(/Rive/);
+  expect(long.map((g) => g.titre)).toEqual(expect.arrayContaining(court.map((g) => g.titre)));
 });

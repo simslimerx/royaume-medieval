@@ -19,7 +19,7 @@ Le projet, chapitre par chapitre. État au 24 décembre 2026.
 
 ## Chapitre 2 · La carte
 
-**État : en cours, bien avancé.**
+**État : terminé et validé.**
 
 *Le but : passer d'un terrain de 20 mètres à un vrai pays.*
 
@@ -40,11 +40,11 @@ Le projet, chapitre par chapitre. État au 24 décembre 2026.
 
 ## Chapitre 3 · L'économie de base
 
-**État : à venir.**
+**État : terminé et validé (26 décembre).**
 
 *Le but : de paysan à marchand. La boucle : récolter, engager, produire, vendre.*
 
-Rien n'est encore jouable : ce chapitre attend que le chapitre 2 soit terminé et validé. Sont déjà préparés, hors du jeu, les dessins des personnages et des chantiers, et les premières règles (récolte, réserves, chantiers).
+En jeu : les gens qui travaillent et les ouvriers engagés, le marchand ambulant, les champs à choisir, la cuisine et les réserves, l'eau, la pêche et les collets, les vrais outils et la forge, l'usure et le petit feu de toit, creuser et combler, l'âne, le cheval et les charrettes, la montagne (mine, carrière, demeure creusée).
 
 - **Ton personnage sur la carte :** ce sera le premier morceau ; on touche un endroit et il s'y rend.
 
@@ -114,9 +114,9 @@ Rien n'est encore jouable : ce chapitre attend que le chapitre 2 soit terminé e
 | Chapitre | Thème | État |
 |---|---|---|
 | 1 | Construire une maison | Terminé et validé |
-| 2 | La carte | En cours de finition ; reste la vérification et l'accord |
-| 3 | L'économie de base | À venir |
-| 4 | Les familles | À venir |
+| 2 | La carte | Terminé et validé |
+| 3 | L'économie de base | Terminé et validé |
+| 4 | La richesse, les rangs, puis les familles | En cours |
 | 5 | La vie du village | À venir |
 | 6 | Vers le trône | À venir |
 | 7 | Plus tard | À venir |

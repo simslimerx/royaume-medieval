@@ -8,7 +8,7 @@ import { type Plugin } from 'vite';
  */
 
 /** Chapitre en cours du jeu : premier chiffre du numéro de version. À changer à chaque nouveau chapitre. */
-const CHAPITRE = 3;
+const CHAPITRE = 4;
 
 /** Numéro lisible de la version : « v2.020 » au vingtième envoi en ligne ; à défaut, le commit. */
 function commit(): string {
