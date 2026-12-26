@@ -258,3 +258,4 @@
 - Soif : on travaille moins bien, puis la santé baisse doucement ; alerte bien avant.
 - Nouveaux métiers du premier lot : TOUS ceux de la liste, d'un coup.
 - Arrivée d'un métier nouveau : parmi les journaliers de passage, et par les leçons.
+- Rangement par le personnage : le bois et la pierre, il les rentre TOUT SEUL ; l'ordre ne vaut que pour les vivres, la paille, le fourrage et le tissu.
