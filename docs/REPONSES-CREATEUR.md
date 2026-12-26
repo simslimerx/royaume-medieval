@@ -287,3 +287,4 @@
 - Trois niveaux d'avance, précision : un objet de 1 à 3 niveaux au-dessus du sien est visible ET POSABLE si l'on a de quoi le payer (ni cadenas ni grisé) ; au-delà de +3, rien n'est montré.
 - Effondrer une mine : PAS de refus parce qu'il reste du minerai (le jeu prévient de ce qui sera perdu, puis le fait). Les autres refus restent (chantier, bête ou charrette dedans, seule sortie d'une demeure).
 - Rangement des minéraux : QUATRE rangements d'un coup dans le premier lot du chapitre 4 — le parc à minerai (dehors, par sorte, environ 300), l'appentis à charbon, le râtelier à barres (à la forge), l'écrin à gemmes (dedans). La caisse accepte aussi les barres. Hotte et wagonnet : plus tard.
+- Tiroir Bâtir : même traitement que Meubler et Jardin pour les sols, les murs, les toits, les portes et les fenêtres (une carte par sorte, petit menu des versions) : « fais-le aussi ». Les plans et tout le tiroir Terrain restent des outils.
