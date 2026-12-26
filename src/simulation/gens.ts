@@ -345,9 +345,6 @@ function decider(m: Monde, p: Personne): Activite | null {
   }
   const eau = m.sim.soif ? allerBoire(m, p) : null;
   if (eau) return eau;
-  // Pas une goutte à portée, mais un puits est commandé : le creuser passe avant l'ouvrage, et même avant un ordre.
-  const puits = m.sim.soif && !vaAuPuits(m, p) ? creuserLePuits(m, p) : null;
-  if (puits) return puits;
   if (nuit && sommeil >= (ordre ? SEUILS_ORDRE.nuit : SEUILS.sommeilNuit)) return lieuDeSommeil(m, p);
   if (genre === 'se_chauffer') return froid < SEUILS.froidPasse || !quantite(stockDe(m, p.activite.de)?.contenu ?? {}, 'bois') ? OISIF : null;
   if (froid >= s.froid && !porteAuFeu(m, p)) {
@@ -355,7 +352,9 @@ function decider(m: Monde, p: Personne): Activite | null {
     if (r) return r;
   }
   if (genre === 'souffler') return repos < SEUILS.reposPasse ? OISIF : null;
-  return repos >= s.repos ? { genre: 'souffler', etape: 'faire' } : null;
+  if (repos >= s.repos) return { genre: 'souffler', etape: 'faire' };
+  // L'eau va manquer et un puits est commandé : le creuser passe avant l'ouvrage, et même avant un ordre ; pas avant le sommeil ni le feu.
+  return m.sim.soif && !porteAuFeu(m, p) && !vaAuPuits(m, p) ? creuserLePuits(m, p) : null;
 }
 
 // ───────────── Marcher ─────────────

@@ -184,7 +184,9 @@ describe('loin de toute eau', () => {
     }
   });
   it('sans jamais boire : on travaille moins bien, puis la santé baisse, deux fois plus doucement que de faim ; prévenu bien avant', { timeout: 120_000 }, () => {
-    let e = eau(allume(10), { cruches: {} });
+    // Sans une pierre : il ne peut pas creuser son puits.
+    const plein = eau(allume(10), { cruches: {} });
+    let e: EtatJeu = { ...plein, simulation: { ...plein.simulation!, stocks: plein.simulation!.stocks.map((s) => ({ ...s, contenu: { pain: 10 } })) } };
     const jours: Record<string, number> = {};
     const noter = (k: string, vrai: boolean): void => { if (vrai) jours[k] ??= Math.round((e.simulation!.pas / 1440) * 10) / 10; };
     for (let i = 0; i < 24 * 20 && !jours['zero']; i++) {
@@ -210,6 +212,49 @@ describe('loin de toute eau', () => {
   });
 });
 
+describe('le puits qu’il creuse de lui-même', () => {
+  /** Il ne reste que huit jours d'eau : au matin suivant, il s'y met. */
+  const decide = (graine: number): EtatJeu => jusqua(eau(recevoir(allume(graine), { pain: 60 }), { cruches: { caravane: 8 } }), (e) => !!e.simulation!.soif!.puits && e.simulation!.chantiers.length > 0, 30);
+  const leur = (e: EtatJeu) => e.exterieurs.find((x) => x.id === e.simulation!.soif!.puits)!;
+  it('l’annonce le dit ; hors d’un champ, d’un chemin et des murs ; et la sauvegarde s’en souvient', () => {
+    const e = decide(10);
+    expect(leur(e).type).toBe('puits_fortune');
+    expect(M.estAMoi(e, leur(e).x, leur(e).y)).toBe(true);
+    expect(M.solPeintEn(e, leur(e))).toBeNull();
+    expect(alerte(e, 'puits_seul')).toMatchObject({ phrase: 'Ton personnage creuse un puits de fortune : l’eau allait manquer.', remede: { genre: 'annuler_puits' } });
+    expect(ok(M.deserialiser(M.serialiser(e)) as { ok: true; etat: EtatJeu }).etat.simulation!.soif).toEqual(e.simulation!.soif);
+    const fait = S.avancer(e, 24 * 8);
+    expect(S.estFait(fait, leur(fait).id)).toBe(true);
+    expect(alerte(fait, 'puits_seul')).toBeUndefined();
+    verifierComptes(fait);
+  });
+  it('annulé, il ne recommence pas, et le bouton reste ; déplacé, il creuse là où on l’a mis ; commencé, on ne l’annule plus', { timeout: 60_000 }, () => {
+    const e = decide(10);
+    const sans = ok(S.annulerPuits(e)).etat;
+    expect(leur(sans)).toBeUndefined();
+    const plusTard = S.avancer(sans, 24 * 3);
+    expect(plusTard.exterieurs.some((x) => x.type === 'puits_fortune')).toBe(false);
+    expect(alerte(plusTard, 'eau_absente')!.remede!.genre).toBe('puits');
+    ok(S.creuserPuitsDeFortune(plusTard));
+    verifierComptes(plusTard);
+    const { id, x, y } = leur(e);
+    const ailleurs = [[4, 0], [0, 4], [-4, 0], [0, -4]].map(([dx, dy]) => M.deplacerExterieur(e, id, { x: x + dx!, y: y + dy! })).find((r) => r.ok && Math.hypot(r.etat.exterieurs.find((q) => q.id === id)!.x - x, r.etat.exterieurs.find((q) => q.id === id)!.y - y) > 2)!;
+    const la = ok(ailleurs).etat;
+    const fini = S.avancer(la, 24 * 8);
+    expect(S.estFait(fini, id)).toBe(true);
+    expect(S.faitDe(fini, id)).toMatchObject({ x: leur(la).x, y: leur(la).y });
+    const commence = jusqua(e, (z) => (z.simulation!.chantiers.find((c) => c.id === id)?.fait ?? 0) > 0, 72);
+    expect(refus(S.annulerPuits(commence))).toMatch(/déjà commencé/);
+  });
+  it('près de la rivière, ou sans de quoi le bâtir, il ne pose rien', { timeout: 60_000 }, () => {
+    const pres = S.avancer(eau(allume(1), { cruches: { caravane: 5 } }), 48);
+    expect(pres.simulation!.soif!.puits).toBeUndefined();
+    const e = eau(allume(10), { cruches: { caravane: 5 } });
+    const vide = { ...e, simulation: { ...e.simulation!, stocks: e.simulation!.stocks.map((s) => ({ ...s, contenu: { pain: 10 } })) } };
+    expect(S.avancer(vide, 48).simulation!.soif!.puits).toBeUndefined();
+  });
+});
+
 describe('la première année, avec la soif', () => {
   const jouerAvec = (e: EtatJeu, qui: 'passif' | 'maladroit', bouton = false): Annee => {
     const suite = qui === 'passif' ? passif() : maladroit();
@@ -231,6 +276,13 @@ describe('la première année, avec la soif', () => {
       expect(apres.jourAbri! - avant.jourAbri!, qui).toBeLessThanOrEqual(3);
       expect(S.joursDeNourriture(apres.etat), qui).toBeGreaterThan(20);
       verifierComptes(apres.etat);
+    }
+  });
+  it.each(SANS_EAU)('sans une goutte à 400 mètres, et sans rien toucher, il creuse lui-même et passe l’hiver (pays %i)', { timeout: 200_000 }, (graine) => {
+    for (const qui of ['passif', 'maladroit'] as const) {
+      const a = jouerAvec(allume(graine), qui);
+      expect(a.santeMin, qui).toBeGreaterThan(0.7);
+      expect(S.estFait(a.etat, a.etat.simulation!.soif!.puits!), qui).toBe(true);
     }
   });
   it.each(SANS_EAU)('sans une goutte à 400 mètres, il touche le bouton une fois, et passe l’hiver (pays %i)', { timeout: 200_000 }, (graine) => {

@@ -58,8 +58,8 @@ export const CRUCHES: readonly string[] = ['cruche_bols'];
 export const OUTRE = { recettes: [{ peaux: 1 }, { cuir: 1 }] as readonly Contenu[], heures: 3 };
 /** Entrain d'un verre de bière ou de vin bu au tonneau, faute d'eau : comme aux pichets. */
 export const VERRE = { entrain: 0.02 };
-/** Où l'on essaie de creuser le puits de fortune, autour de chez soi (m) : ni contre la maison, ni au bout du terrain. `pierres` : ce qu'on en cherche au plus d'un coup. */
-export const PUITS = { type: 'puits_fortune', pres: 3, loin: 18, pierres: 30 };
+/** Où l'on essaie de creuser le puits de fortune, autour de chez soi (m) : ni contre la maison, ni au bout du terrain. `mur` : à cette distance au moins d'un mur ou d'un chantier. `pierres` : ce qu'on en cherche au plus d'un coup. */
+export const PUITS = { type: 'puits_fortune', pres: 3, loin: 18, mur: 1.8, pierres: 30 };
 /**
  * De quoi creuser ce puits dès le premier jour (décision du créateur), au départ d'un pays neuf, en plus du baluchon : ce que demande la recette
  * `puits_fortune`, un essai le vérifie. La corde et le seau ne sont pas des ressources : ils se montrent dans le chargement, et servent au dessin.

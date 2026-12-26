@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { MURS, SOLS, TOITS } from '../../src/donnees/materiaux';
+import { METIERS } from '../../src/donnees/metiers';
 import { MEUBLES } from '../../src/donnees/meubles';
 import { MOBILIER } from '../../src/donnees/mobilier';
 import { EXTERIEUR } from '../../src/donnees/exterieur';
@@ -98,6 +99,23 @@ describe('l’avoir total', () => {
     expect(gagne({ legumes: 50, pain: 50, viande: 5, poisson: 5, lait: 5, fruits: 5, paille: 50, graines_plants: 9 })).toBe(0);
     expect(gagne({ bois: 100 })).toBeCloseTo(150, 6);
     expect(gagne({ or: 10 })).toBeCloseTo(1200, 6);
+  });
+  it('métaux, pierres fines et minerais bruts comptent en entier, sans plafond, même au fond de la mine', () => {
+    const e = pays();
+    for (const x of ['fer', 'argent', 'diamant', 'minerai_fer', 'minerai_or', 'lapis_brut', 'diamant_brut'] as const) {
+      const au = (etage?: number): number => { const t = tas(e, { [x]: 500 }); return total(sim(t, { stocks: t.simulation!.stocks.map((s) => (s.id === 'sol-999' && etage ? { ...s, etage } : s)) })) - total(e); };
+      expect(au(), x).toBeCloseTo(500 * coutRessource(x), 5);
+      expect(au(-5), x).toBeCloseTo(500 * coutRessource(x), 5);
+    }
+  });
+  it('une demeure creusée compte comme une maison ; une mine et une carrière, non', () => {
+    const e = pays();
+    const avec = (forme: 'salle' | 'galerie' | 'carriere'): EtatJeu => sim(e, { montagne: { ...e.simulation!.montagne!, creusees: rect(10, 10, 3, 2).map((c) => ({ ...c, forme, depuis: 0 })) } });
+    expect(total(avec('galerie'))).toBeCloseTo(total(e), 6);
+    expect(total(avec('carriere'))).toBeCloseTo(total(e), 6);
+    // Six cases de six heures, et la porte : quatre heures et six bûches.
+    const travail = METIERS.mineur.salaire / 8;
+    expect(S.avoirDe(avec('salle')).familles.maisons - S.avoirDe(e).familles.maisons).toBeCloseTo(40 * travail + 12, 6);
   });
   it('les réserves ne font jamais plus d’un cinquième de l’avoir hors terres', () => {
     const e = tas(pays(), { bois: 100_000 });

@@ -1,6 +1,6 @@
 import type { EtatJeu } from '../jeu/contrat';
-import { contoursMonde, estAMoi, poserExterieur, poserMeuble, poseMonde } from '../modele';
-import { centreDeGravite } from '../modele/geometrie';
+import { contoursMonde, estAMoi, poserExterieur, poserMeuble, poseMonde, solPeintEn, supprimerExterieur } from '../modele';
+import { centreDeGravite, distancePolygone } from '../modele/geometrie';
 import { sauvagesPres } from '../modele/monde';
 import type { Vec } from '../rendu/contrat';
 import { quantiteEnClair } from '../economie';
@@ -74,8 +74,9 @@ function dechargerLEquipement(m: Monde, c: Vec): void {
     else poserASol(m, r, q, c.x + LIBRE_CARAVANE.x, c.y + LIBRE_CARAVANE.y);
   }
 }
+const enReserve = (m: Monde, r: 'pierre' | 'bois'): number => m.sim.stocks.reduce((s, x) => s + (x.genre === 'foyer' ? 0 : quantite(x.contenu, r)), 0);
 /** Ce qu'on a sans toucher aux pierres du foyer ni aux bûches de l'hiver, comptées comme au départ. */
-const libre = (m: Monde, r: 'pierre' | 'bois'): number => Math.max(0, m.sim.stocks.reduce((s, x) => s + (x.genre === 'foyer' ? 0 : quantite(x.contenu, r)), 0) - quantite(BALUCHON, r));
+const libre = (m: Monde, r: 'pierre' | 'bois'): number => Math.max(0, enReserve(m, r) - quantite(BALUCHON, r));
 const deQuoiCreuser = (m: Monde): boolean => (['pierre', 'bois'] as const).every((r) => libre(m, r) >= quantite(EQUIPEMENT_PUITS.materiaux, r) - PETIT);
 /** La corde et le seau attendent dans la caravane, tant qu'aucun puits n'est bâti. */
 const equipementLa = (m: Monde): boolean => etat(m).depuis === 0 && m.sim.caravane !== undefined && !m.etat.exterieurs.some((e) => EAU.puits.includes(e.type) && estFait(m.etat, e.id));
@@ -214,7 +215,7 @@ function demandeDe(p: Personne): 'boire' | 'plein' | null {
 export const vaPuiser = (m: Monde, p: Personne): boolean =>
   !!m.sim.soif && p.activite.genre === 'travailler' && !!p.activite.cle?.startsWith(`${CLE}cruche/`) && ((p.activite.reste ?? 0) > PETIT || soifDe(p) >= SOIF.boire);
 /** Il a soif, pas une goutte d'eau, mais un puits est commandé : le creuser passe avant l'ouvrage (comme `batirUnFeu`). */
-const puitsCommande = (m: Monde): Chantier | undefined => m.sim.chantiers.find((c) => c.genre === 'exterieur' && EAU.puits.includes(c.type ?? ''));
+const puitsCommande = (m: Monde): Chantier | undefined => m.sim.chantiers.find((c) => c.genre === 'exterieur' && c.absent === undefined && EAU.puits.includes(c.type ?? ''));
 
 /** Un besoin qui passe avant l'ouvrage (`decider`), après la faim : l'activité `boire`, avec son `lieu` ; null : il n'a pas à y aller. */
 export function allerBoire(m: Monde, p: Personne): Activite | null {
@@ -378,8 +379,8 @@ const aUneCruche = (m: Monde): boolean => tonnelet(m) !== null || m.etat.meubles
 
 // ───────────── Les alertes ─────────────
 
-/** Un bouton qui remédie à la soif. La commande de chacun : `boireMaintenant`, `creuserPuitsDeFortune`, `faireCruche`, `faireOutre`. */
-export interface RemedeSoif { genre: 'boire' | 'puits' | 'cruche' | 'outre'; nom: string; personneId?: string }
+/** Un bouton qui remédie à la soif. La commande de chacun : `boireMaintenant`, `creuserPuitsDeFortune`, `annulerPuits`, `faireCruche`, `faireOutre`. */
+export interface RemedeSoif { genre: 'boire' | 'puits' | 'annuler_puits' | 'cruche' | 'outre'; nom: string; personneId?: string }
 const CREUSER: RemedeSoif = { genre: 'puits', nom: 'Creuser un puits de fortune' };
 const NOMS_EAU: Readonly<Record<GenreDeau, string>> = { puits: 'au puits', rive: 'à la rive', cruche: 'à la cruche', caravane: 'au tonnelet de la caravane', outre: 'à son outre', tonneau: 'au tonneau' };
 /** Pourquoi il ne peut pas boire, en une phrase ; null : il le peut. */
@@ -398,6 +399,7 @@ export function alertesSoif(m: Monde): Alerte[] {
   const n = Math.floor(attend + PETIT);
   const puits = puitsCommande(m);
   if (enRepit(m) && m.sim.pas - etat(m).depuis < 2 * MINUTES_JOUR) res.push({ id: 'soif_nouvelle', niveau: 'info', phrase: `Il te faut maintenant boire chaque jour. ${eau ? 'L’eau la plus proche est par ici.' : 'Tu as dix jours pour creuser un puits de fortune.'}`, ...(eau && { ou: eau.ou }) });
+  if (puits && puits.id === etat(m).puits) res.push({ id: 'puits_seul', niveau: 'info', phrase: 'Ton personnage creuse un puits de fortune : l’eau allait manquer.', ou: { x: puits.x, y: puits.y }, ...(puits.fait <= 0 && { remede: { genre: 'annuler_puits', nom: 'Annuler' } }) });
   if (!puits && (!eau || eau.distance > POINTS_DEAU.portee)) {
     const reserve = attend >= 1 ? `, et il t’en reste pour ${jours(n)}` : '';
     res.push({ id: 'eau_absente', niveau: attend < RESERVE.prevenir && !enRepit(m) ? 'attention' : 'info', phrase: `Il n’y a pas d’eau près de chez toi${reserve} : creuse un puits de fortune${equipementLa(m) && deQuoiCreuser(m) ? ', ta caravane a apporté tout ce qu’il faut' : `, avec ${quantiteEnClair('pierre', 20)} et ${quantiteEnClair('bois', 6)}`}.`, ou: chez, remede: CREUSER });
@@ -491,7 +493,9 @@ function poserLePuits(recu: EtatJeu, chez: Vec): EtatJeu | null {
   for (let r = PUITS.pres; r <= PUITS.loin; r += 1.5) for (let k = 0; k < 12; k++) {
     const point = { x: Math.round((chez.x + Math.cos((k * Math.PI) / 6) * r) * 2) / 2, y: Math.round((chez.y + Math.sin((k * Math.PI) / 6) * r) * 2) / 2 };
     if (!estAMoi(recu, point.x, point.y)) continue;
-    // Jamais dans un champ.
+    // Ni sur un chemin peint, ni sur le pas d'une porte, ni là où l'on dépose les matériaux d'un chantier, ni dans un champ.
+    if ([[0, 0], [0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]].some(([dx, dy]) => solPeintEn(recu, { x: point.x + dx!, y: point.y + dy! }) !== null)) continue;
+    if (recu.maisons.some((h) => contoursMonde(h).some((c) => distancePolygone(c, point) < PUITS.mur)) || recu.simulation!.chantiers.some((c) => loinDe(c, point) < PUITS.mur)) continue;
     if (recu.simulation!.parcelles.some((q) => q.cases.some((c) => Math.abs(c.x + 0.5 - point.x) < 1.5 && Math.abs(c.y + 0.5 - point.y) < 1.5))) continue;
     const e = poserExterieur(recu, { type: PUITS.type, point });
     if (e.ok) return e.etat;
@@ -541,10 +545,36 @@ function chercherPour(m: Monde, c: Chantier, chez: Vec, priorite: Priorite, tout
  */
 function menerLePuits(m: Monde): void {
   const c = puitsCommande(m);
-  if (!c || enRepit(m) || joursDEau(m) >= RESERVE.chercher || !sansEauChezSoi(m)) return;
+  if (!c) return creuserDeSoiMeme(m);
+  if (enRepit(m) || joursDEau(m) >= RESERVE.chercher || !sansEauChezSoi(m)) return;
   const priorite = joursDEau(m) < RESERVE.presser ? 3 : c.priorite;
   if (priorite !== c.priorite) remplacer(m.sim.chantiers, { ...c, priorite });
   chercherPour(m, c, chezSoi(m), priorite === 1 ? 2 : priorite, false);
+}
+/**
+ * Sa survie (décision du créateur) : l'eau va manquer, rien n'est commandé, et il a toutes les pierres et les bûches : il pose le puits
+ * lui-même, une seule fois. Le joueur garde la main : il peut l'enlever ou le déplacer, et son personnage ne recommence pas dans son dos.
+ */
+function creuserDeSoiMeme(m: Monde): void {
+  if (enRepit(m) || etat(m).puits !== undefined || joursDEau(m) >= RESERVE.presser || !sansEauChezSoi(m)) return;
+  if (!(['pierre', 'bois'] as const).every((r) => enReserve(m, r) >= quantite(EQUIPEMENT_PUITS.materiaux, r) - PETIT)) return;
+  const chez = chezSoi(m);
+  const pose = poserLePuits(vue(m), chez);
+  if (!pose) return;
+  // Les bûches du puits manqueraient au feu à la fin de l'hiver : un arbre les remplace, à un moment creux.
+  ramasserPour(m, 'bois', quantite(EQUIPEMENT_PUITS.materiaux, 'bois') - libre(m, 'bois'), chez, 1);
+  // Le chantier s'ouvre de lui-même à la fin de cette minute (`accorder`, `temps.ts`).
+  m.etat = { ...pose, simulation: m.etat.simulation! };
+  ecrire(m, { puits: pose.exterieurs.at(-1)!.id });
+}
+/** « Annuler » : tant que rien n'est creusé. */
+export function annulerPuits(recu: EtatJeu): ResultatTache {
+  if (!recu.simulation?.soif) return { ok: false, raison: PAS_ACTIF };
+  const c = recu.simulation.chantiers.find((x) => x.genre === 'exterieur' && x.absent === undefined && x.type === PUITS.type);
+  if (!c) return { ok: false, raison: 'Aucun puits de fortune n’est commandé.' };
+  if (c.fait > 0) return { ok: false, raison: 'Ce puits est déjà commencé : laisse-le finir, ou enlève-le comme un autre objet.' };
+  const r = supprimerExterieur(recu, c.id);
+  return r.ok ? commander(r.etat, () => undefined) : r;
 }
 /** LE BOUTON DU DÉBUTANT : pose un puits de fortune tout près de chez soi, et fait chercher les pierres et le bois qui manquent. En priorité seulement si l'eau va manquer. */
 export function creuserPuitsDeFortune(recu: EtatJeu): ResultatTache {

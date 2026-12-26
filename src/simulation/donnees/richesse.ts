@@ -73,8 +73,9 @@ export const COMPTE = {
   /** Matériaux et vivres ensemble : au plus cette part de l'avoir, terres du départ et terres reçues non comprises. */
   reserves: 0.2,
 } as const;
-/** Finis et durables : ils comptent tout entiers. Tout ce qui n'est nommé ni ici ni plus bas est un matériau. */
-export const DURABLES: ReadonlySet<IdRessource> = new Set<IdRessource>(['fer', 'cuivre', 'etain', 'plomb', 'bronze', 'acier', 'argent', 'or', 'lapis_lazuli', 'emeraude', 'diamant', 'bijoux', 'mithril', 'runite']);
+/** Barres, or, argent et pierres fines, puis minerais et pierres bruts : rien ne s'y gâte, ils comptent tout entiers, où qu'ils soient (décision du créateur). Tout ce qui n'est nommé ni ici ni plus bas est un matériau. */
+export const DURABLES: ReadonlySet<IdRessource> = new Set<IdRessource>(['fer', 'cuivre', 'etain', 'plomb', 'bronze', 'acier', 'argent', 'or', 'lapis_lazuli', 'emeraude', 'diamant', 'bijoux', 'mithril', 'runite',
+  'minerai_fer', 'minerai_cuivre', 'minerai_etain', 'minerai_plomb', 'minerai_argent', 'minerai_or', 'lapis_brut', 'emeraude_brute', 'diamant_brut', 'minerai_mithril', 'minerai_runite']);
 /** Les vivres qui se gardent. */
 export const SE_GARDENT: ReadonlySet<IdRessource> = new Set<IdRessource>(['ble', 'riz', 'farine', 'fromage', 'miel', 'biere', 'vin', 'poisson_fume']);
 /** Le frais, et ce qui sera bientôt mangé, semé ou brûlé : rien. La viande ou le poisson au sel comptent comme des vivres qui se gardent (`SALE`). */

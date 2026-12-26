@@ -13,6 +13,7 @@ import type { Bout, Contenu, Pieces, Simulation } from './contrat';
 import { ACHATS, EQUIPEMENTS } from './donnees/attelage';
 import { LIT_CARAVANE, PIECES } from './donnees/caravane';
 import { MODELES_SIMPLES, OUVRAGES } from './donnees/chantiers';
+import { PORTE_ROCHE, ROCHE } from './donnees/montagne';
 import { FACONS, QUALITES } from './donnees/outils';
 import { SALE } from './donnees/rangement';
 import { COMPTE, DURABLES, SANS_VALEUR, SE_GARDENT } from './donnees/richesse';
@@ -21,6 +22,7 @@ import { HEURES_JOURNEE } from './donnees/travaux';
 import { valeur as valeurMeuble } from './mobilier';
 import { MINUTES_JOUR, entrees } from './monde';
 import type { EtatRichesse, TerresComptees } from './richesse-etat';
+import { creuseDe } from './roche';
 import { entier, familleDe, ouvrageDe } from './troncons';
 
 /**
@@ -31,7 +33,7 @@ import { entier, familleDe, ouvrageDe } from './troncons';
 export type FamilleAvoir = 'maisons' | 'meubles' | 'terres' | 'betes' | 'reserves' | 'pieces';
 export interface Avoir {
   total: number;
-  /** `maisons` : avec les murs, clôtures, ponts, sols, canaux et objets du dehors. `betes` : avec charrettes et araire. `reserves` : avec les outils et les métaux. */
+  /** `maisons` : avec les demeures creusées, les murs, clôtures, ponts, sols, canaux et objets du dehors. `betes` : avec charrettes et araire. `reserves` : avec les outils et les métaux. */
   familles: Readonly<Record<FamilleAvoir, number>>;
   /** Ce que l'usure ôte en ce moment : réparer le rend. */
   use: { toits: number; outils: number; clotures: number };
@@ -87,6 +89,16 @@ function maisons(etat: EtatJeu, sim: Simulation): { valeur: number; use: number 
     }
   }
   return { valeur, use };
+}
+/** Les demeures creusées, même commencées : chaque case au travail du mineur, et une porte. Mines et carrières ne sont que des trous : rien (décision du créateur). */
+function demeures(etat: EtatJeu, sim: Simulation): number {
+  if (!sim.montagne) return 0;
+  const { heures, bois, tous } = ROCHE.salle;
+  const travail = salaireHeure('mineur');
+  const parCase = heures * travail + (bois / tous) * coutRessource('bois');
+  const porte = PORTE_ROCHE.heures * travail + PORTE_ROCHE.bois * coutRessource('bois');
+  const l = creuseDe(etat);
+  return [...l.demeures, ...l.ebauches].reduce((s, d) => s + d.cases.length * parCase + porte, 0);
 }
 /** Ce qui n'est pas encore monté de la maison en pièces, et son lit. */
 function caravane(etat: EtatJeu, sim: Simulation): { maison: number; lit: number } {
@@ -281,7 +293,7 @@ export const avoirDe = garder((etat: EtatJeu): Avoir => {
   const sim = etat.simulation;
   if (!sim) return RIEN_DU_TOUT;
   const [m, c, d, r, t] = [maisons(etat, sim), caravane(etat, sim), dehors(etat, sim), reserves(etat, sim), terres(etat, sim)];
-  const [bati, mobilier, animaux] = [m.valeur + c.maison + d.valeur, meubles(etat, sim) + c.lit, betes(sim)];
+  const [bati, mobilier, animaux] = [m.valeur + demeures(etat, sim) + c.maison + d.valeur, meubles(etat, sim) + c.lit, betes(sim)];
   // Au plus un cinquième du tout : un quart de ce qui n'est pas en réserve. La terre payée y compte comme les pièces qu'elle a coûtées, pour qu'un achat ne change rien.
   const plafond = ((bati + mobilier + animaux + r.durables + sim.pieces + t.payees) * COMPTE.reserves) / (1 - COMPTE.reserves);
   const familles = { maisons: bati, meubles: mobilier, terres: t.tenues + t.payees, betes: animaux, reserves: r.durables + Math.min(r.reserves, plafond), pieces: sim.pieces };

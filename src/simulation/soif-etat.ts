@@ -11,6 +11,8 @@ export interface EtatSoif {
   readonly outres: Readonly<Record<string, number>>;
   /** Outre en train de se faire : pour qui, et heures faites. */
   readonly ouvrage?: { readonly pour: string; readonly fait: number };
+  /** Le puits que le personnage a décidé de creuser lui-même : son objet. Annulé ou démoli, il ne recommence pas de lui-même. */
+  readonly puits?: string;
 }
 
 type Brut = Readonly<Record<string, unknown>>;
@@ -21,9 +23,10 @@ const gorgees = (v: unknown): Record<string, number> => (estObjet(v) ? Object.fr
 /** Relit une sauvegarde. Ce qui est illisible est laissé, jamais d'erreur. */
 export function relireSoif(v: unknown): EtatSoif | undefined {
   if (!estObjet(v)) return undefined;
-  const { depuis, repit, ouvrage } = v;
+  const { depuis, repit, ouvrage, puits } = v;
   return {
     depuis: estNombre(depuis) ? depuis : 0, ...(estNombre(repit) && { repit }), cruches: gorgees(v['cruches']), outres: gorgees(v['outres']),
     ...(estObjet(ouvrage) && typeof ouvrage['pour'] === 'string' && ouvrage['pour'] && { ouvrage: { pour: ouvrage['pour'], fait: estNombre(ouvrage['fait']) ? ouvrage['fait'] : 0 } }),
+    ...(typeof puits === 'string' && puits && { puits }),
   };
 }
