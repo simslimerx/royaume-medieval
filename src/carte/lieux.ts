@@ -15,8 +15,10 @@ type Place = Pick<Lieu, 'x' | 'y' | 'angle'>;
  */
 const versLeSud = (direction: number): number => direction - TOUR / 4;
 
-const NOMBRE: Record<TailleCarte, readonly [number, number]> = { petite: [4, 6], moyenne: [11, 16], grande: [27, 38] };
-const ECART: Record<TailleCarte, number> = { petite: 34, moyenne: 52, grande: 72 };
+const NOMBRE: Record<TailleCarte, readonly [number, number]> = { petite: [4, 6], moyenne: [11, 16], grande: [27, 38], immense: [80, 110] };
+const ECART: Record<TailleCarte, number> = { petite: 34, moyenne: 52, grande: 72, immense: 90 };
+/** Tours de table au plus, à huit curiosités l'un : un pays immense en a plus de 72 à placer. */
+const TOURS: Record<TailleCarte, number> = { petite: 9, moyenne: 9, grande: 9, immense: 24 };
 /** Pas de curiosité dans les tout premiers agrandissements : elle bloquerait la construction. */
 const LOIN_DU_DEPART = 14;
 
@@ -134,7 +136,7 @@ export function placerLieux(alea: Alea, carte: Fond, pays: Pays, dEau: Uint16Arr
     }
     return ['cascade', 'vieux_pont', ...t];
   };
-  for (let tour = 0; tour < 9 && lieux.length < cible; tour++) {
+  for (let tour = 0; tour < TOURS[taille] && lieux.length < cible; tour++) {
     for (const type of melange()) {
       if (lieux.length >= cible) break;
       if (type === 'cascade' || type === 'vieux_pont') {

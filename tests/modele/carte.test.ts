@@ -353,7 +353,7 @@ describe('sauvegarde', () => {
     if (!r.ok) throw new Error(r.raison);
     expect(morceaux(r.etat.carte!.possede)).toHaveLength(1);
     expect(lire((b) => { b.carte.generateur = 0; }).ok).toBe(false);
-    expect(lire((b) => { b.carte.taille = 'immense'; }).ok).toBe(false);
+    expect(lire((b) => { b.carte.taille = 'gigantesque'; }).ok).toBe(false);
     const vide = lire((b) => { b.carte.decouvert = 7; b.carte.sauvages = [{ id: 'x' }, null]; b.horloge.jour = -3; });
     expect(vide).toMatchObject({ ok: true, etat: { horloge: { jour: 0 }, carte: { sauvages: [] } } });
   });

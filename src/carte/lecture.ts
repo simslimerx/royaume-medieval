@@ -35,6 +35,8 @@ export function distanceDepart(carte: Pick<Carte, 'depart'>, x: number, y: numbe
 }
 
 const champsEau = new WeakMap<Carte, Uint8Array | null>();
+/** Distances déjà calculées par l'ouvrier qui fabrique la carte : la page n'a plus à parcourir tout le pays. */
+export const retenirDistanceEau = (carte: Carte, champ: Uint8Array | null): void => void champsEau.set(carte, champ);
 /** Distance à l'eau de chaque case, en mètres entiers, plafonnée à 255. Calculée à la première demande ; null si la carte est sans eau. */
 export function champDistanceEau(carte: Carte): Uint8Array | null {
   let champ = champsEau.get(carte);

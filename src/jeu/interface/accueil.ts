@@ -25,12 +25,13 @@ export interface Gardees {
   avis?: string;
 }
 
-const NOMS: Record<TailleCarte, string> = { petite: 'Petit pays', moyenne: 'Pays moyen', grande: 'Grand pays' };
+const NOMS: Record<TailleCarte, string> = { petite: 'Petit pays', moyenne: 'Pays moyen', grande: 'Grand pays', immense: 'Très grand pays' };
 const cote = (t: TailleCarte): string => `${COTE_CARTE[t].toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0')} m de côté`;
 const PHRASES: Record<TailleCarte, string> = {
   petite: 'Un coin de campagne, vite exploré.',
   moyenne: 'De la place pour un beau domaine, et des lieux à découvrir.',
   grande: 'Un vaste pays à explorer. Il demande quelques secondes de plus à créer.',
+  immense: 'Pour téléphone récent. Tout y est loin : prévois routes et montures. Sa création est un peu plus longue.',
 };
 /** Longueur d'un nom de pays, en caractères. */
 export const NOM_MAX = 30;
@@ -113,7 +114,7 @@ export function montrerAccueil(racine: HTMLElement, o: OptionsAccueil): Promise<
         else creer.click();
       });
       suivre();
-      const tailles = ['petite', 'moyenne', 'grande'] as const;
+      const tailles = ['petite', 'moyenne', 'grande', 'immense'] as const;
       const cartes = tailles.map((t) => entree('taille', 'mini', NOMS[t], `${cote(t)}. ${PHRASES[t]}`, () => {
         taille = t;
         marquer();

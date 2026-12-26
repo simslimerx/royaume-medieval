@@ -47,7 +47,27 @@ export interface Pays {
 }
 
 /** Facteur d'agrandissement des formes : une grande carte a de plus grandes forêts, pas seulement davantage. */
-export const AMPLEUR: Record<TailleCarte, number> = { petite: 1, moyenne: 1.45, grande: 1.9 };
+export const AMPLEUR: Record<TailleCarte, number> = { petite: 1, moyenne: 1.45, grande: 1.9, immense: 2.5 };
+
+type Fourchette = readonly [number, number];
+/** Ce que chaque taille de pays contient. Un nombre seul ne tire rien au hasard : les petits pays en dépendent. */
+interface Reglages {
+  /** Largeur de la chaîne principale, en mètres. */
+  chaine: Fourchette;
+  massifs: number | Fourchette;
+  lacs: number | Fourchette;
+  rayonLac: Fourchette;
+  rivieres: number | Fourchette;
+  /** Demi-largeur des rivières à l'aval, en mètres. */
+  demi: Fourchette;
+}
+const REGLAGES: Record<TailleCarte, Reglages> = {
+  petite: { chaine: [48, 62], massifs: 0, lacs: 1, rayonLac: [20, 28], rivieres: 1, demi: [2.6, 3.8] },
+  moyenne: { chaine: [75, 115], massifs: [0, 2], lacs: [1, 2], rayonLac: [30, 58], rivieres: [1, 3], demi: [3.4, 5.2] },
+  grande: { chaine: [110, 175], massifs: [2, 5], lacs: [2, 4], rayonLac: [38, 105], rivieres: [3, 6], demi: [5, 8] },
+  immense: { chaine: [150, 250], massifs: [9, 16], lacs: [7, 12], rayonLac: [45, 150], rivieres: [9, 15], demi: [6, 10] },
+};
+const combien = (alea: Alea, v: number | Fourchette): number => (typeof v === 'number' ? v : alea.entier(...v));
 export const NIVEAU_MER = 0.05;
 export const SEUIL_MONTAGNE = 0.3;
 
@@ -88,7 +108,7 @@ function tirerCretes(alea: Alea, taille: TailleCarte, dirX: number, dirY: number
     cretes.push(crete);
   };
   // La chaîne principale barre un côté ou un coin du pays, à peu près en travers de sa direction.
-  const large = taille === 'petite' ? alea.entre(48, 62) : taille === 'moyenne' ? alea.entre(75, 115) : alea.entre(110, 175);
+  const large = alea.entre(...REGLAGES[taille].chaine);
   const long = cote * alea.entre(0.35, 0.75);
   const recul = c * alea.entre(0.72, 0.95);
   const travers = alea.entre(-0.35, 0.35) * c;
@@ -97,7 +117,7 @@ function tirerCretes(alea: Alea, taille: TailleCarte, dirX: number, dirY: number
   const uy = sinus(cap);
   marcher(c + dirX * recul + ux * (travers - long / 2), c + dirY * recul + uy * (travers - long / 2), cap, long, large);
   // Des massifs plus modestes ailleurs, loin du centre.
-  const autres = taille === 'petite' ? 0 : taille === 'moyenne' ? alea.entier(0, 2) : alea.entier(2, 5);
+  const autres = combien(alea, REGLAGES[taille].massifs);
   for (let k = 0; k < autres; k++) {
     for (let essai = 0; essai < 12; essai++) {
       const x = alea.entre(0.05, 0.95) * cote;
@@ -183,11 +203,11 @@ export function dessinerPays(graine: number, taille: TailleCarte): Pays {
   let lac: Float32Array | null = null;
   const lacs: Lac[] = [];
   if (eaux.lac) {
-    const nombre = taille === 'petite' ? 1 : taille === 'moyenne' ? alea.entier(1, 2) : alea.entier(2, 4);
-    const [rMin, rMax] = taille === 'petite' ? [20, 28] : taille === 'moyenne' ? [30, 58] : [38, 105];
-    const milieu = (rMin! + rMax!) / 2;
+    const nombre = combien(alea, REGLAGES[taille].lacs);
+    const [rMin, rMax] = REGLAGES[taille].rayonLac;
+    const milieu = (rMin + rMax) / 2;
     for (let k = 0; k < nombre; k++) {
-      const r = k === 0 ? alea.entre(milieu, rMax!) : alea.entre(rMin!, milieu);
+      const r = k === 0 ? alea.entre(milieu, rMax) : alea.entre(rMin, milieu);
       let mieux: Lac | null = null;
       let note = Infinity;
       for (let essai = 0; essai < 60; essai++) {
@@ -414,9 +434,9 @@ function tracerRivieres(alea: Alea, g: number, taille: TailleCarte, t: Terrain):
     }
   }
 
-  const nombre = taille === 'petite' ? 1 : taille === 'moyenne' ? alea.entier(1, 3) : alea.entier(3, 6);
-  const [demiMin, demiMax] = taille === 'petite' ? [2.6, 3.8] : taille === 'moyenne' ? [3.4, 5.2] : [5, 8];
-  const demiAval = alea.entre(demiMin!, demiMax!);
+  const nombre = combien(alea, REGLAGES[taille].rivieres);
+  const [demiMin, demiMax] = REGLAGES[taille].demi;
+  const demiAval = alea.entre(demiMin, demiMax);
   /** Points déjà suivis : par quelle rivière, et à quel endroit de son lit. */
   const suivi = new Map<number, { r: Riviere; k: number }>();
   const sources: { x: number; y: number }[] = [];

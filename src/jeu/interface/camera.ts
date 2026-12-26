@@ -44,7 +44,7 @@ export class CameraJeu {
   /** Échelle à laquelle le terrain entier tient entre les barres. */
   get echelleMin(): number {
     const { marges: m } = this;
-    return borne(Math.min((this.largeur - m.gauche - m.droite) / (this.terrain.largeur + 1), (this.hauteur - m.haut - m.bas) / (this.terrain.hauteur + 1)), this.terrain.largeur > 100 ? 0.2 : 8, ECHELLE_MAX);
+    return borne(Math.min((this.largeur - m.gauche - m.droite) / (this.terrain.largeur + 1), (this.hauteur - m.haut - m.bas) / (this.terrain.hauteur + 1)), this.terrain.largeur > 100 ? 0.1 : 8, ECHELLE_MAX);
   }
 
   /** Partie de la carte que rien ne cache, en pixels. */

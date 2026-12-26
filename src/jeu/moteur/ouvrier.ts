@@ -1,6 +1,6 @@
 import type { Carte, TailleCarte } from '../../carte/contrat';
-import { genererCarte } from '../../carte';
-import type { Gue } from '../../carte/gues';
+import { champDistanceEau, genererCarte } from '../../carte';
+import { type Gue, guesDe } from '../../carte/gues';
 import { type Demande, type Livraison, fabriquer, poserCarte } from './atelier';
 import { EXTERIEUR } from '../../donnees/exterieur';
 import { MOBILIER } from '../../donnees/mobilier';
@@ -9,7 +9,7 @@ import { TUILE_SOL } from './pavage';
 
 /** Ce que l'ouvrier comprend : une demande d'image, la carte à garder sous la main, ou une carte à fabriquer. */
 export type Message = Demande | { type: 'carte'; carte: Carte; gues: readonly Gue[] } | { type: 'generer'; graine: number; taille: TailleCarte } | { type: 'chauffer' };
-export type Reponse = Livraison | 'pret' | { type: 'essai'; ms: number } | { type: 'generee'; carte: Carte };
+export type Reponse = Livraison | 'pret' | { type: 'essai'; ms: number } | { type: 'generee'; carte: Carte; /** Ce que la page devrait sinon calculer elle-même, en se figeant. */ gues: readonly Gue[]; eau: Uint8Array | null };
 
 /** Ouvrier : reçoit des demandes, renvoie des images. Il ne garde que ses propres brouillons. */
 const moi = self as unknown as { onmessage: ((e: MessageEvent<Message>) => void) | null; postMessage(m: Reponse, transferts?: Transferable[]): void };
@@ -67,7 +67,9 @@ moi.onmessage = ({ data }) => {
     genererCarte(1, 'petite');
     moi.postMessage({ type: 'essai', ms: performance.now() - debut });
     const carte = genererCarte(data.graine, data.taille);
-    return moi.postMessage({ type: 'generee', carte }, [carte.sols, carte.eaux, carte.relief, carte.varietes].map((t) => t.buffer as ArrayBuffer));
+    // Ici, le tracé des rivières est encore en mémoire ; la page, elle, devrait redessiner tout le pays pour le retrouver.
+    const [gues, eau] = [guesDe(carte), champDistanceEau(carte)];
+    return moi.postMessage({ type: 'generee', carte, gues, eau }, [carte.sols, carte.eaux, carte.relief, carte.varietes, ...(eau ? [eau] : [])].map((t) => t.buffer as ArrayBuffer));
   }
   let l: Livraison;
   try {

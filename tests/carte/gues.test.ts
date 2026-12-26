@@ -36,7 +36,7 @@ it('les gués ne changent aucun pays, ni en les générant ni en les lisant', ()
 });
 
 describe.each(TAILLES)('gués de la carte %s', (taille) => {
-  const cartes = Array.from({ length: { petite: 40, moyenne: 12, grande: 4 }[taille] }, (_, k) => fabriquer(k * 41 + 3, taille));
+  const cartes = Array.from({ length: { petite: 40, moyenne: 12, grande: 4, immense: 2 }[taille] }, (_, k) => fabriquer(k * 41 + 3, taille));
 
   it('sur une rivière seulement, praticables, les deux têtes au sec', () => {
     let vus = 0;

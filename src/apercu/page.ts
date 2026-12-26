@@ -14,8 +14,8 @@ import { cadreDepart, reperes } from './reperes';
  */
 
 const NOMS_SAISONS: Record<Saison, string> = { printemps: 'Printemps', ete: 'Été', automne: 'Automne', hiver: 'Hiver' };
-const TAILLES: Record<TailleCarte, string> = { petite: 'Petite', moyenne: 'Moyenne', grande: 'Grande' };
-const COTES: Record<TailleCarte, string> = { petite: '200 m', moyenne: '500 m', grande: '1 km' };
+const TAILLES: Record<TailleCarte, string> = { petite: 'Petite', moyenne: 'Moyenne', grande: 'Grande', immense: 'Très grande' };
+const COTES: Record<TailleCarte, string> = { petite: '200 m', moyenne: '500 m', grande: '1 km', immense: '2 km' };
 const GROUPES: Record<Raccourci['groupe'], string> = { village: 'Le village d’essai', reperes: 'Repères', forets: 'Forêts', montagnes: 'Montagnes', lieux: 'Lieux à découvrir' };
 
 function creer<K extends keyof HTMLElementTagNameMap>(balise: K, classe = '', ...enfants: (Node | string)[]): HTMLElementTagNameMap[K] {

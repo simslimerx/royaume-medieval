@@ -62,6 +62,8 @@ function rivieresDe(carte: Carte): readonly Riviere[] {
 }
 /** Évite de refaire le tracé quand on vient de fabriquer la carte. */
 export const retenirRivieres = (carte: Carte, rivieres: readonly Riviere[]): void => void traces.set(carte, rivieres);
+/** Gués déjà cherchés ailleurs : l'ouvrier qui fabrique la carte les donne avec elle, et la page n'a plus rien à redessiner. */
+export const retenirGues = (carte: Carte, liste: readonly Gue[]): void => void gues.set(carte, liste);
 
 /** Tous les gués de la carte, calculés à la première demande. */
 export function guesDe(carte: Carte): readonly Gue[] {

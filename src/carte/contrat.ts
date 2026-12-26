@@ -8,8 +8,8 @@
  */
 
 /** Taille choisie en créant la partie (décision du créateur). */
-export type TailleCarte = 'petite' | 'moyenne' | 'grande';
-export const COTE_CARTE: Record<TailleCarte, number> = { petite: 200, moyenne: 500, grande: 1000 };
+export type TailleCarte = 'petite' | 'moyenne' | 'grande' | 'immense';
+export const COTE_CARTE: Record<TailleCarte, number> = { petite: 200, moyenne: 500, grande: 1000, immense: 2000 };
 /** Côté du terrain de départ, en mètres. */
 export const COTE_DEPART = 40;
 /** Change dès que le générateur ne redonne plus exactement la même carte pour la même graine. */

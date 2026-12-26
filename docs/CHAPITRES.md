@@ -23,7 +23,7 @@ Le projet, chapitre par chapitre. État au 24 décembre 2026.
 
 *Le but : passer d'un terrain de 20 mètres à un vrai pays.*
 
-- **Un pays différent à chaque partie**, en trois tailles : 200, 500 ou 1 000 mètres.
+- **Un pays différent à chaque partie**, en quatre tailles : 200, 500, 1 000 ou 2 000 mètres.
 - **Paysage :** plaines, 5 types de forêt, coteaux, marais, rives, 4 types de montagne, rivières, lacs, océan.
 - **Terrain :** départ de 40 × 40 mètres, agrandi mètre par mètre au pinceau.
 - **Sols et chemins :** plus de routes à part. On peint le sol au pinceau, dehors ou dans une pièce, à main levée ou de point en point ; dehors, un sol peint sert de chemin.

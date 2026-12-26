@@ -4,7 +4,7 @@ import { MoteurSecours } from './secours';
 export type { Diagnostic } from './diagnostic';
 export type { MoteurJeu, OptionsMoteur } from './moteur';
 export { cadrer, echelleCarteEntiere, seuilsVueLointaine, trajet } from './camera';
-export { chargerCarte, generateurPret, preparerOuvriers } from './chargement';
+export { cartePrete, chargerCarte, generateurPret, preparerOuvriers } from './chargement';
 
 /** Crée le moteur du jeu sur un canevas vierge (aucun contexte déjà demandé). Voir GUIDE.md. */
 export function creerMoteur(canvas: HTMLCanvasElement, options: OptionsMoteur = {}): MoteurJeu {

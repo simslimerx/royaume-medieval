@@ -81,6 +81,7 @@ export class MiniCarte {
     const ctx = this.canevas.getContext('2d')!;
     const { decouvert, possede } = etat.carte!;
     const image = new ImageData(new Uint8ClampedArray(this.fond!.image.data), cote, cote);
+    const pixels = image.data;
     const e = cote / carte.cote;
     const c = COTE_CELLULE_BROUILLARD;
     // Part cachée, adoucie d'une cellule à l'autre.
@@ -91,14 +92,25 @@ export class MiniCarte {
     for (let j = 0, o = 0; j < cote; j++) {
       const v = (j + 0.5) / e / c - 0.5;
       const b = Math.floor(v);
+      const fv = v - b;
+      // Les quatre cellules autour du point ne changent que tous les quelques pixels : on ne les relit pas à chacun.
+      let avant = NaN;
+      let [p, r, s, t] = [0, 0, 0, 0];
       for (let i = 0; i < cote; i++, o += 4) {
         const u = (i + 0.5) / e / c - 0.5;
         const a = Math.floor(u);
-        const [fu, fv] = [u - a, v - b];
-        const m = (lire(a, b) * (1 - fu) + lire(a + 1, b) * fu) * (1 - fv) + (lire(a, b + 1) * (1 - fu) + lire(a + 1, b + 1) * fu) * fv;
+        if (a !== avant) {
+          avant = a;
+          [p, r, s, t] = [lire(a, b), lire(a + 1, b), lire(a, b + 1), lire(a + 1, b + 1)];
+        }
+        if (p + r + s + t === 0) continue;
+        const fu = u - a;
+        const m = (p * (1 - fu) + r * fu) * (1 - fv) + (s * (1 - fu) + t * fu) * fv;
         // Opaque dès le milieu d'une cellule cachée : rien ne se devine.
         const voile = Math.min(1, m * 2);
-        if (voile > 0) for (let q = 0; q < 3; q++) image.data[o + q] = image.data[o + q]! * (1 - voile) + PARCHEMIN[q]! * voile;
+        pixels[o] = pixels[o]! * (1 - voile) + PARCHEMIN[0]! * voile;
+        pixels[o + 1] = pixels[o + 1]! * (1 - voile) + PARCHEMIN[1]! * voile;
+        pixels[o + 2] = pixels[o + 2]! * (1 - voile) + PARCHEMIN[2]! * voile;
       }
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);

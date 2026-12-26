@@ -22,7 +22,7 @@ const empreinte = (c: Carte): string => {
   const sauvages = [...sauvagesAutour(c, 0, 0, 200, 200), ...sauvagesAutour(c, x, y, x + COTE_DEPART, y + COTE_DEPART)];
   return h.update(JSON.stringify([c.depart, c.lieux, c.gisements, sauvages])).digest('hex').slice(0, 16);
 };
-const NOMBRE_GRAINES: Record<TailleCarte, number> = { petite: 40, moyenne: 10, grande: 4 };
+const NOMBRE_GRAINES: Record<TailleCarte, number> = { petite: 40, moyenne: 10, grande: 4, immense: 2 };
 const cartes = new Map<TailleCarte, Fabrication[]>();
 /** Les pays d'essai, fabriqués une seule fois. */
 const lot = (taille: TailleCarte): Fabrication[] => {
@@ -184,7 +184,7 @@ describe.each(TAILLES)('carte %s', (taille) => {
   });
 
   it('lieux espacés, bien placés, loin du départ', () => {
-    const [min, max] = { petite: [4, 6], moyenne: [10, 16], grande: [25, 40] }[taille] as [number, number];
+    const [min, max] = { petite: [4, 6], moyenne: [10, 16], grande: [25, 40], immense: [73, 110] }[taille] as [number, number];
     for (const { carte: c } of lot(taille)) {
       expect(c.lieux.length, `graine ${c.graine}`).toBeGreaterThanOrEqual(min);
       expect(c.lieux.length).toBeLessThanOrEqual(max);

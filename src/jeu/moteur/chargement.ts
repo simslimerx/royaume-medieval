@@ -1,15 +1,19 @@
 import { generateur, genererCarte } from '../../carte';
 import type { Carte, Generateur, TailleCarte } from '../../carte/contrat';
+import { retenirGues } from '../../carte/gues';
+import { retenirDistanceEau } from '../../carte/lecture';
 import { embaucher, enService, garder, nombreOuvriers } from './equipe';
 import type { Reponse } from './ouvrier';
 
 /**
- * Fabriquer une grande carte prend de une à cinq secondes : jamais dans la page. Un ouvrier s'en charge, les autres
+ * Fabriquer une grande carte prend de une à dix secondes : jamais dans la page. Un ouvrier s'en charge, les autres
  * s'échauffent ; puis la carte est remise toute prête au modèle par `generateurPret`.
  */
 
 const pretes = new Map<string, Carte>();
 const nom = (graine: number, taille: TailleCarte): string => `${taille}:${graine}`;
+/** Cette carte est-elle déjà en mémoire ? */
+export const cartePrete = (partie: { graine: number; taille: TailleCarte }): boolean => pretes.has(nom(partie.graine, partie.taille));
 /** À appeler dès l'accueil : les ouvriers se préparent pendant que le joueur choisit sa partie. Sans effet s'ils le sont déjà. */
 export function preparerOuvriers(): void {
   try {
@@ -25,7 +29,7 @@ export function preparerOuvriers(): void {
 }
 
 /** Durée d'une carte, comparée à celle d'une petite. */
-const RAPPORT: Record<TailleCarte, number> = { petite: 1, moyenne: 3.2, grande: 9.5 };
+const RAPPORT: Record<TailleCarte, number> = { petite: 1, moyenne: 3.2, grande: 9.5, immense: 20 };
 
 /** Le générateur à donner à `brancherCarte` : il rend sans attendre toute carte déjà chargée. */
 export const generateurPret: Generateur = {
@@ -95,6 +99,8 @@ export function chargerCarte(partie: { graine: number; taille: TailleCarte }, su
         w.postMessage({ type: 'chauffer' });
         for (const q of [...autres, w]) garder(q);
       }
+      retenirGues(data.carte, data.gues);
+      retenirDistanceEau(data.carte, data.eau);
       resoudre(retenir(data.carte));
     };
     w.onerror = () => {

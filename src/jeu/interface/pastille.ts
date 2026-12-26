@@ -9,11 +9,13 @@ export interface Pastille {
   suivre(maintenant: number): void;
 }
 
-/** Côté du dessin du pays demandé au moteur (px) : assez fin pour en montrer un morceau. */
-const COTE_PAYS = 256;
-/** Largeur de pays montrée : cette part, et au moins tant de mètres. */
+/** Côté du dessin du pays demandé au moteur (px) : assez fin pour en montrer un morceau. Au-delà de 1000 m, deux fois plus fin. */
+export const coteDessin = (largeur: number): number => (largeur > 1000 ? 512 : 256);
+/** Largeur de pays montrée : cette part, entre tant et tant de mètres. Plus loin, les lieux se toucheraient. */
 const PART = 0.4;
 const MINI_M = 130;
+const MAXI_M = 400;
+export const largeurMontree = (largeur: number): number => Math.min(largeur, MAXI_M, Math.max(MINI_M, largeur * PART));
 const PAUSE = 500;
 
 export function creerPastille(s: Session, image: (cote: number) => HTMLCanvasElement | null, ouvrir: () => void): Pastille {
@@ -35,12 +37,12 @@ export function creerPastille(s: Session, image: (cote: number) => HTMLCanvasEle
       const { cx, cy } = s.camera.vue;
       const lui = s.promeneur.ou();
       const c = lui ?? { x: cx, y: cy };
-      const montre = Math.min(largeur, Math.max(MINI_M, largeur * PART));
+      const montre = largeurMontree(largeur);
       const e = cote / montre;
       const cle = [Math.round(c.x * e), Math.round(c.y * e), cote, s.partie.version].join();
       const decouvert = etat.carte?.decouvert;
       if (cle === vue && decouvert === brume) return;
-      const fond = image(COTE_PAYS);
+      const fond = image(coteDessin(largeur));
       if (!fond) return;
       [vue, brume] = [cle, decouvert];
       canevas.width = canevas.height = cote;

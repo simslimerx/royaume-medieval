@@ -1,5 +1,5 @@
 import type { EtatJeu } from '../contrat';
-import { chargerCarte, generateurPret } from '../moteur';
+import { cartePrete, chargerCarte, generateurPret } from '../moteur';
 import { climatPour } from '../../carte';
 import { type CollectionPays, type Magasin, type PlanPersonnel, brancherCarte, creerCollectionPays, etatInitial, magasinPartie, magasinPlans, supportsDisponibles } from '../../modele';
 import { type Gardees, NOM_MAX, montrerAccueil, patienter, peindre } from './accueil';
@@ -188,10 +188,21 @@ export async function demarrer(racine: HTMLElement, montree: (app: Application |
       mains.rendre(id);
     }
   };
+  /** Relire un pays demande sa carte : un ouvrier la fabrique d'abord, pour que la page ne se fige pas. */
+  const deplier = async (id: string): Promise<void> => {
+    const f = pays.lister().find((x) => x.id === id);
+    if (f && !cartePrete(f)) await patienter(racine, 'Ton pays se déplie…', (avance) => chargerCarte(f, avance)).catch(() => {});
+  };
   const paysAccueil: Pick<CollectionPays, 'lister' | 'renommer' | 'dupliquer' | 'supprimer'> = {
     lister: pays.lister,
-    renommer: (id, nom) => enMain(id, () => pays.renommer(id, nom)),
-    dupliquer: (id) => enMain(id, () => pays.dupliquer(id)),
+    renommer: async (id, nom) => {
+      await deplier(id);
+      return enMain(id, () => pays.renommer(id, nom));
+    },
+    dupliquer: async (id) => {
+      await deplier(id);
+      return enMain(id, () => pays.dupliquer(id));
+    },
     supprimer: async (id) => {
       const fait = await enMain(id, () => pays.supprimer(id));
       if (fait.ok) await secours.oublier(id);

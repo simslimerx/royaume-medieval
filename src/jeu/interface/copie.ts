@@ -4,7 +4,8 @@ import { insecables } from './mode';
 import { desserrer, serrer } from './compression';
 import { fermerAvec } from './dialogue';
 import { bouton, h } from './dom';
-import { Partie, lireCopie } from './magasin';
+import { Partie, carteDeCopie, lireCopie } from './magasin';
+import { chargerCarte } from '../moteur';
 import { sansLesGens } from './secours';
 
 /** Emporter sa partie sans fichier : un texte à copier, puis à recoller. Tout reste dans la page. */
@@ -79,11 +80,23 @@ export interface Copie {
 export function reprendrePartie(racine: HTMLElement, suite: string, recevoir: (lu: Copie) => void, renoncer: () => void = () => {}): void {
   const champ = h('textarea');
   champ.placeholder = 'Colle ici le texte copié';
+  let occupe = false;
   fenetre(racine, 'Reprendre une partie', 'Colle le texte d’une partie copiée. ' + suite, champ, (fermer, dire) => [
     bouton('', fermer, 'Fermer'),
     bouton('principal', () => void (async () => {
+      if (occupe) return;
       if (!champ.value.trim()) return dire('Colle d’abord le texte de ta partie.');
       const clair = await desserrer(champ.value);
+      // Relire un pays demande sa carte : un ouvrier la fabrique d'abord, sinon la page se fige plusieurs secondes.
+      const pays = clair && carteDeCopie(clair);
+      if (pays) {
+        dire('Ton pays se déplie…');
+        occupe = true;
+        await chargerCarte(pays).catch(() => {});
+        occupe = false;
+        // Fenêtre refermée entre-temps : le joueur a renoncé.
+        if (!champ.isConnected) return;
+      }
       const lu = clair && lireCopie(clair);
       if (!lu) return dire('Ce texte n’est pas une partie entière. Vérifie que tout a été copié.');
       recevoir(lu);

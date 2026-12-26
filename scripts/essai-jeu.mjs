@@ -41,7 +41,7 @@ const terrainEntier = (lire) => lire(() => {
 async function entrer(page, quoi = 'Atelier') {
   await page.waitForSelector('.accueil[data-lu="oui"]', { timeout: 60000 });
   await page.locator(quoi === 'Reprendre' ? '.pays-garde .entree' : '.entree').filter({ has: page.locator('b', { hasText: quoi }) }).first().click();
-  if (quoi !== 'Nouveau pays') await page.waitForFunction(() => window.jeu?.moteur, null, { timeout: 60000 });
+  if (quoi !== 'Nouveau pays' && quoi !== 'Reprendre une partie copiée') await page.waitForFunction(() => window.jeu?.moteur, null, { timeout: 60000 });
 }
 
 /** Crée le pays, puis referme le récit de l'arrivée ; `lire` : le laisser ouvert. */
@@ -841,6 +841,94 @@ async function petitsEcrans() {
     await page.screenshot({ path: join(sortie, `taille-${largeur}.png`) });
     await contexte.close();
   }
+}
+
+/** Le choix de la taille, sur chaque écran : les quatre pays se lisent en entier, se touchent, et « Créer » reste à portée. */
+async function ecranDesTailles() {
+  for (const [l, haut] of [[320, 568], [360, 640], [390, 844], [844, 390], [1366, 768]]) {
+    const contexte = await navigateur.newContext({ viewport: { width: l, height: haut }, deviceScaleFactor: 2, isMobile: l < 1000, hasTouch: l < 1000, locale: 'fr-FR' });
+    const page = await contexte.newPage();
+    derniere = page;
+    page.on('pageerror', (e) => erreurs.push(`tailles ${l}x${haut} : ${e.stack}`));
+    await page.goto(adresse);
+    await entrer(page, 'Nouveau pays');
+    await page.locator('#nom-pays').fill('Essai');
+    const cartes = page.locator('.entree.taille');
+    verifier((await cartes.locator('b').evaluateAll((x) => x.map((b) => b.firstChild.textContent))).join() === 'Petit pays,Pays moyen,Grand pays,Très grand pays', `${l}x${haut} : quatre tailles`);
+    for (let k = 0; k < 4; k++) {
+      await cartes.nth(k).click();
+      const r = await cartes.nth(k).evaluate((e) => { const b = e.getBoundingClientRect(); return { seul: document.querySelectorAll('.entree.taille[aria-pressed="true"]').length === 1 && e.getAttribute('aria-pressed') === 'true', dedans: b.left >= 0 && b.right <= innerWidth + 0.5, coupe: e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1 }; });
+      verifier(r.seul && r.dedans && !r.coupe, `${l}x${haut}, taille ${k + 1} : ${JSON.stringify(r)}`);
+    }
+    verifier(/téléphone récent/.test(await cartes.nth(3).innerText()), 'le très grand pays prévient');
+    await page.screenshot({ path: join(sortie, `tailles-${l}x${haut}.png`) });
+    await page.locator('.creer').scrollIntoViewIfNeeded();
+    verifier(await page.locator('.creer').evaluate((e) => { const b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight + 0.5 && e.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)); }), `${l}x${haut} : « Créer » se touche`);
+    await contexte.close();
+  }
+  console.log('Quatre tailles de pays, lisibles sur cinq écrans.');
+}
+
+/** Un pays de 2000 m, sur un petit téléphone : créé, vu en entier, rouvert, copié, recollé. */
+async function tresGrandPays() {
+  const contexte = await navigateur.newContext({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'fr-FR' });
+  const page = await contexte.newPage();
+  derniere = page;
+  page.on('console', (m) => m.type() === 'error' && erreurs.push(`très grand pays : ${m.text()}`));
+  page.on('pageerror', (e) => erreurs.push(`très grand pays : ${e.stack}`));
+  const lire = (f, a) => page.evaluate(f, a);
+  const photo = async (nom) => {
+    await page.waitForFunction(() => !window.jeu?.moteur || window.jeu.moteur.pret(), null, { timeout: 60000 });
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: join(sortie, `tres-grand-${nom}.png`) });
+  };
+  await page.goto(`${adresse}#graine=42`);
+  await entrer(page, 'Nouveau pays');
+  await page.locator('#nom-pays').fill('Grandes Terres');
+  await page.locator('.entree.taille').filter({ hasText: 'Très grand pays' }).click();
+  await creerPays(page);
+  verifier((await lire(() => window.jeu.session.partie.etat.terrain.largeur)) === 2000, 'un pays de 2000 m');
+  await photo('arrivee');
+  // Sur un écran si étroit, le panneau de la caravane pousse le terrain vers le haut, quelle que soit la taille du pays : seule sa largeur se vérifie.
+  const large = await lire(() => { const { camera: c, partie } = window.jeu.session; const l = partie.etat.carte.possede.lignes.find((x) => x.length); return [c.versEcran({ x: l[0], y: 0 }).x, c.versEcran({ x: l[1], y: 0 }).x]; });
+  verifier(large[0] >= 0 && large[1] <= 360 && large[1] - large[0] > 250, `à l’arrivée, on voit son terrain d’un bord à l’autre (${large.map(Math.round)})`);
+  // Reculer à fond : le pays tient tout entier entre les barres.
+  await lire(() => { const { camera: c } = window.jeu.session; c.zoomer({ x: 180, y: 370 }, 0.001); });
+  const jeux = await lire(() => { const { camera: c } = window.jeu.session; const [a, b, z] = [c.versEcran({ x: 0, y: 0 }), c.versEcran({ x: 2000, y: 2000 }), c.zone]; return [a.x - z.x0, a.y - z.y0, z.x1 - b.x, z.y1 - b.y]; });
+  verifier(Math.min(...jeux) > -0.5, `le pays entier tient à l’écran (${jeux.map(Math.round)})`);
+  await photo('de-loin');
+  await page.locator('.petite-carte').click();
+  await photo('tiroir-carte');
+  await lire(() => window.jeu.session.ouvrir(null));
+  const memoire = () => lire(() => { const e = window.jeu.session.partie.etat; return JSON.stringify([e.carte.taille, e.carte.graine, e.carte.possede.lignes.length, e.carte.possede.lignes, e.simulation.personnes.map((p) => p.id)]); });
+  const [quand, texte] = [await memoire(), await lire(() => window.jeu.session.partie.instantane())];
+  await lire(() => window.jeu.session.partie.finir());
+  await page.waitForTimeout(400);
+  await page.reload();
+  await page.waitForSelector('.accueil[data-lu="oui"]');
+  verifier(/Très grand pays · /.test(await page.locator('.pays-garde').first().innerText()), 'la liste dit « Très grand pays »');
+  // Copier avant de l'avoir ouvert : sa carte n'est pas encore en mémoire.
+  await page.locator('.pays-garde .options').first().click();
+  await page.locator('.dialogue button', { hasText: 'Faire une copie' }).click();
+  await page.locator('.pays-garde b', { hasText: 'Grandes Terres (copie)' }).waitFor({ timeout: 60000 });
+  await photo('mes-pays');
+  await page.locator('.pays-garde').filter({ has: page.getByText('Grandes Terres', { exact: true }) }).locator('.entree').click();
+  await page.waitForFunction(() => window.jeu?.moteur, null, { timeout: 60000 });
+  verifier((await memoire()) === quand, 'le pays revient après rechargement');
+  await contexte.close();
+  // Le texte copié, recollé sur un autre appareil.
+  const autre = await navigateur.newContext({ viewport: VUES.portrait, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'fr-FR' });
+  const la = await autre.newPage();
+  derniere = la;
+  la.on('pageerror', (e) => erreurs.push(`très grand pays recollé : ${e.stack}`));
+  await la.goto(adresse);
+  await entrer(la, 'Reprendre une partie copiée');
+  await la.locator('.dialogue textarea').fill(texte);
+  await la.locator('.dialogue .principal').click();
+  await la.waitForFunction(() => window.jeu?.moteur, null, { timeout: 90000 });
+  verifier(await la.evaluate(() => { const { partie } = window.jeu.session; return partie.nom === 'Grandes Terres' && partie.etat.terrain.largeur === 2000; }), 'le pays recollé garde son nom et sa taille');
+  await autre.close();
+  console.log('Très grand pays : créé, vu en entier, rouvert, copié et recollé.');
 }
 
 /** Dans un cadre isolé sans stockage : la partie se copie, puis se reprend dans une page neuve. */
@@ -5081,8 +5169,10 @@ try {
   if (!options.vue || options.vue === 'personnage') for (const v of ['portrait', 'paysage', 'ordinateur']) await personnage(v);
   if (!options.vue || options.vue === 'recolte') for (const v of ['portrait', 'paysage', 'ordinateur']) await recolte(v);
   for (const [nom, jouer] of [['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['etages', etages], ['foyer', foyer]]) if (!options.vue || options.vue === nom) for (const v of ['portrait', 'paysage', 'ordinateur']) await jouer(v);
+  if (!options.vue || options.vue === 'tailles') await ecranDesTailles();
   if (options.vue === 'tailles') await petitsEcrans();
   if (!options.vue || options.vue === 'carte') for (const v of ['portrait', 'paysage', 'ordinateur']) await pays(v);
+  if (!options.vue || options.vue === 'carte') await tresGrandPays();
   if (options.vue === 'emporter') await emporter();
   if (!options.vue || options.vue === 'familles') for (const v of ['portrait', 'paysage', 'ordinateur']) await familles(v);
   if (!SPECIALES.includes(options.vue)) await mesurer();

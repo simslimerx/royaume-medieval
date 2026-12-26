@@ -4,7 +4,7 @@ import { distanceDepart, sauvagesDuBloc, type Carte, type Sauvage, type TailleCa
 import { EXTERIEUR } from '../../src/donnees/exterieur';
 import { ROCHERS } from '../../src/donnees/nature';
 
-export const TAILLES: readonly TailleCarte[] = ['petite', 'moyenne', 'grande'];
+export const TAILLES: readonly TailleCarte[] = ['petite', 'moyenne', 'grande', 'immense'];
 export const S = (nom: (typeof SOLS)[number]): number => SOLS.indexOf(nom);
 
 export function sauvagesAutour(carte: Carte, x0: number, y0: number, x1: number, y1: number): Sauvage[] {

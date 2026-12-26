@@ -92,7 +92,7 @@ export class Chantier {
   /** Donne la carte à chaque ouvrier : ses tuiles se peignent chez eux. */
   poserCarte(carte: Carte): void {
     this.carte = carte;
-    // Cherchés une fois (30 à 45 ms), puis donnés tout faits : la page en a besoin de toute façon pour les trajets.
+    // Arrivés avec la carte (voir `chargerCarte`), puis redonnés tout faits. La page en a besoin aussi, pour les trajets.
     const gues = (this.gues = guesDe(carte));
     for (const { w } of this.ouvriers) w.postMessage({ type: 'carte', carte, gues });
     if (this.local) poserCarte(carte, gues);

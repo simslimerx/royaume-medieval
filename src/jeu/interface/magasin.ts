@@ -1,3 +1,4 @@
+import { COTE_CARTE, type TailleCarte } from '../../carte/contrat';
 import type { EtatJeu, Horloge } from '../contrat';
 import {
   type Historique, type Magasin, type PlanPersonnel, annuler, creerHistorique, deserialiser, deserialiserPlans, enregistrerPlan, etatInitial, mettreEnMurs, passerLeTemps, peutAnnuler, peutRefaire,
@@ -249,6 +250,18 @@ export function unirPlans(miens: readonly PlanPersonnel[], siens: readonly PlanP
 export function lireCopie(texte: string): ReturnType<typeof lireInstantane> {
   const net = texte.trim();
   return lireInstantane(net) ?? lireInstantane({ partie: net });
+}
+
+/** Le pays dont parle un texte copié, sans rien vérifier d'autre : de quoi fabriquer sa carte avant de le relire. */
+export function carteDeCopie(texte: string): { graine: number; taille: TailleCarte } | null {
+  try {
+    const b = JSON.parse(texte) as { partie?: unknown; carte?: unknown } | null;
+    const c = ((typeof b?.partie === 'string' ? JSON.parse(b.partie) : b) as { carte?: { graine?: unknown; taille?: unknown } | null } | null)?.carte;
+    if (typeof c?.graine !== 'number' || !Number.isFinite(c.graine) || typeof c.taille !== 'string' || !Object.hasOwn(COTE_CARTE, c.taille)) return null;
+    return { graine: c.graine, taille: c.taille as TailleCarte };
+  } catch {
+    return null;
+  }
 }
 
 /** Relit un instantané ; null s'il ne contient pas de partie lisible. `nom` : absent des copies d'avant, et de l'Atelier. */
