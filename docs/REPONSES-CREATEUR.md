@@ -201,7 +201,7 @@
 7. Amendes : dans la bourse du joueur, une fois noble.
 8. Injustice voulue : possible, et la réputation en souffre.
 9. Nouveau chapitre dans une partie en cours : tout s'ajoute sans rien perdre — « on fait le maximum pour éviter d'avoir des impacts ».
-10. Dire « chapitre 4 » au joueur : sans objet (compris : le jeu grandit sans annoncer de numéro de chapitre).
+10. Dire « chapitre 4 » au joueur : non, le jeu grandit sans annoncer de numéro de chapitre (réponse a, confirmée).
 11. « Quoi de neuf » : seulement dans le Menu.
 12. Pas de bouton « Envoyer une remarque » : on continue par message.
 13. La nuit : les employés dorment, sauf s'il y a de la lumière et un travail urgent.
