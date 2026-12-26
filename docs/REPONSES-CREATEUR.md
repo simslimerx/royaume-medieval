@@ -269,3 +269,11 @@
 - Filons de la mine : ÉPUISABLES mais plus généreux, et BEAUCOUP plus généreux en bas. Un coup de pioche donne toujours 1 ; c'est le filon qui dure plus longtemps.
 - Mine finie : on peut FAIRE EFFONDRER une entrée (et ses galeries) quand elle est épuisée, puis en ouvrir une nouvelle à côté pour continuer d'explorer la montagne. La roche effondrée REDEVIENT NEUVE, avec de NOUVEAUX minerais (nouveau tirage) : la montagne ne s'épuise donc jamais vraiment.
 - Minerai par poche, validé (« oui c'est bon ») : étage −1 charbon et fer, 60 par poche (environ 6 jours pour un mineur seul, à dix par jour) ; −2 cuivre, étain, plomb, 120 ; −3 argent, 300 ; −4 or, 800 ; −5 lapis-lazuli, émeraude, diamant, 2 000. Les minerais communs se retrouvent plus bas dans des poches de la taille de l'étage. Mithril et runite : poches très rares en −4 et −5, toujours éteints. Premier jet, à ajuster en jouant (veiller à ce que la mine ne devienne pas le seul chemin vers la fortune).
+
+## Six questions de la conception du premier lot du chapitre 4 (26 décembre)
+- Un coup de pioche donne 1 morceau de MINERAI BRUT, à fondre ou à tailler (3 pour une barre de fer, 12 pour une pépite d'or, 23 pour un diamant).
+- Briques : cuites EN MEULE, comme le charbon, avec les tuiles et la chaux (tuilier et chaufournier).
+- Eau pour un débutant loin de la rivière : un PETIT PUITS DE FORTUNE, en pierre et en bois, faisable seul en deux jours et demi.
+- Métiers sans ouvrage dans ce lot : visibles EN GRISÉ, personne ne se présente avant que leur ouvrage existe.
+- Or et diamants déjà placés par la carte au premier étage : on garde SEULEMENT CEUX DÉJÀ TROUVÉS ; les autres descendent aux étages du fond.
+- Fanion et couleurs : plus tard, avec les familles.
