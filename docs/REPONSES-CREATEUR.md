@@ -212,3 +212,17 @@
 18. Barre du haut : TOUTES les jauges toujours visibles.
 19. Alertes : une à la fois, la plus urgente, avec un compteur.
 20. Mode sombre : le joueur choisit lui-même, comme aujourd'hui.
+
+## Niveaux à l'écran et familles (26 décembre, suite)
+- Barre vers le niveau suivant : les pièces qu'il manque.
+- « Ton avoir » : détaillé par grandes familles (maisons, meubles, terres, bêtes, réserves, pièces).
+- Avoir sous le seuil : une alerte dit pourquoi et combien il manque.
+- Rang refusé : le suzerain le repropose une fois par an.
+- Demandes de terre : une famille à la fois.
+- Avant d'accepter une famille : on voit son métier, son caractère, sa fortune, son nombre de personnes.
+- Une famille peut demander à s'agrandir ou à changer de parcelle.
+- Renvoyer une famille : oui, avec un délai, et la réputation baisse.
+- Métier d'une famille : selon son GOÛT (même si le métier existe déjà).
+- Deux familles du même métier : elles se partagent les clients, les prix baissent.
+- Commandes à un artisan : selon le RANG du joueur — paysan, sa commande attend son tour ; haute noblesse, elle passe en premier.
+- Les familles ont leurs propres réserves.
