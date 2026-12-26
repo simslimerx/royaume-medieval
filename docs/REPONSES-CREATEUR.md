@@ -235,4 +235,9 @@
 - À ×5, quand quelque chose demande une décision, le jeu repasse à ×1 et le dit.
 - Annonces importantes (famille qui demande une terre, affaire à trancher) : quelqu'un vient voir le joueur, avec une alerte.
 - Faire attendre : la personne repart après quelques jours.
-- Ordre du chapitre 4 : les trente niveaux et les rangs, PUIS la soif et les métiers nouveaux, puis le reste (familles, mariage, chasse).
+- Ordre du chapitre 4 : les trente niveaux et les rangs, PUIS les étages sous la montagne (option A, en priorité), puis la soif et les métiers nouveaux, puis le reste (familles, mariage, chasse).
+
+## Plusieurs niveaux sous la montagne (26 décembre)
+- Trois façons montrées en maquette (docs/maquettes/niveaux/) : A un sélecteur d'étage, B des galeries en pente, C une coupe de côté.
+- Choix du créateur : la A, le SÉLECTEUR D'ÉTAGE (flèches haut et bas, étages 0, −1, −2, −3 ; l'étage du dessus en très pâle ; des échelles relient les niveaux ; le non-creusé reste noir). « Tu pourras immédiatement le déplacer dans le chapitre 4, en priorité. »
+- Proposé par Fable, non tranché : ouvrir la coupe de côté (C) en touchant le numéro de l'étage.
