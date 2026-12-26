@@ -39,7 +39,7 @@ Le créateur a nommé « paysan libre, bourgeoisie, noblesse ». Ces trois mots 
 
 ### Les six rangs
 
-*« Condition d'entrée » : il faut la richesse **et** la condition. En italique, la façon dont le rang est donné.*
+*« Condition d'entrée » : il faut la richesse **et** la condition (décidé par le créateur). En italique, la façon dont le rang est donné.*
 
 | Rang | Niveaux | Richesse d'entrée | Condition d'entrée | Droits nouveaux | Revenu nouveau | Devoirs | Chapitre |
 |---|---|---:|---|---|---|---|---|
@@ -72,7 +72,7 @@ Avec une seule échelle, on traverse la bourgeoisie avant la noblesse, et l'arge
 
 1. **La fortune ne suffit jamais pour changer de rang.** On n'entre dans la noblesse qu'avec des **terres**, des **gens** et l'**accord du suzerain**. Un marchand couvert d'or, sans terre ni familles, reste bourgeois.
 2. **Le chemin existait vraiment.** Des bourgeois ont acheté des fiefs et reçu des lettres d'anoblissement. C'est l'histoire que raconte le jeu.
-3. **On peut rester où l'on est.** Changer de rang se **propose**, il ne s'impose pas. Un joueur peut rester **Patricien** toute la partie et devenir le plus riche du pays.
+3. **On peut rester où l'on est.** Changer de rang se **propose**, il ne s'impose pas : le créateur l'a décidé, c'est un choix, et l'on peut accepter plus tard. Un joueur peut rester **Patricien** toute la partie et devenir le plus riche du pays.
 
 **Bourgeois et immensément riche, que perd-on ?** Rien de ce qui se pose. Son avoir continue de monter, et les meubles, murs et toits s'ouvrent selon cet **avoir**, pas selon le rang : il peut avoir un palais de marbre. Il lui manque seulement les droits des nobles : fortifier, juger, avoir des vassaux. S'il accepte un jour, il rattrape ses niveaux un par un, **un par saison**, pour que chacun ait son moment.
 
@@ -259,7 +259,7 @@ C'est aussi là que le mithril et la runite trouveraient leur place, si le créa
 
 ### Les étages et l'impôt
 
-**Ajouter un étage.** Les étages sont prévus au chapitre 5, donc à partir du niveau 14. Aucun ne dépend du rang : seulement de la richesse, et de murs assez solides.
+**Ajouter un étage : niveaux PROVISOIRES.** Le créateur en décidera au chapitre 5, quand les étages arriveront (« Je te dirai au chapitre 5 »). En attendant, ma proposition, qui sert aussi à placer les étages dans les fiches :
 
 | Niveau | Ce que l'on ajoute à sa maison | Condition proposée |
 |---:|---|---|
@@ -280,7 +280,7 @@ C'est aussi là que le mithril et la runite trouveraient leur place, si le créa
 | 5. Petite noblesse | Taille (21), banalités (22), amendes (23) | 23, 26, 29, 32 et 35 |
 | 6. Haute noblesse | Redevances des vassaux (26), droits de foire (27), péages (28) | Autant que la terre en porte |
 
-**Chasser.** C'est décidé par le créateur : la chasse se répartit « en fonction des équipements et des bêtes ». Voir juste après.
+**Chasser.** C'est décidé par le créateur : la chasse se répartit « en fonction des équipements et des bêtes », et elle arrive **tout entière au chapitre 4**, avec les niveaux. Voir juste après.
 
 ### La chasse
 
@@ -954,9 +954,9 @@ Entre parenthèses, le niveau où chaque chose s'ouvre. Tout s'ajoute à ce qui 
 | 5. Petite noblesse | « sculpté et doré » (22), « doré et serti de pierres » (25) | (les mêmes) | Damier de pierre (21), Carreaux émaillés à motifs (22), Parquet à panneaux (23), Dalles polies à cabochons (24), marbre (25) | de tuiles vernissées (22), de plomb (24), de cuivre vert-de-gris (25) | Fenêtre en saillie (22), Vitrail (24), Porte à ferrures dorées (25) | Deuxième puis troisième étage, bibliothèque, galerie |
 | 6. Haute noblesse | (les mêmes) | de marbre (27) | Parquet marqueté (26), Marbre de couleurs (27), Parquet à filets d’or (28), Mosaïque de lapis-lazuli (29) | d’ardoise et d’or (29) | (les mêmes) | Palais autour d’une cour, grande salle |
 
-**Les étages** arrivent au chapitre 5, à partir du niveau 14 : voir la partie 2 bis.
+**Les étages** se décideront au chapitre 5 avec le créateur ; leurs niveaux sont provisoires (partie 2 bis).
 
-**La règle proposée : trois marches d'avance.** Ce qui avait un ancien niveau de 1 à 3 n'est jamais interdit. Pour le reste, on peut commander tout ce qui va jusqu'à trois niveaux au-dessus de son avoir. Au-delà, la chose se montre dans le menu avec son niveau, pour donner envie. Un cadeau ou un objet trouvé se pose toujours.
+**La règle, décidée par le créateur : le niveau verrouille les objets plus riches, avec trois niveaux d'avance.** On peut commander tout ce qui va jusqu'à trois niveaux au-dessus du sien, d'après son avoir. Le reste se voit **grisé** dans le menu, avec son niveau, pour donner envie. Ce qui sert à vivre (ancien niveau de 1 à 3, cultures, plats, outils, bêtes) n'est jamais verrouillé. Un cadeau ou un objet trouvé se pose toujours.
 
 ### Selon le rang
 
@@ -1041,6 +1041,9 @@ Le petit menu pose la question au moment du remplacement, avec ce que chaque cho
 | 7 · Le royaume | 26 à 30 | 209 à 273 | Toute la Haute noblesse, puis le roi |
 
 - **Recalé sur les revenus inchangés.** Un rang nouveau s'ouvre presque à chaque chapitre, et le chapitre 3 correspond tout juste au premier rang.
+- **La chasse entière vient au chapitre 4.** Son équipement n'est pas verrouillé par le niveau : qui a la matière et l'artisan peut l'avoir. Seules la garenne, la forêt réservée et la chasse à courre attendent leur rang.
+- **Les étages** se décideront au chapitre 5.
+- **Les morceaux du chapitre 3 s'allument dans tous les pays**, anciens compris (décidé par le créateur).
 - **Rien n'est changé au chapitre 3.** Un joueur qui y reste longtemps peut atteindre la richesse d'un paysan libre, mais les familles et leur loyer n'arrivent qu'au chapitre 4 : le rang et sa lettre seront donnés à ce moment-là, selon ce que le joueur aura déjà fait. On n'annonce jamais un droit qui n'existe pas encore.
 - **Donjon au chapitre 6, grand château au 7.** Le chapitre 6 garde son sens : maison forte, tour, donjon.
 - **À corriger ailleurs, si le créateur est d'accord :** `docs/CHAPITRES.md` parle encore de vingt niveaux, d'une ancienne liste de rangs, et met le roi au chapitre 6 et le mariage au chapitre 5.
@@ -1120,13 +1123,13 @@ Celles qui portent « TRANCHÉ » ou « REPORTÉ » n'attendent plus de réponse
 |---:|---|---|---|
 | 1 | La découpe des rangs ? | A. Six rangs de cinq · B. Trois rangs de dix · C. Cinq rangs de six, sans les gens de métier | **A** |
 | 2 | Les noms des niveaux ? | A. Un nom par niveau (Fermier, Négociant, Baron…) · B. Rang et degré (« Paysan libre aisé ») · C. A pour le joueur, B pour les familles | **C** |
-| 3 | Pour changer de rang ? | A. La richesse et une condition visible · B. La richesse seule | **A** : c'est ce qui rend la noblesse méritée |
-| 4 | Peut-on refuser un rang et rester bourgeois ? | A. Oui, sans rien perdre d'autre que les droits des nobles · B. Non, on monte toujours | **A** |
+| 3 | Pour changer de rang ? | **TRANCHÉ PAR LE CRÉATEUR :** la richesse et une condition visible | Fait : partie 1 |
+| 4 | Peut-on refuser un rang et rester bourgeois ? | **TRANCHÉ PAR LE CRÉATEUR : oui, c'est un choix.** On peut accepter plus tard | Fait : partie 1 |
 | 5 | Quelle durée, et quels seuils ? | **TRANCHÉ PAR LE CRÉATEUR : réglage A**, seuils **doublés**, et doublés encore à partir du niveau 26 | Fait |
 | 6 | Le réglage des impôts ? | A. Un seul pour tous : léger, moyen, lourd · B. Un par impôt | **A** |
 | 7 | Comment compter la nourriture ? | A. La moitié pour ce qui se garde, rien pour le frais · B. Rien du tout · C. Tout, à sa valeur du jour | **A** |
 | 8 | Quand l'avoir baisse, quand perd-on un niveau ? | A. Après une saison entière sous le seuil, en étant prévenu · B. Tout de suite · C. Jamais | **A**, et jamais son rang |
-| 9 | Le niveau interdit-il les objets plus riches ? | A. Oui, sauf ce qui avait un ancien niveau de 1 à 3, et avec trois marches d'avance · B. Oui, strictement · C. Non, simple conseil | **A** |
+| 9 | Le niveau interdit-il les objets plus riches ? | **TRANCHÉ PAR LE CRÉATEUR : oui, avec trois niveaux d'avance.** Ce qui sert à vivre reste libre | Fait : partie 6 |
 | 10 | La limite de terre par rang ? | A. Une limite, large · B. Pas de limite, mais plus cher au-delà · C. Rien | **A**, sans toucher aux terres déjà acquises |
 | 11 | Le roi ? | A. À part, au bout du chapitre 7 · B. Au bout du chapitre 6, comme écrit aujourd'hui dans `CHAPITRES.md` | **A** |
 | 12 | Les revenus montent-ils avec les seuils ? | **TRANCHÉ PAR LE CRÉATEUR : non, les revenus restent** (273 ans, 582 h à ×3) | Fait |
@@ -1138,7 +1141,7 @@ Celles qui portent « TRANCHÉ » ou « REPORTÉ » n'attendent plus de réponse
 | 18 | Y a-t-il de la chasse ? | **TRANCHÉ PAR LE CRÉATEUR : oui**, selon l'équipement et la bête | Fait : partie 2 bis |
 | 19 | Qui peut chasser les grandes bêtes ? | A. Qui a l'équipement, à tout rang · B. Avant le rang 5, il faut en plus une lettre du suzerain | **A** : plus simple, et fidèle à ta phrase |
 | 20 | Des bêtes dangereuses ? | **TRANCHÉ PAR LE CRÉATEUR : oui**, sanglier, loup et ours peuvent blesser, sans rien de sanglant | Fait : partie 2 bis |
-| 21 | À quels niveaux les étages ? | A. Grenier au 14, premier étage au 15, cave au 16, deuxième au 21, troisième au 25 · B. Plus tôt, dès le rang 2 | **A** : les étages sont prévus au chapitre 5 |
+| 21 | À quels niveaux les étages ? | **REPORTÉ AU CHAPITRE 5** : « Je te dirai au chapitre 5 » | Les niveaux 14, 15, 16, 21 et 25 sont provisoires |
 | 22 | Le personnage vieillit : que fait-on ? | **REPORTÉ AU CHAPITRE 4** par le créateur, avec ses détails | Ma proposition (partie 4) sert de point de départ |
 | 23 | Aller plus vite quand tout va bien ? | **TRANCHÉ PAR LE CRÉATEUR : « Rien de plus. »** On garde ×1, ×2, ×3 et ×5 | Fait |
 | 24 | Que devient l'ancien meuble quand on le remplace ? | **TRANCHÉ PAR LE CRÉATEUR :** le joueur choisit de le démonter ou de le déplacer ailleurs | Fait : partie 7 |
@@ -1161,7 +1164,7 @@ Dans l'ordre, par petits morceaux. Réponds **oui**, **non** ou **plus tard** à
 | 7 bis | **La succession** : âge, mariage, enfants, héritier, histoire de la famille. *Contenu à décider avec le créateur* | L'aventure continue après une vie. Indispensable avec huit générations | 7 | 4 | |
 | 7 ter | **La chasse, première partie** : fronde, filet, arc, chien, affût. *À écrire :* bêtes qui fuient, réservoir de gibier, menu « Chasser ». *À dessiner :* perdrix, faisan, chevreuil, les équipements, trois ou quatre poses | De la viande autrement, et une raison d'aller en forêt | Pêche et collets allumés | 4 | |
 | 8 | **Rang 3, Gens de métier** : chef-d'œuvre, premier atelier, apprentis, moulin et four | Fabriquer mieux, et du pain pour tous | 7 | 4 | |
-| 8 bis | **La chasse, seconde partie** : arc long, épieux, cor, meute. *À écrire :* battue à plusieurs, blessure et repos, fourrures. *À dessiner :* loup, ours, meute, quatre trophées | Le grand frisson, à plusieurs, et des trophées au mur | 7 ter | 5 | |
+| 8 bis | **La chasse, seconde partie** : arc long, épieux, cor, meute. *À écrire :* battue à plusieurs, blessure et repos, fourrures. *À dessiner :* loup, ours, meute, quatre trophées | Le grand frisson, à plusieurs, et des trophées au mur | 7 ter | 4 | |
 | 9 | **Rang 4, Bourgeoisie** : halle, marché et sa taxe, caravanes, église, conseil | Un vrai bourg, un jour de marché animé | 8, villes voisines | 5 | |
 | 10 | **Rang 5, Petite noblesse** : hommage, tour et donjon, justice, taille, fiefs et vassaux, mur du bourg, faucon | Le grand chantier du jeu, étape par étape | 9, étages | 6 | |
 | 11 | **Rang 6, Haute noblesse** : château, salle du trésor, foires, péages, redevances, cour et ses objets, chasse à courre | Tout un pays qui vit autour de lui | 10 | 7 | |
