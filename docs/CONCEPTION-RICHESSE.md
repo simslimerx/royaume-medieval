@@ -270,7 +270,7 @@ C'est aussi là que le mithril et la runite trouveraient leur place, si le créa
 | 21 | Le **deuxième étage** | Murs de pierre ou de brique |
 | 25 | Le **troisième étage**, et la galerie à colonnes | Murs de pierre de taille ou de marbre |
 
-**Lever l'impôt.** Le **droit** vient avec le rang ; chaque niveau l'élargit. **Chaque impôt a son propre réglage** (décidé par le créateur) : léger, moyen ou lourd. Voir la partie 5.
+**Lever l'impôt.** Le **droit** vient avec le rang ; chaque niveau l'élargit. **Chaque impôt a son propre taux, libre, de 0 à 100 %**, sans plafond (décidé par le créateur). Voir la partie 5.
 
 | Rang | Impôts, et niveau où chacun commence | Familles que l'on peut loger |
 |---|---|---|
@@ -734,7 +734,9 @@ Tout ce qui **dure** compte en entier. Tout ce qui **s'use** compte selon son é
 | 6. Haute noblesse | 22 500 à 37 500 | 50 000 | Tout ce qui précède : 30 000 ; redevances de 6 vassaux : 15 000 ; péages et foires : 5 000 | Oui, avec de la marge |
 
 - **La courbe ne demande qu'environ les trois quarts de ce qu'un rang peut rapporter.** Une mauvaise récolte ou un joueur tranquille y ont leur place. **Un joueur très appliqué ira plus vite**, d'un quart à un tiers.
-- **Tous les impôts réunis ne dépassent jamais un quart de ce que gagne une famille.** Le travail et les ateliers font le reste : gouverner ne remplace pas bâtir.
+- **Ces revenus supposent des taux modérés** (un poids de 10 à 20 % par famille), que l'on peut garder longtemps. Les impôts font alors entre un dixième et deux cinquièmes du total ; le travail et les ateliers font le reste.
+- **Avec des taux libres, le rythme dépend du joueur.** Un maître dur monte plus vite au début : au rang 2, passer de 10 à 25 % ajoute environ 800 pièces par an. S'il va plus loin, il gagne une ou deux saisons, puis perd ses familles, leurs achats, et la condition du rang suivant (3, 8, 12 ou 20 familles). Un maître doux touche moins au début, mais son village grandit et ses taxes de marché avec lui.
+- **Les seuils et les durées de référence ne changent pas** : 273 ans, à taux modérés.
 
 **Ce que change l'avoir total :**
 
@@ -904,7 +906,7 @@ De 915 500 à 2 135 500 pièces, il y a **1 220 000 pièces d'un coup** : plus q
 
 ### Le marchand ambulant
 
-Aujourd'hui, sept sommes d'argent décident des meubles qu'il apporte. **Proposition plus simple :** il apporte des meubles pris entre deux niveaux sous celui du joueur et trois niveaux au-dessus, d'après la répartition de la partie 2 bis. Ses étals changent ainsi à chaque marche, jusqu'au niveau 25. Au-delà, il n'a plus de meuble nouveau : il apporte des garnitures de prestige, et les objets de cour se commandent aux artisans.
+Aujourd'hui, sept sommes d'argent décident des meubles qu'il apporte. **Proposition plus simple :** il apporte des meubles pris entre deux niveaux sous celui du joueur et trois niveaux au-dessus (jamais davantage), d'après la répartition de la partie 2 bis. Ses étals changent ainsi à chaque marche, jusqu'au niveau 25. Au-delà, il n'a plus de meuble nouveau : il apporte des garnitures de prestige, et les objets de cour se commandent aux artisans.
 
 **Attention à l'ordre des travaux :** si l'on compte l'arrivée (7 500) en gardant les sept sommes d'aujourd'hui, il apporterait des meubles de l'ancien niveau 5 dès sa première visite. Les deux changements doivent se faire ensemble. Et **sa bourse de 120 pièces devient trop petite** dès le rang 2 : elle devrait grandir avec le village, ou laisser la place au marché (rang 4) et aux villes voisines.
 
@@ -912,48 +914,76 @@ Aujourd'hui, sept sommes d'argent décident des meubles qu'il apporte. **Proposi
 
 ## 5. Les droits, un par un
 
-### Les impôts : un réglage par impôt
+### Les impôts : un taux libre par impôt, de 0 à 100 %
 
-**Décision du créateur : « Un réglage par impôt. »** Chaque impôt a ses trois positions, **léger, moyen, lourd**, et un nouvel impôt commence toujours sur **moyen**.
+**Décision du créateur :** chaque impôt se règle par « un **pourcentage** que nous pouvons mettre, soit de **0 à 100** », et « que les impôts ne soient **pas limités** sur le revenu des familles établies ». Il n'y a donc **aucun plafond** : le jeu montre les conséquences, il n'interdit rien.
 
-| Position | Ce qui est versé | Effet sur l'estime |
+**De quoi chaque taux est-il le pourcentage ?**
+
+| Impôt | Le taux porte sur… | Qui paie | Taux de départ proposé |
+|---|---|---|---:|
+| **Loyer et cens** | Le revenu de la famille logée chez toi, ou installée sur ta terre | Cette famille | 10 % |
+| **Taxe de marché** | Les ventes faites au marché | Celui qui vend | 5 % |
+| **Taille** | Le revenu de chaque foyer | Tous les foyers | 5 % |
+| **Banalités** | La valeur de ce qu'on moud, cuit ou presse chez toi | Celui qui s'en sert | 10 % |
+| **Droits de foire** | Les ventes faites à la foire | Les marchands | 5 % |
+| **Péage** | La valeur de ce qui passe sur le pont ou la route | Ceux qui passent | 5 % |
+| **Redevances des vassaux** | Le revenu de leur fief | Chaque vassal | 10 % |
+
+- **Régler :** un curseur qui avance de 5 en 5, et deux boutons − et + pour ajuster de 1 en 1.
+- **Verser :** à la fin de chaque saison, pour que l'effet d'un changement se voie vite.
+- **Les taux s'ajoutent.** Loyer à 60 % et taille à 60 %, c'est 120 % du revenu demandé. C'est permis. Une famille ne peut pourtant donner que les pièces **qu'elle a** : elle vide sa bourse, et le reste n'est jamais versé. Ce n'est pas un plafond, c'est que l'argent ne s'invente pas.
+
+**La page « Impôts »** : une ligne par impôt que l'on a le droit de lever, et rien d'autre. Par exemple, chez un châtelain de 29 familles (chiffres supposés) :
+
+| Impôt | Taux | Rapporte par an, à ce taux | Ce qu'en pensent les familles | Estime |
+|---|---:|---:|---|:-:|
+| Loyer et cens | 7 % | 2 840 | « C'est honnête. » | = |
+| Taxe de marché | 15 % | 3 750 | « Les marchands râlent. » | ↓ |
+| Taille | 5 % | 2 030 | « On n'y pense pas. » | ↑ |
+| Banalités | 10 % | 2 900 | « Le moulin marche bien. » | = |
+| **En tout** | | **11 520** | **Poids : 19 % de ce que gagne une famille — supportable** | **=** |
+
+- **Pendant que l'on glisse le curseur**, tout se recalcule avant de valider : « Taille à 20 % : + 6 090 pièces par an. Poids : 34 %, **lourd**. Tes familles ne mettront plus rien de côté. »
+- **« Rapporte par an »** suppose que tout le monde reste. Quand des familles risquent de partir, la page l'écrit à côté : « … mais 8 familles pensent à partir. »
+- **« Faire grâce »** reste : un bouton annule tous les impôts des familles pour la saison. On perd un revenu, on gagne beaucoup d'estime.
+
+**Trois mots pour s'y retrouver.** Le jeu les calcule pour chaque famille, d'après ce qu'elle gagne et ce qu'il lui faut pour vivre. Les pourcentages sont des ordres de grandeur, pour une famille ordinaire.
+
+| Poids total sur la famille | Le jeu écrit | Ce qui se passe |
 |---|---|---|
-| **Léger** | La moitié | L'estime monte un peu ; de nouvelles familles viennent plus volontiers |
-| **Moyen** | La part normale | Rien ne bouge |
-| **Lourd** | Une fois et demie | L'estime baisse à chaque saison ; ceux qui paient se plaignent, puis partent, après avoir prévenu |
+| **0 %** | « Libre d'impôt » | L'estime monte vite. Les familles prospèrent, achètent, embellissent leur maison, et font vivre le marché. De nouvelles arrivent. Toi, tu ne touches rien. |
+| Jusqu'à **25 %** environ | **Supportable** | Elles vivent bien et mettent un peu de côté. Plus c'est bas, plus leur maison évolue et plus l'estime monte. |
+| De **25 à 40 %** environ | **Lourd** | Elles vivent, sans plus. Leur maison n'évolue plus, elles n'achètent plus chez les autres. L'estime baisse à chaque saison. Les premières partent au bout d'un an ou deux. |
+| **Au-delà de 40 %** environ | **Insoutenable** | Elles ne peuvent plus vivre et s'appauvrissent : leur niveau baisse, la maison se dégrade. Elles préviennent dans la saison, et partent à la suivante. |
+| **100 %** | **Insoutenable** | **Tout le monde est parti en une ou deux saisons.** |
 
-**Les effets s'ajoutent.** Un impôt lourd et un léger se compensent à peu près. Trois lourds à la fois vident un village.
+- **Plus le taux est haut, plus l'estime tombe vite** : un peu à 30 %, beaucoup à 60 %, d'un coup à 100 %.
+- **On est toujours prévenu.** « Les Martin ne tiendront pas l'hiver à ce taux. » Baisser à temps, ou faire grâce, peut les retenir.
+- **Une estime perdue revient lentement.** Des maisons vides le restent des années : personne ne s'installe chez un maître réputé dur.
+- **Une famille qui part emporte ses économies**, son métier, et compte en moins pour les conditions de rang.
+- **Les gens de passage et les vassaux** réagissent aussi : péage ou taxe trop hauts, les marchands prennent une autre route ; redevance trop haute, le vassal traîne, puis retire son hommage.
 
-**Ce que voit le joueur :** une page « Impôts », avec **une ligne par impôt qu'il a le droit de lever**, et rien d'autre. Par exemple, chez un châtelain de 29 familles (chiffres supposés) :
+**Est-ce un vrai choix, ou une machine à pièces ?** Voici ce que donnent six familles gagnant 900 pièces chacune, sur cinq ans (calcul simple, sur des chiffres supposés) :
 
-| Impôt | Qui paie | Réglage | Rapporte par an | Estime |
-|---|---|---|---:|---|
-| Loyer et cens | Les familles | Léger · **Moyen** · Lourd | 2 900 | = |
-| Taxe de marché | Les marchands | Léger · Moyen · **Lourd** | 3 750 | ↓ |
-| Taille | Les familles aisées | **Léger** · Moyen · Lourd | 2 050 | ↑ |
-| Banalités | Les familles | Léger · **Moyen** · Lourd | 2 900 | = |
-| **En tout** | | | **11 600** | **=** |
-| *Poids sur une famille ordinaire* | | | *19 % de son gain, 25 % au plus* | |
+| Taux total | La première année | Sur cinq ans, environ | Le village après cinq ans |
+|---:|---:|---:|---|
+| 0 % | 0 | 0 | Plus riche, de nouvelles familles, une estime au plus haut |
+| 10 % | 540 | 2 700, et davantage si les familles s'enrichissent | Il grandit |
+| 25 % | 1 350 | 6 700 | Il tient, sans grandir |
+| 40 % | 2 160 | 4 700 | Une famille ou deux restent |
+| 100 % | 1 350 à 2 700, puis plus rien | 1 350 à 2 700 | Vide, et l'estime est au plus bas |
 
-Toucher un réglage montre l'effet **avant** de valider : « Taille moyenne : + 2 000 pièces par an, l'estime ne montera plus. »
-
-**Le plafond : jamais plus d'un quart de ce que gagne une famille.** Il porte sur le **total** de ce que verse chaque famille, tous impôts réunis : loyer ou cens (l'un ou l'autre, jamais les deux), taille, banalités, et sa part de la taxe de marché si elle tient un étal.
-
-- **Quand plusieurs impôts sont au plus haut**, leur total dépasserait le quart. Le jeu les **réduit alors tous dans la même proportion**, pour cette famille-là. Exemple : elle gagne 1 400 pièces et devrait en verser 500 ; elle n'en verse que 350, et chaque impôt est réduit de trois dixièmes.
-- **L'écran le dit :** « Tes gens sont au plus haut : alourdir encore ne rapporterait rien, et les fâcherait. »
-- **L'estime, elle, baisse quand même** : on en veut à qui demande trop, même s'il ne reçoit pas tout.
-- **Hors du plafond :** ce que paient les gens de passage (péages, foires, marchands de loin) et les redevances des vassaux. S'ils sont trop lourds, les marchands prennent une autre route et les vassaux envoient moins.
-
-En disette, un bouton **« Faire grâce »** annule tous les impôts des familles pour la saison : on perd un revenu, on gagne beaucoup d'estime.
+**Serrer fort rapporte donc vite, et une seule fois. Rester modéré rapporte longtemps.** Entre les deux, chacun trouve son style : seigneur aimé, seigneur ferme, ou seigneur craint. Il faudra essayer en jeu et régler ces chiffres, pour qu'aucun taux ne soit la réponse évidente.
 
 | Revenu | Rang | Ce que c'était vraiment | Comment il se joue |
 |---|---|---|---|
-| **Loyer et cens** | 2 | Le cens : une petite somme fixe, chaque année, pour une terre tenue d'un autre. Le loyer : le prix d'une maison louée. | Une fois par an, après la moisson, chaque famille vient verser sa part. |
-| **Commandes et part du meunier** | 3 | Le meunier gardait une petite part du grain moulu. | Pas un impôt, donc pas de réglage dans la page : les familles viennent si le travail est bon et le prix juste. |
+| **Loyer et cens** | 2 | Le cens : une petite somme fixe, chaque année, pour une terre tenue d'un autre. Le loyer : le prix d'une maison louée. | À la fin de chaque saison, chaque famille vient verser sa part. |
+| **Commandes et part du meunier** | 3 | Le meunier gardait une petite part du grain moulu. | Pas un impôt, donc pas de taux dans la page : les familles viennent si le travail est bon et le prix juste. |
 | **Taxe de marché** | 4 | Un droit sur les étals et les ventes. | Un jour par semaine. Plus il y a d'étals, plus elle rapporte ; trop lourde, les marchands vont ailleurs. |
 | **Banalités** | 5 | L'obligation de se servir du moulin, du four ou du pressoir du seigneur, contre une part. | Moulin et four doivent marcher : en panne, ils ne rapportent rien et fâchent tout le monde. |
-| **Taille et amendes** | 5 | Un impôt direct levé par le seigneur. | Une fois par an, selon la richesse de chaque famille : les plus pauvres ne paient rien. |
-| **Redevances des vassaux** | 6 | En vrai, un vassal devait surtout service et conseil, et une aide en argent à quelques occasions. Le jeu en fait un envoi régulier. | Chaque vassal envoie sa part une fois par an, s'il est content de toi. |
+| **Taille et amendes** | 5 | Un impôt direct levé par le seigneur. | À la fin de chaque saison, un pourcentage du revenu de chaque foyer. Les amendes, elles, viennent des jugements, sans taux. |
+| **Redevances des vassaux** | 6 | En vrai, un vassal devait surtout service et conseil, et une aide en argent à quelques occasions. Le jeu en fait un envoi régulier. | Chaque vassal envoie sa part à chaque saison, tant qu'il est content de toi. |
 | **Péages et foires** | 6 | Un droit de passage sur un pont ou une route ; des taxes pendant la foire. | Le pont doit être en bon état. Les gens du pays passent sans payer. |
 
 **La dîme** n'est pas dans la liste : elle allait à l'**Église**, pas au seigneur. Dans le jeu, elle nourrit le curé et les pauvres.
@@ -1005,7 +1035,29 @@ Entre parenthèses, le niveau où chaque chose s'ouvre. Tout s'ajoute à ce qui 
 
 **Les étages** se décideront au chapitre 5 avec le créateur ; leurs niveaux sont provisoires (partie 2 bis).
 
-**La règle, décidée par le créateur : le niveau verrouille les objets plus riches, avec trois niveaux d'avance.** On peut commander tout ce qui va jusqu'à trois niveaux au-dessus du sien, d'après son avoir. Le reste se voit **grisé** dans le menu, avec son niveau, pour donner envie. Ce qui sert à vivre (ancien niveau de 1 à 3, cultures, plats, outils, bêtes) n'est jamais verrouillé. Un cadeau ou un objet trouvé se pose toujours.
+### Ce que l'on voit, ce que l'on peut poser
+
+**Une seule règle, décidée par le créateur : trois niveaux d'écart.** « Nous ne voyons pas les meubles trois niveaux supérieurs de richesse. Ils seront visibles que lorsque nous avons un écart de 3 et moins. »
+
+| Niveau du meuble, comparé au tien | On le voit ? | On peut le poser ? |
+|---|---|---|
+| En dessous, égal, ou jusqu'à **3 niveaux au-dessus** | Oui | Oui, si l'on a l'argent, les matériaux et le métier |
+| **Plus de 3 niveaux au-dessus** | **Non, nulle part** : ni menu, ni catalogue du jeu, ni marchand | Non |
+
+Il n'y a donc **ni cadenas, ni ligne grisée**. Exemple : au niveau 8, on voit les meubles jusqu'au niveau 11. Ceux du niveau 12 apparaissent en passant au niveau 9.
+
+- **Meubles, finitions et garnitures : la même règle.** Une finition trop riche ne se propose pas dans « Améliorer ».
+- **Murs, sols, toits, portes, fenêtres et objets du dehors : la même règle aussi.** C'est ma proposition, pour n'avoir qu'une règle à retenir ; le créateur n'a parlé que des meubles.
+- **Toujours visible et libre, à tout niveau :** ce qui sert à vivre, c'est-à-dire ce qui avait un ancien niveau de 1 à 3, et les cultures, plats, outils, bêtes, portails et ponts.
+- **Toujours visible aussi :** un objet que l'on possède déjà ou que l'on a reçu, même bien plus riche. Il se pose et se déplace. Si l'on redescend d'un niveau, il ne disparaît pas.
+- **Le catalogue du jeu**, trié par niveau, s'arrête à son niveau **+ 3**. Le niveau suivant s'y ajoute à chaque marche.
+- **L'Atelier**, le mode libre, montre tout.
+
+**Garder l'envie d'avancer sans montrer la suite :**
+
+- **L'écran « Mon rang »** annonce la marche d'après avec un **nombre**, sans nom ni image : « Ensuite, **Laboureur** : cinq nouveaux meubles à découvrir. »
+- **La fête du niveau** les dévoile. À chaque marche, ce sont les choses situées trois niveaux plus haut qui apparaissent, une à une, avec leur dessin.
+- **Ce que l'on aperçoit chez les autres** donne aussi des idées : la maison d'une famille plus riche, un cadeau, un visiteur bien vêtu.
 
 ### Selon le rang
 
@@ -1036,7 +1088,7 @@ Presque tous les bâtiments de ce tableau, à partir du rang 2, sont **à créer
 
 Toucher la ligne ouvre l'échelle, placée sur soi : quatre ou cinq marches visibles, on défile vers le haut ou le bas. Les six rangs y sont des bandes de couleur.
 
-- **Un niveau franchi :** une petite annonce qui ne bloque rien. « Te voilà **Laboureur**. Tu peux avoir un lit sculpté, une table en bois, des murs de pierre. »
+- **Un niveau franchi :** une petite fête, qui ne bloque rien, et montre ce qui vient d'apparaître : « Te voilà **Laboureur**. Regarde ce que tu peux avoir : une armoire, un four double… »
 - **Un rang franchi :** un vrai moment (partie 1), avec la liste des droits nouveaux et un bouton « Plus tard ».
 
 ### « La fortune permet, seule la dépense fait évoluer la maison »
@@ -1134,7 +1186,7 @@ Aujourd'hui, le calcul compte déjà la maison de la caravane, son lit et les 30
 | Le niveau de chaque chose : environ 340 fiches (meubles, ressources, matériaux, ouvertures, dehors) | `src/donnees/meubles.ts`, `ressources.ts`, `materiaux.ts`, `ouvertures.ts`, `mobilier.ts`, `exterieur.ts`, `finitions.ts`, `legendes.ts` |
 | Le calcul | `src/simulation/mobilier.ts` (`richesseDe`, `niveauDuMarchand`) |
 | Les paliers de matériaux | `src/donnees/richesse.ts` : inchangé si l'on garde les neuf paliers |
-| Les menus de meubles et le catalogue | `src/jeu/interface/meubler/`, `tiroirs/`, `catalogue.ts`, `src/catalogue/` (les filtres restent par palier : trente boutons ne tiendraient pas sur un téléphone) |
+| Les menus de meubles et le catalogue | `src/jeu/interface/meubler/`, `tiroirs/`, `catalogue.ts`, `src/catalogue/` (trié par niveau, jusqu'à son niveau + 3 ; les filtres se font par rang, trente boutons ne tiendraient pas sur un téléphone) |
 | La page Royaume, les lettres, la terre | `src/jeu/interface/royaume/`, `src/simulation/visites.ts`, `src/modele/prix-terrain.ts` |
 | Les rangs et leurs droits | Un fichier de données et un fichier de règles, à créer |
 | Les tenues | `src/rendu/personnages/roles.ts` : 60 rôles, dont chevalier, bourgmestre, dame, noble et seigneur. Il manque écuyer, comte, duc, roi. |
@@ -1166,7 +1218,7 @@ Aujourd'hui, le calcul compte déjà la maison de la caravane, son lit et les 30
 
 ## 9. Questions pour le créateur
 
-Celles qui portent « TRANCHÉ » ou « REPORTÉ » n'attendent plus de réponse ; elles restent ici pour mémoire. **Il n'y a plus de question ouverte pour l'instant.**
+Celles qui portent « TRANCHÉ » ou « REPORTÉ » n'attendent plus de réponse ; elles restent ici pour mémoire. **Une seule question reste ouverte : la 25.**
 
 | N° | Question | Choix | Recommandation |
 |---:|---|---|---|
@@ -1175,10 +1227,10 @@ Celles qui portent « TRANCHÉ » ou « REPORTÉ » n'attendent plus de réponse
 | 3 | Pour changer de rang ? | **TRANCHÉ PAR LE CRÉATEUR :** la richesse et une condition visible | Fait : partie 1 |
 | 4 | Peut-on refuser un rang et rester bourgeois ? | **TRANCHÉ PAR LE CRÉATEUR : oui, c'est un choix.** On peut accepter plus tard | Fait : partie 1 |
 | 5 | Quelle durée, et quels seuils ? | **TRANCHÉ PAR LE CRÉATEUR : réglage A**, seuils **doublés**, et doublés encore à partir du niveau 26 | Fait |
-| 6 | Le réglage des impôts ? | **TRANCHÉ PAR LE CRÉATEUR : un réglage par impôt** | Fait : partie 5 |
+| 6 | Le réglage des impôts ? | **TRANCHÉ PAR LE CRÉATEUR : un taux libre par impôt, de 0 à 100 %, sans plafond** | Fait : partie 5 |
 | 7 | Comment compter la nourriture ? | **TRANCHÉ PAR LE CRÉATEUR : la moitié pour ce qui se garde, rien pour le frais** | Fait : partie 3 |
 | 8 | Quand l'avoir baisse, quand perd-on un niveau ? | **TRANCHÉ PAR LE CRÉATEUR : après une saison entière sous le seuil.** Jamais son rang | Fait : partie 7 |
-| 9 | Le niveau interdit-il les objets plus riches ? | **TRANCHÉ PAR LE CRÉATEUR : oui, avec trois niveaux d'avance.** Ce qui sert à vivre reste libre | Fait : partie 6 |
+| 9 | Voit-on, et peut-on poser, des objets plus riches que son niveau ? | **TRANCHÉ PAR LE CRÉATEUR : oui, jusqu'à trois niveaux au-dessus. Au-delà, on ne les voit pas du tout.** Ce qui sert à vivre reste visible et libre | Fait : partie 6 |
 | 10 | La limite de terre par rang ? | **TRANCHÉ PAR LE CRÉATEUR : non, aucune limite** | Fait. Les surfaces demandées pour entrer dans un rang restent |
 | 11 | Le roi ? | **REPORTÉ AU CHAPITRE 7** : « Je te dirai au chapitre 7 » | Le roi n'est ici qu'une possibilité |
 | 12 | Les revenus montent-ils avec les seuils ? | **TRANCHÉ PAR LE CRÉATEUR : non, les revenus restent** (273 ans, 582 h à ×3) | Fait |
@@ -1194,6 +1246,7 @@ Celles qui portent « TRANCHÉ » ou « REPORTÉ » n'attendent plus de réponse
 | 22 | Le personnage vieillit : que fait-on ? | **REPORTÉ AU CHAPITRE 4** par le créateur, avec ses détails | Ma proposition (partie 4) sert de point de départ |
 | 23 | Aller plus vite quand tout va bien ? | **TRANCHÉ PAR LE CRÉATEUR : « Rien de plus. »** On garde ×1, ×2, ×3 et ×5 | Fait |
 | 24 | Que devient l'ancien meuble quand on le remplace ? | **TRANCHÉ PAR LE CRÉATEUR :** le joueur choisit de le démonter ou de le déplacer ailleurs | Fait : partie 7 |
+| 25 | La règle des trois niveaux vaut-elle aussi pour les murs, sols, toits et objets du dehors ? | A. Oui, une seule règle pour tout · B. Non, seulement les meubles ; le reste se voit toujours | **A** : plus simple à retenir |
 
 ---
 
