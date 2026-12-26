@@ -105,3 +105,6 @@
 - La soif : au chapitre 4.
 - Le petit feu rare qui abîme un toit de chaume : avec l'usure, dans la grosse version.
 - La météo utile (pluie, orage, neige) : tout au chapitre 4.
+
+## Sur les maquettes (26 décembre)
+- Page Impôts : chaque impôt se règle par un POURCENTAGE de 0 à 100, et non par léger / moyen / lourd. Les impôts ne sont PAS limités par le revenu des familles établies (plus de plafond).
