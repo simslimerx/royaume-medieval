@@ -277,3 +277,4 @@
 - Métiers sans ouvrage dans ce lot : visibles EN GRISÉ, personne ne se présente avant que leur ouvrage existe.
 - Or et diamants déjà placés par la carte au premier étage : on garde SEULEMENT CEUX DÉJÀ TROUVÉS ; les autres descendent aux étages du fond.
 - Fanion et couleurs : plus tard, avec les familles.
+- Ateliers qui transforment (aujourd'hui presque rien ne se fabrique chez soi) : ordre validé (« garde ton ordre »). Premier lot du chapitre 4 : la meule (charbon de bois, briques, tuiles, chaux) et les fours à minerai, qui servent de modèle (un atelier, une matière qui entre, un produit qui sort, mieux avec le bon métier). Avec les familles : pain et moulin, bière, tissu, poterie. Avec la chasse et l'élevage : cuir, laine, fromage. Au chapitre 5 : vin, verre.
