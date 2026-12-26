@@ -6,28 +6,31 @@ import { type Cran, LIGNE } from './roulette';
 import { imageRessource } from './royaume/images';
 import type { Session } from './session';
 
-/** Dessine le petit menu d'Agir (`roulette.ts`) : un titre mince, puis une ligne par action, son icône à gauche. */
+/** Dessine le petit menu d'Agir (`roulette.ts`) : un titre mince avec Détails et Fermer, une ligne par travail, une rangée de gestes. Même gabarit que le menu des meubles (`meubler/`). */
 export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLElement; suivre(): void } {
   const r = s.roulette;
   const titre = h('b', '');
   const sous = h('span', '');
-  const tete = h('p', 'tete-crans', titre, sous);
+  const marque = h('span', 'marque-crans');
+  const boutons = h('div', 'boutons-crans');
+  const tete = h('div', 'tete-crans', h('p', '', titre, sous), marque, boutons);
   const liste = h('div', 'crans');
   liste.setAttribute('role', 'menu');
   const fenetre = h('div', 'fenetre-crans', liste);
   const curseur = h('i', 'curseur-crans');
-  const element = h('div', 'roulette', tete, fenetre, curseur);
+  const gestes = h('div', 'actions-meuble');
+  const element = h('div', 'roulette', tete, fenetre, gestes, curseur);
   element.hidden = true;
   const crayon = h('canvas').getContext('2d');
   if (crayon) r.mesurer = (texte, petit) => {
-    crayon.font = `${petit ? '400 12px' : '600 15px'} ${getComputedStyle(element).fontFamily || 'sans-serif'}`;
+    crayon.font = `${petit ? '600 11px' : '600 13.5px'} ${getComputedStyle(element).fontFamily || 'sans-serif'}`;
     return crayon.measureText(texte).width;
   };
   let vu = -1;
   let signature = '';
   /** Les lignes viennent de changer sous le doigt : ce toucher-là visait l'ancienne. */
   let changee = -Infinity;
-  let lignes: { b: HTMLButtonElement; nom: HTMLElement; detail: HTMLElement; part: HTMLElement; jauge: HTMLElement }[] = [];
+  let lignes: { b: HTMLButtonElement; nom: HTMLElement; note: HTMLElement; part: HTMLElement; jauge: HTMLElement }[] = [];
   // Trop long et resté ouvert, il se tire directement.
   let tire: { id: number; y: number; depuis: number; bouge: boolean } | null = null;
   fenetre.addEventListener('pointerdown', (e) => { tire = { id: e.pointerId, y: e.clientY, depuis: r.defil, bouge: false }; });
@@ -41,7 +44,7 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
   });
   let vientDeTirer = false;
   for (const nom of ['pointerup', 'pointercancel'] as const) fenetre.addEventListener(nom, () => {
-    vientDeTirer = !!tire?.bouge && r.crans.length > r.place.lignes;
+    vientDeTirer = !!tire?.bouge && r.crans.filter((c) => c.ou === 'ligne').length > r.place.lignes;
     tire = null;
   });
   element.addEventListener('wheel', (e) => {
@@ -52,18 +55,18 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
 
   const faire = (c: Cran): HTMLElement => {
     const nom = h('b', '');
-    const detail = h('span', '');
+    const note = h('span', 'etat-cran');
     const part = h('i', '');
     const jauge = h('span', 'jauge-recolte', part);
-    const b = bouton('cran', () => {
+    const b = bouton(c.ou === 'ligne' ? 'cran' : c.ou === 'geste' ? 'cran action-meuble' : 'cran titre-cran', () => {
       if (vientDeTirer) return void (vientDeTirer = false);
       if (performance.now() - changee > 350) r.lancer(c.id);
-    }, c.donne ? imageRessource(peintre, c.donne) : icone(c.icone), h('span', 'mots-cran', nom, detail), jauge);
+    }, c.donne ? imageRessource(peintre, c.donne) : icone(c.icone), ...(c.ou === 'titre' ? [] : [nom]), ...(c.ou === 'ligne' ? [note, jauge] : []));
     b.setAttribute('role', 'menuitem');
     b.dataset.cran = c.id;
     // La souris vise en passant.
     b.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && r.visee?.id !== c.id) r.viserId(c.id); });
-    lignes.push({ b, nom, detail, part, jauge });
+    lignes.push({ b, nom, note, part, jauge });
     return b;
   };
   return {
@@ -79,6 +82,9 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
       const { place, crans, index } = r;
       titre.textContent = r.titre;
       sous.textContent = insecables(r.sous);
+      marque.textContent = r.marque;
+      fenetre.style.height = `${place.lignes * LIGNE}px`;
+      gestes.hidden = !place.gestes;
       tete.style.height = `${place.tete}px`;
       const sig = crans.map((c) => `${c.id}|${c.donne ?? ''}`).join();
       if (sig !== signature) {
@@ -86,14 +92,18 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
         signature = sig;
         peintre.oublier(liste);
         lignes = [];
-        liste.replaceChildren(...crans.map(faire));
+        const faits = crans.map((c) => [c.ou, faire(c)] as const);
+        for (const [ou, dans] of [['ligne', liste], ['geste', gestes], ['titre', boutons]] as const) dans.replaceChildren(...faits.filter(([x]) => x === ou).map(([, b]) => b));
       }
       crans.forEach((c, i) => {
         const x = lignes[i]!;
-        x.nom.textContent = c.nom;
-        x.detail.textContent = insecables(c.detail);
-        // L'effet se lit sur la ligne visée ; un refus dit toujours pourquoi.
-        x.detail.hidden = !c.detail || (i !== index && c.sorte !== 'refusee');
+        x.nom.textContent = c.bref;
+        x.note.textContent = c.note;
+        x.note.className = `etat-cran${c.sorte === 'refusee' ? ' manque' : ''}`;
+        // La voix, et la souris qui s'arrête, ont le nom entier et l'effet.
+        const dit = `${c.nom}${c.detail ? ` : ${insecables(c.detail)}` : ''}`;
+        x.b.setAttribute('aria-label', dit);
+        x.b.title = dit;
         x.b.dataset.sorte = c.sorte;
         x.b.classList.toggle('vise', i === index);
         x.jauge.hidden = c.avancement === undefined;
@@ -102,7 +112,7 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
       Object.assign(element.style, { left: `${place.x}px`, top: `${place.y}px`, width: `${place.l}px`, height: `${place.h}px` });
       element.classList.toggle('dehors', r.dehors);
       liste.style.transform = `translateY(${-r.defil}px)`;
-      const total = crans.length * LIGNE;
+      const total = crans.filter((c) => c.ou === 'ligne').length * LIGNE;
       const vue = place.lignes * LIGNE;
       curseur.hidden = total <= vue;
       Object.assign(curseur.style, { height: `${(vue * vue) / total - 6}px`, top: `${place.tete + 3 + (r.defil * vue) / total}px` });

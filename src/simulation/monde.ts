@@ -38,8 +38,8 @@ export interface Monde {
   budget: number;
   /** Champs cultivés au début du pas : on évite de les piétiner. */
   labours: Labours;
-  /** Maisons déjà chauffées pendant ce pas. */
-  feux: Map<string, boolean>;
+  /** Maisons déjà chauffées pendant ce pas : 0 sans feu, 1 et plus selon la cheminée. */
+  feux: Map<string, number>;
 }
 
 /** Les climats déjà lus : chacun regarde son champ et demande dans combien de jours il gèle, plusieurs fois par minute. */

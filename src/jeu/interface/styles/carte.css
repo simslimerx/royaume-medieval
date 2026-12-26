@@ -117,26 +117,38 @@
   .charge :is(li, .piece-charge) .icone { grid-row: auto; }
   .annonces:has(~ .invite.debuts:not([hidden])) { display: none; }
 }
-/* Le petit menu d'Agir : serré, près du doigt, tout visible d'un coup. */
-.roulette { position: absolute; z-index: 4; border: 1px solid var(--trait); border-radius: 12px; background: var(--carte); box-shadow: 0 5px 18px rgb(20 10 8 / 0.42); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; box-sizing: border-box; }
-.roulette[hidden] { display: none; }
-.tete-crans { display: flex; flex-direction: column; justify-content: center; margin: 0; padding: 0 12px; border-bottom: 1px solid var(--trait); }
-.tete-crans > b { flex: none; font: 700 15px/20px var(--serif); color: var(--titre); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.tete-crans > span { font-size: 12px; line-height: 15px; max-height: 30px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.tete-crans > span:empty { display: none; }
+/* Le petit menu d'Agir : une liste dense, une icône et un mot par ligne ; même gabarit que celui des meubles. */
+.roulette { position: absolute; z-index: 4; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); box-shadow: 0 4px 14px rgb(20 10 8 / 0.42); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; box-sizing: border-box; }
+.roulette[hidden], .roulette [hidden] { display: none; }
+.tete-crans { display: flex; align-items: center; margin: 0; padding: 0 0 0 10px; border-bottom: 1px solid var(--trait); box-sizing: border-box; }
+.tete-crans > p { flex: 1; min-width: 0; margin: 0; }
+.tete-crans > p > :is(b, span) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tete-crans b { font: 700 14.5px/18px var(--serif); color: var(--titre); }
+.tete-crans > p > span { font-size: 11px; line-height: 13px; color: var(--encre-douce); }
+.tete-crans > p > span:empty, .marque-crans:empty { display: none; }
+.marque-crans { flex: none; padding-left: 8px; font-size: 11px; font-weight: 600; color: var(--encre-douce); }
+.boutons-crans { flex: none; display: flex; }
 .fenetre-crans { overflow: hidden; }
-.cran { position: relative; display: flex; align-items: center; gap: 9px; width: 100%; height: 44px; padding: 0 12px 0 10px; text-align: left; }
-.cran + .cran { border-top: 1px solid color-mix(in srgb, var(--trait) 45%, transparent); }
-.cran > :is(canvas, .icone, .sans-image) { flex: none; width: 24px; height: 24px; }
-.cran > .icone { width: 21px; height: 21px; margin: 0 1.5px; color: var(--encre-douce); }
-.mots-cran { flex: 1; min-width: 0; line-height: 1.2; }
-.mots-cran > b { display: block; font-size: 15px; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.mots-cran > span { font-size: 11.5px; line-height: 12.5px; max-height: 25px; overflow: hidden; color: var(--encre-douce); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.mots-cran > span[hidden] { display: none; }
-.cran.vise { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
-.cran > .jauge-recolte { position: absolute; left: 43px; right: 12px; bottom: 3px; margin: 0; height: 3px; }
-.cran[data-sorte='refusee'] > :is(canvas, .icone), .cran[data-sorte='refusee'] b { opacity: 0.5; filter: grayscale(1); }
-.roulette.dehors .fenetre-crans { opacity: 0.35; }
+.cran { position: relative; display: flex; align-items: center; box-sizing: border-box; }
+.roulette .cran:not(.action-meuble, .titre-cran) { gap: 7px; width: 100%; height: 40px; padding: 0 8px 0 7px; text-align: left; }
+.roulette .titre-cran { justify-content: center; width: 38px; height: 36px; }
+.titre-cran .icone { width: 16px; height: 16px; color: var(--encre-douce); }
+.cran + .cran:not(.action-meuble, .titre-cran) { border-top: 1px solid color-mix(in srgb, var(--trait) 45%, transparent); }
+.roulette .cran:not(.action-meuble, .titre-cran) > :is(canvas, .icone, .sans-image) { flex: none; width: 22px; height: 22px; }
+.roulette .cran:not(.action-meuble, .titre-cran) > .icone { width: 18px; height: 18px; margin: 0 2px; color: var(--encre-douce); }
+.roulette .cran:not(.action-meuble) > b { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13.5px; font-weight: 600; line-height: 1.2; }
+.roulette .action-meuble { flex-direction: column; justify-content: center; height: 42px; }
+.roulette .action-meuble > b { font: inherit; }
+.roulette .etat-cran.manque { color: var(--accent); }
+.petit-menu .cran { width: 100%; }
+@media (orientation: landscape) { .meubler .carte > .prix-carte.prix-carte { white-space: normal; } }
+@media (orientation: portrait) and (max-height: 700px) { .meubler .carte > .prix-carte.prix-carte { font-size: 10.5px; letter-spacing: -0.03em; } }
+.cran.vise { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.cran.vise:not(.action-meuble, .titre-cran) { box-shadow: inset 3px 0 0 var(--accent); }
+.roulette .fenetre-crans + .actions-meuble { border-top: 1px solid var(--trait); }
+.cran > .jauge-recolte { position: absolute; left: 34px; right: 8px; bottom: 2px; margin: 0; height: 2px; }
+.cran[data-sorte='refusee'] > :is(canvas, .icone, b) { opacity: 0.5; filter: grayscale(1); }
+.roulette.dehors :is(.fenetre-crans, .actions-meuble) { opacity: 0.35; }
 .curseur-crans { position: absolute; right: 3px; width: 3px; border-radius: 2px; background: var(--accent); opacity: 0.75; }
 .curseur-crans[hidden] { display: none; }
 /* Ce que l'on apporte dans sa caravane. */
@@ -156,29 +168,27 @@
 .puce.piece .icone { width: 19px; height: 19px; }
 
 /* « Ce que je fais » : sous la pastille du personnage, dans le style du petit menu. */
-.carte-file { position: absolute; z-index: 3; left: calc(6px + env(safe-area-inset-left)); top: calc(110px + env(safe-area-inset-top)); display: flex; flex-direction: column; width: min(320px, calc(100% - 12px)); max-height: calc(100% - var(--bas, 68px) - 122px); border: 1px solid var(--trait); border-radius: 12px; background: var(--carte); box-shadow: 0 5px 18px rgb(20 10 8 / 0.42); overflow: hidden; }
+.carte-file { position: absolute; z-index: 3; left: calc(6px + env(safe-area-inset-left)); top: calc(110px + env(safe-area-inset-top)); display: flex; flex-direction: column; width: 236px; max-width: calc(100% - 12px); max-height: calc(100% - var(--bas, 68px) - 122px); border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); box-shadow: 0 4px 14px rgb(20 10 8 / 0.42); overflow: hidden; }
 .carte-file[hidden] { display: none; }
-.carte-file > .tete-crans { flex: none; height: 44px; }
-.carte-file > .tete-crans > b { font-size: 16px; }
-.carte-file > .fermer { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 44px; height: 44px; }
-.carte-file > .fermer .icone { width: 20px; height: 20px; }
+.carte-file > .tete-crans { flex: none; height: 38px; }
+.carte-file > .fermer { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 40px; height: 38px; }
+.carte-file > .fermer .icone { width: 16px; height: 16px; }
 .corps-file { flex: 1 1 auto; min-height: 0; overflow: hidden auto; touch-action: pan-y; }
-.pied-file { flex: none; display: flex; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--trait); }
-.pied-file button { flex: 1; min-height: 44px; border: 1px solid var(--trait); border-radius: 10px; font-size: 14px; font-weight: 600; }
+.pied-file { flex: none; border-top: 1px solid var(--trait); }
 .pied-file button[hidden] { display: none; }
-.file-joueur h4 { margin: 0; padding: 7px 12px 2px; font: 700 13px/1.2 var(--serif); color: var(--titre); }
-.file-joueur > .sous { margin: 0; padding: 10px 12px; font-size: 13.5px; }
-.ligne-file, .maintenant-file { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 4px 12px; text-align: left; box-sizing: border-box; }
-.maintenant-file { min-height: 50px; background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.file-joueur h4 { margin: 0; padding: 5px 10px 1px; font: 700 12px/1.2 var(--serif); color: var(--titre); }
+.file-joueur > .sous { margin: 0; padding: 7px 10px; font-size: 12.5px; line-height: 1.25; }
+.ligne-file, .maintenant-file { position: relative; display: flex; align-items: center; gap: 6px; width: 100%; min-height: 40px; padding: 0 8px; text-align: left; box-sizing: border-box; }
+.maintenant-file { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .ligne-file { border-bottom: 1px solid color-mix(in srgb, var(--trait) 45%, transparent); }
-:is(.ligne-file, .maintenant-file) > :is(canvas, .icone, .sans-image) { flex: none; width: 24px; height: 24px; }
-:is(.ligne-file, .maintenant-file) > .icone { width: 21px; height: 21px; color: var(--encre-douce); }
-.file-joueur .mots-cran > span { max-height: none; -webkit-line-clamp: 3; }
-.rang-file { flex: none; width: 18px; font-weight: 700; font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }
+:is(.ligne-file, .maintenant-file) > :is(canvas, .icone, .sans-image) { flex: none; width: 22px; height: 22px; }
+:is(.ligne-file, .maintenant-file) > .icone { width: 18px; height: 18px; margin: 0 2px; color: var(--encre-douce); }
+:is(.ligne-file, .maintenant-file) > b { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13.5px; font-weight: 600; }
+.rang-file { flex: none; min-width: 12px; font-weight: 700; font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
 .rang-file:empty { display: none; }
-:is(.ligne-file, .maintenant-file) > .jauge-recolte { position: absolute; left: 12px; right: 12px; bottom: 2px; margin: 0; height: 3px; }
-.outils-file { display: flex; gap: 2px; padding: 0 4px 4px; background: color-mix(in srgb, var(--trait) 22%, transparent); }
-.outil-file { flex: 1; min-width: 44px; min-height: 48px; display: grid; justify-items: center; align-content: center; gap: 1px; font-size: 11.5px; }
-.outil-file .icone { width: 20px; height: 20px; }
+:is(.ligne-file, .maintenant-file) > .jauge-recolte { position: absolute; left: 8px; right: 8px; bottom: 1px; margin: 0; height: 2px; }
+.file-ouverte > .raison-file { margin: 0; padding: 4px 10px; font-size: 12px; line-height: 1.25; color: var(--accent); }
+.file-ouverte .actions-meuble { background: color-mix(in srgb, var(--trait) 22%, transparent); }
+.outil-file { flex: 1 1 0; }
 .outil-file:disabled { opacity: 0.4; }
 @media (orientation: landscape) { .carte-file { max-height: calc(100% - 118px); } }

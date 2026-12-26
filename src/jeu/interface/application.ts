@@ -1,7 +1,7 @@
 import { type Moment, habiller, momentAffiche } from '../../catalogue/moment';
 import { apparence } from './apparence';
 import { type Peintre, creerPeintre } from '../../catalogue/peintre';
-import { type PlanTout, batiDe, etatInitial, maisonDe } from '../../modele';
+import { type PlanTout, batiDe, changerMeuble, etatInitial, maisonDe, supprimerMeuble } from '../../modele';
 import { envPourHeure } from '../../rendu/env';
 import type { EtatJeu } from '../contrat';
 import { type MoteurJeu, creerMoteur } from '../moteur';
@@ -33,6 +33,11 @@ import { type NomTiroir, Session } from './session';
 import { maisonEnPieces } from './caravane';
 import { creerRouleau } from './rouleau';
 import { creerCarteFile } from './carteFile';
+import { type Choix, type SourceMeubler, creerMenuMeubler, creerTiroirMeubler } from './meubler';
+import { QUART, tournerDe } from './edition';
+import { ameliorer, niveauDuMarchand, richesseDe } from './lectures';
+import { estAccroche } from './outils/mural';
+import { tiroirMeuble } from './tiroirs/meuble';
 import { creerOrdres } from './ordres';
 import { creerDebuts } from './debuts';
 import { creerVie } from './vie';
@@ -389,11 +394,40 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     s.promeneur.conseils.agir = unefois('royaume-conseil-ordres', 'Touche le sol pour l’y envoyer. Tiens le doigt sur un arbre pour choisir quoi faire.');
   }
 
+  // ── Les meubles : une carte par sorte, et le petit menu (versions, ou meuble déjà posé)
+  const meubleEnMain = (x: Choix) => ({ genre: 'meuble' as const, type: x.type, modele: x.modele ?? 0, ...(x.modele !== undefined && { fixe: true }) });
+  const sourceMeubler: SourceMeubler = {
+    etat: () => s.partie.etat,
+    main: () => (s.main?.genre === 'meuble' ? { type: s.main.type, ...(s.main.fixe && { modele: s.main.modele }) } : null),
+    niveau: () => (s.vit ? niveauDuMarchand(richesseDe(s.partie.etat)) : 1),
+    accroche: (meubleId) => estAccroche(s.partie.etat, { genre: 'meuble', meubleId }),
+    libre: () => s.camera.zone,
+  };
+  const menuMeubler = creerMenuMeubler(peintre, sourceMeubler, {
+    choisi: (x) => s.prendreDuTiroir(meubleEnMain(x)),
+    ameliorer: ({ meubleId, vers }) => { if (s.appliquer(ameliorer(s.partie.etat, meubleId, vers)) && !s.message) s.avis('C’est commandé : le chantier l’attend.'); },
+    remplacer: ({ meubleId, ...x }) => s.remplacerMeuble(meubleId, x),
+    modele: ({ meubleId, modele }) => void s.appliquer(changerMeuble(s.partie.etat, meubleId, { modele }), false),
+    tourner: () => void tournerDe(s, QUART),
+    deplacer: () => s.avis('Tire-le où tu veux.'),
+    couleur: () => s.ouvrir('teinte'),
+    enlever: ({ meubleId }) => void s.appliquer(supprimerMeuble(s.partie.etat, meubleId)),
+    details: () => s.ouvrir('meuble'),
+  });
+  racine.insertBefore(menuMeubler.element, rouleau.element);
+  s.menuMeuble = { ouvrir: (id, ecran) => menuMeubler.pose(id, ecran), reculer: menuMeubler.reculer, fermer: menuMeubler.fermer, get ouvert() { return menuMeubler.ouvert; } };
+  canvas.addEventListener('wheel', () => menuMeubler.fermer(), { passive: true, signal });
+
   // ── Tiroirs
   const contenus = new Map<NomTiroir, Contenu>();
   const creerContenu = (nom: NomTiroir): Contenu => {
     switch (nom) {
-      case 'meubles': case 'jardin': return tiroirObjets(s, peintre, nom, prise.reprendre);
+      case 'meubles': return creerTiroirMeubler(peintre, sourceMeubler, menuMeubler, (x, ev, depart) => {
+        s.prendre(meubleEnMain(x));
+        prise.reprendre(ev, depart);
+      });
+      case 'meuble': return tiroirMeuble(s);
+      case 'jardin': return tiroirObjets(s, peintre, nom, prise.reprendre);
       case 'sol': case 'mur': case 'toit': return tiroirMateriaux(s, peintre, nom);
       case 'ouverture': return tiroirOuvertures(s, peintre);
       case 'teinte': return tiroirTeintes(s);
@@ -585,7 +619,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     }
     // Un tiroir lié à une chose se referme avec elle.
     const c = s.selection.cible;
-    if ((s.tiroir === 'ouverture' && c?.genre !== 'ouverture') || (s.tiroir === 'teinte' && c?.genre !== 'meuble') || (s.tiroir === 'sol' && c?.genre !== 'piece') || (s.tiroir === 'mur' && !(c && 'maisonId' in c)) || ((s.tiroir === 'toit' || s.tiroir === 'battants') && !(c && 'maisonId' in c)) || (s.tiroir === 'plus' && c?.genre !== 'piece' && c?.genre !== 'maison' && c?.genre !== 'ouverture') || (s.tiroir === 'portail' && !s.selection.portail) || (s.tiroir === 'modele' && !s.main) || (s.tiroir === 'outilMur' && s.main?.genre !== 'mur') || (s.tiroir === 'outilSol' && s.main?.genre !== 'sol')) s.tiroir = null;
+    if ((s.tiroir === 'ouverture' && c?.genre !== 'ouverture') || ((s.tiroir === 'teinte' || s.tiroir === 'meuble') && c?.genre !== 'meuble') || (s.tiroir === 'sol' && c?.genre !== 'piece') || (s.tiroir === 'mur' && !(c && 'maisonId' in c)) || ((s.tiroir === 'toit' || s.tiroir === 'battants') && !(c && 'maisonId' in c)) || (s.tiroir === 'plus' && c?.genre !== 'piece' && c?.genre !== 'maison' && c?.genre !== 'ouverture') || (s.tiroir === 'portail' && !s.selection.portail) || (s.tiroir === 'modele' && !s.main) || (s.tiroir === 'outilMur' && s.main?.genre !== 'mur') || (s.tiroir === 'outilSol' && s.main?.genre !== 'sol')) s.tiroir = null;
     let contenu: Contenu | null = null;
     if (s.tiroir) {
       contenu = contenus.get(s.tiroir) ?? creerContenu(s.tiroir);
@@ -595,6 +629,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     racine.dataset.tiroir = s.tiroir ?? '';
     tiroir.montrer(contenu);
     if (s.tiroir !== tiroirVu) {
+      menuMeubler.fermer();
       montrerApres = !!s.tiroir && !['menu', 'plans', 'plus', 'modele', 'carte', 'outilMur', 'outilSol'].includes(s.tiroir);
       tiroirVu = s.tiroir;
     }
@@ -638,6 +673,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     rouleau.suivre();
     fluidite.suivre(performance.now());
     carteFile.suivre(performance.now());
+    menuMeubler.suivre(performance.now());
     souris.suivre();
     if (s.tiroir === 'menu') contenus.get('menu')?.rafraichir();
     const nuit = nuitDe();

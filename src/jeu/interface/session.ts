@@ -1,4 +1,4 @@
-import { type GenreMur, type ResultatDetaille, basculerBattant, battantDe, boiteTerrain, changerTexte, contourCible, contourMaison, batiDe, contourMur, contourNature, debroussailler, lieuxDecouverts, maisonDe, maisonDePancarte, memeCible, memeTouche, mursSous, natureSous, pancartesDe, pieceSous, poigneesMurs, quoiSous, segmentsMur, versMonde } from '../../modele';
+import { type GenreMur, type ResultatDetaille, basculerBattant, battantDe, boiteTerrain, changerTexte, contourCible, contourMaison, batiDe, contourMur, contourNature, debroussailler, lieuxDecouverts, maisonDe, maisonDePancarte, memeCible, memeTouche, mursSous, natureSous, pancartesDe, pieceSous, poseMonde, poserMeuble, supprimerMeuble, poigneesMurs, quoiSous, segmentsMur, versMonde } from '../../modele';
 import { projeter } from '../../modele/geometrie';
 import type { Vec } from '../../rendu/contrat';
 import { type Boite, boite } from '../../rendu/formes';
@@ -19,7 +19,7 @@ import type { SujetGens } from './royaume/outils';
 import { Recolte } from './recolte';
 import { batir } from './outils/batir';
 import { type CibleAgir } from './fiches';
-import { besoinsActifs, caravane, estCouverte, estFait } from './lectures';
+import { besoinsActifs, rangerMeuble, caravane, estCouverte, estFait } from './lectures';
 import { Brosse, type ModeSol } from './outils/brosse';
 import { deplacer } from './outils/deplacer';
 import { jardin } from './outils/jardin';
@@ -34,7 +34,7 @@ import { Traceur, enChaine } from './outils/tracer';
 import type { GesteOutil, Main, NomOutil, Onglet, Outil } from './outils/types';
 import { type Choisie, Selection, type Touchee, enChoisie, enMaison, estPartieDeMur, maisonDeCible, nombreHalles, nombrePieces, ongletDe, portailDe, seTourne } from './selection';
 
-export type NomTiroir = 'meubles' | 'jardin' | 'sol' | 'mur' | 'toit' | 'ouverture' | 'teinte' | 'menu' | 'plans' | 'plus' | 'modele' | 'carte' | 'battants' | 'portail' | 'outilMur' | 'outilSol' | 'recolte';
+export type NomTiroir = 'meubles' | 'jardin' | 'sol' | 'mur' | 'toit' | 'ouverture' | 'teinte' | 'menu' | 'plans' | 'plus' | 'meuble' | 'modele' | 'carte' | 'battants' | 'portail' | 'outilMur' | 'outilSol' | 'recolte';
 
 export interface Guides {
   marques: readonly Marque[];
@@ -136,6 +136,34 @@ export class Session implements EcouteurGestes {
   readonly recolte = new Recolte(this);
   /** Agir : le petit menu qui paraît quand on tient le doigt sur une chose. */
   readonly roulette = new Roulette(this);
+  /** Le petit menu des meubles (`meubler/`) ; branché par la page. */
+  menuMeuble: { ouvrir(meubleId: string, ecran: Vec): void; reculer(): boolean; fermer(): void; readonly ouvert: boolean } | null = null;
+  /** Le menu du meuble choisi, près du doigt ou, sans doigt, sur lui. */
+  ouvrirMeuble(ecran?: Vec): void {
+    const c = this.selection.cible;
+    if (c?.genre !== 'meuble' || !this.menuMeuble) return;
+    const m = this.partie.etat.meubles.find((x) => x.id === c.meubleId);
+    if (m) this.menuMeuble.ouvrir(m.id, ecran ?? this.camera.versEcran(poseMonde(this.partie.etat, m)));
+  }
+  /** Un meuble plus riche à la place de celui-ci. Rangé si les règles le permettent, l'ancien est sinon démonté ; un seul pas d'annulation. */
+  remplacerMeuble(meubleId: string, x: { type: string; modele?: number }): void {
+    const { etat } = this.partie;
+    const m = etat.meubles.find((q) => q.id === meubleId);
+    if (!m) return;
+    const { x: px, y: py, angle } = poseMonde(etat, m);
+    const range = etat.simulation?.ranges ? rangerMeuble(etat, meubleId) : null;
+    const sans = range?.ok ? range : supprimerMeuble(etat, meubleId);
+    const r = sans.ok ? poserMeuble(sans.etat, { type: x.type, modele: x.modele ?? 0, point: { x: px, y: py }, angle }) : sans;
+    if (r.ok) {
+      this.appliquer(r);
+      this.avis(range?.ok ? 'L’ancien est rangé dans la maison.' : this.vit ? 'Le nouveau prend sa place ; l’ancien rend la moitié de ses matériaux.' : 'C’est changé.');
+      return;
+    }
+    // Plus grand que l'ancien : il ne tient pas là.
+    this.selection.choisir(null);
+    this.prendre({ genre: 'meuble', type: x.type, modele: x.modele ?? 0, ...(x.modele !== undefined && { fixe: true }) });
+    this.avis('Il ne tient pas à la place de l’ancien : pose-le ailleurs, puis enlève l’ancien.', 'info', true);
+  }
   /** La carte « Ce que je fais » du personnage est ouverte. */
   fileOuverte = false;
   montrerFile(oui: boolean): void {
@@ -279,6 +307,7 @@ export class Session implements EcouteurGestes {
     this.dictee.oublier();
     this.roulette.fermer();
     this.fileOuverte = false;
+    this.menuMeuble?.fermer();
     this.main = null;
     this.nature = null;
     this.lue = null;
@@ -317,6 +346,7 @@ export class Session implements EcouteurGestes {
     if (portail) this.selection.choisirPortail(portail);
     this.rebondir();
     this.version++;
+    this.ouvrirMeuble(ecran);
     return true;
   }
   private choseEn(p: Vec): Choisie | null {
@@ -647,6 +677,7 @@ export class Session implements EcouteurGestes {
     const visee = visite && regarder.viser(this, ecran);
     OUTILS[this.outil].toucher(this, ecran);
     this.selection.ici = this.selection.cible && p;
+    if (this.outil === 'meubler' && !this.main) this.ouvrirMeuble(ecran);
     const rien = agit && this.recolte.active && this.natureEn(p, PORTEE_VISITE)?.genre === 'sauvage';
     this.nature = rien || this.selection.cible || this.lue || visee || this.outil === 'terrain' || this.outil === 'meubler' ? null : this.natureEn(p, agit ? PORTEE_VISITE : undefined);
     const dit = this.nature && direNature(this.partie.etat, this.nature, visite);
@@ -887,7 +918,7 @@ export class Session implements EcouteurGestes {
 
   /** Y a-t-il quelque chose à quitter ? Sinon la barre principale est là, et la carte seule. */
   get peutRevenir(): boolean {
-    return this.roulette.ouverte || this.fileOuverte || !!this.dictee.enCours || !!this.main || !!this.tiroir || !!this.nature || !!this.selection.cible || this.outil !== 'regarder';
+    return this.roulette.ouverte || this.fileOuverte || !!this.menuMeuble?.ouvert || !!this.dictee.enCours || !!this.main || !!this.tiroir || !!this.nature || !!this.selection.cible || this.outil !== 'regarder';
   }
   /** Le bouton Retour, Échap et le retour du téléphone : un cran en arrière. Faux s'il n'y a rien à quitter. */
   revenir(): boolean {
@@ -901,6 +932,7 @@ export class Session implements EcouteurGestes {
       this.montrerFile(false);
       return true;
     }
+    if (this.menuMeuble?.reculer()) return true;
     if (!this.tiroir && this.dictee.quitter()) return true;
     if (this.trace.questions.length) this.trace.repondre(false);
     else if (this.tiroir === 'outilMur' || this.tiroir === 'outilSol') this.tiroir = null;

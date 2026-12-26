@@ -136,7 +136,7 @@ describe('un chantier', () => {
     t.s.changerOutil('agir');
     t.s.toucherLong(t.px(p.x, p.y));
     expect(t.s.recolte.ouverte).toEqual({ maisonId: id });
-    expect(t.s.roulette.crans.map((c) => c.id)).toEqual(['batir', 'priorite', 'ici', '+details', '+modifier', '+annuler']);
+    expect(t.s.roulette.crans.map((c) => c.id)).toEqual(['batir', 'priorite', 'ici', '+modifier', '+details', '+annuler']);
     expect(fiche(t).avance!.texte).toMatch(/^Étape 1 sur 10 : piquets/);
     t.s.recolte.faire('priorite');
     for (let i = 0; i < 80 && etapeMaison(etat(t), id)!.numero < 5; i++) heures(t, 12);
@@ -351,7 +351,7 @@ describe('la caravane du départ', () => {
     autour(t, c);
     t.s.changerOutil('agir');
     t.s.toucherLong(t.px(c.x, c.y));
-    expect(t.s.roulette.crans.map((x) => x.id)).toEqual(['maison', 'lit', 'ici', '+details', '+modifier', '+annuler']);
+    expect(t.s.roulette.crans.map((x) => x.id)).toEqual(['maison', 'lit', 'ici', '+modifier', '+details', '+annuler']);
     expect(fiche(t).infos!.map((i) => i.etat)[0]).toMatch(/^16\sm sur 16\sm$/);
     t.s.roulette.lancer('lit');
     expect(t.s.main).toMatchObject({ genre: 'meuble', type: 'lit_planches' });

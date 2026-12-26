@@ -656,6 +656,18 @@ Coût : 2 à 4 ms au plus par minute de jeu quand un ouvrage de 2 350 cases se r
 - **Meule à affûter** (`meule_affuter`) : bâtie, on y répare deux fois plus vite. Il manque sa fiche dans le mobilier : voir `docs/CONCEPTION-OUTILS.md`.
 - **Un travail nouveau qui veut un outil** : `outil: true` dans `TRAVAUX`, et une ligne dans `OUTIL_DU_GESTE`.
 
+## Les avantages des meubles
+
+Rien à allumer : `effets.ts` lit le champ `effets` de chaque fiche. Un meuble agit une fois bâti, dans sa maison, à sa portée. Deux pareils ne comptent qu'une fois ; deux différents s'ajoutent.
+
+- **Toujours** : garde-feu (15 % de bois en moins au feu à 2 m, repas compris), cheminée de calcaire (réchauffe 25 % plus vite), miroir (entrain +3 % au réveil du matin), aiguière (guérison +10 % à 8 m), vaisselier (goût +5 % à 5 m), pichets d'étain (entrain +2 % par repas pris à 5 m, tant qu'ils gardent de la bière ou du vin : un vingtième de tonnelet).
+- **Avec `activerCultures`** : chaudron (10 % de rations en plus), mortier (moitié moins d'aromates), évier et coutellerie (temps de cuisine −10 % et −15 %), nef de table et cheminée (`cuisineDuJour(etat).prestige`, +10 et +3 points).
+- **Pas encore** : `support` (le guéridon porte un objet) : c'est au modèle.
+
+**Conseil de rangement** (`reserveConseillee`) : d'abord ce qui est fait pour garder (catégorie `reserve`, ou objet du dehors), puis les rangements et plans de travail. Jamais un ornement ni une table : sans vraie réserve pour cela, il ne conseille rien.
+
+**Halte du marchand** : il cherche sa place jusqu'à 30 m. S'il n'y en a pas pour la charrette, il n'étale que sa toile : `g.halteReduite` au lieu de `g.halte`, même repère, sans charrette ni âne.
+
 ## Brancher l'attelage
 
 **ÉTEINT par défaut.** `activerAttelage(etat)`, une fois après `commencer`, à l'ouverture de tout pays, neuf ou déjà commencé : rend l'état lui-même si c'est fait. L'âne et sa charrette sont là aussitôt, près de la caravane, ou près de la maison d'un pays ancien. Tout tient dans `etat.simulation.attelage`. Fichiers : `attelage.ts`, `donnees/attelage.ts`.

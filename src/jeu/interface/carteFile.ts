@@ -32,23 +32,24 @@ export function dessinerFile(dessin: (id: IdRessource, cle: string) => Element, 
     return h('span', 'jauge-recolte', plein);
   };
   const outil = (cle: string, ic: NomIcone, dire: string, faire: () => void, inactif = false): HTMLElement => {
-    const b = bouton('outil-file', faire, icone(ic), h('span', '', dire));
+    const b = bouton('outil-file action-meuble', faire, icone(ic), h('span', '', dire));
     b.dataset.cle = `file/${cle}`;
     b.disabled = inactif;
     return b;
   };
   const ligne = (l: LigneFile, classe = ''): HTMLElement => {
     const ouverte = o.choisie === l.cle;
-    const b = bouton(`ligne-file ${classe}`.trim(), () => o.choisir(ouverte ? null : l.cle), h('span', 'rang-file', l.rang ? String(l.rang) : ''), image(l), h('span', 'mots-cran', h('b', '', l.nom), l.detail ? h('span', '', insecables(l.detail)) : null), jauge(l.part));
+    const b = bouton(`ligne-file ${classe}`.trim(), () => o.choisir(ouverte ? null : l.cle), h('span', 'rang-file', l.rang ? String(l.rang) : ''), image(l), h('b', '', l.nom), l.part ? h('span', 'etat-cran', `${Math.round(l.part * 100)} %`) : l.detail ? h('span', 'etat-cran manque', 'Attend') : null, jauge(l.part));
+    if (l.detail) b.setAttribute('aria-label', `${l.nom} : ${l.detail}`);
     b.setAttribute('aria-expanded', String(ouverte));
     b.dataset.cle = `file/${l.cle}`;
     if (!ouverte) return b;
     const id = l.ordreId;
     const { agir } = o;
-    return h('div', 'file-ouverte', b, h('div', 'outils-file', ...(l.ou ? [outil('voir', 'loupe', 'Voir', () => o.voir(l.ou!))] : []),
+    return h('div', 'file-ouverte', b, l.detail ? h('p', 'raison-file', insecables(l.detail)) : null, h('div', 'actions-meuble', ...(l.ou ? [outil('voir', 'loupe', 'Voir', () => o.voir(l.ou!))] : []),
       ...(id && agir ? [
-        outil('monter', 'monter', 'Monter', () => agir((e) => deplacerOrdre(e, id, -1), 'Il le fera plus tôt.'), !f.mobile || l.rang === 1),
-        outil('descendre', 'descendre', 'Descendre', () => agir((e) => deplacerOrdre(e, id, 1), 'Il le fera plus tard.'), !f.mobile || l.rang === f.ordres),
+        outil('monter', 'monter', 'Avant', () => agir((e) => deplacerOrdre(e, id, -1), 'Il le fera plus tôt.'), !f.mobile || l.rang === 1),
+        outil('descendre', 'descendre', 'Après', () => agir((e) => deplacerOrdre(e, id, 1), 'Il le fera plus tard.'), !f.mobile || l.rang === f.ordres),
         outil('dabord', 'vite', 'D’abord', () => agir((e) => ordreDAbord(e, id), 'Avant tout le reste.')),
         outil('oter', 'croix', 'Oublier', () => agir((e) => oublierOrdre(e, id), 'C’est oublié.')),
       ] : [])));
@@ -56,8 +57,9 @@ export function dessinerFile(dessin: (id: IdRessource, cle: string) => Element, 
   const m = f.maintenant;
   return h('div', 'file-joueur',
     // Le travail du moment, s'il vient d'un ordre, se déplace et s'oublie comme les autres.
-    m.suivi ? ligne({ ...m.suivi, detail: `${m.nom}.`, ...(m.part !== undefined && { part: m.part }) }, 'maintenant-file')
-      : h('div', 'maintenant-file', image(m), h('span', 'mots-cran', h('b', '', m.nom), m.avant ? h('span', '', insecables(m.avant)) : null), jauge(m.part)),
+    m.suivi ? ligne({ ...m.suivi, ...(m.part !== undefined && { part: m.part }) }, 'maintenant-file')
+      : h('div', 'maintenant-file', image(m), h('b', '', m.nom), m.part ? h('span', 'etat-cran', `${Math.round(m.part * 100)} %`) : null, jauge(m.part)),
+    ...(m.avant ? [h('p', 'sous', insecables(m.avant))] : []),
     ...(f.ensuite.length ? [h('h4', '', 'Ensuite'), ...f.ensuite.map((l) => ligne(l))] : []),
     ...(f.apres.length ? [h('h4', '', 'Puis, de lui-même'), ...f.apres.map((l) => ligne(l))] : []),
     ...(!f.ordres && !f.apres.length ? [h('p', 'sous', insecables(/^Attend/.test(m.nom) ? RIEN_A_FAIRE : AUCUN_ORDRE))] : []));
@@ -68,12 +70,12 @@ export function creerCarteFile(s: Session, peintre: Peintre, o: { voir(ou: Vec):
   const corps = h('div', 'corps-file');
   const fermer = bouton('fermer', () => s.montrerFile(false), icone('croix'));
   fermer.setAttribute('aria-label', 'Fermer');
-  const arreter = bouton('', () => agir(toutArreter, 'Il oublie tous ses ordres.'), 'Tout arrêter');
-  const besoins = bouton('', () => {
+  const arreter = bouton('action-meuble', () => agir(toutArreter, 'Il oublie tous ses ordres.'), icone('croix'), h('span', '', 'Tout arrêter'));
+  const besoins = bouton('action-meuble', () => {
     s.montrerFile(false);
     s.recolte.ouvrir({ personneId: ID_JOUEUR });
-  }, 'Ses besoins');
-  const element = h('div', 'carte-file', h('p', 'tete-crans', h('b', '', 'Ce que je fais')), fermer, corps, h('div', 'pied-file', besoins, arreter));
+  }, icone('moi'), h('span', '', 'Ses besoins'));
+  const element = h('div', 'carte-file', h('div', 'tete-crans', h('p', '', h('b', '', 'Ce que je fais'))), fermer, corps, h('div', 'pied-file actions-meuble', besoins, arreter));
   element.hidden = true;
   element.setAttribute('role', 'dialog');
   element.setAttribute('aria-label', 'Ce que je fais');

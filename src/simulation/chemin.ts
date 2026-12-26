@@ -3,7 +3,7 @@ import { projeter } from '../modele/geometrie';
 import type { Porte } from './portes';
 import { RALENTI_NEIGE } from './donnees/besoins';
 import { DETOUR, MARCHE } from './donnees/travaux';
-import { CLOTURE, ENCOMBRE, type Grille, type Lien, MUR, PAS, pasDepuis, aCote, caseLibre, caseVisible, coutCase, coutEn, encombree, gueEn, liensDe, memeTuile, peutEtreRelie, pointCase, presDunMur, rondsPres, suivre, surGlaceFondue, tuileNumero, voieLibre } from './grille';
+import { CLOTURE, ENCOMBRE, type Grille, type Lien, MUR, PAS, pasDepuis, aCote, caseLibre, boutsPres, caseVisible, coutCase, coutEn, encombree, gueEn, liensDe, memeTuile, peutEtreRelie, pointCase, presDunMur, rondsPres, suivre, surGlaceFondue, tuileNumero, voieLibre } from './grille';
 
 /**
  * Recherche de chemin (A*) sur la grille de 1 m, bornée en travail, puis trajet tendu : tout droit là où ce n'est pas plus long, au ras
@@ -32,6 +32,8 @@ const LIGNE_MAX = 40;
 const TOLERANCE_DROIT = 1.02;
 /** On passe à cette distance (m) d'un tronc ou d'un rocher. */
 const FROLER = 0.35;
+/** Et à celle-ci du bout d'un mur : un trait qui l'effleure tout juste serait tantôt libre, tantôt coupé, et l'on resterait planté là. */
+const COUDE = 0.15;
 /** Ce que l'on rogne d'un angle (m), au plus. */
 const ARRONDI = 0.6;
 
@@ -398,12 +400,12 @@ function contourner(g: Grille, pts: readonly Point[]): Point[] {
       const a = pts[i - 1]!.p;
       const l = Math.hypot(fin.p.x - a.x, fin.p.y - a.y);
       const b = { x0: Math.min(a.x, fin.p.x), y0: Math.min(a.y, fin.p.y), x1: Math.max(a.x, fin.p.x), y1: Math.max(a.y, fin.p.y) };
-      const ronds = l < 1 ? [] : rondsPres(g, b).map((o) => ({ o, ...projeter(o, a, fin.p) })).filter((x) => x.d < x.o.r + FROLER && x.t * l > x.o.r + 0.3 && (1 - x.t) * l > x.o.r + 0.3).sort((x, y) => x.t - y.t || x.o.x - y.o.x);
-      for (const { o, point, d } of ronds) {
+      const ronds = l < 1 ? [] : [...rondsPres(g, b).map((o) => ({ o, marge: FROLER })), ...boutsPres(g, b).map((o) => ({ o, marge: COUDE }))].map((x) => ({ ...x, ...projeter(x.o, a, fin.p) })).filter((x) => x.d < x.o.r + x.marge && x.t * l > x.o.r + 0.3 && (1 - x.t) * l > x.o.r + 0.3).sort((x, y) => x.t - y.t || x.o.x - y.o.x);
+      for (const { o, point, d, marge } of ronds) {
         const ici = res[res.length - 1]!.p;
         const n = d > 1e-6 ? { x: (point.x - o.x) / d, y: (point.y - o.y) / d } : { x: -(fin.p.y - a.y) / l, y: (fin.p.x - a.x) / l };
         for (const s of [1, -1]) {
-          const w = { x: o.x + n.x * s * (o.r + FROLER), y: o.y + n.y * s * (o.r + FROLER) };
+          const w = { x: o.x + n.x * s * (o.r + marge), y: o.y + n.y * s * (o.r + marge) };
           if (!toutDroit(g, ici, w) || !toutDroit(g, w, fin.p)) continue;
           res.push({ p: w, fixe: false });
           break;

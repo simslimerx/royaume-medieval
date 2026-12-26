@@ -8,6 +8,9 @@ export const MARCHAND = {
   jours: [4, 10],
   saisons: ['printemps', 'ete', 'automne'] as readonly Saison[],
   /** Heures où il tient son étal, près du babillard, sinon près du joueur ; et heure où il entre dans le pays. */
+  /** Il reste au moins tant d'heures une fois installé, mais jamais au-delà de `tard`. */
+  reste: 3,
+  tard: 21,
   heures: [9, 17] as const,
   depart: 4,
   /** Pièces dans sa bourse à chaque passage : il ne peut pas acheter davantage. */
@@ -27,9 +30,10 @@ export const MARCHAND = {
 } as const;
 /**
  * La place de sa halte (charrette, âne, toile) autour de son centre, où il se tient et où s'arrête un client, en mètres. Les nombres du
+ * `reduite` : la toile seule, dans un pays où la charrette ne tient nulle part ; elle reste alors à l'entrée du pays. Nombres du
  * dessin (`src/rendu/chantiers/marchand.ts`) : un essai vérifie qu'ils restent pareils, sans que les règles chargent les dessins.
  */
-export const HALTE = { emprise: { x0: -2.1, y0: -2.8, x1: 2.7, y1: 2 }, marchand: { x: 0.3, y: -0.22 }, client: { x: 0.1, y: 1.62 }, loin: 14 } as const;
+export const HALTE = { emprise: { x0: -2.1, y0: -2.8, x1: 2.7, y1: 2 }, marchand: { x: 0.3, y: -0.22 }, client: { x: 0.1, y: 1.62 }, loin: 30, reduite: { x0: -1.75, y0: -0.65, x1: 1.05, y1: 2 } } as const;
 /** Ce qu'il peut apporter, et combien. */
 export const COFFRE: readonly (readonly [IdRessource, number])[] = [
   ['outils', 2], ['clous', 12], ['graines_plants', 12], ['pain', 16], ['sel', 6], ['fer', 4], ['tissu', 4], ['poterie', 3], ['planches', 20], ['bougies', 8], ['fromage', 5], ['charbon', 10],

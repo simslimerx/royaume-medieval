@@ -158,6 +158,8 @@ export interface Etal {
   depuis: number;
   /** Centre de sa halte. Absent : pas de place libre, il se tient debout près du joueur. */
   halte?: Vec;
+  /** Sa charrette ne tenait nulle part : il n'a que sa toile. */
+  reduite?: true;
   /** Pièces qui lui restent. */
   bourse: number;
   /** Ce qu'il a encore à vendre, et ce qu'il a acheté à ce passage. */
@@ -278,6 +280,8 @@ export interface Personne {
   monture?: string;
   /** Minutes passées à attendre son tour devant une porte. */
   file?: number;
+  /** Minutes passées sans avancer, en route pour son ouvrage. */
+  plante?: number;
   /** Mètres parcourus (repart de zéro tous les mille) : pour que les jambes suivent le sol. */
   metres?: number;
   /** À la solde du joueur. */

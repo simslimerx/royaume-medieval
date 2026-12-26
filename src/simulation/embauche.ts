@@ -84,7 +84,7 @@ const enPassage = (p: Personne): boolean => p.venue !== undefined && p.venue.eta
 export function congedierVisiteurs(m: Monde): void {
   m.sim.personnes.forEach((p, i) => {
     if (p.venue && p.venue.etape !== 'repartir') m.sim.personnes[i] = { ...p, chemin: [], activite: { genre: 'oisif', etape: 'faire' }, venue: { ...p.venue, etape: 'repartir', depuis: m.sim.pas } };
-    else if (p.etal && p.etal.etape !== 'repartir') { const { halte: _halte, ...e } = p.etal; m.sim.personnes[i] = { ...p, chemin: [], etal: { ...e, etape: 'repartir', depuis: m.sim.pas } }; }
+    else if (p.etal && p.etal.etape !== 'repartir') { const { halte: _halte, reduite: _reduite, ...e } = p.etal; m.sim.personnes[i] = { ...p, chemin: [], etal: { ...e, etape: 'repartir', depuis: m.sim.pas } }; }
   });
 }
 /** Une fois par heure : un journalier se met-il en route ? */

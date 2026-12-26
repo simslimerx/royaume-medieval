@@ -743,6 +743,16 @@ export function rondsPres(g: Grille, b: Boite): { x: number; y: number; r: numbe
   return res;
 }
 
+/** Bouts de murs et de clôtures près d'un trait : un chemin ne doit pas les toucher du coude. Comme un rond minuscule. */
+export function boutsPres(g: Grille, b: Boite): { x: number; y: number; r: number }[] {
+  const borne = (v: number): number => Math.max(0, Math.min(g.nb - 1, Math.floor(v / T)));
+  const vus = new Map<string, { x: number; y: number; r: number }>();
+  for (let y = borne(b.y0 - 0.2); y <= borne(b.y1 + 0.2); y++) for (let x = borne(b.x0 - 0.2); x <= borne(b.x1 + 0.2); x++) {
+    const t = tuile(g, x, y);
+    for (const m of [...t.murs, ...t.bas]) for (const p of m) if (p.x > b.x0 - 0.2 && p.x < b.x1 + 0.2 && p.y > b.y0 - 0.2 && p.y < b.y1 + 0.2) vus.set(`${p.x},${p.y}`, { x: p.x, y: p.y, r: 0 });
+  }
+  return [...vus.values()];
+}
 /** Case franchissable la plus proche dont on voit le point de passage depuis `p`, à `rayon` cases au plus. */
 export function caseVisible(g: Grille, p: Vec, rayon: number): { x: number; y: number } | null {
   const [cx, cy] = [Math.floor(p.x), Math.floor(p.y)];

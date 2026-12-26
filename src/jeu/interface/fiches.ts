@@ -1,7 +1,7 @@
 import { ficheExterieur } from '../../donnees/exterieur';
 import { MEUBLES } from '../../donnees/meubles';
 import type { IdRessource } from '../../donnees/ressources';
-import { quantiteEnClair } from '../../economie';
+import { nombre, quantiteEnClair } from '../../economie';
 import { estHalle } from '../../modele';
 import {
   type ActionRecolte, type CibleRecolte, type CibleSol, type Champ, type Demande, type VueChantier, type VueStock, type Gens, ABRIS, BABILLARD, BOUQUETS, ID_JOUEUR, MARCHAND, actionsSur, alertes, alternatives, allerA, annulerOrdres, annulerTache, babillard, besoinsActifs, caravane, ceQuOnDoit, engager, lireCommerce, payer, champs, changerCulture, chantierDe,
@@ -11,6 +11,7 @@ import type { Vec } from '../../rendu/contrat';
 import type { EtatJeu } from '../contrat';
 import { PIECES_CARAVANE, direReste, maisonEnPieces } from './caravane';
 import { problemeSol } from './plancher';
+import { utiliteDe } from './utilite';
 import { EMPRISE } from '../../simulation/donnees/caravane';
 import { direNature } from './nature';
 import { vaEngager } from './royaume/donnees-gens';
@@ -37,7 +38,7 @@ export interface LigneFiche {
   bouton: string;
   /** Ce que cela donne, ce qui l'empêche, ou où il en est. */
   detail: string;
-  /** La même chose en trois mots, pour le menu : « 5 lots · 9 h ». */
+  /** L'essentiel en deux nombres, pour le menu : « 5 · 9 h ». */
   court?: string;
   donne?: IdRessource;
   sorte: 'proposee' | 'refusee' | 'demandee';
@@ -100,7 +101,7 @@ function ligneRecolte(etat: EtatJeu, a: ActionRecolte): LigneFiche {
   if (a.tacheId === undefined) {
     const gain = a.donne.map(([r, q]) => quantiteEnClair(r, q)).join(', ');
     return a.possible
-      ? { ...commun, bouton: mot, sorte: 'proposee', detail: gain ? `Donne ${gain} · ${duree(a.heures)}` : duree(a.heures).replace(/^m/, 'M'), ...(gain && { court: `${gain.replace(/ (de|d’)\s?[^,]*/g, '')} · ${duree(a.heures).replace(' de travail', '')}` }), ordre: demander(a.demande) }
+      ? { ...commun, bouton: mot, sorte: 'proposee', detail: gain ? `Donne ${gain} · ${duree(a.heures)}` : duree(a.heures).replace(/^m/, 'M'), ...(a.donne[0] && { court: `${nombre(a.donne[0][1])} · ${duree(a.heures).replace(' de travail', '')}` }), ordre: demander(a.demande) }
       : { ...commun, bouton: mot, sorte: 'refusee', detail: a.raison ?? '' };
   }
   const { tacheId } = a;
@@ -117,7 +118,7 @@ function ficheRecolte(etat: EtatJeu, cible: CibleRecolte | CibleSol): Fiche | nu
   if (!actions.length) return null;
   if ('point' in cible) {
     const { point } = cible;
-    return { titre: nomSol(actions.map((a) => a.id)), lignes: [...actions.map((a) => ligneRecolte(etat, a)), { id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', court: 'Puis il reprend.', sorte: 'proposee', ordre: (e) => allerA(e, point) }] };
+    return { titre: nomSol(actions.map((a) => a.id)), lignes: [...actions.map((a) => ligneRecolte(etat, a)), { id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee', ordre: (e) => allerA(e, point) }] };
   }
   const titre = 'marqueId' in cible ? 'Souche' : 'sauvageId' in cible ? (direNature(etat, { genre: 'sauvage', sauvageId: cible.sauvageId })?.titre ?? '') : nomExterieur(etat, cible.exterieurId);
   return { titre, lignes: actions.map((a) => ligneRecolte(etat, a)) };
@@ -135,7 +136,7 @@ function ficheCaravane(etat: EtatJeu): Fiche | null {
   const la = PIECES_CARAVANE.filter((p) => c.reste[p.id] > 0.05);
   const lignes: LigneFiche[] = [
     ...(maisonEnPieces(etat) ? [{ id: 'maison', nom: 'Monter ma maison', bouton: 'Monter', detail: 'Touche ensuite l’endroit où tu la veux.', sorte: 'proposee' as const, geste: 'maison' as const }] : []),
-    ...(c.reste.lits >= 1 ? [{ id: 'lit', nom: 'Prendre le lit', bouton: 'Prendre', detail: 'Il est tout monté : pose-le où tu veux.', court: 'Déjà monté : à poser.', sorte: 'proposee' as const, geste: 'lit' as const }] : []),
+    ...(c.reste.lits >= 1 ? [{ id: 'lit', nom: 'Prendre le lit', bouton: 'Prendre', detail: 'Il est tout monté : pose-le où tu veux.', sorte: 'proposee' as const, geste: 'lit' as const }] : []),
     { id: 'ici', nom: 'Aller à côté', bouton: 'Y aller', detail: 'Tes vivres et tes graines y restent au sec.', sorte: 'proposee', ordre: (e) => allerA(e, { x: c.x + EMPRISE.decharge.x, y: c.y + EMPRISE.decharge.y }) },
   ];
   return { titre: 'Ma caravane', infos: la.length ? la.map((p) => ({ texte: p.nom, etat: `${direReste(p, c.reste[p.id])} sur ${direReste(p, c.plein[p.id])}` })) : [{ texte: 'Toute la maison en est sortie. Elle garde encore tes vivres au sec.' }], lignes };
@@ -169,7 +170,7 @@ function ficheChantier(etat: EtatJeu, c: VueChantier, nom: string, { ici, ouvert
   // Arrêté pour de bon : la réponse vient en tête.
   if (sol?.bloque || autres.some((a) => a.bloque)) lignes.sort((a, b) => Number(!!b.geste) - Number(!!a.geste));
   if (maison && estCouverte(etat, maison)) lignes.push(TOIT(ouvert));
-  lignes.push({ id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', court: 'Puis il reprend.', sorte: 'proposee', ordre: (e) => allerA(e, ici ?? c) });
+  lignes.push({ id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee', ordre: (e) => allerA(e, ici ?? c) });
   return {
     titre: `${nom} en chantier`,
     avance: etape ? { texte: `Étape ${etape.numero} sur 10 : ${etape.nom.toLowerCase()}`, part: c.avancement } : { texte: c.nom, part: c.avancement },
@@ -179,7 +180,7 @@ function ficheChantier(etat: EtatJeu, c: VueChantier, nom: string, { ici, ouvert
 
 /** Une maison finie : son toit, et y aller. */
 function ficheMaison({ ici, ouvert }: Touche): Fiche {
-  return { titre: 'Maison', details: null, lignes: [TOIT(ouvert), ...(ici ? [{ id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', court: 'Puis il reprend.', sorte: 'proposee' as const, ordre: (e: EtatJeu) => allerA(e, ici) }] : [])] };
+  return { titre: 'Maison', details: null, lignes: [TOIT(ouvert), ...(ici ? [{ id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee' as const, ordre: (e: EtatJeu) => allerA(e, ici) }] : [])] };
 }
 
 // ───────────────────────────── Un champ ─────────────────────────────
@@ -417,7 +418,9 @@ function composer(etat: EtatJeu, cible: CibleAgir, touche: Touche): Fiche | null
     const x = etat.meubles.find((m) => m.id === cible.meubleId);
     if (!x) return null;
     const c = chantierDe(etat, x.id);
-    return c ? ficheChantier(etat, c, nomMeuble(etat, x.id), touche) : ficheUsage(etat, x.id, nomMeuble(etat, x.id), besoinsActifs(etat) && MEUBLES[x.type]?.categorie === 'lit');
+    if (c) return ficheChantier(etat, c, nomMeuble(etat, x.id), touche);
+    const f = ficheUsage(etat, x.id, nomMeuble(etat, x.id), besoinsActifs(etat) && MEUBLES[x.type]?.categorie === 'lit');
+    return f && { ...f, infos: [...(f.infos ?? []), { texte: utiliteDe(x.type) }] };
   }
   if ('exterieurId' in cible) {
     const x = etat.exterieurs.find((e) => e.id === cible.exterieurId);

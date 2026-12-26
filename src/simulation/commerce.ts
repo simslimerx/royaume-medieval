@@ -10,6 +10,8 @@ import { COFFRE, HALTE, MARCHAND } from './donnees/commerce';
 import { ID_JOUEUR } from './donnees/depart';
 import { babillardDe } from './embauche';
 import { aDuFeu, lire } from './lecture';
+import { contoursMonde } from '../modele';
+import { contient, projeter } from '../modele/geometrie';
 import { maisonsAutour } from '../modele/index-spatial';
 import type { Vec } from '../rendu/contrat';
 import { coince, coutEn } from './grille';
@@ -65,19 +67,20 @@ export function envoyerMarchand(m: Monde): void {
   });
 }
 /** Toute la halte tient-elle là ? Dehors, au sec, sans mur, objet, arbre, champ ni maison en projet dessous. */
-function placeOuverte(m: Monde, c: Vec): boolean {
+function placeOuverte(m: Monde, c: Vec, reduite = false): boolean {
   const g = grille(m);
-  const { x0, y0, x1, y1 } = HALTE.emprise;
+  const { x0, y0, x1, y1 } = reduite ? HALTE.reduite : HALTE.emprise;
   const boite = { x0: c.x + x0, y0: c.y + y0, x1: c.x + x1, y1: c.y + y1 };
-  if (maisonsAutour(m.etat, boite, 0.5).length) return false;
+  const maisons = maisonsAutour(m.etat, boite, 0.5).flatMap((h) => contoursMonde(h));
   for (let k = 0; k <= 8; k++) for (let l = 0; l <= 8; l++) {
     const p = { x: boite.x0 + ((x1 - x0) * k) / 8, y: boite.y0 + ((y1 - y0) * l) / 8 };
-    if (!coutEn(g, p) || coince(g, p, 0.2)) return false;
+    // `maisonsAutour` rend parfois toute la liste : on mesure. Dedans, ou à moins d'un demi-mètre d'un mur, même encore en projet.
+    if (!coutEn(g, p) || coince(g, p, 0.2) || maisons.some((h) => contient(h, p) || h.some((a, i) => projeter(p, a, h[(i + 1) % h.length]!).d < 0.5))) return false;
   }
   return !m.sim.parcelles.some((q) => q.cases.some((a) => a.x + 1 > boite.x0 && a.x < boite.x1 && a.y + 1 > boite.y0 && a.y < boite.y1));
 }
 /** La place libre la plus proche de ce point ; null s'il n'y en a pas à portée. Le marchand s'y tient au milieu d'une case. */
-function trouverHalte(m: Monde, o: Vec): Vec | null {
+export function trouverHalte(m: Monde, o: Vec): { halte: Vec; reduite?: true } | null {
   const n = HALTE.loin;
   const essais: { c: Vec; d: number }[] = [];
   for (let dy = -n; dy <= n; dy++) for (let dx = -n; dx <= n; dx++) {
@@ -88,20 +91,27 @@ function trouverHalte(m: Monde, o: Vec): Vec | null {
   }
   const { x0, y0, x1, y1 } = HALTE.emprise;
   const dessous = (c: Vec): boolean => o.x > c.x + x0 && o.x < c.x + x1 && o.y > c.y + y0 && o.y < c.y + y1;
-  return essais.sort((a, b) => a.d - b.d).find(({ c }) => !dessous(c) && placeOuverte(m, c))?.c ?? null;
+  essais.sort((a, b) => a.d - b.d);
+  const entiere = essais.find(({ c }) => !dessous(c) && placeOuverte(m, c));
+  if (entiere) return { halte: entiere.c };
+  const toile = essais.find(({ c }) => !dessous(c) && placeOuverte(m, c, true));
+  return toile ? { halte: toile.c, reduite: true } : null;
 }
 /** Où un client s'arrête : devant la toile, ou près de lui s'il n'a pas pu s'installer. */
 export const placeDuClient = (p: Personne): Vec & { portee: number } =>
   p.etal?.halte ? { x: p.etal.halte.x + HALTE.client.x, y: p.etal.halte.y + HALTE.client.y, portee: 0.8 } : { x: p.x, y: p.y, portee: 3 };
-const sansHalte = ({ halte: _halte, ...e }: Etal): Etal => e;
+const sansHalte = ({ halte: _halte, reduite: _reduite, ...e }: Etal): Etal => e;
+/** L'heure où il remballe : le soir ; arrivé tard, d'un pays où la route est longue, il reste au moins trois heures. */
+export const fermeture = (m: Pick<Monde, 'sim' | 'heure'>, e: Etal): number =>
+  e.etape === 'aller' ? MARCHAND.tard - MARCHAND.reste : Math.min(MARCHAND.tard, Math.max(MARCHAND.heures[1], Math.round(m.heure - (m.sim.pas - e.depuis) / 60) + MARCHAND.reste));
 /** Une minute du marchand ; null quand il a quitté le pays. */
 export function tenirEtal(m: Monde, p: Personne, avancer: (p: Personne) => Personne): Personne | null {
   const e = p.etal!;
-  if (e.etape !== 'repartir' && m.heure >= MARCHAND.heures[1]) return { ...p, chemin: [], etal: { ...sansHalte(e), etape: 'repartir', depuis: m.sim.pas } };
+  if (e.etape !== 'repartir' && m.heure >= fermeture(m, e)) return { ...p, chemin: [], etal: { ...sansHalte(e), etape: 'repartir', depuis: m.sim.pas } };
   if (e.etape === 'tenir') {
     // On a bâti ou posé quelque chose sur sa place : il remballe et reste debout là.
     const bouge = e.halte && Math.hypot(p.x - e.halte.x - HALTE.marchand.x, p.y - e.halte.y - HALTE.marchand.y) > 0.6;
-    return e.halte && (bouge || (m.sim.pas % 10 === 0 && !placeOuverte(m, e.halte))) ? { ...p, etal: sansHalte(e) } : p;
+    return e.halte && (bouge || (m.sim.pas % 10 === 0 && !placeOuverte(m, e.halte, e.reduite))) ? { ...p, etal: sansHalte(e) } : p;
   }
   if (e.etape === 'repartir') {
     const r = rejoindreEnVisite(m, p, { ...e.sortie, portee: 1.5 }, avancer);
@@ -109,7 +119,7 @@ export function tenirEtal(m: Monde, p: Personne, avancer: (p: Personne) => Perso
   }
   const joueur = m.sim.personnes.find((q) => q.id === ID_JOUEUR) ?? p;
   if (e.halte) {
-    if (m.sim.pas % 10 === 0 && !placeOuverte(m, e.halte)) return { ...p, chemin: [], etal: sansHalte(e) };
+    if (m.sim.pas % 10 === 0 && !placeOuverte(m, e.halte, e.reduite)) return { ...p, chemin: [], etal: sansHalte(e) };
     const r = rejoindreEnVisite(m, p, { x: e.halte.x + HALTE.marchand.x, y: e.halte.y + HALTE.marchand.y, portee: 0.45 }, avancer);
     return r === 'arrive' ? { ...p, chemin: [], etal: { ...e, etape: 'tenir', depuis: m.sim.pas } } : r;
   }
@@ -118,7 +128,7 @@ export function tenirEtal(m: Monde, p: Personne, avancer: (p: Personne) => Perso
   const pres = coutEn(grille(m), p) > 0 ? 3 : 1.2;
   if (Math.hypot(p.x - but.x, p.y - but.y) < 25 && m.sim.pas % 10 === 0) {
     const halte = trouverHalte(m, but);
-    if (halte) return { ...p, chemin: [], etal: { ...e, halte } };
+    if (halte) return { ...p, chemin: [], etal: { ...e, ...halte } };
   }
   const r = rejoindreEnVisite(m, p, { x: but.x, y: but.y, portee: pres }, avancer);
   return r === 'arrive' ? { ...p, chemin: [], etal: { ...e, etape: 'tenir', depuis: m.sim.pas } } : r;
@@ -140,6 +150,8 @@ export interface VueMarchand {
   dans: number;
   /** Il tient son étal en ce moment. */
   la: boolean;
+  /** Heure où il remballe, quand il est là : `MARCHAND.heures[1]`, ou plus tard s'il est arrivé tard. */
+  jusqua?: number;
   /** Pourquoi on ne peut pas encore lui parler. */
   raison?: string;
   pieces: number;
@@ -173,7 +185,7 @@ export function lireCommerce(etat: EtatJeu): VueMarchand | null {
   const achetes = la?.etal!.achetes ?? {};
   const vendre = entrees(aVendre(m)).filter(([, q]) => q >= 1).map(([ressource, q]) => ({ ressource, prix: recette(ressource, 1, quantite(achetes, ressource)), quantite: Math.floor(q + 1e-6) })).sort((a, b) => b.prix * b.quantite - a.prix * a.quantite);
   return {
-    date: `${SAISONS[c.saison]}, jour ${c.jourDeSaison}`, dans: la ? 0 : dans, la: !!la, ...(la && !(joueur && entend(m, la, ID_JOUEUR)) && { raison: TROP_LOIN }),
+    date: `${SAISONS[c.saison]}, jour ${c.jourDeSaison}`, dans: la ? 0 : dans, la: !!la, ...(la && { jusqua: fermeture(m, la.etal!) }), ...(la && !(joueur && entend(m, la, ID_JOUEUR)) && { raison: TROP_LOIN }),
     pieces: m.sim.pieces, bourse: la?.etal!.bourse ?? MARCHAND.bourse, vendre, acheter: la ? entrees(la.etal!.coffre).map(([ressource, q]) => ({ ressource, prix: prixVente(ressource), quantite: q })) : [], achetes, ...(m.sim.ranges && { meubles: la?.etal!.meubles ?? [] }),
   };
 }

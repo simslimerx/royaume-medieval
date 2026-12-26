@@ -38,7 +38,7 @@ describe('la barre roulante', () => {
   it('s’ouvre sur un arbre, avec ce qu’il donne et le temps qu’il faut, sans envoyer personne', () => {
     const t = sur(arbres[0]!);
     expect([t.s.roulette.ouverte, t.s.tiroir]).toEqual([true, null]);
-    expect(t.s.roulette.crans.map((c) => c.nom)).toEqual(['Couper', 'Ramasser des branches', 'Annuler']);
+    expect(t.s.roulette.crans.map((c) => c.nom)).toEqual(['Couper', 'Ramasser des branches', 'Fermer']);
     const c = t.s.recolte.lire()!;
     expect(c.lignes.map((l) => [l.bouton, l.sorte])).toEqual([['Couper', 'proposee'], ['Ramasser', 'proposee']]);
     expect(c.lignes[0]!.detail).toMatch(/^Donne \d+ bûches · \d+ h de travail$/);
@@ -64,14 +64,19 @@ describe('la barre roulante', () => {
     t.toucher(g!.x + 3, g!.y + 3);
     expect(t.s.promeneur.but()).toBeTruthy();
   });
-  it('montre toutes ses lignes d’un coup, chacune avec son icône et un effet court ; au-delà de sept, il défile', () => {
+  it('tient en quelques lignes : un mot, son icône, deux nombres ; les gestes côte à côte, Fermer dans le titre', () => {
     const t = sur(arbres[0]!);
     const { place, crans } = t.s.roulette;
-    expect(place.lignes).toBe(crans.length);
-    expect(place.h).toBe(place.tete + crans.length * LIGNE + 2);
-    expect(place.l).toBeLessThanOrEqual(270);
-    expect(crans.every((c) => c.donne || c.icone)).toBe(true);
-    expect(crans.find((c) => c.id === 'couper')!.detail).toMatch(/^\d+ bûches · \d+ h$/);
+    expect(crans.map((c) => [c.bref, c.ou])).toEqual([['Couper', 'ligne'], ['Branches', 'ligne'], ['Fermer', 'titre']]);
+    expect(crans[0]!.note).toMatch(/^\d+ · \d+ h$/);
+    expect([place.lignes, place.h]).toEqual([2, place.tete + 2 * LIGNE + 2]);
+    expect(place.l).toBeLessThanOrEqual(226);
+    const p = sur(arbres[0]!);
+    const g = gens(etat(p))[0]!;
+    // Le sol : on y va d'un geste, sans ligne à part.
+    p.s.roulette.fermer();
+    p.s.recolte.derouler({ point: { x: g.x + 2, y: g.y + 2 } }, { x: g.x + 2, y: g.y + 2 }, { x: 195, y: 400 }, false);
+    expect(p.s.roulette.crans.find((c) => c.id === 'ici')?.ou).toBe('geste');
   });
   it('se place près du doigt, jamais dessous ni hors de l’écran, où que l’on touche', () => {
     const t = sur(arbres[0]!);
@@ -94,7 +99,7 @@ describe('la barre roulante', () => {
       vi.advanceTimersByTime(600);
       expect(t.s.roulette.ouverte).toBe(true);
       const { place, crans } = t.s.roulette;
-      const q = typeof vers === 'string' ? { x: place.x + place.l / 2, y: place.y + place.tete + LIGNE * (crans.findIndex((c) => c.id === vers) + 0.5) } : { x: p.x + vers.x, y: p.y + vers.y };
+      const q = vers === '+annuler' ? { x: place.x + place.l - 10, y: place.y + 10 } : typeof vers === 'string' ? { x: place.x + place.l / 2, y: place.y + place.tete + LIGNE * (crans.findIndex((c) => c.id === vers) + 0.5) } : { x: p.x + vers.x, y: p.y + vers.y };
       for (let k = 1; k <= 8; k++) t.gestes.bouger(1, p.x + ((q.x - p.x) * k) / 8, p.y + ((q.y - p.y) * k) / 8);
       const vise = t.s.roulette.visee?.id;
       t.gestes.lever(1);

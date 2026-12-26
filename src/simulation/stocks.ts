@@ -179,6 +179,8 @@ export function gater(m: Monde): void {
   }
 }
 
+/** Est-ce fait pour garder ? 0 : une réserve ; 1 : un meuble où l'on range aussi ; 2 : un ornement ou une table, où quelques choses tiennent par surcroît : on ne le conseille jamais. */
+const vocation = (id: string): 0 | 1 | 2 => { const c = MEUBLES[id]?.categorie; return c === undefined || c === 'reserve' ? 0 : c === 'rangement' || c === 'preparation' ? 1 : 2; };
 const conseils = new Map<IdRessource, string>();
 /** La plus modeste réserve qui garde une ressource : « un bûcher ». À niveau égal, un meuble de la maison d'abord. */
 export function reserveConseillee(r: IdRessource): string {
@@ -186,9 +188,9 @@ export function reserveConseillee(r: IdRessource): string {
   if (c === undefined) {
     const fiches = [...Object.entries(MEUBLES), ...Object.entries(MOBILIER as Readonly<Record<string, { niveau: number }>>)].filter(([id]) => {
       const k = !estFeu(id) && capaciteDe(id);
-      return k && accepte(k, r);
+      return k && accepte(k, r) && vocation(id) < 2;
     });
-    const id = fiches.sort((a, b) => a[1].niveau - b[1].niveau)[0]?.[0];
+    const id = fiches.sort((a, b) => vocation(a[0]) - vocation(b[0]) || a[1].niveau - b[1].niveau)[0]?.[0];
     conseils.set(r, (c = id ? RESERVES_ARTICLE[id]! : ''));
   }
   return c;

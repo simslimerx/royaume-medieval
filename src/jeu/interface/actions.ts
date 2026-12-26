@@ -146,11 +146,11 @@ function composer(s: Session): { titre: string; actions: Action[] } {
       return {
         titre: nomComplet(f.nom, f.modeles[m.modele]),
         actions: [
-          a('modele', 'Modèle suivant', 'modele', () => changerModele(s, 1)),
+          // Tout le reste est dans son petit menu, qui s'ouvre en le touchant.
+          a('menu-meuble', 'Actions', 'plus', () => s.ouvrirMeuble()),
           ...(estAccroche(etat, c) ? [] : [a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART))]),
-          ...(m.type === 'tapis' ? [tiroir('teinte', 'Couleur', 'teinte')] : []),
           a('dupliquer', 'Dupliquer', 'dupliquer', () => copier(s, dupliquerMeuble(etat, m.id))),
-          a('supprimer', 'Supprimer', 'supprimer', () => s.appliquer(supprimerMeuble(etat, m.id)), { danger: true }),
+          a('supprimer', 'Enlever', 'supprimer', () => s.appliquer(supprimerMeuble(etat, m.id)), { danger: true }),
         ],
       };
     }

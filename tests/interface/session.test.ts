@@ -1,4 +1,5 @@
 import { DUREE_JOUR_S } from '../../src/jeu/contrat';
+import { changerModele } from '../../src/jeu/interface/edition';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { contexte } from '../../src/jeu/interface/actions';
 import { Partie, lireInstantane } from '../../src/jeu/interface/magasin';
@@ -166,7 +167,7 @@ describe('meubler', () => {
     expect(poseMonde(t.s.partie.etat, t.s.partie.etat.meubles[0]!).x).toBeCloseTo(8.6, 2);
     faire(t.s, 'tourner');
     expect(t.s.partie.etat.meubles[0]!.angle).toBeCloseTo(Math.PI / 2, 5);
-    faire(t.s, 'modele');
+    changerModele(t.s, 1);
     expect(t.s.partie.etat.meubles[0]!.modele).toBe(1);
     faire(t.s, 'dupliquer');
     expect(t.s.partie.etat.meubles).toHaveLength(2);

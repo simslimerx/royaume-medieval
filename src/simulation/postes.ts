@@ -268,7 +268,7 @@ export function placeDuRole(etat: EtatJeu, c: Chantier, h: PlanMaison, role: Rol
     case 'tranchee': return mur(0, 'becher');
     case 'tranchee_face': return mur(0.5, 'becher');
     case 'tranchee_suite': return mur(0.25, 'becher');
-    case 'mur_haut': return grimper(q.echafaudage, q.echafaudage && { p: entre(q.echafaudage.a, q.echafaudage.b, 0.5 - 0.5 * Math.cos(part * Math.PI * 4)), h: 0, geste: pierre ? 'maconner' : 'marteler' }, 'echafaudage');
+    case 'mur_haut': return grimper(q.echafaudage, q.echafaudage && { p: entre(q.echafaudage.a, q.echafaudage.b, 0.5 - 0.5 * Math.cos(part * Math.PI * 4)), h: 0, geste: pierre ? 'maconner' : 'marteler' }, 'echafaudage') ?? mur(0.75, 'marteler');
     case 'scier': return au(q.treteau, 'scier');
     case 'raboter': return au(q.menuiseries, 'scier');
     case 'matiere': {

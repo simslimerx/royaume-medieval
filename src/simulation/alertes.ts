@@ -23,7 +23,7 @@ import { quantiteEnClair } from '../economie';
 import { chantiersArretes, devisChantier, maisonConseillee, manquePour } from './chantiers';
 import { DEBUT_HIVER, provisions } from './provisions';
 import { trouverOu } from './lieux';
-import { prochainPassage } from './commerce';
+import { fermeture, prochainPassage } from './commerce';
 import { MARCHAND } from './donnees/commerce';
 import { joursAvantDepart, metierDit, phrasePlainte } from './embauche';
 import { lettres } from './visites';
@@ -189,7 +189,7 @@ export function alertes(recu: EtatJeu): Alerte[] {
   // Les gens.
   for (const p of m.sim.personnes) {
     const la = { personneId: p.id, ou: { x: p.x, y: p.y } };
-    if (m.sim.visiteurs && p.etal?.etape === 'tenir') dit('marchand', 'info', `Le marchand est là jusqu’à ${MARCHAND.heures[1]} h : va le voir pour vendre et acheter.`, la);
+    if (m.sim.visiteurs && p.etal?.etape === 'tenir') dit('marchand', 'info', `Le marchand est là jusqu’à ${fermeture(m, p.etal)} h : va le voir pour vendre et acheter.`, la);
     if (m.sim.visiteurs && p.venue?.etape === 'attendre') dit(`journalier:${p.id}`, 'info', `${p.nom}, ${metierDit(p).toLowerCase()}, cherche du travail : va lui parler.`, la);
     if (m.sim.visiteurs && p.venue?.etape === 'repartir' && p.venue.motif) dit(`depart:${p.id}`, 'info', p.venue.motif, la);
     const plainte = phrasePlainte(m, p);

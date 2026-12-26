@@ -6,6 +6,9 @@ import type { Commande, Plat, RepasPris } from './cuisine-etat';
 import { CUISINE, FAIM_PAR_RATION, MORAL, RATIONS_MAX_REPAS, RATIONS_MIN_REPAS } from './donnees/besoins';
 import { type Atouts, CUISINIER, FEUX, IDS_RECETTES, type IdRecette, type Ingredient, NOMS_FEU, NOMS_INGREDIENTS, PALIERS, type Palier, RECETTES_CUISINE, REPAS_SERVI, type RecetteCuisine, type SorteFeu } from './donnees/cuisine';
 import { ID_JOUEUR } from './donnees/depart';
+import { pieceSous } from '../modele';
+import { type GenreEffet, effetIci, meublesActifs, prestigeDesMeubles } from './effets';
+import { logementDe } from './roche';
 import { communeDe, compterGarde, gardeDe, sortir } from './garde-manger';
 import { type Monde, RIEN, nouvelId, noter, quantite } from './monde';
 import { heuresDuPlat } from './rangement';
@@ -52,6 +55,28 @@ function feuPourRecette(m: Monde, p: Vec, sorte: SorteFeu): Stock | null {
   return bons.sort((a, b) => d(a) - d(b))[0] ?? null;
 }
 
+/** Où est ce feu, pour les avantages des meubles d'à côté. */
+const logementDuFeu = (m: Pick<Monde, 'etat'>, s: Stock): string | null => conteneursDe(m.etat).get(s.id)?.maisonId ?? null;
+/** Part du bois ordinaire que mange ce feu : un garde-feu tout près en épargne. */
+export const boisDuFeuIci = (m: Pick<Monde, 'etat'>, s: Stock): number => 1 - effetIci(m.etat, 'epargne_bois', s, logementDuFeu(m, s));
+const maisonDe = (m: Pick<Monde, 'etat'>, p: Vec): string | null => logementDe(m.etat, { maisonId: pieceSous(m.etat, p)?.maison.id ?? null, x: p.x, y: p.y });
+/** Goût en plus quand on mange près du vaisselier. */
+export const goutDeLaTable = (m: Pick<Monde, 'etat'>, p: Vec): number => effetIci(m.etat, 'gout', p, maisonDe(m, p));
+/** Un verre au repas, tiré des pichets d'à côté s'ils gardent de la bière ou du vin. Rend l'entrain gagné. */
+export function boire(m: Monde, p: Personne): number {
+  if (p.statut === 'libre') return 0;
+  for (const f of meublesActifs(m.etat, 'entrain_boisson', p, maisonDe(m, p))) {
+    const s = stockDe(m, `k:${f.id}`);
+    const r = s && (['biere', 'vin'] as const).find((x) => quantite(s.contenu, x) > RIEN);
+    if (!s || !r) continue;
+    const q = Math.min(CUISINE.verre, quantite(s.contenu, r));
+    prendre(m, s, r, q);
+    noter(m, 'mange', r, q);
+    return f.valeur;
+  }
+  return 0;
+}
+
 // ───────────── Le repas que l'on se fait soi-même ─────────────
 
 /** Le nom de ce qu'on s'est cuit : sans cuisinier, une soupe, une bouillie ou un pain noir ; du pain blanc ou une potée si l'on a un four. */
@@ -96,7 +121,7 @@ export function mangerAuPlat(m: Monde, p: Personne, rejoindre: Rejoindre): Perso
   const c = m.sim.cuisine!;
   m.sim.cuisine = { ...c, plats: reste > 0.05 ? c.plats.map((x) => (x === plat ? { ...x, rations: reste } : x)) : c.plats.filter((x) => x !== plat) };
   const { gout } = PALIERS[recetteDe(plat.recette).palier];
-  const nourri: Personne = { ...r.p, chemin: [], moral: borner(p.moral + (gout - p.moral) * MORAL.pas), besoins: { ...p.besoins, faim: borner(p.besoins.faim - q * FAIM_PAR_RATION) }, activite: { ...p.activite, etape: 'faire', cuit: true, reste: REPAS_SERVI } };
+  const nourri: Personne = { ...r.p, chemin: [], moral: borner(p.moral + (Math.min(1, gout * (1 + goutDeLaTable(m, r.p))) - p.moral) * MORAL.pas + boire(m, r.p)), besoins: { ...p.besoins, faim: borner(p.besoins.faim - q * FAIM_PAR_RATION) }, activite: { ...p.activite, etape: 'faire', cuit: true, reste: REPAS_SERVI } };
   return profiter(m, nourri, plat.recette);
 }
 /** Rations déjà cuites : à compter avec les vivres. */
@@ -121,7 +146,7 @@ interface Prise { ingredient: Ingredient; quantite: number }
 /** Les réserves où l'on puise depuis ce feu. */
 const garnies = (m: Monde, feu: Vec): Stock[] => m.sim.stocks.filter((s) => s.genre !== 'foyer' && !estInaccessible(m, s.id) && Math.hypot(s.x - feu.x, s.y - feu.y) <= CUISINE.distance);
 /** Ce qu'il faut prendre pour tant de rations ; ou les ingrédients qui manquent. */
-function rassembler(m: Monde, feu: Vec, r: RecetteCuisine, rations: number, tire: number): { prises: Prise[] } | { manque: Ingredient[] } {
+function rassembler(m: Monde, feu: Vec, r: RecetteCuisine, rations: number, tire: number, aromates = 1): { prises: Prise[] } | { manque: Ingredient[] } {
   const stocks = garnies(m, feu);
   const la = (x: IdRessource): number => stocks.reduce((s, y) => s + quantite(y.contenu, x), 0);
   const garde = gardeDe(m);
@@ -138,7 +163,7 @@ function rassembler(m: Monde, feu: Vec, r: RecetteCuisine, rations: number, tire
   for (const l of r.ingredients) {
     const voulu = (i: Ingredient): number => {
       const u = rationsUnite(ressourceDe(i), true);
-      return l.parRation ? l.parRation * rations : u > 0 ? ((l.part ?? 0) * rations) / tire / u : Infinity;
+      return l.parRation ? l.parRation * rations * aromates : u > 0 ? ((l.part ?? 0) * rations) / tire / u : Infinity;
     };
     const i = l.choix.find((x) => reste(x) >= voulu(x) - 1e-9);
     if (!i) {
@@ -170,10 +195,12 @@ export function essayerRecette(m: Monde, p: Personne, id: IdRecette, rations: nu
   if (!feu) return { raison: `Il faut ${r.feu === 'aucun' ? 'un foyer' : NOMS_FEU[r.feu]} pour ce plat.` };
   if (r.feu !== 'aucun' && quantite(feu.contenu, 'bois') < CUISINE.bois) return { raison: 'Il n’y a plus de bois près du feu : il faut d’abord le garnir.' };
   const h = habileteCuisine(m, p.id);
-  const x = rassembler(m, feu, r, rations, rendement(h));
+  // Le chaudron rend mieux, le mortier épargne les herbes, l'évier et les couteaux font gagner du temps.
+  const aide = (genre: GenreEffet): number => (r.feu === 'aucun' && genre !== 'temps_cuisine' ? 0 : effetIci(m.etat, genre, feu, logementDuFeu(m, feu)));
+  const x = rassembler(m, feu, r, rations, rendement(h) * (1 + aide('rations')), 1 - aide('aromates'));
   if ('manque' in x) return { raison: `Il manque ${lister([...new Set(x.manque.map((i) => NOMS_INGREDIENTS[i] ?? 'un ingrédient'))])} près du feu, pour ${Math.ceil(rations)} ration${rations > 1 ? 's' : ''}.` };
   // Une grande marmite ne prend pas quatre fois plus de temps qu'une petite.
-  return { feu, prises: x.prises, heures: r.heures * Math.sqrt(Math.max(0.5, rations / 4)) * (h === undefined ? CUISINIER.lenteur : 1 / Math.max(0.3, h)) };
+  return { feu, prises: x.prises, heures: r.heures * Math.sqrt(Math.max(0.5, rations / 4)) * (h === undefined ? CUISINIER.lenteur : 1 / Math.max(0.3, h)) * (1 - aide('temps_cuisine')) };
 }
 /** Le menu du jour. Seul, la soupe la plus simple ; à plusieurs, le meilleur que l'on sache faire, sans servir deux fois de suite le même plat si l'on peut. */
 export function choisirMenu(m: Monde, p: Personne, rations: number): { recette: IdRecette; possible: Possible } | null {
@@ -249,8 +276,9 @@ export function mijoter(m: Monde, id: string, heures: number): boolean {
   }
   for (const { ingredient, quantite: q } of x.prises) puiser(m, x.feu, ingredient, q);
   if (recetteDe(recette).feu !== 'aucun') {
-    prendre(m, stockDe(m, x.feu.id)!, 'bois', CUISINE.bois);
-    noter(m, 'brule', 'bois', CUISINE.bois);
+    const bois = CUISINE.bois * boisDuFeuIci(m, x.feu);
+    prendre(m, stockDe(m, x.feu.id)!, 'bois', bois);
+    noter(m, 'brule', 'bois', bois);
   }
   const ici = m.sim.cuisine;
   const h = ici.cuisiniers[p.id];
@@ -380,7 +408,7 @@ export interface VueCuisine {
   cuisiniers: readonly { personneId: string; nom: string; habilete: number; palierMax: Palier }[];
   /** De quoi sont faites les réserves de légumes et de grain, par culture. */
   gardeManger: Partial<Record<IdCulture, number>>;
-  /** 0..1 : part des gens sous l'effet d'une table riche. */
+  /** 0..1 : part des gens sous l'effet d'une table riche, plus ce qu'y ajoutent la nef de table et la cheminée sculptée. */
   prestige: number;
 }
 export function vueCuisine(m: Monde): VueCuisine | null {
@@ -398,6 +426,6 @@ export function vueCuisine(m: Monde): VueCuisine | null {
     plats: c.plats.map((x) => ({ recette: x.recette, nom: recetteDe(x.recette).nom, palier: recetteDe(x.recette).palier, rations: x.rations, feu: x.feu, ...objet(x.feu), x: x.x, y: x.y })),
     enCours: c.commandes.map((x) => ({ recette: x.recette, nom: recetteDe(x.recette).nom, avancement: Math.min(1, x.fait / x.heures), personneId: x.pour, ...objet(x.feu) })),
     cuisiniers: gens.flatMap((p) => (c.cuisiniers[p.id] === undefined ? [] : [{ personneId: p.id, nom: p.nom, habilete: c.cuisiniers[p.id]!, palierMax: palierMax(m, p) }])),
-    gardeManger: gardeDe(m), prestige: gens.length ? gens.filter((p) => atoutsDe(m.sim, p.id).bonheur > 0).length / gens.length : 0,
+    gardeManger: gardeDe(m), prestige: Math.min(1, (gens.length ? gens.filter((p) => atoutsDe(m.sim, p.id).bonheur > 0).length / gens.length : 0) + prestigeDesMeubles(m.etat)),
   };
 }

@@ -40,8 +40,8 @@ export const FAIM_PAR_RATION = 1 / 3;
 export const RATIONS_MAX_REPAS = 1.2;
 /** On ne se met pas à table pour des miettes : pendant une moisson, mieux vaut en couper d'abord de quoi manger. */
 export const RATIONS_MIN_REPAS = 0.3;
-/** Cuisiner : durée en plus, bois brûlé, et distance (m) à laquelle on porte son repas jusqu'au feu. */
-export const CUISINE = { duree: 0.3, bois: 0.25, distance: 40 };
+/** Cuisiner : durée en plus, bois brûlé, et distance (m) à laquelle on porte son repas jusqu'au feu. `verre` : ce qu'on boit d'un tonnelet à un repas. */
+export const CUISINE = { duree: 0.3, bois: 0.25, distance: 40, verre: 0.05 };
 /** L'entrain : au départ, part de chemin faite à chaque repas vers le plaisir de ce repas, et effet sur l'ouvrage (à 0, puis à 1). */
 export const MORAL = { depart: 0.6, pas: 0.12, effet: [0.88, 1.08] as const };
 
