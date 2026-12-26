@@ -3,7 +3,7 @@ import { ficheExterieur } from '../../donnees/exterieur';
 import type { ObjetScene } from '../../rendu/contrat';
 import type { Boite } from '../../rendu/formes';
 import { RAMASSAGE } from '../../simulation/donnees/travaux';
-import { creerArbreCouche, creerArbreEntame, creerBaiesDeBuisson, creerBaluchon, creerBranchesAuSol, creerEtabli, creerHalteMarchand, creerHutte, creerPierresAuSol, creerRocherExploite, creerSouche, creerTasAuSol, creerTerreNue } from '../../rendu/chantiers';
+import { creerArbreCouche, creerArbreEntame, creerBaiesDeBuisson, creerBaluchon, creerBranchesAuSol, creerCollet, creerEtabli, creerHalteMarchand, creerHutte, creerPierresAuSol, creerRocherExploite, creerSouche, creerTasAuSol, creerTerreNue, ETATS_COLLET } from '../../rendu/chantiers';
 import { essenceDe } from '../../rendu/chantiers/abattage';
 import { placer } from '../../rendu/volume';
 import { boiteChariot, objetsCaravane, piecesATerre } from './caravane-dessin';
@@ -37,6 +37,7 @@ export function boiteRecolte(s: SujetRecolte): Boite {
     case 'caravane': return boiteChariot(s.angle);
     case 'pieces': return carre(2.7);
     case 'halte': return carre(3.1);
+    case 'collet': return carre(0.95);
     case 'branches': return carre(couronneDe(s.type) * 1.2 + 0.6);
     case 'pierres': return carre(rocherDe(s).rayon * 1.12 + 0.65);
     case 'baies': return carre(couronneDe(s.type) * 0.62 + 0.25);
@@ -75,7 +76,9 @@ export function objetsRecolte(s: SujetRecolte): ObjetScene[] {
     case 'hutte': return poser(creerHutte(s.graine, { avancement: s.part, modele: s.modele }), s.angle);
     case 'etabli': return creerEtabli(s.graine);
     // Les ânes, qui bougent, sont peints à part (`aneDeCaravane`, `aneDuMarchand`).
-    case 'halte': return creerHalteMarchand(s.graine).slice(0, 2);
+    // `part` 1 : pas la place pour sa charrette, rien que la toile et les marchandises.
+    case 'halte': return creerHalteMarchand(s.graine).slice(0, s.part ? 1 : 2);
+    case 'collet': return creerCollet(s.graine, { etat: ETATS_COLLET[s.modele], ...(s.type && { espece: s.type as 'lapin' }) });
     case 'pieces': return piecesATerre(s.type, s.graine);
     case 'caravane': return poser(objetsCaravane(s.type, s.graine).slice(0, 1), s.angle, 1);
     case 'branches': return poser(creerBranchesAuSol(s.graine, { reste: s.part / RAMASSAGE.bois, rayon: couronneDe(s.type), essence: s.type }), s.angle);

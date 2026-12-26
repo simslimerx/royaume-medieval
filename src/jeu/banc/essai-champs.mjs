@@ -31,7 +31,7 @@ const dire = (bon, texte) => {
   if (!bon) fautes++;
   console.log(`${texte}${bon ? '' : '  ← FAUTE'}`);
 };
-await page.goto(`${serveur.resolvedUrls.local[0]}jeu.html`);
+await page.goto(`${serveur.resolvedUrls.local[0]}jeu.html#essai`);
 await page.waitForSelector('.accueil[data-lu="oui"]', { timeout: 60000 });
 await page.locator('.entree').filter({ hasText: 'Nouveau pays' }).first().click();
 await page.locator('.entree').filter({ hasText: 'Pays d’essai' }).click();

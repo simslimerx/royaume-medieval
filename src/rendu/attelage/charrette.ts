@@ -92,7 +92,7 @@ export function dessinerRoues(ctx: Ctx, chemin: number): void {
   }
 }
 
-/** Brancards levés de part et d'autre de la bête, dans le repère du pivot. */
+/** Brancards levés de part et d'autre de la bête, traits, palonnier et guides, dans le repère du pivot. */
 function brancards(ctx: Ctx, bete: EspeceBete, graine: number): void {
   const bois = eclaircir(varierDe('#9a6a40', hacher(graine, 1), hacher(graine, 2), 0.1), 0.16);
   const w = FICHES_BETES[bete].largeur / 2 + 0.07;
@@ -111,7 +111,24 @@ function brancards(ctx: Ctx, bete: EspeceBete, graine: number): void {
     filet(ctx, t, PALETTE.encre, 0.04);
     filet(ctx, t, '#6b4028', 0.022);
   }
+  // Guides jusqu'au siège.
+  const l = FICHES_BETES[bete].longueur;
+  for (const s of [-1, 1]) {
+    const g = courbe(v([[PLACE_BETE[bete] - 0.045 * l, s * 0.05 * l], [1, s * 0.13], [0.42, s * 0.06]]), 5);
+    filet(ctx, g, PALETTE.encre, 0.028);
+    filet(ctx, g, '#94603a', 0.015);
+  }
 }
+/** Ce que couvrent les brancards seuls, dans le repère du pivot (m) ; et leur hauteur, pour l'ombre. */
+export const EMPRISE_BRANCARDS = { ane: { x0: 0.25, y0: -0.6, x1: 2.15, y1: 0.6, hauteur: 0.8 }, cheval: { x0: 0.25, y0: -0.6, x1: 2.5, y1: 0.6, hauteur: 1 } } as const satisfies Record<EspeceBete, unknown>;
+/**
+ * Les brancards seuls, autour du pivot (`PIVOT`) : une image fixe, qui ne dépend que de la graine du chariot et de l'espèce. La bête se
+ * peint avant, sur sa propre case, comme toute bête harnachée : `dessinerBete(..., 'attele', ...)`, à `placeAttelee`.
+ */
+export const creerBrancards = (graine: number, bete: EspeceBete = 'ane'): ObjetScene[] => [{ couche: 'exterieurBas', dessiner: (ctx) => brancards(ctx, bete, graine) }];
+/** Où se tient la bête attelée, dans le repère de la charrette. */
+export const placeAttelee = (bete: EspeceBete, braquage = 0): { x: number; y: number; angle: number } =>
+  ({ x: PIVOT.x + PLACE_BETE[bete] * Math.cos(braquage), y: PIVOT.y + PLACE_BETE[bete] * Math.sin(braquage), angle: braquage });
 
 /**
  * La charrette attelée, en objets rangés du dessous au-dessus : brancards et bête (animés), chariot chargé (fixe, voir `cleCharrette`),
@@ -131,12 +148,6 @@ export function creerCharretteAttelee(graine: number, o: OptionsCharrette = {}):
     dessiner(ctx, env) {
       placer(animal, PLACE_BETE[bete], 0).dessiner(ctx, env);
       brancards(ctx, bete, graine);
-      // Guides jusqu'au siège.
-      for (const s of [-1, 1]) {
-        const g = courbe(v([[PLACE_BETE[bete] - 0.045 * f.longueur, s * 0.05 * f.longueur], [1, s * 0.13], [0.42, s * 0.06]]), 5);
-        filet(ctx, g, PALETTE.encre, 0.028);
-        filet(ctx, g, '#94603a', 0.015);
-      }
     },
     dessinerOmbre(ctx, env) {
       placer(animal, PLACE_BETE[bete], 0).dessinerOmbre?.(ctx, env);

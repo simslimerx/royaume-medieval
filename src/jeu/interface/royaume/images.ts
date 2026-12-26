@@ -2,6 +2,11 @@ import type { Peintre } from '../../../catalogue/peintre';
 import { type IdRessource, RESSOURCES } from '../../../donnees/ressources';
 import { type Personne, dessinerPersonne } from '../../../rendu/personnages';
 import { dessinerRessource } from '../../../rendu/ressources';
+import type { LigneFiche } from '../fiches';
+import { iconeOutil } from '../../../rendu/outils';
+import { DEMI_VIGNETTE_CULTURE, vignetteCulture, vignettePeche } from '../../../rendu/chantiers';
+import { envPourHeure } from '../../../rendu/env';
+import type { IdCulture } from '../lectures';
 import { h } from '../dom';
 import { peindreOuNeutre } from '../incidents';
 
@@ -14,6 +19,38 @@ export function imageRessource(peintre: Peintre, id: IdRessource): HTMLCanvasEle
   c.setAttribute('aria-hidden', 'true');
   const { nom } = RESSOURCES[id];
   peintre.poser(c, (canevas) => peindreOuNeutre(canevas, nom, () => dessinerRessource(canevas.getContext('2d')!, id, canevas.width, { nuit: false })), { nom, cle: `ressource/${id}`, toujours: 'jour' });
+  return c;
+}
+
+/** Un coin de champ, tel qu'il poussera. */
+export function imageCulture(peintre: Peintre, id: IdCulture): HTMLCanvasElement {
+  const c = h('canvas', 'image-culture');
+  c.setAttribute('aria-hidden', 'true');
+  peintre.poser(c, (canevas) => peindreOuNeutre(canevas, id, () => {
+    const ctx = canevas.getContext('2d')!;
+    const e = canevas.width / (2 * DEMI_VIGNETTE_CULTURE);
+    ctx.setTransform(e, 0, 0, e, canevas.width / 2, canevas.height / 2);
+    const env = envPourHeure(12, { pxParM: e });
+    for (const x of vignetteCulture(id)) x.dessiner(ctx, env);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }), { nom: id, cle: `culture/${id}`, toujours: 'jour' });
+  return c;
+}
+
+/** Une vignette de pêche, ou un outil dans sa matière et son usure. */
+export function imageDe(peintre: Peintre, d: NonNullable<LigneFiche['dessin']>): HTMLCanvasElement {
+  const c = h('canvas', d.genre === 'peche' ? 'image-culture' : 'image-outil');
+  c.setAttribute('aria-hidden', 'true');
+  const cle = d.genre === 'peche' ? `peche/${d.quoi}` : `outil/${d.outil}/${d.qualite}/${Math.round(d.usure * 4)}`;
+  peintre.poser(c, (canevas) => peindreOuNeutre(canevas, cle, () => {
+    const ctx = canevas.getContext('2d')!;
+    if (d.genre === 'outil') return void iconeOutil(d.outil, d.qualite)(ctx, canevas.width, { nuit: false, usure: Math.round(d.usure * 4) / 4 });
+    const e = canevas.width / (2 * DEMI_VIGNETTE_CULTURE);
+    ctx.setTransform(e, 0, 0, e, canevas.width / 2, canevas.height / 2);
+    const env = envPourHeure(12, { pxParM: e });
+    for (const x of vignettePeche(d.quoi)) x.dessiner(ctx, env);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }), { nom: cle, cle, toujours: 'jour' });
   return c;
 }
 

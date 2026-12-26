@@ -1,10 +1,11 @@
 import type { Dallage, Masque } from '../contrat';
 import type { Boite } from '../../rendu/formes';
-import { COTE_CELLULE_BROUILLARD } from '../../carte/contrat';
+import { type Carte, COTE_CELLULE_BROUILLARD } from '../../carte/contrat';
 import { contientPlage } from '../../modele/masque';
 import type { Demande } from './atelier';
 import { type Ilot, cleIlots, ilotsSous, pourAtelier } from './dallages';
 import type { Etape } from './etapes';
+import { type Fouilles, cleFouilles } from './fouilles-dessin';
 import type { Image } from './gl';
 
 /**
@@ -108,6 +109,7 @@ export class Pavage {
     /** Distingue deux cartes dans une même mémoire. */
     private readonly nom: string,
     private readonly sources: Sources,
+    private readonly carte: Carte | null = null,
   ) {}
 
   private dallages: readonly Dallage[] = [];
@@ -121,6 +123,24 @@ export class Pavage {
     this.dallages = dallages;
     this.dessous = new Map();
   }
+  private fouilles: Fouilles | null = null;
+  private creusees = new Map<string, string>();
+  /** Canaux, carrières et mines : seules les tuiles qu'ils touchent changent de clé, et l'ancienne reste là en attendant. */
+  poserFouilles(f: Fouilles | null): void {
+    if (f === this.fouilles) return;
+    this.fouilles = f;
+    this.creusees = new Map();
+  }
+  private creusee(famille: 'sol' | 'ancien', n: number, i: number, j: number): string {
+    if (!this.fouilles || !this.carte) return '';
+    const id = `${famille}/${n}/${i}/${j}`;
+    let q = this.creusees.get(id);
+    if (q === undefined) {
+      const c = TUILE_SOL / n;
+      this.creusees.set(id, (q = cleFouilles(this.carte, this.fouilles, { x0: i * c, y0: j * c, x1: (i + 1) * c, y1: (j + 1) * c }, famille === 'ancien')));
+    }
+    return q;
+  }
   private sousTuile(n: number, i: number, j: number): { ilots: readonly Ilot[]; cle: string } {
     const id = `${n}/${i}/${j}`;
     let q = this.dessous.get(id);
@@ -133,7 +153,7 @@ export class Pavage {
   }
 
   cle(famille: 'sol' | 'ancien', niveau: number, i: number, j: number, climat: string): string {
-    const nue = `T${this.nom}|${famille}|${niveau}|${i}|${j}|${climat}`;
+    const nue = `T${this.nom}|${famille}|${niveau}|${i}|${j}|${climat}${this.creusee(famille, niveau, i, j)}`;
     return famille === 'sol' && this.dallages.length ? nue + this.sousTuile(niveau, i, j).cle : nue;
   }
 
@@ -141,8 +161,8 @@ export class Pavage {
   private chercher(famille: 'sol' | 'ancien', n: number, i: number, j: number, etape: Etape): { image: Image; vieille: boolean } | undefined {
     const cle = this.cle(famille, n, i, j, etape.cle);
     const image = this.sources.lire(cle);
-    if (famille === 'ancien') return image && { image, vieille: false };
-    const place = `${n}/${i}/${j}/${etape.cle}`;
+    if (famille === 'ancien' && !this.fouilles) return image && { image, vieille: false };
+    const place = `${famille === 'ancien' ? 'a' : ''}${n}/${i}/${j}/${etape.cle}`;
     if (image) {
       this.dernieres.set(place, cle);
       if (this.dernieres.size > 6000) this.dernieres.clear();
@@ -168,7 +188,8 @@ export class Pavage {
       if (!q || q.vieille) {
         const cle = this.cle(famille, n, i, j, etape.cle);
         const ilots = famille === 'sol' && this.dallages.length ? this.sousTuile(n, i, j).ilots : [];
-        this.sources.vouloir(cle, p, () => ({ type: 'tuile', cle, famille, niveau: n, i, j, climat: etape.climat, ...(ilots.length && { ilots: pourAtelier(ilots) }) }));
+        const fouilles = this.creusee(famille, n, i, j) ? this.fouilles! : undefined;
+        this.sources.vouloir(cle, p, () => ({ type: 'tuile', cle, famille, niveau: n, i, j, climat: etape.climat, ...(ilots.length && { ilots: pourAtelier(ilots) }), ...(fouilles && { fouilles }) }));
       }
       return q;
     };

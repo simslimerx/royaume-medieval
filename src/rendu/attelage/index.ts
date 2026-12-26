@@ -17,7 +17,7 @@ import { creerLonge, licolDe, positionAuPiquet } from './longe';
  * l'araire au repos.
  */
 export * from './betes';
-export { EMPRISE_ATTELAGE, PIVOT, PLACE_BETE, PLACE_MENEUR, type OptionsCharrette, cleCharrette, creerCharretteAttelee, creerChariot, dessinerRoues } from './charrette';
+export { EMPRISE_ATTELAGE, EMPRISE_BRANCARDS, PIVOT, PLACE_BETE, PLACE_MENEUR, type OptionsCharrette, cleCharrette, creerBrancards, creerCharretteAttelee, creerChariot, placeAttelee, dessinerRoues } from './charrette';
 export { type Charge, type Emplacement, PALIERS, SORTES_MAX, VOYAGES_PLEINS, repartirCharge } from './chargement';
 export { BETE_ARAIRE, EMPRISE_ARAIRE, PLACE_LABOUREUR, type OptionsAraire, VITESSE_LABOUR, creerAraire, creerAraireAuRepos } from './araire';
 export { LONGE, creerLonge, licolDe, positionAuPiquet } from './longe';

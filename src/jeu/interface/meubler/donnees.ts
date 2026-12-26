@@ -49,8 +49,16 @@ const enUnMot = (t: string): string => {
 const dire = (texte: string, ton: Dispo['ton'], raison?: string): Dispo => ({ mot: enUnMot(court(texte)), texte: court(texte), ton, ...(raison && { raison }) });
 const LIBRE: Dispo = { mot: 'Possible', texte: 'Possible', ton: 'bon' };
 
+/** « … : choisis un modèle plus simple » nomme ce modèle quand la même carte en a un possible ; sinon, on dit seulement ce qui manque. */
+export function nommerPlutot(etat: EtatJeu, entree: EntreeCatalogue, raison: string): string {
+  if (!/un modèle plus simple/.test(raison)) return raison;
+  const s = sorteDuMeuble(entree.id);
+  const autre = s && !s.melange ? versionsDe(s).filter((e) => e.id !== entree.id && (e.niveau ?? 0) <= (entree.niveau ?? 0) && etatCarte(etat, e).ton === 'bon').at(-1) : undefined;
+  return autre ? raison.replace('un modèle plus simple', `plutôt « ${autre.nom} »`) : raison.replace(/ ?: (?:seul, )?choisis un modèle plus simple/, '');
+}
 export function lireVersion(etat: EtatJeu, entree: EntreeCatalogue): Version {
   const lu = vit(etat) ? etatCarte(etat, entree) : LIBRE;
+  if ('raison' in lu && lu.raison) lu.raison = nommerPlutot(etat, entree, lu.raison);
   const dispo = dire(lu.texte, lu.ton, lu.raison);
   return { type: entree.id, entree, dispo, caravane: dispo.texte.startsWith('Dans ta caravane') };
 }

@@ -1,14 +1,20 @@
 import { type Devis, type ResultatDetaille, agrandirTerrain, casesDuPinceau, debroussailler, devisDebroussaillage, devisTerrain, estAMoi, rendreTerrain } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
-import { acheterTerrain, besoinsActifs, devisAchat, quantiteDe, recolteActive, trierChamp } from '../lectures';
+import type { IdRessource } from '../../../donnees/ressources';
+import { quantiteEnClair } from '../../../economie';
+import { type IdCulture, TERRASSEMENT, acheterTerrain, besoinsActifs, casesGalerie, devisAchat, devisTerrassement, trierRoche, quantiteDe, recolteActive, trierChamp } from '../lectures';
 import type { EtatJeu } from '../../contrat';
 
 /** Le pinceau du terrain : on peint des cases d'un mètre, on voit ce qu'elles donneraient, puis on valide le tout. */
 
-export type Travail = 'agrandir' | 'rendre' | 'debroussailler' | 'champ';
+export type Travail = 'agrandir' | 'rendre' | 'debroussailler' | 'champ' | 'creuser' | 'remblayer' | 'galerie' | 'carriere' | 'salle';
+/** Ce qui se peint sans regarder d'abord à qui est la terre : le devis le dit. */
+export const CREUSER: ReadonlySet<Travail> = new Set(['champ', 'creuser', 'remblayer', 'galerie', 'carriere', 'salle']);
+const DE_TERRE: ReadonlySet<Travail> = new Set(['creuser', 'remblayer']);
+const largeursDe = (t: Travail): readonly number[] => (t === 'galerie' ? [1] : DE_TERRE.has(t) ? TERRASSEMENT.pinceaux : CREUSER.has(t) && t !== 'champ' ? [1, 2, 3] : LARGEURS_PINCEAU);
 export const TRAVAUX: readonly Travail[] = ['agrandir', 'rendre', 'debroussailler', 'champ'];
 /** Largeurs du pinceau, en mètres. */
-export const LARGEURS_PINCEAU = [1, 3, 7] as const;
+export const LARGEURS_PINCEAU: readonly number[] = [1, 3, 7];
 
 type Cases = Devis['acceptees'];
 export interface ApercuZone {
@@ -19,20 +25,24 @@ export interface ApercuZone {
   raison?: string;
   /** Vrai si Valider ferait quelque chose. */
   possible: boolean;
+  /** Creuser : cases à acheter d'abord. */
+  aAcheter?: Cases;
 }
 
 const nombre = (n: number): string => n.toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0');
 export const texteSurface = (n: number): string => `${nombre(n)}\u00a0m²`;
 /** Milieu de la case touchée : un pinceau de 3 m en couvre alors toujours trois de large. */
 const auMilieu = (p: Vec): Vec => ({ x: Math.floor(p.x) + 0.5, y: Math.floor(p.y) + 0.5 });
+/** Un pinceau de deux mètres se cale sur un coin de case : il en couvre alors deux de large, pas trois. */
+const caler = (p: Vec, largeur: number): Vec => (largeur % 2 ? auMilieu(p) : { x: Math.round(p.x), y: Math.round(p.y) });
 const RIEN: ApercuZone = { acceptees: [], refusees: [], resume: '', possible: false };
 
 export class Pinceau {
   travail: Travail = 'agrandir';
-  largeur: (typeof LARGEURS_PINCEAU)[number] = 3;
+  largeur = 3;
   gomme = false;
   /** Ce qu'on sème dans le champ que l'on peint. */
-  culture: 'ble' | 'legumes' = 'legumes';
+  culture: IdCulture = 'legumes';
   /** Où se trouve le pinceau (m) : sous le doigt pendant qu'il peint, sous la souris le reste du temps. */
   ici: Vec | null = null;
   /** Augmente dès que la zone peinte ou son devis change. */
@@ -55,22 +65,33 @@ export class Pinceau {
 
   choisirTravail(t: Travail): void {
     if (t === this.travail) return;
+    const avant = this.travail;
     this.travail = t;
+    const l = largeursDe(t);
+    // Un canal se prend à deux mètres : en deçà il s'enjambe, au-delà il est long à faire.
+    if (DE_TERRE.has(t) ? !DE_TERRE.has(avant) : !l.includes(this.largeur)) this.largeur = l.includes(2) ? 2 : l[Math.min(1, l.length - 1)]!;
     this.gomme = false;
     this.vider();
   }
-  choisirCulture(c: 'ble' | 'legumes'): void {
+  choisirCulture(c: IdCulture): void {
     this.choisirTravail('champ');
     this.culture = c;
     this.change = true;
     this.version++;
   }
   largeurSuivante(): void {
-    this.largeur = LARGEURS_PINCEAU[(LARGEURS_PINCEAU.indexOf(this.largeur) + 1) % LARGEURS_PINCEAU.length]!;
+    const l = largeursDe(this.travail);
+    this.largeur = l[(l.indexOf(this.largeur) + 1) % l.length]!;
     this.version++;
   }
 
+  /** Cases que la gomme vient de toucher : elles effacent aussi ce qui était déjà tracé. */
+  gommees: { x: number; y: number }[] = [];
+  get deTerre(): boolean {
+    return DE_TERRE.has(this.travail);
+  }
   commencer(): void {
+    this.gommees = [];
     this.encours = { cases: [], gomme: this.gomme };
   }
   /** Passe le pinceau de `a` à `b` (m). */
@@ -80,10 +101,11 @@ export class Pinceau {
     this.ici = b;
     this.version++;
     const { largeur } = etat.terrain;
-    for (const c of casesDuPinceau(etat, [auMilieu(a), auMilieu(b)], this.largeur / 2)) {
+    for (const c of this.travail === 'galerie' ? casesGalerie([a, b]) : casesDuPinceau(etat, [caler(a, this.largeur), caler(b, this.largeur)], this.largeur / 2)) {
       const k = c.y * largeur + c.x;
       // Ce qui ne change rien ne se peint pas : son propre terrain quand on agrandit, celui des autres sinon.
-      if (!t.gomme && this.travail !== 'champ' && estAMoi(etat, c.x, c.y) === (this.travail === 'agrandir')) continue;
+      if (t.gomme) this.gommees.push(c);
+      if (!t.gomme && !CREUSER.has(this.travail) && estAMoi(etat, c.x, c.y) === (this.travail === 'agrandir')) continue;
       if (t.gomme ? !this.peintes.delete(k) : this.peintes.has(k)) continue;
       if (!t.gomme) this.peintes.add(k);
       t.cases.push(k);
@@ -149,6 +171,21 @@ export class Pinceau {
         resume: t.valide || !t.raison ? `${texteSurface(t.bonnes.length)} · nourrit ${nombre(Math.floor(t.jours))}\u00a0jour${t.jours >= 2 ? 's' : ''} · ${nombre(graines)}\u00a0graine${graines > 1 ? 's' : ''}, tu en as ${nombre(Math.floor(quantiteDe(etat, 'graines_plants')))}${refus}${t.tard ? ` · ${t.tard}` : ''}` : t.raison,
       };
     }
+    if (this.travail === 'creuser' || this.travail === 'remblayer') {
+      const d = devisTerrassement(etat, cases, this.travail);
+      const n = d.bonnes.length;
+      const h = Math.max(1, Math.round(d.heures));
+      const nom = this.travail === 'remblayer' ? 'Combler' : d.enEau ? 'Canal' : 'Fossé';
+      return { acceptees: d.bonnes, refusees: d.refusees, possible: d.valide, ...(d.raison && { raison: d.raison }), ...(d.aAcheter.length && { aAcheter: d.aAcheter }), resume: n ? [`${nom} : ${texteSurface(n)}`, `${nombre(h)}\u00a0h`, d.enEau ? 'l’eau viendra' : '', d.avis ?? '', d.raison ?? ''].filter(Boolean).join(' · ') : (d.raison ?? 'Rien à faire ici') };
+    }
+    if (this.travail === 'galerie' || this.travail === 'carriere' || this.travail === 'salle') {
+      const d = trierRoche(etat, this.travail, cases);
+      const n = d.bonnes.length;
+      const nom = { galerie: 'Mine', carriere: 'Carrière', salle: 'Demeure' }[this.travail];
+      const bois = d.devis.materiaux.map((m) => quantiteEnClair(m.ressource, Math.ceil(m.voulu)));
+      const gain = Object.entries(d.donne).filter(([, q]) => (q ?? 0) >= 1).map(([r, q]) => `+${quantiteEnClair(r as IdRessource, Math.floor(q!))}`);
+      return { acceptees: d.bonnes, refusees: d.refusees, possible: d.valide, ...(d.raison && { raison: d.raison }), resume: d.valide ? [`${nom} : ${texteSurface(n)}`, `${nombre(Math.round(d.devis.heures))}\u00a0h`, ...bois, ...gain].join(' · ') : (d.raison ?? 'Rien à creuser ici') };
+    }
     if (this.travail === 'agrandir' && besoinsActifs(etat)) {
       const d = devisAchat(etat, cases);
       const n = d.acceptees.length;
@@ -179,7 +216,7 @@ export class Pinceau {
 }
 
 /** Rien de ce qui compte pour le devis n'a bougé (l'heure, elle, change à chaque image). */
-const memeTerrain = (a: EtatJeu, b: EtatJeu): boolean => a.carte === b.carte && a.maisons === b.maisons && a.exterieurs === b.exterieurs && a.traces === b.traces && a.meubles === b.meubles && a.simulation?.parcelles === b.simulation?.parcelles && a.simulation?.terrainOffert === b.simulation?.terrainOffert && a.simulation?.pieces === b.simulation?.pieces;
+const memeTerrain = (a: EtatJeu, b: EtatJeu): boolean => a.carte === b.carte && a.maisons === b.maisons && a.exterieurs === b.exterieurs && a.traces === b.traces && a.meubles === b.meubles && a.simulation?.parcelles === b.simulation?.parcelles && a.simulation?.terrassement === b.simulation?.terrassement && a.simulation?.montagne === b.simulation?.montagne && a.simulation?.terrainOffert === b.simulation?.terrainOffert && a.simulation?.pieces === b.simulation?.pieces;
 
 /** Rond du pinceau, à montrer sous le doigt ou la souris. */
 export function rondPinceau(p: Pinceau): Vec[] {

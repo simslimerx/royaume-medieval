@@ -3,7 +3,7 @@ import type { EtatJeu } from '../jeu/contrat';
 import { graineTexte } from '../rendu/alea';
 import { estHalle, pieceSous } from '../modele';
 import type { Vec } from '../rendu/contrat';
-import { perduAuGel, recolteDe, resteAMurir } from './champs';
+import { bonusAlternance, perduAuGel, recolteDe, resteAMurir } from './champs';
 import { type IdMetier, METIERS } from '../donnees/metiers';
 import type { Avis, Chantier, IdEtape, IdCulture, Priorite, Consigne, Contenu, EtapeMaison, Etal, GenreTravail, MarqueSol, Ordre, OrigineFriche, Personne, PhaseParcelle, Statut, Tache, Venue } from './contrat';
 import { ABATTAGE, REPOUSSE, TRAVAUX } from './donnees/travaux';
@@ -135,6 +135,7 @@ function phraseDe(p: Personne, t: Travail | null, seul: boolean, attend: boolean
     case 'travailler': return t ? majuscule(TRAVAUX[t.genre].fait) : 'Attend du travail';
     case 'se_deplacer': return p.cherche !== undefined ? 'Cherche son chemin' : p.ordres.some((o) => o.id === a.ordre && o.genre === 'prevenir') ? 'Va donner un ordre' : 'Va où tu l’envoies';
     case 'vaquer': return phraseVocation(p);
+    case 'conduire': return a.quoi === 'charger' ? 'Charge la charrette' : a.quoi === 'decharger' ? 'Décharge la charrette' : 'Mène la charrette';
     case 'oisif': return seul ? 'Regarde autour de lui' : 'Attend du travail';
   }
 }
@@ -146,7 +147,9 @@ function phraseDeBete(m: Pick<Monde, 'sim'>, p: Personne): string | null {
   const ane = m.sim.attelage?.betes.find((b) => b.id === p.mene!.bete)?.espece !== 'cheval';
   if (p.mene.geste) return p.mene.descend ? 'Met pied à terre' : 'Monte en selle';
   if (p.activite.cle?.[0] === 'z') return ane ? 'Ramène son âne' : 'Ramène son cheval';
-  return { charrette: 'Transporte avec la charrette', bat: ane ? 'Transporte avec son âne' : 'Transporte avec son cheval', araire: ane ? 'Laboure avec son âne' : 'Laboure avec son cheval', selle: 'Va à cheval' }[p.mene.avec];
+  if (p.activite.genre === 'conduire' && p.activite.etape === 'faire') return null;
+  if (p.activite.genre === 'conduire' && p.mene.avec !== 'charrette') return 'Va atteler la charrette';
+  return { charrette: 'Mène la charrette', bat: ane ? 'Transporte avec son âne' : 'Transporte avec son cheval', araire: ane ? 'Laboure avec son âne' : 'Laboure avec son cheval', selle: 'Va à cheval' }[p.mene.avec];
 }
 function lieuDe(etat: EtatJeu, p: Vec): Pick<Gens, 'lieu' | 'maisonId'> {
   const ici = pieceSous(etat, p);
@@ -193,7 +196,7 @@ export function gens(etat: EtatJeu): Gens[] {
       ? 'marche'
       : a.etape !== 'faire' || face
         ? 'debout'
-        : ({ travailler: 'travaille', manger: 'mange', dormir: 'dort', se_chauffer: 'se_chauffe', souffler: 'se_repose', oisif: 'debout', porter: 'debout', se_deplacer: 'debout', vaquer: 'debout' } as const)[a.genre];
+        : ({ travailler: 'travaille', manger: 'mange', dormir: 'dort', se_chauffer: 'se_chauffe', souffler: 'se_repose', oisif: 'debout', porter: 'debout', se_deplacer: 'debout', vaquer: 'debout', conduire: 'debout' } as const)[a.genre];
     return {
       id: p.id, nom: p.nom, statut: p.statut, vocation: p.vocation, ordres: p.ordres, consignes: p.consignes, enAttente: enAttente(p), aPortee: p.statut !== 'libre' && entend(m, p, ID_JOUEUR), x: ou.x, y: ou.y, angle: monte?.angle ?? angle, pose, porte: p.porte, phrase: chantier && chantier.role !== 'base' ? majuscule(ROLES_CHANTIER[chantier.role]) : haut ? 'Redescend' : phraseDeBete(m, p) ?? phraseDe(p, t, !!m.sim.seulement, !v.reste.length),
       ...(chantier && { poste: { role: chantier.role, geste: geste ?? 'marcher', fait: ROLES_CHANTIER[chantier.role] } }), ...(equipe?.geste && { poste: { role: equipe.poste.role, geste: equipe.geste, fait: t ? TRAVAUX[t.genre].fait : '' } }), ...(haut && { perche: haut.t < 1 ? 'echelle' as const : haut.ou, hauteur: haut.h * haut.t }),
@@ -378,6 +381,10 @@ export interface Champ {
   /** Période sèche : 0..1, il jaunit. `arrose` : la terre est humide. */
   soif?: number;
   arrose?: true;
+  /** On sèmera cela après la récolte. */
+  ensuite?: IdCulture;
+  /** Part de récolte en plus pour avoir alterné : 0,05, ou 0,1 après des pois. */
+  alterne?: number;
   exterieurId?: string;
   cases: readonly Vec[];
   x: number;
@@ -408,7 +415,7 @@ export function champs(etat: EtatJeu): Champ[] {
     const perdu = p.phase === 'pousse' && perduAuGel(p, m.jour);
     const mur = p.phase === 'pousse' && !perdu ? resteAMurir(p, m.jour) : null;
     return {
-      id: p.id, culture: p.culture === 'ble' || p.culture === 'lin' || GRAINS.includes(p.culture) ? 'ble' : 'legumes', espece: p.culture, nom: nomDuChamp(p), ...(p.soif && { soif: p.soif }), ...(estArrose(m.sim.pas, p) && { arrose: true as const }), cases: p.cases, x: p.x, y: p.y, phase: p.phase, croissance: p.croissance, herbes: p.herbes, recolte: perdu ? [] : recolteDe(p).map(([r, q]) => [r, t?.genre === 'recolter' ? q * (1 - p.fait / t.heures) : q] as const),
+      id: p.id, culture: p.culture === 'ble' || p.culture === 'lin' || GRAINS.includes(p.culture) ? 'ble' : 'legumes', espece: p.culture, nom: nomDuChamp(p), ...(p.ensuite && { ensuite: p.ensuite }), ...(bonusAlternance(p) > 1 && { alterne: bonusAlternance(p) - 1 }), ...(p.soif && { soif: p.soif }), ...(estArrose(m.sim.pas, p) && { arrose: true as const }), cases: p.cases, x: p.x, y: p.y, phase: p.phase, croissance: p.croissance, herbes: p.herbes, recolte: perdu ? [] : recolteDe(p).map(([r, q]) => [r, t?.genre === 'recolter' ? q * (1 - p.fait / t.heures) : q] as const),
       ...(p.phase === 'friche' && { friche: p.origine ? { de: p.origine, age: Math.min(1, (m.sim.pas - p.depuis) / (REPOUSSE.terre_nue * MINUTES_JOUR)) } : { de: 'neuf' as const, age: 0 } }),
       ...(p.exterieurId !== undefined && { exterieurId: p.exterieurId }), ...(mur !== null && { mur }), ...(p.pille !== undefined && { pille: p.pille }), ...(perdu && { perdu: true as const }),
       ...(t && { travail: { genre: t.genre, avancement: t.heures ? p.fait / t.heures : 0 } }), ...(raison && { raison }),
@@ -443,7 +450,8 @@ export interface VueStock {
 export function stocks(etat: EtatJeu): VueStock[] {
   const m = lire(etat);
   const c = m && conteneursDe(etat);
-  return (m?.sim.stocks ?? []).map((s) => {
+  // Le chargement de la charrette se lit et se dessine avec elle (`attelage`).
+  return (m?.sim.stocks ?? []).filter((s) => !s.charrette).map((s) => {
     const k = c!.get(s.id);
     return { ...s, occupe: total(s.contenu), ...(k && { capacite: capaciteDe(k.type)!.quantite }), ...(s.baluchon && { capacite: SAC }) };
   });

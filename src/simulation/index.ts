@@ -58,7 +58,7 @@ export { CHARGES_PAR_TAS, CULTURES, EPOUVANTAIL, GLANAGE, TRAVAUX } from './donn
 // Les lectures de l'écran : gardées, elles ne lèvent jamais d'exception (`lectures.ts`).
 export { alternatives, caravane, devisOuvrage, devisTrace, aFaireDans, aRamasserAuPied, actionsRoche, actionsSur, alertes, avantHiver, babillard, bientotDemolis, casesProtegees, champs, champsSous, chantierDe, chantiers, devisChantier, disponible, etapeMaison, faisable, fauchee, feuilles, feux, filons, gens, inventaire, joursDeNourriture, lecturesSeveres, legendes, offresFinition, lettres, lireCommerce, manqueEnTout, marquesAuSol, nourritureApres, ouvrageDuJoueur, ouvragesDe, pillages, prixDuMeuble, quantiteDe, reserveDeMeubles, roche, solsDehors, stocks, tachesMarquees, traces, troncons, vivres } from './lectures';
 export type { AvantHiver } from './avant-hiver';
-export { type DemandeBete, type VueAttelage, type VueBete, acheterCheval, activerAttelage, fabriquerEquipement, placerPiquet, reglerAttelage } from './attelage';
+export { type DemandeBete, type OffreBete, type VueAttelage, type VueBete, type VueCharrette, acheterBete, acheterCharrette, acheterCheval, activerAttelage, fabriquerEquipement, placerPiquet, reglerAttelage } from './attelage';
 export { attelage, demandesBete } from './lectures';
 export type { Provisions } from './provisions';
 export type { VueCaravane } from './caravane';
@@ -68,19 +68,19 @@ export { type Alternative, choisirAlternative, solConseille } from './alternativ
 export { appuisDuChantier } from './postes';
 export { type Geste, GESTES_REPLI, ROLES_CHANTIER, type RoleChantier } from './donnees/postes';
 // Cultures, cuisine et eau : éteintes tant qu'on n'appelle pas `activerCultures`.
-export { type Conseil, type VueCulture, activerCultures, culturesActives } from './cultures';
-export { type VueCuisine, type VueRecette, type VueRepas, nommerCuisinier } from './cuisine';
+export { type Conseil, type PerteChange, type VueCulture, activerCultures, culturesActives, declarerCommun, estCommun } from './cultures';
+export { type VueCuisine, type VueRecette, type VueRepas, imposerPlat, nommerCuisinier } from './cuisine';
 export type { Secheresse } from './eau';
 export { CULTURES_PLUS_TARD, type Difficulte, ORDRE_CULTURES, TOUTES_CULTURES } from './donnees/cultures';
 export { type IdRecette, PALIERS, type Palier, RECETTES_CUISINE } from './donnees/cuisine';
-export type { DenreeRangee, LieuReserves, LigneRangement, SePerd, VueReserve } from './rangement';
+export type { DenreeRangee, LieuReserves, LigneRangement, SePerd, VueFournee, VueReserve } from './rangement';
 export { type LieuGarde, MEUBLES_A_AJOUTER } from './donnees/rangement';
-export { cultureConseillee, cuisineDuJour, cultures, ouEstRangee, recettes, repasDe, reserveDe, reserves, secheresse, seGate, tableRangement } from './lectures';
+export { cultureConseillee, cuisineDuJour, cultures, derniereCulture, fournee, perteSiChange, ouEstRangee, recettes, repasDe, reserveDe, reserves, secheresse, seGate, tableRangement } from './lectures';
 // Pêche, collets et usure douce (`nature.ts`), éteints par défaut.
 export { activerPeche, type Berge } from './peche';
-export { type AReparer, type PalierToit, type VueTempete, type VueToit, activerUsure } from './usure';
+export { type AReparer, type PalierToit, type VueFeuDeToit, type VueTempete, type VueToit, activerUsure } from './usure';
 export { type VueCollet, type VuePeche } from './nature';
-export { aReparer, collets, degats, etatCloture, etatToit, lapinsPris, lignesTendues, peche, tempete } from './lectures';
+export { aReparer, collets, degats, etatCloture, etatToit, feuDeToit, lapinsPris, lignesTendues, peche, tempete } from './lectures';
 // Creuser et remblayer la terre, éteint par défaut.
 export { activerTerrassement, annulerTerrassement, effacerTerrassement, ponterCanal, terrasser, terrassementActif, type DevisTerrassement, type VueTerrassement } from './terrassement';
 export type { EauProche, EauxCreusees } from './terre';
@@ -89,6 +89,8 @@ export { TERRASSEMENT } from './donnees/terrassement';
 export { TRAVAUX_TERRE } from './donnees/embauche';
 export { creuseSous, deblais, devisTerrassement, eauLaPlusProche, eauxCreusees, estEau, peuplement, roulable, terrassements, terreEn } from './lectures';
 // De vrais outils (`outils.ts`), éteints par défaut.
-export { type FamilleOutil, type OffreOutil, type VueOutil, type VueOutils, activerOutils, annulerCommandeOutil, commanderOutil } from './outils';
+export { type FamilleOutil, type OffreOutil, type VueOutil, type VueOutils, type VueTaille, activerOutils, annulerCommandeOutil, commanderOutil, taillerOutilDeBois } from './outils';
+export { type OffreLecon, prendreLecon } from './lecons';
+export { LECON } from './donnees/lecons';
 export { FACONS as FACONS_OUTILS, IDS_OUTILS, type IdOutil, type IdQualite, NOM_QUALITE, OBJETS_A_PART, OUTILS_VRAIS, OUTIL_DU_GESTE, QUALITES as QUALITES_OUTILS } from './donnees/outils';
-export { outilTenu, outils, trousse } from './lectures';
+export { lecons, outilTenu, outils, tailleOutil, trousse } from './lectures';

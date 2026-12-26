@@ -105,10 +105,10 @@ export function accueillir(m: Monde): void {
   const noms = NOMS_JOURNALIERS.map((_, i) => NOMS_JOURNALIERS[(debutNom + venus.nombre + i) % NOMS_JOURNALIERS.length]!);
   const roche = m.sim.montagne?.creusees.length ? [...JOURNALIERS_ROCHE, ...METIERS_JOURNALIERS] : METIERS_JOURNALIERS;
   // Le mithril et la runite font venir un maître forgeron.
-  // Et un outil de métal commandé, un forgeron ordinaire, tant qu'on n'en a pas.
-  const forge = m.sim.outils?.commandes.some((c) => c.qualite !== 'bois') && !m.sim.personnes.some((p) => p.metiers.forgeron !== undefined);
-  const metiers = m.sim.legendes || forge ? [...roche, 'forgeron' as const] : roche;
-  const vocation = metiers[venus.nombre % metiers.length]!;
+  // Avec les vrais outils, un forgeron passe à son tour ; et tout de suite, si un outil de métal est commandé et qu'on n'en a pas.
+  const forge = m.sim.outils?.commandes.some((c) => c.qualite !== 'bois') && !m.sim.personnes.some((p) => (p.metiers.forgeron ?? 0) >= 1);
+  const metiers = m.sim.legendes || m.sim.outils ? [...roche, 'forgeron' as const] : roche;
+  const vocation = forge ? 'forgeron' : metiers[venus.nombre % metiers.length]!;
   m.sim.personnes.push({
     id: nouvelId(m, 'journalier'), nom: noms.find((n) => !pris.has(n)) ?? noms[0]!, statut: 'libre', vocation, ordres: [], consignes: [], autonome: false, x: entree.x, y: entree.y,
     metiers: { paysan: HABILETE_JOURNALIER.terre, [vocation]: vocation === 'forgeron' && m.sim.legendes ? MAITRE.habilete : HABILETE_JOURNALIER.metier }, porte: {}, besoins: { faim: 0.1, sommeil: 0.1, froid: 0, repos: 0 }, moral: 0.6, regime: [], sante: 1,

@@ -12,6 +12,7 @@ import { MINUTES_JOUR, type Monde, changer, coucher, entrees, estVide, lever, no
 import { poserASol, prendre } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import type { Travail } from './travaux';
+import { estEau, peuplement, relieAuPays, terreEn } from './terre';
 
 /**
  * Pêcher à la ligne. Rien ne tourne tant que `simulation.peche` est absent (`activerPeche`). Aucun hasard caché : chaque lancer se tire
@@ -76,9 +77,11 @@ export interface Berge {
   /** Où tombe la ligne. */
   eau: Vec;
   sorte: Exclude<Eau, 'aucune'>;
+  /** De l'eau creusée : la case, et ce qu'il y a de poisson (0..1). Absent : l'eau de la carte, toujours peuplée. */
+  creusee?: { case: Vec; poisson: number };
 }
 /**
- * La berge sous le doigt : une case de terre où l'on peut se tenir, contre une case d'eau de la carte, à `PECHE.berge` mètres au plus du
+ * La berge sous le doigt : une case de terre où l'on peut se tenir, contre une case d'eau (de la carte, ou d'un canal creusé), à `PECHE.berge` mètres au plus du
  * point touché (sur la terre comme sur l'eau). Null : il n'y en a pas.
  */
 export function bergeSous(etat: EtatJeu, point: Vec, rayon = PECHE.berge): Berge | null {
@@ -89,13 +92,15 @@ export function bergeSous(etat: EtatJeu, point: Vec, rayon = PECHE.berge): Berge
   let d = rayon + 1e-6;
   for (let y = Math.floor(point.y - rayon); y <= point.y + rayon; y++) for (let x = Math.floor(point.x - rayon); x <= point.x + rayon; x++) {
     const e = Math.hypot(x + 0.5 - point.x, y + 0.5 - point.y);
-    if (e >= d || indiceSol(carte, x, y) < 0 || indiceSol(carte, x, y) === SOL_EAU || !coutCase(g, x, y)) continue;
-    const voisine = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: x + dx!, y: y + dy! })).filter((c) => indiceSol(carte, c.x, c.y) === SOL_EAU).sort((a, b) => Math.hypot(a.x + 0.5 - point.x, a.y + 0.5 - point.y) - Math.hypot(b.x + 0.5 - point.x, b.y + 0.5 - point.y))[0];
+    if (e >= d || indiceSol(carte, x, y) < 0 || estEau(etat, { x, y }) || !coutCase(g, x, y)) continue;
+    const voisine = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: x + dx!, y: y + dy! })).filter((c) => estEau(etat, c)).sort((a, b) => Math.hypot(a.x + 0.5 - point.x, a.y + 0.5 - point.y) - Math.hypot(b.x + 0.5 - point.x, b.y + 0.5 - point.y))[0];
     if (!voisine) continue;
     const sorte = EAUX[carte.eaux[voisine.y * carte.cote + voisine.x]!]!;
     const pied = pointCase(g, x, y);
     // La ligne tombe un peu plus loin que le bord.
-    [mieux, d] = [{ pied, eau: { x: x + 0.5 + (voisine.x - x) * 1.6, y: y + 0.5 + (voisine.y - y) * 1.6 }, sorte: sorte === 'aucune' ? 'riviere' : sorte }, e];
+    const creusee = terreEn(etat, voisine) === 'canal';
+    const loin = creusee ? 1 : 1.6;
+    [mieux, d] = [{ pied, eau: { x: x + 0.5 + (voisine.x - x) * loin, y: y + 0.5 + (voisine.y - y) * loin }, sorte: sorte === 'aucune' ? 'riviere' : sorte, ...(creusee && { creusee: { case: voisine, poisson: peuplement(etat, voisine) } }) }, e];
   }
   return mieux && estDecouvert(etat, mieux.pied.x, mieux.pied.y) ? mieux : null;
 }
@@ -114,7 +119,9 @@ export function trouverBerge(etat: EtatJeu): Berge | null {
     if (indiceSol(carte, x, y) === SOL_EAU && Math.hypot(x - o.x, y - o.y) < rayon) eaux.push({ p: { x: x + 0.5, y: y + 0.5 }, d: Math.hypot(x - o.x, y - o.y) });
   }
   let berge: Berge | null = null;
-  for (const { p } of eaux.sort((a, b) => a.d - b.d).slice(0, 200)) if ((berge = bergeSous(etat, p))) break;
+  for (const { p } of eaux.sort((a, b) => a.d - b.d).slice(0, 200)) if ((berge = bergeSous(etat, p)) && !berge.creusee) break;
+  // On conseille l'eau du pays, jamais un bassin.
+  if (berge?.creusee) berge = null;
   vue = { carte, decouvert, berge };
   return berge;
 }
@@ -135,6 +142,7 @@ export function preparerPeche(etat: EtatJeu, d: Extract<Designation, { genre: 'p
   if (!etat.simulation?.peche) return { raison: PAS_DE_PECHE };
   const b = bergeSous(etat, d.point);
   if (!b) return { raison: 'Pour pêcher, touche le bord d’une rivière, d’un lac ou de la mer.' };
+  if (b.creusee && !b.creusee.poisson) return { raison: relieAuPays(etat, b.creusee.case) ? 'L’eau vient d’arriver ici : le poisson la suivra dans quelques jours.' : 'Il n’y a pas de poisson dans ce bassin : il n’est relié à aucune rivière ni à aucun lac.', zone: [b.pied] };
   const refus = refusDePecher({ sim: etat.simulation as unknown as Monde['sim'], climat: climatDe(etat) });
   if (refus) return { raison: refus, zone: [b.pied] };
   return { genre: 'pecher', objetId: cleDuCoin(b.pied), x: b.pied.x, y: b.pied.y, vers: b.eau, rayon: 0.3, heures: PECHE.heures, produit: {} };
@@ -156,7 +164,9 @@ export function partDuMoment(m: Monde): number {
   if (pres(lever(m)) || pres(coucher(m))) return aube;
   return m.heure < lever(m) || m.heure > coucher(m) ? nuit : m.heure >= 11 && m.heure < 16 ? midi : autre;
 }
-export const chanceDePrise = (m: Monde, p: Vec): number => PECHE.chance * partDuMoment(m) * PECHE.coin.part ** prisesPres(m.sim.peche!.coins, 'eau', p, m.sim.pas, PECHE.coin);
+/** Un canal tout neuf se peuple peu à peu. */
+const peuple = (m: Monde, eau: Vec | undefined): number => (eau && terreEn(m.etat, { x: Math.floor(eau.x), y: Math.floor(eau.y) }) === 'canal' ? peuplement(m.etat, { x: Math.floor(eau.x), y: Math.floor(eau.y) }) : 1);
+export const chanceDePrise = (m: Monde, p: Vec & { vers?: Vec }): number => PECHE.chance * peuple(m, p.vers) * partDuMoment(m) * PECHE.coin.part ** prisesPres(m.sim.peche!.coins, 'eau', p, m.sim.pas, PECHE.coin);
 /** Un lancer : ça mord, ou non. */
 function lancer(m: Monde, t: Tache): void {
   const s = m.sim.peche!;

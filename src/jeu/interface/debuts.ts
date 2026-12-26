@@ -19,7 +19,7 @@ export interface Debuts {
 
 const NOMS: Record<EtapeDebut['id'], string> = { maison: 'Monter ma maison', abri: 'Ma hutte', lit: 'Poser mon lit', feu: 'Mon feu', champ: 'Mon champ' };
 
-export function creerDebuts(s: Session, faire: Record<EtapeDebut['id'] | 'commander' | 'tracer', () => void>): Debuts {
+export function creerDebuts(s: Session, faire: Record<EtapeDebut['id'] | 'tracer', () => void>): Debuts {
   let ouvert = s.partie.vide;
   let outil = s.outil;
   let premier: 'maison' | 'abri' = 'abri';
@@ -46,11 +46,7 @@ export function creerDebuts(s: Session, faire: Record<EtapeDebut['id'] | 'comman
     b.disabled = p.id === 'lits' ? !etat.maisons.some((m) => estCouverte(etat, m)) : !etat.maisons.length;
     return h('li', '', b);
   };
-  const panneau = h('div', 'invite debuts', croix, mot, charge, ...boutons.map((x) => x.b), bouton('principal', () => {
-    replier();
-    faire.commander();
-  }, 'Commander mon personnage'));
-  panneau.lastElementChild!.classList.add('large');
+  const panneau = h('div', 'invite debuts', croix, mot, charge, ...boutons.map((x) => x.b));
   // Sans caravane, on peut déjà voir plus grand que la hutte : la petite maison que la simulation conseille. Avec elle, tracer la sienne.
   const maison = bouton('principal maison-conseillee', () => {
     replier();

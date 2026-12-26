@@ -9,10 +9,12 @@ export interface Halte {
   id: string;
   x: number;
   y: number;
+  /** Sans charrette ni âne : elle n'avait pas la place. */
+  reduite?: boolean;
 }
 export const graineHalte = (h: { id: string }): number => graineTexte(h.id) % 7;
 
-export const poseHalte = (h: Halte): Pose => poseRecolte(`r:halte/${h.id}`, h, { quoi: 'halte', type: '', modele: 0, graine: graineHalte(h), angle: 0, echelle: 1, vers: 0, part: 0, fin: 0 });
+export const poseHalte = (h: Halte): Pose => poseRecolte(`r:halte/${h.id}`, h, { quoi: 'halte', type: '', modele: 0, graine: graineHalte(h), angle: 0, echelle: 1, vers: 0, part: h.reduite ? 1 : 0, fin: 0 });
 
 /** Milieu de l'âne et de sa longe, depuis le centre de la halte (m). */
 const ANE = { x: 1.47, y: -0.9 };

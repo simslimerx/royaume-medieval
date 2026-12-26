@@ -4,7 +4,8 @@ import { MEUBLES } from '../../donnees/meubles';
 import { type IdRessource, RESSOURCES } from '../../donnees/ressources';
 import type { EtatJeu } from '../contrat';
 import type { NomIcone } from './icones';
-import { type Demande, type Ordre, ID_JOUEUR, TRAVAUX, annulerOrdres, annulerTache, champs, chantierDe, chantiers, gens, ordonner, ouvrageDuJoueur, tachesMarquees } from './lectures';
+import { deLa } from './vivres';
+import { type Demande, type Ordre, ID_JOUEUR, TRAVAUX, annulerOrdres, annulerTache, champs, chantierDe, chantiers, culturesActives, gens, ordonner, ouvrageDuJoueur, tachesMarquees } from './lectures';
 import { direNature } from './nature';
 
 /**
@@ -46,6 +47,7 @@ const ICONE_TRAVAIL: Readonly<Record<string, NomIcone>> = {
 };
 const VERBE: Readonly<Record<string, string>> = { abattre: 'Couper', enlever_rocher: 'Casser', deplacer_rocher: 'Pousser', debroussailler: 'Débroussailler', glaner: 'Ramasser', arracher_souche: 'Arracher la souche' };
 const VERBE_CHAMP: Readonly<Record<string, string>> = { becher: 'Bêcher', semer: 'Semer', desherber: 'Désherber', recolter: 'Moissonner', apporter_graines: 'Semer' };
+const nomDuChamp = (etat: EtatJeu, c: ReturnType<typeof champs>[number]): string => (culturesActives(etat) ? deLa(c.nom) : c.culture === 'ble' ? 'de blé' : 'de légumes');
 const petit = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 
 type Tache = ReturnType<typeof tachesMarquees>[number]['tache'];
@@ -64,7 +66,24 @@ function ligneChantier(etat: EtatJeu, id: string): LigneFile | null {
 function ligneChamp(etat: EtatJeu, id: string): LigneFile | null {
   const c = champs(etat).find((x) => x.id === id);
   if (!c) return null;
-  return { cle: `p:${id}`, icone: c.culture === 'ble' ? 'ble' : 'legumes', nom: `${VERBE_CHAMP[c.travail?.genre ?? ''] ?? 'S’occuper'} : champ de ${c.culture === 'ble' ? 'blé' : 'légumes'}`, ou: { x: c.x, y: c.y }, ...(c.travail?.avancement && { part: Math.round(c.travail.avancement * 100) / 100 }), ...(c.raison && { detail: c.raison }) };
+  return { cle: `p:${id}`, icone: c.culture === 'ble' ? 'ble' : 'legumes', nom: `${VERBE_CHAMP[c.travail?.genre ?? ''] ?? 'S’occuper'} : champ ${nomDuChamp(etat, c)}`, ou: { x: c.x, y: c.y }, ...(c.travail?.avancement && { part: Math.round(c.travail.avancement * 100) / 100 }), ...(c.raison && { detail: c.raison }) };
+}
+/** Les travaux qui ne sont ni une récolte, ni un chantier, ni un champ à faire. */
+function autreTravail(etat: EtatJeu, o: Ordre): { icone: NomIcone; nom: string; ou?: Vec } {
+  const [sorte, id] = [o.cle?.[0], o.cle?.slice(2) ?? ''];
+  if (o.quoi) return { icone: 'charrette', nom: { conduire: 'Conduire la charrette', charger: 'Charger la charrette', decharger: 'Décharger la charrette' }[o.quoi], ...(o.lieu && { ou: o.lieu }) };
+  switch (sorte) {
+    case 'u': return { icone: 'marmite', nom: 'Faire à manger' };
+    case 'g': return { icone: 'reserve', nom: id === '*' ? 'Tout ranger' : 'Ranger' };
+    case 'w': {
+      const c = champs(etat).find((x) => x.id === id);
+      return { icone: 'arrosoir', nom: c ? `Arroser : champ ${nomDuChamp(etat, c)}` : 'Arroser' };
+    }
+    case 'x': return { icone: 'soleil', nom: 'Mettre à sécher ou à fumer' };
+    case 'f': return { icone: 'ble', nom: 'Cueillir les fruits' };
+    case 'e': return { icone: 'pelle', nom: 'Creuser la terre' };
+    default: return { icone: 'agir', nom: 'Un travail' };
+  }
 }
 function ligneOrdre(etat: EtatJeu, o: Ordre): LigneFile {
   const [sorte, id] = [o.cle?.[0], o.cle?.slice(2) ?? ''];
@@ -78,7 +97,7 @@ function ligneOrdre(etat: EtatJeu, o: Ordre): LigneFile {
     case 'dormir': return { ...base, icone: 'lune', nom: 'Dormir' };
     case 'prevenir': return { ...base, icone: 'moi', nom: `Aller voir ${gens(etat).find((g) => g.id === o.personneId)?.nom ?? 'quelqu’un'}` };
     case 'porter': return { ...base, icone: 'reserve', ...(o.ressource && { donne: o.ressource }), nom: `Porter : ${petit(o.ressource ? RESSOURCES[o.ressource].nom : 'ce qu’il a')}` };
-    case 'travailler': return { ...base, icone: 'agir', nom: 'Un travail' };
+    case 'travailler': return { ...base, ...autreTravail(etat, o) };
   }
 }
 
@@ -111,15 +130,20 @@ export function lireFile(etat: EtatJeu): FileJoueur | null {
   ].filter((l): l is LigneFile => !!l && !pris.has(l.cle));
   return {
     maintenant, ensuite: file.filter((l) => l !== suivi), apres: p.autonome ? tout.slice(0, APRES_MAX) : [], ordres: file.length,
-    mobile: file.length > 1 && ordresDe(etat).every((o) => refaire(o) !== null),
+    mobile: file.length > 1 && ordresDe(etat).every((o) => refaire(etat, o) !== null),
   };
 }
 
 /** La demande d'où vient cet ordre ; null si on ne sait pas la refaire. */
-function refaire(o: Ordre): Demande | null {
+function refaire(etat: EtatJeu, o: Ordre): Demande | null {
   const id = o.cle?.slice(2) ?? '';
+  const plat = o.cle?.[0] === 'u' ? etat.simulation?.cuisine?.commandes.find((c) => c.id === id) : undefined;
+  if (plat) return { genre: 'cuisiner', ...(!plat.menu && { recette: plat.recette }), tous: plat.rations > 1.01 };
+  const charrette = o.charrette !== undefined ? { charretteId: o.charrette } : {};
+  if (o.quoi === 'decharger') return { genre: 'decharger', ...charrette, ...(o.lieu && { point: o.lieu }), ...(o.vers !== undefined && { vers: o.vers }) };
+  if (o.quoi) return o.lieu ? { genre: o.quoi, point: o.lieu, ...charrette } : null;
   switch (o.genre) {
-    case 'travailler': return o.cle![0] === 't' ? { genre: 'tache', tacheId: id } : o.cle![0] === 'c' || o.cle![0] === 'a' ? { genre: 'chantier', chantierId: id } : o.cle![0] === 'p' || o.cle![0] === 's' ? { genre: 'champ', parcelleId: id, risque: true } : null;
+    case 'travailler': return o.cle![0] === 't' ? { genre: 'tache', tacheId: id } : o.cle![0] === 'c' || o.cle![0] === 'a' ? { genre: 'chantier', chantierId: id } : o.cle![0] === 'p' || o.cle![0] === 's' ? { genre: 'champ', parcelleId: id, risque: true } : o.cle![0] === 'w' ? { genre: 'arroser', parcelleId: id } : o.cle === 'g:*' ? { genre: 'ranger' } : o.cle![0] === 'e' ? { genre: 'terrasser', projetId: id } : o.cle!.startsWith('x:k:') ? { genre: 'conserver', objetId: o.cle!.slice(4) } : null;
     case 'porter': return o.ressource && o.de !== undefined ? { genre: 'porter', ressource: o.ressource, de: o.de, ...(o.vers !== undefined && { vers: o.vers }) } : null;
     case 'aller': return o.lieu ? { genre: 'aller', vers: o.lieu } : null;
     case 'manger': return { genre: 'manger' };
@@ -132,7 +156,7 @@ const PERDU: Rendu = { ok: false, raison: 'Cet ordre est déjà fini.' };
 function redonner(etat: EtatJeu, liste: readonly Ordre[]): Rendu {
   let r: Rendu = annulerOrdres(etat, ID_JOUEUR);
   for (const o of liste) {
-    const d = refaire(o);
+    const d = refaire(etat, o);
     if (!r.ok) return r;
     if (!d) return { ok: false, raison: 'Celui-là ne se déplace pas : laisse-le finir.' };
     const s: Rendu = ordonner(r.etat, ID_JOUEUR, d, { file: true });
@@ -154,7 +178,7 @@ export function deplacerOrdre(etat: EtatJeu, ordreId: string, sens: -1 | 1): Ren
 /** Avant tout le reste, même un champ qui presse. */
 export function ordreDAbord(etat: EtatJeu, ordreId: string): Rendu {
   const o = ordresDe(etat).find((x) => x.id === ordreId);
-  const d = o && refaire(o);
+  const d = o && refaire(etat, o);
   return d ? ordonner(etat, ID_JOUEUR, d, { devant: true }) : PERDU;
 }
 /** Oublie cet ordre, et lui seul ; un travail désigné n'est plus demandé non plus. */

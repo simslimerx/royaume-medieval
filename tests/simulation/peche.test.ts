@@ -226,3 +226,39 @@ describe('l’équilibre', { timeout: 120_000 }, () => {
     expect(parJour).toBeLessThan(0.34);
   });
 });
+
+describe('pêcher dans l’eau que l’on a creusée', { timeout: 120_000 }, () => {
+  /** Au bord d'une rivière : une bande de terre qui en part, et ses cases creusées, en eau depuis `jours`. */
+  const creuse = (reliee: boolean, jours: number): { e: EtatJeu; bout: { x: number; y: number } } => {
+    const e0 = ok(S.activerTerrassement(pays(2))).etat;
+    const carte = M.carteDe(e0)!;
+    const eau = (x: number, y: number): boolean => indiceSol(carte, x, y) === SOL_EAU;
+    const b = trouverBerge(e0)!;
+    for (let y = Math.floor(b.pied.y) - 30; y < b.pied.y + 30; y++) for (let x = Math.floor(b.pied.x) - 30; x < b.pied.x + 30; x++) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const ligne = Array.from({ length: 16 }, (_, k) => ({ x: x + dx * k, y: y + dy * k }));
+      if (!eau(x - dx, y - dy) || ligne.some((c) => eau(c.x, c.y) || indiceSol(carte, c.x, c.y) < 0)) continue;
+      const fin = ligne[15]!;
+      // Le bout du canal doit être loin de toute autre eau, et découvert.
+      if (bergeSous(e0, { x: fin.x + 0.5, y: fin.y + 0.5 }, 6) || !M.estDecouvert(e0, fin.x, fin.y)) continue;
+      const cases = reliee ? ligne : ligne.slice(10);
+      const s = e0.simulation!;
+      const pas = s.pas + jours * 1440;
+      const e = { ...e0, simulation: { ...s, pas, terrassement: { ...s.terrassement!, canaux: cases.map((c) => ({ ...c, depuis: s.pas })) } } };
+      if (bergeSous(e, { x: fin.x + 0.5, y: fin.y + 0.5 }, 2)?.creusee) return { e, bout: { x: fin.x + 0.5, y: fin.y + 0.5 } };
+    }
+    throw new Error('aucun endroit où creuser');
+  };
+  const action = (x: { e: EtatJeu; bout: { x: number; y: number } }) => S.actionsSur(x.e, { point: x.bout }).find((a) => a.id === 'pecher')!;
+  it('un canal relié à la rivière a du poisson, et l’on s’y rend pour pêcher', () => {
+    const x = creuse(true, 7);
+    expect(bergeSous(x.e, x.bout)!.creusee!.poisson).toBe(1);
+    expect(action(x).possible).toBe(true);
+    let e = ok(S.ordonner(x.e, S.ID_JOUEUR, action(x).demande)).etat;
+    for (let i = 0; i < 60 && !e.simulation!.peche!.lancers; i++) e = S.avancer(e, 0.5);
+    expect(e.simulation!.peche!.lancers).toBeGreaterThan(0);
+  });
+  it('un bassin fermé n’en a pas, un canal tout neuf pas encore : la fiche le dit', () => {
+    expect(action(creuse(false, 30))).toMatchObject({ possible: false, raison: 'Il n’y a pas de poisson dans ce bassin : il n’est relié à aucune rivière ni à aucun lac.' });
+    expect(action(creuse(true, 0))).toMatchObject({ possible: false, raison: 'L’eau vient d’arriver ici : le poisson la suivra dans quelques jours.' });
+  });
+});

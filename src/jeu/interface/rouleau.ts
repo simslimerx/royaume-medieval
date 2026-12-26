@@ -3,7 +3,8 @@ import { bouton, h } from './dom';
 import { icone } from './icones';
 import { insecables } from './mode';
 import { type Cran, LIGNE } from './roulette';
-import { imageRessource } from './royaume/images';
+import { SAISONS } from './vivres';
+import { imageCulture, imageDe, imageRessource } from './royaume/images';
 import type { Session } from './session';
 
 /** Dessine le petit menu d'Agir (`roulette.ts`) : un titre mince avec Détails et Fermer, une ligne par travail, une rangée de gestes. Même gabarit que le menu des meubles (`meubler/`). */
@@ -61,7 +62,8 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
     const b = bouton(c.ou === 'ligne' ? 'cran' : c.ou === 'geste' ? 'cran action-meuble' : 'cran titre-cran', () => {
       if (vientDeTirer) return void (vientDeTirer = false);
       if (performance.now() - changee > 350) r.lancer(c.id);
-    }, c.donne ? imageRessource(peintre, c.donne) : icone(c.icone), ...(c.ou === 'titre' ? [] : [nom]), ...(c.ou === 'ligne' ? [note, jauge] : []));
+    }, c.culture ? imageCulture(peintre, c.culture) : c.dessin ? imageDe(peintre, c.dessin) : c.donne ? imageRessource(peintre, c.donne) : icone(c.icone), ...(c.ou === 'titre' ? [] : [c.petit ? h('span', 'nom-cran', nom, h('small', '', c.petit)) : nom]),
+      ...(c.saisons ? [h('span', 'saisons-cran', ...SAISONS.map(([s, lettre]) => h('i', c.saisons!.includes(s) ? s : 'non', c.saisons!.includes(s) ? lettre : '')))] : []), ...(c.ou === 'ligne' ? [note, jauge] : []), ...(c.vers ? [h('span', 'suite-cran', '›')] : []));
     b.setAttribute('role', 'menuitem');
     b.dataset.cran = c.id;
     // La souris vise en passant.
@@ -86,7 +88,7 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
       fenetre.style.height = `${place.lignes * LIGNE}px`;
       gestes.hidden = !place.gestes;
       tete.style.height = `${place.tete}px`;
-      const sig = crans.map((c) => `${c.id}|${c.donne ?? ''}`).join();
+      const sig = crans.map((c) => `${c.id}|${c.donne ?? ''}|${c.petit ?? ''}|${JSON.stringify(c.dessin) ?? ''}|${c.saisons?.join() ?? ''}`).join();
       if (sig !== signature) {
         if (signature) changee = performance.now();
         signature = sig;
@@ -106,6 +108,7 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
         x.b.title = dit;
         x.b.dataset.sorte = c.sorte;
         x.b.classList.toggle('vise', i === index);
+        x.b.classList.toggle('pale', !!c.pale);
         x.jauge.hidden = c.avancement === undefined;
         x.part.style.width = `${Math.round((c.avancement ?? 0) * 100)}%`;
       });

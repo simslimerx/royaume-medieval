@@ -24,7 +24,7 @@ export function creerCatalogue(peintre: Peintre, o: { poser(e: EntreeCatalogue, 
   const champ = h('input');
   Object.assign(champ, { type: 'search', placeholder: 'Chercher', autocomplete: 'off', spellcheck: false, enterKeyHint: 'search' });
   champ.setAttribute('aria-label', 'Chercher dans le catalogue');
-  const retour = bouton('retour', () => reculer() || o.ferme(), icone('retour'), h('span', '', 'Carte'));
+  const retour = bouton('retour', () => reculer() || o.ferme(), icone('retour'), h('span', '', 'Retour'));
   const onglets = catalogue.sections.map((s) => bouton('', () => aller({ section: s }), s.titre));
   const ongletNiveaux = bouton('', () => aller({ section: page.section, niveau: 1 }), 'Niveaux');
   const barre = h('nav', 'onglets', ...onglets, ongletNiveaux);
@@ -119,7 +119,7 @@ export function creerCatalogue(peintre: Peintre, o: { poser(e: EntreeCatalogue, 
     contenu.replaceChildren(vue);
     contenu.scrollTop = page.haut ?? 0;
     element.classList.toggle('en-fiche', !!page.fiche);
-    retour.lastElementChild!.textContent = pile.length ? 'Retour' : 'Carte';
+    retour.lastElementChild!.textContent = 'Retour';
     presser(ongletNiveaux, !!page.niveau);
     if (page.niveau) barre.scrollTo({ left: barre.scrollWidth });
     onglets.forEach((b, i) => {

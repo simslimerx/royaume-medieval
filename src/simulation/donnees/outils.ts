@@ -61,17 +61,31 @@ export const MIEUX: Readonly<Record<IdOutil, 'bronze' | 'acier'>> = { hache: 'ac
 export const FACONS: Readonly<Record<IdQualite, Recette>> = {
   bois: { materiaux: { bois: 2 }, jours: 0.4, metier: 'paysan' },
   fer: { materiaux: { bois: 1, fer: 1, charbon: 1 }, jours: 0.5, metier: 'forgeron' },
-  bronze: { materiaux: { bois: 1, bronze: 1, charbon: 1 }, jours: 0.75, metier: 'forgeron' },
-  acier: { materiaux: { bois: 1, acier: 1, charbon: 1 }, jours: 0.75, metier: 'forgeron' },
+  // Du métal brut, celui du marchand ou de la mine : personne ne coule encore de bronze ni d'acier à part.
+  bronze: { materiaux: { bois: 1, cuivre: 2, etain: 1, charbon: 2 }, jours: 1, metier: 'forgeron' },
+  acier: { materiaux: { bois: 1, fer: 2, charbon: 3 }, jours: 1, metier: 'forgeron' },
   mithril: OUTILS_LEGENDE.mithril.recette,
   runite: OUTILS_LEGENDE.runite.recette,
 };
 export const COMMANDES_OUTILS_MAX = 5;
+/** Forger soi-même. Un forgeron engagé a son enclume et son soufflet : un feu lui suffit. */
+export const FORGE = {
+  /** À poser à tant de mètres d'un foyer. Meubles ou objets du dehors ; à créer dans le catalogue, avec ces recettes. */
+  rayon: 4,
+  pieces: [
+    { type: 'enclume', un: 'une enclume', recette: { materiaux: { fer: 3, bois: 2 }, jours: 1, metier: 'paysan' } },
+    { type: 'soufflet_forge', un: 'un soufflet', recette: { materiaux: { planches: 2, peaux: 1 }, jours: 0.5, metier: 'paysan' } },
+  ] satisfies readonly { type: string; un: string; recette: Recette }[],
+  /** Habileté de forgeron qu'il faut avoir. Une leçon donne 0,5 ; un homme du métier a 1. */
+  main: { fer: 0, bronze: 1, acier: 1 },
+} as const;
 
 /** Affûter, remmancher. */
 export const REPARER_OUTIL = {
   /** Au-delà de cette part d'usure, on le répare ; et l'on prévient s'il ne se répare plus. */
   seuil: 0.8,
+  /** Au-delà, cela passe avant ses autres ordres : un outil qui casse arrête l'ouvrage. */
+  presse: 0.9,
   /** Heures : à la meule à affûter, et sans elle, à la pierre à main. Cela ne coûte aucune matière. */
   meule: 0.5,
   heures: 1,

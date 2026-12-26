@@ -3,31 +3,11 @@ import type { MoteurJeu } from '../moteur';
 import { bouton, h } from './dom';
 import type { Session } from './session';
 
-/** Mesure de la fluidité, à la demande : images par seconde pendant les gestes, et pire image des cinq dernières secondes. */
+/** Mesure de la fluidité, toujours visible (décision du créateur) : images par seconde pendant les gestes, et pire image des cinq dernières secondes. */
 
-const CLE = 'royaume-fluidite';
 /** Un geste compte encore un peu après le lever du doigt : la carte glisse, le dessin se termine (ms). */
 const SUITE = 300;
 const MEMOIRE = 5000;
-
-let active: boolean | null = null;
-export function mesureFluidite(): boolean {
-  if (active !== null) return active;
-  try {
-    active = localStorage.getItem(CLE) !== 'non';
-  } catch {
-    active = true;
-  }
-  return active;
-}
-function retenir(v: boolean): void {
-  active = v;
-  try {
-    localStorage.setItem(CLE, v ? 'oui' : 'non');
-  } catch {
-    // Vaut au moins pour cette visite.
-  }
-}
 
 /** Un mot pour qui ne lit pas les chiffres. 60 images par seconde : une toutes les 17 ms. */
 export function motFluidite(ips: number, pire: number): 'Fluide' | 'Correct' | 'Saccadé' {
@@ -68,8 +48,6 @@ export class SuiviFluidite {
 export interface Fluidite {
   element: HTMLElement;
   suivre(t: number): void;
-  /** Allume ou éteint la mesure ; rend le nouvel état. */
-  basculer(): boolean;
 }
 
 export function creerFluidite(s: Session, moteur: MoteurJeu): Fluidite {
@@ -83,21 +61,12 @@ export function creerFluidite(s: Session, moteur: MoteurJeu): Fluidite {
   }, h('span', 'pastille-fluidite', mot, detail));
   detail.hidden = true;
   element.setAttribute('aria-label', 'Fluidité : voir le détail');
-  let suivi = new SuiviFluidite();
+  const suivi = new SuiviFluidite();
   let vue = '';
   let prochain = 0;
-  element.hidden = !mesureFluidite();
   return {
     element,
-    basculer() {
-      retenir(!mesureFluidite());
-      suivi = new SuiviFluidite();
-      prochain = 0;
-      element.hidden = !mesureFluidite();
-      return mesureFluidite();
-    },
     suivre(t) {
-      if (element.hidden) return;
       const { cx, cy, echelle } = s.camera.vue;
       const ici = `${cx},${cy},${echelle}`;
       suivi.image(t, !!s.geste || (vue !== '' && ici !== vue));

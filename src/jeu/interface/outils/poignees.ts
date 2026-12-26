@@ -79,7 +79,7 @@ export function prises(s: Session, etat: EtatJeu, cible: Choisie): Prise[] {
       if (choisi || (libre && (p.longueur ?? 0) * e >= MUR_MIN)) res.push({ genre: 'pan', point: p.point, cible: p.cible });
     }
   }
-  // Une maison d'une seule pièce, ou des murs libres, se tournent sans passer par « Maison entière ».
+  // Une maison d'une seule pièce, ou des murs libres, se tournent sans passer par « Déplacer ».
   const bloc = enMaison(cible);
   if (!s.selection.partie && (cible.genre !== 'piece' || nombrePieces(etat, cible.maisonId) === 1) && !estAccroche(etat, cible) && (!('maisonId' in cible) || peutDeplacerMaison(etat, cible.maisonId).possible)) {
     for (const p of poignees(etat, bloc, 36 / e)) if (p.genre === 'rotation') res.push({ genre: 'rotation', pivot: p.pivot, point: ramenerAlEcran(s, etat, bloc, p.point) });

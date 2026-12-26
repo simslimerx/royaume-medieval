@@ -41,7 +41,7 @@ async function ouvrir(secours) {
   page.setDefaultTimeout(120000);
   page.on('pageerror', (e) => { erreurs.push(String(e.stack)); console.error(String(e.stack).slice(0, 600)); });
   page.on('console', (m) => (m.type() === 'error' || /GL_INVALID|Feedback/.test(m.text())) && erreurs.push(m.text()));
-  await page.goto(`${serveur.resolvedUrls.local[0]}jeu.html`);
+  await page.goto(`${serveur.resolvedUrls.local[0]}jeu.html#essai`);
   await page.waitForSelector('.accueil[data-lu="oui"]');
   await page.locator('.entree').filter({ hasText: 'Nouveau pays' }).first().click();
   await page.locator('.entree').filter({ hasText: 'Pays d’essai' }).click();

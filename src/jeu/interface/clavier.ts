@@ -83,13 +83,13 @@ export const RACCOURCIS: readonly Raccourci[] = [
 
   { commande: 'porte', libelle: 'Porte', groupe: 'Bâtir', outil: 'batir', touches: [l('p')] },
   { commande: 'fenetre', libelle: 'Fenêtre', groupe: 'Bâtir', outil: 'batir', touches: [l('n')] },
-  { commande: 'couper', libelle: 'Couper le mur choisi en deux', groupe: 'Bâtir', outil: 'batir', touches: [l('k')] },
+  { commande: 'couper', libelle: 'Plier le mur choisi', groupe: 'Bâtir', outil: 'batir', touches: [l('k')] },
   { commande: 'outil.mur', libelle: 'Tracer des murs', groupe: 'Bâtir', touches: [l('b')] },
   { commande: 'outil.sol', libelle: 'Peindre un sol ou un chemin, dehors ou dedans', groupe: 'Bâtir', touches: [l('o')] },
   { commande: 'sol.travail', libelle: 'Sol : peindre, gommer, remplir', groupe: 'Bâtir', outil: 'batir', touches: [l('v')] },
   { commande: 'largeur-sol', libelle: 'Sol : largeur du pinceau', groupe: 'Bâtir', outil: 'batir', touches: [l('l')] },
   { commande: 'gommer', libelle: 'Sol : gommer', groupe: 'Bâtir', outil: 'batir', touches: [l('x')] },
-  { commande: 'entiere', libelle: 'Maison entière : la bouger d’un bloc', groupe: 'Bâtir', outil: 'batir', touches: [l('i')] },
+  { commande: 'entiere', libelle: 'Déplacer la maison choisie', groupe: 'Bâtir', outil: 'batir', touches: [l('i')] },
   { commande: 'voirToit', libelle: 'Tous les toits en Regarder ; celui de la maison choisie en Bâtir', groupe: 'Temps et aides', touches: [l('t')] },
 
   { commande: 'travail', libelle: 'Agrandir, rendre, débroussailler, champ', groupe: 'Terrain', outil: 'terrain', touches: [l('v')], carte: true },

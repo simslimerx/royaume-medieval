@@ -22,6 +22,8 @@ export interface DemandeTrace {
   /** Routes seulement. Voir `creerTrace`. */
   voisins?: readonly VoisinTrace[];
   portion?: PortionTrace;
+  /** Clôture de piquets : palier d'usure, 0 à 3. */
+  palier?: number;
 }
 
 /** Autre tracé qui passe près d'une route, dans le MÊME repère que le tracé dessiné. */

@@ -145,7 +145,7 @@ Les meubles de chaque niveau, avec le matériau qui fait leur rang :
 | Niveau | Meubles |
 |---:|---|
 | 1 | paillasse (bois), foyer (pierre), souche (bois), bougie (bois), bûche (bois), tablette (bois), seau (bois), pot de terre caché (argile), jarre de terre (argile), séchoir à herbes (bois), billot de cuisine (bois), balai et seau (bois), cruche et bols (argile) |
-| 2 | coffre (fer), âtre en pierre (fer), tonneau (fer), banc (clous), plante en pot (argile), lit de planches (clous), table à tréteaux (clous), tabouret (bois), écritoire (clous), bassine (fer), torche (fer), bourse et coffret (clous), caisse de bois (clous), huche à pain (clous), table de cuisine (clous) |
+| 2 | coffre (fer), âtre en pierre (fer), tonneau (fer), banc (clous), plante en pot (argile), lit de planches (clous), table à tréteaux (clous), tabouret (bois), écritoire (clous), bassine (fer), torche (fer), bourse et coffret (clous), caisse de bois (clous), huche à pain (clous), table de cuisine (clous), enclume (fer), soufflet de forge (bois) |
 | 3 | lit en bois (clous), étagère (clous), table en bois (clous), chaise (clous), lanterne (verre), baquet (fer), four à pain (briques), bureau simple (clous), cassette ferrée (fer), saloir (fer), râtelier à outils (fer), crochets de cheminée (fer), plan de travail à étagère (fer), vase de fleurs (argile), garde-feu de fer (fer) |
 | 4 | lit sculpté (clous), armoire (bronze), four double (briques), table cirée (clous), banc à coussins (clous), comptoir (étain), baignoire en bois (fer), chandelier (bronze), coffre à serrure (fer), garde-manger (fer), casier à vin (clous), comptoir à tiroirs (fer), trophée de chasse (clous), cage à oiseau (cuivre), chaudron de cuivre (cuivre), mortier de bronze (bronze), pichets d’étain (étain) |
 | 5 | lit à colonnes (cuivre), buffet (étain), fourneau de brique (grès), table ronde (cuivre), chaise à haut dossier (cuivre), bureau à casiers (cuivre), cuve doublée de drap (fer), lampe à huile (bronze), coffre clouté (acier), maie à grain (cuivre), cave voûtée (cuivre), plan de travail carrelé (grès), instrument de musique (bois), miroir sur pied (étain), vaisselier d’étain (étain), évier de grès (grès), coutellerie d’acier (acier) |
@@ -449,7 +449,7 @@ Voici le prix pour un coffre. Un meuble plus grand en demande plus : un lit à c
 - Un meuble amélioré compte pour **0,75** quand un meuble neuf compte pour 1 : pour faire monter sa maison, une famille doit donc aussi acheter du neuf.
 - Un meuble d’occasion se revend **50 %** de son prix.
 - Les améliorations commencent au niveau 2. Ensuite, chaque niveau apporte une finition nouvelle, jusqu’au niveau 9.
-- Les objets du niveau 1 ne s’améliorent pas, ni ceux-ci : tapis, plante en pot, peau de bête, vase de fleurs, garde-feu de fer, trophée de chasse, cage à oiseau, chaudron de cuivre, mortier de bronze, pichets d’étain, instrument de musique, armure d’apparat, buste lauré. Les meubles du niveau 9 ont déjà la plus belle finition.
+- Les objets du niveau 1 ne s’améliorent pas, ni ceux-ci : tapis, plante en pot, peau de bête, enclume, soufflet de forge, vase de fleurs, garde-feu de fer, trophée de chasse, cage à oiseau, chaudron de cuivre, mortier de bronze, pichets d’étain, instrument de musique, armure d’apparat, buste lauré. Les meubles du niveau 9 ont déjà la plus belle finition.
 - Les meubles de pierre et de métal reçoivent des accessoires à la place : voir « Garnitures ».
 
 ## Garnitures
@@ -721,7 +721,9 @@ Le travail est compté au nom de l’artisan qui en fait la plus grande part. To
 | Chien | 1 | 2 paniers de légumes, 2 gerbes de blé, 2 bottes de paille, 0,1 jour d’éleveur | 12 |
 | Balai et seau | 1 | 2 bûches, 2 bottes de paille, 1 fagot d’osier, 0,4 jour de menuisier | 13 |
 | Plante en pot | 2 | 2 pots en terre cuite, 1 lot de graines et plants, ½ jour de jardinier | 15 |
+| Soufflet de forge | 2 | 2 planches, 1 peau, ½ jour de paysan | 17 |
 | Tapis (le m²) | 2 | 1 m² de tapis, 0,1 jour de tisserand | 28 |
+| Enclume | 2 | 3 barres de fer, 2 bûches, 1 jour de paysan | 38 |
 | Peau de bête | 2 | 3 peaux, 1 sac de sel, 1 jour de tanneur | 40 |
 | Vase de fleurs | 3 | 2 pots en terre cuite, 3 lots de graines et plants, ¾ de jour de jardinier | 22 |
 | Garde-feu de fer | 3 | 4 barres de fer, 1 poignée de clous, 1,5 jour de forgeron | 66 |

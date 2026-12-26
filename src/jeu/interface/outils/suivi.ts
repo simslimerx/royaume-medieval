@@ -1,6 +1,7 @@
 import { NOMS_AIMANT, type ResultatDetaille, type SensAimant } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
 import type { Cible, EtatJeu, Marque } from '../../contrat';
+import { refuserCreux } from '../creux';
 import { enChoisie } from '../selection';
 import type { Session } from '../session';
 import type { Essai, GesteOutil } from './types';
@@ -41,7 +42,7 @@ export class Suivi implements GesteOutil {
 
   bouger(doigt: Vec): void {
     const e = this.calcul(doigt);
-    if (e) this.montrer(e);
+    if (e) this.montrer({ ...e, r: refuserCreux(this.base, e.r) });
   }
 
   montrer(e: Essai): void {

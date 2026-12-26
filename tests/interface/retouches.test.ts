@@ -257,7 +257,6 @@ it('un muret reçoit un portillon, sans changer la porte des maisons', () => {
   expect(contexte(t.s).titre).toMatch(/^Portillon de lattes/);
   expect(t.s.styles.porte).toBe('porte_planches');
   // En main, il est refusé par un mur plein, avec sa phrase.
-  faire(t, 'porte');
   t.s.hauteur = null;
   const u = maison();
   u.s.prendre({ genre: 'ouverture', type: 'porte', style: 'portillon_lattes' });

@@ -1,11 +1,13 @@
 import { ficheExterieur } from '../../donnees/exterieur';
 import { MEUBLES } from '../../donnees/meubles';
+import type { Saison } from '../../carte/contrat';
 import type { IdRessource } from '../../donnees/ressources';
 import { nombre, quantiteEnClair } from '../../economie';
-import { estHalle } from '../../modele';
+import { battantDe, estHalle } from '../../modele';
+import type { Cible } from '../contrat';
 import {
-  type ActionRecolte, type CibleRecolte, type CibleSol, type Champ, type Demande, type VueChantier, type VueStock, type Gens, ABRIS, BABILLARD, BOUQUETS, ID_JOUEUR, MARCHAND, actionsSur, alertes, alternatives, allerA, annulerOrdres, annulerTache, babillard, besoinsActifs, caravane, ceQuOnDoit, engager, lireCommerce, payer, champs, changerCulture, chantierDe,
-  estCouverte, etapeMaison, feux, gens, inventaire, joursDeNourriture, ordonner, ouvrageDuJoueur, prioriser, stockDeLObjet, stocks, supprimerChamp,
+  type ActionRecolte, type CibleRecolte, type CibleSol, type Champ, type Demande, type VueChantier, type VueStock, type Gens, type IdCulture, type IdOutil, type IdQualite, ABRIS, collets, BABILLARD, BOUQUETS, ID_JOUEUR, MARCHAND, actionsSur, alertes, alternatives, allerA, annulerOrdres, annulerTache, annulerTerrassement, babillard, besoinsActifs, caravane, ceQuOnDoit, cuisineDuJour, culturesActives, reserveDe, engager, lireCommerce, payer, champs, changerCulture, chantierDe,
+  estCouverte, etapeMaison, feux, gens, inventaire, joursDeNourriture, ordonner, ouvrageDuJoueur, peutDeplacerMaison, prioriser, stockDeLObjet, stocks, supprimerChamp, trousse,
 } from './lectures';
 import type { Vec } from '../../rendu/contrat';
 import type { EtatJeu } from '../contrat';
@@ -16,13 +18,19 @@ import { EMPRISE } from '../../simulation/donnees/caravane';
 import { direNature } from './nature';
 import { vaEngager } from './royaume/donnees-gens';
 import type { SujetGens } from './royaume/outils';
+import { ficheBete, ficheCharrette, ligneCaravane, ligneConduire } from './betes';
+import { creuxSous } from './creux';
+import { ficheRoche } from './mine';
+import { lignesReparation, lignesToit } from './entretien';
+import { ficheOutil, ficheTrousse, lignesLecon } from './outillage';
+import { deLa, direRepas, ficheCuisinier, fichePlat, ficheSemer, ligneRanger, nomCulture, lignesCuisine, lignesEau, lignesFournee } from './vivres';
 
 /**
  * Les petites cartes d'Agir : ce qu'on dit d'une chose touchée, et ce que le personnage peut en faire. Tout vient de la simulation ; chaque
  * bouton porte l'ordre à lui donner, et rien n'est changé ici. Sans DOM.
  */
 
-export type CibleAgir = CibleRecolte | CibleSol | { meubleId: string } | { maisonId: string } | { parcelleId: string } | { personneId: string } | { caravane: true };
+export type CibleAgir = CibleRecolte | CibleSol | { meubleId: string } | { maisonId: string } | { parcelleId: string } | { personneId: string } | { caravane: true } | { battantId: string } | { semer: string | null } | { cuisine: 'plat' | 'qui' } | { trousse: string } | { outil: IdOutil } | { beteId: string } | { charretteId: string } | { roche: Vec } | { chose: Extract<Cible, { genre: 'exterieur' | 'trace' | 'maison' }> };
 /** Où le doigt s'est posé, et si le toit de la maison touchée est ouvert. */
 export interface Touche {
   ici?: Vec;
@@ -41,7 +49,8 @@ export interface LigneFiche {
   /** L'essentiel en deux nombres, pour le menu : « 5 · 9 h ». */
   court?: string;
   donne?: IdRessource;
-  sorte: 'proposee' | 'refusee' | 'demandee';
+  /** `etat` : cela se lit, et ne se commande pas. */
+  sorte: 'proposee' | 'refusee' | 'demandee' | 'etat';
   /** 0..1, une fois demandée. */
   avancement?: number;
   /** Ce que fait le bouton. */
@@ -49,7 +58,19 @@ export interface LigneFiche {
   /** La demande derrière l'ordre : on peut l'adresser à quelqu'un d'autre que son personnage. */
   demande?: Demande;
   /** Un geste de l'interface, sans ordre à personne. `montrer` : lui montrer un travail sur la carte. */
-  geste?: 'toit' | 'montrer' | 'maison' | 'lit' | 'sol' | 'autre';
+  geste?: 'toit' | 'montrer' | 'maison' | 'lit' | 'sol' | 'autre' | 'barrer' | 'battant' | 'abandonner' | 'question' | 'semer' | 'pointer' | 'terre' | 'roche';
+  /** Une culture à semer : sa vignette, et les saisons où elle se sème. */
+  culture?: IdCulture;
+  saisons?: readonly Saison[];
+  /** Une image à elle, à la place de l'icône. */
+  dessin?: { genre: 'peche'; quoi: 'collet' | 'ligne' | 'poisson' | 'lapin' | 'lievre' } | { genre: 'outil'; outil: IdOutil; qualite: IdQualite; usure: number };
+  /** Un mot sous le nom. */
+  petit?: string;
+  /** Le choix en place, en valeur ; ou possible, mais pour plus tard. */
+  choisie?: true;
+  pale?: true;
+  /** Ouvre un autre petit menu. */
+  vers?: CibleAgir;
   /** Ouvre la page Royaume. */
   page?: { onglet: 'Gens' | 'Commerce'; sujet?: SujetGens };
 }
@@ -83,7 +104,7 @@ const arreter = (etat: EtatJeu): Rendu => annulerOrdres(etat, ID_JOUEUR);
 const suit = (etat: EtatJeu, cle: string): boolean => !!lui(etat)?.ordres.some((o) => o.cle === cle);
 
 /** Une chose à demander : on l'essaie sur une copie, pour griser le bouton avec la vraie raison. */
-function proposer(etat: EtatJeu, l: Pick<LigneFiche, 'id' | 'nom' | 'bouton' | 'detail'>, d: Demande, cle?: string): LigneFiche {
+export function proposer(etat: EtatJeu, l: Pick<LigneFiche, 'id' | 'nom' | 'bouton' | 'detail'>, d: Demande, cle?: string): LigneFiche {
   if (cle && suit(etat, cle)) {
     const g = lui(etat)!;
     return { ...l, bouton: 'Arrêter', sorte: 'demandee', demande: d, detail: g.pose === 'travaille' ? 'Il y travaille.' : `${g.phrase}.`, ordre: arreter };
@@ -111,17 +132,35 @@ function ligneRecolte(etat: EtatJeu, a: ActionRecolte): LigneFiche {
   const detail = !a.possible && a.raison ? a.raison : enCours && lui(etat)?.pose === 'travaille' ? dit : enCours ? (fait ? `En route, ${dit}` : 'Il y va') : fait ? `${dit}, il y reviendra` : 'À faire ensuite';
   return { ...commun, bouton: 'Arrêter', sorte: 'demandee', detail, avancement: fait, ordre: (e) => annulerTache(e, tacheId) };
 }
+/** Le collet posé à cet endroit. */
+const PRES_DU_COLLET = 1.2;
+export const colletSous = (etat: EtatJeu, p: Vec) => collets(etat).find((c) => Math.hypot(c.x - p.x, c.y - p.y) < PRES_DU_COLLET);
+/** Pêcher et poser un collet ont leur image, et disent leur bon moment plutôt qu'un gain que l'on ne connaît pas. */
+function lignesRecolte(etat: EtatJeu, actions: readonly ActionRecolte[], prise?: 'lapin' | 'lievre'): LigneFiche[] {
+  let n = 0;
+  return actions.map((a): LigneFiche => {
+    const l = ligneRecolte(etat, a);
+    // Pas un ordre : le pinceau du terrain se rouvre sur ce geste.
+    if (a.pinceau) return { id: `pinceau-${a.pinceau}`, nom: a.nom, bouton: 'Peindre', detail: 'Peins la suite sur ta terre.', sorte: 'proposee', geste: 'terre' };
+    if (a.id === 'pecher') return { ...l, dessin: { genre: 'peche', quoi: 'ligne' }, petit: 'mieux à l’aube', ...(l.sorte === 'proposee' && { court: `${Math.round(a.heures)} h` }) };
+    if (a.id !== 'collet') return l;
+    return { ...l, id: n++ ? `collet-${n}` : 'collet', dessin: { genre: 'peche', quoi: prise ?? 'collet' }, ...(l.sorte === 'proposee' && { court: prise && /^Relever/.test(a.nom) ? (prise === 'lapin' ? 'Un lapin' : 'Un lièvre') : '' }) };
+  });
+}
 /** Comment nommer un coin de terre, d'après ce qu'on y trouve. */
-const nomSol = (ids: readonly ActionRecolte['id'][]): string => (ids.includes('argile') ? 'Bord de l’eau' : ids.includes('racines') ? 'Sous-bois' : ids.includes('osier') ? 'Marais' : 'Herbe');
+const nomSol = (ids: readonly ActionRecolte['id'][]): string => (ids.includes('argile') || ids.includes('pecher') ? 'Bord de l’eau' : ids.includes('racines') ? 'Sous-bois' : ids.includes('osier') ? 'Marais' : 'Herbe');
 function ficheRecolte(etat: EtatJeu, cible: CibleRecolte | CibleSol): Fiche | null {
   const actions = actionsSur(etat, cible);
   if (!actions.length) return null;
   if ('point' in cible) {
     const { point } = cible;
-    return { titre: nomSol(actions.map((a) => a.id)), lignes: [...actions.map((a) => ligneRecolte(etat, a)), { id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee', ordre: (e) => allerA(e, point) }] };
+    const pose = colletSous(etat, point);
+    const creux = creuxSous(etat, point);
+    const effacer: LigneFiche[] = creux?.projetId === undefined ? [] : [{ id: 'effacer', nom: 'Effacer ce tracé', bouton: 'Effacer', detail: 'Ce qui est creusé le reste.', sorte: 'proposee', ordre: (e) => annulerTerrassement(e, creux.projetId!) }];
+    return { titre: pose ? 'Collet' : creux ? creux.nom : nomSol(actions.map((a) => a.id)), lignes: [...lignesRecolte(etat, actions, pose?.prise), ...effacer, ...ligneConduire(etat, point), { id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee', ordre: (e) => allerA(e, point) }] };
   }
   const titre = 'marqueId' in cible ? 'Souche' : 'sauvageId' in cible ? (direNature(etat, { genre: 'sauvage', sauvageId: cible.sauvageId })?.titre ?? '') : nomExterieur(etat, cible.exterieurId);
-  return { titre, lignes: actions.map((a) => ligneRecolte(etat, a)) };
+  return { titre, lignes: lignesRecolte(etat, actions) };
 }
 
 const nomExterieur = (etat: EtatJeu, id: string): string => ficheExterieur(etat.exterieurs.find((x) => x.id === id)?.type ?? '')?.nom ?? 'Objet';
@@ -137,6 +176,7 @@ function ficheCaravane(etat: EtatJeu): Fiche | null {
   const lignes: LigneFiche[] = [
     ...(maisonEnPieces(etat) ? [{ id: 'maison', nom: 'Monter ma maison', bouton: 'Monter', detail: 'Touche ensuite l’endroit où tu la veux.', sorte: 'proposee' as const, geste: 'maison' as const }] : []),
     ...(c.reste.lits >= 1 ? [{ id: 'lit', nom: 'Prendre le lit', bouton: 'Prendre', detail: 'Il est tout monté : pose-le où tu veux.', sorte: 'proposee' as const, geste: 'lit' as const }] : []),
+    ...ligneCaravane(etat),
     { id: 'ici', nom: 'Aller à côté', bouton: 'Y aller', detail: 'Tes vivres et tes graines y restent au sec.', sorte: 'proposee', ordre: (e) => allerA(e, { x: c.x + EMPRISE.decharge.x, y: c.y + EMPRISE.decharge.y }) },
   ];
   return { titre: 'Ma caravane', infos: la.length ? la.map((p) => ({ texte: p.nom, etat: `${direReste(p, c.reste[p.id])} sur ${direReste(p, c.plein[p.id])}` })) : [{ texte: 'Toute la maison en est sortie. Elle garde encore tes vivres au sec.' }], lignes };
@@ -170,6 +210,7 @@ function ficheChantier(etat: EtatJeu, c: VueChantier, nom: string, { ici, ouvert
   // Arrêté pour de bon : la réponse vient en tête.
   if (sol?.bloque || autres.some((a) => a.bloque)) lignes.sort((a, b) => Number(!!b.geste) - Number(!!a.geste));
   if (maison && estCouverte(etat, maison)) lignes.push(TOIT(ouvert));
+  if (c.genre === 'meuble' || c.genre === 'exterieur' || (c.genre === 'maison' && peutDeplacerMaison(etat, c.id).possible)) lignes.push({ id: 'abandonner', nom: 'Abandonner ce chantier', bouton: 'Abandonner', detail: 'Il n’y pense plus ; Annuler le fait revenir.', sorte: 'proposee', geste: 'abandonner' });
   lignes.push({ id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee', ordre: (e) => allerA(e, ici ?? c) });
   return {
     titre: `${nom} en chantier`,
@@ -179,8 +220,8 @@ function ficheChantier(etat: EtatJeu, c: VueChantier, nom: string, { ici, ouvert
 }
 
 /** Une maison finie : son toit, et y aller. */
-function ficheMaison({ ici, ouvert }: Touche): Fiche {
-  return { titre: 'Maison', details: null, lignes: [TOIT(ouvert), ...(ici ? [{ id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee' as const, ordre: (e: EtatJeu) => allerA(e, ici) }] : [])] };
+function ficheMaison(etat: EtatJeu, id: string, { ici, ouvert }: Touche): Fiche {
+  return { titre: 'Maison', details: null, lignes: [...lignesToit(etat, id), TOIT(ouvert), ...(ici ? [{ id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee' as const, ordre: (e: EtatJeu) => allerA(e, ici) }] : [])] };
 }
 
 // ───────────────────────────── Un champ ─────────────────────────────
@@ -208,7 +249,9 @@ export function tropTard(etat: EtatJeu, parcelleId: string): string | null {
   const d: Demande = { genre: 'champ', parcelleId };
   const r = ordonner(etat, ID_JOUEUR, d);
   if (r.ok || !ordonner(etat, ID_JOUEUR, { ...d, risque: true }).ok) return null;
-  const ble = champs(etat).find((c) => c.id === parcelleId)?.culture === 'ble';
+  const c = champs(etat).find((x) => x.id === parcelleId);
+  if (c && culturesActives(etat)) return `Trop tard pour semer ce champ ${deLa(c.nom)} : ce ne sera pas mûr avant le gel.`;
+  const ble = c?.culture === 'ble';
   return `Trop tard pour semer ${ble ? 'du blé : il ne sera pas mûr' : 'des légumes : ils ne seront pas mûrs'} avant le gel.`;
 }
 export const semerQuandMeme = (etat: EtatJeu, parcelleId: string): Rendu => ordonner(etat, ID_JOUEUR, { genre: 'champ', parcelleId, risque: true });
@@ -229,16 +272,25 @@ function ficheChamp(etat: EtatJeu, c: Champ): Fiche {
     const quandMeme: Demande = { ...d, risque: true };
     if (ordonner(etat, ID_JOUEUR, quandMeme).ok) lignes.push({ id: 'risque', nom: 'Semer quand même', bouton: 'Semer', detail: 'Le gel peut tout prendre.', sorte: 'proposee', demande: quandMeme, ordre: demander(quandMeme) });
   }
-  if (c.exterieurId === undefined && (c.phase === 'friche' || c.phase === 'bechee')) {
+  const nouveau = culturesActives(etat);
+  // Rien à y faire pour le moment : on ne montre pas un bouton qui dit non.
+  if (nouveau && premiere.sorte === 'refusee' && !genre) lignes.shift();
+  if (nouveau) lignes.push(...lignesEau(etat, c.id, c.soif ?? 0, !!c.arrose));
+  if (nouveau && c.exterieurId === undefined) lignes.push({ id: 'changer', nom: 'Changer de culture', bouton: 'Changer', detail: 'Choisir ce qui poussera ici.', sorte: 'proposee', vers: { semer: c.id }, ...(c.ensuite && { court: 'Ensuite' }) });
+  if (c.exterieurId === undefined && (nouveau || c.phase === 'friche' || c.phase === 'bechee')) {
     const autre = c.culture === 'ble' ? 'legumes' : 'ble';
-    lignes.push({ id: 'culture', nom: `Y mettre ${NOMS_CULTURE[autre][1]}`, bouton: 'Changer', detail: autre === 'ble' ? 'Le blé demande un feu pour se manger.' : 'Les légumes poussent en dix jours.', sorte: 'proposee', ordre: (e) => changerCulture(e, c.id, autre) });
-    lignes.push({ id: 'supprimer', nom: 'Enlever ce champ', bouton: 'Enlever', detail: 'L’herbe reprend sa place.', sorte: 'proposee', ordre: (e) => supprimerChamp(e, c.id) });
+    if (!nouveau) lignes.push({ id: 'culture', nom: `Y mettre ${NOMS_CULTURE[autre][1]}`, bouton: 'Changer', detail: autre === 'ble' ? 'Le blé demande un feu pour se manger.' : 'Les légumes poussent en dix jours.', sorte: 'proposee', ordre: (e) => changerCulture(e, c.id, autre) });
+    lignes.push({ id: 'supprimer', nom: 'Enlever ce champ', bouton: 'Enlever', detail: 'L’herbe reprend sa place.', sorte: 'proposee', geste: 'question', ordre: (e) => supprimerChamp(e, c.id) });
   }
   const alerte = alertes(etat).find((a) => a.id === `gel:${c.id}` || a.id === `oiseaux:${c.id}` || a.id === `champ:${c.id}`);
   const recolte = (c.phase === 'pousse' && !c.perdu) || c.phase === 'mure' ? c.recolte.filter(([, q]) => q >= 1) : [];
   return {
-    titre: c.exterieurId === undefined ? `Champ de ${NOMS_CULTURE[c.culture][0]}` : nomExterieur(etat, c.exterieurId), avance: phaseDuChamp(c), lignes,
-    infos: recolte.slice(0, 2).map(([ressource, q]) => ({ ressource, texte: quantiteEnClair(ressource, Math.floor(q)), etat: 'à la récolte' })), ...(alerte && { note: alerte.phrase }),
+    titre: c.exterieurId === undefined ? `Champ ${nouveau ? deLa(c.nom) : `de ${NOMS_CULTURE[c.culture][0]}`}` : nomExterieur(etat, c.exterieurId), avance: phaseDuChamp(c), lignes,
+    infos: [
+      ...recolte.slice(0, 2).map(([ressource, q]): InfoFiche => ({ ressource, texte: quantiteEnClair(ressource, Math.floor(q)), etat: 'à la récolte' })),
+      ...(c.alterne ? [{ texte: 'La terre a changé de culture', etat: `+${Math.round(c.alterne * 100)} %`, ton: 'bon' as const }] : []),
+      ...(c.ensuite ? [{ texte: `Ensuite : ${nomCulture(etat, c.ensuite).toLowerCase()}` }] : []),
+    ], ...(alerte && { note: alerte.phrase }),
   };
 }
 
@@ -258,6 +310,7 @@ function boisPres(etat: EtatJeu, feu: VueStock): VueStock | undefined {
 }
 function ficheFeu(etat: EtatJeu, id: string, nom: string, stock: VueStock): Fiche {
   const feu = feux(etat).find((f) => f.objetId === id);
+  const cuisine = !!cuisineDuJour(etat);
   const plein = feu?.plein ?? stock.occupe / (stock.capacite ?? 1);
   const de = boisPres(etat, stock);
   const garnir = { id: 'garnir', nom: 'Y mettre du bois', bouton: 'Garnir', detail: 'Il s’allume tout seul s’il fait froid, ou pour cuire.', donne: 'bois' as const };
@@ -266,15 +319,16 @@ function ficheFeu(etat: EtatJeu, id: string, nom: string, stock: VueStock): Fich
     : { ...proposer(etat, garnir, { genre: 'porter', ressource: 'bois', de: de.id, vers: stock.id }), donne: 'bois' };
   return {
     titre: nom, avance: { texte: ETATS_FEU[feu?.etat ?? 'vide'], part: plein },
-    lignes: [ligne, { id: 'chauffer', nom: 'Se mettre à côté', bouton: 'Y aller', detail: 'Il s’y chauffe quand il a froid.', sorte: 'proposee', ordre: (e) => allerA(e, stock) }],
+    lignes: [...(cuisine ? lignesCuisine(etat, id) : []), ligne, { id: 'chauffer', nom: 'Se mettre à côté', bouton: 'Y aller', detail: 'Il s’y chauffe quand il a froid.', sorte: 'proposee', ordre: (e) => allerA(e, stock) }],
   };
 }
 function ficheReserve(etat: EtatJeu, nom: string, s: VueStock): Fiche {
+  const vue = s.objetId === undefined ? null : reserveDe(etat, s.objetId);
   const contenu = (Object.entries(s.contenu) as [IdRessource, number][]).filter(([, q]) => q >= 1).sort((a, b) => b[1] - a[1]);
   return {
     titre: nom, ...(s.capacite && { avance: { texte: `${Math.floor(s.occupe)} sur ${s.capacite}`, part: s.occupe / s.capacite } }),
-    infos: contenu.length ? contenu.slice(0, 4).map(([ressource, q]) => ({ ressource, texte: quantiteEnClair(ressource, Math.floor(q)) })) : [{ texte: 'Rien dedans pour le moment.' }],
-    lignes: [{ id: 'aller', nom: 'Aller à côté', bouton: 'Y aller', detail: 'Il y rapporte de lui-même ce qu’il ramasse.', sorte: 'proposee', ordre: (e) => allerA(e, s) }],
+    infos: vue?.contenu.length ? vue.contenu.slice(0, 6).map((d) => ({ ressource: d.ressource, texte: quantiteEnClair(d.ressource, Math.floor(d.quantite)), etat: d.jours === undefined ? 'Se garde' : `Se garde ${d.garde}`, ...(d.jours !== undefined && d.jours < 6 && { ton: 'manque' as const }) })) : contenu.length ? contenu.slice(0, 4).map(([ressource, q]) => ({ ressource, texte: quantiteEnClair(ressource, Math.floor(q)) })) : [{ texte: 'Rien dedans pour le moment.' }],
+    lignes: [...(s.objetId === undefined ? [] : lignesFournee(etat, s.objetId)), ...ligneRanger(etat), { id: 'aller', nom: 'Aller à côté', bouton: 'Y aller', detail: 'Il y rapporte de lui-même ce qu’il ramasse.', sorte: 'proposee', ordre: (e) => allerA(e, s) }],
   };
 }
 /** Un meuble ou un objet bâti : ce qu'il permet. Null s'il ne sert à rien de plus : on va alors à côté. */
@@ -293,6 +347,7 @@ export function jaugesDuJoueur(etat: EtatJeu): { nom: string; part: number }[] {
   const cran = (x: number): number => Math.round(Math.max(0, Math.min(1, x)) * 20) / 20;
   return [['Repas', 1 - p.besoins.faim], ['Sommeil', 1 - p.besoins.sommeil], ['Chaleur', 1 - p.besoins.froid], ['Repos', 1 - p.besoins.repos], ['Santé', p.sante]].map(([nom, x]) => ({ nom: nom as string, part: cran(x as number) }));
 }
+const repas = (etat: EtatJeu, id: string): InfoFiche[] => { const r = direRepas(etat, id); return r ? [r] : []; };
 const MANGER = { id: 'manger', nom: 'Manger', bouton: 'Manger' };
 function ficheJoueur(etat: EtatJeu): Fiche | null {
   const g = lui(etat);
@@ -303,8 +358,9 @@ function ficheJoueur(etat: EtatJeu): Fiche | null {
     besoin(etat, 'faim') ? proposer(etat, { ...MANGER, detail: n >= 1 ? `Tu as à manger pour ${jours(n)}.` : 'Tu n’as presque plus rien.' }, { genre: 'manger' }) : { ...MANGER, sorte: 'refusee', detail: 'Il n’a pas faim.' },
     dormir(etat),
   ] : [];
+  if (trousse(etat, ID_JOUEUR).length) lignes.push({ id: 'trousse', nom: 'Ma trousse', bouton: 'Voir', detail: 'Ses outils, et leur état.', sorte: 'proposee', vers: { trousse: ID_JOUEUR } });
   if (g.ordres.length) lignes.push({ id: 'arreter', nom: 'Oublier ses ordres', bouton: 'Arrêter', detail: 'Il reprend ce qu’il fait de lui-même.', sorte: 'proposee', ordre: arreter });
-  return { titre: 'Toi', jauges: jaugesDuJoueur(etat), infos: [{ texte: `${g.phrase}.` }], lignes };
+  return { titre: 'Toi', jauges: jaugesDuJoueur(etat), infos: [{ texte: `${g.phrase}.` }, ...repas(etat, ID_JOUEUR)], lignes };
 }
 
 const rejoindre = (g: Gens): LigneFiche => ({ id: 'ici', nom: 'Le rejoindre', bouton: 'Y aller', detail: 'Ton personnage va jusqu’à lui.', sorte: 'proposee', ordre: (e) => allerA(e, { x: g.x, y: g.y }) });
@@ -324,14 +380,14 @@ function ficheAutre(etat: EtatJeu, id: string): Fiche | null {
   const l = { id: 'engager', nom: 'L’engager', bouton: 'Engager' };
   const premiere: LigneFiche = vaEngager(etat, id) ? { ...l, bouton: 'Arrêter', sorte: 'demandee', detail: 'Ton personnage va lui parler.', ordre: arreter }
     : essai.ok ? { ...l, sorte: 'proposee', detail: g.aPortee ? 'Nourri et logé, sans pièces.' : 'Nourri et logé. Ton personnage va d’abord lui parler.', ordre: (e) => engager(e, id, { aller: true }) } : { ...l, sorte: 'refusee', detail: essai.raison };
-  return { titre: g.nom, infos, details: { onglet: 'Gens' }, lignes: [premiere, pages('conditions', 'Lui offrir un salaire', 'Choisir', 'Payé, il travaille de bon cœur.', { onglet: 'Gens' }), rejoindre(g)] };
+  return { titre: g.nom, infos, details: { onglet: 'Gens' }, lignes: [premiere, ...lignesLecon(etat, id), pages('conditions', 'Lui offrir un salaire', 'Choisir', 'Payé, il travaille de bon cœur.', { onglet: 'Gens' }), rejoindre(g)] };
 }
 /** À sa solde : ce qu'il gagne, ce qui ne va pas, et les ordres de vive voix. */
 function ficheOuvrier(etat: EtatJeu, g: Gens, infos: InfoFiche[]): Omit<Fiche, 'titre'> {
   const { id } = g;
   const du = ceQuOnDoit(etat, id);
   const { salaire = 0, plainte } = g.contrat ?? {};
-  infos.push({ texte: salaire ? `${enPieces(salaire)} par jour` : 'Nourri et logé', ...(du && { etat: `Tu lui dois ${du}`, ton: 'manque' as const }) });
+  infos.push({ texte: salaire ? `${enPieces(salaire)} par jour` : 'Nourri et logé', ...(du && { etat: `Tu lui dois ${du}`, ton: 'manque' as const }) }, ...repas(etat, id));
   const lignes: LigneFiche[] = [];
   const aLui = (l: Pick<LigneFiche, 'id' | 'nom' | 'bouton' | 'detail'>, d: Demande): LigneFiche => ({ ...l, sorte: 'proposee', ordre: (e) => ordonner(e, id, d) });
   if (g.enAttente) lignes.push({ id: 'prevenir', nom: 'Aller lui dire ses ordres', bouton: 'Prévenir', detail: 'Il n’a pas entendu : il est trop loin.', sorte: 'proposee', ordre: (e) => ordonner(e, ID_JOUEUR, { genre: 'prevenir', personneId: id }) });
@@ -339,6 +395,8 @@ function ficheOuvrier(etat: EtatJeu, g: Gens, infos: InfoFiche[]): Omit<Fiche, '
   lignes.push({ id: 'montrer', nom: 'Lui montrer un travail', bouton: 'Montrer', detail: 'Tiens ensuite le doigt sur la chose, ou touche le sol.', sorte: 'proposee', geste: 'montrer' });
   const moi = lui(etat);
   if (moi) lignes.push(aLui({ id: 'venir', nom: 'Viens ici', bouton: 'Appeler', detail: g.aPortee ? 'Il te rejoint.' : 'Il est trop loin pour entendre.' }, { genre: 'aller', vers: { x: Math.floor(moi.x) + 0.5, y: Math.floor(moi.y) + 0.5 } }));
+  lignes.push(...lignesLecon(etat, id));
+  if (trousse(etat, id).length) lignes.push({ id: 'trousse', nom: 'Sa trousse', bouton: 'Voir', detail: 'Ses outils, et leur état.', sorte: 'proposee', vers: { trousse: id } });
   if (g.ordres.length) lignes.push({ id: 'arreter', nom: 'Oublier tes ordres', bouton: 'Arrêter', detail: 'Il reprend ses travaux de chaque jour.', sorte: 'proposee', ordre: (e) => annulerOrdres(e, id) });
   lignes.push(
     pages('travaux', 'Ses travaux de chaque jour', 'Choisir', g.consignes.length ? `${g.consignes.length} dans sa liste.` : 'Il prend ce qu’il y a à faire.', { onglet: 'Gens', sujet: { ecran: 'travaux', id } }),
@@ -346,13 +404,15 @@ function ficheOuvrier(etat: EtatJeu, g: Gens, infos: InfoFiche[]): Omit<Fiche, '
     pages('renvoyer', 'Le renvoyer', 'Renvoyer', 'Il quitte le pays.', { onglet: 'Gens', sujet: { ecran: 'renvoyer', id } }), rejoindre(g));
   return { infos, lignes, details: { onglet: 'Gens' }, ...(plainte && { note: plainte }) };
 }
+/** « 17 », « 17 h 30 » se dit « 17 » : il remballe à peu près à cette heure. */
+export const heureRonde = (h: number): number => Math.floor(((h % 24) + 24) % 24);
 /** Le marchand ambulant : aller le voir, puis traiter. */
 function ficheMarchand(etat: EtatJeu, g: Gens): Fiche {
   const c = lireCommerce(etat);
-  if (g.etal !== 'tenir' || !c) return { titre: g.nom, infos: [{ texte: `${g.phrase}.` }], details: { onglet: 'Commerce' }, lignes: [rejoindre(g)], ...(g.etal === 'aller' && { note: `Il s’installe vers ${MARCHAND.heures[0]} h, jusqu’à ${MARCHAND.heures[1]} h.` }) };
+  if (g.etal !== 'tenir' || !c) return { titre: g.nom, infos: [{ texte: `${g.phrase}.` }], details: { onglet: 'Commerce' }, lignes: [rejoindre(g)], ...(g.etal === 'aller' && { note: `Il s’installe vers ${MARCHAND.heures[0]} h${c?.jusqua === undefined ? '' : `, jusqu’à ${heureRonde(c.jusqua)} h`}.` }) };
   const ouvrir = { id: 'commerce', nom: 'Vendre et acheter', bouton: 'Traiter' };
   return {
-    titre: g.nom, details: { onglet: 'Commerce' }, infos: [{ texte: `Il est là jusqu’à ${MARCHAND.heures[1]} h, avec ${enPieces(c.bourse)}.` }],
+    titre: g.nom, details: { onglet: 'Commerce' }, infos: [{ texte: `Il est là jusqu’à ${heureRonde(c.jusqua ?? MARCHAND.heures[1])} h, avec ${enPieces(c.bourse)}.` }],
     lignes: c.raison ? [proposer(etat, { id: 'marchand', nom: 'Aller le voir', bouton: 'Y aller', detail: 'Son étal s’ouvre quand ton personnage arrive.' }, { genre: 'prevenir', personneId: g.id })] : [pages(ouvrir.id, ouvrir.nom, ouvrir.bouton, 'Tu es à son étal.', { onglet: 'Commerce' })],
   };
 }
@@ -401,7 +461,32 @@ export function ficheDe(etat: EtatJeu, cible: CibleAgir, touche: Touche = {}): F
   if (f && !f.note && !etat.horloge.vitesse && f.lignes.some((l) => l.sorte !== 'refusee' && l.ordre)) f.note = PAUSE;
   return f;
 }
+/** Une porte, un portail : l'ouvrir ou le fermer, et le barrer. */
+function ficheBattant(etat: EtatJeu, id: string): Fiche | null {
+  const b = battantDe(etat, id);
+  if (!b) return null;
+  const nom = b.genre === 'portail' ? 'Portail' : b.genre === 'volet' ? 'Volets' : 'Porte';
+  return { titre: nom, lignes: [
+    { id: 'battant', nom: 'Ouvrir ou fermer', bouton: 'Ouvrir', detail: '', sorte: 'proposee', geste: 'battant' },
+    ...(b.genre === 'volet' ? [] : [{ id: 'barrer', nom: b.barree ? 'Débarrer' : 'Barrer', bouton: b.barree ? 'Débarrer' : 'Barrer', detail: b.barree ? 'On peut de nouveau l’ouvrir.' : 'Personne ne l’ouvre plus.', sorte: 'proposee' as const, geste: 'barrer' as const }]),
+  ] };
+}
+/** Un banc, une clôture, un mur libre : rien à y faire, sinon y aller ou le modifier. */
+function ficheChose(etat: EtatJeu, c: Extract<CibleAgir, { chose: unknown }>['chose'], { ici }: Touche): Fiche | null {
+  const titre = c.genre === 'exterieur' ? nomExterieur(etat, c.exterieurId) : c.genre === 'trace' ? ficheExterieur(etat.traces.find((t) => t.id === c.traceId)?.type ?? '')?.nom : 'Mur';
+  const reparer = c.genre === 'maison' ? [] : lignesReparation(etat, c.genre === 'trace' ? { traceId: c.traceId } : { exterieurId: c.exterieurId });
+  return titre ? { titre, lignes: ici ? [...reparer, { id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee', ordre: (e) => allerA(e, ici) }] : [] } : null;
+}
 function composer(etat: EtatJeu, cible: CibleAgir, touche: Touche): Fiche | null {
+  if ('beteId' in cible) return ficheBete(etat, cible.beteId);
+  if ('charretteId' in cible) return ficheCharrette(etat, cible.charretteId);
+  if ('roche' in cible) return ficheRoche(etat, cible.roche);
+  if ('trousse' in cible) return ficheTrousse(etat, cible.trousse);
+  if ('outil' in cible) return ficheOutil(etat, cible.outil);
+  if ('semer' in cible) return ficheSemer(etat, cible.semer ?? undefined);
+  if ('cuisine' in cible) return cible.cuisine === 'plat' ? fichePlat(etat) : ficheCuisinier(etat);
+  if ('battantId' in cible) return ficheBattant(etat, cible.battantId);
+  if ('chose' in cible) return ficheChose(etat, cible.chose, touche);
   if ('caravane' in cible) return ficheCaravane(etat);
   if ('personneId' in cible) return cible.personneId === ID_JOUEUR ? ficheJoueur(etat) : ficheAutre(etat, cible.personneId);
   if ('parcelleId' in cible) {
@@ -411,7 +496,7 @@ function composer(etat: EtatJeu, cible: CibleAgir, touche: Touche): Fiche | null
   if ('maisonId' in cible) {
     const c = chantierDe(etat, cible.maisonId);
     const m = etat.maisons.find((x) => x.id === cible.maisonId);
-    if (!c && m) return ficheMaison(touche);
+    if (!c && m) return ficheMaison(etat, cible.maisonId, touche);
     return c && m ? ficheChantier(etat, c, m.pieces.every((p) => estHalle(m, p.id)) ? 'Halle' : 'Maison', touche) : null;
   }
   if ('meubleId' in cible) {

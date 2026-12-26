@@ -136,7 +136,7 @@ describe('un chantier', () => {
     t.s.changerOutil('agir');
     t.s.toucherLong(t.px(p.x, p.y));
     expect(t.s.recolte.ouverte).toEqual({ maisonId: id });
-    expect(t.s.roulette.crans.map((c) => c.id)).toEqual(['batir', 'priorite', 'ici', '+modifier', '+details', '+annuler']);
+    expect(t.s.roulette.crans.map((c) => c.id)).toEqual(['batir', 'priorite', 'abandonner', 'ici', '+modifier', '+details', '+annuler']);
     expect(fiche(t).avance!.texte).toMatch(/^Étape 1 sur 10 : piquets/);
     t.s.recolte.faire('priorite');
     for (let i = 0; i < 80 && etapeMaison(etat(t), id)!.numero < 5; i++) heures(t, 12);
@@ -222,11 +222,9 @@ describe('un chantier', () => {
     t.s.nouvelleAction();
     // La barre ne propose que ce qui peut réussir : ni Déplacer, ni Tourner ; cinq boutons au plus, Retour et Plus compris.
     const barre = contexte(t.s).actions;
-    expect(barre.filter((x) => !x.second).map((x) => x.libelle)).toEqual(['Modifier', 'Démolir']);
+    expect(barre.filter((x) => !x.second).map((x) => x.libelle)).toEqual(['Sol', 'Murs', 'Démolir']);
     expect(barre.some((x) => x.id === 'tourner' || x.id === 'entiere')).toBe(false);
     expect(barre.find((x) => x.id === 'dupliquer')!.libelle).toBe('Rebâtir la même ailleurs');
-    barre[0]!.faire();
-    expect(contexte(t.s).actions.filter((x) => !x.second).map((x) => x.libelle)).toEqual(['Porte', 'Fenêtre', 'Démolir']);
   }, 60000);
   it('enlever une chose bâtie prévient qu’Annuler reste gratuit six heures', () => {
     const { t, id } = avecHutte();

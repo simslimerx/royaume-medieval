@@ -27,5 +27,5 @@ export const COMBLER = {
   /** D'une rivière, on ne prend que ses bords et ses anses : jamais la moitié de sa largeur, mesurée à tant de mètres autour. */
   voisinage: 4,
 };
-/** Le poisson : jours pour peupler un canal relié à une rivière ou à un lac, puis un étang fermé ; et surface (m²) d'un bon étang. */
-export const PEUPLER = { relie: 6, ferme: 24, surface: 20 };
+/** Le poisson : jours pour peupler un canal relié à une rivière ou à un lac. Un bassin fermé n'en a pas. */
+export const PEUPLER = { relie: 6 };

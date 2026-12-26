@@ -243,7 +243,8 @@ it('la barre d’une pièce montre au plus cinq actions, le reste derrière « P
     t.toucher(x, y);
     const { actions } = contexte(t.s);
     expect(actions.filter((a) => !a.second).length).toBeLessThanOrEqual(5);
-    expect(actions.map((a) => a.id)).toContain('entiere');
+    // « Maison entière » n'existe plus : on déplace depuis la barre de la maison.
+    expect(actions.map((a) => a.libelle)).not.toContain('Maison entière');
   }
 });
 

@@ -115,7 +115,7 @@ describe('de la visite à la construction', () => {
     const t = village();
     long(t, 8.5, 8.6);
     expect([t.s.outil, t.s.onglet, t.s.tiroir, t.s.selection.cible?.genre]).toEqual(['batir', 'batir', null, 'maison']);
-    expect(contexte(t.s).actions.map((a) => a.id)).toEqual(['modifier', 'toit', 'tourner', 'dupliquer', 'mur', 'garder', 'battants', 'supprimer']);
+    expect(contexte(t.s).actions.map((a) => a.id)).toEqual(['sol', 'mur', 'toit', 'tourner', 'entiere', 'battants', 'garder', 'dupliquer', 'supprimer']);
     t.s.changerOutil('regarder');
     t.toucher(8.5, 8.6);
     long(t, 6.5, 5.4);

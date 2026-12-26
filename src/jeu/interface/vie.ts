@@ -45,13 +45,23 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
   // En Regarder, on ne donne aucun ordre.
   const agir = bouton('principal', () => s.changerOutil('agir'), 'Passer en Agir');
   const tard = h('div', 'offre-tard', texteTard, semer, agir, bouton('', () => s.recolte.repondreTard(false), 'Laisser'));
+  const texteOffre = h('span', '');
+  const accepter = bouton('principal', () => s.recolte.repondreOffre(true), '');
+  const versAgir = bouton('principal', () => s.changerOutil('agir'), 'Passer en Agir');
+  const plusTard = bouton('', () => {
+    if (s.recolte.pointage) {
+      s.recolte.pointage = null;
+      s.version++;
+    } else s.recolte.repondreOffre(false);
+  }, 'Plus tard');
+  const offre = h('div', 'offre-tard offre-vie', texteOffre, accepter, versAgir, plusTard);
   // Un seul bandeau à la fois : les autres attendent leur tour, à une touche de là.
   let rang = 0;
   const suite = bouton('autres-annonces', () => {
     rang++;
     s.version++;
   }, 'Suivant');
-  const messages = h('div', 'messages-vie', alerte, tard, visiteur, lettre, suite);
+  const messages = h('div', 'messages-vie', alerte, offre, tard, visiteur, lettre, suite);
   let vu = '';
   let prochain = 0;
   return {
@@ -68,10 +78,18 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
       voirAlerte.hidden = !grave?.ou;
       tard.hidden = !libre || !s.recolte.tard;
       if (s.recolte.tard) texteTard.textContent = insecables(s.recolte.tard.phrase);
+      const { pointage } = s.recolte;
+      offre.hidden = !libre || !(pointage ?? s.recolte.offre);
+      plusTard.textContent = pointage ? 'Annuler' : 'Plus tard';
+      if (pointage) texteOffre.textContent = pointage.texte;
+      else if (s.recolte.offre) [texteOffre.textContent, accepter.textContent] = [insecables(s.recolte.offre.texte), s.recolte.offre.bouton];
+      accepter.disabled = !!s.recolte.offre?.impossible;
+      accepter.hidden = s.outil !== 'agir' || !!pointage;
+      versAgir.hidden = s.outil === 'agir';
       lettre.hidden = !libre || !s.recolte.lettre;
       semer.hidden = s.outil !== 'agir';
       agir.hidden = s.outil === 'agir';
-      const la = (grave?.niveau === 'grave' ? [alerte, tard, visiteur, lettre] : [tard, visiteur, lettre, alerte]).filter((x) => !x.hidden);
+      const la = pointage ? [offre] : (grave?.niveau === 'grave' || grave?.id === 'feu_de_toit' ? [alerte, tard, offre, visiteur, lettre] : [tard, offre, visiteur, lettre, alerte]).filter((x) => !x.hidden);
       rang = la.length ? rang % la.length : 0;
       la.forEach((x, i) => { x.hidden = i !== rang; });
       suite.hidden = la.length < 2;

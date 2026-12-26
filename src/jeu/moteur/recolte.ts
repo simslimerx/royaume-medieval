@@ -1,7 +1,8 @@
 import { climatPour } from '../../carte/saisons';
 import { sauvageDe } from '../../modele';
+import { batis } from '../../modele/etat';
 import { SAC } from '../../simulation/donnees/ressources';
-import { aRamasserAuPied, fauchee, marquesAuSol, recolteActive, stocks, tachesMarquees } from '../../simulation';
+import { aRamasserAuPied, culturesActives, fauchee, marquesAuSol, recolteActive, outils, stocks, tachesMarquees } from '../../simulation';
 import type { RAMASSAGE } from '../../simulation/donnees/travaux';
 import type { Sauvage } from '../../carte/contrat';
 import type { Vec } from '../../rendu/contrat';
@@ -9,7 +10,9 @@ import { graineTexte } from '../../rendu/alea';
 import type { Boite } from '../../rendu/formes';
 import type { EtatJeu } from '../contrat';
 import { paliersDeTas, piecesQuiRestent, quantiteDuPalier } from '../../rendu/chantiers';
-import { type Pose, type SujetRecolte, poseAuSol, poseFauchee, poseRecolte, poseSauvage } from './sujets';
+import { MEUBLES } from '../../donnees/meubles';
+import { versMonde } from './placement';
+import { type Garde, type Pose, type SujetRecolte, poseAuSol, poseFauchee, poseRecolte, poseSauvage } from './sujets';
 
 /**
  * Ce que le travail des gens laisse voir : l'arbre qu'on entaille, couché puis débité, sa souche, le rocher qu'on casse, les tas
@@ -23,6 +26,10 @@ const CRANS = { entame: 16, couche: 10, rocher: 10, souche: 8, plein: 8, fauche:
 const CADENCE = 200;
 /** Réserves dont le dessin suit ce qu'elles contiennent (option `plein` de `creerExterieur`). */
 const SE_REMPLISSENT: ReadonlySet<string> = new Set(['bucher', 'tas_pierres', 'tas_sable', 'meule_foin', 'grenier_pilotis']);
+/** Ceux qui ne se remplissent qu'avec les cultures et la cuisine. */
+const AVEC_CULTURES: ReadonlySet<string> = new Set(['fumoir']);
+/** Crans d'usure d'un outil pendu ; clous d'un râtelier, serrés. */
+const [CRANS_USURE, OUTILS_PAR_RATELIER] = [4, 12] as const;
 
 export interface Recoltee {
   pose: Pose;
@@ -62,6 +69,8 @@ export class Recolte {
   liste: readonly Recoltee[] = [];
   /** Part remplie des réserves du dehors, par identifiant d'objet. */
   pleins: ReadonlyMap<string, number> = new Map();
+  /** Ce que gardent les meubles de réserve d'intérieur, et les outils pendus aux râteliers. Vide tant que ces réglages sont éteints. */
+  gardes: ReadonlyMap<string, Garde> = new Map();
   /** Travaux demandés mais pas commencés : place et rayon. */
   designes: readonly { x: number; y: number; r: number }[] = [];
   private auSolLu: { cle: string; ramasses: unknown; poses: Map<Sauvage, Pose | null> } = { cle: '', ramasses: null, poses: new Map() };
@@ -79,7 +88,7 @@ export class Recolte {
   private jour = -1;
   private saison = '';
   private etatRamasses = '';
-  private lu: { taches: unknown; stocks: unknown; marques: unknown; ramasses: unknown; sauvages: unknown; a: number } | null = null;
+  private lu: { taches: unknown; stocks: unknown; marques: unknown; ramasses: unknown; sauvages: unknown; outils: unknown; meubles: unknown; a: number } | null = null;
   private places = new Map<string, { cle: string; zone: Boite }>();
   /** Arbres plantés vus en train de tomber : une souche ne retient pas son essence. */
   private readonly tombes: (Origine & Vec)[] = [];
@@ -91,13 +100,14 @@ export class Recolte {
     if (!s || !etat.carte) {
       if (!this.lu) return [];
       this.lu = null;
+      this.gardes = new Map();
       return this.changer([], new Map(), etat);
     }
     const { lu } = this;
-    const meme = !!lu && lu.taches === s.taches && lu.stocks === s.stocks && lu.marques === s.marques && lu.ramasses === s.ramasses && lu.sauvages === etat.carte.sauvages;
+    const meme = !!lu && lu.taches === s.taches && lu.stocks === s.stocks && lu.marques === s.marques && lu.ramasses === s.ramasses && lu.sauvages === etat.carte.sauvages && lu.outils === s.outils && (lu.meubles === etat.meubles || !this.gardes.size);
     // Les souches vieillissent même quand rien d'autre ne bouge.
     if (lu && t - lu.a < (meme ? 5000 : CADENCE)) return [];
-    this.lu = { taches: s.taches, stocks: s.stocks, marques: s.marques, ramasses: s.ramasses, sauvages: etat.carte.sauvages, a: t };
+    this.lu = { taches: s.taches, stocks: s.stocks, marques: s.marques, ramasses: s.ramasses, sauvages: etat.carte.sauvages, outils: s.outils, meubles: etat.meubles, a: t };
     const liste: Recoltee[] = [];
     const designes: { x: number; y: number; r: number }[] = [];
     if (s.taches.length) for (const { tache, avancement, abattage } of tachesMarquees(etat)) {
@@ -146,10 +156,15 @@ export class Recolte {
       if (part > 0) liste.push({ pose: poseFauchee(touffe!, part), cache: id, rayon: 2, suite: [] });
     }
     const pleins = new Map<string, number>();
+    const gardes = new Map<string, Garde>();
+    const cultures = culturesActives(etat);
+    const interieurs = cultures ? new Map(etat.meubles.map((m) => [m.id, m.type])) : null;
     for (const q of stocks(etat)) {
       if (q.objetId !== undefined && q.capacite) {
         const e = etat.exterieurs.find((x) => x.id === q.objetId);
-        if (e && SE_REMPLISSENT.has(e.type)) pleins.set(e.id, remplissage(q.occupe / q.capacite));
+        if (e && (SE_REMPLISSENT.has(e.type) || (cultures && AVEC_CULTURES.has(e.type)))) pleins.set(e.id, remplissage(q.occupe / q.capacite));
+        const type = interieurs?.get(q.objetId);
+        if (type !== undefined && type !== 'ratelier_outils' && MEUBLES[type]?.categorie === 'reserve') gardes.set(q.objetId, { plein: remplissage(q.occupe / q.capacite) });
       }
       if (q.genre !== 'sol') continue;
       const graine = graineTexte(q.id) % 7;
@@ -163,6 +178,11 @@ export class Recolte {
       if (r === undefined) continue;
       liste.push({ pose: poseRecolte(`r:${q.id}`, q, { ...base, quoi: 'tas', type: r, part: quantiteDuPalier(r, paliersDeTas(r, n!)) }), rayon: 2.5, suite: [] });
     }
+    // Les outils que personne n'a en main pendent aux râteliers, de l'un à l'autre.
+    const rateliers = etat.meubles.filter((m) => m.type === 'ratelier_outils');
+    const libres = rateliers.length ? outils(etat)?.familles.flatMap((f) => f.outils.filter((o) => o.tenuPar === undefined)) : undefined;
+    if (libres) rateliers.forEach((m, i) => gardes.set(m.id, { outils: libres.slice(i * OUTILS_PAR_RATELIER, (i + 1) * OUTILS_PAR_RATELIER).map((o) => ({ type: o.outil, qualite: o.qualite, usure: cran(1 - o.etat, CRANS_USURE) })) }));
+    this.gardes = gardes;
     this.designes = designes;
     // Endroits déjà ramassés, en tout ou en partie, et pas encore regarnis.
     const ramasses = (s.ramasses ?? []).map((e) => ({ x: e.x, y: e.y, id: e.id, n: piecesDe(etat, e.sauvageId === undefined ? undefined : sauvageDe(etat, e.sauvageId)) }));
@@ -174,6 +194,11 @@ export class Recolte {
     const carre = (p: Vec, r: number): Boite => ({ x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r });
     for (const q of liste) places.set(q.pose.id, { cle: q.pose.cle, zone: carre(q.pose, q.rayon) });
     for (const [id, k] of pleins) places.set(`p:${id}`, { cle: String(k), zone: carre(etat.exterieurs.find((e) => e.id === id)!, 3) });
+    for (const [id, g] of this.gardes) {
+      const m = etat.meubles.find((q) => q.id === id)!;
+      const plan = batis(etat).find((q) => q.id === m.maisonId);
+      places.set(`g:${id}`, { cle: JSON.stringify(g), zone: carre(plan ? versMonde(plan, m) : m, 2) });
+    }
     for (const q of designes) places.set(`d:${q.x},${q.y}`, { cle: '', zone: carre(q, 0) });
     this.etatRamasses = ramasses.map((q) => `${q.id}:${q.n}`).join();
     // Le dessin entoure l'arbre, l'endroit est à son pied.

@@ -1,0 +1,137 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { climatPour, generateur } from '../../src/carte';
+import type { EtatJeu } from '../../src/jeu/contrat';
+import { contexte } from '../../src/jeu/interface/actions';
+import { ponter } from '../../src/jeu/interface/creux';
+import { ficheDe } from '../../src/jeu/interface/fiches';
+import { deplacerOrdre, lireFile } from '../../src/jeu/interface/file';
+import { allumer } from '../../src/jeu/interface/morceaux';
+import { bref, lireRoyaume } from '../../src/jeu/interface/royaume/donnees';
+import { sansCaravane } from '../../src/jeu/interface/royaume/exemple';
+import { brancherCarte, carteDe, nouvellePartieCarte } from '../../src/modele';
+import { ID_JOUEUR, actionsRoche, attelage, commencer, ordonner } from '../../src/simulation';
+import { telephone } from './outils';
+
+let base: EtatJeu;
+let o: { x: number; y: number };
+beforeAll(() => {
+  brancherCarte(generateur, climatPour);
+  const r = commencer(nouvellePartieCarte({ taille: 'petite', graine: 7 }));
+  if (!r.ok) throw new Error(r.raison);
+  base = allumer(sansCaravane(r.etat), true);
+  o = { x: Math.floor(carteDe(base)!.depart.x) + 24, y: Math.floor(carteDe(base)!.depart.y) + 24 };
+});
+const pays = (e = base): ReturnType<typeof telephone> => {
+  const t = telephone(e);
+  Object.assign(t.s.camera.vue, { cx: o.x + 3, cy: o.y + 3, echelle: 24 });
+  return t;
+};
+const boutons = (t: ReturnType<typeof pays>): string[] => contexte(t.s).actions.filter((a) => !a.second).map((a) => a.libelle);
+
+describe('creuser et combler', () => {
+  const tracer = (t: ReturnType<typeof pays>): void => {
+    t.s.prendreTerre('creuser');
+    t.glisser([[o.x + 0.5, o.y + 0.5], [o.x + 5.5, o.y + 0.5]]);
+  };
+  it('la barre Terrain tient en cinq boutons ; Creuser a la sienne', () => {
+    const t = pays();
+    t.s.changerOnglet('terrain');
+    expect(boutons(t)).toEqual(['Agrandir', 'Défricher', 'Champ', 'Creuser']);
+    t.s.prendreTerre('creuser');
+    expect(boutons(t)).toEqual(['Creuser', 'Combler', expect.stringMatching(/^Pinceau 2/), 'Gomme']);
+    t.s.revenir();
+    expect(t.s.pinceau.travail).toBe('agrandir');
+  });
+  it('un fossé tracé : le bandeau le dit, Valider ouvre un tracé, son petit menu l’efface', () => {
+    const t = pays();
+    tracer(t);
+    expect(t.s.pinceau.apercu.resume).toMatch(/^Fossé : \d+.m²/);
+    expect(new Set(t.s.pinceau.apercu.acceptees.map((c) => c.y)).size).toBe(2);
+    t.s.validerPinceau();
+    const { projets } = t.s.partie.etat.simulation!.terrassement!;
+    expect(projets).toHaveLength(1);
+    const c = projets[0]!.cases[0]!;
+    t.s.changerOutil('agir');
+    expect(t.s.recolte.sous({ x: c.x + 0.5, y: c.y + 0.5 }, 12)).toHaveProperty('point');
+    const f = ficheDe(t.s.partie.etat, { point: { x: c.x + 0.5, y: c.y + 0.5 } })!;
+    expect(f.titre).toMatch(/Canal|Fossé/);
+    expect(f.lignes.map((l) => l.id)).toEqual(expect.arrayContaining(['creuser', 'effacer']));
+    t.s.recolte.derouler({ point: { x: c.x + 0.5, y: c.y + 0.5 } }, o, { x: 200, y: 400 }, false);
+    t.s.roulette.lancer('effacer');
+    expect(t.s.partie.etat.simulation!.terrassement!.projets).toHaveLength(0);
+  });
+  it('la gomme efface un tracé déjà validé', () => {
+    const t = pays();
+    tracer(t);
+    t.s.validerPinceau();
+    t.s.pinceau.gomme = true;
+    t.glisser([[o.x + 0.5, o.y + 0.5], [o.x + 5.5, o.y + 0.5]]);
+    expect(t.s.partie.etat.simulation!.terrassement!.projets).toHaveLength(0);
+  });
+  it('on ne bâtit pas sur un fossé ; un sol par-dessus demande son pont', () => {
+    const s = base.simulation!;
+    const fosses = Array.from({ length: 6 }, (_, i) => ({ x: o.x + 3, y: o.y + i, depuis: s.pas }));
+    const e = { ...base, simulation: { ...s, terrassement: { ...s.terrassement!, fosses } } } as EtatJeu;
+    expect(ficheDe(e, { point: { x: o.x + 3.5, y: o.y + 1.5 } })?.titre).toBe('Fossé');
+    const t = pays(e);
+    t.s.changerOutil('jardin');
+    t.s.prendre({ genre: 'exterieur', type: 'hutte_branches', modele: 0, fixe: true });
+    t.toucher(o.x + 3.5, o.y + 2);
+    expect(t.s.partie.etat.exterieurs).toHaveLength(base.exterieurs.length);
+    expect(ponter(e, { x: o.x, y: o.y + 2 }, { x: o.x + 7, y: o.y + 2 }, 'terre_battue', 2)).not.toBeNull();
+    expect(ponter(e, { x: o.x, y: o.y + 9 }, { x: o.x + 7, y: o.y + 9 }, 'terre_battue', 2)).toBeNull();
+  });
+});
+
+describe('l’âne et la charrette', () => {
+  it('la bête se touche ; l’attacher ailleurs attend un toucher sur la carte', () => {
+    const t = pays();
+    t.s.changerOutil('agir');
+    const b = attelage(base)!.betes[0]!;
+    expect(t.s.recolte.sous(b, 12)).toEqual({ beteId: b.id });
+    const f = ficheDe(base, { beteId: b.id })!;
+    expect(f.titre).toBe(b.nom);
+    expect(f.lignes.map((l) => l.id)).toEqual(expect.arrayContaining(['ventre', 'forces', 'bete-attacher', 'bete-abri', 'bete-foin', 'araire']));
+    t.s.recolte.derouler({ beteId: b.id }, b, { x: 200, y: 400 }, false);
+    t.s.roulette.lancer('bete-attacher');
+    expect(t.s.recolte.pointage?.texte).toMatch(/Touche/);
+    expect(t.s.revenir()).toBe(true);
+    expect(t.s.recolte.pointage).toBeNull();
+  });
+  it('la charrette ne roule que par un ordre, qui a son nom dans la file', () => {
+    const c = attelage(base)!.charrettes[0];
+    expect(c).toBeTruthy();
+    const f = ficheDe(base, { charretteId: c!.id })!;
+    expect(f.lignes.map((l) => l.id)).toEqual(expect.arrayContaining(['conduire', 'charger', 'charger-la']));
+    const r = ordonner(base, ID_JOUEUR, { genre: 'conduire', point: { x: c!.x + 6, y: c!.y } });
+    if (!r.ok) throw new Error(r.raison);
+    const l = lireFile(r.etat)!;
+    expect([l.maintenant.suivi, ...l.ensuite].map((x) => x?.nom)).toContain('Conduire la charrette');
+    const deux = ordonner(r.etat, ID_JOUEUR, { genre: 'aller', vers: o }, { file: true });
+    if (!deux.ok) throw new Error(deux.raison);
+    expect(deplacerOrdre(deux.etat, deux.etat.simulation!.personnes[0]!.ordres[1]!.id, -1).ok).toBe(true);
+  });
+  it('la page Réserves les montre', () => {
+    expect(lireRoyaume(base)!.betes.map((b) => b.nom)).toContain('Charrette');
+  });
+});
+
+it('la montagne : sonder est un ordre, ouvrir une mine rouvre le pinceau', () => {
+  const { depart } = carteDe(base)!;
+  let p: { x: number; y: number } | null = null;
+  for (let r = 10; r < 200 && !p; r += 3) for (let k = 0; k < 48; k++) {
+    const q = { x: depart.x + Math.cos((k * Math.PI) / 24) * r, y: depart.y + Math.sin((k * Math.PI) / 24) * r };
+    if (actionsRoche(base, q).some((a) => a.id === 'galerie' && a.possible)) { p = q; break; }
+  }
+  expect(p).toBeTruthy();
+  const t = pays();
+  t.s.changerOutil('agir');
+  expect(ficheDe(base, { roche: p! })!.lignes.map((l) => l.id)).toEqual(['roche-prospecter', 'roche-galerie', 'roche-carriere', 'roche-salle']);
+  t.s.recolte.derouler({ roche: p! }, p!, { x: 200, y: 400 }, false);
+  t.s.roulette.lancer('roche-galerie');
+  expect([t.s.outil, t.s.pinceau.travail, t.s.pinceau.largeur]).toEqual(['terrain', 'galerie', 1]);
+});
+
+it('une grande fortune tient dans la barre du haut', () => {
+  expect([12, 99_999, 120_500, 999_999, 1_000_000, 2_250_000].map((n) => bref(n).replace(/\s/g, ' '))).toEqual(['12', '99 999', '120 k', '999 k', '1 M', '2,2 M']);
+});

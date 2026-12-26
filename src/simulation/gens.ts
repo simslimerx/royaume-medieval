@@ -24,6 +24,7 @@ import { avancerPromenade, sansEntame } from './promenade';
 import { finirDevant } from './avis';
 import { apresRepas, atoutsDe, boire, boisDuFeuIci, estPlat, goutDeLaTable, feuDeCuisine, mangerAuPlat, platPour } from './cuisine';
 import { arroser } from './eau';
+import { herbesPendues } from './rangement';
 import { effetDuMeuble, effetIci } from './effets';
 import { CONTRAT } from './donnees/embauche';
 import { tenirEtal } from './commerce';
@@ -31,7 +32,7 @@ import { passer, seLasse } from './embauche';
 import { type PosteDeChantier, avancerPerche, passeurEnHaut, posteAuChantier, posteEnEquipe, poserPerche } from './postes';
 import { fuiteDuToit } from './usure';
 import { ATTELAGE } from './donnees/attelage';
-import { aSaMonture, cheminMonte, descendre, detacher, enSelle, gardeLaBete, gesteDeSelle, lenteur, oublierMonture, passeAvec, portage, pourLabourer, pourPorter, prendSorte, prendreBete, ramener, rendementAraire, suiteDuVoyage, trainDe, trainer } from './attelage';
+import { aSaMonture, cheminMonte, conduire, descendre, detacher, enSelle, gardeLaBete, gesteDeSelle, lenteur, oublierMonture, passeAvec, portage, pourLabourer, pourPorter, prendSorte, prendreBete, ramener, rendementAraire, suiteDuVoyage, trainDe, trainer } from './attelage';
 import { attendLettre, remiseEnCours, visiter } from './visites';
 import { HALTE_ORDRE, SEUILS_ORDRE } from './donnees/vocations';
 import { MARCHE, TRAVAUX } from './donnees/travaux';
@@ -46,6 +47,7 @@ import { intention } from './vocation';
 import { DT, type Monde, RIEN, changer, entrees, heureDeRepos, estVide, froideur, grille, noter, quantite, remplacer, total, vue } from './monde';
 import { abordStock, chargeDe, conteneursDe, deposer, estNourriture, placePour, poidsDe, poserASol, prendre, rationsDe, rationsUnite, stockDe, tasVoisin, tientDansLeSac } from './stocks';
 import { outilLegende, userLegende } from './legendes';
+import { ardeurDApprenti, attendSonEleve } from './lecons';
 import { vitesseOutil, outilPour, sansSonOutil, userVraiOutil } from './outils';
 import { type Travail, estInaccessible, estTransport, estUnFeu, raisonBlocage, foyersUtiles, habilete, metierDe, outilDe, ouvrer, reservePour, travailDe, userOutil, champDAbord } from './travaux';
 
@@ -263,7 +265,7 @@ function repas(m: Monde, p: Personne): Activite | null {
   let feu: Stock | null = null;
   let d = Infinity;
   for (const s of m.sim.stocks) {
-    if (s.genre === 'foyer' || estInaccessible(m, s.id)) continue;
+    if (s.genre === 'foyer' || estInaccessible(m, s.id) || herbesPendues(m, s)) continue;
     const e = Math.hypot(s.x - p.x, s.y - p.y);
     if (e >= d || !entrees(s.contenu).some(([r]) => estNourriture(r))) continue;
     const f = aCuire(s) ? feuPour(m, s) : null;
@@ -642,14 +644,21 @@ function travailler(m: Monde, p: Personne): Personne {
   const connu = p.metiers[metier] !== undefined;
   const h = habilete(p, t);
   // On ne devient pas menuisier en clouant une planche : seul un métier déjà connu, ou un travail de la terre, s'apprend ainsi.
-  const metiers = h < APPRENTISSAGE.max && (connu || !['batir', 'creuser', 'tailler', 'prospecter', 'scier', 'cuisiner'].includes(t.genre)) ? { ...p.metiers, [metier]: Math.min(APPRENTISSAGE.max, h + APPRENTISSAGE.heure * DT) } : p.metiers;
+  const metiers = h < APPRENTISSAGE.max && (connu || !['batir', 'creuser', 'tailler', 'prospecter', 'scier', 'cuisiner'].includes(t.genre)) ? { ...p.metiers, [metier]: Math.min(APPRENTISSAGE.max, h + APPRENTISSAGE.heure * DT * ardeurDApprenti(m, p, metier)) } : p.metiers;
   const legende = sorte && m.sim.legendes ? outilLegende(m, p, t.genre) : null;
   const efficacite = m.sim.outils ? vitesseOutil(m, vrai, t) : legende ? OUTILS.fer.efficacite * legende.vitesse : sorte ? OUTILS[sorte].efficacite : 1;
-  if (vrai) userVraiOutil(m, vrai, t, DT);
+  if (vrai) {
+    // Il casse : l'ouvrage s'arrête là, et l'alerte le dit.
+    if (userVraiOutil(m, vrai, t, DT)) return { ...p, activite: OISIF, chemin: [] };
+  }
   else if (legende) userLegende(m, legende.metal, DT);
   else if (sorte) userOutil(m, sorte, DT * (t.genre === 'creuser' || t.genre === 'tailler' ? USURE_ROCHE : 1));
   const avant = m.sim.personnes.find((q) => q.id === p.id);
+  const ouvre = p.mene?.avec === 'araire' ? m.sim.parcelles.find((x) => x.id === t.cle.slice(2)) : undefined;
   const fini = ouvrer(m, t, h * vigueur(p) * efficacite * DT * (1 + atoutsDe(m.sim, p.id).ouvrage) * (p.contrat?.plainte ? CONTRAT.ouvrage : 1) * (la?.rendement ?? 1) * (p.mene ? rendementAraire(m, p) : 1), (connu ? h : SANS_METIER.qualite) * (sorte === 'fortune' ? 0.8 : 1));
+  // Ce que l'araire a ouvert compte pour la récolte.
+  const champ = ouvre && m.sim.parcelles.find((x) => x.id === ouvre.id);
+  if (champ) remplacer(m.sim.parcelles, { ...champ, araire: Math.min(1, (champ.araire ?? 0) + Math.max(0, (fini ? t.heures : champ.fait) - ouvre.fait) / t.heures) });
   // Il a pu poser le dernier pieu d'un enclos de l'autre côté (`ouvrages.ts`).
   const ici = m.sim.personnes.find((q) => q.id === p.id);
   const ou = ici && ici !== avant ? { x: ici.x, y: ici.y } : {};
@@ -672,7 +681,7 @@ function sortirUneBete(m: Monde, p: Personne, s: Stock): NonNullable<Activite['a
   const k = v ? undefined : m.sim.chantiers.find((x) => x.id === a.vers);
   const vers: But | null = v ? abordStock(m.etat, v) : k ? { x: k.x, y: k.y, portee: 2 } : null;
   if (!vers) return 'non';
-  const tas = [s, ...(s.genre === 'sol' && !s.baluchon ? m.sim.stocks.filter((x) => x !== s && x.genre === 'sol' && !x.baluchon && Math.hypot(x.x - s.x, x.y - s.y) <= 9) : [])];
+  const tas = [s, ...(s.genre === 'sol' && !s.baluchon ? m.sim.stocks.filter((x) => x !== s && x.genre === 'sol' && !x.baluchon && !x.charrette && Math.hypot(x.x - s.x, x.y - s.y) <= 9) : [])];
   let charges = 0;
   for (const r of new Set(tas.flatMap((x) => entrees(x.contenu).map(([q]) => q)))) {
     const q = tas.reduce((n, x) => n + quantite(x.contenu, r), 0);
@@ -724,7 +733,7 @@ function porter(m: Monde, p: Personne): Personne {
     if (voisin && placeVers(m, a.vers!, r1) - (stockDe(m, a.vers) ? total(porte) : quantite(porte, r1)) >= 1 && !estInaccessible(m, `g:${voisin.id}`)) return { ...p, porte, chemin: [], activite: { ...a, de: voisin.id, ...(a.cle?.startsWith('g:') && { cle: `g:${voisin.id}` }) } };
     // Charger la bête ou la charrette prend un moment ; s'il y reste de la place, il y ajoute ce qui traîne à côté et va au même endroit.
     if (p.mene) {
-      const autre = s.genre === 'sol' && !s.baluchon && libre > 0.5 ? m.sim.stocks.filter((x) => x.genre === 'sol' && !x.baluchon && x.id !== s.id && Math.hypot(x.x - s.x, x.y - s.y) <= 9 && !estInaccessible(m, `g:${x.id}`)).sort((x, y) => Math.hypot(x.x - s.x, x.y - s.y) - Math.hypot(y.x - s.x, y.y - s.y)).flatMap((x) => entrees(x.contenu).filter(([r, q]) => prendSorte(p, porte, r) && (stockDe(m, a.vers) && placeVers(m, a.vers!, r) - total(porte) >= 1 ? true : !!a.cle?.startsWith('g:') && reservePour(m, r, q, p) !== null) && m.sim.importances.ranger !== 0).map(([r, q]) => ({ x, r, vers: stockDe(m, a.vers) && placeVers(m, a.vers!, r) - total(porte) >= 1 ? a.vers! : reservePour(m, r, q, p)!.id })))[0] : undefined;
+      const autre = s.genre === 'sol' && !s.baluchon && libre > 0.5 ? m.sim.stocks.filter((x) => x.genre === 'sol' && !x.baluchon && !x.charrette && x.id !== s.id && Math.hypot(x.x - s.x, x.y - s.y) <= 9 && !estInaccessible(m, `g:${x.id}`)).sort((x, y) => Math.hypot(x.x - s.x, x.y - s.y) - Math.hypot(y.x - s.x, y.y - s.y)).flatMap((x) => entrees(x.contenu).filter(([r, q]) => prendSorte(p, porte, r) && (stockDe(m, a.vers) && placeVers(m, a.vers!, r) - total(porte) >= 1 ? true : !!a.cle?.startsWith('g:') && reservePour(m, r, q, p) !== null) && m.sim.importances.ranger !== 0).map(([r, q]) => ({ x, r, vers: stockDe(m, a.vers) && placeVers(m, a.vers!, r) - total(porte) >= 1 ? a.vers! : reservePour(m, r, q, p)!.id })))[0] : undefined;
       const reste = ((chargeDe(porte) - avant) / CAPACITE_PORTAGE) * (ATTELAGE.charger / 60);
       return { ...p, porte, chemin: [], activite: autre ? { ...a, de: autre.x.id, ressource: autre.r, vers: autre.vers, reste, ...(a.cle?.startsWith('g:') && { cle: `g:${autre.x.id}` }) } : { ...a, etape: 'livrer', reste } };
     }
@@ -801,7 +810,7 @@ function suivreOrdre(m: Monde, p: Personne): Personne {
   const o = ordreActif(p);
   if (!o) return p;
   // Une récolte mûre, une semaille à temps : la file attend un peu. Pas ce qu'on lui a dit de faire tout de suite.
-  if (o.genre === 'travailler' && !o.presse && !['p', 's'].includes(o.cle![0]!) && p.autonome) {
+  if (o.genre === 'travailler' && !o.presse && !['p', 's', 'x'].includes(o.cle![0]!) && p.autonome) {
     const t = champDAbord(m, p);
     if (t) return p.activite.cle === t.cle && p.activite.ordre === undefined ? p : { ...couper(m, p), activite: debuter(t) };
   }
@@ -847,7 +856,7 @@ export function vivre(m: Monde, i: number): boolean {
   }
   if (m.sim.personnes[i]!.venue) {
     const p = m.sim.personnes[i]!;
-    if (seLasse(m, p)) m.sim.personnes[i] = { ...p, chemin: [], activite: OISIF, venue: { ...p.venue!, etape: 'repartir', depuis: m.sim.pas, motif: `${p.nom} a repris la route.` } };
+    if (seLasse(m, p) && !attendSonEleve(m, p)) m.sim.personnes[i] = { ...p, chemin: [], activite: OISIF, venue: { ...p.venue!, etape: 'repartir', depuis: m.sim.pas, motif: `${p.nom} a repris la route.` } };
     if (m.sim.personnes[i]!.venue!.etape !== 'attendre') {
       const q = passer(m, m.sim.personnes[i]!, (x) => marcher(m, x));
       if (q) m.sim.personnes[i] = q;
@@ -906,6 +915,16 @@ export function vivre(m: Monde, i: number): boolean {
       if (p.activite.genre === 'se_deplacer' && p.activite.etape === 'faire') p = arriver(p);
       break;
     case 'vaquer': p = vaquer(m, p); break;
+    case 'conduire': {
+      const r = conduire(m, p, rejoindre);
+      if (!r.fini) p = r.p;
+      else {
+        const q = sansOrdre(r.p, a.ordre);
+        // D'autres ordres pour la charrette suivent : il reste attelé.
+        p = { ...(q.ordres[0]?.quoi !== undefined && !r.refus ? q : detacher(m, q)), chemin: [], activite: OISIF, ...(r.refus && { refus: { phrase: r.refus, pas: m.sim.pas } }) };
+      }
+      break;
+    }
     case 'souffler': break;
   }
   p = tenirPorte(m, p.mene ? p : sePlacer(m, p, i));

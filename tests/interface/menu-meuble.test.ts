@@ -30,6 +30,7 @@ describe('un meuble déjà posé', () => {
     t.glisser([[9, 9.5], [9.5, 9.5]]);
     expect(menu.ouvrir).not.toHaveBeenCalled();
     expect(contexte(t.s).actions.map((a) => a.libelle)).toEqual(['Actions', 'Tourner', 'Dupliquer', 'Enlever']);
+    expect(contexte(t.s).actions.find((a) => a.id === 'dupliquer')!.second).toBe(true);
   });
   it('un plus riche prend sa place et son angle, en un seul pas d’annulation', () => {
     const { t, id } = avecTable();
@@ -39,6 +40,19 @@ describe('un meuble déjà posé', () => {
     const [m] = t.s.partie.etat.meubles;
     expect([t.s.partie.etat.meubles.length, m!.type]).toEqual([1, 'table_ciree']);
     expect(Math.hypot(poseMonde(t.s.partie.etat, m!).x - la.x, poseMonde(t.s.partie.etat, m!).y - la.y)).toBeLessThan(0.6);
+    t.s.annuler();
+    expect(t.s.partie.etat.meubles).toEqual(avant.meubles);
+  });
+  it('garder l’ancien : il se pousse à côté, choisi, le même meuble ; Annuler rend tout', () => {
+    const { t, id } = avecTable();
+    const avant = t.s.partie.etat;
+    const la = poseMonde(avant, avant.meubles[0]!);
+    t.s.remplacerMeuble(id, { type: 'table_ciree' }, true);
+    const e = t.s.partie.etat;
+    expect(e.meubles.map((m) => m.type).sort()).toEqual(['table_bois', 'table_ciree']);
+    const neuf = poseMonde(e, e.meubles.find((m) => m.type === 'table_ciree')!);
+    expect(Math.hypot(neuf.x - la.x, neuf.y - la.y)).toBeLessThan(0.4);
+    expect(t.s.selection.cible).toEqual({ genre: 'meuble', meubleId: id });
     t.s.annuler();
     expect(t.s.partie.etat.meubles).toEqual(avant.meubles);
   });

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FINITIONS, type IdFinition } from '../src/donnees/finitions';
 import { PROFONDEUR_PLAN, MEUBLES, listerMeubles } from '../src/donnees/meubles';
+import { RECETTES_MEUBLES } from '../src/donnees/recettes';
 import { GROUPES, RESSOURCES } from '../src/donnees/ressources';
 import { envPourHeure } from '../src/rendu/env';
 import type { PlanMaison } from '../src/modele/plan';
@@ -8,6 +9,7 @@ import type { Lumiere, ObjetScene } from '../src/rendu/contrat';
 import { clarte } from '../src/rendu/lumieres';
 import { creerMaison } from '../src/rendu/maison';
 import { creerMeuble } from '../src/rendu/meubles';
+import { FORGE } from '../src/simulation/donnees/outils';
 import { accepte, capaciteDe, estFeu } from '../src/simulation/stocks';
 
 const METAUX = ['garde_feu', 'chaudron_cuivre', 'mortier_bronze', 'pichets_etain', 'vaisselier_etain', 'evier_gres', 'coutellerie_acier', 'miroir_argent', 'gueridon_marbre', 'cheminee_calcaire', 'aiguiere_argent', 'nef_or'];
@@ -265,6 +267,13 @@ describe('meubles', () => {
     }
     expect(METAUX.filter(estFeu)).toEqual(['cheminee_calcaire']);
     for (const feu of ['garni', 'vide'] as const) expect(creerMeuble('cheminee_calcaire', 0, 0, 0, { feu }).some((o) => o.lumieres), feu).toBe(false);
+  });
+
+  it('donne au joueur de quoi monter sa forge, aux recettes attendues par les règles', () => {
+    for (const { type, recette } of FORGE.pieces) {
+      expect(MEUBLES[type]?.utilite, type).toMatch(/^Avec un foyer.*forger tes outils\.$/);
+      expect(RECETTES_MEUBLES[type], type).toEqual(recette);
+    }
   });
 
   it('compte les postes de chaque plan de travail, tous dos au mur', () => {

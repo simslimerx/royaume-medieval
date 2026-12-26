@@ -7,9 +7,10 @@ import { nombre, quantiteEnClair } from '../../../economie';
 import { estHalle, jourDe } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
 import type { Personne as Apparence } from '../../../rendu/personnages';
-import { type Alerte, type NiveauAlerte, type VueChantier, type VueStock, ABRIS, ID_JOUEUR, TRAVAUX, alertes, besoinsActifs, champs, chantiers, devisChantier, disponible, estCouverte, estFait, gens, inventaire, joursDeNourriture, lettres, manqueEnTout, pieces, recolteActive, stocks, tachesMarquees } from '../lectures';
+import { type Alerte, type AReparer, type Filon, attelage, deblais, filons, terrassements, type VueOutils, type VuePeche, type VueToit, aReparer, etatToit, outils, peche, type LieuReserves, type NiveauAlerte, type SePerd, culturesActives, ordonner, reserves as lieuxDeReserve, seGate, type VueChantier, type VueStock, ABRIS, ID_JOUEUR, TRAVAUX, alertes, besoinsActifs, champs, chantiers, devisChantier, disponible, estCouverte, estFait, gens, inventaire, joursDeNourriture, lettres, manqueEnTout, pieces, recolteActive, stocks, tachesMarquees } from '../lectures';
 import type { EtatJeu } from '../../contrat';
 import { phaseDuChamp } from '../fiches';
+import { deLa } from '../vivres';
 import { climatPour } from '../../../carte';
 import { texteJour } from '../barre';
 
@@ -48,6 +49,8 @@ export interface CaseBande {
   alerte: boolean;
 }
 /** Les quatre ressources toujours visibles ; null tant qu'il n'y a ni gens ni réserves (`royaumeVivant`). */
+/** Une case de la bande tient cinq chiffres : au-delà, « 120 k », puis « 1,2 M ». Le compte entier se lit dans la page. */
+export const bref = (n: number): string => (n < 1e5 ? nombre(n) : n < 1e6 ? `${Math.floor(n / 1000)} k` : `${String(Math.floor(n / 1e5) / 10).replace('.', ',')} M`);
 export function lireBande(etat: EtatJeu): CaseBande[] | null {
   if (!royaumeVivant(etat)) return null;
   // Le bois posé près des feux n'est plus disponible : il ne se compte pas ici.
@@ -58,12 +61,12 @@ export function lireBande(etat: EtatJeu): CaseBande[] | null {
   const or = entier(pieces(etat));
   const case_ = (id: 'bois' | 'pierre'): CaseBande => {
     const q = entier(tout[id] ?? 0);
-    return { id, texte: nombre(q), dit: quantiteEnClair(id, q), alerte: inquiets.has(id) };
+    return { id, texte: bref(q), dit: quantiteEnClair(id, q), alerte: inquiets.has(id) };
   };
   return [
     case_('bois'), case_('pierre'),
     { id: 'nourriture', texte: joursCourts(j), dit: j < 0.05 ? 'plus rien à manger' : `à manger pour ${joursEnMots(j)}`, alerte: inquiets.has('nourriture') },
-    { id: 'pieces', texte: nombre(or), dit: `${nombre(or)} pièce${or > 1 ? 's' : ''}`, alerte: false },
+    { id: 'pieces', texte: bref(or), dit: `${nombre(or)} pièce${or > 1 ? 's' : ''}`, alerte: false },
   ];
 }
 
@@ -134,6 +137,9 @@ export interface Logement {
   couchages: number;
   /** 0..1 pendant les travaux. */
   avancement?: number;
+  /** L'état de son toit, et de quoi le réparer. */
+  toit?: VueToit;
+  reparer?: AReparer;
   ou: Vec;
 }
 /** Une lettre reçue, telle que l'écrit la simulation. */
@@ -166,6 +172,14 @@ export interface VueRoyaume {
   aSavoir: Manque[];
   /** Ce que l'on a, et ce qu'un chantier réclame, même s'il n'y en a plus. */
   reserves: LigneStock[];
+  /** Où tout est gardé, lieu par lieu, et ce qui s'abîme ; null avant les cultures. */
+  /** Les vrais outils, la pêche ; null tant qu'ils ne sont pas branchés. */
+  outils: VueOutils | null;
+  peche: VuePeche | null;
+  betes: { id: string; nom: string; phrase: string; refus?: string; part: number; ou: Vec }[];
+  filons: readonly Filon[];
+  terreDeCote: number;
+  garde: { lieux: readonly LieuReserves[]; perd: readonly SePerd[]; ranger: boolean } | null;
   /** Ce que l'on a déjà eu, et qu'on n'a plus. */
   epuisees: LigneStock[];
   rangements: Rangement[];
@@ -197,7 +211,7 @@ function nomMaison(etat: EtatJeu, i: number): string {
 }
 
 function nomRangement(etat: EtatJeu, s: VueStock): string {
-  if (s.baluchon) return 'Baluchon';
+  if (s.baluchon) return 'Sac du départ';
   if (s.objetId !== undefined && s.objetId === etat.simulation?.caravane?.objetId) return 'Caravane';
   return s.objetId === undefined ? 'Tas à terre' : nomDe(etat, s.objetId);
 }
@@ -240,7 +254,9 @@ function logementsDe(etat: EtatJeu, enCours: ReadonlyMap<string, VueChantier>): 
     const prets = estCouverte(etat, h) ? lits.filter((m) => estFait(etat, m.id)).length : 0;
     const c = enCours.get(h.id);
     const detail = c ? `En chantier : ${c.nom.toLowerCase()}` : prets ? pluriel(prets, 'lit') : lits.length ? 'Son lit n’est pas encore fait' : 'Aucun lit';
-    return [{ id: h.id, nom: nomMaison(etat, i), detail, couchages: prets, ou: { x: h.x, y: h.y }, ...(c && { avancement: cran(c.avancement) }) }];
+    const toit = c ? null : etatToit(etat, h.id);
+    const reparer = toit && aReparer(etat).find((r) => r.maisonId === h.id);
+    return [{ id: h.id, nom: nomMaison(etat, i), ...(toit && { toit }), ...(reparer && { reparer }), detail, couchages: prets, ou: { x: h.x, y: h.y }, ...(c && { avancement: cran(c.avancement) }) }];
   });
   const abris = etat.exterieurs.filter((x) => Object.hasOwn(ABRIS, x.type)).map((x): Logement => {
     const c = enCours.get(x.id);
@@ -250,6 +266,14 @@ function logementsDe(etat: EtatJeu, enCours: ReadonlyMap<string, VueChantier>): 
   return [...maisons, ...abris];
 }
 
+function betesDe(etat: EtatJeu): VueRoyaume['betes'] {
+  const a = attelage(etat);
+  const ou = (q: Vec): Vec => ({ x: Math.round(q.x), y: Math.round(q.y) });
+  return a ? [
+    ...a.betes.map((b) => ({ id: b.id, nom: b.nom, phrase: `${b.phrase}.`, ...(b.refus && { refus: b.refus }), part: cran(1 - b.faim), ou: ou(b) })),
+    ...a.charrettes.map((c) => ({ id: c.id, nom: 'Charrette', phrase: c.charge.length ? c.charge.map((x) => quantiteEnClair(x.ressource as IdRessource, Math.round(x.quantite))).join(', ') : 'Vide', part: cran(c.part), ou: ou(c) })),
+  ] : [];
+}
 function ouvragesDe(etat: EtatJeu, cs: readonly VueChantier[]): Ouvrage[] {
   const bras = (n: number): string => (n ? `, ${pluriel(n, 'personne')} dessus` : '');
   // Une maison neuve attend tous ses meubles pour la même raison : une seule ligne.
@@ -270,11 +294,12 @@ function ouvragesDe(etat: EtatJeu, cs: readonly VueChantier[]): Ouvrage[] {
     };
   });
   const cultiver = champs(etat).map((c): Ouvrage => {
-    const nom = c.exterieurId === undefined ? `Champ de ${c.culture === 'ble' ? 'blé' : 'légumes'}` : nomDe(etat, c.exterieurId);
+    const nom = c.exterieurId === undefined ? `Champ ${culturesActives(etat) ? deLa(c.nom) : c.culture === 'ble' ? 'de blé' : 'de légumes'}` : nomDe(etat, c.exterieurId);
     const phase = phaseDuChamp(c).texte;
     const avancement = c.phase === 'pousse' ? c.croissance : c.travail?.avancement;
     return { id: c.id, nom, detail: phase, ou: { x: c.x, y: c.y }, ...(avancement !== undefined && { avancement: cran(avancement) }), ...(c.raison && { raison: c.raison }) };
   });
+  const terre = terrassements(etat).map((x): Ouvrage => ({ id: x.id, nom: x.nom, detail: `${x.fait} sur ${x.total} m²${bras(x.gens)}`, avancement: cran(x.fait / Math.max(1, x.total)), ou: x.ou, ...(x.raison && { raison: x.raison }) }));
   // Dix arbres désignés font une seule ligne.
   const parGenre = new Map<string, ReturnType<typeof tachesMarquees>>();
   for (const t of tachesMarquees(etat)) parGenre.set(t.tache.genre, [...(parGenre.get(t.tache.genre) ?? []), t]);
@@ -286,7 +311,7 @@ function ouvragesDe(etat: EtatJeu, cs: readonly VueChantier[]): Ouvrage[] {
       ...(l.length === 1 && { avancement: cran(active.avancement) }), ou: { x: active.tache.x, y: active.tache.y }, ...(raison && { raison }),
     };
   });
-  return [...batir, ...attendre, ...cultiver, ...designer];
+  return [...batir, ...attendre, ...cultiver, ...terre, ...designer];
 }
 
 /** Les lettres reçues, la plus récente d'abord. */
@@ -349,6 +374,8 @@ export function lireRoyaume(etat: EtatJeu): VueRoyaume | null {
   return {
     vit, habitants, file: lireFile(etat), passants: tous.filter((g) => g.statut === 'libre').map((g) => ({ id: g.id, nom: g.nom, phrase: g.phrase, ...((g.venue === 'aller' || g.venue === 'attendre') && { candidat: true as const }) })), couchages,
     nourriture: joursDeNourriture(etat), faim: prevenir.some((a) => a.id === 'nourriture'), pieces: entier(pieces(etat)),
+    outils: outils(etat), peche: peche(etat), betes: betesDe(etat), filons: filons(etat), terreDeCote: deblais(etat),
+    garde: culturesActives(etat) ? { lieux: lieuxDeReserve(etat), perd: seGate(etat), ranger: ordonner(etat, ID_JOUEUR, { genre: 'ranger' }).ok } : null,
     manques, aSavoir: dites.filter((a) => a.niveau === 'info'), reserves, epuisees,
     rangements: rangees,
     courrier: lireCourrier(etat), arrivee: !!etat.simulation?.caravane, ouvrages: ouvragesDe(etat, cs), logements,

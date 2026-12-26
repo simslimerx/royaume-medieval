@@ -71,15 +71,15 @@ describe('bâtir', () => {
 
   it('pose porte et fenêtre en touchant un mur, les fait glisser, ouvre leur modèle', () => {
     const t = avecPiece();
-    faire(t.s, 'porte');
+    t.s.prendre({ genre: 'ouverture', type: 'porte', style: t.s.styles.porte });
     t.toucher(8, 11.1);
     expect(t.s.main).toMatchObject({ genre: 'ouverture', type: 'porte' });
     faire(t.s, 'terminer');
-    faire(t.s, 'porte');
+    t.s.prendre({ genre: 'ouverture', type: 'porte', style: t.s.styles.porte });
     expect(t.s.main).toMatchObject({ genre: 'ouverture', type: 'porte' });
     faire(t.s, 'terminer');
     t.toucher(8, 9);
-    faire(t.s, 'fenetre');
+    t.s.prendre({ genre: 'ouverture', type: 'fenetre', style: t.s.styles.fenetre });
     t.toucher(6.1, 9);
     const o = t.s.partie.etat.maisons[0]!.ouvertures;
     expect(o.map((x) => x.type)).toEqual(['porte', 'fenetre']);

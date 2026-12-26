@@ -46,9 +46,11 @@ export const TRAVAUX: Readonly<Record<GenreTravail, { nom: string; fait: string;
   // Avec `activerOutils` seulement.
   forger_outil: { nom: 'Forger un outil', fait: 'forge un outil', metier: 'forgeron', ensemble: 1, outil: false, utilite: 2 },
   entretenir_outil: { nom: 'Réparer un outil', fait: 'affûte et remmanche un outil', metier: 'paysan', ensemble: 1, outil: false, utilite: 3 },
+  apprendre: { nom: 'Prendre une leçon', fait: 'apprend un métier', metier: 'paysan', ensemble: 2, outil: false, utilite: 1 },
   afficher: { nom: 'Tenir le babillard', fait: 'cloue des avis', metier: 'paysan', ensemble: 1, outil: false, utilite: 3 },
   lire_avis: { nom: 'Lire le babillard', fait: 'lit le babillard', metier: 'paysan', ensemble: 99, outil: false, utilite: 1 },
   cuisiner: { nom: 'Cuisiner', fait: 'cuisine', metier: 'boulanger', ensemble: 1, outil: false, utilite: 2.4 },
+  conserver: { nom: 'Fumer et sécher', fait: 'garnit le fumoir ou le séchoir', metier: 'paysan', ensemble: 1, outil: false, utilite: 1.8 },
   arroser: { nom: 'Arroser', fait: 'arrose un champ', metier: 'paysan', ensemble: 1, outil: false, utilite: 1.7 },
   apporter_graines: { nom: 'Apporter les graines', fait: 'porte des graines au champ', metier: 'paysan', ensemble: 1, outil: false, utilite: 1.6 },
 };

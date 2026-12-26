@@ -26,6 +26,8 @@ export interface Passant {
   contrat?: { plainte?: string };
   /** Le marchand tient étal : centre de sa halte. */
   halte?: { x: number; y: number };
+  /** Le même centre, sans charrette ni âne : ils ne tenaient nulle part. */
+  halteReduite?: { x: number; y: number };
   meubleId?: string;
   /** Au milieu d'un chantier sans toit. */
   chantier?: boolean;
@@ -42,8 +44,34 @@ export interface Passant {
   lit?: Lit;
 }
 
+/** Une chose animée qui suit les gens : bête, charrette, araire, fil de pêche. Peinte comme eux, sur autant de cases qu'il lui faut. */
+export interface Figure {
+  id: string;
+  x: number;
+  y: number;
+  angle: number;
+  /** Demi-côté (m) du carré, tourné avec elle, où tient tout ce qu'elle peint. */
+  demi: number;
+  /** Cases par côté ; à défaut, assez pour rester nette. */
+  cases?: number;
+  /** Tout ce qui change son image, sauf sa direction. */
+  cle: string;
+  /** Hauteurs (m) où l'on répète sa silhouette pour faire l'ombre. */
+  hauts: readonly number[];
+  /**
+   * Rien que son ombre, posée par-dessus l'écran, même dans une autre ombre : hauteur (m) à l'arrière, puis à l'avant. Pour ce qui est
+   * déjà dessiné avec sa maison (échelle). L'arrière est contre un mur : si le soleil la jette de ce côté, rien.
+   */
+  ombre?: readonly [number, number];
+  /** Peint autour de (0, 0), avant vers +x. */
+  peindre: (ctx: CanvasRenderingContext2D, env: Env) => void;
+}
+
 interface Attitude {
   case: number;
+  /** Les autres cases d'une figure plus grande qu'une personne. */
+  suite?: readonly number[];
+  nom: string;
   /** Angle auquel elle est peinte : la lumière vient toujours du même côté. */
   angle: number;
   vu: number;
@@ -72,6 +100,10 @@ interface Vu {
   chute: number;
   /** Dans un lit : c'est le lit qui fait l'ombre. */
   couche: boolean;
+  /** Hauteurs de l'ombre, si ce ne sont pas celles de quelqu'un debout. */
+  hauts?: readonly number[];
+  /** Figure : demi-côté (m), et cases par côté. */
+  figure?: { demi: number; n: number; ombre?: readonly [number, number] };
 }
 
 /** Finesses des attitudes (pixels par mètre) : zoomer un peu ne repeint rien. */
@@ -88,7 +120,7 @@ const MONDE = 5;
 /** Temps de peinture accordé par image quand il y a du monde (ms). */
 const BUDGET = 2;
 /** Poses de travail : le geste est ample, il lui faut deux fois plus d'images qu'à qui attend. */
-const GESTES: ReadonlySet<string> = new Set(['bucheronner', 'piocher', 'becher', 'faucher', 'semer', 'cueillir', 'scier', 'marteler', 'enjamber', 'donner', 'recevoir', 'grimper_echelle', 'monter_piece', 'couvrir_toit', 'clouer_charpente', 'tailler_pierre', 'gacher_torchis', 'maconner', 'pecher_ligne', 'creuser_pelle', 'remblayer', 'arroser', 'poser_collet', 'relever_collet']);
+const GESTES: ReadonlySet<string> = new Set(['bucheronner', 'piocher', 'becher', 'faucher', 'semer', 'cueillir', 'scier', 'marteler', 'enjamber', 'donner', 'recevoir', 'grimper_echelle', 'monter_piece', 'couvrir_toit', 'clouer_charpente', 'tailler_pierre', 'gacher_torchis', 'maconner', 'pecher_ligne', 'creuser_pelle', 'remblayer', 'arroser', 'poser_collet', 'relever_collet', 'monter_en_selle', 'cuisiner', 'puiser_riviere']);
 /** Demi-côté d'une case (m), et vide autour. */
 const DEMI = RAYON * 1.04;
 /** Demi-largeur de quelqu'un qui ne manie pas d'outil, charge comprise (m). */
@@ -104,8 +136,19 @@ export const POINT = { rayon: 10, seul: 11, debut: 22 } as const;
 export const COULEURS_POINT = [[1, '#ffb347', 0.4], [0.7, '#fff0b8', 1], [0.5, '#c8342b', 1]] as const;
 /** Hauteurs où l'on répète la silhouette pour faire l'ombre (m) : la même que `ombrePersonne`, sans la repeindre à chaque heure. */
 const TRANCHES = [0.12, 0.3, 0.48, 0.6] as const;
+/** Opacité de qui travaille sur un toit : assez pâle pour qu'on le sente en l'air, assez net pour qu'on le suive. */
+const EN_L_AIR = 0.75;
+/** Au plus loin que tombe l'ombre d'une échelle, ou de quelqu'un en hauteur (m). */
+export const OMBRE_MAX = { chose: 1.35, personne: 2.2 } as const;
+/** Couché par terre, on ne dépasse guère de l'herbe. */
+const AU_SOL = [0.06, 0.12, 0.18] as const;
+/** Cases par côté d'une figure, au plus ; bord (px) que deux cases voisines se partagent. */
+const CASES_FIGURE = 3;
+const BORD = 1;
 /** Sommet : x, y, u, v, hauteur, forces de l'ombre. Comme les forêts. */
 const PAS = 7;
+
+const casesDe = (q: Pick<Figure, 'demi' | 'cases'>): number => q.cases ?? Math.max(1, Math.min(CASES_FIGURE, Math.ceil(q.demi / DEMI - 0.45)));
 
 export type PartGens = 'ombres' | 'ombre' | 'aurasDedans' | 'aurasDehors' | 'dedans' | 'dehors' | 'fantomeAura' | 'fantome' | 'point' | 'directOmbre' | 'direct';
 
@@ -160,11 +203,11 @@ export class Foule {
    * À chaque image, avant de décider s'il faut redessiner. `cache` : cette personne est-elle sous un toit fermé ?
    * `phase` de l'aura : elle respire en quatre secondes.
    */
-  suivre(gens: readonly Passant[], zone: Boite, echelle: number, ratio: number, temps: number, nuit: number, neige: number, soleil: { dx: number; dy: number }, cache: (g: Passant) => boolean, couverture: (g: Passant) => number = () => 0, seul: (g: Passant) => number = () => -1): void {
+  suivre(gens: readonly Passant[], zone: Boite, echelle: number, ratio: number, temps: number, nuit: number, neige: number, soleil: { dx: number; dy: number }, cache: (g: Passant) => boolean, couverture: (g: Passant) => number = () => 0, seul: (g: Passant) => number = () => -1, figures: readonly Figure[] = [], env: Env | null = null): void {
     this.marche = this.anime = this.travaille = false;
     const tenus = gens.flatMap((g) => (g.passage === undefined ? [] : [g.passage]));
     if (tenus.length !== this.tenus.size || tenus.some((t) => !this.tenus.has(t))) this.tenus = new Set(tenus);
-    if (!gens.length) {
+    if (!gens.length && !figures.length) {
       if (this.vus.length) this.vider();
       return;
     }
@@ -173,11 +216,32 @@ export class Foule {
     const n = gens.reduce((s, g) => s + Number(g.x > zone.x0 - 2 && g.x < zone.x1 + 2 && g.y > zone.y0 - 2 && g.y < zone.y1 + 2), 0);
     this.nombreux = n > (this.nombreux ? MONDE - 2 : MONDE);
     this.debut = performance.now();
-    this.preparer(echelle * ratio * (this.nombreux ? 0.8 : 1), this.nombreux);
+    this.preparer(echelle * ratio * (this.nombreux ? 0.8 : 1), this.nombreux || figures.length > 0);
     const vus: Vu[] = [];
     let neuves = 0;
     let empreinte = '';
     const souffle = 0.97 + 0.03 * Math.sin((temps / 4) * TOUR);
+    // Les bêtes d'abord : le cavalier est par-dessus son cheval.
+    if (env) for (const q of figures) {
+      const r = q.demi * (Math.abs(Math.cos(q.angle)) + Math.abs(Math.sin(q.angle))) + 0.05;
+      // Au soir, son ombre s'étirerait en fils : on la garde assez courte pour qu'on la relie à elle.
+      const ras = q.ombre ? Math.min(1, OMBRE_MAX.chose / (Math.hypot(soleil.dx, soleil.dy) * Math.max(...q.ombre) + 1e-6)) : 1;
+      const haut = Math.max(...(q.ombre ?? [0]), q.hauts[q.hauts.length - 1] ?? 0);
+      const [sx, sy] = [soleil.dx * haut, soleil.dy * haut];
+      const boite = { x0: q.x - r + Math.min(0, sx), y0: q.y - r + Math.min(0, sy), x1: q.x + r + Math.max(0, sx), y1: q.y + r + Math.max(0, sy) };
+      if (q.ombre && soleil.dx * Math.cos(q.angle) + soleil.dy * Math.sin(q.angle) < 0) continue;
+      if (q.demi * echelle < CORPS_MIN || !seTouchent(boite, zone)) continue;
+      const attitude = this.attitudeDe(q, env, () => performance.now() - this.debut < BUDGET);
+      if (!attitude) {
+        this.anime = true;
+        continue;
+      }
+      vus.push({ id: q.id, x: q.x, y: q.y, angle: q.angle - attitude.angle, attitude, k: 1, chute: 0, aura: null, interieur: false, couvert: 0, point: 0, zone: boite, direct: !!q.ombre, ombre: 0, couche: false, hauts: q.hauts, figure: { demi: q.demi, n: casesDe(q), ...(q.ombre && { ombre: [q.ombre[0] * ras, q.ombre[1] * ras] as const }) } });
+      empreinte += `${q.id}:${attitude.case};`;
+      const avant = this.vus.find((v) => v.id === q.id);
+      if (avant && Math.hypot(avant.x - q.x, avant.y - q.y) * echelle > 0.05) this.marche = true;
+      if (!avant) this.anime = true;
+    }
     for (const g of gens) {
       const kCorps = Math.max(1, CORPS_MIN / (0.42 * GRANDEUR * echelle));
       const kAura = g.personne.joueur ? Math.max(1, AURA_MIN / (RAYON_AURA * echelle)) : 0;
@@ -201,7 +265,7 @@ export class Foule {
         const c = centreAuSol(g.personne, { ...g.dessin, ...(g.lit ? dansLeMonde(g.lit, { x: g.x, y: g.y, angle }) : { x: g.x, y: g.y }) });
         aura = { x: c.x, y: c.y, k: kAura * souffle };
       }
-      vus.push({ id: g.id, x: g.x, y: g.y, angle: angle - attitude.angle, attitude, k: kCorps * kLit, couche: !!g.lit, chute: g.chute ?? 0, aura, interieur: g.lieu !== 'dehors', couvert: g.personne.joueur && g.lieu === 'dehors' ? (g.abri !== undefined || g.dessous ? 1 : couverture(g)) : 0, point, zone: boite, ...this.ombrager(g, g.perche && !point ? 0 : g.personne.joueur || g.lieu !== 'dehors' || g.abri !== undefined || g.lit || g.dessous ? -1 : seul(g)) });
+      vus.push({ id: g.id, x: g.x, y: g.y, angle: angle - attitude.angle, attitude, k: kCorps * kLit, couche: !!g.lit, ...(g.dessin.pose === 'dormir' && { hauts: AU_SOL }), chute: g.chute ?? 0, aura, interieur: g.lieu !== 'dehors', couvert: g.personne.joueur && g.lieu === 'dehors' ? (g.abri !== undefined || g.dessous ? 1 : couverture(g)) : 0, point, zone: boite, ...this.ombrager(g, g.perche && !point ? 0 : g.personne.joueur || g.lieu !== 'dehors' || g.abri !== undefined || g.lit || g.dessous ? -1 : seul(g)) });
       this.rayonPoint = POINT.rayon / echelle;
       empreinte += `${g.id}:${attitude.case}:${Math.round(vus[vus.length - 1]!.couvert * 8)};`;
       const avant = this.vus.find((v) => v.id === g.id);
@@ -243,9 +307,7 @@ export class Foule {
       this.outils.liberer(this.surface);
       this.surface = null;
       this.cote = COTES[1];
-      this.attitudes.clear();
-      this.series.clear();
-      this.aura = '';
+      this.oublier();
     }
     const finesse = FINESSES.find((f) => f >= px * 0.9) ?? FINESSES[FINESSES.length - 1]!;
     if (!this.surface) {
@@ -256,10 +318,67 @@ export class Foule {
     if (finesse === this.finesse) return;
     this.finesse = finesse;
     this.taille = Math.ceil((2 * DEMI * finesse) / 8) * 8;
+    this.oublier();
+  }
+
+  private oublier(): void {
     this.attitudes.clear();
     this.series.clear();
+    this.dernieres.clear();
+    this.libres = [];
+    this.suivante = 2;
     this.aura = '';
   }
+
+  /** L'image d'une figure, peinte d'un seul geste puis coupée en cases ; à défaut de temps, la dernière qu'on ait eue d'elle. */
+  private attitudeDe(q: Figure, env: Env, permis: () => boolean): Attitude | null {
+    const direction = ((Math.round((q.angle / TOUR) * DIRECTIONS) % DIRECTIONS) + DIRECTIONS) % DIRECTIONS;
+    const nom = `F${q.cle}`;
+    let serie = this.series.get(nom);
+    let a = serie?.get(direction);
+    if (!a) {
+      const avant = this.dernieres.get(q.id);
+      const reste = avant && this.attitudes.get(avant.case) === avant ? avant : null;
+      if (reste && !permis()) {
+        this.montrer(reste);
+        return reste;
+      }
+      const n = casesDe(q);
+      const cases: number[] = [];
+      while (cases.length < n * n) {
+        const c = this.place();
+        if (c < 0) break;
+        cases.push(c);
+      }
+      if (cases.length < n * n) {
+        this.libres.push(...cases);
+        if (reste) this.montrer(reste);
+        return reste;
+      }
+      serie = this.series.get(nom);
+      if (!serie) this.series.set(nom, (serie = new Map()));
+      a = { case: cases[0]!, suite: cases.slice(1), nom, angle: (direction * TOUR) / DIRECTIONS, vu: this.image, serie, cle: direction };
+      serie.set(direction, a);
+      const utile = this.taille - 2 * BORD;
+      const cote = n * utile + 2 * BORD;
+      const grande = (this.grande ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true })!);
+      if (grande.canvas.width !== cote) grande.canvas.width = grande.canvas.height = cote;
+      grande.setTransform(1, 0, 0, 1, 0, 0);
+      grande.clearRect(0, 0, cote, cote);
+      const k = (n * utile) / 2 / q.demi;
+      grande.setTransform(k * Math.cos(a.angle), k * Math.sin(a.angle), -k * Math.sin(a.angle), k * Math.cos(a.angle), cote / 2, cote / 2);
+      q.peindre(grande, { ...env, pxParM: k });
+      cases.forEach((c, i) => this.peindre(c, (ctx) => {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(grande.canvas, -(i % n) * utile, -Math.floor(i / n) * utile);
+      }));
+    }
+    this.montrer(a);
+    this.dernieres.set(q.id, a);
+    return a;
+  }
+  private grande: CanvasRenderingContext2D | null = null;
+  private readonly dernieres = new Map<string, Attitude>();
 
   private get colonnes(): number {
     return Math.floor(this.cote / this.taille);
@@ -277,7 +396,7 @@ export class Foule {
     if (qui === undefined) this.numeros.set(g.personne, (qui = this.numero++));
     // La nuit n'allume que la lanterne qu'on porte.
     const options = { ...reste, nuit: reste.lumiere ? reste.nuit : 0 };
-    const debut = `${qui}|${pose}|${n}|${JSON.stringify(options)}${g.lit ? JSON.stringify(g.lit) : ''}`;
+    const debut = `${qui}|${pose}|${n}|${JSON.stringify(options)}${g.perche === 'toit' ? '|pale' : ''}${g.lit ? JSON.stringify(g.lit) : ''}`;
     let serie = this.series.get(debut);
     if (!serie) this.series.set(debut, (serie = new Map()));
     const cle = etape * 100 + direction;
@@ -294,16 +413,28 @@ export class Foule {
         return mieux;
       };
       const place = permis() || !serie.size ? this.place() : -1;
+      // Faire de la place a pu emporter la dernière attitude de cette série.
+      if (serie.size === 0) this.series.set(debut, serie);
       if (place < 0) {
         const q = proche();
         if (q) this.montrer(q);
         return q;
       }
-      a = { case: place, angle: (direction * TOUR) / directions, vu: this.image, serie, cle };
+      a = { case: place, nom: debut, angle: (direction * TOUR) / directions, vu: this.image, serie, cle };
       serie.set(cle, a);
       const o = { ...options, phase: (etape + 0.5) / n };
       this.peindre(place, (c) => {
-        if (!g.lit) return dessinerPersonne(c, g.personne, { ...o, pose, x: 0, y: 0, angle: a!.angle });
+        if (!g.lit) {
+          dessinerPersonne(c, g.personne, { ...o, pose, x: 0, y: 0, angle: a!.angle });
+          if (g.perche !== 'toit') return;
+          // D'un seul tenant : sinon ses bras se verraient à travers lui.
+          c.setTransform(1, 0, 0, 1, 0, 0);
+          c.globalCompositeOperation = 'destination-in';
+          c.fillStyle = `rgba(0,0,0,${EN_L_AIR})`;
+          c.fillRect(0, 0, c.canvas.width, c.canvas.height);
+          c.globalCompositeOperation = 'source-over';
+          return;
+        }
         const k = 1 / agrandiLit(g.lit);
         c.scale(k, k);
         c.rotate(a!.angle);
@@ -330,16 +461,23 @@ export class Foule {
 
   /** Une case libre, au besoin celle de l'attitude oubliée depuis le plus longtemps ; -1 si toutes servent en ce moment. Les deux premières sont à l'aura et au point. */
   private place(): number {
-    const total = this.colonnes ** 2;
-    if (this.attitudes.size < total - 2) return this.attitudes.size + 2;
+    const libre = this.libres.pop();
+    if (libre !== undefined) return libre;
+    if (this.suivante < this.colonnes ** 2) return this.suivante++;
     for (const [no, a] of this.attitudes) {
       if (a.vu >= this.image) break;
       this.attitudes.delete(no);
       a.serie.delete(a.cle);
+      if (!a.serie.size) this.series.delete(a.nom);
+      if (a.suite) this.libres.push(...a.suite);
       return a.case;
     }
     return -1;
   }
+
+  private libres: number[] = [];
+  /** Première case jamais servie. */
+  private suivante = 2;
 
   private peindre(place: number, dessin: (c: CanvasRenderingContext2D) => void): void {
     const { gl } = this.outils;
@@ -380,12 +518,32 @@ export class Foule {
     const f = this.flux;
     f.vider();
     const e = this.taille / this.cote;
+    const bord = 1 - 1 / this.taille;
     const quad = (place: number, x: number, y: number, angle: number, k: number, haut: number): void => {
-      const [c, s] = [Math.cos(angle) * DEMI * k, Math.sin(angle) * DEMI * k];
+      // Un demi-pixel de moins tout autour : la case voisine peut être peinte jusqu'au bord.
+      const [c, s] = [Math.cos(angle) * DEMI * k * bord, Math.sin(angle) * DEMI * k * bord];
       const [u, v] = [(place % this.colonnes) * e, Math.floor(place / this.colonnes) * e];
-      const p = (a: number, b: number): void => f.ajouter(x + a * c - b * s, y + a * s + b * c, u + ((a + 1) / 2) * e, v + ((b + 1) / 2) * e, haut, 1, 1);
+      const p = (a: number, b: number): void => f.ajouter(x + a * c - b * s, y + a * s + b * c, u + ((a * bord + 1) / 2) * e, v + ((b * bord + 1) / 2) * e, haut, 1, 1);
       p(-1, -1); p(1, -1); p(1, 1);
       p(-1, -1); p(1, 1); p(-1, 1);
+    };
+    /** Toutes les cases d'une figure, ou l'image d'une personne. `haut` : force de l'ombre portée. */
+    const poser = (v: Vu, haut: number): void => {
+      if (!v.figure) return quad(v.attitude.case, v.x, v.y, v.angle, v.k, haut);
+      const { demi, n, ombre } = v.figure;
+      // L'image est déjà tournée : la pente suit l'axe de la chose, pas celui de l'image.
+      const [ca, sa] = [Math.cos(v.attitude.angle), Math.sin(v.attitude.angle)];
+      const pente = (x: number, y: number): number => (ombre ? ombre[0] + ((ombre[1] - ombre[0]) * (x * ca + y * sa + demi)) / 2 / demi : haut);
+      const [c, s] = [Math.cos(v.angle), Math.sin(v.angle)];
+      const d = (2 * demi) / n;
+      const b = BORD / this.cote;
+      [v.attitude.case, ...v.attitude.suite!].forEach((place, i) => {
+        const [x0, y0] = [(i % n) * d - demi, Math.floor(i / n) * d - demi];
+        const [u, w] = [(place % this.colonnes) * e, Math.floor(place / this.colonnes) * e];
+        const p = (a: number, q: number): void => f.ajouter(v.x + (x0 + a * d) * c - (y0 + q * d) * s, v.y + (x0 + a * d) * s + (y0 + q * d) * c, u + b + a * (e - 2 * b), w + b + q * (e - 2 * b), pente(x0 + a * d, y0 + q * d), 1, 1);
+        p(0, 0); p(1, 0); p(1, 1);
+        p(0, 0); p(1, 1); p(0, 1);
+      });
     };
     const lot = (nom: PartGens, poser: () => void): void => {
       const debut = f.sommets;
@@ -394,19 +552,19 @@ export class Foule {
     };
     const bloc = this.vus.filter((v) => !v.direct);
     const direct = this.vus.filter((v) => v.direct);
-    lot('ombres', () => { for (const v of bloc) if (!v.couche) for (const h of TRANCHES) quad(v.attitude.case, v.x, v.y, v.angle, v.k, h * v.k); });
-    lot('ombre', () => { for (const v of bloc) if (!v.couche) quad(v.attitude.case, v.x, v.y, v.angle, v.k, TRANCHES[2] * v.k); });
+    lot('ombres', () => { for (const v of bloc) if (!v.couche) for (const h of v.hauts ?? TRANCHES) poser(v, h * v.k); });
+    lot('ombre', () => { for (const v of bloc) if (!v.couche) poser(v, (v.hauts ?? TRANCHES)[2]! * v.k); });
     for (const interieur of [true, false]) {
       const siens = bloc.filter((v) => v.interieur === interieur);
       lot(interieur ? 'aurasDedans' : 'aurasDehors', () => { for (const v of siens) if (v.aura) quad(0, v.aura.x, v.aura.y, 0, v.aura.k, 0); });
-      lot(interieur ? 'dedans' : 'dehors', () => { for (const v of siens) quad(v.attitude.case, v.x, v.y, v.angle, v.k, 0); });
+      lot(interieur ? 'dedans' : 'dehors', () => { for (const v of siens) poser(v, 0); });
     }
     // Par-dessus tout le reste : ce qu'on devine de lui sous un feuillage, et son point quand on recule.
     lot('fantomeAura', () => { for (const v of this.vus) if (v.couvert > 0 && v.aura) quad(0, v.aura.x, v.aura.y, 0, v.aura.k, 0); });
     lot('fantome', () => { for (const v of this.vus) if (v.couvert > 0) quad(v.attitude.case, v.x, v.y, v.angle, v.k, 0); });
     lot('point', () => { for (const v of this.vus) if (v.point > 0) quad(1, v.x, v.y, 0, this.rayonPoint / RAYON, 0); });
-    lot('directOmbre', () => { for (const v of direct) quad(v.attitude.case, v.x, v.y, v.angle, v.k, TRANCHES[2] * v.k + v.chute); });
-    lot('direct', () => { for (const v of direct) quad(v.attitude.case, v.x, v.y, v.angle, v.k, v.ombre); });
+    lot('directOmbre', () => { for (const v of direct) if (v.figure) poser(v, 0); else quad(v.attitude.case, v.x, v.y, v.angle, v.k, (v.hauts ?? TRANCHES)[2]! * v.k + v.chute); });
+    lot('direct', () => { for (const v of direct) if (!v.figure) quad(v.attitude.case, v.x, v.y, v.angle, v.k, v.ombre); });
     f.envoyer();
   }
 

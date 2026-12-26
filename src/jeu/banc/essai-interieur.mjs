@@ -24,7 +24,7 @@ await contexte.addInitScript(() => Object.defineProperty(navigator, 'hardwareCon
 const page = await contexte.newPage();
 const erreurs = [];
 page.on('pageerror', (e) => erreurs.push(String(e.stack)));
-await page.goto(`${serveur.resolvedUrls.local[0]}jeu.html`);
+await page.goto(`${serveur.resolvedUrls.local[0]}jeu.html#essai`);
 await page.waitForSelector('.accueil[data-lu="oui"]', { timeout: 60000 });
 await page.locator('.entree').filter({ hasText: 'Nouveau pays' }).first().click();
 await page.locator('.entree').filter({ hasText: 'Pays d’essai' }).click();
@@ -33,6 +33,7 @@ await page.waitForFunction(() => window.jeu.moteur.pret(), null, { timeout: 6000
 await (await contexte.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: frein });
 
 let fautes = 0;
+await page.exposeFunction('toucher', (x, y) => page.touchscreen.tap(x, y));
 for (let n = 0; n < 4; n++) {
   const r = await page.evaluate(async (n) => {
     const { session: s, moteur: m } = window.jeu;
@@ -45,17 +46,21 @@ for (let n = 0; n < 4; n++) {
     const [cx, cy] = ['x', 'y'].map((k) => maison[k] + c.reduce((q, p) => q + p[k], 0) / c.length);
     s.partie.reglerVitesse(0);
     for (const id of [...s.toits]) s.basculerToitDe(id);
-    Object.assign(s.camera.vue, { cx: cx - 120, cy: cy - 90, echelle: 11 });
+    // Un recadrage de l'interface en cours (un mot d'aide qui se ferme, une vue hors du pays) ramènerait la carte ailleurs après nous.
+    const viser = (x, y) => { s.camera.trajet = null; Object.assign(s.camera.vue, { cx: x, cy: y, echelle: 11 }); };
+    const pays = m.monde.cote;
+    viser(cx > pays / 2 ? 40 : pays - 40, cy > pays / 2 ? 60 : pays - 60);
     await attendre(1500);
     m.images.vider();
     m.fiches.vider();
     m.suivis.clear();
     m.monde.montrees.clear();
     m.aRefaire = true;
-    Object.assign(s.camera.vue, { cx, cy, echelle: 11 });
+    viser(cx, cy);
     await attendre(300);
     for (const t = performance.now(); performance.now() - t < 40000 && !m.pret(); await attendre(30));
     if (n === 3) await attendre(8000);
+    if (!m.toits.has(maison.id)) throw new Error(`la maison ${maison.id} n'est pas à l'écran : ${JSON.stringify(s.camera.vue)}`);
     // À cette taille, un sol qui se précise ne change rien ; un meuble qui paraît, si.
     const cote = 66;
     const k = Object.assign(document.createElement('canvas'), { width: cote, height: cote }).getContext('2d', { willReadFrequently: true });
@@ -76,7 +81,15 @@ for (let n = 0; n < 4; n++) {
       const presents = new Set(m.scene.acteurs.filter((q) => q.pose.sujet.genre === 'meuble').map((q) => q.pose.id));
       vues.push({ enCours: !!m.lot || !!m.ancien, t: derniere - debut, toit: m.toits.get(maison.id)?.t ?? 1, meubles: meubles.filter((q) => q.maisonId === maison.id && presents.has(`m:${q.id}`)).length, d: k.getImageData(0, 0, cote, cote).data, image: k.canvas.toDataURL('image/jpeg', 0.9) });
     };
-    s.basculerToitDe(maison.id);
+    // Une maison finie : son toit est plein (seul celui qu'on bâtit laisse voir au travers).
+    const toit = m.scene.acteurs.find((q) => q.pose.id === `h:${maison.id}`);
+    if (toit?.pose.sujet.genre !== 'maison' || toit.toit !== 1) throw new Error(`le toit fermé de ${maison.id} n'est pas plein : ${toit?.toit}`);
+    // Un vrai doigt sur le toit, comme le joueur en mode Regarder.
+    const doigt = s.camera.versEcran({ x: cx, y: cy });
+    await window.toucher(doigt.x, doigt.y);
+    for (const t = performance.now(); performance.now() - t < 5000 && !s.toits.has(maison.id); await attendre(20));
+    const touche = s.toits.has(maison.id);
+    if (!touche) s.basculerToitDe(maison.id);
     const total = combien(maison);
     for (const t = performance.now(); performance.now() - t < 30000; await attendre(50)) if (vues.at(-1)?.toit === 0 && m.pret() && vues.at(-1).meubles >= total) break;
     await attendre(1500);
@@ -90,6 +103,7 @@ for (let n = 0; n < 4; n++) {
     // Une fois le toit effacé (et le fondu fini), plus rien ne doit apparaître.
     const ouvert = vues.findIndex((v) => v.toit === 0);
     // La dernière image du fondu se peint en coulisse : on attend qu'elle soit montrée.
+    if (ouvert < 0) throw new Error(`le toit de ${maison.id} ne s'ouvre pas en trente secondes`);
     const montre = vues.findIndex((v, i) => i >= ouvert && !v.enCours && v.t > vues[ouvert].t);
     const apres = vues.findIndex((v, i) => i >= montre && v.t > vues[montre].t + 100);
     const vagues = [];
@@ -102,10 +116,11 @@ for (let n = 0; n < 4; n++) {
       else vagues.push({ debut: vues[i].t, fin: vues[i].t, part: gain });
     }
     const suite = [vues[0], vues[Math.max(0, apres)], ...vagues.map((w) => vues.find((v) => v.t === w.fin)), vues.at(-1)].map((v) => v.image);
-    return { total, debutOuverture: vues.find((v) => v.toit < 1)?.t, aLOuverture: vues[ouvert]?.meubles, vagues, manque: faux[Math.max(0, apres)], suite };
+    return { touche, total, debutOuverture: vues.find((v) => v.toit < 1)?.t, aLOuverture: vues[ouvert]?.meubles, vagues, manque: faux[Math.max(0, apres)], suite };
   }, n);
-  const faute = r.vagues.length > 0 || r.manque > 0.01 || r.aLOuverture < r.total;
+  const faute = !r.touche || r.vagues.length > 0 || r.manque > 0.01 || r.aLOuverture < r.total;
   if (faute) fautes++;
+  if (!r.touche) console.log('  toucher la maison ne l\'ouvre pas  ← FAUTE');
   console.log(`maison ${n + 1} (${r.total} meubles)${n === 3 ? ', après 8 s de calme' : ''} : le toit s'efface à ${(r.debutOuverture / 1000).toFixed(1)} s avec ${r.aLOuverture} meubles, ${(100 * r.manque).toFixed(1)} % de l'intérieur manque ; ensuite ${r.vagues.length} vague(s) ${r.vagues.map((v) => `${(v.fin / 1000).toFixed(1)} s`).join(', ')}${faute ? '  ← FAUTE' : ''}`);
   if (captures) r.suite.forEach((u, k) => writeFileSync(join(captures, `interieur-${n + 1}-${k}.jpg`), Buffer.from(u.split(',')[1], 'base64')));
 }

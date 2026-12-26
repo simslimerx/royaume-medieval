@@ -5,7 +5,7 @@ import { contourSalle, dansPolygone } from '../../modele/segments-graphe';
 import { hacher } from '../alea';
 import type { Env, Lumiere, ObjetScene, Vec } from '../contrat';
 import { ajouter } from '../encre';
-import { aire, boite, decaler } from '../formes';
+import { aire, boite, decaler, tourner } from '../formes';
 import { solDeHalle } from '../exterieur/dallages';
 import { clarte, lumiereAmbiance } from '../lumieres';
 import { PALETTE, alpha, varierDe } from '../palette';
@@ -22,9 +22,11 @@ import { peindreMorceaux } from './sols-peints';
 import { reculCoude } from './textures-riches';
 import { toitBrillant, toitDeNuit } from './toits-riches';
 import { dessinerCheminee, dessinerFumee, dessinerToit, materiauToit, ombreToit } from './toit';
+import { type EtatDuToit, type FeuDeToit, feuSurLeToit, joncher, lireUsure } from './toit-use';
 import { type EtatOuverture, emprisesBattants, ombreVantaux, passage } from './vantaux';
 
 export type { EtatOuverture } from './vantaux';
+export { type EtatDuToit, type FeuDeToit, type PalierToit, PERIODE_FEU, cleDuToit } from './toit-use';
 export { type MorceauMur, type MursBatis, avecSolsDe, cleMurs, lireMursBatis } from './au-metre';
 
 export interface OptionsMaison {
@@ -47,6 +49,8 @@ export interface OptionsMaison {
   vantaux?: boolean;
   /** Murs libres bâtis en partie : ce que rend `lireMursBatis`. Absent ou null : tout est debout. */
   bati?: MursBatis | null;
+  /** Toit vieilli, troué par une tempête, noirci par un petit feu ou en réparation. Absent : neuf. Pierre et métal l'ignorent. */
+  etatToit?: EtatDuToit | null;
 }
 
 /** Hauteur d'ombre des murs DANS les pièces : courte, pour garder l'intérieur lisible. */
@@ -203,6 +207,7 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
   const dehors = segments.some((s) => s.type === 'exterieur' && s.genre === 'poteaux') ? [] : contoursExterieurs(segments).map((c) => decaler(c, (Math.sign(aire(c)) * e0.epaisseur) / 2));
   const mat = materiauToit(plan.toit);
   const toit = plan.pieces.length ? calculerToit(plan.pieces, segmentsMur(plan), mat.debord, options.formeToit) : null;
+  const toitUse = toit && options.etatToit ? lireUsure(options.etatToit, mat, toit, plan.graine) : null;
   const g = plan.graine;
   const usurer = (c: string, k: number): string => varierDe(c, hacher(g, k), hacher(g, k, 1), 0.08);
   for (const m of murs) m.materiau = { ...m.materiau, teinte: usurer(m.materiau.teinte, 1), teinteCloison: usurer(m.materiau.teinteCloison, 2) };
@@ -254,6 +259,7 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
       ouvertures.forEach((o, i) => {
         if (o.ouverture.type === 'porte' && o.segment.type === 'exterieur') dessinerPerron(ctx, murs[segments.indexOf(o.segment)]!, o, g + i * 3);
       });
+      if (toitUse) joncher(ctx, toit!, toitUse, mat, env);
       if (cache) return;
       for (const h of halles) ombreDouce(ctx, h.contour, mat.debord);
       salles.forEach((s, i) => {
@@ -382,7 +388,7 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
       brille: toitBrillant(mat),
       opacite,
       dessiner(ctx, env) {
-        dessinerToit(ctx, toit, toitDeNuit(mat, env), g);
+        dessinerToit(ctx, toit, toitDeNuit(mat, env), g, toitUse);
         for (const [i, c] of (options.cheminees ?? []).entries()) {
           dessinerCheminee(ctx, env, c, 0, g + i);
           if (c.fume) dessinerFumee(ctx, env, c, g + i);
@@ -395,6 +401,20 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
     ...objets.map((o) => placer(o, plan.x, plan.y, plan.angle)),
     ...Object.entries(options.meubles ?? {}).flatMap(([id, poses]) => meublerMaison(plan, id, poses, opacite, eclairees.has(salleDe(id)?.id ?? id))),
   ];
+}
+
+/**
+ * Un petit feu dans le toit, à poser par-dessus la maison tant qu'on l'éteint : flammes, lueur et fumée, animées par `env.temps` et sans
+ * couture toutes les `PERIODE_FEU` secondes. La tache noire, elle, vient de `etatToit.brule`. `ou` : son foyer dans
+ * le monde ; tout tient à 1,6 m autour, et jusqu'à 3,5 m vers le haut à droite de la maison pour la fumée. Null : ce toit ne brûle pas.
+ */
+export function creerFeuDeToit(plan: PlanMaison, feu: FeuDeToit, formeToit?: OptionsMaison['formeToit']): (ObjetScene & { ou: Vec }) | null {
+  const mat = materiauToit(plan.toit);
+  if (!plan.pieces.length || (mat.texture !== 'chaume' && mat.texture !== 'bardeaux')) return null;
+  const f = feuSurLeToit(calculerToit(plan.pieces, segmentsMur(plan), mat.debord, formeToit), feu, plan.graine);
+  if (!f) return null;
+  const q = tourner(f.ou, plan.angle);
+  return { ...placer(f.objet, plan.x, plan.y, plan.angle), ou: { x: plan.x + q.x, y: plan.y + q.y } };
 }
 
 /**

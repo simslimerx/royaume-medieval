@@ -15,7 +15,7 @@ import { NOM_VILLAGE, creerVillage } from './essai/village';
 import { Partie, lireInstantane, nomDeCopie, surveillerStockage, unirPlans } from './magasin';
 import { mainsDeLaPage } from './mains';
 import { chacunSonTour, disparus, partager } from './partage';
-import { activerVisiteurs, commencer, preparerMarche } from './lectures';
+import { peupler } from './morceaux';
 
 /** Démarrage : retrouver la partie, prévenir si elle est abîmée, puis lancer le jeu. */
 
@@ -47,17 +47,6 @@ async function rangementInterdit(): Promise<boolean> {
   } catch {
     return true;
   }
-}
-
-/** Le personnage du joueur entre dans le pays, neuf ou ancien, et tout tourne : récolte, chantiers, besoins, lettres. Sans effet s'il y vit déjà. Un peu long sur un grand pays : derrière l'écran d'attente. */
-function peupler(etat: EtatJeu): EtatJeu {
-  const r = commencer(etat);
-  if (!r.ok) return etat;
-  // Journaliers, marchand ambulant et babillard : tout le chapitre 3 tourne.
-  const v = activerVisiteurs(r.etat);
-  const complet = v.ok ? v.etat : r.etat;
-  preparerMarche(complet);
-  return complet;
 }
 
 const NON_GARDEE = 'Ici, le navigateur ne garde pas ta partie : elle sera perdue en fermant la page.';

@@ -1,3 +1,4 @@
+import { ESSAIS } from './ajouts';
 import { COTE_CARTE, type TailleCarte } from '../../carte/contrat';
 import { type CollectionPays, type FichePays, PAYS_MAX } from '../../modele';
 import type { EtatJeu } from '../contrat';
@@ -120,7 +121,7 @@ export function montrerAccueil(racine: HTMLElement, o: OptionsAccueil): Promise<
       const marquer = (): void => cartes.forEach((c, i) => presser(c, tailles[i] === taille));
       marquer();
       contenu.replaceChildren(h('div', 'entrees', h('label', 'nom-pays', h('span', '', 'Quel nom pour ce pays ?'), champ), h('p', 'mot', 'Sa taille ? Tu commences partout avec un terrain de 40\u00a0m sur\u00a040.'), ...cartes, creer,
-        entree('discrete', 'mesure', 'Pays d’essai avec un village', 'Quinze bâtiments meublés, pour voir si le jeu est fluide sur ton appareil.', () => choisir({ quoi: 'village' }))));
+        ESSAIS && entree('discrete', 'mesure', 'Pays d’essai avec un village', 'Quinze bâtiments meublés, pour voir si le jeu est fluide sur ton appareil.', () => choisir({ quoi: 'village' }))));
       contenu.scrollTo(0, 0);
       champ.focus({ preventScroll: true });
     };

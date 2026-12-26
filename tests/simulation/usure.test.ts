@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
-import { ENTRETIEN, TEMPETE } from '../../src/simulation/donnees/usure';
-import { fuiteDuToit, tempetesDe } from '../../src/simulation/usure';
+import { ENTRETIEN, FEU_DE_TOIT, TEMPETE } from '../../src/simulation/donnees/usure';
+import { feuPrevu, fuiteDuToit, tempetesDe } from '../../src/simulation/usure';
 import { tracerPiece } from '../modele/outils';
 import { brancher, nouvelle, ok, phrases, pret, refus } from './joueur';
 import { verifierComptes } from './verifier';
@@ -27,7 +27,7 @@ describe('un toit vieillit', { timeout: 120_000 }, () => {
   it('éteint, rien ne change et rien ne se montre', () => {
     const e = bati();
     const h = e.maisons[0]!.id;
-    expect([S.etatToit(e, h), S.aReparer(e), S.degats(e), S.tempete(e), S.etatCloture(e, 'x')]).toEqual([null, [], [], null, 1]);
+    expect([S.etatToit(e, h), S.aReparer(e), S.degats(e), S.tempete(e), S.feuDeToit(e), S.etatCloture(e, 'x')]).toEqual([null, [], [], null, null, 1]);
     expect(S.avancer(e, 30).simulation!.usure).toBeUndefined();
     expect(fuiteDuToit(e.simulation!, h)).toBe(0);
     expect(refus(S.designer(e, { genre: 'reparer', maisonId: h }))).toBe('Rien ne s’use encore ici.');
@@ -139,5 +139,102 @@ describe('la tempête', { timeout: 120_000 }, () => {
     for (let i = 0; i < 10 && S.degats(e).some((x) => x.genre === 'cloture'); i++) { e = S.avancer(e, 1); }
     expect(S.degats(e).some((x) => x.genre === 'cloture')).toBe(false);
     verifierComptes(e);
+  });
+});
+
+describe('un petit feu de toit', { timeout: 180_000 }, () => {
+  /** Un pays où il est prévu dès la deuxième année. */
+  const graine = Array.from({ length: 50 }, (_, i) => i + 1).find((g) => feuPrevu(g, 2) !== null)!;
+  const jour = feuPrevu(graine, 2)!;
+  /** Une maison habitée, son lit et son foyer garni, la veille du jour prévu. */
+  const habitee = (toit = 'chaume', plus: readonly string[] = [], quand = jour - 1): EtatJeu => {
+    let e = bati(toit, graine);
+    const d = M.carteDe(e)!.depart;
+    const poser = (type: string, x: number, y: number): void => void (e = ok(M.poserMeuble(e, { type, point: { x: d.x + 24 + x, y: d.y + 10 + y }, angle: 0 })).etat);
+    poser('foyer', 3.2, 0.7);
+    poser('paillasse', 0.8, 1.2);
+    if (plus.includes('garde_feu')) poser('garde_feu', 3.1, 1.75);
+    e = pret(e);
+    const s = e.simulation!;
+    const foyer = (x: S.Stock): boolean => x.genre === 'foyer';
+    e = { ...e, simulation: { ...s, bilan: { ...s.bilan, depart: { ...s.bilan.depart, bois: s.bilan.depart.bois! + 48, pain: s.bilan.depart.pain! + 20 } }, stocks: s.stocks.map((x) => (foyer(x) ? { ...x, contenu: { bois: 8 } } : x.baluchon ? { ...x, contenu: { ...x.contenu, bois: x.contenu.bois! + 40, pain: x.contenu.pain! + 20 } } : x)) } };
+    // Le réglage est en route depuis longtemps.
+    const a = ok(S.activerUsure(e)).etat;
+    return auJour({ ...a, simulation: { ...a.simulation!, pas: 21_600 } }, quand, 20);
+  };
+  /** Heure par heure, jusqu'à ce qu'il prenne ou que les jours prévus soient passés. */
+  const attendre = (e: EtatJeu): EtatJeu => { for (let i = 0; i < 24 * (FEU_DE_TOIT.fenetre + 1) && !S.feuDeToit(e); i++) e = S.avancer(e, 1); return e; };
+
+  it('jamais la première année, et deux ou trois ans entre deux, toujours les mêmes', () => {
+    for (let g = 1; g <= 200; g++) {
+      const annees = Array.from({ length: 30 }, (_, i) => i + 1).filter((a) => feuPrevu(g, a) !== null);
+      expect(annees[0]).toBeGreaterThanOrEqual(2);
+      for (const [i, a] of annees.entries()) {
+        expect(Math.floor(feuPrevu(g, a)! / 48)).toBe(a - 1);
+        expect(Math.floor((feuPrevu(g, a)! + FEU_DE_TOIT.fenetre) / 48)).toBe(a - 1);
+        if (i) expect([2, 3]).toContain(a - annees[i - 1]!);
+      }
+    }
+  });
+  it('prend au foyer sous le chaume, s’éteint en moins d’une heure, n’abîme que le toit, et se répare', () => {
+    const avant = habitee();
+    const h = avant.maisons[0]!.id;
+    expect(S.feuDeToit(avant)).toBeNull();
+    let e = attendre(avant);
+    const f = S.feuDeToit(e)!;
+    expect(f).toMatchObject({ maisonId: h, eteint: false, gens: [S.ID_JOUEUR] });
+    expect(phrases(e)).toContain('Une étincelle a pris dans le toit ! On l’éteint déjà, à pleins seaux.');
+    expect(phrases(e).some((p) => /a brûlé/.test(p))).toBe(false);
+    expect(relue(e).simulation).toEqual(e.simulation);
+    const { minutes } = e.simulation!.usure!.feu!;
+    expect(minutes).toBeGreaterThanOrEqual(FEU_DE_TOIT.min);
+    expect(minutes).toBeLessThan(60);
+    const { etat } = S.etatToit(e, h)!;
+    expect(1 - etat).toBeGreaterThanOrEqual(FEU_DE_TOIT.ote[0] - 1e-9);
+    expect(1 - etat).toBeLessThanOrEqual(FEU_DE_TOIT.ote[1] + 0.06); // quelques jours d'âge en plus
+    e = S.avancer(e, 0.25);
+    expect(S.feuDeToit(e)!.force).toBeGreaterThan(0.5);
+    e = S.avancer(e, 0.75);
+    expect(S.feuDeToit(e)).toMatchObject({ eteint: true, part: 1, force: 0, gens: [] });
+    expect(phrases(e)).toContain('Le feu est éteint : seul le toit a souffert, il faudra le réparer.');
+    // Rien d'autre n'a bougé.
+    expect(e.maisons).toEqual(avant.maisons);
+    expect(e.meubles).toEqual(avant.meubles);
+    expect(e.simulation!.personnes[0]!.sante).toBeCloseTo(1);
+    verifierComptes(e);
+    expect(phrases(e)).toContain('Le toit de chaume a brûlé par endroits : quelques heures suffisent pour le remettre à neuf.');
+    e = S.avancer(e, 6);
+    expect(S.feuDeToit(e)).toBeNull();
+    e = ok(S.ordonner(e, S.ID_JOUEUR, S.aReparer(e)[0]!.demande)).etat;
+    for (let i = 0; i < 24 && S.etatToit(e, h)!.brule; i++) e = S.avancer(e, 1);
+    expect(S.etatToit(e, h)).toMatchObject({ palier: 'neuf', trous: 0 });
+    expect(S.etatToit(e, h)!.brule).toBeUndefined();
+    // Un seul, même si le foyer brûle encore les jours suivants.
+    const { depuis } = e.simulation!.usure!.feu!;
+    expect(S.avancer(e, 48).simulation!.usure!.feu!.depuis).toBe(depuis);
+  });
+  it('en un grand pas ou en petits, le même feu', () => {
+    const e = habitee();
+    let b = e;
+    for (let i = 0; i < 12; i++) b = S.avancer(b, 3);
+    const a = S.avancer(e, 36);
+    expect(a.simulation!.usure!.feu).toBeDefined();
+    expect(b.simulation!.usure).toEqual(a.simulation!.usure);
+  });
+  it('un garde-feu l’empêche ; la tuile aussi ; et rien la première année', () => {
+    for (const e of [habitee('chaume', ['garde_feu']), habitee('tuiles'), habitee('chaume', [], jour - 49)]) {
+      const fin = attendre(e);
+      expect(S.feuDeToit(fin)).toBeNull();
+      expect(fin.simulation!.usure!.toits[0]!.brule).toBeUndefined();
+    }
+  });
+  it('de l’eau tout près, il est éteint plus vite et abîme moins', () => {
+    const sec = habitee();
+    const d = M.carteDe(sec)!.depart;
+    const puits = auJour(pret(ok(M.poserExterieur(sec, { type: 'puits', point: { x: d.x + 18, y: d.y + 20 } })).etat), jour - 1, 20);
+    const [a, b] = [attendre(sec), attendre(puits)].map((e) => ({ minutes: e.simulation!.usure!.feu!.minutes, etat: S.etatToit(e, e.maisons[0]!.id)!.etat }));
+    expect(b!.minutes).toBeLessThanOrEqual(a!.minutes);
+    expect(b!.minutes).toBe(30);
+    expect(b!.etat).toBeGreaterThanOrEqual(a!.etat);
   });
 });

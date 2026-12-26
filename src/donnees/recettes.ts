@@ -336,6 +336,9 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   aiguiere_argent: { materiaux: { argent: 9, planches: 8, bois_precieux: 2, tissu: 1 }, jours: 11, metier: 'orfevre', ouvrage: 1.1 },
   // Coque d'or, voile et vagues d'argent, nappe de velours.
   nef_or: { materiaux: { or: 8, argent: 2, lapis_lazuli: 1, planches: 8, bois_precieux: 2, tissu: 3, teinture: 2 }, jours: 22, metier: 'orfevre', ouvrage: 1.3 },
+  // La forge : mêmes recettes que `FORGE` (`src/simulation/donnees/outils.ts`) ; un essai le vérifie.
+  enclume: { materiaux: { fer: 3, bois: 2 }, jours: 1, metier: 'paysan' },
+  soufflet_forge: { materiaux: { planches: 2, peaux: 1 }, jours: 0.5, metier: 'paysan' },
 };
 
 /**

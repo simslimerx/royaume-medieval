@@ -1,4 +1,4 @@
-import { type GenreMur, type ResultatDetaille, basculerBattant, battantDe, boiteTerrain, changerTexte, contourCible, contourMaison, batiDe, contourMur, contourNature, debroussailler, lieuxDecouverts, maisonDe, maisonDePancarte, memeCible, memeTouche, mursSous, natureSous, pancartesDe, pieceSous, poseMonde, poserMeuble, supprimerMeuble, poigneesMurs, quoiSous, segmentsMur, versMonde } from '../../modele';
+import { type GenreMur, type ResultatDetaille, basculerBattant, battantDe, boiteTerrain, changerTexte, contourCible, contourMaison, batiDe, contourMur, contourNature, debroussailler, lieuxDecouverts, maisonDe, maisonDePancarte, memeCible, memeTouche, mursSous, natureSous, pancartesDe, pieceSous, poseMonde, barrerPorte, debarrerPorte, deplacerMeuble, poserMeuble, supprimerExterieur, supprimerMaison, supprimerMeuble, casesPinceauSol, pontSous, poigneesMurs, quoiSous, segmentsMur, versMonde } from '../../modele';
 import { projeter } from '../../modele/geometrie';
 import type { Vec } from '../../rendu/contrat';
 import { type Boite, boite } from '../../rendu/formes';
@@ -16,10 +16,13 @@ import { Partie, garderVu } from './magasin';
 import { Promeneur } from './promeneur';
 import { direDecouverte, direNature } from './nature';
 import type { SujetGens } from './royaume/outils';
+import { refuserCreux } from './creux';
+import { CREUSER, type Travail } from './outils/pinceau';
+import { gommerSol, nappeDeSol, solDehorsEn } from './nappe';
 import { Recolte } from './recolte';
 import { batir } from './outils/batir';
 import { type CibleAgir } from './fiches';
-import { besoinsActifs, rangerMeuble, caravane, estCouverte, estFait } from './lectures';
+import { type IdCulture, acheterTerrain, besoinsActifs, culturesActives, peutDeplacerMaison, caravane, estCouverte, estFait } from './lectures';
 import { Brosse, type ModeSol } from './outils/brosse';
 import { deplacer } from './outils/deplacer';
 import { jardin } from './outils/jardin';
@@ -145,25 +148,81 @@ export class Session implements EcouteurGestes {
     const m = this.partie.etat.meubles.find((x) => x.id === c.meubleId);
     if (m) this.menuMeuble.ouvrir(m.id, ecran ?? this.camera.versEcran(poseMonde(this.partie.etat, m)));
   }
-  /** Un meuble plus riche à la place de celui-ci. Rangé si les règles le permettent, l'ancien est sinon démonté ; un seul pas d'annulation. */
-  remplacerMeuble(meubleId: string, x: { type: string; modele?: number }): void {
+  /**
+   * Un meuble plus riche à la place de celui-ci, en un seul pas d'annulation. `garder` : l'ancien se pousse à côté, choisi, prêt à être tiré
+   * ailleurs ; sinon il est démonté et rend la moitié de ses matériaux.
+   */
+  remplacerMeuble(meubleId: string, x: { type: string; modele?: number }, garder = false): void {
     const { etat } = this.partie;
     const m = etat.meubles.find((q) => q.id === meubleId);
     if (!m) return;
     const { x: px, y: py, angle } = poseMonde(etat, m);
-    const range = etat.simulation?.ranges ? rangerMeuble(etat, meubleId) : null;
-    const sans = range?.ok ? range : supprimerMeuble(etat, meubleId);
-    const r = sans.ok ? poserMeuble(sans.etat, { type: x.type, modele: x.modele ?? 0, point: { x: px, y: py }, angle }) : sans;
+    const neuf = { type: x.type, modele: x.modele ?? 0, point: { x: px, y: py }, angle };
+    const pousse = garder ? this.pousserACote(etat, meubleId, neuf) : null;
+    if (garder && !pousse) return this.avis('Pas la place de garder l’ancien à côté : fais de la place, ou démonte-le.', 'limite', true);
+    const sans = supprimerMeuble(etat, meubleId);
+    const r = pousse ?? (sans.ok ? poserMeuble(sans.etat, neuf) : sans);
     if (r.ok) {
       this.appliquer(r);
-      this.avis(range?.ok ? 'L’ancien est rangé dans la maison.' : this.vit ? 'Le nouveau prend sa place ; l’ancien rend la moitié de ses matériaux.' : 'C’est changé.');
-      return;
+      if (garder) this.selection.choisir({ genre: 'meuble', meubleId });
+      return this.avis(garder ? 'Le nouveau est en place. Tire l’ancien où tu veux.' : this.vit ? 'Le nouveau prend sa place ; l’ancien rend la moitié de ses matériaux.' : 'C’est changé.', 'info', true);
     }
     // Plus grand que l'ancien : il ne tient pas là.
     this.selection.choisir(null);
     this.prendre({ genre: 'meuble', type: x.type, modele: x.modele ?? 0, ...(x.modele !== undefined && { fixe: true }) });
     this.avis('Il ne tient pas à la place de l’ancien : pose-le ailleurs, puis enlève l’ancien.', 'info', true);
   }
+  /** L'ancien au plus près de sa place, et le nouveau exactement là où il était ; null s'il n'y a pas la place des deux. */
+  private pousserACote(etat: EtatJeu, meubleId: string, neuf: Parameters<typeof poserMeuble>[1]): ResultatDetaille | null {
+    const { x, y } = neuf.point;
+    for (let d = 0.6; d <= 6; d += 0.4) for (let k = 0; k < 12; k++) {
+      const p = { x: x + Math.cos((k * Math.PI) / 6) * d, y: y + Math.sin((k * Math.PI) / 6) * d };
+      const loin = deplacerMeuble(etat, meubleId, p);
+      const la = loin.ok && loin.etat !== etat ? loin.etat.meubles.find((q) => q.id === meubleId) : undefined;
+      // Un meuble repoussé contre le nouveau ne serait pas « à côté » : on veut vraiment l'endroit visé.
+      if (!loin.ok || !la || Math.hypot(poseMonde(loin.etat, la).x - p.x, poseMonde(loin.etat, la).y - p.y) > 0.5) continue;
+      const r = poserMeuble(loin.etat, neuf);
+      const mis = r.ok ? r.etat.meubles[r.etat.meubles.length - 1]! : null;
+      if (r.ok && Math.hypot(poseMonde(r.etat, mis!).x - x, poseMonde(r.etat, mis!).y - y) < 0.4) return r;
+    }
+    return null;
+  }
+  /** Bâtir : un sol peint ou un pont que l'on vient de toucher, pour le changer ou l'enlever. */
+  solChoisi: { sol: string; ici: Vec; pont?: string } | null = null;
+  private solEn(p: Vec): Session['solChoisi'] {
+    const { etat } = this.partie;
+    const pont = pontSous(etat, p);
+    const sol = pont?.sol ?? solDehorsEn(etat, p);
+    return sol ? { sol, ici: p, ...(pont && { pont: pont.id }) } : null;
+  }
+  /** Enlève le pont choisi, ou toute la nappe de ce sol-là, d'un seul pas. */
+  enleverSol(): void {
+    const q = this.solChoisi;
+    const { etat } = this.partie;
+    if (!q) return;
+    this.solChoisi = null;
+    const pont = etat.ponts?.find((x) => x.id === q.pont);
+    this.appliquer(gommerSol(etat, pont ? casesPinceauSol(etat, [pont.a, pont.b], pont.largeur) : nappeDeSol(etat, q.ici, q.sol)), false);
+  }
+  /** Barre ou débarre une porte, un portail : un ordre, sans pas d'annulation. */
+  barrer(id: string): void {
+    const { etat } = this.partie;
+    const barree = !!battantDe(etat, id)?.barree;
+    const r = (barree ? debarrerPorte : barrerPorte)(etat, id);
+    if (!r.ok) return this.avis(r.raison, 'limite');
+    this.partie.vivre(r.etat);
+    this.vibrer(8);
+    this.version++;
+    this.avis(barree ? 'Débarré.' : 'Barré : personne ne l’ouvre plus.');
+  }
+  /** Un chantier que l'on ne veut plus : la chose s'enlève, et Annuler la fait revenir. */
+  abandonner(c: CibleAgir): void {
+    const { etat } = this.partie;
+    const r = 'meubleId' in c ? supprimerMeuble(etat, c.meubleId) : 'exterieurId' in c ? supprimerExterieur(etat, c.exterieurId) : 'maisonId' in c ? supprimerMaison(etat, c.maisonId) : null;
+    if (r && this.appliquer(r, false)) this.avis('Chantier abandonné.');
+  }
+  /** Une question avant ce qui ne s'annule pas ; posée par la page. */
+  confirmer: (titre: string, texte: string, oui: string, suite: () => void) => void = (_t, _x, _o, suite) => suite();
   /** La carte « Ce que je fais » du personnage est ouverte. */
   fileOuverte = false;
   montrerFile(oui: boolean): void {
@@ -267,10 +326,12 @@ export class Session implements EcouteurGestes {
     if (pinceau.vide) return this.avis('Peins d’abord une zone sur la carte.');
     const { etat } = this.partie;
     // Un buisson se coupe à la main : on désigne, le personnage y va.
-    const fait = pinceau.travail === 'champ' ? this.recolte.semer(pinceau.zone(etat), pinceau.culture)
+    const fait = CREUSER.has(pinceau.travail) && pinceau.travail !== 'champ' ? this.recolte.creuser(pinceau.travail, pinceau.zone(etat)) : pinceau.travail === 'champ' ? this.recolte.semer(pinceau.zone(etat), pinceau.culture)
       : pinceau.travail === 'debroussailler' && this.recolte.active ? this.recolte.marquerBuissons(pinceau.zone(etat)) : this.appliquer(pinceau.resultat(etat), false);
     if (!fait) return;
     pinceau.vider();
+    // Le champ suivant redemandera ce qu'on y sème.
+    if (pinceau.travail === 'champ' && culturesActives(this.partie.etat)) pinceau.choisirTravail('agrandir');
     pinceau.suivre(this.partie.etat);
   }
   couperBuisson(): void {
@@ -305,6 +366,7 @@ export class Session implements EcouteurGestes {
     this.arreterGeste();
     this.entrerDans(o);
     this.dictee.oublier();
+    this.solChoisi = null;
     this.roulette.fermer();
     this.fileOuverte = false;
     this.menuMeuble?.fermer();
@@ -341,8 +403,10 @@ export class Session implements EcouteurGestes {
     this.changerOnglet(onglet);
     // La chose et ses actions, sans tiroir par-dessus.
     this.tiroir = null;
-    if (onglet === 'batir' && c.genre !== 'ouverture') this.passerEnMaison();
-    this.selection.choisir('maisonId' in c && c.genre !== 'ouverture' ? { genre: 'maison', maisonId: c.maisonId } : c);
+    // De simples piquets se glissent aussitôt ; une maison bâtie, non : on arrive sur la pièce touchée, avec ses murs à retoucher.
+    const mobile = 'maisonId' in c && c.genre !== 'ouverture' && (!this.vit || peutDeplacerMaison(this.partie.etat, c.maisonId).possible);
+    if (mobile) this.passerEnMaison();
+    this.selection.choisir(mobile && 'maisonId' in c ? { genre: 'maison', maisonId: c.maisonId } : c.genre === 'piece' ? { ...c, pieceId: c.pieceId.split('~')[0]! } : c);
     if (portail) this.selection.choisirPortail(portail);
     this.rebondir();
     this.version++;
@@ -449,12 +513,32 @@ export class Session implements EcouteurGestes {
     this.trace.recommencer(this.main);
     this.version++;
   }
+  /** Un champ à tracer : on choisit d'abord ce qu'on y sème, à chaque fois. */
+  choisirChamp(sinon: IdCulture = 'legumes'): void {
+    if (!culturesActives(this.partie.etat)) return this.prendreChamp(sinon);
+    if (this.main) this.prendre(null);
+    const z = this.camera.zone;
+    this.recolte.derouler({ semer: null }, { x: 0, y: 0 }, { x: (z.x0 + z.x1) / 2, y: z.y1 - 4 }, false);
+    this.roulette.tenue = false;
+  }
   /** Peindre un champ : dans l'onglet Terrain, la culture déjà choisie. */
-  prendreChamp(culture: 'ble' | 'legumes'): void {
+  prendreChamp(culture: IdCulture): void {
     this.changerOnglet('terrain');
     this.tiroir = null;
     this.pinceau.choisirCulture(culture);
     this.version++;
+  }
+  /** Creuser, combler, ouvrir une mine : dans l'onglet Terrain, sur ce geste. */
+  prendreTerre(t: Travail): void {
+    this.changerOnglet('terrain');
+    this.tiroir = null;
+    this.pinceau.choisirTravail(t);
+    this.version++;
+  }
+  /** Les cases que le pinceau ne peut creuser, car elles ne sont pas à soi : les acheter, puis le tracé se refait. */
+  acheterPourCreuser(): void {
+    const cases = this.pinceau.apercu.aAcheter ?? [];
+    if (cases.length && this.appliquer(acheterTerrain(this.partie.etat, cases), false)) this.pinceau.suivre(this.partie.etat);
   }
   /** Prend la première maison : celle que porte la caravane, ou celle que le jeu conseille. */
   prendreMaison(): void {
@@ -521,9 +605,10 @@ export class Session implements EcouteurGestes {
   }
 
   /** Applique le résultat d'une commande de bouton : un pas d'annulation, une phrase si besoin. */
-  appliquer(r: ResultatDetaille & { maisonId?: string }, choisir = true): boolean {
+  appliquer(r0: ResultatDetaille & { maisonId?: string }, choisir = true): boolean {
     this.nouvelleAction();
     const avant = this.partie.etat;
+    const r: ResultatDetaille & { maisonId?: string } = refuserCreux(avant, r0);
     if (!r.ok) {
       this.avis(r.raison, 'limite');
       this.vibrer(22);
@@ -637,6 +722,7 @@ export class Session implements EcouteurGestes {
     // Toucher à côté du petit menu le referme, et rien d'autre.
     if (this.roulette.ouverte) return this.roulette.fermer();
     if (this.fileOuverte) return this.montrerFile(false);
+    if (this.recolte.pointage) return this.recolte.pointer(this.camera.versMonde(ecran));
     if (this.dictee.zone) return this.dictee.toucher(ecran);
     const p = this.camera.versMonde(ecran);
     if (double && this.outil !== 'terrain') {
@@ -671,6 +757,7 @@ export class Session implements EcouteurGestes {
     }
     // Toucher la carte referme le tiroir ; l'outil peut en rouvrir un.
     this.tiroir = null;
+    this.solChoisi = null;
     const { visite } = this;
     const agit = this.outil === 'agir';
     // Ce qui répond au toucher se lit avant lui : une maison qui vient de s'ouvrir montre un sol, mais ce toucher n'était pas pour lui.
@@ -680,6 +767,9 @@ export class Session implements EcouteurGestes {
     if (this.outil === 'meubler' && !this.main) this.ouvrirMeuble(ecran);
     const rien = agit && this.recolte.active && this.natureEn(p, PORTEE_VISITE)?.genre === 'sauvage';
     this.nature = rien || this.selection.cible || this.lue || visee || this.outil === 'terrain' || this.outil === 'meubler' ? null : this.natureEn(p, agit ? PORTEE_VISITE : undefined);
+    // Déplacer ne vaut que pour la maison que l'on déplace.
+    if (this.maisonEntiere && !this.selection.cible) this.maisonEntiere = false;
+    if (this.outil === 'batir' && !this.main && !this.selection.cible && !this.nature) this.solChoisi = this.solEn(p);
     const dit = this.nature && direNature(this.partie.etat, this.nature, visite);
     if (dit) this.avis(dit.phrase);
     // Rien ici ne répond : c'est le sol, le personnage s'y rend.
@@ -692,6 +782,15 @@ export class Session implements EcouteurGestes {
     if (nue) return nue;
     const v = regarder.viser(this, ecran);
     return v ? (v.genre === 'maison' ? this.recolte.maison(v.maisonId) : null) : this.recolte.sous(p, PORTEE_VISITE);
+  }
+  /** Un objet du dehors, un tracé ou un mur libre juste sous le doigt. */
+  private objetEn(p: Vec): Extract<Choisie, { genre: 'exterieur' | 'trace' | 'maison' }> | null {
+    const { etat } = this.partie;
+    const tolerance = this.camera.metres(8);
+    const [c] = quoiSous(etat, p, { tolerance, genres: ['exterieur', 'trace'] });
+    if (c?.genre === 'exterieur' || c?.genre === 'trace') return c;
+    const [t] = mursSous(etat, p, { tolerance });
+    return t && !maisonDe(etat, t.maisonId) ? { genre: 'maison', maisonId: t.maisonId } : null;
   }
   /** Vue de loin : les maisons ne sont plus que des dessins, leur toit ne s'ouvre pas. */
   private get deLoin(): boolean {
@@ -708,7 +807,11 @@ export class Session implements EcouteurGestes {
     const visee = regarder.viser(this, ecran);
     // La chose sous le doigt, une maison finie, ou le sol nu.
     const dedans = visee || this.camera.vue.echelle < ECHELLE_NATURE ? null : pieceSous(this.partie.etat, p)?.maison.id;
-    const c = this.aRecolter(p, ecran) ?? (visee?.genre === 'maison' && this.recolte.active ? { maisonId: visee.maisonId } : null) ?? (dedans !== undefined && dedans !== null && this.recolte.active ? { maisonId: dedans } : null) ?? (this.camera.vue.echelle >= ECHELLE_NATURE && !visee ? this.recolte.sol(p) : null);
+    const premier = this.aRecolter(p, ecran);
+    const battant = this.recolte.active ? (battantEn(this, p)?.ouvertureId ?? portailEn(this, p)?.portailId) : undefined;
+    // Un banc, une clôture, un mur libre : c'est d'eux que l'on parle, pas de l'herbe dessous.
+    const chose = this.recolte.active && (!premier || 'sauvageId' in premier || 'point' in premier) ? this.objetEn(p) : null;
+    const c = (battant !== undefined ? { battantId: battant } : null) ?? (chose ? { chose } : premier) ?? (visee?.genre === 'maison' && this.recolte.active ? { maisonId: visee.maisonId } : null) ?? (dedans !== undefined && dedans !== null && this.recolte.active ? { maisonId: dedans } : null) ?? (this.camera.vue.echelle >= ECHELLE_NATURE && !visee ? this.recolte.sol(p) : null);
     if (c && this.recolte.derouler(c, p, ecran, !('sauvageId' in c || 'marqueId' in c || 'personneId' in c || 'point' in c || 'parcelleId' in c) && !!this.choseEn(p))) return true;
     // Une porte, une clôture, un objet sans usage : le même geste les modifie, comme en Regarder.
     this.muette = this.modifier(ecran);
@@ -932,6 +1035,11 @@ export class Session implements EcouteurGestes {
       this.montrerFile(false);
       return true;
     }
+    if (this.recolte.pointage) {
+      this.recolte.pointage = null;
+      this.version++;
+      return true;
+    }
     if (this.menuMeuble?.reculer()) return true;
     if (!this.tiroir && this.dictee.quitter()) return true;
     if (this.trace.questions.length) this.trace.repondre(false);
@@ -941,10 +1049,11 @@ export class Session implements EcouteurGestes {
       this.prendre(null, true);
       this.selection.choisir(null);
     } else if (this.tiroir) this.tiroir = null;
-    else if (this.nature || this.selection.cible) {
-      this.nature = null;
+    else if (this.nature || this.selection.cible || this.solChoisi) {
+      this.nature = this.solChoisi = null;
+      this.maisonEntiere = false;
       this.selection.choisir(null);
-    } else if (this.outil === 'terrain' && this.pinceau.travail === 'champ') this.pinceau.choisirTravail('agrandir');
+    } else if (this.outil === 'terrain' && CREUSER.has(this.pinceau.travail)) this.pinceau.choisirTravail('agrandir');
     else if (this.actionsOutil) {
       this.actionsOutil = false;
       this.maisonEntiere = false;

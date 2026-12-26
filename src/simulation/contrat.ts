@@ -10,6 +10,7 @@ import type { EtatPeche, EtatUsure } from './contrat-nature';
 export type * from './contrat-nature';
 import type { Cuisine } from './cuisine-etat';
 import type { EtatOutils } from './outils-etat';
+import type { EtatLecons } from './lecons';
 
 /**
  * CONTRAT DE LA SIMULATION (étape 3) : ce que l'état du jeu retient des gens, des stocks et du travail.
@@ -30,7 +31,9 @@ export interface Besoins {
 }
 export type Besoin = keyof Besoins;
 
-export type GenreActivite = 'oisif' | 'travailler' | 'porter' | 'manger' | 'dormir' | 'se_chauffer' | 'souffler' | 'se_deplacer' | 'vaquer';
+export type GenreActivite = 'oisif' | 'travailler' | 'porter' | 'manger' | 'dormir' | 'se_chauffer' | 'souffler' | 'se_deplacer' | 'vaquer' | 'conduire';
+/** Mener la charrette quelque part, la charger des tas d'un endroit, ou la décharger. Seulement sur ordre du joueur. */
+export type Conduite = 'conduire' | 'charger' | 'decharger';
 export interface Activite {
   genre: GenreActivite;
   /** `aller` : en chemin (pour `porter` : vers ce qu'on va prendre) ; `livrer` : en chemin, chargé ; `faire` : sur place. */
@@ -57,8 +60,10 @@ export interface Activite {
   dit?: true;
   /** Ordre auquel cette occupation obéit. */
   ordre?: string;
+  /** Pour `conduire` : ce que l'on fait de la charrette. */
+  quoi?: Conduite;
   /** La bête qu'il prend pour cela, et comment ; `quai` : où elle s'arrête quand la réserve est dans la maison, et mètres qui restent à bras. `non` : à pied, c'est décidé. */
-  attele?: { bete: string; avec: Mene['avec']; quai?: { x: number; y: number; portee: number; reste: number } } | 'non';
+  attele?: { bete: string; avec: Mene['avec']; charrette?: string; quai?: { x: number; y: number; portee: number; reste: number } } | 'non';
 }
 
 /**
@@ -81,8 +86,11 @@ export interface Ordre {
   /** « Tout de suite » : même un champ qui presse attend. */
   presse?: true;
   genre: 'aller' | 'travailler' | 'porter' | 'manger' | 'dormir' | 'prevenir';
-  /** `aller`. */
+  /** `aller` ; avec `quoi` : où mener la charrette, charger, ou poser à terre. */
   lieu?: Vec;
+  /** Un ordre pour la charrette (`travailler`, `cle` : « x:… »), avec `lieu` ou `vers`. */
+  quoi?: Conduite;
+  charrette?: string;
   /** `travailler` : le travail visé, et la phase du champ au moment de l'ordre (il s'arrête quand elle est passée). */
   cle?: string;
   phase?: PhaseParcelle;
@@ -191,6 +199,8 @@ export type EspeceBete = 'ane' | 'cheval';
 export interface Mene {
   bete: string;
   avec: 'bat' | 'charrette' | 'araire' | 'selle';
+  /** Laquelle il mène. */
+  charrette?: string;
   /** Minutes qui restent pour monter en selle, ou pour mettre pied à terre (`descend`). */
   geste?: number;
   descend?: true;
@@ -215,11 +225,15 @@ export interface Bete {
   meneur?: string | undefined;
   /** On a demandé qu'elle rentre à son piquet. */
   demande?: true | undefined;
+  /** Malade : heures de soins déjà reçues (un abri, à manger). Elle ne travaille plus avant d'être guérie, ou le printemps. */
+  malade?: number;
 }
+/** Une charrette, là où elle est : elle suit la bête, puis reste où on la laisse. */
+export interface Charrette { readonly id: string; readonly x: number; readonly y: number; readonly angle: number }
 export interface Attelage {
   readonly betes: readonly Bete[];
-  /** Où elle est : elle suit la bête, puis reste où on la laisse. */
-  readonly charrette?: { readonly x: number; readonly y: number; readonly angle: number };
+  /** Autant qu'on veut. La première (`CHARIOT`) est celle de la caravane. */
+  readonly charrettes: readonly Charrette[];
   readonly araire?: { readonly x: number; readonly y: number; readonly angle: number };
   /** Ce que l'on fabrique, et heures faites. */
   readonly ouvrage?: { readonly quoi: 'araire'; readonly fait: number } | undefined;
@@ -323,6 +337,8 @@ export interface Stock {
   contenu: Contenu;
   /** Le baluchon du départ : bien emballé, rien ne s'y gâte. */
   baluchon?: true;
+  /** Le chargement de cette charrette dételée : il l'attend dessus, bâché. Attelée, il est dans `porte` de celui qui la mène. */
+  charrette?: string;
 }
 
 /** Étapes d'un chantier de maison, dans l'ordre ; puis l'ouvrage d'un meuble ou d'un objet, et sa pose. */
@@ -595,8 +611,12 @@ export interface Parcelle {
   soif?: number;
   /** Pas jusqu'auquel la terre reste humide après un arrosage. */
   arrose?: number;
-  /** Des pois y ont poussé avant : la terre est meilleure. */
-  engraissee?: true;
+  /** Part du champ ouverte à l'araire : la récolte suivante en est plus généreuse. */
+  araire?: number;
+  /** Ce qu'on y a récolté la fois d'avant : alterner donne un peu plus. */
+  avant?: IdCulture;
+  /** Mûr : on récolte d'abord, puis c'est cela qu'on y sèmera. */
+  ensuite?: IdCulture;
 }
 
 /** Arbre fruitier planté par le joueur. */
@@ -635,7 +655,7 @@ export interface EndroitRamasse {
 }
 
 /** Travaux dont le joueur règle l'importance d'un coup. */
-export type GenreTravail = 'soigner' | GenreTache | 'creuser_terre' | 'remblayer' | 'becher' | 'semer' | 'desherber' | 'recolter' | 'cueillir' | 'creuser' | 'tailler' | 'forger' | 'scier' | 'ranger' | 'garnir_feu' | 'apporter_graines' | 'apporter_materiaux' | 'batir' | 'poser' | 'fabriquer_outil' | 'forger_outil' | 'entretenir_outil' | 'afficher' | 'lire_avis' | 'cuisiner' | 'arroser';
+export type GenreTravail = 'soigner' | GenreTache | 'creuser_terre' | 'remblayer' | 'becher' | 'semer' | 'desherber' | 'recolter' | 'cueillir' | 'creuser' | 'tailler' | 'forger' | 'scier' | 'ranger' | 'garnir_feu' | 'apporter_graines' | 'apporter_materiaux' | 'batir' | 'poser' | 'fabriquer_outil' | 'forger_outil' | 'entretenir_outil' | 'apprendre' | 'afficher' | 'lire_avis' | 'cuisiner' | 'arroser' | 'conserver';
 /** Pourquoi une ressource est entrée ou sortie : rien ne se crée ni ne disparaît autrement. */
 export type Cause = 'depart' | 'recolte' | 'fabrique' | 'rendu' | 'mange' | 'brule' | 'utilise' | 'use' | 'perdu' | 'vendu' | 'achete';
 
@@ -757,6 +777,8 @@ export interface Simulation {
   chantiers: readonly Chantier[];
   /** RÉGLAGE (`activerOutils`). Présent : hache, pelle, faux, pioche et marteau, un par un ; `outillage` ne sert plus qu'au sciage. */
   outils?: EtatOutils;
+  /** Les métiers que le joueur apprend d'un autre (`lecons.ts`). Absent : aucun. */
+  lecons?: EtatLecons;
   /** Outils de fortune, en bois, parmi les outils ; et heures d'usage de l'outil entamé de chaque sorte. */
   outillage: { fortune: number; usureFer: number; usureFortune: number; /** Heures déjà passées à tailler le prochain outil de bois. */ taille: number; /** Et à scier les prochaines planches. */ sciage?: number };
   /** Le jour où le joueur s'est installé (première maison couverte), et cette maison. Sert à la première lettre ; absent : pas encore, ou lettre reçue avant cette règle. */

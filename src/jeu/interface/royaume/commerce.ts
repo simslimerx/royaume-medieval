@@ -1,8 +1,11 @@
+import { heureRonde } from '../fiches';
 import { type IdRessource, RESSOURCES } from '../../../donnees/ressources';
 import { nombre, pieces as enPieces } from '../../../economie';
 import { type OffreMarchand, type VueMarchand, MARCHAND, type ResultatTache, compter } from '../lectures';
 import type { EtatJeu } from '../../contrat';
 import { bouton, h, presser } from '../dom';
+import { icone } from '../icones';
+import { acheterBete, acheterCharrette, attelage } from '../lectures';
 import { joursEnMots } from './donnees';
 import type { Outils, Rubrique } from './outils';
 
@@ -55,6 +58,22 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
       offres.length ? o.cadre('offres-r', offres.map(ligne)) : o.vide(sens === 'vendre' ? 'Tu n’as rien qu’il achète pour le moment.' : 'Il n’a plus rien à vendre.'),
       sens === 'vendre' ? h('p', 'doux note-r', `Au-delà de ${MARCHAND.abondance} de la même chose, il paie moitié prix.`) : h('p', 'doux note-r', 'Ce que tu achètes est posé à ses pieds : tes gens le rangent.'));
   }
+  /** Une bête ou une charrette : cela se paie tout de suite, à part du panier. */
+  function betes(): HTMLElement | null {
+    const a = etat && attelage(etat);
+    if (!a) return null;
+    const la = [['ane', 'Un âne', 'sabot'], ['cheval', 'Un cheval', 'selle'], ['charrette', 'Une charrette', 'charrette']] as const;
+    return o.section('Bêtes et charrette', o.cadre('', la.map(([id, nom, ic]) => {
+      const x = a.achats[id];
+      const b = bouton('plat-r', () => {
+        o.agir((e) => (id === 'charrette' ? acheterCharrette(e) : acheterBete(e, id)), `${nom} : c’est à toi.`);
+        o.peindre();
+      }, `Acheter, ${nombre(x.prix)}`);
+      b.disabled = !x.possible || !o.peutAgir;
+      b.dataset.cle = `bete/${id}`;
+      return h('div', 'ligne-r', icone(ic), h('p', '', h('b', '', nom), h('span', x.possible ? 'doux' : 'manque-r', x.raison ?? `${nombre(x.prix)} pièces`)), b);
+    })));
+  }
   /** Le compte, toujours sous les yeux. */
   function compte(v: VueMarchand): HTMLElement {
     const { recu, paye } = compter(panier.vendre, panier.acheter, v.achetes);
@@ -87,13 +106,13 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
       etat = e;
       vue = source?.lire(e) ?? null;
       if (vue) borner();
-      return vue;
+      return [vue, attelage(e)?.achats];
     },
     corps() {
       if (!vue) return h('div', 'une-r', o.vide('Rien à vendre ni à acheter pour le moment. Le commerce viendra plus tard.'));
-      const quand = vue.la ? `Il est là jusqu’à ${MARCHAND.heures[1]} h` : vue.dans === 0 ? `Il arrive aujourd’hui à ${MARCHAND.heures[0]} h` : vue.dans === 1 ? 'Il passe demain' : `Il passe dans ${nombre(vue.dans)} jours`;
+      const quand = vue.la ? `Il est là jusqu’à ${heureRonde(vue.jusqua ?? MARCHAND.heures[1])} h` : vue.dans === 0 ? `Il arrive aujourd’hui à ${MARCHAND.heures[0]} h` : vue.dans === 1 ? 'Il passe demain' : `Il passe dans ${nombre(vue.dans)} jours`;
       return h('div', vue.la ? 'commerce-r ouvert' : 'commerce-r', h('div', 'cadre-r marchand-r', h('div', 'ligne-r', o.marchand(), h('p', '', h('b', '', MARCHAND.nom), h('span', 'doux', vue.la ? quand : `${quand} : ${vue.date}`)))),
-        vue.la ? etal(vue) : attente(vue), vue.la ? compte(vue) : null);
+        vue.la ? etal(vue) : attente(vue), betes(), vue.la ? compte(vue) : null);
     },
     reculer: () => false,
     ouvrir() { sens = 'vendre'; vider(); },

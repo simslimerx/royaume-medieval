@@ -84,10 +84,30 @@ function peindreLatte(ctx: Ctx, q: Latte, ep: number): void {
   contourEncre(ctx, q.p, { ep: TRAIT.moyen * 0.85, graine: q.g });
 }
 
+/** Ôte des piquets et des lattes, et laisse pendre des lisses. Modifie les listes ; rend les piquets partis. */
+function abimer<P extends Vec>(poteaux: P[], lisses: Latte[], piquets: Latte[], graine: number, palier: number): P[] {
+  const milieu = poteaux.length >> 1;
+  const part = palier > 2 ? 0.26 : 0.1;
+  const cedent = poteaux.map((_, i) => i > 0 && i < poteaux.length - 1 && hacher(graine, i, 771) < part);
+  // Au moins un : c'est lui qui se voit de loin.
+  const partis = poteaux.filter((_, i) => (cedent.includes(true) ? cedent[i] : poteaux.length > 2 && i === milieu));
+  poteaux.splice(0, poteaux.length, ...poteaux.filter((p) => !partis.includes(p)));
+  piquets.splice(0, piquets.length, ...piquets.filter((_, i) => hacher(graine, i, 772) > part * 0.8));
+  lisses.forEach((q, i) => {
+    if (hacher(graine, i, 773) > part * 1.3) return;
+    // Déclouée d'un bout : elle pend de l'autre.
+    const a = (hacher(graine, i, 774) - 0.5) * (palier > 2 ? 0.34 : 0.2);
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    const tour = (p: Vec): Vec => ({ x: q.a.x + (p.x - q.a.x) * c - (p.y - q.a.y) * s, y: q.a.y + (p.x - q.a.x) * s + (p.y - q.a.y) * c });
+    lisses[i] = { ...q, p: q.p.map(tour), b: tour(q.b) };
+  });
+  return partis;
+}
+
 /** Épaisseur d'une latte, en part de la largeur de la clôture. */
 const EP_LATTE = 0.5;
 
-export const cloturePiquets: DessinTrace = ({ fiche, trace, graine, modele, ferme }) => {
+export const cloturePiquets: DessinTrace = ({ fiche, trace, graine, modele, ferme, palier = 0 }) => {
   const alea = creerAlea(graine + modele * 71);
   const lignes = troncons(trace, ferme);
   const W = fiche.largeur;
@@ -140,10 +160,16 @@ export const cloturePiquets: DessinTrace = ({ fiche, trace, graine, modele, ferm
     }
   }
   const brins = poteaux.flatMap((p) => brinsAutour(alea, p.x, p.y, W * 0.5, 9));
+  const partis = palier > 1 ? abimer(poteaux, lisses, piquets, graine, palier) : [];
   return [
     {
       couche: 'exterieurBas',
       dessiner(ctx) {
+        // Un piquet pourri a cédé : il en reste le trou et un chicot.
+        for (const p of partis) {
+          remplir(ctx, ovale(p.x, p.y, W * 0.5, W * 0.4, p.g, 0.14), alpha(assombrir(PALETTE.terre, 0.35), 0.8));
+          remplir(ctx, ovale(p.x, p.y, W * 0.2, W * 0.16, p.g, 0.2), assombrir(p.c, 0.4));
+        }
         for (const p of poteaux) ombreContact(ctx, p.forme, W * 0.6, 0.45);
         peindreBrins(ctx, brins);
         for (const q of lisses) peindreLatte(ctx, q, epLisse);

@@ -1,5 +1,7 @@
 import type { Vec } from '../../../rendu/contrat';
 import type { Session } from '../session';
+import { effacerTerrassement } from '../lectures';
+import { CREUSER } from './pinceau';
 import type { GesteOutil, Outil } from './types';
 
 /** Terrain (sur la carte seulement) : le doigt peint des cases ; deux doigts bougent la carte. */
@@ -31,10 +33,15 @@ class Trait implements GesteOutil {
     const { s } = this;
     s.pinceau.finirTrait(garder);
     s.pinceau.ici = null;
+    // La gomme efface aussi un tracé que l'on n'a pas encore creusé.
+    if (garder && s.pinceau.gomme && s.pinceau.deTerre && s.pinceau.gommees.length) {
+      const r = effacerTerrassement(s.partie.etat, s.pinceau.gommees);
+      if (r.ok) s.recolte.appliquer(r);
+    }
     s.pinceau.suivre(s.partie.etat);
     const { raison } = s.pinceau.apercu;
     // Pour un champ, le bandeau dit déjà pourquoi.
-    if (garder && raison && s.pinceau.travail !== 'champ') s.avis(raison, 'limite');
+    if (garder && raison && !CREUSER.has(s.pinceau.travail)) s.avis(raison, 'limite');
     s.version++;
   }
   finir(): void {

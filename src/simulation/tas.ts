@@ -73,7 +73,7 @@ function ailleurs(m: Monde, p: Vec): Vec | null {
 export function degagerLesTas(m: Monde): void {
   if (m.sim.seulement === 'deplacements') return;
   for (const [i, s] of m.sim.stocks.entries()) {
-    if (s.genre !== 'sol' || (estVide(s.contenu) && !s.baluchon) || tasAtteignable(m, s)) continue;
+    if (s.genre !== 'sol' || s.charrette || (estVide(s.contenu) && !s.baluchon) || tasAtteignable(m, s)) continue;
     const la = ailleurs(m, s);
     if (!la) continue;
     m.sim.stocks[i] = { ...s, x: la.x, y: la.y };

@@ -15,7 +15,7 @@ import { avancee, degager, marcher, nouvellePersonne, tenirPorte } from './gens'
 import { aSaMonture, cheminMonte, descendre, detacher, enSelle, oublierMonture } from './attelage';
 import { ATTELAGE } from './donnees/attelage';
 import { enjamberDroit } from './enjamber';
-import { type Grille, auSecSelonCarte, autourDeLaChose, caseVisible, coince, coutCase, encombree, grilleDe, liensDe, lireLeSol, peutEtreRelie, placeLibre, pointCase } from './grille';
+import { type Grille, auSecSelonCarte, autourDeLaChose, caseVisible, coince, coutCase, coutEn, encombree, grilleDe, liensDe, lireLeSol, peutEtreRelie, placeLibre, pointCase } from './grille';
 import { type Monde, fermer, grille, ouvrir, saisonLe, vue } from './monde';
 import { vieillirPistes } from './pistes';
 import { portes } from './portes';
@@ -34,6 +34,8 @@ const ESSAIS = 3;
 const ECART_MUET = 1.6;
 /** Terrain lu d'avance autour de lui (m). */
 const AUTOUR = 96;
+/** En reculant sur son chemin pour trouver où se tenir, on regarde tous les tant de mètres. */
+const PAS_ARRIERE = 0.1;
 /** Portée d'arrivée (m). */
 const PORTEE = 0.75;
 /** Nouveaux trajets permis pour une même promenade, si l'on ne cesse de bâtir en travers. */
@@ -97,7 +99,7 @@ export function* planifier(etat: EtatJeu, g: Grille, depart: Vec, but: Vec, pass
     if (cases.length) {
       const vers = { x: but.x, y: but.y, portee: Math.max(...cases.map((k) => Math.hypot((k % cote) + 0.5 - but.x, Math.floor(k / cote) + 0.5 - but.y))), cases };
       const a = yield* chercherParTranches(g, depart, vers, passe, climat.neige, { gues });
-      if (a.points) return { points: a.points };
+      if (a.points) return { points: auLarge(g, depart, a.points) };
     }
     const r = yield* chercher(but, PORTEE, { gues });
     if (r.points) return { points: jusquAuBout(g, depart, r.points, but) };
@@ -106,7 +108,7 @@ export function* planifier(etat: EtatJeu, g: Grille, depart: Vec, but: Vec, pass
       const e = yield* chercher(but, PORTEE, { gues, enjambe: true });
       if (e.points) return { points: enjamberDroit(g, depart, jusquAuBout(g, depart, e.points, but)), dire: 'enjambe', enjambe: true };
     }
-    if (motif === 'loin') return { points: r.proche ?? [], dire: 'loin' };
+    if (motif === 'loin') return { points: auLarge(g, depart, r.proche ?? []), dire: 'loin' };
   }
   // Au plus près : la première case, en s'éloignant du but, que rien ne sépare de lui.
   const ici = debout.y * cote + debout.x;
@@ -128,8 +130,8 @@ export function* planifier(etat: EtatJeu, g: Grille, depart: Vec, but: Vec, pass
     }
     const r = yield* chercher(pointCase(g, x, y), 0.3, { gues });
     const muet = motif === 'place' && Math.hypot(x + 0.5 - but.x, y + 0.5 - but.y) < ECART_MUET;
-    if (r.points) return { points: r.points, ...(!muet && { dire: motif }) };
-    if (r.proche) return { points: r.proche, dire: 'loin' };
+    if (r.points) return { points: auLarge(g, depart, r.points), ...(!muet && { dire: motif }) };
+    if (r.proche) return { points: auLarge(g, depart, r.proche), dire: 'loin' };
     if (++essais >= ESSAIS) break;
   }
   return { points: [], dire: motif };
@@ -150,10 +152,27 @@ function jusquAuBout(g: Grille, depart: Vec, points: Vec[], but: Vec): Vec[] {
   const fin = points[points.length - 1] ?? depart;
   const la = coince(g, but) ? placeLibre(g, but) : but;
   if (la && Math.hypot(la.x - but.x, la.y - but.y) < ECART_MUET && toutDroit(g, fin, la)) return Math.hypot(fin.x - la.x, fin.y - la.y) > 0.05 ? [...points, { x: la.x, y: la.y }] : points;
-  if (!points.length || !coince(g, fin)) return points;
-  // La place est étroite : on s'écarte d'un pas du mur ou de la chose.
+  return auLarge(g, depart, points);
+}
+/**
+ * On ne finit jamais sa marche collé à un mur ni à une chose, même quand on va seulement « au plus près » : on s'en écarte d'un pas s'il y a la
+ * place, sinon on s'arrête en chemin, au dernier endroit où l'on tient debout. Vide : il est aussi bien là où il est.
+ */
+function auLarge(g: Grille, depart: Vec, points: Vec[]): Vec[] {
+  const fin = points[points.length - 1];
+  if (!fin || !coince(g, fin)) return points;
   const q = placeLibre(g, fin);
-  return q && toutDroit(g, fin, q) ? [...points, q] : points;
+  if (q && toutDroit(g, fin, q)) return [...points, { x: q.x, y: q.y }];
+  for (let i = points.length - 1; i >= 0; i--) {
+    const [a, b] = [i ? points[i - 1]! : depart, points[i]!];
+    const l = Math.hypot(b.x - a.x, b.y - a.y);
+    for (let s = l - PAS_ARRIERE; s > 0; s -= PAS_ARRIERE) {
+      const p = { x: a.x + ((b.x - a.x) * s) / l, y: a.y + ((b.y - a.y) * s) / l };
+      if (coutEn(g, p) && !coince(g, p)) return [...points.slice(0, i), p];
+    }
+    if (coutEn(g, a) && !coince(g, a)) return points.slice(0, i);
+  }
+  return points;
 }
 
 const joueurDe = (sim: Pick<Simulation, 'personnes'>): number => sim.personnes.findIndex((p) => p.id === ID_JOUEUR);

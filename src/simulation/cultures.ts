@@ -1,7 +1,8 @@
 import type { Saison } from '../carte/contrat';
 import type { IdRessource } from '../donnees/ressources';
 import type { EtatJeu } from '../jeu/contrat';
-import { attenteSemis, peutSemer } from './champs';
+import { quantiteEnClair } from '../economie';
+import { attenteSemis, peutSemer, recolteDe } from './champs';
 import type { IdCulture, Parcelle, Personne } from './contrat';
 import { CUISINE_VIDE } from './cuisine-etat';
 import { ASSEZ_DE_LA_MEME, type Difficulte, METIER_CULTURE, NOMS_SAISONS, ORDRE_CULTURES, TOUTES_CULTURES, VIVRES_ASSURES } from './donnees/cultures';
@@ -27,6 +28,20 @@ export const activerCultures = (etat: EtatJeu): ResultatTache =>
     compterGarde(m);
     return undefined;
   });
+/**
+ * Déclare un meuble ou un objet commun (« pour tous »), ou le reprend. Sans effet pour l'instant : au chapitre 4, les familles s'en serviront et
+ * s'en occuperont d'elles-mêmes.
+ */
+export const declarerCommun = (etat: EtatJeu, objetId: string, oui = true): ResultatTache =>
+  commander(etat, (m) => {
+    const c = m.sim.cuisine;
+    if (!c) return { raison: 'Ce n’est pas encore utile ici.' };
+    if (oui && !m.etat.meubles.some((x) => x.id === objetId) && !m.etat.exterieurs.some((x) => x.id === objetId)) return { raison: 'Cet objet n’est plus là.' };
+    const autres = (c.communs ?? []).filter((x) => x !== objetId);
+    m.sim.cuisine = { ...c, communs: oui ? [...autres, objetId] : autres };
+    return undefined;
+  });
+export const estCommun = (etat: EtatJeu, objetId: string): boolean => !!etat.simulation?.cuisine?.communs?.includes(objetId);
 export const culturesActives = (etat: EtatJeu): boolean => !!etat.simulation?.cuisine;
 
 const siens = (m: Pick<Monde, 'sim'>): Personne[] => m.sim.personnes.filter((p) => p.statut !== 'libre');
@@ -79,6 +94,31 @@ export function conseiller(m: Monde): Conseil {
     : { culture: premier, phrase: premier === 'raves' ? 'Des raves : mûres en huit jours, elles craignent peu le froid et nourrissent même crues.' : `${majuscule(nomDe(premier))} : c’est le plus simple à semer en ce moment.` };
 }
 
+/** La dernière culture choisie, à mettre en valeur ; à défaut, la plus facile du moment. Le joueur choisit à chaque champ. */
+export const derniereDe = (m: Monde): IdCulture => m.sim.cuisine?.derniere ?? conseiller(m).culture;
+
+export interface PerteChange {
+  /** À demander avant de changer : quelque chose serait perdu. */
+  question: boolean;
+  /** Mûr : on le récolte d'abord. */
+  recolte: readonly (readonly [IdRessource, number])[];
+  /** Pas mûr : ce qu'on ne récoltera jamais. */
+  perdu: readonly (readonly [IdRessource, number])[];
+  phrase: string;
+}
+/** Ce que l'on perdrait en changeant la culture de ce champ maintenant ; null s'il n'existe pas. */
+export function perteDe(m: Monde, parcelleId: string): PerteChange | null {
+  const p = m.sim.parcelles.find((x) => x.id === parcelleId);
+  if (!p) return null;
+  const { mots } = TOUTES_CULTURES[p.culture];
+  const donne = recolteDe(p);
+  const nom = majuscule(mots.ton);
+  if (p.phase === 'mure') return { question: false, recolte: donne, perdu: [], phrase: `${nom} se ${mots.pasMur.startsWith('ils') || mots.pasMur.startsWith('elles') ? 'récoltent' : 'récolte'} d’abord : rien n’est perdu.` };
+  if (p.phase !== 'pousse') return { question: false, recolte: [], perdu: [], phrase: 'Rien ne pousse encore ici : rien n’est perdu.' };
+  const principal = donne.find(([r]) => r !== 'graines_plants' && r !== 'paille') ?? donne[0]!;
+  return { question: true, recolte: [], perdu: donne, phrase: `${nom} ${mots.pasMur.split(' ').slice(1).join(' ').replace('seront', 'sont').replace('sera', 'est').replace('ne est', 'n’est')} : tu perdrais environ ${quantiteEnClair(principal[0], Math.max(1, Math.round(principal[1])))}, et le travail déjà fait.` };
+}
+
 /** Une culture, telle que l'écran la montre. */
 export interface VueCulture {
   id: IdCulture;
@@ -88,6 +128,8 @@ export interface VueCulture {
   phrase: string;
   /** Le jeu la propose d'office. */
   conseillee: boolean;
+  /** C'est la dernière que le joueur a choisie : à mettre en valeur. */
+  derniere?: true;
   /** « Semis au printemps ou en été, mûr en 8 jours ». */
   quand: string;
   semis: readonly Saison[];
@@ -113,7 +155,7 @@ export function listerCultures(m: Monde): VueCulture[] {
     const f = TOUTES_CULTURES[id];
     const refus = fauteCulture(m, id);
     return {
-      id, nom: f.nom, difficulte: f.difficulte, phrase: f.phrase, conseillee: id === culture, quand: `Semis ${enSaisons(f.semis)}, mûr en ${f.jours} jours`, semis: f.semis, jours: f.jours,
+      id, nom: f.nom, difficulte: f.difficulte, phrase: f.phrase, conseillee: id === culture, ...(id === m.sim.cuisine?.derniere && { derniere: true as const }), quand: `Semis ${enSaisons(f.semis)}, mûr en ${f.jours} jours`, semis: f.semis, jours: f.jours,
       donne: Object.entries(f.recolte) as [IdRessource, number][], nourrit: Math.round(rationsDe(f.recolte, true) * 100) / 10, surface: m.sim.parcelles.filter((p) => p.culture === id).reduce((s, p) => s + p.surface, 0),
       maintenant: !refus && peutSemer(id, m.jour), attente: attenteSemis(id, m.jour),
       ...(m.sim.cuisine && ((seul && f.difficulte !== 'facile') || refus) && { plusTard: refus ?? f.phrase }), ...(refus && { refus }),

@@ -11,6 +11,7 @@ import { biseau, eclairerPan, ombreContact, ombreVolume, versLumiere } from '../
 import type { LigneToit, Pan, Toit } from './geometrie-toit';
 import { creteLauzes, creteMetal } from './textures-riches';
 import { enneigerCrete, enneigerPans, ourlerNeige } from './toit-neige';
+import { type Couvrir, type ToitUse, ternir, trouer, vieillir, vieuxDe } from './toit-use';
 import { type ToitDuMoment, couvrirRiche, poserEpis } from './toits-riches';
 
 type Ctx = CanvasRenderingContext2D;
@@ -155,7 +156,7 @@ function rechanges(ctx: Ctx, m: MateriauToit, pan: Pan, graine: number, retrait:
 }
 
 /** Rapiéçage de chaume : une botte plus fraîche, tenue par des baguettes liées ; parfois des planches clouées. */
-function rapiecer(ctx: Ctx, m: MateriauToit, pans: readonly Pan[], graine: number): void {
+function rapiecer(ctx: Ctx, m: MateriauToit, pans: readonly Pan[], graine: number, vieux = 0): void {
   const alea = creerAlea(graine);
   const grands = pans
     .flatMap((pan) => pan.visibles.map((poly) => ({ pan, poly, s: Math.abs(aire(poly)) })))
@@ -196,7 +197,7 @@ function rapiecer(ctx: Ctx, m: MateriauToit, pans: readonly Pan[], graine: numbe
       for (let j = 0; j <= n * 2; j++) bord.push({ x: l / 2 + alea.entre(-0.1, 0.06), y: -h / 2 + (h * j) / (n * 2) });
       ombreContact(ctx, bord.map((p) => ({ x: p.x + 0.03, y: p.y })), 0.13, 0.55);
       const fraiche = k % 3 === 0;
-      chaume(ctx, bord, { graine: graine + k * 5, angle: 0, usure: 0.3, teinte: fraiche ? eclaircir(PALETTE.paille, 0.16) : melanger(m.teinte, PALETTE.boisFonce, 0.38) });
+      chaume(ctx, bord, { graine: graine + k * 5, angle: 0, usure: 0.3, teinte: fraiche ? (vieux ? melanger(eclaircir(PALETTE.paille, 0.16), m.teinte, Math.min(0.9, vieux * 1.1)) : eclaircir(PALETTE.paille, 0.16)) : melanger(m.teinte, PALETTE.boisFonce, 0.38) });
       contourEncre(ctx, bord, { ep: TRAIT.fin * 1.2, graine: graine + k, couleur: assombrir(m.teinte, 0.72) });
       baguette(ctx, { x: -l * 0.24, y: -h / 2 - 0.05 }, { x: -l * 0.22, y: h / 2 + 0.05 }, graine + k);
       baguette(ctx, { x: l * 0.2, y: -h / 2 - 0.04 }, { x: l * 0.23, y: h / 2 + 0.06 }, graine + k + 3);
@@ -357,7 +358,9 @@ function bordure(ctx: Ctx, m: MateriauToit, ligne: LigneToit, dehors: Vec, face:
   });
 }
 
-export function dessinerToit(ctx: Ctx, toit: Toit, m: ToitDuMoment, graine: number): void {
+/** `use` : ce que l'âge et les accidents en ont fait (`lireUsure`). Absent ou null : toit neuf, sans rien de plus à calculer. */
+export function dessinerToit(ctx: Ctx, toit: Toit, recu: ToitDuMoment, graine: number, use: ToitUse | null = null): void {
+  const m = use ? ternir(recu, use) : recu;
   const retrait = m.texture === 'chaume' ? -0.17 : 0.045;
   ctx.lineCap = 'round';
   const visibles = toit.pans.filter((p) => p.visibles.length);
@@ -403,9 +406,19 @@ export function dessinerToit(ctx: Ctx, toit: Toit, m: ToitDuMoment, graine: numb
       });
     }
   });
-  if (m.texture === 'chaume') rapiecer(ctx, m, visibles, graine + 80);
+  if (m.texture === 'chaume') rapiecer(ctx, m, visibles, graine + 80, vieuxDe(use));
+  /** Une pièce posée sur le toit : même matière et même lumière que le pan, rangs alignés sur les siens. */
+  const poser: Couvrir = (pan, poly, teinte) => {
+    depuisEgout(ctx, pan, retrait, (vers) => {
+      const local = poly.map(vers);
+      if (!couvrirRiche(ctx, m, local, pan.angle, graine + 7, teinte, tourner(vers(pan.egout), -pan.angle).y)) couvrir(ctx, m, local, pan.angle, graine + 7, teinte);
+    });
+    eclairerPan(ctx, poly, pan.angle, face(pan.angle) > 0 ? 0.2 : 0.42);
+  };
+  if (use) vieillir(ctx, toit, use, m, poser, graine);
   const hiver = m.hiver && m.hiver.neige > 0.002 ? m.hiver : null;
   if (hiver) enneigerPans(ctx, plans, toit.lignes.filter((l) => l.type === 'faitage' || l.type === 'aretier'), hiver, graine);
+  if (use) trouer(ctx, use, m, poser, hiver);
 
   // Bords d'abord, puis les noues en creux, puis arêtiers et faîtages par-dessus.
   const bords = toit.lignes.filter((l) => l.type === 'egout' || l.type === 'rive');

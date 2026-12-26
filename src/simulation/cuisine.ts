@@ -145,6 +145,9 @@ const especeDe = (i: Ingredient): IdCulture | 'autre' | undefined => (i === 'fro
 interface Prise { ingredient: Ingredient; quantite: number }
 /** Les réserves où l'on puise depuis ce feu. */
 const garnies = (m: Monde, feu: Vec): Stock[] => m.sim.stocks.filter((s) => s.genre !== 'foyer' && !estInaccessible(m, s.id) && Math.hypot(s.x - feu.x, s.y - feu.y) <= CUISINE.distance);
+/** Où aller chercher du bois quand le feu n'en a plus : la réserve la plus proche qui en a, à portée. */
+const boisPour = (m: Monde, feu: Stock): Stock | undefined =>
+  garnies(m, feu).filter((s) => quantite(s.contenu, 'bois') >= CUISINE.bois).sort((a, b) => Math.hypot(a.x - feu.x, a.y - feu.y) - Math.hypot(b.x - feu.x, b.y - feu.y))[0];
 /** Ce qu'il faut prendre pour tant de rations ; ou les ingrédients qui manquent. */
 function rassembler(m: Monde, feu: Vec, r: RecetteCuisine, rations: number, tire: number, aromates = 1): { prises: Prise[] } | { manque: Ingredient[] } {
   const stocks = garnies(m, feu);
@@ -193,7 +196,7 @@ export function essayerRecette(m: Monde, p: Personne, id: IdRecette, rations: nu
   }
   const feu = feuPourRecette(m, p, r.palier === 3 && habileteCuisine(m, p.id) === undefined && r.feu !== 'aucun' ? 'four' : r.feu);
   if (!feu) return { raison: `Il faut ${r.feu === 'aucun' ? 'un foyer' : NOMS_FEU[r.feu]} pour ce plat.` };
-  if (r.feu !== 'aucun' && quantite(feu.contenu, 'bois') < CUISINE.bois) return { raison: 'Il n’y a plus de bois près du feu : il faut d’abord le garnir.' };
+  if (r.feu !== 'aucun' && quantite(feu.contenu, 'bois') < CUISINE.bois && !boisPour(m, feu)) return { raison: 'Il n’y a plus de bois, ni au feu ni dans les réserves autour : ramasse des branches.' };
   const h = habileteCuisine(m, p.id);
   // Le chaudron rend mieux, le mortier épargne les herbes, l'évier et les couteaux font gagner du temps.
   const aide = (genre: GenreEffet): number => (r.feu === 'aucun' && genre !== 'temps_cuisine' ? 0 : effetIci(m.etat, genre, feu, logementDuFeu(m, feu)));
@@ -214,6 +217,13 @@ export function choisirMenu(m: Monde, p: Personne, rations: number): { recette: 
   return bons.sort((a, b) => note(b.recette) - note(a.recette))[0] ?? null;
 }
 
+/** Ce que le cuisinier fera : le plat imposé si l'on a de quoi, sinon son choix. */
+function menuDuChef(m: Monde, p: Personne, rations: number): { recette: IdRecette; possible: Possible } | null {
+  const voulu = m.sim.cuisine?.impose;
+  const x = voulu && essayerRecette(m, p, voulu, rations);
+  return voulu && x && !('raison' in x) ? { recette: voulu, possible: x } : choisirMenu(m, p, rations);
+}
+
 // ───────────── Cuisiner ─────────────
 
 const commandeDe = (m: Pick<Monde, 'sim'>, id: string): Commande | undefined => m.sim.cuisine?.commandes.find((c) => c.id === id);
@@ -221,6 +231,9 @@ const commandeDe = (m: Pick<Monde, 'sim'>, id: string): Commande | undefined => 
 export function travailCuisine(m: Monde, id: string) {
   const c = commandeDe(m, id);
   const feu = c && stockDe(m, c.feu);
+  // Le feu est vide et il y a du bois à portée : il va d'abord en chercher.
+  const de = c && feu && recetteDe(c.recette).feu !== 'aucun' && quantite(feu.contenu, 'bois') < CUISINE.bois ? boisPour(m, feu) : undefined;
+  if (c && feu && de) return { cle: `u:${id}`, genre: 'garnir_feu' as const, priorite: 2 as const, x: feu.x, y: feu.y, portee: 1.25, heures: 0, fait: 0, ensemble: 1, pour: c.pour, ...(c.auto && { presse: true as const }), transport: { ressource: 'bois' as const, de: de.id, vers: feu.id } };
   return c && feu ? { cle: `u:${id}`, genre: 'cuisiner' as const, priorite: 2 as const, x: feu.x, y: feu.y, portee: 1.8, heures: c.heures, fait: c.fait, ensemble: 1, pour: c.pour, ...(c.auto && { presse: true as const }) } : null;
 }
 export function raisonCuisine(m: Monde, id: string): string | null {
@@ -269,6 +282,11 @@ export function mijoter(m: Monde, id: string, heures: number): boolean {
   m.sim.cuisine = { ...k, commandes: autres };
   let recette = c.recette;
   let x = essayerRecette(m, p, recette, c.rations);
+  // Le feu s'est éteint pendant qu'il cuisinait : une bûche, et il finit.
+  if (!('raison' in x) && recetteDe(recette).feu !== 'aucun' && quantite(x.feu.contenu, 'bois') < CUISINE.bois) {
+    m.sim.cuisine = { ...k, commandes: k.commandes.map((y) => (y.id === id ? { ...y, feu: (x as Possible).feu.id, fait: Math.max(0, y.heures - 0.05) } : y)) };
+    return true;
+  }
   if ('raison' in x) {
     const menu = c.menu && choisirMenu(m, p, c.rations);
     if (!menu) return true;
@@ -319,11 +337,22 @@ export function tenirCuisine(m: Monde): void {
   for (const p of gens) {
     if (cuisiniers[p.id] === undefined || m.sim.cuisine.commandes.length || rationsPretes(m.sim) >= CUISINIER.recommence * gens.length) continue;
     const rations = CUISINIER.parBouche * gens.length;
-    const menu = choisirMenu(m, p, rations);
+    const menu = menuDuChef(m, p, rations);
     if (menu) ajouterCommande(m, p, menu.recette, menu.possible, rations, { menu: true, auto: true });
   }
 }
 
+/** Impose le plat du jour au cuisinier, jusqu'à nouvel ordre ; null : il choisit de nouveau. S'il manque un ingrédient, il fait autre chose en attendant. */
+export const imposerPlat = (etat: EtatJeu, recette: IdRecette | null): ResultatTache =>
+  commander(etat, (m) => {
+    const c = m.sim.cuisine;
+    if (!c) return { raison: 'On ne cuisine pas encore de plats ici.' };
+    if (recette !== null && !IDS_RECETTES.includes(recette)) return { raison: 'Cette recette n’existe pas.' };
+    const { impose: _avant, ...reste } = c;
+    // Ce qu'il allait faire, sans y avoir touché, laisse la place.
+    m.sim.cuisine = { ...reste, ...(recette && { impose: recette }), commandes: c.commandes.filter((x) => !x.auto || x.fait > 0) };
+    return undefined;
+  });
 /** Nomme un cuisinier parmi ses gens, ou lui retire cette charge (`oui` : faux). Il garde ses autres habiletés. */
 export const nommerCuisinier = (etat: EtatJeu, personneId: string, oui = true): ResultatTache =>
   commander(etat, (m) => {
@@ -402,6 +431,8 @@ export interface VueCuisine {
   /** Le plat que ferait « Faire à manger pour tous » ; absent : rien de possible, et pourquoi. */
   menu?: { recette: IdRecette; nom: string; palier: Palier };
   raison?: string;
+  /** Le plat imposé au cuisinier, et pourquoi il ne peut pas le faire en ce moment. */
+  impose?: { recette: IdRecette; nom: string; raison?: string };
   /** Ce qui attend près du feu, et ce qui mijote (0..1). */
   plats: readonly { recette: IdRecette; nom: string; palier: Palier; rations: number; feu: string; objetId?: string; x: number; y: number }[];
   enCours: readonly { recette: IdRecette; nom: string; avancement: number; personneId: string; objetId?: string }[];
@@ -418,11 +449,13 @@ export function vueCuisine(m: Monde): VueCuisine | null {
   const gens = siens(m);
   const chef = gens.find((p) => c.cuisiniers[p.id] !== undefined) ?? joueur;
   const rations = CUISINIER.parBouche * gens.length;
-  const menu = choisirMenu(m, chef, rations);
+  const menu = chef === joueur ? choisirMenu(m, chef, rations) : menuDuChef(m, chef, rations);
+  const essai = c.impose && essayerRecette(m, chef, c.impose, rations);
   const refus = menu ? null : essayerRecette(m, chef, 'soupe', rations);
   const objet = (feu: string): { objetId?: string } => { const o = stockDe(m, feu)?.objetId; return o === undefined ? {} : { objetId: o }; };
   return {
     ...(menu && { menu: { recette: menu.recette, nom: recetteDe(menu.recette).nom, palier: recetteDe(menu.recette).palier } }), ...(refus && 'raison' in refus && { raison: refus.raison }),
+    ...(c.impose && { impose: { recette: c.impose, nom: recetteDe(c.impose).nom, ...(essai && 'raison' in essai && { raison: essai.raison }) } }),
     plats: c.plats.map((x) => ({ recette: x.recette, nom: recetteDe(x.recette).nom, palier: recetteDe(x.recette).palier, rations: x.rations, feu: x.feu, ...objet(x.feu), x: x.x, y: x.y })),
     enCours: c.commandes.map((x) => ({ recette: x.recette, nom: recetteDe(x.recette).nom, avancement: Math.min(1, x.fait / x.heures), personneId: x.pour, ...objet(x.feu) })),
     cuisiniers: gens.flatMap((p) => (c.cuisiniers[p.id] === undefined ? [] : [{ personneId: p.id, nom: p.nom, habilete: c.cuisiniers[p.id]!, palierMax: palierMax(m, p) }])),

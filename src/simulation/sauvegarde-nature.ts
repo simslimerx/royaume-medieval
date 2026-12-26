@@ -36,11 +36,14 @@ function peche(v: Brut): EtatPeche {
   };
 }
 function usure(v: Brut): EtatUsure {
+  const [feu, la] = [v['feu'], point(v['feu'])];
+  const maisonId = estObjet(feu) ? texte(feu['maisonId']) : null;
   return {
+    ...(estObjet(feu) && la && maisonId && { feu: { maisonId, ...la, depuis: nombre(feu['depuis']), minutes: nombre(feu['minutes']), prevu: nombre(feu['prevu']) } }),
     depuis: nombre(v['depuis']), ...(typeof v['tempete'] === 'number' && { tempete: nombre(v['tempete']) }),
     toits: liste<EtatToit>(v['toits'], (b, id) => {
       const type = texte(b['type']);
-      return type ? { id, pieces: Array.isArray(b['pieces']) ? b['pieces'].filter((x): x is string => typeof x === 'string') : [], type, etat: part(b['etat']), trous: Math.floor(nombre(b['trous'])) } : null;
+      return type ? { id, pieces: Array.isArray(b['pieces']) ? b['pieces'].filter((x): x is string => typeof x === 'string') : [], type, etat: part(b['etat']), trous: Math.floor(nombre(b['trous'])), ...(b['brule'] === true && { brule: true as const }) } : null;
     }),
     clotures: liste(v['clotures'], (b, id) => ({ id, etat: part(b['etat']) })),
     degats: liste<Degat>(v['degats'], (b, id) => {

@@ -9,7 +9,8 @@ import { creerCanevas } from '../../rendu/canevas';
 import type { Carte, Climat } from '../../carte/contrat';
 import { ROCHERS, estRocherSauvage } from '../../donnees/nature';
 import { creerLieu, creerRocherSauvage } from '../../rendu/nature';
-import { dessinerBrouillard, dessinerGues, dessinerTerrain } from '../../rendu/terrain';
+import { dessinerBrouillard } from '../../rendu/terrain';
+import { type Fouilles, peindreTerrain } from './fouilles-dessin';
 import type { Gue } from '../../carte/gues';
 import { COTE_DALLE, type Masque } from '../contrat';
 import { solsDedans } from '../../modele/sols-dedans';
@@ -27,18 +28,19 @@ import { creerBattant } from '../../rendu/exterieur/portails';
 import { bordDe, contoursMasque, creerDallages, diagonales } from '../../rendu/exterieur/dallages';
 import { silhouetteFeuillage } from '../../rendu/exterieur/feuillage';
 import { type Boite, boite, rectangle, tourner } from '../../rendu/formes';
-import { creerMaison, creerVantaux } from '../../rendu/maison';
+import { PERIODE_FEU, cleDuToit, creerFeuDeToit, creerMaison, creerVantaux } from '../../rendu/maison';
 import { porteBrillante } from '../../rendu/maison/ouvertures-styles';
 import { dessinerSol } from '../../rendu/maison/sols';
 import { toitBrillant } from '../../rendu/maison/toits-riches';
 import { dessinerCheminee, dessinerFumee } from '../../rendu/maison/toit';
 import { creerMeuble } from '../../rendu/meubles';
+import { garnirRatelier } from '../../rendu/outils';
 import { peindreReflet } from '../../rendu/metaux';
 import { herbe } from '../../rendu/textures';
 import { placer } from '../../rendu/volume';
 import { TUILE, grilleDe, palierEntier } from './camera';
 import { type Maillage, type Tampon, enregistrerOmbre, enregistrerPastilles } from './enregistreur';
-import { type Etats, MARGE_SOL, type Sujet, angleDe, clePlan, groupeOmbre, suffixeLumiere } from './sujets';
+import { type ToitUse, type Etats, MARGE_SOL, type Sujet, angleDe, clePlan, groupeOmbre, suffixeLumiere } from './sujets';
 
 /**
  * L'atelier fabrique les images et les mesures d'un sujet. Il tourne dans un ouvrier (Web Worker), donc
@@ -122,7 +124,7 @@ export type Demande =
   /** Peint une case d'une partie déjà mesurée. */
   | { type: 'image'; cle: string; sujet: Sujet; partie: Partie; variante: Variante; phase: number; palier: number; colonne: number; ligne: number; /** Côté du carré de cases peintes d'un seul geste (1 par défaut). */ lot?: number }
   /** Peint une tuile du sol de la carte (détaillée ou « carte ancienne »). La carte est arrivée avant, par `poserCarte`. */
-  | { type: 'tuile'; cle: string; famille: 'sol' | 'ancien'; niveau: number; i: number; j: number; climat?: Climat; /** Sols peints dehors qui la touchent. */ ilots?: Ilot[] }
+  | { type: 'tuile'; cle: string; famille: 'sol' | 'ancien'; niveau: number; i: number; j: number; climat?: Climat; /** Sols peints dehors qui la touchent. */ ilots?: Ilot[]; /** Canaux, carrières et mines qui la touchent. */ fouilles?: Fouilles }
   /** Peint une tuile du brouillard. */
   | { type: 'voile'; cle: string; niveau: number; i: number; j: number; decouvert: Masque };
 
@@ -224,13 +226,15 @@ export function sansMursLibres(plan: PlanMaison): PlanMaison {
   return libres.size ? { ...plan, murs: plan.murs.filter((m) => !libres.has(m.id)), ouvertures: plan.ouvertures.filter((o) => !libres.has(o.murId)) } : plan;
 }
 
-function contenuMaison(plan: PlanMaison, puissances: readonly number[], climat?: Climat, cleClimat = '', etats?: Etats): Contenu {
+function contenuMaison(plan: PlanMaison, puissances: readonly number[], climat?: Climat, cleClimat = '', etats?: Etats, toitUse?: ToitUse): Contenu {
   const base = clePlan(plan).cle;
   const source = (p: number): ObjetScene => ({ couche: 'meuble', dessiner() {}, lumieres: () => [{ x: 0, y: 0, rayon: 1, couleur: '#fff', intensite: p }] });
   // Seule la puissance compte pour la clarté : les vrais meubles sont peints à part.
   const meubles = Object.fromEntries(plan.pieces.map((p, i) => [p.id, puissances[i] ? [source(puissances[i]!)] : []]));
   const piecesEclairees = plan.pieces.map((p) => p.id);
-  const commun = { piecesEclairees, meubles, etats, vantaux: false };
+  // Toit usé (voir `Vie.toits`) : la paille qu'il a perdue est peinte avec le plancher.
+  const commun = { piecesEclairees, meubles, etats, vantaux: false, ...(toitUse && { etatToit: toitUse }) };
+  const usure = toitUse ? `|${cleDuToit(toitUse)}` : '';
   const ouverte = creerMaison(plan, { opaciteToit: 0, ...commun });
   const fermee = creerMaison(plan, { opaciteToit: 1, ...commun });
   const saillies = plan.ouvertures.some((o) => !!FENETRES[o.style ?? '']?.saillie);
@@ -245,12 +249,12 @@ function contenuMaison(plan: PlanMaison, puissances: readonly number[], climat?:
   const debord = TOITS[plan.toit]?.debord ?? 0.44;
   return {
     groupes: [
-      { cle: `${base}/plancher`, objets: [de(ouverte, 'plancher')], boite: agrandir(b, 1.55), nuit: [...plan.pieces, ...(plan.dalles ?? [])].some((p) => solBrillant(p.sol)) },
+      { cle: `${base}/plancher${usure}`, objets: [de(ouverte, 'plancher')], boite: agrandir(b, 1.55), nuit: [...plan.pieces, ...(plan.dalles ?? [])].some((p) => solBrillant(p.sol)) },
       { cle: `${base}/mur`, objets: [de(ouverte, 'mur')], boite: agrandir(b, saillies ? 1 : 0.45), clarte: true, nuit: plan.ouvertures.some((o) => o.type === 'fenetre' || porteBrillante(PORTES[o.style ?? ''])) || [...plan.pieces.map((p) => p.mur), ...(plan.murs ?? []).map((m) => m.materiau)].some((m) => !!MURS[m]?.filet) },
       // De jour, sous un toit fermé, les murs ne montrent que les petits toits des avancées.
       ...(saillies || libres ? [{ cle: `${base}/saillies${cleClimat}`, objets: [de(fermee, 'mur')], boite: agrandir(b, 1), nuit: false, avecToit: true }] : []),
-      { cle: `${base}/toit${cleClimat}`, objets: [de(fermee, 'toit')], boite: agrandir(toitures, debord + 0.35), nuit: toitBrillant(TOITS[plan.toit]!) },
-      ...(de(fermee, 'toit').brille ? [{ cle: `${base}/reflet${cleClimat}`, objets: [de(fermee, 'toit')], boite: agrandir(toitures, debord + 0.35), nuit: false, reflet: true }] : []),
+      { cle: `${base}/toit${usure}${cleClimat}`, objets: [de(fermee, 'toit')], boite: agrandir(toitures, debord + 0.35), nuit: toitBrillant(TOITS[plan.toit]!) },
+      ...(de(fermee, 'toit').brille ? [{ cle: `${base}/reflet${usure}${cleClimat}`, objets: [de(fermee, 'toit')], boite: agrandir(toitures, debord + 0.35), nuit: false, reflet: true }] : []),
     ],
     ombres: [
       { groupe: 'B', role: 'mur', objets: [de(ouverte, 'mur')] },
@@ -390,6 +394,8 @@ function preparer(cle: string, s: Sujet): Contenu {
     }
     case 'meuble':
       if (s.feu) return fixer(regrouper(cle, creerMeuble(s.type, 0, 0, s.angle, s)));
+      // Le râtelier se repeint nu, puis on y pend ce qu'il y a vraiment.
+      if (s.outils) return regrouper(cle, [...creerMeuble(s.type, 0, 0, s.angle, s), ...garnirRatelier(s.outils, { graine: s.graine }).map((o) => placer(o, 0, 0, s.angle))]);
       return regrouper(cle, creerMeuble(s.type, 0, 0, s.angle, s), { pas: s.type === 'baquet' ? 0.9 : PAS_FLAMME });
     case 'exterieur':
       return { ...regrouper(cle, creerExterieur(s.type, 0, 0, s.angle, s)), heure: s.heure, climat: s.climat };
@@ -402,7 +408,7 @@ function preparer(cle: string, s: Sujet): Contenu {
       return { ...fixer(regrouper(cle, [creerBattant(s.cloture, s.modele, s.a, s.b, s.etat)], { boite: agrandir(boite([s.a, s.b]), l) })), climat: s.climat };
     }
     case 'maison':
-      return contenuMaison(s.plan, s.puissances, s.climat, cle.includes('~') ? cle.slice(cle.lastIndexOf('~')) : '', s.etats);
+      return contenuMaison(s.plan, s.puissances, s.climat, cle.includes('~') ? cle.slice(cle.lastIndexOf('~')) : '', s.etats, s.toitUse);
     case 'murs':
       return contenuMurs(s.plan, s.etats);
     case 'battant':
@@ -434,6 +440,12 @@ function preparer(cle: string, s: Sujet): Contenu {
     case 'cheminee': {
       const o: ObjetScene = { couche: 'toit', dessiner: (ctx, env) => dessinerCheminee(ctx, env, { x: 0, y: 0 }, 0, s.graine) };
       return regrouper(cle, [placer(o, 0, 0, s.angle)], { boite: { x0: -0.85, y0: -0.85, x1: 0.85, y1: 0.85 } });
+    }
+    case 'feu_toit': {
+      const o = creerFeuDeToit(s.plan, { force: s.force });
+      if (!o) return regrouper(cle, []);
+      const { x, y } = o.ou;
+      return { ...regrouper(cle, [o]), groupes: [{ cle: `${cle}/0`, objets: [o], boite: { x0: x - 3.9, y0: y - 3.9, x1: x + 3.9, y1: y + 3.9 }, pas: PERIODE_FEU / PHASES_FUMEE, phases: PHASES_FUMEE, palierMax: 64, nuit: s.force > 0 }] };
     }
     case 'fumee': {
       const o: ObjetScene = { couche: 'toit', dessiner: (ctx, env) => dessinerFumee(ctx, env, { x: 0, y: 0 }, s.graine) };
@@ -654,7 +666,7 @@ const cleFamille = (s: SujetDeFamille): string => `${s.genre[0]}|${s.type}|${s.m
  */
 function placesDeFamille(s: Sujet): readonly Boite[] | null {
   // Par terre, un objet n'a plus la place des siens.
-  if (('decroche' in s && s.decroche) || ('portails' in s && s.portails)) return null;
+  if (('decroche' in s && s.decroche) || ('portails' in s && s.portails) || ('couche' in s && s.couche)) return null;
   if ((s.genre !== 'exterieur' && s.genre !== 'trace' && s.genre !== 'meuble') || (s.genre === 'meuble' && (s.l || s.h))) return null;
   const f = FAMILLES[cleFamille(s)];
   if (!f) return null;
@@ -802,6 +814,7 @@ let gues: readonly Gue[] = [];
 /** Donne à l'atelier la carte dont il peindra les tuiles. Elle voyage une seule fois. */
 export function poserCarte(c: Carte, g: readonly Gue[] = []): void {
   carte = c;
+  recues = null;
   gues = g;
 }
 
@@ -861,6 +874,10 @@ function peindreIlotDeLoin(ctx: CanvasRenderingContext2D, i: Ilot, env: Env, e: 
   }
 }
 
+/** Chaque tuile apporte sa copie ; garder la première évite de tout relire pour les suivantes. */
+let recues: Fouilles | null = null;
+const fouillesRecues = (f: Fouilles): Fouilles => (recues?.no === f.no ? recues : (recues = f));
+
 function peindreTuile(d: Extract<Demande, { type: 'tuile' | 'voile' }>): ImageFaite[] {
   if (!carte) throw new Error('Tuile demandée avant la carte.');
   const e = d.niveau;
@@ -871,9 +888,8 @@ function peindreTuile(d: Extract<Demande, { type: 'tuile' | 'voile' }>): ImageFa
   if (d.type === 'voile') dessinerBrouillard(ctx, d.decouvert, x, y, n / e, n / e, { echelle: e, graine: carte.graine });
   else {
     const options = { echelle: e, climat: d.climat ?? ETE, simplifie: d.famille === 'ancien' };
-    dessinerTerrain(ctx, carte, x, y, n / e, n / e, options);
     // La clé d'une tuile dit son étape de l'année : crue, glace et neige du gué y sont toujours celles du climat peint.
-    dessinerGues(ctx, carte, gues, x, y, n / e, n / e, options);
+    peindreTerrain(ctx, carte, gues, x, y, n / e, n / e, options, d.fouilles ? fouillesRecues(d.fouilles) : null);
   }
   if (d.type === 'tuile' && d.ilots) {
     ctx.setTransform(e, 0, 0, e, -x * e, -y * e);

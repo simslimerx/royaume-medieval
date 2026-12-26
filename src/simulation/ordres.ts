@@ -6,6 +6,7 @@ import { placeDuClient } from './commerce';
 import { consigneDe, lacher, lecture } from './avis';
 import { babillardDe, embaucher } from './embauche';
 import { SOMMEIL } from './donnees/besoins';
+import { beteDeTrait } from './attelage';
 import { outilLibre } from './outils';
 import { TRAVAUX } from './donnees/travaux';
 import { VOIX } from './donnees/vocations';
@@ -13,7 +14,7 @@ import { voieLibre } from './grille';
 import { type Monde, RIEN, grille, quantite } from './monde';
 import { phraseSansPlace, placePour, stockDe } from './stocks';
 import { type Designation, ajouterTache, preparer } from './designation';
-import { type Travail, choisirTravail, estInaccessible, estTransport, horsSaison, lePlusUtile, outilDe, raisonBlocage, repondA, reservePour, tousLesTravaux, travailDe } from './travaux';
+import { type Travail, choisirTravail, estInaccessible, estTransport, horsSaison, lePlusUtile, outilDe, raisonBlocage, repondA, reservePour, tousLesTravaux, travailDe, TOUT_RANGER, tasARanger } from './travaux';
 
 /**
  * Entendre et suivre les ordres. La hiérarchie de chacun :
@@ -72,6 +73,16 @@ export function etapeOrdre(m: Monde, p: Personne, o: Ordre, manger: () => Activi
       return suivi && but && Math.hypot(but.x - q.x, but.y - q.y) < 6 ? p.activite : { genre: 'se_deplacer', etape: 'aller', lieu: { x: q.x, y: q.y, portee: 3 }, ordre: o.id };
     }
     case 'travailler': {
+      if (o.quoi) {
+        if (suivi && p.activite.genre === 'conduire') return p.activite;
+        const b = beteDeTrait(m, p, o.quoi, o.charrette, o.lieu);
+        return 'raison' in b ? b : { genre: 'conduire', etape: 'aller', quoi: o.quoi, ...(o.lieu && { lieu: { ...o.lieu, portee: 1 } }), ...(o.vers !== undefined && { vers: o.vers }), attele: { ...b, avec: 'charrette' }, ordre: o.id };
+      }
+      if (o.cle === TOUT_RANGER) {
+        if (suivi && p.activite.genre === 'porter') return p.activite;
+        const tas = tasARanger(m, p);
+        return tas ? { ...debuter(tas), ordre: o.id } : 'fini';
+      }
       const id = o.cle!.slice(2);
       const parcelle = o.cle![0] === 'p' ? m.sim.parcelles.find((x) => x.id === id) : undefined;
       if (o.cle![0] === 'p' && parcelle?.phase !== o.phase) return 'fini';

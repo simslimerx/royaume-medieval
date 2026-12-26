@@ -17,7 +17,7 @@ import { MINUTES_JOUR, type Monde, ouvrir } from './monde';
 import { type Berge, bergeSous, blocageDePeche, passerPeche, pecher, preparerPeche, refusDePecher, recetteTenue, travailDePeche, trouverBerge } from './peche';
 import { blocageDeCollet, bonnePlace, colletPres, passerCollets, preparerCollet, tendre, travailDeCollet } from './pieges';
 import { type Travail, habilete, raisonBlocage, travailDe } from './travaux';
-import { type AReparer, type VueTempete, type VueToit, aReparer as reparations, blocageDeReparation, degatsDe, etatToit as toitDe, passerUsure, preparerReparation, reparer, tempeteDe, travailDeReparation } from './usure';
+import { type AReparer, type VueTempete, type VueToit, aReparer as reparations, blocageDeReparation, degatsDe, etatToit as toitDe, feuDeToitDe, type VueFeuDeToit, passerUsure, preparerReparation, reparer, tempeteDe, travailDeReparation } from './usure';
 
 /** Le lien entre les tâches et la pêche, les collets, les réparations ; et tout ce que l'écran en lit. */
 
@@ -102,8 +102,11 @@ export function alertesNature(m: Monde): Alerte[] {
   if (!m.sim.usure) return res;
   const t = tempeteDe(m);
   if (t) res.push({ id: 'tempete', niveau: t.phase === 'en_cours' ? 'attention' : 'info', phrase: t.phrase });
+  const feu = feuDeToitDe(m);
+  if (feu) res.push({ id: 'feu_de_toit', niveau: feu.eteint ? 'info' : 'attention', phrase: feu.phrase, ou: feu.ou });
   for (const r of reparations(m)) {
-    if (!r.presse || r.tacheId !== undefined) continue;
+    // Pendant qu'on l'éteint, on ne parle pas encore de réparer.
+    if (!r.presse || r.tacheId !== undefined || (feu && !feu.eteint && r.maisonId === feu.maisonId)) continue;
     const quoi = r.raison ? r.raison.charAt(0).toLowerCase() + r.raison.slice(1) : r.genre === 'toit' ? 'quelques heures suffisent pour le remettre à neuf.' : r.traceId !== undefined ? 'redresse-la.' : 'redresse-le.';
     res.push({ id: `reparer:${r.id}`, niveau: r.genre === 'toit' && r.etat < ENTRETIEN.gene ? 'attention' : 'info', phrase: `${r.phrase.slice(0, -1)} : ${quoi}`, ou: r.ou });
   }
@@ -168,5 +171,7 @@ export const etatToit = (etat: EtatJeu, maisonId: string): VueToit | null => ((m
 export const aReparer = (etat: EtatJeu): AReparer[] => ((m) => (m ? reparations(m) : []))(lire(etat));
 export const degats = (etat: EtatJeu) => ((m) => (m ? degatsDe(m) : []))(lire(etat));
 export const tempete = (etat: EtatJeu): VueTempete | null => ((m) => m && tempeteDe(m))(lire(etat));
+/** Un petit feu dans un toit, tant qu'on l'éteint et quelques heures après. `part` glisse entre deux minutes. */
+export const feuDeToit = (etat: EtatJeu): VueFeuDeToit | null => ((m) => m && feuDeToitDe(m, (etat.horloge.heure * 60 + 1e-6) % 1))(lire(etat));
 /** Une clôture légère qui penche, 0..1 (1 : bien droite). 1 aussi quand le réglage est éteint. */
 export const etatCloture = (etat: EtatJeu, traceId: string): number => etat.simulation?.usure?.clotures.find((c) => c.id === traceId)?.etat ?? 1;

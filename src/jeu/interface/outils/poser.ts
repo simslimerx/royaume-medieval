@@ -1,3 +1,5 @@
+import { demeureSous } from '../mine';
+import { meublerDemeure } from '../lectures';
 import { ficheExterieur } from '../../../donnees/exterieur';
 import { MEUBLES } from '../../../donnees/meubles';
 import {
@@ -59,7 +61,7 @@ function essai(s: Session, base: EtatJeu, m: Posable, p: Vec): Essai | null {
     case 'meuble': {
       const a = aimanterMeuble(base, m, p, m.angle ?? 0, { aimant: s.aimant, distance: 0.4 });
       const t = tailleMeuble(m);
-      return { r: poserMeuble(base, { type: m.type, modele: m.modele, point: a.point, angle: a.angle }), aimants: a.aimants, fantomes: [cadreMeuble(p, t.l, t.h, a.angle)] };
+      return { r: meubler(base, { type: m.type, modele: m.modele, point: a.point, angle: a.angle }), aimants: a.aimants, fantomes: [cadreMeuble(p, t.l, t.h, a.angle)] };
     }
     case 'exterieur': {
       const f = ficheExterieur(m.type);
@@ -80,6 +82,11 @@ function essai(s: Session, base: EtatJeu, m: Posable, p: Vec): Essai | null {
       return { r: poserPlan(base, planComplet(s, m.plan), { x: p.x + d.x, y: p.y + d.y }), aimants, fantomes: c };
     }
   }
+}
+
+/** Une demeure creusée dans la roche se meuble comme une maison, mais ce sont ses propres règles qui le disent. */
+function meubler(base: EtatJeu, x: Parameters<typeof poserMeuble>[1]): ReturnType<typeof poserMeuble> {
+  return demeureSous(base, x.point) ? meublerDemeure(base, x) : poserMeuble(base, x);
 }
 
 function poseur(s: Session, m: Posable): Suivi {

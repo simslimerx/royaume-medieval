@@ -98,7 +98,7 @@ describe('G3 : deux doigts sur une chose choisie', () => {
 
 it('G5 : porte, encore une porte, fenêtre, puis Terminer, sans détour', () => {
   const t = avecPiece();
-  appuyer(t.s, 'porte');
+  t.s.prendre({ genre: 'ouverture', type: 'porte', style: t.s.styles.porte });
   t.toucher(7.2, 11);
   t.toucher(9.8, 11);
   appuyer(t.s, 'fenetre');
@@ -106,9 +106,7 @@ it('G5 : porte, encore une porte, fenêtre, puis Terminer, sans détour', () => 
   expect(t.s.partie.etat.maisons[0]!.ouvertures.map((o) => o.type)).toEqual(['porte', 'porte', 'fenetre']);
   appuyer(t.s, 'terminer');
   expect(t.s.selection.cible?.genre).toBe('ouverture');
-  expect(boutons(t.s)).toEqual(expect.arrayContaining(['porte', 'fenetre']));
-  appuyer(t.s, 'porte');
-  expect(t.s.main).toMatchObject({ genre: 'ouverture', type: 'porte' });
+  expect(boutons(t.s)).toEqual(['ouverture', 'supprimer']);
 });
 
 describe('M4 : une phrase à la fois', () => {
@@ -214,7 +212,7 @@ describe('second passage', () => {
 
   it('une porte neuve a un modèle, et la suivante reprend le dernier choisi', () => {
     const t = avecPiece();
-    appuyer(t.s, 'porte');
+    t.s.prendre({ genre: 'ouverture', type: 'porte', style: t.s.styles.porte });
     t.toucher(8, 11);
     expect(t.s.partie.etat.maisons[0]!.ouvertures[0]!.style).toBe('porte_planches');
   });

@@ -50,7 +50,7 @@ describe('la page Royaume', () => {
     expect(v.manques.map((m) => m.id)).toEqual(['lits']);
     expect(v.ouvrages).toEqual([]);
     expect(v.logements).toEqual([]);
-    expect(v.rangements.map((r) => r.nom)).toEqual(['Baluchon']);
+    expect(v.rangements.map((r) => r.nom)).toEqual(['Sac du départ']);
   });
 
   it('reprend chaque alerte, une seule fois, à sa place', () => {

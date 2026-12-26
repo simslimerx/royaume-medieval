@@ -39,6 +39,9 @@ export const COFFRE: readonly (readonly [IdRessource, number])[] = [
   ['outils', 2], ['clous', 12], ['graines_plants', 12], ['pain', 16], ['sel', 6], ['fer', 4], ['tissu', 4], ['poterie', 3], ['planches', 20], ['bougies', 8], ['fromage', 5], ['charbon', 10],
 ];
 
+/** Avec les vrais outils : à chaque passage, un outil de fer, du métal et le charbon qu'il faut pour le forger, en plus de `sortes` autres choses. */
+export const COFFRE_METAL: readonly (readonly [IdRessource, number])[] = [['outils', 1], ['fer', 4], ['cuivre', 4], ['etain', 2], ['charbon', 6]];
+
 /** Ranger, vendre et acheter des meubles (`activerMobilier`). */
 export const MOBILIER = {
   /** Un meuble rangé prend sa place au sol ; un toit en garde tant de mètres carrés, par mètre carré couvert. */

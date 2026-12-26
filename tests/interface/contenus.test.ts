@@ -31,7 +31,7 @@ describe('nouveaux contenus dans les tiroirs', () => {
   it('chaque objet du dehors a son onglet, ruches, serres et réserves à part', () => {
     const rayon = (titre: string): string[] => entrees.filter((e) => RAYONS_JARDIN.find((r) => r.titre === titre)!.prend(e)).map((e) => e.id).sort();
     expect(rayon('Ruches et serres')).toEqual(['grande_serre', 'petite_serre', 'ruche_paille', 'ruche_tronc', 'rucher_planches']);
-    expect(rayon('Réserves')).toEqual(['bucher', 'grenier_pilotis', 'meule_foin', 'tas_pierres', 'tas_sable']);
+    expect(rayon('Réserves')).toEqual(['bucher', 'fumoir', 'grenier_pilotis', 'meule_foin', 'tas_pierres', 'tas_sable']);
     for (const e of entrees.filter((x) => x.source === 'exterieur' || x.source === 'mobilier')) expect(RAYONS_JARDIN.some((r) => r.prend(e)), e.id).toBe(!estRoute(e.id));
     expect(rayon('Mobilier urbain')).not.toContain('bucher');
     expect([RAYONS_JARDIN[0]!.titre, rayon('Abris'), rayon('Mobilier urbain').includes('hutte_branches')]).toEqual(['Abris', ['hutte_branches'], false]);

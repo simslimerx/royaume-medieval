@@ -25,6 +25,15 @@ export interface Cran {
   donne?: IdRessource;
   icone: NomIcone;
   avancement?: number;
+  /** Une culture : sa vignette remplace l'icône ; `saisons` : quand elle se sème. */
+  culture?: LigneFiche['culture'];
+  saisons?: LigneFiche['saisons'];
+  dessin?: LigneFiche['dessin'];
+  petit?: string;
+  choisie?: true;
+  pale?: true;
+  /** Ouvre un autre petit menu. */
+  vers?: LigneFiche['vers'];
   /** Où il est : une ligne à lui, la rangée des gestes simples, ou le titre. */
   ou: 'ligne' | 'geste' | 'titre';
 }
@@ -33,29 +42,40 @@ const fixe = (c: Fixe): Cran => ({ ...c, bref: c.nom, note: '', detail: '', sort
 /** Ce que l'on peut faire sans donner d'ordre : lire, modifier, renoncer. */
 const DETAILS = fixe({ id: '+details', nom: 'Détails', icone: 'loupe', ou: 'titre' });
 const MODIFIER = fixe({ id: '+modifier', nom: 'Modifier', icone: 'construire', ou: 'geste' });
+const RETOUR = fixe({ id: '+retour', nom: 'Revenir', icone: 'retour', ou: 'titre' });
 const ANNULER = fixe({ id: '+annuler', nom: 'Fermer', icone: 'croix', ou: 'titre' });
 const ICONES: Readonly<Record<string, NomIcone>> = {
-  afficher: 'plume', aller: 'lieux', arreter: 'croix', avis: 'plume', batir: 'construire', champ: 'jardin', chauffer: 'soleil', commerce: 'commerce', conditions: 'commerce', couper: 'agir', culture: 'ble', debroussailler: 'serpe', devant: 'vite',
+  abandonner: 'supprimer', battant: 'porte', barrer: 'barrer', afficher: 'plume', aller: 'lieux', arreter: 'croix', avis: 'plume', batir: 'construire', champ: 'jardin', chauffer: 'soleil', commerce: 'commerce', conditions: 'commerce', couper: 'agir', culture: 'ble', debroussailler: 'serpe', devant: 'vite',
+  araire: 'charrue', 'attelage-seul': 'lien', 'bete-abri': 'toit', 'bete-attacher': 'lien', 'bete-foin': 'foin', charger: 'monter', 'charger-la': 'monter', conduire: 'charrette', 'conduire-ici': 'charrette', creuser: 'pelle', decharger: 'reserve', 'decharger-ici': 'descendre', effacer: 'gomme', forces: 'eclair', guerison: 'ajouter',
+  'pinceau-creuser': 'pelle', 'pinceau-remblayer': 'combler', remblayer: 'combler', 'roche-carriere': 'carriere', 'roche-galerie': 'galerie', 'roche-prospecter': 'pioche', 'roche-salle': 'maison', ventre: 'foin',
+  feu: 'soleil', 'etat-toit': 'toit', reparer: 'marteau', trousse: 'marteau',
+  arroser: 'arrosoir', changer: 'jardin', chef: 'moi', conserver: 'soleil', cuisiner: 'marmite', cuisinier: 'toque', eau: 'goutte', mijote: 'marmite', plat: 'marmite', pret: 'marmite', ranger: 'reserve',
   dormir: 'lune', engager: 'valider', garnir: 'ajouter', ici: 'lieux', lit: 'meubler', maison: 'maison', manger: 'ble', marchand: 'commerce', montrer: 'agir', payer: 'commerce', prevenir: 'lieux', priorite: 'vite', renvoyer: 'accueil', risque: 'jardin',
   salaire: 'commerce', 'sol-reste': 'sol', supprimer: 'supprimer', toit: 'toit', travaux: 'heure', venir: 'moi', 'voir-avis': 'catalogue',
 };
 const POSTES: Readonly<Record<string, NomIcone>> = { sol: 'sol', mur: 'mur', cloison: 'mur', toit: 'toit', porte: 'porte', fenetre: 'fenetre' };
-const iconeDe = (id: string): NomIcone => ICONES[id] ?? (id.startsWith('autre-') ? POSTES[id.split('-')[1]!] : undefined) ?? 'agir';
+const iconeDe = (id: string): NomIcone => ICONES[id] ?? (id.startsWith('lecon-') ? 'plume' : undefined) ?? (/^(plat|chef)-/.test(id) ? (id === 'plat-libre' ? 'toque' : id === 'chef-personne' ? 'croix' : ICONES[id.split('-')[0]!]) : undefined) ?? (id.startsWith('autre-') ? POSTES[id.split('-')[1]!] : undefined) ?? 'agir';
 /** Les gestes sans travail : ils tiennent côte à côte. */
 const GESTES: Readonly<Record<string, string>> = { ici: 'Aller', aller: 'Aller', venir: 'Viens', toit: '' };
 const BREFS: Readonly<Record<string, string>> = {
+  abandonner: 'Abandonner', battant: 'Ouvrir, fermer',
+  'attelage-seul': 'Au piquet', araire: 'Un araire', 'bete-abri': 'À l’abri', 'bete-attacher': 'Attacher ailleurs', 'bete-foin': 'Mener au foin', charger: 'Charger ici', 'charger-la': 'Aller charger', conduire: 'Conduire', 'conduire-ici': 'La charrette ici', decharger: 'Tout rentrer', 'decharger-ici': 'Décharger ici',
+  effacer: 'Effacer', 'roche-carriere': 'Carrière', 'roche-galerie': 'Mine', 'roche-prospecter': 'Sonder', 'roche-salle': 'Demeure',
+  reparer: 'Réparer', 'etat-toit': 'Le toit', trousse: 'La trousse',
+  arroser: 'Arroser', changer: 'Changer', cuisiner: 'Cuisiner', cuisinier: 'Cuisinier', plat: 'Plat du jour', ranger: 'Tout ranger',
   priorite: 'Priorité', garnir: 'Du bois', chauffer: 'Se chauffer', maison: 'Ma maison', lit: 'Le lit', conditions: 'Salaire', montrer: 'Un travail', travaux: 'Chaque jour', salaire: 'Salaire', renvoyer: 'Renvoyer', prevenir: 'Le prévenir', payer: 'Le payer',
   engager: 'L’engager', avis: 'Un avis', afficher: 'Clouer', devant: 'D’abord', risque: 'Semer', supprimer: 'Enlever', marchand: 'Aller le voir', commerce: 'Échanger', 'sol-reste': 'Sol mêlé', batir: 'Y travailler',
 };
 /** « Ramasser des branches » → « Branches » ; « Bêcher ce champ » → « Bêcher ». */
 function abreger(id: string, nom: string): string {
   if (BREFS[id]) return BREFS[id];
+  if (/^(plat|chef|semer|outil|la|forger|lecon|collet|charge)-|^(collet|tailler|pecher)$/.test(id)) return nom;
   const n = nom.replace(/^(?:Ramasser|Déterrer|Prendre|Y mettre|Mettre) (?:des |du |de la |de l’|de l'|les |le |la |un |une )?/, '').replace(/ (?:pour|ce|cette|la|le|les) .*/, '');
   return n.charAt(0).toUpperCase() + n.slice(1);
 }
 /** Pourquoi c'est refusé, en un mot ou deux ; la phrase entière se dit quand on le touche. */
 const REFUS: readonly [RegExp, string][] = [
-  [/dans (\d+) jours?/, 'Dans $1 j'], [/saison/, 'Hors saison'], [/pas faim/, 'Pas faim'], [/pas sommeil|besoin de dormir/, 'Pas sommeil'], [/déjà tout le bois/, 'Plein'], [/plus de bois/, 'Sans bois'], [/faut une? ([\p{L}]+)/u, 'Faut $1'], [/outil/, 'Sans outil'], [/[Tt]rop tard/, 'Trop tard'], [/\b(?:loger|toit|lit)\b/, 'Sans lit'],
+  [/pas de poisson/, 'Sans poisson'], [/osier/, 'Sans osier'], [/dans (\d+) jours?/, 'Dans $1 j'], [/saison/, 'Hors saison'], [/pas faim/, 'Pas faim'], [/pas sommeil|besoin de dormir/, 'Pas sommeil'], [/déjà tout le bois/, 'Plein'], [/plus de bois/, 'Sans bois'], [/faut une? ([\p{L}]+)/u, 'Faut $1'], [/outil/, 'Sans outil'], [/[Tt]rop tard/, 'Trop tard'], [/\b(?:loger|toit|lit)\b/, 'Sans lit'],
 ];
 function dirRefus(raison: string): string {
   for (const [r, mot] of REFUS) {
@@ -147,6 +167,7 @@ export class Roulette {
     this.ancre = null;
     this.index = 0;
     if (!this.lire()) return false;
+    this.index = Math.max(0, this.crans_.findIndex((c) => c.choisie));
     this.ancre = ecran;
     this.defil = 0;
     this.bord = 0;
@@ -168,17 +189,17 @@ export class Roulette {
     // Pour quelqu'un, ce qu'il fait ; pour une chose, où elle en est, en un nombre : le reste se lit dans « Détails ».
     this.sous = f.details !== undefined && f.infos?.[0] ? f.infos.map((i) => [i.texte, i.etat].filter(Boolean).join(' : ')).join(' · ').replace(/^(?:Paysan|Paysanne)\. /, '') : f.note && f.note !== PAUSE ? f.note : '';
     this.marque = f.note === PAUSE ? 'En pause' : f.avance ? avancer(f.avance) : '';
-    const crans = f.lignes.map(({ id, nom, court, detail, sorte, bouton, donne, avancement }): Cran => {
+    const crans = f.lignes.map(({ id, nom, court, detail, sorte, bouton, donne, avancement, culture, saisons, petit, choisie, pale, vers, dessin }): Cran => {
       const arret = sorte === 'demandee' && bouton === 'Arrêter';
       const geste = GESTES[id];
       return {
-        id, detail, sorte, icone: iconeDe(id), ...(donne && { donne }), ...(avancement !== undefined && { avancement }), ou: geste === undefined ? 'ligne' : 'geste',
+        id, detail, sorte, ...(culture && { culture }), ...(dessin && { dessin }), ...(saisons && { saisons }), ...(petit && { petit }), ...(choisie && { choisie }), ...(pale && { pale }), ...(vers && { vers }), icone: iconeDe(id), ...(donne && { donne }), ...(avancement !== undefined && { avancement }), ou: geste === undefined ? 'ligne' : 'geste',
         nom: arret ? `Arrêter : ${nom.charAt(0).toLowerCase()}${nom.slice(1).replace(/ (pour|quand|ce|cette) .*/, '')}` : nom,
         bref: arret ? 'Arrêter' : id === 'toit' ? (/^Refermer/.test(nom) ? 'Fermer' : 'Dedans') : geste || abreger(id, nom),
-        note: arret ? (avancement === undefined ? '' : `${Math.floor(avancement * 100 + 1e-6)} %`) : sorte === 'refusee' ? dirRefus(detail) : (court ?? ''),
+        note: arret ? (avancement === undefined ? '' : `${Math.floor(avancement * 100 + 1e-6)} %`) : sorte === 'refusee' ? (court ?? dirRefus(detail)) : (court ?? ''),
       };
     });
-    this.crans_ = [...crans.filter((c) => c.ou === 'ligne'), ...crans.filter((c) => c.ou === 'geste'), ...(this.modifiable ? [MODIFIER] : []), ...(lire ? [DETAILS] : []), ANNULER];
+    this.crans_ = [...crans.filter((c) => c.ou === 'ligne'), ...crans.filter((c) => c.ou === 'geste'), ...(this.modifiable ? [MODIFIER] : []), ...(lire ? [DETAILS] : []), ...(this.s.recolte.peutReculer ? [RETOUR] : []), ANNULER];
     // Pas la place au bout du titre : cela passe dessous, plutôt que de couper le nom.
     const serre = this.mesurer(this.titre) * 1.14 + ENTRE + this.mesurer(this.marque, true) + 14 + this.crans_.filter((c) => c.ou === 'titre').length * BOUTON_TITRE > LARGEUR.max;
     if (serre && this.marque && !this.sous) [this.sous, this.marque] = [this.marque, ''];
@@ -195,7 +216,7 @@ export class Roulette {
     const z = this.s.camera.zone;
     const borner = (v: number, bas: number, haut: number): number => Math.max(bas, Math.min(Math.max(bas, haut), v));
     const [lignes_, gestes_, titre_] = (['ligne', 'geste', 'titre'] as const).map((ou) => this.crans_.filter((c) => c.ou === ou)) as [Cran[], Cran[], Cran[]];
-    const voulue = Math.max(this.sous ? this.mesurer(this.sous, true) + 16 + titre_.length * BOUTON_TITRE : 0, this.mesurer(this.titre) * 1.14 + (this.marque ? this.mesurer(this.marque, true) + ENTRE : 0) + 14 + titre_.length * BOUTON_TITRE, gestes_.length * 58, ...lignes_.map((c) => this.mesurer(c.bref) + AUTOUR + (c.note ? ENTRE + this.mesurer(c.note, true) : 0)));
+    const voulue = Math.max(this.sous ? this.mesurer(this.sous, true) + 16 + titre_.length * BOUTON_TITRE : 0, this.mesurer(this.titre) * 1.14 + (this.marque ? this.mesurer(this.marque, true) + ENTRE : 0) + 14 + titre_.length * BOUTON_TITRE, gestes_.length * 58, ...lignes_.map((c) => Math.max(this.mesurer(c.bref), c.petit ? this.mesurer(c.petit, true) : 0) + AUTOUR + (c.saisons ? 62 : 0) + (c.culture || c.dessin ? 8 : 0) + (c.vers ? 10 : 0) + (c.note ? ENTRE + this.mesurer(c.note, true) : 0)));
     const l = Math.min(Math.ceil(borner(voulue, LARGEUR.min, LARGEUR.max)), z.x1 - z.x0 - 12);
     const tete = TETE.titre + (this.sous ? TETE.sous : 0);
     const gestes = gestes_.length ? GESTE : 0;
@@ -307,6 +328,12 @@ export class Roulette {
     const { ancre, s } = this;
     this.fermer();
     if (!c || !ancre || c.id === ANNULER.id) return;
+    if (c.id === RETOUR.id || c.vers) {
+      if (c.vers) s.recolte.entrer(c.vers);
+      else s.recolte.reculer();
+      return void this.ouvrir(ancre, false, false);
+    }
+    if (c.sorte === 'etat') return s.avis(c.detail, 'info', true);
     if (c.id === DETAILS.id) return s.recolte.detailler();
     if (c.id === MODIFIER.id) return void s.modifier(ancre);
     if (c.sorte === 'refusee') {

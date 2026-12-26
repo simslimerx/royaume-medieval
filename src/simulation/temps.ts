@@ -22,6 +22,7 @@ import { accorderRoche } from './montagne';
 import { couler } from './terrassement';
 import { passerNature } from './nature';
 import { accorderOutils } from './outils';
+import { tenirLecons } from './lecons';
 import { accorderOuvrages, ouvragesEnSuspens } from './ouvrages';
 
 /** Le temps qui passe. */
@@ -59,6 +60,7 @@ function unPas(m: Monde): void {
   m.sim.pas++;
   m.budget = BUDGET_PAS;
   accorderOutils(m);
+  tenirLecons(m);
   const avant = m.etat;
   const partis = new Set<string>();
   for (let i = 0; i < m.sim.personnes.length; i++) if (!vivre(m, i)) partis.add(m.sim.personnes[i]!.id);

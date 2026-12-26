@@ -94,7 +94,7 @@ export function poserASol(m: Monde, r: IdRessource, q: number, x: number, y: num
   ({ x, y } = placeDuTas(m, { x, y }));
   let reste = q;
   while (reste > RIEN) {
-    const tas = m.sim.stocks.filter((s) => s.genre === 'sol' && !s.baluchon).map((s) => ({ s, d: Math.hypot(s.x - x, s.y - y) })).filter((t) => t.d < TAS.loin).sort((a, b) => a.d - b.d);
+    const tas = m.sim.stocks.filter((s) => s.genre === 'sol' && !s.baluchon && !s.charrette).map((s) => ({ s, d: Math.hypot(s.x - x, s.y - y) })).filter((t) => t.d < TAS.loin).sort((a, b) => a.d - b.d);
     const ici = tas[0] && tas[0].d < TAS.meme;
     // Un tas plein a commencé la rangée : les suivants en font partie.
     const ouvert = ici ? tas.find((t) => tenir(reste, placeSurTas(t.s, r)) > RIEN && (t === tas[0] || memeCote(m, t.s, x, y)))?.s : undefined;
@@ -159,13 +159,13 @@ export const rationsDe = (c: Contenu, feu: boolean): number => entrees(c).reduce
 /** Un tas voisin où finir de se charger : le plus proche qui a de la même chose. */
 export function tasVoisin(m: Monde, de: Stock, r: IdRessource): Stock | undefined {
   return m.sim.stocks
-    .filter((s) => s.id !== de.id && s.genre === 'sol' && !s.baluchon && quantite(s.contenu, r) > RIEN && Math.hypot(s.x - de.x, s.y - de.y) <= TAS.loin && memeCote(m, s, de.x, de.y))
+    .filter((s) => s.id !== de.id && s.genre === 'sol' && !s.baluchon && !s.charrette && quantite(s.contenu, r) > RIEN && Math.hypot(s.x - de.x, s.y - de.y) <= TAS.loin && memeCote(m, s, de.x, de.y))
     .sort((a, b) => Math.hypot(a.x - de.x, a.y - de.y) - Math.hypot(b.x - de.x, b.y - de.y))[0];
 }
 /** Une fois par jour : ce qui reste à terre se gâte un peu, sauf dans le baluchon. */
 export function gater(m: Monde): void {
   for (const s of [...m.sim.stocks]) {
-    if (s.genre !== 'sol' || s.baluchon) continue;
+    if (s.genre !== 'sol' || s.baluchon || s.charrette) continue;
     let { contenu } = s;
     for (const [r, q] of entrees(s.contenu)) {
       if (!FRAGILES.includes(r) && !estNourriture(r)) continue;

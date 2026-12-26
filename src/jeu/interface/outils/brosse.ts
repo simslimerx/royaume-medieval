@@ -2,6 +2,7 @@ import { SOLS } from '../../../donnees/materiaux';
 import { type Case, type DevisSol, PINCEAUX_SOL, RAISONS_PONT, RAISONS_SOL, type ResultatDetaille, casesPinceauSol, devisSol, gommerSol, peindreSol, remplirSol, solPeintEn } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
 import { COTE_DALLE, type EtatJeu } from '../../contrat';
+import { ponter } from '../creux';
 import { champsSous } from '../lectures';
 import type { Session } from '../session';
 import type { GesteOutil } from './types';
@@ -93,7 +94,9 @@ export class Brosse {
   resultat(): ResultatDetaille | null {
     const { base } = this;
     if (!base) return null;
-    return this.mode === 'gommer' ? gommerSol(base, this.cases.values()) : peindreSol(base, this.cases.values(), this.sol, this.options);
+    const pont = this.mode === 'peindre' && this.trait.length > 1 ? ponter(base, this.trait[0]!, this.trait.at(-1)!, this.sol, this.largeur) : null;
+    if (pont && !pont.ok) return pont;
+    return this.mode === 'gommer' ? gommerSol(base, this.cases.values()) : peindreSol(pont?.etat ?? base, this.cases.values(), this.sol, this.options);
   }
   /** Le trait est entré dans la partie : il reste montré. */
   laisser(etat: EtatJeu, cases: readonly Case[], t: number): void {

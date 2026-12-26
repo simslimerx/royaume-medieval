@@ -534,4 +534,8 @@ export const FAMILLES: Readonly<Record<string, Famille>> = {
   'm|aiguiere_argent|1': {places: [[-0.64, -0.49, 0.64, 0.49]], habitudes: [[1, 1, 1]]},
   'm|nef_or|0': {places: [[-0.85, -0.6, 0.85, 0.6]], habitudes: [[1, 1, 1]]},
   'm|nef_or|1': {places: [[-0.85, -0.6, 0.85, 0.6]], habitudes: [[1, 1, 1]]},
+  'm|enclume|0': {places: [[-0.48, -0.43, 0.48, 0.43]], habitudes: [[0, 1, 1]]},
+  'm|enclume|1': {places: [[-0.48, -0.43, 0.48, 0.43]], habitudes: [[0, 1, 1]]},
+  'm|soufflet_forge|0': {places: [[-0.54, -0.84, 0.54, 0.89]], habitudes: [[0, 1, 1]]},
+  'm|soufflet_forge|1': {places: [[-0.54, -0.84, 0.54, 0.89]], habitudes: [[0, 1, 1]]},
 };

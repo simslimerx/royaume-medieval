@@ -151,6 +151,27 @@ describe('une chose posée ou plantée sur lui', () => {
     }
     expect(vus).toBeGreaterThan(0);
   });
+  it('au plus près, dans un couloir étroit fermé par deux lits : il ne finit pas collé au mur', () => {
+    const { e: e0, p } = neuve();
+    let e = mur(mur(poser(e0, p(15.92312, 9.42503)), p(15.5, 7), p(15.5, 13)), p(16.12855, 6.36485), p(16.12855, 12.36485));
+    e = ok(M.poserMeuble(e, { type: 'baldaquin_dore', point: p(17.5938, 10), angle: 1.06877 })).etat;
+    e = ok(M.poserMeuble(e, { type: 'paillasse', point: p(17.04366, 9.45252), angle: 1.61032 })).etat;
+    sain(e, 'avant');
+    const r = aller(e, p(13.38665, 3.65454));
+    expect(r.atteint).toBe(false);
+    sain(r.e);
+    // Rien ne le déplace d'un coup la minute d'après.
+    expect(dist(lui(minute(r.e)), r.arrivee)).toBeLessThan(1e-9);
+  });
+  it('entre un babillard et un bac à fleurs : il ne finit pas dans le bac', () => {
+    const { e: e0, p } = neuve();
+    let e = ok(M.poserExterieur(poser(e0, p(17.57955, 26.88728)), { type: 'babillard', point: p(19.31413, 24.30852), angle: 1.4787 })).etat;
+    e = ok(M.poserExterieur(e, { type: 'bac_fleurs', point: p(18.5, 24.5), angle: 5.22504 })).etat;
+    const r = aller(e, p(18.27496, 23.75664));
+    sain(r.e);
+    expect(dist(r.arrivee, p(18.27496, 23.75664))).toBeLessThan(2);
+    expect(dist(lui(minute(r.e)), r.arrivee)).toBeLessThan(1e-9);
+  });
   it('bâtir n’importe quoi sur lui, au hasard, sur la grille ou non', { timeout: 120000 }, () => {
     let faits = 0;
     for (const graine of [1, 2, 3, 4]) {

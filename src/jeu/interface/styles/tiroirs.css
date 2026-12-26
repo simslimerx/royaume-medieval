@@ -11,7 +11,11 @@
 .onglets { display: flex; gap: 2px; padding: 0 8px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-x; }
 .onglets::-webkit-scrollbar { display: none; }
 .onglets button { flex: none; height: 44px; padding: 0 12px; border-bottom: 3px solid transparent; font: 15px var(--serif); white-space: nowrap; touch-action: pan-x; }
-.onglets button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.onglets button:not(.bi)[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+/* L'aimant n'est pas un onglet : un interrupteur, toujours sous la main au bout de la ligne. */
+.onglets .bi.aimant { position: sticky; right: 0; margin-left: auto; min-width: 52px; min-height: 44px; padding: 0 4px; gap: 0; border: 1px solid var(--trait); font: inherit; background: var(--carte); }
+.onglets .bi.aimant[aria-pressed='true'] { background: var(--actif); }
+.onglets .bi.aimant .icone { width: 20px; height: 20px; }
 
 .etagere { display: flex; gap: 8px; padding: 6px 12px 10px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-x; }
 .etagere::-webkit-scrollbar { display: none; }
@@ -42,13 +46,13 @@
 .segments button { flex: 1; min-width: 44px; height: 44px; font-weight: 600; background: var(--carte); }
 .segments button + button { border-left: 1px solid var(--trait); }
 .segments button[aria-pressed='true'] { background: var(--actif); color: var(--actif-texte); }
-.grille-menu { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding-top: 8px; }
+.grille-menu { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding-top: 8px; }
 .grille-menu .bi { min-height: 62px; justify-content: flex-start; padding-top: 8px; }
 
 .varie { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; background: none; }
 .varie .vignette { margin: 0; }
 .plus { padding: 0 12px 12px; }
-.grille-menu.plus { grid-template-columns: repeat(4, 1fr); }
+.menu .grille-menu:has(> :nth-child(5)) { grid-template-columns: repeat(3, 1fr); }
 
 @media (orientation: portrait) {
   .tiroir { max-height: var(--tiroir-max, 40%); }
@@ -67,8 +71,10 @@
   .avec-onglets .onglets { margin-right: 50px; }
   .menu .temps label { padding-right: 44px; }
   .menu .temps { gap: 2px; }
+  /* La date partage sa ligne avec la croix. */
+  .menu .calendrier { display: flex; align-items: center; min-height: 40px; margin: 0; padding-right: 48px; }
   .menu { padding-bottom: 6px; }
-  .grille-menu { grid-template-columns: repeat(5, 1fr); padding-top: 4px; }
+  .grille-menu { padding-top: 4px; }
   .grille-menu .bi { min-height: 54px; padding-top: 5px; }
 }
 
@@ -79,6 +85,7 @@
   .place > *, .rayon { flex: 1; min-height: 0; }
   .avec-onglets, .rayon { display: flex; flex-direction: column; }
   .onglets { flex: none; }
+  .onglets:has(.aimant) button:not(.bi) { min-width: 46px; padding: 0 5px; font-size: 13.5px; }
   .etagere { flex: 1; display: grid; grid-template-columns: 1fr 1fr; align-content: start; min-height: 0; padding: 6px 10px 12px; overflow: hidden auto; touch-action: pan-y; }
   .carte, .teinte { touch-action: pan-y; }
   .teintes { grid-template-columns: repeat(3, 1fr); }

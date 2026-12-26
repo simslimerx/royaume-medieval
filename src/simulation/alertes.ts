@@ -9,7 +9,7 @@ import { CHAMP } from './donnees/travaux';
 import { cultureVivriere } from './cultures';
 import { TOUTES_CULTURES } from './donnees/cultures';
 import { secheresseDe } from './eau';
-import { alerteRangement, estGardee } from './rangement';
+import { alerteRangement, alerteToutRanger, estGardee } from './rangement';
 import { RAPPEL_REFUS } from './donnees/vocations';
 import { aUnePorte } from './grille';
 import { maisonOu } from './gens';
@@ -32,7 +32,9 @@ import { MINUTES_JOUR } from './monde';
 import { alertesNature, conseilFacile } from './nature';
 import { joursAvantGel, perduAuGel, pillages, resteAMurir, semable } from './champs';
 import { alertesBetes } from './attelage';
-import { alertesOutils } from './outils';
+import { alertesLecon } from './lecons';
+import type { IdOutil } from './donnees/outils';
+import { alertesOutils, raisonOutil } from './outils';
 import { nomCulture, nombreOutils, raisonBlocage, tousLesTravaux, travailDe } from './travaux';
 import { ID_JOUEUR } from './donnees/depart';
 import { enAttente } from './ordres';
@@ -48,6 +50,8 @@ export interface Alerte {
   /** Endroit à montrer. */
   ou?: Vec;
   personneId?: string;
+  /** Un bouton qui y remédie : `taillerOutilDeBois(etat, outil)`. S'il est possible, et ce qu'il coûte : `tailleOutil(etat, outil)`. */
+  action?: { genre: 'tailler_outil'; outil: IdOutil; nom: string };
 }
 
 /** On parle de l'hiver tant de jours d'avance. */
@@ -131,7 +135,7 @@ export function alertes(recu: EtatJeu): Alerte[] {
   const repit = Math.ceil(((m.sim.grace ?? 0) - m.sim.pas) / MINUTES_JOUR);
   if (repit > 0) dit('repit', 'info', `Tu as encore ${jours(repit)} pour t’installer : d’ici là, ni la faim ni le froid ne t’affaiblissent.`);
   const o = m.sim.outillage;
-  if (m.sim.outils) res.push(...alertesOutils(m, tousLesTravaux(m)));
+  if (m.sim.outils) res.push(...alertesOutils(m, tousLesTravaux(m)), ...alertesLecon(m));
   const seul = !m.sim.outils && nombreOutils(m) === 1;
   if (seul && (o.fortune ? o.usureFortune > OUTILS.fortune.duree * OUTILS.alerte : o.usureFer > OUTILS.fer.duree * OUTILS.alerte)) dit('outil', 'attention', 'Ton dernier outil va bientôt casser : garde deux bûches pour en tailler un en bois.');
 
@@ -236,8 +240,12 @@ export function alertes(recu: EtatJeu): Alerte[] {
   const dites = new Set<string>();
   const perdu = vit ? alerteRangement(m) : null;
   if (perdu) dit('ranger', 'info', perdu.phrase, { ou: perdu.ou });
+  // Seul, il ne range les vivres que sur ordre : on le lui rappelle doucement.
+  const attend = vit ? alerteToutRanger(m) : null;
+  if (attend) dit('tout_ranger', 'info', attend.phrase, { ou: attend.ou });
   for (const { travail: t, raison } of bloques(m)) {
-    if (dites.has(raison)) continue;
+    // L'outil qui manque a déjà sa phrase, avec son bouton.
+    if (dites.has(raison) || (m.sim.outils && raisonOutil(m, t) === raison)) continue;
     // Un tas de vivres n'est pas un ennui : l'alerte `ranger` en parle, doucement, et seulement s'il se perd.
     if (m.sim.cuisine && t.genre === 'ranger' && Object.keys(m.sim.stocks.find((s) => t.cle === `g:${s.id}`)?.contenu ?? {}).every((r) => estGardee(r as IdRessource))) continue;
     dites.add(raison);

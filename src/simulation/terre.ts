@@ -197,20 +197,25 @@ export function eauLaPlusProche(etat: EtatJeu, point: Vec, rayon = 80): EauProch
   proches.par.set(cle, mieux);
   return mieux;
 }
-/** Le poisson est-il venu ? 0 : pas encore ; 1 : comme dans une rivière. Un canal relié se peuple vite, un étang fermé lentement, et un petit trou guère. */
+/** Le poisson est-il venu ? 0 : pas encore ; 1 : comme dans une rivière. Un canal relié se peuple en quelques jours ; un bassin fermé, jamais. */
 export function peuplement(etat: EtatJeu, c: Vec): number {
+  const b = bassin(etat, c);
+  return !b ? 0 : b === 'pays' ? 1 : b.relie ? Math.max(0, Math.min(1, (etat.simulation!.pas - b.depuis) / 1440 / PEUPLER.relie)) : 0;
+}
+/** Cette eau tient-elle à une rivière, à un lac ou à la mer, de canal en canal ? */
+export const relieAuPays = (etat: EtatJeu, c: Vec): boolean => ((b) => b === 'pays' || !!b?.relie)(bassin(etat, c));
+/** Tout le canal ou le bassin dont cette case fait partie : relié ou non, et depuis quand il a de l'eau. `pays` : l'eau de la carte ; null : pas d'eau. */
+function bassin(etat: EtatJeu, c: Vec): 'pays' | { relie: boolean; depuis: number } | null {
   const carte = carteDe(etat);
   const k0 = carte ? cleDe(carte, c) : -1;
-  if (!carte || k0 < 0) return 0;
+  if (!carte || k0 < 0) return null;
   const i = indexTerre(etat, carte);
-  if (!i.canaux.has(k0)) return eauIci(i, carte, k0) ? 1 : 0;
+  if (!i.canaux.has(k0)) return eauIci(i, carte, k0) ? 'pays' : null;
   const la = new Set([k0]);
   let relie = false;
   for (const k of la) for (const v of cotesDe(i.cote, k)) if (i.canaux.has(v)) la.add(v);
   else relie ||= eauIci(i, carte, v);
-  const depuis = terreDe(etat).canaux.reduce((s, q) => (la.has(q.y * i.cote + q.x) ? Math.min(s, q.depuis) : s), Infinity);
-  const jours = (etat.simulation!.pas - depuis) / 1440;
-  return Math.max(0, Math.min(1, jours / (relie ? PEUPLER.relie : PEUPLER.ferme))) * (relie ? 1 : Math.min(1, la.size / PEUPLER.surface));
+  return { relie, depuis: terreDe(etat).canaux.reduce((n, q) => (la.has(q.y * i.cote + q.x) ? Math.min(n, q.depuis) : n), Infinity) };
 }
 
 // ───────────── Combler l'eau de la carte ─────────────

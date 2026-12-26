@@ -54,3 +54,30 @@ export const TEMPETE = {
   /** Redresser : heures, et bûche pour la clôture. */
   redresser: { cloture: 0.5, epouvantail: 0.3, bois: 1 },
 };
+/**
+ * Un petit feu de toit, vite éteint (décision du créateur). Une étincelle d'un foyer allumé ; jamais la première année, au plus un tous les deux
+ * ou trois ans. Il n'abîme que le toit : ni meuble, ni réserve, ni personne. Tuile, ardoise, pierre et métal ne brûlent pas.
+ */
+export const FEU_DE_TOIT = {
+  /** Années entre deux dates possibles, et chance que ce soit la plus longue. */
+  annees: [2, 3] as const,
+  longue: 0.5,
+  /** Jours de l'année où il peut prendre : les premiers froids. Il lui faut un foyer allumé et quelqu'un près de lui dans les jours qui suivent. */
+  jours: [36, 43] as const,
+  fenetre: 4,
+  /** Un pays qui vient d'allumer ce réglage a tant de jours tranquilles. */
+  repit: 6,
+  /** Chance qu'il prenne ce jour-là, selon la couverture ; un garde-feu devant le foyer la multiplie. */
+  chance: { chaume: 1, bardeaux: 0.25 } as Readonly<Record<string, number>>,
+  gardeFeu: 0.03,
+  /** Minutes pour l'éteindre ; en moins avec un puits ou une rive à moins de `eau` m, et par personne de plus (deux au plus) ; et au moins. */
+  minutes: 50,
+  eauProche: 20,
+  parBras: 5,
+  min: 15,
+  eau: 40,
+  /** Part d'entretien ôtée au toit : la plus petite s'il est éteint au plus vite, la plus grande au plus lent. */
+  ote: [0.1, 0.2] as const,
+  /** On en parle encore tant d'heures après. */
+  dit: 6,
+};

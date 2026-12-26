@@ -37,7 +37,7 @@ export function tournerDe(s: Session, delta: number): boolean {
     s.version++;
     return true;
   }
-  if (c && !pose && c.genre === 'piece') s.avis('Cette pièce est collée à d’autres : choisis « Maison entière » pour la tourner.');
+  if (c && !pose && c.genre === 'piece') s.avis('Cette pièce est collée à d’autres : le bouton Tourner fait tourner toute la maison.');
   if (!pose) return false;
   const r = appliquerRotation(etat, c, angleDe(etat, c), delta);
   // Un bouton tourne en entier ou pas du tout : l'arrêt en chemin n'a de sens que sous le doigt.

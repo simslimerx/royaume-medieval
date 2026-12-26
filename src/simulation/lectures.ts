@@ -20,6 +20,7 @@ import * as legende from './legendes';
 import * as mobilier from './mobilier';
 import * as montagne from './montagne';
 import * as nature from './nature';
+import * as lecon from './lecons';
 import * as outil from './outils';
 import * as ouvrage from './ouvrages';
 import * as piste from './pistes';
@@ -105,6 +106,10 @@ export const offresFinition = sure('offresFinition', () => (etat: EtatJeu, meubl
 /** Les vrais outils ; éteints : `null`, liste vide, `null`. */
 export const outils = sure('outils', () => outil.outils, nul);
 export const trousse = sure('trousse', () => outil.trousse, vide);
+/** Le bouton « Tailler un outil de bois » : faisable, raison, coût, heures. */
+export const tailleOutil = sure('tailleOutil', () => outil.tailleOutil, nul);
+/** Les leçons que l'on peut recevoir aujourd'hui. */
+export const lecons = sure('lecons', () => lecon.lecons, vide);
 export const outilTenu = sure('outilTenu', () => outil.outilTenu, nul);
 /** L'âne, le cheval et la charrette (`activerAttelage`) ; null : éteint. */
 export const attelage = sure('attelage', () => lecture.attelage, nul);
@@ -147,6 +152,7 @@ export const etatCloture = sure('etatCloture', () => nature.etatCloture, () => 1
 export const aReparer = sure('aReparer', () => nature.aReparer, vide);
 export const degats = sure('degats', () => nature.degats, vide);
 export const tempete = sure('tempete', () => nature.tempete, nul);
+export const feuDeToit = sure('feuDeToit', () => nature.feuDeToit, nul);
 /** La page Réserves : chaque maison puis dehors, avec ce que garde chaque meuble, sa part remplie (`plein`) et combien de temps cela tient. */
 export const reserves = sure('reserves', () => (etat: EtatJeu): rangement.LieuReserves[] => { const m = lecture.lire(etat); return m ? rangement.reservesParLieu(m) : []; }, vide);
 /** Un seul meuble, ou objet du dehors ; null : il ne garde rien. */
@@ -157,3 +163,9 @@ export const ouEstRangee = sure('ouEstRangee', () => (etat: EtatJeu, r: IdRessou
 export const seGate = sure('seGate', () => (etat: EtatJeu): rangement.SePerd[] => { const m = lecture.lire(etat); return m ? rangement.seGate(m) : []; }, vide);
 /** Quoi se range où, et pour combien de temps. Ne dépend pas de la partie. */
 export const tableRangement = sure('tableRangement', () => rangement.tableRangement, vide);
+/** La dernière culture choisie, déjà en valeur au prochain champ (à défaut, la plus facile du moment). */
+export const derniereCulture = sure('derniereCulture', () => (etat: EtatJeu): IdCulture => { const m = lecture.lire(etat); return m ? culture.derniereDe(m) : 'legumes'; }, () => 'legumes' as IdCulture);
+/** Ce que l'on perdrait en changeant la culture de ce champ (`changerCulture`) : `question` dit s'il faut demander avant. */
+export const perteSiChange = sure('perteSiChange', () => (etat: EtatJeu, parcelleId: string): culture.PerteChange | null => { const m = lecture.lire(etat); return m && culture.perteDe(m, parcelleId); }, nul);
+/** Un fumoir ou un séchoir touché. */
+export const fournee = sure('fournee', () => (etat: EtatJeu, objetId: string): rangement.VueFournee | null => { const m = lecture.lire(etat); return m && rangement.vueFournee(m, objetId); }, nul);

@@ -20,6 +20,13 @@ export class CacheBorne<T> {
     return this.total;
   }
 
+  /** Poids de ce qui a servi à l'image `image` : rien de tout cela ne peut partir. */
+  poidsServi(image: number): number {
+    let n = 0;
+    for (const e of this.table.values()) if (e.vu >= image) n += e.poids;
+    return n;
+  }
+
   a(cle: string): boolean {
     return this.table.has(cle);
   }

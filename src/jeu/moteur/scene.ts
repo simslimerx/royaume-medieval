@@ -3,19 +3,23 @@ import { estDecouvert, etatsOuvertures, etatsPortails, lieuxDecouverts, objetsDe
 import type { ObjetScene } from '../../rendu/contrat';
 import { estRocherSauvage, creerLieu, creerRocherSauvage } from '../../rendu/nature';
 import { guesDe } from '../../carte/gues';
-import { dessinerGues, dessinerTerrain } from '../../rendu/terrain';
+import { Fouille, MONTAGNE } from './fouilles';
+import { peindreTerrain } from './fouilles-dessin';
 import type { Boite } from '../../rendu/formes';
 import { creerExterieur, creerTrace } from '../../rendu/exterieur';
 import { creerDallages } from '../../rendu/exterieur/dallages';
 import { creerPont, emprisePont } from '../../rendu/exterieur/ponts';
 import { creerBattant } from '../../rendu/exterieur/portails';
-import { creerMaison } from '../../rendu/maison';
+import { creerFeuDeToit, creerMaison } from '../../rendu/maison';
 import { creerMeuble } from '../../rendu/meubles';
 import { centreAuSol, creerAuraJoueur, creerPersonnage } from '../../rendu/personnages';
 import { creerTraces, milieuDuTerrain, tassement } from '../../rendu/nature/traces';
-import { etapeMaison, gens, traces } from '../../simulation';
+import { ID_JOUEUR, attelage, etapeMaison, gens, lignesTendues, traces } from '../../simulation';
+import { figuresAttelage, lancer } from './attelages';
+import { ETAPES, situer } from './etapes';
 import { placer } from '../../rendu/volume';
-import type { EtatJeu } from '../contrat';
+import type { EtatJeu, MeublePose } from '../contrat';
+import { garnirRatelier } from '../../rendu/outils';
 import { objetSol, solsEnAttente } from './atelier';
 import { ilotsDe } from './dallages';
 import { A_CONDUIT, repartir } from './placement';
@@ -27,7 +31,7 @@ import { objetsRecolte } from './recolte-dessin';
 import { objetsCaravane } from './caravane-dessin';
 import { coucher, peindreDormeur } from './dormeurs';
 import { graineHalte } from './halte';
-import { Vie } from './vie';
+import { Vie, toitFini } from './vie';
 import { creerBornage, creerCarreau, creerHalteMarchand, creerHutte, creerMaisonEnChantier } from '../../rendu/chantiers';
 import { angleDe, poseSauvage, posesTraces } from './sujets';
 
@@ -44,9 +48,11 @@ export interface MorceauDeCarte {
  * L'état du jeu sous forme d'objets pour `rendreScene` : le rendu de RÉFÉRENCE, lent mais exact.
  * Sert au banc d'essai (comparaison) et de secours si WebGL 2 manque.
  */
-export function sceneReference(etat: EtatJeu, opaciteToit: (maisonId: string) => number, morceau?: MorceauDeCarte): ObjetScene[] {
+export function sceneReference(etat: EtatJeu, opaciteToit: (maisonId: string) => number, morceau?: MorceauDeCarte, montagneOuverte = false): ObjetScene[] {
   const { places } = repartir(etat, objetsDecroches(etat));
   const { largeur, hauteur, graine } = etat.terrain;
+  const fouille = new Fouille();
+  if (morceau) fouille.suivre(etat, montagneOuverte ? [MONTAGNE] : [], etat.simulation?.personnes.find((p) => p.id === ID_JOUEUR));
   const travail = new Recolte();
   const vie = new Vie();
   if (morceau) {
@@ -54,7 +60,7 @@ export function sceneReference(etat: EtatJeu, opaciteToit: (maisonId: string) =>
     vie.suivre(etat, 0, 0);
   }
   const remplaces = new Set(travail.liste.flatMap((q) => q.cache ?? []));
-  const objets: ObjetScene[] = morceau ? nature(etat, morceau, remplaces) : [objetSol(largeur, hauteur, graine)];
+  const objets: ObjetScene[] = morceau ? nature(etat, morceau, remplaces, fouille) : [objetSol(largeur, hauteur, graine)];
   objets.splice(1, 0, ...ilotsDe(etat.dallages ?? []).flatMap((i) => creerDallages(i.dallages)));
   const portails = etatsPortails(etat);
   const loin = (x: number, y: number, r: number): boolean => !!morceau && !seTouchent({ x0: x - r, y0: y - r, x1: x + r, y1: y + r }, morceau.zone);
@@ -63,18 +69,20 @@ export function sceneReference(etat: EtatJeu, opaciteToit: (maisonId: string) =>
     const dedans = places.filter((p) => p.maison === plan && !vie.objets.has(p.meuble.id));
     const enTravaux = vie.maisons.get(plan.id);
     const meubles: Record<string, ObjetScene[]> = {};
-    for (const p of dedans) if (p.pieceId) (meubles[p.pieceId] ??= []).push(...creerMeuble(p.meuble.type, p.meuble.x, p.meuble.y, p.meuble.angle, { ...p.meuble, decroche: p.decroche, feu: vie.eteints.get(p.meuble.id) }));
+    for (const p of dedans) if (p.pieceId) (meubles[p.pieceId] ??= []).push(...creerMeuble(p.meuble.type, p.meuble.x, p.meuble.y, p.meuble.angle, { ...p.meuble, decroche: p.decroche, feu: vie.eteints.get(p.meuble.id), ...travail.gardes.get(p.meuble.id) }), ...ratelier(travail, p.meuble));
     if (enTravaux) {
-      objets.push(...creerMaisonEnChantier(plan, enTravaux.dessin, { tas: false, meubles, opaciteToit: enTravaux.couverte ? opaciteToit(plan.id) : 1 }));
+      objets.push(...creerMaisonEnChantier(plan, enTravaux.dessin, { tas: false, meubles, opaciteToit: enTravaux.couverte ? opaciteToit(plan.id) : 0.62 }));
       continue;
     }
     const cheminees = dedans.filter((p) => A_CONDUIT.has(p.meuble.type)).map(({ meuble: m }) => ({ x: m.x - Math.sin(m.angle) * 0.2, y: m.y + Math.cos(m.angle) * 0.2, fume: !vie.eteints.has(m.id) }));
-    objets.push(...creerMaison(plan, { opaciteToit: opaciteToit(plan.id), piecesEclairees: plan.pieces.map((p) => p.id), meubles, cheminees, etats: etatsOuvertures(etat, plan) }));
+    objets.push(...creerMaison(plan, { opaciteToit: opaciteToit(plan.id), piecesEclairees: plan.pieces.map((p) => p.id), meubles, cheminees, etats: etatsOuvertures(etat, plan), etatToit: vie.toits.get(plan.id) }));
+    const feu = vie.feu?.maisonId === plan.id && opaciteToit(plan.id) > 0.5 ? creerFeuDeToit(plan, { force: vie.feu.force }) : null;
+    if (feu) objets.push(feu);
   }
   for (const plan of etat.enceintes ?? []) if (!loin(plan.x, plan.y, 25)) objets.push(...solsEnAttente(plan), ...creerMaison(plan, { opaciteToit: 0, etats: etatsOuvertures(etat, plan) }));
   for (const p of places) {
     const chantier = vie.objets.get(p.meuble.id);
-    if (loin(p.x, p.y, 6) || (p.pieceId && !chantier)) continue;
+    if (loin(p.x, p.y, 6) || (p.pieceId && !chantier) || (!p.maison && fouille.cache(p))) continue;
     // Pas encore là : on devine sa place, et fini, il attend où on l'a fait.
     if (!chantier || !p.maison || !p.pieceId || opaciteToit(p.maison.id) < 0.5) objets.push(...creerMeuble(p.meuble.type, p.x, p.y, p.angle, { ...p.meuble, decroche: p.decroche, feu: chantier ? 'garni' : vie.eteints.get(p.meuble.id) }).map((o) => (chantier ? { ...o, opacite: 0.4, dessinerOmbre: undefined, lumieres: undefined } : o)));
     if (chantier?.pret) objets.push(...creerMeuble(p.meuble.type, chantier.x, chantier.y, p.angle, { ...p.meuble, feu: 'garni' }));
@@ -91,15 +99,15 @@ export function sceneReference(etat: EtatJeu, opaciteToit: (maisonId: string) =>
   }
   const portee = vie.caravane;
   const chariot = portee && etat.exterieurs.find((e) => e.id === portee.objetId);
-  if (chariot && !loin(chariot.x, chariot.y, 6)) objets.push(...objetsCaravane(portee.charge, chariot.graine).map((o) => placer(o, chariot.x, chariot.y, chariot.angle)));
+  if (chariot && !loin(chariot.x, chariot.y, 6)) objets.push(...objetsCaravane(portee.charge, chariot.graine).slice(0, etat.simulation?.attelage ? 1 : 2).map((o) => placer(o, chariot.x, chariot.y, chariot.angle)));
   for (const e of etat.exterieurs) {
     const chantier = vie.objets.get(e.id);
     if (!chantier || loin(e.x, e.y, 12)) continue;
     if (e.type === 'hutte_branches' && chantier.part) objets.push(...creerHutte(e.graine, { avancement: chantier.part, modele: e.modele }).map((o) => placer(o, e.x, e.y, e.angle, e.echelle ?? 1)));
     else objets.push(...creerExterieur(e.type, e.x, e.y, e.angle, { graine: e.graine, modele: e.modele, echelle: e.echelle, plein: 0 }).map((o) => ({ ...o, opacite: 0.35 + 0.5 * chantier.part, dessinerOmbre: undefined, lumieres: undefined })));
   }
-  for (const e of etat.exterieurs) if (!loin(e.x, e.y, 12) && !remplaces.has(e.id) && !vie.objets.has(e.id) && e !== chariot) objets.push(...creerExterieur(e.type, e.x, e.y, e.angle, { graine: e.graine, modele: e.modele, echelle: e.echelle, decroche: objetsDecroches(etat).has(e.id), ...pleinDe(travail, e.id), feuilles: vie.feuilles.get(e.id) }));
-  for (const { pose, place } of posesTraces(etat.traces)) {
+  for (const e of etat.exterieurs) if (!loin(e.x, e.y, 12) && !remplaces.has(e.id) && !vie.objets.has(e.id) && e !== chariot) objets.push(...creerExterieur(e.type, e.x, e.y, e.angle, { graine: e.graine, modele: e.modele, echelle: e.echelle, decroche: objetsDecroches(etat).has(e.id), ...pleinDe(travail, e.id), feuilles: vie.feuilles.get(e.id), couche: vie.couches.has(e.id) }));
+  for (const { pose, place } of posesTraces(etat.traces, vie.clotures)) {
     if (pose.sujet.genre !== 'trace' || (morceau && !seTouchent(place, morceau.zone))) continue;
     objets.push(...creerTrace(pose.sujet.type, pose.sujet.trace, pose.sujet).map((o) => placer(o, pose.x, pose.y)));
   }
@@ -109,9 +117,17 @@ export function sceneReference(etat: EtatJeu, opaciteToit: (maisonId: string) =>
       const { pistes, sentiers } = traces(etat);
       objets.splice(1, 0, creerTraces({ pistes, sentiers: sentiers.map((q) => ({ ...q, passages: tassement(q.nombre) })) }, morceau.zone, { milieu: milieuDuTerrain(morceau.carte, climat, morceau.zone, { echelle: morceau.options.echelle }) }));
     }
-    for (const g of coucher(etat, gens(etat)).map((q) => (q.maisonId !== undefined && !estCouverte(etat, q.maisonId) ? { ...q, lieu: 'dehors' as const } : q))) {
-      if (g.halte && !loin(g.halte.x, g.halte.y, 5)) objets.push(...creerHalteMarchand(graineHalte(g)).map((o) => placer(o, g.halte!.x, g.halte!.y)));
-      if (loin(g.x, g.y, 3) || (g.lieu !== 'dehors' && g.maisonId && opaciteToit(g.maisonId) > 0.5 && estCouverte(etat, g.maisonId))) continue;
+    const tous = gens(etat);
+    const { gens: vus, fils } = lancer(coucher(etat, tous), lignesTendues(etat), 0);
+    const train = attelage(etat, tous);
+    const jour = (etat.horloge.jour ?? 0) + etat.horloge.heure / 24;
+    for (const f of [...(train ? figuresAttelage(train, chariot?.graine ?? 5, 0, ETAPES[situer(jour).a]!) : []), ...fils]) {
+      if (!loin(f.x, f.y, f.demi * 1.5)) objets.push(placer({ couche: 'exterieurBas', dessiner: (ctx, env) => { ctx.save(); f.peindre(ctx, env); ctx.restore(); } }, f.x, f.y, f.angle));
+    }
+    for (const g of vus.map((q) => (q.maisonId !== undefined && !estCouverte(etat, q.maisonId) ? { ...q, lieu: 'dehors' as const } : q))) {
+      const halte = g.halte ?? g.halteReduite;
+      if (halte && !loin(halte.x, halte.y, 5)) objets.push(...creerHalteMarchand(graineHalte(g)).slice(0, g.halte ? 3 : 1).map((o) => placer(o, halte.x, halte.y)));
+      if (loin(g.x, g.y, 3) || (g.lieu === 'dehors' && fouille.cache(g)) || (g.lieu !== 'dehors' && g.maisonId && opaciteToit(g.maisonId) > 0.5 && estCouverte(etat, g.maisonId))) continue;
       const dehors = g.lieu === 'dehors';
       if (g.lit) {
         const { lit } = g;
@@ -119,7 +135,8 @@ export function sceneReference(etat: EtatJeu, opaciteToit: (maisonId: string) =>
         continue;
       }
       if (g.personne.joueur) objets.push(creerAuraJoueur(centreAuSol(g.personne, g.dessin), dehors ? 'mur' : 'tapis'));
-      objets.push(creerPersonnage(g.personne, g.dessin, g.perche ? 'toit' : dehors ? 'exterieurBas' : 'meuble', climat));
+      const lui = creerPersonnage(g.personne, g.dessin, g.perche ? 'toit' : dehors ? 'exterieurBas' : 'meuble', climat);
+      objets.push(g.perche === 'toit' ? { ...lui, opacite: 0.75 } : lui);
     }
   }
   for (const p of etat.ponts ?? []) if (!morceau || seTouchent(emprisePont(p), morceau.zone)) objets.push(...creerPont(p, { graineSol: etat.dallages?.find((d) => d.sol === p.sol)?.graine }));
@@ -130,20 +147,23 @@ export function sceneReference(etat: EtatJeu, opaciteToit: (maisonId: string) =>
 /** Cette maison a-t-elle déjà un toit qui cache l'intérieur ? */
 export function estCouverte(etat: EtatJeu, id: string): boolean {
   const e = etapeMaison(etat, id);
-  return !e || e.finie || !!e.transforme || e.dessin.toit >= 0.9995;
+  return !e || e.finie || !!e.transforme || toitFini(e.dessin);
 }
 
+const ratelier = (r: Recolte, m: MeublePose): ObjetScene[] => {
+  const l = r.gardes.get(m.id)?.outils;
+  return l ? garnirRatelier(l, { graine: m.graine }).map((o) => placer(o, m.x, m.y, m.angle)) : [];
+};
 const pleinDe = (r: Recolte, id: string): { plein?: number } => (r.pleins.has(id) ? { plein: r.pleins.get(id)! } : {});
 
-function nature(etat: EtatJeu, m: MorceauDeCarte, remplaces: ReadonlySet<string>): ObjetScene[] {
+function nature(etat: EtatJeu, m: MorceauDeCarte, remplaces: ReadonlySet<string>, fouille: Fouille): ObjetScene[] {
   const { zone: z, carte, options } = m;
   const objets: ObjetScene[] = [{
     couche: 'sol',
     dessiner(ctx) {
       ctx.save();
       ctx.translate(z.x0, z.y0);
-      dessinerTerrain(ctx, carte, z.x0, z.y0, z.x1 - z.x0, z.y1 - z.y0, options);
-      dessinerGues(ctx, carte, guesDe(carte), z.x0, z.y0, z.x1 - z.x0, z.y1 - z.y0, options);
+      peindreTerrain(ctx as CanvasRenderingContext2D, carte, guesDe(carte), z.x0, z.y0, z.x1 - z.x0, z.y1 - z.y0, options, fouille.vue);
       ctx.restore();
     },
   }];

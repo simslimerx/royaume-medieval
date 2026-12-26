@@ -1,11 +1,15 @@
-import { besoinsActifs, champs, chantiers, etapeMaison, feuilles, feux, pillages, recolteActive } from '../../simulation';
-import { COTE_CARREAU, type FeuilletAffiche, carreauxDuChamp, etatDuChamp, paliersDeTas, quantiteDuPalier } from '../../rendu/chantiers';
+import { aReparer, appuisDuChantier, besoinsActifs, champs, chantiers, collets, degats, etatCloture, etatToit, feuDeToit, etapeMaison, feuilles, feux, pillages, recolteActive } from '../../simulation';
+import { type AvancementMaison, COTE_CARREAU, ETATS_COLLET, type FeuilletAffiche, carreauxDuChamp, etatDuChamp, paliersDeTas, quantiteDuPalier } from '../../rendu/chantiers';
+import { cleDuToit } from '../../rendu/maison';
+import { palierUsure } from '../../rendu/exterieur';
 import { graineTexte } from '../../rendu/alea';
 import type { Vec } from '../../rendu/contrat';
 import type { Boite } from '../../rendu/formes';
 import type { EtatJeu } from '../contrat';
+import { ombresDesAppuis } from './appuis';
+import type { Figure } from './foule';
 import { type ChargeVue, chargeDe } from './caravane';
-import { type DessinChantier, type Pose, poseCarreau, posePieces, poseRecolte } from './sujets';
+import { type DessinChantier, type Pose, type ToitUse, type TraceAbimee, poseCarreau, posePieces, poseRecolte } from './sujets';
 
 /**
  * Ce que la simulation bâtit, cultive et chauffe : maisons, meubles et objets en chantier, feux, champs, oiseaux pillards. Lu
@@ -14,6 +18,10 @@ import { type DessinChantier, type Pose, poseCarreau, posePieces, poseRecolte } 
 
 /** Crans de chaque étape d'un chantier : entre deux, rien à repeindre. */
 const CRANS = 12;
+/** Usure donnée au dessin pour chacun des paliers de `palierUsure`. */
+const USURES = [0, 0.4, 0.6, 0.9] as const;
+/** Jours pendant lesquels la partie refaite d'un toit tranche encore sur le reste, puis s'y fond. */
+const FONDRE = 4;
 /** Entre deux lectures (ms). */
 const CADENCE = { chantiers: 400, champs: 300 } as const;
 
@@ -50,6 +58,8 @@ export interface Bande {
   debutEffroi?: number;
 }
 
+/** Tous les pans et le faîtage posés : les derniers se font avec les portes et les fenêtres (`creerMaisonEnChantier`). */
+export const toitFini = (d: AvancementMaison): boolean => d.toit >= 0.9995 && ((d.fenetres ?? d.ouvertures) >= 0.86 || d.sols > 0);
 const carre = (p: Vec, r: number): Boite => ({ x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r });
 
 export class Vie {
@@ -65,9 +75,19 @@ export class Vie {
   feuilles: ReadonlyMap<string, readonly FeuilletAffiche[]> = new Map();
   /** Le chariot du départ, et ce qu'il porte encore. */
   caravane: ChargeVue | null = null;
+  /** Clôtures vieillies ou en partie couchées, épouvantails renversés, et le petit feu d'un toit. */
+  clotures: ReadonlyMap<string, TraceAbimee> = new Map();
+  couches: ReadonlySet<string> = new Set();
+  feu: { maisonId: string; force: number } | null = null;
+  /** Toits qui ne sont plus neufs, par maison. */
+  toits: ReadonlyMap<string, ToitUse> = new Map();
+  /** L'ombre des échelles des maisons qu'on bâtit. */
+  appuis: readonly Figure[] = [];
   carreaux: readonly Placee[] = [];
   bandes: Bande[] = [];
 
+  /** Toits qu'on a vu abîmés, puis refaits : la simulation, elle, a déjà oublié. */
+  private readonly refaits = new Map<string, { toit: ToitUse; jour: number }>();
   private luA = { chantiers: -Infinity, champs: -Infinity };
   private lu: { simulation: unknown; exterieurs: unknown; parcelles: unknown; saison: string } = { simulation: null, exterieurs: null, parcelles: null, saison: '' };
   private places = new Map<string, { cle: string; zone: Boite }>();
@@ -78,7 +98,7 @@ export class Vie {
     const { simulation: sim } = etat;
     if (!sim || !etat.carte || !recolteActive(etat)) {
       if (!this.places.size) return [];
-      Object.assign(this, { maisons: new Map(), objets: new Map(), abords: [], eteints: new Map(), cleEteints: '', feuilles: new Map(), caravane: null, carreaux: [], bandes: [] });
+      Object.assign(this, { maisons: new Map(), appuis: [], objets: new Map(), abords: [], eteints: new Map(), cleEteints: '', feuilles: new Map(), toits: new Map(), clotures: new Map(), couches: new Set(), feu: null, caravane: null, carreaux: [], bandes: [] });
       return this.changer(new Map());
     }
     const zones: Boite[] = [];
@@ -109,6 +129,7 @@ export class Vie {
     const maisons = new Map<string, MaisonEnChantier>();
     const objets = new Map<string, ObjetEnChantier>();
     const abords: Placee[] = [];
+    const appuis: Figure[] = [];
     const poser = (pose: Pose, r: number): void => {
       abords.push({ pose, place: carre(pose, r) });
       places.set(pose.id, { cle: pose.cle, zone: carre(pose, r) });
@@ -120,7 +141,10 @@ export class Vie {
         const plan = etat.maisons.find((m) => m.id === c.id);
         if (!e || !plan || e.finie || e.transforme) continue;
         const dessin = Object.fromEntries(Object.entries(e.dessin).map(([k, v]) => [k, cranDe(v)])) as unknown as DessinChantier;
-        maisons.set(c.id, { dessin, couverte: e.dessin.toit >= 0.9995 });
+        maisons.set(c.id, { dessin, couverte: toitFini(e.dessin) });
+        // Aux mêmes étapes que `creerMaisonEnChantier`.
+        const q = e.dessin.murs > 0.38 && (e.dessin.fenetres ?? e.dessin.ouvertures) < 0.83 ? appuisDuChantier(etat, c.id) : null;
+        if (q) appuis.push(...ombresDesAppuis(c.id, q));
         const r = Math.max(3, ...plan.pieces.flatMap((p) => p.contour.map((q) => Math.hypot(q.x, q.y)))) + 5;
         places.set(`h:${c.id}`, { cle: Object.values(dessin).join(), zone: carre(plan, r) });
       } else if (c.genre === 'meuble' || c.genre === 'exterieur') {
@@ -155,9 +179,53 @@ export class Vie {
       // Un feu change la clarté de toute sa maison ; ses blocs hors de l'écran seront refaits en y revenant.
       if (m) places.set(`f:${f.objetId}`, { cle: f.etat, zone: carre(h ?? m, h ? 12 : 3) });
     }
+    for (const c of collets(etat)) poser(poseRecolte(`r:collet/${c.id}`, c, { ...base, quoi: 'collet', type: c.prise ?? '', modele: ETATS_COLLET.indexOf(c.etat), graine: graineTexte(c.id) % 97 }), 1.2);
     const caravane = chargeDe(etat);
     if (caravane?.objetId !== undefined) places.set(`o:${caravane.objetId}`, { cle: caravane.charge, zone: carre(caravane, 4.5) });
     else if (caravane) poser(posePieces(caravane, caravane.charge), 3);
+    const toits = new Map<string, ToitUse>();
+    const usee = !!etat.simulation?.usure;
+    if (usee) {
+      const jour = (etat.horloge.jour ?? 0) + etat.horloge.heure / 24;
+      const travaux = etat.simulation!.taches.some((t) => t.genre === 'reparer') ? aReparer(etat) : [];
+      for (const m of etat.maisons) {
+        const u = etatToit(etat, m.id);
+        if (!u) continue;
+        const intact = u.palier === 'neuf' && !u.trous && !u.brule;
+        const avant = this.toits.get(m.id);
+        if (intact && avant && avant.frais === undefined && (avant.trous || avant.brule)) this.refaits.set(m.id, { toit: { palier: 'neuf', trous: avant.trous, ...(avant.brule && { brule: avant.brule }), reparation: 1 }, jour });
+        const refait = intact ? this.refaits.get(m.id) : undefined;
+        const frais = refait ? 1 - Math.floor(((jour - refait.jour) / FONDRE) * 8) / 8 : 0;
+        if (!intact || frais <= 0 || frais > 1) this.refaits.delete(m.id);
+        if (intact && !this.refaits.has(m.id)) continue;
+        const part = travaux.find((r) => r.maisonId === m.id)?.avancement ?? 0;
+        const toit: ToitUse = refait ? { ...refait.toit, frais } : { palier: u.palier, trous: Math.min(3, u.trous), ...(u.brule && { brule: true }), ...(part > 0 && { reparation: cranDe(part, 8) }) };
+        toits.set(m.id, toit);
+        places.set(`t:${m.id}`, { cle: cleDuToit(toit), zone: carre(m, Math.max(3, ...m.pieces.flatMap((p) => p.contour.map((q) => Math.hypot(q.x, q.y)))) + 2.5) });
+      }
+    }
+    const clotures = new Map<string, TraceAbimee>();
+    const couches = new Set<string>();
+    if (usee) {
+      const tombes = degats(etat);
+      for (const d of tombes) if (d.genre === 'epouvantail' && d.objetId !== undefined) {
+        couches.add(d.objetId);
+        places.set(`k:${d.objetId}`, { cle: '', zone: carre(d.a, 3) });
+      }
+      for (const t of etat.traces) {
+        if (t.type !== 'cloture_piquets' && t.type !== 'cloture_tressee') continue;
+        const b = { x0: Math.min(...t.trace.map((p) => p.x)) - 0.5, y0: Math.min(...t.trace.map((p) => p.y)) - 0.5, x1: Math.max(...t.trace.map((p) => p.x)) + 0.5, y1: Math.max(...t.trace.map((p) => p.y)) + 0.5 };
+        const dedans = (p: Vec): boolean => p.x > b.x0 && p.x < b.x1 && p.y > b.y0 && p.y < b.y1;
+        const couche = tombes.filter((d) => d.genre === 'cloture' && d.type === t.type && dedans(d.a) && dedans(d.b)).map(({ a, b: fin }) => ({ a, b: fin }));
+        const palier = palierUsure(1 - etatCloture(etat, t.id));
+        if (!palier && !couche.length) continue;
+        clotures.set(t.id, { usure: USURES[palier], couche });
+        places.set(`u:${t.id}`, { cle: `${palier}${JSON.stringify(couche)}`, zone: { x0: b.x0 - 2.5, y0: b.y0 - 2.5, x1: b.x1 + 2.5, y1: b.y1 + 2.5 } });
+      }
+    }
+    const f = usee ? feuDeToit(etat) : null;
+    const feu = f && { maisonId: f.maisonId, force: f.eteint ? 0 : Math.max(1, Math.round(f.force * 4)) / 4 };
+    if (feu) places.set(`i:${feu.maisonId}`, { cle: String(feu.force), zone: carre(etat.maisons.find((m) => m.id === feu.maisonId)!, 16) });
     const panneaux = new Map<string, readonly FeuilletAffiche[]>();
     if (etat.simulation?.avis?.length) for (const e of etat.exterieurs) {
       const l = e.type === 'babillard' ? feuilles(etat, e.id) : [];
@@ -165,7 +233,7 @@ export class Vie {
       panneaux.set(e.id, l);
       places.set(`v:${e.id}`, { cle: JSON.stringify(l), zone: carre(e, 3) });
     }
-    Object.assign(this, { feuilles: panneaux, caravane, maisons, objets, abords, eteints, cleEteints: [...eteints].map(([id, e]) => id + e).join() });
+    Object.assign(this, { feuilles: panneaux, toits, clotures, couches, feu, appuis, caravane, maisons, objets, abords, eteints, cleEteints: [...eteints].map(([id, e]) => id + e).join() });
   }
 
   private lireChamps(etat: EtatJeu, places: Map<string, { cle: string; zone: Boite }>): void {

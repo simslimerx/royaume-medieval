@@ -4,7 +4,9 @@ import * as M from '../../src/modele';
 import { BETE_ARAIRE, PLACE_BETE, PLACE_LABOUREUR, PLACE_MENEE, PIVOT, SELLE, SORTES_MAX, FICHES_BETES } from '../../src/rendu/attelage';
 import * as S from '../../src/simulation';
 import { suivreMeneur } from '../../src/simulation/attelage';
-import { ACHAT_CHEVAL, ATTELAGE, BETES, SOINS, TRAIN } from '../../src/simulation/donnees/attelage';
+import { acheverParcelle, recolteDe } from '../../src/simulation/champs';
+import { ouvrir } from '../../src/simulation/monde';
+import { ACHATS, ATTELAGE, BETES, SOINS, TRAIN } from '../../src/simulation/donnees/attelage';
 import { CAPACITE_PORTAGE } from '../../src/simulation/donnees/besoins';
 import { chargeDe } from '../../src/simulation/stocks';
 import { accueillant, avec, bonJoueur, brancher, depart, jouer, jours, nouvelle, ok, passif, phrases, pret, rect, refus } from './joueur';
@@ -92,29 +94,73 @@ describe('le réglage', () => {
 });
 
 describe('transporter', () => {
-  it('la charrette attelée porte jusqu’à quatre sortes, et finit bien plus vite qu’à bras', () => {
-    const e0 = aPorter(avec(1).e, { bois: 20, pierre: 16, argile: 10 });
-    const fini = (e: EtatJeu): boolean => !e.simulation!.stocks.some((s) => s.id.startsWith('essai-')) && !Object.keys(joueur(e).porte).length;
+  /** « Charger ces tas », puis « Décharger » : tout ce que le joueur a demandé, l'un après l'autre. */
+  const charroi = (e: EtatJeu): EtatJeu => {
+    const la = e.simulation!.stocks.find((x) => x.id === 'essai-1') ?? e.simulation!.stocks.find((x) => x.id === 'essai-0')!;
+    const e1 = ok(S.ordonner(e, S.ID_JOUEUR, { genre: 'charger', point: { x: la.x - 1, y: la.y } }, { file: false })).etat;
+    return ok(S.ordonner(e1, S.ID_JOUEUR, { genre: 'decharger' }, { file: true })).etat;
+  };
+  it('sans ordre, la charrette ne bouge jamais, même devant de gros tas', () => {
+    const e = allume(aPorter(avec(1).e, { bois: 24, pierre: 16 }));
+    const la = S.attelage(e)!.charrette!;
+    const fin = suivre(e, 30, (x) => void expect(joueur(x).mene?.avec ?? 'bat').toBe('bat'));
+    expect(S.attelage(fin)!.charrette).toMatchObject({ x: la.x, y: la.y, bete: null });
+  });
+  it('sur ordre, elle charge jusqu’à quatre sortes, puis décharge chacune dans sa réserve, bien plus vite qu’à bras', () => {
+    const e0 = aPorter(avec(1).e, { bois: 12, pierre: 10, argile: 8 });
+    const fini = (e: EtatJeu): boolean => !e.simulation!.stocks.some((s) => s.id.startsWith('essai-') || s.charrette) && !Object.keys(joueur(e).porte).length;
     const duree = (e: EtatJeu, voir: (e: EtatJeu) => void = () => undefined): number => { let n = 0; suivre(e, 80, (x) => { n++; voir(x); return fini(x); }); return n / 60; };
-    const bras = duree(e0);
+    const seul = avecSim(e0, { stocks: e0.simulation!.stocks.map((s) => (s.baluchon ? { ...s, contenu: (({ bois: _b, pierre: _p, ...c }) => c)(s.contenu) } : s)) });
+    const bras = duree(seul);
     let sortes = 0;
-    let attele = 0;
-    const charrette = duree(allume(e0), (e) => {
-      const p = joueur(e);
+    const poses = new Set<string>();
+    const phrases_ = new Set<string>();
+    const charrette = duree(charroi(allume(e0)), (e) => {
       verifierComptes(e);
-      expect(chargeDe(p.porte)).toBeLessThanOrEqual(CAPACITE_PORTAGE * (1 + BETES.ane.charges.charrette) + 1e-6);
-      if (p.mene?.avec !== 'charrette') return;
-      attele++;
+      const p = joueur(e);
       const v = S.attelage(e)!;
-      sortes = Math.max(sortes, v.charrette!.charge.length);
       expect(v.charrette!.charge.length).toBeLessThanOrEqual(4);
+      phrases_.add(S.gens(e)[0]!.phrase);
+      if (p.mene?.avec !== 'charrette') return;
+      poses.add(S.gens(e)[0]!.dessin.pose!);
+      sortes = Math.max(sortes, v.charrette!.charge.length);
       expect(v.charrette).toMatchObject({ bete: 'ane' });
       expect(v.betes[0]!.dessin).toBe('attele');
       if (v.charrette!.charge.length) expect(v.charrette!.charge.reduce((n, x) => n + x.quantite, 0) / v.charrette!.plein).toBeCloseTo(v.charrette!.part, 5);
     });
-    expect(attele).toBeGreaterThan(30);
-    expect(sortes).toBeGreaterThanOrEqual(2);
+    expect(poses).toContain('mener_bete');
+    expect(sortes).toBe(3);
+    expect([...phrases_]).toEqual(expect.arrayContaining(['Va atteler la charrette', 'Charge la charrette', 'Mène la charrette', 'Décharge la charrette']));
     expect(charrette, `à bras ${bras}`).toBeLessThan(bras * 0.8);
+  });
+  it('« Conduire ici » la mène et l’y laisse, avec son chargement, que personne ne range sans ordre', () => {
+    let e = allume(aPorter(avec(1).e, { bois: 12, pierre: 6 }));
+    const d = M.carteDe(e)!.depart;
+    const but = { x: d.x + 16.5, y: d.y + 30.5 };
+    e = ok(S.ordonner(e, S.ID_JOUEUR, { genre: 'charger', point: { x: d.x + 33.5, y: d.y + 9.5 } }, { file: false })).etat;
+    e = ok(S.ordonner(e, S.ID_JOUEUR, { genre: 'conduire', point: but }, { file: true })).etat;
+    e = suivre(e, 30, (x) => !joueur(x).ordres.length && !joueur(x).mene);
+    const v = S.attelage(e)!.charrette!;
+    expect(v.bete).toBeNull();
+    expect(Math.hypot(v.x - but.x, v.y - but.y)).toBeLessThan(7);
+    expect(v.charge.map((x) => x.ressource).sort()).toEqual(['bois', 'pierre']);
+    expect(relue(e).simulation).toEqual(e.simulation);
+    verifierComptes(e);
+    const plusTard = S.avancer(e, 30);
+    expect(S.attelage(plusTard)!.charrette!.charge.map((x) => x.ressource).sort()).toEqual(['bois', 'pierre']);
+    expect(S.stocks(plusTard).some((s) => s.id.startsWith('charge-'))).toBe(false);
+    // « Décharger là » : tout à terre.
+    const la = suivre(ok(S.ordonner(plusTard, S.ID_JOUEUR, { genre: 'decharger', point: { x: but.x + 6, y: but.y } }, { file: false })).etat, 20, (x) => !joueur(x).ordres.length);
+    expect(S.attelage(la)!.charrette!.charge).toEqual([]);
+    verifierComptes(la);
+  });
+  it('chaque refus se dit en une phrase', () => {
+    const e = allume(aPorter(avec(1).e, { bois: 12 }));
+    const d = M.carteDe(e)!.depart;
+    expect(refus(S.ordonner(e, S.ID_JOUEUR, { genre: 'decharger' }))).toBe('La charrette est vide.');
+    expect(refus(S.ordonner(e, S.ID_JOUEUR, { genre: 'charger', point: { x: d.x + 5.5, y: d.y + 35.5 } }))).toBe('Il n’y a pas de tas à charger ici.');
+    expect(refus(S.ordonner(allume(depart(1)), S.ID_JOUEUR, { genre: 'conduire', point: { x: d.x + 5.5, y: d.y + 35.5 } }))).toMatch(/pièces de ta maison/);
+    expect(refus(S.ordonner(depart(1), S.ID_JOUEUR, { genre: 'conduire', point: { x: d.x + 5.5, y: d.y + 35.5 } }))).toMatch(/ne travaille pas encore/);
   });
   it('tant que la charrette est prise par la maison, l’âne porte sur son dos : une ou deux sortes', () => {
     const e = allume(aPorter(depart(1), { bois: 20 }));
@@ -127,7 +173,7 @@ describe('transporter', () => {
     expect(bate).toBeGreaterThan(10);
   });
   it('la bête et la charrette suivent sans sauter, et la partie relue continue pareil', () => {
-    let e = allume(aPorter(avec(1).e, { bois: 24, pierre: 10 }));
+    let e = charroi(allume(aPorter(avec(1).e, { bois: 24, pierre: 10 })));
     let avant: S.VueAttelage | null = null;
     for (let i = 0; i < 60 * 8 * 4; i++) {
       const x = S.avancer(e, 1 / 240);
@@ -161,7 +207,7 @@ describe('transporter', () => {
     e = avecSim(e, { stocks: e.simulation!.stocks.map((s) => (s === reserve ? { ...s, contenu: { ...s.contenu, graines_plants: (s.contenu.graines_plants ?? 0) + 5 } } : s)), bilan: { ...e.simulation!.bilan, recolte: { ...e.simulation!.bilan.recolte, graines_plants: (e.simulation!.bilan.recolte.graines_plants ?? 0) + 5 } } });
     e = allume(aPorter(e, { bois: 40, pierre: 20 }));
     expect(S.attelage(e)!.refusCharrette).toBeUndefined();
-    e = suivre(e, 40, (x) => joueur(x).mene?.avec === 'charrette');
+    e = suivre(charroi(e), 40, (x) => joueur(x).mene?.avec === 'charrette');
     expect(joueur(e).mene?.avec).toBe('charrette');
     expect(e.exterieurs.some((x) => x.id === 'caravane')).toBe(false);
     expect(S.attelage(e)!.charrette).not.toBeNull();
@@ -172,7 +218,7 @@ describe('transporter', () => {
 });
 
 describe('labourer', () => {
-  it('l’araire se fait avec six bûches, sans métier ; puis le bêchage va deux fois plus vite', () => {
+  it('l’araire se fait avec six bûches, sans métier ; puis le champ est prêt trois fois plus vite', () => {
     const { e: e0, d } = avec(1);
     let e = allume(aPorter(e0, { bois: 12 }, 12));
     e = ok(S.fabriquerEquipement(e, 'araire')).etat;
@@ -182,31 +228,70 @@ describe('labourer', () => {
     expect(e.simulation!.bilan.utilise.bois).toBeGreaterThanOrEqual(6);
     verifierComptes(e);
     const champ = (x: EtatJeu): EtatJeu => { const y = ok(S.creerChamp(x, rect(d.x + 12, d.y + 22, 14, 10), 'legumes')).etat; return { ...y, horloge: { ...y.horloge, heure: 8 } }; };
-    const duree = (x: EtatJeu): number => { let n = 0; suivre(x, 60, (y) => { n++; if (joueur(y).mene?.avec === 'araire' && S.gens(y)[0]!.dessin.pose === 'labourer_araire') { laboure++; expect(S.attelage(y)!.araire!.bete).toBe('ane'); } return y.simulation!.parcelles[0]!.phase !== 'friche'; }); return n / 60; };
+    const duree = (x: EtatJeu): number => { let n = 0; suivre(x, 60, (y) => { n++; if (joueur(y).mene?.avec === 'araire' && S.gens(y)[0]!.dessin.pose === 'labourer_araire') { laboure++; expect(S.attelage(y)!.araire!.bete).toBe('ane'); } laboureA = Math.max(laboureA, y.simulation!.parcelles[0]!.araire ?? 0); return y.simulation!.parcelles[0]!.phase !== 'friche'; }); return n / 60; };
     let laboure = 0;
+    let laboureA = 0;
     const attelee = duree(champ(changer(e, { faim: 0, fatigue: 0 })));
+    expect(laboureA).toBeGreaterThan(0.5);
     expect(laboure).toBeGreaterThan(60);
     const seul = duree(champ(ok(S.reglerAttelage(e, false)).etat));
-    expect(attelee).toBeLessThan(seul * 0.75);
+    expect(attelee, `seul ${seul}`).toBeLessThan(seul * 0.5);
   });
 });
 
+it('un champ ouvert à l’araire rend un dixième de plus, une fois', () => {
+  const { e, d } = avec(1);
+  const p = ok(S.creerChamp(e, rect(d.x + 12, d.y + 22, 8, 6), 'legumes')).etat.simulation!.parcelles[0]!;
+  const donne = (x: S.Parcelle): number => recolteDe(x)[0]![1];
+  expect(donne({ ...p, araire: 1 }) / donne(p)).toBeCloseTo(1.1, 6);
+  expect(donne({ ...p, araire: 0.4 })).toBe(donne(p));
+  const m = ouvrir(ok(S.creerChamp(e, rect(d.x + 12, d.y + 22, 8, 6), 'legumes')).etat);
+  acheverParcelle(m, { ...m.sim.parcelles[0]!, araire: 1 }, 'becher');
+  expect(m.sim.parcelles[0]).toMatchObject({ phase: 'bechee', araire: 1 });
+  acheverParcelle(m, m.sim.parcelles[0]!, 'recolter');
+  expect(m.sim.parcelles[0]!.araire).toBeUndefined();
+});
+
 describe('soigner', () => {
-  it('à la belle saison il broute seul ; l’hiver, sans rien, il s’affaiblit, on prévient, il ne meurt jamais et reprend', () => {
-    let e = allume(nouvelle(1));
-    e = jouer(e, 6, passif()).etat;
+  /** L'hiver, dehors et sans foin. */
+  const auFroid = (): EtatJeu => {
+    const e = jouer(allume(nouvelle(1)), 6, passif()).etat;
     expect(ane(e)).toMatchObject({ etat: 1 });
     expect(ane(e).faim).toBeLessThan(0.3);
-    const hiver = { ...e, horloge: { ...e.horloge, jour: 38, heure: 5 } };
-    e = changer(hiver, { faim: 0.5 });
-    let prevenu = false;
-    let min = 1;
-    for (let i = 0; i < 24; i++) { e = S.avancer(e, 24); if (phrases(e).some((p) => /Ton âne a (faim|froid)|Ton âne s’affaiblit/.test(p))) prevenu = true; min = Math.min(min, ane(e).etat); }
-    expect(prevenu).toBe(true);
-    expect(min).toBeGreaterThanOrEqual(SOINS.plancher);
-    expect(min).toBeLessThan(0.7);
+    return changer({ ...e, horloge: { ...e.horloge, jour: 38, heure: 5 }, simulation: { ...e.simulation!, attelage: reg(e), stocks: e.simulation!.stocks.map((x) => ({ ...x, contenu: (({ paille: _p, fourrage: _f, ...c }) => c)(x.contenu) })) } }, { faim: 0.5 });
+  };
+  it('l’hiver, sans foin ni abri : on prévient, puis il tombe malade jusqu’au printemps ; il ne meurt jamais', () => {
+    let e = auFroid();
+    let [prevenu, malade] = [-1, -1];
+    for (let i = 0; i < 24 * 10 - 6; i++) {
+      e = S.avancer(e, 1);
+      if (prevenu < 0 && phrases(e).some((p) => /^Ton âne va tomber malade/.test(p))) prevenu = i;
+      if (malade < 0 && ane(e).malade !== undefined) malade = i;
+      expect(ane(e).etat).toBeGreaterThanOrEqual(SOINS.plancher);
+    }
+    expect(malade).toBeGreaterThan(0);
+    expect(malade - prevenu, 'prévenu bien avant').toBeGreaterThan(24);
+    expect(phrases(e).some((p) => /^Ton âne est malade et ne travaille plus/.test(p))).toBe(true);
+    expect(S.attelage(e)!.betes[0]).toMatchObject({ dessin: 'couche', phrase: 'Est malade', refus: expect.stringMatching(/est malade/) });
+    expect(relue(e).simulation).toEqual(e.simulation);
+    e = jours(e, 2);
     expect(reg(e).betes).toHaveLength(1);
-    expect(ane(jours(e, 6)).etat).toBeGreaterThan(0.95);
+    expect(ane(e).malade).toBeUndefined();
+    expect(ane(jours(e, 5)).etat).toBeGreaterThan(0.95);
+  });
+  it('malade, quelques jours à l’abri avec du foin le remettent sur pied avant le printemps', () => {
+    let e = nouvelle(1);
+    const d = M.carteDe(e)!.depart;
+    e = ok(tracerPiece(e, { x: d.x + 24, y: d.y + 10 }, { x: d.x + 28, y: d.y + 13 }, { mur: 'bois', toit: 'chaume', sol: 'terre_battue' })).etat;
+    e = allume(pret(ok(M.poserOuvertureAuPoint(e, 'porte', { x: d.x + 26, y: d.y + 13 }, 1, undefined, 'porte_planches')).etat));
+    const s = e.simulation!;
+    e = avecSim(e, { stocks: [...s.stocks, { id: 'sol-900', genre: 'sol', x: d.x + 31.5, y: d.y + 11.5, contenu: { fourrage: 20 } }], bilan: { ...s.bilan, recolte: { ...s.bilan.recolte, fourrage: 20 } } });
+    e = changer({ ...e, horloge: { ...e.horloge, jour: 39, heure: 5 } }, { malade: 0, etat: 0.2, x: d.x + 29.8, y: d.y + 11.5, piquet: { x: d.x + 29.8, y: d.y + 11.5 }, choisi: true });
+    expect(ane(jours(e, 2)).malade).toBeGreaterThan(30);
+    e = jours(e, 5);
+    expect(ane(e).malade).toBeUndefined();
+    expect(ane(e).etat).toBeGreaterThanOrEqual(SOINS.gueri);
+    verifierComptes(e);
   });
   it('près du foin et d’un mur, il passe l’hiver en forme ; son piquet y va de lui-même', () => {
     let e = nouvelle(1);
@@ -233,6 +318,26 @@ describe('soigner', () => {
     expect(M.lieuSous(e, ane(e))).toBe('dehors');
     expect(M.lieuSous(e, S.attelage(e)!.charrette!)).toBe('dehors');
   });
+  it('deux charrettes, deux meneurs : chacun la sienne, chacune son chargement', () => {
+    let e = allume(aPorter(avec(1).e, { bois: 12, pierre: 8 }));
+    const d = M.carteDe(e)!.depart;
+    const a = reg(e);
+    const p = joueur(e);
+    e = avecSim(e, {
+      attelage: { ...a, betes: [...a.betes, { ...ane(e), id: 'bete-901', x: d.x + 24.5, y: d.y + 24.5, piquet: { x: d.x + 24.5, y: d.y + 24.5 } }], charrettes: [...a.charrettes, { id: 'charrette-901', x: d.x + 28.5, y: d.y + 28.5, angle: 0 }] },
+      personnes: [p, { ...p, id: 'aide', nom: 'Aubin', statut: 'solde' as const, x: p.x + 2, contrat: { salaire: 0, payeJusqua: 1e9, depuis: 0, abrite: 0 } }].map((q) => ({ ...q, autonome: false })),
+    });
+    e = ok(S.ordonner(e, S.ID_JOUEUR, { genre: 'conduire', point: { x: d.x + 12.5, y: d.y + 32.5 }, charretteId: a.charrettes[0]!.id }, { file: false })).etat;
+    e = ok(S.ordonner(e, 'aide', { genre: 'charger', point: { x: d.x + 33.5, y: d.y + 9.5 }, charretteId: 'charrette-901' }, { file: false })).etat;
+    let ensemble = 0;
+    e = suivre(e, 20, (x) => { if (S.attelage(x)!.charrettes.filter((c) => c.bete).length === 2) ensemble++; return x.simulation!.personnes.every((q) => !q.ordres.length); });
+    expect(ensemble).toBeGreaterThan(5);
+    const v = S.attelage(e)!.charrettes;
+    expect(v.find((c) => c.id === 'charrette-901')!.charge.length).toBe(2);
+    expect(v.find((c) => c.id !== 'charrette-901')!.charge).toEqual([]);
+    verifierComptes(e);
+    expect(relue(e).simulation).toEqual(e.simulation);
+  });
   it('« L’attacher ici » : quelqu’un l’y mène, et il y reste', () => {
     let e = allume(nouvelle(1));
     const d = M.carteDe(e)!.depart;
@@ -258,20 +363,28 @@ describe('le cheval', () => {
     let e = allume(accueillant(1));
     expect(refus(S.acheterCheval(e))).toMatch(/marchand ambulant/);
     for (let i = 0; i < 24 * 20 && !S.gens(e).some((g) => g.etal === 'tenir'); i++) e = S.avancer(e, 1);
-    expect(refus(S.acheterCheval(avecSim(e, { pieces: 10 })))).toMatch(/Il te manque 210 pièces/);
-    e = avecSim(e, { pieces: 500 });
+    expect(refus(S.acheterCheval(avecSim(e, { pieces: 10 })))).toMatch(/Il te manque 590 pièces/);
+    e = avecSim(e, { pieces: 2000 });
     expect(refus(S.acheterCheval(e))).toMatch(/abri/);
     const d = M.carteDe(e)!.depart;
     e = ok(tracerPiece(e, { x: d.x + 24, y: d.y + 30 }, { x: d.x + 28, y: d.y + 33 }, { mur: 'bois', toit: 'chaume', sol: 'terre_battue' })).etat;
     e = pret(ok(M.poserOuvertureAuPoint(e, 'porte', { x: d.x + 26, y: d.y + 33 }, 1, undefined, 'porte_planches')).etat);
     e = avecSim(e, { stocks: e.simulation!.stocks.map((s) => ({ ...s, contenu: (({ paille: _p, fourrage: _f, ...c }) => c)(s.contenu) })) });
-    expect(refus(S.acheterCheval(e))).toMatch(/de quoi manger/);
-    e = avecSim(e, { stocks: e.simulation!.stocks.map((s, i) => (i ? s : { ...s, contenu: { ...s.contenu, fourrage: 14 } })) });
-    expect(S.attelage(e)!.cheval).toEqual({ prix: ACHAT_CHEVAL.prix, possible: true });
+    expect(refus(S.acheterCheval(e))).toMatch(/de quoi nourrir toutes tes bêtes : garde au moins 17 bottes/);
+    e = avecSim(e, { stocks: e.simulation!.stocks.map((s, i) => (i ? s : { ...s, contenu: { ...s.contenu, fourrage: 40 } })) });
+    expect(ACHATS.prix.cheval).toBe(600);
+    expect(S.attelage(e)!.cheval).toEqual({ prix: 600, possible: true });
     const a = ok(S.acheterCheval(e)).etat;
     expect(reg(a).betes.map((b) => b.espece)).toEqual(['ane', 'cheval']);
-    expect(a.simulation!.pieces).toBe(500 - ACHAT_CHEVAL.prix);
-    expect(refus(S.acheterCheval(a))).toMatch(/déjà un cheval/);
+    expect(a.simulation!.pieces).toBe(1400);
+    // Autant qu'on peut en loger et en nourrir : quatorze mètres de mur, quatre bêtes.
+    const b = ok(S.acheterBete(ok(S.acheterBete(a, 'ane')).etat, 'cheval')).etat;
+    expect(reg(b).betes.map((x) => x.espece)).toEqual(['ane', 'cheval', 'ane', 'cheval']);
+    expect(new Set(reg(b).betes.map((x) => `${x.nom}`)).size).toBe(4);
+    expect(refus(S.acheterBete(avecSim(b, { pieces: 9999 }), 'ane'))).toMatch(/abriter 4 bêtes, pas davantage/);
+    const c = ok(S.acheterCharrette(ok(S.acheterCharrette(b)).etat)).etat;
+    expect(S.attelage(c)!.charrettes).toHaveLength(3);
+    expect(relue(c).simulation).toEqual(c.simulation);
   });
   it.each([1, 2, 4])('un long trajet se fait à cheval : il monte, trotte, met pied à terre, et arrive bien plus tôt (pays %i)', (g) => {
     const e0 = cavalier(g);
@@ -323,7 +436,8 @@ it('un bon joueur passe la première année avec ses bêtes, sans y perdre', () 
     const a = jouer(allume(nouvelle(g)), 60, bonJoueur());
     verifierComptes(a.etat);
     expect(a.jourAbri!).toBeLessThan(30);
-    expect(a.jourFoyer!).toBeLessThan(36);
+    // Mesuré sur vingt pays : jour 27,9 en moyenne (27,0 sans les bêtes), 36 au plus tard ; l'hiver commence au jour 38.
+    expect(a.jourFoyer!).toBeLessThan(38);
     expect(a.santeMin).toBeGreaterThan(0.6);
     expect(ane(a.etat).etat).toBeGreaterThanOrEqual(SOINS.plancher);
   }

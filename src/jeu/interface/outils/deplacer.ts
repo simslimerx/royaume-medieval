@@ -4,7 +4,8 @@ import {
 } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
 import { projeter } from '../../../modele/geometrie';
-import { peutDeplacerMaison } from '../lectures';
+import { meublerDemeure, peutDeplacerMaison } from '../lectures';
+import { demeureSous } from '../mine';
 import type { EtatJeu } from '../../contrat';
 import type { Choisie } from '../selection';
 import type { Session } from '../session';
@@ -51,7 +52,7 @@ export function essaiDeplacer(s: Session, base: EtatJeu, cible: Choisie, d: Vec,
       const voulu = plus(pose, d);
       const a = aimanterMeuble(base, m, voulu, pose.angle, { aimant, distance: 0.4 });
       const t = tailleMeuble(m);
-      return { r: deplacerMeuble(base, m.id, a.point, a.angle), aimants: a.aimants, fantomes: [cadreMeuble(voulu, t.l, t.h, pose.angle)] };
+      return { r: demeureSous(base, a.point) ? meublerDemeure(base, { type: m.type, point: a.point, angle: a.angle, meubleId: m.id }) : deplacerMeuble(base, m.id, a.point, a.angle), aimants: a.aimants, fantomes: [cadreMeuble(voulu, t.l, t.h, pose.angle)] };
     }
     case 'exterieur': {
       const e = base.exterieurs.find((x) => x.id === cible.exterieurId);

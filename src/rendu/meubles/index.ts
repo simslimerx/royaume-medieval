@@ -14,6 +14,7 @@ import { armoireForte, bourseCuir, coffreDeBois, coffreFort, potCache, tresorRoy
 import { caveVoutee, crochetsCheminee, sechoirHerbes } from './conserves';
 import { cheminee, fourneau } from './cuissons-nobles';
 import { atrePierre, foyer } from './feux';
+import { enclume, souffletForge } from './forge';
 import { fourDouble, fourPain } from './fours';
 import { garnir } from './garnitures';
 import { litBois, paillasse } from './lits';
@@ -182,6 +183,8 @@ const DESSINS: Record<IdMeuble, Dessinateur> = {
   cheminee_calcaire: chemineeCalcaire,
   aiguiere_argent: aiguiereArgent,
   nef_or: nefOr,
+  enclume,
+  soufflet_forge: souffletForge,
 };
 
 export interface OptionsMeuble {

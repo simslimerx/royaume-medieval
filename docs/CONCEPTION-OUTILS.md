@@ -48,7 +48,7 @@ Un travail nouveau dont `TRAVAUX[…].outil` vaut `true` et qui n'est pas dans l
 |---|---|---|---|---|---|
 | Bois | 100 | 1 | 1 | 2 | 2 bûches, 0,4 jour, seul |
 | Fer | 200 | 1,15 | 1,15 | 3 | 1 bûche, 1 fer, 1 charbon, 0,5 jour, forgeron |
-| Bronze ou acier | 400 | 1,25 | 1,25 | 4 | 1 bûche, 1 barre, 1 charbon, 0,75 jour, forgeron |
+| Bronze ou acier | 400 | 1,25 | 1,25 | 4 | 1 bûche ; 2 cuivre, 1 étain, 2 charbon, ou 2 fer, 3 charbon ; 1 jour, forgeron de métier |
 | Mithril | 4 000 | 1,27 | 1,27 | 6 | 1 lingot, 1 bûche, 2 jours, maître forgeron, four à soufflets |
 | Runite | 6 000 | 1,15 | 1,44 | 6 | 1 lingot, 1 bûche, 3 jours, maître forgeron, four à soufflets |
 
@@ -57,41 +57,53 @@ Un travail nouveau dont `TRAVAUX[…].outil` vaut `true` et qui n'est pas dans l
 ## Usure et réparation
 
 - À 80 % d'usure, il l'affûte ou le remmanche **de lui-même**, sans matière : une demi-heure à la meule à affûter, une heure sans elle. Cela rend la moitié de sa vie ; un forgeron le remet à neuf.
-- Quand il ne supporte plus de réparation, une alerte prévient dès 80 % : « Ta hache ne se répare plus et va bientôt casser : garde deux bûches pour en tailler une en bois. »
+- Quand il ne supporte plus de réparation, une alerte prévient dès 80 % : « Ta hache ne se répare plus et va bientôt casser. Pour en avoir une d'avance, touche « Tailler un outil de bois ». »
 - La roche use deux fois plus vite, sauf le mithril et la runite. Casser un rocher et sonder comptent désormais comme de la roche.
 
 ## La meule à affûter
 
-Un petit objet à poser près de chez soi (`meule_affuter`) : 4 bûches, 3 pierres, un jour, seul. Bâtie, on y va réparer, deux fois plus vite. La règle et la recette sont là ; pour qu'elle se pose, il manque trois lignes, à ajouter ensemble (TypeScript les exige toutes) :
-
-- `src/donnees/mobilier.ts`, après `epouvantail` : `meule_affuter: { nom: 'Meule à affûter', categorie: 'mobilier', niveau: 1, mode: 'pose', rayon: 0.7, l: 1.1, h: 0.75, hauteur: 0.85, modeles: [{ nom: 'Meule de grès' }], notice: 'Tes outils s’y réparent deux fois plus vite.' }` ;
-- `src/donnees/recettes.ts`, après `epouvantail` : `meule_affuter: { par: 'objet', ...RECETTES_OBJETS.meule_affuter! }` ;
-- `src/rendu/mobilier/index.ts`, dans `POSES` : `meule_affuter: (d) => creerMeuleAffuter({ graine: d.graine })`, dessin de `src/rendu/outils`.
+Un petit objet à poser près de chez soi (`meule_affuter`) : 4 bûches, 3 pierres, un jour, seul. Bâtie, on y va réparer, deux fois plus vite. Elle est dans le catalogue ; `src/jeu/interface/ajouts.ts` la cache tant que `OUTILS_BRANCHES` est faux.
 
 ## Équilibre, mesuré
 
-Vingt pays, avec la caravane, réglage éteint (trois « outils » d'avant) puis allumé (les cinq en bois). Joueurs `passif` (48 jours) et `maladroit` (72 jours) de `tests/simulation/joueur.ts`.
+Réglage éteint (trois « outils » d'avant), puis allumé avec les règles strictes. Vingt pays avec la caravane : `passif` (48 jours) et `maladroit` (72 jours, il regarde sa partie tous les trois jours) de `tests/simulation/joueur.ts`. Personne n'y touche jamais le bouton.
 
-| | Passif, avant | Passif, bois | Maladroit, avant | Maladroit, bois |
+| | Passif, avant | Passif, outils | Maladroit, avant | Maladroit, outils |
 |---|---|---|---|---|
-| Santé la plus basse (pire pays) | 0,923 | 0,923 | 1,000 | 0,999 |
-| Toit posé, jour moyen | 2 | 2 | 23,6 | 23,6 |
-| Maison finie, jour moyen (au plus tard) | 2 (2) | 2 (2) | 55,7 (60) | 56,2 (70) |
-| Jours de vivres à la fin | 50,7 | 50,7 | 36,8 | 36,8 |
-| Outils cassés, en tout | 0 | 0 | 20 | 3 |
+| Santé la plus basse (pire pays) | 0,923 | 0,923 | 1,000 | 0,978 |
+| Toit posé, jour moyen | 2 | 2 | 23,4 | 23,4 |
+| Maison finie, jour moyen (au plus tard) | 3 (3) | 3 (3) | 56,5 (68) | 57,7 (69) |
+| Jours de vivres à la fin | 50,7 | 50,7 | 36,8 | 37,1 |
+| Outils cassés, en tout | 0 | 0 | 20 | 0 |
+| Matins où l'ouvrage est arrêté | | 0 | | 0 |
 
-Essayé et écarté, sur le pays 1 : un bois à 0,9 de la vitesse d'avant fait manquer au passif sa seconde récolte (5,6 jours de vivres au lieu de 50,8) ; à 0,7, le maladroit n'a pas fini sa maison en 60 jours.
+Sur deux ans (six pays, bon joueur sans caravane, 96 jours) : qui ignore les alertes voit un arrêt à partir du jour 93, dans deux pays sur six ; qui touche le bouton quand on le prévient le touche une seule fois, et n'est jamais arrêté.
 
-## Le métier
+Cent heures par outil de bois, et deux réparations, suffisent donc pour la première maison et le premier hiver. Écarté, sur le pays 1 : un bois à 0,9 de la vitesse d'avant fait manquer au passif sa seconde récolte (5,6 jours de vivres au lieu de 50,8).
 
-Le forgeron fait le fer, le bronze et l'acier, près d'un feu. Il n'y a pas encore de forge à poser : un foyer suffit. Quand un outil de métal est commandé et que les visiteurs sont allumés, un forgeron se joint aux journaliers. Seul, on taille le bois et on répare.
+## Le métier et la forge
 
-## Seul, rien ne se complique
+Le forgeron engagé fait le fer, le bronze et l'acier près d'un foyer : il a son enclume. Il en passe un parmi les journaliers, et c'est le prochain à venir dès qu'un outil de métal est commandé.
 
-- La trousse du baluchon : **les cinq outils, en bois et neufs** (décision du créateur), à la place des trois « outils ».
-- S'il en manque un et qu'un travail le réclame, il s'en taille un en bois tout seul. On ne taille jamais un outil dont personne n'a besoin.
-- Le premier outil de métal s'annonce pendant un jour : « Ta première hache de fer : elle travaille 15 % plus vite que le bois et dure 2 fois plus longtemps. »
-- À plusieurs, chacun prend le sien ; les meilleurs vont aux premiers servis. Quand tous sont pris, celui qui attend s'en taille un, jusqu'à un par personne.
+Le joueur peut forger lui-même, avec trois choses :
+
+- **le métier**, par une leçon payante d'un forgeron (`lecons.ts`) : 40 pièces, huit heures ; puis la pratique ;
+- **la forge** : un foyer, une `enclume` (3 fer, 2 bûches, un jour) et un `soufflet_forge` (2 planches, 1 peau, une demi-journée) à moins de 4 m. **À créer** dans le catalogue, avec leur dessin ;
+- **le métal**, de la mine ou du marchand.
+
+La main vient en forgeant : 0,5 après la leçon, donc deux fois plus lent ; bronze et acier à partir de 1, soit une cinquantaine d'heures de forge.
+
+## Quand un outil casse ou manque
+
+Décision du créateur : plus rien d'automatique.
+
+- La trousse du baluchon : **les cinq outils, en bois et neufs**.
+- Un outil casse : l'ouvrage s'arrête, une alerte le dit. « Ta hache s'est cassée, l'ouvrage s'arrête : touche « Tailler un outil de bois » : deux bûches et trois heures. »
+- Aucun outil de la bonne sorte : la même alerte, avant de commencer. Sans bûches, elle dit de ramasser des branches.
+- Un outil qui ne se répare plus : prévenu dès 80 % d'usure, avec le bouton pour en avoir un d'avance.
+- Réparer reste automatique, pour ses gens et pour le personnage : c'est de l'entretien. À 90 %, cela passe avant ses autres ordres.
+- À plusieurs, chacun prend le sien. Quand un de ses gens attend faute d'outil, une alerte propose d'en tailler un de plus.
+- Le premier outil de métal s'annonce pendant un jour.
 
 ## Parties existantes
 
@@ -117,7 +129,7 @@ Ni qualité, ni place au râtelier (`OBJETS_A_PART`).
 |---|---|
 | `contrat.ts` | `Simulation.outils`, travaux `forger_outil` et `entretenir_outil` |
 | `donnees/travaux.ts`, `dessin.ts` | leurs fiches et leurs gestes |
-| `travaux.ts` | `travailDe` (`o:` tailler, `n:` réparer, `j:` commande), `tousLesTravaux`, `raisonBlocage`, `ouvrer` |
+| `travaux.ts` | `travailDe` (`n:` réparer, `j:` commande, `i:` leçon), `tousLesTravaux`, `raisonBlocage`, `ouvrer` |
 | `gens.ts` | `travailler` : outil pris, vitesse, soin, usure |
 | `actions.ts` | durée annoncée d'une récolte |
 | `ordres.ts` | `travailAffiche` : attendre un outil libre |

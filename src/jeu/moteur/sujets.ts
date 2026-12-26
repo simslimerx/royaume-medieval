@@ -8,6 +8,8 @@ import type { Dallage, ExterieurPose, PontPose, Terrain, TracePose } from '../co
 import { type Ilot, cleIlots, ilotsDe, pourAtelier } from './dallages';
 import type { AvancementMaison, SujetCarreau } from '../../rendu/chantiers';
 import type { FeuilletAffiche } from '../../rendu/chantiers';
+import { type EtatDuToit, cleDuToit } from '../../rendu/maison/toit-use';
+import type { OutilRange } from '../../rendu/outils';
 import type { Etape } from './etapes';
 import type { PlaceMeuble } from './placement';
 
@@ -23,7 +25,7 @@ export const FERME: Etats[string] = { ouverture: 0, barree: false };
 /** Ce que laisse le travail (voir `recolte.ts`). `part` et `fin` : avancement, par crans (tas : quantité ; terre nue : ce qui en reste, et `echelle` son rayon ; à ramasser : nombre de pièces) ; `vers` : où l'arbre tombe. */
 export interface SujetRecolte {
   genre: 'recolte';
-  quoi: 'entame' | 'couche' | 'souche' | 'rocher' | 'tas' | 'baluchon' | 'terre' | 'branches' | 'pierres' | 'baies' | 'hutte' | 'etabli' | 'caravane' | 'pieces' | 'halte';
+  quoi: 'entame' | 'couche' | 'souche' | 'rocher' | 'tas' | 'baluchon' | 'terre' | 'branches' | 'pierres' | 'baies' | 'hutte' | 'etabli' | 'caravane' | 'pieces' | 'halte' | 'collet';
   /** Essence, rocher ou ressource ; chargement de la caravane. */
   type: string;
   modele: number;
@@ -39,17 +41,25 @@ export interface SujetRecolte {
 /** Part faite de chaque étape, telle que `etapeMaison` la donne, par crans. */
 export type DessinChantier = AvancementMaison;
 
+/** Ce que l'âge, les tempêtes et le feu ont fait d'un toit. Absent : neuf, le dessin de toujours. */
+export type ToitUse = EtatDuToit;
+/** Ce que le temps et le vent ont fait d'une clôture légère. `usure` : une valeur par palier. */
+export interface TraceAbimee {
+  usure: number;
+  couche: readonly { a: Vec; b: Vec }[];
+}
+
 export type Sujet =
   | { genre: 'sol'; largeur: number; hauteur: number; graine: number; ilots?: Ilot[] }
-  | { genre: 'meuble'; type: string; modele: number; graine: number; angle: number; l?: number; h?: number; teinte?: string; decroche?: boolean; /** Foyer éteint : bûches prêtes, ou cendres seules. */ feu?: 'garni' | 'vide' }
-  | { genre: 'exterieur'; type: string; modele: number; graine: number; angle: number; echelle: number; heure?: number; decroche?: boolean; /** Réserve plus ou moins pleine, 0..1. */ plein?: number; /** Feuilles clouées sur un babillard. */ feuilles?: readonly FeuilletAffiche[]; climat?: Climat }
+  | { genre: 'meuble'; type: string; modele: number; graine: number; angle: number; l?: number; h?: number; teinte?: string; decroche?: boolean; /** Foyer éteint : bûches prêtes, ou cendres seules. */ feu?: 'garni' | 'vide'; /** Réserve plus ou moins pleine, 0..1. */ plein?: number; /** Outils pendus au râtelier. */ outils?: readonly OutilRange[] }
+  | { genre: 'exterieur'; type: string; modele: number; graine: number; angle: number; echelle: number; heure?: number; decroche?: boolean; /** Épouvantail renversé. */ couche?: boolean; /** Réserve plus ou moins pleine, 0..1. */ plein?: number; /** Fumoir en service. */ fume?: boolean; /** Feuilles clouées sur un babillard. */ feuilles?: readonly FeuilletAffiche[]; climat?: Climat }
   | { genre: 'trace'; type: string; modele: number; graine: number; ferme: boolean; trace: Vec[]; climat?: Climat;
-      /** Clôture percée, avec ses poteaux mais sans battants. */ portails?: { ou: number; largeur: number; modele: number }[] }
+      /** Clôture percée, avec ses poteaux mais sans battants. */ portails?: { ou: number; largeur: number; modele: number }[]; usure?: number; /** Bouts couchés, dans le repère du tracé. */ couche?: { a: Vec; b: Vec }[] }
   /** Pont d'un chemin peint. `origine` : sa place dans le monde, pour que son sol prolonge exactement celui du chemin. */
   | { genre: 'pont'; pont: { a: Vec; b: Vec; largeur: number; sol: string; graine: number }; origine: Vec; graineSol?: number; climat?: Climat }
   /** Battant d'un portail de clôture, entre ses deux poteaux. */
   | { genre: 'portail'; cloture: { type: string; modele: number; graine: number }; modele: number; a: Vec; b: Vec; etat: Etats[string]; climat?: Climat }
-  | { genre: 'maison'; plan: PlanMaison; puissances: number[]; /** Portes et volets, ouverts ou fermés : la lumière qui sort et les ombres en dépendent. Peints à part. */ etats?: Etats; climat?: Climat }
+  | { genre: 'maison'; plan: PlanMaison; puissances: number[]; /** Portes et volets, ouverts ou fermés : la lumière qui sort et les ombres en dépendent. Peints à part. */ etats?: Etats; toitUse?: ToitUse; climat?: Climat }
   /** Murs libres : enclos, ruine, bout de mur. Ni toit ni sol, et sans leurs battants, qui sont à part pour bouger. */
   | { genre: 'murs'; plan: PlanMaison; etats: Etats }
   /** Une porte ou des volets, seuls. `etat.ouverture` : 0 fermé, 1 ouvert, par huitièmes pendant le mouvement. */
@@ -62,7 +72,9 @@ export type Sujet =
   /** Huit mètres de champ. `origine` : son coin dans le monde ; `bornage` : cases du champ qu'on vient de tracer. */
   | { genre: 'carreau'; carreau: SujetCarreau; origine: Vec; boite: Boite; bornage?: readonly Vec[]; climat?: Climat }
   | { genre: 'cheminee'; angle: number; graine: number }
-  | { genre: 'fumee'; angle: number; graine: number };
+  | { genre: 'fumee'; angle: number; graine: number }
+  /** Petit feu dans un toit ; `force` 0 : il n'en reste qu'un filet de fumée. */
+  | { genre: 'feu_toit'; plan: PlanMaison; force: number };
 
 /** Angle auquel un sujet est peint : ses images le portent déjà. */
 export const angleDe = (s: Sujet): number => ('angle' in s ? s.angle : 'plan' in s ? s.plan.angle : 0);
@@ -95,27 +107,36 @@ const arrondirAngle = (a: number): number => {
 };
 const m3 = (v: number): number => Math.round(v * 1000) / 1000;
 
-export function poseMeuble(p: PlaceMeuble, feu?: 'garni' | 'vide'): Pose {
+/** Ce que la simulation sait d'un meuble de réserve. Se remplir n'est pas un geste du joueur : l'ancienne image attend la neuve. */
+export interface Garde {
+  plein?: number;
+  outils?: readonly OutilRange[];
+}
+export function poseMeuble(p: PlaceMeuble, feu?: 'garni' | 'vide', garde?: Garde): Pose {
   const { type, modele, graine, l, h, teinte } = p.meuble;
   const angle = arrondirAngle(p.angle);
   const cleSansAngle = `m|${type}|${modele}|${graine}|${l === undefined ? '' : m3(l)}|${h === undefined ? '' : m3(h)}|${teinte ?? ''}${p.decroche ? '|terre' : ''}${feu ? `|${feu}` : ''}`;
-  return { id: `m:${p.meuble.id}`, cle: `${cleSansAngle}|${angle.toFixed(4)}`, cleSansAngle, sujet: { genre: 'meuble', type, modele, graine, angle, l, h, teinte, ...(p.decroche && { decroche: true }), ...(feu && { feu }) }, x: p.x, y: p.y, angle: p.angle };
+  const cle = `${cleSansAngle}|${angle.toFixed(4)}`;
+  const suite = garde ? `|p${garde.plein ?? ''}${garde.outils ? `|${garde.outils.map((o) => `${o.type}${o.qualite}${o.usure ?? 0}`).join()}` : ''}` : '';
+  return { id: `m:${p.meuble.id}`, cle: cle + suite, ...(garde && { fixe: cle }), cleSansAngle: cleSansAngle + suite, sujet: { genre: 'meuble', type, modele, graine, angle, l, h, teinte, ...(p.decroche && { decroche: true }), ...(feu && { feu }), ...garde }, x: p.x, y: p.y, angle: p.angle };
 }
 
 /** Objets dont le dessin suit l'heure (aiguilles), repeints toutes les cinq minutes de jeu. */
 const SELON_HEURE: ReadonlySet<string> = new Set(['horloge_publique']);
 export const CRANS_HEURE = 12;
 
-export function poseExterieur(e: ExterieurPose, heure = 12, decroche = false, plein?: number, feuilles?: readonly FeuilletAffiche[]): Pose {
+export function poseExterieur(e: ExterieurPose, heure = 12, decroche = false, plein?: number, feuilles?: readonly FeuilletAffiche[], couche = false): Pose {
+  // Ce qui pend au fumoir fume.
+  const fume = e.type === 'fumoir' && !!plein;
   const h = SELON_HEURE.has(e.type) ? Math.floor(heure * CRANS_HEURE) / CRANS_HEURE : undefined;
   const angle = arrondirAngle(e.angle);
   const echelle = m3(e.echelle ?? 1);
   // Le texte d'une pancarte n'entre pas dans la clé : il ne se lit que dans sa bulle, écrire ne repeint donc rien.
-  const cleSansAngle = `e|${e.type}|${e.modele}|${e.graine}|${echelle}${decroche ? '|terre' : ''}`;
+  const cleSansAngle = `e|${e.type}|${e.modele}|${e.graine}|${echelle}${decroche ? '|terre' : ''}${couche ? '|couche' : ''}`;
   const cle = `${cleSansAngle}|${angle.toFixed(4)}${h === undefined ? '' : `|${h.toFixed(2)}`}`;
   const suite = `${plein === undefined ? '' : `|p${plein}`}${feuilles?.length ? `|${feuilles.map((f) => `${f.id}${f.permanent ? 'p' : ''}${f.presse ? '!' : ''}`).join()}` : ''}`;
   // Se remplir ou recevoir une feuille n'est pas un geste du joueur : l'ancienne image reste là, sans brouillon, jusqu'à la neuve.
-  return { id: `e:${e.id}`, cle: cle + suite, ...((plein !== undefined || feuilles) && { fixe: cle }), cleSansAngle, suitHeure: h !== undefined, sujet: { genre: 'exterieur', type: e.type, modele: e.modele, graine: e.graine, angle, echelle, heure: h, ...(decroche && { decroche }), ...(plein !== undefined && { plein }), ...(feuilles?.length && { feuilles }) }, x: e.x, y: e.y, angle: e.angle };
+  return { id: `e:${e.id}`, cle: cle + suite, ...((plein !== undefined || feuilles) && { fixe: cle }), cleSansAngle, suitHeure: h !== undefined, sujet: { genre: 'exterieur', type: e.type, modele: e.modele, graine: e.graine, angle, echelle, heure: h, ...(decroche && { decroche }), ...(couche && { couche }), ...(plein !== undefined && { plein }), ...(fume && { fume }), ...(feuilles?.length && { feuilles }) }, x: e.x, y: e.y, angle: e.angle };
 }
 
 /** L'avancement n'entre pas dans `fixe` : le travail qui avance n'est pas un geste du joueur. */
@@ -128,13 +149,14 @@ export function poseRecolte(id: string, ou: Vec, s: Omit<SujetRecolte, 'genre'>)
 
 const texteDe = (pts: readonly Vec[]): string => pts.map((q) => `${q.x},${q.y}`).join(' ');
 /** Le tracé est ramené à son premier point : déplacer une clôture entière ne la redessine pas. */
-export function poseTrace(t: TracePose): Pose {
+export function poseTrace(t: TracePose, abime?: TraceAbimee): Pose {
   const o = t.trace[0] ?? { x: 0, y: 0 };
   const ici = (pts: readonly Vec[]): Vec[] => pts.map((q) => ({ x: m3(q.x - o.x), y: m3(q.y - o.y) }));
   const trace = ici(t.trace);
   const portails = t.portails?.map((p) => ({ ou: m3(p.ou), largeur: m3(p.largeur), modele: p.modele }));
-  const cle = `t|${t.type}|${t.modele}|${t.graine}|${t.ferme ? 1 : 0}|${texteDe(trace)}${portails?.length ? `|P${portails.map((p) => `${p.ou},${p.largeur},${p.modele}`).join(' ')}` : ''}`;
-  return { id: `t:${t.id}`, cle, cleSansAngle: cle, sujet: { genre: 'trace', type: t.type, modele: t.modele, graine: t.graine, ferme: t.ferme, trace, ...(portails?.length && { portails }) }, x: o.x, y: o.y, angle: 0 };
+  const couche = abime?.couche.map((q) => { const [a, b] = ici([q.a, q.b]); return { a: a!, b: b! }; });
+  const cle = `t|${t.type}|${t.modele}|${t.graine}|${t.ferme ? 1 : 0}|${texteDe(trace)}${portails?.length ? `|P${portails.map((p) => `${p.ou},${p.largeur},${p.modele}`).join(' ')}` : ''}${abime ? `|U${abime.usure}` : ''}${couche?.map((q) => `|C${texteDe([q.a, q.b])}`).join('') ?? ''}`;
+  return { id: `t:${t.id}`, cle, ...(abime && { fixe: `t:${t.id}` }), cleSansAngle: cle, sujet: { genre: 'trace', type: t.type, modele: t.modele, graine: t.graine, ferme: t.ferme, trace, ...(portails?.length && { portails }), ...(abime?.usure && { usure: abime.usure }), ...(couche?.length && { couche }) }, x: o.x, y: o.y, angle: 0 };
 }
 
 /** Un pont, ramené à sa rive `a`. Sa place dans le monde est dans la clé : le motif du sol en dépend. */
@@ -164,8 +186,10 @@ export interface TracePret {
 }
 const prets = new WeakMap<TracePose, TracePret>();
 /** Clôtures, haies, vignes, banderoles : un tracé inchangé garde sa pose. */
-export function posesTraces(traces: readonly TracePose[]): TracePret[] {
+export function posesTraces(traces: readonly TracePose[], abimees?: ReadonlyMap<string, TraceAbimee>): TracePret[] {
   return traces.map((t) => {
+    const abime = abimees?.get(t.id);
+    if (abime) return { pose: poseTrace(t, abime), place: boiteDe(t.trace, 4) };
     let p = prets.get(t);
     if (!p) prets.set(t, (p = { pose: poseTrace(t), place: boiteDe(t.trace, 2) }));
     return p;
@@ -188,14 +212,14 @@ export function clePlan(plan: PlanMaison): { cle: string; sansAngle: string } {
 
 export const suffixeLumiere = (puissances: readonly number[]): string => puissances.map((p) => p.toFixed(1)).join(',');
 
-export function poseMaison(plan: PlanMaison, puissances: number[], etats?: Etats): Pose {
+export function poseMaison(plan: PlanMaison, puissances: number[], etats?: Etats, toit?: ToitUse): Pose {
   const { cle, sansAngle } = clePlan(plan);
   const p = suffixeLumiere(puissances);
   const ouverts = etats && Object.keys(etats).filter((id) => etats[id]!.ouverture > 0);
-  const s = etats ? `${p}|${ouverts!.join()}` : p;
+  const s = `${etats ? `${p}|${ouverts!.join()}` : p}${toit ? `|${cleDuToit(toit)}` : ''}`;
   return {
     id: `h:${plan.id}`, fixe: `${cle}|${p}`, cle: `${cle}|${s}`, cleSansAngle: `${sansAngle}|${s}`,
-    sujet: { genre: 'maison', plan: { ...plan, x: 0, y: 0, angle: arrondirAngle(plan.angle) }, puissances, ...(etats && { etats }) },
+    sujet: { genre: 'maison', plan: { ...plan, x: 0, y: 0, angle: arrondirAngle(plan.angle) }, puissances, ...(etats && { etats }), ...(toit && { toitUse: toit }) },
     x: plan.x, y: plan.y, angle: plan.angle,
   };
 }
@@ -243,6 +267,12 @@ export function posesCheminee(p: PlaceMeuble, plan: PlanMaison, rang: number): [
   return [pose('cheminee'), pose('fumee')];
 }
 
+/** Le feu d'un toit, et sa fumée quand il est éteint. */
+export function poseFeuDeToit(plan: PlanMaison, force: number): Pose {
+  const cle = `F|${clePlan(plan).cle}|${force}`;
+  return { id: `feu:${plan.id}`, fixe: `feu:${plan.id}`, cle, cleSansAngle: cle, sujet: { genre: 'feu_toit', plan: aLorigine(plan), force }, x: plan.x, y: plan.y, angle: plan.angle };
+}
+
 export const MARGE_SOL = 1.6;
 
 export function poseSol(t: Terrain, dallages: readonly Dallage[] = []): Pose {
@@ -277,7 +307,7 @@ export function zoneModifiee(a: PlanMaison, b: PlanMaison): Boite | null {
 /** La même chose à une étape de l'année. Ce qui vit à l'abri garde sa pose. */
 export function saisonner(p: Pose, etape: Etape): Pose {
   const { genre } = p.sujet;
-  if (genre === 'meuble' || genre === 'sol' || genre === 'fumee' || genre === 'cheminee' || genre === 'murs' || genre === 'battant') return p;
+  if (genre === 'meuble' || genre === 'sol' || genre === 'fumee' || genre === 'cheminee' || genre === 'feu_toit' || genre === 'murs' || genre === 'battant') return p;
   return { ...p, nue: p, cle: `${p.cle}${etape.cle}`, cleSansAngle: `${p.cleSansAngle}${etape.cle}`, sujet: { ...p.sujet, climat: etape.climat } as Sujet };
 }
 

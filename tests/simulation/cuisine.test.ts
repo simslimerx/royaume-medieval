@@ -67,7 +67,7 @@ describe('les recettes', () => {
     for (const r of S.recettes(e)) if (!r.possible) expect(r.raison, r.id).toMatch(/^[A-ZÀ-Ü].*\.$/);
     expect(refus(cuisiner(e, { recette: 'festin' }))).toMatch(/cuisinier/);
     const s = e.simulation!;
-    expect(refus(cuisiner({ ...e, simulation: { ...s, stocks: s.stocks.map((x) => (x.genre === 'foyer' ? { ...x, contenu: {} } : x)) } }, {}))).toMatch(/bois/);
+    expect(refus(cuisiner({ ...e, simulation: { ...s, stocks: s.stocks.map((x) => ({ ...x, contenu: x.genre === 'foyer' ? {} : { legumes: 20 } })) } }, {}))).toMatch(/bois/);
     expect(recette(maison('four_pain', { ble: 20 }), 'pain_blanc').possible).toBe(true);
     // Le seigle n'est pas du blé.
     expect(recette(maison('four_pain', { ble: 20 }, { especes: { seigle: 20 } }), 'pain_blanc').possible).toBe(false);
@@ -84,6 +84,19 @@ describe('manger', () => {
     expect(r.reste).toBeGreaterThan(2);
     expect(S.repasDe(S.avancer(e, 4.5), S.ID_JOUEUR)?.atouts ?? []).toEqual([]);
     verifierComptes(e);
+  });
+  it('le feu vide, mais du bois en réserve : on le dit possible, et il va chercher une brassée avant de cuisiner', () => {
+    const e0 = maison('foyer', { legumes: 30 }, { seuls: 2 });
+    const sansBois = (ou: 'feu' | 'partout'): EtatJeu => ({ ...e0, simulation: { ...e0.simulation!, stocks: e0.simulation!.stocks.map((s) => { const { bois: _b, ...reste } = s.contenu; return s.genre === 'foyer' || ou === 'partout' ? { ...s, contenu: reste } : s; }) } });
+    expect(S.cuisineDuJour(sansBois('partout'))!.raison).toMatch(/plus de bois, ni au feu ni dans les réserves/);
+    let e = sansBois('feu');
+    expect(S.cuisineDuJour(e)!.raison).toBeUndefined();
+    e = ok(cuisiner(e, { tous: true })).etat;
+    e = S.avancer(e, 0.3);
+    expect(e.simulation!.personnes[0]!.activite.genre).toBe('porter');
+    let servi = false;
+    for (let i = 0; i < 30 && !servi; i++) { e = S.avancer(e, 0.2); servi = S.cuisineDuJour(e)!.plats.length > 0; }
+    expect(servi).toBe(true);
   });
   it('« Faire à manger pour tous » : il cuisine, le plat attend près du feu, et l’on vient y manger', () => {
     let e = affamer(maison('foyer', { legumes: 30 }, { seuls: 3 }), 0.1);
@@ -127,6 +140,16 @@ describe('le cuisinier', () => {
     e = S.avancer(affamer(e, 0.5), 1.5);
     expect(e.simulation!.personnes.some((p) => S.repasDe(e, p.id)?.atouts.includes('Ouvrage +6 %'))).toBe(true);
     verifierComptes(e);
+  });
+  it('on peut lui imposer un plat ; s’il manque de quoi, il fait autre chose et l’on sait pourquoi', () => {
+    const e = nommer(maison('four_pain', { legumes: 60, ble: 30 }, { seuls: 3 }), 0.6);
+    expect(S.cuisineDuJour(e)!.menu!.recette).toBe('pain_blanc');
+    const soupe = ok(S.imposerPlat(e, 'soupe')).etat;
+    expect(S.cuisineDuJour(soupe)).toMatchObject({ menu: { recette: 'soupe' }, impose: { recette: 'soupe' } });
+    const potee = ok(S.imposerPlat(e, 'potee')).etat;
+    expect(S.cuisineDuJour(potee)!.menu!.recette).toBe('pain_blanc');
+    expect(S.cuisineDuJour(potee)!.impose!.raison).toMatch(/Il manque des choux/);
+    expect(S.cuisineDuJour(ok(S.imposerPlat(potee, null)).etat)!.impose).toBeUndefined();
   });
   it('avec les mêmes légumes, on mange plus longtemps chez un cuisinier', { timeout: 60_000 }, () => {
     const reste = (e: EtatJeu): number => S.joursDeNourriture(jours(e, 4));
@@ -173,13 +196,18 @@ describe('ranger, c’est garder', () => {
     expect(S.seGate(plein)[0]).toMatchObject({ ressource: 'legumes', conseil: { type: 'caisse' } });
     expect(S.alertes(plein).some((x) => x.id.startsWith('travail:g:'))).toBe(false);
   });
-  it('les gens rangent d’eux-mêmes, et l’écran voit chaque meuble se remplir par huitièmes', { timeout: 60_000 }, () => {
+  it('« Tout ranger », et l’écran voit chaque meuble se remplir par huitièmes', { timeout: 60_000 }, () => {
     let e = maison('foyer', {}, { meuble: 'caisse', terre: { legumes: 9 } });
     const caisse = e.meubles.find((f) => f.type === 'caisse')!.id;
     // Le sac est plein : il reste la caisse.
     e = { ...e, simulation: { ...e.simulation!, stocks: e.simulation!.stocks.map((s) => (s.baluchon ? { ...s, contenu: { ...s.contenu, pain: 40 } } : s)) } };
     expect(S.reserveDe(e, caisse)).toMatchObject({ plein: 0, occupe: 0 });
+    // Seul, il ne range les vivres que sur ordre, d'un seul toucher.
+    expect(S.reserveDe(S.avancer(e, 6), caisse)!.occupe).toBe(0);
+    e = ok(S.ordonner(e, S.ID_JOUEUR, { genre: 'ranger' })).etat;
     e = S.avancer(e, 6);
+    expect(e.simulation!.personnes[0]!.ordres).toEqual([]);
+    expect(refus(S.ordonner(e, S.ID_JOUEUR, { genre: 'ranger' }))).toMatch(/rien à ranger/);
     const v = S.reserveDe(e, caisse)!;
     expect(v.occupe).toBeGreaterThan(5);
     expect(v.plein * 8).toBe(Math.round(v.plein * 8));
@@ -187,6 +215,52 @@ describe('ranger, c’est garder', () => {
     expect(v.contenu[0]!.garde).toBe('2 ans');
     expect(S.ouEstRangee(e, 'legumes')[0]!.objetId).toBe(caisse);
     expect(S.reserves(e).map((l) => l.nom)).toContain('Chez toi');
+  });
+  it('un ouvrier, lui, range de lui-même ; seul, une alerte douce propose de le faire', { timeout: 60_000 }, () => {
+    const seul = maison('foyer', {}, { meuble: 'caisse', terre: { legumes: 18 } });
+    expect(S.alertes(seul).find((x) => x.id === 'tout_ranger')).toMatchObject({ niveau: 'info', phrase: 'Les légumes attendent par terre et s’abîment : dis « Tout ranger » pour les mettre au sec.' });
+    const e = maison('foyer', {}, { meuble: 'caisse', terre: { legumes: 18 }, seuls: 2 });
+    expect(S.alertes(e).some((x) => x.id === 'tout_ranger')).toBe(false);
+    const apres = S.avancer(e, 8);
+    expect(apres.simulation!.stocks.find((s) => s.id === 'sol-800')).toBeUndefined();
+    verifierComptes(apres);
+  });
+  const conserver = (type: string, terre: Vivres, plus: Parameters<typeof maison>[2] = {}): { e: EtatJeu; id: string } => {
+    const e0 = maison('foyer', {}, { ...plus, terre });
+    const d = M.carteDe(e0)!.depart;
+    const r = type === 'fumoir' ? M.poserExterieur(e0, { type, point: { x: d.x + 30, y: d.y + 26 } }) : M.poserMeuble(e0, { type, point: { x: d.x + 22.5, y: d.y + 15.2 }, angle: 0 });
+    const e = pret(ok(r).etat);
+    return { e, id: [...e.meubles, ...e.exterieurs].find((x) => x.type === type)!.id };
+  };
+  it('le fumoir : sur ordre pour le joueur, tout seul pour un ouvrier ; le poisson devient fumé, la viande y pend', { timeout: 60_000 }, () => {
+    const { e, id } = conserver('fumoir', { poisson: 3, viande: 2 });
+    expect(S.fournee(e, id)).toMatchObject({ nom: 'Fumer', possible: true });
+    expect(S.reserveDe(S.avancer(e, 5), id)!.occupe).toBe(0);
+    let f = ok(S.ordonner(e, S.ID_JOUEUR, { genre: 'conserver', objetId: id }, { file: false })).etat;
+    f = S.avancer(f, 5);
+    expect(S.stockDeLObjet(f, id)!.contenu).toEqual({ poisson_fume: 3, viande: 2 });
+    expect(refus(S.ordonner(f, S.ID_JOUEUR, { genre: 'conserver', objetId: id }))).toMatch(/ni viande ni poisson/);
+    verifierComptes(f);
+    const aide = conserver('fumoir', { poisson: 3, viande: 2 }, { seuls: 2 });
+    const g = S.avancer(aide.e, 8);
+    expect(S.stockDeLObjet(g, aide.id)!.contenu.poisson_fume).toBeGreaterThan(2);
+    verifierComptes(g);
+    expect(lireSimulation(JSON.parse(JSON.stringify(g.simulation)))).toEqual(g.simulation);
+  });
+  it('le séchoir ne prend que des herbes, et personne ne s’en fait un repas', { timeout: 60_000 }, () => {
+    const { e, id } = conserver('sechoir_herbes', { legumes: 20 }, { especes: { herbes: 4 } });
+    const f = S.avancer(ok(S.ordonner(e, S.ID_JOUEUR, { genre: 'conserver', objetId: id }, { file: false })).etat, 4);
+    expect(S.stockDeLObjet(f, id)!.contenu.legumes).toBeGreaterThan(3);
+    expect(S.stockDeLObjet(f, id)!.contenu.legumes).toBeLessThanOrEqual(4);
+    const sans = conserver('sechoir_herbes', { legumes: 20 });
+    expect(S.fournee(sans.e, sans.id)).toMatchObject({ possible: false, raison: 'Il n’y a pas d’herbes à sécher près d’ici : sèmes-en d’abord.' });
+  });
+  it('déclarer un objet commun se retient, sans rien changer pour l’instant', () => {
+    const { e, id } = conserver('fumoir', {});
+    const c = ok(S.declarerCommun(e, id)).etat;
+    expect(S.estCommun(c, id)).toBe(true);
+    expect(S.estCommun(ok(S.declarerCommun(c, id, false)).etat, id)).toBe(false);
+    expect(lireSimulation(JSON.parse(JSON.stringify(c.simulation)))).toEqual(c.simulation);
   });
   it('dans l’Atelier ou réglage éteint, rien ne plante', () => {
     for (const e of [M.etatInitial(), nouvelle(1)]) for (const f of [S.reserves, S.seGate, S.cultures, S.recettes, S.cuisineDuJour, S.secheresse, S.cultureConseillee] as ((x: EtatJeu) => unknown)[]) expect(() => f(e)).not.toThrow();

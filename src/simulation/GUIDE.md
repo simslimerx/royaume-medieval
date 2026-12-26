@@ -579,19 +579,22 @@ Actif tout de suite ; rien à régler. Fichiers `postes.ts`, `donnees/postes.ts`
 - Maison touchée : l'élément de `aReparer(etat)` qui a son `maisonId` : `phrase`, `materiaux`, `heures`, `possible`, `raison`, `tacheId` et `avancement` s'il est déjà demandé. « Réparer le toit » : `ordonner(etat, ID_JOUEUR, r.demande)`. Absent : le toit est presque neuf. De même `traceId` pour une clôture, `exterieurId` pour un épouvantail couché.
 - `presse` : le jeu en parle déjà. Sinon, on peut l'entretenir d'avance, sans insister.
 - `tempete(etat)` : `phase` `annoncee` (la veille) ou `en_cours`, `heures`, `phrase`. Alertes `tempete` et `reparer:<id>`.
+- `feuDeToit(etat)` : un petit feu dans un toit, tant qu'on l'éteint et six heures après ; `phrase` toute prête, `eteint`. Alerte `feu_de_toit`, avec `ou`, quand il prend puis quand il est éteint. Rien à commander : ceux qui sont là s'en chargent.
 
 **Moteur et dessin.**
 - `etatToit(etat, maisonId)` : `palier` (`neuf`, `patine`, `vieilli`, `troue`), `trous` à montrer, `type`. Ne redessine le toit que si `palier` ou `trous` change. `null` : dessine comme aujourd'hui.
 - `etatCloture(etat, traceId)` : 1 bien droite, 0 qui penche. `degats(etat)` : bouts de clôture couchés (`a`, `b`, `type`) et épouvantails couchés (`objetId`). Une clôture couchée arrête encore les gens.
 - `tempete(etat)` : `force` (0..1, monte puis retombe) et `angle` du vent, pour l'herbe, les arbres et la pluie.
+- `feuDeToit(etat)`, ou `null` : `maisonId`, `ou` (au-dessus du foyer : le pan à montrer), `part` (0..1, vers l'extinction), `force` (0..1, lueur et fumée ; 0 une fois éteint), `gens` (qui l'éteint : leur place et leur pose ne changent pas dans les règles). Après, un peu de fumée pendant ses six heures, puis `etatToit(…).brule` tant que le toit n'est pas réparé : une tache noire.
 - **Dessins** : toit de chaume et de bardeaux patiné, vieilli, troué ; trous et bottes à terre après une tempête ; clôture qui penche, bout couché, épouvantail couché. **Pose** : `couvrir_toit` pour un toit, `marteler` pour le reste. Il répare depuis le pied du mur ; le faire monter à l'échelle demandera un poste dans `postes.ts`.
 
-**Page Royaume.** Logements : `etatToit` et `aReparer`. Aujourd'hui : `tempete`.
+**Page Royaume.** Logements : `etatToit` et `aReparer`. Aujourd'hui : `tempete`, `feuDeToit`.
 
 **Règles.**
 - Un toit de chaume va de neuf à bout en deux ans et demi, les bardeaux en trois ans, la tuile en douze, l'ardoise et les lauzes en vingt. On prévient à 45 % ; la chaleur ne se perd que sous 25 %, et au pire comme par une porte à demi ouverte. Il n'est jamais détruit.
 - Réparer rend tout neuf. Un toit de 12 m² à 40 % : 5 bottes de paille, un peu plus de 2 heures ; en plusieurs voyages s'il est grand. Les bardeaux se fendent dans une bûche : pas de planches.
 - Tempête : aucune la première année, puis aucune, une ou deux par an (une en moyenne), en automne ou au printemps, de 14 h à 22 h. Un toit de chaume sur deux, trois au plus, perd 15 à 25 % et un à trois paquets de bottes ; les bardeaux perdent 6 à 10 % ; tuile et pierre rien. Trois mètres de clôture légère au plus et un épouvantail sont couchés. Ni maison, ni meuble, ni récolte.
+- Petit feu : jamais la première année, au plus un tous les deux ou trois ans, aux premiers froids. Il part d'un foyer allumé, quelqu'un étant dans la maison, sous le chaume ; quatre fois moins souvent sous des bardeaux, jamais sous la tuile, l'ardoise, la pierre ou le métal. Sans feu allumé ces quatre jours-là, il ne se passe rien. Éteint en 50 minutes de jeu au plus, 30 avec un puits ou une rive à moins de 40 m, 5 de moins par personne en plus. Il ôte 10 à 20 % au toit, selon ce temps, et rien d'autre. Un `garde_feu` près du foyer le rend presque impossible (3 %).
 - Clôtures de piquets et tressées : six ans, sans jamais rien gêner. La pierre ne s'use pas. Les outils s'usaient déjà : rien n'a changé pour eux.
 
 ## Brancher creuser et remblayer
@@ -639,7 +642,7 @@ const r = terrasser(etat, 'creuser', cases);                    // au lever. r.p
 
 ### Pour les autres règles
 
-`estEau(etat, case)`, `eauLaPlusProche(etat, point, rayon = 80)` (`{ x, y, distance, genre } | null`, milieu de la case d'eau), `terreEn(etat, case)` et `peuplement(etat, case)` (poisson, 0 à 1 : six jours pour un canal relié, vingt-quatre pour un étang fermé de 20 m²) répondent aussi quand le réglage est éteint. `eau.ts` (arrosage) s'en sert déjà ; reste à brancher : `bergeSous` (`peche.ts`), qui ne lit encore que la carte.
+`estEau(etat, case)`, `eauLaPlusProche(etat, point, rayon = 80)` (`{ x, y, distance, genre } | null`, milieu de la case d'eau), `terreEn(etat, case)` et `peuplement(etat, case)` (poisson, 0 à 1 : six jours pour un canal relié à une rivière ou à un lac ; 0 dans un bassin fermé) répondent aussi quand le réglage est éteint. L'arrosage (`eau.ts`) et la pêche (`bergeSous`) s'en servent : on pêche au bord d'un canal relié, et la fiche dit pourquoi un bassin fermé n'a pas de poisson.
 
 Coût : 2 à 4 ms au plus par minute de jeu quand un ouvrage de 2 350 cases se remplit, rien quand il est calme. `devisTerrassement` coûte autant que `trierChamp`.
 
@@ -649,11 +652,16 @@ Coût : 2 à 4 ms au plus par minute de jeu quand un ouvrage de 2 350 cases se r
 
 - La ressource `outils` reste ce qui est rangé, vendu et acheté ; `simulation.outils.liste` dit lesquels ce sont. Allumé, `outillage` ne sert plus qu'au sciage.
 - Un pays neuf commence avec les cinq en bois, aussi rapides que les « outils » d’avant ; le fer va 15 % plus vite, et le premier s’annonce (alerte `premier_outil`).
-- Il en taille un en bois tout seul quand un travail en réclame un qui manque, et répare de lui-même à 80 % d'usure.
-- **Interface** : `outils(etat)` (les cinq familles, l'état de chacun, ce qui manque, commandes, offres, prochain achat, objets à part) ; `trousse(etat, personneId)` ; `commanderOutil(etat, { outil, qualite })`, `annulerCommandeOutil(etat, id)`. Éteint : `null` et liste vide. Alerte `outil`.
+- **Rien ne se taille tout seul.** Un outil qui casse arrête l'ouvrage ; sans outil de la bonne sorte, on ne commence pas. Les autres travaux continuent, et l'ordre reste : il reprend dès que l'outil est là.
+- **Réparer reste automatique**, pour ses gens comme pour le personnage : c'est de l'entretien. Dès 80 % d'usure, une heure sans matière (une demi-heure à la meule) ; à 90 %, cela passe avant ses autres ordres.
+- **Alerte `outil:hache`** (ou `outil:pelle`…) : elle porte `action: { genre: 'tailler_outil', outil, nom }`. Montre un bouton du nom de `nom`, qui appelle `taillerOutilDeBois(etat, outil)`. Avant : `tailleOutil(etat, outil)` donne `faisable`, `raison`, `cout`, `heures`, `donne` (« Hache de bois ») et `avancement` si c'est déjà demandé. Grisé quand `faisable` est faux : la phrase dit alors où trouver des bûches. Il s'y met tout de suite, avant ses autres ordres. Le même bouton est dans `outils(etat).familles[i].taille`.
+- **Interface** : `outils(etat)` (les cinq familles, l'état de chacun, ce qui manque, commandes, offres, prochain achat, objets à part) ; `trousse(etat, personneId)` ; `commanderOutil(etat, { outil, qualite })`, `annulerCommandeOutil(etat, id)`. Éteint : `null` et liste vide.
+- **Métal** : un forgeron engagé et un foyer suffisent. Le joueur forge lui-même s'il connaît le métier et si une `enclume` et un `soufflet_forge` sont à moins de 4 m d'un foyer (à créer dans le catalogue, recettes dans `FORGE` ; jusque-là, il ne peut pas forger seul). Bronze et acier demandent une habileté de 1. `offres[i].raison` dit ce qui manque.
+- **Marchand** : à chaque passage, un outil de fer, 4 barres de fer, 4 de cuivre, 2 d'étain et 6 paniers de charbon, en plus de ses six sortes.
+- **Leçons** (`lecons.ts`, pour tous les métiers) : `lecons(etat)` donne `{ personneId, nom, metier, titre, pieces, heures, ouvre, faisable, raison?, avancement? }` ; à montrer sur la fiche d'un journalier qui attend, ou d'un de ses gens. `prendreLecon(etat, personneId, metier)` la paie et y va ; rappelée, elle la reprend sans repayer. Deux journées de salaire (forgeron : 40 pièces), huit heures côte à côte ; elle ne s'avance que s'ils y sont tous les deux. On en sort à 0,5 ; la pratique apprend dix fois plus vite jusqu'à 1, puis comme pour tout le monde jusqu'à maître (1,25). Alerte `lecon`, un jour. Si le maître s'en va, il rend ce qui n'a pas servi.
 - **Moteur** : `gens(etat)[i].outil`, `{ outil, qualite }` tant qu'elle travaille ; absent les mains nues. La pose choisit la forme, `qualite` la matière : `dessin.qualiteOutil` la porte déjà.
 - **Dessins** (`src/rendu/outils`) : `creerOutil(type, qualite, { presentation: 'pose' | 'appuye', usure })`, `iconeOutil(type, qualite)`, `garnirRatelier(liste)`, `creerTrousse({ outils })`, `creerMeuleAffuter({ graine })`. Mêmes identifiants qu'ici ; `usure` vaut `1 - etat`.
-- **Meule à affûter** (`meule_affuter`) : bâtie, on y répare deux fois plus vite. Il manque sa fiche dans le mobilier : voir `docs/CONCEPTION-OUTILS.md`.
+- **Meule à affûter** (`meule_affuter`) : bâtie, on y répare deux fois plus vite.
 - **Un travail nouveau qui veut un outil** : `outil: true` dans `TRAVAUX`, et une ligne dans `OUTIL_DU_GESTE`.
 
 ## Les avantages des meubles
@@ -673,27 +681,29 @@ Rien à allumer : `effets.ts` lit le champ `effets` de chaque fiche. Un meuble a
 **ÉTEINT par défaut.** `activerAttelage(etat)`, une fois après `commencer`, à l'ouverture de tout pays, neuf ou déjà commencé : rend l'état lui-même si c'est fait. L'âne et sa charrette sont là aussitôt, près de la caravane, ou près de la maison d'un pays ancien. Tout tient dans `etat.simulation.attelage`. Fichiers : `attelage.ts`, `donnees/attelage.ts`.
 
 ### Ce qui se passe tout seul
-- Pour ranger ou apporter, il sort la bête quand il y gagne 20 % du temps : à la charrette (10 charges d'homme, **quatre sortes** au plus), ou au bât (3 charges, deux sortes). Une cinquième sorte attend le voyage suivant. Il ramasse les tas voisins et livre une réserve après l'autre. Une réserve dans la maison : il s'arrête devant la porte et finit à bras.
+- **L'âne au bât** aide à ranger et à apporter quand on y gagne 20 % du temps : 3 charges d'homme, deux sortes. Une réserve dans la maison : il s'arrête devant la porte et finit à bras.
+- **La charrette ne sort QUE sur ordre du joueur** (décision du créateur, réponse 77). Elle porte 10 charges, **quatre sortes** au plus. Ce qu'on y a chargé y reste, bâché, jusqu'à l'ordre de décharger.
 - La charrette ne passe ni dans les bois (sauf sur un chemin), ni à gué, ni dans la neige épaisse, ni par un portail de moins de 2 m. Le bât passe partout où passe quelqu'un, sauf ce qu'on enjambe et les portes de maison.
-- Tant que la caravane porte la maison, elle ne sert pas de charrette. Une fois la maison montée, le premier voyage la libère : l'objet `caravane` disparaît, et ce qu'elle gardait au sec reste à terre, sous sa bâche (un stock `baluchon`, `bache-…`, qui s'en va une fois vide).
-- L'araire fait, il laboure avec l'âne (2,2 fois plus vite) ou le cheval (3 fois).
-- Un trajet de 60 m ou plus, le cheval à moins de 15 m : il monte, et descend là où le cheval ne passe plus.
-- La bête broute à la belle saison ; l'hiver, elle mange le fourrage puis la paille à moins de 12 m de son piquet. Son piquet va de lui-même près du foin et d'un mur, sauf si le joueur l'a choisi. Le soir, on l'y ramène. Mal nourrie ou dehors par grand froid, elle travaille moins, puis plus du tout. Elle ne meurt jamais, et reprend dès qu'on la soigne.
+- Tant que la caravane porte la maison, elle ne sert pas de charrette. Une fois la maison montée, le premier ordre la libère : l'objet `caravane` disparaît, et ce qu'elle gardait au sec reste à terre, sous sa bâche (un stock `baluchon`, `bache-…`, qui s'en va une fois vide).
+- L'araire fait, il laboure avec l'âne ou le cheval : trois fois plus vite, et la récolte de ce champ-là est un dixième plus généreuse (`ARAIRE`, si l'araire en a ouvert la moitié).
+- Un trajet de 60 m ou plus, le cheval à moins de 15 m : le personnage du joueur monte de lui-même (deux à trois fois plus vite), et descend là où le cheval ne passe plus.
+- La bête broute à la belle saison ; l'hiver, elle mange le fourrage puis la paille à moins de 12 m de son piquet. Son piquet va de lui-même près du foin et d'un mur, sauf si le joueur l'a choisi. Le soir, on l'y ramène. Mal nourrie ou dehors par grand froid, elle travaille moins ; l'hiver, elle finit par **tomber malade** (environ une semaine sans foin ni abri). Elle ne travaille plus jusqu'au printemps, ou jusqu'à quatre jours de soins : un abri et du foin. Elle ne meurt jamais.
 
 ### Moteur
 À chaque image : `const g = gens(etat); const a = attelage(etat, g);` (`null` : éteint). Dessine alors la caravane SANS son âne (`ane: false`).
 - `a.betes[i]` : `x`, `y`, `angle`, `dessin`, `allure`, `phase`, `monte` ; `creerBete(espece, dessin, { allure, phase, monte, charge: charges, ressource: charge[0]?.ressource })`. `dessin: 'attele'` : ne la dessine pas, la charrette s'en charge. `avec: 'longe'` et `dessin: 'broute'` : `creerBeteAuPiquet(espece, piquet, …)` ; `couche` et `arret` : à `x`, `y`, avec `creerLonge`.
-- `a.charrette` : à `x`, `y`, `angle` ; `creerCharretteAttelee(graine, { bete, charge, plein, braquage, chemin, allure: roule ? 'marche' : 'arret' })`, tel quel. `null` : c'est encore la caravane.
+- `a.charrettes` : **toutes** les charrettes, chacune avec son `id` ; `a.charrette` n'en est qu'une (celle qui roule, sinon la première), gardée pour l'écran d'aujourd'hui. Chacune : à `x`, `y`, `angle` ; `creerCharretteAttelee(graine, { bete, charge, plein, braquage, chemin, allure: roule ? 'marche' : 'arret' })`, tel quel. Liste vide, ou `null` : c'est encore la caravane.
 - `a.araire` : à `x`, `y`, `angle` (la pointe du soc) ; avec `bete`, `creerAraire(graine, { bete, chemin })` ; sans, `creerAraireAuRepos`.
 - Les gens : rien à faire. Poses `mener_bete`, `labourer_araire`, `monter_en_selle` (à rebours pour descendre) et `cavalier`, à la bonne place, au bon angle et à la bonne phase. Le cavalier se peint APRÈS son cheval. Ce que porte la bête n'est plus dans les bras (`objetPorte: null`).
 
 ### Interface
 - **Bête touchée** (à moins d'un mètre de `x`, `y`) : `nom`, `phrase`, `faim`, `fatigue` (1 au pire), `etat` (1 au mieux), `refus` (pourquoi elle ne travaillera pas). Gestes : `demandesBete(etat, id)`, chacun avec `possible` ou `raison` ; « Le mettre à l'abri » et « Le mener au foin » : `placerPiquet(etat, id, demande.ou)` ; « L'attacher ailleurs » : le joueur touche l'endroit, puis `placerPiquet`.
-- **Charrette touchée** : `charge` en clair, `part` (0..1), `refusCharrette`.
+- **Charrette touchée** : `charge` en clair, `part` (0..1), `refusCharrette`. Trois gestes, par `ordonner(etat, qui, demande, { file })` : « Conduire ici » `{ genre: 'conduire', point }` (il l'y mène et l'y laisse) ; « Charger » `{ genre: 'charger', point }` (les tas à 9 m) ; « Décharger » `{ genre: 'decharger' }` (chaque chose dans sa réserve), avec `vers` (cette réserve) ou `point` (à terre, là). À la suite avec `file: true` : il reste attelé. Dans la file, ces ordres ont `quoi` et sont de genre `travailler` : nomme-les d'après `quoi`.
 - **« Laisser les bêtes à leur piquet »** : `reglerAttelage(etat, false)` ; `a.seul` dit ce qu'il en est.
 - **Araire** : `fabriquerEquipement(etat, 'araire')` (six bûches, une journée, sans métier) ; `araireEnCours` : part faite.
-- **Cheval**, dans l'étal du marchand : `a.cheval` (`prix`, `possible`, `raison`), `acheterCheval(etat)`. Il vient sellé et harnaché ; il lui faut une maison couverte et 12 bottes de fourrage.
-- **Alertes** : `bete:<id>` (faim, froid, faiblesse), `foin:<id>` (avant l'hiver).
+- **Dans l'étal du marchand** : `a.achats` (`ane` 180 pièces, `cheval` 600, `charrette` 160), chacun avec `prix`, `possible` ou `raison` ; `acheterBete(etat, 'ane' | 'cheval')`, `acheterCharrette(etat)`. Pas de nombre limite : il faut trois mètres de mur sous un toit par bête, et six jours de foin d'avance pour toutes.
+- **Plusieurs charrettes** : `charretteId` dans les demandes `conduire`, `charger`, `decharger` ; sans lui, la plus proche, ou une qui est chargée pour décharger.
+- **Alertes** : `foin:<id>` (avant l'hiver, pour toutes), `bete:<id>` (faim, froid, « va tomber malade »), `malade:<id>`. Une bête malade : `malade` (0..1, part de la guérison), dessin `couche`.
 
 ## Brancher les cultures et la cuisine
 
@@ -702,11 +712,13 @@ Rien à allumer : `effets.ts` lit le champ `effets` de chaque fiche. Un meuble a
 ### (a) Interface
 
 - **Choisir une culture** : `cultures(etat)`, déjà dans l'ordre du plus simple au plus savant : `nom`, `phrase`, `quand`, `donne`, `nourrit` (jours pour 10 m²), `conseillee`, `maintenant`, `attente` (jours). Avec `plusTard`, montre la carte en grisé doux, « Plus tard, à plusieurs », et cette phrase dessous ; elle reste choisissable. Avec `refus`, elle ne l'est pas (lin sans tisserand).
-- **Proposée d'office** : `cultureConseillee(etat)`, `{ culture, phrase }`. C'est elle que le bouton « Champ » doit prendre. `trierChamp`, `creerChamp`, `changerCulture` acceptent les onze.
+- **Choisir à chaque champ** : le menu s'ouvre à chaque tracé, `derniereCulture(etat)` déjà en valeur (la dernière choisie ; au tout premier champ, la plus facile). `cultures(etat)[i].derniere` la marque aussi. `cultureConseillee(etat)` (`{ culture, phrase }`) n'est plus qu'une étiquette « Conseillé ». `trierChamp`, `creerChamp`, `changerCulture` acceptent les onze.
+- **Changer à tout moment** : `perteSiChange(etat, parcelleId)` d'abord. Si `question`, montre `phrase` (« Tes raves ne sont pas mûres : tu perdrais environ 14 paniers de légumes, et le travail déjà fait. ») et demande ; sinon passe tout de suite. Puis `changerCulture(etat, parcelleId, culture)`. Un champ mûr se récolte d'abord : `champs(etat)[i].ensuite` dit ce qui viendra. Rechoisir la culture en place y renonce.
 - **Champ touché** : `champs(etat)` a en plus `espece` (la vraie culture), `nom`, `soif` (0..1) et `arrose`. `culture` reste `ble` ou `legumes`, pour les écrans qui ne connaissent qu'eux.
 - **Arroser** : `ordonner(etat, qui, { genre: 'arroser', parcelleId })`. À ne montrer que si `secheresse(etat)?.enCours`. Refus en une phrase.
 - **Cuisiner** : `ordonner(etat, qui, { genre: 'cuisiner', recette?, tous? })`. « Faire à manger pour tous » : `{ genre: 'cuisiner', tous: true }`, le jeu choisit le menu ; `cuisineDuJour(etat).menu` le dit d'avance, ou `raison`.
 - **Recettes** : `recettes(etat, qui?, tous?)` : `possible` ou `raison`, `ingredients` et `feu` en clair, `heures`, `atouts` (« Ouvrage +4 % »), `plusTard`.
+- **Imposer un plat** : `imposerPlat(etat, recette | null)`, jusqu'à nouvel ordre. `cuisineDuJour(etat).impose` : le plat, et `raison` s'il manque de quoi (il fait autre chose en attendant).
 - **Personne** : `repasDe(etat, id)` : `nom`, `palier` 1 à 5, `atouts` et `reste` (heures), vides quand c'est passé.
 - **Cuisinier** : `nommerCuisinier(etat, id, oui?)`, pour quelqu'un à sa solde. `cuisineDuJour(etat).cuisiniers` : `habilete`, `palierMax`.
 - **Alerte** `secheresse`, avec `ou`.
@@ -724,19 +736,21 @@ Rien à allumer : `effets.ts` lit le champ `effets` de chaque fiche. Un meuble a
 
 ### Règles
 
-- **Onze cultures.** Faciles : raves (8 jours, printemps à automne), pois (9), choux (11), légumes (10). À plusieurs : oignons (13), herbes (9), seigle (16), blé (18), avoine (14, avec du fourrage), orge (15). Avec un tisserand : lin (14, du tissu). Choux, raves et seigle tiennent un ou deux jours de gel de plus. Oiseaux : ni oignons ni herbes. Après des pois, la culture suivante rend un dixième de plus ; rien n'oblige à en semer.
+- **Onze cultures.** Faciles : raves (8 jours, printemps à automne), pois (9), choux (11), légumes (10). À plusieurs : oignons (13), herbes (9), seigle (16), blé (18), avoine (14, avec du fourrage), orge (15). Avec un tisserand : lin (14, du tissu). Choux, raves et seigle tiennent un ou deux jours de gel de plus. Oiseaux : ni oignons ni herbes. Alterner rend un vingtième de plus que resemer la même chose, un dixième après des pois (`ALTERNANCE`, `champs(etat)[i].alterne`) ; rien n'y oblige.
 - **Réserves.** Raves, choux, pois, oignons et herbes comptent en `legumes` ; seigle, orge et avoine en `ble`. Il n'y a donc pas de ressource nouvelle : marchand et comptes ne changent pas. `garde-manger.ts` retient la part de chacune.
 - **Cinq paliers**, `PALIERS` : (1) cru ; (2) soupe, bouillie, pain noir : froid −25 %, 4 h ; (3) pain blanc, potée, poisson, fromage : ouvrage +4 %, 6 h ; (4) tourte, rôti, ragoût : ouvrage +6 %, fatigue −20 %, guérison +50 %, 10 h ; (5) festin, gâteau : ouvrage +8 %, entrain +12 %, 12 h. Le meilleur repas encore dans le ventre garde ses atouts.
 - **Sans cuisinier**, chacun mange comme avant et le jeu nomme son repas : palier 1 ou 2, 3 avec un four. Le joueur peut cuisiner : presque deux fois plus lentement, mêmes rations.
 - **Le cuisinier** fait à manger de lui-même entre 5 h et 19 h dès qu'il reste moins d'une demi-ration par bouche : le meilleur plat possible, en variant. Il tire 20 à 36 % de rations de plus. Palier 3 au début, 4 à 0,7 d'habileté (environ treize plats), 5 à 0,95 (trente).
+- Le feu est vide mais il y a du bois à moins de 40 m : le cuisinier va d'abord en chercher une brassée. Refus seulement s'il n'y en a ni au feu, ni autour.
 - Un plat attend 36 heures près du feu. Les ingrédients sont pris dans les réserves à moins de 40 m du feu, à la fin de la cuisson.
+- **Qui fait quoi seul** : ses ouvriers arrosent, rangent, fument et sèchent d'eux-mêmes. Le personnage du joueur, non : sur ordre seulement, mais il sème, moissonne et rentre le bois et la pierre comme avant. `declarerCommun(etat, objetId, oui?)` et `estCommun` retiennent les lieux publics : sans effet avant les familles.
 - **Seul**, le conseil, les alertes et le menu vont toujours au plus facile. À plusieurs, avec vingt jours de vivres, le conseil passe au seigle et au blé.
 
 ### L'eau
 
 - `secheresse(etat)` : `null` si rien n'est en vue ; sinon `enCours`, `dans` (jours), `reste` (jours), `champs` qui ont soif (`eau` : peut-on les arroser) et `phrase`. Annoncée deux jours avant.
 - Trois étés sur quatre, 3 à 5 jours ; rarement au printemps et en automne ; jamais au premier printemps, 2 ou 3 jours la première année. Toujours la même pour un pays donné (`periodesSeches`).
-- Une plante ordinaire a tout à fait soif en deux jours et demi et pousse alors 60 % moins vite. Négligée plus longtemps, elle perd 5 % de récolte par jour, jamais plus de 40 % en tout. Pois et seigle résistent, choux et lin souffrent plus. À moins de 15 m d'une rivière, d'un lac ou d'un canal, on ne souffre que d'un tiers.
+- Une plante ordinaire a tout à fait soif en deux jours et demi et pousse alors 60 % moins vite. Négligée plus longtemps, elle perd 5 % de récolte par jour, jamais plus de 40 % en tout. Pois et seigle résistent, choux et lin souffrent plus. À moins de 15 m d'une rivière, d'un lac ou d'un canal creusé (`eauLaPlusProche`), on ne souffre que d'un tiers.
 - Arroser : au puits, à la fontaine ou à la rive, 80 m au plus ; une charge de seaux pour 50 m², un champ arrosé tient deux jours. Le joueur n'arrose que sur ordre ; ses gens y pensent d'eux-mêmes.
 - Plus tard : verger et vigne, rigoles, citernes, bière et moulin.
 
@@ -748,14 +762,17 @@ Même réglage, `activerCultures`. À ne pas confondre avec `ranges` (`mobilier.
 - `reserves(etat)` : la page Réserves, lieu par lieu (« Chez toi », « Dehors ») ; dans chacun, chaque meuble ou tas : `nom`, `ou`, `occupe`, `capacite`, `contenu` (`nom`, `quantite`, `garde` : « 2 ans », `parJour` : ce qui s'en perd).
 - `reserveDe(etat, objetId)` : un meuble touché. `ouEstRangee(etat, ressource)` : où elle est, la plus grosse part d'abord.
 - `seGate(etat)` : ce qui se perd, avec `phrase` et `conseil` (meuble à faire, ou `deja` posé). Alerte `ranger`, toujours `info`.
-- `tableRangement()` : quoi se range où, contenance et durée, cultures comprises. `MEUBLES_A_AJOUTER` : ce qui manque au catalogue.
+- **Tout ranger**, d'un toucher : `ordonner(etat, ID_JOUEUR, { genre: 'ranger' })`. Il vide les tas l'un après l'autre, le plus proche d'abord. À mettre sur l'alerte `tout_ranger` (`info`, avec `ou`), qui paraît quand il est seul et que des vivres s'abîment par terre, et sur la page Réserves.
+- **Fumoir et séchoir touchés** : `fournee(etat, objetId)` : `nom` (« Fumer », « Pendre les herbes »), `possible` ou `raison`, `lot`, `heures`, `avancement`. Puis `ordonner(etat, qui, { genre: 'conserver', objetId })`.
+- `tableRangement()` : quoi se range où, contenance et durée, cultures comprises. `MEUBLES_A_AJOUTER` : ce qui manque au catalogue (panier et tonneau, qui se posent mais ne gardent rien).
 
 **Moteur et dessin.** `plein` (0..1, par huitièmes) et `principale` (la denrée à montrer), dans `reserveDe`. Les réserves du dehors savent déjà le dessiner ; il reste à le faire pour les meubles d'intérieur (sacs, jarre, caisse, huche, saloir, garde-manger, casier, maie, cellier, armoire).
 
 **Règles.**
 - Le sac et la caravane du départ gardent tout au sec sans rien perdre, sauf le poisson, la viande et le lait frais : au début, il n'y a rien à fabriquer.
 - Ailleurs, chaque jour prend sa part, selon l'endroit : dehors par terre, en tas sous un toit, dans un bon meuble, au frais dans un cellier. « Se garde 24 jours » : il s'en perd un vingt-quatrième par jour. Durées : `RANGEMENT`. Pois, oignons, herbes et raves tiennent mieux que l'ordinaire, les choux et l'avoine moins (`TENUE`). Au saloir, la viande et le poisson se gardent un à deux ans (le sel n'est pas compté).
-- On range de soi-même au plus proche, en préférant un peu le meuble où cela se garde mieux. Ce qui ne tient pas reste en tas.
+- On range au plus proche, en préférant un peu le meuble où cela se garde mieux. Ce qui ne tient pas reste en tas. Les ouvriers le font seuls ; le joueur, sur ordre. Ce qu'il a dans les bras, il le range toujours lui-même.
+- Fumer (`FOURNEES`) : six unités, une heure et demie, une bûche ; le poisson devient du poisson fumé, la viande y pend un an. Séchoir : les herbes seulement, deux ans et plus ; personne n'en fait son repas. Crochets : viande un mois, poisson fumé deux ans. La cave voûtée vaut un cellier. On prend ce qu'il faut à moins de 40 m.
 - Un plat tient 72 heures s'il y a un garde-manger ou un cellier à moins de 10 m du feu.
 - Une même réserve mêle plusieurs denrées dans une seule contenance : c'est la fiche du meuble qui le veut.
 

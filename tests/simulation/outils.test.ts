@@ -15,6 +15,13 @@ brancher();
 S.lecturesSeveres(true);
 vi.setConfig({ testTimeout: 60_000 });
 const allume = (e: EtatJeu): EtatJeu => ok(S.activerOutils(e)).etat;
+/** Un joueur qui, en regardant sa partie, touche le bouton des alertes d'outil. */
+const obeissant = (agir: (e: EtatJeu, a: Annee) => EtatJeu, chaque = 1) => (e: EtatJeu, a: Annee): EtatJeu => {
+  let r = agir(e, a);
+  if (Math.floor(M.jourDe(r)) % chaque) return r;
+  for (const x of S.alertes(r)) if (x.action && S.tailleOutil(r, x.action.outil)?.faisable) r = ok(S.taillerOutilDeBois(r, x.action.outil)).etat;
+  return r;
+};
 const reg = (e: EtatJeu): EtatOutils => e.simulation!.outils!;
 const compte = (e: EtatJeu): number => Math.round(S.quantiteDe(e, 'outils'));
 const avecSim = (e: EtatJeu, s: Partial<S.Simulation>): EtatJeu => ({ ...e, simulation: { ...e.simulation!, ...s } });
@@ -136,14 +143,50 @@ describe('à l’ouvrage', () => {
     const use = reg(e).liste.filter((o) => o.usure > 0).map((o) => o.outil);
     expect(use).toEqual(['hache']);
   });
-  it('sans hache, une phrase le dit, il en taille une en bois tout seul, puis abat l’arbre', () => {
+  it('sans hache, rien ne se taille tout seul : l’alerte dit quoi toucher, et le bouton le fait aussitôt, avant ses autres ordres', () => {
     const sans = avecOutils(allume(nouvelle(1)), cinq(['hache']));
-    let { e, tacheId } = designerProche(sans, 'arbre', 'abattre');
-    expect(S.outils(e)!.familles.find((f) => f.outil === 'hache')!.manque).toMatch(/il s’en taille une en bois/);
-    expect(phrases(e).some((p) => /Il te faut une hache/.test(p))).toBe(true);
-    e = jours(e, 2);
-    expect(reg(e).liste.filter((o) => o.outil === 'hache').map((o) => o.qualite)).toEqual(['bois']);
-    expect(e.simulation!.taches.some((t) => t.id === tacheId)).toBe(false);
+    const { e, tacheId, s } = designerProche(sans, 'arbre', 'abattre');
+    const a = S.alertes(e).filter((x) => x.action);
+    expect(a).toMatchObject([{ id: 'outil:hache', niveau: 'attention', phrase: 'Il te faut une hache, et tu n’en as plus : touche « Tailler un outil de bois » : deux bûches et trois heures.', action: { genre: 'tailler_outil', outil: 'hache', nom: 'Tailler un outil de bois' } }]);
+    expect(phrases(e).filter((x) => /hache/.test(x))).toHaveLength(1);
+    expect(S.outils(e)!.familles.find((f) => f.outil === 'hache')!.manque).toMatch(/touche « Tailler un outil de bois »/);
+    const seul = jours(e, 2);
+    expect(reg(seul).liste.some((o) => o.outil === 'hache')).toBe(false);
+    expect(seul.simulation!.taches.some((t) => t.id === tacheId)).toBe(true);
+    const bouton = S.tailleOutil(e, 'hache')!;
+    expect(bouton).toMatchObject({ faisable: true, donne: 'Hache de bois', cout: { materiaux: { bois: 2 } } });
+    expect(bouton.heures).toBeCloseTo(3.2);
+    let suite = ok(S.ordonner(e, S.ID_JOUEUR, { genre: 'glaner', ressource: 'paille', point: { x: s.x, y: s.y } }) as { ok: true; etat: EtatJeu } | { ok: false }).etat;
+    suite = ok(S.taillerOutilDeBois(suite, 'hache')).etat;
+    expect(suite.simulation!.personnes[0]!.ordres[0]!.cle).toMatch(/^j:/);
+    expect(phrases(suite).find((x) => /hache/.test(x))).toMatch(/il est en train de la tailler en bois/);
+    // Toucher deux fois n'en demande qu'une.
+    expect(reg(ok(S.taillerOutilDeBois(suite, 'hache')).etat).commandes).toHaveLength(1);
+    suite = jours(suite, 2);
+    expect(reg(suite).liste.filter((o) => o.outil === 'hache').map((o) => o.qualite)).toEqual(['bois']);
+    expect(suite.simulation!.taches.some((t) => t.id === tacheId)).toBe(false);
+    daccord(suite);
+  });
+  it('sans bûches, le bouton est grisé et l’alerte dit où en trouver', () => {
+    const base = designerProche(avecOutils(allume(nouvelle(1)), cinq(['hache'])), 'arbre', 'abattre').e;
+    const s = base.simulation!;
+    const e = avecSim(base, { stocks: s.stocks.map((x) => { const { bois: _bois, ...reste } = x.contenu; return { ...x, contenu: reste }; }) });
+    expect(S.tailleOutil(e, 'hache')).toMatchObject({ faisable: false });
+    expect(refus(S.taillerOutilDeBois(e, 'hache'))).toMatch(/Il manque 2 bûches/);
+    expect(phrases(e).find((x) => /hache/.test(x))).toMatch(/Tiens le doigt sur un arbre et choisis « Ramasser des branches »\.$/);
+  });
+  it('elle casse en plein travail : l’ouvrage s’arrête, l’alerte le dit ; d’autres travaux continuent', () => {
+    let e = designerProche(avecOutils(allume(nouvelle(1)), [{ outil: 'hache', usure: QUALITES.fer.duree - 0.2, reparations: 3 }, ...cinq(['hache'])]), 'arbre', 'abattre').e;
+    e = jours(e, 1);
+    expect(e.simulation!.bilan.use.outils).toBe(1);
+    expect(e.simulation!.taches.some((t) => t.genre === 'abattre' && t.fait > 0)).toBe(true);
+    expect(S.gens(e)[0]!.travail).not.toBe('abattre');
+    expect(phrases(e)).toContain('Ta hache s’est cassée, l’ouvrage s’arrête : touche « Tailler un outil de bois » : deux bûches et trois heures.');
+    const relu = ok(M.deserialiser(M.serialiser(e)) as { ok: true; etat: EtatJeu }).etat;
+    expect(reg(relu).casse).toEqual(reg(e).casse);
+    e = jours(ok(S.taillerOutilDeBois(e, 'hache')).etat, 2);
+    expect(e.simulation!.taches.some((t) => t.genre === 'abattre')).toBe(false);
+    expect(phrases(e).some((x) => /cassée/.test(x))).toBe(false);
     daccord(e);
   });
   it('un outil qui ne manque à personne ne se taille pas', () => {
@@ -158,7 +201,7 @@ describe('à l’ouvrage', () => {
     expect(h.reparations).toBe(1);
     expect(h.usure).toBeCloseTo(duree * (0.85 - REPARER_OUTIL.rendu), 0);
     const fini = designerProche(avecOutils(base, [{ outil: 'hache', usure: duree - 0.3, reparations: 3 }, ...cinq(['hache'])]), 'arbre', 'abattre').e;
-    expect(phrases(fini)).toContain('Ta hache ne se répare plus et va bientôt casser : garde deux bûches pour en tailler une en bois.');
+    expect(phrases(fini)).toContain('Ta hache ne se répare plus et va bientôt casser. Pour en avoir une d’avance, touche « Tailler un outil de bois » : deux bûches et trois heures.');
     const apres = jours(fini, 2);
     expect(apres.simulation!.bilan.use.outils).toBe(1);
     daccord(apres);
@@ -173,7 +216,7 @@ describe('à l’ouvrage', () => {
     expect(t(bati)).toMatchObject({ x: d.x + 16, y: d.y + 16, heures: REPARER_OUTIL.meule });
     expect(REPARER_OUTIL.meule * 2).toBe(REPARER_OUTIL.heures);
   });
-  it('à deux pour une hache : la phrase le dit, et le second s’en taille une', () => {
+  it('à deux pour une hache : la phrase le dit, une alerte propose d’en tailler une, et personne ne s’en taille', () => {
     const base = avecOutils(allume(nouvelle(1)), cinq());
     const moi = base.simulation!.personnes[0]!;
     let e = avecSim(base, { personnes: [moi, { ...moi, id: 'compagnon', nom: 'Aubin', statut: 'solde', ordres: [], consignes: [] }] });
@@ -187,7 +230,7 @@ describe('à l’ouvrage', () => {
       dit ||= S.trousse(e, 'compagnon').some((x) => x.raison === 'La hache est déjà prise.');
     }
     expect(dit).toBe(true);
-    expect(reg(e).liste.filter((o) => o.outil === 'hache').map((o) => o.qualite)).toEqual(['fer', 'bois']);
+    expect(reg(e).liste.filter((o) => o.outil === 'hache').map((o) => o.qualite)).toEqual(['fer']);
     daccord(e);
   });
   it('le premier outil de métal s’annonce, un jour, avec ce qu’il change', () => {
@@ -227,7 +270,7 @@ describe('acheter, vendre, commander', () => {
   it('seul, on commande un outil de bois ; le fer attend un forgeron, un feu et sa matière', () => {
     let e = allume(nouvelle(1));
     e = ok(S.commanderOutil(e, { outil: 'pelle', qualite: 'fer' })).etat;
-    expect(S.outils(e)!.commandes[0]!.raison).toMatch(/^Il faut un forgeron/);
+    expect(S.outils(e)!.commandes[0]!.raison).toMatch(/^Pour une pelle de fer, il faut un forgeron : engage-en un/);
     e = jours(ok(S.commanderOutil(e, { outil: 'pelle', qualite: 'bois' })).etat, 1);
     expect(reg(e).liste.filter((o) => o.outil === 'pelle').map((o) => o.qualite).sort()).toEqual(['bois', 'bois']);
     expect(reg(e).commandes).toHaveLength(1);
@@ -242,7 +285,7 @@ describe('acheter, vendre, commander', () => {
     e = pret(ok(M.poserExterieur(e, { type: 'hutte_branches', point: { x: d.x + 14, y: d.y + 10 } })).etat);
     const s = e.simulation!;
     // Un foyer de camp : on n'essaie ici que la forge.
-    e = avecSim(e, { personnes: s.personnes.map((p) => ({ ...p, metiers: { ...p.metiers, forgeron: 1 } })), stocks: s.stocks.map((x) => (x.baluchon ? { ...x, contenu: { ...x.contenu, bronze: 1, charbon: 1 } } : x)), bilan: { ...s.bilan, recolte: { ...s.bilan.recolte, bronze: 1, charbon: 1 } } });
+    e = avecSim(e, { personnes: [s.personnes[0]!, { ...s.personnes[0]!, id: 'forgeron', nom: 'Colas', statut: 'solde', ordres: [], consignes: [], metiers: { forgeron: 1 } }], stocks: s.stocks.map((x) => (x.baluchon ? { ...x, contenu: { ...x.contenu, cuivre: 2, etain: 1, charbon: 2 } } : x)), bilan: { ...s.bilan, recolte: { ...s.bilan.recolte, cuivre: 2, etain: 1, charbon: 2 } } });
     e = ok(S.commanderOutil(e, { outil: 'pelle', qualite: 'bronze' })).etat;
     expect(S.outils(e)!.commandes[0]!.raison).toMatch(/pose un foyer/);
     const o = { x: d.x + 25, y: d.y + 12 };
@@ -251,6 +294,71 @@ describe('acheter, vendre, commander', () => {
     e = jours(e, 2);
     expect(reg(e).liste.filter((x) => x.outil === 'pelle').map((x) => x.qualite)).toContain('bronze');
     daccord(e);
+  });
+});
+describe('apprendre un métier', () => {
+  /** Un forgeron de passage attend près du joueur. */
+  const passage = (e0: EtatJeu): EtatJeu => {
+    const e = ok(S.activerVisiteurs(e0)).etat;
+    const moi = e.simulation!.personnes[0]!;
+    const lui: S.Personne = { ...moi, id: 'maitre', nom: 'Colas', statut: 'libre', vocation: 'forgeron', autonome: false, ordres: [], consignes: [], x: moi.x + 1, y: moi.y, metiers: { paysan: 0.85, forgeron: 1.05 }, venue: { etape: 'attendre', sortie: { x: moi.x, y: moi.y }, depuis: e.simulation!.pas, attente: { x: moi.x + 1, y: moi.y } } };
+    return avecSim(e, { personnes: [moi, lui], pieces: 100 });
+  };
+  it('la leçon d’un forgeron de passage se paie, prend une journée, et ouvre le métier', () => {
+    let e = passage(allume(nouvelle(1)));
+    const o = S.lecons(e);
+    expect(o).toMatchObject([{ personneId: 'maitre', metier: 'forgeron', titre: 'Leçon de forgeron', pieces: 40, heures: 8, faisable: true }]);
+    expect(refus(S.prendreLecon(avecSim(e, { pieces: 12 }), 'maitre', 'forgeron'))).toBe('Il te manque 28 pièces pour cette leçon.');
+    expect(refus(S.prendreLecon(e, 'maitre', 'orfevre'))).toMatch(/ne peut pas t’apprendre/);
+    e = ok(S.prendreLecon(e, 'maitre', 'forgeron')).etat;
+    expect(e.simulation!.pieces).toBe(60);
+    e = S.avancer(e, 4);
+    expect(S.lecons(e)[0]!.avancement).toBeGreaterThan(0.1);
+    expect(ok(M.deserialiser(M.serialiser(e)) as { ok: true; etat: EtatJeu }).etat.simulation!.lecons).toEqual(e.simulation!.lecons);
+    // La reprendre ne se repaie pas.
+    expect(ok(S.prendreLecon(e, 'maitre', 'forgeron')).etat.simulation!.pieces).toBe(60);
+    for (let i = 0; i < 40 && e.simulation!.lecons!.enCours; i++) e = S.avancer(e, 1);
+    expect(e.simulation!.personnes[0]!.metiers.forgeron).toBeCloseTo(0.5, 2);
+    expect(phrases(e).some((x) => /^Tu connais le métier de forgeron : tu peux forger tes outils de fer/.test(x))).toBe(true);
+    expect(S.lecons(e)).toEqual([]);
+  });
+  it('un de ses gens enseigne aussi ; s’il s’en va avant la fin, il rend ce qui n’a pas servi', () => {
+    const { venue: _venue, ...sans } = passage(allume(nouvelle(1))).simulation!.personnes[1]!;
+    const base = allume(nouvelle(1));
+    let e = avecSim(base, { pieces: 100, personnes: [base.simulation!.personnes[0]!, { ...sans, statut: 'solde', autonome: true }] });
+    e = ok(S.prendreLecon(e, 'maitre', 'forgeron')).etat;
+    e = S.avancer(e, 5);
+    expect(e.simulation!.lecons!.enCours!.fait).toBeGreaterThan(1);
+    const parti = S.avancer(avecSim(e, { personnes: [e.simulation!.personnes[0]!] }), 2);
+    expect(parti.simulation!.lecons!.enCours).toBeUndefined();
+    expect(parti.simulation!.pieces).toBeGreaterThan(60);
+    expect(parti.simulation!.pieces).toBeLessThan(100);
+    for (let i = 0; i < 40 && e.simulation!.lecons!.enCours; i++) e = S.avancer(e, 1);
+    expect(e.simulation!.personnes[0]!.metiers.forgeron).toBeGreaterThanOrEqual(0.5);
+  });
+  it('formé, il lui faut sa forge et le métal ; il forge lentement, et progresse vite', () => {
+    let e = allume(nouvelle(1));
+    const { depart: d } = M.carteDe(e)!;
+    const o = { x: d.x + 25, y: d.y + 12 };
+    e = pret(ok(M.poserMeuble(maison(e, o), { type: 'foyer', point: { x: o.x + 3.2, y: o.y + 0.8 } })).etat);
+    const s = e.simulation!;
+    e = avecSim(e, { personnes: s.personnes.map((p) => ({ ...p, metiers: { ...p.metiers, forgeron: 0.5 } })), lecons: { apprises: ['forgeron'] }, stocks: s.stocks.map((x) => (x.baluchon ? { ...x, contenu: { ...x.contenu, fer: 2, charbon: 3 } } : x)), bilan: { ...s.bilan, recolte: { ...s.bilan.recolte, fer: 2, charbon: 3 } } });
+    const offre = (x: EtatJeu, qualite: IdQualite) => S.outils(x)!.offres.find((q) => q.outil === 'hache' && q.qualite === qualite)!;
+    expect(offre(e, 'fer').raison).toBe('Pour forger toi-même, il te manque une enclume et un soufflet près de ton foyer.');
+    expect(offre(e, 'acier').raison).toMatch(/^Tu n’as pas encore la main/);
+    const feu = e.simulation!.stocks.find((x) => x.genre === 'foyer')!;
+    const poser = (id: string, type: string, dy: number) => ({ ...e.exterieurs[0]!, id, type, x: feu.x + 3, y: feu.y + dy });
+    e = avecSim({ ...e, exterieurs: [...e.exterieurs, poser('a', 'enclume', 0), poser('b', 'soufflet_forge', 1)] } as EtatJeu, { faits: [...(e.simulation!.faits ?? []), { id: 'a', type: 'enclume' } as never, { id: 'b', type: 'soufflet_forge' } as never] });
+    expect(offre(e, 'fer').possible).toBe(true);
+    e = jours(ok(S.commanderOutil(e, { outil: 'hache', qualite: 'fer' })).etat, 3);
+    expect(reg(e).liste.filter((x) => x.outil === 'hache').map((x) => x.qualite)).toContain('fer');
+    expect(e.simulation!.personnes[0]!.metiers.forgeron).toBeGreaterThan(0.55);
+    daccord(e);
+  });
+  it('le marchand apporte à chaque passage un outil de fer, du métal et du charbon', () => {
+    let e = ok(S.activerVisiteurs(allume(nouvelle(1)))).etat;
+    for (let i = 0; i < 60 && !e.simulation!.personnes.some((p) => p.etal); i++) e = S.avancer(e, 3);
+    expect(e.simulation!.personnes.find((p) => p.etal)!.etal!.coffre).toMatchObject({ outils: 1, fer: 4, cuivre: 4, etain: 2, charbon: 6 });
   });
 });
 const maison = (e: EtatJeu, o: { x: number; y: number }): EtatJeu => {
@@ -269,7 +377,7 @@ describe('l’équilibre', () => {
     expect(apres[1]).toBeLessThanOrEqual(avant[1] + 1);
   });
   it.each([1, 9])('le maladroit finit sa grande maison en santé, avec des outils de bois (pays %i)', { timeout: 300_000 }, (pays) => {
-    const suite = maladroit();
+    const suite = obeissant(maladroit(), 3);
     let finie = 0;
     const a = jouer(allume(depart(pays)), 72, (e, x) => {
       const r = suite(e, x);
@@ -282,7 +390,7 @@ describe('l’équilibre', () => {
     expect(a.santeMin).toBeGreaterThan(0.5);
   });
   it.each([1, 14])('sans caravane, le bon joueur bâtit et passe l’hiver (pays %i)', { timeout: 300_000 }, (pays) => {
-    const a = jouer(allume(nouvelle(pays)), 60, bonJoueur());
+    const a = jouer(allume(nouvelle(pays)), 60, obeissant(bonJoueur()));
     daccord(a.etat);
     expect(a.jourAbri!).toBeLessThan(30);
     expect(a.santeMin).toBeGreaterThan(0.6);

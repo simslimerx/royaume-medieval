@@ -366,7 +366,8 @@ describe('ce que l’eau change', () => {
     const plus = { ...e, simulation: { ...e.simulation!, pas: e.simulation!.pas + 10 * 1440 } };
     expect(S.peuplement(plus, canal)).toBe(1);
     const etang = faits(plus, bande(p, 4, 5, 4), e.simulation!.pas);
-    expect(S.peuplement(etang, bande(p, 4, 5, 4)[0]!)).toBeCloseTo(10 / 24, 5);
+    // Un bassin fermé n'a pas de poisson.
+    expect(S.peuplement(etang, bande(p, 4, 5, 4)[0]!)).toBe(0);
   });
   it('on touche un canal : remblayer, continuer ; un chemin coupé est dit', () => {
     const p = pays();

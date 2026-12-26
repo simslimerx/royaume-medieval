@@ -4,13 +4,12 @@ import { texteHeure, texteJour, texteVitesse } from '../barre';
 import { apparence, choisirApparence } from '../apparence';
 import { icone } from '../icones';
 import { boutonIcone, bouton, h, habillerBouton, presser } from '../dom';
-import { mesureFluidite } from '../fluidite';
 import { marquer } from '../pastilles';
 import type { Session } from '../session';
 import type { Contenu } from './contenus';
 
 /** Menu : l'heure, les plans, le terrain, l'aide. */
-export function tiroirMenu(s: Session, o: { nouveau(): void; aide(): void; emporter(): void; accueil(): void; catalogue(): void; aimant(): void; mesurer(): boolean }): Contenu {
+export function tiroirMenu(s: Session, o: { nouveau(): void; aide(): void; emporter(): void; accueil(): void; catalogue(): void }): Contenu {
   const curseur = h('input', 'curseur');
   Object.assign(curseur, { type: 'range', min: '0', max: '24', step: '0.25' });
   curseur.setAttribute('aria-label', 'Heure du jour');
@@ -31,10 +30,7 @@ export function tiroirMenu(s: Session, o: { nouveau(): void; aide(): void; empor
   choix.setAttribute('role', 'group');
   choix.setAttribute('aria-label', 'Vitesse du temps');
   const note = h('p', 'sous', 'En pause pendant la construction. Choisis une vitesse pour relancer le temps.');
-  const aimant = marquer(boutonIcone('', 'aimant', 'Aimant', o.aimant), 'aimant');
   const toits = marquer(boutonIcone('', 'toit', 'Ouvrir les toits', () => s.basculerTousToits()), 'voirToit');
-  const mesure = boutonIcone('', 'mesure', 'Mesurer la fluidité', () => presser(mesure, o.mesurer()));
-  presser(mesure, mesureFluidite());
   const apparences = ([['jour', 'soleil', 'Clair'], ['nuit', 'lune', 'Sombre'], ['heure', 'heure', 'Selon l’heure']] as const).map(([a, ic, nom]) => {
     const b = bouton('', () => { choisirApparence(a); direApparence(); }, icone(ic), h('span', '', nom));
     if (a === 'heure') b.setAttribute('aria-label', 'Selon l’heure du jeu');
@@ -49,13 +45,12 @@ export function tiroirMenu(s: Session, o: { nouveau(): void; aide(): void; empor
   return {
     titre: 'Menu',
     corps: h('div', 'menu',
-      h('div', 'temps', date, h('label', '', lecture, curseur), choix, note, habillage),
+      // Dans un pays, l'heure passe toute seule et la vitesse se règle en haut : tout cela n'est que pour l'Atelier.
+      h('div', 'temps', date, ...(s.surLaCarte ? [] : [h('label', '', lecture, curseur), choix, note]), habillage),
       h('div', 'grille-menu',
-        marquer(boutonIcone('', 'catalogue', 'Catalogue', o.catalogue), 'catalogue'),
-        boutonIcone('', 'plans', 'Plans tout faits', () => s.ouvrir('plans')),
-        s.surLaCarte ? null : boutonIcone('', 'nouveau', 'Nouveau terrain', o.nouveau),
+        ...(s.surLaCarte ? [] : [marquer(boutonIcone('', 'catalogue', 'Catalogue', o.catalogue), 'catalogue'), boutonIcone('', 'nouveau', 'Nouveau terrain', o.nouveau)]),
         boutonIcone('', 'accueil', s.surLaCarte ? 'Changer de pays' : 'Mes pays', o.accueil),
-        boutonIcone('', 'dupliquer', 'Copier ou reprendre', o.emporter), marquer(boutonIcone('', 'aide', 'Aide', o.aide), 'aide'), toits, aimant, mesure)),
+        boutonIcone('', 'dupliquer', 'Sauvegarder ailleurs', o.emporter), marquer(boutonIcone('', 'aide', 'Aide', o.aide), 'aide'), toits)),
     rafraichir() {
       dire();
       direApparence();
@@ -64,7 +59,6 @@ export function tiroirMenu(s: Session, o: { nouveau(): void; aide(): void; empor
         const texte = `${texteJour(c)}, année ${c.annee}`;
         if (texte !== dite) date.textContent = dite = texte;
       }
-      presser(aimant, s.aimant);
       habillerBouton(toits, 'toit', s.tousOuverts ? 'Fermer les toits' : 'Ouvrir les toits');
       note.hidden = !s.partie.enChantier;
       vitesses.forEach((b, i) => presser(b, s.partie.etat.horloge.vitesse === VITESSES[i]));

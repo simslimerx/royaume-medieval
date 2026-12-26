@@ -6,10 +6,11 @@ import type { Vec } from '../rendu/contrat';
 import { FINITIONS, type IdFinition } from '../donnees/finitions';
 import { relireLegendes } from './legendes';
 import { relireOutils } from './outils-etat';
+import { relireLecons } from './lecons';
 import { relireTerrassement } from './terrassement-etat';
 import { ETAPES_CHANTIER } from './donnees/chantiers';
 import type { Motif } from './chemin';
-import type { Attelage, Bete, Mene, ContratOuvrier, Plainte, EndroitRamasse, PisteGens, TrajetFoule, Activite, Avis, BatiMaison, Bout, Caravane, MaisonMontee, CaseCreusee, FormeRoche, MeubleEtal, ProjetRoche, MeubleRange, SolBati, Cause, Chantier, Fait, IdEtape, Lettre, Consigne, Contenu, Fruitier, GenreActivite, GenreTache, GenreTravail, IdCulture, MarqueSol, Ordre, OrigineFriche, Parcelle, Personne, PhaseParcelle, Priorite, Simulation, Stock, Tache } from './contrat';
+import type { Attelage, Bete, Charrette, Mene, ContratOuvrier, Plainte, EndroitRamasse, PisteGens, TrajetFoule, Activite, Avis, BatiMaison, Bout, Caravane, MaisonMontee, CaseCreusee, FormeRoche, MeubleEtal, ProjetRoche, MeubleRange, SolBati, Cause, Chantier, Fait, IdEtape, Lettre, Consigne, Contenu, Fruitier, GenreActivite, GenreTache, GenreTravail, IdCulture, MarqueSol, Ordre, OrigineFriche, Parcelle, Personne, PhaseParcelle, Priorite, Simulation, Stock, Tache } from './contrat';
 import { ID_JOUEUR } from './donnees/depart';
 import { relireNature } from './sauvegarde-nature';
 import { LOT_VIDE } from './donnees/caravane';
@@ -46,7 +47,7 @@ function masque(v: unknown): Masque | null {
   const bonne = (l: unknown): boolean => Array.isArray(l) && l.length % 2 === 0 && l.every((x, i) => Number.isSafeInteger(x) && x >= 0 && x <= (largeur as number) && (!i || x > l[i - 1]));
   return lignes.every(bonne) ? { largeur: largeur as number, hauteur: hauteur as number, lignes: lignes as number[][] } : null;
 }
-const GENRES: readonly GenreActivite[] = ['oisif', 'travailler', 'porter', 'manger', 'dormir', 'se_chauffer', 'souffler', 'se_deplacer', 'vaquer'];
+const GENRES: readonly GenreActivite[] = ['oisif', 'travailler', 'porter', 'manger', 'dormir', 'se_chauffer', 'souffler', 'se_deplacer', 'vaquer', 'conduire'];
 const TACHES: readonly GenreTache[] = ['arracher_souche', 'abattre', 'enlever_rocher', 'deplacer_rocher', 'debroussailler', 'glaner', 'prospecter', 'pecher', 'poser_collet', 'relever_collet', 'reparer'];
 /** Celles qui visent un point ou un `objetId`, et non une chose sauvage. */
 const DE_NATURE: readonly GenreTache[] = ['pecher', 'poser_collet', 'relever_collet', 'reparer'];
@@ -69,11 +70,12 @@ function postesLus(v: unknown): Record<string, number> {
 }
 const finition = (v: unknown): IdFinition | null => (typeof v === 'string' && Object.hasOwn(FINITIONS, v) ? (v as IdFinition) : null);
 
+const CONDUITES = ['conduire', 'charger', 'decharger'] as const;
 function atteleLu(v: unknown): Pick<Activite, 'attele'> {
   const m = meneLu(v);
   if (!m) return {};
   const q = (v as Brut)['quai'];
-  return { attele: { bete: m.bete, avec: m.avec, ...(point(q) && { quai: { x: q.x, y: q.y, portee: positif((q as unknown as Brut)['portee'], 2.5), reste: positif((q as unknown as Brut)['reste']) } }) } };
+  return { attele: { bete: m.bete, avec: m.avec, ...(m.charrette && { charrette: m.charrette }), ...(point(q) && { quai: { x: q.x, y: q.y, portee: positif((q as unknown as Brut)['portee'], 2.5), reste: positif((q as unknown as Brut)['reste']) } }) } };
 }
 function activite(v: unknown): Activite {
   const rien: Activite = { genre: 'oisif', etape: 'faire' };
@@ -88,7 +90,7 @@ function activite(v: unknown): Activite {
     ...(ressource && Object.hasOwn(RESSOURCES, ressource) && { ressource: ressource as keyof typeof RESSOURCES }),
     ...(t('meubleId') && { meubleId: t('meubleId')! }),
     ...(point(lieu) && { lieu: { x: lieu.x, y: lieu.y, portee: positif((lieu as unknown as Brut)['portee'], 1) } }),
-    ...(fini(v['reste']) && { reste: Math.max(0, v['reste']) }), ...(v['halte'] === true && { halte: true as const }), ...(v['dit'] === true && { dit: true as const }), ...(t('ordre') && { ordre: t('ordre')! }), ...(v['attele'] === 'non' ? { attele: 'non' as const } : atteleLu(v['attele'])), ...(estObjet(v['repas']) && { repas: contenu(v['repas']) }), ...(v['cuit'] === true && { cuit: true as const }),
+    ...(fini(v['reste']) && { reste: Math.max(0, v['reste']) }), ...(v['halte'] === true && { halte: true as const }), ...(v['dit'] === true && { dit: true as const }), ...(t('ordre') && { ordre: t('ordre')! }), ...(v['genre'] === 'conduire' && { quoi: parmi(v['quoi'], CONDUITES, 'conduire') }), ...(v['attele'] === 'non' ? { attele: 'non' as const } : atteleLu(v['attele'])), ...(estObjet(v['repas']) && { repas: contenu(v['repas']) }), ...(v['cuit'] === true && { cuit: true as const }),
   } satisfies Activite;
   // Une occupation à laquelle il manque l'essentiel : la personne en choisira une autre.
   const bonne = (a.genre !== 'porter' || (a.cle?.[0] === 'c' && (a.etape !== 'faire' || a.reste !== undefined)) || (a.vers && a.ressource && (a.etape === 'livrer' || a.de))) && (a.genre !== 'manger' || a.etape !== 'faire' || a.reste !== undefined) && ((a.genre !== 'dormir' && a.genre !== 'se_chauffer') || a.etape === 'faire' || a.lieu) && (a.genre !== 'se_chauffer' || a.de) && (a.genre !== 'se_deplacer' || a.lieu) && (a.genre !== 'vaquer' || (a.lieu && a.reste !== undefined));
@@ -100,7 +102,7 @@ function ordre(b: Brut, id: string): Ordre | null {
   const [lieu, cle, ressource, de, vers, donnePar, personneId] = [b['lieu'], texte(b['cle']), texte(b['ressource']), texte(b['de']), texte(b['vers']), texte(b['donnePar']), texte(b['personneId'])];
   if (!donnePar || (genre === 'aller' && !point(lieu)) || (genre === 'travailler' && !cle) || (genre === 'prevenir' && !personneId) || (genre === 'porter' && (!de || !ressource || !Object.hasOwn(RESSOURCES, ressource)))) return null;
   return {
-    id, donnePar, transmis: b['transmis'] !== false, ...(b['remplace'] === true && { remplace: true as const }), ...(b['presse'] === true && { presse: true as const }), genre, ...(point(lieu) && { lieu: { x: lieu.x, y: lieu.y } }), ...(cle && { cle }),
+    id, donnePar, transmis: b['transmis'] !== false, ...(b['remplace'] === true && { remplace: true as const }), ...(b['presse'] === true && { presse: true as const }), genre, ...(point(lieu) && { lieu: { x: lieu.x, y: lieu.y } }), ...(b['quoi'] !== undefined && { quoi: parmi(b['quoi'], CONDUITES, 'conduire') }), ...(texte(b['charrette']) && { charrette: texte(b['charrette'])! }), ...(cle && { cle }),
     ...(PHASES.includes(b['phase'] as PhaseParcelle) && { phase: b['phase'] as PhaseParcelle }), ...(ressource && { ressource: ressource as keyof typeof RESSOURCES }), ...(de && { de }), ...(vers && { vers }), ...(personneId && { personneId }),
     ...(b['entame'] === true && { entame: true as const }), ...(estObjet(b['embauche']) && { embauche: { salaire: positif(b['embauche']['salaire']) } }),
   };
@@ -121,7 +123,7 @@ function contratLu(c: Brut): ContratOuvrier {
 }
 const posteLu = (b: unknown): Pick<Personne, 'poste'> => (estObjet(b) && texte(b['cle']) && texte(b['role']) && Object.hasOwn(ROLES_CHANTIER, b['role'] as string) ? { poste: { cle: texte(b['cle'])!, role: texte(b['role'])!, ...(fini(b['tour']) && { tour: positif(b['tour']) }) } } : estObjet(b) && texte(b['cle']) && /^\d+$/.test(texte(b['role']) ?? '') ? { poste: { cle: texte(b['cle'])!, role: texte(b['role'])! } } : {});
 const AVEC = ['bat', 'charrette', 'araire', 'selle'] as const;
-const meneLu = (v: unknown): Mene | null => (estObjet(v) && texte(v['bete']) ? { bete: texte(v['bete'])!, avec: parmi(v['avec'], AVEC, 'bat'), ...(positif(v['geste']) > 0 && { geste: positif(v['geste']) }), ...(v['descend'] === true && { descend: true as const }) } : null);
+const meneLu = (v: unknown): Mene | null => (estObjet(v) && texte(v['bete']) ? { bete: texte(v['bete'])!, avec: parmi(v['avec'], AVEC, 'bat'), ...(texte(v['charrette']) && { charrette: texte(v['charrette'])! }), ...(positif(v['geste']) > 0 && { geste: positif(v['geste']) }), ...(v['descend'] === true && { descend: true as const }) } : null);
 const poseLue = (v: unknown): { x: number; y: number; angle: number } | null => (point(v) ? { x: v.x, y: v.y, angle: fini((v as unknown as Brut)['angle']) ? ((v as unknown as Brut)['angle'] as number) : 0 } : null);
 const PERCHES = ['echelle', 'toit', 'echafaudage'] as const;
 const percheLue = (b: unknown): Pick<Personne, 'perche'> =>
@@ -177,7 +179,7 @@ export function lireSimulation(v: unknown): Simulation | null {
     const genre = parmi(b['genre'], ['reserve', 'foyer', 'sol'] as const, 'sol');
     const objetId = texte(b['objetId']);
     if (!point(b) || (genre !== 'sol' && !objetId)) return null;
-    return { id, genre, ...(objetId && { objetId }), x: b.x, y: b.y, contenu: contenu(b['contenu']), ...(b['baluchon'] === true && { baluchon: true as const }) };
+    return { id, genre, ...(objetId && { objetId }), x: b.x, y: b.y, contenu: contenu(b['contenu']), ...(b['baluchon'] === true && { baluchon: true as const }), ...(texte(b['charrette']) && { charrette: texte(b['charrette'])! }) };
   });
   const taches = lire<Tache>(v['taches'], (b, id) => {
     const genre = b['genre'] as GenreTache;
@@ -197,7 +199,7 @@ export function lireSimulation(v: unknown): Simulation | null {
     return {
       id, culture: b['culture'] as IdCulture, priorite: priorite(b['priorite']), ...(exterieurId && { exterieurId }), cases, x: b.x, y: b.y, surface, sol: positif(b['sol'], 1), phase: parmi(b['phase'], PHASES, 'friche'), ...(ORIGINES.includes(b['origine'] as OrigineFriche) && { origine: b['origine'] as OrigineFriche }),
       ...(points(b['cachees']).length > 0 && { cachees: points(b['cachees']) }), ...(fini(b['pille']) && { pille: part(b['pille']) }), ...(b['risque'] === true && { risque: true as const }),
-      depuis: positif(b['depuis']), fait: positif(b['fait']), graines: positif(b['graines']), croissance: part(b['croissance']), herbes: part(b['herbes']), soin: part(b['soin'], 1), ...(part(b['soif']) > 0 && { soif: part(b['soif']) }), ...(positif(b['arrose']) > 0 && { arrose: positif(b['arrose']) }), ...(b['engraissee'] === true && { engraissee: true as const }),
+      depuis: positif(b['depuis']), fait: positif(b['fait']), graines: positif(b['graines']), croissance: part(b['croissance']), herbes: part(b['herbes']), soin: part(b['soin'], 1), ...(part(b['araire']) > 0 && { araire: part(b['araire']) }), ...(part(b['soif']) > 0 && { soif: part(b['soif']) }), ...(positif(b['arrose']) > 0 && { arrose: positif(b['arrose']) }), ...(['avant', 'ensuite'] as const).reduce((o, k) => (typeof b[k] === 'string' && Object.hasOwn(CULTURES, b[k]) ? { ...o, [k]: b[k] as IdCulture } : o), {} as Pick<Parcelle, 'avant' | 'ensuite'>),
     };
   });
   const avis = lire<Avis>(v['avis'], (b, id) => {
@@ -319,14 +321,14 @@ export function lireSimulation(v: unknown): Simulation | null {
   const marques = lire<MarqueSol>(v['marques'], (b, id) => (point(b) ? { id, genre: parmi(b['genre'], ['souche', 'terre_nue'] as const, 'terre_nue'), x: b.x, y: b.y, rayon: positif(b['rayon'], 0.5), depuis: positif(b['depuis']) } : null));
   const bilan = estObjet(v['bilan']) ? v['bilan'] : {};
   // Seulement ceux que donne `nouvelId` : une réserve porte le numéro de son meuble, compté par le modèle.
-  const numeros = [...ids].map((id) => Number(/^(?:avis|bete|bache|endroit|journalier|marchand|marque|occasion|ordre|roche|parcelle|lettre|messager|tache|sol)-(\d+)$/.exec(id)?.[1] ?? 0)).filter(Number.isSafeInteger);
+  const numeros = [...ids].map((id) => Number(/^(?:avis|bete|bache|charge|charrette|endroit|journalier|marchand|marque|occasion|ordre|roche|parcelle|lettre|messager|tache|sol)-(\d+)$/.exec(id)?.[1] ?? 0)).filter(Number.isSafeInteger);
   const at = v['attelage'];
   const betes = estObjet(at) ? lire<Bete>(at['betes'], (b, id) => (point(b) && point(b['piquet']) ? {
     id, espece: parmi(b['espece'], ['ane', 'cheval'] as const, 'ane'), nom: texte(b['nom']) ?? 'Grisou', ...poseLue(b)!, faim: part(b['faim']), fatigue: part(b['fatigue']), etat: part(b['etat'], 1), piquet: { x: b['piquet'].x, y: b['piquet'].y },
-    ...(b['choisi'] === true && { choisi: true as const }), ...(texte(b['meneur']) && { meneur: texte(b['meneur'])! }), ...(b['demande'] === true && { demande: true as const }),
+    ...(b['choisi'] === true && { choisi: true as const }), ...(texte(b['meneur']) && { meneur: texte(b['meneur'])! }), ...(b['demande'] === true && { demande: true as const }), ...(fini(b['malade']) && { malade: positif(b['malade']) }),
   } : null)) : [];
   const attelage: Attelage | null = estObjet(at) ? {
-    betes, ...(poseLue(at['charrette']) && { charrette: poseLue(at['charrette'])! }), ...(poseLue(at['araire']) && { araire: poseLue(at['araire'])! }),
+    betes, charrettes: lire<Charrette>(at['charrettes'], (b, id) => (poseLue(b) ? { id, ...poseLue(b)! } : null)), ...(poseLue(at['araire']) && { araire: poseLue(at['araire'])! }),
     ...(estObjet(at['ouvrage']) && { ouvrage: { quoi: 'araire' as const, fait: positif(at['ouvrage']['fait']) } }), ...(typeof at['seul'] === 'boolean' && { seul: at['seul'] }),
   } : null;
   const entier = (n: unknown): number => (Number.isSafeInteger(n) && (n as number) >= 0 ? (n as number) : 0);
@@ -337,7 +339,7 @@ export function lireSimulation(v: unknown): Simulation | null {
     ...(v['visiteurs'] === true && { visiteurs: true as const }),
     ...(estObjet(v['venus']) && { venus: { nombre: entier(v['venus']['nombre']), pas: entier(v['venus']['pas']), ...(fini(v['venus']['refus']) && { refus: entier(v['venus']['refus']) }) } }),
     ...(estObjet(v['intendants']) && { intendants: Object.fromEntries(Object.entries(v['intendants']).filter((x): x is [string, string] => typeof x[1] === 'string')) }),
-    ...(Array.isArray(v['faits']) && Array.isArray(v['batis']) && { faits, batis }), ...(estObjet(v['ouvrages']) && { ouvrages: { bouts: bouts(v['ouvrages']), sols: sols(v['ouvrages']) } }), ...(caravane && { caravane }), ...(attelage && { attelage }), ...(creuse && { montagne: creuse }), ...(estObjet(v['terrassement']) && { terrassement: relireTerrassement(v['terrassement']) }), ...(creuse && estObjet(v['legendes']) && { legendes: relireLegendes(v['legendes']) }), ...(Array.isArray(v['ranges']) && { ranges }), ...relireNature(v), ...((o) => o && { outils: o })(relireOutils(v['outils'])), ...((c) => c && { cuisine: c })(lireCuisine(v['cuisine'])), chantiers, ...(estObjet(v['installe']) && fini(v['installe']['jour']) && { installe: { jour: entier(v['installe']['jour']), ...(texte(v['installe']['maisonId']) && { maisonId: texte(v['installe']['maisonId'])! }) } }), lettres, terrainOffert: positif(v['terrainOffert']),
+    ...(Array.isArray(v['faits']) && Array.isArray(v['batis']) && { faits, batis }), ...(estObjet(v['ouvrages']) && { ouvrages: { bouts: bouts(v['ouvrages']), sols: sols(v['ouvrages']) } }), ...(caravane && { caravane }), ...(attelage && { attelage }), ...(creuse && { montagne: creuse }), ...(estObjet(v['terrassement']) && { terrassement: relireTerrassement(v['terrassement']) }), ...(creuse && estObjet(v['legendes']) && { legendes: relireLegendes(v['legendes']) }), ...(Array.isArray(v['ranges']) && { ranges }), ...relireNature(v), ...((o) => o && { outils: o })(relireOutils(v['outils'])), ...((l) => l && { lecons: l })(relireLecons(v['lecons'])), ...((c) => c && { cuisine: c })(lireCuisine(v['cuisine'])), chantiers, ...(estObjet(v['installe']) && fini(v['installe']['jour']) && { installe: { jour: entier(v['installe']['jour']), ...(texte(v['installe']['maisonId']) && { maisonId: texte(v['installe']['maisonId'])! }) } }), lettres, terrainOffert: positif(v['terrainOffert']),
     outillage: { fortune: positif(outillage['fortune']), usureFer: positif(outillage['usureFer']), usureFortune: positif(outillage['usureFortune']), taille: positif(outillage['taille']), ...(fini(outillage['sciage']) && { sciage: positif(outillage['sciage']) }) },
     importances: table(v['importances'], TRAVAUX, (n) => n === 0 || n === 1 || n === 2 || n === 3) as Simulation['importances'],
     inaccessibles: estObjet(v['inaccessibles']) ? (Object.fromEntries(Object.entries(v['inaccessibles']).filter(([, n]) => fini(n))) as Record<string, number>) : {},

@@ -8,14 +8,14 @@ export const BETES: Readonly<Record<EspeceBete, {
   dit: string;
   /** Charges d'homme (`CAPACITE_PORTAGE`), au bât puis à la charrette ; celui qui mène garde en plus la sienne dans les bras. */
   charges: { bat: number; charrette: number };
-  /** Combien de fois plus vite on laboure. */
+  /** Combien de fois plus vite on laboure (décision du créateur : trois). */
   labour: number;
   /** Bottes mangées par jour quand l'herbe ne suffit pas. */
   bottes: number;
   /** Fatigue par heure d'ouvrage. */
   peine: number;
 }>> = {
-  ane: { nom: 'Âne', dit: 'ton âne', charges: { bat: 2, charrette: 9 }, labour: 2.2, bottes: 0.8, peine: 0.08 },
+  ane: { nom: 'Âne', dit: 'ton âne', charges: { bat: 2, charrette: 9 }, labour: 3, bottes: 0.8, peine: 0.08 },
   cheval: { nom: 'Cheval', dit: 'ton cheval', charges: { bat: 3, charrette: 14 }, labour: 3, bottes: 2, peine: 0.07 },
 };
 /** Ce que coûte un mètre, par rapport à quelqu'un à pied et les mains vides : sur un chemin ou un pont, puis ailleurs. */
@@ -34,6 +34,8 @@ export const ATTELAGE = {
   largeur: 2,
   /** Neige (0..1) où la charrette reste sur place. */
   neige: 0.5,
+  /** On charge les tas à tant de mètres de l'endroit touché. */
+  ramasse: 9,
   /** Minutes pour harnacher, atteler, seller ; et pour charger ou décharger une charge d'homme. */
   minutes: { bat: 6, charrette: 12, araire: 12, selle: 6 },
   charger: 2,
@@ -62,10 +64,12 @@ export const SOINS = {
   /** Un abri : à tant de mètres d'une maison couverte, d'une halle ou d'une hutte. */
   abri: 3,
   /** Son état, 0..1 : ce qu'il perd par jour affamé, puis dehors l'hiver, et ce qu'il reprend. */
-  perte: { faim: 0.08, froid: 0.04 },
+  perte: { faim: 0.12, froid: 0.06 },
   reprise: 0.12,
-  /** Jamais de mort (décision du créateur) : au pis, il reste couché à son piquet, et reprend dès qu'on le nourrit. */
+  /** Jamais de mort (décision du créateur). L'hiver, tombée sous `refus`, elle est malade : tant d'heures au chaud et nourrie la guérissent, ou le printemps. */
   plancher: 0.15,
+  guerison: 96,
+  gueri: 0.5,
   /** En dessous, il travaille mal, puis refuse. */
   las: 0.6,
   refus: 0.3,
@@ -77,8 +81,15 @@ export const SOINS = {
 export const EQUIPEMENTS: Readonly<Record<'araire', { nom: string; materiaux: Contenu; heures: number }>> = {
   araire: { nom: 'Araire de bois', materiaux: { bois: 6 }, heures: 9 },
 };
-/** Chez le marchand : le cheval vient sellé et harnaché. Il ne le laisse qu'à qui peut le loger et le nourrir. */
-export const ACHAT_CHEVAL = { prix: 220, bottes: 12 };
+/**
+ * Chez le marchand, autant qu'on veut (décision du créateur), tant qu'on peut les loger et les nourrir : une bête par `mur` mètres de mur sous
+ * un toit, et `jours` de foin d'avance pour toutes, la nouvelle comprise. Le cheval vient sellé, toutes viennent harnachées.
+ */
+export const ACHATS = { prix: { ane: 180, cheval: 600, charrette: 160 }, jours: 6, mur: 3 } as const;
+/** Ce que rend un champ ouvert à l'araire, à la récolte suivante (décision du créateur : un dixième de plus). */
+export const ARAIRE = { recolte: 1.1 };
+/** La charrette de la caravane. */
+export const CHARIOT = 'charrette-1';
 export const NOMS_BETES: Readonly<Record<EspeceBete, readonly string[]>> = { ane: ['Grisou', 'Basile', 'Martin'], cheval: ['Bayard', 'Tornade', 'Brunette'] };
 /**
  * Où se tient la bête d'après celui qui la mène, et la charrette d'après elle (m). Les nombres du dessin (`src/rendu/attelage`) : un essai

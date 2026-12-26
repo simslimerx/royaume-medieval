@@ -11,6 +11,8 @@ import { type Chantier, type Ouvrage, avantHiver, besoinsActifs, caravane, chant
 import type { EtatJeu } from '../contrat';
 import { type Compteur, compterMurs, compterPieces, direReste, fourni, litDuDepart, maisonEnPieces, pieceToutePrete } from './caravane';
 import { type ProblemeSol, planPossible, problemeSol, solPossible } from './plancher';
+import { nommerPlutot } from './meubler/donnees';
+import { entreeMeuble } from './meubler/rubriques';
 import type { Session } from './session';
 
 /** Ce que demande un ouvrage, à côté de ce que l'on a. Les chiffres viennent des recettes ; ici on ne fait que comparer. Sans DOM. */
@@ -94,7 +96,9 @@ export function devisObjet(etat: EtatJeu, genre: 'meuble' | 'exterieur', type: s
   const essai = { id: 'devis', type, modele: 0, graine: 0, x: 0, y: 0, angle: 0 };
   const c = id ? chiffrer(etat, genre, id) : chiffrer(genre === 'meuble' ? { ...etat, meubles: [...etat.meubles, { ...essai, maisonId: null }] } : { ...etat, exterieurs: [...etat.exterieurs, essai] }, genre, 'devis');
   const nom = (genre === 'meuble' ? MEUBLES[type]?.nom : ficheExterieur(type)?.nom) ?? 'Objet';
-  return c && c.lignes.length ? dresser(nom, c.lignes, c.jours, faisable(etat, { genre, type }).raison) : null;
+  const { raison } = faisable(etat, { genre, type });
+  const e = genre === 'meuble' && raison ? entreeMeuble(type) : undefined;
+  return c && c.lignes.length ? dresser(nom, c.lignes, c.jours, e && raison ? nommerPlutot(etat, e, raison) : raison) : null;
 }
 /** Pourquoi on ne saurait pas bâtir ce plan aujourd'hui. */
 const obstacle = (etat: EtatJeu, plan: PlanAChiffrer, pieces: readonly Compteur[] = []): string | undefined => essayer(() => devisMaison(plan).postes.filter((p) => !fourni(pieces, p.poste)).map((p) => faisable(etat, { genre: p.poste, type: p.materiau })).find((f) => !f.possible)?.raison) ?? undefined;

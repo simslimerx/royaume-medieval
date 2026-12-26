@@ -3,7 +3,7 @@ import { envDuJeu } from './heure';
 import { carteDe } from '../../modele';
 import { rendreScene } from '../../rendu/pipeline';
 import { guesDe } from '../../carte/gues';
-import { dessinerBrouillard, dessinerGues, dessinerTerrain } from '../../rendu/terrain';
+import { dessinerBrouillard } from '../../rendu/terrain';
 import type { Affichage, Camera, EtatJeu } from '../contrat';
 import { ecranVersMonde, mondeVersEcran, seuilsVueLointaine, zoneVisible } from './camera';
 import { climatPour } from '../../carte/saisons';
@@ -13,7 +13,10 @@ import { MiniCarte } from './mini-carte';
 import type { MoteurJeu } from './moteur';
 import { dessinerFanion, peindreSigne, signeMontre } from './guides';
 import { SIGNE, faiteDe, hauteurFanion, toitDe } from './moteur';
-import { gens } from '../../simulation';
+import { gens, tempete } from '../../simulation';
+import { Orage, assombrir } from './orage';
+import { Fouille, MONTAGNE } from './fouilles';
+import { peindreTerrain } from './fouilles-dessin';
 import { estCouverte, sceneReference } from './scene';
 
 /**
@@ -65,24 +68,27 @@ export class MoteurSecours implements MoteurJeu {
     const carte = carteDe(vu);
     const climat = climatPour((etat.horloge.jour ?? 0) + etat.horloge.heure / 24);
     this.vueLointaine = !!carte && camera.echelle < seuilsVueLointaine(L, H).loin;
-    const cle = [carte ? [climat.neige, climat.gel, ...Object.values(climat.poids)].map((q) => q.toFixed(2)).join() : '', camera.cx, camera.cy, camera.echelle, Math.round(etat.horloge.heure * 4), affichage.toitsOuverts.join()].join('|');
+    const q = Orage.montree && vu.simulation?.usure ? tempete(vu) : null;
+    const orage = q?.phase === 'en_cours' ? Math.round(q.force * 8) / 8 : 0;
+    const cle = [orage, carte ? [climat.neige, climat.gel, ...Object.values(climat.poids)].map((q) => q.toFixed(2)).join() : '', camera.cx, camera.cy, camera.echelle, Math.round(etat.horloge.heure * 4), affichage.toitsOuverts.join()].join('|');
     if (cle !== this.peint || vu !== this.etatPeint) {
       if (!this.change) this.change = t;
       if (!this.vueFond || t - this.change > 250) {
         const zone = zoneVisible(camera, L, H);
         const options = { echelle: camera.echelle, climat, simplifie: this.vueLointaine };
-        const objets = this.vueLointaine ? [] : sceneReference(vu, (id) => (affichage.toitsOuverts.includes(id) ? 0 : 1), carte ? { carte, zone, options } : undefined);
+        const objets = this.vueLointaine ? [] : sceneReference(vu, (id) => (affichage.toitsOuverts.includes(id) ? 0 : 1), carte ? { carte, zone, options } : undefined, affichage.toitsOuverts.includes(MONTAGNE));
         const f = this.fond.getContext('2d')!;
         f.fillStyle = '#2b2420';
         f.fillRect(0, 0, L, H);
-        rendreScene(f, objets, envDuJeu(etat.horloge.heure, { pxParM: camera.echelle, climat: carte ? climat : undefined }), { ...camera, px: 0, py: 0, largeur: L, hauteur: H });
+        rendreScene(f, objets, assombrir(envDuJeu(etat.horloge.heure, { pxParM: camera.echelle, climat: carte ? climat : undefined }), orage), { ...camera, px: 0, py: 0, largeur: L, hauteur: H });
         if (carte) {
           const [l, h] = [zone.x1 - zone.x0, zone.y1 - zone.y0];
           f.save();
           f.setTransform(camera.echelle, 0, 0, camera.echelle, 0, 0);
           if (this.vueLointaine) {
-            dessinerTerrain(f, carte, zone.x0, zone.y0, l, h, options);
-            dessinerGues(f, carte, guesDe(carte), zone.x0, zone.y0, l, h, options);
+            const fouille = new Fouille();
+            fouille.suivre(vu, [], undefined);
+            peindreTerrain(f, carte, guesDe(carte), zone.x0, zone.y0, l, h, options, fouille.vue);
           }
           dessinerBrouillard(f, vu.carte!.decouvert, zone.x0, zone.y0, l, h, { echelle: camera.echelle, graine: carte.graine });
           f.restore();

@@ -77,7 +77,7 @@ export class Monde {
   ) {
     this.saisons = new Saisons(situer(jour));
     this.cote = carte.cote;
-    this.pavage = new Pavage(carte.cote, String(++numero), sources);
+    this.pavage = new Pavage(carte.cote, String(++numero), sources, carte);
     this.foret = new Foret(outils, obtenir);
     this.animaux = new Animaux(outils);
   }

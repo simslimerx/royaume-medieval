@@ -9,7 +9,8 @@ import { ABRIS } from '../../../simulation/donnees/chantiers';
 import type { EtatJeu } from '../../contrat';
 import { HABITUDES, HABITUDES_PORTAIL, HABITUDES_VOLETS, type ResultatDetaille, habitudePortail, reglerHabitudePortail, habitudeDe, habitudeVoletsDe, reglerHabitude, reglerHabitudeVolets, batiDe, changerMateriauMur, changerMeuble, changerMur, changerSol, changerStyleOuverture, changerToit, SANS_SOL, estHalle, estPortillon, longueurTexte, maisonDe, pieceDe, typeDuStyle } from '../../../modele';
 import { contexte } from '../actions';
-import { imageRessource } from '../royaume/images';
+import { culturesActives, derniereCulture } from '../lectures';
+import { imageCulture, imageRessource } from '../royaume/images';
 import { coutCourt, etatCarte } from '../devis';
 import { indiquerSuite } from '../defilement';
 import { bouton, boutonIcone, h, presser } from '../dom';
@@ -150,7 +151,9 @@ export function tiroirObjets(s: Session, peintre: Peintre, quoi: 'meubles' | 'ja
     carte({ cle: `champ/${culture}`, nom, sous, dessin: h('div', 'vignette champ-vignette', imageRessource(peintre, culture)), choisir: () => s.prendreChamp(culture) });
   const etageres = rayons.filter((r) => entrees.some((e) => r.prend(e))).map((r) => ({ titre: r.titre, cartes: () => cartesDe(r) }));
   // Un nouveau venu cherche où semer juste après avoir cherché où dormir.
-  if (quoi === 'jardin' && s.vit) etageres.splice(1, 0, { titre: 'Champs', cartes: () => [champ('legumes', 'Légumes', 'Mûrs en 10 jours'), champ('ble', 'Blé', 'Mûr en 18 jours')] });
+  if (quoi === 'jardin' && s.vit) etageres.splice(1, 0, { titre: 'Champs', cartes: () => culturesActives(s.partie.etat)
+    ? [carte({ cle: 'champ', nom: 'Champ', sous: 'Choisir', dessin: h('div', 'vignette champ-vignette', imageCulture(peintre, derniereCulture(s.partie.etat))), choisir: () => s.choisirChamp() })]
+    : [champ('legumes', 'Légumes', 'Mûrs en 10 jours'), champ('ble', 'Blé', 'Mûr en 18 jours')] });
   const { element } = onglets(etageres);
   return {
     titre: { meubles: 'Meubles', jardin: 'Jardin' }[quoi],
@@ -263,14 +266,20 @@ export function tiroirOutilMur(s: Session, peintre: Peintre): Contenu {
     s.hauteur = genre;
     s.version++;
   }, nom) }));
-  const barre = h('div', 'onglets', ...hauteurs.map((x) => x.b));
+  // Le seul réglage de l'aimant : là où l'on trace.
+  const aimant = boutonIcone('aimant', 'aimant', 'Aimant', () => {
+    s.aimant = !s.aimant;
+    s.version++;
+  });
+  const barre = h('div', 'onglets', ...hauteurs.map((x) => x.b), aimant);
   barre.setAttribute('role', 'group');
-  barre.setAttribute('aria-label', 'Hauteur');
+  barre.setAttribute('aria-label', 'Hauteur, et aimant');
   return {
     titre: 'Mur à tracer',
     corps: h('div', 'avec-onglets', barre, h('div', 'rayon', etagere(cartes))),
     rafraichir() {
       hauteurs.forEach(({ b, genre }) => presser(b, genre === s.hauteur));
+      presser(aimant, s.aimant);
       marquer(cartes, s.materiaux.mur ?? 'bois');
       prix.rafraichir();
     },

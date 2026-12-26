@@ -5,7 +5,7 @@ import type { EtatJeu } from '../contrat';
 import { bouton, h } from './dom';
 import { type FileJoueur, type LigneFile, deplacerOrdre, lireFile, ordreDAbord, oublierOrdre, toutArreter } from './file';
 import { type NomIcone, icone } from './icones';
-import { ID_JOUEUR } from './lectures';
+import { ID_JOUEUR, trousse } from './lectures';
 import { insecables } from './mode';
 import { imageRessource } from './royaume/images';
 import type { Session } from './session';
@@ -75,7 +75,11 @@ export function creerCarteFile(s: Session, peintre: Peintre, o: { voir(ou: Vec):
     s.montrerFile(false);
     s.recolte.ouvrir({ personneId: ID_JOUEUR });
   }, icone('moi'), h('span', '', 'Ses besoins'));
-  const element = h('div', 'carte-file', h('div', 'tete-crans', h('p', '', h('b', '', 'Ce que je fais'))), fermer, corps, h('div', 'pied-file actions-meuble', besoins, arreter));
+  const outils = bouton('action-meuble', () => {
+    s.montrerFile(false);
+    s.recolte.ouvrirMenu({ trousse: ID_JOUEUR });
+  }, icone('marteau'), h('span', '', 'Outils'));
+  const element = h('div', 'carte-file', h('div', 'tete-crans', h('p', '', h('b', '', 'Ce que je fais'))), fermer, corps, h('div', 'pied-file actions-meuble', besoins, outils, arreter));
   element.hidden = true;
   element.setAttribute('role', 'dialog');
   element.setAttribute('aria-label', 'Ce que je fais');
@@ -106,6 +110,7 @@ export function creerCarteFile(s: Session, peintre: Peintre, o: { voir(ou: Vec):
       const arrondi = (x?: number): number | undefined => x && Math.round(x * 100);
       const cle = JSON.stringify([f.maintenant.nom, f.maintenant.avant, arrondi(f.maintenant.part), [...f.ensuite, ...f.apres].map((l) => [l.cle, l.nom, l.detail, l.rang, arrondi(l.part)]), f.mobile, choisie]);
       arreter.hidden = !f.ordres;
+      outils.hidden = !trousse(s.partie.etat, ID_JOUEUR).length;
       if (cle === vu) return;
       vu = cle;
       const haut = corps.scrollTop;

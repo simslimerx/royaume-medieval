@@ -59,15 +59,47 @@ describe('les cultures', () => {
       verifierComptes(e, c);
     }
   });
-  it('des pois laissent une bonne terre à la culture suivante, une seule fois', () => {
+  it('alterner rend un peu plus, après des pois davantage ; la même deux fois de suite, rien', () => {
     let e = modifier(semer(allumer(nouvelle(1)), 'pois'), (p) => ({ ...p, phase: 'mure', croissance: 1 }));
     e = jours(e, 1.5);
-    expect(parcelle(e).engraissee).toBe(true);
-    e = ok(S.changerCulture(modifier(e, (p) => ({ ...p, phase: 'friche', graines: 0 })), parcelle(e).id, 'raves')).etat;
-    const mure = modifier(e, (p) => ({ ...p, phase: 'mure', croissance: 1 }));
-    const sans = modifier(mure, ({ engraissee: _e, ...p }) => p);
-    expect(S.champs(mure)[0]!.recolte[0]![1]).toBeCloseTo(S.champs(sans)[0]!.recolte[0]![1] * 1.1);
-    expect(parcelle(jours(mure, 1.5)).engraissee).toBeUndefined();
+    expect(parcelle(e).avant).toBe('pois');
+    const mure = (avant: S.IdCulture | undefined): S.Champ => S.champs(modifier(e, ({ avant: _a, ...p }) => ({ ...p, culture: 'raves', phase: 'mure', croissance: 1, fait: 0, ...(avant && { avant }) })))[0]!;
+    const sans = mure(undefined).recolte[0]![1];
+    expect(mure('raves').recolte[0]![1]).toBeCloseTo(sans);
+    expect(mure('raves').alterne).toBeUndefined();
+    expect(mure('choux').recolte[0]![1]).toBeCloseTo(sans * 1.05);
+    expect(mure('pois').recolte[0]![1]).toBeCloseTo(sans * 1.1);
+  });
+  it('la dernière culture choisie reste en valeur, et se relit d’une sauvegarde', () => {
+    let e = allumer(nouvelle(1));
+    expect(S.derniereCulture(e)).toBe(S.cultureConseillee(e).culture);
+    e = semer(e, 'choux');
+    expect(S.derniereCulture(e)).toBe('choux');
+    expect(S.cultures(e).filter((c) => c.derniere).map((c) => c.id)).toEqual(['choux']);
+    e = ok(S.changerCulture(e, parcelle(e).id, 'seigle')).etat;
+    expect(S.derniereCulture(e)).toBe('seigle');
+    expect(lireSimulation(JSON.parse(JSON.stringify(e.simulation)))).toEqual(e.simulation);
+  });
+  it('changer à tout moment : ce qui pousse est perdu, et on le dit avant ; ce qui est mûr se récolte d’abord', { timeout: 60_000 }, () => {
+    const e0 = semer(allumer(nouvelle(1)), 'raves');
+    const id = parcelle(e0).id;
+    expect(S.perteSiChange(e0, id)).toMatchObject({ question: false, perdu: [] });
+    const vert = modifier(e0, (p) => ({ ...p, phase: 'pousse', croissance: 0.5 }));
+    const q = S.perteSiChange(vert, id)!;
+    expect(q.question).toBe(true);
+    expect(q.phrase).toMatch(/^Tes raves ne sont pas mûres : tu perdrais environ \d+ paniers de légumes, et le travail déjà fait\.$/);
+    const change = ok(S.changerCulture(vert, id, 'pois')).etat;
+    expect(parcelle(change)).toMatchObject({ culture: 'pois', phase: 'friche', croissance: 0 });
+    let mur = modifier(e0, (p) => ({ ...p, phase: 'mure', croissance: 1 }));
+    expect(S.perteSiChange(mur, id)).toMatchObject({ question: false, perdu: [], phrase: 'Tes raves se récoltent d’abord : rien n’est perdu.' });
+    mur = ok(S.changerCulture(mur, id, 'pois')).etat;
+    expect(S.champs(mur)[0]).toMatchObject({ espece: 'raves', ensuite: 'pois' });
+    expect(parcelle(ok(S.changerCulture(mur, id, 'raves')).etat).ensuite).toBeUndefined();
+    const apres = jours(mur, 1.5);
+    expect(parcelle(apres)).toMatchObject({ culture: 'pois', avant: 'raves' });
+    expect(apres.simulation!.bilan.recolte.legumes).toBeGreaterThan(5);
+    verifierComptes(apres);
+    expect(S.perteSiChange(e0, 'rien')).toBeNull();
   });
   it('au premier gel, les choux tiennent plus longtemps que les légumes', () => {
     const tenu = (c: S.IdCulture): number => {
@@ -176,9 +208,11 @@ describe('les périodes sèches', () => {
   });
 });
 
+let rangements = 0;
 /** Le débutant passif, qui sème ce que le jeu conseille : le premier jour, puis quand une alerte le lui redit. */
-function passifQuiEcoute(): (e: EtatJeu, a: Annee) => EtatJeu {
+function passifQuiEcoute(range = true): (e: EtatJeu, a: Annee) => EtatJeu {
   const base = passif();
+  rangements = 0;
   let premier = true;
   return (e0, a) => {
     let e = base(e0, a);
@@ -194,6 +228,8 @@ function passifQuiEcoute(): (e: EtatJeu, a: Annee) => EtatJeu {
     }
     // « Garde au moins vingt bûches » : il ramasse du bois.
     if (S.alertes(e).some((x) => x.id === 'bois')) e = toucherPour(e, 'bois') ?? e;
+    // « Dis « Tout ranger » » : un seul toucher.
+    if (range && S.alertes(e).some((x) => x.id === 'tout_ranger')) { const r = S.ordonner(e, S.ID_JOUEUR, { genre: 'ranger' }); if (r.ok) { e = r.etat; rangements++; } }
     return e;
   };
 }
@@ -201,9 +237,15 @@ describe('l’équilibre, réglage allumé', () => {
   // Vingt pays avec MESURE=1 ; six suffisent d'ordinaire.
   it.each(Array.from({ length: process.env['MESURE'] ? 20 : 6 }, (_, i) => i * 2 + 1))('un débutant passif qui suit les conseils passe la première année en santé, période sèche comprise (pays %i)', { timeout: 300_000 }, (graine) => {
     const a = jouer(allumer(depart(graine)), 60, passifQuiEcoute());
-    if (process.env['MESURE']) console.log(`PAYS ${graine} sante ${a.santeMin.toFixed(2)} vivres ${S.joursDeNourriture(a.etat).toFixed(1)} moral ${a.etat.simulation!.personnes[0]!.moral.toFixed(2)} sec ${JSON.stringify(periodesSeches(graine, 0))}`);
+    if (process.env['MESURE']) console.log(`PAYS ${graine} sante ${a.santeMin.toFixed(2)} vivres ${S.joursDeNourriture(a.etat).toFixed(1)} moral ${a.etat.simulation!.personnes[0]!.moral.toFixed(2)} rangé ${rangements} perdu ${(a.etat.simulation!.bilan.perdu.legumes ?? 0).toFixed(1)} sec ${JSON.stringify(periodesSeches(graine, 0))}`);
     expect(a.santeMin).toBeGreaterThan(0.85);
     expect(S.joursDeNourriture(a.etat)).toBeGreaterThan(3);
     verifierComptes(a.etat);
+  });
+  it.each(Array.from({ length: process.env['MESURE'] ? 20 : 2 }, (_, i) => i * 2 + 1))('même s’il ne range jamais, il passe l’année : il en perd seulement davantage (pays %i)', { timeout: 300_000 }, (graine) => {
+    const a = jouer(allumer(depart(graine)), 60, passifQuiEcoute(false));
+    if (process.env['MESURE']) console.log(`SANS RANGER ${graine} sante ${a.santeMin.toFixed(2)} vivres ${S.joursDeNourriture(a.etat).toFixed(1)} perdu ${(a.etat.simulation!.bilan.perdu.legumes ?? 0).toFixed(1)}`);
+    expect(a.santeMin).toBeGreaterThan(0.85);
+    expect(S.joursDeNourriture(a.etat)).toBeGreaterThan(0.5);
   });
 });

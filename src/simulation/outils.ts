@@ -3,11 +3,13 @@ import { MEUBLES } from '../donnees/meubles';
 import type { Quantites } from '../donnees/recettes';
 import { type Cout, coutRecette, quantiteEnClair } from '../economie';
 import type { EtatJeu } from '../jeu/contrat';
+import { poseMonde } from '../modele';
 import type { Alerte } from './alertes';
 import { estFait } from './bati';
 import type { GenreTravail, Personne, Stock } from './contrat';
+import { ID_JOUEUR } from './donnees/depart';
 import { MAITRE } from './donnees/legendes';
-import { COMMANDES_OUTILS_MAX, FACONS, IDS_OUTILS, MEULE_AFFUTER, type IdObjetAPart, type IdOutil, type IdQualite, MIEUX, OBJETS_A_PART, OUTILS_VRAIS, OUTIL_DU_GESTE, OUTIL_ORDINAIRE, type OutilDuGeste, QUALITES, REPARER_OUTIL, USURE_PIOCHE } from './donnees/outils';
+import { COMMANDES_OUTILS_MAX, FACONS, FORGE, IDS_OUTILS, MEULE_AFFUTER, type IdObjetAPart, type IdOutil, type IdQualite, MIEUX, OBJETS_A_PART, OUTILS_VRAIS, OUTIL_DU_GESTE, OUTIL_ORDINAIRE, type OutilDuGeste, QUALITES, REPARER_OUTIL, USURE_PIOCHE } from './donnees/outils';
 import { PECHE } from './donnees/peche';
 import { HEURES_JOURNEE, TRAVAUX } from './donnees/travaux';
 import { lire } from './lecture';
@@ -28,13 +30,13 @@ import { type Travail, estInaccessible, nombreOutils, sourceDe, travailDe } from
 export const nomOutil = (o: { outil: IdOutil; qualite: IdQualite }): string => `${OUTILS_VRAIS[o.outil].nom} ${QUALITES[o.qualite].de}`;
 const un = (o: IdOutil): string => `${OUTILS_VRAIS[o].feminin ? 'une' : 'un'} ${OUTILS_VRAIS[o].nom.toLowerCase()}`;
 const ton = (o: IdOutil): string => `${OUTILS_VRAIS[o].feminin ? 'Ta' : 'Ton'} ${OUTILS_VRAIS[o].nom.toLowerCase()}`;
-const tailler = (o: IdOutil): string => `en taille ${OUTILS_VRAIS[o].feminin ? 'une' : 'un'} en bois`;
+/** Le nom du bouton. */
+const TAILLER = 'Tailler un outil de bois';
 
 // ───────────── Le registre ─────────────
 
 const etat = (m: Monde): EtatOutils => m.sim.outils!;
 const ecrire = (m: Monde, o: Partial<EtatOutils>): void => void (m.sim.outils = { ...etat(m), ...o });
-const sansFacon = ({ facon: _facon, ...o }: EtatOutils): EtatOutils => o;
 const sansEntretien = ({ entretien: _entretien, ...o }: EtatOutils): EtatOutils => o;
 const deMetal = (o: { qualite: IdQualite }): boolean => QUALITES[o.qualite].rang > 1;
 /** 0 : neuf ; 1 : il casse. */
@@ -45,7 +47,7 @@ const valeur = (o: OutilReel): number => QUALITES[o.qualite].rang * 10 - useA(o)
 /** L'outil dont on a le moins ; à égalité, le plus utile. */
 const plusRare = (liste: readonly OutilReel[], ordre = IDS_OUTILS): IdOutil => [...ordre].sort((a, b) => liste.filter((o) => o.outil === a).length - liste.filter((o) => o.outil === b).length)[0]!;
 const ajouter = (m: Monde, outil: IdOutil, qualite: IdQualite, usure = 0): void =>
-  ecrire(m, { liste: [...etat(m).liste, { id: nouvelId(m, 'outil'), outil, qualite, usure, reparations: 0 }], ...(deMetal({ qualite }) && !etat(m).metal && { metal: true as const, premier: { outil, qualite, pas: m.sim.pas } }) });
+  ecrire(m, { ...(etat(m).casse?.outil === outil && { casse: undefined }), liste: [...etat(m).liste, { id: nouvelId(m, 'outil'), outil, qualite, usure, reparations: 0 }], ...(deMetal({ qualite }) && !etat(m).metal && { metal: true as const, premier: { outil, qualite, pas: m.sim.pas } }) });
 
 /** Un outil de légende forgé au four : il quitte le compte de `legendes` pour devenir un vrai. La runite va à la pioche d'abord. */
 function deLegende(m: Monde): boolean {
@@ -88,7 +90,7 @@ function ranger(m: Monde, n: number): void {
   else poserASol(m, 'outils', n, ou.x, ou.y);
 }
 function casser(m: Monde, o: OutilReel): void {
-  ecrire(m, { liste: etat(m).liste.filter((x) => x.id !== o.id) });
+  ecrire(m, { liste: etat(m).liste.filter((x) => x.id !== o.id), casse: { outil: o.outil, qualite: o.qualite, pas: m.sim.pas } });
   const s = m.sim.stocks.find((x) => quantite(x.contenu, 'outils') >= 1 - 1e-6);
   const p = m.sim.personnes.find((x) => quantite(x.porte, 'outils') >= 1 - 1e-6);
   if (s) prendre(m, s, 'outils', 1);
@@ -139,8 +141,7 @@ const vitesse = (o: OutilReel, roche?: boolean): number => QUALITES[o.qualite][r
 /** Du plus rapide au plus lent ; à égalité, on finit celui qui est entamé. */
 const dansLOrdre = (m: Monde, g: OutilDuGeste): OutilReel[] => de(m, g.outil).sort((a, b) => vitesse(b, g.roche) - vitesse(a, g.roche) || useA(b) - useA(a));
 const auTravail = (m: Monde, p: Personne): OutilDuGeste | null => {
-  // Tailler, réparer ou forger n'en demande pas ; et ces travaux-là regardent eux-mêmes ce qui est tenu.
-  const t = p.activite.genre === 'travailler' && !'onj'.includes(p.activite.cle?.[0] ?? 'o') ? travailDe(m, p.activite.cle) : null;
+  const t = p.activite.genre === 'travailler' ? travailDe(m, p.activite.cle) : null;
   return t && outilDuTravail(m, t);
 };
 /** Ceux qui tiennent déjà cet outil pour de bon. */
@@ -165,7 +166,7 @@ export function raisonOutil(m: Monde, t: Travail, sauf?: string): string | null 
   const g = outilDuTravail(m, t);
   if (!g?.requis) return null;
   const n = de(m, g.outil).length;
-  if (!n) return `Il te faut ${un(g.outil)}, et tu n’en as plus : avec deux bûches, on ${tailler(g.outil)}.`;
+  if (!n) return `Il te faut ${un(g.outil)}, et tu n’en as plus : ${conseilTailler(m, g.outil)}`;
   if (tenus(m, g.outil, sauf) < n) return null;
   const f = OUTILS_VRAIS[g.outil];
   return n > 1 ? `${f.les[0]!.toUpperCase()}${f.les.slice(1)} sont ${f.feminin ? 'toutes prises' : 'tous pris'}.` : `${f.le[0]!.toUpperCase()}${f.le.slice(1)} est déjà ${f.feminin ? 'prise' : 'pris'}.`;
@@ -179,60 +180,24 @@ export function vitesseOutil(m: Monde, o: OutilReel | null, t: Travail): number 
   const g = outilDuTravail(m, t);
   return o && g?.requis ? vitesse(o, g.roche) : 1;
 }
-/** Il s'use à l'ouvrage, puis casse. */
-export function userVraiOutil(m: Monde, o: OutilReel, t: Travail, heures: number): void {
+/** Il s'use à l'ouvrage, puis casse : vrai, et l'ouvrage s'arrête là (décision du créateur). */
+export function userVraiOutil(m: Monde, o: OutilReel, t: Travail, heures: number): boolean {
   const g = outilDuTravail(m, t);
   const la = etat(m).liste.find((x) => x.id === o.id);
-  if (!g?.requis || !la) return;
+  if (!g?.requis || !la) return false;
   const usure = la.usure + heures * (g.roche && QUALITES[la.qualite].rang < 4 ? USURE_PIOCHE : 1);
-  if (usure >= QUALITES[la.qualite].duree) casser(m, la);
-  else ecrire(m, { liste: etat(m).liste.map((x) => (x === la ? { ...la, usure } : x)) });
+  if (usure >= QUALITES[la.qualite].duree) return casser(m, la), true;
+  ecrire(m, { liste: etat(m).liste.map((x) => (x === la ? { ...la, usure } : x)) });
+  return false;
 }
 
-// ───────────── En tailler un en bois (`o:`) ─────────────
+// ───────────── Façonner ─────────────
 
-const bras = (m: Monde): number => m.sim.personnes.filter((p) => p.statut !== 'libre').length;
 const lieuDuBois = (m: Monde): { x: number; y: number } => {
   const joueur = m.sim.personnes[0]!;
   const { x, y } = sourceDe(m, 'bois', joueur, FACONS.bois.materiaux.bois) ?? joueur;
   return { x, y };
 };
-/** Le travail de tailler cet outil ; null si l'on en a assez pour ceux qui s'en servent. */
-export function travailFacon(m: Monde, id: string): Travail | null {
-  const outil = IDS_OUTILS.find((x) => x === id);
-  if (!outil || !m.sim.outils) return null;
-  const { facon } = etat(m);
-  const n = de(m, outil).length;
-  if (n && (n >= bras(m) || (facon?.outil !== outil && tenus(m, outil) < n))) return null;
-  const ou = lieuDuBois(m);
-  return { cle: `o:${outil}`, genre: 'fabriquer_outil', priorite: 2, x: ou.x, y: ou.y, portee: 1.6, heures: FACONS.bois.jours * HEURES_JOURNEE, fait: facon?.outil === outil ? facon.fait : 0, ensemble: 1 };
-}
-/** Le prochain à tailler : seulement si un travail le réclame. */
-function faconVoulue(m: Monde, travaux: readonly Travail[]): Travail | null {
-  const { facon } = etat(m);
-  if (facon && travailFacon(m, facon.outil)) return travailFacon(m, facon.outil);
-  const place = new Map<IdOutil, number>();
-  for (const t of travaux) {
-    const g = outilDuTravail(m, t);
-    if (g?.requis && m.sim.importances[t.genre] !== 0 && !estInaccessible(m, t.cle)) place.set(g.outil, (place.get(g.outil) ?? 0) + t.ensemble);
-  }
-  for (const o of IDS_OUTILS) if ((place.get(o) ?? 0) > tenus(m, o)) { const t = travailFacon(m, o); if (t) return t; }
-  return null;
-}
-export function taillerOutil(m: Monde, t: Travail, heures: number): boolean {
-  const outil = t.cle.slice(2) as IdOutil;
-  const fait = t.fait + heures;
-  ecrire(m, { facon: { outil, fait } });
-  if (fait < t.heures) return false;
-  const voulu = FACONS.bois.materiaux.bois!;
-  const s = sourceDe(m, 'bois', t, voulu);
-  if (!s) return true;
-  m.sim.outils = sansFacon(etat(m));
-  prendre(m, s, 'bois', voulu);
-  noter(m, 'utilise', 'bois', voulu);
-  livrer(m, outil, 'bois', t);
-  return true;
-}
 function livrer(m: Monde, outil: IdOutil, qualite: IdQualite, ou: { x: number; y: number }): void {
   noter(m, 'fabrique', 'outils', 1);
   poserASol(m, 'outils', 1, ou.x, ou.y);
@@ -270,21 +235,44 @@ export function entretenirOutil(m: Monde, t: Travail, heures: number): boolean {
 const enStock = (m: Monde, r: Parameters<typeof quantite>[1]): number => m.sim.stocks.reduce((s, x) => s + (x.genre === 'foyer' ? 0 : quantite(x.contenu, r)), 0);
 const manque = (m: Monde, materiaux: Quantites): string[] => entrees(materiaux).flatMap(([r, q]) => { const n = q - enStock(m, r); return n > 1e-6 ? [quantiteEnClair(r, Math.ceil(n - 1e-6))] : []; });
 const estLegende = (q: IdQualite): q is 'mithril' | 'runite' => QUALITES[q].rang === 4;
-/** Où l'on forge : près d'un feu ; au four à soufflets pour les métaux de légende. */
+/** Un feu, avec de quoi forger soi-même autour : une enclume et un soufflet. `manque` : ce qu'il faut encore y poser. */
+function maForge(m: Monde): { feu: Stock | null; manque: string[] } {
+  const poses = [...m.etat.meubles.map((f) => ({ id: f.id, type: f.type, ...poseMonde(m.etat, f) })), ...m.etat.exterieurs].filter((x) => FORGE.pieces.some((q) => q.type === x.type) && estFait(m.etat, x.id));
+  let mieux: { feu: Stock | null; manque: string[] } = { feu: null, manque: FORGE.pieces.map((q) => q.un) };
+  for (const s of m.sim.stocks) {
+    if (s.genre !== 'foyer') continue;
+    const absents = FORGE.pieces.filter((q) => !poses.some((x) => x.type === q.type && Math.hypot(x.x - s.x, x.y - s.y) <= FORGE.rayon)).map((q) => q.un);
+    if (!mieux.feu || absents.length < mieux.manque.length) mieux = { feu: s, manque: absents };
+  }
+  return mieux;
+}
+/** Où l'on forge : la forge du joueur, sinon n'importe quel feu ; le four à soufflets pour les métaux de légende. */
 function forge(m: Monde, q: IdQualite): { x: number; y: number; portee: number } | null {
   if (estLegende(q)) return m.sim.legendes?.four?.fini ? { x: m.sim.legendes.four.x, y: m.sim.legendes.four.y, portee: 1.6 } : null;
   if (q === 'bois') return { ...lieuDuBois(m), portee: 1.6 };
-  const feu = m.sim.stocks.find((s): s is Stock => s.genre === 'foyer');
-  return feu ? abordStock(m.etat, feu) : null;
+  const { feu } = maForge(m);
+  return feu && abordStock(m.etat, feu);
 }
-/** Pourquoi cette commande attend ; null : on peut s'y mettre. */
+/** Pourquoi cette commande attend ; null : on peut s'y mettre. Un forgeron engagé a ses outils : un feu lui suffit. Le joueur, lui, forge à sa forge. */
 function refusCommande(m: Monde, c: CommandeOutil, sauf?: string): string | null {
-  const qui = (p: Personne): boolean => sauf === undefined || p.id === sauf;
-  if (estLegende(c.qualite) && !m.sim.personnes.some((p) => qui(p) && p.statut !== 'libre' && (p.metiers.forgeron ?? 0) >= MAITRE.habilete)) return 'Il faut un maître forgeron.';
-  if (c.qualite !== 'bois' && !m.sim.personnes.some((p) => qui(p) && forgeron(p))) return `Il faut un forgeron pour ${un(c.outil)} ${QUALITES[c.qualite].de} : seul, tu sais ${OUTILS_VRAIS[c.outil].feminin ? 'la' : 'le'} tailler en bois.`;
-  if (!forge(m, c.qualite)) return estLegende(c.qualite) ? 'Il faut d’abord un four à soufflets.' : 'Il faut un feu pour forger : pose un foyer.';
-  const l = c.fait > 0 ? [] : manque(m, FACONS[c.qualite].materiaux);
-  return l.length ? `Il manque ${l.join(', ')} pour ${un(c.outil)} ${QUALITES[c.qualite].de}.` : null;
+  const materiaux = (): string | null => {
+    const l = c.fait > 0 ? [] : manque(m, FACONS[c.qualite].materiaux);
+    return l.length ? `Il manque ${l.join(', ')} pour ${un(c.outil)} ${QUALITES[c.qualite].de}${c.qualite === 'bois' ? ' : ramasse des branches au pied d’un arbre' : ''}.` : null;
+  };
+  if (c.qualite === 'bois') return materiaux();
+  const quoi = `${un(c.outil)} ${QUALITES[c.qualite].de}`;
+  const siens = m.sim.personnes.filter((p) => (sauf === undefined || p.id === sauf) && forgeron(p));
+  if (estLegende(c.qualite)) {
+    if (!siens.some((p) => p.metiers.forgeron! >= MAITRE.habilete)) return 'Il faut un maître forgeron.';
+    return forge(m, c.qualite) ? materiaux() : 'Il faut d’abord un four à soufflets.';
+  }
+  if (!siens.length) return `Pour ${quoi}, il faut un forgeron : engage-en un, ou paie-lui une leçon pour apprendre son métier.`;
+  const surs = siens.filter((p) => p.metiers.forgeron! >= FORGE.main[c.qualite as keyof typeof FORGE.main]);
+  if (!surs.length) return `Tu n’as pas encore la main pour ${quoi} : forge d’abord des outils de fer.`;
+  const { feu, manque: absents } = maForge(m);
+  if (!feu) return 'Il faut un feu pour forger : pose un foyer.';
+  if (absents.length && surs.every((p) => p.statut === 'joueur')) return `Pour forger toi-même, il te manque ${absents.join(' et ')} près de ton foyer.`;
+  return materiaux();
 }
 /** Celle qu'on a commencée ; sinon la première qui peut se faire ; sinon la première. */
 const enCours = (m: Monde): CommandeOutil | undefined => { const l = etat(m).commandes; return l.find((c) => c.fait > 0) ?? l.find((c) => !refusCommande(m, c)) ?? l[0]; };
@@ -323,11 +311,30 @@ export function forgerOutil(m: Monde, t: Travail, heures: number): boolean {
 }
 /** Demande un outil : de bois, on le fait soi-même ; sinon c'est l'ouvrage du forgeron. */
 export const commanderOutil = (etat0: EtatJeu, quoi: { outil: IdOutil; qualite: IdQualite }): ResultatTache =>
-  commander(etat0, (m) => {
+  quoi.qualite === 'bois' ? taillerOutilDeBois(etat0, quoi.outil) : commander(etat0, (m) => {
     if (!m.sim.outils) return { raison: 'Tes outils ne se comptent pas encore un à un.' };
     if (!Object.hasOwn(OUTILS_VRAIS, quoi.outil) || !Object.hasOwn(QUALITES, quoi.qualite) || (estLegende(quoi.qualite) && !m.sim.legendes)) return { raison: 'On ne sait pas faire cela.' };
     if (etat(m).commandes.length >= COMMANDES_OUTILS_MAX) return { raison: 'Il y a déjà assez d’outils à faire.' };
     ecrire(m, { commandes: [...etat(m).commandes, { id: nouvelId(m, 'commande'), outil: quoi.outil, qualite: quoi.qualite, fait: 0 }] });
+    return undefined;
+  });
+/**
+ * Le bouton « Tailler un outil de bois ». Rien ne se taille autrement : le personnage du joueur s'y met tout de suite, avant ses autres ordres.
+ * Permis aussi quand on en a déjà un, pour en avoir d'avance. Ce qu'il faut montrer : `tailleOutil`.
+ */
+export const taillerOutilDeBois = (etat0: EtatJeu, outil: IdOutil): ResultatTache =>
+  commander(etat0, (m) => {
+    if (!m.sim.outils) return { raison: 'Tes outils ne se comptent pas encore un à un.' };
+    if (!Object.hasOwn(OUTILS_VRAIS, outil)) return { raison: 'On ne sait pas faire cela.' };
+    const joueur = m.sim.personnes.find((p) => p.id === ID_JOUEUR);
+    const deja = etat(m).commandes.find((c) => c.outil === outil && c.qualite === 'bois');
+    if (!deja && etat(m).commandes.length >= COMMANDES_OUTILS_MAX) return { raison: 'Il y a déjà assez d’outils à faire.' };
+    const c: CommandeOutil = deja ?? { id: nouvelId(m, 'commande'), outil, qualite: 'bois', fait: 0 };
+    const raison = refusCommande(m, c);
+    if (raison) return { raison };
+    if (!deja) ecrire(m, { commandes: [...etat(m).commandes, c] });
+    const cle = `j:${c.id}`;
+    if (joueur) remplacer(m.sim.personnes, { ...joueur, ordres: [{ id: nouvelId(m, 'ordre'), donnePar: ID_JOUEUR, transmis: true, presse: true, genre: 'travailler', cle }, ...joueur.ordres.filter((o) => o.cle !== cle)] });
     return undefined;
   });
 /** Retire une commande pas encore entamée. */
@@ -340,15 +347,20 @@ export const annulerCommandeOutil = (etat0: EtatJeu, id: string): ResultatTache 
     return undefined;
   });
 
-/** Tout ce que les outils donnent à faire, une fois connus les autres travaux. */
-export function travauxOutils(m: Monde, travaux: readonly Travail[]): Travail[] {
+/** Avant une file d'ordres : l'outil va casser, une heure pour le réparer vaut mieux que l'ouvrage arrêté. */
+export function entretienPresse(m: Monde): Travail | null {
+  const o = m.sim.outils && aReparer(m);
+  return o && useA(o) >= REPARER_OUTIL.presse ? travailEntretien(m, o.id) : null;
+}
+/** Ce que les outils donnent à faire : réparer celui qui s'use, puis la commande en cours. */
+export function travauxOutils(m: Monde): Travail[] {
   const [use, c] = [aReparer(m), enCours(m)];
-  return [use && travailEntretien(m, use.id), c && travailCommande(m, c.id), faconVoulue(m, travaux)].filter((t): t is Travail => !!t);
+  return [use && travailEntretien(m, use.id), c && travailCommande(m, c.id)].filter((t): t is Travail => !!t);
 }
 
 // ───────────── Prévenir ─────────────
 
-/** L'outil qui manque, sinon celui qui va casser sans qu'on puisse le réparer ; et le premier de métal, pendant un jour. */
+/** Ce qui s'est cassé ou qui manque, avec le bouton pour y remédier ; ce qui va casser sans qu'on puisse le réparer ; le premier outil de métal, pendant un jour. */
 export function alertesOutils(m: Monde, travaux: readonly Travail[]): Alerte[] {
   const { premier } = etat(m);
   if (premier && m.sim.pas - premier.pas < MINUTES_JOUR) return [{ id: 'premier_outil', niveau: 'info', phrase: phrasePremier(premier) }, ...manques(m, travaux)];
@@ -359,13 +371,29 @@ function phrasePremier(o: { outil: IdOutil; qualite: IdQualite }): string {
   const plus = Math.round(((q.ailleurs / bois.ailleurs) - 1) * 100);
   return `${f.feminin ? 'Ta première' : 'Ton premier'} ${nomOutil(o).toLowerCase()} : ${f.feminin ? 'elle' : 'il'} travaille ${plus} % plus vite que le bois et dure ${Math.round(q.duree / bois.duree)} fois plus longtemps.`;
 }
+/** Le geste exact à faire, pour finir une phrase. */
+function conseilTailler(m: Monde, outil: IdOutil): string {
+  const [e, le] = OUTILS_VRAIS[outil].feminin ? ['une', 'la'] : ['un', 'le'];
+  if (etat(m).commandes.some((c) => c.outil === outil && c.qualite === 'bois')) return `il est en train de ${le} tailler en bois.`;
+  return manque(m, FACONS.bois.materiaux).length ? `il faut deux bûches pour en tailler ${e} en bois. Tiens le doigt sur un arbre et choisis « Ramasser des branches ».` : 'touche « Tailler un outil de bois » : deux bûches et trois heures.';
+}
 function manques(m: Monde, travaux: readonly Travail[]): Alerte[] {
-  const voulus = new Set(travaux.flatMap((t) => { const g = outilDuTravail(m, t); return g?.requis ? [g.outil] : []; }));
-  const bois = !!sourceDe(m, 'bois', m.sim.personnes[0]!, FACONS.bois.materiaux.bois);
-  const absent = IDS_OUTILS.find((o) => voulus.has(o) && !de(m, o).length);
-  if (absent) return [{ id: 'outil', niveau: bois ? 'info' : 'attention', phrase: bois ? `Il te faut ${un(absent)} : avec deux bûches, il s’${tailler(absent)} tout seul.` : `Il te faut ${un(absent)} : ramasse deux bûches, il s’${tailler(absent)} tout seul.` }];
-  const fini = etat(m).liste.find((o) => useA(o) > REPARER_OUTIL.seuil && !reparable(o) && de(m, o.outil).length === 1);
-  return fini ? [{ id: 'outil', niveau: 'attention', phrase: `${ton(fini.outil)} ne se répare plus et va bientôt casser : garde deux bûches pour en tailler ${OUTILS_VRAIS[fini.outil].feminin ? 'une' : 'un'} en bois.` }] : [];
+  const voulus = new Set(travaux.flatMap((t) => { const g = m.sim.importances[t.genre] !== 0 && !estInaccessible(m, t.cle) ? outilDuTravail(m, t) : null; return g?.requis ? [g.outil] : []; }));
+  const { casse } = etat(m);
+  const res: Alerte[] = [];
+  const dit = (outil: IdOutil, niveau: Alerte['niveau'], phrase: string): void => void res.push({ id: `outil:${outil}`, niveau, phrase, action: { genre: 'tailler_outil', outil, nom: TAILLER } });
+  for (const o of IDS_OUTILS) {
+    const f = OUTILS_VRAIS[o];
+    const l = de(m, o);
+    if (!l.length) {
+      // Cassé, on le dit même si le travail est passé à autre chose ; jamais eu ou vendu, seulement s'il manque.
+      if (casse?.outil === o) dit(o, voulus.has(o) ? 'attention' : 'info', `${ton(o)} s’est cassé${f.feminin ? 'e' : ''}${voulus.has(o) ? ', l’ouvrage s’arrête' : ''} : ${conseilTailler(m, o)}`);
+      else if (voulus.has(o)) dit(o, 'attention', `Il te faut ${un(o)}, et tu n’en as plus : ${conseilTailler(m, o)}`);
+    } else if (l.length === 1 && useA(l[0]!) > REPARER_OUTIL.seuil && !reparable(l[0]!)) dit(o, 'attention', `${ton(o)} ne se répare plus et va bientôt casser. Pour en avoir ${f.feminin ? 'une' : 'un'} d’avance, ${conseilTailler(m, o)}`);
+    else if (casse?.outil === o && m.sim.pas - casse.pas < MINUTES_JOUR / 4) res.push({ id: `outil:${o}`, niveau: 'info', phrase: `${ton(o)} ${QUALITES[casse.qualite].de} s’est cassé${f.feminin ? 'e' : ''} : il t’en reste ${l.length}.` });
+    else if (voulus.has(o) && tenus(m, o) >= l.length && m.sim.personnes.some((p) => p.statut === 'solde' && (p.activite.genre === 'oisif' || p.activite.genre === 'vaquer'))) dit(o, 'info', `${f.les[0]!.toUpperCase()}${f.les.slice(1)} manquent pour que tous s’y mettent : ${conseilTailler(m, o)}`);
+  }
+  return res;
 }
 
 // ───────────── Lectures (gardées dans `lectures.ts`) ─────────────
@@ -393,6 +421,23 @@ export interface FamilleOutil {
   outils: readonly VueOutil[];
   /** Pourquoi il manque et quoi faire ; absent : on en a un. */
   manque?: string;
+  /** Le bouton « Tailler un outil de bois ». */
+  taille: VueTaille;
+}
+/** Tailler cet outil en bois : `taillerOutilDeBois(etat, outil)`. */
+export interface VueTaille {
+  outil: IdOutil;
+  /** « Tailler un outil de bois ». */
+  nom: string;
+  /** « Hache de bois ». */
+  donne: string;
+  faisable: boolean;
+  raison?: string;
+  cout: Cout;
+  /** Heures de travail. */
+  heures: number;
+  /** 0..1 : c'est demandé. */
+  avancement?: number;
 }
 export interface OffreOutil {
   outil: IdOutil;
@@ -414,6 +459,14 @@ export interface VueOutils {
   meule: boolean;
   objets: readonly { objet: IdObjetAPart; nom: string; sert: string; facon: string; nombre: number; /** 1 : neuf. */ etat?: number }[];
 }
+function taille(m: Monde, outil: IdOutil): VueTaille {
+  const deja = etat(m).commandes.find((c) => c.outil === outil && c.qualite === 'bois');
+  const heures = FACONS.bois.jours * HEURES_JOURNEE;
+  const raison = refusCommande(m, deja ?? { id: '', outil, qualite: 'bois', fait: 0 }) ?? (!deja && etat(m).commandes.length >= COMMANDES_OUTILS_MAX ? 'Il y a déjà assez d’outils à faire.' : null);
+  return { outil, nom: TAILLER, donne: nomOutil({ outil, qualite: 'bois' }), faisable: !raison, ...(raison && { raison }), cout: coutRecette(FACONS.bois), heures, ...(deja && { avancement: Math.min(1, deja.fait / heures) }) };
+}
+/** Le bouton d'un outil ; null : réglage éteint. */
+export const tailleOutil = (recu: EtatJeu, outil: IdOutil): VueTaille | null => ((m) => (m?.sim.outils && Object.hasOwn(OUTILS_VRAIS, outil) ? taille(m, outil) : null))(lire(recu));
 function phraseEtat(o: OutilReel): string {
   const e = OUTILS_VRAIS[o.outil].feminin ? 'e' : '';
   const u = useA(o);
@@ -446,7 +499,7 @@ export function outils(recu: EtatJeu): VueOutils | null {
   return {
     familles: IDS_OUTILS.map((outil) => {
       const l = de(m, outil).sort((a, b) => valeur(b) - valeur(a));
-      return { outil, nom: OUTILS_VRAIS[outil].nom, sert: OUTILS_VRAIS[outil].sert, outils: l.map((o) => vue(o, qui.get(o.id))), ...(!l.length && { manque: `Tu n’as plus de ${OUTILS_VRAIS[outil].nom.toLowerCase()} : il s’${tailler(outil)} dès qu’il en a besoin, avec deux bûches.` }) };
+      return { outil, nom: OUTILS_VRAIS[outil].nom, sert: OUTILS_VRAIS[outil].sert, outils: l.map((o) => vue(o, qui.get(o.id))), taille: taille(m, outil), ...(!l.length && { manque: `Tu n’as plus de ${OUTILS_VRAIS[outil].nom.toLowerCase()} : ${conseilTailler(m, outil)}` }) };
     }),
     commandes: etat(m).commandes.map((c) => { const raison = refusCommande(m, c); return { id: c.id, outil: c.outil, qualite: c.qualite, nom: nomOutil(c), avancement: Math.min(1, c.fait / (FACONS[c.qualite].jours * HEURES_JOURNEE)), ...(raison && { raison }) }; }),
     offres: IDS_OUTILS.flatMap((o) => (['bois', 'fer', MIEUX[o], ...(m.sim.legendes ? (['mithril', 'runite'] as const) : [])] as const).map((q) => offre(o, q))),

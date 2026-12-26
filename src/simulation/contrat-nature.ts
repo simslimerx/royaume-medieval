@@ -57,6 +57,8 @@ export interface EtatToit {
   etat: number;
   /** Trous laissés par une tempête. */
   trous: number;
+  /** Un feu l'a noirci : il reste à réparer. */
+  brule?: true;
 }
 /** Ce qu'une tempête a couché. */
 export interface Degat {
@@ -71,6 +73,17 @@ export interface Degat {
   b: Vec;
   depuis: number;
 }
+/** Le dernier feu de toit. Il s'éteint toujours tout seul, au bout de `minutes`. */
+export interface FeuPris {
+  maisonId: string;
+  /** Où il a pris : au-dessus du foyer. */
+  x: number;
+  y: number;
+  depuis: number;
+  minutes: number;
+  /** Jour où il pouvait prendre : il n'en vient pas d'autre avant le suivant. */
+  prevu: number;
+}
 export interface EtatUsure {
   /** Pas auquel le réglage a été mis en route. */
   depuis: number;
@@ -80,4 +93,5 @@ export interface EtatUsure {
   degats: readonly Degat[];
   /** Jour (compté depuis le début du pays) de la dernière tempête passée. */
   tempete?: number;
+  feu?: FeuPris;
 }

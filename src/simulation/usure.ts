@@ -12,12 +12,16 @@ import type { Contenu, Degat, EtatToit, EtatUsure, Tache } from './contrat';
 import type { Designation, Neuve } from './designation';
 import { CAPACITE_PORTAGE } from './donnees/besoins';
 import { AVEC_ARTICLE } from './donnees/ressources';
-import { CLOTURES_USEES, ENTRETIEN, TEMPETE, TOITS_USES } from './donnees/usure';
+import { EAU } from './donnees/eau';
+import { CLOTURES_USEES, ENTRETIEN, FEU_DE_TOIT, TEMPETE, TOITS_USES } from './donnees/usure';
+import { meublesActifs } from './effets';
+import { feuxDe, maisonOu } from './gens';
 import { coutEn, grilleDe } from './grille';
-import { MINUTES_JOUR, type Monde, entrees, nouvelId, retirer } from './monde';
+import { MINUTES_JOUR, type Monde, entrees, nouvelId, retirer, vue } from './monde';
 import { ouPrendre, prelever, recetteTenue } from './peche';
-import { chargeDe } from './stocks';
+import { chargeDe, conteneursDe } from './stocks';
 import { type ResultatTache, commander } from './taches';
+import { eauLaPlusProche } from './terre';
 import type { Travail } from './travaux';
 
 /**
@@ -129,6 +133,36 @@ function souffler(m: Monde, jour: number): void {
   if (e && hacher(graine, jour, 7, 317) < TEMPETE.epouvantail) degats.push({ id: nouvelId(m, 'degat'), genre: 'epouvantail', objetId: e.id, a: { x: e.x, y: e.y }, b: { x: e.x, y: e.y }, depuis: m.sim.pas });
   m.sim.usure = { ...m.sim.usure!, toits, degats, tempete: jour };
 }
+/** Le jour où un feu peut prendre, dans une année du pays (1 : la première, toujours calme) ; null la plupart des années. */
+export function feuPrevu(graine: number, annee: number): number | null {
+  const { annees: [court, long], longue, jours: [a, b] } = FEU_DE_TOIT;
+  const ecart = (n: number): number => (hacher(graine, n, 1, 331) < longue ? long : court);
+  let an = ecart(0);
+  for (let n = 1; an < annee; n++) an += ecart(n);
+  return an === annee ? (annee - 1) * JOURS_ANNEE + a + Math.floor(hacher(graine, annee, 2, 331) * (b - a + 1)) : null;
+}
+/** Une étincelle saute d'un foyer allumé, sous un toit qui brûle. Ceux qui sont là l'éteignent aussitôt. */
+function prendreFeu(m: Monde): void {
+  const u = m.sim.usure!;
+  const graine = m.etat.carte!.graine;
+  const prevu = feuPrevu(graine, Math.floor(m.jour / JOURS_ANNEE) + 1);
+  if (prevu === null || m.jour < prevu || m.jour >= prevu + FEU_DE_TOIT.fenetre || u.feu?.prevu === prevu || m.sim.pas - u.depuis < FEU_DE_TOIT.repit * MINUTES_JOUR) return;
+  const allumes = new Set(feuxDe(m).filter((f) => f.etat === 'allume').map((f) => f.objetId));
+  for (const s of m.sim.stocks) {
+    const maisonId = s.genre === 'foyer' && allumes.has(s.objetId!) ? conteneursDe(m.etat).get(s.id)?.maisonId : undefined;
+    const t = u.toits.find((x) => x.id === maisonId);
+    const la = t ? m.sim.personnes.filter((p) => maisonOu(m, p)?.id === t.id).length : 0;
+    if (!t || !la) continue;
+    const garde = meublesActifs(m.etat, 'epargne_bois', s, t.id).some((x) => x.type === 'garde_feu');
+    if (hacher(graine, prevu, graineTexte(s.id), 332) >= (FEU_DE_TOIT.chance[t.type] ?? 0) * (garde ? FEU_DE_TOIT.gardeFeu : 1)) continue;
+    const eau = eauLaPlusProche(vue(m), s, FEU_DE_TOIT.eau) !== null || m.etat.exterieurs.some((e) => EAU.puits.includes(e.type) && estFait(m.etat, e.id) && Math.hypot(e.x - s.x, e.y - s.y) <= FEU_DE_TOIT.eau);
+    const minutes = Math.max(FEU_DE_TOIT.min, FEU_DE_TOIT.minutes - (eau ? FEU_DE_TOIT.eauProche : 0) - FEU_DE_TOIT.parBras * Math.min(2, la - 1));
+    const [peu, trop] = FEU_DE_TOIT.ote;
+    const ote = peu + ((trop - peu) * (minutes - FEU_DE_TOIT.min)) / (FEU_DE_TOIT.minutes - FEU_DE_TOIT.min);
+    m.sim.usure = { ...u, toits: u.toits.map((x) => (x === t ? { ...t, etat: Math.min(t.etat, Math.max(TEMPETE.plancher, t.etat - ote)), brule: true as const } : x)), feu: { maisonId: t.id, x: s.x, y: s.y, depuis: m.sim.pas, minutes, prevu } };
+    return;
+  }
+}
 /** Chaque heure. Un toit perd un vingt-quatrième de jour ; à l'heure du coup de vent, la tempête passe. */
 export function passerUsure(m: Monde): void {
   recenser(m);
@@ -138,6 +172,7 @@ export function passerUsure(m: Monde): void {
   }
   const t = prochaineTempete(m);
   if (t && t.jour === Math.floor(m.jour) && m.heure >= TEMPETE.coup && m.sim.usure!.tempete !== t.jour) souffler(m, t.jour);
+  prendreFeu(m);
   // Ce qu'on allait réparer n'est plus là.
   const reste = m.sim.taches.filter((x) => x.genre !== 'reparer' || cible(m, x.objetId) !== null);
   if (reste.length !== m.sim.taches.length) m.sim.taches = reste;
@@ -241,7 +276,7 @@ export function reparer(m: Monde, t: Tache, heures: number): boolean {
   const [sorte, id] = [t.objetId!.slice(0, t.objetId!.indexOf(':')), t.objetId!.slice(t.objetId!.indexOf(':') + 1)];
   const u = m.sim.usure;
   if (!u) return true;
-  m.sim.usure = sorte === 'toit' ? { ...u, toits: u.toits.map((x) => (x.id === id ? { ...x, etat: 1, trous: 0 } : x)) } : sorte === 'cloture' ? { ...u, clotures: u.clotures.map((x) => (x.id === id ? { ...x, etat: 1 } : x)) } : { ...u, degats: u.degats.filter((x) => x.id !== id) };
+  m.sim.usure = sorte === 'toit' ? { ...u, toits: u.toits.map((x) => (x.id === id ? { id: x.id, pieces: x.pieces, type: x.type, etat: 1, trous: 0 } : x)) } : sorte === 'cloture' ? { ...u, clotures: u.clotures.map((x) => (x.id === id ? { ...x, etat: 1 } : x)) } : { ...u, degats: u.degats.filter((x) => x.id !== id) };
   return true;
 }
 
@@ -259,11 +294,13 @@ export interface VueToit {
   type: string;
   /** Part de l'abri qu'il donne encore, 0,5 à 1. */
   abri: number;
+  /** Noirci par un petit feu, à réparer. */
+  brule?: true;
 }
 /** L'état d'un toit ; null : réglage éteint, ou maison pas encore couverte. */
 export function etatToit(m: Monde, maisonId: string): VueToit | null {
   const t = m.sim.usure?.toits.find((x) => x.id === maisonId);
-  return t ? { etat: t.etat, palier: palier(t), trous: Math.max(t.trous, t.etat < ENTRETIEN.gene / 2 ? 2 : t.etat < ENTRETIEN.gene ? 1 : 0), type: t.type, abri: 1 - fuiteDe(t) } : null;
+  return t ? { etat: t.etat, palier: palier(t), trous: Math.max(t.trous, t.brule ? 1 : 0, t.etat < ENTRETIEN.gene / 2 ? 2 : t.etat < ENTRETIEN.gene ? 1 : 0), type: t.type, abri: 1 - fuiteDe(t), ...(t.brule && { brule: true as const }) } : null;
 }
 export interface AReparer {
   id: string;
@@ -292,7 +329,7 @@ export interface AReparer {
 export function aReparer(m: Monde): AReparer[] {
   const u = m.sim.usure;
   if (!u) return [];
-  const vue = (id: string, demande: Reparer, phrase: string, presse: boolean, plus: Pick<AReparer, 'maisonId' | 'traceId' | 'exterieurId'>): AReparer[] => {
+  const decrire = (id: string, demande: Reparer, phrase: string, presse: boolean, plus: Pick<AReparer, 'maisonId' | 'traceId' | 'exterieurId'>): AReparer[] => {
     const c = cible(m, id);
     if (!c || c.etat > ENTRETIEN.reparable) return [];
     const tache = m.sim.taches.find((t) => t.genre === 'reparer' && t.objetId === id);
@@ -304,10 +341,10 @@ export function aReparer(m: Monde): AReparer[] {
   return [
     ...u.toits.flatMap((t) => {
       const nom = `Le toit ${NOMS[t.type] ?? 'de tuiles'}`;
-      return vue(`toit:${t.id}`, { genre: 'reparer', maisonId: t.id }, t.trous ? `${nom} a perdu quelques ${t.type === 'chaume' ? 'bottes' : 'pièces'} dans la tempête.` : t.etat < ENTRETIEN.gene ? `${nom} est troué et garde moins bien la chaleur.` : t.etat <= ENTRETIEN.alerte ? `${nom} vieillit.` : `${nom} tient encore bien.`, t.trous > 0 || t.etat <= ENTRETIEN.alerte, { maisonId: t.id });
+      return decrire(`toit:${t.id}`, { genre: 'reparer', maisonId: t.id }, t.brule ? `${nom} a brûlé par endroits.` : t.trous ? `${nom} a perdu quelques ${t.type === 'chaume' ? 'bottes' : 'pièces'} dans la tempête.` : t.etat < ENTRETIEN.gene ? `${nom} est troué et garde moins bien la chaleur.` : t.etat <= ENTRETIEN.alerte ? `${nom} vieillit.` : `${nom} tient encore bien.`, !!t.brule || t.trous > 0 || t.etat <= ENTRETIEN.alerte, { maisonId: t.id });
     }),
-    ...u.degats.flatMap((d) => vue(`degat:${d.id}`, { genre: 'reparer', degatId: d.id }, d.genre === 'cloture' ? 'Un bout de clôture est couché.' : 'Un épouvantail est couché.', true, d.objetId !== undefined ? { exterieurId: d.objetId } : {})),
-    ...u.clotures.flatMap((c) => vue(`cloture:${c.id}`, { genre: 'reparer', traceId: c.id }, c.etat <= CLOTURES_USEES.alerte ? 'Cette clôture penche.' : 'Cette clôture tient encore bien.', c.etat <= CLOTURES_USEES.alerte, { traceId: c.id })),
+    ...u.degats.flatMap((d) => decrire(`degat:${d.id}`, { genre: 'reparer', degatId: d.id }, d.genre === 'cloture' ? 'Un bout de clôture est couché.' : 'Un épouvantail est couché.', true, d.objetId !== undefined ? { exterieurId: d.objetId } : {})),
+    ...u.clotures.flatMap((c) => decrire(`cloture:${c.id}`, { genre: 'reparer', traceId: c.id }, c.etat <= CLOTURES_USEES.alerte ? 'Cette clôture penche.' : 'Cette clôture tient encore bien.', c.etat <= CLOTURES_USEES.alerte, { traceId: c.id })),
   ].sort((a, b) => Number(b.presse) - Number(a.presse) || a.etat - b.etat);
 }
 /** Les bouts de clôture et les épouvantails couchés, à dessiner à terre. Une clôture couchée arrête encore les gens. */
@@ -330,4 +367,29 @@ export function tempeteDe(m: Monde): VueTempete | null {
   const exposes = m.sim.usure!.toits.some((x) => Object.hasOwn(TEMPETE.toits, x.type));
   if (t.dans > 0) return { phase: 'annoncee', heures: t.dans, force: 0, angle, phrase: `Une tempête approche : elle sera là ${t.jour === Math.floor(m.jour) ? 'cet après-midi' : 'demain après-midi'}. ${exposes ? 'Elle arrachera peut-être quelques bottes de tes toits, rien de plus.' : 'Tes toits tiendront.'}` };
   return { phase: 'en_cours', heures: TEMPETE.duree + t.dans, force: Math.sin(Math.PI * Math.min(1, -t.dans / TEMPETE.duree)), angle, phrase: 'La tempête souffle : elle sera passée dans la nuit.' };
+}
+export interface VueFeuDeToit {
+  maisonId: string;
+  /** Au-dessus du foyer : là où montrer la lueur et la fumée. */
+  ou: Vec;
+  /** 0..1 : où l'on en est pour l'éteindre ; 1 : c'est fait. */
+  part: number;
+  /** 0..1 : force des flammes ; elle monte vite, puis retombe. 0 une fois éteint. */
+  force: number;
+  eteint: boolean;
+  /** Ceux qui l'éteignent. */
+  gens: readonly string[];
+  phrase: string;
+}
+/** Le petit feu d'un toit, et quelques heures après ; null le reste du temps. */
+export function feuDeToitDe(m: Monde, minuteEntamee = 0): VueFeuDeToit | null {
+  const f = m.sim.usure?.feu;
+  const passe = f ? m.sim.pas - f.depuis + minuteEntamee : 0;
+  if (!f || passe >= f.minutes + FEU_DE_TOIT.dit * 60 || !m.etat.maisons.some((h) => h.id === f.maisonId)) return null;
+  const part = Math.min(1, passe / Math.max(1, f.minutes));
+  const eteint = part >= 1;
+  return {
+    maisonId: f.maisonId, ou: { x: f.x, y: f.y }, part, eteint, force: eteint ? 0 : Math.min(1, part / 0.25, (1 - part) / 0.5), gens: eteint ? [] : m.sim.personnes.filter((p) => maisonOu(m, p)?.id === f.maisonId).map((p) => p.id),
+    phrase: eteint ? 'Le feu est éteint : seul le toit a souffert, il faudra le réparer.' : 'Une étincelle a pris dans le toit ! On l’éteint déjà, à pleins seaux.',
+  };
 }

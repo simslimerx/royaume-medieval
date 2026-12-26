@@ -6,6 +6,7 @@ import { nombreHalles } from '../selection';
 import { distance, projeter } from '../../../modele/geometrie';
 import type { Vec } from '../../../rendu/contrat';
 import type { EtatJeu } from '../../contrat';
+import { ponter, surCreuse } from '../creux';
 import { solPossible } from '../plancher';
 import type { Session } from '../session';
 import { avisDuTrait, direPris } from './brosse';
@@ -320,8 +321,14 @@ export class Traceur {
 
   private poser(v: Visee): void {
     const { s } = this;
-    const { r } = v;
     const avant = s.partie.etat;
+    const m = s.main;
+    // Un chemin par-dessus un canal : son pont d'abord, puis le sol.
+    const pont = m?.genre === 'sol' && v.depuis && v.r.ok ? ponter(avant, v.depuis, v.trait.point, s.brosse.sol, s.brosse.largeur) : null;
+    let r = !pont ? v.r : pont.ok ? avancerChaine(pont.etat, this.chaine, v.trait.point) : pont;
+    const non = r.ok && m?.genre === 'mur' ? surCreuse(avant, r.etat) : null;
+    if (non) r = { ok: false, ...non };
+    if (r !== v.r) v = { ...v, r };
     this.oublierVisee();
     if (!r.ok) {
       // Le trait refusé reste en rouge le temps de lire pourquoi.

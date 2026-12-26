@@ -12,10 +12,11 @@ import { estDebout, estFait } from './bati';
 import { estCreusee } from './terre';
 import type { Vec } from '../rendu/contrat';
 import type { GenreTravail, IdCulture, OrigineFriche, Parcelle } from './contrat';
-import { TERRE_ENGRAISSEE, TOUTES_CULTURES as CULTURES } from './donnees/cultures';
+import { ALTERNANCE, TOUTES_CULTURES as CULTURES } from './donnees/cultures';
 import { assoiffer, faitSec, vitesseAssoiffee } from './eau';
 import { entrer } from './garde-manger';
 import { CHAMP, EPOUVANTAIL, FRUITIERS, OISEAUX } from './donnees/travaux';
+import { ARAIRE } from './donnees/attelage';
 import { type Monde, MINUTES_JOUR, nouvelId, noter, remplacer, retirer, saisonLe, selonSaison } from './monde';
 import { poserASol, rationsDe } from './stocks';
 import { epouvantailCouche } from './usure';
@@ -88,8 +89,10 @@ export function travailParcelle(p: Parcelle, jour: number): { genre: GenreTravai
   return p.herbes >= CHAMP.desherber || p.fait > 0 ? { genre: 'desherber', heures: h.desherber * p.surface } : null;
 }
 export const grainesVoulues = (p: Parcelle): number => CULTURES[p.culture].graines * p.surface;
+/** Ce que rapporte en plus d'avoir alterné : 1, rien. */
+export const bonusAlternance = (p: Pick<Parcelle, 'culture' | 'avant'>): number => (!p.avant || p.avant === p.culture ? 1 : CULTURES[p.avant].engraisse ? ALTERNANCE.engraissee : ALTERNANCE.autre);
 /** Ce que la parcelle donnerait, récoltée en l'état. */
-export const recolteDe = (p: Parcelle): [IdRessource, number][] => (Object.entries(CULTURES[p.culture].recolte) as [IdRessource, number][]).map(([r, q]) => [r, q * p.surface * p.sol * p.soin * (p.engraissee && !CULTURES[p.culture].engraisse ? TERRE_ENGRAISSEE : 1)]);
+export const recolteDe = (p: Parcelle): [IdRessource, number][] => (Object.entries(CULTURES[p.culture].recolte) as [IdRessource, number][]).map(([r, q]) => [r, q * p.surface * p.sol * p.soin * bonusAlternance(p) * ((p.araire ?? 0) >= 0.5 ? ARAIRE.recolte : 1)]);
 
 const passer = (m: Monde, p: Parcelle, phase: Parcelle['phase']): Parcelle => {
   const { origine: _origine, risque, pille, soif: _soif, arrose: _arrose, ...reste } = p;
@@ -97,7 +100,14 @@ const passer = (m: Monde, p: Parcelle, phase: Parcelle['phase']): Parcelle => {
   return { ...reste, ...(pille !== undefined && phase === 'mure' && { pille }), ...(risque && phase === 'bechee' && { risque }), phase, depuis: m.sim.pas, fait: 0 };
 };
 /** Le champ est vide : l'herbe va y revenir. */
-const enFriche = (m: Monde, { engraissee, ...p }: Parcelle, origine: OrigineFriche): Parcelle => ({ ...passer(m, p, 'friche'), origine, croissance: 0, herbes: 0, soin: 1, ...((origine === 'moisson' ? CULTURES[p.culture].engraisse : engraissee) && { engraissee: true as const }) });
+function enFriche(m: Monde, { ensuite, araire: _araire, ...p }: Parcelle, origine: OrigineFriche): Parcelle {
+  const vide: Parcelle = { ...passer(m, p, 'friche'), origine, croissance: 0, herbes: 0, soin: 1, ...(origine === 'moisson' && m.sim.cuisine && { avant: p.culture }) };
+  return ensuite ? autreCulture(m, vide, ensuite) : vide;
+}
+/** La même terre, pour une autre culture. */
+export const autreCulture = (m: Monde, p: Parcelle, culture: IdCulture): Parcelle => ({ ...p, culture, sol: p.cases.length ? solMoyen(m.etat, culture, p.cases) : p.sol, fait: 0 });
+/** On retourne ce qui poussait, pas encore mûr : tout est perdu. */
+export const retourner = (m: Monde, p: Parcelle, culture: IdCulture): Parcelle => enFriche(m, { ...p, ensuite: culture }, 'perdue');
 
 /** On récolte cette part du champ : elle est aussitôt là, à manger ou à ranger. Un champ à moitié fait nourrit déjà. */
 export function moissonner(m: Monde, p: Parcelle, part: number): void {

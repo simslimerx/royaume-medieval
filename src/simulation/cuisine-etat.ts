@@ -51,6 +51,14 @@ export interface Cuisine {
   commandes: readonly Commande[];
   /** Cuisiniers nommés, et leur habileté. */
   cuisiniers: Readonly<Record<string, number>>;
+  /** La dernière culture choisie : celle que l'écran met en valeur. */
+  derniere?: IdCulture;
+  /** Le plat que le joueur impose au cuisinier ; absent : il choisit. */
+  impose?: IdRecette;
+  /** Heures déjà faites à fumer ou à sécher, par stock du fumoir ou du séchoir. */
+  fournees?: Readonly<Record<string, number>>;
+  /** Meubles et objets que le joueur déclare communs. Sans effet avant les familles (chapitre 4). */
+  communs?: readonly string[];
   /** Mètres carrés déjà arrosés, par champ, tant que l'arrosage n'est pas fini. */
   arrosages: Readonly<Record<string, number>>;
 }
@@ -80,5 +88,7 @@ export function lireCuisine(v: unknown): Cuisine | null {
       : []))),
     cuisiniers: table(v['cuisiniers']),
     arrosages: table(v['arrosages']),
+    ...(typeof v['derniere'] === 'string' && Object.hasOwn(TOUTES_CULTURES, v['derniere']) && { derniere: v['derniere'] as IdCulture }), ...(estRecette(v['impose']) && { impose: v['impose'] }),
+    ...(estObjet(v['fournees']) && { fournees: table(v['fournees']) }), ...(Array.isArray(v['communs']) && { communs: v['communs'].filter(texte) }),
   };
 }

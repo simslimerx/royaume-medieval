@@ -97,8 +97,8 @@ export const CULTURES_PLUS_TARD = ['Verger', 'Vigne'] as const;
 /** Les métiers sans lesquels une culture ne sert à rien. */
 export const METIER_CULTURE = { lin: 'tisserand' } as const;
 export const NOMS_SAISONS: Readonly<Record<Saison, string>> = { printemps: 'printemps', ete: 'été', automne: 'automne', hiver: 'hiver' };
-/** Ce que rend en plus la culture qui suit des pois. Une aide, jamais une obligation. */
-export const TERRE_ENGRAISSEE = 1.1;
+/** Ce que rend en plus une culture qui n'est pas la même que la fois d'avant ; et après des pois. Une aide, jamais une obligation. */
+export const ALTERNANCE = { autre: 1.05, engraissee: 1.1 };
 /** Seul, une même culture au-delà de cette part des légumes semés : on en conseille une autre, pour varier la soupe. */
 export const ASSEZ_DE_LA_MEME = 0.6;
 /** À plusieurs, jours de vivres assurés avant de conseiller une céréale. */

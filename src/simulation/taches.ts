@@ -10,7 +10,7 @@ import { gene, rayonSauvage, sauvagesPres } from '../modele/monde';
 import { rayonGenant } from '../modele/regles';
 import { type ResultatDetaille, echec } from '../modele/resultat';
 import type { Vec } from '../rendu/contrat';
-import { attenteDuChamp, enRangs, enSaison, milieuDe, semable, nouvelleParcelle, solMoyen, trierChamp, supprimerParcelle } from './champs';
+import { attenteDuChamp, autreCulture, retourner, enRangs, enSaison, milieuDe, semable, nouvelleParcelle, solMoyen, trierChamp, supprimerParcelle } from './champs';
 import type { Consigne, Contenu, GenreTache, GenreTravail, IdCulture, Ordre, Personne, Priorite, Simulation } from './contrat';
 import { BALUCHON, HABILETES_DEPART, ID_JOUEUR, NOM_JOUEUR, PIECES_DEPART } from './donnees/depart';
 import { REPIT } from './donnees/besoins';
@@ -29,6 +29,7 @@ import { type Designation, ajouterTache, preparer, reserver } from './designatio
 import { entend } from './ordres';
 import { sansEntame, sousLesYeux } from './promenade';
 import { responsable } from './avis';
+import { refusDeConduire } from './attelage';
 import { ouvrirProjet, prioriserTerre } from './terrassement';
 import type { GenreTerre } from './terrassement-etat';
 import { commanderPlat } from './cuisine';
@@ -36,7 +37,8 @@ import { fauteCulture } from './cultures';
 import type { IdRecette } from './donnees/cuisine';
 import { TOUTES_CULTURES as CULTURES } from './donnees/cultures';
 import { refusArroser } from './eau';
-import { raisonBlocage, travailDe, tropTard } from './travaux';
+import { refusConserver } from './rangement';
+import { TOUT_RANGER, raisonBlocage, tasARanger, travailDe, tropTard } from './travaux';
 
 /** Les commandes du joueur : commencer, désigner, régler les priorités, tracer un champ. Mêmes règles que celles du modèle. */
 
@@ -150,6 +152,10 @@ export type Demande =
   | { genre: 'champ'; parcelleId: string; risque?: true }
   /** Pendant une période sèche. */
   | { genre: 'arroser'; parcelleId: string }
+  /** Tout ce qui est par terre et a une place quelque part : il y va jusqu'au dernier tas. */
+  | { genre: 'ranger' }
+  /** Fumer, ou pendre les herbes : l'objet est un fumoir ou un séchoir. */
+  | { genre: 'conserver'; objetId: string }
   /** Un plat précis, ou le menu du jour si `recette` est absente ; pour soi, ou pour `tous`. */
   | { genre: 'cuisiner'; recette?: IdRecette; tous?: boolean }
   | { genre: 'cueillir'; exterieurId: string }
@@ -161,6 +167,9 @@ export type Demande =
   /** Une maison, un meuble ou un objet à bâtir : apporter les matériaux et y travailler jusqu'au bout. */
   | { genre: 'chantier'; chantierId: string }
   | { genre: 'porter'; ressource: IdRessource; de: string; vers?: string }
+  /** La charrette : la mener là, la charger des tas de cet endroit, la décharger (dans cette réserve, à terre à cet endroit, ou sans rien dire là où chaque chose se range). */
+  | { genre: 'conduire' | 'charger'; point: Vec; charretteId?: string }
+  | { genre: 'decharger'; point?: Vec; vers?: string; charretteId?: string }
   | { genre: 'aller'; vers: Vec }
   | { genre: 'manger' }
   | { genre: 'dormir' }
@@ -191,6 +200,11 @@ function traduire(m: Monde, p: Personne, d: Demande): Omit<Ordre, 'id' | 'donneP
       const raison = c ? refusArroser(m, c) : 'Ce champ n’existe plus.';
       return raison ? { raison } : { genre: 'travailler', cle: `w:${d.parcelleId}` };
     }
+    case 'ranger': return tasARanger(m, p) ? { genre: 'travailler', cle: TOUT_RANGER } : { raison: 'Il n’y a rien à ranger, ou plus de place : pose une réserve de plus.' };
+    case 'conserver': {
+      const raison = refusConserver(m, `k:${d.objetId}`);
+      return raison ? { raison } : { genre: 'travailler', cle: `x:k:${d.objetId}` };
+    }
     case 'cuisiner': {
       const r = commanderPlat(m, p, d);
       return 'raison' in r ? r : { genre: 'travailler', cle: r.cle };
@@ -203,6 +217,11 @@ function traduire(m: Monde, p: Personne, d: Demande): Omit<Ordre, 'id' | 'donneP
     }
     case 'afficher': return !travailDe(m, `v:${d.babillardId}`) ? { raison: 'Aucune feuille n’attend sur ce panneau.' } : responsable(m, d.babillardId) !== p.id ? { raison: `Ce panneau est confié à ${m.sim.personnes.find((x) => x.id === responsable(m, d.babillardId))!.nom}.` } : { genre: 'travailler', cle: `v:${d.babillardId}` };
     case 'cueillir': return travailDe(m, `f:${d.exterieurId}`) ? { genre: 'travailler', cle: `f:${d.exterieurId}` } : { raison: 'Il n’y a pas de fruits à cueillir sur cet arbre pour le moment.' };
+    case 'conduire': case 'charger': case 'decharger': {
+      const vers = d.genre === 'decharger' ? d.vers : undefined;
+      const raison = refusDeConduire(m, p, d.genre, d.point, vers, d.charretteId);
+      return raison ? { raison, ...(d.point && { zone: [d.point] }) } : { genre: 'travailler', quoi: d.genre, ...(d.charretteId !== undefined && { charrette: d.charretteId }), cle: `x:${d.genre}${d.point ? `:${Math.round(d.point.x)},${Math.round(d.point.y)}` : ''}${vers !== undefined ? `:${vers}` : ''}`, ...(d.point && { lieu: { x: d.point.x, y: d.point.y } }), ...(vers !== undefined && { vers }) };
+    }
     case 'porter': {
       const s = m.sim.stocks.find((x) => x.id === d.de);
       if (!s || !quantite(s.contenu, d.ressource)) return { raison: 'Il n’y a plus rien à prendre ici.' };
@@ -323,20 +342,25 @@ export const creerChamp = (etat: EtatJeu, cases: Iterable<Case>, culture: IdCult
     const bonnes = enRangs(cases_);
     const p = nouvelleParcelle(m, culture, milieuDe(bonnes), bonnes, bonnes.length, solMoyen(m.etat, culture, bonnes));
     m.sim.parcelles.push(p);
+    if (m.sim.cuisine) m.sim.cuisine = { ...m.sim.cuisine, derniere: culture };
     return { parcelleId: p.id, ...((tard ?? refusees.length > 0) && { avis: tard ?? `Une partie a été laissée : ${raison!.charAt(0).toLowerCase()}${raison!.slice(1)}` }) };
   });
-/** Change ce qu'on sème. Ce qui pousse déjà se récolte d'abord. */
+/** Change ce qu'on sème. Cultures allumées : à tout moment ; ce qui est mûr se récolte d'abord, ce qui pousse encore est perdu (`perteSiChange` le dit avant). Éteint : ce qui pousse déjà se récolte d'abord. */
 export const changerCulture = (etat: EtatJeu, parcelleId: string, culture: IdCulture): ResultatTache =>
   commander(etat, (m) => {
     const p = m.sim.parcelles.find((x) => x.id === parcelleId);
     if (!p) return { raison: 'Ce champ n’existe plus.' };
-    if (p.culture === culture) return undefined;
+    if (m.sim.cuisine) m.sim.cuisine = { ...m.sim.cuisine, derniere: culture };
+    if (p.culture === culture) {
+      const { ensuite, ...meme } = p;
+      return ensuite ? remplacer(m.sim.parcelles, meme) : undefined;
+    }
     const faute = fauteCulture(m, culture);
     if (faute) return { raison: faute };
+    if (m.sim.cuisine && p.phase === 'mure') return remplacer(m.sim.parcelles, { ...p, ensuite: culture });
+    if (m.sim.cuisine && p.phase === 'pousse') return remplacer(m.sim.parcelles, retourner(m, p, culture));
     if (p.phase === 'pousse' || p.phase === 'mure') return { raison: 'Quelque chose pousse déjà ici : récolte d’abord.' };
-    const sol = p.cases.length ? solMoyen(m.etat, culture, p.cases) : p.sol;
-    remplacer(m.sim.parcelles, { ...p, culture, sol, fait: 0 });
-    return undefined;
+    return remplacer(m.sim.parcelles, autreCulture(m, p, culture));
   });
 export const supprimerChamp = (etat: EtatJeu, parcelleId: string): ResultatTache =>
   commander(etat, (m) => {

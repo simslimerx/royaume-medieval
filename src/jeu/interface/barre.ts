@@ -86,11 +86,12 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
   /** Ce que la barre montre en ce moment. */
   const etage = (): { cle: string; titre: string; actions: Action[] } => {
     const c = contexte(s);
-    const propres = !!s.main || s.trace.questions.length > 0 || !!s.selection.cible || (s.outil === 'terrain' || s.outil === 'batir' ? s.actionsOutil || !!s.nature : !!s.nature);
+    const propres = !!s.solChoisi || !!s.main || s.trace.questions.length > 0 || !!s.selection.cible || (s.outil === 'terrain' || s.outil === 'batir' ? s.actionsOutil || !!s.nature : !!s.nature);
     if (propres && c.actions.length) {
       const actions = c.actions.filter((a) => !a.second);
       if (actions.length < c.actions.length) actions.push({ id: 'plus', libelle: 'Plus', icone: 'plus', actif: s.tiroir === 'plus', faire: () => s.ouvrir(s.tiroir === 'plus' ? null : 'plus') });
-      return { cle: 'actions', titre: c.titre, actions: [retour, ...actions] };
+      // Terminer lâche ce que l'on tient : c'est aussi Retour.
+      return { cle: 'actions', titre: c.titre, actions: [...(actions.some((x) => x.id === 'terminer') ? [] : [retour]), ...actions] };
     }
     if (!s.visite) {
       const onglets = ONGLETS.filter(([nom]) => s.surLaCarte || nom !== 'terrain');

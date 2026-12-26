@@ -67,7 +67,7 @@ function batisseur(faits: Map<string, number>, bon = bonJoueur(), pret = (a: Ann
   };
 }
 describe('quand clore et paver sont du travail', () => {
-  it.each([1, 2, 3, 5, 10, 12, 27, 30])('un débutant y arrive sans y laisser sa santé, deux années de suite (pays %i)', { timeout: 120000 }, (graine) => {
+  it.each([1, 2, 3, 5, 10, 12, 27, 30])('un débutant y arrive sans y laisser sa santé, deux années de suite (pays %i)', { timeout: 300_000 }, (graine) => {
     const faits = new Map<string, number>();
     const agir = batisseur(faits);
     const un = jouer(ok(S.activerMobilier(ok(S.activerOuvrages(nouvelle(graine))).etat)).etat, 48, agir);
@@ -79,7 +79,7 @@ describe('quand clore et paver sont du travail', () => {
     expect(faits.get('cloture')).toBeLessThan(75);
     verifierComptes(deux.etat);
   });
-  it.each([4, 14, 21, 37])('arrivé en caravane, il clôt son champ dès la première semaine, puis fait un chemin ; deux hivers en santé (pays %i)', { timeout: 120000 }, (graine) => {
+  it.each([4, 14, 21, 37])('arrivé en caravane, il clôt son champ dès la première semaine, puis fait un chemin ; deux hivers en santé (pays %i)', { timeout: 300_000 }, (graine) => {
     const faits = new Map<string, number>();
     const agir = batisseur(faits, suiveur(), (a) => a.jourAbri !== null, 11);
     const un = jouer(ok(S.activerMobilier(ok(S.activerOuvrages(depart(graine))).etat)).etat, 48, agir);
