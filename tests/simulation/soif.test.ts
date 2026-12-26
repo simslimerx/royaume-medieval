@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
+import { RECETTES_EXTERIEUR } from '../../src/donnees/recettes';
+import { avoirDe } from '../../src/simulation/avoir';
 import * as S from '../../src/simulation';
 import type { Contenu, Personne } from '../../src/simulation/contrat';
-import { SOIF } from '../../src/simulation/donnees/soif';
+import { EQUIPEMENT_PUITS, SOIF } from '../../src/simulation/donnees/soif';
 import { vigueur } from '../../src/simulation/gens';
 import { eauLaPlusProche } from '../../src/simulation/terre';
 import { type Annee, brancher, depart, jouer, maladroit, ok, passif, pret, refus } from './joueur';
@@ -127,15 +129,33 @@ describe('l’outre et la cruche', () => {
   });
 });
 
+describe('l’équipement du puits dans la caravane', () => {
+  it('ce que demande la recette, en plus du baluchon, avec sa corde et son seau ; éteinte, rien de plus', () => {
+    const { materiaux } = EQUIPEMENT_PUITS;
+    expect(materiaux).toEqual(RECETTES_EXTERIEUR.puits_fortune!.materiaux);
+    const [sans, avec] = [depart(1), allume(1)];
+    const en = (e: EtatJeu, r: 'pierre' | 'bois'): number => S.quantiteDe(e, r);
+    for (const r of ['pierre', 'bois'] as const) expect(en(avec, r) - en(sans, r)).toBe(materiaux[r]);
+    expect(S.lireSoif(avec)!.equipement).toMatchObject({ objets: [{ id: 'corde_puits' }, { id: 'seau_puits' }], pret: true });
+    verifierComptes(avec);
+    const valeur = (e: EtatJeu): number => avoirDe(e).total;
+    expect(valeur(avec) / valeur(sans) - 1).toBeLessThan(0.01);
+    // Un pays déjà commencé ne reçoit rien.
+    const vieux = S.avancer(sans, 30);
+    expect(ok(S.activerSoif(vieux)).etat.simulation!.stocks).toEqual(vieux.simulation!.stocks);
+  });
+});
 describe('loin de toute eau', () => {
   it.each(SANS_EAU)('l’eau du départ tient un mois, le jeu prévient, et un seul bouton donne un puits (pays %i)', { timeout: 120_000 }, (graine) => {
     let e = recevoir(allume(graine), { pain: 60 });
     expect(eauLaPlusProche(e, moi(e), 200)).toBeNull();
     expect(e.simulation!.soif!.cruches).toEqual({ caravane: 30 });
     const a = alerte(e, 'eau_absente')!;
-    expect(a.phrase).toMatch(/^Il n’y a pas d’eau près de chez toi, et il t’en reste pour 30 jours : creuse un puits de fortune/);
+    expect(a.phrase).toMatch(/^Il n’y a pas d’eau près de chez toi, et il t’en reste pour 30 jours : creuse un puits de fortune, ta caravane a apporté tout ce qu’il faut\.$/);
     expect(a.remede).toEqual({ genre: 'puits', nom: 'Creuser un puits de fortune' });
     e = ok(S.creuserPuitsDeFortune(e)).etat;
+    // Rien à ramasser d'abord.
+    expect(e.simulation!.taches).toEqual([]);
     expect(refus(S.creuserPuitsDeFortune(e))).toMatch(/déjà commandé/);
     expect(S.lireSoif(e)!.puits).toBe(true);
     const puits = e.exterieurs.at(-1)!;
@@ -203,7 +223,7 @@ describe('la première année, avec la soif', () => {
       return p.etat;
     });
   };
-  // Mesuré sur les pays 1 à 20 (sauf le 10, sans eau) : toit au plus un jour plus tard ; santé la plus basse du passif, 0,65 au lieu de 0,76, à la fin de son bois.
+  // Mesuré sur les pays 1 à 20 (sauf le 10, sans eau) : toit au plus un jour plus tard ; la santé ne descend pas plus bas.
   it.each([5, 6, 20])('le passif et le maladroit s’en sortent comme sans elle (pays %i)', { timeout: 200_000 }, (graine) => {
     for (const qui of ['passif', 'maladroit'] as const) {
       const [avant, apres] = [jouerAvec(depart(graine), qui), jouerAvec(allume(graine), qui)];

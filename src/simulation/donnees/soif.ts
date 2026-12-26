@@ -49,7 +49,7 @@ export const GORGEES = { cruche: 8, outre: 4, caravane: 20, caravaneSansEau: 30 
 /**
  * On va remplir une cruche ou le tonnelet dès qu'il n'y reste que cette part : assez tôt pour choisir un moment creux, sans quoi le trajet
  * prend sur la moisson. Une réserve à court : jours d'eau sous lesquels on prévient ;
- * ceux sous lesquels le puits commandé passe avant le reste (mesuré : à 5 il gêne la provision de bois, à 14 il retarde le toit) ; et ceux sous lesquels on cherche de soi-même les pierres qui lui manquent.
+ * ceux sous lesquels le puits commandé passe avant le reste (mesuré : à 14, il retarde parfois le toit d'une semaine) ; et ceux sous lesquels on cherche de soi-même les pierres qui lui manquent.
  */
 export const RESERVE = { remplir: 0.5, prevenir: 5, presser: 9, chercher: 20 };
 /** Meubles qui gardent l'eau à boire. */
@@ -60,3 +60,8 @@ export const OUTRE = { recettes: [{ peaux: 1 }, { cuir: 1 }] as readonly Contenu
 export const VERRE = { entrain: 0.02 };
 /** Où l'on essaie de creuser le puits de fortune, autour de chez soi (m) : ni contre la maison, ni au bout du terrain. `pierres` : ce qu'on en cherche au plus d'un coup. */
 export const PUITS = { type: 'puits_fortune', pres: 3, loin: 18, pierres: 30 };
+/**
+ * De quoi creuser ce puits dès le premier jour (décision du créateur), au départ d'un pays neuf, en plus du baluchon : ce que demande la recette
+ * `puits_fortune`, un essai le vérifie. La corde et le seau ne sont pas des ressources : ils se montrent dans le chargement, et servent au dessin.
+ */
+export const EQUIPEMENT_PUITS = { materiaux: { pierre: 20, bois: 6 } as Contenu, objets: [{ id: 'corde_puits', nom: 'Corde' }, { id: 'seau_puits', nom: 'Seau' }] as const };

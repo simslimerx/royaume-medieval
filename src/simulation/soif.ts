@@ -12,19 +12,19 @@ import { manqueEnTout, manquePour, materiauxAttendus } from './chantiers';
 import type { Activite, Besoins, Chantier, Contenu, Ordre, Personne, Priorite } from './contrat';
 import { ajouterTache, preparer } from './designation';
 import { ALLURE, CUISINE, GENE, SANTE, SIGNES } from './donnees/besoins';
-import { ID_JOUEUR } from './donnees/depart';
-import { CRUCHES, GORGEES, OUTRE, POINTS_DEAU, PUITS, RESERVE, SOIF, VERRE } from './donnees/soif';
+import { BALUCHON, ID_JOUEUR } from './donnees/depart';
+import { CRUCHES, EQUIPEMENT_PUITS, GORGEES, OUTRE, POINTS_DEAU, PUITS, RESERVE, SOIF, VERRE } from './donnees/soif';
 import { TRAVAUX } from './donnees/travaux';
 import { EAU } from './donnees/eau';
 import { type PointDEau, pointDEau } from './eau';
 import { trouverOu } from './lieux';
 import { gorgeesDOutre } from './metiers';
-import { DT, MINUTES_JOUR, type Monde, heureDeRepos, noter, nouvelId, quantite, remplacer, selonSaison, vue } from './monde';
+import { DT, MINUTES_JOUR, type Monde, changer, entrees, heureDeRepos, noter, nouvelId, quantite, remplacer, selonSaison, vue } from './monde';
 import { entend } from './ordres';
 import { ouPrendre, prelever, recetteTenue } from './peche';
 import { logementDe } from './roche';
 import type { EtatSoif } from './soif-etat';
-import { abordStock, prendre, stockDe } from './stocks';
+import { abordStock, poserASol, prendre, stockDe } from './stocks';
 import { PAS_ENTENDU, type ResultatTache, commander } from './taches';
 import { eauLaPlusProche } from './terre';
 import { type Travail, estInaccessible } from './travaux';
@@ -53,7 +53,7 @@ const enRepit = (m: Monde): boolean => (etat(m).repit ?? 0) > m.sim.pas;
 
 /**
  * RÉGLAGE. L'état lui-même si c'est déjà fait. Un pays neuf a un tonnelet d'eau dans sa caravane, plus gros s'il n'y a pas d'eau à portée ;
- * un pays déjà commencé a dix jours tranquilles. Personne n'a soif d'emblée.
+ * et de quoi creuser un puits de fortune ; un pays déjà commencé a dix jours tranquilles. Personne n'a soif d'emblée.
  */
 export const activerSoif = (recu: EtatJeu): ResultatTache =>
   recu.simulation?.soif ? { ok: true, etat: recu } : commander(recu, (m) => {
@@ -62,8 +62,23 @@ export const activerSoif = (recu: EtatJeu): ResultatTache =>
     const c = m.sim.caravane;
     const tonnelet = neuf && c ? (eauLaPlusProche(vue(m), c, POINTS_DEAU.portee) ? GORGEES.caravane : GORGEES.caravaneSansEau) : 0;
     m.sim.soif = { depuis: m.sim.pas, ...(!neuf && { repit: m.sim.pas + SOIF.repit * MINUTES_JOUR }), cruches: tonnelet ? { [TONNELET]: tonnelet } : {}, outres: {} };
+    if (neuf && c) dechargerLEquipement(m, c);
     return undefined;
   });
+/** Les pierres et les bûches du puits, avec celles du baluchon. */
+function dechargerLEquipement(m: Monde, c: Vec): void {
+  for (const [r, q] of entrees(EQUIPEMENT_PUITS.materiaux)) {
+    const s = m.sim.stocks.find((x) => x.baluchon);
+    noter(m, 'depart', r, q);
+    if (s) remplacer(m.sim.stocks, { ...s, contenu: changer(s.contenu, r, q) });
+    else poserASol(m, r, q, c.x + LIBRE_CARAVANE.x, c.y + LIBRE_CARAVANE.y);
+  }
+}
+/** Ce qu'on a sans toucher aux pierres du foyer ni aux bûches de l'hiver, comptées comme au départ. */
+const libre = (m: Monde, r: 'pierre' | 'bois'): number => Math.max(0, m.sim.stocks.reduce((s, x) => s + (x.genre === 'foyer' ? 0 : quantite(x.contenu, r)), 0) - quantite(BALUCHON, r));
+const deQuoiCreuser = (m: Monde): boolean => (['pierre', 'bois'] as const).every((r) => libre(m, r) >= quantite(EQUIPEMENT_PUITS.materiaux, r) - PETIT);
+/** La corde et le seau attendent dans la caravane, tant qu'aucun puits n'est bâti. */
+const equipementLa = (m: Monde): boolean => etat(m).depuis === 0 && m.sim.caravane !== undefined && !m.etat.exterieurs.some((e) => EAU.puits.includes(e.type) && estFait(m.etat, e.id));
 
 // ───────────── Les réserves ─────────────
 
@@ -385,7 +400,7 @@ export function alertesSoif(m: Monde): Alerte[] {
   if (enRepit(m) && m.sim.pas - etat(m).depuis < 2 * MINUTES_JOUR) res.push({ id: 'soif_nouvelle', niveau: 'info', phrase: `Il te faut maintenant boire chaque jour. ${eau ? 'L’eau la plus proche est par ici.' : 'Tu as dix jours pour creuser un puits de fortune.'}`, ...(eau && { ou: eau.ou }) });
   if (!puits && (!eau || eau.distance > POINTS_DEAU.portee)) {
     const reserve = attend >= 1 ? `, et il t’en reste pour ${jours(n)}` : '';
-    res.push({ id: 'eau_absente', niveau: attend < RESERVE.prevenir && !enRepit(m) ? 'attention' : 'info', phrase: `Il n’y a pas d’eau près de chez toi${reserve} : creuse un puits de fortune, avec ${quantiteEnClair('pierre', 20)} et ${quantiteEnClair('bois', 6)}.`, ou: chez, remede: CREUSER });
+    res.push({ id: 'eau_absente', niveau: attend < RESERVE.prevenir && !enRepit(m) ? 'attention' : 'info', phrase: `Il n’y a pas d’eau près de chez toi${reserve} : creuse un puits de fortune${equipementLa(m) && deQuoiCreuser(m) ? ', ta caravane a apporté tout ce qu’il faut' : `, avec ${quantiteEnClair('pierre', 20)} et ${quantiteEnClair('bois', 6)}`}.`, ou: chez, remede: CREUSER });
   } else if (!puits && eau && eau.distance > POINTS_DEAU.cruche && !aUneCruche(m) && attend < RESERVE.prevenir) {
     res.push({ id: 'eau_loin', niveau: 'info', phrase: `L’eau est à ${Math.round(eau.distance)} mètres de chez toi : fais une cruche, avec deux paniers d’argile et de la paille, ou creuse un puits de fortune.`, ou: eau.ou, remede: m.etat.maisons.some((h) => estCouverte(m.etat, h)) ? { genre: 'cruche', nom: 'Faire une cruche' } : CREUSER });
   }
@@ -510,14 +525,14 @@ function ramasserPour(m: Monde, ressource: 'pierre' | 'bois', manque: number, ch
   const n = ou && preparer(m.etat, { genre: 'glaner', ressource, point: { x: ou.x, y: ou.y }, ...('sauvageId' in ou.cible && { sauvageId: ou.cible.sauvageId }) });
   if (n && !('raison' in n)) ajouterTache(m, n, priorite);
 }
-/** Le bois et les pierres de ce puits. `tout` : autant qu'il en demande, sans compter ce qu'on a : ces pierres et ces bûches-là sont promises au foyer et à l'hiver. */
+/** Le bois et les pierres de ce puits. `tout` : tout ce qu'il demande, sauf ce qu'on a déjà en plus des pierres du foyer et des bûches de l'hiver (`libre`). */
 function chercherPour(m: Monde, c: Chantier, chez: Vec, priorite: Priorite, tout: boolean): void {
   const manque = (l: readonly { ressource: string; manque: number }[], r: string): number => l.find((x) => x.ressource === r)?.manque ?? 0;
   const siens = manquePour(vue(m), c);
   const recette = materiauxAttendus(m.etat, c);
-  const pierres = tout ? quantite(recette, 'pierre') : Math.max(manque(siens, 'pierre'), Math.min(PUITS.pierres, manque(manqueEnTout(vue(m)), 'pierre')));
+  const pierres = tout ? quantite(recette, 'pierre') - libre(m, 'pierre') : Math.max(manque(siens, 'pierre'), Math.min(PUITS.pierres, manque(manqueEnTout(vue(m)), 'pierre')));
   if (pierres > PETIT) ramasserPour(m, 'pierre', pierres, chez, priorite);
-  const buches = tout ? quantite(recette, 'bois') : manque(siens, 'bois');
+  const buches = tout ? quantite(recette, 'bois') - libre(m, 'bois') : manque(siens, 'bois');
   if (buches > PETIT) ramasserPour(m, 'bois', buches, chez, priorite);
 }
 /**
@@ -597,6 +612,8 @@ export interface VueSoif {
   refusOutre?: string;
   /** Un puits est commandé et pas encore fini. */
   puits?: true;
+  /** Dans la caravane d'un pays neuf : la corde et le seau du puits, tant qu'aucun n'est bâti. Les pierres et les bûches sont dans le tas du départ. `pret` : il y a de quoi creuser tout de suite. */
+  equipement?: { objets: readonly { id: 'corde_puits' | 'seau_puits'; nom: string }[]; materiaux: Contenu; pret: boolean };
 }
 const motDe = (soif: number): VueBuveur['mot'] => (soif >= SANTE.bout ? 'À bout' : soif >= GENE.soif.seuil ? 'Grande soif' : soif >= SIGNES.soif ? 'Soif' : soif >= SOIF.repas ? 'Un peu soif' : 'Bien');
 function buveur(m: Monde, p: Personne): VueBuveur {
@@ -622,6 +639,7 @@ export function vueSoif(m: Monde): VueSoif | null {
     reserves: reserves(m).map((c) => ({ id: c.id, x: c.but.x, y: c.but.y, gorgees: c.gorgees, plein: Math.max(c.plein, c.gorgees), ...(m.sim.personnes.some((p) => p.activite.cle === `${CLE}cruche/${c.id}`) && { enRoute: true as const }) })),
     ...(eau && { eau: { distance: eau.distance, ...eau.ou } }), ...(repit !== undefined && repit > m.sim.pas && { repit: Math.ceil((repit - m.sim.pas) / MINUTES_JOUR) }),
     ...(ouvrage && { ouvrage: { pour: ouvrage.pour, part: Math.min(1, ouvrage.fait / OUTRE.heures) } }), ...(refus && { refusOutre: refus }), ...(puitsCommande(m) && { puits: true as const }),
+    ...(equipementLa(m) && { equipement: { objets: EQUIPEMENT_PUITS.objets, materiaux: EQUIPEMENT_PUITS.materiaux, pret: deQuoiCreuser(m) } }),
   };
 }
 /** La jauge seule, pour la barre du haut : 1, il a bien bu ; 0, à bout. Null : réglage éteint, ou personne de ce nom. Ne calcule rien d'autre. */
