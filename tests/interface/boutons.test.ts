@@ -1,0 +1,154 @@
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { climatPour, generateur } from '../../src/carte';
+import type { EtatJeu } from '../../src/jeu/contrat';
+import { contexte } from '../../src/jeu/interface/actions';
+import { sansCaravane } from '../../src/jeu/interface/royaume/exemple';
+import { brancherCarte, carteDe, nouvellePartieCarte, poserExterieur, solPeintEn } from '../../src/modele';
+import { avancer, chantierDe, commencer, creerChamp } from '../../src/simulation';
+import { telephone } from './outils';
+
+let base: EtatJeu;
+let o: { x: number; y: number };
+const faire = (r: { ok: boolean; etat?: EtatJeu; raison?: string }): EtatJeu => { if (!r.ok) throw new Error(r.raison); return r.etat!; };
+beforeAll(() => {
+  brancherCarte(generateur, climatPour);
+  base = sansCaravane(faire(commencer(nouvellePartieCarte({ taille: 'petite', graine: 7 }))));
+  o = { x: carteDe(base)!.depart.x + 24, y: carteDe(base)!.depart.y + 24 };
+});
+type Tel = ReturnType<typeof telephone>;
+const pays = (e = base): Tel => {
+  const t = telephone(e);
+  Object.assign(t.s.camera.vue, { cx: o.x + 5, cy: o.y + 5, echelle: 24 });
+  return t;
+};
+const boutons = (t: Tel): string[] => contexte(t.s).actions.filter((a) => !a.second).map((a) => a.libelle);
+
+describe('au plus cinq boutons, et rien qui réponde toujours non', () => {
+  it('maison, mur, porte, objet, clôture', () => {
+    const t = pays();
+    t.s.changerOutil('batir');
+    t.piece(o.x, o.y, o.x + 6, o.y + 5);
+    const plus = (): boolean => contexte(t.s).actions.some((a) => a.second);
+    const compte = (): number => 1 + boutons(t).length + Number(plus());
+    expect(boutons(t)).toEqual(['Sol', 'Murs', 'Démolir']);
+    expect(compte()).toBeLessThanOrEqual(5);
+    t.toucher(o.x + 3, o.y);
+    expect(boutons(t)).toEqual(['Porte', 'Fenêtre', 'Démolir']);
+    contexte(t.s).actions.find((a) => a.id === 'porte')!.faire();
+    t.s.ouvrir(null);
+    // Barrer est un ordre : en Agir.
+    expect(boutons(t)).toEqual(['Modèle', 'Sans porte', 'Supprimer']);
+    t.s.changerOnglet('jardin');
+    t.s.prendre({ genre: 'exterieur', type: 'banc_pierre', modele: 0, fixe: true });
+    t.toucher(o.x + 9, o.y + 2);
+    if (t.s.partie.etat.exterieurs.length) {
+      t.s.terminer();
+      expect(boutons(t)).toEqual(['Modèle', 'Tourner', 'Supprimer']);
+      expect(compte()).toBe(5);
+    }
+  });
+  it('ce que l’on tient : Terminer remplace Retour, l’aimant n’est plus là', () => {
+    const t = pays();
+    t.s.prendreMur();
+    expect(boutons(t)).toEqual(['Terminer', 'Type de mur']);
+    t.s.prendreSol('gravier');
+    expect(boutons(t)).toEqual(['Terminer', 'Matière', 'Peindre', 'Gommer']);
+  });
+});
+
+describe('un sol peint se choisit', () => {
+  it('touché en Bâtir, il dit son nom ; Enlever ôte toute la nappe, en un pas', () => {
+    const t = pays();
+    t.s.changerOutil('batir');
+    t.s.prendreSol('gravier');
+    t.s.ouvrir(null);
+    t.toucher(o.x + 1, o.y + 1);
+    t.toucher(o.x + 6, o.y + 1);
+    t.s.terminer();
+    t.s.terminer();
+    expect(solPeintEn(t.s.partie.etat, { x: o.x + 3, y: o.y + 1 })).toBe('gravier');
+    t.toucher(o.x + 3, o.y + 1);
+    expect(contexte(t.s).titre).toBe('Sol : gravier');
+    const avant = t.pas();
+    contexte(t.s).actions.find((a) => a.id === 'supprimer')!.faire();
+    expect([1, 3, 5].map((x) => solPeintEn(t.s.partie.etat, { x: o.x + x, y: o.y + 1 }))).toEqual([null, null, null]);
+    expect(t.pas()).toBe(avant + 1);
+    t.s.annuler();
+    expect(solPeintEn(t.s.partie.etat, { x: o.x + 3, y: o.y + 1 })).toBe('gravier');
+  });
+});
+
+describe('le doigt tenu, en Agir', () => {
+  it('sur un banc, on parle du banc, pas de l’herbe ; sur une porte, on la barre', () => {
+    const r = poserExterieur(base, { type: 'banc_pierre', point: { x: o.x + 3, y: o.y + 3 } });
+    const type = r.ok ? 'banc_pierre' : 'puits';
+    const e = r.ok ? r.etat : faire(poserExterieur(base, { type, point: { x: o.x + 3, y: o.y + 3 } }));
+    const t = pays({ ...e, simulation: { ...e.simulation!, faits: [...(e.simulation!.faits ?? []), { id: e.exterieurs.at(-1)!.id, genre: 'exterieur', type, x: o.x + 3, y: o.y + 3, qualite: 1 }] } } as EtatJeu);
+    t.s.changerOutil('agir');
+    t.s.toucherLong(t.px(o.x + 3, o.y + 3));
+    expect(t.s.roulette.ouverte).toBe(true);
+    expect(t.s.roulette.titre).not.toBe('Herbe');
+    expect(t.s.roulette.crans.map((c) => c.id)).toContain('+modifier');
+    t.s.roulette.fermer();
+    const u = pays();
+    u.s.changerOutil('batir');
+    u.piece(o.x, o.y, o.x + 6, o.y + 5);
+    u.toucher(o.x + 3, o.y);
+    contexte(u.s).actions.find((a) => a.id === 'porte')!.faire();
+    u.s.changerOutil('agir');
+    const id = u.s.partie.etat.maisons[0]!.ouvertures[0]!.id;
+    u.s.recolte.derouler({ battantId: id }, o, { x: 200, y: 400 }, true);
+    expect(u.s.roulette.crans.map((c) => c.id)).toEqual(['battant', 'barrer', '+modifier', '+annuler']);
+    const avant = u.s.roulette.crans[1]!.bref;
+    u.s.roulette.lancer('barrer');
+    expect(u.s.message?.texte).toMatch(/[Bb]arré/);
+    u.s.recolte.derouler({ battantId: id }, o, { x: 200, y: 400 }, true);
+    expect([avant, u.s.roulette.crans[1]!.bref].sort()).toEqual(['Barrer', 'Débarrer']);
+  });
+  it('un chantier s’abandonne, et Annuler le fait revenir ; un champ demande avant de s’enlever', () => {
+    const t = pays();
+    t.s.changerOnglet('jardin');
+    t.s.prendre({ genre: 'exterieur', type: 'hutte_branches', modele: 0, fixe: true });
+    t.toucher(o.x + 3, o.y + 3);
+    t.s.terminer();
+    t.s.changerOutil('agir');
+    t.s.partie.vivre(avancer(t.s.partie.etat, 0.2));
+    const { id } = t.s.partie.etat.exterieurs[0]!;
+    expect(chantierDe(t.s.partie.etat, id)).toBeTruthy();
+    t.s.recolte.derouler({ exterieurId: id }, o, { x: 200, y: 400 }, true);
+    t.s.roulette.lancer('abandonner');
+    expect(t.s.partie.etat.exterieurs).toHaveLength(0);
+    t.s.annuler();
+    expect(t.s.partie.etat.exterieurs).toHaveLength(1);
+    const cases = Array.from({ length: 36 }, (_, i) => ({ x: Math.floor(o.x) + (i % 6), y: Math.floor(o.y) + Math.floor(i / 6) }));
+    const u = pays(faire(creerChamp(base, cases, 'legumes')));
+    u.s.changerOutil('agir');
+    const parcelleId = u.s.partie.etat.simulation!.parcelles[0]!.id;
+    const demander = vi.fn();
+    u.s.confirmer = demander;
+    u.s.recolte.derouler({ parcelleId }, o, { x: 200, y: 400 }, false);
+    u.s.roulette.lancer('supprimer');
+    expect(demander).toHaveBeenCalledOnce();
+    expect(u.s.partie.etat.simulation!.parcelles).toHaveLength(1);
+    (demander.mock.calls[0]![3] as () => void)();
+    expect(u.s.partie.etat.simulation!.parcelles).toHaveLength(0);
+  });
+  it('le menu ne couvre jamais le point touché, sur aucun écran', () => {
+    const t = pays();
+    t.s.changerOutil('agir');
+    for (const [l, h] of [[360, 640], [390, 844], [844, 390], [667, 375], [1366, 768]] as const) {
+      Object.assign(t.s.camera, { largeur: l, hauteur: h, masque: { haut: 60, bas: h > l ? 70 : 0, gauche: 0, droite: h > l ? 0 : 74 } });
+      const z = t.s.camera.zone;
+      for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) {
+        const p = { x: z.x0 + 2 + ((z.x1 - z.x0 - 4) * i) / 8, y: z.y0 + 2 + ((z.y1 - z.y0 - 4) * j) / 8 };
+        t.s.roulette.fermer();
+        t.s.recolte.derouler({ personneId: 'personne-inconnue' }, o, p, false);
+        t.s.recolte.derouler({ point: { x: o.x, y: o.y } }, o, p, false);
+        if (!t.s.roulette.ouverte) continue;
+        const { x, y, l: w, h: k } = t.s.roulette.place;
+        expect([l, h, i, j, p.x > x && p.x < x + w && p.y > y && p.y < y + k]).toEqual([l, h, i, j, false]);
+        expect([l, h, i, j, x >= z.x0 && x + w <= z.x1 && y >= z.y0 && y + k <= z.y1]).toEqual([l, h, i, j, true]);
+      }
+    }
+  });
+});

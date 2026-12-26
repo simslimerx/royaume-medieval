@@ -1,0 +1,257 @@
+/* La bande des ressources, dans la barre du haut, et la page Royaume. Les couleurs viennent de `catalogue/theme.css`. */
+
+/* ── Bande ─────────────────────────────────────────────── */
+.image-res { flex: none; display: block; width: 26px; height: 26px; }
+.piece-or { flex: none; width: 21px; height: 21px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe28a, #e0a92e 60%, #b07a18); border: 1.6px solid #4a2f12; box-shadow: inset 0 0 0 2px #f1c75a; }
+.haut.avec-bande > .heure + .bi { flex: 0 0 48px; min-width: 44px; border-radius: 0; }
+.haut > .bande-res { flex: 0 1 270px; min-width: 0; display: flex; padding: 0 4px; border-radius: 0 12px 12px 0; }
+.case-res { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 13px; font-weight: 650; line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.case-res .piece-or { margin: 2.5px 0; }
+.case-res.manque { color: var(--accent); }
+.case-res.manque .nombre { text-decoration: underline; text-underline-offset: 2px; }
+.bande-res:active { background: color-mix(in srgb, var(--trait) 45%, var(--carte)); }
+/* Téléphone debout ou étroit : Annuler et Refaire passent sous la bande, à droite ; rien d'autre ne bouge. */
+@media (orientation: portrait) and (max-width: 640px), (max-width: 640px) {
+  .haut.avec-bande { flex-wrap: wrap; }
+  .haut.avec-bande > .bande-res { flex: 1 1 0; }
+  .haut.avec-bande > .espace { flex: 1 0 calc(100% - 96px); margin-top: 4px; }
+  .haut.avec-bande > .espace ~ .bi { flex: 0 0 46px; margin-top: 4px; }
+  .haut.avec-bande.sans-annuler > :is(.espace, .espace ~ .bi) { margin-top: 0; }
+  .haut.avec-bande.sans-annuler > .espace { flex: 0 0 0; height: 0; }
+  .haut.avec-bande .consigne { left: 6px; transform: none; max-width: calc(100% - 112px); }
+  .haut.avec-bande:not(.sans-annuler) ~ .annonces { top: calc(112px + env(safe-area-inset-top)); }
+}
+/* Sans rien à annuler, les deux boutons s'effacent. */
+.haut.avec-bande.sans-annuler > .espace ~ .bi { display: none; }
+/* Juste après avoir bâti : Annuler seul, discret, le temps de se raviser. */
+.haut.annuler-seul > .espace ~ .bi:last-child { display: none; }
+.haut.annuler-seul > .espace ~ .bi { border-radius: 12px; opacity: 0.88; }
+@media (max-width: 345px) {
+  .haut.avec-bande > .heure + .bi { flex-basis: 40px; min-width: 40px; }
+  .haut > .bande-res { padding: 0 2px; }
+  .case-res { font-size: 12px; }
+}
+.mode-clavier .haut.avec-bande > .heure + .vitesse.longue { flex-basis: 84px; }
+.mode-clavier .haut.avec-bande .vitesse.longue::after { content: attr(data-touche); }
+
+/* ── Page ──────────────────────────────────────────────── */
+/* Les rubriques en bas, sous le pouce, comme la barre du jeu ; couché ou sur ordinateur, sur le côté. Le haut ne garde que Retour, le titre et la date. */
+.royaume:not([hidden]) { display: grid; grid-template: 'tete' auto 'reponse' auto 'contenu' minmax(0, 1fr) 'onglets' auto / minmax(0, 1fr); }
+.royaume > header { grid-area: tete; }
+.royaume > .reponse-r { grid-area: reponse; }
+.royaume > .contenu { grid-area: contenu; touch-action: pan-y; }
+.royaume > .onglets { grid-area: onglets; gap: 1px; padding: 4px 4px calc(5px + env(safe-area-inset-bottom)); background: var(--carte); border-top: 1px solid var(--trait); }
+.royaume > .onglets .bi { flex: 1 0 58px; min-width: 58px; height: 54px; padding-inline: 1px; border: 0; font: inherit; color: var(--encre); }
+.royaume > .onglets .bi .icone { width: 26px; height: 26px; }
+.royaume > .onglets .bi span { font-size: 12px; font-weight: 500; letter-spacing: -0.01em; }
+.royaume > .onglets .bi[aria-pressed='true'] { background: var(--actif); color: var(--actif-texte); }
+@media (orientation: landscape) {
+  .royaume:not([hidden]) { grid-template: 'tete tete' auto 'reponse onglets' auto 'contenu onglets' minmax(0, 1fr) / minmax(0, 1fr) auto; }
+  .royaume > .onglets { flex-direction: column; justify-content: center; width: 82px; padding: 4px 3px; border-top: 0; border-left: 1px solid var(--trait); overflow: hidden auto; touch-action: pan-y; }
+  .royaume > .onglets .bi { flex: 0 1 66px; min-height: 44px; width: 100%; touch-action: pan-y; }
+}
+@media (orientation: landscape) and (max-height: 500px) { .royaume > .onglets { justify-content: flex-start; } .royaume > .onglets .bi { flex: 1 1 58px; } }
+.date-royaume { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 8px; margin-left: auto; font-size: 13px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.royaume .contenu > * { max-width: 1240px; }
+.royaume .contenu h2 { padding: 16px 0 6px; font-size: 18px; }
+.royaume p { min-width: 0; }
+.resume-r { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.resume-r.trois { grid-template-columns: repeat(3, 1fr); }
+.resume-r.deux { grid-template-columns: repeat(2, 1fr); max-width: 620px; }
+.resume-r > div { display: grid; align-content: center; justify-items: center; min-width: 0; padding: 8px 3px; border: 1px solid var(--trait); border-radius: 12px; background: var(--carte); text-align: center; font-size: 12px; line-height: 1.2; }
+.resume-r b { font: 700 19px/1.15 var(--serif); color: var(--titre); overflow-wrap: anywhere; }
+.cadre-r { padding: 2px 12px; border: 1px solid var(--trait); border-radius: 12px; background: var(--carte); }
+.cadre-r.alerte-r { border-color: var(--accent); }
+.ligne-r { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 7px 0; line-height: 1.3; }
+.ligne-r + .ligne-r { border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
+.ligne-r > p, .texte-r { flex: 1; min-width: 0; }
+.ligne-r p > :is(b, span) { display: block; }
+.ligne-r > .icone { width: 26px; height: 26px; color: var(--encre-douce); }
+.ligne-r:is(.grave, .attention) > .icone { color: var(--accent); }
+.ligne-r.grave > p { font-weight: 650; }
+.ligne-r > .image-res { width: 30px; height: 30px; }
+.doux { color: var(--encre-douce); font-size: 13.5px; line-height: 1.3; }
+.manque-r, .royaume .resume-r b.manque-r { color: var(--accent); }
+p.manque-r { font-weight: 600; font-size: 13.5px; }
+.voir { flex: none; min-width: 52px; min-height: 44px; text-align: right; color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.lien-r { min-height: 44px; padding: 0 2px; color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.vide-r { padding: 10px 0; color: var(--encre-douce); }
+.jauge-r { display: block; height: 7px; margin: 5px 0 3px; border-radius: 4px; background: color-mix(in srgb, var(--trait) 50%, transparent); overflow: hidden; }
+.jauge-r i { display: block; height: 100%; border-radius: 4px; background: #6d8f3c; }
+.jauge-r.gene i { background: #c07f22; }
+.jauge-r:is(.mal, .plein-r) i { background: var(--accent); }
+.etat-r { flex: 0 1 auto; max-width: 42%; text-align: right; font-size: 13.5px; font-weight: 600; }
+.etat-r.bien { color: #3f6a26; }
+:root[data-moment='nuit'] .etat-r.bien { color: #a9c67c; }
+.etat-r:is(.gene, .mal) { color: var(--accent); }
+.portrait { flex: none; display: block; width: 42px; height: 42px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #86b850, #5a9a31); }
+.cadre-r.deux { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+.stock-r { display: flex; align-items: center; gap: 8px; min-height: 42px; min-width: 0; line-height: 1.15; font-size: 14px; }
+.stock-r > span { flex: 1; min-width: 0; hyphens: auto; }
+.stock-r b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.stock-r .image-res { width: 30px; height: 30px; }
+.stock-r.aucun { color: var(--encre-douce); }
+.stock-r.aucun .image-res { filter: grayscale(1); opacity: 0.45; }
+.fiches-r { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 10px; }
+.personne-r { padding-bottom: 10px; }
+.personne-r .portrait { width: 54px; height: 54px; }
+.personne-r b { font: 700 17px/1.2 var(--serif); color: var(--titre); }
+.fait-r { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
+.jauges-r { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; padding-bottom: 4px; }
+.mesure-r { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 5px; font-size: 13px; }
+.mesure-r .icone { width: 17px; height: 17px; }
+.mesure-r .jauge-r { grid-column: 1 / -1; margin: 1px 0 5px; }
+.mesure-r > span:first-child { grid-column: 1 / -1; line-height: 17px; }
+.une-r { max-width: 620px; padding-top: 10px; }
+
+@media (orientation: landscape) and (min-width: 640px) {
+  .colonnes-r { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; }
+  .colonnes-r.deux-un > :first-child { grid-column: span 1; }
+}
+/* Téléphone couché : tout se serre un peu, sans passer sous 44 px pour un bouton. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .royaume header { min-height: 46px; }
+  .royaume .contenu { padding-top: 8px; }
+  .resume-r > div { display: flex; justify-content: center; align-items: baseline; flex-wrap: wrap; gap: 0 5px; padding: 4px; }
+  .resume-r b { font-size: 17px; }
+  .royaume .contenu h2 { padding: 10px 0 4px; font-size: 16.5px; }
+}
+@media (min-width: 1000px) {
+  .colonnes-r { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 22px; }
+  .colonnes-r.deux-un > :first-child { grid-column: span 2; }
+  .colonnes-r.deux-un .cadre-r.deux { grid-template-columns: repeat(3, 1fr); }
+  .royaume .contenu { padding-top: 18px; }
+}
+@media (max-width: 345px) {
+  .resume-r { gap: 4px; }
+  .resume-r:not(.trois, .deux) { grid-template-columns: 1fr 1fr; }
+  .stock-r { font-size: 13px; }
+  .cadre-r { padding-inline: 9px; }
+  .cadre-r.deux { gap: 0 12px; }
+}
+@media (hover: hover) { .mode-clavier :is(.voir, .lien-r):hover { background: color-mix(in srgb, var(--trait) 30%, transparent); border-radius: 8px; } .mode-clavier .bande-res:hover { background: color-mix(in srgb, var(--trait) 30%, var(--carte)); } }
+
+/* ── Lettre ────────────────────────────────────────────── */
+.voile-lettre { padding: calc(28px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); background: rgb(24 14 8 / 0.55); }
+/* Le papier garde sa couleur à toute heure, un peu plus sombre la nuit. */
+.parchemin { --papier: #f6e9c6; --ombre-papier: #e2ca90; --encre-lettre: #2a1a16; position: relative; display: flex; flex-direction: column; width: min(420px, 100%); max-height: 100%; min-height: 0; padding: 22px 0 16px; border: 2px solid #3a2116; border-radius: 4px; background: radial-gradient(circle at 25% 15%, var(--papier) 55%, var(--ombre-papier)); color: var(--encre-lettre); box-shadow: 0 10px 34px rgb(0 0 0 / 0.5); animation: deplier 0.22s ease-out; }
+:root[data-moment='nuit'] .parchemin { --papier: #d8c69a; --ombre-papier: #b39a65; }
+@keyframes deplier { from { transform: scaleY(0.86); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .parchemin { animation: none; } }
+.parchemin > :is(header, footer) { flex: none; padding: 0 22px; }
+.parchemin h2 { padding-right: 58px; font-size: 23px; color: inherit; }
+.parchemin header p { font-size: 13.5px; opacity: 0.8; }
+.sceau-r { position: absolute; right: 20px; top: -20px; display: grid; place-items: center; width: 56px; height: 56px; border: 2px solid #4a0f0b; border-radius: 50%; background: radial-gradient(circle at 38% 32%, #e2584c, #a5241c 65%, #7c1510); color: #f9c9bb; }
+.sceau-r .icone { width: 30px; height: 30px; }
+.texte-lettre { flex: 0 1 auto; min-height: 0; margin: 8px 0 4px; padding: 2px 22px; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; font: 17.5px/1.45 var(--serif); }
+.texte-lettre p + p { margin-top: 9px; }
+.texte-lettre p:first-child::first-letter { float: left; margin: 4px 9px 0 0; padding: 5px 9px 3px; border: 2px solid #3a2116; background: #2d4c8c; color: #f0c650; font: 700 30px/1 var(--serif); }
+.texte-lettre p:first-child { display: flow-root; }
+.signature-r { text-align: right; font-style: italic; }
+.parchemin footer { display: grid; gap: 6px; padding-top: 6px; }
+.bon-r { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; padding: 9px 12px; border: 2px dashed #7a4a2a; border-radius: 8px; background: rgb(255 250 230 / 0.45); font-size: 14px; line-height: 1.3; }
+.bon-r b { display: block; font: 700 17px/1.2 var(--serif); }
+.bon-r.fini { opacity: 0.75; }
+.carre-r { flex: none; width: 40px; height: 40px; border: 2px solid #2a1a16; border-radius: 3px; background: linear-gradient(#2a1a1655 0 0) 50% 0 / 1px 100% no-repeat, linear-gradient(#2a1a1655 0 0) 0 50% / 100% 1px no-repeat, #7fb044; }
+.parchemin .principal, :root[data-moment='nuit'] .parchemin .principal { background: #963a26; color: #fff6e0; font-size: 16px; }
+.plus-tard { min-height: 44px; font-weight: 600; font-size: 14.5px; color: #5b3d2f; }
+.parchemin :focus-visible { outline-color: #2d4c8c; }
+/* Téléphone couché : la lettre à gauche, ce qu'elle donne à droite. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .voile-lettre { padding-block: 22px 10px; }
+  .parchemin { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1.35fr) minmax(230px, 1fr); width: min(760px, 100%); padding: 14px 0 12px; }
+  .parchemin header { grid-area: 1 / 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; padding-right: 0; }
+  .parchemin h2 { padding: 0; font-size: 20px; }
+  .texte-lettre { grid-area: 2 / 1; margin: 6px 0 0; padding-right: 12px; font-size: 16px; line-height: 1.38; }
+  .parchemin footer { grid-area: 1 / 2 / span 2; align-content: center; padding: 20px 20px 0 10px; }
+}
+@media (min-width: 1000px) and (min-height: 600px) { .parchemin { width: 520px; padding: 28px 8px 22px; } .texte-lettre { font-size: 19px; } }
+@media (max-width: 345px) { .parchemin > :is(header, footer), .texte-lettre { padding-inline: 14px; } .texte-lettre { font-size: 16.5px; } }
+/* La nuit : le même dessin, un peu éteint. */
+:root[data-moment='nuit'] .image-res { filter: brightness(0.82) saturate(0.9); }
+:root[data-moment='nuit'] :is(.stock-r.aucun, .ligne-recolte[data-sorte='refusee']) .image-res { filter: grayscale(1) brightness(0.8); }
+/* Fenêtre étroite au clavier : Annuler et Refaire portent leur touche, il leur faut plus de place sous la bande. */
+@media (max-width: 640px) { .mode-clavier .haut.avec-bande > .espace { flex-basis: calc(100% - 170px); } .mode-clavier .haut.avec-bande > .espace ~ .bi.longue { flex: 0 0 82px; min-width: 0; } .mode-clavier .haut.avec-bande .consigne { max-width: calc(100% - 184px); } }
+
+/* ── Gens et Commerce ──────────────────────────────────── */
+.reponse-r { flex: none; padding: 9px 16px; background: var(--actif); color: var(--actif-texte); font-weight: 600; font-size: 14.5px; line-height: 1.3; }
+.reponse-r.refus { background: var(--accent); color: #fff6e0; }
+:root[data-moment='nuit'] .reponse-r.refus { color: #1c1410; }
+.royaume h3 { margin: 0; padding: 12px 0 6px; font: 700 15.5px var(--serif); color: var(--titre); }
+.royaume button:disabled { opacity: 0.45; cursor: default; }
+.actions-r { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 0 4px; }
+.actions-r > button { flex: 1 1 auto; }
+.plat-r { min-height: 44px; padding: 0 14px; border: 1px solid var(--trait); border-radius: 10px; background: var(--fond); font-weight: 600; font-size: 14.5px; }
+.plat-r.fort { border-color: var(--accent); color: var(--accent); }
+.contrat-r { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 8px 0 0; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); font-size: 14px; line-height: 1.3; }
+.contrat-r dt { color: var(--encre-douce); }
+.contrat-r dd { min-width: 0; margin: 0; }
+.contrat-r ol { margin: 0; padding-left: 18px; }
+.personne-r > .manque-r { padding: 8px 0 0; }
+.candidat-r { border-color: var(--accent); }
+.fiches-r > .cadre-r { align-self: start; }
+.champ-r .segments { max-width: 460px; }
+.choix-r button { height: auto; min-height: 44px; padding: 3px 6px; font-size: 14px; line-height: 1.15; }
+.compteur-r { flex: none; display: flex; width: max-content; border: 1px solid var(--trait); border-radius: 10px; background: var(--fond); overflow: hidden; }
+.compteur-r button { width: 44px; height: 44px; font-size: 21px; font-weight: 700; }
+.compteur-r input { width: 44px; height: 44px; padding: 0; border: 0; border-inline: 1px solid var(--trait); border-radius: 0; background: var(--carte); text-align: center; font: 700 16px system-ui, sans-serif; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
+.salaire-r { display: flex; align-items: center; gap: 12px; line-height: 1.25; }
+.salaire-r p > :is(b, span) { display: block; }
+.accueil-r { padding: 12px 0 0; }
+.titre-r { display: flex; align-items: end; justify-content: space-between; }
+.note-r { padding: 8px 0 0; }
+/* Le babillard : des feuilles sur des planches. */
+.panneau-r { display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 10px; margin: 0; padding: 12px; list-style: none; border: 3px solid #3a2116; border-radius: 10px; background: repeating-linear-gradient(0deg, #8a5a35 0 34px, #7c4f2d 34px 36px, #92613a 36px 70px, #7c4f2d 70px 72px); }
+.panneau-r.rien { display: block; color: #f8eed3; text-align: center; }
+.papier-r { position: relative; display: grid; align-content: start; gap: 2px; min-height: 84px; padding: 14px 10px 8px; border: 1.5px solid #3a2116; background: #f4e7c5; color: #2a1a16; box-shadow: 1px 3px 4px rgb(20 10 5 / 0.35); font-size: 13px; line-height: 1.25; }
+.papier-r::before { content: ''; position: absolute; left: 50%; top: 4px; width: 7px; height: 7px; margin-left: -3px; border-radius: 50%; background: #45424c; }
+.papier-r b { padding-right: 26px; font: 700 15px/1.15 var(--serif); }
+.papier-r .qui-r { font-weight: 600; }
+.papier-r:not(.affiche) { border-style: dashed; opacity: 0.88; }
+.papier-r:not(.affiche)::before { display: none; }
+.papier-r:not(.affiche) .qui-r { color: #963a26; }
+:root[data-moment='nuit'] .papier-r { background: #cdbb8f; }
+.oter-r { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 44px; height: 44px; color: #963a26; }
+.oter-r .icone { width: 18px; height: 18px; }
+.retour-r { display: flex; align-items: center; gap: 4px; min-height: 44px; padding-right: 12px; color: var(--accent); font-weight: 600; }
+.ecran-r { padding-top: 0; }
+.ecran-r > h2 { padding-top: 4px !important; }
+.liste-r { margin: 8px 0 0; list-style: none; }
+.liste-r .ligne-r { gap: 2px; }
+.liste-r .lien-r { min-height: 44px; font-size: 13.5px; font-weight: 500; text-align: left; line-height: 1.25; }
+.rang-r { flex: none; width: 26px; font: 700 18px var(--serif); color: var(--titre); }
+.petit-r { flex: none; display: grid; place-items: center; width: 44px; height: 44px; }
+.petit-r .icone { width: 20px; height: 20px; }
+.petit-r.monter .icone { transform: rotate(90deg); }
+.petit-r.descendre .icone { transform: rotate(-90deg); }
+.petit-r.oter { color: var(--accent); }
+.puces-r { display: flex; flex-wrap: wrap; gap: 8px; }
+.puce-r { min-height: 44px; padding: 0 14px; border: 1px solid var(--trait); border-radius: 22px; background: var(--carte); font-size: 14px; }
+.puce-r[aria-pressed='true'] { background: var(--actif); border-color: var(--actif-bord); color: var(--actif-texte); }
+.precis-r { padding-top: 4px; }
+.precis-r summary { display: flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 600; cursor: pointer; }
+.marchand-r { margin-bottom: 10px; }
+.marchand-r .portrait { width: 54px; height: 54px; }
+.offres-r { margin-top: 10px; }
+.offre-r > .image-res { width: 36px; height: 36px; }
+.compte-r { position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom)); z-index: 1; display: flex; align-items: center; gap: 8px; margin: 12px -12px 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--carte); border-top: 1px solid var(--trait); }
+.compte-r p { flex: 1; line-height: 1.25; }
+.compte-r p > :is(b, span) { display: block; }
+.compte-r span { font-size: 13.5px; }
+.compte-r .principal { padding: 0 16px; }
+.compte-r .plat-r { padding: 0 10px; }
+@media (min-width: 1000px) { .commerce-r { max-width: 760px !important; } .compte-r { margin-inline: 0; border: 1px solid var(--trait); border-radius: 12px 12px 0 0; } .cadre-r.offres-r { padding-inline: 16px; } }
+@media (orientation: landscape) and (min-width: 640px) { .offres-r { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; } .offres-r .ligne-r { border-top: 0; border-bottom: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); } }
+@media (max-width: 345px) { .offre-r > .image-res { width: 28px; height: 28px; } .compteur-r button { width: 40px; } .compteur-r input { width: 36px; } .compte-r .principal { padding: 0 12px; } .liste-r .rang-r { width: 18px; } .panneau-r { grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px; } }
+@media (orientation: landscape) and (max-height: 500px) {
+  .marchand-r { margin-bottom: 6px; }
+  .marchand-r .ligne-r { min-height: 0; padding: 3px 0; }
+  .marchand-r .portrait { width: 34px; height: 34px; }
+  .offres-r { margin-top: 6px; }
+  .compte-r { padding-block: 5px; }
+  .compte-r .principal { min-height: 44px; }
+}
+/* Où se fait un travail : partout, ou dans un coin choisi sur la carte. */
+.royaume .ou-r.ou-r { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
+.stock-r small { display: block; font-size: 11.5px; line-height: 1.2; color: var(--encre-douce); }
+.stock-r small.manque-r { color: var(--accent); font-weight: 600; }

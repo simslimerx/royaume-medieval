@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Planche de référence — Royaume médiéval</title>
+    <style>
+      body { margin: 0; background: #2a211d; color: #efe0bb; font-family: 'Palatino Linotype', Palatino, Georgia, serif; }
+      section { padding: 0 10px 14px; max-width: 1100px; margin: 0 auto; }
+      h1 { font-size: 1.35rem; text-align: center; margin: 0; padding: 14px 10px 0; }
+      h2 { font-size: 1.1rem; margin: 0; padding: 12px 4px 8px; }
+      canvas { display: block; width: 100%; border-radius: 6px; outline: 2px solid #140d0a; }
+      .erreur { background: #7a1f18; color: #fff; padding: 10px; font-family: monospace; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <h1>Planche de référence</h1>
+    <section id="jour"><h2>Jour, 15 h</h2><div><canvas></canvas></div></section>
+    <section id="nuit"><h2>Nuit, 23 h</h2><div><canvas></canvas></div></section>
+    <script type="module" src="/src/planche/main.ts"></script>
+  </body>
+</html>

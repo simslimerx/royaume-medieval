@@ -1,0 +1,89 @@
+import { ROCHERS } from '../../donnees/nature';
+import { ficheExterieur } from '../../donnees/exterieur';
+import type { ObjetScene } from '../../rendu/contrat';
+import type { Boite } from '../../rendu/formes';
+import { RAMASSAGE } from '../../simulation/donnees/travaux';
+import { creerArbreCouche, creerArbreEntame, creerBaiesDeBuisson, creerBaluchon, creerBranchesAuSol, creerCollet, creerEtabli, creerHalteMarchand, creerHutte, creerPierresAuSol, creerRocherExploite, creerSouche, creerTasAuSol, creerTerreNue, ETATS_COLLET } from '../../rendu/chantiers';
+import { essenceDe } from '../../rendu/chantiers/abattage';
+import { placer } from '../../rendu/volume';
+import { boiteChariot, objetsCaravane, piecesATerre } from './caravane-dessin';
+import type { SujetRecolte } from './sujets';
+
+/** Dessins de ce que laisse le travail (voir `recolte.ts`). À part : l'ouvrier n'a pas besoin de la simulation. */
+
+/** Place d'un dessin, assez large pour toute l'année : on épargne les essais qui la mesureraient. */
+export function boiteRecolte(s: SujetRecolte): Boite {
+  const k = s.echelle;
+  const carre = (r: number): Boite => ({ x0: -r, y0: -r, x1: r, y1: r });
+  switch (s.quoi) {
+    case 'entame': {
+      const f = ficheExterieur(s.type);
+      return carre(Math.max(1.5, (f?.mode === 'pose' ? f.rayon : 2) * 1.55) * k + 0.1);
+    }
+    case 'couche': {
+      const e = essenceDe(s.type);
+      const [x0, x1, y] = [-1.1, e.long + 1.7, e.rayon * 1.45 + 0.2];
+      const [c, sn] = [Math.cos(s.vers), Math.sin(s.vers)];
+      const pts = [[x0, -y], [x1, -y], [x1, y], [x0, y]].map(([a, b]) => ({ x: (a! * c - b! * sn) * k, y: (a! * sn + b! * c) * k }));
+      return { x0: Math.min(...pts.map((p) => p.x)), y0: Math.min(...pts.map((p) => p.y)), x1: Math.max(...pts.map((p) => p.x)), y1: Math.max(...pts.map((p) => p.y)) };
+    }
+    case 'souche': return carre((essenceDe(s.type).tronc * 4 + 0.4) * k);
+    case 'rocher': return carre(rocherDe(s).rayon * k * 1.15 + 1.6);
+    case 'tas': return carre(1.6);
+    case 'terre': return carre(Math.max(0.3, k) * 1.25 * 1.15 + 0.35);
+    case 'baluchon': return carre(1.15);
+    case 'hutte': return carre(1.95 * k);
+    case 'etabli': return carre(1.4);
+    case 'caravane': return boiteChariot(s.angle);
+    case 'pieces': return carre(2.7);
+    case 'halte': return carre(3.1);
+    case 'collet': return carre(0.95);
+    case 'branches': return carre(couronneDe(s.type) * 1.2 + 0.6);
+    case 'pierres': return carre(rocherDe(s).rayon * 1.12 + 0.65);
+    case 'baies': return carre(couronneDe(s.type) * 0.62 + 0.25);
+  }
+}
+const couronneDe = (type: string): number => {
+  const f = ficheExterieur(type);
+  return f?.mode === 'pose' ? f.rayon : 2;
+};
+const rocherDe = (s: { type: string; modele: number }): { rayon: number; hauteur: number } => {
+  const f = ROCHERS[s.type as keyof typeof ROCHERS]?.modeles ?? ROCHERS.rocher_sauvage.modeles;
+  return f[s.modele % f.length]!;
+};
+
+/** Place de la toile, puis de la charrette, autour du centre de la halte. */
+export const BOITES_HALTE: readonly Boite[] = [{ x0: -2.3, y0: -2, x1: 2.95, y1: 1.9 }, { x0: -2.5, y0: -3.1, x1: 0.3, y1: 0.3 }];
+
+/** Le dessin, autour de l'origine. Chez l'ouvrier. */
+export function objetsRecolte(s: SujetRecolte): ObjetScene[] {
+  const o = { graine: s.graine, modele: s.modele };
+  const poser = (l: readonly ObjetScene[], angle: number, k = s.echelle): ObjetScene[] => l.map((q) => placer(q, 0, 0, angle, k));
+  switch (s.quoi) {
+    case 'entame': {
+      // L'arbre garde l'angle qu'il avait ; l'entaille s'ouvre du côté où il va tomber.
+      const l = creerArbreEntame(s.type, s.part, o);
+      const objets = [...poser(l.slice(0, -1), s.angle), ...poser(l.slice(-1), s.vers)];
+      return [...objets.filter((q) => q.couche !== 'exterieurHaut'), ...objets.filter((q) => q.couche === 'exterieurHaut')];
+    }
+    case 'couche': return poser(creerArbreCouche(s.type, { ...o, ebranche: s.part, debite: s.fin }), s.vers);
+    case 'souche': return poser(creerSouche(s.type, s.part, s.graine), s.angle);
+    case 'rocher': return poser(creerRocherExploite(s.part, { graine: s.graine, rayon: rocherDe(s).rayon * s.echelle, hauteur: rocherDe(s).hauteur * s.echelle }), s.angle, 1);
+    case 'tas': return creerTasAuSol(s.type, s.part, s.graine);
+    // Les racines cassées ne vont qu'à une souche : `fin` vaut 1 là où il y avait un rocher.
+    case 'terre': return creerTerreNue(s.graine, { rayon: s.echelle, reste: s.part, ...(s.fin && { racines: false }) });
+    case 'baluchon': return creerBaluchon(s.graine, s.part);
+    case 'hutte': return poser(creerHutte(s.graine, { avancement: s.part, modele: s.modele }), s.angle);
+    case 'etabli': return creerEtabli(s.graine);
+    // Les ânes, qui bougent, sont peints à part (`aneDeCaravane`, `aneDuMarchand`).
+    // `part` 1 : pas la place pour sa charrette, rien que la toile et les marchandises.
+    case 'halte': return creerHalteMarchand(s.graine).slice(0, s.part ? 1 : 2);
+    case 'collet': return creerCollet(s.graine, { etat: ETATS_COLLET[s.modele], ...(s.type && { espece: s.type as 'lapin' }) });
+    case 'pieces': return piecesATerre(s.type, s.graine);
+    case 'caravane': return poser(objetsCaravane(s.type, s.graine).slice(0, 1), s.angle, 1);
+    case 'branches': return poser(creerBranchesAuSol(s.graine, { reste: s.part / RAMASSAGE.bois, rayon: couronneDe(s.type), essence: s.type }), s.angle);
+    // La teinte du rocher vient du nom qu'il porte dans `preparer`.
+    case 'pierres': return poser(creerPierresAuSol(s.graine, { reste: s.part / RAMASSAGE.pierre, rayon: rocherDe(s).rayon, rocher: { id: `g${s.graine}`, modele: s.modele } }), s.angle);
+    case 'baies': return poser(creerBaiesDeBuisson(s.graine, { reste: s.part / RAMASSAGE.fruits, rayon: couronneDe(s.type) }), s.angle);
+  }
+}

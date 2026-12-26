@@ -1,0 +1,76 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { climatPour, generateur } from '../../src/carte';
+import type { EtatJeu } from '../../src/jeu/contrat';
+import { deplacerOrdre, lireFile, ordreDAbord, oublierOrdre, toutArreter } from '../../src/jeu/interface/file';
+import { sansCaravane } from '../../src/jeu/interface/royaume/exemple';
+import { brancherCarte, nouvellePartieCarte } from '../../src/modele';
+import { ID_JOUEUR, actionsSur, avancer, commencer, creerChamp, gens, ordonner } from '../../src/simulation';
+import { telephone } from './outils';
+
+/** Le personnage, et trois arbres demandés l'un après l'autre. */
+let trois: EtatJeu;
+let base: EtatJeu;
+const faire = (r: { ok: boolean; etat?: EtatJeu; raison?: string }): EtatJeu => { if (!r.ok) throw new Error(r.raison); return r.etat!; };
+beforeAll(() => {
+  brancherCarte(generateur, climatPour);
+  base = sansCaravane(faire(commencer(nouvellePartieCarte({ taille: 'petite', graine: 7 }))));
+  const g = gens(base).find((x) => x.id === ID_JOUEUR)!;
+  const t = telephone(base);
+  const ids = new Set<string>();
+  for (let r = 1; r < 19 && ids.size < 3; r += 0.5) for (let a = 0; a < 6.3; a += 0.5 / r) {
+    const c = t.s.recolte.sous({ x: g.x + r * Math.cos(a), y: g.y + r * Math.sin(a) }, 0);
+    if (c && 'sauvageId' in c && actionsSur(base, c).some((x) => x.id === 'couper' && x.possible) && ids.size < 3) ids.add(c.sauvageId);
+  }
+  trois = base;
+  for (const sauvageId of ids) trois = faire(ordonner(trois, ID_JOUEUR, { genre: 'abattre', sauvageId }));
+});
+const cles = (e: EtatJeu): string[] => e.simulation!.personnes.find((p) => p.id === ID_JOUEUR)!.ordres.map((o) => o.cle!);
+
+describe('ce que je fais', () => {
+  it('le travail du moment, puis la file numérotée dans l’ordre des demandes', () => {
+    const e = avancer(trois, 0.2);
+    const f = lireFile(e)!;
+    expect(f.ordres).toBe(3);
+    expect(f.maintenant.suivi?.rang).toBe(1);
+    expect(f.ensuite.map((l) => l.rang)).toEqual([2, 3]);
+    expect(f.ensuite.every((l) => /^Couper : /.test(l.nom) && l.ou)).toBe(true);
+    expect(f.mobile).toBe(true);
+  });
+  it('un ordre monte, descend, passe devant ou s’oublie, sans toucher aux autres', () => {
+    const [a, b, c] = cles(trois);
+    const ordre = (e: EtatJeu, cle: string): string => e.simulation!.personnes.find((p) => p.id === ID_JOUEUR)!.ordres.find((o) => o.cle === cle)!.id;
+    expect(cles(faire(deplacerOrdre(trois, ordre(trois, c!), -1)))).toEqual([a, c, b]);
+    expect(cles(faire(deplacerOrdre(trois, ordre(trois, a!), 1)))).toEqual([b, a, c]);
+    expect(cles(faire(ordreDAbord(trois, ordre(trois, c!))))).toEqual([c, a, b]);
+    const sans = faire(oublierOrdre(trois, ordre(trois, b!)));
+    expect(cles(sans)).toEqual([a, c]);
+    expect(sans.simulation!.taches.map((x) => `t:${x.id}`)).toEqual([a, c]);
+    expect(cles(faire(toutArreter(trois)))).toEqual([]);
+    expect(deplacerOrdre(trois, 'rien', 1)).toMatchObject({ ok: false });
+  });
+  it('un besoin l’interrompt : cela se dit, et la file reste', () => {
+    const e: EtatJeu = { ...trois, simulation: { ...trois.simulation!, personnes: trois.simulation!.personnes.map((p) => (p.id === ID_JOUEUR ? { ...p, besoins: { ...p.besoins, faim: 0.95 } } : p)) } };
+    const f = lireFile(avancer(e, 0.1))!;
+    expect(f.maintenant.avant).toMatch(/puis il reprend tes ordres/);
+    expect(f.ensuite.map((l) => l.rang)).toEqual([1, 2, 3]);
+  });
+  it('sans ordre, on lit ce qu’il fera de lui-même ; sans rien, la file est vide', () => {
+    expect(lireFile(base)).toMatchObject({ ordres: 0, ensuite: [], apres: [] });
+    const g = gens(base).find((x) => x.id === ID_JOUEUR)!;
+    const cases = Array.from({ length: 36 }, (_, i) => ({ x: Math.floor(g.x) + 3 + (i % 6), y: Math.floor(g.y) + 3 + Math.floor(i / 6) }));
+    const f = lireFile(faire(creerChamp(base, cases, 'legumes')))!;
+    expect(f.apres.map((l) => l.nom)).toEqual(['Bêcher : champ de légumes']);
+  });
+  it('la carte s’ouvre en tenant le doigt sur lui, se referme en touchant à côté ; les travaux portent leur numéro', () => {
+    const t = telephone(trois);
+    t.s.changerOutil('agir');
+    const g = gens(trois).find((x) => x.id === ID_JOUEUR)!;
+    Object.assign(t.s.camera.vue, { cx: g.x, cy: g.y, echelle: 24 });
+    t.s.toucherLong(t.px(g.x, g.y));
+    expect(t.s.fileOuverte).toBe(true);
+    t.toucher(g.x + 4, g.y + 4);
+    expect(t.s.fileOuverte).toBe(false);
+    t.s.recolte.suivre(1);
+    expect(t.s.recolte.travaux.map((x) => x.rang).sort()).toEqual([1, 2, 3]);
+  });
+});

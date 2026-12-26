@@ -1,0 +1,241 @@
+import { JOURS_ANNEE } from '../carte/contrat';
+import { type IdRessource, RESSOURCES } from '../donnees/ressources';
+import { coutRessource } from '../economie';
+import type { EtatJeu } from '../jeu/contrat';
+import { hacher } from '../rendu/alea';
+import type { Contenu, Etal, MeubleEtal, Personne } from './contrat';
+import { meublesDuMarchand } from './mobilier';
+import { outilsAVendre, vendreOutils } from './outils';
+import { COFFRE, COFFRE_METAL, HALTE, MARCHAND } from './donnees/commerce';
+import { ID_JOUEUR } from './donnees/depart';
+import { babillardDe } from './embauche';
+import { aDuFeu, lire } from './lecture';
+import { contoursMonde } from '../modele';
+import { contient, projeter } from '../modele/geometrie';
+import { maisonsAutour } from '../modele/index-spatial';
+import type { Vec } from '../rendu/contrat';
+import { coince, coutEn } from './grille';
+import { type Monde, MINUTES_JOUR, changer, entrees, grille, nouvelId, noter, quantite, remplacer, saisonLe } from './monde';
+import { entend } from './ordres';
+import { estNourriture, poserASol, prendre, rationsDe } from './stocks';
+import { type ResultatTache, commander } from './taches';
+import { rejoindreEnVisite, trouverEntree } from './visites';
+
+/** Vendre et acheter au marchand ambulant. Une vraie personne : elle entre à pied, tient son étal jusqu'au soir, et repart. */
+
+const estJourDeMarche = (jour: number): boolean => {
+  const c = saisonLe(jour);
+  return MARCHAND.saisons.includes(c.saison) && (MARCHAND.jours as readonly number[]).includes(c.jourDeSaison);
+};
+/** Jours avant son prochain passage (0 : aujourd'hui), et jour de la partie. */
+export function prochainPassage(jour: number): { jour: number; dans: number } {
+  const auj = Math.floor(jour);
+  for (let j = auj; j <= auj + JOURS_ANNEE; j++) if (estJourDeMarche(j) && (j > auj || (jour % 1) * 24 < MARCHAND.heures[1])) return { jour: j, dans: j - auj };
+  return { jour: Infinity, dans: Infinity };
+}
+export const prixAchat = (r: IdRessource): number => coutRessource(r) * MARCHAND.achat;
+export const prixVente = (r: IdRessource): number => coutRessource(r) * MARCHAND.vente;
+export const ilAchete = (r: IdRessource): boolean => RESSOURCES[r].niveau <= MARCHAND.niveau && RESSOURCES[r].groupe !== 'importee';
+const jusqua = (n: number): number => Math.min(n, MARCHAND.abondance) + Math.max(0, n - MARCHAND.abondance) * MARCHAND.part;
+/** Ce qu'il donne pour `n` unités de plus, quand il en a déjà acheté `deja` à ce passage. */
+export const recette = (r: IdRessource, n: number, deja = 0): number => prixAchat(r) * (jusqua(deja + n) - jusqua(deja));
+/** Le compte d'un échange, en pièces entières : ce qu'on reçoit s'arrondit en dessous, ce qu'on paie au-dessus. */
+export function compter(vendre: Contenu, acheter: Contenu, deja: Contenu = {}): { recu: number; paye: number } {
+  const recu = entrees(vendre).reduce((s, [r, n]) => s + recette(r, n, quantite(deja, r)), 0);
+  const paye = entrees(acheter).reduce((s, [r, n]) => s + prixVente(r) * n, 0);
+  return { recu: Math.floor(recu + 1e-6), paye: Math.max(0, Math.ceil(paye - 1e-6)) };
+}
+/** Ce qu'il apporte ce jour-là : toujours la même chose pour le même jour et le même pays. */
+const marchandises = (graine: number, jour: number, metal: boolean): Contenu => ({
+  ...(metal && Object.fromEntries(COFFRE_METAL)),
+  ...Object.fromEntries(COFFRE.map(([r, q], i) => ({ r, q, rang: hacher(graine, jour, i, 41) })).sort((a, b) => a.rang - b.rang).filter(({ r }) => !metal || !COFFRE_METAL.some(([x]) => x === r)).slice(0, MARCHAND.sortes).map(({ r, q }) => [r, q])),
+});
+
+// ───────────── Sa journée ─────────────
+
+export const marchandDe = (m: Pick<Monde, 'sim'>): Personne | undefined => m.sim.personnes.find((p) => p.etal);
+/** Une fois par heure : est-ce le matin de son passage ? */
+export function envoyerMarchand(m: Monde): void {
+  const jour = Math.floor(m.jour);
+  if (m.heure < MARCHAND.depart || m.heure > MARCHAND.heures[1] - 6 || m.sim.marche === jour || !estJourDeMarche(jour) || marchandDe(m)) return;
+  const joueur = m.sim.personnes.find((p) => p.id === ID_JOUEUR);
+  const entree = joueur && trouverEntree(m, joueur);
+  m.sim.marche = jour;
+  if (!entree) return;
+  m.sim.personnes.push({
+    id: nouvelId(m, 'marchand'), nom: MARCHAND.nom, statut: 'libre', vocation: 'copiste', ordres: [], consignes: [], autonome: false, x: entree.x, y: entree.y, metiers: {}, porte: {},
+    besoins: { faim: 0, sommeil: 0, froid: 0, repos: 0 }, moral: 1, regime: [], sante: 1, activite: { genre: 'oisif', etape: 'faire' }, chemin: [],
+    etal: { etape: 'aller', sortie: entree, depuis: m.sim.pas, bourse: MARCHAND.bourse, coffre: marchandises(m.etat.carte!.graine, jour, !!m.sim.outils), achetes: {}, ...(m.sim.ranges && { meubles: meublesDuMarchand(m) }) },
+  });
+}
+/** Toute la halte tient-elle là ? Dehors, au sec, sans mur, objet, arbre, champ ni maison en projet dessous. */
+function placeOuverte(m: Monde, c: Vec, reduite = false): boolean {
+  const g = grille(m);
+  const { x0, y0, x1, y1 } = reduite ? HALTE.reduite : HALTE.emprise;
+  const boite = { x0: c.x + x0, y0: c.y + y0, x1: c.x + x1, y1: c.y + y1 };
+  const maisons = maisonsAutour(m.etat, boite, 0.5).flatMap((h) => contoursMonde(h));
+  for (let k = 0; k <= 8; k++) for (let l = 0; l <= 8; l++) {
+    const p = { x: boite.x0 + ((x1 - x0) * k) / 8, y: boite.y0 + ((y1 - y0) * l) / 8 };
+    // `maisonsAutour` rend parfois toute la liste : on mesure. Dedans, ou à moins d'un demi-mètre d'un mur, même encore en projet.
+    if (!coutEn(g, p) || coince(g, p, 0.2) || maisons.some((h) => contient(h, p) || h.some((a, i) => projeter(p, a, h[(i + 1) % h.length]!).d < 0.5))) return false;
+  }
+  return !m.sim.parcelles.some((q) => q.cases.some((a) => a.x + 1 > boite.x0 && a.x < boite.x1 && a.y + 1 > boite.y0 && a.y < boite.y1));
+}
+/** La place libre la plus proche de ce point ; null s'il n'y en a pas à portée. Le marchand s'y tient au milieu d'une case. */
+export function trouverHalte(m: Monde, o: Vec): { halte: Vec; reduite?: true } | null {
+  const n = HALTE.loin;
+  const essais: { c: Vec; d: number }[] = [];
+  for (let dy = -n; dy <= n; dy++) for (let dx = -n; dx <= n; dx++) {
+    const c = { x: Math.floor(o.x) + dx + 0.5 - HALTE.marchand.x, y: Math.floor(o.y) + dy + 0.5 - HALTE.marchand.y };
+    // Le joueur ou le panneau reste devant la toile, jamais dessous.
+    const d = Math.hypot(c.x + HALTE.client.x - o.x, c.y + HALTE.client.y - o.y);
+    if (d <= n) essais.push({ c, d });
+  }
+  const { x0, y0, x1, y1 } = HALTE.emprise;
+  const dessous = (c: Vec): boolean => o.x > c.x + x0 && o.x < c.x + x1 && o.y > c.y + y0 && o.y < c.y + y1;
+  essais.sort((a, b) => a.d - b.d);
+  const entiere = essais.find(({ c }) => !dessous(c) && placeOuverte(m, c));
+  if (entiere) return { halte: entiere.c };
+  const toile = essais.find(({ c }) => !dessous(c) && placeOuverte(m, c, true));
+  return toile ? { halte: toile.c, reduite: true } : null;
+}
+/** Où un client s'arrête : devant la toile, ou près de lui s'il n'a pas pu s'installer. */
+export const placeDuClient = (p: Personne): Vec & { portee: number } =>
+  p.etal?.halte ? { x: p.etal.halte.x + HALTE.client.x, y: p.etal.halte.y + HALTE.client.y, portee: 0.8 } : { x: p.x, y: p.y, portee: 3 };
+const sansHalte = ({ halte: _halte, reduite: _reduite, ...e }: Etal): Etal => e;
+/** L'heure où il remballe : le soir ; arrivé tard, d'un pays où la route est longue, il reste au moins trois heures. */
+export const fermeture = (m: Pick<Monde, 'sim' | 'heure'>, e: Etal): number =>
+  e.etape === 'aller' ? MARCHAND.tard - MARCHAND.reste : Math.min(MARCHAND.tard, Math.max(MARCHAND.heures[1], Math.round(m.heure - (m.sim.pas - e.depuis) / 60) + MARCHAND.reste));
+/** Une minute du marchand ; null quand il a quitté le pays. */
+export function tenirEtal(m: Monde, p: Personne, avancer: (p: Personne) => Personne): Personne | null {
+  const e = p.etal!;
+  if (e.etape !== 'repartir' && m.heure >= fermeture(m, e)) return { ...p, chemin: [], etal: { ...sansHalte(e), etape: 'repartir', depuis: m.sim.pas } };
+  if (e.etape === 'tenir') {
+    // On a bâti ou posé quelque chose sur sa place : il remballe et reste debout là.
+    const bouge = e.halte && Math.hypot(p.x - e.halte.x - HALTE.marchand.x, p.y - e.halte.y - HALTE.marchand.y) > 0.6;
+    return e.halte && (bouge || (m.sim.pas % 10 === 0 && !placeOuverte(m, e.halte, e.reduite))) ? { ...p, etal: sansHalte(e) } : p;
+  }
+  if (e.etape === 'repartir') {
+    const r = rejoindreEnVisite(m, p, { ...e.sortie, portee: 1.5 }, avancer);
+    return r === 'arrive' || m.sim.pas - e.depuis > MINUTES_JOUR ? null : r;
+  }
+  const joueur = m.sim.personnes.find((q) => q.id === ID_JOUEUR) ?? p;
+  if (e.halte) {
+    if (m.sim.pas % 10 === 0 && !placeOuverte(m, e.halte, e.reduite)) return { ...p, chemin: [], etal: sansHalte(e) };
+    const r = rejoindreEnVisite(m, p, { x: e.halte.x + HALTE.marchand.x, y: e.halte.y + HALTE.marchand.y, portee: 0.45 }, avancer);
+    return r === 'arrive' ? { ...p, chemin: [], etal: { ...e, etape: 'tenir', depuis: m.sim.pas } } : r;
+  }
+  const but: Vec = babillardDe(m.etat, joueur) ?? joueur;
+  // À vue du but, il cherche où s'installer ; sans place, il se tient debout, jamais au milieu d'un gué.
+  const pres = coutEn(grille(m), p) > 0 ? 3 : 1.2;
+  if (Math.hypot(p.x - but.x, p.y - but.y) < 25 && m.sim.pas % 10 === 0) {
+    const halte = trouverHalte(m, but);
+    if (halte) return { ...p, chemin: [], etal: { ...e, ...halte } };
+  }
+  const r = rejoindreEnVisite(m, p, { x: but.x, y: but.y, portee: pres }, avancer);
+  return r === 'arrive' ? { ...p, chemin: [], etal: { ...e, etape: 'tenir', depuis: m.sim.pas } } : r;
+}
+
+// ───────────── L'écran ─────────────
+
+export interface OffreMarchand {
+  ressource: IdRessource;
+  /** Pièces pour une unité. À vendre : celui de la prochaine, donc moitié prix s'il en a déjà trop pris. */
+  prix: number;
+  /** Ce que l'on a (à vendre), ou ce qu'il apporte (à acheter). */
+  quantite: number;
+}
+export interface VueMarchand {
+  /** « Été, jour 4 ». */
+  date: string;
+  /** Jours à attendre ; 0 : aujourd'hui. */
+  dans: number;
+  /** Il tient son étal en ce moment. */
+  la: boolean;
+  /** Heure où il remballe, quand il est là : `MARCHAND.heures[1]`, ou plus tard s'il est arrivé tard. */
+  jusqua?: number;
+  /** Pourquoi on ne peut pas encore lui parler. */
+  raison?: string;
+  pieces: number;
+  bourse: number;
+  vendre: readonly OffreMarchand[];
+  acheter: readonly OffreMarchand[];
+  /** Ce qu'il a déjà acheté à ce passage : à passer à `compter`. */
+  achetes: Contenu;
+  /** Meubles : ceux qu'il propose, avec leur prix (`acheterMeuble`). Absent tant que ce réglage est inactif. */
+  meubles?: readonly MeubleEtal[];
+}
+const TROP_LOIN = 'Approche-toi du marchand.';
+const SAISONS = { printemps: 'Printemps', ete: 'Été', automne: 'Automne', hiver: 'Hiver' } as const;
+/** Ce que l'on peut vendre : réserves et tas, pas le bois des feux ni ce que les gens portent. */
+function aVendre(m: Monde): Contenu {
+  let c: Contenu = {};
+  for (const s of m.sim.stocks) if (s.genre !== 'foyer') for (const [r, q] of entrees(s.contenu)) if (ilAchete(r)) c = changer(c, r, q);
+  // Il ne prend pas les outils de bois.
+  if (m.sim.outils && quantite(c, 'outils') > 0) c = changer(c, 'outils', Math.min(0, outilsAVendre(m) - quantite(c, 'outils')));
+  return c;
+}
+/** Tout l'onglet Commerce ; null tant que le jeu entier ne tourne pas. */
+export function lireCommerce(etat: EtatJeu): VueMarchand | null {
+  const m = lire(etat);
+  if (!m || m.sim.seulement || !m.sim.visiteurs) return null;
+  const p = marchandDe(m);
+  const la = p?.etal?.etape === 'tenir' ? p : undefined;
+  const joueur = m.sim.personnes.find((q) => q.id === ID_JOUEUR);
+  const { jour, dans } = prochainPassage(m.jour);
+  const c = saisonLe(la ? m.jour : jour);
+  const achetes = la?.etal!.achetes ?? {};
+  const vendre = entrees(aVendre(m)).filter(([, q]) => q >= 1).map(([ressource, q]) => ({ ressource, prix: recette(ressource, 1, quantite(achetes, ressource)), quantite: Math.floor(q + 1e-6) })).sort((a, b) => b.prix * b.quantite - a.prix * a.quantite);
+  return {
+    date: `${SAISONS[c.saison]}, jour ${c.jourDeSaison}`, dans: la ? 0 : dans, la: !!la, ...(la && { jusqua: fermeture(m, la.etal!) }), ...(la && !(joueur && entend(m, la, ID_JOUEUR)) && { raison: TROP_LOIN }),
+    pieces: m.sim.pieces, bourse: la?.etal!.bourse ?? MARCHAND.bourse, vendre, acheter: la ? entrees(la.etal!.coffre).map(([ressource, q]) => ({ ressource, prix: prixVente(ressource), quantite: q })) : [], achetes, ...(m.sim.ranges && { meubles: la?.etal!.meubles ?? [] }),
+  };
+}
+/** Jours de nourriture qui resteraient après cet échange. */
+export function nourritureApres(etat: EtatJeu, vendre: Contenu, acheter: Contenu): number {
+  const m = lire(etat);
+  if (!m) return 0;
+  let c: Contenu = {};
+  for (const x of [...m.sim.stocks.map((s) => s.contenu), ...m.sim.personnes.map((p) => p.porte), acheter]) for (const [r, q] of entrees(x)) c = changer(c, r, q);
+  for (const [r, q] of entrees(vendre)) c = changer(c, r, -Math.min(q, quantite(c, r)));
+  return rationsDe(c, aDuFeu(etat)) / Math.max(1, m.sim.personnes.filter((p) => p.statut !== 'libre').length);
+}
+const bonPanier = (p: Contenu): boolean => entrees(p).every(([r, q]) => Object.hasOwn(RESSOURCES, r) && Number.isInteger(q) && q > 0);
+/** Conclut un échange, en bloc. Ce qu'on achète est posé à ses pieds : quelqu'un le rangera. */
+export const echanger = (etat: EtatJeu, vendre: Contenu, acheter: Contenu): ResultatTache =>
+  commander(etat, (m) => {
+    const p = marchandDe(m);
+    if (p?.etal?.etape !== 'tenir') return { raison: 'Le marchand n’est pas là.' };
+    if (!entend(m, p, ID_JOUEUR)) return { raison: TROP_LOIN };
+    if (!bonPanier(vendre) || !bonPanier(acheter) || (!entrees(vendre).length && !entrees(acheter).length)) return { raison: 'Choisis ce que tu échanges.' };
+    const e = p.etal;
+    const la = aVendre(m);
+    for (const [r, q] of entrees(vendre)) if (!ilAchete(r) || quantite(la, r) < q - 1e-6) return { raison: `Tu n’as plus assez de cela à vendre : ${RESSOURCES[r].nom.toLowerCase()}.` };
+    for (const [r, q] of entrees(acheter)) if (quantite(e.coffre, r) < q) return { raison: `Il n’en a plus autant : ${RESSOURCES[r].nom.toLowerCase()}.` };
+    const { recu, paye } = compter(vendre, acheter, e.achetes);
+    if (recu - paye > e.bourse) return { raison: `Il n’a que ${e.bourse} pièces dans sa bourse.` };
+    if (m.sim.pieces + recu - paye < 0) return { raison: `Il te manque ${Math.ceil(paye - recu - m.sim.pieces)} pièces.` };
+    let { coffre, achetes } = e;
+    for (const [r, q0] of entrees(vendre)) {
+      let q = q0;
+      for (const s of m.sim.stocks.filter((x) => x.genre !== 'foyer' && quantite(x.contenu, r) > 0)) {
+        const n = Math.min(q, quantite(s.contenu, r));
+        if (n <= 0) break;
+        prendre(m, s, r, n);
+        q -= n;
+      }
+      noter(m, 'vendu', r, q0 - Math.max(0, q));
+      if (r === 'outils' && m.sim.outils) vendreOutils(m, q0);
+      achetes = changer(achetes, r, q0);
+    }
+    for (const [r, q] of entrees(acheter)) {
+      coffre = changer(coffre, r, -q);
+      noter(m, 'achete', r, q);
+      poserASol(m, r, q, p.x, p.y);
+    }
+    m.sim.pieces += recu - paye;
+    remplacer(m.sim.personnes, { ...p, etal: { ...e, bourse: e.bourse + paye - recu, coffre, achetes } });
+    if (!entrees(vendre).some(([r]) => estNourriture(r))) return undefined;
+    const jours = nourritureApres({ ...m.etat, simulation: m.sim } as EtatJeu, {}, {});
+    return jours < MARCHAND.vivres ? { avis: `Attention : il te reste ${Math.floor(jours)} jour${jours >= 2 ? 's' : ''} à manger.` } : undefined;
+  });

@@ -1,0 +1,72 @@
+import type { Peintre } from '../../../catalogue/peintre';
+import { type IdRessource, RESSOURCES } from '../../../donnees/ressources';
+import { type Personne, dessinerPersonne } from '../../../rendu/personnages';
+import { dessinerRessource } from '../../../rendu/ressources';
+import type { LigneFiche } from '../fiches';
+import { iconeOutil } from '../../../rendu/outils';
+import { DEMI_VIGNETTE_CULTURE, vignetteCulture, vignettePeche } from '../../../rendu/chantiers';
+import { envPourHeure } from '../../../rendu/env';
+import type { IdCulture } from '../lectures';
+import { h } from '../dom';
+import { peindreOuNeutre } from '../incidents';
+
+/**
+ * Les petites images de la bande et de la page, confiées au peintre du jeu, qui les refait au changement de taille. Toujours le dessin de
+ * jour, assombri la nuit par la feuille de style : le peintre efface les autres au crépuscule, et la bande restait vide un instant.
+ */
+export function imageRessource(peintre: Peintre, id: IdRessource): HTMLCanvasElement {
+  const c = h('canvas', 'image-res');
+  c.setAttribute('aria-hidden', 'true');
+  const { nom } = RESSOURCES[id];
+  peintre.poser(c, (canevas) => peindreOuNeutre(canevas, nom, () => dessinerRessource(canevas.getContext('2d')!, id, canevas.width, { nuit: false })), { nom, cle: `ressource/${id}`, toujours: 'jour' });
+  return c;
+}
+
+/** Un coin de champ, tel qu'il poussera. */
+export function imageCulture(peintre: Peintre, id: IdCulture): HTMLCanvasElement {
+  const c = h('canvas', 'image-culture');
+  c.setAttribute('aria-hidden', 'true');
+  peintre.poser(c, (canevas) => peindreOuNeutre(canevas, id, () => {
+    const ctx = canevas.getContext('2d')!;
+    const e = canevas.width / (2 * DEMI_VIGNETTE_CULTURE);
+    ctx.setTransform(e, 0, 0, e, canevas.width / 2, canevas.height / 2);
+    const env = envPourHeure(12, { pxParM: e });
+    for (const x of vignetteCulture(id)) x.dessiner(ctx, env);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }), { nom: id, cle: `culture/${id}`, toujours: 'jour' });
+  return c;
+}
+
+/** Une vignette de pêche, ou un outil dans sa matière et son usure. */
+export function imageDe(peintre: Peintre, d: NonNullable<LigneFiche['dessin']>): HTMLCanvasElement {
+  const c = h('canvas', d.genre === 'peche' ? 'image-culture' : 'image-outil');
+  c.setAttribute('aria-hidden', 'true');
+  const cle = d.genre === 'peche' ? `peche/${d.quoi}` : `outil/${d.outil}/${d.qualite}/${Math.round(d.usure * 4)}`;
+  peintre.poser(c, (canevas) => peindreOuNeutre(canevas, cle, () => {
+    const ctx = canevas.getContext('2d')!;
+    if (d.genre === 'outil') return void iconeOutil(d.outil, d.qualite)(ctx, canevas.width, { nuit: false, usure: Math.round(d.usure * 4) / 4 });
+    const e = canevas.width / (2 * DEMI_VIGNETTE_CULTURE);
+    ctx.setTransform(e, 0, 0, e, canevas.width / 2, canevas.height / 2);
+    const env = envPourHeure(12, { pxParM: e });
+    for (const x of vignettePeche(d.quoi)) x.dessiner(ctx, env);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }), { nom: cle, cle, toujours: 'jour' });
+  return c;
+}
+
+/** Mètres montrés de haut en bas : la tête et les épaules, vues du dessus. */
+const CADRE = 1.15;
+/** Le marchand ambulant, tel qu'on le voit sur la carte. */
+export const MARCHAND_DESSINE: Personne = { graine: 11, role: 'marchand' };
+export function portrait(peintre: Peintre, cle: string, nom: string, personne: Personne): HTMLCanvasElement {
+  const c = h('canvas', 'portrait');
+  c.setAttribute('aria-hidden', 'true');
+  peintre.poser(c, (canevas) => peindreOuNeutre(canevas, nom, () => {
+    const ctx = canevas.getContext('2d')!;
+    const e = canevas.height / CADRE;
+    ctx.setTransform(e, 0, 0, e, canevas.width / 2, canevas.height / 2);
+    dessinerPersonne(ctx, personne, { angle: Math.PI / 2, pose: 'attendre', phase: 0.3, objetPorte: null });
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }), { nom, cle: `portrait/${cle}` });
+  return c;
+}

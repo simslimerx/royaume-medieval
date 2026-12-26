@@ -1,0 +1,44 @@
+/* Clavier et souris : pastilles de touche, montrées seulement quand on joue avec eux. */
+:root.mode-doigt .si-clavier, :root:not(.mode-doigt) .si-doigt { display: none !important; }
+.mode-clavier [data-touche] { position: relative; }
+.mode-clavier [data-touche]::after, kbd {
+  display: inline-block; min-width: 17px; padding: 1px 4px 0; border: 1px solid var(--trait); border-bottom-width: 2px; border-radius: 4px;
+  background: var(--fond); color: var(--encre); font: 600 10px/1.35 system-ui, sans-serif; text-align: center; white-space: nowrap;
+}
+.mode-clavier [data-touche]::after { content: attr(data-touche); position: absolute; top: 2px; right: 2px; pointer-events: none; }
+.mode-clavier .haut .bi { flex-basis: 66px; }
+.mode-clavier .haut .heure { padding-right: 26px; }
+.mode-clavier .haut .bi .icone { align-self: flex-start; margin-left: 9px; }
+/* Une touche longue (Ctrl+Z, Espace) prend de la place : le bouton s'élargit et son dessin se range à gauche. */
+.mode-clavier .haut .bi.longue { flex-basis: 88px; min-width: 80px; }
+.mode-clavier .haut .bi.longue .icone { margin-left: 11px; }
+.mode-clavier .rangee .bi.longue .icone { align-self: flex-start; margin-left: 5px; }
+.mode-clavier .haut > .heure + .vitesse.longue { flex-basis: 128px; }
+.mode-clavier .haut .vitesse.longue::after { content: 'Espace : pause'; }
+.mode-clavier .haut > .heure + .bi.chantier { flex-basis: 74px; min-width: 70px; }
+.mode-clavier .haut .bi.chantier span { padding-right: 0; }
+.mode-clavier .haut .bi.chantier::after { display: none; }
+@media (hover: hover) {
+  .mode-clavier :is(.bi, .carte, .tuile, .heure):hover:not([aria-pressed='true'], :disabled, .terminer) { background: color-mix(in srgb, var(--trait) 30%, var(--carte)); }
+}
+
+.groupes { columns: 340px; column-gap: 24px; }
+.groupes section { break-inside: avoid; padding-bottom: 14px; }
+.contenu .groupes h2 { padding: 4px 0 6px; }
+.raccourci { display: grid; grid-template-columns: minmax(118px, auto) 1fr; align-items: center; gap: 12px; min-height: 34px; padding: 4px 0; border-top: 1px solid var(--trait); }
+.noms { display: flex; flex-wrap: wrap; gap: 4px; }
+kbd { padding: 3px 8px 2px; border-radius: 6px; background: var(--carte); font-size: 12.5px; }
+
+/* Grand écran : des panneaux de côté, de largeur raisonnable. */
+@media (orientation: landscape) and (min-width: 1100px) and (min-height: 600px) {
+  .outils { width: 92px; }
+  .rangee { gap: 6px; }
+  .haut { padding: 8px 10px; }
+  .rangee .bi { flex-basis: 68px; }
+  .tiroir { width: min(340px, var(--tiroir-max, 340px)); }
+  .etagere { grid-template-columns: repeat(3, 1fr); }
+  /* La place ne manque pas : tous les onglets se voient. */
+  .tiroir .onglets { flex-wrap: wrap; overflow: visible; }
+  .tiroir .onglets button { min-width: 46px; height: 44px; padding: 0 10px; font-size: 14.5px; }
+  .contenu { padding-inline: 24px; }
+}

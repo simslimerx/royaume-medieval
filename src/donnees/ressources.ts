@@ -1,0 +1,164 @@
+import { FICHES_LEGENDE, type IdLegende } from './legendes';
+import type { IdMetier } from './metiers';
+
+/**
+ * Les ressources (cahier des charges, section 8). Aucune logique ici.
+ * Seules les ressources simplement RÉCOLTÉES ont une valeur écrite : elle représente le travail de récolte.
+ * Les ressources IMPORTÉES ne se trouvent ni ne se fabriquent au village : on les achète aux caravanes, et leur valeur écrite est ce prix d'achat.
+ * La valeur des autres se calcule avec leur recette (`recettes.ts`), y compris celle des primaires qui sortent d'un travail
+ * commun (blé et paille) ou de bêtes à nourrir (lait, laine, peaux, plumes).
+ */
+export type GroupeRessource = 'primaire' | 'importee' | 'construction' | 'nourriture' | 'bien';
+
+export const GROUPES: Readonly<Record<GroupeRessource, string>> = {
+  primaire: 'Ressources primaires',
+  importee: 'Ressources importées',
+  construction: 'Matériaux de construction',
+  nourriture: 'Nourriture et boissons',
+  bien: 'Biens et outils',
+};
+
+/** Terrains qui produisent les ressources primaires (section 3). */
+export type Terrain = 'plaine' | 'humide' | 'coteau' | 'foret' | 'rive' | 'montagne';
+
+export const TERRAINS: Readonly<Record<Terrain, string>> = {
+  plaine: 'plaine',
+  humide: 'terrain humide',
+  coteau: 'coteau',
+  foret: 'forêt',
+  rive: 'rive et côte',
+  montagne: 'montagne',
+};
+
+export interface FicheRessource {
+  id: string;
+  /** Nom français montré au joueur. */
+  nom: string;
+  groupe: GroupeRessource;
+  /** Ce que représente « 1 » de cette ressource. */
+  unite: string;
+  /** Pour écrire une quantité : [au singulier, au pluriel]. */
+  compte: readonly [string, string];
+  /** Niveau de richesse (1 à 9) à partir duquel la ressource se débloque. */
+  niveau: number;
+  /** Primaires seulement. */
+  terrain?: Terrain;
+  /** Ressources récoltées seulement : qui la récolte. */
+  metier?: IdMetier;
+  /** Valeur de base d'une unité, en pièces : travail de récolte, ou prix d'achat d'une ressource importée. Absente : une recette la fabrique. */
+  valeur?: number;
+}
+
+type Recoltee = Omit<Required<FicheRessource>, 'id' | 'groupe'>;
+/** Achetée aux caravanes : ni terrain, ni récolteur, ni recette. */
+type Importee = Omit<Recoltee, 'terrain' | 'metier'>;
+/** Primaire qui a une recette : son coût se calcule. */
+type Produite = Omit<Recoltee, 'metier' | 'valeur'>;
+type Fabriquee = Omit<FicheRessource, 'id' | 'groupe' | 'terrain' | 'metier' | 'valeur'>;
+
+const PRIMAIRES = {
+  bois: { nom: 'Bois', unite: 'bûche', compte: ['bûche', 'bûches'], niveau: 1, terrain: 'foret', metier: 'bucheron', valeur: 2 },
+  pierre: { nom: 'Pierre', unite: 'bloc', compte: ['bloc de pierre', 'blocs de pierre'], niveau: 1, terrain: 'montagne', metier: 'carrier', valeur: 2 },
+  argile: { nom: 'Argile', unite: 'panier', compte: ['panier d’argile', 'paniers d’argile'], niveau: 1, terrain: 'rive', metier: 'paysan', valeur: 2 },
+  sable: { nom: 'Sable', unite: 'seau', compte: ['seau de sable', 'seaux de sable'], niveau: 3, terrain: 'rive', metier: 'paysan', valeur: 1 },
+  charbon: { nom: 'Charbon', unite: 'panier', compte: ['panier de charbon', 'paniers de charbon'], niveau: 2, terrain: 'montagne', metier: 'mineur', valeur: 3 },
+  fer: { nom: 'Fer', unite: 'barre', compte: ['barre de fer', 'barres de fer'], niveau: 2, terrain: 'montagne', metier: 'mineur', valeur: 8 },
+  cuivre: { nom: 'Cuivre', unite: 'barre', compte: ['barre de cuivre', 'barres de cuivre'], niveau: 4, terrain: 'montagne', metier: 'mineur', valeur: 12 },
+  // Débloqué avec l'argenterie du bourgeois (secrétaire, commode, table sculptée).
+  argent: { nom: 'Argent', unite: 'barre', compte: ['barre d’argent', 'barres d’argent'], niveau: 6, terrain: 'montagne', metier: 'mineur', valeur: 45 },
+  or: { nom: 'Or', unite: 'pépite', compte: ['pépite d’or', 'pépites d’or'], niveau: 7, terrain: 'montagne', metier: 'mineur', valeur: 120 },
+  marbre: { nom: 'Marbre', unite: 'bloc', compte: ['bloc de marbre', 'blocs de marbre'], niveau: 6, terrain: 'montagne', metier: 'carrier', valeur: 25 },
+  lapis_lazuli: { nom: 'Lapis-lazuli', unite: 'pierre', compte: ['pierre de lapis-lazuli', 'pierres de lapis-lazuli'], niveau: 7, terrain: 'montagne', metier: 'mineur', valeur: 90 },
+  emeraude: { nom: 'Émeraude', unite: 'gemme', compte: ['émeraude', 'émeraudes'], niveau: 7, terrain: 'montagne', metier: 'mineur', valeur: 180 },
+  diamant: { nom: 'Diamant', unite: 'gemme', compte: ['diamant', 'diamants'], niveau: 8, terrain: 'montagne', metier: 'mineur', valeur: 350 },
+  ble: { nom: 'Blé', unite: 'gerbe', compte: ['gerbe de blé', 'gerbes de blé'], niveau: 1, terrain: 'plaine' },
+  riz: { nom: 'Riz', unite: 'sac', compte: ['sac de riz', 'sacs de riz'], niveau: 3, terrain: 'humide', metier: 'paysan', valeur: 5 },
+  legumes: { nom: 'Légumes', unite: 'panier', compte: ['panier de légumes', 'paniers de légumes'], niveau: 1, terrain: 'plaine', metier: 'paysan', valeur: 3 },
+  fruits: { nom: 'Fruits', unite: 'panier', compte: ['panier de fruits', 'paniers de fruits'], niveau: 2, terrain: 'coteau', metier: 'paysan', valeur: 4 },
+  laine: { nom: 'Laine', unite: 'toison', compte: ['toison de laine', 'toisons de laine'], niveau: 2, terrain: 'plaine' },
+  lait: { nom: 'Lait', unite: 'seau', compte: ['seau de lait', 'seaux de lait'], niveau: 2, terrain: 'plaine' },
+  poisson: { nom: 'Poisson', unite: 'panier', compte: ['panier de poisson', 'paniers de poisson'], niveau: 2, terrain: 'rive', metier: 'pecheur', valeur: 5 },
+  peaux: { nom: 'Peaux', unite: 'peau', compte: ['peau', 'peaux'], niveau: 2, terrain: 'plaine' },
+
+  // Ajoutées par le créateur.
+  fourrage: { nom: 'Fourrage', unite: 'botte', compte: ['botte de fourrage', 'bottes de fourrage'], niveau: 2, terrain: 'plaine', metier: 'paysan', valeur: 1 },
+  graines_plants: { nom: 'Graines et plants', unite: 'lot', compte: ['lot de graines et plants', 'lots de graines et plants'], niveau: 1, terrain: 'plaine', metier: 'jardinier', valeur: 2 },
+  paille: { nom: 'Paille', unite: 'botte', compte: ['botte de paille', 'bottes de paille'], niveau: 1, terrain: 'plaine' },
+  osier: { nom: 'Osier', unite: 'fagot', compte: ['fagot d’osier', 'fagots d’osier'], niveau: 1, terrain: 'rive', metier: 'vannier', valeur: 1 },
+  plomb: { nom: 'Plomb', unite: 'barre', compte: ['barre de plomb', 'barres de plomb'], niveau: 4, terrain: 'montagne', metier: 'mineur', valeur: 10 },
+  // Débloqué en même temps que le cuivre, avec qui il fait le bronze ; plus rare que lui.
+  etain: { nom: 'Étain', unite: 'barre', compte: ['barre d’étain', 'barres d’étain'], niveau: 4, terrain: 'montagne', metier: 'mineur', valeur: 14 },
+  ardoise: { nom: 'Ardoise', unite: 'pile', compte: ['pile d’ardoises', 'piles d’ardoises'], niveau: 5, terrain: 'montagne', metier: 'carrier', valeur: 4 },
+  // Le massif où l'on ouvre une carrière décide de la pierre qu'on y trouve. Le grès tient au feu et à l'eau, le calcaire se sculpte.
+  gres: { nom: 'Grès', unite: 'bloc', compte: ['bloc de grès', 'blocs de grès'], niveau: 5, terrain: 'montagne', metier: 'carrier', valeur: 3 },
+  calcaire: { nom: 'Calcaire', unite: 'bloc', compte: ['bloc de calcaire', 'blocs de calcaire'], niveau: 5, terrain: 'montagne', metier: 'carrier', valeur: 3 },
+  // Garance, guède, gaude : des plantes de coteau.
+  teinture: { nom: 'Teinture', unite: 'pot', compte: ['pot de teinture', 'pots de teinture'], niveau: 2, terrain: 'coteau', metier: 'paysan', valeur: 6 },
+  plumes: { nom: 'Plumes', unite: 'sac', compte: ['sac de plumes', 'sacs de plumes'], niveau: 4, terrain: 'plaine' },
+  sel: { nom: 'Sel', unite: 'sac', compte: ['sac de sel', 'sacs de sel'], niveau: 2, terrain: 'rive', metier: 'pecheur', valeur: 3 },
+} satisfies Record<string, Recoltee | Produite>;
+
+const IMPORTEES = {
+  // Noyer, ébène, citronnier : ils ne poussent pas ici. Débloqué avec les premiers meubles marquetés (notable).
+  bois_precieux: { nom: 'Bois précieux', unite: 'planche', compte: ['planche de bois précieux', 'planches de bois précieux'], niveau: 7, valeur: 30 },
+} satisfies Record<string, Importee>;
+
+const CONSTRUCTION = {
+  planches: { nom: 'Planches', unite: 'planche', compte: ['planche', 'planches'], niveau: 2 },
+  briques: { nom: 'Briques', unite: 'pile', compte: ['pile de briques', 'piles de briques'], niveau: 3 },
+  tuiles: { nom: 'Tuiles', unite: 'pile', compte: ['pile de tuiles', 'piles de tuiles'], niveau: 3 },
+  verre: { nom: 'Verre', unite: 'plaque', compte: ['plaque de verre', 'plaques de verre'], niveau: 3 },
+  pierre_taillee: { nom: 'Pierre taillée', unite: 'bloc', compte: ['bloc de pierre taillée', 'blocs de pierre taillée'], niveau: 3 },
+  marbre_poli: { nom: 'Marbre poli', unite: 'dalle', compte: ['dalle de marbre poli', 'dalles de marbre poli'], niveau: 6 },
+  clous: { nom: 'Clous', unite: 'poignée', compte: ['poignée de clous', 'poignées de clous'], niveau: 2 },
+  chaux: { nom: 'Chaux', unite: 'sac', compte: ['sac de chaux', 'sacs de chaux'], niveau: 3 },
+  bronze: { nom: 'Bronze', unite: 'barre', compte: ['barre de bronze', 'barres de bronze'], niveau: 4 },
+  acier: { nom: 'Acier', unite: 'barre', compte: ['barre d’acier', 'barres d’acier'], niveau: 5 },
+} satisfies Record<string, Fabriquee>;
+
+const NOURRITURE = {
+  farine: { nom: 'Farine', unite: 'sac', compte: ['sac de farine', 'sacs de farine'], niveau: 2 },
+  pain: { nom: 'Pain', unite: 'miche', compte: ['miche de pain', 'miches de pain'], niveau: 2 },
+  fromage: { nom: 'Fromage', unite: 'meule', compte: ['meule de fromage', 'meules de fromage'], niveau: 2 },
+  biere: { nom: 'Bière', unite: 'tonnelet', compte: ['tonnelet de bière', 'tonnelets de bière'], niveau: 3 },
+  vin: { nom: 'Vin', unite: 'tonnelet', compte: ['tonnelet de vin', 'tonnelets de vin'], niveau: 4 },
+  viande: { nom: 'Viande', unite: 'quartier', compte: ['quartier de viande', 'quartiers de viande'], niveau: 2 },
+  poisson_fume: { nom: 'Poisson fumé', unite: 'panier', compte: ['panier de poisson fumé', 'paniers de poisson fumé'], niveau: 3 },
+  legumes_serre: { nom: 'Légumes de serre', unite: 'panier', compte: ['panier de légumes de serre', 'paniers de légumes de serre'], niveau: 5 },
+  miel: { nom: 'Miel', unite: 'pot', compte: ['pot de miel', 'pots de miel'], niveau: 2 },
+} satisfies Record<string, Fabriquee>;
+
+const BIENS = {
+  outils: { nom: 'Outils', unite: 'outil', compte: ['outil', 'outils'], niveau: 2 },
+  tissu: { nom: 'Tissu', unite: 'coupon', compte: ['coupon de tissu', 'coupons de tissu'], niveau: 2 },
+  vetements: { nom: 'Vêtements', unite: 'habit', compte: ['habit', 'habits'], niveau: 3 },
+  cuir: { nom: 'Cuir', unite: 'pièce', compte: ['pièce de cuir', 'pièces de cuir'], niveau: 4 },
+  tapis: { nom: 'Tapis', unite: 'mètre carré', compte: ['m² de tapis', 'm² de tapis'], niveau: 2 },
+  meubles: { nom: 'Meubles', unite: 'meuble', compte: ['meuble', 'meubles'], niveau: 3 },
+  poterie: { nom: 'Poterie', unite: 'pot', compte: ['pot en terre cuite', 'pots en terre cuite'], niveau: 2 },
+  bougies: { nom: 'Bougies', unite: 'bougie', compte: ['bougie', 'bougies'], niveau: 2 },
+  livres: { nom: 'Livres', unite: 'livre', compte: ['livre', 'livres'], niveau: 5 },
+  bijoux: { nom: 'Bijoux', unite: 'bijou', compte: ['bijou', 'bijoux'], niveau: 7 },
+  suif: { nom: 'Suif', unite: 'pain', compte: ['pain de suif', 'pains de suif'], niveau: 2 },
+  cire: { nom: 'Cire', unite: 'pain', compte: ['pain de cire', 'pains de cire'], niveau: 2 },
+} satisfies Record<string, Fabriquee>;
+
+export type IdPrimaire = keyof typeof PRIMAIRES;
+export type IdImportee = keyof typeof IMPORTEES;
+/** Ce qui a un prix de marché propre, au bout de toutes les chaînes. */
+export type IdDeBase = IdPrimaire | IdImportee;
+export type IdFabriquee = keyof typeof CONSTRUCTION | keyof typeof NOURRITURE | keyof typeof BIENS;
+export type IdRessource = IdDeBase | IdFabriquee | IdLegende;
+
+const ranger = (groupe: GroupeRessource, fiches: Record<string, Recoltee | Importee | Produite | Fabriquee>): [string, FicheRessource][] =>
+  Object.entries(fiches).map(([id, f]) => [id, { ...f, id, groupe }]);
+
+export const RESSOURCES = Object.fromEntries([
+  ...ranger('primaire', PRIMAIRES),
+  ...ranger('importee', IMPORTEES),
+  ...ranger('construction', CONSTRUCTION),
+  ...ranger('nourriture', NOURRITURE),
+  ...ranger('bien', BIENS),
+]) as Readonly<Record<IdRessource, FicheRessource>>;
+// Métaux de légende : on peut les lire par leur identifiant, mais aucune liste ne les montre.
+for (const [id, f] of Object.entries(FICHES_LEGENDE)) Object.defineProperty(RESSOURCES, id, { value: { ...f, id }, enumerable: false });

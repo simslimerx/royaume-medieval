@@ -1,0 +1,280 @@
+# Réponses du créateur aux questions (nuit du 25 au 26 décembre)
+1. Niveau affiché : seulement dans la page Royaume.
+2. Niveau gagné : une fête au village.
+3. Buts par niveau : aucun.
+4. Bilan de l'année : non.
+5. Arrivée des familles : les deux (elles viennent, et on invite par annonce).
+6. Leur maison : elles la bâtissent elles-mêmes.
+7. Taille : 2 à 6, avec enfants.
+8. Départ : oui, si malheureuses.
+9. Mariage : les deux (au village, et propositions par lettre).
+10. Enfants : grandissent, apprennent, aident.
+11. Fin de vie : paisible, annoncée, l'héritier reprend.
+12. Habitants : vieillissent et meurent aussi.
+13. Maladies : douces.
+14. Dangers : vols et bêtes, sans combat.
+15. Guerre : je te dirai plus tard.
+16. Religion : église et curé, partenaires.
+17. Saisons : comme aujourd'hui (pas de fêtes de saison).
+18. Météo : visible et utile.
+19. Événements : oui, doux et annoncés.
+20. Chronique de la famille : oui.
+21. Commerce avec les villes : seulement le marchand ambulant (pas de caravanes).
+22. Prix du marchand : bougent un peu selon la saison.
+23. Dettes : oui, auprès du marchand ou d'un banquier.
+24. Métiers des familles : elles choisissent.
+25. Âne et cheval : nourrir et abriter, simplement.
+26. Élevage : oui, poules, moutons, vaches, porcs.
+27. Chien et chat : oui, utiles.
+28. Faune : fuit quand on approche.
+29. Maisons à soi : autant qu'on veut.
+30. Ateliers : à dessiner comme une maison.
+31. Fortifications : au mètre, comme les clôtures.
+32. Château : dessiné librement.
+33. Incendie : un petit feu, vite éteint (rare, annoncé, abîme un toit de chaume).
+34. Hiver : comme aujourd'hui.
+35. Faim : comme aujourd'hui.
+36. Bonheur : il compte.
+37. Paie des ouvriers : gîte, couvert et salaire.
+38. Habileté : progresse en travaillant.
+39. Noms : tout se renomme.
+40. Tenue : change avec le rang.
+41. Pays : plusieurs en parallèle, comme aujourd'hui.
+42. Appareils : par un fichier à copier.
+43. Son : bruits d'ambiance (pas ou peu de musique).
+44. À deux : se visiter, plus tard.
+45. Guide : panneau Débuts et lettres, comme aujourd'hui.
+46. Alertes : seulement l'important.
+47. Hors ligne : pause.
+48. Difficulté : un seul réglage.
+49. Rotation : petit bonus si on alterne.
+50. Engrais : oui, avec les bêtes.
+51. Moulin : à eau et à vent.
+52. Bière et vin : à fabriquer.
+53. Vêtements : s'usent et protègent du froid.
+54. Lumière : utile, on travaille plus tard.
+55. Eau à boire : UNE VRAIE SOIF À GÉRER (jauge, comme la faim).
+56. Bain : petit plus pour la santé.
+57. Usure des meubles : non.
+58. Vendre : meubles au marchand, maisons aux familles.
+59. Trouvailles : non.
+60. Ruines : à visiter et à réutiliser.
+61. Suzerain : seulement ses lettres.
+62. Cens dû : petit, annoncé, remis les mauvaises années.
+63. Estime : oui, de 0 à 100.
+64. Justice : de petites affaires à trancher.
+65. Fête de niveau : rassemblement, repas, musique (coûte un peu de vivres).
+66. Organiser une fête : oui, quand on veut.
+67. Marchés : « Les deux et tu définis la zone » — marché hebdomadaire ET marché permanent, dans une zone de marché que le joueur trace.
+68. Visiteurs : oui, de temps en temps.
+69. Quartiers : les deux (zones + placement à la main).
+70. Chemins : se tracent en passant, et on peut paver.
+71. Ponts : comme aujourd'hui.
+72. Bateaux : une barque pour pêcher et traverser.
+73. Menu des cultures : vignette, nom, jours pour mûrir, saison.
+74. Plat du jour : le cuisinier choisit ; on peut imposer.
+75. Arroser : les gens seuls, le joueur sur ordre.
+76. Ranger : les gens rangent seuls au bon endroit.
+77. Charrette : SEULEMENT SUR ORDRE du joueur.
+78. Cheval : deux fois plus vite sur les longs trajets, il monte de lui-même.
+79. Outils : les gens réparent et rangent seuls.
+80. Pêche et collets : le joueur, et les ouvriers oisifs.
+81. Creuser : le personnage et les ouvriers.
+82. Canaux : tout est relié (arroser, pêcher, moulin, douves).
+83. Tempête : visible (ciel sombre, vent, pluie).
+84. Toit vieilli : visible (ternit, puis trous).
+85. Mine : on trace des galeries.
+86. Mine dangereuse : non.
+87. Forge : des gens de métier dans leur atelier.
+88. Apprendre : OUI, et le personnage peut devenir MAÎTRE.
+89. Mithril et runite : « B et C » — trouvables très rarement dès qu'on creuse profond dans la montagne, ET leur usage lié à la haute noblesse (mithril niveau 26, runite niveau 28).
+90. Meubles « royaux » : renommés (grand cabinet, grand trésor) ; le trône attend.
+91. Catalogue : dans le jeu, trié par niveau.
+92. Atelier : on le garde.
+93. Couleurs et blason : des couleurs d'abord, un blason plus tard.
+94. Petite carte : comme aujourd'hui.
+95. Autres villages : oui, au loin, par lettres et visiteurs.
+96. Taille du pays : des pays plus grands plus tard.
+97. Dettes : autant qu'on veut, avec le risque (le prêteur peut saisir des meubles ou des terres).
+98. Soif : on boit à un puits, à une rivière, ou avec une outre.
+99. Maîtrise : le personnage peut devenir maître de TOUS les métiers, avec le temps.
+100. Le chapitre 4 commence par les trente niveaux et les rangs.
+
+## Réglages de la fin du chapitre 3
+- La grosse version (tous les morceaux ensemble) part dès que les tests de Fable sont verts ; le vérificateur indépendant passe après.
+- La soif : au chapitre 4.
+- Le petit feu rare qui abîme un toit de chaume : avec l'usure, dans la grosse version.
+- La météo utile (pluie, orage, neige) : tout au chapitre 4.
+
+## Sur les maquettes (26 décembre)
+- Page Impôts : chaque impôt se règle par un POURCENTAGE de 0 à 100, et non par léger / moyen / lourd. Les impôts ne sont PAS limités par le revenu des familles établies (plus de plafond).
+- Maquettes validées : « sinon tout est beau pour moi ».
+- Meubles : on ne VOIT PAS les meubles de plus de trois niveaux au-dessus du sien ; ils deviennent visibles quand l'écart est de trois ou moins (plus de lignes grisées à cadenas).
+- Carte des menus : la nouvelle organisation se met en place avec le chapitre 4 ; les sections pas encore incorporées dans le jeu s'affichent en grisé (pas cachées).
+- La règle des trois niveaux d'avance (au-delà, rien n'est montré) vaut pour TOUT : meubles, murs, sols, toits, objets du dehors.
+- Impôts très hauts : la famille part au plus vite, et le joueur garde une mauvaise réputation qui rend plus difficile de faire revenir des gens.
+
+## Précisions du 26 décembre (suite)
+- Tempête visible : tout viendra au chapitre 4 (dans la grosse version du chapitre 3 : seulement l'annonce et les dégâts).
+- Choisir une culture : la dernière choisie est déjà en valeur.
+- Changer la culture d'un champ : à tout moment ; on récolte ce qui est mûr, le reste est perdu, avec une question avant.
+- Fumoir et séchoir : le joueur, et ses gens sur ordre ; les familles s'en occupent seules quand il est chez elles ou dans un lieu public ; les employés s'en occupent seuls.
+- Qui agit seul : les employés, seuls ; les familles, seules chez elles et dans les lieux publics ; le personnage, sur ordre.
+- Lieu public : ce que le joueur déclare commun (puits, four, fumoir, moulin « pour tous »).
+- Versements d'impôts : tous les six jours de jeu.
+- Réputation : une JAUGE, comme l'estime (deux jauges de 0 à 100).
+- Fête d'un niveau gagné : c'est le joueur qui la lance, quand il veut.
+- Seul au pays : une simple annonce et un bon repas.
+- Emprunter : au marchand ambulant d'abord et au suzerain par lettre ; un banquier quand on monte de rang.
+- Âne sans fourrage ni abri l'hiver : il peut tomber malade (plus de travail jusqu'au printemps) ; jamais de mort.
+- Cheval : environ 600 pièces chez le marchand.
+- Bêtes et charrettes : autant qu'on peut en nourrir.
+- Labour à l'araire : champ prêt trois fois plus vite, récolte un dixième plus généreuse.
+- Outils de métal : par un forgeron ; sinon le joueur les forge lui-même avec une forge (foyer, enclume, soufflet), le métal, et le métier appris par une LEÇON d'un forgeron, puis en pratiquant. Le marchand vend aussi un outil de fer par passage, cher, et du métal.
+- Outil qui casse en plein travail : le travail S'ARRÊTE, avec une alerte.
+- Aucun outil de la bonne sorte : une alerte et un bouton « Tailler un outil de bois » (plus rien d'automatique).
+- Mine et carrière : les deux possibles pour un joueur seul.
+- Demeure creusée dans la roche : oui, comme prévu.
+
+## Chapitre 4 : familles, mariage, succession (26 décembre)
+- Parcelle d'une famille : le joueur la trace lui-même.
+- La terre : on peut la louer (elle reste au joueur) OU la vendre pour de bon.
+- Terre vendue : plus de loyer ; la taille plus tard, quand on est noble.
+- Vivres des familles : elles cultivent et échangent.
+- Disette : la famille demande de l'aide au joueur.
+- Chez une famille : si le joueur est propriétaire du terrain ou de la maison, il peut tout modifier ; sinon il regarde et il offre, sans modifier.
+- Jeunes adultes des familles : ils demandent une terre, se marient, ou partent.
+- Enfants du joueur qui n'héritent pas : une terre ou une dot, ou ils restent aider.
+- Mariage : une personne de plus qui travaille, des enfants, une dot.
+- Remariage : oui, après un temps.
+- Héritier : n'importe lequel des enfants adultes, fille ou garçon ; sans enfant, un neveu, un apprenti, un enfant adopté.
+- L'ancien personnage : il reste à la maison et aide un peu.
+
+## Chapitre 4 : prêts, soif, chasse (26 décembre)
+- Prêt : jusqu'à la valeur de la garantie choisie ; un dixième d'intérêt par an ; le prêteur ne prend que la garantie.
+- Retard : un délai, puis la saisie de la garantie ; la réputation baisse.
+- Prêter soi-même aux familles : oui, en devenant bourgeois.
+- Familles : elles peuvent s'endetter et faire faillite, doucement.
+- Soif : une fois par jour.
+- On boit de l'eau ; la bière et le vin désaltèrent aussi.
+- Toute eau est bonne.
+- Outre et cruche : À FABRIQUER d'abord (peau ou argile).
+- Gibier : viande, peau, et un trophée à poser.
+- Trop chassé, le gibier se fait rare puis revient.
+- Chien de chasse et faucon : on les élève et on les dresse.
+- Pas de braconnage.
+
+## Couleurs, blason, chronique, visiteurs (26 décembre)
+- Couleurs : choisies en devenant paysan libre, avec le fanion ; devenu noble, plus de personnalisation, « avec un pinceau ».
+- Blason : on le dessine soi-même, avec des formes et des figures, retouchable au pinceau.
+- Où il se voit : sur un MEUBLE que l'on fabrique (à poser au mur ou à terre), la tenue des gardes, le sceau des lettres, la bannière, etc.
+- Vassaux et nobles voisins : chacun son blason, tiré au sort.
+- Renommer : par le « i » de la fiche.
+- Chronique : les grands moments, notés toute seule.
+- Visiteurs : ils achètent, apportent des nouvelles, peuvent s'installer.
+- Estime et réputation hautes : plus de familles, de meilleurs ouvriers, des prix plus doux.
+- Famille très contente : rien de particulier (pas de cadeaux).
+- Caractère des familles : oui, visible dans leur fiche.
+- Voisinage : amitiés, mariages, petites querelles entre familles.
+
+## Élevage, métiers, gens (26 décembre)
+- Élevage : on trace un enclos et on bâtit un abri ; le troupeau grandit (naissances) ; s'en occupe le joueur, ou un ÉLEVEUR qui fait tout ; laine, lait et œufs à récolter et à transformer.
+- Métiers : des métiers LARGES (un éleveur pour toutes les bêtes, un cultivateur, un bâtisseur, un forgeron, un cuisinier…).
+- Un employé peut changer de métier : il repart débutant dans le nouveau.
+- Les ouvriers restent tant qu'ils sont payés, logés et bien traités.
+- Population : ce que le téléphone supporte, à mesurer.
+- Liste des métiers larges : les douze proposés conviennent (cultivateur, éleveur, bûcheron, carrier-mineur, bâtisseur, menuisier, forgeron, tisserand, cuisinier, marchand, chasseur-pêcheur, soigneur), EN GARDANT les 33 métiers existants comme spécialités (paysan, jardinier, vigneron ; éleveur, apiculteur ; bûcheron, vannier ; carrier, mineur ; charpentier, maçon, tailleur de pierre, marbrier ; menuisier, ébéniste, tapissier, doreur ; forgeron, fondeur, orfèvre, verrier, potier ; tisserand, tailleur, brodeur, tanneur ; boulanger, meunier, brasseur, cirier ; copiste ; pêcheur). Métiers proposés par Fable en plus, à valider : cuisinier, chasseur, soigneur (herboriste, sage-femme, barbier), charretier, aubergiste ; boutiquier, colporteur, banquier, ménestrel, maître d'école, curé ; garde, veneur, fauconnier, prévôt, intendant, armurier, héraut.
+- Les 60 tenues déjà dessinées servent de spécialités visibles.
+- Santé : repos, herbes, puis un soigneur.
+- Naissances : annoncées, sans risque.
+- CORRECTION : « laisse tomber les métiers larges ». On garde les 33 métiers précis existants et l'on ajoute ceux qui manquent. Acceptés, chacun à son chapitre : chasseur, soigneur, charretier, aubergiste, banquier, ménestrel, maître d'école, curé, garde, veneur, fauconnier, prévôt, intendant, armurier, héraut. Proposés en plus par Fable et ACCEPTÉS (« chacun à son chapitre ») : cuisinier, couvreur, charbonnier, chaufournier, tuilier-briquetier, terrassier ; maréchal-ferrant, charron, bourrelier-sellier ; boucher, fromager, saunier, tonnelier ; cordonnier, cordier, fileuse ; herboriste, sage-femme, barbier ; boutiquier, colporteur, puisatier, berger.
+- Spécialité : on devient spécialiste par ce qu'on fait le plus.
+- Le personnage du joueur prend le TABLIER du métier qu'il exerce.
+
+## Vingt questions d'un coup (26 décembre)
+1. Lieu commun : tout ce qui est dans une zone « commune » que le joueur TRACE.
+2. Four ou moulin commun avant d'être noble : gratuit pour les familles, l'estime monte.
+3. Entretien d'un lieu commun : les familles qui s'en servent, à tour de rôle.
+4. Moulin ou four en panne : les familles se débrouillent moins bien, l'estime baisse doucement.
+5. Affaires de justice : une ou deux par an.
+6. Si on ne tranche pas : l'affaire s'arrange seule, moins bien, l'estime baisse un peu.
+7. Amendes : dans la bourse du joueur, une fois noble.
+8. Injustice voulue : possible, et la réputation en souffre.
+9. Nouveau chapitre dans une partie en cours : tout s'ajoute sans rien perdre — « on fait le maximum pour éviter d'avoir des impacts ».
+10. Dire « chapitre 4 » au joueur : non, le jeu grandit sans annoncer de numéro de chapitre (réponse a, confirmée).
+11. « Quoi de neuf » : seulement dans le Menu.
+12. Pas de bouton « Envoyer une remarque » : on continue par message.
+13. La nuit : les employés dorment, sauf s'il y a de la lumière et un travail urgent.
+14. Repos : un jour sur sept, plus les fêtes.
+15. Employé malheureux : il se plaint, travaille moins, puis s'en va.
+16. Repas : ensemble si une table est proche (meilleur pour l'entrain).
+17. Enfants des employés : ils vivent avec eux, grandissent, aident.
+18. Barre du haut : TOUTES les jauges toujours visibles.
+19. Alertes : une à la fois, la plus urgente, avec un compteur.
+20. Mode sombre : le joueur choisit lui-même, comme aujourd'hui.
+
+## Niveaux à l'écran et familles (26 décembre, suite)
+- Barre vers le niveau suivant : les pièces qu'il manque.
+- « Ton avoir » : détaillé par grandes familles (maisons, meubles, terres, bêtes, réserves, pièces).
+- Avoir sous le seuil : une alerte dit pourquoi et combien il manque.
+- Rang refusé : le suzerain le repropose une fois par an.
+- Demandes de terre : une famille à la fois.
+- Avant d'accepter une famille : on voit son métier, son caractère, sa fortune, son nombre de personnes.
+- Une famille peut demander à s'agrandir ou à changer de parcelle.
+- Renvoyer une famille : oui, avec un délai, et la réputation baisse.
+- Métier d'une famille : selon son GOÛT (même si le métier existe déjà).
+- Deux familles du même métier : elles se partagent les clients, les prix baissent.
+- Commandes à un artisan : selon le RANG du joueur — paysan, sa commande attend son tour ; haute noblesse, elle passe en premier.
+- Les familles ont leurs propres réserves.
+- Priorité des commandes : chaque rang fait gagner des places (paysan à son tour ; bourgeois avant les paysans ; noble avant tous ; haute noblesse aussitôt).
+- Un enfant apprend auprès de ses parents, d'un maître, ou à l'école.
+- Les enfants du joueur : il choisit ce qu'ils apprennent.
+- Un enfant peut être doué pour un métier, visible dans sa fiche.
+- Le suzerain ne demande rien : il ne fait qu'accorder (la question « si tu ne réponds pas » est donc sans objet).
+- Les lettres déjà lues : il avait d'abord répondu « elles disparaissent », puis précisé qu'il voulait dire autre chose — on les GARDE comme aujourd'hui, relisibles dans la page Royaume.
+- À ×5, quand quelque chose demande une décision, le jeu repasse à ×1 et le dit.
+- Annonces importantes (famille qui demande une terre, affaire à trancher) : quelqu'un vient voir le joueur, avec une alerte.
+- Faire attendre : la personne repart après quelques jours.
+- Ordre du chapitre 4 : les trente niveaux et les rangs, PUIS les étages sous la montagne (option A, en priorité), puis la soif et les métiers nouveaux, puis le reste (familles, mariage, chasse).
+
+## Plusieurs niveaux sous la montagne (26 décembre)
+- Trois façons montrées en maquette (docs/maquettes/niveaux/) : A un sélecteur d'étage, B des galeries en pente, C une coupe de côté.
+- Choix du créateur : la A, le SÉLECTEUR D'ÉTAGE (flèches haut et bas, étages 0, −1, −2, −3 ; l'étage du dessus en très pâle ; des échelles relient les niveaux ; le non-creusé reste noir). « Tu pourras immédiatement le déplacer dans le chapitre 4, en priorité. »
+- Proposé par Fable, non tranché : ouvrir la coupe de côté (C) en touchant le numéro de l'étage.
+- Début du chapitre 4 : faire d'un coup 1 (niveaux et rangs), 2 (étages sous la montagne) et 3 (soif et nouveaux métiers), vérifier les bugs, pousser, puis attendre ses ordres.
+- Prix chez le marchand validés : âne 180 pièces, charrette 160 pièces (cheval 600).
+- Premier lot du chapitre 4, complété : « mets le 5 et le 11 aussi avec le 1, 2 et 3 » — niveaux et rangs, étages sous la montagne, soif et nouveaux métiers, impôts avec estime et réputation, lieux communs. Les autres parties (4 familles, 6 mariage et succession, 7 chasse, 8 élevage, 9 argent et prêts, 10 météo) attendent ses ordres. Note de Fable : les impôts et les lieux communs reposent sur les familles ; un morceau minimal des familles devra venir avec, à lui dire au moment de le faire.
+- Le chapitre 4 commence DÈS QUE la grosse version du chapitre 3 est en ligne (sans attendre son essai ni son approbation du chapitre 3).
+
+## Premier lot du chapitre 4 : précisions (26 décembre)
+- Impôts et lieux communs : PRÊTS MAIS EN GRISÉ tant qu'il n'y a pas de familles ; le bouton grisé ne répond pas (aucune phrase).
+- Pays déjà commencés : on est placé au niveau que l'avoir vaut déjà, avec une annonce.
+- Ce qui est déjà posé au-dessus de son niveau : on le garde, rien n'est retiré.
+- Conditions de rang : la RICHESSE SEULE pour l'instant ; les conditions viendront plus tard.
+- Descendre d'un étage : on creuse un puits et on y pose une échelle.
+- CINQ étages sous terre (−1 à −5).
+- Plus on descend : minerais plus riches, plus d'étais, de lumière et de temps (pas de dangers).
+- Mithril et runite : réservés aux étages −4 et −5, toujours éteints.
+- Soif : on travaille moins bien, puis la santé baisse doucement ; alerte bien avant.
+- Nouveaux métiers du premier lot : TOUS ceux de la liste, d'un coup.
+- Arrivée d'un métier nouveau : parmi les journaliers de passage, et par les leçons.
+- Rangement par le personnage : le bois et la pierre, il les rentre TOUT SEUL ; l'ordre ne vaut que pour les vivres, la paille, le fourrage et le tissu.
+- Fours à minerai : DEUX fours, avec les étages de la mine, au premier lot du chapitre 4. Le bas fourneau (tôt, argile et pierre, dehors : fer, cuivre, étain, lent, avec perte) puis le four de fondeur (brique, avec son soufflet : plus vite, moins de perte, bronze, acier, argent, or). Chaîne : mine → minerai → four (avec charbon de bois, métier de charbonnier) → barres de métal → forge (foyer, soufflet, enclume) → outils, ferrures, meubles. Le métier de fondeur, déjà présent, y trouve son outil. D'ici là (chapitre 3), on forge avec le minerai brut.
+- Sentiers tracés par le passage : PREMIER LOT DU CHAPITRE 4. À force de passer, l'herbe se foule (couchée, clairsemée, puis terre battue) ; un sentier délaissé se referme en une saison ou deux ; on y marche un peu plus vite que dans l'herbe, moins bien que sur gravier ou pavés ; on peut toujours peindre un vrai chemin par-dessus. Réutiliser les sentiers dans la neige du chapitre 2. La boue par temps de pluie viendra avec la météo.
+- Retour sur téléphone (v3.040, 60 i/s) : quand quelqu'un travaille sur le toit, on ne voit pas qu'il est en hauteur. Décision : LES DEUX — le toit en cours dessiné en transparence, et le personnage un peu pâle. L'échelle doit avoir son ombre au sol.
+- Transparence du toit en cours (62 %) et du personnage sur le toit (75 %) : validée.
+- Étages de la mine : « le mode qui est aussi compatible avec les étages » des maisons — donc le sélecteur d'étage A, le même pour la mine et pour les maisons. Compris par Fable : pas de coupe de côté pour l'instant (elle ne viendrait que si elle sert aussi aux maisons).
+- Sentiers dans l'herbe : seulement les gens (ni bêtes ni charrettes).
+- Charbon pour les fours (question reposée à sa demande) : DU BOIS ET DE LA MINE. Le charbon de bois se fait en meule dehors (bois empilé, couvert de terre, deux jours à l'étouffée) ; le charbon de la mine sert aussi et chauffe mieux. Le charbonnier fait le charbon de bois.
+- Filons de la mine : ÉPUISABLES mais plus généreux, et BEAUCOUP plus généreux en bas. Un coup de pioche donne toujours 1 ; c'est le filon qui dure plus longtemps.
+- Mine finie : on peut FAIRE EFFONDRER une entrée (et ses galeries) quand elle est épuisée, puis en ouvrir une nouvelle à côté pour continuer d'explorer la montagne. La roche effondrée REDEVIENT NEUVE, avec de NOUVEAUX minerais (nouveau tirage) : la montagne ne s'épuise donc jamais vraiment.
+- Minerai par poche, validé (« oui c'est bon ») : étage −1 charbon et fer, 60 par poche (environ 6 jours pour un mineur seul, à dix par jour) ; −2 cuivre, étain, plomb, 120 ; −3 argent, 300 ; −4 or, 800 ; −5 lapis-lazuli, émeraude, diamant, 2 000. Les minerais communs se retrouvent plus bas dans des poches de la taille de l'étage. Mithril et runite : poches très rares en −4 et −5, toujours éteints. Premier jet, à ajuster en jouant (veiller à ce que la mine ne devienne pas le seul chemin vers la fortune).
+
+## Six questions de la conception du premier lot du chapitre 4 (26 décembre)
+- Un coup de pioche donne 1 morceau de MINERAI BRUT, à fondre ou à tailler (3 pour une barre de fer, 12 pour une pépite d'or, 23 pour un diamant).
+- Briques : cuites EN MEULE, comme le charbon, avec les tuiles et la chaux (tuilier et chaufournier).
+- Eau pour un débutant loin de la rivière : un PETIT PUITS DE FORTUNE, en pierre et en bois, faisable seul en deux jours et demi.
+- Métiers sans ouvrage dans ce lot : visibles EN GRISÉ, personne ne se présente avant que leur ouvrage existe.
+- Or et diamants déjà placés par la carte au premier étage : on garde SEULEMENT CEUX DÉJÀ TROUVÉS ; les autres descendent aux étages du fond.
+- Fanion et couleurs : plus tard, avec les familles.
+- Ateliers qui transforment (aujourd'hui presque rien ne se fabrique chez soi) : ordre validé (« garde ton ordre »). Premier lot du chapitre 4 : la meule (charbon de bois, briques, tuiles, chaux) et les fours à minerai, qui servent de modèle (un atelier, une matière qui entre, un produit qui sort, mieux avec le bon métier). Avec les familles : pain et moulin, bière, tissu, poterie. Avec la chasse et l'élevage : cuir, laine, fromage. Au chapitre 5 : vin, verre.

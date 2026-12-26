@@ -1,0 +1,199 @@
+/* Tiroirs : montent du bas en portrait, viennent du côté en paysage. Jamais plus de 40 % de la carte. */
+.tiroir { display: flex; flex-direction: column; background: var(--fond); border-top: 1px solid var(--trait); border-radius: 16px 16px 0 0; box-shadow: 0 -4px 18px rgb(20 10 5 / 0.22); animation: monter 0.18s ease-out; }
+@keyframes monter { from { transform: translateY(40%); opacity: 0; } }
+@keyframes glisser { from { transform: translateX(40%); opacity: 0; } }
+.tete { position: relative; display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 0 0 16px; touch-action: none; }
+.tete h2 { font-size: 17px; }
+.prise { position: absolute; left: 50%; top: 6px; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--trait); }
+.fermer { display: grid; place-items: center; width: 52px; height: 44px; }
+.place { min-height: 0; }
+
+.onglets { display: flex; gap: 2px; padding: 0 8px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-x; }
+.onglets::-webkit-scrollbar { display: none; }
+.onglets button { flex: none; height: 44px; padding: 0 12px; border-bottom: 3px solid transparent; font: 15px var(--serif); white-space: nowrap; touch-action: pan-x; }
+.onglets button:not(.bi)[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+/* L'aimant n'est pas un onglet : un interrupteur, toujours sous la main au bout de la ligne. */
+.onglets .bi.aimant { position: sticky; right: 0; margin-left: auto; min-width: 52px; min-height: 44px; padding: 0 4px; gap: 0; border: 1px solid var(--trait); font: inherit; background: var(--carte); }
+.onglets .bi.aimant[aria-pressed='true'] { background: var(--actif); }
+.onglets .bi.aimant .icone { width: 20px; height: 20px; }
+
+.etagere { display: flex; gap: 8px; padding: 6px 12px 10px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-x; }
+.etagere::-webkit-scrollbar { display: none; }
+.carte, .tuile { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 5px 5px 7px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); text-align: center; }
+.carte { flex: 0 0 98px; touch-action: pan-x; }
+.carte b, .tuile b { font-size: 13px; line-height: 1.2; font-weight: 600; overflow-wrap: break-word; hyphens: auto; }
+.carte[aria-pressed='true'], .tuile[aria-pressed='true'] { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+.vignette { display: block; width: 100%; aspect-ratio: 1; margin-bottom: 4px; border-radius: 6px; background: var(--vignette); pointer-events: none; }
+/* Sans sol : l'herbe telle quelle. */
+.vignette.herbe { background: linear-gradient(135deg, #6fae3c, #5a9a31); }
+.sous { color: var(--encre-douce); font-size: 11.5px; line-height: 1.3; }
+.carte .sous { white-space: nowrap; letter-spacing: -0.01em; }
+.plan { position: relative; flex: 0 0 132px; display: flex; }
+.plan .carte { flex: 1; }
+.plan .vignette { aspect-ratio: 1.1; }
+.enlever { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 44px; height: 44px; color: var(--accent); }
+.enlever .icone { width: 22px; height: 22px; padding: 2px; border-radius: 6px; background: var(--carte); }
+.teinte { flex: 0 0 60px; display: grid; justify-items: center; gap: 4px; padding: 6px 2px; border-radius: 10px; font-size: 12px; touch-action: pan-x; }
+.teinte[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--accent); }
+.laine { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--bord-fort); }
+
+.menu { padding: 0 12px 10px; }
+.temps { display: grid; gap: 6px; }
+.temps label { display: flex; align-items: center; gap: 10px; }
+.lecture { min-width: 62px; font: 600 17px var(--serif); font-variant-numeric: tabular-nums; }
+.curseur { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--accent); touch-action: none; }
+.segments { display: flex; border: 1px solid var(--trait); border-radius: 10px; overflow: hidden; }
+.segments button { flex: 1; min-width: 44px; height: 44px; font-weight: 600; background: var(--carte); }
+.segments button + button { border-left: 1px solid var(--trait); }
+.segments button[aria-pressed='true'] { background: var(--actif); color: var(--actif-texte); }
+.grille-menu { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding-top: 8px; }
+.grille-menu .bi { min-height: 62px; justify-content: flex-start; padding-top: 8px; }
+
+.varie { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; background: none; }
+.varie .vignette { margin: 0; }
+.plus { padding: 0 12px 12px; }
+.menu .grille-menu:has(> :nth-child(5)) { grid-template-columns: repeat(3, 1fr); }
+
+@media (orientation: portrait) {
+  .tiroir { max-height: var(--tiroir-max, 40%); }
+  .place { overflow: hidden auto; scrollbar-width: none; }
+  .carte .vignette { width: var(--vignette-cote, 88px); height: var(--vignette-cote, 88px); }
+  .carte .vignette.varie { overflow: hidden; }
+  .carte .varie .vignette { width: 100%; height: auto; }
+  .plan .vignette { width: 100%; height: var(--vignette-cote, 100px); aspect-ratio: auto; }
+  .carte b { font-size: 12.5px; line-height: 1.15; }
+  .etagere { padding: 4px 12px 8px; }
+  /* Onglets et menu : la croix se range au bout de leur première ligne, le titre s'efface. */
+  .tiroir:has(.avec-onglets, .menu) .tete { position: absolute; inset: 0 0 auto 0; min-height: 12px; height: 12px; padding: 0; z-index: 1; }
+  .tiroir:has(.avec-onglets, .menu) .tete h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tiroir:has(.avec-onglets, .menu) .fermer { position: absolute; right: 0; top: 9px; width: 48px; }
+  .tiroir:has(.avec-onglets, .menu) .place { padding-top: 9px; }
+  .avec-onglets .onglets { margin-right: 50px; }
+  .menu .temps label { padding-right: 44px; }
+  .menu .temps { gap: 2px; }
+  /* La date partage sa ligne avec la croix. */
+  .menu .calendrier { display: flex; align-items: center; min-height: 40px; margin: 0; padding-right: 48px; }
+  .menu { padding-bottom: 6px; }
+  .grille-menu { padding-top: 4px; }
+  .grille-menu .bi { min-height: 54px; padding-top: 5px; }
+}
+
+@media (orientation: landscape) {
+  .tiroir { width: calc(min(264px, var(--tiroir-max, 34vw)) + env(safe-area-inset-right)); height: 100%; padding-right: env(safe-area-inset-right); border-top: 0; border-left: 1px solid var(--trait); border-radius: 0; animation-name: glisser; order: 0; }
+  .prise { left: 6px; top: 50%; width: 4px; height: 26px; margin: -13px 0 0; }
+  .place { flex: 1; display: flex; flex-direction: column; }
+  .place > *, .rayon { flex: 1; min-height: 0; }
+  .avec-onglets, .rayon { display: flex; flex-direction: column; }
+  .onglets { flex: none; }
+  .onglets:has(.aimant) button:not(.bi) { min-width: 46px; padding: 0 5px; font-size: 13.5px; }
+  .etagere { flex: 1; display: grid; grid-template-columns: 1fr 1fr; align-content: start; min-height: 0; padding: 6px 10px 12px; overflow: hidden auto; touch-action: pan-y; }
+  .carte, .teinte { touch-action: pan-y; }
+  .teintes { grid-template-columns: repeat(3, 1fr); }
+  .menu { padding-inline: 6px; overflow: hidden auto; touch-action: pan-y; }
+  .temps label { flex-wrap: wrap; gap: 0 10px; }
+  .segments button { font-size: 13.5px; }
+  .curseur { flex: 1 0 100%; }
+  .grille-menu, .grille-menu.plus { grid-template-columns: repeat(3, 1fr); }
+  .grille-menu.plus { flex: none; }
+}
+/* Téléphone couché : le menu prend plus de largeur, pour tenir sans défiler. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .tiroir:has(.menu) { width: calc(min(470px, 62vw) + env(safe-area-inset-right)); }
+  .temps label { flex-wrap: nowrap; }
+  .menu .curseur { flex: 1; }
+  .menu .temps { gap: 4px; }
+  .menu .grille-menu { grid-template-columns: repeat(4, 1fr); padding-top: 4px; }
+  .menu .grille-menu .bi { min-height: 52px; padding-top: 4px; }
+}
+@media (prefers-reduced-motion: reduce) { .tiroir { animation: none; } }
+
+/* Habitudes d'une maison : trois choix par ligne, et ce que fait celui qui est pris. */
+.habitudes { display: grid; gap: 10px; padding: 0 12px 12px; }
+.habitude { display: grid; gap: 5px; }
+.habitude h3 { margin: 0; font: 600 15px var(--serif); }
+.habitude .segments button { height: auto; min-height: 44px; padding: 4px 3px; font-size: 13.5px; line-height: 1.15; }
+.habitude .sous { min-height: 15px; font-size: 12.5px; }
+@media (orientation: landscape) { .habitudes { align-content: start; padding-inline: 10px; overflow: hidden auto; } }
+
+/* « Détails » d'un meuble : une ligne par chose à savoir. */
+.ligne-meuble { display: flex; gap: 10px; align-items: baseline; margin: 0; padding: 7px 0; font-size: 14px; line-height: 1.3; }
+.ligne-meuble + .ligne-meuble { border-top: 1px solid color-mix(in srgb, var(--trait) 45%, transparent); }
+.ligne-meuble > span { flex: 0 0 104px; color: var(--encre-douce); }
+.ligne-meuble > b { font-weight: 600; }
+/* La petite carte d'une chose à récolter : une ligne et un bouton par travail. */
+.recolte { padding: 0 12px 10px; }
+.ligne-recolte { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 6px 0; }
+.ligne-recolte + .ligne-recolte { border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
+.ligne-recolte > :is(.image-res, .sans-image) { flex: none; width: 30px; height: 30px; }
+.ligne-recolte > p { flex: 1; min-width: 0; line-height: 1.25; }
+.ligne-recolte p > :is(b, .detail) { display: block; }
+.ligne-recolte .detail { color: var(--encre-douce); font-size: 13.5px; }
+.ligne-recolte[data-sorte='refusee'] .image-res { filter: grayscale(1); opacity: 0.5; }
+.ligne-recolte > .faire { flex: none; min-width: 104px; min-height: 48px; padding: 0 12px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); font-weight: 600; }
+.ligne-recolte > .faire.principal { border-color: transparent; background: var(--accent); }
+.ligne-recolte > .faire:disabled { background: none; color: color-mix(in srgb, var(--encre) 45%, transparent); }
+.jauge-recolte { display: block; height: 6px; margin-top: 5px; border-radius: 3px; background: color-mix(in srgb, var(--trait) 50%, transparent); overflow: hidden; }
+.jauge-recolte i { display: block; height: 100%; border-radius: 3px; background: #6d8f3c; }
+.recolte > .sous { padding-top: 4px; font-size: 13px; }
+/* De côté, la place manque en largeur : le bouton passe sous sa ligne. */
+@media (orientation: landscape) {
+  .recolte { overflow: hidden auto; touch-action: pan-y; }
+  .ligne-recolte { flex-wrap: wrap; gap: 6px 8px; padding: 9px 0; }
+  .ligne-recolte > p { flex-basis: calc(100% - 40px); }
+  .ligne-recolte > .faire { flex: 1 0 100%; }
+}
+/* En tête de la petite carte : où en est la chose, et ce qu'elle demande ou garde. */
+.avance-fiche { padding-bottom: 4px; }
+.avance-fiche p > span { flex: none; }
+.avance-fiche p { display: flex; justify-content: space-between; gap: 10px; line-height: 1.25; }
+.jauge-recolte.gene i { background: #c07f22; }
+.jauge-recolte.mal i { background: var(--accent); }
+.jauges-fiche { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px 14px; padding: 2px 0 6px; font-size: 13px; line-height: 1.1; }
+.jauges-fiche .jauge-recolte { margin-top: 3px; }
+.info-fiche { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 14px; line-height: 1.2; }
+.info-fiche > .image-res { width: 24px; height: 24px; }
+.info-fiche > span { flex: 1; min-width: 0; }
+.info-fiche > b { flex: none; font-size: 13px; font-weight: 600; color: var(--encre-douce); }
+.info-fiche > b.bon, .carte .bon { color: #3f6a26; }
+.info-fiche > b.manque, .carte .manque { color: var(--accent); }
+:root[data-moment='nuit'] :is(.info-fiche > b.bon, .carte .bon) { color: #a9c67c; }
+.tete-fiche:not(:empty) + div > .ligne-recolte:first-child { border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
+/* Ce que coûte une chose du tiroir, et si l'on a de quoi. */
+.carte .prix-carte { white-space: normal; letter-spacing: -0.01em; line-height: 1.15; }
+.carte .dispo { padding-top: 1px;  font-size: 11.5px; font-weight: 600; line-height: 1.2; }
+.champ-vignette { display: grid; place-items: center; background: repeating-linear-gradient(0deg, #6b4a2c 0 7px, #7d5836 7px 14px); }
+.champ-vignette .image-res { width: 70%; height: 70%; }
+/* Clair, sombre, ou selon l'heure. */
+.segments.apparence button { font-size: 14px; padding: 0 4px; line-height: 1.1; }
+.apparence button:last-child { flex: 1.35; }
+.apparence button { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.apparence .icone { flex: none; width: 19px; height: 19px; }
+@media (orientation: landscape) { .segments.apparence button { flex-direction: column; gap: 1px; height: 52px; font-size: 12.5px; padding: 0 2px; } .apparence button:last-child { flex: 1.2; } }
+
+/* La loupe des tiroirs de Construire, à gauche de la croix et de la même taille ; puis son champ, à la place des onglets. */
+.loupe { display: grid; place-items: center; width: 48px; height: 44px; margin-left: auto; }
+.loupe[hidden] { display: none; }
+.champ-recherche { display: flex; align-items: center; gap: 6px; height: 44px; margin: 0 8px; padding: 0 0 0 10px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); }
+.champ-recherche:focus-within { border-color: var(--accent); }
+.champ-recherche > .icone { flex: none; width: 18px; height: 18px; color: var(--encre-douce); }
+/* 16 px au moins : en dessous, le téléphone agrandit toute la page. */
+.champ-recherche input { flex: 1; min-width: 0; height: 42px; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: 17px system-ui, sans-serif; }
+.effacer-recherche { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -1px 0; }
+.effacer-recherche .icone { width: 16px; height: 16px; }
+.rien-recherche { margin: 0; padding: 18px 16px 22px; text-align: center; color: var(--encre-douce); }
+.trouver > .rayon { min-height: 60px; }
+.icone-vignette { display: grid; place-items: center; }
+.icone-vignette .icone { width: 46%; height: 46%; color: var(--encre-douce); }
+.cherche .bas { bottom: var(--clavier, 0px); }
+.au-clavier .outils { display: none; }
+@media (orientation: portrait) {
+  .tiroir:has(.avec-onglets, .menu) .loupe { position: absolute; right: 48px; top: 9px; }
+  .tiroir.cherchable .avec-onglets .onglets { margin-right: 98px; }
+  .trouver .champ-recherche { margin-right: 52px; }
+}
+/* Téléphone couché, clavier ouvert : il reste peu de haut. L'image passe à gauche du nom, une carte par ligne. */
+@media (orientation: landscape) {
+  .au-clavier .trouver .etagere { grid-template-columns: 1fr; gap: 4px; }
+  .au-clavier .trouver .carte { display: grid; grid-template-columns: 38px 1fr; column-gap: 10px; align-content: center; justify-items: start; min-height: 46px; padding: 3px 8px 3px 4px; text-align: left; }
+  .au-clavier .trouver .carte > .vignette { grid-row: 1 / 3; width: 38px; height: 38px; margin: 0; }
+}

@@ -1,0 +1,257 @@
+import { FINITIONS, type IdFinition } from '../../donnees/finitions';
+import { type FicheMeuble, type IdMeuble, MEUBLES } from '../../donnees/meubles';
+import { hacher } from '../alea';
+import type { ObjetScene } from '../contrat';
+import { varierDe } from '../palette';
+import { placer } from '../volume';
+import { armoire } from './armoires';
+import { bancCoussins, buche, tabouret } from './assises';
+import { baignoireBois, bassine, seau } from './bains';
+import { bureauSimple, comptoir, ecritoire, tablette } from './bureaux';
+import { baignoireMetal, bassin, cuveDrap } from './bains-nobles';
+import { bureauRiche } from './bureaux-nobles';
+import { armoireForte, bourseCuir, coffreDeBois, coffreFort, potCache, tresorRoyal } from './coffres';
+import { caveVoutee, crochetsCheminee, sechoirHerbes } from './conserves';
+import { cheminee, fourneau } from './cuissons-nobles';
+import { atrePierre, foyer } from './feux';
+import { enclume, souffletForge } from './forge';
+import { fourDouble, fourPain } from './fours';
+import { garnir } from './garnitures';
+import { litBois, paillasse } from './lits';
+import { litPlanches, litSculpte } from './lits-ouvrages';
+import { litACiel } from './lits-nobles';
+import { candelabre, lampeHuile, lustre, torchere } from './luminaires-nobles';
+import { bougie, chandelier, lanterne, torche } from './luminaires';
+import { type EtatFeu, type Dessinateur, type Plan, huitieme } from './outils';
+import { aiguiereArgent, chaudronCuivre, chemineeCalcaire, coutellerieAcier, evierGres, gardeFeu, gueridonMarbre, miroirArgent, mortierBronze, nefOr, pichetsEtain, vaisselier } from './metaux';
+import { plantePot } from './plantes';
+import { chat, chien } from './animaux';
+import { armure, balaiSeau, buste, cageOiseau, crucheBols, harpe, horloge, instrument, metierTapisserie, miroir, peauBete, portrait, tropheeChasse, vaseFleurs } from './decor';
+import { billot, planDeTravail } from './plans-de-travail';
+import { armoireEtoffes, caisse, casierVin, cellier, coffreGrain, gardeManger, huchePain, jarre, ratelierOutils, sacsGrain, saloir } from './reserves';
+import { coffre, etagere } from './rangements';
+import { meubleBas, meubleHaut } from './rangements-nobles';
+import { banc, chaise } from './sieges';
+import { souche, tableBois } from './tables';
+import { chaiseHautDossier, siegeRembourre, trone } from './sieges-nobles';
+import { tableBanquet, tableRiche, tableRonde } from './tables-nobles';
+import { tableCiree, treteaux } from './tables-ouvrages';
+import { tapis } from './tapis';
+import { baquet, tonneau } from './tonnellerie';
+import { panier } from './vannerie';
+
+/** Registre : une fonction de dessin par fiche du catalogue (TypeScript signale les oublis). */
+const DESSINS: Record<IdMeuble, Dessinateur> = {
+  paillasse,
+  lit_bois: litBois,
+  coffre,
+  etagere,
+  foyer,
+  atre_pierre: atrePierre,
+  souche,
+  table_bois: tableBois,
+  chaise,
+  bougie,
+  lanterne,
+  tapis,
+  tonneau,
+  banc,
+  baquet,
+  plante_pot: plantePot,
+  lit_planches: litPlanches,
+  lit_sculpte: litSculpte,
+  panier,
+  armoire,
+  four_pain: fourPain,
+  four_double: fourDouble,
+  treteaux,
+  table_ciree: tableCiree,
+  buche,
+  tabouret,
+  banc_coussins: bancCoussins,
+  tablette,
+  ecritoire,
+  bureau_simple: bureauSimple,
+  comptoir,
+  seau,
+  bassine,
+  baignoire_bois: baignoireBois,
+  torche,
+  chandelier,
+  // Niveaux 5 à 9 : une fiche = une forme de base, enrichie par la finition de la fiche.
+  lit_colonnes: litACiel,
+  lit_rideaux: litACiel,
+  lit_courtines: litACiel,
+  baldaquin: litACiel,
+  baldaquin_dore: litACiel,
+  buffet: meubleBas,
+  commode: meubleBas,
+  cabinet_tiroirs: meubleHaut,
+  armoire_marquetee: meubleHaut,
+  armoire_joyaux: meubleHaut,
+  fourneau_brique: fourneau,
+  cuisiniere_pierre: fourneau,
+  cheminee_tournebroche: cheminee,
+  grande_cheminee: cheminee,
+  cuisine_marbre: fourneau,
+  table_ronde: tableRonde,
+  table_sculptee: tableRiche,
+  table_marquetee: tableRiche,
+  table_marbre: tableRiche,
+  table_banquet: tableBanquet,
+  chaise_haut_dossier: chaiseHautDossier,
+  fauteuil: siegeRembourre,
+  canape: siegeRembourre,
+  fauteuil_brode: siegeRembourre,
+  trone,
+  bureau_casiers: bureauRiche,
+  secretaire: bureauRiche,
+  table_ecriture: bureauRiche,
+  bureau_marbre: bureauRiche,
+  cabinet_royal: bureauRiche,
+  cuve_drap: cuveDrap,
+  baignoire_cuivre: baignoireMetal,
+  baignoire_etain: baignoireMetal,
+  bain_pierre: bassin,
+  bassin_marbre: bassin,
+  lampe_huile: lampeHuile,
+  candelabre,
+  torchere,
+  lustre,
+  lustre_diamants: lustre,
+  // Trésor et réserves.
+  pot_cache: potCache,
+  bourse_cuir: bourseCuir,
+  cassette: coffreDeBois,
+  coffre_serrure: coffreDeBois,
+  coffre_cloute: coffreDeBois,
+  coffre_fort: coffreFort,
+  coffre_fort_scelle: coffreFort,
+  armoire_forte: armoireForte,
+  tresor_royal: tresorRoyal,
+  sacs_grain: sacsGrain,
+  jarre,
+  caisse,
+  huche_pain: huchePain,
+  saloir,
+  ratelier_outils: ratelierOutils,
+  garde_manger: gardeManger,
+  casier_vin: casierVin,
+  coffre_grain: coffreGrain,
+  cellier,
+  armoire_etoffes: armoireEtoffes,
+  sechoir_herbes: sechoirHerbes,
+  crochets_cheminee: crochetsCheminee,
+  cave_voutee: caveVoutee,
+  // Plans de travail.
+  billot,
+  table_cuisine: planDeTravail,
+  etabli_cuisine: planDeTravail,
+  comptoir_cuisine: planDeTravail,
+  plan_carrele: planDeTravail,
+  pierre_eau: planDeTravail,
+  comptoir_patissier: planDeTravail,
+  comptoir_marbre: planDeTravail,
+  office_royal: planDeTravail,
+  // Décor.
+  balai_seau: balaiSeau,
+  cruche_bols: crucheBols,
+  chat,
+  chien,
+  peau_bete: peauBete,
+  vase_fleurs: vaseFleurs,
+  trophee_chasse: tropheeChasse,
+  cage_oiseau: cageOiseau,
+  instrument,
+  miroir,
+  metier_tapisserie: metierTapisserie,
+  horloge,
+  portrait,
+  armure,
+  buste,
+  harpe,
+  // Métaux et belles pierres.
+  garde_feu: gardeFeu,
+  chaudron_cuivre: chaudronCuivre,
+  mortier_bronze: mortierBronze,
+  pichets_etain: pichetsEtain,
+  vaisselier_etain: vaisselier,
+  evier_gres: evierGres,
+  coutellerie_acier: coutellerieAcier,
+  miroir_argent: miroirArgent,
+  gueridon_marbre: gueridonMarbre,
+  cheminee_calcaire: chemineeCalcaire,
+  aiguiere_argent: aiguiereArgent,
+  nef_or: nefOr,
+  enclume,
+  soufflet_forge: souffletForge,
+};
+
+export interface OptionsMeuble {
+  graine?: number;
+  /** 0, 1 ou 2 : modèle visuel (même taille, même prix). Hors limites : on reboucle. */
+  modele?: number;
+  /** Taille libre, pour les tapis seulement. */
+  l?: number;
+  h?: number;
+  /** Couleur principale : couverture, tapis, nappe, ou bois quand il n'y a pas de tissu. */
+  teinte?: string;
+  /** Objet mural qui a perdu son mur (trophée, torche sur support) : posé à plat par terre, éteint. Sans effet sur les autres meubles. */
+  decroche?: boolean;
+  /**
+   * Meubles de cuisson seulement : le feu ne brûle pas, ni de jour ni de nuit, et n'éclaire pas. `garni` : bûches prêtes ;
+   * `vide` : cendres froides. Absent : il brûle, sauf si `env.eteint`.
+   */
+  feu?: EtatFeu;
+  /** Réserves (catégorie `reserve`) seulement : part remplie, de 0 (vide) à 1, dessinée par huitièmes. Absent = plein, comme avant. */
+  plein?: number;
+  /**
+   * Finition offerte à ce meuble ; par défaut celle de sa fiche. Elle embellit le bâti, ou, sur les meubles de pierre et de
+   * métal (`amelioration: 'garniture'`), ajoute des accessoires si elle est plus riche que celle de la fiche.
+   * Sans effet sur les dessins des niveaux 1 à 4.
+   */
+  finition?: IdFinition;
+  /** Garniture imposée, de 0 à 4, pour les fiches `amelioration: 'garniture'` ; à défaut, déduite de la finition offerte. */
+  garniture?: number;
+}
+
+function preparer(fiche: FicheMeuble, o: OptionsMeuble): Plan {
+  const graine = o.graine ?? 1;
+  const n = fiche.modeles.length;
+  const libre = fiche.id === 'tapis';
+  const tirage = (k: number): number => hacher(graine, k, 771);
+  const origine = FINITIONS[fiche.finition ?? 'brut'];
+  const offerte = FINITIONS[o.finition ?? fiche.finition ?? 'brut'];
+  const garnie = fiche.amelioration === 'garniture';
+  return {
+    fiche,
+    l: (libre && o.l) || fiche.l,
+    h: (libre && o.h) || fiche.h,
+    graine,
+    modele: (((Math.trunc(o.modele ?? 0) || 0) % n) + n) % n,
+    teinte: o.teinte,
+    decroche: o.decroche,
+    feu: fiche.categorie === 'cuisson' ? o.feu : undefined,
+    ...(fiche.categorie === 'reserve' && o.plein !== undefined && { plein: huitieme(o.plein) }),
+    finition: origine,
+    bati: garnie || fiche.finitionVisible === false || !o.finition ? origine : offerte,
+    // Sculpté, marqueté, doré, serti : crans 1 à 4.
+    garniture: garnie ? Math.max(0, Math.min(4, Math.round(o.garniture ?? (offerte.niveau > origine.niveau ? offerte.niveau - 5 : 0)))) : 0,
+    usure: 0.15 + 0.7 * tirage(0),
+    tirage,
+    nuance: (couleur, k, force = 0.1) => varierDe(couleur, tirage(k + 100), tirage(k + 200), force),
+  };
+}
+
+/**
+ * Dessine un meuble du catalogue, déjà placé. Origine au centre, `angle` en radians.
+ * Le dos (tête de lit, dossier, fond d'âtre ou d'étagère) est le bord y négatif.
+ */
+export function creerMeuble(type: string, x: number, y: number, angle: number, options: OptionsMeuble = {}): ObjetScene[] {
+  const fiche = MEUBLES[type];
+  if (!fiche) throw new Error(`Meuble inconnu : ${type}`);
+  const p = preparer(fiche, options);
+  const objets = garnir(DESSINS[type as IdMeuble](p), p);
+  if (p.feu) for (const o of objets) delete o.lumieres;
+  return objets.map((o) => placer(o, x, y, angle));
+}

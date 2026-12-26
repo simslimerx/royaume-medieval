@@ -1,0 +1,186 @@
+import type { Vec } from '../rendu/contrat';
+import { estAMoi } from '../modele';
+import { estBuisson, sauvagesPres } from '../modele/monde';
+import type { Activite, Avis, Consigne, Ordre, Personne } from './contrat';
+import { placeDuClient } from './commerce';
+import { consigneDe, lacher, lecture } from './avis';
+import { babillardDe, embaucher } from './embauche';
+import { SOMMEIL } from './donnees/besoins';
+import { beteDeTrait } from './attelage';
+import { outilLibre } from './outils';
+import { TRAVAUX } from './donnees/travaux';
+import { VOIX } from './donnees/vocations';
+import { voieLibre } from './grille';
+import { type Monde, RIEN, grille, quantite } from './monde';
+import { phraseSansPlace, placePour, stockDe } from './stocks';
+import { type Designation, ajouterTache, preparer } from './designation';
+import { type Travail, choisirTravail, estInaccessible, estTransport, horsSaison, lePlusUtile, outilDe, raisonBlocage, repondA, reservePour, tousLesTravaux, travailDe, TOUT_RANGER, tasARanger } from './travaux';
+
+/**
+ * Entendre et suivre les ordres. La hiérarchie de chacun :
+ * besoins vitaux, ordre direct, ordres permanents, babillard, tâches désignées, vocation.
+ * Un besoin interrompt un ordre sans l'oublier : on y revient ensuite.
+ */
+
+/** Peut-on s'entendre d'un point à l'autre ? Moins loin à travers un mur ou une porte. */
+export function sEntendent(m: Monde, a: Vec, b: Vec): boolean {
+  const d = Math.hypot(a.x - b.x, a.y - b.y);
+  return d <= VOIX.portee * VOIX.mur || (d <= VOIX.portee && voieLibre(grille(m), a, b));
+}
+/** Celui qui a donné l'ordre se fait-il entendre ? On s'entend toujours soi-même. */
+export function entend(m: Monde, p: Personne, donnePar: string): boolean {
+  const de = m.sim.personnes.find((q) => q.id === donnePar);
+  return !de || de.id === p.id || sEntendent(m, de, p);
+}
+export const enAttente = (p: Personne): boolean => p.consignesEnAttente !== undefined || p.ordres.some((o) => !o.transmis);
+
+/** Les ordres en attente parviennent à qui peut les entendre. */
+export function transmettre(m: Monde, p: Personne): Personne {
+  if (!enAttente(p)) return p;
+  let ordres = p.ordres;
+  for (const o of p.ordres) {
+    if (o.transmis || !entend(m, p, o.donnePar)) continue;
+    const { remplace, ...recu } = o;
+    const i = ordres.indexOf(o);
+    ordres = [...(remplace ? [] : ordres.slice(0, i)), { ...recu, transmis: true }, ...ordres.slice(i + 1)];
+  }
+  const q = ordres === p.ordres ? p : { ...p, ordres };
+  if (!q.consignesEnAttente || !entend(m, p, q.consignesEnAttente.donnePar)) return q;
+  const { consignesEnAttente, ...reste } = q;
+  return { ...reste, consignes: consignesEnAttente.liste };
+}
+export const ordreActif = (p: Personne): Ordre | undefined => p.ordres.find((o) => o.transmis);
+
+/** Où en est cet ordre : une occupation à prendre, `fini`, ou la phrase qui dit pourquoi il est impossible. */
+export function etapeOrdre(m: Monde, p: Personne, o: Ordre, manger: () => Activite | null, dormir: () => Activite): Activite | 'fini' | { raison: string } {
+  const suivi = p.activite.ordre === o.id;
+  switch (o.genre) {
+    case 'aller': return suivi ? p.activite : { genre: 'se_deplacer', etape: 'aller', lieu: { ...o.lieu!, portee: 0.75 }, ordre: o.id };
+    case 'prevenir': {
+      const q = m.sim.personnes.find((x) => x.id === o.personneId);
+      if (q?.etal) {
+        // Le marchand : on s'arrête devant sa toile.
+        const but = placeDuClient(q);
+        if (q.etal.etape !== 'tenir' || Math.hypot(p.x - but.x, p.y - but.y) <= but.portee + 0.3) return 'fini';
+        return suivi ? p.activite : { genre: 'se_deplacer', etape: 'aller', lieu: but, ordre: o.id };
+      }
+      if (!q || (!enAttente(q) && !q.venue && !q.etal) || (sEntendent(m, p, q) && ((!q.venue && !q.etal) || Math.hypot(p.x - q.x, p.y - q.y) < 5))) {
+        const faute = o.embauche && q?.venue && q.venue.etape !== 'repartir' ? embaucher(m, q, o.embauche.salaire) : null;
+        return faute ? { raison: faute } : 'fini';
+      }
+      // Celui qu'on cherche bouge aussi : on change de but quand il s'est trop éloigné.
+      const but = p.activite.lieu;
+      return suivi && but && Math.hypot(but.x - q.x, but.y - q.y) < 6 ? p.activite : { genre: 'se_deplacer', etape: 'aller', lieu: { x: q.x, y: q.y, portee: 3 }, ordre: o.id };
+    }
+    case 'travailler': {
+      if (o.quoi) {
+        if (suivi && p.activite.genre === 'conduire') return p.activite;
+        const b = beteDeTrait(m, p, o.quoi, o.charrette, o.lieu);
+        return 'raison' in b ? b : { genre: 'conduire', etape: 'aller', quoi: o.quoi, ...(o.lieu && { lieu: { ...o.lieu, portee: 1 } }), ...(o.vers !== undefined && { vers: o.vers }), attele: { ...b, avec: 'charrette' }, ordre: o.id };
+      }
+      if (o.cle === TOUT_RANGER) {
+        if (suivi && p.activite.genre === 'porter') return p.activite;
+        const tas = tasARanger(m, p);
+        return tas ? { ...debuter(tas), ordre: o.id } : 'fini';
+      }
+      const id = o.cle!.slice(2);
+      const parcelle = o.cle![0] === 'p' ? m.sim.parcelles.find((x) => x.id === id) : undefined;
+      if (o.cle![0] === 'p' && parcelle?.phase !== o.phase) return 'fini';
+      const t = travailDe(m, o.cle) ?? (parcelle ? travailDe(m, `s:${id}`) : o.cle![0] === 'c' ? travailDe(m, `a:${id}`) : null);
+      // La saison est passée depuis qu'on l'a demandé : l'ordre s'oublie, sans reproche.
+      if (!t || (t.genre === 'glaner' && horsSaison(m, id))) return 'fini';
+      if (suivi && p.activite.cle === t.cle) return p.activite;
+      const raison = raisonBlocage(m, t, p.id);
+      return raison ? { raison } : { ...debuter(t), ordre: o.id };
+    }
+    case 'porter': {
+      if (suivi && p.activite.genre === 'porter') return p.activite;
+      const r = o.ressource!;
+      const main = quantite(p.porte, r);
+      const de = stockDe(m, o.de);
+      if (main <= RIEN && (!de || quantite(de.contenu, r) <= RIEN)) return 'fini';
+      const choisi = stockDe(m, o.vers);
+      const vers = o.vers === undefined ? reservePour(m, r, main || quantite(de!.contenu, r), p) : choisi && placePour(m.etat, choisi, r) > 0.01 ? choisi : null;
+      if (!vers) return { raison: o.vers !== undefined ? 'Il n’y a plus de place là où tu voulais porter cela.' : phraseSansPlace(m.etat, m.sim.stocks, r) };
+      if (vers.id === de?.id && main <= RIEN) return 'fini';
+      return { genre: 'porter', etape: main > RIEN ? 'livrer' : 'aller', de: o.de!, vers: vers.id, ressource: r, ordre: o.id };
+    }
+    case 'manger': {
+      if (o.entame) return suivi && p.activite.genre === 'manger' ? p.activite : 'fini';
+      if (p.besoins.faim < 0.05) return 'fini';
+      const a = manger();
+      return a ? { ...a, ordre: o.id } : { raison: 'Il n’y a rien à manger.' };
+    }
+    case 'dormir':
+      if (o.entame) return suivi && p.activite.genre === 'dormir' ? p.activite : 'fini';
+      return p.besoins.sommeil < SOMMEIL.eveil ? { raison: 'Pas besoin de dormir maintenant.' } : { ...dormir(), ordre: o.id };
+  }
+}
+/** L'occupation par laquelle commence un travail. */
+export const debuter = (t: Travail): Activite =>
+  t.genre === 'poser'
+    ? { genre: 'porter', etape: 'aller', cle: t.cle }
+    : t.transport
+    ? { genre: 'porter', etape: 'aller', cle: t.cle, de: t.transport.de, vers: t.transport.vers, ressource: t.transport.ressource }
+    : { genre: estTransport(t.genre) ? 'oisif' : 'travailler', etape: 'aller', cle: t.cle };
+
+/** Le travail que demandent les ordres permanents : la première consigne qui a quelque chose de faisable. */
+export function travailPermanent(m: Monde, p: Personne): Travail | null {
+  for (const c of p.consignes) {
+    const t = lePlusUtile(m, p, (x) => repondA(x, c)) ?? choisirDansLaZone(m, p, c);
+    if (t) return t;
+  }
+  return null;
+}
+const travailDAvis = (m: Monde, p: Personne, a: Avis): Travail | null => {
+  const c = consigneDe(m, a);
+  return lePlusUtile(m, p, (x) => repondA(x, c)) ?? choisirDansLaZone(m, p, c);
+};
+/** Pour ses gens qui n'ont plus d'ordre à suivre : l'avis qu'ils ont pris, sinon aller en lire un au babillard le plus proche. */
+export function travailAffiche(m: Monde, p: Personne): Travail | null {
+  if (p.statut !== 'solde' || !m.sim.avis?.length) return null;
+  const mien = m.sim.avis.find((a) => a.etat === 'affiche' && a.pris.includes(p.id));
+  if (mien) {
+    const t = travailDAvis(m, p, mien);
+    if (t) return t;
+    const c = consigneDe(m, mien);
+    // Sans outil libre, le travail n'est pas fini : il attend.
+    const outil = m.sim.outils ? outilLibre(m, p, c.travaux) : !c.travaux.some((g) => TRAVAUX[g].outil) || outilDe(m, p) !== null;
+    lacher(m, p, mien, outil && !tousLesTravaux(m).some((x) => repondA(x, c)));
+  }
+  const la = babillardDe(m.etat, p);
+  if (!la) return null;
+  const libres = m.sim.avis.filter((a) => a.babillardId === la.id && a.etat === 'affiche' && a.pris.length < a.bras && (a.metier === undefined || p.metiers[a.metier] !== undefined));
+  for (const a of [...libres].sort((x, y) => y.priorite - x.priorite)) {
+    // On regarde seulement s'il y a à faire : rien n'est désigné avant qu'il ait lu la feuille.
+    const n = m.sim.taches.length;
+    const t = travailDAvis(m, p, a);
+    if (m.sim.taches.length > n) m.sim.taches.pop();
+    if (t) return lecture(m, a.id);
+  }
+  return null;
+}
+/** Hors des ordres directs : ordres permanents, puis babillard, puis tâches désignées. */
+export const prochainTravail = (m: Monde, p: Personne): Travail | null => travailPermanent(m, p) ?? travailAffiche(m, p) ?? choisirTravail(m, p);
+const SORTES = { abattre: 'arbre', enlever_rocher: 'rocher', debroussailler: 'buisson' } as const;
+/** « Coupe du bois ici chaque jour » : rien n'est désigné dans la zone, on y désigne soi-même le plus proche. */
+function choisirDansLaZone(m: Monde, p: Personne, c: Consigne): Travail | null {
+  const { zone } = c;
+  if (!zone) return null;
+  const { x, y, rayon } = zone;
+  for (const genre of ['abattre', 'enlever_rocher', 'debroussailler'] as const) {
+    if (!c.travaux.includes(genre)) continue;
+    const loin = (s: Vec): number => Math.hypot(s.x - p.x, s.y - p.y);
+    const s = sauvagesPres(m.etat, { x0: x - rayon, y0: y - rayon, x1: x + rayon, y1: y + rayon }, 0)
+      .filter((q) => q.sorte === SORTES[genre] && (genre !== 'debroussailler' || estBuisson(q)) && Math.hypot(q.x - x, q.y - y) <= rayon && estAMoi(m.etat, q.x, q.y) && !m.sim.taches.some((t) => t.sauvageId === q.id))
+      .sort((a, b) => loin(a) - loin(b))[0];
+    const n = s && preparer(m.etat, { genre, sauvageId: s.id } as Designation);
+    if (!n || 'raison' in n) continue;
+    // D'abord vérifier que c'est faisable, sans quoi on désignerait toute la forêt.
+    const cle = `t:${ajouterTache(m, n, 2)}`;
+    const t = travailDe(m, cle)!;
+    if (!estInaccessible(m, cle) && !raisonBlocage(m, t, p.id)) return t;
+    m.sim.taches.pop();
+  }
+  return null;
+}

@@ -1,0 +1,162 @@
+import * as S from '../../simulation';
+import { noterIncident } from './incidents';
+
+/**
+ * La simulation, vue par l'interface. Tout s'importe d'ici plutôt que de `../../simulation` : une lecture qui échoue laisse sa rubrique vide
+ * et se note au diagnostic, un ordre qui échoue se refuse avec une phrase. Rien de tout cela ne doit fermer le pays du joueur.
+ */
+export * from '../../simulation';
+
+let fautes = 0;
+/** Lectures et ordres ratés depuis l'ouverture de la page. */
+export const lecturesRatees = (): number => fautes;
+const dites = new Set<string>();
+function noter(nom: string, e: unknown): void {
+  fautes++;
+  const texte = `${nom} : ${String(e)}`;
+  noterIncident(texte);
+  if (dites.has(texte)) return;
+  dites.add(texte);
+  console.error('Lecture impossible', nom, e);
+}
+/** La même fonction, qui rend `vide` si elle échoue. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function sure<F extends (...a: any[]) => unknown>(nom: string, f: F, vide: NoInfer<ReturnType<F>>): F {
+  return ((...a: Parameters<F>) => {
+    try {
+      return f(...a);
+    } catch (e) {
+      noter(nom, e);
+      return vide;
+    }
+  }) as F;
+}
+const REFUS = { ok: false as const, raison: 'Cela n’a pas marché. Essaie autrement, ou un peu plus tard.' };
+
+// ───────────── Lectures ─────────────
+const VIDES: ReturnType<typeof S.eauxCreusees> = { canaux: [], fosses: [], remblais: [], enCours: [], front: [] };
+export const casesProtegees = sure('casesProtegees', S.casesProtegees, []);
+export const alertes = sure('alertes', S.alertes, []);
+export const alternatives = sure('alternatives', S.alternatives, []);
+export const gens = sure('gens', S.gens, []);
+export const champs = sure('champs', S.champs, []);
+export const chantiers = sure('chantiers', S.chantiers, []);
+export const stocks = sure('stocks', S.stocks, []);
+export const feux = sure('feux', S.feux, []);
+export const lettres = sure('lettres', S.lettres, []);
+export const tachesMarquees = sure('tachesMarquees', S.tachesMarquees, []);
+export const actionsSur = sure('actionsSur', S.actionsSur, []);
+export const manqueEnTout = sure('manqueEnTout', S.manqueEnTout, []);
+export const inventaire = sure('inventaire', S.inventaire, {});
+export const disponible = sure('disponible', S.disponible, {});
+export const pieces = sure('pieces', S.pieces, 0);
+export const joursDeNourriture = sure('joursDeNourriture', S.joursDeNourriture, 0);
+export const nourritureApres = sure('nourritureApres', S.nourritureApres, 0);
+export const champsSous = sure('champsSous', S.champsSous, 0);
+export const aFaireDans = sure('aFaireDans', S.aFaireDans, 0);
+export const ceQuOnDoit = sure('ceQuOnDoit', S.ceQuOnDoit, 0);
+export const richesseDe = sure('richesseDe', S.richesseDe, 0);
+export const attrait = sure('attrait', S.attrait, null);
+export const lireCommerce = sure('lireCommerce', S.lireCommerce, null);
+export const devisChantier = sure('devisChantier', S.devisChantier, null);
+export const etapeMaison = sure('etapeMaison', S.etapeMaison, null);
+export const chantierDe = sure('chantierDe', S.chantierDe, null);
+export const stockDeLObjet = sure('stockDeLObjet', S.stockDeLObjet, null);
+export const ouvrageDuJoueur = sure('ouvrageDuJoueur', S.ouvrageDuJoueur, null);
+export const soucheSous = sure('soucheSous', S.soucheSous, null);
+export const avisJoueur = sure('avisJoueur', S.avisJoueur, null);
+export const destination = sure('destination', S.destination, null);
+export const babillard = sure('babillard', S.babillard, { avis: [], aClouer: 0 });
+export const faisable = sure('faisable', S.faisable, { possible: true });
+export const peutDeplacerMaison = sure('peutDeplacerMaison', S.peutDeplacerMaison, { possible: true });
+export const trierChamp = sure('trierChamp', S.trierChamp, { bonnes: [], refusees: [], valide: false, jours: 0, graines: 0 });
+export const devisAchat = sure('devisAchat', S.devisAchat, { acceptees: [], refusees: [], offerts: 0, resteDuBon: 0, pieces: 0, assez: false });
+export const estFait = sure('estFait', S.estFait, true);
+export const estCouverte = sure('estCouverte', S.estCouverte, true);
+
+export const cultures = sure('cultures', S.cultures, []);
+export const cultureConseillee = sure('cultureConseillee', S.cultureConseillee, { culture: 'legumes', phrase: '' });
+export const derniereCulture = sure('derniereCulture', S.derniereCulture, 'legumes');
+export const perteSiChange = sure('perteSiChange', S.perteSiChange, null);
+export const recettes = sure('recettes', S.recettes, []);
+export const cuisineDuJour = sure('cuisineDuJour', S.cuisineDuJour, null);
+export const repasDe = sure('repasDe', S.repasDe, null);
+export const secheresse = sure('secheresse', S.secheresse, null);
+export const reserves = sure('reserves', S.reserves, []);
+export const reserveDe = sure('reserveDe', S.reserveDe, null);
+export const seGate = sure('seGate', S.seGate, []);
+export const fournee = sure('fournee', S.fournee, null);
+export const peche = sure('peche', S.peche, null);
+export const collets = sure('collets', S.collets, []);
+export const outils = sure('outils', S.outils, null);
+export const trousse = sure('trousse', S.trousse, []);
+export const tailleOutil = sure('tailleOutil', S.tailleOutil, null);
+export const lecons = sure('lecons', S.lecons, []);
+export const etatToit = sure('etatToit', S.etatToit, null);
+export const aReparer = sure('aReparer', S.aReparer, []);
+export const tempete = sure('tempete', S.tempete, null);
+export const feuDeToit = sure('feuDeToit', S.feuDeToit, null);
+export const eauxCreusees = sure('eauxCreusees', S.eauxCreusees, VIDES);
+export const creuseSous = sure('creuseSous', S.creuseSous, []);
+export const terrassements = sure('terrassements', S.terrassements, []);
+export const deblais = sure('deblais', S.deblais, 0);
+export const devisTerrassement = sure('devisTerrassement', S.devisTerrassement, { bonnes: [], refusees: [], aAcheter: [], valide: false, heures: 0, jours: 0, deblais: { donne: 0, prend: 0, reserve: 0, manque: 0 }, enEau: 0, champ: 0, chemin: 0 });
+export const attelage = sure('attelage', S.attelage, null);
+export const demandesBete = sure('demandesBete', S.demandesBete, []);
+export const roche = sure('roche', S.roche, null);
+export const filons = sure('filons', S.filons, []);
+export const actionsRoche = sure('actionsRoche', S.actionsRoche, []);
+export const culturesActives = sure('culturesActives', S.culturesActives, false);
+
+// ───────────── Ordres ─────────────
+export const ordonner = sure('ordonner', S.ordonner, REFUS);
+export const annulerOrdres = sure('annulerOrdres', S.annulerOrdres, REFUS);
+export const annulerTache = sure('annulerTache', S.annulerTache, REFUS);
+export const allerA = sure('allerA', S.allerA, REFUS);
+export const arreterJoueur = sure('arreterJoueur', S.arreterJoueur, REFUS);
+export const creerChamp = sure('creerChamp', S.creerChamp, REFUS);
+export const changerCulture = sure('changerCulture', S.changerCulture, REFUS);
+export const supprimerChamp = sure('supprimerChamp', S.supprimerChamp, REFUS);
+export const designer = sure('designer', S.designer, REFUS);
+export const designerZone = sure('designerZone', S.designerZone, REFUS);
+export const ameliorer = sure('ameliorer', S.ameliorer, REFUS);
+export const rangerMeuble = sure('rangerMeuble', S.rangerMeuble, REFUS);
+export const prioriser = sure('prioriser', S.prioriser, REFUS);
+export const choisirAlternative = sure('choisirAlternative', S.choisirAlternative, REFUS);
+export const engager = sure('engager', S.engager, REFUS);
+export const payer = sure('payer', S.payer, REFUS);
+export const reglerSalaire = sure('reglerSalaire', S.reglerSalaire, REFUS);
+export const renvoyer = sure('renvoyer', S.renvoyer, REFUS);
+export const donnerConsignes = sure('donnerConsignes', S.donnerConsignes, REFUS);
+export const reglerAutonomie = sure('reglerAutonomie', S.reglerAutonomie, REFUS);
+export const preparerAvis = sure('preparerAvis', S.preparerAvis, REFUS);
+export const retirerAvis = sure('retirerAvis', S.retirerAvis, REFUS);
+export const nommerIntendant = sure('nommerIntendant', S.nommerIntendant, REFUS);
+export const echanger = sure('echanger', S.echanger, REFUS);
+export const acheterTerrain = sure('acheterTerrain', S.acheterTerrain, REFUS);
+export const activerPeche = sure('activerPeche', S.activerPeche, REFUS);
+export const activerOutils = sure('activerOutils', S.activerOutils, REFUS);
+export const activerUsure = sure('activerUsure', S.activerUsure, REFUS);
+export const taillerOutilDeBois = sure('taillerOutilDeBois', S.taillerOutilDeBois, REFUS);
+export const commanderOutil = sure('commanderOutil', S.commanderOutil, REFUS);
+export const annulerCommandeOutil = sure('annulerCommandeOutil', S.annulerCommandeOutil, REFUS);
+export const prendreLecon = sure('prendreLecon', S.prendreLecon, REFUS);
+export const activerTerrassement = sure('activerTerrassement', S.activerTerrassement, REFUS);
+export const terrasser = sure('terrasser', S.terrasser, REFUS);
+export const annulerTerrassement = sure('annulerTerrassement', S.annulerTerrassement, REFUS);
+export const effacerTerrassement = sure('effacerTerrassement', S.effacerTerrassement, REFUS);
+export const ponterCanal = sure('ponterCanal', S.ponterCanal, REFUS);
+export const activerAttelage = sure('activerAttelage', S.activerAttelage, REFUS);
+export const acheterBete = sure('acheterBete', S.acheterBete, REFUS);
+export const acheterCharrette = sure('acheterCharrette', S.acheterCharrette, REFUS);
+export const fabriquerEquipement = sure('fabriquerEquipement', S.fabriquerEquipement, REFUS);
+export const placerPiquet = sure('placerPiquet', S.placerPiquet, REFUS);
+export const reglerAttelage = sure('reglerAttelage', S.reglerAttelage, REFUS);
+export const activerMontagne = sure('activerMontagne', S.activerMontagne, REFUS);
+export const creuser = sure('creuser', S.creuser, REFUS);
+export const annulerCreusement = sure('annulerCreusement', S.annulerCreusement, REFUS);
+export const meublerDemeure = sure('meublerDemeure', S.meublerDemeure, REFUS);
+export const reglerTaille = sure('reglerTaille', S.reglerTaille, REFUS);
+export const activerCultures = sure('activerCultures', S.activerCultures, REFUS);
+export const imposerPlat = sure('imposerPlat', S.imposerPlat, REFUS);
+export const nommerCuisinier = sure('nommerCuisinier', S.nommerCuisinier, REFUS);

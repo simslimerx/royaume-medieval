@@ -1,0 +1,229 @@
+/* Partie sur la carte : calendrier, pinceau du terrain, repères, mini-carte ; et l'écran de départ. */
+.moment { display: grid; line-height: 1.12; text-align: left; }
+.moment .date { font: 600 10.5px/1.2 system-ui, sans-serif; letter-spacing: -0.015em; }
+.moment .annee { display: none; }
+.heure:has(.moment) { gap: 5px; padding: 0 5px 0 7px; }
+.heure:has(.moment) .cadran { width: 17px; height: 17px; }
+.heure:has(.moment) .aiguille { height: 5.5px; }
+.calendrier { font: 600 16px var(--serif); padding-top: 4px; }
+@media (orientation: portrait) { .calendrier { padding-right: 44px; } }
+@media (min-width: 760px) { .moment .annee { display: inline; } .moment .date { font-size: 11.5px; } }
+.consigne.refus { background: color-mix(in srgb, var(--accent) 94%, transparent); color: #fff6e0; }
+:root[data-moment='nuit'] .consigne.refus { color: #1c1410; }
+
+/* Le tiroir Carte : le pays d'un côté, ce qui aide à s'y retrouver de l'autre. */
+.carte-pays { display: grid; grid-template-columns: auto 1fr; gap: 10px; padding: 0 10px 10px; min-height: 0; }
+.pays { display: block; width: min(calc(var(--tiroir-max, 260px) - 58px), 56vw); aspect-ratio: 1; border-radius: 8px; border: 1px solid var(--bord-fort); cursor: pointer; touch-action: manipulation; }
+.cote { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.cote > .bi { flex: none; flex-direction: row; gap: 8px; min-height: 46px; background: var(--carte); border: 1px solid var(--trait); }
+.cote > .bi span { font-size: 14px; font-weight: 600; }
+.liste { flex: 1; min-height: 0; padding: 4px 0 0; overflow: hidden auto; }
+.liste, .liste * { touch-action: pan-y; }
+.ligne-lieu { display: grid; grid-template-columns: 22px 1fr; align-items: center; gap: 0 6px; width: 100%; min-height: 46px; padding: 3px 0; border-top: 1px solid var(--trait); text-align: left; font-size: 14px; line-height: 1.2; }
+.ligne-lieu:first-child { border-top: 0; }
+.ligne-lieu .icone { grid-row: span 2; width: 20px; height: 20px; color: var(--accent); }
+@media (orientation: portrait) { .carte-pays { height: calc(var(--tiroir-max, 260px) - 46px); } }
+@media (orientation: landscape) {
+  .carte-pays { display: flex; flex-direction: column; overflow: hidden auto; touch-action: pan-y; }
+  .pays { flex: none; width: min(100%, calc(100dvh - 150px)); margin: 0 auto; }
+  .cote { flex: none; }
+  .liste { overflow: visible; }
+}
+
+/* Mesure de la fluidité : petite, en bas, hors du chemin du doigt. */
+.fluidite { position: absolute; left: 8px; bottom: calc(var(--bas, 68px) + 1px); display: flex; align-items: center; min-width: 58px; height: 44px; }
+.pastille-fluidite { display: flex; gap: 8px; align-items: center; justify-content: center; min-width: 58px; height: 26px; padding: 0 9px; border-radius: 8px; background: rgb(31 22 20 / 0.84); color: #efe0bb; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fluidite b { font-size: 13px; }
+.fluidite[data-mot='Fluide'] b { color: #a9d67c; }
+.fluidite[data-mot='Correct'] b { color: #f0c04a; }
+.fluidite[data-mot='Saccadé'] b { color: #ff9a80; }
+@media (orientation: landscape) { .fluidite { bottom: 1px; } }
+
+/* Écran de départ. */
+.entree.taille[aria-pressed='true'] { border: 2px solid var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.creer { font-size: 17px; min-height: 54px; }
+.creer:disabled { background: color-mix(in srgb, var(--accent) 35%, var(--fond)); cursor: default; }
+.avis-accueil { max-width: 860px; margin: 12px auto 0; padding: 10px 16px; border-radius: 10px; background: var(--actif); color: var(--actif-texte); }
+.pays-garde { position: relative; display: grid; }
+.pays-garde .entree { padding-right: 62px; }
+.options { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 48px; height: 48px; border-radius: 10px; color: var(--encre-douce); }
+.options .icone { transform: rotate(90deg); }
+.nom-pays { display: grid; gap: 4px; font: 600 15px system-ui, sans-serif; }
+.nom-pays input { width: 100%; height: 50px; padding: 0 14px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); color: var(--encre); font: 18px var(--serif); user-select: text; -webkit-user-select: text; }
+.choix button.danger { color: var(--accent); }
+.accueil header { min-height: 60px; padding-left: 16px; }
+.accueil header .retour { margin-left: -10px; }
+.accueil header h1 { font-size: 23px; }
+.entrees { display: grid; gap: 12px; max-width: 520px !important; padding-top: 8px; }
+.entrees .mot { font: 17px/1.4 var(--serif); }
+.entree { display: grid; grid-template-columns: 40px 1fr; align-items: center; gap: 14px; min-height: 84px; padding: 14px 16px; border: 1px solid var(--trait); border-radius: 14px; background: var(--carte); text-align: left; }
+.entree .icone { width: 34px; height: 34px; justify-self: center; color: var(--accent); }
+.entree b { display: block; font: 700 19px/1.25 var(--serif); color: var(--titre); }
+.entree em { margin-left: 10px; padding: 2px 8px; border-radius: 9px; background: var(--accent); color: #fff6e0; font: 600 12px system-ui, sans-serif; vertical-align: 2px; }
+.entree .sous { display: block; padding-top: 3px; font-size: 14px; line-height: 1.35; }
+.entree.vive { border: 2px solid var(--accent); }
+.entree.discrete { min-height: 60px; padding-block: 8px; background: none; }
+.entree.discrete b { font-size: 16px; }
+.entree.discrete .icone { width: 24px; height: 24px; }
+@media (orientation: landscape) and (min-width: 640px) { .entrees { max-width: 860px !important; grid-template-columns: 1fr 1fr; } .entrees :is(.mot, .nom-pays, .creer) { grid-column: 1 / -1; } }
+.patience { place-content: center; align-items: center; justify-content: center; gap: 18px; z-index: 6; font: 20px var(--serif); color: var(--titre); }
+.boussole { width: 64px; height: 64px; display: grid; place-items: center; border-radius: 50%; border: 3px solid var(--trait); border-top-color: var(--accent); animation: tourner-boussole 1.4s linear infinite; }
+@keyframes tourner-boussole { to { transform: rotate(1turn); } }
+.avance { width: min(240px, 70vw); height: 8px; border-radius: 4px; background: var(--trait); overflow: hidden; }
+.avance span { display: block; height: 100%; background: var(--accent); transform-origin: 0 50%; transform: scaleX(0); transition: transform 0.2s; }
+@media (prefers-reduced-motion: reduce) { .boussole { animation-duration: 6s; } }
+@media (max-width: 345px) {
+  .heure:has(.moment) { padding: 0 3px 0 5px; }
+  .moment .date { font-size: 9.5px; letter-spacing: -0.03em; }
+}
+/* Retrouver son personnage : seulement quand il est hors de l'écran. (Triplé : il l'emporte sur la règle des pastilles de touche.) */
+.moi.moi.moi { position: absolute; right: calc(var(--cote, 0px) + 10px); bottom: calc(var(--bas, 68px) + 10px); width: 52px; height: 52px; border-radius: 50%; background: var(--verre); border: 1px solid var(--trait); }
+.moi .icone { width: 22px; height: 22px; }
+@media (orientation: landscape) { .moi.moi.moi { bottom: calc(10px + env(safe-area-inset-bottom)); } }
+/* La petite carte ronde, en bas à gauche : elle ouvre la grande. Le bouton Moi, lui, est à droite. (Triplé, comme lui.) */
+.petite-carte.petite-carte.petite-carte { position: absolute; left: calc(10px + env(safe-area-inset-left)); bottom: calc(var(--bas, 68px) + 10px); width: 64px; height: 64px; padding: 0; border: 3px solid var(--carte); border-radius: 50%; background: #2c3a40; box-shadow: 0 0 0 1px var(--bord-fort), 0 2px 8px rgb(20 10 5 / 0.35); }
+.petite-carte canvas { display: block; width: 100%; height: 100%; border-radius: 50%; }
+.ecrit .petite-carte { visibility: hidden; }
+.petite-carte ~ .fluidite { left: 86px; }
+/* Un panneau ouvert passe avant la mesure : elle s'efface tant qu'il est là. */
+:has(> .carte-file:not([hidden])) > .fluidite { visibility: hidden; }
+/* La pastille reste visible : elle monte d'un cran plutôt que de passer sur un titre ou sur le panneau des débuts. */
+@media (orientation: portrait) {
+  :has(> .bas .titre:not([hidden])) > .fluidite { transform: translateY(-26px); }
+  .invite:not([hidden]) ~ .fluidite { left: 8px; transform: translateY(-84px); }
+}
+/* Le panneau de départ se range à côté d'elle, pour ne pas monter sur le personnage. */
+@media (orientation: portrait) { .petite-carte ~ .invite { left: auto; right: 8px; transform: none; width: min(300px, calc(100% - 94px)); gap: 8px; padding: 12px 14px; font-size: 16px; line-height: 1.3; } }
+@media (orientation: landscape) { .petite-carte.petite-carte.petite-carte { bottom: calc(10px + env(safe-area-inset-bottom)); } .petite-carte ~ .indication { bottom: 84px; } }
+@media (min-width: 1100px) and (min-height: 600px) { .petite-carte.petite-carte.petite-carte { width: 92px; height: 92px; } .petite-carte ~ .fluidite { left: 114px; } .petite-carte ~ .indication { bottom: 112px; } }
+/* Panneau de départ : quatre boutons, deux par ligne. */
+.invite.debuts { grid-template-columns: 1fr 1fr; gap: 8px; font-size: 16px; line-height: 1.3; }
+.invite.debuts > p { grid-column: 1 / -1; }
+.invite.debuts .principal { padding: 4px 5px; font-size: 14px; line-height: 1.15; }
+/* Téléphone couché : trois boutons tiennent sous la bande des ressources. */
+@media (orientation: landscape) and (max-height: 520px) { .petite-carte ~ .invite { gap: 8px; padding: 12px 18px; } }
+.invite.debuts .principal { display: flex; align-items: center; justify-content: center; gap: 5px; }
+.invite.debuts .principal:disabled { background: none; border: 1px solid var(--trait); color: var(--encre-douce); cursor: default; }
+.invite.debuts .principal.fait { color: #3f6a26; }
+:root[data-moment='nuit'] .invite.debuts .principal.fait { color: #a9c67c; }
+.invite.debuts .principal .icone { width: 20px; height: 20px; }
+/* « Débuts 1/3 », à côté des jauges. */
+.pastille-debuts { position: absolute; left: calc(112px + env(safe-area-inset-left)); top: calc(56px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 6px; height: 48px; padding: 0 12px; border-radius: 12px; background: var(--verre); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.pastille-debuts .icone { width: 18px; height: 18px; }
+@media (orientation: landscape) and (max-width: 1000px) { .pastille-debuts:not([hidden]) ~ .annonces { left: 240px; } }
+.invite.debuts .maison-conseillee { grid-column: 1 / -1; min-height: 44px; }
+/* Téléphone couché : plus large que haut, et jamais coupé. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .petite-carte ~ .invite.debuts { width: min(440px, 58vw); top: 8px; transform: none; max-height: calc(100% - 16px); overflow: hidden auto; grid-template-columns: repeat(4, 1fr); gap: 7px; padding: 10px 12px; font-size: 15px; pointer-events: auto; }
+  .debuts .charge ul { grid-template-columns: repeat(6, 1fr); }
+  .charge :is(li, .piece-charge) { grid-template-columns: 1fr; justify-items: center; padding-inline: 2px; }
+  .charge :is(li, .piece-charge) .icone { grid-row: auto; }
+  .annonces:has(~ .invite.debuts:not([hidden])) { display: none; }
+}
+/* Le petit menu d'Agir : une liste dense, une icône et un mot par ligne ; même gabarit que celui des meubles. */
+.roulette { position: absolute; z-index: 4; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); box-shadow: 0 4px 14px rgb(20 10 8 / 0.42); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; box-sizing: border-box; }
+.roulette[hidden], .roulette [hidden] { display: none; }
+.tete-crans { display: flex; align-items: center; margin: 0; padding: 0 0 0 10px; border-bottom: 1px solid var(--trait); box-sizing: border-box; }
+.tete-crans > p { flex: 1; min-width: 0; margin: 0; }
+.tete-crans > p > :is(b, span) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tete-crans b { font: 700 14.5px/18px var(--serif); color: var(--titre); }
+.tete-crans > p > span { font-size: 11px; line-height: 13px; color: var(--encre-douce); }
+.tete-crans > p > span:empty, .marque-crans:empty { display: none; }
+.marque-crans { flex: none; padding-left: 8px; font-size: 11px; font-weight: 600; color: var(--encre-douce); }
+.boutons-crans { flex: none; display: flex; }
+.fenetre-crans { overflow: hidden; }
+.cran { position: relative; display: flex; align-items: center; box-sizing: border-box; }
+.roulette .cran:not(.action-meuble, .titre-cran) { gap: 7px; width: 100%; height: 40px; padding: 0 8px 0 7px; text-align: left; }
+.roulette .titre-cran { justify-content: center; width: 38px; height: 36px; }
+.titre-cran .icone { width: 16px; height: 16px; color: var(--encre-douce); }
+.cran + .cran:not(.action-meuble, .titre-cran) { border-top: 1px solid color-mix(in srgb, var(--trait) 45%, transparent); }
+.roulette .cran:not(.action-meuble, .titre-cran) > :is(canvas, .icone, .sans-image) { flex: none; width: 22px; height: 22px; }
+.roulette .cran:not(.action-meuble, .titre-cran) > .icone { width: 18px; height: 18px; margin: 0 2px; color: var(--encre-douce); }
+.roulette .cran:not(.action-meuble) > b { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13.5px; font-weight: 600; line-height: 1.2; }
+.roulette .action-meuble { flex-direction: column; justify-content: center; height: 42px; }
+.roulette .action-meuble > b { font: inherit; }
+.roulette .etat-cran.manque { color: var(--accent); }
+.petit-menu .cran { width: 100%; }
+@media (orientation: landscape) { .meubler .carte > .prix-carte.prix-carte { white-space: normal; } }
+@media (orientation: portrait) and (max-height: 700px) { .meubler .carte > .prix-carte.prix-carte { font-size: 10.5px; letter-spacing: -0.03em; } }
+.cran.vise { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.cran.vise:not(.action-meuble, .titre-cran) { box-shadow: inset 3px 0 0 var(--accent); }
+.roulette .fenetre-crans + .actions-meuble { border-top: 1px solid var(--trait); }
+.cran > .jauge-recolte { position: absolute; left: 34px; right: 8px; bottom: 2px; margin: 0; height: 2px; }
+.cran[data-sorte='refusee'] > :is(canvas, .icone, b) { opacity: 0.5; filter: grayscale(1); }
+.roulette.dehors :is(.fenetre-crans, .actions-meuble) { opacity: 0.35; }
+.curseur-crans { position: absolute; right: 3px; width: 3px; border-radius: 2px; background: var(--accent); opacity: 0.75; }
+.curseur-crans[hidden] { display: none; }
+/* Ce que l'on apporte dans sa caravane. */
+.charge { grid-column: 1 / -1; padding: 8px 10px; border: 1px solid var(--trait); border-radius: 12px; background: var(--carte); pointer-events: auto; }
+.charge[hidden] { display: none; }
+.charge > b { display: block; font: 700 16px/1.3 var(--serif); color: var(--titre); }
+.charge ul { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 4px; margin: 6px 0 0; padding: 0; list-style: none; }
+.charge li { display: grid; grid-template-columns: 22px 1fr; column-gap: 5px; align-items: center; font-size: 12px; line-height: 1.15; }
+.charge li .icone { grid-row: span 2; width: 21px; height: 21px; }
+.charge li b { font-size: 14.5px; }
+.charge li:has(.piece-charge) { display: block; }
+.piece-charge { display: grid; grid-template-columns: 22px 1fr; column-gap: 5px; align-items: center; width: 100%; min-height: 48px; padding: 3px 6px; border: 1px solid var(--accent); border-radius: 10px; font-size: 12px; line-height: 1.15; }
+.piece-charge:disabled { border-color: var(--trait); color: var(--encre-douce); }
+.piece-charge .icone { grid-row: span 2; width: 21px; height: 21px; }
+.invite.debuts > .fermer { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 48px; height: 48px; pointer-events: auto; }
+.invite.debuts > p { padding: 0 30px; }
+.puce.piece .icone { width: 19px; height: 19px; }
+
+/* « Ce que je fais » : sous la pastille du personnage, dans le style du petit menu. */
+.carte-file { position: absolute; z-index: 3; left: calc(6px + env(safe-area-inset-left)); top: calc(110px + env(safe-area-inset-top)); display: flex; flex-direction: column; width: 236px; max-width: calc(100% - 12px); max-height: calc(100% - var(--bas, 68px) - 122px); border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); box-shadow: 0 4px 14px rgb(20 10 8 / 0.42); overflow: hidden; }
+.carte-file[hidden] { display: none; }
+.carte-file > .tete-crans { flex: none; height: 38px; }
+.carte-file > .fermer { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 40px; height: 38px; }
+.carte-file > .fermer .icone { width: 16px; height: 16px; }
+.corps-file { flex: 1 1 auto; min-height: 0; overflow: hidden auto; touch-action: pan-y; }
+.pied-file { flex: none; border-top: 1px solid var(--trait); }
+.pied-file button[hidden] { display: none; }
+.file-joueur h4 { margin: 0; padding: 5px 10px 1px; font: 700 12px/1.2 var(--serif); color: var(--titre); }
+.file-joueur > .sous { margin: 0; padding: 7px 10px; font-size: 12.5px; line-height: 1.25; }
+.ligne-file, .maintenant-file { position: relative; display: flex; align-items: center; gap: 6px; width: 100%; min-height: 40px; padding: 0 8px; text-align: left; box-sizing: border-box; }
+.maintenant-file { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.ligne-file { border-bottom: 1px solid color-mix(in srgb, var(--trait) 45%, transparent); }
+:is(.ligne-file, .maintenant-file) > :is(canvas, .icone, .sans-image) { flex: none; width: 22px; height: 22px; }
+:is(.ligne-file, .maintenant-file) > .icone { width: 18px; height: 18px; margin: 0 2px; color: var(--encre-douce); }
+:is(.ligne-file, .maintenant-file) > b { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13.5px; font-weight: 600; }
+.rang-file { flex: none; min-width: 12px; font-weight: 700; font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
+.rang-file:empty { display: none; }
+:is(.ligne-file, .maintenant-file) > .jauge-recolte { position: absolute; left: 8px; right: 8px; bottom: 1px; margin: 0; height: 2px; }
+.file-ouverte > .raison-file { margin: 0; padding: 4px 10px; font-size: 12px; line-height: 1.25; color: var(--accent); }
+.file-ouverte .actions-meuble { background: color-mix(in srgb, var(--trait) 22%, transparent); }
+.outil-file { flex: 1 1 0; }
+.outil-file:disabled { opacity: 0.4; }
+@media (orientation: landscape) { .carte-file { max-height: calc(100% - 118px); } }
+
+/* Une ligne du petit menu : une culture et ses saisons, un choix en place, un autre menu derrière. */
+.image-culture { border-radius: 5px; }
+.roulette .cran:not(.action-meuble, .titre-cran) > .image-culture { width: 30px; height: 30px; margin-left: -1px; }
+.roulette .cran > .nom-cran { flex: 1 1 auto; min-width: 0; line-height: 1.05; }
+.nom-cran > :is(b, small) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nom-cran > b { font-size: 13.5px; font-weight: 600; }
+.nom-cran > small { font-size: 10.5px; color: var(--accent); }
+/* Un nom trop long passe à la ligne plutôt que d'être coupé. */
+.roulette .cran:not(.action-meuble, .titre-cran) > b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; line-height: 1.12; }
+.nom-cran > small { white-space: normal; }
+.saisons-cran { flex: none; display: flex; gap: 2px; }
+.saisons-cran i { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; font: 700 10px/1 system-ui, sans-serif; color: #fff; background: color-mix(in srgb, var(--trait) 45%, transparent); }
+.saisons-cran .printemps { background: #4f7d2c; }
+.saisons-cran .ete { background: #a86a12; }
+.saisons-cran .automne { background: #9c3a22; }
+.suite-cran { flex: none; font-size: 16px; line-height: 1; color: var(--encre-douce); }
+.cran.pale > :is(canvas, .icone, b, .nom-cran) { opacity: 0.62; }
+.cran[data-sorte='etat'] { cursor: default; }
+.garde-r > .icone { width: 26px; height: 26px; }
+.total-garde { flex: none; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.champ-vignette > .image-culture { display: block; width: 100%; height: 100%; border-radius: 0; }
+.roulette .cran:not(.action-meuble, .titre-cran) > .image-outil { width: 28px; height: 28px; }
+.offre-tard > .principal:disabled { opacity: 0.5; }
+.ligne-r > .image-outil { flex: none; width: 34px; height: 34px; }
+.toit-r { display: grid; gap: 2px; margin-top: 4px; }
+.toit-r > .plat-r { justify-self: start; }
+/* Une alerte qui se règle d'un toucher : son bouton se voit comme un bouton. */
+.messages-vie > .alerte-grave.a-faire { flex-wrap: wrap; }
+.messages-vie > .alerte-grave.a-faire > b { flex: 1 0 100%; display: grid; place-items: center; min-height: 44px; border-radius: 10px; background: var(--accent); color: #fff6e6; text-decoration: none; }
+@media (max-width: 430px) { .commerce-r .stock-r { gap: 5px; font-size: 12.5px; } .commerce-r .stock-r .image-res { width: 24px; height: 24px; } .commerce-r .stock-r > span { overflow-wrap: anywhere; } .commerce-r .stock-r b { flex: none; font-size: 13.5px; } }
+.tout-montrer.tout-montrer { display: block; min-height: 44px; margin: 0 auto; padding: 0 16px; }

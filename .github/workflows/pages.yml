@@ -1,0 +1,62 @@
+# Met le jeu en ligne à chaque modification poussée.
+name: Mise en ligne du jeu
+
+on:
+  push:
+    branches: ['claude/admiring-turing-w5sqaq', main]
+    # Un texte modifié ne change pas le jeu : pas de fausse « nouvelle version » sur le téléphone.
+    # Sauf ceux qui font partie du site (scripts/pages-texte.ts). L'ordre compte : la dernière règle l'emporte.
+    paths:
+      - '**'
+      - '!**.md'
+      - '!docs/**'
+      - docs/CHAPITRES.md
+      - docs/Royaume-medieval-chapitres.pdf
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Une seule mise en ligne à la fois ; parmi celles qui attendent, seule la dernière est gardée.
+# Celle qui est en route va au bout : des envois rapprochés ne peuvent pas tout bloquer.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Si la construction ou un test échoue, rien n'est publié : la version précédente reste en ligne.
+      - run: npm run build
+      - run: npm test
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  publier:
+    needs: construire
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.mise-en-ligne.outputs.page_url }}
+    steps:
+      - id: mise-en-ligne
+        uses: actions/deploy-pages@v5

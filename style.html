@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#2b2118" data-jour="#2b2118" data-nuit="#0e0d16" />
+    <script>
+      // Avant le premier affichage, pour éviter un éclair clair : l'adresse (?nuit, ?jour), sinon le dernier choix, sinon le thème du téléphone.
+      (function () {
+        var moment = /[?&](nuit|jour)(?=[&=]|$)/.exec(location.search);
+        moment = moment && moment[1];
+        try {
+          moment = moment || localStorage.getItem('royaume-moment');
+        } catch (e) {}
+        if (moment !== 'nuit' && moment !== 'jour') moment = matchMedia('(prefers-color-scheme: dark)').matches ? 'nuit' : 'jour';
+        document.documentElement.setAttribute('data-moment', moment);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        meta.setAttribute('content', meta.getAttribute('data-' + moment));
+      })();
+    </script>
+    <link rel="icon" href="data:," />
+    <title>Planche de style du royaume</title>
+    <meta name="claude:search" content="Planche de style d'un jeu de gestion médiéval vu du dessus. On fait défiler la page pour voir un terrain complet de jour et de nuit, les maisons et les meubles qui montent avec la richesse, les neuf finitions du bois brut aux pierres serties, tous les modèles, les murs, sols, toits, portes et fenêtres du chaume à l'or, la végétation, le mobilier urbain, et la lumière des bougies, torches, lanternes, chandeliers et âtres. La page a une version claire, couleur parchemin, et une version sombre, bleu nuit et doré doux." />
+    <link rel="stylesheet" href="/src/style/style.css" />
+  </head>
+  <body>
+    <script type="module" src="/src/style/page.ts"></script>
+  </body>
+</html>

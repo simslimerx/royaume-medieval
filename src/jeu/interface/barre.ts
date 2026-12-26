@@ -1,0 +1,238 @@
+import type { Horloge } from '../contrat';
+import { ALLURES, climatDe } from '../../modele';
+import type { Climat } from '../../carte/contrat';
+import { type Action, consigne, consignePinceau, contexte } from './actions';
+import type { Peintre } from '../../catalogue/peintre';
+import type { Commandes } from './commandes';
+import { indiquerSuite } from './defilement';
+import { bouton, boutonIcone, h, habillerBouton, presser } from './dom';
+import { type NomIcone, icone } from './icones';
+import { type ModeDeJeu, insecables, selonMode } from './mode';
+import { creerBandeauDevis } from './bandeauDevis';
+import { devisDuMoment } from './devis';
+import { consigneSol } from './outils/brosse';
+import { estEnSerie } from './outils/poser';
+import type { Onglet } from './outils/types';
+import { entrees } from './tiroirs/contenus';
+import { vignette } from './tiroirs/etagere';
+import { marquer } from './pastilles';
+import type { Session } from './session';
+
+/** Les barres : heure et réglages en haut, outils sous le pouce, actions de la chose choisie. */
+
+/** Onglets de Construire ; les deux derniers n'existent que sur la carte. */
+const ONGLETS: readonly [Onglet, NomIcone, string][] = [['batir', 'batir', 'Bâtir'], ['meubler', 'meubler', 'Meubler'], ['jardin', 'jardin', 'Jardin'], ['terrain', 'terrain', 'Terrain']];
+const ICONES_VITESSE: Readonly<Record<Horloge['vitesse'], NomIcone>> = { 0: 'pause', 1: 'lecture', 2: 'vite', 3: 'vite', 5: 'vite' };
+/** Ce que le modèle annonce pour chaque vitesse : aucun chiffre écrit ici. */
+export const texteVitesse = (v: Horloge['vitesse']): string => (v ? `×${String(ALLURES[v]).replace('.', ',')}` : 'Pause');
+
+export const texteHeure = (heure: number): string => `${Math.floor(heure)} h ${String(Math.floor((heure % 1) * 60)).padStart(2, '0')}`;
+
+const SAISONS_DITES: Record<Climat['saison'], string> = { printemps: 'Printemps', ete: 'Été', automne: 'Automne', hiver: 'Hiver' };
+/** « Printemps, jour 3 ». */
+export const texteJour = (c: Pick<Climat, 'saison' | 'jourDeSaison'>): string => `${SAISONS_DITES[c.saison]}, jour ${c.jourDeSaison}`;
+
+export interface Barres {
+  haut: HTMLElement;
+  vitesse: HTMLElement;
+  /** La seule barre d'actions : principale, onglets de Construire, ou actions du moment, toujours à la même place. */
+  outils: HTMLElement;
+  annonces: HTMLElement;
+  /** À appeler quand quelque chose a changé. */
+  rafraichir(): void;
+  /** À chaque image : l'heure et la bulle, seulement si leur texte change. */
+  battre(): void;
+}
+
+export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, mode: () => ModeDeJeu): Barres {
+  // ── En haut
+  const aiguille = h('span', 'aiguille');
+  const lecture = h('span', '');
+  // Le calendrier n'existe que sur la carte.
+  const date = s.surLaCarte ? h('span', 'date') : null;
+  /** Bouton d'une commande : le clic et la touche font la même chose. */
+  const cmd = (commande: string, ic: NomIcone, libelle: string, classe = ''): HTMLButtonElement => marquer(boutonIcone(classe, ic, libelle, () => commandes[commande]!()), commande, libelle);
+  // Cinq touchers rapides sur l'heure : le panneau de mesures, pour qui sait qu'il existe.
+  let touchers: number[] = [];
+  const heure = marquer(bouton('heure', () => {
+    commandes['heure']!();
+    const t = performance.now();
+    touchers = [...touchers.filter((x) => t - x < 2500), t];
+    if (touchers.length < 5) return;
+    touchers = [];
+    s.ouvrir(null);
+    commandes['diagnostic']!();
+  }, h('span', 'cadran', aiguille), date ? h('span', 'moment', lecture, date) : lecture), 'heure', 'Régler l’heure');
+  heure.setAttribute('aria-label', 'Régler l’heure');
+  const vitesse = marquer(boutonIcone('', 'lecture', '', () => commandes['basculerVitesse']!()), 'pause', 'Changer la vitesse du temps ; Espace : pause ou reprise');
+  vitesse.classList.add('vitesse');
+  const annuler = cmd('annuler', 'annuler', 'Annuler');
+  const refaire = cmd('refaire', 'refaire', 'Refaire');
+  const image = h('span', 'image');
+  const texteConsigne = h('span', '');
+  const devis = creerBandeauDevis(peintre, (choix, maisonId) => s.changerPlancher(choix, maisonId));
+  const bandeau = h('div', 'consigne', image, h('div', 'dit', texteConsigne, devis.element));
+  const haut = h('header', 'haut', heure, vitesse, h('div', 'espace', bandeau), annuler, refaire);
+
+  // ── La barre : un seul étage à la fois, au même endroit et à la même taille
+  const titre = h('p', 'titre');
+  const rangee = h('div', 'rangee');
+  indiquerSuite(rangee);
+  const outils = h('nav', 'outils', titre, rangee);
+  outils.setAttribute('aria-label', 'Outils');
+
+  const passer = (id: string, libelle: string, ic: NomIcone, actif?: boolean): Action => ({ id, libelle, icone: ic, commande: id, faire: () => commandes[id]!(), ...(actif !== undefined && { actif }) });
+  const retour: Action = { id: 'retour', libelle: 'Retour', icone: 'fleche', commande: 'echapper', faire: () => s.revenir() };
+  /** Ce que la barre montre en ce moment. */
+  const etage = (): { cle: string; titre: string; actions: Action[] } => {
+    const c = contexte(s);
+    const propres = !!s.solChoisi || !!s.main || s.trace.questions.length > 0 || !!s.selection.cible || (s.outil === 'terrain' || s.outil === 'batir' ? s.actionsOutil || !!s.nature : !!s.nature);
+    if (propres && c.actions.length) {
+      const actions = c.actions.filter((a) => !a.second);
+      if (actions.length < c.actions.length) actions.push({ id: 'plus', libelle: 'Plus', icone: 'plus', actif: s.tiroir === 'plus', faire: () => s.ouvrir(s.tiroir === 'plus' ? null : 'plus') });
+      // Terminer lâche ce que l'on tient : c'est aussi Retour.
+      return { cle: 'actions', titre: c.titre, actions: [...(actions.some((x) => x.id === 'terminer') ? [] : [retour]), ...actions] };
+    }
+    if (!s.visite) {
+      const onglets = ONGLETS.filter(([nom]) => s.surLaCarte || nom !== 'terrain');
+      return { cle: 'onglets', titre: c.titre, actions: [retour, ...onglets.map(([nom, ic, libelle]) => passer(`onglet.${nom}`, libelle, ic, s.onglet === nom))] };
+    }
+    return {
+      cle: 'principale', titre: c.titre,
+      actions: [
+        passer('outil.regarder', 'Regarder', 'regarder', s.outil === 'regarder' && !s.tiroir), ...(s.surLaCarte ? [passer('outil.agir', 'Agir', 'agir', s.outil === 'agir')] : []), passer('construire', 'Construire', 'construire', false),
+        ...(s.surLaCarte ? [passer('royaume', 'Royaume', 'royaume')] : []), passer('menu', 'Menu', 'menu', s.tiroir === 'menu'),
+      ],
+    };
+  };
+  let signature = '';
+  let etageVu = '';
+  let actions: Action[] = [];
+  const montrerBarre = (): void => {
+    const e = etage();
+    ({ actions } = e);
+    titre.textContent = e.titre;
+    titre.hidden = !e.titre;
+    const sig = actions.map((a) => `${a.id}|${a.libelle}|${a.icone}`).join();
+    if (sig !== signature) {
+      signature = sig;
+      rangee.replaceChildren(...actions.map((a, i) => marquer(boutonIcone(a.danger ? 'danger' : a.principal ? 'terminer' : a.id === 'retour' ? 'revenir' : '', a.icone, a.libelle, () => {
+        s.arreterGeste();
+        actions[i]?.faire();
+        s.version++;
+      }), a.commande ?? (a.id === 'ecrire' ? 'valider' : a.id), a.libelle)));
+      rangee.scrollTo(0, 0);
+    }
+    outils.dataset.etage = e.cle;
+    if (e.cle !== etageVu) {
+      // Un fondu bref : on voit que la barre a changé, sans que rien ne bouge autour.
+      if (etageVu) rangee.animate?.([{ opacity: 0.25 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' });
+      etageVu = e.cle;
+    }
+    actions.forEach((a, i) => {
+      const b = rangee.children[i] as HTMLButtonElement;
+      if (a.actif === undefined) b.removeAttribute('aria-pressed');
+      else presser(b, a.actif);
+    });
+  };
+
+  // ── Annonces : consigne de l'objet en main, bulle d'avis
+  let imageDe = '';
+  let apercuVu: unknown;
+  let traceVu = -1;
+  const montrerMain = (): void => {
+    const m = s.main;
+    apercuVu = s.guides.apercu;
+    traceVu = s.trace.version;
+    const d = devisDuMoment(s);
+    devis.montrer(d);
+    if (s.outil === 'terrain') {
+      // Le pinceau : quoi peindre, puis ce que ça donnerait.
+      bandeau.hidden = false;
+      image.hidden = true;
+      bandeau.classList.toggle('refus', !s.pinceau.vide && !s.pinceau.apercu.possible);
+      texteConsigne.textContent = insecables(consignePinceau(s));
+      return;
+    }
+    bandeau.classList.remove('refus');
+    bandeau.hidden = !d && (!m || s.trace.questions.length > 0);
+    if (!m) {
+      image.hidden = true;
+      imageDe = '';
+      if (d) texteConsigne.textContent = `${d.nom}${d.duree && ` : ${d.duree}`}.`;
+      return;
+    }
+    // En traçant, le prix de ce que l'on trace remplace la consigne, lue au premier coin.
+    texteConsigne.textContent = d && m.genre === 'mur' ? `${d.nom}${d.duree && ` : ${d.duree}`}.` : selonMode(m.genre === 'sol' ? consigneSol(s.brosse, s.trace.coins) : consigne(m, s.trace.coins), mode()) + (d && m.genre === 'plan' ? ` ${d.duree[0]!.toUpperCase()}${d.duree.slice(1)}.` : '');
+    const id = m.genre === 'materiau' ? m.id : m.genre === 'mur' ? (s.materiaux.mur ?? 'bois') : m.genre === 'sol' ? s.brosse.sol : m.genre === 'ouverture' ? m.style : 'type' in m ? m.type : undefined;
+    const e = id && entrees.find((x) => x.id === id && (m.genre === 'mur' || m.genre === 'sol' ? x.source === m.genre : m.genre === 'materiau' ? x.source === m.source : (x.source === 'meuble') === (m.genre === 'meuble')));
+    const modele = estEnSerie(m) ? m.modele : 0;
+    const cle = e ? `${e.cle}/${modele}` : '';
+    image.hidden = !e;
+    if (cle === imageDe) return;
+    imageDe = cle;
+    peintre.oublier(image);
+    image.replaceChildren(...(e ? [vignette(peintre, e, modele)] : []));
+  };
+  const bulle = h('p', 'bulle');
+  bulle.setAttribute('role', 'status');
+  const annonces = h('div', 'annonces', bulle);
+
+  let minute = -1;
+  let jour = '';
+  let zoneVue = -1;
+  let solVu = -1;
+  let dit: string | null = '';
+  return {
+    haut, vitesse, outils, annonces,
+    rafraichir() {
+      const v = s.partie.etat.horloge.vitesse;
+      // Une pause voulue par le jeu se distingue d'une pause voulue par le joueur.
+      vitesse.classList.toggle('chantier', s.partie.enChantier);
+      habillerBouton(vitesse, ICONES_VITESSE[v], s.partie.enChantier ? (s.surLaCarte ? 'Pause' : 'Pause chantier') : v ? texteVitesse(v) : 'Pause');
+      vitesse.setAttribute('aria-label', s.partie.enChantier ? 'Temps en pause pendant la construction ; toucher pour le relancer' : v ? `Temps ${texteVitesse(v)}` : 'Pause');
+      annuler.disabled = !s.peutAnnuler;
+      refaire.disabled = !s.peutRefaire;
+      montrerMain();
+      montrerBarre();
+    },
+    battre() {
+      const { heure: maintenant } = s.partie.etat.horloge;
+      const m = Math.floor(maintenant * 60);
+      if (m !== minute) {
+        minute = m;
+        lecture.textContent = texteHeure(maintenant);
+        aiguille.style.transform = `rotate(${(maintenant / 12) * 360}deg)`;
+        if (date) {
+          const c = climatDe(s.partie.etat);
+          const dit = `${texteJour(c)}, année ${c.annee}`;
+          if (dit !== jour) {
+            jour = dit;
+            date.replaceChildren(texteJour(c), h('span', 'annee', `, an ${c.annee}`));
+            heure.setAttribute('aria-label', `${dit}. Régler l’heure`);
+          }
+        }
+      }
+      // Un tracé qui se ferme montre le devis de sa maison.
+      if (s.vit && !s.visite && (s.guides.apercu !== apercuVu || (s.main?.genre === 'mur' && s.trace.version !== traceVu))) montrerMain();
+      // Le devis suit le doigt, sans refaire les barres.
+      if (s.outil === 'terrain' && s.pinceau.version !== zoneVue) {
+        zoneVue = s.pinceau.version;
+        montrerMain();
+      }
+      if (s.main?.genre === 'sol' && s.brosse.version !== solVu) {
+        solVu = s.brosse.version;
+        montrerMain();
+      }
+      const texte = s.message?.texte ?? null;
+      if (texte !== dit) {
+        dit = texte;
+        bulle.classList.toggle('visible', !!texte);
+        if (texte) {
+          bulle.textContent = selonMode(texte, mode());
+          bulle.classList.toggle('limite', s.message!.ton === 'limite');
+        }
+      }
+    },
+  };
+}

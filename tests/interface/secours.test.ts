@@ -1,0 +1,105 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { climatPour, generateur } from '../../src/carte';
+import type { EtatJeu } from '../../src/jeu/contrat';
+import * as lectures from '../../src/jeu/interface/lectures';
+import { creerSecours, sansLesGens, veiller, ENSUITE, PREMIER } from '../../src/jeu/interface/secours';
+import { lireRoyaume } from '../../src/jeu/interface/royaume/donnees';
+import { type Support, brancherCarte, deserialiser, nouvellePartieCarte, serialiser, supportMemoire } from '../../src/modele';
+import { avancer, commencer } from '../../src/simulation';
+import { telephone } from './outils';
+
+let sain: EtatJeu;
+beforeAll(() => {
+  brancherCarte(generateur, climatPour);
+  const r = commencer(nouvellePartieCarte({ taille: 'petite', graine: 7 }));
+  if (!r.ok) throw new Error(r.raison);
+  sain = r.etat;
+});
+beforeEach(() => void vi.spyOn(console, 'error').mockImplementation(() => {}));
+afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
+
+/** Un état dont les règles ne peuvent plus rien lire. */
+const casse = (e: EtatJeu): EtatJeu => ({ ...e, simulation: { ...e.simulation!, personnes: [{ ...e.simulation!.personnes[0]!, besoins: undefined as never, activite: undefined as never }], stocks: [undefined as never] } });
+const disque = (): Support => ({ ...supportMemoire(), nom: 'indexedDB' });
+
+describe('un pays reste toujours ouvrable', () => {
+  it('une lecture qui échoue rend une rubrique vide, et se compte', () => {
+    const e = casse(sain);
+    expect(lectures.gens(e)).toEqual([]);
+    expect(lectures.alertes(e)).toEqual([]);
+    expect(lectures.inventaire(e)).toEqual({});
+    const avant = lectures.lecturesRatees();
+    const rate = lectures.sure('essai', (_x: number): string[] => { throw new Error('abîmé'); }, []);
+    expect(rate(1)).toEqual([]);
+    expect(lectures.lecturesRatees()).toBe(avant + 1);
+    expect(lectures.ordonner(e, 'joueur', { genre: 'manger' }).ok).toBe(false);
+    expect(() => lireRoyaume(e)).not.toThrow();
+  });
+  it('l’interface tient debout sur un état abîmé, en Regarder comme en Agir', () => {
+    const t = telephone(casse(sain));
+    t.s.partie.reglerVitesse(0);
+    expect(() => {
+      for (const o of ['regarder', 'agir', 'batir', 'jardin'] as const) {
+        t.s.changerOutil(o);
+        t.s.recolte.suivre(1);
+        t.s.promeneur.suivre(1);
+        t.toucher(20, 20);
+        t.s.affichage();
+      }
+    }).not.toThrow();
+  });
+  it('sans les gens, le même pays repart avec ses constructions', () => {
+    const r = commencer(sansLesGens(casse(sain)));
+    expect(r.ok && r.etat.simulation!.personnes.length).toBe(1);
+    if (r.ok) expect(() => avancer(r.etat, 24)).not.toThrow();
+  });
+  it('la copie de secours se garde, se relit, et ne remplace pas une bonne par une illisible', async () => {
+    const s = creerSecours([disque(), supportMemoire()]);
+    expect(await s.lire('p1')).toBeNull();
+    expect(await s.garder('p1', sain)).toBe(true);
+    const lu = (await s.lire('p1'))!;
+    const attendu = deserialiser(serialiser(sain));
+    expect(attendu.ok && lu.etat).toEqual(attendu.ok && attendu.etat);
+    const cercle = { ...sain } as EtatJeu & { soi?: unknown };
+    Object.defineProperty(cercle, 'maisons', { get() { throw new Error('abîmé'); }, enumerable: true });
+    expect(await s.garder('p1', cercle)).toBe(false);
+    expect(await s.lire('p1')).not.toBeNull();
+    await s.oublier('p1');
+    expect(await s.lire('p1')).toBeNull();
+  });
+  it('un stockage plein ou interdit ne casse rien', async () => {
+    const plein: Support = { ...disque(), ecrire: () => Promise.reject(new Error('plein')), lire: () => Promise.reject(new Error('interdit')) };
+    const s = creerSecours([plein]);
+    expect(await s.garder('p1', sain)).toBe(false);
+    expect(await s.lire('p1')).toBeNull();
+  });
+  it('on ne garde que ce qui tourne : ni sans image, ni après une faute', async () => {
+    vi.useFakeTimers();
+    const sante = { images: 0, fautes: 0 };
+    const garder = vi.fn(async () => {});
+    let etat = sain;
+    const arreter = veiller(() => ({ ...sante }), () => etat, garder);
+    vi.advanceTimersByTime(PREMIER + 1);
+    expect(garder).not.toHaveBeenCalled();
+    Object.assign(sante, { images: 300, fautes: 2 });
+    vi.advanceTimersByTime(PREMIER);
+    expect(garder).not.toHaveBeenCalled();
+    sante.images = 600;
+    await vi.advanceTimersByTimeAsync(PREMIER + 1);
+    expect(garder).toHaveBeenCalledTimes(1);
+    const tourner = (): Promise<unknown> => { sante.images += 100; return vi.advanceTimersByTimeAsync(ENSUITE + 1); };
+    // Rien n'a bougé : rien à garder. Une heure de jeu, ou une construction, et la copie suit.
+    await tourner();
+    expect(garder).toHaveBeenCalledTimes(1);
+    etat = { ...etat, horloge: { ...etat.horloge, heure: etat.horloge.heure + 1 } };
+    await tourner();
+    expect(garder).toHaveBeenCalledTimes(2);
+    etat = { ...etat, meubles: [...etat.meubles] };
+    await tourner();
+    expect(garder).toHaveBeenCalledTimes(3);
+    arreter();
+    etat = { ...etat, meubles: [...etat.meubles] };
+    await vi.advanceTimersByTimeAsync(PREMIER * 100);
+    expect(garder).toHaveBeenCalledTimes(3);
+  });
+});

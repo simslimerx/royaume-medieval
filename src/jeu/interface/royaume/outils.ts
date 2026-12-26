@@ -1,0 +1,48 @@
+import type { IdRessource } from '../../../donnees/ressources';
+import type { Vec } from '../../../rendu/contrat';
+import type { Personne } from '../../../rendu/personnages';
+import type { Consigne, ResultatTache } from '../lectures';
+import type { EtatJeu } from '../../contrat';
+
+/** Une commande de la simulation, à appliquer sur l'état du moment. */
+export type Commande = (etat: EtatJeu) => ResultatTache;
+
+/** Ouvrir l'onglet Gens droit sur ce qui concerne quelqu'un, ou sur un avis à écrire. `id` : la personne, ou le babillard. */
+export interface SujetGens {
+  ecran: 'travaux' | 'salaire' | 'renvoyer' | 'avis';
+  id: string;
+}
+type Zone = NonNullable<Consigne['zone']>;
+/** Choisir un coin sur la carte : la page se ferme, puis revient. */
+export type Zoner = (travaux: Consigne['travaux'], depuis: Zone | undefined, rendre: (z: Zone | null) => void) => void;
+
+/** Ce que la page prête à ses rubriques. */
+export interface Outils {
+  /** Redessine la page après un choix fait ici. */
+  peindre(): void;
+  /** Passe une commande et montre la réponse en haut de la page. `dit` : la phrase quand tout va bien. Null : rien n'est branché. */
+  agir(commande: Commande, dit?: string): ResultatTache | null;
+  /** Les commandes sont-elles branchées ? Sinon, pas de boutons. */
+  readonly peutAgir: boolean;
+  /** Absent : on ne peut pas choisir un coin sur la carte. */
+  zoner?: Zoner;
+  /** « Voir » : la carte va à cet endroit. */
+  voir(cle: string, quoi: string, ou: Vec): HTMLElement;
+  section(titre: string, ...corps: (HTMLElement | null)[]): HTMLElement;
+  cadre(classe: string, lignes: HTMLElement[]): HTMLElement;
+  vide(texte: string): HTMLElement;
+  tuile(valeur: string, texte: string, alerte?: boolean): HTMLElement;
+  /** Moins, le nombre, plus. */
+  compteur(o: { cle: string; nom: string; valeur: number; min: number; max: number; regler(v: number): void }): HTMLElement;
+  dessinRes(ou: string, id: IdRessource): HTMLCanvasElement;
+  dessinGens(ou: string, p: { id: string; nom: string; personne: Personne }): HTMLCanvasElement;
+  marchand(): HTMLCanvasElement;
+}
+export interface Rubrique {
+  /** Relit l'état ; ce qu'elle rend dit s'il faut redessiner. */
+  lire(etat: EtatJeu): unknown;
+  corps(): HTMLElement;
+  /** Quitte un écran intérieur ; faux s'il n'y en a pas. */
+  reculer(): boolean;
+  ouvrir(sujet?: SujetGens): void;
+}

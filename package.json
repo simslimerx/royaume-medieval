@@ -1,0 +1,28 @@
+{
+  "name": "royaume-medieval",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "couts": "node scripts/tableau-couts.mjs",
+    "icones": "node scripts/icones.mjs",
+    "application:essai": "node scripts/essai-application.mjs",
+    "planche": "node scripts/capture-planche.mjs",
+    "catalogue": "node scripts/capture-catalogue.mjs",
+    "essai": "node scripts/essai-jeu.mjs",
+    "mesure": "node scripts/mesure-moteur.mjs",
+    "catalogue:fichier": "node scripts/fichier-unique.mjs catalogue",
+    "jeu:fichier": "node scripts/fichier-unique.mjs jeu",
+    "style": "node scripts/capture-style.mjs",
+    "style:fichier": "node scripts/fichier-unique.mjs style"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

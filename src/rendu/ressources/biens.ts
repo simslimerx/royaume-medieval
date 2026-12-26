@@ -1,0 +1,305 @@
+import { hacher } from '../alea';
+import type { Vec } from '../contrat';
+import { remplir } from '../encre';
+import { PALETTE, alpha, assombrir, eclaircir } from '../palette';
+import { type Dessin, type Toile, etincelle, feuille, forme, ligne, pave, point, points, poser, rond, semer, souple, surFace, tige, trait } from './outils';
+
+/** Laine, peaux, plumes et teintures, puis les biens fabriqués par les artisans. */
+
+const boucle = (t: Toile, x: number, y: number, r: number, couleur: string): void => {
+  const p = Array.from({ length: 15 }, (_, i) => {
+    const k = 1 - i / 17;
+    return { x: x + Math.cos(i * 0.62 - 2) * r * k, y: y + Math.sin(i * 0.62 - 2) * r * k };
+  });
+  trait(t, p, couleur, t.fin * 1.3);
+};
+
+const laine: Dessin = (t) => {
+  // Toison : un nuage de boucles crème.
+  const c = '#f1e6cd';
+  const bosses = Array.from({ length: 11 }, (_, i) => {
+    const a = (i / 11) * Math.PI * 2;
+    return { x: Math.cos(a) * 0.315, y: 0.02 + Math.sin(a) * 0.25 };
+  });
+  for (const [i, b] of bosses.entries()) forme(t, rond(b.x, b.y, 0.125, 0.12, i), c, { graine: i });
+  for (const b of bosses) remplir(t.ctx, rond(b.x, b.y, 0.112, 0.107), b.y > 0.1 ? assombrir(c, 0.14) : c);
+  remplir(t.ctx, rond(0, 0, 0.33, 0.26), c);
+  const e = alpha('#8d7358', 0.95);
+  const lieux = t.detail
+    ? [[-0.29, -0.06], [-0.17, -0.19], [0.02, -0.21], [0.2, -0.17], [0.31, -0.02], [-0.1, -0.03], [0.09, -0.04], [-0.24, 0.13], [-0.04, 0.14], [0.17, 0.12], [0.3, 0.17], [-0.12, 0.27], [0.1, 0.27]]
+    : [[-0.25, -0.08], [0.02, -0.17], [0.27, -0.06], [-0.13, 0.12], [0.13, 0.12]];
+  for (const [x, y] of lieux) boucle(t, x!, y!, t.detail ? 0.065 : 0.085, e);
+};
+
+const contourPeau = (k = 1): Vec[] =>
+  souple(-0.06, -0.38, 0, -0.43, 0.06, -0.38, 0.13, -0.27, 0.33, -0.36, 0.42, -0.27, 0.26, -0.12, 0.25, 0.08, 0.4, 0.26, 0.35, 0.37, 0.16, 0.26, 0.05, 0.31, 0.02, 0.45, -0.02, 0.45, -0.05, 0.31, -0.16, 0.26, -0.35, 0.37, -0.4, 0.26, -0.25, 0.08, -0.26, -0.12, -0.42, -0.27, -0.33, -0.36, -0.13, -0.27)
+    .map((p) => ({ x: p.x * k, y: p.y * k }));
+
+const peaux: Dessin = (t) => {
+  // Peau de bête à plat, pattes écartées, poil tacheté.
+  const c = '#cda274';
+  forme(t, contourPeau(), c, { rond: 0.35, graine: 3 }, () => {
+    for (const p of [souple(-0.24, -0.16, -0.08, -0.22, -0.04, -0.06, -0.18, 0.02), souple(0.06, 0, 0.22, -0.04, 0.2, 0.16, 0.08, 0.17), souple(-0.2, 0.1, -0.08, 0.08, -0.1, 0.22, -0.2, 0.22), souple(0.08, -0.22, 0.17, -0.2, 0.15, -0.1, 0.08, -0.12)]) remplir(t.ctx, p, '#7f4e33');
+    semer(t.detail ? 50 : 0, 6, -0.35, -0.35, 0.35, 0.35, (x, y) => trait(t, points(x, y, x + 0.005, y + 0.035), alpha(PALETTE.encre, 0.35)));
+  });
+};
+
+const cuir: Dessin = (t) => {
+  // Pièce tannée, lisse, roulée d'un côté, bord cousu.
+  const c = '#9b4f2a';
+  forme(t, points(-0.12, -0.3, 0.42, -0.22, 0.44, 0.3, -0.06, 0.38), c, { arete: 0.8, graine: 3 }, () => {
+    remplir(t.ctx, souple(0.06, -0.24, 0.2, -0.22, 0.28, 0.04, 0.2, 0.3, 0.1, 0.32), alpha(eclaircir(c, 0.5), 0.45));
+    t.ctx.save();
+    t.ctx.setLineDash([0.045, 0.035]);
+    trait(t, points(0, -0.235, 0.365, -0.175, 0.385, 0.255, 0, 0.315), '#f0cf94', t.fin * 1.5);
+    t.ctx.restore();
+  });
+  forme(t, [...ligne(-0.4, -0.3, -0.26, -0.37, -0.12, -0.3), ...ligne(-0.06, 0.36, -0.22, 0.43, -0.36, 0.36)], assombrir(c, 0.12), { graine: 5 }, () => {
+    remplir(t.ctx, points(-0.34, -0.4, -0.26, -0.4, -0.21, 0.45, -0.29, 0.45), alpha(eclaircir(c, 0.6), 0.6));
+    remplir(t.ctx, points(-0.17, -0.4, -0.05, -0.4, 0, 0.45, -0.12, 0.45), alpha(PALETTE.fondOmbre, 0.35));
+  });
+  forme(t, rond(-0.26, -0.3, 0.14, 0.07), eclaircir('#c98a5c', 0.2), { ep: t.fin * 1.6 });
+  trait(t, ligne(-0.35, -0.29, -0.26, -0.265, -0.18, -0.3, -0.25, -0.33, -0.3, -0.3), assombrir(c, 0.4), t.fin * 1.3);
+};
+
+const plumes: Dessin = (t) => {
+  const plume = (a: number, fond: string, bout: string, g: number): void => poser(t, 0, 0.42, a, 1, () => {
+    const p = [...ligne(0, -0.14, -0.1, -0.24, -0.125, -0.46, -0.06, -0.74, 0.03, -0.86), ...ligne(0.1, -0.7, 0.13, -0.44, 0.09, -0.24, 0.01, -0.14)];
+    forme(t, p, fond, { arete: 0.6, graine: g }, () => {
+      remplir(t.ctx, points(-0.2, -0.95, 0.2, -0.95, 0.2, -0.64, 0, -0.56, -0.2, -0.64), bout);
+      for (let i = 0; i < 7; i++) {
+        const y = -0.22 - i * 0.085;
+        for (const s of [-1, 1]) if (t.detail || i % 2) trait(t, ligne(0, y, s * 0.06, y - 0.05, s * 0.13, y - 0.07), alpha(PALETTE.encreDouce, 0.55), t.fin * 0.9);
+      }
+      // Barbes écartées.
+      trait(t, points(-0.14, -0.4, -0.05, -0.36), PALETTE.encre, t.fin * 1.5);
+    });
+    trait(t, ligne(0, 0.02, 0, -0.3, 0.02, -0.8), PALETTE.encre, 0.024 + t.fin);
+    trait(t, ligne(0, 0.01, 0, -0.3, 0.02, -0.78), '#f4e8c8', 0.018);
+  });
+  plume(-0.52, '#a27b58', '#5b4034', 2);
+  plume(0.52, '#c9ccd4', '#6c7890', 3);
+  plume(0, '#fbf6ea', '#e6dcc8', 4);
+};
+
+const graines: Dessin = (t) => {
+  // Jeune plant dans sa motte, graines à côté.
+  forme(t, souple(-0.34, 0.34, -0.28, 0.16, -0.08, 0.08, 0.12, 0.09, 0.28, 0.18, 0.33, 0.34, 0.1, 0.41, -0.14, 0.41), '#7c5233', { rond: 0.4, graine: 4 }, () => {
+    semer(t.detail ? 18 : 7, 4, -0.3, 0.12, 0.3, 0.4, (x, y, h) => point(t, x, y, 0.014, h < 0.5 ? '#4e3020' : '#b08256'));
+  });
+  tige(t, ligne(0, 0.14, 0.02, -0.02, 0, -0.18), 0.035, '#86b53e');
+  feuille(t, 0, -0.14, -0.33, -0.27, 0.2, PALETTE.herbe);
+  feuille(t, 0.01, -0.14, 0.31, -0.33, 0.21, PALETTE.herbeClaire);
+  feuille(t, 0, -0.16, -0.02, -0.43, 0.13, '#b5dc62');
+  for (const [i, [x, y]] of ([[-0.39, 0.24], [-0.36, 0.4], [0.36, 0.22], [0.42, 0.35], [0.3, 0.42], [-0.22, 0.44]] as const).entries()) forme(t, rond(x, y, 0.045, 0.028, i, 0.03, hacher(i, 3) * 3), '#eac77a', { ep: t.fin * 1.4 });
+};
+
+const teinture: Dessin = (t) => {
+  // Trois pots : garance, guède, gaude.
+  const pot = (x: number, y: number, c: string): void => {
+    const terre = '#cdb893';
+    forme(t, souple(x - 0.16, y - 0.1, x - 0.2, y + 0.06, x - 0.13, y + 0.2, x + 0.13, y + 0.2, x + 0.2, y + 0.06, x + 0.16, y - 0.1), terre, { rond: 0.5 });
+    forme(t, rond(x, y - 0.1, 0.19, 0.075), eclaircir(terre, 0.3), { ep: t.ep * 0.85 });
+    forme(t, rond(x, y - 0.095, 0.15, 0.052), c, { ep: t.fin });
+    forme(t, souple(x - 0.12, y - 0.06, x + 0.06, y - 0.035, x + 0.05, y + 0.06, x + 0.005, y + 0.1, x - 0.03, y + 0.03, x - 0.07, y + 0.05, x - 0.12, y + 0.02), c, { ep: t.fin });
+  };
+  pot(0, -0.17, '#e3b21f');
+  pot(-0.23, 0.2, '#b3203a');
+  pot(0.23, 0.2, '#2f55a4');
+};
+
+const outils: Dessin = (t) => {
+  // Scie et marteau croisés.
+  poser(t, 0, 0.02, -0.72, 1, () => {
+    const dents = Array.from({ length: 19 }, (_, i) => ({ x: 0.08 - (i / 18) * 0.04 + (i % 2 ? 0.045 : 0), y: 0.12 - i * 0.031 }));
+    forme(t, [...points(-0.15, 0.14), ...points(-0.07, -0.44, 0.04, -0.44), ...dents.reverse()], '#b9bcc6', { graine: 2 }, () => trait(t, points(-0.1, 0.1, -0.035, -0.4), '#f2f3f5', 0.035));
+    forme(t, souple(-0.13, 0.1, 0.1, 0.1, 0.14, 0.3, 0.06, 0.42, -0.1, 0.4, -0.15, 0.24), PALETTE.bois, { rond: 0.4 });
+    forme(t, rond(0, 0.25, 0.045, 0.07), PALETTE.encre, { ep: t.fin });
+  });
+  poser(t, 0, 0.02, 0.72, 1, () => {
+    tige(t, points(0, -0.24, 0, 0.44), 0.075, PALETTE.boisClair);
+    forme(t, points(-0.2, -0.4, 0.1, -0.4, 0.24, -0.33, 0.24, -0.29, 0.1, -0.21, -0.2, -0.21), '#6d6c77', { arete: 1 });
+  });
+};
+
+const tissu: Dessin = (t) => {
+  // Coupon : rouleau d'étoffe, un pan déroulé devant.
+  const c = PALETTE.tissuRouge;
+  forme(t, [...points(-0.36, -0.12, 0.26, -0.12), ...ligne(0.28, 0.1, 0.33, 0.3, 0.36, 0.41, 0.2, 0.38, 0.05, 0.43, -0.1, 0.38, -0.26, 0.42), ...ligne(-0.3, 0.25, -0.36, 0.05)], c, { graine: 3 }, () => {
+    for (const x of [-0.18, 0, 0.17]) trait(t, ligne(x, 0.02, x + 0.02, 0.2, x + 0.05, 0.44), alpha(assombrir(c, 0.6), 0.7), 0.03);
+    for (const x of [-0.24, -0.06, 0.11]) trait(t, ligne(x, 0.06, x + 0.02, 0.2, x + 0.05, 0.42), alpha(eclaircir(c, 0.45), 0.6), 0.03);
+    trait(t, ligne(-0.4, 0.33, -0.1, 0.3, 0.05, 0.34, 0.2, 0.3, 0.4, 0.33), '#eac066', 0.03);
+  });
+  forme(t, [...points(-0.3, -0.36, 0.3, -0.36), ...ligne(0.38, -0.28, 0.4, -0.18, 0.38, -0.08, 0.3, 0.01), ...points(-0.3, 0.01)], c, { graine: 4 }, () => {
+    remplir(t.ctx, points(-0.5, -0.3, 0.5, -0.3, 0.5, -0.22, -0.5, -0.22), alpha(eclaircir(c, 0.55), 0.6));
+    remplir(t.ctx, points(-0.5, -0.1, 0.5, -0.1, 0.5, 0.1, -0.5, 0.1), alpha(PALETTE.fondOmbre, 0.3));
+  });
+  forme(t, rond(-0.3, -0.175, 0.1, 0.185), eclaircir(c, 0.3), { graine: 2 });
+  boucle(t, -0.3, -0.175, 0.09, assombrir(c, 0.45));
+  point(t, -0.3, -0.175, 0.025, PALETTE.boisFonce);
+};
+
+const vetements: Dessin = (t) => {
+  const c = PALETTE.tissuBleu;
+  const tunique = [...points(-0.13, -0.4), ...ligne(-0.07, -0.35, 0, -0.33, 0.07, -0.35, 0.13, -0.4), ...points(0.26, -0.33, 0.45, -0.02, 0.31, 0.07, 0.21, -0.08, 0.2, 0.1, 0.3, 0.41), ...ligne(0.12, 0.44, -0.12, 0.44, -0.3, 0.41), ...points(-0.2, 0.1, -0.21, -0.08, -0.31, 0.07, -0.45, -0.02, -0.26, -0.33)];
+  forme(t, tunique, c, { graine: 3, arete: 0.7 }, () => {
+    for (const x of [-0.13, 0.02, 0.14]) trait(t, ligne(x * 0.8, 0.12, x, 0.25, x * 1.5, 0.42), alpha(assombrir(c, 0.6), 0.7), 0.026);
+    trait(t, points(-0.32, 0.37, 0.32, 0.37), '#e3b74f', 0.035);
+    trait(t, points(-0.46, -0.04, -0.29, 0.07), '#e3b74f', 0.05);
+    trait(t, points(0.46, -0.04, 0.29, 0.07), '#e3b74f', 0.05);
+    trait(t, ligne(-0.13, -0.38, -0.07, -0.32, 0, -0.3, 0.07, -0.32, 0.13, -0.38), '#e3b74f', 0.045);
+    trait(t, points(0, -0.3, 0, -0.17), '#e3b74f', 0.03);
+  });
+  tige(t, ligne(-0.2, 0.08, 0, 0.11, 0.2, 0.08), 0.05, PALETTE.boisFonce);
+  forme(t, rond(0.02, 0.105, 0.045), t.metal(PALETTE.or, 0.6), { ep: t.fin * 1.3 });
+};
+
+const tapis: Dessin = (t) => {
+  // Tapis à médaillon, à plat en biais, franges aux deux bouts.
+  const c = '#9d2f34';
+  const q = points(-0.27, -0.31, 0.27, -0.31, 0.38, 0.32, -0.38, 0.32);
+  for (const [v, d] of [[0, -1], [1, 1]] as const) for (let i = 0; i <= 10; i++) {
+    const p = surFace(q, i / 10, v);
+    trait(t, points(p.x, p.y, p.x * 1.03, p.y + d * 0.1), PALETTE.encre, 0.022 + t.fin);
+    trait(t, points(p.x, p.y, p.x * 1.03, p.y + d * 0.095), '#eadbb0', 0.02);
+  }
+  const sur = (...n: number[]): Vec[] => points(...n).map((p) => surFace(q, p.x, p.y));
+  forme(t, q, c, { graine: 3 }, () => {
+    remplir(t.ctx, sur(0.08, 0.07, 0.92, 0.07, 0.92, 0.93, 0.08, 0.93), '#e2b659');
+    remplir(t.ctx, sur(0.14, 0.12, 0.86, 0.12, 0.86, 0.88, 0.14, 0.88), '#2d4a78');
+    for (const [x, y] of [[0.14, 0.12], [0.86, 0.12], [0.86, 0.88], [0.14, 0.88]] as const) remplir(t.ctx, sur(x, y, x + (0.5 - x) * 0.62, y, x, y + (0.5 - y) * 0.62), c);
+    remplir(t.ctx, sur(0.5, 0.2, 0.78, 0.5, 0.5, 0.8, 0.22, 0.5), '#e2b659');
+    remplir(t.ctx, sur(0.5, 0.27, 0.71, 0.5, 0.5, 0.73, 0.29, 0.5), c);
+    remplir(t.ctx, sur(0.5, 0.4, 0.59, 0.5, 0.5, 0.6, 0.41, 0.5), '#f0e0b4');
+  });
+};
+
+const meubles: Dessin = (t) => {
+  // Chaise de trois quarts, assise paillée.
+  const c = PALETTE.bois;
+  tige(t, points(0.27, 0.02, 0.27, 0.32), 0.06, assombrir(c, 0.2));
+  tige(t, points(-0.2, -0.4, -0.2, 0.3), 0.065, c);
+  tige(t, points(0.24, -0.42, 0.24, 0.05), 0.065, c);
+  for (const y of [-0.34, -0.18]) forme(t, points(-0.18, y, 0.22, y - 0.015, 0.22, y + 0.085, -0.18, y + 0.1), eclaircir(c, 0.2), { arete: 0.7 });
+  forme(t, points(-0.32, 0.13, 0.22, 0.13, 0.22, 0.2, -0.32, 0.2), assombrir(c, 0.1), {});
+  forme(t, points(0.22, 0.13, 0.32, 0.0, 0.32, 0.07, 0.22, 0.2), assombrir(c, 0.35), {});
+  forme(t, points(-0.24, 0, 0.32, 0, 0.22, 0.13, -0.32, 0.13), '#dfb75f', { arete: 0.5 }, () => {
+    for (const k of [0.3, 0.6]) trait(t, points(-0.24 - k * 0.08, k * 0.13, 0.32 - k * 0.1, k * 0.13), alpha(PALETTE.encreDouce, 0.7));
+  });
+  tige(t, points(-0.29, 0.2, -0.29, 0.43), 0.065, c);
+  tige(t, points(0.19, 0.2, 0.19, 0.43), 0.065, c);
+  tige(t, points(-0.26, 0.32, 0.16, 0.32), 0.035, c);
+};
+
+const poterie: Dessin = (t) => {
+  // Cruche de terre cuite, bande peinte.
+  const c = '#c9693f';
+  tige(t, ligne(0.1, -0.31, 0.32, -0.32, 0.38, -0.14, 0.27, 0.02), 0.06, c);
+  forme(t, [...ligne(-0.14, -0.36, -0.1, -0.2, -0.27, -0.04, -0.33, 0.14, -0.26, 0.31, -0.15, 0.43), ...ligne(0.15, 0.43, 0.26, 0.31, 0.33, 0.14, 0.27, -0.04, 0.1, -0.2, 0.14, -0.36)], c, { rond: 0.55, graine: 3 }, () => {
+    trait(t, ligne(-0.35, 0.05, 0, 0.12, 0.35, 0.05), '#f0d5a4', 0.03);
+    trait(t, ligne(-0.35, 0.21, 0, 0.28, 0.35, 0.21), '#f0d5a4', 0.03);
+    trait(t, points(-0.3, 0.17, -0.22, 0.12, -0.14, 0.2, -0.06, 0.15, 0.02, 0.22, 0.1, 0.15, 0.18, 0.2, 0.26, 0.12, 0.33, 0.16), '#7d3422', 0.026);
+  });
+  forme(t, rond(0, -0.37, 0.165, 0.06), eclaircir(c, 0.25), {});
+  forme(t, rond(0, -0.365, 0.115, 0.034), assombrir(c, 0.7), { ep: t.fin });
+};
+
+const bougies: Dessin = (t) => {
+  const bougie = (x: number, haut: number, w: number, g: number): void => {
+    const c = '#f3e3b4';
+    trait(t, ligne(x, haut, x + 0.01, haut - 0.05), PALETTE.encre, 0.024);
+    forme(t, souple(x - 0.05, haut - 0.06, x - 0.035, haut - 0.13, x + 0.01, haut - 0.21, x + 0.05, haut - 0.12, x + 0.05, haut - 0.05, x, haut - 0.025), t.metal('#f59a35', 0.8), { ep: t.fin * 1.4, encre: '#8a3d18' }, () => remplir(t.ctx, rond(x, haut - 0.07, 0.024, 0.045), '#fff0b0'));
+    forme(t, points(x - w, haut, x + w, haut, x + w, 0.36, x - w, 0.36), c, { graine: g }, () => {
+      remplir(t.ctx, points(x + w * 0.25, haut - 0.1, x + w + 0.05, haut - 0.1, x + w + 0.05, 0.5, x + w * 0.25, 0.5), alpha('#a87f52', 0.4));
+      trait(t, ligne(x - w * 0.5, haut + 0.02, x - w * 0.45, haut + 0.09, x - w * 0.5, haut + 0.14), '#fffbe8', 0.035);
+    });
+    forme(t, rond(x, haut, w, w * 0.36), '#fff6d6', { ep: t.fin * 1.4 });
+  };
+  forme(t, rond(0, 0.36, 0.42, 0.085), t.metal('#a9743f', 0.4), { arete: 0.7 });
+  bougie(0.02, -0.2, 0.09, 2);
+  bougie(-0.24, 0.0, 0.085, 3);
+  bougie(0.26, 0.1, 0.085, 4);
+};
+
+const livres: Dessin = (t) => {
+  const or = t.metal(PALETTE.or, 0.6);
+  const livre = (x: number, y: number, l: number, h: number, c: string, g: number): void => {
+    // Tranche de papier devant, plat de cuir au-dessus et au-dessous.
+    pave(t, x, y, l, h, 0.18, 0.17, c, { graine: g }, (f) => {
+      remplir(t.ctx, points(x + 0.05, y - h + 0.03, x + l, y - h + 0.03, x + l, y - 0.03, x + 0.05, y - 0.03), '#f1e3c0');
+      remplir(t.ctx, points(x + l, y - h + 0.03, x + l + 0.18, y - h - 0.14, x + l + 0.18, y - 0.2, x + l, y - 0.03), '#c9b58c');
+      trait(t, points(x + 0.06, y - h / 2, x + l, y - h / 2, x + l + 0.18, y - h / 2 - 0.17), alpha(PALETTE.encreDouce, 0.7));
+      remplir(t.ctx, f.dessus, eclaircir(c, 0.12));
+      trait(t, [[0.12, 0.16], [0.88, 0.16], [0.88, 0.84], [0.12, 0.84], [0.12, 0.16]].map(([u, v]) => surFace(f.dessus, u!, v!)), or, t.fin * 1.3);
+      remplir(t.ctx, [[0.5, 0.28], [0.62, 0.5], [0.5, 0.72], [0.38, 0.5]].map(([u, v]) => surFace(f.dessus, u!, v!)), or);
+    });
+  };
+  livre(-0.44, 0.4, 0.68, 0.18, '#3f6b50', 2);
+  livre(-0.4, 0.2, 0.6, 0.16, '#3b5c8a', 3);
+  livre(-0.43, 0.02, 0.64, 0.18, '#a23328', 4);
+};
+
+const bijoux: Dessin = (t) => {
+  // Bague à rubis sur un rang de perles.
+  const o = t.metal(PALETTE.or);
+  for (let i = 0; i < 13; i++) {
+    const a = 0.15 + (i / 12) * 2.84;
+    const [x, y] = [Math.cos(a) * 0.38, 0.06 + Math.sin(a) * 0.32];
+    forme(t, rond(x, y, 0.05), '#f7efdf', { rond: 0.4, ep: t.fin * 1.3 });
+  }
+  t.ctx.lineCap = 'round';
+  const anneau = [...rond(0, 0.1, 0.215, 0.225), { x: 0.215, y: 0.1 }];
+  trait(t, anneau, PALETTE.encre, 0.075 + t.ep);
+  trait(t, anneau, o, 0.075);
+  trait(t, ligne(-0.2, 0.17, -0.22, 0.05, -0.15, -0.06), eclaircir(o, 0.75), 0.028);
+  const r = '#c4183a';
+  forme(t, points(-0.21, -0.15, 0.21, -0.15, 0.12, -0.03, -0.12, -0.03), o, { arete: 0.8 });
+  forme(t, points(-0.11, -0.42, 0.11, -0.42, 0.21, -0.27, 0, -0.07, -0.21, -0.27), r, { graine: 3 }, () => {
+    remplir(t.ctx, points(-0.11, -0.42, 0.11, -0.42, 0.08, -0.27, -0.08, -0.27), '#ff8d92');
+    remplir(t.ctx, points(-0.21, -0.27, -0.11, -0.42, -0.08, -0.27), '#ffc2c0');
+    remplir(t.ctx, points(0.08, -0.27, 0.21, -0.27, 0, -0.07), '#7d0f2c');
+    trait(t, points(-0.21, -0.27, 0.21, -0.27), alpha(PALETTE.encre, 0.6));
+  });
+  etincelle(t, 0.27, -0.33, 0.12);
+};
+
+const suif: Dessin = (t) => {
+  // Pain de graisse ivoire rosé, coupé en tranches, semé de cretons.
+  const c = '#f2dfc2';
+  const cretons = (q: Vec[], n: number, g: number): void => semer(t.detail ? n : 3, g, 0.12, 0.15, 0.88, 0.85, (u, v) => {
+    const p = surFace(q, u, v);
+    remplir(t.ctx, rond(p.x, p.y, 0.026, 0.017, 2, 0.05, u * 3), alpha('#b9835f', 0.6));
+  });
+  pave(t, -0.45, 0.2, 0.44, 0.33, 0.26, 0.21, c, { graine: 3 }, (f) => {
+    cretons(f.face, 8, 8);
+    trait(t, [surFace(f.dessus, 0.12, 0.3), surFace(f.dessus, 0.7, 0.3)], '#fffaf0', 0.05);
+  });
+  for (const [x, y] of [[0.02, 0.31], [-0.1, 0.4]] as const) pave(t, x, y, 0.3, 0.07, 0.17, 0.13, c, { graine: 6, ep: t.ep * 0.9 }, (f) => cretons(f.dessus, 6, 5));
+};
+
+const cire: Dessin = (t) => {
+  // Galette dorée marquée d'alvéoles.
+  const c = '#e9ab2e';
+  const hex = (x: number, y: number, r: number, k = 0.72): Vec[] => Array.from({ length: 6 }, (_, i) => ({ x: x + Math.cos((i * Math.PI) / 3) * r, y: y + Math.sin((i * Math.PI) / 3) * r * k }));
+  const haut = hex(0, -0.07, 0.45);
+  const [a, b, d, e] = [haut[0]!, haut[1]!, haut[2]!, haut[3]!];
+  const bas = (p: Vec): Vec => ({ x: p.x, y: p.y + 0.2 });
+  forme(t, [a, b, d, e, bas(e), bas(d), bas(b), bas(a)], assombrir(c, 0.2), { graine: 2 }, () => {
+    remplir(t.ctx, [a, b, bas(b), bas(a)], assombrir(c, 0.4));
+    remplir(t.ctx, [d, e, bas(e), bas(d)], assombrir(c, 0.05));
+    for (const p of [b, d]) trait(t, [p, bas(p)], alpha(PALETTE.encre, 0.7));
+  });
+  forme(t, haut, eclaircir(c, 0.3), { graine: 3 }, () => {
+    for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]] as const) {
+      const h = hex(i * 0.225, -0.07 + (j + i / 2) * 0.187, 0.125);
+      remplir(t.ctx, h, assombrir(c, 0.12));
+      trait(t, [...h, h[0]!], '#8f5a17', t.fin * 1.4);
+      trait(t, [h[3]!, h[4]!, h[5]!].map((p) => ({ x: p.x * 0.97, y: p.y + 0.016 })), alpha('#7d4a12', 0.5), t.fin);
+    }
+  });
+};
+
+export const BIENS = {
+  laine, peaux, graines_plants: graines, teinture, plumes,
+  outils, tissu, vetements, cuir, tapis, meubles, poterie, bougies, livres, bijoux, suif, cire,
+};
