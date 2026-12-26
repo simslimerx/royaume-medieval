@@ -265,4 +265,4 @@
 - Transparence du toit en cours (62 %) et du personnage sur le toit (75 %) : validée.
 - Étages de la mine : « le mode qui est aussi compatible avec les étages » des maisons — donc le sélecteur d'étage A, le même pour la mine et pour les maisons. Compris par Fable : pas de coupe de côté pour l'instant (elle ne viendrait que si elle sert aussi aux maisons).
 - Sentiers dans l'herbe : seulement les gens (ni bêtes ni charrettes).
-- Charbon pour les fours : seulement le charbon de la mine (pas de meule de charbonnier ; le métier de charbonnier perd son premier usage, à lui signaler).
+- Charbon pour les fours (question reposée à sa demande) : DU BOIS ET DE LA MINE. Le charbon de bois se fait en meule dehors (bois empilé, couvert de terre, deux jours à l'étouffée) ; le charbon de la mine sert aussi et chauffe mieux. Le charbonnier fait le charbon de bois.
