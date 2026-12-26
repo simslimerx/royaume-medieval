@@ -135,3 +135,17 @@
 - Aucun outil de la bonne sorte : une alerte et un bouton « Tailler un outil de bois » (plus rien d'automatique).
 - Mine et carrière : les deux possibles pour un joueur seul.
 - Demeure creusée dans la roche : oui, comme prévu.
+
+## Chapitre 4 : familles, mariage, succession (26 décembre)
+- Parcelle d'une famille : le joueur la trace lui-même.
+- La terre : on peut la louer (elle reste au joueur) OU la vendre pour de bon.
+- Terre vendue : plus de loyer ; la taille plus tard, quand on est noble.
+- Vivres des familles : elles cultivent et échangent.
+- Disette : la famille demande de l'aide au joueur.
+- Chez une famille : si le joueur est propriétaire du terrain ou de la maison, il peut tout modifier ; sinon il regarde et il offre, sans modifier.
+- Jeunes adultes des familles : ils demandent une terre, se marient, ou partent.
+- Enfants du joueur qui n'héritent pas : une terre ou une dot, ou ils restent aider.
+- Mariage : une personne de plus qui travaille, des enfants, une dot.
+- Remariage : oui, après un temps.
+- Héritier : n'importe lequel des enfants adultes, fille ou garçon ; sans enfant, un neveu, un apprenti, un enfant adopté.
+- L'ancien personnage : il reste à la maison et aide un peu.
