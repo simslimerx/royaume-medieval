@@ -245,3 +245,16 @@
 - Prix chez le marchand validés : âne 180 pièces, charrette 160 pièces (cheval 600).
 - Premier lot du chapitre 4, complété : « mets le 5 et le 11 aussi avec le 1, 2 et 3 » — niveaux et rangs, étages sous la montagne, soif et nouveaux métiers, impôts avec estime et réputation, lieux communs. Les autres parties (4 familles, 6 mariage et succession, 7 chasse, 8 élevage, 9 argent et prêts, 10 météo) attendent ses ordres. Note de Fable : les impôts et les lieux communs reposent sur les familles ; un morceau minimal des familles devra venir avec, à lui dire au moment de le faire.
 - Le chapitre 4 commence DÈS QUE la grosse version du chapitre 3 est en ligne (sans attendre son essai ni son approbation du chapitre 3).
+
+## Premier lot du chapitre 4 : précisions (26 décembre)
+- Impôts et lieux communs : PRÊTS MAIS EN GRISÉ tant qu'il n'y a pas de familles ; le bouton grisé ne répond pas (aucune phrase).
+- Pays déjà commencés : on est placé au niveau que l'avoir vaut déjà, avec une annonce.
+- Ce qui est déjà posé au-dessus de son niveau : on le garde, rien n'est retiré.
+- Conditions de rang : la RICHESSE SEULE pour l'instant ; les conditions viendront plus tard.
+- Descendre d'un étage : on creuse un puits et on y pose une échelle.
+- CINQ étages sous terre (−1 à −5).
+- Plus on descend : minerais plus riches, plus d'étais, de lumière et de temps (pas de dangers).
+- Mithril et runite : réservés aux étages −4 et −5, toujours éteints.
+- Soif : on travaille moins bien, puis la santé baisse doucement ; alerte bien avant.
+- Nouveaux métiers du premier lot : TOUS ceux de la liste, d'un coup.
+- Arrivée d'un métier nouveau : parmi les journaliers de passage, et par les leçons.
