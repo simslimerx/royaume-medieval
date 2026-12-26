@@ -183,3 +183,7 @@
 - Un employé peut changer de métier : il repart débutant dans le nouveau.
 - Les ouvriers restent tant qu'ils sont payés, logés et bien traités.
 - Population : ce que le téléphone supporte, à mesurer.
+- Liste des métiers larges : les douze proposés conviennent (cultivateur, éleveur, bûcheron, carrier-mineur, bâtisseur, menuisier, forgeron, tisserand, cuisinier, marchand, chasseur-pêcheur, soigneur), EN GARDANT les 33 métiers existants comme spécialités (paysan, jardinier, vigneron ; éleveur, apiculteur ; bûcheron, vannier ; carrier, mineur ; charpentier, maçon, tailleur de pierre, marbrier ; menuisier, ébéniste, tapissier, doreur ; forgeron, fondeur, orfèvre, verrier, potier ; tisserand, tailleur, brodeur, tanneur ; boulanger, meunier, brasseur, cirier ; copiste ; pêcheur). Métiers proposés par Fable en plus, à valider : cuisinier, chasseur, soigneur (herboriste, sage-femme, barbier), charretier, aubergiste ; boutiquier, colporteur, banquier, ménestrel, maître d'école, curé ; garde, veneur, fauconnier, prévôt, intendant, armurier, héraut.
+- Les 60 tenues déjà dessinées servent de spécialités visibles.
+- Santé : repos, herbes, puis un soigneur.
+- Naissances : annoncées, sans risque.
