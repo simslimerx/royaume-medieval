@@ -12,6 +12,7 @@ import { logementDe } from './roche';
 import { communeDe, compterGarde, gardeDe, sortir } from './garde-manger';
 import { type Monde, RIEN, nouvelId, noter, quantite } from './monde';
 import { heuresDuPlat } from './rangement';
+import { boireATable } from './soif';
 import { conteneursDe, prendre, rationsUnite, stockDe } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import { estInaccessible } from './travaux';
@@ -121,15 +122,16 @@ export function mangerAuPlat(m: Monde, p: Personne, rejoindre: Rejoindre): Perso
   const c = m.sim.cuisine!;
   m.sim.cuisine = { ...c, plats: reste > 0.05 ? c.plats.map((x) => (x === plat ? { ...x, rations: reste } : x)) : c.plats.filter((x) => x !== plat) };
   const { gout } = PALIERS[recetteDe(plat.recette).palier];
-  const nourri: Personne = { ...r.p, chemin: [], moral: borner(p.moral + (Math.min(1, gout * (1 + goutDeLaTable(m, r.p))) - p.moral) * MORAL.pas + boire(m, r.p)), besoins: { ...p.besoins, faim: borner(p.besoins.faim - q * FAIM_PAR_RATION) }, activite: { ...p.activite, etape: 'faire', cuit: true, reste: REPAS_SERVI } };
-  return profiter(m, nourri, plat.recette);
+  const verre = boire(m, r.p);
+  const mangeur: Personne = { ...r.p, chemin: [], moral: borner(p.moral + (Math.min(1, gout * (1 + goutDeLaTable(m, r.p))) - p.moral) * MORAL.pas + verre), besoins: { ...p.besoins, faim: borner(p.besoins.faim - q * FAIM_PAR_RATION) }, activite: { ...p.activite, etape: 'faire', cuit: true, reste: REPAS_SERVI } };
+  return profiter(m, m.sim.soif ? boireATable(m, mangeur, verre > 0) : mangeur, plat.recette);
 }
 /** Rations déjà cuites : à compter avec les vivres. */
 export const rationsPretes = (sim: { cuisine?: { plats: readonly Plat[] } } | undefined): number => sim?.cuisine?.plats.reduce((s, x) => s + x.rations, 0) ?? 0;
 
 // ───────────── Ce qu'il faut pour un plat ─────────────
 
-export const habileteCuisine = (m: Pick<Monde, 'sim'>, id: string): number | undefined => m.sim.cuisine?.cuisiniers[id];
+export const habileteCuisine = (m: Pick<Monde, 'sim'>, id: string): number | undefined => m.sim.cuisine?.cuisiniers[id] ?? (m.sim.cuisine && m.sim.metiersNouveaux ? m.sim.personnes.find((p) => p.id === id)?.metiers.cuisinier : undefined);
 /** Jusqu'où il sait aller à ce feu. */
 function palierMax(m: Monde, p: Personne): Palier {
   const h = habileteCuisine(m, p.id);

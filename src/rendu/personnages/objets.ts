@@ -9,9 +9,9 @@ import type { Objet } from './roles';
  *   main     dans la main droite, devant                  gauche   dans la main gauche, devant
  *   bas      au bout du bras droit, le long du corps      bras     à deux mains contre la poitrine
  *   charge   posé sur l'épaule droite                     dos      sur le dos
- *   ceinture au côté gauche                               joug, brouette, semence : à leur façon
+ *   ceinture au côté gauche       hanche   au côté droit   joug, brouette, semence : à leur façon
  */
-export type Place = 'epaule' | 'droit' | 'main' | 'gauche' | 'bas' | 'bras' | 'charge' | 'dos' | 'ceinture' | 'joug' | 'brouette' | 'semence';
+export type Place = 'epaule' | 'droit' | 'main' | 'gauche' | 'bas' | 'bras' | 'charge' | 'dos' | 'ceinture' | 'hanche' | 'joug' | 'brouette' | 'semence';
 
 export interface FicheObjet {
   place: Place;
@@ -94,6 +94,17 @@ const poisson = (b: Pinceau, x: number, y: number, a: number): void =>
     piece(b, [[0.13, 0], [0.05, 0.035], [-0.07, 0.015], [-0.13, 0.05], [-0.12, 0], [-0.13, -0.05], [-0.07, -0.015], [0.05, -0.035]], POISSON, 0.9, b.ep * 0.75);
     points(b, [[0.08, 0]], 0.01, ENCRE);
   });
+
+/** Outre de peau cousue, pendue par sa lanière : ventrue quand elle est pleine, plate et plissée quand elle est vide. */
+export function outre(b: Pinceau, plein: number): void {
+  const w = 0.048 + 0.03 * plein;
+  tige(b, [[0.13, -0.03], [0.03, -0.075], [-0.1, -0.04]], 0.013, M.cuirNoir, { ep: b.ep * 0.6 });
+  piece(b, [[0.105, -0.018], [0.05, -w * 0.8], [-0.04, -w], [-0.11, -w * 0.7], [-0.135, 0], [-0.11, w * 0.7], [-0.04, w], [0.05, w * 0.8], [0.105, 0.018]], plein ? OUTRE : OUTRE_VIDE, plein ? 1 : 0.3);
+  if (b.net) traits(b, plein ? [[-0.12, 0, -0.03, 0.006, 0.08, 0]] : [[-0.1, 0.015, -0.02, -0.02, 0.06, 0.004], [-0.06, 0.03, 0.02, 0.016]], M.cuirNoir.m, 0.01);
+  tige(b, [[0.1, 0], [0.135, 0]], 0.03, M.manchePale, { ep: b.ep * 0.7 });
+}
+const OUTRE = teinte('#a86f42');
+const OUTRE_VIDE = teinte('#8d6243');
 
 export const OBJETS: Readonly<Record<Objet, FicheObjet>> = {
   hache: {
@@ -590,6 +601,8 @@ export const OBJETS: Readonly<Record<Objet, FicheObjet>> = {
       piece(b, rond(0.05, -0.02, 0.026), M.or, 0.7, b.ep * 0.6);
     },
   },
+  outre: { place: 'hanche', dessin: (b) => outre(b, 1) },
+  outre_vide: { place: 'hanche', dessin: (b) => outre(b, 0) },
   lettre: {
     place: 'main',
     dessin(b) {
@@ -855,6 +868,7 @@ export const PLACES: Readonly<Record<Place, { x: number; y: number; a: number; e
   charge: { x: 0, y: 0.19, a: 0.05, etage: 'epaule', d: [0.13, 0.27, 0.07] },
   dos: { x: -0.2, y: 0, a: 0, etage: 'dos' },
   ceinture: { x: 0.03, y: -0.25, a: 0, etage: 'devant' },
+  hanche: { x: -0.05, y: 0.265, a: -0.1, etage: 'devant' },
   joug: { x: 0, y: 0, a: 0, etage: 'epaule', g: [0.09, -0.38, 0.03], d: [0.09, 0.38, 0.03] },
   brouette: { x: 0.14, y: 0, a: 0, etage: 'bas', g: [0.1, -0.2, 0.02], d: [0.1, 0.2, 0.02] },
   semence: { x: 0.14, y: -0.17, a: 0.2, etage: 'devant', g: [0.2, -0.23, 0.07] },

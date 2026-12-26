@@ -1,4 +1,5 @@
 import type { IdRessource } from '../donnees/ressources';
+import { entrainDeFete } from './metiers';
 import { nombre } from '../economie';
 import type { EtatJeu } from '../jeu/contrat';
 import type { Alerte } from './alertes';
@@ -213,7 +214,7 @@ export const lancerFete = (etat: EtatJeu): ResultatTache =>
       noter(m, 'mange', res, q);
       faim -= q * unite;
     }
-    m.sim.personnes = m.sim.personnes.map((p) => (p.statut === 'libre' ? p : { ...p, besoins: { ...p.besoins, faim: 0 }, moral: Math.min(1, p.moral + FETE.entrain) }));
+    m.sim.personnes = m.sim.personnes.map((p) => (p.statut === 'libre' ? p : { ...p, besoins: { ...p.besoins, faim: 0 }, moral: Math.min(1, p.moral + FETE.entrain * entrainDeFete(m)) }));
     const { fetes: _fetes, ...garde } = r;
     m.sim.richesse = { ...garde, ...(reste.length > 0 && { fetes: reste }) };
     return { avis: gens.length > 1 ? `On fête ton niveau : te voilà ${fiche(niveau).nom} ! Tout le monde mange à sa faim.` : `Te voilà ${fiche(niveau).nom} ! Tu t’offres un bon repas.` };

@@ -6,6 +6,7 @@ import { BIENS } from './biens';
 import { MATIERES } from './matieres';
 import { MINERAIS } from './minerais';
 import { type Dessin, creerToile } from './outils';
+import { type IdSoif, SOIF } from './soif';
 import { VIVRES } from './vivres';
 
 const DESSINEES = { ...MATIERES, ...MINERAIS, ...VIVRES, ...BIENS };
@@ -27,6 +28,8 @@ export interface OptionsRessource {
   nuit?: number | boolean;
 }
 
+export { type IdSoif } from './soif';
+
 /** Voile posé la nuit sur les couleurs, et liseré qui remplace l'ombre portée. */
 const VOILE_NUIT = '#1f2147';
 const LISERE_NUIT = '#a3957c';
@@ -39,6 +42,12 @@ const MARGE = 0.95;
  * `taille` est dans l'unité du contexte : si celui-ci est mis à l'échelle (écran dense), l'image reste nette.
  */
 export function dessinerRessource(ctx: CanvasRenderingContext2D, id: IdRessource, taille: number, options: OptionsRessource = {}): void {
+  peindreImage(ctx, DESSINS[id], taille, options);
+}
+/** De quoi boire, qui n'est pas une ressource : l'outre et la cruche, pleines ou vides, dans le même carré et le même style. */
+export const dessinerImageSoif = (ctx: CanvasRenderingContext2D, id: IdSoif, taille: number, options: OptionsRessource = {}): void => peindreImage(ctx, SOIF[id], taille, options);
+
+function peindreImage(ctx: CanvasRenderingContext2D, dessin: Dessin, taille: number, options: OptionsRessource): void {
   const { x = 0, y = 0 } = options;
   const nuit = Math.max(0, Math.min(1, Number(options.nuit ?? 0)));
   const px = Math.max(1, Math.ceil(taille * echelleCtx(ctx)));
@@ -49,7 +58,7 @@ export function dessinerRessource(ctx: CanvasRenderingContext2D, id: IdRessource
   c.save();
   c.scale(px * MARGE, px * MARGE);
   c.translate(0.5 / MARGE, 0.5 / MARGE);
-  DESSINS[id](creerToile(c, px, nuit));
+  dessin(creerToile(c, px, nuit));
   c.restore();
   if (nuit > 0) {
     c.globalCompositeOperation = 'source-atop';

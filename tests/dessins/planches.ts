@@ -7,13 +7,15 @@ import { creerMeuble } from '../../src/rendu/meubles';
 import { ETATS_ATELIERS, type EtatAtelier, type TypeAtelier, creerMobilier } from '../../src/rendu/mobilier';
 import { creerPersonnage } from '../../src/rendu/personnages';
 import { rendreScene } from '../../src/rendu/pipeline';
-import { dessinerRessource } from '../../src/rendu/ressources';
+import { creerCruche, creerOutre } from '../../src/rendu/mobilier/soif';
+import { creerExterieur, creerTrace } from '../../src/rendu/exterieur';
+import { dessinerImageSoif, dessinerRessource } from '../../src/rendu/ressources';
 import { TEINTES_BRUTES } from '../../src/rendu/ressources/minerais';
-import { dessinerEntreeEffondree, dessinerEntreeMine, dessinerRochePleine, dessinerSousRoche, dessinerTerrain } from '../../src/rendu/terrain';
+import { type SentierHerbe, dessinerSentiersHerbe, foulure, dessinerEntreeEffondree, dessinerEntreeMine, dessinerRochePleine, dessinerSousRoche, dessinerTerrain } from '../../src/rendu/terrain';
 import { herbe } from '../../src/rendu/textures';
 import { placer } from '../../src/rendu/volume';
 import type { VueRoche } from '../../src/simulation/montagne';
-import { climatEssai } from '../terrain/cartes';
+import { carteEssai, climatEssai } from '../terrain/cartes';
 import { falaise } from '../terrain/roche-essai';
 import { ETAGE_DESSUS, etageEssai } from './etages-essai';
 
@@ -208,6 +210,108 @@ function mesures(): null {
   return null;
 }
 
+/** Les rangements des minéraux, vides, à moitié, pleins, près du bûcher et d'un coffre. */
+function rangements(): HTMLCanvasElement {
+  const ctx = toile(1980, 1890);
+  const stock = { minerai_fer: 60, minerai_cuivre: 30, minerai_or: 8, charbon: 45, charbon_bois: 20, fer: 9, cuivre: 4, acier: 7, or: 3, emeraude: 5, lapis_brut: 6 };
+  const rang = (y: number, e: number, l: number, h: number, liste: [string, ObjetScene[]][], heure = 15, climat = ETE): void => liste.forEach(([t, o], i) => {
+    const [w, k] = [Math.round(l * e), Math.round(h * e)];
+    const X = i * (w + 6);
+    const parquet: ObjetScene = { couche: 'plancher', dessiner(c) { c.fillStyle = '#a98a64'; c.fillRect(0, 0, l, h); } };
+    rendreScene(ctx, [l < 2.5 ? parquet : pre(l, h, climat.neige), ...en(o, l / 2, h / 2)], envPourHeure(heure, { pxParM: e, climat }), { cx: l / 2, cy: h / 2, echelle: e, px: X, py: y, largeur: w, hauteur: k });
+    titre(ctx, t, X + w / 2, y + k + 11, 13);
+  });
+  const etats = (type: string, meuble: boolean): [string, ObjetScene[]][] => [
+    ...([['vide', { plein: 0 }], ['à moitié', { plein: 0.5 }], ['plein', { plein: 1 }], ['un stock réel', { stock }], ['2e modèle', { plein: 0.75, modele: 1 }]] as const).map(([t, o]): [string, ObjetScene[]] => [`${nommer(type)} : ${t}`, meuble ? creerMeuble(type, 0, 0, 0, { graine: 4, modele: 0, ...o }) : creerMobilier(type, 0, 0, 0, { graine: 4, modele: 0, ...o })]),
+    ...(meuble ? [] : [[`${nommer(type)} : chantier`, creerMobilier(type, 0, 0, 0, { graine: 4, modele: 0, atelier: 'chantier', avance: 0.6 })] as [string, ObjetScene[]]]),
+  ];
+  rang(0, 55, 5.8, 4.9, etats('parc_minerai', false).slice(0, 6));
+  rang(295, 90, 3.3, 2.5, etats('appentis_charbon', false));
+  rang(545, 170, 1.85, 0.8, etats('ratelier_barres', true));
+  rang(705, 420, 0.75, 0.6, etats('ecrin_gemmes', true));
+  rang(985, 55, 5.8, 4.9, [['parc, nuit', creerMobilier('parc_minerai', 0, 0, 0, { graine: 4, modele: 1 })], ['appentis, nuit', creerMobilier('appentis_charbon', 0, 0, 0, { graine: 4, modele: 1 })]], 23);
+  rang(1280, 55, 5.8, 4.9, [['parc, hiver', creerMobilier('parc_minerai', 0, 0, 0, { graine: 4, modele: 0 })], ['appentis, hiver', creerMobilier('appentis_charbon', 0, 0, 0, { graine: 4, modele: 0 })],
+    ['bûcher du jeu', creerMobilier('bucher', 0, 0, 0, { graine: 4, modele: 0 })]], 15, HIVER);
+  // Tout ensemble, à deux fois la taille du jeu.
+  const e = 26;
+  rendreScene(ctx, [pre(70, 11), ...en(creerMobilier('parc_minerai', 0, 0, 0, { graine: 4, modele: 0 }), 4, 4), ...en(creerMobilier('parc_minerai', 0, 0, 0, { graine: 5, modele: 1, stock }), 11, 4), ...en(creerMobilier('appentis_charbon', 0, 0, 0, { graine: 4, modele: 0 }), 16.5, 3), ...en(creerMobilier('appentis_charbon', 0, 0, 0, { graine: 5, modele: 1, plein: 0.4 }), 20.5, 3),
+    ...en(creerMobilier('bucher', 0, 0, 0, { graine: 4, modele: 0 }), 24.5, 3), ...en(creerMeuble('coffre', 0, 0, 0, { graine: 2 }), 27.5, 3), ...en(creerMeuble('ratelier_barres', 0, 0, 0, { graine: 2 }), 30, 3), ...en(creerMeuble('ecrin_gemmes', 0, 0, 0, { graine: 2 }), 32.5, 3), placer(creerPersonnage({ role: 'charbonnier', graine: 3 }), 14, 6.4, 1), ...en(creerMobilier('bas_fourneau', 0, 0, 0, { graine: 4, atelier: 'cuire' }), 18, 6.6)],
+  envPourHeure(15, { pxParM: e, climat: ETE }), { cx: 19, cy: 4.4, echelle: e * 2, px: 0, py: 1590, largeur: 1980, hauteur: 290 });
+  return ctx.canvas;
+}
+
+const vignetteSoif = (ctx: CanvasRenderingContext2D, X: number, Y: number): void => (['outre', 'outre_vide', 'cruche', 'cruche_vide'] as const).forEach((id, i) => {
+  ctx.fillStyle = '#e9dbb9';
+  ctx.fillRect(X + i * 200, Y, 194, 180);
+  dessinerImageSoif(ctx, id, 120, { x: X + i * 200 + 8, y: Y + 8 });
+  dessinerImageSoif(ctx, id, 48, { x: X + i * 200 + 134, y: Y + 14 });
+  dessinerImageSoif(ctx, id, 32, { x: X + i * 200 + 140, y: Y + 74 });
+  ctx.fillStyle = '#2b2533';
+  ctx.fillRect(X + i * 200 + 8, Y + 134, 178, 40);
+  dessinerImageSoif(ctx, id, 36, { x: X + i * 200 + 20, y: Y + 136, nuit: 1 });
+  titre(ctx, nommer(id), X + i * 200 + 97, Y + 192, 13);
+});
+function soif(): HTMLCanvasElement {
+  const ctx = toile(1500, 1240);
+  vignetteSoif(ctx, 0, 0);
+  const sol = (t: string, X: number, Y: number, e: number, l: number, h: number, o: ObjetScene[], fond = pre(l, h), heure = 15): void => {
+    rendreScene(ctx, [fond, ...o], envPourHeure(heure, { pxParM: e, climat: ETE }), { cx: l / 2, cy: h / 2, echelle: e, px: X, py: Y, largeur: Math.round(l * e), hauteur: Math.round(h * e) });
+    titre(ctx, t, X + (l * e) / 2, Y + h * e + 11, 13);
+  };
+  sol('outre pleine, à moitié, vide ; cruche pleine, à moitié, vide', 0, 215, 330, 3.6, 0.7, [1, 0.5, 0].flatMap((plein, i) => [...en(creerOutre(3 + i, { plein }), 0.4 + i * 0.58, 0.33), ...en(creerCruche(3 + i, { plein }), 2.1 + i * 0.5, 0.35)]));
+  sol('sur une table', 1200, 215, 125, 2.3, 1.85, [...en(creerMeuble('table_bois', 0, 0, 0, { graine: 2 }), 1.15, 0.92), ...en(creerCruche(4, { sur: 'table' }), 0.95, 0.9), ...en(creerOutre(4, { sur: 'table' }), 1.35, 0.95)]);
+  const gens = (['paysan', 'servante', 'enfant'] as const).map((role, k) => ({ role, graine: 4 + k * 3 }));
+  const eau: ObjetScene = { couche: 'sol', dessiner(c) { c.fillStyle = '#3f86a5'; c.fillRect(0, 0, 40, 40); c.fillStyle = '#a58a5c'; for (let k = 0; k < 8; k++) c.fillRect(k * 1.7, 0, 1.12, 40); } };
+  const rang = (Y: number, t: string, faire: (k: number) => ObjetScene, fond?: ObjetScene): void => sol(t, 0, Y, 108, 13.6, 1.6, Array.from({ length: 8 }, (_, k) => placer(faire(k), 0.7 + k * 1.7, 0.8)), fond);
+  rang(490, 'boire à l’outre', (k) => creerPersonnage(gens[0]!, { pose: 'boire_outre', phase: k / 8, outre: 1, teteNue: true }));
+  rang(690, 'boire au bord de l’eau', (k) => creerPersonnage(gens[1]!, { pose: 'boire_rive', phase: k / 8, outre: 0 }), eau);
+  rang(890, 'l’outre à la ceinture : pleine, vide, en marchant, en portant', (k) => creerPersonnage(gens[k % 3]!, { pose: k < 3 ? 'debout' : k < 6 ? 'marcher' : 'porter', phase: k / 8, outre: k % 2 ? 0 : 1, angle: k * 0.8 }));
+  sol('à 26 px par mètre, jour', 0, 1095, 26, 27, 4, [...gens.flatMap((g, k) => [placer(creerPersonnage(g, { pose: 'boire_outre', phase: 0.5 }), 2 + k * 2, 2), placer(creerPersonnage(g, { pose: 'boire_rive', phase: 0.6 }), 9 + k * 2, 2), placer(creerPersonnage(g, { pose: 'marcher', phase: 0.3, outre: 1 }), 16 + k * 2, 2)]), ...en(creerOutre(2), 22, 2), ...en(creerCruche(2), 23.5, 2)]);
+  sol('nuit', 750, 1095, 26, 27, 4, [...gens.flatMap((g, k) => [placer(creerPersonnage(g, { pose: 'boire_outre', phase: 0.5 }), 2 + k * 2, 2), placer(creerPersonnage(g, { pose: 'boire_rive', phase: 0.6 }), 9 + k * 2, 2)]), ...en(creerOutre(2), 22, 2), ...en(creerCruche(2), 23.5, 2)], undefined, 23);
+  return ctx.canvas;
+}
+
+/** Une prairie de la vraie carte, une route peinte, des sentiers qui se croisent. */
+function sentiers(): HTMLCanvasElement {
+  const ctx = toile(1560, 1590);
+  const carte = carteEssai(48, 7, () => ({ sol: 'plaine', relief: 40 }));
+  const vue = (t: string, X: number, Y: number, l: number, h: number, e: number, liste: SentierHerbe[], climat = ETE, o: { route?: boolean; gens?: boolean } = {}): void => {
+    const [L, H] = [l / e, h / e];
+    const route = [{ x: 0, y: H * 0.72 }, { x: L * 0.5, y: H * 0.66 }, { x: L, y: H * 0.74 }];
+    const surRoute = (x: number, y: number): number => { const u = Math.min(1, Math.max(0, x / L)); const yr = u < 0.5 ? H * (0.72 - 0.12 * u) : H * (0.66 + 0.16 * (u - 0.5)); return Math.abs(y - yr) < 0.75 ? 0 : 1; };
+    const objets: ObjetScene[] = [{ couche: 'sol', dessiner(c) { dessinerTerrain(c, carte, 0, 0, L, H, { echelle: e, climat }); } }];
+    if (o.route) objets.push(...creerTrace('route_gravier', route, { graine: 3, modele: 0 }));
+    // Peint par blocs de 128 px, comme le moteur : une couture se verrait.
+    objets.push({ couche: 'sol', dessiner(c) {
+      const B = 128 / e;
+      for (let y = 0; y < H; y += B) for (let x = 0; x < L; x += B) {
+        c.save();
+        c.beginPath();
+        c.rect(x, y, B, B);
+        c.clip();
+        dessinerSentiersHerbe(c, liste, { x0: x, y0: y, x1: x + B, y1: y + B }, { climat, echelle: e, ...(o.route && { herbe: surRoute }) });
+        c.restore();
+      }
+    } });
+    if (o.gens) objets.push(placer(creerPersonnage({ role: 'paysan', graine: 3 }, { pose: 'marcher', phase: 0.3 }), L * 0.3, H * 0.42, 0.2), ...creerExterieur('chene', L * 0.86, H * 0.22, 0, { graine: 5 }));
+    rendreScene(ctx, objets, envPourHeure(15, { pxParM: e, climat }), { cx: L / 2, cy: H / 2, echelle: e, px: X, py: Y, largeur: l, hauteur: h });
+    titre(ctx, t, X + l / 2, Y + h + 11, 13);
+  };
+  const courbeDe = (L: number, H: number, k = 0): { x: number; y: number }[] => Array.from({ length: 24 }, (_, i) => ({ x: (i / 23) * L, y: H * (0.42 + 0.13 * Math.sin(i * 0.45 + k)) }));
+  for (const [i, [t, n]] of ([['herbe couchée (15 passages)', 15], ['clairsemée (45)', 45], ['terre battue (150)', 150]] as const).entries()) vue(t, i * 520, 0, 515, 250, 80, [{ graine: 5, chemin: courbeDe(515 / 80, 250 / 80), passages: foulure(n) }]);
+  const croise = (L: number, H: number): SentierHerbe[] => [
+    { graine: 5, chemin: courbeDe(L, H), passages: foulure(170) }, { graine: 8, chemin: Array.from({ length: 20 }, (_, i) => ({ x: L * (0.35 + 0.012 * i + 0.03 * Math.sin(i * 0.6)), y: (i / 19) * H })), passages: foulure(130) },
+    { graine: 11, chemin: Array.from({ length: 16 }, (_, i) => ({ x: L * (0.98 - 0.038 * i), y: H * (0.03 + 0.027 * i) })), passages: foulure(50) }, { graine: 14, chemin: Array.from({ length: 16 }, (_, i) => ({ x: L * (0.08 + 0.02 * i), y: H * (1 - 0.034 * i) })), passages: foulure(18) },
+  ];
+  vue('croisements, et une route de gravier (60 px/m)', 0, 280, 1040, 480, 60, croise(1040 / 60, 8), ETE, { route: true, gens: true });
+  vue('de rien à la terre battue, d’un bout à l’autre', 1045, 280, 510, 200, 60, [{ graine: 3, chemin: courbeDe(8.5, 3.3), passages: Array.from({ length: 24 }, (_, i) => i / 23) }]);
+  vue('un bout de sentier', 1045, 510, 510, 250, 80, [{ graine: 3, chemin: courbeDe(4, 3).map((p) => ({ x: p.x + 1, y: p.y })), passages: 1 }]);
+  vue('à la taille du jeu, 26 px par mètre', 0, 790, 1040, 480, 26, croise(40, 18.4), ETE, { route: true, gens: true });
+  vue('de loin, 10 px/m', 1045, 790, 510, 480, 10, croise(51, 48), ETE);
+  for (const [i, [t, c]] of ([['printemps', climatEssai({ printemps: 1 })], ['automne', climatEssai({ automne: 1 })], ['hiver sans neige', climatEssai({ hiver: 1 })], ['première neige (0,35)', climatEssai({ hiver: 1 }, 0.35, 0.2)]] as const).entries()) vue(t, i * 390, 1300, 385, 262, 40, croise(9.6, 6.5), c);
+  return ctx.canvas;
+}
+
 export const PLANCHES: Record<string, () => HTMLCanvasElement | null> = {
-  ressources, etages, 'ateliers-jour': () => ateliers(15), 'ateliers-nuit': () => ateliers(23), 'ateliers-hiver': () => ateliers(15, 60, HIVER), jeu, mesures,
+  ressources, etages, 'ateliers-jour': () => ateliers(15), 'ateliers-nuit': () => ateliers(23), 'ateliers-hiver': () => ateliers(15, 60, HIVER), jeu, rangements, soif, sentiers, mesures,
 };

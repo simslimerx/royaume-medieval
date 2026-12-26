@@ -12,7 +12,7 @@ import type { EtatJeu } from '../contrat';
 import { paliersDeTas, piecesQuiRestent, quantiteDuPalier } from '../../rendu/chantiers';
 import { MEUBLES } from '../../donnees/meubles';
 import { versMonde } from './placement';
-import { type Garde, type Pose, type SujetRecolte, poseAuSol, poseFauchee, poseRecolte, poseSauvage } from './sujets';
+import { type Garde, type Pose, type Stocke, type SujetRecolte, poseAuSol, poseFauchee, poseRecolte, poseSauvage } from './sujets';
 
 /**
  * Ce que le travail des gens laisse voir : l'arbre qu'on entaille, couché puis débité, sa souche, le rocher qu'on casse, les tas
@@ -25,7 +25,12 @@ const CRANS = { entame: 16, couche: 10, rocher: 10, souche: 8, plein: 8, fauche:
 /** Les crans changent lentement : lire la simulation cinq fois par seconde suffit. */
 const CADENCE = 200;
 /** Réserves dont le dessin suit ce qu'elles contiennent (option `plein` de `creerExterieur`). */
-const SE_REMPLISSENT: ReadonlySet<string> = new Set(['bucher', 'tas_pierres', 'tas_sable', 'meule_foin', 'grenier_pilotis']);
+const SE_REMPLISSENT: ReadonlySet<string> = new Set(['bucher', 'tas_pierres', 'tas_sable', 'meule_foin', 'grenier_pilotis', 'parc_minerai', 'appentis_charbon']);
+/**
+ * Rangements qui montrent chaque sorte à sa place, et ce qui comble une place (celles des dessins : `rangements-minerais.ts` et
+ * `rangements-metaux.ts` dans `src/rendu`). On compte par huitièmes de place.
+ */
+const PAR_SORTE: Readonly<Record<string, number>> = { parc_minerai: 60, appentis_charbon: 60, ratelier_barres: 10, ecrin_gemmes: 6 };
 /** Ceux qui ne se remplissent qu'avec les cultures et la cuisine. */
 const AVEC_CULTURES: ReadonlySet<string> = new Set(['fumoir']);
 /** Crans d'usure d'un outil pendu ; clous d'un râtelier, serrés. */
@@ -36,6 +41,8 @@ export interface Recoltee {
   /** Ce qu'elle remplace dans le décor, dès qu'elle est prête : identifiant du sauvage ou de l'objet planté. */
   cache?: string;
   rayon: number;
+  /** Tas au fond de la mine : son étage. */
+  etage?: number;
   /** Dessins à préparer d'avance : la suite se montre alors sans attendre. */
   suite: readonly Pose[];
 }
@@ -52,6 +59,10 @@ interface Origine {
 
 /** Par huitièmes : vide seulement à 0, plein seulement à 1. */
 export const remplissage = (v: number): number => (v <= 0 ? 0 : v >= 1 ? 1 : Math.max(1, Math.min(CRANS.plein - 1, Math.round(v * CRANS.plein))) / CRANS.plein);
+const parSorte = (type: string, contenu: Readonly<Record<string, number | undefined>>): Stocke => {
+  const huitieme = PAR_SORTE[type]! / 8;
+  return Object.fromEntries(Object.entries(contenu).filter(([, q]) => q! > 0).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, q]) => [k, Math.max(1, Math.min(8, Math.round(q! / huitieme))) * huitieme]));
+};
 const cran = (v: number, n: number): number => Math.max(0, Math.min(n, Math.round(v * n))) / n;
 
 /** Pièces encore à ramasser au pied de ce sauvage : branches, pierres ou baies. */
@@ -69,6 +80,8 @@ export class Recolte {
   liste: readonly Recoltee[] = [];
   /** Part remplie des réserves du dehors, par identifiant d'objet. */
   pleins: ReadonlyMap<string, number> = new Map();
+  /** Parc à minerai, appentis à charbon : combien de chaque sorte. */
+  sortes: ReadonlyMap<string, Stocke> = new Map();
   /** Ce que gardent les meubles de réserve d'intérieur, et les outils pendus aux râteliers. Vide tant que ces réglages sont éteints. */
   gardes: ReadonlyMap<string, Garde> = new Map();
   /** Travaux demandés mais pas commencés : place et rayon. */
@@ -101,6 +114,7 @@ export class Recolte {
       if (!this.lu) return [];
       this.lu = null;
       this.gardes = new Map();
+      this.sortes = new Map();
       return this.changer([], new Map(), etat);
     }
     const { lu } = this;
@@ -158,31 +172,37 @@ export class Recolte {
     const pleins = new Map<string, number>();
     const gardes = new Map<string, Garde>();
     const cultures = culturesActives(etat);
-    const interieurs = cultures ? new Map(etat.meubles.map((m) => [m.id, m.type])) : null;
+    const interieurs = new Map(etat.meubles.flatMap((m) => (cultures || m.type in PAR_SORTE ? [[m.id, m.type] as const] : [])));
+    const sortes = new Map<string, Stocke>();
     for (const q of stocks(etat)) {
       if (q.objetId !== undefined && q.capacite) {
         const e = etat.exterieurs.find((x) => x.id === q.objetId);
         if (e && (SE_REMPLISSENT.has(e.type) || (cultures && AVEC_CULTURES.has(e.type)))) pleins.set(e.id, remplissage(q.occupe / q.capacite));
-        const type = interieurs?.get(q.objetId);
+        if (e && e.type in PAR_SORTE) sortes.set(e.id, parSorte(e.type, q.contenu));
+        const type = interieurs.get(q.objetId);
+        // Rangés avec les décors : eux aussi montrent ce qu'ils gardent.
+        if (type !== undefined && type in PAR_SORTE) gardes.set(q.objetId, { plein: remplissage(q.occupe / q.capacite), stock: parSorte(type, q.contenu) });
         if (type !== undefined && type !== 'ratelier_outils' && MEUBLES[type]?.categorie === 'reserve') gardes.set(q.objetId, { plein: remplissage(q.occupe / q.capacite) });
       }
       if (q.genre !== 'sol') continue;
+      const ici = q.etage !== undefined && { etage: q.etage };
       const graine = graineTexte(q.id) % 7;
       const base = { type: '', modele: 0, graine, angle: 0, echelle: 1, vers: 0, fin: 0 };
       if (q.baluchon) {
-        liste.push({ pose: poseRecolte(`r:${q.id}`, q, { ...base, quoi: 'baluchon', part: Math.max(0.25, cran(q.occupe / SAC, 4)) }), rayon: 2, suite: [] });
+        liste.push({ pose: poseRecolte(`r:${q.id}`, q, { ...base, quoi: 'baluchon', part: Math.max(0.25, cran(q.occupe / SAC, 4)) }), rayon: 2, suite: [], ...ici });
         continue;
       }
       // Un tas mêlé montre sa plus grosse part.
       const [r, n] = Object.entries(q.contenu).filter(([, y]) => y! > 0).sort((a, b) => b[1]! - a[1]!)[0] ?? [];
       if (r === undefined) continue;
-      liste.push({ pose: poseRecolte(`r:${q.id}`, q, { ...base, quoi: 'tas', type: r, part: quantiteDuPalier(r, paliersDeTas(r, n!)) }), rayon: 2.5, suite: [] });
+      liste.push({ pose: poseRecolte(`r:${q.id}`, q, { ...base, quoi: 'tas', type: r, part: quantiteDuPalier(r, paliersDeTas(r, n!)) }), rayon: 2.5, suite: [], ...ici });
     }
     // Les outils que personne n'a en main pendent aux râteliers, de l'un à l'autre.
     const rateliers = etat.meubles.filter((m) => m.type === 'ratelier_outils');
     const libres = rateliers.length ? outils(etat)?.familles.flatMap((f) => f.outils.filter((o) => o.tenuPar === undefined)) : undefined;
     if (libres) rateliers.forEach((m, i) => gardes.set(m.id, { outils: libres.slice(i * OUTILS_PAR_RATELIER, (i + 1) * OUTILS_PAR_RATELIER).map((o) => ({ type: o.outil, qualite: o.qualite, usure: cran(1 - o.etat, CRANS_USURE) })) }));
     this.gardes = gardes;
+    this.sortes = sortes;
     this.designes = designes;
     // Endroits déjà ramassés, en tout ou en partie, et pas encore regarnis.
     const ramasses = (s.ramasses ?? []).map((e) => ({ x: e.x, y: e.y, id: e.id, n: piecesDe(etat, e.sauvageId === undefined ? undefined : sauvageDe(etat, e.sauvageId)) }));
@@ -193,7 +213,7 @@ export class Recolte {
     const places = new Map<string, { cle: string; zone: Boite }>();
     const carre = (p: Vec, r: number): Boite => ({ x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r });
     for (const q of liste) places.set(q.pose.id, { cle: q.pose.cle, zone: carre(q.pose, q.rayon) });
-    for (const [id, k] of pleins) places.set(`p:${id}`, { cle: String(k), zone: carre(etat.exterieurs.find((e) => e.id === id)!, 3) });
+    for (const [id, k] of pleins) places.set(`p:${id}`, { cle: `${k}${this.sortes.has(id) ? JSON.stringify(this.sortes.get(id)) : ''}`, zone: carre(etat.exterieurs.find((e) => e.id === id)!, 3) });
     for (const [id, g] of this.gardes) {
       const m = etat.meubles.find((q) => q.id === id)!;
       const plan = batis(etat).find((q) => q.id === m.maisonId);

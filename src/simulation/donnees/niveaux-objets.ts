@@ -22,6 +22,8 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     tabouret: libre('Tabouret', 6), huche_pain: libre('Huche à pain', 6), crochets_cheminee: libre('Crochets de cheminée', 6), coffre: libre('Coffre', 6), lit_planches: libre('Lit de planches', 6), atre_pierre: libre('Âtre en pierre', 6),
     // Arrivés après l'annexe : avec les outils de fer.
     enclume: libre('Enclume', 6), soufflet_forge: libre('Soufflet de forge', 6),
+    // Les rangements de la mine et des fours ; les deux autres sont dehors.
+    ratelier_barres: libre('Râtelier à barres', 7), ecrin_gemmes: des('Écrin à gemmes', 21),
     torche: libre('Torche', 7), banc: libre('Banc', 7), saloir: libre('Saloir', 7), ratelier_outils: libre('Râtelier à outils', 7), tapis: libre('Tapis', 7),
     vase_fleurs: libre('Vase de fleurs', 8), lanterne: libre('Lanterne', 8), cassette: libre('Cassette ferrée', 8), etabli_cuisine: libre('Plan de travail à étagère', 8), bureau_simple: libre('Bureau simple', 8), four_pain: libre('Four à pain', 8),
     chaise: libre('Chaise', 9), garde_feu: libre('Garde-feu de fer', 9), etagere: libre('Étagère', 9), table_bois: libre('Table en bois', 9), casier_vin: des('Casier à vin', 9),
@@ -45,6 +47,7 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
   dehors: {
     // Le premier lot du chapitre 4, absent de l'annexe : rangés avec la matière qu'ils donnent. Le four de fondeur suit la règle commune, les autres servent à vivre.
     puits_fortune: libre('Puits de fortune', 2), meule_charbon: libre('Meule à charbon', 4), bas_fourneau: libre('Bas fourneau', 6), meule_briques: libre('Meule à briques', 11), four_fondeur: des('Four de fondeur', 11),
+    parc_minerai: libre('Parc à minerai', 6), appentis_charbon: libre('Appentis à charbon', 6),
     hutte_branches: libre('Hutte de branches', 1),
     tas_pierres: libre('Tas de pierres', 2), tas_sable: libre('Tas de sable et d’argile', 2),
     panneau: libre('Panneau', 3), meule_foin: libre('Meule de foin', 3), pancarte_piquet: libre('Pancarte sur piquet', 3),

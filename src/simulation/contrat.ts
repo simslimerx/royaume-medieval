@@ -243,7 +243,7 @@ export interface Attelage {
   readonly charrettes: readonly Charrette[];
   readonly araire?: { readonly x: number; readonly y: number; readonly angle: number };
   /** Ce que l'on fabrique, et heures faites. */
-  readonly ouvrage?: { readonly quoi: 'araire'; readonly fait: number } | undefined;
+  readonly ouvrage?: { readonly quoi: 'araire' | 'charrette'; readonly fait: number } | undefined;
   /** Faux : les bêtes restent à leur piquet. */
   readonly seul?: boolean;
 }

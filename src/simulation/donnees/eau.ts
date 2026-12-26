@@ -26,7 +26,7 @@ export const SECHERESSE = {
 };
 export const EAU = {
   /** Objets du dehors où l'on puise. */
-  puits: ['puits', 'fontaine'] as readonly string[],
+  puits: ['puits', 'puits_fortune', 'fontaine'] as readonly string[],
   /** Un champ à moins de tant de mètres d'une rivière ou d'un lac garde son fond d'eau : il ne souffre que de cette part. */
   proche: 15,
   partProche: 0.3,

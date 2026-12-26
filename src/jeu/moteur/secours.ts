@@ -1,5 +1,5 @@
 import type { Vec } from '../../rendu/contrat';
-import { envDuJeu } from './heure';
+import { envDuFond, envDuJeu } from './heure';
 import { carteDe } from '../../modele';
 import { rendreScene } from '../../rendu/pipeline';
 import { guesDe } from '../../carte/gues';
@@ -34,6 +34,8 @@ export class MoteurSecours implements MoteurJeu {
   private readonly chrono = new Chronometre();
   private mini: MiniCarte | null = null;
   vueLointaine = false;
+  etageMontre = 0;
+  private readonly mine = new Fouille();
   toitsEnAttente(): readonly string[] {
     return [];
   }
@@ -70,17 +72,21 @@ export class MoteurSecours implements MoteurJeu {
     this.vueLointaine = !!carte && camera.echelle < seuilsVueLointaine(L, H).loin;
     const q = Orage.montree && vu.simulation?.usure ? tempete(vu) : null;
     const orage = q?.phase === 'en_cours' ? Math.round(q.force * 8) / 8 : 0;
-    const cle = [orage, carte ? [climat.neige, climat.gel, ...Object.values(climat.poids)].map((q) => q.toFixed(2)).join() : '', camera.cx, camera.cy, camera.echelle, Math.round(etat.horloge.heure * 4), affichage.toitsOuverts.join()].join('|');
+    // Même règle que l'autre moteur : sans le réglage des étages, ce que demande l'écran ne change rien.
+    const etage = affichage.etage?.lieu === MONTAGNE && vu.simulation?.montagne?.filons ? affichage.etage : undefined;
+    this.etageMontre = this.vueLointaine ? 0 : Math.max(-5, Math.min(0, etage?.n ?? 0));
+    const auFond = this.etageMontre < -1;
+    const cle = [orage, etage?.n ?? '', carte ? [climat.neige, climat.gel, ...Object.values(climat.poids)].map((q) => q.toFixed(2)).join() : '', camera.cx, camera.cy, camera.echelle, Math.round(etat.horloge.heure * 4), affichage.toitsOuverts.join()].join('|');
     if (cle !== this.peint || vu !== this.etatPeint) {
       if (!this.change) this.change = t;
       if (!this.vueFond || t - this.change > 250) {
         const zone = zoneVisible(camera, L, H);
         const options = { echelle: camera.echelle, climat, simplifie: this.vueLointaine };
-        const objets = this.vueLointaine ? [] : sceneReference(vu, (id) => (affichage.toitsOuverts.includes(id) ? 0 : 1), carte ? { carte, zone, options } : undefined, affichage.toitsOuverts.includes(MONTAGNE));
+        const objets = this.vueLointaine ? [] : sceneReference(vu, (id) => (affichage.toitsOuverts.includes(id) ? 0 : 1), carte ? { carte, zone, options } : undefined, affichage.toitsOuverts.includes(MONTAGNE), etage);
         const f = this.fond.getContext('2d')!;
         f.fillStyle = '#2b2420';
         f.fillRect(0, 0, L, H);
-        rendreScene(f, objets, assombrir(envDuJeu(etat.horloge.heure, { pxParM: camera.echelle, climat: carte ? climat : undefined }), orage), { ...camera, px: 0, py: 0, largeur: L, hauteur: H });
+        rendreScene(f, objets, auFond ? envDuFond({ pxParM: camera.echelle }) : assombrir(envDuJeu(etat.horloge.heure, { pxParM: camera.echelle, climat: carte ? climat : undefined }), orage), { ...camera, px: 0, py: 0, largeur: L, hauteur: H });
         if (carte) {
           const [l, h] = [zone.x1 - zone.x0, zone.y1 - zone.y0];
           f.save();
@@ -130,7 +136,9 @@ export class MoteurSecours implements MoteurJeu {
       ctx.strokeStyle = m.style === 'erreur' ? '#e2452f' : '#f0c04a';
       ctx.stroke();
     }
+    if (etage) this.mine.suivre(vu, [], undefined, etage);
     if (vu.simulation && !this.vueLointaine) for (const g of gens(vu)) {
+      if (etage && this.mine.cache(g)) continue;
       // Sous un toit fermé, seul le joueur laisse une marque, au faîte : on sait dans quelle maison il est, pas où.
       const toit = g.lieu !== 'dehors' && g.maisonId !== undefined && !affichage.toitsOuverts.includes(g.maisonId) && estCouverte(vu, g.maisonId) ? vu.maisons.find((m) => m.id === g.maisonId) : undefined;
       if (toit && !g.personne.joueur) continue;

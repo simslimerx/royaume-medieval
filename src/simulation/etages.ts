@@ -180,6 +180,8 @@ export function travailEtage(m: Monde, id: string): Travail | null {
     return la && { cle: `d:etage/${id}`, genre: 'effondrer', priorite: 3, x: la.x, y: la.y, portee: 1.2, heures: EFFONDRER.heures, fait: e!.fait, ensemble: TRAVAUX.effondrer.ensemble, regard: { x: e!.x + 0.5, y: e!.y + 0.5 } };
   }
   const f = filonDeLaCle(mt.filons, id);
+  // La mine va tomber : on n'y frappe plus, sinon elle attendrait que le filon soit vide.
+  if (f && filonQuiTombe(m, f)) return null;
   const la = f && f.reste > 0 ? devantLeFilon(m.etat, f) : null;
   if (!f || !la) return null;
   const taille = tailleDuFilon(f);
@@ -213,7 +215,7 @@ export function alertesEtages(m: Monde): Alerte[] {
   const res: Alerte[] = [];
   const mt = m.sim.montagne!;
   for (const f of mt.filons!) {
-    const la = f.reste > 0 ? devantLeFilon(m.etat, f) : null;
+    const la = f.reste > 0 && !filonQuiTombe(m, f) ? devantLeFilon(m.etat, f) : null;
     if (!la) continue;
     if (!m.sim.personnes.some((p) => saitFrapper(p, f.ressource))) res.push({ id: `filon:${f.etage}/${f.bloc}`, niveau: 'info', phrase: quiFrappe(f.ressource), ou: la.ou });
     else if (f.reste >= tailleDuFilon(f)) res.push({ id: `filon:${f.etage}/${f.bloc}`, niveau: 'info', phrase: `La galerie touche un filon : ${morceauxDits(morceaux(f.reste), f.ressource)}.`, ou: la.ou });
@@ -248,6 +250,8 @@ const commanderA = (etat: EtatJeu, personneId: string, quoi: (m: Monde, p: Perso
 export const exploiterFilon = (etat: EtatJeu, personneId: string, filonId: string): ResultatTache =>
   commanderA(etat, personneId, (m, p) => {
     const t = travailEtage(m, filonId);
+    const f = filonDeLaCle(m.sim.montagne!.filons, filonId);
+    if (f && filonQuiTombe(m, f)) return { raison: 'Cette mine va s’effondrer : on n’y pioche plus.' };
     if (!t || t.genre !== 'extraire') return { raison: 'Ce filon est épuisé.' };
     const raison = blocageEtage(m, t, p.id);
     return raison !== null ? { raison } : { genre: 'travailler', cle: t.cle };
@@ -282,6 +286,14 @@ function zoneDe(etat: EtatJeu, entree: Case): Zone {
   voir(entree, -1);
   return { cases, puits: [...pris] };
 }
+let tombante: { creusees: unknown; puits: unknown; x: number; y: number; blocs: ReadonlySet<string> } | null = null;
+/** Ce filon est-il dans la mine que l'on fait effondrer ? */
+function filonQuiTombe(m: Pick<Monde, 'sim' | 'etat'>, f: { etage: number; bloc: string }): boolean {
+  const { effondrement: e, creusees, puits } = m.sim.montagne!;
+  if (!e) return false;
+  if (tombante?.creusees !== creusees || tombante.puits !== puits || tombante.x !== e.x || tombante.y !== e.y) tombante = { creusees, puits, x: e.x, y: e.y, blocs: blocsDe(zoneDe(m.etat, e)) };
+  return tombante.blocs.has(`${f.etage}/${f.bloc}`);
+}
 const dansLaZone = (z: Zone, p: Vec & { etage?: number }): boolean => !!z.cases.get(p.etage ?? -1)?.has(cleRoche(Math.floor(p.x), Math.floor(p.y)));
 const quiEstDedans = (m: Pick<Monde, 'sim'>, z: Zone): Personne[] => m.sim.personnes.filter((p) => dansLaZone(z, p));
 /** L'entrée d'une mine et l'endroit où l'on se tient devant ; null : ce n'en est pas une. */
@@ -305,6 +317,9 @@ export interface ApercuEffondrement {
   /** Ce que l'on récupère : la moitié des étais, des échelles et des lanternes, et les tas encore dedans, posés devant l'entrée. */
   rendu: Contenu;
   tas: Contenu;
+  /** Le minerai encore dans la roche : il sera perdu. Ce n'est pas un refus : `avertit` est la phrase à montrer avant de demander si l'on est sûr. */
+  restes: Contenu;
+  avertit?: string;
   /** Ce que l'on perd : cases refermées et échelles, étage par étage. */
   galeries: readonly { etage: number; cases: number }[];
   puits: number;
@@ -329,7 +344,7 @@ function rendu(z: Zone): Contenu {
   for (const k of ['fer', 'bougies'] as const) ajouter(k, lanternes * EFFONDRER.rendu);
   return r;
 }
-const RIEN_A_TOMBER: Omit<ApercuEffondrement, 'raison'> = { possible: false, rendu: {}, tas: {}, galeries: [], puits: 0, traverse: false, dedans: [] };
+const RIEN_A_TOMBER: Omit<ApercuEffondrement, 'raison'> = { possible: false, rendu: {}, tas: {}, restes: {}, galeries: [], puits: 0, traverse: false, dedans: [] };
 /** Une demeure ou une carrière garderait-elle une sortie si l'on refermait cette mine ? Personne ne doit y rester enfermé. */
 function enfermerait(etat: EtatJeu, z: Zone): boolean {
   const ote = z.cases.get(-1)!;
@@ -354,23 +369,26 @@ export function apercuEffondrement(etat: EtatJeu, point: Vec): ApercuEffondremen
   const s = etat.simulation!;
   const z = zoneDe(etat, la.entree);
   const premier = z.cases.get(-1)!;
-  const blocs = new Set([...z.cases].flatMap(([e, l]) => [...l].map((k) => `${e}/${blocDeCle(k)}`)));
-  const plein = mt.filons.find((f) => f.reste > 0 && blocs.has(`${f.etage}/${f.bloc}`));
+  const blocs = blocsDe(z);
+  const restes = somme(mt.filons.filter((f) => f.reste > 0 && blocs.has(`${f.etage}/${f.bloc}`)).map((f) => ({ [f.ressource]: morceaux(f.reste) })));
+  const n = entrees(restes).reduce((t, [, q]) => t + q, 0);
   const enCours = mt.projets.some((p) => p.cases.some((q) => [q, ...voisines(q)].some((v) => z.cases.get(p.etage ?? -1)?.has(cleRoche(v.x, v.y)))));
   const attele = s.attelage && [...s.attelage.betes, ...s.attelage.charrettes].some((b) => dansLaZone(z, { x: b.x, y: b.y }));
   const raison = mt.effondrement ? 'Une mine est déjà en train de tomber : attends qu’elle soit refermée.'
-    : plein ? `Cette mine n’est pas finie : il y reste ${morceauxDits(morceaux(plein.reste), plein.ressource)}.`
     : enCours ? 'On y creuse encore : arrête d’abord ce chantier.'
     : attele ? 'Fais d’abord sortir la bête ou la charrette.'
     : enfermerait(etat, z) ? 'Cette mine est la seule sortie d’une demeure ou d’une carrière.' : undefined;
   return {
-    possible: raison === undefined, ...(raison !== undefined && { raison }),
+    possible: raison === undefined, ...(raison !== undefined && { raison }), restes,
+    ...(n > 0 && { avertit: `Il reste ${entrees(restes).map(([r, q]) => morceauxDits(q, r)).join(', ')} dans cette mine : ${n > 1 ? 'ils seront perdus' : 'il sera perdu'}.` }),
     rendu: rendu(z), tas: somme(s.stocks.filter((x) => x.genre === 'sol' && dansLaZone(z, x)).map((x) => x.contenu)),
     galeries: [...z.cases].map(([etage, l]) => ({ etage, cases: l.size })).sort((a, b) => b.etage - a.etage), puits: z.puits.length,
     traverse: (roche(etat)?.bouches ?? []).filter((b) => b.de === 'galerie' && premier.has(cleRoche(Math.floor(b.x - Math.cos(b.angle) / 2), Math.floor(b.y - Math.sin(b.angle) / 2)))).length > 1,
     dedans: quiEstDedans({ sim: s as Monde['sim'] }, z).map((p) => p.nom),
   };
 }
+/** Les blocs de roche touchés, « étage/bloc ». */
+const blocsDe = (z: Zone): Set<string> => new Set([...z.cases].flatMap(([e, l]) => [...l].map((k) => `${e}/${blocDeCle(k)}`)));
 const blocDeCle = (k: string): string => { const [x, y] = k.split(',').map(Number) as [number, number]; return blocDe({ x, y }); };
 /** « Faire effondrer », une fois la question confirmée. Quatre heures d'ouvrage à l'entrée, puis elle tombe dès que tout le monde est sorti. */
 export const faireEffondrer = (etat: EtatJeu, point: Vec): ResultatTache =>
@@ -410,7 +428,7 @@ function attendreEtEffondrer(m: Monde): void {
 function effondrer(m: Monde, z: Zone, dehors: Vec): void {
   const mt = m.sim.montagne!;
   const tirages: Record<string, number> = { ...mt.tirages };
-  const blocs = new Set([...z.cases].flatMap(([e, l]) => [...l].map((k) => `${e}/${blocDeCle(k)}`)));
+  const blocs = blocsDe(z);
   for (const b of blocs) tirages[b] = (tirages[b] ?? 0) + 1;
   const tas = m.sim.stocks.filter((s) => s.genre === 'sol' && dansLaZone(z, s));
   const puits = (mt.puits ?? []).filter((p) => !z.puits.includes(p));

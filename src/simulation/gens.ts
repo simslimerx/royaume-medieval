@@ -55,7 +55,7 @@ import { changerDEtage, etageDuChantier, etageVise } from './etages';
 import { abordDuFour, livrerAuFour, placeAuFour } from './fours';
 import { aideDuMetier, noterOuvrage } from './metiers';
 import { fouler } from './sentiers';
-import { allerBoire, boireLEau, geneDeSoif, monterLaSoif, santeDeLaSoif } from './soif';
+import { allerBoire, boireATable, boireLEau, estCruche, geneDeSoif, monterLaSoif, puitsAuPlusVite, remplirLaCruche, santeDeLaSoif, vaPuiser } from './soif';
 
 /** Une minute de la vie de chacun : ses besoins, ce qu'il décide, ce qu'il fait. */
 
@@ -254,6 +254,19 @@ const porteAuFeu = (m: Monde, p: Personne): boolean => {
   if ((genre !== 'porter' && genre !== 'travailler') || !cle) return false;
   return cle.startsWith('b:') || ((cle[0] === 'c' || cle[0] === 'a') && m.sim.chantiers.some((c) => c.id === cle.slice(2) && estUnFeu(c)));
 };
+/** L'eau va manquer : le puits commandé d'abord (`soif.ts`), et les pierres qu'il demande. */
+function creuserLePuits(m: Monde, p: Personne): Activite | null {
+  for (const cle of estVide(p.porte) && m.sim.pas % 5 === 0 ? puitsAuPlusVite(m, p) : []) {
+    const t = travailDe(m, cle);
+    if (t && !raisonBlocage(m, t, p.id)) return debuter(t);
+  }
+  return null;
+}
+/** Il est déjà à ce puits. */
+const vaAuPuits = (m: Monde, p: Personne): boolean => {
+  const { genre, cle } = p.activite;
+  return (genre === 'porter' || genre === 'travailler') && cle !== undefined && puitsAuPlusVite(m, p).includes(cle);
+};
 /** Un feu où cuisiner, pas trop loin de la réserve. */
 function feuPour(m: Monde, de: { x: number; y: number }): Stock | null {
   let mieux: Stock | null = null;
@@ -332,6 +345,9 @@ function decider(m: Monde, p: Personne): Activite | null {
   }
   const eau = m.sim.soif ? allerBoire(m, p) : null;
   if (eau) return eau;
+  // Pas une goutte à portée, mais un puits est commandé : le creuser passe avant l'ouvrage, et même avant un ordre.
+  const puits = m.sim.soif && !vaAuPuits(m, p) ? creuserLePuits(m, p) : null;
+  if (puits) return puits;
   if (nuit && sommeil >= (ordre ? SEUILS_ORDRE.nuit : SEUILS.sommeilNuit)) return lieuDeSommeil(m, p);
   if (genre === 'se_chauffer') return froid < SEUILS.froidPasse || !quantite(stockDe(m, p.activite.de)?.contenu ?? {}, 'bois') ? OISIF : null;
   if (froid >= s.froid && !porteAuFeu(m, p)) {
@@ -571,10 +587,12 @@ function avaler(m: Monde, p: Personne, plat: Contenu, cuit: boolean): Personne {
   const regime = [...p.regime, ...manges].slice(-REPAS_VARIE.memoire);
   const gout = Math.min(1, (plaisir / rations + Math.min(REPAS_VARIE.plafond, REPAS_VARIE.variete * (new Set(regime).size - 1))) * (1 + goutDeLaTable(m, p)));
   const { repas: _repas, ...a } = p.activite;
-  const nourri: Personne = {
-    ...p, porte, chemin: [], regime, moral: borner(p.moral + (gout - p.moral) * MORAL.pas + boire(m, p)), besoins: { ...p.besoins, faim: borner(p.besoins.faim - rations * FAIM_PAR_RATION) },
+  const verre = boire(m, p);
+  const mangeur: Personne = {
+    ...p, porte, chemin: [], regime, moral: borner(p.moral + (gout - p.moral) * MORAL.pas + verre), besoins: { ...p.besoins, faim: borner(p.besoins.faim - rations * FAIM_PAR_RATION) },
     activite: { ...a, etape: 'faire', ...(cuit && { cuit: true as const }), reste: DUREE_REPAS + (cuit ? CUISINE.duree : 0) },
   };
+  const nourri = m.sim.soif ? boireATable(m, mangeur, verre > 0) : mangeur;
   return m.sim.cuisine ? apresRepas(m, nourri, mange, cuit, a.vers) : nourri;
 }
 
@@ -626,6 +644,10 @@ function travailler(m: Monde, p: Personne): Personne {
     const q = arroser(m, p, t.cle.slice(2), t, habilete(p, t) * vigueur(p), (x, but) => rejoindre(m, x, but));
     return q === 'impossible' ? renoncer(m, p, t.cle) : (q ?? { ...p, activite: OISIF, chemin: [] });
   }
+  if (estCruche(t.cle)) {
+    const q = remplirLaCruche(m, p, t.cle, rejoindre);
+    return q === 'impossible' ? renoncer(m, p, t.cle) : (q ?? { ...p, activite: OISIF, chemin: [] });
+  }
   if (t.cle[0] === 'z') return ramener(m, p, t.cle.slice(2), rejoindre) ?? { ...detacher(m, p), activite: OISIF, chemin: [] };
   // À l'araire, il va chercher la bête d'abord.
   if (m.sim.attelage && t.genre === 'becher') {
@@ -664,7 +686,7 @@ function travailler(m: Monde, p: Personne): Personne {
   const connu = p.metiers[metier] !== undefined;
   const h = habilete(p, t);
   // On ne devient pas menuisier en clouant une planche : seul un métier déjà connu, ou un travail de la terre, s'apprend ainsi.
-  const metiers = h < APPRENTISSAGE.max && (connu || !['batir', 'creuser', 'tailler', 'prospecter', 'scier', 'cuisiner', 'extraire', 'effondrer'].includes(t.genre)) ? { ...p.metiers, [metier]: Math.min(APPRENTISSAGE.max, h + APPRENTISSAGE.heure * DT * ardeurDApprenti(m, p, metier)) } : p.metiers;
+  const metiers = h < APPRENTISSAGE.max && (connu || !['batir', 'creuser', 'tailler', 'prospecter', 'scier', 'cuisiner', 'extraire', 'effondrer', 'fondre', 'trier'].includes(t.genre)) ? { ...p.metiers, [metier]: Math.min(APPRENTISSAGE.max, h + APPRENTISSAGE.heure * DT * ardeurDApprenti(m, p, metier)) } : p.metiers;
   const legende = sorte && m.sim.legendes ? outilLegende(m, p, t.genre) : null;
   const efficacite = m.sim.outils ? vitesseOutil(m, vrai, t) : legende ? OUTILS.fer.efficacite * legende.vitesse : sorte ? OUTILS[sorte].efficacite : 1;
   if (vrai) {
@@ -905,7 +927,7 @@ export function vivre(m: Monde, i: number): boolean {
   if (voulu) p = { ...couper(m, p), activite: voulu };
   // Le joueur l'a envoyé quelque part : ses ordres attendent.
   else if (promene(p) || p.activite.halte) p = p.entame !== undefined && !p.chemin.length && !promene(p) ? sansEntame(p) : p;
-  else if ((!VITALES.has(p.activite.genre) && !(porteAuFeu(m, p) && p.besoins.froid >= SEUILS_ORDRE.froid)) || p.activite.ordre !== undefined) p = suivreOrdre(m, p);
+  else if ((!VITALES.has(p.activite.genre) && !(porteAuFeu(m, p) && p.besoins.froid >= SEUILS_ORDRE.froid) && !vaPuiser(m, p) && !(m.sim.soif && vaAuPuits(m, p))) || p.activite.ordre !== undefined) p = suivreOrdre(m, p);
   // Les choix suivants regardent qui fait quoi : la liste doit être à jour.
   if (p.monture !== undefined && !p.chemin.length && p.activite.etape === 'faire') p = oublierMonture(m, p);
   if (p.mene && !gardeLaBete(p, travailDe(m, p.activite.cle)?.genre === 'becher')) {

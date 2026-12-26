@@ -10,7 +10,7 @@ import type { Carte, Climat } from '../../carte/contrat';
 import { ROCHERS, estRocherSauvage } from '../../donnees/nature';
 import { creerLieu, creerRocherSauvage } from '../../rendu/nature';
 import { dessinerBrouillard } from '../../rendu/terrain';
-import { type Fouilles, peindreTerrain } from './fouilles-dessin';
+import { type Fouilles, peindreEtage, peindreTerrain } from './fouilles-dessin';
 import type { Gue } from '../../carte/gues';
 import { COTE_DALLE, type Masque } from '../contrat';
 import { solsDedans } from '../../modele/sols-dedans';
@@ -40,7 +40,7 @@ import { herbe } from '../../rendu/textures';
 import { placer } from '../../rendu/volume';
 import { TUILE, grilleDe, palierEntier } from './camera';
 import { type Maillage, type Tampon, enregistrerOmbre, enregistrerPastilles } from './enregistreur';
-import { type ToitUse, type Etats, MARGE_SOL, type Sujet, angleDe, clePlan, groupeOmbre, suffixeLumiere } from './sujets';
+import { type Ouvrage, type ToitUse, type Etats, MARGE_SOL, type Sujet, angleDe, clePlan, groupeOmbre, suffixeLumiere } from './sujets';
 
 /**
  * L'atelier fabrique les images et les mesures d'un sujet. Il tourne dans un ouvrier (Web Worker), donc
@@ -355,6 +355,29 @@ function contenuChantier(cle: string, s: Extract<Sujet, { genre: 'chantier' }>):
   return { groupes, ombres: [ombres('normal'), ombres('toit')].filter((o) => o.objets.length), climat: s.climat, lumieres: [], lumieresFermees: [], pastilles: [] };
 }
 
+/** Un tour complet des fumées d'un atelier (`fumees`, `src/rendu/mobilier/ateliers.ts`). */
+const PERIODE_ATELIER = 1 / 0.32;
+const panaches = new Map<string, Boite>();
+/**
+ * Meule, four, puits que l'on creuse. Au feu, le corps ne bouge pas : une seule image. Flammes et fumées, au-dessus, ont les leurs, petites
+ * et moins fines, qui bouclent.
+ */
+function contenuOuvrage(cle: string, s: Extract<Sujet, { genre: 'exterieur' }> & { ouvrage: Ouvrage }): Contenu {
+  const objets = creerExterieur(s.type, 0, 0, s.angle, { ...s, ...s.ouvrage });
+  const c = regrouper(cle, objets);
+  for (const g of c.groupes) if (g.objets[0]!.couche === 'exterieurHaut') {
+    const nom = [s.type, s.modele, s.graine, s.angle, s.echelle, s.ouvrage.atelier].join('|');
+    let boite = panaches.get(nom);
+    if (!boite) {
+      boite = agrandir([0, 1, 2, 3, 4].map((k) => boitePeinte(s, g.objets, s.climat, 0.4 + (k * PERIODE_ATELIER) / 5)).reduce(unir), 0.12);
+      if (panaches.size > 200) panaches.clear();
+      panaches.set(nom, boite);
+    }
+    Object.assign(g, { boite, pas: PERIODE_ATELIER / PHASES_FUMEE, phases: PHASES_FUMEE, palierMax: 64, nuit: false });
+  }
+  return { ...c, climat: s.climat };
+}
+
 const morceauxVus = new Map<string, readonly Boite[]>();
 /** Places des morceaux séparés d'un dessin, relevées une fois sur un petit essai d'été ; les mêmes toute l'année. */
 function morceauxDe(cle: string, objets: readonly ObjetScene[], zone: Boite): readonly Boite[] {
@@ -398,7 +421,7 @@ function preparer(cle: string, s: Sujet): Contenu {
       if (s.outils) return regrouper(cle, [...creerMeuble(s.type, 0, 0, s.angle, s), ...garnirRatelier(s.outils, { graine: s.graine }).map((o) => placer(o, 0, 0, s.angle))]);
       return regrouper(cle, creerMeuble(s.type, 0, 0, s.angle, s), { pas: s.type === 'baquet' ? 0.9 : PAS_FLAMME });
     case 'exterieur':
-      return { ...regrouper(cle, creerExterieur(s.type, 0, 0, s.angle, s)), heure: s.heure, climat: s.climat };
+      return s.ouvrage ? contenuOuvrage(cle, { ...s, ouvrage: s.ouvrage }) : { ...regrouper(cle, creerExterieur(s.type, 0, 0, s.angle, s)), heure: s.heure, climat: s.climat };
     case 'trace':
       return { ...regrouper(cle, creerTrace(s.type, s.trace, s)), climat: s.climat };
     case 'pont':
@@ -428,7 +451,10 @@ function preparer(cle: string, s: Sujet): Contenu {
       // Quatre branches autour d'une couronne : une petite image chacune, plutôt qu'une grande presque vide.
       if (s.quoi === 'branches' && objets.length) c.groupes = morceauxDe([s.quoi, s.type, s.modele, s.graine, s.angle, s.part].join('|'), objets, boiteRecolte(s)).map((b, i) => ({ cle: `${cle}/${i}`, objets, boite: b }));
       if (s.quoi === 'halte') c.groupes = objets.map((o, i) => ({ cle: `${cle}/${i}`, objets: [o], boite: BOITES_HALTE[i]! }));
-      return { ...fixer(c), climat: s.climat };
+      fixer(c);
+      // Un nuage n'a pas de contour : des images peu fines suffisent. Il retombe avant d'avoir bouclé.
+      if (s.quoi === 'eboulis' && s.fin) for (const g of c.groupes) Object.assign(g, { palierMax: 32, phases: PHASES, pas: 0.6 });
+      return { ...c, climat: s.climat };
     }
     case 'lieu': {
       const eau = s.lieu.type === 'cascade' || s.lieu.type === 'source';
@@ -563,7 +589,8 @@ function rayonEssai(s: Sujet): Boite {
   if (s.genre === 'exterieur') {
     const f = ficheExterieur(s.type);
     const r = f?.mode === 'pose' ? Math.max(1.7, f.rayon * 1.7 + (f.portee ?? 0)) : 2;
-    return agrandir({ x0: 0, y0: 0, x1: 0, y1: 0 }, r * s.echelle);
+    // La fumée d'un atelier s'en va bien au-delà de lui.
+    return agrandir({ x0: 0, y0: 0, x1: 0, y1: 0 }, (r + (s.ouvrage ? 1.6 : 0)) * s.echelle);
   }
   if (s.genre === 'lieu') return agrandir({ x0: 0, y0: 0, x1: 0, y1: 0 }, s.lieu.rayon * 1.6 + 2);
   if (s.genre === 'meuble') return agrandir({ x0: 0, y0: 0, x1: 0, y1: 0 }, Math.hypot(s.l ?? 0, s.h ?? 0) / 2 + 1.5);
@@ -602,10 +629,10 @@ const differents = (a: Uint8ClampedArray, b: Uint8ClampedArray): boolean => {
 const habitudes = new Map<string, { nuit: boolean; phases: Record<Variante, number> }>();
 
 /** Place réellement peinte par des objets, trouvée sur un petit essai. */
-function boitePeinte(s: Sujet, objets: readonly ObjetScene[], climat?: Climat): Boite {
+function boitePeinte(s: Sujet, objets: readonly ObjetScene[], climat?: Climat, temps = 0.4): Boite {
   const palier = s.genre === 'trace' ? 12 : 20;
   const zone = rayonEssai(s);
-  const { data, l, h } = essai(objets, zone, palier, 'jour', 0.4, climat);
+  const { data, l, h } = essai(objets, zone, palier, 'jour', temps, climat);
   let [x0, y0, x1, y1] = [l, h, 0, 0];
   for (let y = 0, i = 3; y < h; y++) {
     for (let x = 0; x < l; x++, i += 4) {
@@ -666,7 +693,7 @@ const cleFamille = (s: SujetDeFamille): string => `${s.genre[0]}|${s.type}|${s.m
  */
 function placesDeFamille(s: Sujet): readonly Boite[] | null {
   // Par terre, un objet n'a plus la place des siens.
-  if (('decroche' in s && s.decroche) || ('portails' in s && s.portails) || ('couche' in s && s.couche)) return null;
+  if (('decroche' in s && s.decroche) || ('portails' in s && s.portails) || ('couche' in s && s.couche) || ('ouvrage' in s && s.ouvrage)) return null;
   if ((s.genre !== 'exterieur' && s.genre !== 'trace' && s.genre !== 'meuble') || (s.genre === 'meuble' && (s.l || s.h))) return null;
   const f = FAMILLES[cleFamille(s)];
   if (!f) return null;
@@ -748,7 +775,7 @@ function mesurer(s: Sujet, contenu: Contenu, voulu: number, nue?: string, places
     if (!b) {
       b = boitePeinte(s, g.objets, contenu.climat);
     }
-    const famille = s.genre === 'meuble' || s.genre === 'exterieur' ? `${s.type}|${s.modele}|${s.genre === 'meuble' ? (s.teinte ?? '') : ''}|${rang}|${gele}` : s.genre;
+    const famille = s.genre === 'meuble' || s.genre === 'exterieur' ? `${s.type}|${s.modele}|${s.genre === 'meuble' ? (s.teinte ?? '') : (s.ouvrage?.atelier ?? '')}|${rang}|${gele}` : s.genre;
     let habitude = g.nuit === undefined || g.phases === undefined ? habitudes.get(famille) : undefined;
     const su = table?.length === contenu.groupes.length && !habitude && g.nuit === undefined && g.phases === undefined ? table[rang] : undefined;
     if (su) habitude = { nuit: !!su[0], phases: { jour: su[1], nuit: su[2] } };
@@ -814,7 +841,7 @@ let gues: readonly Gue[] = [];
 /** Donne à l'atelier la carte dont il peindra les tuiles. Elle voyage une seule fois. */
 export function poserCarte(c: Carte, g: readonly Gue[] = []): void {
   carte = c;
-  recues = null;
+  recues = [];
   gues = g;
 }
 
@@ -875,8 +902,13 @@ function peindreIlotDeLoin(ctx: CanvasRenderingContext2D, i: Ilot, env: Env, e: 
 }
 
 /** Chaque tuile apporte sa copie ; garder la première évite de tout relire pour les suivantes. */
-let recues: Fouilles | null = null;
-const fouillesRecues = (f: Fouilles): Fouilles => (recues?.no === f.no ? recues : (recues = f));
+let recues: Fouilles[] = [];
+const fouillesRecues = (f: Fouilles): Fouilles => {
+  const la = recues.find((q) => q.no === f.no);
+  // Quelques-unes : l'étage regardé et ses voisins, peints d'avance.
+  if (!la) recues = [f, ...recues.slice(0, 3)];
+  return la ?? f;
+};
 
 function peindreTuile(d: Extract<Demande, { type: 'tuile' | 'voile' }>): ImageFaite[] {
   if (!carte) throw new Error('Tuile demandée avant la carte.');
@@ -898,6 +930,10 @@ function peindreTuile(d: Extract<Demande, { type: 'tuile' | 'voile' }>): ImageFa
       if (e <= SOLS_DE_LOIN) peindreIlotDeLoin(ctx, i, env, e, d.climat?.neige ?? 0);
       else for (const o of objetsIlot(i)) o.dessiner(ctx, env);
     }
+  }
+  if (d.type === 'tuile' && d.fouilles?.etage) {
+    ctx.setTransform(e, 0, 0, e, 0, 0);
+    peindreEtage(ctx, carte, fouillesRecues(d.fouilles), x, y, n / e, n / e, { echelle: e, climat: d.climat ?? ETE, simplifie: d.famille === 'ancien' });
   }
   return [{ cle: d.cle, image: enImage(ctx), l: n, h: n, bord: 1 }];
 }

@@ -8,12 +8,13 @@ import { estCouverte, estFait } from './bati';
 import type { Personne, Plainte } from './contrat';
 import { ABRIS } from './donnees/chantiers';
 import { ID_JOUEUR } from './donnees/depart';
-import { ACCUEIL, CONTRAT, HABILETE_JOURNALIER, METIERS_JOURNALIERS, NOMS_JOURNALIERS, PLAINTES } from './donnees/embauche';
+import { ACCUEIL, CONTRAT, HABILETE_JOURNALIER, METIERS_JOURNALIERS, NOMS_JOURNALIERES, NOMS_JOURNALIERS, PLAINTES } from './donnees/embauche';
 import { MAITRE } from './donnees/legendes';
 import { JOURNALIERS_ROCHE } from './donnees/montagne';
 import { creuseDe, logementDe } from './roche';
 import { BABILLARD } from './donnees/vocations';
 import { aUnePorte } from './grille';
+import { journalierUtile, prendreLaCuisine, tenirMetiers, voisinsDe } from './metiers';
 import { type Monde, MINUTES_JOUR, nouvelId, remplacer } from './monde';
 import { poserASol, rationsDe } from './stocks';
 import { reserver } from './designation';
@@ -100,18 +101,23 @@ export function accueillir(m: Monde): void {
   m.sim.venus = { nombre: venus.nombre + 1, pas: m.sim.pas, refus: (venus.refus ?? 0) + 1 };
   if (!joueur || !entree) return;
   const { graine } = m.etat.carte!;
-  const pris = new Set(m.sim.personnes.map((p) => p.nom));
-  const debutNom = Math.floor(hacher(graine, 911) * NOMS_JOURNALIERS.length);
-  const noms = NOMS_JOURNALIERS.map((_, i) => NOMS_JOURNALIERS[(debutNom + venus.nombre + i) % NOMS_JOURNALIERS.length]!);
   const roche = m.sim.montagne?.creusees.length ? [...JOURNALIERS_ROCHE, ...METIERS_JOURNALIERS] : METIERS_JOURNALIERS;
   // Le mithril et la runite font venir un maître forgeron.
   // Avec les vrais outils, un forgeron passe à son tour ; et tout de suite, si un outil de métal est commandé et qu'on n'en a pas.
   const forge = m.sim.outils?.commandes.some((c) => c.qualite !== 'bois') && !m.sim.personnes.some((p) => (p.metiers.forgeron ?? 0) >= 1);
   const metiers = m.sim.legendes || m.sim.outils ? [...roche, 'forgeron' as const] : roche;
-  const vocation = forge ? 'forgeron' : metiers[venus.nombre % metiers.length]!;
+  // Métiers du chapitre 4 : une fois sur deux la liste d'avant, une fois sur deux quelqu'un d'utile à ce que l'on possède. S'il n'y a personne d'utile, la liste encore.
+  const [tour, un] = [Math.floor(venus.nombre / 2), venus.nombre % 2 === 1];
+  const utile = m.sim.metiersNouveaux && un ? journalierUtile(m, tour) : null;
+  const rang = !m.sim.metiersNouveaux ? venus.nombre : tour + (un ? Math.ceil(metiers.length / 2) : 0);
+  const vocation = forge ? 'forgeron' : utile ?? metiers[rang % metiers.length]!;
+  const pris = new Set(m.sim.personnes.map((p) => p.nom));
+  const liste: readonly string[] = vocation === 'fileuse' ? NOMS_JOURNALIERES : NOMS_JOURNALIERS;
+  const debutNom = Math.floor(hacher(graine, 911) * liste.length);
+  const noms = liste.map((_, i) => liste[(debutNom + venus.nombre + i) % liste.length]!);
   m.sim.personnes.push({
     id: nouvelId(m, 'journalier'), nom: noms.find((n) => !pris.has(n)) ?? noms[0]!, statut: 'libre', vocation, ordres: [], consignes: [], autonome: false, x: entree.x, y: entree.y,
-    metiers: { paysan: HABILETE_JOURNALIER.terre, [vocation]: vocation === 'forgeron' && m.sim.legendes ? MAITRE.habilete : HABILETE_JOURNALIER.metier }, porte: {}, besoins: { faim: 0.1, sommeil: 0.1, froid: 0, repos: 0 }, moral: 0.6, regime: [], sante: 1,
+    metiers: { paysan: HABILETE_JOURNALIER.terre, ...voisinsDe(vocation), [vocation]: vocation === 'forgeron' && m.sim.legendes ? MAITRE.habilete : HABILETE_JOURNALIER.metier }, porte: {}, besoins: { faim: 0.1, sommeil: 0.1, froid: 0, repos: 0 }, moral: 0.6, regime: [], sante: 1,
     activite: { genre: 'oisif', etape: 'faire' }, chemin: [], venue: { etape: 'aller', sortie: entree, depuis: m.sim.pas },
   });
 }
@@ -142,6 +148,7 @@ export function embaucher(m: Monde, p: Personne, salaire: number): string | null
   m.sim.pieces -= salaire;
   if (m.sim.venus) m.sim.venus = { nombre: m.sim.venus.nombre, pas: m.sim.venus.pas };
   remplacer(m.sim.personnes, { ...reste, statut: 'solde', autonome: true, contrat: { salaire, payeJusqua: pas + MINUTES_JOUR, depuis: pas, abrite: pas }, activite: { genre: 'oisif', etape: 'faire' }, chemin: [] });
+  if (m.sim.metiersNouveaux && p.vocation === 'cuisinier') prendreLaCuisine(m, p.id);
   return null;
 }
 /** Quitte la solde du joueur : rend ce qu'il porte et ce qu'on lui avait confié, et prend la route. */
@@ -155,6 +162,9 @@ export function sEnAller(m: Monde, p: Personne, motif: string): Personne {
   return { ...reste, statut: 'libre', ordres: [], consignes: [], autonome: false, porte: {}, chemin: [], activite: { genre: 'oisif', etape: 'faire' }, venue: { etape: 'repartir', sortie: trouverEntree(m, joueur) ?? { x: p.x, y: p.y }, depuis: m.sim.pas, motif } };
 }
 
+/** On le sait à son prénom : le métier, lui, peut changer. */
+export const estFemme = (p: Pick<Personne, 'nom'>): boolean => (NOMS_JOURNALIERES as readonly string[]).includes(p.nom);
+const motsDe = (p: Personne, raison: Plainte['raison']): { ouvrier: string; remede: string; depart: string } => ({ ...PLAINTES[raison], ...(estFemme(p) && PLAINTES[raison].elle) });
 const abrite = (p: Personne): boolean => p.activite.genre === 'dormir' && p.activite.etape === 'faire' && (p.activite.meubleId !== undefined || p.activite.vers !== undefined);
 /** De quoi se plaint-il ? Null : il est payé, nourri, logé et pas à bout. */
 function griefDe(m: Monde, p: Personne): Plainte['raison'] | null {
@@ -169,6 +179,7 @@ function griefDe(m: Monde, p: Personne): Plainte['raison'] | null {
 export const joursAvantDepart = (m: Pick<Monde, 'sim'>, p: Personne): number => Math.max(0, CONTRAT.depart - (m.sim.pas - (p.contrat?.plainte?.depuis ?? m.sim.pas)) / MINUTES_JOUR);
 /** Une fois par heure : la paie à l'aube, puis l'humeur de chacun. */
 export function tenirLesContrats(m: Monde): void {
+  if (m.sim.metiersNouveaux) tenirMetiers(m);
   m.sim.personnes.forEach((p0, i) => {
     let p = p0;
     if (!p.contrat || p.statut !== 'solde') return;
@@ -186,7 +197,7 @@ export function tenirLesContrats(m: Monde): void {
       c = c.plainte ? sain : c;
     } else if (raison !== c.plainte?.raison) c = { ...c, plainte: { raison, depuis: c.plainte?.depuis ?? m.sim.pas } };
     p = c === p.contrat ? p : { ...p, contrat: c };
-    if (c.plainte && joursAvantDepart(m, p) <= 0) p = sEnAller(m, p, `${p.nom} s’en va : ${{ impaye: 'il n’était pas payé', faim: 'il avait faim', froid: 'il avait froid', sans_toit: 'il dormait dehors', epuise: 'il était à bout de forces' }[c.plainte.raison]}.`);
+    if (c.plainte && joursAvantDepart(m, p) <= 0) p = sEnAller(m, p, `${p.nom} s’en va : ${motsDe(p, c.plainte.raison).depart}.`);
     if (p !== p0) m.sim.personnes[i] = p;
   });
 }
@@ -195,8 +206,8 @@ export function phrasePlainte(m: Pick<Monde, 'sim'>, p: Personne): string | null
   const plainte = p.contrat?.plainte;
   if (!plainte) return null;
   const n = Math.max(1, Math.ceil(joursAvantDepart(m, p)));
-  const f = PLAINTES[plainte.raison];
-  return `${p.nom} ${f.ouvrier} et travaille mal : ${f.remede}, ou il partira dans ${n} jour${n > 1 ? 's' : ''}.`;
+  const f = motsDe(p, plainte.raison);
+  return `${p.nom} ${f.ouvrier} et travaille mal : ${f.remede}, ou ${estFemme(p) ? 'elle' : 'il'} partira dans ${n} jour${n > 1 ? 's' : ''}.`;
 }
 /** « Charpentier ». */
 export const metierDit = (p: Pick<Personne, 'vocation'>): string => {

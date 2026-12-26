@@ -9,22 +9,29 @@ const poste = vi.hoisted(() => ({ x: 0, y: 0 }));
 const appels = vi.hoisted(() => new Map<string, number>());
 const p = vi.hoisted(() => (nom: string, rend: (...a: never[]) => unknown = () => undefined) => (...a: never[]) => { appels.set(nom, (appels.get(nom) ?? 0) + 1); return rend(...a); });
 const travail = vi.hoisted(() => (sorte: string, genre: string) => () => ({ cle: `d:${sorte}/1`, genre, priorite: 3, x: poste.x, y: poste.y, portee: 2, heures: 9, fait: 0, ensemble: 1 }));
-vi.mock('../../src/simulation/richesse', async (vrai) => ({ ...(await vrai<object>()), activerNiveaux: p('activerNiveaux'), tenirRichesse: p('tenirRichesse'), alertesRichesse: p('alertesRichesse', () => []), vueRichesse: p('vueRichesse', () => ({})) }));
-vi.mock('../../src/simulation/etages', async (vrai) => ({ ...(await vrai<object>()),
+const m_richesse = (): object => ({ activerNiveaux: p('activerNiveaux'), tenirRichesse: p('tenirRichesse'), alertesRichesse: p('alertesRichesse', () => []), vueRichesse: p('vueRichesse', () => ({})) });
+const m_etages = (): object => ({
   activerEtages: p('activerEtages'), accorderEtages: p('accorderEtages'), tenirEtages: p('tenirEtages'), changerDEtage: p('changerDEtage', () => null), etageDuChantier: p('etageDuChantier', () => ({})), travailEtage: p('travailEtage', travail('etage', 'trier')),
   travauxEtages: p('travauxEtages', () => []), ouvrerEtage: p('ouvrerEtage', () => false), blocageEtage: p('blocageEtage', () => null), alertesEtages: p('alertesEtages', () => []), vueEtages: p('vueEtages', () => ({})),
-}));
-vi.mock('../../src/simulation/fours', async (vrai) => ({ ...(await vrai<object>()),
+});
+const m_fours = (): object => ({
   activerFours: p('activerFours'), accorderFours: p('accorderFours'), tenirFours: p('tenirFours'), travailFour: p('travailFour', travail('four', 'fondre')), travauxFours: p('travauxFours', () => []), ouvrerFour: p('ouvrerFour', () => false), blocageFour: p('blocageFour', () => null),
   placeAuFour: p('placeAuFour', () => 5), abordDuFour: p('abordDuFour', () => ({ ...poste, portee: 3 })), livrerAuFour: p('livrerAuFour'), alertesFours: p('alertesFours', () => []), vueFours: p('vueFours', () => ({})),
-}));
-vi.mock('../../src/simulation/soif', async (vrai) => ({ ...(await vrai<object>()),
+});
+const m_soif = (): object => ({
   activerSoif: p('activerSoif'), accorderSoif: p('accorderSoif'), monterLaSoif: p('monterLaSoif', () => 0.2), santeDeLaSoif: p('santeDeLaSoif', () => 0), geneDeSoif: p('geneDeSoif', () => 1), allerBoire: p('allerBoire', () => null), boireLEau: p('boireLEau', ((_m: unknown, q: object) => ({ ...q, activite: { genre: 'oisif', etape: 'faire' } })) as never),
   travailSoif: p('travailSoif', travail('soif', 'puiser')), travauxSoif: p('travauxSoif', () => []), ouvrerSoif: p('ouvrerSoif', () => false), blocageSoif: p('blocageSoif', () => null), alertesSoif: p('alertesSoif', () => []), vueSoif: p('vueSoif', () => ({})),
-}));
-vi.mock('../../src/simulation/metiers', async (vrai) => ({ ...(await vrai<object>()), activerMetiers: p('activerMetiers'), aideDuMetier: p('aideDuMetier', () => 1), noterOuvrage: p('noterOuvrage', ((_m: unknown, q: unknown) => q) as never) }));
-vi.mock('../../src/simulation/sentiers', async (vrai) => ({ ...(await vrai<object>()), activerSentiers: p('activerSentiers'), fouler: p('fouler'), vieillirSentiers: p('vieillirSentiers'), vueSentiers: p('vueSentiers', () => null) }));
+});
+const m_metiers = (): object => ({ activerMetiers: p('activerMetiers'), aideDuMetier: p('aideDuMetier', () => 1), noterOuvrage: p('noterOuvrage', ((_m: unknown, q: unknown) => q) as never) });
+const m_sentiers = (): object => ({ activerSentiers: p('activerSentiers'), fouler: p('fouler'), vieillirSentiers: p('vieillirSentiers'), vueSentiers: p('vueSentiers', () => null) });
 
+vi.mock('../../src/simulation/richesse', { spy: true });
+vi.mock('../../src/simulation/etages', { spy: true });
+vi.mock('../../src/simulation/fours', { spy: true });
+vi.mock('../../src/simulation/soif', { spy: true });
+vi.mock('../../src/simulation/metiers', { spy: true });
+vi.mock('../../src/simulation/sentiers', { spy: true });
+for (const [mod, faux] of [[await import('../../src/simulation/richesse'), m_richesse], [await import('../../src/simulation/etages'), m_etages], [await import('../../src/simulation/fours'), m_fours], [await import('../../src/simulation/soif'), m_soif], [await import('../../src/simulation/metiers'), m_metiers], [await import('../../src/simulation/sentiers'), m_sentiers]] as const) for (const [k, f] of Object.entries(faux())) vi.mocked((mod as never)[k] as () => unknown).mockImplementation(f as never);
 const S = await import('../../src/simulation');
 const { peupler } = await import('../../src/jeu/interface/morceaux');
 const { ouvrir } = await import('../../src/simulation/monde');

@@ -38,6 +38,10 @@ export interface Passant {
   chute?: number;
   /** Sous sa charpente. */
   dessous?: boolean;
+  /** Au fond de la mine : −2 à −5. */
+  etage?: number;
+  /** À l'échelle d'un puits, plus grande en venant vers nous, plus petite en s'enfonçant (1 par défaut). */
+  grandeur?: number;
   /** Hutte où elle dort : les branches la cachent. */
   abri?: string;
   /** Lit où elle dort (`coucher`) ; `x`, `y` et l'angle sont alors ceux du lit. */
@@ -265,7 +269,7 @@ export class Foule {
         const c = centreAuSol(g.personne, { ...g.dessin, ...(g.lit ? dansLeMonde(g.lit, { x: g.x, y: g.y, angle }) : { x: g.x, y: g.y }) });
         aura = { x: c.x, y: c.y, k: kAura * souffle };
       }
-      vus.push({ id: g.id, x: g.x, y: g.y, angle: angle - attitude.angle, attitude, k: kCorps * kLit, couche: !!g.lit, ...(g.dessin.pose === 'dormir' && { hauts: AU_SOL }), chute: g.chute ?? 0, aura, interieur: g.lieu !== 'dehors', couvert: g.personne.joueur && g.lieu === 'dehors' ? (g.abri !== undefined || g.dessous ? 1 : couverture(g)) : 0, point, zone: boite, ...this.ombrager(g, g.perche && !point ? 0 : g.personne.joueur || g.lieu !== 'dehors' || g.abri !== undefined || g.lit || g.dessous ? -1 : seul(g)) });
+      vus.push({ id: g.id, x: g.x, y: g.y, angle: angle - attitude.angle, attitude, k: kCorps * kLit * (g.grandeur ?? 1), couche: !!g.lit, ...(g.dessin.pose === 'dormir' && { hauts: AU_SOL }), chute: g.chute ?? 0, aura, interieur: g.lieu !== 'dehors', couvert: g.personne.joueur && g.lieu === 'dehors' ? (g.abri !== undefined || g.dessous ? 1 : couverture(g)) : 0, point, zone: boite, ...this.ombrager(g, g.perche && !point ? 0 : g.personne.joueur || g.lieu !== 'dehors' || g.abri !== undefined || g.lit || g.dessous ? -1 : seul(g)) });
       this.rayonPoint = POINT.rayon / echelle;
       empreinte += `${g.id}:${attitude.case}:${Math.round(vus[vus.length - 1]!.couvert * 8)};`;
       const avant = this.vus.find((v) => v.id === g.id);

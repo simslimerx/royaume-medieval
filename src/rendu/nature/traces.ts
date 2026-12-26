@@ -138,7 +138,7 @@ function simple(f: Pied): Pied {
 // ───────────── Chemins ─────────────
 
 /** Un chemin mesuré : on y lit une place, une direction ou une valeur à `s` mètres du départ. */
-class Trajet {
+export class Trajet {
   readonly cumul: number[] = [0];
   constructor(readonly pts: readonly Vec[]) {
     for (let i = 1; i < pts.length; i++) this.cumul.push(this.cumul[i - 1]! + Math.hypot(pts[i]!.x - pts[i - 1]!.x, pts[i]!.y - pts[i - 1]!.y));

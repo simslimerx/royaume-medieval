@@ -338,6 +338,8 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   nef_or: { materiaux: { or: 8, argent: 2, lapis_lazuli: 1, planches: 8, bois_precieux: 2, tissu: 3, teinture: 2 }, jours: 22, metier: 'orfevre', ouvrage: 1.3 },
   // La forge : mêmes recettes que `FORGE` (`src/simulation/donnees/outils.ts`) ; un essai le vérifie.
   enclume: { materiaux: { fer: 3, bois: 2 }, jours: 1, metier: 'paysan' },
+  ratelier_barres: { materiaux: { planches: 8, fer: 2 }, jours: 1.5, metier: 'menuisier' },
+  ecrin_gemmes: { materiaux: { planches: 2, bois_precieux: 2, tissu: 1, argent: 1, or: 2 }, jours: 7.5, metier: 'ebeniste' },
   soufflet_forge: { materiaux: { planches: 2, peaux: 1 }, jours: 0.5, metier: 'paysan' },
 };
 
@@ -521,6 +523,8 @@ export const RECETTES_EXTERIEUR: Readonly<Record<string, RecetteExterieur>> = {
   meule_briques: { par: 'objet', materiaux: { argile: 4, bois: 1 }, jours: 0.25, metier: 'paysan' },
   bas_fourneau: { par: 'objet', materiaux: { argile: 20, pierre: 12 }, jours: 2, metier: 'paysan' },
   four_fondeur: { par: 'objet', materiaux: { briques: 24, argile: 10, pierre: 8, cuir: 1 }, jours: 5, metier: 'macon' },
+  appentis_charbon: { par: 'objet', materiaux: { bois: 8, planches: 10, paille: 4 }, jours: 2, metier: 'charpentier' },
+  parc_minerai: { par: 'objet', materiaux: { bois: 16 }, jours: 1.5, metier: 'paysan' },
   puits_fortune: { par: 'objet', materiaux: { pierre: 20, bois: 6 }, jours: 2.5, metier: 'paysan' },
   grenier_pilotis: { par: 'objet', materiaux: { bois: 20, planches: 30, pierre: 8, paille: 20, clous: 6 }, jours: 10, metier: 'charpentier' },
 };

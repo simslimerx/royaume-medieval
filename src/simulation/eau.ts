@@ -75,8 +75,8 @@ export const vitesseAssoiffee = (p: Pick<Parcelle, 'soif'>): number => 1 - SECHE
 // ───────────── Arroser ─────────────
 
 /** La rive la plus proche où remplir son seau, rivière, lac, étang ou canal : une case où l'on se tient, au bord de l'eau. */
-function rive(m: Monde, p: Vec): Vec | null {
-  const eau = eauLaPlusProche(vue(m), p, EAU.loin);
+function rive(m: Monde, p: Vec, loin: number): Vec | null {
+  const eau = eauLaPlusProche(vue(m), p, loin);
   if (!eau) return null;
   const g = grille(m);
   let mieux: Vec | null = null;
@@ -89,16 +89,16 @@ function rive(m: Monde, p: Vec): Vec | null {
   return mieux;
 }
 export interface PointDEau extends Vec { portee: number; genre: 'puits' | 'rive' }
-/** Où puiser pour ce champ : le puits ou la rive, au plus proche. Null : rien à `EAU.loin` mètres. */
-export function pointDEau(m: Monde, p: Vec): PointDEau | null {
+/** Où puiser pour ce champ : le puits ou la rive, au plus proche. Null : rien à `loin` mètres. `permis` : écarte un endroit qu'on n'a pas pu atteindre (`soif.ts`). */
+export function pointDEau(m: Monde, p: Vec, loin: number = EAU.loin, permis: (q: Vec) => boolean = () => true): PointDEau | null {
   let mieux: PointDEau | null = null;
-  let d = EAU.loin;
+  let d = loin;
   for (const e of m.etat.exterieurs) {
-    const k = EAU.puits.includes(e.type) && estFait(m.etat, e.id) ? Math.hypot(e.x - p.x, e.y - p.y) : Infinity;
+    const k = EAU.puits.includes(e.type) && estFait(m.etat, e.id) && permis(e) ? Math.hypot(e.x - p.x, e.y - p.y) : Infinity;
     if (k < d) [mieux, d] = [{ x: e.x, y: e.y, portee: rayonGenant(e) + 0.95, genre: 'puits' }, k];
   }
-  const b = rive(m, p);
-  if (b && Math.hypot(b.x - p.x, b.y - p.y) < d) mieux = { ...b, portee: 0.9, genre: 'rive' };
+  const b = rive(m, p, loin);
+  if (b && permis(b) && Math.hypot(b.x - p.x, b.y - p.y) < d) mieux = { ...b, portee: 0.9, genre: 'rive' };
   return mieux;
 }
 /** Y a-t-il lieu d'arroser ce champ maintenant ? */

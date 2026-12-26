@@ -10,9 +10,11 @@ import { estCouverte, faitDe } from './bati';
 import { finitionDe, nouveauChantier } from './chantiers';
 import type { Etal, Fait, MeubleEtal, MeubleRange, Personne } from './contrat';
 import { MARCHAND, MOBILIER } from './donnees/commerce';
+import { RANGEMENTS_MINERAUX } from './donnees/fours';
 import { ID_JOUEUR } from './donnees/depart';
 import { type Monde, nouvelId, publier, remplacer, retirer } from './monde';
 import { entend } from './ordres';
+import { minerauxRanges } from './stocks';
 import { type ResultatTache, commander } from './taches';
 
 /**
@@ -161,9 +163,10 @@ export function meublesDuMarchand(m: Monde): MeubleEtal[] {
   const graine = m.etat.carte!.graine;
   const jour = Math.floor(m.jour);
   const niveau = niveauDuMarchand(richesseDe(m.etat));
+  const ranges = minerauxRanges(m.etat);
   const voulus = MOBILIER.saisons[m.climat.saison];
   return Object.values(MEUBLES)
-    .filter((f) => f.niveau <= niveau && f.niveau >= niveau - 1 && !MOBILIER.fixes.includes(f.categorie) && !MOBILIER.vivants.includes(f.id) && f.id !== 'tapis' && valeur({ type: f.id, finition: finitionNeuve(f.id) }) > 0)
+    .filter((f) => f.niveau <= niveau && f.niveau >= niveau - 1 && !MOBILIER.fixes.includes(f.categorie) && !MOBILIER.vivants.includes(f.id) && f.id !== 'tapis' && (ranges || !Object.hasOwn(RANGEMENTS_MINERAUX, f.id)) && valeur({ type: f.id, finition: finitionNeuve(f.id) }) > 0)
     .map((f, i) => ({ f, rang: hacher(graine, jour, i, 43) - (voulus.includes(f.categorie) ? MOBILIER.faveur : 0) }))
     .sort((a, b) => a.rang - b.rang || (a.f.id < b.f.id ? -1 : 1)).slice(0, MOBILIER.nombre)
     .map(({ f }, i): MeubleEtal => {

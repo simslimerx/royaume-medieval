@@ -10,8 +10,10 @@ import { CARAVANE } from './donnees/caravane';
 import { PLAT_SE_GARDE } from './donnees/cuisine';
 import { TOUTES_CULTURES } from './donnees/cultures';
 import { AU_FRAIS, FOURNEE, FOURNEES, type FicheRangement, GEL_GARDE, type LieuGarde, MIETTES, NOMS_LIEUX, PERTE_A_DIRE, PLAT_AU_GARDE_MANGER, RANGEMENT, SALE, TENUE } from './donnees/rangement';
+import { RANGEMENTS_MINERAUX } from './donnees/fours';
 import { AVEC_ARTICLE, RESERVES_ARTICLE } from './donnees/ressources';
 import { type Commune, GRAINS, LEGUMES, communeDe, compterGarde, gardeDe, sortir } from './garde-manger';
+import { gardeAuSel } from './metiers';
 import { type Monde, changer, entrees, estVide, noter, quantite, remplacer, retirer, total } from './monde';
 import { accepte, capaciteDe, conteneursDe, deposer, placePour, prendre } from './stocks';
 
@@ -47,7 +49,7 @@ function tenues(m: Monde, r: Commune): { culture: IdCulture; part: number; tenue
 }
 /** Part perdue chaque jour. */
 function perteDe(m: Monde, s: Stock, r: IdRessource): number {
-  const j = dureeDe(r, lieuDuStock(m, s), typeDe(m, s));
+  const j = dureeDe(r, lieuDuStock(m, s), typeDe(m, s)) * gardeAuSel(m, r, typeDe(m, s));
   if (!Number.isFinite(j)) return 0;
   const force = m.climat.gel > GEL_GARDE.gel && GEL_GARDE.quoi.includes(r) ? GEL_GARDE.part : 1;
   const tenue = r === 'ble' || r === 'legumes' ? tenues(m, r).reduce((n, x) => n + x.part / x.tenue, 0) || 1 : 1;
@@ -80,7 +82,7 @@ export function conserver(m: Monde): void {
 /** Où porter une denrée : la réserve la plus proche, mais on marche un peu plus pour un meuble où elle se garde mieux. Multiplie la distance. Réglage éteint : 1. */
 export function attraitDuRangement(m: Pick<Monde, 'etat' | 'sim'>, s: Stock, r: IdRessource): number {
   const f = m.sim.cuisine && RANGEMENT[r];
-  if (!f) return 1;
+  if (!f) return RANGEMENTS_MINERAUX[typeDe(m, s) ?? ''] ?? 1;
   // Le séchoir n'est que pour les herbes, et le fumoir demande du feu : on ne les remplit pas en rangeant.
   if (FOURNEES[typeDe(m, s) ?? '']) return Infinity;
   const lieu = lieuDuStock(m, s);

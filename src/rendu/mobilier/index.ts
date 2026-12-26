@@ -15,6 +15,7 @@ import { ardoiseChevalet, banderole, ecriteauSuspendu, pancartePiquet, pancarteP
 import { bucher, grenierPilotis, meuleFoin, tasPierres, tasSable } from './reserves';
 import { ruchePaille, rucheTronc, rucherPlanches } from './ruches';
 import { grandeSerre, petiteSerre } from './serres';
+import { appentisCharbon, parcMinerai } from './rangements-minerais';
 import type { DessinPose, DessinTrace } from './registre';
 import type { FeuilletAffiche } from '../chantiers/babillard';
 import { babillard, hutteBranches } from './abris';
@@ -71,6 +72,8 @@ const POSES: Record<Ids<'pose'>, DessinPose> = {
   bas_fourneau: basFourneau,
   four_fondeur: fourFondeur,
   puits_fortune: puitsFortune,
+  parc_minerai: parcMinerai,
+  appentis_charbon: appentisCharbon,
   torche_jardin: torcheJardin,
   brasero,
   lanterne_jardin: lanterneJardin,
@@ -97,6 +100,7 @@ const choisirModele = (demande: number | undefined, graine: number, nb: number):
  * `feu` : brasero qui ne brûle pas, `garni` de bûches ou `vide` (cendres froides), sans lumière ; absent = comme avant. Sans effet ailleurs.
  * `fume` : fumoir en service, avec ses braises et sa fumée ; absent = foyer froid. Sans effet ailleurs.
  * `atelier`, `avance`, `contenu` : meules, fours et puits de fortune ; états dans `ETATS_ATELIERS`. Sans effet ailleurs.
+ * `stock` : parc à minerai et appentis à charbon, quantité de chaque sorte ; sinon `plein`. `atelier: 'chantier'` et `avance` y servent aussi.
  * `feuilles` : babillard, ses avis cloués (`feuilles(etat, id)` de la simulation) ou leur nombre ; absent = aucun. `teinte` y est la couleur de sa zone.
  * `decroche` : objet mural qui a perdu son mur (enseigne, lanterne murale), posé à plat par terre et éteint ; sans effet ailleurs.
  * `texte` : ce que le joueur a écrit, pour les objets dont la fiche porte `texteLibre` ; ignoré ailleurs.
@@ -106,7 +110,7 @@ export function creerMobilier(
   x: number,
   y: number,
   angle: number,
-  options: { graine?: number; modele?: number; echelle?: number; teinte?: string; texte?: string; decroche?: boolean; plein?: number; feu?: EtatFeu; fume?: boolean; atelier?: EtatAtelier; avance?: number; contenu?: string; feuilles?: number | readonly FeuilletAffiche[] } = {},
+  options: { graine?: number; modele?: number; echelle?: number; teinte?: string; texte?: string; decroche?: boolean; plein?: number; feu?: EtatFeu; fume?: boolean; atelier?: EtatAtelier; avance?: number; contenu?: string; stock?: Readonly<Record<string, number>>; feuilles?: number | readonly FeuilletAffiche[] } = {},
 ): ObjetScene[] {
   const fiche = ficheMobilier(type);
   if (!fiche || fiche.mode !== 'pose') throw new Error(`Mobilier à poser inconnu : ${type}`);
@@ -126,6 +130,7 @@ export function creerMobilier(
     // Par huitièmes, comme les réserves : on ne repeint pas à chaque geste.
     ...(options.avance === undefined ? {} : { avance: huitieme(options.avance) }),
     contenu: options.contenu,
+    stock: options.stock,
     feuilles: options.feuilles,
     ...(options.plein === undefined ? {} : { plein: huitieme(options.plein) }),
     surface,

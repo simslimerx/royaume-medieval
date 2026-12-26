@@ -7,6 +7,8 @@ import { creerArbreCouche, creerArbreEntame, creerBaiesDeBuisson, creerBaluchon,
 import { essenceDe } from '../../rendu/chantiers/abattage';
 import { placer } from '../../rendu/volume';
 import { boiteChariot, objetsCaravane, piecesATerre } from './caravane-dessin';
+import { dessinerEntreeEffondree } from '../../rendu/terrain';
+import type { Roche } from '../../carte/contrat';
 import type { SujetRecolte } from './sujets';
 
 /** Dessins de ce que laisse le travail (voir `recolte.ts`). À part : l'ouvrier n'a pas besoin de la simulation. */
@@ -38,6 +40,7 @@ export function boiteRecolte(s: SujetRecolte): Boite {
     case 'pieces': return carre(2.7);
     case 'halte': return carre(3.1);
     case 'collet': return carre(0.95);
+    case 'eboulis': return carre(3.4 + 0.5 * k);
     case 'branches': return carre(couronneDe(s.type) * 1.2 + 0.6);
     case 'pierres': return carre(rocherDe(s).rayon * 1.12 + 0.65);
     case 'baies': return carre(couronneDe(s.type) * 0.62 + 0.25);
@@ -79,6 +82,11 @@ export function objetsRecolte(s: SujetRecolte): ObjetScene[] {
     // `part` 1 : pas la place pour sa charrette, rien que la toile et les marchandises.
     case 'halte': return creerHalteMarchand(s.graine).slice(0, s.part ? 1 : 2);
     case 'collet': return creerCollet(s.graine, { etat: ETATS_COLLET[s.modele], ...(s.type && { espece: s.type as 'lapin' }) });
+    // `fin` : rien que le nuage, qui bouge ; les pierres sont une autre image, qui ne bouge pas. Reprise par l'herbe, il n'en reste rien à voir.
+    case 'eboulis': return [{
+      couche: s.fin ? 'exterieurHaut' : 'exterieurBas',
+      dessiner: (ctx, env) => dessinerEntreeEffondree(ctx, 0, 0, s.angle, { roche: s.type as Roche, graine: s.graine, largeur: s.echelle, reprise: s.fin ? 0.99 : s.part, poussiere: s.fin, temps: env.temps, climat: s.fin ? undefined : s.climat }),
+    }];
     case 'pieces': return piecesATerre(s.type, s.graine);
     case 'caravane': return poser(objetsCaravane(s.type, s.graine).slice(0, 1), s.angle, 1);
     case 'branches': return poser(creerBranchesAuSol(s.graine, { reste: s.part / RAMASSAGE.bois, rayon: couronneDe(s.type), essence: s.type }), s.angle);

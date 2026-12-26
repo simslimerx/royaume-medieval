@@ -78,8 +78,10 @@ export const SOINS = {
   hiver: { jours: 14, prevenir: 30 },
 } as const;
 /** Ce que l'on fabrique soi-même : du bois, et des heures. */
-export const EQUIPEMENTS: Readonly<Record<'araire', { nom: string; materiaux: Contenu; heures: number }>> = {
+export const EQUIPEMENTS: Readonly<Record<'araire' | 'charrette', { nom: string; materiaux: Contenu; heures: number }>> = {
   araire: { nom: 'Araire de bois', materiaux: { bois: 6 }, heures: 9 },
+  // La charrette du charron : la recette de celle du catalogue, sans les clous que personne ne forge encore. Il lui faut un charron.
+  charrette: { nom: 'Charrette', materiaux: { planches: 16, fer: 4 }, heures: 54 },
 };
 /**
  * Chez le marchand, autant qu'on veut (décision du créateur), tant qu'on peut les loger et les nourrir : une bête par `mur` mètres de mur sous

@@ -241,7 +241,10 @@ describe('meubles', () => {
     or.forEach((n, i) => expect(n, tresors[i]!.id).toBeGreaterThan(i ? or[i - 1]! : 0));
     const reserves = listerMeubles().filter((f) => f.categorie === 'reserve');
     expect(reserves).toHaveLength(14);
-    for (const f of reserves) {
+    // Les rangements des minéraux gardent pour de bon, mais ne s'améliorent pas : rangés parmi les décors, comme l'enclume.
+    const mineraux = listerMeubles().filter((f) => ['ratelier_barres', 'ecrin_gemmes'].includes(f.id));
+    expect(mineraux.map((f) => f.categorie)).toEqual(['decor', 'decor']);
+    for (const f of [...reserves, ...mineraux]) {
       const c = f.capacite;
       if (!c || !('quantite' in c)) throw new Error(`${f.id} : capacité de réserve absente`);
       expect(c.quantite, f.id).toBeGreaterThan(0);
@@ -250,7 +253,7 @@ describe('meubles', () => {
       for (const g of c.groupes ?? []) expect(GROUPES[g], `${f.id}, ${g}`).toBeDefined();
     }
     // Les meubles des métaux gardent aussi un peu de quelque chose, sans être des réserves.
-    for (const f of listerMeubles()) expect(!!f.capacite, f.id).toBe(f.categorie === 'tresor' || f.categorie === 'reserve' || (METAUX.includes(f.id) && f.id !== 'cheminee_calcaire'));
+    for (const f of listerMeubles()) expect(!!f.capacite, f.id).toBe(f.categorie === 'tresor' || f.categorie === 'reserve' || mineraux.includes(f) || (METAUX.includes(f.id) && f.id !== 'cheminee_calcaire'));
   });
 
   it('donne à chaque meuble des métaux une utilité que les règles tiennent déjà', () => {

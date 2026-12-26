@@ -26,6 +26,10 @@ const ROLES: Readonly<Partial<Record<IdMetier, Role>>> = {
   paysan: 'paysan', eleveur: 'berger', pecheur: 'pecheur', bucheron: 'bucheron', jardinier: 'laboureur', apiculteur: 'apiculteur', carrier: 'carrier', meunier: 'meunier', boulanger: 'boulanger', tanneur: 'tanneur',
   cirier: 'cirier', mineur: 'mineur', vigneron: 'vigneron', potier: 'potier', tisserand: 'tisserande', tailleur: 'tailleur', menuisier: 'charpentier', charpentier: 'charpentier', macon: 'macon',
   tailleur_pierre: 'tailleur_pierre', forgeron: 'forgeron', verrier: 'verrier', copiste: 'scribe', orfevre: 'orfevre',
+  // Chapitre 4. Faute d'une tenue à eux, plusieurs portent celle du métier le plus proche, en attendant la leur (`src/rendu/personnages/roles.ts`).
+  couvreur: 'couvreur', charbonnier: 'charbonnier', tonnelier: 'tonnelier', boucher: 'boucher', menestrel: 'menestrel',
+  cuisinier: 'boulanger', chaufournier: 'carrier', tuilier: 'potier', terrassier: 'manoeuvre', puisatier: 'macon', charretier: 'laboureur', marechal_ferrant: 'forgeron', charron: 'charpentier', bourrelier: 'tanneur',
+  saunier: 'pecheur', cordier: 'manoeuvre', fileuse: 'tisserande', herboriste: 'semeur', soigneur: 'medecin', intendant: 'scribe', armurier: 'forgeron',
 };
 const GESTES: Readonly<Record<GenreTravail, PoseDessin>> = {
   soigner: 'debout', abattre: 'bucheronner', arracher_souche: 'becher', enlever_rocher: 'piocher', deplacer_rocher: 'pousser', debroussailler: 'faucher', glaner: 'cueillir', pecher: 'pecher_ligne', poser_collet: 'cueillir', relever_collet: 'cueillir', reparer: 'marteler', prospecter: 'piocher', forger: 'marteler', creuser: 'piocher', creuser_terre: 'creuser_pelle', remblayer: 'becher', tailler: 'marteler', scier: 'scier', becher: 'becher', semer: 'semer', desherber: 'cueillir', recolter: 'faucher', cueillir: 'cueillir',
@@ -44,9 +48,9 @@ export function objetPorte(c: Contenu): Objet | null {
 }
 
 const connues = new Map<string, Apparence>();
-/** La même personne garde le même objet : le dessin s'en sert pour retrouver son apparence. */
+/** La même personne, dans la même tenue, garde le même objet : le dessin s'en sert pour retrouver son apparence. Elle porte le tablier de son dernier vrai ouvrage (`tenue`), sinon celui de sa vocation. */
 export function apparence(p: Personne): Apparence {
-  const role: Role = p.visite ? 'messager' : p.etal ? 'marchand' : (ROLES[p.vocation] ?? 'manoeuvre');
+  const role: Role = p.visite ? 'messager' : p.etal ? 'marchand' : (ROLES[p.tenue ?? p.vocation] ?? 'manoeuvre');
   const cle = `${p.id}/${role}`;
   let a = connues.get(cle);
   if (!a) connues.set(cle, (a = { graine: graineTexte(p.id), role, ...(p.statut === 'joueur' && { joueur: true }) }));

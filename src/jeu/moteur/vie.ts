@@ -1,7 +1,8 @@
-import { aReparer, appuisDuChantier, besoinsActifs, champs, chantiers, collets, degats, etatCloture, etatToit, feuDeToit, etapeMaison, feuilles, feux, pillages, recolteActive } from '../../simulation';
+import { aReparer, appuisDuChantier, besoinsActifs, champs, chantiers, collets, degats, etatCloture, etatToit, feuDeToit, etapeMaison, feuilles, feux, lireFours, pillages, recolteActive } from '../../simulation';
 import { type AvancementMaison, COTE_CARREAU, ETATS_COLLET, type FeuilletAffiche, carreauxDuChamp, etatDuChamp, paliersDeTas, quantiteDuPalier } from '../../rendu/chantiers';
 import { cleDuToit } from '../../rendu/maison';
 import { palierUsure } from '../../rendu/exterieur';
+import { ETATS_ATELIERS } from '../../rendu/mobilier';
 import { graineTexte } from '../../rendu/alea';
 import type { Vec } from '../../rendu/contrat';
 import type { Boite } from '../../rendu/formes';
@@ -9,7 +10,7 @@ import type { EtatJeu } from '../contrat';
 import { ombresDesAppuis } from './appuis';
 import type { Figure } from './foule';
 import { type ChargeVue, chargeDe } from './caravane';
-import { type DessinChantier, type Pose, type ToitUse, type TraceAbimee, poseCarreau, posePieces, poseRecolte } from './sujets';
+import { type DessinChantier, type Ouvrage, type Pose, type ToitUse, type TraceAbimee, poseCarreau, posePieces, cleOuvrage, poseRecolte } from './sujets';
 
 /**
  * Ce que la simulation bâtit, cultive et chauffe : maisons, meubles et objets en chantier, feux, champs, oiseaux pillards. Lu
@@ -27,6 +28,24 @@ const CADENCE = { chantiers: 400, champs: 300 } as const;
 
 /** Un cran commencé se voit déjà, un cran qui n'est pas fini n'a pas l'air de l'être. */
 export const cranDe = (v: number, n = CRANS): number => (v <= 0.0005 ? 0 : v >= 0.9995 ? 1 : Math.max(1, Math.min(n - 1, Math.round(v * n))) / n);
+
+/** Rangements dont le dessin sait montrer le chantier, comme les ateliers. */
+const BATIS_A_VUE: ReadonlySet<string> = new Set([...Object.keys(ETATS_ATELIERS), 'parc_minerai', 'appentis_charbon']);
+/** Part de la cuisson où le métal coule dans la rigole : la fin. */
+const COULEE = 0.88;
+/** Ce que l'on voit d'un atelier, d'après sa vue dans les règles. */
+export function ouvrageDe(f: { type: string; etat: string; fournee?: { etape: string; avancement: number; matieres: readonly { dedans: number; voulu: number }[]; combustible?: { dedans: number; voulu: number }; sort: { ressource: string } } }): Ouvrage {
+  const { fournee: q } = f;
+  if (!q) return { atelier: 'vide' };
+  const contenu = q.sort.ressource;
+  const a = Math.max(0, Math.min(1, q.avancement));
+  if (q.etape === 'cuire') return { atelier: a >= COULEE && f.type.includes('four') ? 'coulee' : 'cuire', contenu };
+  if (q.etape === 'prete') return { atelier: 'prete', avance: 1 - Math.floor(a * 8) / 8, contenu };
+  // Tout est apporté : on empile, on couvre. Avant cela, `avancement` dit la part apportée.
+  const pleine = [...q.matieres, ...(q.combustible ? [q.combustible] : [])].every((m) => m.dedans >= m.voulu - 1e-6);
+  if (f.type !== 'meule_charbon') return { atelier: 'charger', avance: pleine ? 1 : cranDe(a, 8), contenu };
+  return pleine && a >= 0.75 ? { atelier: 'couverte' } : { atelier: 'charger', avance: pleine ? (a >= 0.35 ? 1 : 0.75) : cranDe(a * 0.75, 8) };
+}
 
 export interface MaisonEnChantier {
   dessin: DessinChantier;
@@ -75,6 +94,8 @@ export class Vie {
   feuilles: ReadonlyMap<string, readonly FeuilletAffiche[]> = new Map();
   /** Le chariot du départ, et ce qu'il porte encore. */
   caravane: ChargeVue | null = null;
+  /** Meules, fours et puits de fortune, et ce que l'on bâtit à vue : où ils en sont. Vide tant que ces réglages sont éteints. */
+  ouvrages: ReadonlyMap<string, Ouvrage> = new Map();
   /** Clôtures vieillies ou en partie couchées, épouvantails renversés, et le petit feu d'un toit. */
   clotures: ReadonlyMap<string, TraceAbimee> = new Map();
   couches: ReadonlySet<string> = new Set();
@@ -98,7 +119,7 @@ export class Vie {
     const { simulation: sim } = etat;
     if (!sim || !etat.carte || !recolteActive(etat)) {
       if (!this.places.size) return [];
-      Object.assign(this, { maisons: new Map(), appuis: [], objets: new Map(), abords: [], eteints: new Map(), cleEteints: '', feuilles: new Map(), toits: new Map(), clotures: new Map(), couches: new Set(), feu: null, caravane: null, carreaux: [], bandes: [] });
+      Object.assign(this, { maisons: new Map(), ouvrages: new Map(), appuis: [], objets: new Map(), abords: [], eteints: new Map(), cleEteints: '', feuilles: new Map(), toits: new Map(), clotures: new Map(), couches: new Set(), feu: null, caravane: null, carreaux: [], bandes: [] });
       return this.changer(new Map());
     }
     const zones: Boite[] = [];
@@ -129,6 +150,8 @@ export class Vie {
     const maisons = new Map<string, MaisonEnChantier>();
     const objets = new Map<string, ObjetEnChantier>();
     const abords: Placee[] = [];
+    const ouvrages = new Map<string, Ouvrage>();
+    for (const f of lireFours(etat)?.fours ?? []) if (f.bati) ouvrages.set(f.objetId, ouvrageDe(f));
     const appuis: Figure[] = [];
     const poser = (pose: Pose, r: number): void => {
       abords.push({ pose, place: carre(pose, r) });
@@ -156,6 +179,7 @@ export class Vie {
         const e = etat.exterieurs.find((q) => q.id === c.id);
         const m = etat.meubles.find((q) => q.id === c.id);
         const ici = e ?? { x: c.x, y: c.y };
+        if (e && BATIS_A_VUE.has(e.type) && part > 0 && !pret) ouvrages.set(e.id, { atelier: 'chantier', avance: part });
         places.set(`o:${c.id}`, { cle: `${part}|${pret}`, zone: carre(ici, 4) });
         // Un meuble se fabrique à l'établi, près du bois, tant qu'il n'est pas fini.
         if (m && !pret && !enCaravane && c.avancement > 0) poser(poseRecolte(`b:${c.id}`, c, { ...base, quoi: 'etabli', type: '', graine: graineTexte(c.id) % 7 }), 2);
@@ -170,6 +194,10 @@ export class Vie {
         const ou = plan ? { x: c.x + Math.cos(vers) * 1.6 - Math.sin(vers) * rang, y: c.y + Math.sin(vers) * 1.6 + Math.cos(vers) * rang } : { x: c.x + Math.cos(a) * d, y: c.y + Math.sin(a) * d };
         poser(poseRecolte(`a:${c.id}/${q.ressource}`, ou, { ...base, quoi: 'tas', type: q.ressource, graine: graineTexte(c.id + q.ressource) % 7, part: quantiteDuPalier(q.ressource, paliersDeTas(q.ressource, q.apporte)) }), 2.5);
       });
+    }
+    for (const [id, o] of ouvrages) {
+      const e = etat.exterieurs.find((q) => q.id === id);
+      if (e) places.set(`w:${id}`, { cle: cleOuvrage(o), zone: carre(e, 5) });
     }
     const eteints = new Map<string, 'garni' | 'vide'>();
     if (besoinsActifs(etat)) for (const f of feux(etat)) {
@@ -233,7 +261,7 @@ export class Vie {
       panneaux.set(e.id, l);
       places.set(`v:${e.id}`, { cle: JSON.stringify(l), zone: carre(e, 3) });
     }
-    Object.assign(this, { feuilles: panneaux, toits, clotures, couches, feu, appuis, caravane, maisons, objets, abords, eteints, cleEteints: [...eteints].map(([id, e]) => id + e).join() });
+    Object.assign(this, { ouvrages, feuilles: panneaux, toits, clotures, couches, feu, appuis, caravane, maisons, objets, abords, eteints, cleEteints: [...eteints].map(([id, e]) => id + e).join() });
   }
 
   private lireChamps(etat: EtatJeu, places: Map<string, { cle: string; zone: Boite }>): void {

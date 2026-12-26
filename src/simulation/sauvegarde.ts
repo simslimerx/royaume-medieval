@@ -339,7 +339,7 @@ export function lireSimulation(v: unknown): Simulation | null {
   } : null)) : [];
   const attelage: Attelage | null = estObjet(at) ? {
     betes, charrettes: lire<Charrette>(at['charrettes'], (b, id) => (poseLue(b) ? { id, ...poseLue(b)! } : null)), ...(poseLue(at['araire']) && { araire: poseLue(at['araire'])! }),
-    ...(estObjet(at['ouvrage']) && { ouvrage: { quoi: 'araire' as const, fait: positif(at['ouvrage']['fait']) } }), ...(typeof at['seul'] === 'boolean' && { seul: at['seul'] }),
+    ...(estObjet(at['ouvrage']) && { ouvrage: { quoi: parmi(at['ouvrage']['quoi'], ['araire', 'charrette'] as const, 'araire'), fait: positif(at['ouvrage']['fait']) } }), ...(typeof at['seul'] === 'boolean' && { seul: at['seul'] }),
   } : null;
   const entier = (n: unknown): number => (Number.isSafeInteger(n) && (n as number) >= 0 ? (n as number) : 0);
   return {

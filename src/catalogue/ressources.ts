@@ -150,8 +150,8 @@ export function capaciteDe(e: EntreeCatalogue): Capacite | undefined {
   const c = capaciteBrute(e);
   if (!c || 'or' in c) return c;
   const groupes = c.groupes ?? [];
-  // Une ressource d'un groupe entier est déjà comprise dedans.
-  return { quantite: c.quantite, ressources: c.ressources.map(ressource).filter((r) => !groupes.includes(r.groupe)), groupes: groupes.map((g) => GROUPES_ENTIERS[g]) };
+  // Une ressource d'un groupe entier est déjà comprise dedans. Celles que rien ne donne encore (`attend`) n'ont pas de fiche où mener.
+  return { quantite: c.quantite, ressources: c.ressources.filter((r) => !RESSOURCES[r].attend).map(ressource).filter((r) => !groupes.includes(r.groupe)), groupes: groupes.map((g) => GROUPES_ENTIERS[g]) };
 }
 
 /** Ce qu'un objet fait pousser ou récolter : le miel et la cire des ruches, les légumes des serres. */

@@ -97,8 +97,6 @@ export const SURVEILLER = {
   /** On prévient quand une visite a tant d'heures de retard. */
   alerte: 4,
 };
-/** Vitesse de qui n'est pas du métier. */
-export const SANS_LE_METIER = 0.6;
 /** Fournées que l'on peut demander à la suite. */
 export const ENCORE_MAX = 9;
 
@@ -114,8 +112,14 @@ export const IDS_PIERRES = Object.keys(PIERRES) as readonly IdPierre[];
 export const METIERS_PIERRES: readonly IdMetier[] = ['orfevre', 'tailleur_pierre'];
 export const PIERRES_MAX = 99;
 
-/** À ajouter à `EAU.puits` (`donnees/eau.ts`) le jour où l'on y boit. */
-export const PUITS_FORTUNE = 'puits_fortune';
+/**
+ * Où vont les minéraux (décision du créateur) : le minerai au parc, le charbon à l'appentis, les barres au râtelier, les gemmes à l'écrin. Ce que
+ * chacun garde est dans sa fiche. Le chiffre multiplie la distance : on marche plus loin pour les mettre à leur place.
+ */
+export const RANGEMENTS_MINERAUX: Readonly<Record<string, number>> = { appentis_charbon: 0.1, parc_minerai: 0.15, ratelier_barres: 0.15, ecrin_gemmes: 0.15 };
+/** Fours allumés, une caisse garde aussi les barres. Éteints, le fer reste à terre comme avant. */
+export const BARRES: readonly IdRessource[] = ['fer', 'cuivre', 'etain', 'plomb', 'bronze', 'acier'];
+export const CAISSE_A_BARRES = 'caisse';
 
 /** Où trouver ce qui manque, après deux points. Le bois, l'argile : `OU_TROUVER`. */
 export const D_OU_VIENT: Readonly<Partial<Record<IdRessource, string>>> = {

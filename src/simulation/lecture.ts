@@ -526,8 +526,9 @@ export const bloques = (m: Monde): { travail: Travail; raison: string }[] => {
     const chantier = travail.cle[0] === 'c' || travail.cle[0] === 'a' ? m.sim.chantiers.find((x) => x.id === travail.cle.slice(2)) : undefined;
     if (chantier && attenteDePose(m.etat, chantier)) return [];
     if (travail.genre === 'apporter_graines' && enRoute('graines_plants')) return [];
-    if (travail.genre === 'apporter_materiaux' && !travail.transport) {
-      const c = chantier!;
+    // Une fournée aussi se fait apporter ses matières, sans chantier (`fours.ts`).
+    if (travail.genre === 'apporter_materiaux' && !travail.transport && chantier) {
+      const c = chantier;
       const manque = entrees(materiauxAttendus(m.etat, c)).filter(([r, q]) => quantite(c.apporte, r) < q - 1e-6);
       if (manque.every(([r]) => enRoute(r))) return [];
     }

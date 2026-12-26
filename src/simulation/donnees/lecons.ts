@@ -18,4 +18,26 @@ export const LECON = {
 /** Ce que la leçon ouvre, au milieu d'une phrase. Un métier absent : « faire les ouvrages d'un charpentier ». */
 export const OUVRE: Readonly<Partial<Record<IdMetier, string>>> = {
   forgeron: 'forger tes outils de fer, puis de bronze et d’acier quand tu auras la main',
+  // Premier lot du chapitre 4.
+  cuisinier: 'réussir de meilleurs plats, et en tirer plus de rations',
+  couvreur: 'couvrir et réparer les toits plus vite, et les garder plus longtemps',
+  charbonnier: 'tirer plus de charbon de bois de tes meules',
+  chaufournier: 'tirer plus de chaux de chaque fournée',
+  tuilier: 'tirer plus de briques et de tuiles de chaque fournée',
+  terrassier: 'creuser et remblayer la terre plus vite',
+  puisatier: 'creuser plus vite tes puits, d’eau ou de mine',
+  charretier: 'charger et décharger plus vite, et en emporter davantage',
+  marechal_ferrant: 'ferrer ton cheval, qui ira plus vite',
+  charron: 'fabriquer une charrette, et ton araire plus vite',
+  bourrelier: 'coudre de plus grandes outres et de meilleurs harnais',
+  tonnelier: 'faire plus vite tonneaux, baquets et seaux',
+  boucher: 'tirer plus de viande de tes prises',
+  saunier: 'saler la viande et le poisson, qui se garderont plus longtemps',
+  cordier: 'faire des collets et des lignes qui durent plus longtemps',
+  fileuse: 'tirer plus de tissu de ton lin',
+  herboriste: 'cueillir plus d’herbes, et guérir les tiens plus vite',
+  soigneur: 'guérir tes malades plus vite',
+  menestrel: 'donner plus d’entrain à tes fêtes',
+  intendant: 'savoir d’un coup d’œil ce qui manque à ton domaine',
+  armurier: 'garder plus longtemps tes outils d’acier et de bronze',
 };

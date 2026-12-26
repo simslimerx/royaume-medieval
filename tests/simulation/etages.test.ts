@@ -10,6 +10,7 @@ import { ouvrir } from '../../src/simulation/monde';
 import { poserASol, stockDe } from '../../src/simulation/stocks';
 import { accorder } from '../../src/simulation/temps';
 import { blocDe } from '../../src/simulation/roche';
+import { sourceDe } from '../../src/simulation/travaux';
 import { brancher, ok, refus } from './joueur';
 import { type AuPied, allume, auPied, chacunASaPlace, galerie, joueur, jusqua, metier, mine, miner, profonde, relue, repos, retouche } from './mine-outils';
 import { verifierComptes } from './verifier';
@@ -226,7 +227,7 @@ describe('une partie d’avant', () => {
 
 describe('faire effondrer', () => {
   const vide = (l: AuPied): EtatJeu => miner(l.e, { filons: mine(l.e).filons!.map((f) => ({ ...f, reste: 0 })) });
-  it('ce que l’on récupère et ce que l’on perd ; refusé s’il reste du minerai, un chantier ou une demeure', () => {
+  it('ce que l’on récupère et ce que l’on perd ; refusé pour un chantier, une bête ou une demeure, mais pas pour du minerai', () => {
     const l = profonde();
     const e = vide(l);
     const a = S.apercuEffondrement(e, milieu(l.case_(1)));
@@ -238,7 +239,12 @@ describe('faire effondrer', () => {
     expect(S.apercuEffondrement(e, milieu(l.pied))).toEqual(a);
     expect(refus(S.faireEffondrer(e, l.case_(-2)))).toBe('Touche l’entrée d’une mine.');
     const plein = miner(e, { filons: [{ bloc: blocDe(l.case_(7)), etage: -4, ressource: 'minerai_or', reste: 11.4 }] });
-    expect(refus(S.faireEffondrer(plein, l.case_(1)))).toMatch(/il y reste 12 morceaux de minerai d’or/);
+    expect(a).toMatchObject({ restes: {} });
+    expect(a.avertit).toBeUndefined();
+    expect(S.apercuEffondrement(plein, l.case_(1))).toMatchObject({ possible: true, restes: { minerai_or: 12 }, avertit: 'Il reste 12 morceaux de minerai d’or dans cette mine : ils seront perdus.' });
+    const ane = ok(S.activerAttelage(e)).etat;
+    const b = { id: 'bete-900', espece: 'ane', nom: 'Grison', ...milieu(l.case_(3)), angle: 0, faim: 0, fatigue: 0, etat: 1, piquet: milieu(l.case_(3)) } as never;
+    expect(refus(S.faireEffondrer(retouche(ane, { attelage: { ...ane.simulation!.attelage!, betes: [b] } }), l.case_(1)))).toMatch(/bête ou la charrette/);
     expect(refus(S.faireEffondrer(ok(S.creuser(e, 'galerie', galerie(l, 10, 11), 2, -3)).etat, l.case_(1)))).toMatch(/creuse encore/);
     const salle = miner(e, { creusees: [...mine(e).creusees, ...[1, 2].flatMap((n) => [4, 5].map((k) => ({ ...l.case_(k, n), forme: 'salle' as const, depuis: 1 })))] });
     expect(refus(S.faireEffondrer(salle, l.case_(1)))).toMatch(/seule sortie/);
@@ -287,6 +293,40 @@ describe('faire effondrer', () => {
     expect(S.roche(e)!.bouches).toHaveLength(1);
     verifierComptes(e);
   }, 120_000);
+  it('à moitié pleine, elle tombe quand même : le mineur lâche son filon, ce qu’il a extrait sort, le reste est perdu', () => {
+    const l = profonde(-2);
+    let e = ok(S.reglerImportance(metier(l.e, { mineur: 1 }), 'ranger', 0)).etat;
+    e = miner(e, { filons: [{ bloc: blocDe(l.case_(8)), etage: -2, ressource: 'minerai_fer', reste: 120 }] });
+    e = jusqua(e, (x) => (x.simulation!.bilan.recolte.minerai_fer ?? 0) >= 5 && joueur(x).etage === -2, 5);
+    const extrait = e.simulation!.bilan.recolte.minerai_fer!;
+    expect(S.apercuEffondrement(e, l.case_(1))).toMatchObject({ possible: true, tas: { minerai_fer: extrait }, restes: { minerai_fer: 120 - extrait } });
+    const avant = mine(e);
+    e = ok(S.faireEffondrer(e, l.case_(1))).etat;
+    expect(refus(S.exploiterFilon(e, S.ID_JOUEUR, S.lireEtages(e)!.etages[1]!.filons[0]!.id))).toMatch(/s’effondrer/);
+    e = vivre(e, 60 * 48, (x) => !mine(x).effondrement);
+    expect(mine(e)).toMatchObject({ creusees: [], puits: [], filons: [], revision: 1 });
+    expect(joueur(e).etage).toBeUndefined();
+    // Rien de plus n'a été tiré, rien d'extrait n'est perdu.
+    expect(e.simulation!.bilan.recolte.minerai_fer).toBe(extrait);
+    expect(e.simulation!.stocks.reduce((s, x) => s + (x.etage === undefined ? (x.contenu.minerai_fer ?? 0) : 0), 0)).toBe(extrait);
+    verifierComptes(e);
+    for (const c of avant.creusees) expect(mine(e).tirages![`${c.etage ?? -1}/${blocDe(c)}`]).toBe(1);
+    // Le nouveau tirage, sur toute la roche du même étage : ce ne sont plus les mêmes poches.
+    const tout = Array.from({ length: 400 }, (_, i) => `${i % 20},${Math.floor(i / 20)}`);
+    const lire = (n: number): string => tout.map((b) => poche(miner(e, { tirages: Object.fromEntries(tout.map((x) => [`-2/${x}`, n])) }), -2, b)?.ressource ?? '-').join();
+    expect(lire(1)).not.toBe(lire(0));
+  }, 60_000);
+  it('un tas de bois resté au fond : on ne va pas y scier ni y tailler un outil, mais on peut encore l’y prendre', () => {
+    const l = profonde(-2);
+    const m = ouvrir(retouche(l.e, { stocks: [] }));
+    const c = milieu(l.case_(8));
+    poserASol(m, 'bois', 9, c.x, c.y, -2);
+    expect(sourceDe(m, 'bois', c, 2)).toBeNull();
+    expect(sourceDe(m, 'bois', c)).toMatchObject({ etage: -2 });
+    poserASol(m, 'bois', 4, l.pied.x + 0.5, l.pied.y + 0.5);
+    expect(sourceDe(m, 'bois', c, 2)?.etage).toBeUndefined();
+    expect(sourceDe(m, 'bois', c, 2)).not.toBeNull();
+  });
   it('dix cases tombées puis dix recreusées ailleurs ne laissent aucun vieux trajet', () => {
     const l = auPied();
     const base = allume(l.e);

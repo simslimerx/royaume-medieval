@@ -9,6 +9,7 @@ import { type Ilot, cleIlots, ilotsDe, pourAtelier } from './dallages';
 import type { AvancementMaison, SujetCarreau } from '../../rendu/chantiers';
 import type { FeuilletAffiche } from '../../rendu/chantiers';
 import { type EtatDuToit, cleDuToit } from '../../rendu/maison/toit-use';
+import type { EtatAtelier } from '../../rendu/mobilier';
 import type { OutilRange } from '../../rendu/outils';
 import type { Etape } from './etapes';
 import type { PlaceMeuble } from './placement';
@@ -22,10 +23,10 @@ import type { PlaceMeuble } from './placement';
 export type Etats = Readonly<Record<string, { ouverture: number; barree: boolean }>>;
 export const FERME: Etats[string] = { ouverture: 0, barree: false };
 
-/** Ce que laisse le travail (voir `recolte.ts`). `part` et `fin` : avancement, par crans (tas : quantité ; terre nue : ce qui en reste, et `echelle` son rayon ; à ramasser : nombre de pièces) ; `vers` : où l'arbre tombe. */
+/** Ce que laisse le travail (voir `recolte.ts`). `part` et `fin` : avancement, par crans (tas : quantité ; terre nue : ce qui en reste, et `echelle` son rayon ; à ramasser : nombre de pièces ; éboulis : reprise par l'herbe, et 1 pour son seul nuage) ; `vers` : où l'arbre tombe. */
 export interface SujetRecolte {
   genre: 'recolte';
-  quoi: 'entame' | 'couche' | 'souche' | 'rocher' | 'tas' | 'baluchon' | 'terre' | 'branches' | 'pierres' | 'baies' | 'hutte' | 'etabli' | 'caravane' | 'pieces' | 'halte' | 'collet';
+  quoi: 'entame' | 'couche' | 'souche' | 'rocher' | 'tas' | 'baluchon' | 'terre' | 'branches' | 'pierres' | 'baies' | 'hutte' | 'etabli' | 'caravane' | 'pieces' | 'halte' | 'collet' | 'eboulis';
   /** Essence, rocher ou ressource ; chargement de la caravane. */
   type: string;
   modele: number;
@@ -49,10 +50,21 @@ export interface TraceAbimee {
   couche: readonly { a: Vec; b: Vec }[];
 }
 
+/** Où en est un atelier (options `atelier`, `avance` et `contenu` de `creerExterieur`). `avance` va par huitièmes. */
+export interface Ouvrage {
+  atelier: EtatAtelier;
+  avance?: number;
+  contenu?: string;
+}
+/** Ce que garde un rangement qui montre chaque sorte à sa place ; par paliers, pour ne pas le repeindre à chaque panier. */
+export type Stocke = Readonly<Record<string, number>>;
+const cleStock = (s: Stocke | undefined): string => (s ? `|s${Object.entries(s).map(([k, v]) => k + v).join()}` : '');
+export const cleOuvrage = (o: Ouvrage | undefined): string => (o ? `|A${o.atelier}${o.avance ?? ''}${o.contenu ?? ''}` : '');
+
 export type Sujet =
   | { genre: 'sol'; largeur: number; hauteur: number; graine: number; ilots?: Ilot[] }
-  | { genre: 'meuble'; type: string; modele: number; graine: number; angle: number; l?: number; h?: number; teinte?: string; decroche?: boolean; /** Foyer éteint : bûches prêtes, ou cendres seules. */ feu?: 'garni' | 'vide'; /** Réserve plus ou moins pleine, 0..1. */ plein?: number; /** Outils pendus au râtelier. */ outils?: readonly OutilRange[] }
-  | { genre: 'exterieur'; type: string; modele: number; graine: number; angle: number; echelle: number; heure?: number; decroche?: boolean; /** Épouvantail renversé. */ couche?: boolean; /** Réserve plus ou moins pleine, 0..1. */ plein?: number; /** Fumoir en service. */ fume?: boolean; /** Feuilles clouées sur un babillard. */ feuilles?: readonly FeuilletAffiche[]; climat?: Climat }
+  | { genre: 'meuble'; type: string; modele: number; graine: number; angle: number; l?: number; h?: number; teinte?: string; decroche?: boolean; /** Foyer éteint : bûches prêtes, ou cendres seules. */ feu?: 'garni' | 'vide'; /** Réserve plus ou moins pleine, 0..1. */ plein?: number; /** Quantité de chaque sorte, barres ou pierres fines. */ stock?: Stocke; /** Outils pendus au râtelier. */ outils?: readonly OutilRange[] }
+  | { genre: 'exterieur'; type: string; modele: number; graine: number; angle: number; echelle: number; heure?: number; decroche?: boolean; /** Épouvantail renversé. */ couche?: boolean; /** Réserve plus ou moins pleine, 0..1. */ plein?: number; /** Fumoir en service. */ fume?: boolean; /** Meule, four, puits de fortune, ou rangement que l'on bâtit. */ ouvrage?: Ouvrage; /** Quantité de chaque sorte, minerai ou charbon. */ stock?: Stocke; /** Feuilles clouées sur un babillard. */ feuilles?: readonly FeuilletAffiche[]; climat?: Climat }
   | { genre: 'trace'; type: string; modele: number; graine: number; ferme: boolean; trace: Vec[]; climat?: Climat;
       /** Clôture percée, avec ses poteaux mais sans battants. */ portails?: { ou: number; largeur: number; modele: number }[]; usure?: number; /** Bouts couchés, dans le repère du tracé. */ couche?: { a: Vec; b: Vec }[] }
   /** Pont d'un chemin peint. `origine` : sa place dans le monde, pour que son sol prolonge exactement celui du chemin. */
@@ -110,6 +122,7 @@ const m3 = (v: number): number => Math.round(v * 1000) / 1000;
 /** Ce que la simulation sait d'un meuble de réserve. Se remplir n'est pas un geste du joueur : l'ancienne image attend la neuve. */
 export interface Garde {
   plein?: number;
+  stock?: Stocke;
   outils?: readonly OutilRange[];
 }
 export function poseMeuble(p: PlaceMeuble, feu?: 'garni' | 'vide', garde?: Garde): Pose {
@@ -117,7 +130,7 @@ export function poseMeuble(p: PlaceMeuble, feu?: 'garni' | 'vide', garde?: Garde
   const angle = arrondirAngle(p.angle);
   const cleSansAngle = `m|${type}|${modele}|${graine}|${l === undefined ? '' : m3(l)}|${h === undefined ? '' : m3(h)}|${teinte ?? ''}${p.decroche ? '|terre' : ''}${feu ? `|${feu}` : ''}`;
   const cle = `${cleSansAngle}|${angle.toFixed(4)}`;
-  const suite = garde ? `|p${garde.plein ?? ''}${garde.outils ? `|${garde.outils.map((o) => `${o.type}${o.qualite}${o.usure ?? 0}`).join()}` : ''}` : '';
+  const suite = garde ? `|p${garde.plein ?? ''}${garde.outils ? `|${garde.outils.map((o) => `${o.type}${o.qualite}${o.usure ?? 0}`).join()}` : ''}${cleStock(garde.stock)}` : '';
   return { id: `m:${p.meuble.id}`, cle: cle + suite, ...(garde && { fixe: cle }), cleSansAngle: cleSansAngle + suite, sujet: { genre: 'meuble', type, modele, graine, angle, l, h, teinte, ...(p.decroche && { decroche: true }), ...(feu && { feu }), ...garde }, x: p.x, y: p.y, angle: p.angle };
 }
 
@@ -125,7 +138,7 @@ export function poseMeuble(p: PlaceMeuble, feu?: 'garni' | 'vide', garde?: Garde
 const SELON_HEURE: ReadonlySet<string> = new Set(['horloge_publique']);
 export const CRANS_HEURE = 12;
 
-export function poseExterieur(e: ExterieurPose, heure = 12, decroche = false, plein?: number, feuilles?: readonly FeuilletAffiche[], couche = false): Pose {
+export function poseExterieur(e: ExterieurPose, heure = 12, decroche = false, plein?: number, feuilles?: readonly FeuilletAffiche[], couche = false, ouvrage?: Ouvrage, stock?: Stocke): Pose {
   // Ce qui pend au fumoir fume.
   const fume = e.type === 'fumoir' && !!plein;
   const h = SELON_HEURE.has(e.type) ? Math.floor(heure * CRANS_HEURE) / CRANS_HEURE : undefined;
@@ -134,9 +147,9 @@ export function poseExterieur(e: ExterieurPose, heure = 12, decroche = false, pl
   // Le texte d'une pancarte n'entre pas dans la clé : il ne se lit que dans sa bulle, écrire ne repeint donc rien.
   const cleSansAngle = `e|${e.type}|${e.modele}|${e.graine}|${echelle}${decroche ? '|terre' : ''}${couche ? '|couche' : ''}`;
   const cle = `${cleSansAngle}|${angle.toFixed(4)}${h === undefined ? '' : `|${h.toFixed(2)}`}`;
-  const suite = `${plein === undefined ? '' : `|p${plein}`}${feuilles?.length ? `|${feuilles.map((f) => `${f.id}${f.permanent ? 'p' : ''}${f.presse ? '!' : ''}`).join()}` : ''}`;
+  const suite = `${plein === undefined ? '' : `|p${plein}`}${feuilles?.length ? `|${feuilles.map((f) => `${f.id}${f.permanent ? 'p' : ''}${f.presse ? '!' : ''}`).join()}` : ''}${cleOuvrage(ouvrage)}${cleStock(stock)}`;
   // Se remplir ou recevoir une feuille n'est pas un geste du joueur : l'ancienne image reste là, sans brouillon, jusqu'à la neuve.
-  return { id: `e:${e.id}`, cle: cle + suite, ...((plein !== undefined || feuilles) && { fixe: cle }), cleSansAngle, suitHeure: h !== undefined, sujet: { genre: 'exterieur', type: e.type, modele: e.modele, graine: e.graine, angle, echelle, heure: h, ...(decroche && { decroche }), ...(couche && { couche }), ...(plein !== undefined && { plein }), ...(fume && { fume }), ...(feuilles?.length && { feuilles }) }, x: e.x, y: e.y, angle: e.angle };
+  return { id: `e:${e.id}`, cle: cle + suite, ...((plein !== undefined || feuilles || ouvrage) && { fixe: cle }), cleSansAngle, suitHeure: h !== undefined, sujet: { genre: 'exterieur', type: e.type, modele: e.modele, graine: e.graine, angle, echelle, heure: h, ...(decroche && { decroche }), ...(couche && { couche }), ...(plein !== undefined && { plein }), ...(fume && { fume }), ...(ouvrage && { ouvrage }), ...(stock && { stock }), ...(feuilles?.length && { feuilles }) }, x: e.x, y: e.y, angle: e.angle };
 }
 
 /** L'avancement n'entre pas dans `fixe` : le travail qui avance n'est pas un geste du joueur. */
@@ -318,6 +331,10 @@ export function poseCaravane(e: ExterieurPose, charge: string): Pose {
 
 /** Les mêmes pièces posées à terre, quand le chariot n'est pas là. */
 export const posePieces = (ou: Vec, charge: string): Pose => poseRecolte('r:pieces', ou, { quoi: 'pieces', type: charge, modele: 0, graine: 5, angle: 0, echelle: 1, vers: 0, part: 0, fin: 0 });
+
+/** Une entrée de mine effondrée, que l'herbe reprend peu à peu ; ou le nuage de poussière qui en sort. */
+export const poseEboulis = (e: Vec & { id: string; angle: number; largeur: number; roche: string; reprise: number }, nuage = false): Pose =>
+  poseRecolte(`r:${nuage ? 'poussiere' : 'eboulis'}/${e.id}`, e, { quoi: 'eboulis', type: e.roche, modele: 0, graine: 1 + Math.abs(Math.round(e.x * 7 + e.y * 13)) % 997, angle: e.angle, echelle: e.largeur, vers: 0, part: nuage ? 0 : e.reprise, fin: nuage ? 1 : 0 });
 
 /** Des milliers d'arbres, mais peu de dessins : deux par modèle, posés à des tailles et sous des angles variés. */
 const VARIANTES = 2;

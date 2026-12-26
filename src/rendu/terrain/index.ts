@@ -46,6 +46,7 @@ export { type OptionsGue, crueDe, dessinerGues, empriseGue } from './gue';
 export {
   type LampeMine, type OptionsPuitsMine, type PuitsMine, type SorteLampe, PORTEE_LAMPE, aspectEtage, dessinerLampeMine, dessinerPiedEchelle, dessinerPuitsMine, dessinerRochePleine, soutenementsEtage,
 } from './etages';
+export { type EtatSentier, type OptionsSentiers, type SentierHerbe, SEUILS_SENTIER, creerSentiersHerbe, dessinerSentiersHerbe, etatSentier, foulure } from './sentiers';
 export { type OptionsEffondrement, dessinerEntreeEffondree } from './effondrement';
 export { type OptionsMine, dessinerDeblais, dessinerEntreeMine, dessinerRails, dessinerWagonnet } from './mine';
 export { APPUI_PONT, type MateriauPont, type OptionsPont, dessinerPont } from './pont';

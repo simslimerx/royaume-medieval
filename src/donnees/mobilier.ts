@@ -586,6 +586,33 @@ export const MOBILIER = {
     modeles: [{ nom: 'Pierres sèches et perche' }, { nom: 'Pierres sèches et rondins' }],
     notice: 'Un trou étroit cerclé de pierres, que l’on creuse seul, pour avoir de l’eau loin de la rivière.',
   },
+  // Les rangements des minéraux (`RANGEMENTS_MINERAUX`, `src/simulation/donnees/fours.ts`) ; le râtelier à barres et l'écrin sont dans `meubles.ts`.
+  appentis_charbon: {
+    nom: 'Appentis à charbon',
+    categorie: 'mobilier',
+    niveau: 2,
+    mode: 'pose',
+    rayon: 1.3,
+    l: 2.6,
+    h: 1.6,
+    hauteur: 1.9,
+    modeles: [{ nom: 'Toit de planches' }, { nom: 'Toit de chaume' }],
+    capacite: { quantite: 120, ressources: ['charbon_bois', 'charbon'] },
+    notice: 'Garde au sec le charbon de bois et celui de la mine, à côté des fours et de la forge.',
+  },
+  parc_minerai: {
+    nom: 'Parc à minerai',
+    categorie: 'mobilier',
+    niveau: 2,
+    mode: 'pose',
+    rayon: 2.5,
+    l: 5,
+    h: 4,
+    hauteur: 0.8,
+    modeles: [{ nom: 'Madriers équarris' }, { nom: 'Rondins et piquets' }],
+    capacite: { quantite: 300, ressources: ['minerai_fer', 'minerai_cuivre', 'minerai_etain', 'minerai_plomb', 'minerai_argent', 'minerai_or', 'lapis_brut', 'emeraude_brute', 'diamant_brut', 'charbon'] },
+    notice: 'Une aire entourée de madriers. On y verse le minerai, un tas par sorte, et le fondeur vient s’y servir. À poser près de la mine.',
+  },
   // ---------------------------------------------------------------- Lumières
   torche_jardin: {
     nom: 'Torche de jardin',

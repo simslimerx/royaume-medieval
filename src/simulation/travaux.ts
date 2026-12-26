@@ -41,6 +41,7 @@ import { TAILLE } from './donnees/montagne';
 import { blocageLegende, forgerLegende, travailLegende } from './legendes';
 import { blocageCommande, entretenirOutil, forgerOutil, entretienPresse, raisonOutil, travailCommande, travailEntretien, travauxOutils } from './outils';
 import { apprendre, travailLecon } from './lecons';
+import { prelever, recetteTenue } from './peche';
 import { blocageNature, deNature, ouvrerNature, travailNature } from './nature';
 import { acheverSonde, tailleEnCours, taillerPierre } from './montagne';
 import { logementDe } from './roche';
@@ -112,12 +113,15 @@ export function reservePour(m: Monde, r: IdRessource, q: number, p: Vec): Stock 
   }
   return mieux;
 }
-/** Stock le plus proche qui a de cette ressource (jamais le bois déjà près d'un feu). */
-export function sourceDe(m: Monde, r: IdRessource, p: Vec, assez = 0.01): Stock | null {
+/**
+ * Stock le plus proche qui a de cette ressource (jamais le bois déjà près d'un feu). `assez` : on va y travailler sur place (scier, tailler un
+ * outil), et non y prendre une charge ; un tas resté au fond de la mine ne compte alors pas, car cet ouvrage se fait dehors.
+ */
+export function sourceDe(m: Monde, r: IdRessource, p: Vec, assez?: number): Stock | null {
   let mieux: Stock | null = null;
   let d = Infinity;
   for (const s of m.sim.stocks) {
-    if (s.genre === 'foyer' || quantite(s.contenu, r) < assez || estInaccessible(m, s.id)) continue;
+    if (s.genre === 'foyer' || quantite(s.contenu, r) < (assez ?? 0.01) || (assez !== undefined && s.etage !== undefined) || estInaccessible(m, s.id)) continue;
     if (Math.hypot(s.x - p.x, s.y - p.y) >= d || (s.genre === 'sol' && !tasAtteignable(m, s))) continue;
     const e = Math.hypot(s.x - p.x, s.y - p.y);
     if (e < d) [mieux, d] = [s, e];
@@ -291,7 +295,7 @@ function equipement(m: Monde): Travail | null {
   const o = m.sim.attelage?.ouvrage;
   if (!o) return null;
   const f = EQUIPEMENTS[o.quoi];
-  const de = sourceDe(m, 'bois', m.sim.personnes[0]!, quantite(f.materiaux, 'bois'));
+  const de = o.quoi === 'araire' ? sourceDe(m, 'bois', m.sim.personnes[0]!, quantite(f.materiaux, 'bois')) : recetteTenue(m, [f.materiaux]) ? sourceDe(m, 'planches', m.sim.personnes[0]!) : null;
   return de && { cle: 'h:1', genre: 'fabriquer_outil', priorite: 2, x: de.x, y: de.y, portee: 1.6, heures: f.heures, fait: o.fait, ensemble: 1 };
 }
 function fabriquer(m: Monde, t: Travail, heures: number): boolean {
@@ -300,6 +304,11 @@ function fabriquer(m: Monde, t: Travail, heures: number): boolean {
   if (fait < t.heures) {
     ecrireAttelage(m, { ouvrage: { ...a.ouvrage!, fait } });
     return false;
+  }
+  if (a.ouvrage!.quoi === 'charrette') {
+    if (!prelever(m, EQUIPEMENTS.charrette.materiaux)) return true;
+    ecrireAttelage(m, { ouvrage: undefined, charrettes: [...a.charrettes, { id: nouvelId(m, 'charrette'), x: t.x + 2, y: t.y + 1.5, angle: -Math.PI / 2 }] });
+    return true;
   }
   const n = quantite(EQUIPEMENTS[a.ouvrage!.quoi].materiaux, 'bois');
   const s = sourceDe(m, 'bois', t, n);
@@ -504,6 +513,7 @@ export function raisonBlocage(m: Monde, t: Travail, sauf?: string): string | nul
   if (t.cle[0] === 'u') return raisonCuisine(m, t.cle.slice(2));
   if (t.genre === 'conserver') return refusConserver(m, t.cle.slice(2));
   if (t.genre === 'arroser') return refusArroser(m, m.sim.parcelles.find((x) => x.id === t.cle.slice(2))!);
+  if (t.cle[0] === 'h' && m.sim.attelage?.ouvrage?.quoi === 'charrette' && !m.sim.personnes.some((p) => p.statut !== 'libre' && (sauf === undefined || p.id === sauf) && p.metiers.charron !== undefined)) return 'Il faut un charron pour cette charrette.';
   if (t.cle[0] === 'h' || t.cle[0] === 'z') return null;
   if (t.genre === 'fabriquer_outil') return sourceDe(m, 'bois', t, OUTILS.recette.bois) ? null : 'Il faut deux bûches pour tailler un outil de bois : ramasse des branches.';
   if (t.cle[0] === 'c' || t.cle[0] === 'a') {

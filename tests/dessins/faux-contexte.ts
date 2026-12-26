@@ -14,7 +14,13 @@ export function fauxContexte(journal: Journal, taille = 400): CanvasRenderingCon
   const degrade = () => { const l: string[] = []; return { addColorStop: (k: number, c: string) => void l.push(`${k}${c}`), toString: () => l.join() }; };
   const base: Record<string, unknown> = {
     canvas: { width: taille, height: taille }, globalAlpha: 1,
-    getTransform: () => ({ a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] }),
+    getTransform: () => {
+      const [a, b, c, d, e, f] = m;
+      const k = a * d - b * c;
+      // La même matrice, avec le peu de `DOMMatrix` que lisent les textures.
+      const de = (a: number, b: number, c: number, d: number, e: number, f: number) => ({ a, b, c, d, e, f, transformPoint: (p: { x: number; y: number }) => ({ x: a * p.x + c * p.y + e, y: b * p.x + d * p.y + f }) });
+      return { ...de(a, b, c, d, e, f), inverse: () => de(d / k, -b / k, -c / k, a / k, (c * f - d * e) / k, (b * e - a * f) / k) };
+    },
     setTransform: (a: number, b: number, c: number, d: number, e: number, f: number) => void (m = [a, b, c, d, e, f]),
     createLinearGradient: degrade, createRadialGradient: degrade, createPattern: () => ({ setTransform: () => undefined, toString: () => 'motif' }),
     getImageData: (_x: number, _y: number, l: number, h: number) => ({ data: new Uint8ClampedArray(l * h * 4) }), createImageData: (l: number, h: number) => ({ data: new Uint8ClampedArray(l * h * 4), width: l, height: h }),
@@ -56,5 +62,5 @@ export function relever(peindre: (ctx: CanvasRenderingContext2D) => void): Journ
 export function poserFauxNavigateur(poser: (nom: string, valeur: unknown) => void): void {
   poser('document', { createElement: () => { const ctx = fauxContexte({ gestes: [], points: [] }); return { width: 400, height: 400, getContext: () => ctx }; } });
   poser('DOMMatrix', class { constructor(readonly m: number[]) { if (!m.every(Number.isFinite)) throw new Error('DOMMatrix : nombre invalide'); } });
-  poser('Path2D', class { moveTo(): void {} lineTo(): void {} closePath(): void {} rect(): void {} });
+  poser('Path2D', class { moveTo(): void {} lineTo(): void {} quadraticCurveTo(): void {} bezierCurveTo(): void {} ellipse(): void {} arc(): void {} addPath(): void {} closePath(): void {} rect(): void {} });
 }

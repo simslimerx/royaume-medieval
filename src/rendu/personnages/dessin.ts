@@ -6,7 +6,7 @@ import { alpha, melanger } from '../palette';
 import { ombreSuspendue, ombreVolume } from '../volume';
 import { type Apparence, type Personne, creerApparence } from './apparence';
 import { criniere, rayonCoiffe, tete } from './coiffes';
-import { OBJETS, OUTILS_A_QUALITE, PLACES, type QualiteOutil, matiereOutil } from './objets';
+import { OBJETS, OUTILS_A_QUALITE, PLACES, type QualiteOutil, matiereOutil, outre } from './objets';
 import { type Ctx, ENCRE, M, type P, type Pinceau, type Teinte, aplat, dans, miroir, ombrePropre, ourlet, piece, pinceau, plaque, points, rond, teinte, tige, traits } from './pinceaux';
 import { POSES, type Pose, type Squelette, melangerSquelettes, squelette } from './poses';
 import type { Coiffe, Objet } from './roles';
@@ -25,6 +25,8 @@ export interface OptionsPersonne {
   de?: { pose: Pose; phase?: number; k: number };
   /** Charge portée, à la place des attributs du rôle ; dans `donner` et `recevoir`, ce qui change de main. `null` = mains vides. */
   objetPorte?: Objet | null;
+  /** Outre pendue au côté droit : ce qu'elle contient, 0 (plate) à 1. Absente : il n'en a pas. S'ajoute au reste ; cachée quand la pose ne garde rien, et dans `boire_outre`, où elle est en main. */
+  outre?: number;
   lumiere?: 'lanterne' | 'torche';
   /** 0 à 1 : la nuit allume la lanterne. L'assombrissement lui-même vient de l'ambiance du moteur (`Env.ambiance`). */
   nuit?: number;
@@ -156,6 +158,8 @@ const rampe = (a: number, b: number, t: number): number => lisse(Math.max(0, Mat
 /** 0 → 1 entre a et b, 1 → 0 entre c et d. */
 const cloche = (a: number, b: number, c: number, d: number, t: number): number => rampe(a, b, t) * (1 - rampe(c, d, t));
 
+/** Ce qui pend à la ceinture, d'un côté ou de l'autre. */
+const ALA_TAILLE: ReadonlySet<string> = new Set(['ceinture', 'hanche']);
 /** Ce que la personne tient ou porte dans une attitude. */
 function objetsPortes(a: Apparence, pose: Pose, phase: number, o: OptionsPersonne, outil: Objet | null): Objet[] {
   const garde = POSES[pose].garde;
@@ -164,14 +168,16 @@ function objetsPortes(a: Apparence, pose: Pose, phase: number, o: OptionsPersonn
   if (o.objetPorte) r = garde === 'rien' ? [] : [o.objetPorte];
   else if (o.objetPorte !== null) {
     if (garde === 'tout') r = [...a.objets];
-    else if (garde === 'dos') r = a.objets.filter((x) => OBJETS[x].place === 'dos' || OBJETS[x].place === 'ceinture');
+    else if (garde === 'dos') r = a.objets.filter((x) => OBJETS[x].place === 'dos' || ALA_TAILLE.has(OBJETS[x].place));
   }
   if (outil) r = r.filter((x) => x !== outil);
   if (pose === 'porter' && !r.length) r = ['sac'];
   if (pose === 'semer') r = ['semence'];
   if (pose === 'jouer') r = ['luth'];
+  // L'outre reste à la taille, sauf quand on la boit.
+  if (o.outre !== undefined && garde !== 'rien' && pose !== 'boire_outre') r = [...r, o.outre > 0 ? 'outre' : 'outre_vide'];
   // À cheval, hotte et ballot vont sur la bête : on ne garde que ce qui pend à la ceinture.
-  if (pose === 'cavalier' || pose === 'monter_en_selle') r = r.filter((x) => OBJETS[x].place === 'ceinture');
+  if (pose === 'cavalier' || pose === 'monter_en_selle') r = r.filter((x) => ALA_TAILLE.has(OBJETS[x].place));
   // Une seule charge à la fois, même pour qui a déjà une hotte.
   if (pose === 'monter_piece') r = [o.objetPorte ?? 'gerbe'];
   if (pose === 'servir') r = [o.objetPorte ?? 'plat'];
@@ -510,7 +516,7 @@ function objetPlein(c: Scene, o: Objet, grosseur: number): void {
     x = s.x + q.x;
     y = s.y + q.y;
     u += s.a;
-  } else if (f.place === 'ceinture') {
+  } else if (ALA_TAILLE.has(f.place)) {
     x += s.hx;
     y = y * a.carrure + s.hy;
   } else if (f.place === 'bras') {
@@ -743,6 +749,38 @@ function peindreAccessoires(c: Scene, dessus: boolean): void {
   } else if (pose === 'boire') {
     piece(b, rond(s.dx + 0.03, s.dy - 0.01, 0.052), M.manche, 0.5);
     points(b, [[s.dx + 0.03, s.dy - 0.01]], 0.034, '#6d2c3a');
+  } else if (pose === 'boire_outre') {
+    // L'outre levée à deux mains au-dessus du visage, et le filet d'eau.
+    const verse = cloche(0.3, 0.4, 0.68, 0.76, t);
+    const [x, y] = [(s.gx + s.dx) / 2, (s.gy + s.dy) / 2];
+    if (verse > 0.05) {
+      tige(b, [[x - 0.12, y - 0.05], [x - 0.17, y - 0.045]], 0.018 * verse, M.eau, { ep: 0 });
+      points(b, [[x - 0.18, y - 0.01], [x - 0.15, y - 0.09]], 0.009, `${ECUME}${0.9 * verse})`);
+    }
+    // Une main au col, l'autre sous la panse.
+    dans(b, x + 0.03, y, Math.PI - 0.32, () => outre(b, 1), 1.12);
+    piece(b, rond(s.gx, s.gy, 0.033), c.main, 0.7, b.ep * 0.9);
+    piece(b, rond(s.dx, s.dy, 0.036), c.main, 0.7, b.ep * 0.9);
+  } else if (pose === 'boire_rive') {
+    const plonge = cloche(0.04, 0.2, 0.3, 0.46, t);
+    const plein = t > 0.26 && t < 0.86 ? 1 : 0;
+    const [x, y] = [(s.gx + s.dx) / 2, (s.gy + s.dy) / 2];
+    if (t < 0.6) for (const k of [0, 0.5]) {
+      const u = (t * 2.2 + k) % 1;
+      const f = t < 0.12 ? t / 0.12 : t > 0.4 ? (0.6 - t) / 0.2 : 1;
+      b.ctx.beginPath();
+      b.ctx.ellipse(0.47, 0, 0.07 + 0.11 * u, 0.09 + 0.13 * u, 0, 0, 7);
+      b.ctx.strokeStyle = `${ECUME}${0.85 * Math.max(0, f) * (1 - u)})`;
+      b.ctx.lineWidth = 0.018;
+      b.ctx.stroke();
+    }
+    // L'eau au creux des paumes, et ce qui s'en échappe.
+    if (plein && plonge < 0.7) {
+      const reste = t < 0.62 ? 1 : (0.86 - t) / 0.24;
+      piece(b, rond(x + 0.012, y, 0.03 * (0.5 + 0.5 * reste), 0.04 * (0.5 + 0.5 * reste)), M.eau, 0.8, b.ep * 0.4);
+      const u = (t * 5) % 1;
+      points(b, [[x + 0.03 + 0.05 * u, y - 0.05], [x + 0.05 * u, y + 0.055]], 0.011 * (1 - u) + 0.003, 'rgba(200,232,246,0.95)');
+    }
   } else if (pose === 'laver') {
     piece(b, [[s.dx + 0.05, s.dy - 0.04], [s.dx + 0.06, s.dy + 0.03], [s.dx, s.dy + 0.05], [s.dx - 0.04, s.dy], [s.dx, s.dy - 0.05]], M.farine, 0.6, b.ep * 0.7);
     points(b, [[s.dx + 0.07, s.dy + 0.05], [s.dx - 0.05, s.dy - 0.06], [s.dx + 0.02, s.dy + 0.08]], 0.014, 'rgba(255,255,255,0.9)');

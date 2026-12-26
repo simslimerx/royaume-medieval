@@ -30,6 +30,8 @@ export interface Plan {
   feu?: EtatFeu;
   /** Réserves : part remplie, déjà ramenée au huitième. Absente = le dessin d'origine, plein. */
   plein?: number;
+  /** Quantité de chaque sorte, pour les rangements à casiers. */
+  stock?: Readonly<Record<string, number>>;
   /**
    * Finition d'origine, celle de la fiche : elle fait partie du meuble. Formes, tissus, motifs, pierre et objets posés s'y
    * réfèrent, et ne changent donc jamais.

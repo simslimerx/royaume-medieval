@@ -15,6 +15,7 @@ import { caveVoutee, crochetsCheminee, sechoirHerbes } from './conserves';
 import { cheminee, fourneau } from './cuissons-nobles';
 import { atrePierre, foyer } from './feux';
 import { enclume, souffletForge } from './forge';
+import { ecrinGemmes, ratelierBarres } from './rangements-metaux';
 import { fourDouble, fourPain } from './fours';
 import { garnir } from './garnitures';
 import { litBois, paillasse } from './lits';
@@ -185,6 +186,8 @@ const DESSINS: Record<IdMeuble, Dessinateur> = {
   nef_or: nefOr,
   enclume,
   soufflet_forge: souffletForge,
+  ratelier_barres: ratelierBarres,
+  ecrin_gemmes: ecrinGemmes,
 };
 
 export interface OptionsMeuble {
@@ -203,7 +206,9 @@ export interface OptionsMeuble {
    * `vide` : cendres froides. Absent : il brûle, sauf si `env.eteint`.
    */
   feu?: EtatFeu;
-  /** Réserves (catégorie `reserve`) seulement : part remplie, de 0 (vide) à 1, dessinée par huitièmes. Absent = plein, comme avant. */
+  /** Râtelier à barres et écrin : quantité de chaque sorte. Absent : `plein` les remplit toutes également. */
+  stock?: Readonly<Record<string, number>>;
+  /** Réserves (catégorie `reserve`, râtelier, écrin) seulement : part remplie, de 0 (vide) à 1, dessinée par huitièmes. Absent = plein, comme avant. */
   plein?: number;
   /**
    * Finition offerte à ce meuble ; par défaut celle de sa fiche. Elle embellit le bâti, ou, sur les meubles de pierre et de
@@ -232,7 +237,8 @@ function preparer(fiche: FicheMeuble, o: OptionsMeuble): Plan {
     teinte: o.teinte,
     decroche: o.decroche,
     feu: fiche.categorie === 'cuisson' ? o.feu : undefined,
-    ...(fiche.categorie === 'reserve' && o.plein !== undefined && { plein: huitieme(o.plein) }),
+    ...((fiche.categorie === 'reserve' || fiche.id === 'ratelier_barres' || fiche.id === 'ecrin_gemmes') && o.plein !== undefined && { plein: huitieme(o.plein) }),
+    ...(o.stock && { stock: o.stock }),
     finition: origine,
     bati: garnie || fiche.finitionVisible === false || !o.finition ? origine : offerte,
     // Sculpté, marqueté, doré, serti : crans 1 à 4.

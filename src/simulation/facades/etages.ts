@@ -6,7 +6,7 @@ export { type ActionEtage, type ApercuEffondrement, type NiveauDeLieu, type Sele
 export { creuserPuits, trierPuits } from '../montagne';
 export type { FilonOuvert, PuitsMine } from '../etages-etat';
 
-const RIEN: etages.ApercuEffondrement = { possible: false, rendu: {}, tas: {}, galeries: [], puits: 0, traverse: false, dedans: [] };
+const RIEN: etages.ApercuEffondrement = { possible: false, rendu: {}, tas: {}, restes: {}, galeries: [], puits: 0, traverse: false, dedans: [] };
 /** Ce que l'on propose en touchant une galerie, à cet étage. Vide : rien, ou réglage éteint. */
 export const actionsEtage = sure('actionsEtage', () => etages.actionsEtage, () => []);
 /** Ce que l'on récupère et ce que l'on perd à faire tomber une mine : à montrer avant la confirmation. */

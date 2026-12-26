@@ -40,7 +40,7 @@ const REPOS: Readonly<Squelette> = {
 
 export type Pose =
   | 'debout' | 'attendre' | 'marcher' | 'courir' | 'retourner' | 'fatigue' | 'malade' | 'grelotter' | 'porter'
-  | 'asseoir' | 'assis' | 'assis_sol' | 'manger' | 'manger_debout' | 'boire' | 'dormir' | 'dormir_lit' | 'laver' | 'chauffer' | 'prier'
+  | 'asseoir' | 'assis' | 'assis_sol' | 'manger' | 'manger_debout' | 'boire' | 'boire_outre' | 'boire_rive' | 'dormir' | 'dormir_lit' | 'laver' | 'chauffer' | 'prier'
   | Travail
   | 'parler' | 'ecouter' | 'saluer' | 'ordonner' | 'obeir' | 'donner' | 'recevoir' | 'main_gauche' | 'main_droite' | 'porter_a_deux'
   | 'marcher_gue' | 'marcher_glace' | 'enjamber'
@@ -80,6 +80,8 @@ export const POSES: Readonly<Record<Pose, FichePose>> = {
   manger: { nom: 'Manger à table', duree: 2.6, garde: 'rien' },
   manger_debout: { nom: 'Manger debout', duree: 2.6, garde: 'dos' },
   boire: { nom: 'Boire', duree: 3, garde: 'dos' },
+  boire_outre: { nom: "Boire à l'outre", duree: 3.4, garde: 'dos' },
+  boire_rive: { nom: "Boire au bord de l'eau", duree: 3.2, garde: 'dos' },
   dormir: { nom: 'Dormir au sol', duree: 4.5, garde: 'rien' },
   dormir_lit: { nom: 'Dormir au lit', duree: 4.5, garde: 'rien' },
   laver: { nom: 'Se laver', duree: 2.2, garde: 'rien' },
@@ -777,6 +779,33 @@ const GESTES: Readonly<Record<Pose, (s: Squelette, t: number, o: number) => void
     s.dy = 0.13 - 0.12 * b;
     s.dc = 0.11;
     s.tx = 0.03 - 0.04 * b;
+  },
+  boire_outre(s, t) {
+    // On lève l'outre à deux mains, la tête bascule en arrière, on boit, on redescend.
+    const b = cloche(0.08, 0.34, 0.72, 0.94, t);
+    s.x = -0.025 * b;
+    s.tx = 0.03 - 0.085 * b;
+    s.gx = 0.2 - 0.02 * b;
+    s.dx = 0.36 - 0.03 * b;
+    s.gy = -0.085;
+    s.dy = 0.1;
+    s.gh = s.dh = 0.9 * b;
+    s.gc = s.dc = 0.13;
+    s.pgy = -0.11;
+    s.pdy = 0.11;
+  },
+  boire_rive(s, t) {
+    // À genoux au bord : les mains en coupe plongent, remontent à la bouche, la tête se penche dessus.
+    accroupi(s);
+    const plonge = cloche(0.04, 0.2, 0.3, 0.46, t);
+    const bois = cloche(0.42, 0.56, 0.76, 0.94, t);
+    s.x = 0.07 + 0.07 * plonge;
+    s.tx = 0.095 + 0.015 * bois;
+    s.gx = s.dx = 0.36 + 0.12 * plonge - 0.05 * bois;
+    s.gy = -0.036;
+    s.dy = 0.036;
+    s.gc = s.dc = 0.08;
+    s.pgx = s.pdx = -0.09;
   },
   dormir(s) {
     // En chien de fusil, la joue sur la main.

@@ -11,6 +11,7 @@ import { coince, coutEn, grilleDe, voieLibre } from './grille';
 import { estFait } from './bati';
 import { etageSous, logementDe } from './roche';
 import { CARAVANE } from './donnees/caravane';
+import { BARRES, CAISSE_A_BARRES, RANGEMENTS_MINERAUX } from './donnees/fours';
 import { AVEC_ARTICLE, FRAGILES, NOURRITURE, POIDS, RESERVES_ARTICLE, SAC } from './donnees/ressources';
 import { CHARGES_PAR_TAS, PERTE_AU_SOL, TAS } from './donnees/travaux';
 import { placeDuTas, surUnOuvrage } from './tas';
@@ -37,6 +38,10 @@ export function capaciteDe(type: string): CapaciteReserve | null {
   return c;
 }
 export const estFeu = (type: string): boolean => MEUBLES[type]?.categorie === 'cuisson';
+/** Ce qu'une réserve garde dans CE pays : fours allumés, une caisse prend aussi les barres. */
+const accepteIci = (etat: EtatJeu, type: string, r: IdRessource): boolean => accepte(capaciteDe(type)!, r) || (type === CAISSE_A_BARRES && !!etat.simulation?.fours && BARRES.includes(r));
+/** Les rangements des minéraux n'existent qu'avec les fours ou les étages de la mine. */
+export const minerauxRanges = (etat: Pick<EtatJeu, 'simulation'>): boolean => !!(etat.simulation?.fours ?? etat.simulation?.montagne?.filons);
 export const accepte = (c: CapaciteReserve, r: IdRessource): boolean => c.ressources.includes(r) || !!c.groupes?.includes(RESSOURCES[r].groupe);
 
 interface Conteneur {
@@ -141,7 +146,7 @@ export function placePour(etat: EtatJeu, s: Stock, r: IdRessource): number {
   if (s.baluchon) return tientDansLeSac(r) ? Math.max(0, SAC - entrees(s.contenu).reduce((n, [x, q]) => n + (tientDansLeSac(x) ? q : 0), 0)) : 0;
   const k = conteneursDe(etat).get(s.id);
   const c = k && capaciteDe(k.type);
-  return c && accepte(c, r) ? Math.max(0, c.quantite - total(s.contenu)) : 0;
+  return c && accepteIci(etat, k.type, r) ? Math.max(0, c.quantite - total(s.contenu)) : 0;
 }
 /** Comment y aller : son centre, et la distance à laquelle on l'atteint. */
 export const abordStock = (etat: EtatJeu, s: Stock): { x: number; y: number; portee: number; etage?: number } => ({ x: s.x, y: s.y, portee: (conteneursDe(etat).get(s.id)?.rayon ?? 0.3) + 0.95, ...(s.etage !== undefined && { etage: s.etage }) });
@@ -184,28 +189,30 @@ export function gater(m: Monde): void {
 
 /** Est-ce fait pour garder ? 0 : une réserve ; 1 : un meuble où l'on range aussi ; 2 : un ornement ou une table, où quelques choses tiennent par surcroît : on ne le conseille jamais. */
 const vocation = (id: string): 0 | 1 | 2 => { const c = MEUBLES[id]?.categorie; return c === undefined || c === 'reserve' ? 0 : c === 'rangement' || c === 'preparation' ? 1 : 2; };
-const conseils = new Map<IdRessource, string>();
-/** La plus modeste réserve qui garde une ressource : « un bûcher ». À niveau égal, un meuble de la maison d'abord. */
-export function reserveConseillee(r: IdRessource): string {
-  let c = conseils.get(r);
+const conseils = new Map<string, string>();
+/** La plus modeste réserve qui garde une ressource : « un bûcher ». À niveau égal, un meuble de la maison d'abord. `mineraux` (`minerauxRanges`) : la place faite pour eux, avant toute autre. */
+export function reserveConseillee(r: IdRessource, mineraux = false): string {
+  const cle = `${r}/${mineraux}`;
+  const faitPour = (id: string): boolean => Object.hasOwn(RANGEMENTS_MINERAUX, id);
+  let c = conseils.get(cle);
   if (c === undefined) {
     const fiches = [...Object.entries(MEUBLES), ...Object.entries(MOBILIER as Readonly<Record<string, { niveau: number }>>)].filter(([id]) => {
       const k = !estFeu(id) && capaciteDe(id);
-      return k && accepte(k, r) && vocation(id) < 2;
+      return k && accepte(k, r) && (faitPour(id) ? mineraux : vocation(id) < 2);
     });
-    const id = fiches.sort((a, b) => vocation(a[0]) - vocation(b[0]) || a[1].niveau - b[1].niveau)[0]?.[0];
-    conseils.set(r, (c = id ? RESERVES_ARTICLE[id]! : ''));
+    const id = fiches.sort((a, b) => Number(faitPour(b[0])) - Number(faitPour(a[0])) || vocation(a[0]) - vocation(b[0]) || a[1].niveau - b[1].niveau)[0]?.[0];
+    conseils.set(cle, (c = id ? RESERVES_ARTICLE[id]! : ''));
   }
   return c;
 }
 /** Pourquoi une ressource ne peut pas être rangée. */
 export function phraseSansPlace(etat: EtatJeu, stocks: readonly Stock[], r: IdRessource): string {
-  const conseil = reserveConseillee(r);
+  const conseil = reserveConseillee(r, minerauxRanges(etat));
   const nom = AVEC_ARTICLE[r];
   if (!conseil) return `Aucune réserve ne sait garder ${nom} pour le moment.`;
   const existe = stocks.some((s) => {
     const k = s.genre === 'reserve' && conteneursDe(etat).get(s.id);
-    return k && accepte(capaciteDe(k.type)!, r);
+    return k && accepteIci(etat, k.type, r);
   });
   return existe ? `Plus de place pour ${nom} : pose encore ${conseil}.` : `Pas de réserve pour ${nom} : pose ${conseil}.`;
 }

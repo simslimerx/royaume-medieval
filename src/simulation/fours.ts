@@ -14,7 +14,7 @@ import type { Contenu, Personne, Priorite } from './contrat';
 import { FROIDEUR_FEU } from './donnees/besoins';
 import { OUVRAGES, OU_TROUVER } from './donnees/chantiers';
 import { ID_JOUEUR } from './donnees/depart';
-import { ATELIERS, CHALEUR, COMBUSTIBLES, type Combustible, D_OU_VIENT, ENCORE_MAX, IDS_PIERRES, IDS_RECETTES_FOUR, type IdAtelier, type IdPierre, type IdRecetteFour, METIERS_PIERRES, PIERRES, PIERRES_MAX, RECETTES_FOUR, type RecetteFour, SANS_LE_METIER, SURVEILLER } from './donnees/fours';
+import { ATELIERS, CHALEUR, COMBUSTIBLES, type Combustible, D_OU_VIENT, ENCORE_MAX, IDS_PIERRES, IDS_RECETTES_FOUR, type IdAtelier, type IdPierre, type IdRecetteFour, METIERS_PIERRES, PIERRES, PIERRES_MAX, RECETTES_FOUR, type RecetteFour, SURVEILLER } from './donnees/fours';
 import { AVEC_ARTICLE } from './donnees/ressources';
 import { TRAVAUX } from './donnees/travaux';
 import type { EtapeFournee, EtatFours, Fournee } from './fours-etat';
@@ -85,19 +85,16 @@ const direCombustible = (chaleur: number): string =>
 const sait = (p: Personne, metiers: RecetteFour['metiers']): boolean => metiers.some((x) => p.metiers[x] !== undefined);
 const siens = (m: Monde): Personne[] => m.sim.personnes.filter((p) => p.statut !== 'libre');
 const auTravail = (m: Monde, cle: string): Personne | undefined => m.sim.personnes.find((p) => p.activite.cle === cle && p.activite.genre === 'travailler');
-/**
- * Le métier sous lequel l'ouvrage se compte : celui de qui y est, sinon de qui pourrait venir. Quelqu'un qui n'en sait rien le fait en
- * paysan : on ne devient pas fondeur en regardant brûler une meule.
- */
+/** Le métier sous lequel l'ouvrage se compte : celui de qui y est, sinon de qui pourrait venir. Qui n'en sait rien va plus lentement, et n'y apprend pas le métier (`gens.ts`). */
 function metierPour(m: Monde, cle: string, metiers: RecetteFour['metiers']): Pick<Travail, 'metier'> {
   const la = auTravail(m, cle);
-  return { metier: metiers.find((x) => (la ? [la] : siens(m)).some((p) => p.metiers[x] !== undefined)) ?? 'paysan' };
+  return { metier: metiers.find((x) => (la ? [la] : siens(m)).some((p) => p.metiers[x] !== undefined)) ?? metiers[0]! };
 }
 const nommer = (metiers: RecetteFour['metiers']): string => metiers.map((x) => `un ${METIERS[x].nom}`).join(' ou ');
 /**
- * L'AIDE D'UN MÉTIER SUR LE RENDEMENT s'applique ici, et seulement ici (`AIDES`, `donnees/metiers.ts`) : 1, rien de plus. `f.main` dit
- * l'habileté de qui a mené la fournée. Attention : ne rien casser (`casse`) lui donne déjà un quart de plus qu'à un joueur seul. L'aide sur
- * la vitesse passe par `aideDuMetier` (`gens.ts`), comme pour tout ouvrage.
+ * L'aide d'un métier sur le rendement, en plus de ne rien casser. 1 : rien de plus, et c'est voulu. Le charbonnier, le tuilier et le chaufournier
+ * tirent déjà un quart de plus qu'un joueur seul, car eux ne perdent rien (`casse`) : 26 paniers au lieu de 20. L'ajouter ici le compterait deux
+ * fois. Le fondeur, lui, est seul à savoir allumer le grand four. L'aide sur la vitesse passe par `aideDuMetier` (`gens.ts`), comme pour tout ouvrage.
  */
 const gainDuMetier = (_m: Monde, _r: RecetteFour, _f: Fournee): number => 1;
 
@@ -214,9 +211,10 @@ export function travailFour(m: Monde, id: string): Travail | null {
   if (!f || !r || !e || !estFait(m.etat, e.id)) return null;
   const cle = cleDe(id);
   const base = { cle, priorite: f.priorite, ...poste(e) };
-  // Rien à y porter pour le moment : c'est la fournée elle-même qui attend, et `blocageFour` dit quoi.
-  const transport = f.etape === 'charger' && !estPleine(r, f) ? aPorter(m, r, f, e) : undefined;
-  if (transport) return { ...base, genre: 'apporter_materiaux', heures: 0, fait: 0, ensemble: TRAVAUX.apporter_materiaux.ensemble, transport };
+  if (f.etape === 'charger' && !estPleine(r, f)) {
+    const transport = aPorter(m, r, f, e);
+    return { ...base, genre: 'apporter_materiaux', heures: 0, fait: 0, ensemble: TRAVAUX.apporter_materiaux.ensemble, ...(transport && { transport }) };
+  }
   const heures = f.etape === 'charger' ? r.ouvrage : f.etape === 'cuire' ? visitesDues(m, r, f) * r.visite : r.sortir;
   if (f.etape === 'cuire' && f.fait >= heures - PETIT) return null;
   // Un feu n'attend pas.
@@ -232,10 +230,10 @@ export function ouvrerFour(m: Monde, t: Travail, heures: number, _soin: number):
   const f = fourneeDe(m, id);
   const r = f && recetteDe(f.recette);
   const e = f && objetDe(m, f.objetId);
-  if (!f || !r || !e || t.genre !== 'fondre' || (f.etape === 'charger' && !estPleine(r, f))) return true;
+  if (!f || !r || !e || t.genre !== 'fondre') return true;
   const qui = auTravail(m, t.cle);
   const duMetier = qui && sait(qui, r.metiers);
-  const fait = Math.min(t.heures, f.fait + heures * (duMetier ? 1 : SANS_LE_METIER));
+  const fait = Math.min(t.heures, f.fait + heures);
   const fini = fait >= t.heures - PETIT;
   if (!fini || f.etape === 'cuire') return changerFournee(m, { ...f, fait }), fini;
   if (f.etape === 'prete') {
@@ -243,6 +241,7 @@ export function ouvrerFour(m: Monde, t: Travail, heures: number, _soin: number):
     encoreUne(m, f);
     return true;
   }
+  if (!estPleine(r, f)) return true;
   // On allume : tout ce qui est dedans part.
   for (const [x, q] of entrees(f.apporte)) noter(m, estCombustible(x) ? 'brule' : 'utilise', x, q);
   const main = duMetier ? Math.max(...r.metiers.map((x) => qui.metiers[x] ?? 0)) : undefined;
@@ -272,7 +271,7 @@ export function blocageFour(m: Monde, t: Travail, sauf?: string): string | null 
   if (!f || !r) return null;
   // Inutile d'y porter ce que personne ne saura cuire ; mais chacun peut porter, surveiller et sortir.
   const faute = f.etape === 'charger' ? fauteDeMetier(m, r, t.genre === 'fondre' ? sauf : undefined) : null;
-  return faute ?? (f.etape === 'charger' && t.genre === 'fondre' && !estPleine(r, f) ? phraseManque(m, r, f) : null);
+  return faute ?? (t.genre === 'apporter_materiaux' && !t.transport ? phraseManque(m, r, f) : null);
 }
 
 // ───────────── Y porter ─────────────

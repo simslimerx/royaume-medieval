@@ -41,7 +41,7 @@ import { enAttente } from './ordres';
 import { alertesRichesse } from './richesse';
 import { alertesEtages } from './etages';
 import { alertesFours } from './fours';
-import { alertesSoif } from './soif';
+import { type RemedeSoif, alertesSoif } from './soif';
 
 /** Prévenir tôt, dire la cause, dire quoi faire (cahier des charges, section 12). Des phrases prêtes à afficher. */
 
@@ -56,6 +56,8 @@ export interface Alerte {
   personneId?: string;
   /** Un bouton qui y remédie : `taillerOutilDeBois(etat, outil)`. S'il est possible, et ce qu'il coûte : `tailleOutil(etat, outil)`. */
   action?: { genre: 'tailler_outil'; outil: IdOutil; nom: string };
+  /** Un bouton contre la soif, à part de `action` : la commande de chaque genre est dite avec `RemedeSoif` (`soif.ts`). */
+  remede?: RemedeSoif;
 }
 
 /** On parle de l'hiver tant de jours d'avance. */
@@ -209,7 +211,7 @@ export function alertes(recu: EtatJeu): Alerte[] {
     if (enAttente(p)) dit(`voix:${p.id}`, 'info', `${p.nom} n’a pas entendu ton ordre : approche-toi, ou il le recevra à son retour.`, plus);
     const maison = maisonOu(m, p);
     if (maison && !aUnePorte(maison)) dit(`enferme:${p.id}`, 'grave', dire(p, 'es enfermé : perce une porte dans cette maison.', 'est enfermé : perce une porte dans cette maison.'), plus);
-    const cause = b.faim >= SANTE.bout ? 'la faim' : b.froid >= SANTE.bout ? 'le froid' : b.sommeil >= SANTE.bout && p.activite.genre !== 'dormir' ? 'le manque de sommeil' : null;
+    const cause = b.faim >= SANTE.bout ? 'la faim' : b.froid >= SANTE.bout ? 'le froid' : (b.soif ?? 0) >= SANTE.bout ? 'la soif' : b.sommeil >= SANTE.bout && p.activite.genre !== 'dormir' ? 'le manque de sommeil' : null;
     if (p.sante <= 0.02) dit(`sante:${p.id}`, 'grave', dire(p, 'es à bout de forces et travailles très lentement.', 'est à bout de forces et travaille très lentement.') + (cause ? ` La cause : ${cause}.` : ''), plus);
     else if (cause) dit(`sante:${p.id}`, 'grave', dire(p, `t’affaiblis. La cause : ${cause}.`, `s’affaiblit. La cause : ${cause}.`), plus);
     if (b.faim >= 0.5 && b.faim < SANTE.bout) dit(`faim:${p.id}`, 'attention', dire(p, 'as faim et travailles moins vite.', 'a faim et travaille moins vite.'), plus);

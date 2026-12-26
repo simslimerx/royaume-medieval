@@ -13,6 +13,8 @@ export const ACCUEIL = { jour: 3, vivres: 4, tard: 20, soudure: 14, ecart: 4, ec
 export const METIERS_JOURNALIERS: readonly IdMetier[] = ['paysan', 'bucheron', 'paysan', 'charpentier', 'carrier', 'paysan', 'macon'];
 export const HABILETE_JOURNALIER = { metier: 1.05, terre: 0.85 };
 export const NOMS_JOURNALIERS = ['Aubin', 'Perrin', 'Colas', 'Thibaut', 'Guillot', 'Renaud', 'Martin', 'Josse', 'Lubin', 'Raoul', 'Simon', 'Hugues', 'Evrard', 'Denis', 'Gautier', 'Mahieu', 'Robin', 'Ancel', 'Bertin', 'Lambert'] as const;
+/** Pour les métiers que le jeu nomme au féminin. */
+export const NOMS_JOURNALIERES = ['Alix', 'Perrine', 'Margot', 'Colette', 'Jeanne', 'Guillemette'] as const;
 
 /**
  * Le contrat. Au début on n'a rien à vendre : nourri et logé suffit (0 pièce). Un salaire en pièces se paie chaque jour à l'aube et le met de bonne humeur.
@@ -21,11 +23,11 @@ export const NOMS_JOURNALIERS = ['Aubin', 'Perrin', 'Colas', 'Thibaut', 'Guillot
  */
 export const CONTRAT = { salaireMax: 50, retard: 1, sansToit: 2, faim: 0.85, froid: 0.97, sante: 0.4, depart: 3, ouvrage: 0.5, moralPaye: 0.04 };
 export const PLAINTES = {
-  impaye: { ouvrier: 'n’est pas payé', remede: 'paie-le' },
-  faim: { ouvrier: 'a faim', remede: 'il lui faut à manger' },
-  froid: { ouvrier: 'a trop froid', remede: 'il lui faut un feu' },
-  sans_toit: { ouvrier: 'dort dehors', remede: 'il lui faut un lit sous un toit, ou une hutte' },
-  epuise: { ouvrier: 'est à bout de forces', remede: 'laisse-le manger et se reposer' },
+  impaye: { ouvrier: 'n’est pas payé', remede: 'paie-le', depart: 'il n’était pas payé', elle: { ouvrier: 'n’est pas payée', remede: 'paie-la', depart: 'elle n’était pas payée' } },
+  faim: { ouvrier: 'a faim', remede: 'il lui faut à manger', depart: 'il avait faim', elle: { depart: 'elle avait faim' } },
+  froid: { ouvrier: 'a trop froid', remede: 'il lui faut un feu', depart: 'il avait froid', elle: { depart: 'elle avait froid' } },
+  sans_toit: { ouvrier: 'dort dehors', remede: 'il lui faut un lit sous un toit, ou une hutte', depart: 'il dormait dehors', elle: { depart: 'elle dormait dehors' } },
+  epuise: { ouvrier: 'est à bout de forces', remede: 'laisse-le manger et se reposer', depart: 'il était à bout de forces', elle: { remede: 'laisse-la manger et se reposer', depart: 'elle était à bout de forces' } },
 } as const;
 
 /** Heures pour clouer ou retirer une feuille, et pour lire un avis. */

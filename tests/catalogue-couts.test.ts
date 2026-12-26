@@ -220,7 +220,10 @@ describe('ressources du catalogue', () => {
     // Le garde-manger prend toute la nourriture, viande comprise.
     expect(rangementsDe('viande', entrees).map((x) => x.e.id).sort()).toEqual(['cave_voutee', 'cellier', 'crochets_cheminee', 'fumoir', 'garde_manger', 'saloir']);
     expect(rangementsDe('marbre', entrees).map((x) => x.e.id)).toEqual(['tas_pierres']);
-    expect(rangementsDe('or', entrees)).toEqual([]);
+    expect(rangementsDe('or', entrees).map((x) => x.e.id)).toEqual(['ecrin_gemmes']);
+    // Une ressource que rien ne donne encore ne se montre pas.
+    const parc = capaciteDe(e('mobilier-parc_minerai'))!;
+    expect('ressources' in parc && parc.ressources.map((r) => r.id)).toEqual(['charbon']);
   });
 
   it('dit combien de personnes cuisinent à un plan de travail', () => {

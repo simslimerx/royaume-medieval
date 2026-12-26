@@ -63,6 +63,7 @@ export const RESERVES_ARTICLE: Readonly<Record<string, string>> = {
   casier_vin: 'un casier à vin', coffre_grain: 'une maie à grain', cellier: 'un rayonnage de cellier', armoire_etoffes: 'une armoire à étoffes', bucher: 'un bûcher', meule_foin: 'une meule de foin',
   tas_pierres: 'un tas de pierres', tas_sable: 'un tas de sable et d’argile', grenier_pilotis: 'un grenier sur pilotis',
   sechoir_herbes: 'un séchoir à herbes', crochets_cheminee: 'des crochets de cheminée', cave_voutee: 'une cave voûtée', fumoir: 'un fumoir',
+  parc_minerai: 'un parc à minerai', appentis_charbon: 'un appentis à charbon', ratelier_barres: 'un râtelier à barres', ecrin_gemmes: 'un écrin à gemmes',
   garde_feu: 'un garde-feu', chaudron_cuivre: 'un chaudron de cuivre', mortier_bronze: 'un mortier de bronze', pichets_etain: 'des pichets d’étain', vaisselier_etain: 'un vaisselier d’étain', evier_gres: 'un évier de grès',
   coutellerie_acier: 'une coutellerie d’acier', miroir_argent: 'un miroir d’argent', gueridon_marbre: 'un guéridon de marbre', aiguiere_argent: 'une aiguière d’argent', nef_or: 'une nef de table en or',
 };

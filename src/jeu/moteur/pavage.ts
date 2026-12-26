@@ -5,7 +5,7 @@ import { contientPlage } from '../../modele/masque';
 import type { Demande } from './atelier';
 import { type Ilot, cleIlots, ilotsSous, pourAtelier } from './dallages';
 import type { Etape } from './etapes';
-import { type Fouilles, cleFouilles } from './fouilles-dessin';
+import { type Fouilles, SANS_SAISON, cleFouilles } from './fouilles-dessin';
 import type { Image } from './gl';
 
 /**
@@ -125,11 +125,21 @@ export class Pavage {
   }
   private fouilles: Fouilles | null = null;
   private creusees = new Map<string, string>();
+  /** Clés déjà faites pour chaque vue : on passe d'un étage de la mine à l'autre sans les refaire. */
+  private readonly connues = new WeakMap<Fouilles, Map<string, string>>();
   /** Canaux, carrières et mines : seules les tuiles qu'ils touchent changent de clé, et l'ancienne reste là en attendant. */
   poserFouilles(f: Fouilles | null): void {
     if (f === this.fouilles) return;
     this.fouilles = f;
-    this.creusees = new Map();
+    this.creusees = (f && this.connues.get(f)) ?? new Map();
+    if (f) this.connues.set(f, this.creusees);
+  }
+  /** Le temps d'un préparatif, demande les tuiles d'un autre étage. */
+  avec(f: Fouilles, faire: () => void): void {
+    const la = this.fouilles;
+    this.poserFouilles(f);
+    faire();
+    this.poserFouilles(la);
   }
   private creusee(famille: 'sol' | 'ancien', n: number, i: number, j: number): string {
     if (!this.fouilles || !this.carte) return '';
@@ -153,7 +163,10 @@ export class Pavage {
   }
 
   cle(famille: 'sol' | 'ancien', niveau: number, i: number, j: number, climat: string): string {
-    const nue = `T${this.nom}|${famille}|${niveau}|${i}|${j}|${climat}${this.creusee(famille, niveau, i, j)}`;
+    const creusee = this.creusee(famille, niveau, i, j);
+    // Au cœur de la montagne, ni saison ni sol peint.
+    if (creusee.startsWith(SANS_SAISON)) return `T${this.nom}|${famille}|${niveau}|${i}|${j}|${creusee}`;
+    const nue = `T${this.nom}|${famille}|${niveau}|${i}|${j}|${climat}${creusee}`;
     return famille === 'sol' && this.dallages.length ? nue + this.sousTuile(niveau, i, j).cle : nue;
   }
 
@@ -162,7 +175,7 @@ export class Pavage {
     const cle = this.cle(famille, n, i, j, etape.cle);
     const image = this.sources.lire(cle);
     if (famille === 'ancien' && !this.fouilles) return image && { image, vieille: false };
-    const place = `${famille === 'ancien' ? 'a' : ''}${n}/${i}/${j}/${etape.cle}`;
+    const place = `${famille === 'ancien' ? 'a' : ''}${n}/${i}/${j}/${etape.cle}${this.fouilles?.etage ? `/${this.fouilles.etage.n}` : ''}`;
     if (image) {
       this.dernieres.set(place, cle);
       if (this.dernieres.size > 6000) this.dernieres.clear();

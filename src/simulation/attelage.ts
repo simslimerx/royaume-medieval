@@ -5,7 +5,7 @@ import { projeter } from '../modele/geometrie';
 import type { Vec } from '../rendu/contrat';
 import { estCouverte, estFait } from './bati';
 import { type But, type Trajet, chercherChemin, longueurChemin } from './chemin';
-import type { Activite, Charrette, Conduite, Attelage, Bete, Contenu, EspeceBete, Mene, Personne } from './contrat';
+import type { Activite, Charrette, Conduite, Attelage, Simulation, Bete, Contenu, EspeceBete, Mene, Personne } from './contrat';
 import { ABRIS } from './donnees/chantiers';
 import { ACHATS, ALLURES, ATTELAGE, BETES, CHARIOT, EQUIPEMENTS, NOMS_BETES, SOINS, TRAIN } from './donnees/attelage';
 import { ALLURE, CAPACITE_PORTAGE, FROIDEUR_FEU } from './donnees/besoins';
@@ -14,8 +14,10 @@ import { MARCHE } from './donnees/travaux';
 import { LIBRE_CARAVANE, pasEncoreVide } from './caravane';
 import { type Grille, caseLibre, coutEn, coutSurPlace, grilleDe, voieLibre } from './grille';
 import { DT, type Monde, changer, entrees, coucher, estVide, froideur, grille, remplacer, retirer, nouvelId, noter, quantite, total, vue } from './monde';
+import { allureFerree, chargesEnPlus, forceDe } from './metiers';
 import { type Porte, portes } from './portes';
 import { guesOuverts } from '../carte/gues';
+import { recetteTenue } from './peche';
 import { abordStock, chargeDe, deposer, phraseSansPlace, placePour, poidsDe, poserASol, prendre, stockDe } from './stocks';
 import { reservePour } from './travaux';
 import { type ResultatTache, commander } from './taches';
@@ -62,7 +64,7 @@ function neuve(m: Monde, espece: EspeceBete, ou: Vec): Bete {
 /** Ce que quelqu'un porte en un voyage, avec la bête qu'il mène. */
 export function portage(m: Pick<Monde, 'sim'>, p: Personne): number {
   const b = beteDe(m.sim, p.mene?.bete);
-  return CAPACITE_PORTAGE * (1 + (b && (p.mene!.avec === 'bat' || p.mene!.avec === 'charrette') ? BETES[b.espece].charges[p.mene!.avec] : 0));
+  return CAPACITE_PORTAGE * (1 + (b && (p.mene!.avec === 'bat' || p.mene!.avec === 'charrette') ? BETES[b.espece].charges[p.mene!.avec] + chargesEnPlus(m, p) : 0));
 }
 /** Peut-il encore prendre de cette sorte ? Quatre sur la charrette, deux au bât ; dans les bras, comme avant. */
 export const prendSorte = (p: Personne, porte: Contenu, r: string): boolean => {
@@ -72,9 +74,9 @@ export const prendSorte = (p: Personne, porte: Contenu, r: string): boolean => {
 /** Une bête lasse ou mal soignée traîne. */
 const entrain = (b: Bete): number => (b.etat < SOINS.las || b.fatigue > 0.7 ? 1.4 : 1);
 /** Ce que coûte un mètre à qui mène ou monte une bête, par rapport à quelqu'un à pied. */
-export function lenteur(sim: { attelage?: Attelage }, p: Personne, cout: number): number {
+export function lenteur(sim: Simulation, p: Personne, cout: number): number {
   const b = beteDe(sim, p.mene?.bete);
-  return b ? ALLURES[p.mene!.avec][b.espece][cout <= MARCHE.pave + 1e-6 ? 0 : 1] * entrain(b) : 1;
+  return b ? ALLURES[p.mene!.avec][b.espece][cout <= MARCHE.pave + 1e-6 ? 0 : 1] * entrain(b) * allureFerree({ sim }, b.espece) : 1;
 }
 /** Ni roue ni cavalier dans les bois, sur la glace, ni par une porte de maison ; la charrette veut un portail assez large et pas de gué. */
 export const trainDe = (p: Personne): 'roues' | 'selle' | undefined => (p.mene?.avec === 'charrette' ? 'roues' : p.mene?.avec === 'selle' ? 'selle' : undefined);
@@ -663,7 +665,9 @@ export const fabriquerEquipement = (etat: EtatJeu, quoi: keyof typeof EQUIPEMENT
   commander(etat, (m) => {
     if (!m.sim.attelage) return { raison: PAS_ACTIF };
     if (!Object.hasOwn(EQUIPEMENTS, quoi)) return { raison: 'On ne sait pas fabriquer cela.' };
-    if (m.sim.attelage.araire) return { raison: 'Tu as déjà un araire.' };
+    if (quoi === 'araire' && m.sim.attelage.araire) return { raison: 'Tu as déjà un araire.' };
+    if (quoi === 'charrette' && !forceDe(m, 'charron')) return { raison: 'Il faut un charron pour faire une charrette : engage-en un, ou achète-la au marchand.' };
+    if (quoi === 'charrette' && !recetteTenue(m, [EQUIPEMENTS.charrette.materiaux])) return { raison: 'Pour une charrette, il faut seize planches et quatre barres de fer.' };
     if (m.sim.attelage.ouvrage) return { raison: 'On y travaille déjà.' };
     ecrireAttelage(m, { ouvrage: { quoi, fait: 0 } });
     return undefined;
@@ -841,7 +845,7 @@ export function attelage(m: Monde, gens: readonly { id: string; x: number; y: nu
   const refusC = a.betes[0] && refusDe(m, a.betes[0], 'charrette');
   const achats = { ane: offreDe(m, 'ane'), cheval: offreDe(m, 'cheval'), charrette: offreDe(m, 'charrette') };
   return {
-    betes, charrettes, charrette: charrettes.find((c) => c.bete) ?? charrettes[0] ?? null, ...(refusC && !a.betes[0]!.meneur && { refusCharrette: refusC }), araire, ...(a.ouvrage && { araireEnCours: a.ouvrage.fait / EQUIPEMENTS[a.ouvrage.quoi].heures }),
+    betes, charrettes, charrette: charrettes.find((c) => c.bete) ?? charrettes[0] ?? null, ...(refusC && !a.betes[0]!.meneur && { refusCharrette: refusC }), araire, ...(a.ouvrage?.quoi === 'araire' && { araireEnCours: a.ouvrage.fait / EQUIPEMENTS[a.ouvrage.quoi].heures }),
     seul: a.seul !== false, achats, cheval: achats.cheval,
   };
 }
