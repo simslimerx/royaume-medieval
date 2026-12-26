@@ -43,14 +43,14 @@ Le créateur a nommé « paysan libre, bourgeoisie, noblesse ». Ces trois mots 
 
 | Rang | Niveaux | Richesse d'entrée | Condition d'entrée | Droits nouveaux | Revenu nouveau | Devoirs | Chapitre |
 |---|---|---:|---|---|---|---|---|
-| **1. Gens de peu** | 1 à 5 | 7 500, à l'arrivée | Aucune : on arrive avec sa caravane | Bâtir et clore chez soi ; semer, pêcher, poser des collets ; acheter de la terre, jusqu'à 2 500 m² ; engager des ouvriers | **Ventes** au marchand ambulant | Aucun | 3 |
-| **2. Paysans libres** | 6 à 10 | 13 500 | Une maison bâtie de ses matériaux ; 2 000 m² ; une moisson rentrée. *Lettre du suzerain* | Accueillir jusqu'à 6 familles ; terre jusqu'à 10 000 m² ; planter son fanion ; grange et volière | **Loyer et cens** des familles | Un petit cens au suzerain ; partager son grain en disette | 4 |
-| **3. Gens de métier** | 11 à 15 | 47 500 | Un **chef-d'œuvre** ; un homme de métier à son service ; 3 familles. *Reçu par les maîtres* | Bâtir des ateliers ; prendre des apprentis ; vendre sous sa marque ; ouvrir moulin et four à tous ; jusqu'à 12 familles et 15 000 m² | **Commandes** des familles et **part du meunier** | Former ses apprentis ; bon travail, juste prix | 4 |
-| **4. Bourgeoisie** | 16 à 20 | 157 500 | Une maison de pierre ou de brique ; un atelier ; 8 familles. *Serment devant le village* | Tenir marché sous une halle ; boutique et caravanes ; voix au conseil et règlements du bourg ; bâtir église, maison commune et mur de ville ; armoiries ; jusqu'à 20 familles et 30 000 m² | **Taxe de marché** | Poids justes ; entretenir rues et ponts ; un don au village chaque année | 5 |
-| **5. Petite noblesse** | 21 à 25 | 463 500 | 20 000 m² ; 12 familles ; une église ; estime 60. *Hommage et accord du suzerain* | **Fortifier** : maison forte, tour, donjon ; basse et moyenne justice ; cheval de guerre et bannière ; garenne et colombier et forêt réservée ; donner des fiefs : ses premiers vassaux ; jusqu'à 35 familles et 120 000 m² | **Banalités**, **taille** et amendes | Hommage ; protéger ses gens ; ouvrir sa cour en cas de danger | 6 |
-| **6. Haute noblesse** | 26 à 30 | 2 135 500 | 60 000 m² ; 20 familles ; un donjon ; 4 vassaux ; estime 70. *Lettres de la couronne* | Château et enceintes ; haute justice ; foires et chartes ; petite monnaie ; faire des chevaliers ; chasse à courre ; pourpre et hermine ; terres et familles sans limite | **Redevances des vassaux**, **péages** et droits de foire | Paix entre ses vassaux ; greniers pleins pour tous ; aider la couronne | 7 |
+| **1. Gens de peu** | 1 à 5 | 7 500, à l'arrivée | Aucune : on arrive avec sa caravane | Bâtir et clore chez soi ; semer, pêcher, poser des collets ; acheter autant de terre qu'on peut en payer ; engager des ouvriers | **Ventes** au marchand ambulant | Aucun | 3 |
+| **2. Paysans libres** | 6 à 10 | 13 500 | Une maison bâtie de ses matériaux ; 2 000 m² ; une moisson rentrée. *Lettre du suzerain* | Accueillir jusqu'à 6 familles ; leur louer une maison ou leur céder une terre à cens ; planter son fanion ; grange ; volière | **Loyer et cens** des familles | Un petit cens au suzerain ; partager son grain en disette | 4 |
+| **3. Gens de métier** | 11 à 15 | 47 500 | Un **chef-d'œuvre** ; un homme de métier à son service ; 3 familles. *Reçu par les maîtres* | Bâtir des ateliers ; prendre des apprentis ; vendre sous sa marque ; ouvrir moulin et four à tous ; jusqu'à 12 familles | **Commandes** des familles et **part du meunier** | Former ses apprentis ; bon travail, juste prix | 4 |
+| **4. Bourgeoisie** | 16 à 20 | 157 500 | Une maison de pierre ou de brique ; un atelier ; 8 familles. *Serment devant le village* | Tenir marché sous une halle ; boutique et caravanes ; voix au conseil et règlements du bourg ; bâtir église, maison commune et mur de ville ; armoiries ; jusqu'à 20 familles | **Taxe de marché** | Poids justes ; entretenir rues et ponts ; un don au village chaque année | 5 |
+| **5. Petite noblesse** | 21 à 25 | 463 500 | 20 000 m² ; 12 familles ; une église ; estime 60. *Hommage et accord du suzerain* | **Fortifier** : maison forte, tour, donjon ; basse et moyenne justice ; cheval de guerre et bannière ; garenne, colombier et forêt réservée ; donner des fiefs : ses premiers vassaux ; jusqu'à 35 familles | **Banalités**, **taille** et amendes | Hommage ; protéger ses gens ; ouvrir sa cour en cas de danger | 6 |
+| **6. Haute noblesse** | 26 à 30 | 2 135 500 | 60 000 m² ; 20 familles ; un donjon ; 4 vassaux ; estime 70. *Lettres de la couronne* | Château et enceintes ; haute justice ; foires et chartes ; petite monnaie ; faire des chevaliers ; chasse à courre ; pourpre et hermine ; familles sans limite | **Redevances des vassaux**, **péages** et droits de foire | Paix entre ses vassaux ; greniers pleins pour tous ; aider la couronne | 7 |
 
-Les droits **s'ajoutent** : on garde tous ceux des rangs d'en dessous. Les surfaces demandées comptent toutes les terres que l'on tient, achetées ou reçues, même louées à des familles. **Sur un petit pays, on ne demande jamais plus de la moitié des terres où l'on peut bâtir.** L'**estime** (à créer) va de 0 à 100 : c'est ce que les gens pensent de toi.
+Les droits **s'ajoutent** : on garde tous ceux des rangs d'en dessous. **Aucune limite de terre**, à aucun rang (décidé par le créateur) : on achète ce que l'on peut payer. Les surfaces du tableau sont des **conditions d'entrée**, pas des plafonds. Les surfaces demandées comptent toutes les terres que l'on tient, achetées ou reçues, même louées à des familles. **Sur un petit pays, on ne demande jamais plus de la moitié des terres où l'on peut bâtir.** L'**estime** (à créer) va de 0 à 100 : c'est ce que les gens pensent de toi.
 
 ### Ce que voit le joueur en changeant de rang
 
@@ -270,7 +270,7 @@ C'est aussi là que le mithril et la runite trouveraient leur place, si le créa
 | 21 | Le **deuxième étage** | Murs de pierre ou de brique |
 | 25 | Le **troisième étage**, et la galerie à colonnes | Murs de pierre de taille ou de marbre |
 
-**Lever l'impôt.** Le **droit** vient avec le rang ; chaque niveau l'élargit. Il n'y a toujours qu'**un seul réglage** : léger, moyen, lourd.
+**Lever l'impôt.** Le **droit** vient avec le rang ; chaque niveau l'élargit. **Chaque impôt a son propre réglage** (décidé par le créateur) : léger, moyen ou lourd. Voir la partie 5.
 
 | Rang | Impôts, et niveau où chacun commence | Familles que l'on peut loger |
 |---|---|---|
@@ -659,7 +659,7 @@ Tout ce qui **dure** compte en entier. Tout ce qui **s'use** compte selon son é
 1. **Les réserves (groupe 3) ne comptent jamais pour plus d'un cinquième de l'avoir, terres non comprises.** Une grosse moisson ou un grand tas de bois ne fait pas sauter des niveaux, et l'hiver qui les vide n'en fait pas perdre beaucoup.
 2. **Ce que tu apportes compte** : c'est décidé. Les seuils partent donc de 7 500, ton avoir à l'arrivée : tu restes au niveau 1 le premier jour, et tes premiers niveaux viennent de ce que tu fais.
 3. **Une terre reçue entre dans l'avoir en quatre ans, un quart par an**, le temps de la mettre en valeur. La première lettre donne 400 m², soit environ 1 500 pièces : comptée d'un coup, elle ferait sauter **deux** niveaux d'un coup, et presque un troisième. Les deux lettres suivantes (100 m² chacune) valent environ 370 pièces. Étalées, les trois apportent environ 550 pièces par an : une aide, pas un saut.
-4. **Acheter un grand terrain ne change rien** : 5 000 pièces de moins en poche, 5 000 pièces de terres en plus. Aucun niveau ne saute, ni vers le haut ni vers le bas. C'est pourquoi on garde le prix **payé**, et non un prix qui monterait tout seul.
+4. **Acheter un grand terrain ne change rien** : 5 000 pièces de moins en poche, 5 000 pièces de terres en plus. Aucun niveau ne saute, ni vers le haut ni vers le bas. C'est pourquoi on garde le prix **payé**, et non un prix qui monterait tout seul. **La courbe tient donc sans limite de terre** : on ne devient pas plus riche en achetant, et chaque mètre se paie avec un avoir déjà gagné. La terre rapporte ensuite par ce qu'on y cultive, avec des bras qu'il faut loger et nourrir.
 
 **Et si l'avoir baisse tout seul ?** Usure, hiver, disette : le niveau ne bouge pas pour si peu. Il ne redescend qu'après **une saison entière** passée sous le seuil (partie 7).
 
@@ -885,22 +885,44 @@ Aujourd'hui, sept sommes d'argent décident des meubles qu'il apporte. **Proposi
 
 ## 5. Les droits, un par un
 
-### Les impôts : un seul réglage pour tous
+### Les impôts : un réglage par impôt
 
-**Trois positions, valables pour tous les impôts à la fois : léger, moyen, lourd.** Un nouveau rang ajoute un revenu, jamais un nouveau réglage.
+**Décision du créateur : « Un réglage par impôt. »** Chaque impôt a ses trois positions, **léger, moyen, lourd**, et un nouvel impôt commence toujours sur **moyen**.
 
-| Réglage | Ce que versent les familles | Effet sur l'estime et le village |
+| Position | Ce qui est versé | Effet sur l'estime |
 |---|---|---|
-| **Léger** | La moitié | L'estime monte ; de nouvelles familles viennent plus volontiers |
+| **Léger** | La moitié | L'estime monte un peu ; de nouvelles familles viennent plus volontiers |
 | **Moyen** | La part normale | Rien ne bouge |
-| **Lourd** | Une fois et demie, sans dépasser le quart de leur revenu | L'estime baisse chaque saison ; les familles se plaignent, puis partent, après avoir prévenu |
+| **Lourd** | Une fois et demie | L'estime baisse à chaque saison ; ceux qui paient se plaignent, puis partent, après avoir prévenu |
 
-En disette, un bouton **« Faire grâce »** annule l'impôt de la saison : on perd un revenu, on gagne beaucoup d'estime.
+**Les effets s'ajoutent.** Un impôt lourd et un léger se compensent à peu près. Trois lourds à la fois vident un village.
+
+**Ce que voit le joueur :** une page « Impôts », avec **une ligne par impôt qu'il a le droit de lever**, et rien d'autre. Par exemple, chez un châtelain de 29 familles (chiffres supposés) :
+
+| Impôt | Qui paie | Réglage | Rapporte par an | Estime |
+|---|---|---|---:|---|
+| Loyer et cens | Les familles | Léger · **Moyen** · Lourd | 2 900 | = |
+| Taxe de marché | Les marchands | Léger · Moyen · **Lourd** | 3 750 | ↓ |
+| Taille | Les familles aisées | **Léger** · Moyen · Lourd | 2 050 | ↑ |
+| Banalités | Les familles | Léger · **Moyen** · Lourd | 2 900 | = |
+| **En tout** | | | **11 600** | **=** |
+| *Poids sur une famille ordinaire* | | | *19 % de son gain, 25 % au plus* | |
+
+Toucher un réglage montre l'effet **avant** de valider : « Taille moyenne : + 2 000 pièces par an, l'estime ne montera plus. »
+
+**Le plafond : jamais plus d'un quart de ce que gagne une famille.** Il porte sur le **total** de ce que verse chaque famille, tous impôts réunis : loyer ou cens (l'un ou l'autre, jamais les deux), taille, banalités, et sa part de la taxe de marché si elle tient un étal.
+
+- **Quand plusieurs impôts sont au plus haut**, leur total dépasserait le quart. Le jeu les **réduit alors tous dans la même proportion**, pour cette famille-là. Exemple : elle gagne 1 400 pièces et devrait en verser 500 ; elle n'en verse que 350, et chaque impôt est réduit de trois dixièmes.
+- **L'écran le dit :** « Tes gens sont au plus haut : alourdir encore ne rapporterait rien, et les fâcherait. »
+- **L'estime, elle, baisse quand même** : on en veut à qui demande trop, même s'il ne reçoit pas tout.
+- **Hors du plafond :** ce que paient les gens de passage (péages, foires, marchands de loin) et les redevances des vassaux. S'ils sont trop lourds, les marchands prennent une autre route et les vassaux envoient moins.
+
+En disette, un bouton **« Faire grâce »** annule tous les impôts des familles pour la saison : on perd un revenu, on gagne beaucoup d'estime.
 
 | Revenu | Rang | Ce que c'était vraiment | Comment il se joue |
 |---|---|---|---|
 | **Loyer et cens** | 2 | Le cens : une petite somme fixe, chaque année, pour une terre tenue d'un autre. Le loyer : le prix d'une maison louée. | Une fois par an, après la moisson, chaque famille vient verser sa part. |
-| **Commandes et part du meunier** | 3 | Le meunier gardait une petite part du grain moulu. | Pas un impôt : les familles viennent si le travail est bon et le prix juste. |
+| **Commandes et part du meunier** | 3 | Le meunier gardait une petite part du grain moulu. | Pas un impôt, donc pas de réglage dans la page : les familles viennent si le travail est bon et le prix juste. |
 | **Taxe de marché** | 4 | Un droit sur les étals et les ventes. | Un jour par semaine. Plus il y a d'étals, plus elle rapporte ; trop lourde, les marchands vont ailleurs. |
 | **Banalités** | 5 | L'obligation de se servir du moulin, du four ou du pressoir du seigneur, contre une part. | Moulin et four doivent marcher : en panne, ils ne rapportent rien et fâchent tout le monde. |
 | **Taille et amendes** | 5 | Un impôt direct levé par le seigneur. | Une fois par an, selon la richesse de chaque famille : les plus pauvres ne paient rien. |
@@ -967,7 +989,7 @@ Entre parenthèses, le niveau où chaque chose s'ouvre. Tout s'ajoute à ce qui 
 | 3. Gens de métier | (les mêmes) | + ateliers, moulin, four commun | (les mêmes) | 12 familles, apprentis |
 | 4. Bourgeoisie | + mur de ville | + halle, boutique, entrepôt, église, maison commune | + bêtes de caravane | 20 familles, commis |
 | 5. Petite noblesse | + maison forte, tour, donjon, créneaux, pont-levis | + chapelle, salle de justice, colombier, garenne, manoirs | + cheval de guerre, faucons, chiens | 35 familles, gardes, premiers vassaux |
-| 6. Haute noblesse | + château, enceintes, tours de guet | + palais, atelier de monnaie, champ de foire, abbaye | + vénerie | Sans limite ; vassaux et leurs villages |
+| 6. Haute noblesse | + château, enceintes, tours de guet | + palais, atelier de monnaie, champ de foire, abbaye | + vénerie | Familles sans limite ; vassaux et leurs villages |
 
 Presque tous les bâtiments de ce tableau, à partir du rang 2, sont **à créer**. C'est le plus gros du travail, bien plus que les niveaux eux-mêmes.
 
@@ -1068,7 +1090,7 @@ Le petit menu pose la question au moment du remplacement, avec ce que chaque cho
 ### Une partie en cours
 
 - **L'avoir se recalcule tout seul.** Il faudra seulement enregistrer le rang, le niveau tenu, depuis quand on est sous le seuil, l'estime, le prix payé pour les terres, et la date des terres reçues.
-- **Tout ce qui est posé reste posé**, et des terres plus grandes que la limite restent acquises.
+- **Tout ce qui est posé reste posé**.
 - **Le rang** est donné à l'ouverture, d'après la richesse et les conditions déjà remplies, avec une seule lettre.
 
 ### Un piège du jeu actuel, réglé par les nouveaux seuils
@@ -1108,7 +1130,7 @@ Aujourd'hui, le calcul compte déjà la maison de la caravane, son lit et les 30
 
 - **Verrouiller un meuble ou un mur ordinaire derrière un rang.**
 - **Retirer un droit que le joueur a déjà**, ou une chose déjà posée.
-- **Ajouter un réglage d'impôt à chaque rang** : un seul suffit.
+- **Montrer des impôts que l'on n'a pas encore le droit de lever** : la page n'a qu'une ligne par impôt ouvert.
 - **Vendre un rang contre des pièces.** Il ne raconterait plus rien.
 - **Créer trente finitions** ou un meuble de chaque sorte par niveau.
 - **Tout livrer en une fois.**
@@ -1126,11 +1148,11 @@ Celles qui portent « TRANCHÉ » ou « REPORTÉ » n'attendent plus de réponse
 | 3 | Pour changer de rang ? | **TRANCHÉ PAR LE CRÉATEUR :** la richesse et une condition visible | Fait : partie 1 |
 | 4 | Peut-on refuser un rang et rester bourgeois ? | **TRANCHÉ PAR LE CRÉATEUR : oui, c'est un choix.** On peut accepter plus tard | Fait : partie 1 |
 | 5 | Quelle durée, et quels seuils ? | **TRANCHÉ PAR LE CRÉATEUR : réglage A**, seuils **doublés**, et doublés encore à partir du niveau 26 | Fait |
-| 6 | Le réglage des impôts ? | A. Un seul pour tous : léger, moyen, lourd · B. Un par impôt | **A** |
-| 7 | Comment compter la nourriture ? | A. La moitié pour ce qui se garde, rien pour le frais · B. Rien du tout · C. Tout, à sa valeur du jour | **A** |
-| 8 | Quand l'avoir baisse, quand perd-on un niveau ? | A. Après une saison entière sous le seuil, en étant prévenu · B. Tout de suite · C. Jamais | **A**, et jamais son rang |
+| 6 | Le réglage des impôts ? | **TRANCHÉ PAR LE CRÉATEUR : un réglage par impôt** | Fait : partie 5 |
+| 7 | Comment compter la nourriture ? | **TRANCHÉ PAR LE CRÉATEUR : la moitié pour ce qui se garde, rien pour le frais** | Fait : partie 3 |
+| 8 | Quand l'avoir baisse, quand perd-on un niveau ? | **TRANCHÉ PAR LE CRÉATEUR : après une saison entière sous le seuil.** Jamais son rang | Fait : partie 7 |
 | 9 | Le niveau interdit-il les objets plus riches ? | **TRANCHÉ PAR LE CRÉATEUR : oui, avec trois niveaux d'avance.** Ce qui sert à vivre reste libre | Fait : partie 6 |
-| 10 | La limite de terre par rang ? | A. Une limite, large · B. Pas de limite, mais plus cher au-delà · C. Rien | **A**, sans toucher aux terres déjà acquises |
+| 10 | La limite de terre par rang ? | **TRANCHÉ PAR LE CRÉATEUR : non, aucune limite** | Fait. Les surfaces demandées pour entrer dans un rang restent |
 | 11 | Le roi ? | A. À part, au bout du chapitre 7 · B. Au bout du chapitre 6, comme écrit aujourd'hui dans `CHAPITRES.md` | **A** |
 | 12 | Les revenus montent-ils avec les seuils ? | **TRANCHÉ PAR LE CRÉATEUR : non, les revenus restent** (273 ans, 582 h à ×3) | Fait |
 | 13 | Le donjon et le château, si tard ? | **TRANCHÉ PAR LE CRÉATEUR : oui**, c'est la récompense de fin (114 ans, 243 h à ×3) | Fait |
@@ -1154,7 +1176,7 @@ Dans l'ordre, par petits morceaux. Réponds **oui**, **non** ou **plus tard** à
 
 | N° | Projet | Ce que le joueur y gagne | Il faut d'abord | Chapitre | Oui / non |
 |---:|---|---|---|---:|---|
-| 1 | **L'avoir total et les trente niveaux calculés**, sans rien montrer | Une montée claire dès le premier jour | Tes réponses 1, 2 et 7 | 4 | |
+| 1 | **L'avoir total et les trente niveaux calculés**, sans rien montrer | Une montée claire dès le premier jour | Tes réponses 1 et 2 | 4 | |
 | 2 | **Des années d'essai** : faire jouer le jeu tout seul et mesurer le vrai gain par an | Des durées justes, au lieu d'estimations | 1 | 4 | |
 | 3 | **Son niveau à l'écran** : ce qui manque, l'annonce, l'avertissement quand l'avoir baisse | Il sait où il en est et ce qui vient | 2 | 4 | |
 | 4 | **Chaque objet à son niveau**, d'après l'annexe, dans les menus et chez le marchand | Environ douze nouveautés existantes à chaque marche | 1 | 4 | |
