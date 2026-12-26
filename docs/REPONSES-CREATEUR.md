@@ -231,5 +231,8 @@
 - Les enfants du joueur : il choisit ce qu'ils apprennent.
 - Un enfant peut être doué pour un métier, visible dans sa fiche.
 - Le suzerain ne demande rien : il ne fait qu'accorder (la question « si tu ne réponds pas » est donc sans objet).
-- Les lettres déjà lues DISPARAISSENT (pas de coffre à lettres).
+- Les lettres déjà lues : il avait d'abord répondu « elles disparaissent », puis précisé qu'il voulait dire autre chose — on les GARDE comme aujourd'hui, relisibles dans la page Royaume.
 - À ×5, quand quelque chose demande une décision, le jeu repasse à ×1 et le dit.
+- Annonces importantes (famille qui demande une terre, affaire à trancher) : quelqu'un vient voir le joueur, avec une alerte.
+- Faire attendre : la personne repart après quelques jours.
+- Ordre du chapitre 4 : les trente niveaux et les rangs, PUIS la soif et les métiers nouveaux, puis le reste (familles, mariage, chasse).
