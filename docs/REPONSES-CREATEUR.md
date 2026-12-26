@@ -112,3 +112,4 @@
 - Meubles : on ne VOIT PAS les meubles de plus de trois niveaux au-dessus du sien ; ils deviennent visibles quand l'écart est de trois ou moins (plus de lignes grisées à cadenas).
 - Carte des menus : la nouvelle organisation se met en place avec le chapitre 4 ; les sections pas encore incorporées dans le jeu s'affichent en grisé (pas cachées).
 - La règle des trois niveaux d'avance (au-delà, rien n'est montré) vaut pour TOUT : meubles, murs, sols, toits, objets du dehors.
+- Impôts très hauts : la famille part au plus vite, et le joueur garde une mauvaise réputation qui rend plus difficile de faire revenir des gens.

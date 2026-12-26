@@ -922,9 +922,9 @@ Aujourd'hui, sept sommes d'argent décident des meubles qu'il apporte. **Proposi
 
 | Impôt | Le taux porte sur… | Qui paie | Taux de départ proposé |
 |---|---|---|---:|
-| **Loyer et cens** | Le revenu de la famille logée chez toi, ou installée sur ta terre | Cette famille | 10 % |
+| **Loyer et cens** | Le revenu de la famille logée chez toi, ou installée sur ta terre (ce qui lui en reste) | Cette famille | 10 % |
 | **Taxe de marché** | Les ventes faites au marché | Celui qui vend | 5 % |
-| **Taille** | Le revenu de chaque foyer | Tous les foyers | 5 % |
+| **Taille** | Le revenu de chaque foyer (ce qui lui en reste) | Tous les foyers | 5 % |
 | **Banalités** | La valeur de ce qu'on moud, cuit ou presse chez toi | Celui qui s'en sert | 10 % |
 | **Droits de foire** | Les ventes faites à la foire | Les marchands | 5 % |
 | **Péage** | La valeur de ce qui passe sur le pont ou la route | Ceux qui passent | 5 % |
@@ -932,19 +932,25 @@ Aujourd'hui, sept sommes d'argent décident des meubles qu'il apporte. **Proposi
 
 - **Régler :** un curseur qui avance de 5 en 5, et deux boutons − et + pour ajuster de 1 en 1.
 - **Verser :** à la fin de chaque saison, pour que l'effet d'un changement se voie vite.
-- **Les taux s'ajoutent.** Loyer à 60 % et taille à 60 %, c'est 120 % du revenu demandé. C'est permis. Une famille ne peut pourtant donner que les pièces **qu'elle a** : elle vide sa bourse, et le reste n'est jamais versé. Ce n'est pas un plafond, c'est que l'argent ne s'invente pas.
+- **Quand plusieurs impôts sont très hauts : l'un après l'autre.** Une famille ne peut pas donner plus qu'elle ne gagne. Chaque impôt se prend donc **sur ce qui lui reste** après le précédent, dans l'ordre où l'argent passe entre ses mains :
+  1. les **banalités**, au moulin et au four ;
+  2. la **taxe de marché** (ou de foire), quand elle vend ;
+  3. le **loyer ou le cens**, à la fin de la saison ;
+  4. la **taille**, en dernier.
+
+  Exemple : une famille gagne 900 pièces, sans moulin ni étal. Loyer à 60 % : 540, il lui reste 360. Taille à 60 % : 216, il lui reste 144. **Ce n'est pas un plafond** : à 100 %, on lui prend tout ce qu'elle gagne, et elle part. Ses économies, elle les emporte.
 
 **La page « Impôts »** : une ligne par impôt que l'on a le droit de lever, et rien d'autre. Par exemple, chez un châtelain de 29 familles (chiffres supposés) :
 
 | Impôt | Taux | Rapporte par an, à ce taux | Ce qu'en pensent les familles | Estime |
 |---|---:|---:|---|:-:|
-| Loyer et cens | 7 % | 2 840 | « C'est honnête. » | = |
+| Loyer et cens | 7 % | 2 640 | « C'est honnête. » | = |
 | Taxe de marché | 15 % | 3 750 | « Les marchands râlent. » | ↓ |
-| Taille | 5 % | 2 030 | « On n'y pense pas. » | ↑ |
+| Taille | 5 % | 1 750 | « On n'y pense pas. » | ↑ |
 | Banalités | 10 % | 2 900 | « Le moulin marche bien. » | = |
-| **En tout** | | **11 520** | **Poids : 19 % de ce que gagne une famille — supportable** | **=** |
+| **En tout** | | **11 040** | **Poids : 18 % de ce que gagne une famille — supportable** | **=** |
 
-- **Pendant que l'on glisse le curseur**, tout se recalcule avant de valider : « Taille à 20 % : + 6 090 pièces par an. Poids : 34 %, **lourd**. Tes familles ne mettront plus rien de côté. »
+- **Pendant que l'on glisse le curseur**, tout se recalcule avant de valider : « Taille à 20 % : + 5 260 pièces par an. Poids : 31 %, **lourd**. Tes familles ne mettront plus rien de côté. »
 - **« Rapporte par an »** suppose que tout le monde reste. Quand des familles risquent de partir, la page l'écrit à côté : « … mais 8 familles pensent à partir. »
 - **« Faire grâce »** reste : un bouton annule tous les impôts des familles pour la saison. On perd un revenu, on gagne beaucoup d'estime.
 
@@ -1039,7 +1045,7 @@ Entre parenthèses, le niveau où chaque chose s'ouvre. Tout s'ajoute à ce qui 
 
 **Une seule règle, décidée par le créateur : trois niveaux d'écart.** « Nous ne voyons pas les meubles trois niveaux supérieurs de richesse. Ils seront visibles que lorsque nous avons un écart de 3 et moins. »
 
-| Niveau du meuble, comparé au tien | On le voit ? | On peut le poser ? |
+| Niveau de la chose, comparé au tien | On le voit ? | On peut le poser ? |
 |---|---|---|
 | En dessous, égal, ou jusqu'à **3 niveaux au-dessus** | Oui | Oui, si l'on a l'argent, les matériaux et le métier |
 | **Plus de 3 niveaux au-dessus** | **Non, nulle part** : ni menu, ni catalogue du jeu, ni marchand | Non |
@@ -1047,7 +1053,7 @@ Entre parenthèses, le niveau où chaque chose s'ouvre. Tout s'ajoute à ce qui 
 Il n'y a donc **ni cadenas, ni ligne grisée**. Exemple : au niveau 8, on voit les meubles jusqu'au niveau 11. Ceux du niveau 12 apparaissent en passant au niveau 9.
 
 - **Meubles, finitions et garnitures : la même règle.** Une finition trop riche ne se propose pas dans « Améliorer ».
-- **Murs, sols, toits, portes, fenêtres et objets du dehors : la même règle aussi.** C'est ma proposition, pour n'avoir qu'une règle à retenir ; le créateur n'a parlé que des meubles.
+- **Murs, sols, toits, portes, fenêtres et objets du dehors : la même règle aussi.** Le créateur l'a confirmé : « oui pour tous ».
 - **Toujours visible et libre, à tout niveau :** ce qui sert à vivre, c'est-à-dire ce qui avait un ancien niveau de 1 à 3, et les cultures, plats, outils, bêtes, portails et ponts.
 - **Toujours visible aussi :** un objet que l'on possède déjà ou que l'on a reçu, même bien plus riche. Il se pose et se déplace. Si l'on redescend d'un niveau, il ne disparaît pas.
 - **Le catalogue du jeu**, trié par niveau, s'arrête à son niveau **+ 3**. Le niveau suivant s'y ajoute à chaque marche.
@@ -1218,7 +1224,7 @@ Aujourd'hui, le calcul compte déjà la maison de la caravane, son lit et les 30
 
 ## 9. Questions pour le créateur
 
-Celles qui portent « TRANCHÉ » ou « REPORTÉ » n'attendent plus de réponse ; elles restent ici pour mémoire. **Une seule question reste ouverte : la 25.**
+Celles qui portent « TRANCHÉ » ou « REPORTÉ » n'attendent plus de réponse ; elles restent ici pour mémoire. **Il n'y a plus de question ouverte pour l'instant.**
 
 | N° | Question | Choix | Recommandation |
 |---:|---|---|---|
@@ -1246,7 +1252,7 @@ Celles qui portent « TRANCHÉ » ou « REPORTÉ » n'attendent plus de réponse
 | 22 | Le personnage vieillit : que fait-on ? | **REPORTÉ AU CHAPITRE 4** par le créateur, avec ses détails | Ma proposition (partie 4) sert de point de départ |
 | 23 | Aller plus vite quand tout va bien ? | **TRANCHÉ PAR LE CRÉATEUR : « Rien de plus. »** On garde ×1, ×2, ×3 et ×5 | Fait |
 | 24 | Que devient l'ancien meuble quand on le remplace ? | **TRANCHÉ PAR LE CRÉATEUR :** le joueur choisit de le démonter ou de le déplacer ailleurs | Fait : partie 7 |
-| 25 | La règle des trois niveaux vaut-elle aussi pour les murs, sols, toits et objets du dehors ? | A. Oui, une seule règle pour tout · B. Non, seulement les meubles ; le reste se voit toujours | **A** : plus simple à retenir |
+| 25 | La règle des trois niveaux vaut-elle aussi pour les murs, sols, toits et objets du dehors ? | **TRANCHÉ PAR LE CRÉATEUR : « oui pour tous »** | Fait : partie 6 |
 
 ---
 
