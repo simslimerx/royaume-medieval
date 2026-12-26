@@ -91,4 +91,11 @@
 90. Meubles « royaux » : renommés (grand cabinet, grand trésor) ; le trône attend.
 91. Catalogue : dans le jeu, trié par niveau.
 92. Atelier : on le garde.
-93 à 96 (couleurs et blason, petite carte, voisins, taille du pays) : pas de réponse — à reposer.
+93. Couleurs et blason : des couleurs d'abord, un blason plus tard.
+94. Petite carte : comme aujourd'hui.
+95. Autres villages : oui, au loin, par lettres et visiteurs.
+96. Taille du pays : des pays plus grands plus tard.
+97. Dettes : autant qu'on veut, avec le risque (le prêteur peut saisir des meubles ou des terres).
+98. Soif : on boit à un puits, à une rivière, ou avec une outre.
+99. Maîtrise : le personnage peut devenir maître de TOUS les métiers, avec le temps.
+100. Le chapitre 4 commence par les trente niveaux et les rangs.
