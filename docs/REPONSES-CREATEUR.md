@@ -187,3 +187,6 @@
 - Les 60 tenues déjà dessinées servent de spécialités visibles.
 - Santé : repos, herbes, puis un soigneur.
 - Naissances : annoncées, sans risque.
+- CORRECTION : « laisse tomber les métiers larges ». On garde les 33 métiers précis existants et l'on ajoute ceux qui manquent. Acceptés, chacun à son chapitre : chasseur, soigneur, charretier, aubergiste, banquier, ménestrel, maître d'école, curé, garde, veneur, fauconnier, prévôt, intendant, armurier, héraut. Proposés en plus par Fable, à valider : cuisinier, couvreur, charbonnier, chaufournier, tuilier-briquetier, terrassier ; maréchal-ferrant, charron, bourrelier-sellier ; boucher, fromager, saunier, tonnelier ; cordonnier, cordier, fileuse ; herboriste, sage-femme, barbier ; boutiquier, colporteur, puisatier, berger.
+- Spécialité : on devient spécialiste par ce qu'on fait le plus.
+- Le personnage du joueur prend le TABLIER du métier qu'il exerce.
