@@ -358,7 +358,7 @@ Contre une bête dangereuse, la meute aide, mais il faut aussi un épieu.
 - **Où ?** Dans les bois et en lisière ; au bord de l'eau pour le canard ; loin des maisons pour le loup et l'ours, qui n'approchent jamais du village.
 - **Quand ?** Mieux à l'aube et au crépuscule. **Repos au printemps**, quand naissent les petits. Cerf en été et en automne ; sanglier et loup en automne et en hiver ; le reste de l'été à l'hiver. Les collets, eux, restent permis toute l'année, comme aujourd'hui.
 - **Comment ?** On touche la bête ou la lisière, et le menu montre « Chasser » avec l'équipement qui servira. S'il manque quelque chose, une phrase le dit : « Il te faut un épieu. » Une chasse dure de deux heures à une demi-journée, et peut ne rien donner.
-- **Le risque.** Seulement avec le sanglier, le loup et l'ours, et toujours annoncé avant de partir. Un chasseur seul ou mal équipé peut revenir **blessé** : il se repose quelques jours et travaille moins. **Personne n'en meurt**, et rien de sanglant ne se voit : la bête disparaît dans les fourrés, et l'on revient avec sa charge.
+- **Le risque : décidé par le créateur**, des bêtes dangereuses, sans rien de sanglant. Seuls le sanglier, le loup et l'ours peuvent blesser, et le jeu l'annonce toujours avant de partir. Un chasseur **blessé** se repose quelques jours et travaille moins. **Personne n'en meurt.** Un bon équipement (épieu d'acier) et des compagnons rendent la blessure rare ; seul et mal équipé, elle devient probable. À l'écran, la bête disparaît dans les fourrés, et l'on revient avec ou sans sa charge.
 - **Le gibier s'épuise et revient**, comme ce que l'on ramasse. Une réserve pour tout le pays borne les prises, comme pour les collets : par exemple un chevreuil tous les douze jours, un cerf ou un sanglier par saison, un ours par an.
 - **Le plafond :** la chasse ne nourrit **jamais plus d'un quart** de la maisonnée. Les champs restent la base.
 - **Les produits :** la viande va au rôti, au ragoût, à la tourte et au festin, ou au saloir et au fumoir ; les peaux au tanneur, pour les vêtements et les meubles ; les plumes aux édredons et aux flèches. Les **fourrures** (ressource à créer) feraient capes, couvertures et cadeaux.
@@ -819,10 +819,7 @@ De 915 500 à 2 135 500 pièces, il y a **1 220 000 pièces d'un coup** : plus q
 6. **Des jalons à mi-niveau** : au quart, à la moitié et aux trois quarts, une visite, un cadeau ou une petite fête. Six à huit ans sans aucune annonce, c'est trop.
 7. **Les générations** : un mariage, une naissance, un héritier, une page de plus à l'histoire de la famille.
 
-**À proposer, le créateur décidera :**
-
-- **Une vitesse ×10** quand tout va bien : 273 ans tiendraient en 174 h. Il faut d'abord mesurer si un téléphone suit avec un village plein.
-- **« Passer la saison »** : le temps file jusqu'à la saison suivante, puis une page raconte ce qui s'est passé. Le jeu s'arrête de lui-même dès qu'une décision, un danger ou une visite se présente. Pas possible si les réserves sont trop basses ou si une alerte est ouverte.
+**La vitesse du temps ne change pas :** ×1, ×2, ×3 et ×5. La question d'aller plus vite a été posée au créateur, et tranchée : « Rien de plus. »
 
 ### Le personnage vieillit : la succession (à décider au chapitre 4)
 
@@ -1001,6 +998,15 @@ La règle du cahier des charges ne change pas. L'**avoir total** ouvre les choix
 
 > Exemple : avec 75 500 pièces d'avoir, on est **Maître artisan** (niveau 13). Si 1 800 pièces seulement sont dans la maison et le reste en terres et au coffre, la maison est encore au niveau 11. À 2 700 pièces, elle est au niveau 13 elle aussi.
 
+### Améliorer ou remplacer un meuble
+
+Pour enrichir sa maison, le joueur peut **améliorer** un meuble (sa finition suivante) ou le **remplacer** par un plus riche. **Décision du créateur : quand on remplace, on choisit ce que devient l'ancien.**
+
+- **Le démonter.** Il rend la moitié de ses matériaux, comme tout ce que l'on démolit dans le jeu. Le travail est perdu, et l'avoir total baisse d'autant.
+- **Le déplacer ailleurs** : dans une autre pièce, une autre maison, ou rangé sous un toit. Il garde toute sa valeur et compte toujours dans l'avoir.
+
+Le petit menu pose la question au moment du remplacement, avec ce que chaque choix rapporte. Un feu bâti sur place (foyer, âtre, four, cheminée) ne se déplace pas : on ne peut que le démonter.
+
 ### Peut-on redescendre ?
 
 - **Un niveau, oui, mais lentement et sans surprise.** L'avoir total peut baisser tout seul : le grain se mange ou se gâte, les outils s'usent, les toits vieillissent, l'hiver vide les réserves. Pour que le niveau ne change pas d'une semaine à l'autre :
@@ -1090,7 +1096,7 @@ Aujourd'hui, le calcul compte déjà la maison de la caravane, son lit et les 30
 4. **Le haut de l'échelle n'existe pas encore.** À partir du niveau 20, presque tout ce qui fait l'avoir est à créer : bourg, donjon, château, vassaux, salle du trésor. Montrer ces niveaux avant de les avoir bâtis serait promettre du vide.
 5. **Des gains supposés.** À partir du rang 2, les durées reposent sur des revenus qui n'existent pas encore.
 6. **L'ennui entre deux niveaux.** Un niveau dure 13 à 17 heures à ×3. Les petits buts, les jalons, les fêtes et les événements ne sont pas un luxe : sans eux, ce rythme lasse.
-7. **Le château arrive très tard, et c'est voulu.** Attention tout de même : quand la question a été posée, elle parlait d'environ 125 heures à ×3. Avec les revenus inchangés, on ne fortifie qu'après **114 ans de jeu, soit 243 heures à ×3** et 146 à ×5. Le bourg, la maison et la famille doivent suffire au plaisir jusque-là.
+7. **Le château arrive très tard, et c'est voulu.** On ne fortifie qu'après **114 ans de jeu, soit 243 heures à ×3** et 146 à ×5. Le créateur l'a confirmé : c'est la récompense de fin. Le bourg, la maison et la famille doivent suffire au plaisir jusque-là.
 8. **La succession devient obligatoire dès le chapitre 4**, et touche à tout : besoins, métiers, maison, sauvegarde, dessins d'enfants et de vieillards.
 9. **Les seuils doivent être fixés avant de les montrer** : les relever ensuite ferait redescendre tout le monde.
 10. **Le prix de la terre est provisoire**, et le petit pays n'a que 40 000 m² en tout.
@@ -1108,6 +1114,8 @@ Aujourd'hui, le calcul compte déjà la maison de la caravane, son lit et les 30
 
 ## 9. Questions pour le créateur
 
+Celles qui portent « TRANCHÉ » ou « REPORTÉ » n'attendent plus de réponse ; elles restent ici pour mémoire.
+
 | N° | Question | Choix | Recommandation |
 |---:|---|---|---|
 | 1 | La découpe des rangs ? | A. Six rangs de cinq · B. Trois rangs de dix · C. Cinq rangs de six, sans les gens de métier | **A** |
@@ -1122,17 +1130,18 @@ Aujourd'hui, le calcul compte déjà la maison de la caravane, son lit et les 30
 | 10 | La limite de terre par rang ? | A. Une limite, large · B. Pas de limite, mais plus cher au-delà · C. Rien | **A**, sans toucher aux terres déjà acquises |
 | 11 | Le roi ? | A. À part, au bout du chapitre 7 · B. Au bout du chapitre 6, comme écrit aujourd'hui dans `CHAPITRES.md` | **A** |
 | 12 | Les revenus montent-ils avec les seuils ? | **TRANCHÉ PAR LE CRÉATEUR : non, les revenus restent** (273 ans, 582 h à ×3) | Fait |
-| 13 | Le donjon et le château, si tard ? | **TRANCHÉ PAR LE CRÉATEUR : oui**, c'est la récompense de fin | Fait. À noter : 243 h à ×3 maintenant, et non 125 |
+| 13 | Le donjon et le château, si tard ? | **TRANCHÉ PAR LE CRÉATEUR : oui**, c'est la récompense de fin (114 ans, 243 h à ×3) | Fait |
 | 14 | Les fiefs des vassaux comptent-ils dans l'avoir ? | A. Oui, pour moitié · B. Non | **A** : sans eux, le niveau 30 demanderait près de deux millions en or |
 | 15 | Ce que l'on apporte compte-t-il ? | **TRANCHÉ PAR LE CRÉATEUR : oui.** Les seuils partent de 7 500 | Fait |
 | 16 | Les terres reçues par lettre ? | A. Comptées peu à peu, en quatre ans · B. Comptées d'un coup | **A** : d'un coup, la première lettre ferait sauter deux niveaux |
 | 17 | Le terrain de départ ? | A. Le même forfait partout (3,90 pièces le m²) · B. Son vrai prix, différent selon le pays | **A** : tout le monde part du même point |
 | 18 | Y a-t-il de la chasse ? | **TRANCHÉ PAR LE CRÉATEUR : oui**, selon l'équipement et la bête | Fait : partie 2 bis |
 | 19 | Qui peut chasser les grandes bêtes ? | A. Qui a l'équipement, à tout rang · B. Avant le rang 5, il faut en plus une lettre du suzerain | **A** : plus simple, et fidèle à ta phrase |
-| 20 | Des bêtes dangereuses ? | A. Oui : sanglier, loup, ours ; on peut être blessé, jamais tué · B. Aucune blessure, la chasse échoue seulement · C. Ni loup ni ours | **A** |
+| 20 | Des bêtes dangereuses ? | **TRANCHÉ PAR LE CRÉATEUR : oui**, sanglier, loup et ours peuvent blesser, sans rien de sanglant | Fait : partie 2 bis |
 | 21 | À quels niveaux les étages ? | A. Grenier au 14, premier étage au 15, cave au 16, deuxième au 21, troisième au 25 · B. Plus tôt, dès le rang 2 | **A** : les étages sont prévus au chapitre 5 |
 | 22 | Le personnage vieillit : que fait-on ? | **REPORTÉ AU CHAPITRE 4** par le créateur, avec ses détails | Ma proposition (partie 4) sert de point de départ |
-| 23 | Aller plus vite quand tout va bien ? | A. « Passer la saison », avec arrêt au moindre souci · B. Une vitesse ×10 · C. Les deux · D. Rien, ×5 suffit | **C**, avec A d'abord : à ce rythme, c'est presque nécessaire |
+| 23 | Aller plus vite quand tout va bien ? | **TRANCHÉ PAR LE CRÉATEUR : « Rien de plus. »** On garde ×1, ×2, ×3 et ×5 | Fait |
+| 24 | Que devient l'ancien meuble quand on le remplace ? | **TRANCHÉ PAR LE CRÉATEUR :** le joueur choisit de le démonter ou de le déplacer ailleurs | Fait : partie 7 |
 
 ---
 
@@ -1153,7 +1162,6 @@ Dans l'ordre, par petits morceaux. Réponds **oui**, **non** ou **plus tard** à
 | 7 ter | **La chasse, première partie** : fronde, filet, arc, chien, affût. *À écrire :* bêtes qui fuient, réservoir de gibier, menu « Chasser ». *À dessiner :* perdrix, faisan, chevreuil, les équipements, trois ou quatre poses | De la viande autrement, et une raison d'aller en forêt | Pêche et collets allumés | 4 | |
 | 8 | **Rang 3, Gens de métier** : chef-d'œuvre, premier atelier, apprentis, moulin et four | Fabriquer mieux, et du pain pour tous | 7 | 4 | |
 | 8 bis | **La chasse, seconde partie** : arc long, épieux, cor, meute. *À écrire :* battue à plusieurs, blessure et repos, fourrures. *À dessiner :* loup, ours, meute, quatre trophées | Le grand frisson, à plusieurs, et des trophées au mur | 7 ter | 5 | |
-| 8 ter | **« Passer la saison »**, avec arrêt au moindre souci | Des années calmes qui filent, sans rien manquer | 5 | 5 | |
 | 9 | **Rang 4, Bourgeoisie** : halle, marché et sa taxe, caravanes, église, conseil | Un vrai bourg, un jour de marché animé | 8, villes voisines | 5 | |
 | 10 | **Rang 5, Petite noblesse** : hommage, tour et donjon, justice, taille, fiefs et vassaux, mur du bourg, faucon | Le grand chantier du jeu, étape par étape | 9, étages | 6 | |
 | 11 | **Rang 6, Haute noblesse** : château, salle du trésor, foires, péages, redevances, cour et ses objets, chasse à courre | Tout un pays qui vit autour de lui | 10 | 7 | |
