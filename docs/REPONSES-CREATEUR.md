@@ -190,3 +190,25 @@
 - CORRECTION : « laisse tomber les métiers larges ». On garde les 33 métiers précis existants et l'on ajoute ceux qui manquent. Acceptés, chacun à son chapitre : chasseur, soigneur, charretier, aubergiste, banquier, ménestrel, maître d'école, curé, garde, veneur, fauconnier, prévôt, intendant, armurier, héraut. Proposés en plus par Fable et ACCEPTÉS (« chacun à son chapitre ») : cuisinier, couvreur, charbonnier, chaufournier, tuilier-briquetier, terrassier ; maréchal-ferrant, charron, bourrelier-sellier ; boucher, fromager, saunier, tonnelier ; cordonnier, cordier, fileuse ; herboriste, sage-femme, barbier ; boutiquier, colporteur, puisatier, berger.
 - Spécialité : on devient spécialiste par ce qu'on fait le plus.
 - Le personnage du joueur prend le TABLIER du métier qu'il exerce.
+
+## Vingt questions d'un coup (26 décembre)
+1. Lieu commun : tout ce qui est dans une zone « commune » que le joueur TRACE.
+2. Four ou moulin commun avant d'être noble : gratuit pour les familles, l'estime monte.
+3. Entretien d'un lieu commun : les familles qui s'en servent, à tour de rôle.
+4. Moulin ou four en panne : les familles se débrouillent moins bien, l'estime baisse doucement.
+5. Affaires de justice : une ou deux par an.
+6. Si on ne tranche pas : l'affaire s'arrange seule, moins bien, l'estime baisse un peu.
+7. Amendes : dans la bourse du joueur, une fois noble.
+8. Injustice voulue : possible, et la réputation en souffre.
+9. Nouveau chapitre dans une partie en cours : tout s'ajoute sans rien perdre — « on fait le maximum pour éviter d'avoir des impacts ».
+10. Dire « chapitre 4 » au joueur : sans objet (compris : le jeu grandit sans annoncer de numéro de chapitre).
+11. « Quoi de neuf » : seulement dans le Menu.
+12. Pas de bouton « Envoyer une remarque » : on continue par message.
+13. La nuit : les employés dorment, sauf s'il y a de la lumière et un travail urgent.
+14. Repos : un jour sur sept, plus les fêtes.
+15. Employé malheureux : il se plaint, travaille moins, puis s'en va.
+16. Repas : ensemble si une table est proche (meilleur pour l'entrain).
+17. Enfants des employés : ils vivent avec eux, grandissent, aident.
+18. Barre du haut : TOUTES les jauges toujours visibles.
+19. Alertes : une à la fois, la plus urgente, avec un compteur.
+20. Mode sombre : le joueur choisit lui-même, comme aujourd'hui.
