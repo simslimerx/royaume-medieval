@@ -28,7 +28,7 @@ const ROLES: Readonly<Partial<Record<IdMetier, Role>>> = {
   tailleur_pierre: 'tailleur_pierre', forgeron: 'forgeron', verrier: 'verrier', copiste: 'scribe', orfevre: 'orfevre',
 };
 const GESTES: Readonly<Record<GenreTravail, PoseDessin>> = {
-  abattre: 'bucheronner', arracher_souche: 'becher', enlever_rocher: 'piocher', deplacer_rocher: 'pousser', debroussailler: 'faucher', glaner: 'cueillir', pecher: 'pecher_ligne', poser_collet: 'cueillir', relever_collet: 'cueillir', reparer: 'marteler', prospecter: 'piocher', forger: 'marteler', creuser: 'piocher', creuser_terre: 'creuser_pelle', remblayer: 'becher', tailler: 'marteler', scier: 'scier', becher: 'becher', semer: 'semer', desherber: 'cueillir', recolter: 'faucher', cueillir: 'cueillir',
+  soigner: 'debout', abattre: 'bucheronner', arracher_souche: 'becher', enlever_rocher: 'piocher', deplacer_rocher: 'pousser', debroussailler: 'faucher', glaner: 'cueillir', pecher: 'pecher_ligne', poser_collet: 'cueillir', relever_collet: 'cueillir', reparer: 'marteler', prospecter: 'piocher', forger: 'marteler', creuser: 'piocher', creuser_terre: 'creuser_pelle', remblayer: 'becher', tailler: 'marteler', scier: 'scier', becher: 'becher', semer: 'semer', desherber: 'cueillir', recolter: 'faucher', cueillir: 'cueillir',
   ranger: 'debout', garnir_feu: 'debout', apporter_graines: 'debout', apporter_materiaux: 'debout', batir: 'marteler', poser: 'pousser', fabriquer_outil: 'scier', forger_outil: 'marteler', entretenir_outil: 'marteler', afficher: 'marteler', lire_avis: 'lire', cuisiner: 'cuisiner', arroser: 'puiser',
 };
 const OBJETS: Readonly<Partial<Record<IdRessource, Objet>>> = {

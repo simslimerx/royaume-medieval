@@ -57,6 +57,8 @@ export interface Activite {
   dit?: true;
   /** Ordre auquel cette occupation obéit. */
   ordre?: string;
+  /** La bête qu'il prend pour cela, et comment ; `quai` : où elle s'arrête quand la réserve est dans la maison, et mètres qui restent à bras. `non` : à pied, c'est décidé. */
+  attele?: { bete: string; avec: Mene['avec']; quai?: { x: number; y: number; portee: number; reste: number } } | 'non';
 }
 
 /**
@@ -183,6 +185,45 @@ export interface PosteTenu {
   /** Allées et venues déjà faites (`navette`). */
   tour?: number;
 }
+export type EspeceBete = 'ane' | 'cheval';
+export interface Mene {
+  bete: string;
+  avec: 'bat' | 'charrette' | 'araire' | 'selle';
+  /** Minutes qui restent pour monter en selle, ou pour mettre pied à terre (`descend`). */
+  geste?: number;
+  descend?: true;
+}
+/** L'âne de la caravane, ou un cheval. */
+export interface Bete {
+  id: string;
+  espece: EspeceBete;
+  nom: string;
+  x: number;
+  y: number;
+  angle: number;
+  /** 0..1, 1 au pire. */
+  faim: number;
+  fatigue: number;
+  /** Sa forme, 0..1, 1 au mieux. */
+  etat: number;
+  /** Où elle rentre ; `choisi` : c'est le joueur qui l'a dit. */
+  piquet: { x: number; y: number };
+  choisi?: true;
+  /** Celui qui la mène, ou qui vient la chercher. */
+  meneur?: string | undefined;
+  /** On a demandé qu'elle rentre à son piquet. */
+  demande?: true | undefined;
+}
+export interface Attelage {
+  readonly betes: readonly Bete[];
+  /** Où elle est : elle suit la bête, puis reste où on la laisse. */
+  readonly charrette?: { readonly x: number; readonly y: number; readonly angle: number };
+  readonly araire?: { readonly x: number; readonly y: number; readonly angle: number };
+  /** Ce que l'on fabrique, et heures faites. */
+  readonly ouvrage?: { readonly quoi: 'araire'; readonly fait: number } | undefined;
+  /** Faux : les bêtes restent à leur piquet. */
+  readonly seul?: boolean;
+}
 /** Quelqu'un en hauteur. */
 export interface Perche {
   ou: 'echelle' | 'toit' | 'echafaudage';
@@ -231,6 +272,10 @@ export interface Personne {
   poste?: PosteTenu;
   /** Il est monté : `x`, `y` restent au pied de l'échelle, le voici là-haut. */
   perche?: Perche;
+  /** La bête qu'il mène ou qu'il monte. */
+  mene?: Mene;
+  /** Le cheval vers lequel il marche, pour le monter. */
+  monture?: string;
   /** Minutes passées à attendre son tour devant une porte. */
   file?: number;
   /** Mètres parcourus (repart de zéro tous les mille) : pour que les jambes suivent le sol. */
@@ -586,7 +631,7 @@ export interface EndroitRamasse {
 }
 
 /** Travaux dont le joueur règle l'importance d'un coup. */
-export type GenreTravail = GenreTache | 'creuser_terre' | 'remblayer' | 'becher' | 'semer' | 'desherber' | 'recolter' | 'cueillir' | 'creuser' | 'tailler' | 'forger' | 'scier' | 'ranger' | 'garnir_feu' | 'apporter_graines' | 'apporter_materiaux' | 'batir' | 'poser' | 'fabriquer_outil' | 'forger_outil' | 'entretenir_outil' | 'afficher' | 'lire_avis' | 'cuisiner' | 'arroser';
+export type GenreTravail = 'soigner' | GenreTache | 'creuser_terre' | 'remblayer' | 'becher' | 'semer' | 'desherber' | 'recolter' | 'cueillir' | 'creuser' | 'tailler' | 'forger' | 'scier' | 'ranger' | 'garnir_feu' | 'apporter_graines' | 'apporter_materiaux' | 'batir' | 'poser' | 'fabriquer_outil' | 'forger_outil' | 'entretenir_outil' | 'afficher' | 'lire_avis' | 'cuisiner' | 'arroser';
 /** Pourquoi une ressource est entrée ou sortie : rien ne se crée ni ne disparaît autrement. */
 export type Cause = 'depart' | 'recolte' | 'fabrique' | 'rendu' | 'mange' | 'brule' | 'utilise' | 'use' | 'perdu' | 'vendu' | 'achete';
 
@@ -648,6 +693,10 @@ export interface Simulation {
   grace?: number;
   /** Pourquoi, pour chacun. */
   motifs?: Readonly<Record<string, Motif>>;
+  /** Le dernier tas remis à portée parce qu'un mur l'avait pris : on le dit une demi-journée. */
+  tasDegage?: { readonly pas: number; readonly x: number; readonly y: number };
+  /** Pour chaque chantier : où il en est, et depuis quand (pas) il en est là. */
+  avancees?: Readonly<Record<string, { readonly ou: string; readonly pas: number }>>;
   /** Absent : nulle part. */
   ramasses?: readonly EndroitRamasse[];
   pistes?: readonly PisteGens[];
@@ -689,6 +738,8 @@ export interface Simulation {
     /** Objets de prestige forgés, par identifiant de `PRESTIGE`. */
     readonly objets: Readonly<Record<string, number>>;
   };
+  /** RÉGLAGE (`activerAttelage`). Présent : l'âne et la charrette travaillent. */
+  attelage?: Attelage;
   /** La caravane du départ, et ce qu'on en a pris. Absente : ce pays n'en a pas reçu. */
   caravane?: Caravane;
   /** RÉGLAGE (`activerPeche`). Présent : on pêche à la ligne et l'on tend des collets. */

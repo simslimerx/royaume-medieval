@@ -3,7 +3,7 @@ import { type PlanMaison, contoursMonde, estAMoi, poserExterieur } from '../mode
 import { contient } from '../modele/geometrie';
 import { maisonsAutour } from '../modele/index-spatial';
 import type { Vec } from '../rendu/contrat';
-import { batiMaisonDe, estCouverte } from './bati';
+import { batiMaisonDe, estCouverte, estFait } from './bati';
 import { planDe } from './chantiers';
 import type { Caravane, MaisonMontee, Pieces } from './contrat';
 import { CARAVANE, EMPRISE, LOT, PIECES } from './donnees/caravane';
@@ -31,6 +31,15 @@ export const reste = (c: Caravane): Pieces => {
   r.lit = Math.max(0, r.lit - c.lits.length);
   return r;
 };
+/** Où reste la bâche avec ce qu'elle gardait, une fois la caravane devenue simple charrette. */
+export const LIBRE_CARAVANE = EMPRISE.decharge;
+/** Porte-t-elle encore des pièces promises à une maison, ou toute la maison, faute de toit monté ? Le reste, sans emploi, attendra à terre. */
+export function pasEncoreVide(etat: EtatJeu, sim: { caravane?: Caravane | undefined }): boolean {
+  const c = sim.caravane;
+  if (!c || !etat.exterieurs.some((e) => e.id === c.objetId) || Object.values(reste({ ...c, maisons: [], lits: [] })).every((q) => q < 0.05)) return false;
+  if (!etat.maisons.some((h) => estCouverte(etat, h))) return true;
+  return c.maisons.some((h) => Object.values(h.pris).reduce((n, q) => n + q, 0) - Object.values(h.montes).reduce((n, q) => n + q, 0) > 0.05) || c.lits.some((id) => !estFait(etat, id));
+}
 /** Combien de ce poste, sur les `q` qui manquent, sortira de la caravane. */
 export function couvert(etat: EtatJeu, maisonId: string, cle: string, q: number): number {
   const s = pieceDe(cle);

@@ -20,7 +20,7 @@ import { alertesTerre } from './terrassement';
 import { creuseDe, logementDe } from './roche';
 import { OU_TROUVER, OUTILS } from './donnees/chantiers';
 import { quantiteEnClair } from '../economie';
-import { devisChantier, maisonConseillee, manquePour } from './chantiers';
+import { chantiersArretes, devisChantier, maisonConseillee, manquePour } from './chantiers';
 import { DEBUT_HIVER, provisions } from './provisions';
 import { trouverOu } from './lieux';
 import { prochainPassage } from './commerce';
@@ -31,8 +31,9 @@ import { aDuFeu, aDuTravail, bloques, boisDeChauffage, joursDeNourriture, lire, 
 import { MINUTES_JOUR } from './monde';
 import { alertesNature, conseilFacile } from './nature';
 import { joursAvantGel, perduAuGel, pillages, resteAMurir, semable } from './champs';
+import { alertesBetes } from './attelage';
 import { alertesOutils } from './outils';
-import { nomCulture, nombreOutils, tousLesTravaux } from './travaux';
+import { nomCulture, nombreOutils, raisonBlocage, tousLesTravaux, travailDe } from './travaux';
 import { ID_JOUEUR } from './donnees/depart';
 import { enAttente } from './ordres';
 
@@ -242,9 +243,12 @@ export function alertes(recu: EtatJeu): Alerte[] {
     dites.add(raison);
     dit(`travail:${t.cle}`, t.genre === 'garnir_feu' ? 'grave' : t.genre === 'semer' || t.genre === 'glaner' ? 'info' : 'attention', raison, { ou: { x: t.x, y: t.y } });
   }
+  for (const c of vit ? chantiersArretes(m, (cle) => { const t = travailDe(m, cle); return t && raisonBlocage(m, t); }) : []) dit(`arret:${c.id}`, 'attention', c.phrase, { ou: { x: c.x, y: c.y } });
+  const { tasDegage } = m.sim;
+  if (tasDegage && m.sim.pas - tasDegage.pas < MINUTES_JOUR / 2) dit('tas_degage', 'info', 'Un tas s’était trouvé pris sous un mur : le voilà remis à côté, à portée de main.', { ou: { x: tasDegage.x, y: tasDegage.y } });
   if (!aDuTravail(m) && !m.sim.personnes.some((p) => p.activite.halte || p.activite.genre === 'se_deplacer')) dit('oisif', 'info', 'Il n’y a rien à faire : tiens le doigt sur un arbre à couper, trace un champ à semer, ou fauche des herbes hautes.');
 
   const rang = { grave: 0, attention: 1, info: 2 };
-  res.push(...alertesNature(m));
+  res.push(...alertesNature(m), ...alertesBetes(m));
   return res.sort((a, b) => rang[a.niveau] - rang[b.niveau]);
 }

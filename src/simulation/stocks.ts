@@ -13,6 +13,7 @@ import { logementDe } from './roche';
 import { CARAVANE } from './donnees/caravane';
 import { AVEC_ARTICLE, FRAGILES, NOURRITURE, POIDS, RESERVES_ARTICLE, SAC } from './donnees/ressources';
 import { CHARGES_PAR_TAS, PERTE_AU_SOL, TAS } from './donnees/travaux';
+import { placeDuTas, surUnOuvrage } from './tas';
 import { type Monde, RIEN, changer, entrees, estVide, grille, nouvelId, noter, quantite, remplacer, retirer, total } from './monde';
 
 /** Les stocks : réserves posées, bois près du feu, tas à terre. */
@@ -88,6 +89,9 @@ const placeSurTas = (s: Stock, r: IdRessource): number => Math.max(0, (CHARGES_P
 const tenir = (q: number, place: number): number => Math.min(q, Number.isInteger(q) ? Math.floor(place + 1e-9) : place);
 /** Pose à terre. Un tas plein n'en prend plus : la suite va au tas voisin, ou en commence un juste à côté. Rien ne se perd. */
 export function poserASol(m: Monde, r: IdRessource, q: number, x: number, y: number): void {
+  if (q <= RIEN) return;
+  // Jamais là où un mur va se lever, ni dans une maison en chantier : on ne pourrait plus le reprendre.
+  ({ x, y } = placeDuTas(m, { x, y }));
   let reste = q;
   while (reste > RIEN) {
     const tas = m.sim.stocks.filter((s) => s.genre === 'sol' && !s.baluchon).map((s) => ({ s, d: Math.hypot(s.x - x, s.y - y) })).filter((t) => t.d < TAS.loin).sort((a, b) => a.d - b.d);
@@ -112,7 +116,7 @@ function placeDeTas(m: Monde, x: number, y: number): { x: number; y: number } | 
     for (let i = 0; i < 16; i++) {
       const a = ((i % 4) * Math.PI) / 2 + (Math.floor(i / 4) * Math.PI) / 8;
       const p = { x: x + Math.cos(a) * r, y: y + Math.sin(a) * r };
-      if (!coutEn(g, p) || coince(g, p, 0.6) || !voieLibre(g, { x, y }, p) || m.sim.stocks.some((s) => Math.hypot(s.x - p.x, s.y - p.y) < TAS.ecart - 1e-6)) continue;
+      if (!coutEn(g, p) || coince(g, p, 0.6) || !voieLibre(g, { x, y }, p) || surUnOuvrage(m.etat, p) || m.sim.stocks.some((s) => Math.hypot(s.x - p.x, s.y - p.y) < TAS.ecart - 1e-6)) continue;
       if (coutMarche(m.etat, p) === null) return p;
       chemin ??= p;
     }

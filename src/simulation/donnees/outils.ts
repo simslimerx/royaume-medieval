@@ -108,8 +108,8 @@ export const OBJETS_A_PART = {
   ligne_peche: { nom: 'Ligne de pêche', sert: 'Pêcher au bord de l’eau.', morceau: 'peche', facon: 'Il la fait lui-même : une branche et un brin d’osier.' },
   collet: { nom: 'Collet', sert: 'Prendre lapins et lièvres.', morceau: 'peche', facon: 'Il en fait deux avec un fagot d’osier.' },
   seau: { nom: 'Seau', sert: 'Arroser les champs.', morceau: 'cuisine', facon: 'Il est dans ton baluchon et ne s’use pas.' },
-  araire: { nom: 'Araire', sert: 'Labourer avec l’âne ou le cheval.', morceau: 'plus_tard', facon: 'Du bois, et un soc de fer.', recette: { materiaux: { bois: 6, fer: 1 }, jours: 2, metier: 'charpentier' } },
-  selle: { nom: 'Selle', sert: 'Monter à cheval, ou bâter l’âne.', morceau: 'plus_tard', facon: 'Du cuir et du bois.', recette: { materiaux: { cuir: 3, bois: 1 }, jours: 2, metier: 'tanneur' } },
-  harnais: { nom: 'Harnais', sert: 'Atteler l’âne ou le cheval à la charrette ou à l’araire.', morceau: 'plus_tard', facon: 'Du cuir et un peu de fer.', recette: { materiaux: { cuir: 2, fer: 1 }, jours: 1.5, metier: 'tanneur' } },
-} as const satisfies Record<string, { nom: string; sert: string; morceau: 'peche' | 'cuisine' | 'plus_tard'; facon: string; recette?: Recette }>;
+  araire: { nom: 'Araire', sert: 'Labourer avec l’âne ou le cheval.', morceau: 'attelage', facon: 'Il le fait lui-même : six bûches et une journée.' },
+  selle: { nom: 'Selle', sert: 'Monter à cheval.', morceau: 'attelage', facon: 'Elle vient avec le cheval.' },
+  harnais: { nom: 'Harnais', sert: 'Atteler l’âne ou le cheval à la charrette ou à l’araire.', morceau: 'attelage', facon: 'L’âne de la caravane a le sien, le cheval aussi.' },
+} as const satisfies Record<string, { nom: string; sert: string; morceau: 'peche' | 'cuisine' | 'attelage'; facon: string; recette?: Recette }>;
 export type IdObjetAPart = keyof typeof OBJETS_A_PART;

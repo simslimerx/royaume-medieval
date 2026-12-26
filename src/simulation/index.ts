@@ -58,6 +58,8 @@ export { CHARGES_PAR_TAS, CULTURES, EPOUVANTAIL, GLANAGE, TRAVAUX } from './donn
 // Les lectures de l'écran : gardées, elles ne lèvent jamais d'exception (`lectures.ts`).
 export { alternatives, caravane, devisOuvrage, devisTrace, aFaireDans, aRamasserAuPied, actionsRoche, actionsSur, alertes, avantHiver, babillard, bientotDemolis, casesProtegees, champs, champsSous, chantierDe, chantiers, devisChantier, disponible, etapeMaison, faisable, fauchee, feuilles, feux, filons, gens, inventaire, joursDeNourriture, lecturesSeveres, legendes, offresFinition, lettres, lireCommerce, manqueEnTout, marquesAuSol, nourritureApres, ouvrageDuJoueur, ouvragesDe, pillages, prixDuMeuble, quantiteDe, reserveDeMeubles, roche, solsDehors, stocks, tachesMarquees, traces, troncons, vivres } from './lectures';
 export type { AvantHiver } from './avant-hiver';
+export { type DemandeBete, type VueAttelage, type VueBete, acheterCheval, activerAttelage, fabriquerEquipement, placerPiquet, reglerAttelage } from './attelage';
+export { attelage, demandesBete } from './lectures';
 export type { Provisions } from './provisions';
 export type { VueCaravane } from './caravane';
 export { recevoirCaravane } from './caravane';

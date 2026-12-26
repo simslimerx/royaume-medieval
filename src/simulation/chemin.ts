@@ -72,6 +72,8 @@ export interface Facons {
   enjambe?: boolean;
   /** La glace vient de céder : qui est sur la rivière finit de la traverser. Sans gel, c'est qu'on lui a retiré son pont. */
   degel?: boolean;
+  /** Une charrette, ou un cavalier : ni bois, ni glace. Les chemins qui traversent un bois passent. */
+  train?: 'roues' | 'selle';
 }
 
 let taille = 0;
@@ -190,7 +192,7 @@ export function* chercherParTranches(g: Grille, depart: Vec, but: But, passe: (p
     souvenirsDe = { carte: g.carte, ponts: g.ponts, sauvages };
   }
   const n = quart(neige);
-  const cle = `${depart.x},${depart.y},${but.x},${but.y},${but.portee},${n},${max},${facons.gues ? 'g' : ''}${facons.enjambe ? 'e' : ''}${but.cases ? `,${but.cases.join()}` : ''}`;
+  const cle = `${depart.x},${depart.y},${but.x},${but.y},${but.portee},${n},${max},${facons.gues ? 'g' : ''}${facons.enjambe ? 'e' : ''}${facons.train ?? ''}${but.cases ? `,${but.cases.join()}` : ''}`;
   const connu = souvenirs.get(cle);
   if (connu && connu.tuiles.every(([k, t]) => memeTuile(g, k, t)) && connu.portes.every(([p, oui]) => passe(p) === oui)) {
     // Le même travail que la première fois : s'en souvenir ne le fait pas partir plus tôt.
@@ -219,7 +221,7 @@ export function* chercherParTranches(g: Grille, depart: Vec, but: But, passe: (p
   return trajet;
 }
 
-function* explorer(g: Grille, depart: Vec, but: But, passe: (porte: Porte) => boolean, neige: number, { gues = false, enjambe = false }: Facons, max: number): ParTranches<Trajet> {
+function* explorer(g: Grille, depart: Vec, but: But, passe: (porte: Porte) => boolean, neige: number, { gues = false, enjambe = false, train }: Facons, max: number): ParTranches<Trajet> {
   const { cote } = g;
   // Les cases d'arrivée : assez près, et sans mur entre elles et le but.
   const buts = new Set<number>(but.cases);
@@ -253,7 +255,8 @@ function* explorer(g: Grille, depart: Vec, but: But, passe: (porte: Porte) => bo
   if (sortie.clos) return { points: null, cases: tour.cases + sortie.cases, motif: estClos(g, premiers, AUCUN, tousPassent, buts).clos ? 'enferme' : 'barree' };
 
   /** Coût d'une case avec la neige du moment. */
-  const peine = (c: number): number => (neige && c ? c * (1 + neige * (c <= MARCHE.pave ? RALENTI_NEIGE.route : RALENTI_NEIGE.herbe)) : c);
+  const barre = (c: number): boolean => !!train && (Math.abs(c - MARCHE.foret) < 0.03 || Math.abs(c - MARCHE.glace) < 0.03);
+  const peine = (c: number): number => (barre(c) ? Infinity : neige && c ? c * (1 + neige * (c <= MARCHE.pave ? RALENTI_NEIGE.route : RALENTI_NEIGE.herbe)) : c);
   preparer(cote * cote);
   clesTas.length = valsTas.length = 0;
   const liens = liensDe(g);
@@ -297,14 +300,14 @@ function* explorer(g: Grille, depart: Vec, but: But, passe: (porte: Porte) => bo
     const y = (k - x) / cote;
     const loinDuBut = Math.hypot(x + 0.5 - but.x, y + 0.5 - but.y);
     if (loinDuBut < ecart) [proche, ecart] = [k, loinDuBut];
-    const ici = peine(coutCase(g, x, y));
+    const ici = Math.min(peine(coutCase(g, x, y)), 3);
     const genes = pasDepuis(g, x, y);
     for (let d = 0; d < 8; d++) {
       const [dx, dy, l] = PAS[d]!;
       const u = x + dx;
       const v = y + dy;
       const cout = peine(coutCase(g, u, v));
-      if (!cout) continue;
+      if (!cout || cout === Infinity) continue;
       const vers = v * cote + u;
       if (finies[vers] === numero) continue;
       // Pas de diagonale au ras d'un coin infranchissable.

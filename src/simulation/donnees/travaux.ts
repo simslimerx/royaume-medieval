@@ -40,6 +40,7 @@ export const TRAVAUX: Readonly<Record<GenreTravail, { nom: string; fait: string;
   apporter_materiaux: { nom: 'Porter au chantier', fait: 'porte des matériaux au chantier', metier: 'paysan', ensemble: 3, outil: false, utilite: 2.8 },
   // Le vrai métier est celui de la recette.
   batir: { nom: 'Bâtir et fabriquer', fait: 'travaille à un ouvrage', metier: 'charpentier', ensemble: 4, outil: true, utilite: 3.2 },
+  soigner: { nom: 'S’occuper des bêtes', fait: 's’occupe des bêtes', metier: 'eleveur', ensemble: 1, outil: false, utilite: 2.2 },
   poser: { nom: 'Mettre un meuble en place', fait: 'met un meuble en place', metier: 'paysan', ensemble: 1, outil: false, utilite: 2 },
   fabriquer_outil: { nom: 'Tailler un outil de bois', fait: 'taille un outil de bois', metier: 'paysan', ensemble: 1, outil: false, utilite: 3 },
   // Avec `activerOutils` seulement.

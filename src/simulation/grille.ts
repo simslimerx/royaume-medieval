@@ -839,6 +839,9 @@ function tourDe(g: Grille, depart: number): ReadonlySet<number> | null {
   return vues;
 }
 
+/** La même chose, pour un tas : le lieu clos où il se trouve ; null : on en sort. */
+export const enclosDe = (g: Grille, k: number): ReadonlySet<number> | null => tourDe(g, k);
+
 /** Les cases tout autour d'une chose posée à cet endroit (puits, banc, meuble, tronc) : là où se tenir pour s'en servir. Vide s'il n'y a rien. */
 export function autourDeLaChose(g: Grille, p: Vec): number[] {
   if (!dedans(g, Math.floor(p.x), Math.floor(p.y))) return [];

@@ -1,7 +1,7 @@
 import { DUREE_JOUR_S, type EtatJeu } from '../jeu/contrat';
 import { ALLURES, auMatin } from '../modele/horloge';
 import { accorderPlantations, pousser } from './champs';
-import { accorderChantiers, enSuspens } from './chantiers';
+import { accorderChantiers, enSuspens, noterAvancees } from './chantiers';
 import { BUDGET_PAS } from './chemin';
 import { tenirCuisine } from './cuisine';
 import { conserver } from './rangement';
@@ -15,7 +15,9 @@ import { envoyerMessager } from './visites';
 import { degager, vivre } from './gens';
 import { MINUTES_JOUR, type Monde, fermer, ouvrir, situer } from './monde';
 import { accorderStocks, gater } from './stocks';
+import { degagerLesTas } from './tas';
 import { oublierHorsSaison, regarnir, repousser } from './travaux';
+import { soigner } from './attelage';
 import { accorderRoche } from './montagne';
 import { couler } from './terrassement';
 import { passerNature } from './nature';
@@ -45,6 +47,7 @@ export function accorder(m: Monde, demolir = false): void {
     accorderChantiers(m, demolir);
   }
   accorderStocks(m);
+  degagerLesTas(m);
   accorderPlantations(m);
   accorderAvis(m);
   accorderOutils(m);
@@ -72,8 +75,10 @@ function unPas(m: Monde): void {
   vieillirPistes(m);
   regarnir(m);
   oublierHorsSaison(m);
+  soigner(m);
   passerNature(m);
   if (!m.sim.seulement) {
+    noterAvancees(m);
     envoyerMessager(m);
     if (m.sim.visiteurs) {
       accueillir(m);

@@ -12,11 +12,14 @@ import type { Personne, Simulation } from './contrat';
 import { HABILETES_DEPART, ID_JOUEUR, NOM_JOUEUR } from './donnees/depart';
 import { HALTE_ORDRE } from './donnees/vocations';
 import { avancee, degager, marcher, nouvellePersonne, tenirPorte } from './gens';
+import { aSaMonture, cheminMonte, descendre, detacher, enSelle, oublierMonture } from './attelage';
+import { ATTELAGE } from './donnees/attelage';
 import { enjamberDroit } from './enjamber';
 import { type Grille, auSecSelonCarte, autourDeLaChose, caseVisible, coince, coutCase, encombree, grilleDe, liensDe, lireLeSol, peutEtreRelie, placeLibre, pointCase } from './grille';
 import { type Monde, fermer, grille, ouvrir, saisonLe, vue } from './monde';
 import { vieillirPistes } from './pistes';
 import { portes } from './portes';
+import { degagerLesTas } from './tas';
 
 /**
  * Le premier morceau du chapitre 3 : « ton personnage sur la carte ». Il se tient sur ses terres et va où l'on touche. Rien d'autre ne
@@ -197,6 +200,7 @@ export function placerJoueur(etat: EtatJeu, options: { nom?: string } = {}): Res
     const m = ouvrir(etat);
     // Ses meubles dans la roche, que le modèle a écartés en relisant la partie.
     if (etat.simulation.montagne?.aRendre) accorderRoche(m);
+    degagerLesTas(m);
     degager(m);
     const { simulation, meubles } = fermer(m);
     return { ok: true, etat: simulation === etat.simulation ? etat : { ...etat, meubles, simulation: simulation! } };
@@ -256,18 +260,31 @@ function direLaGlace(m: Monde, p: Vec, but: Vec, plan: Plan): AvisGlace | null {
 }
 /** `p` prend le chemin de `but`, ou continue de le chercher. */
 function envoyer(m: Monde, p: Personne, but: Vec, reste: number, minutes = 0): { p: Personne; plan: Plan | null } {
+  if (p.monture !== undefined) p = oublierMonture(m, p);
+  if (p.mene && p.mene.avec !== 'selle') p = detacher(m, p);
   const trouve = chercherPlan(m, p, but, minutes);
   const deja = p.activite.genre === 'se_deplacer' && !!p.activite.dit && p.activite.lieu?.x === but.x && p.activite.lieu.y === but.y;
   const glace = trouve && direLaGlace(m, p, but, trouve);
   // Une seule fois par trajet, même s'il doit chercher un autre chemin en route.
   const plan = trouve && glace ? { ...trouve, dire: deja ? undefined : glace } : trouve;
   const dit = deja || !!glace;
+  // Pour un long trajet, il monte le cheval qui l'attend tout près ; en selle, il y va par où un cheval passe.
+  const fin = plan?.points[plan.points.length - 1];
+  let points = plan?.points ?? [];
+  if (fin && m.sim.attelage && !plan!.enjambe) {
+    const vers = { x: fin.x, y: fin.y, portee: PORTEE };
+    const monte = p.mene ? cheminMonte(m, p, vers) : null;
+    const a = p.mene ? null : longueurChemin(p, points) >= ATTELAGE.trajet ? enSelle(m, p, vers) : null;
+    if (monte) points = monte;
+    else if (p.mene) p = detacher(m, p);
+    else if (a) [p, points] = [a, a.chemin as Vec[]];
+  }
   const { enjambe: _enjambe, refus: _refus, file: _file, cherche: _cherche, ...libre } = p;
   const part = !plan || plan.points.length > 0;
   return {
     plan,
     p: {
-      ...libre, chemin: plan?.points ?? [], ...(!plan && { cherche: minutes }), ...(plan?.enjambe && { enjambe: true as const }),
+      ...libre, chemin: points, ...(!plan && { cherche: minutes }), ...(plan?.enjambe && { enjambe: true as const }),
       activite: part ? { genre: 'se_deplacer', etape: 'aller', lieu: { x: but.x, y: but.y, portee: PORTEE }, reste, ...(dit && { dit: true as const }) } : { genre: 'oisif', etape: 'faire' },
     },
   };
@@ -315,7 +332,8 @@ export function sousLesYeux(etat: EtatJeu, m: Monde, p: Personne): Personne {
 /** Là où il va, tant qu'il marche : pour une petite marque au sol. */
 export function destination(etat: EtatJeu): Vec | null {
   const p = etat.simulation?.personnes[joueurDe(etat.simulation)];
-  return p?.chemin[p.chemin.length - 1] ?? null;
+  // En selle, ou vers sa monture, son chemin s'arrête avant le but.
+  return p?.chemin.length ? ((p.monture !== undefined || p.mene) && p.activite.lieu ? { x: p.activite.lieu.x, y: p.activite.lieu.y } : p.chemin[p.chemin.length - 1]!) : null;
 }
 /** Ce qui l'a arrêté ou détourné en route, à dire une seule fois : `cle` change à chaque nouvel avis. */
 export function avisJoueur(etat: EtatJeu): { cle: string; phrase: string; ou: Vec } | null {
@@ -338,6 +356,9 @@ export function avancerPromenade(m: Monde, q: Personne): Personne {
   if (p.chemin.length) p = marcher(m, p);
   else if (p.entame !== undefined) p = sansEntame(p);
   if (genre === 'se_deplacer' && lieu && !p.chemin.length) {
+    if (p.monture !== undefined) return aSaMonture(m, p);
+    if (p.mene?.avec === 'selle' && q.chemin.length && Math.hypot(q.chemin.at(-1)!.x - p.x, q.chemin.at(-1)!.y - p.y) < 0.05) return descendre(p);
+    if (m.sim.attelage && !q.chemin.length && !p.mene && p.cherche === undefined && Math.hypot(lieu.x - p.x, lieu.y - p.y) < 1.6) return arrive(m, p);
     const fin = q.chemin[q.chemin.length - 1];
     if (fin && Math.hypot(fin.x - p.x, fin.y - p.y) < 0.05) p = arrive(m, p);
     else {

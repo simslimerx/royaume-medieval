@@ -16,6 +16,9 @@ import { MEUBLES } from '../donnees/meubles';
 import { quantiteEnClair } from '../economie';
 import { auMetre, manquePour, attenteDePose, faisable, obstacleDe, planchesParSciage, besoinDe, heuresPossibles, materiauxAttendus, nomMetier, phaseEntamee, ouvrerChantier, posteDeTravail, saitFaire } from './chantiers';
 import { alternatives } from './alternatives';
+import { tasAtteignable } from './tas';
+import { EQUIPEMENTS } from './donnees/attelage';
+import { aRamener, beteDe, ecrireAttelage } from './attelage';
 import { blocageTerre, ouvrerTerre, travailTerre, travauxTerre } from './terrassement';
 import { NOMS_SIMPLES } from './donnees/chantiers';
 import { HEURES_AVANCE, OUVRAGES, OU_TROUVER, OUTILS, SCIAGE } from './donnees/chantiers';
@@ -109,6 +112,7 @@ export function sourceDe(m: Monde, r: IdRessource, p: Vec, assez = 0.01): Stock 
   let d = Infinity;
   for (const s of m.sim.stocks) {
     if (s.genre === 'foyer' || quantite(s.contenu, r) < assez || estInaccessible(m, s.id)) continue;
+    if (Math.hypot(s.x - p.x, s.y - p.y) >= d || (s.genre === 'sol' && !tasAtteignable(m, s))) continue;
     const e = Math.hypot(s.x - p.x, s.y - p.y);
     if (e < d) [mieux, d] = [s, e];
   }
@@ -260,6 +264,29 @@ function sciage(m: Monde): Travail | null {
   const de = la < voulues - 1e-6 ? sourceDe(m, 'bois', m.sim.personnes[0]!, SCIAGE.bois) : null;
   return de && { cle: 'q:1', genre: 'scier', priorite, x: de.x, y: de.y, portee: 1.6, heures: SCIAGE.heures, fait: m.sim.outillage.sciage ?? 0, ensemble: 1 };
 }
+/** L'araire que l'on fabrique, près du bois. */
+function equipement(m: Monde): Travail | null {
+  const o = m.sim.attelage?.ouvrage;
+  if (!o) return null;
+  const f = EQUIPEMENTS[o.quoi];
+  const de = sourceDe(m, 'bois', m.sim.personnes[0]!, quantite(f.materiaux, 'bois'));
+  return de && { cle: 'h:1', genre: 'fabriquer_outil', priorite: 2, x: de.x, y: de.y, portee: 1.6, heures: f.heures, fait: o.fait, ensemble: 1 };
+}
+function fabriquer(m: Monde, t: Travail, heures: number): boolean {
+  const a = m.sim.attelage!;
+  const fait = t.fait + heures;
+  if (fait < t.heures) {
+    ecrireAttelage(m, { ouvrage: { ...a.ouvrage!, fait } });
+    return false;
+  }
+  const n = quantite(EQUIPEMENTS[a.ouvrage!.quoi].materiaux, 'bois');
+  const s = sourceDe(m, 'bois', t, n);
+  if (!s) return true;
+  prendre(m, s, 'bois', n);
+  noter(m, 'utilise', 'bois', n);
+  ecrireAttelage(m, { ouvrage: undefined, araire: { x: t.x + 1.4, y: t.y + 0.8, angle: 0 } });
+  return true;
+}
 function scier(m: Monde, t: Travail, heures: number): boolean {
   const fait = t.fait + heures;
   const { sciage: _sciage, ...reste } = m.sim.outillage;
@@ -305,6 +332,8 @@ export function travailDe(m: Monde, cle: string | undefined): Travail | null {
     case 'n': return travailEntretien(m, id);
     case 'j': return travailCommande(m, id);
     case 'q': return sciage(m);
+    case 'z': { const b = beteDe(m.sim, id); return b && (aRamener(m, b) || m.sim.personnes.some((p) => p.id === b.meneur && p.activite.cle === cle)) ? { cle, genre: 'soigner', priorite: 2, x: b.x, y: b.y, portee: 1.5, heures: 0, fait: 0, ensemble: 1 } : null; }
+    case 'h': return equipement(m);
     case 'k': { const t = tailleEnCours(m); return t && { cle: 'k:1', genre: 'tailler', priorite: 2, x: t.x, y: t.y, portee: 1.6, heures: TAILLE.heures, fait: t.fait, ensemble: 1, metier: 'tailleur_pierre', niveau: 3 }; }
     case 'y': return travailLegende(m);
     case 'v': return affichage(m, id);
@@ -331,6 +360,10 @@ export function tousLesTravaux(m: Monde): Travail[] {
   }
   if (!m.sim.outils) garder(tailleOutil(m));
   garder(sciage(m));
+  if (m.sim.attelage) {
+    for (const b of m.sim.attelage.betes) garder(travailDe(m, `z:${b.id}`));
+    garder(equipement(m));
+  }
   if (m.sim.montagne?.taille) garder(travailDe(m, 'k:1'));
   if (m.sim.terrassement) res.push(...travauxTerre(m));
   if (m.sim.legendes) garder(travailLegende(m));
@@ -405,6 +438,7 @@ export function raisonBlocage(m: Monde, t: Travail, sauf?: string): string | nul
   }
   if (t.genre === 'cuisiner') return raisonCuisine(m, t.cle.slice(2));
   if (t.genre === 'arroser') return refusArroser(m, m.sim.parcelles.find((x) => x.id === t.cle.slice(2))!);
+  if (t.cle[0] === 'h' || t.cle[0] === 'z') return null;
   if (t.genre === 'fabriquer_outil') return sourceDe(m, 'bois', t, OUTILS.recette.bois) ? null : 'Il faut deux bûches pour tailler un outil de bois : ramasse des branches.';
   if (t.cle[0] === 'c' || t.cle[0] === 'a') {
     const attente = attenteDePose(m.etat, m.sim.chantiers.find((x) => x.id === t.cle.slice(2))!);
@@ -522,6 +556,7 @@ export function ouvrer(m: Monde, t: Travail, heures: number, soin = 1): boolean 
   if (t.cle[0] === 'c') return ouvrerChantier(m, t.cle.slice(2), heures, soin);
   if (t.cle[0] === 'u') return mijoter(m, t.cle.slice(2), heures);
   if (t.cle[0] === 'q') return scier(m, t, heures);
+  if (t.cle[0] === 'h') return fabriquer(m, t, heures);
   if (t.cle[0] === 'e') return ouvrerTerre(m, t.cle.slice(2), heures);
   if (t.cle[0] === 'k') return taillerPierre(m, heures);
   if (t.cle[0] === 'y') return forgerLegende(m, heures);

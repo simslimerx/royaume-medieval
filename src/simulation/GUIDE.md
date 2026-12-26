@@ -656,6 +656,33 @@ Coût : 2 à 4 ms au plus par minute de jeu quand un ouvrage de 2 350 cases se r
 - **Meule à affûter** (`meule_affuter`) : bâtie, on y répare deux fois plus vite. Il manque sa fiche dans le mobilier : voir `docs/CONCEPTION-OUTILS.md`.
 - **Un travail nouveau qui veut un outil** : `outil: true` dans `TRAVAUX`, et une ligne dans `OUTIL_DU_GESTE`.
 
+## Brancher l'attelage
+
+**ÉTEINT par défaut.** `activerAttelage(etat)`, une fois après `commencer`, à l'ouverture de tout pays, neuf ou déjà commencé : rend l'état lui-même si c'est fait. L'âne et sa charrette sont là aussitôt, près de la caravane, ou près de la maison d'un pays ancien. Tout tient dans `etat.simulation.attelage`. Fichiers : `attelage.ts`, `donnees/attelage.ts`.
+
+### Ce qui se passe tout seul
+- Pour ranger ou apporter, il sort la bête quand il y gagne 20 % du temps : à la charrette (10 charges d'homme, **quatre sortes** au plus), ou au bât (3 charges, deux sortes). Une cinquième sorte attend le voyage suivant. Il ramasse les tas voisins et livre une réserve après l'autre. Une réserve dans la maison : il s'arrête devant la porte et finit à bras.
+- La charrette ne passe ni dans les bois (sauf sur un chemin), ni à gué, ni dans la neige épaisse, ni par un portail de moins de 2 m. Le bât passe partout où passe quelqu'un, sauf ce qu'on enjambe et les portes de maison.
+- Tant que la caravane porte la maison, elle ne sert pas de charrette. Une fois la maison montée, le premier voyage la libère : l'objet `caravane` disparaît, et ce qu'elle gardait au sec reste à terre, sous sa bâche (un stock `baluchon`, `bache-…`, qui s'en va une fois vide).
+- L'araire fait, il laboure avec l'âne (2,2 fois plus vite) ou le cheval (3 fois).
+- Un trajet de 60 m ou plus, le cheval à moins de 15 m : il monte, et descend là où le cheval ne passe plus.
+- La bête broute à la belle saison ; l'hiver, elle mange le fourrage puis la paille à moins de 12 m de son piquet. Son piquet va de lui-même près du foin et d'un mur, sauf si le joueur l'a choisi. Le soir, on l'y ramène. Mal nourrie ou dehors par grand froid, elle travaille moins, puis plus du tout. Elle ne meurt jamais, et reprend dès qu'on la soigne.
+
+### Moteur
+À chaque image : `const g = gens(etat); const a = attelage(etat, g);` (`null` : éteint). Dessine alors la caravane SANS son âne (`ane: false`).
+- `a.betes[i]` : `x`, `y`, `angle`, `dessin`, `allure`, `phase`, `monte` ; `creerBete(espece, dessin, { allure, phase, monte, charge: charges, ressource: charge[0]?.ressource })`. `dessin: 'attele'` : ne la dessine pas, la charrette s'en charge. `avec: 'longe'` et `dessin: 'broute'` : `creerBeteAuPiquet(espece, piquet, …)` ; `couche` et `arret` : à `x`, `y`, avec `creerLonge`.
+- `a.charrette` : à `x`, `y`, `angle` ; `creerCharretteAttelee(graine, { bete, charge, plein, braquage, chemin, allure: roule ? 'marche' : 'arret' })`, tel quel. `null` : c'est encore la caravane.
+- `a.araire` : à `x`, `y`, `angle` (la pointe du soc) ; avec `bete`, `creerAraire(graine, { bete, chemin })` ; sans, `creerAraireAuRepos`.
+- Les gens : rien à faire. Poses `mener_bete`, `labourer_araire`, `monter_en_selle` (à rebours pour descendre) et `cavalier`, à la bonne place, au bon angle et à la bonne phase. Le cavalier se peint APRÈS son cheval. Ce que porte la bête n'est plus dans les bras (`objetPorte: null`).
+
+### Interface
+- **Bête touchée** (à moins d'un mètre de `x`, `y`) : `nom`, `phrase`, `faim`, `fatigue` (1 au pire), `etat` (1 au mieux), `refus` (pourquoi elle ne travaillera pas). Gestes : `demandesBete(etat, id)`, chacun avec `possible` ou `raison` ; « Le mettre à l'abri » et « Le mener au foin » : `placerPiquet(etat, id, demande.ou)` ; « L'attacher ailleurs » : le joueur touche l'endroit, puis `placerPiquet`.
+- **Charrette touchée** : `charge` en clair, `part` (0..1), `refusCharrette`.
+- **« Laisser les bêtes à leur piquet »** : `reglerAttelage(etat, false)` ; `a.seul` dit ce qu'il en est.
+- **Araire** : `fabriquerEquipement(etat, 'araire')` (six bûches, une journée, sans métier) ; `araireEnCours` : part faite.
+- **Cheval**, dans l'étal du marchand : `a.cheval` (`prix`, `possible`, `raison`), `acheterCheval(etat)`. Il vient sellé et harnaché ; il lui faut une maison couverte et 12 bottes de fourrage.
+- **Alertes** : `bete:<id>` (faim, froid, faiblesse), `foin:<id>` (avant l'hiver).
+
 ## Brancher les cultures et la cuisine
 
 **Inactif par défaut.** `activerCultures(etat)`, une fois après `commencer` ; va aux pays déjà créés ; `culturesActives(etat)`. Un seul réglage pour les cultures, la cuisine, l'arrosage et la conservation. Tout tient dans `etat.simulation.cuisine`. Fichiers : `cultures.ts`, `cuisine.ts`, `eau.ts`, `garde-manger.ts`, `rangement.ts`, `cuisine-etat.ts` (types, relecture) ; réglages `donnees/cultures.ts`, `cuisine.ts`, `eau.ts`, `rangement.ts`.

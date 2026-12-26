@@ -29,6 +29,7 @@ import { ID_JOUEUR } from './donnees/depart';
 import { remiseEnCours } from './visites';
 import { ROLES_CHANTIER, type Geste } from './donnees/postes';
 import { avancerPerche, posteAuChantier, posteEnEquipe } from './postes';
+import { type VueAttelage, attelage as attelageDe, dessinDuMeneur } from './attelage';
 import { accorder } from './temps';
 import { phraseVocation } from './vocation';
 import type { IdOutil, IdQualite } from './donnees/outils';
@@ -136,6 +137,15 @@ function phraseDe(p: Personne, t: Travail | null, seul: boolean, attend: boolean
   }
 }
 
+/** « Transporte avec la charrette ». Null : rien de plus à dire. */
+function phraseDeBete(m: Pick<Monde, 'sim'>, p: Personne): string | null {
+  if (p.monture !== undefined) return 'Va à son cheval';
+  if (!p.mene) return null;
+  const ane = m.sim.attelage?.betes.find((b) => b.id === p.mene!.bete)?.espece !== 'cheval';
+  if (p.mene.geste) return p.mene.descend ? 'Met pied à terre' : 'Monte en selle';
+  if (p.activite.cle?.[0] === 'z') return ane ? 'Ramène son âne' : 'Ramène son cheval';
+  return { charrette: 'Transporte avec la charrette', bat: ane ? 'Transporte avec son âne' : 'Transporte avec son cheval', araire: ane ? 'Laboure avec son âne' : 'Laboure avec son cheval', selle: 'Va à cheval' }[p.mene.avec];
+}
 function lieuDe(etat: EtatJeu, p: Vec): Pick<Gens, 'lieu' | 'maisonId'> {
   const ici = pieceSous(etat, p);
   return ici ? { lieu: estHalle(ici.maison, ici.piece.id) ? 'halle' : 'dedans', maisonId: ici.maison.id } : { lieu: 'dehors' };
@@ -176,19 +186,26 @@ export function gens(etat: EtatJeu): Gens[] {
     const vers = chantier?.place && !enMarche ? (haut ? (haut.t < 1 ? haut.tete : haut.vers ?? haut.tete) : chantier.place.vers) : undefined;
     const cap = haut && haut.t >= 1 && !enRoute ? chantier?.place?.haut?.cap : undefined;
     const angle = face ? Math.atan2(face.y - ou.y, face.x - ou.x) : cap !== undefined ? cap : vers && Math.hypot(vers.x - ou.x, vers.y - ou.y) > 0.05 ? Math.atan2(vers.y - ou.y, vers.x - ou.x) : lit?.angle ?? v.angle ?? (cible && Math.hypot(cible.x - ou.x, cible.y - ou.y) > 0.05 ? Math.atan2(cible.y - ou.y, cible.x - ou.x) : Math.PI / 2);
+    const monte = p.mene ? dessinDuMeneur(m, p, ou, Math.max(0, depuis), enMarche, (p.metres ?? 0) + v.metres) : null;
     const pose: Pose = enMarche || (haut && !chantier)
       ? 'marche'
       : a.etape !== 'faire' || face
         ? 'debout'
         : ({ travailler: 'travaille', manger: 'mange', dormir: 'dort', se_chauffer: 'se_chauffe', souffler: 'se_repose', oisif: 'debout', porter: 'debout', se_deplacer: 'debout', vaquer: 'debout' } as const)[a.genre];
     return {
-      id: p.id, nom: p.nom, statut: p.statut, vocation: p.vocation, ordres: p.ordres, consignes: p.consignes, enAttente: enAttente(p), aPortee: p.statut !== 'libre' && entend(m, p, ID_JOUEUR), x: ou.x, y: ou.y, angle, pose, porte: p.porte, phrase: chantier && chantier.role !== 'base' ? majuscule(ROLES_CHANTIER[chantier.role]) : haut ? 'Redescend' : phraseDe(p, t, !!m.sim.seulement, !v.reste.length),
+      id: p.id, nom: p.nom, statut: p.statut, vocation: p.vocation, ordres: p.ordres, consignes: p.consignes, enAttente: enAttente(p), aPortee: p.statut !== 'libre' && entend(m, p, ID_JOUEUR), x: ou.x, y: ou.y, angle: monte?.angle ?? angle, pose, porte: p.porte, phrase: chantier && chantier.role !== 'base' ? majuscule(ROLES_CHANTIER[chantier.role]) : haut ? 'Redescend' : phraseDeBete(m, p) ?? phraseDe(p, t, !!m.sim.seulement, !v.reste.length),
       ...(chantier && { poste: { role: chantier.role, geste: geste ?? 'marcher', fait: ROLES_CHANTIER[chantier.role] } }), ...(equipe?.geste && { poste: { role: equipe.poste.role, geste: equipe.geste, fait: t ? TRAVAUX[t.genre].fait : '' } }), ...(haut && { perche: haut.t < 1 ? 'echelle' as const : haut.ou, hauteur: haut.h * haut.t }),
-      ...(haut ? { lieu: 'dehors' as const } : lieuDe(etat, ou)), ...(p.passage !== undefined && { passage: p.passage }), personne: apparence(p), dessin: face ? remettreLettre(etat, m, p, messager!, ou, angle) : { ...optionsDe(etat, m, p, poseDe(p, t?.genre, enMarche, froid, t?.genre === 'batir' ? m.sim.chantiers.find((c) => c.id === t.cle.slice(2)) : undefined, passage, geste), ou, angle, enMarche ? v.metres : -1, passage, objet, haut && haut.t < 1 ? haut.t : undefined), ...(outil && { qualiteOutil: outil.qualite }) },
+      ...(haut ? { lieu: 'dehors' as const } : lieuDe(etat, ou)), ...(p.passage !== undefined && { passage: p.passage }), personne: apparence(p), dessin: face ? remettreLettre(etat, m, p, messager!, ou, angle) : { ...optionsDe(etat, m, p, poseDe(p, t?.genre, enMarche, froid, t?.genre === 'batir' ? m.sim.chantiers.find((c) => c.id === t.cle.slice(2)) : undefined, passage, geste), ou, angle, enMarche ? v.metres : -1, passage, objet, haut && haut.t < 1 ? haut.t : undefined), ...(outil && { qualiteOutil: outil.qualite }), ...(monte && !face && { pose: monte.pose, ...(monte.angle !== undefined && { angle: monte.angle }), ...(monte.phase !== undefined && { phase: monte.phase }) }), ...(p.mene && p.mene.avec !== 'araire' && { objetPorte: null }) },
       metier: p.etal ? 'Marchand' : p.visite ? 'Messager' : m.sim.cuisine?.cuisiniers[p.id] !== undefined ? 'Cuisinier' : metierDit(p), ...(p.venue && { venue: p.venue.etape }), ...(p.etal && { etal: p.etal.etape, ...(p.etal.etape === 'tenir' && p.etal.halte && { halte: p.etal.halte }) }), ...(p.contrat && { contrat: { salaire: p.contrat.salaire, payes: p.contrat.salaire ? Math.floor((p.contrat.payeJusqua - m.sim.pas) / MINUTES_JOUR) : 0, ...(p.contrat.plainte && { plainte: phrasePlainte(m, p)! }) } }),
       ...(lit?.abri !== undefined && { abri: lit.abri }), ...(signe && { signe }), ...(t && { travail: t.genre }), ...(outil && { outil }), ...(a.meubleId !== undefined && a.etape === 'faire' && { meubleId: a.meubleId }), ...((f) => f && a.etape === 'faire' && { meubleId: f.slice(2) })(feuDeCuisine(m, a.cle)),
     };
   });
+}
+
+/** Les bêtes, la charrette et l'araire à cet instant. À appeler à chaque image, avec ce que `gens` vient de rendre. Null : réglage éteint. */
+export function attelage(etat: EtatJeu, vus?: readonly Gens[]): VueAttelage | null {
+  const m = etat.simulation?.attelage ? lire(etat) : null;
+  return m && attelageDe(m, vus ?? gens(etat), (p) => { const v = avancee(etat, m, p); return { bouge: v.reste.length > 0 && !(p.file ?? 0), metres: (p.metres ?? 0) + v.metres }; });
 }
 
 /** Une chose désignée, à marquer sur la carte. */

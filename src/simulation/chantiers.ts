@@ -19,7 +19,8 @@ import { ABRIS, BOIS_CHARPENTE, CHEVILLES, DELAI_DEMOLITION, ETAPES_CHANTIER, HE
 import { AVEC_ARTICLE } from './donnees/ressources';
 import { HEURES_JOURNEE } from './donnees/travaux';
 import { caseLibre, coutEn, grilleDe } from './grille';
-import { type Monde, RIEN, changer, entrees, noter, publier, quantite, remplacer, retirer } from './monde';
+import { MINUTES_JOUR, type Monde, RIEN, changer, entrees, noter, publier, quantite, remplacer, retirer } from './monde';
+import { PHRASES_MOTIF } from './chemin';
 import { enSaisonDeRamasser, estGlanable, trouverOu } from './lieux';
 import { poserASol } from './stocks';
 import { clePortail, clesPont, ouvrageDe } from './troncons';
@@ -985,6 +986,27 @@ export function manqueEnTout(etat: EtatJeu): LigneDevis[] {
   return enLignes(reste, reste, disponible(etat)).sort((a, b) => b.manque - a.manque);
 }
 /** Ce qui manque pour aller jusqu'à une étape (le toit, avant l'hiver), en clair : « 30 bûches et 22 bottes de paille ». Vide : tout est là. */
+/** Chaque heure : ce chantier a-t-il avancé ? */
+export function noterAvancees(m: Monde): void {
+  const avant = m.sim.avancees ?? {};
+  const l = m.sim.chantiers.map((c) => {
+    const ou = `${c.etape} ${c.fait.toFixed(2)} ${entrees(c.apporte).reduce((n, [, q]) => n + q, 0).toFixed(1)}`;
+    const vu = avant[c.id];
+    return [c.id, vu?.ou === ou ? vu : { ou, pas: m.sim.pas }] as const;
+  });
+  if (l.length !== Object.keys(avant).length || l.some(([id, x]) => avant[id] !== x)) m.sim.avancees = Object.fromEntries(l);
+}
+/** Ces chantiers n'avancent plus depuis un jour entier alors qu'on a de quoi, et que quelqu'un ne fait rien ou n'y arrive pas. */
+export function chantiersArretes(m: Monde, raison: (cle: string) => string | null): { id: string; x: number; y: number; phrase: string }[] {
+  return m.sim.chantiers.flatMap((c) => {
+    const vu = m.sim.avancees?.[c.id];
+    if (!vu || m.sim.pas - vu.pas < MINUTES_JOUR || c.priorite < 2 || manquePour(m.etat, c, c.etape).length) return [];
+    const motif = [`a:${c.id}`, `c:${c.id}`].map((k) => ((m.sim.inaccessibles[k] ?? 0) > m.sim.pas ? PHRASES_MOTIF[m.sim.motifs?.[k] ?? 'murs'] : null)).find((x) => x);
+    const libre = m.sim.personnes.some((p) => p.statut !== 'libre' && (p.activite.genre === 'oisif' || p.activite.genre === 'vaquer'));
+    if (!motif && (!libre || raison(`a:${c.id}`) || raison(`c:${c.id}`))) return [];
+    return [{ id: c.id, x: c.x, y: c.y, phrase: `Ce chantier n’avance plus depuis un jour, et tu as pourtant de quoi. ${motif ?? 'Mets-le en priorité pour qu’on s’y remette.'}` }];
+  });
+}
 export function manquePour(etat: EtatJeu, c: Chantier, jusqua?: IdEtape): { ressource: IdRessource; manque: number }[] {
   const la = disponible(etat);
   return entrees(resteDuChantier(etat, c, jusqua).reste).flatMap(([ressource, q]) => {

@@ -1,6 +1,7 @@
 import type { EtatJeu } from '../jeu/contrat';
 import type { PlanMaison } from '../modele';
 import * as actions from './actions';
+import * as betes from './attelage';
 import * as alerte from './alertes';
 import * as hiver from './avant-hiver';
 import * as chariot from './caravane';
@@ -105,6 +106,9 @@ export const offresFinition = sure('offresFinition', () => (etat: EtatJeu, meubl
 export const outils = sure('outils', () => outil.outils, nul);
 export const trousse = sure('trousse', () => outil.trousse, vide);
 export const outilTenu = sure('outilTenu', () => outil.outilTenu, nul);
+/** L'âne, le cheval et la charrette (`activerAttelage`) ; null : éteint. */
+export const attelage = sure('attelage', () => lecture.attelage, nul);
+export const demandesBete = sure('demandesBete', () => (etat: EtatJeu, id: string): betes.DemandeBete[] => { const m = etat.simulation?.attelage ? lecture.lire(etat) : null; return m ? betes.demandesBete(m, id) : []; }, vide);
 export const roche = sure('roche', () => montagne.roche, nul);
 // Creuser et remblayer (`terrassement.ts`).
 export const eauxCreusees = sure('eauxCreusees', () => terrasse.eauxCreusees, () => ({ canaux: [], fosses: [], remblais: [], enCours: [], front: [] }));
