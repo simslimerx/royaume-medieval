@@ -14,6 +14,7 @@ import { rayonPied, segmentsTrace } from '../modele/regles';
 import type { Vec } from '../rendu/contrat';
 import { type Boite, rectangle } from '../rendu/formes';
 import { estDebout, estFait } from './bati';
+import { B, type Blocs, decouperEnBlocs, regionEn } from './blocs';
 import type { Parcelle } from './contrat';
 import { CLOTURES_BASSES, DETOUR, GEL_PORTEUR, MARCHE } from './donnees/travaux';
 import type { Porte } from './portes';
@@ -72,6 +73,8 @@ interface Tuile {
   de: readonly unknown[];
 }
 export interface Grille {
+  /** Jamais deux fois le même : même numéro, même grille, rien n'y a changé. */
+  numero: number;
   etat: EtatJeu;
   carte: Carte;
   cote: number;
@@ -93,7 +96,10 @@ export interface Grille {
   /** −2 à −5, sous la montagne : tout est roche, sauf les cases ouvertes de cet étage. Absent : la surface et la mine de plain-pied. */
   etage?: number;
   ouvertes?: readonly Vec[];
+  /** Blocs où l'on a bâti, creusé ou jeté un pont (`traversee.ts`) : là, la carte seule ne suffit pas. */
+  batis?: ReadonlySet<number>;
 }
+let grilles = 0;
 /** Cases cultivées, et un texte qui change avec elles. */
 export interface Labours {
   texte: string;
@@ -115,49 +121,28 @@ export function laboursDe(parcelles: readonly Parcelle[] | undefined): Labours {
 }
 
 const RIVIERE = EAUX.indexOf('riviere');
-const regions = [new WeakMap<Carte, Int32Array>(), new WeakMap<Carte, Int32Array>()] as const;
-/** Régions de la carte où l'on circule à pied sans pont : un numéro par case, 0 pour l'eau et la montagne. Calculé une fois par carte, et une fois avec ses rivières gelées. */
-function regionsDe({ carte, glace }: Pick<Grille, 'carte' | 'glace'>): Int32Array {
-  const memoire = regions[glace ? 1 : 0];
+const decoupes = [new WeakMap<Carte, Blocs>(), new WeakMap<Carte, Blocs>()] as const;
+/** La carte par blocs, avec les régions où l'on circule à pied sans pont. Calculée une fois par carte, et une fois avec ses rivières gelées. */
+export function blocsDe({ carte, glace }: Pick<Grille, 'carte' | 'glace'>): Blocs {
+  const memoire = decoupes[glace ? 1 : 0];
   let r = memoire.get(carte);
   if (r) return r;
   const { cote, sols, eaux } = carte;
-  const passe = (k: number): boolean => COUT_SOL[sols[k]!]! > 0 || (glace && eaux[k] === RIVIERE);
-  r = new Int32Array(cote * cote);
-  const pile = new Int32Array(cote * cote);
-  let n = 0;
-  for (let i = 0; i < r.length; i++) {
-    if (r[i] || !passe(i)) continue;
-    r[i] = ++n;
-    let haut = 0;
-    pile[haut++] = i;
-    while (haut) {
-      const k = pile[--haut]!;
-      const x = k % cote;
-      const voir = (v: number): void => {
-        if (r![v] || !passe(v)) return;
-        r![v] = n;
-        pile[haut++] = v;
-      };
-      if (x > 0) voir(k - 1);
-      if (x < cote - 1) voir(k + 1);
-      if (k >= cote) voir(k - cote);
-      if (k < r.length - cote) voir(k + cote);
-    }
-  }
+  const prix = COUT_SOL.map((c) => c / FIN);
+  r = decouperEnBlocs(cote, glace ? (k) => (eaux[k] === RIVIERE ? MARCHE.glace : prix[sols[k]!]!) : (k) => prix[sols[k]!]!);
   memoire.set(carte, r);
   return r;
 }
 /** Chaque passage réunit les régions de ses deux rives. */
 function unir(g: Grille, unions: Map<number, number>, passages: readonly { a: Vec; b: Vec }[]): Map<number, number> {
-  const r = regionsDe(g);
+  const r = blocsDe(g);
   for (const { a: p, b: q } of passages) {
     let premiere = 0;
     const l = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.y - p.y)));
     // Un mètre de plus à chaque bout : sa tête est au bord de l'eau.
     for (let i = -1; i <= l + 1; i++) {
       const [x, y] = [Math.floor(p.x + ((q.x - p.x) * i) / l), Math.floor(p.y + ((q.y - p.y) * i) / l)];
-      const n = dedans(g, x, y) ? r[y * g.cote + x]! : 0;
+      const n = dedans(g, x, y) ? regionEn(r, y * g.cote + x) : 0;
       if (!n) continue;
       if (!premiere) premiere = racine(unions, n);
       else if (racine(unions, n) !== racine(unions, premiere)) unions.set(racine(unions, n), racine(unions, premiere));
@@ -167,7 +152,7 @@ function unir(g: Grille, unions: Map<number, number>, passages: readonly { a: Ve
 }
 /** Une galerie qui traverse la montagne réunit ses deux versants. */
 function percer(g: Grille, unions: Map<number, number>, cases: ReadonlyMap<string, Vec> = creuseDe(g.etat).cases): Map<number, number> {
-  const r = regionsDe(g);
+  const r = blocsDe(g);
   const vues = new Set<string>();
   for (const [cle, c] of cases) {
     if (vues.has(cle)) continue;
@@ -178,7 +163,7 @@ function percer(g: Grille, unions: Map<number, number>, cases: ReadonlyMap<strin
       for (const v of voisines(q)) {
         const u = cleRoche(v.x, v.y);
         if (cases.has(u)) { suite.set(u, v); continue; }
-        const n = dedans(g, v.x, v.y) ? r[v.y * g.cote + v.x]! : 0;
+        const n = dedans(g, v.x, v.y) ? regionEn(r, v.y * g.cote + v.x) : 0;
         if (!n) continue;
         if (!premiere) premiere = racine(unions, n);
         else if (racine(unions, n) !== racine(unions, premiere)) unions.set(racine(unions, n), racine(unions, premiere));
@@ -190,16 +175,17 @@ function percer(g: Grille, unions: Map<number, number>, cases: ReadonlyMap<strin
 /** Faux si l'eau ou la montagne séparent à coup sûr deux cases, ponts compris (et gués, s'ils sont ouverts). Vrai ne promet rien : un mur ou un rocher peuvent encore gêner. */
 export function peutEtreRelie(g: Grille, a: number, b: number, gues = false): boolean {
   if (g.etage !== undefined) return true;
-  const r = regionsDe(g);
-  if (!r[a] || !r[b]) return true; // sur un pont
-  if (r[a] === r[b]) return true;
+  const r = blocsDe(g);
+  const [ra, rb] = [regionEn(r, a), regionEn(r, b)];
+  if (!ra || !rb) return true; // sur un pont
+  if (ra === rb) return true;
   // L'eau comblée réunit aussi ses deux bords.
   g.unions ??= percer(g, percer(g, unir(g, new Map(), pontsEnService(g.etat))), new Map(terreDe(g.etat).remblais.map((c) => [cleRoche(c.x, c.y), c])));
   const u = gues ? (g.unionsGues ??= unir(g, new Map(g.unions), guesDe(g.carte))) : g.unions;
-  return racine(u, r[a]!) === racine(u, r[b]!);
+  return racine(u, ra) === racine(u, rb);
 }
 /** De la terre ferme, d'après la carte seule (sans ponts, ni rien de bâti). */
-export const auSecSelonCarte = (g: Grille, x: number, y: number): boolean => (g.etage !== undefined ? coutCase(g, x, y) > 0 : dedans(g, x, y) && regionsDe(g)[y * g.cote + x]! > 0);
+export const auSecSelonCarte = (g: Grille, x: number, y: number): boolean => (g.etage !== undefined ? coutCase(g, x, y) > 0 : dedans(g, x, y) && blocsDe(g).coutDe(y * g.cote + x) > 0);
 const racine = (u: ReadonlyMap<number, number>, n: number): number => {
   while (u.has(n)) n = u.get(n)!;
   return n;
@@ -215,7 +201,7 @@ function grilleProfonde(etat: EtatJeu, carte: Carte, etage: number): Grille {
   if (d && d.carte === carte && d.ouvertes === ouvertes) return d;
   const nb = Math.ceil(carte.cote / T);
   const g: Grille = {
-    etat, carte, cote: carte.cote, nb, tuiles: new Array<Tuile | undefined>(nb * nb), liens: new Map(), unions: null, unionsGues: null, labours: SANS_LABOURS, glace: false, suivi: null, ponts: '', etage, ouvertes,
+    numero: ++grilles, etat, carte, cote: carte.cote, nb, tuiles: new Array<Tuile | undefined>(nb * nb), liens: new Map(), unions: null, unionsGues: null, labours: SANS_LABOURS, glace: false, suivi: null, ponts: '', etage, ouvertes,
     anciennes: d?.carte === carte ? Array.from(d.tuiles, (t, i) => t ?? d.anciennes[i]) : [],
   };
   profondes.set(etage, g);
@@ -244,7 +230,7 @@ export function grilleDe(etat: EtatJeu, labours?: Labours, etage?: number): Gril
   const nb = Math.ceil(carte.cote / T);
   const meme = d?.carte === carte ? d : null;
   derniere = {
-    etat, carte, cote: carte.cote, nb, tuiles: new Array<Tuile | undefined>(nb * nb), liens: null, unions: null, unionsGues: null, labours, glace, suivi: null,
+    numero: ++grilles, etat, carte, cote: carte.cote, nb, tuiles: new Array<Tuile | undefined>(nb * nb), liens: null, unions: null, unionsGues: null, labours, glace, suivi: null,
     ponts: pontsEnService(etat).map((p) => `${p.id}:${p.a.x},${p.a.y},${p.b.x},${p.b.y}`).join() + (glace ? '/glace' : '') + (etat.simulation?.montagne ? creuseesA(etat).length : '') + (etat.simulation?.montagne?.revision ? `/r${etat.simulation.montagne.revision}` : '') + terreDe(etat).remblais.map((c) => `;${c.x},${c.y}`).join(''),
     // (`map` sauterait les cases vides du tableau.)
     anciennes: meme ? Array.from(meme.tuiles, (t, i) => t ?? meme.anciennes[i]) : [],
@@ -942,4 +928,37 @@ export function caseLibre(g: Grille, p: Vec, rayon = 60): Vec | null {
     if (mieux) return mieux;
   }
   return null;
+}
+
+// ───────────── Pour les longs trajets (`traversee.ts`) ─────────────
+
+/** Peut-on faire ce pas (`PAS[d]`) ? La même règle que la recherche de chemin. */
+export function pasPossible(g: Grille, x: number, y: number, d: number, enjambe: boolean): boolean {
+  const [dx, dy] = PAS[d]!;
+  if (!coutCase(g, x, y) || !coutCase(g, x + dx, y + dy) || (dx && dy && (!coutCase(g, x + dx, y) || !coutCase(g, x, y + dy)))) return false;
+  const gene = (pasDepuis(g, x, y) >> (2 * d)) & 3;
+  return gene !== MUR && (gene !== CLOTURE || enjambe);
+}
+/**
+ * Les blocs où la carte seule ne dit pas où l'on passe : ponts, terre creusée ou comblée, galeries, maisons et clôtures. Tout ce qui OUVRE un passage doit
+ * y être ; ce qui en ferme un (un rocher) peut manquer : la recherche le découvre en route.
+ */
+export function blocsBatis(g: Grille): ReadonlySet<number> {
+  if (g.batis) return g.batis;
+  const r = new Set<number>();
+  const { nb } = blocsDe(g);
+  const borne = (v: number): number => Math.max(0, Math.min(nb - 1, Math.floor(v / B)));
+  const noter = (b: Boite): void => { for (let y = borne(b.y0); y <= borne(b.y1); y++) for (let x = borne(b.x0); x <= borne(b.x1); x++) r.add(y * nb + x); };
+  const trait = (a: Vec, b: Vec, m: number): void => {
+    const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 4));
+    for (let i = 0; i <= n; i++) {
+      const p = { x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n };
+      noter({ x0: p.x - m, y0: p.y - m, x1: p.x + m, y1: p.y + m });
+    }
+  };
+  for (const p of pontsEnService(g.etat)) trait(p.a, p.b, Math.max(PONT_LARGEUR_MIN, p.largeur / 2) + 1);
+  for (const c of [...terreDe(g.etat).remblais, ...terreDe(g.etat).canaux, ...creuseesA(g.etat)]) noter({ x0: c.x - 1, y0: c.y - 1, x1: c.x + 2, y1: c.y + 2 });
+  for (const m of batisDe(g.etat)) noter(elargir(boiteMaison(m), 1));
+  for (const t of g.etat.traces) if (acceptePortail(t.type)) for (const [a, b] of segmentsTrace(t)) trait(a, b, 1);
+  return (g.batis = r);
 }

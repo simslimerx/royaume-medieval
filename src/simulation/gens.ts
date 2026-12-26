@@ -503,11 +503,13 @@ export function rejoindre(m: Monde, p: Personne, but: But): { ou: 'la' | 'route'
   const gues = guesOuverts(m.climat);
   const train = trainDe(p);
   const passe = (porte: Porte): boolean => (p.mene ? passeAvec(m, p, train, porte) : portes().peutPasser(etat, p.id, porte, m.heure));
+  // Aussi loin que ce soit, mais seulement sur un ordre : de lui-même, personne, pas même le joueur, ne traverse le pays pour aller manger chez lui.
+  const loin = p.activite.ordre !== undefined;
   /** Enfermé par une clôture basse sans portail, on ne meurt pas de faim derrière : on l'enjambe. */
   const chercher = function* (): ParTranches<Trajet & { enjambe?: true }> {
-    const t = yield* chercherParTranches(g, p, but, passe, p.etage === undefined ? m.climat.neige : 0, { gues: gues && train !== 'roues', ...(train && { train }) });
+    const t = yield* chercherParTranches(g, p, but, passe, p.etage === undefined ? m.climat.neige : 0, { gues: gues && train !== 'roues', ...(train && { train }), ...(loin && { loin }) });
     if (t.points || t.motif !== 'enferme' || p.mene) return t;
-    const e = yield* chercherParTranches(g, p, but, passe, m.climat.neige, { gues, enjambe: true });
+    const e = yield* chercherParTranches(g, p, but, passe, m.climat.neige, { gues, enjambe: true, ...(loin && { loin }) });
     return e.points ? { ...e, points: enjamberDroit(g, p, e.points), enjambe: true } : t;
   };
   // Les longues recherches du joueur se font par morceaux, une part par minute : l'image ne gèle pas.

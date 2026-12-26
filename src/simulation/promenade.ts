@@ -21,6 +21,7 @@ import { type Monde, fermer, grille, ouvrir, saisonLe, vue } from './monde';
 import { vieillirPistes } from './pistes';
 import { portes } from './portes';
 import { degagerLesTas } from './tas';
+import { Traversee } from './traversee';
 
 /**
  * Le premier morceau du chapitre 3 : « ton personnage sur la carte ». Il se tient sur ses terres et va où l'on touche. Rien d'autre ne
@@ -91,7 +92,7 @@ export function* planifier(etat: EtatJeu, g: Grille, depart: Vec, but: Vec, pass
   // D'où il part, du bon côté du mur qu'il touche peut-être.
   const debout = caseVisible(g, depart, 1) ?? caseVisible(g, depart, 3) ?? { x: Math.floor(depart.x), y: Math.floor(depart.y) };
   const gues = guesOuverts(climat);
-  const chercher = (vers: Vec, portee: number, facons: Facons): ParTranches<Trajet> => chercherParTranches(g, depart, { x: vers.x, y: vers.y, portee }, passe, climat.neige, facons);
+  const chercher = (vers: Vec, portee: number, facons: Facons): ParTranches<Trajet> => chercherParTranches(g, depart, { x: vers.x, y: vers.y, portee }, passe, climat.neige, { ...facons, loin: true });
   let motif: Motif = 'brume';
   if (!estDecouvert(etat, but.x, but.y)) but = auBordDeLaBrume(etat, depart, but);
   else {
@@ -99,7 +100,7 @@ export function* planifier(etat: EtatJeu, g: Grille, depart: Vec, but: Vec, pass
     const cases = autourDeLaChose(g, but);
     if (cases.length) {
       const vers = { x: but.x, y: but.y, portee: Math.max(...cases.map((k) => Math.hypot((k % cote) + 0.5 - but.x, Math.floor(k / cote) + 0.5 - but.y))), cases };
-      const a = yield* chercherParTranches(g, depart, vers, passe, climat.neige, { gues });
+      const a = yield* chercherParTranches(g, depart, vers, passe, climat.neige, { gues, loin: true });
       if (a.points) return { points: auLarge(g, depart, a.points) };
     }
     const r = yield* chercher(but, PORTEE, { gues });
@@ -229,12 +230,14 @@ export function placerJoueur(etat: EtatJeu, options: { nom?: string } = {}): Res
   const joueur = nouvellePersonne({ id: ID_JOUEUR, nom: options.nom?.trim() || NOM_JOUEUR, statut: 'joueur', vocation: 'paysan', metiers: HABILETES_DEPART, x: ici.x, y: ici.y });
   return { ok: true, etat: { ...etat, simulation: etat.simulation ? { ...etat.simulation, personnes: [joueur, ...etat.simulation.personnes] } : simulationVide(joueur) } };
 }
-/** Calcule d'avance ce qui ne se calcule qu'une fois par pays (gués, régions, portes, sol d'alentour). À appeler derrière l'écran de chargement. */
+/** Calcule d'avance ce qui ne se calcule qu'une fois par pays (gués, régions, ponts, portes, sol d'alentour). À appeler derrière l'écran de chargement. */
 export function preparerMarche(etat: EtatJeu): void {
   if (!carteDe(etat)) return;
   const g = grilleDe(etat);
   liensDe(g);
   peutEtreRelie(g, 0, 1, true);
+  // Les vieux ponts et ce qui est déjà bâti, regardés de près : son premier long trajet ne les attend pas.
+  new Traversee(g, false);
   // Le sol autour de lui et sur ses terres : un village meublé se lit lentement la première fois.
   const p = etat.simulation?.personnes.find((x) => x.id === ID_JOUEUR);
   const terres = boiteMasque(etat.carte!.possede);

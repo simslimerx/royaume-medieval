@@ -45,7 +45,7 @@ interface Vivant extends IndexTerre {
   remblais: Set<number>;
   /** Fossés que l'eau touche, et par combien de côtés. */
   bord: Map<number, number>;
-  /** Coûts de marche changés, par carré de 32 m (`y / 32` × 32 + `x / 32`) puis par case ; et le texte de chaque carré, une fois demandé. */
+  /** Coûts de marche changés, par carré de 32 m (`cleCarre`) puis par case ; et le texte de chaque carré, une fois demandé. */
   tuiles: Map<number, Map<number, CoutCase>>;
   textes: Map<number, string>;
   rang: number;
@@ -71,10 +71,12 @@ function vivant(t: Terrassement, carte: Carte): Vivant {
   dernier = { carte, t, index: i };
   return i;
 }
+/** Un pays de 2000 m a plus de 32 carrés de large : deux carrés ne doivent pas partager leur clé. */
+const cleCarre = (tx: number, ty: number): number => ty * 4096 + tx;
 /** Le coût de cette case, remis à jour. */
 function couter(i: Vivant, carte: Carte, k: number): void {
   const [x, y] = [k % i.cote, Math.floor(k / i.cote)];
-  const cle = (y >> 5) * 32 + (x >> 5);
+  const cle = cleCarre(x >> 5, y >> 5);
   const canal = i.canaux.has(k);
   const cout = i.fosses.has(k) ? MARCHE_TERRE.fosse : i.remblais.has(k) ? MARCHE_TERRE.remblai : !canal ? null : etroit(i.cote, (q) => eauIci(i, carte, q), { x, y }) ? MARCHE_TERRE.enjambe : 0;
   let l = i.tuiles.get(cle);
@@ -121,13 +123,13 @@ export const eauIci = (i: Pick<IndexTerre, 'canaux' | 'remblais'>, carte: Carte,
 
 /** Coûts changés d'un carré de 32 m de la grille de marche. */
 export function coutsTerre(etat: EtatJeu, carte: Carte, tx: number, ty: number): Iterable<CoutCase> {
-  return etat.simulation?.terrassement ? (vivant(terreDe(etat), carte).tuiles.get(ty * 32 + tx)?.values() ?? []) : [];
+  return etat.simulation?.terrassement ? (vivant(terreDe(etat), carte).tuiles.get(cleCarre(tx, ty))?.values() ?? []) : [];
 }
 /** Un texte qui change avec eux, et avec rien d'autre ; vide s'il n'y en a pas. */
 export function texteTerre(etat: EtatJeu, carte: Carte, tx: number, ty: number): string {
   if (!etat.simulation?.terrassement) return '';
   const i = vivant(terreDe(etat), carte);
-  const cle = ty * 32 + tx;
+  const cle = cleCarre(tx, ty);
   const l = i.tuiles.get(cle);
   if (!l?.size) return '';
   let t = i.textes.get(cle);

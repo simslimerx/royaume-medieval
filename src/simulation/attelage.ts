@@ -86,11 +86,11 @@ export function passeAvec(m: Pick<Monde, 'etat' | 'heure'>, p: Personne, train: 
   if (train === 'roues') for (const t of m.etat.traces) for (const q of t.portails ?? []) if (q.id === porte.ouvertureId && q.largeur < ATTELAGE.largeur) return false;
   return portes().peutPasser(vue(m as Monde), p.id, porte, m.heure);
 }
-const chemin = (m: Monde, p: Personne, avec: Mene['avec'] | 'pied', de: Vec, but: But, max = avec === 'pied' ? 12_000 : 8000): Trajet => {
+const chemin = (m: Monde, p: Personne, avec: Mene['avec'] | 'pied', de: Vec, but: But, max = avec === 'pied' ? 12_000 : 8000, loin = false): Trajet => {
   const { mene: _mene, ...pied } = p;
   const q: Personne = avec === 'pied' ? pied : { ...pied, mene: { bete: '', avec } };
   const train = trainDe(q);
-  const r = chercherChemin(grille(m), de, but, (x) => passeAvec(m, q, train, x), m.climat.neige, { gues: train !== 'roues' && guesOuverts(m.climat), ...(train && { train }) }, max);
+  const r = chercherChemin(grille(m), de, but, (x) => passeAvec(m, q, train, x), m.climat.neige, { gues: train !== 'roues' && guesOuverts(m.climat), ...(train && { train }), ...(loin && { loin }) }, max);
   m.budget -= r.cases;
   return r;
 };
@@ -428,7 +428,8 @@ export function conduire(m: Monde, p0: Personne, rejoindre: Rejoindre): { p: Per
 
 /** Le chemin à cheval vers cet endroit, ou jusqu'au plus près où il passe : devant la porte, à la lisière. Null : à pied, cela vaut mieux. */
 export function cheminMonte(m: Monde, p: Personne, but: But, min = ATTELAGE.trajet / 2): Vec[] | null {
-  const pas = chemin(m, p, 'pied', p, but).points;
+  // Aussi loin qu'il irait à pied : c'est là que le cheval sert le plus.
+  const pas = chemin(m, p, 'pied', p, but, 12_000, true).points;
   const pied = pas ? longueurChemin(p, pas) : 0;
   if (!pas || pied < min) return null;
   const gagne = (l: Vec[], reste: number): boolean => l.length > 0 && longueurChemin(p, l) * ALLURES.selle.cheval[1] + reste < pied * 0.9;
