@@ -172,3 +172,7 @@
 - Renommer : par le « i » de la fiche.
 - Chronique : les grands moments, notés toute seule.
 - Visiteurs : ils achètent, apportent des nouvelles, peuvent s'installer.
+- Estime et réputation hautes : plus de familles, de meilleurs ouvriers, des prix plus doux.
+- Famille très contente : rien de particulier (pas de cadeaux).
+- Caractère des familles : oui, visible dans leur fiche.
+- Voisinage : amitiés, mariages, petites querelles entre familles.
