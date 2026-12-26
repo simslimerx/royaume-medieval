@@ -99,3 +99,9 @@
 98. Soif : on boit à un puits, à une rivière, ou avec une outre.
 99. Maîtrise : le personnage peut devenir maître de TOUS les métiers, avec le temps.
 100. Le chapitre 4 commence par les trente niveaux et les rangs.
+
+## Réglages de la fin du chapitre 3
+- La grosse version (tous les morceaux ensemble) part dès que les tests de Fable sont verts ; le vérificateur indépendant passe après.
+- La soif : au chapitre 4.
+- Le petit feu rare qui abîme un toit de chaume : avec l'usure, dans la grosse version.
+- La météo utile (pluie, orage, neige) : tout au chapitre 4.
