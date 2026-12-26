@@ -241,3 +241,4 @@
 - Trois façons montrées en maquette (docs/maquettes/niveaux/) : A un sélecteur d'étage, B des galeries en pente, C une coupe de côté.
 - Choix du créateur : la A, le SÉLECTEUR D'ÉTAGE (flèches haut et bas, étages 0, −1, −2, −3 ; l'étage du dessus en très pâle ; des échelles relient les niveaux ; le non-creusé reste noir). « Tu pourras immédiatement le déplacer dans le chapitre 4, en priorité. »
 - Proposé par Fable, non tranché : ouvrir la coupe de côté (C) en touchant le numéro de l'étage.
+- Début du chapitre 4 : faire d'un coup 1 (niveaux et rangs), 2 (étages sous la montagne) et 3 (soif et nouveaux métiers), vérifier les bugs, pousser, puis attendre ses ordres.
