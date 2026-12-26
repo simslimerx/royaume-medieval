@@ -176,3 +176,10 @@
 - Famille très contente : rien de particulier (pas de cadeaux).
 - Caractère des familles : oui, visible dans leur fiche.
 - Voisinage : amitiés, mariages, petites querelles entre familles.
+
+## Élevage, métiers, gens (26 décembre)
+- Élevage : on trace un enclos et on bâtit un abri ; le troupeau grandit (naissances) ; s'en occupe le joueur, ou un ÉLEVEUR qui fait tout ; laine, lait et œufs à récolter et à transformer.
+- Métiers : des métiers LARGES (un éleveur pour toutes les bêtes, un cultivateur, un bâtisseur, un forgeron, un cuisinier…).
+- Un employé peut changer de métier : il repart débutant dans le nouveau.
+- Les ouvriers restent tant qu'ils sont payés, logés et bien traités.
+- Population : ce que le téléphone supporte, à mesurer.
