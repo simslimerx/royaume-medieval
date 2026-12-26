@@ -282,3 +282,6 @@
 ## 26 décembre, au matin
 - LE CHAPITRE 3 EST APPROUVÉ par le créateur.
 - Tiroirs du mode Construire : une petite LOUPE à côté de la croix, pour rechercher ce que l'on veut (demande sur capture du téléphone, qui affichait 61 images par seconde avec la v3.042).
+- Tiroir Jardin : même présentation que le tiroir des meubles (une carte par sorte, petit menu des versions).
+- Page Réserves : « juste une ligne Tout montrer » (elle déplie aussi les ressources qu'on n'a pas encore).
+- Trois niveaux d'avance, précision : un objet de 1 à 3 niveaux au-dessus du sien est visible ET POSABLE si l'on a de quoi le payer (ni cadenas ni grisé) ; au-delà de +3, rien n'est montré.
