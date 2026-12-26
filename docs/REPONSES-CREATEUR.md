@@ -278,3 +278,7 @@
 - Or et diamants déjà placés par la carte au premier étage : on garde SEULEMENT CEUX DÉJÀ TROUVÉS ; les autres descendent aux étages du fond.
 - Fanion et couleurs : plus tard, avec les familles.
 - Ateliers qui transforment (aujourd'hui presque rien ne se fabrique chez soi) : ordre validé (« garde ton ordre »). Premier lot du chapitre 4 : la meule (charbon de bois, briques, tuiles, chaux) et les fours à minerai, qui servent de modèle (un atelier, une matière qui entre, un produit qui sort, mieux avec le bon métier). Avec les familles : pain et moulin, bière, tissu, poterie. Avec la chasse et l'élevage : cuir, laine, fromage. Au chapitre 5 : vin, verre.
+
+## 26 décembre, au matin
+- LE CHAPITRE 3 EST APPROUVÉ par le créateur.
+- Tiroirs du mode Construire : une petite LOUPE à côté de la croix, pour rechercher ce que l'on veut (demande sur capture du téléphone, qui affichait 61 images par seconde avec la v3.042).
