@@ -735,7 +735,7 @@ Tout ce qui **dure** compte en entier. Tout ce qui **s'use** compte selon son é
 
 - **La courbe ne demande qu'environ les trois quarts de ce qu'un rang peut rapporter.** Une mauvaise récolte ou un joueur tranquille y ont leur place. **Un joueur très appliqué ira plus vite**, d'un quart à un tiers.
 - **Ces revenus supposent des taux modérés** (un poids de 10 à 20 % par famille), que l'on peut garder longtemps. Les impôts font alors entre un dixième et deux cinquièmes du total ; le travail et les ateliers font le reste.
-- **Avec des taux libres, le rythme dépend du joueur.** Un maître dur monte plus vite au début : au rang 2, passer de 10 à 25 % ajoute environ 800 pièces par an. S'il va plus loin, il gagne une ou deux saisons, puis perd ses familles, leurs achats, et la condition du rang suivant (3, 8, 12 ou 20 familles). Un maître doux touche moins au début, mais son village grandit et ses taxes de marché avec lui.
+- **Avec des taux libres, le rythme dépend du joueur.** Un maître dur monte plus vite au début : au rang 2, passer de 10 à 25 % ajoute environ 800 pièces par an. S'il va plus loin, il gagne quelques versements, puis perd ses familles, leurs achats, la condition du rang suivant (3, 8, 12 ou 20 familles), et sa réputation pour des années. Un maître doux touche moins au début, mais son village grandit et ses taxes de marché avec lui.
 - **Les seuils et les durées de référence ne changent pas** : 273 ans, à taux modérés.
 
 **Ce que change l'avoir total :**
@@ -931,11 +931,11 @@ Aujourd'hui, sept sommes d'argent décident des meubles qu'il apporte. **Proposi
 | **Redevances des vassaux** | Le revenu de leur fief | Chaque vassal | 10 % |
 
 - **Régler :** un curseur qui avance de 5 en 5, et deux boutons − et + pour ajuster de 1 en 1.
-- **Verser :** à la fin de chaque saison, pour que l'effet d'un changement se voie vite.
+- **Verser :** tous les six jours, soit huit fois par an, pour que l'effet d'un changement se voie vite.
 - **Quand plusieurs impôts sont très hauts : l'un après l'autre.** Une famille ne peut pas donner plus qu'elle ne gagne. Chaque impôt se prend donc **sur ce qui lui reste** après le précédent, dans l'ordre où l'argent passe entre ses mains :
   1. les **banalités**, au moulin et au four ;
   2. la **taxe de marché** (ou de foire), quand elle vend ;
-  3. le **loyer ou le cens**, à la fin de la saison ;
+  3. le **loyer ou le cens**, tous les six jours ;
   4. la **taille**, en dernier.
 
   Exemple : une famille gagne 900 pièces, sans moulin ni étal. Loyer à 60 % : 540, il lui reste 360. Taille à 60 % : 216, il lui reste 144. **Ce n'est pas un plafond** : à 100 %, on lui prend tout ce qu'elle gagne, et elle part. Ses économies, elle les emporte.
@@ -960,14 +960,25 @@ Aujourd'hui, sept sommes d'argent décident des meubles qu'il apporte. **Proposi
 |---|---|---|
 | **0 %** | « Libre d'impôt » | L'estime monte vite. Les familles prospèrent, achètent, embellissent leur maison, et font vivre le marché. De nouvelles arrivent. Toi, tu ne touches rien. |
 | Jusqu'à **25 %** environ | **Supportable** | Elles vivent bien et mettent un peu de côté. Plus c'est bas, plus leur maison évolue et plus l'estime monte. |
-| De **25 à 40 %** environ | **Lourd** | Elles vivent, sans plus. Leur maison n'évolue plus, elles n'achètent plus chez les autres. L'estime baisse à chaque saison. Les premières partent au bout d'un an ou deux. |
-| **Au-delà de 40 %** environ | **Insoutenable** | Elles ne peuvent plus vivre et s'appauvrissent : leur niveau baisse, la maison se dégrade. Elles préviennent dans la saison, et partent à la suivante. |
-| **100 %** | **Insoutenable** | **Tout le monde est parti en une ou deux saisons.** |
+| De **25 à 40 %** environ | **Lourd** | Elles vivent, sans plus. Leur maison n'évolue plus, elles n'achètent plus chez les autres. L'estime baisse à chaque saison. Les premières partent au bout d'un an ou deux, plus vite si le taux approche de 40 %. |
+| **Au-delà de 40 %** environ | **Insoutenable** | Elles ne peuvent plus vivre et s'appauvrissent : leur niveau baisse, la maison se dégrade. Elles partent d'autant plus vite que le taux est haut : voir l'échelle ci-dessous. |
+| **100 %** | **Insoutenable** | **Tout le monde est parti en quelques jours**, après le premier versement. |
 
+**Plus on prend, plus elles partent vite** (confirmé par le créateur ; une saison dure 10 à 14 jours de jeu) :
+
+| Poids total | Une famille fait ses bagages en… |
+|---|---|
+| 25 à 40 % | Un à deux ans |
+| 40 à 60 % | Une saison environ |
+| 60 à 80 % | Une semaine environ |
+| 80 à 99 % | Trois ou quatre jours |
+| 100 % | Un ou deux jours après le premier versement |
+
+- **C'est une course :** ou tu as déjà tout pris, ou elle est partie avant. Elle emporte tout ce qu'elle peut charger : ses économies, ses bêtes, ses outils, ses réserves, ses petits meubles. La maison et les gros meubles restent, vides.
 - **Plus le taux est haut, plus l'estime tombe vite** : un peu à 30 %, beaucoup à 60 %, d'un coup à 100 %.
-- **On est toujours prévenu.** « Les Martin ne tiendront pas l'hiver à ce taux. » Baisser à temps, ou faire grâce, peut les retenir.
-- **Une estime perdue revient lentement.** Des maisons vides le restent des années : personne ne s'installe chez un maître réputé dur.
-- **Une famille qui part emporte ses économies**, son métier, et compte en moins pour les conditions de rang.
+- **On est toujours prévenu.** « Les Martin ne tiendront pas l'hiver à ce taux. » Baisser à temps, ou faire grâce, peut les retenir. Au-delà de 60 %, on n'a que quelques jours pour changer d'avis.
+- **Une mauvaise réputation dure des années** : voir juste après.
+- **Une famille qui part compte en moins** pour les conditions de rang.
 - **Les gens de passage et les vassaux** réagissent aussi : péage ou taxe trop hauts, les marchands prennent une autre route ; redevance trop haute, le vassal traîne, puis retire son hommage.
 
 **Est-ce un vrai choix, ou une machine à pièces ?** Voici ce que donnent six familles gagnant 900 pièces chacune, sur cinq ans (calcul simple, sur des chiffres supposés) :
@@ -978,17 +989,40 @@ Aujourd'hui, sept sommes d'argent décident des meubles qu'il apporte. **Proposi
 | 10 % | 540 | 2 700, et davantage si les familles s'enrichissent | Il grandit |
 | 25 % | 1 350 | 6 700 | Il tient, sans grandir |
 | 40 % | 2 160 | 4 700 | Une famille ou deux restent |
-| 100 % | 1 350 à 2 700, puis plus rien | 1 350 à 2 700 | Vide, et l'estime est au plus bas |
+| 100 % | Environ 700, une seule fois, puis plus rien | Environ 700 | Vide, et personne ne veut venir |
+
+### La réputation : ce que l'on dit de toi dans le pays
+
+**Le créateur l'a dit :** « Tu as une mauvaise réputation aussi, et donc plus dur de faire revenir les gens. »
+
+**L'estime et la réputation ne sont pas la même chose.** L'**estime** est ce que pensent les gens **qui vivent chez toi**, aujourd'hui. La **réputation** est ce qu'on en raconte **ailleurs**, et elle a la mémoire longue. **Le plus simple :** pas de seconde jauge à surveiller. Le jeu la retient en silence, et la montre par **une seule phrase** dans « Mon rang » :
+
+| Réputation | La phrase | Ce que cela change |
+|---|---|---|
+| Très bonne | « On parle de toi en bien jusqu'au bout du pays. » | Les familles se présentent d'elles-mêmes ; bons artisans, visiteurs nombreux |
+| Bonne ou ordinaire | « On te connaît peu, et l'on n'en dit pas de mal. » | Rien de particulier : c'est le départ |
+| Mauvaise | « On dit du mal de toi dans le pays : peu de gens viendront avant deux ans. » | Moitié moins de familles et de réponses au babillard ; visiteurs et gens de métier rares |
+| Très mauvaise | « On fait un détour pour t'éviter. Il faudra des années pour l'oublier. » | Presque personne ne vient ; le marchand saute un passage sur deux |
+
+- **Ce qui l'abîme :** chaque famille partie à cause des impôts, de la faim ou du froid. Une famille chassée à 100 % fait bien plus de bruit qu'une famille partie après deux années difficiles.
+- **Combien de temps ?** Environ un an pour une famille partie, trois à quatre ans pour la moitié du village, cinq à six ans si tout le monde est parti.
+- **Ce qui la répare :** le temps d'abord. Puis des gens heureux, des impôts bas, des fêtes, des dons, du grain partagé en disette, des visiteurs bien reçus. Bien se conduire peut réduire cette durée de moitié, jamais l'effacer d'un coup.
+- **Jamais d'impasse :** même très mal vu, on peut toujours vivre, bâtir et cultiver seul ; le marchand passe encore, et quelqu'un finit toujours par tenter sa chance. Un nouveau joueur commence avec une réputation ordinaire.
+- **L'effet sur les rangs :** sans familles, la condition du rang suivant (3, 8, 12 ou 20 familles) n'est plus remplie, et l'on ne monte plus, même très riche. Le rang déjà acquis, lui, reste.
+
+### Dur ou doux : que choisir ?
 
 **Serrer fort rapporte donc vite, et une seule fois. Rester modéré rapporte longtemps.** Entre les deux, chacun trouve son style : seigneur aimé, seigneur ferme, ou seigneur craint. Il faudra essayer en jeu et régler ces chiffres, pour qu'aucun taux ne soit la réponse évidente.
 
+### Ce qu'était chaque revenu, et comment il se joue
+
 | Revenu | Rang | Ce que c'était vraiment | Comment il se joue |
 |---|---|---|---|
-| **Loyer et cens** | 2 | Le cens : une petite somme fixe, chaque année, pour une terre tenue d'un autre. Le loyer : le prix d'une maison louée. | À la fin de chaque saison, chaque famille vient verser sa part. |
+| **Loyer et cens** | 2 | Le cens : une petite somme fixe, chaque année, pour une terre tenue d'un autre. Le loyer : le prix d'une maison louée. | Tous les six jours, chaque famille vient verser sa part. |
 | **Commandes et part du meunier** | 3 | Le meunier gardait une petite part du grain moulu. | Pas un impôt, donc pas de taux dans la page : les familles viennent si le travail est bon et le prix juste. |
 | **Taxe de marché** | 4 | Un droit sur les étals et les ventes. | Un jour par semaine. Plus il y a d'étals, plus elle rapporte ; trop lourde, les marchands vont ailleurs. |
 | **Banalités** | 5 | L'obligation de se servir du moulin, du four ou du pressoir du seigneur, contre une part. | Moulin et four doivent marcher : en panne, ils ne rapportent rien et fâchent tout le monde. |
-| **Taille et amendes** | 5 | Un impôt direct levé par le seigneur. | À la fin de chaque saison, un pourcentage du revenu de chaque foyer. Les amendes, elles, viennent des jugements, sans taux. |
+| **Taille et amendes** | 5 | Un impôt direct levé par le seigneur. | Tous les six jours, un pourcentage du revenu de chaque foyer. Les amendes, elles, viennent des jugements, sans taux. |
 | **Redevances des vassaux** | 6 | En vrai, un vassal devait surtout service et conseil, et une aide en argent à quelques occasions. Le jeu en fait un envoi régulier. | Chaque vassal envoie sa part à chaque saison, tant qu'il est content de toi. |
 | **Péages et foires** | 6 | Un droit de passage sur un pont ou une route ; des taxes pendant la foire. | Le pont doit être en bon état. Les gens du pays passent sans payer. |
 
