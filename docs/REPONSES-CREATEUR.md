@@ -1,0 +1,94 @@
+# Réponses du créateur aux questions (nuit du 25 au 26 décembre)
+1. Niveau affiché : seulement dans la page Royaume.
+2. Niveau gagné : une fête au village.
+3. Buts par niveau : aucun.
+4. Bilan de l'année : non.
+5. Arrivée des familles : les deux (elles viennent, et on invite par annonce).
+6. Leur maison : elles la bâtissent elles-mêmes.
+7. Taille : 2 à 6, avec enfants.
+8. Départ : oui, si malheureuses.
+9. Mariage : les deux (au village, et propositions par lettre).
+10. Enfants : grandissent, apprennent, aident.
+11. Fin de vie : paisible, annoncée, l'héritier reprend.
+12. Habitants : vieillissent et meurent aussi.
+13. Maladies : douces.
+14. Dangers : vols et bêtes, sans combat.
+15. Guerre : je te dirai plus tard.
+16. Religion : église et curé, partenaires.
+17. Saisons : comme aujourd'hui (pas de fêtes de saison).
+18. Météo : visible et utile.
+19. Événements : oui, doux et annoncés.
+20. Chronique de la famille : oui.
+21. Commerce avec les villes : seulement le marchand ambulant (pas de caravanes).
+22. Prix du marchand : bougent un peu selon la saison.
+23. Dettes : oui, auprès du marchand ou d'un banquier.
+24. Métiers des familles : elles choisissent.
+25. Âne et cheval : nourrir et abriter, simplement.
+26. Élevage : oui, poules, moutons, vaches, porcs.
+27. Chien et chat : oui, utiles.
+28. Faune : fuit quand on approche.
+29. Maisons à soi : autant qu'on veut.
+30. Ateliers : à dessiner comme une maison.
+31. Fortifications : au mètre, comme les clôtures.
+32. Château : dessiné librement.
+33. Incendie : un petit feu, vite éteint (rare, annoncé, abîme un toit de chaume).
+34. Hiver : comme aujourd'hui.
+35. Faim : comme aujourd'hui.
+36. Bonheur : il compte.
+37. Paie des ouvriers : gîte, couvert et salaire.
+38. Habileté : progresse en travaillant.
+39. Noms : tout se renomme.
+40. Tenue : change avec le rang.
+41. Pays : plusieurs en parallèle, comme aujourd'hui.
+42. Appareils : par un fichier à copier.
+43. Son : bruits d'ambiance (pas ou peu de musique).
+44. À deux : se visiter, plus tard.
+45. Guide : panneau Débuts et lettres, comme aujourd'hui.
+46. Alertes : seulement l'important.
+47. Hors ligne : pause.
+48. Difficulté : un seul réglage.
+49. Rotation : petit bonus si on alterne.
+50. Engrais : oui, avec les bêtes.
+51. Moulin : à eau et à vent.
+52. Bière et vin : à fabriquer.
+53. Vêtements : s'usent et protègent du froid.
+54. Lumière : utile, on travaille plus tard.
+55. Eau à boire : UNE VRAIE SOIF À GÉRER (jauge, comme la faim).
+56. Bain : petit plus pour la santé.
+57. Usure des meubles : non.
+58. Vendre : meubles au marchand, maisons aux familles.
+59. Trouvailles : non.
+60. Ruines : à visiter et à réutiliser.
+61. Suzerain : seulement ses lettres.
+62. Cens dû : petit, annoncé, remis les mauvaises années.
+63. Estime : oui, de 0 à 100.
+64. Justice : de petites affaires à trancher.
+65. Fête de niveau : rassemblement, repas, musique (coûte un peu de vivres).
+66. Organiser une fête : oui, quand on veut.
+67. Marchés : « Les deux et tu définis la zone » — marché hebdomadaire ET marché permanent, dans une zone de marché que le joueur trace.
+68. Visiteurs : oui, de temps en temps.
+69. Quartiers : les deux (zones + placement à la main).
+70. Chemins : se tracent en passant, et on peut paver.
+71. Ponts : comme aujourd'hui.
+72. Bateaux : une barque pour pêcher et traverser.
+73. Menu des cultures : vignette, nom, jours pour mûrir, saison.
+74. Plat du jour : le cuisinier choisit ; on peut imposer.
+75. Arroser : les gens seuls, le joueur sur ordre.
+76. Ranger : les gens rangent seuls au bon endroit.
+77. Charrette : SEULEMENT SUR ORDRE du joueur.
+78. Cheval : deux fois plus vite sur les longs trajets, il monte de lui-même.
+79. Outils : les gens réparent et rangent seuls.
+80. Pêche et collets : le joueur, et les ouvriers oisifs.
+81. Creuser : le personnage et les ouvriers.
+82. Canaux : tout est relié (arroser, pêcher, moulin, douves).
+83. Tempête : visible (ciel sombre, vent, pluie).
+84. Toit vieilli : visible (ternit, puis trous).
+85. Mine : on trace des galeries.
+86. Mine dangereuse : non.
+87. Forge : des gens de métier dans leur atelier.
+88. Apprendre : OUI, et le personnage peut devenir MAÎTRE.
+89. Mithril et runite : « B et C » — trouvables très rarement dès qu'on creuse profond dans la montagne, ET leur usage lié à la haute noblesse (mithril niveau 26, runite niveau 28).
+90. Meubles « royaux » : renommés (grand cabinet, grand trésor) ; le trône attend.
+91. Catalogue : dans le jeu, trié par niveau.
+92. Atelier : on le garde.
+93 à 96 (couleurs et blason, petite carte, voisins, taille du pays) : pas de réponse — à reposer.
