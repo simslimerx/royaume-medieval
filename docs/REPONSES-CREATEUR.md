@@ -113,3 +113,16 @@
 - Carte des menus : la nouvelle organisation se met en place avec le chapitre 4 ; les sections pas encore incorporées dans le jeu s'affichent en grisé (pas cachées).
 - La règle des trois niveaux d'avance (au-delà, rien n'est montré) vaut pour TOUT : meubles, murs, sols, toits, objets du dehors.
 - Impôts très hauts : la famille part au plus vite, et le joueur garde une mauvaise réputation qui rend plus difficile de faire revenir des gens.
+
+## Précisions du 26 décembre (suite)
+- Tempête visible : tout viendra au chapitre 4 (dans la grosse version du chapitre 3 : seulement l'annonce et les dégâts).
+- Choisir une culture : la dernière choisie est déjà en valeur.
+- Changer la culture d'un champ : à tout moment ; on récolte ce qui est mûr, le reste est perdu, avec une question avant.
+- Fumoir et séchoir : le joueur, et ses gens sur ordre ; les familles s'en occupent seules quand il est chez elles ou dans un lieu public ; les employés s'en occupent seuls.
+- Qui agit seul : les employés, seuls ; les familles, seules chez elles et dans les lieux publics ; le personnage, sur ordre.
+- Lieu public : ce que le joueur déclare commun (puits, four, fumoir, moulin « pour tous »).
+- Versements d'impôts : tous les six jours de jeu.
+- Réputation : une JAUGE, comme l'estime (deux jauges de 0 à 100).
+- Fête d'un niveau gagné : c'est le joueur qui la lance, quand il veut.
+- Seul au pays : une simple annonce et un bon repas.
+- Emprunter : au marchand ambulant d'abord et au suzerain par lettre ; un banquier quand on monte de rang.
