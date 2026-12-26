@@ -39,7 +39,8 @@ export function ficheBete(etat: EtatJeu, id: string): Fiche | null {
   ];
   return {
     titre: b.nom, lignes, infos: [{ texte: `${b.phrase}.` }, ...(b.refus ? [{ texte: b.refus, ton: 'manque' as const }] : []), ...b.charge.map((c) => ({ ressource: c.ressource as IdRessource, texte: quantiteEnClair(c.ressource as IdRessource, Math.round(c.quantite)) })),
-      ...(b.espece === 'cheval' ? [{ texte: 'Ton personnage le monte de lui-même pour les longs trajets.' }] : [])],
+      ...(b.espece === 'cheval' ? [{ texte: 'Ton personnage le monte de lui-même pour les longs trajets.' }] : []),
+      ...(etat.simulation?.montagne?.puits?.length ? [{ texte: 'Dans la mine, elle attend en haut des échelles.' }] : [])],
     ...(b.refus && { note: b.refus }),
   };
 }

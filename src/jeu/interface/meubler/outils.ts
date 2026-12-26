@@ -58,6 +58,7 @@ const VASE = 'M9 11h6M9.500 11c0 2.500-3 3.500-3 6.500 0 2 1.500 3 3 3h5c1.500 0
 const ICONES: Readonly<Record<IdRubrique, () => SVGElement>> = {
   dormir: () => icone('meubler'), manger: () => iconeRoyaume('repas'), ranger: () => icone('reserve'), cuisiner: () => iconeRoyaume('chaleur'), travailler: () => icone('plume'),
   abris: () => icone('maison'), champs: () => icone('ble'), arbres: () => icone('jardin'), vegetation: () => icone('legumes'), clotures: () => icone('portail'), village: () => icone('lieux'),
+  sols: () => icone('sol'), murs: () => icone('mur'), toits: () => icone('toit'), portes: () => icone('porte'), fenetres: () => icone('fenetre'),
   decorer: () => {
     const x = icone('croix');
     x.firstElementChild!.setAttribute('d', VASE);

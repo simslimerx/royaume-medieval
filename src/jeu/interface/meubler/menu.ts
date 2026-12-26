@@ -1,13 +1,18 @@
 import type { EntreeCatalogue } from '../../../catalogue/index';
 import type { Peintre } from '../../../catalogue/peintre';
+import type { EtatJeu } from '../../contrat';
 import { MEUBLES } from '../../../donnees/meubles';
+import { coutCourt } from '../devis';
 import { bouton, h, presser } from '../dom';
 import { type NomIcone, icone } from '../icones';
 import { imageRessource } from '../royaume/images';
-import { type Amelioration, type Dispo, type Version, compter, lireMeublePose, lireSorte, ouverture, premiereVue } from './donnees';
+import { type Amelioration, type Dispo, type Version, compter, lireMeublePose, lireSorte, ouverture, premiereVue, vit } from './donnees';
 import { type Choix, type EvenementsMeubler, RELIRE, type SourceMeubler, image } from './outils';
 import { type Boite, placer } from './place';
-import { sorte } from './rubriques';
+import { niveauDeFiche, niveauDuJoueur } from '../tiroirs/offre';
+import { niveauDe } from '../tiroirs/etagere';
+import { insecables } from '../mode';
+import { recetteBatir, sorte, utiliteBatir } from './rubriques';
 
 /** Le petit menu compact : les versions d'une sorte de meuble, ou ce que l'on peut faire d'un meuble déjà posé. Un seul à la fois. */
 export interface MenuMeubler {
@@ -15,7 +20,7 @@ export interface MenuMeubler {
   element: HTMLElement;
   readonly ouvert: boolean;
   /** Les versions d'une sorte (« lit »), près de la carte touchée. Toucher la même carte referme. */
-  versions(sorteId: string, ancre: Ancre): void;
+  versions(sorteId: string, ancre: Ancre, emploi?: Emploi): void;
   /** Le menu d'un meuble posé, près du doigt. */
   pose(meubleId: string, ancre: Ancre): void;
   /** Retour, Échap : revient d'un pas, ou referme. Faux s'il n'y avait rien d'ouvert. */
@@ -25,15 +30,29 @@ export interface MenuMeubler {
   suivre(temps: number): void;
   /** À appeler quand l'écran change de taille. */
   replacer(): void;
+  /** La partie qu'il lit. */
+  etat(): EtatJeu;
 }
 export type Ancre = HTMLElement | { x: number; y: number };
+/** Ce que devient une version de Bâtir : elle change un sol, un mur, un toit ou une porte au lieu de venir en main. */
+export interface Emploi {
+  /** Celle que porte déjà ce qui est choisi. */
+  courant(): string | null | undefined;
+  prendre(e: EntreeCatalogue): void;
+}
 
-type Page = { genre: 'versions'; sorteId: string } | { genre: 'pose' | 'remplacer' | 'modeles' | 'ameliorer'; id: string };
+const MENUS = new WeakMap<Peintre, MenuMeubler>();
+/** Le petit menu du jeu qui dessine avec ce peintre : il n'y en a qu'un. */
+export const menuDe = (peintre: Peintre): MenuMeubler | undefined => MENUS.get(peintre);
+
+type Page = { genre: 'versions'; sorteId: string } | { genre: 'details'; sorteId: string } | { genre: 'pose' | 'remplacer' | 'modeles' | 'ameliorer'; id: string };
 interface Ligne {
   cle: string;
   nom: string;
   /** En petit, à droite : « 7 choix ». */
   note?: string;
+  /** En petit, sous le nom : ce que coûte un mètre. */
+  sous?: string;
   dispo?: Dispo;
   image?: { entree: EntreeCatalogue; modele?: number };
   icone?: NomIcone;
@@ -59,6 +78,8 @@ interface Contenu {
   details?(): void;
   /** Les modèles de la version courante. */
   modeles?: { entree: EntreeCatalogue; choisi: number | null; prendre(modele: number): void };
+  /** À quoi cela sert, ce qu'il faut : une chose par ligne. */
+  infos?: [string, string][];
   corps?: Amelioration & { entree: EntreeCatalogue; modele: number; faire(): void };
 }
 
@@ -90,6 +111,7 @@ export function creerMenuMeubler(peintre: Peintre, source: SourceMeubler, ev: Ev
   let ancre: Ancre = { x: 0, y: 0 };
   let signature = '';
   let lu = 0;
+  let emploi: Emploi | undefined;
   /** Le dernier modèle choisi de chaque type : on le retrouve en rouvrant. */
   const gardes = new Map<string, number>();
   const page = (): Page | undefined => pages[pages.length - 1];
@@ -97,8 +119,43 @@ export function creerMenuMeubler(peintre: Peintre, source: SourceMeubler, ev: Ev
   // ───────────── Ce que montre chaque page ─────────────
   /** Une version plus riche que le joueur n'est pas à son niveau, même si c'est la plus simple. */
   const aSaPortee = (v: Version): boolean => (v.entree.niveau ?? 1) <= (source.niveau?.() ?? 1);
-  const reperer = (l: readonly Version[]): number => ouverture(l, Math.max(1, Math.min(9, source.niveau?.() ?? 1)));
+  /** Avec les trente niveaux, la liste s'ouvre à celui du joueur, sans jamais l'écrire : il ne se lit que dans Royaume. */
+  const reperer = (l: readonly Version[]): { ligne: number; dit(v: Version): boolean } => {
+    const trente = niveauDuJoueur(source.etat());
+    return trente === null ? { ligne: ouverture(l, Math.max(1, Math.min(9, source.niveau?.() ?? 1))), dit: aSaPortee } : { ligne: ouverture(l, trente, (v) => niveauDeFiche(v.entree)), dit: () => false };
+  };
+  /** Sans « le m² », dit une fois en tête : la ligne tient alors en entier. */
+  const prixCourt = (e: EntreeCatalogue): string => coutCourt(e, source.etat()).replace(/ le (mètre|m²)$/, '') || 'Gratuit';
+  /** Une matière ou un modèle de Bâtir : le prix sous chaque nom, et « Détails » en tête. */
+  function versionsBatir(sorteId: string, { courant, prendre }: Emploi): Contenu | null {
+    const s = sorte(sorteId);
+    if (!s) return null;
+    const { versions: l } = lireSorte(source.etat(), s);
+    const la = courant();
+    const { ligne: ouvre } = reperer(l);
+    const unite = vit(source.etat()) && s.batir !== 'ouverture' ? ` · prix ${s.batir === 'mur' ? 'au mètre' : 'au m²'}` : '';
+    return {
+      ouvre, titre: `${s.nom}${unite}`, tete: true, details: () => aller({ genre: 'details', sorteId }),
+      lignes: l.map((v) => ({ cle: v.type, nom: v.entree.nom, ...(vit(source.etat()) && { sous: prixCourt(v.entree) }), dispo: v.dispo, image: { entree: v.entree }, courante: v.type === la, inactive: !!v.acquis && v.type !== la, faire: () => {
+        fermer();
+        prendre(v.entree);
+      } })),
+    };
+  }
+  function detailsBatir(sorteId: string): Contenu | null {
+    const s = sorte(sorteId);
+    if (!s?.batir) return null;
+    const etat = source.etat();
+    const vue = lireSorte(etat, s);
+    const { entree, dispo, type } = vue.versions.find((v) => v.type === emploi?.courant()) ?? vue.meilleur;
+    return { titre: entree.nom, tete: true, lignes: [], infos: [
+      ['À quoi cela sert', utiliteBatir(s.batir, type)],
+      ...(vit(etat) ? [['Ce qu’il faut', recetteBatir(s.batir, type)], ['En ce moment', dispo.raison ?? dispo.texte]] satisfies [string, string][] : []),
+      ...(niveauDuJoueur(etat) === null ? [['Richesse', niveauDe(entree)]] satisfies [string, string][] : []),
+    ] };
+  }
   function versions(sorteId: string): Contenu | null {
+    if (emploi) return versionsBatir(sorteId, emploi);
     const s = sorte(sorteId);
     if (!s) return null;
     const vue = lireSorte(source.etat(), s);
@@ -111,12 +168,12 @@ export function creerMenuMeubler(peintre: Peintre, source: SourceMeubler, ev: Ev
     };
     const choix = (type: string): Choix => ({ type, ...(s.dehors && { dehors: true as const }), ...(gardes.has(type) && { modele: gardes.get(type)! }) });
     const { entree } = courante;
-    const ouvre = reperer(vue.versions);
+    const { ligne: ouvre, dit } = reperer(vue.versions);
     return {
       ouvre,
       titre: `${s.nom}, ${compter(s, vue.versions.length)}`, tete: false,
-      lignes: vue.versions.map((v, i) => ({ cle: v.type, repere: i === ouvre && aSaPortee(v), nom: v.entree.nom, dispo: v.dispo, image: { entree: v.entree, modele: gardes.get(v.type) }, courante: v === courante, faire: () => prendre(choix(v.type)) })),
-      ...(entree.modeles.length > 1 && { modeles: { entree, choisi: (main?.type === entree.id ? main.modele : undefined) ?? gardes.get(entree.id) ?? null, prendre: (modele: number) => {
+      lignes: vue.versions.map((v, i) => ({ cle: v.type, repere: i === ouvre && dit(v), nom: v.entree.nom, dispo: v.dispo, image: { entree: v.entree, modele: gardes.get(v.type) }, courante: v === courante, inactive: !!v.acquis, faire: () => prendre(choix(v.type)) })),
+      ...(entree.modeles.length > 1 && !courante.acquis && { modeles: { entree, choisi: (main?.type === entree.id ? main.modele : undefined) ?? gardes.get(entree.id) ?? null, prendre: (modele: number) => {
         gardes.set(entree.id, modele);
         prendre({ type: entree.id, modele, ...(s.dehors && { dehors: true as const }) });
       } } }),
@@ -138,7 +195,7 @@ export function creerMenuMeubler(peintre: Peintre, source: SourceMeubler, ev: Ev
         ...(a === null ? [] : typeof a === 'string' ? [{ cle: 'ameliorer', nom: 'Améliorer', note: a, icone: 'monter' as const, inactive: true, faire: rien }]
           : [{ cle: 'ameliorer', nom: 'Améliorer', dispo: a.dispo, icone: 'monter' as const, suite: true, faire: ouvrir('ameliorer') }]),
         ...(v.plusRiches.length ? [{ cle: 'remplacer', nom: 'Remplacer', note: `${v.plusRiches.length} choix`, icone: 'commerce' as const, suite: true, faire: ouvrir('remplacer') }]
-          : v.sorte.melange ? [] : [{ cle: 'remplacer', nom: 'Remplacer', note: 'Le plus riche', icone: 'commerce' as const, inactive: true, faire: rien }]),
+          : v.sorte.melange || v.tues ? [] : [{ cle: 'remplacer', nom: 'Remplacer', note: 'Le plus riche', icone: 'commerce' as const, inactive: true, faire: rien }]),
         ...(v.meuble.type === 'tapis' ? [{ cle: 'couleur', nom: 'Couleur', icone: 'teinte' as const, faire: faire('couleur') }] : []),
       ],
       gestes: [
@@ -152,6 +209,7 @@ export function creerMenuMeubler(peintre: Peintre, source: SourceMeubler, ev: Ev
   }
   function lire(p: Page): Contenu | null {
     if (p.genre === 'versions') return versions(p.sorteId);
+    if (p.genre === 'details') return detailsBatir(p.sorteId);
     if (p.genre === 'pose') return pose(p.id);
     const v = lireMeublePose(source.etat(), p.id);
     if (!v) return null;
@@ -170,7 +228,7 @@ export function creerMenuMeubler(peintre: Peintre, source: SourceMeubler, ev: Ev
       return {
         ouvre: 0,
         titre: 'Plus riche', tete: true,
-        lignes: v.plusRiches.map((x, i) => ({ cle: x.type, repere: i === repere && aSaPortee(x), nom: x.entree.nom, dispo: x.dispo, image: { entree: x.entree }, faire: () => {
+        lignes: v.plusRiches.map((x, i) => ({ cle: x.type, repere: i === repere.ligne && repere.dit(x), nom: x.entree.nom, dispo: x.dispo, image: { entree: x.entree }, faire: () => {
           fermer();
           ev.remplacer({ meubleId: p.id, type: x.type });
         } })),
@@ -188,7 +246,7 @@ export function creerMenuMeubler(peintre: Peintre, source: SourceMeubler, ev: Ev
   function ligne(l: Ligne): HTMLElement {
     const b = bouton('cran', () => { if (!l.inactive) l.faire(); },
       l.image ? image(peintre, l.image.entree, l.image.modele) : icone(l.icone ?? 'loupe'),
-      h('b', '', l.nom, l.repere ? h('small', '', 'ton niveau') : null), l.dispo ? h('span', `etat-cran ${l.dispo.ton}`, l.dispo.mot) : l.note ? h('span', 'etat-cran', l.note) : null,
+      h('b', '', l.nom, l.sous ? h('small', 'cout-cran', l.sous) : null, l.repere ? h('small', '', 'ton niveau') : null), l.dispo ? h('span', `etat-cran ${l.dispo.ton}`, l.dispo.mot) : l.note ? h('span', 'etat-cran', l.note) : null,
       l.suite ? icone('retour') : null);
     b.dataset.cle = l.cle;
     b.classList.toggle('vise', !!l.courante);
@@ -196,7 +254,7 @@ export function creerMenuMeubler(peintre: Peintre, source: SourceMeubler, ev: Ev
     if (l.inactive) b.setAttribute('aria-disabled', 'true');
     if (l.dispo) {
       b.title = l.dispo.raison ?? l.dispo.texte;
-      b.setAttribute('aria-label', `${l.nom} : ${l.dispo.texte}${l.repere ? ', ton niveau' : ''}`);
+      b.setAttribute('aria-label', `${l.nom} : ${l.sous ? `${l.sous}, ` : ''}${l.dispo.texte}${l.repere ? ', ton niveau' : ''}`);
     }
     return b;
   }
@@ -241,7 +299,7 @@ export function creerMenuMeubler(peintre: Peintre, source: SourceMeubler, ev: Ev
     if (!p) return;
     const c = lire(p);
     if (!c) return void (pages.length > 1 ? reculer() : fermer());
-    const neuve = JSON.stringify([p, c.titre, c.gestes?.map((g) => g.cle), c.lignes.map((l) => [l.cle, l.nom, l.note, l.dispo, l.courante, l.repere, l.inactive, l.image?.modele]), c.modeles && [c.modeles.entree.id, c.modeles.choisi], c.corps && [c.corps.dispo, c.corps.prix, c.corps.vers, c.corps.atout]]);
+    const neuve = JSON.stringify([p, c.titre, c.gestes?.map((g) => g.cle), c.lignes.map((l) => [l.cle, l.nom, l.note, l.sous, l.dispo, l.courante, l.repere, l.inactive, l.image?.modele]), c.infos, c.modeles && [c.modeles.entree.id, c.modeles.choisi], c.corps && [c.corps.dispo, c.corps.prix, c.corps.vers, c.corps.atout]]);
     if (neuve === signature) return;
     const memePage = signature.startsWith(JSON.stringify([p]).slice(0, -1));
     signature = neuve;
@@ -253,8 +311,9 @@ export function creerMenuMeubler(peintre: Peintre, source: SourceMeubler, ev: Ev
     info.hidden = !details;
     element.setAttribute('aria-label', c.titre);
     retour.hidden = pages.length < 2;
-    fenetre.replaceChildren(...(c.corps ? [panneau(c.corps)] : [...c.lignes.map(ligne), ...(c.gestes ? [h('div', 'actions-meuble', ...c.gestes.map(geste))] : [])]));
+    fenetre.replaceChildren(...(c.corps ? [panneau(c.corps)] : c.infos ? [h('div', 'infos-menu', ...c.infos.map(([n, dit]) => h('p', '', h('span', '', n), h('b', '', insecables(dit)))))] : [...c.lignes.map(ligne), ...(c.gestes ? [h('div', 'actions-meuble', ...c.gestes.map(geste))] : [])]));
     element.classList.toggle('choix-modele', pages.length > 1 && !!c.modeles);
+    element.classList.toggle('large', !!emploi);
     fenetre.hidden = !fenetre.childElementCount;
     pied.replaceChildren(...(c.corps ? [valider(c.corps)] : c.modeles ? rangeeModeles(c.modeles) : []));
     pied.hidden = !c.modeles && !c.corps;
@@ -318,9 +377,10 @@ export function creerMenuMeubler(peintre: Peintre, source: SourceMeubler, ev: Ev
     // La carte qui l'a ouvert le referme elle-même.
     if (!element.contains(ou) && !(ancre instanceof HTMLElement && ancre.contains(ou))) fermer(false);
   };
-  function ouvrir(p: Page, a: Ancre): void {
-    const meme = pages.length === 1 && JSON.stringify(page()) === JSON.stringify(p) && a === ancre;
+  function ouvrir(p: Page, a: Ancre, e?: Emploi): void {
+    const meme = pages.length > 0 && JSON.stringify(pages[0]) === JSON.stringify(p) && a === ancre && (pages.length === 1 || !!e);
     if (meme) return void fermer();
+    emploi = e;
     if (element.hidden) avantLui = document.activeElement;
     pages = [p];
     ancre = a;
@@ -368,10 +428,10 @@ export function creerMenuMeubler(peintre: Peintre, source: SourceMeubler, ev: Ev
   });
   element.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  return {
-    element, reculer, replacer,
+  const menu: MenuMeubler = {
+    element, reculer, replacer, etat: () => source.etat(),
     get ouvert() { return !element.hidden; },
-    versions: (sorteId, a) => ouvrir({ genre: 'versions', sorteId }, a),
+    versions: (sorteId, a, e) => ouvrir({ genre: 'versions', sorteId }, a, e),
     pose: (id, a) => ouvrir({ genre: 'pose', id }, a),
     fermer: () => fermer(),
     suivre(temps) {
@@ -380,4 +440,6 @@ export function creerMenuMeubler(peintre: Peintre, source: SourceMeubler, ev: Ev
       relire();
     },
   };
+  MENUS.set(peintre, menu);
+  return menu;
 }

@@ -6,7 +6,9 @@ import { indiquerSuite } from './defilement';
 import { bouton, h, presser } from './dom';
 import { icone } from './icones';
 import { prixDe } from './prix';
-import { catalogue } from './tiroirs/contenus';
+import { menuDe } from './meubler/menu';
+import { catalogue as entier } from './tiroirs/contenus';
+import { auxNiveaux, offre, tamiser } from './tiroirs/offre';
 import { niveauDe, vignette } from './tiroirs/etagere';
 
 /** Le catalogue dans le jeu : mêmes sections et mêmes fiches que la page du catalogue, avec un bouton « Poser ». */
@@ -20,12 +22,17 @@ export interface VueCatalogue {
 
 export function creerCatalogue(peintre: Peintre, o: { poser(e: EntreeCatalogue, modele: number): void; ferme(): void }): VueCatalogue {
   const contenu = h('div', 'contenu');
+  const etat = () => menuDe(peintre)?.etat();
+  /** Le niveau d'une fiche ; tu quand les trente niveaux comptent : ils ne se lisent que dans Royaume. */
+  const direNiveau = (e: EntreeCatalogue): string => ((x) => (x && auxNiveaux(x) ? '' : niveauDe(e)))(etat());
+  /** Ce que le joueur peut voir aujourd'hui : tout, tant que les niveaux sont éteints. */
+  let catalogue = entier;
   const titre = h('h1', '', 'Catalogue');
   const champ = h('input');
   Object.assign(champ, { type: 'search', placeholder: 'Chercher', autocomplete: 'off', spellcheck: false, enterKeyHint: 'search' });
   champ.setAttribute('aria-label', 'Chercher dans le catalogue');
   const retour = bouton('retour', () => reculer() || o.ferme(), icone('retour'), h('span', '', 'Retour'));
-  const onglets = catalogue.sections.map((s) => bouton('', () => aller({ section: s }), s.titre));
+  const onglets = entier.sections.map((s, i) => bouton('', () => aller({ section: catalogue.sections[i]! }), s.titre));
   const ongletNiveaux = bouton('', () => aller({ section: page.section, niveau: 1 }), 'Niveaux');
   const barre = h('nav', 'onglets', ...onglets, ongletNiveaux);
   indiquerSuite(barre);
@@ -41,7 +48,7 @@ export function creerCatalogue(peintre: Peintre, o: { poser(e: EntreeCatalogue, 
 
   const sectionDe = (e: EntreeCatalogue): SectionCatalogue => catalogue.sections.find((s) => entreesDe(s).includes(e))!;
   const tuile = (e: EntreeCatalogue, modele = 0): HTMLElement =>
-    bouton('tuile', () => aller({ section: sectionDe(e), fiche: e }, modele), vignette(peintre, e, modele), h('b', '', e.nom), h('span', 'sous', niveauDe(e)));
+    bouton('tuile', () => aller({ section: sectionDe(e), fiche: e }, modele), vignette(peintre, e, modele), h('b', '', e.nom), h('span', 'sous', direNiveau(e)));
   const grille = (l: readonly EntreeCatalogue[]): HTMLElement => h('div', 'grille', ...l.map((e) => tuile(e)));
 
   const vueSection = (s: SectionCatalogue): HTMLElement =>
@@ -63,10 +70,12 @@ export function creerCatalogue(peintre: Peintre, o: { poser(e: EntreeCatalogue, 
     const groupe = catalogue.sections.flatMap((s) => s.groupes).find((g) => g.entrees.includes(e));
     const parents = groupe?.entrees.filter((x) => x !== e) ?? [];
     const poser = bouton('principal poser', () => o.poser(e, modele), 'Poser');
+    const partie = etat();
+    poser.disabled = !!partie && !offre(partie, e).permis;
     return h('article', 'fiche',
       h('div', 'image', cadre, legende),
       h('div', 'texte', h('h1', '', e.nom),
-        h('p', 'faits', [e.niveau === undefined ? '' : texteNiveau(e.niveau), e.taille ? texteTaille(e.taille) : '', e.eclaireLaNuit ? 'éclaire la nuit' : ''].filter(Boolean).join(' · ')), poser,
+        h('p', 'faits', [e.niveau === undefined || !direNiveau(e) ? '' : texteNiveau(e.niveau), e.taille ? texteTaille(e.taille) : '', e.eclaireLaNuit ? 'éclaire la nuit' : ''].filter(Boolean).join(' · ')), poser,
         ...couts(e),
         ...(modeles.length ? [h('h2', '', 'Ses modèles'), h('div', 'grille', ...modeles)] : []),
         ...(parents.length ? [h('h2', '', 'Même famille'), grille(parents)] : [])));
@@ -104,6 +113,20 @@ export function creerCatalogue(peintre: Peintre, o: { poser(e: EntreeCatalogue, 
     return h('div', '', ...res.flatMap((r) => [h('h2', '', r.section.titre), h('div', 'grille', ...r.trouvailles.map((t) => tuile(t.e, t.modele)))]));
   }
 
+  /** Relit ce qui est offert : le niveau a pu changer depuis la dernière fois. */
+  function actualiser(): void {
+    const x = etat();
+    const niveaux = !!x && auxNiveaux(x);
+    ongletNiveaux.hidden = niveaux;
+    if (!niveaux && catalogue === entier) return;
+    for (const v of sections.values()) peintre.oublier(v);
+    sections.clear();
+    pile.length = 0;
+    catalogue = niveaux ? tamiser(entier, (e) => offre(x, e).visible) : entier;
+    // Même ordre et mêmes sections : seules leurs fiches changent.
+    page = { section: catalogue.sections[Math.max(0, entier.sections.findIndex((s) => s.id === page.section.id))]! };
+    onglets.forEach((b, i) => { b.hidden = !entreesDe(catalogue.sections[i]!).length; });
+  }
   function montrer(modele = 0): void {
     const cherche = !page.fiche && !page.niveau && !!champ.value.trim();
     if (passagere) peintre.oublier(passagere);
@@ -159,6 +182,7 @@ export function creerCatalogue(peintre: Peintre, o: { poser(e: EntreeCatalogue, 
     element,
     ouvrir() {
       element.hidden = false;
+      actualiser();
       montrer();
       retour.focus({ preventScroll: true });
     },

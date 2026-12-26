@@ -6,4 +6,5 @@ export type { Commande, SujetGens } from './outils';
 export { type Bande, creerBande } from './bande';
 export { type NomIconeRoyaume, iconeRoyaume } from './icones';
 export { ARRIVEE, type OptionsLettre, type VueLettre, creerVueLettre } from './lettre';
-export { ONGLETS_ROYAUME, type OngletRoyaume, type PageRoyaume, creerPageRoyaume } from './page';
+export { type PageRoyaume, creerPageRoyaume } from './page';
+export { ONGLETS_ROYAUME, type EcranRoyaume, type OngletRoyaume } from './rubriques';

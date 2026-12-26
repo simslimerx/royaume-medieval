@@ -28,10 +28,11 @@ import { etiqueterTout, lireDisposition, marquer } from './pastilles';
 import { creerPastille } from './pastille';
 import { depiler, empiler } from './retour';
 import { derniereCulture, echanger, lireCommerce, lireLettre, nourritureApres } from './lectures';
-import { type OngletRoyaume, type PageRoyaume, type SujetGens, type VueLettre, creerBande, creerPageRoyaume, creerVueLettre } from './royaume';
+import { type EcranRoyaume, type PageRoyaume, type SujetGens, type VueLettre, creerBande, creerPageRoyaume, creerVueLettre } from './royaume';
 import { type NomTiroir, Session } from './session';
 import { maisonEnPieces } from './caravane';
 import { creerRouleau } from './rouleau';
+import { creerSelecteur } from './etages';
 import { contexte } from './actions';
 import { ESSAIS } from './ajouts';
 import { creerCarteFile } from './carteFile';
@@ -131,6 +132,13 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     }
   };
 
+  /** Amène la carte sur cet endroit ; quelqu'un qui y est sous terre se montre à son étage, et l'écran le suit. */
+  const voir = (ou: { x: number; y: number }): void => {
+    s.camera.approcher({ x0: ou.x - 3, y0: ou.y - 3, x1: ou.x + 3, y1: ou.y + 3 }, ECHELLE_VOIR);
+    s.recolte.montrerEtage(ou);
+    s.version++;
+  };
+
   // ── Vues plein écran, construites à la première ouverture
   let vueCatalogue: VueCatalogue | null = null;
   let aide: Aide | null = null;
@@ -199,17 +207,14 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     depiler(coucheRoyaume);
     canvas.focus({ preventScroll: true });
   };
-  const ouvrirRoyaume = (onglet?: OngletRoyaume, sujet?: SujetGens): void => {
+  const ouvrirRoyaume = (onglet?: EcranRoyaume, sujet?: SujetGens): void => {
     if (!s.surLaCarte) return;
     if (pageRoyaume && !pageRoyaume.element.hidden) return fermerRoyaume();
     s.arreterGeste();
     s.ouvrir(null);
     pageRoyaume ??= creerPageRoyaume(peintre, {
       ferme: fermerRoyaume,
-      montrer(ou) {
-        s.camera.approcher({ x0: ou.x - 3, y0: ou.y - 3, x1: ou.x + 3, y1: ou.y + 3 }, ECHELLE_VOIR);
-        s.version++;
-      },
+      montrer: voir,
       lire: ouvrirLettre,
       agir(commande) {
         const r = commande(partie.etat);
@@ -262,6 +267,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
         s.pinceau.choisirTravail('agrandir');
         s.avis('Peins la terre que tu veux, à côté de la tienne : ton bon la paie.', 'info', true);
       },
+      // « J'accepte », « Plus tard » : la lettre du rang se répond sur le parchemin.
+      repondre: (commande, dit) => s.repondre(commande, dit),
       ferme: fermerLettre,
     });
     // Toujours la dernière posée : elle s'ouvre aussi depuis la page Royaume.
@@ -275,7 +282,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   // ── Commandes : les boutons, le clavier et la souris passent tous par elles
   const gestes = new Gestes(s);
   const souris = brancherSouris(canvas, s, () => detecteur.mode);
-  const commandes = creerCommandes(s, {
+  const ordinaires = creerCommandes(s, {
     catalogue: ouvrirCatalogue,
     aide: ouvrirAide,
     royaume: () => ouvrirRoyaume(),
@@ -308,6 +315,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     },
     abandonnerGeste: () => gestes.abandonner(),
   });
+  // Retrouver son personnage, c'est aussi passer à l'étage où il est.
+  const commandes: typeof ordinaires = { ...ordinaires, moi: () => { ordinaires['moi']!(); s.etages.suivre(); } };
   const detecteur = suivreMode((m) => {
     etiqueterTout(racine, m);
     s.souris = m === 'clavier';
@@ -327,8 +336,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     if (aPoser) return s.prendreFoyer(aPoser.type, aPoser.maisonId);
     const ou = s.recolte.grave?.ou;
     if (!ou) return ouvrirRoyaume();
-    s.camera.approcher({ x0: ou.x - 3, y0: ou.y - 3, x1: ou.x + 3, y1: ou.y + 3 }, ECHELLE_VOIR);
-    s.version++;
+    voir(ou);
   }, lettre: ouvrirLettre, visiteur(personneId, ou) {
     s.changerOutil('agir');
     s.recolte.recevoir(personneId);
@@ -338,8 +346,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   const rouleau = creerRouleau(s, peintre);
   const carteFile = creerCarteFile(s, peintre, { voir(ou) {
     s.montrerFile(false);
-    s.camera.approcher({ x0: ou.x - 3, y0: ou.y - 3, x1: ou.x + 3, y1: ou.y + 3 }, ECHELLE_VOIR);
-    s.version++;
+    voir(ou);
   } });
   const ordres = creerOrdres(s);
   barres.annonces.prepend(ordres.element);
@@ -418,6 +425,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   racine.insertBefore(fluidite.element, bas);
   const pastille = s.surLaCarte ? creerPastille(s, (cote) => moteur.miniCarte(s.partie.etat, cote), () => commandes['carte']!()) : null;
   if (pastille) racine.insertBefore(pastille.element, calque.element.nextSibling);
+  const selecteur = s.surLaCarte ? creerSelecteur(s) : null;
+  if (selecteur) racine.insertBefore(selecteur.element, bas);
   // Le personnage est sorti de l'écran : un petit bouton, au coin de la carte, y ramène.
   const moi = s.promeneur.present ? marquer(boutonIcone('moi', 'moi', 'Moi', () => commandes['moi']!()), 'moi', 'Retrouver mon personnage') : null;
   if (moi) {
@@ -706,7 +715,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     if (premiersPas) premiersPas.rafraichir(!s.tiroir && !s.main && !s.ecriture && !s.dictee.enCours);
     else invite.hidden = !partie.vide || s.outil !== 'regarder' || !!s.tiroir || !!s.main;
     // Le panneau de départ occupe ce coin de l'écran.
-    if (moi) moi.hidden = !s.promeneur.horsDeVue || !s.visite || !!s.tiroir || !!s.ecriture || !invite.hidden;
+    if (moi) moi.hidden = !(s.promeneur.horsDeVue || s.etages.luiAilleurs) || !s.visite || !!s.tiroir || !!s.ecriture || !invite.hidden;
     mesurer();
   };
 
@@ -735,6 +744,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     pastille?.suivre(performance.now());
     vie?.suivre(performance.now());
     rouleau.suivre();
+    selecteur?.suivre();
     fluidite.suivre(performance.now());
     carteFile.suivre(performance.now());
     menuMeubler.suivre(performance.now());

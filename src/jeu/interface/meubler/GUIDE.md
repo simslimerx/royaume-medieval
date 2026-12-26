@@ -83,6 +83,17 @@ Tout se lit dans `donnees.ts`, testé sans page. « Possible », ce qui manque e
 Un meuble ajouté dans `src/donnees/meubles.ts` doit être rangé dans `rubriques.ts` : un test le réclame. En attendant, il paraît sous « Autres »,
 dans Décorer.
 
+## Jardin et Bâtir
+
+Le même tiroir sert au Jardin (`RUBRIQUES_JARDIN`, objets `dehors`) et à Bâtir (`RUBRIQUES_BATIR`, sortes `batir` : sols, murs, toits, portes, fenêtres).
+Dans Bâtir, il n'y a qu'une rubrique, donc pas d'onglets mais la `barre` de l'outil, et un `Emploi` dit ce que devient une version choisie. Le menu
+du jeu se retrouve par `menuDe(peintre)`.
+
+## Les niveaux
+
+`../tiroirs/offre.ts` est la seule porte vers `estOffert` : tiroirs, petit menu, loupe, plans et catalogue y passent (le marchand trie dans
+`src/simulation/mobilier.ts` et `commerce.ts`). Sans `simulation.richesse`, tout passe et l'ordre ne change pas.
+
 ## Essai
 
 `npm run dev`, puis `/src/jeu/interface/meubler/essai.html` (réglages en tête de `essai.ts`). Captures et contrôles :

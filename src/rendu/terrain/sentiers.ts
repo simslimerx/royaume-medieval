@@ -25,7 +25,7 @@ export interface SentierHerbe {
   passages: number | readonly number[];
 }
 
-/** Foulure après `n` passages : herbe couchée vers 15, clairsemée vers 45, terre battue passé 110. */
+/** Pour les planches seulement ; le jeu compte autrement (`foulureDe`, `moteur/empreintes.ts`, d'après les seuils des règles). Foulure après `n` passages : herbe couchée vers 15, clairsemée vers 45, terre battue passé 110. */
 export const foulure = (n: number): number => 1 - Math.exp(-Math.max(0, n) / 75);
 /** RÉGLAGE. Foulure où commence chaque état, et où il est entier. */
 export const SEUILS_SENTIER = { couchee: [0.08, 0.25], clairsemee: [0.35, 0.55], terre: [0.65, 0.85] } as const;

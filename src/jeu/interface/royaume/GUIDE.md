@@ -42,6 +42,14 @@ page.ouvrir(etat, 'Gens', { ecran: 'travaux' | 'salaire' | 'renvoyer' | 'avis', 
 - En Agir, les mêmes choses se touchent sur la carte : `../fiches.ts` (`ficheOuvrier`, `ficheMarchand`, `ficheBabillard`) ; `fichePour` adresse la carte d'un arbre ou d'un chantier à quelqu'un d'autre.
 - La couleur d'un babillard ne se choisit pas encore : il faut une `teinte` sur les objets du dehors.
 
+## Les cinq rubriques (`NIVEAUX_BRANCHES`, `#allume=niveaux`)
+
+- Où tout se range : la table de `rubriques.ts`. Éteint, les cinq onglets d'avant. Les anciennes adresses (`page.ouvrir(etat, 'Réserves')`) marchent dans les deux cas.
+- Une entrée sans `ecran`, ou dans `bientot`, se montre en gris et ne répond pas. Le jour où elle existe : lui donner un écran, et son corps dans `corps()` de `page.ts`.
+- `rang.ts` : « Mon rang » et l'échelle, d'après `lireRichesse`. `metiers.ts` : la liste des métiers, si `METIERS_BRANCHES` l'est aussi.
+- Dans une rubrique, écrire les nombres avec `outils.nombre` : « 120 k » comme dans la barre du haut.
+- La lettre d'un rang montre « Plus tard » et « J'accepte » si `creerVueLettre` reçoit `repondre(commande, dit)` ; sinon elle renvoie à Mon rang.
+
 ## Lettre (branchée : `ouvrirLettre` dans `../application.ts`, annonce dans `../vie.ts`)
 
 ```ts

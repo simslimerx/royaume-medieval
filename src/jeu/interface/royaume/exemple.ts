@@ -1,7 +1,8 @@
 import { climatPour, generateur } from '../../../carte';
 import { PLANS, blocsVisibles, brancherCarte, carteDe, estAMoi, nouvellePartieCarte, poserExterieur, poserPlan, sauvagesDuBloc } from '../../../modele';
-import { BABILLARD, BOUQUETS, ID_JOUEUR, MARCHAND, activerVisiteurs, avancer, commencer, creerChamp, designer, donnerConsignes, estFait, ordonner, preparerAvis } from '../lectures';
+import { activerCultures, activerEtages, activerFours, activerMontagne, BABILLARD, BOUQUETS, ID_JOUEUR, MARCHAND, activerVisiteurs, avancer, commencer, creerChamp, designer, donnerConsignes, estFait, ordonner, preparerAvis } from '../lectures';
 import { COFFRE } from '../../../simulation/donnees/commerce';
+import { POCHES } from '../../../simulation/donnees/montagne';
 import type { EtatJeu } from '../../contrat';
 
 /** États d'exemple pour l'essai et les tests : des parties jouées par la simulation, avec ses commandes. Absent du jeu. */
@@ -83,4 +84,27 @@ export function avecMarchand(depart: EtatJeu): EtatJeu {
     etal: { etape: 'tenir' as const, sortie: la, depuis: s.pas, bourse: MARCHAND.bourse, coffre: Object.fromEntries(COFFRE.slice(0, MARCHAND.sortes)), achetes: {} },
   };
   return { ...e, simulation: { ...s, personnes: [...s.personnes, venu] } };
+}
+
+/** Les quatre rangements des minéraux, garnis, des pierres à tailler et deux filons ouverts sous terre : ajoutés à la main. */
+export function avecMineraux(depart: EtatJeu): EtatJeu {
+  let e = bon(activerFours(bon(activerEtages(bon(activerMontagne(bon(activerCultures(depart))))))));
+  const p = e.simulation!.personnes.find((q) => q.id === ID_JOUEUR)!;
+  const garnis = [
+    ['parc_minerai', { minerai_fer: 96, minerai_cuivre: 48, minerai_etain: 21, charbon: 14 }], ['appentis_charbon', { charbon_bois: 72, charbon: 31 }],
+    ['ratelier_barres', { fer: 18, cuivre: 9, bronze: 6, acier: 2 }], ['ecrin_gemmes', { diamant_brut: 17, lapis_brut: 8, emeraude: 1, or: 3 }],
+  ] as const;
+  garnis.forEach(([type, contenu], i) => {
+    const o = { id: `exemple-${type}`, type, x: p.x + 6 + 6 * i, y: p.y + 6, angle: 0, modele: 0, graine: 1 };
+    const dedans = i > 1;
+    const s = e.simulation!;
+    e = { ...e, ...(dedans ? { meubles: [...e.meubles, { ...o, maisonId: null } as unknown as EtatJeu['meubles'][number]] } : { exterieurs: [...e.exterieurs, { ...o, echelle: 1 }] }),
+      simulation: { ...s, faits: [...(s.faits ?? []), { id: o.id, genre: dedans ? 'meuble' : 'exterieur', type, x: o.x, y: o.y, qualite: 1 }], stocks: [...s.stocks, { id: `k:${o.id}`, genre: 'reserve', objetId: o.id, x: o.x, y: o.y, contenu }] } };
+  });
+  const s = e.simulation!;
+  const m = s.montagne!;
+  const { x, y } = { x: Math.floor(p.x), y: Math.floor(p.y) };
+  const bloc = `${Math.floor(x / POCHES.cote)},${Math.floor(y / POCHES.cote)}`;
+  return { ...e, simulation: { ...s, montagne: { ...m, creusees: [...m.creusees, ...([-1, -2] as const).map((etage) => ({ x, y, forme: 'galerie' as const, depuis: s.pas, ...(etage < -1 && { etage }) }))],
+    filons: [...m.filons!, { bloc, etage: -1, ressource: 'minerai_fer', reste: 43 }, { bloc, etage: -2, ressource: 'minerai_cuivre', reste: 119 }] } } };
 }

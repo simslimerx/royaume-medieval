@@ -2,8 +2,11 @@ import { bouton, h } from './dom';
 import { jaugesDuJoueur } from './fiches';
 import { icone } from './icones';
 import { insecables } from './mode';
+import { type Alerte, alertesDeSoif, jaugeDeSoif } from './lectures';
 import { iconeRoyaume } from './royaume';
+import { type Offre, ditRemede, remedier } from './vivres';
 import type { Vec } from '../../rendu/contrat';
+import type { EtatJeu } from '../contrat';
 import type { Session } from './session';
 
 /**
@@ -21,17 +24,46 @@ export interface Vie {
 }
 
 const PAUSE = 1000;
+/** Combien de pixels par mètre pour montrer l'eau : on voit alentour. */
+const VOIR_LEAU = 24;
+
+/** Ce qui remédie à cette alerte. « Tu t'affaiblis. La cause : la soif. » n'en dit rien : on prend le remède de sa soif. */
+export const remedeDe = (etat: EtatJeu, grave: Alerte | null): Alerte['remede'] => grave?.remede ?? (grave?.personneId && !grave.poser && /soif/.test(grave.phrase) ? alertesDeSoif(etat).find((a) => a.id === `soif:${grave.personneId}`)?.remede : undefined);
+
+/** Cette annonce montre une page ou un endroit, sans donner d'ordre : on y va aussi en Regarder. */
+export const seRegarde = (o: (Offre & { page?: unknown }) | null): boolean => !!o && (!!o.page || (!!o.soif && !o.ordre));
+
+type Annonce = 'alerte' | 'tard' | 'offre' | 'visiteur' | 'lettre';
+/**
+ * L'ordre des annonces, une à la fois. Une lettre passe devant tout ce qui n'est pas grave : seuls une réponse attendue du joueur et un
+ * visiteur passent avant elle. Avec une alerte qui presse, elle se voit en même temps (`avec`) : elle n'attend jamais derrière « Suivant ».
+ */
+export function ordreDesAnnonces(la: ReadonlySet<Annonce>, o: { presse: boolean; pointage: boolean }): { file: Annonce[]; avec: boolean } {
+  // On attend un toucher sur la carte : rien d'autre ne parle.
+  if (o.pointage) return { file: ['offre'], avec: false };
+  const presse = o.presse && la.has('alerte');
+  const ordre: Annonce[] = presse ? ['alerte', 'tard', 'visiteur', 'offre'] : ['tard', 'visiteur', 'lettre', 'offre', 'alerte'];
+  return { file: ordre.filter((x) => la.has(x)), avec: presse && la.has('lettre') };
+}
 
 export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): void; visiteur(personneId: string, ou: Vec): void }): Vie {
   const barres = h('span', 'barres-vie');
+  // La soif se dit en toutes lettres dès qu'elle compte : on la touche, et l'on boit.
+  const soif = h('span', 'mot-vie', icone('goutte'), h('span', '', 'Soif'));
+  soif.hidden = true;
   const jauges = bouton('vie', () => {
     const la = s.fileOuverte;
     s.changerOutil('agir');
     s.montrerFile(!la);
-  }, icone('moi'), barres);
+  }, icone('moi'), barres, soif);
   jauges.hidden = true;
   const texteAlerte = h('span', '');
-  const alerte = bouton('alerte-grave', o.alerte, iconeRoyaume('alerte'), texteAlerte);
+  const alerte = bouton('alerte-grave', () => {
+    const remede = remedeDe(s.partie.etat, s.recolte.grave);
+    if (!remede) return o.alerte();
+    s.changerOutil('agir');
+    if (s.recolte.appliquer(remedier(s.partie.etat, remede)) && !s.message) s.avis(ditRemede(remede));
+  }, iconeRoyaume('alerte'), texteAlerte);
   const voirAlerte = h('b', '', 'Voir');
   alerte.append(voirAlerte);
   alerte.setAttribute('role', 'status');
@@ -46,7 +78,11 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
   const agir = bouton('principal', () => s.changerOutil('agir'), 'Passer en Agir');
   const tard = h('div', 'offre-tard', texteTard, semer, agir, bouton('', () => s.recolte.repondreTard(false), 'Laisser'));
   const texteOffre = h('span', '');
-  const accepter = bouton('principal', () => s.recolte.repondreOffre(true), '');
+  const accepter = bouton('principal', () => {
+    const { offre: q } = s.recolte;
+    if (q?.soif && !q.ordre && q.ou) s.camera.approcher({ x0: q.ou.x - 3, y0: q.ou.y - 3, x1: q.ou.x + 3, y1: q.ou.y + 3 }, VOIR_LEAU);
+    s.recolte.repondreOffre(true);
+  }, '');
   const versAgir = bouton('principal', () => s.changerOutil('agir'), 'Passer en Agir');
   const plusTard = bouton('', () => {
     if (s.recolte.pointage) {
@@ -77,35 +113,35 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
       if (grave) texteAlerte.textContent = insecables(grave.phrase);
       alerte.classList.toggle('douce', grave?.niveau !== 'grave');
       const { aPoser } = s.recolte;
-      voirAlerte.hidden = !grave?.ou && !aPoser;
-      voirAlerte.textContent = aPoser?.nom ?? 'Voir';
-      alerte.classList.toggle('a-faire', !!aPoser);
+      const remede = remedeDe(s.partie.etat, grave);
+      voirAlerte.hidden = !grave?.ou && !aPoser && !remede;
+      voirAlerte.textContent = aPoser?.nom ?? remede?.nom ?? 'Voir';
+      alerte.classList.toggle('a-faire', !!aPoser || !!remede);
       tard.hidden = !libre || !s.recolte.tard;
       if (s.recolte.tard) texteTard.textContent = insecables(s.recolte.tard.phrase);
       const { pointage } = s.recolte;
-      offre.hidden = !libre || !(pointage ?? s.recolte.offre);
-      plusTard.textContent = pointage ? 'Annuler' : 'Plus tard';
+      // La même soif, déjà dite avec les alertes graves, ne se dit pas deux fois.
+      offre.hidden = !libre || !(pointage ?? s.recolte.offre) || (!pointage && (s.recolte.offre?.cle === grave?.id || (!!remede && s.recolte.offre?.cle === `soif:${grave?.personneId}`)));
+      plusTard.textContent = pointage ? 'Annuler' : (s.recolte.offre?.refus ?? 'Plus tard');
       if (pointage) texteOffre.textContent = pointage.texte;
       else if (s.recolte.offre) [texteOffre.textContent, accepter.textContent] = [insecables(s.recolte.offre.texte), s.recolte.offre.bouton];
       accepter.disabled = !!s.recolte.offre?.impossible;
-      accepter.hidden = s.outil !== 'agir' || !!pointage;
-      versAgir.hidden = s.outil === 'agir';
+      const regarde = !pointage && seRegarde(s.recolte.offre);
+      accepter.hidden = (s.outil !== 'agir' && !regarde) || !!pointage;
+      versAgir.hidden = s.outil === 'agir' || regarde;
       lettre.hidden = !libre || !s.recolte.lettre;
       semer.hidden = s.outil !== 'agir';
       agir.hidden = s.outil === 'agir';
-      // On attend un toucher sur la carte : rien d'autre ne parle. Sinon le grave d'abord. Un foyer à poser se rappelle pendant des jours : il ne cache jamais une lettre ou un visiteur.
-      if (pointage) for (const x of [alerte, tard, visiteur, lettre]) x.hidden = true;
-      const urgent = grave?.niveau === 'grave';
-      const presse = urgent || grave?.id === 'feu_de_toit';
-      // En plein hiver, la maison sans feu et la lettre se voient ensemble : ni l'une ni l'autre n'attend.
-      const deux = urgent && !!aPoser;
-      const la = (presse ? [alerte, tard, offre, visiteur, ...(deux ? [] : [lettre])] : [tard, offre, visiteur, lettre, alerte]).filter((x) => !x.hidden);
+      const presse = grave?.niveau === 'grave' || grave?.id === 'feu_de_toit';
+      const annonces = { alerte, tard, offre, visiteur, lettre };
+      const noms = Object.keys(annonces) as Annonce[];
+      const { file: la, avec } = ordreDesAnnonces(new Set(noms.filter((x) => !annonces[x].hidden)), { presse, pointage: !!pointage });
       // Une lettre qui arrive se voit tout de suite, même si l'on avait fait défiler les annonces.
-      const recue = la.includes(lettre);
+      const recue = avec || la.includes('lettre');
       if (recue && !lettreLa) rang = 0;
       lettreLa = recue;
       rang = la.length ? rang % la.length : 0;
-      la.forEach((x, i) => { x.hidden = i !== rang; });
+      for (const x of noms) annonces[x].hidden = x !== la[rang] && !(x === 'lettre' && avec);
       suite.hidden = la.length < 2;
       suite.textContent = `Suivant (${rang + 1} sur ${la.length})`;
     },
@@ -113,9 +149,12 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
       if (jauges.hidden || maintenant < prochain) return;
       prochain = maintenant + PAUSE;
       const liste = jaugesDuJoueur(s.partie.etat);
-      const cle = JSON.stringify(liste);
+      const eau = jaugeDeSoif(s.partie.etat);
+      const mot = eau && !/^(Bien|Un peu)/.test(eau.mot);
+      const cle = JSON.stringify([liste, mot]);
       if (cle === vu) return;
       vu = cle;
+      soif.hidden = !mot;
       barres.replaceChildren(...liste.map((j) => {
         const plein = h('i', j.part < 0.25 ? 'mal' : j.part <= 0.5 ? 'gene' : '');
         plein.style.height = `${Math.round(j.part * 100)}%`;

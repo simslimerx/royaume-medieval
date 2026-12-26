@@ -4,10 +4,9 @@ import { type IdRessource, RESSOURCES } from '../../donnees/ressources';
 import { type PlanAChiffrer, coutExterieur, coutMeuble, devisMaison, nombre, quantiteEnClair, recettePoste } from '../../economie';
 import type { EntreeCatalogue } from '../../catalogue/index';
 import { OUVERTURES } from '../../donnees/ouvertures';
-import { OU_TROUVER } from '../../simulation/donnees/chantiers';
 import { aire } from '../../modele/geometrie';
 import { type PlanTout, maisonDe, mursSous, typeDuStyle } from '../../modele';
-import { type Chantier, type Ouvrage, avantHiver, besoinsActifs, caravane, chantierDe, devisChantier, disponible, estCouverte, faisable, maisonConseillee } from './lectures';
+import { type Chantier, type Ouvrage, avantHiver, besoinsActifs, caravane, chantierDe, devisChantier, disponible, estCouverte, faisable, maisonConseillee, ouTrouver } from './lectures';
 import type { EtatJeu } from '../contrat';
 import { type Compteur, compterMurs, compterPieces, direReste, fourni, litDuDepart, maisonEnPieces, pieceToutePrete } from './caravane';
 import { type ProblemeSol, planPossible, problemeSol, solPossible } from './plancher';
@@ -59,9 +58,9 @@ const dureeSeul = (jours: number): string => {
   return n > 1 ? `environ ${nombre(n)} jours seul` : 'moins d’un jour';
 };
 /** Les deux plus gros manques, et comment y remédier. */
-const sourcesDe = (lignes: readonly LigneDevis[]): string[] =>
-  lignes.filter((l) => l.manque && OU_TROUVER[l.ressource]).sort((a, b) => b.manque - a.manque).slice(0, 2).map((l) => `${nombre(l.manque)} ${RESSOURCES[l.ressource].nom.toLowerCase()} : ${OU_TROUVER[l.ressource]}`);
-const dresser = (nom: string, lignes: LigneDevis[], jours: number | null, raison?: string): Devis => ({ nom, lignes, duree: jours === null ? '' : dureeSeul(jours), sources: sourcesDe(lignes), ...(raison && { raison }) });
+const sourcesDe = (etat: EtatJeu, lignes: readonly LigneDevis[]): string[] =>
+  lignes.filter((l) => l.manque && ouTrouver(etat, l.ressource)).sort((a, b) => b.manque - a.manque).slice(0, 2).map((l) => `${nombre(l.manque)} ${RESSOURCES[l.ressource].nom.toLowerCase()} : ${ouTrouver(etat, l.ressource)}`);
+const dresser = (etat: EtatJeu, nom: string, lignes: LigneDevis[], jours: number | null, raison?: string): Devis => ({ nom, lignes, duree: jours === null ? '' : dureeSeul(jours), sources: sourcesDe(etat, lignes), ...(raison && { raison }) });
 /** Une recette absente n'empêche pas de poser : l'objet n'a alors pas de devis. */
 const essayer = <T>(f: () => T): T | null => {
   try {
@@ -99,7 +98,7 @@ export function devisObjet(etat: EtatJeu, genre: 'meuble' | 'exterieur', type: s
   const nom = (genre === 'meuble' ? MEUBLES[type]?.nom : ficheExterieur(type)?.nom) ?? 'Objet';
   const { raison } = faisable(etat, { genre, type });
   const e = genre === 'meuble' && raison ? entreeMeuble(type) : undefined;
-  return c && c.lignes.length ? dresser(nom, c.lignes, c.jours, e && raison ? nommerPlutot(etat, e, raison) : raison && raisonClaire(etat, raison)) : null;
+  return c && c.lignes.length ? dresser(etat, nom, c.lignes, c.jours, e && raison ? nommerPlutot(etat, e, raison) : raison && raisonClaire(etat, raison)) : null;
 }
 /** Pourquoi on ne saurait pas bâtir ce plan aujourd'hui. */
 const obstacle = (etat: EtatJeu, plan: PlanAChiffrer, pieces: readonly Compteur[] = []): string | undefined => essayer(() => devisMaison(plan).postes.filter((p) => !fourni(pieces, p.poste)).map((p) => faisable(etat, { genre: p.poste, type: p.materiau })).find((f) => !f.possible)?.raison) ?? undefined;
@@ -112,7 +111,7 @@ function devisDeMaison(etat: EtatJeu, m: EtatJeu['maisons'][number], nom = 'Cett
   const hiver = etat.simulation?.batis?.some((b) => b.id === m.id) && estCouverte(etat, m) ? undefined : avantHiver(etat, m)?.phrase;
   const sol = problemeSol(etat, m);
   // Un sol impossible se change : c'est ce qu'on dit, et non de choisir une autre maison.
-  return { ...dresser(nom, c.lignes, c.jours, sol?.bloque ? undefined : obstacle(etat, m, pieces)), ...(sol && { sol }), ...(hiver && { hiver }), ...(pieces.length && { pieces }) };
+  return { ...dresser(etat, nom, c.lignes, c.jours, sol?.bloque ? undefined : obstacle(etat, m, pieces)), ...(sol && { sol }), ...(hiver && { hiver }), ...(pieces.length && { pieces }) };
 }
 /** Une maison déjà tracée : ses boutons agissent sur elle. */
 function surPlace(etat: EtatJeu, m: EtatJeu['maisons'][number]): Devis | null {
@@ -160,7 +159,7 @@ function devisDuTrace(s: Session): Devis | null {
     const pieces = compterMurs(etat, mur, metres);
     // Ce que la caravane donne ne coûte rien : on ne compte que ce qui dépasse.
     const payes = Math.max(0, metres - (pieces.length ? caravane(etat)!.reste.murs : 0));
-    return r && { ...dresser('Ces murs', payes > 0.05 ? comparer(etat, Object.fromEntries((Object.entries(r.materiaux) as [IdRessource, number][]).map(([x, q]) => [x, q * payes]))) : [], null), ...(pieces.length && { pieces }) };
+    return r && { ...dresser(etat, 'Ces murs', payes > 0.05 ? comparer(etat, Object.fromEntries((Object.entries(r.materiaux) as [IdRessource, number][]).map(([x, q]) => [x, q * payes]))) : [], null), ...(pieces.length && { pieces }) };
   }
   const plan: PlanTout['maison'] = {
     pieces: [{ id: 'piece', contour: aire(contour) < 0 ? [...contour].reverse() : contour, sol: s.solTrace ?? 'terre_battue', mur }], toit: s.materiaux.toit ?? 'chaume',
@@ -185,7 +184,7 @@ export function devisDuMoment(s: Session): Devis | null {
     const prete = pieceToutePrete(etat, main.type, style);
     if (prete) return { nom: OUVERTURES[style]?.nom ?? '', lignes: [], duree: `déjà prête, dans ta caravane (${direReste(prete.piece, prete.reste)})`, sources: [] };
     const r = essayer(() => recettePoste(main.type, style));
-    return r && dresser(OUVERTURES[style]?.nom ?? '', comparer(etat, r.materiaux), null, ((x) => x && raisonClaire(etat, x))(faisable(etat, { genre: main.type, type: style }).raison));
+    return r && dresser(etat, OUVERTURES[style]?.nom ?? '', comparer(etat, r.materiaux), null, ((x) => x && raisonClaire(etat, x))(faisable(etat, { genre: main.type, type: style }).raison));
   }
   if (main?.genre === 'mur') {
     const neuve = apercu?.maisons.find((m) => !etat.maisons.includes(m));

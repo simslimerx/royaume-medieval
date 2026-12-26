@@ -4,6 +4,7 @@ import { noterAchat } from './avoir';
 import { estCouverte } from './bati';
 import { rangAPorter } from './richesse';
 import { creuseDe } from './roche';
+import { devantSaMine } from './etages';
 import { hacher } from '../rendu/alea';
 import type { Vec } from '../rendu/contrat';
 import { arrive, chercherChemin } from './chemin';
@@ -53,7 +54,8 @@ export function envoyerMessager(m: Monde): void {
   const joueur = m.sim.personnes.find((p) => p.id === ID_JOUEUR);
   if (!joueur) return;
   const lettre: Lettre = { id: nouvelId(m, 'lettre'), ...suite };
-  const entree = bordDuPays(m, joueur) ?? trouverEntree(m, joueur);
+  const la = devantSaMine(m, joueur) ?? joueur;
+  const entree = bordDuPays(m, la) ?? trouverEntree(m, la);
   m.sim.lettres = [...m.sim.lettres, lettre];
   // Une île sans accès : la lettre arrive par un pêcheur, sans qu'on voie personne.
   if (!entree) return remettre(m, lettre.id);
@@ -111,7 +113,7 @@ function remettre(m: Monde, id: string): void {
 /** Le messager qui remet sa lettre en ce moment. */
 export const remiseEnCours = (personnes: readonly Personne[]): Personne | undefined => personnes.find((p) => p.visite?.etape === 'remettre');
 /** Le messager est au pied de l'échelle : il redescend le voir. */
-export const attendLettre = (m: Monde, p: Personne): boolean => p.id === ID_JOUEUR && m.sim.personnes.some((q) => q.visite?.etape === 'aller' && arrive(grille(m), q, { x: p.x, y: p.y, portee: 2.5 }));
+export const attendLettre = (m: Monde, p: Personne): boolean => p.id === ID_JOUEUR && !devantSaMine(m, p) && m.sim.personnes.some((q) => q.visite?.etape === 'aller' && arrive(grille(m), q, { x: p.x, y: p.y, portee: 2.5 }));
 /** Devant la porte la plus proche de lui, dehors ; à défaut, là où il est. */
 function devantChez(m: Monde, joueur: Personne): Vec & { portee: number } {
   const chez = pieceSous(m.etat, joueur)?.maison;
@@ -151,6 +153,12 @@ export function visiter(m: Monde, p: Personne, avancer: (p: Personne) => Personn
   }
   const joueur = m.sim.personnes.find((q) => q.id === ID_JOUEUR);
   if (!joueur || las) return repartir();
+  // Au fond de la mine, il ne le rejoint pas : il l'attend devant l'entrée, celle par où il remontera.
+  const entree = devantSaMine(m, joueur);
+  if (entree) {
+    const r = rejoindreEnVisite(m, p, { ...entree, portee: 1.5 }, avancer);
+    return r !== 'arrive' ? r : p.chemin.length ? { ...p, chemin: [] } : p;
+  }
   const dort = joueur.activite.genre === 'dormir' && joueur.activite.etape === 'faire';
   // Face à face, à portée de bras ; de plus loin s'il est en marche, car il s'arrête alors.
   if (!dort && !joueur.aDeux && !joueur.perche && arrive(g, p, { x: joueur.x, y: joueur.y, portee: joueur.chemin.length || joueur.poste ? 2.5 : 1.5 })) return { ...p, chemin: [], visite: { ...v, etape: 'remettre', depuis: m.sim.pas } };

@@ -1,7 +1,11 @@
 import { type EntreeCatalogue, entreesDe, listerCatalogue } from '../../../catalogue/index';
+import { JOURS_ANNEE } from '../../../carte/contrat';
 import { MEUBLES } from '../../../donnees/meubles';
-import { coutExterieur, coutMeuble } from '../../../economie';
-import { estRoute } from '../../../modele';
+import { type IdRessource, RESSOURCES } from '../../../donnees/ressources';
+import { SOLS } from '../../../donnees/materiaux';
+import { coutExterieur, coutMeuble, coutRecette, nombre, recettePoste } from '../../../economie';
+import { estRoute, typeDuStyle } from '../../../modele';
+import { TOITS_USES } from '../../../simulation/donnees/usure';
 import { CACHES } from '../ajouts';
 
 /** Le rangement du tiroir : six rubriques par usage, et une carte par sorte de meuble. Sans DOM. */
@@ -16,8 +20,12 @@ export interface Sorte {
   melange?: true;
   /** Se pose dehors, depuis le tiroir Jardin. */
   dehors?: true;
+  /** Une matière ou un modèle de Bâtir : ses versions sont des sols, des murs, des toits, des portes ou des fenêtres. */
+  batir?: SourceBatir;
 }
-export type IdRubrique = IdRubriqueJardin | 'dormir' | 'manger' | 'ranger' | 'cuisiner' | 'travailler' | 'decorer';
+export type SourceBatir = 'sol' | 'mur' | 'toit' | 'ouverture';
+export type IdRubriqueBatir = 'sols' | 'murs' | 'toits' | 'portes' | 'fenetres';
+export type IdRubrique = IdRubriqueJardin | IdRubriqueBatir | 'dormir' | 'manger' | 'ranger' | 'cuisiner' | 'travailler' | 'decorer';
 export type IdRubriqueJardin = 'abris' | 'champs' | 'arbres' | 'vegetation' | 'clotures' | 'village';
 export interface Rubrique {
   id: IdRubrique;
@@ -92,9 +100,37 @@ export const RUBRIQUES_JARDIN: readonly Rubrique[] = [
   ] },
 ];
 
+const bati = (batir: SourceBatir) => (id: string, nom: string, ...types: string[]): Sorte => ({ id: `b-${batir}-${id}`, nom, types, batir });
+const [unSol, unMur, unToit, uneOuverture] = [bati('sol'), bati('mur'), bati('toit'), bati('ouverture')];
+/** Les tiroirs de Bâtir, rangés de même : chaque matière et chaque modèle est ici une fois et une seule, un test le vérifie. */
+export const RUBRIQUES_BATIR: Readonly<Record<IdRubriqueBatir, Rubrique>> = {
+  sols: { id: 'sols', nom: 'Sols', sortes: [
+    unSol('terre', 'Terre', 'terre_battue'), unSol('bois', 'Bois', 'bois', 'parquet', 'parquet_panneaux', 'parquet_marquete', 'parquet_royal'), unSol('pierre', 'Pierre', 'pierre', 'damier', 'dalles_cabochons'),
+    unSol('carreaux', 'Carreaux', 'brique', 'carreaux', 'carreaux_emailles'), unSol('marbre', 'Marbre', 'marbre', 'marbre_couleurs'), unSol('mosaique', 'Mosaïque', 'mosaique_lapis'),
+    // Faites pour dehors : en dernier dans une maison, en tête quand on peint le terrain.
+    unSol('allee', 'Allée', 'gravier', 'paves'),
+  ] },
+  murs: { id: 'murs', nom: 'Murs', sortes: [
+    unMur('torchis', 'Torchis', 'torchis', 'colombages'), unMur('bois', 'Bois', 'bois'), unMur('pierre', 'Pierre', 'pierre', 'pierre_taille'), unMur('brique', 'Brique', 'brique'), unMur('marbre', 'Marbre', 'marbre'),
+  ] },
+  toits: { id: 'toits', nom: 'Toits', sortes: [
+    unToit('chaume', 'Chaume', 'chaume'), unToit('bardeaux', 'Bardeaux', 'bardeaux'), unToit('tuiles', 'Tuiles', 'tuiles', 'tuiles_brunes', 'tuiles_vernissees'), unToit('pierre', 'Pierre', 'lauzes', 'ardoise', 'toit_dore'), unToit('metal', 'Métal', 'plomb', 'cuivre'),
+  ] },
+  portes: { id: 'portes', nom: 'Portes', sortes: [
+    // Le portillon ne va que dans un muret, et là il vient en premier.
+    uneOuverture('portillon', 'Portillon', 'portillon_lattes', 'portillon_barreaux', 'grille_forgee'), uneOuverture('porte', 'Porte', 'porte_planches', 'porte_cloutee', 'porte_chene', 'porte_double', 'porte_ferree'),
+  ] },
+  fenetres: { id: 'fenetres', nom: 'Fenêtres', sortes: [
+    uneOuverture('fenetre', 'Fenêtre', 'volet_bois', 'toile_ciree', 'fenetre_croisillons', 'fenetre_losanges', 'fenetre_saillie'), uneOuverture('vitrail', 'Vitrail', 'vitrail'),
+  ] },
+};
+export const PORTILLON = 'b-ouverture-portillon';
+export const ALLEE = 'b-sol-allee';
+
 const toutes = listerCatalogue().sections.flatMap(entreesDe);
 const parTypeDehors = new Map<string, EntreeCatalogue>(toutes.filter((e) => (e.source === 'exterieur' || e.source === 'mobilier') && !estRoute(e.id)).map((e) => [e.id, e]));
 const parType = new Map<string, EntreeCatalogue>(toutes.filter((e) => e.source === 'meuble').map((e) => [e.id, e]));
+const parMatiere = new Map<string, EntreeCatalogue>(toutes.filter((e) => e.source === 'sol' || e.source === 'mur' || e.source === 'toit' || e.source === 'ouverture').map((e) => [`${e.source}/${e.id}`, e]));
 /** La fiche du catalogue d'un meuble ; absente si ce type n'existe pas. */
 export const entreeMeuble = (type: string): EntreeCatalogue | undefined => parType.get(type);
 export const entreeDehors = (type: string): EntreeCatalogue | undefined => parTypeDehors.get(type);
@@ -104,9 +140,17 @@ const RANGES = new Set(RUBRIQUES.flatMap((r) => r.sortes.flatMap((s) => s.types)
 const AUTRES: Sorte = { id: 'autres', nom: 'Autres', types: Object.keys(MEUBLES).filter((t) => !RANGES.has(t)), melange: true };
 const RANGES_DEHORS = new Set(RUBRIQUES_JARDIN.flatMap((r) => r.sortes.flatMap((s) => s.types)));
 const AUTRES_DEHORS: Sorte = { ...mele('autres', 'Autres'), types: [...parTypeDehors.keys()].filter((t) => !RANGES_DEHORS.has(t)) };
-/** Ce que coûte un meuble neuf, ou un objet du dehors (au mètre pour un tracé), en pièces ; 0 s'il n'a pas de recette. */
-export function prixNeuf(type: string, dehors = false): number {
+const RANGES_BATIR = new Set(Object.values(RUBRIQUES_BATIR).flatMap((r) => r.sortes.flatMap((s) => s.types.map((t) => `${s.batir}/${t}`))));
+/** Dans quelle rubrique de Bâtir va cette fiche. */
+const rubriqueBatir = (e: EntreeCatalogue): IdRubriqueBatir => (e.source === 'ouverture' ? (typeDuStyle(e.id) === 'fenetre' ? 'fenetres' : 'portes') : `${e.source as 'sol' | 'mur' | 'toit'}s`);
+const AUTRES_BATIR = Object.values(RUBRIQUES_BATIR).map((r): Sorte => {
+  const perdus = [...parMatiere.values()].filter((e) => rubriqueBatir(e) === r.id && !RANGES_BATIR.has(`${e.source}/${e.id}`));
+  return { ...bati(r.sortes[0]!.batir!)(`autres-${r.id}`, 'Autres', ...perdus.map((e) => e.id)), melange: true };
+});
+/** Ce que coûte un meuble neuf, un objet du dehors (au mètre pour un tracé), ou un mètre d'une matière, en pièces ; 0 s'il n'a pas de recette. */
+export function prixNeuf(type: string, dehors = false, batir?: SourceBatir): number {
   try {
+    if (batir) return coutRecette(recettePoste(batir === 'ouverture' ? typeDuStyle(type) ?? 'porte' : batir, type)).total;
     return (dehors ? coutExterieur(type) : coutMeuble(type)).total;
   } catch {
     return 0;
@@ -114,12 +158,29 @@ export function prixNeuf(type: string, dehors = false): number {
 }
 /** Les meubles d'une sorte, du plus simple au plus riche ; à richesse égale, le moins cher d'abord. Ceux dont les règles attendent leur tour (`../ajouts.ts`) n'y sont pas. */
 export const versionsDe = (s: Sorte, caches: ReadonlySet<string> = CACHES): EntreeCatalogue[] =>
-  s.types.filter((t) => !caches.has(t)).flatMap((t) => (s.dehors ? parTypeDehors : parType).get(t) ?? []).sort((a, b) => (a.niveau ?? 0) - (b.niveau ?? 0) || prixNeuf(a.id, s.dehors) - prixNeuf(b.id, s.dehors));
+  s.types.filter((t) => !caches.has(t)).flatMap((t) => (s.batir ? parMatiere.get(`${s.batir}/${t}`) : (s.dehors ? parTypeDehors : parType).get(t)) ?? []).sort((a, b) => (a.niveau ?? 0) - (b.niveau ?? 0) || prixNeuf(a.id, s.dehors, s.batir) - prixNeuf(b.id, s.dehors, s.batir));
 /** Les cartes d'une rubrique ; une sorte dont tout est caché n'a pas de carte. */
-export const sortesDe = (r: Rubrique, caches: ReadonlySet<string> = CACHES): readonly Sorte[] => (r.id === 'decorer' ? [...r.sortes, AUTRES] : r.id === 'village' ? [...r.sortes, AUTRES_DEHORS] : r.sortes).filter((s) => versionsDe(s, caches).length > 0);
+export const sortesDe = (r: Rubrique, caches: ReadonlySet<string> = CACHES): readonly Sorte[] => (r.id === 'decorer' ? [...r.sortes, AUTRES] : r.id === 'village' ? [...r.sortes, AUTRES_DEHORS] : [...r.sortes, ...AUTRES_BATIR.filter((s) => s.id === `b-${s.batir}-autres-${r.id}`)]).filter((s) => versionsDe(s, caches).length > 0);
 /** Toutes, même cachées : un meuble déjà posé garde son menu. */
-const SORTES: readonly Sorte[] = [...RUBRIQUES.flatMap((r) => r.sortes), AUTRES, ...RUBRIQUES_JARDIN.flatMap((r) => r.sortes), AUTRES_DEHORS];
+const SORTES: readonly Sorte[] = [...RUBRIQUES.flatMap((r) => r.sortes), AUTRES, ...RUBRIQUES_JARDIN.flatMap((r) => r.sortes), AUTRES_DEHORS, ...Object.values(RUBRIQUES_BATIR).flatMap((r) => r.sortes), ...AUTRES_BATIR];
 export const sorte = (id: string): Sorte | undefined => SORTES.find((s) => s.id === id);
-export const sorteDuMeuble = (type: string): Sorte | undefined => SORTES.find((s) => !s.dehors && s.types.includes(type));
+export const sorteDuMeuble = (type: string): Sorte | undefined => SORTES.find((s) => !s.dehors && !s.batir && s.types.includes(type));
 export const sorteDehors = (type: string): Sorte | undefined => SORTES.find((s) => s.dehors && s.types.includes(type));
-export const rubriqueDe = (sorteId: string): Rubrique | undefined => [...RUBRIQUES, ...RUBRIQUES_JARDIN].find((r) => sortesDe(r).some((s) => s.id === sorteId));
+export const sorteBatir = (source: SourceBatir, type: string): Sorte | undefined => SORTES.find((s) => s.batir === source && s.types.includes(type));
+/** La carte où est rangée cette fiche, quel que soit son tiroir. */
+export const sorteDe = (e: EntreeCatalogue): Sorte | undefined =>
+  e.source === 'meuble' ? sorteDuMeuble(e.id) : e.source === 'sol' || e.source === 'mur' || e.source === 'toit' || e.source === 'ouverture' ? sorteBatir(e.source, e.id) : sorteDehors(e.id);
+/** Toute sa recette, en une phrase : « 5 bois, 2 argile, 1 paille le mètre ». */
+export function recetteBatir(source: SourceBatir, id: string): string {
+  const l = (Object.entries(recettePoste(source === 'ouverture' ? typeDuStyle(id) ?? 'porte' : source, id).materiaux) as [IdRessource, number][]).sort((a, b) => b[1] - a[1]);
+  return l.length ? `${l.map(([r, q]) => `${nombre(q)} ${RESSOURCES[r].nom.toLowerCase()}`).join(', ')}${{ mur: ' le mètre', sol: ' le m²', toit: ' le m²', ouverture: '' }[source]}` : 'Rien : c’est gratuit';
+}
+/** À quoi sert une matière ou un modèle de Bâtir. */
+export function utiliteBatir(source: SourceBatir, id: string): string {
+  if (source === 'mur') return 'Mur, muret ou cloison à tracer.';
+  if (source === 'sol') return SOLS[id]?.dehors ? 'Sol, chemin, route ou cour à peindre dehors. On y marche plus vite que dans l’herbe.' : 'Sol de la maison.';
+  if (source === 'ouverture') return typeDuStyle(id) === 'fenetre' ? 'Fait entrer la lumière.' : sorteBatir(source, id)?.id === PORTILLON ? 'Pour entrer et sortir, dans un muret.' : 'Pour entrer et sortir.';
+  const dure = TOITS_USES[id]?.jours;
+  return `Couvre la maison.${dure ? ` Neuf, il tient environ ${String(Math.round((dure / JOURS_ANNEE) * 2) / 2).replace('.', ',')} ans.` : ''}`;
+}
+export const rubriqueDe = (sorteId: string): Rubrique | undefined => [...RUBRIQUES, ...RUBRIQUES_JARDIN, ...Object.values(RUBRIQUES_BATIR)].find((r) => sortesDe(r).some((s) => s.id === sorteId));

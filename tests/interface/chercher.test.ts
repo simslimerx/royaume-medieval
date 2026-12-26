@@ -43,11 +43,37 @@ describe('la loupe des tiroirs', () => {
     expect(noms(chercher(dans('meubler'), 'dort'))).toContain('Lit');
     expect(noms(chercher(dans('terrain'), 'etang'))).toEqual(['Creuser']);
   });
-  it('les plus proches d’abord : la sorte, puis ses versions', () => {
+  it('les plus proches d’abord ; la sorte une seule fois, ses versions sont dans son petit menu', () => {
     const l = chercher(dans('meubler'), 'lit');
     expect(l[0]).toMatchObject({ nom: 'Lit', rubrique: 'Dormir', quoi: { quoi: 'sorte' } });
-    expect(noms(l).slice(1, 4).every((n) => /^Lit/.test(n))).toBe(true);
+    expect(noms(l).filter((n) => /^Lit/.test(n))).toEqual(['Lit']);
     expect(noms(chercher(dans('meubler'), 'lit planches'))[0]).toMatch(/planches/);
+  });
+  it('« eau », « dormir », « champ », « chaise » : l’utilité passe avant le milieu d’un mot, et rien ne sort deux fois', () => {
+    const eau = noms(chercher(dans('jardin'), 'eau'));
+    expect(new Set(eau.slice(0, 3))).toEqual(new Set(['Puits', 'Abreuvoir', 'Fontaine']));
+    for (const n of ['Bouleau', 'Panneau', 'Pancarte']) if (eau.includes(n)) expect(eau.indexOf(n), n).toBeGreaterThan(eau.indexOf('Puits'));
+    expect(noms(chercher(dans('meubler'), 'dormir'))[0]).toBe('Lit');
+    expect(noms(chercher(dans('terrain'), 'champ'))[0]).toBe('Champ');
+    expect(noms(chercher(dans('jardin'), 'champ'))[0]).toBe('Champ');
+    expect(noms(chercher(dans('meubler'), 'chaise')).filter((n) => n === 'Chaise')).toHaveLength(1);
+    for (const [outil, mot] of [['meubler', 'chaise'], ['meubler', 'bois'], ['jardin', 'a'], ['batir', 'pierre']] as const) {
+      const l = chercher(dans(outil), mot).map((x) => x.sorte?.id ?? x.cle);
+      expect(new Set(l).size, mot).toBe(l.length);
+    }
+  });
+  it('les outils et les plans se trouvent par leur nom ; à rang égal, le moins cher d’abord', () => {
+    for (const [mot, nom] of [['creuser', 'Creuser'], ['agrandir', 'Agrandir'], ['combler', 'Combler']] as const) expect(noms(chercher(dans('terrain'), mot))[0]).toBe(nom);
+    expect(noms(chercher(dans('batir'), 'mur'))[0]).toBe('Mur');
+    expect(noms(chercher(dans('batir'), 'maison d’artisan'))[0]).toMatch(/^Maison d’artisan/);
+    const prix = chercher(dans('jardin'), 'abeilles').map((x) => x.prix);
+    expect(prix).toEqual([...prix].sort((a, b) => a - b));
+  });
+  it('une version par son nom se prend ; plusieurs qui répondent ouvrent leur petit menu', () => {
+    const l = dans('batir');
+    expect(chercher(l, 'colombages')[0]!.quoi.quoi).toBe('entree');
+    expect(chercher(l, 'parquet')[0]).toMatchObject({ nom: 'Parquet ciré', quoi: { quoi: 'sorte' } });
+    expect(chercher(l, 'parquet cire')[0]).toMatchObject({ nom: 'Parquet ciré', quoi: { quoi: 'entree' } });
   });
   it('vide, ou inconnu : rien', () => {
     for (const x of ['', '   ', 'zzzz']) expect(chercher(dans('batir'), x)).toEqual([]);
@@ -66,7 +92,7 @@ describe('la loupe des tiroirs', () => {
     expect(new Set(cles).size).toBe(cles.length);
   });
   it('Bâtir : murs, sols, toits, portes, fenêtres et plans ; choisir met en main, ou change ce qui est choisi', () => {
-    expect(new Set(dans('batir').map((x) => x.rubrique))).toEqual(new Set(['Murs', 'Sols', 'Toits', 'Portes', 'Fenêtres', 'Plans tout faits']));
+    expect(new Set(dans('batir').map((x) => x.rubrique))).toEqual(new Set(['Bâtir', 'Murs', 'Sols', 'Toits', 'Portes', 'Fenêtres', 'Plans tout faits']));
     const t = telephone();
     t.s.changerOutil('batir');
     const e = (id: string) => entrees.find((x) => x.id === id && x.source !== 'meuble')!;

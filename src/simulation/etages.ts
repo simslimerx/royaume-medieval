@@ -7,7 +7,7 @@ import { detacher } from './attelage';
 import { rendre } from './chantiers';
 import type { But, Motif } from './chemin';
 import type { CaseCreusee, Chantier, Contenu, Personne } from './contrat';
-import { EFFONDRER, ETAGES_MINE, HEURES_ECHELLE, PUITS_MINE, ROCHE } from './donnees/montagne';
+import { EFFONDRER, EBOULIS_JOURS, ETAGES_MINE, HEURES_ECHELLE, PUITS_MINE, ROCHE } from './donnees/montagne';
 import { ID_JOUEUR } from './donnees/depart';
 import { TRAVAUX } from './donnees/travaux';
 import { ORDRES_MAX } from './donnees/vocations';
@@ -19,7 +19,7 @@ import { ecrire, galerieDe, mineQuiTombe, posteRoche, roche, trierPuits } from '
 import { entend } from './ordres';
 import { blocDe, cleRoche, creuseDe, creuseEn, creuseesA, estRoche, facadesDe, resteDeRoche, voisines } from './roche';
 import { poserASol } from './stocks';
-import { PAS_ENTENDU, type ResultatTache, commander } from './taches';
+import { attendsLaFin, pasEntendu, type ResultatTache, commander } from './taches';
 import type { Travail } from './travaux';
 
 /**
@@ -239,12 +239,12 @@ const commanderA = (etat: EtatJeu, personneId: string, quoi: (m: Monde, p: Perso
     if (!m.sim.montagne?.filons) return { raison: 'On ne sait pas encore descendre sous la montagne.' };
     const o = quoi(m, p);
     if ('raison' in o) return o;
-    if (p.ordres.length >= ORDRES_MAX) return { raison: 'Cela fait déjà beaucoup d’ordres : attends qu’il en finisse.' };
+    if (p.ordres.length >= ORDRES_MAX) return { raison: attendsLaFin(p) };
     if (o.genre === 'travailler' && p.ordres.some((x) => x.cle === o.cle)) return undefined;
     const transmis = entend(m, p, ID_JOUEUR);
     const ordre = { ...o, id: nouvelId(m, 'ordre'), donnePar: ID_JOUEUR, transmis };
     remplacer(m.sim.personnes, { ...p, ordres: o.genre === 'aller' ? [ordre, ...p.ordres.filter((x) => x.genre !== 'aller')] : [...p.ordres, ordre], ...(transmis && p.activite.halte && { activite: OISIF }) });
-    return transmis ? undefined : { avis: PAS_ENTENDU };
+    return transmis ? undefined : { avis: pasEntendu(p) };
   });
 /** « Exploiter ce filon » : `filonId`, celui de `VueFilon.id`. Sans ordre, un mineur sans autre ouvrage y va de lui-même. */
 export const exploiterFilon = (etat: EtatJeu, personneId: string, filonId: string): ResultatTache =>
@@ -307,6 +307,33 @@ function boucheDe(etat: EtatJeu, c: Case): { entree: Case; dehors: Vec } | null 
     if (b.de === 'galerie' && zone.has(cleRoche(entree.x, entree.y)) && e < d) [mieux, d] = [{ entree, dehors: { x: b.x + Math.cos(b.angle) / 2, y: b.y + Math.sin(b.angle) / 2 } }, e];
   }
   return mieux;
+}
+/** L'entrée d'une mine telle qu'on la voit : le milieu de son seuil, vers où elle s'ouvre, et sa largeur en cases. Pour l'éboulis, ici et dans le moteur. */
+export function seuilDeMine(etat: EtatJeu, e: Vec): { x: number; y: number; angle: number; largeur: number } {
+  const loin = (b: Vec): number => Math.hypot(b.x - Math.floor(e.x) - 0.5, b.y - Math.floor(e.y) - 0.5);
+  const b = [...(roche(etat)?.bouches ?? [])].filter((q) => q.de === 'galerie').sort((p, q) => loin(p) - loin(q))[0] ?? { x: Math.floor(e.x) + 0.5, y: Math.floor(e.y) + 0.5, angle: 0 };
+  const { cases } = creuseDe(etat);
+  const sous = (x: number, y: number): boolean => { const c = cases.get(cleRoche(x, y)); return !!c && c.forme !== 'carriere'; };
+  const [ax, ay] = [Math.round(Math.cos(b.angle)), Math.round(Math.sin(b.angle))];
+  const c = { x: Math.floor(b.x - ax * 0.5), y: Math.floor(b.y - ay * 0.5) };
+  const ici = (k: number): boolean => sous(c.x - ay * k, c.y + ax * k) && !sous(c.x - ay * k + ax, c.y + ax * k + ay);
+  let [k0, k1] = [0, 0];
+  while (k0 > -4 && ici(k0 - 1)) k0--;
+  while (k1 < 4 && ici(k1 + 1)) k1++;
+  const m = (k0 + k1) / 2;
+  return { x: b.x - ay * m, y: b.y + ax * m, angle: b.angle, largeur: k1 - k0 + 1 };
+}
+/** Où attendre quelqu'un qui est au fond (−2 à −5) : devant l'entrée par où il remontera. Null : il est en haut, ou rien ne l'y ramène. */
+export function devantSaMine(m: Pick<Monde, 'sim' | 'etat'>, p: Vec & { etage?: number }): Vec | null {
+  if (p.etage === undefined || p.etage >= -1 || !m.sim.montagne?.puits) return null;
+  let ici: Vec & { etage?: number } = p;
+  for (let n = 0; n < 60; n++) {
+    const v = prochainPuits(m, ici, { x: ici.x, y: ici.y });
+    if (!v) return null;
+    if (v.vers >= -1) return devantLaBouche(m.etat, { x: v.puits.x, y: v.puits.y });
+    ici = { x: v.puits.x + 0.5, y: v.puits.y + 0.5, etage: v.vers };
+  }
+  return null;
 }
 const devantLaBouche = (etat: EtatJeu, e: Case): Vec | null => boucheDe(etat, e)?.dehors ?? null;
 
@@ -432,9 +459,11 @@ function effondrer(m: Monde, z: Zone, dehors: Vec): void {
   for (const b of blocs) tirages[b] = (tirages[b] ?? 0) + 1;
   const tas = m.sim.stocks.filter((s) => s.genre === 'sol' && dansLaZone(z, s));
   const puits = (mt.puits ?? []).filter((p) => !z.puits.includes(p));
+  const tombees = (mt.eboulis ?? []).filter((q) => m.jour - q.jour < EBOULIS_JOURS);
   oublierEffondrement(m, {
     creusees: mt.creusees.filter((c) => !z.cases.get(c.etage ?? -1)?.has(cleRoche(c.x, c.y)) || c.forme !== 'galerie'), puits,
     filons: mt.filons!.filter((f) => !blocs.has(`${f.etage}/${f.bloc}`)), tirages, revision: (mt.revision ?? 0) + 1,
+    eboulis: [...tombees, { ...seuilDeMine(m.etat, mt.effondrement!), jour: m.jour }],
   });
   for (const s of tas) {
     const { etage: _etage, ...libre } = s;

@@ -1,4 +1,3 @@
-import { nombre } from '../../../economie';
 import { BABILLARD, BOUQUETS, type Consigne, type GenreTravail, ID_JOUEUR, TRAVAUX, TRAVAUX_A_CONFIER, allerA, donnerConsignes, engager, nommerIntendant, ordonner, payer, preparerAvis, reglerAutonomie, reglerSalaire, renvoyer, retirerAvis } from '../lectures';
 import { bouton, h, presser } from '../dom';
 import { icone } from '../icones';
@@ -13,6 +12,7 @@ const SALAIRE_MAX = 50;
 type Ecran = { genre: 'liste' } | { genre: 'travaux'; id: string; liste: Consigne[]; autonome: boolean } | { genre: 'salaire'; id: string; salaire: number } | { genre: 'renvoyer'; id: string } | { genre: 'avis'; id: string; travaux: readonly GenreTravail[] | null; permanent: boolean; priorite: 1 | 2 | 3; bras: number; zone?: Consigne['zone'] };
 
 export function creerGens(o: Outils, fiche: (p: Habitant, plus: (HTMLElement | null)[]) => HTMLElement, habitants: () => readonly Habitant[]): Rubrique {
+  const { nombre } = o;
   let vue: VueGens | null = null;
   let ecran: Ecran = { genre: 'liste' };
   /** L'écran demandé à l'ouverture, avant d'avoir lu qui est là. */

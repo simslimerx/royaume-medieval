@@ -1,0 +1,16 @@
+/* La colonne des étages : au bord droit, au-dessus du bouton Moi, sous les annonces. */
+.etages { position: absolute; z-index: 1; right: calc(var(--cote, 0px) + 8px); bottom: calc(var(--bas, 68px) + 74px); display: flex; flex-direction: column; align-items: center; width: 48px; max-height: calc(100% - var(--bas, 68px) - 74px - 196px); padding: 2px; border: 1px solid var(--trait); border-radius: 14px; background: var(--verre); }
+.etages[hidden] { display: none; }
+.etages button { flex: none; position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; color: var(--encre); font: 600 16px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.etages button:disabled { color: color-mix(in srgb, var(--encre) 30%, transparent); }
+.etages .icone { width: 20px; height: 20px; }
+.niveaux { flex: 0 1 auto; min-height: 44px; display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; }
+.niveaux::-webkit-scrollbar { display: none; }
+.niveau[aria-pressed='true'] { background: radial-gradient(circle, var(--actif) 19px, transparent 20px); color: var(--actif-texte); }
+/* Où est le personnage : rouge et or, comme sur les cartes. */
+.niveau.lui::after { content: ''; position: absolute; right: 5px; top: 5px; width: 8px; height: 8px; border: 1.5px solid #f0c04a; border-radius: 50%; background: #b3261c; box-shadow: 0 0 0 1px #2a1a16; }
+@media (orientation: landscape) {
+  .etages { top: calc(60px + env(safe-area-inset-top)); bottom: auto; max-height: calc(100% - 68px - env(safe-area-inset-top)); }
+  .etages:not([hidden]) ~ .moi.moi.moi { right: calc(var(--cote, 0px) + 66px); }
+  .annonces:has(~ .etages:not([hidden])) { right: calc(var(--cote, 74px) + 60px); }
+}

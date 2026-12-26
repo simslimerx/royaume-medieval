@@ -4,10 +4,12 @@ import { type Trouvable, aChercher, chercher } from '../chercher';
 import { bouton, h } from '../dom';
 import { type NomIcone, icone } from '../icones';
 import { lireSorte } from '../meubler/donnees';
+import { menuDe } from '../meubler/menu';
 import { imageCulture } from '../royaume/images';
 import type { Session } from '../session';
 import { type Contenu, choisirMateriau, enMain } from './contenus';
 import { type Carte, type Extraire, carte, etagere, niveauDe, vignette } from './etagere';
+import { auxNiveaux } from './offre';
 import { dessinerPlan } from './plans';
 
 /** Au-delà, on précise son mot plutôt que de défiler. */
@@ -34,9 +36,18 @@ export function creerRecherche(s: Session, peintre: Peintre, o: { versions(sorte
     champ.blur();
     const { quoi } = x;
     switch (quoi.quoi) {
-      case 'sorte': return o.versions(quoi.sorte.id, c());
+      case 'sorte':
+        if (!quoi.sorte.batir) return o.versions(quoi.sorte.id, c());
+        return menuDe(peintre)?.versions(quoi.sorte.id, c(), { courant: () => null, prendre(e) {
+          choisirMateriau(s, e);
+          s.ouvrir(null);
+        } });
       case 'culture': return s.prendreChamp(quoi.id);
       case 'travail': return s.prendreTerre(quoi.travail);
+      case 'outil':
+        s.cherche = false;
+        s.ouvrir(null);
+        return quoi.faire(s);
       case 'plan':
         s.prendre({ genre: 'plan', plan: quoi.plan });
         return s.ouvrir(null);
@@ -52,8 +63,9 @@ export function creerRecherche(s: Session, peintre: Peintre, o: { versions(sorte
   const image = (x: Trouvable): HTMLElement => {
     const { quoi } = x;
     if (quoi.quoi === 'entree') return vignette(peintre, quoi.e);
-    if (quoi.quoi === 'sorte') return vignette(peintre, lireSorte(s.partie.etat, quoi.sorte).meilleur.entree);
+    if (quoi.quoi === 'sorte') return vignette(peintre, quoi.e ?? lireSorte(s.partie.etat, quoi.sorte).meilleur.entree);
     if (quoi.quoi === 'culture') return h('div', 'vignette champ-vignette', imageCulture(peintre, quoi.id));
+    if (quoi.quoi === 'outil') return h('div', 'vignette icone-vignette', icone(quoi.icone));
     if (quoi.quoi === 'travail') return h('div', 'vignette icone-vignette', icone(ICONES_TRAVAIL[quoi.travail] ?? 'terrain'));
     const { plan } = quoi;
     const c = h('canvas', 'vignette');
@@ -72,7 +84,7 @@ export function creerRecherche(s: Session, peintre: Peintre, o: { versions(sorte
       } }),
     });
     c.element.dataset.cle = x.cle;
-    if (quoi.quoi === 'entree' && x.niveau) c.element.setAttribute('aria-label', `${x.nom}, ${x.rubrique}, ${niveauDe(quoi.e)}`);
+    if (quoi.quoi === 'entree' && x.niveau && !auxNiveaux(s.partie.etat)) c.element.setAttribute('aria-label', `${x.nom}, ${x.rubrique}, ${niveauDe(quoi.e)}`);
     return c;
   };
   const montrer = (): void => {

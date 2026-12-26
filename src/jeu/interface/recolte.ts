@@ -17,6 +17,7 @@ import { creuseeSous, creusementSous } from './mine';
 import { offreReparer } from './entretien';
 import { offreOutil } from './outillage';
 import { type CibleAgir, type Fiche, colletSous, ficheDe, fichePour, semerQuandMeme, tropTard } from './fiches';
+import type { EcranRoyaume } from './royaume/rubriques';
 import type { Session } from './session';
 
 /**
@@ -46,6 +47,9 @@ const VIVRES_SURS = 20;
 const TARD = 3;
 /** Ces lignes ouvrent une page, ou mènent quelque part : le voir suffit. */
 const PAGES: ReadonlySet<string> = new Set(['battant', 'barrer', 'abandonner', 'supprimer', 'conditions', 'travaux', 'salaire', 'renvoyer', 'avis', 'commerce', 'marchand']);
+
+/** Niveau gagné ou perdu, rang proposé, fête à donner, fortune qui baisse : une page le raconte, l'annonce y mène. */
+const AU_RANG = /^(?:niveau:|rang:|fete$|sous_le_seuil$)/;
 
 type Rendu = { ok: true; etat: EtatJeu; avis?: string } | { ok: false; raison: string };
 
@@ -96,20 +100,24 @@ export class Recolte {
     return this.grave?.poser ?? null;
   }
   /** Une annonce avec son bouton : arroser, tout ranger… */
-  offre: Offre | null = null;
+  offre: (Offre & { page?: EcranRoyaume }) | null = null;
   private readonly remises = new Map<string, number>();
   /** `oui` : fait ce qu'elle propose ; sinon, on n'en reparle pas de sitôt. */
   repondreOffre(oui: boolean): void {
     const { offre } = this;
     if (!offre) return;
     if (oui && offre.ordre && this.appliquer(offre.ordre(this.etat)) && offre.dit && !this.s.message) this.s.avis(offre.dit);
-    this.remises.set(offre.cle, this.heure);
+    // Ce qui se lit dans une page ne se redit pas tant que cela dure.
+    this.remises.set(offre.cle, offre.page ? Infinity : this.heure);
     this.offre = null;
     this.s.version++;
+    if (oui && offre.page) this.s.ouvrirRoyaume(offre.page);
   }
   private proposer(liste: readonly Alerte[]): void {
     const range = liste.find((a) => a.id === 'tout_ranger');
-    const offres: Offre[] = [...offreOutil(liste.find((a) => a.action), this.etat), ...offresVivres(this.etat), ...offreReparer(liste.find((a) => a.id.startsWith('reparer:')), this.etat), ...(range ? [{ cle: 'tout_ranger', texte: range.phrase, bouton: 'Tout ranger', dit: 'Ton personnage va tout rentrer.', ordre: (e: EtatJeu) => ordonner(e, ID_JOUEUR, { genre: 'ranger' }) }] : [])];
+    for (const [cle, quand] of this.remises) if (quand === Infinity && !liste.some((a) => a.id === cle)) this.remises.delete(cle);
+    const offres: NonNullable<Recolte['offre']>[] = [...offreOutil(liste.find((a) => a.action), this.etat), ...offresVivres(this.etat), ...offreReparer(liste.find((a) => a.id.startsWith('reparer:')), this.etat), ...(range ? [{ cle: 'tout_ranger', texte: range.phrase, bouton: 'Tout ranger', dit: 'Ton personnage va tout rentrer.', ordre: (e: EtatJeu) => ordonner(e, ID_JOUEUR, { genre: 'ranger' }) }] : []),
+      ...liste.filter((a) => AU_RANG.test(a.id)).map((a) => ({ cle: a.id, texte: a.phrase, bouton: 'Voir', page: 'Mon rang' as const }))];
     const o = offres.find((x) => this.heure - (this.remises.get(x.cle) ?? -Infinity) > REDIRE) ?? null;
     if (o?.cle === this.offre?.cle && o?.texte === this.offre?.texte) return;
     this.offre = o;

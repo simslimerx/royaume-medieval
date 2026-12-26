@@ -1,4 +1,6 @@
 import * as S from '../../simulation';
+import { lire as lireMonde } from '../../simulation/lecture';
+import { alertesSoif } from '../../simulation/soif';
 import { noterIncident } from './incidents';
 
 /**
@@ -171,3 +173,23 @@ export const reglerTaille = sure('reglerTaille', S.reglerTaille, REFUS);
 export const activerCultures = sure('activerCultures', S.activerCultures, REFUS);
 export const imposerPlat = sure('imposerPlat', S.imposerPlat, REFUS);
 export const nommerCuisinier = sure('nommerCuisinier', S.nommerCuisinier, REFUS);
+
+// Les niveaux et les rangs, pour la page Royaume.
+export const avoirDe = sure('avoirDe', S.avoirDe, { total: 0, familles: { maisons: 0, meubles: 0, terres: 0, betes: 0, reserves: 0, pieces: 0 }, use: { toits: 0, outils: 0, clotures: 0 } });
+export const accepterRang = sure('accepterRang', S.accepterRang, REFUS);
+export const refuserRang = sure('refuserRang', S.refuserRang, REFUS);
+export const lancerFete = sure('lancerFete', S.lancerFete, REFUS);
+
+// La soif et les métiers.
+/** Les alertes de la soif seules : bien moins de travail que toutes les relire. */
+export const alertesDeSoif = sure('alertesDeSoif', (etat: Parameters<typeof S.alertes>[0]): S.Alerte[] => { const m = etat.simulation?.soif && !etat.simulation.seulement ? lireMonde(etat) : null; return m ? alertesSoif(m) : []; }, []);
+export const jaugeDeSoif = sure('jaugeDeSoif', S.jaugeDeSoif, null);
+export const boireMaintenant = sure('boireMaintenant', S.boireMaintenant, REFUS);
+export const remplirOutre = sure('remplirOutre', S.remplirOutre, REFUS);
+export const remplirCruche = sure('remplirCruche', S.remplirCruche, REFUS);
+export const faireOutre = sure('faireOutre', S.faireOutre, REFUS);
+export const faireCruche = sure('faireCruche', S.faireCruche, REFUS);
+export const creuserPuitsDeFortune = sure('creuserPuitsDeFortune', S.creuserPuitsDeFortune, REFUS);
+export const annulerPuits = sure('annulerPuits', S.annulerPuits, REFUS);
+export const changerMetier = sure('changerMetier', S.changerMetier, REFUS);
+export { estFemme } from '../../simulation/embauche';

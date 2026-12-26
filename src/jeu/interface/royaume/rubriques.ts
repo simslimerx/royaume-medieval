@@ -1,0 +1,34 @@
+import type { NomIcone } from '../icones';
+import type { NomIconeRoyaume } from './icones';
+
+/** Où tout se range dans la page Royaume (`docs/maquettes/D`). Aucun dessin ici : la page lit cette table, et l'essai la compare à celle d'avant. */
+
+/** Les cinq onglets d'avant les niveaux : ce sont aussi les adresses que donne le reste du jeu (`page.ouvrir(etat, 'Réserves')`). */
+export type OngletRoyaume = 'Aujourd’hui' | 'Réserves' | 'Gens' | 'Logements' | 'Commerce';
+export const ONGLETS_ROYAUME: readonly OngletRoyaume[] = ['Aujourd’hui', 'Réserves', 'Gens', 'Logements', 'Commerce'];
+/** Un écran de la page. Ceux d'avant gardent leur nom, quelle que soit la rubrique qui les accueille. */
+export type EcranRoyaume = OngletRoyaume | 'Mon rang' | 'Échelle' | 'Métiers' | 'Outils' | 'Bêtes';
+
+export interface FicheEcran {
+  /** Absent : pas encore dans le jeu. Montré en gris, sans réponse au doigt. */
+  ecran?: EcranRoyaume;
+  nom: string;
+  /** Ce qui viendra se ranger au bas de cet écran, en gris. */
+  bientot?: readonly string[];
+}
+export interface FicheRubrique {
+  nom: string;
+  icone: NomIcone | NomIconeRoyaume;
+  ecrans: readonly FicheEcran[];
+}
+const seul = (ecran: OngletRoyaume, icone: NomIcone): FicheRubrique => ({ nom: ecran, icone, ecrans: [{ ecran, nom: ecran }] });
+const AVANT: readonly FicheRubrique[] = [seul('Aujourd’hui', 'soleil'), seul('Réserves', 'reserve'), seul('Gens', 'moi'), seul('Logements', 'maison'), seul('Commerce', 'commerce')];
+
+/** Toujours cinq rubriques. `metiers` : la liste des métiers est branchée. */
+export const rubriquesRoyaume = (niveaux: boolean, metiers: boolean): readonly FicheRubrique[] => (!niveaux ? AVANT : [
+  { nom: 'Aujourd’hui', icone: 'soleil', ecrans: [{ ecran: 'Aujourd’hui', nom: 'Aujourd’hui', bientot: ['Justice'] }] },
+  { nom: 'Mon rang', icone: 'royaume', ecrans: [{ ecran: 'Mon rang', nom: 'Rang', bientot: ['Vassaux'] }, { ecran: 'Échelle', nom: 'Échelle' }, { nom: 'Estime et réputation' }, { nom: 'Chronique' }] },
+  { nom: 'Gens', icone: 'gens', ecrans: [{ ecran: 'Gens', nom: 'Ouvriers' }, ...(metiers ? [{ ecran: 'Métiers', nom: 'Métiers' } as const] : []), { nom: 'Familles' }, { nom: 'Ma famille' }] },
+  { nom: 'Biens', icone: 'coffre', ecrans: [{ ecran: 'Réserves', nom: 'Réserves' }, { ecran: 'Outils', nom: 'Outils' }, { ecran: 'Bêtes', nom: 'Bêtes' }, { ecran: 'Logements', nom: 'Maisons', bientot: ['Lieux communs'] }] },
+  { nom: 'Argent', icone: 'commerce', ecrans: [{ ecran: 'Commerce', nom: 'Commerce', bientot: ['Marché'] }, { nom: 'Impôts' }, { nom: 'Prêts' }] },
+]);

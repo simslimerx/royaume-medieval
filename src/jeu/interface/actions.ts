@@ -408,6 +408,8 @@ function barreTerrain(s: Session, a: Faire, travail: (t: Travail, libelle: strin
   const n = p.apercu.aAcheter?.length ?? 0;
   if (p.travail === 'champ') return [...valider, a('culture', nomCulture(s.partie.etat, p.culture), 'jardin', () => s.choisirChamp()), ...reglages];
   if (p.travail === 'creuser' || p.travail === 'remblayer') return [...valider, travail('creuser', 'Creuser', 'pelle'), travail('remblayer', 'Combler', 'combler'), ...(n ? [a('acheter-creuser', `Acheter ${n}\u00a0m²`, 'agrandir', () => s.acheterPourCreuser())] : []), ...(n && valider.length ? reglages.map(rare) : reglages)];
+  // Sous le premier étage, on ne creuse que des galeries.
+  if (p.travail === 'galerie' && s.etages.n < -1) return [...valider, travail('galerie', 'Galerie', 'galerie'), ...reglages];
   if (p.travail === 'galerie' || p.travail === 'carriere' || p.travail === 'salle') return [...valider, travail('galerie', 'Mine', 'galerie'), travail('carriere', 'Carrière', 'carriere'), travail('salle', 'Demeure', 'maison'), ...reglages.map(rare)];
   if (!p.vide) return [...valider, travail(p.travail, { agrandir: 'Agrandir', rendre: 'Rendre', debroussailler: 'Défricher' }[p.travail], p.travail === 'debroussailler' ? 'serpe' : p.travail), ...reglages];
   return [
@@ -428,7 +430,7 @@ const CONSIGNES: Record<Travail, string> = {
   champ: 'Peins ton champ sur ta terre : 100 m² de légumes par personne, ressemés en été.',
 };
 /** Ce que dit le bandeau du pinceau : quoi faire, puis ce que donnerait la zone peinte. */
-export const consignePinceau = (s: Session): string => (s.pinceau.vide ? (s.pinceau.gomme ? 'La gomme efface ce que tu as peint.' : s.pinceau.travail === 'champ' && culturesActives(s.partie.etat) ? `Peins ton champ sur ta terre : ${nomCulture(s.partie.etat, s.pinceau.culture).toLowerCase()}.` : CONSIGNES[s.pinceau.travail]) : s.pinceau.apercu.resume);
+export const consignePinceau = (s: Session): string => (s.pinceau.vide ? (s.pinceau.gomme ? 'La gomme efface ce que tu as peint.' : s.pinceau.travail === 'champ' && culturesActives(s.partie.etat) ? `Peins ton champ sur ta terre : ${nomCulture(s.partie.etat, s.pinceau.culture).toLowerCase()}.` : s.pinceau.travail === 'galerie' && s.etages.n < -1 ? `Trace ta galerie à l’étage −${-s.etages.n}, depuis l’échelle ou une galerie.` : CONSIGNES[s.pinceau.travail]) : s.pinceau.apercu.resume);
 
 /** Consigne montrée tant qu'un objet est en main. `coins` : ceux de la chaîne en cours, pour ce qui se trace. */
 export function consigne(m: Main, coins = 0): string {

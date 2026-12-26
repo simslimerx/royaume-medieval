@@ -41,6 +41,18 @@ export class Pinceau {
   travail: Travail = 'agrandir';
   largeur = 3;
   gomme = false;
+  /** L'étage de la mine où l'on trace : −1 de plain-pied, puis plus bas. */
+  private etage_ = -1;
+  get etage(): number {
+    return this.etage_;
+  }
+  set etage(n: number) {
+    if (n === this.etage_) return;
+    this.etage_ = n;
+    // Les mêmes cases, ailleurs : leur devis change.
+    this.change = true;
+    this.version++;
+  }
   /** Ce qu'on sème dans le champ que l'on peint. */
   culture: IdCulture = 'legumes';
   /** Où se trouve le pinceau (m) : sous le doigt pendant qu'il peint, sous la souris le reste du temps. */
@@ -179,9 +191,9 @@ export class Pinceau {
       return { acceptees: d.bonnes, refusees: d.refusees, possible: d.valide, ...(d.raison && { raison: d.raison }), ...(d.aAcheter.length && { aAcheter: d.aAcheter }), resume: n ? [`${nom} : ${texteSurface(n)}`, `${nombre(h)}\u00a0h`, d.enEau ? 'l’eau viendra' : '', d.avis ?? '', d.raison ?? ''].filter(Boolean).join(' · ') : (d.raison ?? 'Rien à faire ici') };
     }
     if (this.travail === 'galerie' || this.travail === 'carriere' || this.travail === 'salle') {
-      const d = trierRoche(etat, this.travail, cases);
+      const d = trierRoche(etat, this.travail, cases, this.travail === 'galerie' ? this.etage_ : -1);
       const n = d.bonnes.length;
-      const nom = { galerie: 'Mine', carriere: 'Carrière', salle: 'Demeure' }[this.travail];
+      const nom = this.travail === 'galerie' && this.etage_ < -1 ? `Galerie, étage −${-this.etage_}` : { galerie: 'Mine', carriere: 'Carrière', salle: 'Demeure' }[this.travail];
       const bois = d.devis.materiaux.map((m) => quantiteEnClair(m.ressource, Math.ceil(m.voulu)));
       const gain = Object.entries(d.donne).filter(([, q]) => (q ?? 0) >= 1).map(([r, q]) => `+${quantiteEnClair(r as IdRessource, Math.floor(q!))}`);
       return { acceptees: d.bonnes, refusees: d.refusees, possible: d.valide, ...(d.raison && { raison: d.raison }), resume: d.valide ? [`${nom} : ${texteSurface(n)}`, `${nombre(Math.round(d.devis.heures))}\u00a0h`, ...bois, ...gain].join(' · ') : (d.raison ?? 'Rien à creuser ici') };

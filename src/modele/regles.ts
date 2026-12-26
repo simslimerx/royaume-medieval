@@ -2,12 +2,14 @@ import { type ExterieurPose as DefPose, ficheExterieur } from '../donnees/exteri
 import type { EtatJeu, ExterieurPose, MeublePose, Terrain, TracePose } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { type Boite, polygoneRegulier } from '../rendu/formes';
-import { boiteMaison, contoursMonde, tailleMeuble } from './etat';
-import { batisAutour, maisonsAutour, objetsAutour, tracesAutour } from './index-spatial';
+import { SOLS } from '../carte/contrat';
+import { MEUBLES } from '../donnees/meubles';
+import { boiteMaison, contoursMonde, poseMonde, tailleMeuble } from './etat';
+import { batisAutour, elargir, maisonsAutour, meublesDehorsAutour, objetsAutour, tracesAutour } from './index-spatial';
 import { type Trait, contoursFermes, croise, estAjoure, mursLibres, mursObstacles } from './murs-monde';
-import { LIEU_PROTEGE, PHRASES_SAUVAGES, chezSoi, gene, lieuxDe, maisonsPres, rayonSauvage, sauvagesPres, zoneLieu, zoneSauvage } from './monde';
+import { LIEU_PROTEGE, PHRASES_SAUVAGES, carteDe, chezSoi, gene, lieuxDe, maisonsPres, rayonSauvage, sauvagesPres, zoneLieu, zoneSauvage } from './monde';
 import { sortie } from './ponts';
-import { aire, boite, cote, croix, distance, distancePolygone, enfoncement, intersection, largeurMin, moins, penetration, plus, projeter, rectangle, scalaire, segmentDans } from './geometrie';
+import { aire, boite, contient, cote, croix, distance, distancePolygone, enfoncement, intersection, largeurMin, moins, penetration, plus, projeter, rectangle, scalaire, segmentDans } from './geometrie';
 import { type PlanMaison, TOLERANCE, estConvexe } from './plan';
 import type { Faute } from './resultat';
 
@@ -45,6 +47,7 @@ export const RAISONS = {
   chezSoi: 'La pièce sort de ton terrain.',
   objetDehors: 'Cet objet sort de ton terrain.',
   objet: 'Un autre objet occupe déjà cette place.',
+  abord: 'Il n’y aurait pas la place de se tenir à côté : laisse un mètre libre.',
 } as const;
 
 export const dansTerrain = (t: Terrain, p: Vec, marge = 0): boolean =>
@@ -147,6 +150,9 @@ export const estGrand = (e: Place): boolean => {
   const t = tailleObjet(e);
   return !!t && Math.max(t.l, t.h) >= GRAND_OBJET - EPS;
 };
+/** Il garde sa place pour lui : un grand objet, ou un atelier dont on se sert debout, même petit (`seul`). Deux objets de cette sorte ne se chevauchent pas. */
+const estSeul = (type: string): boolean => !!(ficheExterieur(type) as { seul?: boolean } | undefined)?.seul;
+const tientSaPlace = (e: Place): boolean => estGrand(e) || (estSeul(e.type) && !!tailleObjet(e));
 /** Rayon du cercle qui contient tout ce qui gêne d'un objet. */
 export function rayonGenant(e: ExterieurPose): number {
   const t = tailleObjet(e);
@@ -291,10 +297,83 @@ export function fauteEmprise(etat: EtatJeu, e: ExterieurPose): Faute | null {
   if (maisonsAutour(etat, boiteDe(emprise), 1).some((m) => contoursFermes(m).some((c) => mord(c, emprise)))) return { raison: 'Il y a une maison à cet endroit.', zone: emprise };
   const mur = mursAutour(etat, e, rayonGenant(e)).find(([a, b]) => segmentDans(emprise, a, b, JEU_OBJET));
   if (mur) return { raison: estAjoure(mur) ? POTEAUX_LA : MUR_LA, zone: emprise };
-  if (voisinsGrands(etat, e).some((c) => mord(c, emprise))) return { raison: RAISONS.objet, zone: emprise };
-  return estGrand(e) ? fauteNature(etat, solOccupe(e)) : null;
+  // Un atelier ou un rangement de minéraux n'en touche pas un autre ; les anciens objets gardent leur jeu.
+  const seul = estSeul(e.type);
+  if (voisinsGrands(etat, e).some((v) => (seul || estSeul(v.type) ? penetration(empriseObjet(v)!, emprise).profondeur > TOLERANCE : mord(empriseObjet(v)!, emprise)))) return { raison: RAISONS.objet, zone: emprise };
+  if (tientSaPlace(e) && meublesDehorsAutour(etat, boiteDe(emprise)).some((m) => MEUBLES[m.type]?.seul && m.maisonId === null && penetration(empriseMeuble(m), emprise).profondeur > TOLERANCE)) return { raison: RAISONS.objet, zone: emprise };
+  if (estGrand(e)) { const nature = fauteNature(etat, solOccupe(e)); if (nature) return nature; }
+  return fermeraitUnAbord(etat, e) ? { raison: RAISONS.abord, zone: emprise } : null;
 }
-const voisinsGrands = (etat: EtatJeu, e: ExterieurPose): Vec[][] => (estGrand(e) ? objetsAutour(etat, boite([e])).filter((x) => x.id !== e.id && estGrand(x)).map((x) => empriseObjet(x)!) : []);
+const voisinsGrands = (etat: EtatJeu, e: ExterieurPose): ExterieurPose[] => (tientSaPlace(e) ? objetsAutour(etat, boite([e])).filter((x) => x.id !== e.id && tientSaPlace(x)) : []);
+export const empriseMeuble = (m: MeublePose): Vec[] => { const t = tailleMeuble(m); return rectangle(m.x, m.y, t.l, t.h, m.angle); };
+
+// ───────────── La place de se tenir à côté ─────────────
+
+/** À cette distance de tout ce qui gêne d'un objet, on peut le bâtir et s'en servir (m) : comme `posteDeTravail`, dans la simulation. */
+const ABORD = 1.1;
+const FERMES: ReadonlySet<number> = new Set([SOLS.indexOf('eau'), SOLS.indexOf('montagne')]);
+/**
+ * Peut-on se tenir à `portee` de ce point, et en repartir ? Par cases d'un mètre, comme les gens marchent : ni dans un objet, ni dans une maison, ni dans
+ * l'eau, et sans mur entre les deux. `objets` : ceux des alentours, bâtis ou non.
+ */
+function abordable(etat: EtatJeu, o: Vec, portee: number, objets: readonly ExterieurPose[]): boolean {
+  const large = portee + 4;
+  const zone = { x0: o.x - large, y0: o.y - large, x1: o.x + large, y1: o.y + large };
+  const emprises = objets.flatMap((x) => { const c = empriseObjet(x); return c && distance(x, o) < large + rayonGenant(x) ? [c] : []; });
+  const pieces = maisonsAutour(etat, zone, 1).flatMap(contoursFermes);
+  const murs: (readonly [Vec, Vec])[] = [...pieces.flatMap((c) => c.map((p, i) => [p, c[(i + 1) % c.length]!] as const)), ...mursAutour(etat, o, large)];
+  const { carte, terrain } = etat;
+  const rochers = carte ? sauvagesPres(etat, zone).filter((s) => s.sorte === 'rocher') : [];
+  const connues = new Map<string, boolean>();
+  const libre = (x: number, y: number): boolean => {
+    const cle = `${x},${y}`;
+    let r = connues.get(cle);
+    if (r === undefined) {
+      const p = { x: x + 0.5, y: y + 0.5 };
+      r = x >= 0 && y >= 0 && x < terrain.largeur && y < terrain.hauteur && !(carte && FERMES.has(carteDe(etat)!.sols[y * carteDe(etat)!.cote + x]!)) && ![...emprises, ...pieces].some((c) => contient(c, p)) && !rochers.some((s) => distance(s, p) < rayonSauvage(s));
+      connues.set(cle, r);
+    }
+    return r;
+  };
+  const passe = (a: Vec, b: Vec): boolean => !murs.some(([c, d]) => croise(a, b, c, d));
+  const vues = new Map<string, Vec>();
+  for (let y = Math.floor(o.y - portee); y <= o.y + portee; y++) for (let x = Math.floor(o.x - portee); x <= o.x + portee; x++) {
+    const p = { x: x + 0.5, y: y + 0.5 };
+    if (distance(p, o) <= portee && libre(x, y) && passe(p, o)) vues.set(`${x},${y}`, { x, y });
+  }
+  // Une poche fermée de tous côtés ne compte pas : il faut pouvoir en sortir.
+  for (const c of vues.values()) {
+    if (Math.max(Math.abs(c.x + 0.5 - o.x), Math.abs(c.y + 0.5 - o.y)) > portee + 2) return true;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const v = { x: c.x + dx, y: c.y + dy };
+      if (!vues.has(`${v.x},${v.y}`) && libre(v.x, v.y) && passe({ x: c.x + 0.5, y: c.y + 0.5 }, { x: v.x + 0.5, y: v.y + 0.5 })) vues.set(`${v.x},${v.y}`, v);
+    }
+  }
+  return false;
+}
+const porteeDe = (e: ExterieurPose): number => rayonGenant(e) + ABORD;
+/** Posé là, n'aurait-il plus de côté libre, ou en ôterait-il le dernier à un voisin ? */
+function fermeraitUnAbord(etat: EtatJeu, e: ExterieurPose): boolean {
+  if (!tientSaPlace(e)) return false;
+  const autour = objetsAutour(etat, elargir(boite([e]), 6)).filter((x) => x.id !== e.id);
+  const avec = [...autour, e];
+  if (!abordable(etat, e, porteeDe(e), avec)) return true;
+  return autour.some((x) => tientSaPlace(x) && distance(x, e) < porteeDe(x) + rayonGenant(e) + 1 && !abordable(etat, x, porteeDe(x), avec) && abordable(etat, x, porteeDe(x), autour))
+    || meublesDehorsAutour(etat, boite([e])).some((m) => { const p = porteeMeuble(m); return !!MEUBLES[m.type]?.seul && m.maisonId === null && distance(m, e) < p + rayonGenant(e) + 1 && !abordable(etat, m, p, avec) && abordable(etat, m, p, autour); });
+}
+const porteeMeuble = (m: MeublePose): number => { const t = tailleMeuble(m); return Math.hypot(t.l, t.h) / 2 + 1; };
+/** Un meuble qui se tient `seul`, posé à l'air libre ou dans une maison : ni dans un objet, ni dans un autre meuble de cette sorte, et avec un côté libre. */
+export function geneMeubleSeul(etat: EtatJeu, m: MeublePose, p: Vec & { angle: number }): Faute | null {
+  if (!MEUBLES[m.type]?.seul) return null;
+  const t = tailleMeuble(m);
+  const zone = rectangle(p.x, p.y, t.l, t.h, p.angle);
+  const autres = etat.meubles.filter((x) => x.id !== m.id && MEUBLES[x.type]?.seul).map((x) => { const q = poseMonde(etat, x); const u = tailleMeuble(x); return rectangle(q.x, q.y, u.l, u.h, q.angle); });
+  if (autres.some((c) => penetration(c, zone).profondeur > TOLERANCE)) return { raison: 'Un autre meuble occupe déjà cette place.', zone };
+  if (batisAutour(etat, boiteDe(zone), 1).some((h) => contoursMonde(h).some((c) => contient(c, p)))) return null;
+  const objets = objetsAutour(etat, elargir(boite([p]), 6));
+  if (objets.some((x) => tientSaPlace(x) && penetration(empriseObjet(x)!, zone).profondeur > TOLERANCE)) return { raison: RAISONS.objet, zone };
+  return abordable(etat, p, porteeMeuble(m), objets) ? null : { raison: RAISONS.abord, zone };
+}
 
 export const fauteExterieur = (etat: EtatJeu, e: ExterieurPose): Faute | null => fauteEmprise(etat, e) ?? fautePied(etat, e);
 
@@ -302,7 +381,7 @@ export const fauteExterieur = (etat: EtatJeu, e: ExterieurPose): Faute | null =>
 export function placeFranche(etat: EtatJeu, e: ExterieurPose): boolean {
   const c = empriseObjet(e);
   if (fauteExterieur(etat, e)) return false;
-  return !c || (c.every((p) => dansTerrain(etat.terrain, p)) && !voisinsGrands(etat, e).some((v) => penetration(v, c).profondeur > EPS));
+  return !c || (c.every((p) => dansTerrain(etat.terrain, p)) && !voisinsGrands(etat, e).some((v) => penetration(empriseObjet(v)!, c).profondeur > EPS));
 }
 
 /**

@@ -1,13 +1,17 @@
 import type { Carte, Climat } from '../../carte/contrat';
 import type { Boite } from '../../rendu/formes';
+import { SEUILS_SENTIER, type SentierHerbe, dessinerSentiersHerbe } from '../../rendu/terrain/sentiers';
 import { type Traces, dessinerTraces, empriseTraces, milieuDuTerrain, tassement } from '../../rendu/nature/traces';
+import type { EtatJeu } from '../contrat';
+import { herbeANu, sentiersHerbe } from '../../simulation';
+import { PASSAGES_MAX, SEUILS_PASSAGES } from '../../simulation/donnees/sentiers';
 import { unir } from './blocs';
 import { seTouchent } from './camera';
 import { type Atelier3D, Flux, type Surface } from './gl';
 import { casesTuiles } from './pavage';
 
 /**
- * Pas dans la neige et sentiers, sur leurs propres tuiles, entre le sol et tout le reste. Une tuile sans trace n'existe pas ;
+ * Sentiers dans l'herbe, puis pas dans la neige et leurs sentiers, sur les mêmes tuiles, entre le sol et tout le reste. Une tuile sans trace n'existe pas ;
  * une trace qui s'allonge ne repeint que la tuile où elle passe, une seule par image.
  */
 
@@ -31,6 +35,41 @@ export interface TracesLues {
   sentiers: readonly Trajet[];
 }
 
+/**
+ * De passages en foulure pour le dessin. L'échelle est celle des RÈGLES (6, 20, 45 passages) : à chacun de ses seuils, l'état du dessin est à demi
+ * sorti ; au plus foulé, la terre est nue d'un bord à l'autre. La `foulure` du dessin, qui comptait autrement, ne sert plus qu'à ses planches.
+ */
+const PALIERS_FOULURE: readonly (readonly [number, number])[] = [
+  [0, 0], ...(['couchee', 'clairsemee', 'terre'] as const).map((e, i) => [SEUILS_PASSAGES[i]!, (SEUILS_SENTIER[e][0] + SEUILS_SENTIER[e][1]) / 2] as const), [PASSAGES_MAX, 0.92],
+];
+export function foulureDe(passages: number): number {
+  const i = Math.max(1, PALIERS_FOULURE.findIndex(([n]) => n >= passages));
+  const [[n0, f0], [n1, f1]] = [PALIERS_FOULURE[i - 1]!, PALIERS_FOULURE[i]!];
+  return passages >= PASSAGES_MAX ? PALIERS_FOULURE.at(-1)![1] : f0 + ((f1 - f0) * Math.max(0, passages - n0)) / (n1 - n0);
+}
+
+/** Un sentier dans l'herbe, prêt à peindre : `cle` change dès que son image change, `places` suit ses bouts. */
+export interface HerbeFoulee { q: SentierHerbe; cle: string; b: Boite; places: readonly Boite[] }
+export interface SolFoule { sentiers: readonly HerbeFoulee[]; herbe: (x: number, y: number) => number }
+let foulee: { de: readonly unknown[]; sol: SolFoule } | null = null;
+/** Les sentiers dans l'herbe de cet état ; null : aucun. Refait la nuit, ou quand on peint un sol, laboure ou creuse. */
+export function solFoule(etat: EtatJeu): SolFoule | null {
+  const liste = sentiersHerbe(etat);
+  if (!liste.length) return null;
+  const s = etat.simulation!;
+  const de = [liste, s.ouvrages ? s.ouvrages.sols : etat.dallages, s.parcelles, s.terrassement];
+  if (foulee && foulee.de.every((x, i) => x === de[i])) return foulee.sol;
+  const herbe = herbeANu(etat);
+  const sentiers = liste.map((t): HerbeFoulee => {
+    const vu = t.chemin.map((p, i) => { const a = t.chemin[i - 1] ?? p; return `${herbe(p.x, p.y)}${herbe((a.x + p.x) / 2, (a.y + p.y) / 2)}`; }).join('');
+    const q = { graine: t.graine, chemin: t.chemin, passages: t.passages.map(foulureDe) };
+    return { q, cle: `h${t.graine}:${t.chemin.map((p, i) => `${p.x.toFixed(1)} ${p.y.toFixed(1)} ${Math.round(q.passages[i]! * 50)}`).join()}:${vu}`, b: empriseTraces(q), places: t.chemin.slice(1).map((p, i) => empriseTraces({ chemin: [t.chemin[i]!, p] })) };
+  });
+  foulee = { de, sol: { sentiers, herbe } };
+  return foulee.sol;
+}
+
+const SANS_NEIGE: TracesLues = { pistes: [], sentiers: [] };
 const COTE_TUILE = 256;
 const FINESSES = [16, 32, 64] as const;
 const GARDEES = 48;
@@ -67,8 +106,9 @@ export class Empreintes {
   }
 
   /** Met à jour les tuiles d'une zone. Rend les places à repeindre dans les blocs. */
-  suivre(t: TracesLues, zone: Boite, px: number, carte: Carte, climat: Climat, cleClimat: string, temps: number): Boite[] {
-    if ((!t.pistes.length && !t.sentiers.length) || climat.neige <= 0) {
+  suivre(t: TracesLues, zone: Boite, px: number, carte: Carte, climat: Climat, cleClimat: string, temps: number, sol: SolFoule | null = null): Boite[] {
+    if (climat.neige <= 0) t = SANS_NEIGE;
+    if (!t.pistes.length && !t.sentiers.length && !sol) {
       if (!this.poses.length) return [];
       const sales = this.poses.map((p) => p.r);
       this.poses = [];
@@ -87,11 +127,13 @@ export class Empreintes {
     for (const { i, j, r } of casesTuiles(zone, finesse, carte.cote)) {
       const ici = pistes.filter((p) => seTouchent(p.b, r));
       const la = sentiers.filter((p) => seTouchent(p.b, r));
-      if (!ici.length && !la.length) continue;
+      const foules = sol?.sentiers.filter((p) => seTouchent(p.b, r) && p.places.some((z) => seTouchent(z, r))) ?? [];
+      if (!ici.length && !la.length && !foules.length) continue;
       const nom = `${finesse}/${i}/${j}`;
       const bouts = new Map<string, Boite>();
       for (const { q } of ici) decouper(q.chemin, q.age, `${cleClimat}${q.graine}`, r, bouts);
       for (const { q, b } of la) bouts.set(`${cleClimat}s${q.graine}:${Math.round(q.nombre)}:${Math.round(q.age * CRANS_AGE)}`, b);
+      for (const p of foules) bouts.set(`${cleClimat}${p.cle}`, p.b);
       let u = this.tuiles.get(nom);
       const neuve = !u;
       const change = u ? difference(u.bouts, bouts) : r;
@@ -99,7 +141,7 @@ export class Empreintes {
         if (!peinte) {
           peinte = true;
           u ??= { s: this.outils.surface(false), r, bouts: new Map(), a: 0, vu: 0 };
-          this.peindre(u, { pistes: ici.map((p) => p.q), sentiers: la.map(({ q }) => ({ graine: q.graine, chemin: q.chemin, age: q.age, passages: tassement(q.nombre) })) }, finesse, carte, climat);
+          this.peindre(u, { pistes: ici.map((p) => p.q), sentiers: la.map(({ q }) => ({ graine: q.graine, chemin: q.chemin, age: q.age, passages: tassement(q.nombre) })) }, foules.map((p) => p.q), sol?.herbe, finesse, carte, climat);
           Object.assign(u, { bouts, a: temps });
           sales.push(couper(change!, r));
         } else this.reste = true;
@@ -128,13 +170,14 @@ export class Empreintes {
   /** Des tuiles attendent encore leur tour. */
   reste = false;
 
-  private peindre(u: Tuile, traces: Traces, px: number, carte: Carte, climat: Climat): void {
+  private peindre(u: Tuile, traces: Traces, foules: readonly SentierHerbe[], herbe: SolFoule['herbe'] | undefined, px: number, carte: Carte, climat: Climat): void {
     const { gl } = this.outils;
     const c = this.toile;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, COTE_TUILE, COTE_TUILE);
     c.setTransform(px, 0, 0, px, -u.r.x0 * px, -u.r.y0 * px);
-    dessinerTraces(c, traces, u.r, { echelle: px, milieu: milieuDuTerrain(carte, climat, u.r, { echelle: px }) });
+    if (foules.length) dessinerSentiersHerbe(c, foules, u.r, { climat, echelle: px, ...(herbe && { herbe }) });
+    if (traces.pistes?.length || traces.sentiers?.length) dessinerTraces(c, traces, u.r, { echelle: px, milieu: milieuDuTerrain(carte, climat, u.r, { echelle: px }) });
     if (!u.s.l) this.outils.viser(u.s, COTE_TUILE, COTE_TUILE);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.activeTexture(gl.TEXTURE0);

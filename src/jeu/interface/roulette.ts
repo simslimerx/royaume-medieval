@@ -34,6 +34,8 @@ export interface Cran {
   pale?: true;
   /** Ouvre un autre petit menu. */
   vers?: LigneFiche['vers'];
+  /** Grisé pour de bon : il ne répond pas au doigt. */
+  muet?: true;
   /** Où il est : une ligne à lui, la rangée des gestes simples, ou le titre. */
   ou: 'ligne' | 'geste' | 'titre';
 }
@@ -51,10 +53,13 @@ const ICONES: Readonly<Record<string, NomIcone>> = {
   feu: 'soleil', 'etat-toit': 'toit', reparer: 'marteau', trousse: 'marteau',
   arroser: 'arrosoir', changer: 'jardin', chef: 'moi', conserver: 'soleil', cuisiner: 'marmite', cuisinier: 'toque', eau: 'goutte', mijote: 'marmite', plat: 'marmite', pret: 'marmite', ranger: 'reserve',
   dormir: 'lune', engager: 'valider', garnir: 'ajouter', ici: 'lieux', lit: 'meubler', maison: 'maison', manger: 'ble', marchand: 'commerce', montrer: 'agir', payer: 'commerce', prevenir: 'lieux', priorite: 'vite', renvoyer: 'accueil', risque: 'jardin',
+  boire: 'goutte', soif: 'goutte', outre: 'goutte', 'remplir-outre': 'goutte', 'faire-outre': 'goutte', 'faire-cruche': 'goutte', 'reste-eau': 'goutte', 'remplir-eau': 'goutte', 'puits-fortune': 'pelle',
+  'roche-suite': 'galerie', descendre: 'descendre', monter: 'monter', effondrer: 'supprimer', effondrement: 'heure', renoncer: 'croix',
+  apport: 'aide', carriere: 'marteau', charrette: 'charrette', intendant: 'plume', lecons: 'plume', metier: 'refaire', metiers: 'marteau', 'metiers-tous': 'marteau', specialite: 'valider', tenue: 'moi',
   salaire: 'commerce', 'sol-reste': 'sol', supprimer: 'supprimer', toit: 'toit', travaux: 'heure', venir: 'moi', 'voir-avis': 'catalogue',
 };
 const POSTES: Readonly<Record<string, NomIcone>> = { sol: 'sol', mur: 'mur', cloison: 'mur', toit: 'toit', porte: 'porte', fenetre: 'fenetre' };
-const iconeDe = (id: string): NomIcone => ICONES[id] ?? (id.startsWith('lecon-') ? 'plume' : undefined) ?? (/^(plat|chef)-/.test(id) ? (id === 'plat-libre' ? 'toque' : id === 'chef-personne' ? 'croix' : ICONES[id.split('-')[0]!]) : undefined) ?? (id.startsWith('autre-') ? POSTES[id.split('-')[1]!] : undefined) ?? 'agir';
+export const iconeDe = (id: string): NomIcone => ICONES[id] ?? (id.startsWith('lecon-') ? 'plume' : /^(metier|savoir)-/.test(id) ? 'marteau' : undefined) ?? (/^(plat|chef)-/.test(id) ? (id === 'plat-libre' ? 'toque' : id === 'chef-personne' ? 'croix' : ICONES[id.split('-')[0]!]) : undefined) ?? (id.startsWith('autre-') ? POSTES[id.split('-')[1]!] : undefined) ?? 'agir';
 /** Les gestes sans travail : ils tiennent côte à côte. */
 const GESTES: Readonly<Record<string, string>> = { ici: 'Aller', aller: 'Aller', venir: 'Viens', toit: '' };
 const BREFS: Readonly<Record<string, string>> = {
@@ -66,10 +71,12 @@ const BREFS: Readonly<Record<string, string>> = {
   priorite: 'Priorité', garnir: 'Du bois', chauffer: 'Se chauffer', maison: 'Ma maison', lit: 'Le lit', conditions: 'Salaire', montrer: 'Un travail', travaux: 'Chaque jour', salaire: 'Salaire', renvoyer: 'Renvoyer', prevenir: 'Le prévenir', payer: 'Le payer',
   engager: 'L’engager', avis: 'Un avis', afficher: 'Clouer', devant: 'D’abord', risque: 'Semer', supprimer: 'Enlever', marchand: 'Aller le voir', commerce: 'Échanger', 'sol-reste': 'Sol mêlé', batir: 'Y travailler',
 };
+/** Les mêmes, pour une femme. */
+const BREFS_ELLE: Readonly<Record<string, string>> = { prevenir: 'La prévenir', payer: 'La payer' };
 /** « Ramasser des branches » → « Branches » ; « Bêcher ce champ » → « Bêcher ». */
 function abreger(id: string, nom: string): string {
   if (BREFS[id]) return BREFS[id];
-  if (/^(plat|chef|semer|outil|la|forger|lecon|collet|charge)-|^(collet|tailler|pecher)$/.test(id)) return nom;
+  if (/^(plat|chef|semer|outil|la|forger|lecon|collet|charge|metier|savoir)-|^(collet|tailler|pecher|boire|soif|outre|remplir-outre|faire-outre|faire-cruche|reste-eau|remplir-eau|puits-fortune|carriere|charrette|metier|metiers|metiers-tous|specialite|tenue|apport|intendant|lecons)$/.test(id)) return nom;
   const n = nom.replace(/^(?:Ramasser|Déterrer|Prendre|Y mettre|Mettre) (?:des |du |de la |de l’|de l'|les |le |la |un |une )?/, '').replace(/ (?:pour|ce|cette|la|le|les) .*/, '');
   return n.charAt(0).toUpperCase() + n.slice(1);
 }
@@ -189,13 +196,13 @@ export class Roulette {
     // Pour quelqu'un, ce qu'il fait ; pour une chose, où elle en est, en un nombre : le reste se lit dans « Détails ».
     this.sous = f.details !== undefined && f.infos?.[0] ? f.infos.map((i) => [i.texte, i.etat].filter(Boolean).join(' : ')).join(' · ').replace(/^(?:Paysan|Paysanne)\. /, '') : f.note && f.note !== PAUSE ? f.note : '';
     this.marque = f.note === PAUSE ? 'En pause' : f.avance ? avancer(f.avance) : '';
-    const crans = f.lignes.map(({ id, nom, court, detail, sorte, bouton, donne, avancement, culture, saisons, petit, choisie, pale, vers, dessin }): Cran => {
+    const crans = f.lignes.map(({ id, nom, court, detail, sorte, bouton, donne, avancement, culture, saisons, petit, choisie, pale, vers, dessin, muet, feminin }): Cran => {
       const arret = sorte === 'demandee' && bouton === 'Arrêter';
       const geste = GESTES[id];
       return {
-        id, detail, sorte, ...(culture && { culture }), ...(dessin && { dessin }), ...(saisons && { saisons }), ...(petit && { petit }), ...(choisie && { choisie }), ...(pale && { pale }), ...(vers && { vers }), icone: iconeDe(id), ...(donne && { donne }), ...(avancement !== undefined && { avancement }), ou: geste === undefined ? 'ligne' : 'geste',
+        id, detail, sorte, ...(culture && { culture }), ...(dessin && { dessin }), ...(saisons && { saisons }), ...(petit && { petit }), ...(choisie && { choisie }), ...(pale && { pale }), ...(vers && { vers }), ...(muet && { muet }), icone: iconeDe(id), ...(donne && { donne }), ...(avancement !== undefined && { avancement }), ou: geste === undefined ? 'ligne' : 'geste',
         nom: arret ? `Arrêter : ${nom.charAt(0).toLowerCase()}${nom.slice(1).replace(/ (pour|quand|ce|cette) .*/, '')}` : nom,
-        bref: arret ? 'Arrêter' : id === 'toit' ? (/^Refermer/.test(nom) ? 'Fermer' : 'Dedans') : geste || abreger(id, nom),
+        bref: arret ? 'Arrêter' : id === 'toit' ? (/^Refermer/.test(nom) ? 'Fermer' : 'Dedans') : geste || (feminin ? BREFS_ELLE[id] : undefined) || abreger(id, nom),
         note: arret ? (avancement === undefined ? '' : `${Math.floor(avancement * 100 + 1e-6)} %`) : sorte === 'refusee' ? (court ?? dirRefus(detail)) : (court ?? ''),
       };
     });
@@ -325,6 +332,7 @@ export class Roulette {
   /** Lance l'action visée, ou celle-ci. */
   lancer(id = this.visee?.id): void {
     const c = this.crans_.find((x) => x.id === id);
+    if (c?.muet) return;
     const { ancre, s } = this;
     this.fermer();
     if (!c || !ancre || c.id === ANNULER.id) return;

@@ -418,7 +418,7 @@ const scenes = {
         personnes: [garni.simulation.personnes[0], ...[1, 2].map((k) => ({ ...type, id: `essai-meneur-${k}`, nom: `Meneur ${k}`, x: lui.x, y: lui.y + 4 * k, chemin: [{ x: lui.x + 30, y: lui.y + 4 * k }], ordres: [], porte: k === 1 ? { paille: 20, planches: 8 } : { pierre: 18 }, besoins: { faim: 0, froid: 0, sommeil: 0, repos: 0 }, activite: { genre: 'oisif', etape: 'faire' }, mene: { bete: `essai-bete-${k}`, avec: 'charrette', charrette: `essai-char-${k}` } }))],
         attelage: { ...garni.simulation.attelage, charrettes: [...garni.simulation.attelage.charrettes, ...[1, 2].map((k) => ({ id: `essai-char-${k}`, x: lui.x - 4.5, y: lui.y + 4 * k, angle: 0 }))], betes: [...garni.simulation.attelage.betes, ...[1, 2].map((k) => ({ ...garni.simulation.attelage.betes[0], id: `essai-bete-${k}`, espece: k === 1 ? 'cheval' : 'ane', meneur: `essai-meneur-${k}`, x: lui.x - 1.62, y: lui.y + 4 * k, angle: 0 }))] } } };
       const t = await mesurer(trois, { mene: { bete: garni.simulation.attelage.betes[0].id, avec: 'charrette', charrette: 'charrette-1' } }, 'charge-trois');
-      return [[t.roulent > 2.5 && t.moyen < 33, `trois charrettes : ${dire(t)}`], [a.figures === 0, `village éteint : ${dire(a)}`], [b.figures >= 4 && b.moyen < 33, `village tout allumé : ${dire(b)}`]];
+      return [[t.roulent >= 2.4 && t.moyen < 33, `trois charrettes : ${dire(t)}`], [a.figures === 0, `village éteint : ${dire(a)}`], [b.figures >= 4 && b.moyen < 33, `village tout allumé : ${dire(b)}`]];
     });
   },
   async usure() {

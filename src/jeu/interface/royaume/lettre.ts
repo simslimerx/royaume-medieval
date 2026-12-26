@@ -4,6 +4,9 @@ import { indiquerSuite } from '../defilement';
 import { bouton, h } from '../dom';
 import { type LettreRecue, lireCourrier } from './donnees';
 import { icone } from '../icones';
+import { lireRichesse } from '../lectures';
+import type { Outils } from './outils';
+import { reponsesAuRang } from './rang';
 
 /** Pourquoi l'on est là : lu une fois en arrivant, puis relu depuis la page Royaume. */
 export const ARRIVEE = {
@@ -30,6 +33,8 @@ export interface OptionsLettre {
   lue(id: string): void;
   /** « Choisir ma terre » : ouvrir le pinceau du terrain. */
   choisirTerrain(): void;
+  /** Répond au rang proposé : applique la commande et montre la phrase. Absent : la lettre dit où répondre. */
+  repondre?: Outils['agir'];
   /** On la referme. */
   ferme(): void;
 }
@@ -76,6 +81,14 @@ export function creerVueLettre(o: OptionsLettre): VueLettre {
       const courrier = lireCourrier(etat);
       const l = id === undefined ? courrier.find((x) => !x.lue) : courrier.find((x) => x.id === id);
       if (!l) return false;
+      const rang = lireRichesse(etat)?.rangPropose;
+      if (rang?.lettreId === l.id) {
+        const [tard, oui] = o.repondre ? reponsesAuRang((c, dit) => { o.ferme(); return o.repondre!(c, dit); }, rang.nom).map(([texte, classe, faire]) => bouton(classe === 'plat-r' ? 'plus-tard cerne-r' : classe, faire, texte)) : [];
+        const principal = oui ?? bouton('principal', o.ferme, 'Refermer la lettre');
+        montrer(l.titre, `Reçue : ${l.date}`, l.texte, l.de, icone('royaume'), [h('p', 'note-lettre', oui ? 'Rien ne presse : « plus tard », et je te l’écrirai de nouveau dans un an.' : 'Pour répondre : Royaume, puis Mon rang.'), tard ? h('div', 'reponses-r', tard, principal) : principal], principal);
+        if (!l.lue) o.lue(l.id);
+        return true;
+      }
       const aChoisir = !!l.reste;
       const principal = aChoisir ? bouton('principal', () => { o.ferme(); o.choisirTerrain(); }, 'Choisir ma terre') : bouton('principal', o.ferme, 'Refermer la lettre');
       montrer(l.titre, `Reçue : ${l.date}`, l.texte, l.de, icone('royaume'), [l.surface ? encadreBon(l) : null, principal, aChoisir ? bouton('plus-tard', o.ferme, 'Plus tard : le bon ne se perd pas') : null], principal);

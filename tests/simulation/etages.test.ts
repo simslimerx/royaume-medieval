@@ -280,6 +280,11 @@ describe('faire effondrer', () => {
     expect(e.simulation!.stocks.every((s) => s.etage === undefined)).toBe(true);
     verifierComptes(e);
     expect(relue(e).simulation).toEqual(e.simulation);
+    // L'entrée tombée se retient, pour le dessin : devant la première case, tournée vers dehors.
+    expect(mine(e).eboulis).toHaveLength(1);
+    const [tombee] = mine(e).eboulis!;
+    expect(Math.hypot(tombee!.x - (milieu(l.case_(1)).x + milieu(l.pied).x) / 2, tombee!.y - (milieu(l.case_(1)).y + milieu(l.pied).y) / 2)).toBeLessThan(0.01);
+    expect(tombee!.jour).toBeGreaterThan(0);
     // De nouveaux minerais, dans tous les blocs touchés et eux seuls.
     const touches = new Set(avant.creusees.map((c) => `${c.etage ?? -1}/${blocDe(c)}`));
     expect(new Set(Object.keys(mine(e).tirages!))).toEqual(touches);

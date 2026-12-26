@@ -112,3 +112,5 @@ export const PUITS_MINE = { facteur: 2, echelle: 4, pierre: 4 };
 export const HEURES_ECHELLE = 0.1;
 /** Faire effondrer une mine : heures d'ouvrage à l'entrée, et part des étais, des échelles et des lanternes que l'on récupère. */
 export const EFFONDRER = { heures: 4, rendu: 0.5 };
+/** Jours que met l'herbe à reprendre une entrée tombée : on s'en souvient jusque-là. */
+export const EBOULIS_JOURS = 16;

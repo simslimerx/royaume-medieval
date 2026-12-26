@@ -1,6 +1,6 @@
 import { heureRonde } from '../fiches';
 import { type IdRessource, RESSOURCES } from '../../../donnees/ressources';
-import { nombre, pieces as enPieces } from '../../../economie';
+import { pieces as enPiecesFines } from '../../../economie';
 import { type OffreMarchand, type VueMarchand, MARCHAND, type ResultatTache, compter } from '../lectures';
 import type { EtatJeu } from '../../contrat';
 import { bouton, h, presser } from '../dom';
@@ -22,6 +22,9 @@ export interface SourceCommerce {
 }
 
 export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Rubrique {
+  const { nombre } = o;
+  /** Une décimale sous 10 pièces : un prix se lit au plus juste. */
+  const enPieces = (x: number): string => (x < 10 ? enPiecesFines(x) : nombre(Math.round(x)));
   let vue: VueMarchand | null = null;
   let etat: EtatJeu | null = null;
   let sens: 'vendre' | 'acheter' = 'vendre';

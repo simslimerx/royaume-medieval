@@ -14,11 +14,14 @@ import type { Objet, Role } from '../rendu/personnages/roles';
 import type { Besoin, Chantier, Contenu, GenreTravail, Personne } from './contrat';
 import { FOULE, SANTE, SIGNES } from './donnees/besoins';
 import { MESSAGER } from './donnees/depart';
+import { EAU } from './donnees/eau';
 import { ECHELLE as ECHELLE_CHANTIER, type Geste } from './donnees/postes';
+import { GORGEES } from './donnees/soif';
 import { gesteDessine } from './postes';
 import { depasse } from './enjamber';
 import { type Grille, coutEn, ecartAuMur, gueEn, surGlace } from './grille';
 import { type Monde, entrees, froideur } from './monde';
+import { eauLaPlusProche } from './terre';
 
 /** De la simulation au dessin : qui dessiner, dans quelle pose, à quel moment du geste (`dessinerPersonne`, `src/rendu/personnages`). */
 
@@ -85,8 +88,9 @@ function gesteDuChantier(c: Pick<Chantier, 'genre' | 'etape' | 'type' | 'fait' |
 }
 /** Ce qui ne va pas : le signe à montrer au-dessus d'elle. Le plus pressant d'abord ; rien quand tout va. */
 export interface Signe {
-  /** La soif attend sa marque au-dessus des têtes (`peindreSigne`, `src/jeu/moteur/guides.ts`). */
   besoin: Exclude<Besoin, 'soif'>;
+  /** C'est la soif : elle passe avant `besoin`, qui n'est là que pour qui ne la connaît pas (`signeMontre`, `src/jeu/moteur/guides.ts`). */
+  soif?: true;
   /** Elle s'affaiblit déjà. */
   grave: boolean;
 }
@@ -99,7 +103,8 @@ export function signeDe(p: Personne): Signe | undefined {
     if (b < SIGNES[besoin] || b <= n) continue;
     [mieux, n] = [{ besoin, grave: besoin !== 'repos' && b >= SANTE.bout }, b];
   }
-  return mieux;
+  const soif = p.besoins.soif ?? 0;
+  return soif >= SIGNES.soif && soif > n ? { besoin: 'repos', soif: true, grave: soif >= SANTE.bout } : mieux;
 }
 
 /** Ce que l'on franchit en marchant : l'eau d'un gué, une rivière gelée, une clôture basse (`depasse` : mètres faits au-delà d'elle). */
@@ -126,6 +131,8 @@ export function poseDe(p: Personne, travail: GenreTravail | undefined, enMarche:
     case 'dormir': return a.meubleId && !a.meubleId.startsWith('objet') ? 'dormir_lit' : 'dormir';
     case 'se_chauffer': return 'chauffer';
     case 'souffler': return 'assis_sol';
+    // À son outre, à genoux au bord de l'eau, ou un gobelet en main : à la cruche, au tonneau, au puits (`boitA`).
+    case 'boire': return a.de === 'outre' ? 'boire_outre' : a.de === 'eau' ? 'boire_rive' : 'boire';
     default: return p.besoins.froid > 0.6 && froid > 0.3 ? 'grelotter' : p.passage ? 'ouvrir_porte' : 'attendre';
   }
 }
@@ -134,10 +141,26 @@ export function gesteDeTache(m: Pick<Monde, 'sim'>, t: { cle: string; genre: Gen
   if (t?.genre === 'pecher') return m.sim.peche?.ligne ? undefined : 'cueillir';
   return t?.genre === 'reparer' && m.sim.taches.find((x) => `t:${x.id}` === t.cle)?.objetId?.startsWith('toit:') ? 'couvrir_toit' : undefined;
 }
+/** Qui remplit une cruche porte aussi son seau. */
+const CRUCHE = 'd:soif/cruche/';
 /** Le seau de qui arrose, sur le trajet : vide jusqu'à la rive, plein au retour. */
-export const seauDe = (p: Personne): Objet | undefined => (p.activite.genre !== 'travailler' || (p.activite.cle?.[0] !== 'w' && p.activite.cle?.[0] !== 'r') ? undefined : p.activite.cle[0] === 'r' || (p.activite.reste ?? 0) > 1e-6 ? 'seau' : 'seau_vide');
+export const seauDe = (p: Personne): Objet | undefined => (p.activite.genre === 'travailler' && p.activite.cle?.startsWith(CRUCHE) ? ((p.activite.reste ?? 0) > 1e-6 ? 'seau' : 'seau_vide') : p.activite.genre !== 'travailler' || (p.activite.cle?.[0] !== 'w' && p.activite.cle?.[0] !== 'r') ? undefined : p.activite.cle[0] === 'r' || (p.activite.reste ?? 0) > 1e-6 ? 'seau' : 'seau_vide');
+/** Il boit : tourné vers l'eau, à genoux à la rive, debout au puits. Null : il ne boit pas, ou n'a pas à se tourner. */
+function boitA(etat: EtatJeu, p: Personne, pose: PoseDessin, ou: Vec): { pose: PoseDessin; angle?: number } | null {
+  const { genre, etape, de, lieu } = p.activite;
+  if (genre !== 'boire' || etape !== 'faire' || !lieu || (pose !== 'boire_rive' && pose !== 'boire')) return null;
+  const vers = (q: Vec): { angle?: number } => (Math.hypot(q.x - ou.x, q.y - ou.y) > 0.05 ? { angle: Math.atan2(q.y - ou.y, q.x - ou.x) } : {});
+  if (de !== 'eau' || etat.exterieurs.some((e) => EAU.puits.includes(e.type) && Math.hypot(e.x - lieu.x, e.y - lieu.y) < 0.1)) return { pose: 'boire', ...vers(lieu) };
+  const eau = eauLaPlusProche(etat, ou, 4);
+  return { pose, ...(eau && vers(eau)) };
+}
+/** Ce que tient encore son outre, par quarts ; absent : il n'en a pas. */
+const outreDe = (m: Monde, p: Personne): number | undefined => { const q = m.sim.soif?.outres[p.id]; return q === undefined ? undefined : Math.min(1, Math.ceil(q - 1e-6) / GORGEES.outre); };
 /** Options toutes prêtes pour `dessinerPersonne(ctx, personne, options)`. */
 export function optionsDe(etat: EtatJeu, m: Monde, p: Personne, pose: PoseDessin, ou: Vec, angle: number, avance: number, passage?: Franchit | null, objet?: Objet, gravi?: number): OptionsPersonne {
+  const boit = boitA(etat, p, pose, ou);
+  if (boit) [pose, angle] = [boit.pose, boit.angle ?? angle];
+  const outre = outreDe(m, p);
   const fiche = POSES[pose];
   // En marche, la phase suit les mètres parcourus : les pieds ne glissent pas. Sinon, elle suit les secondes de jeu à ×1.
   const secondes = (((etat.horloge.jour ?? 0) % 7) * 24 + etat.horloge.heure) * (DUREE_JOUR_S / 24) + (graineTexte(p.id) % 97) / 10;
@@ -145,7 +168,7 @@ export function optionsDe(etat: EtatJeu, m: Monde, p: Personne, pose: PoseDessin
   // À l'échelle, un cycle fait deux barreaux ; à rebours, il descend.
   if (gravi !== undefined) return { ...optionsDe(etat, m, p, pose, ou, angle, avance, passage), phase: (gravi * ECHELLE_CHANTIER.haut / 0.6) % 1, ...(objet && pose !== 'grimper_echelle' && { objetPorte: objet }) };
   if (objet) return { ...optionsDe(etat, m, p, pose === 'marcher' ? 'porter' : pose, ou, angle, avance, passage), objetPorte: objet };
-  return { x: ou.x, y: ou.y, angle, pose, phase, ...((pose === 'porter' || (CHARGEE.has(pose) && entrees(p.porte).length > 0)) && { objetPorte: objetPorte(p.porte) }), ...(froideur(m) > 0.3 && { hiver: true }), nuit: etat.horloge.heure < 6 || etat.horloge.heure >= 20 ? 1 : 0 };
+  return { x: ou.x, y: ou.y, angle, pose, phase, ...((pose === 'porter' || (CHARGEE.has(pose) && entrees(p.porte).length > 0)) && { objetPorte: objetPorte(p.porte) }), ...(outre !== undefined && { outre }), ...(froideur(m) > 0.3 && { hiver: true }), nuit: etat.horloge.heure < 6 || etat.horloge.heure >= 20 ? 1 : 0 };
 }
 /** Ce que l'on franchit chargé comme les mains vides : la charge se voit s'il y en a une. */
 const CHARGEE: ReadonlySet<PoseDessin> = new Set(['marcher_gue', 'marcher_glace', 'enjamber']);

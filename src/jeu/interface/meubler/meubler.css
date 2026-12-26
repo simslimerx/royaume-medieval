@@ -3,7 +3,7 @@
 .six button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; height: 54px; padding: 4px 0 0; border-bottom: 3px solid transparent; font: 600 11px/1.1 system-ui, sans-serif; letter-spacing: -0.02em; color: var(--encre-douce); text-align: center; }
 .six .icone { flex: none; width: 20px; height: 20px; }
 .six button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
-.tiroir:has(.meubler) .tete { flex: none; min-height: 36px; height: 36px; padding-top: 6px; }
+.tiroir:has(.meubler:not(.avec-onglets)) .tete { flex: none; min-height: 36px; height: 36px; padding-top: 6px; }
 .meubler .carte { position: relative; }
 .meubler .cadre-vignette { width: 100%; }
 .meubler .combien { position: absolute; right: 9px; top: 9px; min-width: 20px; padding: 1px 6px; border-radius: 9px; background: color-mix(in srgb, var(--actif) 88%, transparent); color: var(--actif-texte); font: 600 11px/1.4 system-ui, sans-serif; text-align: center; box-sizing: border-box; }
@@ -51,7 +51,7 @@
 .petit-menu .cran > .icone:last-child { width: 11px; height: 11px; margin: 0 0 0 -2px; transform: scaleX(-1); }
 .petit-menu .cran > b { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13.5px; letter-spacing: -0.01em; line-height: 1.2; font-weight: 600; color: var(--encre); }
 .cran small { display: block; font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0; color: var(--encre-douce); }
-.petit-menu .cran:has(small)::after { content: ''; position: absolute; right: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 3px 0 0 3px; background: var(--trait); }
+.petit-menu .cran:has(small:not(.cout-cran))::after { content: ''; position: absolute; right: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 3px 0 0 3px; background: var(--trait); }
 .suite-menu { position: absolute; left: 0; right: 0; height: 13px; display: grid; justify-items: center; pointer-events: none; background: linear-gradient(var(--sens, to bottom), var(--carte) 45%, transparent); }
 .suite-menu .icone { width: 11px; height: 11px; stroke-width: 3; color: var(--accent); }
 .haut-menu .icone { transform: rotate(90deg); }
@@ -99,3 +99,34 @@
 .meubler .carte > .prix-carte:empty { display: none; }
 .meubler .carte > b:has(+ .prix-carte:empty), .meubler .carte > .prix-carte:empty + .dispo { white-space: normal; }
 @media (orientation: landscape) { .meubler .carte > .dispo.dispo { white-space: normal; } }
+
+/* Bâtir : le prix sous chaque nom demande un menu un peu plus large ; puis « Détails », une chose par ligne. */
+.petit-menu.large { width: min(284px, 100% - 16px); }
+.petit-menu .cout-cran { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-top: 1px; font-size: 11px; line-height: 1.15; font-weight: 500; }
+.infos-menu { padding: 0 10px 6px; }
+.infos-menu p { display: grid; grid-template-columns: 84px 1fr; gap: 8px; margin: 0; padding: 6px 0; font-size: 12.5px; line-height: 1.3; }
+.infos-menu p + p { border-top: 1px solid color-mix(in srgb, var(--trait) 45%, transparent); }
+.infos-menu span { color: var(--encre-douce); }
+.infos-menu b { font-weight: 600; }
+
+/* La loupe : la rubrique, sous le nom, passe à la ligne plutôt que de déborder. */
+.trouver .carte > :is(b, .sous) { max-width: 100%; }
+.trouver .carte > .sous { white-space: normal; overflow-wrap: anywhere; line-height: 1.2; }
+
+/* Peu de cartes : le nom de la version s'y lit en entier. */
+.meubler.batir .carte > :is(.prix-carte, .dispo) { white-space: normal; }
+
+/* Avec les niveaux, le tiroir est court : quatre cartes et l'amorce d'une cinquième, puis l'on fait défiler. */
+@media (orientation: portrait) {
+  .meubler.court .carte > .prix-carte { display: none; }
+  .meubler.court .etagere { gap: 6px; padding-inline: 8px; }
+  .meubler.court .carte { flex: 0 0 calc((100vw - 34px) / 4.25); }
+  .meubler.court .carte > :is(b, .dispo) { white-space: normal; }
+  .meubler.court .carte > .dispo { font-size: 11px; letter-spacing: -0.03em; }
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  .meubler.court .carte { display: flex; min-height: 0; padding: 4px 3px; text-align: center; }
+  .meubler.court .carte .cadre-vignette { align-self: auto; }
+  .meubler.court .carte .vignette { width: 44px; height: 44px; }
+  .meubler.court .carte > b { padding-right: 0; }
+}

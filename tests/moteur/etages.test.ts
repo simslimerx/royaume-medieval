@@ -11,7 +11,7 @@ import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { blocDe } from '../../src/simulation/roche';
 import { brancher, ok } from '../simulation/joueur';
-import { allume, auPied, galerie, joueur, mine, miner, profonde, retouche } from '../simulation/mine-outils';
+import { allume, auPied, galerie, joueur, mine, miner, profonde, relue, retouche } from '../simulation/mine-outils';
 
 brancher();
 const au = (n: number) => ({ lieu: MONTAGNE, n });
@@ -128,6 +128,25 @@ describe('une entrée qui s’effondre', () => {
     expect(f.eboulis[0]).toMatchObject({ poussiere: 0, reprise: 0.5 });
     f.suivre(avec(tombee, 17), [], undefined, undefined, 10000);
     expect(f.eboulis).toHaveLength(0);
+  });
+  it('partie rouverte : l’éboulis est toujours là, à sa place et de son âge, sans poussière ; jamais en double', () => {
+    const l = auPied();
+    const e = allume(miner(l.e, { creusees: galerie(l, 1, 6) }));
+    const seuil = S.seuilDeMine(e, l.case_(1));
+    const jour = (e.horloge.jour ?? 0) + e.horloge.heure / 24;
+    const tombee = (jours: number): EtatJeu => { const q = relue(miner(e, { creusees: [], filons: [], revision: 1, eboulis: [{ ...seuil, jour }] })); return { ...q, horloge: { ...q.horloge, jour: (q.horloge.jour ?? 0) + jours } }; };
+    expect(mine(tombee(0)).eboulis).toEqual([{ ...seuil, jour }]);
+    const f = new Fouille();
+    f.suivre(tombee(8), [], undefined, undefined, 1000);
+    expect(f.eboulis).toHaveLength(1);
+    expect(f.eboulis[0]).toMatchObject({ x: seuil.x, y: seuil.y, angle: seuil.angle, largeur: 1, poussiere: 0, reprise: 0.5 });
+    f.suivre(tombee(17), [], undefined, undefined, 2000);
+    expect(f.eboulis).toHaveLength(0);
+    // Vue tomber : la sienne et celle de l'état n'en font qu'une, avec sa poussière.
+    const g = new Fouille();
+    g.suivre(miner(e, { effondrement: { ...l.case_(1), fait: 4 } }), [], undefined, undefined, 1000);
+    g.suivre(tombee(0), [], undefined, undefined, 2000);
+    expect(g.eboulis.map((q) => q.poussiere)).toEqual([1]);
   });
   it('on y renonce : rien ne tombe', () => {
     const l = auPied();

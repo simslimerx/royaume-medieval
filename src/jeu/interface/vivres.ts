@@ -1,7 +1,12 @@
 import type { Saison } from '../../carte/contrat';
 import type { EtatJeu } from '../contrat';
-import { type Fiche, type LigneFiche, proposer } from './fiches';
-import { ID_JOUEUR, type IdCulture, champs, cuisineDuJour, cultures, derniereCulture, fournee, gens, imposerPlat, nommerCuisinier, ordonner, recettes, repasDe, secheresse, seGate } from './lectures';
+import { type Fiche, type InfoFiche, type LigneFiche, proposer } from './fiches';
+import {
+  type Alerte, ID_JOUEUR, type IdCulture, alertesDeSoif, annulerOrdres, annulerPuits, boireMaintenant, champs, creuserPuitsDeFortune, cuisineDuJour, cultures, derniereCulture, estCouverte, estFemme, faireCruche, faireOutre, fournee, gens, imposerPlat, jaugeDeSoif,
+  lireSoif, nommerCuisinier, ordonner, recettes, remplirCruche, remplirOutre, repasDe, secheresse, seGate,
+} from './lectures';
+import { CRUCHES } from '../../simulation/donnees/soif';
+import { EAU } from '../../simulation/donnees/eau';
 
 /** Les cultures et la cuisine, telles qu'on les choisit dans les petits menus. Tout vient de la simulation, et rien n'est changé ici. */
 
@@ -118,6 +123,134 @@ export function ligneRanger(etat: EtatJeu): LigneFiche[] {
   return l.sorte === 'refusee' ? [] : [l];
 }
 
+// ───────────────────────────── L'eau à boire ─────────────────────────────
+
+type Rendu = ReturnType<typeof ordonner>;
+/** On parle d'elle au féminin. Seulement avec la soif ou les métiers nouveaux : le reste du jeu garde ses phrases. */
+export const auFeminin = (etat: EtatJeu, id: string): boolean => {
+  const p = etat.simulation?.soif || etat.simulation?.metiersNouveaux ? etat.simulation.personnes.find((x) => x.id === id) : undefined;
+  return !!p && p.id !== ID_JOUEUR && estFemme(p);
+};
+const entier = (n: number): number => Math.floor(n + 1e-6);
+const sur = (n: number, plein: number): string => `${entier(n)} sur ${plein}`;
+const joursDits = (n: number): string => (entier(n) < 1 ? 'moins d’un jour' : `${entier(n)} jour${entier(n) > 1 ? 's' : ''}`);
+/** Un ordre de la soif, essayé d'abord : grisé avec sa raison s'il ne se peut pas. */
+function essayer(etat: EtatJeu, l: Pick<LigneFiche, 'id' | 'nom' | 'bouton' | 'detail'> & { petit?: string; court?: string }, dit: string, ordre: (e: EtatJeu) => Rendu): LigneFiche {
+  const r = ordre(etat);
+  if (r.ok) return { ...l, sorte: 'proposee', dit: () => dit, ordre };
+  return { ...l, sorte: 'refusee', detail: r.raison, court: /déjà pleine/.test(r.raison) ? 'Pleine' : /Pas besoin/.test(r.raison) ? 'Pas soif' : /d’abord une outre|peau/.test(r.raison) ? 'Une peau' : /maison couverte/.test(r.raison) ? 'Sans toit' : /ni puits ni rive|pas d’eau/.test(r.raison) ? 'Sans eau' : 'Pas possible' };
+}
+/** « Boire maintenant » : où il ira, et à combien de mètres. */
+export function ligneBoire(etat: EtatJeu, id: string, nom = 'Boire maintenant'): LigneFiche[] {
+  const b = lireSoif(etat)?.gens.find((x) => x.id === id);
+  if (!b) return [];
+  const [moi, f] = [id === ID_JOUEUR, auFeminin(etat, id)];
+  const l = { id: 'boire', nom, bouton: 'Boire' };
+  if (etat.simulation!.personnes.find((p) => p.id === id)?.ordres.some((o) => o.cle === `d:soif/boire/${id}`)) return [{ ...l, sorte: 'demandee', bouton: 'Arrêter', detail: f ? 'Elle va boire.' : 'Il va boire.', ordre: (e) => annulerOrdres(e, id) }];
+  const lieu = b.ou && (moi ? b.ou.nom.replace('son', 'ton') : b.ou.nom);
+  const petit = b.ou && lieu ? (b.ou.genre === 'outre' ? lieu : b.ou.distance < 2.5 ? `${lieu}, tout près` : `${lieu}, à ${Math.round(b.ou.distance)} m`) : undefined;
+  return [essayer(etat, { ...l, detail: petit ? `${f ? 'Elle' : 'Il'} boira ${petit.replace(/ m$/, ' mètres')}.` : (b.raison ?? ''), ...(petit && { petit }) }, f ? 'Elle va boire.' : 'Il va boire.', (e) => boireMaintenant(e, id))];
+}
+/** Son outre : ce qu'il y reste, la remplir ; ou la coudre. */
+export function lignesOutre(etat: EtatJeu, id: string): LigneFiche[] {
+  const v = lireSoif(etat);
+  const b = v?.gens.find((x) => x.id === id);
+  if (!v || !b) return [];
+  const moi = id === ID_JOUEUR;
+  const sa = moi ? 'Mon outre' : 'Son outre';
+  if (b.outre !== undefined) return [
+    { id: 'outre', nom: sa, bouton: '', sorte: 'etat', avancement: b.outre / v.outrePleine, court: sur(b.outre, v.outrePleine), detail: `${sa} : ${sur(b.outre, v.outrePleine)} gorgées. Une gorgée suffit pour la journée.` },
+    essayer(etat, { id: 'remplir-outre', nom: 'Remplir l’outre', bouton: 'Remplir', detail: 'Au puits ou à la rive.' }, `${auFeminin(etat, id) ? 'Elle' : 'Il'} va remplir son outre.`, (e) => remplirOutre(e, id)),
+  ];
+  if (v.ouvrage?.pour === id) return [{ id: 'outre', nom: sa, bouton: '', sorte: 'etat', avancement: v.ouvrage.part, court: 'En train', detail: 'Ton personnage est en train de la coudre.' }];
+  return [essayer(etat, { id: 'faire-outre', nom: 'Faire une outre', bouton: 'Coudre', detail: 'Une peau, trois heures : de quoi boire en route.' }, 'Ton personnage coud une outre.', (e) => faireOutre(e, id))];
+}
+/** Dans la fiche de quelqu'un : sa soif, et tout le reste derrière. */
+export function ligneSoif(etat: EtatJeu, id: string): LigneFiche[] {
+  const j = jaugeDeSoif(etat, id);
+  return j ? [{ id: 'soif', nom: id === ID_JOUEUR ? 'Mon eau' : 'Son eau', bouton: 'Voir', detail: 'Sa soif, son outre, et où il boira.'.replace('il', auFeminin(etat, id) ? 'elle' : 'il'), sorte: 'proposee', vers: { soif: id }, avancement: j.part, court: j.mot }] : [];
+}
+/** L'eau de quelqu'un. Pour le joueur, aussi de quoi en garder chez soi. */
+export function ficheSoif(etat: EtatJeu, id: string): Fiche | null {
+  const v = lireSoif(etat);
+  const b = v?.gens.find((x) => x.id === id);
+  if (!v || !b) return null;
+  const moi = id === ID_JOUEUR;
+  const puits = !v.puits && !etat.exterieurs.some((x) => EAU.puits.includes(x.type));
+  const maison = etat.maisons.some((m) => estCouverte(etat, m));
+  return {
+    titre: moi ? 'Mon eau' : b.nom, details: null, sansPause: true, infos: [{ texte: b.mot === 'Bien' ? 'Pas soif' : b.mot }],
+    lignes: [
+      ...ligneBoire(etat, id), ...lignesOutre(etat, id),
+      ...(moi && !etat.meubles.some((m) => CRUCHES.includes(m.type)) ? [maison ? { id: 'faire-cruche', nom: 'Faire une cruche', bouton: 'Faire', petit: '2 argile, 1 paille', detail: 'Elle garde huit jours d’eau dans ta maison.', sorte: 'proposee' as const, dit: () => DITS.cruche, ordre: faireCruche } : { id: 'faire-cruche', nom: 'Faire une cruche', bouton: 'Faire', detail: 'Il te faut d’abord une maison couverte, pour y garder une cruche.', court: 'Sans toit', sorte: 'refusee' as const }] : []),
+      ...(moi && puits ? [lignePuits(v.equipement?.pret)] : []),
+    ],
+  };
+}
+const lignePuits = (pret?: boolean): LigneFiche => ({ id: 'puits-fortune', nom: 'Creuser un puits', bouton: 'Creuser', petit: pret ? 'tout est là' : '20 pierres, 6 bûches', detail: pret ? 'Ta caravane a apporté tout ce qu’il faut.' : 'Un puits de fortune, faisable seul en deux jours et demi.', sorte: 'proposee', dit: () => DITS.puits, ordre: creuserPuitsDeFortune });
+
+/** Une cruche, ou le tonnelet de la caravane (`caravane`) : ce qu'il y reste, et le remplir. */
+export function lignesReserveDeau(etat: EtatJeu, id: string): LigneFiche[] {
+  const c = lireSoif(etat)?.reserves.find((x) => x.id === id);
+  if (!c) return [];
+  const tonnelet = id === 'caravane';
+  const cle = `d:soif/cruche/${id}`;
+  const remplir = { id: 'remplir-eau', nom: tonnelet ? 'Remplir le tonnelet' : 'Remplir la cruche', bouton: 'Remplir', detail: 'Il va à l’eau, puis il revient la verser.' };
+  return [
+    { id: 'reste-eau', nom: tonnelet ? 'Le tonnelet d’eau' : 'Eau à boire', bouton: '', sorte: 'etat', avancement: c.gorgees / c.plein, court: sur(c.gorgees, c.plein), detail: `Il reste ${entier(c.gorgees)} gorgée${entier(c.gorgees) > 1 ? 's' : ''} sur ${c.plein}. Une gorgée suffit à une personne pour la journée.` },
+    etat.simulation!.personnes.find((p) => p.id === ID_JOUEUR)?.ordres.some((o) => o.cle === cle) ? { ...remplir, bouton: 'Arrêter', sorte: 'demandee', detail: 'Il s’en charge.', ordre: (e) => annulerOrdres(e, ID_JOUEUR) }
+      : { ...essayer(etat, remplir, 'Ton personnage va chercher de l’eau.', (e) => remplirCruche(e, id)), ...(c.enRoute && { petit: 'quelqu’un est en route' }) },
+  ];
+}
+/** La cruche posée chez soi. */
+export function ficheCruche(etat: EtatJeu, id: string, nom: string): Fiche | null {
+  const v = lireSoif(etat);
+  const lignes = lignesReserveDeau(etat, id);
+  return v && lignes.length ? { titre: nom, infos: [{ texte: 'En tout, de l’eau pour', etat: joursDits(v.jours) }], lignes } : null;
+}
+/** L'équipement du puits et le tonnelet, dans la caravane. */
+export function infosEauCaravane(etat: EtatJeu): InfoFiche[] {
+  const v = lireSoif(etat);
+  const t = v?.reserves.find((x) => x.id === 'caravane');
+  const q = v?.equipement;
+  return [
+    ...(t ? [{ texte: 'Tonnelet d’eau', etat: `${sur(t.gorgees, t.plein)} gorgées` }] : []),
+    ...(q ? [{ texte: q.objets.map((o) => o.nom).join(' et ').replace(/ et (.)/, (_, c: string) => ` et ${c.toLowerCase()}`), etat: 'Pour un puits' }] : []),
+  ];
+}
+export const lignesPuitsCaravane = (etat: EtatJeu): LigneFiche[] => { const v = lireSoif(etat); return v?.equipement && !v.puits ? [lignePuits(v.equipement.pret)] : []; };
+/** Au puits, à la fontaine : boire, remplir son outre, arroser le champ qui a le plus soif. */
+export function lignesAuPuits(etat: EtatJeu, type: string): LigneFiche[] {
+  if (!etat.simulation?.soif || !EAU.puits.includes(type)) return [];
+  const c = champs(etat).filter((x) => (x.soif ?? 0) > 0.15).sort((a, b) => (b.soif ?? 0) - (a.soif ?? 0))[0];
+  const arroser = c && proposer(etat, { id: 'arroser', nom: 'Arroser un champ', bouton: 'Arroser', detail: `Le champ ${deLa(c.nom)}.` }, { genre: 'arroser', parcelleId: c.id });
+  return [...ligneBoire(etat, ID_JOUEUR, 'Boire'), ...lignesOutre(etat, ID_JOUEUR).filter((l) => l.id === 'remplir-outre'), ...(arroser && arroser.sorte !== 'refusee' ? [arroser] : [])];
+}
+
+type Remede = NonNullable<Alerte['remede']>;
+const DITS: Readonly<Record<Remede['genre'], string>> = { boire: 'C’est dit : boire d’abord.', puits: 'Le puits de fortune est tracé, tout près de chez toi.', annuler_puits: 'Le puits est annulé.', cruche: 'La cruche est commandée : ton personnage va la faire.', outre: 'Ton personnage coud une outre.' };
+/** Ce que fait le bouton d'une alerte de la soif. */
+export function remedier(etat: EtatJeu, r: Remede): Rendu {
+  switch (r.genre) {
+    case 'boire': return boireMaintenant(etat, r.personneId ?? ID_JOUEUR);
+    case 'puits': return creuserPuitsDeFortune(etat);
+    case 'annuler_puits': return annulerPuits(etat);
+    case 'cruche': return faireCruche(etat);
+    case 'outre': return faireOutre(etat, r.personneId ?? ID_JOUEUR);
+  }
+}
+export const ditRemede = (r: Remede): string => DITS[r.genre];
+const GRAVITE = { grave: 0, attention: 1, info: 2 } as const;
+/** Chaque alerte de la soif avec son bouton, la plus grave d'abord. Sans remède, « Voir » mène à l'eau. */
+export function offresSoif(etat: EtatJeu): Offre[] {
+  return [...alertesDeSoif(etat)].sort((a, b) => GRAVITE[a.niveau] - GRAVITE[b.niveau]).flatMap((a): Offre[] => {
+    const { remede } = a;
+    const commun = { cle: a.id, texte: a.phrase, soif: true as const, ...(a.ou && { ou: a.ou }) };
+    if (remede) return [{ ...commun, bouton: remede.nom, dit: DITS[remede.genre], ordre: (e) => remedier(e, remede), ...(remede.genre === 'annuler_puits' && { refus: 'Laisser faire' }) }];
+    return a.id === 'soif_nouvelle' && a.ou ? [{ ...commun, bouton: 'Voir l’eau', refus: 'Compris' }] : [];
+  });
+}
+
 // ───────────────────────────── Ce que l'on propose d'un toucher ─────────────────────────────
 
 /** Une annonce avec son bouton. Sans `ordre`, « Voir » mène à l'endroit. */
@@ -130,11 +263,15 @@ export interface Offre {
   /** On le montre, grisé : la phrase dit ce qui manque. */
   impossible?: true;
   ou?: { x: number; y: number };
+  /** Une annonce de la soif : une lettre passe toujours avant elle. */
+  soif?: true;
+  /** Le mot de l'autre bouton ; sinon « Plus tard ». */
+  refus?: string;
 }
 /** Il fait sec et un champ a soif ; des vivres s'abîment par terre. */
 export function offresVivres(etat: EtatJeu): Offre[] {
   const s = secheresse(etat);
-  const liste: Offre[] = [];
+  const liste: Offre[] = offresSoif(etat);
   if (s?.enCours && s.champs.length) {
     const c = s.champs.find((x) => x.eau && ordonner(etat, ID_JOUEUR, { genre: 'arroser', parcelleId: x.parcelleId }).ok);
     const deja = etat.simulation?.personnes.find((p) => p.id === ID_JOUEUR)?.ordres.some((o) => o.cle?.startsWith('w:'));

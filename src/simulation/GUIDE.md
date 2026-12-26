@@ -754,6 +754,17 @@ Rien à allumer : `effets.ts` lit le champ `effets` de chaque fiche. Un meuble a
 - Arroser : au puits, à la fontaine ou à la rive, 80 m au plus ; une charge de seaux pour 50 m², un champ arrosé tient deux jours. Le joueur n'arrose que sur ordre ; ses gens y pensent d'eux-mêmes.
 - Plus tard : verger et vigne, rigoles, citernes, bière et moulin.
 
+## Les sentiers dans l'herbe
+
+`activerSentiers(etat)`, éteint par défaut. Seuls les gens tracent (ni bête, ni charrette, ni qui les mène, ni le marchand), sur l'herbe à nu de la plaine et des coteaux.
+- On compte les passages par case de 1 m, le jour (`jour`) ; à 3 h, une seule fois, ils passent dans `cases`, qui perdent 7 % par nuit. Seuils : 6, 20, 45 passages ; 50 au plus. Délaissé, un sentier se referme en 30 jours au plus.
+- Marche : 0,97, 0,92, 0,85 fois l'herbe. La grille ne se refait que la nuit, et seulement les carrés où un état a changé.
+- Moteur : `sentiersHerbe(etat)` rend des lignes prêtes à peindre (`{ graine, chemin, passages }`, le même objet jusqu'à la nuit suivante) et `herbeANu(etat)` dit où l'herbe est à nu. Le moteur convertit les passages lui-même (`foulureDe`).
+
+## Impôts, estime, réputation, lieux communs (pas encore branchés)
+
+Des règles pures, sans état ni sauvegarde, en attendant les familles : `impots.ts` (`leverImpots`, `joursAvantDeMenager`, `avancerColere`, `preavis`, `bagages`), `estime.ts` (`avancerEstime`, `marquerDepart`, `avancerReputation`, `attraitsDe`), `communs.ts` (`tracerZone`, `lieuxCommuns`, `deService`, `avancerCommun`). Réglages dans `donnees/`.
+
 ## Ranger les récoltes et les plats
 
 Même réglage, `activerCultures`. À ne pas confondre avec `ranges` (`mobilier.ts`), où l'on range les MEUBLES eux-mêmes : les deux s'entendent, un meuble qu'on range pose à terre ce qu'il gardait.

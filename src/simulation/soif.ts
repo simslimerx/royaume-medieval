@@ -25,7 +25,7 @@ import { ouPrendre, prelever, recetteTenue } from './peche';
 import { logementDe } from './roche';
 import type { EtatSoif } from './soif-etat';
 import { abordStock, poserASol, prendre, stockDe } from './stocks';
-import { PAS_ENTENDU, type ResultatTache, commander } from './taches';
+import { attendsLaFin, pasEntendu, type ResultatTache, commander } from './taches';
 import { eauLaPlusProche } from './terre';
 import { type Travail, estInaccessible } from './travaux';
 
@@ -433,12 +433,12 @@ function passerDevant(m: Monde, personneId: string, cle: (p: Personne) => string
   if (p.statut === 'libre') return { raison: `${p.nom} n’est pas à ton service et mène sa propre vie.` };
   const c = cle(p);
   if (typeof c !== 'string') return c;
-  if (p.ordres.length >= ORDRES_MAX) return { raison: 'Cela fait déjà beaucoup d’ordres : attends qu’il en finisse.' };
+  if (p.ordres.length >= ORDRES_MAX) return { raison: attendsLaFin(p) };
   const transmis = entend(m, p, ID_JOUEUR);
   const ordre: Ordre = { id: nouvelId(m, 'ordre'), donnePar: ID_JOUEUR, transmis, presse: true, genre: 'travailler', cle: c };
   const { refus: _refus, ...reste } = p;
   remplacer(m.sim.personnes, { ...reste, ordres: [ordre, ...p.ordres.filter((o) => o.cle !== c)], ...(transmis && p.activite.halte && { activite: OISIF }) });
-  return transmis ? undefined : { avis: PAS_ENTENDU };
+  return transmis ? undefined : { avis: pasEntendu(p) };
 }
 /** « Boire » : il va à l'eau la plus proche, puis reprend ses ordres. */
 export const boireMaintenant = (recu: EtatJeu, personneId: string = ID_JOUEUR): ResultatTache =>

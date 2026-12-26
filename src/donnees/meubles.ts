@@ -23,6 +23,8 @@ export interface FicheMeuble {
   modeles: readonly string[];
   /** Se pose le dos (bord y négatif) contre un mur. */
   contreMur: boolean;
+  /** Rien d'autre de tel ne se pose dessus ni dessous : on s'en sert debout, tout près. */
+  seul?: true;
   /** Éclaire la nuit. */
   lumiere: boolean;
   /** Puissance de la lumière ; présent si et seulement si `lumiere`. La clarté d'une pièce est la somme de ses sources. */
@@ -194,8 +196,8 @@ const FICHES = {
   crochets_cheminee: { nom: 'Crochets de cheminée', categorie: 'reserve', niveau: 3, finition: 'huile', l: 1.4, h: 0.45, hauteur: 2, modeles: ['Barre de bois', 'Tringle de fer'], contreMur: true, suspendu: true, capacite: { quantite: 12, ressources: ['viande', 'poisson_fume'] } },
   cave_voutee: { nom: 'Cave voûtée', categorie: 'reserve', niveau: 5, finition: 'cire', l: 2.0, h: 1.4, hauteur: 0.2, modeles: ['Trappe à droite, pierre blonde', 'Trappe à gauche, voûte de brique'], contreMur: true, capacite: { quantite: 100, ressources: ['legumes', 'legumes_serre', 'fruits', 'lait', 'fromage', 'biere', 'vin', 'viande', 'poisson', 'poisson_fume', 'miel'] } },
   // Les minéraux : le minerai et le charbon sont dehors (`mobilier.ts`). Cachés tant que les fours sont éteints.
-  ratelier_barres: { nom: 'Râtelier à barres', categorie: 'decor', niveau: 2, l: 1.6, h: 0.5, hauteur: 1.3, modeles: ['Six casiers de planches', 'Montants ferrés'], finitionVisible: false, capacite: { quantite: 60, ressources: ['fer', 'cuivre', 'etain', 'plomb', 'bronze', 'acier'] }, utilite: 'Garde soixante barres, chaque métal dans son casier.' },
-  ecrin_gemmes: { nom: 'Écrin à gemmes', categorie: 'decor', niveau: 7, finition: 'marquete', l: 0.6, h: 0.4, hauteur: 0.3, modeles: ['Velours rouge', 'Velours bleu'], finitionVisible: false, capacite: { quantite: 40, ressources: ['lapis_brut', 'emeraude_brute', 'diamant_brut', 'lapis_lazuli', 'emeraude', 'diamant', 'or', 'argent'] }, utilite: 'Garde quarante pierres fines, brutes ou taillées, avec un peu d’or et d’argent.' },
+  ratelier_barres: { nom: 'Râtelier à barres', categorie: 'decor', niveau: 2, l: 1.6, h: 0.5, hauteur: 1.3, modeles: ['Six casiers de planches', 'Montants ferrés'], finitionVisible: false, seul: true, capacite: { quantite: 60, ressources: ['fer', 'cuivre', 'etain', 'plomb', 'bronze', 'acier'] }, utilite: 'Garde soixante barres, chaque métal dans son casier.' },
+  ecrin_gemmes: { nom: 'Écrin à gemmes', categorie: 'decor', niveau: 7, finition: 'marquete', l: 0.6, h: 0.4, hauteur: 0.3, modeles: ['Velours rouge', 'Velours bleu'], finitionVisible: false, seul: true, capacite: { quantite: 40, ressources: ['lapis_brut', 'emeraude_brute', 'diamant_brut', 'lapis_lazuli', 'emeraude', 'diamant', 'or', 'argent'] }, utilite: 'Garde quarante pierres fines, brutes ou taillées, avec un peu d’or et d’argent.' },
   // Plans de travail : dos au mur, bords droits, pour s'aligner et former une cuisine. Nombre de postes proposé.
   billot: { nom: 'Billot de cuisine', categorie: 'preparation', niveau: 1, l: PROFONDEUR_PLAN, h: PROFONDEUR_PLAN, hauteur: 0.9, modeles: ['Tronc scié', 'Bloc de bois debout'], contreMur: true, finitionVisible: false, usage: { postes: 1 } },
   table_cuisine: { nom: 'Table de cuisine', categorie: 'preparation', niveau: 2, finition: 'huile', l: 1.2, h: PROFONDEUR_PLAN, hauteur: 0.9, modeles: ['Légumes et torchon', 'Pain et oignons'], contreMur: true, usage: { postes: 1 } },

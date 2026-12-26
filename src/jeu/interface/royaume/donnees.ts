@@ -1,6 +1,7 @@
 import { type FileJoueur, lireFile } from '../file';
 import { listerRessources } from '../../../catalogue/ressources';
 import { ficheExterieur } from '../../../donnees/exterieur';
+import { ficheMobilier } from '../../../donnees/mobilier';
 import { MEUBLES } from '../../../donnees/meubles';
 import { METIERS } from '../../../donnees/metiers';
 import { type IdRessource, RESSOURCES } from '../../../donnees/ressources';
@@ -8,7 +9,7 @@ import { nombre, quantiteEnClair } from '../../../economie';
 import { estHalle, jourDe } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
 import type { Personne as Apparence } from '../../../rendu/personnages';
-import { type Alerte, type AReparer, type Filon, attelage, deblais, filons, terrassements, type VueOutils, type VuePeche, type VueToit, aReparer, etatToit, outils, peche, type LieuReserves, type NiveauAlerte, type SePerd, culturesActives, ordonner, reserves as lieuxDeReserve, seGate, type VueChantier, type VueStock, ABRIS, ID_JOUEUR, TRAVAUX, alertes, besoinsActifs, champs, chantiers, devisChantier, disponible, estCouverte, estFait, gens, inventaire, joursDeNourriture, lettres, manqueEnTout, pieces, recolteActive, stocks, tachesMarquees } from '../lectures';
+import { type VueFilon, type VuePierre, lireEtages, lireFours, type Alerte, type AReparer, type Filon, attelage, deblais, filons, terrassements, type VueOutils, type VuePeche, type VueToit, aReparer, etatToit, outils, peche, type LieuReserves, type NiveauAlerte, type SePerd, culturesActives, ordonner, reserves as lieuxDeReserve, seGate, type VueChantier, type VueStock, ABRIS, ID_JOUEUR, TRAVAUX, alertes, besoinsActifs, champs, chantiers, devisChantier, disponible, estCouverte, estFait, gens, inventaire, joursDeNourriture, lettres, manqueEnTout, pieces, recolteActive, stocks, tachesMarquees } from '../lectures';
 import type { EtatJeu } from '../../contrat';
 import { phaseDuChamp } from '../fiches';
 import { deLa } from '../vivres';
@@ -180,6 +181,8 @@ export interface VueRoyaume {
   betes: { id: string; nom: string; phrase: string; refus?: string; part: number; ou: Vec }[];
   filons: readonly Filon[];
   terreDeCote: number;
+  /** Rangements, pierres et filons du chapitre 4 ; null tant que ni les fours ni les étages ne sont branchés. */
+  mineraux: VueMineraux | null;
   garde: { lieux: readonly LieuReserves[]; perd: readonly SePerd[]; ranger: boolean } | null;
   rangements: Rangement[];
   courrier: LettreRecue[];
@@ -193,13 +196,46 @@ const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 const cran = (x: number): number => Math.round(Math.max(0, Math.min(1, x)) * 20) / 20;
 const lignes = (c: Readonly<Partial<Record<IdRessource, number>>>): LigneStock[] => contenu(c).map(([id, q]) => ({ id, nom: RESSOURCES[id].nom, quantite: entier(q) })).filter((l) => l.quantite > 0).sort((a, b) => b.quantite - a.quantite || a.nom.localeCompare(b.nom, 'fr'));
 
+/** Minerais et pierres bruts, charbon de bois : ils n'existent qu'avec les fours ou les étages de la mine. */
+export const MINERAUX_NEUFS: ReadonlySet<IdRessource> = new Set<IdRessource>(['minerai_fer', 'minerai_cuivre', 'minerai_etain', 'minerai_plomb', 'minerai_argent', 'minerai_or', 'lapis_brut', 'emeraude_brute', 'diamant_brut', 'charbon_bois']);
+/** Les quatre rangements des minéraux, du plus grossier au plus fin. */
+const RANGEMENTS_MINERAUX = ['parc_minerai', 'appentis_charbon', 'ratelier_barres', 'ecrin_gemmes'] as const;
+export interface VueMineraux {
+  /** Ceux qui sont bâtis, et ce qu'ils gardent, sorte par sorte. */
+  rangements: (Rangement & { stockId: string })[];
+  /** Les pierres fines que l'on peut tailler, ou que l'on fait tailler. */
+  pierres: readonly VuePierre[];
+  /** Les filons ouverts dans la mine, étage par étage. */
+  etages: { n: number; filons: readonly VueFilon[] }[];
+  /** Ce que garde chacun des quatre, bâti ou non. */
+  places: { type: string; nom: string; ou: string; place: number; ressources: IdRessource[] }[];
+}
+function minerauxDe(etat: EtatJeu): VueMineraux | null {
+  const [fours, mine] = [lireFours(etat), lireEtages(etat)];
+  if (!fours && !mine) return null;
+  const types = new Map([...etat.exterieurs, ...etat.meubles].map((x) => [x.id, x.type]));
+  const siens = stocks(etat);
+  return {
+    rangements: RANGEMENTS_MINERAUX.flatMap((t) => siens.filter((x) => x.objetId !== undefined && types.get(x.objetId) === t)
+      .map((x) => ({ id: x.objetId!, stockId: x.id, nom: nomDe(etat, x.objetId!), ou: { x: x.x, y: x.y }, occupe: entier(x.occupe), contenu: lignes(x.contenu), ...(x.capacite !== undefined && { capacite: x.capacite }) }))),
+    pierres: fours?.pierres ?? [],
+    etages: (mine?.etages ?? []).filter((e) => e.filons.length).map((e) => ({ n: e.n, filons: e.filons })),
+    // Ils se bâtissent avec les fours : avant, on n'en parle pas.
+    places: fours ? RANGEMENTS_MINERAUX.flatMap((type) => {
+      const f = MEUBLES[type] ?? ficheMobilier(type);
+      const c = f && 'capacite' in f ? f.capacite : undefined;
+      return f && c && 'ressources' in c ? [{ type, nom: f.nom, ou: MEUBLES[type] ? 'dans une maison' : 'dehors', place: c.quantite, ressources: [...c.ressources] }] : [];
+    }) : [],
+  };
+}
+
 /**
- * Les réserves par rubrique. `tout` : celles que l'on n'a pas aussi, à zéro, avec d'où elles viennent ; `listerRessources` n'a que ce que le
+ * Les réserves par rubrique. `mineraux` : ceux du chapitre 4 aussi. `tout` : celles que l'on n'a pas aussi, à zéro, avec d'où elles viennent ; `listerRessources` n'a que ce que le
  * joueur peut connaître (le mithril et la runite n'y sont pas).
  */
-export function parRubrique(reserves: readonly LigneStock[], tout: boolean): { titre: string; lignes: LigneStock[] }[] {
+export function parRubrique(reserves: readonly LigneStock[], tout: boolean, mineraux = false): { titre: string; lignes: LigneStock[] }[] {
   const la = new Map(reserves.map((l) => [l.id, l]));
-  return listerRessources((id) => la.has(id)).map((g) => ({ titre: g.titre, lignes: g.entrees.flatMap((r): LigneStock[] => {
+  return listerRessources((id) => la.has(id) || (mineraux && MINERAUX_NEUFS.has(id))).map((g) => ({ titre: g.titre, lignes: g.entrees.flatMap((r): LigneStock[] => {
     const l = la.get(r.id);
     if (l) return [l];
     const dou = [r.origine, r.metier].filter(Boolean).join(' · ');
@@ -372,7 +408,11 @@ export function lireRoyaume(etat: EtatJeu): VueRoyaume | null {
   }
   const sansLit = habitants.length - couchages;
   // Quand quelqu'un dort mal, la simulation le dit déjà.
-  if (vit && sansLit > 0 && !prevenir.some((a) => a.id.startsWith('lit:'))) manques.push({ id: 'lits', niveau: 'attention', phrase: `Il manque ${pluriel(sansLit, 'lit')} : bâtis une maison et pose un lit dedans.` });
+  if (vit && sansLit > 0 && !prevenir.some((a) => a.id.startsWith('lit:'))) {
+    // Un lit posé, que ton personnage n'a pas encore installé, ne manque plus : il attend son tour.
+    const poses = etat.meubles.filter((m) => m.maisonId !== undefined && estLit(m.type) && !estFait(etat, m.id)).length;
+    manques.push({ id: 'lits', niveau: 'attention', phrase: poses < sansLit ? `Il manque ${pluriel(sansLit - poses, 'lit')} : bâtis une maison et pose un lit dedans.` : poses > 1 ? 'Tes lits sont posés : ils seront installés bientôt.' : 'Ton lit est posé : il sera installé bientôt.' });
+  }
 
   // Ce que l'on a, où c'est, et ce qu'un chantier réclame : une ressource jamais vue ni demandée ne se montre pas.
   const la = lignes(inventaire(etat));
@@ -385,7 +425,7 @@ export function lireRoyaume(etat: EtatJeu): VueRoyaume | null {
   return {
     vit, habitants, file: lireFile(etat), passants: tous.filter((g) => g.statut === 'libre').map((g) => ({ id: g.id, nom: g.nom, phrase: g.phrase, ...((g.venue === 'aller' || g.venue === 'attendre') && { candidat: true as const }) })), couchages,
     nourriture: joursDeNourriture(etat), faim: prevenir.some((a) => a.id === 'nourriture'), pieces: entier(pieces(etat)),
-    outils: outils(etat), peche: peche(etat), betes: betesDe(etat), filons: filons(etat), terreDeCote: deblais(etat),
+    outils: outils(etat), peche: peche(etat), betes: betesDe(etat), filons: filons(etat), terreDeCote: deblais(etat), mineraux: minerauxDe(etat),
     garde: culturesActives(etat) ? { lieux: lieuxDeReserve(etat), perd: seGate(etat), ranger: ordonner(etat, ID_JOUEUR, { genre: 'ranger' }).ok } : null,
     manques, aSavoir: dites.filter((a) => a.niveau === 'info'), reserves,
     rangements: rangees,

@@ -14,14 +14,14 @@ import { PHRASES_MOTIF } from './chemin';
 import { JOURS_ANNEE, JOURS_SAISON } from '../carte/contrat';
 import { MEUBLES } from '../donnees/meubles';
 import { quantiteEnClair } from '../economie';
-import { auMetre, manquePour, attenteDePose, faisable, obstacleDe, planchesParSciage, besoinDe, heuresPossibles, materiauxAttendus, nomMetier, phaseEntamee, ouvrerChantier, posteDeTravail, saitFaire } from './chantiers';
+import { auMetre, avoirLeMetier, manquePour, attenteDePose, faisable, obstacleDe, planchesParSciage, besoinDe, heuresPossibles, materiauxAttendus, nomMetier, phaseEntamee, ouvrerChantier, posteDeTravail, sansAbord, saitFaire } from './chantiers';
 import { alternatives } from './alternatives';
 import { tasAtteignable } from './tas';
 import { EQUIPEMENTS } from './donnees/attelage';
 import { aRamener, beteDe, ecrireAttelage } from './attelage';
 import { blocageTerre, ouvrerTerre, travailTerre, travauxTerre } from './terrassement';
 import { NOMS_SIMPLES } from './donnees/chantiers';
-import { HEURES_AVANCE, OUVRAGES, OU_TROUVER, OUTILS, SCIAGE } from './donnees/chantiers';
+import { HEURES_AVANCE, OUVRAGES, OUTILS, SCIAGE } from './donnees/chantiers';
 import type { Chantier, IdCulture, Parcelle, Consigne, GenreTravail, Personne, Priorite, Stock, Tache } from './contrat';
 import { CAPACITE_PORTAGE, FEU, FROIDEUR_FEU, HABILETE_ORDINAIRE } from './donnees/besoins';
 import { AVEC_ARTICLE } from './donnees/ressources';
@@ -46,7 +46,7 @@ import { blocageNature, deNature, ouvrerNature, travailNature } from './nature';
 import { acheverSonde, tailleEnCours, taillerPierre } from './montagne';
 import { logementDe } from './roche';
 import { blocageEtage, etageDuChantier, ouvrerEtage, travailEtage, travauxEtages } from './etages';
-import { blocageFour, ouvrerFour, travailFour, travauxFours } from './fours';
+import { blocageFour, ouTrouver, ouvrerFour, travailFour, travauxFours } from './fours';
 import { blocageSoif, ouvrerSoif, travailSoif, travauxSoif } from './soif';
 import { feuAEteindre } from './usure';
 
@@ -505,16 +505,20 @@ export function userOutil(m: Monde, sorte: 'fer' | 'fortune', heures: number): v
   noter(m, 'use', 'outils', 1);
 }
 
-/** Ce que l'on peut vraiment obtenir à la place, pour ce chantier. */
-function plutot(m: Monde, id: string): string {
+/** Ce que l'on peut vraiment obtenir à la place, pour ce chantier ; sinon, comment avoir le métier. */
+function plutot(m: Monde, id: string, metier: IdMetier): string {
   const c = m.sim.chantiers.find((x) => x.id === id);
   const nom = c?.genre === 'maison' ? alternatives(m.etat, id).find((x) => x.bloque)?.poste : undefined;
   const autre = nom ? NOMS_SIMPLES[nom] : c?.genre === 'meuble' && c.type ? faisable(m.etat, { genre: 'meuble', type: c.type }).alternative?.nom : undefined;
-  return autre ? `choisis plutôt ${autre}` : 'choisis un modèle plus simple';
+  return autre ? `seul, choisis plutôt ${autre}` : avoirLeMetier(m.etat, metier);
 }
 /** Pourquoi un travail n'avance pas : une phrase pour le joueur, ou null s'il peut se faire. `sauf` : la personne qui demande. */
 export function raisonBlocage(m: Monde, t: Travail, sauf?: string): string | null {
   if (m.sim.importances[t.genre] === 0) return `« ${TRAVAUX[t.genre].nom} » est arrêté : remonte son importance.`;
+  // Un ouvrage que personne ne peut approcher : on dit comment en sortir, et chacun fait autre chose en attendant.
+  const chantier = t.cle[0] === 'c' || t.cle[0] === 'a' ? m.sim.chantiers.find((x) => x.id === t.cle.slice(2)) : undefined;
+  const serre = chantier && sansAbord(m.etat, chantier);
+  if (serre) return serre;
   if (estInaccessible(m, t.cle)) return PHRASES_MOTIF[m.sim.motifs?.[t.cle] ?? 'murs'];
   if (deNature(t)) return blocageNature(m, m.sim.taches.find((x) => `t:${x.id}` === t.cle));
   if (m.sim.outils) {
@@ -538,7 +542,7 @@ export function raisonBlocage(m: Monde, t: Travail, sauf?: string): string | nul
     if (attente) return attente;
     // Inutile d'apporter ce que personne ne saura employer.
     const qui = m.sim.personnes.filter((p) => p.statut !== 'libre' && (t.genre === 'apporter_materiaux' || sauf === undefined || p.id === sauf));
-    if (t.metier && !qui.some((p) => saitFaire(p, { metier: t.metier!, niveau: t.niveau! }))) return m.sim.chantiers.some((c) => c.id === t.cle.slice(2) && c.genre === 'roche') ? `Tu as touché un filon qui demande le métier : il faut un ${nomMetier(t.metier, t.niveau)}.` : `Il faut un ${nomMetier(t.metier)} pour cet ouvrage : seul, ${plutot(m, t.cle.slice(2))}.`;
+    if (t.metier && !qui.some((p) => saitFaire(p, { metier: t.metier!, niveau: t.niveau! }))) return m.sim.chantiers.some((c) => c.id === t.cle.slice(2) && c.genre === 'roche') ? `Tu as touché un filon qui demande le métier : il faut un ${nomMetier(t.metier, t.niveau)}.` : `Il faut un ${nomMetier(t.metier)} pour cet ouvrage : ${plutot(m, t.cle.slice(2), t.metier)}.`;
     if (t.genre === 'poser') return null;
   }
   if (t.genre === 'forger') return blocageLegende(m, sauf);
@@ -558,7 +562,7 @@ export function raisonBlocage(m: Monde, t: Travail, sauf?: string): string | nul
         const obstacle = obstacleDe(m.etat, besoinDe(m.etat, c)!);
         if (!obstacle) return c.priorite < 3 && feuDAbord(m) ? `Le bois qui reste est gardé pour ton feu : abats un arbre${ou}.` : `Il manque ${quantiteEnClair(r, Math.max(1, n ?? 1))} pour ce chantier : il les scie lui-même, ${planchesParSciage(m.sim)} dans deux bûches. Abats un arbre${ou}.`;
       }
-      return `Il manque ${n ? quantiteEnClair(r, n) : AVEC_ARTICLE[r]} pour ce chantier : ${OU_TROUVER[r] ?? 'personne ne sait encore en faire ici'}.`;
+      return `Il manque ${n ? quantiteEnClair(r, n) : AVEC_ARTICLE[r]} pour ce chantier : ${ouTrouver(m.etat, r) ?? 'personne ne sait encore en faire ici'}.`;
     }
     if (t.genre === 'garnir_feu') return 'Plus de bois pour le feu : fais abattre un arbre.';
     if (t.genre === 'apporter_graines') return grainesGardees(m, m.sim.parcelles.find((x) => x.id === t.cle.slice(2))!) > 0 && sourceDe(m, 'graines_plants', t) ? `Tes graines sont gardées pour les légumes : fais-en ramasser d’autres pour ${m.sim.cuisine ? 'le reste' : 'le blé'}.` : 'Pas assez de graines pour semer : fais-en ramasser.';

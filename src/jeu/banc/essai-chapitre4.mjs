@@ -19,7 +19,7 @@ if (!dossier) {
 }
 const racine = resolve(import.meta.dirname, '../../..');
 const d = mkdtempSync(join(tmpdir(), 'essai-sim-'));
-writeFileSync(join(d, 'entree.ts'), `import { brancherCarte } from '${racine}/src/modele'; import { climatPour, generateur } from '${racine}/src/carte'; import { SOLS } from '${racine}/src/carte/contrat'; import * as sim from '${racine}/src/simulation'; import * as modele from '${racine}/src/modele'; import { nouvellePersonne } from '${racine}/src/simulation/gens'; brancherCarte(generateur, climatPour); Object.assign(window, { SOLS, sim, modele, nouvellePersonne });`);
+writeFileSync(join(d, 'entree.ts'), `import { brancherCarte } from '${racine}/src/modele'; import { climatPour, generateur } from '${racine}/src/carte'; import { SOLS } from '${racine}/src/carte/contrat'; import * as sim from '${racine}/src/simulation'; import * as modele from '${racine}/src/modele'; import { nouvellePersonne } from '${racine}/src/simulation/gens'; import { menage } from '${racine}/tests/simulation/sentiers-outils'; brancherCarte(generateur, climatPour); Object.assign(window, { menage, SOLS, sim, modele, nouvellePersonne });`);
 await build({ configFile: false, logLevel: 'error', build: { outDir: join(d, 'sortie'), lib: { entry: join(d, 'entree.ts'), formats: ['iife'], name: 'essai', fileName: () => 'essai.js' } } });
 
 const servir = (outDir, port) => preview({ logLevel: 'error', build: { outDir }, preview: { port } });
@@ -435,6 +435,72 @@ const scenes = {
       }
       return res;
     });
+  },
+  /** Les sentiers dans l'herbe : deux semaines d'un ménage de trois, puis d'un seul ; ce qu'un sol peint en laisse ; l'hiver ; leur coût ; sans WebGL 2. */
+  async sentiers() {
+    const jouer = async (q, secours) => q.evaluate(async (secours) => {
+      const { o, sim, modele, menage, jeu: { moteur: m, session: s } } = window;
+      const res = [];
+      o.etage = undefined;
+      o.fige = null;
+      const { e: e0, maison, reserves } = menage(1, 3);
+      // Le jour compte ici : on ouvre l'état tel qu'il est, au lieu de vivre à la suite ; puis on attend que les tuiles des sentiers soient peintes.
+      const voir = async (e, ou, echelle, nom, heure = 11) => {
+        s.partie.remplacer({ ...e, horloge: { ...e.horloge, heure, vitesse: 0 } });
+        o.vue(ou.x, ou.y, echelle);
+        await o.pret();
+        for (let i = 0; i < 100 && (i < 8 || m.empreintes?.reste); i++) await o.attendre(100);
+        if (nom) await window.photographier(nom);
+      };
+      const temps = [];
+      const espionner = () => { if (!m.empreintes || Object.hasOwn(m.empreintes, 'peindre')) return; const proto = Object.getPrototypeOf(m.empreintes); m.empreintes.peindre = function (...a) { const de = performance.now(); proto.peindre.apply(this, a); temps.push(performance.now() - de); }; };
+      const vide = (e) => ({ ...e, simulation: { ...e.simulation, personnes: [{ ...e.simulation.personnes[0], x: maison.x + 14, y: maison.y - 12, chemin: [], porte: {}, activite: { genre: 'oisif', etape: 'faire' } }] } });
+      const { decouvert } = e0.carte;
+      const ouvert = (e) => ({ ...e, carte: { ...e.carte, decouvert: { ...decouvert, lignes: decouvert.lignes.map(() => [0, decouvert.largeur]) } } });
+      const allume = o.ok(sim.activerSentiers(ouvert(e0)));
+      const trois = sim.avancer(allume, 14 * 24);
+      const milieu = { x: (maison.x + reserves.x) / 2, y: (maison.y + reserves.y) / 2 };
+      const nus = { ...trois, simulation: { ...trois.simulation, sentiers: { cases: [], jour: [] } } };
+      // Combien de points du sol changent, entre la même vue avec et sans sentiers.
+      await voir(vide(nus), milieu, 22, null); await o.attendre(1200);
+      const avant = o.lire();
+      await voir(vide(trois), milieu, 22, secours ? 'sentiers-secours' : 'sentiers-trois'); await o.attendre(1500);
+      const { n, pire } = o.comparer(avant, o.lire());
+      const total = avant.length / 4;
+      res.push([n > total * 0.004 && pire > 25, `${secours ? 'sans WebGL 2, ' : ''}deux semaines à trois : ${sim.sentiersHerbe(trois).length} sentiers, ${n} points changés sur ${total}, écart ${pire}`]);
+      if (secours) return res;
+      await voir(trois, milieu, 22, 'sentiers-gens');
+      await voir(vide(trois), milieu, 44, 'sentiers-pres');
+      await voir(vide(trois), milieu, 12, 'sentiers-large');
+      const seul = sim.avancer(o.ok(sim.activerSentiers(ouvert(menage(1, 1).e))), 14 * 24);
+      await voir(vide(seul), milieu, 22, 'sentiers-seul');
+      // Un vrai chemin peint par-dessus, de travers : le sentier s'arrête à ses bords.
+      const [gx, gy] = [Math.floor(milieu.x) * 2 - 6, Math.floor(milieu.y) * 2 - 1];
+      const peint = o.ok(modele.peindreSol(trois, Array.from({ length: 48 }, (_, i) => ({ x: gx + (i % 16), y: gy + Math.floor(i / 16) })), 'gravier'));
+      const poses = peint.simulation.ouvrages ? { ...peint, simulation: { ...peint.simulation, ouvrages: { ...peint.simulation.ouvrages, sols: peint.dallages.map((d) => ({ id: d.sol, cases: d.cases })) } } } : peint;
+      await voir(vide(poses), milieu, 44, 'sentiers-peint');
+      // Une saison après, l'herbe a repris ; le coeur de l'hiver, sous la neige.
+      const laisse = (e, n) => { let x = e; for (let i = 0; i < n; i++) x = { ...x, simulation: { ...x.simulation, sentiers: { cases: x.simulation.sentiers.cases.map((v, k) => k % 2 ? v * 0.93 : v), jour: [] } } }; return x; };
+      await voir(vide(laisse(trois, 30)), milieu, 22, 'sentiers-refermes');
+      const jours = Array.from({ length: 56 }, (_, i) => i);
+      const neige = jours.find((j) => modele.climatDe({ ...trois, horloge: { ...trois.horloge, jour: j } }).neige > 0.8);
+      if (neige !== undefined) await voir(vide({ ...trois, horloge: { ...trois.horloge, jour: neige } }), milieu, 22, 'sentiers-neige');
+      // Leur coût : la page image par image, sans, avec, sans, avec ; puis les tuiles, en changeant d'échelle.
+      const cout = async (e) => { await voir(e, milieu, 22, null); await o.attendre(2500); o.temps = []; await o.attendre(4000); const t = o.temps.sort((x, y) => x - y); o.temps = null; return { milieu: t[t.length >> 1], p95: t[Math.floor(t.length * 0.95)] }; };
+      const l = [];
+      for (const e of [nus, trois, nus, trois]) l.push(await cout(e));
+      espionner();
+      temps.length = 0;
+      for (const k of [44, 12, 22, 44]) await voir(trois, milieu, k, null);
+      const [sans, avec] = [Math.min(l[0].milieu, l[2].milieu), Math.min(l[1].milieu, l[3].milieu)];
+      res.push([avec < sans * 1.25 + 0.5, `coût : ${sans.toFixed(2)} ms par image sans, ${avec.toFixed(2)} avec (au 95e ${Math.min(l[0].p95, l[2].p95).toFixed(1)} et ${Math.min(l[1].p95, l[3].p95).toFixed(1)}) ; ${temps.length} tuile(s) peintes en changeant d'échelle, une par image, ${(temps.reduce((x, y) => x + y, 0) / Math.max(1, temps.length)).toFixed(1)} ms en moyenne, ${Math.max(0, ...temps).toFixed(1)} au plus ; ${m.empreintes.poses.length} à l'écran, ${(m.empreintes.octets / 1e6).toFixed(1)} Mo`]);
+      return res;
+    }, secours);
+    const res = await jouer(page, false);
+    const q = await ouvrir({ secours: true });
+    res.push(...await jouer(q, true));
+    await q.close();
+    return res;
   },
   /** Sans WebGL 2 : l'étage s'affiche aussi. */
   async secours() {

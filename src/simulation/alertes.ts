@@ -20,14 +20,14 @@ import { reste as reste_ } from './caravane';
 import { trouvaille } from './montagne';
 import { alertesTerre } from './terrassement';
 import { creuseDe, logementDe } from './roche';
-import { OU_TROUVER, OUTILS } from './donnees/chantiers';
+import { OUTILS } from './donnees/chantiers';
 import { quantiteEnClair } from '../economie';
 import { chantiersArretes, devisChantier, maisonConseillee, manquePour } from './chantiers';
 import { DEBUT_HIVER, provisions } from './provisions';
 import { trouverOu } from './lieux';
 import { fermeture, prochainPassage } from './commerce';
 import { MARCHAND } from './donnees/commerce';
-import { joursAvantDepart, metierDit, phrasePlainte } from './embauche';
+import { estFemme, joursAvantDepart, metierDit, phrasePlainte } from './embauche';
 import { lettres } from './visites';
 import { aDuFeu, aDuTravail, bloques, boisDeChauffage, joursDeNourriture, lire, quantiteDe } from './lecture';
 import { MINUTES_JOUR } from './monde';
@@ -41,8 +41,8 @@ import { nomCulture, nombreOutils, raisonBlocage, tousLesTravaux, travailDe } fr
 import { ID_JOUEUR } from './donnees/depart';
 import { enAttente } from './ordres';
 import { alertesRichesse } from './richesse';
-import { alertesEtages } from './etages';
-import { alertesFours } from './fours';
+import { alertesEtages, devantSaMine } from './etages';
+import { alertesFours, ouTrouver } from './fours';
 import { type RemedeSoif, alertesSoif } from './soif';
 
 /** Prévenir tôt, dire la cause, dire quoi faire (cahier des charges, section 12). Des phrases prêtes à afficher. */
@@ -151,7 +151,9 @@ export function alertes(recu: EtatJeu): Alerte[] {
   const cru = vit && !aDuFeu(etat) && ['ble', 'riz', 'farine', 'viande', 'poisson'].some((r) => quantiteDe(etat, r as 'ble') > 1);
   if (cru) dit('cuire', 'attention', feuEnProjet ? 'Tu as de quoi cuisiner, mais ton feu n’est pas encore fait. Le blé et la viande ne se mangent pas crus.' : 'Tu as de quoi cuisiner, mais pas de feu : pose un foyer. Le blé et la viande ne se mangent pas crus.', aPoser);
   const messager = m.sim.personnes.find((p) => p.visite?.etape === 'aller');
-  if (messager) dit('messager', 'info', 'Le messager du seigneur te cherche : il a une lettre pour toi.', { ou: { x: messager.x, y: messager.y } });
+  // Il ne descend pas sous la montagne : il attend en haut.
+  const auFond = m.sim.personnes.some((p) => p.id === ID_JOUEUR && devantSaMine(m, p));
+  if (messager) dit('messager', 'info', auFond ? 'Un messager t’attend à l’entrée de la mine.' : 'Le messager du seigneur te cherche : il a une lettre pour toi.', { ou: { x: messager.x, y: messager.y } });
   if (lettres(etat).some((l) => !l.lue)) dit('lettre', 'info', 'Une lettre t’attend : lis-la.');
   const repit = Math.ceil(((m.sim.grace ?? 0) - m.sim.pas) / MINUTES_JOUR);
   if (repit > 0) dit('repit', 'info', `Tu as encore ${jours(repit)} pour t’installer : d’ici là, ni la faim ni le froid ne t’affaiblissent.`);
@@ -184,7 +186,7 @@ export function alertes(recu: EtatJeu): Alerte[] {
       const ici = { ou: { x: c.x, y: c.y } };
       if (manque.length) {
         const premier = manque[0]!;
-        const comment = OU_TROUVER[premier.ressource];
+        const comment = ouTrouver(m.etat, premier.ressource);
         const ou = trouverOu(m.etat, premier.ressource);
         const reste = devisChantier(m.etat, c.id)?.jours ?? 0;
         const { l, h } = maisonConseillee(m.etat);
@@ -213,7 +215,10 @@ export function alertes(recu: EtatJeu): Alerte[] {
   if (vit && m.sim.visiteurs && prochainPassage(m.jour).dans === 1) dit('marchand', 'info', 'Le marchand passe demain : prépare ce que tu veux vendre.');
 
   // Les gens.
+  const litPose = vit && m.etat.meubles.some((f) => MEUBLES[f.type]?.categorie === 'lit' && !estFait(m.etat, f.id));
   for (const p of m.sim.personnes) {
+    // Au féminin pour une femme.
+    const e = estFemme(p) ? 'e' : '';
     const la = { personneId: p.id, ou: { x: p.x, y: p.y } };
     if (m.sim.visiteurs && p.etal?.etape === 'tenir') dit('marchand', 'info', `Le marchand est là jusqu’à ${fermeture(m, p.etal)} h : va le voir pour vendre et acheter.`, la);
     if (m.sim.visiteurs && p.venue?.etape === 'attendre') dit(`journalier:${p.id}`, 'info', `${p.nom}, ${metierDit(p).toLowerCase()}, cherche du travail : va lui parler.`, la);
@@ -224,20 +229,22 @@ export function alertes(recu: EtatJeu): Alerte[] {
     const plus = { personneId: p.id, ou: { x: p.x, y: p.y } };
     const b = p.besoins;
     if (p.refus && m.sim.pas - p.refus.pas < RAPPEL_REFUS * 60) dit(`ordre:${p.id}`, 'attention', p.refus.phrase, plus);
-    if (enAttente(p)) dit(`voix:${p.id}`, 'info', `${p.nom} n’a pas entendu ton ordre : approche-toi, ou il le recevra à son retour.`, plus);
+    if (enAttente(p)) dit(`voix:${p.id}`, 'info', `${p.nom} n’a pas entendu ton ordre : approche-toi, ou ${e ? 'elle' : 'il'} le recevra à son retour.`, plus);
     const maison = maisonOu(m, p);
-    if (maison && !aUnePorte(maison)) dit(`enferme:${p.id}`, 'grave', dire(p, 'es enfermé : perce une porte dans cette maison.', 'est enfermé : perce une porte dans cette maison.'), plus);
+    if (maison && !aUnePorte(maison)) dit(`enferme:${p.id}`, 'grave', dire(p, 'es enfermé : perce une porte dans cette maison.', `est enfermé${e} : perce une porte dans cette maison.`), plus);
     const cause = b.faim >= SANTE.bout ? 'la faim' : b.froid >= SANTE.bout ? 'le froid' : (b.soif ?? 0) >= SANTE.bout ? 'la soif' : b.sommeil >= SANTE.bout && p.activite.genre !== 'dormir' ? 'le manque de sommeil' : null;
     const sansFeu = cause === 'le froid' && !aDuFeu(etat) && logis.length > 0 && !feuEnProjet;
     const avecFoyer = sansFeu ? { ...plus, poser: { type: FOYER, nom: 'Poser un foyer', maisonId: logis[0]!.id } } : plus;
     if (p.sante <= 0.02) dit(`sante:${p.id}`, 'grave', dire(p, 'es à bout de forces et travailles très lentement.', 'est à bout de forces et travaille très lentement.') + (cause ? ` La cause : ${cause}.${sansFeu ? ' Pose un foyer dans ta maison.' : ''}` : ''), avecFoyer);
     else if (cause) dit(`sante:${p.id}`, 'grave', dire(p, `t’affaiblis. La cause : ${cause}.`, `s’affaiblit. La cause : ${cause}.`) + (sansFeu ? ' Pose un foyer dans ta maison.' : ''), avecFoyer);
-    else if (p.sante < SANTE_BASSE) dit(`sante:${p.id}`, 'attention', dire(p, 'es affaibli et travailles lentement : mange, dors dans un lit et reste au chaud, la santé revient en quelques jours.', 'est affaibli et travaille lentement : qu’il mange, dorme dans un lit et reste au chaud, la santé revient en quelques jours.'), plus);
+    else if (p.sante < SANTE_BASSE) dit(`sante:${p.id}`, 'attention', dire(p, 'es affaibli et travailles lentement : mange, dors dans un lit et reste au chaud, la santé revient en quelques jours.', `est affaibli${e} et travaille lentement : ${e ? 'qu’elle' : 'qu’il'} mange, dorme dans un lit et reste au chaud, la santé revient en quelques jours.`), plus);
     if (b.faim >= 0.5 && b.faim < SANTE.bout) dit(`faim:${p.id}`, 'attention', dire(p, 'as faim et travailles moins vite.', 'a faim et travaille moins vite.'), plus);
     if (b.froid >= 0.5 && b.froid < SANTE.bout) dit(`froid:${p.id}`, 'attention', dire(p, 'as froid : il faut un toit et un feu.', 'a froid : il faut un toit et un feu.'), plus);
     if (p.moral < 0.42) dit(`moral:${p.id}`, 'info', dire(p, 'te lasses de manger toujours la même chose : varie et cuisine.', 'se lasse de manger toujours la même chose : varie et cuisine.'), plus);
     if (p.activite.genre === 'dormir' && p.activite.etape === 'faire' && !p.activite.meubleId) {
-      dit(`lit:${p.id}`, 'info', maison ? dire(p, 'dors par terre : un lit te reposerait mieux.', 'dort par terre : un lit le reposerait mieux.') : dire(p, 'dors dehors et te reposes mal : il te faut un toit et un lit.', 'dort dehors et se repose mal : il lui faut un toit et un lit.'), plus);
+      // Un lit posé, pas encore installé : inutile d'en réclamer un autre.
+      if (litPose) dit(`lit:${p.id}`, 'info', dire(p, 'dors encore par terre. Ton lit est posé : il sera installé bientôt.', 'dort encore par terre. Ton lit est posé : il sera installé bientôt.'), plus);
+      else dit(`lit:${p.id}`, 'info', maison ? dire(p, 'dors par terre : un lit te reposerait mieux.', `dort par terre : un lit ${e ? 'la' : 'le'} reposerait mieux.`) : dire(p, 'dors dehors et te reposes mal : il te faut un toit et un lit.', 'dort dehors et se repose mal : il lui faut un toit et un lit.'), plus);
     } else if (b.sommeil >= 0.85) dit(`sommeil:${p.id}`, 'attention', dire(p, 'manques de sommeil et travailles moins vite.', 'manque de sommeil et travaille moins vite.'), plus);
   }
 

@@ -1,6 +1,6 @@
 import { bouton, h, presser } from './dom';
 import { icone } from './icones';
-import { estCouverte } from './lectures';
+import { estCouverte, lireSoif } from './lectures';
 import { type Piece, PIECES_CARAVANE, direReste, resteCaravane } from './caravane';
 import { type EtapeDebut, debuts } from './recolte';
 import type { Session } from './session';
@@ -64,6 +64,17 @@ export function creerDebuts(s: Session, faire: Record<EtapeDebut['id'] | 'tracer
     ouvert = false;
     s.version++;
   }
+  /** Le tonnelet, et de quoi creuser un puits de fortune : cela se lit, et ne se pose pas. */
+  const eau = (): HTMLElement[] => {
+    const v = lireSoif(s.partie.etat);
+    const t = v?.reserves.find((r) => r.id === 'caravane');
+    const q = v?.puits ? undefined : v?.equipement;
+    const ligne = (ic: Parameters<typeof icone>[0], n: string, nom: string): HTMLElement => h('li', '', icone(ic), h('b', '', n), h('span', '', nom));
+    return [
+      ...(t ? [ligne('goutte', `${Math.floor(t.gorgees + 1e-6)} j`, 'Eau')] : []),
+      ...(q ? [ligne('lien', String(q.objets.length), 'Corde et seau'), ...(q.pret ? [ligne('mur', String(q.materiaux.pierre ?? 0), 'Pierres'), ligne('couper', String(q.materiaux.bois ?? 0), 'Bûches')] : [])] : []),
+    ];
+  };
   let vu = '';
   return {
     panneau, pastille, replier,
@@ -79,14 +90,15 @@ export function creerDebuts(s: Session, faire: Record<EtapeDebut['id'] | 'tracer
       if (!etapes) return;
       maison.hidden = s.partie.etat.maisons.length > 0;
       const c = resteCaravane(s.partie.etat);
-      const cle = JSON.stringify([etapes, c?.reste, !!s.partie.etat.maisons.length]);
+      const cle = JSON.stringify([etapes, c?.reste, !!s.partie.etat.maisons.length, ...(s.partie.etat.simulation?.soif ? [eau().map((x) => x.textContent)] : [])]);
       if (cle === vu) return;
       vu = cle;
       premier = etapes[0]!.id === 'maison' ? 'maison' : 'abri';
       maison.textContent = premier === 'maison' ? 'Tracer la mienne' : 'Ma première maison';
       // Une fois la maison tracée, les bouts de murs qui restent n'aident plus : seules comptent les pièces à poser.
-      charge.hidden = !c || !PIECES_CARAVANE.some((p) => c.reste[p.id] > 0 && (!p.unite || !s.partie.etat.maisons.length));
-      if (c) charge.replaceChildren(h('b', '', 'Ma caravane'), h('ul', '', ...PIECES_CARAVANE.filter((p) => c.reste[p.id] > 0 && (!p.unite || !s.partie.etat.maisons.length)).map((p) => piece(p, c.reste[p.id]))));
+      const gouttes = eau();
+      charge.hidden = !gouttes.length && (!c || !PIECES_CARAVANE.some((p) => c.reste[p.id] > 0 && (!p.unite || !s.partie.etat.maisons.length)));
+      if (c || gouttes.length) charge.replaceChildren(h('b', '', 'Ma caravane'), h('ul', '', ...(c ? PIECES_CARAVANE.filter((p) => c.reste[p.id] > 0 && (!p.unite || !s.partie.etat.maisons.length)).map((p) => piece(p, c.reste[p.id])) : []), ...gouttes));
       const faits = etapes.filter((e) => e.fait).length;
       compte.textContent = `Débuts ${faits}/${etapes.length}`;
       pastille.setAttribute('aria-label', `Tes débuts : ${faits} sur ${etapes.length}. Voir ce qu’il reste à faire.`);

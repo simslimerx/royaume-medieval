@@ -1,5 +1,6 @@
 import { ROCHES, type Roche } from '../../carte/contrat';
-import { type VueEtage, type VueEtages, type VueRoche, eauxCreusees, filons, lireEtages, roche } from '../../simulation';
+import { type VueEtage, type VueEtages, type VueRoche, eauxCreusees, filons, lireEtages, roche, seuilDeMine } from '../../simulation';
+import { EBOULIS_JOURS } from '../../simulation/donnees/montagne';
 import { type FilonVu, type PuitsMine, soutenementsEtage, vueDesEaux } from '../../rendu/terrain';
 import type { Vec } from '../../rendu/contrat';
 import { carteDe } from '../../modele';
@@ -19,7 +20,7 @@ const CADENCE = 200;
 /** Jusqu'où le minerai se voit autour du mur que l'on frappe (m). */
 const RAYON_FILON = 2.1;
 /** Jours que met l'herbe à reprendre une entrée effondrée, et secondes que met sa poussière à retomber. */
-const [REPRISE, POUSSIERE] = [16, 4.8] as const;
+const [REPRISE, POUSSIERE] = [EBOULIS_JOURS, 4.8] as const;
 /** Crans de l'une et de l'autre. */
 export const CRANS_EBOULIS = { reprise: 8, poussiere: 16 } as const;
 
@@ -45,7 +46,7 @@ export class Fouille {
   vue: Fouilles | null = null;
   /** Étage que l'on regarde : 0 dehors, −1 et plus bas sous terre. Null : réglage éteint, ou personne n'en a choisi. */
   etage: number | null = null;
-  /** Entrées effondrées depuis que l'on joue : les règles, elles, ne s'en souviennent pas. */
+  /** Entrées effondrées depuis peu. Les règles s'en souviennent (`montagne.eboulis`) ; la poussière, elle, n'est que pour qui l'a vue tomber. */
   eboulis: readonly Eboulis[] = [];
   private lu: { montagne: unknown; filons: Fouilles['filons']; cle: string } = { montagne: null, filons: [], cle: '' };
   private dedans: { de: unknown; cases: Set<string> } = { de: null, cases: new Set() };
@@ -124,7 +125,10 @@ export class Fouille {
       this.totaux = new Map(s.montagne.projets.map((p) => [p.id, p.cases.length]));
       const { effondrement: e } = l.vue!;
       const revision = s.montagne.revision ?? 0;
-      if (e) this.tombante = { ou: this.bouche(etat, mine, e), revision };
+      if (e) {
+        const ou = seuilDeMine(etat, e);
+        this.tombante = { ou: { ...ou, roche: this.rocheEn(etat, ou) }, revision };
+      }
       else if (this.tombante) {
         const { ou } = this.tombante;
         if (revision > this.tombante.revision) this.tombees.push({ e: { ...ou, id: `${ou.x},${ou.y}/${revision}` }, jour: jourDe(etat), a: t, revision, pays: paysDe(etat) });
@@ -136,9 +140,13 @@ export class Fouille {
   /** Cases de chaque chantier de roche, celles déjà creusées comprises. */
   private totaux: ReadonlyMap<string, number> = new Map();
   private vieillir(etat: EtatJeu, t: number): boolean {
-    if (!this.tombees.length && !this.eboulis.length) return false;
+    const retenues = etat.simulation?.montagne?.eboulis ?? [];
+    if (!this.tombees.length && !this.eboulis.length && !retenues.length) return false;
     const [jour, pays, revision] = [jourDe(etat), paysDe(etat), etat.simulation?.montagne?.revision ?? 0];
-    const liste = this.tombees.flatMap((q): Eboulis[] => {
+    // Celles d'une partie rouverte : on ne les a pas vues tomber.
+    const relues = retenues.filter((r) => !this.tombees.some((q) => q.pays === pays && Math.abs(q.jour - r.jour) < 1 && Math.hypot(q.e.x - r.x, q.e.y - r.y) < 0.6))
+      .map((r) => ({ e: { x: r.x, y: r.y, angle: r.angle, largeur: r.largeur, roche: this.rocheEn(etat, r), id: `${r.x},${r.y}/j${r.jour.toFixed(2)}` }, jour: r.jour, a: -Infinity, revision: 0, pays }));
+    const liste = [...this.tombees, ...relues].flatMap((q): Eboulis[] => {
       const reprise = Math.floor(((jour - q.jour) / REPRISE) * CRANS_EBOULIS.reprise + 1e-6) / CRANS_EBOULIS.reprise;
       // Une autre partie, un retour en arrière, une galerie rouverte au même endroit : il n'y a plus d'éboulis.
       if (reprise < 0 || reprise >= 1 || q.pays !== pays || revision < q.revision || this.sous({ x: q.e.x - Math.cos(q.e.angle) * 0.5, y: q.e.y - Math.sin(q.e.angle) * 0.5 })) return [];
@@ -148,19 +156,10 @@ export class Fouille {
     if (!pareils) this.eboulis = liste;
     return !pareils;
   }
-  private bouche(etat: EtatJeu, mine: VueRoche, e: Vec): Omit<Eboulis, 'reprise' | 'poussiere' | 'id'> {
-    const loin = (b: Vec): number => Math.hypot(b.x - e.x - 0.5, b.y - e.y - 0.5);
-    const b = [...mine.bouches].filter((q) => q.de === 'galerie').sort((p, q) => loin(p) - loin(q))[0] ?? { x: e.x + 0.5, y: e.y + 0.5, angle: 0 };
-    const [ax, ay] = [Math.round(Math.cos(b.angle)), Math.round(Math.sin(b.angle))];
-    const c = { x: Math.floor(b.x - ax * 0.5), y: Math.floor(b.y - ay * 0.5) };
-    const dehors = (x: number, y: number): boolean => !this.sous({ x, y });
-    const ici = (k: number): boolean => this.sous({ x: c.x - ay * k, y: c.y + ax * k }) && dehors(c.x - ay * k + ax, c.y + ax * k + ay);
-    let [k0, k1] = [0, 0];
-    while (k0 > -4 && ici(k0 - 1)) k0--;
-    while (k1 < 4 && ici(k1 + 1)) k1++;
+  /** De quelle roche elle est faite : celle de la case derrière le seuil. */
+  private rocheEn(etat: EtatJeu, q: Vec & { angle: number }): Roche {
     const carte = carteDe(etat)!;
-    const m = (k0 + k1) / 2;
-    return { x: b.x - ay * m, y: b.y + ax * m, angle: b.angle, largeur: k1 - k0 + 1, roche: ROCHES[carte.varietes[c.y * carte.cote + c.x]!] ?? 'granit' };
+    return ROCHES[carte.varietes[Math.floor(q.y - Math.sin(q.angle) * 0.5) * carte.cote + Math.floor(q.x - Math.cos(q.angle) * 0.5)]!] ?? 'granit';
   }
 
   // ───────────── Un étage, prêt à peindre ─────────────

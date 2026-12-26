@@ -20,6 +20,8 @@ import { ETAPES, situer } from './etapes';
 import { placer } from '../../rendu/volume';
 import type { Affichage, EtatJeu, MeublePose } from '../contrat';
 import { garnirRatelier } from '../../rendu/outils';
+import { solFoule } from './empreintes';
+import { creerSentiersHerbe } from '../../rendu/terrain/sentiers';
 import { objetSol, solsEnAttente } from './atelier';
 import { ilotsDe } from './dallages';
 import { A_CONDUIT, repartir } from './placement';
@@ -33,7 +35,7 @@ import { coucher, peindreDormeur } from './dormeurs';
 import { graineHalte } from './halte';
 import { Vie, toitFini } from './vie';
 import { creerBornage, creerCarreau, creerHalteMarchand, creerHutte, creerMaisonEnChantier } from '../../rendu/chantiers';
-import { angleDe, poseSauvage, posesTraces } from './sujets';
+import { angleDe, poseEboulis, poseSauvage, posesTraces } from './sujets';
 
 export const ETE: Climat = { saison: 'ete', jourDeSaison: 7, annee: 1, poids: { printemps: 0, ete: 1, automne: 0, hiver: 0 }, neige: 0, gel: 0 };
 
@@ -114,6 +116,10 @@ export function sceneReference(etat: EtatJeu, opaciteToit: (maisonId: string) =>
     if (pose.sujet.genre === 'recolte') objets.push(...objetsRecolte(pose.sujet).map((o) => placer(o, pose.x, pose.y)));
     if (pose.sujet.genre === 'sauvage') objets.push(...creerExterieur(pose.sujet.type, pose.x, pose.y, pose.angle, { ...pose.sujet, echelle: pose.sujet.echelle * (pose.taille ?? 1) }));
   }
+  if (morceau && !regarde) for (const e of fouille.eboulis) {
+    const { sujet } = poseEboulis(e);
+    if (!loin(e.x, e.y, 8) && sujet.genre === 'recolte' && estDecouvert(etat, e.x, e.y)) objets.push(...objetsRecolte(sujet).map((o) => placer(o, e.x, e.y)));
+  }
   const portee = vie.caravane;
   const chariot = portee && etat.exterieurs.find((e) => e.id === portee.objetId);
   if (chariot && !loin(chariot.x, chariot.y, 6)) objets.push(...objetsCaravane(portee.charge, chariot.graine).slice(0, etat.simulation?.attelage ? 1 : 2).map((o) => placer(o, chariot.x, chariot.y, chariot.angle)));
@@ -130,10 +136,12 @@ export function sceneReference(etat: EtatJeu, opaciteToit: (maisonId: string) =>
   }
   if (morceau && etat.simulation) {
     const { climat } = morceau.options;
+    const sol = solFoule(etat);
     if (climat.neige > 0) {
       const { pistes, sentiers } = traces(etat);
       objets.splice(1, 0, creerTraces({ pistes, sentiers: sentiers.map((q) => ({ ...q, passages: tassement(q.nombre) })) }, morceau.zone, { milieu: milieuDuTerrain(morceau.carte, climat, morceau.zone, { echelle: morceau.options.echelle }) }));
     }
+    if (sol) objets.splice(1, 0, creerSentiersHerbe(sol.sentiers.map((p) => p.q), morceau.zone, { climat, herbe: sol.herbe, echelle: morceau.options.echelle }));
     const tous = gens(etat);
     const { gens: vus, fils } = lancer(coucher(etat, tous), lignesTendues(etat), 0);
     const train = attelage(etat, tous);

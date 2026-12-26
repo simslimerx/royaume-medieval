@@ -44,6 +44,8 @@ export interface MobilierPose extends Omit<ExterieurPose, 'categorie'> {
   h: number;
   /** Se fixe contre un mur : l'origine est sur le mur, l'objet avance vers y positif. */
   contreMur?: boolean;
+  /** On s'en sert debout, tout près : même petit, il ne se pose ni dans un autre objet de cette sorte, ni sans un côté libre. */
+  seul?: true;
   texteLibre?: TexteLibre;
   /** Ce que c'est, en une ou deux phrases, quand le nom ne suffit pas. Sans chiffre : ils viennent des règles. */
   notice?: string;
@@ -534,6 +536,7 @@ export const MOBILIER = {
     rayon: 1.2,
     l: 2.4,
     h: 2.4,
+    seul: true,
     hauteur: 1.4,
     modeles: [{ nom: 'Couverte de terre brune' }, { nom: 'Couverte de mottes d’herbe' }],
     notice: 'Du bois empilé, couvert de terre, qui brûle à l’étouffée pendant deux jours et devient du charbon de bois. À poser loin des toits.',
@@ -546,6 +549,7 @@ export const MOBILIER = {
     rayon: 1,
     l: 2,
     h: 2,
+    seul: true,
     hauteur: 1.5,
     modeles: [{ nom: 'Enduite de terre rouge' }, { nom: 'Enduite de terre grise' }],
     notice: 'On y cuit l’argile en briques et en tuiles, et le calcaire en chaux. À poser loin des toits.',
@@ -558,6 +562,7 @@ export const MOBILIER = {
     rayon: 0.7,
     l: 1.4,
     h: 1.4,
+    seul: true,
     hauteur: 1.3,
     modeles: [{ nom: 'Cheminée d’argile lisse' }, { nom: 'Cheminée d’argile et de pierres' }],
     notice: 'Fond le minerai de fer, de cuivre, d’étain ou de plomb en barres, lentement et avec de la perte.',
@@ -570,6 +575,7 @@ export const MOBILIER = {
     rayon: 1.1,
     l: 2.2,
     h: 1.8,
+    seul: true,
     hauteur: 1.7,
     modeles: [{ nom: 'Briques rouges' }, { nom: 'Briques brunes et pierre' }],
     notice: 'Un four de briques et son soufflet. Il fond plus vite et perd moins, et fait aussi le bronze, l’acier, l’argent et l’or. Il lui faut un fondeur.',
@@ -582,6 +588,7 @@ export const MOBILIER = {
     rayon: 0.6,
     l: 1.2,
     h: 1.2,
+    seul: true,
     hauteur: 0.6,
     modeles: [{ nom: 'Pierres sèches et perche' }, { nom: 'Pierres sèches et rondins' }],
     notice: 'Un trou étroit cerclé de pierres, que l’on creuse seul, pour avoir de l’eau loin de la rivière.',
@@ -595,6 +602,7 @@ export const MOBILIER = {
     rayon: 1.3,
     l: 2.6,
     h: 1.6,
+    seul: true,
     hauteur: 1.9,
     modeles: [{ nom: 'Toit de planches' }, { nom: 'Toit de chaume' }],
     capacite: { quantite: 120, ressources: ['charbon_bois', 'charbon'] },
@@ -608,6 +616,7 @@ export const MOBILIER = {
     rayon: 2.5,
     l: 5,
     h: 4,
+    seul: true,
     hauteur: 0.8,
     modeles: [{ nom: 'Madriers équarris' }, { nom: 'Rondins et piquets' }],
     capacite: { quantite: 300, ressources: ['minerai_fer', 'minerai_cuivre', 'minerai_etain', 'minerai_plomb', 'minerai_argent', 'minerai_or', 'lapis_brut', 'emeraude_brute', 'diamant_brut', 'charbon'] },

@@ -15,10 +15,11 @@ import { contient, projeter } from '../modele/geometrie';
 import { maisonsAutour } from '../modele/index-spatial';
 import type { Vec } from '../rendu/contrat';
 import { coince, coutEn } from './grille';
-import { type Monde, MINUTES_JOUR, changer, entrees, grille, nouvelId, noter, quantite, remplacer, saisonLe } from './monde';
+import { type Monde, MINUTES_JOUR, changer, entrees, grille, nouvelId, noter, quantite, remplacer, saisonLe, vue } from './monde';
 import { entend } from './ordres';
 import { estNourriture, poserASol, prendre, rationsDe } from './stocks';
 import { type ResultatTache, commander } from './taches';
+import { estOffert } from './richesse';
 import { rejoindreEnVisite, trouverEntree } from './visites';
 
 /** Vendre et acheter au marchand ambulant. Une vraie personne : elle entre à pied, tient son étal jusqu'au soir, et repart. */
@@ -50,6 +51,12 @@ const marchandises = (graine: number, jour: number, metal: boolean): Contenu => 
   ...(metal && Object.fromEntries(COFFRE_METAL)),
   ...Object.fromEntries(COFFRE.map(([r, q], i) => ({ r, q, rang: hacher(graine, jour, i, 41) })).sort((a, b) => a.rang - b.rang).filter(({ r }) => !metal || !COFFRE_METAL.some(([x]) => x === r)).slice(0, MARCHAND.sortes).map(({ r, q }) => [r, q])),
 });
+/** Avec les trente niveaux, il n'apporte pas un métal bien au-dessus de son client. Éteints : tout, sans y toucher. */
+const offertes = (m: Monde, c: Contenu): Contenu => {
+  if (!m.sim.richesse) return c;
+  const etat = vue(m);
+  return Object.fromEntries(entrees(c).filter(([r]) => estOffert(etat, `matiere/${r}`).permis));
+};
 
 // ───────────── Sa journée ─────────────
 
@@ -65,7 +72,7 @@ export function envoyerMarchand(m: Monde): void {
   m.sim.personnes.push({
     id: nouvelId(m, 'marchand'), nom: MARCHAND.nom, statut: 'libre', vocation: 'copiste', ordres: [], consignes: [], autonome: false, x: entree.x, y: entree.y, metiers: {}, porte: {},
     besoins: { faim: 0, sommeil: 0, froid: 0, repos: 0 }, moral: 1, regime: [], sante: 1, activite: { genre: 'oisif', etape: 'faire' }, chemin: [],
-    etal: { etape: 'aller', sortie: entree, depuis: m.sim.pas, bourse: MARCHAND.bourse, coffre: marchandises(m.etat.carte!.graine, jour, !!m.sim.outils), achetes: {}, ...(m.sim.ranges && { meubles: meublesDuMarchand(m) }) },
+    etal: { etape: 'aller', sortie: entree, depuis: m.sim.pas, bourse: MARCHAND.bourse, coffre: offertes(m, marchandises(m.etat.carte!.graine, jour, !!m.sim.outils)), achetes: {}, ...(m.sim.ranges && { meubles: meublesDuMarchand(m) }) },
   });
 }
 /** Toute la halte tient-elle là ? Dehors, au sec, sans mur, objet, arbre, champ ni maison en projet dessous. */

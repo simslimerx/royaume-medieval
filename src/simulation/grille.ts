@@ -18,7 +18,9 @@ import type { Parcelle } from './contrat';
 import { CLOTURES_BASSES, DETOUR, GEL_PORTEUR, MARCHE } from './donnees/travaux';
 import type { Porte } from './portes';
 import { MARCHE_ROCHE } from './donnees/montagne';
+import { MARCHE_SENTIER } from './donnees/sentiers';
 import { creuseDe, creuseesA, cleRoche, estRoche, facadesDe, voisines } from './roche';
+import { type CarreFoule, carresFoules } from './sentiers-etat';
 import { coutsTerre, memeTerre, terreDe, terreEn, texteTerre } from './terre';
 import { familleDe, memePlace, plagesCouvertes, pontsEnService, solsEnService } from './troncons';
 
@@ -52,6 +54,8 @@ interface Mou {
 }
 interface Tuile {
   couts: Uint8Array;
+  /** Sentiers dans l'herbe : l'état de chaque case (0 à 3), qui allège son coût. Null : aucun sentier ici. */
+  foule: Uint8Array | null;
   murs: readonly Mur[];
   /** Clôtures basses : elles arrêtent, sauf qui n'a pas d'autre chemin. */
   bas: readonly Mur[];
@@ -235,7 +239,7 @@ export function grilleDe(etat: EtatJeu, labours?: Labours, etage?: number): Gril
   const e = d?.etat;
   if (
     d && e && d.carte === carte && e.maisons === etat.maisons && e.enceintes === etat.enceintes && e.exterieurs === etat.exterieurs && e.meubles === etat.meubles && e.traces === etat.traces && e.dallages === etat.dallages && e.ponts === etat.ponts &&
-    e.carte!.sauvages === etat.carte!.sauvages && e.simulation?.faits === etat.simulation?.faits && e.simulation?.batis === etat.simulation?.batis && e.simulation?.ouvrages === etat.simulation?.ouvrages && creuseesA(e) === creuseesA(etat) && memeTerre(e, etat) && d.labours.texte === labours.texte && d.glace === glace
+    e.carte!.sauvages === etat.carte!.sauvages && e.simulation?.faits === etat.simulation?.faits && e.simulation?.batis === etat.simulation?.batis && e.simulation?.ouvrages === etat.simulation?.ouvrages && e.simulation?.sentiers?.cases === etat.simulation?.sentiers?.cases && creuseesA(e) === creuseesA(etat) && memeTerre(e, etat) && d.labours.texte === labours.texte && d.glace === glace
   ) return d;
   const nb = Math.ceil(carte.cote / T);
   const meme = d?.carte === carte ? d : null;
@@ -456,8 +460,12 @@ function tuile(g: Grille, tx: number, ty: number): Tuile {
   if (g.etage !== undefined) return (g.tuiles[k] = tuileProfonde(g, tx, ty, g.anciennes[k]));
   const v = voisinage(g, { x0: tx * T, y0: ty * T, x1: tx * T + T, y1: ty * T + T });
   const de = dependances(g, tx, ty, v);
+  // Les sentiers viennent en dernier : la nuit où eux seuls ont changé, on garde tout le reste de la tuile.
+  const herbe = foulesDe(g, k);
+  de.push(herbe?.texte);
   const avant = g.anciennes[k];
-  const t = avant && avant.de.length === de.length && avant.de.every((x, i) => x === de[i]) ? avant : fabriquer(g, tx, ty, v, de);
+  const meme = !!avant && avant.de.length === de.length && de.every((x, i) => x === avant.de[i] || i === de.length - 1);
+  const t = !meme ? fabriquer(g, tx, ty, v, de, herbe) : avant.de[de.length - 1] === herbe?.texte ? avant : { ...avant, de, foule: foulees(g, tx, ty, v, avant.couts, herbe) };
   g.tuiles[k] = t;
   return t;
 }
@@ -466,13 +474,28 @@ function tuileProfonde(g: Grille, tx: number, ty: number, avant: Tuile | undefin
   if (avant && avant.de.length === de.length && avant.de.every((x, i) => x === de[i])) return avant;
   const couts = new Uint8Array(T * T);
   for (const c of de) couts[((c.y & 31) << 5) | (c.x & 31)] = Math.round(MARCHE_ROCHE * FIN);
-  return { couts, murs: [], bas: [], seuils: [], mous: [], pas: null, pres: null, points: new Map(), de };
+  return { couts, foule: null, murs: [], bas: [], seuils: [], mous: [], pas: null, pres: null, points: new Map(), de };
 }
 /** La tuile est-elle restée la même ? */
 export const memeTuile = (g: Grille, k: number, t: unknown): boolean => tuile(g, k % g.nb, Math.floor(k / g.nb)) === t;
 export const tuileNumero = (g: Grille, k: number): unknown => g.tuiles[k];
 
-function fabriquer(g: Grille, tx: number, ty: number, v: Voisinage, de: readonly unknown[]): Tuile {
+const foulesDe = (g: Grille, k: number): CarreFoule | undefined => {
+  const cases = g.etat.simulation?.sentiers?.cases;
+  return cases?.length ? carresFoules(cases, g.cote).get(k) : undefined;
+};
+/** Un sentier ne compte que là où l'herbe est encore à nu : ni sol peint, ni champ, ni maison bâtis depuis. */
+function foulees(g: Grille, tx: number, ty: number, v: Voisinage, couts: Uint8Array, herbe: CarreFoule | undefined): Uint8Array | null {
+  if (!herbe) return null;
+  const r = herbe.etats.slice();
+  const dedans = v.batis.flatMap((m) => contoursMonde(m));
+  for (let i = 0; i < r.length; i++) if (r[i]) {
+    const [x, y] = [tx * T + (i & 31), ty * T + (i >> 5)];
+    if (couts[i] !== COUT_SOL[g.carte.sols[y * g.cote + x]!] || dedans.some((c) => contient(c, { x: x + 0.5, y: y + 0.5 }))) r[i] = 0;
+  }
+  return r;
+}
+function fabriquer(g: Grille, tx: number, ty: number, v: Voisinage, de: readonly unknown[], herbe: CarreFoule | undefined): Tuile {
   const { etat, carte, cote } = g;
   const [x0, y0] = [tx * T, ty * T];
   const b = { x0, y0, x1: x0 + T, y1: y0 + T };
@@ -534,7 +557,8 @@ function fabriquer(g: Grille, tx: number, ty: number, v: Voisinage, de: readonly
   const bas = v.traces.filter((t) => t.basse).flatMap((t) => t.bati.murs).filter(pres2);
   const seuils = [...v.leves, ...v.traces.map((t) => t.bati)].flatMap((m) => m.seuils).filter(pres2);
   const points = new Map<number, Vec>();
-  if (!murs.length && !bas.length && !mous.length) return { couts, murs, bas, seuils, mous, pas: null, pres: null, points, de };
+  const foule = foulees(g, tx, ty, v, couts, herbe);
+  if (!murs.length && !bas.length && !mous.length) return { couts, foule, murs, bas, seuils, mous, pas: null, pres: null, points, de };
 
   // Près d'un mur ou d'un meuble, le point de passage s'en écarte.
   const pres = new Uint8Array(T * T);
@@ -566,7 +590,7 @@ function fabriquer(g: Grille, tx: number, ty: number, v: Voisinage, de: readonly
     }
     if (choix !== c) points.set(i, choix);
   });
-  return { couts, murs, bas, seuils, mous, pas: new Uint16Array(T * T), pres, points, de };
+  return { couts, foule, murs, bas, seuils, mous, pas: new Uint16Array(T * T), pres, points, de };
 }
 const ECARTS = [0, -0.2, 0.2, -0.4, 0.4] as const;
 
@@ -592,7 +616,8 @@ export function coutCase(g: Grille, x: number, y: number): number {
     t = tuile(g, x >> 5, y >> 5);
     if (g.suivi) derniereVue = k;
   }
-  return t.couts[((y & 31) << 5) | (x & 31)]! / FIN;
+  const i = ((y & 31) << 5) | (x & 31);
+  return t.foule?.[i] ? (t.couts[i]! / FIN) * MARCHE_SENTIER[t.foule[i]!]! : t.couts[i]! / FIN;
 }
 export const coutEn = (g: Grille, p: Vec): number => coutCase(g, Math.floor(p.x), Math.floor(p.y));
 export function pointCase(g: Grille, x: number, y: number): Vec {

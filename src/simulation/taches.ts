@@ -1,3 +1,4 @@
+import { estFemme } from './embauche';
 import { COTE_DEPART, JOURS_ANNEE } from '../carte/contrat';
 import type { IdRessource } from '../donnees/ressources';
 import type { EtatJeu } from '../jeu/contrat';
@@ -244,7 +245,11 @@ function traduire(m: Monde, p: Personne, d: Demande): Omit<Ordre, 'id' | 'donneP
 function liberer(m: Monde, p: Personne, garder: readonly Ordre[] = []): void {
   for (const t of m.sim.taches.filter((x) => x.pour === p.id && !garder.some((o) => o.cle === `t:${x.id}`))) remplacer(m.sim.taches, reserver(t, undefined));
 }
-export const PAS_ENTENDU = 'Il n’entend pas : approche-toi, ou il le recevra à son retour.';
+type Nomme = Pick<Personne, 'nom'>;
+/** « Il » ou « Elle », en tête de phrase. */
+const Lui = (p: Nomme): string => (estFemme(p) ? 'Elle' : 'Il');
+export const pasEntendu = (p: Nomme): string => `${Lui(p)} n’entend pas : approche-toi, ou ${Lui(p).toLowerCase()} le recevra à son retour.`;
+export const attendsLaFin = (p: Nomme): string => `Cela fait déjà beaucoup d’ordres : attends qu’${Lui(p).toLowerCase()} en finisse.`;
 const aMonService = (m: Monde, id: string): Personne | { raison: string } => {
   const p = m.sim.personnes.find((x) => x.id === id);
   return !p ? { raison: 'Cette personne n’est plus là.' } : p.statut === 'libre' ? { raison: `${p.nom} n’est pas à ton service et mène sa propre vie.` } : p;
@@ -262,7 +267,7 @@ export const ordonner = (etat: EtatJeu, personneId: string, demande: Demande, op
     const SUITE: readonly Ordre['genre'][] = ['travailler', 'porter'];
     const travail = !['aller', 'manger', 'dormir', 'prevenir'].includes(demande.genre);
     const file = options.devant ? false : options.file ?? (travail && p.ordres.some((x) => SUITE.includes(x.genre)));
-    if (file && p.ordres.length >= ORDRES_MAX) return { raison: 'Cela fait déjà beaucoup d’ordres : attends qu’il en finisse.' };
+    if (file && p.ordres.length >= ORDRES_MAX) return { raison: attendsLaFin(p) };
     const o = traduire(m, p, demande);
     if ('raison' in o) return o;
     // Déjà demandé : il le fera à son tour.
@@ -274,7 +279,7 @@ export const ordonner = (etat: EtatJeu, personneId: string, demande: Demande, op
     const garder = remplace ? (transmis ? [] : p.ordres.filter((x) => x.transmis)) : options.devant ? p.ordres.filter((x) => x.cle === undefined || x.cle !== o.cle) : file ? p.ordres : p.ordres.filter((x) => SUITE.includes(x.genre));
     if (remplace && transmis) liberer(m, p, [ordre]);
     remplacer(m.sim.personnes, { ...reste, ordres: file || remplace ? [...garder, ordre] : [ordre, ...garder], ...(transmis && p.activite.halte && { activite: OISIF }) });
-    return transmis ? undefined : { avis: PAS_ENTENDU };
+    return transmis ? undefined : { avis: pasEntendu(p) };
   });
 /** Oublie ses ordres directs. Hors de portée de voix, seuls ceux qu'il n'a pas encore entendus s'oublient. */
 export const annulerOrdres = (etat: EtatJeu, personneId: string): ResultatTache =>
@@ -287,7 +292,7 @@ export const annulerOrdres = (etat: EtatJeu, personneId: string): ResultatTache 
     // Il s'arrête là où on le voit.
     const la = entendu && p.activite.ordre !== undefined ? { ...sansEntame(sousLesYeux(etat, m, p)), activite: OISIF, chemin: [] } : p;
     remplacer(m.sim.personnes, { ...la, ordres });
-    return ordres.length ? { avis: 'Il n’entend pas : approche-toi pour lui dire d’arrêter.' } : undefined;
+    return ordres.length ? { avis: `${Lui(p)} n’entend pas : approche-toi pour lui dire d’arrêter.` } : undefined;
   });
 /**
  * Ordres permanents : la liste des travaux à faire chaque jour, du plus important au moins important, jusqu'à nouvel ordre.
@@ -306,7 +311,7 @@ export const donnerConsignes = (etat: EtatJeu, personneId: string, liste: readon
     const { consignesEnAttente: _avant, ...reste } = p;
     const entendu = entend(m, p, ID_JOUEUR);
     remplacer(m.sim.personnes, entendu ? { ...reste, consignes: liste } : { ...reste, consignesEnAttente: { donnePar: ID_JOUEUR, liste } });
-    return entendu ? undefined : { avis: PAS_ENTENDU };
+    return entendu ? undefined : { avis: pasEntendu(p) };
   });
 /** Prend-il les autres tâches désignées quand ses ordres ne lui donnent rien à faire ? */
 export const reglerAutonomie = (etat: EtatJeu, personneId: string, autonome: boolean): ResultatTache =>

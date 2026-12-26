@@ -26,7 +26,7 @@ import { PALIERS_CARTE, TUILE, choisirPalier, ecranVersMonde, grilleDe, mondeVer
 import { Chantier, PRIORITE } from './chantier';
 import { Corbeille } from './corbeille';
 import { aplatsDe } from './dallages';
-import { Empreintes } from './empreintes';
+import { Empreintes, solFoule } from './empreintes';
 import { ETAPES, type Etape, situer } from './etapes';
 import type { Bete } from './animaux';
 import { graineTexte } from '../../rendu/alea';
@@ -3339,15 +3339,17 @@ export class MoteurGl implements MoteurJeu {
     this.doubles = [];
   }
 
-  /** Pas dans la neige : leurs tuiles, puis les seuls coins de blocs où une trace a changé. */
+  /** Sentiers dans l'herbe et pas dans la neige : leurs tuiles, puis les seuls coins de blocs où une trace a changé. */
   private suivreTraces(etat: EtatJeu, t: number): void {
     const { monde, jeu } = this;
     if (!monde || !jeu || !etat.simulation || t - this.tracesA < (this.empreintes?.reste ? 30 : 120)) return;
     const { climat, cle } = monde.dominante;
-    if (climat.neige <= 0 && !this.empreintes?.poses.length) return;
+    // Sous la montagne, on ne voit pas l'herbe.
+    const sol = this.etageMontre < -1 ? null : solFoule(etat);
+    if (climat.neige <= 0 && !sol && !this.empreintes?.poses.length) return;
     this.tracesA = t;
     this.empreintes ??= new Empreintes(this.outils);
-    for (const z of this.empreintes.suivre(traces(etat), autourDesBlocs(this.zone, jeu.cote), jeu.px, monde.carte, climat, cle, t)) for (const j of [jeu, this.ancien, this.prochain, this.passe?.jeu]) j?.salir(z, false);
+    for (const z of this.empreintes.suivre(traces(etat), autourDesBlocs(this.zone, jeu.cote), jeu.px, monde.carte, climat, cle, t, sol)) for (const j of [jeu, this.ancien, this.prochain, this.passe?.jeu]) j?.salir(z, false);
   }
 
   /** Soleil du moment. `soleil` est celui des ombres à l'écran : il le rattrape par passages entiers. */

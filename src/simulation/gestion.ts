@@ -6,7 +6,7 @@ import type { Avis, GenreTravail, Consigne, Ordre, Personne, Priorite } from './
 import { ID_JOUEUR } from './donnees/depart';
 import { AVIS_MAX, CONTRAT, ZONE } from './donnees/embauche';
 import { TRAVAUX } from './donnees/travaux';
-import { type Attrait, attraitDe, couchages, embaucher, sEnAller } from './embauche';
+import { type Attrait, attraitDe, couchages, embaucher, estFemme, sEnAller } from './embauche';
 import { panneau } from './avis';
 import type { Sauvage } from '../carte/contrat';
 import { estAMoi, estBuisson } from '../modele';
@@ -20,7 +20,7 @@ import { type ResultatTache, commander } from './taches';
 
 /** Les commandes du joueur envers ses gens : engager, payer, renvoyer, et ce qu'il affiche au babillard. */
 
-const TROP_LOIN = 'Il n’entend pas : approche-toi de lui.';
+const tropLoin = (p: Personne): string => (estFemme(p) ? 'Elle n’entend pas : approche-toi d’elle.' : 'Il n’entend pas : approche-toi de lui.');
 const pres = (m: Monde, p: Personne): boolean => entend(m, p, ID_JOUEUR);
 const salaireLisible = (n: number): boolean => Number.isInteger(n) && n >= 0 && n <= CONTRAT.salaireMax;
 
@@ -38,7 +38,7 @@ export const engager = (etat: EtatJeu, personneId: string, options: { salaire?: 
     if (p.statut !== 'libre') return { raison: `${p.nom} travaille déjà pour toi.` };
     if (!p.venue || p.venue.etape === 'repartir') return { raison: `${p.nom} ne cherche pas de travail.` };
     if (!salaireLisible(salaire)) return { raison: `Propose un salaire de 0 à ${CONTRAT.salaireMax} pièces par jour.` };
-    if (!pres(m, p) && !options.aller) return { raison: TROP_LOIN };
+    if (!pres(m, p) && !options.aller) return { raison: tropLoin(p) };
     if (!pres(m, p)) {
       // Il va lui parler, et l'engage en arrivant.
       if (salaire > m.sim.pieces) return { raison: 'Tu n’as pas de quoi payer sa première journée.' };
@@ -50,7 +50,7 @@ export const engager = (etat: EtatJeu, personneId: string, options: { salaire?: 
     const faute = embaucher(m, p, salaire);
     if (faute) return { raison: faute };
     const siens = m.sim.personnes.filter((x) => x.statut !== 'libre').length;
-    return couchages(m.etat) < siens ? { avis: `${p.nom} n’a pas de lit : pose-en un sous un toit, ou une hutte, sinon il partira.` } : undefined;
+    return couchages(m.etat) < siens ? { avis: `${p.nom} n’a pas de lit : pose-en un sous un toit, ou une hutte, sinon ${estFemme(p) ? 'elle' : 'il'} partira.` } : undefined;
   });
 const aMoi = (m: Monde, id: string): Personne | { raison: string } => {
   const p = m.sim.personnes.find((x) => x.id === id);
@@ -62,7 +62,7 @@ export const reglerSalaire = (etat: EtatJeu, personneId: string, salaire: number
     const p = aMoi(m, personneId);
     if ('raison' in p) return p;
     if (!salaireLisible(salaire)) return { raison: `Propose un salaire de 0 à ${CONTRAT.salaireMax} pièces par jour.` };
-    if (!pres(m, p)) return { raison: TROP_LOIN };
+    if (!pres(m, p)) return { raison: tropLoin(p) };
     // Passer à nourri et logé n'efface pas ce qu'on lui doit : les jours en retard se paient d'abord.
     if (du(m, p) > 0 && salaire < p.contrat!.salaire) return { raison: `Paie d’abord à ${p.nom} ce que tu lui dois.` };
     return remplacer(m.sim.personnes, { ...p, contrat: { ...p.contrat!, salaire, payeJusqua: Math.max(p.contrat!.payeJusqua, p.contrat!.salaire ? 0 : m.sim.pas) } });
@@ -79,7 +79,7 @@ export const payer = (etat: EtatJeu, personneId: string, jours = 1): ResultatTac
     const p = aMoi(m, personneId);
     if ('raison' in p) return p;
     const c = p.contrat!;
-    if (!c.salaire) return { raison: `${p.nom} est nourri et logé : tu ne lui dois pas de pièces.` };
+    if (!c.salaire) return { raison: `${p.nom} est ${estFemme(p) ? 'nourrie et logée' : 'nourri et logé'} : tu ne lui dois pas de pièces.` };
     if (!(Number.isInteger(jours) && jours > 0 && jours <= 30)) return { raison: 'Choisis de un à trente jours.' };
     if (m.sim.pieces < jours * c.salaire) return { raison: `Il te manque ${Math.ceil(jours * c.salaire - m.sim.pieces)} pièces.` };
     m.sim.pieces -= jours * c.salaire;
@@ -91,11 +91,11 @@ export const renvoyer = (etat: EtatJeu, personneId: string): ResultatTache =>
   commander(etat, (m) => {
     const p = aMoi(m, personneId);
     if ('raison' in p) return p;
-    if (!pres(m, p)) return { raison: TROP_LOIN };
+    if (!pres(m, p)) return { raison: tropLoin(p) };
     const reste = du(m, p);
     if (reste > m.sim.pieces) return { raison: `Paie-lui d’abord ce que tu lui dois : ${reste} pièces.` };
     m.sim.pieces -= reste;
-    remplacer(m.sim.personnes, sEnAller(m, p, `${p.nom} s’en va : tu l’as renvoyé.`));
+    remplacer(m.sim.personnes, sEnAller(m, p, `${p.nom} s’en va : tu l’as ${estFemme(p) ? 'renvoyée' : 'renvoyé'}.`));
     return undefined;
   });
 

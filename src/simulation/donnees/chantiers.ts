@@ -54,7 +54,7 @@ export const HEURES_AVANCE = 1.5;
 /** Ressources que l'on n'a pas : où en trouver. */
 export const OU_TROUVER: Readonly<Partial<Record<IdRessource, string>>> = {
   bois: 'abats un arbre ou ramasse des branches', pierre: 'casse un rocher ou ramasse des pierres', paille: 'coupe des herbes hautes, des fougères ou des roseaux, ou moissonne du blé', osier: 'coupe-en dans les roseaux ou au bord de l’eau', argile: 'ramasse-en au bord de l’eau',
-  planches: 'il les scie lui-même, trois dans deux bûches', sable: 'ramasse-en au bord de l’eau', graines_plants: 'ramasse-en dans les herbes hautes', legumes: 'cultive un champ de légumes', ble: 'cultive un champ de blé', briques: 'cuis-en dans une meule à briques, avec de l’argile et du bois',
+  planches: 'il les scie lui-même, trois dans deux bûches', sable: 'ramasse-en au bord de l’eau', graines_plants: 'ramasse-en dans les herbes hautes', legumes: 'cultive un champ de légumes', ble: 'cultive un champ de blé',
 };
 
 export interface FicheAbri {

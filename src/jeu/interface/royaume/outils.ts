@@ -18,6 +18,10 @@ export type Zoner = (travaux: Consigne['travaux'], depuis: Zone | undefined, ren
 
 /** Ce que la page prête à ses rubriques. */
 export interface Outils {
+  /** Écrit un nombre ; avec les niveaux, les grands nombres comme dans la barre du haut : « 120 k ». */
+  nombre(n: number): string;
+  /** Ouvre une lettre par-dessus la page. */
+  lire(id: string): void;
   /** Redessine la page après un choix fait ici. */
   peindre(): void;
   /** Passe une commande et montre la réponse en haut de la page. `dit` : la phrase quand tout va bien. Null : rien n'est branché. */

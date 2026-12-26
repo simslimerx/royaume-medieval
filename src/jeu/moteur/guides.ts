@@ -239,9 +239,9 @@ export function dessinerFanion(ctx: CanvasRenderingContext2D, p: Vec, h: number)
 }
 
 /** Un besoin, ou une plainte (salaire, logis) d'une personne à la solde du joueur. */
-export type BesoinMontre = 'faim' | 'froid' | 'sommeil' | 'repos' | 'plainte';
+export type BesoinMontre = 'faim' | 'soif' | 'froid' | 'sommeil' | 'repos' | 'plainte';
 /** Ce qu'il faut montrer au-dessus de quelqu'un : son besoin d'abord, sa plainte ensuite. */
-export const signeMontre = (g: { signe?: { besoin: BesoinMontre; grave: boolean }; contrat?: { plainte?: string } }): { besoin: BesoinMontre; grave: boolean } | undefined => g.signe ?? (g.contrat?.plainte ? { besoin: 'plainte', grave: false } : undefined);
+export const signeMontre = (g: { signe?: { besoin: BesoinMontre; grave: boolean; soif?: true }; contrat?: { plainte?: string } }): { besoin: BesoinMontre; grave: boolean } | undefined => (g.signe?.soif ? { besoin: 'soif', grave: g.signe.grave } : g.signe) ?? (g.contrat?.plainte ? { besoin: 'plainte', grave: false } : undefined);
 
 /** Signe d'un besoin : une bulle de parchemin (vermillon si c'est grave) et son dessin. `r` : demi-taille (px CSS), `k` : densité. */
 export function peindreSigne(besoin: BesoinMontre, grave: boolean, r: number, k: number): HTMLCanvasElement {
@@ -297,6 +297,23 @@ export function peindreSigne(besoin: BesoinMontre, grave: boolean, r: number, k:
       x.stroke();
       break;
     }
+    case 'soif':
+      // Un gobelet, et la goutte qui y tombe.
+      x.beginPath();
+      x.moveTo(-5.6, -0.8);
+      x.lineTo(5.6, -0.8);
+      x.lineTo(4, 7);
+      x.lineTo(-4, 7);
+      x.closePath();
+      x.fill();
+      x.beginPath();
+      x.moveTo(0, -9);
+      x.bezierCurveTo(1.2, -6.8, 2.7, -6, 2.7, -4.6);
+      x.arc(0, -4.6, 2.7, 0, Math.PI);
+      x.bezierCurveTo(-2.7, -6, -1.2, -6.8, 0, -9);
+      x.fillStyle = grave ? '#ffffff' : '#2f7fb8';
+      x.fill();
+      break;
     case 'froid':
       x.beginPath();
       for (let i = 0; i < 6; i++) {

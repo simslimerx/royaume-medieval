@@ -8,7 +8,7 @@ import { estPoint, normaliserAngle, rectangle } from './geometrie';
 import { chezSoi } from './monde';
 import { geneMeubleMural, veutSaPlace } from './raccrocher';
 import { placerMeuble } from './place-meuble';
-import { fauteNature } from './regles';
+import { fauteNature, geneMeubleSeul } from './regles';
 import { IMMOBILE, INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec, surPlace } from './resultat';
 
 /**
@@ -41,6 +41,8 @@ function installer(etat: EtatJeu, m: MeublePose, point: Vec, angle: number): Meu
   if (!c) return { raison: 'Ce meuble ne tient pas ici : il traverserait un mur.', zone: zoneDe(point, angle, t) };
   // Le centre peut toucher l'axe d'un mur au millionième près : on demande la pièce sous le point visé d'abord.
   const lieu = pieceSous(etat, point) ?? pieceSous(etat, c);
+  const serre = geneMeubleSeul(etat, m, { ...c, angle });
+  if (serre) return serre;
   return rattacherA(m, lieu?.maison ?? null, { ...c, angle: normaliserAngle(angle) });
 }
 

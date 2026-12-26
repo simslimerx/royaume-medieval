@@ -1,4 +1,5 @@
 import { niveauDe } from './etagere';
+import { auxNiveaux } from './offre';
 import { h } from '../dom';
 import { insecables } from '../mode';
 import { entreeDehors, entreeMeuble } from '../meubler/rubriques';
@@ -12,6 +13,8 @@ export function tiroirMeuble(s: Session): Contenu {
   const corps = h('div', 'recolte fiche-meuble');
   let vu = '';
   const ligne = (nom: string, dit: string): HTMLElement | null => (dit ? h('p', 'ligne-meuble', h('span', '', nom), h('b', '', insecables(dit))) : null);
+  // Les trente niveaux ne se lisent que dans Royaume.
+  const richesse = (e: Parameters<typeof niveauDe>[0]): HTMLElement | null => (auxNiveaux(s.partie.etat) ? null : ligne('Richesse', niveauDe(e)));
   const contenu: Contenu = {
     titre: '', corps,
     rafraichir() {
@@ -23,7 +26,7 @@ export function tiroirMeuble(s: Session): Contenu {
         if (cle === vu) return;
         vu = cle;
         contenu.titre = dehors.nom;
-        return corps.replaceChildren(...[ligne('À quoi il sert', utiliteDehors(pose.type)), ligne('Richesse', niveauDe(dehors)), ligne('Modèle', dehors.modeles[pose.modele] ?? '')].filter((x): x is HTMLElement => !!x));
+        return corps.replaceChildren(...[ligne('À quoi il sert', utiliteDehors(pose.type)), richesse(dehors), ligne('Modèle', dehors.modeles[pose.modele] ?? '')].filter((x): x is HTMLElement => !!x));
       }
       const v = c?.genre === 'meuble' ? lireMeublePose(s.partie.etat, c.meubleId) : null;
       if (!v) return;
@@ -32,7 +35,7 @@ export function tiroirMeuble(s: Session): Contenu {
       vu = cle;
       const e = entreeMeuble(v.meuble.type)!;
       contenu.titre = e.nom;
-      corps.replaceChildren(...[ligne('À quoi il sert', utiliteDe(v.meuble.type)), ligne('Richesse', niveauDe(e)), ligne('Modèle', e.modeles[v.meuble.modele] ?? ''), ligne('Finition', v.finition ?? '')].filter((x): x is HTMLElement => !!x));
+      corps.replaceChildren(...[ligne('À quoi il sert', utiliteDe(v.meuble.type)), richesse(e), ligne('Modèle', e.modeles[v.meuble.modele] ?? ''), ligne('Finition', v.finition ?? '')].filter((x): x is HTMLElement => !!x));
     },
   };
   return contenu;

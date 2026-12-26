@@ -18,9 +18,11 @@ import { MAITRE } from './donnees/legendes';
 import { ABRIS, BOIS_CHARPENTE, CHEVILLES, DELAI_DEMOLITION, ETAPES_CHANTIER, HEURES_POSE, IMMEDIATS, MAISON_CARAVANE, OU_TROUVER, PART_CHARPENTE, PART_FONDATIONS, MODELES_SIMPLES, NOMS_SIMPLES, type PhaseMaison, PREMIERE_MAISON, SCIAGE, RECETTES_OBJETS, RYTHME_MAISON, SANS_METIER, HEURES_BATIES_PAR_JOUR } from './donnees/chantiers';
 import { AVEC_ARTICLE } from './donnees/ressources';
 import { HEURES_JOURNEE } from './donnees/travaux';
-import { caseLibre, coutEn, grilleDe } from './grille';
+import { type Grille, caseLibre, coutCase, coutEn, enclosDe, grilleDe, pointCase } from './grille';
 import { MINUTES_JOUR, type Monde, RIEN, changer, entrees, noter, publier, quantite, remplacer, retirer } from './monde';
-import { PHRASES_MOTIF } from './chemin';
+import { PHRASES_MOTIF, arrive } from './chemin';
+import { ouTrouver } from './fours';
+import { prixLecon } from './lecons';
 import { enSaisonDeRamasser, estGlanable, trouverOu } from './lieux';
 import { poserASol } from './stocks';
 import { clePortail, clesPont, ouvrageDe } from './troncons';
@@ -285,6 +287,31 @@ export function posteDeTravail(etat: EtatJeu, c: Chantier, b: Besoin): { x: numb
     if (coutEn(grilleDe(etat), p) > 0) return { x: p.x, y: p.y, portee: 2 };
   }
   return { x: c.x, y: c.y, portee: 1.5 };
+}
+
+/** Une poche fermée de si peu de cases, à côté d'un ouvrage, n'est pas un accès. */
+const POCHE = 12;
+const abords = new WeakMap<Grille, Map<string, string | null>>();
+/** Un objet ou un meuble que personne ne peut approcher, trop serré contre ses voisins : ce qu'il faut dire, et comment en sortir ; null : on y tient. */
+export function sansAbord(etat: EtatJeu, c: Chantier): string | null {
+  if (c.genre !== 'exterieur' && c.genre !== 'meuble') return null;
+  const x = objetDe(etat, c);
+  const b = x && besoinDe(etat, c);
+  if (!b) return null;
+  const { x: px, y: py, portee } = posteDeTravail(etat, c, b);
+  const g = grilleDe(etat);
+  let connus = abords.get(g);
+  if (!connus) abords.set(g, (connus = new Map()));
+  const cle = `${c.id}/${px},${py},${portee}`;
+  let r = connus.get(cle);
+  if (r !== undefined) return r;
+  const la: number[] = [];
+  for (let v = Math.floor(py - portee); v <= py + portee; v++) for (let u = Math.floor(px - portee); u <= px + portee; u++) if (coutCase(g, u, v) && arrive(g, pointCase(g, u, v), { x: px, y: py, portee })) la.push(v * g.cote + u);
+  const libre = la.some((k) => { const clos = enclosDe(g, k); return !clos || clos.size > POCHE; });
+  const nom = (c.genre === 'exterieur' ? ficheExterieur(c.type ?? '')?.nom : MEUBLES[c.type ?? '']?.nom) ?? 'cet ouvrage';
+  r = libre ? null : `${nom} : il n’y a pas la place de se tenir à côté pour le bâtir. Dégage un côté, ou déplace-le.`;
+  connus.set(cle, r);
+  return r;
 }
 
 // ───────────── Accorder le voulu et le fait ─────────────
@@ -769,6 +796,8 @@ const besoinOuvrage = (etat: EtatJeu, o: Ouvrage | OuvrageAuMetre): Besoin | nul
   const r = recetteDe(o.genre, o.type);
   return { heures: r.jours * HEURES_JOURNEE * RYTHME_MAISON, materiaux: r.materiaux, metier: r.metier, niveau: niveauDe(o.genre, o.type) };
 };
+/** Comment avoir un métier qui manque, quand il n'y a pas d'ouvrage plus simple. Sans les vrais outils, personne ne donne encore de leçon. */
+export const avoirLeMetier = (etat: EtatJeu, metier: IdMetier): string => `engage-en un${etat.simulation?.outils ? `, ou prends sa leçon (${prixLecon(metier)} pièces)` : ''}`;
 /** Pourquoi personne ici ne peut faire cet ouvrage : pas le métier, ou une matière que rien ne donne. */
 export function obstacleDe(etat: EtatJeu, b: Pick<Besoin, 'materiaux' | 'metier' | 'niveau'>): { metier: IdMetier } | { ressource: IdRessource } | null {
   const sim = etat.simulation!;
@@ -809,9 +838,10 @@ export function faisable(etat: EtatJeu, o: Ouvrage | OuvrageAuMetre): Faisable {
   const x = b && obstacleDe(etat, b);
   if (!x) return { possible: true };
   const autre = simple(etat, o);
-  const plutot = autre ? `choisis plutôt ${autre.nom}` : 'choisis un modèle plus simple';
-  const raison = 'metier' in x ? `Il faut un ${nomMetier(x.metier)} pour cet ouvrage : seul, ${plutot}.`
-    : estGlanable(x.ressource) ? `Tu n’as pas encore découvert où trouver ${AVEC_ARTICLE[x.ressource]} : ${OU_TROUVER[x.ressource]}.` : `Il manque ${AVEC_ARTICLE[x.ressource]}, et personne ne sait encore en faire ici : ${plutot}.`;
+  const plutot = autre && `choisis plutôt ${autre.nom}`;
+  const ou = 'ressource' in x ? ouTrouver(etat, x.ressource) : undefined;
+  const raison = 'metier' in x ? `Il faut un ${nomMetier(x.metier)} pour cet ouvrage : ${plutot ? `seul, ${plutot}` : avoirLeMetier(etat, x.metier)}.`
+    : estGlanable(x.ressource) ? `Tu n’as pas encore découvert où trouver ${AVEC_ARTICLE[x.ressource]} : ${OU_TROUVER[x.ressource]}.` : ou ? `Il manque ${AVEC_ARTICLE[x.ressource]} : ${ou}${plutot ? `, ou ${plutot}` : ''}.` : `Il manque ${AVEC_ARTICLE[x.ressource]}, et personne ne sait encore en faire ici${plutot ? ` : ${plutot}` : ''}.`;
   return { possible: false, raison, ...(autre && { alternative: autre }) };
 }
 /** Planches que l'on tire de deux bûches, ici et maintenant. */

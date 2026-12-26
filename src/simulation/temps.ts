@@ -29,6 +29,7 @@ import { accorderEtages, tenirEtages } from './etages';
 import { accorderFours, tenirFours } from './fours';
 import { accorderSoif } from './soif';
 import { vieillirSentiers } from './sentiers';
+import { HEURE_SENTIERS } from './donnees/sentiers';
 
 /** Le temps qui passe. */
 
@@ -91,6 +92,7 @@ function unPas(m: Monde): void {
   passerNature(m);
   if (m.sim.fours) tenirFours(m);
   if (m.sim.richesse) tenirRichesse(m);
+  if (m.sim.sentiers && Math.floor(m.heure) === HEURE_SENTIERS) vieillirSentiers(m);
   if (!m.sim.seulement) {
     noterAvancees(m);
     envoyerMessager(m);
@@ -110,7 +112,6 @@ function unPas(m: Monde): void {
   if (m.sim.cuisine) conserver(m);
   else gater(m);
   repousser(m);
-  if (m.sim.sentiers) vieillirSentiers(m);
 }
 
 /**

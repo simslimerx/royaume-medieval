@@ -20,6 +20,14 @@ export interface FilonOuvert {
   readonly ressource: IdRessource;
   readonly reste: number;
 }
+/** Une entrée tombée : le milieu de son seuil, vers où elle s'ouvrait, sa largeur en cases, et le jour (avec fraction). */
+export interface EntreeTombee {
+  readonly x: number;
+  readonly y: number;
+  readonly angle: number;
+  readonly largeur: number;
+  readonly jour: number;
+}
 export interface EtatEtages {
   /** Présents : les étages sont allumés. */
   readonly puits?: readonly PuitsMine[];
@@ -32,6 +40,8 @@ export interface EtatEtages {
   readonly revision?: number;
   /** L'entrée que l'on fait effondrer : sa case, et heures faites. */
   readonly effondrement?: { readonly x: number; readonly y: number; readonly fait: number };
+  /** Entrées tombées depuis peu, à dessiner. Absent : aucune. */
+  readonly eboulis?: readonly EntreeTombee[];
 }
 /** À l'échelle : l'étage où il va, et heures qui restent. */
 export interface AEchelle {
@@ -60,6 +70,10 @@ export function etageDePersonne(b: Brut): { etage?: number; echelle?: AEchelle }
 /** Les champs des étages dans `montagne`. Aucun : aucune clé. */
 export function relireEtages(o: Brut): EtatEtages {
   const { tirages, gardes, revision, effondrement } = o;
+  const eboulis = liste(o['eboulis']).flatMap((b): EntreeTombee[] => {
+    const { x, y, angle, largeur, jour } = b;
+    return estNombre(x) && estNombre(y) && typeof angle === 'number' && Number.isFinite(angle) && estNombre(jour) ? [{ x, y, angle, largeur: estEntier(largeur) && largeur >= 1 && largeur <= 9 ? largeur : 1, jour }] : [];
+  });
   const [puits, filons] = [new Set<string>(), new Set<string>()];
   const neuf = (vus: Set<string>, cle: string): boolean => !vus.has(cle) && !!vus.add(cle);
   return {
@@ -73,5 +87,6 @@ export function relireEtages(o: Brut): EtatEtages {
     ...(Array.isArray(gardes) && { gardes: [...new Set(gardes.filter((n): n is number => estEntier(n) && n >= 0))] }),
     ...(estEntier(revision) && revision > 0 && { revision }),
     ...(estObjet(effondrement) && estCase(effondrement) && { effondrement: { x: effondrement.x, y: effondrement.y, fait: estNombre(effondrement['fait']) ? effondrement['fait'] : 0 } }),
+    ...(eboulis.length > 0 && { eboulis }),
   };
 }

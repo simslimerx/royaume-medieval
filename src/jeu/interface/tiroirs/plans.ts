@@ -12,6 +12,7 @@ import type { Session } from '../session';
 import { cartePlan, premiereMaison } from '../devis';
 import { type Carte, carte } from './etagere';
 import type { Contenu } from './contenus';
+import { planOffert } from './offre';
 
 /** Vue du dessus, toit ouvert, d'une maison toute faite. */
 export function dessinerPlan(c: HTMLCanvasElement, plan: PlanTout): void {
@@ -62,6 +63,7 @@ export function tiroirPlans(s: Session, peintre: Peintre, o: { tirer(ev: Pointer
     return bloc;
   };
   let montres: unknown = null;
+  let offerts = 0;
   let prochain = 0;
   return {
     titre: 'Plans tout faits',
@@ -71,10 +73,12 @@ export function tiroirPlans(s: Session, peintre: Peintre, o: { tirer(ev: Pointer
         prochain = performance.now() + 1500;
         chiffres.forEach(chiffrer);
       }
-      if (montres === s.partie.plans) return;
+      const faits = PLANS.filter((p) => planOffert(s.partie.etat, p.id));
+      if (montres === s.partie.plans && faits.length === offerts) return;
       montres = s.partie.plans;
+      offerts = faits.length;
       const premiere = premiereMaison(s.partie.etat)?.plan;
-      corps.replaceChildren(...(premiere ? [faire(premiere, false)] : []), ...s.partie.plans.map((p) => faire(p, true)), ...PLANS.map((p) => faire(p, false)));
+      corps.replaceChildren(...(premiere ? [faire(premiere, false)] : []), ...s.partie.plans.map((p) => faire(p, true)), ...faits.map((p) => faire(p, false)));
     },
   };
 }

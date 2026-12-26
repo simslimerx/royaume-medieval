@@ -326,7 +326,8 @@ function aCharger(m: Monde, o: Vec): { s: Stock; charge: [IdRessource, number][]
   const loin = (s: Stock): number => Math.hypot(s.x - o.x, s.y - o.y);
   const touchee = toucheReserve(m, o);
   if (touchee) return touchee.genre === 'reserve' && !estVide(touchee.contenu) ? [{ s: touchee, charge: entrees(touchee.contenu) }] : [];
-  const autour = m.sim.stocks.filter((s) => !s.charrette && s.genre !== 'foyer' && !estVide(s.contenu) && loin(s) <= ATTELAGE.ramasse).sort((a, b) => loin(a) - loin(b));
+  // Un tas resté au fond de la mine est sous ses pieds, pas à portée de bras.
+  const autour = m.sim.stocks.filter((s) => !s.charrette && s.etage === undefined && s.genre !== 'foyer' && !estVide(s.contenu) && loin(s) <= ATTELAGE.ramasse).sort((a, b) => loin(a) - loin(b));
   const tas = autour.filter((s) => s.genre === 'sol' && !(s.baluchon && vivresDuSac(s)));
   const l = tas.length ? tas : autour.slice(0, 1);
   return l.map((s) => ({ s, charge: entrees(s.contenu).filter(([r]) => !s.baluchon || vivresDuSac(s) || !tientDansLeSac(r)) }));

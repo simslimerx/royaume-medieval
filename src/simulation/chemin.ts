@@ -55,7 +55,7 @@ export const PHRASES_MOTIF: Readonly<Record<Motif, string>> = {
   murs: 'Aucun chemin : des murs sans porte ferment cet endroit.',
   cloture: 'Aucun chemin : une clôture ferme cet endroit. Pose-y un portail.',
   enferme: 'Aucun chemin pour sortir : il faut une porte ou un passage.',
-  place: 'Aucun chemin : il n’y a pas la place de s’y tenir.',
+  place: 'Aucun chemin : il n’y a pas la place de s’y tenir. Dégage un côté, ou déplace-le.',
   loin: 'Aucun chemin : c’est trop loin à pied.',
   gue: 'Aucun chemin en cette saison : l’eau est trop froide pour passer à gué. Il faudrait un pont.',
   brume: 'Personne ne connaît encore cet endroit.',

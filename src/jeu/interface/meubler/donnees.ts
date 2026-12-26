@@ -9,7 +9,8 @@ import { SANS_METIER } from '../../../simulation/donnees/chantiers';
 import type { EtatJeu, MeublePose } from '../../contrat';
 import { etatCarte, comparer } from '../devis';
 import { ameliorer, chantierDe, estFait, finitionDe } from '../lectures';
-import { type Sorte, entreeMeuble, sorteDehors, sorteDuMeuble, versionsDe } from './rubriques';
+import { auxNiveaux, offre, offreCle } from '../tiroirs/offre';
+import { type Rubrique, type Sorte, entreeMeuble, prixNeuf, sorteDe, sorteDuMeuble, sortesDe, versionsDe } from './rubriques';
 
 /** Ce que disent le tiroir et les menus : versions, ce qui manque, amélioration suivante. Sans DOM. */
 
@@ -28,6 +29,8 @@ export interface Version {
   dispo: Dispo;
   /** Attend tout monté dans la caravane : on le pose tel quel, sans devis. */
   caravane: boolean;
+  /** Il en a déjà, mais c'est bien au-dessus de son niveau : on le montre, sans en proposer un neuf. */
+  acquis?: true;
 }
 export interface VueSorte {
   sorte: Sorte;
@@ -54,27 +57,41 @@ const LIBRE: Dispo = { mot: 'Possible', texte: 'Possible', ton: 'bon' };
 /** « … : choisis un modèle plus simple » nomme ce modèle quand la même carte en a un possible ; sinon, on dit seulement ce qui manque. */
 export function nommerPlutot(etat: EtatJeu, entree: EntreeCatalogue, raison: string): string {
   if (!/un modèle plus simple/.test(raison)) return raison;
-  const s = entree.source === 'meuble' ? sorteDuMeuble(entree.id) : sorteDehors(entree.id);
-  const autre = s && !s.melange ? versionsDe(s).filter((e) => e.id !== entree.id && (e.niveau ?? 0) <= (entree.niveau ?? 0) && etatCarte(etat, e).ton === 'bon').at(-1) : undefined;
+  const s = sorteDe(entree);
+  const autre = s && !s.melange ? versionsDe(s).filter((e) => e.id !== entree.id && offre(etat, e).permis && (e.niveau ?? 0) <= (entree.niveau ?? 0) && etatCarte(etat, e).ton === 'bon').at(-1) : undefined;
   return autre ? raison.replace('un modèle plus simple', `plutôt « ${autre.nom} »`) : raisonClaire(etat, raison);
 }
+const DEJA: Dispo = { mot: 'Déjà à toi', texte: 'Déjà à toi', ton: 'bon' };
 export function lireVersion(etat: EtatJeu, entree: EntreeCatalogue): Version {
+  if (!offre(etat, entree).permis) return { type: entree.id, entree, dispo: DEJA, caravane: false, acquis: true };
   const lu = vit(etat) ? etatCarte(etat, entree) : LIBRE;
   if ('raison' in lu && lu.raison) lu.raison = nommerPlutot(etat, entree, lu.raison);
   const dispo = dire(lu.texte, lu.ton, lu.raison);
   return { type: entree.id, entree, dispo, caravane: dispo.texte.startsWith('Dans ta caravane') };
 }
+const prixDans = (s: Sorte, e: EntreeCatalogue | undefined): number => (e ? prixNeuf(e.id, s.dehors, s.batir) : 0);
+/** Les versions que le joueur peut voir. Avec les niveaux : rien au-delà de trois niveaux d'avance, et du moins cher au plus cher. */
+export function versionsOffertes(etat: EtatJeu, s: Sorte): EntreeCatalogue[] {
+  const l = versionsDe(s);
+  return auxNiveaux(etat) ? l.filter((e) => offre(etat, e).visible).sort((a, b) => prixDans(s, a) - prixDans(s, b)) : l;
+}
+/** Les cartes d'une rubrique, de même : une sorte dont rien n'est offert n'a pas de carte. */
+export function sortesOffertes(etat: EtatJeu, r: Rubrique): readonly Sorte[] {
+  const l = sortesDe(r);
+  if (!auxNiveaux(etat)) return l;
+  return l.map((s) => ({ s, v: versionsOffertes(etat, s) })).filter((x) => x.v.length).map((x) => ({ s: x.s, prix: prixDans(x.s, x.v[0]) })).sort((a, b) => a.prix - b.prix).map((x) => x.s);
+}
 export function lireSorte(etat: EtatJeu, s: Sorte): VueSorte {
-  const versions = versionsDe(s).map((e) => lireVersion(etat, e));
-  const meilleur = versions.filter((v) => v.dispo.ton === 'bon').at(-1) ?? versions.find((v) => !v.dispo.raison) ?? versions[0]!;
+  const offertes = versionsOffertes(etat, s);
+  const versions = (offertes.length ? offertes : versionsDe(s)).map((e) => lireVersion(etat, e));
+  const meilleur = versions.filter((v) => !v.acquis && v.dispo.ton === 'bon').at(-1) ?? versions.find((v) => !v.acquis && !v.dispo.raison) ?? versions[0]!;
   return { sorte: s, versions, meilleur };
 }
 /**
  * La ligne sur laquelle s'ouvre une liste : une version du niveau de richesse du joueur, la première possible s'il y en a plusieurs ; à
- * défaut la plus proche en dessous ; à défaut la première. `versions` : du plus simple au plus riche.
+ * défaut la plus proche en dessous ; à défaut la première. `versions` : du plus simple au plus riche. `n` : sur quelle échelle on compte.
  */
-export function ouverture(versions: readonly Version[], niveau: number): number {
-  const n = (v: Version): number => v.entree.niveau ?? 1;
+export function ouverture(versions: readonly Version[], niveau: number, n: (v: Version) => number = (v) => v.entree.niveau ?? 1): number {
   const vise = Math.max(...versions.map(n).filter((x) => x <= niveau));
   const premiere = versions.findIndex((v) => n(v) === vise);
   const possible = versions.findIndex((v) => n(v) === vise && v.dispo.ton === 'bon');
@@ -119,6 +136,8 @@ export interface VueMeuble {
   amelioration: Amelioration | string | null;
   /** Les versions au-dessus de la sienne, de la plus simple à la plus riche. */
   plusRiches: Version[];
+  /** Il y en a de plus riches, mais trop au-dessus du joueur : on n'en dit rien. */
+  tues: boolean;
 }
 
 /** La première finition plus riche que la sienne et que le niveau du meuble, comme au catalogue ; null au bout de l'échelle, ou si rien ne s'embellit. */
@@ -140,11 +159,17 @@ function lireAmelioration(etat: EtatJeu, m: MeublePose): VueMeuble['amelioration
   if (!vit(etat) || fiche.finitionVisible === false) return null;
   const chantier = chantierDe(etat, m.id);
   if (chantier?.genre === 'amelioration') return 'En cours';
-  if (chantier || !estFait(etat, m.id)) return 'Pas encore fini';
+  // Trop au-dessus de son niveau : on n'en montre rien, même en attendant qu'il soit fini.
+  const offerte = (vers: IdFinition): boolean => offreCle(etat, fiche.amelioration === 'garniture' ? `garniture/${fiche.categorie}/${vers}` : `finition/${vers}`).permis;
+  if (chantier || !estFait(etat, m.id)) {
+    const suite = finitionSuivante(m.type, fiche.finition ?? 'brut');
+    return suite && !offerte(suite) ? null : 'Pas encore fini';
+  }
   const de = finitionDe(etat, m);
   const vers = finitionSuivante(m.type, de);
   // Rien au-dessus : au bout de l'échelle, ou un meuble qui n'a rien à embellir.
   if (!vers) return Math.max(FINITIONS[de].niveau, fiche.niveau) >= 9 ? 'Au plus beau' : null;
+  if (!offerte(vers)) return null;
   const cout = coutAmelioration(m.type, de, vers);
   const lignes = comparer(etat, cout.materiaux);
   const { niveau } = FINITIONS[vers];
@@ -172,9 +197,11 @@ export function lireMeublePose(etat: EtatJeu, meubleId: string): VueMeuble | nul
   if (!meuble || !entree || !s) return null;
   const finition = vit(etat) ? finitionDe(etat, meuble) : null;
   const neuve = MEUBLES[meuble.type]!.finition ?? 'brut';
+  const dessus = s.melange ? [] : versionsDe(s).filter((e) => (e.niveau ?? 0) > (entree.niveau ?? 0));
+  const offerts = dessus.filter((e) => offre(etat, e).permis);
   return {
     meuble, entree, sorte: s, amelioration: lireAmelioration(etat, meuble),
     finition: finition && finition !== neuve ? (MEUBLES[meuble.type]!.amelioration === 'garniture' ? 'Garni' : FINITIONS[finition].nom) : null,
-    plusRiches: s.melange ? [] : versionsDe(s).filter((e) => (e.niveau ?? 0) > (entree.niveau ?? 0)).map((e) => lireVersion(etat, e)),
+    plusRiches: offerts.map((e) => lireVersion(etat, e)), tues: !offerts.length && dessus.length > 0,
   };
 }
