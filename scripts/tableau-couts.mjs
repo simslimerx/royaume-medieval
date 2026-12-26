@@ -54,9 +54,11 @@ try {
   tableau(['Achat', 'Coût:', 'Travail d’un paysan:'], reperes.map(([nom, c]) => [nom, pieces(c), duree(c)]));
 
   // ------------------------------------------------------------ Ressources
-  ecrire(`## Les ${Object.keys(RESSOURCES).length} ressources`, 'La valeur est celle d’**une** unité : une bûche, un sac, une planche…');
+  // Celles que rien ne donne encore (`attend`) n'y sont pas.
+  const presentes = Object.values(RESSOURCES).filter((r) => !r.attend);
+  ecrire(`## Les ${presentes.length} ressources`, 'La valeur est celle d’**une** unité : une bûche, un sac, une planche…');
   const calcule = (r) => (r.valeur === undefined ? ' *' : '');
-  const ressources = Object.values(RESSOURCES).map((r) => ({ ...r, cout: coutRessource(r.id) }));
+  const ressources = presentes.map((r) => ({ ...r, cout: coutRessource(r.id) }));
   for (const [groupe, titre] of Object.entries(GROUPES)) {
     const liste = ressources.filter((r) => r.groupe === groupe).sort(parNiveau);
     ecrire(`### ${titre} (${liste.length})`);

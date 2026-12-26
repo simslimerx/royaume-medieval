@@ -47,9 +47,11 @@ export interface FicheRessource {
   metier?: IdMetier;
   /** Valeur de base d'une unité, en pièces : travail de récolte, ou prix d'achat d'une ressource importée. Absente : une recette la fabrique. */
   valeur?: number;
+  /** Rien ne la donne encore : le catalogue n'en parle pas. À retirer le jour où la mine à étages et les fours s'allument. */
+  attend?: true;
 }
 
-type Recoltee = Omit<Required<FicheRessource>, 'id' | 'groupe'>;
+type Recoltee = Omit<Required<FicheRessource>, 'id' | 'groupe' | 'attend'>;
 /** Achetée aux caravanes : ni terrain, ni récolteur, ni recette. */
 type Importee = Omit<Recoltee, 'terrain' | 'metier'>;
 /** Primaire qui a une recette : son coût se calcule. */
@@ -98,6 +100,24 @@ const PRIMAIRES = {
   sel: { nom: 'Sel', unite: 'sac', compte: ['sac de sel', 'sacs de sel'], niveau: 2, terrain: 'rive', metier: 'pecheur', valeur: 3 },
 } satisfies Record<string, Recoltee | Produite>;
 
+/**
+ * Ce que donne un coup de pioche sous la montagne (chapitre 4) : un morceau de minerai, à fondre, ou de pierre brute, à tailler. Leur valeur suit
+ * ce qu'il en faut (3 pour une barre de fer, 12 pour une pépite d'or, 23 pour un diamant) ; celle des barres et des pierres finies ne change pas.
+ */
+const BRUTES = {
+  minerai_fer: { nom: 'Minerai de fer', unite: 'morceau', compte: ['morceau de minerai de fer', 'morceaux de minerai de fer'], niveau: 2, terrain: 'montagne', metier: 'mineur', valeur: 1.5, attend: true },
+  minerai_cuivre: { nom: 'Minerai de cuivre', unite: 'morceau', compte: ['morceau de minerai de cuivre', 'morceaux de minerai de cuivre'], niveau: 4, terrain: 'montagne', metier: 'mineur', valeur: 2.5, attend: true },
+  minerai_etain: { nom: 'Minerai d’étain', unite: 'morceau', compte: ['morceau de minerai d’étain', 'morceaux de minerai d’étain'], niveau: 4, terrain: 'montagne', metier: 'mineur', valeur: 2.5, attend: true },
+  minerai_plomb: { nom: 'Minerai de plomb', unite: 'morceau', compte: ['morceau de minerai de plomb', 'morceaux de minerai de plomb'], niveau: 4, terrain: 'montagne', metier: 'mineur', valeur: 2, attend: true },
+  minerai_argent: { nom: 'Minerai d’argent', unite: 'morceau', compte: ['morceau de minerai d’argent', 'morceaux de minerai d’argent'], niveau: 6, terrain: 'montagne', metier: 'mineur', valeur: 5, attend: true },
+  minerai_or: { nom: 'Minerai d’or', unite: 'morceau', compte: ['morceau de minerai d’or', 'morceaux de minerai d’or'], niveau: 7, terrain: 'montagne', metier: 'mineur', valeur: 9, attend: true },
+  lapis_brut: { nom: 'Lapis-lazuli brut', unite: 'morceau', compte: ['morceau de lapis-lazuli brut', 'morceaux de lapis-lazuli brut'], niveau: 7, terrain: 'montagne', metier: 'mineur', valeur: 15, attend: true },
+  emeraude_brute: { nom: 'Émeraude brute', unite: 'morceau', compte: ['morceau d’émeraude brute', 'morceaux d’émeraude brute'], niveau: 7, terrain: 'montagne', metier: 'mineur', valeur: 15, attend: true },
+  diamant_brut: { nom: 'Diamant brut', unite: 'morceau', compte: ['morceau de diamant brut', 'morceaux de diamant brut'], niveau: 8, terrain: 'montagne', metier: 'mineur', valeur: 15, attend: true },
+  // Cuit en meule. Il chauffe deux fois moins que celui de la mine, et vaut deux fois moins.
+  charbon_bois: { nom: 'Charbon de bois', unite: 'panier', compte: ['panier de charbon de bois', 'paniers de charbon de bois'], niveau: 2, terrain: 'foret', metier: 'charbonnier', valeur: 1.5, attend: true },
+} satisfies Record<string, Recoltee & { attend: true }>;
+
 const IMPORTEES = {
   // Noyer, ébène, citronnier : ils ne poussent pas ici. Débloqué avec les premiers meubles marquetés (notable).
   bois_precieux: { nom: 'Bois précieux', unite: 'planche', compte: ['planche de bois précieux', 'planches de bois précieux'], niveau: 7, valeur: 30 },
@@ -143,7 +163,8 @@ const BIENS = {
   cire: { nom: 'Cire', unite: 'pain', compte: ['pain de cire', 'pains de cire'], niveau: 2 },
 } satisfies Record<string, Fabriquee>;
 
-export type IdPrimaire = keyof typeof PRIMAIRES;
+export type IdBrute = keyof typeof BRUTES;
+export type IdPrimaire = keyof typeof PRIMAIRES | IdBrute;
 export type IdImportee = keyof typeof IMPORTEES;
 /** Ce qui a un prix de marché propre, au bout de toutes les chaînes. */
 export type IdDeBase = IdPrimaire | IdImportee;
@@ -155,6 +176,7 @@ const ranger = (groupe: GroupeRessource, fiches: Record<string, Recoltee | Impor
 
 export const RESSOURCES = Object.fromEntries([
   ...ranger('primaire', PRIMAIRES),
+  ...ranger('primaire', BRUTES),
   ...ranger('importee', IMPORTEES),
   ...ranger('construction', CONSTRUCTION),
   ...ranger('nourriture', NOURRITURE),

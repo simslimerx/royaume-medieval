@@ -11,6 +11,7 @@ import { MOBILIER } from '../src/donnees/mobilier';
 import { NIVEAUX } from '../src/donnees/niveaux';
 import { COPRODUCTIONS, RECETTES_EXTERIEUR, RECETTES_FINITIONS, RECETTES_GARNITURES_ROYALES, RECETTES_MEUBLES, RECETTES_MURS, RECETTES_OUVERTURES, RECETTES_SOLS, RECETTES_TOITS, SORTES_BIJOUX, TRANSFORMATIONS } from '../src/donnees/recettes';
 import { type IdRessource, RESSOURCES } from '../src/donnees/ressources';
+import { AIDES } from '../src/simulation/donnees/metiers';
 import { coutBijou, coutExterieur, coutGarnitureRoyale, coutMeuble, coutRecette, coutRessource, devisMaison, recetteMeuble } from '../src/economie';
 
 const catalogue = rangerCatalogue(listerCatalogue());
@@ -18,6 +19,8 @@ const entrees = catalogue.sections.flatMap(entreesDe);
 const e = (cle: string) => entrees.find((x) => x.cle === cle)!;
 const ressources = listerRessources().flatMap((g) => g.entrees);
 const usagesDe = indexerUsages(entrees);
+/** Tout, sauf ce que rien ne donne encore. */
+const visibles = (Object.keys(RESSOURCES) as IdRessource[]).filter((id) => !RESSOURCES[id].attend);
 
 describe('coûts du catalogue', () => {
   it('donne à chaque fiche un prix, celui de l’économie', () => {
@@ -154,8 +157,9 @@ describe('mots du catalogue', () => {
 });
 
 describe('ressources du catalogue', () => {
-  it('les contient toutes, chacune une fois, avec tout ce que sa fiche affiche', () => {
-    expect(ressources.map((r) => r.id).sort()).toEqual(Object.keys(RESSOURCES).sort());
+  it('les contient toutes, chacune une fois, avec tout ce que sa fiche affiche ; sauf ce que rien ne donne encore', () => {
+    expect(ressources.map((r) => r.id).sort()).toEqual([...visibles].sort());
+    expect(listerRessources((id) => id === 'minerai_fer').flatMap((g) => g.entrees)).toHaveLength(visibles.length + 1);
     expect(new Set(ressources.map((r) => r.nom)).size).toBe(ressources.length);
     for (const r of ressources) {
       expect(r.origine, r.id).toBeTruthy();
@@ -186,7 +190,8 @@ describe('ressources du catalogue', () => {
   it('montre chaque métier dans une recette ou une récolte', () => {
     const recettes = [...entrees.flatMap(coutsDe), ...listerFinitions().flatMap((f) => coutFinition(f.id) ?? []), ...ressources.flatMap((r) => fabricationsDe(r.id))];
     const vus = new Set([...recettes.map((a) => METIERS[a.recette.metier].nom), ...ressources.flatMap((r) => r.metier?.toLowerCase() ?? [])]);
-    for (const m of Object.values(METIERS)) expect(vus, m.id).toContain(m.nom);
+    // Un métier du chapitre 4 aide à un ouvrage existant (`AIDES`), ou attend le sien.
+    for (const m of Object.values(METIERS)) if (!m.attend && !Object.hasOwn(AIDES, m.id)) expect(vus, m.id).toContain(m.nom);
   });
 
   it('retrouve dans « à quoi elle sert » toutes les recettes qui l’utilisent', () => {
@@ -254,7 +259,7 @@ describe('recherche et pancartes', () => {
     expect(res('bois')).toEqual(['Bois', 'Bois précieux']);
     expect(res('serre')).toEqual(['Légumes de serre']);
     expect(res('bijou au diamant')).toEqual(['Bijoux']);
-    expect(res('')).toHaveLength(Object.keys(RESSOURCES).length);
+    expect(res('')).toHaveLength(visibles.length);
     expect(chercherFinitions('marqueté').map((f) => f.id)).toEqual(['marquete']);
     expect(chercherFinitions('pierres').map((f) => f.id)).toEqual(['serti']);
     expect(chercher(catalogue, 'étain').flatMap((r) => r.trouvailles.map((t) => t.e.id))).toContain('baignoire_etain');

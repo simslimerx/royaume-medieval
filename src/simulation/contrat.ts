@@ -11,6 +11,11 @@ export type * from './contrat-nature';
 import type { Cuisine } from './cuisine-etat';
 import type { EtatOutils } from './outils-etat';
 import type { EtatLecons } from './lecons';
+import type { EtatRichesse } from './richesse-etat';
+import type { EtatSoif } from './soif-etat';
+import type { EtatFours } from './fours-etat';
+import type { AEchelle, EtatEtages } from './etages-etat';
+import type { EtatSentiers } from './sentiers-etat';
 
 /**
  * CONTRAT DE LA SIMULATION (étape 3) : ce que l'état du jeu retient des gens, des stocks et du travail.
@@ -28,10 +33,12 @@ export interface Besoins {
   froid: number;
   /** Fatigue des bras : se reposer la fait tomber. */
   repos: number;
+  /** Seulement avec `Simulation.soif`. Absent : 0. */
+  soif?: number;
 }
 export type Besoin = keyof Besoins;
 
-export type GenreActivite = 'oisif' | 'travailler' | 'porter' | 'manger' | 'dormir' | 'se_chauffer' | 'souffler' | 'se_deplacer' | 'vaquer' | 'conduire';
+export type GenreActivite = 'oisif' | 'travailler' | 'porter' | 'manger' | 'dormir' | 'se_chauffer' | 'souffler' | 'se_deplacer' | 'vaquer' | 'conduire' | 'boire';
 /** Mener la charrette quelque part, la charger des tas d'un endroit, ou la décharger. Seulement sur ordre du joueur. */
 export type Conduite = 'conduire' | 'charger' | 'decharger';
 export interface Activite {
@@ -325,6 +332,14 @@ export interface Personne {
   activite: Activite;
   /** Points qui restent à parcourir. */
   chemin: readonly Vec[];
+  /** −1 à −5 sous la montagne. Absent : à la surface, ou à −1 si sa case y est creusée. */
+  etage?: number;
+  /** Entre deux étages. */
+  echelle?: AEchelle;
+  /** Heures d'ouvrage par métier (`Simulation.metiersNouveaux`) : la plus longue fait sa spécialité. */
+  heures?: Readonly<Partial<Record<IdMetier, number>>>;
+  /** Le métier dont il porte le tablier : celui de son dernier vrai ouvrage. Absent : sa vocation. */
+  tenue?: IdMetier;
 }
 
 /** `reserve` et `foyer` suivent un meuble ou un objet posé (`objetId`) ; `sol` est un tas à terre. */
@@ -339,6 +354,8 @@ export interface Stock {
   baluchon?: true;
   /** Le chargement de cette charrette dételée : il l'attend dessus, bâché. Attelée, il est dans `porte` de celui qui la mène. */
   charrette?: string;
+  /** −2 à −5. Absent : à la surface, ou au premier étage de la mine. */
+  etage?: number;
 }
 
 /** Étapes d'un chantier de maison, dans l'ordre ; puis l'ouvrage d'un meuble ou d'un objet, et sa pose. */
@@ -420,6 +437,8 @@ export interface CaseCreusee {
   y: number;
   forme: FormeRoche;
   depuis: number;
+  /** −2 à −5. Absent : −1. La même case peut être creusée à plusieurs étages. */
+  etage?: number;
 }
 /** Ce qu'on a demandé de creuser. Son chantier porte le même identifiant. */
 export interface ProjetRoche {
@@ -429,6 +448,10 @@ export interface ProjetRoche {
   cases: readonly { x: number; y: number }[];
   /** La première case d'une demeure neuve comprend sa porte. */
   porte?: true;
+  /** −2 à −5. Absent : −1. */
+  etage?: number;
+  /** Non pas une galerie, mais un puits et son échelle, à percer dans le plancher de cet étage : une seule case, déjà creusée. */
+  puits?: true;
 }
 /** Pièces toutes faites de la caravane : mètres de mur, mètres carrés de plancher et de toit, porte, fenêtres, lit. */
 export interface Pieces {
@@ -655,7 +678,9 @@ export interface EndroitRamasse {
 }
 
 /** Travaux dont le joueur règle l'importance d'un coup. */
-export type GenreTravail = 'soigner' | GenreTache | 'creuser_terre' | 'remblayer' | 'becher' | 'semer' | 'desherber' | 'recolter' | 'cueillir' | 'creuser' | 'tailler' | 'forger' | 'scier' | 'ranger' | 'garnir_feu' | 'apporter_graines' | 'apporter_materiaux' | 'batir' | 'poser' | 'fabriquer_outil' | 'forger_outil' | 'entretenir_outil' | 'apprendre' | 'afficher' | 'lire_avis' | 'cuisiner' | 'arroser' | 'conserver';
+export type GenreTravail = 'soigner' | GenreTache | 'creuser_terre' | 'remblayer' | 'becher' | 'semer' | 'desherber' | 'recolter' | 'cueillir' | 'creuser' | 'tailler' | 'forger' | 'scier' | 'ranger' | 'garnir_feu' | 'apporter_graines' | 'apporter_materiaux' | 'batir' | 'poser' | 'fabriquer_outil' | 'forger_outil' | 'entretenir_outil' | 'apprendre' | 'afficher' | 'lire_avis' | 'cuisiner' | 'arroser' | 'conserver'
+  // Premier lot du chapitre 4 : remplir la cruche ou l'outre ; frapper un filon ; mener une fournée ; faire effondrer une mine ; dégrossir les pierres brutes.
+  | 'puiser' | 'extraire' | 'fondre' | 'effondrer' | 'trier';
 /** Pourquoi une ressource est entrée ou sortie : rien ne se crée ni ne disparaît autrement. */
 export type Cause = 'depart' | 'recolte' | 'fabrique' | 'rendu' | 'mange' | 'brule' | 'utilise' | 'use' | 'perdu' | 'vendu' | 'achete';
 
@@ -733,7 +758,7 @@ export interface Simulation {
   batis?: readonly BatiMaison[];
   /** RÉGLAGE (`activerOuvrages`). Présent : murs libres, clôtures, ponts, portails et sols peints se bâtissent, et voici ce qui l'est. Absent : ils sont immédiats et gratuits. */
   ouvrages?: { readonly bouts: readonly Bout[]; readonly sols: readonly SolBati[] };
-  /** RÉGLAGE (`activerMontagne`). Présent : on creuse la montagne. */
+  /** RÉGLAGE (`activerMontagne`). Présent : on creuse la montagne. Ses étages (`activerEtages`) : `etages-etat.ts`. */
   montagne?: {
     readonly creusees: readonly CaseCreusee[];
     readonly projets: readonly ProjetRoche[];
@@ -747,7 +772,7 @@ export interface Simulation {
     readonly meubles?: readonly MeublePose[];
     /** Partie tout juste relue : ces meubles sont à remettre. */
     readonly aRendre?: true;
-  };
+  } & EtatEtages;
   /** RÉGLAGE (`activerTerrassement`). Présent : on creuse et l'on remblaie la terre ; voici ce qui l'est (`terrassement-etat.ts`). */
   terrassement?: Terrassement;
   /** RÉGLAGE (`activerLegendes`). Présent : le mithril et la runite existent dans ce pays. */
@@ -777,6 +802,16 @@ export interface Simulation {
   chantiers: readonly Chantier[];
   /** RÉGLAGE (`activerOutils`). Présent : hache, pelle, faux, pioche et marteau, un par un ; `outillage` ne sert plus qu'au sciage. */
   outils?: EtatOutils;
+  /** RÉGLAGE (`activerNiveaux`). Présent : l'avoir, les trente niveaux et les rangs. */
+  richesse?: EtatRichesse;
+  /** RÉGLAGE (`activerSoif`). Présent : on boit, chaque jour. */
+  soif?: EtatSoif;
+  /** RÉGLAGE (`activerFours`). Présent : meules et fours à minerai. */
+  fours?: EtatFours;
+  /** RÉGLAGE (`activerSentiers`). Présent : les gens tracent des sentiers dans l'herbe. */
+  sentiers?: EtatSentiers;
+  /** RÉGLAGE (`activerMetiers`). Présent : les métiers du chapitre 4 aident, se comptent et se présentent. */
+  metiersNouveaux?: true;
   /** Les métiers que le joueur apprend d'un autre (`lecons.ts`). Absent : aucun. */
   lecons?: EtatLecons;
   /** Outils de fortune, en bois, parmi les outils ; et heures d'usage de l'outil entamé de chaque sorte. */

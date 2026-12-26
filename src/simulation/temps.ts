@@ -24,6 +24,11 @@ import { passerNature } from './nature';
 import { accorderOutils } from './outils';
 import { tenirLecons } from './lecons';
 import { accorderOuvrages, ouvragesEnSuspens } from './ouvrages';
+import { tenirRichesse } from './richesse';
+import { accorderEtages, tenirEtages } from './etages';
+import { accorderFours, tenirFours } from './fours';
+import { accorderSoif } from './soif';
+import { vieillirSentiers } from './sentiers';
 
 /** Le temps qui passe. */
 
@@ -52,6 +57,10 @@ export function accorder(m: Monde, demolir = false): void {
   accorderPlantations(m);
   accorderAvis(m);
   accorderOutils(m);
+  // Chapitre 4 : rien ne s'appelle tant que le réglage n'est pas là.
+  if (m.sim.fours) accorderFours(m);
+  if (m.sim.soif) accorderSoif(m);
+  if (m.sim.montagne?.filons) accorderEtages(m);
   degager(m);
 }
 
@@ -68,6 +77,7 @@ function unPas(m: Monde): void {
   // Un arbre abattu, un rocher posé : le monde a changé.
   if (m.etat !== avant) accorder(m, true);
   if (m.sim.terrassement) couler(m);
+  if (m.sim.montagne?.filons) tenirEtages(m);
   if (m.sim.pas % 60) return;
   if (!m.sim.seulement && ouvragesEnSuspens(m)) accorderOuvrages(m, true);
   if (!m.sim.seulement && enSuspens(m)) accorderChantiers(m, true);
@@ -79,6 +89,8 @@ function unPas(m: Monde): void {
   oublierHorsSaison(m);
   soigner(m);
   passerNature(m);
+  if (m.sim.fours) tenirFours(m);
+  if (m.sim.richesse) tenirRichesse(m);
   if (!m.sim.seulement) {
     noterAvancees(m);
     envoyerMessager(m);
@@ -98,6 +110,7 @@ function unPas(m: Monde): void {
   if (m.sim.cuisine) conserver(m);
   else gater(m);
   repousser(m);
+  if (m.sim.sentiers) vieillirSentiers(m);
 }
 
 /**

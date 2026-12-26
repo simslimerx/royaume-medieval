@@ -15,7 +15,7 @@ export function verifierComptes(e: EtatJeu, contexte = ''): void {
   const s = e.simulation!;
   for (const c of [...s.stocks.map((x) => x.contenu), ...s.personnes.map((p) => p.porte), ...Object.values(s.bilan)]) for (const [k, q] of Object.entries(c)) expect(q, `${k} ${contexte}`).toBeGreaterThan(0);
   for (const p of s.parcelles) expect(p.graines, contexte).toBeGreaterThanOrEqual(0);
-  const la = somme([...s.stocks.map((x) => x.contenu), ...s.personnes.map((p) => p.porte), { graines_plants: s.parcelles.reduce((t, p) => t + p.graines, 0) }, ...s.chantiers.map((c) => c.apporte), s.bilan.mange, s.bilan.brule, s.bilan.utilise, s.bilan.use, s.bilan.perdu, s.bilan.vendu]);
+  const la = somme([...s.stocks.map((x) => x.contenu), ...s.personnes.map((p) => p.porte), { graines_plants: s.parcelles.reduce((t, p) => t + p.graines, 0) }, ...s.chantiers.map((c) => c.apporte), ...(s.fours?.fournees ?? []).map((f) => f.apporte), s.bilan.mange, s.bilan.brule, s.bilan.utilise, s.bilan.use, s.bilan.perdu, s.bilan.vendu]);
   const entre = somme([s.bilan.depart, s.bilan.recolte, s.bilan.fabrique, s.bilan.rendu, s.bilan.achete]);
   for (const k of new Set([...Object.keys(la), ...Object.keys(entre)])) expect(la[k] ?? 0, `conservation de ${k} ${contexte}`).toBeCloseTo(entre[k] ?? 0, 5);
 }

@@ -29,7 +29,7 @@ const ROLES: Readonly<Partial<Record<IdMetier, Role>>> = {
 };
 const GESTES: Readonly<Record<GenreTravail, PoseDessin>> = {
   soigner: 'debout', abattre: 'bucheronner', arracher_souche: 'becher', enlever_rocher: 'piocher', deplacer_rocher: 'pousser', debroussailler: 'faucher', glaner: 'cueillir', pecher: 'pecher_ligne', poser_collet: 'cueillir', relever_collet: 'cueillir', reparer: 'marteler', prospecter: 'piocher', forger: 'marteler', creuser: 'piocher', creuser_terre: 'creuser_pelle', remblayer: 'becher', tailler: 'marteler', scier: 'scier', becher: 'becher', semer: 'semer', desherber: 'cueillir', recolter: 'faucher', cueillir: 'cueillir',
-  ranger: 'debout', garnir_feu: 'debout', apporter_graines: 'debout', apporter_materiaux: 'debout', batir: 'marteler', poser: 'pousser', fabriquer_outil: 'scier', forger_outil: 'marteler', entretenir_outil: 'marteler', apprendre: 'attendre', afficher: 'marteler', lire_avis: 'lire', cuisiner: 'cuisiner', arroser: 'arroser', conserver: 'cueillir',
+  ranger: 'debout', garnir_feu: 'debout', apporter_graines: 'debout', apporter_materiaux: 'debout', batir: 'marteler', poser: 'pousser', fabriquer_outil: 'scier', forger_outil: 'marteler', entretenir_outil: 'marteler', apprendre: 'attendre', afficher: 'marteler', lire_avis: 'lire', cuisiner: 'cuisiner', arroser: 'arroser', conserver: 'cueillir', puiser: 'cueillir', extraire: 'piocher', effondrer: 'piocher', fondre: 'cueillir', trier: 'marteler',
 };
 const OBJETS: Readonly<Partial<Record<IdRessource, Objet>>> = {
   bois: 'fagot', planches: 'planche', pierre: 'pierre', pierre_taillee: 'pierre', paille: 'gerbe', ble: 'gerbe', fourrage: 'gerbe', osier: 'fagot', legumes: 'panier', fruits: 'panier', graines_plants: 'semence', pain: 'pains', farine: 'sac', riz: 'sac',
@@ -81,7 +81,8 @@ function gesteDuChantier(c: Pick<Chantier, 'genre' | 'etape' | 'type' | 'fait' |
 }
 /** Ce qui ne va pas : le signe à montrer au-dessus d'elle. Le plus pressant d'abord ; rien quand tout va. */
 export interface Signe {
-  besoin: Besoin;
+  /** La soif attend sa marque au-dessus des têtes (`peindreSigne`, `src/jeu/moteur/guides.ts`). */
+  besoin: Exclude<Besoin, 'soif'>;
   /** Elle s'affaiblit déjà. */
   grave: boolean;
 }

@@ -44,11 +44,14 @@ import { apprendre, travailLecon } from './lecons';
 import { blocageNature, deNature, ouvrerNature, travailNature } from './nature';
 import { acheverSonde, tailleEnCours, taillerPierre } from './montagne';
 import { logementDe } from './roche';
+import { blocageEtage, etageDuChantier, ouvrerEtage, travailEtage, travauxEtages } from './etages';
+import { blocageFour, ouvrerFour, travailFour, travauxFours } from './fours';
+import { blocageSoif, ouvrerSoif, travailSoif, travauxSoif } from './soif';
 
 /**
  * Tout ce qu'il y a à faire, vu d'une seule façon : ce que le joueur a désigné (`t:`), les champs (`p:`), les arbres fruitiers (`f:`),
  * les chantiers (`c:` l'ouvrage, `a:` les matériaux), et ce que les gens font d'eux-mêmes : ranger un tas (`g:`), garnir le feu (`b:`),
- * apporter des graines (`s:`), tailler un outil de bois (`o:`).
+ * apporter des graines (`s:`), tailler un outil de bois (`o:`). Ceux du premier lot du chapitre 4 : `d:etage/`, `d:four/`, `d:soif/`.
  */
 export interface Travail {
   cle: string;
@@ -86,6 +89,8 @@ export interface Travail {
   regard?: Vec;
   /** Combien de gens y sont utiles ensemble. */
   ensemble: number;
+  /** −2 à −5, sous la montagne. Absent : à la surface, ou à −1. */
+  etage?: number;
 }
 
 const EST_TRANSPORT: ReadonlySet<GenreTravail> = new Set(['ranger', 'garnir_feu', 'apporter_graines', 'apporter_materiaux', 'poser']);
@@ -170,7 +175,7 @@ function rangement(m: Monde, s: Stock): Travail | null {
     t = { ressource: r, de: s.id, vers: vers.id };
     break;
   }
-  return transport(`g:${s.id}`, 'ranger', s, Math.ceil(chargeDe(s.contenu) / CAPACITE_PORTAGE), t);
+  return { ...transport(`g:${s.id}`, 'ranger', s, Math.ceil(chargeDe(s.contenu) / CAPACITE_PORTAGE), t), ...(s.etage !== undefined && { etage: s.etage }) };
 }
 /** L'ordre « Tout ranger » : tous les tas l'un après l'autre. */
 export const TOUT_RANGER = 'g:*';
@@ -233,7 +238,7 @@ function dUnChantier(m: Monde, id: string): Travail | null {
   const c = m.sim.chantiers.find((x) => x.id === id);
   const b = c && besoinDe(m.etat, c);
   if (!c || !b) return null;
-  const base = { cle: `c:${id}`, priorite: c.priorite, ...posteDeTravail(m.etat, c, b), ...(peutAttendre(m, c) && { confort: true as const }) };
+  const base = { cle: `c:${id}`, priorite: c.priorite, ...posteDeTravail(m.etat, c, b), ...(m.sim.montagne?.filons && etageDuChantier(m, c)), ...(peutAttendre(m, c) && { confort: true as const }) };
   if (c.etape === 'pose') return { ...base, genre: 'poser', heures: 0, fait: 0, ensemble: 1 };
   if (heuresPossibles(c, b) <= RIEN && c.fait < b.heures) return null;
   if (c.genre === 'roche') return { ...base, genre: 'creuser', heures: b.heures, fait: c.fait, ensemble: TRAVAUX.creuser.ensemble, metier: b.metier, niveau: b.niveau };
@@ -255,7 +260,7 @@ function apport(m: Monde, id: string): Travail | null {
     t = { ressource, de: de.id, vers: c.id };
     break;
   }
-  return { ...transport(`a:${id}`, 'apporter_materiaux', c, TRAVAUX.apporter_materiaux.ensemble, t, c.priorite), metier: b.metier, niveau: b.niveau, ...(estUnFeu(c) && { foyer: true as const }), ...(peutAttendre(m, c) && { confort: true as const }) };
+  return { ...transport(`a:${id}`, 'apporter_materiaux', c, TRAVAUX.apporter_materiaux.ensemble, t, c.priorite), ...(m.sim.montagne?.filons && etageDuChantier(m, c)), metier: b.metier, niveau: b.niveau, ...(estUnFeu(c) && { foyer: true as const }), ...(peutAttendre(m, c) && { confort: true as const }) };
 }
 /** On taille soi-même un outil de bois quand il n'y en a plus assez pour tout le monde. */
 function tailleOutil(m: Monde): Travail | null {
@@ -331,6 +336,39 @@ function arrosage(m: Monde, id: string): Travail | null {
   return { cle: `w:${id}`, genre: 'arroser', priorite: p.priorite, x: c ? c.x + 0.5 : p.x, y: c ? c.y + 0.5 : p.y, portee: c ? 1 : 2.4, heures: p.surface * EAU.heures, fait: fait * EAU.heures, ensemble: 1 };
 }
 
+/** Les travaux du premier lot du chapitre 4 : « d:<morceau>/<id> ». Un réglage éteint : aucun. */
+function duLot(m: Monde, cle: string): { morceau: 'etage' | 'four' | 'soif'; id: string } | null {
+  const i = cle.indexOf('/');
+  const morceau = cle.slice(2, i);
+  const id = cle.slice(i + 1);
+  return (morceau === 'etage' && m.sim.montagne?.filons) || (morceau === 'four' && m.sim.fours) || (morceau === 'soif' && m.sim.soif) ? { morceau, id } : null;
+}
+function travailDuLot(m: Monde, cle: string): Travail | null {
+  const la = duLot(m, cle);
+  switch (la?.morceau) {
+    case 'etage': return travailEtage(m, la.id);
+    case 'four': return travailFour(m, la.id);
+    case 'soif': return travailSoif(m, la.id);
+    default: return null;
+  }
+}
+function ouvrerDuLot(m: Monde, t: Travail, heures: number, soin: number): boolean {
+  switch (duLot(m, t.cle)?.morceau) {
+    case 'etage': return ouvrerEtage(m, t, heures, soin);
+    case 'four': return ouvrerFour(m, t, heures, soin);
+    case 'soif': return ouvrerSoif(m, t, heures, soin);
+    default: return true;
+  }
+}
+function blocageDuLot(m: Monde, t: Travail, sauf?: string): string | null {
+  switch (duLot(m, t.cle)?.morceau) {
+    case 'etage': return blocageEtage(m, t, sauf);
+    case 'four': return blocageFour(m, t, sauf);
+    case 'soif': return blocageSoif(m, t, sauf);
+    default: return null;
+  }
+}
+
 /** Le travail d'une clé, dans son état du moment ; null s'il n'y a plus rien à y faire. */
 export function travailDe(m: Monde, cle: string | undefined): Travail | null {
   if (!cle) return null;
@@ -360,6 +398,7 @@ export function travailDe(m: Monde, cle: string | undefined): Travail | null {
     case 'x': return travailConserver(m, id);
     case 'l': return lecture(m, id);
     case 'e': return travailTerre(m, id);
+    case 'd': return travailDuLot(m, cle);
   }
   const s = stockDe(m, id);
   return !s ? null : cle[0] === 'g' ? rangement(m, s) : garnissage(m, s);
@@ -398,6 +437,9 @@ export function tousLesTravaux(m: Monde): Travail[] {
   // Sans besoins, personne n'a froid : on ne garnit pas les feux.
   for (const s of m.sim.stocks) if (s.genre === 'sol' || (s.genre === 'foyer' && !m.sim.seulement)) garder(s.genre === 'sol' ? rangement(m, s) : garnissage(m, s));
   if (m.sim.outils) res.push(...travauxOutils(m));
+  if (m.sim.montagne?.filons) res.push(...travauxEtages(m));
+  if (m.sim.fours) res.push(...travauxFours(m));
+  if (m.sim.soif) res.push(...travauxSoif(m));
   return res;
 }
 
@@ -458,6 +500,7 @@ export function raisonBlocage(m: Monde, t: Travail, sauf?: string): string | nul
     if (!o.total) return 'Il faut un outil, et tu n’en as plus : avec deux bûches, on en taille un en bois.';
     if (o.pris >= o.total) return 'Tous les outils sont déjà pris.';
   }
+  if (t.cle[0] === 'd') return blocageDuLot(m, t, sauf);
   if (t.cle[0] === 'u') return raisonCuisine(m, t.cle.slice(2));
   if (t.genre === 'conserver') return refusConserver(m, t.cle.slice(2));
   if (t.genre === 'arroser') return refusArroser(m, m.sim.parcelles.find((x) => x.id === t.cle.slice(2))!);
@@ -534,7 +577,7 @@ export function fauteDestination(etat: EtatJeu, vers: Vec, rayon: number, sauf?:
 
 /** Habileté pour un travail. Le métier est celui de la recette, s'il y en a une. */
 export const habilete = (p: Personne, t: Pick<Travail, 'genre' | 'metier'>): number => p.metiers[metierDe(t)] ?? HABILETE_ORDINAIRE;
-export const metierDe = (t: Pick<Travail, 'genre' | 'metier'>): IdMetier => ((t.genre === 'batir' || t.genre === 'creuser') && t.metier) || TRAVAUX[t.genre].metier;
+export const metierDe = (t: Pick<Travail, 'genre' | 'metier'>): IdMetier => ((t.genre === 'batir' || t.genre === 'creuser' || t.genre === 'fondre' || t.genre === 'trier') && t.metier) || TRAVAUX[t.genre].metier;
 
 /** Ce qui passe avant une file d'ordres ordinaires, si cette personne peut le faire : la maison de la caravane à monter, puis un champ mûr ou à semer. */
 export function champDAbord(m: Monde, p: Personne): Travail | null {
@@ -589,6 +632,7 @@ export function ouvrer(m: Monde, t: Travail, heures: number, soin = 1): boolean 
   if (t.cle[0] === 'n') return entretenirOutil(m, t, heures);
   if (t.cle[0] === 'j') return forgerOutil(m, t, heures);
   if (t.cle[0] === 'i') return apprendre(m, t, heures);
+  if (t.cle[0] === 'd') return ouvrerDuLot(m, t, heures, soin);
   if (t.cle[0] === 'o') {
     const taille = t.fait + heures;
     m.sim.outillage = { ...m.sim.outillage, taille };

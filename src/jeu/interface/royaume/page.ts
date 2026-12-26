@@ -204,7 +204,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     h('div', 'ligne-r', icone('collet'), h('p', '', h('b', '', 'Collets'), h('span', 'doux', `${p.poses} sur 6 tendus${p.prets ? `, ${p.prets} prêt${p.prets > 1 ? 's' : ''}` : ''}`)))]));
   function reserves(v: VueRoyaume): HTMLElement {
     const la = new Map(v.reserves.map((l) => [l.id, l]));
-    const groupes = listerRessources().map((g) => ({ titre: g.titre, lignes: g.entrees.flatMap((r): LigneStock[] => (la.has(r.id) ? [la.get(r.id)!] : toutes ? v.epuisees.filter((l) => l.id === r.id) : [])) })).filter((g) => g.lignes.length);
+    const groupes = listerRessources((id) => la.has(id)).map((g) => ({ titre: g.titre, lignes: g.entrees.flatMap((r): LigneStock[] => (la.has(r.id) ? [la.get(r.id)!] : toutes ? v.epuisees.filter((l) => l.id === r.id) : [])) })).filter((g) => g.lignes.length);
     const bascule = bouton('lien-r', () => { toutes = !toutes; peindre(); }, toutes ? 'Voir seulement ce que j’ai' : `Voir aussi ce que je n’ai plus (${v.epuisees.length})`);
     bascule.hidden = !v.epuisees.length;
     bascule.dataset.cle = 'toutes';

@@ -106,6 +106,11 @@ export const demandesBete = sure('demandesBete', S.demandesBete, []);
 export const roche = sure('roche', S.roche, null);
 export const filons = sure('filons', S.filons, []);
 export const actionsRoche = sure('actionsRoche', S.actionsRoche, []);
+export const lireRichesse = sure('lireRichesse', S.lireRichesse, null);
+export const lireEtages = sure('lireEtages', S.lireEtages, null);
+export const lireFours = sure('lireFours', S.lireFours, null);
+export const lireSoif = sure('lireSoif', S.lireSoif, null);
+export const lireSentiers = sure('lireSentiers', S.lireSentiers, null);
 export const culturesActives = sure('culturesActives', S.culturesActives, false);
 
 // ───────────── Ordres ─────────────
@@ -146,6 +151,12 @@ export const terrasser = sure('terrasser', S.terrasser, REFUS);
 export const annulerTerrassement = sure('annulerTerrassement', S.annulerTerrassement, REFUS);
 export const effacerTerrassement = sure('effacerTerrassement', S.effacerTerrassement, REFUS);
 export const ponterCanal = sure('ponterCanal', S.ponterCanal, REFUS);
+export const activerNiveaux = sure('activerNiveaux', S.activerNiveaux, REFUS);
+export const activerEtages = sure('activerEtages', S.activerEtages, REFUS);
+export const activerFours = sure('activerFours', S.activerFours, REFUS);
+export const activerSoif = sure('activerSoif', S.activerSoif, REFUS);
+export const activerMetiers = sure('activerMetiers', S.activerMetiers, REFUS);
+export const activerSentiers = sure('activerSentiers', S.activerSentiers, REFUS);
 export const activerAttelage = sure('activerAttelage', S.activerAttelage, REFUS);
 export const acheterBete = sure('acheterBete', S.acheterBete, REFUS);
 export const acheterCharrette = sure('acheterCharrette', S.acheterCharrette, REFUS);

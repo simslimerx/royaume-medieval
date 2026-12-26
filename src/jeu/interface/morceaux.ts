@@ -1,9 +1,10 @@
 import type { EtatJeu } from '../contrat';
-import { CULTURES_BRANCHEES, OUTILS_BRANCHES, PECHE_BRANCHEE, USURE_BRANCHEE, ATTELAGE_BRANCHE, MONTAGNE_BRANCHEE, TERRE_BRANCHEE } from './ajouts';
-import { activerAttelage, activerCultures, activerVisiteurs, commencer, preparerMarche, activerMontagne, activerOutils, activerPeche, activerTerrassement, activerUsure } from './lectures';
+import { CULTURES_BRANCHEES, OUTILS_BRANCHES, PECHE_BRANCHEE, USURE_BRANCHEE, ATTELAGE_BRANCHE, ETAGES_BRANCHES, FOURS_BRANCHES, METIERS_BRANCHES, MONTAGNE_BRANCHEE, NIVEAUX_BRANCHES, SENTIERS_BRANCHES, SOIF_BRANCHEE, TERRE_BRANCHEE } from './ajouts';
+import { activerAttelage, activerCultures, activerVisiteurs, commencer, preparerMarche, activerMontagne, activerOutils, activerPeche, activerTerrassement, activerUsure, activerEtages, activerFours, activerMetiers, activerNiveaux, activerSentiers, activerSoif } from './lectures';
 
+type Morceau = readonly [boolean, (etat: EtatJeu) => { ok: true; etat: EtatJeu } | { ok: false; raison: string }];
 /** Les morceaux de la fin du chapitre 3, dans l'ordre où l'ouverture d'un pays les allume, neuf ou ancien. */
-const MORCEAUX: readonly (readonly [boolean, (etat: EtatJeu) => { ok: true; etat: EtatJeu } | { ok: false; raison: string }])[] = [
+const MORCEAUX: readonly Morceau[] = [
   [CULTURES_BRANCHEES, activerCultures],
   [PECHE_BRANCHEE, activerPeche],
   [OUTILS_BRANCHES, activerOutils],
@@ -13,10 +14,19 @@ const MORCEAUX: readonly (readonly [boolean, (etat: EtatJeu) => { ok: true; etat
   // Mithril et runite (`activerLegendes`) restent éteints : décision du créateur.
   [MONTAGNE_BRANCHEE, activerMontagne],
 ];
-/** Ce qui est branché s'ajoute au pays, sans rien lui enlever ; un morceau qui refuse laisse le pays comme il était. `tout` : pour les essais. */
+/** Ceux du premier lot du chapitre 4, après eux : les étages ont besoin de la montagne, et l'avoir compte tout le reste. */
+const CHAPITRE_4: readonly Morceau[] = [
+  [ETAGES_BRANCHES, activerEtages],
+  [FOURS_BRANCHES, activerFours],
+  [SOIF_BRANCHEE, activerSoif],
+  [METIERS_BRANCHES, activerMetiers],
+  [SENTIERS_BRANCHES, activerSentiers],
+  [NIVEAUX_BRANCHES, activerNiveaux],
+];
+/** Ce qui est branché s'ajoute au pays, sans rien lui enlever ; un morceau qui refuse laisse le pays comme il était. `tout` : ceux du chapitre 3, éteints compris, pour les essais. */
 export function allumer(etat: EtatJeu, tout = false): EtatJeu {
   let e = etat;
-  for (const [branche, activer] of MORCEAUX) if (branche || tout) {
+  for (const [branche, activer] of [...MORCEAUX.map(([b, f]): Morceau => [b || tout, f]), ...CHAPITRE_4]) if (branche) {
     const r = activer(e);
     if (r.ok) e = r.etat;
   }

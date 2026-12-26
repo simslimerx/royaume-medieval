@@ -50,11 +50,11 @@ function table(): Map<IdRessource, EntreeRessource> {
 }
 export const ressource = (id: IdRessource): EntreeRessource => table().get(id)!;
 
-/** Toutes les ressources par groupe, des plus simples aux plus rares. */
-export function listerRessources(): { id: GroupeRessource; titre: string; entrees: EntreeRessource[] }[] {
+/** Toutes les ressources par groupe, des plus simples aux plus rares. Celles que rien ne donne encore (`attend`) n'y sont que si `aussi` les veut : un joueur qui en a. */
+export function listerRessources(aussi: (id: IdRessource) => boolean = () => false): { id: GroupeRessource; titre: string; entrees: EntreeRessource[] }[] {
   // Un groupe nouveau dans les données se range à la suite.
   const groupes = [...new Set([...ORDRE, ...(Object.keys(GROUPES) as GroupeRessource[])])];
-  return groupes.map((id) => ({ id, titre: GROUPES[id], entrees: [...table().values()].filter((r) => r.groupe === id).sort((a, b) => a.niveau - b.niveau || a.valeur - b.valeur) }));
+  return groupes.map((id) => ({ id, titre: GROUPES[id], entrees: [...table().values()].filter((r) => r.groupe === id && (!RESSOURCES[r.id].attend || aussi(r.id))).sort((a, b) => a.niveau - b.niveau || a.valeur - b.valeur) }));
 }
 
 const enumerer = (mots: string[]): string => (mots.length < 2 ? mots.join('') : `${mots.slice(0, -1).join(', ')} et ${mots.at(-1)}`);

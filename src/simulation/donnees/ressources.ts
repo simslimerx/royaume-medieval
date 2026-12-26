@@ -51,6 +51,8 @@ export const AVEC_ARTICLE: Readonly<Record<IdRessource, string>> = {
   teinture: 'la teinture', plumes: 'les plumes', sel: 'le sel', bois_precieux: 'le bois précieux', planches: 'les planches', briques: 'les briques', tuiles: 'les tuiles', verre: 'le verre',
   pierre_taillee: 'la pierre taillée', marbre_poli: 'le marbre poli', clous: 'les clous', chaux: 'la chaux', farine: 'la farine', pain: 'le pain', fromage: 'le fromage', biere: 'la bière', vin: 'le vin',
   bronze: 'le bronze', acier: 'l’acier', gres: 'le grès', calcaire: 'le calcaire',
+  minerai_fer: 'le minerai de fer', minerai_cuivre: 'le minerai de cuivre', minerai_etain: 'le minerai d’étain', minerai_plomb: 'le minerai de plomb', minerai_argent: 'le minerai d’argent', minerai_or: 'le minerai d’or',
+  lapis_brut: 'le lapis-lazuli brut', emeraude_brute: 'les émeraudes brutes', diamant_brut: 'les diamants bruts', charbon_bois: 'le charbon de bois',
   viande: 'la viande', poisson_fume: 'le poisson fumé', legumes_serre: 'les légumes de serre', miel: 'le miel', outils: 'les outils', tissu: 'le tissu', vetements: 'les vêtements', cuir: 'le cuir',
   tapis: 'les tapis', meubles: 'les meubles', poterie: 'la poterie', bougies: 'les bougies', livres: 'les livres', bijoux: 'les bijoux', suif: 'le suif', cire: 'la cire',
 };

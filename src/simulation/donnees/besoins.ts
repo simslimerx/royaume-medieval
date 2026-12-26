@@ -93,6 +93,8 @@ export const GENE: Readonly<Record<Besoin, { seuil: number; reste: number }>> = 
   sommeil: { seuil: 0.6, reste: 0.5 },
   froid: { seuil: 0.5, reste: 0.6 },
   repos: { seuil: 0.7, reste: 0.7 },
+  // Sans effet tant que `Simulation.soif` est absent.
+  soif: { seuil: 0.7, reste: 0.7 },
 };
 
 /** Santé : jours pour tomber de 1 à 0 quand un besoin est à bout, et jours pour s'en remettre. */
@@ -103,7 +105,7 @@ export const REPIT = { jours: 10, tard: 14, printemps: 18 };
 export const PLAFOND_REPIT = 0.8;
 
 /** À partir de quand un besoin se montre au-dessus de la personne. */
-export const SIGNES: Readonly<Record<Besoin, number>> = { faim: 0.5, froid: 0.5, sommeil: 0.85, repos: 0.85 };
+export const SIGNES: Readonly<Record<Besoin, number>> = { faim: 0.5, froid: 0.5, sommeil: 0.85, repos: 0.85, soif: 0.6 };
 
 /** Même à bout de forces, on garde cette part de ses moyens : assez pour se tirer d'affaire. */
 export const VIGUEUR_MIN = 0.25;

@@ -21,8 +21,25 @@ export const ATTELAGE_BRANCHE: boolean = true || allume('attelage');
 /** Mines, carrières et demeures dans la roche. */
 export const MONTAGNE_BRANCHEE: boolean = true || allume('montagne');
 
+// Premier lot du chapitre 4. Tous éteints : chacun s'essaie avec `#allume=<nom>`.
+/** L'avoir, les trente niveaux et les rangs : `#allume=niveaux`. */
+export const NIVEAUX_BRANCHES: boolean = false || allume('niveaux');
+/** Les cinq étages de la mine : `#allume=etages`. */
+export const ETAGES_BRANCHES: boolean = false || allume('etages');
+/** Meules et fours à minerai : `#allume=fours`. */
+export const FOURS_BRANCHES: boolean = false || allume('fours');
+/** La soif, la cruche et l'outre : `#allume=soif`. */
+export const SOIF_BRANCHEE: boolean = false || allume('soif');
+/** Les trente-huit métiers nouveaux, la spécialité et le tablier : `#allume=metiers`. */
+export const METIERS_BRANCHES: boolean = false || allume('metiers');
+/** Les sentiers que les gens tracent dans l'herbe : `#allume=sentiers`. */
+export const SENTIERS_BRANCHES: boolean = false || allume('sentiers');
+
 /** Meubles et objets du dehors sans usage pour le moment : leur notice promettrait ce que le jeu ne fait pas encore. */
 export const CACHES: ReadonlySet<string> = new Set([
   ...(OUTILS_BRANCHES ? [] : ['meule_affuter', 'enclume', 'soufflet_forge']),
+  // Pas encore dans les données : ces identifiants leur sont réservés.
+  ...(FOURS_BRANCHES ? [] : ['meule_charbon', 'meule_briques', 'bas_fourneau', 'four_fondeur']),
+  ...(SOIF_BRANCHEE ? [] : ['puits_fortune']),
   ...(CULTURES_BRANCHEES ? [] : ['sechoir_herbes', 'crochets_cheminee', 'cave_voutee', 'fumoir']),
 ]);

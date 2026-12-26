@@ -51,6 +51,12 @@ import { ardeurDApprenti, attendSonEleve } from './lecons';
 import { vitesseOutil, outilPour, sansSonOutil, userVraiOutil } from './outils';
 import { type Travail, estInaccessible, estTransport, estUnFeu, raisonBlocage, foyersUtiles, habilete, metierDe, outilDe, ouvrer, reservePour, travailDe, userOutil, champDAbord } from './travaux';
 
+import { changerDEtage } from './etages';
+import { abordDuFour, livrerAuFour, placeAuFour } from './fours';
+import { aideDuMetier, noterOuvrage } from './metiers';
+import { fouler } from './sentiers';
+import { allerBoire, boireLEau, geneDeSoif, monterLaSoif, santeDeLaSoif } from './soif';
+
 /** Une minute de la vie de chacun : ses besoins, ce qu'il décide, ce qu'il fait. */
 
 export const OISIF: Activite = { genre: 'oisif', etape: 'faire' };
@@ -69,12 +75,12 @@ const PAS_AVANT_SOURCE = 300;
 /** Dans un champ, on continue d'ouvrer en avançant jusqu'à cette distance de l'endroit exact (m). */
 const PORTEE_CHAMP = 6;
 
-const gene = (p: Personne, b: Besoin): number => {
+const gene = (p: Personne, b: Exclude<Besoin, 'soif'>): number => {
   const { seuil, reste } = GENE[b];
   return 1 - (1 - reste) * Math.max(0, (p.besoins[b] - seuil) / (1 - seuil));
 };
 /** Part de ses moyens dont dispose une personne, selon ses besoins et sa santé. */
-export const vigueur = (p: Personne): number => Math.max(VIGUEUR_MIN, gene(p, 'faim') * gene(p, 'sommeil') * gene(p, 'froid') * gene(p, 'repos') * (0.4 + 0.6 * p.sante) * (MORAL.effet[0] + (MORAL.effet[1] - MORAL.effet[0]) * p.moral));
+export const vigueur = (p: Personne): number => Math.max(VIGUEUR_MIN, gene(p, 'faim') * gene(p, 'sommeil') * gene(p, 'froid') * gene(p, 'repos') * (p.besoins.soif === undefined ? 1 : geneDeSoif(p)) * (0.4 + 0.6 * p.sante) * (MORAL.effet[0] + (MORAL.effet[1] - MORAL.effet[0]) * p.moral));
 /** Mètres d'herbe parcourus par heure. La fatigue pèse moins sur la marche que sur l'ouvrage. */
 export const allure = (p: Personne): number => ALLURE * Math.sqrt(vigueur(p)) * (1 - (p.mene ? 0 : 1) * (RALENTI_CHARGE * Math.min(CAPACITE_PORTAGE, chargeDe(p.porte) / (p.aDeux ? 2 : 1))) / CAPACITE_PORTAGE);
 export const ralentiNeige = (neige: number, cout: number): number => 1 + neige * (cout <= MARCHE.pave ? RALENTI_NEIGE.route : RALENTI_NEIGE.herbe);
@@ -158,11 +164,13 @@ function subir(m: Monde, p: Personne): Personne {
     sommeil: borner(b.sommeil + sommeil * DT),
     froid: borner(b.froid + froid * (froid > 0 ? 1 - bien.abrite : 1) * DT),
     repos: borner(b.repos + repos * (repos > 0 ? 1 - bien.endurance : 1) * DT),
+    ...(m.sim.soif && { soif: borner(monterLaSoif(m, p)) }),
   };
   // Le répit de qui arrive d'une partie sans besoins.
   if ((m.sim.grace ?? 0) > m.sim.pas) for (const k of ['faim', 'froid'] as const) besoins[k] = Math.min(besoins[k], PLAFOND_REPIT);
   let sante = 0;
   for (const k of ['faim', 'froid', 'sommeil'] as const) if (besoins[k] >= SANTE.bout) sante -= 1 / SANTE.jours[k];
+  if (m.sim.soif) sante -= santeDeLaSoif(m, besoins);
   if (sante === 0) sante = (1 + bien.sante + (p.sante < 1 ? effetIci(m.etat, 'sante', p, maison?.id ?? roche?.id ?? null) : 0)) / SANTE.guerison;
   return { ...p, besoins, sante: borner(p.sante + (sante * DT) / 24) };
 }
@@ -303,7 +311,7 @@ function decider(m: Monde, p: Personne): Activite | null {
   const s = ordre ? SEUILS_ORDRE : SEUILS;
   const { genre } = p.activite;
   const { faim, sommeil, froid, repos } = p.besoins;
-  if (genre === 'manger') return null;
+  if (genre === 'manger' || genre === 'boire') return null;
   const nuit = heureDeRepos(m);
   const heureDeRepas = REPAS.some(([a, b]) => m.heure >= a && m.heure < b);
   if (genre === 'dormir') {
@@ -318,6 +326,8 @@ function decider(m: Monde, p: Personne): Activite | null {
     const ou = r && stockDe(m, r.de);
     if (r && (faim >= s.faim || !ou || faim >= SEUILS.repas + Math.hypot(ou.x - p.x, ou.y - p.y) / DISTANCE_REPAS)) return r;
   }
+  const eau = m.sim.soif ? allerBoire(m, p) : null;
+  if (eau) return eau;
   if (nuit && sommeil >= (ordre ? SEUILS_ORDRE.nuit : SEUILS.sommeilNuit)) return lieuDeSommeil(m, p);
   if (genre === 'se_chauffer') return froid < SEUILS.froidPasse || !quantite(stockDe(m, p.activite.de)?.contenu ?? {}, 'bois') ? OISIF : null;
   if (froid >= s.froid && !porteAuFeu(m, p)) {
@@ -376,6 +386,7 @@ export function marcher(m: Monde, p: Personne): Personne {
     const porte = porteFranchie(g, ici, suivant);
     if (porte && !portes().peutPasser(vue(m), p.id, porte, m.heure)) return arreter();
     marquerPas(m, { ...p, ...suivant }, ici);
+    if (m.sim.sentiers) fouler(m, p, ici, suivant);
     metres += Math.hypot(suivant.x - ici.x, suivant.y - ici.y);
     ici = suivant;
     if (!la) break;
@@ -439,6 +450,8 @@ function sePlacer(m: Monde, p: Personne, i: number): Personne {
 const sansRecherche = ({ cherche: _cherche, enjambe: _enjambe, ...p }: Personne): Personne => p;
 function rejoindre(m: Monde, p: Personne, but: But): { ou: 'la' | 'route' | 'impossible'; p: Personne; motif?: Motif } {
   if (p.chemin.length) return { ou: 'route', p: marcher(m, p) };
+  const etage = m.sim.montagne?.filons ? changerDEtage(m, p, but) : null;
+  if (etage) return etage;
   // Il était allé jusqu'à son cheval.
   if (p.monture !== undefined) return { ou: 'route', p: aSaMonture(m, p) };
   const g = grille(m);
@@ -655,14 +668,15 @@ function travailler(m: Monde, p: Personne): Personne {
   else if (sorte) userOutil(m, sorte, DT * (t.genre === 'creuser' || t.genre === 'tailler' ? USURE_ROCHE : 1));
   const avant = m.sim.personnes.find((q) => q.id === p.id);
   const ouvre = p.mene?.avec === 'araire' ? m.sim.parcelles.find((x) => x.id === t.cle.slice(2)) : undefined;
-  const fini = ouvrer(m, t, h * vigueur(p) * efficacite * DT * (1 + atoutsDe(m.sim, p.id).ouvrage) * (p.contrat?.plainte ? CONTRAT.ouvrage : 1) * (la?.rendement ?? 1) * (p.mene ? rendementAraire(m, p) : 1), (connu ? h : SANS_METIER.qualite) * (sorte === 'fortune' ? 0.8 : 1));
+  const fini = ouvrer(m, t, h * vigueur(p) * efficacite * DT * (1 + atoutsDe(m.sim, p.id).ouvrage) * (p.contrat?.plainte ? CONTRAT.ouvrage : 1) * (la?.rendement ?? 1) * (p.mene ? rendementAraire(m, p) : 1) * (m.sim.metiersNouveaux ? aideDuMetier(m, p, t) : 1), (connu ? h : SANS_METIER.qualite) * (sorte === 'fortune' ? 0.8 : 1));
   // Ce que l'araire a ouvert compte pour la récolte.
   const champ = ouvre && m.sim.parcelles.find((x) => x.id === ouvre.id);
   if (champ) remplacer(m.sim.parcelles, { ...champ, araire: Math.min(1, (champ.araire ?? 0) + Math.max(0, (fini ? t.heures : champ.fait) - ouvre.fait) / t.heures) });
   // Il a pu poser le dernier pieu d'un enclos de l'autre côté (`ouvrages.ts`).
   const ici = m.sim.personnes.find((q) => q.id === p.id);
   const ou = ici && ici !== avant ? { x: ici.x, y: ici.y } : {};
-  return { ...(la ? enHauteur(m, r.p, la, r.ou === 'la') : r.p), ...ou, metiers, ...(fini ? { activite: OISIF, chemin: [] } : { activite: { ...a, etape: 'faire' as const } }) };
+  const q: Personne = { ...(la ? enHauteur(m, r.p, la, r.ou === 'la') : r.p), ...ou, metiers, ...(fini ? { activite: OISIF, chemin: [] } : { activite: { ...a, etape: 'faire' as const } }) };
+  return m.sim.metiersNouveaux ? noterOuvrage(m, q, t) : q;
 }
 
 /** Place à la destination d'un transport. */
@@ -672,6 +686,7 @@ function placeVers(m: Monde, vers: string, r: IdRessource): number {
   const k = m.sim.chantiers.find((x) => x.id === vers);
   if (k) return Math.max(0, quantite(materiauxAttendus(m.etat, k), r) - quantite(k.apporte, r));
   const c = m.sim.parcelles.find((x) => x.id === vers);
+  if (!c && m.sim.fours) return placeAuFour(m, vers, r);
   return c && r === 'graines_plants' ? Math.max(0, grainesVoulues(c) - c.graines) : 0;
 }
 /** Tout ce qu'il y a à porter là, et le chemin à faire : faut-il une bête ? */
@@ -742,12 +757,13 @@ function porter(m: Monde, p: Personne): Personne {
   const s = stockDe(m, a.vers);
   const k = s ? undefined : m.sim.chantiers.find((x) => x.id === a.vers);
   const c = s || k ? undefined : m.sim.parcelles.find((x) => x.id === a.vers);
-  if ((!s && !c && !k) || estVide(p.porte)) return vide();
+  const f = !s && !k && !c && m.sim.fours && a.vers !== undefined ? abordDuFour(m, a.vers) : null;
+  if ((!s && !c && !k && !f) || estVide(p.porte)) return vide();
   if (p.mene && a.reste !== undefined) return patienter(p);
   // Sa charrette porte encore autre chose, pour une autre réserve.
   if (p.mene && a.attele === undefined && s) return { ...p, activite: { ...a, attele: suiteDuVoyage(m, p, abordStock(m.etat, s)) } };
   const quai = p.mene && a.attele && a.attele !== 'non' ? a.attele.quai : undefined;
-  const r = rejoindre(m, p, quai ? { x: quai.x, y: quai.y, portee: quai.portee } : s ? abordStock(m.etat, s) : k ? { x: k.x, y: k.y, portee: 2 } : { x: c!.x, y: c!.y, portee: Math.max(1.5, Math.sqrt(c!.surface) / 2 + 1) });
+  const r = rejoindre(m, p, quai ? { x: quai.x, y: quai.y, portee: quai.portee } : s ? abordStock(m.etat, s) : k ? { x: k.x, y: k.y, portee: 2 } : f ?? { x: c!.x, y: c!.y, portee: Math.max(1.5, Math.sqrt(c!.surface) / 2 + 1) });
   if (r.ou === 'impossible') return renoncer(m, p, s ? s.id : a.cle!, r.motif);
   if (r.ou === 'route') return r.p;
   let { porte } = p;
@@ -758,7 +774,8 @@ function porter(m: Monde, p: Personne): Personne {
     else if (k) {
       const ici = m.sim.chantiers.find((x) => x.id === k.id)!;
       remplacer(m.sim.chantiers, { ...ici, apporte: changer(ici.apporte, res, q) });
-    } else remplacer(m.sim.parcelles, { ...c!, graines: c!.graines + q });
+    } else if (f) livrerAuFour(m, a.vers!, res, q);
+    else remplacer(m.sim.parcelles, { ...c!, graines: c!.graines + q });
     porte = changer(porte, res, -q);
   }
   // Décharger prend un moment ; de la porte à la réserve, on finit à bras.
@@ -803,7 +820,7 @@ function chercher(m: Monde, p: Personne): Personne {
 }
 
 /** Occupations dictées par un besoin : un ordre attend qu'elles finissent. */
-const VITALES: ReadonlySet<Activite['genre']> = new Set(['manger', 'dormir', 'se_chauffer', 'souffler']);
+const VITALES: ReadonlySet<Activite['genre']> = new Set(['manger', 'dormir', 'se_chauffer', 'souffler', 'boire']);
 
 /** Prend, poursuit ou termine l'ordre en tête de file. */
 function suivreOrdre(m: Monde, p: Personne): Personne {
@@ -925,6 +942,7 @@ export function vivre(m: Monde, i: number): boolean {
       }
       break;
     }
+    case 'boire': p = boireLEau(m, p, rejoindre); break;
     case 'souffler': break;
   }
   p = tenirPorte(m, p.mene ? p : sePlacer(m, p, i));

@@ -38,6 +38,10 @@ import { alertesOutils, raisonOutil } from './outils';
 import { nomCulture, nombreOutils, raisonBlocage, tousLesTravaux, travailDe } from './travaux';
 import { ID_JOUEUR } from './donnees/depart';
 import { enAttente } from './ordres';
+import { alertesRichesse } from './richesse';
+import { alertesEtages } from './etages';
+import { alertesFours } from './fours';
+import { alertesSoif } from './soif';
 
 /** Prévenir tôt, dire la cause, dire quoi faire (cahier des charges, section 12). Des phrases prêtes à afficher. */
 
@@ -258,5 +262,9 @@ export function alertes(recu: EtatJeu): Alerte[] {
 
   const rang = { grave: 0, attention: 1, info: 2 };
   res.push(...alertesNature(m), ...alertesBetes(m));
+  if (m.sim.richesse) res.push(...alertesRichesse(m));
+  if (m.sim.soif) res.push(...alertesSoif(m));
+  if (m.sim.montagne?.filons) res.push(...alertesEtages(m));
+  if (m.sim.fours) res.push(...alertesFours(m));
   return res.sort((a, b) => rang[a.niveau] - rang[b.niveau]);
 }

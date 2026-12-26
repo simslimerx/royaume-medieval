@@ -52,6 +52,12 @@ export const TRAVAUX: Readonly<Record<GenreTravail, { nom: string; fait: string;
   cuisiner: { nom: 'Cuisiner', fait: 'cuisine', metier: 'boulanger', ensemble: 1, outil: false, utilite: 2.4 },
   conserver: { nom: 'Fumer et sécher', fait: 'garnit le fumoir ou le séchoir', metier: 'paysan', ensemble: 1, outil: false, utilite: 1.8 },
   arroser: { nom: 'Arroser', fait: 'arrose un champ', metier: 'paysan', ensemble: 1, outil: false, utilite: 1.7 },
+  // Premier lot du chapitre 4. Le vrai métier de `fondre` et de `trier` est celui de la fournée ou de la pierre.
+  puiser: { nom: 'Puiser de l’eau', fait: 'va remplir la cruche', metier: 'paysan', ensemble: 1, outil: false, utilite: 2.2 },
+  extraire: { nom: 'Exploiter un filon', fait: 'frappe le filon', metier: 'mineur', ensemble: 2, outil: true, utilite: 1.4 },
+  fondre: { nom: 'Travailler au four', fait: 'mène une fournée', metier: 'fondeur', ensemble: 1, outil: false, utilite: 1.6 },
+  effondrer: { nom: 'Faire effondrer la mine', fait: 'fait tomber l’entrée de la mine', metier: 'mineur', ensemble: 2, outil: true, utilite: 1.4 },
+  trier: { nom: 'Dégrossir les pierres brutes', fait: 'dégrossit une pierre brute', metier: 'orfevre', ensemble: 1, outil: false, utilite: 1.2 },
   apporter_graines: { nom: 'Apporter les graines', fait: 'porte des graines au champ', metier: 'paysan', ensemble: 1, outil: false, utilite: 1.6 },
 };
 

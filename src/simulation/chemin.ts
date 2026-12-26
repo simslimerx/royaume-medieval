@@ -44,6 +44,8 @@ export interface But {
   portee: number;
   /** Seulement à ces cases-là (`autourDeLaChose`) ; on va à celle qui demande le moins de chemin. */
   cases?: readonly number[];
+  /** −2 à −5, sous la montagne. Absent : à la surface, ou à −1. */
+  etage?: number;
 }
 /** Pourquoi il n'y a pas de chemin. */
 export type Motif = 'eau' | 'barree' | 'murs' | 'cloture' | 'enferme' | 'place' | 'loin' | 'gue' | 'brume';

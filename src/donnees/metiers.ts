@@ -5,6 +5,8 @@ export interface Metier {
   nom: string;
   /** En pièces par jour de travail. */
   salaire: number;
+  /** Ce qu'il attend pour avoir de l'ouvrage, au milieu d'une phrase. Présent : on le montre en grisé, et personne ne se présente. */
+  attend?: string;
 }
 
 const FICHES = {
@@ -40,6 +42,48 @@ const FICHES = {
   brodeur: { nom: 'brodeur', salaire: 28 },
   doreur: { nom: 'doreur', salaire: 32 },
   orfevre: { nom: 'orfèvre', salaire: 40 },
+
+  // Premier lot du chapitre 4 : ils aident à un ouvrage qui existe déjà. Ce que chacun change : `AIDES` (`src/simulation/donnees/metiers.ts`).
+  cuisinier: { nom: 'cuisinier', salaire: 14 },
+  couvreur: { nom: 'couvreur', salaire: 18 },
+  charbonnier: { nom: 'charbonnier', salaire: 12 },
+  chaufournier: { nom: 'chaufournier', salaire: 14 },
+  tuilier: { nom: 'tuilier-briquetier', salaire: 15 },
+  terrassier: { nom: 'terrassier', salaire: 12 },
+  puisatier: { nom: 'puisatier', salaire: 16 },
+  charretier: { nom: 'charretier', salaire: 13 },
+  marechal_ferrant: { nom: 'maréchal-ferrant', salaire: 19 },
+  charron: { nom: 'charron', salaire: 18 },
+  bourrelier: { nom: 'bourrelier-sellier', salaire: 16 },
+  tonnelier: { nom: 'tonnelier', salaire: 17 },
+  boucher: { nom: 'boucher', salaire: 14 },
+  saunier: { nom: 'saunier', salaire: 12 },
+  cordier: { nom: 'cordier', salaire: 13 },
+  fileuse: { nom: 'fileuse', salaire: 12 },
+  herboriste: { nom: 'herboriste', salaire: 14 },
+  soigneur: { nom: 'soigneur', salaire: 20 },
+  menestrel: { nom: 'ménestrel', salaire: 16 },
+  intendant: { nom: 'intendant', salaire: 24 },
+  armurier: { nom: 'armurier', salaire: 26 },
+
+  // Ceux dont l'ouvrage n'existe pas encore : visibles en grisé, et personne ne se présente.
+  berger: { nom: 'berger', salaire: 11, attend: 'l’élevage' },
+  fromager: { nom: 'fromager', salaire: 13, attend: 'l’élevage' },
+  cordonnier: { nom: 'cordonnier', salaire: 16, attend: 'les habits qui s’usent' },
+  barbier: { nom: 'barbier', salaire: 15, attend: 'les familles' },
+  sage_femme: { nom: 'sage-femme', salaire: 16, attend: 'les naissances' },
+  maitre_ecole: { nom: 'maître d’école', salaire: 20, attend: 'les enfants' },
+  cure: { nom: 'curé', salaire: 18, attend: 'l’église' },
+  aubergiste: { nom: 'aubergiste', salaire: 18, attend: 'les visiteurs et l’auberge' },
+  boutiquier: { nom: 'boutiquier', salaire: 18, attend: 'les familles et le marché' },
+  colporteur: { nom: 'colporteur', salaire: 13, attend: 'les autres villages' },
+  banquier: { nom: 'banquier', salaire: 30, attend: 'les prêts' },
+  garde: { nom: 'garde', salaire: 16, attend: 'les vols, puis la noblesse' },
+  prevot: { nom: 'prévôt', salaire: 28, attend: 'la justice' },
+  chasseur: { nom: 'chasseur', salaire: 14, attend: 'la chasse' },
+  veneur: { nom: 'veneur', salaire: 20, attend: 'la chasse et la noblesse' },
+  fauconnier: { nom: 'fauconnier', salaire: 22, attend: 'la chasse et la noblesse' },
+  heraut: { nom: 'héraut', salaire: 18, attend: 'la noblesse' },
 } satisfies Record<string, Omit<Metier, 'id'>>;
 
 export type IdMetier = keyof typeof FICHES;

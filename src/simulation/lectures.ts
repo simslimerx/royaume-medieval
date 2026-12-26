@@ -29,6 +29,12 @@ import * as visite from './visites';
 import * as terrasse from './terrassement';
 import * as terre from './terre';
 import type { IdCulture } from './contrat';
+import * as avoir from './richesse';
+import * as etage from './etages';
+import * as four from './fours';
+import * as boisson from './soif';
+import * as sentier from './sentiers';
+import type { EtatSentiers } from './sentiers-etat';
 import { TOUTES_CULTURES } from './donnees/cultures';
 
 /**
@@ -38,8 +44,8 @@ import { TOUTES_CULTURES } from './donnees/cultures';
 let severe = false;
 export const lecturesSeveres = (oui: boolean): void => void (severe = oui);
 const dites = new Set<string>();
-/** `quoi` est une fonction : ces modules se chargent les uns les autres, on ne les lit qu'à l'appel. */
-const sure = <A extends unknown[], R>(nom: string, quoi: () => (...a: A) => R, rien: (...a: A) => NoInfer<R>) => (...a: A): R => {
+/** Pour chaque façade (`facades/`) aussi. `quoi` est une fonction : ces modules se chargent les uns les autres, on ne les lit qu'à l'appel. */
+export const sure = <A extends unknown[], R>(nom: string, quoi: () => (...a: A) => R, rien: (...a: A) => NoInfer<R>) => (...a: A): R => {
   try {
     return quoi()(...a);
   } catch (faute) {
@@ -169,3 +175,10 @@ export const derniereCulture = sure('derniereCulture', () => (etat: EtatJeu): Id
 export const perteSiChange = sure('perteSiChange', () => (etat: EtatJeu, parcelleId: string): culture.PerteChange | null => { const m = lecture.lire(etat); return m && culture.perteDe(m, parcelleId); }, nul);
 /** Un fumoir ou un séchoir touché. */
 export const fournee = sure('fournee', () => (etat: EtatJeu, objetId: string): rangement.VueFournee | null => { const m = lecture.lire(etat); return m && rangement.vueFournee(m, objetId); }, nul);
+
+// Premier lot du chapitre 4 : null tant que le réglage de chacun n'est pas là.
+export const lireRichesse = sure('lireRichesse', () => (etat: EtatJeu): avoir.VueRichesse | null => { const m = etat.simulation?.richesse ? lecture.lire(etat) : null; return m && avoir.vueRichesse(m); }, nul);
+export const lireEtages = sure('lireEtages', () => (etat: EtatJeu): etage.VueEtages | null => { const m = etat.simulation?.montagne?.filons ? lecture.lire(etat) : null; return m && etage.vueEtages(m); }, nul);
+export const lireFours = sure('lireFours', () => (etat: EtatJeu): four.VueFours | null => { const m = etat.simulation?.fours ? lecture.lire(etat) : null; return m && four.vueFours(m); }, nul);
+export const lireSoif = sure('lireSoif', () => (etat: EtatJeu): boisson.VueSoif | null => { const m = etat.simulation?.soif ? lecture.lire(etat) : null; return m && boisson.vueSoif(m); }, nul);
+export const lireSentiers = sure('lireSentiers', () => (etat: EtatJeu): EtatSentiers | null => { const m = etat.simulation?.sentiers ? lecture.lire(etat) : null; return m && sentier.vueSentiers(m); }, nul);

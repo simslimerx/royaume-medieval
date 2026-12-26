@@ -25,7 +25,7 @@ import type { Simulation } from '../simulation/contrat';
 // ───────────────────────────── État du jeu ─────────────────────────────
 
 /** Numéro de version du format de sauvegarde. À augmenter à chaque changement incompatible. */
-export const VERSION_ETAT = 4;
+export const VERSION_ETAT = 5;
 
 /** Le terrain de l'étape 1 : une seule parcelle rectangulaire. */
 export interface Terrain {
@@ -300,6 +300,8 @@ export interface Affichage {
   margesUtiles?: { haut: number; droite: number; bas: number; gauche: number };
   /** Bulles de texte des pancartes : selon le zoom (défaut), toujours, ou jamais. */
   etiquettes?: 'auto' | 'toujours' | 'jamais';
+  /** Étage montré : `lieu` vaut `montagne`, ou plus tard l'identifiant d'une maison ; `n` : 0 la surface, −1 et plus bas sous terre. Absent : comme avant, d'après `toitsOuverts`. */
+  etage?: { lieu: string; n: number };
   /** Partie sur la carte : cases en cours de peinture au doigt, à ajouter au terrain ou à rendre (voir `devisTerrain`). */
   zonePeinte?: ZonePeinte;
 }

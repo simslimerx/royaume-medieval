@@ -57,6 +57,8 @@ export const MIGRATIONS: Migrations = {
   2: (brut) => brut,
   // Les ponts des sols peints et les portails des clôtures : une page restée sur l'ancienne version les perdrait. Rien à changer dans le fichier.
   3: (brut) => brut,
+  // Étages de la mine, soif, fours, niveaux, sentiers et métiers nouveaux, tous facultatifs : une page restée sur l'ancienne version les effacerait en silence. Rien à changer dans le fichier.
+  4: (brut) => brut,
 };
 
 /** Partie saine, mais dont la carte vient d'une version précédente du générateur : elle ne se rouvrira plus jamais. */
