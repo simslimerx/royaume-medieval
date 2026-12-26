@@ -267,4 +267,4 @@
 - Sentiers dans l'herbe : seulement les gens (ni bêtes ni charrettes).
 - Charbon pour les fours (question reposée à sa demande) : DU BOIS ET DE LA MINE. Le charbon de bois se fait en meule dehors (bois empilé, couvert de terre, deux jours à l'étouffée) ; le charbon de la mine sert aussi et chauffe mieux. Le charbonnier fait le charbon de bois.
 - Filons de la mine : ÉPUISABLES mais plus généreux, et BEAUCOUP plus généreux en bas. Un coup de pioche donne toujours 1 ; c'est le filon qui dure plus longtemps.
-- Mine finie : on peut FAIRE EFFONDRER une entrée (et ses galeries) quand elle est épuisée, puis en ouvrir une nouvelle à côté pour continuer d'explorer la montagne. (Reste à préciser : ce que redevient la roche effondrée.)
+- Mine finie : on peut FAIRE EFFONDRER une entrée (et ses galeries) quand elle est épuisée, puis en ouvrir une nouvelle à côté pour continuer d'explorer la montagne. La roche effondrée REDEVIENT NEUVE, avec de NOUVEAUX minerais (nouveau tirage) : la montagne ne s'épuise donc jamais vraiment.
