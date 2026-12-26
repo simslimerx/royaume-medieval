@@ -226,3 +226,10 @@
 - Deux familles du même métier : elles se partagent les clients, les prix baissent.
 - Commandes à un artisan : selon le RANG du joueur — paysan, sa commande attend son tour ; haute noblesse, elle passe en premier.
 - Les familles ont leurs propres réserves.
+- Priorité des commandes : chaque rang fait gagner des places (paysan à son tour ; bourgeois avant les paysans ; noble avant tous ; haute noblesse aussitôt).
+- Un enfant apprend auprès de ses parents, d'un maître, ou à l'école.
+- Les enfants du joueur : il choisit ce qu'ils apprennent.
+- Un enfant peut être doué pour un métier, visible dans sa fiche.
+- Le suzerain ne demande rien : il ne fait qu'accorder (la question « si tu ne réponds pas » est donc sans objet).
+- Les lettres déjà lues DISPARAISSENT (pas de coffre à lettres).
+- À ×5, quand quelque chose demande une décision, le jeu repasse à ×1 et le dit.
