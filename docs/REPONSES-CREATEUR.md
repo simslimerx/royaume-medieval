@@ -243,3 +243,4 @@
 - Proposé par Fable, non tranché : ouvrir la coupe de côté (C) en touchant le numéro de l'étage.
 - Début du chapitre 4 : faire d'un coup 1 (niveaux et rangs), 2 (étages sous la montagne) et 3 (soif et nouveaux métiers), vérifier les bugs, pousser, puis attendre ses ordres.
 - Prix chez le marchand validés : âne 180 pièces, charrette 160 pièces (cheval 600).
+- Premier lot du chapitre 4, complété : « mets le 5 et le 11 aussi avec le 1, 2 et 3 » — niveaux et rangs, étages sous la montagne, soif et nouveaux métiers, impôts avec estime et réputation, lieux communs. Les autres parties (4 familles, 6 mariage et succession, 7 chasse, 8 élevage, 9 argent et prêts, 10 météo) attendent ses ordres. Note de Fable : les impôts et les lieux communs reposent sur les familles ; un morceau minimal des familles devra venir avec, à lui dire au moment de le faire.
