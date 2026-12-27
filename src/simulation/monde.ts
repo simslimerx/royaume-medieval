@@ -152,6 +152,36 @@ export function raccourcir(liste: readonly unknown[], n: number): void {
   changee(liste);
 }
 
+const cachets = new WeakMap<object, { noms: string[]; vus: unknown[]; n: number }>();
+let cachet = 0;
+/**
+ * Un nombre qui change dès que quoi que ce soit a changé dans le plan de travail : l'heure, le bâti, un morceau de la simulation, un seul élément
+ * d'une de ses listes. Deux appels qui rendent le même nombre voient exactement le même monde. Tout y est comparé par référence.
+ */
+export function cachetDe(m: Monde): number {
+  const sim = m.sim as Readonly<Record<string, unknown>>;
+  let c = cachets.get(m);
+  if (!c) cachets.set(m, (c = { noms: [], vus: [], n: ++cachet }));
+  const { noms, vus } = c;
+  let i = 0;
+  let pareil = true;
+  const voir = (nom: string, x: unknown): void => {
+    if (noms[i] !== nom || vus[i] !== x) [pareil, noms[i], vus[i]] = [false, nom, x];
+    i++;
+  };
+  voir('etat', m.etat);
+  voir('jour', m.jour);
+  voir('climat', m.climat);
+  voir('labours', m.labours);
+  for (const k in sim) {
+    voir(k, sim[k]);
+    if (Array.isArray(sim[k])) voir(k, version(sim[k] as unknown[]));
+  }
+  if (noms.length !== i) [pareil, noms.length, vus.length] = [false, i, i];
+  if (!pareil) c.n = ++cachet;
+  return c.n;
+}
+
 /**
  * Retient le dernier résultat d'un calcul tant que rien de ce qu'il a lu (`de`) n'a changé : des références, car tout l'état est immuable, et
  * des nombres. Pour une liste du plan de travail, donner la liste ET sa `version`. Le calcul ne doit rien changer, ni lire autre chose que `de`.

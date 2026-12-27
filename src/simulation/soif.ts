@@ -6,7 +6,7 @@ import { sauvagesPres } from '../modele/monde';
 import type { Vec } from '../rendu/contrat';
 import { quantiteEnClair } from '../economie';
 import type { Alerte } from './alertes';
-import { estCouverte, estFait } from './bati';
+import { estCouverte, estFait, meubleDe } from './bati';
 import { LIBRE_CARAVANE } from './caravane';
 import { champDans } from './champs';
 import type { But } from './chemin';
@@ -22,7 +22,7 @@ import { EAU } from './donnees/eau';
 import { type PointDEau, pointDEau, puitsBatis } from './eau';
 import { trouverOu } from './lieux';
 import { gorgeesDOutre } from './metiers';
-import { DT, MINUTES_JOUR, type Monde, changer, entrees, grille, heureDeRepos, memoire, noter, nouvelId, quantite, remplacer, selonSaison, vue } from './monde';
+import { DT, MINUTES_JOUR, type Monde, changer, entrees, grille, heureDeRepos, memoire, noter, nouvelId, quantite, rangDe, remplacer, selonSaison, vue } from './monde';
 import { entend } from './ordres';
 import { ouPrendre, prelever, recetteTenue } from './peche';
 import { logementDe } from './roche';
@@ -126,8 +126,8 @@ const garder = (r: Readonly<Record<string, number>>, la: (id: string) => boolean
 export function accorderSoif(m: Monde): void {
   const e = etat(m);
   // Rangée ou en main d'un joueur qui la déplace, une cruche posée ailleurs garde son nom, donc son eau.
-  const la = garder(e.cruches, (id) => (id === TONNELET ? m.sim.caravane !== undefined : m.etat.meubles.some((f) => f.id === id) || !!m.sim.ranges?.some((r) => r.id === id)));
-  const siennes = garder(e.outres, (id) => m.sim.personnes.some((p) => p.id === id));
+  const la = garder(e.cruches, (id) => (id === TONNELET ? m.sim.caravane !== undefined : meubleDe(m.etat, id) !== undefined || !!m.sim.ranges?.some((r) => r.id === id)));
+  const siennes = garder(e.outres, (id) => rangDe(m.sim.personnes, id) >= 0);
   const orphelin = e.ouvrage && !m.sim.personnes.some((p) => p.id === e.ouvrage!.pour);
   if (la === e.cruches && siennes === e.outres && !orphelin) return;
   const { ouvrage, ...reste } = e;

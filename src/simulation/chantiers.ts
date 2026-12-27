@@ -340,7 +340,8 @@ function abandonner(m: Monde, c: Chantier): void {
 }
 
 let reglee: { etat: Pick<EtatJeu, 'maisons' | 'meubles' | 'exterieurs' | 'traces'>; faits: unknown; batis: unknown; ouverts: string } | null = null;
-const ouverts = (m: Monde): string => m.sim.chantiers.map((c) => c.id).join();
+const ouvertsVus = memoire<string>();
+const ouverts = (m: Monde): string => ouvertsVus([m.sim.chantiers, version(m.sim.chantiers)], () => m.sim.chantiers.map((c) => c.id).join());
 
 const memes = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
 export const nouveauChantier = (id: string, genre: Chantier['genre'], etape: IdEtape, p: Vec): Chantier => ({ id, genre, etape, fait: 0, apporte: {}, priorite: 2, total: 0, x: p.x, y: p.y, soin: 0, heures: 0 });
@@ -377,7 +378,8 @@ export function toutEstFait(m: Monde, offert = false): void {
 /** Le délai pour changer d'avis est-il passé ? Regardé à l'heure juste seulement : le découpage du temps n'y change rien. */
 export const tropTard = (m: Monde, depuis: number): boolean => m.sim.pas % 60 === 0 && m.sim.pas - depuis >= DELAI_DEMOLITION * 60;
 /** Quelque chose attend-il d'être démoli ? À revoir toutes les heures (`temps.ts`). */
-export const enSuspens = (m: Monde): boolean => !!m.sim.batis?.some((b) => b.enTrop !== undefined) || !!m.sim.faits?.some((f) => f.enTrop !== undefined) || m.sim.chantiers.some((c) => c.absent !== undefined);
+export const enSuspens = (m: Monde): boolean => batisEnTrop([m.sim.batis, m.sim.faits], () => !!m.sim.batis?.some((b) => b.enTrop !== undefined) || !!m.sim.faits?.some((f) => f.enTrop !== undefined)) || m.sim.chantiers.some((c) => c.absent !== undefined);
+const batisEnTrop = memoire<boolean>();
 
 /**
  * Compare le plan du joueur et ce qui est bâti. `demolir` : seulement quand le temps passe. Sinon, les nouveaux chantiers s'ouvrent,

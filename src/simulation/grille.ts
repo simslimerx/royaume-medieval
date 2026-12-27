@@ -71,6 +71,8 @@ interface Tuile {
   /** Points de passage écartés de leur centre, par indice dans la tuile. */
   points: Map<number, Vec>;
   de: readonly unknown[];
+  /** La boîte de chaque trait (`boitesDe`), à la première question. */
+  boites?: { murs: Float64Array; bas: Float64Array; seuils: Float64Array };
 }
 export interface Grille {
   /** Jamais deux fois le même : même numéro, même grille, rien n'y a changé. */
@@ -365,6 +367,19 @@ function percesAutour(g: Grille, z: Boite): { maisonId: string; bati: Bati }[] {
     ...tracesAutour(g.etat, elargir(z, 1)).filter((t) => t.portails?.length).flatMap((t) => ((bati) => (bati ? [{ maisonId: '', bati }] : []))(clotureDebout(g.etat, t))),
   ];
 }
+const percesVus = new WeakMap<Grille, Map<number, ReturnType<typeof percesAutour>>>();
+/** La même chose, gardée avec la grille. Les index de l'état rangent par blocs aux bords entiers : deux boîtes qui touchent les mêmes mètres ont la même réponse. */
+function percesPres(g: Grille, z: Boite): ReturnType<typeof percesAutour> {
+  const [x0, y0] = [Math.floor(z.x0), Math.floor(z.y0)];
+  const [l, h] = [Math.floor(z.x1) - x0, Math.floor(z.y1) - y0];
+  if (!dedans(g, x0, y0) || l > 7 || h > 7) return percesAutour(g, z);
+  let par = percesVus.get(g);
+  if (!par) percesVus.set(g, (par = new Map()));
+  const cle = (y0 * g.cote + x0) * 64 + h * 8 + l;
+  let r = par.get(cle);
+  if (!r) par.set(cle, (r = percesAutour(g, z)));
+  return r;
+}
 /** Peut-on entrer ? */
 export const aUnePorte = (maison: PlanMaison): boolean => batiDe(maison).portes.length > 0;
 
@@ -651,9 +666,10 @@ export function lireLeSol(g: Grille, x: number, y: number): void {
 /** Un meuble ou un objet est-il sur ce trait ? */
 export function encombree(g: Grille, a: Vec, b: Vec): boolean {
   const borne = (v: number): number => Math.max(0, Math.min(g.nb - 1, Math.floor(v / T)));
-  for (let y = borne(Math.min(a.y, b.y)); y <= borne(Math.max(a.y, b.y)); y++) {
-    for (let x = borne(Math.min(a.x, b.x)); x <= borne(Math.max(a.x, b.x)); x++) {
-      if (tuile(g, x, y).mous.some(({ forme: f, boite: k }) => Math.min(a.x, b.x) <= k.x1 && Math.max(a.x, b.x) >= k.x0 && Math.min(a.y, b.y) <= k.y1 && Math.max(a.y, b.y) >= k.y0 && (contient(f, a) || contient(f, b) || f.some((p, i) => croise(a, b, [p, f[(i + 1) % f.length]!]))))) return true;
+  const [x0, x1, y0, y1] = [Math.min(a.x, b.x), Math.max(a.x, b.x), Math.min(a.y, b.y), Math.max(a.y, b.y)];
+  for (let y = borne(y0); y <= borne(y1); y++) {
+    for (let x = borne(x0); x <= borne(x1); x++) {
+      for (const { forme: f, boite: k } of tuile(g, x, y).mous) if (x0 <= k.x1 && x1 >= k.x0 && y0 <= k.y1 && y1 >= k.y0 && (contient(f, a) || contient(f, b) || f.some((p, i) => croise(a, b, [p, f[(i + 1) % f.length]!])))) return true;
     }
   }
   return false;
@@ -663,8 +679,11 @@ export function ecartAuMur(g: Grille, p: Vec): number {
   let d = 1;
   if (!dedans(g, Math.floor(p.x), Math.floor(p.y))) return 0;
   const t = tuile(g, Math.floor(p.x / T), Math.floor(p.y / T));
-  for (const [a, b] of [...t.murs, ...t.bas]) d = Math.min(d, projeter(p, a, b).d);
-  for (const [a, b] of t.seuils) d = Math.min(d, projeter(p, a, b).d);
+  // Un trait dont la boîte est plus loin que `d` ne peut pas être plus près.
+  for (const l of [t.murs, t.bas, t.seuils]) for (const [a, b] of l) {
+    if (Math.min(a.x, b.x) - p.x > d || p.x - Math.max(a.x, b.x) > d || Math.min(a.y, b.y) - p.y > d || p.y - Math.max(a.y, b.y) > d) continue;
+    d = Math.min(d, projeter(p, a, b).d);
+  }
   return d;
 }
 /** Une clôture passe-t-elle par là ? Pour dire ce qui ferme un endroit. */
@@ -672,13 +691,28 @@ export const aCote = (g: Grille, p: Vec, type: 'cloture' | 'bati', rayon: number
   g.etage !== undefined ? false : type === 'bati'
     ? batisAutour(g.etat, { x0: p.x, y0: p.y, x1: p.x, y1: p.y }, rayon).some((m) => touche(boiteMaison(m), { x0: p.x, y0: p.y, x1: p.x, y1: p.y }, rayon))
     : tracesAutour(g.etat, { x0: p.x - rayon, y0: p.y - rayon, x1: p.x + rayon, y1: p.y + rayon }).some((t) => ficheExterieur(t.type)?.categorie === 'cloture' && bordTrace(t, p) < rayon);
+const boitesDe = (murs: readonly Mur[]): Float64Array => {
+  const r = new Float64Array(murs.length * 4);
+  murs.forEach(([c, d], i) => r.set([Math.min(c.x, d.x), Math.max(c.x, d.x), Math.min(c.y, d.y), Math.max(c.y, d.y)], 4 * i));
+  return r;
+};
+/** Ce trait, tenu dans cette boîte, coupe-t-il un de ces murs ? Le même test que `croise`, sans regarder les points des murs qui sont loin. */
+function coupe(a: Vec, b: Vec, x0: number, y0: number, x1: number, y1: number, murs: readonly Mur[], boites: Float64Array): boolean {
+  for (let i = 0, k = 0; i < murs.length; i++, k += 4) {
+    if (x1 < boites[k]! || boites[k + 1]! < x0 || y1 < boites[k + 2]! || boites[k + 3]! < y0) continue;
+    if (croise(a, b, murs[i]!)) return true;
+  }
+  return false;
+}
 /** Aucun mur ni porte entre deux points proches ? `parPorte` : une porte ne compte pas (on est en train de la franchir) ; `enjambe` : une clôture basse non plus. */
 export function voieLibre(g: Grille, a: Vec, b: Vec, parPorte = false, enjambe = false): boolean {
   const borne = (v: number): number => Math.max(0, Math.min(g.nb - 1, Math.floor(v / T)));
-  for (let y = borne(Math.min(a.y, b.y)); y <= borne(Math.max(a.y, b.y)); y++) {
-    for (let x = borne(Math.min(a.x, b.x)); x <= borne(Math.max(a.x, b.x)); x++) {
+  const [x0, x1, y0, y1] = [Math.min(a.x, b.x), Math.max(a.x, b.x), Math.min(a.y, b.y), Math.max(a.y, b.y)];
+  for (let y = borne(y0); y <= borne(y1); y++) {
+    for (let x = borne(x0); x <= borne(x1); x++) {
       const t = tuile(g, x, y);
-      if (t.murs.some((m) => croise(a, b, m)) || (!enjambe && t.bas.some((m) => croise(a, b, m))) || (!parPorte && t.seuils.some((m) => croise(a, b, m)))) return false;
+      const k = (t.boites ??= { murs: boitesDe(t.murs), bas: boitesDe(t.bas), seuils: boitesDe(t.seuils) });
+      if (coupe(a, b, x0, y0, x1, y1, t.murs, k.murs) || (!enjambe && coupe(a, b, x0, y0, x1, y1, t.bas, k.bas)) || (!parPorte && coupe(a, b, x0, y0, x1, y1, t.seuils, k.seuils))) return false;
     }
   }
   return true;
@@ -705,7 +739,7 @@ export const coutSurPlace = (g: Grille, p: Vec): number => coutEn(g, p) || (gueE
 const auSec = (g: Grille, a: Vec, b: Vec): boolean => [0, 0.25, 0.5, 0.75].every((t) => coutEn(g, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }) > 0);
 /** La porte dont un pas franchit l'embrasure, s'il y en a une. */
 export function porteFranchie(g: Grille, a: Vec, b: Vec): Porte | null {
-  for (const { maisonId, bati } of percesAutour(g, { x0: Math.min(a.x, b.x), y0: Math.min(a.y, b.y), x1: Math.max(a.x, b.x), y1: Math.max(a.y, b.y) })) {
+  for (const { maisonId, bati } of percesPres(g, { x0: Math.min(a.x, b.x), y0: Math.min(a.y, b.y), x1: Math.max(a.x, b.x), y1: Math.max(a.y, b.y) })) {
     const i = bati.seuils.findIndex((s) => croise(a, b, s));
     if (i < 0) continue;
     const id = bati.seuilsDe[i]!;
@@ -715,7 +749,7 @@ export function porteFranchie(g: Grille, a: Vec, b: Vec): Porte | null {
 }
 /** Une porte à portée de main d'un point, parmi celles que l'on veut. */
 export function porteProche(g: Grille, p: Vec, rayon = 0.75, voulue: (id: string, centre: Vec) => boolean = () => true): { porte: Porte; centre: Vec } | null {
-  for (const { maisonId, bati } of percesAutour(g, { x0: p.x, y0: p.y, x1: p.x, y1: p.y })) {
+  for (const { maisonId, bati } of percesPres(g, { x0: p.x, y0: p.y, x1: p.x, y1: p.y })) {
     const x = bati.portes.find((o) => !o.libre && Math.hypot(o.centre.x - p.x, o.centre.y - p.y) <= rayon && voulue(o.id, o.centre));
     if (x) return { porte: { maisonId, ouvertureId: x.id }, centre: x.centre };
   }

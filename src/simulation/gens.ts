@@ -408,7 +408,8 @@ function decider(m: Monde, p: Personne): Activite | null {
 /** Porte que quelqu'un d'autre est en train de franchir, là devant : on attend son tour. */
 function doitAttendre(m: Monde, p: Personne): boolean {
   if ((p.file ?? 0) >= FOULE.attente) return false;
-  const passe = m.sim.personnes.find((q) => q.id !== p.id && q.passage !== undefined && q.passage !== p.passage && q.chemin.length > 0 && Math.hypot(q.x - p.x, q.y - p.y) < 2.5);
+  let passe: Personne | undefined;
+  for (const q of m.sim.personnes) if (q.passage !== undefined && q.passage !== p.passage && q.chemin.length > 0 && q.id !== p.id && Math.hypot(q.x - p.x, q.y - p.y) < 2.5) { passe = q; break; }
   if (!passe) return false;
   const la = porteProche(grille(m), p, 1.6);
   return la?.porte.ouvertureId === passe.passage && p.chemin.some((q) => Math.hypot(q.x - la!.centre.x, q.y - la!.centre.y) < 0.05);
@@ -511,9 +512,17 @@ function ouSeServir(m: Monde, p: Personne): But | null {
 /** Deux personnes arrêtées au même endroit : la dernière venue fait un pas de côté, sans s'éloigner de ce qu'elle fait. */
 function sePlacer(m: Monde, p: Personne, i: number): Personne {
   if (p.perche || p.echelle || p.chemin.length || p.visite || p.etal || (p.venue && p.venue.etape !== 'attendre')) return p;
-  const autres = m.sim.personnes.filter((q, k) => k !== i && !q.perche && !q.chemin.length && q.etage === p.etage && Math.hypot(q.x - p.x, q.y - p.y) < 2);
+  const autres: Personne[] = [];
+  let serre = false;
+  for (const [k, q] of m.sim.personnes.entries()) {
+    if (k === i || Math.abs(q.x - p.x) >= 2 || Math.abs(q.y - p.y) >= 2 || q.perche || q.chemin.length || q.etage !== p.etage) continue;
+    const d = Math.hypot(q.x - p.x, q.y - p.y);
+    if (d >= 2) continue;
+    autres.push(q);
+    if (k < i && d < FOULE.place) serre = true;
+  }
+  if (!serre) return p;
   const gene = (x: Vec): boolean => autres.some((q) => Math.hypot(q.x - x.x, q.y - x.y) < FOULE.place);
-  if (!autres.some((q) => m.sim.personnes.indexOf(q) < i && Math.hypot(q.x - p.x, q.y - p.y) < FOULE.place)) return p;
   const g = saGrille(m, p);
   // Il vient prendre ou poser quelque chose : il reste à portée, sans quoi il reviendrait sans fin ; pas de place à côté, il se sert d'où il est.
   // Un transport de chantier, lui, se tient près de l'ouvrage (`travailDe`).

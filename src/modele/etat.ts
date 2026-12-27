@@ -144,9 +144,20 @@ export function pieceSous(etat: EtatJeu, point: Vec): { maison: PlanMaison; piec
   return null;
 }
 
+const parNom = new WeakMap<readonly PlanMaison[], Map<string, PlanMaison>>();
+/** La première maison de ce nom dans la liste (gardé en mémoire : l'état est immuable). */
+function maisonNommee(maisons: readonly PlanMaison[], id: string): PlanMaison | undefined {
+  if (maisons.length < 4) return maisons.find((h) => h.id === id);
+  let r = parNom.get(maisons);
+  if (!r) {
+    parNom.set(maisons, (r = new Map()));
+    for (const h of maisons) if (!r.has(h.id)) r.set(h.id, h);
+  }
+  return r.get(id);
+}
 /** Position d'un meuble dans le monde, qu'il soit dans une maison ou dehors. */
 export function poseMonde(etat: Pick<EtatJeu, 'maisons'>, m: MeublePose): { x: number; y: number; angle: number } {
-  const maison = m.maisonId === null ? undefined : etat.maisons.find((h) => h.id === m.maisonId);
+  const maison = m.maisonId === null ? undefined : maisonNommee(etat.maisons, m.maisonId);
   if (!maison) return { x: m.x, y: m.y, angle: m.angle };
   return { ...versMonde(maison, m), angle: m.angle + maison.angle };
 }

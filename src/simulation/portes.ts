@@ -1,6 +1,7 @@
 import type { EtatJeu } from '../jeu/contrat';
 import { PROPRIETAIRE_JOUEUR, REGLES_PORTES } from '../modele/portes';
 import type { Vec } from '../rendu/contrat';
+import { meubleDe } from './bati';
 
 /**
  * Point d'accroche UNIQUE vers les portes et volets du modèle (`src/modele/portes.ts`), branché d'office sur ses règles.
@@ -25,7 +26,7 @@ export interface ReglesPortes {
 export function passantDe(etat: EtatJeu, id: string, porte: Pick<Porte, 'maisonId' | 'ouvertureId'>): string {
   const p = etat.simulation?.personnes.find((q) => q.id === id);
   if (p?.statut !== 'solde') return id;
-  return !etat.portes?.[porte.ouvertureId]?.barree || etat.meubles.some((f) => f.id === p.lit && f.maisonId === porte.maisonId) ? PROPRIETAIRE_JOUEUR : id;
+  return !etat.portes?.[porte.ouvertureId]?.barree || (p.lit !== undefined && meubleDe(etat, p.lit)?.maisonId === porte.maisonId) ? PROPRIETAIRE_JOUEUR : id;
 }
 const DU_JEU: ReglesPortes = { ...REGLES_PORTES, peutPasser: (etat, id, porte, heure) => REGLES_PORTES.peutPasser(etat, id, porte, heure) || REGLES_PORTES.peutPasser(etat, passantDe(etat, id, porte), porte, heure) };
 let regles: ReglesPortes = DU_JEU;

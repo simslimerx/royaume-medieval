@@ -35,7 +35,7 @@ import { rentreManger } from './voyage';
 import { phraseVocation } from './vocation';
 import type { IdOutil, IdQualite } from './donnees/outils';
 import { enMain } from './outils';
-import { type Travail, choisirTravail, estTransport, raisonBlocage, tousLesTravaux, travailDe } from './travaux';
+import { type Travail, auTravail, choisirTravail, estTransport, raisonBlocage, tousLesTravaux, travailDe } from './travaux';
 
 /** Lire la simulation : ce que le moteur dessine et ce que l'interface affiche. Rien ici ne change l'état. */
 
@@ -249,7 +249,7 @@ export function tachesMarquees(etat: EtatJeu): Marquee[] {
   if (!m) return [];
   return m.sim.taches.map((tache) => {
     const cle = `t:${tache.id}`;
-    const n = m.sim.personnes.filter((p) => p.activite.cle === cle).length;
+    const n = auTravail(m, cle);
     const raison = n ? null : raisonBlocage(m, travailDe(m, cle)!);
     return { tache, avancement: tache.fait / tache.heures, gens: n, ...(raison && { raison }), ...(tache.genre === 'abattre' && tache.fait > 0 && { abattage: abattageDe(tache) }) };
   });
@@ -323,7 +323,7 @@ export function chantiers(etat: EtatJeu): VueChantier[] {
     const r = resteDe(m.etat, c);
     const [fait, tout] = [r.reduce((s, x) => s + x.fait, 0), r.reduce((s, x) => s + x.total, 0)];
     const travaux = [travailDe(m, `c:${c.id}`), travailDe(m, `a:${c.id}`)].filter((t) => t !== null);
-    const n = m.sim.personnes.filter((p) => p.activite.cle === `c:${c.id}` || p.activite.cle === `a:${c.id}`).length;
+    const n = auTravail(m, `c:${c.id}`) + auTravail(m, `a:${c.id}`);
     const raisons = travaux.map((t) => raisonBlocage(m, t));
     const raison = n || raisons.some((x) => x === null) ? null : raisons[0];
     return [{
@@ -416,7 +416,7 @@ export function champs(etat: EtatJeu): Champ[] {
   if (!m) return [];
   return m.sim.parcelles.map((p) => {
     const t = travailDe(m, `p:${p.id}`) ?? travailDe(m, `s:${p.id}`);
-    const raison = t && !m.sim.personnes.some((x) => x.activite.cle === t.cle) ? raisonBlocage(m, t) : null;
+    const raison = t && !auTravail(m, t.cle) ? raisonBlocage(m, t) : null;
     const perdu = p.phase === 'pousse' && perduAuGel(p, m.jour);
     const mur = p.phase === 'pousse' && !perdu ? resteAMurir(p, m.jour) : null;
     return {
@@ -520,7 +520,7 @@ export const bloques = (m: Monde): { travail: Travail; raison: string }[] => {
   /** Quelqu'un va déjà en rapporter : une tâche en donnera. */
   const enRoute = (r: IdRessource): boolean => m.sim.taches.some((t) => quantite(t.produit, r) > 0);
   return tousLesTravaux(m).flatMap((travail) => {
-    if (m.sim.personnes.some((p) => p.activite.cle === travail.cle)) return [];
+    if (auTravail(m, travail.cle)) return [];
     // Le bois du baluchon peut rester où il est : on ne réclame pas de réserve pour lui.
     if (estTransport(travail.genre) && m.sim.stocks.some((s) => s.baluchon && `g:${s.id}` === travail.cle)) return [];
     // Ce que le joueur a arrêté lui-même, ou qui s'arrange déjà, n'est pas une alerte.

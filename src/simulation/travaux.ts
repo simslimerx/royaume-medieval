@@ -31,7 +31,7 @@ import { mijoter, raisonCuisine, travailCuisine } from './cuisine';
 import { aArroser, refusArroser } from './eau';
 import { attraitDuRangement, avancerFournee, estGardee, fournees, refusConserver, travailConserver } from './rangement';
 import { CHAMP, DISTANCE_REFERENCE, FRUITIERS, GLANAGE, HEURES_JOURNEE, type IdGlanage, POIDS_IMPORTANCE, PREVOYANCE, REGARNIR, REPOUSSE, TRAVAUX, URGENCE_CHAMP, URGENCE_FAIM, URGENCE_FEU, URGENCE_LIT, VERGER } from './donnees/travaux';
-import { type Monde, MINUTES_JOUR, RIEN, changer, entrees, froideur, grille, memoire, nouvelId, noter, quantite, remplacer, retirer, ajouterA, version } from './monde';
+import { type Monde, MINUTES_JOUR, RIEN, changer, entrees, froideur, grille, memoire, nouvelId, noter, quantite, rangDe, remplacer, retirer, ajouterA, version } from './monde';
 import { abordStock, chargeDe, phraseSansPlace, placePour, poserASol, prendre, rationsDe, stockDe, tientDansLeSac, conteneursDe } from './stocks';
 import { affichage, affichages, lecture } from './avis';
 import { litsBatis, meubleDe } from './bati';
@@ -533,7 +533,17 @@ export function tousLesTravaux(m: Monde): Travail[] {
   return res;
 }
 
-const auTravail = (m: Monde, cle: string, sauf?: string): number => m.sim.personnes.filter((p) => p.id !== sauf && p.activite.cle === cle).length;
+const occupes = memoire<ReadonlyMap<string, number>>();
+/** Combien de gens ont cette clé pour occupation, sans compter `sauf`. */
+export function auTravail(m: Pick<Monde, 'sim'>, cle: string, sauf?: string): number {
+  const l = occupes([m.sim.personnes, version(m.sim.personnes)], () => {
+    const r = new Map<string, number>();
+    for (const { activite: { cle: k } } of m.sim.personnes) if (k !== undefined) r.set(k, (r.get(k) ?? 0) + 1);
+    return r;
+  });
+  const n = l.get(cle) ?? 0;
+  return n && sauf !== undefined && m.sim.personnes[rangDe(m.sim.personnes, sauf)]?.activite.cle === cle ? n - 1 : n;
+}
 /** Outils que l'on a, et ceux que des gens tiennent déjà. */
 export function outils(m: Monde, sauf?: string): { total: number; pris: number } {
   const total = nombreOutils(m);

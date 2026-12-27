@@ -6,6 +6,7 @@ import { DUREE_JOUR_S, type EtatJeu } from '../jeu/contrat';
 import { poseMonde } from '../modele';
 import { graineTexte } from '../rendu/alea';
 import type { Vec } from '../rendu/contrat';
+import { meubleDe } from './bati';
 // Types et durées seulement : la simulation ne dessine rien.
 import { type Personne as Apparence, creerApparence } from '../rendu/personnages/apparence';
 import type { OptionsPersonne } from '../rendu/personnages/dessin';
@@ -64,7 +65,7 @@ export function apparence(p: Personne): Apparence {
 export function couche(etat: EtatJeu, p: Personne): { x: number; y: number; angle: number; abri?: string } | null {
   const { genre, etape, meubleId } = p.activite;
   if (genre !== 'dormir' || etape !== 'faire' || meubleId === undefined) return null;
-  const lit = etat.meubles.find((f) => f.id === meubleId);
+  const lit = meubleDe(etat, meubleId);
   if (lit) return poseMonde(etat, lit);
   const hutte = etat.exterieurs.find((e) => e.id === meubleId);
   // Les pieds vers l'entrée.

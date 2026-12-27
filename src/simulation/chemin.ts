@@ -532,13 +532,14 @@ const emprunte = (l: Lien, { passe, gues }: Suite): boolean => (l.gue ? gues : p
 /** Le tour de ce qui entoure une case, sans rien enjamber : son lieu clos, ou null si l'on en sort. */
 export function lieuClos(g: Grille, k: number, passe: (porte: Porte) => boolean, facons: Facons = {}): ReadonlySet<number> | null {
   const r = estClos(g, new Set([k]), AUCUN, { passe, gues: !!facons.gues, enjambe: !!facons.enjambe });
-  return r.clos ? r.vues : null;
+  return r.clos ? new Set(r.vues.liste) : null;
 }
-function estClos(g: Grille, buts: ReadonlySet<number>, departs: ReadonlySet<number>, suite: Suite, sorties?: ReadonlySet<number>, max = CLOS_MAX): { clos: boolean; cases: number; vues: ReadonlySet<number> } {
+function estClos(g: Grille, buts: ReadonlySet<number>, departs: ReadonlySet<number>, suite: Suite, sorties?: ReadonlySet<number>, max = CLOS_MAX): { clos: boolean; cases: number; vues: Cases } {
   const { cote } = g;
   const liens = liensDe(g);
-  const vues = new Set(buts);
-  for (const k of vues) {
+  const vues = new Cases(buts);
+  for (let i = 0; i < vues.size; i++) {
+    const k = vues.liste[i]!;
     if (departs.has(k) || vues.size > max || sorties?.has(k)) return { clos: false, cases: vues.size, vues };
     const x = k % cote;
     const y = (k - x) / cote;
@@ -555,6 +556,36 @@ function estClos(g: Grille, buts: ReadonlySet<number>, departs: ReadonlySet<numb
     for (const l of liens.get(k) ?? []) if (emprunte(l, suite)) vues.add(l.vers);
   }
   return { clos: true, cases: vues.size, vues };
+}
+/** Marques des cases vues, partagées d'un tour à l'autre : seules celles du `tour` en cours comptent. */
+let [cles, tours, tourDuMoment] = [new Int32Array(1 << 12), new Uint32Array(1 << 12), 0];
+/** Un ensemble de cases qui se parcourt dans l'ordre où on les ajoute, comme un `Set`, bien plus vite. Un seul sert à la fois. */
+class Cases {
+  readonly liste: number[] = [];
+  private masque = cles.length - 1;
+  constructor(debut: Iterable<number>) {
+    if (++tourDuMoment > 4e9) { tours.fill(0); tourDuMoment = 1; }
+    for (const k of debut) this.add(k);
+  }
+  get size(): number { return this.liste.length; }
+  private ou(k: number): number {
+    let i = Math.imul(k, 0x9e3779b1) >>> 0 & this.masque;
+    while (tours[i] === tourDuMoment && cles[i] !== k) i = (i + 1) & this.masque;
+    return i;
+  }
+  has(k: number): boolean { return tours[this.ou(k)] === tourDuMoment; }
+  add(k: number): void {
+    const i = this.ou(k);
+    if (tours[i] === tourDuMoment) return;
+    [cles[i], tours[i]] = [k, tourDuMoment];
+    this.liste.push(k);
+    if (this.liste.length * 2 > cles.length) this.agrandir();
+  }
+  private agrandir(): void {
+    [cles, tours] = [new Int32Array(2 * cles.length), new Uint32Array(2 * cles.length)];
+    this.masque = cles.length - 1;
+    for (const k of this.liste) { const i = this.ou(k); [cles[i], tours[i]] = [k, tourDuMoment]; }
+  }
 }
 
 interface Point {

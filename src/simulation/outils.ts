@@ -14,7 +14,7 @@ import { PECHE } from './donnees/peche';
 import { HEURES_JOURNEE, TRAVAUX } from './donnees/travaux';
 import { combustiblePour } from './fours';
 import { lire } from './lecture';
-import { MINUTES_JOUR, type Monde, changer, entrees, noter, nouvelId, quantite, remplacer } from './monde';
+import { MINUTES_JOUR, type Monde, cachetDe, changer, entrees, memoire, noter, nouvelId, quantite, rangDe, remplacer, version } from './monde';
 import type { CommandeOutil, EtatOutils, OutilReel } from './outils-etat';
 import { abordStock, deposer, poserASol, prendre } from './stocks';
 import { type ResultatTache, commander } from './taches';
@@ -140,27 +140,70 @@ export function outilDuTravail(m: Pick<Monde, 'sim'>, t: Pick<Travail, 'cle' | '
 }
 const vitesse = (o: OutilReel, roche?: boolean): number => QUALITES[o.qualite][roche ? 'roche' : 'ailleurs'];
 /** Du plus rapide au plus lent ; à égalité, on finit celui qui est entamé. */
-const dansLOrdre = (m: Monde, g: OutilDuGeste): OutilReel[] => de(m, g.outil).sort((a, b) => vitesse(b, g.roche) - vitesse(a, g.roche) || useA(b) - useA(a));
+const dansLOrdre = (m: Monde, g: OutilDuGeste): readonly OutilReel[] => {
+  const cle = `${g.outil}${g.roche ? '/roche' : ''}`;
+  let l = ordresParListe.get(etat(m).liste);
+  if (!l) ordresParListe.set(etat(m).liste, (l = new Map()));
+  let r = l.get(cle);
+  if (!r) l.set(cle, (r = de(m, g.outil).sort((a, b) => vitesse(b, g.roche) - vitesse(a, g.roche) || useA(b) - useA(a))));
+  return r;
+};
+/** Le registre est immuable : son classement se garde avec lui. */
+const ordresParListe = new WeakMap<readonly OutilReel[], Map<string, readonly OutilReel[]>>();
 const auTravail = (m: Monde, p: Personne): OutilDuGeste | null => {
   const t = p.activite.genre === 'travailler' ? travailDe(m, p.activite.cle) : null;
   return t && outilDuTravail(m, t);
 };
+const gestesVus = memoire<(OutilDuGeste | null)[]>();
+/**
+ * L'outil que demande l'ouvrage de chacun en ce moment, par rang. Gardé tant que rien au monde n'a changé, et demandé un par un, seulement pour
+ * qui compte : `vivresAssures` (`travaux.ts`) retient la réponse du premier qui la demande dans la minute.
+ */
+const gestesDe = (m: Monde): ((i: number) => OutilDuGeste | null) => {
+  const l = gestesVus([cachetDe(m)], () => []);
+  return (i) => { let g = l[i]; if (g === undefined) l[i] = g = auTravail(m, m.sim.personnes[i]!); return g; };
+};
 /** Ceux qui tiennent déjà cet outil pour de bon. */
-const tenus = (m: Monde, outil: IdOutil, sauf?: string): number => m.sim.personnes.filter((p) => { const g = p.id === sauf ? null : auTravail(m, p); return g?.requis && g.outil === outil; }).length;
+function tenus(m: Monde, outil: IdOutil, sauf?: string): number {
+  const geste = gestesDe(m);
+  const l = m.sim.personnes;
+  let n = 0;
+  for (let i = 0; i < l.length; i++) {
+    if (l[i]!.activite.genre !== 'travailler' || l[i]!.id === sauf) continue;
+    const g = geste(i);
+    if (g?.requis && g.outil === outil) n++;
+  }
+  return n;
+}
 /** L'outil que cette personne prend pour ce travail : les meilleurs vont aux premiers servis. Null : à mains nues, ou il n'en reste pas. */
 export function outilPour(m: Monde, p: Personne, t: Pick<Travail, 'cle' | 'genre'>): OutilReel | null {
   const g = outilDuTravail(m, t);
   if (!g) return null;
   if (!g.requis) return dansLOrdre(m, g)[tenus(m, g.outil, p.id)] ?? null;
-  const avant = m.sim.personnes.slice(0, Math.max(0, m.sim.personnes.findIndex((q) => q.id === p.id)));
-  let libres = dansLOrdre(m, g);
-  for (const q of avant) {
-    const h = auTravail(m, q);
-    if (!h?.requis || h.outil !== g.outil) continue;
-    const pris = dansLOrdre(m, h).find((o) => libres.includes(o));
-    libres = libres.filter((o) => o !== pris);
+  const rang = rangDe(m.sim.personnes, p.id);
+  const pris = new Set<OutilReel>();
+  for (const { i, o } of partageDe(m, g.outil, rang)) {
+    if (i >= rang) break;
+    pris.add(o);
   }
-  return libres[0] ?? null;
+  return dansLOrdre(m, g).find((o) => !pris.has(o)) ?? null;
+}
+interface Partage { l: { i: number; o: OutilReel }[]; pris: Set<OutilReel>; vus: number }
+const partages = memoire<Map<IdOutil, Partage>>();
+/** Qui prend lequel de ces outils, parmi les `jusqua` premiers : chacun à son tour le meilleur de ce qui reste. `i` : son rang parmi les gens. */
+function partageDe(m: Monde, outil: IdOutil, jusqua: number): Partage['l'] {
+  const par = partages([cachetDe(m)], () => new Map());
+  let e = par.get(outil);
+  if (!e) par.set(outil, (e = { l: [], pris: new Set(), vus: 0 }));
+  const geste = gestesDe(m);
+  for (; e.vus < jusqua; e.vus++) {
+    const h = geste(e.vus);
+    const o = h?.requis && h.outil === outil ? dansLOrdre(m, h).find((x) => !e.pris.has(x)) : undefined;
+    if (!o) continue;
+    e.pris.add(o);
+    e.l.push({ i: e.vus, o });
+  }
+  return e.l;
 }
 /** Pourquoi on ne peut pas s'y mettre faute d'outil ; null : on le peut. `sauf` : la personne qui demande. */
 export function raisonOutil(m: Monde, t: Travail, sauf?: string): string | null {
@@ -243,7 +286,12 @@ function matieresDe(m: Monde, q: IdQualite): Quantites {
 }
 /** Un feu, avec de quoi forger soi-même autour : une enclume et un soufflet. `manque` : ce qu'il faut encore y poser. */
 function maForge(m: Monde): { feu: Stock | null; manque: string[] } {
-  const poses = [...m.etat.meubles.map((f) => ({ id: f.id, type: f.type, ...poseMonde(m.etat, f) })), ...m.etat.exterieurs].filter((x) => FORGE.pieces.some((q) => q.type === x.type) && estFait(m.etat, x.id));
+  const poses = piecesDeForge([m.etat.meubles, m.etat.exterieurs, m.etat.maisons, m.etat.simulation?.faits], () => [...m.etat.meubles, ...m.etat.exterieurs].filter((x) => FORGE.pieces.some((q) => q.type === x.type) && estFait(m.etat, x.id)).map((x) => ('maisonId' in x ? { type: x.type, ...poseMonde(m.etat, x) } : x)));
+  return forgeVue([poses, m.sim.stocks, version(m.sim.stocks)], () => choisirForge(m, poses));
+}
+const piecesDeForge = memoire<readonly { type: string; x: number; y: number }[]>();
+const forgeVue = memoire<{ feu: Stock | null; manque: string[] }>();
+function choisirForge(m: Monde, poses: readonly { type: string; x: number; y: number }[]): { feu: Stock | null; manque: string[] } {
   let mieux: { feu: Stock | null; manque: string[] } = { feu: null, manque: FORGE.pieces.map((q) => q.un) };
   for (const s of m.sim.stocks) {
     if (s.genre !== 'foyer') continue;
