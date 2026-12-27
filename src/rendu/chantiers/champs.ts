@@ -1096,11 +1096,21 @@ function arrondir(e: EtatChamp): EtatChamp {
  * Un champ découpé en carreaux de 8 m. Chaque carreau a sa clé : à chaque case travaillée, un ou deux seulement changent. Bon marché :
  * à appeler quand le champ a changé, puis peindre avec `creerCarreau` les clés qu'on n'a pas.
  */
-export function carreauxDuChamp(cases: readonly Vec[], e: EtatChamp, graine: number): Carreau[] {
+export function carreauxDuChamp(cases: readonly Vec[], e: EtatChamp, graine: number): readonly Carreau[] {
   const coupe = Math.round(borner(e.fait ?? 0) * cases.length);
   const nettes = Math.round(borner(e.desherbe ?? 0) * cases.length);
   const trempees = e.phase === 'friche' ? 0 : Math.round(borner(e.arrose ?? 0) * cases.length);
   const etat = arrondir(e);
+  // Tant qu'aucun palier n'est passé, les carreaux sont les mêmes.
+  const palier = JSON.stringify([etat, coupe, nettes, trempees, graine]);
+  const connus = decoupes.get(cases);
+  if (connus?.palier === palier) return connus.carreaux;
+  const carreaux = decouperChamp(cases, etat, graine, coupe, nettes, trempees);
+  decoupes.set(cases, { palier, carreaux });
+  return carreaux;
+}
+const decoupes = new WeakMap<readonly Vec[], { palier: string; carreaux: readonly Carreau[] }>();
+function decouperChamp(cases: readonly Vec[], etat: EtatChamp, graine: number, coupe: number, nettes: number, trempees: number): Carreau[] {
   const groupes = new Map<string, { i: number; j: number }>();
   for (const c of cases) {
     const [i, j] = [Math.floor(c.x / COTE_CARREAU), Math.floor(c.y / COTE_CARREAU)];

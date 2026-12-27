@@ -1,5 +1,6 @@
 import { MEUBLES } from '../../donnees/meubles';
 
+import { parIdentifiant } from '../../modele/index-spatial';
 import { PALETTE } from '../../rendu/palette';
 import { type OptionsPersonne, type Personne, dansLeMonde, dessinerCouverture, dessinerPersonne, usagesDe } from '../../rendu/personnages';
 import type { EtatJeu, MeublePose } from '../contrat';
@@ -57,7 +58,9 @@ const litDe = (m: MeublePose, rang: number, combien: number): Lit | null => {
 export function coucher<T extends Couchable>(etat: EtatJeu, gens: readonly T[]): readonly (T & { lit?: Lit })[] {
   if (!gens.some((g) => g.abri !== undefined || g.dessin.pose === 'dormir_lit')) return gens;
   const occupes = new Map<string, number>();
-  const ceuxDe = (id: string): number => gens.filter((g) => g.meubleId === id && g.dessin.pose === 'dormir_lit').length;
+  const parLit = new Map<string, number>();
+  for (const g of gens) if (g.meubleId !== undefined && g.dessin.pose === 'dormir_lit') parLit.set(g.meubleId, (parLit.get(g.meubleId) ?? 0) + 1);
+  const ceuxDe = (id: string): number => parLit.get(id) ?? 0;
   return gens.map((g) => {
     const a = g.angle ?? g.dessin.angle ?? 0;
     if (g.abri !== undefined) {
@@ -66,7 +69,7 @@ export function coucher<T extends Couchable>(etat: EtatJeu, gens: readonly T[]):
       return { ...g, ...q, dessin: { ...g.dessin, ...q } };
     }
     if (g.dessin.pose !== 'dormir_lit' || g.meubleId === undefined) return g;
-    const m = etat.meubles.find((q) => q.id === g.meubleId);
+    const m = parIdentifiant(etat.meubles).get(g.meubleId);
     const rang = occupes.get(g.meubleId) ?? 0;
     occupes.set(g.meubleId, rang + 1);
     const lit = m && litDe(m, rang, ceuxDe(g.meubleId));

@@ -1,6 +1,6 @@
 import { climatPour } from '../../carte/saisons';
 import { sauvageDe } from '../../modele';
-import { batis } from '../../modele/etat';
+import { parIdentifiant } from '../../modele/index-spatial';
 import { SAC } from '../../simulation/donnees/ressources';
 import { aRamasserAuPied, culturesActives, fauchee, marquesAuSol, recolteActive, outils, stocks, tachesMarquees } from '../../simulation';
 import type { RAMASSAGE } from '../../simulation/donnees/travaux';
@@ -126,7 +126,7 @@ export class Recolte {
     const designes: { x: number; y: number; r: number }[] = [];
     if (s.taches.length) for (const { tache, avancement, abattage } of tachesMarquees(etat)) {
       const sauvage = tache.sauvageId === undefined ? undefined : sauvageDe(etat, tache.sauvageId);
-      const plante = tache.exterieurId === undefined ? undefined : etat.exterieurs.find((e) => e.id === tache.exterieurId);
+      const plante = tache.exterieurId === undefined ? undefined : parIdentifiant(etat.exterieurs).get(tache.exterieurId);
       const cache = tache.sauvageId ?? tache.exterieurId;
       if (!tache.fait) {
         if (tache.genre !== 'glaner' && tache.genre !== 'deplacer_rocher') designes.push({ x: tache.x, y: tache.y, r: Math.max(0.55, tache.rayon + 0.25) });
@@ -172,14 +172,15 @@ export class Recolte {
     const pleins = new Map<string, number>();
     const gardes = new Map<string, Garde>();
     const cultures = culturesActives(etat);
-    const interieurs = new Map(etat.meubles.flatMap((m) => (cultures || m.type in PAR_SORTE ? [[m.id, m.type] as const] : [])));
+    /** Le meuble, s'il montre ce qu'il garde. */
+    const interieur = (id: string): string | undefined => { const type = parIdentifiant(etat.meubles).get(id)?.type; return type !== undefined && (cultures || type in PAR_SORTE) ? type : undefined; };
     const sortes = new Map<string, Stocke>();
     for (const q of stocks(etat)) {
       if (q.objetId !== undefined && q.capacite) {
-        const e = etat.exterieurs.find((x) => x.id === q.objetId);
+        const e = parIdentifiant(etat.exterieurs).get(q.objetId);
         if (e && (SE_REMPLISSENT.has(e.type) || (cultures && AVEC_CULTURES.has(e.type)))) pleins.set(e.id, remplissage(q.occupe / q.capacite));
         if (e && e.type in PAR_SORTE) sortes.set(e.id, parSorte(e.type, q.contenu));
-        const type = interieurs.get(q.objetId);
+        const type = interieur(q.objetId);
         // Rangés avec les décors : eux aussi montrent ce qu'ils gardent.
         if (type !== undefined && type in PAR_SORTE) gardes.set(q.objetId, { plein: remplissage(q.occupe / q.capacite), stock: parSorte(type, q.contenu) });
         if (type !== undefined && type !== 'ratelier_outils' && MEUBLES[type]?.categorie === 'reserve') gardes.set(q.objetId, { plein: remplissage(q.occupe / q.capacite) });
@@ -213,10 +214,10 @@ export class Recolte {
     const places = new Map<string, { cle: string; zone: Boite }>();
     const carre = (p: Vec, r: number): Boite => ({ x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r });
     for (const q of liste) places.set(q.pose.id, { cle: q.pose.cle, zone: carre(q.pose, q.rayon) });
-    for (const [id, k] of pleins) places.set(`p:${id}`, { cle: `${k}${this.sortes.has(id) ? JSON.stringify(this.sortes.get(id)) : ''}`, zone: carre(etat.exterieurs.find((e) => e.id === id)!, 3) });
+    for (const [id, k] of pleins) places.set(`p:${id}`, { cle: `${k}${this.sortes.has(id) ? JSON.stringify(this.sortes.get(id)) : ''}`, zone: carre(parIdentifiant(etat.exterieurs).get(id)!, 3) });
     for (const [id, g] of this.gardes) {
-      const m = etat.meubles.find((q) => q.id === id)!;
-      const plan = batis(etat).find((q) => q.id === m.maisonId);
+      const m = parIdentifiant(etat.meubles).get(id)!;
+      const plan = m.maisonId === null ? undefined : (parIdentifiant(etat.maisons).get(m.maisonId) ?? etat.enceintes?.find((q) => q.id === m.maisonId));
       places.set(`g:${id}`, { cle: JSON.stringify(g), zone: carre(plan ? versMonde(plan, m) : m, 2) });
     }
     for (const q of designes) places.set(`d:${q.x},${q.y}`, { cle: '', zone: carre(q, 0) });

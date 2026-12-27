@@ -88,6 +88,16 @@ export function registre(liste: readonly PlanMaison[]): { ids: Map<string, PlanM
   return r;
 }
 
+const identifiants = new WeakMap<readonly { id: string }[], Map<string, unknown>>();
+/** Les choses d'une liste de l'état, par identifiant ; la première, s'il y en avait deux (gardé en mémoire). */
+export function parIdentifiant<T extends { id: string }>(liste: readonly T[]): ReadonlyMap<string, T> {
+  let r = identifiants.get(liste) as Map<string, T> | undefined;
+  if (!r) {
+    identifiants.set(liste, (r = new Map()));
+    for (const x of liste) if (!r.has(x.id)) r.set(x.id, x);
+  }
+  return r;
+}
 const parMaison = new WeakMap<readonly MeublePose[], Map<string, MeublePose[]>>();
 /** Meubles d'une maison, dans l'ordre de la liste. */
 export function meublesDeMaison(etat: EtatJeu, maisonId: string): readonly MeublePose[] {

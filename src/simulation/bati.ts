@@ -1,6 +1,7 @@
 import { MEUBLES } from '../donnees/meubles';
 import type { EtatJeu, MeublePose } from '../jeu/contrat';
 import type { PlanMaison } from '../modele';
+import { parIdentifiant } from '../modele/index-spatial';
 import type { BatiMaison, Fait, IdEtape } from './contrat';
 
 /**
@@ -26,17 +27,8 @@ export function litsBatis({ etat }: { etat: EtatJeu }): readonly MeublePose[] {
   if (!r || r.faits !== faits) lits.set(etat.meubles, (r = { faits, lits: etat.meubles.filter((f) => MEUBLES[f.type]?.categorie === 'lit' && estFait(etat, f.id)) }));
   return r.lits;
 }
-const poses = new WeakMap<readonly MeublePose[], Map<string, MeublePose>>();
 /** Un meuble posé, d'après son identifiant. */
-export function meubleDe(etat: Pick<EtatJeu, 'meubles'>, id: string | undefined): MeublePose | undefined {
-  if (id === undefined) return undefined;
-  let r = poses.get(etat.meubles);
-  if (!r) {
-    poses.set(etat.meubles, (r = new Map()));
-    for (const f of etat.meubles) if (!r.has(f.id)) r.set(f.id, f);
-  }
-  return r.get(id);
-}
+export const meubleDe = (etat: Pick<EtatJeu, 'meubles'>, id: string | undefined): MeublePose | undefined => (id === undefined ? undefined : parIdentifiant(etat.meubles).get(id));
 
 const batis = new WeakMap<readonly BatiMaison[], Map<string, BatiMaison>>();
 export function batiMaisonDe(etat: EtatJeu, id: string): BatiMaison | undefined {

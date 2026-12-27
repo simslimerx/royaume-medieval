@@ -564,18 +564,26 @@ function fabriquer(g: Grille, tx: number, ty: number, v: Voisinage, de: readonly
   // Près d'un mur ou d'un meuble, le point de passage s'en écarte.
   const pres = new Uint8Array(T * T);
   const traits = [...murs, ...bas, ...seuils];
+  const boites = boitesDe(traits);
   const marquer = (k: Boite): void => autour(k, (i) => void (pres[i] = 1));
   for (const m of traits) marquer(boiteDe(m, 1.6));
   for (const f of mous) marquer(elargir(f.boite, 1.2));
   autour(b, (i, c) => {
     if (!pres[i] || !couts[i]) return;
-    const proches = traits.filter(([p, q]) => Math.min(p.x, q.x) < c.x + 1.4 && Math.max(p.x, q.x) > c.x - 1.4 && Math.min(p.y, q.y) < c.y + 1.4 && Math.max(p.y, q.y) > c.y - 1.4 && projeter(c, p, q).d < 1.4);
-    const gros = mous.filter(({ boite: k }) => k.x0 < c.x + 1.1 && k.x1 > c.x - 1.1 && k.y0 < c.y + 1.1 && k.y1 > c.y - 1.1).map((f) => f.forme);
+    const proches: Mur[] = [];
+    for (let m = 0, k = 0; m < traits.length; m++, k += 4) {
+      if (boites[k]! < c.x + 1.4 && boites[k + 1]! > c.x - 1.4 && boites[k + 2]! < c.y + 1.4 && boites[k + 3]! > c.y - 1.4 && projeter(c, traits[m]![0], traits[m]![1]).d < 1.4) proches.push(traits[m]!);
+    }
+    const gros: (readonly Vec[])[] = [];
+    for (const { boite: k, forme } of mous) if (k.x0 < c.x + 1.1 && k.x1 > c.x - 1.1 && k.y0 < c.y + 1.1 && k.y1 > c.y - 1.1) gros.push(forme);
     const note = (p: Vec): number => {
       let n = 0.35;
       for (const [u, w] of proches) n = Math.min(n, projeter(p, u, w).d);
       let o = 0.25;
-      for (const f of gros) o = Math.min(o, contient(f, p) ? -1 : Math.min(...f.map((q, k) => projeter(p, q, f[(k + 1) % f.length]!).d)));
+      for (const f of gros) {
+        if (contient(f, p)) { o = Math.min(o, -1); continue; }
+        for (let k = 0; k < f.length; k++) o = Math.min(o, projeter(p, f[k]!, f[(k + 1) % f.length]!).d);
+      }
       return n + o * 0.6;
     };
     const ici = note(c);

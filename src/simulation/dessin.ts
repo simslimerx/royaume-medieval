@@ -200,9 +200,11 @@ export function croiser(g: Grille, gens: readonly { ou: Vec; angle: number | nul
   const { ou, angle } = gens[i]!;
   if (angle === null) return ou;
   let force = 0;
-  for (const [k, q] of gens.entries()) {
-    if (k === i) continue;
-    const d = Math.hypot(q.ou.x - ou.x, q.ou.y - ou.y);
+  for (let k = 0; k < gens.length; k++) {
+    const q = gens[k]!.ou;
+    // La plupart sont loin : inutile de mesurer.
+    if (k === i || Math.abs(q.x - ou.x) >= FOULE.distance || Math.abs(q.y - ou.y) >= FOULE.distance) continue;
+    const d = Math.hypot(q.x - ou.x, q.y - ou.y);
     if (d < FOULE.distance) force = Math.max(force, 1 - d / FOULE.distance);
   }
   if (!force) return ou;

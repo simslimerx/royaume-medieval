@@ -2,6 +2,7 @@ import type { IdRessource } from '../donnees/ressources';
 import type { IdCulture } from './contrat';
 import type { Cuisine } from './cuisine-etat';
 import { type Monde, RIEN, quantite } from './monde';
+import { enTout } from './stocks';
 
 /**
  * De quoi sont faites les réserves. Raves, choux, pois, oignons et herbes se rangent avec les légumes ; seigle, orge et avoine avec le grain (`ble`) :
@@ -13,7 +14,7 @@ export type Commune = 'ble' | 'legumes';
 export const communeDe = (c: IdCulture): Commune | null => (LEGUMES.includes(c) ? 'legumes' : GRAINS.includes(c) ? 'ble' : null);
 const especesDe = (r: Commune): readonly IdCulture[] => (r === 'ble' ? GRAINS : LEGUMES);
 
-const total = (m: Pick<Monde, 'sim'>, r: IdRessource): number => m.sim.stocks.reduce((s, x) => s + quantite(x.contenu, r), 0) + m.sim.personnes.reduce((s, p) => s + quantite(p.porte, r), 0);
+const total = (m: Pick<Monde, 'sim'>, r: IdRessource): number => enTout(m, r) + m.sim.personnes.reduce((s, p) => s + quantite(p.porte, r), 0);
 function changerGarde(m: Monde, r: Commune, f: (q: number, c: IdCulture) => number, vu: number): void {
   const c = m.sim.cuisine!;
   const garde: Partial<Record<IdCulture, number>> = { ...c.garde };

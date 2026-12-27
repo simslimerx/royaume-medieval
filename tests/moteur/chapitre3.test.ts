@@ -36,7 +36,7 @@ describe('réglages éteints', () => {
     expect(v.toits.size).toBe(0);
     expect(v.abords.some((q) => q.pose.id.startsWith('r:collet'))).toBe(false);
     expect(S.attelage(neuf)).toBeNull();
-    const gens: Passant[] = S.gens(neuf);
+    const gens: readonly Passant[] = S.gens(neuf);
     expect(lancer(gens, S.lignesTendues(neuf), 3)).toEqual({ gens, fils: [] });
   });
   it('un meuble sans rien de plus garde son ancienne clé', () => {

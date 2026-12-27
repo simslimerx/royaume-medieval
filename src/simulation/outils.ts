@@ -16,7 +16,7 @@ import { combustiblePour } from './fours';
 import { lire } from './lecture';
 import { MINUTES_JOUR, type Monde, cachetDe, changer, entrees, memoire, noter, nouvelId, quantite, rangDe, remplacer, version } from './monde';
 import type { CommandeOutil, EtatOutils, OutilReel } from './outils-etat';
-import { abordStock, deposer, poserASol, prendre } from './stocks';
+import { abordStock, deposer, poserASol, prendre, horsDesFeux } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import { type Travail, estInaccessible, nombreOutils, pres, sourceDe, travailDe } from './travaux';
 
@@ -275,7 +275,7 @@ export function entretenirOutil(m: Monde, t: Travail, heures: number): boolean {
 
 // ───────────── Commander un outil (`j:`) ─────────────
 
-const enStock = (m: Monde, r: Parameters<typeof quantite>[1]): number => m.sim.stocks.reduce((s, x) => s + (x.genre === 'foyer' ? 0 : quantite(x.contenu, r)), 0);
+const enStock = (m: Monde, r: Parameters<typeof quantite>[1]): number => horsDesFeux(m, r);
 const manque = (m: Monde, materiaux: Quantites): string[] => entrees(materiaux).flatMap(([r, q]) => { const n = q - enStock(m, r); return n > 1e-6 ? [quantiteEnClair(r, Math.ceil(n - 1e-6))] : []; });
 const estLegende = (q: IdQualite): q is 'mithril' | 'runite' => QUALITES[q].rang === 4;
 /** Ce qu'un outil demande. Fours allumés : des barres, et le charbon de bois ou de la mine que l'on a. */

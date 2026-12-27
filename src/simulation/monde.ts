@@ -197,6 +197,19 @@ export function memoire<R>(): (de: readonly unknown[], calcul: () => R) => R {
   };
 }
 
+/**
+ * Garde une lecture avec l'état d'où elle vient : l'écran pose dix fois la même question sur la même image, et en pause l'état ne change plus.
+ * Une lecture ne dépend que de l'état, qui est immuable ; ce qu'elle rend ne se modifie donc jamais non plus.
+ */
+export function parEtat<R>(lecture: (etat: EtatJeu) => R): (etat: EtatJeu) => R {
+  const vues = new WeakMap<EtatJeu, { r: R }>();
+  return (etat) => {
+    let v = vues.get(etat);
+    if (!v) vues.set(etat, (v = { r: lecture(etat) }));
+    return v.r;
+  };
+}
+
 // ───────────── Quantités ─────────────
 
 /** En dessous, il n'y a plus rien. */

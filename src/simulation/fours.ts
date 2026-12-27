@@ -19,7 +19,7 @@ import { AVEC_ARTICLE } from './donnees/ressources';
 import { TRAVAUX } from './donnees/travaux';
 import type { EtapeFournee, EtatFours, Fournee } from './fours-etat';
 import { type Monde, changer, entrees, estVide, froideur, noter, nouvelId, quantite, remplacer } from './monde';
-import { poserASol, prendre } from './stocks';
+import { poserASol, prendre, horsDesFeux } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import { type Travail, sourceDe } from './travaux';
 
@@ -63,7 +63,7 @@ export const activerFours = (recu: EtatJeu): ResultatTache =>
 // ───────────── Le combustible ─────────────
 
 /** Ce qu'on a en réserve ou à terre, sans le bois déjà près d'un feu. */
-const enReserve = (m: Monde, r: IdRessource): number => m.sim.stocks.reduce((s, x) => s + (x.genre === 'foyer' ? 0 : quantite(x.contenu, r)), 0);
+const enReserve = (m: Monde, r: IdRessource): number => horsDesFeux(m, r);
 const chaleurDe = (c: Contenu): number => COMBUSTIBLES.reduce((s, r) => s + quantite(c, r) * CHALEUR[r], 0);
 /** De quoi chauffer autant avec ce qu'on a : le charbon de bois d'abord, puis celui de la mine, par paniers entiers. Null : il n'y en a pas assez. Sert aussi à la forge (`outils.ts`). */
 export function combustiblePour(m: Monde, chaleur: number): Contenu | null {

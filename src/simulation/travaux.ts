@@ -32,7 +32,7 @@ import { aArroser, refusArroser } from './eau';
 import { attraitDuRangement, avancerFournee, estGardee, fournees, refusConserver, travailConserver } from './rangement';
 import { CHAMP, DISTANCE_REFERENCE, FRUITIERS, GLANAGE, HEURES_JOURNEE, type IdGlanage, POIDS_IMPORTANCE, PREVOYANCE, REGARNIR, REPOUSSE, TRAVAUX, URGENCE_CHAMP, URGENCE_FAIM, URGENCE_FEU, URGENCE_LIT, VERGER } from './donnees/travaux';
 import { type Monde, MINUTES_JOUR, RIEN, changer, entrees, froideur, grille, memoire, nouvelId, noter, quantite, rangDe, remplacer, retirer, ajouterA, version } from './monde';
-import { abordStock, chargeDe, phraseSansPlace, placePour, poserASol, prendre, rationsDe, stockDe, tientDansLeSac, conteneursDe } from './stocks';
+import { abordStock, chargeDe, phraseSansPlace, placePour, poserASol, prendre, rationsDe, enTout, foyersDe, stockDe, stocksAvec, tientDansLeSac, conteneursDe } from './stocks';
 import { affichage, affichages, lecture } from './avis';
 import { litsBatis, meubleDe } from './bati';
 import { DEBUT_HIVER, provisions } from './provisions';
@@ -137,19 +137,6 @@ export function reservePour(m: Monde, r: IdRessource, q: number, p: Vec): Stock 
   }
   return mieux;
 }
-const rangesParRessource = memoire<Map<IdRessource, readonly Stock[]>>();
-/** Les stocks où il y a de cette ressource, dans l'ordre de la liste. Gardés tant qu'aucun stock n'a changé. */
-export function stocksAvec(m: Pick<Monde, 'sim'>, r: IdRessource): readonly Stock[] {
-  const par = rangesParRessource([m.sim.stocks, version(m.sim.stocks)], () => new Map());
-  let l = par.get(r);
-  if (!l) par.set(r, (l = m.sim.stocks.filter((s) => quantite(s.contenu, r) > 0)));
-  return l;
-}
-/** Ce qu'on en a en tout, feux compris. */
-const enTout = (m: Pick<Monde, 'sim'>, r: IdRessource): number => stocksAvec(m, r).reduce((s, x) => s + quantite(x.contenu, r), 0);
-const foyersPoses = memoire<readonly Stock[]>();
-/** Les stocks des feux, dans l'ordre de la liste. */
-export const foyersDe = (m: Pick<Monde, 'sim'>): readonly Stock[] => foyersPoses([m.sim.stocks, version(m.sim.stocks)], () => m.sim.stocks.filter((s) => s.genre === 'foyer'));
 const rationsEnTout = [memoire<number>(), memoire<number>()] as const;
 /** Toutes les rations en réserve, mangées crues ou cuites. */
 const rationsDesStocks = (m: Monde, feu: boolean): number => rationsEnTout[feu ? 1 : 0]([m.sim.stocks, version(m.sim.stocks)], () => m.sim.stocks.reduce((s, x) => s + rationsDe(x.contenu, feu), 0));

@@ -30,7 +30,7 @@ import { MARCHAND } from './donnees/commerce';
 import { estFemme, joursAvantDepart, metierDit, phrasePlainte } from './embauche';
 import { lettres } from './visites';
 import { aDuFeu, aDuTravail, bloques, boisDeChauffage, joursDeNourriture, lire, quantiteDe } from './lecture';
-import { MINUTES_JOUR } from './monde';
+import { MINUTES_JOUR, parEtat } from './monde';
 import { alertesNature, conseilFacile } from './nature';
 import { joursAvantGel, perduAuGel, pillages, resteAMurir, semable } from './champs';
 import { alertesBetes } from './attelage';
@@ -84,7 +84,7 @@ const jours = (n: number): string => `${n} jour${n > 1 ? 's' : ''}`;
 const dire = (p: Personne, tu: string, il: string): string => (p.id === ID_JOUEUR ? `Tu ${tu}` : `${p.nom} ${il}`);
 
 /** Tout ce que le joueur doit savoir, du plus grave au plus léger. À demander une fois par seconde, pas à chaque image. */
-export function alertes(recu: EtatJeu): Alerte[] {
+export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
   const m = lire(recu);
   if (!m) return [];
   // Ce qu'on vient de poser compte déjà.
@@ -302,4 +302,4 @@ export function alertes(recu: EtatJeu): Alerte[] {
   if (m.sim.montagne?.filons) res.push(...alertesEtages(m));
   if (m.sim.fours) res.push(...alertesFours(m));
   return res.sort((a, b) => rang[a.niveau] - rang[b.niveau]);
-}
+});

@@ -58,7 +58,7 @@ describe('dormir', { timeout: 60_000 }, () => {
     const aide: S.Personne = { ...nouvellePersonne({ id: 'aide', nom: 'Aubin', statut: 'solde', vocation: 'paysan', metiers: { paysan: 1 }, x: d.x + 20, y: d.y + 17 }), contrat: { salaire: 0, payeJusqua: 1e9, depuis: 0, abrite: 0 } };
     return { ...e, horloge: { ...e.horloge, jour, heure: 20.5 }, simulation: { ...s, personnes: [{ ...j, x: d.x + 19, y: d.y + 16 }, aide].map((p) => ({ ...p, besoins: { faim: 0, sommeil: 0.6, froid: 0, repos: 0.3 } })) } };
   }
-  const nuit = (e: EtatJeu): S.Gens[] => S.gens(S.avancer(e, 4));
+  const nuit = (e: EtatJeu): readonly S.Gens[] => S.gens(S.avancer(e, 4));
   it('un lit pour l’un, une hutte pour l’autre, et non le sol de la maison', () => {
     const [moi, lui] = nuit(logis(2)) as [S.Gens, S.Gens];
     expect([moi.phrase, lui.phrase].sort()).toEqual(['Dort dans sa hutte', 'Dort dans son lit']);

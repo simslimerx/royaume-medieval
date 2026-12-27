@@ -27,7 +27,7 @@ import { entend } from './ordres';
 import { ouPrendre, prelever, recetteTenue } from './peche';
 import { logementDe } from './roche';
 import type { EtatSoif } from './soif-etat';
-import { abordStock, poserASol, prendre, stockDe } from './stocks';
+import { abordStock, poserASol, prendre, stockDe, horsDesFeux } from './stocks';
 import { attendsLaFin, pasEntendu, type ResultatTache, commander } from './taches';
 import { eauLaPlusProche, terreDe } from './terre';
 import { type Travail, estInaccessible } from './travaux';
@@ -79,7 +79,7 @@ function dechargerLEquipement(m: Monde, c: Vec): void {
     else poserASol(m, r, q, c.x + LIBRE_CARAVANE.x, c.y + LIBRE_CARAVANE.y);
   }
 }
-const enReserve = (m: Monde, r: 'pierre' | 'bois'): number => m.sim.stocks.reduce((s, x) => s + (x.genre === 'foyer' ? 0 : quantite(x.contenu, r)), 0);
+const enReserve = (m: Monde, r: 'pierre' | 'bois'): number => horsDesFeux(m, r);
 /** Ce qu'on a sans toucher aux pierres du foyer ni aux bûches de l'hiver, comptées comme au départ. */
 const libre = (m: Monde, r: 'pierre' | 'bois'): number => Math.max(0, enReserve(m, r) - quantite(BALUCHON, r));
 const deQuoiCreuser = (m: Monde): boolean => (['pierre', 'bois'] as const).every((r) => libre(m, r) >= quantite(EQUIPEMENT_PUITS.materiaux, r) - PETIT);

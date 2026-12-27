@@ -1,6 +1,7 @@
 import { aReparer, appuisDuChantier, besoinsActifs, champs, chantiers, collets, degats, etatCloture, etatToit, feuDeToit, etapeMaison, feuilles, feux, lireFours, pillages, recolteActive } from '../../simulation';
 import { type AvancementMaison, COTE_CARREAU, ETATS_COLLET, type FeuilletAffiche, carreauxDuChamp, etatDuChamp, paliersDeTas, quantiteDuPalier } from '../../rendu/chantiers';
 import { cleDuToit } from '../../rendu/maison';
+import { parIdentifiant } from '../../modele/index-spatial';
 import { palierUsure } from '../../rendu/exterieur';
 import { ETATS_ATELIERS } from '../../rendu/mobilier';
 import { graineTexte } from '../../rendu/alea';
@@ -176,8 +177,8 @@ export class Vie {
         const pret = c.etape === 'pose' && !enCaravane;
         const part = pret ? 1 : cranDe(c.avancement, 8);
         objets.set(c.id, { part, pret, x: c.x, y: c.y });
-        const e = etat.exterieurs.find((q) => q.id === c.id);
-        const m = etat.meubles.find((q) => q.id === c.id);
+        const e = parIdentifiant(etat.exterieurs).get(c.id);
+        const m = parIdentifiant(etat.meubles).get(c.id);
         const ici = e ?? { x: c.x, y: c.y };
         if (e && BATIS_A_VUE.has(e.type) && part > 0 && !pret) ouvrages.set(e.id, { atelier: 'chantier', avance: part });
         places.set(`o:${c.id}`, { cle: `${part}|${pret}`, zone: carre(ici, 4) });
@@ -196,14 +197,14 @@ export class Vie {
       });
     }
     for (const [id, o] of ouvrages) {
-      const e = etat.exterieurs.find((q) => q.id === id);
+      const e = parIdentifiant(etat.exterieurs).get(id);
       if (e) places.set(`w:${id}`, { cle: cleOuvrage(o), zone: carre(e, 5) });
     }
     const eteints = new Map<string, 'garni' | 'vide'>();
     if (besoinsActifs(etat)) for (const f of feux(etat)) {
       if (f.etat !== 'allume') eteints.set(f.objetId, f.etat);
-      const m = etat.meubles.find((q) => q.id === f.objetId);
-      const h = m && etat.maisons.find((q) => q.id === m.maisonId);
+      const m = parIdentifiant(etat.meubles).get(f.objetId);
+      const h = m && (m.maisonId === null ? undefined : parIdentifiant(etat.maisons).get(m.maisonId));
       // Un feu change la clarté de toute sa maison ; ses blocs hors de l'écran seront refaits en y revenant.
       if (m) places.set(`f:${f.objetId}`, { cle: f.etat, zone: carre(h ?? m, h ? 12 : 3) });
     }

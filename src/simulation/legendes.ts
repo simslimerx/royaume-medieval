@@ -12,7 +12,7 @@ import { OUTILS } from './donnees/chantiers';
 import { HEURES_JOURNEE, TRAVAUX } from './donnees/travaux';
 import { coutEn, grilleDe } from './grille';
 import { type Monde, entrees, noter, nouvelId, quantite } from './monde';
-import { poserASol, prendre, stockDe } from './stocks';
+import { poserASol, prendre, stockDe, horsDesFeux } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import { type Travail, nombreOutils, travailDe } from './travaux';
 
@@ -115,7 +115,7 @@ export const annulerCommandeLegende = (etat: EtatJeu, id: string): ResultatTache
 
 // ───────────── Au four ─────────────
 
-const enStock = (m: Monde, r: Parameters<typeof quantite>[1]): number => m.sim.stocks.reduce((s, x) => s + (x.genre === 'foyer' ? 0 : quantite(x.contenu, r)), 0);
+const enStock = (m: Monde, r: Parameters<typeof quantite>[1]): number => horsDesFeux(m, r);
 const manque = (m: Monde, r: Recette): string[] => entrees(r.materiaux).flatMap(([x, q]) => { const n = q - enStock(m, x); return n > 1e-6 ? [quantiteEnClair(x, Math.ceil(n - 1e-6))] : []; });
 /** Celle qu'on a commencée ; sinon la première qui a sa matière ; sinon la première. */
 function enCours(m: Monde): { c: CommandeLegende; r: Recette } | null {

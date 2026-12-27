@@ -13,7 +13,7 @@ import { estArrose } from './eau';
 import { GRAINS } from './garde-manger';
 import { type Feu, avancee, feuxDe } from './gens';
 import { grilleDe } from './grille';
-import { MINUTES_JOUR, type Monde, changer, entrees, froideur, ouvrir, quantite, total, vue } from './monde';
+import { MINUTES_JOUR, type Monde, changer, entrees, froideur, ouvrir, quantite, total, vue, parEtat } from './monde';
 import { metierDit, phrasePlainte } from './embauche';
 import { SAC } from './donnees/ressources';
 import { ETAPES_CHANTIER, ETAPES_MAISON, NOMS_ETAPES, type PhaseMaison } from './donnees/chantiers';
@@ -161,7 +161,7 @@ function lieuDe(etat: EtatJeu, p: Vec): Pick<Gens, 'lieu' | 'maisonId'> {
   return ici ? { lieu: estHalle(ici.maison, ici.piece.id) ? 'halle' : 'dedans', maisonId: ici.maison.id } : { lieu: 'dehors' };
 }
 /** Les gens, tels qu'il faut les dessiner à cet instant. À appeler à chaque image. */
-export function gens(etat: EtatJeu): Gens[] {
+export const gens = parEtat((etat: EtatJeu): readonly Gens[] => {
   const m = lire(etat);
   if (!m) return [];
   const vues = m.sim.personnes.map((p) => {
@@ -210,7 +210,7 @@ export function gens(etat: EtatJeu): Gens[] {
       ...(lit?.abri !== undefined && { abri: lit.abri }), ...(p.etage !== undefined && { etage: p.etage }), ...(signe && { signe }), ...(t && { travail: t.genre }), ...(outil && { outil }), ...(a.meubleId !== undefined && a.etape === 'faire' && { meubleId: a.meubleId }), ...((f) => f && a.etape === 'faire' && { meubleId: f.slice(2) })(feuDeCuisine(m, a.cle)),
     };
   });
-}
+});
 
 /** Les bêtes, la charrette et l'araire à cet instant. À appeler à chaque image, avec ce que `gens` vient de rendre. Null : réglage éteint. */
 export function attelage(etat: EtatJeu, vus?: readonly Gens[]): VueAttelage | null {
@@ -244,7 +244,7 @@ function abattageDe(t: Tache): Abattage {
   const k = t.fait / t.heures;
   return { debout: k < ABATTAGE.debout, entaille: part(0, ABATTAGE.debout, k), ebranche: part(ABATTAGE.debout, ABATTAGE.ebranche, k), debite: part(ABATTAGE.ebranche, 1, k), angle: (graineTexte(t.sauvageId ?? t.exterieurId ?? t.id) % 628) / 100 };
 }
-export function tachesMarquees(etat: EtatJeu): Marquee[] {
+export const tachesMarquees = parEtat((etat: EtatJeu): readonly Marquee[] => {
   const m = lire(etat);
   if (!m) return [];
   return m.sim.taches.map((tache) => {
@@ -253,7 +253,7 @@ export function tachesMarquees(etat: EtatJeu): Marquee[] {
     const raison = n ? null : raisonBlocage(m, travailDe(m, cle)!);
     return { tache, avancement: tache.fait / tache.heures, gens: n, ...(raison && { raison }), ...(tache.genre === 'abattre' && tache.fait > 0 && { abattage: abattageDe(tache) }) };
   });
-}
+});
 /** Ce que fait le personnage du joueur quand il travaille ou porte ; null quand il se promène ou attend. */
 export interface OuvrageDuJoueur {
   /** « Abat un arbre ». */
@@ -314,7 +314,7 @@ const mesure = (etat: EtatJeu, c: Chantier): VueChantier['ouvrage'] & object => 
   return { nom: nomOuvrage(c), fait: Math.max(0, n - reste), total: n, unite: c.genre === 'sol' ? 'm²' : 'm' };
 };
 /** Tous les chantiers. Ce qui n'y est pas est fini : un meuble ou un objet qui y figure n'est encore qu'une intention, à dessiner en transparence. */
-export function chantiers(etat: EtatJeu): VueChantier[] {
+export const chantiers = parEtat((etat: EtatJeu): readonly VueChantier[] => {
   const m = lire(etat);
   if (!m) return [];
   return m.sim.chantiers.flatMap((c): VueChantier[] => {
@@ -332,7 +332,7 @@ export function chantiers(etat: EtatJeu): VueChantier[] {
       materiaux: entrees(b.materiaux).map(([ressource, voulu]) => ({ ressource, voulu, apporte: Math.min(voulu, quantite(c.apporte, ressource)) })), x: c.x, y: c.y, priorite: c.priorite, gens: n, ...(auMetre(m.etat, c) && { ouvrage: mesure(m.etat, c) }), ...(c.transforme && maisonCouverte(m.etat, c.id) && { transforme: true as const }), ...(raison && { raison }),
     }];
   });
-}
+});
 /** Le chantier d'une chose, ou null si elle est finie. */
 export const chantierDe = (etat: EtatJeu, id: string): VueChantier | null => chantiers(etat).find((c) => c.id === id) ?? null;
 
@@ -411,7 +411,7 @@ export interface Champ {
   perdu?: true;
   raison?: string;
 }
-export function champs(etat: EtatJeu): Champ[] {
+export const champs = parEtat((etat: EtatJeu): readonly Champ[] => {
   const m = lire(etat);
   if (!m) return [];
   return m.sim.parcelles.map((p) => {
@@ -426,17 +426,17 @@ export function champs(etat: EtatJeu): Champ[] {
       ...(t && { travail: { genre: t.genre, avancement: t.heures ? p.fait / t.heures : 0 } }), ...(raison && { raison }),
     };
   });
-}
+});
 
 /** Souches et terre nue. `reste` : 1 toute fraîche ; à 0 la terre nue est effacée, et la souche grise reste jusqu'à ce qu'on l'arrache. */
 export const marquesAuSol = (etat: EtatJeu): (MarqueSol & { reste: number })[] =>
   (etat.simulation?.marques ?? []).map((x) => ({ ...x, reste: Math.max(0, 1 - (etat.simulation!.pas - x.depuis) / (REPOUSSE[x.genre] * MINUTES_JOUR)) }));
 
 /** Les feux bâtis et leur état. Vide tant que les besoins n'existent pas. */
-export function feux(etat: EtatJeu): Feu[] {
+export const feux = parEtat((etat: EtatJeu): readonly Feu[] => {
   const m = lire(etat);
   return m ? feuxDe(m) : [];
-}
+});
 
 /** Contenu d'une réserve posée, d'un feu ou d'un tas. */
 export interface VueStock {
@@ -454,7 +454,7 @@ export interface VueStock {
   /** −2 à −5. Absent : à la surface, ou au premier étage. */
   etage?: number;
 }
-export function stocks(etat: EtatJeu): VueStock[] {
+export const stocks = parEtat((etat: EtatJeu): readonly VueStock[] => {
   const m = lire(etat);
   const c = m && conteneursDe(etat);
   // Le chargement de la charrette se lit et se dessine avec elle (`attelage`).
@@ -462,7 +462,7 @@ export function stocks(etat: EtatJeu): VueStock[] {
     const k = c!.get(s.id);
     return { ...s, occupe: total(s.contenu), ...(k && { capacite: capaciteDe(k.type)!.quantite }), ...(s.baluchon && { capacite: SAC }) };
   });
-}
+});
 /** Contenu d'un meuble ou d'un objet du dehors, ou null s'il ne garde rien. */
 export const stockDeLObjet = (etat: EtatJeu, objetId: string): VueStock | null => stocks(etat).find((s) => s.objetId === objetId) ?? null;
 

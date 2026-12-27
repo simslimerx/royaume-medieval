@@ -9,7 +9,7 @@ import type { Designation, Neuve } from './designation';
 import { COLLETS, CONSEIL_PECHE, FRAIS, PECHE } from './donnees/peche';
 import { coutCase, grilleDe, pointCase } from './grille';
 import { MINUTES_JOUR, type Monde, changer, coucher, entrees, estVide, lever, noter, nouvelId, quantite, remplacer, retirer } from './monde';
-import { abordStock, poserASol, prendre } from './stocks';
+import { abordStock, poserASol, prendre, horsDesFeux } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import { type Lieu, sourceDe } from './travaux';
 import { estEau, peuplement, relieAuPays, terreEn } from './terre';
@@ -38,7 +38,7 @@ export const attenteDuFonds = (f: Fonds, pas: number, r: Reglage): number => Mat
 export const prisesPres = (coins: readonly CoinPris[], genre: CoinPris['genre'], p: Vec, pas: number, c: { rayon: number; jours: number }): number =>
   coins.filter((x) => x.genre === genre && pas - x.pas < c.jours * MINUTES_JOUR && Math.hypot(x.x - p.x, x.y - p.y) < c.rayon).length;
 
-const disponible = (m: Pick<Monde, 'sim'>, r: Parameters<typeof quantite>[1]): number => m.sim.stocks.reduce((s, x) => s + (x.genre === 'foyer' ? 0 : quantite(x.contenu, r)), 0);
+const disponible = (m: Pick<Monde, 'sim'>, r: Parameters<typeof quantite>[1]): number => horsDesFeux(m, r);
 /** La première recette dont on a tout, dans l'ensemble des réserves et des tas. */
 export const recetteTenue = (m: Pick<Monde, 'sim'>, recettes: readonly Contenu[]): Contenu | undefined => recettes.find((c) => entrees(c).every(([r, q]) => disponible(m, r) >= q - 1e-6));
 /**

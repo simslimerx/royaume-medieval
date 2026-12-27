@@ -1,5 +1,5 @@
 import { EAUX, type Carte, type Eau } from '../carte/contrat';
-import { SOL_EAU, distanceEau } from '../carte/lecture';
+import { SOL_EAU, champDistanceEau, distanceEau } from '../carte/lecture';
 import type { EtatJeu } from '../jeu/contrat';
 import { carteDe } from '../modele';
 import type { Vec } from '../rendu/contrat';
@@ -185,9 +185,18 @@ export function eauLaPlusProche(etat: EtatJeu, point: Vec, rayon = 80): EauProch
   for (const c of t.canaux) voir(c.x, c.y, 'canal');
   const chercher = (r: number): void => {
     const borne = (v: number): number => Math.max(0, Math.min(carte.cote - 1, Math.floor(v)));
-    for (let y = borne(point.y - r); y <= borne(point.y + r); y++) for (let x = borne(point.x - r); x <= borne(point.x + r); x++) {
-      const k = y * carte.cote + x;
-      if (carte.sols[k] === SOL_EAU && !i.remblais.has(k)) voir(x, y, (EAUX[carte.eaux[k]!] ?? 'riviere') as Exclude<Eau, 'aucune'>);
+    const champ = champDistanceEau(carte);
+    if (!champ) return;
+    const [x0, x1] = [borne(point.x - r), borne(point.x + r)];
+    for (let y = borne(point.y - r); y <= borne(point.y + r); y++) {
+      if (Math.abs(y + 0.5 - point.y) >= d) continue;
+      // D'une case à sa voisine, la distance à l'eau ne baisse que d'un mètre au plus : on saute donc autant de cases qu'elle en compte.
+      for (let x = x0; x <= x1; ) {
+        const k = y * carte.cote + x;
+        if (champ[k]!) { x += champ[k]!; continue; }
+        if (!i.remblais.has(k)) voir(x, y, (EAUX[carte.eaux[k]!] ?? 'riviere') as Exclude<Eau, 'aucune'>);
+        x++;
+      }
     }
   };
   // La carte sait déjà à quelle distance est la sienne : on ne regarde que jusque-là, sauf si on a justement comblé cette rive.

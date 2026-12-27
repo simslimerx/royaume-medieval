@@ -15,7 +15,7 @@ import { BARRES, CAISSE_A_BARRES, RANGEMENTS_MINERAUX } from './donnees/fours';
 import { AVEC_ARTICLE, FRAGILES, NOURRITURE, POIDS, RESERVES_ARTICLE, SAC } from './donnees/ressources';
 import { CHARGES_PAR_TAS, PERTE_AU_SOL, TAS } from './donnees/travaux';
 import { placeDuTas, surUnOuvrage } from './tas';
-import { type Monde, RIEN, changer, entrees, estVide, grille, nouvelId, noter, quantite, rangDe, remplacer, retirer, total, ajouterA } from './monde';
+import { type Monde, RIEN, changer, entrees, estVide, grille, memoire, nouvelId, noter, quantite, rangDe, remplacer, retirer, total, ajouterA, version } from './monde';
 
 /** Les stocks : réserves posées, bois près du feu, tas à terre. */
 
@@ -132,6 +132,28 @@ function placeDeTas(m: Monde, x: number, y: number, etage?: number): { x: number
   return chemin;
 }
 export const stockDe = (m: Pick<Monde, 'sim'>, id: string | undefined): Stock | undefined => (id === undefined ? undefined : m.sim.stocks[rangDe(m.sim.stocks, id)]);
+
+const rangesParRessource = memoire<Map<IdRessource, readonly Stock[]>>();
+/** Les stocks où il y a de cette ressource, dans l'ordre de la liste. Gardés tant qu'aucun stock n'a changé. */
+export function stocksAvec(m: Pick<Monde, 'sim'>, r: IdRessource): readonly Stock[] {
+  const par = rangesParRessource([m.sim.stocks, version(m.sim.stocks)], () => new Map());
+  let l = par.get(r);
+  if (!l) par.set(r, (l = m.sim.stocks.filter((s) => quantite(s.contenu, r) > 0)));
+  return l;
+}
+const totaux = memoire<Map<IdRessource, number>>();
+/** Ce qu'on en a en tout, feux compris. */
+export const enTout = (m: Pick<Monde, 'sim'>, r: IdRessource): number => stocksAvec(m, r).reduce((s, x) => s + quantite(x.contenu, r), 0);
+/** Ce qu'on en a sans compter ce qui est posé près des feux. */
+export function horsDesFeux(m: Pick<Monde, 'sim'>, r: IdRessource): number {
+  const par = totaux([m.sim.stocks, version(m.sim.stocks)], () => new Map());
+  let n = par.get(r);
+  if (n === undefined) par.set(r, (n = stocksAvec(m, r).reduce((s, x) => s + (x.genre === 'foyer' ? 0 : quantite(x.contenu, r)), 0)));
+  return n;
+}
+const foyersPoses = memoire<readonly Stock[]>();
+/** Les stocks des feux, dans l'ordre de la liste. */
+export const foyersDe = (m: Pick<Monde, 'sim'>): readonly Stock[] => foyersPoses([m.sim.stocks, version(m.sim.stocks)], () => m.sim.stocks.filter((s) => s.genre === 'foyer'));
 
 export function prendre(m: Monde, s: Stock, r: IdRessource, q: number): void {
   const contenu = changer(s.contenu, r, -q);
