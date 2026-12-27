@@ -294,3 +294,11 @@
 - Avoir : une demeure creusée COMPTE (c'est une maison) ; la mine et la carrière ne comptent pas.
 - Sélecteur d'étage : il se montre SEULEMENT quand on regarde une mine (en touchant une entrée ou en suivant quelqu'un qui descend) ; l'écran suit le personnage quand il change d'étage.
 - Lit en bois et murs de pierre : RÈGLE DES TROIS NIVEAUX, comme tous les autres objets ; ils ne sont plus libres dès le premier niveau (lit en bois : niveau 10, donc visible et posable dès le 7 ; murs de pierre : niveau 9, dès le 6). Ce qui est déjà posé dans une partie en cours reste et sert ; seule la pose de nouveaux suit la règle. Le plan tout fait de la maison d'artisan, qui contient les deux, suit la même règle (niveau 12, dès le 9).
+
+## 27 décembre : le très grand pays et les longs voyages
+- Une QUATRIÈME TAILLE de pays, 2 000 × 2 000 m (« Très grand pays »), demandée par le créateur ; les trois autres tailles et les pays existants ne changent pas.
+- Longs trajets : un seul toucher suffit ; le personnage REPREND SA ROUTE DE LUI-MÊME après avoir mangé, bu ou dormi (« Oui »).
+- Hiver : NE RIEN DIRE au départ d'un long trajet (aucun avertissement).
+- Vivres : IL EN PREND SEUL. Avant un long trajet, il passe à la réserve si elle est proche et prend de quoi faire la route, sans priver les autres.
+- Cheval : LE CHEVAL RESTE. Pendant les arrêts, il attend à côté de son cavalier ; ils repartent ensemble.
+- Matières sans source (cire, teinture, verre, marbre poli, plumes, laine, ardoise, suif, lait, tapis) : LE MARCHAND LES VEND, de temps en temps et cher, jusqu'à l'arrivée de leurs métiers. Le jour où un métier en donne une, elle quitte l'étal.
