@@ -312,7 +312,7 @@ export function posteDeTravail(etat: EtatJeu, c: Chantier, b: Besoin): { x: numb
 const POCHE = 12;
 const abords = new WeakMap<Grille, Map<string, string | null>>();
 /** Un objet ou un meuble que personne ne peut approcher, trop serré contre ses voisins : ce qu'il faut dire, et comment en sortir ; null : on y tient. */
-export const sansAbord = (etat: EtatJeu, c: Chantier): string | null => serres(c, [grilleDe(etat), ...bati(etat)], () => chercherAbord(etat, c));
+export const sansAbord = (etat: EtatJeu, c: Chantier): string | null => serres(c, [grilleDe(etat).numero, ...bati(etat)], () => chercherAbord(etat, c));
 const serres = memoireDe<Chantier, string | null>();
 function chercherAbord(etat: EtatJeu, c: Chantier): string | null {
   if (c.genre !== 'exterieur' && c.genre !== 'meuble') return null;
@@ -413,7 +413,7 @@ export function accorderChantiers(m: Monde, demolir = true): void {
   if (r && r.etat.maisons === maisons && r.etat.meubles === meubles && r.etat.exterieurs === exterieurs && r.etat.traces === traces && r.faits === m.sim.faits && r.batis === m.sim.batis && r.ouverts === ouverts(m) && !enSuspens(m)) return;
   // Pour lire ou commander : la dernière fois, avec exactement les mêmes choses, il n'y avait rien à changer.
   const { origine, sim } = m;
-  const recues = [maisons, meubles, exterieurs, traces, m.etat.dallages, m.etat.ponts, sim.faits, sim.batis, origine.chantiers, sim.caravane, sim.enleves, sim.ouvrages, sim.montagne, m.etat.enceintes, demolir ? null : grilleDe(m.etat)];
+  const recues = [maisons, meubles, exterieurs, traces, m.etat.dallages, m.etat.ponts, sim.faits, sim.batis, origine.chantiers, sim.caravane, sim.enleves, sim.ouvrages, sim.montagne, m.etat.enceintes, demolir ? null : grilleDe(m.etat).numero];
   // Ce qui est rangé dépend aussi de l'heure : on refait.
   const intactes = version(sim.chantiers) === 0 && !sim.ranges?.length;
   if (!demolir && intactes && regleesSansRien?.every((x, i) => x === recues[i])) return;

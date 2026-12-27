@@ -285,7 +285,7 @@ const feuxAGarnir = memoire<ReadonlyMap<string, Travail>>();
 /** Tous les feux à garnir, par identifiant de stock. Gardés tant que ni les stocks, ni les endroits oubliés, ni le froid, ni le sol n'ont changé ; et les gens non plus, si l'on compte sur eux pour atteindre un tas enfermé. */
 const garnissages = (m: Monde): ReadonlyMap<string, Travail> => {
   const enferme = stocksAvec(m, 'bois').some((s) => s.genre === 'sol' && !deToutesParts(m, s));
-  return feuxAGarnir([m.sim.stocks, version(m.sim.stocks), foyersUtiles(m), m.sim.inaccessibles, m.sim.pas, froideur(m), grille(m), enferme ? m.sim.personnes : null, enferme ? version(m.sim.personnes) : 0], () => {
+  return feuxAGarnir([m.sim.stocks, version(m.sim.stocks), foyersUtiles(m), m.sim.inaccessibles, m.sim.pas, froideur(m), grille(m).numero, enferme ? m.sim.personnes : null, enferme ? version(m.sim.personnes) : 0], () => {
     const r = new Map<string, Travail>();
     for (const s of foyersDe(m)) { const t = garnissage(m, s); if (t) r.set(s.id, t); }
     return r;
@@ -311,7 +311,7 @@ const champsVus = memoire<readonly Travail[]>();
 const travauxDesChamps = (m: Monde): readonly Travail[] => {
   const enferme = stocksAvec(m, 'graines_plants').some((s) => s.genre === 'sol' && !deToutesParts(m, s));
   const enMain = m.sim.personnes.some((q) => quantite(q.porte, 'graines_plants') > RIEN);
-  return champsVus([m.sim.parcelles, version(m.sim.parcelles), m.sim.stocks, version(m.sim.stocks), m.sim.pas, m.jour, m.sim.seulement, m.sim.inaccessibles, grille(m), enMain, enferme ? m.sim.personnes : null, enferme ? version(m.sim.personnes) : 0], () =>
+  return champsVus([m.sim.parcelles, version(m.sim.parcelles), m.sim.stocks, version(m.sim.stocks), m.sim.pas, m.jour, m.sim.seulement, m.sim.inaccessibles, grille(m).numero, enMain, enferme ? m.sim.personnes : null, enferme ? version(m.sim.personnes) : 0], () =>
     m.sim.parcelles.flatMap((p) => dUneParcelle(m, p.id) ?? semailles(m, p.id) ?? []));
 };
 

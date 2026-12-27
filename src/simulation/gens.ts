@@ -1104,7 +1104,7 @@ function patience(m: Monde, p: Personne, avant: Personne): Personne {
   return q;
 }
 /** Ceux que `degager` a déjà regardés sans rien avoir à changer : tant que ni eux, ni le sol, ni les gués ne changent, c'est toujours vrai. */
-const bienPlaces = new WeakMap<Personne, { g: Grille; gues: boolean; degel: boolean }>();
+const bienPlaces = new WeakMap<Personne, { g: number; gues: boolean; degel: boolean }>();
 /** À ce point d'un mur (m), même en plein travail, on est dedans. */
 const DANS_LE_MUR = 0.05;
 /**
@@ -1118,7 +1118,7 @@ export function degager(m: Monde): void {
   const degel = m.climat.gel > 0;
   m.sim.personnes.forEach((q, i) => {
     const vue = bienPlaces.get(q);
-    if (vue && vue.degel === degel && vue.gues === gues && vue.g === (q.etage === undefined ? surface : grilleDe(m.etat, m.labours, q.etage))) return;
+    if (vue && vue.degel === degel && vue.gues === gues && vue.g === (q.etage === undefined ? surface : grilleDe(m.etat, m.labours, q.etage)).numero) return;
     let p = q;
     let g = surface;
     if (p.etage !== undefined) {
@@ -1145,6 +1145,6 @@ export function degager(m: Monde): void {
       }
     }
     if (p !== q) mettre(m.sim.personnes, i, p);
-    else bienPlaces.set(q, { g, gues, degel });
+    else bienPlaces.set(q, { g: g.numero, gues, degel });
   });
 }

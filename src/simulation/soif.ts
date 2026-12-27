@@ -183,7 +183,7 @@ const cleDuPoint = (q: Vec): string => `eau:${q.x},${q.y}`;
 function eauSansFin(m: Monde, p: Vec, loin: number): (PointDEau & { distance: number }) | null {
   const terre = terreDe(m.etat);
   // Tout ce dont dépend la réponse : les puits bâtis, les rives, le sol où l'on se tient, et les endroits auxquels on a renoncé pour un temps.
-  const vues = eauxVues([m.etat.carte?.graine, m.etat.carte?.taille, m.etat.exterieurs, m.etat.simulation?.faits, terre.canaux, terre.remblais, grille(m), eauxOubliees(m)], () => new Map());
+  const vues = eauxVues([m.etat.carte?.graine, m.etat.carte?.taille, m.etat.exterieurs, m.etat.simulation?.faits, terre.canaux, terre.remblais, grille(m).numero, eauxOubliees(m)], () => new Map());
   const cle = `${p.x},${p.y},${loin}`;
   let r = vues.get(cle);
   if (r === undefined) {

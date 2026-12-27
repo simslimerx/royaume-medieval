@@ -367,9 +367,13 @@ function percesAutour(g: Grille, z: Boite): { maisonId: string; bati: Bati }[] {
     ...tracesAutour(g.etat, elargir(z, 1)).filter((t) => t.portails?.length).flatMap((t) => ((bati) => (bati ? [{ maisonId: '', bati }] : []))(clotureDebout(g.etat, t))),
   ];
 }
-const percesVus = new WeakMap<Grille, Map<number, ReturnType<typeof percesAutour>>>();
-/** La même chose, gardée avec la grille. Les index de l'état rangent par blocs aux bords entiers : deux boîtes qui touchent les mêmes mètres ont la même réponse. */
-function percesPres(g: Grille, z: Boite): ReturnType<typeof percesAutour> {
+const percesVus = new WeakMap<Grille, Map<number, readonly Perce[]>>();
+type Perce = { maisonId: string; bati: Bati };
+const AUCUN_PERCE: readonly Perce[] = [];
+/** Au-delà de cette distance (m), une porte ne compte pour personne : ni à portée de main, ni sur un pas. */
+const LOIN_DES_PORTES = 4;
+/** La même chose, sans ce qui n'a ni porte ni seuil tout près, et gardée avec la grille. Les index de l'état rangent par blocs aux bords entiers : deux boîtes qui touchent les mêmes mètres ont la même réponse. */
+function percesPres(g: Grille, z: Boite): readonly Perce[] {
   const [x0, y0] = [Math.floor(z.x0), Math.floor(z.y0)];
   const [l, h] = [Math.floor(z.x1) - x0, Math.floor(z.y1) - y0];
   if (!dedans(g, x0, y0) || l > 7 || h > 7) return percesAutour(g, z);
@@ -377,7 +381,12 @@ function percesPres(g: Grille, z: Boite): ReturnType<typeof percesAutour> {
   if (!par) percesVus.set(g, (par = new Map()));
   const cle = (y0 * g.cote + x0) * 64 + h * 8 + l;
   let r = par.get(cle);
-  if (!r) par.set(cle, (r = percesAutour(g, z)));
+  if (!r) {
+    const large = elargir({ x0, y0, x1: x0 + l + 1, y1: y0 + h + 1 }, LOIN_DES_PORTES);
+    const tout = percesAutour(g, z).filter(({ bati }) => bati.portes.some(({ centre: c }) => c.x >= large.x0 && c.x <= large.x1 && c.y >= large.y0 && c.y <= large.y1) || bati.seuils.some(([a, b]) => Math.min(a.x, b.x) <= large.x1 && Math.max(a.x, b.x) >= large.x0 && Math.min(a.y, b.y) <= large.y1 && Math.max(a.y, b.y) >= large.y0));
+    if (par.size > 20_000) par.clear();
+    par.set(cle, (r = tout.length ? tout : AUCUN_PERCE));
+  }
   return r;
 }
 /** Peut-on entrer ? */
@@ -757,7 +766,7 @@ export function porteFranchie(g: Grille, a: Vec, b: Vec): Porte | null {
 }
 /** Une porte à portée de main d'un point, parmi celles que l'on veut. */
 export function porteProche(g: Grille, p: Vec, rayon = 0.75, voulue: (id: string, centre: Vec) => boolean = () => true): { porte: Porte; centre: Vec } | null {
-  for (const { maisonId, bati } of percesPres(g, { x0: p.x, y0: p.y, x1: p.x, y1: p.y })) {
+  for (const { maisonId, bati } of (rayon <= LOIN_DES_PORTES ? percesPres : percesAutour)(g, { x0: p.x, y0: p.y, x1: p.x, y1: p.y })) {
     const x = bati.portes.find((o) => !o.libre && Math.hypot(o.centre.x - p.x, o.centre.y - p.y) <= rayon && voulue(o.id, o.centre));
     if (x) return { porte: { maisonId, ouvertureId: x.id }, centre: x.centre };
   }
