@@ -19,7 +19,7 @@ import { ABRIS, BOIS_CHARPENTE, CHEVILLES, DELAI_DEMOLITION, ETAPES_CHANTIER, HE
 import { AVEC_ARTICLE } from './donnees/ressources';
 import { HEURES_JOURNEE } from './donnees/travaux';
 import { type Grille, caseLibre, coutCase, coutEn, enclosDe, grilleDe, pointCase } from './grille';
-import { MINUTES_JOUR, type Monde, RIEN, changer, entrees, memoire, noter, publier, quantite, remplacer, retirer, ajouterA, version } from './monde';
+import { MINUTES_JOUR, type Monde, RIEN, cachetDe, changer, entrees, memoire, noter, publier, quantite, remplacer, retirer, ajouterA, version } from './monde';
 import { PHRASES_MOTIF, arrive } from './chemin';
 import { ouTrouver } from './fours';
 import { prixLecon } from './lecons';
@@ -399,6 +399,13 @@ export function accorderChantiers(m: Monde, demolir = true): void {
   const { maisons, meubles, exterieurs, traces } = m.etat;
   const r = reglee;
   if (r && r.etat.maisons === maisons && r.etat.meubles === meubles && r.etat.exterieurs === exterieurs && r.etat.traces === traces && r.faits === m.sim.faits && r.batis === m.sim.batis && r.ouverts === ouverts(m) && !enSuspens(m)) return;
+  // Pour lire ou commander : la dernière fois, avec exactement les mêmes choses, il n'y avait rien à changer.
+  const { origine, sim } = m;
+  const recues = [maisons, meubles, exterieurs, traces, m.etat.dallages, m.etat.ponts, sim.faits, sim.batis, origine.chantiers, sim.caravane, sim.enleves, sim.ouvrages, sim.montagne, m.etat.enceintes, demolir ? null : grilleDe(m.etat)];
+  // Ce qui est rangé dépend aussi de l'heure : on refait.
+  const intactes = version(sim.chantiers) === 0 && !sim.ranges?.length;
+  if (!demolir && intactes && regleesSansRien?.every((x, i) => x === recues[i])) return;
+  const avant = demolir ? 0 : cachetDe(m);
   convertirPassages(m);
   if (demolir) accorderMaisons(m);
   accorderCaravane(m);
@@ -411,7 +418,9 @@ export function accorderChantiers(m: Monde, demolir = true): void {
   // Une étape sans plus rien à faire passe à la suivante.
   for (const c of [...m.sim.chantiers]) if (c.genre === 'maison' && maisonDe(m.etat, c.id)) situerEtape(m, c);
   if (demolir) reglee = { etat: { maisons, meubles, exterieurs, traces }, faits: m.sim.faits, batis: m.sim.batis, ouverts: ouverts(m) };
+  else if (intactes && cachetDe(m) === avant) regleesSansRien = recues;
 }
+let regleesSansRien: readonly unknown[] | null = null;
 
 /** « murs/mur » : un mur de pierre remplace un mur de bois. */
 const groupe = (cle: string): string => cle.slice(0, cle.lastIndexOf('/'));

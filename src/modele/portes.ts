@@ -99,18 +99,21 @@ function presents(etat: EtatJeu, maison: PlanMaison): { pieceId: string; dort: b
   if (!gens?.length) return null;
   const b = boiteMaison(maison);
   // Sous une halle, on est dehors.
-  return gens.flatMap((g) => {
-    if (g.x < b.x0 || g.y < b.y0 || g.x > b.x1 || g.y > b.y1) return [];
+  const la: { pieceId: string; dort: boolean }[] = [];
+  for (const g of gens) {
+    if (g.x < b.x0 || g.y < b.y0 || g.x > b.x1 || g.y > b.y1) continue;
     const i = contoursMonde(maison).findIndex((c) => contient(c, g));
-    return i < 0 || estHalle(maison, maison.pieces[i]!.id) ? [] : [{ pieceId: maison.pieces[i]!.id, dort: g.activite.genre === 'dormir' && g.activite.etape === 'faire' }];
-  });
+    if (i >= 0 && !estHalle(maison, maison.pieces[i]!.id)) la.push({ pieceId: maison.pieces[i]!.id, dort: g.activite.genre === 'dormir' && g.activite.etape === 'faire' });
+  }
+  return la;
 }
 /** Quelqu'un est-il dans la maison ? Vrai tant que la partie n'a pas de gens. */
 export const maisonOccupee = (etat: EtatJeu, maison: PlanMaison): boolean => presents(etat, maison)?.length !== 0;
 
 function lire(etat: EtatJeu, maison: PlanMaison, liste: readonly OuverturePlacee[], { heure = etat.horloge.heure, occupee }: Moment): BattantLu[] {
-  const gens = presents(etat, maison);
-  const pleine = occupee ?? gens?.length !== 0;
+  // Compter les gens de la maison ne sert pas à toutes les portes : à la première qui le demande.
+  let vus: ReturnType<typeof presents> | undefined;
+  const gensDedans = (): ReturnType<typeof presents> => (vus === undefined ? (vus = presents(etat, maison)) : vus);
   return liste.map(({ ouverture: o, segment, largeur }) => {
     const genre = o.type === 'porte' ? 'porte' : 'volet';
     const exterieure = !!facade(maison, segment);
@@ -120,9 +123,9 @@ function lire(etat: EtatJeu, maison: PlanMaison, liste: readonly OuverturePlacee
       const p = etat.portes?.[o.id];
       // Une porte laissée ouverte le reste, même la nuit, tant que personne ne la ferme.
       ouverte = !!p?.ouverte;
-      barree = !ouverte && (p?.barree ?? (exterieure && barreeSelon(habitudeDe(maison), heure, pleine)));
+      barree = !ouverte && (p?.barree ?? (exterieure && barreeSelon(habitudeDe(maison), heure, occupee ?? gensDedans()?.length !== 0)));
     } else {
-      const ici = gens?.filter((g) => salleDe(g.pieceId) === salleDe(o.pieceId)) ?? [];
+      const ici = gensDedans()?.filter((g) => salleDe(g.pieceId) === salleDe(o.pieceId)) ?? [];
       const force = etat.volets?.[o.id];
       ouverte = force ? force === 'ouvert' : !voletsFermesSelon(habitudeVoletsDe(maison), heure, heureCoucher(maison), ici.length ? ici.some((g) => !g.dort) : null);
     }
@@ -147,12 +150,19 @@ export const battantsDe = (etat: EtatJeu, maison: PlanMaison, moment: Moment = {
 export const etatsOuvertures = (etat: EtatJeu, maison: PlanMaison, moment: Moment = {}): EtatsOuvertures => relire(etat, maison, moment).etats;
 
 function trouver(etat: EtatJeu, ouvertureId: string): { maison: PlanMaison; o: OuverturePlacee } | null {
-  for (const maison of batis(etat)) {
-    if (!maison.ouvertures.some((x) => x.id === ouvertureId)) continue;
-    const o = battantsPlaces(maison).find((x) => x.ouverture.id === ouvertureId);
-    return o ? { maison, o } : null;
+  const maison = ouverturesDe(etat.maisons).get(ouvertureId) ?? etat.enceintes?.find((m) => m.ouvertures.some((x) => x.id === ouvertureId));
+  const o = maison && battantsPlaces(maison).find((x) => x.ouverture.id === ouvertureId);
+  return o ? { maison, o } : null;
+}
+const ouvertures = new WeakMap<readonly PlanMaison[], Map<string, PlanMaison>>();
+/** La maison de chaque ouverture ; la première, s'il y en avait deux (gardé en mémoire : l'état est immuable). */
+function ouverturesDe(maisons: readonly PlanMaison[]): ReadonlyMap<string, PlanMaison> {
+  let r = ouvertures.get(maisons);
+  if (!r) {
+    ouvertures.set(maisons, (r = new Map()));
+    for (const m of maisons) for (const o of m.ouvertures) if (!r.has(o.id)) r.set(o.id, m);
   }
-  return null;
+  return r;
 }
 // ── Portails des clôtures.
 

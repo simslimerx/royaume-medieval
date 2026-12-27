@@ -72,5 +72,10 @@ export const ETE: Climat = Object.freeze({ saison: 'ete', jourDeSaison: 1, annee
 /** Saison, date, neige et gel du moment. */
 export function climatDe(etat: EtatJeu): Climat {
   const climat = climatBranche();
-  return etat.carte && climat ? climat(jourDe(etat)) : ETE;
+  if (!etat.carte || !climat) return ETE;
+  const jour = jourDe(etat);
+  // Demandé des centaines de fois au même instant.
+  if (!dernier || dernier.de !== climat || dernier.jour !== jour) dernier = { de: climat, jour, climat: climat(jour) };
+  return dernier.climat;
 }
+let dernier: { de: unknown; jour: number; climat: Climat } | null = null;

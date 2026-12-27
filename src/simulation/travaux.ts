@@ -214,6 +214,13 @@ function rangement(m: Monde, s: Stock): Travail | null {
   }
   return { ...transport(`g:${s.id}`, 'ranger', s, Math.ceil(chargeDe(s.contenu) / CAPACITE_PORTAGE), t), ...(s.etage !== undefined && { etage: s.etage }) };
 }
+const tasARangerVus = memoire<ReadonlyMap<string, Travail>>();
+/** Tous les tas à ranger, par identifiant. Gardés tant que ni les stocks, ni les réserves, ni les endroits oubliés n'ont changé. */
+const rangements = (m: Monde): ReadonlyMap<string, Travail> => tasARangerVus([m.sim.stocks, version(m.sim.stocks), conteneursDe(m.etat), !!m.sim.cuisine, m.etat.simulation?.fours, m.sim.inaccessibles, m.sim.pas], () => {
+  const r = new Map<string, Travail>();
+  for (const s of m.sim.stocks) { const t = s.genre === 'sol' ? rangement(m, s) : null; if (t) r.set(s.id, t); }
+  return r;
+});
 /** L'ordre « Tout ranger » : tous les tas l'un après l'autre. */
 export const TOUT_RANGER = 'g:*';
 /** Le tas le plus proche qui a une place quelque part ; null : tout est rangé, ou plus rien n'a de place. */
@@ -294,6 +301,14 @@ function semailles(m: Monde, id: string): Travail | null {
   const de = gardees > 0 && la - gardees < grainesVoulues(p) - p.graines ? null : sourceDe(m, 'graines_plants', p);
   return { ...transport(`s:${p.id}`, 'apporter_graines', p, 1, de ? { ressource: 'graines_plants', de: de.id, vers: p.id } : undefined, p.priorite), ...(vivriere(p.culture) && { vivres: true as const }), ...(champPresse(m, p, 'semer') && { presse: true as const }) };
 }
+const champsVus = memoire<readonly Travail[]>();
+/** Ce que demandent les champs. Gardé tant que ni eux, ni les stocks, ni l'heure, ni le sol n'ont changé ; et les gens non plus, si l'on compte sur eux pour atteindre des graines enfermées. */
+const travauxDesChamps = (m: Monde): readonly Travail[] => {
+  const enferme = stocksAvec(m, 'graines_plants').some((s) => s.genre === 'sol' && !deToutesParts(m, s));
+  const enMain = m.sim.personnes.some((q) => quantite(q.porte, 'graines_plants') > RIEN);
+  return champsVus([m.sim.parcelles, version(m.sim.parcelles), m.sim.stocks, version(m.sim.stocks), m.sim.pas, m.jour, m.sim.seulement, m.sim.inaccessibles, grille(m), enMain, enferme ? m.sim.personnes : null, enferme ? version(m.sim.personnes) : 0], () =>
+    m.sim.parcelles.flatMap((p) => dUneParcelle(m, p.id) ?? semailles(m, p.id) ?? []));
+};
 
 /** Clôture, chemin, pont, mur d'enclos : personne n'en meurt. Le joueur garde le dernier mot, en le mettant en priorité. */
 const peutAttendre = (m: Monde, c: Chantier): boolean => c.priorite < 3 && c.genre !== 'roche' && auMetre(m.etat, c);
@@ -486,7 +501,7 @@ const travauxVus = memoire<readonly Travail[]>();
 function listerTravaux(m: Monde): Travail[] {
   const res: Travail[] = m.sim.taches.map((t) => dUneTache(m, t));
   const garder = (t: Travail | null): void => void (t && res.push(t));
-  for (const p of m.sim.parcelles) garder(dUneParcelle(m, p.id) ?? semailles(m, p.id));
+  res.push(...travauxDesChamps(m));
   for (const f of m.sim.fruitiers) garder(dUnFruitier(m, f.id));
   for (const c of m.sim.chantiers) {
     const t = dUnChantier(m, c.id);
@@ -514,7 +529,8 @@ function listerTravaux(m: Monde): Travail[] {
   }
   // Sans besoins, personne n'a froid : on ne garnit pas les feux.
   const feux = m.sim.seulement ? null : garnissages(m);
-  for (const s of m.sim.stocks) if (s.genre === 'sol') garder(rangement(m, s)); else if (s.genre === 'foyer') garder(feux?.get(s.id) ?? null);
+  const tas = rangements(m);
+  for (const s of m.sim.stocks) if (s.genre === 'sol') garder(tas.get(s.id) ?? null); else if (s.genre === 'foyer') garder(feux?.get(s.id) ?? null);
   if (m.sim.outils) res.push(...travauxOutils(m));
   if (m.sim.montagne?.filons) res.push(...travauxEtages(m));
   if (m.sim.fours) res.push(...travauxFours(m));

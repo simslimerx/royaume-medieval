@@ -14,7 +14,7 @@ import { RANGEMENTS_MINERAUX } from './donnees/fours';
 import { AVEC_ARTICLE, RESERVES_ARTICLE } from './donnees/ressources';
 import { type Commune, GRAINS, LEGUMES, communeDe, compterGarde, gardeDe, sortir } from './garde-manger';
 import { gardeAuSel } from './metiers';
-import { type Monde, changer, entrees, estVide, noter, quantite, remplacer, retirer, total } from './monde';
+import { type Monde, changer, entrees, estVide, memoire, noter, quantite, remplacer, retirer, total, version } from './monde';
 import { accepte, capaciteDe, conteneursDe, deposer, placePour, prendre } from './stocks';
 
 /**
@@ -128,7 +128,8 @@ export function travailConserver(m: Monde, stockId: string) {
   return 'raison' in x ? null : { cle: `x:${stockId}`, genre: 'conserver' as const, priorite: 2 as const, x: x.s.x, y: x.s.y, portee: (conteneursDe(m.etat).get(x.s.id)?.rayon ?? 0.3) + 0.95, heures: x.f.heures, fait: m.sim.cuisine?.fournees?.[stockId] ?? 0, ensemble: 1 };
 }
 /** Les fumoirs et séchoirs qui ont de quoi faire. */
-export const fournees = (m: Monde): string[] => m.sim.stocks.filter((s) => s.genre === 'reserve' && FOURNEES[typeDe(m, s) ?? ''] && !refusConserver(m, s.id)).map((s) => s.id);
+export const fournees = (m: Monde): string[] => fumoirs([m.sim.stocks, version(m.sim.stocks), conteneursDe(m.etat)], () => m.sim.stocks.filter((s) => s.genre === 'reserve' && FOURNEES[typeDe(m, s) ?? ''])).filter((s) => !refusConserver(m, s.id)).map((s) => s.id);
+const fumoirs = memoire<readonly Stock[]>();
 /** Des heures de plus. Rend vrai quand la fournée est faite, ou qu'il n'y a plus rien à y mettre. */
 export function avancerFournee(m: Monde, stockId: string, heures: number): boolean {
   const x = lotPour(m, stockId);
