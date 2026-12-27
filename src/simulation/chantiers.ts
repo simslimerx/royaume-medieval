@@ -191,8 +191,12 @@ export const auMetre = (etat: EtatJeu, c: Chantier): boolean => c.genre === 'roc
 /** Ce que demande l'étape en cours d'un chantier ; null si la chose n'existe plus. */
 export const besoinDe = (etat: EtatJeu, c: Chantier): Besoin | null => besoins(c, bati(etat), () => calculerBesoin(etat, c));
 const besoins = memoireDe<Chantier, Besoin | null>();
-/** Tout ce que le modèle et le registre disent du bâti : ce dont dépend ce qui reste à faire à un chantier. */
-const bati = (e: EtatJeu): readonly unknown[] => [e.maisons, e.enceintes, e.meubles, e.exterieurs, e.traces, e.dallages, e.ponts, e.simulation];
+/**
+ * Tout ce que le modèle et le registre disent du bâti : ce dont dépend ce qui reste à faire à un chantier. Champ par champ, et jamais
+ * `simulation` elle-même : celle d'un plan de travail (`vue`, `monde.ts`) garde sa référence quand ses morceaux changent.
+ */
+const bati = ({ maisons, enceintes, meubles, exterieurs, traces, dallages, ponts, simulation: s }: EtatJeu): readonly unknown[] =>
+  [maisons, enceintes, meubles, exterieurs, traces, dallages, ponts, s?.batis, s?.faits, s?.caravane, s?.ouvrages, s?.montagne, s?.legendes, s?.ranges, s?.fours];
 function calculerBesoin(etat: EtatJeu, c: Chantier): Besoin | null {
   if (c.genre === 'maison') {
     const h = maisonDe(etat, c.id);
