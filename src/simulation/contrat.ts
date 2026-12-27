@@ -289,6 +289,8 @@ export interface Personne {
   cherche?: number;
   /** Ce qu'il a vraiment marché dans la neige depuis `depart`, tant qu'il va vers `fin` : compté comme un passage quand il s'arrête ou change de but. */
   sillage?: { depart: Vec; points: readonly Vec[]; fin: Vec };
+  /** L'endroit où le joueur l'envoyait quand un besoin l'a arrêté (au pas `depuis`) : il y repart ensuite de lui-même (`voyage.ts`). */
+  voyage?: { x: number; y: number; etage?: number; depuis: number; /** On a déjà dit, pour ce trajet, que la glace ne portait pas. */ dit?: true };
   /** Son chemin enjambe une clôture basse, faute de mieux. */
   enjambe?: true;
   /** Ce qu'il fait parmi ceux du même ouvrage. */

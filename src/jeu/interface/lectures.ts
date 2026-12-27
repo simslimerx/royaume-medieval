@@ -68,6 +68,7 @@ export const ouvrageDuJoueur = sure('ouvrageDuJoueur', S.ouvrageDuJoueur, null);
 export const soucheSous = sure('soucheSous', S.soucheSous, null);
 export const avisJoueur = sure('avisJoueur', S.avisJoueur, null);
 export const destination = sure('destination', S.destination, null);
+export const voyageDuJoueur = sure('voyageDuJoueur', S.voyageDuJoueur, null);
 export const babillard = sure('babillard', S.babillard, { avis: [], aClouer: 0 });
 export const faisable = sure('faisable', S.faisable, { possible: true });
 export const peutDeplacerMaison = sure('peutDeplacerMaison', S.peutDeplacerMaison, { possible: true });

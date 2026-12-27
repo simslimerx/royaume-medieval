@@ -47,7 +47,7 @@ const MODIFIER = fixe({ id: '+modifier', nom: 'Modifier', icone: 'construire', o
 const RETOUR = fixe({ id: '+retour', nom: 'Revenir', icone: 'retour', ou: 'titre' });
 const ANNULER = fixe({ id: '+annuler', nom: 'Fermer', icone: 'croix', ou: 'titre' });
 const ICONES: Readonly<Record<string, NomIcone>> = {
-  abandonner: 'supprimer', battant: 'porte', barrer: 'barrer', afficher: 'plume', aller: 'lieux', arreter: 'croix', avis: 'plume', batir: 'construire', champ: 'jardin', chauffer: 'soleil', commerce: 'commerce', conditions: 'commerce', couper: 'agir', culture: 'ble', debroussailler: 'serpe', devant: 'vite',
+  abandonner: 'supprimer', battant: 'porte', barrer: 'barrer', afficher: 'plume', aller: 'lieux', arreter: 'croix', voyage: 'croix', avis: 'plume', batir: 'construire', champ: 'jardin', chauffer: 'soleil', commerce: 'commerce', conditions: 'commerce', couper: 'agir', culture: 'ble', debroussailler: 'serpe', devant: 'vite',
   araire: 'charrue', 'attelage-seul': 'lien', 'bete-abri': 'toit', 'bete-attacher': 'lien', 'bete-foin': 'foin', charger: 'monter', 'charger-la': 'monter', conduire: 'charrette', 'conduire-ici': 'charrette', creuser: 'pelle', decharger: 'reserve', 'decharger-ici': 'descendre', effacer: 'gomme', forces: 'eclair', guerison: 'ajouter',
   'pinceau-creuser': 'pelle', 'pinceau-remblayer': 'combler', remblayer: 'combler', 'roche-carriere': 'carriere', 'roche-galerie': 'galerie', 'roche-prospecter': 'pioche', 'roche-salle': 'maison', ventre: 'foin',
   feu: 'soleil', 'etat-toit': 'toit', reparer: 'marteau', trousse: 'marteau',

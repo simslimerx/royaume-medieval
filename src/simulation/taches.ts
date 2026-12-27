@@ -28,7 +28,8 @@ import { fauteAmelioration, nouveauChantier, toutEstFait } from './chantiers';
 import { accorder } from './temps';
 import { type Designation, ajouterTache, preparer, reserver } from './designation';
 import { entend } from './ordres';
-import { sansEntame, sousLesYeux } from './promenade';
+import { lacherVoyage, sansEntame, sousLesYeux } from './promenade';
+import { butDuVoyage } from './voyage';
 import { responsable } from './avis';
 import { refusDeConduire } from './attelage';
 import { ouvrirProjet, prioriserTerre } from './terrassement';
@@ -109,6 +110,12 @@ export function commander(etat: EtatJeu, f: (m: Monde) => { raison: string; zone
   accorder(m);
   const r = f(m);
   if (r && 'raison' in r) return echec(r.raison, r.zone);
+  // Un nouvel ordre du joueur à son personnage : l'endroit où il l'envoyait s'oublie.
+  const moi = m.sim.personnes.find((p) => p.id === ID_JOUEUR);
+  if (moi && butDuVoyage(moi)) {
+    const connus = new Set(etat.simulation.personnes.find((p) => p.id === ID_JOUEUR)?.ordres.map((o) => o.id));
+    if (moi.ordres.some((o) => !connus.has(o.id))) remplacer(m.sim.personnes, lacherVoyage(etat, m, moi));
+  }
   return { ok: true, etat: fermer(m), ...r };
 }
 
@@ -294,7 +301,7 @@ export const annulerOrdres = (etat: EtatJeu, personneId: string): ResultatTache 
     liberer(m, p, ordres);
     // Il s'arrête là où on le voit.
     const la = entendu && p.activite.ordre !== undefined ? { ...sansEntame(sousLesYeux(etat, m, p)), activite: OISIF, chemin: [] } : p;
-    remplacer(m.sim.personnes, { ...la, ordres });
+    remplacer(m.sim.personnes, { ...(p.id === ID_JOUEUR && butDuVoyage(p) ? lacherVoyage(etat, m, p) : la), ordres });
     return ordres.length ? { avis: `${Lui(p)} n’entend pas : approche-toi pour lui dire d’arrêter.` } : undefined;
   });
 /**

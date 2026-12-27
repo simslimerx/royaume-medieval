@@ -5,8 +5,8 @@ import { type IdRessource, RESSOURCES } from '../../donnees/ressources';
 import type { EtatJeu } from '../contrat';
 import type { NomIcone } from './icones';
 import { deLa } from './vivres';
-import { ATELIERS, type Demande, type IdRecetteFour, type Ordre, ID_JOUEUR, RECETTES_FOUR, TRAVAUX, lireEtages, annulerOrdres, annulerTache, champs, chantierDe, chantiers, culturesActives, gens, ordonner, ouvrageDuJoueur, tachesMarquees } from './lectures';
-import { direNature } from './nature';
+import { ATELIERS, type Demande, type IdRecetteFour, type Ordre, ID_JOUEUR, RECETTES_FOUR, TRAVAUX, lireEtages, annulerOrdres, annulerTache, champs, chantierDe, chantiers, culturesActives, gens, ordonner, ouvrageDuJoueur, tachesMarquees, voyageDuJoueur } from './lectures';
+import { direNature, vent } from './nature';
 
 /**
  * Ce que fait le personnage du joueur, et ce qui l'attend : le travail du moment, sa file d'ordres dans l'ordre où il la suivra, puis ce
@@ -34,6 +34,8 @@ export interface FileJoueur {
   ensuite: LigneFile[];
   /** Sans ordre : dans un ordre qu'il choisit sur le moment. */
   apres: LigneFile[];
+  /** Il va là où on l'a envoyé du doigt : cela s'arrête aussi. */
+  voyage: boolean;
   /** Le nombre d'ordres donnés, celui du moment compris. */
   ordres: number;
   /** Ses ordres peuvent-ils changer de place ? */
@@ -128,6 +130,11 @@ function ligneOrdre(etat: EtatJeu, o: Ordre): LigneFile {
 const BESOINS: Readonly<Record<string, [string, NomIcone]>> = { manger: ['Il mange', 'ble'], boire: ['Il boit', 'goutte'], dormir: ['Il dort', 'lune'], se_chauffer: ['Il se réchauffe', 'soleil'], souffler: ['Il souffle un peu', 'heure'] };
 const APRES_MAX = 4;
 
+/** « En route vers le nord-est, encore 640 m : il dort, puis repart. » */
+export function direVoyage(ou: Vec, v: NonNullable<ReturnType<typeof voyageDuJoueur>>): string {
+  const m = v.metres < 10 ? 'il y est presque' : `encore ${Math.round(v.metres / 10) * 10} m`;
+  return `En route vers ${vent(v.x - ou.x, v.y - ou.y)}, ${m}${v.arret ? ` : ${v.arret}` : ''}.`;
+}
 export function lireFile(etat: EtatJeu): FileJoueur | null {
   const p = etat.simulation?.personnes.find((x) => x.id === ID_JOUEUR);
   const g = gens(etat).find((x) => x.id === ID_JOUEUR);
@@ -139,11 +146,12 @@ export function lireFile(etat: EtatJeu): FileJoueur | null {
   const besoin = a.ordre === undefined ? BESOINS[a.genre] : undefined;
   // Une moisson mûre, des semailles pressées, la maison de la caravane : cela passe devant ses ordres, sans les oublier.
   const devant = !besoin && a.ordre === undefined && file.length > 0 && (a.genre === 'travailler' || a.genre === 'porter');
+  const voyage = voyageDuJoueur(etat);
   const enCours = a.cle ? [`${a.cle}`, `c:${a.cle.slice(2)}`, `p:${a.cle.slice(2)}`] : [];
   const maintenant: FileJoueur['maintenant'] = {
     nom: g.phrase, icone: besoin?.[1] ?? suivi?.icone ?? (g.travail ? ICONE_TRAVAIL[g.travail] : undefined) ?? 'moi', ...(suivi?.donne && { donne: suivi.donne }),
     ...(!besoin && ouvrage?.avancement !== undefined && { part: Math.round(ouvrage.avancement * 100) / 100 }), ou: { x: Math.round(g.x), y: Math.round(g.y) }, ...(suivi && { suivi }),
-    ...(besoin && file.length ? { avant: `${besoin[0]}, puis il reprend tes ordres.` } : devant ? { avant: 'Cela presse : il le fait d’abord, puis il suit tes ordres.' } : {}),
+    ...(voyage ? { avant: direVoyage(g, voyage) } : besoin && file.length ? { avant: `${besoin[0]}, puis il reprend tes ordres.` } : devant ? { avant: 'Cela presse : il le fait d’abord, puis il suit tes ordres.' } : {}),
   };
   const pris = new Set([...file.map((l) => l.cle), ...enCours]);
   const marques = tachesMarquees(etat);
@@ -153,7 +161,7 @@ export function lireFile(etat: EtatJeu): FileJoueur | null {
     ...marques.map((m) => ({ ...ligneTache(etat, m.tache, m.avancement), ...(m.raison && { detail: m.raison }) })),
   ].filter((l): l is LigneFile => !!l && !pris.has(l.cle));
   return {
-    maintenant, ensuite: file.filter((l) => l !== suivi), apres: p.autonome ? tout.slice(0, APRES_MAX) : [], ordres: file.length,
+    maintenant, ensuite: file.filter((l) => l !== suivi), apres: p.autonome ? tout.slice(0, APRES_MAX) : [], ordres: file.length, voyage: !!voyage,
     mobile: file.length > 1 && ordresDe(etat).every((o) => refaire(etat, o) !== null),
   };
 }

@@ -62,7 +62,7 @@ export function dessinerFile(dessin: (id: IdRessource, cle: string) => Element, 
     ...(m.avant ? [h('p', 'sous', insecables(m.avant))] : []),
     ...(f.ensuite.length ? [h('h4', '', 'Ensuite'), ...f.ensuite.map((l) => ligne(l))] : []),
     ...(f.apres.length ? [h('h4', '', 'Puis, de lui-même'), ...f.apres.map((l) => ligne(l))] : []),
-    ...(!f.ordres && !f.apres.length ? [h('p', 'sous', insecables(/^Attend/.test(m.nom) ? RIEN_A_FAIRE : AUCUN_ORDRE))] : []));
+    ...(!f.ordres && !f.apres.length && !f.voyage ? [h('p', 'sous', insecables(/^Attend/.test(m.nom) ? RIEN_A_FAIRE : AUCUN_ORDRE))] : []));
 }
 
 /** La carte « Ce que je fais », sous la pastille du personnage. */
@@ -70,7 +70,8 @@ export function creerCarteFile(s: Session, peintre: Peintre, o: { voir(ou: Vec):
   const corps = h('div', 'corps-file');
   const fermer = bouton('fermer', () => s.montrerFile(false), icone('croix'));
   fermer.setAttribute('aria-label', 'Fermer');
-  const arreter = bouton('action-meuble', () => agir(toutArreter, 'Il oublie tous ses ordres.'), icone('croix'), h('span', '', 'Tout arrêter'));
+  const motArreter = h('span', '', 'Tout arrêter');
+  const arreter = bouton('action-meuble', () => agir(toutArreter, lireFile(s.partie.etat)?.ordres ? 'Il oublie tous ses ordres.' : 'Il n’y va plus.'), icone('croix'), motArreter);
   const besoins = bouton('action-meuble', () => {
     s.montrerFile(false);
     s.recolte.ouvrir({ personneId: ID_JOUEUR });
@@ -109,7 +110,8 @@ export function creerCarteFile(s: Session, peintre: Peintre, o: { voir(ou: Vec):
       if (!f) return s.montrerFile(false);
       const arrondi = (x?: number): number | undefined => x && Math.round(x * 100);
       const cle = JSON.stringify([f.maintenant.nom, f.maintenant.avant, arrondi(f.maintenant.part), [...f.ensuite, ...f.apres].map((l) => [l.cle, l.nom, l.detail, l.rang, arrondi(l.part)]), f.mobile, choisie]);
-      arreter.hidden = !f.ordres;
+      arreter.hidden = !f.ordres && !f.voyage;
+      motArreter.textContent = f.ordres ? 'Tout arrêter' : 'Arrêter le voyage';
       outils.hidden = !trousse(s.partie.etat, ID_JOUEUR).length;
       if (cle === vu) return;
       vu = cle;

@@ -87,6 +87,12 @@ export const SEUILS = {
   reposPasse: 0.5,
 };
 
+/**
+ * En route vers un endroit lointain que le joueur a donné. `pres` : détour au plus (m) pour un lit, un feu ou une réserve ; `faim` : sans vivres
+ * sur lui, à partir d'où il songe à rentrer manger ; `jour` : mètres faits en un jour, pour compter les vivres ; `avance` : jours de vivres en plus.
+ */
+export const ROUTE = { pres: 60, faim: 0.6, jour: 350, avance: 1 };
+
 /** Un besoin gêne à partir de `seuil` ; à 1, il ne reste que `reste` du rendement. */
 export const GENE: Readonly<Record<Besoin, { seuil: number; reste: number }>> = {
   faim: { seuil: 0.5, reste: 0.5 },

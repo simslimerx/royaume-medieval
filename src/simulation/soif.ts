@@ -222,7 +222,7 @@ export const vaPuiser = (m: Monde, p: Personne): boolean =>
 const puitsCommande = (m: Monde): Chantier | undefined => m.sim.chantiers.find((c) => c.genre === 'exterieur' && c.absent === undefined && EAU.puits.includes(c.type ?? ''));
 
 /** Un besoin qui passe avant l'ouvrage (`decider`), après la faim : l'activité `boire`, avec son `lieu` ; null : il n'a pas à y aller. */
-export function allerBoire(m: Monde, p: Personne): Activite | null {
+export function allerBoire(m: Monde, p: Personne, enRoute = false): Activite | null {
   if (p.statut === 'libre') return null;
   const demande = demandeDe(p);
   const soif = soifDe(p);
@@ -234,8 +234,8 @@ export function allerBoire(m: Monde, p: Personne): Activite | null {
   if (soif < SOIF.boire || m.sim.pas % 5 || vaPuiser(m, p)) return null;
   const s = ouBoire(m, p, soif);
   if (!s || (s.distance > POINTS_DEAU.nuit && soif < SOIF.loin && heureDeRepos(m))) return null;
-  // Quitte à faire la route, il emporte la cruche vide.
-  const vide = s.de === 'eau' && s.distance > POINTS_DEAU.nuit ? aRemplir(m).find((c) => loinDe(c.but, p) <= POINTS_DEAU.portee && !m.sim.personnes.some((q) => q.id !== p.id && q.activite.cle === `${CLE}cruche/${c.id}`) && !estInaccessible(m, `${CLE}cruche/${c.id}`)) : undefined;
+  // Quitte à faire la route, il emporte la cruche vide ; pas en plein voyage.
+  const vide = !enRoute && s.de === 'eau' && s.distance > POINTS_DEAU.nuit ? aRemplir(m).find((c) => loinDe(c.but, p) <= POINTS_DEAU.portee && !m.sim.personnes.some((q) => q.id !== p.id && q.activite.cle === `${CLE}cruche/${c.id}`) && !estInaccessible(m, `${CLE}cruche/${c.id}`)) : undefined;
   return vide ? { genre: 'travailler', etape: 'aller', cle: `${CLE}cruche/${vide.id}` } : versLEau(s);
 }
 /** Aucune eau à portée de chez soi : ni rive, ni puits bâti. */

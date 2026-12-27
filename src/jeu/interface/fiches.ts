@@ -6,8 +6,8 @@ import { nombre, quantiteEnClair } from '../../economie';
 import { battantDe, estHalle } from '../../modele';
 import type { Cible } from '../contrat';
 import {
-  type ActionRecolte, type CibleRecolte, type CibleSol, type Champ, type Demande, type VueChantier, type VueStock, type Gens, type IdCulture, type IdOutil, type IdQualite, ABRIS, collets, BABILLARD, BOUQUETS, ID_JOUEUR, MARCHAND, actionsSur, alertes, alternatives, allerA, annulerOrdres, annulerTache, annulerTerrassement, babillard, besoinsActifs, caravane, ceQuOnDoit, cuisineDuJour, culturesActives, reserveDe, engager, lireCommerce, payer, champs, changerCulture, chantierDe,
-  estCouverte, etapeMaison, feux, gens, inventaire, jaugeDeSoif, joursDeNourriture, ordonner, ouvrageDuJoueur, peutDeplacerMaison, prioriser, stockDeLObjet, stocks, supprimerChamp, trousse,
+  type ActionRecolte, type CibleRecolte, type CibleSol, type Champ, type Demande, type VueChantier, type VueStock, type Gens, type IdCulture, type IdOutil, type IdQualite, ABRIS, collets, BABILLARD, BOUQUETS, ID_JOUEUR, MARCHAND, actionsSur, alertes, alternatives, allerA, arreterJoueur, annulerOrdres, annulerTache, annulerTerrassement, babillard, besoinsActifs, caravane, ceQuOnDoit, cuisineDuJour, culturesActives, reserveDe, engager, lireCommerce, payer, champs, changerCulture, chantierDe,
+  estCouverte, etapeMaison, feux, gens, inventaire, jaugeDeSoif, joursDeNourriture, ordonner, ouvrageDuJoueur, peutDeplacerMaison, prioriser, stockDeLObjet, stocks, supprimerChamp, trousse, voyageDuJoueur,
 } from './lectures';
 import type { Vec } from '../../rendu/contrat';
 import type { EtatJeu } from '../contrat';
@@ -16,6 +16,7 @@ import { problemeSol } from './plancher';
 import { utiliteDe } from './utilite';
 import { EMPRISE } from '../../simulation/donnees/caravane';
 import { direNature } from './nature';
+import { direVoyage } from './file';
 import { vaEngager } from './royaume/donnees-gens';
 import type { SujetGens } from './royaume/outils';
 import { ficheBete, ficheCharrette, ligneCaravane, ligneConduire } from './betes';
@@ -371,8 +372,10 @@ function ficheJoueur(etat: EtatJeu): Fiche | null {
     dormir(etat), ...ligneSoif(etat, ID_JOUEUR), ...ligneMetier(etat, ID_JOUEUR),
   ] : [];
   if (trousse(etat, ID_JOUEUR).length) lignes.push({ id: 'trousse', nom: 'Ma trousse', bouton: 'Voir', detail: 'Ses outils, et leur état.', sorte: 'proposee', vers: { trousse: ID_JOUEUR } });
+  const voyage = voyageDuJoueur(etat);
+  if (voyage) lignes.push({ id: 'voyage', nom: 'Arrêter le voyage', bouton: 'Arrêter', detail: 'Il n’ira plus là où tu l’envoyais.', sorte: 'proposee', dit: () => 'Il n’y va plus.', ordre: arreterJoueur });
   if (g.ordres.length) lignes.push({ id: 'arreter', nom: 'Oublier ses ordres', bouton: 'Arrêter', detail: 'Il reprend ce qu’il fait de lui-même.', sorte: 'proposee', ordre: arreter });
-  return { titre: 'Toi', jauges: jaugesDuJoueur(etat), infos: [{ texte: `${g.phrase}.` }, ...repas(etat, ID_JOUEUR)], lignes };
+  return { titre: 'Toi', jauges: jaugesDuJoueur(etat), infos: [{ texte: `${g.phrase}.` }, ...(voyage ? [{ texte: direVoyage(g, voyage) }] : []), ...repas(etat, ID_JOUEUR)], lignes };
 }
 
 const rejoindre = (g: Gens, f = false): LigneFiche => ({ id: 'ici', nom: f ? 'La rejoindre' : 'Le rejoindre', bouton: 'Y aller', detail: `Ton personnage va jusqu’à ${f ? 'elle' : 'lui'}.`, sorte: 'proposee', ordre: (e) => allerA(e, { x: g.x, y: g.y }) });

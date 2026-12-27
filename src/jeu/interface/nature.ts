@@ -44,6 +44,8 @@ export function direDecouverte(types: readonly TypeLieu[]): string {
 }
 
 const VENTS = ['l’est', 'le sud-est', 'le sud', 'le sud-ouest', 'l’ouest', 'le nord-ouest', 'le nord', 'le nord-est'] as const;
+/** « le nord-est » : de quel côté se trouve un endroit. */
+export const vent = (dx: number, dy: number): string => VENTS[(Math.round((Math.atan2(dy, dx) * 4) / Math.PI) + 8) % 8]!;
 /** Lieux découverts, du plus proche au plus lointain de chez soi. */
 export function decouvertes(etat: EtatJeu): { id: string; nom: string; ou: string; x: number; y: number; rayon: number }[] {
   const b = boiteTerrain(etat);
@@ -51,7 +53,6 @@ export function decouvertes(etat: EtatJeu): { id: string; nom: string; ou: strin
   return lieuxDecouverts(etat).map((l) => {
     const [dx, dy] = [l.x - cx, l.y - cy];
     const d = Math.hypot(dx, dy);
-    const vent = VENTS[(Math.round((Math.atan2(dy, dx) * 4) / Math.PI) + 8) % 8]!;
-    return { d, id: l.id, nom: LIEUX[l.type].nom, ou: estAMoi(etat, l.x, l.y) ? 'Sur ton terrain' : `À ${Math.round(d / 10) * 10} m vers ${vent}`, x: l.x, y: l.y, rayon: l.rayon };
+    return { d, id: l.id, nom: LIEUX[l.type].nom, ou: estAMoi(etat, l.x, l.y) ? 'Sur ton terrain' : `À ${Math.round(d / 10) * 10} m vers ${vent(dx, dy)}`, x: l.x, y: l.y, rayon: l.rayon };
   }).sort((p, q) => p.d - q.d);
 }

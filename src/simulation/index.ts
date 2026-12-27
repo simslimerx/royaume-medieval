@@ -33,6 +33,7 @@ export type { PisteDessin, SentierDessin } from './pistes';
 export type { Alerte, NiveauAlerte } from './alertes';
 export type { ResultatAller } from './promenade';
 export { RAISONS_PROMENADE, allerA, arreterJoueur, avisJoueur, destination, placerJoueur, preparerMarche } from './promenade';
+export { type VueVoyage, voyageDuJoueur } from './voyage';
 export type { Porte, ReglesPortes } from './portes';
 export { brancherPortes } from './portes';
 export { activerOuvrages, activerVisiteurs, visiteursActifs } from './taches';

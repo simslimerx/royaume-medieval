@@ -22,6 +22,7 @@ import { vieillirPistes } from './pistes';
 import { portes } from './portes';
 import { degagerLesTas } from './tas';
 import { Traversee } from './traversee';
+import { butDuVoyage, sansVoyage, voyageDuJoueur } from './voyage';
 
 /**
  * Le premier morceau du chapitre 3 : « ton personnage sur la carte ». Il se tient sur ses terres et va où l'on touche. Rien d'autre ne
@@ -326,8 +327,9 @@ export function allerA(etat: EtatJeu, point: Vec, etage?: number): ResultatAller
   // On a pu bâtir sur lui depuis la dernière minute.
   degager(m);
   const i = joueurDe(m.sim);
-  const avant = m.sim.personnes[i];
-  if (!avant) return echec(AILLEURS);
+  if (!m.sim.personnes[i]) return echec(AILLEURS);
+  // Un autre but : celui d'avant s'oublie.
+  const avant = sansVoyage(m.sim.personnes[i]);
   const vise = etage !== undefined && etage < -1 && etat.simulation.montagne?.filons ? etage : undefined;
   if (vise !== avant.etage || avant.echelle) {
     // D'abord les échelles : le chemin se cherche en route, étage par étage.
@@ -342,17 +344,29 @@ export function allerA(etat: EtatJeu, point: Vec, etage?: number): ResultatAller
   const dire = plan.dire ?? (plan.points.length && etat.horloge.vitesse === 0 ? 'pause' : null);
   return { ok: true, etat: { ...etat, simulation: fermer(m).simulation! }, arrivee, atteint: plan.dire === undefined || plan.dire === 'enjambe' || plan.dire === 'glaceTot' || plan.dire === 'glaceTard', ...(dire && { avis: RAISONS_PROMENADE[dire], zone: [arrivee] }) };
 }
-/** S'il se promène, il s'arrête là où on le voit ; s'il avait des ordres, il les reprend. Pour arrêter un travail : `annulerTache`. */
+/** Le besoin qui l'avait arrêté est passé : il repart vers l'endroit où le joueur l'envoyait. Ce qui l'attend au bout, il l'a déjà dit en partant ; la glace, une fois par trajet. */
+export function repartir(m: Monde, q: Personne): Personne {
+  const v = q.voyage!;
+  const p = sansVoyage(q);
+  const activite: Personne['activite'] = { genre: 'se_deplacer', etape: 'aller', lieu: { x: v.x, y: v.y, portee: PORTEE }, reste: DETOURS, ...(v.dit && { dit: true as const }), ...allerAEtage(v.etage) };
+  if (v.etage !== p.etage || p.echelle) return { ...p, chemin: [], activite };
+  const r = envoyer(m, { ...p, activite }, { x: v.x, y: v.y }, DETOURS);
+  return r.plan?.dire && (!r.plan.points.length || r.plan.dire.startsWith('glace')) ? { ...r.p, refus: { phrase: RAISONS_PROMENADE[r.plan.dire], pas: m.sim.pas } } : r.p;
+}
+/** S'il se promène, il s'arrête là où on le voit, et l'endroit où il allait s'oublie, même si un besoin l'a arrêté ; s'il avait des ordres, il les reprend. Pour arrêter un travail : `annulerTache`. */
 export function arreterJoueur(etat: EtatJeu): ResultatDetaille {
   if (!etat.simulation || !etat.carte) return echec(AILLEURS);
   const m = ouvrir(etat);
   const i = joueurDe(m.sim);
   const p = m.sim.personnes[i];
   if (!p) return echec(AILLEURS);
-  if (p.activite.genre !== 'se_deplacer' || p.activite.ordre !== undefined) return { ok: true, etat };
-  m.sim.personnes[i] = sansBut(sousLesYeux(etat, m, p));
+  if (!butDuVoyage(p)) return { ok: true, etat };
+  m.sim.personnes[i] = lacherVoyage(etat, m, p);
   return { ok: true, etat: { ...etat, simulation: fermer(m).simulation! } };
 }
+/** Il oublie où le joueur l'envoyait. S'il marchait, il s'arrête là où on le voit ; s'il mange ou dort, il finit. */
+export const lacherVoyage = (etat: EtatJeu, m: Monde, p: Personne): Personne =>
+  p.activite.genre === 'se_deplacer' && p.activite.ordre === undefined ? sansBut(sousLesYeux(etat, m, p)) : sansVoyage(p);
 /** Sa personne déplacée là où elle est dessinée, entre deux minutes. */
 export function sousLesYeux(etat: EtatJeu, m: Monde, p: Personne): Personne {
   const minute = etat.horloge.heure * 60;
@@ -369,6 +383,9 @@ export function destination(etat: EtatJeu): Vec | null {
 /** Ce qui l'a arrêté ou détourné en route, à dire une seule fois : `cle` change à chaque nouvel avis. */
 export function avisJoueur(etat: EtatJeu): { cle: string; phrase: string; ou: Vec } | null {
   const p = etat.simulation?.personnes[joueurDe(etat.simulation)];
+  // Il s'arrête pour la nuit, ou rentre manger : le joueur le voit quitter sa route, on lui dit pourquoi. Un repas ou une gorgée en chemin se taisent.
+  const v = p?.voyage && voyageDuJoueur(etat);
+  if (v && (v.rentre || p.activite.genre === 'dormir')) return { cle: `voyage:${p.voyage!.depuis}:${p.activite.genre}`, phrase: `En route : ${v.arret}.`, ou: { x: p.x, y: p.y } };
   return p?.refus ? { cle: `${p.refus.pas}`, phrase: p.refus.phrase, ou: { x: p.x, y: p.y } } : null;
 }
 

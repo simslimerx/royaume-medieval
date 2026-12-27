@@ -1,5 +1,5 @@
 import type { Vec } from '../../rendu/contrat';
-import { ID_JOUEUR, allerA, arreterJoueur, avisJoueur, destination, gens } from './lectures';
+import { ID_JOUEUR, allerA, arreterJoueur, avisJoueur, destination, gens, voyageDuJoueur } from './lectures';
 import type { EtatJeu } from '../contrat';
 import type { Session } from './session';
 
@@ -51,8 +51,10 @@ export class Promeneur {
     const { etat } = this.s.partie;
     return destination(etat) ?? (joueur(etat)?.cherche !== undefined ? this.vise : null);
   }
-  /** Le même endroit, pour la marque au sol : seulement s'il y va parce qu'on l'a touché, pas quand il va au travail. */
+  /** Le même endroit, pour la marque au sol : seulement s'il y va parce qu'on l'a touché, pas quand il va au travail. Elle reste pendant qu'il mange ou dort en chemin. */
   repere(): Vec | null {
+    const p = joueur(this.s.partie.etat);
+    if (p?.voyage) return p.voyage.etage === undefined ? p.voyage : null;
     return joueur(this.s.partie.etat)?.activite.genre === 'se_deplacer' ? this.but() : null;
   }
   /** Là où on le voit. */
@@ -64,7 +66,7 @@ export class Promeneur {
   /** L'envoie à cet endroit. Rend de quoi l'oublier : le début d'un double toucher n'était pas un ordre. */
   aller(p: Vec): (() => void) | null {
     const { s } = this;
-    const avant = this.but();
+    const avant: (Vec & { etage?: number }) | null = joueur(s.partie.etat)?.voyage ?? this.but();
     const r = allerA(s.partie.etat, p);
     if (!r.ok) {
       s.avis(r.raison, 'limite', true);
@@ -76,7 +78,7 @@ export class Promeneur {
     if (r.avis) s.avis(r.avis, 'info', true);
     return () => {
       const { etat } = s.partie;
-      const x = avant ? allerA(etat, avant) : arreterJoueur(etat);
+      const x = avant ? allerA(etat, avant, avant.etage) : arreterJoueur(etat);
       if (x.ok) s.partie.vivre(x.etat);
       s.nouvelleAction();
     };

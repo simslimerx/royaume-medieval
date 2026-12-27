@@ -2,9 +2,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { climatPour, generateur } from '../../src/carte';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { deplacerOrdre, lireFile, ordreDAbord, oublierOrdre, toutArreter } from '../../src/jeu/interface/file';
+import { ficheDe } from '../../src/jeu/interface/fiches';
 import { sansCaravane } from '../../src/jeu/interface/royaume/exemple';
 import { brancherCarte, nouvellePartieCarte } from '../../src/modele';
-import { ID_JOUEUR, actionsSur, avancer, commencer, creerChamp, gens, ordonner } from '../../src/simulation';
+import { ID_JOUEUR, actionsSur, avancer, commencer, creerChamp, gens, ordonner, voyageDuJoueur } from '../../src/simulation';
 import { telephone } from './outils';
 
 /** Le personnage, et trois arbres demandés l'un après l'autre. */
@@ -72,5 +73,35 @@ describe('ce que je fais', () => {
     expect(t.s.fileOuverte).toBe(false);
     t.s.recolte.suivre(1);
     expect(t.s.recolte.travaux.map((x) => x.rang).sort()).toEqual([1, 2, 3]);
+  });
+});
+
+describe('un voyage du doigt', () => {
+  const moi = (e: EtatJeu) => e.simulation!.personnes.find((p) => p.id === ID_JOUEUR)!;
+  const but = () => ({ x: moi(base).x + 12, y: moi(base).y });
+  const endormi = (): EtatJeu => avancer({ ...base, simulation: { ...base.simulation!, personnes: base.simulation!.personnes.map((p) => (p.id === ID_JOUEUR ? { ...p, besoins: { ...p.besoins, sommeil: 0.98 }, activite: { genre: 'dormir' as const, etape: 'faire' as const }, voyage: { ...but(), depuis: 1 } } : p)) } }, 1 / 60);
+  it('se lit dans « Ce que je fais » et dans sa fiche, avec ce qui l’arrête, et s’annule des deux côtés', () => {
+    const e = endormi();
+    const phrase = 'En route vers l’est, encore 10 m : il dort, puis repart.';
+    expect(lireFile(e)).toMatchObject({ voyage: true, ordres: 0, maintenant: { avant: phrase } });
+    const f = ficheDe(e, { personneId: ID_JOUEUR })!;
+    expect(f.infos!.map((i) => i.texte)).toContain(phrase);
+    const l = f.lignes.find((x) => x.id === 'voyage')!;
+    expect(l).toMatchObject({ nom: 'Arrêter le voyage', bouton: 'Arrêter' });
+    for (const fini of [faire(l.ordre!(e)), faire(toutArreter(e))]) {
+      expect(lireFile(fini)).toMatchObject({ voyage: false });
+      expect(ficheDe(fini, { personneId: ID_JOUEUR })!.lignes.some((x) => x.id === 'voyage')).toBe(false);
+    }
+  });
+  it('la marque au sol reste pendant qu’il dort, et un double toucher rend le voyage', () => {
+    const t = telephone(endormi());
+    expect(t.s.promeneur.repere()).toMatchObject(but());
+    const rendre = t.s.promeneur.aller({ x: but().x - 4, y: but().y })!;
+    rendre();
+    expect(voyageDuJoueur(t.s.partie.etat)).toMatchObject(but());
+  });
+  it('sans voyage, rien de plus', () => {
+    expect(lireFile(base)!.voyage).toBe(false);
+    expect(ficheDe(base, { personneId: ID_JOUEUR })!.lignes.some((x) => x.id === 'voyage')).toBe(false);
   });
 });
