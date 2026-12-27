@@ -10,7 +10,7 @@ import { PROSPECTION } from './donnees/montagne';
 import { lieuDeSonde } from './montagne';
 import { AVEC_ARTICLE } from './donnees/ressources';
 import { ABATTAGE, CUEILLETTE, GLANAGE, HEURES_BUISSON, HEURES_JOURNEE, type IdGlanage, RAMASSAGE, REGARNIR, ROCHER, SOUCHE } from './donnees/travaux';
-import { MINUTES_JOUR, type Monde, nouvelId, remplacer, retirer } from './monde';
+import { MINUTES_JOUR, type Monde, nouvelId, remplacer, retirer, ajouterA } from './monde';
 import { sourcesDe } from './lieux';
 import { preparerNature } from './nature';
 import { fauteDestination } from './travaux';
@@ -130,7 +130,7 @@ export function ajouterTache(m: Monde, n: Neuve, priorite: Priorite, pour?: stri
   }
   if (avant) retirer(m.sim.taches, avant.id);
   const id = nouvelId(m, 'tache');
-  m.sim.taches.push({ ...n, id, priorite, fait: 0, ...(pour !== undefined && { pour }) });
+  ajouterA(m.sim.taches, { ...n, id, priorite, fait: 0, ...(pour !== undefined && { pour }) });
   return id;
 }
 

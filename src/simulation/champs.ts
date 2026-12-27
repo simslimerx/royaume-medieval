@@ -18,7 +18,7 @@ import { assoiffer, faitSec, vitesseAssoiffee } from './eau';
 import { entrer } from './garde-manger';
 import { CHAMP, EPOUVANTAIL, FRUITIERS, OISEAUX } from './donnees/travaux';
 import { ARAIRE } from './donnees/attelage';
-import { type Monde, MINUTES_JOUR, nouvelId, noter, remplacer, retirer, saisonLe, selonSaison } from './monde';
+import { type Monde, MINUTES_JOUR, memoire, nouvelId, noter, remplacer, retirer, saisonLe, selonSaison, ajouterA, mettre } from './monde';
 import { poserASol, rationsDe } from './stocks';
 import { epouvantailCouche } from './usure';
 
@@ -183,8 +183,8 @@ export function pousser(m: Monde): void {
   m.sim.parcelles.forEach((brute, i) => {
     const p = m.sim.cuisine ? assoiffer(m, brute, sec, 1) : brute;
     const f = CULTURES[p.culture];
-    if ((p.phase === 'pousse' || p.phase === 'mure') && m.climat.gel > gelDe(p.culture)) m.sim.parcelles[i] = enFriche(m, p, 'gel');
-    else if (p.phase === 'mure' && m.sim.pas - p.depuis > CHAMP.attente * MINUTES_JOUR) m.sim.parcelles[i] = enFriche(m, p, 'perdue');
+    if ((p.phase === 'pousse' || p.phase === 'mure') && m.climat.gel > gelDe(p.culture)) mettre(m.sim.parcelles, i, enFriche(m, p, 'gel'));
+    else if (p.phase === 'mure' && m.sim.pas - p.depuis > CHAMP.attente * MINUTES_JOUR) mettre(m.sim.parcelles, i, enFriche(m, p, 'perdue'));
     else if (p.phase === 'pousse') {
       const v = vitesse(p.culture, m.jour) * vitesseAssoiffee(p);
       const croissance = Math.min(1, p.croissance + (v * dt) / f.jours);
@@ -192,10 +192,10 @@ export function pousser(m: Monde): void {
       const perte = pillage(m.sim.pas, m.climat.saison, m.heure, p, epouvantails);
       const soin = (herbes > CHAMP.gene ? Math.max(0, p.soin - (CHAMP.perte * v * dt * (herbes - CHAMP.gene)) / (1 - CHAMP.gene)) : p.soin) * (1 - perte);
       const q = { ...p, croissance, herbes, soin, ...(perte > 0 && { pille: Math.min(1, (p.pille ?? 0) + perte / OISEAUX.semis) }) };
-      m.sim.parcelles[i] = croissance >= 1 ? passer(m, q, 'mure') : v > 0 || soin !== p.soin ? q : p;
+      mettre(m.sim.parcelles, i, croissance >= 1 ? passer(m, q, 'mure') : v > 0 || soin !== p.soin ? q : p);
     } else if (p.phase === 'mure') {
       const perte = pillage(m.sim.pas, m.climat.saison, m.heure, p, epouvantails);
-      if (perte > 0) m.sim.parcelles[i] = { ...p, soin: p.soin * (1 - perte) };
+      if (perte > 0) mettre(m.sim.parcelles, i, { ...p, soin: p.soin * (1 - perte) });
     }
   });
 }
@@ -213,6 +213,15 @@ function couverte(etat: EtatJeu, c: Vec): boolean {
 export function champDans(p: Pick<Parcelle, 'cases' | 'x' | 'y' | 'surface'>, b: Boite): boolean {
   const c = Math.sqrt(p.surface) / 2;
   return p.cases.length ? p.cases.some((a) => a.x + 1 > b.x0 && a.x < b.x1 && a.y + 1 > b.y0 && a.y < b.y1) : p.x + c > b.x0 && p.x - c < b.x1 && p.y + c > b.y0 && p.y - c < b.y1;
+}
+const couvertures = memoire<WeakMap<readonly Vec[], ReadonlySet<Vec>>>();
+/** Celles de ces cases dont quelque chose a pris la place. Gardées, champ par champ, tant que rien n'est posé, bâti, peint ni creusé. */
+function couvertesDe({ etat }: Monde, cases: readonly Vec[]): ReadonlySet<Vec> {
+  const { simulation, carte } = etat;
+  const par = couvertures([simulation!.faits, simulation!.batis, etat.dallages, etat.ponts, etat.maisons, etat.exterieurs, simulation!.terrassement?.canaux, simulation!.terrassement?.fosses, simulation!.terrassement?.remblais, carte?.graine, carte?.taille], () => new WeakMap());
+  let r = par.get(cases);
+  if (!r) par.set(cases, (r = new Set(cases.filter((c) => couverte(etat, c)))));
+  return r;
 }
 /** On travaille rang par rang, en revenant sur ses pas : un aller, un retour. */
 export function enRangs(cases: readonly Vec[]): Vec[] {
@@ -318,11 +327,12 @@ export function accorderPlantations(m: Monde): void {
   let change = false;
   for (const p of [...m.sim.parcelles]) {
     if (p.exterieurId === undefined) {
-      const cachees = p.cases.filter((c) => couverte(m.etat, c));
+      const perdues = couvertesDe(m, p.cases);
       // Le chemin gommé, l'objet enlevé, la maison démolie : ses cases lui reviennent.
-      const rendues = p.cachees?.filter((c) => !couverte(m.etat, c)) ?? [];
-      if (!cachees.length && !rendues.length) continue;
-      const perdues = new Set(cachees);
+      const encore = p.cachees && couvertesDe(m, p.cachees);
+      const rendues = p.cachees && encore!.size < p.cachees.length ? p.cachees.filter((c) => !encore!.has(c)) : [];
+      if (!perdues.size && !rendues.length) continue;
+      const cachees = p.cases.filter((c) => perdues.has(c));
       const cases = p.cases.filter((c) => !perdues.has(c));
       const toutes = [...(p.cachees ?? []).filter((c) => !rendues.includes(c)), ...cachees];
       const visibles = rendues.length ? enRangs([...cases, ...rendues]) : cases;
@@ -339,11 +349,11 @@ export function accorderPlantations(m: Monde): void {
   for (const e of objets.values()) {
     if (e.type === 'potager' && !potagers.has(e.id)) {
       change = true;
-      m.sim.parcelles.push(nouvelleParcelle(m, 'legumes', { x: e.x, y: e.y }, [], CHAMP.potager, 1, e.id));
+      ajouterA(m.sim.parcelles, nouvelleParcelle(m, 'legumes', { x: e.x, y: e.y }, [], CHAMP.potager, 1, e.id));
     }
     if (Object.hasOwn(FRUITIERS, e.type) && !arbres.has(e.id)) {
       change = true;
-      m.sim.fruitiers.push({ id: e.id, depuis: m.sim.pas, cueilli: 0, fait: 0 });
+      ajouterA(m.sim.fruitiers, { id: e.id, depuis: m.sim.pas, cueilli: 0, fait: 0 });
     }
   }
   const reste = m.sim.fruitiers.filter((f) => objets.has(f.id));
@@ -360,5 +370,5 @@ export function nouvelleParcelle(m: Monde, culture: IdCulture, centre: Vec, case
 export function supprimerParcelle(m: Monde, p: Parcelle): void {
   retirer(m.sim.parcelles, p.id);
   poserASol(m, 'graines_plants', p.graines, p.x, p.y);
-  m.sim.marques.push({ id: nouvelId(m, 'marque'), genre: 'terre_nue', x: p.x, y: p.y, rayon: Math.sqrt(p.surface / Math.PI), depuis: m.sim.pas });
+  ajouterA(m.sim.marques, { id: nouvelId(m, 'marque'), genre: 'terre_nue', x: p.x, y: p.y, rayon: Math.sqrt(p.surface / Math.PI), depuis: m.sim.pas });
 }

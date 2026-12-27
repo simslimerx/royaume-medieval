@@ -19,7 +19,7 @@ import { AVEC_ARTICLE } from './donnees/ressources';
 import { CHAMP, TRAVAUX } from './donnees/travaux';
 import { OISIF, nouvellePersonne } from './gens';
 import { caseLibre, coutCase, grilleDe } from './grille';
-import { MINUTES_JOUR, type Monde, RIEN, entrees, fermer, noter, nouvelId, ouvrir, publier, quantite, remplacer, retirer } from './monde';
+import { MINUTES_JOUR, type Monde, RIEN, entrees, fermer, noter, nouvelId, ouvrir, publier, quantite, remplacer, retirer, ajouterA } from './monde';
 import { placePour, prendre } from './stocks';
 import { CONSIGNES_MAX, ORDRES_MAX } from './donnees/vocations';
 import { recevoirCaravane } from './caravane';
@@ -356,7 +356,7 @@ export const creerChamp = (etat: EtatJeu, cases: Iterable<Case>, culture: IdCult
     if (!valide) return { raison: refusees.length && cases_.length < CHAMP.min ? `Un champ demande au moins ${CHAMP.min} mètres carrés de terre libre, sur ton terrain. ${raison}` : (raison ?? 'Trace d’abord ton champ.') };
     const bonnes = enRangs(cases_);
     const p = nouvelleParcelle(m, culture, milieuDe(bonnes), bonnes, bonnes.length, solMoyen(m.etat, culture, bonnes));
-    m.sim.parcelles.push(p);
+    ajouterA(m.sim.parcelles, p);
     if (m.sim.cuisine) m.sim.cuisine = { ...m.sim.cuisine, derniere: culture };
     return { parcelleId: p.id, ...((tard ?? refusees.length > 0) && { avis: tard ?? `Une partie a été laissée : ${raison!.charAt(0).toLowerCase()}${raison!.slice(1)}` }) };
   });
@@ -393,7 +393,7 @@ export const ameliorer = (etat: EtatJeu, meubleId: string, vers: IdFinition): Re
     const faute = fauteAmelioration(m.etat, meuble, vers);
     if (faute) return { raison: m.sim.ranges?.some((r) => r.id === meubleId) ? 'Ce meuble est rangé : ressors-le d’abord.' : faute };
     if (m.sim.chantiers.some((c) => c.id === meubleId)) return { raison: 'On travaille déjà sur ce meuble.' };
-    m.sim.chantiers.push({ ...nouveauChantier(meubleId, 'amelioration', 'ouvrage', poseMonde(m.etat, meuble!)), type: meuble!.type, vers });
+    ajouterA(m.sim.chantiers, { ...nouveauChantier(meubleId, 'amelioration', 'ouvrage', poseMonde(m.etat, meuble!)), type: meuble!.type, vers });
     return undefined;
   });
 

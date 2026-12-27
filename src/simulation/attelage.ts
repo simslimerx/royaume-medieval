@@ -14,7 +14,7 @@ import { ID_JOUEUR } from './donnees/depart';
 import { MARCHE } from './donnees/travaux';
 import { LIBRE_CARAVANE, pasEncoreVide } from './caravane';
 import { type Grille, caseLibre, coutEn, coutSurPlace, grilleDe, voieLibre } from './grille';
-import { DT, type Monde, changer, entrees, coucher, estVide, froideur, grille, remplacer, retirer, nouvelId, noter, quantite, total, vue } from './monde';
+import { DT, type Monde, changer, entrees, coucher, estVide, froideur, grille, remplacer, retirer, nouvelId, noter, quantite, total, vue, ajouterA } from './monde';
 import { allureFerree, chargesEnPlus, forceDe } from './metiers';
 import { type Porte, portes } from './portes';
 import { guesOuverts } from '../carte/gues';
@@ -246,7 +246,7 @@ function libererCharrette(m: Monde): void {
   const s = m.sim.stocks.find((x) => x.objetId === o.id);
   if (s && !estVide(s.contenu)) {
     const la = caseLibre(grille(m), { x: o.x + LIBRE_CARAVANE.x, y: o.y + LIBRE_CARAVANE.y }, 6) ?? o;
-    m.sim.stocks.push({ id: nouvelId(m, 'bache'), genre: 'sol', x: la.x, y: la.y, contenu: s.contenu, baluchon: true });
+    ajouterA(m.sim.stocks, { id: nouvelId(m, 'bache'), genre: 'sol', x: la.x, y: la.y, contenu: s.contenu, baluchon: true });
     remplacer(m.sim.stocks, { ...s, contenu: {} });
   }
   m.etat = { ...m.etat, exterieurs: m.etat.exterieurs.filter((e) => e !== o) };
@@ -283,7 +283,7 @@ export function detacher(m: Monde, p: Personne): Personne {
   if (c && !estVide(porte)) {
     // Son chargement l'attend dessus.
     const la = charretteDe(m.sim, c.id)!;
-    m.sim.stocks.push({ id: nouvelId(m, 'charge'), genre: 'sol', x: la.x, y: la.y, contenu: porte, charrette: c.id });
+    ajouterA(m.sim.stocks, { id: nouvelId(m, 'charge'), genre: 'sol', x: la.x, y: la.y, contenu: porte, charrette: c.id });
     porte = {};
   }
   for (const [r, q] of entrees(porte)) {

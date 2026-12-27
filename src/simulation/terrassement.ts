@@ -17,7 +17,7 @@ import { HEURES_JOURNEE } from './donnees/travaux';
 import { degager } from './gens';
 import { caseLibre, coutCase } from './grille';
 import { lire } from './lecture';
-import { type Monde, grille, nouvelId } from './monde';
+import { type Monde, grille, nouvelId, mettre } from './monde';
 import { type ResultatTache, commander } from './taches';
 import { type CaseTerre, type GenreTerre, type ProjetTerre, TERRE_VIERGE, type Terrassement } from './terrassement-etat';
 import { type EauxCreusees, type IndexTerre, cotesDe, eauIci, eauxCreusees as vueDesEaux, indexTerre, refusCombler, suivreTerre, terreDe, terreEn, voisines4 } from './terre';
@@ -374,7 +374,7 @@ function pousserLesTas(m: Monde): void {
   m.sim.stocks.forEach((s, i) => {
     if (s.genre !== 'sol' || terreEn(m.etat, s) !== 'canal' && (terreEn(m.etat, s) !== null || coutCase(g, Math.floor(s.x), Math.floor(s.y)))) return;
     const la = auSec(m, s);
-    if (la) m.sim.stocks[i] = { ...s, x: la.x, y: la.y };
+    if (la) mettre(m.sim.stocks, i, { ...s, x: la.x, y: la.y });
   });
 }
 /** La case de terre libre la plus proche, à douze mètres au plus. */

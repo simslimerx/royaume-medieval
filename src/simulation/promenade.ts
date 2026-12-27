@@ -18,7 +18,7 @@ import { ATTELAGE } from './donnees/attelage';
 import { enjamberDroit } from './enjamber';
 import { allerAEtage, changerDEtage, etageVise } from './etages';
 import { gueEn, type Grille, auSecSelonCarte, autourDeLaChose, caseVisible, coince, coutCase, coutEn, encombree, grilleDe, liensDe, lireLeSol, peutEtreRelie, placeLibre, pointCase } from './grille';
-import { type Monde, fermer, grille, ouvrir, saisonLe, vue } from './monde';
+import { type Monde, fermer, grille, ouvrir, saisonLe, vue, mettre } from './monde';
 import { vieillirPistes } from './pistes';
 import { portes } from './portes';
 import { degagerLesTas } from './tas';
@@ -380,20 +380,20 @@ export function allerA(etat: EtatJeu, point: Vec, etage?: number): ResultatAller
   if (vise !== avant.etage || avant.echelle) {
     // D'abord les échelles : le chemin se cherche en route, étage par étage.
     const { enjambe: _enjambe, refus: _refus, file: _file, cherche: _cherche, ...libre } = sousLesYeux(etat, m, avant);
-    m.sim.personnes[i] = { ...libre, chemin: [], activite: { genre: 'se_deplacer', etape: 'aller', lieu: { x: point.x, y: point.y, portee: PORTEE }, reste: DETOURS, ...allerAEtage(vise) } };
+    mettre(m.sim.personnes, i, { ...libre, chemin: [], activite: { genre: 'se_deplacer', etape: 'aller', lieu: { x: point.x, y: point.y, portee: PORTEE }, reste: DETOURS, ...allerAEtage(vise) } });
     return { ok: true, etat: { ...etat, simulation: fermer(m).simulation! }, cherche: true, ...(etat.horloge.vitesse === 0 && { avis: RAISONS_PROMENADE.pause }) };
   }
   const but = { x: point.x, y: point.y };
   const ici = sousLesYeux(etat, m, avant);
   const dAbord = passerPrendreDesVivres(m, ici, but);
   if (dAbord) {
-    m.sim.personnes[i] = dAbord.p;
+    mettre(m.sim.personnes, i, dAbord.p);
     const { plan } = dAbord;
     const avis = etat.horloge.vitesse === 0 ? RAISONS_PROMENADE.pause : plan?.dire ? RAISONS_PROMENADE[plan.dire] : VIVRES_DABORD;
     return { ok: true, etat: { ...etat, simulation: fermer(m).simulation! }, avis, ...(plan ? { arrivee: plan.points.at(-1)!, atteint: atteint(plan) } : { cherche: true as const }) };
   }
   const { p, plan } = envoyer(m, ici, but, DETOURS);
-  m.sim.personnes[i] = p;
+  mettre(m.sim.personnes, i, p);
   if (!plan) return { ok: true, etat: { ...etat, simulation: fermer(m).simulation! }, cherche: true, ...(etat.horloge.vitesse === 0 && { avis: RAISONS_PROMENADE.pause }) };
   const arrivee = plan.points[plan.points.length - 1] ?? { x: p.x, y: p.y };
   const dire = plan.dire ?? (plan.points.length && etat.horloge.vitesse === 0 ? 'pause' : null);
@@ -420,7 +420,7 @@ export function arreterJoueur(etat: EtatJeu): ResultatDetaille {
   if (!p) return echec(AILLEURS);
   if (!butDuVoyage(p)) return { ok: true, etat };
   // Il n'allait à la réserve que pour ce voyage.
-  m.sim.personnes[i] = sansCheval(p.voyage?.vivres && p.activite.genre === 'manger' ? sansBut(sansVoyage(sousLesYeux(etat, m, p))) : lacherVoyage(etat, m, p));
+  mettre(m.sim.personnes, i, sansCheval(p.voyage?.vivres && p.activite.genre === 'manger' ? sansBut(sansVoyage(sousLesYeux(etat, m, p))) : lacherVoyage(etat, m, p)));
   return { ok: true, etat: { ...etat, simulation: fermer(m).simulation! } };
 }
 /** Il oublie où le joueur l'envoyait. S'il marchait, il s'arrête là où on le voit ; s'il mange ou dort, il finit. */
@@ -452,7 +452,7 @@ export function avisJoueur(etat: EtatJeu): { cle: string; phrase: string; ou: Ve
 export function pasDePromenade(m: Monde): void {
   m.sim.pas++;
   m.sim.personnes.forEach((q, i) => {
-    m.sim.personnes[i] = tenirPorte(m, avancerPromenade(m, q));
+    mettre(m.sim.personnes, i, tenirPorte(m, avancerPromenade(m, q)));
   });
   if (m.sim.pas % 60 === 0) vieillirPistes(m);
 }

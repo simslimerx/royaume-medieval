@@ -17,7 +17,7 @@ import { contient, projeter } from '../modele/geometrie';
 import { maisonsAutour } from '../modele/index-spatial';
 import type { Vec } from '../rendu/contrat';
 import { coince, coutEn } from './grille';
-import { type Monde, MINUTES_JOUR, changer, entrees, grille, nouvelId, noter, quantite, remplacer, saisonLe, vue } from './monde';
+import { type Monde, MINUTES_JOUR, changer, entrees, grille, nouvelId, noter, quantite, remplacer, saisonLe, vue, ajouterA } from './monde';
 import { entend } from './ordres';
 import { estNourriture, poserASol, prendre, rationsDe } from './stocks';
 import { type ResultatTache, commander } from './taches';
@@ -99,7 +99,7 @@ export function envoyerMarchand(m: Monde): void {
   const entree = joueur && trouverEntree(m, joueur);
   m.sim.marche = jour;
   if (!entree) return;
-  m.sim.personnes.push({
+  ajouterA(m.sim.personnes, {
     id: nouvelId(m, 'marchand'), nom: MARCHAND.nom, statut: 'libre', vocation: 'copiste', ordres: [], consignes: [], autonome: false, x: entree.x, y: entree.y, metiers: {}, porte: {},
     besoins: { faim: 0, sommeil: 0, froid: 0, repos: 0 }, moral: 1, regime: [], sante: 1, activite: { genre: 'oisif', etape: 'faire' }, chemin: [],
     etal: { etape: 'aller', sortie: entree, depuis: m.sim.pas, bourse: MARCHAND.bourse, coffre: charger(m, jour), achetes: {}, ...(m.sim.ranges && { meubles: meublesDuMarchand(m) }) },

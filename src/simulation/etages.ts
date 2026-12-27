@@ -14,7 +14,7 @@ import { ORDRES_MAX } from './donnees/vocations';
 import { ETAGE_FOND, type PuitsMine } from './etages-etat';
 import { cleFilon, devantLeFilon, filonDeLaCle, filonsDejaOuverts, frapper, morceaux, noterMine, quiFrappe, saitFrapper, tailleDuFilon } from './filons';
 import { OISIF, rejoindre } from './gens';
-import { DT, type Monde, changer, entrees, nouvelId, remplacer, retirer } from './monde';
+import { DT, type Monde, changer, entrees, nouvelId, remplacer, retirer, mettre } from './monde';
 import { ecrire, galerieDe, mineQuiTombe, posteRoche, roche, trierPuits } from './montagne';
 import { entend } from './ordres';
 import { blocDe, cleRoche, creuseDe, creuseEn, creuseesA, estRoche, facadesDe, resteDeRoche, voisines } from './roche';
@@ -137,16 +137,16 @@ export function accorderEtages(m: Monde): void {
   m.sim.personnes.forEach((p, i) => {
     if (p.echelle && !puits.some((q) => q.x === Math.floor(p.x) && q.y === Math.floor(p.y) && (q.de === p.echelle!.vers || q.de - 1 === p.echelle!.vers))) {
       const { echelle: _echelle, ...libre } = p;
-      m.sim.personnes[i] = p = libre;
+      mettre(m.sim.personnes, i, p = libre);
     }
     if (p.etage === undefined || prochainPuits(m, p, { x: p.x, y: p.y })) return;
     const { etage: _etage, echelle: _echelle, ...dehors } = p;
-    m.sim.personnes[i] = { ...dehors, chemin: [] };
+    mettre(m.sim.personnes, i, { ...dehors, chemin: [] });
   });
 }
 /** À chaque minute, après que chacun a vécu (`temps.ts`) : les échelles, et une mine qui s'effondre attend que tout le monde soit sorti. */
 export function tenirEtages(m: Monde): void {
-  m.sim.personnes.forEach((p, i) => { if (p.echelle) m.sim.personnes[i] = grimper(p); });
+  m.sim.personnes.forEach((p, i) => { if (p.echelle) mettre(m.sim.personnes, i, grimper(p)); });
   // Un chantier profond avance avec sa galerie : là où l'on se tient, à son étage (`ouvrages.ts` ne connaît que la surface).
   for (const c of m.sim.chantiers) if (c.genre === 'roche') {
     const la = etageDuChantier(m, c);

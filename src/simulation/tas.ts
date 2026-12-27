@@ -7,7 +7,7 @@ import type { Vec } from '../rendu/contrat';
 import { estDebout, estFait } from './bati';
 import { TAS } from './donnees/travaux';
 import { type Grille, caseLibre, coince, coutCase, coutEn, enclosDe, grilleDe, pointCase, voieLibre } from './grille';
-import { type Monde, estVide, grille } from './monde';
+import { type Monde, estVide, grille, mettre } from './monde';
 
 /** Où l'on peut poser un tas, et ce qu'on fait de celui qu'un mur est venu prendre : jamais un tas hors d'atteinte ne doit arrêter le travail. */
 
@@ -32,6 +32,8 @@ function prison(g: Grille, p: Vec): readonly number[] | null {
   m.set(cle, r);
   return r;
 }
+/** Vient-on à ce tas de partout, sans avoir à regarder où sont les gens ? */
+export const deToutesParts = (m: Pick<Monde, 'etat' | 'labours'>, p: Vec & { etage?: number }): boolean => p.etage === undefined && prison(grille(m as Monde), p) === null;
 /** Quelqu'un peut-il aller prendre dans ce tas ? */
 export function tasAtteignable(m: Pick<Monde, 'etat' | 'labours'> & { sim: Pick<Monde['sim'], 'personnes'> }, p: Vec & { etage?: number }): boolean {
   // Sous le premier étage, tout ce qui est ouvert se rejoint par les échelles.
@@ -82,7 +84,7 @@ export function degagerLesTas(m: Monde): void {
     if (!la) continue;
     // Son étage n'existe plus : il remonte.
     const { etage: _etage, ...dehors } = s;
-    m.sim.stocks[i] = { ...(dessous ? s : dehors), x: la.x, y: la.y };
+    mettre(m.sim.stocks, i, { ...(dessous ? s : dehors), x: la.x, y: la.y });
     m.sim.tasDegage = { pas: m.sim.pas, x: la.x, y: la.y };
     const { [s.id]: _tas, [`g:${s.id}`]: _rangement, ...reste } = m.sim.inaccessibles;
     m.sim.inaccessibles = reste;

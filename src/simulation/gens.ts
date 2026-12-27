@@ -46,7 +46,7 @@ import { ajouterPlages, contientPlage } from '../modele/masque';
 import { SOIF } from './donnees/soif';
 import { type Porte, passantDe, portes } from './portes';
 import { intention } from './vocation';
-import { DT, type Monde, RIEN, changer, entrees, heureDeRepos, estVide, froideur, grille, noter, quantite, remplacer, total, vue } from './monde';
+import { DT, type Monde, RIEN, changer, entrees, heureDeRepos, estVide, froideur, grille, noter, quantite, remplacer, total, vue, mettre } from './monde';
 import { abordStock, chargeDe, conteneursDe, deposer, estNourriture, placePour, poidsDe, poserASol, prendre, rationsDe, rationsUnite, stockDe, tasVoisin, tientDansLeSac } from './stocks';
 import { outilLegende, userLegende } from './legendes';
 import { ardeurDApprenti, attendSonEleve } from './lecons';
@@ -988,20 +988,20 @@ export function vivre(m: Monde, i: number): boolean {
   if (m.sim.personnes[i]!.id === ID_JOUEUR && remiseEnCours(m.sim.personnes)) return true;
   if (m.sim.personnes[i]!.visite) {
     const q = visiter(m, m.sim.personnes[i]!, (x) => marcher(m, x));
-    if (q) m.sim.personnes[i] = q;
+    if (q) mettre(m.sim.personnes, i, q);
     return q !== null;
   }
   if (m.sim.personnes[i]!.etal) {
     const q = tenirEtal(m, m.sim.personnes[i]!, (x) => marcher(m, x));
-    if (q) m.sim.personnes[i] = q;
+    if (q) mettre(m.sim.personnes, i, q);
     return q !== null;
   }
   if (m.sim.personnes[i]!.venue) {
     const p = m.sim.personnes[i]!;
-    if (seLasse(m, p) && !attendSonEleve(m, p)) m.sim.personnes[i] = { ...p, chemin: [], activite: OISIF, venue: { ...p.venue!, etape: 'repartir', depuis: m.sim.pas, motif: `${p.nom} a repris la route.` } };
+    if (seLasse(m, p) && !attendSonEleve(m, p)) mettre(m.sim.personnes, i, { ...p, chemin: [], activite: OISIF, venue: { ...p.venue!, etape: 'repartir', depuis: m.sim.pas, motif: `${p.nom} a repris la route.` } });
     if (m.sim.personnes[i]!.venue!.etape !== 'attendre') {
       const q = passer(m, m.sim.personnes[i]!, (x) => marcher(m, x));
-      if (q) m.sim.personnes[i] = q;
+      if (q) mettre(m.sim.personnes, i, q);
       return q !== null;
     }
   }
@@ -1012,7 +1012,7 @@ export function vivre(m: Monde, i: number): boolean {
   // Besoins vitaux, puis ordre direct ; ensuite seulement, dans `chercher` : ordres permanents, babillard, tâches désignées, vocation.
   // Les bêtes : il finit de monter ou de descendre, et de livrer ce que porte la charrette, avant de songer à lui.
   if (p.mene?.geste) {
-    m.sim.personnes[i] = gesteDeSelle(m, p);
+    mettre(m.sim.personnes, i, gesteDeSelle(m, p));
     return true;
   }
   const attend = p.mene && p.activite.etape === 'livrer' && chargeDe(p.porte) > CAPACITE_PORTAGE && Math.max(p.besoins.faim, p.besoins.froid, p.besoins.sommeil) < 0.93;
@@ -1031,17 +1031,17 @@ export function vivre(m: Monde, i: number): boolean {
   if (p.mene && !gardeLaBete(p, travailDe(m, p.activite.cle)?.genre === 'becher')) {
     p = p.mene.avec === 'selle' ? quitterCheval(m, p) : detacher(m, p);
     if (p.mene) {
-      m.sim.personnes[i] = p;
+      mettre(m.sim.personnes, i, p);
       return true;
     }
   }
   if (p.mene) p = monterOuMener(m, p);
-  m.sim.personnes[i] = p;
+  mettre(m.sim.personnes, i, p);
   if (p.mene?.geste) return true;
   const a = p.activite;
   // Là-haut, il ne lâche l'échelle que pour un autre ouvrage : il redescend d'abord.
   if (p.perche && !(p.poste?.cle.startsWith(`${a.cle ?? ''}/`) && a.genre === 'travailler' && !attendLettre(m, p)) && !(a.genre === 'oisif' && (a.reste ?? 0) <= DT)) {
-    m.sim.personnes[i] = redescendre(p);
+    mettre(m.sim.personnes, i, redescendre(p));
     return true;
   }
   switch (a.genre) {
@@ -1077,7 +1077,7 @@ export function vivre(m: Monde, i: number): boolean {
     case 'souffler': break;
   }
   p = tenirPorte(m, p.mene ? p : sePlacer(m, p, i));
-  m.sim.personnes[i] = p = patience(m, p, depuis);
+  mettre(m.sim.personnes, i, p = patience(m, p, depuis));
   if (p.mene) trainer(m, m.sim.personnes[i]!);
   return true;
 }
@@ -1130,6 +1130,6 @@ export function degager(m: Monde): void {
         if (la && p.statut === 'joueur' && p.etage === undefined) leverLaBrume(m, p);
       }
     }
-    if (p !== q) m.sim.personnes[i] = p;
+    if (p !== q) mettre(m.sim.personnes, i, p);
   });
 }

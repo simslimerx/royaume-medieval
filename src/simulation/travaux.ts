@@ -16,7 +16,7 @@ import { MEUBLES } from '../donnees/meubles';
 import { quantiteEnClair } from '../economie';
 import { auMetre, avoirLeMetier, manquePour, attenteDePose, faisable, obstacleDe, planchesParSciage, besoinDe, heuresPossibles, materiauxAttendus, nomMetier, phaseEntamee, ouvrerChantier, posteDeTravail, sansAbord, saitFaire } from './chantiers';
 import { alternatives } from './alternatives';
-import { tasAtteignable } from './tas';
+import { deToutesParts, tasAtteignable } from './tas';
 import { EQUIPEMENTS } from './donnees/attelage';
 import { aRamener, beteDe, ecrireAttelage } from './attelage';
 import { blocageTerre, ouvrerTerre, travailTerre, travauxTerre } from './terrassement';
@@ -31,10 +31,10 @@ import { mijoter, raisonCuisine, travailCuisine } from './cuisine';
 import { aArroser, refusArroser } from './eau';
 import { attraitDuRangement, avancerFournee, estGardee, fournees, refusConserver, travailConserver } from './rangement';
 import { CHAMP, DISTANCE_REFERENCE, FRUITIERS, GLANAGE, HEURES_JOURNEE, type IdGlanage, POIDS_IMPORTANCE, PREVOYANCE, REGARNIR, REPOUSSE, TRAVAUX, URGENCE_CHAMP, URGENCE_FAIM, URGENCE_FEU, URGENCE_LIT, VERGER } from './donnees/travaux';
-import { type Monde, MINUTES_JOUR, RIEN, changer, entrees, froideur, grille, nouvelId, noter, quantite, remplacer, retirer } from './monde';
+import { type Monde, MINUTES_JOUR, RIEN, changer, entrees, froideur, grille, memoire, nouvelId, noter, quantite, remplacer, retirer, ajouterA, version } from './monde';
 import { abordStock, chargeDe, phraseSansPlace, placePour, poserASol, prendre, rationsDe, stockDe, tientDansLeSac, conteneursDe } from './stocks';
 import { affichage, affichages, lecture } from './avis';
-import { estFait } from './bati';
+import { litsBatis, meubleDe } from './bati';
 import { DEBUT_HIVER, provisions } from './provisions';
 import { URGENCE_MONTAGE } from './donnees/caravane';
 import { TAILLE } from './donnees/montagne';
@@ -115,17 +115,44 @@ export const cleLongue = (cle: string): string => `long/${cle}`;
 /** Pour un besoin, qui va aussi loin qu'il faut : « trop loin » pour un ouvrage ne condamne pas la réserve où l'on rentre manger. */
 export const condamne = (m: Pick<Monde, 'sim'>, cle: string): boolean => (estInaccessible(m, cle) && m.sim.motifs?.[cle] !== 'loin') || estInaccessible(m, cleLongue(cle));
 
+const placesParRessource = memoire<Map<IdRessource, readonly { s: Stock; place: number; attrait: number }[]>>();
+/** Les réserves où il reste de la place pour cette ressource, dans l'ordre de la liste. Gardées tant qu'aucun stock ni aucun meuble n'a changé. */
+function placesPour(m: Monde, r: IdRessource): readonly { s: Stock; place: number; attrait: number }[] {
+  const par = placesParRessource([m.sim.stocks, version(m.sim.stocks), conteneursDe(m.etat), !!m.sim.cuisine, m.etat.simulation?.fours], () => new Map());
+  let l = par.get(r);
+  if (!l) par.set(r, (l = m.sim.stocks.flatMap((s) => {
+    const place = s.genre === 'reserve' || s.baluchon ? placePour(m.etat, s, r) : 0;
+    return place > 0 ? [{ s, place, attrait: attraitDuRangement(m, s, r) }] : [];
+  })));
+  return l;
+}
 /** Réserve la plus proche qui a de la place, sans compter celles qu'on ne peut pas atteindre. */
 export function reservePour(m: Monde, r: IdRessource, q: number, p: Vec): Stock | null {
   let mieux: Stock | null = null;
   let d = Infinity;
-  for (const s of m.sim.stocks) {
-    if ((s.genre !== 'reserve' && !s.baluchon) || estInaccessible(m, s.id) || placePour(m.etat, s, r) < Math.min(0.5, q)) continue;
-    const e = Math.hypot(s.x - p.x, s.y - p.y) * attraitDuRangement(m, s, r);
+  for (const { s, place, attrait } of placesPour(m, r)) {
+    if (place < Math.min(0.5, q) || estInaccessible(m, s.id)) continue;
+    const e = Math.hypot(s.x - p.x, s.y - p.y) * attrait;
     if (e < d) [mieux, d] = [s, e];
   }
   return mieux;
 }
+const rangesParRessource = memoire<Map<IdRessource, readonly Stock[]>>();
+/** Les stocks où il y a de cette ressource, dans l'ordre de la liste. Gardés tant qu'aucun stock n'a changé. */
+export function stocksAvec(m: Pick<Monde, 'sim'>, r: IdRessource): readonly Stock[] {
+  const par = rangesParRessource([m.sim.stocks, version(m.sim.stocks)], () => new Map());
+  let l = par.get(r);
+  if (!l) par.set(r, (l = m.sim.stocks.filter((s) => quantite(s.contenu, r) > 0)));
+  return l;
+}
+/** Ce qu'on en a en tout, feux compris. */
+const enTout = (m: Pick<Monde, 'sim'>, r: IdRessource): number => stocksAvec(m, r).reduce((s, x) => s + quantite(x.contenu, r), 0);
+const foyersPoses = memoire<readonly Stock[]>();
+/** Les stocks des feux, dans l'ordre de la liste. */
+export const foyersDe = (m: Pick<Monde, 'sim'>): readonly Stock[] => foyersPoses([m.sim.stocks, version(m.sim.stocks)], () => m.sim.stocks.filter((s) => s.genre === 'foyer'));
+const rationsEnTout = [memoire<number>(), memoire<number>()] as const;
+/** Toutes les rations en réserve, mangées crues ou cuites. */
+const rationsDesStocks = (m: Monde, feu: boolean): number => rationsEnTout[feu ? 1 : 0]([m.sim.stocks, version(m.sim.stocks)], () => m.sim.stocks.reduce((s, x) => s + rationsDe(x.contenu, feu), 0));
 /**
  * Stock le plus proche qui a de cette ressource (jamais le bois déjà près d'un feu). `assez` : on va y travailler sur place (scier, tailler un
  * outil), et non y prendre une charge ; un tas resté au fond de la mine ne compte alors pas, car cet ouvrage se fait dehors.
@@ -133,7 +160,7 @@ export function reservePour(m: Monde, r: IdRessource, q: number, p: Vec): Stock 
 export function sourceDe(m: Monde, r: IdRessource, p: Vec, assez?: number): Stock | null {
   let mieux: Stock | null = null;
   let d = Infinity;
-  for (const s of m.sim.stocks) {
+  for (const s of assez === undefined || assez > 0 ? stocksAvec(m, r) : m.sim.stocks) {
     if (s.genre === 'foyer' || quantite(s.contenu, r) < (assez ?? 0.01) || (assez !== undefined && s.etage !== undefined) || estInaccessible(m, s.id)) continue;
     if (Math.hypot(s.x - p.x, s.y - p.y) >= d || (s.genre === 'sol' && !tasAtteignable(m, s))) continue;
     const e = Math.hypot(s.x - p.x, s.y - p.y);
@@ -157,11 +184,12 @@ const assezDeGraines = (m: Monde, p: Parcelle): boolean =>
 /** Graines à garder pour les légumes, qui nourrissent les premiers : le blé attend, sauf si le joueur l'a mis devant. */
 const grainesGardees = (m: Monde, p: Parcelle): number =>
   vivriere(p.culture) ? 0 : m.sim.parcelles.filter((q) => vivriere(q.culture) && q.priorite >= p.priorite && (q.phase === 'friche' || q.phase === 'bechee') && peutSemer(q.culture, m.jour)).reduce((s, q) => s + Math.max(0, grainesVoulues(q) - q.graines), 0);
+const phasesDesChamps = memoire<string>();
 let vus: { pas: number; parcelles: unknown; stocks: number; assure: boolean } | null = null;
 /** Ce qu'on a et ce qui pousse suffit-il jusqu'au printemps ? Gardé en mémoire pour la minute. */
 function vivresAssures(m: Monde): boolean {
-  const [pas, stocks] = [m.sim.pas, m.sim.stocks.reduce((s, x) => s + rationsDe(x.contenu, true), 0)];
-  const phases = m.sim.parcelles.map((p) => `${p.id}${p.phase}${p.surface}`).join();
+  const [pas, stocks] = [m.sim.pas, rationsDesStocks(m, true)];
+  const phases = phasesDesChamps([m.sim.parcelles, version(m.sim.parcelles)], () => m.sim.parcelles.map((p) => `${p.id}${p.phase}${p.surface}`).join());
   if (vus && vus.pas === pas && vus.parcelles === phases && vus.stocks === stocks) return vus.assure;
   vus = { pas, parcelles: phases, stocks, assure: ((v) => v.jours + v.enTerre >= (m.jour % JOURS_ANNEE < JOURS_SAISON.printemps ? Math.min(v.voulu, CHAMP.printemps) : v.voulu))(provisions(m)) };
   return vus.assure;
@@ -218,34 +246,64 @@ const surOrdre = (m: Monde, t: Travail): boolean => !!m.sim.cuisine && (t.genre 
  * Les feux que l'on entretient : un par personne, pas ceux des maisons vides. D'abord là où il y a un lit, puis celui qui a déjà du bois :
  * on ne change pas de feu tous les jours.
  */
-export function foyersUtiles(m: Monde): Stock[] {
-  const bras = m.sim.personnes.filter((p) => p.statut !== 'libre').length;
-  const tous = m.sim.stocks.filter((s) => s.genre === 'foyer' && !estInaccessible(m, s.id));
+export function foyersUtiles(m: Monde): readonly Stock[] {
+  // Les conteneurs changent d'objet avec tout ce qu'on pose, bâtit ou creuse ; l'heure compte pour les endroits oubliés.
+  return foyersGardes([m.sim.stocks, version(m.sim.stocks), maisonneeDe(m), m.sim.inaccessibles, m.sim.pas, conteneursDe(m.etat), m.etat.meubles, m.etat.simulation?.faits, m.etat.simulation?.montagne], () => choisirFoyers(m));
+}
+const foyersGardes = memoire<readonly Stock[]>();
+const maisonneeVue = memoire<readonly (string | undefined)[]>();
+let maisonnee: readonly (string | undefined)[] = [];
+/** Le lit de chacun des siens, dans l'ordre. La même liste tant que personne n'arrive, ne part ni ne change de lit : à chaque minute, chacun change, mais pas cela. */
+const maisonneeDe = (m: Monde): readonly (string | undefined)[] => maisonneeVue([m.sim.personnes, version(m.sim.personnes)], () => {
+  const l: (string | undefined)[] = [];
+  for (const p of m.sim.personnes) if (p.statut !== 'libre') l.push(p.lit);
+  return l.length === maisonnee.length && l.every((x, i) => x === maisonnee[i]) ? maisonnee : (maisonnee = l);
+});
+function choisirFoyers(m: Monde): Stock[] {
+  const siens = maisonneeDe(m);
+  const bras = siens.length;
+  const tous = foyersDe(m).filter((s) => !estInaccessible(m, s.id));
   if (!bras || tous.length <= 1) return tous;
   const conteneurs = conteneursDe(m.etat);
-  const lits = new Set(m.etat.meubles.filter((f) => MEUBLES[f.type]?.categorie === 'lit' && estFait(m.etat, f.id)).flatMap((f) => logementDe(m.etat, f) ?? []));
+  const lits = new Set(litsBatis(m).flatMap((f) => logementDe(m.etat, f) ?? []));
   // Une seule maison chaude suffit à ceux qui y dorment ensemble.
-  const foyers = new Set(m.sim.personnes.flatMap((p) => (p.statut !== 'libre' && ((f) => f && logementDe(m.etat, f))(m.etat.meubles.find((f) => f.id === p.lit))) || []));
+  const foyers = new Set(siens.flatMap((lit) => ((f) => f && logementDe(m.etat, f))(meubleDe(m.etat, lit)) || []));
   const note = (s: Stock): number => {
     const h = conteneurs.get(s.id)?.maisonId;
     return (h && lits.has(h) ? 4 : h ? 2 : 0) + (quantite(s.contenu, 'bois') > RIEN ? 1 : 0);
   };
   const rang = tous.map((s, i) => ({ s, i, n: note(s) })).sort((a, b) => b.n - a.n || a.i - b.i).map((x) => x.s);
-  const chez = [...foyers].flatMap((h) => rang.find((s) => conteneurs.get(s.id)?.maisonId === h) ?? []);
+  // Le premier de chaque maison.
+  const premiers = new Map<string | null | undefined, Stock>();
+  for (const s of rang) { const h = conteneurs.get(s.id)?.maisonId; if (!premiers.has(h)) premiers.set(h, s); }
+  const chez = [...foyers].flatMap((h) => premiers.get(h) ?? []);
   return chez.length ? chez : rang.slice(0, 1);
 }
+const dormants = memoire<Stock | undefined>();
+/** Le premier feu où personne ne vient et où il reste du bois. */
+const boisDormant = (m: Monde): Stock | undefined => dormants([foyersUtiles(m), m.sim.stocks, version(m.sim.stocks)], () => ((utiles) => foyersDe(m).find((x) => quantite(x.contenu, 'bois') > RIEN && !utiles.has(x.id)))(new Set(foyersUtiles(m).map((y) => y.id))));
+const feuxAGarnir = memoire<ReadonlyMap<string, Travail>>();
+/** Tous les feux à garnir, par identifiant de stock. Gardés tant que ni les stocks, ni les endroits oubliés, ni le froid, ni le sol n'ont changé ; et les gens non plus, si l'on compte sur eux pour atteindre un tas enfermé. */
+const garnissages = (m: Monde): ReadonlyMap<string, Travail> => {
+  const enferme = stocksAvec(m, 'bois').some((s) => s.genre === 'sol' && !deToutesParts(m, s));
+  return feuxAGarnir([m.sim.stocks, version(m.sim.stocks), foyersUtiles(m), m.sim.inaccessibles, m.sim.pas, froideur(m), grille(m), enferme ? m.sim.personnes : null, enferme ? version(m.sim.personnes) : 0], () => {
+    const r = new Map<string, Travail>();
+    for (const s of foyersDe(m)) { const t = garnissage(m, s); if (t) r.set(s.id, t); }
+    return r;
+  });
+};
 function garnissage(m: Monde, s: Stock): Travail | null {
-  if (s.genre === 'foyer' && !foyersUtiles(m).some((x) => x.id === s.id)) return null;
+  if (s.genre === 'foyer' && !foyersUtiles(m).includes(s)) return null;
   if (s.genre !== 'foyer' || quantite(s.contenu, 'bois') >= (froideur(m) < FROIDEUR_FEU ? FEU.ete : FEU.seuil)) return null;
   // Plus une bûche en réserve : on reprend celles qui dorment près d'un feu où personne ne vient.
-  const de = sourceDe(m, 'bois', s) ?? m.sim.stocks.find((x) => x.genre === 'foyer' && quantite(x.contenu, 'bois') > RIEN && !foyersUtiles(m).some((y) => y.id === x.id));
+  const de = sourceDe(m, 'bois', s) ?? boisDormant(m);
   return transport(`b:${s.id}`, 'garnir_feu', s, 1, de ? { ressource: 'bois', de: de.id, vers: s.id } : undefined);
 }
 function semailles(m: Monde, id: string): Travail | null {
   const p = m.sim.parcelles.find((x) => x.id === id);
   if (!p || p.phase !== 'bechee' || p.graines >= grainesVoulues(p) - 1e-6) return null;
   const gardees = grainesGardees(m, p);
-  const la = m.sim.stocks.reduce((s, x) => s + quantite(x.contenu, 'graines_plants'), 0);
+  const la = enTout(m, 'graines_plants');
   const de = gardees > 0 && la - gardees < grainesVoulues(p) - p.graines ? null : sourceDe(m, 'graines_plants', p);
   return { ...transport(`s:${p.id}`, 'apporter_graines', p, 1, de ? { ressource: 'graines_plants', de: de.id, vers: p.id } : undefined, p.priorite), ...(vivriere(p.culture) && { vivres: true as const }), ...(champPresse(m, p, 'semer') && { presse: true as const }) };
 }
@@ -255,7 +313,7 @@ const peutAttendre = (m: Monde, c: Chantier): boolean => c.priorite < 3 && c.gen
 /** Le bois qui reste est-il à garder pour le feu ? */
 const boisDuFeu = (m: Monde, c: Chantier): boolean => peutAttendre(m, c) && feuDAbord(m);
 const feuDAbord = (m: Monde): boolean =>
-  froideur(m) >= FROIDEUR_FEU && m.sim.stocks.some((s) => s.genre === 'foyer') && m.sim.stocks.reduce((s, x) => s + quantite(x.contenu, 'bois'), 0) < OUVRAGES.boisDuFeu;
+  froideur(m) >= FROIDEUR_FEU && foyersDe(m).length > 0 && enTout(m, 'bois') < OUVRAGES.boisDuFeu;
 function dUnChantier(m: Monde, id: string): Travail | null {
   const c = m.sim.chantiers.find((x) => x.id === id);
   const b = c && besoinDe(m.etat, c);
@@ -270,7 +328,7 @@ function dUnChantier(m: Monde, id: string): Travail | null {
 const estUnLit = (c: Chantier): boolean => c.genre === 'meuble' && MEUBLES[c.type ?? '']?.categorie === 'lit';
 /** Combien des siens dorment encore par terre, faute de lit en place. */
 export const litsManquants = (m: Monde): number =>
-  m.sim.personnes.filter((p) => p.statut !== 'libre').length - m.etat.meubles.filter((f) => MEUBLES[f.type]?.categorie === 'lit' && estFait(m.etat, f.id) && logementDe(m.etat, f) !== null).length;
+  m.sim.personnes.filter((p) => p.statut !== 'libre').length - litsBatis(m).filter((f) => logementDe(m.etat, f) !== null).length;
 export const estUnFeu = (c: Chantier): boolean => c.genre === 'meuble' && MEUBLES[c.type ?? '']?.categorie === 'cuisson';
 function apport(m: Monde, id: string): Travail | null {
   const c = m.sim.chantiers.find((x) => x.id === id);
@@ -307,7 +365,7 @@ function sciage(m: Monde): Travail | null {
     if (n > 1e-6) [voulues, priorite] = [voulues + n, Math.max(priorite, c.priorite) as Priorite];
   }
   if (voulues <= 0) return null;
-  const la = m.sim.stocks.reduce((s, x) => s + quantite(x.contenu, 'planches'), 0) + m.sim.personnes.reduce((s, p) => s + quantite(p.porte, 'planches'), 0);
+  const la = enTout(m, 'planches') + m.sim.personnes.reduce((s, p) => s + quantite(p.porte, 'planches'), 0);
   const de = la < voulues - 1e-6 ? sourceDe(m, 'bois', m.sim.personnes[0]!, SCIAGE.bois) : null;
   return de && { cle: 'q:1', genre: 'scier', priorite, ...pres(m, de, de), heures: SCIAGE.heures, fait: m.sim.outillage.sciage ?? 0, ensemble: 1 };
 }
@@ -466,7 +524,8 @@ export function tousLesTravaux(m: Monde): Travail[] {
     }
   }
   // Sans besoins, personne n'a froid : on ne garnit pas les feux.
-  for (const s of m.sim.stocks) if (s.genre === 'sol' || (s.genre === 'foyer' && !m.sim.seulement)) garder(s.genre === 'sol' ? rangement(m, s) : garnissage(m, s));
+  const feux = m.sim.seulement ? null : garnissages(m);
+  for (const s of m.sim.stocks) if (s.genre === 'sol') garder(rangement(m, s)); else if (s.genre === 'foyer') garder(feux?.get(s.id) ?? null);
   if (m.sim.outils) res.push(...travauxOutils(m));
   if (m.sim.montagne?.filons) res.push(...travauxEtages(m));
   if (m.sim.fours) res.push(...travauxFours(m));
@@ -482,7 +541,7 @@ export function outils(m: Monde, sauf?: string): { total: number; pris: number }
   return { total, pris };
 }
 
-export const nombreOutils = (m: Monde): number => Math.floor(m.sim.stocks.reduce((s, x) => s + quantite(x.contenu, 'outils'), 0) + m.sim.personnes.reduce((s, p) => s + quantite(p.porte, 'outils'), 0) + 1e-6);
+export const nombreOutils = (m: Monde): number => Math.floor(enTout(m, 'outils') + m.sim.personnes.reduce((s, p) => s + quantite(p.porte, 'outils'), 0) + 1e-6);
 /** L'outil qu'une personne a en main : les meilleurs vont aux premiers servis. Null s'il n'en reste pas. */
 export function outilDe(m: Monde, p: Personne): 'fer' | 'fortune' | null {
   let rang = 0;
@@ -640,8 +699,8 @@ export const repondA = (t: Travail, c: Consigne): boolean =>
 export const choisirTravail = (m: Monde, p: Personne): Travail | null => (p.statut === 'libre' || !p.autonome ? null : lePlusUtile(m, p, (t) => p.statut !== 'joueur' || !surOrdre(m, t)));
 export function lePlusUtile(m: Monde, p: Personne, voulu: (t: Travail) => boolean): Travail | null {
   const siens = m.sim.personnes.filter((q) => q.statut !== 'libre').length;
-  const feu = m.sim.stocks.some((s) => s.genre === 'foyer');
-  const vivres = m.sim.stocks.reduce((s, x) => s + rationsDe(x.contenu, feu), 0) / Math.max(1, siens);
+  const feu = foyersDe(m).length > 0;
+  const vivres = rationsDesStocks(m, feu) / Math.max(1, siens);
   const faim = vivres < URGENCE_FAIM.jours;
   const court = !m.sim.seulement && vivres < PREVOYANCE.jours;
   const nourrit = (t: Travail): boolean => t.genre === 'recolter' || t.genre === 'cueillir' || t.nourrit === true;
@@ -744,7 +803,7 @@ function acheverTache(m: Monde, t: Tache): void {
   if (t.genre === 'prospecter') return acheverSonde(m, t.id, t.vers ?? t);
   for (const [r, q] of entrees(t.produit)) recolter(m, r, q, t.x, t.y);
   if (t.genre === 'arracher_souche') m.sim.marques = m.sim.marques.filter((x) => x.id !== t.marqueId);
-  m.sim.marques.push({ id: nouvelId(m, 'marque'), genre: t.genre === 'abattre' ? 'souche' : 'terre_nue', x: t.x, y: t.y, rayon: t.genre === 'abattre' ? Math.max(0.2, t.rayon) : t.rayon, depuis: m.sim.pas });
+  ajouterA(m.sim.marques, { id: nouvelId(m, 'marque'), genre: t.genre === 'abattre' ? 'souche' : 'terre_nue', x: t.x, y: t.y, rayon: t.genre === 'abattre' ? Math.max(0.2, t.rayon) : t.rayon, depuis: m.sim.pas });
   if (t.genre === 'arracher_souche') return;
   if (t.exterieurId !== undefined) {
     m.etat = { ...m.etat, exterieurs: m.etat.exterieurs.filter((e) => e.id !== t.exterieurId) };

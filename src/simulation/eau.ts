@@ -1,5 +1,5 @@
 import { JOURS_ANNEE, JOURS_SAISON, SAISONS } from '../carte/contrat';
-import type { EtatJeu } from '../jeu/contrat';
+import type { EtatJeu, ExterieurPose } from '../jeu/contrat';
 import { rayonGenant } from '../modele/regles';
 import { hacher } from '../rendu/alea';
 import type { Vec } from '../rendu/contrat';
@@ -9,7 +9,7 @@ import type { Parcelle, Personne } from './contrat';
 import { EAU, SECHERESSE } from './donnees/eau';
 import { TOUTES_CULTURES } from './donnees/cultures';
 import { coutEn } from './grille';
-import { DT, MINUTES_JOUR, type Monde, RIEN, grille, remplacer, vue } from './monde';
+import { DT, MINUTES_JOUR, type Monde, RIEN, grille, memoire, remplacer, vue } from './monde';
 import { eauLaPlusProche, estEau } from './terre';
 
 /** L'eau des champs : les périodes sèches, la soif des plantes, et l'arrosage au seau. */
@@ -88,13 +88,16 @@ function rive(m: Monde, p: Vec, loin: number): Vec | null {
   }
   return mieux;
 }
+const puits = memoire<readonly ExterieurPose[]>();
+/** Les puits bâtis, dans l'ordre où on les a posés. Gardés tant que rien dehors n'est posé, retiré ni fini. */
+export const puitsBatis = (etat: EtatJeu): readonly ExterieurPose[] => puits([etat.exterieurs, etat.simulation?.faits], () => etat.exterieurs.filter((e) => EAU.puits.includes(e.type) && estFait(etat, e.id)));
 export interface PointDEau extends Vec { portee: number; genre: 'puits' | 'rive' }
 /** Où puiser pour ce champ : le puits ou la rive, au plus proche. Null : rien à `loin` mètres. `permis` : écarte un endroit qu'on n'a pas pu atteindre (`soif.ts`). */
 export function pointDEau(m: Monde, p: Vec, loin: number = EAU.loin, permis: (q: Vec) => boolean = () => true): PointDEau | null {
   let mieux: PointDEau | null = null;
   let d = loin;
-  for (const e of m.etat.exterieurs) {
-    const k = EAU.puits.includes(e.type) && estFait(m.etat, e.id) && permis(e) ? Math.hypot(e.x - p.x, e.y - p.y) : Infinity;
+  for (const e of puitsBatis(m.etat)) {
+    const k = permis(e) ? Math.hypot(e.x - p.x, e.y - p.y) : Infinity;
     if (k < d) [mieux, d] = [{ x: e.x, y: e.y, portee: rayonGenant(e) + 0.95, genre: 'puits' }, k];
   }
   const b = rive(m, p, loin);

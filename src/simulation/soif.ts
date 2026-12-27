@@ -19,17 +19,17 @@ import { BALUCHON, ID_JOUEUR } from './donnees/depart';
 import { CRUCHES, EQUIPEMENT_PUITS, GORGEES, OUTRE, POINTS_DEAU, PUITS, RESERVE, SOIF, VERRE } from './donnees/soif';
 import { TRAVAUX } from './donnees/travaux';
 import { EAU } from './donnees/eau';
-import { type PointDEau, pointDEau } from './eau';
+import { type PointDEau, pointDEau, puitsBatis } from './eau';
 import { trouverOu } from './lieux';
 import { gorgeesDOutre } from './metiers';
-import { DT, MINUTES_JOUR, type Monde, changer, entrees, heureDeRepos, noter, nouvelId, quantite, remplacer, selonSaison, vue } from './monde';
+import { DT, MINUTES_JOUR, type Monde, changer, entrees, grille, heureDeRepos, memoire, noter, nouvelId, quantite, remplacer, selonSaison, vue } from './monde';
 import { entend } from './ordres';
 import { ouPrendre, prelever, recetteTenue } from './peche';
 import { logementDe } from './roche';
 import type { EtatSoif } from './soif-etat';
 import { abordStock, poserASol, prendre, stockDe } from './stocks';
 import { attendsLaFin, pasEntendu, type ResultatTache, commander } from './taches';
-import { eauLaPlusProche } from './terre';
+import { eauLaPlusProche, terreDe } from './terre';
 import { type Travail, estInaccessible } from './travaux';
 
 /**
@@ -84,22 +84,29 @@ const enReserve = (m: Monde, r: 'pierre' | 'bois'): number => m.sim.stocks.reduc
 const libre = (m: Monde, r: 'pierre' | 'bois'): number => Math.max(0, enReserve(m, r) - quantite(BALUCHON, r));
 const deQuoiCreuser = (m: Monde): boolean => (['pierre', 'bois'] as const).every((r) => libre(m, r) >= quantite(EQUIPEMENT_PUITS.materiaux, r) - PETIT);
 /** La corde et le seau attendent dans la caravane, tant qu'aucun puits n'est bâti. */
-const equipementLa = (m: Monde): boolean => etat(m).depuis === 0 && m.sim.caravane !== undefined && !m.etat.exterieurs.some((e) => EAU.puits.includes(e.type) && estFait(m.etat, e.id));
+const equipementLa = (m: Monde): boolean => etat(m).depuis === 0 && m.sim.caravane !== undefined && !puitsBatis(m.etat).length;
 
 // ───────────── Les réserves ─────────────
 
 interface Cruche { id: string; but: But; gorgees: number; plein: number }
-/** Les cruches bâties. */
-const cruches = (m: Monde): Cruche[] => m.etat.meubles.filter((f) => CRUCHES.includes(f.type) && estFait(m.etat, f.id)).map((f) => {
+const posees = memoire<readonly { id: string; but: But }[]>();
+/** Où sont les cruches bâties. Gardé tant qu'aucun meuble n'est posé, déplacé, retiré ni fini. */
+const cruchesPosees = (m: Monde): readonly { id: string; but: But }[] => posees([m.etat.meubles, m.etat.maisons, m.etat.simulation?.faits], () => m.etat.meubles.filter((f) => CRUCHES.includes(f.type) && estFait(m.etat, f.id)).map((f) => {
   const { x, y } = poseMonde(m.etat, f);
-  return { id: f.id, but: { x, y, portee: 1.4 }, gorgees: etat(m).cruches[f.id] ?? 0, plein: GORGEES.cruche };
-});
+  return { id: f.id, but: { x, y, portee: 1.4 } };
+}));
+/** Les cruches bâties. */
+const cruches = (m: Monde): Cruche[] => cruchesPosees(m).map(({ id, but }) => ({ id, but, gorgees: etat(m).cruches[id] ?? 0, plein: GORGEES.cruche }));
 function tonnelet(m: Monde): Cruche | null {
   const c = m.sim.caravane;
   const gorgees = etat(m).cruches[TONNELET];
   return c && gorgees !== undefined ? { id: TONNELET, but: { x: c.x + LIBRE_CARAVANE.x, y: c.y + LIBRE_CARAVANE.y, portee: 1.4 }, gorgees, plein: GORGEES.caravane } : null;
 }
-const reserves = (m: Monde): Cruche[] => { const t = tonnelet(m); return t ? [...cruches(m), t] : cruches(m); };
+const reservesGardees = memoire<readonly Cruche[]>();
+/** Gardées tant que personne n'a bu ni versé, et que rien n'est posé ni retiré. */
+const reserves = (m: Monde): readonly Cruche[] => reservesGardees([cruchesPosees(m), etat(m).cruches, m.sim.caravane], () => { const t = tonnelet(m); return t ? [...cruches(m), t] : cruches(m); });
+const parNom = memoire<ReadonlyMap<string, Cruche>>();
+const reserveNommee = (m: Monde, id: string): Cruche | undefined => { const l = reserves(m); return parNom([l], () => new Map(l.map((c) => [c.id, c]))).get(id); };
 /** Prend une gorgée à cette cruche ; faux s'il n'y en a plus. */
 function puiserA(m: Monde, id: string): boolean {
   const reste = etat(m).cruches[id] ?? 0;
@@ -145,7 +152,7 @@ export function monterLaSoif(m: Monde, p: Personne): number {
 /** Minutes après minuit où l'on songe au puits commandé. */
 const CHAQUE_MATIN = 5 * 60;
 const auBordDeLEau = (m: Monde, p: Vec): boolean =>
-  eauLaPlusProche(vue(m), p, POINTS_DEAU.passage) !== null || m.etat.exterieurs.some((e) => EAU.puits.includes(e.type) && Math.hypot(e.x - p.x, e.y - p.y) < POINTS_DEAU.passage && estFait(m.etat, e.id));
+  eauLaPlusProche(vue(m), p, POINTS_DEAU.passage) !== null || puitsBatis(m.etat).some((e) => Math.hypot(e.x - p.x, e.y - p.y) < POINTS_DEAU.passage);
 /** Santé perdue par jour à cause de la soif (`subir`), 0..1. Plus doux que la faim. */
 export const santeDeLaSoif = (_m: Monde, b: Besoins): number => ((b.soif ?? 0) >= SANTE.bout ? 1 / SOIF.jours : 0);
 /** Part de ses moyens que lui laisse la soif (`vigueur`), 0..1. */
@@ -174,6 +181,22 @@ interface Source { genre: GenreDeau; de: string; lieu?: But; distance: number }
 const cleDuPoint = (q: Vec): string => `eau:${q.x},${q.y}`;
 /** L'eau sans fin la plus proche que l'on peut atteindre. Si la rive d'en face est barrée, on cherche la suivante un peu plus loin. */
 function eauSansFin(m: Monde, p: Vec, loin: number): (PointDEau & { distance: number }) | null {
+  const terre = terreDe(m.etat);
+  // Tout ce dont dépend la réponse : les puits bâtis, les rives, le sol où l'on se tient, et les endroits auxquels on a renoncé pour un temps.
+  const vues = eauxVues([m.etat.carte?.graine, m.etat.carte?.taille, m.etat.exterieurs, m.etat.simulation?.faits, terre.canaux, terre.remblais, grille(m), eauxOubliees(m)], () => new Map());
+  const cle = `${p.x},${p.y},${loin}`;
+  let r = vues.get(cle);
+  if (r === undefined) {
+    if (vues.size > 5000) vues.clear();
+    vues.set(cle, (r = chercherEauSansFin(m, p, loin)));
+  }
+  return r;
+}
+const eauxVues = memoire<Map<string, (PointDEau & { distance: number }) | null>>();
+const oubliees = memoire<string>();
+/** Les points d'eau auxquels on a renoncé en ce moment : un texte qui change quand l'un s'ajoute ou redevient permis. */
+const eauxOubliees = (m: Monde): string => oubliees([m.sim.inaccessibles, m.sim.pas], () => Object.keys(m.sim.inaccessibles).filter((k) => k.startsWith('eau:') && estInaccessible(m, k)).join(';'));
+function chercherEauSansFin(m: Monde, p: Vec, loin: number): (PointDEau & { distance: number }) | null {
   const permis = (q: Vec): boolean => !estInaccessible(m, cleDuPoint(q));
   const avec = (q: PointDEau | null): (PointDEau & { distance: number }) | null => q && { ...q, distance: loinDe(q, p) };
   const droit = avec(pointDEau(m, p, loin, permis));
@@ -299,7 +322,7 @@ const auPuits = (m: Monde, ou: Vec): (PointDEau & { distance: number }) | null =
 const aRemplir = (m: Monde): Cruche[] => reserves(m).filter((c) => c.gorgees <= c.plein * RESERVE.remplir + PETIT);
 const heuresPour = (c: Cruche, eau: { distance: number }): number => (2 * eau.distance) / ALLURE + 2 * SOIF.duree;
 function travailCruche(m: Monde, id: string): Travail | null {
-  const c = reserves(m).find((x) => x.id === id);
+  const c = reserveNommee(m, id);
   if (!c || c.gorgees >= c.plein - PETIT) return null;
   const eau = auPuits(m, c.but);
   return eau && { cle: `${CLE}cruche/${id}`, genre: 'puiser', priorite: 2, ...c.but, heures: heuresPour(c, eau), fait: 0, ensemble: TRAVAUX.puiser.ensemble, ...(c.gorgees >= 1 - PETIT && { confort: true as const }) };
@@ -340,7 +363,7 @@ export const estCruche = (cle: string): boolean => cle.startsWith(`${CLE}cruche/
  */
 export function remplirLaCruche(m: Monde, p: Personne, cle: string, rejoindre: Rejoindre): Personne | 'impossible' | null {
   const a = p.activite;
-  const c = reserves(m).find((x) => cle === `${CLE}cruche/${x.id}`);
+  const c = reserveNommee(m, cle.slice(CLE.length + 'cruche/'.length));
   if (!c) return null;
   if (!((a.reste ?? 0) > PETIT)) {
     const eau = auPuits(m, c.but);

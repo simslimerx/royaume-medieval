@@ -19,7 +19,7 @@ import { ABRIS, BOIS_CHARPENTE, CHEVILLES, DELAI_DEMOLITION, ETAPES_CHANTIER, HE
 import { AVEC_ARTICLE } from './donnees/ressources';
 import { HEURES_JOURNEE } from './donnees/travaux';
 import { type Grille, caseLibre, coutCase, coutEn, enclosDe, grilleDe, pointCase } from './grille';
-import { MINUTES_JOUR, type Monde, RIEN, changer, entrees, noter, publier, quantite, remplacer, retirer } from './monde';
+import { MINUTES_JOUR, type Monde, RIEN, changer, entrees, memoire, noter, publier, quantite, remplacer, retirer, ajouterA, version } from './monde';
 import { PHRASES_MOTIF, arrive } from './chemin';
 import { ouTrouver } from './fours';
 import { prixLecon } from './lecons';
@@ -393,7 +393,7 @@ export function accorderChantiers(m: Monde, demolir = true): void {
   accorderCaravane(m);
   for (const h of maisons) {
     if (m.sim.chantiers.some((c) => c.id === h.id) || !manques(h, batiMaisonDe(m.etat, h.id)).length) continue;
-    m.sim.chantiers.push({ ...nouveauChantier(h.id, 'maison', 'piquets', autour(m.etat, h, 0)), ...(estCouverte(m.etat, h) && { transforme: true as const }) });
+    ajouterA(m.sim.chantiers, { ...nouveauChantier(h.id, 'maison', 'piquets', autour(m.etat, h, 0)), ...(estCouverte(m.etat, h) && { transforme: true as const }) });
   }
   accorderObjets(m, demolir);
   if (m.etat.simulation!.faits !== m.sim.faits || m.etat.simulation!.batis !== m.sim.batis) publier(m);
@@ -625,7 +625,7 @@ function accorderObjets(m: Monde, demolir: boolean): void {
     // Le lit de la caravane est déjà monté : on n'a qu'à le porter à sa place.
     const monte = x.genre === 'meuble' && type === LIT_CARAVANE ? litDeCaravane(m, id) : null;
     if (monte) {
-      m.sim.chantiers.push({ ...nouveauChantier(id, 'meuble', 'pose', monte), type });
+      ajouterA(m.sim.chantiers, { ...nouveauChantier(id, 'meuble', 'pose', monte), type });
       continue;
     }
     if (!besoinObjet(x.genre, type, mesureDe(x))) {
@@ -633,7 +633,7 @@ function accorderObjets(m: Monde, demolir: boolean): void {
       change = true;
       continue;
     }
-    m.sim.chantiers.push({ ...nouveauChantier(id, x.genre, 'ouvrage', atelier(m, x)), type, ...(mesureDe(x) !== 1 && { mesure: mesureDe(x) }) });
+    ajouterA(m.sim.chantiers, { ...nouveauChantier(id, x.genre, 'ouvrage', atelier(m, x)), type, ...(mesureDe(x) !== 1 && { mesure: mesureDe(x) }) });
   }
   for (const f of m.sim.faits!) {
     if (vus.has(f.id)) continue;
@@ -968,8 +968,22 @@ export interface DevisChantier {
 }
 /** Ce que l'on a et qui peut servir : réserves, tas, et ce que les gens portent. Pas le bois posé près des feux. */
 export function disponible(etat: EtatJeu): Contenu {
-  let c: Contenu = {};
-  for (const x of [...(etat.simulation?.stocks ?? []).filter((s) => s.genre !== 'foyer').map((s) => s.contenu), ...(etat.simulation?.personnes ?? []).map((p) => p.porte)]) for (const [r, q] of entrees(x)) c = changer(c, r, q);
+  const sim = etat.simulation;
+  if (!sim) return {};
+  const range = enReserveGarde([sim.stocks, version(sim.stocks)], () => cumuler({}, sim.stocks.filter((s) => s.genre !== 'foyer').map((s) => s.contenu)));
+  return disponibleGarde([range, sim.personnes, version(sim.personnes)], () => cumuler(range, sim.personnes.map((p) => p.porte)));
+}
+const enReserveGarde = memoire<Contenu>();
+const disponibleGarde = memoire<Contenu>();
+/** Ajoute ces contenus au premier, qui reste intact : le même compte que `changer` l'un après l'autre, sans une copie à chaque fois. */
+function cumuler(debut: Contenu, contenus: readonly Contenu[]): Contenu {
+  const c: { -readonly [K in keyof Contenu]: Contenu[K] } = { ...debut };
+  for (const x of contenus) for (const [r, q] of entrees(x)) {
+    const reste = quantite(c, r) + q;
+    if (reste < -1e-6) throw new Error(`Quantité négative de ${r}`);
+    if (reste > RIEN) c[r] = reste;
+    else delete c[r];
+  }
   return c;
 }
 /** Tout ce que demande encore un chantier, étapes à venir comprises. `jusqua` : pour une maison, s'arrêter après cette étape. */

@@ -21,7 +21,7 @@ import { estFemme, metierPour } from './embauche';
 import { entrer } from './garde-manger';
 import { ardeurDApprenti } from './lecons';
 import { lire } from './lecture';
-import { DT, type Monde, noter, quantite, remplacer } from './monde';
+import { DT, type Monde, noter, quantite, remplacer, mettre } from './monde';
 import { entend } from './ordres';
 import { outilDuTravail, outilPour } from './outils';
 import { santeDeLaSoif } from './soif';
@@ -165,7 +165,7 @@ export function minuteDesMetiers(m: Monde): void {
     const harnache = a.attele && a.attele !== 'non' && (a.attele.bete !== p.mene.bete || a.attele.avec !== p.mene.avec);
     const plus = DT * (EFFETS.charretier.vitesse - 1) * Math.min(1, p.metiers.charretier ?? 0);
     if (plus && a.reste !== undefined && !harnache) q = { ...q, activite: { ...a, reste: Math.max(DT / 2, a.reste - plus) } };
-    m.sim.personnes[i] = pratiquer(m, q, 'charretier', DT);
+    mettre(m.sim.personnes, i, pratiquer(m, q, 'charretier', DT));
   });
 }
 
@@ -207,7 +207,7 @@ function guerir(m: Monde): void {
   if (!plus) return;
   m.sim.personnes.forEach((p, i) => {
     if (p.statut === 'libre' || p.sante >= 1 || (['faim', 'froid', 'sommeil'] as const).some((k) => p.besoins[k] >= SANTE.bout) || (m.sim.soif && santeDeLaSoif(m, p.besoins) > 0)) return;
-    m.sim.personnes[i] = { ...p, sante: Math.min(1, p.sante + plus / SANTE.guerison / 24) };
+    mettre(m.sim.personnes, i, { ...p, sante: Math.min(1, p.sante + plus / SANTE.guerison / 24) });
   });
 }
 const intendantDe = (m: Pick<Monde, 'sim'>): Personne | undefined => m.sim.personnes.find((p) => p.statut === 'solde' && p.vocation === 'intendant');
@@ -228,7 +228,7 @@ function etreLa(m: Monde): void {
       q = pratiquer(m, q, x, PRESENCE.part);
       if (p.statut === 'solde') q = compter(q, x, PRESENCE.part * 60, false);
     }
-    if (q !== p) m.sim.personnes[i] = q;
+    if (q !== p) mettre(m.sim.personnes, i, q);
   });
 }
 

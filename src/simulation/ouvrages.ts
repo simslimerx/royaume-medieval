@@ -18,7 +18,7 @@ import { clore, ouvrirCase, posteRoche } from './montagne';
 import { morceauxDuProjet, resteDeRoche } from './roche';
 import { CLOTURES_BASSES } from './donnees/travaux';
 import { caseLibre, caseVisible, coince, coutEn, grilleDe, peutEtreRelie } from './grille';
-import { MINUTES_JOUR, type Monde, RIEN, changer, entrees, noter, publier, quantite, remplacer, retirer } from './monde';
+import { MINUTES_JOUR, type Monde, RIEN, changer, entrees, noter, publier, quantite, remplacer, retirer, ajouterA, mettre } from './monde';
 import { poserASol } from './stocks';
 import { type Morceau, SUFFIXE_MURS, type Voulu, entier, familleDe, manquants, memePlace, morceau, mursVoulus, ouvrageDe, partDe, plagesCouvertes, plagesNues, pontVoulu, traceVoulue, voulusDe } from './troncons';
 
@@ -356,7 +356,7 @@ function sortir(m: Monde, x: Morceau): void {
       const q = { x: milieu.x - n.x * cote * d, y: milieu.y - n.y * cote * d };
       if (!coutEn(g, q) || coince(g, q, 0.3)) continue;
       if ((tour(q) ?? 0) <= ici) return;
-      m.sim.personnes[i] = { ...p, x: q.x, y: q.y, chemin: [] };
+      mettre(m.sim.personnes, i, { ...p, x: q.x, y: q.y, chemin: [] });
       return;
     }
   });
@@ -422,7 +422,7 @@ function situer(m: Monde, id: string, genre: 'mur' | 'trace' | 'pont' | 'sol'): 
     if (c) fermerChantier(m, c);
     return;
   }
-  if (!c) m.sim.chantiers.push({ ...nouveauChantier(id, genre, 'ouvrage', depot(m, genre, l, id)), type: l[0]!.cle });
+  if (!c) ajouterA(m.sim.chantiers, { ...nouveauChantier(id, genre, 'ouvrage', depot(m, genre, l, id)), type: l[0]!.cle });
   else if (genre !== 'pont') {
     // Il ne bouge que si l'ouvrage n'est plus là : le même calcul, refait plus tard, ne doit rien changer.
     const x = morceauEnCours(c, l)!;

@@ -1,4 +1,5 @@
-import type { EtatJeu } from '../jeu/contrat';
+import { MEUBLES } from '../donnees/meubles';
+import type { EtatJeu, MeublePose } from '../jeu/contrat';
 import type { PlanMaison } from '../modele';
 import type { BatiMaison, Fait, IdEtape } from './contrat';
 
@@ -16,6 +17,26 @@ export function faitDe(etat: EtatJeu, id: string): Fait | undefined {
 }
 /** Ce meuble, cet objet ou ce tracé existe-t-il pour de bon ? */
 export const estFait = (etat: EtatJeu, id: string): boolean => !etat.simulation?.faits || faitDe(etat, id) !== undefined;
+
+const lits = new WeakMap<readonly MeublePose[], { faits: unknown; lits: readonly MeublePose[] }>();
+/** Les lits bâtis, dans l'ordre où on les a posés. Gardés tant qu'aucun meuble n'est posé, retiré ni fini. */
+export function litsBatis({ etat }: { etat: EtatJeu }): readonly MeublePose[] {
+  const faits = etat.simulation?.faits;
+  let r = lits.get(etat.meubles);
+  if (!r || r.faits !== faits) lits.set(etat.meubles, (r = { faits, lits: etat.meubles.filter((f) => MEUBLES[f.type]?.categorie === 'lit' && estFait(etat, f.id)) }));
+  return r.lits;
+}
+const poses = new WeakMap<readonly MeublePose[], Map<string, MeublePose>>();
+/** Un meuble posé, d'après son identifiant. */
+export function meubleDe(etat: Pick<EtatJeu, 'meubles'>, id: string | undefined): MeublePose | undefined {
+  if (id === undefined) return undefined;
+  let r = poses.get(etat.meubles);
+  if (!r) {
+    poses.set(etat.meubles, (r = new Map()));
+    for (const f of etat.meubles) if (!r.has(f.id)) r.set(f.id, f);
+  }
+  return r.get(id);
+}
 
 const batis = new WeakMap<readonly BatiMaison[], Map<string, BatiMaison>>();
 export function batiMaisonDe(etat: EtatJeu, id: string): BatiMaison | undefined {

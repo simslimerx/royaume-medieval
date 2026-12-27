@@ -17,7 +17,7 @@ import { MAITRE } from './donnees/legendes';
 import { BRUT, ETAGES_MINE, FILON, PROFONDEUR, PROSPECTION, PUITS_MINE, RARES, ROCHE, SANS_MINEUR, TAILLE } from './donnees/montagne';
 import { ouvrirFilon } from './filons';
 import { caseLibre, coutCase, grilleDe } from './grille';
-import { type Monde, changer, entrees, noter, nouvelId, quantite, retirer } from './monde';
+import { type Monde, changer, entrees, noter, nouvelId, quantite, retirer, ajouterA } from './monde';
 import { aDesEtages, blocDe, cleRoche, creuseDe, creuseEn, creuseesA, demeureEn, estRoche, extrait, facadesDe, gisementCompte, gisementEn, gisementsDe, logementDe, morceauxDuProjet, resteDeRoche, tirageDe, voisines } from './roche';
 import { poserASol, prendre } from './stocks';
 import { type ResultatTache, commander } from './taches';
@@ -167,7 +167,7 @@ export const creuser = (etat: EtatJeu, forme: FormeRoche, cases: Iterable<Case>,
     const p = projet(chantierId, forme, t.bonnes, m.etat, etage);
     ecrire(m, { projets: [...m.sim.montagne!.projets, p] });
     const ou = posteRoche(m.etat, t.bonnes[0]!, etage);
-    m.sim.chantiers.push({ ...nouveauChantier(chantierId, 'roche', 'ouvrage', ou), type: `roche/${forme}`, priorite });
+    ajouterA(m.sim.chantiers, { ...nouveauChantier(chantierId, 'roche', 'ouvrage', ou), type: `roche/${forme}`, priorite });
     return t.refusees.length ? { avis: `Une partie a été laissée : ${(t.raison ?? RAISONS.isole).charAt(0).toLowerCase()}${(t.raison ?? RAISONS.isole).slice(1)}` } : undefined;
   });
   return r.ok && chantierId !== undefined ? { ...r, chantierId } : r;
@@ -195,7 +195,7 @@ export const creuserPuits = (etat: EtatJeu, point: Vec, etage = -1, priorite: Pr
     chantierId = nouvelId(m, 'roche');
     const c = { x: Math.floor(point.x), y: Math.floor(point.y) };
     ecrire(m, { projets: [...m.sim.montagne!.projets, { id: chantierId, forme: 'galerie', cases: [c], puits: true, ...(etage < -1 && { etage }) }] });
-    m.sim.chantiers.push({ ...nouveauChantier(chantierId, 'roche', 'ouvrage', posteRoche(m.etat, c, etage)), type: 'roche/puits', priorite });
+    ajouterA(m.sim.chantiers, { ...nouveauChantier(chantierId, 'roche', 'ouvrage', posteRoche(m.etat, c, etage)), type: 'roche/puits', priorite });
     return undefined;
   });
   return r.ok && chantierId !== undefined ? { ...r, chantierId } : r;

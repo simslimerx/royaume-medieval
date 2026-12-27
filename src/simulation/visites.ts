@@ -14,7 +14,7 @@ import { RANGS } from './donnees/richesse';
 import { guesOuverts } from '../carte/gues';
 import { portes } from './portes';
 import { batiDe, coutCase, coutEn, coutSurPlace, pointCase, voieLibre } from './grille';
-import { type Monde, DT, MINUTES_JOUR, grille, nouvelId, quantite, vue } from './monde';
+import { type Monde, DT, MINUTES_JOUR, grille, nouvelId, quantite, vue, ajouterA } from './monde';
 
 /**
  * Le messager du seigneur et ses lettres. Une vraie personne : elle entre dans le pays à pied, rejoint le joueur, lui remet sa lettre et repart.
@@ -59,7 +59,7 @@ export function envoyerMessager(m: Monde): void {
   m.sim.lettres = [...m.sim.lettres, lettre];
   // Une île sans accès : la lettre arrive par un pêcheur, sans qu'on voie personne.
   if (!entree) return remettre(m, lettre.id);
-  m.sim.personnes.push({
+  ajouterA(m.sim.personnes, {
     id: nouvelId(m, 'messager'), nom: MESSAGER.nom, statut: 'libre', vocation: 'copiste', ordres: [], consignes: [], autonome: false, x: entree.x, y: entree.y, metiers: {}, porte: {},
     besoins: { faim: 0, sommeil: 0, froid: 0, repos: 0 }, moral: 1, regime: [], sante: 1, activite: { genre: 'oisif', etape: 'faire' }, chemin: [],
     visite: { lettreId: lettre.id, etape: 'aller', sortie: entree, depuis: m.sim.pas },

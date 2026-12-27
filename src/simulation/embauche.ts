@@ -15,7 +15,7 @@ import { creuseDe, logementDe } from './roche';
 import { BABILLARD } from './donnees/vocations';
 import { aUnePorte } from './grille';
 import { journalierUtile, prendreLaCuisine, tenirMetiers, voisinsDe } from './metiers';
-import { type Monde, MINUTES_JOUR, nouvelId, remplacer } from './monde';
+import { type Monde, MINUTES_JOUR, nouvelId, remplacer, ajouterA, mettre } from './monde';
 import { poserASol, rationsDe } from './stocks';
 import { reserver } from './designation';
 import { entrees } from './monde';
@@ -84,8 +84,8 @@ const enPassage = (p: Personne): boolean => p.venue !== undefined && p.venue.eta
 /** Le réglage est éteint : ceux qui étaient là d'une version d'essai reprennent la route, sans rien dire. */
 export function congedierVisiteurs(m: Monde): void {
   m.sim.personnes.forEach((p, i) => {
-    if (p.venue && p.venue.etape !== 'repartir') m.sim.personnes[i] = { ...p, chemin: [], activite: { genre: 'oisif', etape: 'faire' }, venue: { ...p.venue, etape: 'repartir', depuis: m.sim.pas } };
-    else if (p.etal && p.etal.etape !== 'repartir') { const { halte: _halte, reduite: _reduite, ...e } = p.etal; m.sim.personnes[i] = { ...p, chemin: [], etal: { ...e, etape: 'repartir', depuis: m.sim.pas } }; }
+    if (p.venue && p.venue.etape !== 'repartir') mettre(m.sim.personnes, i, { ...p, chemin: [], activite: { genre: 'oisif', etape: 'faire' }, venue: { ...p.venue, etape: 'repartir', depuis: m.sim.pas } });
+    else if (p.etal && p.etal.etape !== 'repartir') { const { halte: _halte, reduite: _reduite, ...e } = p.etal; mettre(m.sim.personnes, i, { ...p, chemin: [], etal: { ...e, etape: 'repartir', depuis: m.sim.pas } }); }
   });
 }
 /** Une fois par heure : un journalier se met-il en route ? */
@@ -115,7 +115,7 @@ export function accueillir(m: Monde): void {
   const liste: readonly string[] = vocation === 'fileuse' ? NOMS_JOURNALIERES : NOMS_JOURNALIERS;
   const debutNom = Math.floor(hacher(graine, 911) * liste.length);
   const noms = liste.map((_, i) => liste[(debutNom + venus.nombre + i) % liste.length]!);
-  m.sim.personnes.push({
+  ajouterA(m.sim.personnes, {
     id: nouvelId(m, 'journalier'), nom: noms.find((n) => !pris.has(n)) ?? noms[0]!, statut: 'libre', vocation, ordres: [], consignes: [], autonome: false, x: entree.x, y: entree.y,
     metiers: { paysan: HABILETE_JOURNALIER.terre, ...voisinsDe(vocation), [vocation]: vocation === 'forgeron' && m.sim.legendes ? MAITRE.habilete : HABILETE_JOURNALIER.metier }, porte: {}, besoins: { faim: 0.1, sommeil: 0.1, froid: 0, repos: 0 }, moral: 0.6, regime: [], sante: 1,
     activite: { genre: 'oisif', etape: 'faire' }, chemin: [], venue: { etape: 'aller', sortie: entree, depuis: m.sim.pas },
@@ -198,7 +198,7 @@ export function tenirLesContrats(m: Monde): void {
     } else if (raison !== c.plainte?.raison) c = { ...c, plainte: { raison, depuis: c.plainte?.depuis ?? m.sim.pas } };
     p = c === p.contrat ? p : { ...p, contrat: c };
     if (c.plainte && joursAvantDepart(m, p) <= 0) p = sEnAller(m, p, `${p.nom} s’en va : ${motsDe(p, c.plainte.raison).depart}.`);
-    if (p !== p0) m.sim.personnes[i] = p;
+    if (p !== p0) mettre(m.sim.personnes, i, p);
   });
 }
 /** Ce qu'il dit, prêt à afficher. */

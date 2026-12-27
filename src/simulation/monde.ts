@@ -22,13 +22,14 @@ export interface Monde {
   /** La simulation reçue. */
   origine: Simulation;
   sim: Modifiable<Omit<Simulation, 'personnes' | 'stocks' | 'taches' | 'parcelles' | 'fruitiers' | 'marques' | 'chantiers'>> & {
-    personnes: Personne[];
-    stocks: Stock[];
-    taches: Simulation['taches'][number][];
-    parcelles: Simulation['parcelles'][number][];
-    fruitiers: Simulation['fruitiers'][number][];
-    marques: Simulation['marques'][number][];
-    chantiers: Simulation['chantiers'][number][];
+    /** En lecture seule pour le compilateur : on ne les change que par `mettre`, `ajouter`, `remplacer` et `retirer`, qui tiennent leur `version`. */
+    personnes: readonly Personne[];
+    stocks: readonly Stock[];
+    taches: Simulation['taches'];
+    parcelles: Simulation['parcelles'];
+    fruitiers: Simulation['fruitiers'];
+    marques: Simulation['marques'];
+    chantiers: Simulation['chantiers'];
   };
   /** Heure 0..24, jours écoulés avec fraction, climat du moment. */
   heure: number;
@@ -78,7 +79,11 @@ export function situer(m: Monde, minutes: number): void {
 }
 /** L'état tel qu'il est à cet instant du calcul, gens compris : pour les règles du modèle qui regardent où ils sont. */
 export const vue = (m: Monde): EtatJeu => ({ ...m.etat, simulation: m.sim as Simulation });
-const memes = (a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((v, i) => v === b[i]);
+function memes(a: readonly unknown[], b: readonly unknown[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
 /** Referme le plan de travail : l'état qui en sort, avec les anciennes listes là où rien n'a bougé. */
 export function fermer(m: Monde): EtatJeu {
   const avant = m.origine;
@@ -100,13 +105,66 @@ export function publier(m: Monde): void {
 export const grille = (m: Monde): Grille => grilleDe(m.etat, m.labours);
 export const nouvelId = (m: Monde, genre: string): string => `${genre}-${++m.sim.numero}`;
 
-export function remplacer<T extends { id: string }>(liste: T[], x: T): void {
-  const i = liste.findIndex((y) => y.id === x.id);
-  if (i >= 0) liste[i] = x;
+// ───────────── Les listes, et ce qu'on en retient ─────────────
+
+/**
+ * Les listes du plan de travail changent sur place. Chaque changement passe par une des quatre fonctions ci-dessous et compte un cran de plus :
+ * une même liste, au même cran, a donc exactement le même contenu, et ce qu'on en a tiré vaut toujours.
+ */
+const versions = new WeakMap<readonly unknown[], number>();
+export const version = (liste: readonly unknown[]): number => versions.get(liste) ?? 0;
+const changee = (liste: readonly unknown[]): void => void versions.set(liste, version(liste) + 1);
+export function mettre<T>(liste: readonly T[], i: number, x: T): void {
+  if (liste[i] === x) return;
+  (liste as T[])[i] = x;
+  changee(liste);
 }
-export function retirer<T extends { id: string }>(liste: T[], id: string): void {
-  const i = liste.findIndex((y) => y.id === id);
-  if (i >= 0) liste.splice(i, 1);
+export function ajouterA<T>(liste: readonly T[], x: T): void {
+  (liste as T[]).push(x);
+  changee(liste);
+}
+const rangs = new Map<string, number>();
+/** Le rang de cet identifiant dans la liste, −1 s'il n'y est pas. On regarde d'abord là où il était la dernière fois : les listes bougent peu. */
+export function rangDe(liste: readonly { id: string }[], id: string): number {
+  const la = rangs.get(id);
+  if (la !== undefined && liste[la]?.id === id) return la;
+  for (let i = 0; i < liste.length; i++) if (liste[i]!.id === id) {
+    if (rangs.size > 50000) rangs.clear();
+    rangs.set(id, i);
+    return i;
+  }
+  return -1;
+}
+export function remplacer<T extends { id: string }>(liste: readonly T[], x: T): void {
+  const i = rangDe(liste, x.id);
+  if (i >= 0) mettre(liste, i, x);
+}
+export function retirer<T extends { id: string }>(liste: readonly T[], id: string): void {
+  const i = rangDe(liste, id);
+  if (i < 0) return;
+  (liste as T[]).splice(i, 1);
+  changee(liste);
+}
+/** Enlève tout ce qui suit les `n` premiers. */
+export function raccourcir(liste: readonly unknown[], n: number): void {
+  if (liste.length <= n) return;
+  (liste as unknown[]).length = n;
+  changee(liste);
+}
+
+/**
+ * Retient le dernier résultat d'un calcul tant que rien de ce qu'il a lu (`de`) n'a changé : des références, car tout l'état est immuable, et
+ * des nombres. Pour une liste du plan de travail, donner la liste ET sa `version`. Le calcul ne doit rien changer, ni lire autre chose que `de`.
+ */
+export function memoire<R>(): (de: readonly unknown[], calcul: () => R) => R {
+  let vu: readonly unknown[] | null = null;
+  let r: R;
+  return (de, calcul) => {
+    if (vu && memes(vu, de)) return r;
+    const neuf = calcul();
+    [vu, r] = [de, neuf];
+    return neuf;
+  };
 }
 
 // ───────────── Quantités ─────────────

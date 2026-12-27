@@ -12,7 +12,7 @@ import type { Etal, Fait, MeubleEtal, MeubleRange, Personne } from './contrat';
 import { MARCHAND, MOBILIER } from './donnees/commerce';
 import { RANGEMENTS_MINERAUX } from './donnees/fours';
 import { ID_JOUEUR } from './donnees/depart';
-import { type Monde, nouvelId, publier, remplacer, retirer, vue } from './monde';
+import { type Monde, nouvelId, publier, remplacer, retirer, vue, ajouterA } from './monde';
 import { entend } from './ordres';
 import { estOffert } from './richesse';
 import { minerauxRanges } from './stocks';
@@ -138,7 +138,7 @@ export function accorderRanges(m: Monde): void {
     }
     const h = m.etat.maisons.find((x) => x.id === r.maisonId);
     const ou = h?.pieces.length ? poseDansMaison(h) : p;
-    m.sim.chantiers.push({ ...nouveauChantier(r.id, 'meuble', 'pose', ou), type: r.type });
+    ajouterA(m.sim.chantiers, { ...nouveauChantier(r.id, 'meuble', 'pose', ou), type: r.type });
   }
 }
 /** Où l'on prend un meuble rangé : au milieu de sa première pièce. */

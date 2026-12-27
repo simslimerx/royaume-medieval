@@ -15,7 +15,7 @@ import { BARRES, CAISSE_A_BARRES, RANGEMENTS_MINERAUX } from './donnees/fours';
 import { AVEC_ARTICLE, FRAGILES, NOURRITURE, POIDS, RESERVES_ARTICLE, SAC } from './donnees/ressources';
 import { CHARGES_PAR_TAS, PERTE_AU_SOL, TAS } from './donnees/travaux';
 import { placeDuTas, surUnOuvrage } from './tas';
-import { type Monde, RIEN, changer, entrees, estVide, grille, nouvelId, noter, quantite, remplacer, retirer, total } from './monde';
+import { type Monde, RIEN, changer, entrees, estVide, grille, nouvelId, noter, quantite, rangDe, remplacer, retirer, total, ajouterA } from './monde';
 
 /** Les stocks : réserves posées, bois près du feu, tas à terre. */
 
@@ -85,7 +85,7 @@ export function accorderStocks(m: Monde): void {
   }
   if (m.sim.stocks.filter((s) => s.genre !== 'sol').length === c.size) return;
   const la = new Set(m.sim.stocks.map((s) => s.id));
-  for (const k of c.values()) if (!la.has(k.id)) m.sim.stocks.push({ id: k.id, genre: k.genre, objetId: k.objetId, x: k.x, y: k.y, contenu: {} });
+  for (const k of c.values()) if (!la.has(k.id)) ajouterA(m.sim.stocks, { id: k.id, genre: k.genre, objetId: k.objetId, x: k.x, y: k.y, contenu: {} });
 }
 
 /** Unités de cette ressource qui tiennent encore sur un tas. */
@@ -111,7 +111,7 @@ export function poserASol(m: Monde, r: IdRessource, q: number, x: number, y: num
     const la = ouvert ?? (ou ? null : tas[0]!.s);
     const n = la ? (ouvert ? tenir(reste, placeSurTas(la, r)) : reste) : tenir(reste, (CHARGES_PAR_TAS * CAPACITE_PORTAGE) / poidsDe(r));
     if (la) remplacer(m.sim.stocks, { ...la, contenu: changer(la.contenu, r, n) });
-    else m.sim.stocks.push({ id: nouvelId(m, 'sol'), genre: 'sol', x: ou!.x, y: ou!.y, contenu: changer({}, r, n), ...(etage !== undefined && { etage }) });
+    else ajouterA(m.sim.stocks, { id: nouvelId(m, 'sol'), genre: 'sol', x: ou!.x, y: ou!.y, contenu: changer({}, r, n), ...(etage !== undefined && { etage }) });
     reste -= n;
   }
 }
@@ -131,7 +131,7 @@ function placeDeTas(m: Monde, x: number, y: number, etage?: number): { x: number
   }
   return chemin;
 }
-export const stockDe = (m: Pick<Monde, 'sim'>, id: string | undefined): Stock | undefined => m.sim.stocks.find((s) => s.id === id);
+export const stockDe = (m: Pick<Monde, 'sim'>, id: string | undefined): Stock | undefined => (id === undefined ? undefined : m.sim.stocks[rangDe(m.sim.stocks, id)]);
 
 export function prendre(m: Monde, s: Stock, r: IdRessource, q: number): void {
   const contenu = changer(s.contenu, r, -q);

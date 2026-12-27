@@ -16,7 +16,7 @@ import { COLLETS, PECHE } from '../../src/simulation/donnees/peche';
 import { accueillir, embaucher, joursAvantDepart, phrasePlainte, tenirLesContrats } from '../../src/simulation/embauche';
 import { nouvellePersonne } from '../../src/simulation/gens';
 import { aideDuMetier, allureFerree, chargesEnPlus, dureeDOutil, entrainDeFete, forceDe, gardeAuSel, gorgeesDOutre, metiersUtiles, minuteDesMetiers, noterOuvrage, specialiteDe, tenirMetiers } from '../../src/simulation/metiers';
-import { type Monde, fermer, ouvrir, situer } from '../../src/simulation/monde';
+import { type Monde, ajouterA, fermer, mettre, ouvrir, raccourcir, situer } from '../../src/simulation/monde';
 import { type Travail, ouvrer, travailDe } from '../../src/simulation/travaux';
 import { tracerPiece } from '../modele/outils';
 import { accueillant, avec, brancher, depart, jours, nouvelle, ok, phrases, pret, rect, refus } from './joueur';
@@ -63,7 +63,7 @@ function monde(e: EtatJeu, heure = 12): Monde {
 const travail = (cle: string, genre: Travail['genre'], plus: Partial<Travail> = {}): Travail => ({ cle, genre, priorite: 2, x: 0, y: 0, portee: 1, heures: 10, fait: 0, ensemble: 1, ...plus });
 /** Un chantier de ce type, tout juste ouvert. */
 function chantier(m: Monde, type: string, etape: 'ouvrage' | 'toit' | 'fondations' = 'ouvrage'): string {
-  m.sim.chantiers.push({ id: 'essai', genre: etape === 'ouvrage' ? 'exterieur' : 'maison', etape, fait: 0, total: 10, apporte: {}, priorite: 2, x: 0, y: 0, soin: 0, heures: 0, type } as unknown as Monde['sim']['chantiers'][number]);
+  ajouterA(m.sim.chantiers, { id: 'essai', genre: etape === 'ouvrage' ? 'exterieur' : 'maison', etape, fait: 0, total: 10, apporte: {}, priorite: 2, x: 0, y: 0, soin: 0, heures: 0, type } as unknown as Monde['sim']['chantiers'][number]);
   return 'c:essai';
 }
 /** Une minute d'ouvrage, comme la fait `travailler` : l'aide, l'ouvrage, puis les comptes. */
@@ -72,7 +72,7 @@ function minute(m: Monde, id: string, cle: string, heures = 1 / 60): void {
   const t = travailDe(m, cle)!;
   ouvrer(m, t, heures * aideDuMetier(m, p, t), 1);
   const i = m.sim.personnes.findIndex((x) => x.id === id);
-  m.sim.personnes[i] = noterOuvrage(m, m.sim.personnes[i]!, t);
+  mettre(m.sim.personnes, i, noterOuvrage(m, m.sim.personnes[i]!, t));
 }
 const recolte = (m: Monde, r: IdRessource): number => m.sim.bilan.recolte[r] ?? 0;
 
@@ -184,7 +184,7 @@ describe('ce que chacun change', () => {
         minuteDesMetiers(m);
         const p = m.sim.personnes.at(-1)!;
         reste = p.activite.reste!;
-        m.sim.personnes[m.sim.personnes.length - 1] = { ...p, activite: { ...p.activite, reste: reste - 1 / 60 } };
+        mettre(m.sim.personnes, m.sim.personnes.length - 1, { ...p, activite: { ...p.activite, reste: reste - 1 / 60 } });
       }
       return n;
     };
@@ -353,7 +353,7 @@ describe('le cuisinier', () => {
   it('engagé ou devenu cuisinier, il se met au fourneau ; il réussit mieux qu’un autre et tire plus de rations', () => {
     const m = monde(allume(pays({})));
     const venu: Personne = { ...nouvellePersonne({ id: 'josse', nom: 'Josse', statut: 'libre', vocation: 'cuisinier', metiers: { cuisinier: 1.05 }, x: 0, y: 0 }), venue: { etape: 'attendre', sortie: { x: 0, y: 0 }, depuis: 0 } };
-    m.sim.personnes.push(venu);
+    ajouterA(m.sim.personnes, venu);
     expect(embaucher(m, venu, 0)).toBeNull();
     expect(m.sim.cuisine!.cuisiniers).toEqual({ josse: 1.05 });
     const e = ok(S.changerMetier(allume(pays({})), AUBIN, 'cuisinier')).etat;
@@ -403,7 +403,7 @@ function venus(e: EtatJeu, n: number, on = true): IdMetier[] {
     expect(p.venue, `journalier ${i}`).toBeDefined();
     expect(p.metiers[p.vocation]).toBeGreaterThanOrEqual(1);
     res.push(p.vocation);
-    m.sim.personnes.pop();
+    raccourcir(m.sim.personnes, m.sim.personnes.length - 1);
   }
   return res;
 }
@@ -454,7 +454,7 @@ it('on parle d’une fileuse au féminin, d’un homme au masculin', () => {
       m.sim.pieces = 0;
       const las = { ...p, contrat: { ...p.contrat!, salaire: 5, payeJusqua: 0, abrite: m.sim.pas, plainte: { raison: 'impaye' as const, depuis: 0 } } };
       expect(joursAvantDepart(m, las)).toBe(0);
-      m.sim.personnes[m.sim.personnes.length - 1] = las;
+      mettre(m.sim.personnes, m.sim.personnes.length - 1, las);
       tenirLesContrats(m);
       return m.sim.personnes.at(-1)!.venue!.motif!;
     })()];

@@ -12,7 +12,7 @@ import { TRAVAUX } from './donnees/travaux';
 import { VOIX } from './donnees/vocations';
 import { allerAEtage, etageVise } from './etages';
 import { grilleDe, voieLibre } from './grille';
-import { type Monde, RIEN, quantite } from './monde';
+import { type Monde, RIEN, quantite, raccourcir } from './monde';
 import { phraseSansPlace, placePour, stockDe } from './stocks';
 import { type Designation, ajouterTache, preparer } from './designation';
 import { type Travail, choisirTravail, estInaccessible, estTransport, horsSaison, lePlusUtile, outilDe, raisonBlocage, repondA, reservePour, tousLesTravaux, travailDe, TOUT_RANGER, tasARanger } from './travaux';
@@ -157,7 +157,7 @@ export function travailAffiche(m: Monde, p: Personne): Travail | null {
     // On regarde seulement s'il y a à faire : rien n'est désigné avant qu'il ait lu la feuille.
     const n = m.sim.taches.length;
     const t = travailDAvis(m, p, a);
-    if (m.sim.taches.length > n) m.sim.taches.pop();
+    raccourcir(m.sim.taches, n);
     if (t) return lecture(m, a.id);
   }
   return null;
@@ -182,7 +182,7 @@ function choisirDansLaZone(m: Monde, p: Personne, c: Consigne): Travail | null {
     const cle = `t:${ajouterTache(m, n, 2)}`;
     const t = travailDe(m, cle)!;
     if (!estInaccessible(m, cle) && !raisonBlocage(m, t, p.id)) return t;
-    m.sim.taches.pop();
+    raccourcir(m.sim.taches, m.sim.taches.length - 1);
   }
   return null;
 }
