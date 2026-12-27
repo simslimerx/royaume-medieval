@@ -6,6 +6,7 @@ import { hacher } from '../rendu/alea';
 import type { Contenu, Etal, MeubleEtal, Personne } from './contrat';
 import { meublesDuMarchand } from './mobilier';
 import { outilsAVendre, vendreOutils } from './outils';
+import { champDans } from './champs';
 import { manqueEnTout } from './chantiers';
 import { ATTENDUES, COFFRE, COFFRE_ATTENDU, COFFRE_METAL, COFFRE_RARE, HALTE, MARCHAND } from './donnees/commerce';
 import { ID_JOUEUR } from './donnees/depart';
@@ -115,7 +116,7 @@ function placeOuverte(m: Monde, c: Vec, reduite = false): boolean {
     // `maisonsAutour` rend parfois toute la liste : on mesure. Dedans, ou à moins d'un demi-mètre d'un mur, même encore en projet.
     if (!coutEn(g, p) || coince(g, p, 0.2) || maisons.some((h) => contient(h, p) || h.some((a, i) => projeter(p, a, h[(i + 1) % h.length]!).d < 0.5))) return false;
   }
-  return !m.sim.parcelles.some((q) => q.cases.some((a) => a.x + 1 > boite.x0 && a.x < boite.x1 && a.y + 1 > boite.y0 && a.y < boite.y1));
+  return !m.sim.parcelles.some((q) => champDans(q, boite));
 }
 /** La place libre la plus proche de ce point ; null s'il n'y en a pas à portée. Le marchand s'y tient au milieu d'une case. */
 export function trouverHalte(m: Monde, o: Vec): { halte: Vec; reduite?: true } | null {

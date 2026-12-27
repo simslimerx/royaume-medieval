@@ -496,8 +496,10 @@ export class Recolte {
       return p ? [rond(p.x, p.y, 0.6)] : [];
     }
     if (parcelleId !== null) {
-      const cases = etat.simulation?.parcelles.find((x) => x.id === parcelleId)?.cases ?? [];
-      if (!cases.length) return [];
+      const champ = etat.simulation?.parcelles.find((x) => x.id === parcelleId);
+      const cases = champ?.cases ?? [];
+      // Un potager n'a pas de cases : c'est l'objet posé qu'on entoure.
+      if (!cases.length) return champ?.exterieurId === undefined ? [] : [contourCible(etat, { genre: 'exterieur', exterieurId: champ.exterieurId })?.points ?? []].filter((k) => k.length);
       const [x0, y0] = [Math.min(...cases.map((k) => k.x)), Math.min(...cases.map((k) => k.y))];
       const [x1, y1] = [Math.max(...cases.map((k) => k.x)) + 1, Math.max(...cases.map((k) => k.y)) + 1];
       return [[{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }]];

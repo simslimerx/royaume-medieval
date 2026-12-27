@@ -12,6 +12,7 @@ import { estDebout, estFait } from './bati';
 import { estCreusee } from './terre';
 import type { Vec } from '../rendu/contrat';
 import type { GenreTravail, IdCulture, OrigineFriche, Parcelle } from './contrat';
+import type { Boite } from '../rendu/formes';
 import { ALTERNANCE, TOUTES_CULTURES as CULTURES } from './donnees/cultures';
 import { assoiffer, faitSec, vitesseAssoiffee } from './eau';
 import { entrer } from './garde-manger';
@@ -207,6 +208,11 @@ function couverte(etat: EtatJeu, c: Vec): boolean {
   const ici = pieceSous(etat, p);
   if (ici && lieuSous(etat, p) === 'dedans' && estDebout(etat, ici.maison)) return true;
   return objetsAutour(etat, { x0: c.x, y0: c.y, x1: c.x + 1, y1: c.y + 1 }).some((e) => e.type !== EPOUVANTAIL.type && Math.hypot(e.x - p.x, e.y - p.y) < rayonGenant(e) && estFait(etat, e.id));
+}
+/** Ce champ touche-t-il ce rectangle ? Un potager n'a pas de cases : il compte par le carré de sa surface, autour de son milieu. */
+export function champDans(p: Pick<Parcelle, 'cases' | 'x' | 'y' | 'surface'>, b: Boite): boolean {
+  const c = Math.sqrt(p.surface) / 2;
+  return p.cases.length ? p.cases.some((a) => a.x + 1 > b.x0 && a.x < b.x1 && a.y + 1 > b.y0 && a.y < b.y1) : p.x + c > b.x0 && p.x - c < b.x1 && p.y + c > b.y0 && p.y - c < b.y1;
 }
 /** On travaille rang par rang, en revenant sur ses pas : un aller, un retour. */
 export function enRangs(cases: readonly Vec[]): Vec[] {

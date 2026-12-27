@@ -51,3 +51,5 @@ export const ROLES_CHAMP = {
   recolter: [{ decalage: 0, geste: 'faucher' }, { decalage: -0.06, geste: 'botteler' }, { decalage: 0.5, geste: 'faucher' }, { decalage: 0.44, geste: 'botteler' }],
   desherber: [{ decalage: 0, geste: 'cueillir' }, { decalage: 0.5, geste: 'cueillir' }],
 } as const;
+/** La planche d'un potager posé, en parts de son rayon (celle du dessin, `rendu/exterieur/potager.ts`), et le pas de côté de qui la travaille du bord (m). */
+export const PLANCHE = { long: 1.664, large: 1.109, bord: 0.4 };

@@ -3,7 +3,8 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import { contient } from '../../src/modele/geometrie';
 import * as S from '../../src/simulation';
-import { avec, brancher, depart, ok, rect } from './joueur';
+import { champDans } from '../../src/simulation/champs';
+import { avec, brancher, depart, ok, pret, rect } from './joueur';
 import { tracerPiece } from '../modele/outils';
 import { verifierComptes } from './verifier';
 import { POSES } from '../../src/rendu/personnages/poses';
@@ -202,6 +203,88 @@ describe('aux champs et au bois', () => {
     }
     expect(gestes).toContain('becher+rateler');
     expect(pres / n).toBeLessThan(0.05);
+  });
+});
+
+/** Un potager posé et fini, sans maison ni champ, et tant de personnes. Lui n'a pas de cases : il se travaille du bord. */
+function auPotager(n: number, o: { angle?: number; mur?: boolean } = {}): EtatJeu {
+  const { e: e0, d } = avec(1);
+  let e = ok(M.poserExterieur(e0, { type: 'potager', point: { x: d.x + 8.5, y: d.y + 12.5 } })).etat;
+  if (o.angle) e = { ...e, exterieurs: e.exterieurs.map((x) => (x.type === 'potager' ? { ...x, angle: o.angle! } : x)) };
+  if (o.mur) e = ok(tracerPiece(e, { x: d.x + 6, y: d.y + 14 }, { x: d.x + 11, y: d.y + 18 }, { mur: 'bois', toit: 'chaume', sol: 'terre_battue' })).etat;
+  return equipe(pret(e), n);
+}
+const TRAVAUX_POTAGER = ['becher', 'semer', 'desherber', 'recolter'];
+
+describe('au potager', () => {
+  for (const n of [2, 3, 4, 5]) it(`à ${n}, il se bêche et se sème sans panne, chacun à sa place`, { timeout: 60_000 }, () => {
+    let e = auPotager(n);
+    const p = e.exterieurs.find((x) => x.type === 'potager')!;
+    let [ensemble, serres, loin] = [0, 0, 0];
+    const gestes = new Set<string>();
+    for (let i = 0; i < 60 * 24 * 3; i++) {
+      e = S.avancer(e, 1 / 60);
+      const l = S.gens(e).filter((g) => TRAVAUX_POTAGER.includes(g.travail ?? '') && g.poste);
+      for (const g of l) if (Math.hypot(g.x - p.x, g.y - p.y) > 3.5) loin++;
+      if (l.length < 2) continue;
+      ensemble++;
+      for (const g of l) gestes.add(g.poste!.geste);
+      if (l.some((a, j) => l.some((b, k) => k > j && Math.hypot(a.x - b.x, a.y - b.y) < 0.6))) serres++;
+    }
+    expect(ensemble).toBeGreaterThan(20);
+    expect([...gestes]).toEqual(expect.arrayContaining(['becher', 'rateler', 'semer']));
+    expect(serres / ensemble).toBeLessThan(0.05);
+    expect(loin).toBe(0);
+    expect(S.champs(e)[0]!.phase).toBe('pousse');
+    verifierComptes(e);
+  });
+
+  it('tourné, contre un mur de maison : personne n’entre dans la maison pour le travailler', { timeout: 60_000 }, () => {
+    let e = auPotager(4, { angle: 0.4, mur: true });
+    let vus = 0;
+    for (let i = 0; i < 60 * 24 * 2; i++) {
+      e = S.avancer(e, 1 / 60);
+      for (const g of S.gens(e)) if (g.travail && TRAVAUX_POTAGER.includes(g.travail) && g.poste) { vus++; expect(g.lieu).toBe('dehors'); }
+    }
+    expect(vus).toBeGreaterThan(20);
+    expect(S.champs(e)[0]!.phase).toBe('pousse');
+  });
+
+  it('à deux, de la terre nue à la récolte', { timeout: 120_000 }, () => {
+    let e = auPotager(2);
+    const phases = new Set<string>();
+    for (let i = 0; i < 24 * 60 && !e.simulation!.bilan.recolte.legumes; i++) {
+      e = S.avancer(e, 1);
+      phases.add(S.champs(e)[0]!.phase);
+    }
+    expect([...phases]).toEqual(expect.arrayContaining(['bechee', 'pousse', 'mure']));
+    expect(e.simulation!.bilan.recolte.legumes).toBeGreaterThan(0);
+    verifierComptes(e);
+  });
+
+  it('sans cases, il tient quand même sa place : ni caravane, ni marchand, ni puits dessus', () => {
+    const p = S.avancer(auPotager(1), 1 / 60).simulation!.parcelles[0]!;
+    const carre = (x: number, y: number) => ({ x0: x - 1, y0: y - 1, x1: x + 1, y1: y + 1 });
+    expect(p.cases).toEqual([]);
+    expect(champDans(p, carre(p.x + 2, p.y))).toBe(true);
+    expect(champDans(p, carre(p.x + 4, p.y))).toBe(false);
+  });
+
+  it('une partie enregistrée au moment de la panne se rouvre et continue', () => {
+    // L'instant d'avant la panne : l'un travaille au potager, l'autre y va. C'est ce que gardait l'enregistrement.
+    let e = auPotager(2);
+    const [a, b] = e.simulation!.personnes as [S.Personne, S.Personne];
+    e = S.avancer(e, 1 / 60);
+    const cle = `p:${S.champs(e)[0]!.id}`;
+    const p = e.exterieurs.find((x) => x.type === 'potager')!;
+    const la = (q: S.Personne, dx: number, etape: 'faire' | 'aller', role: string): S.Personne => ({ ...q, x: p.x + dx, y: p.y, chemin: [], activite: { genre: 'travailler', etape, cle }, poste: { cle: `${cle}/becher`, role } });
+    for (const etape of ['aller', 'faire'] as const) {
+      let r = relue({ ...e, simulation: { ...e.simulation!, personnes: [la(a, 1, 'faire', '0'), la(b, -1, etape, '1')] } });
+      expect(r.simulation!.parcelles[0]!.cases).toEqual([]);
+      expect(S.gens(r)).toHaveLength(2);
+      r = S.avancer(r, 48);
+      expect(S.champs(r)[0]!.phase).toBe('pousse');
+    }
   });
 });
 

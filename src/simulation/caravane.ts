@@ -4,6 +4,7 @@ import { contient } from '../modele/geometrie';
 import { maisonsAutour } from '../modele/index-spatial';
 import type { Vec } from '../rendu/contrat';
 import { batiMaisonDe, estCouverte, estFait } from './bati';
+import { champDans } from './champs';
 import { planDe } from './chantiers';
 import type { Caravane, MaisonMontee, Pieces } from './contrat';
 import { CARAVANE, EMPRISE, LOT, PIECES } from './donnees/caravane';
@@ -122,7 +123,7 @@ function placeLibre(etat: EtatJeu, c: Vec, aMoi: boolean): boolean {
   const { x0, y0, x1, y1 } = EMPRISE.caravane;
   const b = { x0: c.x + x0, y0: c.y + y0, x1: c.x + x1, y1: c.y + y1 };
   if (maisonsAutour(etat, b, 0.3).some((h) => contoursMonde(h).some((k) => k.some((p) => p.x > b.x0 && p.x < b.x1 && p.y > b.y0 && p.y < b.y1) || [0, 0.25, 0.5, 0.75, 1].some((u) => [0, 0.25, 0.5, 0.75, 1].some((v) => contient(k, { x: b.x0 + (b.x1 - b.x0) * u, y: b.y0 + (b.y1 - b.y0) * v })))))) return false;
-  if ((etat.simulation?.parcelles ?? []).some((q) => q.cases.some((a) => a.x + 1 > b.x0 && a.x < b.x1 && a.y + 1 > b.y0 && a.y < b.y1))) return false;
+  if ((etat.simulation?.parcelles ?? []).some((q) => champDans(q, b))) return false;
   const g = grilleDe(etat);
   for (let k = 0; k <= 8; k++) for (let l = 0; l <= 8; l++) {
     const p = { x: b.x0 + ((x1 - x0) * k) / 8, y: b.y0 + ((y1 - y0) * l) / 8 };

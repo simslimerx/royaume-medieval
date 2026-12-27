@@ -4,6 +4,7 @@ import type { EtatJeu } from '../jeu/contrat';
 import { type PlanMaison, contoursMonde } from '../modele';
 import { centreDeGravite, contient, versMonde } from '../modele/geometrie';
 import { placerOuvertures, segmentsMur } from '../modele/plan';
+import { rayonTotal } from '../modele/regles';
 import { aire } from '../rendu/formes';
 import type { Vec } from '../rendu/contrat';
 // La géométrie du toit seulement : la simulation ne dessine rien.
@@ -12,9 +13,9 @@ import type { Pose as PoseDessin } from '../rendu/personnages/poses';
 import type { Objet } from '../rendu/personnages/roles';
 import { EMPRISE } from './donnees/caravane';
 import { tourDe } from './chantiers';
-import type { Chantier, Perche, Personne, PosteTenu } from './contrat';
-import { A_L_ETROIT, ECHAFAUDAGE, ECHELLE, GESTES_REPLI, type Geste, MONTEE, PAS_TOIT, ROLES_CHAMP, ROLES_MAISON, type RoleChantier, TOUR_PASSEUR } from './donnees/postes';
-import { type Grille, caseLibre, coutEn, grilleDe, pointCase } from './grille';
+import type { Chantier, Parcelle, Perche, Personne, PosteTenu } from './contrat';
+import { A_L_ETROIT, ECHAFAUDAGE, ECHELLE, GESTES_REPLI, type Geste, MONTEE, PAS_TOIT, PLANCHE, ROLES_CHAMP, ROLES_MAISON, type RoleChantier, TOUR_PASSEUR } from './donnees/postes';
+import { type Grille, caseLibre, coutEn, grilleDe, pointCase, voieLibre } from './grille';
 import { type Monde, grille } from './monde';
 import { besoinDe } from './chantiers';
 import { ABATTAGE } from './donnees/travaux';
@@ -413,6 +414,19 @@ export function posteAuChantier(m: Pick<Monde, 'sim' | 'etat'>, p: Personne, cle
 /** Le passeur est-il en haut en ce moment ? */
 export const passeurEnHaut = (pas: number): boolean => Math.floor(pas / TOUR_PASSEUR) % 2 === 0;
 
+/**
+ * Où se met le n-ième autour d'un potager : il n'a pas de cases, on le travaille du bord. Les deux premiers se font face de part et d'autre
+ * de la planche, les deux suivants ouvrent l'autre moitié ; chacun longe la sienne à mesure que l'ouvrage avance. Null : rien où se mettre là
+ * (un mur, une clôture, l'eau), il reste près de la planche.
+ */
+function bordDuPotager(m: Pick<Monde, 'etat'>, g: Grille, p: Parcelle, rang: number, part: number): Vec | null {
+  const e = m.etat.exterieurs.find((x) => x.id === p.exterieurId);
+  const r = e ? rayonTotal(e) : Math.sqrt(p.surface / (PLANCHE.long * PLANCHE.large));
+  const [u, v] = [((((rang >> 1) % 2) + part) / 2 - 0.5) * r * PLANCHE.long, (rang % 2 ? -1 : 1) * ((r * PLANCHE.large) / 2 + PLANCHE.bord)];
+  const [c, s] = [Math.cos(e?.angle ?? 0), Math.sin(e?.angle ?? 0)];
+  const q = { x: p.x + u * c - v * s, y: p.y + u * s + v * c };
+  return coutEn(g, q) > 0 && voieLibre(g, p, q) ? q : null;
+}
 /** À plusieurs dans un champ ou autour d'un arbre : le rang de chacun, où il se met, et son geste. Null : rien de particulier. */
 export function posteEnEquipe(m: Pick<Monde, 'sim' | 'etat' | 'labours'>, p: Personne, t: Pick<Travail, 'cle' | 'genre' | 'x' | 'y' | 'portee' | 'heures' | 'fait'>, prendre = true): { poste: PosteTenu; geste?: Geste; but?: Vec & { portee: number } } | null {
   if (t.cle[0] !== 'p' && !(t.cle[0] === 't' && t.genre === 'abattre')) return null;
@@ -442,6 +456,10 @@ export function posteEnEquipe(m: Pick<Monde, 'sim' | 'etat' | 'labours'>, p: Per
   const role = champ && auChamp(t.genre, rang);
   if (!champ || !role) return { poste };
   const n = champ.cases.length;
+  if (!n) {
+    const q = bordDuPotager(m, g, champ, rang, part);
+    return { poste, geste: role.geste, ...(q && { but: { ...q, portee: 0.8 } }) };
+  }
   const saut = Math.sign(role.decalage) * Math.max(rang ? 3 : 0, Math.abs(role.decalage) * n);
   const k = champ.cases[(((Math.floor(part * n + saut) % n) + n) % n)]!;
   const q = pointCase(g, k.x, k.y);

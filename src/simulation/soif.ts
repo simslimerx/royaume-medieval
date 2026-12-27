@@ -8,6 +8,7 @@ import { quantiteEnClair } from '../economie';
 import type { Alerte } from './alertes';
 import { estCouverte, estFait } from './bati';
 import { LIBRE_CARAVANE } from './caravane';
+import { champDans } from './champs';
 import type { But } from './chemin';
 import { manqueEnTout, manquePour, materiauxAttendus } from './chantiers';
 import type { Activite, Besoins, Chantier, Contenu, Ordre, Personne, Priorite } from './contrat';
@@ -503,7 +504,7 @@ function poserLePuits(recu: EtatJeu, chez: Vec): EtatJeu | null {
     // Ni sur un chemin peint, ni sur le pas d'une porte, ni là où l'on dépose les matériaux d'un chantier, ni dans un champ.
     if ([[0, 0], [0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]].some(([dx, dy]) => solPeintEn(recu, { x: point.x + dx!, y: point.y + dy! }) !== null)) continue;
     if (recu.maisons.some((h) => contoursMonde(h).some((c) => distancePolygone(c, point) < PUITS.mur)) || recu.simulation!.chantiers.some((c) => loinDe(c, point) < PUITS.mur)) continue;
-    if (recu.simulation!.parcelles.some((q) => q.cases.some((c) => Math.abs(c.x + 0.5 - point.x) < 1.5 && Math.abs(c.y + 0.5 - point.y) < 1.5))) continue;
+    if (recu.simulation!.parcelles.some((q) => champDans(q, { x0: point.x - 1, y0: point.y - 1, x1: point.x + 1, y1: point.y + 1 }))) continue;
     const e = poserExterieur(recu, { type: PUITS.type, point });
     if (e.ok) return e.etat;
   }
