@@ -47,6 +47,9 @@ export const ATTELAGE = {
   /** Il vaut la peine de seller pour un trajet de tant de mètres ; le cheval est alors à tant de mètres au plus. */
   trajet: 60,
   montoir: 15,
+  /** À partir de ce trajet à pied (m), il ne laisse plus son cheval au premier bois : il le mène à la longe, et remonte s'il voit `clair` mètres dégagés. */
+  longue: 250,
+  clair: 25,
   /** Heures de bêchage restantes à partir desquelles on sort l'araire. */
   labour: 2,
 };

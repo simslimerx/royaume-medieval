@@ -89,9 +89,12 @@ export const SEUILS = {
 
 /**
  * En route vers un endroit lointain que le joueur a donné. `pres` : détour au plus (m) pour un lit, un feu ou une réserve ; `faim` : sans vivres
- * sur lui, à partir d'où il songe à rentrer manger ; `jour` : mètres faits en un jour, pour compter les vivres ; `avance` : jours de vivres en plus.
+ * sur lui, à partir d'où il songe à rentrer manger ; `jour` : mètres faits en un jour, à vol d'oiseau, pour compter les vivres ; `avance` : jours de vivres en plus, sur place ;
+ * `marge` : jours de vivres qui lui restent quand il songe à rentrer.
+ * `long` : à partir d'où il prend des vivres avant de partir, si une réserve est à moins de `pres` mètres ou de `detour` fois le trajet.
+ * `chez` : au-delà, hors de tout voyage, il est loin de chez lui. Il dort alors là où il est, et rentre pour manger ou se chauffer.
  */
-export const ROUTE = { pres: 60, faim: 0.6, jour: 350, avance: 1 };
+export const ROUTE = { pres: 60, chez: 200, faim: 0.6, jour: 280, avance: 1, marge: 0.5, long: 350, detour: 0.1 };
 
 /** Un besoin gêne à partir de `seuil` ; à 1, il ne reste que `reste` du rendement. */
 export const GENE: Readonly<Record<Besoin, { seuil: number; reste: number }>> = {

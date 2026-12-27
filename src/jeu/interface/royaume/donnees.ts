@@ -4,7 +4,7 @@ import { ficheExterieur } from '../../../donnees/exterieur';
 import { ficheMobilier } from '../../../donnees/mobilier';
 import { MEUBLES } from '../../../donnees/meubles';
 import { METIERS } from '../../../donnees/metiers';
-import { COFFRE_RARE } from '../../../simulation/donnees/commerce';
+import { ATTENDUES, COFFRE_RARE } from '../../../simulation/donnees/commerce';
 import { type IdRessource, RESSOURCES } from '../../../donnees/ressources';
 import { nombre, quantiteEnClair } from '../../../economie';
 import { estHalle, jourDe } from '../../../modele';
@@ -236,7 +236,7 @@ export function origineMinerale(id: IdRessource): string | undefined {
   if (filon) return [`Mine, ${filon.des === -1 ? 'dès le premier étage' : `dès l’étage −${-filon.des}`}`, !BRUT_SANS_MINEUR.has(id) && 'Mineur'].filter(Boolean).join(' · ');
   const pierre = Object.entries(PIERRES).find(([x]) => x === id)?.[1];
   if (pierre) return `${RESSOURCES[pierre.brute].nom}, à dégrossir · ${majuscule(METIERS[METIERS_PIERRES[0]!].nom)}`;
-  if (COFFRE_RARE.some(([r]) => r === id)) return 'Acheté au marchand ambulant';
+  if (ATTENDUES.has(id) || COFFRE_RARE.some(([r]) => r === id)) return 'Acheté au marchand ambulant';
   const recettes = Object.values(RECETTES_FOUR).filter((r) => r.produit.ressource === id);
   if (!recettes.length) return undefined;
   const minerai = (Object.keys(recettes[0]!.materiaux) as IdRessource[]).find((x) => MINERAUX_NEUFS.has(x));

@@ -111,6 +111,8 @@ export interface Ordre {
   embauche?: { salaire: number };
   /** `manger`, `dormir` : c'est commencé. */
   entame?: true;
+  /** Vers un ouvrage lointain : il est déjà passé prendre des vivres. */
+  vivres?: true;
 }
 
 /**
@@ -211,6 +213,8 @@ export interface Mene {
   /** Minutes qui restent pour monter en selle, ou pour mettre pied à terre (`descend`). */
   geste?: number;
   descend?: true;
+  /** En plein trajet à cheval, il traverse un bois ou un gué à pied, le cheval à la longe ; il remontera (`avec` : « bat »). */
+  longe?: true;
 }
 /** L'âne de la caravane, ou un cheval. */
 export interface Bete {
@@ -290,7 +294,11 @@ export interface Personne {
   /** Ce qu'il a vraiment marché dans la neige depuis `depart`, tant qu'il va vers `fin` : compté comme un passage quand il s'arrête ou change de but. */
   sillage?: { depart: Vec; points: readonly Vec[]; fin: Vec };
   /** L'endroit où le joueur l'envoyait quand un besoin l'a arrêté (au pas `depuis`) : il y repart ensuite de lui-même (`voyage.ts`). */
-  voyage?: { x: number; y: number; etage?: number; depuis: number; /** On a déjà dit, pour ce trajet, que la glace ne portait pas. */ dit?: true };
+  voyage?: { x: number; y: number; etage?: number; depuis: number; /** On a déjà dit, pour ce trajet, que la glace ne portait pas. */ dit?: true; /** Il passe d'abord prendre des vivres à la réserve. */ vivres?: true; /** Parti sans que son chemin soit trouvé : ce qui l'attend au bout reste à dire. */ neuf?: true };
+  /** Le cheval qui l'attend pendant qu'il mange, boit ou dort en chemin (`voyage.ts`). */
+  cheval?: string;
+  /** Il porte des vivres de route : loin de toute réserve, il les garde sur lui. */
+  vivres?: true;
   /** Son chemin enjambe une clôture basse, faute de mieux. */
   enjambe?: true;
   /** Ce qu'il fait parmi ceux du même ouvrage. */

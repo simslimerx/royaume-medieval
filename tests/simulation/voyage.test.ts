@@ -8,6 +8,9 @@ import type { Vec } from '../../src/rendu/contrat';
 import * as S from '../../src/simulation';
 import type { Contenu, Personne } from '../../src/simulation/contrat';
 import { nouvellePersonne } from '../../src/simulation/gens';
+import { ouvrir } from '../../src/simulation/monde';
+import { rationsDe } from '../../src/simulation/stocks';
+import { travailDe } from '../../src/simulation/travaux';
 import { climat, generateur as faux } from '../modele/fausse-carte';
 import { nouvelle, ok, pret, rallier } from './joueur';
 
@@ -201,5 +204,145 @@ describe('ordres lointains et sauvegarde', () => {
     const r = relue(changer(base, { voyage: { x: 'ici', y: 3 } as unknown as NonNullable<Personne['voyage']> }));
     expect(lui(r)).not.toHaveProperty('voyage');
     expect(r.simulation).toEqual(base.simulation);
+  });
+});
+
+describe('avant une longue route, il prend des vivres', () => {
+  const but = (): Vec => loin(sac, 450);
+  /** Près du sac, sans rien sur lui. */
+  const chezLui = (metres = 20, vivres?: Contenu): EtatJeu => {
+    const e = midi(besoins(surLaRoute(metres), { faim: 0.05 }));
+    return vivres ? { ...e, simulation: { ...e.simulation!, stocks: e.simulation!.stocks.map((s) => (s.id === (base.simulation!.stocks.find((x) => x.baluchon)!).id ? { ...s, contenu: vivres } : s)) } } : e;
+  };
+  const rations = (c: Contenu): number => rationsDe(c, false);
+  it('il passe à la réserve, le dit, emporte de quoi faire la route et part', () => {
+    const r = ok(S.allerA(chezLui(), but()));
+    expect(r).toMatchObject({ avis: 'Il prend des vivres pour la route, puis part.', atteint: true });
+    expect(S.voyageDuJoueur(r.etat)).toMatchObject({ ...but(), arret: 'il prend des vivres pour la route, puis part' });
+    expect(S.voyageDuJoueur(r.etat)).not.toHaveProperty('rentre');
+    const part = jusqua(r.etat, genre('se_deplacer'), 2);
+    expect(ecart(lui(part), sac)).toBeLessThan(3);
+    // L'aller, un jour sur place et le retour.
+    expect(rations(lui(part).porte)).toBeCloseTo((2 * 450) / 280 + 1, 0);
+    expect(lui(part).activite.lieu).toMatchObject(but());
+    expect(lui(part)).not.toHaveProperty('voyage');
+  });
+  it('il laisse leur part aux autres', () => {
+    const avec2 = avecAubin(chezLui(20, { pain: 4 }));
+    const part = jusqua(envoyer(avec2, but()), genre('se_deplacer'), 2);
+    expect(rations(lui(part).porte)).toBeCloseTo(1, 1);
+    expect(part.simulation!.stocks.find((s) => s.baluchon)!.contenu.pain).toBeCloseTo(2, 1);
+  });
+  it('rien à prendre, réserve trop loin, trajet court ou déjà pourvu : il part aussitôt', () => {
+    for (const [e, la] of [[chezLui(20, { bois: 5 }), but()], [chezLui(100), but()], [chezLui(), loin(sac, 200)], [changer(chezLui(), { porte: { pain: 10 } }), but()]] as const) expect(lui(envoyer(e, la)).activite.genre).toBe('se_deplacer');
+    // Au dixième du trajet, le détour vaut encore la peine.
+    const coin = { x: sac.x < 500 ? 980.5 : 20.5, y: sac.y < 500 ? 980.5 : 20.5 };
+    const e = changer(chezLui(), { x: sac.x, y: sac.y + (sac.y < 500 ? -62 : 62) });
+    expect(ecart(lui(e), coin)).toBeGreaterThan(630);
+    expect(lui(envoyer(e, coin)).activite.genre).toBe('manger');
+  });
+  it('fermée en allant aux vivres puis rouverte, la partie continue pareil ; arrêté là, il n’y va plus', () => {
+    const e = S.avancer(envoyer(chezLui(50), but()), 0.05);
+    expect(lui(e).voyage).toMatchObject({ vivres: true });
+    const r = relue(e);
+    expect(r.simulation).toEqual(e.simulation);
+    expect(lui(S.avancer(r, 3))).toEqual(lui(S.avancer(e, 3)));
+    const a = ok(S.arreterJoueur(e)).etat;
+    expect(S.voyageDuJoueur(a)).toBeNull();
+    expect(lui(a)).toMatchObject({ activite: { genre: 'oisif' }, porte: {} });
+  });
+  it('arrivé loin de tout, il garde ses vivres, en mange, et les range en rentrant', { timeout: 60_000 }, () => {
+    let e = changer(chezLui(200), { ...loin(sac, 400), porte: { pain: 8 }, vivres: true });
+    e = jusqua(envoyer(e, but()), (x) => !!lui(x).activite.halte, 12);
+    e = S.avancer(e, 3);
+    expect(rations(lui(e).porte)).toBeGreaterThan(2.5);
+    expect(e.simulation!.stocks.filter((s) => s.genre === 'sol' && s.contenu.pain && ecart(s, lui(e)) < 100)).toEqual([]);
+    e = jusqua(besoins(e, { faim: 0.5 }), genre('manger'), 1);
+    expect(lui(e).activite.de).toBeUndefined();
+    const chez = changer(e, { ...loin(sac, 10), activite: { genre: 'oisif', etape: 'faire' }, chemin: [] });
+    const range = S.avancer(chez, 2);
+    expect(lui(range).porte).toEqual({});
+    expect(lui(range)).not.toHaveProperty('vivres');
+  });
+  it('un ordre lointain suit la même règle, une seule fois, pour ses gens aussi', () => {
+    let e = ok(S.ordonner(avecAubin(chezLui()), 'aubin', { genre: 'aller', vers: but() })).etat;
+    e = S.avancer(e, 1 / 30);
+    expect(lui(e, 'aubin').activite).toMatchObject({ genre: 'manger', de: base.simulation!.stocks.find((s) => s.baluchon)!.id });
+    e = jusqua(e, genre('se_deplacer', 'aubin'), 2);
+    expect(rations(lui(e, 'aubin').porte)).toBeGreaterThan(1);
+    expect(relue(e).simulation).toEqual(e.simulation);
+    for (let i = 0; i < 30; i++) { e = S.avancer(e, 1 / 60); expect(lui(e, 'aubin').activite.genre).toBe('se_deplacer'); }
+  });
+});
+
+describe('le cheval attend son cavalier', () => {
+  const but = (): Vec => loin(sac, 450);
+  const bete = (e: EtatJeu) => e.simulation!.attelage!.betes.find((b) => b.espece === 'cheval')!;
+  /** En selle, en pleine route, avec un cheval dont le piquet est chez lui ; Aubin reste au camp. */
+  const enSelle = (metres = 60, porte: Contenu = { pain: 8 }): EtatJeu => {
+    let e = ok(S.activerAttelage(avecAubin(base))).etat;
+    const ici = loin(sac, metres);
+    const a = e.simulation!.attelage!;
+    const cheval = { ...a.betes[0]!, id: 'bete-900', espece: 'cheval' as const, nom: 'Bayard', x: ici.x + 2, y: ici.y, piquet: loin(sac, 5) };
+    e = changer({ ...e, simulation: { ...e.simulation!, attelage: { ...a, betes: [...a.betes, cheval] } } }, { ...ici, porte });
+    e = changer(e, loin(sac, 5), 'aubin');
+    e = jusqua(envoyer(midi(besoins(e, { faim: 0.05 })), but()), (x) => lui(x).mene?.avec === 'selle' && !lui(x).mene!.geste, 8);
+    return S.avancer(e, 0.2);
+  };
+  it('la nuit, il reste à côté, broute, se repose, et ils repartent ensemble', { timeout: 60_000 }, () => {
+    let e = jusqua(besoins(enSelle(), { sommeil: 0.98 }), (x) => genre('dormir')(x) && !lui(x).mene, 2);
+    const la = { x: bete(e).x, y: bete(e).y };
+    expect(ecart(la, lui(e))).toBeLessThan(3);
+    expect(lui(e).cheval).toBe('bete-900');
+    expect(S.attelage(e)!.betes.find((b) => b.id === 'bete-900')!.phrase).toMatch(/ton personnage$/);
+    expect(relue(e).simulation).toEqual(e.simulation);
+    const avant = bete(e);
+    for (let h = 0; h < 40 && genre('dormir')(e); h++) {
+      e = S.avancer(e, 0.5);
+      if (genre('dormir')(e)) expect(bete(e)).toMatchObject(la);
+      expect(lui(e, 'aubin').mene).toBeUndefined();
+    }
+    expect(bete(e).fatigue).toBeLessThanOrEqual(avant.fatigue);
+    expect(bete(e).faim).toBeLessThanOrEqual(avant.faim);
+    e = jusqua(e, (x) => lui(x).mene?.avec === 'selle' && lui(x).chemin.length > 0 && !lui(x).mene!.geste, 1);
+    expect(lui(e).activite.lieu).toMatchObject(but());
+    e = jusqua(e, (x) => lui(x).cheval === undefined, 3);
+    expect(lui(e).mene?.avec).toBe('selle');
+  });
+  it('pour un repas aussi, et même si un lit ou l’eau l’a mené un peu plus loin', () => {
+    let e = jusqua(besoins(enSelle(), { faim: 0.5 }), (x) => genre('manger')(x) && !lui(x).mene, 2);
+    expect(lui(e).cheval).toBe('bete-900');
+    e = changer(e, { x: lui(e).x, y: lui(e).y + 45 });
+    e = jusqua(e, (x) => lui(x).mene?.avec === 'selle', 4);
+    expect(lui(e).mene!.bete).toBe('bete-900');
+  });
+  it('« Arrêter le voyage » : il redevient un cheval comme les autres', () => {
+    const e = jusqua(besoins(enSelle(), { sommeil: 0.98 }), (x) => genre('dormir')(x) && !lui(x).mene, 2);
+    const libre = S.avancer(ok(S.arreterJoueur(e)).etat, 1 / 30);
+    expect(lui(libre)).not.toHaveProperty('cheval');
+    expect(genre('dormir')(libre)).toBe(true);
+    // Le soir, on le ramène à son piquet, comme avant.
+    const soir = { ...libre, horloge: { ...libre.horloge, heure: 19 } };
+    expect(travailDe(ouvrir(soir), 'z:bete-900')).not.toBeNull();
+    expect(travailDe(ouvrir({ ...e, horloge: { ...e.horloge, heure: 19 } }), 'z:bete-900')).toBeNull();
+  });
+  it('parti de chez lui, il prend ses vivres puis retrouve son cheval, même à cinquante mètres', () => {
+    let e = enSelle(50);
+    e = ok(S.arreterJoueur(e)).etat;
+    e = jusqua(e, (x) => !lui(x).mene, 1);
+    const pres = changer(e, { porte: {}, x: bete(e).x + 2, y: bete(e).y, activite: { genre: 'oisif', etape: 'faire' }, chemin: [] });
+    expect(ecart(bete(pres), sac)).toBeGreaterThan(15);
+    const parti = envoyer(pres, but());
+    expect(lui(parti)).toMatchObject({ cheval: 'bete-900', activite: { genre: 'manger' } });
+    e = jusqua(parti, (x) => lui(x).mene?.avec === 'selle', 8);
+    expect(rationsDe(lui(e).porte, false)).toBeGreaterThan(1);
+  });
+  it('épuisé, il le laisse et finit à pied', () => {
+    let e = jusqua(besoins(enSelle(), { faim: 0.5 }), (x) => genre('manger')(x) && !lui(x).mene, 2);
+    e = { ...e, simulation: { ...e.simulation!, attelage: { ...e.simulation!.attelage!, betes: e.simulation!.attelage!.betes.map((b) => (b.id === 'bete-900' ? { ...b, faim: 1, etat: 0.2 } : b)) } } };
+    e = jusqua(e, (x) => genre('se_deplacer')(x) && lui(x).chemin.length > 0, 2);
+    e = S.avancer(e, 1 / 30);
+    expect(lui(e)).not.toHaveProperty('mene');
+    expect(lui(e)).not.toHaveProperty('cheval');
   });
 });

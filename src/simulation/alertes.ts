@@ -44,6 +44,7 @@ import { alertesRichesse } from './richesse';
 import { alertesEtages, devantSaMine } from './etages';
 import { alertesFours, ouTrouver } from './fours';
 import { type RemedeSoif, alertesSoif } from './soif';
+import { loinDeSesVivres } from './voyage';
 
 /** Prévenir tôt, dire la cause, dire quoi faire (cahier des charges, section 12). Des phrases prêtes à afficher. */
 
@@ -58,7 +59,7 @@ export interface Alerte {
   personneId?: string;
   /** Un bouton qui y remédie : `taillerOutilDeBois(etat, outil)`. S'il est possible, et ce qu'il coûte : `tailleOutil(etat, outil)`. */
   action?: { genre: 'tailler_outil'; outil: IdOutil; nom: string };
-  /** Un bouton contre la soif, à part de `action` : la commande de chaque genre est dite avec `RemedeSoif` (`soif.ts`). */
+  /** Un bouton contre la soif, ou pour rentrer manger, à part de `action` : la commande de chaque genre est dite avec `RemedeSoif` (`soif.ts`). */
   remede?: RemedeSoif;
   /** Un bouton qui met un meuble en main : `type` à poser dans `maisonId`, `nom` à écrire dessus (« Poser un foyer »). À part d'`action`, que l'écran lit déjà pour les outils. */
   poser?: { type: string; nom: string; maisonId?: string };
@@ -89,7 +90,7 @@ export function alertes(recu: EtatJeu): Alerte[] {
   // Ce qu'on vient de poser compte déjà.
   const { etat } = m;
   const res: Alerte[] = [];
-  const dit = (id: string, niveau: NiveauAlerte, phrase: string, plus: Pick<Alerte, 'ou' | 'personneId' | 'poser'> = {}): void => void res.push({ id, niveau, phrase, ...plus });
+  const dit = (id: string, niveau: NiveauAlerte, phrase: string, plus: Pick<Alerte, 'ou' | 'personneId' | 'poser' | 'remede'> = {}): void => void res.push({ id, niveau, phrase, ...plus });
 
   // Sans besoins (premiers morceaux du chapitre 3), on compte la nourriture mais personne n'a faim ni froid : rien à craindre de l'hiver.
   const vit = !m.sim.seulement;
@@ -235,6 +236,12 @@ export function alertes(recu: EtatJeu): Alerte[] {
     const cause = b.faim >= SANTE.bout ? 'la faim' : b.froid >= SANTE.bout ? 'le froid' : (b.soif ?? 0) >= SANTE.bout ? 'la soif' : b.sommeil >= SANTE.bout && p.activite.genre !== 'dormir' ? 'le manque de sommeil' : null;
     const sansFeu = cause === 'le froid' && !aDuFeu(etat) && logis.length > 0 && !feuEnProjet;
     const avecFoyer = sansFeu ? { ...plus, poser: { type: FOYER, nom: 'Poser un foyer', maisonId: logis[0]!.id } } : plus;
+    // Perdu loin de tout : « la faim » ne dirait pas qu'il y a de quoi manger chez lui.
+    const chez = loinDeSesVivres(m, p);
+    if (chez) {
+      dit(`loin:${p.id}`, 'grave', dire(p, 'as faim, trop loin de tes vivres : rentre manger.', `a faim, trop loin de ses vivres : rappelle-${e ? 'la' : 'le'} près de toi.`), { ...plus, ...(p.id === ID_JOUEUR && { remede: { genre: 'rentrer' as const, nom: 'Rentrer' } }) });
+      if (!cause || cause === 'la faim') continue;
+    }
     if (p.sante <= 0.02) dit(`sante:${p.id}`, 'grave', dire(p, 'es à bout de forces et travailles très lentement.', 'est à bout de forces et travaille très lentement.') + (cause ? ` La cause : ${cause}.${sansFeu ? ' Pose un foyer dans ta maison.' : ''}` : ''), avecFoyer);
     else if (cause) dit(`sante:${p.id}`, 'grave', dire(p, `t’affaiblis. La cause : ${cause}.`, `s’affaiblit. La cause : ${cause}.`) + (sansFeu ? ' Pose un foyer dans ta maison.' : ''), avecFoyer);
     else if (p.sante < SANTE_BASSE) dit(`sante:${p.id}`, 'attention', dire(p, 'es affaibli et travailles lentement : mange, dors dans un lit et reste au chaud, la santé revient en quelques jours.', `est affaibli${e} et travaille lentement : ${e ? 'qu’elle' : 'qu’il'} mange, dorme dans un lit et reste au chaud, la santé revient en quelques jours.`), plus);

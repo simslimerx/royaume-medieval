@@ -1,3 +1,4 @@
+import { COFFRE_ATTENDU } from './commerce';
 import type { IdMetier } from '../../donnees/metiers';
 import type { Quantites } from '../../donnees/recettes';
 import type { IdRessource } from '../../donnees/ressources';
@@ -127,5 +128,6 @@ export const D_OU_VIENT: Readonly<Partial<Record<IdRessource, string>>> = {
   calcaire: 'ouvre une carrière dans un massif de calcaire', minerai_fer: 'un mineur en trouve sous la montagne', minerai_cuivre: 'un mineur en trouve plus bas sous la montagne', minerai_etain: 'un mineur en trouve plus bas sous la montagne',
   minerai_plomb: 'un mineur en trouve plus bas sous la montagne', minerai_argent: 'il faut creuser profond sous la montagne', minerai_or: 'il faut creuser très profond sous la montagne',
   bois_precieux: 'le marchand en apporte une fois par saison', cuir: 'le marchand en apporte une fois par saison',
+  ...(Object.fromEntries(COFFRE_ATTENDU.map(([r]) => [r, 'le marchand en apporte de temps en temps'])) as Partial<Record<IdRessource, string>>),
   cuivre: 'fonds d’abord du minerai de cuivre', etain: 'fonds d’abord du minerai d’étain', fer: 'fonds d’abord du minerai de fer',
 };

@@ -18,6 +18,9 @@ export const MARCHAND = {
   /** Il achète aux trois quarts de la valeur, et vend un quart plus cher : c'est ainsi qu'il vit. */
   achat: 0.75,
   vente: 1.25,
+  /** Ce que personne ne sait encore faire au pays (`COFFRE_ATTENDU`) : tant de fois la valeur, et tant de sortes à chaque passage. */
+  cher: 2,
+  attendues: 2,
   /** Au-delà de tant d'unités de la même chose, à un même passage, il ne paie plus que cette part. */
   abondance: 20,
   part: 0.5,
@@ -48,6 +51,26 @@ export const COFFRE_METAL: readonly (readonly [IdRessource, number])[] = [['outi
  * bois précieux fait l'écrin et les beaux meubles ; le cuir, les soufflets du four de fondeur et du grand four.
  */
 export const COFFRE_RARE: readonly (readonly [IdRessource, number])[] = [['bois_precieux', 6], ['cuir', 4]];
+
+/**
+ * Ce dont un métier attend son chapitre (berger, verrier, apiculteur…), et que rien d'autre ne donne. Le marchand en apporte `attendues` sortes à
+ * chaque passage, à tour de rôle ; d'abord ce qui manque aux chantiers. Fours allumés seulement. Pour chacune : à partir de quel niveau 1 à 30, et
+ * combien. Elle vient quand un objet que l'on voit à ce niveau en demande, et il y en a assez pour le plus gourmand d'entre eux (12 m² d'un toit ou
+ * d'un sol) ; seuls les murs de marbre en veulent davantage. Un essai le vérifie sur toutes les recettes.
+ */
+export const COFFRE_ATTENDU: readonly (readonly [IdRessource, readonly (readonly [niveau: number, quantite: number])[]])[] = [
+  ['verre', [[1, 6], [14, 12], [21, 34]]],
+  ['tapis', [[1, 6]]],
+  ['teinture', [[1, 4], [7, 8], [15, 16], [19, 30]]],
+  ['lait', [[1, 4]]],
+  ['suif', [[1, 4]]],
+  ['cire', [[1, 3], [8, 8], [13, 14]]],
+  ['laine', [[7, 6], [15, 12]]],
+  ['plumes', [[11, 10], [15, 20], [19, 32]]],
+  ['ardoise', [[16, 36], [26, 48]]],
+  ['marbre_poli', [[17, 18], [20, 36], [22, 70]]],
+];
+export const ATTENDUES: ReadonlySet<IdRessource> = new Set(COFFRE_ATTENDU.map(([r]) => r));
 
 /** Ranger, vendre et acheter des meubles (`activerMobilier`). */
 export const MOBILIER = {

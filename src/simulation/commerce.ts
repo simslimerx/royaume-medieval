@@ -6,7 +6,8 @@ import { hacher } from '../rendu/alea';
 import type { Contenu, Etal, MeubleEtal, Personne } from './contrat';
 import { meublesDuMarchand } from './mobilier';
 import { outilsAVendre, vendreOutils } from './outils';
-import { COFFRE, COFFRE_METAL, COFFRE_RARE, HALTE, MARCHAND } from './donnees/commerce';
+import { manqueEnTout } from './chantiers';
+import { ATTENDUES, COFFRE, COFFRE_ATTENDU, COFFRE_METAL, COFFRE_RARE, HALTE, MARCHAND } from './donnees/commerce';
 import { ID_JOUEUR } from './donnees/depart';
 import { babillardDe } from './embauche';
 import { aDuFeu, lire } from './lecture';
@@ -19,7 +20,8 @@ import { type Monde, MINUTES_JOUR, changer, entrees, grille, nouvelId, noter, qu
 import { entend } from './ordres';
 import { estNourriture, poserASol, prendre, rationsDe } from './stocks';
 import { type ResultatTache, commander } from './taches';
-import { estOffert } from './richesse';
+import { NIVEAUX_RICHESSE } from './donnees/richesse';
+import { estOffert, niveauDesChoses } from './richesse';
 import { rejoindreEnVisite, trouverEntree } from './visites';
 
 /** Vendre et acheter au marchand ambulant. Une vraie personne : elle entre à pied, tient son étal jusqu'au soir, et repart. */
@@ -35,7 +37,7 @@ export function prochainPassage(jour: number): { jour: number; dans: number } {
   return { jour: Infinity, dans: Infinity };
 }
 export const prixAchat = (r: IdRessource): number => coutRessource(r) * MARCHAND.achat;
-export const prixVente = (r: IdRessource): number => coutRessource(r) * MARCHAND.vente;
+export const prixVente = (r: IdRessource): number => coutRessource(r) * (ATTENDUES.has(r) ? MARCHAND.cher : MARCHAND.vente);
 export const ilAchete = (r: IdRessource): boolean => RESSOURCES[r].niveau <= MARCHAND.niveau && RESSOURCES[r].groupe !== 'importee';
 const jusqua = (n: number): number => Math.min(n, MARCHAND.abondance) + Math.max(0, n - MARCHAND.abondance) * MARCHAND.part;
 /** Ce qu'il donne pour `n` unités de plus, quand il en a déjà acheté `deja` à ce passage. */
@@ -58,6 +60,26 @@ export const marchandises = (graine: number, jour: number, metal: boolean, rares
   ...Object.fromEntries(COFFRE.map(([r, q], i) => ({ r, q, rang: hacher(graine, jour, i, 41) })).sort((a, b) => a.rang - b.rang).filter(({ r }) => !metal || !COFFRE_METAL.some(([x]) => x === r)).slice(0, MARCHAND.sortes).map(({ r, q }) => [r, q])),
   ...(rares && raretes(graine, jour)),
 });
+/** Rang de ce passage depuis le premier jour du pays (0). */
+const rangDuPassage = (jour: number): number => {
+  let n = Math.floor(jour / JOURS_ANNEE) * MARCHAND.saisons.length * MARCHAND.jours.length;
+  for (let j = jour - (jour % JOURS_ANNEE); j < jour; j++) if (estJourDeMarche(j)) n++;
+  return n;
+};
+/** Ce que l'on ne sait pas encore faire au pays, à tour de rôle ; ce que les chantiers attendent passe devant. `niveau` : ce que l'on voit (1 à 30). */
+export function attendues(jour: number, niveau: number, manque: ReadonlySet<IdRessource> = new Set()): Contenu {
+  const l = COFFRE_ATTENDU.flatMap(([r, paliers]): [IdRessource, number][] => { const q = paliers.filter(([des]) => des <= niveau).at(-1)?.[1]; return q ? [[r, q]] : []; });
+  const tour = l.map((_, i) => l[(i + rangDuPassage(jour) * MARCHAND.attendues) % l.length]!);
+  return Object.fromEntries(tour.sort(([a], [b]) => Number(manque.has(b)) - Number(manque.has(a))).slice(0, MARCHAND.attendues));
+}
+/** Tout ce qu'il a dans sa charrette ce matin. */
+function charger(m: Monde, jour: number): Contenu {
+  const c = offertes(m, marchandises(m.etat.carte!.graine, jour, !!m.sim.outils, !!m.sim.fours));
+  if (!m.sim.fours) return c;
+  const etat = vue(m);
+  const manque = new Set(manqueEnTout(etat).filter((x) => x.manque > 0).map((x) => x.ressource));
+  return { ...c, ...attendues(jour, niveauDesChoses(etat) ?? NIVEAUX_RICHESSE.length, manque) };
+}
 /** Avec les trente niveaux, il n'apporte pas un métal bien au-dessus de son client. Éteints : tout, sans y toucher. */
 const offertes = (m: Monde, c: Contenu): Contenu => {
   if (!m.sim.richesse) return c;
@@ -79,7 +101,7 @@ export function envoyerMarchand(m: Monde): void {
   m.sim.personnes.push({
     id: nouvelId(m, 'marchand'), nom: MARCHAND.nom, statut: 'libre', vocation: 'copiste', ordres: [], consignes: [], autonome: false, x: entree.x, y: entree.y, metiers: {}, porte: {},
     besoins: { faim: 0, sommeil: 0, froid: 0, repos: 0 }, moral: 1, regime: [], sante: 1, activite: { genre: 'oisif', etape: 'faire' }, chemin: [],
-    etal: { etape: 'aller', sortie: entree, depuis: m.sim.pas, bourse: MARCHAND.bourse, coffre: offertes(m, marchandises(m.etat.carte!.graine, jour, !!m.sim.outils, !!m.sim.fours)), achetes: {}, ...(m.sim.ranges && { meubles: meublesDuMarchand(m) }) },
+    etal: { etape: 'aller', sortie: entree, depuis: m.sim.pas, bourse: MARCHAND.bourse, coffre: charger(m, jour), achetes: {}, ...(m.sim.ranges && { meubles: meublesDuMarchand(m) }) },
   });
 }
 /** Toute la halte tient-elle là ? Dehors, au sec, sans mur, objet, arbre, champ ni maison en projet dessous. */

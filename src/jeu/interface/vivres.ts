@@ -228,10 +228,11 @@ export function lignesAuPuits(etat: EtatJeu, type: string): LigneFiche[] {
 }
 
 type Remede = NonNullable<Alerte['remede']>;
-const DITS: Readonly<Record<Remede['genre'], string>> = { boire: 'C’est dit : boire d’abord.', puits: 'Le puits de fortune est tracé, tout près de chez toi.', annuler_puits: 'Le puits est annulé.', cruche: 'La cruche est commandée : ton personnage va la faire.', outre: 'Ton personnage coud une outre.' };
-/** Ce que fait le bouton d'une alerte de la soif. */
+const DITS: Readonly<Record<Remede['genre'], string>> = { rentrer: 'Il rentre manger.', boire: 'C’est dit : boire d’abord.', puits: 'Le puits de fortune est tracé, tout près de chez toi.', annuler_puits: 'Le puits est annulé.', cruche: 'La cruche est commandée : ton personnage va la faire.', outre: 'Ton personnage coud une outre.' };
+/** Ce que fait le bouton d'une alerte de la soif, ou de qui a faim loin de chez lui. */
 export function remedier(etat: EtatJeu, r: Remede): Rendu {
   switch (r.genre) {
+    case 'rentrer': return ordonner(etat, ID_JOUEUR, { genre: 'manger' });
     case 'boire': return boireMaintenant(etat, r.personneId ?? ID_JOUEUR);
     case 'puits': return creuserPuitsDeFortune(etat);
     case 'annuler_puits': return annulerPuits(etat);

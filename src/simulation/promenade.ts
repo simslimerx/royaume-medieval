@@ -12,17 +12,18 @@ import type { Personne, Simulation } from './contrat';
 import { HABILETES_DEPART, ID_JOUEUR, NOM_JOUEUR } from './donnees/depart';
 import { HALTE_ORDRE } from './donnees/vocations';
 import { avancee, degager, marcher, nouvellePersonne, tenirPorte } from './gens';
-import { aSaMonture, cheminMonte, descendre, detacher, enSelle, oublierMonture } from './attelage';
+import { aSaMonture, aSonCheval, chevalPret, cheminMonte, detacher, enSelle, oublierMonture, quitterCheval } from './attelage';
+import { ROUTE } from './donnees/besoins';
 import { ATTELAGE } from './donnees/attelage';
 import { enjamberDroit } from './enjamber';
 import { allerAEtage, changerDEtage, etageVise } from './etages';
-import { type Grille, auSecSelonCarte, autourDeLaChose, caseVisible, coince, coutCase, coutEn, encombree, grilleDe, liensDe, lireLeSol, peutEtreRelie, placeLibre, pointCase } from './grille';
+import { gueEn, type Grille, auSecSelonCarte, autourDeLaChose, caseVisible, coince, coutCase, coutEn, encombree, grilleDe, liensDe, lireLeSol, peutEtreRelie, placeLibre, pointCase } from './grille';
 import { type Monde, fermer, grille, ouvrir, saisonLe, vue } from './monde';
 import { vieillirPistes } from './pistes';
 import { portes } from './portes';
 import { degagerLesTas } from './tas';
 import { Traversee } from './traversee';
-import { butDuVoyage, sansVoyage, voyageDuJoueur } from './voyage';
+import { VIVRES_DABORD, butDuVoyage, sansVoyage, vivresAuDepart, voyageDuJoueur } from './voyage';
 
 /**
  * Le premier morceau du chapitre 3 : « ton personnage sur la carte ». Il se tient sur ses terres et va où l'on touche. Rien d'autre ne
@@ -46,7 +47,7 @@ const DETOURS = 20;
 /** On parle d'un détour à partir de tant de fois la ligne droite. */
 const DETOUR_DIT = 1.15;
 
-export const RAISONS_PROMENADE: Readonly<Record<Motif | 'enjambe' | 'pause' | 'bloque' | AvisGlace, string>> = {
+export const RAISONS_PROMENADE: Readonly<Record<Motif | 'enjambe' | 'pause' | 'bloque' | 'deja' | AvisGlace, string>> = {
   eau: 'L’eau ou la montagne barre le passage : il s’arrête au plus près. Il faudrait un pont.',
   gue: 'L’eau est trop froide pour passer à gué : il s’arrête au plus près. Il faudrait un pont, ou que la rivière gèle.',
   murs: 'Des murs sans porte ferment cet endroit : il s’arrête au plus près.',
@@ -62,13 +63,14 @@ export const RAISONS_PROMENADE: Readonly<Record<Motif | 'enjambe' | 'pause' | 'b
   glaceTotArret: 'La glace ne porte pas encore : il s’arrête au bord.',
   glaceTardArret: 'La glace cède : il s’arrête au bord.',
   pause: 'Le temps est arrêté : il partira quand tu le relanceras.',
+  deja: 'On ne peut pas aller plus près : il reste où il est.',
   bloque: 'Il ne trouve plus de chemin : il s’arrête ici.',
 };
 
 interface Plan {
   points: Vec[];
   /** À dire au joueur. */
-  dire?: Motif | 'enjambe' | AvisGlace | undefined;
+  dire?: Motif | 'enjambe' | 'deja' | AvisGlace | undefined;
   enjambe?: true;
 }
 
@@ -90,8 +92,9 @@ function* autour(p: Vec, rayon: number): Generator<readonly [number, number]> {
 export function* planifier(etat: EtatJeu, g: Grille, depart: Vec, but: Vec, passe: Parameters<typeof chercherParTranches>[3], climat: Pick<Climat, 'saison' | 'gel' | 'neige'>): ParTranches<Plan> {
   // La grille ne se refait pas quand la brume se lève : ce qu'on connaît se lit dans l'état.
   const { cote } = g;
-  // D'où il part, du bon côté du mur qu'il touche peut-être.
-  const debout = caseVisible(g, depart, 1) ?? caseVisible(g, depart, 3) ?? { x: Math.floor(depart.x), y: Math.floor(depart.y) };
+  // D'où il part, du bon côté du mur qu'il touche peut-être ; arrêté au milieu d'un gué, de l'une de ses rives.
+  const gue = gueEn(g, depart);
+  const debout = (gue && (caseVisible(g, gue.a, 1) ?? caseVisible(g, gue.b, 1))) ?? caseVisible(g, depart, 1) ?? caseVisible(g, depart, 3) ?? { x: Math.floor(depart.x), y: Math.floor(depart.y) };
   const gues = guesOuverts(climat);
   const chercher = (vers: Vec, portee: number, facons: Facons): ParTranches<Trajet> => chercherParTranches(g, depart, { x: vers.x, y: vers.y, portee }, passe, climat.neige, { ...facons, loin: true });
   let motif: Motif = 'brume';
@@ -137,8 +140,35 @@ export function* planifier(etat: EtatJeu, g: Grille, depart: Vec, but: Vec, pass
     if (r.proche) return { points: auLarge(g, depart, r.proche), dire: 'loin' };
     if (++essais >= ESSAIS) break;
   }
-  return { points: [], dire: motif };
+  // Au large d'un lac ou de la mer, la rive est plus loin que cela : on la cherche de plus en plus large, puis de près.
+  const rive = essais ? null : laRive(etat, g, but, (k) => (!mien || mien.has(k)) && !exclus.has(k) && peutEtreRelie(g, ici, k, gues), Math.hypot(but.x - depart.x, but.y - depart.y) - 1);
+  if (rive) {
+    yield RAYON_PROCHE;
+    const r = yield* chercher(rive, 0.3, { gues });
+    if (r.points || r.proche) return { points: auLarge(g, depart, r.points ?? r.proche!), dire: r.points ? motif : 'loin' };
+  }
+  return { points: [], dire: motif === 'enferme' || motif === 'brume' ? motif : 'deja' };
 }
+/** L'endroit sec le plus proche de `but`, entre `RAYON_PROCHE` et `max` mètres ; null : il est déjà au plus près. */
+function laRive(etat: EtatJeu, g: Grille, but: Vec, permis: (k: number) => boolean, max: number): Vec | null {
+  const bonne = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < g.cote && y < g.cote && auSecSelonCarte(g, x, y) && estDecouvert(etat, x, y) && !!coutCase(g, x, y) && permis(y * g.cote + x);
+  for (let r = RAYON_PROCHE; r < max; r += MAILLE) {
+    const n = Math.ceil((2 * Math.PI * r) / MAILLE);
+    let mieux: { x: number; y: number; d: number } | null = null;
+    for (let i = 0; i < n; i++) {
+      const [cx, cy] = [Math.floor(but.x + Math.cos((i * 2 * Math.PI) / n) * r), Math.floor(but.y + Math.sin((i * 2 * Math.PI) / n) * r)];
+      if (!bonne(cx, cy)) continue;
+      for (let y = cy - MAILLE; y <= cy + MAILLE; y++) for (let x = cx - MAILLE; x <= cx + MAILLE; x++) {
+        const d = Math.hypot(x + 0.5 - but.x, y + 0.5 - but.y);
+        if (d < (mieux?.d ?? max) && bonne(x, y)) mieux = { x, y, d };
+      }
+    }
+    if (mieux) return pointCase(g, mieux.x, mieux.y);
+  }
+  return null;
+}
+/** Pas de cette recherche (m). */
+const MAILLE = 6;
 /** Le dernier endroit connu en allant tout droit vers un endroit qui ne l'est pas. */
 function auBordDeLaBrume(etat: EtatJeu, depart: Vec, but: Vec): Vec {
   const l = Math.hypot(but.x - depart.x, but.y - depart.y);
@@ -285,7 +315,7 @@ function direLaGlace(m: Monde, p: Vec, but: Vec, plan: Plan): AvisGlace | null {
 /** `p` prend le chemin de `but`, ou continue de le chercher. */
 function envoyer(m: Monde, p: Personne, but: Vec, reste: number, minutes = 0): { p: Personne; plan: Plan | null } {
   if (p.monture !== undefined) p = oublierMonture(m, p);
-  if (p.mene && p.mene.avec !== 'selle') p = detacher(m, p);
+  if (p.mene && !aSonCheval(p)) p = detacher(m, p);
   const trouve = chercherPlan(m, p, but, minutes);
   const deja = p.activite.genre === 'se_deplacer' && !!p.activite.dit && p.activite.lieu?.x === but.x && p.activite.lieu.y === but.y;
   const glace = trouve && p.etage === undefined && direLaGlace(m, p, but, trouve);
@@ -314,6 +344,22 @@ function envoyer(m: Monde, p: Personne, but: Vec, reste: number, minutes = 0): {
   };
 }
 
+const atteint = ({ dire }: Plan): boolean => dire === undefined || dire === 'enjambe' || dire === 'glaceTot' || dire === 'glaceTard';
+/** Avant une longue route, il passe à la réserve d'à côté ; le cheval qui aurait servi l'attend. Null : rien à prendre, ou pas si loin. `plan` null : le chemin, long à trouver, se cherchera au départ. */
+function passerPrendreDesVivres(m: Monde, p: Personne, but: Vec): { p: Personne; plan: Plan | null } | null {
+  const s = vivresAuDepart(m, p, but);
+  if (!s) return null;
+  const plan = chercherPlan(m, p, but, 0);
+  const fin = plan?.points.at(-1);
+  // Il n'ira pas si loin.
+  if (plan && !(fin && Math.hypot(fin.x - p.x, fin.y - p.y) >= ROUTE.long)) return null;
+  if (p.monture !== undefined) p = oublierMonture(m, p);
+  if (p.mene && !aSonCheval(p)) p = detacher(m, p);
+  const cheval = p.mene?.bete ?? (p.statut === 'joueur' && m.sim.attelage?.seul !== false ? chevalPret(m, p)?.id : undefined);
+  const { enjambe: _enjambe, refus: _refus, file: _file, cherche: _cherche, entame: _entame, ...libre } = p;
+  return { plan, p: { ...libre, chemin: [], voyage: { ...but, depuis: m.sim.pas, vivres: true, ...(!plan && { neuf: true as const }) }, ...(cheval !== undefined && { cheval }), activite: { genre: 'manger', etape: 'aller', de: s.id } } };
+}
+
 /**
  * Le joueur touche un endroit : son personnage s'y rend. S'il ne peut pas l'atteindre, il va au plus près et `avis` le dit.
  * S'il travaillait, il s'interrompt, reste là une heure de jeu, puis reprend ses ordres. Il repart de là où on le voit, même au milieu d'un pas. À passer à `passerLeTemps` : ce n'est pas une action à annuler.
@@ -337,12 +383,21 @@ export function allerA(etat: EtatJeu, point: Vec, etage?: number): ResultatAller
     m.sim.personnes[i] = { ...libre, chemin: [], activite: { genre: 'se_deplacer', etape: 'aller', lieu: { x: point.x, y: point.y, portee: PORTEE }, reste: DETOURS, ...allerAEtage(vise) } };
     return { ok: true, etat: { ...etat, simulation: fermer(m).simulation! }, cherche: true, ...(etat.horloge.vitesse === 0 && { avis: RAISONS_PROMENADE.pause }) };
   }
-  const { p, plan } = envoyer(m, sousLesYeux(etat, m, avant), { x: point.x, y: point.y }, DETOURS);
+  const but = { x: point.x, y: point.y };
+  const ici = sousLesYeux(etat, m, avant);
+  const dAbord = passerPrendreDesVivres(m, ici, but);
+  if (dAbord) {
+    m.sim.personnes[i] = dAbord.p;
+    const { plan } = dAbord;
+    const avis = etat.horloge.vitesse === 0 ? RAISONS_PROMENADE.pause : plan?.dire ? RAISONS_PROMENADE[plan.dire] : VIVRES_DABORD;
+    return { ok: true, etat: { ...etat, simulation: fermer(m).simulation! }, avis, ...(plan ? { arrivee: plan.points.at(-1)!, atteint: atteint(plan) } : { cherche: true as const }) };
+  }
+  const { p, plan } = envoyer(m, ici, but, DETOURS);
   m.sim.personnes[i] = p;
   if (!plan) return { ok: true, etat: { ...etat, simulation: fermer(m).simulation! }, cherche: true, ...(etat.horloge.vitesse === 0 && { avis: RAISONS_PROMENADE.pause }) };
   const arrivee = plan.points[plan.points.length - 1] ?? { x: p.x, y: p.y };
   const dire = plan.dire ?? (plan.points.length && etat.horloge.vitesse === 0 ? 'pause' : null);
-  return { ok: true, etat: { ...etat, simulation: fermer(m).simulation! }, arrivee, atteint: plan.dire === undefined || plan.dire === 'enjambe' || plan.dire === 'glaceTot' || plan.dire === 'glaceTard', ...(dire && { avis: RAISONS_PROMENADE[dire], zone: [arrivee] }) };
+  return { ok: true, etat: { ...etat, simulation: fermer(m).simulation! }, arrivee, atteint: atteint(plan), ...(dire && { avis: RAISONS_PROMENADE[dire], zone: [arrivee] }) };
 }
 /** Le besoin qui l'avait arrêté est passé : il repart vers l'endroit où le joueur l'envoyait. Ce qui l'attend au bout, il l'a déjà dit en partant ; la glace, une fois par trajet. */
 export function repartir(m: Monde, q: Personne): Personne {
@@ -350,8 +405,11 @@ export function repartir(m: Monde, q: Personne): Personne {
   const p = sansVoyage(q);
   const activite: Personne['activite'] = { genre: 'se_deplacer', etape: 'aller', lieu: { x: v.x, y: v.y, portee: PORTEE }, reste: DETOURS, ...(v.dit && { dit: true as const }), ...allerAEtage(v.etage) };
   if (v.etage !== p.etage || p.echelle) return { ...p, chemin: [], activite };
+  // Arrêté avant la réserve : il y passe encore, si elle a toujours de quoi.
+  const dAbord = v.vivres ? passerPrendreDesVivres(m, p, { x: v.x, y: v.y }) : null;
+  if (dAbord) return v.neuf ? { ...dAbord.p, voyage: { ...dAbord.p.voyage!, neuf: true } } : dAbord.p;
   const r = envoyer(m, { ...p, activite }, { x: v.x, y: v.y }, DETOURS);
-  return r.plan?.dire && (!r.plan.points.length || r.plan.dire.startsWith('glace')) ? { ...r.p, refus: { phrase: RAISONS_PROMENADE[r.plan.dire], pas: m.sim.pas } } : r.p;
+  return r.plan?.dire && (v.neuf || !r.plan.points.length || r.plan.dire.startsWith('glace')) ? { ...r.p, refus: { phrase: RAISONS_PROMENADE[r.plan.dire], pas: m.sim.pas } } : r.p;
 }
 /** S'il se promène, il s'arrête là où on le voit, et l'endroit où il allait s'oublie, même si un besoin l'a arrêté ; s'il avait des ordres, il les reprend. Pour arrêter un travail : `annulerTache`. */
 export function arreterJoueur(etat: EtatJeu): ResultatDetaille {
@@ -361,7 +419,8 @@ export function arreterJoueur(etat: EtatJeu): ResultatDetaille {
   const p = m.sim.personnes[i];
   if (!p) return echec(AILLEURS);
   if (!butDuVoyage(p)) return { ok: true, etat };
-  m.sim.personnes[i] = lacherVoyage(etat, m, p);
+  // Il n'allait à la réserve que pour ce voyage.
+  m.sim.personnes[i] = p.voyage?.vivres && p.activite.genre === 'manger' ? sansBut(sansVoyage(sousLesYeux(etat, m, p))) : lacherVoyage(etat, m, p);
   return { ok: true, etat: { ...etat, simulation: fermer(m).simulation! } };
 }
 /** Il oublie où le joueur l'envoyait. S'il marchait, il s'arrête là où on le voit ; s'il mange ou dort, il finit. */
@@ -409,7 +468,7 @@ export function avancerPromenade(m: Monde, q: Personne): Personne {
     if (e?.ou === 'route') return e.p;
     if (e) return { ...sansBut(p), refus: { phrase: RAISONS_PROMENADE.bloque, pas: m.sim.pas } };
     if (p.monture !== undefined) return aSaMonture(m, p);
-    if (p.mene?.avec === 'selle' && q.chemin.length && Math.hypot(q.chemin.at(-1)!.x - p.x, q.chemin.at(-1)!.y - p.y) < 0.05) return descendre(p);
+    if (aSonCheval(p) && q.chemin.length && Math.hypot(q.chemin.at(-1)!.x - p.x, q.chemin.at(-1)!.y - p.y) < 0.05) return quitterCheval(m, p);
     if (m.sim.attelage && !q.chemin.length && !p.mene && p.cherche === undefined && Math.hypot(lieu.x - p.x, lieu.y - p.y) < 1.6) return arrive(m, p);
     const fin = q.chemin[q.chemin.length - 1];
     if (fin && Math.hypot(fin.x - p.x, fin.y - p.y) < 0.05) p = arrive(m, p);
