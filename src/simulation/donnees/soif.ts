@@ -17,6 +17,8 @@ export const SOIF = {
   repas: 0.3,
   passage: 0.25,
   boire: 0.6,
+  /** Pendant un long retour, il n'attend pas : la prochaine eau peut être loin. */
+  retour: 0.35,
   /** À ce point, on va aussi chercher l'eau très loin, et même la nuit. */
   loin: 0.7,
   /** Jours pour que la santé tombe de 1 à 0, une fois la soif à bout (`SANTE.bout`). La faim : 5. */

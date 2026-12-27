@@ -1,16 +1,17 @@
 import type { EtatJeu } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import type { Contenu, Ordre, Personne, Stock } from './contrat';
-import { CAPACITE_PORTAGE, RATIONS_MIN_REPAS, ROUTE } from './donnees/besoins';
+import { CAPACITE_PORTAGE, FROIDEUR_FEU, RATIONS_MIN_REPAS, ROUTE, SEUILS } from './donnees/besoins';
 import { ID_JOUEUR } from './donnees/depart';
 import { NOURRITURE } from './donnees/ressources';
 import type { IdRessource } from '../donnees/ressources';
 import { etageVise } from './etages';
-import { type Monde, RIEN, changer, entrees, estVide, quantite } from './monde';
+import { type Monde, RIEN, changer, entrees, estVide, froideur, quantite } from './monde';
 import { ordreActif } from './ordres';
 import { herbesPendues } from './rangement';
 import { chargeDe, estNourriture, poidsDe, rationsDe, rationsUnite, stockDe } from './stocks';
-import { estInaccessible, travailDe } from './travaux';
+import { beteDe } from './attelage';
+import { condamne, estInaccessible, travailDe } from './travaux';
 
 /**
  * Le voyage : un endroit lointain que le joueur a donné. Un besoin l'interrompt sans l'effacer (`Personne.voyage`), et il repart de lui-même.
@@ -59,17 +60,37 @@ export const aDesVivres = (p: Personne): boolean => rationsDe(p.porte, false) >=
 /** Sans vivres sur lui : il ne rentre manger que s'il a vraiment faim, que la réserve est plus proche que le but, et qu'il y trouvera de quoi repartir. */
 export const vautLeRetour = (p: Personne, but: Vec, reserve: Stock): boolean => p.besoins.faim >= ROUTE.faim && ecart(p, reserve) < ecart(p, but) && rationsDe(reserve.contenu, false) >= RATIONS_MIN_REPAS;
 /** Trop loin pour y aller dormir ou y passer en voisin. En voyage, on ne fait pas ce détour ; sinon, il est loin de chez lui. */
-export const horsDePortee = (m: Monde, p: Personne, la: Vec): boolean => ecart(p, la) > (enRoute(m, p) ? ROUTE.pres : ROUTE.chez);
+export const horsDePortee = (m: Monde, p: Personne, la: Vec): boolean => ecart(p, la) > (enRoute(m, p) ? ROUTE.pres : p.besoins.sommeil >= SEUILS.sommeil ? ROUTE.epuise : ROUTE.chez);
 /** En train de rentrer manger, loin : il lui faut dormir et boire en chemin. */
 export function rentreManger(m: Monde, p: Personne): boolean {
   const a = p.activite;
   const s = a.genre === 'manger' && a.etape === 'aller' ? stockDe(m, a.de) : undefined;
   return !!s && horsDePortee(m, p, s);
 }
-/** Un besoin l'emmène chercher aussi loin qu'il faut : sa réserve, son feu, l'eau. Pas en plein voyage, où l'on ne quitte sa route que pour rentrer manger. */
-export const vaAuLoin = (m: Monde, p: Personne): boolean => rentreManger(m, p) || (BESOINS.has(p.activite.genre) && !enRoute(m, p));
-/** Loin de cette réserve, il ne lui reste que de quoi y rentrer : il est temps. */
-export const tempsDeRentrer = (m: Monde, p: Personne, s: Stock): boolean => horsDePortee(m, p, s) && rationsDe(p.porte, false) <= ecart(p, s) / ROUTE.jour + ROUTE.marge;
+/**
+ * Un besoin l'emmène chercher aussi loin qu'il faut : sa réserve, son feu, l'eau ; l'hiver, son lit. Pas en plein voyage, où l'on ne quitte sa route
+ * que pour rentrer manger. Aux beaux jours, si le chemin de son lit est long, il dort sur son ouvrage ; et tant que la faim ne le presse pas, il y reste.
+ */
+export function vaAuLoin(m: Monde, p: Personne): boolean {
+  const a = p.activite;
+  if (rentreManger(m, p)) return true;
+  if (!BESOINS.has(a.genre) || enRoute(m, p)) return false;
+  if (a.genre === 'dormir') return froideur(m) >= FROIDEUR_FEU;
+  const s = a.genre === 'manger' ? stockDe(m, a.de) : undefined;
+  return !s || presse(p, s);
+}
+/** Ce qu'il porte et ce qu'il peut encore jeûner suffisent tout juste à rejoindre cette réserve. */
+const presse = (p: Personne, s: Vec): boolean => rationsDe(p.porte, false) + Math.max(0, ROUTE.creux - p.besoins.faim) / ROUTE.parJour <= (ecart(p, s) * ROUTE.detours) / ROUTE.jour;
+/** Il n'y va pas : tout a échoué, ou seulement la recherche courte, mais la faim peut attendre. */
+export const passeSonTour = (m: Monde, p: Personne, s: Stock): boolean => (presse(p, s) || enRoute(m, p) || horsDePortee(m, p, s) ? condamne(m, s.id) : estInaccessible(m, s.id));
+/**
+ * Loin de cette réserve, il est temps de rentrer. Sans ouvrage et avec des vivres de route : dès qu'il ne lui reste que de quoi manger au retour.
+ * Sinon, ce qu'il porte et ce qu'il peut encore jeûner comptent ensemble : ne rien porter ne suffit pas, il faut que la faim le presse vraiment.
+ */
+export function tempsDeRentrer(m: Monde, p: Personne, s: Stock): boolean {
+  if (!horsDePortee(m, p, s)) return false;
+  return p.vivres && p.activite.cle === undefined ? rationsDe(p.porte, false) <= ecart(p, s) / ROUTE.jour + ROUTE.marge : presse(p, s);
+}
 /** Loin de toute réserve où manger, sans vivres sur lui et sans être en train de rentrer. La plus proche ; null : il s'en tire. */
 export function loinDeSesVivres(m: Monde, p: Personne): Stock | null {
   if (p.statut === 'libre' || p.besoins.faim < ROUTE.faim || aDesVivres(p) || rentreManger(m, p)) return null;
@@ -111,7 +132,7 @@ export function vivresAuDepart(m: Monde, p: Personne, but: Vec): Stock | null {
   let d = Math.max(ROUTE.pres, l * ROUTE.detour);
   for (const s of m.sim.stocks) {
     const e = ecart(p, s);
-    if (e > d || s.genre === 'foyer' || s.charrette || s.etage !== undefined || estInaccessible(m, s.id) || herbesPendues(m, s) || estVide(vivresDeRoute(m, q, s))) continue;
+    if (e > d || s.genre === 'foyer' || s.charrette || s.etage !== undefined || condamne(m, s.id) || herbesPendues(m, s) || estVide(vivresDeRoute(m, q, s))) continue;
     [mieux, d] = [s, e];
   }
   return mieux;
@@ -122,14 +143,16 @@ export const VIVRES_DABORD = 'Il prend des vivres pour la route, puis part.';
 
 // ───────────── Le cheval qui attend ─────────────
 
-/** Un besoin l'arrête, à cheval ou en chemin vers son cheval : il retient lequel l'attend. */
+/** Ce cheval est loin de son piquet : c'est à son cavalier de le ramener, même le voyage fini. */
+const auLoin = (m: Monde, id: string): boolean => { const b = beteDe(m.sim, id); return !!b && ecart(b, b.piquet) > ROUTE.pres; };
+/** Un besoin l'arrête, à cheval ou en chemin vers son cheval, à l'aller comme au retour : il retient lequel l'attend. */
 export const garderCheval = (m: Monde, p: Personne): Pick<Personne, 'cheval'> => {
   const id = p.mene?.avec === 'selle' || p.mene?.longe ? p.mene.bete : p.monture;
-  return id !== undefined && enRoute(m, p) ? { cheval: id } : {};
+  return id !== undefined && (enRoute(m, p) || auLoin(m, id)) ? { cheval: id } : {};
 };
 export const sansCheval = ({ cheval: _cheval, ...p }: Personne): Personne => p;
-/** L'attend-il encore ? Plus dès qu'il repart, en selle ou à pied, qu'il arrive ou que l'on arrête le voyage. */
-export const chevalAttendu = (m: Monde, p: Personne): boolean => enRoute(m, p) !== null && (BESOINS.has(p.activite.genre) || !p.chemin.length);
+/** L'attend-il encore ? Plus dès qu'il repart sans lui, ou qu'il est arrivé. */
+export const chevalAttendu = (m: Monde, p: Personne): boolean => (enRoute(m, p) !== null || auLoin(m, p.cheval!)) && (BESOINS.has(p.activite.genre) || !p.chemin.length);
 const BESOINS: ReadonlySet<Personne['activite']['genre']> = new Set(['manger', 'dormir', 'se_chauffer', 'souffler', 'boire']);
 
 /** Ce que l'écran montre d'un voyage. */

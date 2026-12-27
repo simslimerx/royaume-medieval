@@ -221,8 +221,8 @@ export const vaPuiser = (m: Monde, p: Personne): boolean =>
 /** Il a soif, pas une goutte d'eau, mais un puits est commandé : le creuser passe avant l'ouvrage (comme `batirUnFeu`). */
 const puitsCommande = (m: Monde): Chantier | undefined => m.sim.chantiers.find((c) => c.genre === 'exterieur' && c.absent === undefined && EAU.puits.includes(c.type ?? ''));
 
-/** Un besoin qui passe avant l'ouvrage (`decider`), après la faim : l'activité `boire`, avec son `lieu` ; null : il n'a pas à y aller. */
-export function allerBoire(m: Monde, p: Personne, enRoute = false): Activite | null {
+/** Un besoin qui passe avant l'ouvrage (`decider`), après la faim : l'activité `boire`, avec son `lieu` ; null : il n'a pas à y aller. `des` : à partir de quelle soif. */
+export function allerBoire(m: Monde, p: Personne, enRoute = false, des: number = SOIF.boire): Activite | null {
   if (p.statut === 'libre') return null;
   const demande = demandeDe(p);
   const soif = soifDe(p);
@@ -231,7 +231,7 @@ export function allerBoire(m: Monde, p: Personne, enRoute = false): Activite | n
     return s && versLEau(s);
   }
   // On n'y regarde que toutes les cinq minutes.
-  if (soif < SOIF.boire || m.sim.pas % 5 || vaPuiser(m, p)) return null;
+  if (soif < des || m.sim.pas % 5 || vaPuiser(m, p)) return null;
   const s = ouBoire(m, p, soif);
   if (!s || (s.distance > POINTS_DEAU.nuit && soif < SOIF.loin && heureDeRepos(m))) return null;
   // Quitte à faire la route, il emporte la cruche vide ; pas en plein voyage.

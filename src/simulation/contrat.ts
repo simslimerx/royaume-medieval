@@ -215,6 +215,8 @@ export interface Mene {
   descend?: true;
   /** En plein trajet à cheval, il traverse un bois ou un gué à pied, le cheval à la longe ; il remontera (`avec` : « bat »). */
   longe?: true;
+  /** Le chemin qu'il suit en selle traverse un bois : il y mettra pied à terre. */
+  bois?: true;
 }
 /** L'âne de la caravane, ou un cheval. */
 export interface Bete {

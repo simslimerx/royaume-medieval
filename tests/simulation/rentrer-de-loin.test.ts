@@ -13,7 +13,7 @@ import { MARCHE } from '../../src/simulation/donnees/travaux';
 import { coutSurPlace, grilleDe } from '../../src/simulation/grille';
 import { RAISONS_PROMENADE } from '../../src/simulation/promenade';
 import { climat, generateur as faux } from '../modele/fausse-carte';
-import { nouvelle, ok, phrases } from './joueur';
+import { nouvelle, ok, phrases, rallier } from './joueur';
 
 /** Arrivé loin, on sait rentrer ; et le cheval sert vraiment sur les longs trajets. Un pays plat de 1000 m, tout découvert. */
 const J = S.ID_JOUEUR;
@@ -24,7 +24,7 @@ const sacDe = (e: EtatJeu) => e.simulation!.stocks.find((s) => s.baluchon)!;
 afterAll(() => M.brancherCarte(vrai, climatPour));
 type Sol = 'plaine' | 'foret' | 'eau';
 /** `sol` : ce qu'il y a à tant de mètres du départ, vers l'intérieur du pays. */
-function pays(sol: (dx: number, dy: number) => Sol = () => 'plaine'): EtatJeu {
+function pays(sol: (dx: number, dy: number) => Sol = () => 'plaine', rocher?: Vec): EtatJeu {
   const d = faux.genererCarte(5, 'grande').depart;
   const g: Generateur = {
     ...faux,
@@ -37,7 +37,7 @@ function pays(sol: (dx: number, dy: number) => Sol = () => 'plaine'): EtatJeu {
       }
       return { ...c, lieux: [] };
     },
-    sauvagesDuBloc: () => [],
+    sauvagesDuBloc: (_c, bx, by) => (rocher && rocher.x >> 5 === bx && rocher.y >> 5 === by ? [{ id: `s:${bx}:${by}:0`, sorte: 'rocher', type: 'rocher', modele: 0, x: rocher.x, y: rocher.y, angle: 0, echelle: 1 }] : []),
   };
   M.brancherCarte(g, climat);
   const e = nouvelle(5, 'grande');
@@ -101,7 +101,7 @@ describe('arrivé loin, il sait rentrer', () => {
   it('affamé en plein voyage : on dit la vraie cause, avec un bouton pour rentrer', () => {
     let e = pays();
     const sac = sacDe(e);
-    e = changer(e, { ...loin(sac, 300), ...OISIF, besoins: { ...lui(e).besoins, faim: 0.98 } });
+    e = changer(e, { ...loin(sac, 380), ...OISIF, besoins: { ...lui(e).besoins, faim: 0.98 } });
     e = S.avancer(ok(S.allerA(e, loin(sac, 450))).etat, 0.1);
     expect(S.voyageDuJoueur(e)).not.toBeNull();
     const a = S.alertes(e).find((x) => x.id === `loin:${J}`)!;
@@ -191,5 +191,86 @@ describe('toucher au large', () => {
     f = S.avancer(f, 3);
     expect(ecart(lui(f), lui(e))).toBeGreaterThan(20);
     expect(S.voyageDuJoueur(f)).not.toBeNull();
+  });
+});
+
+describe('l’ouvrage au loin se fait', () => {
+  it('sans vivres sur lui, il ne fait pas demi-tour : il va à son arbre, à 450 m, et y travaille', { timeout: 120_000 }, () => {
+    const la = loin(sacDe(pays()), 450);
+    const id = `s:${la.x >> 5}:${la.y >> 5}:0`;
+    let e = rallier(pays(undefined, la), la);
+    e = ok(S.designer(e, { genre: 'enlever_rocher', sauvageId: id })).etat;
+    const sac = sacDe(e);
+    // Le matin, à mi-chemin, sans rien sur lui et sans faim.
+    e = changer({ ...e, horloge: { ...e.horloge, heure: 7 } }, { ...loin(sac, 380), ...OISIF, porte: {}, besoins: { ...lui(e).besoins, faim: 0.1 } });
+    e = S.avancer(e, 0.1);
+    expect(lui(e).activite).toMatchObject({ genre: 'travailler' });
+    let fait = 0;
+    for (let i = 0; i < 60 * 9; i++) {
+      e = S.avancer(e, 1 / 60);
+      const p = lui(e);
+      if (p.besoins.faim < 0.3) expect(p.activite.genre === 'manger' && p.activite.etape === 'aller').toBe(false);
+      if (p.activite.genre === 'travailler' && p.activite.etape === 'faire') fait++;
+    }
+    expect(fait).toBeGreaterThan(60);
+  });
+});
+
+describe('une réserve trop loin pour un ouvrage ne l’est pas pour manger', () => {
+  const affame = (motif: 'loin' | 'murs'): { e: EtatJeu; sac: string } => {
+    let e = pays();
+    const sac = sacDe(e);
+    e = changer(e, { ...loin(sac, 450), ...OISIF, besoins: { ...lui(e).besoins, faim: 0.8 } });
+    const { pas } = e.simulation!;
+    return { e: { ...e, simulation: { ...e.simulation!, inaccessibles: { [sac.id]: pas + 600 }, motifs: { [sac.id]: motif } } }, sac: sac.id };
+  };
+  it('il rentre, de lui-même et par le bouton ; pas si elle est vraiment fermée', () => {
+    const { e, sac } = affame('loin');
+    const f = S.avancer(e, 0.1);
+    expect(lui(f).activite).toMatchObject({ genre: 'manger', etape: 'aller', de: sac });
+    expect(ecart(lui(f), lui(e))).toBeGreaterThan(0.5);
+    const b = S.avancer(ok(remedier(e, { genre: 'rentrer', nom: 'Rentrer' })).etat, 0.1);
+    expect(lui(b).activite).toMatchObject({ genre: 'manger', de: sac });
+    expect(lui(S.avancer(affame('murs').e, 0.1)).activite.genre).not.toBe('manger');
+  });
+});
+
+describe('le cheval rentre avec lui', () => {
+  const auLoin = (): EtatJeu => {
+    let e = ok(S.activerAttelage(pays((dx) => (Math.abs(dx) >= 40 && Math.abs(dx) < 420 ? 'foret' : 'plaine')))).etat;
+    const sac = sacDe(e);
+    const la = loin(sac, 450);
+    const a = e.simulation!.attelage!;
+    const cheval = { ...a.betes[0]!, id: 'bete-900', espece: 'cheval' as const, nom: 'Bayard', x: la.x + 2, y: la.y, piquet: loin(sac, 6) };
+    e = { ...e, simulation: { ...e.simulation!, attelage: { ...a, betes: [cheval] } } };
+    // Le soir le prendra dans le bois.
+    return changer({ ...e, horloge: { ...e.horloge, heure: 19 } }, { ...la, ...OISIF, porte: {}, besoins: { ...lui(e).besoins, faim: 0.5, sommeil: 0.3 } });
+  };
+  const bete = (e: EtatJeu) => e.simulation!.attelage!.betes[0]!;
+  it('au retour de lui-même, il dort en chemin et ne l’oublie pas', { timeout: 60_000 }, () => {
+    let e = auLoin();
+    let dormi = false;
+    for (let h = 0; h < 24 * 5; h++) {
+      e = S.avancer(e, 1);
+      if (lui(e).activite.genre === 'dormir' && ecart(lui(e), sacDe(e)) > 100) { dormi = true; expect(ecart(bete(e), lui(e))).toBeLessThan(5); }
+    }
+    expect(dormi).toBe(true);
+    expect(ecart(bete(e), bete(e).piquet)).toBeLessThan(30);
+    expect(bete(e).etat).toBeGreaterThan(0.9);
+  });
+  it('resté au loin : il broute, l’alerte le dit, et « Attacher ailleurs » envoie le chercher', { timeout: 120_000 }, () => {
+    let e = auLoin();
+    const sac = sacDe(e);
+    e = changer(e, { ...loin(sac, 5), besoins: { ...lui(e).besoins, faim: 0.05, sommeil: 0.1 } });
+    e = S.avancer({ ...e, horloge: { ...e.horloge, heure: 19 } }, 2);
+    // Personne n'y va de soi-même.
+    expect(ecart(bete(e), sac)).toBeGreaterThan(400);
+    expect(phrases(e).some((p) => /Ton cheval est resté au loin/.test(p))).toBe(true);
+    const r = ok(S.placerPiquet(e, 'bete-900', loin(sac, 8)));
+    expect(r.avis).toBe('Ton cheval est resté loin d’ici : ton personnage ira le chercher.');
+    e = r.etat;
+    for (let h = 0; h < 24 * 8 && ecart(bete(e), sac) > 15; h++) e = S.avancer(e, 1);
+    expect(ecart(bete(e), sac)).toBeLessThan(15);
+    expect(lui(e).sante).toBeGreaterThan(0.8);
   });
 });

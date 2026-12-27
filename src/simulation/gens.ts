@@ -21,7 +21,7 @@ import { creuseDe, demeureEn, logementDe } from './roche';
 import { besoinDe, materiauxAttendus, ouvrerChantier, posteDeTravail } from './chantiers';
 import { ID_JOUEUR } from './donnees/depart';
 import { avancerPromenade, repartir, sansEntame } from './promenade';
-import { aCote, aDesVivres, chevalAttendu, enRoute, garderCheval, lieuDeLOrdre, horsDePortee, mainsLibres, promene, rentreManger, tempsDeRentrer, vaAuLoin, retenir, sansCheval, vautLeRetour, vivresAuDepart, vivresDeRoute } from './voyage';
+import { aCote, aDesVivres, chevalAttendu, enRoute, garderCheval, lieuDeLOrdre, horsDePortee, mainsLibres, passeSonTour, promene, rentreManger, tempsDeRentrer, vaAuLoin, retenir, sansCheval, vautLeRetour, vivresAuDepart, vivresDeRoute } from './voyage';
 import { finirDevant } from './avis';
 import { apresRepas, atoutsDe, boire, boisDuFeuIci, estPlat, goutDeLaTable, feuDeCuisine, mangerAuPlat, platPour } from './cuisine';
 import { arroser } from './eau';
@@ -33,7 +33,7 @@ import { passer, seLasse } from './embauche';
 import { type PosteDeChantier, avancerPerche, passeurEnHaut, posteAuChantier, posteEnEquipe, poserPerche } from './postes';
 import { appelAuFeu, fuiteDuToit } from './usure';
 import { ATTELAGE } from './donnees/attelage';
-import { aSaMonture, aSonCheval, chevalPret, cheminMonte, conduire, detacher, enSelle, gardeLaBete, gesteDeSelle, lenteur, monterOuMener, quitterCheval, oublierMonture, passeAvec, portage, pourLabourer, pourPorter, prendSorte, prendreBete, ramener, rendementAraire, suiteDuVoyage, trainDe, trainer } from './attelage';
+import { aSaMonture, aSonCheval, chevalPret, cheminMonte, conduire, detacher, enSelle, gardeLaBete, gesteDeSelle, lenteur, monterOuMener, quitterCheval, oublierMonture, passeAvec, portage, pourLabourer, pourPorter, prendSorte, prendreBete, ramener, rendementAraire, suiteDuVoyage, suivreEnSelle, trainDe, trainer } from './attelage';
 import { attendLettre, remiseEnCours, visiter } from './visites';
 import { HALTE_ORDRE, SEUILS_ORDRE } from './donnees/vocations';
 import { MARCHE, TRAVAUX } from './donnees/travaux';
@@ -43,6 +43,7 @@ import { debuter, etapeOrdre, ordreActif, prochainTravail, transmettre } from '.
 import { COTE_CELLULE_BROUILLARD } from '../carte/contrat';
 import { guesOuverts } from '../carte/gues';
 import { ajouterPlages, contientPlage } from '../modele/masque';
+import { SOIF } from './donnees/soif';
 import { type Porte, passantDe, portes } from './portes';
 import { intention } from './vocation';
 import { DT, type Monde, RIEN, changer, entrees, heureDeRepos, estVide, froideur, grille, noter, quantite, remplacer, total, vue } from './monde';
@@ -50,7 +51,7 @@ import { abordStock, chargeDe, conteneursDe, deposer, estNourriture, placePour, 
 import { outilLegende, userLegende } from './legendes';
 import { ardeurDApprenti, attendSonEleve } from './lecons';
 import { vitesseOutil, outilPour, sansSonOutil, userVraiOutil } from './outils';
-import { type Travail, avantLeFilon, estInaccessible, estTransport, estUnFeu, raisonBlocage, foyersUtiles, habilete, metierDe, outilDe, ouvrer, reservePour, travailDe, userOutil, champDAbord } from './travaux';
+import { type Travail, avantLeFilon, cleLongue, condamne, estInaccessible, estTransport, estUnFeu, raisonBlocage, foyersUtiles, habilete, metierDe, outilDe, ouvrer, reservePour, travailDe, userOutil, champDAbord } from './travaux';
 
 import { changerDEtage, etageDuChantier, etageVise } from './etages';
 import { abordDuFour, livrerAuFour, placeAuFour } from './fours';
@@ -230,7 +231,7 @@ function lieuChaud(m: Monde, p: Personne): Activite | null {
   let mieux: Stock | null = null;
   let d = Infinity;
   for (const s of m.sim.stocks) {
-    if (s.genre !== 'foyer' || !quantite(s.contenu, 'bois') || estInaccessible(m, s.id)) continue;
+    if (s.genre !== 'foyer' || !quantite(s.contenu, 'bois') || condamne(m, s.id)) continue;
     const e = Math.hypot(s.x - p.x, s.y - p.y);
     if (e < d) [mieux, d] = [s, e];
   }
@@ -299,7 +300,7 @@ function repas(m: Monde, p: Personne, voyage = false): Activite | null {
   let feu: Stock | null = null;
   let d = Infinity;
   for (const s of m.sim.stocks) {
-    if (s.genre === 'foyer' || estInaccessible(m, s.id) || herbesPendues(m, s)) continue;
+    if (s.genre === 'foyer' || passeSonTour(m, p, s) || herbesPendues(m, s)) continue;
     const e = Math.hypot(s.x - p.x, s.y - p.y);
     if (e >= d || !entrees(s.contenu).some(([r]) => estNourriture(r))) continue;
     const f = aCuire(s) ? feuPour(m, s) : null;
@@ -333,19 +334,22 @@ export function composer(contenu: Contenu, rations: number, feu: boolean, regime
   return pris;
 }
 
-/** Loin de chez lui et presque à court de vivres, il rentre sans attendre d'avoir faim. Pas en plein voyage, ni pendant qu'il s'arrête là où on l'a envoyé. */
+/**
+ * Loin de chez lui et sans ouvrage, ou presque à court des vivres qu'on lui a fait prendre, il rentre à temps. Pas en plein voyage, ni pendant qu'il
+ * s'arrête là où on l'a envoyé ; celui qui travaille au loin sans vivres rentre comme avant, quand il a faim.
+ */
 function rentrerATemps(m: Monde, p: Personne): Activite | null {
-  if (m.sim.pas % 5 || p.statut === 'libre' || p.activite.halte || p.etage !== undefined || enRoute(m, p)) return null;
+  if (m.sim.pas % 5 || p.statut === 'libre' || p.activite.halte || p.etage !== undefined || ((p.activite.cle ?? p.activite.ordre) !== undefined && !p.vivres) || enRoute(m, p)) return null;
   const { vivres: _vivres, ...q } = p;
   const r = repas(m, { ...q, porte: {} });
   const s = r && stockDe(m, r.de);
   return s && tempsDeRentrer(m, p, s) ? r : null;
 }
-/** La faim ne réveille que s'il y a de quoi manger ; en route, de quoi manger tout près : on ne rentre pas en pleine nuit. */
+/** La faim ne réveille que s'il y a de quoi manger à portée : de loin, on ne rentre pas en pleine nuit, on se rendormirait aussitôt. */
 function mangeraitIci(m: Monde, p: Personne): boolean {
   const r = repas(m, p);
   const ou = r && stockDe(m, r.de);
-  return !!r && (!ou || aCote(p, ou) || aDesVivres(p) || !enRoute(m, p));
+  return !!r && (!ou || aDesVivres(p) || !horsDePortee(m, p, ou));
 }
 /** Un besoin qui passe avant l'ouvrage. Null : continuer ce qu'on fait. */
 function decider(m: Monde, p: Personne): Activite | null {
@@ -359,11 +363,11 @@ function decider(m: Monde, p: Personne): Activite | null {
   const nuit = heureDeRepos(m);
   const tard = sommeil >= s.sommeil || (nuit && sommeil >= (ordre ? SEUILS_ORDRE.nuit : SEUILS.sommeilNuit));
   // L'hiver, loin de son feu et sa route finie, il n'attend pas d'être transi : il y rentre, de nuit s'il le faut.
-  const feuLointain = froideur(m) >= FROIDEUR_FEU && !p.activite.halte && !enRoute(m, p) ? lieuChaud(m, p) : null;
+  const feuLointain = froideur(m) >= FROIDEUR_FEU && !p.activite.halte && p.activite.cle === undefined && !enRoute(m, p) ? lieuChaud(m, p) : null;
   const versSonFeu = feuLointain && horsDePortee(m, p, feuLointain.lieu!) && !porteAuFeu(m, p) ? feuLointain : null;
   const dormirIci = tard && (!versSonFeu || sommeil >= SEUILS.sommeil);
   // Il rentre manger de très loin : il dort et boit en chemin.
-  if (genre === 'manger' && rentreManger(m, p)) return dormirIci ? coucher(m, p) : faim >= SEUILS.faim && aDesVivres(p) ? { genre: 'manger', etape: 'aller' } : m.sim.soif ? allerBoire(m, p, true) : null;
+  if (genre === 'manger' && rentreManger(m, p)) return dormirIci ? coucher(m, p) : faim >= SEUILS.faim && aDesVivres(p) ? { genre: 'manger', etape: 'aller' } : m.sim.soif ? allerBoire(m, p, true, SOIF.retour) : null;
   if (genre === 'manger' || genre === 'boire') return null;
   const heureDeRepas = REPAS.some(([a, b]) => m.heure >= a && m.heure < b);
   if (genre === 'dormir') {
@@ -534,7 +538,7 @@ export function rejoindre(m: Monde, p: Personne, but: But): { ou: 'la' | 'route'
   const g = saGrille(m, p);
   if (aSonCheval(p)) {
     const monte = arrive(g, p, but) ? null : cheminMonte(m, p, but);
-    return { ou: 'route', p: monte ? { ...p, chemin: monte } : quitterCheval(m, p) };
+    return { ou: 'route', p: monte ? suivreEnSelle(p, monte) : quitterCheval(m, p) };
   }
   if (arrive(g, p, but)) return { ou: 'la', p };
   if (m.budget <= 0) return { ou: 'route', p };
@@ -543,7 +547,7 @@ export function rejoindre(m: Monde, p: Personne, but: But): { ou: 'la' | 'route'
   const train = trainDe(p);
   const passe = (porte: Porte): boolean => (p.mene ? passeAvec(m, p, train, porte) : portes().peutPasser(etat, p.id, porte, m.heure));
   // Aussi loin que ce soit, mais seulement sur un ordre, ou pour un besoin : chacun sait rentrer manger et se chauffer chez soi.
-  const loin = p.activite.ordre !== undefined || vaAuLoin(m, p) || (porteAuFeu(m, p) && !enRoute(m, p));
+  const loin = p.activite.ordre !== undefined || vaAuLoin(m, p) || p.activite.cle?.[0] === 'z' || (porteAuFeu(m, p) && !enRoute(m, p));
   /** Enfermé par une clôture basse sans portail, on ne meurt pas de faim derrière : on l'enjambe. */
   const chercher = function* (): ParTranches<Trajet & { enjambe?: true }> {
     const t = yield* chercherParTranches(g, p, but, passe, p.etage === undefined ? m.climat.neige : 0, { gues: gues && train !== 'roues', ...(train && { train }), ...(loin && { loin }) });
@@ -572,12 +576,13 @@ export function rejoindre(m: Monde, p: Personne, but: But): { ou: 'la' | 'route'
   return r.points.length ? { ou: 'route', p: { ...p, chemin: r.points, ...(r.enjambe && { enjambe: true as const }) } } : { ou: 'la', p };
 }
 /** Renonce pour une heure à un endroit qu'on ne peut pas atteindre, et retient pourquoi. */
-const noterInaccessible = (m: Monde, cle: string, motif: Motif = 'murs', minutes = PAS_AVANT_ESSAI): void => {
+const noterInaccessible = (m: Monde, cle: string, motif: Motif = 'murs', minutes = PAS_AVANT_ESSAI, long = false): void => {
+  if (long && motif === 'loin') m.sim.inaccessibles = { ...m.sim.inaccessibles, [cleLongue(cle)]: m.sim.pas + minutes };
   m.sim.inaccessibles = { ...m.sim.inaccessibles, [cle]: m.sim.pas + minutes };
   m.sim.motifs = { ...m.sim.motifs, [cle]: motif };
 };
 const renoncer = (m: Monde, p: Personne, cle: string, motif: Motif = 'murs'): Personne => {
-  noterInaccessible(m, cle, motif);
+  noterInaccessible(m, cle, motif, PAS_AVANT_ESSAI, p.activite.ordre !== undefined || vaAuLoin(m, p));
   // Un ordre impossible ne se répète pas sans fin : on l'oublie, et on dit pourquoi.
   const { ordre } = p.activite;
   return { ...p, activite: OISIF, chemin: [], ...(ordre !== undefined && { ordres: p.ordres.filter((o) => o.id !== ordre), refus: { phrase: PHRASES_MOTIF[motif], pas: m.sim.pas } }) };
@@ -954,7 +959,7 @@ function suivreOrdre(m: Monde, p: Personne): Personne {
     // Un ouvrage lointain : comme pour un voyage, il prend d'abord des vivres.
     const but = lieuDeLOrdre(m, p, o);
     const s = but && vivresAuDepart(m, p, but);
-    const cheval = p.statut === 'joueur' && m.sim.attelage?.seul !== false ? chevalPret(m, p) : undefined;
+    const cheval = but && p.statut === 'joueur' && m.sim.attelage?.seul !== false ? chevalPret(m, p, but) : undefined;
     if (s) return { ...libre, ordres: p.ordres.map((x) => (x === o ? { ...o, vivres: true as const } : x)), ...(cheval && { cheval: cheval.id }), activite: { genre: 'manger', etape: 'aller', de: s.id }, chemin: [] };
   }
   if (e === 'fini' || 'raison' in e) return { ...sansOrdre(libre, o.id), activite: OISIF, chemin: [], ...(e !== 'fini' && { refus: { phrase: e.raison, pas: m.sim.pas } }) };

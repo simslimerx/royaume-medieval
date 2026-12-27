@@ -12,7 +12,7 @@ import type { Personne, Simulation } from './contrat';
 import { HABILETES_DEPART, ID_JOUEUR, NOM_JOUEUR } from './donnees/depart';
 import { HALTE_ORDRE } from './donnees/vocations';
 import { avancee, degager, marcher, nouvellePersonne, tenirPorte } from './gens';
-import { aSaMonture, aSonCheval, chevalPret, cheminMonte, detacher, enSelle, oublierMonture, quitterCheval } from './attelage';
+import { aSaMonture, aSonCheval, chevalPret, cheminMonte, detacher, enSelle, oublierMonture, quitterCheval, suivreEnSelle } from './attelage';
 import { ROUTE } from './donnees/besoins';
 import { ATTELAGE } from './donnees/attelage';
 import { enjamberDroit } from './enjamber';
@@ -23,7 +23,7 @@ import { vieillirPistes } from './pistes';
 import { portes } from './portes';
 import { degagerLesTas } from './tas';
 import { Traversee } from './traversee';
-import { VIVRES_DABORD, butDuVoyage, sansVoyage, vivresAuDepart, voyageDuJoueur } from './voyage';
+import { VIVRES_DABORD, butDuVoyage, sansCheval, sansVoyage, vivresAuDepart, voyageDuJoueur } from './voyage';
 
 /**
  * Le premier morceau du chapitre 3 : « ton personnage sur la carte ». Il se tient sur ses terres et va où l'on touche. Rien d'autre ne
@@ -329,7 +329,7 @@ function envoyer(m: Monde, p: Personne, but: Vec, reste: number, minutes = 0): {
     const vers = { x: fin.x, y: fin.y, portee: PORTEE };
     const monte = p.mene ? cheminMonte(m, p, vers) : null;
     const a = p.mene ? null : longueurChemin(p, points) >= ATTELAGE.trajet ? enSelle(m, p, vers) : null;
-    if (monte) points = monte;
+    if (monte) [p, points] = [suivreEnSelle(p, monte), monte.points];
     else if (p.mene) p = detacher(m, p);
     else if (a) [p, points] = [a, a.chemin as Vec[]];
   }
@@ -355,7 +355,7 @@ function passerPrendreDesVivres(m: Monde, p: Personne, but: Vec): { p: Personne;
   if (plan && !(fin && Math.hypot(fin.x - p.x, fin.y - p.y) >= ROUTE.long)) return null;
   if (p.monture !== undefined) p = oublierMonture(m, p);
   if (p.mene && !aSonCheval(p)) p = detacher(m, p);
-  const cheval = p.mene?.bete ?? (p.statut === 'joueur' && m.sim.attelage?.seul !== false ? chevalPret(m, p)?.id : undefined);
+  const cheval = p.mene?.bete ?? (p.statut === 'joueur' && m.sim.attelage?.seul !== false ? chevalPret(m, p, but)?.id : undefined);
   const { enjambe: _enjambe, refus: _refus, file: _file, cherche: _cherche, entame: _entame, ...libre } = p;
   return { plan, p: { ...libre, chemin: [], voyage: { ...but, depuis: m.sim.pas, vivres: true, ...(!plan && { neuf: true as const }) }, ...(cheval !== undefined && { cheval }), activite: { genre: 'manger', etape: 'aller', de: s.id } } };
 }
@@ -420,7 +420,7 @@ export function arreterJoueur(etat: EtatJeu): ResultatDetaille {
   if (!p) return echec(AILLEURS);
   if (!butDuVoyage(p)) return { ok: true, etat };
   // Il n'allait à la réserve que pour ce voyage.
-  m.sim.personnes[i] = p.voyage?.vivres && p.activite.genre === 'manger' ? sansBut(sansVoyage(sousLesYeux(etat, m, p))) : lacherVoyage(etat, m, p);
+  m.sim.personnes[i] = sansCheval(p.voyage?.vivres && p.activite.genre === 'manger' ? sansBut(sansVoyage(sousLesYeux(etat, m, p))) : lacherVoyage(etat, m, p));
   return { ok: true, etat: { ...etat, simulation: fermer(m).simulation! } };
 }
 /** Il oublie où le joueur l'envoyait. S'il marchait, il s'arrête là où on le voit ; s'il mange ou dort, il finit. */

@@ -110,6 +110,10 @@ export const tropTard = (c: IdCulture): string => `Trop tard pour semer ${CULTUR
 /** De quoi manger bientôt, sans moulin ni four. */
 const vivriere = (c: IdCulture): boolean => CULTURES[c].vivriere === true;
 export const estInaccessible = (m: Pick<Monde, 'sim'>, cle: string): boolean => (m.sim.inaccessibles[cle] ?? 0) > m.sim.pas;
+/** Une recherche longue, elle aussi, a échoué pour cet endroit (`noterInaccessible`, `gens.ts`). */
+export const cleLongue = (cle: string): string => `long/${cle}`;
+/** Pour un besoin, qui va aussi loin qu'il faut : « trop loin » pour un ouvrage ne condamne pas la réserve où l'on rentre manger. */
+export const condamne = (m: Pick<Monde, 'sim'>, cle: string): boolean => (estInaccessible(m, cle) && m.sim.motifs?.[cle] !== 'loin') || estInaccessible(m, cleLongue(cle));
 
 /** Réserve la plus proche qui a de la place, sans compter celles qu'on ne peut pas atteindre. */
 export function reservePour(m: Monde, r: IdRessource, q: number, p: Vec): Stock | null {

@@ -108,6 +108,7 @@ function autreTravail(etat: EtatJeu, o: Ordre): { icone: NomIcone; nom: string; 
     case 'x': return { icone: 'soleil', nom: 'Mettre à sécher ou à fumer' };
     case 'f': return { icone: 'ble', nom: 'Cueillir les fruits' };
     case 'e': return { icone: 'pelle', nom: 'Creuser la terre' };
+    case 'z': return { icone: 'sabot', nom: 'Ramener une bête' };
     default: return { icone: 'agir', nom: 'Un travail' };
   }
 }

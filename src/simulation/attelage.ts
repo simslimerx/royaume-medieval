@@ -9,7 +9,7 @@ import { type But, type Trajet, chercherChemin, longueurChemin } from './chemin'
 import type { Activite, Charrette, Conduite, Attelage, Simulation, Bete, Contenu, EspeceBete, Mene, Personne, Stock } from './contrat';
 import { ABRIS } from './donnees/chantiers';
 import { ACHATS, ALLURES, ATTELAGE, BETES, CHARIOT, EQUIPEMENTS, NOMS_BETES, SOINS, TRAIN } from './donnees/attelage';
-import { ALLURE, CAPACITE_PORTAGE, FROIDEUR_FEU } from './donnees/besoins';
+import { ALLURE, CAPACITE_PORTAGE, FROIDEUR_FEU, ROUTE } from './donnees/besoins';
 import { ID_JOUEUR } from './donnees/depart';
 import { MARCHE } from './donnees/travaux';
 import { LIBRE_CARAVANE, pasEncoreVide } from './caravane';
@@ -488,19 +488,23 @@ function bienTotBarre(m: Monde, p: Personne, d: number): boolean {
 export function monterOuMener(m: Monde, p: Personne): Personne {
   const { mene } = p;
   if (!mene || mene.geste || !p.chemin.length) return p;
-  if (mene.avec === 'selle') return bienTotBarre(m, p, 2) ? { ...p, mene: { ...mene, geste: ATTELAGE.minutes.selle, descend: true, longe: true } } : p;
+  if (mene.avec === 'selle') return mene.bois && bienTotBarre(m, p, 2) ? { ...p, mene: { ...mene, geste: ATTELAGE.minutes.selle, descend: true, longe: true } } : p;
   const b = mene.longe && beteDe(m.sim, mene.bete);
   if (!b || pasEnSelle(m, grille(m), b) || pasEnSelle(m, grille(m), p) || refusDe(m, b, 'selle', p) || longueurChemin(p, p.chemin) < ATTELAGE.clair || Math.hypot(b.x - p.x, b.y - p.y) > 4) return p;
   // Il recule d'un pas jusqu'à la selle : de là aussi, la voie doit être libre.
   const q = { ...p, x: b.x, y: b.y, chemin: [{ x: p.x, y: p.y }, ...p.chemin] };
-  return bienTotBarre(m, q, ATTELAGE.clair) ? p : { ...q, mene: { bete: b.id, avec: 'selle', geste: ATTELAGE.minutes.selle } };
+  return bienTotBarre(m, q, ATTELAGE.clair) ? p : { ...q, mene: { bete: b.id, avec: 'selle', bois: true, geste: ATTELAGE.minutes.selle } };
 }
 /** Le voyageur et son cheval, en selle ou à la longe. */
 export const aSonCheval = (p: Personne): boolean => p.mene?.avec === 'selle' || p.mene?.longe === true;
 /** Il quitte son cheval : en mettant pied à terre, ou en l'attachant s'il le menait. */
 export const quitterCheval = (m: Monde, p: Personne): Personne => (p.mene?.avec === 'selle' ? descendre(p) : { ...detacher(m, p), chemin: [] });
+/** Un chemin à cheval ; `bois` : il en traverse, le cheval à la longe. */
+interface Monte { points: Vec[]; bois?: true }
+/** Il s'y engage. */
+export const suivreEnSelle = (p: Personne, { points, bois }: Monte): Personne => { const { bois: _bois, ...mene } = p.mene!; return { ...p, chemin: points, mene: { ...mene, ...(bois && { bois }) } }; };
 /** Le chemin à cheval vers cet endroit, ou jusqu'au plus près où il passe : devant la porte, à la lisière. Null : à pied, cela vaut mieux. */
-export function cheminMonte(m: Monde, p: Personne, but: But, min = ATTELAGE.trajet / 2): Vec[] | null {
+export function cheminMonte(m: Monde, p: Personne, but: But, min = ATTELAGE.trajet / 2): Monte | null {
   // Aussi loin qu'il irait à pied : c'est là que le cheval sert le plus.
   const pas = chemin(m, p, 'pied', p, but, 12_000, true).points;
   const pied = pas ? longueurChemin(p, pas) : 0;
@@ -508,7 +512,7 @@ export function cheminMonte(m: Monde, p: Personne, but: But, min = ATTELAGE.traj
   const gagne = (l: Vec[], reste: number): boolean => l.length > 0 && longueurChemin(p, l) * ALLURES.selle.cheval[1] + reste < pied * 0.9;
   if (dehorsIci(m, but)) {
     const r = chemin(m, p, 'selle', p, but, 6000).points;
-    if (r && gagne(r, 0)) return r;
+    if (r && gagne(r, 0)) return { points: r };
   }
   // Une maison, un bois au bout : il suit le même chemin qu'à pied, et descend là où le cheval ne passe plus.
   const g = grille(m);
@@ -517,7 +521,7 @@ export function cheminMonte(m: Monde, p: Personne, but: But, min = ATTELAGE.traj
   if (pied >= ATTELAGE.longue || ensemble) {
     // Un long trajet : il garde son cheval jusqu'au bout, ou jusqu'à la porte d'une maison.
     const { points, a, cheval } = aCheval(m, p, pas);
-    if (points.length && cheval < a * (ensemble ? 1.3 : 0.9)) return points;
+    if (points.length && cheval < a * (ensemble ? 1.3 : 0.9)) return { points, bois: true };
   }
   const barre = (q: Vec): boolean => pasEnSelle(m, g, q);
   const la: Vec[] = [];
@@ -534,18 +538,21 @@ export function cheminMonte(m: Monde, p: Personne, but: But, min = ATTELAGE.traj
     la.push(q);
     de = q;
   }
-  return gagne(la, pied - longueurChemin(p, la)) ? la : null;
+  return gagne(la, pied - longueurChemin(p, la)) ? { points: la } : null;
 }
-/** Celui qui l'attend depuis sa halte, même un peu loin ; sinon un cheval prêt tout près. */
-export function chevalPret(m: Monde, p: Personne): Bete | undefined {
-  const l = (m.sim.attelage?.betes ?? []).filter((x) => x.espece === 'cheval' && (x.id === p.cheval || Math.hypot(x.x - p.x, x.y - p.y) <= ATTELAGE.montoir) && !refusDe(m, x, 'selle', p));
+/** Celui qui l'attend depuis sa halte, même un peu loin ; un cheval prêt tout près ; ou celui qu'il a laissé au loin, si le détour en vaut la peine pour aller à `but`. */
+export function chevalPret(m: Monde, p: Personne, but: Vec): Bete | undefined {
+  const montoir = (x: Bete): number => (resteAuLoin(x) ? Math.max(ATTELAGE.montoir, 0.5 * Math.hypot(but.x - p.x, but.y - p.y)) : ATTELAGE.montoir);
+  const l = (m.sim.attelage?.betes ?? []).filter((x) => x.espece === 'cheval' && (x.id === p.cheval || Math.hypot(x.x - p.x, x.y - p.y) <= montoir(x)) && !refusDe(m, x, 'selle', p));
   return l.find((x) => x.id === p.cheval) ?? l[0];
 }
 /** Un cheval prêt tout près, pour un long trajet : il va d'abord à lui. Null : il part à pied. */
 export function enSelle(m: Monde, p: Personne, but: But): Personne | null {
   const a = m.sim.attelage;
   if (!a || a.seul === false || p.statut !== 'joueur' || p.mene || p.monture !== undefined || p.aDeux || p.perche || p.visite || p.etal || Math.hypot(but.x - p.x, but.y - p.y) < ATTELAGE.trajet * 0.7 || chargeDe(p.porte) > CAPACITE_PORTAGE + 1e-6) return null;
-  const b = chevalPret(m, p);
+  const b = chevalPret(m, p, but);
+  // Il rentre du côté de son piquet : il le ramène, même si le chemin n'est presque que du bois.
+  if (b && resteAuLoin(b) && Math.hypot(but.x - b.piquet.x, but.y - b.piquet.y) < 0.5 * Math.hypot(b.x - b.piquet.x, b.y - b.piquet.y)) p = { ...p, cheval: b.id };
   if (!b || !cheminMonte(m, { ...p, x: b.x, y: b.y }, but, ATTELAGE.trajet)) return null;
   const la = chemin(m, p, 'pied', p, { x: b.x, y: b.y, portee: 1.1 }).points;
   if (!la) return null;
@@ -660,7 +667,7 @@ function abris(m: Monde, o: Vec): Vec[] {
 }
 /** L'hiver, ou là où il n'y a pas d'herbe : son piquet va de lui-même près du foin et d'un mur. Celui que tu as choisi ne bouge pas. */
 function hiverner(m: Monde, b: Bete): Bete {
-  if (b.choisi || dansLHerbe(m, b.piquet) || (foin(m, b.piquet) && abritee(m.etat, b.piquet))) return b;
+  if (b.choisi || resteAuLoin(b) || dansLHerbe(m, b.piquet) || (foin(m, b.piquet) && abritee(m.etat, b.piquet))) return b;
   // Chacune sa place le long du mur.
   const autres = m.sim.attelage!.betes.filter((x) => x.id !== b.id);
   const l = abris(m, b.piquet).filter((p) => !autres.some((x) => Math.hypot(x.piquet.x - p.x, x.piquet.y - p.y) < 1.5)).slice(0, 12);
@@ -700,8 +707,8 @@ export function soigner(m: Monde): void {
     if (mene) [faim, fatigue] = [faim + SOINS.faimOuvrage, fatigue + f.peine];
     else {
       fatigue -= SOINS.repos;
-      // En voyage, il se contente de ce qui pousse sous les arbres.
-      if (dansLHerbe(m, b, attendue(m, b))) faim -= SOINS.brouter;
+      // En voyage, ou laissé au loin, il se contente de ce qui pousse sous les arbres.
+      if (dansLHerbe(m, b, attendue(m, b) || resteAuLoin(b))) faim -= SOINS.brouter;
       else {
         faim += SOINS.faim;
         const s = faim > 0.3 ? foin(m, b) : undefined;
@@ -742,6 +749,7 @@ export function alertesBetes(m: Monde): { id: string; niveau: 'info' | 'attentio
     if (b.malade !== undefined) dire('malade', 'attention', `${dit} est malade et ne travaille plus : ${b.faim > 0.6 ? 'donne-lui du foin' : 'garde-le à l’abri'} quelques jours, ou attends le printemps.`);
     else if (b.etat < SOINS.las && m.climat.saison === 'hiver') dire('bete', 'attention', `${dit} va tomber malade : ${b.faim > 0.6 ? 'donne-lui du foin' : 'mets-le à l’abri'} sans attendre.`);
     else if (b.etat < SOINS.las) dire('bete', 'attention', `${dit} s’affaiblit et travaille moins : ${b.faim > 0.6 ? 'donne-lui du foin' : 'mets-le à l’abri'}.`);
+    else if (resteAuLoin(b) && b.meneur === undefined && !attendue(m, b) && !m.sim.personnes.some((p) => p.id === ID_JOUEUR && Math.hypot(p.x - b.x, p.y - b.y) <= ROUTE.pres)) dire('bete_loin', 'attention', `${dit} est resté au loin : touche-le, puis « Attacher ailleurs » près de chez toi, et ton personnage ira le chercher.`);
     else if (b.faim > 0.6) dire('bete', 'attention', `${dit} a faim : ${garde > 1 ? 'attache-le près du foin' : 'fauche des herbes hautes, ou garde de la paille'}.`);
     else if (froideur(m) >= FROIDEUR_FEU && b.meneur === undefined && !abritee(m.etat, b)) dire('bete', 'info', `${dit} a froid dehors : attache-le contre un mur, sous un toit.`);
     else if (jour >= SOINS.hiver.prevenir && jour < 36 && garde < besoin && b === m.sim.attelage!.betes[0]) dire('foin', 'info', `${m.sim.attelage!.betes.length > 1 ? 'Tes bêtes mangeront' : `${dit} mangera`} ${besoin} bottes de fourrage cet hiver : fauche des herbes hautes, ou garde de la paille.`);
@@ -750,8 +758,12 @@ export function alertesBetes(m: Monde): { id: string; niveau: 'info' | 'attentio
 }
 /** Elle attend son cavalier, arrêté en plein voyage (`voyage.ts`) : elle broute et se repose là, sans rentrer. */
 const attendue = (m: Pick<Monde, 'sim'>, b: Bete): boolean => m.sim.personnes.some((p) => p.cheval === b.id);
+/** Trop loin de son piquet pour qu'on aille la chercher en passant. */
+const resteAuLoin = (b: Bete): boolean => Math.hypot(b.x - b.piquet.x, b.y - b.piquet.y) > ROUTE.chez;
 /** Le soir, ou quand elle a faim, elle rentre à son piquet : quelqu'un la ramène. */
 export function aRamener(m: Monde, b: Bete): boolean {
+  // Si loin, personne n'y va de soi-même : son cavalier le ramène en rentrant, ou le joueur le demande (`placerPiquet`).
+  if (resteAuLoin(b)) return b.meneur === undefined && m.sim.personnes.some((p) => p.ordres.some((o) => o.cle === `z:${b.id}`));
   return b.meneur === undefined && !attendue(m, b) && Math.hypot(b.x - b.piquet.x, b.y - b.piquet.y) > (b.demande ? 1.5 : 4) && (m.heure >= coucher(m) - 2 || b.faim > 0.6 || b.demande === true);
 }
 /** Une minute pour ramener la bête à son piquet ; null : c'est fait, ou impossible. */
@@ -787,6 +799,12 @@ export const placerPiquet = (etat: EtatJeu, id: string, point: Vec): ResultatTac
     const p = Number.isFinite(point.x) && Number.isFinite(point.y) && coutEn(g, point) > 0 ? point : null;
     if (!p) return { raison: 'On ne peut pas planter de piquet ici.' };
     changerBete(m, id, { piquet: { x: p.x, y: p.y }, choisi: true, demande: true });
+    // Restée au loin : personne n'irait de soi-même. Le personnage y va, comme sur un ordre, avec des vivres.
+    const moi = m.sim.personnes.find((q) => q.id === ID_JOUEUR);
+    if (moi && b.meneur === undefined && resteAuLoin({ ...b, piquet: p })) {
+      if (!moi.ordres.some((o) => o.cle === `z:${id}`)) remplacer(m.sim.personnes, { ...moi, ordres: [...moi.ordres, { id: nouvelId(m, 'ordre'), donnePar: ID_JOUEUR, transmis: true, genre: 'travailler', cle: `z:${id}` }] });
+      return { avis: `${maj(BETES[b.espece].dit)} est resté loin d’ici : ton personnage ira le chercher.` };
+    }
     return dansLHerbe(m, p) || abritee(m.etat, p) || foin(m, p) ? undefined : { avis: 'Ni herbe, ni foin, ni abri ici : il n’y restera pas longtemps en bonne santé.' };
   });
 /** Vrai : on sort la bête de soi-même quand on y gagne. Faux : elle reste à son piquet. */

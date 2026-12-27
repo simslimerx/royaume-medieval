@@ -128,7 +128,7 @@ function contratLu(c: Brut): ContratOuvrier {
 }
 const posteLu = (b: unknown): Pick<Personne, 'poste'> => (estObjet(b) && texte(b['cle']) && texte(b['role']) && Object.hasOwn(ROLES_CHANTIER, b['role'] as string) ? { poste: { cle: texte(b['cle'])!, role: texte(b['role'])!, ...(fini(b['tour']) && { tour: positif(b['tour']) }) } } : estObjet(b) && texte(b['cle']) && /^\d+$/.test(texte(b['role']) ?? '') ? { poste: { cle: texte(b['cle'])!, role: texte(b['role'])! } } : {});
 const AVEC = ['bat', 'charrette', 'araire', 'selle'] as const;
-const meneLu = (v: unknown): Mene | null => (estObjet(v) && texte(v['bete']) ? { bete: texte(v['bete'])!, avec: parmi(v['avec'], AVEC, 'bat'), ...(texte(v['charrette']) && { charrette: texte(v['charrette'])! }), ...(positif(v['geste']) > 0 && { geste: positif(v['geste']) }), ...(v['descend'] === true && { descend: true as const }), ...(v['longe'] === true && { longe: true as const }) } : null);
+const meneLu = (v: unknown): Mene | null => (estObjet(v) && texte(v['bete']) ? { bete: texte(v['bete'])!, avec: parmi(v['avec'], AVEC, 'bat'), ...(texte(v['charrette']) && { charrette: texte(v['charrette'])! }), ...(positif(v['geste']) > 0 && { geste: positif(v['geste']) }), ...(v['descend'] === true && { descend: true as const }), ...(v['longe'] === true && { longe: true as const }), ...(v['bois'] === true && { bois: true as const }) } : null);
 const poseLue = (v: unknown): { x: number; y: number; angle: number } | null => (point(v) ? { x: v.x, y: v.y, angle: fini((v as unknown as Brut)['angle']) ? ((v as unknown as Brut)['angle'] as number) : 0 } : null);
 const PERCHES = ['echelle', 'toit', 'echafaudage'] as const;
 const percheLue = (b: unknown): Pick<Personne, 'perche'> =>
