@@ -8,6 +8,7 @@ import { ATTENDUES, COFFRE_RARE } from '../../../simulation/donnees/commerce';
 import { type IdRessource, RESSOURCES } from '../../../donnees/ressources';
 import { nombre, quantiteEnClair } from '../../../economie';
 import { estHalle, jourDe } from '../../../modele';
+import { meublesDeMaison, parIdentifiant } from '../../../modele/index-spatial';
 import type { Vec } from '../../../rendu/contrat';
 import type { Personne as Apparence } from '../../../rendu/personnages';
 import { type VueFilon, type VuePierre, jaugeDeSoif, lireEtages, lireFours, metierPour, BRUT_SANS_MINEUR, FILONS_MINE, METIERS_PIERRES, PIERRES, RECETTES_FOUR, ATELIERS, type Alerte, type AReparer, type Filon, attelage, deblais, filons, terrassements, type VueOutils, type VuePeche, type VueToit, aReparer, etatToit, outils, peche, type LieuReserves, type NiveauAlerte, type SePerd, culturesActives, ordonner, reserves as lieuxDeReserve, seGate, type VueChantier, type VueStock, ABRIS, ID_JOUEUR, TRAVAUX, alertes, besoinsActifs, champs, chantiers, devisChantier, disponible, estCouverte, estFait, gens, inventaire, joursDeNourriture, lettres, manqueEnTout, pieces, recolteActive, stocks, tachesMarquees } from '../lectures';
@@ -260,9 +261,9 @@ export function parRubrique(reserves: readonly LigneStock[], tout: boolean, mine
 
 /** Nom d'une chose posée ou tracée, d'après son identifiant. */
 export function nomDe(etat: EtatJeu, id: string): string {
-  const meuble = etat.meubles.find((m) => m.id === id);
+  const meuble = parIdentifiant(etat.meubles).get(id);
   if (meuble) return MEUBLES[meuble.type]?.nom ?? 'Meuble';
-  const type = etat.exterieurs.find((x) => x.id === id)?.type ?? etat.traces.find((x) => x.id === id)?.type;
+  const type = parIdentifiant(etat.exterieurs).get(id)?.type ?? etat.traces.find((x) => x.id === id)?.type;
   if (type) return ficheExterieur(type)?.nom ?? 'Ouvrage';
   const h = etat.maisons.findIndex((x) => x.id === id);
   return h < 0 ? 'Ouvrage' : nomMaison(etat, h);
@@ -294,9 +295,9 @@ const ETATS: Readonly<Record<string, [etat: string, va: Habitant['va']]>> = {
   enferme: ['Est enfermé', 'mal'], sante: ['S’affaiblit', 'mal'], faim: ['A faim', 'gene'], soif: ['A soif', 'gene'], froid: ['A froid', 'gene'], sommeil: ['Manque de sommeil', 'gene'],
   lit: ['Dort mal', 'gene'], moral: ['Se lasse', 'gene'], ordre: ['N’a pas pu obéir', 'gene'], voix: ['N’a pas entendu ton ordre', 'gene'],
 };
-const etatDe = (id: string, liste: readonly Alerte[]): [string, Habitant['va']] => {
+const etatDe = (id: string, parPersonne: ReadonlyMap<string, readonly Alerte[]>): [string, Habitant['va']] => {
   // Une alerte peut parler de lui sans dire comment il va (son ouvrage, un ordre…) : on passe à la suivante.
-  const siennes = liste.filter((x) => x.personneId === id).map((x) => x.id.split(':')[0]!);
+  const siennes = (parPersonne.get(id) ?? []).map((x) => x.id.split(':')[0]!);
   const a = siennes.find((x) => ETATS[x]);
   return a ? ETATS[a]! : siennes.includes('plainte') ? ['Se plaint', 'gene'] : ['Va bien', 'bien'];
 };
@@ -314,7 +315,7 @@ const pluriel = (n: number, un: string, plusieurs = `${un}s`): string => `${nomb
 function logementsDe(etat: EtatJeu, enCours: ReadonlyMap<string, VueChantier>): Logement[] {
   const maisons = etat.maisons.flatMap((h, i): Logement[] => {
     if (!h.pieces.some((p) => !estHalle(h, p.id))) return [];
-    const lits = etat.meubles.filter((m) => m.maisonId === h.id && estLit(m.type));
+    const lits = meublesDeMaison(etat, h.id).filter((m) => estLit(m.type));
     const prets = estCouverte(etat, h) ? lits.filter((m) => estFait(etat, m.id)).length : 0;
     const c = enCours.get(h.id);
     const detail = c ? `En chantier : ${c.nom.toLowerCase()}` : prets ? pluriel(prets, 'lit') : lits.length ? 'Son lit n’est pas encore fait' : 'Aucun lit';
@@ -398,12 +399,14 @@ export function lireRoyaume(etat: EtatJeu): VueRoyaume | null {
   if (!sim || !royaumeVivant(etat)) return null;
   const vit = besoinsActifs(etat);
   const prevenir = alertes(etat);
+  const parPersonne = new Map<string, Alerte[]>();
+  for (const a of prevenir) if (a.personneId !== undefined) { const l = parPersonne.get(a.personneId); if (l) l.push(a); else parPersonne.set(a.personneId, [a]); }
   const cs = chantiers(etat);
   const parId = new Map(sim.personnes.map((p) => [p.id, p]));
   const tous = gens(etat);
   const habitants = tous.filter((g) => g.statut !== 'libre').map((g): Habitant => {
     const p = parId.get(g.id)!;
-    const [dit, va] = etatDe(g.id, prevenir);
+    const [dit, va] = etatDe(g.id, parPersonne);
     const eau = jaugeDeSoif(etat, g.id);
     return {
       id: g.id, nom: g.id === ID_JOUEUR && g.nom !== 'Toi' ? `${g.nom} (toi)` : g.nom, metier: majuscule(metierPour(g.vocation, g)), phrase: g.phrase, etat: dit, va,

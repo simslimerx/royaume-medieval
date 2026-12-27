@@ -1,8 +1,9 @@
 import { JOURS_ANNEE } from '../carte/contrat';
 import type { IdRessource } from '../donnees/ressources';
 import type { EtatJeu } from '../jeu/contrat';
-import { contoursMonde } from '../modele';
+import { type PlanMaison, contoursMonde } from '../modele';
 import { centreDeGravite } from '../modele/geometrie';
+import { parIdentifiant } from '../modele/index-spatial';
 import { segmentsTrace } from '../modele/regles';
 import { graineTexte, hacher } from '../rendu/alea';
 import type { Vec } from '../rendu/contrat';
@@ -43,8 +44,14 @@ const DEFAUT = TOITS_USES['tuiles']!;
 const ficheToit = (type: string): (typeof TOITS_USES)[string] => (Object.hasOwn(TOITS_USES, type) ? TOITS_USES[type]! : DEFAUT);
 /** La couverture d'une maison, d'après son devis : matériau et mètres carrés. */
 function couverture(etat: EtatJeu, id: string): { type: string; surface: number } | null {
-  const h = etat.maisons.find((x) => x.id === id);
+  const h = parIdentifiant(etat.maisons).get(id);
   if (!h) return null;
+  let r = couvertures.get(h);
+  if (r === undefined) couvertures.set(h, (r = couvertureDuPlan(h)));
+  return r;
+}
+const couvertures = new WeakMap<PlanMaison, { type: string; surface: number } | null>();
+function couvertureDuPlan(h: PlanMaison): { type: string; surface: number } | null {
   let mieux: { type: string; surface: number } | null = null;
   for (const p of planDe(h).values()) {
     const [etape, poste, type] = p.cle.split('/');
@@ -232,7 +239,7 @@ function cible(m: Pick<Monde, 'etat' | 'sim'>, objetId: string | undefined): Rep
   if (!u) return null;
   if (sorte === 'toit') {
     const t = u.toits.find((x) => x.id === id);
-    const h = m.etat.maisons.find((x) => x.id === id);
+    const h = parIdentifiant(m.etat.maisons).get(id!);
     const c = t && couverture(m.etat, t.id);
     if (!t || !h || !c) return null;
     const f = ficheToit(t.type);

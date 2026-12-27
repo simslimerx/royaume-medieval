@@ -31,7 +31,7 @@ import { mijoter, raisonCuisine, travailCuisine } from './cuisine';
 import { aArroser, refusArroser } from './eau';
 import { attraitDuRangement, avancerFournee, estGardee, fournees, refusConserver, travailConserver } from './rangement';
 import { CHAMP, DISTANCE_REFERENCE, FRUITIERS, GLANAGE, HEURES_JOURNEE, type IdGlanage, POIDS_IMPORTANCE, PREVOYANCE, REGARNIR, REPOUSSE, TRAVAUX, URGENCE_CHAMP, URGENCE_FAIM, URGENCE_FEU, URGENCE_LIT, VERGER } from './donnees/travaux';
-import { type Monde, MINUTES_JOUR, RIEN, changer, entrees, froideur, grille, memoire, nouvelId, noter, quantite, rangDe, remplacer, retirer, ajouterA, version } from './monde';
+import { type Monde, MINUTES_JOUR, RIEN, cachetDe, changer, entrees, froideur, grille, memoire, nouvelId, noter, quantite, rangDe, remplacer, retirer, ajouterA, version } from './monde';
 import { abordStock, chargeDe, phraseSansPlace, placePour, poserASol, prendre, rationsDe, enTout, foyersDe, stockDe, stocksAvec, tientDansLeSac, conteneursDe } from './stocks';
 import { affichage, affichages, lecture } from './avis';
 import { litsBatis, meubleDe } from './bati';
@@ -481,7 +481,9 @@ export function travailDe(m: Monde, cle: string | undefined): Travail | null {
 }
 
 /** Tout ce qu'il y a à faire en ce moment, y compris ce qui est bloqué. */
-export function tousLesTravaux(m: Monde): Travail[] {
+export const tousLesTravaux = (m: Monde): readonly Travail[] => travauxVus([cachetDe(m)], () => listerTravaux(m));
+const travauxVus = memoire<readonly Travail[]>();
+function listerTravaux(m: Monde): Travail[] {
   const res: Travail[] = m.sim.taches.map((t) => dUneTache(m, t));
   const garder = (t: Travail | null): void => void (t && res.push(t));
   for (const p of m.sim.parcelles) garder(dUneParcelle(m, p.id) ?? semailles(m, p.id));

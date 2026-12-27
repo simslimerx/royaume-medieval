@@ -233,8 +233,17 @@ const SUR_PLACE: ReadonlySet<string> = new Set(['cuisson']);
 const portable = (type: string): boolean => !SUR_PLACE.has(MEUBLES[type]!.categorie);
 
 /** Tour de la maison, un pas en dehors des murs : deux places devant chaque mur, dans l'ordre où l'on bâtit. */
-export function tourDe(etat: EtatJeu, maison: PlanMaison): Vec[] {
+export function tourDe(etat: EtatJeu, maison: PlanMaison): readonly Vec[] {
   const g = grilleDe(etat);
+  let par = tours.get(g);
+  if (!par) tours.set(g, (par = new WeakMap()));
+  let r = par.get(maison);
+  if (!r) par.set(maison, (r = faireLeTour(g, maison)));
+  return r;
+}
+/** Il ne dépend que de la grille et du plan : gardé avec eux. */
+const tours = new WeakMap<Grille, WeakMap<PlanMaison, readonly Vec[]>>();
+function faireLeTour(g: Grille, maison: PlanMaison): Vec[] {
   const pts = contoursMonde(maison).flatMap((c) => {
     const o = centreDeGravite([c]);
     return c.flatMap((a, i) => {

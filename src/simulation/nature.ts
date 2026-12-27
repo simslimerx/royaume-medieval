@@ -13,7 +13,7 @@ import { vigueur } from './gens';
 import { caseLibre, grilleDe } from './grille';
 import { aDuFeu, lire, quantiteDe } from './lecture';
 import { trouverOu } from './lieux';
-import { MINUTES_JOUR, type Monde, ouvrir } from './monde';
+import { MINUTES_JOUR, type Monde, ouvrir, parEtat } from './monde';
 import { type Berge, bergeSous, blocageDePeche, passerPeche, pecher, preparerPeche, refusDePecher, recetteTenue, travailDePeche, trouverBerge } from './peche';
 import { blocageDeCollet, bonnePlace, colletPres, passerCollets, preparerCollet, tendre, travailDeCollet } from './pieges';
 import { type Travail, habilete, raisonBlocage, travailDe } from './travaux';
@@ -168,7 +168,7 @@ export function lignesTendues(etat: EtatJeu): { personneId: string; eau: Vec }[]
   }) : [];
 }
 export const etatToit = (etat: EtatJeu, maisonId: string): VueToit | null => ((m) => m && toitDe(m, maisonId))(lire(etat));
-export const aReparer = (etat: EtatJeu): AReparer[] => ((m) => (m ? reparations(m) : []))(lire(etat));
+export const aReparer = parEtat((etat: EtatJeu): readonly AReparer[] => ((m) => (m ? reparations(m) : []))(lire(etat)));
 export const degats = (etat: EtatJeu) => ((m) => (m ? degatsDe(m) : []))(lire(etat));
 export const tempete = (etat: EtatJeu): VueTempete | null => ((m) => m && tempeteDe(m))(lire(etat));
 /** Un petit feu dans un toit, tant qu'on l'éteint et quelques heures après. `part` glisse entre deux minutes. */
