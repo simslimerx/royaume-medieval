@@ -806,3 +806,14 @@ Même réglage, `activerCultures`. À ne pas confondre avec `ranges` (`mobilier.
 - **Charger la charrette** : `{ genre: 'charger', point }` accepte un tas, le sac du départ ou une réserve touchée, même dans la maison (la charrette attend devant la porte). Du sac, les vivres et les graines restent au sec tant qu'il y a autre chose. Refus : `raison`, prête à afficher.
 - **Petit feu de toit** : la maisonnée et les voisins à moins de `FEU_DE_TOIT.appel` mètres se lèvent et accourent (`feuDeToit(etat).gens`). `phrase` dit s'ils accourent ou s'ils l'éteignent déjà ; leur pose est `arroser`.
 - **Lit prêt à poser** : quand quelqu'un dort par terre, il passe avant les champs, après la maison à monter et le feu qui presse.
+
+## Aller vite : ce que la simulation retient
+
+Dans une ville de 300 personnes, relire tous les meubles à chaque décision figeait le jeu. Les calculs lourds gardent donc leur dernière réponse. Une réponse gardée doit être EXACTEMENT celle qu'on aurait refaite : jamais une approximation, jamais « à peu près la même minute ».
+
+- **Les listes du plan de travail** (`m.sim.stocks`, `personnes`, `taches`, `parcelles`, `fruitiers`, `marques`, `chantiers`) sont en lecture seule pour le compilateur. On ne les change que par `mettre`, `ajouterA`, `remplacer`, `retirer`, `raccourcir` (`monde.ts`), ou en posant une liste neuve : leur `version` suit toute seule.
+- **`memoire()([…], calcul)`** garde un résultat tant que rien de `[…]` n'a changé. Y mettre tout ce que le calcul lit : des références (l'état est immuable), des nombres, et pour une liste du plan de travail la liste ET sa `version`. Jamais `m.etat.simulation` ni `vue(m).simulation` entière : prendre ses champs. L'heure (`m.sim.pas`) compte dès qu'on lit `inaccessibles`.
+- **`memoireDe()`** : la même chose, une réponse par objet immuable (un chantier, une parcelle). **`cachetDe(m)`** : un nombre qui change au moindre changement du monde, quand on ne sait pas dire de quoi le calcul dépend.
+- **`parEtat(lecture)`** : une lecture de l'écran, gardée avec les derniers états. Ce qu'elle rend ne se modifie pas : `readonly`.
+- `vivresAssures` (`travaux.ts`) retient la réponse du PREMIER qui la demande dans la minute : ne pas l'appeler plus tôt ni pour quelqu'un de plus, l'ordre se verrait.
+- `tests/simulation/memoires.test.ts` compare, à toute heure et après chaque geste, l'état dont on se souvient et une copie que le jeu n'a jamais vue. Toute nouvelle mémoire doit y passer.

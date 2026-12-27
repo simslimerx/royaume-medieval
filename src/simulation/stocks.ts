@@ -151,11 +151,11 @@ export function horsDesFeux(m: Pick<Monde, 'sim'>, r: IdRessource): number {
   if (n === undefined) par.set(r, (n = stocksAvec(m, r).reduce((s, x) => s + (x.genre === 'foyer' ? 0 : quantite(x.contenu, r)), 0)));
   return n;
 }
-const foyersPoses = memoire<readonly Stock[]>();
-/** Les stocks des feux, dans l'ordre de la liste. */
 const poses = memoire<readonly Stock[]>();
 /** Les tas et les feux, dans l'ordre de la liste. */
 export const tasEtFeux = (m: Pick<Monde, 'sim'>): readonly Stock[] => poses([m.sim.stocks, version(m.sim.stocks)], () => m.sim.stocks.filter((s) => s.genre === 'sol' || s.genre === 'foyer'));
+const foyersPoses = memoire<readonly Stock[]>();
+/** Les stocks des feux, dans l'ordre de la liste. */
 export const foyersDe = (m: Pick<Monde, 'sim'>): readonly Stock[] => foyersPoses([m.sim.stocks, version(m.sim.stocks)], () => {
   // La même liste tant qu'aucun feu n'a changé, même si l'on a pris ailleurs.
   const l = m.sim.stocks.filter((s) => s.genre === 'foyer');
