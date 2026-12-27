@@ -91,7 +91,7 @@ type Femme = boolean;
 const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 const heures = (n: number): string => `${Math.floor(n + 1e-6)} h`;
 /** « débutant », « débutante » ; un maître reste un maître. */
-const accorder = (mot: string, f: Femme): string => (f && mot !== 'maître' ? mot.replace(/é$/, 'ée').replace(/ant$/, 'ante') : mot);
+export const accorder = (mot: string, f: Femme): string => (f && mot !== 'maître' ? mot.replace(/é$/, 'ée').replace(/ant$/, 'ante') : mot);
 /** Ce que ce métier change, en une phrase et son chiffre ; vide : un métier d'avant. */
 const apport = (etat: EtatJeu, id: IdMetier, f: Femme): { dit: string; chiffre: string } | null => {
   const x = lireMetiers(etat)?.metiers.find((q) => q.id === id);

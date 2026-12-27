@@ -6,7 +6,7 @@ import { hacher } from '../rendu/alea';
 import type { Contenu, Etal, MeubleEtal, Personne } from './contrat';
 import { meublesDuMarchand } from './mobilier';
 import { outilsAVendre, vendreOutils } from './outils';
-import { COFFRE, COFFRE_METAL, HALTE, MARCHAND } from './donnees/commerce';
+import { COFFRE, COFFRE_METAL, COFFRE_RARE, HALTE, MARCHAND } from './donnees/commerce';
 import { ID_JOUEUR } from './donnees/depart';
 import { babillardDe } from './embauche';
 import { aDuFeu, lire } from './lecture';
@@ -46,10 +46,17 @@ export function compter(vendre: Contenu, acheter: Contenu, deja: Contenu = {}): 
   const paye = entrees(acheter).reduce((s, [r, n]) => s + prixVente(r) * n, 0);
   return { recu: Math.floor(recu + 1e-6), paye: Math.max(0, Math.ceil(paye - 1e-6)) };
 }
-/** Ce qu'il apporte ce jour-là : toujours la même chose pour le même jour et le même pays. */
-const marchandises = (graine: number, jour: number, metal: boolean): Contenu => ({
+/** Ses choses rares de ce passage : chacune vient une fois par saison, jamais deux ni zéro ; laquelle vient d'abord dépend du pays et de la saison. */
+function raretes(graine: number, jour: number): Contenu {
+  const { jourDeSaison } = saisonLe(jour);
+  const tour = (MARCHAND.jours as readonly number[]).indexOf(jourDeSaison) + (hacher(graine, jour + 1 - jourDeSaison, 0, 43) < 0.5 ? 0 : 1);
+  return Object.fromEntries(COFFRE_RARE.filter((_, i) => (i + tour) % MARCHAND.jours.length === 0));
+}
+/** Ce qu'il apporte ce jour-là : toujours la même chose pour le même jour et le même pays. `rares` : avec les fours. */
+export const marchandises = (graine: number, jour: number, metal: boolean, rares = false): Contenu => ({
   ...(metal && Object.fromEntries(COFFRE_METAL)),
   ...Object.fromEntries(COFFRE.map(([r, q], i) => ({ r, q, rang: hacher(graine, jour, i, 41) })).sort((a, b) => a.rang - b.rang).filter(({ r }) => !metal || !COFFRE_METAL.some(([x]) => x === r)).slice(0, MARCHAND.sortes).map(({ r, q }) => [r, q])),
+  ...(rares && raretes(graine, jour)),
 });
 /** Avec les trente niveaux, il n'apporte pas un métal bien au-dessus de son client. Éteints : tout, sans y toucher. */
 const offertes = (m: Monde, c: Contenu): Contenu => {
@@ -72,7 +79,7 @@ export function envoyerMarchand(m: Monde): void {
   m.sim.personnes.push({
     id: nouvelId(m, 'marchand'), nom: MARCHAND.nom, statut: 'libre', vocation: 'copiste', ordres: [], consignes: [], autonome: false, x: entree.x, y: entree.y, metiers: {}, porte: {},
     besoins: { faim: 0, sommeil: 0, froid: 0, repos: 0 }, moral: 1, regime: [], sante: 1, activite: { genre: 'oisif', etape: 'faire' }, chemin: [],
-    etal: { etape: 'aller', sortie: entree, depuis: m.sim.pas, bourse: MARCHAND.bourse, coffre: offertes(m, marchandises(m.etat.carte!.graine, jour, !!m.sim.outils)), achetes: {}, ...(m.sim.ranges && { meubles: meublesDuMarchand(m) }) },
+    etal: { etape: 'aller', sortie: entree, depuis: m.sim.pas, bourse: MARCHAND.bourse, coffre: offertes(m, marchandises(m.etat.carte!.graine, jour, !!m.sim.outils, !!m.sim.fours)), achetes: {}, ...(m.sim.ranges && { meubles: meublesDuMarchand(m) }) },
   });
 }
 /** Toute la halte tient-elle là ? Dehors, au sec, sans mur, objet, arbre, champ ni maison en projet dessous. */

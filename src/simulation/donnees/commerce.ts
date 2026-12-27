@@ -42,6 +42,13 @@ export const COFFRE: readonly (readonly [IdRessource, number])[] = [
 /** Avec les vrais outils : à chaque passage, un outil de fer, du métal et le charbon qu'il faut pour le forger, en plus de `sortes` autres choses. */
 export const COFFRE_METAL: readonly (readonly [IdRessource, number])[] = [['outils', 1], ['fer', 4], ['cuivre', 4], ['etain', 2], ['charbon', 6]];
 
+/**
+ * Ce que personne ne fait au pays, en plus de ses `sortes` choses : une fois par saison chacun, l'un à son premier passage, l'autre au second.
+ * Fours allumés seulement (`activerFours`) ; et, avec les trente niveaux, seulement à qui peut s'en servir (bois précieux : dès le niveau 16, deux avant que l'écrin à gemmes se montre). Le
+ * bois précieux fait l'écrin et les beaux meubles ; le cuir, les soufflets du four de fondeur et du grand four.
+ */
+export const COFFRE_RARE: readonly (readonly [IdRessource, number])[] = [['bois_precieux', 6], ['cuir', 4]];
+
 /** Ranger, vendre et acheter des meubles (`activerMobilier`). */
 export const MOBILIER = {
   /** Un meuble rangé prend sa place au sol ; un toit en garde tant de mètres carrés, par mètre carré couvert. */

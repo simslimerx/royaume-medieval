@@ -676,6 +676,7 @@ export class MoteurGl implements MoteurJeu {
     const pleut = (this.orage.force > 0 || this.orageVu > 0) && this.etageMontre > -2;
     const tout = this.aRedessiner(vu, heure, camera, affichage, t);
     if (!tout && !(pleut && t - this.dessineA >= PAS_PLUIE) && !(foule?.marche && t - this.dessineA >= PAS_MARCHE) && !(foule?.anime && t - this.dessineA >= (foule.travaille ? CADENCE_REPOS.geste : CADENCE_REPOS.vivant)) && !(this.rodage?.length && t - this.dessineA >= 30)) {
+      if (this.rangeSeul) this.rangerDAvance(t);
       this.ombresAuCalme(t);
       return;
     }
@@ -1000,7 +1001,11 @@ export class MoteurGl implements MoteurJeu {
     this.avant = { etat, cx: c.cx, cy: c.cy, e: c.echelle, affichage: { ...a } };
     if (!pareil || this.retaille || this.fondu) this.activite = t;
     // Ce qu'un geste a laissé à faire se termine à plein débit : images attendues, blocs à peindre, retour à la pleine densité.
-    const reste = this.groupeA !== null || this.etiquettesBougent || this.remuant || this.aRefaire || !!this.lot || this.chantier.livrees > 0 || !this.net || !!this.prochain || !!this.monde?.bouge || !!this.monde?.brume.a || (!!this.monde && (!!this.ancien || this.naissent(t) || t - this.monde.ancienne.a < FONDU_BLOC));
+    // Ce qui est livré d'avance (un étage voisin, les environs) ne change rien à l'écran : on le range sans recomposer l'image.
+    const livre = this.chantier.livrees > 0;
+    const dAvance = livre && !!this.monde && !this.chantier.proches;
+    this.rangeSeul = false;
+    const reste = this.groupeA !== null || this.etiquettesBougent || this.remuant || this.aRefaire || !!this.lot || (livre && !dAvance) || !this.net || !!this.prochain || !!this.monde?.bouge || !!this.monde?.brume.a || (!!this.monde && (!!this.ancien || this.naissent(t) || t - this.monde.ancienne.a < FONDU_BLOC));
     // Un pas de climat se fond dans le suivant : une vingtaine d'images par seconde suffisent, sans réveiller le reste.
     // Rien ne bouge, on attend des images : redessiner sans cesse volerait du temps à ceux qui les peignent.
     const m = this.monde;
@@ -1012,7 +1017,10 @@ export class MoteurGl implements MoteurJeu {
     // Un toit attend ses meubles et rien d'autre ne bouge : sans carte graphique, chaque image volerait du temps aux ouvriers.
     if (this.toitAttend && !this.fondu && t - this.activite >= CALME) return t - this.dessineA >= CADENCE_ATTENTE;
     // Juste après un geste, on dessine à plein débit au cas où ; si rien n'a changé, la place des gens suffit entre deux écrans entiers.
-    this.gensSeuls = pareil && !reste && !this.retaille && !this.fondu && t - this.entierA < CADENCE_REPOS.calme;
+    // Au fond de la mine, jeu en pause : ni ciel ni ombres. Une fois l'image entière refaite au calme, après le dernier geste, elle n'a plus
+    // à revenir : la place des lampes suffit.
+    const recent = t - this.entierA < CADENCE_REPOS.calme || (this.etageVise < -1 && this.etageMontre < -1 && v?.etat === etat && this.entierA - this.activite >= REPOS_APRES);
+    this.gensSeuls = pareil && !reste && !this.retaille && !this.fondu && recent;
     if (!this.repos || this.ombresPretes) return true;
     // L'heure a sauté : tant que les ombres d'avant sont à l'écran, on dessine à plein débit, même si rien d'autre ne bouge.
     if (this.sautSoleil && this.scene) return true;
@@ -1022,8 +1030,21 @@ export class MoteurGl implements MoteurJeu {
     const vivant = this.vivant;
     const charge = this.cadence.blocs < CADENCE_AISEE && this.chantier.enAttente > 0;
     // La nuit, compté depuis le dernier vacillement : quelqu'un qui marche, recomposé seul, n'arrête pas la lueur des flammes.
-    if (t - this.entierA < CADENCE_REPOS.calme && t - (vivant && this.nuit > 0 ? this.flammesA : this.dessineA) < (vivant ? (charge ? CADENCE_ATTENTE : CADENCE_REPOS.vivant) : CADENCE_REPOS.calme)) return false;
-    return vivant || this.aFinir || this.heureSeVoit(heure, t);
+    const trop = recent && t - (vivant && this.nuit > 0 ? this.flammesA : this.dessineA) < (vivant ? (charge ? CADENCE_ATTENTE : CADENCE_REPOS.vivant) : CADENCE_REPOS.calme);
+    if (!trop && (vivant || this.aFinir || this.heureSeVoit(heure, t))) return true;
+    this.rangeSeul = dAvance;
+    return false;
+  }
+
+  /** Rien à redessiner, mais une livraison d'avance attend sa place en mémoire. */
+  private rangeSeul = false;
+  /** La range, et donne la suite aux ouvriers, sans toucher à l'écran. Après la dernière, la scène est revue une fois. */
+  private rangerDAvance(t: number): void {
+    this.image++;
+    if (this.recevoir(t)) this.aRefaire = true;
+    if (this.image % 120 === 0) this.balayer();
+    this.chantier.distribuer();
+    this.chantier.travaillerIci(4);
   }
 
   /** Portails des clôtures, à leur place, et s'ils sont ouverts. */

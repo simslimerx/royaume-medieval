@@ -377,7 +377,7 @@ export interface VueMetier {
   /** Il servirait aujourd'hui, et personne ne le sait : quelqu'un pourrait se présenter. */
   utile: boolean;
   /** Ceux qui le savent, le joueur compris. */
-  gens: readonly { id: string; nom: string; maitrise: Maitrise }[];
+  gens: readonly { id: string; nom: string; maitrise: Maitrise; femme: boolean }[];
 }
 export interface VueMetiers {
   metiers: readonly VueMetier[];
@@ -391,9 +391,13 @@ export function vueMetiers(etat: EtatJeu): VueMetiers | null {
   const utiles = new Set(metiersUtiles(m));
   const metiers = (Object.keys(METIERS) as IdMetier[]).map((id): VueMetier => {
     const [aide, raison] = [AIDES[id], attente(id)];
+    const la = siens(m).filter((p) => p.metiers[id] !== undefined);
+    // Le nom va avec ceux qui le savent, s'ils sont tous hommes, ou toutes femmes ; sinon, le nom courant.
+    const femme = (p: Personne): boolean => p.id !== ID_JOUEUR && estFemme(p);
+    const accorde = la.length && la.every((p) => femme(p) === femme(la[0]!)) ? la[0] : undefined;
     return {
-      id, nom: nomDe(id), salaire: METIERS[id].salaire, ...(aide && { dit: `${id === 'fileuse' ? 'Elle' : 'Il'} ${aide.dit}.`, chiffre: aide.chiffre }), grise: raison !== undefined, ...(raison !== undefined && { raison }), utile: utiles.has(id),
-      gens: siens(m).filter((p) => p.metiers[id] !== undefined).map((p) => ({ id: p.id, nom: p.nom, maitrise: maitrise(p.metiers[id]!) })),
+      id, nom: accorde ? metierPour(id, accorde) : nomDe(id), salaire: METIERS[id].salaire, ...(aide && { dit: `${(accorde ? femme(accorde) : id === 'fileuse') ? 'Elle' : 'Il'} ${aide.dit}.`, chiffre: aide.chiffre }), grise: raison !== undefined, ...(raison !== undefined && { raison }), utile: utiles.has(id),
+      gens: la.map((p) => ({ id: p.id, nom: p.nom, maitrise: maitrise(p.metiers[id]!), femme: femme(p) })),
     };
   });
   const moi = m.sim.personnes.find((p) => p.id === ID_JOUEUR && p.metiers.intendant !== undefined);

@@ -24,8 +24,13 @@ export interface EtatRichesse {
   readonly fetes?: readonly number[];
   /** La dernière montée ou descente, à annoncer ; `office` : niveau donné d'office à un pays déjà commencé. */
   readonly annonce?: { readonly niveau: number; readonly pas: number; readonly baisse?: true; readonly office?: true };
+  /** L'avoir à son plus haut depuis que l'on tient ce niveau : ce qui a baissé s'y compare. Absent (pays d'avant) : on ne sait pas. */
+  readonly repere?: Repere;
   readonly terres: TerresComptees;
 }
+/** En pièces entières. Les six familles de l'avoir, puis ce que l'usure ôtait ce jour-là. */
+export const PARTS_REPERE = ['maisons', 'meubles', 'terres', 'betes', 'reserves', 'pieces', 'toits', 'outils', 'clotures'] as const;
+export type Repere = { readonly niveau: number } & Readonly<Record<(typeof PARTS_REPERE)[number], number>>;
 
 type Brut = Readonly<Record<string, unknown>>;
 const estObjet = (v: unknown): v is Brut => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -36,7 +41,7 @@ const entre = (v: unknown, max: number): number => (Number.isSafeInteger(v) ? Ma
 /** Relit une sauvegarde. Ce qui est illisible est laissé, jamais d'erreur. */
 export function relireRichesse(v: unknown): EtatRichesse | undefined {
   if (!estObjet(v)) return undefined;
-  const { refus, annonce } = v;
+  const { refus, annonce, repere } = v;
   const terres = estObjet(v['terres']) ? v['terres'] : {};
   const achetees = estObjet(terres['achetees']) ? terres['achetees'] : {};
   return {
@@ -46,6 +51,7 @@ export function relireRichesse(v: unknown): EtatRichesse | undefined {
     ...(estNombre(v['sousDepuis']) && { sousDepuis: v['sousDepuis'] }),
     ...(Array.isArray(v['fetes']) && { fetes: v['fetes'].filter((n): n is number => Number.isSafeInteger(n) && n >= 1 && n <= 30) }),
     ...(estObjet(annonce) && { annonce: { niveau: entre(annonce['niveau'], 30), pas: positif(annonce['pas']), ...(annonce['baisse'] === true && { baisse: true as const }), ...(annonce['office'] === true && { office: true as const }) } }),
+    ...(estObjet(repere) && PARTS_REPERE.every((x) => estNombre(repere[x])) && { repere: { niveau: entre(repere['niveau'], 30), ...(Object.fromEntries(PARTS_REPERE.map((x) => [x, repere[x]])) as Record<(typeof PARTS_REPERE)[number], number>) } }),
     terres: {
       depart: positif(terres['depart']), achetees: { surface: positif(achetees['surface']), payees: positif(achetees['payees']) },
       recues: (Array.isArray(terres['recues']) ? terres['recues'] : []).flatMap((t) => (estObjet(t) && positif(t['surface']) > 0 ? [{ surface: positif(t['surface']), pas: positif(t['pas']) }] : [])),

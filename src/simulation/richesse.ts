@@ -11,7 +11,7 @@ import { AVANCE, FETE, NIVEAUX_RICHESSE, PAR_RANG, RANGS, RYTHME_RICHESSE } from
 import { aDuFeu } from './lecture';
 import { MINUTES_JOUR, type Monde, noter, quantite, vue } from './monde';
 import { seGate } from './rangement';
-import type { EtatRichesse } from './richesse-etat';
+import { type EtatRichesse, PARTS_REPERE, type Repere } from './richesse-etat';
 import { prendre, rationsDe, rationsUnite } from './stocks';
 import { type ResultatTache, commander } from './taches';
 
@@ -125,12 +125,25 @@ export const activerNiveaux = (etat: EtatJeu): ResultatTache =>
     };
     return undefined;
   });
+const reperer = (niveau: number, { familles, use }: Avoir): Repere => {
+  const parts: Omit<Repere, 'niveau'> = { ...familles, ...use };
+  return { niveau, ...(Object.fromEntries(PARTS_REPERE.map((x) => [x, Math.round(parts[x])])) as typeof parts) };
+};
+/** Le plus haut avoir depuis que l'on tient ce niveau. Sous le seuil, il ne bouge pas : c'est à lui que l'on compare. */
+function tenirRepere(r: EtatRichesse, a: Avoir): EtatRichesse {
+  if (a.total < fiche(r.niveau).seuil) return r;
+  const n = reperer(r.niveau, a);
+  const total = (x: Repere): number => Object.keys(a.familles).reduce((s, f) => s + x[f as FamilleAvoir], 0);
+  if (r.repere?.niveau === r.niveau && (total(r.repere) > total(n) || PARTS_REPERE.every((x) => r.repere![x] === n[x]))) return r;
+  return { ...r, repere: n };
+}
 /** Une fois par heure de jeu (`temps.ts`). */
 export function tenirRichesse(m: Monde): void {
   const e = vue(m);
   const terres = terresAJour(e, m.sim.richesse!.terres);
   let r: EtatRichesse = terres === m.sim.richesse!.terres ? m.sim.richesse! : { ...m.sim.richesse!, terres };
-  const { total } = avoirDe(e);
+  const avoir = avoirDe(e);
+  const { total } = avoir;
   r = monter(r, niveauPour(total), m.sim.pas);
   // Au premier niveau de son rang, on ne descend plus : le rang est acquis.
   if (r.niveau <= premierDuRang(r.rang) || total >= fiche(r.niveau).seuil) {
@@ -143,6 +156,7 @@ export function tenirRichesse(m: Monde): void {
     const fetes = r.fetes?.filter((n) => n <= niveau);
     r = { ...reste, niveau, annonce: { niveau, pas: m.sim.pas, baisse: true }, ...(fetes && { fetes }), ...(niveau > premierDuRang(r.rang) && total < fiche(niveau).seuil && { sousDepuis: m.sim.pas }) };
   }
+  r = tenirRepere(r, avoir);
   if (r !== m.sim.richesse) m.sim.richesse = r;
 }
 
@@ -222,11 +236,33 @@ export const lancerFete = (etat: EtatJeu): ResultatTache =>
 
 // ───────────── Ce qu'il faut en dire ─────────────
 
-/** Pourquoi l'avoir a baissé, et quoi faire : la plus grosse perte que l'on sache réparer. */
+/** Ce qui a baissé depuis le repère, du plus gros au plus petit. Ce que l'on a bâti ou acheté entre-temps n'est pas perdu : c'est ôté des pièces, puis des réserves. */
+function baisses(m: Monde, a: Avoir, avant: Repere): [number, string][] {
+  const ici = reperer(avant.niveau, a);
+  const perdu = (x: (typeof PARTS_REPERE)[number]): number => Math.max(0, avant[x] - ici[x]);
+  const use = (x: 'toits' | 'outils' | 'clotures'): number => Math.max(0, ici[x] - avant[x]);
+  let gagne = (Object.keys(a.familles) as FamilleAvoir[]).reduce((s, x) => s + Math.max(0, ici[x] - avant[x]), 0);
+  const net = (q: number): number => { const n = Math.max(0, q - gagne); gagne = Math.max(0, gagne - q); return n; };
+  const pieces = net(perdu('pieces'));
+  const reserves = net(Math.max(0, perdu('reserves') - use('outils')));
+  return ([
+    [pieces, 'tes pièces sont parties. Vends ta récolte au marchand pour en regagner'],
+    [reserves, m.sim.cuisine && seGate(m).length ? 'tes réserves baissent, et certaines se gâtent. Mets-les à l’abri, ou vends-les' : 'tes réserves baissent. Récolte et range de quoi les remplir'],
+    [use('toits'), USURE.toits], [use('outils'), USURE.outils], [use('clotures'), USURE.clotures],
+    [perdu('maisons') - use('toits') - use('clotures'), 'tu as moins de bâtiments qu’avant. Bâtis, et ta fortune remontera'],
+    [perdu('meubles'), 'tu as moins de meubles qu’avant. Fais-en de nouveaux'],
+    [perdu('terres'), 'tu as moins de terre qu’avant. Achètes-en quand tu pourras'],
+    [perdu('betes'), 'tes bêtes et tes charrettes valent moins qu’avant. Prends soin d’elles'],
+  ] as [number, string][]).filter(([n]) => n >= 1).sort((x, y) => y[0] - x[0]);
+}
+const USURE = { toits: 'tes toits vieillissent. Répare-les, et ils reprennent leur valeur', outils: 'tes outils s’usent. Entretiens-les, ou fais-en de neufs', clotures: 'tes clôtures vieillissent. Redresse-les' } as const;
+/** Pourquoi l'avoir a baissé, et quoi faire : la plus grosse baisse. Pays d'avant, sans repère : l'usure si elle pèse, sinon on n'accuse rien de précis. */
 function causeDe(m: Monde, a: Avoir): string {
-  const [perte, phrase] = ([[a.use.toits, 'tes toits vieillissent : répare-les, et ils reprennent leur valeur'], [a.use.outils, 'tes outils s’usent : entretiens-les, ou fais-en de neufs'], [a.use.clotures, 'tes clôtures vieillissent : redresse-les']] as [number, string][]).sort((x, y) => y[0] - x[0])[0]!;
-  if (perte >= 20) return phrase;
-  return m.sim.cuisine && seGate(m).length ? 'tes réserves se gâtent : mets-les à l’abri, ou vends-les' : 'tu as dépensé ou usé plus que tu n’as gagné : bâtis, ou vends ta récolte';
+  const avant = m.sim.richesse?.repere;
+  const vraie = avant && baisses(m, a, avant)[0];
+  if (vraie) return vraie[1];
+  const [perte, phrase] = ([[a.use.toits, USURE.toits], [a.use.outils, USURE.outils], [a.use.clotures, USURE.clotures]] as [number, string][]).sort((x, y) => y[0] - x[0])[0]!;
+  return perte >= 20 ? phrase : 'tu as dépensé ou usé plus que tu n’as gagné. Bâtis, ou vends ta récolte';
 }
 const liste = (l: readonly Ouverture[], n = 4): string => l.slice(0, n).map((o) => o.nom.toLowerCase()).join(', ') + (l.length > n ? '…' : '');
 /** Matières et plats ne se posent pas : l'annonce n'en parle pas. */

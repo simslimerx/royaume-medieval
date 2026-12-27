@@ -198,6 +198,15 @@ describe('les métiers', () => {
     expect(t.s.message?.texte).toBe('Aubin : fileur, débutant.');
     expect(S.gens(t.s.partie.etat).find((g) => g.id === 'x')!.metier).toBe('Fileur');
   });
+  it('la page Métiers aussi : « Fileur » pour Aubin, « Fileuse » pour Margot, et leurs phrases', () => {
+    const metier = (qui: string, id: string) => S.lireMetiers(avec(base, qui, id as 'fileuse'))!.metiers.find((m) => m.id === id)!;
+    expect(metier('Aubin', 'fileuse')).toMatchObject({ nom: 'fileur', dit: expect.stringMatching(/^Il tire/), gens: [{ nom: 'Aubin', femme: false }] });
+    expect(metier('Margot', 'fileuse')).toMatchObject({ nom: 'fileuse', dit: expect.stringMatching(/^Elle tire/), gens: [{ nom: 'Margot', femme: true }] });
+    expect(metier('Margot', 'charbonnier')).toMatchObject({ nom: 'charbonnière', dit: expect.stringMatching(/^Elle /) });
+    // Un homme et une femme (le joueur sait déjà le travail de la terre) : le nom courant. Personne : pareil.
+    expect(metier('Margot', 'paysan').nom).toBe('paysan');
+    expect(S.lireMetiers(avec(base, 'Margot', 'charbonnier'))!.metiers.find((m) => m.id === 'fileuse')!.nom).toBe('fileuse');
+  });
   it('changer de métier : prévenu d’abord ; les métiers sans ouvrage sont grisés et muets', () => {
     const t = telephone(avec(base, 'Aubin', 'paysan'));
     t.s.changerOutil('agir');

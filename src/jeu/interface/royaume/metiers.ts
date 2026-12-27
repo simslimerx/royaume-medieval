@@ -1,6 +1,7 @@
 import { bouton, h } from '../dom';
 import { icone } from '../icones';
 import { type VueMetier, type VueMetiers, lireMetiers } from '../lectures';
+import { accorder } from '../outillage';
 import type { Outils, Rubrique } from './outils';
 
 /** La liste des métiers : ceux que l'on a chez soi, ceux qui serviraient, les autres, et en gris ceux dont l'ouvrage n'existe pas encore. */
@@ -26,7 +27,7 @@ export function creerMetiers(o: Outils): Rubrique {
     const b = bouton('ligne-r depliant-r', () => { ouvert = la ? null : m.id; o.peindre(); }, h('span', 'texte-r', h('b', '', majuscule(m.nom)), m.gens.length ? h('span', 'doux', m.gens.map((g) => g.nom).join(', ')) : null), icone('retour'));
     b.dataset.cle = `metier/${m.id}`;
     b.setAttribute('aria-expanded', String(la));
-    return h('div', 'pli-r', b, la ? h('div', 'dedans-r', m.dit ? h('p', '', m.dit) : null, m.chiffre ? h('p', 'doux', `${majuscule(m.chiffre)}.`) : null, ...m.gens.map((g) => h('p', 'doux', `${g.nom} : ${g.maitrise}`)), h('p', 'doux', `Salaire habituel : ${o.nombre(m.salaire)} pièce${m.salaire > 1 ? 's' : ''} par jour.`)) : null);
+    return h('div', 'pli-r', b, la ? h('div', 'dedans-r', m.dit ? h('p', '', m.dit) : null, m.chiffre ? h('p', 'doux', `${majuscule(m.chiffre)}.`) : null, ...m.gens.map((g) => h('p', 'doux', `${g.nom} : ${accorder(g.maitrise, g.femme)}`)), h('p', 'doux', `Salaire habituel : ${o.nombre(m.salaire)} pièce${m.salaire > 1 ? 's' : ''} par jour.`)) : null);
   };
   const gris = (m: VueMetier): HTMLElement => {
     const b = bouton('ligne-r gris-r', () => {}, h('span', 'texte-r', h('b', '', majuscule(m.nom)), m.raison ? h('span', 'doux', majuscule(m.raison)) : null));

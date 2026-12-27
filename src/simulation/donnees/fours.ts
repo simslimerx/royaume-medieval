@@ -126,5 +126,6 @@ export const D_OU_VIENT: Readonly<Partial<Record<IdRessource, string>>> = {
   briques: 'cuis-en dans une meule à briques, avec de l’argile et du bois', tuiles: 'cuis-en dans une meule à briques, avec de l’argile et du bois', chaux: 'cuis du calcaire dans une meule à briques', charbon_bois: 'fais-en dans une meule à charbon, avec du bois',
   calcaire: 'ouvre une carrière dans un massif de calcaire', minerai_fer: 'un mineur en trouve sous la montagne', minerai_cuivre: 'un mineur en trouve plus bas sous la montagne', minerai_etain: 'un mineur en trouve plus bas sous la montagne',
   minerai_plomb: 'un mineur en trouve plus bas sous la montagne', minerai_argent: 'il faut creuser profond sous la montagne', minerai_or: 'il faut creuser très profond sous la montagne',
+  bois_precieux: 'le marchand en apporte une fois par saison', cuir: 'le marchand en apporte une fois par saison',
   cuivre: 'fonds d’abord du minerai de cuivre', etain: 'fonds d’abord du minerai d’étain', fer: 'fonds d’abord du minerai de fer',
 };
