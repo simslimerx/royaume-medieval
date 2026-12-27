@@ -3,7 +3,7 @@ import { memeEndroit } from './designation';
 import type { SauvageChange } from '../jeu/contrat';
 import { constructible, contoursMonde, estAMoi } from '../modele';
 import { distancePolygone } from '../modele/geometrie';
-import { maisonsAutour, objetsAutour } from '../modele/index-spatial';
+import { maisonsAutour, objetsAutour, parIdentifiant } from '../modele/index-spatial';
 import { gene, rayonSauvage, sauvagesPres } from '../modele/monde';
 import { rayonGenant } from '../modele/regles';
 import type { EtatJeu } from '../jeu/contrat';
@@ -31,8 +31,8 @@ import { mijoter, raisonCuisine, travailCuisine } from './cuisine';
 import { aArroser, refusArroser } from './eau';
 import { attraitDuRangement, avancerFournee, estGardee, fournees, refusConserver, travailConserver } from './rangement';
 import { CHAMP, DISTANCE_REFERENCE, FRUITIERS, GLANAGE, HEURES_JOURNEE, type IdGlanage, POIDS_IMPORTANCE, PREVOYANCE, REGARNIR, REPOUSSE, TRAVAUX, URGENCE_CHAMP, URGENCE_FAIM, URGENCE_FEU, URGENCE_LIT, VERGER } from './donnees/travaux';
-import { type Monde, MINUTES_JOUR, RIEN, cachetDe, changer, entrees, froideur, grille, memoire, nouvelId, noter, quantite, rangDe, remplacer, retirer, ajouterA, version } from './monde';
-import { abordStock, chargeDe, phraseSansPlace, placePour, poserASol, prendre, rationsDe, enTout, foyersDe, stockDe, stocksAvec, tientDansLeSac, conteneursDe } from './stocks';
+import { type Monde, MINUTES_JOUR, RIEN, cachetDe, changer, entrees, froideur, grille, memoire, nouvelId, noter, quantite, rangDe, remplacer, retirer, total, ajouterA, version } from './monde';
+import { abordStock, chargeDe, phraseSansPlace, placePour, poserASol, prendre, rationsDe, enTout, foyersDe, stockDe, stocksAvec, tasEtFeux, contenancePour, reservesDe, tientDansLeSac, conteneursDe } from './stocks';
 import { affichage, affichages, lecture } from './avis';
 import { litsBatis, meubleDe } from './bati';
 import { DEBUT_HIVER, provisions } from './provisions';
@@ -115,14 +115,16 @@ export const cleLongue = (cle: string): string => `long/${cle}`;
 /** Pour un besoin, qui va aussi loin qu'il faut : « trop loin » pour un ouvrage ne condamne pas la réserve où l'on rentre manger. */
 export const condamne = (m: Pick<Monde, 'sim'>, cle: string): boolean => (estInaccessible(m, cle) && m.sim.motifs?.[cle] !== 'loin') || estInaccessible(m, cleLongue(cle));
 
-const placesParRessource = memoire<Map<IdRessource, readonly { s: Stock; place: number; attrait: number }[]>>();
-/** Les réserves où il reste de la place pour cette ressource, dans l'ordre de la liste. Gardées tant qu'aucun stock ni aucun meuble n'a changé. */
-function placesPour(m: Monde, r: IdRessource): readonly { s: Stock; place: number; attrait: number }[] {
-  const par = placesParRessource([m.sim.stocks, version(m.sim.stocks), conteneursDe(m.etat), !!m.sim.cuisine, m.etat.simulation?.fours], () => new Map());
+interface Gardien { i: number; contenance: number | null; attrait: number }
+const gardiensVus = memoire<Map<IdRessource, readonly Gardien[]>>();
+/** Les réserves qui gardent cette ressource, dans l'ordre de la liste, pleines ou non. Gardées tant que rien n'est posé ni retiré. `contenance` nulle : le sac du départ, dont la place se compte autrement. */
+function gardiens(m: Monde, r: IdRessource): readonly Gardien[] {
+  const par = gardiensVus([reservesDe(m), conteneursDe(m.etat), !!m.sim.cuisine, m.etat.simulation?.fours], () => new Map());
   let l = par.get(r);
-  if (!l) par.set(r, (l = m.sim.stocks.flatMap((s) => {
-    const place = s.genre === 'reserve' || s.baluchon ? placePour(m.etat, s, r) : 0;
-    return place > 0 ? [{ s, place, attrait: attraitDuRangement(m, s, r) }] : [];
+  if (!l) par.set(r, (l = reservesDe(m).flatMap(({ i }): Gardien[] => {
+    const s = m.sim.stocks[i]!;
+    const contenance = s.baluchon ? null : contenancePour(m.etat, s, r);
+    return s.baluchon || contenance !== null ? [{ i, contenance, attrait: attraitDuRangement(m, s, r) }] : [];
   })));
   return l;
 }
@@ -130,10 +132,13 @@ function placesPour(m: Monde, r: IdRessource): readonly { s: Stock; place: numbe
 export function reservePour(m: Monde, r: IdRessource, q: number, p: Vec): Stock | null {
   let mieux: Stock | null = null;
   let d = Infinity;
-  for (const { s, place, attrait } of placesPour(m, r)) {
-    if (place < Math.min(0.5, q) || estInaccessible(m, s.id)) continue;
+  for (const { i, contenance, attrait } of gardiens(m, r)) {
+    const s = m.sim.stocks[i]!;
     const e = Math.hypot(s.x - p.x, s.y - p.y) * attrait;
-    if (e < d) [mieux, d] = [s, e];
+    if (!(e < d)) continue;
+    const place = contenance === null ? placePour(m.etat, s, r) : Math.max(0, contenance - total(s.contenu));
+    if (place < Math.min(0.5, q) || estInaccessible(m, s.id)) continue;
+    [mieux, d] = [s, e];
   }
   return mieux;
 }
@@ -194,7 +199,7 @@ function dUneParcelle(m: Monde, id: string): Travail | null {
 }
 function dUnFruitier(m: Monde, id: string): Travail | null {
   const f = m.sim.fruitiers.find((x) => x.id === id);
-  const e = f && m.etat.exterieurs.find((x) => x.id === id);
+  const e = f && parIdentifiant(m.etat.exterieurs).get(id);
   const fiche = e && FRUITIERS[e.type];
   if (!f || !e || !fiche || m.climat.saison !== fiche.saison || f.cueilli >= m.climat.annee || m.sim.pas - f.depuis < VERGER.jours * MINUTES_JOUR) return null;
   return { cle: `f:${id}`, genre: 'cueillir', priorite: 2, x: e.x, y: e.y, portee: 1.6, heures: fiche.paniers * VERGER.heuresParPanier, fait: f.fait, ensemble: TRAVAUX.cueillir.ensemble };
@@ -242,7 +247,7 @@ const surOrdre = (m: Monde, t: Travail): boolean => !!m.sim.cuisine && (t.genre 
  */
 export function foyersUtiles(m: Monde): readonly Stock[] {
   // Les conteneurs changent d'objet avec tout ce qu'on pose, bâtit ou creuse ; l'heure compte pour les endroits oubliés.
-  return foyersGardes([m.sim.stocks, version(m.sim.stocks), maisonneeDe(m), m.sim.inaccessibles, m.sim.pas, conteneursDe(m.etat), m.etat.meubles, m.etat.simulation?.faits, m.etat.simulation?.montagne], () => choisirFoyers(m));
+  return foyersGardes([foyersDe(m), maisonneeDe(m), m.sim.inaccessibles, m.sim.pas, conteneursDe(m.etat), m.etat.meubles, m.etat.simulation?.faits, m.etat.simulation?.montagne], () => choisirFoyers(m));
 }
 const foyersGardes = memoire<readonly Stock[]>();
 const maisonneeVue = memoire<readonly (string | undefined)[]>();
@@ -329,8 +334,8 @@ function dUnChantier(m: Monde, id: string): Travail | null {
 }
 const estUnLit = (c: Chantier): boolean => c.genre === 'meuble' && MEUBLES[c.type ?? '']?.categorie === 'lit';
 /** Combien des siens dorment encore par terre, faute de lit en place. */
-export const litsManquants = (m: Monde): number =>
-  m.sim.personnes.filter((p) => p.statut !== 'libre').length - litsBatis(m).filter((f) => logementDe(m.etat, f) !== null).length;
+export const litsManquants = (m: Monde): number => maisonneeDe(m).length - litsLoges([litsBatis(m), m.etat.simulation?.montagne], () => litsBatis(m).filter((f) => logementDe(m.etat, f) !== null).length);
+const litsLoges = memoire<number>();
 export const estUnFeu = (c: Chantier): boolean => c.genre === 'meuble' && MEUBLES[c.type ?? '']?.categorie === 'cuisson';
 function apport(m: Monde, id: string): Travail | null {
   const c = m.sim.chantiers.find((x) => x.id === id);
@@ -530,7 +535,7 @@ function listerTravaux(m: Monde): Travail[] {
   // Sans besoins, personne n'a froid : on ne garnit pas les feux.
   const feux = m.sim.seulement ? null : garnissages(m);
   const tas = rangements(m);
-  for (const s of m.sim.stocks) if (s.genre === 'sol') garder(tas.get(s.id) ?? null); else if (s.genre === 'foyer') garder(feux?.get(s.id) ?? null);
+  for (const s of tasEtFeux(m)) garder((s.genre === 'sol' ? tas : feux)?.get(s.id) ?? null);
   if (m.sim.outils) res.push(...travauxOutils(m));
   if (m.sim.montagne?.filons) res.push(...travauxEtages(m));
   if (m.sim.fours) res.push(...travauxFours(m));
@@ -538,10 +543,15 @@ function listerTravaux(m: Monde): Travail[] {
   return res;
 }
 
+const clesVues = memoire<readonly (string | undefined)[]>();
+let clesEnCours: readonly (string | undefined)[] = [];
+/** L'ouvrage de chacun. La même liste tant que personne n'en change. */
+const clesDe = (m: Pick<Monde, 'sim'>): readonly (string | undefined)[] => clesVues([m.sim.personnes, version(m.sim.personnes)], () =>
+  clesEnCours.length === m.sim.personnes.length && m.sim.personnes.every((p, i) => p.activite.cle === clesEnCours[i]) ? clesEnCours : (clesEnCours = m.sim.personnes.map((p) => p.activite.cle)));
 const occupes = memoire<ReadonlyMap<string, number>>();
 /** Combien de gens ont cette clé pour occupation, sans compter `sauf`. */
 export function auTravail(m: Pick<Monde, 'sim'>, cle: string, sauf?: string): number {
-  const l = occupes([m.sim.personnes, version(m.sim.personnes)], () => {
+  const l = occupes([clesDe(m)], () => {
     const r = new Map<string, number>();
     for (const { activite: { cle: k } } of m.sim.personnes) if (k !== undefined) r.set(k, (r.get(k) ?? 0) + 1);
     return r;

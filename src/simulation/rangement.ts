@@ -100,7 +100,17 @@ const herbesDe = (m: Monde): number => gardeDe(m).herbes ?? 0;
 export const herbesPendues = (m: Pick<Monde, 'etat' | 'sim'>, s: Stock): boolean => !!m.sim.cuisine && typeDe(m, s) === 'sechoir_herbes';
 interface Lot { ressource: IdRessource; de: string; quantite: number }
 /** Ce qu'on y mettrait maintenant ; ou pourquoi rien, en une phrase. */
-function lotPour(m: Monde, stockId: string): { s: Stock; f: (typeof FOURNEES)[string]; lots: Lot[]; bois: Stock | undefined } | { raison: string } {
+type LotTrouve = { s: Stock; f: (typeof FOURNEES)[string]; lots: Lot[]; bois: Stock | undefined } | { raison: string };
+const lotsVus = memoire<Map<string, LotTrouve>>();
+function lotPour(m: Monde, stockId: string): LotTrouve {
+  // Les herbes se comptent aussi dans les bras des gens.
+  if (FOURNEES[conteneursDe(m.etat).get(stockId)?.type ?? '']?.quoi === 'herbes') return chercherLot(m, stockId);
+  const par = lotsVus([m.sim.stocks, version(m.sim.stocks), conteneursDe(m.etat), m.sim.cuisine], () => new Map());
+  let r = par.get(stockId);
+  if (!r) par.set(stockId, (r = chercherLot(m, stockId)));
+  return r;
+}
+function chercherLot(m: Monde, stockId: string): LotTrouve {
   const s = m.sim.stocks.find((x) => x.id === stockId);
   const f = s && FOURNEES[typeDe(m, s) ?? ''];
   if (!m.sim.cuisine || !s || !f) return { raison: 'On ne peut ni fumer ni sécher ici.' };

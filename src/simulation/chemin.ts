@@ -290,7 +290,8 @@ function* explorer(g: Grille, depart: Vec, but: But, passe: (porte: Porte) => bo
     return { points: null, cases: tour.cases, motif: raisonClos() };
   }
   const sortie = estClos(g, premiers, AUCUN, suite, buts);
-  if (sortie.clos) return { points: null, cases: tour.cases + sortie.cases, motif: estClos(g, premiers, AUCUN, tousPassent, buts).clos ? 'enferme' : 'barree' };
+  // Le travail compté reste celui d'un vrai tour.
+  if (sortie.clos) return { points: null, cases: estClos(g, buts, premiers, suite, undefined, CLOS_MAX, true).cases + sortie.cases, motif: estClos(g, premiers, AUCUN, tousPassent, buts).clos ? 'enferme' : 'barree' };
 
   /** Coût d'une case avec la neige du moment. */
   const barre = (c: number): boolean => !!train && (Math.abs(c - MARCHE.foret) < 0.03 || Math.abs(c - MARCHE.glace) < 0.03);
@@ -534,10 +535,60 @@ export function lieuClos(g: Grille, k: number, passe: (porte: Porte) => boolean,
   const r = estClos(g, new Set([k]), AUCUN, { passe, gues: !!facons.gues, enjambe: !!facons.enjambe });
   return r.clos ? new Set(r.vues.liste) : null;
 }
-function estClos(g: Grille, buts: ReadonlySet<number>, departs: ReadonlySet<number>, suite: Suite, sorties?: ReadonlySet<number>, max = CLOS_MAX): { clos: boolean; cases: number; vues: Cases } {
+const AU_LARGE = { clos: false, cases: 0, vues: { liste: [] } } as const;
+const larges = new WeakMap<Grille, Map<number, readonly number[] | null>>();
+/**
+ * Sans passer une porte ni rien enjamber, sort-on de plus de `CLOS_MAX` cases ? Alors aucun tour parti de là ne se ferme, quelles que soient les
+ * portes. Rend les carrés de 32 m regardés pour le savoir, dont la réponse dépend ; null : le lieu est petit. Gardé avec la grille ; et qui
+ * rejoint une case déjà connue pour être au large y est aussi.
+ */
+function auLarge(g: Grille, depart: number): readonly number[] | null {
+  let connues = larges.get(g);
+  if (!connues) larges.set(g, (connues = new Map()));
+  const connu = connues.get(depart);
+  if (connu !== undefined) return connu;
+  const { cote, nb } = g;
+  const tuiles = new Set<number>();
+  const vues = new Cases(MARQUES_LARGE, [depart]);
+  let suite: readonly number[] | null = null;
+  let large = false;
+  for (let i = 0; i < vues.size; i++) {
+    const k = vues.liste[i]!;
+    const la = i ? connues.get(k) : undefined;
+    if (la || vues.size > CLOS_MAX) { [large, suite] = [true, la ?? null]; break; }
+    const x = k % cote;
+    const y = (k - x) / cote;
+    const genes = pasDepuis(g, x, y);
+    for (let v = y - 1; v <= y + 1; v += 2) for (let u = x - 1; u <= x + 1; u += 2) if (u >= 0 && v >= 0 && u < cote && v < cote) tuiles.add((v >> 5) * nb + (u >> 5));
+    for (let d = 0; d < 8; d++) {
+      const [dx, dy] = PAS[d]!;
+      const [u, v] = [x + dx, y + dy];
+      const vers = v * cote + u;
+      if (((genes >> (2 * d)) & 3) >= CLOTURE || vues.has(vers) || !coutCase(g, u, v) || (dx && dy && (!coutCase(g, u, y) || !coutCase(g, x, v)))) continue;
+      vues.add(vers);
+    }
+  }
+  let r: readonly number[] | null = null;
+  if (large) {
+    if (suite) for (const t of suite) tuiles.add(t);
+    // Presque toujours les mêmes carrés que la case rejointe : une seule liste pour toutes.
+    r = suite && suite.length === tuiles.size ? suite : [...tuiles];
+  }
+  connues.set(depart, r);
+  return r;
+}
+function estClos(g: Grille, buts: ReadonlySet<number>, departs: ReadonlySet<number>, suite: Suite, sorties?: ReadonlySet<number>, max = CLOS_MAX, exact = false): { clos: boolean; cases: number; vues: { readonly liste: readonly number[] } } {
   const { cote } = g;
   const liens = liensDe(g);
-  const vues = new Cases(buts);
+  /** D'ici, on est déjà au large : inutile de finir le tour. Les carrés dont cela dépend comptent parmi ceux que l'on a regardés. */
+  const vite = max === CLOS_MAX && !exact;
+  const large = (k: number): boolean => {
+    const tuiles = auLarge(g, k);
+    if (tuiles && g.suivi) for (const t of tuiles) g.suivi.add(t);
+    return tuiles !== null;
+  };
+  if (vite) for (const k of buts) { if (large(k)) return AU_LARGE; break; }
+  const vues = new Cases(MARQUES_TOUR, buts);
   for (let i = 0; i < vues.size; i++) {
     const k = vues.liste[i]!;
     if (departs.has(k) || vues.size > max || sorties?.has(k)) return { clos: false, cases: vues.size, vues };
@@ -553,38 +604,49 @@ function estClos(g: Grille, buts: ReadonlySet<number>, departs: ReadonlySet<numb
       if (vues.has(vers) || !coutCase(g, u, v) || (dx && dy && (!coutCase(g, u, y) || !coutCase(g, x, v))) || gene === MUR || (gene === CLOTURE && !suite.enjambe)) continue;
       vues.add(vers);
     }
-    for (const l of liens.get(k) ?? []) if (emprunte(l, suite)) vues.add(l.vers);
+    for (const l of liens.get(k) ?? []) if (emprunte(l, suite)) {
+      if (vite && !vues.has(l.vers) && large(l.vers)) return AU_LARGE;
+      vues.add(l.vers);
+    }
   }
   return { clos: true, cases: vues.size, vues };
 }
-/** Marques des cases vues, partagées d'un tour à l'autre : seules celles du `tour` en cours comptent. */
-let [cles, tours, tourDuMoment] = [new Int32Array(1 << 12), new Uint32Array(1 << 12), 0];
-/** Un ensemble de cases qui se parcourt dans l'ordre où on les ajoute, comme un `Set`, bien plus vite. Un seul sert à la fois. */
+/** Marques des cases vues, partagées d'un tour à l'autre : seules celles du tour en cours (`n`) comptent. */
+interface Marques { cles: Int32Array; tours: Uint32Array; n: number }
+const marques = (): Marques => ({ cles: new Int32Array(1 << 12), tours: new Uint32Array(1 << 12), n: 0 });
+/** Un tour peut demander, en route, si une case est au large : chacun ses marques. */
+const [MARQUES_TOUR, MARQUES_LARGE] = [marques(), marques()];
+/** Un ensemble de cases qui se parcourt dans l'ordre où on les ajoute, comme un `Set`, bien plus vite. Un seul à la fois par jeu de marques. */
 class Cases {
   readonly liste: number[] = [];
-  private masque = cles.length - 1;
-  constructor(debut: Iterable<number>) {
-    if (++tourDuMoment > 4e9) { tours.fill(0); tourDuMoment = 1; }
+  private masque: number;
+  constructor(private readonly m: Marques, debut: Iterable<number>) {
+    this.masque = m.cles.length - 1;
+    if (++m.n > 4e9) { m.tours.fill(0); m.n = 1; }
     for (const k of debut) this.add(k);
   }
   get size(): number { return this.liste.length; }
   private ou(k: number): number {
-    let i = Math.imul(k, 0x9e3779b1) >>> 0 & this.masque;
-    while (tours[i] === tourDuMoment && cles[i] !== k) i = (i + 1) & this.masque;
+    const { cles, tours, n } = this.m;
+    let i = (Math.imul(k, 0x9e3779b1) >>> 0) & this.masque;
+    while (tours[i] === n && cles[i] !== k) i = (i + 1) & this.masque;
     return i;
   }
-  has(k: number): boolean { return tours[this.ou(k)] === tourDuMoment; }
+  has(k: number): boolean { return this.m.tours[this.ou(k)] === this.m.n; }
   add(k: number): void {
     const i = this.ou(k);
-    if (tours[i] === tourDuMoment) return;
-    [cles[i], tours[i]] = [k, tourDuMoment];
+    const { m } = this;
+    if (m.tours[i] === m.n) return;
+    m.cles[i] = k;
+    m.tours[i] = m.n;
     this.liste.push(k);
-    if (this.liste.length * 2 > cles.length) this.agrandir();
+    if (this.liste.length * 2 > m.cles.length) this.agrandir();
   }
   private agrandir(): void {
-    [cles, tours] = [new Int32Array(2 * cles.length), new Uint32Array(2 * cles.length)];
-    this.masque = cles.length - 1;
-    for (const k of this.liste) { const i = this.ou(k); [cles[i], tours[i]] = [k, tourDuMoment]; }
+    const { m } = this;
+    [m.cles, m.tours] = [new Int32Array(2 * m.cles.length), new Uint32Array(2 * m.cles.length)];
+    this.masque = m.cles.length - 1;
+    for (const k of this.liste) { const i = this.ou(k); m.cles[i] = k; m.tours[i] = m.n; }
   }
 }
 

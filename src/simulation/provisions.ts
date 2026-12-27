@@ -10,7 +10,7 @@ import { cultureVivriere } from './cultures';
 import { TOUTES_CULTURES } from './donnees/cultures';
 import { CHAMP } from './donnees/travaux';
 import { conteneursDe, rationsDe } from './stocks';
-import { type Monde, memoire } from './monde';
+import { type Monde, memoire, memoireDe } from './monde';
 
 /** De quoi manger jusqu'aux prochaines récoltes : ce qu'on a, ce qui pousse, ce qu'il faut encore semer. */
 
@@ -38,6 +38,7 @@ export const joursJusquauxRecoltes = (jour: number): number => {
 /** Rations d'un mètre carré de cette culture, moins ce qui se perd. */
 const parMetre = (feu: boolean, culture: IdCulture): number => rationsDe({ legumes: TOUTES_CULTURES[culture].recolte.legumes! }, feu) * CHAMP.garde;
 const feuBati = memoire<boolean>();
+const recoltesVues = memoireDe<Parcelle, number>();
 const delaiVu = memoire<number>();
 export function provisions(m: Pick<Monde, 'etat' | 'sim' | 'jour'>): Provisions {
   const n = Math.max(1, m.sim.personnes.filter((p) => p.statut !== 'libre').length);
@@ -47,7 +48,9 @@ export function provisions(m: Pick<Monde, 'etat' | 'sim' | 'jour'>): Provisions 
   const feu = feuBati([conteneurs], () => [...conteneurs.values()].some((k) => k.genre === 'foyer')) || m.sim.chantiers.some((c) => c.genre === 'meuble' && MEUBLES[c.type ?? '']?.categorie === 'cuisson');
   const jours = (rationsDe(disponible(etat), feu) + rationsPretes(m.sim)) / n;
   const viendra = (p: Parcelle): boolean => p.phase === 'mure' || (p.phase === 'pousse' && !perduAuGel(p, m.jour));
-  const enTerre = (m.sim.parcelles.filter(viendra).reduce((s, p) => s + rationsDe(Object.fromEntries(recolteDe(p)), feu), 0) * CHAMP.garde) / n;
+  /** Les rations qu'un champ donnera ; 0 : rien n'en viendra. */
+  const donnera = (p: Parcelle): number => recoltesVues(p, [m.jour, feu, climatBranche()], () => (viendra(p) ? rationsDe(Object.fromEntries(recolteDe(p)), feu) : 0));
+  const enTerre = (m.sim.parcelles.reduce((s, p) => s + donnera(p), 0) * CHAMP.garde) / n;
   const voulu = joursJusquauxRecoltes(m.jour);
   const manque = Math.max(0, voulu - jours - enTerre);
   const culture = cultureVivriere(m);

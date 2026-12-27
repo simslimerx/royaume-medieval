@@ -46,10 +46,11 @@ export function prochainePeriode(m: Reglee): Periode | null {
   const annee = Math.floor(m.jour / JOURS_ANNEE);
   return [annee, annee + 1].flatMap((a) => periodesSeches(m.etat.carte!.graine, a)).find((p) => p.fin > m.jour && p.debut >= calme) ?? null;
 }
-export function faitSec(m: Reglee): boolean {
+export const faitSec = (m: Reglee): boolean => secVu([m.sim.cuisine?.depuis, m.sim.pas, m.jour, m.etat.carte?.graine], () => {
   const p = prochainePeriode(m);
   return !!p && p.debut <= m.jour;
-}
+});
+const secVu = memoire<boolean>();
 
 // ───────────── La soif ─────────────
 

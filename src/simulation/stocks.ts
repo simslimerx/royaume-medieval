@@ -153,7 +153,15 @@ export function horsDesFeux(m: Pick<Monde, 'sim'>, r: IdRessource): number {
 }
 const foyersPoses = memoire<readonly Stock[]>();
 /** Les stocks des feux, dans l'ordre de la liste. */
-export const foyersDe = (m: Pick<Monde, 'sim'>): readonly Stock[] => foyersPoses([m.sim.stocks, version(m.sim.stocks)], () => m.sim.stocks.filter((s) => s.genre === 'foyer'));
+const poses = memoire<readonly Stock[]>();
+/** Les tas et les feux, dans l'ordre de la liste. */
+export const tasEtFeux = (m: Pick<Monde, 'sim'>): readonly Stock[] => poses([m.sim.stocks, version(m.sim.stocks)], () => m.sim.stocks.filter((s) => s.genre === 'sol' || s.genre === 'foyer'));
+export const foyersDe = (m: Pick<Monde, 'sim'>): readonly Stock[] => foyersPoses([m.sim.stocks, version(m.sim.stocks)], () => {
+  // La même liste tant qu'aucun feu n'a changé, même si l'on a pris ailleurs.
+  const l = m.sim.stocks.filter((s) => s.genre === 'foyer');
+  return l.length === foyersVus.length && l.every((s, i) => s === foyersVus[i]) ? foyersVus : (foyersVus = l);
+});
+let foyersVus: readonly Stock[] = [];
 
 export function prendre(m: Monde, s: Stock, r: IdRessource, q: number): void {
   const contenu = changer(s.contenu, r, -q);
@@ -170,6 +178,20 @@ export function placePour(etat: EtatJeu, s: Stock, r: IdRessource): number {
   const c = k && capaciteDe(k.type);
   return c && accepteIci(etat, k.type, r) ? Math.max(0, c.quantite - total(s.contenu)) : 0;
 }
+const reservesVues = memoire<readonly { i: number; id: string }[]>();
+let reserves: readonly { i: number; id: string }[] = [];
+/** Les réserves, sac du départ compris, et leur rang parmi les stocks. La même liste tant qu'aucune ne naît, ne part ni ne change de rang : prendre ou déposer n'y change rien. */
+export const reservesDe = (m: Pick<Monde, 'sim'>): readonly { i: number; id: string }[] => reservesVues([m.sim.stocks, version(m.sim.stocks)], () => {
+  const l: { i: number; id: string }[] = [];
+  m.sim.stocks.forEach((s, i) => void ((s.genre === 'reserve' || s.baluchon) && l.push({ i, id: s.id })));
+  return l.length === reserves.length && l.every((x, k) => x.i === reserves[k]!.i && x.id === reserves[k]!.id) ? reserves : (reserves = l);
+});
+/** Ce que cette réserve garde de cette ressource, pleine à ras bord ; null : elle n'en veut pas. */
+export function contenancePour(etat: EtatJeu, s: Stock, r: IdRessource): number | null {
+  const k = conteneursDe(etat).get(s.id);
+  const c = k && capaciteDe(k.type);
+  return c && accepteIci(etat, k.type, r) ? c.quantite : null;
+}
 /** Comment y aller : son centre, et la distance à laquelle on l'atteint. */
 export const abordStock = (etat: EtatJeu, s: Stock): { x: number; y: number; portee: number; etage?: number } => ({ x: s.x, y: s.y, portee: (conteneursDe(etat).get(s.id)?.rayon ?? 0.3) + 0.95, ...(s.etage !== undefined && { etage: s.etage }) });
 
@@ -184,7 +206,18 @@ export const rationsUnite = (r: IdRessource, feu: boolean): number => {
   return n ? (feu ? Math.max(n.cru, n.cuit) : n.cru) : 0;
 };
 /** Les rations d'un contenu : une ration nourrit une personne un jour. Sans feu, le blé et la viande ne comptent pas. */
-export const rationsDe = (c: Contenu, feu: boolean): number => entrees(c).reduce((s, [r, q]) => s + q * rationsUnite(r, feu), 0);
+export function rationsDe(c: Contenu, feu: boolean): number {
+  const vues = rationsVues[feu ? 1 : 0];
+  let s = vues.get(c);
+  if (s === undefined) {
+    s = 0;
+    for (const [r, q] of entrees(c)) s += q * rationsUnite(r, feu);
+    vues.set(c, s);
+  }
+  return s;
+}
+/** Un contenu est immuable : ses rations se gardent avec lui. */
+const rationsVues = [new WeakMap<Contenu, number>(), new WeakMap<Contenu, number>()] as const;
 
 /** Un tas voisin où finir de se charger : le plus proche qui a de la même chose. */
 export function tasVoisin(m: Monde, de: Stock, r: IdRessource): Stock | undefined {

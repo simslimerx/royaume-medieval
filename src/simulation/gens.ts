@@ -300,9 +300,9 @@ function repas(m: Monde, p: Personne, voyage = false): Activite | null {
   let feu: Stock | null = null;
   let d = Infinity;
   for (const s of m.sim.stocks) {
-    if (s.genre === 'foyer' || passeSonTour(m, p, s) || herbesPendues(m, s)) continue;
     const e = Math.hypot(s.x - p.x, s.y - p.y);
-    if (e >= d || !entrees(s.contenu).some(([r]) => estNourriture(r))) continue;
+    // La distance d'abord : c'est ce qui se lit le plus vite.
+    if (!(e < d) || s.genre === 'foyer' || !entrees(s.contenu).some(([r]) => estNourriture(r)) || passeSonTour(m, p, s) || herbesPendues(m, s)) continue;
     const f = aCuire(s) ? feuPour(m, s) : null;
     if (rationsDe(s.contenu, !!f) >= RATIONS_MIN_REPAS) [mieux, feu, d] = [s, f, e];
   }

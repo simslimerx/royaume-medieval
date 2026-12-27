@@ -19,7 +19,7 @@ import { ABRIS, BOIS_CHARPENTE, CHEVILLES, DELAI_DEMOLITION, ETAPES_CHANTIER, HE
 import { AVEC_ARTICLE } from './donnees/ressources';
 import { HEURES_JOURNEE } from './donnees/travaux';
 import { type Grille, caseLibre, coutCase, coutEn, enclosDe, grilleDe, pointCase } from './grille';
-import { MINUTES_JOUR, type Monde, RIEN, cachetDe, changer, entrees, memoire, noter, publier, quantite, remplacer, retirer, ajouterA, version } from './monde';
+import { MINUTES_JOUR, type Monde, RIEN, cachetDe, changer, entrees, memoire, memoireDe, noter, publier, quantite, remplacer, retirer, ajouterA, version } from './monde';
 import { PHRASES_MOTIF, arrive } from './chemin';
 import { ouTrouver } from './fours';
 import { prixLecon } from './lecons';
@@ -189,7 +189,11 @@ const maisonDe = (etat: EtatJeu, id: string): PlanMaison | undefined => trouver(
 /** Se bâtit-il morceau par morceau ? */
 export const auMetre = (etat: EtatJeu, c: Chantier): boolean => c.genre === 'roche' || (!!etat.simulation?.ouvrages && estAuMetre(c));
 /** Ce que demande l'étape en cours d'un chantier ; null si la chose n'existe plus. */
-export function besoinDe(etat: EtatJeu, c: Chantier): Besoin | null {
+export const besoinDe = (etat: EtatJeu, c: Chantier): Besoin | null => besoins(c, bati(etat), () => calculerBesoin(etat, c));
+const besoins = memoireDe<Chantier, Besoin | null>();
+/** Tout ce que le modèle et le registre disent du bâti : ce dont dépend ce qui reste à faire à un chantier. */
+const bati = (e: EtatJeu): readonly unknown[] => [e.maisons, e.enceintes, e.meubles, e.exterieurs, e.traces, e.dallages, e.ponts, e.simulation];
+function calculerBesoin(etat: EtatJeu, c: Chantier): Besoin | null {
   if (c.genre === 'maison') {
     const h = maisonDe(etat, c.id);
     return h ? additionner(avecPieces(etat, h.id, manques(h, batiMaisonDe(etat, c.id), c.etape))) : null;
@@ -208,7 +212,9 @@ export function phaseEntamee(c: Chantier): boolean {
   return i > 0 && ETAPES_CHANTIER[i - 1]!.phase === ETAPES_CHANTIER[i]!.phase;
 }
 /** Ce qu'il faut porter : pour l'étape en cours, et d'avance pour le reste de la même phase (les deux moitiés d'un mur en un voyage). */
-export function materiauxAttendus(etat: EtatJeu, c: Chantier): Contenu {
+export const materiauxAttendus = (etat: EtatJeu, c: Chantier): Contenu => attendus(c, bati(etat), () => calculerAttendus(etat, c));
+const attendus = memoireDe<Chantier, Contenu>();
+function calculerAttendus(etat: EtatJeu, c: Chantier): Contenu {
   const h = c.genre === 'maison' ? maisonDe(etat, c.id) : undefined;
   if (!h) return ((b) => b?.tranche ?? b?.materiaux ?? {})(besoinDe(etat, c));
   const i = ETAPES_CHANTIER.findIndex((e) => e.id === c.etape);
@@ -302,7 +308,9 @@ export function posteDeTravail(etat: EtatJeu, c: Chantier, b: Besoin): { x: numb
 const POCHE = 12;
 const abords = new WeakMap<Grille, Map<string, string | null>>();
 /** Un objet ou un meuble que personne ne peut approcher, trop serré contre ses voisins : ce qu'il faut dire, et comment en sortir ; null : on y tient. */
-export function sansAbord(etat: EtatJeu, c: Chantier): string | null {
+export const sansAbord = (etat: EtatJeu, c: Chantier): string | null => serres(c, [grilleDe(etat), ...bati(etat)], () => chercherAbord(etat, c));
+const serres = memoireDe<Chantier, string | null>();
+function chercherAbord(etat: EtatJeu, c: Chantier): string | null {
   if (c.genre !== 'exterieur' && c.genre !== 'meuble') return null;
   const x = objetDe(etat, c);
   const b = x && besoinDe(etat, c);
@@ -991,14 +999,22 @@ export function disponible(etat: EtatJeu): Contenu {
   const sim = etat.simulation;
   if (!sim) return {};
   const range = enReserveGarde([sim.stocks, version(sim.stocks)], () => cumuler({}, sim.stocks.filter((s) => s.genre !== 'foyer').map((s) => s.contenu)));
-  return disponibleGarde([range, sim.personnes, version(sim.personnes)], () => cumuler(range, sim.personnes.map((p) => p.porte)));
+  return disponibleGarde([range, portesDe(sim.personnes)], () => cumuler(range, sim.personnes.map((p) => p.porte)));
+}
+let portes: readonly Contenu[] = [];
+/** Ce que chacun a dans les bras. La même liste tant que personne n'a rien pris ni posé : à chaque minute, tout le monde change, mais pas cela. */
+function portesDe(personnes: readonly Pick<Personne, 'porte'>[]): readonly Contenu[] {
+  if (portes.length !== personnes.length || personnes.some((p, i) => p.porte !== portes[i])) portes = personnes.map((p) => p.porte);
+  return portes;
 }
 const enReserveGarde = memoire<Contenu>();
 const disponibleGarde = memoire<Contenu>();
 /** Ajoute ces contenus au premier, qui reste intact : le même compte que `changer` l'un après l'autre, sans une copie à chaque fois. */
 function cumuler(debut: Contenu, contenus: readonly Contenu[]): Contenu {
   const c: { -readonly [K in keyof Contenu]: Contenu[K] } = { ...debut };
-  for (const x of contenus) for (const [r, q] of entrees(x)) {
+  for (const x of contenus) for (const cle in x) {
+    const r = cle as IdRessource;
+    const q = x[r]!;
     const reste = quantite(c, r) + q;
     if (reste < -1e-6) throw new Error(`Quantité négative de ${r}`);
     if (reste > RIEN) c[r] = reste;
@@ -1007,7 +1023,9 @@ function cumuler(debut: Contenu, contenus: readonly Contenu[]): Contenu {
   return c;
 }
 /** Tout ce que demande encore un chantier, étapes à venir comprises. `jusqua` : pour une maison, s'arrêter après cette étape. */
-function resteDuChantier(etat: EtatJeu, c: Chantier, jusqua?: IdEtape): { reste: Contenu; voulu: Contenu; heures: number } {
+const resteDuChantier = (etat: EtatJeu, c: Chantier, jusqua?: IdEtape): { reste: Contenu; voulu: Contenu; heures: number } => restes(c, [jusqua, ...bati(etat)], () => calculerReste(etat, c, jusqua));
+const restes = memoireDe<Chantier, { reste: Contenu; voulu: Contenu; heures: number }>();
+function calculerReste(etat: EtatJeu, c: Chantier, jusqua?: IdEtape): { reste: Contenu; voulu: Contenu; heures: number } {
   const h = c.genre === 'maison' ? maisonDe(etat, c.id) : undefined;
   let voulu: Contenu;
   let faire: Contenu;

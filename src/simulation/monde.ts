@@ -197,6 +197,18 @@ export function memoire<R>(): (de: readonly unknown[], calcul: () => R) => R {
   };
 }
 
+/** La même chose, une réponse par objet immuable de l'état : elle s'en va avec lui. */
+export function memoireDe<O extends object, R>(): (o: O, de: readonly unknown[], calcul: () => R) => R {
+  const vus = new WeakMap<O, { de: readonly unknown[]; r: R }>();
+  return (o, de, calcul) => {
+    const v = vus.get(o);
+    if (v && memes(v.de, de)) return v.r;
+    const r = calcul();
+    vus.set(o, { de, r });
+    return r;
+  };
+}
+
 /**
  * Garde une lecture avec l'état d'où elle vient : l'écran pose dix fois la même question sur la même image, et en pause l'état ne change plus.
  * Une lecture ne dépend que de l'état, qui est immuable ; ce qu'elle rend ne se modifie donc jamais non plus. On ne garde que les derniers états :
