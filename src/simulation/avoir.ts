@@ -20,7 +20,7 @@ import { COMPTE, DURABLES, SANS_VALEUR, SE_GARDENT } from './donnees/richesse';
 import { TERRASSEMENT } from './donnees/terrassement';
 import { HEURES_JOURNEE } from './donnees/travaux';
 import { valeur as valeurMeuble } from './mobilier';
-import { MINUTES_JOUR, entrees } from './monde';
+import { MINUTES_JOUR, entrees, memoire } from './monde';
 import type { EtatRichesse, TerresComptees } from './richesse-etat';
 import { creuseDe } from './roche';
 import { entier, familleDe, ouvrageDe } from './troncons';
@@ -153,9 +153,12 @@ function prixObjet(type: string): number {
 }
 const surfaceSol = garder(nombreCases);
 function dehors(etat: EtatJeu, sim: Simulation): { valeur: number; use: number } {
-  let valeur = 0;
   // La caravane devenue simple charrette compte avec les bêtes.
-  for (const e of etat.exterieurs) if (e.id !== sim.caravane?.objetId && estFait(etat, e.id)) valeur += prixObjet(e.type);
+  let valeur = dehorsVus([etat.exterieurs, etat.simulation?.faits, sim.caravane?.objetId], () => {
+    let v = 0;
+    for (const e of etat.exterieurs) if (e.id !== sim.caravane?.objetId && estFait(etat, e.id)) v += prixObjet(e.type);
+    return v;
+  });
   let use = 0;
   if (sim.ouvrages) {
     const { solide, leger } = prixBouts(sim.ouvrages.bouts);
@@ -172,7 +175,10 @@ function dehors(etat: EtatJeu, sim: Simulation): { valeur: number; use: number }
 
 // ───────────── Meubles, bêtes, outils, réserves ─────────────
 
-function meubles(etat: EtatJeu, sim: Simulation): number {
+const [meublesVus, dehorsVus, typesVus] = [memoire<number>(), memoire<number>(), memoire<ReadonlyMap<string, string>>()];
+/** Rien ne change de prix tant qu'aucun meuble n'est posé, rangé, fini ni amélioré. */
+const meubles = (etat: EtatJeu, sim: Simulation): number => meublesVus([etat.meubles, etat.simulation?.faits, sim.ranges], () => compterMeubles(etat, sim));
+function compterMeubles(etat: EtatJeu, sim: Simulation): number {
   let s = (sim.ranges ?? []).reduce((n, r) => n + valeurMeuble(r), 0);
   for (const m of etat.meubles) if (estFait(etat, m.id) && !sim.ranges?.some((r) => r.id === m.id)) s += valeurMeuble({ type: m.type, finition: finitionDe(etat, m), ...(m.l !== undefined && { l: m.l }), ...(m.h !== undefined && { h: m.h }) });
   return s;
@@ -185,7 +191,7 @@ function betes(sim: Simulation): number {
 }
 /** Tous les tas du joueur : à terre, dans les meubles, dans les bras des siens, sur les chantiers et dans les fours. `ou` : le meuble qui le garde. */
 function tas(etat: EtatJeu, sim: Simulation): { contenu: Contenu; ou?: string }[] {
-  const types = new Map([...etat.meubles, ...etat.exterieurs].map((x) => [x.id, x.type]));
+  const types = typesVus([etat.meubles, etat.exterieurs], () => new Map([...etat.meubles, ...etat.exterieurs].map((x) => [x.id, x.type])));
   return [
     // Le bois près du feu est bientôt brûlé.
     ...sim.stocks.flatMap((s) => { const ou = s.objetId !== undefined ? types.get(s.objetId) : undefined; return s.genre === 'foyer' ? [] : [{ contenu: s.contenu, ...(ou !== undefined && { ou }) }]; }),
