@@ -109,9 +109,33 @@ export function boiteMaison(maison: PlanMaison): Boite {
   return b;
 }
 
+/** Côté des carreaux du plan (m). */
+const CARREAU = 8;
+const AUCUNE: readonly PlanMaison[] = [];
+const carreaux = new WeakMap<readonly PlanMaison[], Map<number, PlanMaison[]>>();
+const cleCarreau = (x: number, y: number): number => (y + 4096) * 16384 + x + 4096;
+/** Les maisons dont la boîte touche le carreau de ce point, dans l'ordre de la liste. Gardées tant que la liste est la même. */
+function maisonsDuCarreau(maisons: readonly PlanMaison[], point: Vec): readonly PlanMaison[] {
+  if (maisons.length < 4) return maisons;
+  let r = carreaux.get(maisons);
+  if (!r) {
+    carreaux.set(maisons, (r = new Map()));
+    for (const m of maisons) {
+      const b = boiteMaison(m);
+      // Une maison sans mesure (pas une pièce) ne contient aucun point.
+      if (!(b.x1 - b.x0 < 4096 && b.y1 - b.y0 < 4096)) { if (b.x1 >= b.x0) return carreaux.delete(maisons), maisons; continue; }
+      for (let y = Math.floor((b.y0 - 0.01) / CARREAU); y <= Math.floor((b.y1 + 0.01) / CARREAU); y++) for (let x = Math.floor((b.x0 - 0.01) / CARREAU); x <= Math.floor((b.x1 + 0.01) / CARREAU); x++) {
+        const l = r.get(cleCarreau(x, y));
+        if (l) l.push(m);
+        else r.set(cleCarreau(x, y), [m]);
+      }
+    }
+  }
+  return r.get(cleCarreau(Math.floor(point.x / CARREAU), Math.floor(point.y / CARREAU))) ?? AUCUNE;
+}
 /** Maison et pièce sous un point du monde. */
 export function pieceSous(etat: EtatJeu, point: Vec): { maison: PlanMaison; piece: Piece; index: number } | null {
-  for (const maison of etat.maisons) {
+  for (const maison of maisonsDuCarreau(etat.maisons, point)) {
     const b = boiteMaison(maison);
     if (point.x < b.x0 - 1e-6 || point.y < b.y0 - 1e-6 || point.x > b.x1 + 1e-6 || point.y > b.y1 + 1e-6) continue;
     const index = contoursMonde(maison).findIndex((c) => contient(c, point));

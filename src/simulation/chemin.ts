@@ -668,6 +668,8 @@ export function coutDroit(g: Grille, a: Vec, b: Vec, peine: (c: number) => numbe
 }
 /** Peut-on aller tout droit de a à b, sans mur, ni case interdite, ni meuble sur le trait ? */
 export const toutDroit = (g: Grille, a: Vec, b: Vec): boolean => coutDroit(g, a, b) < Infinity;
+/** Les traits déjà reconnus libres sur la terre ferme, par leur bout : d'où ils partent, sur quelle grille, et si l'on enjambe. */
+const traitsLibres = new WeakMap<Vec, { a: Vec; g: Grille; enjambe: boolean }>();
 /** Un trajet en cours est-il encore praticable ? Un mur, une clôture ou un rocher ont pu naître en travers. */
 export function praticable(g: Grille, depart: Vec, points: readonly Vec[], { gues = false, enjambe = false, degel = false }: Facons = {}): boolean {
   // On finit toujours de traverser le gué, ou la rivière que le dégel vient d'ouvrir, où l'on est.
@@ -675,9 +677,19 @@ export function praticable(g: Grille, depart: Vec, points: readonly Vec[], { gue
   const fondue = degel && surGlaceFondue(g, depart);
   const passe = (p: Vec): boolean => { if (coutEn(g, p)) return true; if (fondue && surGlaceFondue(g, p)) return true; const q = gueEn(g, p); return !!q && (gues || q === ici); };
   let a = depart;
+  // Rien que de la terre ferme sur un trait : la réponse ne dépend ni des gués, ni du dégel, ni d'où l'on est, et se garde.
   for (const b of points) {
+    const connu = traitsLibres.get(b);
+    if (connu && connu.a === a && connu.g === g && connu.enjambe === enjambe) { a = b; continue; }
     if (!passe(b) || !voieLibre(g, a, b, true, enjambe)) return false;
     const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 0.5);
+    let sec = coutEn(g, b) > 0;
+    for (let i = 1; i < n && sec; i++) sec = coutEn(g, { x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n }) > 0;
+    if (sec) {
+      traitsLibres.set(b, { a, g, enjambe });
+      a = b;
+      continue;
+    }
     for (let i = 1; i < n; i++) if (!passe({ x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n })) return false;
     a = b;
   }
