@@ -114,6 +114,8 @@ export function creerApparence(p: Personne): Apparence {
   const femme = sexe === 'femme';
   const enfant = age === 'enfant';
   const vieux = age === 'vieillard';
+  /** Un adulte plus fin, un peu plus petit, sans barbe (planche 5). */
+  const ado = age === 'adolescent';
   const tonsure = p.role === 'moine' || p.role === 'pretre';
 
   const grandeur = corps.suivant();
@@ -124,11 +126,12 @@ export function creerApparence(p: Personne): Apparence {
   const [h1, h2, h3] = [corps.suivant(), corps.suivant(), corps.suivant()];
   const parmi = <T>(liste: readonly T[], h: number): T => liste[Math.floor(h * liste.length)]!;
   const coupe: Coupe = tonsure ? 'tonsure'
+    : ado ? (femme ? 'tresse' : 'mi-long')
     : femme ? parmi(enfant ? ['tresse', 'long', 'chignon'] : ['long', 'tresse', 'tresse', 'chignon', 'long'], h1)
     : enfant ? parmi(['court', 'mi-long'], h1)
     : vieux ? parmi(['degarni', 'chauve', 'degarni', 'mi-long'], h1)
     : parmi(['court', 'court', 'mi-long', 'mi-long', 'degarni', 'chauve'], h1);
-  const barbe = femme || enfant || tonsure || p.joueur ? 0 : vieux ? (h2 < 0.75 ? 2 : 1) : h2 < 0.5 ? (h3 < 0.3 ? 2 : 1) : 0;
+  const barbe = femme || enfant || ado || tonsure || p.joueur ? 0 : vieux ? (h2 < 0.75 ? 2 : 1) : h2 < 0.5 ? (h3 < 0.3 ? 2 : 1) : 0;
 
   // Couleurs du rôle, nuancées par la graine ; sinon l'étoffe que permet la richesse.
   const du = (c: string | undefined): Teinte | null => (c && costume ? teinte(varier(c, habit, 0.055)) : null);
@@ -136,7 +139,7 @@ export function creerApparence(p: Personne): Apparence {
   const second = n >= 5 ? varier(habit.choix(['#d8c491', '#a8432f', '#33557e', '#c58f35']), habit, 0.05) : etoffe(Math.max(1, n - 1), habit);
   const chausses = varier(habit.choix(n >= 4 ? ['#5b4a44', '#6d5138', '#3f4658', '#7b3a34'] : ['#7c674d', '#6a5540', '#87745a', '#5f5a55']), habit, 0.09);
   const tireCoiffe = habit.suivant();
-  const ordinaire: Coiffe = enfant ? 'aucune'
+  const ordinaire: Coiffe = enfant || ado ? 'aucune'
     : femme ? (n >= 9 ? 'couronne' : n >= 7 ? 'touret' : n >= 5 ? 'voile' : parmi(n >= 3 ? (['coiffe', 'fichu', 'coiffe', 'aucune'] as const) : (['fichu', 'fichu', 'coiffe', 'aucune'] as const), (tireCoiffe + n * 0.27) % 1))
     : n >= 9 ? 'couronne' : n >= 7 ? 'beret' : n >= 5 ? 'chaperon' : n >= 4 ? 'feutre' : n >= 2 ? 'bonnet' : 'aucune';
   const coiffe = (costume ? f.coiffe : undefined) ?? ordinaire;
@@ -149,9 +152,9 @@ export function creerApparence(p: Personne): Apparence {
   const a: Apparence = {
     role: p.role,
     graine: p.graine,
-    taille: (enfant ? 0.66 + 0.12 * grandeur : femme ? 0.91 + 0.07 * grandeur : 0.97 + 0.08 * grandeur) * (vieux ? 0.95 : 1),
-    carrure: (femme ? 0.86 + 0.1 * largeur : 0.95 + 0.14 * largeur) + costaud - (vieux ? 0.04 : 0),
-    tete: enfant ? 1.2 : 1,
+    taille: ado ? 0.82 + 0.06 * grandeur : (enfant ? 0.66 + 0.12 * grandeur : femme ? 0.91 + 0.07 * grandeur : 0.97 + 0.08 * grandeur) * (vieux ? 0.95 : 1),
+    carrure: ado ? 0.86 : (femme ? 0.86 + 0.1 * largeur : 0.95 + 0.14 * largeur) + costaud - (vieux ? 0.04 : 0),
+    tete: enfant ? 1.2 : ado ? 1.08 : 1,
     voute: vieux,
     enfant,
     niveau: n,
