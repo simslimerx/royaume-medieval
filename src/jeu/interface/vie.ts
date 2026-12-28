@@ -105,12 +105,14 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
   return {
     jauges, messages,
     rafraichir() {
-      const libre = s.visite && !s.ecriture && !s.main && !s.dictee.enCours;
-      visiteur.hidden = !libre || !s.recolte.visiteur;
+      const libre = s.visite && !s.familles.trace && !s.ecriture && !s.main && !s.dictee.enCours;
+      // La carte d'une famille est ouverte : seule une alerte grave parle encore.
+      const parle = libre && !s.familles.carte;
+      visiteur.hidden = !parle || !s.recolte.visiteur;
       if (s.recolte.visiteur) texteVisiteur.textContent = s.recolte.visiteur.texte;
       jauges.hidden = !libre || !s.vit;
       const { grave } = s.recolte;
-      alerte.hidden = !libre || !grave;
+      alerte.hidden = !libre || !grave || (!parle && grave.niveau !== 'grave');
       if (grave) texteAlerte.textContent = insecables(grave.phrase);
       alerte.classList.toggle('douce', grave?.niveau !== 'grave');
       const { aPoser } = s.recolte;
@@ -118,11 +120,11 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
       voirAlerte.hidden = !grave?.ou && !aPoser && !remede;
       voirAlerte.textContent = aPoser?.nom ?? remede?.nom ?? 'Voir';
       alerte.classList.toggle('a-faire', !!aPoser || !!remede);
-      tard.hidden = !libre || !s.recolte.tard;
+      tard.hidden = !parle || !s.recolte.tard;
       if (s.recolte.tard) texteTard.textContent = insecables(s.recolte.tard.phrase);
       const { pointage } = s.recolte;
       // La même soif, déjà dite avec les alertes graves, ne se dit pas deux fois.
-      offre.hidden = !libre || !(pointage ?? s.recolte.offre) || (!pointage && (s.recolte.offre?.cle === grave?.id || (!!remede && s.recolte.offre?.cle === `soif:${grave?.personneId}`)));
+      offre.hidden = !parle || !(pointage ?? s.recolte.offre) || (!pointage && (s.recolte.offre?.cle === grave?.id || (!!remede && s.recolte.offre?.cle === `soif:${grave?.personneId}`)));
       plusTard.textContent = pointage ? 'Annuler' : (s.recolte.offre?.refus ?? 'Plus tard');
       if (pointage) texteOffre.textContent = pointage.texte;
       else if (s.recolte.offre) [texteOffre.textContent, accepter.textContent] = [insecables(s.recolte.offre.texte), s.recolte.offre.bouton];
@@ -130,7 +132,7 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
       const regarde = !pointage && seRegarde(s.recolte.offre);
       accepter.hidden = (s.outil !== 'agir' && !regarde) || !!pointage;
       versAgir.hidden = s.outil === 'agir' || regarde;
-      lettre.hidden = !libre || !s.recolte.lettre;
+      lettre.hidden = !parle || !s.recolte.lettre;
       semer.hidden = s.outil !== 'agir';
       agir.hidden = s.outil === 'agir';
       const presse = grave?.niveau === 'grave' || grave?.id === 'feu_de_toit';

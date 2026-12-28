@@ -213,3 +213,19 @@ export const fumerChamp = sure('fumerChamp', S.fumerChamp, REFUS);
 export const creerPre = sure('creerPre', S.creerPre, REFUS);
 export const supprimerPre = sure('supprimerPre', S.supprimerPre, REFUS);
 export const prioriserPre = sure('prioriserPre', S.prioriserPre, REFUS);
+
+// Les familles.
+export const lireFamilles = sure('lireFamilles', S.lireFamilles, null);
+export const trierParcelle = sure('trierParcelle', S.trierParcelle, null);
+export const maisonsVides = sure('maisonsVides', S.maisonsVides, []);
+export const maisonsDesFamilles = sure('maisonsDesFamilles', S.maisonsDesFamilles, []);
+export const familleEn = sure('familleEn', S.familleEn, null);
+export const refusLogement = sure('refusLogement', S.refusLogement, 'Touche une de tes maisons.');
+export const prixDeMaison = sure('prixDeMaison', S.prixDeMaison, 0);
+export const empieteChezEux = sure('empieteChezEux', S.empieteChezEux, null);
+export const activerFamilles = sure('activerFamilles', S.activerFamilles, REFUS);
+export const refuserFamille = sure('refuserFamille', S.refuserFamille, REFUS);
+export const installerFamille = sure('installerFamille', S.installerFamille, REFUS);
+export const logerFamille = sure('logerFamille', S.logerFamille, REFUS);
+export const nommerFamille = sure('nommerFamille', S.nommerFamille, REFUS);
+export const appelerFamille = sure('appelerFamille', S.appelerFamille, REFUS);

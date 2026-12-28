@@ -104,7 +104,7 @@ describe('où tout se range', () => {
     for (const ecran of ['Aujourd’hui', 'Mon rang', 'Gens', 'Métiers', 'Logements', 'Commerce'] as const) {
       p.page.ouvrir(p.etat(), ecran);
       const avant = p.racine().textContent;
-      const gris = p.contenu().tous().filter((x) => x.balise === 'button' && (x.className === 'ligne-r gris-r' || /^(Estime et réputation|Chronique|Familles|Ma famille|Impôts|Prêts)$/.test(x.textContent)));
+      const gris = p.contenu().tous().filter((x) => x.balise === 'button' && (x.className === 'ligne-r gris-r' || /^(Estime et réputation|Chronique|Ma famille|Impôts|Prêts)$/.test(x.textContent)));
       expect(gris.length, ecran).toBeGreaterThan(0);
       for (const b of gris) { expect(b.disabled).toBe(true); b.click(); }
       expect(p.racine().textContent).toBe(avant);
