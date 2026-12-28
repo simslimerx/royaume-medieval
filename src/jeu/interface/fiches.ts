@@ -22,7 +22,7 @@ import type { SujetGens } from './royaume/outils';
 import { ficheBete, ficheCharrette, ligneCaravane, ligneConduire } from './betes';
 import { creuxSous } from './creux';
 import { ficheRoche } from './mine';
-import { closAupres, ficheBasseCour, ficheEnclos, fichePre, infosEtable, lignePre, lignesClos, lignesFumier } from './elevage';
+import { closAupres, ficheBasseCour, ficheEnclos, fichePre, ficheRatelier, infosEtable, lignePre, lignesClos, lignesFumier } from './elevage';
 import { raisonClaire } from './raisons';
 import { lignesReparation, lignesToit } from './entretien';
 import { ficheCarriere, ficheLecons, ficheMetiers, ficheOutil, ficheTrousse, ligneMetier, lignesLecon, lignesMetiersPanneau } from './outillage';
@@ -534,6 +534,8 @@ function composer(etat: EtatJeu, cible: CibleAgir, touche: Touche): Fiche | null
     if (!x) return null;
     const c = chantierDe(etat, x.id);
     if (c) return ficheChantier(etat, c, nomMeuble(etat, x.id), touche);
+    const ratelier = ficheRatelier(etat, x, touche);
+    if (ratelier) return ratelier;
     const f = ficheCruche(etat, x.id, nomMeuble(etat, x.id)) ?? ficheUsage(etat, x.id, nomMeuble(etat, x.id), besoinsActifs(etat) && MEUBLES[x.type]?.categorie === 'lit');
     return f && { ...f, infos: [...(f.infos ?? []), { texte: utiliteDe(x.type) }] };
   }

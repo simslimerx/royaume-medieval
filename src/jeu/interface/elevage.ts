@@ -173,6 +173,11 @@ export function lignesFumier(etat: EtatJeu, parcelleId: string): { lignes: Ligne
     lignes: [{ id: 'fumer', nom: p.fumer ? 'Fumé chaque année' : 'Fumer ce champ', bouton: p.fumer ? 'Arrêter' : 'Fumer', court: p.fumer ? 'Oui' : plus, detail: p.fumer ? 'On y répand le fumier du troupeau avant chaque récolte.' : `${charges} charge${s(charges)} de fumier : la récolte suivante donne ${Math.round((FUMIER.recolte - 1) * 100)} % de plus.`, sorte: p.fumer ? 'demandee' : 'proposee', dit: () => (p.fumer ? 'On n’y mettra plus de fumier.' : 'On y mettra du fumier avant chaque récolte.'), ordre: (x) => fumerChamp(x, parcelleId, !p.fumer) }],
   };
 }
+/** Le râtelier d'une étable, touché toit ouvert : on parle de l'enclos. */
+export function ficheRatelier(etat: EtatJeu, meuble: { id: string; type: string }, touche: { ici?: Vec; ouvert?: boolean }): Fiche | null {
+  const e = meuble.type === ETABLE.ratelier && etat.simulation?.elevage?.enclos.length ? lireElevage(etat)?.enclos.find((x) => x.mangeoires.includes(meuble.id)) : undefined;
+  return e ? ficheEnclos(etat, e.id, touche) : null;
+}
 /** Un poulailler ou une mangeoire que l'on touche : on parle de l'enclos ; hors d'un enclos, on dit où il servirait. */
 export function ficheBasseCour(etat: EtatJeu, objet: { id: string; type: string; x: number; y: number }, touche: { ici?: Vec; ouvert?: boolean }): Fiche | null {
   if (!etat.simulation?.elevage || (objet.type !== POULAILLER.type && objet.type !== 'mangeoire')) return null;

@@ -48,6 +48,7 @@ describe('les petits menus', () => {
     expect(infosEtable(e, etable!.id)).toMatchObject({ titre: 'Étable', infos: [{ texte: '36 m² : de quoi loger 9 vaches, ou 24 moutons.' }] });
     expect(ficheDe(e, { maisonId: etable!.id }, {})!.titre).toBe('Étable');
     expect(ficheDe(e, { maisonId: logis!.id }, {})!.titre).toBe('Maison');
+    expect(ficheDe(e, { meubleId: e.meubles.find((x) => x.type === 'ratelier_foin')!.id }, {})!.lignes.map((l) => l.id)).toContain('tous-les-jours');
   });
   it('« Fumer ce champ » ne se montre qu’avec un tas de fumier', () => {
     let e = avec([troupe('vache', 1)]);
