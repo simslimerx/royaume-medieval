@@ -125,7 +125,7 @@ function soucis(e: VueEnclos): { bref: string; phrase: string }[] {
     ...(e.ferme ? [] : [{ bref: 'Clôture ouverte', phrase: 'La clôture est ouverte : répare-la. On peut toujours nourrir les bêtes.' }]),
     ...(e.acces ? [] : [{ bref: 'Plus de portail', phrase: 'Plus de portail : personne ne peut entrer soigner les bêtes. Poses-en un dans la clôture.' }]),
     ...(e.renard !== undefined ? [{ bref: 'Traces de renard', phrase: `Des traces de renard : il faut un poulailler${e.lits ? ' de plus' : ''}, ou un chien, ${e.renard <= 1 ? 'avant cette nuit' : `avant ${Math.ceil(e.renard)} nuits`}.` }]
-      : dehors && !e.chien ? [{ bref: '', phrase: `${dehors} ${dehors > 1 ? 'dorment' : 'dort'} dehors : un poulailler loge ${POULAILLER.places} volailles.` }] : []),
+      : dehors && !e.chien ? [{ bref: '', phrase: `${dehors} volaille${s(dehors)} ${dehors > 1 ? 'dorment' : 'dort'} dehors : un poulailler en loge ${POULAILLER.places}.` }] : []),
     ...(e.betailDehors ? [{ bref: '', phrase: e.etable.surface ? `${e.betailDehors} n’${e.betailDehors > 1 ? 'ont' : 'a'} pas de place à l’étable pour l’hiver.` : 'Pour l’hiver, il faut une étable : une pièce couverte contre l’enclos, avec un râtelier à foin.' }] : []),
   ];
 }
