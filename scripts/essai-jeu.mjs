@@ -4364,7 +4364,7 @@ async function elevage(vue) {
   await page.waitForSelector('.roulette:visible', { timeout: 8000 });
   await t.cran(/Aller le voir/.test(await t.crans()) ? 'Aller le voir' : 'Vendre et acheter');
   await page.waitForSelector('.royaume:visible', { timeout: 60000 });
-  await page.locator('[data-cle="volaille/poule/4"]').scrollIntoViewIfNeeded();
+  await page.locator('[data-cle="volaille/poule/4"]').evaluate((x) => x.scrollIntoView({ block: 'center' })); // La page se redessine chaque seconde : d'un seul coup, sans attendre.
   await o.attendre(500);
   verifier(/Dans ses cages/.test(await page.locator('.royaume').innerText()), 'il a des cages');
   await photo('cages');
@@ -4488,7 +4488,7 @@ async function troupeaux(vue) {
   let { page, t, lire, photo } = o;
   await lire(() => window.jeu.session.ouvrirRoyaume('Commerce'));
   await page.waitForSelector('.royaume:visible', { timeout: 60000 });
-  await page.locator('[data-cle="volaille/vache/1"]').scrollIntoViewIfNeeded();
+  await page.locator('[data-cle="volaille/vache/1"]').evaluate((x) => x.scrollIntoView({ block: 'center' })); // La page se redessine chaque seconde : d'un seul coup, sans attendre.
   await o.attendre(500);
   verifier(/Derrière sa charrette/.test(await page.locator('.royaume').innerText()), 'il mène du bétail');
   await photo('betail-du-marchand');
