@@ -104,6 +104,7 @@ const parSortes = (etat: EtatJeu, rubriques: readonly Rubrique[], utilite: (id: 
 const TRAVAUX: readonly [Travail, string, string][] = [
   ['agrandir', 'Agrandir', 'Acheter de la terre à côté de la tienne.'], ['rendre', 'Rendre de la terre', 'Enlever des cases de ton terrain.'], ['debroussailler', 'Défricher', 'Couper les buissons de toute une zone.'],
   ['creuser', 'Creuser', 'Faire un canal, un fossé, une douve, un étang.'], ['remblayer', 'Combler', 'Remettre de la terre dans un canal, un fossé ou au bord de l’eau.'],
+  ['pre', 'Pré à foin', 'Garder de l’herbe pour le foin des bêtes : deux coupes par an.'],
   ['galerie', 'Mine', 'Creuser une galerie dans la montagne, pour le fer, le charbon et la pierre.'], ['carriere', 'Carrière', 'Tailler la montagne à ciel ouvert, pour la pierre.'], ['salle', 'Demeure', 'Creuser une maison dans la roche.'],
 ];
 const CHAMP = (rubrique: string): Trouvable => deOutil('champ', 'Champ', rubrique, 'Tracer un champ, et choisir ce que l’on y sème.', 'ble', (x) => x.choisirChamp());
@@ -127,7 +128,7 @@ export function aChercher(s: Session): Trouvable[] {
       ...Object.values(RUBRIQUES_BATIR).flatMap((r) => parSortes(etat, [r], (id) => utiliteBatir(r.sortes[0]!.batir!, id))),
       ...[...s.partie.plans.map((p) => [p, 'Mes plans'] as const), ...PLANS.filter((p) => planOffert(etat, p.id)).map((p) => [p, 'Plans tout faits'] as const)].map(([plan, rubrique]): Trouvable => ({ cle: `plan/${plan.id}`, nom: plan.nom, rubrique, utilite: 'Maison toute faite, à poser d’un coup.', niveau: 9, prix: 0, quoi: { quoi: 'plan', plan } })),
     ];
-    case 'terrain': return [...(s.vit ? [CHAMP('Terrain')] : []), ...TRAVAUX.filter(([t]) => (t === 'creuser' || t === 'remblayer' ? terrassementActif(etat) : t === 'galerie' || t === 'carriere' || t === 'salle' ? !!etat.simulation?.montagne : true))
+    case 'terrain': return [...(s.vit ? [CHAMP('Terrain')] : []), ...TRAVAUX.filter(([t]) => (t === 'creuser' || t === 'remblayer' ? terrassementActif(etat) : t === 'galerie' || t === 'carriere' || t === 'salle' ? !!etat.simulation?.montagne : t === 'pre' ? !!etat.simulation?.elevage : true))
       .map(([travail, nom, utilite], i): Trouvable => ({ cle: `travail/${travail}`, nom, rubrique: 'Terrain', utilite, niveau: i, prix: 0, quoi: { quoi: 'travail', travail } }))];
     default: return [];
   }

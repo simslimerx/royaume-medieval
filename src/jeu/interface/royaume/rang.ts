@@ -67,7 +67,8 @@ export function detailAvoir(etat: EtatJeu, nombre: (n: number) => string): Recor
   const terres = etat.simulation?.richesse?.terres;
   const recues = Math.round(terres?.recues.reduce((n, t) => n + t.surface, 0) ?? 0);
   const a = attelage(etat);
-  const [betes, charrettes, poses] = [a?.betes.length ?? 0, a?.charrettes.length ?? 0, etat.meubles.length];
+  const volailles = (etat.simulation?.elevage?.enclos ?? []).reduce((n, e) => n + e.troupes.reduce((k, t) => k + t.adultes, 0), 0);
+  const [betes, charrettes, poses] = [(a?.betes.length ?? 0) + volailles, a?.charrettes.length ?? 0, etat.meubles.length];
   return {
     maisons: ['Tes maisons, tes demeures creusées, tes clôtures, tes ponts, tes sols, et tout ce que tu as posé dehors.', 'Une maison en chantier compte pour ce qui est déjà bâti. Une mine ou une carrière ne compte pas.', ...usure(use.toits, 'des toits'), ...usure(use.clotures, 'des clôtures')],
     meubles: [poses ? `${nombre(poses)} meuble${s(poses)} dans ton pays. Ceux que tu as rangés comptent aussi.` : 'Aucun meuble posé pour le moment.', 'Un meuble plus beau vaut plus.'],

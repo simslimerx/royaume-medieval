@@ -255,7 +255,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     return h('div', 'ligne-r', garder(`outil/${f.outil}/${meilleur?.qualite ?? 'bois'}`, () => imageDe(peintre, { genre: 'outil', outil: f.outil, qualite: meilleur?.qualite ?? 'bois', usure: 0 })),
       h('div', 'texte-r', h('p', '', h('b', '', meilleur ? f.outils.map((x) => x.nom).join(', ') : f.nom), h('span', meilleur ? 'doux' : 'manque-r', meilleur ? meilleur.phrase : insecables(f.manque ?? 'Il manque.'))), meilleur ? jauge(meilleur.etat, meilleur.etat < 0.2 ? 'mal' : meilleur.etat < 0.4 ? 'gene' : '') : null), b);
   })), ...v.commandes.map((c) => h('p', 'doux', `${c.nom} : ${c.raison ?? `${Math.round(c.avancement * 100)} % fait`}`)));
-  const lesBetes = (l: VueRoyaume['betes']): HTMLElement => section('Bêtes et charrettes', cadre('', l.map((b) => h('div', 'ligne-r', icone(b.nom === 'Charrette' ? 'charrette' : 'sabot'),
+  const lesBetes = (l: VueRoyaume['betes']): HTMLElement => section('Bêtes et charrettes', cadre('', l.map((b) => h('div', 'ligne-r', icone(b.icone ?? (b.nom === 'Charrette' ? 'charrette' : 'sabot')),
     h('div', 'texte-r', h('p', '', h('b', '', b.nom), h('span', b.refus ? 'manque-r' : 'doux', b.refus ?? b.phrase)), jauge(b.part, b.nom !== 'Charrette' && b.part < 0.3 ? 'mal' : '')), voirEn(`bete/${b.id}`, b.nom, b.ou)))));
   const laMontagne = (l: VueRoyaume['filons']): HTMLElement => section('Filons connus', cadre('', l.map((f, i) => h('div', 'ligne-r', dessinRes(`filon/${i}`, f.ressource), h('p', '', h('b', '', RESSOURCES[f.ressource].nom), h('span', f.raison ? 'manque-r' : 'doux', f.raison ?? { pauvre: 'Un filon pauvre.', bon: 'Un bon filon.', riche: 'Un filon riche.' }[f.richesse])), voirEn(`filon/${i}`, 'le filon', f)))));
   const laPeche = (p: NonNullable<VueRoyaume['peche']>): HTMLElement => section('Pêche et collets', cadre('', [
@@ -333,7 +333,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
       case 'Gens': return gens(v);
       case 'Logements': return h('div', '', h('div', 'resume-r deux', tuile(nombre(v.habitants.length), v.habitants.length > 1 ? 'habitants' : 'habitant'), tuile(nombre(v.couchages), v.couchages > 1 ? 'lits prêts' : 'lit prêt', v.vit && v.couchages < v.habitants.length)), h('div', 'une-r', logements(v)));
       case 'Outils': return v.outils || v.peche ? h('div', 'colonnes-r deux-un', h('div', '', ...outillage(v))) : vide('Aucun outil à montrer pour le moment.');
-      case 'Bêtes': return v.betes.length ? h('div', 'une-r', lesBetes(v.betes)) : vide('Ni bête ni charrette pour le moment. Le marchand en vend.');
+      case 'Bêtes': return v.betes.length ? h('div', 'une-r', lesBetes(v.betes)) : vide('Ni bête ni charrette pour le moment. Le marchand en vend ; pour des poules, fais d’abord un enclos.');
       default: return rubriques[onglet]!.corps();
     }
   }

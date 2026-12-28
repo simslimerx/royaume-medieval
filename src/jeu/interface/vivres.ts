@@ -1,3 +1,4 @@
+import { lignePre } from './elevage';
 import type { Saison } from '../../carte/contrat';
 import type { EtatJeu } from '../contrat';
 import { type Fiche, type InfoFiche, type LigneFiche, proposer } from './fiches';
@@ -28,7 +29,7 @@ export function ficheSemer(etat: EtatJeu, pour?: string): Fiche | null {
       id: `semer-${c.id}`, nom: c.nom, bouton: 'Semer', detail: c.refus ?? c.plusTard ?? c.phrase, sorte: c.refus ? 'refusee' : 'proposee', geste: 'semer', culture: c.id,
       ...(c.id === enValeur && { choisie: true as const }), ...(c.plusTard && { pale: true as const }), ...(!c.plusTard && !c.refus && { saisons: c.semis }), ...(c.conseillee && { petit: 'conseillé' }),
       court: c.refus ? 'Tisserand' : c.plusTard ? 'À plusieurs' : c.maintenant ? `${c.jours} j` : `Dans ${c.attente} j`,
-    })),
+    })).concat(champ ? [] : lignePre(etat, 'semer-pre')),
   };
 }
 

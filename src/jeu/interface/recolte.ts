@@ -1,7 +1,7 @@
 import { type Case, contourCible, contourMaison, contourNature, jourDe, natureSous, pieceSous, quoiSous, sauvageDe } from '../../modele';
 import type { Vec } from '../../rendu/contrat';
 import {
-  type Alerte, type IdCulture, ABRIS, champs, changerCulture, perteSiChange, alternatives, choisirAlternative, ID_JOUEUR, RAISONS_PROMENADE, terrasser, creuser as creuserRoche, actionsRoche, actionsSur, alertes, avisJoueur, besoinsActifs, caravane, chantierDe, creerChamp, designer, designerZone, estCouverte, estFait, gens, joursDeNourriture, lettres, lireCommerce, ordonner, recolteActive, soucheSous, tachesMarquees,
+  type Alerte, type IdCulture, creerPre, enclosA, regionEnclos, candidatEnclos, ABRIS, champs, changerCulture, perteSiChange, alternatives, choisirAlternative, ID_JOUEUR, RAISONS_PROMENADE, terrasser, creuser as creuserRoche, actionsRoche, actionsSur, alertes, avisJoueur, besoinsActifs, caravane, chantierDe, creerChamp, designer, designerZone, estCouverte, estFait, gens, joursDeNourriture, lettres, lireCommerce, ordonner, recolteActive, soucheSous, tachesMarquees,
 } from './lectures';
 import { lireFile } from './file';
 import { EMPRISE } from '../../simulation/donnees/caravane';
@@ -12,6 +12,7 @@ import { type Offre, nomCulture, offresVivres } from './vivres';
 import type { Travail } from './outils/pinceau';
 import { beteSous, demandePointee, ouEstBete } from './betes';
 import { creuxSous } from './creux';
+import { preSous } from './elevage';
 import { SEUIL_GLISSER } from './gestes';
 import { creuseeSous, creusementSous } from './mine';
 import { offreReparer } from './entretien';
@@ -253,6 +254,10 @@ export class Recolte {
     const [cx, cy] = [Math.floor(p.x), Math.floor(p.y)];
     const champ = etat.simulation!.parcelles.find((x) => x.exterieurId === undefined && x.cases.some((k) => k.x === cx && k.y === cy));
     if (champ) return { parcelleId: champ.id };
+    const pre = preSous(etat, p);
+    if (pre) return { preId: pre };
+    const enclos = enclosA(etat, p);
+    if (enclos) return { enclosId: enclos };
     if (actionsRoche(etat, p).length || creusementSous(etat, p) || creuseeSous(etat, p)) return permis({ roche: p });
     if (creuxSous(etat, p)) return permis({ point: p });
     // La berge se touche ; un pré ou un sous-bois demande un appui long, car toucher le sol y envoie le personnage.
@@ -260,7 +265,7 @@ export class Recolte {
   }
   /** Appui long sur un sol nu : ce qu'on peut y ramasser. */
   sol(p: Vec): CibleAgir | null {
-    return this.active && !pieceSous(this.etat, p) && actionsSur(this.etat, { point: p }).length ? { point: p } : null;
+    return this.active && !pieceSous(this.etat, p) && (actionsSur(this.etat, { point: p }).length || candidatEnclos(this.etat, p)) ? { point: p } : null;
   }
   /** `ici` : l'endroit touché. */
   ouvrir(c: CibleAgir, ici?: Vec): void {
@@ -326,11 +331,17 @@ export class Recolte {
   lire(): Fiche | null {
     const { cible, ici } = this;
     const { qui } = this.s.dictee;
-    const f = cible && ficheDe(this.etat, cible, { ...(ici && { ici }), ouvert: 'maisonId' in cible && this.s.toits.has(cible.maisonId) });
+    const f = cible && ficheDe(this.etat, cible, { ...(ici && { ici }), ouvert: 'maisonId' in cible ? this.s.toits.has(cible.maisonId) : this.poulaillers(cible).some((id) => this.s.toits.has(id)) });
     // On parle à quelqu'un : ce que l'on touche est pour lui, sauf les gens.
     return f && qui && cible && !('personneId' in cible) ? fichePour(this.etat, f, qui, ici) : f;
   }
 
+  /** Les poulaillers dont parle cette fiche : celui que l'on a touché, sinon tous ceux de l'enclos. */
+  private poulaillers(c: CibleAgir): string[] {
+    const { exterieurs } = this.etat;
+    if ('exterieurId' in c) return exterieurs.some((e) => e.id === c.exterieurId && e.type === 'poulailler') ? [c.exterieurId] : [];
+    return 'enclosId' in c ? exterieurs.filter((e) => e.type === 'poulailler' && enclosA(this.etat, e) === c.enclosId).map((e) => e.id) : [];
+  }
   /** Un petit menu qui n'est pas né d'un toucher sur la carte : au milieu, en bas. */
   ouvrirMenu(c: CibleAgir): void {
     const z = this.s.camera.zone;
@@ -354,7 +365,7 @@ export class Recolte {
     if (l.geste === 'maison') this.s.prendreMaison();
     else if (l.geste === 'lit') this.s.prendreLit();
     else if (l.geste === 'semer' && l.culture && c0 && 'semer' in c0) this.choisirCulture(l.culture, c0.semer);
-    else if (l.geste === 'terre') this.s.prendreTerre(id === 'pinceau-remblayer' ? 'remblayer' : 'creuser');
+    else if (l.geste === 'terre') this.s.prendreTerre(id === 'pinceau-remblayer' ? 'remblayer' : id === 'pinceau-pre' || id === 'semer-pre' ? 'pre' : 'creuser');
     else if (l.geste === 'roche') this.s.prendreTerre(id === 'roche-galerie' ? 'galerie' : id === 'roche-carriere' ? 'carriere' : 'salle');
     else if (l.geste === 'pointer' && c0 && ('beteId' in c0 || 'charretteId' in c0 || 'caravane' in c0)) {
       const d = demandePointee(id, c0);
@@ -376,6 +387,9 @@ export class Recolte {
       const c = this.cible!;
       this.s.ouvrir(null);
       if ('maisonId' in c) this.s.basculerToitDe(c.maisonId);
+      const p = this.poulaillers(c);
+      const ouverts = p.some((x) => this.s.toits.has(x));
+      for (const x of p) if (this.s.toits.has(x) === ouverts) this.s.basculerToitDe(x);
     } else if (l.dit && l.ordre) {
       if (this.appliquer(l.ordre(this.etat)) && !this.s.message) this.s.avis(l.dit(this.etat), 'info', true);
     } else if (l.ordre && this.appliquer(l.ordre(this.etat)) && id === 'marchand' && l.sorte === 'proposee' && c0 && 'personneId' in c0) {
@@ -435,6 +449,12 @@ export class Recolte {
   }
   /** Un canal, un remblai, une galerie : un tracé que l'on creusera. Rien ne s'annule ici : il s'efface depuis son petit menu, ou à la gomme. */
   creuser(t: Travail, cases: Iterable<Case>): boolean {
+    if (t === 'pre') {
+      const r = creerPre(this.etat, cases);
+      if (!this.appliquer(r)) return false;
+      if (r.ok && !r.avis) this.s.avis('Ce pré donnera du foin : ton personnage le fauchera quand l’herbe sera haute.');
+      return true;
+    }
     if (t === 'creuser' || t === 'remblayer') {
       const r = terrasser(this.etat, t, cases);
       if (!this.appliquer(r)) return false;
@@ -474,6 +494,16 @@ export class Recolte {
     const { etat } = this;
     const rond = (x: number, y: number, r: number): Vec[] => Array.from({ length: 24 }, (_, i) => ({ x: x + Math.cos((i * Math.PI) / 12) * r, y: y + Math.sin((i * Math.PI) / 12) * r }));
     if (!c) return [];
+    if ('enclosId' in c) {
+      const e = etat.simulation?.elevage?.enclos.find((x) => x.id === c.enclosId);
+      const b = e && regionEnclos(etat, e)?.boite;
+      return b ? [[{ x: b.x0, y: b.y0 }, { x: b.x1, y: b.y0 }, { x: b.x1, y: b.y1 }, { x: b.x0, y: b.y1 }]] : [];
+    }
+    if ('preId' in c) {
+      const k = etat.simulation?.elevage?.pres.find((x) => x.id === c.preId)?.cases ?? [];
+      const [x0, y0, x1, y1] = [Math.min(...k.map((q) => q.x)), Math.min(...k.map((q) => q.y)), Math.max(...k.map((q) => q.x)) + 1, Math.max(...k.map((q) => q.y)) + 1];
+      return k.length ? [[{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }]] : [];
+    }
     if ('caravane' in c) {
       const k = caravane(etat);
       const { x0, y0, x1, y1 } = EMPRISE.chariot;
@@ -602,7 +632,7 @@ export class Recolte {
     const parle = avisJoueur(etat)?.phrase === RAISONS_PROMENADE.enferme;
     // Le nombre de jours change : c'est la cause qui compte. Un travail arrêté, lui, se reconnaît à sa phrase.
     const cle = (a: Alerte): string => (a.id.startsWith('travail:') ? a.phrase : a.id);
-    const a = liste.find((x) => (x.niveau !== 'info' || x.id === 'repit' || x.id === 'ressemer' || x.id === 'caravane' || x.id === 'poser_lit' || ['secheresse', 'collet', 'premier_outil', 'tempete', 'lecon', 'roche'].includes(x.id) || /^(foin|bete|malade):/.test(x.id) || x.id.startsWith('depart:') || (x.id === 'marchand' && !x.personneId)) && x !== grave && x.id !== this.offre?.cle && !x.id.startsWith('ordre:') && !(parle && x.id.startsWith('enferme:')) && this.heure - (this.dites.get(cle(x)) ?? -Infinity) > (/saison/.test(x.phrase) ? Infinity : REDIRE));
+    const a = liste.find((x) => (x.niveau !== 'info' || x.id === 'repit' || x.id === 'ressemer' || x.id === 'caravane' || x.id === 'poser_lit' || ['secheresse', 'collet', 'premier_outil', 'tempete', 'lecon', 'roche'].includes(x.id) || /^(foin|bete|malade|betes_\w+|oeufs|foin_haut):/.test(x.id) || x.id.startsWith('depart:') || (x.id === 'marchand' && !x.personneId)) && x !== grave && x.id !== this.offre?.cle && !x.id.startsWith('ordre:') && !(parle && x.id.startsWith('enferme:')) && this.heure - (this.dites.get(cle(x)) ?? -Infinity) > (/saison/.test(x.phrase) ? Infinity : REDIRE));
     if (a) {
       this.dites.set(cle(a), this.heure);
       return s.avis(a.phrase, 'info', true);

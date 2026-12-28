@@ -49,7 +49,7 @@ const ANNULER = fixe({ id: '+annuler', nom: 'Fermer', icone: 'croix', ou: 'titre
 const ICONES: Readonly<Record<string, NomIcone>> = {
   abandonner: 'supprimer', battant: 'porte', barrer: 'barrer', afficher: 'plume', aller: 'lieux', arreter: 'croix', voyage: 'croix', avis: 'plume', batir: 'construire', champ: 'jardin', chauffer: 'soleil', commerce: 'commerce', conditions: 'commerce', couper: 'agir', culture: 'ble', debroussailler: 'serpe', devant: 'vite',
   araire: 'charrue', 'attelage-seul': 'lien', 'bete-abri': 'toit', 'bete-attacher': 'lien', 'bete-foin': 'foin', charger: 'monter', 'charger-la': 'monter', conduire: 'charrette', 'conduire-ici': 'charrette', creuser: 'pelle', decharger: 'reserve', 'decharger-ici': 'descendre', effacer: 'gomme', forces: 'eclair', guerison: 'ajouter',
-  'pinceau-creuser': 'pelle', 'pinceau-remblayer': 'combler', remblayer: 'combler', 'roche-carriere': 'carriere', 'roche-galerie': 'galerie', 'roche-prospecter': 'pioche', 'roche-salle': 'maison', ventre: 'foin',
+  'pinceau-creuser': 'pelle', 'pinceau-remblayer': 'combler', remblayer: 'combler', 'roche-carriere': 'carriere', 'roche-galerie': 'galerie', 'roche-prospecter': 'pioche', 'roche-salle': 'maison', ventre: 'foin', 'pinceau-pre': 'foin', 'semer-pre': 'foin', 'pre-faire': 'foin', 'pre-enlever': 'supprimer', herbe: 'foin', mangeoire: 'ble', 'enclos-faire': 'enclos', 'enclos-voir': 'enclos', 'enclos-soin': 'poule', 'enclos-retirer': 'supprimer', 'tous-les-jours': 'heure', 'garder-plus': 'ajouter', 'garder-moins': 'descendre', 'garder-tout': 'poule', surplus: 'commerce', 'vendre-poule': 'commerce', 'vendre-oie': 'commerce',
   feu: 'soleil', 'etat-toit': 'toit', reparer: 'marteau', trousse: 'marteau',
   arroser: 'arrosoir', changer: 'jardin', chef: 'moi', conserver: 'soleil', cuisiner: 'marmite', cuisinier: 'toque', eau: 'goutte', mijote: 'marmite', plat: 'marmite', pret: 'marmite', ranger: 'reserve',
   dormir: 'lune', engager: 'valider', garnir: 'ajouter', ici: 'lieux', lit: 'meubler', maison: 'maison', manger: 'ble', marchand: 'commerce', montrer: 'agir', payer: 'commerce', prevenir: 'lieux', priorite: 'vite', renvoyer: 'accueil', risque: 'jardin',
@@ -76,7 +76,7 @@ const BREFS_ELLE: Readonly<Record<string, string>> = { prevenir: 'La prévenir',
 /** « Ramasser des branches » → « Branches » ; « Bêcher ce champ » → « Bêcher ». */
 function abreger(id: string, nom: string): string {
   if (BREFS[id]) return BREFS[id];
-  if (/^(plat|chef|semer|outil|la|forger|lecon|collet|charge|metier|savoir)-|^(collet|tailler|pecher|boire|soif|outre|remplir-outre|faire-outre|faire-cruche|reste-eau|remplir-eau|puits-fortune|carriere|charrette|metier|metiers|metiers-tous|specialite|tenue|apport|intendant|lecons)$/.test(id)) return nom;
+  if (/^(plat|chef|semer|outil|la|forger|lecon|collet|charge|metier|savoir|enclos|garder|vendre|pre)-|^(surplus|tous-les-jours|mangeoire|pinceau-pre|herbe|collet|tailler|pecher|boire|soif|outre|remplir-outre|faire-outre|faire-cruche|reste-eau|remplir-eau|puits-fortune|carriere|charrette|metier|metiers|metiers-tous|specialite|tenue|apport|intendant|lecons)$/.test(id)) return nom;
   const n = nom.replace(/^(?:Ramasser|Déterrer|Prendre|Y mettre|Mettre) (?:des |du |de la |de l’|de l'|les |le |la |un |une )?/, '').replace(/ (?:pour|ce|cette|la|le|les) .*/, '');
   return n.charAt(0).toUpperCase() + n.slice(1);
 }

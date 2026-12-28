@@ -194,3 +194,18 @@ export const creuserPuitsDeFortune = sure('creuserPuitsDeFortune', S.creuserPuit
 export const annulerPuits = sure('annulerPuits', S.annulerPuits, REFUS);
 export const changerMetier = sure('changerMetier', S.changerMetier, REFUS);
 export { estFemme, metierPour } from '../../simulation/embauche';
+
+// L'élevage.
+export const lireElevage = sure('lireElevage', S.lireElevage, null);
+export const candidatEnclos = sure('candidatEnclos', S.candidatEnclos, null);
+export const enclosA = sure('enclosA', S.enclosA, null);
+export const regionEnclos = sure('regionEnclos', S.regionEnclos, null);
+export const activerElevage = sure('activerElevage', S.activerElevage, REFUS);
+export const creerEnclos = sure('creerEnclos', S.creerEnclos, REFUS);
+export const retirerEnclos = sure('retirerEnclos', S.retirerEnclos, REFUS);
+export const reglerEnclos = sure('reglerEnclos', S.reglerEnclos, REFUS);
+export const acheterVolaille = sure('acheterVolaille', S.acheterVolaille, REFUS);
+export const vendreVolaille = sure('vendreVolaille', S.vendreVolaille, REFUS);
+export const creerPre = sure('creerPre', S.creerPre, REFUS);
+export const supprimerPre = sure('supprimerPre', S.supprimerPre, REFUS);
+export const prioriserPre = sure('prioriserPre', S.prioriserPre, REFUS);

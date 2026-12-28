@@ -3,7 +3,7 @@ import { MEUBLES } from '../../donnees/meubles';
 import type { Saison } from '../../carte/contrat';
 import type { IdRessource } from '../../donnees/ressources';
 import { nombre, quantiteEnClair } from '../../economie';
-import { battantDe, estHalle } from '../../modele';
+import { battantDe, estAMoi, estHalle } from '../../modele';
 import type { Cible } from '../contrat';
 import {
   type ActionRecolte, type CibleRecolte, type CibleSol, type Champ, type Demande, type VueChantier, type VueStock, type Gens, type IdCulture, type IdOutil, type IdQualite, ABRIS, collets, BABILLARD, BOUQUETS, ID_JOUEUR, MARCHAND, actionsSur, alertes, alternatives, allerA, arreterJoueur, annulerOrdres, annulerTache, annulerTerrassement, babillard, besoinsActifs, caravane, ceQuOnDoit, cuisineDuJour, culturesActives, reserveDe, engager, lireCommerce, payer, champs, changerCulture, chantierDe,
@@ -22,6 +22,7 @@ import type { SujetGens } from './royaume/outils';
 import { ficheBete, ficheCharrette, ligneCaravane, ligneConduire } from './betes';
 import { creuxSous } from './creux';
 import { ficheRoche } from './mine';
+import { closAupres, ficheBasseCour, ficheEnclos, fichePre, lignePre, lignesClos } from './elevage';
 import { raisonClaire } from './raisons';
 import { lignesReparation, lignesToit } from './entretien';
 import { ficheCarriere, ficheLecons, ficheMetiers, ficheOutil, ficheTrousse, ligneMetier, lignesLecon, lignesMetiersPanneau } from './outillage';
@@ -32,7 +33,7 @@ import { auFeminin, deLa, direRepas, ficheCruche, ficheCuisinier, fichePlat, fic
  * bouton porte l'ordre à lui donner, et rien n'est changé ici. Sans DOM.
  */
 
-export type CibleAgir = CibleRecolte | CibleSol | { meubleId: string } | { maisonId: string } | { parcelleId: string } | { personneId: string } | { caravane: true } | { battantId: string } | { semer: string | null } | { cuisine: 'plat' | 'qui' } | { trousse: string } | { soif: string } | { carriere: string } | { lecons: string } | { metier: string | null; tous?: true } | { outil: IdOutil } | { beteId: string } | { charretteId: string } | { roche: Vec } | { chose: Extract<Cible, { genre: 'exterieur' | 'trace' | 'maison' }> };
+export type CibleAgir = CibleRecolte | CibleSol | { meubleId: string } | { maisonId: string } | { parcelleId: string } | { personneId: string } | { caravane: true } | { battantId: string } | { semer: string | null } | { cuisine: 'plat' | 'qui' } | { trousse: string } | { soif: string } | { carriere: string } | { lecons: string } | { metier: string | null; tous?: true } | { outil: IdOutil } | { beteId: string } | { charretteId: string } | { roche: Vec } | { enclosId: string } | { preId: string } | { chose: Extract<Cible, { genre: 'exterieur' | 'trace' | 'maison' }> };
 /** Où le doigt s'est posé, et si le toit de la maison touchée est ouvert. */
 export interface Touche {
   ici?: Vec;
@@ -161,13 +162,14 @@ function lignesRecolte(etat: EtatJeu, actions: readonly ActionRecolte[], prise?:
 const nomSol = (ids: readonly ActionRecolte['id'][]): string => (ids.includes('argile') || ids.includes('pecher') ? 'Bord de l’eau' : ids.includes('racines') ? 'Sous-bois' : ids.includes('osier') ? 'Marais' : 'Herbe');
 function ficheRecolte(etat: EtatJeu, cible: CibleRecolte | CibleSol): Fiche | null {
   const actions = actionsSur(etat, cible);
-  if (!actions.length) return null;
+  const clos = 'point' in cible ? lignesClos(etat, cible.point) : [];
+  if (!actions.length && !clos.length) return null;
   if ('point' in cible) {
     const { point } = cible;
     const pose = colletSous(etat, point);
     const creux = creuxSous(etat, point);
     const effacer: LigneFiche[] = creux?.projetId === undefined ? [] : [{ id: 'effacer', nom: 'Effacer ce tracé', bouton: 'Effacer', detail: 'Ce qui est creusé le reste.', sorte: 'proposee', ordre: (e) => annulerTerrassement(e, creux.projetId!) }];
-    return { titre: pose ? 'Collet' : creux ? creux.nom : nomSol(actions.map((a) => a.id)), lignes: [...(actions.some((a) => a.id === 'argile' || a.id === 'pecher') ? ligneBoire(etat, ID_JOUEUR, 'Boire') : []), ...lignesRecolte(etat, actions, pose?.prise), ...effacer, ...ligneConduire(etat, point), { id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee', ordre: (e) => allerA(e, point) }] };
+    return { titre: pose ? 'Collet' : creux ? creux.nom : nomSol(actions.map((a) => a.id)), lignes: [...clos, ...(actions.some((a) => a.id === 'argile' || a.id === 'pecher') ? ligneBoire(etat, ID_JOUEUR, 'Boire') : []), ...lignesRecolte(etat, actions, pose?.prise), ...effacer, ...(actions.some((a) => a.id === 'faucher') && !pose && !creux && estAMoi(etat, point.x, point.y) ? lignePre(etat, 'pinceau-pre') : []), ...ligneConduire(etat, point), { id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee', ordre: (e) => allerA(e, point) }] };
   }
   const titre = 'marqueId' in cible ? 'Souche' : 'sauvageId' in cible ? (direNature(etat, { genre: 'sauvage', sauvageId: cible.sauvageId })?.titre ?? '') : nomExterieur(etat, cible.exterieurId);
   return { titre, lignes: lignesRecolte(etat, actions) };
@@ -493,12 +495,14 @@ function ficheBattant(etat: EtatJeu, id: string): Fiche | null {
 function ficheChose(etat: EtatJeu, c: Extract<CibleAgir, { chose: unknown }>['chose'], { ici }: Touche): Fiche | null {
   const titre = c.genre === 'exterieur' ? nomExterieur(etat, c.exterieurId) : c.genre === 'trace' ? ficheExterieur(etat.traces.find((t) => t.id === c.traceId)?.type ?? '')?.nom : 'Mur';
   const reparer = c.genre === 'maison' ? [] : lignesReparation(etat, c.genre === 'trace' ? { traceId: c.traceId } : { exterieurId: c.exterieurId });
-  return titre ? { titre, lignes: ici ? [...reparer, { id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee', ordre: (e) => allerA(e, ici) }] : [] } : null;
+  return titre ? { titre, lignes: ici ? [...reparer, ...(c.genre === 'trace' ? closAupres(etat, ici) : []), { id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee', ordre: (e) => allerA(e, ici) }] : [] } : null;
 }
 function composer(etat: EtatJeu, cible: CibleAgir, touche: Touche): Fiche | null {
   if ('beteId' in cible) return ficheBete(etat, cible.beteId);
   if ('charretteId' in cible) return ficheCharrette(etat, cible.charretteId);
   if ('roche' in cible) return ficheRoche(etat, cible.roche);
+  if ('enclosId' in cible) return ficheEnclos(etat, cible.enclosId, touche);
+  if ('preId' in cible) return fichePre(etat, cible.preId, touche);
   if ('trousse' in cible) return ficheTrousse(etat, cible.trousse);
   if ('soif' in cible) return ficheSoif(etat, cible.soif);
   if ('carriere' in cible) return ficheCarriere(etat, cible.carriere);
@@ -537,6 +541,8 @@ function composer(etat: EtatJeu, cible: CibleAgir, touche: Touche): Fiche | null
     const champ = champs(etat).find((p) => p.exterieurId === x.id);
     if (champ) return ficheChamp(etat, champ);
     if (x.type === BABILLARD.type) return ficheBabillard(etat, x.id);
+    const basse = ficheBasseCour(etat, x, touche);
+    if (basse) return basse;
     const puits = lignesAuPuits(etat, x.type);
     if (puits.length) return { titre: nomExterieur(etat, x.id), lignes: [...puits, ...(touche.ici ? [{ id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee' as const, ordre: (e: EtatJeu) => allerA(e, touche.ici!) }] : [])] };
     return ficheRecolte(etat, cible) ?? ficheUsage(etat, x.id, nomExterieur(etat, x.id), besoinsActifs(etat) && Object.hasOwn(ABRIS, x.type));

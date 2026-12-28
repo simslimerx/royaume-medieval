@@ -417,6 +417,7 @@ function barreTerrain(s: Session, a: Faire, travail: (t: Travail, libelle: strin
   const reglages = [...(p.travail === 'galerie' ? [] : [a('largeur', `Pinceau ${p.largeur}\u00a0m`, 'pinceau', () => p.largeurSuivante())]), a('gomme', 'Gomme', 'gomme', () => { p.gomme = !p.gomme; }, { actif: p.gomme })];
   const n = p.apercu.aAcheter?.length ?? 0;
   if (p.travail === 'champ') return [...valider, a('culture', nomCulture(s.partie.etat, p.culture), 'jardin', () => s.choisirChamp()), ...reglages];
+  if (p.travail === 'pre') return [...valider, travail('pre', 'Pré à foin', 'foin'), ...reglages];
   if (p.travail === 'creuser' || p.travail === 'remblayer') return [...valider, travail('creuser', 'Creuser', 'pelle'), travail('remblayer', 'Combler', 'combler'), ...(n ? [a('acheter-creuser', `Acheter ${n}\u00a0m²`, 'agrandir', () => s.acheterPourCreuser())] : []), ...(n && valider.length ? reglages.map(rare) : reglages)];
   // Sous le premier étage, on ne creuse que des galeries.
   if (p.travail === 'galerie' && s.etages.n < -1) return [...valider, travail('galerie', 'Galerie', 'galerie'), ...reglages];
@@ -424,7 +425,7 @@ function barreTerrain(s: Session, a: Faire, travail: (t: Travail, libelle: strin
   if (!p.vide) return [...valider, travail(p.travail, { agrandir: 'Agrandir', rendre: 'Rendre', debroussailler: 'Défricher' }[p.travail], p.travail === 'debroussailler' ? 'serpe' : p.travail), ...reglages];
   return [
     travail('agrandir', 'Agrandir', 'agrandir'), travail('debroussailler', 'Défricher', 'serpe'), ...(s.recolte.active ? [champs ? a('champ', 'Champ', 'ble', () => s.choisirChamp()) : travail('champ', 'Champ', 'ble')] : []),
-    ...(o.terre ? [travail('creuser', 'Creuser', 'pelle')] : []), ...(o.montagne ? [rare(travail('galerie', 'Mine et carrière', 'galerie'))] : []), rare(travail('rendre', 'Rendre de la terre', 'rendre')), ...reglages.map(rare),
+    ...(o.terre ? [travail('creuser', 'Creuser', 'pelle')] : []), ...(o.montagne ? [rare(travail('galerie', 'Mine et carrière', 'galerie'))] : []), ...(s.partie.etat.simulation?.elevage ? [rare(travail('pre', 'Pré à foin', 'foin'))] : []), rare(travail('rendre', 'Rendre de la terre', 'rendre')), ...reglages.map(rare),
   ];
 }
 
@@ -433,6 +434,7 @@ const CONSIGNES: Record<Travail, string> = {
   remblayer: 'Peins ce qu’il faut combler, depuis ta rive.',
   galerie: 'Trace ta mine en partant du pied de la montagne.',
   carriere: 'Peins ta carrière en partant du pied de la montagne.',
+  pre: 'Peins de l’herbe sur ta terre : on la fauchera deux fois l’an.',
   salle: 'Peins ta demeure dans la roche : quatre cases au moins.',
   agrandir: 'Peins les cases à ajouter, en partant de ton terrain.',
   rendre: 'Peins les cases de ton terrain que tu veux rendre.',

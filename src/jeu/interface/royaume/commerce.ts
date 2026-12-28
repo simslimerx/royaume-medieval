@@ -5,7 +5,7 @@ import { type OffreMarchand, type VueMarchand, MARCHAND, type ResultatTache, com
 import type { EtatJeu } from '../../contrat';
 import { bouton, h, presser } from '../dom';
 import { icone } from '../icones';
-import { acheterBete, acheterCharrette, attelage } from '../lectures';
+import { acheterBete, acheterCharrette, acheterVolaille, attelage, lireElevage } from '../lectures';
 import { joursEnMots } from './donnees';
 import type { Outils, Rubrique } from './outils';
 
@@ -77,6 +77,21 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
       return h('div', 'ligne-r', icone(ic), h('p', '', h('b', '', nom), h('span', x.possible ? 'doux' : 'manque-r', x.raison ?? `${nombre(x.prix)} pièces`)), b);
     })));
   }
+  /** Ses cages : poules et oies, à l'unité ou par quatre. Livrées dans l'enclos. */
+  function volailles(): HTMLElement | null {
+    const v = etat && lireElevage(etat);
+    if (!v) return null;
+    return o.section('Dans ses cages', o.cadre('', v.offres.map((x) => {
+      const nom = x.espece === 'oie' ? 'oie' : 'poule';
+      const acheter = (n: number, texte: string): HTMLButtonElement => {
+        const b = bouton('plat-r', () => { o.agir((e) => acheterVolaille(e, x.espece, n), n > 1 ? `${n} ${nom}s de plus dans ton enclos.` : `Une ${nom} de plus dans ton enclos.`); o.peindre(); }, texte);
+        b.dataset.cle = `volaille/${x.espece}/${n}`;
+        b.disabled = !o.peutAgir || !etat || !acheterVolaille(etat, x.espece, n).ok;
+        return b;
+      };
+      return h('div', 'ligne-r cage-r', icone('poule'), h('p', '', h('b', '', x.nom), h('span', x.possible ? 'doux' : 'manque-r', x.raison ?? `${nombre(x.prix)} pièces. ${x.dit}`)), h('div', 'actions-r', acheter(1, `Une, ${nombre(x.prix)}`), acheter(4, `Quatre, ${nombre(4 * x.prix)}`)));
+    })));
+  }
   /** Le compte, toujours sous les yeux. */
   function compte(v: VueMarchand): HTMLElement {
     const { recu, paye } = compter(panier.vendre, panier.acheter, v.achetes);
@@ -115,7 +130,7 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
       if (!vue) return h('div', 'une-r', o.vide('Rien à vendre ni à acheter pour le moment. Le commerce viendra plus tard.'));
       const quand = vue.la ? `Il est là jusqu’à ${heureRonde(vue.jusqua ?? MARCHAND.heures[1])} h` : vue.dans === 0 ? `Il arrive aujourd’hui à ${MARCHAND.heures[0]} h` : vue.dans === 1 ? 'Il passe demain' : `Il passe dans ${nombre(vue.dans)} jours`;
       return h('div', vue.la ? 'commerce-r ouvert' : 'commerce-r', h('div', 'cadre-r marchand-r', h('div', 'ligne-r', o.marchand(), h('p', '', h('b', '', MARCHAND.nom), h('span', 'doux', vue.la ? quand : `${quand} : ${vue.date}`)))),
-        vue.la ? etal(vue) : attente(vue), betes(), vue.la ? compte(vue) : null);
+        vue.la ? etal(vue) : attente(vue), volailles(), betes(), vue.la ? compte(vue) : null);
     },
     reculer: () => false,
     ouvrir() { sens = 'vendre'; vider(); },

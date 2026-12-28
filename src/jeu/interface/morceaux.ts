@@ -1,6 +1,6 @@
 import type { EtatJeu } from '../contrat';
-import { CULTURES_BRANCHEES, OUTILS_BRANCHES, PECHE_BRANCHEE, USURE_BRANCHEE, ATTELAGE_BRANCHE, ETAGES_BRANCHES, FOURS_BRANCHES, METIERS_BRANCHES, MONTAGNE_BRANCHEE, NIVEAUX_BRANCHES, SENTIERS_BRANCHES, SOIF_BRANCHEE, TERRE_BRANCHEE } from './ajouts';
-import { activerAttelage, activerCultures, activerVisiteurs, commencer, preparerMarche, activerMontagne, activerOutils, activerPeche, activerTerrassement, activerUsure, activerEtages, activerFours, activerMetiers, activerNiveaux, activerSentiers, activerSoif } from './lectures';
+import { ELEVAGE_BRANCHE, CULTURES_BRANCHEES, OUTILS_BRANCHES, PECHE_BRANCHEE, USURE_BRANCHEE, ATTELAGE_BRANCHE, ETAGES_BRANCHES, FOURS_BRANCHES, METIERS_BRANCHES, MONTAGNE_BRANCHEE, NIVEAUX_BRANCHES, SENTIERS_BRANCHES, SOIF_BRANCHEE, TERRE_BRANCHEE } from './ajouts';
+import { activerAttelage, activerCultures, activerVisiteurs, commencer, preparerMarche, activerMontagne, activerOutils, activerPeche, activerTerrassement, activerUsure, activerEtages, activerFours, activerMetiers, activerNiveaux, activerSentiers, activerSoif, activerElevage } from './lectures';
 
 type Morceau = readonly [boolean, (etat: EtatJeu) => { ok: true; etat: EtatJeu } | { ok: false; raison: string }];
 /** Les morceaux de la fin du chapitre 3, dans l'ordre où l'ouverture d'un pays les allume, neuf ou ancien. */
@@ -23,10 +23,12 @@ const CHAPITRE_4: readonly Morceau[] = [
   [SENTIERS_BRANCHES, activerSentiers],
   [NIVEAUX_BRANCHES, activerNiveaux],
 ];
-/** Ce qui est branché s'ajoute au pays, sans rien lui enlever ; un morceau qui refuse laisse le pays comme il était. Pour les essais, `tout` : ceux du chapitre 3, éteints compris ; `chapitre4` faux : le pays comme avant le chapitre 4. */
+/** Le chapitre 5, lot par lot. Rien ne change dans un pays tant que le joueur ne s'en sert pas. */
+const CHAPITRE_5: readonly Morceau[] = [[ELEVAGE_BRANCHE, activerElevage]];
+/** Ce qui est branché s'ajoute au pays, sans rien lui enlever ; un morceau qui refuse laisse le pays comme il était. Pour les essais, `tout` : ceux du chapitre 3, éteints compris ; `chapitre4` faux : le pays comme avant le chapitre 4, sans le 5 non plus. */
 export function allumer(etat: EtatJeu, tout = false, chapitre4 = true): EtatJeu {
   let e = etat;
-  for (const [branche, activer] of [...MORCEAUX.map(([b, f]): Morceau => [b || tout, f]), ...(chapitre4 ? CHAPITRE_4 : [])]) if (branche) {
+  for (const [branche, activer] of [...MORCEAUX.map(([b, f]): Morceau => [b || tout, f]), ...(chapitre4 ? [...CHAPITRE_4, ...CHAPITRE_5] : [])]) if (branche) {
     const r = activer(e);
     if (r.ok) e = r.etat;
   }

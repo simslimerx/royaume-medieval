@@ -2,16 +2,16 @@ import { type Devis, type ResultatDetaille, agrandirTerrain, casesDuPinceau, deb
 import type { Vec } from '../../../rendu/contrat';
 import type { IdRessource } from '../../../donnees/ressources';
 import { quantiteEnClair } from '../../../economie';
-import { type IdCulture, TERRASSEMENT, acheterTerrain, besoinsActifs, casesGalerie, devisAchat, devisTerrassement, trierRoche, quantiteDe, recolteActive, trierChamp } from '../lectures';
+import { type IdCulture, TERRASSEMENT, acheterTerrain, besoinsActifs, casesGalerie, devisAchat, devisTerrassement, trierRoche, quantiteDe, recolteActive, trierChamp, trierPre } from '../lectures';
 import type { EtatJeu } from '../../contrat';
 
 /** Le pinceau du terrain : on peint des cases d'un mètre, on voit ce qu'elles donneraient, puis on valide le tout. */
 
-export type Travail = 'agrandir' | 'rendre' | 'debroussailler' | 'champ' | 'creuser' | 'remblayer' | 'galerie' | 'carriere' | 'salle';
+export type Travail = 'agrandir' | 'rendre' | 'debroussailler' | 'champ' | 'creuser' | 'remblayer' | 'galerie' | 'carriere' | 'salle' | 'pre';
 /** Ce qui se peint sans regarder d'abord à qui est la terre : le devis le dit. */
-export const CREUSER: ReadonlySet<Travail> = new Set(['champ', 'creuser', 'remblayer', 'galerie', 'carriere', 'salle']);
+export const CREUSER: ReadonlySet<Travail> = new Set(['champ', 'creuser', 'remblayer', 'galerie', 'carriere', 'salle', 'pre']);
 const DE_TERRE: ReadonlySet<Travail> = new Set(['creuser', 'remblayer']);
-const largeursDe = (t: Travail): readonly number[] => (t === 'galerie' ? [1] : DE_TERRE.has(t) ? TERRASSEMENT.pinceaux : CREUSER.has(t) && t !== 'champ' ? [1, 2, 3] : LARGEURS_PINCEAU);
+const largeursDe = (t: Travail): readonly number[] => (t === 'galerie' ? [1] : DE_TERRE.has(t) ? TERRASSEMENT.pinceaux : CREUSER.has(t) && t !== 'champ' && t !== 'pre' ? [1, 2, 3] : LARGEURS_PINCEAU);
 export const TRAVAUX: readonly Travail[] = ['agrandir', 'rendre', 'debroussailler', 'champ'];
 /** Largeurs du pinceau, en mètres. */
 export const LARGEURS_PINCEAU: readonly number[] = [1, 3, 7];
@@ -182,6 +182,10 @@ export class Pinceau {
         acceptees: t.bonnes, refusees: t.refusees, possible: t.valide, ...(t.raison && { raison: t.raison }),
         resume: t.valide || !t.raison ? `${texteSurface(t.bonnes.length)} · nourrit ${nombre(Math.floor(t.jours))}\u00a0jour${t.jours >= 2 ? 's' : ''} · ${nombre(graines)}\u00a0graine${graines > 1 ? 's' : ''}, tu en as ${nombre(Math.floor(quantiteDe(etat, 'graines_plants')))}${refus}${t.tard ? ` · ${t.tard}` : ''}` : t.raison,
       };
+    }
+    if (this.travail === 'pre') {
+      const t = trierPre(etat, cases);
+      return { acceptees: t.bonnes, refusees: t.refusees, possible: t.valide, ...(t.raison && { raison: t.raison }), resume: t.valide || !t.raison ? `${texteSurface(t.bonnes.length)} de pré · ${quantiteEnClair('fourrage', Math.floor(t.bottes))} par coupe, deux coupes l’an` : t.raison };
     }
     if (this.travail === 'creuser' || this.travail === 'remblayer') {
       const d = devisTerrassement(etat, cases, this.travail);

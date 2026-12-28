@@ -5,7 +5,7 @@ import { type IdRessource, RESSOURCES } from '../../donnees/ressources';
 import type { EtatJeu } from '../contrat';
 import type { NomIcone } from './icones';
 import { deLa } from './vivres';
-import { ATELIERS, type Demande, type IdRecetteFour, type Ordre, ID_JOUEUR, RECETTES_FOUR, TRAVAUX, lireEtages, annulerOrdres, annulerTache, champs, chantierDe, chantiers, culturesActives, gens, ordonner, ouvrageDuJoueur, tachesMarquees, voyageDuJoueur } from './lectures';
+import { ATELIERS, type Demande, type IdRecetteFour, type Ordre, ID_JOUEUR, RECETTES_FOUR, TRAVAUX, lireEtages, lireElevage, annulerOrdres, annulerTache, champs, chantierDe, chantiers, culturesActives, gens, ordonner, ouvrageDuJoueur, tachesMarquees, voyageDuJoueur } from './lectures';
 import { direNature, vent } from './nature';
 
 /**
@@ -46,7 +46,7 @@ type Rendu = { ok: true; etat: EtatJeu; avis?: string } | { ok: false; raison: s
 const ICONE_TRAVAIL: Readonly<Record<string, NomIcone>> = {
   abattre: 'agir', scier: 'couper', becher: 'jardin', semer: 'jardin', desherber: 'jardin', recolter: 'ble', cueillir: 'ble', ranger: 'reserve', apporter_materiaux: 'reserve', apporter_graines: 'jardin', batir: 'construire', poser: 'meubler', debroussailler: 'serpe',
   puiser: 'goutte', extraire: 'pioche', creuser: 'pioche', effondrer: 'pioche', fondre: 'eclair', trier: 'marteau',
-  garnir_feu: 'soleil', fabriquer_outil: 'construire', afficher: 'plume', lire_avis: 'plume',
+  garnir_feu: 'soleil', soigner: 'poule', faucher_foin: 'foin', botteler: 'foin', fabriquer_outil: 'construire', afficher: 'plume', lire_avis: 'plume',
 };
 const VERBE: Readonly<Record<string, string>> = { abattre: 'Couper', enlever_rocher: 'Casser', deplacer_rocher: 'Pousser', debroussailler: 'Débroussailler', glaner: 'Ramasser', arracher_souche: 'Arracher la souche' };
 const VERBE_CHAMP: Readonly<Record<string, string>> = { becher: 'Bêcher', semer: 'Semer', desherber: 'Désherber', recolter: 'Moissonner', apporter_graines: 'Semer' };
@@ -70,6 +70,12 @@ function travailDuLot(etat: EtatJeu, cle: string): { icone: NomIcone; nom: strin
     const r = f && RECETTES_FOUR[f.recette as IdRecetteFour];
     const e = f && etat.exterieurs.find((x) => x.id === f.objetId);
     return { icone: 'eclair', nom: r ? `${ATELIERS[r.atelier].nom} : ${petit(r.nom)}` : 'S’occuper du four', ...(r && { donne: r.produit.ressource }), ...(e && { ou: { x: e.x, y: e.y } }) };
+  }
+  if (lot === 'elevage') {
+    const v = lireElevage(etat);
+    if (quoi === 'pre') { const p = v?.pres.find((x) => x.id === reste); return { icone: 'foin', nom: p?.phase === 'sec' ? 'Mettre le foin en bottes' : 'Faucher le pré', donne: 'fourrage', ...(p && { ou: { x: p.x, y: p.y } }) }; }
+    const e = quoi === 'soin' ? v?.enclos.find((x) => x.id === reste) : undefined;
+    return { icone: 'poule', nom: quoi === 'mangeoire' ? 'Garnir la mangeoire' : 'S’occuper des bêtes', ...(e && { ou: { x: e.x, y: e.y } }) };
   }
   return { icone: 'agir', nom: 'Un travail' };
 }

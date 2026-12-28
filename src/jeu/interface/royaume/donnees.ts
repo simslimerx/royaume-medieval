@@ -1,3 +1,4 @@
+import { basseCour } from '../elevage';
 import { type FileJoueur, lireFile } from '../file';
 import { listerRessources } from '../../../catalogue/ressources';
 import { ficheExterieur } from '../../../donnees/exterieur';
@@ -180,7 +181,7 @@ export interface VueRoyaume {
   /** Les vrais outils, la pêche ; null tant qu'ils ne sont pas branchés. */
   outils: VueOutils | null;
   peche: VuePeche | null;
-  betes: { id: string; nom: string; phrase: string; refus?: string; part: number; ou: Vec }[];
+  betes: { id: string; nom: string; phrase: string; refus?: string; part: number; ou: Vec; icone?: 'sabot' | 'foin' | 'poule' }[];
   filons: readonly Filon[];
   terreDeCote: number;
   /** Rangements, pierres et filons du chapitre 4 ; null tant que ni les fours ni les étages ne sont branchés. */
@@ -331,7 +332,8 @@ function logementsDe(etat: EtatJeu, enCours: ReadonlyMap<string, VueChantier>): 
   return [...maisons, ...abris];
 }
 
-function betesDe(etat: EtatJeu): VueRoyaume['betes'] {
+const betesDe = (etat: EtatJeu): VueRoyaume['betes'] => [...basseCour(etat), ...attelees(etat)];
+function attelees(etat: EtatJeu): VueRoyaume['betes'] {
   const a = attelage(etat);
   const ou = (q: Vec): Vec => ({ x: Math.round(q.x), y: Math.round(q.y) });
   return a ? [

@@ -70,6 +70,9 @@
 .ligne-r:is(.grave, .attention) > .icone { color: var(--accent); }
 .ligne-r.grave > p { font-weight: 650; }
 .ligne-r > .image-res { width: 30px; height: 30px; }
+.cage-r { flex-wrap: wrap; }
+.cage-r > p { flex: 1 1 230px; }
+.cage-r > .actions-r { margin: 0 0 0 auto; }
 .doux { color: var(--encre-douce); font-size: 13.5px; line-height: 1.3; }
 .manque-r, .royaume .resume-r b.manque-r { color: var(--accent); }
 p.manque-r { font-weight: 600; font-size: 13.5px; }

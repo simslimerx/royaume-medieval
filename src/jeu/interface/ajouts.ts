@@ -38,11 +38,16 @@ export const METIERS_BRANCHES: boolean = reste('metiers');
 /** Les sentiers que les gens tracent dans l'herbe : `#eteins=sentiers`. */
 export const SENTIERS_BRANCHES: boolean = reste('sentiers');
 
+// Chapitre 5.
+/** Enclos, basse-cour et prés à foin : `#eteins=elevage`. */
+export const ELEVAGE_BRANCHE: boolean = reste('elevage');
+
 /** Meubles et objets du dehors sans usage pour le moment : leur notice promettrait ce que le jeu ne fait pas encore. */
 export const CACHES: ReadonlySet<string> = new Set([
   ...(OUTILS_BRANCHES ? [] : ['meule_affuter', 'enclume', 'soufflet_forge']),
   // Les fours, et les rangements des minéraux qui vont avec.
   ...(FOURS_BRANCHES ? [] : ['meule_charbon', 'meule_briques', 'bas_fourneau', 'four_fondeur', 'parc_minerai', 'appentis_charbon', 'ratelier_barres', 'ecrin_gemmes']),
   ...(SOIF_BRANCHEE ? [] : ['puits_fortune']),
+  ...(ELEVAGE_BRANCHE ? [] : ['poulailler', 'mangeoire']),
   ...(CULTURES_BRANCHEES ? [] : ['sechoir_herbes', 'crochets_cheminee', 'cave_voutee', 'fumoir']),
 ]);

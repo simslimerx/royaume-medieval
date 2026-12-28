@@ -14,7 +14,7 @@ import { dessinerPlan } from './plans';
 
 /** Au-delà, on précise son mot plutôt que de défiler. */
 const MAX = 60;
-const ICONES_TRAVAIL: Readonly<Record<string, NomIcone>> = { agrandir: 'agrandir', rendre: 'rendre', debroussailler: 'serpe', creuser: 'pelle', remblayer: 'combler', galerie: 'galerie', carriere: 'carriere', salle: 'maison' };
+const ICONES_TRAVAIL: Readonly<Record<string, NomIcone>> = { agrandir: 'agrandir', rendre: 'rendre', debroussailler: 'serpe', creuser: 'pelle', remblayer: 'combler', galerie: 'galerie', carriere: 'carriere', salle: 'maison', pre: 'foin' };
 
 /** La loupe des tiroirs de Construire : un champ à la place des onglets, et les cartes de tout le mode dessous. */
 export interface Recherche extends Contenu {

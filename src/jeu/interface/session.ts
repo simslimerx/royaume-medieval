@@ -1268,7 +1268,9 @@ export class Session implements EcouteurGestes {
     const dedans = this.outil === 'batir' || this.outil === 'meubler';
     // Au Jardin, une halle seule s'ouvre aussi : on y pose des étals et des bancs.
     const halle = (id: string): boolean => this.outil === 'jardin' && nombreHalles(etat, id) > 0 && nombreHalles(etat, id) === nombrePieces(etat, id);
-    return etat.maisons.map((x) => x.id).filter((id) => (dedans || halle(id) ? !this.toitsFermes.has(id) : this.toits.has(id)));
+    return etat.maisons.map((x) => x.id).filter((id) => (dedans || halle(id) ? !this.toitsFermes.has(id) : this.toits.has(id)))
+      // Un poulailler s'ouvre aussi, quand on le demande.
+      .concat(this.toits.size ? etat.exterieurs.filter((x) => x.type === 'poulailler' && this.toits.has(x.id)).map((x) => x.id) : []);
   }
 
   /** Place prise par les barres et le tiroir : les bulles de pancarte restent à côté. */
