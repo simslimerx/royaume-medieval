@@ -17,6 +17,10 @@ import { unir } from './blocs';
 
 /** Plus petit qu'un doigt de fourmi (px CSS), un animal n'est pas dessiné. */
 const LISIBLE = 6;
+/** Les volailles d'un enclos se voient de plus loin, comme des points clairs : sans elles, il paraît vide. */
+const LISIBLE_PETITE = 1.5;
+/** Cette bête se voit-elle encore, à tant de points d'écran par mètre ? */
+export const assezGrande = (b: Pick<Bete, 'longueur' | 'petite'>, echelle: number): boolean => b.longueur * echelle >= (b.petite ? LISIBLE_PETITE : LISIBLE);
 const COTE = 1024;
 /** Temps de peinture accordé par pas, ms. */
 const BUDGET = 3;
@@ -157,7 +161,7 @@ export class Animaux {
     {
       for (const [k, bete] of betes.entries()) {
         const { ou, cle } = bete;
-        if (bete.longueur * echelle < LISIBLE) continue;
+        if (!assezGrande(bete, echelle)) continue;
         // Toute sa case, un peu tournée : les ailes ouvertes d'un oiseau dépassent de loin sa longueur, et leur bout resterait à l'écran.
         const r = Math.max(bete.longueur * 1.04, 0.79) + ou.pose.altitude * 0.1;
         const place = { x0: ou.x - r, y0: ou.y - r, x1: ou.x + r, y1: ou.y + r };
