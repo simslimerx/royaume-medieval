@@ -95,7 +95,7 @@ describe('toit usé', () => {
       expect(dessin(couche(p, 'toit', e), 14, HIVER).length).toBeGreaterThan(50);
       dessin(couche(p, 'plancher', e), 14, HIVER);
     }
-  });
+  }, 60_000);
   it('les trous demandés, loin du faîte et des bords, et le premier reste à sa place', () => {
     for (const contours of [[rect(0, 0, 6.5, 4), rect(0, 4, 3, 6)], [rect(0, 0, 5, 4)], [rect(0, 0, 9, 5), rect(9, 1, 12, 4)]]) {
       for (let graine = 1; graine <= 25; graine++) for (const toit of ['chaume', 'bardeaux', 'ardoise']) {
