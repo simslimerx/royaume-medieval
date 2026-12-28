@@ -305,3 +305,23 @@
 
 ## 28 décembre
 - DÉCALAGE DES CHAPITRES : la dernière partie du chapitre 4 (familles, impôts, mariage et succession, chasse, élevage, prêts, météo) devient le CHAPITRE 5 ; tout le reste est décalé d'un (la vie du village : 6 ; vers le trône : 7 ; plus tard : 8). Dans les notes plus anciennes, les numéros à partir de 5 sont les anciens.
+
+## 28 décembre : le chapitre 5 (conception dans docs/CONCEPTION-CHAPITRE-5.md)
+- CROQUIS : les neuf planches de docs/croquis-chapitre-5/ sont APPROUVÉES (« pour les croquis tout est approuvé ») : bêtes d'élevage, gibier (lapin et lièvre redessinés), bâtiments d'élevage et de chasse, ateliers, âges, maison qui s'enrichit, parcelles et zone commune, blasons, météo.
+- ORDRE : commencer par L'ÉLEVAGE.
+- Rythme de vie : UN AN DE JEU = UN AN DE VIE (huit générations jusqu'au sommet).
+- Première famille : dès le NIVEAU 3, une seule, sans loyer tant qu'on n'est pas paysan libre.
+- Changer de rang : PAS ENCORE de condition de familles (la richesse seule suffit).
+- Bêtes du troupeau : JAMAIS DE MORT ; négligée, une bête tombe malade ; seul le renard peut prendre une volaille mal gardée.
+- L'OIE ET LA CHÈVRE s'ajoutent aux poules, moutons, vaches et porcs.
+- Enclos trop plein : « b et c », compris ainsi : pas de question à chaque naissance ; un réglage par enclos (l'éleveur s'occupe seul des bêtes en trop, ou les naissances s'arrêtent).
+- Orage : « peut-être a ou b », compris ainsi : sous la pluie on continue plus lentement, sous un gros orage on s'abrite quelques heures.
+- Loyer d'une famille sans pièces : payé EN RÉCOLTE (grain ou ouvrage compté à son prix).
+- Maison d'une famille partie : « A ou B selon le principe premier arrivé, premier servi » — À PRÉCISER avec lui avant de construire cette partie.
+- Maisons des familles : elles s'améliorent UNE FOIS PAR AN (plus lent que la proposition « par saison »).
+- Un ouvrier peut demander à fonder une famille après deux ans.
+- Enfants du joueur : C'EST LUI QUI DÉCIDE (bouton « Souhaiter un enfant »).
+- Héritier : IL APPREND VITE (son métier à lui, et deux fois plus vite ce que le parent maîtrisait).
+- Mariage : AU CHOIX, tout adulte libre ; deux hommes ou deux femmes adoptent.
+- Souvenir des anciens : UNE PIERRE à poser, qui ouvre leur page du livre.
+- Non demandé, choix par défaut de Fable (à changer s'il le veut) : la zone de marché attend le chapitre 6 ; la meute, le faucon et la chasse à courre attendent le chapitre 7.
