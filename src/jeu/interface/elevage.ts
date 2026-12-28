@@ -69,13 +69,16 @@ function lignesTroupeau(etat: EtatJeu, e: VueEnclos): LigneFiche[] {
     ...(e.boucherie ? [faire({ id: 'enclos-boucher', nom: 'Aller chez le boucher', bouton: 'Y aller', detail: `${e.boucherie.nombre} bête${s(e.boucherie.nombre)} l’attend${e.boucherie.nombre > 1 ? 'ent' : ''}.`, donne: 'viande' }, e.boucherie.cle)] : []),
   ];
 }
-/** Une bête de plus chez le boucher, ou une de moins : la dernière demandée d'abord se reprend. */
+/** Une bête de plus chez le boucher ; et, tant qu'il ne l'a pas prise, on peut encore changer d'avis. */
 function lignesBoucher(e: VueEnclos, id: string): LigneFiche[] {
-  return e.troupes.filter((t) => estBetail(t.espece) && t.adultes).map((t): LigneFiche => {
-    const donne = Object.entries(ELEVAGE[t.espece].boucherie).map(([r, q]) => quantiteEnClair(r as IdRessource, q!)).join(', ');
-    return t.abattre && t.abattre >= t.adultes
-      ? { id: `boucher-${t.espece}`, nom: `Garder ${un(t.espece)}`, bouton: 'Garder', detail: `${nommerBetes(t.espece, t.abattre)} attend${t.abattre > 1 ? 'ent' : ''} le boucher.`, court: `${t.abattre}`, sorte: 'demandee', dit: () => `On ${ELEVAGE[t.espece].feminin ? 'la' : 'le'} garde.`, ordre: (x) => menerBoucher(x, id, t.espece, -1) }
-      : { id: `boucher-${t.espece}`, nom: `${majuscule(un(t.espece))} chez le boucher`, bouton: 'Mener', detail: `Porte fermée. On en tire ${donne}.`, donne: 'viande', ...(t.abattre && { court: `${t.abattre} déjà` }), sorte: 'proposee', dit: () => 'L’éleveur s’en charge ; sans éleveur, dis à ton personnage d’y aller.', ordre: (x) => menerBoucher(x, id, t.espece) };
+  return e.troupes.filter((t) => estBetail(t.espece) && t.adultes).flatMap((t): LigneFiche[] => {
+    const f = ELEVAGE[t.espece];
+    const donne = Object.entries(f.boucherie).map(([r, q]) => quantiteEnClair(r as IdRessource, q!)).join(', ');
+    const n = t.abattre ?? 0;
+    return [
+      ...(n < t.adultes ? [{ id: `boucher-${t.espece}`, nom: `${majuscule(un(t.espece))} chez le boucher`, bouton: 'Mener', detail: `Porte fermée. On en tire ${donne}.`, donne: 'viande' as const, sorte: 'proposee' as const, dit: () => 'L’éleveur s’en charge ; sans éleveur, dis à ton personnage d’y aller.', ordre: (x: EtatJeu) => menerBoucher(x, id, t.espece) }] : []),
+      ...(n ? [{ id: `boucher-garder-${t.espece}`, nom: `Garder ${un(t.espece)}`, bouton: 'Garder', detail: `${nommerBetes(t.espece, n)} attend${n > 1 ? 'ent' : ''} le boucher.`, court: `${n} l’attend${n > 1 ? 'ent' : ''}`, sorte: 'demandee' as const, dit: () => `On ${f.feminin ? 'la' : 'le'} garde.`, ordre: (x: EtatJeu) => menerBoucher(x, id, t.espece, -1) }] : []),
+    ];
   });
 }
 function lignesMangeoire(etat: EtatJeu, e: VueEnclos): LigneFiche[] {

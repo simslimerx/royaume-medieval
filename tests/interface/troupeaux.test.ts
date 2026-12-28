@@ -28,6 +28,8 @@ describe('les petits menus', () => {
     expect(ligne(e, 'boucher-vache')!.nom).toBe('Une vache chez le boucher');
     const b = ok(ligne(e, 'boucher-mouton')!.ordre!(e)).etat;
     expect(ligne(b, 'enclos-boucher')).toMatchObject({ detail: '1 bête l’attend.' });
+    expect(ligne(b, 'boucher-mouton')).toBeDefined();
+    expect(enclos(ok(ligne(b, 'boucher-garder-mouton')!.ordre!(b)).etat).abattre).toBeUndefined();
     const infos = JSON.stringify(fiche(e).infos);
     expect(infos).toMatch(/36 m² d’étable/);
     expect(infos).toMatch(/Donnent 2 seaux de lait par jour/);

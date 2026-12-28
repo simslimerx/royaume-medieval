@@ -807,7 +807,7 @@ Même réglage, `activerCultures`. À ne pas confondre avec `ranges` (`mobilier.
 - **Petit feu de toit** : la maisonnée et les voisins à moins de `FEU_DE_TOIT.appel` mètres se lèvent et accourent (`feuDeToit(etat).gens`). `phrase` dit s'ils accourent ou s'ils l'éteignent déjà ; leur pose est `arroser`.
 - **Lit prêt à poser** : quand quelqu'un dort par terre, il passe avant les champs, après la maison à monter et le feu qui presse.
 
-## L'élevage (chapitre 5, premier lot)
+## L'élevage (chapitre 5, lots 1 et 2)
 
 Réglage `simulation.elevage`, posé par `peupler` / `activerElevage`. Tant qu'il n'y a ni enclos ni pré, rien ne change dans le pays : aucun tirage, aucun travail, aucune alerte. À l'adresse : `#eteins=elevage`.
 
@@ -815,9 +815,13 @@ Réglage `simulation.elevage`, posé par `peupler` / `activerElevage`. Tant qu'i
 - **Lire** : `lireElevage(etat)` rend `{ enclos, pres, offres }`, tout déjà compté et dit. `enclosA(etat, point)`, `candidatEnclos(etat, point)` (« En faire un enclos », ou la raison), `regionEnclos(etat, enclos)` : les cases et le contour.
 - **Commander** : `creerEnclos`, `retirerEnclos`, `reglerEnclos` (`tousLesJours`, `garder`, `surplus: 'eleveur' | 'naissances'`), `acheterVolaille`, `vendreVolaille`, `creerPre`, `supprimerPre`, `prioriserPre`.
 - **Travaux** : `d:elevage/soin/<enclos>`, `d:elevage/mangeoire/<objet>`, `d:elevage/pre/<pré>` ; ils passent par `ordonner` et la file comme les autres. L'éleveur y va de lui-même ; le personnage du joueur, sur demande ou « chaque jour ».
-- **Nombres** : tous dans `donnees/elevage.ts`. Les espèces pas encore `allumee` (mouton, chèvre, cochon, vache) y sont prêtes et ne se montrent nulle part.
-- **Aucune bête ne meurt de négligence** : la faim et le froid font tomber `etat`, puis elle ne donne plus rien, puis elle est malade ; bien soignée, elle guérit. Seul le renard prend une volaille mal gardée, annoncé deux jours avant.
-- **À l'écran** : `src/jeu/moteur/basse-cour.ts` promène les volailles. Ce sont des images : elles ne décident de rien, et on ne les tient que dans les enclos que l'on voit. Le pré se peint par carreaux de 8 m (`src/rendu/elevage/pre.ts`), comme un champ.
+- **Nombres** : tous dans `donnees/elevage.ts`.
+- **L'étable n'est pas un objet** : c'est une pièce couverte où l'on a posé un `ratelier_foin` (un meuble), et dont un mur est à moins d'un mètre de l'enclos. `etablesDe(etat, enclosId)` (`clos.ts`) les donne, avec leurs mètres carrés ; gardé tant que rien n'est bâti. `vue.etable`, `vue.betail`, `vue.betailDehors` comptent les places. Bâtie sur le repère de l'enclos, elle le pousse dehors (`deplacerRepere`).
+- **Travaux des troupeaux** : `d:elevage/tonte/<enclos>` (une demi-heure par mouton, la laine tombe bête par bête), `d:elevage/boucherie/<enclos>` (la file `abattre`, une bête à la fois), `d:elevage/fumier/<champ>` (`parcelle.fumer` : le joueur le veut ; `fume` : c'est fait, +15 % à la moisson suivante). La traite est dans les soins de chaque jour. L'éleveur fait tout ; le berger va deux fois plus vite là où moutons et chèvres font le plus gros des soins (`ouvragesElevage`), le boucher tire un tiers de viande en plus.
+- **Commander, en plus** : `menerBoucher(etat, enclosId, espece, ±1)`, `fumerChamp(etat, parcelleId, oui)`, `acheterVolaille(etat, espece, nombre, enclosId?, petit?)` pour toutes les bêtes ; `reglerEnclos` accepte aussi `surplus: 'cuisine'`.
+- **Une partie sans troupeau ne change pas** : `ratelier_foin` est exclu des meubles du marchand (`MOBILIER.ailleurs`), sans quoi ses tirages bougeraient. Le fumier ne se compte que pour les troupeaux.
+- **Aucune bête ne meurt de négligence** : la faim et le froid font tomber `etat`, puis elle ne donne plus rien, puis elle est malade ; bien soignée, elle guérit. Seul le renard prend une volaille mal gardée, annoncé deux jours avant. La clôture ouverte, un troupeau mange toujours à la meule qui le servait (`auDela`).
+- **À l'écran** : `src/jeu/moteur/basse-cour.ts` promène les volailles et les troupeaux ; `troupeau.ts` dit qui est tondu, où chacune se couche à l'étable, et laquelle est en main. Dans `animaux.ts`, les troupeaux ont leurs deux bandes (`BANDES`), dont les cases rétrécissent quand on en voit beaucoup. Ce sont des images : elles ne décident de rien, et on ne les tient que dans les enclos que l'on voit. Le pré se peint par carreaux de 8 m (`src/rendu/elevage/pre.ts`), comme un champ.
 - **Format 6** : `familles`, `lignee`, `chasse`, `meteo` et `Personne.vie` ont déjà leur place dans la sauvegarde. Ce lot les garde tels quels sans les lire : les lots suivants n'auront pas à changer de format.
 - **Les plumes** : le marchand cesse d'en apporter dans un pays qui en a déjà récolté un sac (`quittees`, `commerce.ts`).
 
