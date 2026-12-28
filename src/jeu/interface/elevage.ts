@@ -55,7 +55,7 @@ function ligneSoins(etat: EtatJeu, e: VueEnclos): LigneFiche[] {
   if (!e.tetes && !e.aRamasser.length) return [];
   const [r] = e.aRamasser;
   const lait = e.aRamasser.find((x) => x.ressource === 'lait');
-  const l = lait ? { id: 'enclos-soin', nom: `Traire ${enMots('lait', lait.quantite)}`, bouton: 'Traire', donne: 'lait' as const, court: nombre(Math.round(lait.quantite * 10) / 10) } : r ? { id: 'enclos-soin', nom: `Ramasser ${enMots(r.ressource, r.quantite)}`, bouton: 'Ramasser', donne: r.ressource, court: r.ressource === 'oeufs' ? nombre(r.quantite) : '' } : { id: 'enclos-soin', nom: 'S’en occuper', bouton: 'Y aller' };
+  const l = lait ? { id: 'enclos-soin', nom: `Traire ${enMots('lait', lait.quantite)}`, bouton: 'Traire', donne: 'lait' as const, court: nombre(Math.round(lait.quantite * 10) / 10) } : r ? { id: 'enclos-soin', nom: `Ramasser ${enMots(r.ressource, r.quantite)}`, bouton: 'Ramasser', donne: r.ressource, court: r.ressource === 'oeufs' ? nombre(r.quantite) : '' } : { id: 'enclos-soin', nom: 'S’en occuper', bouton: 'Y aller', ...(e.betail && { donne: 'fourrage' as const }) };
   if (!e.cle) return [{ ...l, sorte: 'refusee', detail: 'C’est déjà fait pour aujourd’hui.', court: 'Fait' }];
   if (suivi(etat, e.cle)) return [{ ...l, bouton: 'Arrêter', sorte: 'demandee', detail: 'Il s’en charge.', ordre: (x) => annulerOrdres(x, ID_JOUEUR) }];
   const cle = e.cle;

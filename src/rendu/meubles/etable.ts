@@ -19,7 +19,8 @@ export function ratelierFoin(p: Plan): ObjetScene[] {
     {
       couche: 'meuble',
       dessiner(c) {
-        if (modele < 2) paille(c, ovale(0, 0.93, 1, 1.1, g, 0.12), { graine: g * 7, desordre: 1 });
+        // Vide, la litière s'arrête devant lui : on ne la prend pas pour du foin.
+        if (modele < 2) paille(c, plein > 0 ? ovale(0, 0.93, 1, 1.1, g, 0.12) : ovale(0, 1.24, 1, 0.8, g, 0.12), { graine: g * 7, desordre: 1 });
         ombreContact(c, pied, 0.14, 0.4);
         // Vide, il n'en reste que quelques brins entre les barreaux.
         if (plein > 0) tasDeFoin(c, rectangleArrondi(0, -0.03, 0.5 + 1.16 * plein, 0.42, 0.12), '#bfae55', g);

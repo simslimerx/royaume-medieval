@@ -12,7 +12,7 @@ import { NIDS, PERCHOIRS, RAMPE } from '../../rendu/mobilier/basse-cour';
 import { POSE_REPOS, type PoseAnimal } from '../../rendu/nature';
 import type { EtatJeu, ExterieurPose } from '../contrat';
 import type { Bete } from './animaux';
-import { type Couchage, betesDuTroupeau, betesEnMain, coucher, placeDuTas } from './troupeau';
+import { type Couchage, betesDuTroupeau, betesEnMain, coucher, obstaclesDe, placeDuTas } from './troupeau';
 
 /**
  * Où se promènent les volailles. RIEN de tout cela n'est dans les règles, qui ne connaissent que des nombres par enclos : ce que l'on regarde ne change jamais ce
@@ -54,7 +54,7 @@ const JOUR_HIVER = [10, 15] as const;
 const MARGE_TROUPEAU = 1.36;
 /** Mémoire laissée aux images des troupeaux, en points. */
 const POINTS_MAX = 6_000_000;
-interface Marche { allure: readonly [number, number]; /** Bête d'un troupeau : la place qu'il lui faut. */ ecart?: number }
+interface Marche { allure: readonly [number, number]; /** Bête d'un troupeau : la place qu'il lui faut, et ce qu'elle contourne. */ ecart?: number; obstacles?: readonly (Vec & { r: number })[]; /** Où sont les autres. */ voisines?: () => readonly (Vec & { r: number })[]; /** L'endroit où l'on trait et où l'on tond : elle le laisse libre. */ cede?: Vec }
 
 export class BasseCour {
   private readonly toutes = new Map<string, Marcheuse>();
@@ -63,7 +63,7 @@ export class BasseCour {
   private readonly grandes = new Map<string, HTMLCanvasElement>();
   private points = 0;
   /** Où chacune se couche, et où est le tas ; refait quand le troupeau ou l'étable change. */
-  private readonly couchages = new Map<string, { cle: string; etables: readonly Etable[]; region: Region; c: Couchage; tas: Vec }>();
+  private readonly couchages = new Map<string, { cle: string; etables: readonly Etable[]; region: Region; c: Couchage; tas: Vec; objets: unknown; sauvages: unknown; obstacles: readonly (Vec & { r: number })[] }>();
 
   /** Les volailles à montrer à cet instant. `voit` : cet enclos est-il à l'écran ? `ouverts` : poulaillers au toit ôté. */
   betes(etat: EtatJeu, temps: number, ouverts: ReadonlySet<string>, voit: (r: Region['boite']) => boolean): Bete[] {
@@ -117,10 +117,11 @@ export class BasseCour {
     const etables = etablesDe(etat, e.id);
     const cle = betes.map((b) => b.nom.slice(0, 3) + Number(b.petit)).join('');
     let la = this.couchages.get(e.id);
-    if (!la || la.cle !== cle || la.etables !== etables || la.region !== r) {
+    if (!la || la.cle !== cle || la.etables !== etables || la.region !== r || la.objets !== etat.exterieurs || la.sauvages !== etat.carte?.sauvages) {
       const c = coucher(etat, etables, r, betes);
       const seuil = c.places.find((x) => x)?.seuil;
-      this.couchages.set(e.id, (la = { cle, etables, region: r, c, tas: placeDuTas(r, e, etables[0] && { contours: etables[0].contours, seuil: seuil ?? e }) }));
+      const obstacles = obstaclesDe(etat, r);
+      this.couchages.set(e.id, (la = { cle, etables, region: r, c, objets: etat.exterieurs, sauvages: etat.carte?.sauvages, obstacles, tas: placeDuTas(r, e, obstacles, etables[0] && { contours: etables[0].contours, seuil: seuil ?? e }) }));
     }
     const taille = tailleFumier(e.fumier ?? 0);
     if (taille >= 0) {
@@ -130,7 +131,11 @@ export class BasseCour {
     const { heure } = etat.horloge;
     const [sort, rentre] = climatDe(etat).saison === 'hiver' ? JOUR_HIVER : JOUR;
     const enMain = betesEnMain(etat, e);
-    const abris = objetsDeLEnclos(etat, e, POULAILLER.type);
+    const { obstacles, tas } = la;
+    // Ni l'une sur l'autre : chacune choisit un coin d'herbe où personne n'est, ni ne va.
+    const la0 = this.toutes;
+    const voisines = (sauf: string): (Vec & { r: number })[] => betes.flatMap((b) => { const k = `${e.id}/${b.espece}${b.petit ? 'p' : ''}${b.rang}`; const m = k === sauf ? undefined : la0.get(k); return m && !m.dedans ? [{ ...(m.vers ?? { x: m.x, y: m.y }), r: PAS_TROUPEAU[b.nom][2] }] : []; });
+    const gros = taille >= 0 ? [...obstacles, { ...tas, r: TAILLES_FUMIER[taille]!.longueur * 0.45 }] : obstacles;
     betes.forEach((b, i) => {
       const k = `${e.id}/${b.espece}${b.petit ? 'p' : ''}${b.rang}`;
       const g = graineTexte(k) % 9973;
@@ -140,7 +145,7 @@ export class BasseCour {
       const nuit = heure < sort + 0.7 * hacher(g, 41) || heure >= rentre + 0.8 * hacher(g, 42);
       const mere = b.petit && t.adultes ? this.toutes.get(`${e.id}/${b.espece}${b.rang % t.adultes}`) : undefined;
       const tenue = enMain && !b.petit && enMain.espece === b.espece && enMain.rang === b.rang ? enMain : null;
-      const m = this.avancer(k, { allure: [v, pas], ecart }, g, r, abris, place?.seuil, mere, nuit && !tenue, t.malade !== undefined, temps, tenue?.ou);
+      const m = this.avancer(k, { allure: [v, pas], ecart, obstacles: gros, voisines: () => voisines(k), ...(enMain && !tenue && { cede: enMain.ou }) }, g, r, [], place?.seuil, mere, nuit && !tenue, t.malade !== undefined, temps, tenue?.ou);
       if (tenue && !m.vers) m.angle = tenue.angle;
       if (m.dedans) {
         // Toit ouvert : chacune à sa place, la tête au râtelier.
@@ -185,10 +190,11 @@ export class BasseCour {
   private avancer(cle: string, marche: Marche, g: number, r: Region, abris: readonly ExterieurPose[], rampe: Vec | undefined, mere: Marcheuse | undefined, nuit: boolean, malade: boolean, temps: number, appel?: Vec): Marcheuse {
     let b = this.toutes.get(cle);
     const [allure, cycle] = marche.allure;
-    const { ecart } = marche;
+    const { ecart, obstacles, voisines, cede } = marche;
+    const gene = cede && !appel && b && !b.vers && Math.hypot(b.x - cede.x, b.y - cede.y) < 1.9;
     if (!b || Math.abs(temps - b.vue) > 5) {
       // On arrive sur cet enclos : chacune est déjà quelque part, ou déjà couchée.
-      const p = mere ? this.pres(r, abris, mere, g, ecart ? 1.3 : 0.45) : this.ailleurs(r, abris, g, 0, undefined, ecart) ?? { x: r.milieux[0]!.x, y: r.milieux[0]!.y };
+      const p = mere ? this.pres(r, abris, mere, g, ecart ? 1.3 : 0.45) : this.ailleurs(r, abris, g, 0, undefined, ecart, obstacles, voisines?.()) ?? { x: r.milieux[0]!.x, y: r.milieux[0]!.y };
       b = { ...p, angle: hacher(g, 3) * 6.28, de: p, depart: temps, repos: temps + 4 * hacher(g, 4), phase: 0, dedans: nuit && !!rampe, vue: temps, tour: 0 };
       this.toutes.set(cle, b);
     }
@@ -215,17 +221,17 @@ export class BasseCour {
       return b;
     }
     const loin = mere ? Math.hypot(mere.x - b.x, mere.y - b.y) : 0;
-    if (temps < b.repos && !(loin > (ecart ? 3 : 0.9)) && !(nuit && rampe)) return b;
+    if (!gene && temps < b.repos && !(loin > (ecart ? 3 : 0.9)) && !(nuit && rampe)) return b;
     // Sans toit, elles se couchent là où elles sont.
     if (nuit && !rampe) return b;
     b.tour++;
-    const but = nuit && rampe ? rampe : mere ? this.pres(r, abris, mere, g + b.tour, ecart ? 1.5 : 0.5) : this.ailleurs(r, abris, g, b.tour, b, ecart);
+    const but = nuit && rampe ? rampe : mere ? this.pres(r, abris, mere, g + b.tour, ecart ? 1.5 : 0.5) : this.ailleurs(r, abris, g, b.tour, b, ecart, obstacles, cede ? [...voisines!(), { ...cede, r: 1.6 }] : voisines?.());
     if (!but) { b.repos = temps + 3; return b; }
     Object.assign(b, { de: { x: b.x, y: b.y }, vers: but, depart: temps, phase: 0, angle: Math.atan2(but.y - b.y, but.x - b.x) });
     return b;
   }
   /** Une case de l'enclos où aller tout droit, sans couper la clôture ni traverser le poulailler. */
-  private ailleurs(r: Region, abris: readonly ExterieurPose[], g: number, tour: number, de?: Vec, ecart = 0.22): Vec | null {
+  private ailleurs(r: Region, abris: readonly ExterieurPose[], g: number, tour: number, de?: Vec, ecart = 0.22, obstacles: readonly (Vec & { r: number })[] = [], voisines: readonly (Vec & { r: number })[] = []): Vec | null {
     const autour = [[0, 0], [ecart, 0], [-ecart, 0], [0, ecart], [0, -ecart]] as const;
     for (let essai = 0; essai < 8; essai++) {
       const c = r.milieux[Math.floor(hacher(g, tour, essai, 7) * r.milieux.length)]!;
@@ -235,11 +241,13 @@ export class BasseCour {
       // De petits trajets : elles grattent ici, puis un peu plus loin.
       const k = l > 4 ? Math.min(1, ((ecart > 0.22 ? 2 : 1.2) + (ecart > 0.22 ? 5 : 2.8) * hacher(g, tour, essai, 10)) / l) : 1;
       const but = { x: o.x + (p.x - o.x) * k, y: o.y + (p.y - o.y) * k };
+      // Les derniers essais ne sont plus si difficiles : une cour pleine reste une cour vivante.
+      if (essai < 6 && voisines.some((o) => Math.hypot(but.x - o.x, but.y - o.y) < o.r + ecart)) continue;
       const n = Math.max(1, Math.ceil((l * k) / 0.35));
       let libre = true;
       for (let i = 1; i <= n && libre; i++) {
         const q = { x: o.x + ((but.x - o.x) * i) / n, y: o.y + ((but.y - o.y) * i) / n };
-        libre = autour.every(([dx, dy]) => dansLaRegion(r, { x: q.x + dx, y: q.y + dy })) && !abris.some((a) => dessous(a, q));
+        libre = autour.every(([dx, dy]) => dansLaRegion(r, { x: q.x + dx, y: q.y + dy })) && !abris.some((a) => dessous(a, q)) && obstacles.every((o) => { const d = Math.hypot(q.x - o.x, q.y - o.y); return d > o.r + ecart || (de !== undefined && d > Math.hypot(de.x - o.x, de.y - o.y)); });
       }
       if (libre) return but;
     }

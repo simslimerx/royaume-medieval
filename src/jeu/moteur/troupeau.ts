@@ -2,6 +2,8 @@ import { type Enclos, ELEVAGE, type Etable, type EspeceElevage, type Region, TON
 import { contoursMonde, climatDe, poseMonde } from '../../modele';
 import { contient } from '../../modele/geometrie';
 import { parIdentifiant } from '../../modele/index-spatial';
+import { gene, rayonSauvage, sauvagesPres } from '../../modele/monde';
+import { rayonGenant } from '../../modele/regles';
 import type { Vec } from '../../rendu/contrat';
 import { type BeteDuTroupeau, FICHES_TROUPEAUX } from '../../rendu/elevage/troupeaux';
 import type { EtatJeu } from '../contrat';
@@ -102,9 +104,18 @@ export function coucher(etat: EtatJeu, etables: readonly Etable[], r: Region, be
   });
   return { maisons: etables.map((x) => x.maisonId), places };
 }
+/** Ce que les grosses bêtes contournent dans l'enclos : arbres, rochers, meule, chariot. Des ronds, avec leur rayon. */
+export function obstaclesDe(etat: EtatJeu, r: Region): (Vec & { r: number })[] {
+  const b = r.boite;
+  const dedans = (p: Vec): boolean => p.x > b.x0 && p.x < b.x1 && p.y > b.y0 && p.y < b.y1;
+  return [
+    ...etat.exterieurs.filter(dedans).map((e) => ({ x: e.x, y: e.y, r: rayonGenant(e) })),
+    ...sauvagesPres(etat, b).filter((s) => gene(s) && dedans(s)).map((s) => ({ x: s.x, y: s.y, r: rayonSauvage(s) })),
+  ].filter((o) => o.r > 0.1);
+}
 /** Où grandit le tas de fumier : contre l'étable, à l'écart de sa porte ; sinon dans un coin. */
-export function placeDuTas(r: Region, e: Vec, etable?: { contours: Etable['contours']; seuil: Vec }): Vec {
+export function placeDuTas(r: Region, e: Vec, obstacles: readonly (Vec & { r: number })[], etable?: { contours: Etable['contours']; seuil: Vec }): Vec {
   const [but, seuil] = etable ? [etable.contours[0]![0]!, etable.seuil] : [{ x: r.boite.x0, y: r.boite.y0 }, e];
-  const bonnes = r.milieux.filter((p) => Math.hypot(p.x - seuil.x, p.y - seuil.y) > 2.4 && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => dansLaRegion(r, { x: p.x + a! * 0.95, y: p.y + b! * 0.95 })));
+  const bonnes = r.milieux.filter((p) => obstacles.every((o) => Math.hypot(p.x - o.x, p.y - o.y) > o.r + 1) && Math.hypot(p.x - seuil.x, p.y - seuil.y) > 2.4 && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => dansLaRegion(r, { x: p.x + a! * 0.95, y: p.y + b! * 0.95 })));
   return (bonnes.length ? bonnes : r.milieux).reduce((m, p) => (Math.hypot(p.x - but.x, p.y - but.y) < Math.hypot(m.x - but.x, m.y - but.y) ? p : m));
 }
