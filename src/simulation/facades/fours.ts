@@ -1,9 +1,9 @@
 /** Ce que `src/simulation/index.ts` montre des meules et des fours. Des noms qui se reconnaissent : `index.ts` les reprend tous. La lecture : `lireFours`. */
 export {
   type CombustibleFour, type LigneFour, type OffreFour, type ProduitFour, type VueFour, type VueFournee, type VueFours, type VuePierre,
-  activerFours, annulerFournee, lancerFournee, menerFournee, reglerFournee, reglerTri,
+  activerFours, annulerFournee, lancerFournee, menerFournee, reglerAtelier, reglerFournee, reglerTri,
 } from '../fours';
 export type { EtapeFournee, Fournee } from '../fours-etat';
-export { ATELIERS, type IdAtelier, type IdPierre, type IdRecetteFour, METIERS_PIERRES, PIERRES, RECETTES_FOUR } from '../donnees/fours';
+export { ATELIERS, type IdAtelier, type IdPierre, type IdRecetteFour, METIERS_PIERRES, type MotsAtelier, PIERRES, RECETTES_FOUR } from '../donnees/fours';
 /** Où trouver ce qui manque, après deux points ; « cuis-en dans une meule… » seulement quand les fours sont allumés. */
 export { ouTrouver } from '../fours';

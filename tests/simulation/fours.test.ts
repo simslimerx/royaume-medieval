@@ -7,7 +7,7 @@ import { coutRecette, coutRessource } from '../../src/economie';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
-import { CHALEUR, IDS_RECETTES_FOUR, PIERRES, RECETTES_FOUR, type RecetteFour } from '../../src/simulation/donnees/fours';
+import { CHALEUR, ATELIERS, IDS_RECETTES_FOUR, PIERRES, RECETTES_FOUR, type RecetteFour } from '../../src/simulation/donnees/fours';
 import { FACONS } from '../../src/simulation/donnees/outils';
 import { combustiblePour } from '../../src/simulation/fours';
 import { fermer, ouvrir } from '../../src/simulation/monde';
@@ -115,7 +115,8 @@ describe('une fournée', () => {
     expect(e.simulation!.personnes[0]!.metiers.charbonnier).toBeUndefined();
     expect(e.simulation!.fours!.fournees).toEqual([]);
   });
-  it.each(IDS_RECETTES_FOUR)('« %s », par un homme du métier : les entrées et les sorties exactes', (recette) => {
+  // Ceux de l'élevage ont leurs essais à eux : `ateliers-elevage.test.ts`.
+  it.each(IDS_RECETTES_FOUR.filter((id) => !ATELIERS[RECETTES_FOUR[id].atelier].mots))('« %s », par un homme du métier : les entrées et les sorties exactes', (recette) => {
     const r: RecetteFour = RECETTES_FOUR[recette];
     const c = matieres(r);
     const { e: e0, id } = pays(r.atelier, c);

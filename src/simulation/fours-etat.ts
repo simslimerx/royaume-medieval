@@ -26,6 +26,8 @@ export interface Fournee {
 }
 export interface EtatFours {
   readonly fournees: readonly Fournee[];
+  /** Ateliers que le joueur ne veut pas voir marcher tout seuls. Absent : aucun. */
+  readonly arretes?: readonly string[];
   /** Pierres et minerais bruts à dégrossir à terre : combien garder de chaque pierre finie, et heures faites sur la prochaine. */
   readonly tri?: { readonly voulus: Contenu; readonly fait: number };
 }
@@ -41,7 +43,8 @@ const contenu = (v: unknown): Contenu => (estObjet(v) ? (Object.fromEntries(Obje
 export function relireFours(v: unknown): EtatFours | undefined {
   if (!estObjet(v)) return undefined;
   const vues = new Set<string>();
-  const { tri } = v;
+  const { tri, arretes } = v;
+  const arretees = Array.isArray(arretes) ? [...new Set(arretes.filter(texte))] : [];
   return {
     fournees: (Array.isArray(v['fournees']) ? v['fournees'] : []).flatMap((b): Fournee[] => {
       if (!estObjet(b) || !texte(b['id']) || vues.has(b['id']) || !texte(b['objetId']) || !texte(b['recette'])) return [];
@@ -52,6 +55,7 @@ export function relireFours(v: unknown): EtatFours | undefined {
         ...(estNombre(b['allume']) && { allume: b['allume'] }), ...(estNombre(b['main']) && { main: b['main'] }), ...(positif(b['encore']) > 0 && { encore: Math.floor(positif(b['encore'])) }),
       }];
     }),
+    ...(arretees.length && { arretes: arretees }),
     ...(estObjet(tri) && { tri: { voulus: contenu(tri['voulus']), fait: positif(tri['fait']) } }),
   };
 }

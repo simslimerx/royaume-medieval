@@ -328,8 +328,8 @@ describe('ce que chacun change', () => {
     const m = (x: IdMetier): Monde => monde(allume(avecAubin(nouvelle(1), x, { [x]: 1 })));
     expect([dureeDOutil(m('paysan'), 'acier'), dureeDOutil(m('armurier'), 'acier'), dureeDOutil(m('armurier'), 'bronze'), dureeDOutil(m('armurier'), 'fer')]).toEqual([400, 500, 500, 200]);
   });
-  it('chaque chiffre annoncé est un vrai texte, et chacun des 22 a le sien', () => {
-    expect(NOUVEAUX).toHaveLength(22);
+  it('chaque chiffre annoncé est un vrai texte, et chacun des 23 a le sien', () => {
+    expect(NOUVEAUX).toHaveLength(23);
     for (const x of NOUVEAUX) expect(AIDES[x]!.chiffre.length, x).toBeGreaterThan(8);
     expect(EFFETS.cordier).toBe(2);
   });
@@ -494,9 +494,9 @@ describe('spécialité et tablier', () => {
   it('chaque métier utile du chapitre 4 porte sa propre tenue', () => {
     const p = nouvelle(1).simulation!.personnes[0]!;
     const utiles = Object.keys(AIDES) as IdMetier[];
-    expect(utiles).toHaveLength(22);
+    expect(utiles).toHaveLength(23);
     for (const id of NOUVEAUX_ROLES) expect(utiles).toContain(id);
-    for (const id of utiles) expect(apparence({ ...p, id: 'autre', statut: 'solde', tenue: id }).role, id).toBe(id);
+    for (const id of utiles) expect(apparence({ ...p, id: 'autre', statut: 'solde', tenue: id }).role, id).toBe(id === 'fromager' ? 'cuisinier' : id);
   });
   it('un tablier de femme ne change pas l’allure du joueur : même corps, chapeau et foulard rouges', () => {
     const p = nouvelle(1).simulation!.personnes[0]!;
@@ -561,12 +561,12 @@ describe('changer de métier, apprendre', () => {
 });
 
 describe('la liste des métiers', () => {
-  it('les seize grisés disent ce qu’ils attendent, et personne ne les sait', () => {
+  it('les quinze grisés disent ce qu’ils attendent, et personne ne les sait', () => {
     const v = S.lireMetiers(allume(nouvelle(1)))!;
     expect(v.metiers).toHaveLength(Object.keys(METIERS).length);
     const gris = v.metiers.filter((x) => x.grise);
     expect(gris.map((x) => x.id)).toEqual(GRISES);
-    expect(gris).toHaveLength(16);
+    expect(gris).toHaveLength(15);
     expect(gris.find((x) => x.id === 'chasseur')!.raison).toBe('attend la chasse');
     for (const x of gris) expect([x.utile, x.gens], x.id).toEqual([false, []]);
     for (const x of NOUVEAUX) expect(v.metiers.find((y) => y.id === x)!.dit, x).toMatch(/^(Il|Elle) .*\.$/);

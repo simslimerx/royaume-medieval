@@ -24,6 +24,7 @@ function ok<T extends { ok: boolean }>(r: T): Extract<T, { ok: true }> {
   return r as Extract<T, { ok: true }>;
 }
 /** Finit d'un coup tout ce qui est posé. */
+export { pret as batiTout };
 function pret(e: EtatJeu): EtatJeu {
   const m = ouvrir(e);
   toutEstFait(m);

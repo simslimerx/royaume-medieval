@@ -23,6 +23,7 @@ import { faitSec } from './eau';
 import type { EtatElevage, Enclos, Pre, QuoiDeNeuf, Surplus, Troupe } from './elevage-etat';
 import { MINUTES_JOUR, type Monde, changer, entrees, froideur, nouvelId, noter, quantite, remplacer } from './monde';
 import { entend } from './ordres';
+import { alertesRuches, ouvrerRuche, tenirRuches, travailRuche, travauxRuches } from './ruches';
 import { poserASol, prendre, stockDe } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import type { Travail } from './travaux';
@@ -36,7 +37,7 @@ import type { Travail } from './travaux';
  * ressource : l'acheter sort des pièces, la vendre en rapporte.
  *
  * Le reste du jeu n'appelle ce fichier que si `simulation.elevage` est là. Travaux : clés « d:elevage/soin/<enclos> », « d:elevage/mangeoire/<objet> »,
- * « d:elevage/pre/<pré> » ; pour les troupeaux, « d:elevage/tonte/<enclos> », « d:elevage/boucherie/<enclos> » et « d:elevage/fumier/<champ> ». Sans enclos ni pré, rien ici ne change quoi que ce soit au pays.
+ * « d:elevage/pre/<pré> » ; pour les troupeaux, « d:elevage/tonte/<enclos> », « d:elevage/boucherie/<enclos> » et « d:elevage/fumier/<champ> » ; « d:elevage/ruche/<objet> » (`ruches.ts`). Sans enclos, ni pré, ni ruche, rien ici ne change quoi que ce soit au pays.
  */
 const PETIT = 1e-6;
 const etat = (m: Monde): EtatElevage => m.sim.elevage!;
@@ -148,6 +149,7 @@ function nourrir(m: Monde, t: Troupe, ou: readonly Stock[], pature: number, part
 
 /** Une fois par heure de jeu (`temps.ts`). */
 export function tenirElevage(m: Monde): void {
+  tenirRuches(m);
   if (!etat(m).enclos.length && !etat(m).pres.length) return;
   reunir(m);
   for (const { id } of etat(m).enclos) tenirEnclos(m, enclosDe(m, id)!);
@@ -516,6 +518,7 @@ function travailFumier(m: Monde, id: string): Travail | null {
 export function travailElevage(m: Monde, reste: string): Travail | null {
   const [quoi, id] = idsDe(CLE + reste);
   if (quoi === 'pre') return travailPre(m, id);
+  if (quoi === 'ruche') return travailRuche(m, id);
   if (quoi === 'mangeoire') return garnir(m, id);
   if (quoi === 'fumier') return travailFumier(m, id);
   const clos = enclosDe(m, id);
@@ -530,13 +533,14 @@ export function travailElevage(m: Monde, reste: string): Travail | null {
 export const travauxElevage = (m: Monde): Travail[] => [
   ...etat(m).enclos.flatMap((e) => [...(e.troupes.length && aSoigner(m, e) ? [travailElevage(m, `soin/${e.id}`)] : []), ...(e.troupes.length ? [...[...mangeoiresDe(m, e)].map((k) => garnir(m, k.slice(2))), ...(aDuBetail(e) ? [travailTonte(m, e), travailBoucherie(m, e)] : [])] : [])]),
   ...(etat(m).enclos.some((e) => e.fumier) ? m.sim.parcelles.map((p) => travailFumier(m, p.id)) : []),
-  ...etat(m).pres.map((p) => travailPre(m, p.id)),
+  ...etat(m).pres.map((p) => travailPre(m, p.id)), ...travauxRuches(m),
 ].flatMap((t) => t ?? []);
 /** Le personnage du joueur ne soigne les bêtes que sur ordre, ou chaque jour si on le lui a dit. Le foin, lui, se fait comme un champ. */
 export function dElevageSurOrdre(m: Monde, t: Pick<Travail, 'cle'>): boolean {
   if (!t.cle.startsWith(CLE)) return false;
   const [quoi, id] = idsDe(t.cle);
   if (quoi === 'pre' || quoi === 'fumier') return false;
+  if (quoi === 'ruche') return true;
   const e = quoi === 'mangeoire' ? mangeoireDe(m, id) : enclosDe(m, id);
   return !e?.tousLesJours;
 }
@@ -560,6 +564,7 @@ export function ouvrerElevage(m: Monde, t: Travail, heures: number): boolean {
     poserASol(m, 'fourrage', q, p.x, p.y);
     return true;
   }
+  if (quoi === 'ruche') return ouvrerRuche(m, t, fait, fini);
   if (quoi === 'fumier') return epandre(m, id, fait, fini);
   if (quoi === 'tonte') return tondre(m, t, id, fait, fini);
   if (quoi === 'boucherie') return decouper(m, t, id, fait, fini);
@@ -815,6 +820,7 @@ export function alertesElevage(m: Monde): Alerte[] {
     const ou = { x: p.x, y: p.y };
     if (aFaucher(m, p) && !p.fait && m.climat.saison === 'automne') res.push({ id: `foin_haut:${p.id}`, niveau: 'info', phrase: `Ton pré est haut : il donnera ${quantiteEnClair('fourrage', Math.floor(recolteDuPre(p)))} si on le fauche avant l’hiver.`, ou });
   }
+  res.push(...alertesRuches(m));
   return res;
 }
 

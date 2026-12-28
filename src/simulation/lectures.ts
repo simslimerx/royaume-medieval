@@ -36,6 +36,7 @@ import * as four from './fours';
 import * as boisson from './soif';
 import * as sentier from './sentiers';
 import * as elevage from './elevage';
+import * as ruche from './ruches';
 import * as clos from './clos';
 import type { Vec } from '../rendu/contrat';
 import type { EtatSentiers } from './sentiers-etat';
@@ -190,6 +191,8 @@ export const lireSentiers = sure('lireSentiers', () => (etat: EtatJeu): EtatSent
 // Chapitre 5 : l'élevage. Gardé avec les derniers états : la fiche, le moteur et la page Royaume posent la même question sur la même image.
 const vueElevage = parEtat((etat: EtatJeu): elevage.VueElevage | null => { const m = etat.simulation?.elevage ? lecture.lire(etat) : null; return m && elevage.vueElevage(m); });
 export const lireElevage = sure('lireElevage', () => vueElevage, nul);
+/** Une ruche touchée : pleine, ou ce qu'elle attend. */
+export const lireRuche = sure('lireRuche', () => (etat: EtatJeu, objetId: string): ruche.VueRuche | null => { const m = etat.simulation?.elevage ? lecture.lire(etat) : null; return m && ruche.vueRuche(m, objetId); }, nul);
 /** Au milieu d'une clôture fermée qui n'est pas encore un enclos : peut-elle en devenir un ? Null : rien ne l'entoure. */
 export const candidatEnclos = sure('candidatEnclos', () => (etat: EtatJeu, p: Vec): clos.Candidat | null => (etat.simulation?.elevage ? clos.candidat(etat, p) : null), nul);
 /** L'enclos où se trouve ce point. */

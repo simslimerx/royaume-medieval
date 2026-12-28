@@ -104,5 +104,5 @@ export * from './facades/metiers';
 export * from './facades/sentiers';
 // Chapitre 5.
 export * from './facades/elevage';
-export { candidatEnclos, enclosA, lireElevage, regionEnclos } from './lectures';
+export { candidatEnclos, enclosA, lireElevage, lireRuche, regionEnclos } from './lectures';
 export { lireEtages, lireFours, lireRichesse, lireSentiers, lireSoif } from './lectures';

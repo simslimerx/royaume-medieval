@@ -823,7 +823,24 @@ Réglage `simulation.elevage`, posé par `peupler` / `activerElevage`. Tant qu'i
 - **Aucune bête ne meurt de négligence** : la faim et le froid font tomber `etat`, puis elle ne donne plus rien, puis elle est malade ; bien soignée, elle guérit. Seul le renard prend une volaille mal gardée, annoncé deux jours avant. La clôture ouverte, un troupeau mange toujours à la meule qui le servait (`auDela`).
 - **À l'écran** : `src/jeu/moteur/basse-cour.ts` promène les volailles et les troupeaux ; `troupeau.ts` dit qui est tondu, où chacune se couche à l'étable, et laquelle est en main. Dans `animaux.ts`, les troupeaux ont leurs deux bandes (`BANDES`), dont les cases rétrécissent quand on en voit beaucoup. Ce sont des images : elles ne décident de rien, et on ne les tient que dans les enclos que l'on voit. Le pré se peint par carreaux de 8 m (`src/rendu/elevage/pre.ts`), comme un champ.
 - **Format 6** : `familles`, `lignee`, `chasse`, `meteo` et `Personne.vie` ont déjà leur place dans la sauvegarde. Ce lot les garde tels quels sans les lire : les lots suivants n'auront pas à changer de format.
-- **Les plumes** : le marchand cesse d'en apporter dans un pays qui en a déjà récolté un sac (`quittees`, `commerce.ts`).
+- **Ce qui quitte l'étal** (`quittees`, `commerce.ts`) : laine, lait, suif et plumes, dès qu'on en a récolté une unité ET tant qu'on a encore les bêtes qui les donnent (`PRODUITES_ICI`). Vendues ou perdues, la matière revient au passage suivant. Une poule ne compte pas pour les plumes. La cire attend que les ruches en donnent en un an autant que le marchand en apporte à la fois (`cireParAn`, `ruches.ts`).
+
+## Les ateliers de l'élevage (chapitre 5, lot 3)
+
+Quatre ateliers, dans les mêmes tables que les fours (`ATELIERS` et `RECETTES_FOUR`, `donnees/fours.ts`), et les ruches. Ils marchent dès que `simulation.fours` est là. À l'adresse : `#eteins=ateliers` les ôte de Construire. Un pays qui n'en a pas ne change pas : aucun travail, aucun tirage, aucun champ écrit.
+
+| Atelier | Où | Entre | Ouvrage, attente | Sort, avec le métier / sans | Métier |
+|---|---|---|---|---|---|
+| `cuve_tanneur` (dehors) | puits ou rive à 40 m, à 12 m des toits | 4 peaux, 2 bois | 5 h, 4 jours, 2 visites | 4 cuirs / 3 | tanneur |
+| `rouet` (meuble) | pièce couverte | 8 laines | 6 h | 10 fils / 8 | fileuse |
+| `egouttoir` (meuble) | pièce couverte | 6 laits | 3 h, 2 jours, 1 visite | 2 fromages / 1,6 | fromager, éleveur |
+| `moule_chandelles` (meuble) | pièce couverte, un feu à 8 m | 4 suifs ou 2 cires, 1 laine | 1,5 h | 8 bougies / 6 | cirier |
+
+- **Lire et commander** : comme un four. `lireFours(etat)` donne en plus, pour eux, `mots` (ce qu'il faut écrire à la place de « au feu »), `seul` (`oui`, `attend`, `non`) et `metier`. `reglerAtelier(etat, objetId, seul)` : le laisser marcher tout seul, ou non (`fours.arretes`). Un meuble ou un objet du dehors : `objetId` sert pour les deux.
+- **Sans un ordre** (`allerSeuls`) : chaque heure du jour, un atelier libre, un ouvrier à la solde qui a le métier pour vocation, et de quoi faire un tour entier : le tour commence. On n'entame jamais ce qu'un chantier attend, ni la réserve `SEULS.garde` (8 laines, 2 peaux, 1 suif, 12 bois). La cire ne part jamais en bougies sans un ordre (`surOrdre`). Le moment où la main compte est réservé à qui a le métier (`reserve`), sauf ordre du joueur.
+- **`cuisson: 0`** : rien n'attend ; l'ouvrage fini donne aussitôt son produit, sans passer par `cuire` ni `prete`. `pas` : le fromage se compte au dixième.
+- **Les ruches** (`ruches.ts`) : du dixième jour de l'été à la fin de l'automne, une fois l'an, s'il y a des fleurs posées à moins de 30 m et si elles sont là depuis 12 jours. `elevage.ruches` : `{ id, depuis, annee?, fait? }`, absent sans ruche. Travail : `d:elevage/ruche/<objet>`. Lire : `lireRuche(etat, objetId)`. Petite ruche : 1 cire et 2 miels (0,7 et 1,5 sans apiculteur) ; rucher : 4 et 8 (3 et 6).
+- **Dessin** : `src/rendu/mobilier/tannerie.ts` (l'état arrive par `atelier`, comme un four) et `src/rendu/meubles/laine-lait.ts` (`stock.etape` 0 à 3, `stock.part`), posés par `src/jeu/moteur/recolte.ts`.
 
 ## Aller vite : ce que la simulation retient
 

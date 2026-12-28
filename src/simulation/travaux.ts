@@ -702,7 +702,7 @@ export function fauteDestination(etat: EtatJeu, vers: Vec, rayon: number, sauf?:
 
 /** Habileté pour un travail. Le métier est celui de la recette, s'il y en a une. */
 export const habilete = (p: Personne, t: Pick<Travail, 'genre' | 'metier'>): number => p.metiers[metierDe(t)] ?? HABILETE_ORDINAIRE;
-export const metierDe = (t: Pick<Travail, 'genre' | 'metier'>): IdMetier => ((t.genre === 'batir' || t.genre === 'creuser' || t.genre === 'fondre' || t.genre === 'trier') && t.metier) || TRAVAUX[t.genre].metier;
+export const metierDe = (t: Pick<Travail, 'genre' | 'metier'>): IdMetier => ((t.genre === 'batir' || t.genre === 'creuser' || t.genre === 'fondre' || t.genre === 'ouvrager' || t.genre === 'trier') && t.metier) || TRAVAUX[t.genre].metier;
 
 /** Ce qui passe avant une file d'ordres ordinaires, si cette personne peut le faire : la maison de la caravane à monter, puis un lit à mettre en place, puis un champ mûr ou à semer. */
 export function champDAbord(m: Monde, p: Personne): Travail | null {

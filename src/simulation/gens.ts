@@ -781,7 +781,7 @@ function travailler(m: Monde, p: Personne): Personne {
   const connu = p.metiers[metier] !== undefined;
   const h = habilete(p, t);
   // On ne devient pas menuisier en clouant une planche : seul un métier déjà connu, ou un travail de la terre, s'apprend ainsi.
-  const metiers = h < APPRENTISSAGE.max && (connu || !['batir', 'creuser', 'tailler', 'prospecter', 'scier', 'cuisiner', 'extraire', 'effondrer', 'fondre', 'trier'].includes(t.genre)) ? { ...p.metiers, [metier]: Math.min(APPRENTISSAGE.max, h + APPRENTISSAGE.heure * DT * ardeurDApprenti(m, p, metier)) } : p.metiers;
+  const metiers = h < APPRENTISSAGE.max && (connu || !['batir', 'creuser', 'tailler', 'prospecter', 'scier', 'cuisiner', 'extraire', 'effondrer', 'fondre', 'trier', 'ouvrager', 'recolter_ruche'].includes(t.genre)) ? { ...p.metiers, [metier]: Math.min(APPRENTISSAGE.max, h + APPRENTISSAGE.heure * DT * ardeurDApprenti(m, p, metier)) } : p.metiers;
   const legende = sorte && m.sim.legendes ? outilLegende(m, p, t.genre) : null;
   const efficacite = m.sim.outils ? vitesseOutil(m, vrai, t) : legende ? OUTILS.fer.efficacite * legende.vitesse : sorte ? OUTILS[sorte].efficacite : 1;
   if (vrai) {

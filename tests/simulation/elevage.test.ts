@@ -6,7 +6,7 @@ import * as S from '../../src/simulation';
 import { attendues, quittees } from '../../src/simulation/commerce';
 import { ELEVAGE, ESPECES, NAISSANCES, PRE, RENARD } from '../../src/simulation/donnees/elevage';
 import { nouvellePersonne } from '../../src/simulation/gens';
-import { ouvrir } from '../../src/simulation/monde';
+import { fermer, ouvrir } from '../../src/simulation/monde';
 import { brancher, jours, ok, pret, rect, refus } from './joueur';
 import { verifierComptes } from './verifier';
 
@@ -312,7 +312,9 @@ describe('le marchand', () => {
     const m = ouvrir(e);
     expect([...quittees(m)]).toEqual([]);
     const apres = ouvrir(avecSim(e, { bilan: { ...e.simulation!.bilan, recolte: { ...e.simulation!.bilan.recolte, plumes: 2 } } }));
-    expect([...quittees(apres)]).toEqual(['plumes']);
+    // Il faut aussi avoir encore les oies qui les donnent.
+    expect([...quittees(apres)]).toEqual([]);
+    expect([...quittees(ouvrir(regler(fermer(apres), { troupes: [troupe('oie', 2)] })))]).toEqual(['plumes']);
     const passages = Array.from({ length: 480 }, (_, j) => j).filter((j) => S.prochainPassage(j).dans === 0);
     const vus = (sans: ReadonlySet<'plumes'>): Set<string> => new Set(passages.flatMap((j) => Object.keys(attendues(j, 20, new Set(['plumes']), sans))));
     expect(vus(new Set()).has('plumes')).toBe(true);

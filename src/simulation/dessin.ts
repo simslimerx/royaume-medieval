@@ -33,11 +33,12 @@ const ROLES: Readonly<Partial<Record<IdMetier, Role>>> = {
   // Chapitre 4 : chacun la sienne.
   couvreur: 'couvreur', charbonnier: 'charbonnier', tonnelier: 'tonnelier', boucher: 'boucher', menestrel: 'menestrel',
   cuisinier: 'cuisinier', chaufournier: 'chaufournier', tuilier: 'tuilier', terrassier: 'terrassier', puisatier: 'puisatier', charretier: 'charretier', marechal_ferrant: 'marechal_ferrant', charron: 'charron', bourrelier: 'bourrelier',
-  saunier: 'saunier', cordier: 'cordier', fileuse: 'fileuse', herboriste: 'herboriste', berger: 'berger', soigneur: 'soigneur', intendant: 'intendant', armurier: 'armurier',
+  // Le fromager met la toque et le tablier blanc du cuisinier.
+  fromager: 'cuisinier', saunier: 'saunier', cordier: 'cordier', fileuse: 'fileuse', herboriste: 'herboriste', berger: 'berger', soigneur: 'soigneur', intendant: 'intendant', armurier: 'armurier',
 };
 const GESTES: Readonly<Record<GenreTravail, PoseDessin>> = {
   soigner: 'debout', abattre: 'bucheronner', arracher_souche: 'becher', enlever_rocher: 'piocher', deplacer_rocher: 'pousser', debroussailler: 'faucher', glaner: 'cueillir', pecher: 'pecher_ligne', poser_collet: 'cueillir', relever_collet: 'cueillir', reparer: 'marteler', prospecter: 'piocher', forger: 'marteler', creuser: 'piocher', creuser_terre: 'creuser_pelle', remblayer: 'becher', tailler: 'marteler', scier: 'scier', becher: 'becher', semer: 'semer', desherber: 'cueillir', recolter: 'faucher', cueillir: 'cueillir',
-  ranger: 'debout', garnir_feu: 'debout', apporter_graines: 'debout', apporter_materiaux: 'debout', batir: 'marteler', poser: 'pousser', fabriquer_outil: 'scier', forger_outil: 'marteler', entretenir_outil: 'marteler', apprendre: 'attendre', afficher: 'marteler', lire_avis: 'lire', cuisiner: 'cuisiner', arroser: 'arroser', conserver: 'cueillir', puiser: 'cueillir', extraire: 'piocher', effondrer: 'piocher', fondre: 'cueillir', trier: 'marteler', faucher_foin: 'faucher', botteler: 'cueillir', tondre: 'traire', boucherie: 'debout', fumer_champ: 'remblayer',
+  ranger: 'debout', garnir_feu: 'debout', apporter_graines: 'debout', apporter_materiaux: 'debout', batir: 'marteler', poser: 'pousser', fabriquer_outil: 'scier', forger_outil: 'marteler', entretenir_outil: 'marteler', apprendre: 'attendre', afficher: 'marteler', lire_avis: 'lire', cuisiner: 'cuisiner', arroser: 'arroser', conserver: 'cueillir', puiser: 'cueillir', extraire: 'piocher', effondrer: 'piocher', fondre: 'cueillir', ouvrager: 'cueillir', recolter_ruche: 'cueillir', trier: 'marteler', faucher_foin: 'faucher', botteler: 'cueillir', tondre: 'traire', boucherie: 'debout', fumer_champ: 'remblayer',
 };
 const OBJETS: Readonly<Partial<Record<IdRessource, Objet>>> = {
   bois: 'fagot', planches: 'planche', pierre: 'pierre', pierre_taillee: 'pierre', paille: 'gerbe', ble: 'gerbe', fourrage: 'gerbe', osier: 'fagot', legumes: 'panier', fruits: 'panier', graines_plants: 'semence', pain: 'pains', farine: 'sac', riz: 'sac',
@@ -146,6 +147,11 @@ export function gesteDeTache(m: Pick<Monde, 'sim'>, t: { cle: string; genre: Gen
     return part < 0.45 && !(part > 0.2 && aTraire(m, t.cle)) ? 'semer' : aTraire(m, t.cle) ? 'traire' : 'cueillir';
   }
   if (t?.genre === 'botteler') return 'botteler';
+  // Assis au rouet ; les deux mains à la peau, au caillé ou au moule ; et la perche, quand on remue la cuve.
+  if (t?.genre === 'ouvrager') {
+    const f = m.sim.fours?.fournees.find((x) => t.cle.endsWith(`/${x.id}`));
+    return f?.recette === 'fil' ? 'tisser' : f?.recette === 'cuir' && f.etape === 'cuire' ? 'gacher_torchis' : 'petrir';
+  }
   return t?.genre === 'reparer' && m.sim.taches.find((x) => `t:${x.id}` === t.cle)?.objetId?.startsWith('toit:') ? 'couvrir_toit' : undefined;
 }
 /** Qui remplit une cruche porte aussi son seau. */

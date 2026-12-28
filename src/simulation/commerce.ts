@@ -10,6 +10,7 @@ import { champDans } from './champs';
 import { manqueEnTout } from './chantiers';
 import { ATTENDUES, PRODUITES_ICI, COFFRE, COFFRE_ATTENDU, COFFRE_METAL, COFFRE_RARE, HALTE, MARCHAND } from './donnees/commerce';
 import { ID_JOUEUR } from './donnees/depart';
+import type { EspeceElevage } from './donnees/elevage';
 import { babillardDe } from './embauche';
 import { aDuFeu, lire } from './lecture';
 import { contoursMonde } from '../modele';
@@ -23,6 +24,7 @@ import { estNourriture, poserASol, prendre, rationsDe } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import { NIVEAUX_RICHESSE } from './donnees/richesse';
 import { estOffert, niveauDesChoses } from './richesse';
+import { cireParAn } from './ruches';
 import { rejoindreEnVisite, trouverEntree } from './visites';
 
 /** Vendre et acheter au marchand ambulant. Une vraie personne : elle entre à pied, tient son étal jusqu'au soir, et repart. */
@@ -73,18 +75,30 @@ export function attendues(jour: number, niveau: number, manque: ReadonlySet<IdRe
   const tour = l.map((_, i) => l[(i + rangDuPassage(jour) * MARCHAND.attendues) % l.length]!);
   return Object.fromEntries(tour.sort(([a], [b]) => Number(manque.has(b)) - Number(manque.has(a))).slice(0, MARCHAND.attendues));
 }
+/** Ce qu'il en apporte d'un coup à ce niveau. */
+const apportee = (r: IdRessource, niveau: number): number => COFFRE_ATTENDU.find(([x]) => x === r)?.[1].filter(([des]) => des <= niveau).at(-1)?.[1] ?? 0;
 /**
- * Celles que le joueur produit : elles quittent l'étal dans SON pays, après sa première récolte (décision du créateur : « le jour où un métier en donne une »).
- * Un joueur sans oies, lui, en trouve toujours : sans cela, il ne pourrait plus faire un seul lit en bois.
+ * Celles que le joueur produit vraiment : elles quittent l'étal dans SON pays, après sa première récolte (décision du créateur : « le jour où un métier en donne une »), et tant
+ * qu'il a encore les bêtes qui la donnent. Un joueur sans mouton, ou qui n'en a plus, en trouve toujours : sans cela, il ne pourrait plus faire un seul lit en bois.
+ * La cire attend davantage : une ruche n'en donne qu'un pain par an, et un beau meuble en veut trois ou quatre. Elle part quand les ruches en donnent en un an autant que le
+ * marchand en apporte à la fois.
  */
-export const quittees = (m: Pick<Monde, 'sim'>): ReadonlySet<IdRessource> => new Set(PRODUITES_ICI.filter((r) => quantite(m.sim.bilan.recolte, r) >= 1 - 1e-6));
+export function quittees(m: Pick<Monde, 'sim' | 'etat' | 'climat'>, niveau: number = NIVEAUX_RICHESSE.length): ReadonlySet<IdRessource> {
+  const enclos = m.sim.elevage?.enclos ?? [];
+  const ici = new Set(enclos.flatMap((e) => e.troupes.map((t) => t.espece)));
+  const res = new Set((Object.entries(PRODUITES_ICI) as [IdRessource, readonly EspeceElevage[]][]).filter(([r, especes]) => quantite(m.sim.bilan.recolte, r) >= 1 - 1e-6 && especes.some((x) => ici.has(x))).map(([r]) => r));
+  const cire = m.sim.elevage?.ruches?.length ? cireParAn(m) : 0;
+  if (cire > 0 && cire >= apportee('cire', niveau) - 1e-6) res.add('cire');
+  return res;
+}
 /** Tout ce qu'il a dans sa charrette ce matin. */
 function charger(m: Monde, jour: number): Contenu {
   const c = offertes(m, marchandises(m.etat.carte!.graine, jour, !!m.sim.outils, !!m.sim.fours));
   if (!m.sim.fours) return c;
   const etat = vue(m);
   const manque = new Set(manqueEnTout(etat).filter((x) => x.manque > 0).map((x) => x.ressource));
-  return { ...c, ...attendues(jour, niveauDesChoses(etat) ?? NIVEAUX_RICHESSE.length, manque, quittees(m)) };
+  const niveau = niveauDesChoses(etat) ?? NIVEAUX_RICHESSE.length;
+  return { ...c, ...attendues(jour, niveau, manque, quittees(m, niveau)) };
 }
 /** Avec les trente niveaux, il n'apporte pas un métal bien au-dessus de son client. Éteints : tout, sans y toucher. */
 const offertes = (m: Monde, c: Contenu): Contenu => {

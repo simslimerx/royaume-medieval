@@ -87,9 +87,18 @@ export interface Pre {
   /** Coupes de cette année-là. */
   readonly coupes?: { readonly annee: number; readonly nombre: number };
 }
+/** Une ruche posée : le pas où on l'a vue la première fois, l'année de sa dernière récolte, et les heures faites sur celle en cours. */
+export interface EtatRuche {
+  readonly id: string;
+  readonly depuis: number;
+  readonly annee?: number;
+  readonly fait?: number;
+}
 export interface EtatElevage {
   readonly enclos: readonly Enclos[];
   readonly pres: readonly Pre[];
+  /** Absent : aucune ruche dans ce pays. */
+  readonly ruches?: readonly EtatRuche[];
   /** Ce qu'on a déjà acheté dans les cages du marchand, ce jour-là. */
   readonly cages?: { readonly jour: number; readonly pris: Readonly<Partial<Record<EspeceElevage, number>>> };
 }
@@ -100,6 +109,8 @@ export const moutonsEtChevres = (e: Pick<Enclos, 'troupes'>): number => e.troupe
 export function ouvragesElevage(l: EtatElevage | undefined, t: { readonly cle: string; readonly genre: string }): readonly IdMetier[] {
   if (t.genre === 'tondre') return ['berger'];
   if (t.genre === 'boucherie') return ['boucher'];
+  // Son métier est déjà celui de l'ouvrage (`TRAVAUX`) : rien à y ajouter.
+  if (t.genre === 'recolter_ruche') return [];
   const e = t.genre === 'soigner' ? l?.enclos.find((x) => t.cle === `d:elevage/soin/${x.id}`) : undefined;
   if (!e) return [];
   const minutes = (oui: (x: EspeceElevage) => boolean): number => e.troupes.reduce((n, x) => n + (oui(x.espece) ? ELEVAGE[x.espece].soins * x.adultes : 0), 0);
@@ -139,6 +150,7 @@ export function relireElevage(v: unknown, contenu: (v: unknown) => Contenu): Eta
   const vus = new Set<string>();
   const neuf = (b: Brut): b is Brut & { id: string } => { const { id } = b; if (!texte(id) || vus.has(id)) return false; vus.add(id); return true; };
   const { cages } = v;
+  const ruches = liste(v['ruches']).flatMap((b): EtatRuche[] => (neuf(b) ? [{ id: b.id, depuis: positif(b['depuis']), ...(estNombre(b['annee']) && { annee: Math.floor(b['annee']) }), ...(positif(b['fait']) > 0 && { fait: positif(b['fait']) }) }] : []));
   return {
     enclos: liste(v['enclos']).flatMap((b): Enclos[] => {
       const p = point(b);
@@ -163,6 +175,7 @@ export function relireElevage(v: unknown, contenu: (v: unknown) => Contenu): Eta
         priorite: b['priorite'] === 1 || b['priorite'] === 3 ? b['priorite'] : 2, ...(estObjet(c) && { coupes: { annee: entier(c['annee']), nombre: entier(c['nombre']) } }),
       }];
     }),
+    ...(ruches.length && { ruches }),
     ...(estObjet(cages) && estObjet(cages['pris']) && { cages: { jour: entier(cages['jour']), pris: Object.fromEntries(Object.entries(cages['pris']).filter(([e, n]) => espece(e) && entier(n) > 0).map(([e, n]) => [e, entier(n)])) } }),
   };
 }

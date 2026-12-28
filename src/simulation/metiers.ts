@@ -297,8 +297,12 @@ const UTILES: Readonly<Partial<Record<IdMetier, (m: Monde) => boolean>>> = {
   saunier: (m) => possede(m, 'saloir', 'fumoir'),
   charron: (m) => !!m.sim.attelage?.betes.length && (!m.sim.attelage.araire || !!m.sim.attelage.ouvrage),
   herboriste: (m) => m.sim.parcelles.some((p) => p.culture === 'herbes'),
-  fileuse: (m) => m.sim.parcelles.some((p) => p.culture === 'lin'),
+  fileuse: (m) => m.sim.parcelles.some((p) => p.culture === 'lin') || four(m, 'rouet'),
   menestrel: (m) => !!m.sim.richesse?.fetes?.length,
+  tanneur: (m) => four(m, 'cuve_tanneur'),
+  cirier: (m) => four(m, 'moule_chandelles'),
+  fromager: (m) => four(m, 'egouttoir'),
+  apiculteur: (m) => !!m.sim.elevage?.ruches?.length,
   // Un grand troupeau : à moins, l'éleveur suffit.
   berger: (m) => !!m.sim.elevage?.enclos.some((e) => moutonsEtChevres(e) >= 8),
   armurier: (m) => !!m.sim.outils && [...m.sim.outils.liste, ...m.sim.outils.commandes].some((o) => METAL_FIN.includes(o.qualite)),
