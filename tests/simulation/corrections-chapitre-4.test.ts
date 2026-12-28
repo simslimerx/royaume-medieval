@@ -9,7 +9,8 @@ import * as S from '../../src/simulation';
 import { marchandises } from '../../src/simulation/commerce';
 import type { Contenu, Simulation } from '../../src/simulation/contrat';
 import { EQUIPEMENTS } from '../../src/simulation/donnees/attelage';
-import { COFFRE, COFFRE_METAL, COFFRE_RARE, MARCHAND } from '../../src/simulation/donnees/commerce';
+import { COFFRE, COFFRE_METAL, COFFRE_RARE, MARCHAND, PRODUITES_ICI } from '../../src/simulation/donnees/commerce';
+import { RUCHES } from '../../src/simulation/donnees/elevage';
 import { TOUTES_CULTURES } from '../../src/simulation/donnees/cultures';
 import { ATELIERS, PIERRES, RECETTES_FOUR } from '../../src/simulation/donnees/fours';
 import { BELLE_PIERRE, FILONS_MINE } from '../../src/simulation/donnees/montagne';
@@ -31,6 +32,8 @@ describe('tout ce que demande le chapitre 4 se trouve quelque part', () => {
   const sources = new Set<IdRessource>([
     ...ids(GLANAGE), ...Object.values(TOUTES_CULTURES).flatMap((c) => ids(c.recolte)), ...ids(COLLETS.donne), 'planches', 'pierre_taillee',
     ...[...COFFRE, ...COFFRE_METAL, ...COFFRE_RARE].map(([r]) => r),
+    // Les bêtes et les ruches (chapitre 5), pour les ateliers qui s'en servent.
+    ...ids(PRODUITES_ICI), ...Object.values(RUCHES).flatMap((x) => ids(x.main)),
     ...Object.values(RECETTES_FOUR).map((r) => r.produit.ressource), ...ids(PIERRES), ...FILONS_MINE.map((f) => f.ressource), ...Object.values(BELLE_PIERRE.massifs),
   ]);
   const recettes: [string, Contenu][] = [
@@ -60,7 +63,7 @@ describe('tout ce que demande le chapitre 4 se trouve quelque part', () => {
     // Fours éteints : comme avant.
     expect(Object.keys(marchandises(1, passages[0]!, false))).toHaveLength(MARCHAND.sortes);
     expect(S.prixVente('bois_precieux')).toBeCloseTo(37.5, 6);
-    expect([origineMinerale('bois_precieux'), origineMinerale('cuir')]).toEqual(['Acheté au marchand ambulant', 'Acheté au marchand ambulant']);
+    expect([origineMinerale('bois_precieux'), origineMinerale('cuir')]).toEqual(['Acheté au marchand ambulant', 'Cuve de tanneur, ou acheté au marchand ambulant']);
   });
   it('un débutant ne se voit pas proposer le bois précieux ; qui voit l’écrin, si', { timeout: 120_000 }, () => {
     const pays = peuplerTout(depart(7), true);
