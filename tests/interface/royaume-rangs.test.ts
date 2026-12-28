@@ -101,10 +101,10 @@ describe('où tout se range', () => {
   });
   it('ce qui est gris ne répond pas', () => {
     const p = ouvrir(ok(S.activerMetiers(riche)), 'Mon rang');
-    for (const ecran of ['Aujourd’hui', 'Mon rang', 'Gens', 'Métiers', 'Logements', 'Commerce'] as const) {
+    for (const ecran of ['Aujourd’hui', 'Mon rang', 'Gens', 'Métiers', 'Commerce'] as const) {
       p.page.ouvrir(p.etat(), ecran);
       const avant = p.racine().textContent;
-      const gris = p.contenu().tous().filter((x) => x.balise === 'button' && (x.className === 'ligne-r gris-r' || /^(Estime et réputation|Chronique|Ma famille|Impôts|Prêts)$/.test(x.textContent)));
+      const gris = p.contenu().tous().filter((x) => x.balise === 'button' && (x.className === 'ligne-r gris-r' || /^(Chronique|Ma famille|Prêts)$/.test(x.textContent)));
       expect(gris.length, ecran).toBeGreaterThan(0);
       for (const b of gris) { expect(b.disabled).toBe(true); b.click(); }
       expect(p.racine().textContent).toBe(avant);

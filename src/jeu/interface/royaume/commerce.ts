@@ -98,7 +98,7 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
   }
   /** Le compte, toujours sous les yeux. */
   function compte(v: VueMarchand): HTMLElement {
-    const { recu, paye } = compter(panier.vendre, panier.acheter, v.achetes);
+    const { recu, paye } = compter(panier.vendre, panier.acheter, v.achetes, v.faveur);
     const solde = recu - paye;
     const rien = !Object.keys(panier.vendre).length && !Object.keys(panier.acheter).length;
     const refus = v.raison ?? (solde > v.bourse ? `Il n’a que ${nombre(v.bourse)} pièces dans sa bourse.` : v.pieces + solde < 0 ? `Il te manque ${nombre(-(v.pieces + solde))} pièces.` : undefined);

@@ -1,4 +1,5 @@
 import { bouton, h } from '../dom';
+import { icone } from '../icones';
 import { type VueFamille, type VueFamilles, appelerFamille, gens, lireFamilles, maisonsVides } from '../lectures';
 import type { EtatJeu } from '../../contrat';
 import type { Outils, Rubrique } from './outils';
@@ -12,7 +13,7 @@ export function creerFamilles(o: Outils): Rubrique {
   const ligne = (f: VueFamille): HTMLElement => {
     const chef = etat && gens(etat).find((g) => g.famille === f.id);
     return h('div', 'ligne-r', chef ? o.dessinGens('famille', { id: f.id, nom: f.nom, personne: chef.personne }) : null,
-      h('p', '', h('b', '', `Les ${f.nom}`), h('span', 'doux', `${f.metier}, ${f.fortune}, ${f.ames} âme${f.ames > 1 ? 's' : ''}. ${f.phrase}`)), o.voir(`famille/${f.id}`, `les ${f.nom}`, f.ou));
+      h('p', '', h('b', '', `Les ${f.nom}`), h('span', 'doux', `${f.metier}, ${f.fortune}, ${f.ames} âme${f.ames > 1 ? 's' : ''}. ${f.compte ? `${f.compte.humeur}. ` : ''}${f.phrase}`)), o.voir(`famille/${f.id}`, `les ${f.nom}`, f.ou));
   };
   /** Une maison à toi, couverte, avec un lit, où personne ne dort. */
   const vides = (): number => (etat ? maisonsVides(etat).filter((m) => m.lits > 0).length : 0);
@@ -37,6 +38,7 @@ export function creerFamilles(o: Outils): Rubrique {
       return h('div', '', vue.permises ? h('p', 'doux note-r', `${chezToi.length} famille${chezToi.length > 1 ? 's' : ''} sur ${vue.permises} à ton niveau.`) : null,
         vue.permises && vides() ? h('p', 'doux note-r', vides() > 1 ? `Tu as ${vides()} maisons vides avec un lit : une famille pourrait y vivre.` : 'Tu as une maison vide avec un lit : une famille pourrait y vivre.') : null,
         o.section('Sur tes terres', chezToi.length ? o.cadre('', chezToi.map(ligne)) : o.vide('Personne encore. Une famille qui s’installe bâtit sa maison elle-même.')),
+        vue.laissees.length ? o.section('Maisons laissées', o.cadre('', vue.laissees.map((l) => h('div', 'ligne-r', icone('maison'), h('p', '', h('b', '', `Celle des ${l.de}, ${o.nombre(l.prix)} pièces`), h('span', 'doux', l.phrase)), o.voir(`laissee/${l.id}`, `la maison des ${l.de}`, l.ou))))) : null,
         o.section('Qui voudrait venir', vue.demande ? o.cadre('', [ligne(vue.demande)]) : o.vide(vue.phrase), vue.permises && o.peutAgir ? annonce(vue) : null));
     },
     reculer() { if (!choix) return false; choix = false; o.peindre(); return true; },

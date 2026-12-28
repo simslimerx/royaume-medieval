@@ -16,6 +16,9 @@ import { type SourceCommerce, creerCommerce } from './commerce';
 import { ARRIVEE } from './lettre';
 import { creerGens } from './gens';
 import { creerFamilles } from './familles';
+import { creerImpots } from './impots';
+import { creerEstime } from './estime';
+import { creerCommuns } from './communs';
 import { type NomIconeRoyaume, estIconeRoyaume, iconeRoyaume } from './icones';
 import { MARCHAND_DESSINE, imageDe, imageRessource, portrait } from './images';
 import { creerMetiers } from './metiers';
@@ -323,7 +326,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     marchand: () => garder('marchand', () => portrait(peintre, 'marchand', 'Le marchand', MARCHAND_DESSINE)),
   };
   const { rang, echelle } = creerRang(outils, () => vue?.habitants.find((p) => p.id === ID_JOUEUR));
-  const rubriques: Partial<Record<EcranRoyaume, Rubrique>> = { Gens: creerGens(outils, fiche, () => vue?.habitants ?? []), Commerce: creerCommerce(outils, o.commerce), 'Mon rang': rang, Échelle: echelle, Métiers: creerMetiers(outils), Familles: creerFamilles(outils) };
+  const rubriques: Partial<Record<EcranRoyaume, Rubrique>> = { Gens: creerGens(outils, fiche, () => vue?.habitants ?? []), Commerce: creerCommerce(outils, o.commerce), 'Mon rang': rang, Échelle: echelle, Métiers: creerMetiers(outils), Familles: creerFamilles(outils), Impôts: creerImpots(outils), 'Estime et réputation': creerEstime(outils), Logements: creerCommuns(outils) };
   function gens(v: VueRoyaume): HTMLElement {
     return h('div', '', rubriques.Gens!.corps(), v.passants.some((p) => !p.candidat) ? section('De passage', cadre('', v.passants.filter((p) => !p.candidat).map((p) => h('div', 'ligne-r', h('p', '', h('b', '', p.nom), h('span', 'doux', p.phrase)))))) : null);
   }
@@ -332,7 +335,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
       case 'Aujourd’hui': return aujourdhui(v);
       case 'Réserves': return reserves(v);
       case 'Gens': return gens(v);
-      case 'Logements': return h('div', '', h('div', 'resume-r deux', tuile(nombre(v.habitants.length), v.habitants.length > 1 ? 'habitants' : 'habitant'), tuile(nombre(v.couchages), v.couchages > 1 ? 'lits prêts' : 'lit prêt', v.vit && v.couchages < v.habitants.length)), h('div', 'une-r', logements(v)));
+      case 'Logements': return h('div', '', h('div', 'resume-r deux', tuile(nombre(v.habitants.length), v.habitants.length > 1 ? 'habitants' : 'habitant'), tuile(nombre(v.couchages), v.couchages > 1 ? 'lits prêts' : 'lit prêt', v.vit && v.couchages < v.habitants.length)), h('div', 'une-r', logements(v), FAMILLES_BRANCHEES && niveaux ? rubriques.Logements!.corps() : null));
       case 'Outils': return v.outils || v.peche ? h('div', 'colonnes-r deux-un', h('div', '', ...outillage(v))) : vide('Aucun outil à montrer pour le moment.');
       case 'Bêtes': return v.betes.length ? h('div', 'une-r', lesBetes(v.betes)) : vide('Ni bête ni charrette pour le moment. Le marchand en vend ; pour des poules, des moutons ou une vache, fais d’abord un enclos.');
       default: return rubriques[onglet]!.corps();

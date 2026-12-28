@@ -624,9 +624,9 @@ export class Recolte {
     }
     const v = liste.find((a) => a.personneId && a.ou && (a.id === 'marchand' || a.id.startsWith('journalier:')) && !this.recus.has(a.personneId));
     // Une famille attend une réponse : elle passe devant un journalier, et reste annoncée tant qu'on ne lui a pas répondu.
-    const f = liste.find((a) => a.familleId && a.ou && a.id.startsWith('famille:'));
+    const f = liste.find((a) => a.familleId && a.ou && /^famille(_aide)?:/.test(a.id));
     if (f) {
-      if (this.visiteur?.personneId !== f.familleId) { this.visiteur = { personneId: f.familleId!, ou: f.ou!, texte: f.phrase.replace(/ : .*/, '') }; s.version++; }
+      if (this.visiteur?.personneId !== f.familleId) { this.visiteur = { personneId: f.familleId!, ou: f.ou!, texte: f.id.startsWith('famille_aide:') ? f.phrase.replace(/ n’ont .*/, ' te demandent de l’aide') : f.phrase.replace(/ : .*/, '') }; s.version++; }
     } else if (v?.personneId !== this.visiteur?.personneId) {
       this.visiteur = v ? { personneId: v.personneId!, ou: v.ou!, texte: v.id === 'marchand' ? 'Le marchand est là' : `${gens(etat).find((g) => g.id === v.personneId)?.nom} cherche du travail` } : null;
       s.version++;

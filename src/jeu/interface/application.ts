@@ -341,6 +341,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     const ou = s.recolte.grave?.ou;
     if (!ou) return ouvrirRoyaume();
     voir(ou);
+    if (s.recolte.grave?.familleId) s.familles.ouvrir(s.recolte.grave.familleId);
   }, lettre: ouvrirLettre, visiteur(personneId, ou) {
     if (estDeFamille(personneId)) {
       s.familles.ouvrir(personneId);
