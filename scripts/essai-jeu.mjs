@@ -125,7 +125,7 @@ const MEUBLES_RANGES = {
   'Lit en bois': ['dormir', 'lit'], 'Lit de planches': ['dormir', 'lit'], Paillasse: ['dormir', 'lit'], 'Table en bois': ['manger', 'table'], Chaise: ['manger', 'chaise'], Tabouret: ['manger', 'chaise'], 'Âtre en pierre': ['cuisiner', 'foyer'], Foyer: ['cuisiner', 'foyer'],
   Pommier: ['arbres', 'd-pommier'], Chêne: ['arbres', 'd-chene'], Puits: ['champs', 'd-puits'], Épouvantail: ['champs', 'd-epouvantail'], Lampadaire: ['village', 'd-eclairage'], Babillard: ['village', 'd-babillard'], 'Étal de marché': ['village', 'd-etal'],
   'Grande serre': ['abris', 'd-serre'], 'Ruche de paille': ['champs', 'd-ruche'], 'Grenier sur pilotis': ['abris', 'd-reserves'], 'Meule de foin': ['abris', 'd-reserves'],
-  Bûcher: ['abris', 'd-reserves'], 'Clôture de piquets': ['clotures', 'd-cloture'], Poulailler: ['champs', 'd-basse-cour'], Mangeoire: ['champs', 'd-basse-cour'], Panneau: ['village', 'd-pancartes'], 'Hutte de branches': ['abris', 'd-hutte_branches'],
+  Bûcher: ['abris', 'd-reserves'], 'Clôture de piquets': ['clotures', 'd-cloture'], Poulailler: ['champs', 'd-basse-cour'], Mangeoire: ['champs', 'd-basse-cour'], 'Cuve de tanneur': ['champs', 'd-cuve_tanneur'], Rouet: ['travailler', 'ateliers'], 'Égouttoir à fromage': ['travailler', 'ateliers'], 'Moule à chandelles': ['travailler', 'ateliers'], Panneau: ['village', 'd-pancartes'], 'Hutte de branches': ['abris', 'd-hutte_branches'],
   Bougie: ['decorer', 'eclairer'], 'Peau de bête': ['decorer', 'tapis'], 'Trophée de chasse': ['decorer', 'murs'], 'Harpe de cour': ['decorer', 'musique'], Chat: ['decorer', 'animaux'],
 };
 /** Les matières et les modèles de Bâtir : la carte où chacun est rangé. Un tiroir n'y a qu'une rubrique. */
@@ -4458,8 +4458,20 @@ async function preparerFermes() {
   ete = F.avecSim(ete, { personnes: ete.simulation.personnes.map((p) => (p.id === 'joueur' ? { ...p, x: f.milieu.x + 2, y: f.milieu.y + 2, chemin: [], ordres: [] } : p)) });
   // L'hiver, sans une botte : des bêtes malades, et un éleveur.
   const hiver = niveau(F.auJour(F.engager(F.regler(F.nourrir(f, F.sansFourrage(f.e)), { troupes: [t('vache', 4, { malade: 10, etat: 0.2, faim: 1 }), t('mouton', 9, { mue: 1, tondu: 9 * 1440, etat: 0.5, faim: 0.9 })], pature: 0, fumier: 30, nom: 'Le grand pré' }), 'eleveur', { x: f.milieu.x, y: f.milieu.y }), 42, 11.5), 8);
+  // Les ateliers : une fin d'été, de la place, un puits, des ruches pleines, et de quoi bâtir et faire marcher les quatre. Personne du métier encore.
+  let ouvrage = S.avancer(F.regler(F.nourrir(f, F.remplir(f.e, 'meule_foin', 'fourrage', 36)), { troupes: [t('vache', 1), t('mouton', 3, { mue: 1, tondu: 9 * 1440 })], pature: 80, nom: 'Le grand pré' }), 1);
+  const cote = { x: f.o.x + f.l + 7, y: f.o.y + 1 };
+  const place = M.casesDuPinceau(ouvrage, [{ x: cote.x + 2, y: cote.y + 14 }, { x: cote.x + 2, y: cote.y + 22 }], 14).filter((c) => !M.estAMoi(ouvrage, c.x, c.y));
+  if (place.length) { const r = M.agrandirTerrain(ouvrage, place); if (r.ok) ouvrage = r.etat; }
+  for (const [type, x, y] of [['puits', 8, 22], ['rucher_planches', 6, 9.5], ['marguerites', 6, 12]]) { const r = M.poserExterieur(ouvrage, { type, point: { x: cote.x + x, y: cote.y + y }, angle: 0 }); if (!r.ok) throw new Error(`${type} : ${r.raison}`); ouvrage = r.etat; }
+  ouvrage = F.batiTout(ouvrage);
+  ouvrage = S.avancer(ouvrage, 1);
+  ouvrage = niveau(F.auJour(ouvrage, 23, 7), 8);
+  for (const [i, [r, q]] of [['planches', 60], ['clous', 12], ['fer', 8], ['osier', 6], ['peaux', 14], ['laine', 40], ['lait', 14], ['suif', 12], ['cire', 4]].entries()) ouvrage = F.donner(ouvrage, r, q, { x: cote.x - 1 + (i % 5) * 2, y: cote.y + 7.4 + Math.floor(i / 5) * 1.4 });
+  ouvrage = F.avecSim(ouvrage, { personnes: ouvrage.simulation.personnes.map((p) => (p.id === 'joueur' ? { ...p, x: cote.x + 2.5, y: cote.y + 6.4, chemin: [], ordres: [] } : p)) });
+  const seuls = ['tanneur', 'fileuse', 'eleveur', 'cirier', 'apiculteur'].reduce((e, m, i) => F.engager(e, m, { x: cote.x + i, y: cote.y + 7 }), ouvrage);
   await v.close();
-  return (fermes = { f, achat: texte('La ferme', achat), ete: texte('La ferme', ete), hiver: texte('La ferme', hiver) });
+  return (fermes = { f, cote, ouvrage: texte('La ferme', ouvrage), seuls: texte('La ferme', seuls), achat: texte('La ferme', achat), ete: texte('La ferme', ete), hiver: texte('La ferme', hiver) });
 }
 /** Les troupeaux : les acheter, les voir de loin et de près, traire, tondre, l'étable toit ouvert, le fumier, Biens, et l'hiver. */
 async function troupeaux(vue) {
@@ -4583,6 +4595,123 @@ async function troupeaux(vue) {
   await photo('hiver-etable-ouverte');
   await o.contexte.close();
   console.log(`Les troupeaux : achetés, traits, tondus, logés, et l’hiver (${vue}).`);
+}
+
+/** Les ateliers de l'élevage : chacun se pose au doigt depuis Construire, se bâtit, se lance depuis sa fiche et donne ce qu'il doit ; puis les ruches, l'étal, et cinq métiers qui s'y mettent seuls. */
+async function ateliers(vue) {
+  const { cote, ouvrage, seuls } = await preparerFermes();
+  let o = await paysNeuf(vue, 'ateliers', undefined, ouvrage);
+  let { page, t, lire, photo } = o;
+  const logis = { x: cote.x + 2.5, y: cote.y + 2.5 };
+  const cuve = { x: cote.x + 1, y: cote.y + 21 };
+  const bilan = (quoi, r) => lire(([q, x]) => window.jeu.session.partie.etat.simulation.bilan[q][x] ?? 0, [quoi, r]);
+  const etat = (type) => lire((x) => { const s = window.jeu.session.partie.etat; const id = [...s.exterieurs, ...s.meubles].find((e) => e.type === x)?.id; return s.simulation.fours.fournees.find((f) => f.objetId === id)?.etape ?? 'vide'; }, type);
+  const toit = (ouvert) => lire((v) => { const { session: s } = window.jeu; const id = s.partie.etat.simulation.fours && s.partie.etat.maisons.at(-1).id; s.ouvrir(null); if (s.toits.has(id) !== v) s.basculerToitDe(id); }, ouvert);
+  const pause = (v) => lire((x) => window.jeu.session.partie.reglerVitesse(x), v);
+  // Dehors : la cuve.
+  await t.bouton('Jardin', '.outils');
+  await t.meuble('Cuve de tanneur');
+  await o.autour(cuve, 6);
+  await t.toucher(await o.m(cuve.x, cuve.y));
+  await photo('cuve-en-main');
+  await t.bouton('Terminer', '.outils');
+  // Dans le logis : les trois autres, rangés sous Travailler, Ateliers.
+  await t.bouton('Meubler', '.outils');
+  await o.attendre(500);
+  const places = { Rouet: { x: cote.x + 1.4, y: cote.y + 3.2 }, 'Moule à chandelles': { x: cote.x + 4, y: cote.y + 3 }, 'Égouttoir à fromage': { x: cote.x + 4, y: cote.y + 4.55 } };
+  for (const [nom, p] of Object.entries(places)) {
+    await t.meuble(nom);
+    await o.autour(logis, 4.2);
+    await t.toucher(await o.m(p.x, p.y));
+    if (nom === 'Rouet') await photo('rouet-en-main');
+    await t.bouton('Terminer', '.outils');
+  }
+  const types = ['cuve_tanneur', 'rouet', 'moule_chandelles', 'egouttoir'];
+  const poses = await lire((l) => { const e = window.jeu.session.partie.etat; return l.filter((x) => [...e.exterieurs, ...e.meubles].some((y) => y.type === x)); }, types);
+  verifier(poses.length === 4, `les quatre ateliers sont posés (${poses})`);
+  await t.bouton('Agir', '.outils');
+  await o.autour(cuve, 6);
+  await t.derouler(await o.m(cuve.x, cuve.y));
+  verifier(/Cuve de tanneur.*Y travailler/.test(await t.crans()), `son chantier (${await t.crans()})`);
+  await photo('cuve-en-chantier');
+  await lire(() => window.jeu.session.ouvrir(null));
+  verifier(await o.passer(24 * 14, () => !window.jeu.session.partie.etat.simulation.chantiers.length), 'ils sont bâtis');
+  await pause(0);
+  // Chacun : sa fiche, ce qu'il propose, on lance, il travaille, il rend.
+  const tour = async (type, p, recette, produit, q, d) => {
+    await pause(0);
+    await lire(() => { const { partie } = window.jeu.session; const h = partie.etat.horloge.heure; if (h < 7 || h > 12) partie.reglerHeure(8); });
+    if (type !== 'cuve_tanneur') await toit(true);
+    await o.autour(p, d);
+    await o.attendre(900);
+    await t.derouler(await o.m(p.x, p.y));
+    verifier((await t.crans()).includes(recette) && /Marche tout seul/.test(await t.crans()), `la fiche de ${type} (${await t.crans()})`);
+    await photo(`${type}-fiche`);
+    const avant = await bilan('fabrique', produit);
+    await t.cran(recette);
+    verifier((await etat(type)) === 'charger', `${type} est lancé`);
+    await t.derouler(await o.m(p.x, p.y));
+    await t.cran('M’en occuper');
+    await pause(1);
+    verifier(await o.passer(24 * 2, () => window.jeu.session.partie.etat.simulation.fours.fournees.some((f) => f.fait > 0.3 && f.etape === 'charger')), `il travaille à ${type}`);
+    await pause(0);
+    await o.autour(p, d * 0.8);
+    await o.attendre(2500);
+    await photo(`${type}-au-travail`);
+    await pause(1);
+    if (type === 'cuve_tanneur' || type === 'egouttoir') {
+      verifier(await o.passer(24 * 2, () => window.jeu.session.partie.etat.simulation.fours.fournees.some((f) => f.etape === 'cuire')), `${type} attend`);
+      await pause(0);
+      await t.derouler(await o.m(p.x, p.y));
+      verifier(type === 'cuve_tanneur' ? /Dans la cuve, encore|dans la cuve, encore/.test(await t.crans()) : /s’égoutte/.test(await t.crans()), `on lit ce qu’il reste (${await t.crans()})`);
+      await photo(`${type}-attend`);
+      await lire(() => window.jeu.session.ouvrir(null));
+      await pause(1);
+    }
+    verifier(await o.passer(24 * 9, () => !window.jeu.session.partie.etat.simulation.fours.fournees.length), `${type} a fini`);
+    const fait = (await bilan('fabrique', produit)) - avant;
+    verifier(Math.abs(fait - q) < 1e-6, `${type} donne ${q} ${produit} à qui n’est pas du métier (${fait})`);
+  };
+  await tour('cuve_tanneur', cuve, 'Cuir', 'cuir', 3, 5);
+  await tour('rouet', places.Rouet, 'Fil de laine', 'fil', 8, 3);
+  await tour('egouttoir', places['Égouttoir à fromage'], 'Fromage', 'fromage', 1.6, 3);
+  await tour('moule_chandelles', places['Moule à chandelles'], 'Chandelles de suif', 'bougies', 6, 3);
+  // La ruche.
+  const ruche = { x: cote.x + 6, y: cote.y + 9.5 };
+  await pause(0);
+  await lire(() => window.jeu.session.ouvrir(null));
+  await o.autour(ruche, 4);
+  await o.attendre(900);
+  await t.derouler(await o.m(ruche.x, ruche.y));
+  verifier(/Récolter la ruche/.test(await t.crans()), `la ruche est pleine (${await t.crans()})`);
+  await photo('ruche');
+  await t.cran('Récolter la ruche');
+  await pause(1);
+  verifier(await o.passer(24 * 3, () => (window.jeu.session.partie.etat.simulation.bilan.recolte.miel ?? 0) >= 6), 'la cire et le miel sont pris');
+  verifier((await bilan('recolte', 'miel')) === 6, 'six pots de miel');
+  // Royaume, Biens : l'image du fil.
+  await t.bouton('Royaume', '.outils');
+  await page.locator('.royaume .onglets button', { hasText: 'Biens' }).click();
+  await o.attendre(400);
+  verifier(/Fil de laine/.test(await page.locator('.royaume').innerText()), 'Biens montre le fil');
+  await page.locator('.royaume').getByText('Fil de laine').first().scrollIntoViewIfNeeded();
+  await photo('biens-fil');
+  await page.locator('.royaume .retour').click();
+  const garde = await lire(() => JSON.stringify([window.jeu.session.partie.etat.simulation.elevage.ruches, window.jeu.session.partie.etat.simulation.fours]));
+  await o.recharger();
+  verifier((await lire(() => JSON.stringify([window.jeu.session.partie.etat.simulation.elevage.ruches, window.jeu.session.partie.etat.simulation.fours]))) === garde, 'tout revient après rechargement');
+  // Chercher.
+  await t.bouton('Meubler', '.outils');
+  await o.attendre(300);
+  await lire(() => window.jeu.session.ouvrir('meubler'));
+  await o.contexte.close();
+  // Cinq métiers, et pas un ordre.
+  o = await paysNeuf(vue, 'ateliers-seuls', undefined, seuls);
+  ({ page, t, lire, photo } = o);
+  await t.bouton('Agir', '.outils');
+  verifier(await o.passer(24 * 6, () => { const { simulation: s } = window.jeu.session.partie.etat; return (s.bilan.recolte.cire ?? 0) >= 4 && s.personnes.every((p) => !p.ordres.length); }), 'l’apiculteur a pris la cire sans un ordre');
+  await o.contexte.close();
+  console.log(`Les ateliers : bâtis au doigt, lancés, au travail, finis ; la ruche et l’apiculteur (${vue}).`);
 }
 
 /** On arrive avec une maison en pièces : la monter, prendre le lit, suivre les premiers pas ; puis tracer plus grand que le lot. */
@@ -5426,7 +5555,7 @@ async function foyer(vue) {
   console.log(`Le foyer de l’alerte se pose sur la bonne maison (${vue}).`);
 }
 
-const SPECIALES = ['ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'etages', 'foyer'];
+const SPECIALES = ['ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'etages', 'foyer'];
 let echec = null;
 try {
   for (const vue of SPECIALES.includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
@@ -5450,7 +5579,7 @@ try {
   if (!options.vue || options.vue === 'sols') for (const v of ['portrait', 'paysage', 'ordinateur']) await sols(v);
   if (!options.vue || options.vue === 'personnage') for (const v of ['portrait', 'paysage', 'ordinateur']) await personnage(v);
   if (!options.vue || options.vue === 'recolte') for (const v of ['portrait', 'paysage', 'ordinateur']) await recolte(v);
-  for (const [nom, jouer] of [['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['etages', etages], ['foyer', foyer]]) if (!options.vue || options.vue === nom) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
+  for (const [nom, jouer] of [['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['etages', etages], ['foyer', foyer]]) if (!options.vue || options.vue === nom) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
   if (!options.vue || options.vue === 'tailles') await ecranDesTailles();
   if (options.vue === 'tailles') await petitsEcrans();
   if (!options.vue || options.vue === 'carte') for (const v of ['portrait', 'paysage', 'ordinateur']) await pays(v);
