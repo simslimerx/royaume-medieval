@@ -64,6 +64,15 @@ try {
       await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: cpu });
       await page.waitForTimeout(4000);
       for (const mode of ['repos', 'glisser']) {
+        // Le temps que le processeur passe aux bêtes, à part du reste : il ne dépend pas de la carte graphique imitée.
+        await page.evaluate(() => {
+          const m = window.jeu.moteur;
+          if (window.compte) { window.compte.ms = 0; return; }
+          const c = (window.compte = { ms: 0 });
+          const suivre = (o, f) => { const vrai = o?.[f]; if (vrai) o[f] = function (...a) { const t0 = performance.now(); try { return vrai.apply(this, a); } finally { c.ms += performance.now() - t0; } }; };
+          suivre(m.basseCour, 'betes');
+          suivre(m.monde?.animaux, 'avancer');
+        });
         const ecarts = await page.evaluate(([d, bouge]) => new Promise((fin) => {
           const l = [];
           let avant = 0;
@@ -78,14 +87,15 @@ try {
         }), [duree, mode === 'glisser']);
         const tri = [...ecarts].sort((a, b) => a - b);
         const vues = await page.evaluate(() => { const a = window.jeu.moteur.monde?.animaux; return a ? [...a.individus.values()].filter((i) => /^(volaille|troupeau)\//.test(i.bete.cle) && i.case >= 0).length : 0; });
-        res[k].push({ mode, images: (1000 * ecarts.length) / ecarts.reduce((a, b) => a + b, 0), pire: 1000 / tri[Math.floor(tri.length * 0.95)], vues });
+        const betes = (await page.evaluate(() => window.compte.ms)) / ecarts.length;
+        res[k].push({ mode, betes, images: (1000 * ecarts.length) / ecarts.reduce((a, b) => a + b, 0), pire: 1000 / tri[Math.floor(tri.length * 0.95)], vues });
       }
       if (options.photo && !tour) await page.screenshot({ path: `${options.photo}-${vue.replace(/\W/g, '')}-${k}.png` });
       await ctx.close();
     }
     for (const k of cas) for (const mode of ['repos', 'glisser']) {
       const l = res[k].filter((x) => x.mode === mode);
-      console.log(`${vue}, ${mode}, ${k} : ${mediane(l.map((x) => x.images)).toFixed(1)} images par seconde (de ${Math.min(...l.map((x) => x.images)).toFixed(1)} à ${Math.max(...l.map((x) => x.images)).toFixed(1)}), 95 % au-dessus de ${mediane(l.map((x) => x.pire)).toFixed(1)}, ${mediane(l.map((x) => x.vues))} bêtes peintes`);
+      console.log(`${vue}, ${mode}, ${k} : ${mediane(l.map((x) => x.images)).toFixed(1)} images par seconde (de ${Math.min(...l.map((x) => x.images)).toFixed(1)} à ${Math.max(...l.map((x) => x.images)).toFixed(1)}), 95 % au-dessus de ${mediane(l.map((x) => x.pire)).toFixed(1)}, ${mediane(l.map((x) => x.vues))} bêtes peintes, ${mediane(l.map((x) => x.betes)).toFixed(2)} ms par image pour elles`);
     }
   }
 } finally {
