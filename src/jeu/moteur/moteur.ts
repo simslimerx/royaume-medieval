@@ -59,6 +59,7 @@ import { type TuilePosee, niveauPour } from './pavage';
 import { Recolte } from './recolte';
 import { DUREE_VOL, Vie } from './vie';
 import { A_CONDUIT, type Repartition, contient, enveloppe, repartir, versMonde } from './placement';
+import { distancePolygone } from '../../modele/geometrie';
 import { CRANS_BATTANT, CRANS_HEURE, FERME, type Pose, type Stocke, type Sujet, angleDe, poseExterieur, poseFeuDeToit, poseLieu, poseBattant, poseCaravane, poseChantier, poseEboulis, poseMaison, poseMeuble, poseMurs, posePont, posePortail, poseRecolte, poseSauvage, poseSol, posesCheminee, posesTraces, saisonner, zoneModifiee } from './sujets';
 
 export interface OptionsMoteur {
@@ -357,6 +358,10 @@ const memesMarques = (a: readonly Marque[], b: readonly Marque[]): boolean =>
   }));
 const memesListes = <T>(a: readonly T[], b: readonly T[]): boolean => a === b || (a.length === b.length && a.every((v, i) => v === b[i]));
 
+/** Les deux mêmes images de quelqu'un, au même endroit, sous la même lumière. */
+const memeAllure = (a: Foule['vus'][number], b: Foule['vus'][number]): boolean =>
+  a.attitude === b.attitude && a.x === b.x && a.y === b.y && a.angle === b.angle && a.k === b.k && a.ombre === b.ombre && a.direct === b.direct && a.couvert === b.couvert && a.point === b.point && a.chute === b.chute && a.couche === b.couche && a.interieur === b.interieur &&
+  a.aura?.k === b.aura?.k && a.aura?.x === b.aura?.x && a.aura?.y === b.aura?.y && a.zone.x0 === b.zone.x0 && a.zone.y0 === b.zone.y0 && a.zone.x1 === b.zone.x1 && a.zone.y1 === b.zone.y1;
 /** Rectangle de l'écran, en pixels de canevas depuis le bas. */
 interface Coin { x: number; y: number; l: number; h: number }
 /** Réunit les boîtes voisines quand leur réunion ne couvre guère plus que leur somme. Celles qui se touchent n'en font toujours qu'une. */
@@ -773,8 +778,8 @@ export class MoteurGl implements MoteurJeu {
     if (!inchange) {
       this.rodage ??= this.preparerRodage();
       this.rodage.shift()?.();
-      this.peindreGens();
       const coin = pleut || this.blocsMontres || this.ombresPretes ? null : this.coinDesGens(camera, (this.flammesNeuves = this.vivant && (this.nuit > 0 || this.lampesVues().length > 0) && t - this.flammesA >= CADENCE_REPOS.vivant - 8));
+      this.peindreGens(coin && this.versMonde(coin, camera));
       if (coin) this.composerAutour(coin, vu, affichage, t);
       else this.afficherEcran(envVu, vu, t);
       this.rendreDoubles();
@@ -789,7 +794,8 @@ export class MoteurGl implements MoteurJeu {
         this.compose = { l: this.canvas.width, h: this.canvas.height, cx: camera.cx, cy: camera.cy, e: camera.echelle, env: envVu, temps: tempsS };
       }
       this.zonesMontrees = [];
-      this.placesGens = [...(foule?.vus ?? []).map((v) => v.zone), ...this.placesSignes(camera)];
+      this.gensPoses = new Map((foule?.vus ?? []).map((v) => [v.id, v]));
+      this.placesPosees = this.placesSignes(camera);
     }
     if (this.image % 120 === 0) this.balayer();
     this.chantier.distribuer();
@@ -3157,7 +3163,7 @@ export class MoteurGl implements MoteurJeu {
     this.foule.suivre(monde.loin >= 1 ? [] : this.passants, zone, camera.echelle, this.ratio, tempsS, this.etageMontre < -1 ? 0 : envDuJeu(etat.horloge.heure).nuit, monde.dominante.climat.neige, this.changement?.soleil ?? this.soleil,
       // Sous leur toile, on ne les voit pas.
       (g) => !!g.abri?.startsWith('famille-') || (g.lieu !== 'dehors' && g.maisonId !== undefined && (this.toits.get(g.maisonId)?.t ?? 1) >= 0.997) || ((g.lieu === 'dehors' || this.etageMontre < 0) && this.fouille.cache(g, vu)),
-      (g) => Math.max(monde.foret.couverture(g.x, g.y), this.sousFeuillage(g)), (g) => this.ombrageDe(g),
+      (g) => Math.max(monde.foret.couverture(g.x, g.y), this.sousFeuillage(g)), (g) => this.ombrageVu(g),
       monde.loin >= 1 ? [] : figures, figures.length ? envDuJeu(12, { climat: monde.dominante.climat }) : null);
     // Caché par un toit fermé, le joueur y laisse un fanion : on sait dans quelle maison il est, pas où.
     const lui = this.passants.find((g) => g.personne.joueur);
@@ -3217,8 +3223,32 @@ export class MoteurGl implements MoteurJeu {
   /** Maison dont le toit fermé cache le joueur. */
   private fanion: string | null = null;
   private gensSeuls = false;
-  /** Places des gens dans la dernière image. */
-  private placesGens: Boite[] = [];
+  /** Les gens tels que la dernière image les montre, et la place de leurs signes. */
+  private gensPoses: ReadonlyMap<string, Foule['vus'][number]> = new Map();
+  private placesPosees: Boite[] = [];
+  /** Où quelqu'un a bougé, changé de geste, paru ou disparu : sa place d'avant et celle de maintenant. Qui n'a pas changé d'un pixel garde les siens à l'écran. */
+  private placesChangees(vus: Foule['vus']): Boite[] {
+    const res: Boite[] = [];
+    let restes = 0;
+    for (const v of vus) {
+      const a = this.gensPoses.get(v.id);
+      if (a) restes++;
+      if (a && memeAllure(a, v)) continue;
+      res.push(v.zone);
+      if (a) res.push(a.zone);
+    }
+    if (restes < this.gensPoses.size) {
+      const la = new Set(vus.map((v) => v.id));
+      for (const [id, a] of this.gensPoses) if (!la.has(id)) res.push(a.zone);
+    }
+    return res;
+  }
+  /** Des rectangles de l'écran (px, depuis le bas), en mètres du monde. */
+  private versMonde(coins: readonly Coin[], c: Camera): Boite[] {
+    const k = c.echelle * this.ratio;
+    const [x0, y0] = [c.cx - this.canvas.width / 2 / k, c.cy + this.canvas.height / 2 / k];
+    return coins.map((q) => ({ x0: x0 + q.x / k, y0: y0 - (q.y + q.h) / k, x1: x0 + (q.x + q.l) / k, y1: y0 - q.y / k }));
+  }
 
   /**
    * Quand seuls des gens ont bougé, les rectangles de l'écran (px, depuis le bas) où recomposer : leurs places d'avant et de
@@ -3232,7 +3262,7 @@ export class MoteurGl implements MoteurJeu {
     if (nuit && !this.carte) return null;
     const brillent = nuit && flammes ? this.eclairee!.portees.filter((_, i) => this.eclairee!.lumieres[i]!.l.scintille) : [];
     const lampes = flammes ? this.lampesVues().map((l) => ({ x0: l.x - LUEUR_LAMPE, y0: l.y - LUEUR_LAMPE, x1: l.x + LUEUR_LAMPE, y1: l.y + LUEUR_LAMPE })) : [];
-    const zones = [...brillent, ...lampes, ...this.zonesMontrees, ...this.placesGens, ...(foule?.vus ?? []).map((v) => v.zone), ...(nuit ? [...this.carte!.places, ...(foule?.vus ?? []).flatMap((v) => (v.aura ? [porteeDe(lueurAura(v.aura))] : []))] : []), ...this.placesSignes(camera)];
+    const zones = [...brillent, ...lampes, ...this.zonesMontrees, ...this.placesPosees, ...this.placesChangees(foule?.vus ?? []), ...(nuit ? [...this.carte!.places, ...(foule?.vus ?? []).flatMap((v) => (v.aura ? [porteeDe(lueurAura(v.aura))] : []))] : []), ...this.placesSignes(camera)];
     if (!zones.length) return null;
     const k = camera.echelle * this.ratio;
     const borner = (v: number, max: number): number => Math.max(0, Math.min(max, v));
@@ -3293,6 +3323,16 @@ export class MoteurGl implements MoteurJeu {
   /** Rectangles en cours de recomposition, ou null pour tout l'écran. */
   private coins: readonly Coin[] | null = null;
 
+  /** Qui n'a pas bougé, sous le même soleil et dans la même scène, garde sa réponse : chercher chaque triangle d'ombre autour de lui coûte cher. */
+  private ombrageVu(g: Passant): number {
+    const vu = this.ombragesVus.get(g.id);
+    if (vu && vu.scene === this.scene && vu.soleil === this.soleil && vu.etage === this.etageMontre && vu.pret === !!this.scene?.solPret && vu.x === g.x && vu.y === g.y) return vu.ombre;
+    const ombre = this.ombrageDe(g);
+    if (this.ombragesVus.size > 500) this.ombragesVus.clear();
+    this.ombragesVus.set(g.id, { x: g.x, y: g.y, scene: this.scene, soleil: this.soleil, etage: this.etageMontre, pret: !!this.scene?.solPret, ombre });
+    return ombre;
+  }
+  private readonly ombragesVus = new Map<string, { x: number; y: number; scene: Scene | null; soleil: unknown; etage: number; pret: boolean; ombre: number }>();
   /**
    * Peut-on poser quelqu'un tel quel sur l'écran ? -1 : non, quelque chose passe devant lui (feuillage, toit) ; sinon sa part d'ombre,
    * 0 ou 1.
@@ -3306,7 +3346,7 @@ export class MoteurGl implements MoteurJeu {
     if (ombre < 0) return -1;
     const r = 0.7;
     const z = { x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r };
-    for (let i = s.rangs.gens; i < s.collages.length; i++) if (seTouchent(s.collages[i]!.zone, z)) return -1;
+    for (let i = s.rangs.gens; i < s.collages.length; i++) if (seTouchent(s.collages[i]!.zone, z) && (i < s.rangs.haut || this.toitAuDessus(s.collages[i]!.acteur, p, r))) return -1;
     if (force <= 0.01) return 0;
     for (const { a, g, zone } of s.ombres) {
       if (ombre || p.x < zone.x0 || p.x > zone.x1 || p.y < zone.y0 || p.y > zone.y1) continue;
@@ -3336,6 +3376,16 @@ export class MoteurGl implements MoteurJeu {
     return ombre * force;
   }
 
+  /** L'image d'un toit est un rectangle, plus large que lui : on regarde ses vrais bords. Qui travaille devant chez soi n'est pas dessous. Autre chose que le toit d'une maison : on s'en tient au rectangle. */
+  private toitAuDessus(a: Acteur, p: Vec, r: number): boolean {
+    const { sujet, x, y } = a.pose;
+    if (sujet.genre !== 'maison') return true;
+    let bords = this.bordsDesToits.get(a.pose);
+    if (!bords) this.bordsDesToits.set(a.pose, (bords = toitDe({ ...sujet.plan, x, y })));
+    return bords.some((c) => contient(c, p) || distancePolygone(c, p) < r + 0.1);
+  }
+  private readonly bordsDesToits = new WeakMap<Pose, readonly Vec[][]>();
+
   /** De combien un point est sous une couronne de la scène (arbres vus de près, arbres plantés), 0..1. */
   private sousFeuillage(p: Vec): number {
     const s = this.scene;
@@ -3348,16 +3398,16 @@ export class MoteurGl implements MoteurJeu {
 
   /**
    * Ajoute les gens, sans toucher aux blocs : le petit morceau de bloc qu'ils occupent est repeint dans une copie, par le même
-   * peintre et sur les mêmes pixels, avec eux à leur place entre les couches.
+   * peintre et sur les mêmes pixels, avec eux à leur place entre les couches. `dans` : les seuls endroits de l'écran que l'on recompose.
    */
-  private peindreGens(): void {
+  private peindreGens(dans: readonly Boite[] | null): void {
     const foule = this.foule;
     const j = this.enCoulisse ? this.ancien : this.jeu;
     if (!foule?.vus.length || !j || !this.scene?.solPret) return;
     this.preparerTampons();
     // Des gens serrés les uns contre les autres se repeignent d'un seul coup ; un bloc n'a qu'une copie, quel que soit leur nombre.
     const copies = new Map<Bloc, Surface>();
-    for (const zone of regrouperBoites(foule.vus.filter((v) => !v.direct).map((v) => v.zone))) {
+    for (const zone of regrouperBoites(foule.vus.filter((v) => !v.direct && (!dans || dans.some((q) => seTouchent(q, v.zone)))).map((v) => v.zone))) {
       for (const c of j.cases(zone, this.limite)) {
         const b = j.lire(c.i, c.j);
         if (!b?.peint || b.ne === Infinity) continue;
