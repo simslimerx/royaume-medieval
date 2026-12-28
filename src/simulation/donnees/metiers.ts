@@ -30,9 +30,11 @@ export const AIDES: Readonly<Partial<Record<IdMetier, Aide>>> = {
   tonnelier: { dit: 'fait tonneaux, baquets et seaux deux fois plus vite', chiffre: 'deux fois plus vite', vitesse: 2, connait: { menuisier: 0.9 } },
   boucher: { dit: 'tire plus de viande de chaque prise et de chaque bête', chiffre: 'un tiers de viande en plus' },
   berger: { dit: 'soigne et tond moutons et chèvres plus vite', chiffre: 'deux fois plus vite', vitesse: 2, connait: { eleveur: 0.9 } },
+  // Les ateliers de l'élevage : comme pour les fours, `casse` dit ce qu'un autre qu'eux perd. Eux seuls les font marcher sans un ordre.
+  fromager: { dit: 'fait le fromage tout seul, sans rien perdre du lait', chiffre: '2 fromages au lieu de 1,6', connait: { eleveur: 0.9 } },
   saunier: { dit: 'sale la viande et le poisson, qui se gardent plus longtemps', chiffre: 'un quart plus longtemps' },
   cordier: { dit: 'fait des collets et des lignes qui durent plus longtemps', chiffre: 'deux fois plus longtemps', vitesse: 4 / 3 },
-  fileuse: { dit: 'tire plus de tissu du lin', chiffre: 'un quart de tissu en plus' },
+  fileuse: { dit: 'tire plus de tissu du lin, et file la laine au rouet', chiffre: 'un quart de tissu en plus, 10 pelotes au lieu de 8' },
   herboriste: { dit: 'cueille plus d’herbes, et l’on guérit plus vite', chiffre: 'un tiers d’herbes en plus, guérison un quart plus vite' },
   soigneur: { dit: 'guérit un malade deux fois plus vite', chiffre: 'deux fois plus vite' },
   menestrel: { dit: 'donne plus d’entrain à la fête', chiffre: 'deux fois plus d’entrain' },

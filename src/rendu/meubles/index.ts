@@ -13,6 +13,7 @@ import { bureauRiche } from './bureaux-nobles';
 import { armoireForte, bourseCuir, coffreDeBois, coffreFort, potCache, tresorRoyal } from './coffres';
 import { caveVoutee, crochetsCheminee, sechoirHerbes } from './conserves';
 import { cheminee, fourneau } from './cuissons-nobles';
+import { egouttoir, mouleChandelles, rouet } from './laine-lait';
 import { ratelierFoin } from './etable';
 import { atrePierre, foyer } from './feux';
 import { enclume, souffletForge } from './forge';
@@ -189,6 +190,9 @@ const DESSINS: Record<IdMeuble, Dessinateur> = {
   soufflet_forge: souffletForge,
   ratelier_barres: ratelierBarres,
   ratelier_foin: ratelierFoin,
+  rouet,
+  egouttoir,
+  moule_chandelles: mouleChandelles,
   ecrin_gemmes: ecrinGemmes,
 };
 
@@ -208,7 +212,7 @@ export interface OptionsMeuble {
    * `vide` : cendres froides. Absent : il brûle, sauf si `env.eteint`.
    */
   feu?: EtatFeu;
-  /** Râtelier à barres et écrin : quantité de chaque sorte. Absent : `plein` les remplit toutes également. */
+  /** Rouet, égouttoir, moule à chandelles : `etape` (0 à 3) et `part` (0 à 1). Râtelier à barres et écrin : quantité de chaque sorte. Absent : `plein` les remplit toutes également. */
   stock?: Readonly<Record<string, number>>;
   /** Réserves (catégorie `reserve`, râtelier, écrin) seulement : part remplie, de 0 (vide) à 1, dessinée par huitièmes. Absent = plein, comme avant. */
   plein?: number;

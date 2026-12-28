@@ -64,6 +64,9 @@ export const TRAVAUX: Readonly<Record<GenreTravail, { nom: string; fait: string;
   tondre: { nom: 'Tondre les moutons', fait: 'tond les moutons', metier: 'eleveur', ensemble: 1, outil: false, utilite: 2 },
   boucherie: { nom: 'Mener chez le boucher', fait: 'mène une bête chez le boucher', metier: 'eleveur', ensemble: 1, outil: false, utilite: 1.9 },
   fumer_champ: { nom: 'Fumer un champ', fait: 'répand du fumier', metier: 'paysan', ensemble: 1, outil: false, utilite: 1.4 },
+  // Les ateliers de l'élevage. Le vrai métier d'`ouvrager` est celui de l'ouvrage (`RECETTES_FOUR`).
+  ouvrager: { nom: 'Tenir un atelier', fait: 'travaille à l’atelier', metier: 'tanneur', ensemble: 1, outil: false, utilite: 1.6 },
+  recolter_ruche: { nom: 'Récolter les ruches', fait: 'récolte une ruche', metier: 'apiculteur', ensemble: 1, outil: false, utilite: 1.7 },
   botteler: { nom: 'Mettre le foin en bottes', fait: 'met le foin en bottes', metier: 'paysan', ensemble: 2, outil: false, utilite: 1.8 },
   apporter_graines: { nom: 'Apporter les graines', fait: 'porte des graines au champ', metier: 'paysan', ensemble: 1, outil: false, utilite: 1.6 },
 };

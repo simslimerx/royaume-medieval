@@ -1,5 +1,6 @@
 import type { Saison } from '../../carte/contrat';
 import type { IdRessource } from '../../donnees/ressources';
+import type { EspeceElevage } from './elevage';
 
 /** Le marchand ambulant, seul acheteur avant les familles et les villes (étape 4). Aucune logique ici. */
 export const MARCHAND = {
@@ -72,8 +73,11 @@ export const COFFRE_ATTENDU: readonly (readonly [IdRessource, readonly (readonly
 ];
 export const ATTENDUES: ReadonlySet<IdRessource> = new Set(COFFRE_ATTENDU.map(([r]) => r));
 
-/** Parmi elles, ce que l'élevage sait donner : elles restent à l'étal jusqu'à la première récolte du joueur (`quittees`, `commerce.ts`). Les ruches y ajouteront la cire. */
-export const PRODUITES_ICI: readonly IdRessource[] = ['plumes', 'laine', 'lait', 'suif'];
+/**
+ * Parmi elles, ce que l'élevage sait donner, et les bêtes qui le donnent : elles quittent l'étal après la première récolte du joueur, TANT QU'IL A ENCORE CES BÊTES (`quittees`,
+ * `commerce.ts`). Qui les perd ou les vend les retrouve au passage suivant. Une poule ne compte pas pour les plumes : il en faut vingt pour un sac.
+ */
+export const PRODUITES_ICI: Readonly<Partial<Record<IdRessource, readonly EspeceElevage[]>>> = { plumes: ['oie'], laine: ['mouton'], lait: ['vache', 'chevre'], suif: ['mouton', 'chevre', 'cochon', 'vache'] };
 
 /** Ranger, vendre et acheter des meubles (`activerMobilier`). */
 export const MOBILIER = {
@@ -83,8 +87,8 @@ export const MOBILIER = {
   encombrement: 0.1,
   /** Ce qui ne se met pas sous un toit : bâti sur place, ou vivant. */
   fixes: ['cuisson'] as readonly string[],
-  /** Il n'en vend pas : c'est de l'étable. L'y mettre changerait ce qu'il apporte dans les pays déjà commencés. */
-  ailleurs: ['ratelier_foin'] as readonly string[],
+  /** Il n'en vend pas : c'est de l'étable et de ses ateliers. L'y mettre changerait ce qu'il apporte dans les pays déjà commencés. */
+  ailleurs: ['ratelier_foin', 'rouet', 'egouttoir', 'moule_chandelles'] as readonly string[],
   vivants: ['chat', 'chien'] as readonly string[],
   /** Part du prix que donne le marchand pour un meuble d'occasion, quand il est parfait. Mal fait, il perd jusqu'à la moitié de cela. */
   occasion: 0.5,

@@ -519,6 +519,20 @@ export const MOBILIER = {
     capacite: { quantite: 12, ressources: ['ble', 'fourrage', 'paille'] },
     notice: 'On y verse le grain et le foin, même de loin : les bêtes de l’enclos s’y servent d’abord.',
   },
+  // ---------------------------------------------------------------- Le tanneur (`src/simulation/fours.ts`)
+  cuve_tanneur: {
+    nom: 'Cuve de tanneur',
+    categorie: 'mobilier',
+    niveau: 2,
+    mode: 'pose',
+    rayon: 1.25,
+    l: 2.7,
+    h: 1.7,
+    hauteur: 0.8,
+    seul: true,
+    modeles: [{ nom: 'Chevalet à droite' }, { nom: 'Chevalet à gauche' }],
+    notice: 'Quatre peaux et un peu d’écorce y trempent quatre jours et deviennent du cuir. À poser à moins de 40 m d’un puits ou d’une rive, et à 12 m des maisons : cela sent fort.',
+  },
   tas_pierres: {
     nom: 'Tas de pierres',
     categorie: 'mobilier',

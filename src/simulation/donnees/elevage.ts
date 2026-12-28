@@ -169,3 +169,21 @@ export const PRE = {
 export const AVANT_HIVER = 24;
 /** Une nouvelle (naissance, renard, vente) se dit pendant tant d'heures. */
 export const NOUVELLE = 24;
+
+/**
+ * Les ruches : une récolte par an, à la fin de l'été, s'il y a des fleurs tout près. Elles sont des objets du dehors que l'on pose depuis longtemps : rien d'autre à bâtir.
+ * `main` : ce qu'en tire un apiculteur ; `sans` : n'importe qui d'autre.
+ */
+export interface FicheRuche { readonly heures: number; readonly main: Contenu; readonly sans: Contenu }
+const PETITE_RUCHE: FicheRuche = { heures: 1, main: { cire: 1, miel: 2 }, sans: { cire: 0.7, miel: 1.5 } };
+export const RUCHES: Readonly<Record<string, FicheRuche>> = { ruche_paille: PETITE_RUCHE, ruche_tronc: PETITE_RUCHE, rucher_planches: { heures: 2, main: { cire: 4, miel: 8 }, sans: { cire: 3, miel: 6 } } };
+export const RUCHER = {
+  /** Elle se récolte de ce jour de l'été à la fin de l'automne. */
+  des: 10,
+  /** Des fleurs à moins de tant de mètres. */
+  fleurs: 30,
+  /** Jours avant qu'une ruche neuve ait de quoi donner. */
+  neuve: 12,
+} as const;
+/** Ce que les abeilles visitent : les plantes fleuries que l'on pose, celles que l'on trace, et les cultures en fleur. */
+export const FLEURS: ReadonlySet<string> = new Set(['marguerites', 'coquelicots', 'massif_fleurs', 'roses', 'lavande', 'tulipes', 'tournesols', 'bac_fleurs', 'bordure_fleurs', 'pommier', 'cerisier']);

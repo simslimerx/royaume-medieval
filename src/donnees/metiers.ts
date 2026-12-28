@@ -71,8 +71,9 @@ const FICHES = {
 
   berger: { nom: 'berger', elle: 'bergère', salaire: 11 },
 
+  fromager: { nom: 'fromager', elle: 'fromagère', salaire: 13 },
+
   // Ceux dont l'ouvrage n'existe pas encore : visibles en grisé, et personne ne se présente.
-  fromager: { nom: 'fromager', salaire: 13, attend: 'le lait' },
   cordonnier: { nom: 'cordonnier', salaire: 16, attend: 'les habits qui s’usent' },
   barbier: { nom: 'barbier', salaire: 15, attend: 'les familles' },
   sage_femme: { nom: 'sage-femme', salaire: 16, attend: 'les naissances' },

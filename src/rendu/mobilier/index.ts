@@ -23,6 +23,7 @@ import { epouvantail } from './epouvantail';
 import { fumoir } from './fumoir';
 import { bancJardin } from './bancs';
 import { mangeoire, poulailler } from './basse-cour';
+import { cuveTanneur } from './tannerie';
 import { type EtatAtelier, basFourneau, fourFondeur, meuleBriques, meuleCharbon, puitsFortune } from './ateliers';
 import { enseigne, horlogePublique, panneau } from './signes';
 import { clotureTressee, fanions, grilleFer, guirlandeLanternes, palissade } from './traces';
@@ -66,6 +67,7 @@ const POSES: Record<Ids<'pose'>, DessinPose> = {
   bucher,
   meule_foin: meuleFoin,
   poulailler,
+  cuve_tanneur: cuveTanneur,
   mangeoire,
   tas_pierres: tasPierres,
   tas_sable: tasSable,

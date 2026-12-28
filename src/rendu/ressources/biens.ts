@@ -31,6 +31,26 @@ const laine: Dessin = (t) => {
   for (const [x, y] of lieux) boucle(t, x!, y!, t.detail ? 0.065 : 0.085, e);
 };
 
+const fil: Dessin = (t) => {
+  // Deux pelotes serrées, l'une devant l'autre ; un brin se déroule.
+  const pelote = (x: number, y: number, r: number, c: string, g: number): void => forme(t, rond(x, y, r, r * 0.97, g, 0.012), c, { rond: 0.5, graine: g }, () => {
+    const brins = t.detail ? 7 : 4;
+    // Trois couches de tours, chacune dans son sens ; la dernière ne couvre que le devant.
+    for (const [a, n, k] of [[0.35 + g, brins, 1], [2.2 + g, brins, 0.75], [1.25 + g, Math.ceil(brins / 2), 0.5]] as const) for (let i = 0; i < n; i++) {
+      const d = ((i + 0.5) / n - 0.5) * 2 * r * k;
+      const [u, w] = [{ x: Math.cos(a), y: Math.sin(a) }, { x: -Math.sin(a), y: Math.cos(a) }];
+      const demi = Math.sqrt(Math.max(0, r * r - d * d));
+      const tour = [-1, -0.5, 0, 0.5, 1].map((s) => { const b = d + (1 - s * s) * r * 0.22; return { x: x + u.x * demi * s + w.x * b, y: y + u.y * demi * s + w.y * b }; });
+      trait(t, tour, alpha(assombrir(c, 0.5), 0.72), t.fin * 1.5);
+      if (t.detail) trait(t, tour.map((p) => ({ x: p.x - 0.01, y: p.y - 0.014 })), alpha(eclaircir(c, 0.6), 0.75), t.fin);
+    }
+  });
+  pelote(0.2, -0.15, 0.215, '#d8bf93', 5);
+  const brin = ligne(-0.02, 0.36, 0.16, 0.41, 0.28, 0.33, 0.4, 0.39, 0.45, 0.28);
+  tige(t, brin, 0.03, '#efe0bf', t.ep * 0.65);
+  pelote(-0.12, 0.1, 0.31, '#efe0bf', 2);
+};
+
 const contourPeau = (k = 1): Vec[] =>
   souple(-0.06, -0.38, 0, -0.43, 0.06, -0.38, 0.13, -0.27, 0.33, -0.36, 0.42, -0.27, 0.26, -0.12, 0.25, 0.08, 0.4, 0.26, 0.35, 0.37, 0.16, 0.26, 0.05, 0.31, 0.02, 0.45, -0.02, 0.45, -0.05, 0.31, -0.16, 0.26, -0.35, 0.37, -0.4, 0.26, -0.25, 0.08, -0.26, -0.12, -0.42, -0.27, -0.33, -0.36, -0.13, -0.27)
     .map((p) => ({ x: p.x * k, y: p.y * k }));
@@ -300,6 +320,6 @@ const cire: Dessin = (t) => {
 };
 
 export const BIENS = {
-  laine, peaux, graines_plants: graines, teinture, plumes,
+  laine, fil, peaux, graines_plants: graines, teinture, plumes,
   outils, tissu, vetements, cuir, tapis, meubles, poterie, bougies, livres, bijoux, suif, cire,
 };

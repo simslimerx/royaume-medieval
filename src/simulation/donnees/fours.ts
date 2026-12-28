@@ -9,7 +9,22 @@ import type { IdRessource } from '../../donnees/ressources';
  * À PART de `TRANSFORMATIONS` (`src/donnees/recettes.ts`), qui ne sert qu'aux PRIX : rien ici n'entre dans un prix.
  */
 
-export type IdAtelier = 'meule_charbon' | 'meule_briques' | 'bas_fourneau' | 'four_fondeur';
+export type IdAtelier = 'meule_charbon' | 'meule_briques' | 'bas_fourneau' | 'four_fondeur' | 'cuve_tanneur' | 'rouet' | 'egouttoir' | 'moule_chandelles';
+/** Les mots d'un atelier sans feu : ce que l'on y fait, et ce que l'on en sort. Absents : ceux d'un four. */
+export interface MotsAtelier {
+  /** Un tour d'ouvrage : « une cuvée ». */
+  tour: string;
+  /** Pendant l'attente : « Dans la cuve ». Absent : tout se fait à la main, d'un trait. */
+  attente?: string;
+  /** Une fois tout apporté : « Tout est là : il reste à mettre les peaux à tremper. » */
+  commencer: string;
+  /** « il reste à sortir les cuirs ». */
+  sortir: string;
+  /** Ce que fait qui y passe pendant l'attente : « remuer les peaux ». */
+  passer?: string;
+  /** Lancé : ce qu'il fera. */
+  lance: string;
+}
 export interface FicheAtelier {
   nom: string;
   /** « ta meule à charbon ». */
@@ -17,13 +32,36 @@ export interface FicheAtelier {
   feminin: boolean;
   /** Mètres à laisser entre lui et un toit : il couve deux jours, et les étincelles volent. */
   loinDesToits: number;
+  /** Pourquoi, quand ce n'est pas le feu. */
+  raisonDesToits?: string;
+  /** Un meuble, à poser dans une pièce couverte. Absent : dehors. */
+  dedans?: true;
+  /** Mètres au plus jusqu'à l'eau (puits ou rive), ou jusqu'à un feu de la maison. */
+  eau?: number;
+  feu?: number;
+  /** Qui a le métier le fait marcher tout seul, sans un ordre, tant qu'il y a de quoi (`SEULS`). */
+  seul?: true;
+  mots?: MotsAtelier;
 }
 export const ATELIERS: Readonly<Record<IdAtelier, FicheAtelier>> = {
   meule_charbon: { nom: 'Meule à charbon', ton: 'ta meule à charbon', feminin: true, loinDesToits: 4 },
   meule_briques: { nom: 'Meule à briques', ton: 'ta meule à briques', feminin: true, loinDesToits: 4 },
   bas_fourneau: { nom: 'Bas fourneau', ton: 'ton bas fourneau', feminin: false, loinDesToits: 0 },
   four_fondeur: { nom: 'Four de fondeur', ton: 'ton four de fondeur', feminin: false, loinDesToits: 0 },
+  // Les ateliers de l'élevage (chapitre 5, lot 3).
+  cuve_tanneur: {
+    nom: 'Cuve de tanneur', ton: 'ta cuve de tanneur', feminin: true, loinDesToits: 12, raisonDesToits: 'à cause de l’odeur', eau: 40, seul: true,
+    mots: { tour: 'une cuvée', attente: 'Dans la cuve', commencer: 'il reste à mettre les peaux à tremper', sortir: 'il reste à sortir les cuirs', passer: 'remuer les peaux', lance: 'il y porte ce qu’il faut, puis il met les peaux à tremper' },
+  },
+  rouet: { nom: 'Rouet', ton: 'ton rouet', feminin: false, loinDesToits: 0, dedans: true, seul: true, mots: { tour: 'un tour', commencer: 'il reste à filer', sortir: 'il reste à ranger le fil', lance: 'il y porte la laine, puis il file' } },
+  egouttoir: {
+    nom: 'Égouttoir à fromage', ton: 'ton égouttoir', feminin: false, loinDesToits: 0, dedans: true, seul: true,
+    mots: { tour: 'un tour', attente: 'Il s’égoutte', commencer: 'il reste à cailler le lait', sortir: 'il reste à démouler les fromages', passer: 'retourner les fromages', lance: 'il y porte le lait, puis il le caille' },
+  },
+  moule_chandelles: { nom: 'Moule à chandelles', ton: 'ton moule à chandelles', feminin: false, loinDesToits: 0, dedans: true, feu: 8, seul: true, mots: { tour: 'un tour', commencer: 'il reste à fondre et à couler', sortir: 'il reste à démouler', lance: 'il y porte ce qu’il faut, puis il coule les chandelles' } },
 };
+/** Ce que l'on n'entame jamais de soi-même, sans un ordre du joueur : de quoi faire encore un lit, un banc ou un canapé (8 toisons au plus), et un feu. */
+export const SEULS: { readonly garde: Quantites; /** Un tour d'avance pour chaque atelier, jamais plus. */ readonly heures: readonly [number, number] } = { garde: { laine: 8, suif: 1, peaux: 2, bois: 12 }, heures: [6, 18] };
 
 /** Ce que chauffe un panier. Celui de la mine vaut deux fois celui de bois, et coûte deux fois plus. Dans l'ordre où on les brûle. */
 export const CHALEUR = { charbon_bois: 1, charbon: 2 } as const satisfies Partial<Record<IdRessource, number>>;
@@ -54,6 +92,10 @@ export interface RecetteFour {
   metierObligatoire?: true;
   /** Part cassée ou mal cuite quand on n'est pas du métier. */
   casse: number;
+  /** Le produit se compte à tant près. Absent : à l'unité. */
+  pas?: number;
+  /** Jamais commencée sans un ordre du joueur. */
+  surOrdre?: true;
 }
 const meule = (r: Omit<RecetteFour, 'cuisson' | 'visites' | 'visite' | 'sortir' | 'casse'>): RecetteFour => ({ ...r, cuisson: 48, visites: 3, visite: 0.5, sortir: 1, casse: 0.2 });
 /** Un jour, et beaucoup de soufflet. Il perd déjà du métal dans les scories : n'importe qui en tire autant, plus lentement. */
@@ -85,6 +127,13 @@ export const RECETTES_FOUR = {
   // Deux fois les recettes des prix, où un charbon de la mine compte pour deux.
   bronze: grand('Bronze', { cuivre: 8, etain: 2 }, 4, 'bronze', 10),
   acier: grand('Acier', { fer: 6 }, 16, 'acier', 6, { cuisson: 24, visites: 2, metiers: ['fondeur', 'forgeron'] }),
+
+  // Chapitre 5. Les heures d'ouvrage en tout : 5 pour les cuirs, 6 pour le fil, 3 pour le fromage, 1,5 pour les chandelles. Les prix ne lisent rien ici.
+  cuir: { atelier: 'cuve_tanneur', nom: 'Cuir', materiaux: { peaux: 4, bois: 2 }, chaleur: 0, ouvrage: 3.5, cuisson: 96, visites: 2, visite: 0.5, sortir: 0.5, produit: { ressource: 'cuir', quantite: 4 }, metiers: ['tanneur'], casse: 0.25 },
+  fil: { atelier: 'rouet', nom: 'Fil de laine', materiaux: { laine: 8 }, chaleur: 0, ouvrage: 6, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'fil', quantite: 10 }, metiers: ['fileuse'], casse: 0.2 },
+  fromage: { atelier: 'egouttoir', nom: 'Fromage', materiaux: { lait: 6 }, chaleur: 0, ouvrage: 2, cuisson: 48, visites: 1, visite: 0.5, sortir: 0.5, produit: { ressource: 'fromage', quantite: 2 }, metiers: ['fromager', 'eleveur'], casse: 0.2, pas: 0.1 },
+  chandelles_suif: { atelier: 'moule_chandelles', nom: 'Chandelles de suif', materiaux: { suif: 4, laine: 1 }, chaleur: 0, ouvrage: 1.5, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'bougies', quantite: 8 }, metiers: ['cirier'], casse: 0.25 },
+  chandelles_cire: { atelier: 'moule_chandelles', nom: 'Bougies de cire', materiaux: { cire: 2, laine: 1 }, chaleur: 0, ouvrage: 1.5, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'bougies', quantite: 8 }, metiers: ['cirier'], casse: 0.25, surOrdre: true },
 } as const satisfies Record<string, RecetteFour>;
 export type IdRecetteFour = keyof typeof RECETTES_FOUR;
 export const IDS_RECETTES_FOUR = Object.keys(RECETTES_FOUR) as readonly IdRecetteFour[];
@@ -127,7 +176,8 @@ export const D_OU_VIENT: Readonly<Partial<Record<IdRessource, string>>> = {
   briques: 'cuis-en dans une meule à briques, avec de l’argile et du bois', tuiles: 'cuis-en dans une meule à briques, avec de l’argile et du bois', chaux: 'cuis du calcaire dans une meule à briques', charbon_bois: 'fais-en dans une meule à charbon, avec du bois',
   calcaire: 'ouvre une carrière dans un massif de calcaire', minerai_fer: 'un mineur en trouve sous la montagne', minerai_cuivre: 'un mineur en trouve plus bas sous la montagne', minerai_etain: 'un mineur en trouve plus bas sous la montagne',
   minerai_plomb: 'un mineur en trouve plus bas sous la montagne', minerai_argent: 'il faut creuser profond sous la montagne', minerai_or: 'il faut creuser très profond sous la montagne',
-  bois_precieux: 'le marchand en apporte une fois par saison', cuir: 'le marchand en apporte une fois par saison',
+  bois_precieux: 'le marchand en apporte une fois par saison', cuir: 'tanne des peaux dans une cuve, ou attends le marchand : il en apporte une fois par saison',
   ...(Object.fromEntries(COFFRE_ATTENDU.map(([r]) => [r, 'le marchand en apporte de temps en temps'])) as Partial<Record<IdRessource, string>>),
+  fil: 'fais filer de la laine au rouet', fromage: 'fais-en avec du lait, à l’égouttoir', bougies: 'coule du suif dans un moule à chandelles', miel: 'les ruches en donnent à la fin de l’été',
   cuivre: 'fonds d’abord du minerai de cuivre', etain: 'fonds d’abord du minerai d’étain', fer: 'fonds d’abord du minerai de fer',
 };
