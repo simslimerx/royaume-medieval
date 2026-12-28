@@ -299,12 +299,12 @@ describe('les minéraux dans la page Réserves', () => {
 });
 
 describe('les métiers', () => {
-  it('tous y sont, une seule fois ; les dix-sept gris avec leur raison', () => {
+  it('tous y sont, une seule fois ; les seize gris avec leur raison', () => {
     const v = S.lireMetiers(ok(S.activerMetiers(village)))!;
     const groupes = rangerMetiers(v.metiers);
     expect(groupes.flatMap((g) => g.metiers.map((m) => m.id)).sort()).toEqual(v.metiers.map((m) => m.id).sort());
     const gris = groupes.find((g) => g.gris)!;
-    expect(gris.metiers).toHaveLength(17);
+    expect(gris.metiers).toHaveLength(16);
     expect(gris.metiers.every((m) => m.grise && m.raison)).toBe(true);
   });
 });
