@@ -308,7 +308,6 @@ Au départ le joueur est seul, sans famille. Il pourra se marier quand d'autres 
 
 ## Prévu, pas encore fait
 
-- **Familles indépendantes** (étape 4) : `statut: 'libre'`, leur vocation, leurs réserves à elles, les offres payées lues au babillard.
 - **Autres lettres** : le messager peut porter d'autres `Lettre.genre` (nouvelles, commandes, impôts du seigneur).
 
 ## Chantiers
@@ -824,7 +823,7 @@ Réglage `simulation.elevage`, posé par `peupler` / `activerElevage`. Tant qu'i
 - **Une partie sans troupeau ne change pas** : `ratelier_foin` est exclu des meubles du marchand (`MOBILIER.ailleurs`), sans quoi ses tirages bougeraient. Le fumier ne se compte que pour les troupeaux.
 - **Aucune bête ne meurt de négligence** : la faim et le froid font tomber `etat`, puis elle ne donne plus rien, puis elle est malade ; bien soignée, elle guérit. Seul le renard prend une volaille mal gardée, annoncé deux jours avant. La clôture ouverte, toutes les bêtes mangent encore à la mangeoire, au tas ou à la meule qui les servaient (`auDela`), et l'on garnit toujours mangeoire et râtelier (`enclosQuiA`).
 - **À l'écran** : `src/jeu/moteur/basse-cour.ts` promène les volailles et les troupeaux ; `troupeau.ts` dit qui est tondu, où chacune se couche à l'étable, et laquelle est en main. Dans `animaux.ts`, les troupeaux ont leurs deux bandes (`BANDES`), dont les cases rétrécissent quand on en voit beaucoup. Ce sont des images : elles ne décident de rien, et on ne les tient que dans les enclos que l'on voit. Le pré se peint par carreaux de 8 m (`src/rendu/elevage/pre.ts`), comme un champ.
-- **Format 6** : `familles`, `lignee`, `chasse`, `meteo` et `Personne.vie` ont déjà leur place dans la sauvegarde. Ce lot les garde tels quels sans les lire : les lots suivants n'auront pas à changer de format.
+- **Format 6** : `lignee`, `chasse`, `meteo` et `Personne.vie` ont déjà leur place dans la sauvegarde. Ce lot les garde tels quels sans les lire : les lots suivants n'auront pas à changer de format.
 - **Ce qui quitte l'étal** (`quittees`, `commerce.ts`) : laine, lait, suif et plumes, dès qu'on en a récolté une unité ET tant qu'on a encore les bêtes qui les donnent (`PRODUITES_ICI`). Vendues ou perdues, la matière revient au passage suivant. Une poule ne compte pas pour les plumes. La cire attend que les ruches en donnent en un an autant que le marchand en apporte à la fois (`cireParAn`, `ruches.ts`).
 
 ## Les ateliers de l'élevage (chapitre 5, lot 3)
@@ -843,6 +842,21 @@ Quatre ateliers, dans les mêmes tables que les fours (`ATELIERS` et `RECETTES_F
 - **`cuisson: 0`** : rien n'attend ; l'ouvrage fini donne aussitôt son produit, sans passer par `cuire` ni `prete`. `pas` : le fromage se compte au dixième.
 - **Les ruches** (`ruches.ts`) : du dixième jour de l'été à la fin de l'automne, une fois l'an, s'il y a des fleurs posées à moins de 30 m et si elles sont là depuis 12 jours. `elevage.ruches` : `{ id, depuis, annee?, fait? }`, absent sans ruche. Travail : `d:elevage/ruche/<objet>`. Lire : `lireRuche(etat, objetId)`. Petite ruche : 1 cire et 2 miels (0,7 et 1,5 sans apiculteur) ; rucher : 4 et 8 (3 et 6).
 - **Dessin** : `src/rendu/mobilier/tannerie.ts` (l'état arrive par `atelier`, comme un four) et `src/rendu/meubles/laine-lait.ts` (`stock.etape` 0 à 3, `stock.part`), posés par `src/jeu/moteur/recolte.ts`.
+
+## Les familles (chapitre 5, partie A, lots A0 à A2)
+
+Réglage `simulation.familles`, posé par `peupler` / `activerFamilles`. À l'adresse : `#eteins=familles`. Fichiers : `familles-etat.ts` (types, relecture), `familles.ts` (règles, commandes, lecture), `familles-plans.ts` (la maison et le jardin d'après la parcelle), `familles-vie.ts` (où est chacun à cet instant), `familles-union.ts` (les deux listes réunies), réglages `donnees/familles.ts`.
+
+- **Une famille est un compte, pas des marcheurs.** Ses membres ne sont PAS dans `sim.personnes`. `tenirFamilles` passe une fois par heure, en dernier, et n'écrit que dans `sim.familles` : jamais `nouvelId`, jamais une tâche, un stock ou un tirage partagé. Tout ce qu'elle est vient de `hacher(graine du pays, rang d'arrivée)`. Un pays où des familles passent sans qu'on leur réponde reste donc, à l'octet près, le même que sans elles. Deux exceptions, voulues : ce qu'elle a bâti arrête les pas, et une vente ou une annonce change `sim.pieces`.
+- **Sa place est une formule.** `journee()` écrit la journée d'un membre (des moments, un trajet entre deux) ; `gensDesFamilles` y lit sa place. Regarder ne change jamais rien. Elle marche à `ALLURE` : un endroit où l'on n'a pas le temps d'aller et de revenir est sauté (`sinon`). Un jour de chantier s'écrit d'après ce qui était fait à l'aube : rien ne change sous leurs pas en cours de journée.
+- **Leurs maisons sont à part.** `etat.maisons` ne contient que celles du joueur. `avecObstacles(etat)` (marche, `grilleDe`) y ajoute leurs murs, SANS porte : les gens du joueur contournent. `avecFamilles(etat, portesTenues(etat))` (dessin, au début de `Moteur.rendre`) y ajoute maisons, meubles, jardins, portes et volets. Rien de bâti : c'est l'état reçu lui-même. `lire` et `parEtat` reviennent toujours au vrai état (`sourceDe`) : une règle ne voit jamais l'état réuni. Leurs identifiants commencent par `famille-` (`estDeFamille`).
+- **Étapes** : `arrive`, `attend` (3 jours), `repart` ; `emmenage`, `bati`, `installee`. `chantier` compte des heures : `debout`, `couverte`, `maison`, puis dix heures par ouvrage du jardin (`jardinFait`). `chemins` : de l'entrée de la parcelle au puits, chez toi, en promenade, recherchés à 3 h.
+- **Lire** : `lireFamilles(etat)` (`familles`, `demande`, `phrase`, `annonces`), `gens(etat)[i].famille`, `trierParcelle(etat, id, parcelle)` à chaque mouvement du doigt, `maisonsVides`, `refusLogement`. Alertes `famille:<id>` (elle attend une réponse), `famille_vient:`, `famille_batie:`, `familles` ; elles portent `familleId`.
+- **Commander** : `refuserFamille`, `installerFamille(etat, id, 'loue' | 'vendue', parcelle)`, `logerFamille(etat, id, maisonId, vendre?)`, `nommerFamille`, `appelerFamille(etat, metier)`.
+- **Une maison du joueur qu'on leur loue** reste dans sa liste et dans son avoir, mais n'offre plus de lit (`maisonsPrises`, lu par `litsBatis`, `couchages`, `lieuDeSommeil`). Vendue, elle sort de l'avoir ; une terre vendue aussi, à proportion. La terre vendue reste dans `carte.possede` : personne d'autre n'y bâtit.
+- **Chez elles, le joueur ne bâtit pas** : `empieteChezEux(avant, apres)` rend la phrase du refus ; `Partie.permis` l'appelle avant chaque pas d'annulation, et `session.annuler` après. Les cases d'un champ, d'un pré ou d'un canal passent par `chezUneFamille`.
+- **Dessin** : bornes, cordeau, toile et fanion dans `src/rendu/familles`, posés par `Vie.lireFamilles` ; la charrette par `figuresCharretteFamille`. L'âge `adolescent` est nouveau dans `src/rendu/personnages`.
+- **Pas encore** (lots suivants) : ce qu'elles gagnent, mangent et paient, le bonheur, le départ (`laissees` a déjà sa place : un an de rachat à moitié prix, puis une autre famille), les impôts, l'argent qui circule, les maisons qui changent, les nourrissons.
 
 ## Aller vite : ce que la simulation retient
 
