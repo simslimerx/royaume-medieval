@@ -10,7 +10,7 @@ import type { PortailPlace } from '../../modele/portails';
 import { espaceDe, estHalle } from '../../modele/halles';
 import { type PlanMaison, contoursExterieurs, estEnMurs, placerOuvertures, segmentsMur } from '../../modele/plan';
 import { contourSalle } from '../../modele/segments-graphe';
-import { type Gens, attelage, gens, lapinsPris, lignesTendues, traces } from '../../simulation';
+import { avecFamilles, charrettesDesFamilles, portesTenues, type Gens, attelage, gens, lapinsPris, lignesTendues, traces } from '../../simulation';
 import type { Couche, Env, Lumiere, Vec } from '../../rendu/contrat';
 import { texteLibreDe } from '../../donnees/mobilier';
 import { ancreTexteTrace } from '../../rendu/mobilier';
@@ -33,7 +33,7 @@ import { BasseCour } from './basse-cour';
 import { graineTexte } from '../../rendu/alea';
 import { PILLEURS, dessinerPilleur } from '../../rendu/nature/animaux';
 import { positionPilleur } from '../../rendu/chantiers';
-import { figuresAttelage, lancer } from './attelages';
+import { figuresAttelage, figuresCharretteFamille, lancer } from './attelages';
 import { aneDeCaravane, boiteChariot } from './caravane-dessin';
 import { coucher } from './dormeurs';
 import { type Halte, aneDuMarchand, poseHalte } from './halte';
@@ -637,7 +637,7 @@ export class MoteurGl implements MoteurJeu {
     const carte = carteDe(etat);
     if (!carte) return null;
     if (this.mini?.carte !== carte || this.mini.cote !== cote) this.mini = new MiniCarte(carte, cote);
-    return this.mini.lire(etat, climatPour(joursDe(etat)));
+    return this.mini.lire(avecFamilles(etat), climatPour(joursDe(etat)));
   }
 
   detruire(): void {
@@ -650,8 +650,12 @@ export class MoteurGl implements MoteurJeu {
     this.gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 
-  rendre(etat: EtatJeu, camera: Camera, affichage: Affichage, tempsS: number): void {
+  rendre(recu: EtatJeu, camera: Camera, voulu: Affichage, tempsS: number): void {
     if (this.detruit || this.perdu) return;
+    // Ce que les familles ont bâti se dessine avec le reste ; les règles, elles, ne lisent que l'état reçu (`familles-union.ts`).
+    const tenus = portesTenues(recu);
+    const etat = avecFamilles(recu, tenus);
+    const affichage = voulu.apercu ? { ...voulu, apercu: avecFamilles(voulu.apercu, tenus) } : voulu;
     const t = performance.now();
     const ecart = this.chrono.debut(heureImage());
     const vu = affichage.apercu ?? etat;
@@ -3146,12 +3150,13 @@ export class MoteurGl implements MoteurJeu {
     if ((train !== null) !== this.betes) [this.betes, this.aRefaire] = [train !== null, true];
     const caravane = etat.simulation.caravane;
     this.graineChariot = (caravane && etat.exterieurs.find((e) => e.id === caravane.objetId)?.graine) ?? this.graineChariot;
-    const figures = [...(train ? figuresAttelage(train, this.graineChariot, tempsS, monde.dominante, this.cachesPres(etat, train.betes)) : []), ...this.vie.appuis, ...fils].filter((q) => estDecouvert(etat, q.x, q.y) && (!this.fouille.allumee || !this.fouille.cache(q, vu)));
+    const figures = [...(train ? figuresAttelage(train, this.graineChariot, tempsS, monde.dominante, this.cachesPres(etat, train.betes)) : []), ...this.vie.appuis, ...fils, ...charrettesDesFamilles(etat).flatMap((c) => figuresCharretteFamille(c, tempsS, monde.dominante))].filter((q) => estDecouvert(etat, q.x, q.y) && (!this.fouille.allumee || !this.fouille.cache(q, vu)));
     this.foule ??= new Foule(this.outils);
     const avant = this.foule.tenus;
     const zone = zoneVisible(camera, this.largeur, this.hauteur);
     this.foule.suivre(monde.loin >= 1 ? [] : this.passants, zone, camera.echelle, this.ratio, tempsS, this.etageMontre < -1 ? 0 : envDuJeu(etat.horloge.heure).nuit, monde.dominante.climat.neige, this.changement?.soleil ?? this.soleil,
-      (g) => (g.lieu !== 'dehors' && g.maisonId !== undefined && (this.toits.get(g.maisonId)?.t ?? 1) >= 0.997) || ((g.lieu === 'dehors' || this.etageMontre < 0) && this.fouille.cache(g, vu)),
+      // Sous leur toile, on ne les voit pas.
+      (g) => !!g.abri?.startsWith('famille-') || (g.lieu !== 'dehors' && g.maisonId !== undefined && (this.toits.get(g.maisonId)?.t ?? 1) >= 0.997) || ((g.lieu === 'dehors' || this.etageMontre < 0) && this.fouille.cache(g, vu)),
       (g) => Math.max(monde.foret.couverture(g.x, g.y), this.sousFeuillage(g)), (g) => this.ombrageDe(g),
       monde.loin >= 1 ? [] : figures, figures.length ? envDuJeu(12, { climat: monde.dominante.climat }) : null);
     // Caché par un toit fermé, le joueur y laisse un fanion : on sait dans quelle maison il est, pas où.

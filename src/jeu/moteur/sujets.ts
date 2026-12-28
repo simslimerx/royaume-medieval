@@ -27,8 +27,8 @@ export const FERME: Etats[string] = { ouverture: 0, barree: false };
 /** Ce que laisse le travail (voir `recolte.ts`). `part` et `fin` : avancement, par crans (tas : quantité ; terre nue : ce qui en reste, et `echelle` son rayon ; à ramasser : nombre de pièces ; éboulis : reprise par l'herbe, et 1 pour son seul nuage) ; `vers` : où l'arbre tombe. */
 export interface SujetRecolte {
   genre: 'recolte';
-  quoi: 'entame' | 'couche' | 'souche' | 'rocher' | 'tas' | 'baluchon' | 'terre' | 'branches' | 'pierres' | 'baies' | 'hutte' | 'etabli' | 'caravane' | 'pieces' | 'halte' | 'collet' | 'eboulis';
-  /** Essence, rocher ou ressource ; chargement de la caravane. */
+  quoi: 'entame' | 'couche' | 'souche' | 'rocher' | 'tas' | 'baluchon' | 'terre' | 'branches' | 'pierres' | 'baies' | 'hutte' | 'etabli' | 'caravane' | 'pieces' | 'halte' | 'collet' | 'eboulis' | 'borne' | 'cordeau' | 'toile' | 'fanion';
+  /** Essence, rocher ou ressource ; chargement de la caravane ; couleur d'une famille ; « 12x10 », mesure d'une parcelle. */
   type: string;
   modele: number;
   graine: number;

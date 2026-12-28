@@ -1,4 +1,4 @@
-import type { VueAttelage, VueBete } from '../../simulation';
+import type { VueAttelage, VueBete, VueCharretteFamille } from '../../simulation';
 import { CHARIOT } from '../../simulation/donnees/attelage';
 import { graineTexte } from '../../rendu/alea';
 import type { ObjetScene, Vec } from '../../rendu/contrat';
@@ -154,6 +154,23 @@ export function figuresAttelage(a: VueAttelage, graine: number, temps: number, e
     ...(a.araire ? [araire(a.araire, graine, saison)] : []),
     ...a.betes.filter((b) => b.dessin !== 'attele').flatMap((b) => bete(b, temps, saison, genes)),
     ...charrettes(true),
+  ];
+}
+
+/** La charrette d'une famille : le père est entre les brancards, il n'y a pas de bête. À l'arrêt, elle pose ses brancards à terre. */
+export function figuresCharretteFamille(c: VueCharretteFamille, temps: number, etape: Etape): Figure[] {
+  const graine = graineTexte(c.id) % 97;
+  const charge = [{ ressource: 'planches', quantite: 14 }, { ressource: 'paille', quantite: 12 }, { ressource: 'tissu', quantite: 8 }, { ressource: 'meubles', quantite: 4 }];
+  const vue = { ...c, bete: null, braquage: 0, charge, plein: 40, part: 0.95 };
+  if (!c.roule) return charrette(vue, graine, temps, etape.cle);
+  const milieu = { x: -0.25, y: 0 };
+  const roues = Math.floor(c.chemin / (CLOU / CRANS_ROUE)) % CRANS_ROUE;
+  const e = EMPRISE_BRANCARDS.ane;
+  const m = (e.x0 + e.x1) / 2;
+  return [
+    { id: `brancards/${c.id}`, ...dans({ ...dans(c, PIVOT), angle: c.angle }, { x: m, y: 0 }), angle: c.angle, demi: (e.x1 - e.x0) / 2 + 0.08, cases: 1, hauts: jusqua(e.hauteur), cle: `brancards|${graine}|ane|${etape.cle}`, peindre: peindre(() => creerBrancards(graine, 'ane'), m) },
+    { id: `chariot/${c.id}`, ...dans(c, milieu), angle: c.angle, demi: 2.25, hauts: HAUTS.chariot, cle: `chariot|${graine}||${cleCharrette(charge, 40)}|${etape.cle}`, peindre: peindre(() => creerChariot(graine, { charge, plein: 40, atterre: false }), milieu.x) },
+    { id: `roues/${c.id}`, x: c.x, y: c.y, angle: c.angle, demi: 1.72, hauts: HAUTS.ras, cle: `roues|${roues}`, peindre: (ctx) => dessinerRoues(ctx, ((roues + 0.5) / CRANS_ROUE) * CLOU) },
   ];
 }
 

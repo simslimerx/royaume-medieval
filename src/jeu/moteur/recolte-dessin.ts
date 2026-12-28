@@ -5,6 +5,7 @@ import type { Boite } from '../../rendu/formes';
 import { RAMASSAGE } from '../../simulation/donnees/travaux';
 import { creerArbreCouche, creerArbreEntame, creerBaiesDeBuisson, creerBaluchon, creerBranchesAuSol, creerCollet, creerEtabli, creerHalteMarchand, creerHutte, creerPierresAuSol, creerRocherExploite, creerSouche, creerTasAuSol, creerTerreNue, ETATS_COLLET } from '../../rendu/chantiers';
 import { essenceDe } from '../../rendu/chantiers/abattage';
+import { creerBorne, creerCordeau, creerFanion, creerToile } from '../../rendu/familles';
 import { placer } from '../../rendu/volume';
 import { boiteChariot, objetsCaravane, piecesATerre } from './caravane-dessin';
 import { dessinerEntreeEffondree } from '../../rendu/terrain';
@@ -43,9 +44,15 @@ export function boiteRecolte(s: SujetRecolte): Boite {
     case 'eboulis': return carre(3.4 + 0.5 * k);
     case 'branches': return carre(couronneDe(s.type) * 1.2 + 0.6);
     case 'pierres': return carre(rocherDe(s).rayon * 1.12 + 0.65);
+    case 'borne': return carre(0.75);
+    case 'toile': return carre(2.5);
+    case 'fanion': return carre(1.95);
+    case 'cordeau': { const [l, h] = mesure(s.type); return { x0: -l / 2 - 0.3, y0: -h / 2 - 0.3, x1: l / 2 + 0.3, y1: h / 2 + 0.3 }; }
     case 'baies': return carre(couronneDe(s.type) * 0.62 + 0.25);
   }
 }
+/** « 12x10 » : la mesure d'une parcelle. */
+const mesure = (type: string): [number, number] => { const [l, h] = type.split('x').map(Number); return [l || 1, h || 1]; };
 const couronneDe = (type: string): number => {
   const f = ficheExterieur(type);
   return f?.mode === 'pose' ? f.rayon : 2;
@@ -81,6 +88,11 @@ export function objetsRecolte(s: SujetRecolte): ObjetScene[] {
     // Les ânes, qui bougent, sont peints à part (`aneDeCaravane`, `aneDuMarchand`).
     // `part` 1 : pas la place pour sa charrette, rien que la toile et les marchandises.
     case 'halte': return creerHalteMarchand(s.graine).slice(0, s.part ? 1 : 2);
+    // Une famille : ses bornes, son cordeau, sa toile, son fanion.
+    case 'borne': return creerBorne(s.graine, s.type);
+    case 'cordeau': return creerCordeau(...mesure(s.type));
+    case 'toile': return poser(creerToile(s.graine), s.angle);
+    case 'fanion': return creerFanion(s.type, s.graine);
     case 'collet': return creerCollet(s.graine, { etat: ETATS_COLLET[s.modele], ...(s.type && { espece: s.type as 'lapin' }) });
     // `fin` : rien que le nuage, qui bouge ; les pierres sont une autre image, qui ne bouge pas. Reprise par l'herbe, il n'en reste rien à voir.
     case 'eboulis': return [{
