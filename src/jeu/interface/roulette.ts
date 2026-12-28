@@ -2,6 +2,7 @@ import type { Vec } from '../../rendu/contrat';
 import type { IdRessource } from '../../donnees/ressources';
 import { type LigneFiche, PAUSE } from './fiches';
 import type { NomIcone } from './icones';
+import { insecables } from './mode';
 import type { GesteOutil } from './outils/types';
 import type { Session } from './session';
 
@@ -137,6 +138,8 @@ export class Roulette {
   titre = '';
   /** Sous le titre : où en est la chose, ou ce qui presse. */
   sous = '';
+  /** Lignes que prend `sous` : plusieurs seulement pour une fiche qui a son `resume`. */
+  plis = 0;
   /** Ligne visée ; -1 : aucune. */
   index = 0;
   /** Ce qui est passé au-dessus, dans un menu trop long (px). */
@@ -194,8 +197,8 @@ export class Roulette {
     // « En chantier » se voit à son avancement ; un titre court se lit en entier.
     this.titre = f.avance ? f.titre.replace(/ en chantier$/, '') : f.titre;
     // Pour quelqu'un, ce qu'il fait ; pour une chose, où elle en est, en un nombre : le reste se lit dans « Détails ».
-    this.sous = f.details !== undefined && f.infos?.[0] ? f.infos.map((i) => [i.texte, i.etat].filter(Boolean).join(' : ')).join(' · ').replace(/^(?:Paysan|Paysanne)\. /, '') : f.note && f.note !== PAUSE ? f.note : '';
-    this.marque = f.note === PAUSE ? 'En pause' : f.avance ? avancer(f.avance) : '';
+    this.sous = f.resume ?? (f.details !== undefined && f.infos?.[0] ? f.infos.map((i) => [i.texte, i.etat].filter(Boolean).join(' : ')).join(' · ').replace(/^(?:Paysan|Paysanne)\. /, '') : f.note && f.note !== PAUSE ? f.note : '');
+    this.marque = f.resume !== undefined ? '' : f.note === PAUSE ? 'En pause' : f.avance ? avancer(f.avance) : '';
     const crans = f.lignes.map(({ id, nom, court, detail, sorte, bouton, donne, avancement, culture, saisons, petit, choisie, pale, vers, dessin, muet, feminin }): Cran => {
       const arret = sorte === 'demandee' && bouton === 'Arrêter';
       const geste = GESTES[id];
@@ -206,16 +209,30 @@ export class Roulette {
         note: arret ? (avancement === undefined ? '' : `${Math.floor(avancement * 100 + 1e-6)} %`) : sorte === 'refusee' ? (court ?? dirRefus(detail)) : (court ?? ''),
       };
     });
+    // Plusieurs choses en cours : chacune dit ce que l'on arrête.
+    const arrets = crans.filter((c) => c.bref === 'Arrêter');
+    if (arrets.length > 1) for (const c of arrets) c.bref = c.nom;
     this.crans_ = [...crans.filter((c) => c.ou === 'ligne'), ...crans.filter((c) => c.ou === 'geste'), ...(this.modifiable ? [MODIFIER] : []), ...(lire ? [DETAILS] : []), ...(this.s.recolte.peutReculer ? [RETOUR] : []), ANNULER];
     // Pas la place au bout du titre : cela passe dessous, plutôt que de couper le nom.
     const serre = this.mesurer(this.titre) * 1.14 + ENTRE + this.mesurer(this.marque, true) + 14 + this.crans_.filter((c) => c.ou === 'titre').length * BOUTON_TITRE > LARGEUR.max;
     if (serre && this.marque && !this.sous) [this.sous, this.marque] = [this.marque, ''];
+    this.plis = f.resume === undefined ? Number(!!this.sous) : this.plier(this.sous, LARGEUR.max - 14 - this.crans_.filter((c) => c.ou === 'titre').length * BOUTON_TITRE);
     // La même ligne reste visée quand la liste change.
     const i = this.crans_.findIndex((c) => c.id === garde);
     if (this.ancre && garde && i >= 0) this.index = i;
     this.index = Math.min(this.index, this.crans_.length - 1);
     this.version++;
     return true;
+  }
+  /** Combien de lignes prend ce texte dans cette largeur, sans couper un mot. */
+  private plier(texte: string, large: number): number {
+    let [n, ligne] = [0, ''];
+    for (const mot of insecables(texte).split(' ').filter(Boolean)) {
+      const plus = ligne ? `${ligne} ${mot}` : mot;
+      if (n && this.mesurer(plus, true) <= large) ligne = plus;
+      else [n, ligne] = [n + 1, mot];
+    }
+    return n;
   }
   /** À côté du doigt s'il y a la place, sinon au-dessus ; jamais dessous lui, jamais hors de la partie libre de l'écran. */
   private placer(): void {
@@ -225,7 +242,7 @@ export class Roulette {
     const [lignes_, gestes_, titre_] = (['ligne', 'geste', 'titre'] as const).map((ou) => this.crans_.filter((c) => c.ou === ou)) as [Cran[], Cran[], Cran[]];
     const voulue = Math.max(this.sous ? this.mesurer(this.sous, true) + 16 + titre_.length * BOUTON_TITRE : 0, this.mesurer(this.titre) * 1.14 + (this.marque ? this.mesurer(this.marque, true) + ENTRE : 0) + 14 + titre_.length * BOUTON_TITRE, gestes_.length * 58, ...lignes_.map((c) => Math.max(this.mesurer(c.bref), c.petit ? this.mesurer(c.petit, true) : 0) + AUTOUR + (c.saisons ? 62 : 0) + (c.culture || c.dessin ? 8 : 0) + (c.vers ? 10 : 0) + (c.note ? ENTRE + this.mesurer(c.note, true) : 0)));
     const l = Math.min(Math.ceil(borner(voulue, LARGEUR.min, LARGEUR.max)), z.x1 - z.x0 - 12);
-    const tete = TETE.titre + (this.sous ? TETE.sous : 0);
+    const tete = TETE.titre + this.plis * TETE.sous;
     const gestes = gestes_.length ? GESTE : 0;
     const haute = (n: number): number => tete + n * LIGNE + gestes + 2;
     const tenir = (libre: number): number => Math.max(Math.min(1, lignes_.length), Math.min(lignes_.length, LIGNES_MAX, Math.floor((libre - tete - gestes - 2) / LIGNE)));
@@ -370,10 +387,10 @@ export class Roulette {
     this.attente = RELIRE;
     const avant = JSON.stringify([this.crans_, this.titre, this.sous, this.marque]);
     const { version } = this;
-    const [n, avecSous] = [this.crans_.length, !!this.sous];
+    const [n, plis] = [this.crans_.length, this.plis];
     if (!this.lire()) return this.fermer();
     if (JSON.stringify([this.crans_, this.titre, this.sous, this.marque]) === avant) this.version = version;
     // Une ligne de plus ou de moins : jamais de vide, ni de ligne coupée. Sous un doigt posé, rien ne bouge.
-    else if (!this.tenue && (n !== this.crans_.length || avecSous !== !!this.sous)) this.placer();
+    else if (!this.tenue && (n !== this.crans_.length || plis !== this.plis)) this.placer();
   }
 }

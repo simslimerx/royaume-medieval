@@ -12,7 +12,7 @@ import { type Offre, nomCulture, offresVivres } from './vivres';
 import type { Travail } from './outils/pinceau';
 import { beteSous, demandePointee, ouEstBete } from './betes';
 import { creuxSous } from './creux';
-import { preSous } from './elevage';
+import { preSous, vueEnclos } from './elevage';
 import { SEUIL_GLISSER } from './gestes';
 import { creuseeSous, creusementSous } from './mine';
 import { offreReparer } from './entretien';
@@ -340,7 +340,7 @@ export class Recolte {
   private poulaillers(c: CibleAgir): string[] {
     const { exterieurs } = this.etat;
     if ('exterieurId' in c) return exterieurs.some((e) => e.id === c.exterieurId && e.type === 'poulailler') ? [c.exterieurId] : [];
-    return 'enclosId' in c ? exterieurs.filter((e) => e.type === 'poulailler' && enclosA(this.etat, e) === c.enclosId).map((e) => e.id).concat([...new Set(etablesDe(this.etat, c.enclosId).map((x) => x.maisonId))]) : [];
+    return 'enclosId' in c ? [...(vueEnclos(this.etat, c.enclosId)?.poulaillers ?? [])].concat([...new Set(etablesDe(this.etat, c.enclosId).map((x) => x.maisonId))]) : [];
   }
   /** Un petit menu qui n'est pas né d'un toucher sur la carte : au milieu, en bas. */
   ouvrirMenu(c: CibleAgir): void {

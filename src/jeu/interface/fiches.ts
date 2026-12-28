@@ -98,6 +98,8 @@ export interface Fiche {
   infos?: InfoFiche[];
   lignes: LigneFiche[];
   note?: string;
+  /** Sous le titre du petit menu, sur autant de lignes qu'il faut : l'essentiel, quand les infos sont trop longues pour y tenir. Le reste se lit dans « Détails ». */
+  resume?: string;
   /** On y choisit plus qu'on n'y ordonne : « En pause » n'y prend pas la place du titre. */
   sansPause?: true;
   /** Où mène « Détails » : une page du Royaume plutôt que la fiche du bas ; null : rien de plus à lire. */
@@ -235,7 +237,7 @@ function ficheChantier(etat: EtatJeu, c: VueChantier, nom: string, { ici, ouvert
 /** Une maison finie : son toit, et y aller. */
 function ficheMaison(etat: EtatJeu, id: string, { ici, ouvert }: Touche): Fiche {
   const etable = infosEtable(etat, id);
-  return { titre: etable?.titre ?? 'Maison', details: null, ...(etable && { infos: etable.infos }), lignes: [...lignesToit(etat, id), ...(etable?.lignes ?? []), TOIT(ouvert), ...(ici ? [{ id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee' as const, ordre: (e: EtatJeu) => allerA(e, ici) }] : [])] };
+  return { titre: etable?.titre ?? 'Maison', details: null, ...(etable && { infos: etable.infos, resume: etable.infos.map((i) => i.texte).join(' ') }), lignes: [...lignesToit(etat, id), ...(etable?.lignes ?? []), TOIT(ouvert), ...(ici ? [{ id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee' as const, ordre: (e: EtatJeu) => allerA(e, ici) }] : [])] };
 }
 
 // ───────────────────────────── Un champ ─────────────────────────────

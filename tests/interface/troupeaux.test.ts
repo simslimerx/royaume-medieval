@@ -66,7 +66,7 @@ describe('les petits menus', () => {
     expect(l.map((x) => [x.nom, x.icone])).toEqual([['2 vaches', 'sabot'], ['30 moutons', 'sabot']]);
     expect(l[0]!.phrase).toMatch(/2 seaux de lait par jour\. Foin pour l’hiver : 0 sur 236\./);
     expect(l[1]!.refus).toBe('8 sans place à l’étable.');
-    expect(basseCour(avec([troupe('vache', 1, { malade: 3, etat: 0.2 })]))[0]!.refus).toBe('Malades : elles ne donnent plus rien.');
+    expect(basseCour(avec([troupe('vache', 1, { malade: 3, etat: 0.2 })]))[0]!.refus).toBe('Malade : elle ne donne plus rien.');
   });
 });
 

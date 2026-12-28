@@ -84,6 +84,7 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
       const { place, crans, index } = r;
       titre.textContent = r.titre;
       sous.textContent = insecables(r.sous);
+      sous.className = r.plis > 1 ? 'plie' : '';
       marque.textContent = r.marque;
       fenetre.style.height = `${place.lignes * LIGNE}px`;
       gestes.hidden = !place.gestes;

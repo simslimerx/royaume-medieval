@@ -128,6 +128,7 @@
 .tete-crans > p > :is(b, span) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .tete-crans b { font: 700 14.5px/18px var(--serif); color: var(--titre); }
 .tete-crans > p > span { font-size: 11px; line-height: 13px; color: var(--encre-douce); }
+.tete-crans > p > span.plie { white-space: normal; }
 .tete-crans > p > span:empty, .marque-crans:empty { display: none; }
 .marque-crans { flex: none; padding-left: 8px; font-size: 11px; font-weight: 600; color: var(--encre-douce); }
 .boutons-crans { flex: none; display: flex; }
