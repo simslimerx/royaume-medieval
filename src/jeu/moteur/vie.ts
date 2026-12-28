@@ -1,5 +1,7 @@
-import { aReparer, appuisDuChantier, besoinsActifs, champs, chantiers, collets, degats, etatCloture, etatToit, feuDeToit, etapeMaison, feuilles, feux, lireFours, pillages, recolteActive } from '../../simulation';
+import { lireElevage, aReparer, appuisDuChantier, besoinsActifs, champs, chantiers, collets, degats, etatCloture, etatToit, feuDeToit, etapeMaison, feuilles, feux, lireFours, pillages, recolteActive } from '../../simulation';
 import { type AvancementMaison, COTE_CARREAU, ETATS_COLLET, type FeuilletAffiche, carreauxDuChamp, etatDuChamp, paliersDeTas, quantiteDuPalier } from '../../rendu/chantiers';
+import { carreauxDuPre } from '../../rendu/elevage/pre';
+import { climatDe } from '../../modele';
 import { cleDuToit } from '../../rendu/maison';
 import { parIdentifiant } from '../../modele/index-spatial';
 import { palierUsure } from '../../rendu/exterieur';
@@ -11,7 +13,7 @@ import type { EtatJeu } from '../contrat';
 import { ombresDesAppuis } from './appuis';
 import type { Figure } from './foule';
 import { type ChargeVue, chargeDe } from './caravane';
-import { type DessinChantier, type Ouvrage, type Pose, type ToitUse, type TraceAbimee, poseCarreau, posePieces, cleOuvrage, poseRecolte } from './sujets';
+import { type DessinChantier, type Ouvrage, type Pose, type ToitUse, type TraceAbimee, poseCarreau, posePre, posePieces, cleOuvrage, poseRecolte } from './sujets';
 
 /**
  * Ce que la simulation bâtit, cultive et chauffe : maisons, meubles et objets en chantier, feux, champs, oiseaux pillards. Lu
@@ -25,7 +27,7 @@ const USURES = [0, 0.4, 0.6, 0.9] as const;
 /** Jours pendant lesquels la partie refaite d'un toit tranche encore sur le reste, puis s'y fond. */
 const FONDRE = 4;
 /** Entre deux lectures (ms). */
-const CADENCE = { chantiers: 400, champs: 300 } as const;
+const CADENCE = { chantiers: 400, champs: 300, pres: 600 } as const;
 
 /** Un cran commencé se voit déjà, un cran qui n'est pas fini n'a pas l'air de l'être. */
 export const cranDe = (v: number, n = CRANS): number => (v <= 0.0005 ? 0 : v >= 0.9995 ? 1 : Math.max(1, Math.min(n - 1, Math.round(v * n))) / n);
@@ -106,12 +108,15 @@ export class Vie {
   /** L'ombre des échelles des maisons qu'on bâtit. */
   appuis: readonly Figure[] = [];
   carreaux: readonly Placee[] = [];
+  /** Les prés à foin, par carreaux aussi. */
+  pres: readonly Placee[] = [];
+  private posesPres = new Map<string, Placee>();
   bandes: Bande[] = [];
 
   /** Toits qu'on a vu abîmés, puis refaits : la simulation, elle, a déjà oublié. */
   private readonly refaits = new Map<string, { toit: ToitUse; jour: number }>();
-  private luA = { chantiers: -Infinity, champs: -Infinity };
-  private lu: { simulation: unknown; exterieurs: unknown; parcelles: unknown; saison: string } = { simulation: null, exterieurs: null, parcelles: null, saison: '' };
+  private luA = { chantiers: -Infinity, champs: -Infinity, pres: -Infinity };
+  private lu: { simulation: unknown; exterieurs: unknown; parcelles: unknown; pres: unknown; saison: string } = { simulation: null, exterieurs: null, parcelles: null, pres: undefined, saison: '' };
   private places = new Map<string, { cle: string; zone: Boite }>();
   private posesCarreaux = new Map<string, Placee>();
 
@@ -120,7 +125,7 @@ export class Vie {
     const { simulation: sim } = etat;
     if (!sim || !etat.carte || !recolteActive(etat)) {
       if (!this.places.size) return [];
-      Object.assign(this, { maisons: new Map(), ouvrages: new Map(), appuis: [], objets: new Map(), abords: [], eteints: new Map(), cleEteints: '', feuilles: new Map(), toits: new Map(), clotures: new Map(), couches: new Set(), feu: null, caravane: null, carreaux: [], bandes: [] });
+      Object.assign(this, { maisons: new Map(), ouvrages: new Map(), appuis: [], objets: new Map(), abords: [], eteints: new Map(), cleEteints: '', feuilles: new Map(), toits: new Map(), clotures: new Map(), couches: new Set(), feu: null, caravane: null, carreaux: [], pres: [], bandes: [] });
       return this.changer(new Map());
     }
     const zones: Boite[] = [];
@@ -132,7 +137,7 @@ export class Vie {
       this.lu.exterieurs = etat.exterieurs;
       this.luA.chantiers = t;
       relu = true;
-      for (const id of nouvelles.keys()) if (!id.startsWith('c:')) nouvelles.delete(id);
+      for (const id of nouvelles.keys()) if (!id.startsWith('c:') && !id.startsWith('y:')) nouvelles.delete(id);
       this.lireChantiers(etat, nouvelles);
       this.lirePillages(etat, temps);
     }
@@ -142,6 +147,14 @@ export class Vie {
       relu = true;
       for (const id of nouvelles.keys()) if (id.startsWith('c:')) nouvelles.delete(id);
       this.lireChamps(etat, nouvelles);
+    }
+    // À chaque heure de jeu, et case après case pendant qu'on y travaille.
+    if ((sim.elevage?.pres !== this.lu.pres || this.pres.length > 0) && t - this.luA.pres >= CADENCE.pres) {
+      this.lu.pres = sim.elevage?.pres;
+      this.luA.pres = t;
+      relu = true;
+      for (const id of nouvelles.keys()) if (id.startsWith('y:')) nouvelles.delete(id);
+      this.lirePres(etat, nouvelles);
     }
     if (relu) zones.push(...this.changer(nouvelles));
     return zones;
@@ -285,6 +298,23 @@ export class Vie {
     }
     this.posesCarreaux = poses;
     this.carreaux = [...poses.values()];
+  }
+
+  private lirePres(etat: EtatJeu, places: Map<string, { cle: string; zone: Boite }>): void {
+    const poses = new Map<string, Placee>();
+    // La neige couvre tout : le pré n'est plus que de la neige.
+    const l = climatDe(etat).neige > 0.45 ? [] : (lireElevage(etat)?.pres ?? []);
+    for (const p of l) {
+      const phase = p.phase === 'seche' || p.phase === 'sec' ? p.phase : 'pousse';
+      for (const q of carreauxDuPre(p.cases, phase, phase === 'pousse' ? p.herbe : p.avancement, phase === 'seche' || p.phase === 'pousse' ? 0 : p.avancement)) {
+        const id = `y:${p.id}/${q.nom}`;
+        const avant = this.posesPres.get(id);
+        poses.set(id, avant && avant.pose.cle === q.cle ? avant : { place: q.boite, pose: posePre(id, q.cle, q.sujet, q.boite) });
+        places.set(id, { cle: q.cle, zone: q.boite });
+      }
+    }
+    this.posesPres = poses;
+    this.pres = [...poses.values()];
   }
 
   private lirePillages(etat: EtatJeu, temps: number): void {

@@ -34,6 +34,7 @@ import { objetsCaravane } from './caravane-dessin';
 import { coucher, peindreDormeur } from './dormeurs';
 import { graineHalte } from './halte';
 import { Vie, toitFini } from './vie';
+import { creerPre } from '../../rendu/elevage/pre';
 import { creerBornage, creerCarreau, creerHalteMarchand, creerHutte, creerMaisonEnChantier } from '../../rendu/chantiers';
 import { angleDe, poseEboulis, poseSauvage, posesTraces } from './sujets';
 
@@ -111,6 +112,7 @@ export function sceneReference(etat: EtatJeu, opaciteToit: (maisonId: string) =>
     if (sujet.genre !== 'carreau' || (morceau && !seTouchent(place, morceau.zone))) continue;
     objets.push(...creerCarreau(sujet.carreau), ...(sujet.bornage ? creerBornage(sujet.bornage, sujet.carreau.graine) : []));
   }
+  for (const { pose: { sujet }, place } of vie.pres) if (sujet.genre === 'pre' && (!morceau || seTouchent(place, morceau.zone))) objets.push(...creerPre(sujet.pre));
   for (const { pose, etage: n } of travail.liste) {
     if (loin(pose.x, pose.y, 10) || (fouille.allumee && fouille.absente({ x: pose.x, y: pose.y, ...(n !== undefined && { etage: n }) }))) continue;
     if (pose.sujet.genre === 'recolte') objets.push(...objetsRecolte(pose.sujet).map((o) => placer(o, pose.x, pose.y)));

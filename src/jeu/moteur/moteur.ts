@@ -29,6 +29,7 @@ import { aplatsDe } from './dallages';
 import { Empreintes, solFoule } from './empreintes';
 import { ETAPES, type Etape, situer } from './etapes';
 import type { Bete } from './animaux';
+import { BasseCour } from './basse-cour';
 import { graineTexte } from '../../rendu/alea';
 import { PILLEURS, dessinerPilleur } from '../../rendu/nature/animaux';
 import { positionPilleur } from '../../rendu/chantiers';
@@ -58,7 +59,7 @@ import { type TuilePosee, niveauPour } from './pavage';
 import { Recolte } from './recolte';
 import { DUREE_VOL, Vie } from './vie';
 import { A_CONDUIT, type Repartition, contient, enveloppe, repartir, versMonde } from './placement';
-import { CRANS_BATTANT, CRANS_HEURE, FERME, type Pose, type Sujet, angleDe, poseExterieur, poseFeuDeToit, poseLieu, poseBattant, poseCaravane, poseChantier, poseEboulis, poseMaison, poseMeuble, poseMurs, posePont, posePortail, poseRecolte, poseSauvage, poseSol, posesCheminee, posesTraces, saisonner, zoneModifiee } from './sujets';
+import { CRANS_BATTANT, CRANS_HEURE, FERME, type Pose, type Stocke, type Sujet, angleDe, poseExterieur, poseFeuDeToit, poseLieu, poseBattant, poseCaravane, poseChantier, poseEboulis, poseMaison, poseMeuble, poseMurs, posePont, posePortail, poseRecolte, poseSauvage, poseSol, posesCheminee, posesTraces, saisonner, zoneModifiee } from './sujets';
 
 export interface OptionsMoteur {
   /** Plafond de mémoire des images en cache, en Mo. Par défaut 96, ou 64 sur un appareil modeste. */
@@ -1790,7 +1791,7 @@ export class MoteurGl implements MoteurJeu {
     for (const { pose, place } of posesTraces(etat.traces, this.vie.clotures)) if (seTouchent(place, zone)) preparer(pose);
     const decroches = objetsDecroches(etat);
     for (const l of lieuxDecouverts(etat)) if (seTouchent({ x0: l.x - l.rayon, y0: l.y - l.rayon, x1: l.x + l.rayon, y1: l.y + l.rayon }, zone)) preparer(poseLieu(l));
-    for (const e of etat.exterieurs) if (e.x > zone.x0 && e.x < zone.x1 && e.y > zone.y0 && e.y < zone.y1) preparer(poseExterieur(e, undefined, decroches.has(e.id), this.recolte.pleins.get(e.id), this.vie.feuilles.get(e.id), this.vie.couches.has(e.id), this.vie.ouvrages.get(e.id), this.recolte.sortes.get(e.id)));
+    for (const e of etat.exterieurs) if (e.x > zone.x0 && e.x < zone.x1 && e.y > zone.y0 && e.y < zone.y1) preparer(poseExterieur(e, undefined, decroches.has(e.id), this.recolte.pleins.get(e.id), this.vie.feuilles.get(e.id), this.vie.couches.has(e.id), this.vie.ouvrages.get(e.id), this.stockVu(etat, e)));
   }
 
   /** Tuiles du sol autour de la vue, de la plus fine qu'on ait à la plus grossière ; rien sous le brouillard. */
@@ -2059,6 +2060,7 @@ export class MoteurGl implements MoteurJeu {
     const haut = !!monde && this.cam.echelle < 10;
     const { places, puissances } = this.repartirMeubles(etat);
     const ouverts = new Set(affichage.toitsOuverts);
+    this.poulaillersOuverts = new Set(etat.simulation?.elevage ? etat.exterieurs.filter((e) => e.type === 'poulailler' && ouverts.has(e.id)).map((e) => e.id) : []);
     const vusToits = new Set<string>();
     const opacites = new Map<string, number>();
 
@@ -2177,7 +2179,7 @@ export class MoteurGl implements MoteurJeu {
       if (ajouter(sous(pose), place) && cache !== undefined) this.remplaces.add(cache);
       for (const q of suite) ajouter(sous({ ...q, id: `${q.id}/${q.cle}` }), place, { dessous: PRIORITE.dessous - 0.17 });
     }
-    if (monde) for (const { pose, place } of [...this.vie.carreaux, ...this.vie.abords]) if (envue(place.x0, place.y0, place.x1, place.y1)) ajouter(sous(pose), place);
+    if (monde) for (const { pose, place } of [...this.vie.carreaux, ...this.vie.pres, ...this.vie.abords]) if (envue(place.x0, place.y0, place.x1, place.y1)) ajouter(sous(pose), place);
     if (monde && !this.etageVise) for (const e of this.fouille.eboulis) if (envue(e.x, e.y) && estDecouvert(etat, e.x, e.y)) this.poserEboulis(e, (p, voile) => void ajouter(sous(p), autour(e, 4), voile === undefined ? {} : { voile }));
     const bientot = monde && this.fouille.imminente;
     if (bientot && envue(bientot.x, bientot.y)) for (const nuage of [false, true]) {
@@ -2204,7 +2206,7 @@ export class MoteurGl implements MoteurJeu {
         if (e.type !== 'hutte_branches' || !chantier.part) ajouter({ ...sous(poseExterieur(e, scene.heure, false, this.recolte.pleins.get(e.id) ?? (chantier.pret ? undefined : 0))), ...(e.type === 'hutte_branches' && { id: `r:plan/${e.id}` }) }, autour(e, 3), { voile: 0.35 + 0.5 * chantier.part });
         continue;
       }
-      const pose = sous(poseExterieur(e, scene.heure, decroches.has(e.id), this.recolte.pleins.get(e.id), this.vie.feuilles.get(e.id), this.vie.couches.has(e.id), ouvrage, this.recolte.sortes.get(e.id)));
+      const pose = sous(poseExterieur(e, scene.heure, decroches.has(e.id), this.recolte.pleins.get(e.id), this.vie.feuilles.get(e.id), this.vie.couches.has(e.id), ouvrage, this.stockVu(etat, e)));
       scene.horloges ||= !!pose.suitHeure;
       ajouter(pose, autour(e, 3));
     }
@@ -2688,6 +2690,18 @@ export class MoteurGl implements MoteurJeu {
   /** Fait avancer flammes et fumées : seul leur petit rectangle est repeint. */
   /** L'âne de la caravane, celui du marchand, et les oiseaux des champs : ils se posent, picorent, et s'envolent quand la récolte est gardée ou que quelqu'un approche. */
   private pilleurs(etat: EtatJeu): Bete[] {
+    return [...this.oiseaux(etat), ...this.basseCour.betes(etat, this.temps, this.poulaillersOuverts, (b) => seTouchent(b, this.zone))];
+  }
+  private readonly basseCour = new BasseCour();
+  /** Poulaillers dont on a ôté le toit. */
+  private poulaillersOuverts: ReadonlySet<string> = new Set();
+  /** Ce que montre l'objet de ce qu'il garde ; un poulailler ouvert, les œufs de ses nids. */
+  private stockVu(etat: EtatJeu, e: EtatJeu['exterieurs'][number]): Stocke | undefined {
+    if (e.type !== 'poulailler' || !this.poulaillersOuverts.has(e.id)) return this.recolte.sortes.get(e.id);
+    const enclos = etat.simulation?.elevage?.enclos.find((x) => Math.hypot(x.x - e.x, x.y - e.y) < 40);
+    return { ouvert: 1, oeufs: Math.min(12, Math.floor(enclos?.attente.oeufs ?? 0)) };
+  }
+  private oiseaux(etat: EtatJeu): Bete[] {
     const chariot = this.vie.caravane && etat.exterieurs.find((e) => e.id === this.vie.caravane!.objetId);
     const res: Bete[] = chariot && !this.betes ? [aneDeCaravane(chariot, this.temps)] : [];
     res.push(...this.haltes.filter((h) => !h.reduite).map((h) => aneDuMarchand(h, this.temps)));

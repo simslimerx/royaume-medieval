@@ -21,6 +21,7 @@ import { type Ilot, ilotsDe } from './dallages';
 import { TUILE_SOL } from './pavage';
 import type { Couche, Env, Lumiere, ObjetScene, Vec } from '../../rendu/contrat';
 import { creerBornage, creerCarreau, creerMaisonEnChantier } from '../../rendu/chantiers';
+import { creerPre } from '../../rendu/elevage/pre';
 import { envPourHeure } from '../../rendu/env';
 import { creerExterieur, creerTrace } from '../../rendu/exterieur';
 import { creerPont, emprisePont } from '../../rendu/exterieur/ponts';
@@ -445,6 +446,8 @@ function preparer(cle: string, s: Sujet): Contenu {
       const objets = [...creerCarreau(s.carreau), ...(s.bornage ? creerBornage(s.bornage, s.carreau.graine) : [])].map(place);
       return { ...fixer(regrouper(cle, objets, { boite: s.boite })), climat: s.climat };
     }
+    case 'pre':
+      return fixer(regrouper(cle, creerPre(s.pre).map((o) => placer(o, -s.origine.x, -s.origine.y)), { boite: s.boite }));
     case 'recolte': {
       const objets = objetsRecolte(s);
       const c = regrouper(cle, objets, { boite: boiteRecolte(s) });

@@ -7,6 +7,7 @@ import { emprisePont } from '../../rendu/exterieur/ponts';
 import type { Dallage, ExterieurPose, PontPose, Terrain, TracePose } from '../contrat';
 import { type Ilot, cleIlots, ilotsDe, pourAtelier } from './dallages';
 import type { AvancementMaison, SujetCarreau } from '../../rendu/chantiers';
+import type { SujetPre } from '../../rendu/elevage/pre';
 import type { FeuilletAffiche } from '../../rendu/chantiers';
 import { type EtatDuToit, cleDuToit } from '../../rendu/maison/toit-use';
 import type { EtatAtelier } from '../../rendu/mobilier';
@@ -83,6 +84,8 @@ export type Sujet =
   | { genre: 'chantier'; plan: PlanMaison; dessin: DessinChantier; climat?: Climat }
   /** Huit mètres de champ. `origine` : son coin dans le monde ; `bornage` : cases du champ qu'on vient de tracer. */
   | { genre: 'carreau'; carreau: SujetCarreau; origine: Vec; boite: Boite; bornage?: readonly Vec[]; climat?: Climat }
+  /** Huit mètres de pré à foin, dans le monde ; `origine` : son coin. */
+  | { genre: 'pre'; pre: SujetPre; origine: Vec; boite: Boite; climat?: Climat }
   | { genre: 'cheminee'; angle: number; graine: number }
   | { genre: 'fumee'; angle: number; graine: number }
   /** Petit feu dans un toit ; `force` 0 : il n'en reste qu'un filet de fumée. */
@@ -247,6 +250,12 @@ export function poseChantier(plan: PlanMaison, dessin: DessinChantier): Pose {
 export function poseCarreau(id: string, cle: string, carreau: SujetCarreau, origine: Vec, b: Boite, bornage?: readonly Vec[]): Pose {
   const boite = { x0: b.x0 - origine.x, y0: b.y0 - origine.y, x1: b.x1 - origine.x, y1: b.y1 - origine.y };
   return { id, fixe: id, cle: `c|${cle}`, cleSansAngle: `c|${cle}`, sujet: { genre: 'carreau', carreau, origine, boite, ...(bornage && { bornage }) }, x: origine.x, y: origine.y, angle: 0 };
+}
+
+/** Un carreau de pré : comme un carreau de champ. */
+export function posePre(id: string, cle: string, pre: SujetPre, b: Boite): Pose {
+  const origine = { x: b.x0, y: b.y0 };
+  return { id, fixe: id, cle, cleSansAngle: cle, sujet: { genre: 'pre', pre, origine, boite: { x0: 0, y0: 0, x1: b.x1 - b.x0, y1: b.y1 - b.y0 } }, x: origine.x, y: origine.y, angle: 0 };
 }
 
 /** Crans du mouvement d'un battant : autant d'images, faites à la demande. */

@@ -25,7 +25,7 @@ const CRANS = { entame: 16, couche: 10, rocher: 10, souche: 8, plein: 8, fauche:
 /** Les crans changent lentement : lire la simulation cinq fois par seconde suffit. */
 const CADENCE = 200;
 /** Réserves dont le dessin suit ce qu'elles contiennent (option `plein` de `creerExterieur`). */
-const SE_REMPLISSENT: ReadonlySet<string> = new Set(['bucher', 'tas_pierres', 'tas_sable', 'meule_foin', 'grenier_pilotis', 'parc_minerai', 'appentis_charbon']);
+const SE_REMPLISSENT: ReadonlySet<string> = new Set(['bucher', 'tas_pierres', 'tas_sable', 'meule_foin', 'grenier_pilotis', 'parc_minerai', 'appentis_charbon', 'mangeoire']);
 /**
  * Rangements qui montrent chaque sorte à sa place, et ce qui comble une place (celles des dessins : `rangements-minerais.ts` et
  * `rangements-metaux.ts` dans `src/rendu`). On compte par huitièmes de place.
