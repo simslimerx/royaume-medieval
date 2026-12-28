@@ -30,6 +30,15 @@ describe('A0, le socle', () => {
     expect(S.avecFamilles(e)).toBe(e);
     expect(S.lireFamilles({ ...e, simulation: { ...e.simulation!, familles: undefined as never } })).toBeNull();
   });
+  it('des familles viennent, attendent et repartent : tout le reste du pays est, à l’octet près, celui où personne n’est venu', () => {
+    const { familles: _f, ...sim } = D().e.simulation!;
+    let [avec, sans]: EtatJeu[] = [D().e, { ...D().e, simulation: sim }];
+    for (let j = 0; j < 14; j++) {
+      [avec, sans] = [S.avancer(avec!, 24), S.avancer(sans!, 24)];
+      expect(JSON.stringify(sansFamilles(avec)), `jour ${j + 1}`).toBe(JSON.stringify(sans));
+    }
+    expect(avec!.simulation!.familles!.venues).toBe(1);
+  }, 120_000);
   it('se relit tel quel, et une famille abîmée ne casse rien', () => {
     const e = installee();
     expect(relu(e).simulation!.familles).toEqual(JSON.parse(JSON.stringify(e.simulation!.familles)));
