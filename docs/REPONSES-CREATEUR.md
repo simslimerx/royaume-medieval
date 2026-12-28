@@ -317,7 +317,7 @@
 - Enclos trop plein : « b et c », compris ainsi : pas de question à chaque naissance ; un réglage par enclos (l'éleveur s'occupe seul des bêtes en trop, ou les naissances s'arrêtent).
 - Orage : « peut-être a ou b », compris ainsi : sous la pluie on continue plus lentement, sous un gros orage on s'abrite quelques heures.
 - Loyer d'une famille sans pièces : payé EN RÉCOLTE (grain ou ouvrage compté à son prix).
-- Maison d'une famille partie : « A ou B selon le principe premier arrivé, premier servi » — À PRÉCISER avec lui avant de construire cette partie.
+- Maison d'une famille partie : PRÉCISÉ. Pendant UN AN, le rachat de la maison ou du terrain est proposé au joueur. S'il n'achète pas, une famille peut décider de la racheter et de s'y installer (« premier arrivé, premier servi »).
 - Maisons des familles : elles s'améliorent UNE FOIS PAR AN (plus lent que la proposition « par saison »).
 - Un ouvrier peut demander à fonder une famille après deux ans.
 - Enfants du joueur : C'EST LUI QUI DÉCIDE (bouton « Souhaiter un enfant »).
