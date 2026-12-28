@@ -95,10 +95,15 @@ const sansPorte = (h: PlanMaison): PlanMaison => {
 };
 
 const pourMarcher = { maisons: reunir<PlanMaison>(), exterieurs: reunir<ExterieurPose>(), traces: reunir<TracePose>(), faits: reunir<Fait>(), batis: reunir<BatiMaison>() };
-/** Pour la marche : ce qu'elles ont levé, en plus de ce qui est au joueur. */
+let marche: { de: EtatJeu; r: EtatJeu } | null = null;
+/** Pour la marche : ce qu'elles ont levé, en plus de ce qui est au joueur. Demandé plusieurs fois par minute de jeu pour le même état. */
 export function avecObstacles(etat: EtatJeu): EtatJeu {
-  const l = etat.simulation?.familles?.familles;
-  if (!l?.length) return etat;
+  if (!etat.simulation?.familles?.familles.length) return etat;
+  if (marche?.de !== etat) marche = { de: etat, r: lever(etat) };
+  return marche.r;
+}
+function lever(etat: EtatJeu): EtatJeu {
+  const l = etat.simulation!.familles!.familles;
   const b = l.map(batiDeFamille);
   const m = b.map((x) => (x.debout && x.maison ? sansPorte(x.maison) : undefined));
   const maisons = pourMarcher.maisons(etat.maisons, m.map(seule));

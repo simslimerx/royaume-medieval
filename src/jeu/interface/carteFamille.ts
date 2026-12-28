@@ -69,7 +69,7 @@ export function creerCarteFamille(session: Session, peintre: Peintre, o: { nomme
       element.setAttribute('aria-label', titre.textContent);
       infos.setAttribute('aria-pressed', String(f.carte!.details));
       peintre.oublier(corps);
-      corps.replaceChildren(...(f.carte!.details ? details(v) : enDemande ? demande(v) : chezEux(v)), h('p', 'mot-famille', insecables(`${v.phrase}${enDemande ? ' Pas de loyer tant que tu n’es pas paysan libre.' : ''}`)));
+      corps.replaceChildren(...(f.carte!.details ? details(v) : enDemande ? demande(v) : chezEux(v)), h('p', 'mot-famille', insecables(`${v.phrase}${enDemande || v.terre?.startsWith('Terre louée') || v.terre === 'Dans une maison à toi' ? ` ${v.loyerDit}` : ''}`)));
       const toit = v.maisonId && !v.chantier && v.etape !== 'emmenage';
       pied.classList.toggle('demande', enDemande);
       pied.replaceChildren(...(enDemande

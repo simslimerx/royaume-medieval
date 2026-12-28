@@ -1,5 +1,5 @@
 import { bouton, h } from '../dom';
-import { type VueFamille, type VueFamilles, appelerFamille, gens, lireFamilles } from '../lectures';
+import { type VueFamille, type VueFamilles, appelerFamille, gens, lireFamilles, maisonsVides } from '../lectures';
 import type { EtatJeu } from '../../contrat';
 import type { Outils, Rubrique } from './outils';
 
@@ -14,6 +14,8 @@ export function creerFamilles(o: Outils): Rubrique {
     return h('div', 'ligne-r', chef ? o.dessinGens('famille', { id: f.id, nom: f.nom, personne: chef.personne }) : null,
       h('p', '', h('b', '', `Les ${f.nom}`), h('span', 'doux', `${f.metier}, ${f.fortune}, ${f.ames} âme${f.ames > 1 ? 's' : ''}. ${f.phrase}`)), o.voir(`famille/${f.id}`, `les ${f.nom}`, f.ou));
   };
+  /** Une maison à toi, couverte, avec un lit, où personne ne dort. */
+  const vides = (): number => (etat ? maisonsVides(etat).filter((m) => m.lits > 0).length : 0);
   const annonce = (v: VueFamilles): HTMLElement => {
     if (v.appel) return h('p', 'vide-r', `Une annonce est clouée : on cherche un ${v.appel}. Sans réponse, tes pièces te seront rendues.`);
     const b = bouton('plat-r', () => { choix = !choix; o.peindre(); }, 'Afficher une annonce');
@@ -33,6 +35,7 @@ export function creerFamilles(o: Outils): Rubrique {
       if (!vue) return o.vide('Les familles ne viennent pas encore ici.');
       const chezToi = vue.familles.filter((f) => f.etape !== 'arrive' && f.etape !== 'attend' && f.etape !== 'repart');
       return h('div', '', vue.permises ? h('p', 'doux note-r', `${chezToi.length} famille${chezToi.length > 1 ? 's' : ''} sur ${vue.permises} à ton niveau.`) : null,
+        vue.permises && vides() ? h('p', 'doux note-r', vides() > 1 ? `Tu as ${vides()} maisons vides avec un lit : une famille pourrait y vivre.` : 'Tu as une maison vide avec un lit : une famille pourrait y vivre.') : null,
         o.section('Sur tes terres', chezToi.length ? o.cadre('', chezToi.map(ligne)) : o.vide('Personne encore. Une famille qui s’installe bâtit sa maison elle-même.')),
         o.section('Qui voudrait venir', vue.demande ? o.cadre('', [ligne(vue.demande)]) : o.vide(vue.phrase), vue.permises && o.peutAgir ? annonce(vue) : null));
     },

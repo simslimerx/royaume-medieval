@@ -1,7 +1,7 @@
 import { JOURS_ANNEE } from '../carte/contrat';
 import { type IdMetier, METIERS } from '../donnees/metiers';
 import { DUREE_JOUR_S, type EtatJeu } from '../jeu/contrat';
-import { pieceSous, poseMonde } from '../modele';
+import { climatDe, pieceSous, poseMonde } from '../modele';
 import { contient, versMonde } from '../modele/geometrie';
 import type { PlanMaison } from '../modele/plan';
 import { graineTexte, hacher } from '../rendu/alea';
@@ -17,7 +17,7 @@ import { batiDeFamille } from './familles-union';
 import { FINS } from './familles-plans';
 import { batiDe } from './grille';
 import type { Gens } from './lecture';
-import { MINUTES_JOUR, froideur, ouvrir, parEtat } from './monde';
+import { MINUTES_JOUR, froideur, parEtat } from './monde';
 
 /**
  * La journée d'une famille est une FORMULE : son emploi du temps, ses trajets, l'heure. Rien ne se calcule quand personne ne regarde, rien n'est retenu,
@@ -403,8 +403,7 @@ export const gensDesFamilles = parEtat((etat: EtatJeu): readonly Gens[] => {
   const l = etat.simulation?.familles?.familles;
   if (!l?.length || !etat.carte) return [];
   const t = instantDe(etat);
-  const m0 = ouvrir(etat);
-  const hiver = froideur(m0) > 0.3;
+  const hiver = froideur({ climat: climatDe(etat) }) > 0.3;
   const nuit = etat.horloge.heure >= 20 || etat.horloge.heure < 6 ? 1 : 0;
   return l.flatMap((f) => f.membres.map((m, i): Gens => {
     const personne = apparenceDuMembre(f, m, t.pas);

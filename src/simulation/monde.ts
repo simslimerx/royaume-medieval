@@ -268,4 +268,4 @@ export const coucher = (m: Monde): number => selonSaison(m.climat, (s) => JOURNE
  */
 export const heureDeRepos = (m: Monde): boolean => m.heure < lever(m) || m.heure >= coucher(m);
 /** Rigueur du froid, 0 (doux) à 1 (plein hiver). */
-export const froideur = (m: Monde): number => selonSaison(m.climat, (s) => FROID.saisons[s]);
+export const froideur = (m: Pick<Monde, 'climat'>): number => selonSaison(m.climat, (s) => FROID.saisons[s]);

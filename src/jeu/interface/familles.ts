@@ -178,12 +178,12 @@ export class Familles {
     const t = this.trace!;
     const f = this.lire();
     if (!f) return { texte: '', refus: false };
-    if (t.facon === 'maison') return t.maisonId ? { texte: `Pour les ${f.nom} : cette maison. Loyer de ${f.loyer} pièces par an, quand tu seras paysan libre.`, refus: false } : { texte: `Pour les ${f.nom} : touche une de tes maisons vides.`, refus: false };
+    if (t.facon === 'maison') return t.maisonId ? { texte: `Pour les ${f.nom} : cette maison. Loyer : ${f.loyer} pièces par an. ${f.loyerDit}`, refus: false } : { texte: `Pour les ${f.nom} : touche une de tes maisons vides.`, refus: false };
     if (!t.tri) return { texte: `Trace la terre des ${f.nom} : ils voudraient ${f.surface} m².`, refus: false };
     const { surface, raison, eau, prix, peutAcheter, loyer } = t.tri;
     if (raison) return { texte: `Pour les ${f.nom} : ${surface} m². ${raison}`, refus: true };
     if (t.facon === 'vendue') return { texte: `Pour les ${f.nom} : ${surface} m², ${eau}. ${prix} pièces, une fois.${peutAcheter ? '' : ` Ils n’en ont que ${f.bourse}.`}`, refus: !peutAcheter };
-    return { texte: `Pour les ${f.nom} : ${surface} m², ${eau}. ${loyer} pièces par an, quand tu seras paysan libre.`, refus: false };
+    return { texte: `Pour les ${f.nom} : ${surface} m², ${eau}. ${loyer} pièces par an. ${f.loyerDit}`, refus: false };
   }
   marques(): Marque[] {
     const t = this.trace;

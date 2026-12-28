@@ -109,6 +109,16 @@ const REFUS = {
   buisson: 'Un buisson est ici : débroussaille d’abord, ou trace à côté.', maison: 'C’est trop près d’une maison ou d’un mur.', objet: 'Quelque chose est posé ici : enlève-le d’abord, ou trace à côté.', cloture: 'Une clôture passe ici.', champ: 'Un champ est ici.',
   chemin: 'Un chemin passe ici : laisse-le libre.', fosse: 'Un canal ou un fossé passe ici.', lieu: 'Cet endroit ne se bâtit pas.', famille: 'Une autre famille est déjà ici.', tas: 'Des affaires traînent ici : fais-les ranger d’abord.',
 } as const;
+/** Range des choses rondes par carrés de 8 m : on ne regarde que celles d'à côté, même sur un grand domaine. */
+function semer<T>(l: readonly T[], rond: (x: T) => { x: number; y: number; r: number }): (p: Vec) => readonly T[] {
+  const par = new Map<string, T[]>();
+  for (const x of l) {
+    const { x: cx, y: cy, r } = rond(x);
+    for (let j = Math.floor((cy - r) / 8); j <= Math.floor((cy + r) / 8); j++) for (let i = Math.floor((cx - r) / 8); i <= Math.floor((cx + r) / 8); i++) { const k = `${i},${j}`; par.set(k, [...(par.get(k) ?? []), x]); }
+  }
+  const aucun: readonly T[] = [];
+  return (p) => par.get(`${Math.floor(p.x / 8)},${Math.floor(p.y / 8)}`) ?? aucun;
+}
 /** Pourquoi cette case ne va pas ; null : elle est libre. À préparer une fois pour tout un rectangle. */
 function examiner(m: EtatJeu, zone: { x0: number; y0: number; x1: number; y1: number }): (c: Case) => string | null {
   const carte = carteDe(m)!;
@@ -122,6 +132,7 @@ function examiner(m: EtatJeu, zone: { x0: number; y0: number; x1: number; y1: nu
   const tas = (m.simulation?.stocks ?? []).filter((s) => s.genre === 'sol' && s.etage === undefined);
   const enclos = m.simulation?.elevage?.enclos ?? [];
   const cotesSauvages = sauvages.map((s) => ({ x: s.x, y: s.y, r: rayonSauvage(s) + 0.5, dit: s.type.startsWith('rocher') ? REFUS.rocher : estBuisson(s) ? REFUS.buisson : REFUS.arbre }));
+  const [arbres, choses, batis] = [semer(cotesSauvages, (x) => x), semer(objets, (x) => ({ x: x.x, y: x.y, r: rayonGenant(x) + 0.5 })), semer(murs, ({ boite: b }) => ({ x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, r: Math.max(b.x1 - b.x0, b.y1 - b.y0) / 2 + 2 }))];
   return (c) => {
     const p = { x: c.x + 0.5, y: c.y + 0.5 };
     if (c.x < 0 || c.y < 0 || c.x >= carte.cote || c.y >= carte.cote) return REFUS.a_toi;
@@ -129,12 +140,12 @@ function examiner(m: EtatJeu, zone: { x0: number; y0: number; x1: number; y1: nu
     if (!estAMoi(m, c.x, c.y)) return REFUS.a_toi;
     if (autres.some((a) => c.x >= a.x - 1 && c.x < a.x + a.l + 1 && c.y >= a.y - 1 && c.y < a.y + a.h + 1)) return REFUS.famille;
     if (estCreusee(m, c)) return REFUS.fosse;
-    const s = cotesSauvages.find((x) => Math.hypot(x.x - p.x, x.y - p.y) < x.r);
+    const s = arbres(p).find((x) => Math.hypot(x.x - p.x, x.y - p.y) < x.r);
     if (s) return s.dit;
-    if (murs.some(({ boite: b, contours }) => p.x > b.x0 - 2 && p.x < b.x1 + 2 && p.y > b.y0 - 2 && p.y < b.y1 + 2 && (contours.length ? contours.some((k) => contient(k, p) || distancePolygone(k, p) < PARCELLE.mur + 0.5) : true))) return REFUS.maison;
+    if (batis(p).some(({ boite: b, contours }) => p.x > b.x0 - 2 && p.x < b.x1 + 2 && p.y > b.y0 - 2 && p.y < b.y1 + 2 && (contours.length ? contours.some((k) => contient(k, p) || distancePolygone(k, p) < PARCELLE.mur + 0.5) : true))) return REFUS.maison;
     if (pris.has(c.y * carte.cote + c.x)) return REFUS.champ;
     if (coutMarche(m, p) !== null) return REFUS.chemin;
-    if (objets.some((x) => Math.hypot(x.x - p.x, x.y - p.y) < rayonGenant(x) + 0.5)) return REFUS.objet;
+    if (choses(p).some((x) => Math.hypot(x.x - p.x, x.y - p.y) < rayonGenant(x) + 0.5)) return REFUS.objet;
     if (traces.some(([a, b]) => projeter(p, a, b).d < 0.7)) return REFUS.cloture;
     if (tas.some((x) => Math.hypot(x.x - p.x, x.y - p.y) < 1)) return REFUS.tas;
     if (enclos.some((x) => Math.hypot(x.x - p.x, x.y - p.y) < 1.5)) return REFUS.objet;
@@ -283,7 +294,7 @@ export function tenirFamilles(m: Monde): void {
       const [a, b] = VENUE.premiere;
       const jours = s.venues ? VENUE.ecart * (0.75 + 0.5 * hacher(m.etat.carte!.graine, s.venues, 5011)) : a + (b - a) * hacher(m.etat.carte!.graine, 5010);
       ecrire(m, { prochaine: pas + Math.round(jours * MINUTES_JOUR), ...(s.annonce === undefined && { annonce: pas }) });
-    } else if (libre && pas >= s.prochaine! && m.heure >= VENUE.heures[0] && m.heure < VENUE.heures[0] + 1) seMettreEnRoute(m);
+    } else if (libre && pas >= s.prochaine! && m.heure >= VENUE.heure && m.heure < VENUE.heure + 1) seMettreEnRoute(m);
   }
   const nuit = Math.floor(m.heure) === 3;
   for (const f0 of etat(m).familles) {
@@ -579,6 +590,8 @@ export interface VueFamille {
   bourse: number;
   surface: number;
   loyer: number;
+  /** Quand il se paiera, en une phrase. */
+  loyerDit: string;
   etape: EtapeFamille;
   /** Où ils en sont, en une phrase. */
   phrase: string;
@@ -624,7 +637,7 @@ const voir = (m: Monde, f: Famille): VueFamille => {
     : 'Ils vivent chez eux.';
   return {
     id: f.id, nom: f.nom, metier, fortune: FORTUNES.find(([a]) => f.bourse >= a)![chef.sexe === 'femme' ? 2 : 1], ames: f.membres.length, enfants: f.membres.length - adultes.length, caractere: CARACTERES[f.caractere].nom, caracterePhrase: CARACTERES[f.caractere].phrase,
-    gouts: `${COULEURS[f.gouts.couleur].nom}, ${GOUTS[f.gouts.aime]}`, couleur: COULEURS[f.gouts.couleur].teinte, bourse: f.bourse, surface: f.surface, loyer: loyerParAn(f), etape: f.etape, phrase, ...(reste !== undefined && { reste }),
+    gouts: `${COULEURS[f.gouts.couleur].nom}, ${GOUTS[f.gouts.aime]}`, couleur: COULEURS[f.gouts.couleur].teinte, bourse: f.bourse, surface: f.surface, loyer: loyerParAn(f), loyerDit: (m.sim.richesse?.rang ?? 1) < LOYER.rang ? 'Pas de loyer tant que tu n’es pas paysan libre.' : 'Pas de loyer pour le moment.', etape: f.etape, phrase, ...(reste !== undefined && { reste }),
     ou: vus[0] ? { x: vus[0].x, y: vus[0].y } : f.sortie,
     membres: f.membres.map((x, i) => { const age = ageDe(x, m.sim.pas); return { id: x.id, nom: x.nom, age, quoi: vus[i]?.metier ?? '', fait: vus[i]?.phrase ?? '' }; }),
     ...(t && { terre: t.facon === 'maison' ? (t.vendue ? `Maison achetée ${t.prix} pièces` : 'Dans une maison à toi') : `${t.facon === 'loue' ? 'Terre louée' : `Terre achetée ${t.prix} pièces`}, ${t.parcelle!.l * t.parcelle!.h} m²` }),

@@ -10,8 +10,8 @@ export const VENUE = {
   premiere: [3, 8],
   /** Jours entre deux demandes. */
   ecart: 12,
-  /** Heures du matin où l'on se met en route. */
-  heures: [6, 10],
+  /** Heure du matin où l'on se met en route. */
+  heure: 6,
   /** Jours où ils attendent une réponse, puis repartent sans rancune. */
   attente: 3,
   /** De l'eau à moins de tant de mètres. */
