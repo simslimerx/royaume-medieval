@@ -17,6 +17,7 @@ import { ALTERNANCE, TOUTES_CULTURES as CULTURES } from './donnees/cultures';
 import { assoiffer, faitSec, vitesseAssoiffee } from './eau';
 import { entrer } from './garde-manger';
 import { CHAMP, EPOUVANTAIL, FRUITIERS, OISEAUX } from './donnees/travaux';
+import { FUMIER } from './donnees/elevage';
 import { ARAIRE } from './donnees/attelage';
 import { type Monde, MINUTES_JOUR, memoire, nouvelId, noter, remplacer, retirer, saisonLe, selonSaison, ajouterA, mettre } from './monde';
 import { poserASol, rationsDe } from './stocks';
@@ -93,7 +94,7 @@ export const grainesVoulues = (p: Parcelle): number => CULTURES[p.culture].grain
 /** Ce que rapporte en plus d'avoir alterné : 1, rien. */
 export const bonusAlternance = (p: Pick<Parcelle, 'culture' | 'avant'>): number => (!p.avant || p.avant === p.culture ? 1 : CULTURES[p.avant].engraisse ? ALTERNANCE.engraissee : ALTERNANCE.autre);
 /** Ce que la parcelle donnerait, récoltée en l'état. */
-export const recolteDe = (p: Parcelle): [IdRessource, number][] => (Object.entries(CULTURES[p.culture].recolte) as [IdRessource, number][]).map(([r, q]) => [r, q * p.surface * p.sol * p.soin * bonusAlternance(p) * ((p.araire ?? 0) >= 0.5 ? ARAIRE.recolte : 1)]);
+export const recolteDe = (p: Parcelle): [IdRessource, number][] => (Object.entries(CULTURES[p.culture].recolte) as [IdRessource, number][]).map(([r, q]) => [r, q * p.surface * p.sol * p.soin * bonusAlternance(p) * ((p.araire ?? 0) >= 0.5 ? ARAIRE.recolte : 1) * (p.fume ? FUMIER.recolte : 1)]);
 
 const passer = (m: Monde, p: Parcelle, phase: Parcelle['phase']): Parcelle => {
   const { origine: _origine, risque, pille, soif: _soif, arrose: _arrose, ...reste } = p;
@@ -101,8 +102,9 @@ const passer = (m: Monde, p: Parcelle, phase: Parcelle['phase']): Parcelle => {
   return { ...reste, ...(pille !== undefined && phase === 'mure' && { pille }), ...(risque && phase === 'bechee' && { risque }), phase, depuis: m.sim.pas, fait: 0 };
 };
 /** Le champ est vide : l'herbe va y revenir. */
-function enFriche(m: Monde, { ensuite, araire: _araire, ...p }: Parcelle, origine: OrigineFriche): Parcelle {
-  const vide: Parcelle = { ...passer(m, p, 'friche'), origine, croissance: 0, herbes: 0, soin: 1, ...(origine === 'moisson' && m.sim.cuisine && { avant: p.culture }) };
+function enFriche(m: Monde, { ensuite, araire: _araire, fume, ...p }: Parcelle, origine: OrigineFriche): Parcelle {
+  // Le fumier sert à une récolte : perdue avant d'être rentrée, il reste dans la terre.
+  const vide: Parcelle = { ...passer(m, p, 'friche'), ...(fume && origine !== 'moisson' && { fume }), origine, croissance: 0, herbes: 0, soin: 1, ...(origine === 'moisson' && m.sim.cuisine && { avant: p.culture }) };
   return ensuite ? autreCulture(m, vide, ensuite) : vide;
 }
 /** La même terre, pour une autre culture. */

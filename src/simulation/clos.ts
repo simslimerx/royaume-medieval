@@ -1,10 +1,11 @@
 import type { EtatJeu, ExterieurPose } from '../jeu/contrat';
-import { estAMoi, pieceSous } from '../modele';
+import { contoursMonde, estAMoi, pieceSous, poseMonde } from '../modele';
+import { aire } from '../modele/geometrie';
 import { parIdentifiant } from '../modele/index-spatial';
 import type { Vec } from '../rendu/contrat';
 import type { Boite } from '../rendu/formes';
-import { estFait } from './bati';
-import { ENCLOS } from './donnees/elevage';
+import { estCouverte, estFait } from './bati';
+import { ENCLOS, ETABLE } from './donnees/elevage';
 import type { Enclos } from './elevage-etat';
 import { type Mur, barrieres } from './grille';
 import { memoire } from './monde';
@@ -111,6 +112,60 @@ export function objetsDeLEnclos(etat: EtatJeu, e: Vec & { surface?: number }, ty
   if (!r.ferme) return etat.exterieurs.filter((x) => x.type === type && Math.hypot(x.x - e.x, x.y - e.y) <= Math.max(ENCLOS.autour, Math.sqrt(e.surface ?? 0)) && estFait(etat, x.id));
   return etat.exterieurs.filter((x) => x.type === type && x.x > r.boite.x0 - 1 && x.x < r.boite.x1 + 1 && x.y > r.boite.y0 - 1 && x.y < r.boite.y1 + 1 && dansLaRegion(r, x) && estFait(etat, x.id));
 }
+
+// ───────────── L'étable ─────────────
+
+/** Une pièce couverte où l'on a posé un râtelier, et l'enclos qu'elle touche. Aucun objet à part : c'est une maison dessinée par le joueur (décidé). */
+export interface Etable {
+  readonly maisonId: string;
+  /** Le râtelier, ou les râteliers, de cette pièce. */
+  readonly rateliers: readonly string[];
+  /** Contours de la pièce, dans le monde, et ses mètres carrés. */
+  readonly contours: readonly (readonly Vec[])[];
+  readonly surface: number;
+}
+const etablesVues = memoire<ReadonlyMap<string, readonly Etable[]>>();
+const AUCUNE: readonly Etable[] = [];
+/** Les étables de chaque enclos, par identifiant d'enclos ; une étable qui en touche deux va au plus ancien. Gardées tant que rien n'est bâti ni démoli. */
+function etables(etat: EtatJeu, enclos: readonly Enclos[]): ReadonlyMap<string, readonly Etable[]> {
+  const s = etat.simulation;
+  return etablesVues([etat.meubles, etat.maisons, etat.traces, etat.enceintes, s?.ouvrages?.bouts, s?.faits, s?.batis, s?.usure?.degats, enclos.map((e) => `${e.id},${e.x},${e.y},${e.surface}`).join(';')], () => {
+    const res = new Map<string, Etable[]>();
+    const pieces = new Map<string, { maisonId: string; rateliers: string[]; contours: (readonly Vec[])[]; murs: readonly (readonly Vec[])[] }>();
+    for (const f of etat.meubles) {
+      if (f.type !== ETABLE.ratelier || f.maisonId === null || !estFait(etat, f.id)) continue;
+      const h = parIdentifiant(etat.maisons).get(f.maisonId);
+      const p = h && estCouverte(etat, h) ? pieceSous(etat, poseMonde(etat, f)) : null;
+      if (!h || p?.maison.id !== h.id) continue;
+      const salle = p.piece.salle ?? p.piece.id;
+      const la = pieces.get(`${h.id}/${salle}`);
+      if (la) { la.rateliers.push(f.id); continue; }
+      const murs = contoursMonde(h);
+      pieces.set(`${h.id}/${salle}`, { maisonId: h.id, rateliers: [f.id], contours: murs.filter((_, i) => (h.pieces[i]!.salle ?? h.pieces[i]!.id) === salle), murs });
+    }
+    for (const { murs, contours, ...x } of pieces.values()) {
+      const e = enclos.find((q) => touche(regionDe(etat, q), q, murs));
+      if (e) res.set(e.id, [...(res.get(e.id) ?? []), { ...x, contours, surface: contours.reduce((n, c) => n + Math.abs(aire(c)), 0) }]);
+    }
+    return res;
+  });
+}
+/** L'un de ces murs longe-t-il l'enclos ? La clôture ouverte, on regarde autour : les bêtes retrouvent leur abri. */
+function touche(r: Region, e: Pick<Enclos, 'x' | 'y' | 'surface'>, murs: readonly (readonly Vec[])[]): boolean {
+  const loin = ETABLE.touche;
+  return murs.some((c) => c.some((a, i) => {
+    const b = c[(i + 1) % c.length]!;
+    const l = Math.hypot(b.x - a.x, b.y - a.y);
+    if (!r.ferme) return Math.hypot((a.x + b.x) / 2 - e.x, (a.y + b.y) / 2 - e.y) <= Math.max(ENCLOS.autour, Math.sqrt(e.surface)) + 1;
+    const n = Math.max(1, Math.ceil(l / 0.5));
+    for (let k = 0; k <= n; k++) for (const d of [-loin, -0.45, 0.45, loin]) if (l > 0 && dansLaRegion(r, { x: a.x + ((b.x - a.x) * k) / n - ((b.y - a.y) / l) * d, y: a.y + ((b.y - a.y) * k) / n + ((b.x - a.x) / l) * d })) return true;
+    return false;
+  }));
+}
+export const etablesDe = (etat: EtatJeu, enclosId: string, enclos: readonly Enclos[] = etat.simulation?.elevage?.enclos ?? []): readonly Etable[] => (etat.meubles.some((f) => f.type === ETABLE.ratelier) ? etables(etat, enclos).get(enclosId) : undefined) ?? AUCUNE;
+/** L'enclos que sert ce râtelier. */
+export const enclosDuRatelier = (etat: EtatJeu, id: string): Enclos | undefined => etat.simulation?.elevage?.enclos.find((e) => etablesDe(etat, e.id).some((x) => x.rateliers.includes(id)));
+
 export const enclosDeLObjet = (etat: EtatJeu, id: string): Enclos | undefined => { const x = parIdentifiant(etat.exterieurs).get(id); return x && enclosSous(etat, x); };
 
 export interface Candidat { possible: boolean; surface: number; raison?: string }

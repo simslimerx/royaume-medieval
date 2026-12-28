@@ -60,6 +60,10 @@ export const TRAVAUX: Readonly<Record<GenreTravail, { nom: string; fait: string;
   trier: { nom: 'Dégrossir les pierres brutes', fait: 'dégrossit une pierre brute', metier: 'orfevre', ensemble: 1, outil: false, utilite: 1.2 },
   // Chapitre 5.
   faucher_foin: { nom: 'Faucher le foin', fait: 'fauche le foin', metier: 'paysan', ensemble: 2, outil: true, utilite: 1.5 },
+  // Les troupeaux. L'éleveur fait tout ; le berger et le boucher aident (`metiers.ts`).
+  tondre: { nom: 'Tondre les moutons', fait: 'tond les moutons', metier: 'eleveur', ensemble: 1, outil: false, utilite: 2 },
+  boucherie: { nom: 'Mener chez le boucher', fait: 'mène une bête chez le boucher', metier: 'eleveur', ensemble: 1, outil: false, utilite: 1.9 },
+  fumer_champ: { nom: 'Fumer un champ', fait: 'répand du fumier', metier: 'paysan', ensemble: 1, outil: false, utilite: 1.4 },
   botteler: { nom: 'Mettre le foin en bottes', fait: 'met le foin en bottes', metier: 'paysan', ensemble: 2, outil: false, utilite: 1.8 },
   apporter_graines: { nom: 'Apporter les graines', fait: 'porte des graines au champ', metier: 'paysan', ensemble: 1, outil: false, utilite: 1.6 },
 };

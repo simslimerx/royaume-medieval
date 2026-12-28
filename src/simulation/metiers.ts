@@ -17,6 +17,7 @@ import { AIDES, CARRIERE, CHANTIERS_DE, EFFETS, PRESENCE, RECONNUS } from './don
 import { QUALITES, USURE_PIOCHE } from './donnees/outils';
 import { TOITS_USES } from './donnees/usure';
 import { BABILLARD } from './donnees/vocations';
+import { moutonsEtChevres, ouvragesElevage } from './elevage-etat';
 import { estFemme, metierPour } from './embauche';
 import { entrer } from './garde-manger';
 import { ardeurDApprenti } from './lecons';
@@ -80,6 +81,7 @@ export function ouvragesDe(m: Pick<Monde, 'etat' | 'sim'>, t: Pick<Travail, 'cle
       if (c?.etape === 'fondations') return ['terrassier'];
       return (Object.keys(CHANTIERS_DE) as IdMetier[]).filter((x) => c?.type !== undefined && CHANTIERS_DE[x]!.includes(c.type));
     }
+    case 'd': return ouvragesElevage(m.sim.elevage, t);
     default: return [];
   }
 }
@@ -138,7 +140,7 @@ function tirerPlus(m: Monde, a: Avant, t: Travail): void {
     poserASol(m, r, q, a.ou.x, a.ou.y);
     if (culture) entrer(m, culture, r, q);
   };
-  if (t.genre === 'relever_collet') donner('boucher', 'viande', EFFETS.boucher);
+  if (t.genre === 'relever_collet' || t.genre === 'boucherie') donner('boucher', 'viande', EFFETS.boucher);
   if (t.genre === 'recolter' && a.culture === 'lin') donner('fileuse', 'tissu', EFFETS.fileuse);
   if (t.genre === 'recolter' && a.culture === 'herbes') donner('herboriste', 'legumes', EFFETS.herboriste, 'herbes');
   // Une ligne nouée par un cordier s'use moins : on lui rend sa part de cette minute.
@@ -287,7 +289,7 @@ const UTILES: Readonly<Partial<Record<IdMetier, (m: Monde) => boolean>>> = {
   soigneur: (m) => siens(m).length > 3 || siens(m).some((p) => p.sante < 0.7),
   terrassier: (m) => !!m.sim.terrassement?.projets.length || m.sim.chantiers.some((c) => c.etape === 'piquets' || c.etape === 'fondations'),
   tonnelier: (m) => enChantier(m, 'tonnelier'),
-  boucher: (m) => !!m.sim.peche?.collets.length,
+  boucher: (m) => !!m.sim.peche?.collets.length || !!m.sim.elevage?.enclos.some((e) => e.abattre),
   chaufournier: (m) => four(m, 'meule_briques'),
   bourrelier: (m) => !!m.sim.attelage?.betes.length,
   cordier: (m) => !!m.sim.peche && (m.sim.peche.collets.length > 0 || !!m.sim.peche.ligne),
@@ -297,6 +299,8 @@ const UTILES: Readonly<Partial<Record<IdMetier, (m: Monde) => boolean>>> = {
   herboriste: (m) => m.sim.parcelles.some((p) => p.culture === 'herbes'),
   fileuse: (m) => m.sim.parcelles.some((p) => p.culture === 'lin'),
   menestrel: (m) => !!m.sim.richesse?.fetes?.length,
+  // Un grand troupeau : à moins, l'éleveur suffit.
+  berger: (m) => !!m.sim.elevage?.enclos.some((e) => moutonsEtChevres(e) >= 8),
   armurier: (m) => !!m.sim.outils && [...m.sim.outils.liste, ...m.sim.outils.commandes].some((o) => METAL_FIN.includes(o.qualite)),
   orfevre: (m) => m.sim.stocks.some((s) => (['lapis_brut', 'emeraude_brute', 'diamant_brut'] as const).some((r) => quantite(s.contenu, r) > 0)),
 };

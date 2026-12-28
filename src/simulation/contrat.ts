@@ -655,6 +655,10 @@ export interface Parcelle {
   araire?: number;
   /** Ce qu'on y a récolté la fois d'avant : alterner donne un peu plus. */
   avant?: IdCulture;
+  /** Le joueur veut qu'on y mette du fumier avant chaque récolte ; heures déjà faites ; et c'est fait : la récolte suivante en est plus généreuse. */
+  fumer?: true;
+  epandu?: number;
+  fume?: true;
   /** Mûr : on récolte d'abord, puis c'est cela qu'on y sèmera. */
   ensuite?: IdCulture;
 }
@@ -699,7 +703,7 @@ export type GenreTravail = 'soigner' | GenreTache | 'creuser_terre' | 'remblayer
   // Premier lot du chapitre 4 : remplir la cruche ou l'outre ; frapper un filon ; mener une fournée ; faire effondrer une mine ; dégrossir les pierres brutes.
   | 'puiser' | 'extraire' | 'fondre' | 'effondrer' | 'trier'
   // Chapitre 5 : le foin. Donner le grain et ramasser les œufs se comptent avec `soigner`.
-  | 'faucher_foin' | 'botteler';
+  | 'faucher_foin' | 'botteler' | 'tondre' | 'boucherie' | 'fumer_champ';
 /** Pourquoi une ressource est entrée ou sortie : rien ne se crée ni ne disparaît autrement. */
 export type Cause = 'depart' | 'recolte' | 'fabrique' | 'rendu' | 'mange' | 'brule' | 'utilise' | 'use' | 'perdu' | 'vendu' | 'achete';
 

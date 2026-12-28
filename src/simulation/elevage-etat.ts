@@ -1,4 +1,5 @@
 import type { Vec } from '../rendu/contrat';
+import type { IdMetier } from '../donnees/metiers';
 import type { Contenu, Priorite } from './contrat';
 import { ELEVAGE, type EspeceElevage } from './donnees/elevage';
 
@@ -21,13 +22,16 @@ export interface Troupe {
   readonly etat: number;
   /** Malades : heures de soins déjà reçues. Elles ne meurent jamais (décision du créateur). */
   readonly malade?: number;
-  /** Dernière année où il en est né, et dernière année de la mue. */
+  /** Dernière année où il en est né, et dernière année de la mue ou de la tonte. */
   readonly nees?: number;
   readonly mue?: number;
+  /** Pas de la dernière tonte : leur toison repousse. */
+  readonly tondu?: number;
 }
 export type QuoiDeNeuf = 'naissance' | 'renard' | 'vente' | 'marmite';
-/** Trop de bêtes : celui qui s'en occupe vend ou garde pour la table ce qui dépasse, ou bien il n'en naît plus. */
-export type Surplus = 'eleveur' | 'naissances';
+/** Trop de bêtes : celui qui s'en occupe les vend au marchand (et ce qui reste part aux premiers froids), ou les mène à la cuisine, ou bien il n'en naît plus. */
+export type Surplus = 'eleveur' | 'cuisine' | 'naissances';
+const SURPLUS: readonly unknown[] = ['eleveur', 'cuisine', 'naissances'];
 export interface Enclos {
   readonly id: string;
   readonly nom?: string;
@@ -49,6 +53,13 @@ export interface Enclos {
   /** Pas des derniers soins, et heures faites des prochains. */
   readonly soigne?: number;
   readonly fait?: number;
+  /** Heures de tonte déjà faites cette année. */
+  readonly tonte?: number;
+  /** Bêtes à mener chez le boucher, et heures faites sur la première. */
+  readonly abattre?: Readonly<Partial<Record<EspeceElevage, number>>>;
+  readonly decoupe?: number;
+  /** Charges de fumier au tas. Absent : aucun troupeau n'y a vécu. */
+  readonly fumier?: number;
   /** Ce qui attend d'être ramassé. N'entre dans les comptes qu'une fois ramassé. */
   readonly attente: Contenu;
   /** Dernière saison (comptée depuis le début) où le renard est venu. */
@@ -83,6 +94,18 @@ export interface EtatElevage {
   readonly cages?: { readonly jour: number; readonly pris: Readonly<Partial<Record<EspeceElevage, number>>> };
 }
 
+/** Combien de moutons et de chèvres, petits compris : l'affaire du berger. */
+export const moutonsEtChevres = (e: Pick<Enclos, 'troupes'>): number => e.troupes.reduce((n, t) => n + (t.espece === 'mouton' || t.espece === 'chevre' ? t.adultes + (t.petits ?? []).reduce((k, p) => k + p.nombre, 0) : 0), 0);
+/** Les métiers nouveaux qui aident à ce travail. Le berger va deux fois plus vite là où moutons et chèvres font le plus gros des soins. */
+export function ouvragesElevage(l: EtatElevage | undefined, t: { readonly cle: string; readonly genre: string }): readonly IdMetier[] {
+  if (t.genre === 'tondre') return ['berger'];
+  if (t.genre === 'boucherie') return ['boucher'];
+  const e = t.genre === 'soigner' ? l?.enclos.find((x) => t.cle === `d:elevage/soin/${x.id}`) : undefined;
+  if (!e) return [];
+  const minutes = (oui: (x: EspeceElevage) => boolean): number => e.troupes.reduce((n, x) => n + (oui(x.espece) ? ELEVAGE[x.espece].soins * x.adultes : 0), 0);
+  return minutes((x) => x === 'mouton' || x === 'chevre') > minutes((x) => x !== 'mouton' && x !== 'chevre') ? ['berger'] : [];
+}
+
 type Brut = Readonly<Record<string, unknown>>;
 const estObjet = (v: unknown): v is Brut => typeof v === 'object' && v !== null && !Array.isArray(v);
 const estNombre = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
@@ -95,6 +118,11 @@ const point = (b: Brut): Vec | null => (typeof b['x'] === 'number' && typeof b['
 const espece = (v: unknown): v is EspeceElevage => typeof v === 'string' && Object.hasOwn(ELEVAGE, v);
 const NOUVELLES: readonly unknown[] = ['naissance', 'renard', 'vente', 'marmite'];
 
+/** Un nombre de bêtes par sorte ; rien s'il n'y en a aucune. */
+function compter(cle: 'abattre', v: unknown): { abattre?: Partial<Record<EspeceElevage, number>> } {
+  const l = estObjet(v) ? Object.entries(v).filter(([e, n]) => espece(e) && entier(n) > 0).map(([e, n]) => [e, entier(n)] as const) : [];
+  return l.length ? { [cle]: Object.fromEntries(l) } : {};
+}
 function troupe(b: Brut): Troupe[] {
   if (!espece(b['espece'])) return [];
   const petits = liste(b['petits']).flatMap((p): Portee[] => (entier(p['nombre']) > 0 ? [{ nombre: entier(p['nombre']), depuis: positif(p['depuis']) }] : []));
@@ -102,7 +130,7 @@ function troupe(b: Brut): Troupe[] {
   if (!adultes && !petits.length) return [];
   return [{
     espece: b['espece'], adultes, ...(petits.length && { petits }), faim: part(b['faim']), etat: part(b['etat'], 1),
-    ...(estNombre(b['malade']) && { malade: b['malade'] }), ...(estNombre(b['nees']) && { nees: b['nees'] }), ...(estNombre(b['mue']) && { mue: b['mue'] }),
+    ...(estNombre(b['malade']) && { malade: b['malade'] }), ...(estNombre(b['nees']) && { nees: b['nees'] }), ...(estNombre(b['mue']) && { mue: b['mue'] }), ...(estNombre(b['tondu']) && { tondu: b['tondu'] }),
   }];
 }
 /** Relit une sauvegarde. `contenu` : la lecture des quantités de `sauvegarde.ts`. Ce qui est illisible est laissé, jamais d'erreur. */
@@ -120,8 +148,8 @@ export function relireElevage(v: unknown, contenu: (v: unknown) => Contenu): Eta
       return [{
         id: b.id, ...(texte(b['nom']) && { nom: b['nom'].slice(0, 40) }), x: p.x, y: p.y, surface: positif(b['surface']), ...(estNombre(b['ouvert']) && { ouvert: b['ouvert'] }), pature: positif(b['pature']),
         troupes: liste(b['troupes']).flatMap(troupe).filter((t) => !especes.has(t.espece) && !!especes.add(t.espece)),
-        ...(estNombre(b['garder']) && { garder: entier(b['garder']) }), surplus: b['surplus'] === 'naissances' ? 'naissances' : 'eleveur', ...(b['tousLesJours'] === true && { tousLesJours: true as const }),
-        ...(estNombre(b['soigne']) && { soigne: b['soigne'] }), ...(positif(b['fait']) > 0 && { fait: positif(b['fait']) }), attente: contenu(b['attente']), ...(estNombre(b['renard']) && { renard: b['renard'] }),
+        ...(estNombre(b['garder']) && { garder: entier(b['garder']) }), surplus: SURPLUS.includes(b['surplus']) ? (b['surplus'] as Surplus) : 'eleveur', ...(b['tousLesJours'] === true && { tousLesJours: true as const }),
+        ...(estNombre(b['soigne']) && { soigne: b['soigne'] }), ...(positif(b['fait']) > 0 && { fait: positif(b['fait']) }), ...(positif(b['tonte']) > 0 && { tonte: positif(b['tonte']) }), ...compter('abattre', b['abattre']), ...(positif(b['decoupe']) > 0 && { decoupe: positif(b['decoupe']) }), ...(positif(b['fumier']) > 0 && { fumier: positif(b['fumier']) }), attente: contenu(b['attente']), ...(estNombre(b['renard']) && { renard: b['renard'] }),
         ...(estObjet(n) && espece(n['espece']) && NOUVELLES.includes(n['quoi']) && { nouvelle: { quoi: n['quoi'] as QuoiDeNeuf, espece: n['espece'], nombre: entier(n['nombre']), pas: positif(n['pas']) } }),
       }];
     }),

@@ -33,11 +33,11 @@ const ROLES: Readonly<Partial<Record<IdMetier, Role>>> = {
   // Chapitre 4 : chacun la sienne.
   couvreur: 'couvreur', charbonnier: 'charbonnier', tonnelier: 'tonnelier', boucher: 'boucher', menestrel: 'menestrel',
   cuisinier: 'cuisinier', chaufournier: 'chaufournier', tuilier: 'tuilier', terrassier: 'terrassier', puisatier: 'puisatier', charretier: 'charretier', marechal_ferrant: 'marechal_ferrant', charron: 'charron', bourrelier: 'bourrelier',
-  saunier: 'saunier', cordier: 'cordier', fileuse: 'fileuse', herboriste: 'herboriste', soigneur: 'soigneur', intendant: 'intendant', armurier: 'armurier',
+  saunier: 'saunier', cordier: 'cordier', fileuse: 'fileuse', herboriste: 'herboriste', berger: 'berger', soigneur: 'soigneur', intendant: 'intendant', armurier: 'armurier',
 };
 const GESTES: Readonly<Record<GenreTravail, PoseDessin>> = {
   soigner: 'debout', abattre: 'bucheronner', arracher_souche: 'becher', enlever_rocher: 'piocher', deplacer_rocher: 'pousser', debroussailler: 'faucher', glaner: 'cueillir', pecher: 'pecher_ligne', poser_collet: 'cueillir', relever_collet: 'cueillir', reparer: 'marteler', prospecter: 'piocher', forger: 'marteler', creuser: 'piocher', creuser_terre: 'creuser_pelle', remblayer: 'becher', tailler: 'marteler', scier: 'scier', becher: 'becher', semer: 'semer', desherber: 'cueillir', recolter: 'faucher', cueillir: 'cueillir',
-  ranger: 'debout', garnir_feu: 'debout', apporter_graines: 'debout', apporter_materiaux: 'debout', batir: 'marteler', poser: 'pousser', fabriquer_outil: 'scier', forger_outil: 'marteler', entretenir_outil: 'marteler', apprendre: 'attendre', afficher: 'marteler', lire_avis: 'lire', cuisiner: 'cuisiner', arroser: 'arroser', conserver: 'cueillir', puiser: 'cueillir', extraire: 'piocher', effondrer: 'piocher', fondre: 'cueillir', trier: 'marteler', faucher_foin: 'faucher', botteler: 'cueillir',
+  ranger: 'debout', garnir_feu: 'debout', apporter_graines: 'debout', apporter_materiaux: 'debout', batir: 'marteler', poser: 'pousser', fabriquer_outil: 'scier', forger_outil: 'marteler', entretenir_outil: 'marteler', apprendre: 'attendre', afficher: 'marteler', lire_avis: 'lire', cuisiner: 'cuisiner', arroser: 'arroser', conserver: 'cueillir', puiser: 'cueillir', extraire: 'piocher', effondrer: 'piocher', fondre: 'cueillir', trier: 'marteler', faucher_foin: 'faucher', botteler: 'cueillir', tondre: 'traire', boucherie: 'debout', fumer_champ: 'remblayer',
 };
 const OBJETS: Readonly<Partial<Record<IdRessource, Objet>>> = {
   bois: 'fagot', planches: 'planche', pierre: 'pierre', pierre_taillee: 'pierre', paille: 'gerbe', ble: 'gerbe', fourrage: 'gerbe', osier: 'fagot', legumes: 'panier', fruits: 'panier', graines_plants: 'semence', pain: 'pains', farine: 'sac', riz: 'sac',
@@ -135,11 +135,16 @@ export function poseDe(p: Personne, travail: GenreTravail | undefined, enMarche:
     default: return p.besoins.froid > 0.6 && froid > 0.3 ? 'grelotter' : p.passage ? 'ouvrir_porte' : 'attendre';
   }
 }
+const aTraire = (m: Pick<Monde, 'sim'>, cle: string): boolean => !!m.sim.elevage?.enclos.some((e) => cle.endsWith(`/${e.id}`) && (e.attente.lait ?? 0) > 0.2);
 /** Ce que dit la tâche de plus que son genre : couvrir un toit que l'on répare, nouer sa ligne avant de pêcher. */
 export function gesteDeTache(m: Pick<Monde, 'sim'>, t: { cle: string; genre: GenreTravail } | null | undefined): Geste | undefined {
   if (t?.genre === 'pecher') return m.sim.peche?.ligne ? undefined : 'cueillir';
   // Le grain d'abord, à la volée ; puis les œufs, un à un.
-  if (t?.genre === 'soigner' && t.cle.startsWith('d:elevage/')) return 'fait' in t && 'heures' in t && Number(t.fait) < Number(t.heures) * 0.45 ? 'semer' : 'cueillir';
+  if (t?.genre === 'soigner' && t.cle.startsWith('d:elevage/')) {
+    const part = 'fait' in t && 'heures' in t ? Number(t.fait) / Number(t.heures) : 1;
+    // Le foin d'abord ; puis la traite, une bête après l'autre, s'il y en a une à traire.
+    return part < 0.45 && !(part > 0.2 && aTraire(m, t.cle)) ? 'semer' : aTraire(m, t.cle) ? 'traire' : 'cueillir';
+  }
   if (t?.genre === 'botteler') return 'botteler';
   return t?.genre === 'reparer' && m.sim.taches.find((x) => `t:${x.id}` === t.cle)?.objetId?.startsWith('toit:') ? 'couvrir_toit' : undefined;
 }

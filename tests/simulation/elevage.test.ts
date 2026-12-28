@@ -64,7 +64,8 @@ describe('le réglage et l’enclos', () => {
     expect(vue(e)).toMatchObject({ ferme: true, tetes: 0, lits: 8, surplus: 'eleveur', tousLesJours: false });
     expect(Math.abs(vue(e).surface - 80)).toBeLessThan(6);
     expect(vue(e).places.poule).toBe(Math.floor(vue(e).surface / 4));
-    expect(S.direContenance(80)).toBe('20 poules, ou 16 oies');
+    expect(S.direContenance(30)).toBe('7 poules, ou 6 oies');
+    expect(S.direContenance(100)).toBe('25 poules, ou 5 moutons, ou 1 vache');
     expect(S.enclosA(e, milieu)).toBe(enclos(e).id);
     expect(S.enclosA(e, { x: milieu.x + 30, y: milieu.y })).toBeNull();
     // Déjà un enclos : on ne le propose plus.
@@ -294,7 +295,7 @@ describe('le marchand', () => {
   }
   it('vend poules et oies, livrées dans l’enclos ; refuse avec la vraie raison', () => {
     const { e: e0 } = ferme();
-    expect(S.lireElevage(e0)!.offres.map((o) => [o.espece, o.prix, o.possible])).toEqual([['poule', 12, false], ['oie', 25, false]]);
+    expect(S.lireElevage(e0)!.offres.slice(0, 2).map((o) => [o.espece, o.prix, o.possible])).toEqual([['poule', 12, false], ['oie', 25, false]]);
     let e = auMarche(e0, 60);
     e = ok(S.acheterVolaille(e, 'poule', 4)).etat;
     expect([e.simulation!.pieces, vue(e).tetes]).toEqual([12, 4]);
@@ -341,12 +342,15 @@ describe('la sauvegarde', () => {
 });
 
 describe('la table des bêtes', () => {
-  it('six sortes prêtes, deux allumées ; les autres ne se montrent nulle part', () => {
+  it('six sortes, toutes allumées : deux au poulailler, quatre à l’étable', () => {
     expect(ESPECES).toHaveLength(6);
-    expect(ESPECES.filter((x) => ELEVAGE[x].allumee)).toEqual(['poule', 'oie']);
+    expect(S.VOLAILLES).toEqual(['poule', 'oie']);
+    expect(S.BETAIL).toEqual(['mouton', 'chevre', 'cochon', 'vache']);
+    expect(ESPECES.every((x) => ELEVAGE[x].allumee)).toBe(true);
     const { e } = ferme();
-    expect(S.lireElevage(e)!.offres).toHaveLength(2);
-    expect(refus(S.acheterVolaille(e, 'vache'))).toMatch(/pas encore/);
+    // Les six, et le porcelet.
+    expect(S.lireElevage(e)!.offres).toHaveLength(7);
+    expect(refus(S.acheterVolaille(e, 'vache'))).toMatch(/Plus de place : il faut 100 m²/);
   });
   it('dix petits pas ou un grand : la même basse-cour', () => {
     const { e: e0, milieu } = ferme();
