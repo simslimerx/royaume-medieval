@@ -4,8 +4,7 @@ import type { Contenu } from '../contrat';
 
 /**
  * L'élevage (`activerElevage`) : les bêtes, l'enclos, le renard et le pré à foin. Aucune logique ici.
- * Les six sortes de bêtes sont dans la table ; seules celles qui sont `allumee` s'achètent et se montrent. Les troupeaux (moutons, chèvres, cochons, vaches)
- * attendent leur lot : il suffira de les allumer, de leur donner un abri et un dessin.
+ * Les volailles dorment au poulailler ; les troupeaux (moutons, chèvres, cochons, vaches), dans une étable : une pièce couverte où l'on a posé un râtelier.
  */
 export type EspeceElevage = 'poule' | 'oie' | 'mouton' | 'chevre' | 'cochon' | 'vache';
 /** Où elles dorment : l'objet tout fait, ou un bâtiment dessiné par le joueur (`mangeoire` dedans). */
@@ -20,8 +19,9 @@ export interface FicheElevage {
   petit: string;
   petits: string;
   feminin: boolean;
-  /** Chez le marchand, en pièces. */
+  /** Chez le marchand, en pièces ; un petit, s'il en vend. */
   prix: number;
+  prixPetit?: number;
   /** Mètres carrés d'enclos ; un petit en prend la moitié. */
   prairie: number;
   abri: AbriElevage;
@@ -36,8 +36,12 @@ export interface FicheElevage {
   soins: number;
   /** Ce qu'elle donne chaque jour, vivante, selon la saison. */
   parJour?: { readonly ressource: IdRessource; readonly quantite: Readonly<Record<Saison, number>> };
-  /** Ce qu'elle donne une fois par an, au début de cette saison : la mue de l'oie, la tonte. */
-  parAn?: { readonly ressource: IdRessource; readonly quantite: number; readonly saison: Saison };
+  /** Ce qu'elle donne une fois par an, au début de cette saison : la mue de l'oie. `heures` : il faut le lui prendre, bête par bête (la tonte, `TONTE`). */
+  parAn?: { readonly ressource: IdRessource; readonly quantite: number; readonly saison: Saison; readonly heures?: number };
+  /** Heures chez le boucher. Absent : une volaille, c'est fait en passant. */
+  decoupe?: number;
+  /** Charges de fumier par jour. */
+  fumier?: number;
   /** Ce qu'on en tire à la fin. */
   boucherie: Contenu;
   /** Au printemps : un petit pour tant d'adultes, jamais plus de `max` par mère et père. */
@@ -55,25 +59,26 @@ export const ELEVAGE: Readonly<Record<EspeceElevage, FicheElevage>> = {
     parJour: { ressource: 'oeufs', quantite: { ...jamais, printemps: 0.5 } }, parAn: { ressource: 'plumes', quantite: 1, saison: 'ete' }, boucherie: { viande: 0.75, plumes: 0.5 }, naissance: { pour: 2, jours: 12 },
   },
   mouton: {
-    nom: 'mouton', noms: 'moutons', petit: 'agneau', petits: 'agneaux', feminin: false, prix: 40, prairie: 20, abri: 'etable', place: 1.5, grain: 0, herbe: 0.4, hiver: 6, soins: 5,
-    parAn: { ressource: 'laine', quantite: 2, saison: 'ete' }, boucherie: { viande: 2, peaux: 1, suif: 1 }, naissance: { pour: 2, jours: 24 },
+    allumee: true, nom: 'mouton', noms: 'moutons', petit: 'agneau', petits: 'agneaux', feminin: false, prix: 40, prairie: 20, abri: 'etable', place: 1.5, grain: 0, herbe: 0.4, hiver: 6, soins: 5,
+    parAn: { ressource: 'laine', quantite: 2, saison: 'printemps', heures: 0.5 }, decoupe: 1.5, fumier: 0.05, boucherie: { viande: 2, peaux: 1, suif: 1 }, naissance: { pour: 2, jours: 24 },
   },
   chevre: {
-    nom: 'chèvre', noms: 'chèvres', petit: 'chevreau', petits: 'chevreaux', feminin: true, prix: 50, prairie: 20, abri: 'etable', place: 1.5, grain: 0, herbe: 0.4, hiver: 6, soins: 12,
-    parJour: { ressource: 'lait', quantite: { printemps: 0.3, ete: 0.3, automne: 0.3, hiver: 0 } }, boucherie: { viande: 1.5, peaux: 1, suif: 0.5 }, naissance: { pour: 2, jours: 24 },
+    allumee: true, nom: 'chèvre', noms: 'chèvres', petit: 'chevreau', petits: 'chevreaux', feminin: true, prix: 50, prairie: 20, abri: 'etable', place: 1.5, grain: 0, herbe: 0.4, hiver: 6, soins: 12,
+    parJour: { ressource: 'lait', quantite: { printemps: 0.3, ete: 0.3, automne: 0.3, hiver: 0 } }, decoupe: 1.5, fumier: 0.05, boucherie: { viande: 1.5, peaux: 1, suif: 0.5 }, naissance: { pour: 2, jours: 24 },
   },
   cochon: {
-    nom: 'cochon', noms: 'cochons', petit: 'porcelet', petits: 'porcelets', feminin: false, prix: 45, prairie: 15, abri: 'etable', place: 1.5, grain: 0, herbe: 0.3, hiver: 4, soins: 7,
-    boucherie: { viande: 4, peaux: 1, suif: 2 }, naissance: { pour: 2, jours: 36, parCouple: 4 },
+    allumee: true, nom: 'cochon', noms: 'cochons', petit: 'porcelet', petits: 'porcelets', feminin: false, prix: 45, prixPetit: 15, prairie: 15, abri: 'etable', place: 1.5, grain: 0, herbe: 0.3, hiver: 4, soins: 7,
+    decoupe: 3, fumier: 0.05, boucherie: { viande: 4, peaux: 1, suif: 2 }, naissance: { pour: 2, jours: 36, parCouple: 4 },
   },
   vache: {
-    nom: 'vache', noms: 'vaches', petit: 'veau', petits: 'veaux', feminin: true, prix: 240, prairie: 100, abri: 'etable', place: 4, grain: 0, herbe: 2, hiver: 28, soins: 45,
-    parJour: { ressource: 'lait', quantite: { printemps: 1, ete: 1, automne: 1, hiver: 0.4 } }, boucherie: { viande: 10, peaux: 3, suif: 3 }, naissance: { pour: 3, jours: 48 },
+    allumee: true, nom: 'vache', noms: 'vaches', petit: 'veau', petits: 'veaux', feminin: true, prix: 240, prairie: 100, abri: 'etable', place: 4, grain: 0, herbe: 2, hiver: 28, soins: 45,
+    parJour: { ressource: 'lait', quantite: { printemps: 1, ete: 1, automne: 1, hiver: 0.4 } }, decoupe: 5, fumier: 0.3, boucherie: { viande: 10, peaux: 3, suif: 3 }, naissance: { pour: 3, jours: 48 },
   },
 };
 export const ESPECES = Object.keys(ELEVAGE) as readonly EspeceElevage[];
-/** Celles que ce lot allume. */
+/** Celles qui dorment au poulailler, et celles qui dorment à l'étable. */
 export const VOLAILLES = ESPECES.filter((e) => ELEVAGE[e].allumee && ELEVAGE[e].abri === 'poulailler');
+export const BETAIL = ESPECES.filter((e) => ELEVAGE[e].allumee && ELEVAGE[e].abri === 'etable');
 
 export const ENCLOS = {
   /** Mètres carrés : au moins, et jusqu'où l'on cherche la clôture. */
@@ -89,6 +94,14 @@ export const ENCLOS = {
 export const POULAILLER = { type: 'poulailler', places: 8 } as const;
 /** `garde` : ce que l'on y met d'avance, par sorte de nourriture. */
 export const MANGEOIRE = { type: 'mangeoire', garde: { ble: 3, fourrage: 6 }, reste: 1, /** On laisse au moins tant de gerbes aux gens. */ auxGens: 2 } as const;
+/** Le râtelier à foin fait d'une pièce couverte une étable. `touche` : la maison tient à l'enclos si l'un de ses murs en est à moins de tant de mètres. */
+export const ETABLE = { ratelier: 'ratelier_foin', touche: 1 } as const;
+/** On tond du huitième jour du printemps à la fin de l'automne ; tant de jours après, la toison a repoussé à moitié, puis toute. */
+export const TONTE = { des: 7, mi: 14, pleine: 28 } as const;
+/** Le tas de l'étable : ce qu'il garde, ce qu'une charge couvre (m²), les heures pour l'épandre, ce que la récolte suivante gagne, et jusqu'où l'on va le chercher (m). */
+export const FUMIER = { max: 60, couvre: 25, heures: 0.4, recolte: 1.15, loin: 200 } as const;
+/** Un cochon se nourrit seul en forêt, à l'automne : il y a des glands. */
+export const GLANDEE: Saison = 'automne';
 /** L'herbe de l'enclos : bottes par mètre carré et par jour, et ce qui tient debout. */
 export const PATURE = { parJour: { printemps: 0.03, ete: 0.024, automne: 0.018, hiver: 0 } satisfies Record<Saison, number>, plein: 0.3, sec: 1 / 3 } as const;
 
@@ -119,7 +132,7 @@ export const NAISSANCES = { jours: [3, 10] as const, heure: 8 } as const;
 /** Les bêtes en trop : ce que le marchand en donne, et le jour d'hiver où l'on n'en garde que le nombre voulu. */
 export const SURNOMBRE = { part: 0.5, jourHiver: 1 } as const;
 /** Ce que le marchand a dans ses cages à chaque passage. */
-export const CAGES: Readonly<Partial<Record<EspeceElevage, number>>> = { poule: 8, oie: 4 };
+export const CAGES: Readonly<Partial<Record<EspeceElevage, number>>> = { poule: 8, oie: 4, mouton: 6, chevre: 4, cochon: 4, vache: 2 };
 
 export const RENARD = {
   /** Une chance par saison qu'il rôde, et la nuit de son passage (jours de la saison). */

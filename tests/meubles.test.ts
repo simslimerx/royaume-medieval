@@ -241,9 +241,9 @@ describe('meubles', () => {
     or.forEach((n, i) => expect(n, tresors[i]!.id).toBeGreaterThan(i ? or[i - 1]! : 0));
     const reserves = listerMeubles().filter((f) => f.categorie === 'reserve');
     expect(reserves).toHaveLength(14);
-    // Les rangements des minéraux gardent pour de bon, mais ne s'améliorent pas : rangés parmi les décors, comme l'enclume.
-    const mineraux = listerMeubles().filter((f) => ['ratelier_barres', 'ecrin_gemmes'].includes(f.id));
-    expect(mineraux.map((f) => f.categorie)).toEqual(['decor', 'decor']);
+    // Les rangements des minéraux et le râtelier de l'étable gardent pour de bon, mais ne s'améliorent pas : rangés parmi les décors, comme l'enclume.
+    const mineraux = listerMeubles().filter((f) => ['ratelier_barres', 'ratelier_foin', 'ecrin_gemmes'].includes(f.id));
+    expect(mineraux.map((f) => f.categorie)).toEqual(['decor', 'decor', 'decor']);
     for (const f of [...reserves, ...mineraux]) {
       const c = f.capacite;
       if (!c || !('quantite' in c)) throw new Error(`${f.id} : capacité de réserve absente`);

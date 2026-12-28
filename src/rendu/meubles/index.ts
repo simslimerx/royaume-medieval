@@ -13,6 +13,7 @@ import { bureauRiche } from './bureaux-nobles';
 import { armoireForte, bourseCuir, coffreDeBois, coffreFort, potCache, tresorRoyal } from './coffres';
 import { caveVoutee, crochetsCheminee, sechoirHerbes } from './conserves';
 import { cheminee, fourneau } from './cuissons-nobles';
+import { ratelierFoin } from './etable';
 import { atrePierre, foyer } from './feux';
 import { enclume, souffletForge } from './forge';
 import { ecrinGemmes, ratelierBarres } from './rangements-metaux';
@@ -187,6 +188,7 @@ const DESSINS: Record<IdMeuble, Dessinateur> = {
   enclume,
   soufflet_forge: souffletForge,
   ratelier_barres: ratelierBarres,
+  ratelier_foin: ratelierFoin,
   ecrin_gemmes: ecrinGemmes,
 };
 
@@ -237,7 +239,7 @@ function preparer(fiche: FicheMeuble, o: OptionsMeuble): Plan {
     teinte: o.teinte,
     decroche: o.decroche,
     feu: fiche.categorie === 'cuisson' ? o.feu : undefined,
-    ...((fiche.categorie === 'reserve' || fiche.id === 'ratelier_barres' || fiche.id === 'ecrin_gemmes') && o.plein !== undefined && { plein: huitieme(o.plein) }),
+    ...((fiche.categorie === 'reserve' || fiche.id === 'ratelier_barres' || fiche.id === 'ratelier_foin' || fiche.id === 'ecrin_gemmes') && o.plein !== undefined && { plein: huitieme(o.plein) }),
     ...(o.stock && { stock: o.stock }),
     finition: origine,
     bati: garnie || fiche.finitionVisible === false || !o.finition ? origine : offerte,

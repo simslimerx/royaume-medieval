@@ -48,6 +48,6 @@ export const CACHES: ReadonlySet<string> = new Set([
   // Les fours, et les rangements des minéraux qui vont avec.
   ...(FOURS_BRANCHES ? [] : ['meule_charbon', 'meule_briques', 'bas_fourneau', 'four_fondeur', 'parc_minerai', 'appentis_charbon', 'ratelier_barres', 'ecrin_gemmes']),
   ...(SOIF_BRANCHEE ? [] : ['puits_fortune']),
-  ...(ELEVAGE_BRANCHE ? [] : ['poulailler', 'mangeoire']),
+  ...(ELEVAGE_BRANCHE ? [] : ['poulailler', 'mangeoire', 'ratelier_foin']),
   ...(CULTURES_BRANCHEES ? [] : ['sechoir_herbes', 'crochets_cheminee', 'cave_voutee', 'fumoir']),
 ]);

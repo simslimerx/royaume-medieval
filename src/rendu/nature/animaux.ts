@@ -214,7 +214,7 @@ interface Patte {
 }
 
 /** Quatre pattes articulées qui dépassent sur les côtés et avancent en diagonale. `bout` : sabot ou chaussette. */
-function pattes(ctx: Ctx, pose: PoseAnimal, avant: Patte, arriere: Patte, pas: number, w: number, teinte: string, bout: string, part: number, ep: number): void {
+export function pattes(ctx: Ctx, pose: PoseAnimal, avant: Patte, arriere: Patte, pas: number, w: number, teinte: string, bout: string, part: number, ep: number): void {
   const p = pose.phase * TOUR;
   const membres = ([[avant, -1, 0], [avant, 1, Math.PI], [arriere, -1, Math.PI], [arriere, 1, 0]] as const).map(([m, s, d]) => {
     const e = pose.marche * Math.sin(p + d) * pas;

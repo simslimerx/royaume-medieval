@@ -25,7 +25,7 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     plante_pot: libre('Plante en pot', 5), caisse: libre('Caisse de bois', 5), bassine: libre('Bassine', 5), treteaux: libre('Table à tréteaux', 5), peau_bete: libre('Peau de bête', 5), tonneau: libre('Tonneau', 5),
     tabouret: libre('Tabouret', 6), huche_pain: libre('Huche à pain', 6), crochets_cheminee: libre('Crochets de cheminée', 6), coffre: libre('Coffre', 6), lit_planches: libre('Lit de planches', 6), atre_pierre: libre('Âtre en pierre', 6),
     // Arrivés après l'annexe : avec les outils de fer.
-    enclume: libre('Enclume', 6), soufflet_forge: libre('Soufflet de forge', 6),
+    ratelier_foin: des('Râtelier à foin', 6), enclume: libre('Enclume', 6), soufflet_forge: libre('Soufflet de forge', 6),
     // Les rangements de la mine et des fours ; les deux autres sont dehors.
     ratelier_barres: libre('Râtelier à barres', 7), ecrin_gemmes: des('Écrin à gemmes', 21),
     torche: libre('Torche', 7), banc: libre('Banc', 7), saloir: libre('Saloir', 7), ratelier_outils: libre('Râtelier à outils', 7), tapis: libre('Tapis', 7),
@@ -107,8 +107,7 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     ane: libre('Âne', 1),
     cheval: libre('Cheval', 10),
     poule: libre('Poule', 3), oie: libre('Oie', 5),
-    // Les troupeaux attendent leur lot.
-    chevre: { nom: 'Chèvre', niveau: 6, attend: true }, cochon: { nom: 'Cochon', niveau: 6, attend: true }, mouton: { nom: 'Mouton', niveau: 7, attend: true }, vache: { nom: 'Vache', niveau: 9, attend: true },
+    chevre: libre('Chèvre', 6), cochon: libre('Cochon', 6), mouton: libre('Mouton', 7), vache: libre('Vache', 9),
   },
   nature: {
     herbes_hautes: libre('Herbes hautes', 2), chene: libre('Chêne', 2),
