@@ -1,9 +1,10 @@
 import type { ObjetScene, Vec } from '../contrat';
 import { contourEncre, remplir } from '../encre';
-import { ovale, rectangle } from '../formes';
+import { courbe, ovale, rectangle } from '../formes';
+import { hacher } from '../alea';
 import { filet, latte, moellon } from '../meubles/outils';
 import { bosse, herbes } from '../mobilier/outils';
-import { PALETTE, alpha } from '../palette';
+import { PALETTE, alpha, assombrir, varierDe } from '../palette';
 import { tissu } from '../textures';
 import { biseau, ombreContact, ombreVolume } from '../volume';
 import { BLASONS, type Blason, fanion } from './blasons';
@@ -40,6 +41,51 @@ export const creerCordeau = (l: number, h: number, teinte = '#c8dc9a'): ObjetSce
     { couche: 'exterieurBas', dessiner(k) { tendre(k, a, b); tendre(k, b, c); tendre(k, c, d); tendre(k, d, a); } },
   ];
 };
+/** La limite d'une zone commune de `l` sur `h` m, son milieu en (0, 0) : des tirets verts (planche 7). Les bornes vertes sont à part. */
+export const creerLimiteCommune = (l: number, h: number): ObjetScene[] => [{
+  couche: 'exterieurBas',
+  dessiner(c) {
+    const f = rectangle(0, 0, l, h);
+    c.save();
+    c.setLineDash([0.42, 0.26]);
+    filet(c, f, PALETTE.encre, 0.15, true);
+    filet(c, f, '#4f9a62', 0.095, true);
+    c.restore();
+  },
+}];
+/** Le lierre d'une maison laissée (planche 6) : il grimpe du sol sur le toit d'une maison de `l` sur `h` m, son coin en (0, 0). `part` : de rien à tout, à mesure qu'elle s'abîme. */
+export const creerLierre = (l: number, h: number, g: number, part = 1): ObjetScene[] => [{
+  couche: 'toit',
+  dessiner(c) {
+    c.save();
+    c.beginPath(); c.rect(-0.75, -0.7, l + 1.5, h + 1.9); c.clip();
+    const f: { x: number; y: number; r: number; a: number; k: number }[] = [];
+    const pieds: readonly (readonly [number, number, number, number])[] = [[-0.3, h + 0.45, 3.1, -0.95], [l + 0.4, h * 0.3, 2.2, Math.PI * 0.9], [l * 0.95, h + 0.45, 2.3, -1.9]];
+    pieds.forEach(([px, py, L0, a], n) => {
+      const L = L0 * part;
+      for (let b = 0; b < 7; b++) {
+        const da = (b - 3) * 0.24 + (hacher(g, n, b) - 0.5) * 0.2;
+        const q = Array.from({ length: 9 }, (_, i) => { const t = i / 8; const aa = a + da * (0.4 + t) + 0.22 * Math.sin(t * 7 + b + g); return P(px + Math.cos(aa) * L * t * (0.55 + 0.55 * hacher(g, n, b, 2)), py + Math.sin(aa) * L * t * (0.55 + 0.55 * hacher(g, n, b, 2))); });
+        const t = courbe(q, 7);
+        filet(c, t, '#3a2a1c', 0.045);
+        t.forEach((o, i) => { const u = i / t.length; for (let k = 0; k < 2; k++) f.push({ x: o.x + (hacher(g + n, b, i, k) - 0.5) * 0.3, y: o.y + (hacher(g + n, b, i, k + 5) - 0.5) * 0.3, r: (0.1 + 0.07 * hacher(b, i, k)) * (1 - u * 0.45), a: hacher(i, b, k, n) * 6.28, k: hacher(i, k, b) }); });
+      }
+    });
+    const feuille = (o: (typeof f)[0], d: number, e: number): void => {
+      c.save(); c.translate(o.x + d, o.y + d * 1.2); c.rotate(o.a); c.scale(o.r * e, o.r * e);
+      c.beginPath(); c.moveTo(-0.7, 0); c.quadraticCurveTo(-0.9, -0.9, -0.1, -0.85); c.lineTo(0.25, -0.5); c.lineTo(1.1, 0); c.lineTo(0.25, 0.5); c.lineTo(-0.1, 0.85); c.quadraticCurveTo(-0.9, 0.9, -0.7, 0); c.closePath(); c.fill(); c.restore();
+    };
+    c.fillStyle = alpha(PALETTE.fondOmbre, 0.3);
+    for (const o of f) feuille(o, 0.05, 1.05);
+    f.forEach((o, i) => {
+      c.fillStyle = '#15291c'; feuille(o, 0, 1.2);
+      c.fillStyle = varierDe(o.k > 0.88 ? '#6f9a42' : i % 3 ? '#2f6b34' : assombrir('#2c5f2c', 0.15), o.k, hacher(i, 3), 0.16); feuille(o, 0, 1);
+      c.strokeStyle = alpha('#b9d99a', 0.6); c.lineWidth = 0.01;
+      c.beginPath(); c.moveTo(o.x - Math.cos(o.a) * o.r * 0.5, o.y - Math.sin(o.a) * o.r * 0.5); c.lineTo(o.x + Math.cos(o.a) * o.r * 0.7, o.y + Math.sin(o.a) * o.r * 0.7); c.stroke();
+    });
+    c.restore();
+  },
+}];
 /** La toile des premiers soirs : une bâche écrue sur une perche, tendue par quatre cordes. On dort dessous. Le faîte suit l'axe des x. */
 export const creerToile = (g: number): ObjetScene[] => {
   const [l, h] = [2.7, 2.1];

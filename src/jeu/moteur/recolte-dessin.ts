@@ -5,7 +5,7 @@ import type { Boite } from '../../rendu/formes';
 import { RAMASSAGE } from '../../simulation/donnees/travaux';
 import { creerArbreCouche, creerArbreEntame, creerBaiesDeBuisson, creerBaluchon, creerBranchesAuSol, creerCollet, creerEtabli, creerHalteMarchand, creerHutte, creerPierresAuSol, creerRocherExploite, creerSouche, creerTasAuSol, creerTerreNue, ETATS_COLLET } from '../../rendu/chantiers';
 import { essenceDe } from '../../rendu/chantiers/abattage';
-import { creerBorne, creerCordeau, creerFanion, creerToile } from '../../rendu/familles';
+import { creerBorne, creerCordeau, creerFanion, creerLierre, creerLimiteCommune, creerToile } from '../../rendu/familles';
 import { placer } from '../../rendu/volume';
 import { boiteChariot, objetsCaravane, piecesATerre } from './caravane-dessin';
 import { dessinerEntreeEffondree } from '../../rendu/terrain';
@@ -46,7 +46,15 @@ export function boiteRecolte(s: SujetRecolte): Boite {
     case 'pierres': return carre(rocherDe(s).rayon * 1.12 + 0.65);
     case 'borne': return carre(0.75);
     case 'toile': return carre(2.5);
-    case 'fanion': return carre(1.95);
+    // Au plus juste : qui passe à côté du fanion n'est pas dessous, et ne coûte donc pas un morceau de carte à repeindre.
+    case 'fanion': return { x0: -0.75, y0: -0.45, x1: 0.75, y1: 1.55 };
+    case 'commune': { const [l, h] = mesure(s.type); return { x0: -l / 2 - 0.3, y0: -h / 2 - 0.3, x1: l / 2 + 0.3, y1: h / 2 + 0.3 }; }
+    case 'lierre': {
+      const [l, h] = mesure(s.type);
+      const [c, sn] = [Math.cos(s.angle), Math.sin(s.angle)];
+      const pts = [[-0.8, -0.75], [l + 0.8, -0.75], [l + 0.8, h + 1.25], [-0.8, h + 1.25]].map(([a, b]) => ({ x: a! * c - b! * sn, y: a! * sn + b! * c }));
+      return { x0: Math.min(...pts.map((p) => p.x)), y0: Math.min(...pts.map((p) => p.y)), x1: Math.max(...pts.map((p) => p.x)), y1: Math.max(...pts.map((p) => p.y)) };
+    }
     case 'cordeau': { const [l, h] = mesure(s.type); return { x0: -l / 2 - 0.3, y0: -h / 2 - 0.3, x1: l / 2 + 0.3, y1: h / 2 + 0.3 }; }
     case 'baies': return carre(couronneDe(s.type) * 0.62 + 0.25);
   }
@@ -93,6 +101,8 @@ export function objetsRecolte(s: SujetRecolte): ObjetScene[] {
     case 'cordeau': return creerCordeau(...mesure(s.type));
     case 'toile': return poser(creerToile(s.graine), s.angle);
     case 'fanion': return creerFanion(s.type, s.graine);
+    case 'commune': return creerLimiteCommune(...mesure(s.type));
+    case 'lierre': return poser(creerLierre(...mesure(s.type), s.graine, s.part), s.angle, 1);
     case 'collet': return creerCollet(s.graine, { etat: ETATS_COLLET[s.modele], ...(s.type && { espece: s.type as 'lapin' }) });
     // `fin` : rien que le nuage, qui bouge ; les pierres sont une autre image, qui ne bouge pas. Reprise par l'herbe, il n'en reste rien à voir.
     case 'eboulis': return [{
