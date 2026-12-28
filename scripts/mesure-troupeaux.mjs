@@ -68,8 +68,8 @@ try {
         await page.evaluate(() => {
           const m = window.jeu.moteur;
           if (window.compte) { window.compte.ms = 0; return; }
-          const c = (window.compte = { ms: 0 });
-          const suivre = (o, f) => { const vrai = o?.[f]; if (vrai) o[f] = function (...a) { const t0 = performance.now(); try { return vrai.apply(this, a); } finally { c.ms += performance.now() - t0; } }; };
+          const c = (window.compte = { ms: 0, dans: 0 });
+          const suivre = (o, f) => { const vrai = o?.[f]; if (vrai) o[f] = function (...a) { const t0 = performance.now(); c.dans++; try { return vrai.apply(this, a); } finally { if (!--c.dans) c.ms += performance.now() - t0; } }; };
           suivre(m.basseCour, 'betes');
           suivre(m.monde?.animaux, 'avancer');
         });

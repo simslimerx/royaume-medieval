@@ -2732,7 +2732,7 @@ export class MoteurGl implements MoteurJeu {
     const posees = this.repos && t - this.animeA < CADENCE_REPOS.vivant - 8;
     if (!posees) this.animeA = t;
     if (monde) {
-      const zones = monde.animaux.avancer(this.scene!.animaux, (x, y) => estDecouvert(etat, x, y), this.zone, this.cam.echelle, this.ratio, this.temps, t, { ...env, ombre: this.soleil }, monde.dominante, this.cadence.blocs < 4 && !this.repos, this.etageVise ? [] : this.pilleurs(etat));
+      const zones = monde.animaux.avancer(this.scene!.animaux, (x, y) => estDecouvert(etat, x, y), this.zone, this.cam.echelle, this.ratio, this.temps, t, { ...env, ombre: this.soleil }, monde.dominante, this.cadence.blocs < 4 && !this.repos, this.etageVise ? undefined : () => this.pilleurs(etat));
       for (const z of zones ?? []) for (const j of [this.jeu, this.prochain, this.passe?.jeu]) j?.salir(z, true);
       this.vivant = monde.animaux.nombre > 0;
     }

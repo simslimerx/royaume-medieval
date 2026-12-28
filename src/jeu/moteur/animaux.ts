@@ -102,10 +102,12 @@ export class Animaux {
   }
 
   /**
-   * Fait un pas s'il est temps. `groupes` : ceux des blocs visibles. Renvoie les zones à repeindre, ou null si rien n'a bougé.
+   * Fait un pas s'il est temps. `groupes` : ceux des blocs visibles ; `lesAutres` : bêtes de l'élevage, pilleurs, âne de la caravane. Renvoie les zones à repeindre, ou null si rien n'a bougé.
    */
-  avancer(groupes: readonly AnimalSauvage[], estVu: (x: number, y: number) => boolean, zone: Boite, echelle: number, ratio: number, temps: number, t: number, env: Env, climat: Etape, lent: boolean, autres: readonly Bete[] = []): Boite[] | null {
+  avancer(groupes: readonly AnimalSauvage[], estVu: (x: number, y: number) => boolean, zone: Boite, echelle: number, ratio: number, temps: number, t: number, env: Env, climat: Etape, lent: boolean, lesAutres?: () => readonly Bete[]): Boite[] | null {
     if (t - this.dernier < (lent ? PAS_MS * 2 : PAS_MS)) return null;
+    // Demandées seulement quand on fait un pas : entre deux, personne ne bouge, et un grand troupeau ne coûte rien.
+    const autres = lesAutres?.() ?? [];
     this.dernier = t;
     this.pas++;
     const salies: Boite[] = [];
