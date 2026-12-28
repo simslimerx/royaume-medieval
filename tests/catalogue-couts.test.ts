@@ -215,7 +215,7 @@ describe('ressources du catalogue', () => {
     expect('ressources' in saloir && saloir.ressources.map((r) => r.nom)).toEqual(['Viande', 'Poisson', 'Poisson fumé', 'Sel']);
     // Le garde-manger accepte aussi le poisson frais (décision du 26 décembre).
     const gm = capaciteDe(e('meuble-garde_manger'));
-    expect(gm).toMatchObject({ quantite: 40, groupes: ['toute la nourriture'], ressources: [{ id: 'poisson' }] });
+    expect(gm).toMatchObject({ quantite: 40, groupes: ['toute la nourriture'], ressources: [{ id: 'poisson' }, { id: 'oeufs' }] });
     expect(rangementsDe('sel', entrees).map((x) => x.e.id)).toEqual(['saloir', 'mortier_bronze', 'cellier', 'nef_or']);
     // Le garde-manger prend toute la nourriture, viande comprise.
     expect(rangementsDe('viande', entrees).map((x) => x.e.id).sort()).toEqual(['cave_voutee', 'cellier', 'crochets_cheminee', 'fumoir', 'garde_manger', 'saloir']);
