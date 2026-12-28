@@ -134,7 +134,6 @@ async function ecran() {
         const f = m.foule;
         const peindre = f?.peindre;
         if (f) f.peindre = function (...a) { c.neuves++; return peindre.apply(this, a); };
-        const d = (window.detail = { entiers: 0, coins: 0, aire: 0, changes: 0, doubles: 0, coin: 0 });
         const debut = performance.now();
         let n = 0;
         const pas = () => {

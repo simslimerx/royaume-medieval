@@ -274,6 +274,33 @@ describe('acheter une terre à crédit', () => {
   });
 });
 
+describe('une maison vendue, puis laissée', () => {
+  it('se rachète, ou passe à une autre famille qui y dort dès le premier soir', () => {
+    const e = quandIlsAttendent(domaine().e);
+    const { vide } = domaine();
+    const f = premiere(e);
+    const riche = { ...e, simulation: { ...e.simulation!, familles: { ...e.simulation!.familles!, familles: [{ ...f, bourse: 5000 }] } } };
+    let q = jusqua(ok(S.logerFamille(riche, f.id, vide, true)).etat, (x) => !!premiere(x).compte, 48);
+    q = regler(auRang(q, 2, 6), { part: { pas: q.simulation!.pas, cause: 'malheur' }, triste: 20, bonheur: 5 });
+    q = jours(q, 4, (x) => S.lireLaissees(x).length > 0).e;
+    const [l] = S.lireLaissees(q);
+    expect(l).toMatchObject({ maisonId: vide });
+    // Encore à eux : ni lit pour tes gens, ni maison vide, ni démolition.
+    expect(S.maisonsVides(q).map((m) => m.maisonId)).not.toContain(vide);
+    const r = ok(S.racheterMaison(q, l!.id)).etat;
+    expect(r.maisons).toHaveLength(q.maisons.length);
+    expect(S.maisonsVides(jusqua(r, (x) => !familles(x).length, 48)).map((m) => m.maisonId)).toContain(vide);
+    expect(S.avoirDe(r).familles.maisons).toBeGreaterThan(S.avoirDe(q).familles.maisons);
+    // Un an a passé : quelqu'un d'autre s'y installe.
+    const vieille = { ...q, simulation: { ...q.simulation!, familles: { ...q.simulation!.familles!, laissees: q.simulation!.familles!.laissees!.map((x) => ({ ...x, depuis: x.depuis - 50 * 1440 })) } } };
+    const n = jusqua(vieille, (x) => familles(x).some((y) => y.terre?.maisonId === vide && y.etape === 'installee'), 24 * 60);
+    const nuit = jusqua(n, (x) => x.horloge.heure > 23 && x.horloge.heure < 23.9, 30, 0.5);
+    const siens = S.gens(nuit).filter((g) => g.famille === familles(nuit).find((y) => y.terre?.maisonId === vide)!.id);
+    expect(siens.length).toBeGreaterThan(1);
+    expect(siens.every((g) => g.pose === 'dort' && g.maisonId === vide)).toBe(true);
+  }, 60_000);
+});
+
 describe('A4, les impôts, l’estime et la réputation', () => {
   /** Six familles, une année ordinaire, sans rien changer. */
   const annee = (t: number): { restent: number; premier: number | null; verse: number; estime: number; reputation: number } => {
@@ -319,6 +346,15 @@ describe('A4, les impôts, l’estime et la réputation', () => {
     expect(cent.alerte).toMatch(/À 100 %, l’impôt ruine tes gens. Les 6 familles partiraient, la première dans 2 jours/);
     expect(S.lireImpots(e)).toMatchObject({ impots: [{ id: 'loyer', taux: 10 }], familles: 6 });
   }, 120_000);
+  it('petite noblesse : la taille se lève même sur une terre vendue, le loyer jamais', () => {
+    const loue = auRang(auDebutDe(unVillage(), 'ordinaire'), 5, 21);
+    const vendu = { ...loue, simulation: { ...loue.simulation!, familles: { ...loue.simulation!.familles!, familles: familles(loue).map((f) => ({ ...f, terre: { ...f.terre!, facon: 'vendue' as const, prix: 400 } })) } } };
+    expect(S.lireImpots(loue)!.impots.map((i) => i.id)).toEqual(['loyer', 'taille']);
+    const v = S.essayerImpots(vendu, { loyer: 20, taille: 10 });
+    expect(v.lignes.loyer).toBeUndefined();
+    expect(v.poids).toBeCloseTo(10, 6);
+    expect(S.essayerImpots(loue, { loyer: 20, taille: 10 }).poids).toBeCloseTo(28, 6);
+  }, 60_000);
   it('faire grâce : douze jours sans rien prendre, et quinze points d’estime d’un coup', () => {
     const e = taux(auDebutDe(unVillage(6), 'ordinaire'), 20);
     const r = ok(S.faireGrace(e)).etat;

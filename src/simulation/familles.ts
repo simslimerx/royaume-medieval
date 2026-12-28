@@ -349,7 +349,7 @@ function degagerLeurMaison(m: Monde, f: Famille): void {
   m.sim.stocks.forEach((s, i) => { if (s.genre === 'sol' && s.etage === undefined && contours.some((k) => contient(k, s))) mettre(m.sim.stocks, i, { ...s, x: dehors.x, y: dehors.y }); });
 }
 /** Leurs trajets de tous les jours, depuis l'entrée. Recherchés une fois par nuit : ce que tu bâtis en travers les fait passer ailleurs dès le lendemain. */
-function cheminsDe(m: Monde, f: Famille): Readonly<Record<string, readonly Vec[]>> {
+export function cheminsDe(m: Monde, f: Famille): Readonly<Record<string, readonly Vec[]>> {
   const h = f.terre?.maisonId ? m.etat.maisons.find((x) => x.id === f.terre!.maisonId) : undefined;
   let entree = f.chemins?.['entree']?.[0];
   if (h) { const p = batiDe(h).portes.find((x) => pieceSous(m.etat, { x: x.centre.x + x.normale.x, y: x.centre.y + x.normale.y }) === null) ?? batiDe(h).portes[0]!; entree = { x: p.centre.x + p.normale.x * 1.1, y: p.centre.y + p.normale.y * 1.1 }; }

@@ -15,7 +15,7 @@ import { ESTIME_COMMUNS, ESTIME_IMPOTS } from './donnees/estime';
 import { LOYER } from './donnees/familles';
 import { AIDE, BONHEUR, COMPTE_FAMILLE, JOURNAL, LAISSEE, PREVENIR_LOYER, RECOLTES, REMISE_COMMUN, TOIT } from './donnees/village';
 import { attraitsDe, avancerEstime, avancerReputation, bonsTraitements, estimeParJour, marquerDepart, marquerEstime, phraseDeReputation } from './estime';
-import { changer, ecrire, marcher, produitDe, repartir, trouver } from './familles';
+import { changer, cheminsDe, ecrire, marcher, produitDe, repartir, trouver } from './familles';
 import {
   type Alentours, type CauseBonheur, type Ecriture, type LieuCommun, anneeDe, causesBonheur, communsPres, enClair, enGrace, gardienDe, jourDeVersement, joursDeVivres, lieuxCommunsDe, nourritureDe, ouvrirCompte, patienceDe, poidsPour, quEmporte, tauxPour, tauxVoulus, unJour, verser, villageDe, vitIci,
 } from './familles-compte';
@@ -139,22 +139,25 @@ export const joursPourRacheter = (l: MaisonLaissee, pas: number): number => Math
 export const aReprendre = (m: Pick<Monde, 'sim' | 'etat'>): MaisonLaissee | null => (m.sim.familles?.laissees ?? []).find((l) => m.sim.pas - l.depuis >= LAISSEE.jours * MINUTES_JOUR && (l.terre.facon !== 'maison' || m.etat.maisons.some((h) => h.id === l.terre.maisonId))) ?? null;
 /** Une famille en route s'y installe : elle paie ce qu'elle peut à ceux qui sont partis, et ne refait pas la maison. Null : on n'y va pas à pied. */
 export function reprendre(m: Monde, f: Famille, l: MaisonLaissee, de: Vec): Famille | null {
-  const but = l.entree ?? m.sim.familles?.laissees?.find((x) => x === l)?.maison;
-  if (!but) return null;
-  const chemin = marcher(m, de, { x: but.x, y: but.y, portee: l.entree ? 0.8 : 2.5 });
+  const { prix: _prix, ...terre } = l.terre;
+  const logee = l.terre.facon === 'maison';
+  // Dans une maison que le joueur avait vendue, tout se cherche dès maintenant : la porte, les lits, le feu.
+  const trajets = logee ? cheminsDe(m, { ...f, terre: { ...terre, depuis: m.sim.pas } }) : null;
+  const entree = trajets?.['entree']?.[0] ?? l.entree;
+  if (logee && !(trajets!['sol'] ?? trajets!['feu'])) return null;
+  const but = entree ?? l.maison;
+  const chemin = marcher(m, de, { x: but.x, y: but.y, portee: entree ? 0.8 : 2.5 });
   if (!chemin) return null;
   const prix = Math.min(f.bourse, prixLaissee(m.etat, l));
   ecrire(m, { laissees: m.sim.familles!.laissees!.filter((x) => x !== l) });
   inscrire(m, { piecesRachat: prix, piecesVenues: prix });
-  const { prix: _prix, ...terre } = l.terre;
-  const logee = l.terre.facon === 'maison';
   return {
     ...f, bourse: f.bourse - prix, terre: { ...terre, depuis: m.sim.pas },
     ...(!logee && {
       maison: l.maison, meubles: l.meubles, traces: l.traces, exterieurs: l.exterieurs.map((x) => (x.texte === undefined ? x : { ...x, texte: `Les ${f.nom}` })),
       chantier: { fait: 60, debout: 0, couverte: 0, maison: 30 },
     }),
-    chemins: { entree: [l.entree ?? but] }, trajet: { points: [...chemin, l.entree ?? chemin.at(-1)!], depuis: m.sim.pas, fin: m.sim.pas },
+    chemins: trajets ?? { entree: [entree ?? but] }, trajet: { points: [...chemin, entree ?? chemin.at(-1)!], depuis: m.sim.pas, fin: m.sim.pas },
   };
 }
 /** « Racheter » : la maison, ses meubles, son jardin et sa clôture deviennent au joueur ; les pièces vont à ceux qui sont partis. */
