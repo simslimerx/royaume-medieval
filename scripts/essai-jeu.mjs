@@ -165,8 +165,8 @@ function telephone(page, cdp) {
     m, lire, attendre,
     etat: () => lire(() => window.jeu.session.partie.etat),
     net: async (ou = 'départ') => {
-      const pret = await page.waitForFunction(() => window.jeu.moteur.pret(), null, { timeout: 12000 }).catch(() => null);
-      // La partie se joue quand même : on le signale sans arrêter l'essai.
+      const pret = await page.waitForFunction(() => window.jeu.moteur.pret(), null, { timeout: 30000 }).catch(() => null);
+      // La partie se joue quand même : on le signale sans arrêter l'essai. Une partie recollée se peint en 8 à 10 s sur cette machine, avant comme après l'élevage : 12 s ne suffisaient pas toujours.
       if (!pret) remarques.add(`Le moteur ne se dit jamais prêt (${ou}, échelle ${await lire(() => window.jeu.session.camera.vue.echelle.toFixed(1))}) : ${JSON.stringify(await lire(() => { const { manque, remuant, aFinir, chantier } = window.jeu.moteur; return { manque, remuant, aFinir, attente: chantier?.enAttente, arrivees: chantier?.arrivees.length }; }))}`);
       await attendre(150);
     },
@@ -4459,7 +4459,7 @@ async function preparerFermes() {
   // L'hiver, sans une botte : des bêtes malades, et un éleveur.
   const hiver = niveau(F.auJour(F.engager(F.regler(F.nourrir(f, F.sansFourrage(f.e)), { troupes: [t('vache', 4, { malade: 10, etat: 0.2, faim: 1 }), t('mouton', 9, { mue: 1, tondu: 9 * 1440, etat: 0.5, faim: 0.9 })], pature: 0, fumier: 30, nom: 'Le grand pré' }), 'eleveur', { x: f.milieu.x, y: f.milieu.y }), 42, 11.5), 8);
   // Les ateliers : une fin d'été, de la place, un puits, des ruches pleines, et de quoi bâtir et faire marcher les quatre. Personne du métier encore.
-  let ouvrage = S.avancer(F.regler(F.nourrir(f, F.remplir(f.e, 'meule_foin', 'fourrage', 36)), { troupes: [t('vache', 1), t('mouton', 3, { mue: 1, tondu: 9 * 1440 })], pature: 80, nom: 'Le grand pré' }), 1);
+  let ouvrage = S.avancer(F.regler(F.remplir(f.e, 'meule_foin', 'fourrage', 36), { troupes: [t('vache', 1), t('mouton', 3, { mue: 1, tondu: 9 * 1440 })], pature: 80, nom: 'Le grand pré' }), 1);
   const cote = { x: f.o.x + f.l + 7, y: f.o.y + 1 };
   const place = M.casesDuPinceau(ouvrage, [{ x: cote.x + 2, y: cote.y + 14 }, { x: cote.x + 2, y: cote.y + 22 }], 14).filter((c) => !M.estAMoi(ouvrage, c.x, c.y));
   if (place.length) { const r = M.agrandirTerrain(ouvrage, place); if (r.ok) ouvrage = r.etat; }
@@ -4468,8 +4468,12 @@ async function preparerFermes() {
   ouvrage = S.avancer(ouvrage, 1);
   ouvrage = niveau(F.auJour(ouvrage, 23, 7), 8);
   for (const [i, [r, q]] of [['planches', 60], ['clous', 12], ['fer', 8], ['osier', 6], ['peaux', 14], ['laine', 40], ['lait', 14], ['suif', 12], ['cire', 4]].entries()) ouvrage = F.donner(ouvrage, r, q, { x: cote.x - 1 + (i % 5) * 2, y: cote.y + 7.4 + Math.floor(i / 5) * 1.4 });
+  ouvrage = F.donner(F.donner(ouvrage, 'pain', 300, { x: cote.x + 9, y: cote.y + 2 }), 'bois', 120, { x: cote.x + 9, y: cote.y + 5 });
   ouvrage = F.avecSim(ouvrage, { personnes: ouvrage.simulation.personnes.map((p) => (p.id === 'joueur' ? { ...p, x: cote.x + 2.5, y: cote.y + 6.4, chemin: [], ordres: [] } : p)) });
-  const seuls = ['tanneur', 'fileuse', 'eleveur', 'cirier', 'apiculteur'].reduce((e, m, i) => F.engager(e, m, { x: cote.x + i, y: cote.y + 7 }), ouvrage);
+  let dressee = M.poserExterieur(ouvrage, { type: 'cuve_tanneur', point: { x: cote.x + 1, y: cote.y + 21 }, angle: 0 }).etat;
+  for (const [type, x, y, angle] of [['rouet', 1.4, 3.2, 0], ['moule_chandelles', 4, 3, 0], ['egouttoir', 4, 4.55, Math.PI]]) { const r = M.poserMeuble(dressee, { type, point: { x: cote.x + x, y: cote.y + y }, angle }); if (!r.ok) throw new Error(`${type} : ${r.raison}`); dressee = r.etat; }
+  dressee = F.batiTout(dressee);
+  const seuls = ['tanneur', 'fileuse', 'eleveur', 'cirier', 'apiculteur'].reduce((e, m, i) => F.engager(e, m, { x: cote.x + i, y: cote.y + 7 }), dressee);
   await v.close();
   return (fermes = { f, cote, ouvrage: texte('La ferme', ouvrage), seuls: texte('La ferme', seuls), achat: texte('La ferme', achat), ete: texte('La ferme', ete), hiver: texte('La ferme', hiver) });
 }
@@ -4645,7 +4649,7 @@ async function ateliers(vue) {
     await o.autour(p, d);
     await o.attendre(900);
     await t.derouler(await o.m(p.x, p.y));
-    verifier((await t.crans()).includes(recette) && /Marche tout seul/.test(await t.crans()), `la fiche de ${type} (${await t.crans()})`);
+    verifier((await t.crans()).includes(recette) && /Avec une? /.test(await t.crans()), `la fiche de ${type} (${await t.crans()})`);
     await photo(`${type}-fiche`);
     const avant = await bilan('fabrique', produit);
     await t.cran(recette);
@@ -4663,7 +4667,7 @@ async function ateliers(vue) {
       verifier(await o.passer(24 * 2, () => window.jeu.session.partie.etat.simulation.fours.fournees.some((f) => f.etape === 'cuire')), `${type} attend`);
       await pause(0);
       await t.derouler(await o.m(p.x, p.y));
-      verifier(type === 'cuve_tanneur' ? /Dans la cuve, encore|dans la cuve, encore/.test(await t.crans()) : /s’égoutte/.test(await t.crans()), `on lit ce qu’il reste (${await t.crans()})`);
+      verifier(type === 'cuve_tanneur' ? /Dans la cuve/.test(await t.crans()) : /Il s’égoutte/.test(await t.crans()), `on lit ce qu’il reste (${await t.crans()})`);
       await photo(`${type}-attend`);
       await lire(() => window.jeu.session.ouvrir(null));
       await pause(1);
@@ -4672,9 +4676,11 @@ async function ateliers(vue) {
     const fait = (await bilan('fabrique', produit)) - avant;
     verifier(Math.abs(fait - q) < 1e-6, `${type} donne ${q} ${produit} à qui n’est pas du métier (${fait})`);
   };
+  // Du lait frais : celui du départ a tourné pendant qu'on bâtissait.
+  await lire((p) => { const { partie } = window.jeu.session; const e = partie.etat; const { simulation: m } = e; partie.vivre({ ...e, simulation: { ...m, stocks: [...m.stocks, { id: 'lait-frais', genre: 'sol', x: p.x, y: p.y, contenu: { lait: 14 } }], bilan: { ...m.bilan, recolte: { ...m.bilan.recolte, lait: (m.bilan.recolte.lait ?? 0) + 14 } } } }); }, { x: cote.x + 3, y: cote.y + 11 });
+  await tour('egouttoir', places['Égouttoir à fromage'], 'Fromage', 'fromage', 1.6, 3);
   await tour('cuve_tanneur', cuve, 'Cuir', 'cuir', 3, 5);
   await tour('rouet', places.Rouet, 'Fil de laine', 'fil', 8, 3);
-  await tour('egouttoir', places['Égouttoir à fromage'], 'Fromage', 'fromage', 1.6, 3);
   await tour('moule_chandelles', places['Moule à chandelles'], 'Chandelles de suif', 'bougies', 6, 3);
   // La ruche.
   const ruche = { x: cote.x + 6, y: cote.y + 9.5 };
@@ -4690,28 +4696,37 @@ async function ateliers(vue) {
   verifier(await o.passer(24 * 3, () => (window.jeu.session.partie.etat.simulation.bilan.recolte.miel ?? 0) >= 6), 'la cire et le miel sont pris');
   verifier((await bilan('recolte', 'miel')) === 6, 'six pots de miel');
   // Royaume, Biens : l'image du fil.
+  await pause(0);
   await t.bouton('Royaume', '.outils');
   await page.locator('.royaume .onglets button', { hasText: 'Biens' }).click();
   await o.attendre(400);
   verifier(/Fil de laine/.test(await page.locator('.royaume').innerText()), 'Biens montre le fil');
-  await page.locator('.royaume').getByText('Fil de laine').first().scrollIntoViewIfNeeded();
+  // La page se refait de temps en temps : on fait défiler d'un seul geste.
+  await lire(() => [...document.querySelectorAll('.royaume *')].find((e) => !e.children.length && e.textContent === 'Fil de laine')?.scrollIntoView({ block: 'center' }));
   await photo('biens-fil');
   await page.locator('.royaume .retour').click();
   const garde = await lire(() => JSON.stringify([window.jeu.session.partie.etat.simulation.elevage.ruches, window.jeu.session.partie.etat.simulation.fours]));
   await o.recharger();
   verifier((await lire(() => JSON.stringify([window.jeu.session.partie.etat.simulation.elevage.ruches, window.jeu.session.partie.etat.simulation.fours]))) === garde, 'tout revient après rechargement');
-  // Chercher.
-  await t.bouton('Meubler', '.outils');
-  await o.attendre(300);
-  await lire(() => window.jeu.session.ouvrir('meubler'));
   await o.contexte.close();
   // Cinq métiers, et pas un ordre.
   o = await paysNeuf(vue, 'ateliers-seuls', undefined, seuls);
   ({ page, t, lire, photo } = o);
   await t.bouton('Agir', '.outils');
-  verifier(await o.passer(24 * 6, () => { const { simulation: s } = window.jeu.session.partie.etat; return (s.bilan.recolte.cire ?? 0) >= 4 && s.personnes.every((p) => !p.ordres.length); }), 'l’apiculteur a pris la cire sans un ordre');
+  await lire(() => { const { session: s } = window.jeu; const id = s.partie.etat.maisons.at(-1).id; if (!s.toits.has(id)) s.basculerToitDe(id); });
+  verifier(await o.passer(24 * 2, () => window.jeu.session.partie.etat.simulation.personnes.filter((p) => p.activite.cle?.startsWith('d:four/') && p.activite.genre === 'travailler' && p.activite.etape === 'faire').length >= 2), 'deux d’entre eux sont à l’ouvrage en même temps');
+  await lire(() => window.jeu.session.partie.reglerVitesse(0));
+  await o.autour({ x: cote.x + 2.5, y: cote.y + 2.5 }, 3.4);
+  await o.attendre(2500);
+  await photo('chacun-a-son-ouvrage');
+  await t.derouler(await o.m(cote.x + 1.2, cote.y + 3.2));
+  verifier(/Attendre mes ordres/.test(await t.crans()), `on peut lui dire d’attendre (${await t.crans()})`);
+  await photo('attendre-mes-ordres');
+  await lire(() => { window.jeu.session.ouvrir(null); window.jeu.session.partie.reglerVitesse(1); });
+  const voulu = () => { const { simulation: s } = window.jeu.session.partie.etat; const f = s.bilan.fabrique; return s.bilan.recolte.cire >= 8 && f.cuir >= 4 && f.fil >= 10 && f.fromage >= 2 && f.bougies >= 8 && s.personnes.every((p) => !p.ordres.length); };
+  verifier(await o.passer(24 * 9, voulu), `cire, cuir, fil, fromage et bougies sans un ordre (${JSON.stringify(await lire(() => { const { simulation: s } = window.jeu.session.partie.etat; return [s.bilan.fabrique, s.bilan.recolte.cire]; }))})`);
   await o.contexte.close();
-  console.log(`Les ateliers : bâtis au doigt, lancés, au travail, finis ; la ruche et l’apiculteur (${vue}).`);
+  console.log(`Les ateliers : bâtis au doigt, lancés, au travail, finis ; la ruche ; et cinq métiers sans un ordre (${vue}).`);
 }
 
 /** On arrive avec une maison en pièces : la monter, prendre le lit, suivre les premiers pas ; puis tracer plus grand que le lot. */
