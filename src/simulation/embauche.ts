@@ -5,6 +5,7 @@ import { type IdMetier, METIERS } from '../donnees/metiers';
 import { hacher } from '../rendu/alea';
 import type { Vec } from '../rendu/contrat';
 import { estCouverte, estFait } from './bati';
+import { maisonsPrises } from './familles-union';
 import type { Personne, Plainte } from './contrat';
 import { ABRIS } from './donnees/chantiers';
 import { ID_JOUEUR } from './donnees/depart';
@@ -41,11 +42,12 @@ export function babillardDe(etat: EtatJeu, p: Vec): EtatJeu['exterieurs'][number
 /** Combien de gens peut-on loger : les lits faits sous un toit où l'on entre, une place par terre dans une maison qui n'en a pas, et les huttes. */
 export function couchages(etat: EtatJeu): number {
   const lits = new Map<string, number>();
+  const prises = maisonsPrises(etat);
   for (const f of etat.meubles) {
     const ou = MEUBLES[f.type]?.categorie === 'lit' && estFait(etat, f.id) ? logementDe(etat, f) : null;
     if (ou !== null) lits.set(ou, (lits.get(ou) ?? 0) + 1);
   }
-  const maisons = etat.maisons.filter((h) => estCouverte(etat, h) && aUnePorte(h)).reduce((n, h) => n + (lits.get(h.id) ?? 1), 0);
+  const maisons = etat.maisons.filter((h) => estCouverte(etat, h) && aUnePorte(h) && !prises.has(h.id)).reduce((n, h) => n + (lits.get(h.id) ?? 1), 0);
   const roche = creuseDe(etat).demeures.reduce((n, d) => n + (lits.get(d.id) ?? 1), 0);
   return maisons + roche + etat.exterieurs.filter((e) => Object.hasOwn(ABRIS, e.type) && estFait(etat, e.id)).length;
 }

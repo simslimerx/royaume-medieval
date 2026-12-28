@@ -13,7 +13,7 @@ import { estArrose } from './eau';
 import { GRAINS } from './garde-manger';
 import { type Feu, avancee, feuxDe } from './gens';
 import { grilleDe } from './grille';
-import { MINUTES_JOUR, type Monde, changer, entrees, froideur, ouvrir, quantite, total, vue, parEtat } from './monde';
+import { MINUTES_JOUR, type Monde, changer, entrees, froideur, ouvrir, quantite, total, vue, parEtat, sourceDe } from './monde';
 import { metierDit, phrasePlainte } from './embauche';
 import { SAC } from './donnees/ressources';
 import { ETAPES_CHANTIER, ETAPES_MAISON, NOMS_ETAPES, type PhaseMaison } from './donnees/chantiers';
@@ -26,6 +26,7 @@ import type { OptionsPersonne } from '../rendu/personnages/dessin';
 import { type Signe, apparence, couche, croiser, devantSoi, franchit, gesteDeTache, optionsDe, poseDe, regard, remettreLettre, seauDe, signeDe } from './dessin';
 import { enAttente, entend } from './ordres';
 import { ID_JOUEUR } from './donnees/depart';
+import { gensDesFamilles } from './familles-vie';
 import { remiseEnCours } from './visites';
 import { ROLES_CHANTIER, type Geste } from './donnees/postes';
 import { avancerPerche, posteAuChantier, posteEnEquipe } from './postes';
@@ -41,7 +42,8 @@ import { type Travail, auTravail, choisirTravail, estTransport, raisonBlocage, t
 
 /** Un plan de travail pour lire : jamais refermé. Gardé pour les lectures d'un même état. */
 const lus = new WeakMap<EtatJeu, Monde>();
-export function lire(etat: EtatJeu): Monde | null {
+export function lire(recu: EtatJeu): Monde | null {
+  const etat = sourceDe(recu);
   if (!etat.simulation || !etat.carte) return null;
   let m = lus.get(etat);
   if (!m) {
@@ -116,6 +118,8 @@ export interface Gens {
   maisonId?: string;
   /** Hutte où elle dort, à `x`, `y` : dessine-la dessous, cachée par les branches. */
   abri?: string;
+  /** De cette famille (`Famille.id`) : elle ne reçoit aucun ordre, et n'est pas dans `simulation.personnes`. */
+  famille?: string;
   /** Porte ou portail qu'elle tient ouvert en passant : à dessiner ouvert, quoi que dise l'état d'un portail. */
   passage?: string;
 }
@@ -160,8 +164,8 @@ function lieuDe(etat: EtatJeu, p: Vec): Pick<Gens, 'lieu' | 'maisonId'> {
   const ici = pieceSous(etat, p);
   return ici ? { lieu: estHalle(ici.maison, ici.piece.id) ? 'halle' : 'dedans', maisonId: ici.maison.id } : { lieu: 'dehors' };
 }
-/** Les gens, tels qu'il faut les dessiner à cet instant. À appeler à chaque image. */
-export const gens = parEtat((etat: EtatJeu): readonly Gens[] => {
+/** Les gens de la simulation, tels qu'il faut les dessiner à cet instant. */
+const gensDuPays = (etat: EtatJeu): readonly Gens[] => {
   const m = lire(etat);
   if (!m) return [];
   const vues = m.sim.personnes.map((p) => {
@@ -210,6 +214,12 @@ export const gens = parEtat((etat: EtatJeu): readonly Gens[] => {
       ...(lit?.abri !== undefined && { abri: lit.abri }), ...(p.etage !== undefined && { etage: p.etage }), ...(signe && { signe }), ...(t && { travail: t.genre }), ...(outil && { outil }), ...(a.meubleId !== undefined && a.etape === 'faire' && { meubleId: a.meubleId }), ...((f) => f && a.etape === 'faire' && { meubleId: f.slice(2) })(feuDeCuisine(m, a.cle)),
     };
   });
+};
+/** Les gens du pays, puis ceux des familles. Tel qu'avant tant qu'il n'y a pas de famille. */
+export const gens = parEtat((etat: EtatJeu): readonly Gens[] => {
+  const l = gensDuPays(etat);
+  const f = gensDesFamilles(etat);
+  return f.length ? [...l, ...f] : l;
 });
 
 /** Les bêtes, la charrette et l'araire à cet instant. À appeler à chaque image, avec ce que `gens` vient de rendre. Null : réglage éteint. */

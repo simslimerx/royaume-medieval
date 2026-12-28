@@ -17,6 +17,7 @@ import { NOURRITURE, REPAS_VARIE } from './donnees/ressources';
 import { ABRIS, HEURES_POSE, OUTILS, SANS_METIER } from './donnees/chantiers';
 import { estCouverte, estFait, faitDe } from './bati';
 import { DEMEURE, USURE_ROCHE } from './donnees/montagne';
+import { maisonsPrises } from './familles-union';
 import { creuseDe, demeureEn, logementDe } from './roche';
 import { besoinDe, materiauxAttendus, ouvrerChantier, posteDeTravail } from './chantiers';
 import { ID_JOUEUR } from './donnees/depart';
@@ -197,7 +198,9 @@ function lieuDeSommeil(m: Monde, p: Personne): Activite {
     }
     return mieux;
   };
-  const lits = m.etat.meubles.filter((f) => estFait(m.etat, f.id) && MEUBLES[f.type]!.categorie === 'lit' && logementDe(m.etat, f) !== null && !pris.has(f.id) && !estInaccessible(m, `l:${f.id}`));
+  // Une maison louée à une famille n'offre plus ni lit ni toit.
+  const prises = maisonsPrises(m.etat);
+  const lits = m.etat.meubles.filter((f) => !(f.maisonId !== null && prises.has(f.maisonId)) && estFait(m.etat, f.id) && MEUBLES[f.type]!.categorie === 'lit' && logementDe(m.etat, f) !== null && !pris.has(f.id) && !estInaccessible(m, `l:${f.id}`));
   // S'il fait froid, un lit près d'un feu garni plutôt que le plus proche.
   const chaudes = froideur(m) >= FROIDEUR_FEU ? new Set(foyersUtiles(m).filter((x) => quantite(x.contenu, 'bois') > 0).map((x) => conteneursDe(m.etat).get(x.id)?.maisonId)) : new Set();
   const auChaud = lits.filter((f) => chaudes.has(logementDe(m.etat, f)!));
@@ -213,7 +216,7 @@ function lieuDeSommeil(m: Monde, p: Personne): Activite {
   const enHutte: Activite | null = hutte ? { genre: 'dormir', etape: 'aller', meubleId: hutte.id, lieu: { x: hutte.x, y: hutte.y, portee: rayonGenant(hutte) + 1 } } : null;
   // Seul, sa maison est à lui, même sans lit.
   if (enHutte && froideur(m) < FROIDEUR_FEU && m.sim.personnes.some((q) => q.id !== p.id && q.statut !== 'libre')) return enHutte;
-  const toits = m.etat.maisons.filter((h) => estCouverte(m.etat, h) && aUnePorte(h) && !estInaccessible(m, `m:${h.id}`));
+  const toits = m.etat.maisons.filter((h) => !prises.has(h.id) && estCouverte(m.etat, h) && aUnePorte(h) && !estInaccessible(m, `m:${h.id}`));
   const centre = (h: PlanMaison): { x: number; y: number } => centreDeGravite([contoursMonde(h)[Math.max(0, h.pieces.findIndex((q) => !estHalle(h, q.id)))]!]);
   const toit = proche(toits, centre);
   const salle = proche(creuseDe(m.etat).demeures.filter((d) => !estInaccessible(m, `m:${d.id}`)), (d) => d.centre);

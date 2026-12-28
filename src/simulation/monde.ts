@@ -210,13 +210,22 @@ export function memoireDe<O extends object, R>(): (o: O, de: readonly unknown[],
 }
 
 /**
+ * L'état du joueur d'où vient un état « avec les familles » (`familles-union.ts`) : celui-là ne sert qu'à dessiner. Toute lecture des règles se fait sur
+ * le vrai : une maison de famille n'y est jamais prise pour celle du joueur.
+ */
+const sources = new WeakMap<EtatJeu, EtatJeu>();
+export const venantDe = (reuni: EtatJeu, vrai: EtatJeu): EtatJeu => { sources.set(reuni, vrai); return reuni; };
+export const sourceDe = (etat: EtatJeu): EtatJeu => sources.get(etat) ?? etat;
+
+/**
  * Garde une lecture avec l'état d'où elle vient : l'écran pose dix fois la même question sur la même image, et en pause l'état ne change plus.
  * Une lecture ne dépend que de l'état, qui est immuable ; ce qu'elle rend ne se modifie donc jamais non plus. On ne garde que les derniers états :
  * ceux que retient « Annuler » n'ont pas à traîner leurs lectures avec eux.
  */
 export function parEtat<R>(lecture: (etat: EtatJeu) => R): (etat: EtatJeu) => R {
   const vues: { etat: EtatJeu; r: R }[] = [];
-  return (etat) => {
+  return (recu) => {
+    const etat = sourceDe(recu);
     for (const v of vues) if (v.etat === etat) return v.r;
     const r = lecture(etat);
     vues.unshift({ etat, r });

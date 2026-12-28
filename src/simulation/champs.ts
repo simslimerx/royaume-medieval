@@ -2,6 +2,7 @@ import { JOURS_ANNEE, type Saison } from '../carte/contrat';
 import type { IdRessource } from '../donnees/ressources';
 import { solEn } from '../carte/lecture';
 import type { EtatJeu } from '../jeu/contrat';
+import { chezUneFamille } from './familles-union';
 import { type Case, carteDe, climatDe, contoursMonde, coutMarche, estAMoi, jourDe, lieuSous, pieceSous } from '../modele';
 import { distancePolygone } from '../modele/geometrie';
 import { climatBranche, gene, rayonSauvage, sauvagesPres } from '../modele/monde';
@@ -238,7 +239,7 @@ export function milieuDe(cases: readonly Vec[]): Vec {
 }
 export const solMoyen = (etat: EtatJeu, culture: IdCulture, cases: readonly Vec[]): number => cases.reduce((s, c) => s + CULTURES[culture].sols[solEn(carteDe(etat)!, c.x, c.y)], 0) / cases.length;
 const SANS_PLACE = {
-  a_toi: 'Cette terre n’est pas à toi.', champ: 'Un autre champ est déjà là.', sterile: 'Rien ne pousse dans l’eau ni sur la roche.', chemin: 'Un chemin ou un pont passe ici.', fosse: 'Un canal ou un fossé passe ici.', mur: 'C’est trop près d’un mur.',
+  a_toi: 'Cette terre n’est pas à toi.', famille: 'C’est la terre d’une famille.', champ: 'Un autre champ est déjà là.', sterile: 'Rien ne pousse dans l’eau ni sur la roche.', chemin: 'Un chemin ou un pont passe ici.', fosse: 'Un canal ou un fossé passe ici.', mur: 'C’est trop près d’un mur.',
   sauvage: 'Un arbre ou un rocher gêne : enlève-le d’abord.', objet: 'Un objet est posé ici.', lieu: 'Cet endroit ne se cultive pas.',
 } as const;
 /** Ce qu'un tracé donnerait, sans rien changer. */
@@ -274,6 +275,7 @@ export function trierChamp(etat: EtatJeu, cases: Iterable<Case>, culture: IdCult
   const faute = (c: Case): string | null => {
     const p = { x: c.x + 0.5, y: c.y + 0.5 };
     if (!estAMoi(etat, c.x, c.y)) return SANS_PLACE.a_toi;
+    if (chezUneFamille(etat, c.x, c.y)) return SANS_PLACE.famille;
     if (pris.has(cle(c))) return SANS_PLACE.champ;
     if (estCreusee(etat, c)) return SANS_PLACE.fosse;
     if (coutMarche(etat, p) !== null) return SANS_PLACE.chemin;

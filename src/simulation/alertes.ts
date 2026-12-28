@@ -34,6 +34,7 @@ import { MINUTES_JOUR, parEtat } from './monde';
 import { alertesNature, conseilFacile } from './nature';
 import { joursAvantGel, perduAuGel, pillages, resteAMurir, semable } from './champs';
 import { alertesBetes } from './attelage';
+import { alertesFamilles } from './familles';
 import { alertesLecon } from './lecons';
 import type { IdOutil } from './donnees/outils';
 import { alertesOutils, raisonOutil } from './outils';
@@ -58,6 +59,8 @@ export interface Alerte {
   /** Endroit à montrer. */
   ou?: Vec;
   personneId?: string;
+  /** La famille dont on parle : sa petite carte s'ouvre (`lireFamilles`). */
+  familleId?: string;
   /** Un bouton qui y remédie : `taillerOutilDeBois(etat, outil)`. S'il est possible, et ce qu'il coûte : `tailleOutil(etat, outil)`. */
   action?: { genre: 'tailler_outil'; outil: IdOutil; nom: string };
   /** Un bouton contre la soif, ou pour rentrer manger, à part de `action` : la commande de chaque genre est dite avec `RemedeSoif` (`soif.ts`). */
@@ -297,7 +300,7 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
   if (!aDuTravail(m) && !m.sim.personnes.some((p) => p.activite.halte || p.activite.genre === 'se_deplacer')) dit('oisif', 'info', 'Il n’y a rien à faire : tiens le doigt sur un arbre à couper, trace un champ à semer, ou fauche des herbes hautes.');
 
   const rang = { grave: 0, attention: 1, info: 2 };
-  res.push(...alertesNature(m), ...alertesBetes(m));
+  res.push(...alertesFamilles(m), ...alertesNature(m), ...alertesBetes(m));
   if (m.sim.richesse) res.push(...alertesRichesse(m));
   if (m.sim.soif) res.push(...alertesSoif(m));
   if (m.sim.montagne?.filons) res.push(...alertesEtages(m));

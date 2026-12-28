@@ -32,7 +32,7 @@ function pret(e: EtatJeu): EtatJeu {
   return fermer(m);
 }
 /** Une pièce de planches et de chaume, d'un coin à l'autre. */
-function batirPiece(etat: EtatJeu, a: P, b: P): EtatJeu {
+export function batirPiece(etat: EtatJeu, a: P, b: P): EtatJeu {
   const n = numeros(etat);
   const [id, pieceId] = [n.id('maison'), n.id('piece')];
   const d = versLocal({ ...a, angle: 0 }, b);

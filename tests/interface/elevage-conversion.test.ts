@@ -32,7 +32,9 @@ describe.each(Object.entries(parties))('une partie de la 4.049 : %s', (_n, texte
     const e = lire(texte).etat;
     const p = peupler(e);
     expect(p.simulation!.elevage).toEqual({ enclos: [], pres: [] });
-    const { elevage: _e, ...reste } = p.simulation!;
+    // Les familles aussi ont leur place, vide (`tests/interface/familles.test.ts`).
+    expect(p.simulation!.familles).toEqual({ familles: [], venues: 0 });
+    const { elevage: _e, familles: _g, ...reste } = p.simulation!;
     const { elevage: _f, ...avant } = peupler(e, false).simulation!;
     expect(sansRendre(reste as unknown as Brut)).toEqual(sansRendre(avant as unknown as Brut));
     const plusTard = S.avancer(p, 48);
@@ -44,7 +46,7 @@ describe.each(Object.entries(parties))('une partie de la 4.049 : %s', (_n, texte
 it('ce que les parts suivantes du chapitre 5 écriront n’est pas perdu par ce lot', () => {
   const b = brut(Object.values(parties)[0]!);
   const sim = b['simulation'] as Brut;
-  const plus = { familles: [{ id: 'famille-1' }], lignee: { depuis: 3 }, chasse: { gibier: 4 }, meteo: { ciel: 'orage' } };
+  const plus = { lignee: { depuis: 3 }, chasse: { gibier: 4 }, meteo: { ciel: 'orage' } };
   const personnes = (sim['personnes'] as Brut[]).map((p, i) => (i ? p : { ...p, vie: { ne: -20 } }));
   const relu = brut(serialiser(lire(JSON.stringify({ ...b, version: 6, simulation: { ...sim, ...plus, personnes } })).etat))['simulation'] as Brut;
   expect(relu).toMatchObject(plus);

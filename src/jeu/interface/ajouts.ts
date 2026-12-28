@@ -41,6 +41,8 @@ export const SENTIERS_BRANCHES: boolean = reste('sentiers');
 // Chapitre 5.
 /** Enclos, basse-cour et prés à foin : `#eteins=elevage`. */
 export const ELEVAGE_BRANCHE: boolean = reste('elevage');
+/** Chapitre 5, partie A : des familles viennent vivre dans le pays. `#eteins=familles`. */
+export const FAMILLES_BRANCHEES: boolean = reste('familles');
 /** La cuve, le rouet, l'égouttoir et le moule à chandelles : `#eteins=ateliers`. Ils marchent avec les fours. */
 export const ATELIERS_BRANCHES: boolean = FOURS_BRANCHES && reste('ateliers');
 
