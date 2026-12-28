@@ -11,6 +11,7 @@ import { ABRIS } from './donnees/chantiers';
 import { ID_JOUEUR } from './donnees/depart';
 import { ACCUEIL, CONTRAT, HABILETE_JOURNALIER, METIERS_JOURNALIERS, NOMS_JOURNALIERES, NOMS_JOURNALIERS, PLAINTES } from './donnees/embauche';
 import { MAITRE } from './donnees/legendes';
+import { attraitsDe } from './estime';
 import { JOURNALIERS_ROCHE } from './donnees/montagne';
 import { creuseDe, logementDe } from './roche';
 import { BABILLARD } from './donnees/vocations';
@@ -96,7 +97,10 @@ export function accueillir(m: Monde): void {
   if (m.heure < debut || m.heure > fin || m.sim.personnes.some(enPassage)) return;
   const venus = m.sim.venus ?? { nombre: 0, pas: -Infinity, refus: 0 };
   const affiche = m.sim.avis?.some((a) => a.etat === 'affiche');
-  if (m.sim.pas - venus.pas < (affiche ? ACCUEIL.ecartAvis : ACCUEIL.ecart + ACCUEIL.refus * Math.min(3, venus.refus ?? 0)) * MINUTES_JOUR || !attraitDe(m).pret) return;
+  // Ce qu'on dit du joueur au loin ; ordinaire, rien ne change.
+  const v = m.sim.familles?.village;
+  const vu = v ? attraitsDe(v.estime, v.reputation) : { metiers: 1, habilete: 1 };
+  if (m.sim.pas - venus.pas < ((affiche ? ACCUEIL.ecartAvis : ACCUEIL.ecart + ACCUEIL.refus * Math.min(3, venus.refus ?? 0)) * MINUTES_JOUR) / vu.metiers || !attraitDe(m).pret) return;
   const joueur = m.sim.personnes.find((p) => p.id === ID_JOUEUR);
   const entree = joueur && trouverEntree(m, joueur);
   // Compté comme laissé repartir tant qu'on ne l'engage pas.
@@ -119,7 +123,7 @@ export function accueillir(m: Monde): void {
   const noms = liste.map((_, i) => liste[(debutNom + venus.nombre + i) % liste.length]!);
   ajouterA(m.sim.personnes, {
     id: nouvelId(m, 'journalier'), nom: noms.find((n) => !pris.has(n)) ?? noms[0]!, statut: 'libre', vocation, ordres: [], consignes: [], autonome: false, x: entree.x, y: entree.y,
-    metiers: { paysan: HABILETE_JOURNALIER.terre, ...voisinsDe(vocation), [vocation]: vocation === 'forgeron' && m.sim.legendes ? MAITRE.habilete : HABILETE_JOURNALIER.metier }, porte: {}, besoins: { faim: 0.1, sommeil: 0.1, froid: 0, repos: 0 }, moral: 0.6, regime: [], sante: 1,
+    metiers: { paysan: HABILETE_JOURNALIER.terre, ...voisinsDe(vocation), [vocation]: vocation === 'forgeron' && m.sim.legendes ? MAITRE.habilete : HABILETE_JOURNALIER.metier * vu.habilete }, porte: {}, besoins: { faim: 0.1, sommeil: 0.1, froid: 0, repos: 0 }, moral: 0.6, regime: [], sante: 1,
     activite: { genre: 'oisif', etape: 'faire' }, chemin: [], venue: { etape: 'aller', sortie: entree, depuis: m.sim.pas },
   });
 }

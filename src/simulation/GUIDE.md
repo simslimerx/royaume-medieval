@@ -763,9 +763,9 @@ Rien à allumer : `effets.ts` lit le champ `effets` de chaque fiche. Un meuble a
 - Marche : 0,97, 0,92, 0,85 fois l'herbe. La grille ne se refait que la nuit, et seulement les carrés où un état a changé.
 - Moteur : `sentiersHerbe(etat)` rend des lignes prêtes à peindre (`{ graine, chemin, passages }`, le même objet jusqu'à la nuit suivante) et `herbeANu(etat)` dit où l'herbe est à nu. Le moteur convertit les passages lui-même (`foulureDe`).
 
-## Impôts, estime, réputation, lieux communs (pas encore branchés)
+## Impôts, estime, réputation, lieux communs
 
-Des règles pures, sans état ni sauvegarde, en attendant les familles : `impots.ts` (`leverImpots`, `joursAvantDeMenager`, `avancerColere`, `preavis`, `bagages`), `estime.ts` (`avancerEstime`, `marquerDepart`, `avancerReputation`, `attraitsDe`), `communs.ts` (`tracerZone`, `lieuxCommuns`, `deService`, `avancerCommun`). Réglages dans `donnees/`.
+Les règles pures : `impots.ts` (`leverImpots`, `joursAvantDeMenager`, `avancerColere`, `preavis`), `estime.ts` (`avancerEstime`, `marquerDepart`, `avancerReputation`, `attraitsDe`), `communs.ts` (`tracerZone`, `lieuxCommuns`, `deService`, `avancerCommun`). Réglages dans `donnees/`. Les familles les appellent par `village.ts` : voir « Ce que vivent les familles installées ».
 
 ## Ranger les récoltes et les plats
 
@@ -843,7 +843,7 @@ Quatre ateliers, dans les mêmes tables que les fours (`ATELIERS` et `RECETTES_F
 - **Les ruches** (`ruches.ts`) : du dixième jour de l'été à la fin de l'automne, une fois l'an, s'il y a des fleurs posées à moins de 30 m et si elles sont là depuis 12 jours. `elevage.ruches` : `{ id, depuis, annee?, fait? }`, absent sans ruche. Travail : `d:elevage/ruche/<objet>`. Lire : `lireRuche(etat, objetId)`. Petite ruche : 1 cire et 2 miels (0,7 et 1,5 sans apiculteur) ; rucher : 4 et 8 (3 et 6).
 - **Dessin** : `src/rendu/mobilier/tannerie.ts` (l'état arrive par `atelier`, comme un four) et `src/rendu/meubles/laine-lait.ts` (`stock.etape` 0 à 3, `stock.part`), posés par `src/jeu/moteur/recolte.ts`.
 
-## Les familles (chapitre 5, partie A, lots A0 à A2)
+## Les familles (chapitre 5, partie A, lots A0 à A5)
 
 Réglage `simulation.familles`, posé par `peupler` / `activerFamilles`. À l'adresse : `#eteins=familles`. Fichiers : `familles-etat.ts` (types, relecture), `familles.ts` (règles, commandes, lecture), `familles-plans.ts` (la maison et le jardin d'après la parcelle), `familles-vie.ts` (où est chacun à cet instant), `familles-union.ts` (les deux listes réunies), réglages `donnees/familles.ts`.
 
@@ -856,7 +856,22 @@ Réglage `simulation.familles`, posé par `peupler` / `activerFamilles`. À l'ad
 - **Une maison du joueur qu'on leur loue** reste dans sa liste et dans son avoir, mais n'offre plus de lit (`maisonsPrises`, lu par `litsBatis`, `couchages`, `lieuDeSommeil`). Vendue, elle sort de l'avoir ; une terre vendue aussi, à proportion. La terre vendue reste dans `carte.possede` : personne d'autre n'y bâtit.
 - **Chez elles, le joueur ne bâtit pas** : `empieteChezEux(avant, apres)` rend la phrase du refus ; `Partie.permis` l'appelle avant chaque pas d'annulation, et `session.annuler` après. Les cases d'un champ, d'un pré ou d'un canal passent par `chezUneFamille`.
 - **Dessin** : bornes, cordeau, toile et fanion dans `src/rendu/familles`, posés par `Vie.lireFamilles` ; la charrette par `figuresCharretteFamille`. L'âge `adolescent` est nouveau dans `src/rendu/personnages`.
-- **Pas encore** (lots suivants) : ce qu'elles gagnent, mangent et paient, le bonheur, le départ (`laissees` a déjà sa place : un an de rachat à moitié prix, puis une autre famille), les impôts, l'argent qui circule, les maisons qui changent, les nourrissons.
+- **Pas encore** (lots suivants) : les ateliers des familles, l'argent qui circule, les maisons qui s'améliorent, les prêts (A6 à A11) ; les nourrissons (partie B) ; renvoyer une famille.
+
+### Ce que vivent les familles installées (lots A3 à A5)
+
+Fichiers : `familles-compte.ts` (le compte d'une famille : un jour, un versement, le bonheur), `village.ts` (le temps, les départs, les commandes et les lectures), `donnees/village.ts` (tous les nombres).
+
+- **Le compte** (`Famille.compte`) s'ouvre le jour où elle s'installe. Tout y est en pièces, au prix des choses, mais ce n'est PAS de l'argent : c'est du grain et de l'ouvrage. `grenier` (de quoi vivre), `cote` (pour la maison, lot A8), `gagne` (depuis le dernier versement), `bonheur`, `colere`, `faim`, `toit`. La vraie bourse est `Famille.bourse`.
+- **Quand** (`tenirVillage`, une fois par heure) : 3 h, on décide qui portera son loyer (`compte.verse`, lu par `journee`) ; 7 h, ceux qui doivent partir partent ; 12 h, versement tous les six jours, chaque famille le sien ; 20 h, les comptes du jour, l'usure des lieux communs, l'estime et la réputation. Rien tant que personne n'est installé : une partie sans famille reste, à l'octet près, celle d'avant.
+- **Le grand livre** (`village.livre`) : `grenier + cote` de tous = apporté + produit + reçu − mangé − besoins − versé − emporté − perdu. Ce qui est versé entre dans `bilan.achete` du joueur, au même prix ; ce qu'il donne sort par `bilan.vendu`. Les pièces ont leurs trois lignes (`piecesVenues`, `piecesParties`, `piecesRachat`). Toute règle nouvelle doit y écrire : `tests/simulation/village.test.ts` refait la somme sur un an.
+- **Années** : `anneeDe(graine, jour)`, d'un été à l'autre, écrite d'avance ; bonne × 1,25, disette × 0,35.
+- **Partir** : par colère contre l'impôt (délais de `impots.ts`), ou malheureux douze jours de suite, puis annoncé douze jours avant (`compte.part`). On ne se fâche que de ce que l'on a vraiment versé (`compte.poids`).
+- **Maison laissée** (`familles.laissees`) : `occupants(etat)` rend les familles ET ces maisons vides, pour le dessin, les pas et la garde des lieux ; n'utilise `familles` seul que pour des gens. `racheterMaison` la fait entrer chez le joueur sous de nouveaux numéros (`inscrireBati`, `vieillirToit`). Passé un an, `aReprendre` la donne à la première famille qui se met en route.
+- **Crédit** : `terre.du` et `terre.part`. L'avoir ne perd que la part déjà payée.
+- **Lire** : `lireFamilles(etat).familles[i].compte`, `.laissees`, `lireImpots`, `essayerImpots(etat, taux)` à chaque mouvement du curseur, `lireEstime`, `lireCommuns`, `trierZone`, `venteMaison`. Alertes : `famille_part:`, `famille_aide:`, `famille_toit:`, `famille_loyer:`, `famille_partie:`, `famille_annee`, `famille_panne:`.
+- **Commander** : `reglerImpots`, `faireGrace`, `donnerVivres`, `refuserAide`, `reparerLeurToit`, `racheterMaison`, `creerZoneCommune`, `retirerZoneCommune`, `reparerCommun`.
+- **Estime et réputation** : à 50, `attraitsDe` ne change rien. Hautes ou basses, elles jouent sur la venue des familles, des journaliers et leur habileté, les passages du marchand et ses prix (`VueMarchand.faveur`, à passer à `compter`).
 
 ## Aller vite : ce que la simulation retient
 

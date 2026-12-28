@@ -1,7 +1,7 @@
 import type { EtatJeu, ExterieurPose, MeublePose, TracePose } from '../jeu/contrat';
 import type { PlanMaison } from '../modele/plan';
 import type { BatiMaison, Fait } from './contrat';
-import type { Famille } from './familles-etat';
+import type { EtatFamilles, Famille, MaisonLaissee } from './familles-etat';
 import { venantDe } from './monde';
 
 /**
@@ -19,6 +19,27 @@ export interface BatiFamille {
   traces: readonly TracePose[];
 }
 const RIEN: readonly never[] = [];
+const vides = new WeakMap<MaisonLaissee, Famille>();
+/** Une maison laissée se dessine, arrête les pas et se garde comme celle d'une famille où il n'y a plus personne. */
+const sansPersonne = (l: MaisonLaissee): Famille => {
+  let f = vides.get(l);
+  if (!f) vides.set(l, (f = {
+    id: l.id, numero: l.numero ?? 0, nom: l.de, metier: 'paysan', caractere: 'econome', gouts: { couleur: 'rouge', aime: 'jardin' }, bourse: 0, surface: 0, membres: [], etape: 'installee', depuis: l.depuis, sortie: l.entree ?? { x: l.maison.x, y: l.maison.y }, terre: l.terre,
+    // Une maison que le joueur leur avait vendue est encore dans sa liste à lui : elle n'est pas dessinée deux fois.
+    ...(l.terre.facon !== 'maison' && { maison: l.maison, meubles: l.meubles, exterieurs: l.exterieurs, traces: l.traces, chantier: { fait: 2, debout: 0, couverte: 0, maison: 1 } }), ...(l.entree && { chemins: { entree: [l.entree] } }),
+  }));
+  return f;
+};
+const ensembles = new WeakMap<EtatFamilles, readonly Famille[]>();
+const PERSONNE_ICI: readonly Famille[] = [];
+/** Les familles, et les maisons laissées : tout ce qui n'est pas au joueur. La liste des familles elle-même s'il n'y a rien de laissé. */
+export function occupants(etat: Pick<EtatJeu, 'simulation'>): readonly Famille[] {
+  const s = etat.simulation?.familles;
+  if (!s?.laissees?.length) return s?.familles ?? PERSONNE_ICI;
+  let r = ensembles.get(s);
+  if (!r) ensembles.set(s, (r = [...s.familles, ...s.laissees.map(sansPersonne)]));
+  return r;
+}
 const batis = new WeakMap<Famille, BatiFamille>();
 /** Une journée de chantier pour chaque ouvrage du jardin, une fois la maison finie (`CHANTIER_FAMILLE.parJour`). */
 const JOURNEE = 10;
@@ -48,7 +69,7 @@ export function batiDeFamille(f: Famille): BatiFamille {
   return r;
 }
 /** Ce qui porte cet identifiant est à une famille. */
-export const estDeFamille = (id: string): boolean => id.startsWith('famille-');
+export const estDeFamille = (id: string): boolean => id.startsWith('famille-') || id.startsWith('laissee-');
 
 /** Deux listes bout à bout : la première elle-même si l'autre est vide ; le même résultat tant que rien n'a changé. On retient les quatre dernières : l'état et son aperçu se demandent tour à tour. */
 function reunir<T>(): (a: readonly T[], b: readonly (readonly T[])[]) => readonly T[] {
@@ -98,12 +119,12 @@ const pourMarcher = { maisons: reunir<PlanMaison>(), exterieurs: reunir<Exterieu
 let marche: { de: EtatJeu; r: EtatJeu } | null = null;
 /** Pour la marche : ce qu'elles ont levé, en plus de ce qui est au joueur. Demandé plusieurs fois par minute de jeu pour le même état. */
 export function avecObstacles(etat: EtatJeu): EtatJeu {
-  if (!etat.simulation?.familles?.familles.length) return etat;
+  if (!occupants(etat).length) return etat;
   if (marche?.de !== etat) marche = { de: etat, r: lever(etat) };
   return marche.r;
 }
 function lever(etat: EtatJeu): EtatJeu {
-  const l = etat.simulation!.familles!.familles;
+  const l = occupants(etat);
   const b = l.map(batiDeFamille);
   const m = b.map((x) => (x.debout && x.maison ? sansPorte(x.maison) : undefined));
   const maisons = pourMarcher.maisons(etat.maisons, m.map(seule));
@@ -134,8 +155,8 @@ const garder = <T>(): ((de: unknown, cle: string, faire: () => T) => T) => {
 const [portesVues, voletsVus] = [garder<NonNullable<EtatJeu['portes']>>(), garder<NonNullable<EtatJeu['volets']>>()];
 /** Pour le dessin : leurs maisons, leurs meubles et leurs jardins avec les tiens. */
 export function avecFamilles(etat: EtatJeu, tenus: BattantsTenus = PERSONNE): EtatJeu {
-  const l = etat.simulation?.familles?.familles;
-  if (!l?.length) return etat;
+  const l = occupants(etat);
+  if (!l.length) return etat;
   if (derniere?.de === etat && derniere.tenus === tenus) return derniere.r;
   const b = l.map(batiDeFamille);
   const maisons = pourVoir.maisons(etat.maisons, b.map((x) => seule(x.maison)));
@@ -153,16 +174,16 @@ export function avecFamilles(etat: EtatJeu, tenus: BattantsTenus = PERSONNE): Et
   return r;
 }
 /** Les maisons que les familles ont bâties, même en chantier. */
-export const maisonsDesFamilles = (etat: EtatJeu): readonly PlanMaison[] => (etat.simulation?.familles?.familles ?? []).flatMap((f) => batiDeFamille(f).maison ?? []);
+export const maisonsDesFamilles = (etat: EtatJeu): readonly PlanMaison[] => occupants(etat).flatMap((f) => batiDeFamille(f).maison ?? []);
 
 const [AUCUNE, prisesVues]: [ReadonlySet<string>, WeakMap<object, ReadonlySet<string>>] = [new Set(), new WeakMap()];
 /** Les maisons du joueur où vit une famille : elles sont à lui, mais n'offrent plus ni lit ni toit à ses gens. */
 export function maisonsPrises(etat: EtatJeu): ReadonlySet<string> {
-  const l = etat.simulation?.familles?.familles;
-  if (!l?.length) return AUCUNE;
+  const l = occupants(etat);
+  if (!l.length) return AUCUNE;
   let r = prisesVues.get(l);
   if (!r) prisesVues.set(l, (r = new Set(l.flatMap((f) => f.terre?.maisonId ?? []))));
   return r.size ? r : AUCUNE;
 }
 /** Cette case est-elle dans la parcelle d'une famille ? */
-export const chezUneFamille = (etat: EtatJeu, x: number, y: number): boolean => !!etat.simulation?.familles?.familles.some(({ terre }) => { const p = terre?.parcelle; return !!p && x >= p.x && x < p.x + p.l && y >= p.y && y < p.y + p.h; });
+export const chezUneFamille = (etat: EtatJeu, x: number, y: number): boolean => occupants(etat).some(({ terre }) => { const p = terre?.parcelle; return !!p && x >= p.x && x < p.x + p.l && y >= p.y && y < p.y + p.h; });

@@ -391,6 +391,10 @@ export function toutEstBati(m: Monde): void {
   ecrire(m, { bouts, sols });
 }
 
+/** Ces tracés sont déjà debout. */
+export function inscrireTraces(m: Monde, traces: EtatJeu['traces']): void {
+  if (m.sim.ouvrages) ecrire(m, { bouts: traces.flatMap(traceVoulue).reduce<readonly Bout[]>((l, v) => joindre(l, { cle: v.cle, a: v.a, b: v.b }), m.sim.ouvrages.bouts) });
+}
 /** Compare le plan et ce qui est bâti au mètre. `demolir` : le temps passe, ce qui est de trop finit par s'en aller. */
 export function accorderOuvrages(m: Monde, demolir: boolean): void {
   if (!m.sim.ouvrages) return;
