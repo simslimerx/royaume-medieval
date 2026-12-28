@@ -25,7 +25,7 @@ import type { Simulation } from '../simulation/contrat';
 // ───────────────────────────── État du jeu ─────────────────────────────
 
 /** Numéro de version du format de sauvegarde. À augmenter à chaque changement incompatible. */
-export const VERSION_ETAT = 5;
+export const VERSION_ETAT = 6;
 
 /** Le terrain de l'étape 1 : une seule parcelle rectangulaire. */
 export interface Terrain {

@@ -39,5 +39,5 @@ it.each(FIGES)('pays figé : %s, graine %i', (taille, graine, attendue) => {
 });
 
 it('les versions n’ont pas bougé', () => {
-  expect([VERSION_GENERATEUR, VERSION_ETAT]).toEqual([3, 5]);
+  expect([VERSION_GENERATEUR, VERSION_ETAT]).toEqual([3, 6]);
 });

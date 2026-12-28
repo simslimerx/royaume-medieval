@@ -42,17 +42,17 @@ beforeAll(() => brancherCarte(generateur, climatPour));
 
 it('tout le chapitre 4 est allumé', () => {
   expect([NIVEAUX_BRANCHES, ETAGES_BRANCHES, FOURS_BRANCHES, SOIF_BRANCHEE, METIERS_BRANCHES, SENTIERS_BRANCHES]).toEqual(Array(6).fill(true));
-  expect(VERSION_ETAT).toBe(5);
+  expect(VERSION_ETAT).toBe(6);
 });
 
 describe.each(parties)('une partie du format 4, %s', (_nom, texte) => {
-  it('s’ouvre au format 5 sans réparation, et rien ne s’y perd', () => {
+  it('s’ouvre au format 6 sans réparation, et rien ne s’y perd', () => {
     expect((JSON.parse(texte) as Brut)['version']).toBe(4);
     const { etat, reparations } = relire(texte);
     expect(reparations).toEqual([]);
-    expect(etat.version).toBe(5);
+    expect(etat.version).toBe(6);
     const garde = serialiser(etat);
-    expect((JSON.parse(garde) as Brut)['version']).toBe(5);
+    expect((JSON.parse(garde) as Brut)['version']).toBe(6);
     // Champ pour champ, à la version près.
     expect(sansVersion(garde)).toEqual(sansVersion(texte));
     expect(champsNouveaux(etat)).toEqual([]);

@@ -59,6 +59,9 @@ export const MIGRATIONS: Migrations = {
   3: (brut) => brut,
   // Étages de la mine, soif, fours, niveaux, sentiers et métiers nouveaux, tous facultatifs : une page restée sur l'ancienne version les effacerait en silence. Rien à changer dans le fichier.
   4: (brut) => brut,
+  // Un seul passage pour tout le chapitre 5 : `simulation.elevage`, et plus tard les familles, les âges et la chasse, tous facultatifs. Une page restée sur
+  // l'ancienne version les effacerait en silence : elle refuse désormais d'ouvrir, et le dit. Rien à changer dans le fichier.
+  5: (brut) => brut,
 };
 
 /** Partie saine, mais dont la carte vient d'une version précédente du générateur : elle ne se rouvrira plus jamais. */

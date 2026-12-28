@@ -14,6 +14,7 @@ import type { EtatLecons } from './lecons';
 import type { EtatRichesse } from './richesse-etat';
 import type { EtatSoif } from './soif-etat';
 import type { EtatFours } from './fours-etat';
+import type { EtatElevage } from './elevage-etat';
 import type { AEchelle, EtatEtages } from './etages-etat';
 import type { EtatSentiers } from './sentiers-etat';
 
@@ -350,6 +351,8 @@ export interface Personne {
   echelle?: AEchelle;
   /** Heures d'ouvrage par métier (`Simulation.metiersNouveaux`) : la plus longue fait sa spécialité. */
   heures?: Readonly<Partial<Record<IdMetier, number>>>;
+  /** Chapitre 5, partie B : âge, enfance, vieillesse. Gardé tel quel d'ici là. */
+  vie?: object;
   /** Le métier dont il porte le tablier : celui de son dernier vrai ouvrage. Absent : sa vocation. */
   tenue?: IdMetier;
 }
@@ -694,7 +697,9 @@ export interface EndroitRamasse {
 /** Travaux dont le joueur règle l'importance d'un coup. */
 export type GenreTravail = 'soigner' | GenreTache | 'creuser_terre' | 'remblayer' | 'becher' | 'semer' | 'desherber' | 'recolter' | 'cueillir' | 'creuser' | 'tailler' | 'forger' | 'scier' | 'ranger' | 'garnir_feu' | 'apporter_graines' | 'apporter_materiaux' | 'batir' | 'poser' | 'fabriquer_outil' | 'forger_outil' | 'entretenir_outil' | 'apprendre' | 'afficher' | 'lire_avis' | 'cuisiner' | 'arroser' | 'conserver'
   // Premier lot du chapitre 4 : remplir la cruche ou l'outre ; frapper un filon ; mener une fournée ; faire effondrer une mine ; dégrossir les pierres brutes.
-  | 'puiser' | 'extraire' | 'fondre' | 'effondrer' | 'trier';
+  | 'puiser' | 'extraire' | 'fondre' | 'effondrer' | 'trier'
+  // Chapitre 5 : le foin. Donner le grain et ramasser les œufs se comptent avec `soigner`.
+  | 'faucher_foin' | 'botteler';
 /** Pourquoi une ressource est entrée ou sortie : rien ne se crée ni ne disparaît autrement. */
 export type Cause = 'depart' | 'recolte' | 'fabrique' | 'rendu' | 'mange' | 'brule' | 'utilise' | 'use' | 'perdu' | 'vendu' | 'achete';
 
@@ -822,6 +827,16 @@ export interface Simulation {
   soif?: EtatSoif;
   /** RÉGLAGE (`activerFours`). Présent : meules et fours à minerai. */
   fours?: EtatFours;
+  /** RÉGLAGE (`activerElevage`). Présent : enclos, basse-cour et prés à foin (`elevage-etat.ts`). */
+  elevage?: EtatElevage;
+  /**
+   * Chapitre 5, même version de sauvegarde (6) : les familles et l'argent (partie A), la lignée du joueur et sa chronique (B), la chasse et la météo (C).
+   * Leur place est gardée ; rien ne les écrit encore, et la relecture les rend tels quels (`sauvegarde.ts`).
+   */
+  familles?: object;
+  lignee?: object;
+  chasse?: object;
+  meteo?: object;
   /** RÉGLAGE (`activerSentiers`). Présent : les gens tracent des sentiers dans l'herbe. */
   sentiers?: EtatSentiers;
   /** RÉGLAGE (`activerMetiers`). Présent : les métiers du chapitre 4 aident, se comptent et se présentent. */
