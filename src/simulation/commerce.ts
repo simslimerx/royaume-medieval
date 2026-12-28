@@ -8,7 +8,7 @@ import { meublesDuMarchand } from './mobilier';
 import { outilsAVendre, vendreOutils } from './outils';
 import { champDans } from './champs';
 import { manqueEnTout } from './chantiers';
-import { ATTENDUES, COFFRE, COFFRE_ATTENDU, COFFRE_METAL, COFFRE_RARE, HALTE, MARCHAND } from './donnees/commerce';
+import { ATTENDUES, PRODUITES_ICI, COFFRE, COFFRE_ATTENDU, COFFRE_METAL, COFFRE_RARE, HALTE, MARCHAND } from './donnees/commerce';
 import { ID_JOUEUR } from './donnees/depart';
 import { babillardDe } from './embauche';
 import { aDuFeu, lire } from './lecture';
@@ -67,19 +67,24 @@ const rangDuPassage = (jour: number): number => {
   for (let j = jour - (jour % JOURS_ANNEE); j < jour; j++) if (estJourDeMarche(j)) n++;
   return n;
 };
-/** Ce que l'on ne sait pas encore faire au pays, à tour de rôle ; ce que les chantiers attendent passe devant. `niveau` : ce que l'on voit (1 à 30). */
-export function attendues(jour: number, niveau: number, manque: ReadonlySet<IdRessource> = new Set()): Contenu {
-  const l = COFFRE_ATTENDU.flatMap(([r, paliers]): [IdRessource, number][] => { const q = paliers.filter(([des]) => des <= niveau).at(-1)?.[1]; return q ? [[r, q]] : []; });
+/** Ce que l'on ne sait pas encore faire au pays, à tour de rôle ; ce que les chantiers attendent passe devant ; ce que ce pays-ci produit maintenant (`sans`) a quitté la charrette. `niveau` : ce que l'on voit (1 à 30). */
+export function attendues(jour: number, niveau: number, manque: ReadonlySet<IdRessource> = new Set(), sans: ReadonlySet<IdRessource> = new Set()): Contenu {
+  const l = COFFRE_ATTENDU.filter(([r]) => !sans.has(r)).flatMap(([r, paliers]): [IdRessource, number][] => { const q = paliers.filter(([des]) => des <= niveau).at(-1)?.[1]; return q ? [[r, q]] : []; });
   const tour = l.map((_, i) => l[(i + rangDuPassage(jour) * MARCHAND.attendues) % l.length]!);
   return Object.fromEntries(tour.sort(([a], [b]) => Number(manque.has(b)) - Number(manque.has(a))).slice(0, MARCHAND.attendues));
 }
+/**
+ * Celles que le joueur produit : elles quittent l'étal dans SON pays, après sa première récolte (décision du créateur : « le jour où un métier en donne une »).
+ * Un joueur sans oies, lui, en trouve toujours : sans cela, il ne pourrait plus faire un seul lit en bois.
+ */
+export const quittees = (m: Pick<Monde, 'sim'>): ReadonlySet<IdRessource> => new Set(PRODUITES_ICI.filter((r) => quantite(m.sim.bilan.recolte, r) >= 1 - 1e-6));
 /** Tout ce qu'il a dans sa charrette ce matin. */
 function charger(m: Monde, jour: number): Contenu {
   const c = offertes(m, marchandises(m.etat.carte!.graine, jour, !!m.sim.outils, !!m.sim.fours));
   if (!m.sim.fours) return c;
   const etat = vue(m);
   const manque = new Set(manqueEnTout(etat).filter((x) => x.manque > 0).map((x) => x.ressource));
-  return { ...c, ...attendues(jour, niveauDesChoses(etat) ?? NIVEAUX_RICHESSE.length, manque) };
+  return { ...c, ...attendues(jour, niveauDesChoses(etat) ?? NIVEAUX_RICHESSE.length, manque, quittees(m)) };
 }
 /** Avec les trente niveaux, il n'apporte pas un métal bien au-dessus de son client. Éteints : tout, sans y toucher. */
 const offertes = (m: Monde, c: Contenu): Contenu => {

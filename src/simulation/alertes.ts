@@ -42,6 +42,7 @@ import { ID_JOUEUR } from './donnees/depart';
 import { enAttente } from './ordres';
 import { alertesRichesse } from './richesse';
 import { alertesEtages, devantSaMine } from './etages';
+import { alertesElevage } from './elevage';
 import { alertesFours, ouTrouver } from './fours';
 import { type RemedeSoif, alertesSoif } from './soif';
 import { loinDeSesVivres } from './voyage';
@@ -301,5 +302,6 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
   if (m.sim.soif) res.push(...alertesSoif(m));
   if (m.sim.montagne?.filons) res.push(...alertesEtages(m));
   if (m.sim.fours) res.push(...alertesFours(m));
+  if (m.sim.elevage) res.push(...alertesElevage(m));
   return res.sort((a, b) => rang[a.niveau] - rang[b.niveau]);
 });

@@ -275,6 +275,7 @@ const four = (m: Monde, ...types: readonly IdAtelier[]): boolean => !!m.sim.four
 const enChantier = (m: Monde, metier: IdMetier): boolean => m.sim.chantiers.some((c) => c.type !== undefined && CHANTIERS_DE[metier]!.includes(c.type));
 /** Ce qui appelle quelqu'un de ce métier. Dans l'ordre où ils se présentent. */
 const UTILES: Readonly<Partial<Record<IdMetier, (m: Monde) => boolean>>> = {
+  eleveur: (m) => !!m.sim.elevage?.enclos.some((e) => e.troupes.length > 0),
   cuisinier: (m) => !!m.sim.cuisine && !Object.keys(m.sim.cuisine.cuisiniers).length && siens(m).length > 1 && m.sim.stocks.some((s) => s.genre === 'foyer'),
   charbonnier: (m) => four(m, 'meule_charbon'),
   marechal_ferrant: (m) => !!m.sim.attelage?.betes.some((b) => b.espece === 'cheval'),

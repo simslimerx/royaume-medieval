@@ -29,11 +29,15 @@ import * as visite from './visites';
 import * as terrasse from './terrassement';
 import * as terre from './terre';
 import type { IdCulture } from './contrat';
+import { parEtat } from './monde';
 import * as avoir from './richesse';
 import * as etage from './etages';
 import * as four from './fours';
 import * as boisson from './soif';
 import * as sentier from './sentiers';
+import * as elevage from './elevage';
+import * as clos from './clos';
+import type { Vec } from '../rendu/contrat';
 import type { EtatSentiers } from './sentiers-etat';
 import { TOUTES_CULTURES } from './donnees/cultures';
 
@@ -182,3 +186,13 @@ export const lireEtages = sure('lireEtages', () => (etat: EtatJeu): etage.VueEta
 export const lireFours = sure('lireFours', () => (etat: EtatJeu): four.VueFours | null => { const m = etat.simulation?.fours ? lecture.lire(etat) : null; return m && four.vueFours(m); }, nul);
 export const lireSoif = sure('lireSoif', () => (etat: EtatJeu): boisson.VueSoif | null => { const m = etat.simulation?.soif ? lecture.lire(etat) : null; return m && boisson.vueSoif(m); }, nul);
 export const lireSentiers = sure('lireSentiers', () => (etat: EtatJeu): EtatSentiers | null => { const m = etat.simulation?.sentiers ? lecture.lire(etat) : null; return m && sentier.vueSentiers(m); }, nul);
+
+// Chapitre 5 : l'élevage. Gardé avec les derniers états : la fiche, le moteur et la page Royaume posent la même question sur la même image.
+const vueElevage = parEtat((etat: EtatJeu): elevage.VueElevage | null => { const m = etat.simulation?.elevage ? lecture.lire(etat) : null; return m && elevage.vueElevage(m); });
+export const lireElevage = sure('lireElevage', () => vueElevage, nul);
+/** Au milieu d'une clôture fermée qui n'est pas encore un enclos : peut-elle en devenir un ? Null : rien ne l'entoure. */
+export const candidatEnclos = sure('candidatEnclos', () => (etat: EtatJeu, p: Vec): clos.Candidat | null => (etat.simulation?.elevage ? clos.candidat(etat, p) : null), nul);
+/** L'enclos où se trouve ce point. */
+export const enclosA = sure('enclosA', () => (etat: EtatJeu, p: Vec): string | null => (etat.simulation?.elevage?.enclos.length ? (clos.enclosSous(etat, p)?.id ?? null) : null), nul);
+/** Les cases d'un demi-mètre d'un enclos : pour l'entourer, et pour y promener les bêtes. Le même objet tant que rien n'est bâti. */
+export const regionEnclos = sure('regionEnclos', () => (etat: EtatJeu, o: Vec): clos.Region | null => clos.regionDe(etat, o), nul);

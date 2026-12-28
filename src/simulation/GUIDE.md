@@ -807,6 +807,20 @@ Même réglage, `activerCultures`. À ne pas confondre avec `ranges` (`mobilier.
 - **Petit feu de toit** : la maisonnée et les voisins à moins de `FEU_DE_TOIT.appel` mètres se lèvent et accourent (`feuDeToit(etat).gens`). `phrase` dit s'ils accourent ou s'ils l'éteignent déjà ; leur pose est `arroser`.
 - **Lit prêt à poser** : quand quelqu'un dort par terre, il passe avant les champs, après la maison à monter et le feu qui presse.
 
+## L'élevage (chapitre 5, premier lot)
+
+Réglage `simulation.elevage`, posé par `peupler` / `activerElevage`. Tant qu'il n'y a ni enclos ni pré, rien ne change dans le pays : aucun tirage, aucun travail, aucune alerte. À l'adresse : `#eteins=elevage`.
+
+- **Rien n'est gardé bête par bête.** `elevage.enclos[]` porte des nombres : `troupes` (`espece`, `adultes`, `petits`, `faim`, `etat`), `attente` (œufs et plumes à ramasser), `surplus`. Le troupeau vit UNE fois par heure (`tenirElevage`), enclos par enclos.
+- **Lire** : `lireElevage(etat)` rend `{ enclos, pres, offres }`, tout déjà compté et dit. `enclosA(etat, point)`, `candidatEnclos(etat, point)` (« En faire un enclos », ou la raison), `regionEnclos(etat, enclos)` : les cases et le contour.
+- **Commander** : `creerEnclos`, `retirerEnclos`, `reglerEnclos` (`tousLesJours`, `garder`, `surplus: 'eleveur' | 'naissances'`), `acheterVolaille`, `vendreVolaille`, `creerPre`, `supprimerPre`, `prioriserPre`.
+- **Travaux** : `d:elevage/soin/<enclos>`, `d:elevage/mangeoire/<objet>`, `d:elevage/pre/<pré>` ; ils passent par `ordonner` et la file comme les autres. L'éleveur y va de lui-même ; le personnage du joueur, sur demande ou « chaque jour ».
+- **Nombres** : tous dans `donnees/elevage.ts`. Les espèces pas encore `allumee` (mouton, chèvre, cochon, vache) y sont prêtes et ne se montrent nulle part.
+- **Aucune bête ne meurt de négligence** : la faim et le froid font tomber `etat`, puis elle ne donne plus rien, puis elle est malade ; bien soignée, elle guérit. Seul le renard prend une volaille mal gardée, annoncé deux jours avant.
+- **À l'écran** : `src/jeu/moteur/basse-cour.ts` promène les volailles. Ce sont des images : elles ne décident de rien, et on ne les tient que dans les enclos que l'on voit. Le pré se peint par carreaux de 8 m (`src/rendu/elevage/pre.ts`), comme un champ.
+- **Format 6** : `familles`, `lignee`, `chasse`, `meteo` et `Personne.vie` ont déjà leur place dans la sauvegarde. Ce lot les garde tels quels sans les lire : les lots suivants n'auront pas à changer de format.
+- **Les plumes** : le marchand cesse d'en apporter dans un pays qui en a déjà récolté un sac (`quittees`, `commerce.ts`).
+
 ## Aller vite : ce que la simulation retient
 
 Dans une ville de 300 personnes, relire tous les meubles à chaque décision figeait le jeu. Les calculs lourds gardent donc leur dernière réponse. Une réponse gardée doit être EXACTEMENT celle qu'on aurait refaite : jamais une approximation, jamais « à peu près la même minute ».

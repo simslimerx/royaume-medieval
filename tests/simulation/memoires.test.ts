@@ -23,7 +23,7 @@ S.lecturesSeveres(true);
 
 const LECTURES: Record<string, (e: EtatJeu) => unknown> = {
   alertes: S.alertes, taches: S.tachesMarquees, chantiers: S.chantiers, champs: S.champs, gens: S.gens, stocks: S.stocks, feux: S.feux, inventaire: S.inventaire, manque: S.manqueEnTout, vivres: S.vivres,
-  cultures: S.cultures, recettes: S.recettes, cuisine: S.cuisineDuJour, reserves: S.reserves, perd: S.seGate, outils: S.outils, aReparer: S.aReparer, richesse: S.lireRichesse, fours: S.lireFours, soif: S.lireSoif, file: lireFile, royaume: lireRoyaume,
+  cultures: S.cultures, recettes: S.recettes, cuisine: S.cuisineDuJour, reserves: S.reserves, perd: S.seGate, outils: S.outils, aReparer: S.aReparer, richesse: S.lireRichesse, elevage: S.lireElevage, fours: S.lireFours, soif: S.lireSoif, file: lireFile, royaume: lireRoyaume,
 };
 /** Lit tout deux fois : avec ce que le jeu a retenu, et sur une copie qu'il n'a jamais vue ; puis fait vivre l'un et l'autre un moment. */
 function verifier(e: EtatJeu, quand: string, minutes = 6): void {

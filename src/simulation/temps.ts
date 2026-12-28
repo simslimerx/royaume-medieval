@@ -28,6 +28,7 @@ import { tenirRichesse } from './richesse';
 import { accorderEtages, tenirEtages } from './etages';
 import { accorderFours, tenirFours } from './fours';
 import { accorderSoif } from './soif';
+import { tenirElevage } from './elevage';
 import { vieillirSentiers } from './sentiers';
 import { HEURE_SENTIERS } from './donnees/sentiers';
 
@@ -91,6 +92,7 @@ function unPas(m: Monde): void {
   soigner(m);
   passerNature(m);
   if (m.sim.fours) tenirFours(m);
+  if (m.sim.elevage) tenirElevage(m);
   if (m.sim.richesse) tenirRichesse(m);
   if (m.sim.sentiers && Math.floor(m.heure) === HEURE_SENTIERS) vieillirSentiers(m);
   if (!m.sim.seulement) {

@@ -359,6 +359,11 @@ function clotureDebout(etat: EtatJeu, t: TracePose): Bati | null {
   });
   return b.murs.length || b.seuils.length ? b : null;
 }
+/** Tout ce qui ferme un enclos dans cette boîte : clôtures, haies, murets et murs debout, portes et portails compris. */
+export function barrieres(etat: EtatJeu, b: Boite): { murs: Mur[]; portes: Mur[] } {
+  const bati = [...tracesAutour(etat, b).filter((t) => acceptePortail(t.type) && touche(boiteTrace(t), b, 0)).flatMap((t) => clotureDebout(etat, t) ?? []), ...batisAutour(etat, b, 1).flatMap((h) => deboutDe(etat, h) ?? [])];
+  return { murs: bati.flatMap((x) => x.murs), portes: bati.flatMap((x) => x.seuils) };
+}
 /** Ce qui a des portes près de là : maisons debout, et clôtures à portails (sans maison). */
 function percesAutour(g: Grille, z: Boite): { maisonId: string; bati: Bati }[] {
   if (g.etage !== undefined) return [];

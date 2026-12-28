@@ -19,6 +19,7 @@ import { SALE } from './donnees/rangement';
 import { COMPTE, DURABLES, SANS_VALEUR, SE_GARDENT } from './donnees/richesse';
 import { TERRASSEMENT } from './donnees/terrassement';
 import { HEURES_JOURNEE } from './donnees/travaux';
+import { valeurElevage } from './elevage';
 import { valeur as valeurMeuble } from './mobilier';
 import { MINUTES_JOUR, entrees, memoire } from './monde';
 import type { EtatRichesse, TerresComptees } from './richesse-etat';
@@ -185,9 +186,10 @@ function compterMeubles(etat: EtatJeu, sim: Simulation): number {
 }
 function betes(sim: Simulation): number {
   const a = sim.attelage;
-  if (!a) return 0;
+  const basseCour = sim.elevage ? valeurElevage(sim.elevage, (x) => selonEtat(x, COMPTE.beteUsee)) : 0;
+  if (!a) return basseCour;
   const araire = EQUIPEMENTS.araire;
-  return a.betes.reduce((s, b) => s + ACHATS.prix[b.espece] * selonEtat(b.etat, COMPTE.beteUsee), 0) + a.charrettes.length * ACHATS.prix.charrette + (a.araire ? prixDe(araire.materiaux) + araire.heures * salaireHeure('paysan') : 0);
+  return basseCour + a.betes.reduce((s, b) => s + ACHATS.prix[b.espece] * selonEtat(b.etat, COMPTE.beteUsee), 0) + a.charrettes.length * ACHATS.prix.charrette + (a.araire ? prixDe(araire.materiaux) + araire.heures * salaireHeure('paysan') : 0);
 }
 /** Tous les tas du joueur : à terre, dans les meubles, dans les bras des siens, sur les chantiers et dans les fours. `ou` : le meuble qui le garde. */
 function tas(etat: EtatJeu, sim: Simulation): { contenu: Contenu; ou?: string }[] {

@@ -11,6 +11,7 @@ import { coince, coutEn, grilleDe, voieLibre } from './grille';
 import { estFait } from './bati';
 import { etageSous, logementDe } from './roche';
 import { CARAVANE } from './donnees/caravane';
+import { MANGEOIRE } from './donnees/elevage';
 import { BARRES, CAISSE_A_BARRES, RANGEMENTS_MINERAUX } from './donnees/fours';
 import { AVEC_ARTICLE, FRAGILES, NOURRITURE, POIDS, RESERVES_ARTICLE, SAC } from './donnees/ressources';
 import { CHARGES_PAR_TAS, PERTE_AU_SOL, TAS } from './donnees/travaux';
@@ -253,7 +254,7 @@ export function reserveConseillee(r: IdRessource, mineraux = false): string {
   if (c === undefined) {
     const fiches = [...Object.entries(MEUBLES), ...Object.entries(MOBILIER as Readonly<Record<string, { niveau: number }>>)].filter(([id]) => {
       const k = !estFeu(id) && capaciteDe(id);
-      return k && accepte(k, r) && (faitPour(id) ? mineraux : vocation(id) < 2);
+      return k && id !== MANGEOIRE.type && accepte(k, r) && (faitPour(id) ? mineraux : vocation(id) < 2);
     });
     const id = fiches.sort((a, b) => Number(faitPour(b[0])) - Number(faitPour(a[0])) || vocation(a[0]) - vocation(b[0]) || a[1].niveau - b[1].niveau)[0]?.[0];
     conseils.set(cle, (c = id ? RESERVES_ARTICLE[id]! : ''));
