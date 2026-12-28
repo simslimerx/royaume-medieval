@@ -108,7 +108,7 @@ En jeu : les gens qui travaillent et les ouvriers engagés, le marchand ambulant
 - **Festivals :** foire de printemps, moissons, marché d'hiver, avec étals et fanions.
 - **Étages et caves** dans les maisons.
 - **Quartiers** résidentiels, commerçants et industriels.
-- **Mariages, naissances et héritages.**
+- (Mariages, naissances et héritages : avancés au chapitre 5, avec les familles.)
 - **Petites animations** qui expliquent : semer, récolter, engager, produire, vendre.
 
 ## Chapitre 7 · Vers le trône
