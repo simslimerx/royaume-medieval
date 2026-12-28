@@ -326,3 +326,14 @@
 - Souvenir des anciens : UNE PIERRE à poser, qui ouvre leur page du livre.
 - Non demandé, choix par défaut de Fable (à changer s'il le veut) : la zone de marché attend le chapitre 6 ; la meute, le faucon et la chasse à courre attendent le chapitre 7.
 - FEU VERT (28 décembre) : « Oui vas-y » pour l'élevage, puis « maintenant utiliser tes réponses recommandées et continuer de tout construire pour le chapitre 5 » : tout le chapitre 5 se construit à la suite ; pour chaque point encore ouvert, la réponse recommandée dans la conception s'applique, et elle est notée ici.
+
+### Élevage, premier lot (poules, oies, foin) : choix faits en construisant
+
+Le créateur a demandé d'appliquer les réponses recommandées sans redemander. Choix pris, à changer s'il le souhaite :
+
+- Pas de volière ni de chat gardien du grain pour l'instant (cela aurait modifié les parties existantes).
+- Bêtes en trop : vendues à moitié prix au passage du marchand ; le reste va à la cuisine le premier jour d'hiver. Autre réglage possible par enclos : arrêter les naissances.
+- La mangeoire sert de petite réserve de grain (12), garnie même de loin.
+- Sans grain, les poules picorent et pondent moitié moins ; aucune bête ne meurt de négligence.
+- Le poulailler mesure 2,2 × 1,7 m, comme le croquis approuvé.
+- Défauts connus à l'envoi (vérification indépendante, rapport 20), à corriger dans un lot suivant : mangeoire plus remplie quand la tempête ouvre la clôture ; fiche de l'enclos qui coupe son texte ; portail retiré sans alerte.
