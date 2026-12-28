@@ -2060,7 +2060,7 @@ export class MoteurGl implements MoteurJeu {
     const haut = !!monde && this.cam.echelle < 10;
     const { places, puissances } = this.repartirMeubles(etat);
     const ouverts = new Set(affichage.toitsOuverts);
-    this.poulaillersOuverts = new Set(etat.simulation?.elevage ? etat.exterieurs.filter((e) => e.type === 'poulailler' && ouverts.has(e.id)).map((e) => e.id) : []);
+    this.poulaillersOuverts = new Set(etat.simulation?.elevage ? [...etat.exterieurs.filter((e) => e.type === 'poulailler' && ouverts.has(e.id)).map((e) => e.id), ...(etat.simulation.elevage.enclos.length ? etat.maisons.filter((h) => ouverts.has(h.id)).map((h) => h.id) : [])] : []);
     const vusToits = new Set<string>();
     const opacites = new Map<string, number>();
 
@@ -2693,7 +2693,7 @@ export class MoteurGl implements MoteurJeu {
     return [...this.oiseaux(etat), ...this.basseCour.betes(etat, this.temps, this.poulaillersOuverts, (b) => seTouchent(b, this.zone))];
   }
   private readonly basseCour = new BasseCour();
-  /** Poulaillers dont on a ôté le toit. */
+  /** Poulaillers et étables dont on a ôté le toit. */
   private poulaillersOuverts: ReadonlySet<string> = new Set();
   /** Ce que montre l'objet de ce qu'il garde ; un poulailler ouvert, les œufs de ses nids. */
   private stockVu(etat: EtatJeu, e: EtatJeu['exterieurs'][number]): Stocke | undefined {

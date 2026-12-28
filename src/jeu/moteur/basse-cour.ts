@@ -1,21 +1,25 @@
 import type { Enclos, Region } from '../../simulation';
-import { POULAILLER, objetsDeLEnclos, regionEnclos } from '../../simulation';
-import { dansLaRegion } from '../../simulation';
+import { type Etable, POULAILLER, dansLaRegion, etablesDe, objetsDeLEnclos, regionEnclos } from '../../simulation';
+import { climatDe } from '../../modele';
 import { graineTexte, hacher } from '../../rendu/alea';
 import type { Env, Vec } from '../../rendu/contrat';
 import { creerCanevas } from '../../rendu/canevas';
 import { FICHES_VOLAILLES, type Volaille, dessinerVolaille, robeDe } from '../../rendu/elevage/volailles';
+import { TAILLES_FUMIER, dessinerFumier, tailleFumier } from '../../rendu/elevage/fumier';
+import { type BeteDuTroupeau, FICHES_TROUPEAUX, dessinerTroupeau, robeDuTroupeau } from '../../rendu/elevage/troupeaux';
 import { tourner } from '../../rendu/formes';
 import { NIDS, PERCHOIRS, RAMPE } from '../../rendu/mobilier/basse-cour';
 import { POSE_REPOS, type PoseAnimal } from '../../rendu/nature';
 import type { EtatJeu, ExterieurPose } from '../contrat';
 import type { Bete } from './animaux';
+import { type Couchage, betesDuTroupeau, betesEnMain, coucher, placeDuTas } from './troupeau';
 
 /**
  * Où se promènent les volailles. RIEN de tout cela n'est dans les règles, qui ne connaissent que des nombres par enclos : ce que l'on regarde ne change jamais ce
  * qui arrive. Chacune va d'une case de l'enclos à l'autre, s'arrête, gratte et picore ; les petits suivent leur mère ; le soir, celles qui ont une place
  * montent la rampe du poulailler et disparaissent, jusqu'au matin. Toit ouvert, on les voit sur leurs perchoirs.
- * Seuls les enclos que l'on voit sont tenus : 200 volailles ailleurs dans le pays ne coûtent rien.
+ * Les troupeaux font de même, plus lentement : ils broutent longtemps au même endroit, dorment à l'étable, et l'hiver n'en sortent qu'au milieu du jour.
+ * Seuls les enclos que l'on voit sont tenus : 200 bêtes ailleurs dans le pays ne coûtent rien.
  */
 interface Marcheuse {
   x: number;
@@ -39,11 +43,27 @@ const JOUR = [6, 20] as const;
 /** Au plus, par enclos : au-delà, la cour paraît déjà pleine. */
 const MONTREES = 70;
 const ANGLES = 8;
+/** Troupeaux : au plus par enclos, allure et longueur d'un cycle de pas, place qu'il leur faut autour d'elles (m). */
+const MONTREES_TROUPEAU = 120;
+const PAS_TROUPEAU: Readonly<Record<BeteDuTroupeau, readonly [number, number, number]>> = {
+  vache: [0.55, 1.05, 0.8], veau: [0.7, 0.66, 0.5], mouton: [0.5, 0.56, 0.45], mi_laine: [0.5, 0.56, 0.45], tondu: [0.5, 0.56, 0.4], agneau: [0.75, 0.34, 0.3], chevre: [0.6, 0.58, 0.45], chevreau: [0.85, 0.36, 0.3], cochon: [0.45, 0.6, 0.5], porcelet: [0.65, 0.28, 0.28],
+};
+/** L'hiver, elles ne sortent qu'à ces heures-là. */
+const JOUR_HIVER = [10, 15] as const;
+/** Côté de la case, comparé à la longueur : le dessin tourné y tient, cornes et queue comprises. */
+const MARGE_TROUPEAU = 1.36;
+/** Mémoire laissée aux images des troupeaux, en points. */
+const POINTS_MAX = 6_000_000;
+interface Marche { allure: readonly [number, number]; /** Bête d'un troupeau : la place qu'il lui faut. */ ecart?: number }
 
 export class BasseCour {
   private readonly toutes = new Map<string, Marcheuse>();
   private purge = 0;
   private readonly images = new Map<string, HTMLCanvasElement>();
+  private readonly grandes = new Map<string, HTMLCanvasElement>();
+  private points = 0;
+  /** Où chacune se couche, et où est le tas ; refait quand le troupeau ou l'étable change. */
+  private readonly couchages = new Map<string, { cle: string; etables: readonly Etable[]; region: Region; c: Couchage; tas: Vec }>();
 
   /** Les volailles à montrer à cet instant. `voit` : cet enclos est-il à l'écran ? `ouverts` : poulaillers au toit ôté. */
   betes(etat: EtatJeu, temps: number, ouverts: ReadonlySet<string>, voit: (r: Region['boite']) => boolean): Bete[] {
@@ -51,9 +71,11 @@ export class BasseCour {
     if (!l?.length) return [];
     const res: Bete[] = [];
     for (const e of l) {
-      if (!e.troupes.length) continue;
+      if (!e.troupes.length && !e.fumier) continue;
       const r = regionEnclos(etat, e);
-      if (r && voit(r.boite)) this.cour(etat, e, r, temps, ouverts, res);
+      if (!r || !voit({ x0: r.boite.x0 - 8, y0: r.boite.y0 - 8, x1: r.boite.x1 + 8, y1: r.boite.y1 + 8 })) continue;
+      this.troupeau(etat, e, r, temps, ouverts, res);
+      if (voit(r.boite)) this.cour(etat, e, r, temps, ouverts, res);
     }
     // Celles que l'on ne voit plus s'oublient : elles reparaîtront ailleurs dans leur enclos.
     if (temps - this.purge > 20 || temps < this.purge) {
@@ -79,7 +101,7 @@ export class BasseCour {
         const abri = rang < places ? abris[Math.floor(rang / POULAILLER.places)] : undefined;
         const mere = petit && t.adultes ? this.toutes.get(`${e.id}/${t.espece}${(k - t.adultes) % t.adultes}`) : undefined;
         const nuit = heure < JOUR[0] + 0.5 * hacher(graine, 41) || heure >= JOUR[1] + 0.6 * hacher(graine, 42);
-        const b = this.avancer(cle, nom, graine, r, abris, abri, mere, nuit, t.malade !== undefined, temps);
+        const b = this.avancer(cle, { allure: ALLURE[nom] }, graine, r, abris, abri && dansLeMonde(abri, RAMPE), mere, nuit, t.malade !== undefined, temps);
         if (b.dedans) {
           if (abri && ouverts.has(abri.id)) res.push(this.perchee(cle, nom, graine, abri, rang % POULAILLER.places, temps));
           continue;
@@ -89,29 +111,103 @@ export class BasseCour {
     }
   }
 
-  private avancer(cle: string, nom: Volaille, g: number, r: Region, abris: readonly ExterieurPose[], abri: ExterieurPose | undefined, mere: Marcheuse | undefined, nuit: boolean, malade: boolean, temps: number): Marcheuse {
+  private troupeau(etat: EtatJeu, e: Enclos, r: Region, temps: number, ouverts: ReadonlySet<string>, res: Bete[]): void {
+    const betes = betesDuTroupeau(etat, e, MONTREES_TROUPEAU);
+    if (!betes.length && !e.fumier) return;
+    const etables = etablesDe(etat, e.id);
+    const cle = betes.map((b) => b.nom.slice(0, 3) + Number(b.petit)).join('');
+    let la = this.couchages.get(e.id);
+    if (!la || la.cle !== cle || la.etables !== etables || la.region !== r) {
+      const c = coucher(etat, etables, r, betes);
+      const seuil = c.places.find((x) => x)?.seuil;
+      this.couchages.set(e.id, (la = { cle, etables, region: r, c, tas: placeDuTas(r, e, etables[0] && { contours: etables[0].contours, seuil: seuil ?? e }) }));
+    }
+    const taille = tailleFumier(e.fumier ?? 0);
+    if (taille >= 0) {
+      const l = TAILLES_FUMIER[taille]!.longueur;
+      res.push({ cle: `fumier/${e.id}/${taille}`, ou: { x: la.tas.x, y: la.tas.y, angle: 0.4, pose: POSE_REPOS }, longueur: l, hauteur: 0.35, couche: 'sol', marcheur: false, bande: l > 1.7 ? 'grosse' : 'moyenne', marge: MARGE_TROUPEAU, peindre: (ctx, _p, env) => dessinerFumier(ctx, taille, env) });
+    }
+    const { heure } = etat.horloge;
+    const [sort, rentre] = climatDe(etat).saison === 'hiver' ? JOUR_HIVER : JOUR;
+    const enMain = betesEnMain(etat, e);
+    const abris = objetsDeLEnclos(etat, e, POULAILLER.type);
+    betes.forEach((b, i) => {
+      const k = `${e.id}/${b.espece}${b.petit ? 'p' : ''}${b.rang}`;
+      const g = graineTexte(k) % 9973;
+      const [v, pas, ecart] = PAS_TROUPEAU[b.nom];
+      const t = e.troupes.find((x) => x.espece === b.espece)!;
+      const place = la.c.places[i];
+      const nuit = heure < sort + 0.7 * hacher(g, 41) || heure >= rentre + 0.8 * hacher(g, 42);
+      const mere = b.petit && t.adultes ? this.toutes.get(`${e.id}/${b.espece}${b.rang % t.adultes}`) : undefined;
+      const tenue = enMain && !b.petit && enMain.espece === b.espece && enMain.rang === b.rang ? enMain : null;
+      const m = this.avancer(k, { allure: [v, pas], ecart }, g, r, abris, place?.seuil, mere, nuit && !tenue, t.malade !== undefined, temps, tenue?.ou);
+      if (tenue && !m.vers) m.angle = tenue.angle;
+      if (m.dedans) {
+        // Toit ouvert : chacune à sa place, la tête au râtelier.
+        if (place && ouverts.has(place.maisonId)) res.push(this.grande(k, b.nom, g, { ...place, angle: place.angle + 0.16 * (hacher(g, 12) - 0.5) }, { ...POSE_REPOS, broute: (temps * 0.05 + hacher(g, 14)) % 1 < 0.5 && !nuit ? 1 : 0 }));
+        return;
+      }
+      const couche = nuit || t.malade !== undefined;
+      const pose: PoseAnimal = m.vers ? { ...POSE_REPOS, marche: 1, phase: Math.floor(m.phase * 4) / 4 } : tenue || couche ? POSE_REPOS : { ...POSE_REPOS, broute: (temps * 0.08 + hacher(g, 15)) % 1 < 0.75 ? 1 : 0 };
+      res.push(this.grande(k, b.nom, g, m, pose));
+    });
+  }
+  private grande(cle: string, nom: BeteDuTroupeau, g: number, ou: { x: number; y: number; angle: number }, pose: PoseAnimal): Bete {
+    const f = FICHES_TROUPEAUX[nom];
+    const robe = robeDuTroupeau(nom, g);
+    return { cle: `troupeau/${cle}`, ou: { x: ou.x, y: ou.y, angle: ou.angle, pose }, longueur: f.longueur, hauteur: f.hauteur, couche: 'sol', marcheur: true, bande: f.longueur > 2 ? 'grosse' : 'moyenne', marge: MARGE_TROUPEAU, peindre: (ctx, p, env) => this.peindreGrande(ctx, nom, robe, 1 + (g % 3), p, env) };
+  }
+  /** Comme une volaille : la même attitude, la même robe et la même lumière ne se peignent qu'une fois, puis se recopient. */
+  private peindreGrande(ctx: CanvasRenderingContext2D, nom: BeteDuTroupeau, robe: string, graine: number, p: PoseAnimal, env: Env): void {
+    const m = ctx.getTransform();
+    const k = Math.hypot(m.a, m.b);
+    const huitieme = (Math.round((Math.atan2(m.b, m.a) / (2 * Math.PI)) * ANGLES) + ANGLES) % ANGLES;
+    const pose: PoseAnimal = { ...POSE_REPOS, t: graine * 1.7, marche: p.marche > 0.5 ? 1 : 0, phase: p.marche > 0.5 ? Math.floor((((p.phase % 1) + 1) % 1) * 4) / 4 : 0, broute: p.broute > 0.5 ? 1 : 0 };
+    const cote = Math.max(4, Math.ceil(FICHES_TROUPEAUX[nom].longueur * MARGE_TROUPEAU * k));
+    const cle = `${nom}|${robe}|${graine}|${huitieme}|${cote}|${pose.marche}${pose.phase}|${pose.broute}`;
+    let c = this.grandes.get(cle);
+    if (!c) {
+      c = creerCanevas(cote, cote) as HTMLCanvasElement;
+      const d = c.getContext('2d')!;
+      const a = (huitieme / ANGLES) * 2 * Math.PI;
+      d.setTransform(k * Math.cos(a), k * Math.sin(a), -k * Math.sin(a), k * Math.cos(a), cote / 2, cote / 2);
+      dessinerTroupeau(d, nom, pose, { ...env, pxParM: k }, { graine, robe });
+      if (this.points > POINTS_MAX) { this.grandes.clear(); this.points = 0; }
+      this.points += cote * cote;
+      this.grandes.set(cle, c);
+    }
+    ctx.save();
+    ctx.rotate(-(huitieme / ANGLES) * 2 * Math.PI);
+    ctx.drawImage(c, -cote / 2 / k, -cote / 2 / k, cote / k, cote / k);
+    ctx.restore();
+  }
+
+  private avancer(cle: string, marche: Marche, g: number, r: Region, abris: readonly ExterieurPose[], rampe: Vec | undefined, mere: Marcheuse | undefined, nuit: boolean, malade: boolean, temps: number, appel?: Vec): Marcheuse {
     let b = this.toutes.get(cle);
-    const rampe = abri && dansLeMonde(abri, RAMPE);
-    const [allure, cycle] = ALLURE[nom];
+    const [allure, cycle] = marche.allure;
+    const { ecart } = marche;
     if (!b || Math.abs(temps - b.vue) > 5) {
       // On arrive sur cet enclos : chacune est déjà quelque part, ou déjà couchée.
-      const p = mere ? this.pres(r, abris, mere, g, 0.45) : this.ailleurs(r, abris, g, 0) ?? { x: r.milieux[0]!.x, y: r.milieux[0]!.y };
-      b = { ...p, angle: hacher(g, 3) * 6.28, de: p, depart: temps, repos: temps + 4 * hacher(g, 4), phase: 0, dedans: nuit && !!abri, vue: temps, tour: 0 };
+      const p = mere ? this.pres(r, abris, mere, g, ecart ? 1.3 : 0.45) : this.ailleurs(r, abris, g, 0, undefined, ecart) ?? { x: r.milieux[0]!.x, y: r.milieux[0]!.y };
+      b = { ...p, angle: hacher(g, 3) * 6.28, de: p, depart: temps, repos: temps + 4 * hacher(g, 4), phase: 0, dedans: nuit && !!rampe, vue: temps, tour: 0 };
       this.toutes.set(cle, b);
     }
     b.vue = temps;
     if (b.dedans) {
-      if (nuit && abri) return b;
+      if (nuit && rampe) return b;
       const q = rampe ?? b;
       Object.assign(b, { dedans: false, x: q.x, y: q.y, de: q, vers: undefined, repos: temps + 1.5 * hacher(g, 5) });
     }
+    // Celle que l'on trait ou que l'on tond vient, et ne bouge plus.
+    if (appel && Math.hypot(b.x - appel.x, b.y - appel.y) > 0.3 && (!b.vers || b.vers !== appel)) return Object.assign(b, { de: { x: b.x, y: b.y }, vers: appel, depart: temps, phase: 0, angle: Math.atan2(appel.y - b.y, appel.x - b.x) });
+    if (appel && !b.vers) return b;
     if (b.vers) {
       const l = Math.hypot(b.vers.x - b.de.x, b.vers.y - b.de.y);
       const fait = (temps - b.depart) * allure * (nuit ? 1.3 : 1);
       if (fait >= l || l < 0.05) {
         const arrivee = b.vers;
         if (nuit && rampe && Math.hypot(arrivee.x - rampe.x, arrivee.y - rampe.y) < 0.4) Object.assign(b, { dedans: true });
-        Object.assign(b, { x: arrivee.x, y: arrivee.y, vers: undefined, repos: temps + (malade ? 25 : 2.5) + 6 * hacher(g, b.tour, 6) });
+        Object.assign(b, { x: arrivee.x, y: arrivee.y, vers: undefined, repos: temps + (malade ? 25 : ecart ? 9 : 2.5) + (ecart ? 22 : 6) * hacher(g, b.tour, 6) });
       } else {
         const t = fait / l;
         Object.assign(b, { x: b.de.x + (b.vers.x - b.de.x) * t, y: b.de.y + (b.vers.y - b.de.y) * t, phase: fait / cycle });
@@ -119,30 +215,31 @@ export class BasseCour {
       return b;
     }
     const loin = mere ? Math.hypot(mere.x - b.x, mere.y - b.y) : 0;
-    if (temps < b.repos && !(loin > 0.9) && !(nuit && rampe)) return b;
+    if (temps < b.repos && !(loin > (ecart ? 3 : 0.9)) && !(nuit && rampe)) return b;
     // Sans toit, elles se couchent là où elles sont.
     if (nuit && !rampe) return b;
     b.tour++;
-    const but = nuit && rampe ? rampe : mere ? this.pres(r, abris, mere, g + b.tour, 0.5) : this.ailleurs(r, abris, g, b.tour, b);
+    const but = nuit && rampe ? rampe : mere ? this.pres(r, abris, mere, g + b.tour, ecart ? 1.5 : 0.5) : this.ailleurs(r, abris, g, b.tour, b, ecart);
     if (!but) { b.repos = temps + 3; return b; }
     Object.assign(b, { de: { x: b.x, y: b.y }, vers: but, depart: temps, phase: 0, angle: Math.atan2(but.y - b.y, but.x - b.x) });
     return b;
   }
   /** Une case de l'enclos où aller tout droit, sans couper la clôture ni traverser le poulailler. */
-  private ailleurs(r: Region, abris: readonly ExterieurPose[], g: number, tour: number, de?: Vec): Vec | null {
+  private ailleurs(r: Region, abris: readonly ExterieurPose[], g: number, tour: number, de?: Vec, ecart = 0.22): Vec | null {
+    const autour = [[0, 0], [ecart, 0], [-ecart, 0], [0, ecart], [0, -ecart]] as const;
     for (let essai = 0; essai < 8; essai++) {
       const c = r.milieux[Math.floor(hacher(g, tour, essai, 7) * r.milieux.length)]!;
       const p = { x: c.x + (hacher(g, tour, essai, 8) - 0.5) * 0.4, y: c.y + (hacher(g, tour, essai, 9) - 0.5) * 0.4 };
       const o = de ?? p;
       const l = Math.hypot(p.x - o.x, p.y - o.y);
       // De petits trajets : elles grattent ici, puis un peu plus loin.
-      const k = l > 4 ? (1.2 + 2.8 * hacher(g, tour, essai, 10)) / l : 1;
+      const k = l > 4 ? Math.min(1, ((ecart > 0.22 ? 2 : 1.2) + (ecart > 0.22 ? 5 : 2.8) * hacher(g, tour, essai, 10)) / l) : 1;
       const but = { x: o.x + (p.x - o.x) * k, y: o.y + (p.y - o.y) * k };
       const n = Math.max(1, Math.ceil((l * k) / 0.35));
       let libre = true;
       for (let i = 1; i <= n && libre; i++) {
         const q = { x: o.x + ((but.x - o.x) * i) / n, y: o.y + ((but.y - o.y) * i) / n };
-        libre = [[0, 0], [0.22, 0], [-0.22, 0], [0, 0.22], [0, -0.22]].every(([dx, dy]) => dansLaRegion(r, { x: q.x + dx!, y: q.y + dy! })) && !abris.some((a) => dessous(a, q));
+        libre = autour.every(([dx, dy]) => dansLaRegion(r, { x: q.x + dx, y: q.y + dy })) && !abris.some((a) => dessous(a, q));
       }
       if (libre) return but;
     }

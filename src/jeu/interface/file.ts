@@ -46,7 +46,7 @@ type Rendu = { ok: true; etat: EtatJeu; avis?: string } | { ok: false; raison: s
 const ICONE_TRAVAIL: Readonly<Record<string, NomIcone>> = {
   abattre: 'agir', scier: 'couper', becher: 'jardin', semer: 'jardin', desherber: 'jardin', recolter: 'ble', cueillir: 'ble', ranger: 'reserve', apporter_materiaux: 'reserve', apporter_graines: 'jardin', batir: 'construire', poser: 'meubler', debroussailler: 'serpe',
   puiser: 'goutte', extraire: 'pioche', creuser: 'pioche', effondrer: 'pioche', fondre: 'eclair', trier: 'marteau',
-  garnir_feu: 'soleil', soigner: 'poule', faucher_foin: 'foin', botteler: 'foin', fabriquer_outil: 'construire', afficher: 'plume', lire_avis: 'plume',
+  garnir_feu: 'soleil', soigner: 'poule', tondre: 'couper', boucherie: 'sabot', fumer_champ: 'pelle', faucher_foin: 'foin', botteler: 'foin', fabriquer_outil: 'construire', afficher: 'plume', lire_avis: 'plume',
 };
 const VERBE: Readonly<Record<string, string>> = { abattre: 'Couper', enlever_rocher: 'Casser', deplacer_rocher: 'Pousser', debroussailler: 'Débroussailler', glaner: 'Ramasser', arracher_souche: 'Arracher la souche' };
 const VERBE_CHAMP: Readonly<Record<string, string>> = { becher: 'Bêcher', semer: 'Semer', desherber: 'Désherber', recolter: 'Moissonner', apporter_graines: 'Semer' };
@@ -73,9 +73,14 @@ function travailDuLot(etat: EtatJeu, cle: string): { icone: NomIcone; nom: strin
   }
   if (lot === 'elevage') {
     const v = lireElevage(etat);
+    const clos = v?.enclos.find((x) => x.id === reste);
+    const la = clos && { ou: { x: clos.x, y: clos.y } };
+    if (quoi === 'tonte') return { icone: 'couper', nom: 'Tondre les moutons', donne: 'laine', ...la };
+    if (quoi === 'boucherie') return { icone: 'sabot', nom: 'Aller chez le boucher', donne: 'viande', ...la };
+    if (quoi === 'fumier') { const p = etat.simulation?.parcelles.find((x) => x.id === reste); return { icone: 'pelle', nom: 'Fumer un champ', ...(p && { ou: { x: p.x, y: p.y } }) }; }
     if (quoi === 'pre') { const p = v?.pres.find((x) => x.id === reste); return { icone: 'foin', nom: p?.phase === 'sec' ? 'Mettre le foin en bottes' : 'Faucher le pré', donne: 'fourrage', ...(p && { ou: { x: p.x, y: p.y } }) }; }
     const e = quoi === 'soin' ? v?.enclos.find((x) => x.id === reste) : undefined;
-    return { icone: 'poule', nom: quoi === 'mangeoire' ? 'Garnir la mangeoire' : 'S’occuper des bêtes', ...(e && { ou: { x: e.x, y: e.y } }) };
+    return { icone: e?.betail ? 'sabot' : 'poule', nom: quoi === 'mangeoire' ? 'Garnir la mangeoire' : 'S’occuper des bêtes', ...(e && { ou: { x: e.x, y: e.y } }) };
   }
   return { icone: 'agir', nom: 'Un travail' };
 }

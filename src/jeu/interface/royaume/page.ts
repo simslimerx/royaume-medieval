@@ -333,7 +333,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
       case 'Gens': return gens(v);
       case 'Logements': return h('div', '', h('div', 'resume-r deux', tuile(nombre(v.habitants.length), v.habitants.length > 1 ? 'habitants' : 'habitant'), tuile(nombre(v.couchages), v.couchages > 1 ? 'lits prêts' : 'lit prêt', v.vit && v.couchages < v.habitants.length)), h('div', 'une-r', logements(v)));
       case 'Outils': return v.outils || v.peche ? h('div', 'colonnes-r deux-un', h('div', '', ...outillage(v))) : vide('Aucun outil à montrer pour le moment.');
-      case 'Bêtes': return v.betes.length ? h('div', 'une-r', lesBetes(v.betes)) : vide('Ni bête ni charrette pour le moment. Le marchand en vend ; pour des poules, fais d’abord un enclos.');
+      case 'Bêtes': return v.betes.length ? h('div', 'une-r', lesBetes(v.betes)) : vide('Ni bête ni charrette pour le moment. Le marchand en vend ; pour des poules, des moutons ou une vache, fais d’abord un enclos.');
       default: return rubriques[onglet]!.corps();
     }
   }

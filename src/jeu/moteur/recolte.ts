@@ -2,7 +2,7 @@ import { climatPour } from '../../carte/saisons';
 import { sauvageDe } from '../../modele';
 import { parIdentifiant } from '../../modele/index-spatial';
 import { SAC } from '../../simulation/donnees/ressources';
-import { aRamasserAuPied, culturesActives, fauchee, marquesAuSol, recolteActive, outils, stocks, tachesMarquees } from '../../simulation';
+import { ETABLE, lireElevage, aRamasserAuPied, culturesActives, fauchee, marquesAuSol, recolteActive, outils, stocks, tachesMarquees } from '../../simulation';
 import type { RAMASSAGE } from '../../simulation/donnees/travaux';
 import type { Sauvage } from '../../carte/contrat';
 import type { Vec } from '../../rendu/contrat';
@@ -197,6 +197,16 @@ export class Recolte {
       const [r, n] = Object.entries(q.contenu).filter(([, y]) => y! > 0).sort((a, b) => b[1]! - a[1]!)[0] ?? [];
       if (r === undefined) continue;
       liste.push({ pose: poseRecolte(`r:${q.id}`, q, { ...base, quoi: 'tas', type: r, part: quantiteDuPalier(r, paliersDeTas(r, n!)) }), rayon: 2.5, suite: [], ...ici });
+    }
+    // Le râtelier de l'étable : ce qu'il tient ; et tant qu'il reste du foin à portée des bêtes, on l'y voit.
+    const foins = etat.simulation?.elevage?.enclos.length ? etat.meubles.filter((m) => m.type === ETABLE.ratelier) : [];
+    if (foins.length) {
+      const enclos = lireElevage(etat)?.enclos ?? [];
+      for (const m of foins) {
+        const la = stocks(etat).find((q) => q.objetId === m.id);
+        const e = enclos.find((x) => x.mangeoires.includes(m.id));
+        gardes.set(m.id, { plein: Math.max(la?.capacite ? remplissage(la.occupe / la.capacite) : 0, e?.hiver.some((h) => h.ressource === 'fourrage' && h.la >= 1) ? 0.75 : 0) });
+      }
     }
     // Les outils que personne n'a en main pendent aux râteliers, de l'un à l'autre.
     const rateliers = etat.meubles.filter((m) => m.type === 'ratelier_outils');

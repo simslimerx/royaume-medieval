@@ -1,7 +1,7 @@
 import { type Case, contourCible, contourMaison, contourNature, jourDe, natureSous, pieceSous, quoiSous, sauvageDe } from '../../modele';
 import type { Vec } from '../../rendu/contrat';
 import {
-  type Alerte, type IdCulture, creerPre, enclosA, regionEnclos, candidatEnclos, ABRIS, champs, changerCulture, perteSiChange, alternatives, choisirAlternative, ID_JOUEUR, RAISONS_PROMENADE, terrasser, creuser as creuserRoche, actionsRoche, actionsSur, alertes, avisJoueur, besoinsActifs, caravane, chantierDe, creerChamp, designer, designerZone, estCouverte, estFait, gens, joursDeNourriture, lettres, lireCommerce, ordonner, recolteActive, soucheSous, tachesMarquees,
+  type Alerte, type IdCulture, creerPre, enclosA, etablesDe, regionEnclos, candidatEnclos, ABRIS, champs, changerCulture, perteSiChange, alternatives, choisirAlternative, ID_JOUEUR, RAISONS_PROMENADE, terrasser, creuser as creuserRoche, actionsRoche, actionsSur, alertes, avisJoueur, besoinsActifs, caravane, chantierDe, creerChamp, designer, designerZone, estCouverte, estFait, gens, joursDeNourriture, lettres, lireCommerce, ordonner, recolteActive, soucheSous, tachesMarquees,
 } from './lectures';
 import { lireFile } from './file';
 import { EMPRISE } from '../../simulation/donnees/caravane';
@@ -336,11 +336,11 @@ export class Recolte {
     return f && qui && cible && !('personneId' in cible) ? fichePour(this.etat, f, qui, ici) : f;
   }
 
-  /** Les poulaillers dont parle cette fiche : celui que l'on a touché, sinon tous ceux de l'enclos. */
+  /** Les poulaillers dont parle cette fiche, et l'étable : celui que l'on a touché, sinon tous ceux de l'enclos. */
   private poulaillers(c: CibleAgir): string[] {
     const { exterieurs } = this.etat;
     if ('exterieurId' in c) return exterieurs.some((e) => e.id === c.exterieurId && e.type === 'poulailler') ? [c.exterieurId] : [];
-    return 'enclosId' in c ? exterieurs.filter((e) => e.type === 'poulailler' && enclosA(this.etat, e) === c.enclosId).map((e) => e.id) : [];
+    return 'enclosId' in c ? exterieurs.filter((e) => e.type === 'poulailler' && enclosA(this.etat, e) === c.enclosId).map((e) => e.id).concat([...new Set(etablesDe(this.etat, c.enclosId).map((x) => x.maisonId))]) : [];
   }
   /** Un petit menu qui n'est pas né d'un toucher sur la carte : au milieu, en bas. */
   ouvrirMenu(c: CibleAgir): void {

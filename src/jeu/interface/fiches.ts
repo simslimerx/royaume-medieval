@@ -22,7 +22,7 @@ import type { SujetGens } from './royaume/outils';
 import { ficheBete, ficheCharrette, ligneCaravane, ligneConduire } from './betes';
 import { creuxSous } from './creux';
 import { ficheRoche } from './mine';
-import { closAupres, ficheBasseCour, ficheEnclos, fichePre, lignePre, lignesClos } from './elevage';
+import { closAupres, ficheBasseCour, ficheEnclos, fichePre, infosEtable, lignePre, lignesClos, lignesFumier } from './elevage';
 import { raisonClaire } from './raisons';
 import { lignesReparation, lignesToit } from './entretien';
 import { ficheCarriere, ficheLecons, ficheMetiers, ficheOutil, ficheTrousse, ligneMetier, lignesLecon, lignesMetiersPanneau } from './outillage';
@@ -234,7 +234,8 @@ function ficheChantier(etat: EtatJeu, c: VueChantier, nom: string, { ici, ouvert
 
 /** Une maison finie : son toit, et y aller. */
 function ficheMaison(etat: EtatJeu, id: string, { ici, ouvert }: Touche): Fiche {
-  return { titre: 'Maison', details: null, lignes: [...lignesToit(etat, id), TOIT(ouvert), ...(ici ? [{ id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee' as const, ordre: (e: EtatJeu) => allerA(e, ici) }] : [])] };
+  const etable = infosEtable(etat, id);
+  return { titre: etable?.titre ?? 'Maison', details: null, ...(etable && { infos: etable.infos }), lignes: [...lignesToit(etat, id), ...(etable?.lignes ?? []), TOIT(ouvert), ...(ici ? [{ id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee' as const, ordre: (e: EtatJeu) => allerA(e, ici) }] : [])] };
 }
 
 // ───────────────────────────── Un champ ─────────────────────────────
@@ -289,6 +290,8 @@ function ficheChamp(etat: EtatJeu, c: Champ): Fiche {
   // Rien à y faire pour le moment : on ne montre pas un bouton qui dit non.
   if (nouveau && premiere.sorte === 'refusee' && !genre) lignes.shift();
   if (nouveau) lignes.push(...lignesEau(etat, c.id, c.soif ?? 0, !!c.arrose));
+  const fumier = lignesFumier(etat, c.id);
+  lignes.push(...fumier.lignes);
   if (nouveau && c.exterieurId === undefined) lignes.push({ id: 'changer', nom: 'Changer de culture', bouton: 'Changer', detail: 'Choisir ce qui poussera ici.', sorte: 'proposee', vers: { semer: c.id }, ...(c.ensuite && { court: 'Ensuite' }) });
   if (c.exterieurId === undefined && (nouveau || c.phase === 'friche' || c.phase === 'bechee')) {
     const autre = c.culture === 'ble' ? 'legumes' : 'ble';
@@ -302,6 +305,7 @@ function ficheChamp(etat: EtatJeu, c: Champ): Fiche {
     infos: [
       ...recolte.slice(0, 2).map(([ressource, q]): InfoFiche => ({ ressource, texte: quantiteEnClair(ressource, Math.floor(q)), etat: 'à la récolte' })),
       ...(c.alterne ? [{ texte: 'La terre a changé de culture', etat: `+${Math.round(c.alterne * 100)} %`, ton: 'bon' as const }] : []),
+      ...fumier.infos,
       ...(c.ensuite ? [{ texte: `Ensuite : ${nomCulture(etat, c.ensuite).toLowerCase()}` }] : []),
     ], ...(alerte && { note: alerte.phrase }),
   };

@@ -5,7 +5,7 @@ import { type OffreMarchand, type VueMarchand, MARCHAND, type ResultatTache, com
 import type { EtatJeu } from '../../contrat';
 import { bouton, h, presser } from '../dom';
 import { icone } from '../icones';
-import { acheterBete, acheterCharrette, acheterVolaille, attelage, lireElevage } from '../lectures';
+import { BETAIL, ELEVAGE, acheterBete, acheterCharrette, acheterVolaille, attelage, lireElevage } from '../lectures';
 import { joursEnMots } from './donnees';
 import type { Outils, Rubrique } from './outils';
 
@@ -77,20 +77,24 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
       return h('div', 'ligne-r', icone(ic), h('p', '', h('b', '', nom), h('span', x.possible ? 'doux' : 'manque-r', x.raison ?? `${nombre(x.prix)} pièces`)), b);
     })));
   }
-  /** Ses cages : poules et oies, à l'unité ou par quatre. Livrées dans l'enclos. */
+  /** Ses cages, et le bétail qu'il mène derrière sa charrette. Livrés dans l'enclos. */
   function volailles(): HTMLElement | null {
     const v = etat && lireElevage(etat);
     if (!v) return null;
-    return o.section('Dans ses cages', o.cadre('', v.offres.map((x) => {
-      const nom = x.espece === 'oie' ? 'oie' : 'poule';
+    const vendre = (titre: string, offres: typeof v.offres): HTMLElement => o.section(titre, o.cadre('', offres.map((x) => {
+      const f = ELEVAGE[x.espece];
+      const [nom, noms] = x.petit ? [f.petit, f.petits] : [f.nom, f.noms];
+      const une = f.feminin && !x.petit ? 'Une' : 'Un';
+      const lot = x.espece === 'vache' ? 0 : x.espece === 'poule' || x.espece === 'oie' ? 4 : 2;
       const acheter = (n: number, texte: string): HTMLButtonElement => {
-        const b = bouton('plat-r', () => { o.agir((e) => acheterVolaille(e, x.espece, n), n > 1 ? `${n} ${nom}s de plus dans ton enclos.` : `Une ${nom} de plus dans ton enclos.`); o.peindre(); }, texte);
-        b.dataset.cle = `volaille/${x.espece}/${n}`;
-        b.disabled = !o.peutAgir || !etat || !acheterVolaille(etat, x.espece, n).ok;
+        const b = bouton('plat-r', () => { o.agir((e) => acheterVolaille(e, x.espece, n, undefined, x.petit), n > 1 ? `${n} ${noms} de plus dans ton enclos.` : `${une} ${nom} de plus dans ton enclos.`); o.peindre(); }, texte);
+        b.dataset.cle = `volaille/${x.espece}${x.petit ? '-petit' : ''}/${n}`;
+        b.disabled = !o.peutAgir || !etat || !acheterVolaille(etat, x.espece, n, undefined, x.petit).ok;
         return b;
       };
-      return h('div', 'ligne-r cage-r', icone('poule'), h('p', '', h('b', '', x.nom), h('span', x.possible ? 'doux' : 'manque-r', x.raison ?? `${nombre(x.prix)} pièces. ${x.dit}`)), h('div', 'actions-r', acheter(1, `Une, ${nombre(x.prix)}`), acheter(4, `Quatre, ${nombre(4 * x.prix)}`)));
+      return h('div', 'ligne-r cage-r', icone(BETAIL.includes(x.espece) ? 'sabot' : 'poule'), h('p', '', h('b', '', x.nom), h('span', x.possible ? 'doux' : 'manque-r', x.raison ?? `${nombre(x.prix)} pièces. ${x.dit}`)), h('div', 'actions-r', acheter(1, `${une}, ${nombre(x.prix)}`), ...(lot ? [acheter(lot, `${lot === 4 ? 'Quatre' : 'Deux'}, ${nombre(lot * x.prix)}`)] : [])));
     })));
+    return h('div', '', vendre('Dans ses cages', v.offres.filter((x) => !BETAIL.includes(x.espece))), vendre('Derrière sa charrette', v.offres.filter((x) => BETAIL.includes(x.espece))));
   }
   /** Le compte, toujours sous les yeux. */
   function compte(v: VueMarchand): HTMLElement {
