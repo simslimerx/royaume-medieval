@@ -325,3 +325,4 @@
 - Mariage : AU CHOIX, tout adulte libre ; deux hommes ou deux femmes adoptent.
 - Souvenir des anciens : UNE PIERRE à poser, qui ouvre leur page du livre.
 - Non demandé, choix par défaut de Fable (à changer s'il le veut) : la zone de marché attend le chapitre 6 ; la meute, le faucon et la chasse à courre attendent le chapitre 7.
+- FEU VERT (28 décembre) : « Oui vas-y » pour l'élevage, puis « maintenant utiliser tes réponses recommandées et continuer de tout construire pour le chapitre 5 » : tout le chapitre 5 se construit à la suite ; pour chaque point encore ouvert, la réponse recommandée dans la conception s'applique, et elle est notée ici.
