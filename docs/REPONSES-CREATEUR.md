@@ -302,3 +302,6 @@
 - Vivres : IL EN PREND SEUL. Avant un long trajet, il passe à la réserve si elle est proche et prend de quoi faire la route, sans priver les autres.
 - Cheval : LE CHEVAL RESTE. Pendant les arrêts, il attend à côté de son cavalier ; ils repartent ensemble.
 - Matières sans source (cire, teinture, verre, marbre poli, plumes, laine, ardoise, suif, lait, tapis) : LE MARCHAND LES VEND, de temps en temps et cher, jusqu'à l'arrivée de leurs métiers. Le jour où un métier en donne une, elle quitte l'étal.
+
+## 28 décembre
+- DÉCALAGE DES CHAPITRES : la dernière partie du chapitre 4 (familles, impôts, mariage et succession, chasse, élevage, prêts, météo) devient le CHAPITRE 5 ; tout le reste est décalé d'un (la vie du village : 6 ; vers le trône : 7 ; plus tard : 8). Dans les notes plus anciennes, les numéros à partir de 5 sont les anciens.

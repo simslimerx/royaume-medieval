@@ -1,6 +1,6 @@
 # Où en est le jeu
 
-Le projet, chapitre par chapitre. État au 24 décembre 2026.
+Le projet, chapitre par chapitre. État au 28 décembre 2026.
 
 ## Chapitre 1 · Construire une maison
 
@@ -57,13 +57,33 @@ En jeu : les gens qui travaillent et les ouvriers engagés, le marchand ambulant
 - **L'herbe se propage** sur les sols mis à nu.
 - **Échelle déjà validée :** un jour de paysan vaut 10 pièces ; une paillasse coûte 3 jours, un lit en bois 3 semaines, une chaumière vide 2 mois.
 
-## Chapitre 4 · Les familles
+## Chapitre 4 · La richesse, les rangs et la montagne
+
+**État : en ligne (v4.049, 28 décembre), à valider par le créateur.**
+
+*Le but : savoir où l'on en est, et avoir de quoi monter.*
+
+- **Trente niveaux de richesse et six rangs**, du Quêteux au Prince. L'avoir compte tout : maisons, meubles, terres, bêtes, outils, réserves, pièces. On ne voit que ce qui est à trois niveaux au-dessus du sien, ou moins.
+- **La page Royaume en cinq rubriques :** Aujourd'hui, Mon rang, Gens, Biens, Argent.
+- **La mine à étages :** cinq étages, de −1 à −5, plus riches en descendant ; une mine finie s'effondre sur ordre et la roche redevient neuve.
+- **Les fours :** bas fourneau puis four de fondeur ; meule pour le charbon de bois, les briques, les tuiles et la chaux.
+- **La soif**, sixième jauge, et le puits de fortune.
+- **Trente-huit métiers de plus.**
+- **Les sentiers** que le passage des gens trace dans l'herbe.
+- **Un très grand pays** de 2 000 × 2 000 m, et les **longs voyages** d'un seul toucher (vivres emportés, cheval qui suit, retour de lui-même).
+- **Le marchand vend les matières sans source** en attendant leurs métiers.
+- **Un grand village reste fluide** (200 bâtiments, plus de 300 personnes).
+- **En grisé, en attendant le chapitre 5 :** impôts, estime, réputation, lieux communs, familles, emprunts, chronique.
+
+## Chapitre 5 · Les familles
 
 **État : à venir.**
 
+*(Décision du créateur, 28 décembre : la dernière partie de l'ancien chapitre 4 devient le chapitre 5, et tous les chapitres suivants sont décalés d'un.)*
+
+
 *Le but : le village se peuple de gens qui vivent leur vie.*
 
-- **Vingt niveaux de richesse** au lieu de neuf, sans la mention d'un roi, pour une montée plus douce et de la place pour d'autres mentions. Le créateur donnera les détails.
 - **Le joueur vend ou loue des parcelles** (ou des maisons toutes faites) à des familles et perçoit l'impôt.
 - **Chaque famille** a un nom, des membres, un métier, un caractère, des goûts, une fortune et un niveau de bonheur.
 - **Sur leurs terres, le joueur ne fixe que l'impôt :** elles décident de leurs bâtiments, de leur métier et de leurs prix.
@@ -72,7 +92,13 @@ En jeu : les gens qui travaillent et les ouvriers engagés, le marchand ambulant
 - **Une famille qui s'appauvrit** garde sa maison, mais l'entretien baisse : tuiles cassées, lierre.
 - **L'argent circule vraiment :** chaque pièce dépensée par quelqu'un est reçue par quelqu'un d'autre.
 
-## Chapitre 5 · La vie du village
+- **Avec les familles s'allument** les impôts, l'estime, la réputation et les lieux communs, déjà dessinés.
+- **Ta propre famille :** mariage, enfants, succession.
+- **La chasse et l'élevage**, avec leurs ateliers (cuir, laine, fromage) ; pain et moulin, bière, tissu, poterie.
+- **L'argent et les prêts.**
+- **La météo.**
+
+## Chapitre 6 · La vie du village
 
 **État : à venir.**
 
@@ -85,7 +111,7 @@ En jeu : les gens qui travaillent et les ouvriers engagés, le marchand ambulant
 - **Mariages, naissances et héritages.**
 - **Petites animations** qui expliquent : semer, récolter, engager, produire, vendre.
 
-## Chapitre 6 · Vers le trône
+## Chapitre 7 · Vers le trône
 
 **État : à venir.**
 
@@ -100,7 +126,7 @@ En jeu : les gens qui travaillent et les ouvriers engagés, le marchand ambulant
 - **Difficultés :** dettes et faillite, familles mécontentes qui partent, hiver rude, incendie, mauvaise récolte. Le jeu prévient toujours assez tôt et explique la cause.
 - **La partie continue ensuite sans fin.**
 
-## Chapitre 7 · Plus tard
+## Chapitre 8 · Plus tard
 
 **État : à venir.**
 
@@ -116,11 +142,12 @@ En jeu : les gens qui travaillent et les ouvriers engagés, le marchand ambulant
 | 1 | Construire une maison | Terminé et validé |
 | 2 | La carte | Terminé et validé |
 | 3 | L'économie de base | Terminé et validé |
-| 4 | La richesse, les rangs, puis les familles | En cours |
-| 5 | La vie du village | À venir |
-| 6 | Vers le trône | À venir |
-| 7 | Plus tard | À venir |
+| 4 | La richesse, les rangs et la montagne | En ligne, à valider |
+| 5 | Les familles | À venir |
+| 6 | La vie du village | À venir |
+| 7 | Vers le trône | À venir |
+| 8 | Plus tard | À venir |
 
-Dans les chapitres 3 à 7, plusieurs points sont encore des propositions (noms des rangs, comportement des familles…) : ils seront décidés au début de chaque chapitre.
+Dans les chapitres 5 à 8, plusieurs points sont encore des propositions (noms des rangs, comportement des familles…) : ils seront décidés au début de chaque chapitre.
 
 [Télécharger ce résumé en PDF](Royaume-medieval-chapitres.pdf)

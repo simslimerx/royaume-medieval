@@ -585,3 +585,5 @@ Préviens toujours le joueur assez tôt pour qu'il puisse réagir, et explique l
 - Tu as regardé toi-même des captures de jour et de nuit, comparées aux images de référence.
 - Les tests passent et rien n'est simulé par un faux bouton ou un texte « à venir ».
 - Tu me dis en quelques lignes ce qui marche, ce qui manque et ce que tu me demandes de décider.
+
+**Décalage des chapitres (décision du créateur, 28 décembre) :** « La dernière partie du chapitre 4 sera le chapitre 5 et tout sera décalé d'un chapitre. » Le chapitre 4 est donc ce qui est en ligne (trente niveaux et rangs, mine à étages, fours, soif, métiers, sentiers, très grand pays). Le chapitre 5 reprend le reste de l'ancien chapitre 4 : familles, impôts, estime et lieux communs, mariage et succession, chasse, élevage, argent et prêts, météo. L'ancien chapitre 5 (la vie du village) devient le 6, l'ancien 6 (vers le trône) le 7, l'ancien 7 (plus tard) le 8. ATTENTION : dans les notes écrites AVANT cette date, les numéros de chapitre à partir de 5 sont les anciens (ajouter un) ; et « au chapitre 4 » y désigne parfois ce qui est maintenant au chapitre 5 (familles, succession, chasse).
