@@ -7,7 +7,7 @@ import type { Boite } from '../rendu/formes';
 import { estCouverte, estFait } from './bati';
 import { ENCLOS, ETABLE } from './donnees/elevage';
 import type { Enclos } from './elevage-etat';
-import { type Mur, barrieres } from './grille';
+import { type Mur, barrieres, batiDe } from './grille';
 import { memoire } from './monde';
 import { plagesNues } from './troncons';
 
@@ -25,7 +25,7 @@ export interface Region {
   readonly milieux: readonly Vec[];
   readonly surface: number;
   readonly boite: Boite;
-  /** Un portail ou une porte y donne. */
+  /** On peut y entrer du dehors : par un portail, ou en traversant une maison qui a une autre porte. */
   readonly portail: boolean;
   /** Faux : la clôture est ouverte ; ce sont les quelques mètres autour du point. */
   readonly ferme: boolean;
@@ -56,14 +56,19 @@ class Traits {
     return (this.par.get(Math.floor(a.y / 2) * LARGE + Math.floor(a.x / 2)) ?? []).some(([c, d]) => coupe(a, b, c, d));
   }
 }
-function etendre(etat: EtatJeu, o: Vec): Region {
-  const r = Math.sqrt(ENCLOS.max) * 1.2;
+/** Ce qui arrête une bête à moins de `r` m : murs, clôtures sans les bouts couchés par la tempête, et portes. */
+function mursAutour(etat: EtatJeu, o: Vec, r: number): { debout: readonly Mur[]; portes: readonly Mur[] } {
   const { murs, portes } = barrieres(etat, { x0: o.x - r, y0: o.y - r, x1: o.x + r, y1: o.y + r });
   const couches = (etat.simulation?.usure?.degats ?? []).filter((d) => d.genre === 'cloture');
   const debout = couches.length ? murs.flatMap(([a, b]): Mur[] => {
     const l = Math.hypot(b.x - a.x, b.y - a.y);
     return l < 1e-6 ? [] : plagesNues({ a, b }, couches).map(([p, q]): Mur => [{ x: a.x + ((b.x - a.x) * p) / l, y: a.y + ((b.y - a.y) * p) / l }, { x: a.x + ((b.x - a.x) * q) / l, y: a.y + ((b.y - a.y) * q) / l }]);
   }) : murs;
+  return { debout, portes };
+}
+/** `max` : au-delà de tant de mètres carrés, ce n'est pas un enclos, c'est la campagne. */
+function etendre(etat: EtatJeu, o: Vec, max: number = ENCLOS.max): Region {
+  const { debout, portes } = mursAutour(etat, o, Math.sqrt(max) * 1.2);
   const traits = new Traits([...debout, ...portes]);
   const seuils = new Traits(portes);
   const depart = { x: (Math.floor(o.x / P) + 0.5) * P, y: (Math.floor(o.y / P) + 0.5) * P };
@@ -71,7 +76,7 @@ function etendre(etat: EtatJeu, o: Vec): Region {
     const cases = new Set([cleDe(depart.x, depart.y)]);
     const milieux: Vec[] = [depart];
     const b = { x0: depart.x, y0: depart.y, x1: depart.x, y1: depart.y };
-    let portail = false;
+    const passages: Vec[] = [];
     for (let i = 0; i < milieux.length; i++) {
       const p = milieux[i]!;
       [b.x0, b.y0, b.x1, b.y1] = [Math.min(b.x0, p.x - P / 2), Math.min(b.y0, p.y - P / 2), Math.max(b.x1, p.x + P / 2), Math.max(b.y1, p.y + P / 2)];
@@ -79,18 +84,30 @@ function etendre(etat: EtatJeu, o: Vec): Region {
         const q = { x: p.x + dx, y: p.y + dy };
         const k = cleDe(q.x, q.y);
         if (cases.has(k)) continue;
-        if (traits.arrete(p, q)) { portail ||= seuils.arrete(p, q); continue; }
+        if (traits.arrete(p, q)) { if (seuils.arrete(p, q)) passages.push(q); continue; }
         if (loin < Infinity && Math.hypot(q.x - o.x, q.y - o.y) > loin) continue;
         cases.add(k);
         milieux.push(q);
-        // Trop grand : ce n'est pas un enclos, c'est la campagne.
-        if (milieux.length * P * P > ENCLOS.max) return null;
+        if (milieux.length * P * P > max) return null;
       }
     }
-    return { cases, milieux, surface: Math.round(milieux.length * P * P), boite: b, portail };
+    return { cases, milieux, surface: Math.round(milieux.length * P * P), boite: b, portail: ouvreDehors(etat, cases, passages) };
   };
   const entier = parcourir(Infinity);
   return entier ? { ...entier, ferme: true } : { ...parcourir(ENCLOS.autour)!, ferme: false };
+}
+/** L'un de ces passages mène-t-il au-dehors ? Une étable dont la seule porte donne dans l'enclos n'y fait entrer personne. */
+function ouvreDehors(etat: EtatJeu, cases: ReadonlySet<number>, passages: readonly Vec[]): boolean {
+  const la = (p: Vec): boolean => cases.has(cleDe(p.x, p.y));
+  const vues = new Set<string>();
+  return passages.some((q) => {
+    if (la(q)) return false;
+    const h = pieceSous(etat, q)?.maison;
+    if (!h) return true;
+    if (vues.has(h.id)) return false;
+    vues.add(h.id);
+    return batiDe(h).portes.some(({ centre: c, normale: n }) => [0.7, -0.7].some((d) => { const p = { x: c.x + n.x * d, y: c.y + n.y * d }; return !la(p) && !pieceSous(etat, p); }));
+  });
 }
 /** Une réponse par point de départ : un enclos n'en change pas. */
 const gardees = new Map<string, ReturnType<typeof memoire<Region>>>();
@@ -101,15 +118,20 @@ export function regionDe(etat: EtatJeu, o: Vec): Region {
     if (gardees.size > 200) gardees.clear();
     gardees.set(cle, (g = memoire<Region>()));
   }
-  const s = etat.simulation;
-  return g([etat.traces, etat.maisons, etat.enceintes, s?.ouvrages?.bouts, s?.faits, s?.batis, s?.usure?.degats], () => etendre(etat, o));
+  return g(bati(etat), () => etendre(etat, o));
 }
+const bati = (etat: EtatJeu): readonly unknown[] => { const s = etat.simulation; return [etat.traces, etat.maisons, etat.enceintes, s?.ouvrages?.bouts, s?.faits, s?.batis, s?.usure?.degats]; };
+/** La clôture ouverte, on compte encore comme siens les objets à tant de mètres du milieu de l'enclos. */
+const rayonOuvert = (e: { surface?: number }): number => Math.max(ENCLOS.autour, Math.sqrt(e.surface ?? 0));
+/** L'enclos dont cet objet fait partie ; la clôture ouverte, l'objet reste au sien. */
+export const enclosQuiA = (etat: EtatJeu, enclos: readonly Enclos[], o: Vec): Enclos | undefined =>
+  enclos.find((e) => dansLaRegion(regionDe(etat, e), o)) ?? enclos.find((e) => Math.hypot(o.x - e.x, o.y - e.y) <= rayonOuvert(e) && !regionDe(etat, e).ferme);
 export const enclosSous = (etat: EtatJeu, p: Vec): Enclos | undefined =>
   etat.simulation?.elevage?.enclos.find((e) => Math.abs(e.x - p.x) < 80 && Math.abs(e.y - p.y) < 80 && dansLaRegion(regionDe(etat, e), p));
 /** Les objets bâtis de cette sorte, dans l'enclos. La clôture ouverte, ceux des environs : les bêtes retrouvent leur abri. */
 export function objetsDeLEnclos(etat: EtatJeu, e: Vec & { surface?: number }, type: string): ExterieurPose[] {
   const r = regionDe(etat, e);
-  if (!r.ferme) return etat.exterieurs.filter((x) => x.type === type && Math.hypot(x.x - e.x, x.y - e.y) <= Math.max(ENCLOS.autour, Math.sqrt(e.surface ?? 0)) && estFait(etat, x.id));
+  if (!r.ferme) return etat.exterieurs.filter((x) => x.type === type && Math.hypot(x.x - e.x, x.y - e.y) <= rayonOuvert(e) && estFait(etat, x.id));
   return etat.exterieurs.filter((x) => x.type === type && x.x > r.boite.x0 - 1 && x.x < r.boite.x1 + 1 && x.y > r.boite.y0 - 1 && x.y < r.boite.y1 + 1 && dansLaRegion(r, x) && estFait(etat, x.id));
 }
 
@@ -156,7 +178,7 @@ function touche(r: Region, e: Pick<Enclos, 'x' | 'y' | 'surface'>, murs: readonl
   return murs.some((c) => c.some((a, i) => {
     const b = c[(i + 1) % c.length]!;
     const l = Math.hypot(b.x - a.x, b.y - a.y);
-    if (!r.ferme) return Math.hypot((a.x + b.x) / 2 - e.x, (a.y + b.y) / 2 - e.y) <= Math.max(ENCLOS.autour, Math.sqrt(e.surface)) + 1;
+    if (!r.ferme) return Math.hypot((a.x + b.x) / 2 - e.x, (a.y + b.y) / 2 - e.y) <= rayonOuvert(e) + 1;
     const n = Math.max(1, Math.ceil(l / 0.5));
     for (let k = 0; k <= n; k++) for (const d of [-loin, -0.45, 0.45, loin]) if (l > 0 && dansLaRegion(r, { x: a.x + ((b.x - a.x) * k) / n - ((b.y - a.y) / l) * d, y: a.y + ((b.y - a.y) * k) / n + ((b.x - a.x) / l) * d })) return true;
     return false;
@@ -168,12 +190,58 @@ export const enclosDuRatelier = (etat: EtatJeu, id: string): Enclos | undefined 
 
 export const enclosDeLObjet = (etat: EtatJeu, id: string): Enclos | undefined => { const x = parIdentifiant(etat.exterieurs).get(id); return x && enclosSous(etat, x); };
 
-export interface Candidat { possible: boolean; surface: number; raison?: string }
+/** `court` : la raison en deux mots ; `enclosId` : c'est déjà cet enclos-là, dont la clôture est ouverte. */
+export interface Candidat { possible: boolean; surface: number; raison?: string; court?: string; enclosId?: string }
+/** Directions regardées autour d'un point, combien doivent buter sur quelque chose pour qu'on le dise entouré, et jusqu'où l'on regarde (m). */
+const REGARD = { rayons: 24, butent: 16, loin: 75 } as const;
+const raisonsVues = new Map<string, ReturnType<typeof memoire<Pick<Candidat, 'raison' | 'court'> | null>>>();
+/** Une clôture entoure presque ce point, ou l'entoure de trop loin : pourquoi ce n'est pas un enclos. Null : on est en pleine herbe. */
+function pasFerme(etat: EtatJeu, o: Vec): Pick<Candidat, 'raison' | 'court'> | null {
+  const cle = `${o.x},${o.y}`;
+  let g = raisonsVues.get(cle);
+  if (!g) {
+    if (raisonsVues.size > 60) raisonsVues.clear();
+    raisonsVues.set(cle, (g = memoire()));
+  }
+  return g(bati(etat), () => {
+    const { debout, portes } = mursAutour(etat, o, REGARD.loin);
+    const murs = [...debout, ...portes];
+    let [clotures, maisons] = [0, 0];
+    let vue = 0;
+    for (let i = 0; i < REGARD.rayons; i++) {
+      const a = ((i + 0.5) * 2 * Math.PI) / REGARD.rayons;
+      const [dx, dy] = [Math.cos(a), Math.sin(a)];
+      let d: number = REGARD.loin;
+      for (const [p, q] of murs) {
+        const [ux, uy] = [q.x - p.x, q.y - p.y];
+        const det = ux * dy - uy * dx;
+        if (Math.abs(det) < 1e-9) continue;
+        const [wx, wy] = [p.x - o.x, p.y - o.y];
+        const [t, u] = [(ux * wy - uy * wx) / det, (dx * wy - dy * wx) / det];
+        if (t > 0 && t < d && u >= 0 && u <= 1) d = t;
+      }
+      if (d >= REGARD.loin) continue;
+      vue += (Math.PI / REGARD.rayons) * d * d;
+      const h = pieceSous(etat, { x: o.x + dx * (d + 0.3), y: o.y + dy * (d + 0.3) })?.maison;
+      if (h && estCouverte(etat, h)) maisons++;
+      else clotures++;
+    }
+    if (clotures + maisons < REGARD.butent || clotures < REGARD.butent / 2) return null;
+    const grand = `Un enclos fait ${ENCLOS.max.toLocaleString('fr-FR')} m² au plus`;
+    if (vue < ENCLOS.max) return { raison: 'Cette clôture ne se referme pas : ferme le passage qui reste, avec un portail si tu veux.', court: 'Pas fermé' };
+    const r = etendre(etat, o, 4 * ENCLOS.max);
+    return r.ferme ? { raison: `${grand}, et celui-ci en fait ${r.surface.toLocaleString('fr-FR')} : coupe-le en deux par une clôture.`, court: 'Trop grand' } : { raison: `${grand}, et sa clôture doit se refermer : rapproche-la.`, court: 'Trop grand' };
+  });
+}
 /** Ce point est-il au milieu d'une clôture fermée ? Null : rien ne l'entoure, on n'en parle pas. */
 export function candidat(etat: EtatJeu, p: Vec): Candidat | null {
   if (!etat.simulation?.elevage || pieceSous(etat, p) || enclosSous(etat, p)) return null;
   const r = regionDe(etat, p);
-  if (!r.ferme) return null;
+  if (!r.ferme) {
+    const non = pasFerme(etat, p);
+    const sien = non && enclosQuiA(etat, etat.simulation.elevage.enclos, p);
+    return non && { possible: false, surface: 0, ...non, ...(sien && { raison: 'La clôture de cet enclos est ouverte : répare-la.', enclosId: sien.id }) };
+  }
   const non = (raison: string): Candidat => ({ possible: false, surface: r.surface, raison });
   if (r.surface < ENCLOS.min) return non(`C’est trop petit pour des bêtes : il faut au moins ${ENCLOS.min} m².`);
   if (r.milieux.some((c) => !estAMoi(etat, c.x, c.y))) return non('Une part de cet enclos n’est pas à toi : achète d’abord ce terrain.');

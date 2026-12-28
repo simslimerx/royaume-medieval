@@ -49,7 +49,7 @@ import { logementDe } from './roche';
 import { blocageEtage, etageDuChantier, ouvrerEtage, travailEtage, travauxEtages } from './etages';
 import { blocageFour, ouTrouver, ouvrerFour, travailFour, travauxFours } from './fours';
 import { blocageSoif, ouvrerSoif, travailSoif, travauxSoif } from './soif';
-import { blocageElevage, dElevageSurOrdre, ouvrerElevage, travailElevage, travauxElevage } from './elevage';
+import { blocageElevage, dElevageSurOrdre, ouvrerElevage, placeGardee, travailElevage, travauxElevage } from './elevage';
 import { feuAEteindre } from './usure';
 
 /**
@@ -137,7 +137,7 @@ export function reservePour(m: Monde, r: IdRessource, q: number, p: Vec): Stock 
     const s = m.sim.stocks[i]!;
     const e = Math.hypot(s.x - p.x, s.y - p.y) * attrait;
     if (!(e < d)) continue;
-    const place = contenance === null ? placePour(m.etat, s, r) : Math.max(0, contenance - total(s.contenu));
+    const place = contenance === null ? placePour(m.etat, s, r) : Math.max(0, contenance - total(s.contenu) - (m.sim.elevage ? placeGardee(m, s, r) : 0));
     if (place < Math.min(0.5, q) || estInaccessible(m, s.id)) continue;
     [mieux, d] = [s, e];
   }
