@@ -337,3 +337,14 @@ Le créateur a demandé d'appliquer les réponses recommandées sans redemander.
 - Sans grain, les poules picorent et pondent moitié moins ; aucune bête ne meurt de négligence.
 - Le poulailler mesure 2,2 × 1,7 m, comme le croquis approuvé.
 - Défauts connus à l'envoi (vérification indépendante, rapport 20), à corriger dans un lot suivant : mangeoire plus remplie quand la tempête ouvre la clôture ; fiche de l'enclos qui coupe son texte ; portail retiré sans alerte.
+
+### Familles, lots A3 à A5 (loyer, impôts, lieux communs) : choix faits en construisant
+
+Le créateur a demandé d'appliquer les réponses recommandées sans redemander. Choix pris, à changer s'il le souhaite :
+
+- Le loyer se compte par an et se porte en huit fois, tous les six jours, chaque famille son jour. Il est toujours en récolte ou en ouvrage, jamais en pièces, tant que l'argent ne circule pas au village (lot suivant).
+- Une terre ou une maison se vend un tiers comptant ; le reste vient sur la récolte, en deux ans environ, un peu plus après une mauvaise année.
+- Une année sur six est une disette pour les familles (jamais deux de suite, jamais la première) ; tes propres champs ne changent pas.
+- Une maison laissée se rachète à la moitié de ce qu'elle vaut dans l'état où elle est. Passé un an, une famille de passage s'y installe d'elle-même, sans te demander.
+- Lieux communs : le puits, le four à pain et le fumoir ; le moulin viendra avec les ateliers. La taxe de marché attend le marché.
+- « Faire grâce » : pas deux à la fois.
