@@ -11,7 +11,7 @@ const USAGES: Readonly<Record<string, string>> = {
 };
 /** Dehors, presque rien n'a de phrase dans sa fiche : on la tire de sa famille, ou de son nom. */
 const DEHORS: readonly [RegExp, string][] = [
-  [/puits|fontaine|abreuvoir/, 'Donne de l’eau à boire, et pour arroser les champs.'], [/ruche|rucher/, 'Des abeilles, du miel et de la cire.'], [/serre/, 'Abrite les plantes du froid.'], [/epouvantail/, 'Éloigne les oiseaux des champs.'], [/banc/, 'On s’y assoit.'],
+  [/puits|fontaine|abreuvoir/, 'Donne de l’eau à boire, et pour arroser les champs.'], [/ruche|rucher/, 'Donne de la cire et du miel à la fin de chaque été, s’il y a des fleurs à moins de 30 m.'], [/serre/, 'Abrite les plantes du froid.'], [/epouvantail/, 'Éloigne les oiseaux des champs.'], [/banc/, 'On s’y assoit.'],
   [/babillard/, 'On y affiche les travaux à faire.'], [/fumoir/, 'Fume le poisson et la viande, pour les garder longtemps.'], [/potager/, 'Des légumes à portée de la maison.'], [/etal|marche/, 'On y vend et on y achète.'], [/pont/, 'Passe au-dessus de l’eau.'],
 ];
 const FAMILLES_DEHORS: Readonly<Record<string, string>> = { arbre: 'Un arbre : de l’ombre, et du bois un jour.', vegetation: 'De la verdure.', fleurs: 'Embellit le jardin.', lumiere: 'Éclaire la nuit.', mobilier: '' };

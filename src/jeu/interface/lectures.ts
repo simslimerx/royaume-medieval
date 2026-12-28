@@ -112,11 +112,13 @@ export const actionsRoche = sure('actionsRoche', S.actionsRoche, []);
 export const lireRichesse = sure('lireRichesse', S.lireRichesse, null);
 export const lireEtages = sure('lireEtages', S.lireEtages, null);
 export const lireFours = sure('lireFours', S.lireFours, null);
+export const lireRuche = sure('lireRuche', S.lireRuche, null);
 export const lireSoif = sure('lireSoif', S.lireSoif, null);
 export const lireSentiers = sure('lireSentiers', S.lireSentiers, null);
 export const culturesActives = sure('culturesActives', S.culturesActives, false);
 
 // ───────────── Ordres ─────────────
+export const reglerAtelier = sure('reglerAtelier', S.reglerAtelier, REFUS);
 export const ordonner = sure('ordonner', S.ordonner, REFUS);
 export const annulerOrdres = sure('annulerOrdres', S.annulerOrdres, REFUS);
 export const annulerTache = sure('annulerTache', S.annulerTache, REFUS);

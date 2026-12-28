@@ -58,6 +58,9 @@ export class RecolteMinerale extends Recolte {
     if (dessous && !('point' in dessous || 'roche' in dessous || 'parcelleId' in dessous || 'sauvageId' in dessous)) return dessous;
     // Les feuilles d'un arbre voisin non plus : il faut alors être tout à fait dessus.
     const [o] = quoiSous(this.pays, p, { tolerance: dessous && 'sauvageId' in dessous ? 0 : this.session.camera.metres(6), genres: ['exterieur'] });
+    // Le rouet, l'égouttoir et le moule à chandelles, dans une maison au toit ouvert.
+    const [f] = quoiSous(this.pays, p, { tolerance: this.session.camera.metres(6), genres: ['meuble'], toitsOuverts: this.session.toitsOuverts() });
+    if (!dessous && f?.genre === 'meuble' && estMinerale(this.pays, f.meubleId)) return { meubleId: f.meubleId };
     return o?.genre === 'exterieur' && estMinerale(this.pays, o.exterieurId) ? { exterieurId: o.exterieurId } : dessous;
   }
   private sousTerre(p: Vec): CibleAgir | null {
@@ -158,10 +161,11 @@ export class RecolteMinerale extends Recolte {
       const vue = lireFours(etat);
       const objet = vue?.fours.find((f) => f.fournee?.id === id)?.objetId;
       if (four[1] !== 'froid') {
-        const dit = four[1] === 'pret' ? 'Il va sortir la fournée.' : 'Il y va.';
+        const mots = vue?.fours.find((f) => f.objetId === objet)?.mots;
+        const dit = four[1] === 'pret' ? (mots ? 'Il va sortir ce qui est prêt.' : 'Il va sortir la fournée.') : 'Il y va.';
         // Il y est déjà : rien à demander.
         if (etat.simulation?.personnes.some((p) => p.ordres.some((o) => o.cle === `d:four/${id}`) || p.activite.cle === `d:four/${id}`)) return null;
-        return menerFournee(etat, id).ok ? { ...base, bouton: four[1] === 'pret' ? 'La sortir' : 'M’en occuper', dit, ordre: (e) => menerFournee(e, id) } : null;
+        return menerFournee(etat, id).ok ? { ...base, bouton: four[1] === 'pret' ? (mots ? 'Sortir' : 'La sortir') : 'M’en occuper', dit, ordre: (e) => menerFournee(e, id) } : null;
       }
       const meule = vue?.fours.find((f) => f.type === 'meule_charbon' && f.bati && !f.fournee && f.offres.some((o) => o.possible));
       if (meule) return { ...base, bouton: 'Faire du charbon', dit: 'Ta meule à charbon est lancée.', ordre: (e) => lancerFournee(e, { objetId: meule.objetId, recette: 'charbon_bois' }) };

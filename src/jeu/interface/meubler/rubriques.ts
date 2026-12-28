@@ -61,6 +61,7 @@ export const RUBRIQUES: readonly Rubrique[] = [
   { id: 'travailler', nom: 'Travailler', sortes: [
     { id: 'bureau', nom: 'Bureau', types: ['tablette', 'ecritoire', 'bureau_simple', 'comptoir', 'bureau_casiers', 'secretaire', 'table_ecriture', 'bureau_marbre', 'cabinet_royal'] },
     { id: 'outils', nom: 'Outils', types: ['enclume', 'soufflet_forge', 'ratelier_outils', 'ratelier_foin', 'metier_tapisserie'], melange: true },
+    { id: 'ateliers', nom: 'Ateliers', types: ['egouttoir', 'moule_chandelles', 'rouet'], melange: true },
   ] },
   { id: 'decorer', nom: 'Décorer', sortes: [
     { id: 'eclairer', nom: 'Éclairer', types: ['bougie', 'torche', 'lanterne', 'chandelier', 'lampe_huile', 'candelabre', 'torchere', 'lustre', 'lustre_diamants'] },
@@ -82,7 +83,7 @@ export const RUBRIQUES_JARDIN: readonly Rubrique[] = [
     seul('hutte_branches', 'Hutte'), mele('reserves', 'Réserves', 'bucher', 'meule_foin', 'tas_pierres', 'tas_sable', 'grenier_pilotis', 'parc_minerai', 'appentis_charbon'), seul('fumoir', 'Fumoir'), seul('serre', 'Serre', 'petite_serre', 'grande_serre'),
   ] },
   { id: 'champs', nom: 'Champs', sortes: [
-    seul('potager', 'Potager'), seul('epouvantail', 'Épouvantail'), seul('puits', 'Puits', 'puits_fortune', 'puits'), mele('basse-cour', 'Basse-cour', 'poulailler', 'mangeoire'), seul('abreuvoir', 'Abreuvoir'), seul('ruche', 'Ruche', 'ruche_paille', 'ruche_tronc', 'rucher_planches'),
+    seul('potager', 'Potager'), seul('epouvantail', 'Épouvantail'), seul('puits', 'Puits', 'puits_fortune', 'puits'), mele('basse-cour', 'Basse-cour', 'poulailler', 'mangeoire'), seul('cuve_tanneur', 'Tannerie'), seul('abreuvoir', 'Abreuvoir'), seul('ruche', 'Ruche', 'ruche_paille', 'ruche_tronc', 'rucher_planches'),
   ] },
   { id: 'arbres', nom: 'Arbres', sortes: [
     seul('chene', 'Chêne'), seul('bouleau', 'Bouleau'), seul('sapin', 'Sapin'), seul('hetre', 'Hêtre'), seul('pin', 'Pin'), seul('saule', 'Saule'), seul('pommier', 'Pommier'), seul('cerisier', 'Cerisier'), seul('olivier', 'Olivier'), seul('arbre_bleu', 'Arbre bleu'),

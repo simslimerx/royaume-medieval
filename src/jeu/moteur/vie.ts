@@ -1,4 +1,4 @@
-import { lireElevage, aReparer, appuisDuChantier, besoinsActifs, champs, chantiers, collets, degats, etatCloture, etatToit, feuDeToit, etapeMaison, feuilles, feux, lireFours, pillages, recolteActive } from '../../simulation';
+import { ATELIERS, lireElevage, aReparer, appuisDuChantier, besoinsActifs, champs, chantiers, collets, degats, etatCloture, etatToit, feuDeToit, etapeMaison, feuilles, feux, lireFours, pillages, recolteActive } from '../../simulation';
 import { type AvancementMaison, COTE_CARREAU, ETATS_COLLET, type FeuilletAffiche, carreauxDuChamp, etatDuChamp, paliersDeTas, quantiteDuPalier } from '../../rendu/chantiers';
 import { carreauxDuPre } from '../../rendu/elevage/pre';
 import { climatDe } from '../../modele';
@@ -165,7 +165,7 @@ export class Vie {
     const objets = new Map<string, ObjetEnChantier>();
     const abords: Placee[] = [];
     const ouvrages = new Map<string, Ouvrage>();
-    for (const f of lireFours(etat)?.fours ?? []) if (f.bati) ouvrages.set(f.objetId, ouvrageDe(f));
+    for (const f of lireFours(etat)?.fours ?? []) if (f.bati && !ATELIERS[f.type].dedans) ouvrages.set(f.objetId, ouvrageDe(f));
     const appuis: Figure[] = [];
     const poser = (pose: Pose, r: number): void => {
       abords.push({ pose, place: carre(pose, r) });

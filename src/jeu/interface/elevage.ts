@@ -1,9 +1,10 @@
 import type { IdRessource } from '../../donnees/ressources';
+import { ficheExterieur } from '../../donnees/exterieur';
 import { nombre, quantiteEnClair } from '../../economie';
 import type { Vec } from '../../rendu/contrat';
 import type { EtatJeu } from '../contrat';
 import type { Fiche, InfoFiche, LigneFiche } from './fiches';
-import { type EspeceElevage, type VueEnclos, type VuePre, type VueTroupe, BETAIL, ELEVAGE, ETABLE, FUMIER, ID_JOUEUR, POULAILLER, PRE, allerA, annulerOrdres, candidatEnclos, creerEnclos, direContenance, enclosA, etablesDe, fumerChamp, lireElevage, menerBoucher, nommerBetes, ordonner, prioriserPre, reglerEnclos, retirerEnclos, supprimerPre, vendreVolaille } from './lectures';
+import { type EspeceElevage, type VueEnclos, type VuePre, type VueRuche, type VueTroupe, BETAIL, ELEVAGE, ETABLE, FUMIER, ID_JOUEUR, POULAILLER, PRE, allerA, annulerOrdres, candidatEnclos, creerEnclos, direContenance, enclosA, etablesDe, fumerChamp, lireElevage, lireRuche, menerBoucher, nommerBetes, ordonner, prioriserPre, reglerEnclos, retirerEnclos, supprimerPre, vendreVolaille } from './lectures';
 
 /**
  * L'enclos, le poulailler et le pré à foin dans les petits menus d'Agir. Tout vient des règles (`lireElevage`) ; chaque bouton porte sa commande.
@@ -185,6 +186,24 @@ export function ficheBasseCour(etat: EtatJeu, objet: { id: string; type: string;
   if (id) return objet.type === POULAILLER.type ? ficheEnclos(etat, id, touche, objet.id) : ficheEnclos(etat, id, touche);
   if (objet.type !== POULAILLER.type) return null;
   return { titre: 'Poulailler', details: null, infos: [{ texte: 'Il est vide.' }, { texte: 'Entoure-le d’une clôture fermée, avec un portail : tiens ensuite le doigt sur l’herbe, « En faire un enclos ».' }], lignes: [...lignesClos(etat, { x: objet.x, y: objet.y + 1.6 }), ...(touche.ici ? [{ id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee' as const, ordre: (x: EtatJeu) => allerA(x, touche.ici!) }] : [])] };
+}
+
+// ───────────────────────────── Les ruches ─────────────────────────────
+
+/** Une ruche touchée : ce qu'elle donne, quand, et la récolter. */
+export function ficheRuche(etat: EtatJeu, id: string, { ici }: { ici?: Vec } = {}): Fiche | null {
+  const r = etat.simulation?.elevage ? lireRuche(etat, id) : null;
+  if (!r) return null;
+  const l = { id: 'ruche', nom: 'Récolter la ruche', bouton: 'Récolter', donne: 'miel' as const };
+  const { cle } = r;
+  const faire: LigneFiche[] = !cle ? [] : suivi(etat, cle) ? [{ ...l, bouton: 'Arrêter', sorte: 'demandee', detail: 'Il s’en charge.', ordre: (x) => annulerOrdres(x, ID_JOUEUR) }]
+    : [{ ...l, sorte: 'proposee', detail: `${r.heures > 1 ? 'Deux heures' : 'Une heure'} de travail.`, dit: () => 'Il y va.', ...(r.part > 0 && { avancement: r.part }), ordre: (x) => ordonner(x, ID_JOUEUR, { genre: 'reprendre', cle }) }];
+  const dire = (c: VueRuche['donne']): InfoFiche[] => (Object.entries(c) as [IdRessource, number][]).map(([ressource, q]) => ({ ressource, texte: quantiteEnClair(ressource, q), etat: r.etat === 'pleine' ? 'À prendre' : 'Par an' }));
+  const mieux = r.avecLeMetier && (Object.entries(r.avecLeMetier) as [IdRessource, number][]).map(([x, q]) => quantiteEnClair(x, q)).join(' et ');
+  return {
+    titre: ficheExterieur(etat.exterieurs.find((x) => x.id === id)!.type)?.nom ?? 'Ruche', details: null, infos: [{ texte: r.phrase }, ...(r.etat === 'nue' ? [] : dire(r.donne)), ...(mieux ? [{ texte: `Un apiculteur en tire ${mieux}, sans un ordre.` }] : [])],
+    lignes: [...faire, ...(ici ? [{ id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee' as const, ordre: (x: EtatJeu) => allerA(x, ici) }] : [])],
+  };
 }
 
 // ───────────────────────────── Le pré à foin ─────────────────────────────

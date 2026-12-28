@@ -1,10 +1,11 @@
 import { type IdRessource, RESSOURCES } from '../../donnees/ressources';
 import { MEUBLES } from '../../donnees/meubles';
 import { ficheExterieur } from '../../donnees/exterieur';
+import { METIERS } from '../../donnees/metiers';
 import { nombre, quantiteEnClair } from '../../economie';
 import type { EtatJeu } from '../contrat';
 import { type Fiche, type InfoFiche, type LigneFiche, PAUSE } from './fiches';
-import { type LigneFour, type OffreFour, type VueFour, type VuePierre, ATELIERS, ID_JOUEUR, allerA, annulerFournee, estFait, gens, lancerFournee, lireFours, menerFournee, reglerFournee, reglerTri, stocks } from './lectures';
+import { type LigneFour, type OffreFour, type VueFour, type VuePierre, ATELIERS, ID_JOUEUR, allerA, annulerFournee, estFait, gens, lancerFournee, lireFours, menerFournee, reglerAtelier, reglerFournee, reglerTri, stocks } from './lectures';
 import { ligneRanger } from './vivres';
 
 /**
@@ -14,6 +15,7 @@ import { ligneRanger } from './vivres';
 
 type Fournee = NonNullable<VueFour['fournee']>;
 const RANGEMENTS: ReadonlySet<string> = new Set(['parc_minerai', 'appentis_charbon', 'ratelier_barres', 'ecrin_gemmes']);
+const majuscule = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 const petit = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 const combien = (r: IdRessource, q: number): string => quantiteEnClair(r, Math.ceil(q - 1e-6));
 const heures = (h: number): string => (h < 24 ? `${Math.round(h)} h` : h < 36 ? 'un jour' : `${Math.round(h / 24)} jours`);
@@ -46,6 +48,12 @@ function ligneOffre(f: VueFour, o: OffreFour): LigneFiche {
   const l = { id: `cuire-${o.recette}`, nom: o.nom, bouton: 'Lancer', donne: o.sort.ressource };
   if (!o.possible) return { ...l, sorte: 'refusee', detail: o.raison ?? '' };
   const manque = manques(o);
+  if (f.mots) return {
+    ...l, sorte: 'proposee', court: manque.length ? 'à réunir' : `donne ${nombre(o.sort.quantite)}`, ...(manque.length && { pale: true as const }),
+    detail: `${manque.length ? `Il manque ${manque.join(' et ')}. ` : ''}${majuscule(o.matieres.map((m) => combien(m.ressource, m.voulu)).join(' et '))} : ${sortie(o.sort)}, en ${heures(o.ouvrage)} de travail${o.cuisson ? ` et ${heures(o.cuisson)} d’attente` : ''}.${o.avecLeMetier ? ` ${nombre(o.avecLeMetier.quantite)} avec ${leMetier(f)}.` : ''}`,
+    ordre: (e) => lancerFournee(e, { objetId: f.objetId, recette: o.recette }),
+    dit: () => (manque.length ? `C’est noté. Il manque ${manque.join(' et ')}.` : `C’est lancé : ${f.mots!.lance}.`),
+  };
   const met = [...o.matieres.map((m) => combien(m.ressource, m.voulu)), ...(o.combustible ? [o.combustible.phrase] : [])].join(' ; ');
   return {
     ...l, sorte: 'proposee', court: manque.length ? 'à réunir' : `donne ${nombre(o.sort.quantite)}`, ...(manque.length && { pale: true as const }),
@@ -54,19 +62,32 @@ function ligneOffre(f: VueFour, o: OffreFour): LigneFiche {
     dit: () => (manque.length ? `C’est noté. Il manque ${manque.join(' et ')}.` : `C’est lancé : il y porte ce qu’il faut, puis il allume.`),
   };
 }
+/** « une fileuse », « un tanneur ». */
+const leMetier = (f: Pick<VueFour, 'metier'>): string => { const nom = METIERS[f.metier!].nom; return `${nom === 'fileuse' ? 'une' : 'un'} ${nom}`; };
+/** « Il marche tout seul » : qui a le métier s'y met sans un ordre ; le joueur peut dire non. */
+function lignesSeul(f: VueFour): LigneFiche[] {
+  if (!f.seul) return [];
+  const non = f.seul === 'non';
+  const qui = majuscule(leMetier(f));
+  return [{
+    id: 'seul', nom: non ? 'Le laisser marcher seul' : 'Marche tout seul', bouton: non ? 'Laisser' : 'Arrêter', sorte: non ? 'proposee' : 'demandee',
+    detail: non ? `${qui} s’y mettrait sans un ordre de toi.` : f.seul === 'oui' ? `${qui} s’y met dès qu’il y a de quoi, et te laisse une réserve.` : `Engage ${leMetier(f)} : sans un ordre, on s’y mettra dès qu’il y a de quoi.`,
+    dit: () => (non ? 'Il marchera tout seul.' : 'Il attendra tes ordres.'), ordre: (e) => reglerAtelier(e, f.objetId, non),
+  }];
+}
 const ETAPES = { charger: 'On la remplit', cuire: 'Au feu', prete: 'C’est cuit' } as const;
-function lignesFournee(etat: EtatJeu, f: Fournee): LigneFiche[] {
+function lignesFournee(etat: EtatJeu, f: Fournee, mots?: VueFour['mots']): LigneFiche[] {
   const mener = { id: 'mener', nom: 'M’en occuper maintenant', bouton: 'M’en occuper' };
   const r = menerFournee(etat, f.id);
   const [presse, encore] = [f.priorite === 3, f.encore];
   return [
     // Il y est déjà, ou le feu n'attend rien de lui : pas de bouton.
-    ...(f.personneId === ID_JOUEUR || (f.etape === 'cuire' && !r.ok) ? [] : [r.ok ? { ...mener, sorte: 'proposee' as const, detail: f.etape === 'prete' ? 'Il va sortir la fournée.' : f.etape === 'cuire' ? 'Il va surveiller le feu.' : 'Avant ses autres ordres.', dit: () => 'Il s’en occupe.', ordre: (e: EtatJeu) => menerFournee(e, f.id) }
+    ...(f.personneId === ID_JOUEUR || (f.etape === 'cuire' && !r.ok) ? [] : [r.ok ? { ...mener, sorte: 'proposee' as const, detail: f.etape === 'prete' ? (mots ? 'Il va sortir ce qui est prêt.' : 'Il va sortir la fournée.') : f.etape === 'cuire' ? (mots?.passer ? `Il va ${mots.passer}.` : 'Il va surveiller le feu.') : 'Avant ses autres ordres.', dit: () => 'Il s’en occupe.', ordre: (e: EtatJeu) => menerFournee(e, f.id) }
       : { ...mener, sorte: 'refusee' as const, detail: r.raison }]),
     { id: 'priorite', nom: presse ? 'En priorité' : 'Mettre en priorité', bouton: presse ? 'Retirer' : 'Priorité', detail: presse ? 'Avant le reste.' : 'Avant les autres travaux.', sorte: presse ? 'demandee' : 'proposee', dit: () => (presse ? 'Ce n’est plus une priorité.' : 'Ce sera fait en premier.'), ordre: (e) => reglerFournee(e, f.id, { priorite: presse ? 2 : 3 }) },
-    { id: 'encore', nom: 'Une fournée de plus', bouton: 'Ajouter', detail: encore ? `${encore} à la suite de celle-ci.` : 'La même, à la suite de celle-ci.', court: encore ? `+${encore}` : '', sorte: 'proposee', dit: (e) => `${lireFours(e)?.fours.find((x) => x.fournee?.id === f.id)?.fournee?.encore ?? 1} à la suite de celle-ci.`, ordre: (e) => reglerFournee(e, f.id, { encore: encore + 1 }) },
-    ...(encore ? [{ id: 'derniere', nom: 'Celle-ci sera la dernière', bouton: 'Arrêter', detail: 'Rien à la suite.', sorte: 'proposee' as const, dit: () => 'Celle-ci sera la dernière.', ordre: (e: EtatJeu) => reglerFournee(e, f.id, { encore: 0 }) }] : []),
-    ...(f.annulable ? [{ id: 'annuler', nom: 'Annuler la fournée', bouton: 'Annuler', detail: 'Ce qui est dedans revient à terre, à côté.', sorte: 'proposee' as const, dit: () => 'C’est annulé : ce qui était dedans est à terre.', ordre: (e: EtatJeu) => annulerFournee(e, f.id) }] : []),
+    { id: 'encore', nom: mots ? `${majuscule(mots.tour)} de plus` : 'Une fournée de plus', bouton: 'Ajouter', detail: encore ? `${encore} à la suite.` : 'La même chose, à la suite.', court: encore ? `+${encore}` : '', sorte: 'proposee', dit: (e) => `${lireFours(e)?.fours.find((x) => x.fournee?.id === f.id)?.fournee?.encore ?? 1} à la suite de celle-ci.`, ordre: (e) => reglerFournee(e, f.id, { encore: encore + 1 }) },
+    ...(encore ? [{ id: 'derniere', nom: mots ? 'Ce sera la dernière' : 'Celle-ci sera la dernière', bouton: 'Arrêter', detail: 'Rien à la suite.', sorte: 'proposee' as const, dit: () => 'Celle-ci sera la dernière.', ordre: (e: EtatJeu) => reglerFournee(e, f.id, { encore: 0 }) }] : []),
+    ...(f.annulable ? [{ id: 'annuler', nom: mots ? 'Y renoncer' : 'Annuler la fournée', bouton: 'Annuler', detail: 'Ce qui est dedans revient à terre, à côté.', sorte: 'proposee' as const, dit: () => 'C’est annulé : ce qui était dedans est à terre.', ordre: (e: EtatJeu) => annulerFournee(e, f.id) }] : []),
   ];
 }
 /** « Ton personnage s'en occupe. » */
@@ -83,12 +104,14 @@ export function ficheFour(etat: EtatJeu, id: string): Fiche | null {
   if (!q) {
     // Impossibles toutes pour la même raison : elle se dit une fois.
     const raison = f.offres.every((o) => !o.possible && o.raison === f.offres[0]!.raison) ? f.offres[0]?.raison : undefined;
-    return { titre: f.nom, jauges: [], infos: [{ texte: 'Rien dedans. Choisis ce que tu veux y faire.' }], lignes: [...f.offres.map((o) => ligneOffre(f, o)), ici], ...(raison ? { note: raison } : pause) };
+    return { titre: f.nom, jauges: [], infos: [{ texte: 'Rien dedans. Choisis ce que tu veux y faire.' }], lignes: [...f.offres.map((o) => ligneOffre(f, o)), ...lignesSeul(f), ici], ...(raison ? { note: raison } : pause) };
   }
+  const { mots } = f;
+  const ou = mots ? (q.etape === 'cuire' && q.heures ? `${mots.attente}, encore ${heures(Math.max(1, q.heures))}` : q.etape === 'cuire' ? mots.attente! : q.etape === 'prete' ? 'C’est prêt' : q.matieres.every((m) => m.dedans >= m.voulu - 1e-6) ? 'On y travaille' : 'On y porte ce qu’il faut') : q.etape === 'cuire' && q.heures ? `au feu, encore ${heures(Math.max(1, q.heures))}` : ETAPES[q.etape];
   return {
-    titre: f.nom, jauges: [], avance: { texte: `${q.nom} : ${petit(q.etape === 'cuire' && q.heures ? `au feu, encore ${heures(Math.max(1, q.heures))}` : ETAPES[q.etape])}`, part: q.avancement },
+    titre: f.nom, jauges: [], avance: { texte: `${q.nom} : ${petit(ou)}`, part: q.avancement },
     infos: [...q.matieres.map(infoMatiere), ...(q.combustible ? [infoFeu(q.combustible)] : []), { ressource: q.sort.ressource, texte: sortie(q.sort), etat: q.etape === 'prete' ? 'À sortir' : 'En sortira' }, ...quiDit(etat, q.personneId)],
-    lignes: [...lignesFournee(etat, q), ici], ...(q.raison ? { note: q.raison } : pause),
+    lignes: [...lignesFournee(etat, q, mots), ...lignesSeul(f), ici], ...(q.raison ? { note: q.raison } : pause),
   };
 }
 

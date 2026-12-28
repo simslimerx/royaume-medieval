@@ -22,7 +22,7 @@ import type { SujetGens } from './royaume/outils';
 import { ficheBete, ficheCharrette, ligneCaravane, ligneConduire } from './betes';
 import { creuxSous } from './creux';
 import { ficheRoche } from './mine';
-import { closAupres, ficheBasseCour, ficheEnclos, fichePre, ficheRatelier, infosEtable, lignePre, lignesClos, lignesFumier } from './elevage';
+import { closAupres, ficheBasseCour, ficheEnclos, fichePre, ficheRatelier, ficheRuche, infosEtable, lignePre, lignesClos, lignesFumier } from './elevage';
 import { raisonClaire } from './raisons';
 import { lignesReparation, lignesToit } from './entretien';
 import { ficheCarriere, ficheLecons, ficheMetiers, ficheOutil, ficheTrousse, ligneMetier, lignesLecon, lignesMetiersPanneau } from './outillage';
@@ -549,6 +549,8 @@ function composer(etat: EtatJeu, cible: CibleAgir, touche: Touche): Fiche | null
     if (x.type === BABILLARD.type) return ficheBabillard(etat, x.id);
     const basse = ficheBasseCour(etat, x, touche);
     if (basse) return basse;
+    const ruche = ficheRuche(etat, x.id, touche);
+    if (ruche) return ruche;
     const puits = lignesAuPuits(etat, x.type);
     if (puits.length) return { titre: nomExterieur(etat, x.id), lignes: [...puits, ...(touche.ici ? [{ id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee' as const, ordre: (e: EtatJeu) => allerA(e, touche.ici!) }] : [])] };
     return ficheRecolte(etat, cible) ?? ficheUsage(etat, x.id, nomExterieur(etat, x.id), besoinsActifs(etat) && Object.hasOwn(ABRIS, x.type));
