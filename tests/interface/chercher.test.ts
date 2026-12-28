@@ -29,6 +29,16 @@ const dans = (outil: 'batir' | 'meubler' | 'jardin' | 'terrain'): Trouvable[] =>
 const noms = (l: readonly Trouvable[]): string[] => l.map((x) => x.nom);
 
 describe('la loupe des tiroirs', () => {
+  it('les ateliers de l’élevage, par leur nom ou par ce qu’ils donnent', () => {
+    const [meubles, jardin] = [dans('meubler'), dans('jardin')];
+    expect(noms(chercher(meubles, 'rouet'))[0]).toBe('Rouet');
+    for (const mot of ['egouttoir', 'fromages', 'lait']) expect(noms(chercher(meubles, mot)), mot).toContain('Égouttoir à fromage');
+    for (const mot of ['chandelles', 'suif', 'bougies']) expect(noms(chercher(meubles, mot)), mot).toContain('Moule à chandelles');
+    // La laine sert au rouet et aux mèches : une seule réponse pour la carte « Ateliers », qui ouvre les trois.
+    for (const mot of ['laine', 'pelotes']) expect(chercher(meubles, mot).some((x) => x.sorte?.id === 'ateliers'), mot).toBe(true);
+    for (const mot of ['tanneur', 'cuir', 'peaux']) expect(noms(chercher(jardin, mot)), mot).toContain('Cuve de tanneur');
+    expect(noms(chercher(jardin, 'miel')).some((n) => /[Rr]uche/.test(n))).toBe(true);
+  });
   it('sans accents ni majuscules, dès la première lettre, toutes rubriques confondues', () => {
     expect(aplatir('Épouvantail d’Œuf')).toBe('epouvantail d oeuf');
     const jardin = dans('jardin');

@@ -212,7 +212,7 @@ export class Recolte {
     // Les ateliers de la maison : vides, garnis, au travail ou prêts (`src/rendu/meubles/laine-lait.ts`).
     if (etat.meubles.some((m) => ATELIERS[m.type as IdAtelier]?.dedans)) for (const f of lireFours(etat)?.fours ?? []) if (f.bati && ATELIERS[f.type].dedans) {
       const { atelier, avance = 1 } = ouvrageDe(f);
-      gardes.set(f.objetId, { plein: 1, stock: { etape: { vide: 0, charger: 1, cuire: 2, prete: 3 }[atelier as 'vide'] ?? 1, part: avance } });
+      gardes.set(f.objetId, { plein: 1, stock: { etape: atelier === 'charger' && !avance ? 0 : ({ vide: 0, charger: 1, cuire: 2, prete: 3 }[atelier as 'vide'] ?? 1), part: avance } });
     }
     // Les outils que personne n'a en main pendent aux râteliers, de l'un à l'autre.
     const rateliers = etat.meubles.filter((m) => m.type === 'ratelier_outils');

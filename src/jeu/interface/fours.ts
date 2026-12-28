@@ -64,15 +64,17 @@ function ligneOffre(f: VueFour, o: OffreFour): LigneFiche {
 }
 /** « une fileuse », « un tanneur ». */
 const leMetier = (f: Pick<VueFour, 'metier'>): string => { const nom = METIERS[f.metier!].nom; return `${nom === 'fileuse' ? 'une' : 'un'} ${nom}`; };
-/** « Il marche tout seul » : qui a le métier s'y met sans un ordre ; le joueur peut dire non. */
+/** Qui a le métier s'y met sans un ordre ; le joueur peut dire non. */
 function lignesSeul(f: VueFour): LigneFiche[] {
   if (!f.seul) return [];
-  const non = f.seul === 'non';
+  // Personne du métier : cela se lit, et ne se commande pas.
+  if (f.seul === 'attend') return [{ id: 'seul', nom: `Avec ${leMetier(f)}`, bouton: '', sorte: 'etat', court: `donne ${nombre(f.offres[0]!.avecLeMetier?.quantite ?? f.offres[0]!.sort.quantite)}`, detail: `À ton service, ${leMetier(f)} s’y mettrait sans un ordre, dès qu’il y a de quoi.` }];
   const qui = majuscule(leMetier(f));
+  const non = f.seul === 'non';
   return [{
-    id: 'seul', nom: non ? 'Le laisser marcher seul' : 'Marche tout seul', bouton: non ? 'Laisser' : 'Arrêter', sorte: non ? 'proposee' : 'demandee',
-    detail: non ? `${qui} s’y mettrait sans un ordre de toi.` : f.seul === 'oui' ? `${qui} s’y met dès qu’il y a de quoi, et te laisse une réserve.` : `Engage ${leMetier(f)} : sans un ordre, on s’y mettra dès qu’il y a de quoi.`,
-    dit: () => (non ? 'Il marchera tout seul.' : 'Il attendra tes ordres.'), ordre: (e) => reglerAtelier(e, f.objetId, non),
+    id: 'seul', nom: non ? 'Laisser faire sans ordre' : 'Attendre mes ordres', bouton: non ? 'Laisser' : 'Attendre', sorte: 'proposee',
+    detail: non ? `${qui} s’y mettra dès qu’il y a de quoi.` : `${qui} s’y met sans un ordre dès qu’il y a de quoi, et te laisse une réserve.`,
+    dit: () => (non ? 'Il marchera sans un ordre.' : 'Il attendra tes ordres.'), ordre: (e) => reglerAtelier(e, f.objetId, non),
   }];
 }
 const ETAPES = { charger: 'On la remplit', cuire: 'Au feu', prete: 'C’est cuit' } as const;
@@ -81,6 +83,8 @@ function lignesFournee(etat: EtatJeu, f: Fournee, mots?: VueFour['mots']): Ligne
   const r = menerFournee(etat, f.id);
   const [presse, encore] = [f.priorite === 3, f.encore];
   return [
+    // Où il en est, dès le petit menu.
+    ...(mots && f.etape === 'cuire' ? [{ id: 'attente', nom: mots.attente!, bouton: '', sorte: 'etat' as const, avancement: f.avancement, court: f.heures ? `encore ${heures(Math.max(1, f.heures))}` : 'presque prêt', detail: f.phrase }] : []),
     // Il y est déjà, ou le feu n'attend rien de lui : pas de bouton.
     ...(f.personneId === ID_JOUEUR || (f.etape === 'cuire' && !r.ok) ? [] : [r.ok ? { ...mener, sorte: 'proposee' as const, detail: f.etape === 'prete' ? (mots ? 'Il va sortir ce qui est prêt.' : 'Il va sortir la fournée.') : f.etape === 'cuire' ? (mots?.passer ? `Il va ${mots.passer}.` : 'Il va surveiller le feu.') : 'Avant ses autres ordres.', dit: () => 'Il s’en occupe.', ordre: (e: EtatJeu) => menerFournee(e, f.id) }
       : { ...mener, sorte: 'refusee' as const, detail: r.raison }]),

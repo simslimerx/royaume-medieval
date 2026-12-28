@@ -55,7 +55,7 @@ const ICONES: Readonly<Record<string, NomIcone>> = {
   dormir: 'lune', engager: 'valider', garnir: 'ajouter', ici: 'lieux', lit: 'meubler', maison: 'maison', manger: 'ble', marchand: 'commerce', montrer: 'agir', payer: 'commerce', prevenir: 'lieux', priorite: 'vite', renvoyer: 'accueil', risque: 'jardin',
   boire: 'goutte', soif: 'goutte', outre: 'goutte', 'remplir-outre': 'goutte', 'faire-outre': 'goutte', 'faire-cruche': 'goutte', 'reste-eau': 'goutte', 'remplir-eau': 'goutte', 'puits-fortune': 'pelle',
   'roche-suite': 'galerie', descendre: 'descendre', monter: 'monter', effondrer: 'supprimer', effondrement: 'heure', renoncer: 'croix',
-  apport: 'aide', carriere: 'marteau', charrette: 'charrette', intendant: 'plume', lecons: 'plume', metier: 'refaire', metiers: 'marteau', 'metiers-tous': 'marteau', specialite: 'valider', tenue: 'moi',
+  apport: 'aide', carriere: 'marteau', charrette: 'charrette', intendant: 'plume', lecons: 'plume', metier: 'refaire', metiers: 'marteau', 'metiers-tous': 'marteau', attente: 'heure', seul: 'marteau', encore: 'ajouter', ruche: 'agir', specialite: 'valider', tenue: 'moi',
   salaire: 'commerce', 'sol-reste': 'sol', supprimer: 'supprimer', toit: 'toit', travaux: 'heure', venir: 'moi', 'voir-avis': 'catalogue',
 };
 const POSTES: Readonly<Record<string, NomIcone>> = { sol: 'sol', mur: 'mur', cloison: 'mur', toit: 'toit', porte: 'porte', fenetre: 'fenetre' };
@@ -76,7 +76,7 @@ const BREFS_ELLE: Readonly<Record<string, string>> = { prevenir: 'La prévenir',
 /** « Ramasser des branches » → « Branches » ; « Bêcher ce champ » → « Bêcher ». */
 function abreger(id: string, nom: string): string {
   if (BREFS[id]) return BREFS[id];
-  if (/^(plat|chef|semer|outil|la|forger|lecon|collet|charge|metier|savoir|enclos|garder|vendre|boucher|pre)-|^(fumer|surplus|tous-les-jours|mangeoire|pinceau-pre|herbe|collet|tailler|pecher|boire|soif|outre|remplir-outre|faire-outre|faire-cruche|reste-eau|remplir-eau|puits-fortune|carriere|charrette|metier|metiers|metiers-tous|specialite|tenue|apport|intendant|lecons)$/.test(id)) return nom;
+  if (/^(plat|chef|semer|outil|la|forger|lecon|collet|charge|metier|savoir|enclos|garder|vendre|boucher|pre)-|^(fumer|surplus|tous-les-jours|mangeoire|pinceau-pre|herbe|collet|tailler|pecher|boire|soif|outre|remplir-outre|faire-outre|faire-cruche|reste-eau|remplir-eau|puits-fortune|carriere|charrette|metier|metiers|metiers-tous|specialite|tenue|apport|intendant|lecons|attente|seul)$/.test(id)) return nom;
   const n = nom.replace(/^(?:Ramasser|Déterrer|Prendre|Y mettre|Mettre) (?:des |du |de la |de l’|de l'|les |le |la |un |une )?/, '').replace(/ (?:pour|ce|cette|la|le|les) .*/, '');
   return n.charAt(0).toUpperCase() + n.slice(1);
 }
