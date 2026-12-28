@@ -5656,7 +5656,9 @@ async function installer(vue) {
   await toucherBarre('Louer');
   await o.autour(milieuP, 11);
   await o.peindre({ x: a.x + 0.2, y: a.y + 0.2 }, { x: a.x + l - 0.2, y: a.y + h - 0.2 });
-  await toucherBarre('Donner');
+  // Sur ordinateur, Entrée vaut « Donner », comme le bouton le montre.
+  if (vue === 'ordinateur') await page.keyboard.press('Enter');
+  else await toucherBarre('Donner');
   await o.attendre(500);
   verifier((await f()).etape === 'emmenage' && (await f()).terre.facon === 'loue', 'ils y vont');
   await vitesse(1);
