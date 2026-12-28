@@ -206,6 +206,16 @@ describe('l’étable et l’enclos', () => {
     expect(vue(e).surface).toBeGreaterThan(300);
     expect(vue(e).etable.surface).toBe(24);
   });
+  it('la tempête ouvre la clôture en plein hiver : aucune bête perdue, et elles mangent toujours à la meule', () => {
+    const f = ferme();
+    let e = auJour(remplir(regler(f.e, { troupes: [troupe('vache', 1), troupe('mouton', 3, { mue: 1 })], pature: 0 }), 'meule_foin', 'fourrage', 38), 38);
+    const y = f.o.y + f.h;
+    e = avecSim(e, { usure: { ...e.simulation!.usure!, degats: [{ id: 'degat-9', genre: 'cloture', type: 'cloture_piquets', a: { x: f.o.x + 3, y }, b: { x: f.o.x + 6, y }, depuis: 0 }] } });
+    e = S.avancer(e, 24 * 6);
+    expect(vue(e)).toMatchObject({ ferme: false, tetes: 4, betailDehors: 0 });
+    expect(vue(e).troupes.every((t) => t.forme === 1 && t.ventre > 0.9)).toBe(true);
+    expect(alerte(e, 'enclos_ouvert')!.phrase).toMatch(/restent près de leur abri/);
+  });
   it('le râtelier se garnit quand la meule est loin', () => {
     const f = ferme({ meule: false });
     let e = auJour(sansFourrage(seul(f, [troupe('vache', 2)], { pature: 0 })), 38);

@@ -101,9 +101,11 @@ const rangDeSaison = (m: Monde): number => (m.climat.annee - 1) * 4 + SAISONS.in
 
 /** Distance d'un point à l'enclos ; 0 dedans. */
 const loinDe = (r: Region, p: Vec): number => Math.hypot(Math.max(r.boite.x0 - p.x, 0, p.x - r.boite.x1), Math.max(r.boite.y0 - p.y, 0, p.y - r.boite.y1));
+/** La clôture ouverte, un troupeau reste près de son abri, et mange toujours à la meule qui le servait. */
+const auDela = (r: Region, e: Enclos): number => (r.ferme || !aDuBetail(e) ? 0 : Math.sqrt(e.surface));
 /** Les réserves et les tas où elles mangent : la mangeoire d'abord. Jamais le sac ni la caravane du départ. */
-function garnitures(m: Monde, r: Region, mangeoires: ReadonlySet<string>): Stock[] {
-  return m.sim.stocks.filter((x) => x.genre !== 'foyer' && !x.baluchon && !x.charrette && x.etage === undefined && x.objetId !== m.sim.caravane?.objetId && loinDe(r, x) <= ENCLOS.longe && (quantite(x.contenu, 'ble') > PETIT || quantite(x.contenu, 'fourrage') > PETIT || quantite(x.contenu, 'paille') > PETIT))
+function garnitures(m: Monde, r: Region, mangeoires: ReadonlySet<string>, plus = 0): Stock[] {
+  return m.sim.stocks.filter((x) => x.genre !== 'foyer' && !x.baluchon && !x.charrette && x.etage === undefined && x.objetId !== m.sim.caravane?.objetId && loinDe(r, x) <= ENCLOS.longe + plus && (quantite(x.contenu, 'ble') > PETIT || quantite(x.contenu, 'fourrage') > PETIT || quantite(x.contenu, 'paille') > PETIT))
     .sort((a, b) => Number(mangeoires.has(b.id)) - Number(mangeoires.has(a.id)) || loinDe(r, a) - loinDe(r, b));
 }
 const mangeoiresDe = (m: Monde, e: Enclos): Set<string> => new Set([...objetsDeLEnclos(m.etat, e, MANGEOIRE.type).map((x) => `k:${x.id}`), ...etablesDe(m.etat, e.id, etat(m).enclos).flatMap((x) => x.rateliers.map((id) => `k:${id}`))]);
@@ -197,7 +199,7 @@ function tenirEnclos(m: Monde, recu: Enclos): void {
     if (e0 !== recu || pature !== e0.pature || e.surface !== e0.surface || e.ouvert !== e0.ouvert) changerEnclos(m, { ...e, pature });
     return;
   }
-  const ou = garnitures(m, r, mangeoiresDe(m, e));
+  const ou = garnitures(m, r, mangeoiresDe(m, e), auDela(r, e));
   const gele = froideur(m) >= FROIDEUR_FEU;
   const froid = gele ? (froideur(m) * volaillesDehors(m, e)) / Math.max(1, volaillesDe(e)) : 0;
   const froidDuBetail = gele && aDuBetail(e) ? (froideur(m) * betailDehors(m, e)) / Math.max(1, betailDe(e)) : 0;
@@ -461,7 +463,7 @@ function garnir(m: Monde, objetId: string): Travail | null {
   if (!x || !mienne || !e?.troupes.length) return null;
   // Du foin déjà à portée de leur bouche, dans une meule voisine : inutile de le porter.
   const jour = appetit(e);
-  const servies = jour > 0 && garnitures(m, regionDe(m.etat, e), new Set()).reduce((n, q) => n + quantite(q.contenu, 'fourrage'), 0) >= jour;
+  const servies = jour > 0 && garnitures(m, regionDe(m.etat, e), new Set(), auDela(regionDe(m.etat, e), e)).reduce((n, q) => n + quantite(q.contenu, 'fourrage'), 0) >= jour;
   const seuil = (r: IdRessource): number => (r === 'fourrage' && jour > 0 ? Math.max(MANGEOIRE.reste, Math.min(jour, MANGEOIRE.garde.fourrage)) : MANGEOIRE.reste);
   const voulus = (['ble', 'fourrage'] as const).filter((r) => e.troupes.some((t) => (r === 'ble' ? ELEVAGE[t.espece].grain > 0 && !ELEVAGE[t.espece].herbe : ELEVAGE[t.espece].herbe > 0 && e.pature < Math.max(1, jour) && !servies)) && (o || r === 'fourrage') && quantite(mienne.contenu, r) < seuil(r));
   for (const r of voulus) {
@@ -742,7 +744,7 @@ export const fumerChamp = (recu: EtatJeu, parcelleId: string, oui: boolean): Res
 export interface Hivernage { ressource: 'ble' | 'fourrage'; voulu: number; la: number }
 function hivernage(m: Monde, e: Enclos, r: Region): Hivernage[] {
   const jours = JOURS_ANNEE - Math.max(SAISONS_AVANT_HIVER, m.jour % JOURS_ANNEE);
-  const ou = garnitures(m, r, new Set());
+  const ou = garnitures(m, r, new Set(), auDela(r, e));
   const la = (x: IdRessource): number => ou.reduce((n, q) => n + quantite(q.contenu, x), 0);
   const besoin = (f: (t: Troupe) => number): number => e.troupes.reduce((n, t) => n + f(t) * tetes(t), 0) * jours;
   const grain = besoin((t) => (ELEVAGE[t.espece].herbe ? 0 : ELEVAGE[t.espece].grain));

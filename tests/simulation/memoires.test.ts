@@ -7,6 +7,7 @@ import { lireRoyaume } from '../../src/jeu/interface/royaume/donnees';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import type { Personne } from '../../src/simulation/contrat';
+import { auJour, engager, ferme, regler, troupe } from './ferme';
 import { nouvellePersonne } from '../../src/simulation/gens';
 import { ajouterA, cachetDe, memoire, mettre, ouvrir, raccourcir, remplacer, retirer, version } from '../../src/simulation/monde';
 import { stockDe } from '../../src/simulation/stocks';
@@ -180,6 +181,21 @@ describe('ce qui change se voit tout de suite', () => {
     const ote = ok(M.supprimerExterieur(e, id)).etat;
     expect(S.avancer(ote, 1 / 60).simulation!.stocks.some((s) => s.objetId === id && s.genre !== 'sol')).toBe(false);
     verifier(ote, 'grenier ôté');
+  });
+  it('l’étable : un râtelier posé puis ôté, une clôture couchée, un troupeau qui change', () => {
+    const f = ferme();
+    let e = auJour(regler(engager(f.e, 'eleveur', f.milieu), { troupes: [troupe('vache', 2), troupe('mouton', 6)], attente: { lait: 2 } }), 9, 8);
+    verifier(e, 'le troupeau est là', 90);
+    const id = e.meubles.find((x) => x.type === 'ratelier_foin')!.id;
+    const sans = { ...e, meubles: e.meubles.filter((x) => x.id !== id) };
+    expect(S.lireElevage(sans)!.enclos[0]!.etable.surface).toBe(0);
+    verifier(sans, 'sans râtelier');
+    expect(S.lireElevage(e)!.enclos[0]!.etable.surface).toBe(28);
+    const y = f.o.y + f.h;
+    const ouverte = changer(e, { usure: { ...e.simulation!.usure!, degats: [{ id: 'degat-9', genre: 'cloture', type: 'cloture_piquets', a: { x: f.o.x + 3, y }, b: { x: f.o.x + 6, y }, depuis: 0 }] } });
+    verifier(ouverte, 'clôture ouverte', 90);
+    for (let k = 0; k < 5; k++) { e = S.avancer(e, 3); verifier(e, `après ${3 * k + 3} heures`); }
+    verifier(ok(S.menerBoucher(e, e.simulation!.elevage!.enclos[0]!.id, 'mouton')).etat, 'un mouton chez le boucher', 90);
   });
   it('en pause, relire un même état rend la même réponse ; un état changé, une neuve', () => {
     const { e } = hameau();

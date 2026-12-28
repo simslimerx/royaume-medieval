@@ -249,8 +249,13 @@ export function ouvrerFour(m: Monde, t: Travail, heures: number, _soin: number):
   return true;
 }
 
+/** Ce que donnent les bêtes, dès qu'on a un enclos. */
+const DES_BETES: Readonly<Partial<Record<IdRessource, string>>> = {
+  plumes: 'les oies en donnent chaque été, et le marchand en apporte de temps en temps', laine: 'les moutons en donnent au printemps, et le marchand en apporte de temps en temps',
+  lait: 'les vaches et les chèvres en donnent chaque jour', suif: 'un cochon, un mouton ou une vache en donne chez le boucher', peaux: 'une bête en donne chez le boucher, et les collets aussi',
+};
 /** Où trouver ce qui manque, après deux points. Ce qui se cuit ou se fond ne se dit que si les fours sont allumés. */
-export const ouTrouver = (etat: { readonly simulation?: { readonly fours?: unknown } }, r: IdRessource): string | undefined => (r === 'plumes' && (etat.simulation as { elevage?: { enclos: readonly unknown[] } } | undefined)?.elevage?.enclos.length ? 'les oies en donnent chaque été, et le marchand en apporte de temps en temps' : undefined) ?? OU_TROUVER[r] ?? (etat.simulation?.fours ? D_OU_VIENT[r] : undefined);
+export const ouTrouver = (etat: { readonly simulation?: { readonly fours?: unknown } }, r: IdRessource): string | undefined => ((etat.simulation as { elevage?: { enclos: readonly unknown[] } } | undefined)?.elevage?.enclos.length ? DES_BETES[r] : undefined) ?? OU_TROUVER[r] ?? (etat.simulation?.fours ? D_OU_VIENT[r] : undefined);
 /** Personne ici ne sait l'allumer ; null : si. */
 const fauteDeMetier = (m: Monde, r: RecetteFour, sauf?: string): string | null =>
   r.metierObligatoire && !siens(m).some((p) => (sauf === undefined || p.id === sauf) && sait(p, r.metiers)) ? `Il faut ${nommer(r.metiers)} pour allumer ce four : engage-en un, ou prends une leçon.` : null;
