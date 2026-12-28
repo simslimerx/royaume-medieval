@@ -22,6 +22,7 @@ import { babillard, hutteBranches } from './abris';
 import { epouvantail } from './epouvantail';
 import { fumoir } from './fumoir';
 import { bancJardin } from './bancs';
+import { mangeoire, poulailler } from './basse-cour';
 import { type EtatAtelier, basFourneau, fourFondeur, meuleBriques, meuleCharbon, puitsFortune } from './ateliers';
 import { enseigne, horlogePublique, panneau } from './signes';
 import { clotureTressee, fanions, grilleFer, guirlandeLanternes, palissade } from './traces';
@@ -64,6 +65,8 @@ const POSES: Record<Ids<'pose'>, DessinPose> = {
   hutte_branches: hutteBranches,
   bucher,
   meule_foin: meuleFoin,
+  poulailler,
+  mangeoire,
   tas_pierres: tasPierres,
   tas_sable: tasSable,
   grenier_pilotis: grenierPilotis,
@@ -100,7 +103,7 @@ const choisirModele = (demande: number | undefined, graine: number, nb: number):
  * `feu` : brasero qui ne brûle pas, `garni` de bûches ou `vide` (cendres froides), sans lumière ; absent = comme avant. Sans effet ailleurs.
  * `fume` : fumoir en service, avec ses braises et sa fumée ; absent = foyer froid. Sans effet ailleurs.
  * `atelier`, `avance`, `contenu` : meules, fours et puits de fortune ; états dans `ETATS_ATELIERS`. Sans effet ailleurs.
- * `stock` : parc à minerai et appentis à charbon, quantité de chaque sorte ; sinon `plein`. `atelier: 'chantier'` et `avance` y servent aussi.
+ * `stock` : parc à minerai et appentis à charbon, quantité de chaque sorte ; sinon `plein`. Poulailler : `{ ouvert: 1, oeufs: 5 }`, le toit ôté et ce qui attend dans les nids. `atelier: 'chantier'` et `avance` y servent aussi.
  * `feuilles` : babillard, ses avis cloués (`feuilles(etat, id)` de la simulation) ou leur nombre ; absent = aucun. `teinte` y est la couleur de sa zone.
  * `decroche` : objet mural qui a perdu son mur (enseigne, lanterne murale), posé à plat par terre et éteint ; sans effet ailleurs.
  * `texte` : ce que le joueur a écrit, pour les objets dont la fiche porte `texteLibre` ; ignoré ailleurs.

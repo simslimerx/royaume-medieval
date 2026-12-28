@@ -24,7 +24,7 @@ export interface DemandePose {
   avance?: number;
   /** Ce qui cuit : `briques` (défaut), `tuiles` ou `chaux` dans la meule ; le métal d'un four (`fer` par défaut), vu quand il est prêt. */
   contenu?: string;
-  /** Rangements à minerai et à charbon : quantité de chaque sorte. Absent : `plein` les remplit toutes également. */
+  /** Rangements à minerai et à charbon : quantité de chaque sorte. Absent : `plein` les remplit toutes également. Poulailler : `ouvert` (toit ôté) et `oeufs` dans les nids. */
   stock?: Readonly<Record<string, number>>;
   /** Babillard : ses feuilles clouées, ou leur nombre. Absent = aucune. */
   feuilles?: number | readonly FeuilletAffiche[];

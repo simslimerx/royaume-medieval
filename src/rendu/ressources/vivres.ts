@@ -321,7 +321,22 @@ const miel: Dessin = (t) => {
   });
 };
 
+const oeufs: Dessin = (t) => {
+  // Trois œufs dans un nid de paille.
+  const c = '#d9b154';
+  forme(t, souple(-0.42, 0.1, -0.36, 0.32, -0.16, 0.42, 0.16, 0.42, 0.36, 0.32, 0.42, 0.1, 0.2, 0, -0.2, 0), assombrir(c, 0.15), { rond: 0.4, graine: 6 }, () => {
+    semer(t.detail ? 60 : 26, 5, -0.42, 0, 0.42, 0.42, (x, y, h) => trait(t, points(x - 0.07, y + (h - 0.5) * 0.09, x + 0.07, y - (h - 0.5) * 0.09), h < 0.5 ? alpha(assombrir(c, 0.55), 0.85) : eclaircir(c, 0.5), t.fin * 1.3));
+  });
+  for (const [x, y, a, k] of [[-0.17, -0.02, -0.25, '#f3e4c8'], [0.18, -0.03, 0.3, '#d6a273'], [0.01, 0.11, 0.05, '#ecd3ad']] as const) {
+    poser(t, x, y, a, 1, () => {
+      forme(t, souple(0, -0.2, 0.12, -0.1, 0.155, 0.05, 0.09, 0.17, 0, 0.19, -0.09, 0.17, -0.155, 0.05, -0.12, -0.1), k, { rond: 0.7 });
+      point(t, -0.05, -0.07, 0.03, alpha('#ffffff', 0.7));
+    });
+  }
+  for (const [x, d] of [[-0.36, -0.08], [-0.2, 0.05], [0.12, -0.05], [0.34, 0.08]] as const) trait(t, points(x, 0.24, x + d, 0.1), eclaircir(c, 0.35), 0.022);
+};
+
 export const VIVRES = {
   ble, riz, legumes, fruits, lait, poisson, fourrage, paille, osier, sel,
-  farine, pain, fromage, biere, vin, viande, poisson_fume: poissonFume, legumes_serre: legumesSerre, miel,
+  farine, pain, fromage, biere, vin, viande, poisson_fume: poissonFume, legumes_serre: legumesSerre, miel, oeufs,
 };
