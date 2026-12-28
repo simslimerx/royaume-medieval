@@ -33,6 +33,8 @@ export interface Bete {
   couche: CoucheAnimal;
   /** Son pas suit la distance parcourue. */
   marcheur: boolean;
+  /** Toute petite, et nombreuse : une volaille. Elle a sa case à elle, bien plus petite, dans la moitié basse de l'image. */
+  petite?: true;
   peindre: (ctx: CanvasRenderingContext2D, pose: PoseAnimal, env: Env, climat: Etape) => void;
 }
 
@@ -59,6 +61,10 @@ export class Animaux {
   private readonly toile: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
   private taille = 0;
   private libres: number[] = [];
+  /** Les petites cases : leur côté, et celles qui restent. Rien tant qu'on n'a pas vu de volaille. */
+  private petite = 0;
+  private petites: number[] = [];
+  private haut = COTE;
   private readonly individus = new Map<string, Individu>();
   private pas = 0;
   private dernier = -Infinity;
@@ -82,7 +88,7 @@ export class Animaux {
     return this.individus.size;
   }
   get octets(): number {
-    return COTE * COTE * 4;
+    return COTE * this.haut * 4;
   }
 
   /**
@@ -97,11 +103,25 @@ export class Animaux {
     // Une case tient le plus grand animal lisible, bois et ailes compris.
     const taille = Math.max(16, Math.ceil((2.9 * px) / 16) * 16);
     if (taille !== this.taille || climat.cle !== this.climat) {
+      const climatChange = climat.cle !== this.climat;
       this.taille = taille;
       this.climat = climat.cle;
       const n = Math.floor(COTE / taille);
       this.libres = Array.from({ length: Math.min(160, n * n) }, (_, i) => Math.min(160, n * n) - 1 - i);
-      for (const i of this.individus.values()) Object.assign(i, { case: -1, peint: '' });
+      for (const i of this.individus.values()) if (!i.bete.petite || climatChange) Object.assign(i, { case: i.bete.petite ? i.case : -1, peint: '' });
+    }
+    const menue = Math.max(16, Math.ceil(px / 8) * 8);
+    if (autres.some((b) => b.petite) && (this.haut === COTE || menue !== this.petite)) {
+      // La première volaille : l'image double de hauteur, et tout s'y repeint.
+      if (this.haut === COTE) {
+        this.haut = 2 * COTE;
+        this.outils.viser(this.surface, COTE, this.haut);
+        for (const i of this.individus.values()) if (i.case >= 0) i.peint = '';
+      }
+      this.petite = menue;
+      const n = Math.min(200, Math.floor(COTE / menue) ** 2);
+      this.petites = Array.from({ length: n }, (_, i) => n - 1 - i);
+      for (const i of this.individus.values()) if (i.bete.petite) Object.assign(i, { case: -1, peint: '' });
     }
     const betes: Bete[] = [...autres];
     for (const animal of groupes) {
@@ -148,7 +168,7 @@ export class Animaux {
     for (const [cle, i] of this.individus) {
       if (i.vu === this.pas) continue;
       salies.push(i.zone);
-      if (i.case >= 0) this.libres.push(i.case);
+      if (i.case >= 0) (i.bete.petite ? this.petites : this.libres).push(i.case);
       this.individus.delete(cle);
     }
     this.repeindre(env, climat, salies);
@@ -160,7 +180,6 @@ export class Animaux {
   private repeindre(env: Env, climat: Etape, salies: Boite[]): void {
     const { gl } = this.outils;
     const debut = performance.now();
-    const n = Math.floor(COTE / this.taille);
     const jour: Env = { ...env, nuit: 0, climat: climat.climat };
     // Les moins récemment peints d'abord : sur un appareil lent, chacun a son tour.
     for (const i of [...this.individus.values()].sort((a, b) => Number(a.case >= 0) - Number(b.case >= 0) || ((a.rang + this.pas) % 7) - ((b.rang + this.pas) % 7))) {
@@ -170,22 +189,22 @@ export class Animaux {
       if (i.case >= 0 && attitude === i.peint && Math.abs(ecart) < 0.2) continue;
       if (performance.now() - debut > BUDGET) break;
       if (i.case < 0) {
-        const c = this.libres.pop();
+        const c = (i.bete.petite ? this.petites : this.libres).pop();
         if (c === undefined) continue;
         i.case = c;
       }
-      const t = this.taille;
+      const { t, x, y } = this.place(i);
       const c = this.toile.canvas;
       if (c.width !== t) c.width = c.height = t;
       this.toile.setTransform(1, 0, 0, 1, 0, 0);
       this.toile.clearRect(0, 0, t, t);
-      const k = this.echelleCase(i.bete.longueur);
+      const k = this.echelleCase(i.bete);
       this.toile.setTransform(k * Math.cos(i.ou.angle), k * Math.sin(i.ou.angle), -k * Math.sin(i.ou.angle), k * Math.cos(i.ou.angle), t / 2, t / 2);
       i.bete.peindre(this.toile as CanvasRenderingContext2D, i.ou.pose, jour, climat);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this.surface.tex);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, (i.case % n) * t, Math.floor(i.case / n) * t, gl.RGBA, gl.UNSIGNED_BYTE, c as HTMLCanvasElement);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, c as HTMLCanvasElement);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       i.peint = attitude;
       i.angle = i.ou.angle;
@@ -194,20 +213,27 @@ export class Animaux {
   }
 
   /** Pixels par mètre dans la case : un lapin y est peint aussi grand qu'un cerf, il n'en est que plus net. */
-  private echelleCase(longueur: number): number {
-    return Math.min(this.taille / (longueur * 1.75), 2.2 * (this.taille / 2.9));
+  private echelleCase(b: Bete): number {
+    if (b.petite) return this.petite / (b.longueur * 1.75);
+    return Math.min(this.taille / (b.longueur * 1.75), 2.2 * (this.taille / 2.9));
+  }
+  /** La case de cette bête dans l'image, en pixels. */
+  private place(i: Individu): { t: number; x: number; y: number } {
+    const t = i.bete.petite ? this.petite : this.taille;
+    const n = Math.floor(COTE / t);
+    return { t, x: (i.case % n) * t, y: (i.bete.petite ? COTE : 0) + Math.floor(i.case / n) * t };
   }
 
   private composer(): void {
-    const n = Math.floor(COTE / this.taille);
     const f = this.flux;
     f.vider();
     const quad = (i: Individu, haut: number): void => {
-      const demi = this.taille / 2 / this.echelleCase(i.bete.longueur);
+      const { t, x, y } = this.place(i);
+      const demi = t / 2 / this.echelleCase(i.bete);
       const d = i.ou.angle - i.angle;
       const [c, s] = [Math.cos(d) * demi, Math.sin(d) * demi];
-      const [u, v, e] = [((i.case % n) * this.taille) / COTE, (Math.floor(i.case / n) * this.taille) / COTE, this.taille / COTE];
-      const p = (a: number, b: number): void => f.ajouter(i.ou.x + a * c - b * s, i.ou.y + a * s + b * c, u + ((a + 1) / 2) * e, v + ((b + 1) / 2) * e, haut, 1, 1);
+      const [u, v, e, ev] = [x / COTE, y / this.haut, t / COTE, t / this.haut];
+      const p = (a: number, b: number): void => f.ajouter(i.ou.x + a * c - b * s, i.ou.y + a * s + b * c, u + ((a + 1) / 2) * e, v + ((b + 1) / 2) * ev, haut, 1, 1);
       p(-1, -1); p(1, -1); p(1, 1);
       p(-1, -1); p(1, 1); p(-1, 1);
     };
@@ -226,7 +252,7 @@ export class Animaux {
   /** Plus rien à montrer (vue lointaine). */
   oublier(): void {
     this.individus.clear();
-    this.taille = 0;
+    this.taille = this.petite = 0;
     for (const k of Object.keys(this.parts) as (keyof typeof this.parts)[]) this.parts[k] = [0, 0];
   }
 }

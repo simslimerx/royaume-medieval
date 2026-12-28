@@ -95,7 +95,7 @@ export class BasseCour {
     const [allure, cycle] = ALLURE[nom];
     if (!b || Math.abs(temps - b.vue) > 5) {
       // On arrive sur cet enclos : chacune est déjà quelque part, ou déjà couchée.
-      const p = mere ? pres(mere, g, 0.45) : this.ailleurs(r, abris, g, 0) ?? { x: r.milieux[0]!.x, y: r.milieux[0]!.y };
+      const p = mere ? this.pres(r, abris, mere, g, 0.45) : this.ailleurs(r, abris, g, 0) ?? { x: r.milieux[0]!.x, y: r.milieux[0]!.y };
       b = { ...p, angle: hacher(g, 3) * 6.28, de: p, depart: temps, repos: temps + 4 * hacher(g, 4), phase: 0, dedans: nuit && !!abri, vue: temps, tour: 0 };
       this.toutes.set(cle, b);
     }
@@ -123,7 +123,7 @@ export class BasseCour {
     // Sans toit, elles se couchent là où elles sont.
     if (nuit && !rampe) return b;
     b.tour++;
-    const but = nuit && rampe ? rampe : mere ? pres(mere, g + b.tour, 0.5) : this.ailleurs(r, abris, g, b.tour, b);
+    const but = nuit && rampe ? rampe : mere ? this.pres(r, abris, mere, g + b.tour, 0.5) : this.ailleurs(r, abris, g, b.tour, b);
     if (!but) { b.repos = temps + 3; return b; }
     Object.assign(b, { de: { x: b.x, y: b.y }, vers: but, depart: temps, phase: 0, angle: Math.atan2(but.y - b.y, but.x - b.x) });
     return b;
@@ -148,8 +148,18 @@ export class BasseCour {
     }
     return null;
   }
+  /** Tout contre sa mère, mais du bon côté de la clôture. */
+  private pres(r: Region, abris: readonly ExterieurPose[], m: Vec, g: number, rayon: number): Vec {
+    for (let k = 0; k < 6; k++) {
+      const [a, l] = [hacher(g, 21, k) * 6.28, rayon * (0.5 + 0.5 * hacher(g, 22, k))];
+      const p = { x: m.x + Math.cos(a) * l, y: m.y + Math.sin(a) * l };
+      if (dansLaRegion(r, p) && !abris.some((x) => dessous(x, p))) return p;
+    }
+    return { x: m.x, y: m.y };
+  }
   private attitude(b: Marcheuse, nom: Volaille, g: number, temps: number, nuit: boolean, malade: boolean): PoseAnimal {
-    if (b.vers) return { ...POSE_REPOS, t: temps, marche: 1, phase: b.phase };
+    // Quatre pas par cycle suffisent à cette taille : entre deux, rien n'est à repeindre.
+    if (b.vers) return { ...POSE_REPOS, t: temps, marche: 1, phase: Math.floor(b.phase * 4) / 4 };
     if (nuit || malade) return { ...POSE_REPOS, t: temps };
     // Un coup de bec, un regard autour, un coup de bec.
     const u = (temps * 0.9 + g * 0.37) % 4;
@@ -166,7 +176,7 @@ export class BasseCour {
   private figure(cle: string, nom: Volaille, graine: number, ou: { x: number; y: number; angle: number }, pose: PoseAnimal): Bete {
     const f = FICHES_VOLAILLES[nom];
     const robe = robeDe(nom, graine);
-    return { cle: `volaille/${cle}`, ou: { x: ou.x, y: ou.y, angle: ou.angle, pose }, longueur: Math.max(f.longueur, 0.2), hauteur: f.hauteur, couche: 'sol', marcheur: true, peindre: (ctx, p, env) => this.peindre(ctx, nom, robe, p, env) };
+    return { cle: `volaille/${cle}`, ou: { x: ou.x, y: ou.y, angle: ou.angle, pose }, longueur: Math.max(f.longueur, 0.2), hauteur: f.hauteur, couche: 'sol', marcheur: true, petite: true, peindre: (ctx, p, env) => this.peindre(ctx, nom, robe, p, env) };
   }
   /**
    * Une volaille, c'est une centaine de plumes : la même attitude, la même robe et la même lumière ne se peignent qu'une fois, puis se recopient. La lumière
@@ -197,7 +207,6 @@ export class BasseCour {
     ctx.restore();
   }
 }
-const pres = (m: Vec, g: number, r: number): Vec => ({ x: m.x + Math.cos(hacher(g, 21) * 6.28) * r * (0.5 + 0.5 * hacher(g, 22)), y: m.y + Math.sin(hacher(g, 21) * 6.28) * r * (0.5 + 0.5 * hacher(g, 22)) });
 const dansLeMonde = (a: ExterieurPose, p: Vec): Vec => { const v = tourner(p, a.angle); return { x: a.x + v.x, y: a.y + v.y }; };
 /** Sous le poulailler ou son pondoir ? */
 function dessous(a: ExterieurPose, p: Vec): boolean {
