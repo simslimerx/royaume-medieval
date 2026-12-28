@@ -58,6 +58,9 @@ export const TRAVAUX: Readonly<Record<GenreTravail, { nom: string; fait: string;
   fondre: { nom: 'Travailler au four', fait: 'mène une fournée', metier: 'fondeur', ensemble: 1, outil: false, utilite: 1.6 },
   effondrer: { nom: 'Faire effondrer la mine', fait: 'fait tomber l’entrée de la mine', metier: 'mineur', ensemble: 2, outil: true, utilite: 1.4 },
   trier: { nom: 'Dégrossir les pierres brutes', fait: 'dégrossit une pierre brute', metier: 'orfevre', ensemble: 1, outil: false, utilite: 1.2 },
+  // Chapitre 5.
+  faucher_foin: { nom: 'Faucher le foin', fait: 'fauche le foin', metier: 'paysan', ensemble: 2, outil: true, utilite: 1.5 },
+  botteler: { nom: 'Mettre le foin en bottes', fait: 'met le foin en bottes', metier: 'paysan', ensemble: 2, outil: false, utilite: 1.8 },
   apporter_graines: { nom: 'Apporter les graines', fait: 'porte des graines au champ', metier: 'paysan', ensemble: 1, outil: false, utilite: 1.6 },
 };
 

@@ -49,6 +49,8 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     harpe: des('Harpe de cour', 25), table_banquet: des('Table de banquet', 25), office_royal: des('Grand office', 25), armoire_joyaux: des('Armoire à joyaux', 25), bassin_marbre: des('Bassin en marbre', 25), cuisine_marbre: des('Cuisine en marbre', 25),
   },
   dehors: {
+    // La basse-cour suit la règle des trois niveaux d'avance ; les bêtes, elles, restent libres.
+    poulailler: des('Poulailler', 3), mangeoire: des('Mangeoire', 4),
     // Le premier lot du chapitre 4, absent de l'annexe : rangés avec la matière qu'ils donnent. Le four de fondeur suit la règle commune, les autres servent à vivre.
     puits_fortune: libre('Puits de fortune', 2), meule_charbon: libre('Meule à charbon', 4), bas_fourneau: libre('Bas fourneau', 6), meule_briques: libre('Meule à briques', 11), four_fondeur: des('Four de fondeur', 11),
     parc_minerai: libre('Parc à minerai', 6), appentis_charbon: libre('Appentis à charbon', 6),
@@ -104,6 +106,9 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
   bete: {
     ane: libre('Âne', 1),
     cheval: libre('Cheval', 10),
+    poule: libre('Poule', 3), oie: libre('Oie', 5),
+    // Les troupeaux attendent leur lot.
+    chevre: { nom: 'Chèvre', niveau: 6, attend: true }, cochon: { nom: 'Cochon', niveau: 6, attend: true }, mouton: { nom: 'Mouton', niveau: 7, attend: true }, vache: { nom: 'Vache', niveau: 9, attend: true },
   },
   nature: {
     herbes_hautes: libre('Herbes hautes', 2), chene: libre('Chêne', 2),

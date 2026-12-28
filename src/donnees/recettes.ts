@@ -525,6 +525,9 @@ export const RECETTES_EXTERIEUR: Readonly<Record<string, RecetteExterieur>> = {
   four_fondeur: { par: 'objet', materiaux: { briques: 24, argile: 10, pierre: 8, cuir: 1 }, jours: 5, metier: 'macon' },
   appentis_charbon: { par: 'objet', materiaux: { bois: 8, planches: 10, paille: 4 }, jours: 2, metier: 'charpentier' },
   parc_minerai: { par: 'objet', materiaux: { bois: 16 }, jours: 1.5, metier: 'paysan' },
+  // Chapitre 5.
+  poulailler: { par: 'objet', materiaux: { planches: 10, paille: 4, clous: 1 }, jours: 1, metier: 'menuisier' },
+  mangeoire: { par: 'objet', materiaux: { planches: 4, clous: 1 }, jours: 0.5, metier: 'menuisier' },
   puits_fortune: { par: 'objet', materiaux: { pierre: 20, bois: 6 }, jours: 2.5, metier: 'paysan' },
   grenier_pilotis: { par: 'objet', materiaux: { bois: 20, planches: 30, pierre: 8, paille: 20, clous: 6 }, jours: 10, metier: 'charpentier' },
 };

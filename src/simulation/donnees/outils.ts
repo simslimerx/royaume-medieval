@@ -119,7 +119,7 @@ const aide = (outil: IdOutil): OutilDuGeste => ({ outil, requis: false });
 export const OUTIL_DU_GESTE: Readonly<Partial<Record<GenreTravail, OutilDuGeste>>> = {
   abattre: requis('hache'), scier: requis('hache'),
   arracher_souche: requis('pelle'), creuser_terre: requis('pelle'), remblayer: requis('pelle'), becher: requis('pelle'),
-  debroussailler: requis('faux'), recolter: requis('faux'), desherber: aide('faux'),
+  debroussailler: requis('faux'), recolter: requis('faux'), faucher_foin: requis('faux'), desherber: aide('faux'),
   enlever_rocher: { ...requis('pioche'), roche: true }, creuser: { ...requis('pioche'), roche: true }, tailler: { ...requis('pioche'), roche: true }, prospecter: { ...requis('pioche'), roche: true }, extraire: { ...requis('pioche'), roche: true }, effondrer: { ...requis('pioche'), roche: true }, deplacer_rocher: requis('pioche'),
   batir: requis('marteau'), forger: requis('marteau'), reparer: aide('marteau'), afficher: aide('marteau'), forger_outil: aide('marteau'), entretenir_outil: aide('marteau'), fabriquer_outil: aide('hache'),
 };

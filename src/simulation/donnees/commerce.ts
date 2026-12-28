@@ -72,6 +72,9 @@ export const COFFRE_ATTENDU: readonly (readonly [IdRessource, readonly (readonly
 ];
 export const ATTENDUES: ReadonlySet<IdRessource> = new Set(COFFRE_ATTENDU.map(([r]) => r));
 
+/** Parmi elles, ce que l'élevage sait donner : elles restent à l'étal jusqu'à la première récolte du joueur (`quittees`, `commerce.ts`). Les troupeaux et les ateliers y ajouteront laine, lait, suif et cire. */
+export const PRODUITES_ICI: readonly IdRessource[] = ['plumes'];
+
 /** Ranger, vendre et acheter des meubles (`activerMobilier`). */
 export const MOBILIER = {
   /** Un meuble rangé prend sa place au sol ; un toit en garde tant de mètres carrés, par mètre carré couvert. */

@@ -12,7 +12,7 @@ const GENRES: Readonly<Partial<Record<IdRessource, Genre>>> = {
   etain: 'm', gres: 'm', calcaire: 'm', bronze: 'm', acier: 'm', mithril: 'm', runite: 'f', minerai_mithril: 'm', minerai_runite: 'm', ardoise: 'f', teinture: 'f', plumes: 'fp', sel: 'm', bois_precieux: 'm',
   planches: 'fp', briques: 'fp', tuiles: 'fp', verre: 'm', pierre_taillee: 'f', marbre_poli: 'm', clous: 'mp', chaux: 'f',
   farine: 'f', pain: 'm', fromage: 'm', biere: 'f', vin: 'm', viande: 'f', poisson_fume: 'm', legumes_serre: 'mp', miel: 'm',
-  outils: 'mp', tissu: 'm', vetements: 'mp', cuir: 'm', tapis: 'm', meubles: 'mp', poterie: 'f', bougies: 'fp', livres: 'mp', bijoux: 'mp', suif: 'm', cire: 'f',
+  outils: 'mp', tissu: 'm', vetements: 'mp', cuir: 'm', tapis: 'm', meubles: 'mp', poterie: 'f', bougies: 'fp', livres: 'mp', bijoux: 'mp', suif: 'm', cire: 'f', oeufs: 'mp', fil: 'm', fourrures: 'fp',
 };
 export const genreConnu = (id: IdRessource): boolean => id in GENRES;
 

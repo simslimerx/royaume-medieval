@@ -18,6 +18,7 @@ export const NOURRITURE: Readonly<Partial<Record<IdRessource, FicheAliment>>> = 
   lait: { cru: 0.4, cuit: 0, bon: { cru: 0.6, cuit: 0 } },
   poisson: { cru: 0, cuit: 1.5, bon: { cru: 0, cuit: 0.75 } },
   viande: { cru: 0, cuit: 2.2, bon: { cru: 0, cuit: 0.85 } },
+  oeufs: { cru: 0, cuit: 0.1, bon: { cru: 0, cuit: 0.75 } },
   legumes: { cru: 0.8, cuit: 1.1, bon: { cru: 0.35, cuit: 0.65 } },
   legumes_serre: { cru: 0.8, cuit: 1.1, bon: { cru: 0.45, cuit: 0.7 } },
   fruits: { cru: 0.8, cuit: 0, bon: { cru: 0.6, cuit: 0 } },
@@ -36,7 +37,7 @@ export const SAC = 40;
 
 /** Charge d'une unité, à comparer à la capacité de portage. Absent : 1. */
 export const POIDS: Readonly<Partial<Record<IdRessource, number>>> = {
-  pierre: 1.25, gres: 1.25, calcaire: 1.25, minerai_mithril: 1.25, minerai_runite: 1.5, mithril: 0.4, runite: 1.5, plomb: 1.5, marbre: 1.5, pierre_taillee: 1.25, briques: 1.25, tuiles: 1.25, ble: 0.5, paille: 0.4, fourrage: 0.4, osier: 0.4, pain: 0.2, graines_plants: 0.2, outils: 0.5, plumes: 0.2, tissu: 0.3, clous: 0.2, bougies: 0.1,
+  pierre: 1.25, gres: 1.25, calcaire: 1.25, minerai_mithril: 1.25, minerai_runite: 1.5, mithril: 0.4, runite: 1.5, plomb: 1.5, marbre: 1.5, pierre_taillee: 1.25, briques: 1.25, tuiles: 1.25, ble: 0.5, paille: 0.4, fourrage: 0.4, osier: 0.4, pain: 0.2, graines_plants: 0.2, outils: 0.5, plumes: 0.2, tissu: 0.3, clous: 0.2, bougies: 0.1, oeufs: 0.05, fil: 0.1, fourrures: 0.3,
 };
 
 /** Ressources qui se gâtent à terre, en plus de la nourriture. */
@@ -54,14 +55,14 @@ export const AVEC_ARTICLE: Readonly<Record<IdRessource, string>> = {
   minerai_fer: 'le minerai de fer', minerai_cuivre: 'le minerai de cuivre', minerai_etain: 'le minerai d’étain', minerai_plomb: 'le minerai de plomb', minerai_argent: 'le minerai d’argent', minerai_or: 'le minerai d’or',
   lapis_brut: 'le lapis-lazuli brut', emeraude_brute: 'les émeraudes brutes', diamant_brut: 'les diamants bruts', charbon_bois: 'le charbon de bois',
   viande: 'la viande', poisson_fume: 'le poisson fumé', legumes_serre: 'les légumes de serre', miel: 'le miel', outils: 'les outils', tissu: 'le tissu', vetements: 'les vêtements', cuir: 'le cuir',
-  tapis: 'les tapis', meubles: 'les meubles', poterie: 'la poterie', bougies: 'les bougies', livres: 'les livres', bijoux: 'les bijoux', suif: 'le suif', cire: 'la cire',
+  tapis: 'les tapis', meubles: 'les meubles', poterie: 'la poterie', bougies: 'les bougies', livres: 'les livres', bijoux: 'les bijoux', suif: 'le suif', cire: 'la cire', oeufs: 'les œufs', fil: 'le fil de laine', fourrures: 'les fourrures',
 };
 
 /** Les réserves du catalogue, avec leur article. */
 export const RESERVES_ARTICLE: Readonly<Record<string, string>> = {
   sacs_grain: 'des sacs de grain', jarre: 'une jarre', caisse: 'une caisse', huche_pain: 'une huche à pain', saloir: 'un saloir', ratelier_outils: 'un râtelier à outils', garde_manger: 'un garde-manger',
   casier_vin: 'un casier à vin', coffre_grain: 'une maie à grain', cellier: 'un rayonnage de cellier', armoire_etoffes: 'une armoire à étoffes', bucher: 'un bûcher', meule_foin: 'une meule de foin',
-  tas_pierres: 'un tas de pierres', tas_sable: 'un tas de sable et d’argile', grenier_pilotis: 'un grenier sur pilotis',
+  mangeoire: 'une mangeoire', tas_pierres: 'un tas de pierres', tas_sable: 'un tas de sable et d’argile', grenier_pilotis: 'un grenier sur pilotis',
   sechoir_herbes: 'un séchoir à herbes', crochets_cheminee: 'des crochets de cheminée', cave_voutee: 'une cave voûtée', fumoir: 'un fumoir',
   parc_minerai: 'un parc à minerai', appentis_charbon: 'un appentis à charbon', ratelier_barres: 'un râtelier à barres', ecrin_gemmes: 'un écrin à gemmes',
   garde_feu: 'un garde-feu', chaudron_cuivre: 'un chaudron de cuivre', mortier_bronze: 'un mortier de bronze', pichets_etain: 'des pichets d’étain', vaisselier_etain: 'un vaisselier d’étain', evier_gres: 'un évier de grès',

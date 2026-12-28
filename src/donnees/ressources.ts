@@ -97,6 +97,8 @@ const PRIMAIRES = {
   // Garance, guède, gaude : des plantes de coteau.
   teinture: { nom: 'Teinture', unite: 'pot', compte: ['pot de teinture', 'pots de teinture'], niveau: 2, terrain: 'coteau', metier: 'paysan', valeur: 6 },
   plumes: { nom: 'Plumes', unite: 'sac', compte: ['sac de plumes', 'sacs de plumes'], niveau: 4, terrain: 'plaine' },
+  // Chapitre 5. À la pièce : un poulailler de huit poules en donne cinq par jour à la belle saison.
+  oeufs: { nom: 'Œufs', unite: 'œuf', compte: ['œuf', 'œufs'], niveau: 2, terrain: 'plaine', metier: 'eleveur', valeur: 0.4 },
   sel: { nom: 'Sel', unite: 'sac', compte: ['sac de sel', 'sacs de sel'], niveau: 2, terrain: 'rive', metier: 'pecheur', valeur: 3 },
 } satisfies Record<string, Recoltee | Produite>;
 
@@ -116,6 +118,12 @@ const BRUTES = {
   diamant_brut: { nom: 'Diamant brut', unite: 'morceau', compte: ['morceau de diamant brut', 'morceaux de diamant brut'], niveau: 8, terrain: 'montagne', metier: 'mineur', valeur: 15, attend: true },
   // Cuit en meule. Il chauffe deux fois moins que celui de la mine, et vaut deux fois moins.
   charbon_bois: { nom: 'Charbon de bois', unite: 'panier', compte: ['panier de charbon de bois', 'paniers de charbon de bois'], niveau: 2, terrain: 'foret', metier: 'charbonnier', valeur: 1.5, attend: true },
+} satisfies Record<string, Recoltee & { attend: true }>;
+
+/** Chapitre 5 : le fil de la fileuse et la fourrure du renard. Leur place est prête (sauvegarde, réserves) ; rien ne les donne avant les ateliers et la chasse. */
+const A_VENIR = {
+  fil: { nom: 'Fil de laine', unite: 'pelote', compte: ['pelote de fil', 'pelotes de fil'], niveau: 2, terrain: 'plaine', metier: 'fileuse', valeur: 5, attend: true },
+  fourrures: { nom: 'Fourrures', unite: 'fourrure', compte: ['fourrure', 'fourrures'], niveau: 3, terrain: 'foret', metier: 'chasseur', valeur: 12, attend: true },
 } satisfies Record<string, Recoltee & { attend: true }>;
 
 const IMPORTEES = {
@@ -164,7 +172,7 @@ const BIENS = {
 } satisfies Record<string, Fabriquee>;
 
 export type IdBrute = keyof typeof BRUTES;
-export type IdPrimaire = keyof typeof PRIMAIRES | IdBrute;
+export type IdPrimaire = keyof typeof PRIMAIRES | IdBrute | keyof typeof A_VENIR;
 export type IdImportee = keyof typeof IMPORTEES;
 /** Ce qui a un prix de marché propre, au bout de toutes les chaînes. */
 export type IdDeBase = IdPrimaire | IdImportee;
@@ -177,6 +185,7 @@ const ranger = (groupe: GroupeRessource, fiches: Record<string, Recoltee | Impor
 export const RESSOURCES = Object.fromEntries([
   ...ranger('primaire', PRIMAIRES),
   ...ranger('primaire', BRUTES),
+  ...ranger('primaire', A_VENIR),
   ...ranger('importee', IMPORTEES),
   ...ranger('construction', CONSTRUCTION),
   ...ranger('nourriture', NOURRITURE),

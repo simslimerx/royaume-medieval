@@ -42,7 +42,7 @@ export const FEUX: Readonly<Record<string, readonly SorteFeu[]>> = {
 export type Ingredient = IdRessource | Exclude<IdCulture, 'ble' | 'legumes'> | 'legume' | 'grain' | 'froment';
 export const NOMS_INGREDIENTS: Readonly<Partial<Record<Ingredient, string>>> = {
   legume: 'des légumes', grain: 'du grain', froment: 'du blé', raves: 'des raves', choux: 'des choux', pois: 'des pois', oignons: 'des oignons', herbes: 'des herbes', seigle: 'du seigle', orge: 'de l’orge', avoine: 'de l’avoine',
-  viande: 'de la viande', poisson: 'du poisson', poisson_fume: 'du poisson fumé', fromage: 'du fromage', pain: 'du pain', fruits: 'des fruits', miel: 'du miel', vin: 'du vin', biere: 'de la bière', farine: 'de la farine', lait: 'du lait',
+  viande: 'de la viande', poisson: 'du poisson', poisson_fume: 'du poisson fumé', fromage: 'du fromage', pain: 'du pain', fruits: 'des fruits', miel: 'du miel', vin: 'du vin', biere: 'de la bière', farine: 'de la farine', lait: 'du lait', oeufs: 'des œufs',
 };
 export interface LigneRecette {
   /** Au choix, le premier qu'on a en assez grande quantité. */
@@ -66,6 +66,7 @@ const recettes = {
   pain_noir: { nom: 'Pain noir', palier: 2, feu: 'feu', heures: 1, ingredients: [{ choix: ['seigle'], part: 1 }] },
   pain_blanc: { nom: 'Pain blanc', palier: 3, feu: 'four', heures: 1.5, ingredients: [{ choix: ['farine', 'froment'], part: 1 }] },
   potee: { nom: 'Potée', palier: 3, feu: 'feu', heures: 1.6, ingredients: [{ choix: ['choux'], part: 0.5 }, { choix: ['viande', 'pois'], part: 0.3 }, { choix: ['oignons', 'raves', 'legume'], part: 0.2 }] },
+  omelette: { nom: 'Omelette aux légumes', palier: 3, feu: 'feu', heures: 0.6, ingredients: [{ choix: ['oeufs'], part: 0.6 }, { choix: ['legume'], part: 0.4 }] },
   poisson_grille: { nom: 'Poisson grillé', palier: 3, feu: 'feu', heures: 0.8, ingredients: [{ choix: ['poisson'], part: 0.7 }, { choix: ['legume'], part: 0.3 }] },
   assiette_fromage: { nom: 'Pain et fromage', palier: 3, feu: 'aucun', heures: 0.2, ingredients: [{ choix: ['fromage'], part: 0.5 }, { choix: ['pain'], part: 0.5 }] },
   tourte: { nom: 'Tourte aux herbes', palier: 4, feu: 'four', heures: 2.4, ingredients: [{ choix: ['farine', 'froment'], part: 0.4 }, { choix: ['viande', 'poisson', 'legume'], part: 0.6 }, { choix: ['herbes', 'oignons'], parRation: 0.06 }] },

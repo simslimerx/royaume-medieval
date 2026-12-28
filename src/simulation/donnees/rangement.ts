@@ -28,6 +28,7 @@ export const RANGEMENT: Readonly<Partial<Record<IdRessource, FicheRangement>>> =
   viande: { durees: { dehors: 5, abri: 10, meuble: 14, frais: 18 }, meubles: ['saloir', 'fumoir', 'crochets_cheminee', 'garde_manger', 'cave_voutee', 'cellier'] },
   poisson_fume: { durees: { dehors: 10, abri: 30, meuble: 2 * AN, frais: 2 * AN }, meubles: ['saloir', 'fumoir', 'crochets_cheminee', 'garde_manger', 'cave_voutee', 'cellier'] },
   lait: { durees: { dehors: 1, abri: 2, meuble: 4, frais: 6 }, meubles: ['jarre', 'cave_voutee', 'cellier'] },
+  oeufs: { durees: { dehors: 5, abri: 8, meuble: 10, frais: 20 }, meubles: ['jarre', 'caisse', 'garde_manger', 'cave_voutee', 'cellier'] },
   fromage: { durees: { dehors: 10, abri: 24, meuble: AN, frais: 2 * AN }, meubles: ['garde_manger', 'cave_voutee', 'cellier'] },
   miel: { durees: { dehors: 50, abri: 4 * AN, meuble: 8 * AN, frais: 8 * AN }, meubles: ['jarre', 'garde_manger', 'cave_voutee', 'cellier'] },
   biere: { durees: { dehors: 12, abri: 24, meuble: 2 * AN, frais: 2 * AN }, meubles: ['casier_vin', 'garde_manger', 'cave_voutee', 'cellier'] },
