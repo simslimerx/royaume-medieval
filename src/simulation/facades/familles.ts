@@ -5,7 +5,7 @@ export {
 } from '../familles';
 export {
   type EffetImpots, type LigneEstime, type TriZone, type VueCommun, type VueCommuns, type VueCompte, type VueEstime, type VueImpots, type VueLaissee, creerZoneCommune, donnerVivres, essayerImpots, etatLaissee, faireGrace, laisseeEn, lireCommuns, lireEstime, lireImpots, lireLaissees,
-  racheterMaison, refuserAide, reglerImpots, reparerCommun, reparerLeurToit, retirerZoneCommune, trierZone,
+  offrirCadeau, racheterMaison, refuserAide, renvoyerFamille, reglerImpots, reparerCommun, reparerLeurToit, retirerZoneCommune, trierZone,
 } from '../village';
 export { type CauseBonheur, type LieuCommun, anneeDe, lieuxCommunsDe } from '../familles-compte';
 export type { AnneeFamille, CauseDepart, CompteFamille, EtatVillage, LivreVillage, ZonePosee } from '../familles-etat';

@@ -1,5 +1,6 @@
 import type { IdMetier } from '../../donnees/metiers';
 import type { IdRessource } from '../../donnees/ressources';
+import type { Gout } from './familles';
 
 /** Réglages de la vie des familles installées : leur compte, leur bonheur, l'aide, le départ, les maisons laissées (chapitre 5, lots A3 à A5). Aucune logique ici. */
 
@@ -49,6 +50,14 @@ export const TOIT = { fuit: 12, reparer: { paille: 6, bois: 2 } } as const satis
 
 /** « Il nous manque huit jours de pain » : quand il leur reste moins de `jours` devant eux et qu'ils mangent plus qu'ils ne gagnent. Ils attendent `attente` jours une réponse, et ne redemandent pas avant `ecart`. */
 export const AIDE = { jours: 8, attente: 6, ecart: 12 } as const;
+
+/** Offrir ce qu'ils aiment : le bonheur et l'estime y gagnent `double` fois ce que donne un autre cadeau. Un goût, une chose que l'on sait faire ou cueillir. */
+export const OFFRIR: Readonly<Record<Gout, { ressource: IdRessource; quantite: number }>> = {
+  fleurs: { ressource: 'teinture', quantite: 2 }, bois_sculpte: { ressource: 'planches', quantite: 3 }, betes: { ressource: 'laine', quantite: 2 }, lumiere: { ressource: 'bougies', quantite: 4 }, jardin: { ressource: 'graines_plants', quantite: 4 },
+};
+export const DOUBLE = 2;
+/** Une famille renvoyée a tant de jours pour partir. */
+export const RENVOI = { delai: 12 } as const;
 
 /** Acheter à crédit : une part comptant, le reste sur la récolte, en deux ans ; jamais plus de `plafond` de ce qu'ils viennent de gagner. */
 export const CREDIT = { comptant: 1 / 3, ans: 2, plafond: 0.35 } as const;

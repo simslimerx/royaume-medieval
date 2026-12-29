@@ -72,7 +72,7 @@ export interface AnneeFamille {
   readonly recu: number;
 }
 export const ANNEE_VIDE: AnneeFamille = { produit: 0, mange: 0, besoins: 0, impots: 0, rendu: 0, recu: 0 };
-export type CauseDepart = 'impots' | 'faim' | 'toit' | 'malheur';
+export type CauseDepart = 'impots' | 'faim' | 'toit' | 'malheur' | 'renvoi';
 /** Ce que tient une famille installée. Tout y est compté en pièces, au prix des choses : c'est de la récolte et de l'ouvrage, pas de l'argent. */
 export interface CompteFamille {
   /** Pas où elle s'est mise à vivre de son travail. */
@@ -102,6 +102,8 @@ export interface CompteFamille {
   readonly dernier?: { readonly pas: number; readonly ressource: IdRessource; readonly quantite: number };
   /** Pas du dernier cadeau du joueur. */
   readonly cadeau?: number;
+  /** Il était à leur goût : il compte double. */
+  readonly aime?: true;
   /** « Il nous manque huit jours de pain. » : pas de la demande, et si elle attend encore une réponse. */
   readonly demande?: { readonly pas: number; readonly ouverte: boolean };
   /** Ils ont annoncé leur départ. */
@@ -158,7 +160,7 @@ export interface MaisonLaissee {
   readonly numero?: number;
   readonly entree?: Vec;
 }
-export type CleEvenement = 'grace' | 'don' | 'toit' | 'depart';
+export type CleEvenement = 'grace' | 'don' | 'toit' | 'depart' | 'offre' | 'renvoi';
 /** Un fait qui a fait bouger une jauge, d'un coup. */
 export interface FaitVillage { readonly pas: number; readonly quoi: CleEvenement; readonly nom?: string; readonly estime?: number; readonly reputation?: number }
 /** Une zone commune : un rectangle de cases entières. */
@@ -255,7 +257,7 @@ const chantierLu = (c: unknown): ChantierFamille =>
     ? { fait: Math.max(0, c['fait']), debout: fini(c['debout']) ? c['debout'] : c['maison'] * 0.5, couverte: fini(c['couverte']) ? c['couverte'] : c['maison'] * 0.85, maison: c['maison'] }
     : { fait: 0, debout: 45, couverte: 75, maison: 90 };
 const nombres = <T extends object>(v: unknown, vide: T): T => (estObjet(v) ? (Object.fromEntries(Object.entries(vide).map(([k, d]) => [k, fini(v[k]) ? Math.max(0, v[k]) : d])) as T) : vide);
-const CAUSES: readonly unknown[] = ['impots', 'faim', 'toit', 'malheur'];
+const CAUSES: readonly unknown[] = ['impots', 'faim', 'toit', 'malheur', 'renvoi'];
 const cent = (v: unknown, defaut: number): number => (fini(v) ? Math.min(100, Math.max(0, v)) : defaut);
 /** Illisible : elle repart avec un compte tout neuf, dès le soir. */
 function compteLu(v: unknown): CompteFamille | null {
@@ -265,11 +267,11 @@ function compteLu(v: unknown): CompteFamille | null {
   return {
     depuis: v['depuis'], ...n, colere: Math.min(1, n.colere), bonheur: cent(v['bonheur'], 50),
     ...(fini(v['verse']) && { verse: v['verse'] }), ...(estObjet(d) && fini(d['pas']) && fini(d['quantite']) && typeof d['ressource'] === 'string' && Object.hasOwn(RESSOURCES, d['ressource']) && { dernier: { pas: d['pas'], ressource: d['ressource'] as IdRessource, quantite: d['quantite'] } }),
-    ...(fini(v['cadeau']) && { cadeau: v['cadeau'] }), ...(estObjet(q) && fini(q['pas']) && { demande: { pas: q['pas'], ouverte: q['ouverte'] === true } }), ...(estObjet(p) && fini(p['pas']) && CAUSES.includes(p['cause']) && { part: { pas: p['pas'], cause: p['cause'] as CauseDepart } }),
+    ...(fini(v['cadeau']) && { cadeau: v['cadeau'], ...(v['aime'] === true && { aime: true as const }) }), ...(estObjet(q) && fini(q['pas']) && { demande: { pas: q['pas'], ouverte: q['ouverte'] === true } }), ...(estObjet(p) && fini(p['pas']) && CAUSES.includes(p['cause']) && { part: { pas: p['pas'], cause: p['cause'] as CauseDepart } }),
     ...(fini(v['libre']) && { libre: v['libre'] }), an: nombres(v['an'], ANNEE_VIDE), ...(estObjet(v['avant']) && { avant: nombres(v['avant'], ANNEE_VIDE) }),
   };
 }
-const FAITS: readonly unknown[] = ['grace', 'don', 'toit', 'depart'];
+const FAITS: readonly unknown[] = ['grace', 'don', 'toit', 'depart', 'offre', 'renvoi'];
 function villageLu(v: unknown): EtatVillage | null {
   if (!estObjet(v)) return null;
   const { taux, communs } = v;

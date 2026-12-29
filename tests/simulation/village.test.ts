@@ -390,6 +390,50 @@ describe('A4, les impôts, l’estime et la réputation', () => {
   });
 });
 
+describe('les restes : la vraie date du marchand, le cadeau à leur goût, le renvoi', () => {
+  it('le jour annoncé est celui où il vient vraiment, bien ou mal vu', () => {
+    // Une réputation figée : on regarde les passages, pas l'oubli.
+    const mal = (e: EtatJeu, reputation: number): EtatJeu => ({ ...e, simulation: { ...e.simulation!, familles: { ...e.simulation!.familles!, village: { ...village(e), reputation } } } });
+    const la = (e: EtatJeu): boolean => e.simulation!.personnes.some((p) => p.etal);
+    for (const reputation of [100, 50, 45, 30, 10, 0]) {
+      let q = mal(unVillage(), reputation);
+      for (let n = 0; n < 2; n++) {
+        while (la(q)) q = mal(S.avancer(q, 4), reputation);
+        const promis = Math.floor(q.horloge.jour!) + S.lireCommerce(q)!.dans;
+        for (let k = 0; k < 60 * 6 && !la(q); k++) q = mal(S.avancer(q, 4), reputation);
+        expect([reputation, n, Math.floor(q.horloge.jour!)]).toEqual([reputation, n, promis]);
+      }
+      if (reputation >= 45) for (let j = 0; j < 96; j++) expect(S.prochainPassage(j + 0.1, reputation)).toEqual(S.prochainPassage(j + 0.1));
+      else expect([...Array(96)].some((_, j) => S.prochainPassage(j + 0.1, reputation).dans > S.prochainPassage(j + 0.1).dans)).toBe(true);
+    }
+  }, 120_000);
+  it('un cadeau à leur goût compte double, une fois ; il faut l’avoir', () => {
+    const e = regler(unVillage(), { bonheur: 50 }, { gouts: { couleur: 'bleu', aime: 'lumiere' } });
+    expect(refus(S.offrirCadeau(e, 'famille-1'))).toMatch(/4 bougies/);
+    const p = e.simulation!.personnes[0]!;
+    const garni = donner(e, 'bougies', 6, p);
+    const [don, offre] = [ok(S.donnerVivres(garni, 'famille-1')).etat, ok(S.offrirCadeau(garni, 'famille-1')).etat];
+    expect([compte(don).bonheur, compte(offre).bonheur]).toEqual([60, 70]);
+    expect(village(offre).estime - 50).toBeCloseTo(2 * (village(don).estime - 50), 6);
+    expect(refus(S.offrirCadeau(offre, 'famille-1'))).toMatch(/dernier cadeau/);
+    expect(relu(offre)).toEqual(offre);
+    verifierComptes(offre, 'offert');
+    expect(greniers(offre)).toBeCloseTo(selonLeLivre(offre), 6);
+  });
+  it('renvoyée, elle a douze jours ; l’estime et la réputation baissent une seule fois ; chez elle, on ne la renvoie pas', () => {
+    const e = unVillage();
+    const r = ok(S.renvoyerFamille(e, 'famille-1')).etat;
+    expect([village(r).estime - village(e).estime, village(r).reputation - village(e).reputation]).toEqual([-6, -4]);
+    expect(refus(S.renvoyerFamille(r, 'famille-1'))).toMatch(/déjà dit/);
+    expect(S.lireFamilles(r)!.familles[0]!.compte!.part!.phrase).toMatch(/12 jours : tu les as renvoyés/);
+    expect(relu(r)).toEqual(r);
+    const f = jours(r, 14, (x) => !familles(x).some((y) => y.compte));
+    expect([12, 13]).toContain(f.j);
+    expect(village(f.e).reputation).toBeGreaterThan(village(r).reputation - 0.01);
+    expect(refus(S.renvoyerFamille(regler(e, {}, { terre: { ...premiere(e).terre!, facon: 'vendue', prix: 200 } }), 'famille-1'))).toMatch(/chez eux/);
+  }, 60_000);
+});
+
 describe('A5, les lieux communs', () => {
   /** Un four à pain dans ta maison vide, à dix mètres du puits : la zone va de l'un à l'autre. */
   const avecFour = (e: EtatJeu): EtatJeu => {

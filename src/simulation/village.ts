@@ -11,9 +11,9 @@ import { valeurChezEux } from './avoir';
 import { inscrireBati } from './chantiers';
 import { avancerCommun, enPanne, prixDuCommun, tracerZone } from './communs';
 import { IMPOTS, GRACE_JOURS, type IdImpot } from './donnees/impots';
-import { ESTIME_COMMUNS, ESTIME_IMPOTS } from './donnees/estime';
+import { ESTIME_COMMUNS, ESTIME_IMPOTS, REPUTATION_EVENEMENTS } from './donnees/estime';
 import { LOYER } from './donnees/familles';
-import { AIDE, BONHEUR, COMPTE_FAMILLE, JOURNAL, LAISSEE, PREVENIR_LOYER, RECOLTES, REMISE_COMMUN, TOIT } from './donnees/village';
+import { AIDE, BONHEUR, COMPTE_FAMILLE, DOUBLE, JOURNAL, LAISSEE, OFFRIR, PREVENIR_LOYER, RECOLTES, RENVOI, REMISE_COMMUN, TOIT } from './donnees/village';
 import { attraitsDe, avancerEstime, avancerReputation, bonsTraitements, estimeParJour, marquerDepart, marquerEstime, phraseDeReputation } from './estime';
 import { changer, cheminsDe, ecrire, marcher, produitDe, repartir, trouver } from './familles';
 import {
@@ -94,7 +94,7 @@ function finDuJour(m: Monde): void {
   const servis = la.filter((x) => avant.some(({ f }) => communsPres([x], f).length));
   const pannes = servis.filter((x) => enPanne(x.etat)).length;
   const estime = avancerEstime(v.estime, { poids, pannes, gratuits: prixDuCommun(rangDe(m), tauxVoulus(m.sim.familles)) === 0 ? servis.length - pannes : 0 }, 1);
-  const dons = v.journal.filter((x) => (x.quoi === 'don' || x.quoi === 'toit') && m.sim.pas - x.pas < JOURS_ANNEE * MINUTES_JOUR).length;
+  const dons = v.journal.filter((x) => (x.quoi === 'don' || x.quoi === 'toit' || x.quoi === 'offre') && m.sim.pas - x.pas < JOURS_ANNEE * MINUTES_JOUR).length;
   const reputation = avancerReputation(v.reputation, bonsTraitements({ estime, poids, dons }), 1);
   ecrireVillage(m, { estime, reputation, ...(reputation >= 50 && v.parties > 0 && { parties: 0 }) });
 }
@@ -106,7 +106,8 @@ function partirDIci(m: Monde, f: Famille & { compte: CompteFamille }, cause: Cau
   const v = villageDe(m.sim.familles);
   const { emporte, laisse } = quEmporte(f.compte);
   const reste = m.sim.familles!.familles.filter(vitIci).length;
-  const reputation = marquerDepart(v.reputation, v.parties, reste + v.parties, f.compte.poids);
+  // Renvoyée, le bruit en a couru le jour où tu l'as dit : il ne compte pas deux fois.
+  const reputation = cause === 'renvoi' ? v.reputation : marquerDepart(v.reputation, v.parties, reste + v.parties, f.compte.poids);
   const { du: _du, part: _part, ...terre } = f.terre!;
   // Ce qui n'est pas encore payé redevient au joueur : ne se rachète que la part payée.
   const payee = f.terre!.prix !== undefined ? { ...terre, prix: Math.max(0, f.terre!.prix - (f.terre!.du ?? 0)) } : terre;
@@ -242,12 +243,52 @@ export const donnerVivres = (recu: EtatJeu, id: string): ResultatTache =>
     remercier(m, f, 'don');
     const c = f.compte;
     const part = c.part && c.part.cause === 'faim' ? undefined : c.part;
-    const { part: _part, demande: _demande, ...reste } = c;
+    const { part: _part, demande: _demande, aime: _aime, ...reste } = c;
     changer(m, { ...f, compte: { ...reste, ...(part && { part }), grenier: c.grenier + recus, faim: 0, triste: 0, cadeau: m.sim.pas, demande: { pas: m.sim.pas, ouverte: false }, bonheur: Math.min(100, c.bonheur + BONHEUR.cadeau), an: { ...c.an, recu: c.an.recu + recus } } });
     inscrire(m, { recu: recus });
     const jours = Math.floor(recus / nourritureDe(f, m.sim.pas) + 1e-6);
     return { avis: `Tu donnes aux ${f.nom} ${l.map((x) => enClair(x.r, x.q)).join(', ')} : ${jours} jour${jours > 1 ? 's' : ''} de vivres.` };
   });
+/** « Offrir » ce qu'ils aiment : un cadeau à leur goût compte double, dans leur cœur et au village. */
+export const offrirCadeau = (recu: EtatJeu, id: string): ResultatTache =>
+  commander(recu, (m) => {
+    const f = chezLui(m, id);
+    if (!f) return { raison: PARTIS };
+    const raison = refusCadeau(m, f);
+    if (raison) return { raison };
+    const { ressource: r, quantite: q } = OFFRIR[f.gouts.aime];
+    sortir(m, r, q);
+    const v = villageDe(m.sim.familles);
+    const recent = f.compte.cadeau !== undefined && m.sim.pas - f.compte.cadeau < BONHEUR.oubli * MINUTES_JOUR;
+    let { estime } = v;
+    if (!recent) for (let i = 0; i < DOUBLE; i++) estime = marquerEstime(estime, 'don');
+    marquer(m, { quoi: 'offre', nom: f.nom, ...(estime !== v.estime && { estime: estime - v.estime }) }, { estime });
+    changer(m, { ...f, compte: { ...f.compte, triste: 0, cadeau: m.sim.pas, aime: true, bonheur: Math.min(100, f.compte.bonheur + BONHEUR.cadeau * DOUBLE), an: { ...f.compte.an, recu: f.compte.an.recu + coutRessource(r) * q } } });
+    // Ils s'en servent aussitôt : cela n'entre pas dans leur grenier.
+    inscrire(m, { recu: coutRessource(r) * q, besoins: coutRessource(r) * q });
+    return { avis: `Tu offres aux ${f.nom} ${enClair(r, q)} : c’est tout à fait à leur goût.` };
+  });
+function refusCadeau(m: Pick<Monde, 'sim'>, f: Famille & { compte: CompteFamille }): string | null {
+  const { ressource: r, quantite: q } = OFFRIR[f.gouts.aime];
+  if (f.compte.aime && f.compte.cadeau !== undefined && m.sim.pas - f.compte.cadeau < BONHEUR.oubli * MINUTES_JOUR) return 'Ils ont encore ton dernier cadeau en tête : attends quelques jours.';
+  return m.sim.stocks.reduce((s, x) => s + (x.genre === 'foyer' ? 0 : quantite(x.contenu, r)), 0) < q - 1e-6 ? `Il te faut ${enClair(r, q)}.` : null;
+}
+/** « Renvoyer » : ils ont douze jours pour partir. Le village n'aime pas cela, et on en parle au loin. On ne renvoie pas quelqu'un de sa propre terre. */
+export const renvoyerFamille = (recu: EtatJeu, id: string): ResultatTache =>
+  commander(recu, (m) => {
+    const f = chezLui(m, id);
+    if (!f) return { raison: PARTIS };
+    if (chezElle(f)) return { raison: 'Ils sont chez eux : cette terre leur appartient.' };
+    if (f.compte.part?.cause === 'renvoi') return { raison: 'Tu le leur as déjà dit.' };
+    const v = villageDe(m.sim.familles);
+    const [estime, reputation] = [marquerEstime(v.estime, 'renvoi'), Math.max(0, v.reputation + REPUTATION_EVENEMENTS.renvoi)];
+    // Ils avaient déjà dit qu'ils partaient : ce jour-là tient, s'il vient avant.
+    const pas = Math.min(f.compte.part?.pas ?? Infinity, m.sim.pas + RENVOI.delai * MINUTES_JOUR);
+    changer(m, { ...f, compte: { ...f.compte, part: { pas, cause: 'renvoi' } } });
+    marquer(m, { quoi: 'renvoi', nom: f.nom, estime: estime - v.estime, reputation: reputation - v.reputation }, { estime, reputation });
+    return { avis: `Les ${f.nom} ont ${Math.ceil((pas - m.sim.pas) / MINUTES_JOUR)} jours pour partir.` };
+  });
+const chezElle = (f: Famille): boolean => f.terre?.facon === 'vendue' || !!f.terre?.vendue;
 /** « Refuser » l'aide demandée : ils se débrouilleront, ou non. */
 export const refuserAide = (recu: EtatJeu, id: string): ResultatTache =>
   commander(recu, (m) => {
@@ -268,7 +309,7 @@ export const reparerLeurToit = (recu: EtatJeu, id: string): ResultatTache =>
     for (const [r, q] of l) sortir(m, r, q);
     remercier(m, f, 'toit');
     const c = f.compte;
-    const { part, ...reste } = c;
+    const { part, aime: _aime, ...reste } = c;
     changer(m, { ...f, compte: { ...reste, ...(part && part.cause !== 'toit' && { part }), toit: 0, triste: 0, cadeau: m.sim.pas, bonheur: Math.min(100, c.bonheur + BONHEUR.cadeau) } });
     // Employé aussitôt sur leur toit : reçu, puis dépensé.
     const vaut = l.reduce((s, [r, q]) => s + coutRessource(r) * q, 0);
@@ -392,7 +433,7 @@ export interface VueEstime {
   vit: boolean;
 }
 const SAISON = 12;
-const FAITS: Readonly<Record<FaitVillage['quoi'], (n?: string) => string>> = { grace: () => 'Tu as fait grâce', don: (n) => `Tu as nourri les ${n}`, toit: (n) => `Tu as refait le toit des ${n}`, depart: (n) => `Les ${n} sont partis` };
+const FAITS: Readonly<Record<FaitVillage['quoi'], (n?: string) => string>> = { grace: () => 'Tu as fait grâce', don: (n) => `Tu as nourri les ${n}`, toit: (n) => `Tu as refait le toit des ${n}`, depart: (n) => `Les ${n} sont partis`, offre: (n) => `Tu as fait un cadeau aux ${n}`, renvoi: (n) => `Tu as renvoyé les ${n}` };
 export const lireEstime = parEtat((recu: EtatJeu): VueEstime | null => {
   const m = recu.simulation?.familles ? lire(recu) : null;
   if (!m) return null;
@@ -409,7 +450,7 @@ export const lireEstime = parEtat((recu: EtatJeu): VueEstime | null => {
     if (Math.abs(i) >= 0.5) e.push({ quoi: poids === 0 ? 'Aucun impôt' : i > 0 ? 'Impôts légers' : 'Impôts lourds', points: i, parSaison: true });
     if (gratuits) e.push({ quoi: gratuits > 1 ? `${gratuits} lieux communs gratuits` : 'Un lieu commun gratuit', points: gratuits * ESTIME_COMMUNS.gratuit * SAISON, parSaison: true });
     if (pannes) e.push({ quoi: pannes > 1 ? `${pannes} lieux communs en panne` : 'Un lieu commun en panne', points: pannes * ESTIME_COMMUNS.panne * SAISON, parSaison: true });
-    const dons = v.journal.filter((x) => (x.quoi === 'don' || x.quoi === 'toit') && m.sim.pas - x.pas < JOURS_ANNEE * MINUTES_JOUR).length;
+    const dons = v.journal.filter((x) => (x.quoi === 'don' || x.quoi === 'toit' || x.quoi === 'offre') && m.sim.pas - x.pas < JOURS_ANNEE * MINUTES_JOUR).length;
     const va = (avancerReputation(v.reputation, bonsTraitements({ estime: v.estime, poids, dons }), 1) - v.reputation) * SAISON;
     if (Math.abs(va) >= 0.05) r.push({ quoi: va > 0 ? (v.reputation < 50 ? 'Le temps fait oublier' : 'Tes gens sont bien traités') : 'On parle moins de toi', points: va, parSaison: true });
   }
@@ -526,6 +567,10 @@ export interface VueCompte {
   /** Ils demandent des vivres ; et ce que le joueur donnerait. */
   demande: boolean;
   don: { jours: number; quoi: string; possible: boolean };
+  /** Ce qu'ils aimeraient recevoir ; `refus` : pourquoi on ne peut pas l'offrir maintenant. */
+  cadeau: { quoi: string; refus?: string };
+  /** On peut les renvoyer : la terre est au joueur, et ce n'est pas déjà dit. */
+  renvoyable: boolean;
   /** Ils partiront dans tant de jours, et pourquoi. */
   part?: { jours: number; phrase: string };
   /** L'année en cours et celle d'avant. */
@@ -533,7 +578,7 @@ export interface VueCompte {
   avant?: CompteFamille['an'];
   cote: number;
 }
-const CAUSES: Readonly<Record<CauseDepart, string>> = { impots: 'l’impôt est trop lourd', faim: 'ils ne mangent pas à leur faim', toit: 'leur maison prend l’eau', malheur: 'ils ne sont pas heureux ici' };
+const CAUSES: Readonly<Record<CauseDepart, string>> = { impots: 'l’impôt est trop lourd', faim: 'ils ne mangent pas à leur faim', toit: 'leur maison prend l’eau', malheur: 'ils ne sont pas heureux ici', renvoi: 'tu les as renvoyés' };
 export function lireCompte(m: Monde, f: Famille): VueCompte | null {
   if (!vitIci(f)) return null;
   const communs = lieuxCommunsDe(m.etat);
@@ -544,12 +589,14 @@ export function lireCompte(m: Monde, f: Famille): VueCompte | null {
   const triees = [...causes].sort((x, y) => x.points - y.points);
   const dit = c.bonheur >= BONHEUR.content ? triees.at(-1) : triees[0] && triees[0].points < 0 ? triees[0] : { quoi: 'Ils se remettent peu à peu' };
   const p = f.compte.part;
+  const [aime, refus] = [OFFRIR[f.gouts.aime], refusCadeau(m, f)];
   const l = puiserVivres(m, nourritureDe(f, m.sim.pas) * AIDE.jours);
   const jours = Math.floor(vautEnTout(l) / nourritureDe(f, m.sim.pas) + 1e-6);
   const reste = p ? Math.max(1, Math.ceil((p.pas - m.sim.pas) / MINUTES_JOUR)) : 0;
   return {
     bonheur: c.bonheur, humeur: c.bonheur >= BONHEUR.content ? 'Contents' : c.bonheur >= BONHEUR.triste ? 'Ça va' : 'Malheureux', cause: dit?.quoi ?? '', causes, vivres: Math.floor(joursDeVivres(f, m.sim.pas)), parAn: Math.round((produitDe(f) * poidsActuel(m, f, communs)) / 100),
     ...(c.dernier && { dernier: enClair(c.dernier.ressource, c.dernier.quantite) }), ...(f.terre?.du && { du: Math.ceil(f.terre.du) }), toitFuit: c.toit >= TOIT.fuit, demande: !!c.demande?.ouverte, don: { jours: Math.min(AIDE.jours, jours), quoi: l.map((x) => enClair(x.r, x.q)).join(', '), possible: jours >= 1 },
+    cadeau: { quoi: enClair(aime.ressource, aime.quantite), ...(refus && { refus }) }, renvoyable: !chezElle(f) && p?.cause !== 'renvoi',
     ...(p && { part: { jours: reste, phrase: `Les ${f.nom} partiront dans ${reste} jour${reste > 1 ? 's' : ''} : ${CAUSES[p.cause]}.` } }), an: c.an, ...(c.avant && { avant: c.avant }), cote: Math.round(c.cote),
   };
 }

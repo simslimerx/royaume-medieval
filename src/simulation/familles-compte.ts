@@ -10,7 +10,7 @@ import { deService, enPanne, lieuxCommuns, revenuEnPanne } from './communs';
 import { PARTAGES } from './donnees/communs';
 import { CHARGEMENT, IMPOTS, JOURS_VERSEMENT } from './donnees/impots';
 import { REPOS_TOUS_LES } from './donnees/familles';
-import { AIDE, type AnneeRecolte, BONHEUR, COMPTE_FAMILLE, CREDIT, LOYER_EN, PATIENCES, PORTEE_COMMUN, RECOLTES, TOIT } from './donnees/village';
+import { AIDE, type AnneeRecolte, BONHEUR, COMPTE_FAMILLE, CREDIT, DOUBLE, LOYER_EN, PATIENCES, PORTEE_COMMUN, RECOLTES, TOIT } from './donnees/village';
 import { produitDe } from './familles';
 import { type AnneeFamille, ANNEE_VIDE, type CauseDepart, type CompteFamille, type EtatFamilles, type EtatVillage, type Famille, type LivreVillage, VILLAGE_NEUF } from './familles-etat';
 import { ageDe } from './familles-vie';
@@ -110,7 +110,7 @@ export function causesBonheur(f: Famille & { compte: CompteFamille }, a: Alentou
   const [ici, proches] = [porteDe(f), a.voisins.filter((v) => v.id !== f.id && vitIci(v))];
   const voisin = proches.map((v) => ({ v, d: Math.hypot(porteDe(v).x - ici.x, porteDe(v).y - ici.y) })).filter((x) => x.d <= BONHEUR.voisins).sort((x, y) => x.d - y.d)[0]?.v;
   if (voisin) { const [p, q] = [Math.min(f.numero, voisin.numero), Math.max(f.numero, voisin.numero)]; const fache = hacher(p, q, 5070) < BONHEUR.brouille; dire(`${fache ? 'Ils sont brouillés avec' : 'Ils s’entendent avec'} les ${voisin.nom}`, fache ? BONHEUR.querelle : BONHEUR.amis); }
-  if (c.cadeau !== undefined) dire('Ton cadeau les a touchés', Math.round(BONHEUR.cadeau * Math.max(0, 1 - (a.pas - c.cadeau) / (BONHEUR.oubli * MINUTES_JOUR))));
+  if (c.cadeau !== undefined) dire(c.aime ? 'Ton cadeau était à leur goût' : 'Ton cadeau les a touchés', Math.round(BONHEUR.cadeau * (c.aime ? DOUBLE : 1) * Math.max(0, 1 - (a.pas - c.cadeau) / (BONHEUR.oubli * MINUTES_JOUR))));
   const e = ((a.estime - 50) / 50) * BONHEUR.estime * (f.caractere === 'mefiant' ? 0.5 : 1);
   dire(e > 0 ? 'Ils t’estiment' : 'Ils ne t’estiment pas', Math.round(e));
   return l;
@@ -165,7 +165,8 @@ function suiteDe(c: CompteFamille, a: Alentours, f: Famille): Pick<CompteFamille
   const reste = preavis(c.colere, a.poids, patienceDe(f));
   const cause: CauseDepart = c.faim > 0 ? 'faim' : c.toit >= TOIT.fuit ? 'toit' : a.poids > 25 ? 'impots' : 'malheur';
   // L'impôt presse plus que le malheur : il fixe le jour. Le malheur, une fois dit, ne s'efface que s'ils vont mieux.
-  const part = c.colere >= 1 ? { pas, cause: 'impots' as const } : reste !== null ? { pas: pas + Math.ceil(reste) * MINUTES_JOUR, cause: 'impots' as const }
+  // Renvoyée, elle s'en ira au jour dit : rien ne l'avance ni ne l'efface.
+  const part = c.part?.cause === 'renvoi' ? c.part : c.colere >= 1 ? { pas, cause: 'impots' as const } : reste !== null ? { pas: pas + Math.ceil(reste) * MINUTES_JOUR, cause: 'impots' as const }
     : c.part && c.part.cause !== 'impots' && c.triste > 0 ? c.part : c.triste >= BONHEUR.patience ? { pas: pas + BONHEUR.preavis * MINUTES_JOUR, cause } : undefined;
   const d = c.demande;
   const bas = joursDeVivres({ ...f, compte: c }, pas) < AIDE.jours && (c.faim > 0 || c.an.produit < c.an.mange + c.an.besoins + c.an.impots);

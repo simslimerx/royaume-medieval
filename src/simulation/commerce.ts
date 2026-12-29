@@ -34,10 +34,10 @@ const estJourDeMarche = (jour: number): boolean => {
   const c = saisonLe(jour);
   return MARCHAND.saisons.includes(c.saison) && (MARCHAND.jours as readonly number[]).includes(c.jourDeSaison);
 };
-/** Jours avant son prochain passage (0 : aujourd'hui), et jour de la partie. */
-export function prochainPassage(jour: number): { jour: number; dans: number } {
+/** Jours avant son prochain passage (0 : aujourd'hui), et jour de la partie. Mal vu au loin (`reputation`), il en saute : on dit le jour où il viendra vraiment. */
+export function prochainPassage(jour: number, reputation?: number): { jour: number; dans: number } {
   const auj = Math.floor(jour);
-  for (let j = auj; j <= auj + JOURS_ANNEE; j++) if (estJourDeMarche(j) && (j > auj || (jour % 1) * 24 < MARCHAND.heures[1])) return { jour: j, dans: j - auj };
+  for (let j = auj; j <= auj + JOURS_ANNEE; j++) if (estJourDeMarche(j) && (j > auj || (jour % 1) * 24 < MARCHAND.heures[1]) && (reputation === undefined || marchandVient(reputation, rangDuPassage(j)))) return { jour: j, dans: j - auj };
   return { jour: Infinity, dans: Infinity };
 }
 export const prixAchat = (r: IdRessource): number => coutRessource(r) * MARCHAND.achat;
@@ -246,7 +246,7 @@ export function lireCommerce(etat: EtatJeu): VueMarchand | null {
   const p = marchandDe(m);
   const la = p?.etal?.etape === 'tenir' ? p : undefined;
   const joueur = m.sim.personnes.find((q) => q.id === ID_JOUEUR);
-  const { jour, dans } = prochainPassage(m.jour);
+  const { jour, dans } = prochainPassage(m.jour, m.sim.familles?.village?.reputation);
   const c = saisonLe(la ? m.jour : jour);
   const achetes = la?.etal!.achetes ?? {};
   const faveur = faveurDe(m);

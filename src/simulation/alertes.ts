@@ -132,7 +132,7 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
     const cueillir = fruits || racines ? `ramasse ${paniers} paniers de ${fruits ? 'baies' : 'racines'}` : null;
     if (aSemer > 0) return `sème encore ${aSemer} m² ${facile.mots.de} d’ici ${jours(Math.max(1, vivres.delai))}${cueillir ? `, ou ${cueillir}` : ''}`;
     if (cueillir) return cueillir;
-    const { dans } = prochainPassage(m.jour);
+    const { dans } = prochainPassage(m.jour, m.sim.familles?.village?.reputation);
     return Number.isFinite(dans) && dans < 20 && m.sim.visiteurs ? `achète du pain au marchand, il passe dans ${jours(Math.max(1, dans))}` : 'dès le printemps, déterre des racines et sème des légumes';
   };
   // Ressemer : la première récolte ne suffit pas à passer l'hiver, et le jeu doit le dire à temps.
@@ -217,7 +217,7 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
   const roche = trouvaille(m);
   for (const x of alertesTerre(m)) dit(x.id, 'info', x.phrase, { ou: x.ou });
   if (roche) dit('roche', 'info', roche.phrase, { ou: roche.ou });
-  if (vit && m.sim.visiteurs && prochainPassage(m.jour).dans === 1) dit('marchand', 'info', 'Le marchand passe demain : prépare ce que tu veux vendre.');
+  if (vit && m.sim.visiteurs && prochainPassage(m.jour, m.sim.familles?.village?.reputation).dans === 1) dit('marchand', 'info', 'Le marchand passe demain : prépare ce que tu veux vendre.');
 
   // Les gens.
   const litPose = vit && m.etat.meubles.some((f) => MEUBLES[f.type]?.categorie === 'lit' && !estFait(m.etat, f.id));
