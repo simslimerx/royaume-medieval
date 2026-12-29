@@ -856,3 +856,13 @@ Dans une ville de 300 personnes, relire tous les meubles à chaque décision fig
 - **`parEtat(lecture)`** : une lecture de l'écran, gardée avec les derniers états. Ce qu'elle rend ne se modifie pas : `readonly`.
 - `vivresAssures` (`travaux.ts`) retient la réponse du PREMIER qui la demande dans la minute : ne pas l'appeler plus tôt ni pour quelqu'un de plus, l'ordre se verrait.
 - `tests/simulation/memoires.test.ts` compare, à toute heure et après chaque geste, l'état dont on se souvient et une copie que le jeu n'a jamais vue. Toute nouvelle mémoire doit y passer.
+
+## Triche (pour essayer)
+
+Tout tient dans `simulation.triche` (`triche-etat.ts`), facultatif. **Absent** : on n'y a jamais touché, rien ne se calcule, et la partie est la même qu'avant. Présent sans `allumee` : on a triché dans ce pays, c'est éteint ; le souvenir reste et se dit dans le Menu. Aucun rang n'est bloqué.
+
+- `reglerTriche(etat, { allumee, vite, ouvriers, sansBesoins, gensSansBesoins })` ; `undefined` retire un réglage. Les autres commandes refusent tant qu'elle n'est pas allumée.
+- `donnerRessource(etat, ressource | 'pieces', q)` : dans les réserves qui en veulent, la plus proche de lui d'abord, le reste en tas à ses pieds. Compté au bilan `depart`. `donnerCeQuiManque(etat, chantierId)` : tout ce que `devisChantier` dit manquant.
+- **Plus vite** (`vite` : 5, 10, 20) : l'ouvrage et les durées (charger, poser…). La marche est plafonnée à ×3 (`MARCHE_TRICHE`). Un travail garde au moins une minute de jeu par étape.
+- **Sans besoins** : faim, soif, sommeil, froid et fatigue restent à zéro, la santé pleine ; il ne s'arrête plus, n'entame pas les vivres et n'en emporte pas. Les bêtes : ni foin, ni grain, ni maladie. Les alertes de faim, de froid et de soif se taisent quand plus personne n'a de besoins. L'humeur (`moral`) suit son cours.
+- `toutRemplir(etat)` : une fois, lui, ses gens et ses bêtes.

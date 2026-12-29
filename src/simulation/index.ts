@@ -68,6 +68,8 @@ export type { DevisOuvrage, DevisTrace } from './chantiers';
 export { type Alternative, choisirAlternative, solConseille } from './alternatives';
 export { appuisDuChantier } from './postes';
 export { depotsDuChantier } from './tas';
+export { DON_MAX, donnerCeQuiManque, donnerRessource, reglerTriche, toutRemplir } from './triche';
+export { ALLURES_TRICHE, type EtatTriche } from './triche-etat';
 export { estUneBache, retirerLeSac } from './taches';
 export { type ActionOuvrage, actionDe, avecUn, direOuvrage, faitOuvrage, verbeOuvrage } from './libelles';
 export { type Geste, GESTES_REPLI, ROLES_CHANTIER, type RoleChantier } from './donnees/postes';

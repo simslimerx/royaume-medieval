@@ -30,6 +30,8 @@ import { accorderFours, tenirFours } from './fours';
 import { accorderSoif } from './soif';
 import { tenirElevage } from './elevage';
 import { vieillirSentiers } from './sentiers';
+import { comblerLesBetes } from './triche';
+import { betesSansBesoins } from './triche-etat';
 import { HEURE_SENTIERS } from './donnees/sentiers';
 
 /** Le temps qui passe. */
@@ -92,6 +94,7 @@ function unPas(m: Monde): void {
   vieillirPistes(m);
   regarnir(m);
   oublierHorsSaison(m);
+  if (betesSansBesoins(m.sim)) comblerLesBetes(m);
   soigner(m);
   passerNature(m);
   if (m.sim.fours) tenirFours(m);

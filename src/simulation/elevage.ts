@@ -1,3 +1,4 @@
+import { betesSansBesoins } from './triche-etat';
 import { JOURS_ANNEE, SAISONS, type Saison } from '../carte/contrat';
 import { solEn } from '../carte/lecture';
 import { type IdRessource, RESSOURCES } from '../donnees/ressources';
@@ -212,9 +213,9 @@ function tenirEnclos(m: Monde, recu: Enclos): void {
   const laitieres = e.troupes.reduce((n, t) => n + (ELEVAGE[t.espece].parJour?.ressource === 'lait' ? t.adultes * Math.max(...Object.values(ELEVAGE[t.espece].parJour!.quantite)) : 0), 0);
   const glands = m.climat.saison === GLANDEE && solEn(carteDe(m.etat)!, Math.floor(e.x), Math.floor(e.y)) === 'foret';
   const troupes = e.troupes.map((t0): Troupe => {
-    const repas = glands && t0.espece === 'cochon' ? { part: 1, picore: true, pature } : nourrir(m, t0, ou, pature, partage);
+    const repas = betesSansBesoins(m.sim) ? { part: 1, picore: true, pature } : glands && t0.espece === 'cochon' ? { part: 1, picore: true, pature } : nourrir(m, t0, ou, pature, partage);
     pature = repas.pature;
-    let t = vivre(m, t0, repas, deLEtable(t0) ? froidDuBetail : froid);
+    let t = vivre(m, t0, repas, betesSansBesoins(m.sim) ? 0 : deLEtable(t0) ? froidDuBetail : froid);
     t = grandir(m, t);
     const don = ELEVAGE[t.espece].parJour;
     if (don) {

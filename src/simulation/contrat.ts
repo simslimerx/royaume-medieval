@@ -1,3 +1,4 @@
+import type { EtatTriche } from './triche-etat';
 import type { IdFinition } from '../donnees/finitions';
 import type { Metal } from '../donnees/legendes';
 import type { IdMetier } from '../donnees/metiers';
@@ -814,6 +815,8 @@ export interface Simulation {
     /** Objets de prestige forgés, par identifiant de `PRESTIGE`. */
     readonly objets: Readonly<Record<string, number>>;
   };
+  /** La triche, pour essayer (`triche-etat.ts`). Absente : on n'y a jamais touché dans ce pays. */
+  triche?: EtatTriche;
   /** RÉGLAGE (`activerAttelage`). Présent : l'âne et la charrette travaillent. */
   attelage?: Attelage;
   /** La caravane du départ, et ce qu'on en a pris. Absente : ce pays n'en a pas reçu. */

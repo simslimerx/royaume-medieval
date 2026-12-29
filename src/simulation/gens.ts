@@ -38,6 +38,7 @@ import { attendLettre, remiseEnCours, visiter } from './visites';
 import { HALTE_ORDRE, SEUILS_ORDRE } from './donnees/vocations';
 import { MARCHE, TRAVAUX } from './donnees/travaux';
 import { placeDuTas, porteUnSac } from './tas';
+import { comble, elanDe, foulee, sansBesoins } from './triche-etat';
 import { type Grille, aUnePorte, caseLibre, coince, coutEn, coutSurPlace, ecartAuMur, grilleDe, placeLibre, porteFranchie, porteProche, surGlaceFondue, voieLibre } from './grille';
 import { LENTEUR_ENJAMBER, depasse, enjamberDroit } from './enjamber';
 import { debuter, etapeOrdre, ordreActif, prochainTravail, transmettre } from './ordres';
@@ -146,6 +147,7 @@ const saGrille = (m: Monde, p: Pick<Personne, 'etage'>): Grille => (p.etage === 
 const borner = (v: number): number => Math.max(0, Math.min(1, v));
 /** Ce que la minute passée a changé pour le corps. */
 function subir(m: Monde, p: Personne): Personne {
+  if (sansBesoins(m.sim, p)) return comble(p);
   const { genre, etape } = p.activite;
   const dort = genre === 'dormir' && etape === 'faire';
   // Au fond de la mine, on n'est ni dans une maison ni dans une demeure, même s'il y en a une au-dessus.
@@ -388,7 +390,7 @@ function decider(m: Monde, p: Personne): Activite | null {
   const eau = m.sim.soif ? allerBoire(m, p, envoye) : null;
   if (eau) return eau;
   if (dormirIci) return coucher(m, p);
-  const chez = rentrerATemps(m, p);
+  const chez = sansBesoins(m.sim, p) ? null : rentrerATemps(m, p);
   if (chez) return chez;
   if (versSonFeu && genre !== 'se_chauffer' && (tard || froid >= SEUILS.froidPasse)) return versSonFeu;
   if (genre === 'se_chauffer') return froid < SEUILS.froidPasse || !quantite(stockDe(m, p.activite.de)?.contenu ?? {}, 'bois') ? OISIF : null;
@@ -435,7 +437,7 @@ export function marcher(m: Monde, p: Personne): Personne {
   const dessous = p.etage !== undefined;
   const neige = dessous ? 0 : m.climat.neige;
   // Parti en cours de minute, il n'a que ce qu'il en restait.
-  let reste = allure(p) * DT * (1 - (p.entame ?? 0));
+  let reste = allure(p) * foulee(m.sim, p) * DT * (1 - (p.entame ?? 0));
   let ici = { x: p.x, y: p.y };
   let n = 0;
   let metres = p.metres ?? 0;
@@ -469,7 +471,7 @@ export function marcher(m: Monde, p: Personne): Personne {
 export function avancee(etat: EtatJeu, m: Pick<Monde, 'climat'>, p: Personne): { ou: Vec; reste: readonly Vec[]; metres: number } {
   const minute = etat.horloge.heure * 60;
   // Elle attend devant une porte : elle ne glisse pas.
-  let reste = (p.file ?? 0) > 0 || p.perche || (p.id === ID_JOUEUR && remiseEnCours(etat.simulation?.personnes ?? [])) ? 0 : allure(p) * DT * Math.max(0, minute - Math.floor(minute + 1e-6) - (p.entame ?? 0));
+  let reste = (p.file ?? 0) > 0 || p.perche || (p.id === ID_JOUEUR && remiseEnCours(etat.simulation?.personnes ?? [])) ? 0 : allure(p) * foulee(etat.simulation, p) * DT * Math.max(0, minute - Math.floor(minute + 1e-6) - (p.entame ?? 0));
   let ou: Vec = { x: p.x, y: p.y };
   let metres = 0;
   const g = p.chemin.length ? grilleDe(etat, undefined, p.etage) : null;
@@ -732,7 +734,7 @@ function travailler(m: Monde, p: Personne): Personne {
     return r.ou === 'impossible' ? renoncer(m, p, t.cle, r.motif) : { ...r.p, activite: { ...a, etape: r.ou === 'la' ? 'faire' : 'aller' } };
   }
   if (t.cle[0] === 'w') {
-    const q = arroser(m, p, t.cle.slice(2), t, habilete(p, t) * vigueur(p), (x, but) => rejoindre(m, x, but));
+    const q = arroser(m, p, t.cle.slice(2), t, elanDe(m.sim, p) * habilete(p, t) * vigueur(p), (x, but) => rejoindre(m, x, but));
     return q === 'impossible' ? renoncer(m, p, t.cle) : (q ?? { ...p, activite: OISIF, chemin: [] });
   }
   if (estCruche(t.cle)) {
@@ -793,7 +795,7 @@ function travailler(m: Monde, p: Personne): Personne {
   else if (sorte) userOutil(m, sorte, DT * (t.genre === 'creuser' || t.genre === 'tailler' ? USURE_ROCHE : 1));
   const avant = m.sim.personnes.find((q) => q.id === p.id);
   const ouvre = p.mene?.avec === 'araire' ? m.sim.parcelles.find((x) => x.id === t.cle.slice(2)) : undefined;
-  const fini = ouvrer(m, t, h * vigueur(p) * efficacite * DT * (1 + atoutsDe(m.sim, p.id).ouvrage) * (p.contrat?.plainte ? CONTRAT.ouvrage : 1) * (la?.rendement ?? 1) * (p.mene ? rendementAraire(m, p) : 1) * (m.sim.metiersNouveaux ? aideDuMetier(m, p, t) : 1), (connu ? h : SANS_METIER.qualite) * (sorte === 'fortune' ? 0.8 : 1));
+  const fini = ouvrer(m, t, elanDe(m.sim, p) * h * vigueur(p) * efficacite * DT * (1 + atoutsDe(m.sim, p.id).ouvrage) * (p.contrat?.plainte ? CONTRAT.ouvrage : 1) * (la?.rendement ?? 1) * (p.mene ? rendementAraire(m, p) : 1) * (m.sim.metiersNouveaux ? aideDuMetier(m, p, t) : 1), (connu ? h : SANS_METIER.qualite) * (sorte === 'fortune' ? 0.8 : 1));
   // Ce que l'araire a ouvert compte pour la récolte.
   const champ = ouvre && m.sim.parcelles.find((x) => x.id === ouvre.id);
   if (champ) remplacer(m.sim.parcelles, { ...champ, araire: Math.min(1, (champ.araire ?? 0) + Math.max(0, (fini ? t.heures : champ.fait) - ouvre.fait) / t.heures) });
@@ -1018,6 +1020,11 @@ function vaquer(m: Monde, p: Personne): Personne {
   return a.reste! > DT ? { ...p, activite: { ...a, reste: a.reste! - DT } } : { ...p, activite: OISIF };
 }
 
+/** Triche : charger, décharger, poser, remplir une cruche… ce qui dure un temps donné passe autant de fois plus vite que l'ouvrage. */
+function presser(m: Monde, p: Personne): Personne {
+  const [{ genre, reste }, n] = [p.activite, elanDe(m.sim, p)];
+  return n > 1 && reste !== undefined && reste > DT && (genre === 'travailler' || genre === 'porter' || genre === 'conduire') ? { ...p, activite: { ...p.activite, reste: Math.max(DT, reste - DT * (n - 1)) } } : p;
+}
 /** Une minute de la vie de la i-ème personne. Rend faux si elle a quitté le pays. */
 export function vivre(m: Monde, i: number): boolean {
   // On lui remet une lettre : il s'arrête, le temps de la prendre, puis reprend ce qu'il faisait.
@@ -1044,6 +1051,7 @@ export function vivre(m: Monde, i: number): boolean {
   const depuis = m.sim.personnes[i]!;
   // Tant que ce morceau du jeu n'est pas là, ni faim, ni sommeil, ni froid.
   let p = m.sim.seulement ? m.sim.personnes[i]! : subir(m, m.sim.personnes[i]!);
+  if (m.sim.triche) p = presser(m, p);
   p = transmettre(m, p);
   // Besoins vitaux, puis ordre direct ; ensuite seulement, dans `chercher` : ordres permanents, babillard, tâches désignées, vocation.
   // Les bêtes : il finit de monter ou de descendre, et de livrer ce que porte la charrette, avant de songer à lui.

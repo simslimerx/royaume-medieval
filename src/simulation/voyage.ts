@@ -1,3 +1,4 @@
+import { sansBesoins } from './triche-etat';
 import type { EtatJeu } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import type { Contenu, Ordre, Personne, Stock } from './contrat';
@@ -126,7 +127,7 @@ export function vivresDeRoute(m: Monde, p: Personne, s: Stock): Contenu {
 /** La réserve où passer avant une longue route vers `but` : tout près, avec de quoi emporter. Null : il part comme il est. */
 export function vivresAuDepart(m: Monde, p: Personne, but: Vec): Stock | null {
   const l = ecart(p, but);
-  if (l < ROUTE.long || p.statut === 'libre' || p.etage !== undefined || p.echelle) return null;
+  if (l < ROUTE.long || p.statut === 'libre' || sansBesoins(m.sim, p) || p.etage !== undefined || p.echelle) return null;
   const q: Personne = { ...p, activite: { genre: 'oisif', etape: 'faire' }, voyage: { x: but.x, y: but.y, depuis: 0 } };
   let mieux: Stock | null = null;
   let d = Math.max(ROUTE.pres, l * ROUTE.detour);

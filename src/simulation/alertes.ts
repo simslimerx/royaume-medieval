@@ -1,3 +1,4 @@
+import { sansBesoins } from './triche-etat';
 import { JOURS_ANNEE } from '../carte/contrat';
 import { MEUBLES } from '../donnees/meubles';
 import { contoursMonde } from '../modele';
@@ -303,5 +304,8 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
   if (m.sim.montagne?.filons) res.push(...alertesEtages(m));
   if (m.sim.fours) res.push(...alertesFours(m));
   if (m.sim.elevage) res.push(...alertesElevage(m));
-  return res.sort((a, b) => rang[a.niveau] - rang[b.niveau]);
+  return (nulBesoin(m) ? res.filter((a) => !DES_BESOINS.test(a.id)) : res).sort((a, b) => rang[a.niveau] - rang[b.niveau]);
 });
+/** Triche : plus personne ici n'a faim, soif, sommeil ni froid. Rien de ce qui les annonce n'a donc à se dire. */
+const nulBesoin = (m: NonNullable<ReturnType<typeof lire>>): boolean => !!m.sim.triche?.allumee && m.sim.personnes.every((p) => p.statut === 'libre' || sansBesoins(m.sim, p));
+const DES_BESOINS = /^(nourriture|ressemer|cuire|repit|feu|toit|bois|provisions|soif|eau|lit|faim|froid|sommeil|sante|loin)(_|:|$)/;
