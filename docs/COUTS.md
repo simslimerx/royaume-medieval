@@ -31,10 +31,10 @@ En jours de salaire d’un paysan, s’il ne dépensait rien d’autre :
 | Bijou à l’émeraude | 420 | 42 jours |
 | Bijou au diamant | 670 | environ 2 mois |
 
-## Les 69 ressources
+## Les 79 ressources
 La valeur est celle d’**une** unité : une bûche, un sac, une planche…
 
-### Ressources primaires (37)
+### Ressources primaires (47)
 
 Ces valeurs sont choisies à la main : elles représentent le travail de récolte. L’étoile * marque les exceptions, calculées elles aussi par une recette : ce qui sort d’une moisson, et ce que donnent des bêtes à nourrir.
 
@@ -50,6 +50,8 @@ Ces valeurs sont choisies à la main : elles représentent le travail de récolt
 | Légumes (panier) | Plaine | 1 | 3 |
 | Œufs (œuf) | Plaine | 2 | 0,4 |
 | Fourrage (botte) | Plaine | 2 | 1 |
+| Minerai de fer (morceau) | Montagne | 2 | 1,5 |
+| Charbon de bois (panier) | Forêt | 2 | 1,5 |
 | Charbon (panier) | Montagne | 2 | 3 |
 | Sel (sac) | Rive et côte | 2 | 3 |
 | Lait (seau) | Plaine | 2 | 3,2 * |
@@ -64,6 +66,9 @@ Ces valeurs sont choisies à la main : elles représentent le travail de récolt
 | Sable (seau) | Rive et côte | 3 | 1 |
 | Riz (sac) | Terrain humide | 3 | 5 |
 | Fourrures (fourrure) | Forêt | 3 | 12 |
+| Minerai de plomb (morceau) | Montagne | 4 | 2 |
+| Minerai de cuivre (morceau) | Montagne | 4 | 2,5 |
+| Minerai d’étain (morceau) | Montagne | 4 | 2,5 |
 | Plumes (sac) | Plaine | 4 | 5,8 * |
 | Plomb (barre) | Montagne | 4 | 10 |
 | Cuivre (barre) | Montagne | 4 | 12 |
@@ -71,11 +76,16 @@ Ces valeurs sont choisies à la main : elles représentent le travail de récolt
 | Grès (bloc) | Montagne | 5 | 3 |
 | Calcaire (bloc) | Montagne | 5 | 3 |
 | Ardoise (pile) | Montagne | 5 | 4 |
+| Minerai d’argent (morceau) | Montagne | 6 | 5 |
 | Marbre (bloc) | Montagne | 6 | 25 |
 | Argent (barre) | Montagne | 6 | 45 |
+| Minerai d’or (morceau) | Montagne | 7 | 9 |
+| Lapis-lazuli brut (morceau) | Montagne | 7 | 15 |
+| Émeraude brute (morceau) | Montagne | 7 | 15 |
 | Lapis-lazuli (pierre) | Montagne | 7 | 90 |
 | Or (pépite) | Montagne | 7 | 120 |
 | Émeraude (gemme) | Montagne | 7 | 180 |
+| Diamant brut (morceau) | Montagne | 8 | 15 |
 | Diamant (gemme) | Montagne | 8 | 350 |
 
 ### Ressources importées (1)
@@ -493,7 +503,7 @@ Voici le prix pour un coffre. Un meuble plus grand en demande plus : un lit à c
 - Un meuble amélioré compte pour **0,75** quand un meuble neuf compte pour 1 : pour faire monter sa maison, une famille doit donc aussi acheter du neuf.
 - Un meuble d’occasion se revend **50 %** de son prix.
 - Les améliorations commencent au niveau 2. Ensuite, chaque niveau apporte une finition nouvelle, jusqu’au niveau 9.
-- Les objets du niveau 1 ne s’améliorent pas, ni ceux-ci : tapis, plante en pot, casier de rangement, rangée de casiers, râtelier à barres, râtelier à foin, rouet, égouttoir à fromage, moule à chandelles, meule à bras, peau de bête, enclume, soufflet de forge, métier à tisser, vase de fleurs, garde-feu de fer, casier de pierre, rangée de casiers de pierre, cuve à bière, trophée de chasse, ramure de cerf, hure de sanglier, peau de loup, peau d’ours, cage à oiseau, chaudron de cuivre, mortier de bronze, pichets d’étain, instrument de musique, casier de marbre, rangée de casiers de marbre, écrin à gemmes, armure d’apparat, buste lauré. Les meubles du niveau 9 ont déjà la plus belle finition.
+- Les objets du niveau 1 ne s’améliorent pas, ni ceux-ci : tapis, plante en pot, casier de rangement, rangée de casiers, râtelier à barres, râtelier à foin, rouet, égouttoir à fromage, moule à chandelles, meule à bras, peau de bête, enclume, soufflet de forge, métier à tisser, vase de fleurs, garde-feu de fer, casier de pierre, rangée de casiers de pierre, cuve à bière, trophée de chasse, ramure de cerf, hure de sanglier, peau de loup, peau d’ours, cage à oiseau, chaudron de cuivre, mortier de bronze, pichets d’étain, instrument de musique, tapisserie, casier de marbre, rangée de casiers de marbre, écrin à gemmes, armure d’apparat, buste lauré. Les meubles du niveau 9 ont déjà la plus belle finition.
 - Les meubles de pierre et de métal reçoivent des accessoires à la place : voir « Garnitures ».
 
 ## Garnitures
@@ -797,6 +807,7 @@ Le travail est compté au nom de l’artisan qui en fait la plus grande part. To
 | Instrument de musique | 5 | 4 planches, 1 coupon de tissu, 1 sac de plumes, 1 pain de cire, 7 jours de menuisier | 154 |
 | Coutellerie d’acier | 5 | 4 barres d’acier, 4 planches, 1 pain de cire, 4 jours de forgeron | 168 |
 | Miroir sur pied | 5 | 3 plaques de verre, 2 barres d’étain, 6 planches, 2 barres de cuivre, 5 jours de menuisier | 185 |
+| Tapisserie | 6 | 10 pelotes de fil, 2 pots de teinture, 6 jours de tapissier | 194 |
 | Métier à tapisser | 6 | 14 planches, 12 toisons de laine, 6 pots de teinture, 13,5 jours de tapissier | 423 |
 | Miroir d’argent | 6 | 4 barres d’argent, 1 plaque de verre, 8 planches, 1 pain de cire, 6 jours d’orfèvre | 452 |
 | Casier de marbre | 7 | 5 dalles de marbre poli, 2 blocs de pierre taillée, 1 sac de chaux, 4 jours de marbrier | 233 |
@@ -972,6 +983,7 @@ Les objets marqués « le mètre » se tracent au doigt : leur coût est celui d
 | Petite serre | 5 | 9 plaques de verre, 16 planches, 10 blocs de pierre, 3 poignées de clous, 4 lots de graines et plants, 6 jours de charpentier | 271 |
 | Statue | 5 | 10 blocs de pierre taillée, 1 sac de chaux, 25 jours de tailleur de pierre | 559 |
 | Kiosque | 5 | 40 planches, 10 poignées de clous, 10 blocs de pierre taillée, 20 piles de tuiles, 20 jours de charpentier | 653 |
+| Banc de polisseur | 6 | 6 blocs de pierre taillée, 8 planches, 2 barres de fer, 3 jours de tailleur de pierre | 125 |
 | Plaque commémorative | 6 | 6 barres de bronze, 1 bloc de pierre taillée, 6 jours de fondeur | 242 |
 | Horloge publique | 6 | 20 blocs de pierre taillée, 8 barres de fer, 6 barres de bronze, 2 plaques de verre, 1 barre d’argent, 25 jours de forgeron | 828 |
 | Grande serre | 7 | 34 plaques de verre, 18 barres de fer, 5 barres de plomb, 15 blocs de pierre taillée, 10 lots de graines et plants, 20 jours de forgeron | 1 034 |

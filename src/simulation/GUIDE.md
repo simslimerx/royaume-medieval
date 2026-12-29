@@ -676,6 +676,19 @@ Rien à allumer : `effets.ts` lit le champ `effets` de chaque fiche. Un meuble a
 - **Avec `activerCultures`** : chaudron (10 % de rations en plus), mortier (moitié moins d'aromates), évier et coutellerie (temps de cuisine −10 % et −15 %), nef de table et cheminée (`cuisineDuJour(etat).prestige`, +10 et +3 points).
 - **Pas encore** : `support` (le guéridon porte un objet) : c'est au modèle.
 
+### Le rôle de chaque meuble (`roles.ts`)
+
+**ÉTEINT par défaut.** `activerRoles(etat)`, à l'ouverture de tout pays, neuf ou ancien (`morceaux.ts`). `simulation.roles` absent : la partie est la même au bit près. Nombres : `donnees/roles.ts`. Un pays ancien a dix jours de répit (`REPIT_ROLES`) pour les trois choses moins bonnes qu'avant : la paillasse, le sel du saloir, le foin sous la pluie.
+
+- **Ce qui est posé** : `posesDe(etat)`, une lecture gardée tant que les meubles ne changent pas. Seulement ce qui est bâti, hors des maisons louées à une famille.
+- **Où chaque rôle s'accroche** : `gens.ts` (sommeil, réveil, table, bain, manteau, étude), `maladies.ts` (bain), `cuisine.ts` (`aiderEnCuisine` : une personne de plus par plan de travail à côté du feu ; `boisSec`), `rangement.ts` (sel, foin mouillé), `travaux.ts` et `fours.ts` (`matiereTriee`), `prets.ts` (`piecesALAbri`, `saisissable`), `estime.ts` et `embauche.ts` (beaux meubles), `lignee.ts` (étude des enfants, noces à table). La veillée et le reste : `tenirRoles`, une fois par heure.
+- **Manger à table** : `passerATable` garde le repas à sa place et n'y ajoute que le siège (`Activite.siege`), pour le dessin et l'entrain. Personne ne fait de détour de plus de 6 m, ni n'attend une place.
+- **Le bain** (`se_laver`) vient de lui-même, le soir, au plus tous les six jours. Sans eau à 40 m, il ne se prend pas ; sans feu, il est froid : moitié moins d'entrain, et jamais en hiver.
+- **La saisie** : un prêteur prend d'abord la bourse, sauf ce que gardent les cachettes ; puis la garantie ; puis, pour un prêt demandé depuis l'allumage, des marchandises. Jamais de vivres, d'outils, de bois, ni ce qui est dans un coffre.
+- **Lire** : `lireManteau`, `lireTresor` ; les phrases du panneau « i » : `direRole` (`src/jeu/interface/meubler/lecture.ts`), écrites d'après les nombres.
+- **Ateliers de plus** (`fours.ts`) : clous à l'enclume (près d'un foyer), marbre poli au banc de polisseur, tissu avec du fil, tapisserie. Une recette à `meuble` rend un meuble en réserve (`rangerNeuf`), pas une ressource. Aucun ne se lance sans un ordre.
+- **Sel** : `selsDe(etat)`, les gisements du rivage. `glaner` + `sel` : trois sacs par gisement, qui reviennent en cinq jours. `croutesDeSel` : le dessin.
+
 **Conseil de rangement** (`reserveConseillee`) : d'abord ce qui est fait pour garder (catégorie `reserve`, ou objet du dehors), puis les rangements et plans de travail. Jamais un ornement ni une table : sans vraie réserve pour cela, il ne conseille rien.
 
 **Halte du marchand** : il cherche sa place jusqu'à 30 m. S'il n'y en a pas pour la charrette, il n'étale que sa toile : `g.halteReduite` au lieu de `g.halte`, même repère, sans charrette ni âne.
@@ -780,7 +793,7 @@ Même réglage, `activerCultures`. À ne pas confondre avec `ranges` (`mobilier.
 - **Tout ranger**, d'un toucher : `ordonner(etat, ID_JOUEUR, { genre: 'ranger' })`. Il vide les tas l'un après l'autre, le plus proche d'abord. À mettre sur l'alerte `tout_ranger` (`info`, avec `ou`), qui paraît quand il est seul et que des vivres s'abîment par terre, et sur la page Réserves.
 - **De lui-même** : quand le personnage du joueur n'a plus RIEN d'autre à faire (`rangerAuRepos`, `ramassage.ts`, dernier choix de `prochainTravail`), il range ce qui traîne, sans qu'aucune quantité soit réglée : les vivres d'abord, puis ce qui craint la pluie, puis le reste, au plus près, à 250 m au plus, et jamais ce qui est promis (`partLibre`), ni le tas où mangent des bêtes (`tasDesBetes`). Il fait une tournée, comme un transporteur. Réglage `simulation.rangeSeul` : `false` l'éteint, absent l'allume ; commande `reglerRangementAuto(etat, actif)`, la case à cocher de « Ce que je fais ». Avant ses autres travaux, il ne rentre que les œufs (et les vivres quand les cultures sont éteintes) : `rangeEnPassant`, `travaux.ts`.
 - **Fumoir et séchoir touchés** : `fournee(etat, objetId)` : `nom` (« Fumer », « Pendre les herbes »), `possible` ou `raison`, `lot`, `heures`, `avancement`. Puis `ordonner(etat, qui, { genre: 'conserver', objetId })`.
-- `tableRangement()` : quoi se range où, contenance et durée, cultures comprises. `MEUBLES_A_AJOUTER` : ce qui manque au catalogue (panier et tonneau, qui se posent mais ne gardent rien).
+- `tableRangement()` : quoi se range où, contenance et durée, cultures comprises. `MEUBLES_A_AJOUTER` : ce qui manquerait au catalogue (vide aujourd'hui). Le tonneau vaut un saloir pour la viande et le poisson, avec du sel ; le panier se pose aussi dehors.
 
 **Moteur et dessin.** `plein` (0..1, par huitièmes) et `principale` (la denrée à montrer), dans `reserveDe`. Les réserves du dehors savent déjà le dessiner ; il reste à le faire pour les meubles d'intérieur (sacs, jarre, caisse, huche, saloir, garde-manger, casier, maie, cellier, armoire).
 

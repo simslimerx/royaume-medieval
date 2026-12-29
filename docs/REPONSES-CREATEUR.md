@@ -595,3 +595,33 @@ Dépôts de bois massif, de pierre et de marbre, casiers de pierre et de marbre,
 
 - Quand on démolit un mur bâti, le jeu dit comme pour une maison ou un meuble : « Mur démoli dans six heures de jeu : d'ici là, Annuler ne coûte rien. Ensuite, la moitié de ses matériaux te revient. » Un mur seulement tracé s'enlève sans un mot.
 - Pendant qu'on agrandit une maison, il pleut dans la partie neuve et pas dans l'ancienne ; sous l'orage, on s'abrite dans l'ancienne.
+
+### Un rôle pour chaque meuble (décision du créateur : « toutes les idées »)
+
+Choix faits en construisant, à confirmer. Tout est modeste, rien n'est obligatoire, et le « i » de chaque meuble dit son rôle et ses nombres.
+
+- **Lits** : on récupère 7 % moins vite sur une paillasse, comme avant dans un lit de planches, puis de 4 à 16 % plus vite dans les plus beaux, qui donnent aussi un peu d'entrain au réveil.
+- **Table et sièges** : manger assis à table donne 1 à 2 % d’entrain par repas. Le siège doit toucher la table, et le tout être à moins de six mètres du feu. Une table de huit convives rend les noces plus gaies.
+- **Bain** : un le soir, tous les six jours, s'il y a de l'eau à moins de 40 mètres ; une demi-bûche s'il est chauffé. On résiste une fois et demie plus longtemps au froid avant d'attraper un rhume, pendant huit jours. Un seau ou une bassine font un peu moins.
+- **Bureau, pupitre** : on apprend un métier de 7 à 16 % plus vite ; un enfant qui a grandi près d'un bureau en sait un peu plus.
+- **Coffre** : ses étoffes et ses objets précieux ne peuvent pas être saisis.
+- **Dettes** : pour que le coffre et les cachettes servent, un prêteur qui n'est pas remboursé par la bourse et la garantie prend maintenant aussi des marchandises. Jamais de vivres, d'outils, de bois ni de graines ; et seulement pour un prêt demandé après cette mise à jour. Avant, ce reste était oublié.
+- **Cachettes** (pot, bourse, cassette, coffre-fort…) : chacune garde ses pièces à l'abri d'un prêteur, et elles s'additionnent.
+- **Tonneau** : bière, vin, viande et poisson salés. **Panier** : légumes, fruits, œufs, dedans ou dehors.
+- **Armoires, commode, cabinet** : étoffes, fil, laine, cuir, fourrures, cire, plumes, teinture. **Buffet, étagère** : vaisselle, pain, miel, bougies.
+- **Plan de travail** : un de plus près du feu, une personne de plus à la cuisine. Le plat est prêt plus tôt.
+- **Instruments** : une veillée par soir, 3 % d'entrain (5 % avec la harpe) pour qui dort dans la maison.
+- **Métier à tapisser** : dix pelotes de fil et deux pots de teinture font une tapisserie, à pendre, à vendre ou à offrir. Elle plaît à tout le monde.
+- **Beaux meubles** (niveau 5 et plus) : chaque sorte différente ajoute un peu d'estime chaque jour, jusqu'à dix sortes, et fait venir jusqu'à 10 % de journaliers en plus.
+- **Dehors** : le feu brûle 12 % de bois en moins près d'un bûcher garni. Sous la pluie, le foin et la paille à découvert se perdent trois fois plus vite, pas dans la meule. Tas de pierres et tas de sable : 10 % de temps en moins pour qui travaille à côté ; parc à minerai : 15 %.
+
+### Six ressources complétées
+
+- **Marbre poli** : deux blocs de marbre donnent quatre dalles au « Banc de polisseur » (dehors, niveau 17). Le marchand en vend toujours.
+- **Tissu** : quatre pelotes de fil donnent aussi quatre coupons, plus vite qu'avec la laine.
+- **Clous** : à l'enclume, près d'un foyer : deux barres de fer et du charbon donnent douze sacs, neuf sans forgeron.
+- **Fourrures** : deux font un manteau, que l'on donne à quelqu'un depuis sa fiche. Un cinquième de froid en moins dehors, pendant deux ans.
+- **Minerais, pierres brutes, charbon de bois** : ils paraissent maintenant au catalogue.
+- **Sel** : à ramasser sur certains rivages, trois sacs, qui reviennent en cinq jours. Tous les pays n'en ont pas ; le marchand en vend. Le saloir et le tonneau en prennent un sac pour cent jours et par quartier gardé. Sans sel, la viande s'y garde seulement comme dans un bon meuble.
+
+Dans une partie déjà commencée : rien n'est perdu ni déplacé. Pendant dix jours, la paillasse, le saloir sans sel et le foin sous la pluie restent comme avant ; tout ce qui est meilleur compte tout de suite.
