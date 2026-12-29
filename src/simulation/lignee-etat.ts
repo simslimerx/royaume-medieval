@@ -53,6 +53,8 @@ export interface EtatLignee {
   readonly nom?: string;
   readonly cours?: Readonly<Record<string, Cour>>;
   readonly promenade?: Promenade;
+  /** Au bout de la promenade, il ou elle rentre à pied, d'ici, reprendre sa journée. */
+  readonly rentre?: { readonly avec: string; readonly pas: number; readonly de: Vec };
   readonly noces?: { readonly avec: string; readonly pas: number; /** Reculées faute de vivres. */ readonly reculees?: true };
   /** Le jour des noces, passé : on danse encore ce soir-là. */
   readonly fete?: { readonly avec: string; readonly pas: number };
@@ -127,6 +129,7 @@ export function relireLignee(v: unknown): EtatLignee | undefined {
   return {
     ...(texte(v['nom']) && { nom: texte(v['nom'])! }), ...(cours && { cours }),
     ...(estObjet(p) && texte(p['avec']) && fini(p['depuis']) && fini(p['rejoint']) && fini(p['fin']) && points(p['points']).length > 0 && { promenade: { avec: texte(p['avec'])!, depuis: p['depuis'], rejoint: p['rejoint'], fin: p['fin'], points: points(p['points']) } }),
+    ...((r) => (estObjet(r) && texte(r['avec']) && fini(r['pas']) && point(r['de']) ? { rentre: { avec: texte(r['avec'])!, pas: r['pas'], de: { x: r['de'].x, y: r['de'].y } } } : {}))(v['rentre']),
     ...(estObjet(n) && texte(n['avec']) && fini(n['pas']) && { noces: { avec: texte(n['avec'])!, pas: n['pas'], ...(n['reculees'] === true && { reculees: true as const }) } }),
     ...(estObjet(f) && texte(f['avec']) && fini(f['pas']) && { fete: { avec: texte(f['avec'])!, pas: f['pas'] } }),
     ...(texte(v['conjoint']) && { conjoint: texte(v['conjoint'])! }), ...(fini(v['mariage']) && { mariage: v['mariage'] }),

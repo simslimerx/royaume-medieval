@@ -67,7 +67,7 @@ export function apparence(p: Personne, pas = 0, noces = false): Apparence {
     const sien = p.vie?.visage !== undefined;
     connues.set(cle, (a = {
       graine: p.vie?.visage ?? graineTexte(p.id), role, ...(p.statut === 'joueur' ? { joueur: true, sexe: p.vie?.sexe ?? 'homme', niveau: 1 } : sien && { sexe: sexeDe(p) }),
-      ...(age && (age !== 'adulte' || sien) && { age }), ...((age === 'enfant' || age === 'adolescent') && { civil: true, niveau: 2 }), ...(noces && { noces: true }),
+      ...(age && (age !== 'adulte' || sien) && { age }), ...((age === 'enfant' || age === 'adolescent') && { civil: true, niveau: 2 }), ...(noces && { noces: true, sexe: sexeDe(p), ...(p.statut !== 'joueur' && { civil: true, niveau: 3 }) }),
     }));
   }
   return a;

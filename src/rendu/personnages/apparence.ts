@@ -198,7 +198,11 @@ export function creerApparence(p: Personne): Apparence {
     manteau: teinte(melanger((costume && f.haut) || haut, varier(habit.choix(['#6f5a49', '#7d6a55', '#5f5f6a', '#77503a']), habit, 0.08), marques.has('livree') || n >= 6 ? 0.12 : 0.5)),
     coiffeHiver: 'capuchon',
   };
-  if (p.noces && femme) { a.haut = M.lin; a.tablier = null; a.pieces = []; if (!p.joueur) { a.coiffe = 'voile'; a.coiffeT = M.farine; } }
+  if (p.noces) {
+    // Les habits du jour : la robe claire et le voile, ou le pourpoint bleu à galon d'or (planche 5).
+    Object.assign(a, { haut: femme ? M.farine : teinte('#2d5490'), second: M.or, tablier: null, gilet: null, cape: null, capuche: null, fourrure: null, pieces: [], galon: M.or, objets: [], marques: new Set<Marque>(), souliers: M.cuirNoir });
+    if (!p.joueur) { a.coiffe = femme ? 'voile' : 'aucune'; a.coiffeT = M.farine; }
+  }
   if (p.joueur) {
     // Une coiffe par niveau de richesse, et toujours du rouge : le ruban, l'étoffe ou la plume, plus le foulard.
     const [coiffe, coiffeT, plumet] = COIFFES_JOUEUR[n - 1]!;

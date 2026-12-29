@@ -173,6 +173,7 @@ export function finirLaPromenade(m: Monde): void {
   const [c, moi] = [promis(m, p.avec), joueurDe(m)];
   oublier(m, 'promenade');
   const fin = p.points.at(-1)!;
+  if (c && !c.personne) ecrireLignee(m, { rentre: { avec: c.id, pas: p.fin, de: fin } });
   if (c && moi && Math.hypot(moi.x - fin.x, moi.y - fin.y) < 14) plaire(m, c, COUR.promenade, { promene: m.sim.pas });
 }
 export type Cadeau = { r: 'panier'; q: number } | { r: (typeof OFFRIR)[Gout]['ressource']; q: number };
@@ -602,6 +603,7 @@ function regarderLeDomaine(m: Monde): void {
 /** Une fois par heure (`temps.ts`), et seulement si `simulation.lignee` existe. */
 export function tenirLignee(m: Monde): void {
   const heure = Math.floor(m.heure);
+  if (ligneeDe(m).rentre && m.sim.pas - ligneeDe(m).rentre!.pas > 6 * 60) oublier(m, 'rentre');
   tenirLInvite(m);
   tenirLesNoces(m);
   const l = ligneeDe(m);

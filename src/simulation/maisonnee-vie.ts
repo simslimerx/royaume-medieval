@@ -12,7 +12,7 @@ import { paliers } from './dessin';
 import { ID_JOUEUR } from './donnees/depart';
 import { AGES_VIE, NOCES } from './donnees/lignee';
 import type { Famille, Membre } from './familles-etat';
-import { PAR_MINUTE, apparenceDuMembre, gensDUneMaisonnee, longueurDe, surLeTrajet } from './familles-vie';
+import { PAR_MINUTE, apparenceDuMembre, gensDUneMaisonnee, longueurDe, surLeTrajet, versSaJournee } from './familles-vie';
 import type { Gens } from './lecture';
 import type { Enfant, EtatLignee } from './lignee-etat';
 
@@ -120,24 +120,53 @@ export function gensDeLaMaisonnee(etat: EtatJeu, vus: readonly Gens[]): Gens[] {
   if (l.invite) res.push(...lInvite(etat, l.invite, nuit));
   return res;
 }
-/** En promenade avec toi, quelqu'un d'une famille ou l'invité quitte sa journée ordinaire : il t'attend, puis marche à ton côté. */
+/** En promenade avec toi, quelqu'un d'une famille ou l'invité quitte sa journée ordinaire : il t'attend, marche à ton côté, puis rentre à pied la reprendre. */
 export function enPromenade(etat: EtatJeu, g: readonly Gens[]): readonly Gens[] {
-  const p = etat.simulation!.lignee?.promenade;
-  if (!p || etat.simulation!.personnes.some((x) => x.id === p.avec)) return g;
+  const l = etat.simulation!.lignee;
+  const [p, r] = [l?.promenade, l?.rentre];
+  const avec = p?.avec ?? r?.avec;
+  if (avec === undefined || etat.simulation!.personnes.some((x) => x.id === avec)) return g;
   const pas = instant(etat);
-  if (pas >= p.fin) return g;
   return g.map((x) => {
-    if (x.id !== p.avec) return x;
-    const tout = longueurDe(p.points);
-    const d = Math.max(0, Math.min(tout, (pas - p.rejoint) * PAR_MINUTE));
-    const q = surLeTrajet(p.points, d);
-    const angle = q.angle ?? 0;
-    const e = 0.55 * Math.min(1, d);
-    const ou = { x: q.x - Math.sin(angle) * e, y: q.y + Math.cos(angle) * e };
-    const marche = d > 0 && d < tout;
-    const pose: PoseDessin = marche ? 'marcher' : d > 0 ? 'parler' : 'attendre';
-    const { maisonId: _m, abri: _a, meubleId: _l, ...reste } = x;
-    return { ...reste, ...ou, angle, lieu: 'dehors' as const, pose: marche ? ('marche' as const) : ('debout' as const), phrase: marche ? 'Se promène avec toi' : 'T’attend', dessin: { ...ou, angle, pose, phase: marche ? (d / (POSES.marcher.avance! * 1.25)) % 1 : phaseLente(pose, etat), nuit: x.dessin.nuit ?? 0 } };
+    if (x.id !== avec) return x;
+    if (p && pas < p.fin) {
+      const tout = longueurDe(p.points);
+      const d = Math.max(0, Math.min(tout, (pas - p.rejoint) * PAR_MINUTE));
+      const q = surLeTrajet(p.points, d);
+      // Au bout, il revient sur le trait : c'est de là qu'il rentrera.
+      const e = 0.55 * Math.min(1, d, tout - d);
+      // Aux tournants, on tourne en marchant : le côté ne change pas d'un coup.
+      const [avant, apres] = [surLeTrajet(p.points, d - 1), surLeTrajet(p.points, Math.min(tout, d + 1))];
+      const angle = Math.hypot(apres.x - avant.x, apres.y - avant.y) > 0.05 ? Math.atan2(apres.y - avant.y, apres.x - avant.x) : (q.angle ?? 0);
+      return enMarche(etat, x, { x: q.x - Math.sin(angle) * e, y: q.y + Math.cos(angle) * e }, angle, d > 0 && d < tout ? d : null, d > 0 && d < tout ? 'Se promène avec toi' : 'T’attend');
+    }
+    const [de, depuis] = p ? [p.points.at(-1)!, p.fin] : [r!.de, r!.pas];
+    const v = rentrer(etat, x, de, depuis);
+    const fait = (pas - depuis) * PAR_MINUTE;
+    if (!v || fait >= longueurDe(v)) return x;
+    const q = surLeTrajet(v, fait);
+    return enMarche(etat, x, q, q.angle ?? 0, fait, x.famille ? 'Rentre chez les siens' : 'Rentre chez toi');
   });
+}
+function enMarche(etat: EtatJeu, x: Gens, ou: Vec, angle: number, metres: number | null, phrase: string): Gens {
+  const pose: PoseDessin = metres !== null ? 'marcher' : 'attendre';
+  const { maisonId: _m, abri: _a, meubleId: _l, ...reste } = x;
+  return { ...reste, x: ou.x, y: ou.y, angle, lieu: 'dehors', pose: metres !== null ? 'marche' : 'debout', phrase, dessin: { x: ou.x, y: ou.y, angle, pose, phase: metres !== null ? (metres / (POSES.marcher.avance! * 1.25)) % 1 : phaseLente(pose, etat), nuit: x.dessin.nuit ?? 0 } };
+}
+const retours = new Map<string, readonly Vec[]>();
+/** Le chemin du retour : il vise l'endroit où sa journée l'aura mené quand il y sera. Trouvé une fois, il ne change plus. */
+function rentrer(etat: EtatJeu, x: Gens, de: Vec, depuis: number): readonly Vec[] | null {
+  const cle = `${etat.carte!.graine}/${x.id}/${depuis}`;
+  const vu = retours.get(cle);
+  if (vu) return vu;
+  const f = etat.simulation!.familles?.familles.find((y) => y.id === x.famille);
+  if (!f) return null;
+  const ecoule = instant(etat) - depuis;
+  let points: readonly Vec[] = [de, x];
+  // Plus il a de chemin, plus sa journée aura avancé : quelques essais suffisent à tomber juste.
+  for (let k = 0; k < 12; k++) points = versSaJournee(etat, f, f.membres.findIndex((y) => y.id === x.id), de, longueurDe(points) / PAR_MINUTE - ecoule).points;
+  if (retours.size > 50) retours.clear();
+  retours.set(cle, points);
+  return points;
 }
 export const graineDuMembre = (m: Membre): number => graineTexte(`${m.id}/${m.nom}`);

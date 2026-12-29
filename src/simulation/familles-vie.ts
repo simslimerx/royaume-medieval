@@ -439,6 +439,15 @@ export const gensDesFamilles = parEtat((etat: EtatJeu): readonly Gens[] => {
   // Un ouvrier qui attend la réponse travaille encore : lui seul se voit, parmi les gens du joueur.
   return l.flatMap((f) => (f.fondateur ? [] : f.membres).map((m, i) => unMembre(etat, t, hiver, nuit, f, m, i)));
 });
+/** Où sera ce membre dans tant de minutes, d'après sa journée ; et le chemin qui l'y mène d'ici sans traverser les murs. */
+export function versSaJournee(etat: EtatJeu, f: Famille, i: number, de: Vec, dans: number): { points: readonly Vec[]; la: Gens } {
+  const t = instantDe(etat);
+  const plus = Math.min(dans, MINUTES_JOUR - 1 - t.minute);
+  const la = unMembre(etat, { ...t, pas: t.pas + plus, minute: t.minute + plus, heure: (t.minute + plus) / 60 }, false, 0, f, f.membres[i]!, i);
+  const c = chezDe(etat, f);
+  // Rentré chez lui entre-temps : par la porte.
+  return { la, points: la.lieu === 'dedans' && c.seuil ? [...contourner(de, c.seuil[0], c.maison), c.seuil[1], la] : contourner(de, la, c.maison) };
+}
 /** Les enfants du joueur vivent leur journée par les mêmes formules : `maisonnee-vie.ts`. */
 export function gensDUneMaisonnee(etat: EtatJeu, f: Famille, visage: (m: Membre) => Apparence): Gens[] {
   const nuit = etat.horloge.heure >= 20 || etat.horloge.heure < 6 ? 1 : 0;

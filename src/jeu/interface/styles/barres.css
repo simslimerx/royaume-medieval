@@ -74,6 +74,8 @@
 /* Écran bas, téléphone couché : les messages se rangent à gauche du panneau de départ, sans se couvrir. */
 @media (orientation: landscape) and (max-height: 520px) {
   .annonces:has(~ .invite:not([hidden])) { right: calc(var(--cote, 74px) + 320px); }
+  /* La carte d'une famille ou d'une rencontre est à droite : ce que l'on dit se range à côté. */
+  .annonces:has(~ :is(.carte-famille, .carte-rencontre):not([hidden])) { right: calc(var(--cote, 74px) + 280px); }
 }
 @media (prefers-reduced-motion: reduce) { .bulle { transition: none; } }
 

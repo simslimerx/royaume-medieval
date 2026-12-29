@@ -224,7 +224,14 @@ describe('B3, avec quelqu’un d’une famille ou venu par lettre', () => {
     let [x, loin] = [r.etat, 0];
     for (let k = 0; k < 40; k++) { x = S.avancer(x, 1 / 60); const m = S.gens(x).find((y) => y.id === q)!; if (x.simulation!.lignee!.promenade) loin = Math.max(loin, Math.hypot(m.x - moi(x).x, m.y - moi(x).y)); }
     expect(loin).toBeLessThan(6);
-  });
+    // Puis elle rentre à pied : d'une demi-minute à l'autre, jamais plus que le pas de quelqu'un qui marche.
+    let [saut, avant] = [0, S.gens(r.etat).find((y) => y.id === q)!];
+    x = r.etat;
+    for (let k = 0; k < 2 * 60 * 5; k++) { x = S.avancer(x, 1 / 120); const m = S.gens(x).find((y) => y.id === q)!; saut = Math.max(saut, Math.hypot(m.x - avant.x, m.y - avant.y)); avant = m; }
+    expect(saut).toBeLessThan(0.8);
+    const seule = S.gens({ ...x, simulation: { ...x.simulation!, lignee: undefined as never } }).find((y) => y.id === q)!;
+    expect(Math.hypot(seule.x - avant.x, seule.y - avant.y)).toBeLessThan(0.01);
+  }, 60_000);
   it('par lettre : les noces retiennent l’invité, qui reste chez toi avec sa dot', () => {
     let e = maison();
     e = avecSim(e, { richesse: { ...e.simulation!.richesse!, rang: 2, niveau: 6 } });
