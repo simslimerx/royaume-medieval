@@ -14,6 +14,7 @@ import { creerSecours, ilYA, sansLesGens, veiller } from './secours';
 import { NOM_VILLAGE, creerVillage } from './essai/village';
 import { Partie, lireInstantane, nomDeCopie, surveillerStockage, unirPlans } from './magasin';
 import { mainsDeLaPage } from './mains';
+import { pageDepassee } from './perimee';
 import { chacunSonTour, disparus, partager } from './partage';
 import { peupler } from './morceaux';
 
@@ -309,8 +310,18 @@ export async function demarrer(racine: HTMLElement, montree: (app: Application |
     if (sortie && 'reprendre' in sortie) partie = null;
     return sortie;
   };
+  /** La question ne se pose qu'une fois par page. */
+  let prevenu = false;
   /** Ouvre un pays de la liste ; rend une phrase s'il ne s'ouvre pas. */
   const ouvrirPays = async (id: string, o: { neuve?: boolean; plans?: readonly PlanPersonnel[]; depuis?: EtatJeu; reprise?: boolean } = {}): Promise<Sortie | string> => {
+    if (pageDepassee() && !prevenu) {
+      prevenu = true;
+      const recharger = await demander(racine, 'Le jeu a été mis à jour', 'Cette page est restée sur l’ancienne version : elle retirerait de ton pays ce qu’elle ne connaît pas. Recharge-la d’abord.', [{ texte: 'Ouvrir quand même', valeur: '' }, { texte: 'Recharger', valeur: 'oui', principal: true }], { obligatoire: true });
+      if (recharger === 'oui') {
+        location.reload();
+        return 'La page se recharge.';
+      }
+    }
     const fiche = pays.lister().find((f) => f.id === id);
     /** Ce qui a pu être lu, au cas où la suite échoue. */
     let brut: EtatJeu | null = null;
