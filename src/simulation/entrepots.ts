@@ -125,22 +125,22 @@ const reglees = (m: Pick<Monde, 'etat' | 'sim'>): ReturnType<typeof regleesDe> =
 };
 type Parts = ReadonlyMap<string, ReadonlyMap<IdRessource, number>>;
 /** Le dernier partage de chaque entrepôt, et ce dont il venait : tant qu'aucun de SES meubles n'a changé, il vaut toujours. */
-const partages = new WeakMap<Entrepot, { l: LieuDeRangement; fours: unknown; stocks: readonly (Stock | undefined)[]; parts: Parts; liste: unknown; version: number }>();
+const partages = new WeakMap<Entrepot, { l: LieuDeRangement; fours: unknown; stocks: readonly (Stock | undefined)[]; /** Où ils sont dans la liste : le même objet au même rang, rien n'a changé. */ rangs: readonly number[]; parts: Parts; liste: unknown; version: number }>();
 function partager(m: Monde, l: LieuDeRangement, e: Entrepot): Parts {
   const fours = m.etat.simulation?.fours;
   const vu = partages.get(e);
   const v = version(m.sim.stocks);
   const pareil = !!vu && vu.l === l && vu.fours === fours;
   if (pareil && vu.liste === m.sim.stocks && vu.version === v) return vu.parts;
-  const stocks = l.meubles.map((k) => stockDe(m, k.id));
-  if (pareil && vu.stocks.every((s, i) => s === stocks[i])) {
+  if (pareil && vu.stocks.every((s, i) => s !== undefined && s === m.sim.stocks[vu.rangs[i]!])) {
     [vu.liste, vu.version] = [m.sim.stocks, v];
     return vu.parts;
   }
+  const stocks = l.meubles.map((k) => stockDe(m, k.id));
   const manques = gardes(e).map(([x, n]) => [x, n - enStock(m, l, x)] as const).filter(([, n]) => n > RIEN);
   const mis = repartir(manques.map(([, n]) => n), stocks.map((x, j) => (x ? Math.max(0, contenance(l.meubles[j]!) - total(x.contenu)) : 0)), (i, j) => !!stocks[j] && contenancePour(m.etat, stocks[j]!, manques[i]![0]) !== null);
   const parts = new Map(l.meubles.map((k, j) => [k.id, new Map(manques.flatMap(([x], i) => (mis[i]![j]! > RIEN ? [[x, mis[i]![j]!] as const] : [])))] as const));
-  partages.set(e, { l, fours, stocks, parts, liste: m.sim.stocks, version: v });
+  partages.set(e, { l, fours, stocks, rangs: stocks.map((s) => (s ? m.sim.stocks.indexOf(s) : -1)), parts, liste: m.sim.stocks, version: v });
   return parts;
 }
 /** Place de cette réserve que le rangement laisse à ce qui manque encore aux AUTRES quantités de son entrepôt : sans cela, le bûcher se remplit de bûches et les planches n'y entrent plus. */
@@ -188,18 +188,18 @@ export function meublePour(m: Monde, l: LieuDeRangement, r: IdRessource, p: Vec)
 // ───────────── Ce qui est en route ─────────────
 
 const alleesVues = memoire<Allees>();
-interface Allees { porteurs: readonly Personne[]; de: ReadonlyMap<string, readonly Personne[]>; ouvriers: readonly Personne[] }
+interface Allees { porteurs: readonly Personne[]; vers: ReadonlyMap<string, readonly Personne[]>; de: ReadonlyMap<string, readonly Personne[]>; ouvriers: readonly Personne[] }
 /** Qui porte, qui va prendre où (ou en a reçu l'ordre), et qui travaille : la liste des gens lue une seule fois par choix, et non pour chaque tas. Dans l'ordre de la liste. */
 export const allees = (m: Pick<Monde, 'sim'>): Allees => alleesVues([m.sim.personnes, version(m.sim.personnes)], () => {
-  const [porteurs, ouvriers, de] = [[] as Personne[], [] as Personne[], new Map<string, Personne[]>()];
-  const noter = (id: string | undefined, q: Personne): void => { if (id === undefined) return; const l = de.get(id); if (!l) de.set(id, [q]); else if (l.at(-1) !== q) l.push(q); };
+  const [porteurs, ouvriers, de, vers] = [[] as Personne[], [] as Personne[], new Map<string, Personne[]>(), new Map<string, Personne[]>()];
+  const noter = (ou: Map<string, Personne[]>, id: string | undefined, q: Personne): void => { if (id === undefined) return; const l = ou.get(id); if (!l) ou.set(id, [q]); else if (l.at(-1) !== q) l.push(q); };
   for (const q of m.sim.personnes) {
     const a = q.activite;
-    if (a.genre === 'porter') { porteurs.push(q); if (a.etape === 'aller') noter(a.de, q); }
+    if (a.genre === 'porter') { porteurs.push(q); noter(vers, a.vers, q); if (a.etape === 'aller') noter(de, a.de, q); }
     else if (a.genre === 'travailler') ouvriers.push(q);
-    for (const o of q.ordres) if (o.genre === 'porter') noter(o.de, q);
+    for (const o of q.ordres) if (o.genre === 'porter') noter(de, o.de, q);
   }
-  return { porteurs, de, ouvriers };
+  return { porteurs, vers, de, ouvriers };
 });
 
 /** Ce qu'il chargera encore de cette ressource, là où il va : ce qui tient dans ses bras, ou sur la bête qu'il prend. */

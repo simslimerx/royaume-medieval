@@ -32,9 +32,9 @@ import { type Travail, auTravail, estInaccessible, foyersUtiles, reservePour, tr
 export interface Promesse { parts: ReadonlyMap<IdRessource, number>; /** « Gardé pour le chantier : maison. » */ phrase?: string }
 const petit = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 /** Ce que des gens apportent déjà à cet ouvrage. */
-const enRouteVersOuvrage = (m: Monde, id: string, r: IdRessource): number => allees(m).porteurs.reduce((n, q) => {
+const enRouteVersOuvrage = (m: Monde, id: string, r: IdRessource): number => (allees(m).vers.get(id) ?? []).reduce((n, q) => {
   const a = q.activite;
-  return a.vers === id ? n + quantite(q.porte, r) + (a.etape === 'aller' && a.ressource === r ? chargeProbable(m, q, r) : 0) : n;
+  return n + quantite(q.porte, r) + (a.etape === 'aller' && a.ressource === r ? chargeProbable(m, q, r) : 0);
 }, 0);
 const promessesVues = memoire<ReadonlyMap<string, Promesse>>();
 /** Ce que chaque tas doit garder pour un ouvrage tout proche. Ne se calcule que lorsqu'un porteur choisit. */
