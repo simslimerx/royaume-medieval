@@ -270,6 +270,8 @@ describe('le trésor et le coffre', () => {
   const tissu = (e: EtatJeu): number => e.simulation!.bilan.vendu.tissu ?? 0;
   it('la cachette garde les pièces, et le reste de la dette se prend en marchandises, jamais en vivres', () => {
     const e = endette(true);
+    // La page le dit, pour ce prêt comme pour le prochain.
+    expect([prets(e).marchandises, prets(e).prets[0]!.marchandises]).toEqual([true, true]);
     const vivres = (x: EtatJeu): number => (x.simulation!.bilan.vendu.pain ?? 0) + (x.simulation!.bilan.vendu.ble ?? 0);
     const q = fin(e);
     // Les petits frais des jours passés (impôts) peuvent en prendre quelques-unes, pas le prêteur.
@@ -284,6 +286,7 @@ describe('le trésor et le coffre', () => {
     // Le village peut acheter du tissu entre-temps : c'est la phrase de la saisie qui dit ce qui a été pris.
     const e = endette(false);
     for (const x of [e, ok(S.activerRoles(e)).etat]) {
+      expect(prets(x).prets[0]!.marchandises).toBeUndefined();
       const dit = S.alertes(fin(x)).find((a) => /a pris/.test(a.phrase))!.phrase;
       expect(dit).toMatch(/armoire/i);
       expect(dit).not.toMatch(/tissu/);

@@ -143,8 +143,7 @@ try {
     await lecture.locator('#sommaire a').last().click();
     await lecture.waitForTimeout(900);
     verifier(await lecture.locator('article h2').last().isVisible() && await lecture.evaluate(() => scrollY > 300), `${nom} : un titre du sommaire fait défiler jusqu'à lui`);
-    const fichiers = await lecture.evaluate(async () => Promise.all([...document.querySelectorAll('article a[download]')].map(async (a) => (await fetch(a.href)).ok)));
-    if (nom === 'chapitres') verifier(fichiers.length === 1 && fichiers[0], 'le PDF des chapitres se télécharge');
+    verifier(!(await lecture.locator('article a[download]').count()), `${nom} : la page est la seule source, rien de périmé à télécharger`);
     await lecture.locator('.barre a').first().click();
     await lecture.waitForURL('**/index.html');
   }

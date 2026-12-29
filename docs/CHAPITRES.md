@@ -42,7 +42,6 @@ Versions : v2.020 à v2.032.
 - **Interface :** une seule barre à la fois ; en mode Regarder, on ne change rien aux constructions : on ouvre ou referme un toit, une porte, des volets, un portail.
 - **Plusieurs pays** gardés côte à côte, et l'**application installable** sur téléphone.
 - **Affichage :** le nouveau moteur, plus rapide, est en place.
-- **Reste à faire :** les finitions, une vérification indépendante avec la correction des défauts, la mise en ligne, puis l'accord du créateur.
 
 ## Chapitre 3 · L'économie de base
 
@@ -69,7 +68,7 @@ En jeu : les gens qui travaillent et les ouvriers engagés, le marchand ambulant
 
 Versions : v4.043 à v4.051.
 
-**État : en ligne (v4.049, 28 décembre), à valider par le créateur.**
+**État : terminé et validé (29 décembre).**
 
 *Le but : savoir où l'on en est, et avoir de quoi monter.*
 
@@ -135,7 +134,7 @@ Versions : aucune pour l’instant.
 
 *Le but : un village vivant et relié au monde.*
 
-- **Caravanes et villes voisines :** commandes, contrats, prix différents selon la ville ; bateaux si la carte a une côte.
+- **Villes voisines :** le commerce passe par le marchand ambulant ; commandes, contrats, prix différents selon la ville ; bateaux si la carte a une côte.
 - **Festivals :** foire de printemps, moissons, marché d'hiver, avec étals et fanions.
 - **Étages et caves** dans les maisons.
 - **Quartiers** résidentiels, commerçants et industriels.
@@ -179,12 +178,10 @@ Versions : aucune pour l’instant.
 | 1 | Construire une maison | Terminé et validé |
 | 2 | La carte | Terminé et validé |
 | 3 | L'économie de base | Terminé et validé |
-| 4 | La richesse, les rangs et la montagne | En ligne, à valider |
+| 4 | La richesse, les rangs et la montagne | Terminé et validé |
 | 5 | Les familles | En cours, à valider |
 | 6 | La vie du village | À venir |
 | 7 | Vers le trône | À venir |
 | 8 | Plus tard | À venir |
 
 Dans les chapitres 6 à 8, plusieurs points sont encore des propositions (noms des rangs, pouvoirs…) : ils seront décidés au début de chaque chapitre.
-
-[Télécharger ce résumé en PDF](Royaume-medieval-chapitres.pdf)

@@ -673,3 +673,14 @@ Quatre paliers, dans Meubler, Ranger, « Peaux ». Tous prennent peaux, cuir, fo
 - **Sel** : à ramasser sur certains rivages, trois sacs, qui reviennent en cinq jours. Tous les pays n'en ont pas ; le marchand en vend. Le saloir et le tonneau en prennent un sac pour cent jours et par quartier gardé. Sans sel, la viande s'y garde seulement comme dans un bon meuble.
 
 Dans une partie déjà commencée : rien n'est perdu ni déplacé. Pendant dix jours, la paillasse, le saloir sans sel et le foin sous la pluie restent comme avant ; tout ce qui est meilleur compte tout de suite.
+
+### Réponses du créateur (29 décembre)
+
+- **Prêteur mal remboursé** : la règle des marchandises est GARDÉE telle quelle. Dès le premier défaut, si la bourse et la garantie ne suffisent pas, il prend aussi des marchandises ; pour les nouveaux prêts seulement ; jamais de vivres, d'outils ni de bois ; ce que garde un coffre est à l'abri. La page Prêts et l'Aide le disent avant qu'on emprunte. (Remplace « le prêteur ne prend que la garantie », du 26 décembre.)
+- **« Fabriquer ce qui manque aux entrepôts »** : la case reste décochée d'avance pour le personnage du joueur. Les ouvriers, eux, fabriquent tout seuls.
+- **Le PDF des chapitres**, périmé : lien retiré, fichier supprimé. La page « Où en est le jeu » est la seule source.
+- **Chapitre 4** : validé.
+- **L'âne** : un transporteur ne le prend que si on le lui confie, comme la charrette. Confirmé.
+- **L'âge** : le personnage seul ne vieillit pas au-delà de 35 ans ; son âge repart quand il se marie ou adopte. Confirmé.
+- **La perche à peaux** reste au niveau 3.
+- **Une pièce enlevée puis rebâtie ailleurs** dans la même maison coûte bien moins cher qu'elle ne devrait : à corriger pendant la pause de solidité, pas avant.

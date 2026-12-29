@@ -8,9 +8,8 @@ import { convertir, echapper } from './markdown';
  * Pages de lecture de l'application, fabriquées à partir des textes du projet : le Markdown est la seule source.
  * Le fichier .html à la racine ne sert que d'adresse à Vite ; tout son contenu vient d'ici.
  */
-export const PAGES_TEXTE: Readonly<Record<string, { source: string; titre: string; joints?: readonly string[] }>> = {
-  // Les fichiers joints sont copiés à côté de la page, comme ils le sont à côté du texte.
-  'chapitres.html': { source: 'docs/CHAPITRES.md', titre: 'Où en est le jeu', joints: ['docs/Royaume-medieval-chapitres.pdf'] },
+export const PAGES_TEXTE: Readonly<Record<string, { source: string; titre: string }>> = {
+  'chapitres.html': { source: 'docs/CHAPITRES.md', titre: 'Où en est le jeu' },
 };
 
 const lire = (chemin: string): Buffer => readFileSync(new URL(`../${chemin}`, import.meta.url));
@@ -76,9 +75,6 @@ export function pagesTexte(): Plugin {
     transformIndexHtml: {
       order: 'pre',
       handler: (html, { filename }) => (basename(filename) in PAGES_TEXTE ? fabriquerPage(basename(filename)) : html),
-    },
-    generateBundle() {
-      for (const joint of Object.values(PAGES_TEXTE).flatMap((p) => p.joints ?? [])) this.emitFile({ type: 'asset', fileName: basename(joint), source: lire(joint) });
     },
   };
 }

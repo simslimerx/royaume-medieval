@@ -26,7 +26,7 @@ import { estNourriture, prendre } from './stocks';
 import { type ResultatTache, commander } from './taches';
 
 /**
- * Emprunter (chapitre 5, lot A9). Trois prêteurs ; un dixième par an, compté au jour ; des garanties choisies, et rien d'autre à perdre. Une chose en gage ne se vend pas, ne se
+ * Emprunter (chapitre 5, lot A9). Trois prêteurs ; un dixième par an, compté au jour ; des garanties choisies ; si elles ne suffisent pas, des marchandises. Une chose en gage ne se vend pas, ne se
  * démolit pas, et l'on ne bâtit pas sur une terre engagée (`toucheAuGage`). `simulation.prets` n'existe qu'à partir du premier emprunt : sans lui, rien ne tourne.
  */
 const etat = (m: Pick<Monde, 'sim'>): EtatPrets => m.sim.prets ?? SANS_PRET;
@@ -220,7 +220,7 @@ function saisir(m: Monde, p: Pret): void {
     if (prendreLeGage(m, x.g)) du -= x.valeur;
   }
   // La garantie n'y suffit pas : il se sert dans les marchandises, sauf au coffre. Seulement pour un prêt demandé depuis que cette règle existe.
-  if (du > 0 && m.sim.roles && p.fin - (PRET.jours + p.delais * PRET.delai.jours) * MINUTES_JOUR > m.sim.roles.depuis) du = prendreDesMarchandises(m, du, pris);
+  if (du > 0 && prendAussi(m, p)) du = prendreDesMarchandises(m, du, pris);
   const e = etat(m);
   const rendu = Math.max(0, Math.floor(-du));
   m.sim.pieces += rendu;
@@ -228,6 +228,8 @@ function saisir(m: Monde, p: Pret): void {
   const v = m.sim.familles?.village;
   if (v) m.sim.familles = { ...m.sim.familles!, village: { ...v, reputation: Math.max(0, v.reputation + REPUTATION_EVENEMENTS.dette), journal: [...v.journal, { pas: m.sim.pas, quoi: 'saisie' as const, reputation: REPUTATION_EVENEMENTS.dette }].slice(-12) } };
 }
+/** Ce prêt fut-il demandé depuis que le prêteur se sert aussi dans les marchandises ? */
+const prendAussi = (m: Pick<Monde, 'sim'>, p: Pret): boolean => !!m.sim.roles && p.fin - (PRET.jours + p.delais * PRET.delai.jours) * MINUTES_JOUR > m.sim.roles.depuis;
 /** Les marchandises les plus chères d'abord, par unités entières. Rend ce qui reste dû ; jamais de quoi vivre ni de quoi travailler. */
 function prendreDesMarchandises(m: Monde, du: number, pris: string[]): number {
   const l = m.sim.stocks.flatMap((s) => entrees(s.contenu).filter(([r]) => saisissable(m, s, r, estNourriture(r))).map(([r, q]) => ({ s, r, q: Math.floor(q + 1e-6), prix: coutRessource(r) }))).filter((x) => x.q >= 1 && x.prix > 0);
@@ -277,17 +279,17 @@ function prendreLeGage(m: Monde, g: Gage): boolean {
 // ───────────── L'écran ─────────────
 
 export interface VuePreteur { id: IdPreteur; nom: string; /** Ce qu'il peut encore prêter ; null : jusqu'à la valeur de la garantie. */ reste: number | null; lettre: number; raison?: string }
-export interface VuePret { id: string; nom: string; prete: number; du: number; jours: number; gages: readonly string[]; delai?: number; /** Ce qui manque dans la bourse. */ manque: number; attend?: number }
-export interface VuePrets { preteurs: readonly VuePreteur[]; gages: readonly VueGage[]; prets: readonly VuePret[]; dette: number; pieces: number }
+export interface VuePret { id: string; nom: string; prete: number; du: number; jours: number; gages: readonly string[]; delai?: number; /** Ce qui manque dans la bourse. */ manque: number; attend?: number; /** La garantie n'y suffit pas : il prendra aussi des marchandises. */ marchandises?: true }
+export interface VuePrets { preteurs: readonly VuePreteur[]; gages: readonly VueGage[]; prets: readonly VuePret[]; dette: number; pieces: number; /** Un prêt demandé maintenant : si la garantie n'y suffit pas, des marchandises aussi. */ marchandises?: true }
 export const lirePrets = parEtat((recu: EtatJeu): VuePrets | null => {
   const m = recu.simulation && !recu.simulation.seulement ? lire(recu) : null;
   if (!m) return null;
   const e = etat(m);
   return {
     preteurs: (Object.keys(PRETEURS) as IdPreteur[]).map((id) => { const raison = refusDuPreteur(m, id); const { max, nom } = PRETEURS[id]; return { id, nom, reste: Number.isFinite(max) ? Math.max(0, max - Math.ceil(duA(m, id))) : null, lettre: parLettre(m, id), ...(raison && { raison }) }; }),
-    gages: gagesPossibles(m).map((x) => x.vue), dette: Math.ceil(detteTotale(m.sim)), pieces: Math.floor(m.sim.pieces),
+    gages: gagesPossibles(m).map((x) => x.vue), dette: Math.ceil(detteTotale(m.sim)), pieces: Math.floor(m.sim.pieces), ...(m.sim.roles && { marchandises: true as const }),
     prets: [
-      ...e.liste.map((p): VuePret => { const du = Math.ceil(detteDe(p, m.sim.pas) - 1e-9); return { id: p.id, nom: PRETEURS[p.preteur].nom, prete: p.prete, du, jours: joursQuiRestent(m, p), gages: p.gages.map((g) => decrire(m, g)), manque: Math.max(0, du - Math.floor(m.sim.pieces)), ...(p.delais < PRET.delai.fois && { delai: prixDuDelai(p) }) }; }),
+      ...e.liste.map((p): VuePret => { const du = Math.ceil(detteDe(p, m.sim.pas) - 1e-9); return { id: p.id, nom: PRETEURS[p.preteur].nom, prete: p.prete, du, jours: joursQuiRestent(m, p), gages: p.gages.map((g) => decrire(m, g)), manque: Math.max(0, du - Math.floor(m.sim.pieces)), ...(p.delais < PRET.delai.fois && { delai: prixDuDelai(p) }), ...(prendAussi(m, p) && { marchandises: true as const }) }; }),
       ...e.demandes.map((d): VuePret => ({ id: d.id, nom: PRETEURS[d.preteur].nom, prete: d.somme, du: 0, jours: PRET.jours, gages: d.gages.map((g) => decrire(m, g)), manque: 0, attend: Math.max(1, Math.ceil((d.pas - m.sim.pas) / MINUTES_JOUR)) })),
     ],
   };

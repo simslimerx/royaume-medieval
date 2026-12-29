@@ -992,7 +992,7 @@ Fichiers : `familles-marche.ts` (prix, courses, marchand, commandes, ouvriers pr
 Fichiers : `prets-etat.ts` (types, relecture, `detteDe`), `prets.ts` (prêteurs, garanties, temps, lectures), réglages `donnees/prets.ts`. `sim.prets` n'existe qu'après un premier emprunt : sans lui, rien ne tourne.
 
 - **Lire** : `lirePrets(etat)`, `devisPret(etat, preteur, somme, cles)` à chaque changement. **Commander** : `emprunter`, `rendrePret`, `prolongerPret`.
-- **La dette** : somme + intérêts au jour + délais. À 18 h le dernier jour, on prend dans la bourse ; s'il n'y a pas assez, `saisir` prend la garantie la moins chère qui suffit et rend le trop en pièces.
+- **La dette** : somme + intérêts au jour + délais. À 18 h le dernier jour, on prend dans la bourse ; s'il n'y a pas assez, `saisir` prend la garantie la moins chère qui suffit et rend le trop en pièces. Si rien n'y suffit, des marchandises (`marchandises` dans `lirePrets` : pour un prêt demandé depuis l'allumage des rôles) ; la page Prêts le dit avant d'emprunter.
 - **Une chose en gage** ne se vend pas, ne se démolit pas, et l'on ne bâtit pas sur une terre engagée : `toucheAuGage(avant, apres)`, appelé par `Session.permis`. `vendreMeuble` refuse aussi.
 - **Le niveau** : `avoirDe` et `richesseDe` enlèvent la dette. Emprunter ne fait jamais monter.
 - **Dettes des familles** : `compte.dette`, dans `familles-marche.ts` (`chercherUnPret`, `rendreSaDette`). Au joueur bourgeois elle demande (`village.emprunt`, `repondreEmprunt`), sinon elle va au marchand. `effacerDette` vaut un cadeau.
