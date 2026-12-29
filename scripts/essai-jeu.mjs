@@ -6034,7 +6034,7 @@ async function prets(vue) {
   await pause();
   await o.autour(d.at, 9);
   await o.attendre(1500);
-  await lire(() => { const { session: s } = window.jeu; s.changerMode?.('construire'); s.prendre({ genre: 'exterieur', type: 'moulin_eau', modele: 0 }); });
+  await lire(() => { const { session: s } = window.jeu; s.changerOnglet('jardin'); s.ouvrir(null); s.prendre({ genre: 'exterieur', type: 'moulin_eau', modele: 0 }); });
   await o.attendre(600);
   await t.toucher(await o.m(d.at.x - 4, d.at.y - 3));
   await o.attendre(2500);

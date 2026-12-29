@@ -390,14 +390,14 @@ const roueDansLEau = (m: Monde, e: Pose, d: number): boolean => {
 export function versLEau(etat: EtatJeu, type: string, point: Vec, angle: number, peut: (p: Vec, angle: number) => boolean): { point: Vec; angle: number } | null {
   const d = ATELIERS[type as IdAtelier]?.roue;
   if (!d) return null;
-  const dans = (e: { x: number; y: number }, a: number): boolean => { const [c, s] = [Math.cos(a), Math.sin(a)]; return [[0, 0], [0.8, 0], [0.4, 0.8], [0.4, -0.8]].every(([x, y]) => estEau(etat, { x: e.x + (d + x!) * c - y! * s, y: e.y + (d + x!) * s + y! * c })); };
-  // Déjà bien mis : on n'y touche pas.
-  for (const r of [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4]) {
-    const n = r ? 12 : 1;
-    for (let q = 0; q < 24; q++) {
+  // La roue entière dans l'eau si c'est possible ; sur une rive tordue, son milieu suffit.
+  for (const points of [[[0, 0], [0.8, 0], [0.4, 0.8], [0.4, -0.8]], [[0.2, 0]]]) {
+    const dans = (e: { x: number; y: number }, a: number): boolean => { const [c, s] = [Math.cos(a), Math.sin(a)]; return points.every(([x, y]) => estEau(etat, { x: e.x + (d + x!) * c - y! * s, y: e.y + (d + x!) * s + y! * c })); };
+    // Du plus près du doigt au plus loin ; déjà bien mis, on n'y touche pas.
+    for (const r of [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4]) for (let q = 0; q < 24; q++) {
       // De l'angle voulu vers les autres, à gauche puis à droite.
       const a = angle + (q % 2 ? -1 : 1) * Math.ceil(q / 2) * (Math.PI / 12);
-      for (let k = 0; k < n; k++) { const p = { x: point.x + r * Math.cos((k * Math.PI) / 6), y: point.y + r * Math.sin((k * Math.PI) / 6) }; if (dans(p, a) && peut(p, a)) return { point: p, angle: a }; }
+      for (let k = 0; k < (r ? 12 : 1); k++) { const p = { x: point.x + r * Math.cos((k * Math.PI) / 6), y: point.y + r * Math.sin((k * Math.PI) / 6) }; if (dans(p, a) && peut(p, a)) return { point: p, angle: a }; }
     }
   }
   return null;

@@ -6,6 +6,9 @@ import { batiTout } from '../../src/jeu/banc/ferme';
 import { auDebutDe, auRang, unVillage, uneVille, village } from '../../src/jeu/banc/village';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
+import { constructible, estEau, sauvagesPres } from '../../src/modele/monde';
+import { telephone } from '../interface/outils';
+import type { ExterieurPose } from '../../src/jeu/contrat';
 import { avecSim, engager } from './ferme';
 
 /** La part du meunier, la planche de vente, l'atelier au travail, la roue qui cherche l'eau. Méthode : un vrai village, une heure après l'autre. */
@@ -99,6 +102,42 @@ describe('la roue du moulin cherche l’eau', () => {
     }
     expect(S.versLEau(e, 'moulin_eau', { x: at.x + 20, y: at.y }, 0, () => true)).toBeNull();
     expect(S.versLEau(e, 'moulin_vent', at, 0, () => true)).toBeNull();
+  });
+  it('au doigt : posé près d’un canal ou d’une vraie rivière, le moulin y met sa roue ; ses murs restent au sec', () => {
+    const { e, o } = domaine();
+    const roue = (m: ExterieurPose): { x: number; y: number } => ({ x: m.x + 2.4 * Math.cos(m.angle), y: m.y + 2.4 * Math.sin(m.angle) });
+    const poserAuDoigt = (q: EtatJeu, p: { x: number; y: number }): ExterieurPose | undefined => {
+      const t = telephone(q);
+      t.s.changerOnglet('jardin');
+      t.s.ouvrir(null);
+      t.s.camera.recadrer({ x0: p.x - 8, y0: p.y - 8, x1: p.x + 8, y1: p.y + 8 }, { marge: 0, anime: false });
+      t.s.prendre({ genre: 'exterieur', type: 'moulin_eau', modele: 0 });
+      t.s.toucher(t.s.camera.versEcran(p), { double: false });
+      return t.s.partie.etat.exterieurs.find((x) => x.type === 'moulin_eau');
+    };
+    const nue = { ...e, exterieurs: [] };
+    const at = { x: o.x + 14, y: o.y + 30 };
+    const coupe = (q: EtatJeu, p: { x: number; y: number }): EtatJeu => ({ ...q, carte: { ...q.carte!, sauvages: [...q.carte!.sauvages, ...sauvagesPres(q, { x0: p.x - 14, y0: p.y - 14, x1: p.x + 14, y1: p.y + 14 }).map((x) => ({ id: x.id }))] } });
+    const canaux = Array.from({ length: 20 }, (_, i) => ({ x: at.x + (i % 2), y: at.y - 5 + Math.floor(i / 2), depuis: 0 }));
+    const canal = coupe({ ...nue, simulation: { ...e.simulation!, terrassement: { canaux, fosses: [], remblais: [], projets: [], deblais: 0 } as never } }, at);
+    const m = poserAuDoigt(canal, { x: at.x - 5, y: at.y })!;
+    expect(m).toBeDefined();
+    expect(canaux.some((c) => c.x === Math.floor(roue(m).x) && c.y === Math.floor(roue(m).y))).toBe(true);
+    // Une vraie rive du pays, toute la terre ferme autour étant au joueur.
+    const carte = M.carteDe(nue)!;
+    const lignes = Array.from({ length: carte.cote }, (_, y) => { const l: number[] = []; for (let x = 0; x < carte.cote; x++) { const la = constructible(carte, x, y); if (la !== (l.length % 2 === 1)) l.push(x); } if (l.length % 2) l.push(carte.cote); return l; });
+    const chezLui: EtatJeu = { ...nue, carte: { ...nue.carte!, possede: { ...nue.carte!.possede, lignes } } };
+    let [essais, poses] = [0, 0];
+    for (let y = 12; y < carte.cote - 12 && essais < 8; y += 9) for (let x = 12; x < carte.cote - 12 && essais < 8; x++) {
+      if (!estEau(carte, x, y) || !constructible(carte, x - 1, y) || !constructible(carte, x - 6, y)) continue;
+      essais++;
+      const r = poserAuDoigt(coupe(chezLui, { x, y }), { x: x - 3.5, y: y + 0.5 });
+      if (r && estEau(carte, roue(r).x, roue(r).y)) poses++;
+      break;
+    }
+    console.info(`moulin posé au doigt au bord de l’eau : ${poses} rives sur ${essais}`);
+    expect(essais).toBeGreaterThan(2);
+    expect(poses / essais).toBeGreaterThan(0.6);
   });
 });
 

@@ -1,4 +1,5 @@
 import { demeureSous } from '../mine';
+import { refuserCreux } from '../creux';
 import { meublerDemeure, versLEau } from '../lectures';
 import { ficheExterieur } from '../../../donnees/exterieur';
 import { MEUBLES } from '../../../donnees/meubles';
@@ -74,7 +75,7 @@ function essai(s: Session, base: EtatJeu, m: Posable, p: Vec): Essai | null {
       if (ou === 'halle' && f?.categorie === 'arbre') return { r: { ok: false, raison: 'Un arbre ne pousse pas sous un toit.' }, fantomes };
       if (ou === 'dedans') return { r: { ok: false, raison: f?.categorie === 'arbre' ? 'Un arbre se plante dehors, pas dans une maison.' : 'Cet objet se pose dehors, pas dans une maison.' }, fantomes };
       // La roue du moulin se tourne toute seule vers l'eau, si elle est à portée.
-      const eau = versLEau(base, m.type, p, angle, (point, a) => poserExterieur(base, { type: m.type, modele: m.modele, point, angle: a }).ok);
+      const eau = versLEau(base, m.type, p, angle, (point, a) => refuserCreux(base, poserExterieur(base, { type: m.type, modele: m.modele, point, angle: a })).ok);
       const r = poserExterieur(base, { type: m.type, modele: m.modele, point: eau?.point ?? p, angle: eau?.angle ?? angle });
       return { r: m.type === 'moulin_eau' && r.ok ? { ...r, avis: eau ? ROUE.oui : ROUE.non } : r, fantomes };
     }

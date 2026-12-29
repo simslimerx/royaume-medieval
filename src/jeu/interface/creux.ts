@@ -1,4 +1,4 @@
-import { type Case, type ResultatDetaille, casesPinceauSol, contourCible, contourMaison } from '../../modele';
+import { type Case, type ResultatDetaille, casesPinceauSol, contourCible, contourMaison, partieAuSec } from '../../modele';
 import type { Vec } from '../../rendu/contrat';
 import type { EtatJeu } from '../contrat';
 import { creuseSous, eauxCreusees, ponterCanal, terrassementActif, terrassements } from './lectures';
@@ -12,7 +12,7 @@ export function surCreuse(avant: EtatJeu, apres: EtatJeu): { raison: string; zon
   if (!e.canaux.length && !e.fosses.length) return null;
   const contours = [
     ...(avant.maisons === apres.maisons ? [] : apres.maisons.filter((m) => !avant.maisons.includes(m)).flatMap((m) => contourMaison(m))),
-    ...(avant.exterieurs === apres.exterieurs ? [] : apres.exterieurs.filter((x) => !avant.exterieurs.includes(x)).map((x) => contourCible(apres, { genre: 'exterieur', exterieurId: x.id })?.points ?? [])),
+    ...(avant.exterieurs === apres.exterieurs ? [] : apres.exterieurs.filter((x) => !avant.exterieurs.includes(x)).map((x) => partieAuSec(x) ?? contourCible(apres, { genre: 'exterieur', exterieurId: x.id })?.points ?? [])),
   ];
   const zone = contours.find((k) => creuseSous(apres, k).length);
   return zone ? { raison: INTERDIT, zone: [...zone] } : null;
