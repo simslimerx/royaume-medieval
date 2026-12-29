@@ -35,7 +35,7 @@ export const RANGEMENT: Readonly<Partial<Record<IdRessource, FicheRangement>>> =
   vin: { durees: { dehors: 24, abri: AN, meuble: 8 * AN, frais: 8 * AN }, meubles: ['tonneau', 'casier_vin', 'garde_manger', 'cave_voutee', 'cellier'] },
   paille: { durees: { dehors: 50, abri: 4 * AN, meuble: 4 * AN, frais: 4 * AN }, meubles: ['meule_foin', 'caisse'] },
   fourrage: { durees: { dehors: 50, abri: 2 * AN, meuble: 4 * AN, frais: 4 * AN }, meubles: ['meule_foin'] },
-  tissu: { durees: { dehors: 24, abri: 4 * AN, meuble: 8 * AN, frais: 8 * AN }, meubles: ['coffre', 'armoire', 'commode', 'armoire_etoffes', 'armoire_marquetee'] },
+  tissu: { durees: { dehors: 24, abri: 4 * AN, meuble: 8 * AN, frais: 8 * AN }, meubles: ['perche_peaux', 'coffre', 'armoire_peaux', 'armoire', 'commode', 'armoire_etoffes', 'armoire_marquetee', 'armoire_apparat'] },
 };
 /** Au sel, dans la fumée, pendus : certains meubles gardent bien plus longtemps. Le saloir et le tonneau demandent du sel (`SEL`, `roles.ts`). */
 export const SALE: Readonly<Record<string, Readonly<Partial<Record<IdRessource, number>>>>> = {
@@ -44,6 +44,8 @@ export const SALE: Readonly<Record<string, Readonly<Partial<Record<IdRessource, 
   fumoir: { viande: AN, poisson_fume: 2 * AN },
   crochets_cheminee: { viande: 30, poisson_fume: 2 * AN },
   sechoir_herbes: { legumes: 2 * AN },
+  armoire_etoffes: { tissu: 12 * AN },
+  armoire_apparat: { tissu: 16 * AN },
 };
 /**
  * Fumer et sécher : une fournée, c'est tant d'unités au plus, tant d'heures et tant de bois. On prend le frais (ou les herbes) dans les tas et les
@@ -59,7 +61,7 @@ export const TENUE: Readonly<Partial<Record<IdCulture, number>>> = { raves: 1.25
 /** Meubles où tout est au frais. */
 export const AU_FRAIS: readonly string[] = ['cellier', 'cave_voutee', 'depot_pierre', 'depot_marbre'];
 /** Rangements sans toit : mieux que par terre, moins bien qu'un vrai meuble. */
-export const A_DECOUVERT: readonly string[] = ['aire_depot', 'panier'];
+export const A_DECOUVERT: readonly string[] = ['aire_depot', 'panier', 'perche_peaux'];
 /** Dans quel lieu garde ce rangement, d'après sa sorte. */
 export const lieuDuType = (type: string): 'frais' | 'abri' | 'meuble' => (AU_FRAIS.includes(type) ? 'frais' : A_DECOUVERT.includes(type) ? 'abri' : 'meuble');
 /** On marche deux fois plus loin pour une case choisie pour cette chose ; une case libre passe après un rangement fait pour elle. Multiplie la distance. */

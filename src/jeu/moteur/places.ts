@@ -596,4 +596,10 @@ export const FAMILLES: Readonly<Record<string, Famille>> = {
   'e|banc_polisseur|1': {places: [[-1.44, -0.78, 1.39, 0.8]], habitudes: [[0, 1, 1]]},
   'm|tapisserie|0': {places: [[-0.98, -0.43, 0.98, 0.43]], habitudes: [[0, 1, 1]]},
   'm|tapisserie|1': {places: [[-0.98, -0.43, 0.98, 0.43]], habitudes: [[0, 1, 1]]},
+  'm|perche_peaux|0': {places: [[-1.05, -0.6, 1.05, 0.6]], habitudes: [[0, 1, 1]]},
+  'm|perche_peaux|1': {places: [[-1.05, -0.6, 1.05, 0.6]], habitudes: [[0, 1, 1]]},
+  'm|armoire_peaux|0': {places: [[-1.05, -0.6, 1.05, 0.6]], habitudes: [[0, 1, 1]]},
+  'm|armoire_peaux|1': {places: [[-1.05, -0.6, 1.05, 0.6]], habitudes: [[0, 1, 1]]},
+  'm|armoire_apparat|0': {places: [[-1.05, -0.6, 1.05, 0.6]], habitudes: [[1, 1, 1]]},
+  'm|armoire_apparat|1': {places: [[-1.05, -0.6, 1.05, 0.6]], habitudes: [[1, 1, 1]]},
 };

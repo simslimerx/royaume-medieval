@@ -789,7 +789,13 @@ function acheverEtape(m: Monde, c: Chantier, b: Besoin): void {
     const type = c.type!;
     const changer_ = <T extends { id: string; type: string }>(l: readonly T[]): T[] => l.map((o) => (o.id === c.id ? { ...o, type } : o));
     m.etat = x.genre === 'meuble' ? { ...m.etat, meubles: changer_(m.etat.meubles) } : { ...m.etat, exterieurs: changer_(m.etat.exterieurs) };
-    m.sim.faits = m.sim.faits!.map((f) => (f.id === c.id ? { ...f, type, qualite } : f));
+    m.sim.faits = m.sim.faits!.map((f) => {
+      if (f.id !== c.id) return f;
+      // Sa finition d'avant ne reste que si elle est plus belle que celle du nouveau palier.
+      const { finition, ...reste } = f;
+      const garde = finition && MEUBLES[type] && FINITIONS[finition].niveau <= FINITIONS[finitionNeuve(type)].niveau ? undefined : finition;
+      return { ...reste, type, qualite, ...(garde && { finition: garde }) };
+    });
   } else if (c.genre === 'amelioration') {
     m.sim.faits = m.sim.faits!.map((f) => (f.id === c.id ? { ...f, finition: c.vers! } : f));
   } else if (c.etape === 'ouvrage' && x.genre === 'meuble' && portable(x.o.type)) {

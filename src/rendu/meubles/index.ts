@@ -43,6 +43,7 @@ import { chaiseHautDossier, siegeRembourre, trone } from './sieges-nobles';
 import { tableBanquet, tableRiche, tableRonde } from './tables-nobles';
 import { tableCiree, treteaux } from './tables-ouvrages';
 import { tapis } from './tapis';
+import { armoireApparat, armoirePeaux, perchePeaux } from './peaux';
 import { baquet, tonneau } from './tonnellerie';
 import { panier } from './vannerie';
 
@@ -148,6 +149,9 @@ const DESSINS: Record<IdMeuble, Dessinateur> = {
   coffre_grain: coffreGrain,
   cellier,
   armoire_etoffes: armoireEtoffes,
+  perche_peaux: perchePeaux,
+  armoire_peaux: armoirePeaux,
+  armoire_apparat: armoireApparat,
   sechoir_herbes: sechoirHerbes,
   crochets_cheminee: crochetsCheminee,
   cave_voutee: caveVoutee,

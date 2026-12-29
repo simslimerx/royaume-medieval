@@ -241,7 +241,7 @@ describe('meubles', () => {
     const or = tresors.map((f) => (f.capacite && 'or' in f.capacite ? f.capacite.or : 0));
     or.forEach((n, i) => expect(n, tresors[i]!.id).toBeGreaterThan(i ? or[i - 1]! : 0));
     const reserves = listerMeubles().filter((f) => f.categorie === 'reserve');
-    expect(reserves).toHaveLength(14);
+    expect(reserves).toHaveLength(17);
     // Les rangements des minéraux et le râtelier de l'étable gardent pour de bon, mais ne s'améliorent pas : rangés parmi les décors, comme l'enclume.
     const mineraux = listerMeubles().filter((f) => ['ratelier_barres', 'ratelier_foin', 'ecrin_gemmes'].includes(f.id));
     expect(mineraux.map((f) => f.categorie)).toEqual(['decor', 'decor', 'decor']);

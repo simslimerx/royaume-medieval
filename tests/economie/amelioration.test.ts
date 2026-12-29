@@ -33,10 +33,10 @@ const choix = fiches.filter(ameliorable).flatMap((ancien) =>
 const suivants = choix.filter((c) => c.nouveau.niveau === c.ancien.niveau + 1);
 
 describe('améliorer ou acheter', () => {
-  it('se présente dans les dix familles complètes, à chaque niveau qui apporte une finition, et dans les réserves jusqu’au niveau 7', () => {
+  it('se présente dans les dix familles complètes, à chaque niveau qui apporte une finition, et dans les réserves jusqu’au niveau 8', () => {
     const familles = [...new Set(fiches.map((f) => f.categorie))].filter((c) => c !== 'decor');
     expect(familles).toHaveLength(11);
-    for (const c of familles) expect([...new Set(suivants.filter((s) => s.ancien.categorie === c).map((s) => s.nouveau.niveau))].sort(), c).toEqual(niveauxAvecFinition.filter((n) => n > 2 && (c !== 'reserve' || n <= 7)));
+    for (const c of familles) expect([...new Set(suivants.filter((s) => s.ancien.categorie === c).map((s) => s.nouveau.niveau))].sort(), c).toEqual(niveauxAvecFinition.filter((n) => n > 2 && (c !== 'reserve' || n <= 8)));
   });
 
   it('améliorer coûte toujours moins cher qu’acheter le neuf, même en rattrapant plusieurs niveaux d’un coup', () => {
@@ -135,7 +135,7 @@ describe('les garnitures', () => {
 
   it('un meuble sans finition visible n’a aucune amélioration chiffrée', () => {
     const sans = fiches.filter((f) => f.finitionVisible === false);
-    expect(sans.filter((f) => f.categorie !== 'decor').map((f) => f.id).sort()).toEqual(['billot', 'jarre', 'pot_cache', 'sacs_grain', 'sechoir_herbes']);
+    expect(sans.filter((f) => f.categorie !== 'decor').map((f) => f.id).sort()).toEqual(['billot', 'jarre', 'perche_peaux', 'pot_cache', 'sacs_grain', 'sechoir_herbes']);
     for (const f of sans) for (const vers of ordre.slice(1)) expect(() => coutAmelioration(f.id, 'brut', vers), f.id).toThrow('ne s’améliore pas');
   });
 });

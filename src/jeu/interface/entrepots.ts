@@ -49,7 +49,7 @@ export function lignesAmelioration(etat: EtatJeu, objetId: string): LigneFiche[]
     ];
   }
   const prix = (Object.entries(v.materiaux) as [IdRessource, number][]).map(([r, q]) => quantiteEnClair(r, q)).join(', ');
-  return [{ id: 'ameliorer', nom: `Améliorer : ${nom}`, bouton: 'Améliorer', detail: v.raison ?? `${v.par} par case. Il faut ${prix}. Rien n’en sort.`, sorte: v.raison ? 'refusee' : 'proposee', ordre: (e) => ameliorerDepot(e, objetId), dit: () => 'C’est noté : on l’améliore sur place, sans rien en sortir.' }];
+  return [{ id: 'ameliorer', nom: `Améliorer : ${nom}`, bouton: 'Améliorer', detail: v.raison ?? `${lireCases(etat, objetId) ? `${v.par} par case` : `${v.par} en tout`}. Il faut ${prix}. Rien n’en sort.`, sorte: v.raison ? 'refusee' : 'proposee', ordre: (e) => ameliorerDepot(e, objetId), dit: () => 'C’est noté : on l’améliore sur place, sans rien en sortir.' }];
 }
 /** « Quantités à garder », dans le petit menu d'Agir. Vide : on ne range rien là. */
 export function lignesQuantites(v: VueEntrepot | undefined): LigneFiche[] {

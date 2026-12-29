@@ -686,6 +686,7 @@ Rien à allumer : `effets.ts` lit le champ `effets` de chaque fiche. Un meuble a
 - **Le bain** (`se_laver`) vient de lui-même, le soir, au plus tous les six jours. Sans eau à 40 m, il ne se prend pas ; sans feu, il est froid : moitié moins d'entrain, et jamais en hiver.
 - **La saisie** : un prêteur prend d'abord la bourse, sauf ce que gardent les cachettes ; puis la garantie ; puis, pour un prêt demandé depuis l'allumage, des marchandises. Jamais de vivres, d'outils, de bois, ni ce qui est dans un coffre.
 - **Lire** : `lireManteau`, `lireTresor` ; les phrases du panneau « i » : `direRole` (`src/jeu/interface/meubler/lecture.ts`), écrites d'après les nombres.
+- **Peaux et étoffes** : quatre paliers sans cases (`perche_peaux` à `armoire_apparat`) passent aussi par `PALIERS` (`donnees/cases.ts`) et `ameliorerDepot`. Un palier change le type et garde le contenu ; la finition d'avant ne reste que si elle est plus belle.
 - **Ateliers de plus** (`fours.ts`) : clous à l'enclume (près d'un foyer), marbre poli au banc de polisseur, tissu avec du fil, tapisserie. Une recette à `meuble` rend un meuble en réserve (`rangerNeuf`), pas une ressource. Aucun ne se lance sans un ordre.
 - **Sel** : `selsDe(etat)`, les gisements du rivage. `glaner` + `sel` : trois sacs par gisement, qui reviennent en cinq jours. `croutesDeSel` : le dessin.
 
