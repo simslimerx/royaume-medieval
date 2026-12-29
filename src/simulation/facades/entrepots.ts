@@ -2,6 +2,6 @@
 export { type FicheEntrepot, type LigneEntrepot, type VueEntrepot, garderAujourdhui, lieuDuStockId, limiterEntrepot, prioriteEntrepot, reglerEntrepot } from '../entrepots';
 export type { Entrepot, LieuEntrepot, RegleEntrepot } from '../entrepots-etat';
 export type { Case } from '../cases';
-export { type VueCases, reglerCase } from '../depots';
-export { lireCases, lireCasesDuLieu, lireChoixDeCase } from '../lectures';
+export { type VueAmelioration, type VueCases, ameliorerDepot, annulerAmelioration, reglerCase } from '../depots';
+export { lireAmelioration, lireCases, lireCasesDuLieu, lireChoixDeCase } from '../lectures';
 export { ENTREPOTS } from '../donnees/entrepots';

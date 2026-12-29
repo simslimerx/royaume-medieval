@@ -56,7 +56,7 @@ describe('le verbe suit la nature de l’ouvrage', () => {
       Peindre: 'portrait',
       Monter: 'etal meule_foin meule_charbon meule_briques',
       Aménager: 'route_terre route_gravier route_pavee tas_pierres tas_sable parc_minerai aire_depot',
-      Bâtir: 'foyer atre_pierre four_pain four_double fourneau_brique cuisiniere_pierre cheminee_tournebroche grande_cheminee cheminee_calcaire cuisine_marbre cave_voutee cloture_piquets muret_pierre palissade cloture_tressee grille_fer fontaine kiosque horloge_publique petite_serre grande_serre fumoir hutte_branches bucher bas_fourneau four_fondeur appentis_charbon poulailler grenier_pilotis rucher_planches',
+      Bâtir: 'foyer atre_pierre four_pain four_double fourneau_brique cuisiniere_pierre cheminee_tournebroche grande_cheminee cheminee_calcaire cuisine_marbre cave_voutee cloture_piquets muret_pierre palissade cloture_tressee grille_fer fontaine kiosque horloge_publique petite_serre grande_serre fumoir hutte_branches bucher aire_couverte bas_fourneau four_fondeur appentis_charbon poulailler grenier_pilotis rucher_planches',
       Fabriquer:
         'paillasse lit_bois coffre etagere table_bois chaise bougie lanterne tapis tonneau banc baquet lit_planches lit_sculpte panier armoire treteaux table_ciree tabouret banc_coussins tablette ecritoire bureau_simple comptoir seau bassine baignoire_bois torche chandelier ' +
         'lit_colonnes lit_rideaux lit_courtines baldaquin baldaquin_dore buffet commode cabinet_tiroirs armoire_marquetee armoire_joyaux table_ronde table_sculptee table_marquetee table_marbre table_banquet chaise_haut_dossier fauteuil canape fauteuil_brode trone bureau_casiers secretaire table_ecriture bureau_marbre cabinet_royal ' +

@@ -522,6 +522,7 @@ export const RECETTES_EXTERIEUR: Readonly<Record<string, RecetteExterieur>> = {
   meule_foin: { par: 'objet', materiaux: { bois: 3, paille: 4 }, jours: 0.75, metier: 'paysan' },
   // Dix cases d'un coup : des piquets et des lattes, à la portée de n'importe qui dès le premier jour.
   aire_depot: { par: 'objet', materiaux: { bois: 10 }, jours: 1, metier: 'paysan' },
+  aire_couverte: { par: 'objet', materiaux: { bois: 18, planches: 14, paille: 8 }, jours: 3, metier: 'charpentier' },
   tas_pierres: { par: 'objet', materiaux: { bois: 2 }, jours: 0.5, metier: 'paysan' },
   tas_sable: { par: 'objet', materiaux: { bois: 3 }, jours: 0.5, metier: 'paysan' },
   // Meules et fours. La place, le mât et la terre de la meule : le bois à cuire s'y ajoute à chaque fournée (`src/simulation/donnees/fours.ts`).

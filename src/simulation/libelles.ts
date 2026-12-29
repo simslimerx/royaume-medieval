@@ -76,7 +76,9 @@ export function nomDuChantier(etat: EtatJeu, c: Ouvrage): string {
       const h = parIdentifiant(etat.maisons).get(c.id);
       return h?.pieces.length && h.pieces.every((p) => estHalle(h, p.id)) ? 'Halle' : 'Maison';
     }
-    case 'meuble': case 'amelioration': return MEUBLES[parIdentifiant(etat.meubles).get(c.id)?.type ?? c.type ?? '']?.nom ?? 'Ouvrage';
+    // Une amélioration porte le nom de ce que l'objet va devenir.
+    case 'amelioration': return MEUBLES[c.type ?? '']?.nom ?? ficheExterieur(c.type ?? '')?.nom ?? 'Ouvrage';
+    case 'meuble': return MEUBLES[parIdentifiant(etat.meubles).get(c.id)?.type ?? c.type ?? '']?.nom ?? 'Ouvrage';
     case 'exterieur': return ficheExterieur(parIdentifiant(etat.exterieurs).get(c.id)?.type ?? c.type ?? '')?.nom ?? 'Ouvrage';
     default: return c.type?.includes('/') || c.genre !== 'trace' ? nomOuvrage(c) : ficheExterieur(c.type ?? '')?.nom ?? 'Clôture';
   }

@@ -1,10 +1,17 @@
 import { type IdRessource, RESSOURCES } from '../donnees/ressources';
-import { RESSOURCES_DE_CASE } from '../donnees/cases';
+import { PALIERS, RESSOURCES_DE_CASE } from '../donnees/cases';
+import { MEUBLES } from '../donnees/meubles';
+import { MOBILIER } from '../donnees/mobilier';
 import type { EtatJeu } from '../jeu/contrat';
+import { poseMonde } from '../modele';
+import type { Vec } from '../rendu/contrat';
 import { type Case, repartirCases } from './cases';
-import type { Personne } from './contrat';
-import { type Monde, entrees, quantite } from './monde';
+import { abandonner, besoinPalier, faisable, nouveauChantier } from './chantiers';
+import type { Chantier, Contenu, Personne } from './contrat';
+import { caseLibre, grilleDe } from './grille';
+import { type Monde, ajouterA, entrees, quantite } from './monde';
 import { nomDuRangement } from './rangement';
+import { estOffert } from './richesse';
 import { type Conteneur, aDesCases, casesDe, conteneursDe, enTout, poserASol, prendre, stockDe } from './stocks';
 import { type ResultatTache, commander } from './taches';
 
@@ -57,3 +64,59 @@ const garder = (m: Monde, l: NonNullable<Monde['sim']['cases']>): NonNullable<Mo
   Object.fromEntries(Object.entries(l).filter(([id]) => m.etat.exterieurs.some((e) => e.id === id) || m.etat.meubles.some((e) => e.id === id) || m.sim.ranges?.some((x) => x.id === id)));
 /** Les rangements à cases d'un lieu où l'on range (`lieuxDeRangement`). */
 export const casesDuLieu = (m: Pick<Monde, 'etat' | 'sim'>, meubles: readonly Conteneur[]): VueCases[] => meubles.flatMap((k) => (aDesCases(k.type) ? (vueCases(m, k.objetId) ?? []) : []));
+
+// ───────────── Améliorer sur place ─────────────
+
+export interface VueAmelioration {
+  /** Ce qu'il va devenir. */
+  type: string;
+  nom: string;
+  /** Ce que gardera une case. */
+  par: number;
+  materiaux: Contenu;
+  /** On y travaille déjà : où l'on en est, 0..1. */
+  avancement?: number;
+  /** Pourquoi on ne peut pas encore. */
+  raison?: string;
+}
+const enCours = (m: Pick<Monde, 'sim'>, objetId: string): Chantier | undefined => m.sim.chantiers.find((c) => c.id === objetId && c.genre === 'amelioration' && !c.vers);
+/** Le palier suivant de ce rangement ; null : il n'y en a pas, ou il ne se montre pas encore. */
+export function vueAmelioration(m: Pick<Monde, 'etat' | 'sim'>, objetId: string): VueAmelioration | null {
+  const k = conteneursDe(m.etat).get(`k:${objetId}`);
+  const c = enCours(m, objetId);
+  const type = c?.type ?? (k && PALIERS[k.type]);
+  if (!k || !type) return null;
+  const genre = m.etat.meubles.some((x) => x.id === objetId) ? 'meuble' as const : 'exterieur' as const;
+  const offre = estOffert(m.etat, type);
+  if (!c && !offre.visible) return null;
+  const f = c ? null : faisable(m.etat, { genre, type });
+  const raison = c ? undefined : !offre.permis ? 'Ton rang ne le permet pas encore.' : f?.possible === false ? f.raison : undefined;
+  const par = casesDe(m.etat, { objetId, type })!.par;
+  return { type, nom: nomDuRangement(type), par, materiaux: besoinPalier(genre, k.type, type)?.materiaux ?? {}, ...(c && { avancement: c.total > 0 ? Math.min(1, c.fait / c.total) : 0 }), ...(raison && { raison }) };
+}
+/** Où déposer les matériaux : devant, puisqu'on ne marche pas dans un rangement déjà bâti. */
+function devant(m: Monde, objetId: string, k: Conteneur): Vec {
+  const e = m.etat.exterieurs.find((x) => x.id === objetId);
+  const f = m.etat.meubles.find((x) => x.id === objetId);
+  const angle = e?.angle ?? (f ? poseMonde(m.etat, f).angle : 0);
+  const loin = (MOBILIER as Readonly<Record<string, { h?: number }>>)[k.type]?.h ?? MEUBLES[k.type]?.h ?? 1;
+  const p = { x: k.x - Math.sin(angle) * (loin / 2 + 1), y: k.y + Math.cos(angle) * (loin / 2 + 1) };
+  return caseLibre(grilleDe(m.etat, m.labours), p) ?? p;
+}
+/** Commande le palier suivant. On s'en sert pendant les travaux, et rien n'en sort. */
+export const ameliorerDepot = (etat: EtatJeu, objetId: string): ResultatTache =>
+  commander(etat, (m) => {
+    const v = vueAmelioration(m, objetId);
+    if (!v) return { raison: 'Ce rangement ne s’améliore plus.' };
+    if (v.raison) return { raison: v.raison };
+    if (m.sim.chantiers.some((c) => c.id === objetId)) return { raison: 'On y travaille déjà.' };
+    const k = conteneursDe(m.etat).get(`k:${objetId}`)!;
+    ajouterA(m.sim.chantiers, { ...nouveauChantier(objetId, 'amelioration', 'ouvrage', devant(m, objetId, k)), type: v.type });
+    return undefined;
+  });
+/** Y renoncer : ce qu'on avait apporté revient, comme pour tout chantier. */
+export const annulerAmelioration = (etat: EtatJeu, objetId: string): ResultatTache =>
+  commander(etat, (m) => {
+    const c = enCours(m, objetId);
+    return c ? abandonner(m, c) : { raison: 'On n’y travaille plus.' };
+  });

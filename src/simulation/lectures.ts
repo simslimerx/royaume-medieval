@@ -207,6 +207,8 @@ export const lireCases = sure('lireCases', () => (etat: EtatJeu, objetId: string
   if (l && !l.par.has(objetId)) l.par.set(objetId, depot.vueCases(l.m, objetId));
   return l?.par.get(objetId) ?? null;
 }, nul);
+/** Ce que ce rangement à cases peut devenir, sur place ; null : rien de plus. */
+export const lireAmelioration = sure('lireAmelioration', () => (etat: EtatJeu, objetId: string): depot.VueAmelioration | null => { const m = lecture.lire(etat); return m && depot.vueAmelioration(m, objetId); }, nul);
 /** Tous les rangements à cases d'un lieu ; `cle` : celle de `lireEntrepots`. */
 export const lireCasesDuLieu = sure('lireCasesDuLieu', () => (etat: EtatJeu, cle: string): depot.VueCases[] => { const m = lecture.lire(etat); const l = m && entrepot.lieuxDeRangement(m.etat).get(cle); return l ? depot.casesDuLieu(m, l.meubles) : []; }, vide);
 /** Ce que l'on peut mettre dans une case, ce que l'on a d'abord. */

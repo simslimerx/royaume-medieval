@@ -71,6 +71,7 @@ const POSES: Record<Ids<'pose'>, DessinPose> = {
   cuve_tanneur: cuveTanneur,
   mangeoire,
   aire_depot: depot('aire_depot'),
+  aire_couverte: depot('aire_couverte'),
   tas_pierres: tasPierres,
   tas_sable: tasSable,
   grenier_pilotis: grenierPilotis,

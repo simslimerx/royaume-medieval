@@ -410,7 +410,7 @@ Choix faits en construisant, à changer s'il le souhaite :
 - La case « Ranger ce qui traîne quand il n'a rien à faire » est dans la carte « Ce que je fais », sous « Puis, de lui-même », et dans la même liste de la page Royaume. Cochée d'avance, dans les parties commencées aussi.
 - Les vivres d'abord, puis ce que la pluie abîme (paille, foin, laine…), puis le bois, la pierre et le reste. À 250 mètres au plus.
 - Il ne touche pas à ce qu'un chantier, un atelier, un champ à semer ou le feu attend à moins de 40 mètres : une maison en chantier garde donc près d'elle le bois et la paille dont elle a encore besoin. Il laisse aussi en place le tas de grain ou de foin où mangent des bêtes ; les transporteurs font maintenant de même.
-- Ranger passe maintenant après tous ses autres travaux ; avant, il rangeait le bois et la pierre entre deux ouvrages. Les œufs, qui se perdent vite, gardent leur tour d'avant.
+- Ranger passe maintenant après tous ses autres travaux ; avant, il rangeait le bois et la pierre entre deux ouvrages. Les œufs, qui se perdent vite, gardent leur tour d'avant. Une exception : le filon d'une mine, qui dure des semaines ; il range d'abord, puis y retourne.
 - Décochée, il ne range plus rien de lui-même ; le bouton « Tout ranger » marche toujours.
 - Sans rangement pour une chose, il ne fait rien : l'alerte dit déjà lequel poser (« Pas de réserve pour le bois : pose un bûcher. »).
 - Il ne remplit toujours pas les quantités à garder de lui-même en puisant dans un autre rangement ; mais ce qu'il ramasse par terre va d'abord là où il en manque.
@@ -427,3 +427,8 @@ Choix faits en construisant l'aire de dépôt, à confirmer :
 - À ciel ouvert : les vivres et la paille s'y perdent moins vite que par terre, plus vite que dans un vrai meuble (le taux d'un tas sous un toit).
 - Un rangement fait pour une chose (bûcher, meule…) passe avant une case libre ; une case choisie pour cette chose passe avant lui.
 - Les cases se choisissent en haut de l'écran « Quantités à garder » : les cases disent quoi va où, les quantités disent combien en garder.
+
+Aire couverte et amélioration sur place, à confirmer :
+
+- L'aire couverte : 18 bûches, 14 planches, 8 bottes de paille et trois jours d'ouvrage ; dix cases de 30. On peut la bâtir seul. Le toit ne couvre que le fond du dessin, pour que l'on voie toujours ce qu'il y a dans les cases ; dans les règles, tout est à l'abri.
+- « Améliorer » est dans le petit menu de l'aire. On paie l'ouvrage du nouveau, moins la moitié de ce dont l'ancien est fait. Rien n'en sort, le choix des cases et les quantités restent, et l'on s'en sert pendant les travaux.

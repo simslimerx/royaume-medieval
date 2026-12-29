@@ -15,6 +15,7 @@ import { relireElevage } from './elevage-etat';
 import { relireFours } from './fours-etat';
 import { etageDePersonne, etageLu, relireEtages } from './etages-etat';
 import { relireSentiers } from './sentiers-etat';
+import { PALIERS } from '../donnees/cases';
 import { relireCases } from './cases';
 import { relireTriche } from './triche-etat';
 import { relireEntrepots } from './entrepots-etat';
@@ -234,7 +235,7 @@ export function lireSimulation(v: unknown): Simulation | null {
   const chantiers = uniques(liste(v['chantiers']).flatMap((b): Chantier[] => {
     const [id, vers, type] = [texte(b['id']), finition(b['vers']), texte(b['type'])];
     const genre = parmi(b['genre'], ['maison', 'meuble', 'exterieur', 'trace', 'amelioration', 'mur', 'pont', 'sol', 'roche'] as const, 'meuble');
-    if (!id || !point(b) || (genre === 'amelioration' && !vers)) return [];
+    if (!id || !point(b) || (genre === 'amelioration' && !vers && !(type && Object.values(PALIERS).includes(type)))) return [];
     return [{
       id, genre, etape: parmi(b['etape'], ETAPES, genre === 'maison' ? 'piquets' : 'ouvrage'), fait: positif(b['fait']), total: positif(b['total']), ...(type && { type }), ...(fini(b['mesure']) && { mesure: positif(b['mesure']) }),
       apporte: contenu(b['apporte']), priorite: priorite(b['priorite']), x: b.x, y: b.y, soin: positif(b['soin']), heures: positif(b['heures']), ...(vers && { vers }), ...(b['transforme'] === true && { transforme: true as const }), ...(fini(b['absent']) && { absent: positif(b['absent']) }),

@@ -6,3 +6,5 @@ import { type IdRessource, RESSOURCES } from './ressources';
 const LIQUIDES: readonly IdRessource[] = ['lait', 'biere', 'vin'];
 /** Tout ce qu'une case peut garder. */
 export const RESSOURCES_DE_CASE: readonly IdRessource[] = (Object.keys(RESSOURCES) as IdRessource[]).filter((r) => !LIQUIDES.includes(r));
+/** Le palier suivant d'un rangement à cases : même emprise, mêmes cases. On l'améliore sur place, sans rien en sortir. */
+export const PALIERS: Readonly<Record<string, string>> = { aire_depot: 'aire_couverte' };

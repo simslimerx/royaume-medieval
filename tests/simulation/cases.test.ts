@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { PALIERS } from '../../src/donnees/cases';
+import { METIERS } from '../../src/donnees/metiers';
+import { MOBILIER } from '../../src/donnees/mobilier';
 import type { IdRessource } from '../../src/donnees/ressources';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { domaine, engagerA, epandre, sansSouci, vider } from '../../src/jeu/banc/entrepots';
@@ -194,5 +197,57 @@ describe('on s’en sert', { timeout: 60_000 }, () => {
     for (const r of sortes) expect(parTerre(e, r), r).toBe(0);
     expect(S.lireCases(e, id)!.cases.reduce((n, c) => n + c.quantite, 0)).toBeCloseTo(Object.values(garde(e, id)).reduce((n, q) => n + q!, 0), 5);
     expect(voyages).toBeLessThan(80);
+  });
+});
+
+describe('améliorer sur place', { timeout: 60_000 }, () => {
+  /** Le même objet, déjà bâti à ce palier. */
+  const auPalier = (type: string): ReturnType<typeof avecAire> => {
+    const { e, id, cle } = avecAire();
+    return { id, cle, e: avecSim({ ...e, exterieurs: e.exterieurs.map((x) => (x.id === id ? { ...x, type } : x)) }, { faits: e.simulation!.faits!.map((f) => (f.id === id ? { ...f, type } : f)) }) };
+  };
+  const outille = (e: EtatJeu): EtatJeu => donner(e, 'outils', 3, p(24, 24));
+  for (const [de, vers] of Object.entries(PALIERS).filter(([de]) => Object.hasOwn(MOBILIER, de))) it(`${de} devient ${vers} : rien n’en sort, les cases gardent leur choix`, () => {
+    const { e: e0, id, cle } = auPalier(de);
+    let e = ok(S.limiterEntrepot(regler(mettre(outille(e0), id, { sable: 18, osier: 12 }), id, ['sable', null, 'osier']), cle, 'argile', 0)).etat;
+    // Un maître de chaque métier : on ne juge ici que l'amélioration.
+    e = placer(e, { metiers: Object.fromEntries(Object.keys(METIERS).map((x) => [x, 2])) });
+    const avant = S.lireAmelioration(e, id)!;
+    expect(avant).toMatchObject({ type: vers });
+    expect(avant.par).toBeGreaterThan(S.lireCases(e, id)!.par);
+    for (const [r, q] of Object.entries(avant.materiaux) as [IdRessource, number][]) e = epandre(e, r, q, p(24 + Object.keys(avant.materiaux).indexOf(r) * 3, 20), 40);
+    e = ok(S.reglerRangementAuto(e, false)).etat;
+    const v = S.lireAmelioration(e, id)!;
+    expect(v.raison).toBeUndefined();
+    e = ok(S.ameliorerDepot(e, id)).etat;
+    expect(refus(S.ameliorerDepot(e, id))).toMatch(/déjà/);
+    expect(ficheDe(e, { exterieurId: id })!.lignes.map((l) => l.id)).toEqual(expect.arrayContaining(['cases', 'batir', 'arreter-ameliorer']));
+    // La partie s'enregistre au milieu des travaux.
+    e = S.avancer(e, 3);
+    e = (M.deserialiser(M.serialiser(e)) as { etat: EtatJeu }).etat;
+    expect(S.lireAmelioration(e, id)!.avancement).toBeDefined();
+    for (let h = 0; h < 24 * 40 && e.simulation!.chantiers.length; h += 4) { e = S.avancer(e, 4); verifierComptes(e, `${de} ${h}`); }
+    expect(e.simulation!.chantiers, S.chantierDe(e, id)?.raison).toEqual([]);
+    expect(e.exterieurs.find((x) => x.id === id)!.type).toBe(vers);
+    expect(S.lireCases(e, id)).toMatchObject({ par: avant.par });
+    expect(S.lireCases(e, id)!.cases.slice(0, 3).map((c) => [c.choix, c.ressource])).toEqual([['sable', 'sable'], [null, null], ['osier', 'osier']]);
+    expect(garde(e, id)).toMatchObject({ sable: 18, osier: 12 });
+    expect(e.simulation!.entrepots![0]!.regles.argile).toEqual({ max: 0 });
+    verifierComptes(e);
+  });
+  it('y renoncer rend ce qu’on avait apporté, et laisse l’aire comme elle est', () => {
+    const { e: e0, id } = avecAire();
+    let e = mettre(e0, id, { pierre: 30 });
+    e = ok(S.ameliorerDepot(epandre(ok(S.reglerRangementAuto(e, false)).etat, 'bois', 20, p(24, 20)), id)).etat;
+    e = S.avancer(e, 3);
+    e = ok(S.annulerAmelioration(e, id)).etat;
+    expect(e.simulation!.chantiers).toEqual([]);
+    expect(garde(e, id).pierre).toBe(30);
+    expect(e.exterieurs.find((x) => x.id === id)!.type).toBe('aire_depot');
+    verifierComptes(e);
+  });
+  it('sous un toit, la pluie n’y prend plus rien', () => {
+    const lieu = (type: string): string => { const { e, id } = auPalier(type); return S.reserveDe(mettre(e, id, { legumes: 10 }), id)!.lieu; };
+    expect(['aire_depot', 'aire_couverte'].map(lieu)).toEqual(['aire', 'meuble']);
   });
 });

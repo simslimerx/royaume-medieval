@@ -574,7 +574,7 @@ export interface Chantier {
   transforme?: true;
   /** Pas auquel ce qu'on bâtissait a disparu du plan : abandonné après `DELAI_DEMOLITION`. */
   absent?: number;
-  /** Amélioration : finition visée. */
+  /** Amélioration : finition visée. Absente : c'est le palier suivant d'un rangement à cases, et `type` dit lequel (`PALIERS`). */
   vers?: IdFinition;
 }
 
