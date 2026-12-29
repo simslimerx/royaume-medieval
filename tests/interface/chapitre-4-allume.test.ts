@@ -107,6 +107,10 @@ describe.each(parties)('une partie déjà commencée, %s', (nom, texte) => {
   });
 });
 
+/**
+ * « bonne année, soixante jours » a changé une fois, exprès (29 décembre) : sa récolte se posait sur un épouvantail commandé, minute après minute, en
+ * deux cents tas de miettes qui se perdaient. Elle fait maintenant un seul tas. Les autres n'ont pas bougé d'un détail.
+ */
 it.each(Object.keys(v043.apres48h!))('chapitre 4 éteint, c’est la version 4.043 au détail près : %s', { timeout: 120_000 }, (nom) => {
   const { version: _version, ...reste } = JSON.parse(serialiser(S.avancer(relire(v043.parties[nom]!), 48))) as Record<string, unknown>;
   expect(createHash('sha256').update(JSON.stringify(reste)).digest('hex')).toBe(v043.apres48h![nom]);
