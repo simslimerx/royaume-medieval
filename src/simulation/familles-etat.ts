@@ -4,7 +4,9 @@ import { type IdRessource, RESSOURCES } from '../donnees/ressources';
 import { IMPOTS, type IdImpot } from './donnees/impots';
 import type { Taux } from './impots';
 import type { ExterieurPose, MeublePose, TracePose } from '../jeu/contrat';
-import type { PlanMaison } from '../modele/plan';
+import { MURS, SOLS, TOITS } from '../donnees/materiaux';
+import { type PlanMaison, SANS_SOL } from '../modele/plan';
+import { versMurs } from '../modele/pont';
 import type { Vec } from '../rendu/contrat';
 import { CARACTERES, COULEURS, type Caractere, type Couleur, GOUTS, type Gout } from './donnees/familles';
 
@@ -308,6 +310,51 @@ const estPlan = (v: unknown): v is PlanMaison =>
   estObjet(v) && !!texte(v['id']) && fini(v['x']) && fini(v['y']) && fini(v['angle']) && fini(v['graine']) && !!texte(v['toit']) && Array.isArray(v['pieces']) && v['pieces'].length > 0 &&
   v['pieces'].every((p: unknown) => estObjet(p) && !!texte(p['id']) && !!texte(p['sol']) && !!texte(p['mur']) && Array.isArray(p['contour']) && p['contour'].length > 2 && p['contour'].every(point)) &&
   Array.isArray(v['ouvertures']) && v['ouvertures'].every((o: unknown) => estObjet(o) && !!texte(o['id']) && !!texte(o['pieceId']) && fini(o['cote']) && fini(o['position']) && fini(o['largeur']));
+/** Plus loin que cela du milieu de sa maison (m), un point est abîmé : aucune ne fait cette taille. */
+const LOIN = 200;
+const pres = (v: unknown): boolean => point(v) && Math.abs(v.x) < LOIN && Math.abs(v.y) < LOIN;
+const uniques = (l: readonly Brut[]): Set<unknown> => new Set(l.map((x) => x['id']));
+const tousLisibles = (v: unknown): v is Brut[] => Array.isArray(v) && v.length > 0 && v.every((x) => estObjet(x) && !!texte(x['id'])) && uniques(v).size === v.length;
+/** Ses coins, ses murs et ses salles se répondent : chaque mur a ses deux coins, chaque salle ses murs, chaque porte le sien. */
+function mursEntiers(v: Brut): boolean {
+  const { coins, murs, salles } = v;
+  if (!tousLisibles(coins) || !tousLisibles(murs) || !tousLisibles(salles) || !coins.every(pres)) return false;
+  const [idsCoins, idsMurs, idsSalles] = [uniques(coins), uniques(murs), uniques(salles)];
+  return murs.every((m) => m['a'] !== m['b'] && idsCoins.has(m['a']) && idsCoins.has(m['b']) && typeof m['materiau'] === 'string' && Object.hasOwn(MURS, m['materiau'])) &&
+    salles.every((s) => typeof s['sol'] === 'string' && (s['sol'] === SANS_SOL || Object.hasOwn(SOLS, s['sol'])) && idsCoins.has(s['depart']) && Array.isArray(s['murs']) && s['murs'].length > 2 && s['murs'].every((id) => idsMurs.has(id))) &&
+    liste(v['pieces']).every((p) => idsSalles.has(p['id']) || idsSalles.has(p['salle'])) && liste(v['ouvertures']).every((o) => idsMurs.has(o['murId']) && fini(o['surMur']) && o['surMur'] >= 0 && o['surMur'] <= 1);
+}
+const dalleLisible = (d: Brut): boolean => {
+  const c = d['cases'];
+  return typeof d['sol'] === 'string' && Object.hasOwn(SOLS, d['sol']) && Number.isSafeInteger(d['x']) && Number.isSafeInteger(d['y']) && estObjet(c) && Array.isArray(c['lignes']) && c['lignes'].length <= LOIN &&
+    c['lignes'].every((l: unknown) => Array.isArray(l) && l.length % 2 === 0 && l.every((n, i) => Number.isSafeInteger(n) && n >= 0 && n <= LOIN && (i === 0 || n >= l[i - 1])));
+};
+/**
+ * La maison d'une famille. Entière : rendue telle quelle. Ses murs abîmés : ils se refont d'après ses pièces, avec les mêmes salles et les mêmes
+ * portes. Null si les pièces non plus ne se lisent pas : rien qui ferait planter le jeu une fois la partie ouverte ne passe d'ici.
+ */
+function maisonLue(v: unknown): PlanMaison | null {
+  if (!estPlan(v) || !v.pieces.every((p) => p.contour.every(pres))) return null;
+  const b = v as unknown as Brut;
+  const accessoires = (['dalles', 'souvenirs'] as const).filter((k) => b[k] !== undefined && !(Array.isArray(b[k]) && (b[k] as unknown[]).every((x) => estObjet(x) && (k === 'dalles' ? dalleLisible(x) : !!texte(x['id']) && typeof x['sol'] === 'string' && points(x['contour']).length > 2))));
+  const enMurs = b['murs'] === undefined && b['coins'] === undefined && b['salles'] === undefined;
+  const materiaux = Object.hasOwn(TOITS, v.toit) && v.pieces.every((p) => Object.hasOwn(SOLS, p.sol) && Object.hasOwn(MURS, p.mur)) && v.ouvertures.every((o) => o.type === 'porte' || o.type === 'fenetre');
+  if (materiaux && !accessoires.length && (enMurs || mursEntiers(b))) return v;
+  const plan: PlanMaison = { ...v, toit: Object.hasOwn(TOITS, v.toit) ? v.toit : 'chaume' };
+  for (const k of accessoires) delete plan[k];
+  plan.pieces = v.pieces.map((p) => ({ ...p, sol: Object.hasOwn(SOLS, p.sol) ? p.sol : 'terre_battue', mur: Object.hasOwn(MURS, p.mur) ? p.mur : 'bois' }));
+  plan.ouvertures = v.ouvertures.filter((o) => (o.type === 'porte' || o.type === 'fenetre') && !!plan.pieces.find((p) => p.id === o.pieceId)?.contour[o.cote]);
+  delete plan.coins; delete plan.murs; delete plan.salles; delete plan.souvenirs;
+  // Ses numéros portent toujours le nom de la famille : au rachat, ils deviennent ceux du joueur.
+  const chez = v.id.split('/')[0]!;
+  let n = 0;
+  try {
+    const refaite = versMurs(plan, (genre) => `${chez}/${genre}-refait-${++n}`);
+    return refaite && estPlan(refaite) && mursEntiers(refaite as unknown as Brut) ? refaite : null;
+  } catch {
+    return null;
+  }
+}
 const estPose = (v: Brut): boolean => !!texte(v['id']) && !!texte(v['type']) && fini(v['x']) && fini(v['y']) && fini(v['angle']) && fini(v['modele']) && fini(v['graine']);
 const estTrace = (v: Brut): boolean => !!texte(v['id']) && !!texte(v['type']) && fini(v['modele']) && fini(v['graine']) && points(v['trace']).length > 1;
 
@@ -368,7 +415,7 @@ function familleLue(b: Brut): Famille | null {
   let etape = ETAPES.includes(b['etape']) ? (b['etape'] as EtapeFamille) : null;
   if (!id || !nom || !metier || !membres.length || !etape || !point(sortie) || !Number.isSafeInteger(b['numero'])) return null;
   const terre = terreLue(b['terre']);
-  const maison = estPlan(b['maison']) ? b['maison'] : null;
+  const maison = maisonLue(b['maison']);
   const chez = terre && (terre.facon === 'maison' || maison);
   // Sans terre lisible, on ne peut plus être chez soi : ils se présentent de nouveau.
   if (!chez && (etape === 'emmenage' || etape === 'bati' || etape === 'installee')) etape = 'attend';
@@ -394,7 +441,8 @@ export function relireFamilles(v: unknown): EtatFamilles | undefined {
   const familles = liste(v['familles']).flatMap((b) => familleLue(b) ?? []);
   const laissees = liste(v['laissees']).flatMap((b): MaisonLaissee[] => {
     const [id, de, terre] = [texte(b['id']), texte(b['de']), terreLue(b['terre'])];
-    return id && de && terre && estPlan(b['maison']) ? [{ id, de, ...(b['saisie'] === true && { saisie: true as const }), ...(Number.isSafeInteger(b['numero']) && { numero: b['numero'] as number }), ...(point(b['entree']) && { entree: { x: b['entree'].x, y: b['entree'].y } }), terre, maison: b['maison'], meubles: liste(b['meubles']).filter(estPose) as unknown as MeublePose[], exterieurs: liste(b['exterieurs']).filter(estPose) as unknown as ExterieurPose[], traces: liste(b['traces']).filter(estTrace) as unknown as TracePose[], depuis: fini(b['depuis']) ? b['depuis'] : 0 }] : [];
+    const maison = maisonLue(b['maison']);
+    return id && de && terre && maison ? [{ id, de, ...(b['saisie'] === true && { saisie: true as const }), ...(Number.isSafeInteger(b['numero']) && { numero: b['numero'] as number }), ...(point(b['entree']) && { entree: { x: b['entree'].x, y: b['entree'].y } }), terre, maison, meubles: liste(b['meubles']).filter(estPose) as unknown as MeublePose[], exterieurs: liste(b['exterieurs']).filter(estPose) as unknown as ExterieurPose[], traces: liste(b['traces']).filter(estTrace) as unknown as TracePose[], depuis: fini(b['depuis']) ? b['depuis'] : 0 }] : [];
   });
   const [appel, appele] = [v['appel'], estObjet(v['appel']) ? metierLu(v['appel']['metier']) : null];
   const village = villageLu(v['village']);

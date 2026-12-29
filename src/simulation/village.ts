@@ -4,6 +4,7 @@ import { coutRessource, nombre } from '../economie';
 import type { EtatJeu } from '../jeu/contrat';
 import { boiteMaison, numeros } from '../modele/etat';
 import { estAMoi, prixCase } from '../modele';
+import { calerPied } from '../modele/regles';
 import type { PlanMaison } from '../modele/plan';
 import type { Vec } from '../rendu/contrat';
 import type { Alerte } from './alertes';
@@ -196,7 +197,10 @@ export const racheterMaison = (recu: EtatJeu, id: string): ResultatTache =>
         return `"${neuf}"`;
       })) as { maison: PlanMaison; meubles: EtatJeu['meubles'][number][]; exterieurs: EtatJeu['exterieurs'][number][]; traces: EtatJeu['traces'][number][] };
       m.etat = { ...m.etat, maisons: [...m.etat.maisons, siens.maison], meubles: [...m.etat.meubles, ...siens.meubles], exterieurs: [...m.etat.exterieurs, ...siens.exterieurs], traces: [...m.etat.traces, ...siens.traces], compteur: n.compteur };
-      inscrireBati(m, siens);
+      // Chez eux, un bûcher pouvait frôler le mur : il prend tout de suite la place qu'il aurait à la prochaine ouverture.
+      const cales = new Map(siens.exterieurs.map((x) => [x.id, { ...x, ...calerPied(m.etat, x) }]));
+      m.etat = { ...m.etat, exterieurs: m.etat.exterieurs.map((x) => cales.get(x.id) ?? x) };
+      inscrireBati(m, { ...siens, exterieurs: [...cales.values()] });
       maisonId = siens.maison.id;
     }
     // Elle a vieilli sans personne : son toit est à refaire, et cela se voit.
