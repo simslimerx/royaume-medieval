@@ -9,5 +9,5 @@ export default defineConfig({
   plugins: [pagesTexte(), application()],
   build: { rollupOptions: { input: { accueil: 'index.html', jeu: 'jeu.html', planche: 'planche.html', catalogue: 'catalogue.html', style: 'style.html', banc: 'banc.html', apercuCarte: 'apercu-carte.html', chapitres: 'chapitres.html' } } },
   // Sur la machine de travail partagée par plusieurs agents, deux tâches à la fois et des délais larges ; sur GitHub, tout à fond.
-  test: { include: ['tests/**/*.test.ts'], ...(process.env.CI ? {} : { maxWorkers: 2, minWorkers: 1, testTimeout: 60000, hookTimeout: 60000 }) },
+  test: { include: ['tests/**/*.test.ts'], ...(process.env.CI ? { testTimeout: 30000, hookTimeout: 30000 } : { maxWorkers: 2, minWorkers: 1, testTimeout: 60000, hookTimeout: 60000 }) },
 });

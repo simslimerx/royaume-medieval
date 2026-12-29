@@ -144,11 +144,21 @@ export class CameraJeu {
     this.aller({ cx: cx - dx / echelle, cy: cy - dy / echelle, echelle }, true);
   }
 
-  /** Pousse la carte juste assez pour que ce point soit au milieu de cette place (px), s'il n'y est pas déjà bien en vue. */
+  /**
+   * Pousse la carte pour que ce point soit au milieu de cette place (px), s'il n'y est pas déjà bien en vue. Le terrain à soi reste dans la
+   * zone libre s'il y tient : un grand panneau ne le pousse pas derrière la barre du haut, et le point se contente alors d'être bien en vue.
+   */
   degager(p: Vec, place: Boite): void {
     const q = this.versEcran(p);
     if (q.x >= place.x0 + 30 && q.x <= place.x1 - 30 && q.y >= place.y0 + 30 && q.y <= place.y1 - 30) return;
-    this.deplacer((place.x0 + place.x1) / 2 - q.x, (place.y0 + place.y1) / 2 - q.y);
+    const [z, b] = [this.zone, this.chezSoi()];
+    const [a, c] = [this.versEcran({ x: b.x0, y: b.y0 }), this.versEcran({ x: b.x1, y: b.y1 })];
+    const pas = (la: number, p0: number, p1: number, b0: number, b1: number, z0: number, z1: number): number => {
+      const voulu = (p0 + p1) / 2 - la;
+      const garde = b1 - b0 <= z1 - z0 ? borne(voulu, z0 - b0, z1 - b1) : voulu;
+      return p1 - p0 > 60 ? borne(garde, p0 + 30 - la, p1 - 30 - la) : voulu;
+    };
+    this.deplacer(pas(q.x, place.x0, place.x1, a.x, c.x, z.x0, z.x1), pas(q.y, place.y0, place.y1, a.y, c.y, z.y0, z.y1));
   }
 
   /** S'approche de `b` jusqu'à `echelle` au moins, au milieu de la zone libre. */

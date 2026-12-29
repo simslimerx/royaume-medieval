@@ -4,6 +4,7 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import { brancherCarte, carteDe, deserialiser, eauEn, lieuxDecouverts, nouvellePartieCarte, planToutFait, poserPlan, poserMur, serialiser } from '../../src/modele';
 import { RAISONS_PROMENADE, destination, gens, placerJoueur } from '../../src/simulation';
 import { maisonAVisiter } from '../../src/jeu/interface/outils/regarder';
+import { CameraJeu } from '../../src/jeu/interface/camera';
 import { telephone } from './outils';
 
 let base: EtatJeu;
@@ -307,4 +308,14 @@ it('à l’arrivée, la vue le sort de derrière un panneau ; bien en vue, elle 
   t.s.camera.degager(lui(t), place);
   const q = t.px(lui(t).x, lui(t).y);
   expect([q.y > place.y0 + 30, q.y < 270]).toEqual([true, true]);
+});
+
+it('à l’arrivée, un grand panneau ne pousse pas le terrain à soi derrière la barre du haut', () => {
+  const c = new CameraJeu({ largeur: 600, hauteur: 600 }, () => ({ x0: 280, y0: 280, x1: 320, y1: 320 }));
+  c.tailler(390, 844, { haut: 53, bas: 64, gauche: 0, droite: 0 });
+  c.recadrerTerrain(false);
+  c.degager({ x: 300, y: 300 }, { ...c.zone, y1: 294 });
+  const [lui, haut] = [c.versEcran({ x: 300, y: 300 }), c.versEcran({ x: 280, y: 280 })];
+  expect(lui.y).toBeLessThanOrEqual(264.01);
+  expect(haut.y).toBeGreaterThanOrEqual(52.99);
 });

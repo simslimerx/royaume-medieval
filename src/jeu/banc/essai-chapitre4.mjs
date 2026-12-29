@@ -222,7 +222,9 @@ const scenes = {
         if (n === 0) continue;
         const plein = o.clair(b.x + 6, b.y + 9, 0.4);
         const [case_] = m.fouille.vue.etage.roche.galeries.slice(-4);
-        const sol = o.clair(case_.x + 0.5, case_.y + 0.5, 0.2);
+        // Sans carte graphique, la lueur des lampes peut arriver après le reste : on l'attend, dix secondes au plus.
+        let sol = o.clair(case_.x + 0.5, case_.y + 0.5, 0.2);
+        for (const t = performance.now(); sol < plein + 34 && performance.now() - t < 10000; sol = o.clair(case_.x + 0.5, case_.y + 0.5, 0.2)) await o.attendre(200);
         res.push([plein < 24 && sol > plein + 12, `étage ${n} : roche pleine ${plein.toFixed(0)} sur 255, galerie ${sol.toFixed(0)}`]);
         if (n < -1) {
           // Une case de l'étage du dessus, là où celui-ci n'a rien.
