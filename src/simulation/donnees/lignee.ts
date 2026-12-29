@@ -25,8 +25,8 @@ export const FORCES: readonly { des: number; ouvrage: number; marche: number; fa
 ];
 /** Les travaux doux : tout ce que fait un enfant de 8 à 11 ans, un ancien de 70 ans, et une mère qui se repose. */
 export const DOUX: ReadonlySet<GenreTravail> = new Set<GenreTravail>(['cueillir', 'desherber', 'garnir_feu', 'ranger', 'approvisionner', 'glaner', 'soigner', 'apporter_graines', 'cuisiner', 'recolter_ruche']);
-/** Jamais avant dix-huit ans : ni mine, ni toit, ni forge, ni abattage. */
-export const DANGEREUX: ReadonlySet<GenreTravail> = new Set<GenreTravail>(['abattre', 'arracher_souche', 'enlever_rocher', 'deplacer_rocher', 'prospecter', 'creuser', 'creuser_terre', 'extraire', 'effondrer', 'fondre', 'forger', 'forger_outil', 'tailler', 'reparer', 'boucherie', 'trier']);
+/** Jamais avant dix-huit ans : ni mine, ni toit, ni forge, ni abattage, ni chasse. */
+export const DANGEREUX: ReadonlySet<GenreTravail> = new Set<GenreTravail>(['abattre', 'arracher_souche', 'enlever_rocher', 'deplacer_rocher', 'prospecter', 'creuser', 'creuser_terre', 'extraire', 'effondrer', 'fondre', 'forger', 'forger_outil', 'tailler', 'reparer', 'boucherie', 'trier', 'chasser']);
 /** Heures où un enfant de 8 à 11 ans aide de lui-même : trois par jour. Le reste, il joue. */
 export const AIDE_ENFANT: readonly (readonly [number, number])[] = [[8.5, 10], [15, 16.5]];
 

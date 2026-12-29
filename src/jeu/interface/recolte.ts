@@ -282,7 +282,8 @@ export class Recolte {
     const attelee = montre ? null : beteSous(etat, p);
     if (attelee) return attelee;
     const gibier = this.gibier(p);
-    if (gibier && permis({ gibierId: gibier })) return { gibierId: gibier };
+    // Une bête qui passe devant un tas ne prend pas la place du menu de ce tas.
+    if (gibier && !(tas && enPlein(tas)) && permis({ gibierId: gibier })) return { gibierId: gibier };
     const sac = montre ? null : sacSous(etat, p, s.camera.metres(PORTEE / 2));
     if (sac) return sac;
     const pose = colletSous(etat, p);

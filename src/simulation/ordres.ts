@@ -178,7 +178,7 @@ export function travailAffiche(m: Monde, p: Personne): Travail | null {
 /** Hors des ordres directs : ordres permanents, puis babillard, puis tâches désignées. */
 export const prochainTravail = (m: Monde, p: Personne): Travail | null => (estPrete(m, p) ? null : travailPermanent(m, p) ?? travailAffiche(m, p) ?? (joue(m, p) ? null : travailDuPorteur(m, p)) ?? lOrdinaire(m, p) ?? (joue(m, p) ? null : remplirFauteDeMieux(m, p)));
 /** Prêté à une famille (`familles-marche.ts`) : jusqu'à son retour, il est à elle. Ni consigne, ni avis, ni tas à porter ; un ordre direct du joueur passe encore. */
-const estPrete = (m: Monde, p: Personne): boolean => { const b = m.sim.familles?.village?.bras; return b?.etape === 'la' && b.personne === p.id; };
+export const estPrete = (m: Monde, p: Personne): boolean => { const b = m.sim.familles?.village?.bras; return b?.etape === 'la' && b.personne === p.id; };
 /** Un enfant hors de ses heures d'aide : `lePlusUtile` le sait, les tournées des entrepôts doivent le savoir aussi. */
 const joue = (m: Monde, p: Personne): boolean => p.vie !== undefined && petitAide(m, p) && !heureDAider(m.heure);
 /** Le reste, comme tout le monde. Un porteur a déjà regardé les tas à sa façon : ceux qu'il laisse sont promis, ou l'on y ramasse encore. */

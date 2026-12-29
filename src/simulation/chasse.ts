@@ -8,6 +8,7 @@ import { animauxDuBloc, carteDe, estDecouvert, pieceSous, poseMonde } from '../m
 import { hacher } from '../rendu/alea';
 import type { Vec } from '../rendu/contrat';
 import type { Alerte } from './alertes';
+import { interditParLAge } from './ages';
 import { estCouverte, estFait } from './bati';
 import { type Affut, CHASSE_VIDE, type EtatChasse, type FaconChasse, type NouvelleChasse, type Sortie } from './chasse-etat';
 import type { Contenu, Fonds, Ordre, Personne } from './contrat';
@@ -15,11 +16,13 @@ import { AFFUT, BLESSURE, CHASSE, CHASSEUR, CHIEN, DIRE_CHASSE, EQUIPEMENTS_CHAS
 import { ID_JOUEUR } from './donnees/depart';
 import { COLLETS } from './donnees/peche';
 import { AVEC_ARTICLE } from './donnees/ressources';
+import { MALADIES } from './donnees/lignee';
 import { AVANCE } from './donnees/richesse';
 import { estFemme } from './embauche';
+import { chezUneFamille, maisonsDesFamilles, maisonsPrises } from './familles-union';
 import { caseLibre, coutEn, grilleDe } from './grille';
 import { MINUTES_JOUR, type Monde, changer, coucher, entrees, lever, nouvelId, noter, remplacer } from './monde';
-import { entend } from './ordres';
+import { entend, estPrete } from './ordres';
 import { maForge } from './outils';
 import { attenteDuFonds, ouPrendre, prelever, recetteTenue, resteDuFonds } from './peche';
 import { niveauDesChoses } from './richesse';
@@ -49,13 +52,15 @@ const siens = (m: Pick<Monde, 'sim'>): Personne[] => m.sim.personnes.filter((p) 
 
 // ───────────── Les bêtes ─────────────
 
+/** Loups et ours fuient aussi les maisons des familles : l'écran les compte (`avecFamilles`), les règles doivent voir la même bête. */
+const maisonsVues = (e: EtatJeu): EtatJeu['maisons'] => { const l = maisonsDesFamilles(e); return l.length ? [...e.maisons, ...l] : e.maisons; };
 export interface Groupe { animal: AnimalSauvage; gibier: Gibier; /** Combien il en reste. */ nombre: number }
 /** Le groupe de la carte qui porte ce nom, s'il est du gibier. */
 export function groupeDe(e: EtatJeu, id: string): Groupe | null {
   const [, bx, by] = /^a:(\d+):(\d+):/.exec(id) ?? [];
   const carte = carteDe(e);
   const a = carte && bx !== undefined ? animauxDuBloc(e, Number(bx), Number(by)).find((x) => x.id === id) : undefined;
-  const gibier = a && gibierDe(carte!, a, e.maisons);
+  const gibier = a && gibierDe(carte!, a, maisonsVues(e));
   return a && gibier ? { animal: a, gibier, nombre: Math.max(0, nombreDe(gibier, a) - (prisesDuGibier(e)[id] ?? 0)) } : null;
 }
 /** Les groupes découverts autour d'un point, le plus proche d'abord. */
@@ -64,11 +69,12 @@ export function groupesAutour(e: EtatJeu, p: Vec, rayon: number): (Groupe & { d:
   if (!carte) return [];
   const B = COTE_BLOC_SAUVAGES;
   const prises = prisesDuGibier(e);
+  const maisons = maisonsVues(e);
   const l: (Groupe & { d: number })[] = [];
   for (let by = Math.max(0, Math.floor((p.y - rayon) / B)); by <= (p.y + rayon) / B; by++) for (let bx = Math.max(0, Math.floor((p.x - rayon) / B)); bx <= (p.x + rayon) / B; bx++) for (const a of animauxDuBloc(e, bx, by)) {
     const d = Math.hypot(a.x - p.x, a.y - p.y);
     if (d > rayon || !estDecouvert(e, a.x, a.y)) continue;
-    const gibier = gibierDe(carte, a, e.maisons);
+    const gibier = gibierDe(carte, a, maisons);
     if (gibier) l.push({ animal: a, gibier, nombre: Math.max(0, nombreDe(gibier, a) - (prises[a.id] ?? 0)), d });
   }
   return l.sort((a, b) => a.d - b.d);
@@ -203,13 +209,15 @@ function placeDeTir(m: Monde, a: AnimalSauvage, de: Vec): Vec | null {
   for (let d = Math.min(CHASSE.portee, Math.max(5, a.domaine * 0.6)); d <= CHASSE.place; d += 4) for (let k = 0; k <= 8; k++) for (const c of k && k < 8 ? [1, -1] : [1]) {
     const angle = vers + (c * k * Math.PI) / 8;
     const p = caseLibre(g, { x: a.x + Math.cos(angle) * d, y: a.y + Math.sin(angle) * d }, 1.5);
-    if (p && coutEn(g, p) && !pieceSous(m.etat, p)) return p;
+    if (p && coutEn(g, p) && !pieceSous(m.etat, p) && !chezUneFamille(m.etat, p.x, p.y)) return p;
   }
   return null;
 }
 const estBlesse = (m: Pick<Monde, 'sim'>, id: string): boolean => etat(m).blesses.some((b) => b.id === id);
+/** Ni un ouvrier prêté à une famille, ni un enfant, ni qui se repose. */
+const peutChasser = (m: Monde, p: Personne): boolean => !estPrete(m, p) && !interditParLAge(m, p, { genre: 'chasser' });
 /** Ceux qui peuvent venir rabattre : à portée de voix, ou de partout avec un cor. Le plus proche d'abord. */
-const compagnons = (m: Monde, p: Personne): Personne[] => m.sim.personnes.filter((q) => q.id !== p.id && q.statut === 'solde' && !estBlesse(m, q.id) && q.etage === undefined && !etat(m).sorties.some((x) => x.qui === q.id || x.avec?.includes(q.id)) && (!!pieceDe(m, 'cor') || entend(m, q, ID_JOUEUR)))
+const compagnons = (m: Monde, p: Personne): Personne[] => m.sim.personnes.filter((q) => q.id !== p.id && q.statut === 'solde' && peutChasser(m, q) && !estBlesse(m, q.id) && q.etage === undefined && !etat(m).sorties.some((x) => x.qui === q.id || x.avec?.includes(q.id)) && (!!pieceDe(m, 'cor') || entend(m, q, ID_JOUEUR)))
   .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
 const SAISONS_DITES = { ete: 'en été', automne: 'en automne', hiver: 'en hiver', printemps: 'au printemps' } as const;
 /** « en été et en automne ». */
@@ -259,6 +267,9 @@ export type DemandeChasse =
 export function ordreDeChasse(m: Monde, p: Personne, d: DemandeChasse): Pick<Ordre, 'genre' | 'cle'> | { raison: string } {
   if (m.sim.seulement) return { raison: 'Ce n’est pas encore utile : pour le moment, personne n’a faim.' };
   if (d.genre === 'chasser') {
+    if (estPrete(m, p)) return { raison: `${p.nom} travaille chez une famille : attends son retour, ou rappelle-${estFemme(p) ? 'la' : 'le'}.` };
+    const jeune = interditParLAge(m, p, { genre: 'chasser' });
+    if (jeune) return { raison: jeune };
     const deja = etat(m).sorties.find((x) => x.qui === p.id && x.groupe === d.groupe);
     if (deja) return { genre: 'travailler', cle: `${CLE}sortie/${deja.id}` };
     const x = preparer(m, p, d.groupe, d.moyen, Math.max(1, Math.min(3, d.gens ?? 1)));
@@ -424,7 +435,9 @@ export function emporter(m: Monde, p: Personne): Personne {
 /** Les bois, la hure, la peau : un meuble tout fait, qui attend sous ton toit (Construire, Meubler, En réserve). */
 function rangerTrophee(m: Monde, type: string | undefined, n: number): boolean {
   if (!type || !m.sim.ranges || !Object.hasOwn(MEUBLES, type)) return false;
-  const h = m.etat.maisons.filter((x) => estCouverte(m.etat, x)).sort((a, b) => { const p = joueurDe(m)!; return Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y); })[0];
+  // Jamais dans une maison à soi où vit une famille.
+  const prises = maisonsPrises(m.etat);
+  const h = m.etat.maisons.filter((x) => estCouverte(m.etat, x) && !prises.has(x.id)).sort((a, b) => { const p = joueurDe(m)!; return Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y); })[0];
   if (!h) return false;
   m.sim.ranges = [...m.sim.ranges, { id: nouvelId(m, 'trophee'), type, modele: 0, graine: Math.floor(hacher(m.etat.carte!.graine, n, 13, 617) * 1e6), finition: finitionNeuve(type), qualite: 1, offert: true, maisonId: h.id, depuis: m.sim.pas }];
   return true;
@@ -450,7 +463,7 @@ export function tenirChasse(m: Monde): void {
 }
 /** Le chasseur à la solde cherche le petit gibier de lui-même, et s'arrête quand il se fait rare. Jamais le chevreuil, ni le renard, ni le gros : pour eux, on le lui demande. */
 function partirSeul(m: Monde, p: Personne): void {
-  if (nuitNoire(m) || m.climat.saison === 'printemps' || estBlesse(m, p.id) || p.ordres.length || etat(m).sorties.some((x) => x.qui === p.id || x.avec?.includes(p.id)) || m.sim.pas - (etat(m).pauses?.[p.id] ?? -Infinity) < CHASSEUR.pause * 60) return;
+  if (nuitNoire(m) || m.climat.saison === 'printemps' || estBlesse(m, p.id) || !peutChasser(m, p) || p.ordres.length || etat(m).sorties.some((x) => x.qui === p.id || x.avec?.includes(p.id)) || m.sim.pas - (etat(m).pauses?.[p.id] ?? -Infinity) < CHASSEUR.pause * 60) return;
   const ouverts = CHASSEUR.gibiers.filter((g) => !refusGibier(m, g) && (Object.keys(FICHES_GIBIER[g].moyens) as Moyen[]).some((x) => libre(m, x)));
   if (!ouverts.length) return;
   // Le plus gros d'abord, à distance égale.
@@ -463,8 +476,8 @@ function partirSeul(m: Monde, p: Personne): void {
     return;
   }
 }
-/** Un blessé fait la moitié de l'ouvrage. */
-export const ardeurDuBlesse = (m: Pick<Monde, 'sim'>, id: string): number => (m.sim.chasse?.blesses.length && estBlesse(m, id) ? BLESSURE.ouvrage : 1);
+/** Un blessé fait la moitié de l'ouvrage. S'il a aussi pris froid, le plus lourd des deux compte seul : la moitié, comme on le dit, et pas moins. */
+export const ardeurDuBlesse = (m: Pick<Monde, 'sim'>, id: string): number => (m.sim.chasse?.blesses.length && estBlesse(m, id) ? BLESSURE.ouvrage / (m.sim.personnes.find((p) => p.id === id)?.vie?.mal ? MALADIES.ouvrage : 1) : 1);
 
 // ───────────── Prévenir ─────────────
 

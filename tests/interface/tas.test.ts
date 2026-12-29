@@ -5,6 +5,7 @@ import { type CibleAgir } from '../../src/jeu/interface/fiches';
 import { brancherCarte, carteDe, nouvellePartieCarte, planToutFait } from '../../src/modele';
 import * as S from '../../src/simulation';
 import { avancer, commencer, creerChamp, etapeMaison } from '../../src/simulation';
+import { groupesAutour } from '../../src/simulation/chasse';
 import { sansCaravane } from '../../src/jeu/interface/royaume/exemple';
 import { telephone } from './outils';
 
@@ -58,6 +59,16 @@ describe('un tas posé sur un champ', () => {
     expect(t.s.roulette.crans.find((c) => c.id === '~titre')!.bref).toMatch(/^Champ/);
     // Aucun nom coupé, et le menu tient dans l'écran.
     expect(t.s.roulette.place.lignes).toBeLessThanOrEqual(5);
+  });
+  it('une bête sauvage qui passe dessus ne prend pas sa place ; à côté du tas, c’est elle', () => {
+    const { e, p } = surUnChamp();
+    const decouvert = { ...e.carte!.decouvert, lignes: Array.from({ length: e.carte!.decouvert.hauteur }, () => [0, e.carte!.decouvert.largeur] as [number, number]) };
+    const vu: EtatJeu = { ...e, simulation: (({ seulement: _s, ...sim }) => sim)(e.simulation!), carte: { ...e.carte!, decouvert } };
+    const g = groupesAutour(vu, d, 400).find((x) => x.nombre > 0)!;
+    const t = devant(vu, p);
+    t.s.gibierSous = () => g.animal.id;
+    expect(sous(t, p)).toMatchObject({ tasId: 'sol-essai' });
+    expect(sous(t, { x: p.x + 1.4, y: p.y })).toEqual({ gibierId: g.animal.id });
   });
   it('à côté, c’est le champ seul, comme avant', () => {
     const { e, p, id } = surUnChamp();

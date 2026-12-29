@@ -514,3 +514,4 @@ Non demandé au créateur : choix faits en construisant, à changer s'il le veut
 - Les bêtes fuient quand on approche à moins de douze mètres, et reviennent une fois le calme retrouvé. C'est pour l'œil : cela ne change pas les chances.
 - Repoussés, comme convenu : la meute, le faucon, la chasse à courre et la garenne.
 
+- Avec les familles : personne ne chasse avant dix-huit ans, ni un ancien qui se repose, ni un ouvrier prêté à une famille. On ne se poste pas sur la terre d'une famille, loups et ours reculent devant sa maison comme devant les tiennes, et un trophée ne se range jamais chez elle. Blessé et enrhumé à la fois, on fait la moitié de l'ouvrage, pas moins.

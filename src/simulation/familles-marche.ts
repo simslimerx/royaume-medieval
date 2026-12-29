@@ -1,5 +1,5 @@
 import { JOURS_ANNEE } from '../carte/contrat';
-import { MEUBLES } from '../donnees/meubles';
+import { MEUBLES, TROPHEES } from '../donnees/meubles';
 import { METIERS } from '../donnees/metiers';
 import { type IdRessource, RESSOURCES } from '../donnees/ressources';
 import { RECETTES_MEUBLES } from '../donnees/recettes';
@@ -450,7 +450,8 @@ function tenirCommandes(m: Monde): void {
 /** Qui sait faire ce meuble au village, et ce qu'il en demande. */
 function maitreDe(m: Monde, type: string): { f: Installee; prix: number; vaut: number } | null {
   const r = RECETTES_MEUBLES[type];
-  if (!r || !MEUBLES[type]) return null;
+  // Un trophée se rapporte de la chasse : personne ne le fabrique.
+  if (!r || !MEUBLES[type] || TROPHEES.has(type)) return null;
   const vaut = Math.round(valeurMeuble({ type, finition: finitionNeuve(type) }));
   const l = siens(m).filter((f) => f.metier === r.metier || (f.metier === 'charpentier' && r.metier === 'menuisier')).map((f) => ({ f, vaut, prix: enPieces(vaut * partDuPrix(m, f, ARTISANS[f.metier]!.vend[0]!)) }));
   return l.sort((a, b) => a.prix - b.prix)[0] ?? null;
