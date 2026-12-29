@@ -5835,6 +5835,8 @@ async function entrepots(vue) {
   if (await page.locator('.invite.debuts > .fermer').isVisible()) await taper(o, '.invite.debuts > .fermer');
   const dite = () => lire(() => { const b = document.querySelector('.alerte-grave'); return b?.offsetParent ? b.textContent.replace(/\s/g, ' ') : ''; });
   await page.waitForFunction(() => /choses à garder dans 2 lieux/.test((document.querySelector('.alerte-grave')?.textContent ?? '').replace(/\s/g, ' ')), null, { timeout: 20000 });
+  // La fête du niveau parle d'abord : on la remet à plus tard.
+  for (let k = 0; k < 3 && !(await dite()); k++) { await page.locator('.messages-vie button:visible').filter({ hasText: 'Plus tard' }).first().click(); await o.attendre(700); }
   verifier(/engage un transporteur/.test(await dite()), `la raison est claire (${await dite()})`);
   await photo('une-seule-alerte');
   await page.locator('.alerte-grave').click();
