@@ -107,7 +107,7 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
     rafraichir() {
       const libre = s.visite && !s.familles.trace && !s.ecriture && !s.main && !s.dictee.enCours;
       // La carte d'une famille est ouverte : seule une alerte grave parle encore.
-      const parle = libre && !s.familles.carte;
+      const parle = libre && !s.familles.carte && s.maFamille.carte === null;
       visiteur.hidden = !parle || !s.recolte.visiteur;
       if (s.recolte.visiteur) texteVisiteur.textContent = s.recolte.visiteur.texte;
       jauges.hidden = !libre || !s.vit;

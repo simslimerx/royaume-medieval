@@ -43,6 +43,8 @@ export const SENTIERS_BRANCHES: boolean = reste('sentiers');
 export const ELEVAGE_BRANCHE: boolean = reste('elevage');
 /** Chapitre 5, partie A : des familles viennent vivre dans le pays. `#eteins=familles`. */
 export const FAMILLES_BRANCHEES: boolean = reste('familles');
+/** Chapitre 5, partie B : ma famille et la chronique. `#eteins=mafamille`. */
+export const MA_FAMILLE_BRANCHEE: boolean = FAMILLES_BRANCHEES && reste('mafamille');
 /** La cuve, le rouet, l'égouttoir et le moule à chandelles : `#eteins=ateliers`. Ils marchent avec les fours. */
 export const ATELIERS_BRANCHES: boolean = FOURS_BRANCHES && reste('ateliers');
 

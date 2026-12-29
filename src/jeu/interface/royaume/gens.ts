@@ -53,11 +53,11 @@ export function creerGens(o: Outils, fiche: (p: Habitant, plus: (HTMLElement | n
   const plusSur = (x: Ouvrier): (HTMLElement | null)[] => [
     x.plainte ? h('p', 'manque-r', x.plainte) : null,
     x.attend && o.peutAgir ? h('div', 'actions-r', bout(`prevenir/${x.id}`, 'plat-r fort', 'Aller lui dire ses ordres', () => void o.agir((e) => ordonner(e, ID_JOUEUR, { genre: 'prevenir', personneId: x.id }), `Ton personnage va parler à ${x.nom}.`))) : null,
-    h('dl', 'contrat-r', h('dt', '', 'Salaire'), h('dd', '', x.salaire ? `${direSalaire(x.salaire)}. ${x.paie}.` : 'Nourri et logé'), h('dt', '', 'Dort'), h('dd', '', x.lit ?? 'Pas encore de lit à lui'), h('dt', '', 'Chaque jour'),
+    h('dl', 'contrat-r', h('dt', '', x.proche ? 'Famille' : 'Salaire'), h('dd', '', x.proche ? x.proche : x.salaire ? `${direSalaire(x.salaire)}. ${x.paie}.` : 'Nourri et logé'), h('dt', '', 'Dort'), h('dd', '', x.lit ?? 'Pas encore de lit à lui'), h('dt', '', 'Chaque jour'),
       h('dd', '', x.consignes.length ? h('ol', '', ...x.consignes.map((c) => h('li', '', direConsigne(c)))) : 'Ce qu’il y a à faire', x.attend ? h('span', 'doux', ' Il n’a pas encore entendu : approche-toi de lui.') : null)),
     o.peutAgir ? h('div', 'actions-r', bout(`travaux/${x.id}`, 'plat-r', 'Ses travaux', () => aller({ genre: 'travaux', id: x.id, liste: [...x.consignes], autonome: x.autonome })),
-      x.du ? bout(`payer/${x.id}`, 'plat-r fort', `Payer ${nombre(x.du)} pièces`, () => o.agir((e) => payer(e, x.id, Math.max(1, Math.round(x.du / x.salaire))), `${x.nom} est payé.`)) : bout(`salaire/${x.id}`, 'plat-r', 'Son salaire', () => aller({ genre: 'salaire', id: x.id, salaire: x.salaire })),
-      bout(`renvoyer/${x.id}`, 'plat-r', 'Renvoyer', () => aller({ genre: 'renvoyer', id: x.id }))) : null,
+      ...(x.proche ? [] : [x.du ? bout(`payer/${x.id}`, 'plat-r fort', `Payer ${nombre(x.du)} pièces`, () => o.agir((e) => payer(e, x.id, Math.max(1, Math.round(x.du / x.salaire))), `${x.nom} est payé.`)) : bout(`salaire/${x.id}`, 'plat-r', 'Son salaire', () => aller({ genre: 'salaire', id: x.id, salaire: x.salaire })),
+      bout(`renvoyer/${x.id}`, 'plat-r', 'Renvoyer', () => aller({ genre: 'renvoyer', id: x.id }))])) : null,
   ];
   const direOu = (z: Consigne['zone'], sinon: string): string => (z ? `À ${Math.round(z.rayon)} mètres à la ronde` : sinon);
   const direConsigne = (c: Consigne): string => {

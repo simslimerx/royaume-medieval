@@ -1,0 +1,134 @@
+import type { IdMetier } from '../../../donnees/metiers';
+import { bouton, h } from '../dom';
+import {
+  ID_JOUEUR, LONGUEUR_NOM, type VueEnfant, type VueLignee, type VuePromis, adopter, choisirMetierEnfant, choisirSexe, demanderEnMariage, fixerNoces, lireChronique, lireLignee, neplusSouhaiter, nomDeMaisonPropose, nommerMaison, offrirA, prenomPropose, renommer, repondreAuParti, sePromener, souhaiterUnEnfant,
+} from '../lectures';
+import { insecables } from '../mode';
+import type { EtatJeu } from '../../contrat';
+import type { Outils, Rubrique } from './outils';
+
+/** L'écran « Ma famille » (maquette b19) : ce qui attend ta réponse, l'arbre, tes enfants, qui te plaît, et la page de chacun. */
+const ans = (n: number): string => (n < 1 ? 'moins d’un an' : `${n} an${n > 1 ? 's' : ''}`);
+const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
+type Ecran = { genre: 'tout' } | { genre: 'personne'; id: string } | { genre: 'lettre' } | { genre: 'metier'; id: string };
+
+export function creerMaFamille(o: Outils): Rubrique {
+  let vue: VueLignee | null = null;
+  let etat: EtatJeu | null = null;
+  let ecran: Ecran = { genre: 'tout' };
+  let essai = 0;
+  /** Ce qui est tapé dans un champ de nom, tant qu'on n'a pas gardé. */
+  const saisies = new Map<string, string>();
+  const aller = (e: Ecran): void => { ecran = e; o.peindre(); };
+  const bout = (cle: string, classe: string, texte: string, faire: () => void, inactif = false): HTMLButtonElement => {
+    const b = bouton(classe, faire, texte);
+    b.dataset.cle = cle;
+    b.disabled = inactif;
+    return b;
+  };
+  /** Un nom à écrire, « Au hasard », et « Garder ». */
+  const nommer = (cle: string, titre: string, actuel: string, hasard: () => string, garder: (v: string) => void): HTMLElement => {
+    const champ = h('input', 'nom-r');
+    Object.assign(champ, { type: 'text', value: saisies.get(cle) ?? actuel, maxLength: LONGUEUR_NOM, autocomplete: 'off', enterKeyHint: 'done' });
+    champ.dataset.cle = `nom/${cle}`;
+    champ.setAttribute('aria-label', titre);
+    const fini = (): void => { const v = champ.value; saisies.delete(cle); garder(v); };
+    champ.addEventListener('input', () => saisies.set(cle, champ.value));
+    champ.addEventListener('keydown', (t) => { t.stopPropagation(); if (t.key === 'Enter') { champ.blur(); fini(); } });
+    return h('div', 'nommer-r', champ, bout(`hasard/${cle}`, 'plat-r', 'Au hasard', () => { champ.value = hasard(); saisies.set(cle, champ.value); }), bout(`garder/${cle}`, 'principal', 'Garder', fini));
+  };
+  const tete = (p: { id: string; nom: string; age: number; personne: VueEnfant['personne'] }, choisi = false): HTMLElement => {
+    const b = bouton(`tete-r${choisi ? ' attend' : ''}`, () => aller({ genre: 'personne', id: p.id }), o.dessinGens(`arbre/${JSON.stringify(p.personne)}`, p), h('b', '', p.id === ID_JOUEUR ? 'Toi' : p.nom), h('span', 'doux', ans(p.age)));
+    b.dataset.cle = `tete/${p.id}`;
+    b.setAttribute('aria-label', `${p.nom}, ${ans(p.age)} : sa page`);
+    return b;
+  };
+  const agir = (f: Parameters<Outils['agir']>[0], dit?: string): boolean => !!o.agir(f, dit)?.ok;
+
+  // ── Ce qui attend une réponse
+  function questions(v: VueLignee): HTMLElement[] {
+    const l: HTMLElement[] = [];
+    const carte = (titre: string, texte: string, ...bas: (HTMLElement | null)[]): void => void l.push(h('article', 'cadre-r alerte-r question-r', h('b', '', titre), h('p', '', insecables(texte)), ...bas));
+    for (const e of v.enfants) if (e.aNommer) carte(e.adopte ? `${e.nom} arrive chez toi` : e.sexe === 'femme' ? 'Tu as une fille' : 'Tu as un fils', e.adopte ? 'Tu peux garder son prénom, ou lui en donner un autre.' : 'Choisis son prénom.', nommer(e.id, 'Son prénom', e.nom, () => prenomPropose(etat!, e.sexe, ++essai), (nom) => void agir((x) => renommer(x, e.id, nom), `Bienvenue, ${nom.trim()}.`)));
+    for (const e of v.enfants) if (e.aChoisir) carte(`${e.nom} a ${ans(e.age)}`, `Que va-t-${e.sexe === 'femme' ? 'elle' : 'il'} apprendre ?${e.doue ? ` ${majuscule(e.sexe === 'femme' ? 'elle' : 'il')} est ${e.sexe === 'femme' ? 'douée' : 'doué'} pour le métier de ${e.doue}.` : ''}`, h('div', 'actions-r', bout(`choisir/${e.id}`, 'principal', 'Choisir son métier', () => aller({ genre: 'metier', id: e.id }))));
+    if (v.lettre) carte(`Le père ${v.lettre.famille} t’écrit`, `Il voudrait te présenter ${v.lettre.nom}, ${ans(v.lettre.age)}. Encore ${v.lettre.reste} jour${v.lettre.reste > 1 ? 's' : ''} pour répondre.`, h('div', 'actions-r', bout('lire-parti', 'principal', 'Lire la lettre', () => aller({ genre: 'lettre' }))));
+    if (v.noces) carte(`Tes noces avec ${v.noces.nom}`, `${v.noces.reculees ? 'Il manquait de quoi nourrir tes invités. ' : ''}${v.noces.jours < 1 ? 'C’est aujourd’hui' : v.noces.jours === 1 ? 'C’est demain' : `Dans ${v.noces.jours} jours`}, à 15 h. Garde ${v.noces.invites} rations : une par invité.`, h('div', 'puces-r', ...v.noces.choix.map((n) => { const b = bout(`noces/${n}`, 'puce-r', `Dans ${n} jours`, () => void agir((x) => fixerNoces(x, n))); b.setAttribute('aria-pressed', String(v.noces!.jours === n)); return b; })));
+    return l;
+  }
+  // ── L'arbre
+  const arbre = (v: VueLignee): HTMLElement => h('div', `cadre-r arbre-r${v.enfants.length ? ' lignes' : ''}`, h('div', 'rang-arbre', tete(v.toi), v.conjoint ? tete(v.conjoint) : null), v.enfants.length ? h('div', 'rang-arbre enfants', ...v.enfants.map((e) => tete(e, e.aNommer || e.aChoisir))) : null);
+  const enfant = (e: VueEnfant): HTMLElement => h('div', 'ligne-r', o.dessinGens(`enfant/${JSON.stringify(e.personne)}`, e), h('p', '', h('b', '', `${e.nom}, ${ans(e.age)}`), h('span', 'doux', insecables(`${e.quoi}.${e.doue && e.age >= 8 ? ` ${e.sexe === 'femme' ? 'Douée' : 'Doué'} : ${e.doue}.` : ''}`))), bout(`page/${e.id}`, 'voir', 'Sa page', () => aller({ genre: 'personne', id: e.id })));
+  /** Quelqu'un qui te plaît : la barre et les trois gestes, avec la raison quand l'un d'eux attend. */
+  function promis(p: VuePromis): HTMLElement {
+    const plein = h('i', '');
+    plein.style.width = `${p.barre}%`;
+    const refus = !p.promener.possible ? p.promener.raison! : !p.demander.possible ? p.demander.raison! : p.demander.risque ? 'Tu peux demander, mais la réponse peut être non.' : '';
+    return h('article', 'cadre-r personne-r', h('div', 'ligne-r', o.dessinGens('promis', p), h('p', '', h('b', '', p.nom), h('span', 'doux', insecables(`${ans(p.age)}, ${p.metier}. ${p.qui}. Aime ${p.aime}.`))), o.voir(`promis/${p.id}`, p.nom, p.ou)),
+      h('p', 'mesure-r', h('span', '', p.humeur), h('span', 'jauge-r', plein)), refus ? h('p', 'doux', insecables(refus)) : null,
+      o.peutAgir ? h('div', 'actions-r', bout(`promener/${p.id}`, 'plat-r', 'Se promener', () => void agir((x) => sePromener(x, p.id)), !p.promener.possible), bout(`offrir/${p.id}`, 'plat-r', 'Offrir', () => void agir((x) => offrirA(x, p.id)), !p.offrir.possible), bout(`demander/${p.id}`, 'plat-r fort', 'Demander', () => void agir((x) => demanderEnMariage(x, p.id)), !p.demander.possible)) : null,
+      h('p', 'doux', insecables(p.offrir.possible ? `Offrir : ${p.offrir.dit}.` : p.offrir.dit)));
+  }
+  function projets(v: VueLignee): HTMLElement | null {
+    if (!o.peutAgir) return null;
+    const l: HTMLElement[] = [];
+    const ligne = (cle: string, titre: string, texte: string, bouton: string, faire: () => void, possible: boolean): void => void l.push(h('div', 'ligne-r', h('p', '', h('b', '', titre), h('span', 'doux', insecables(texte))), bout(cle, 'voir', bouton, faire, !possible)));
+    if (v.attendu) {
+      if (v.attendu.annonce) l.push(h('div', 'ligne-r', h('p', '', h('b', '', 'Un enfant est attendu'), h('span', 'doux', insecables(`Il naîtra dans ${v.attendu.jours} jour${v.attendu.jours > 1 ? 's' : ''}. Un berceau se pose dans Construire, Meubler, Dormir.`)))));
+      else ligne('ne-plus', 'Un enfant est souhaité', 'Il viendra dans un an environ. Le jeu te le dira 36 jours avant.', 'Changer d’avis', () => void agir(neplusSouhaiter), true);
+    } else if (v.souhait) ligne('souhaiter', 'Souhaiter un enfant', v.souhait.raison ?? 'Une bouche de plus, et des bras plus tard. Il viendra dans un an environ.', 'Souhaiter', () => void agir(souhaiterUnEnfant), v.souhait.possible);
+    if (v.toi.age >= 30 && !v.attendu) ligne('adopter', 'Adopter un enfant', v.adopter.raison ?? 'Un enfant de trois à onze ans, sans parents, arrive demain matin.', 'Adopter', () => void agir(adopter), v.adopter.possible);
+    return l.length ? o.section('Un enfant', o.cadre('', l)) : null;
+  }
+  function tout(v: VueLignee): HTMLElement {
+    const connus = v.promis.filter((p) => p.connu);
+    const autres = v.promis.filter((p) => !p.connu);
+    return h('div', '', ...questions(v), v.invite ? h('p', 'doux note-r', v.invite.phrase) : null,
+      h('section', '', h('div', 'titre-r', h('h2', '', v.maison ?? 'Ma famille')), arbre(v)),
+      v.enfants.length ? o.section('Tes enfants', o.cadre('', v.enfants.map(enfant))) : null, projets(v),
+      v.toi.libre && !v.noces ? o.section('Qui te plaît ?', v.promis.length ? h('div', 'fiches-r', ...[...connus, ...autres].slice(0, 8).map(promis)) : o.vide('Personne de libre près de chez toi pour le moment. Engage quelqu’un, attends que les enfants des familles grandissent, ou une lettre, quand tu seras paysan libre.')) : null,
+      o.peutAgir ? o.section('Le nom de ta maison', nommer('maison', 'Le nom de ta maison', v.maison?.replace(/^Maison (de |d’)/, '') ?? '', () => nomDeMaisonPropose(etat!, ++essai), (nom) => void agir((x) => nommerMaison(x, nom), 'Ta maison a un nom.'))) : null);
+  }
+
+  // ── Les écrans intérieurs
+  const interieur = (titre: string, ...corps: (HTMLElement | null)[]): HTMLElement => h('div', 'une-r ecran-r', bout('retour-famille', 'retour-r', 'Ma famille', () => aller({ genre: 'tout' })), h('h2', '', titre), ...corps);
+  function page(v: VueLignee, id: string): HTMLElement | null {
+    const e = v.enfants.find((x) => x.id === id);
+    const p = id === ID_JOUEUR ? v.toi : v.conjoint?.id === id ? v.conjoint : e;
+    if (!p) return null;
+    const parents = e ? [v.toi, ...(v.conjoint ? [v.conjoint] : [])].map((x) => (x.id === ID_JOUEUR ? 'toi' : x.nom)).join(' et ') : '';
+    const lignes = (lireChronique(etat!)?.maison ?? []).filter((l) => l.qui.includes(id) || (id === ID_JOUEUR && /^(Tu |Te |Ta )/.test(l.texte)));
+    const qui = e ? e.quoi : id === ID_JOUEUR ? (v.conjoint ? `Marié${v.toi.sexe === 'femme' ? 'e' : ''} à ${v.conjoint.nom}` : v.toi.sexe === 'femme' ? 'Pas encore mariée' : 'Pas encore marié') : `${majuscule(v.conjoint!.metier)}, ton conjoint`;
+    return interieur(id === ID_JOUEUR ? 'Toi' : p.nom,
+      h('article', 'cadre-r personne-r', h('div', 'ligne-r', o.dessinGens(`page/${JSON.stringify(p.personne)}`, p), h('p', '', h('b', '', ans(p.age)), h('span', 'doux', insecables(`${qui}.`))), 'ou' in p && p.ou ? o.voir(`page/${id}`, p.nom, p.ou) : null),
+        e ? h('p', 'doux', insecables(`${e.adopte ? `Adopté${e.sexe === 'femme' ? 'e' : ''} par` : `Enfant de`} ${parents}.${e.doue && e.age >= 8 ? ` ${e.sexe === 'femme' ? 'Douée' : 'Doué'} pour le métier de ${e.doue}.` : ''}`)) : null,
+        e?.savoir !== undefined ? ((): HTMLElement => { const i = h('i', ''); i.style.width = `${Math.round(e.savoir! * 100)}%`; return h('p', 'mesure-r', h('span', '', e.sexe === 'femme' ? 'Ce qu’elle sait déjà' : 'Ce qu’il sait déjà'), h('span', 'jauge-r', i)); })() : null,
+        e && e.age >= 12 && e.age < 18 && o.peutAgir ? h('div', 'actions-r', bout(`changer/${id}`, 'plat-r', e.apprend ? 'Changer de métier' : 'Choisir son métier', () => aller({ genre: 'metier', id }))) : null),
+      o.peutAgir ? o.section(id === ID_JOUEUR ? 'Ton prénom' : 'Son prénom', nommer(id, 'Prénom', p.nom, () => prenomPropose(etat!, p.sexe, ++essai), (nom) => void agir((x) => renommer(x, id, nom), 'C’est noté.'))) : null,
+      id === ID_JOUEUR && v.toi.libre && o.peutAgir ? o.section('Homme ou femme', h('div', 'segments choix-r', ...(['homme', 'femme'] as const).map((s) => { const b = bout(`sexe/${s}`, '', majuscule(s), () => void agir((x) => choisirSexe(x, s))); b.setAttribute('aria-pressed', String(v.toi.sexe === s)); return b; }))) : null,
+      o.section('Dans la chronique', lignes.length ? o.cadre('chronique-r', lignes.slice(-12).map((l) => h('div', 'ligne-r', h('b', 'an-r', `An ${l.an}`), h('p', '', l.texte)))) : o.vide('Rien encore.')));
+  }
+  function lettre(v: VueLignee): HTMLElement | null {
+    const l = v.lettre;
+    if (!l) return null;
+    return interieur('Une lettre pour toi', h('div', 'cadre-r lettre-famille', ...l.texte.map((t, i) => h('p', i === l.texte.length - 1 ? 'signature-r' : '', insecables(t)))),
+      h('div', 'actions-r', bout('parti/non', 'plat-r', 'Refuser', () => { if (agir((x) => repondreAuParti(x, false))) aller({ genre: 'tout' }); }), bout('parti/plus-tard', 'plat-r', 'Plus tard', () => aller({ genre: 'tout' })), bout('parti/oui', 'principal', `Inviter ${l.nom}`, () => { if (agir((x) => repondreAuParti(x, true))) aller({ genre: 'tout' }); })));
+  }
+  function metier(v: VueLignee, id: string): HTMLElement | null {
+    const e = v.enfants.find((x) => x.id === id);
+    if (!e) return null;
+    const choisir = (m: IdMetier): void => { if (agir((x) => choisirMetierEnfant(x, id, m))) aller({ genre: 'tout' }); };
+    return interieur(`Le métier de ${e.nom}`, h('p', 'doux', insecables('Avec quelqu’un chez toi qui connaît bien ce métier, l’apprentissage est meilleur. On peut changer plus tard : tout est alors à reprendre.')),
+      h('div', 'puces-r', ...v.metiers.map((m) => { const b = bout(`metier/${m.id}`, 'puce-r', `${m.nom}${e.doue && m.nom.toLowerCase() === e.doue ? ' (doué)' : ''}`, () => choisir(m.id)); b.setAttribute('aria-pressed', String(e.apprend === m.id)); return b; })));
+  }
+  return {
+    lire(e) { etat = e; return [(vue = lireLignee(e)), ecran.genre === 'personne' ? lireChronique(e)?.maison.length : 0]; },
+    corps() {
+      if (!vue) return o.vide('Ta famille commence sur la carte.');
+      const dedans = ecran.genre === 'personne' ? page(vue, ecran.id) : ecran.genre === 'lettre' ? lettre(vue) : ecran.genre === 'metier' ? metier(vue, ecran.id) : null;
+      if (!dedans) ecran = { genre: 'tout' };
+      return dedans ?? tout(vue);
+    },
+    reculer() { if (ecran.genre === 'tout') return false; aller({ genre: 'tout' }); return true; },
+    ouvrir() { ecran = { genre: 'tout' }; saisies.clear(); },
+  };
+}

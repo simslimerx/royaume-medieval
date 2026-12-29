@@ -101,14 +101,23 @@ describe('où tout se range', () => {
   });
   it('ce qui est gris ne répond pas', () => {
     const p = ouvrir(ok(S.activerMetiers(riche)), 'Mon rang');
-    for (const ecran of ['Aujourd’hui', 'Mon rang', 'Gens', 'Métiers', 'Commerce'] as const) {
+    for (const ecran of ['Aujourd’hui', 'Mon rang', 'Commerce'] as const) {
       p.page.ouvrir(p.etat(), ecran);
       const avant = p.racine().textContent;
-      const gris = p.contenu().tous().filter((x) => x.balise === 'button' && (x.className === 'ligne-r gris-r' || /^(Chronique|Ma famille)$/.test(x.textContent)));
+      const gris = p.contenu().tous().filter((x) => x.balise === 'button' && (x.className === 'ligne-r gris-r'));
       expect(gris.length, ecran).toBeGreaterThan(0);
       for (const b of gris) { expect(b.disabled).toBe(true); b.click(); }
       expect(p.racine().textContent).toBe(avant);
     }
+  });
+  it('« Ma famille » et « Chronique » répondent, même tout seul', () => {
+    const p = ouvrir(ok(S.activerMetiers(riche)), 'Gens');
+    p.contenu().tous().find((x) => x.balise === 'button' && x.textContent === 'Ma famille')!.click();
+    expect(p.contenu().textContent).toMatch(/Toi/);
+    expect(p.contenu().textContent).toMatch(/Qui te plaît/);
+    p.page.ouvrir(p.etat(), 'Mon rang');
+    p.contenu().tous().find((x) => x.balise === 'button' && x.textContent === 'Chronique')!.click();
+    expect(p.contenu().textContent).toMatch(/An 1.*Tu arrives/);
   });
 });
 

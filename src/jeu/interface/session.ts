@@ -26,6 +26,8 @@ import { RecolteMinerale } from './minerai';
 import { batir } from './outils/batir';
 import { type CibleAgir } from './fiches';
 import { RegardEtages } from './etages';
+import { MA_FAMILLE_BRANCHEE } from './ajouts';
+import { MaFamille } from './maFamille';
 import { type IdCulture, allerA, envoyerAEtage, acheterTerrain, besoinsActifs, culturesActives, peutDeplacerMaison, caravane, estCouverte, estFait, empieteChezEux, toucheAuGage, maisonsDesFamilles } from './lectures';
 import { Brosse, type ModeSol } from './outils/brosse';
 import { deplacer } from './outils/deplacer';
@@ -147,6 +149,7 @@ export class Session implements EcouteurGestes {
   readonly recolte = new RecolteMinerale(this);
   /** L'étage que l'on regarde, dans un lieu qui en a plusieurs. */
   readonly familles = new Familles(this);
+  readonly maFamille = new MaFamille(this);
   readonly etages = new RegardEtages(this, lieuMine);
   /** Agir : le petit menu qui paraît quand on tient le doigt sur une chose. */
   readonly roulette = new Roulette(this);
@@ -391,6 +394,7 @@ export class Session implements EcouteurGestes {
     this.arreterGeste();
     this.familles.annulerTrace();
     this.familles.fermer();
+    this.maFamille.fermer();
     this.familles.lacher();
     this.entrerDans(o);
     this.dictee.oublier();
@@ -795,9 +799,12 @@ export class Session implements EcouteurGestes {
     if (this.visite && this.toucherEtage(p)) return;
     if (this.visite && !this.dictee.qui) {
       // Quelqu'un d'une famille, ou sa terre : sa petite carte. À côté, elle se referme, et rien d'autre.
+      const invite = this.tiroir || !MA_FAMILLE_BRANCHEE ? null : this.maFamille.sous(p);
+      if (invite) return this.maFamille.ouvrir(invite);
       const f = this.tiroir ? null : this.familles.sous(p);
       if (f) return this.familles.ouvrir(f);
       if (this.familles.carte) return this.familles.fermer();
+      if (this.maFamille.carte !== null) return this.maFamille.fermer();
       const chezEux = this.tiroir ? null : this.familles.maisonSous(p);
       if (chezEux) return this.basculerToitDe(chezEux);
     }
@@ -1152,7 +1159,7 @@ export class Session implements EcouteurGestes {
 
   /** Y a-t-il quelque chose à quitter ? Sinon la barre principale est là, et la carte seule. */
   get peutRevenir(): boolean {
-    return !!this.familles.trace || !!this.familles.carte || this.roulette.ouverte || this.fileOuverte || !!this.menuMeuble?.ouvert || !!this.dictee.enCours || !!this.main || !!this.tiroir || !!this.nature || !!this.selection.cible || this.outil !== 'regarder';
+    return !!this.familles.trace || !!this.familles.carte || this.maFamille.carte !== null || this.roulette.ouverte || this.fileOuverte || !!this.menuMeuble?.ouvert || !!this.dictee.enCours || !!this.main || !!this.tiroir || !!this.nature || !!this.selection.cible || this.outil !== 'regarder';
   }
   /** Le bouton Retour, Échap et le retour du téléphone : un cran en arrière. Faux s'il n'y a rien à quitter. */
   revenir(): boolean {
@@ -1164,6 +1171,10 @@ export class Session implements EcouteurGestes {
     }
     if (this.familles.carte) {
       this.familles.fermer();
+      return true;
+    }
+    if (this.maFamille.carte !== null) {
+      this.maFamille.fermer();
       return true;
     }
     if (this.roulette.ouverte) {
@@ -1267,6 +1278,7 @@ export class Session implements EcouteurGestes {
     this.promeneur.suivre(dt);
     this.recolte.suivre(dt);
     this.familles.avancer(dt);
+    if (MA_FAMILLE_BRANCHEE) this.maFamille.avancer(dt);
     this.dictee.suivre();
     this.roulette.suivre(dt);
     this.camera.avancer(dt);

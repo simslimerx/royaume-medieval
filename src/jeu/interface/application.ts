@@ -37,6 +37,7 @@ import { contexte } from './actions';
 import { ESSAIS } from './ajouts';
 import { creerCarteFile } from './carteFile';
 import { creerCarteFamille } from './carteFamille';
+import { creerCarteRencontre } from './carteRencontre';
 import { estDeFamille } from '../../simulation';
 import { lireVersion } from './meubler/donnees';
 import { RUBRIQUES_JARDIN, entreeDehors, entreeMeuble } from './meubler/rubriques';
@@ -343,6 +344,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     voir(ou);
     if (s.recolte.grave?.familleId) s.familles.ouvrir(s.recolte.grave.familleId);
   }, lettre: ouvrirLettre, visiteur(personneId, ou) {
+    if (personneId.startsWith('ma-famille/')) return ouvrirRoyaume('Ma famille');
     if (estDeFamille(personneId)) {
       s.familles.ouvrir(personneId);
       s.camera.approcher({ x0: ou.x - 4, y0: ou.y - 4, x1: ou.x + 4, y1: ou.y + 4 }, ECHELLE_VOIR);
@@ -361,6 +363,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   const carteFamille = creerCarteFamille(s, peintre, { nommer(id, nom) {
     void demander(racine, 'Le nom de cette famille', 'Il se lit sur leur pancarte.', [{ valeur: '', texte: 'Annuler' }, { valeur: 'oui', texte: 'Garder', principal: true }], { saisie: nom, longueur: 20 }).then((v) => { if (v) s.recolte.appliquer(nommerFamille(s.partie.etat, id, v)); });
   } });
+  const carteRencontre = creerCarteRencontre(s, peintre);
   const ordres = creerOrdres(s);
   barres.annonces.prepend(ordres.element);
   const chercherIci = (): void => {
@@ -429,7 +432,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   if (premiersPas) canvas.addEventListener('pointerdown', premiersPas.replier);
 
   const calque = creerCalque(s, mouvementReduit);
-  racine.append(canvas, calque.element, barres.haut, ...(vie ? [vie.jauges] : []), ...(premiersPas ? [premiersPas.pastille] : []), barres.annonces, invite, bas, diagnostic, ecriture.element, carteFile.element, carteFamille.element, rouleau.element);
+  racine.append(canvas, calque.element, barres.haut, ...(vie ? [vie.jauges] : []), ...(premiersPas ? [premiersPas.pastille] : []), barres.annonces, invite, bas, diagnostic, ecriture.element, carteFile.element, carteFamille.element, carteRencontre.element, rouleau.element);
   etiqueterTout(racine, detecteur.mode);
 
   const moteur = creerMoteur(canvas);
@@ -761,6 +764,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     fluidite.suivre(performance.now());
     carteFile.suivre(performance.now());
     carteFamille.suivre(performance.now());
+    carteRencontre.suivre(performance.now());
     menuMeubler.suivre(performance.now());
     souris.suivre();
     if (s.tiroir === 'menu') contenus.get('menu')?.rafraichir();

@@ -1,7 +1,8 @@
 import type { Peintre } from '../../catalogue/peintre';
 import { bouton, h } from './dom';
 import { type NomIcone, icone } from './icones';
-import { type VueFamille, type VueLaissee, gens, lireAuVillage } from './lectures';
+import { type VueFamille, type VueLaissee, gens, lireAuVillage, peutPlaire } from './lectures';
+import { MA_FAMILLE_BRANCHEE } from './ajouts';
 import { insecables } from './mode';
 import { iconeRoyaume } from './royaume/icones';
 import { portrait } from './royaume/images';
@@ -125,7 +126,8 @@ export function creerCarteFamille(session: Session, peintre: Peintre, o: { nomme
         const offrir = action(iconeRoyaume('coeur'), 'Offrir', () => { f.offrir(); prochain = 0; vu = ''; });
         offrir.toggleAttribute('disabled', !!c.cadeau.refus);
         pied.classList.remove('demande');
-        return void pied.replaceChildren(offrir, ...(c.renvoyable ? [action('charrette', 'Renvoyer', () => f.renvoyer())] : []));
+        const grand = MA_FAMILLE_BRANCHEE ? v.membres.find((x) => peutPlaire(session.partie.etat, x.id)) : undefined;
+        return void pied.replaceChildren(...(grand ? [action('moi', grand.nom, () => session.maFamille.ouvrir(grand.id))] : []), offrir, ...(c.renvoyable ? [action('charrette', 'Renvoyer', () => f.renvoyer())] : []));
       }
       if (pret) {
         pied.classList.add('demande');

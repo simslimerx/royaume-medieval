@@ -373,6 +373,7 @@ export class Recolte {
       this.s.ouvrir(null);
     }
     else if (l.geste === 'battant' && c0 && 'battantId' in c0) this.s.basculerPorte(c0.battantId);
+    else if (l.geste === 'rencontre' && c0 && 'personneId' in c0) this.s.maFamille.ouvrir(c0.personneId);
     else if (l.geste === 'barrer' && c0 && 'battantId' in c0) this.s.barrer(c0.battantId);
     else if (l.geste === 'abandonner' && c0) this.s.abandonner(c0);
     else if (l.geste === 'question') this.s.confirmer('Enlever ce champ ?', 'Ce qui y pousse est perdu, et cela ne s’annule pas.', 'Enlever', () => { if (l.ordre) this.appliquer(l.ordre(this.etat)); });
@@ -625,7 +626,12 @@ export class Recolte {
     const v = liste.find((a) => a.personneId && a.ou && (a.id === 'marchand' || a.id.startsWith('journalier:')) && !this.recus.has(a.personneId));
     // Une famille attend une réponse : elle passe devant un journalier, et reste annoncée tant qu'on ne lui a pas répondu.
     const f = liste.find((a) => a.familleId && a.ou && /^famille(_aide|_bras)?:/.test(a.id));
-    if (f) {
+    // Une question de ma famille : un prénom, un métier, la lettre d'un parti. Elle mène à sa page.
+    const q = f ? undefined : liste.find((a) => a.maFamille && /^(nommer|metier|parti|invite):/.test(a.id));
+    if (q) {
+      const cle = `ma-famille/${q.id}`;
+      if (this.visiteur?.personneId !== cle) { this.visiteur = { personneId: cle, ou: { x: 0, y: 0 }, texte: q.phrase.replace(/ Réponds dans .*/, '').replace(/ : .*/, '') }; s.version++; }
+    } else if (f) {
       if (this.visiteur?.personneId !== f.familleId) { this.visiteur = { personneId: f.familleId!, ou: f.ou!, texte: f.id.startsWith('famille_aide:') ? f.phrase.replace(/ n’ont .*/, ' te demandent de l’aide') : f.id.startsWith('famille_bras:') ? f.phrase.replace(/ ont trop .*/, ' voudraient un de tes ouvriers') : f.phrase.replace(/ : .*/, '') }; s.version++; }
     } else if (v?.personneId !== this.visiteur?.personneId) {
       this.visiteur = v ? { personneId: v.personneId!, ou: v.ou!, texte: v.id === 'marchand' ? 'Le marchand est là' : `${gens(etat).find((g) => g.id === v.personneId)?.nom} cherche du travail` } : null;
