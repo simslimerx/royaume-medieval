@@ -5784,7 +5784,7 @@ async function preparerCieux() {
   const [M, c, F] = await Promise.all(['/src/modele/index.ts', '/src/carte/index.ts', '/src/jeu/banc/ciel.ts'].map((x) => v.ssrLoadModule(x)));
   M.brancherCarte(c.generateur, c.climatPour);
   const { f, etats, champ, pre } = F.sousLeCiel();
-  cieux = { f, champ, pre, textes: Object.fromEntries(Object.entries(etats).map(([k, e]) => [k, JSON.stringify({ nom: 'La ferme', partie: M.serialiser(e) })])), etats: Object.fromEntries(Object.entries(etats).map(([k, e]) => [k, { simulation: e.simulation, horloge: e.horloge }])) };
+  cieux = { f, champ, pre, textes: Object.fromEntries(Object.entries(etats).map(([k, e]) => [k, JSON.stringify({ nom: 'La ferme', partie: M.serialiser({ ...e, horloge: { ...e.horloge, vitesse: 0 } }) })])), etats: Object.fromEntries(Object.entries(etats).map(([k, e]) => [k, { simulation: e.simulation, horloge: e.horloge }])) };
   await v.close();
   return cieux;
 }
@@ -5895,7 +5895,7 @@ async function meteo(vue) {
   await page.locator('.offre-vie .principal', { hasText: 'Rentrer le foin' }).waitFor({ timeout: 20000 });
   verifier(/Pluie demain/.test(await page.locator('.offre-vie').innerText()), 'la veille, on parle du foin');
   await photo('foin-la-veille');
-  await page.locator('.offre-vie .principal').click();
+  await page.locator('.offre-vie .principal', { hasText: 'Rentrer le foin' }).click();
   await o.attendre(400);
   verifier(await lire(() => window.jeu.session.partie.etat.simulation.personnes[0].ordres.some((x) => x.cle?.startsWith('d:elevage/pre/'))), 'il va le rentrer');
   await o.contexte.close();

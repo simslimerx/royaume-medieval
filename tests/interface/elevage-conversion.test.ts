@@ -32,7 +32,8 @@ describe.each(Object.entries(parties))('une partie de la 4.049 : %s', (_n, texte
     const e = lire(texte).etat;
     const p = peupler(e);
     expect(p.simulation!.elevage).toEqual({ enclos: [], pres: [] });
-    const { elevage: _e, ...reste } = p.simulation!;
+    // La météo, lot suivant, arrive avec lui : elle a son essai (`meteo.test.ts`).
+    const { elevage: _e, meteo: _m, ...reste } = p.simulation!;
     const { elevage: _f, ...avant } = peupler(e, false).simulation!;
     expect(sansRendre(reste as unknown as Brut)).toEqual(sansRendre(avant as unknown as Brut));
     const plusTard = S.avancer(p, 48);
@@ -44,7 +45,7 @@ describe.each(Object.entries(parties))('une partie de la 4.049 : %s', (_n, texte
 it('ce que les parts suivantes du chapitre 5 écriront n’est pas perdu par ce lot', () => {
   const b = brut(Object.values(parties)[0]!);
   const sim = b['simulation'] as Brut;
-  const plus = { familles: [{ id: 'famille-1' }], lignee: { depuis: 3 }, chasse: { gibier: 4 }, meteo: { ciel: 'orage' } };
+  const plus = { familles: [{ id: 'famille-1' }], lignee: { depuis: 3 }, chasse: { gibier: 4 }, meteo: { depuis: 1440 } };
   const personnes = (sim['personnes'] as Brut[]).map((p, i) => (i ? p : { ...p, vie: { ne: -20 } }));
   const relu = brut(serialiser(lire(JSON.stringify({ ...b, version: 6, simulation: { ...sim, ...plus, personnes } })).etat))['simulation'] as Brut;
   expect(relu).toMatchObject(plus);

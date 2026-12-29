@@ -474,18 +474,16 @@ const scenes = {
       await aller(nue, 'tempete-sans');
       const clair = moyenne(); const a = await mesurer();
       await aller(e2);
-      res.push([m.orage.force === 0 && Math.abs(moyenne() - clair) < 2, `éteinte dans le jeu : clarté ${clair.toFixed(0)} puis ${moyenne().toFixed(0)}`]);
-      // Le chapitre 4, allumé ici seulement.
-      m.orage.constructor.montree = true;
-      await aller(e2, 'tempete');
+      res.push([m.ciel.force === 0 && Math.abs(moyenne() - clair) < 2, `sans la météo, rien ne se voit : clarté ${clair.toFixed(0)} puis ${moyenne().toFixed(0)}`]);
+      m.ciel.regule = false;
+      await aller({ ...e2, simulation: { ...e2.simulation, meteo: { depuis: -1e6 } } }, 'tempete');
       const sombre = moyenne(); const b = await mesurer();
-      res.push([m.orage.force > 0.5 && sombre < clair * 0.92, `jour ${jour}, 18 h : force ${m.orage.force}, clarté ${clair.toFixed(0)} puis ${sombre.toFixed(0)}`]);
+      res.push([m.ciel.force > 0.5 && sombre < clair * 0.92, `jour ${jour}, 18 h : force ${m.ciel.force}, clarté ${clair.toFixed(0)} puis ${sombre.toFixed(0)}`]);
       res.push([true, `coût sans tempête : ${a} ; avec : ${b}`]);
-      m.orage.constructor.montree = false;
       s.partie.remplacer(o.depart);
       await o.pret();
       await o.attendre(2500);
-      res.push([m.orage.force === 0, 'la tempête finie, plus rien']);
+      res.push([m.ciel.force === 0, 'la tempête finie, plus rien']);
       return res;
     });
   },
