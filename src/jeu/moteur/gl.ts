@@ -10,6 +10,7 @@ import type { Boite } from '../../rendu/formes';
  */
 
 import { PALEUR_LUEUR } from '../../rendu/pipeline';
+import { BLOC, UTILE } from './mesures';
 import { FLAMMES_MAX } from './lumieres-gl';
 
 type GL = WebGL2RenderingContext;
@@ -75,10 +76,46 @@ void main() {
   vUv = aPos.zw; vCarte = aPos.xy * uCarte.xy + uCarte.zw; vOmbre = aHaut.x;
 }`;
 
-const FS_ECRAN = (mode: 'jour' | 'sombre' | 'eclaire'): string => `${ENTETE}
+/**
+ * Les gens, tous d'un seul trait. Chacun dit sa place, son image, puis (attribut 2) le bloc derrière lequel il passe et la case de l'atlas des `Devant`
+ * (moteur.ts) où est peint ce que ce bloc montre au-dessus de lui : à gauche les feuillages et les toits, à droite les ombres. `aHaut.y` négatif : rien
+ * au-dessus de lui.
+ */
+export const FLOTTANTS_GENS = 11;
+export const ATTRIBUTS_GENS = [4, 3, 4] as const;
+const VS_GENS = (ombre: boolean): string => `${ENTETE}
+layout(location=0) in vec4 aPos;
+layout(location=1) in vec3 aHaut; // hauteur (pour son ombre) ou part d'ombre (pour lui), valeur des couleurs du bloc, force du soleil
+layout(location=2) in vec4 aBloc; // colonne et rangée du bloc, case de l'atlas
+uniform vec4 uCamera; uniform vec4 uCarte; uniform vec2 uSoleil; uniform float uBloc; // blocs par mètre
+out vec2 vUv; out vec2 vCarte; out float vOmbre; out vec2 vBloc; flat out vec4 vDevant;
+void main() {
+  vec2 p = aPos.xy${ombre ? ' + uSoleil * aHaut.x' : ''};
+  gl_Position = vec4(p * uCamera.xy + uCamera.zw, 0., 1.);
+  vUv = aPos.zw; vCarte = p * uCarte.xy + uCarte.zw; vOmbre = aHaut.x;
+  vBloc = p * uBloc - aBloc.xy; vDevant = vec4(aBloc.zw, aHaut.yz);
+}`;
+/** `vBloc` va de 0 à 1 dans la part utile du bloc ; au-delà, c'est au bloc voisin de dessiner. `uRogne` : seuls les carreaux marqués de l'écran sont à refaire. */
+const LIRE_DEVANT = `if (texture(uA, vUv).a < .003) discard;
+  if (uRogne > 0 && texelFetch(uCarreaux, ivec2(gl_FragCoord.xy) / uRogne, 0).r == 0.) discard;
+  vec4 devant = vec4(0.); float ombre = vOmbre;
+  if (vDevant.z >= 0.) {
+    if (vBloc.x < 0. || vBloc.y < 0. || vBloc.x >= 1. || vBloc.y >= 1.) discard;
+    vec2 q = (vDevant.xy * vec2(2., 1.) + (vBloc * ${UTILE}. + 1.) / ${BLOC}.) * ${BLOC}. / vec2(textureSize(uDevant, 0));
+    devant = textureLod(uDevant, q, 0.);
+    ombre = textureLod(uDevant, q + vec2(${BLOC}. / float(textureSize(uDevant, 0).x), 0.), 0.).g * vDevant.w;
+  }`;
+const ENTREES_GENS = `uniform sampler2D uDevant; uniform sampler2D uCarreaux; uniform int uRogne;
+in vec2 vBloc; flat in vec4 vDevant;`;
+
+/**
+ * `gens` : quelqu'un posé sur l'écran composé, mais derrière ce que son bloc montre au-dessus de lui. Là où l'écran vaut `d + (1 - d.a) * dessous`,
+ * le poser sous `d` revient exactement à écrire `p.a * d + (1 - d.a) * p` par-dessus, avec la transparence `p.a` : rien à relire ni à repeindre.
+ */
+const FS_ECRAN = (mode: 'jour' | 'sombre' | 'eclaire', gens = false): string => `${ENTETE}
 uniform sampler2D uA; uniform vec3 uFond; uniform float uGain;
 /** 1 : quelqu'un posé par-dessus l'écran déjà composé, avec sa transparence ; 0 : un bloc, opaque. */
-uniform float uDessus; uniform vec3 uTeinteOmbre;
+${gens ? `const float uDessus = 1.; ${ENTREES_GENS}` : 'uniform float uDessus;'} uniform vec3 uTeinteOmbre;
 ${mode === 'eclaire' ? 'uniform sampler2D uLumiere;' : 'uniform vec3 uAmbiance;'}
 ${mode === 'sombre' ? 'uniform vec2 uPale;' : ''} ${mode === 'jour' ? '' : 'uniform vec3 uVoile;'}
 in vec2 vUv; in vec2 vCarte; in float vOmbre;
@@ -87,7 +124,9 @@ const vec3 LUMINANCE = vec3(.3, .59, .11);
 void main() {
   vec4 c = texture(uA, vUv);
   c.rgb *= uGain;
-  if (uDessus > .5) c.rgb *= mix(vec3(1.), uTeinteOmbre, vOmbre);
+${gens ? `  ${LIRE_DEVANT}
+  c.rgb *= mix(vec3(1.), uTeinteOmbre, ombre);
+  c.rgb = c.rgb * (1. - devant.a) + devant.rgb * max(0., vDevant.z) * c.a;` : '  if (uDessus > .5) c.rgb *= mix(vec3(1.), uTeinteOmbre, vOmbre);'}
 ${
   mode === 'jour'
     ? '  c.rgb *= uAmbiance;'
@@ -146,6 +185,17 @@ void main() {
   float a = texture(uA, vUv).a * vForces.x * min(1., 2. * (1. - uMelange));
   if (uMelange > 0.) a = max(a, texture(uB, vUv).a * vForces.y * min(1., 2. * uMelange));
   sortie = uCanal * a;
+}`;
+
+/** L'ombre de quelqu'un, au sol : ce qui passe devant lui la cache aussi. */
+const FS_OMBRE_GENS = `${ENTETE}
+uniform sampler2D uA; uniform vec4 uCanal;
+${ENTREES_GENS}
+in vec2 vUv; in float vOmbre;
+out vec4 sortie;
+void main() {
+  ${LIRE_DEVANT}
+  sortie = uCanal * (texture(uA, vUv).a * (1. - devant.a));
 }`;
 
 /** Brouillard : son parchemin s'assombrit la nuit comme le reste, sans recevoir les lampes. */
@@ -362,6 +412,19 @@ export class Flux {
     for (let i = 0; i < v.length; i++) this.donnees[this.n++] = v[i]!;
   }
 
+  /** Ce que couvrent ces sommets : pour un flux écrit en pixels de l'écran, l'endroit où ils se verront. */
+  place(premier: number, nombre: number): Boite {
+    const r = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+    for (let i = premier * this.pas; i < (premier + nombre) * this.pas; i += this.pas) {
+      const [x, y] = [this.donnees[i]!, this.donnees[i + 1]!];
+      if (x < r.x0) r.x0 = x;
+      if (x > r.x1) r.x1 = x;
+      if (y < r.y0) r.y0 = y;
+      if (y > r.y1) r.y1 = y;
+    }
+    return r;
+  }
+
   /** Envoie les sommets et prépare le dessin. */
   envoyer(): void {
     const { gl } = this;
@@ -383,6 +446,8 @@ export class Atelier3D {
   readonly ombre: Programme;
   readonly tampon: Programme;
   readonly silhouette: Programme;
+  /** Les gens : leur ombre, puis eux, à chaque heure du jour. */
+  readonly gens: { ombre: Programme; jour: Programme; sombre: Programme; eclaire: Programme };
   readonly voile: Programme;
   readonly lumiere: Record<Passe, Programme>;
   readonly guide: Programme;
@@ -398,6 +463,7 @@ export class Atelier3D {
     this.reducteur = gl.createFramebuffer();
     this.image = compiler(gl, VS_IMAGE, FS_IMAGE);
     this.ecran = { jour: compiler(gl, VS_ECRAN, FS_ECRAN('jour')), sombre: compiler(gl, VS_ECRAN, FS_ECRAN('sombre')), eclaire: compiler(gl, VS_ECRAN, FS_ECRAN('eclaire')) };
+    this.gens = { ombre: compiler(gl, VS_GENS(true), FS_OMBRE_GENS), jour: compiler(gl, VS_GENS(false), FS_ECRAN('jour', true)), sombre: compiler(gl, VS_GENS(false), FS_ECRAN('sombre', true)), eclaire: compiler(gl, VS_GENS(false), FS_ECRAN('eclaire', true)) };
     this.ombre = compiler(gl, VS_OMBRE, FS_OMBRE);
     this.tampon = compiler(gl, VS_IMAGE, FS_TAMPON);
     this.silhouette = compiler(gl, VS_SILHOUETTE, FS_SILHOUETTE);

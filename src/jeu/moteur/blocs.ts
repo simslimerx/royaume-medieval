@@ -1,6 +1,7 @@
 import { PERIODE_VISEE } from './diagnostic';
 import type { Boite } from '../../rendu/formes';
 import type { Atelier3D, Surface } from './gl';
+import { BLOC, UTILE } from './mesures';
 
 /**
  * La carte est découpée en BLOCS carrés, peints une fois (toutes couches et ombres comprises) puis
@@ -9,9 +10,7 @@ import type { Atelier3D, Surface } from './gl';
  * blocs par image, à tour de rôle, avec des écarts plus petits qu'un pixel.
  */
 
-/** Côté d'un bloc en pixels, dont un pixel de bord de chaque côté pour des raccords invisibles. */
-export const BLOC = 256;
-export const UTILE = BLOC - 2;
+export { BLOC, UTILE };
 
 export interface Soleil {
   dx: number;
