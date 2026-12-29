@@ -155,7 +155,10 @@ export function placeReservee(m: Monde, s: Stock, r: IdRessource): number {
 /** Ce que ce meuble contient, plein à ras bord. */
 const contenance = (k: Conteneur): number => capaciteDe(k.type)!.quantite;
 /** Place libre pour cette ressource, celle des autres quantités à garder mise à part. */
-export const placeOuverte = (m: Monde, s: Stock, r: IdRessource): number => Math.max(0, placePour(m.etat, s, r) - placeReservee(m, s, r));
+export function placeOuverte(m: Monde, s: Stock, r: IdRessource): number {
+  const place = placePour(m.etat, s, r);
+  return place > 0 ? Math.max(0, place - placeReservee(m, s, r)) : 0;
+}
 /** Combien on peut demander de garder au plus : ce que les meubles du lieu contiennent, une fois servies les autres quantités. */
 export function gardeAuPlus(m: Pick<Monde, 'etat' | 'sim'>, l: LieuDeRangement, r: IdRessource, autres: readonly (readonly [IdRessource, number])[]): number {
   const tous = [...autres.filter(([x]) => x !== r), [r, l.meubles.reduce((n, k) => n + contenance(k), 0)] as const];
@@ -178,6 +181,21 @@ export function meublePour(m: Monde, l: LieuDeRangement, r: IdRessource, p: Vec)
 
 // ───────────── Ce qui est en route ─────────────
 
+const alleesVues = memoire<Allees>();
+interface Allees { porteurs: readonly Personne[]; de: ReadonlyMap<string, readonly Personne[]>; ouvriers: readonly Personne[] }
+/** Qui porte, qui va prendre où (ou en a reçu l'ordre), et qui travaille : la liste des gens lue une seule fois par choix, et non pour chaque tas. Dans l'ordre de la liste. */
+export const allees = (m: Pick<Monde, 'sim'>): Allees => alleesVues([m.sim.personnes, version(m.sim.personnes)], () => {
+  const [porteurs, ouvriers, de] = [[] as Personne[], [] as Personne[], new Map<string, Personne[]>()];
+  const noter = (id: string | undefined, q: Personne): void => { if (id === undefined) return; const l = de.get(id); if (!l) de.set(id, [q]); else if (l.at(-1) !== q) l.push(q); };
+  for (const q of m.sim.personnes) {
+    const a = q.activite;
+    if (a.genre === 'porter') { porteurs.push(q); if (a.etape === 'aller') noter(a.de, q); }
+    else if (a.genre === 'travailler') ouvriers.push(q);
+    for (const o of q.ordres) if (o.genre === 'porter') noter(o.de, q);
+  }
+  return { porteurs, de, ouvriers };
+});
+
 /** Ce qu'il chargera encore de cette ressource, là où il va : ce qui tient dans ses bras, ou sur la bête qu'il prend. */
 export function chargeProbable(m: Pick<Monde, 'sim'>, q: Personne, r: IdRessource): number {
   const { attele } = q.activite;
@@ -189,9 +207,9 @@ export function chargeProbable(m: Pick<Monde, 'sim'>, q: Personne, r: IdRessourc
 export function enRouteVers(m: Pick<Monde, 'sim' | 'etat'>, l: LieuDeRangement, r: IdRessource, sauf?: string): { quantite: number; qui?: Personne } {
   let n = 0;
   let qui: Personne | undefined;
-  for (const q of m.sim.personnes) {
+  for (const q of allees(m).porteurs) {
     const a = q.activite;
-    if (a.genre !== 'porter' || a.vers === undefined || q.id === sauf || !l.meubles.some((k) => k.id === a.vers)) continue;
+    if (a.vers === undefined || q.id === sauf || !l.meubles.some((k) => k.id === a.vers)) continue;
     const x = quantite(q.porte, r) + (a.etape === 'aller' && a.ressource === r ? Math.min(chargeProbable(m, q, r), quantite(stockDe(m, a.de)?.contenu ?? {}, r)) : 0);
     if (x <= RIEN) continue;
     n += x;
@@ -200,16 +218,17 @@ export function enRouteVers(m: Pick<Monde, 'sim' | 'etat'>, l: LieuDeRangement, 
   return { quantite: n, ...(qui && { qui }) };
 }
 /** Ce que d'autres vont prendre dans cette réserve. */
-const enPartance = (m: Pick<Monde, 'sim'>, id: string, r: IdRessource, sauf?: string): number => m.sim.personnes.reduce((n, q) => n + (q.id !== sauf && q.activite.genre === 'porter' && q.activite.etape === 'aller' && q.activite.de === id && q.activite.ressource === r ? chargeProbable(m, q, r) : 0), 0);
+const enPartance = (m: Pick<Monde, 'sim'>, id: string, r: IdRessource, sauf?: string): number => (allees(m).de.get(id) ?? []).reduce((n, q) => n + (q.id !== sauf && q.activite.genre === 'porter' && q.activite.etape === 'aller' && q.activite.de === id && q.activite.ressource === r ? chargeProbable(m, q, r) : 0), 0);
 
 // ───────────── Où prendre ─────────────
 
 /** Quelqu'un des siens dort-il là ? Ses vivres sont pour lui. */
-const habitee = (m: Pick<Monde, 'etat' | 'sim'>, maisonId: string): boolean => m.sim.personnes.some((p) => {
-  if (p.statut === 'libre') return false;
+const habitee = (m: Pick<Monde, 'etat' | 'sim'>, maisonId: string): boolean => habitees([m.sim.personnes, version(m.sim.personnes), m.etat], () => new Set(m.sim.personnes.flatMap((p) => {
+  if (p.statut === 'libre') return [];
   const lit = meubleDe(m.etat, p.lit);
-  return (!!lit && logementDe(m.etat, lit) === maisonId) || (p.activite.genre === 'dormir' && p.activite.vers === maisonId);
-});
+  return [lit && logementDe(m.etat, lit), p.activite.genre === 'dormir' ? p.activite.vers : undefined];
+}))).has(maisonId);
+const habitees = memoire<ReadonlySet<string | null | undefined>>();
 type Rang = 1 | 2 | 3;
 /** Ce que l'on peut prendre de cette ressource dans ce stock sans rien ôter à personne ; `rang` : par terre, rangé sans réglage, ou en trop dans un autre entrepôt. */
 export function libreDans(m: Monde, s: Stock, r: IdRessource, sauf?: string): { q: number; rang: Rang } {
@@ -326,6 +345,9 @@ export function accorderEntrepots(m: Monde): void {
   const l = m.sim.entrepots;
   if (!l) return;
   const { etat } = m;
+  // Rien n'a été bâti, déplacé ni enlevé depuis la dernière fois : tout s'accorde encore.
+  const de = [l, etat.maisons, etat.exterieurs, etat.meubles, etat.enceintes, conteneursDe(etat), m.sim.ranges, version(m.sim.ranges ?? []), m.sim.faits, version(m.sim.faits ?? []), m.sim.batis, version(m.sim.batis ?? [])];
+  if (accordes?.length === de.length && de.every((x, i) => x === accordes![i])) return;
   const existe = (id: string): boolean => parIdentifiant(etat.exterieurs).has(id) || parIdentifiant(etat.meubles).has(id) || !!m.sim.ranges?.some((x) => x.id === id) || !!m.sim.faits?.some((x) => x.id === id);
   const res = new Map<string, Entrepot>();
   let change = false;
@@ -350,7 +372,9 @@ export function accorderEntrepots(m: Monde): void {
     res.set(cle, deja ? { ...deja, regles: additionner(deja.regles, e.regles) } : lieu === e.lieu ? e : { ...e, lieu });
   }
   if (change) m.sim.entrepots = res.size ? [...res.values()] : undefined;
+  else accordes = de;
 }
+let accordes: readonly unknown[] | null = null;
 const piecesDe = (etat: EtatJeu, maisonId: string): string[] => parIdentifiant(etat.maisons).get(maisonId)?.pieces.map((p) => p.id) ?? [];
 
 // ───────────── Les commandes ─────────────

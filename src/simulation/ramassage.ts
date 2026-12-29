@@ -9,7 +9,7 @@ import { ENTREPOTS, MATIERES_FRAGILES, RAMASSAGE, RECOLTES } from './donnees/ent
 import { PERTE_A_DIRE } from './donnees/rangement';
 import { AVEC_ARTICLE, FRAGILES } from './donnees/ressources';
 import { DISTANCE_REFERENCE, PERTE_AU_SOL } from './donnees/travaux';
-import { aRemplir, chargeProbable, deLaCle, entrepotQuiManque, libreDans, lieuDuStockId, manqueA, placeOuverte } from './entrepots';
+import { aRemplir, allees, chargeProbable, deLaCle, entrepotQuiManque, libreDans, lieuDuStockId, manqueA, placeOuverte } from './entrepots';
 import { attentesDesFours } from './fours';
 import { nomDuChantier } from './libelles';
 import { MINUTES_JOUR, type Monde, RIEN, changer, entrees, estVide, froideur, memoire, quantite, version } from './monde';
@@ -32,9 +32,9 @@ import { type Travail, auTravail, estInaccessible, foyersUtiles, reservePour, tr
 export interface Promesse { parts: ReadonlyMap<IdRessource, number>; /** « Gardé pour le chantier : maison. » */ phrase?: string }
 const petit = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 /** Ce que des gens apportent déjà à cet ouvrage. */
-const enRouteVersOuvrage = (m: Monde, id: string, r: IdRessource): number => m.sim.personnes.reduce((n, q) => {
+const enRouteVersOuvrage = (m: Monde, id: string, r: IdRessource): number => allees(m).porteurs.reduce((n, q) => {
   const a = q.activite;
-  return a.genre === 'porter' && a.vers === id ? n + quantite(q.porte, r) + (a.etape === 'aller' && a.ressource === r ? chargeProbable(m, q, r) : 0) : n;
+  return a.vers === id ? n + quantite(q.porte, r) + (a.etape === 'aller' && a.ressource === r ? chargeProbable(m, q, r) : 0) : n;
 }, 0);
 const promessesVues = memoire<ReadonlyMap<string, Promesse>>();
 /** Ce que chaque tas doit garder pour un ouvrage tout proche. Ne se calcule que lorsqu'un porteur choisit. */
@@ -75,7 +75,7 @@ export const promesses = (m: Monde): ReadonlyMap<string, Promesse> => promessesV
 function reserveParLesGens(m: Monde, s: Stock, r: IdRessource, sauf?: string): { q: number; qui?: Personne } {
   let q = 0;
   let qui: Personne | undefined;
-  for (const x of m.sim.personnes) {
+  for (const x of allees(m).de.get(s.id) ?? []) {
     if (x.id === sauf) continue;
     const a = x.activite;
     const vient = a.genre === 'porter' && a.etape === 'aller' && a.de === s.id && a.ressource === r;
@@ -113,7 +113,7 @@ function perte(m: Monde, s: Stock, r: IdRessource): number {
   return p;
 }
 /** Quelqu'un ramasse encore là : on attend une charge pleine, ou la fin de sa récolte. */
-const onYRamasse = (m: Monde, s: Stock, sauf: string): boolean => m.sim.personnes.some((q) => q.id !== sauf && q.activite.genre === 'travailler' && Math.hypot(q.x - s.x, q.y - s.y) <= RAMASSAGE.recolte && RECOLTES.includes(travailDe(m, q.activite.cle)?.genre ?? 'ranger'));
+const onYRamasse = (m: Monde, s: Stock, sauf: string): boolean => allees(m).ouvriers.some((q) => q.id !== sauf && Math.hypot(q.x - s.x, q.y - s.y) <= RAMASSAGE.recolte && RECOLTES.includes(travailDe(m, q.activite.cle)?.genre ?? 'ranger'));
 
 /** Le tas à ranger d'abord : la plus grosse perte par jour, au plus près ; puis les autres matières fragiles ; puis le reste, le plus proche. `presse` : des vivres s'y perdent pour de bon. */
 export function tasAPrendre(m: Monde, p: Personne): { t: Travail; presse: boolean } | null {
