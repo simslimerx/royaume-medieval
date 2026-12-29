@@ -378,3 +378,22 @@ Réponses du créateur et réponses recommandées de la conception. Choix pris, 
 - Un ouvrier ne demande à fonder une famille que là où au moins une famille vit déjà. Refusé, il redemande un an plus tard.
 - Une fois par an, une famille dépense la moitié des pièces qui dépassent sa réserve en fête et en habits ; les plus riches en donnent une part au plus pauvre.
 - Pièce de plus impossible sur une petite terre : la famille s'offre autre chose, jusqu'aux murs de pierre de taille et aux tuiles vernissées.
+
+### Ma famille, lots B0 à B4 (âges, chronique, mariage, enfants) : choix faits en construisant
+
+Réponses du créateur et réponses recommandées de la conception. Choix pris, à changer s'il le souhaite :
+
+- Seul, tu vieillis jusqu'à trente-cinq ans, puis ton âge attend. Il repart le jour où tu te maries ou adoptes : c'est aussi ce jour-là que l'âge de tes gens commence à compter.
+- Un ouvrier a entre 19 et 42 ans quand il se présente ; ceux que le jeu dessine déjà les cheveux gris ont 45 ans.
+- Personne ne meurt : la fin de vie viendra avec la succession (lot B5).
+- Qui épouser : un ouvrier à toi, un grand enfant d'une famille du village, ou quelqu'un présenté par lettre ; quinze ans d'écart au plus. Un journalier de passage doit d'abord être engagé.
+- On peut oser demander dès 55 sur 100, sans être sûr de la réponse ; à 70, c'est toujours oui. Après un non, on redemande douze jours plus tard.
+- « Offrir » : ce qu'il ou elle aime si tu l'as en réserve (douze points) ; sinon un panier de vivres (quatre points).
+- Les noces : dans trois, six ou douze jours, à 15 h, une ration par invité. S'il en manque, elles attendent trois jours.
+- Une lettre par an au plus, au printemps ou au début de l'été, dès paysan libre ; elle attend dix jours. L'invité reste trois jours. Six fois sur sept, il ou elle est de l'autre sexe que toi.
+- Quatre enfants au plus. Adopter : dès trente ans, même seul ; un enfant de trois à onze ans, qui arrive le lendemain.
+- Des enfants qui n'ont pas assez mangé le font savoir ; il ne leur arrive rien de pire.
+- Le métier se choisit parmi onze. Changer plus tard est permis : il reprend du début.
+- « Homme ou femme » se choisit dans ta page, tant que tu n'es pas marié.
+- La grande paillasse et le berceau se fabriquent ; le marchand n'en vend pas (cela aurait changé son étal dans les parties en cours).
+- La chronique retrouve tes débuts dans tes lettres et tes contrats. Les niveaux, puits, mines, fours et grandes maisons ne s'y notent qu'à partir du mariage ou de l'adoption.

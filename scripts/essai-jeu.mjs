@@ -6195,7 +6195,137 @@ async function impots(vue) {
   console.log(`Le loyer, les impôts, l’aide, le départ, le rachat et la zone commune (${vue}).`);
 }
 
-const SPECIALES = ['installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'etages', 'foyer'];
+let foyers = null;
+/** Deux parties toutes prêtes (`src/jeu/banc/domaine.ts`) : un foyer où Alix travaille et te plaît déjà ; une famille de six. */
+async function preparerFoyers() {
+  if (foyers) return foyers;
+  const v = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  const [M, c, D] = await Promise.all(['/src/modele/index.ts', '/src/carte/index.ts', '/src/jeu/banc/domaine.ts'].map((x) => v.ssrLoadModule(x)));
+  M.brancherCarte(c.generateur, c.climatPour);
+  const texte = (nom, e) => JSON.stringify({ nom, partie: M.serialiser(e) });
+  const { o } = D.domaine();
+  const r = { o, seul: texte('Le foyer', D.plait(D.unFoyer(), 62)), six: texte('La maisonnée', D.uneFamille()) };
+  await v.close();
+  return (foyers = r);
+}
+/** Ma famille : la rencontre sur la carte, la promenade, la demande, les noces ; puis une maison de six, les questions, l'arbre, la page de chacun, la chronique. */
+async function maFamille(vue) {
+  const d = await preparerFoyers();
+  const royaume = async (o) => (await o.page.locator('.royaume .contenu').innerText()).replace(/\s+/g, ' ');
+  const ecran = async (o, rubrique, nom) => {
+    if (!(await o.page.locator('.royaume').isVisible())) await o.t.bouton('Royaume', '.outils');
+    await o.page.locator('.royaume nav.onglets button').filter({ hasText: rubrique }).first().click();
+    await o.page.locator('.ecrans-r button').filter({ hasText: nom }).first().click();
+    await o.attendre(400);
+  };
+  /** Rien ne déborde, et chaque bouton de la page fait au moins 44 px. */
+  const tient = async (o, quoi) => {
+    const x = await o.lire(() => { const c = document.querySelector('.royaume .contenu'); return { deborde: c.scrollWidth - c.clientWidth, petits: [...c.querySelectorAll('button, input')].filter((b) => { const r = b.getBoundingClientRect(); return r.width && (r.height < 43.5 || r.width < 43.5); }).map((b) => `${b.textContent || b.getAttribute('aria-label')} ${Math.round(b.getBoundingClientRect().width)}×${Math.round(b.getBoundingClientRect().height)}`) }; });
+    verifier(x.deborde <= 1 && !x.petits.length, `${quoi} : tient dans l’écran, boutons de 44 px (${JSON.stringify(x)})`);
+  };
+  let o = await paysNeuf(vue, 'mafamille', undefined, d.seul);
+  const vitesse = (v) => o.lire((x) => window.jeu.session.partie.reglerVitesse(x), v);
+  const lignee = () => o.lire(() => window.jeu.session.partie.etat.simulation.lignee);
+  const ou = (id) => o.lire((x) => { const p = window.jeu.session.partie.etat.simulation.personnes.find((q) => q.id === x); return { x: p.x, y: p.y }; }, id);
+  const carte = async () => (await o.page.locator('.carte-rencontre').innerText()).replace(/\s+/g, ' ');
+  await vitesse(0);
+  await ecran(o, 'Gens', 'Ma famille');
+  verifier(/Alix/.test(await royaume(o)) && /Vous vous plaisez/.test(await royaume(o)), `Alix est là (${await royaume(o)})`);
+  await tient(o, 'Ma famille, seul');
+  await o.photo('qui-te-plait');
+  await o.page.locator('.royaume .retour').first().click();
+  // Sur la carte : la fiche d'Alix, puis « Faire connaissance ».
+  await o.lire(() => { const s = window.jeu.session; s.changerOutil('agir'); s.maFamille.ouvrir('journalier-900'); });
+  await o.page.waitForSelector('.carte-rencontre:visible', { timeout: 8000 });
+  await o.autour(await ou('journalier-900'), 6);
+  await o.attendre(1500);
+  verifier(/62 sur 100/.test(await carte()) && /réponse peut être non/.test(await carte()), `la carte dit tout (${await carte()})`);
+  await o.photo('la-rencontre');
+  await o.page.locator('.carte-rencontre button').filter({ hasText: 'Se promener' }).click();
+  await o.attendre(400);
+  verifier(!!(await lignee()).promenade, 'ils partent se promener');
+  await vitesse(1);
+  await o.page.waitForFunction(() => { const s = window.jeu.session.partie.etat.simulation; return s.lignee.promenade && s.pas > s.lignee.promenade.rejoint + 22; }, null, { timeout: 90000 });
+  await vitesse(0);
+  await o.autour(await ou('joueur'), 5);
+  await o.attendre(1500);
+  const [a, b] = [await ou('joueur'), await ou('journalier-900')];
+  verifier(Math.hypot(a.x - b.x, a.y - b.y) < 4, `ils marchent ensemble (${Math.hypot(a.x - b.x, a.y - b.y).toFixed(1)} m)`);
+  await o.photo('en-promenade');
+  await vitesse(5);
+  verifier(await o.passer(3, () => !window.jeu.session.partie.etat.simulation.lignee.promenade), 'la promenade est finie');
+  await vitesse(0);
+  verifier(Object.values((await lignee()).cours)[0].barre === 70, `la barre est montée (${JSON.stringify((await lignee()).cours)})`);
+  await ecran(o, 'Gens', 'Ma famille');
+  await o.page.locator('.royaume button').filter({ hasText: /^Demander$/ }).first().click();
+  await o.attendre(500);
+  verifier(/Tes noces avec Alix/.test(await royaume(o)), 'les noces sont prévues');
+  await tient(o, 'les noces');
+  await o.photo('les-noces-prevues');
+  await o.page.locator('.royaume .retour').first().click();
+  await vitesse(5);
+  verifier(await o.passer(24 * 4, () => !!window.jeu.session.partie.etat.simulation.lignee.conjoint), 'ils sont mariés');
+  await vitesse(0);
+  await o.autour(await ou('joueur'), 5);
+  await o.attendre(2000);
+  await o.photo('le-jour-des-noces');
+  await ecran(o, 'Gens', 'Ma famille');
+  verifier(/Souhaiter un enfant/.test(await royaume(o)), `on peut souhaiter un enfant (${await royaume(o)})`);
+  await o.page.locator('.royaume [data-cle="souhaiter"]').click();
+  await o.attendre(500);
+  verifier(!!(await lignee()).naissance, 'un enfant est souhaité');
+  await o.contexte.close();
+
+  // Une maison de six.
+  o = await paysNeuf(vue, 'mafamille-six', undefined, d.six);
+  await vitesse(0);
+  await ecran(o, 'Gens', 'Ma famille');
+  const t = await royaume(o);
+  verifier(/Choisis son prénom/.test(t) && /Thomas a 12 ans/.test(t) && /Lise, 8 ans/.test(t) && /Jean, 4 ans/.test(t), `toute la famille (${t})`);
+  await tient(o, 'une maison de six');
+  await o.photo('la-famille');
+  await o.lire(() => { document.querySelector('.royaume .arbre-r').scrollIntoView({ block: 'start' }); });
+  await o.photo('l-arbre');
+  await o.lire(() => { document.querySelector('.royaume .contenu').scrollTop = 0; });
+  // Le prénom, tapé ; puis le métier de Thomas.
+  await o.page.locator('.question-r .nom-r').first().fill('Rose');
+  await o.page.locator('.question-r .principal').first().click();
+  await o.attendre(500);
+  verifier((await lignee()).enfants.some((x) => x.nom === 'Rose' && !x.aNommer), 'le nouveau-né s’appelle Rose');
+  await o.page.locator('.question-r button').filter({ hasText: 'Choisir son métier' }).click();
+  await o.attendre(300);
+  await tient(o, 'le choix du métier');
+  await o.photo('son-metier');
+  await o.page.locator('[data-cle="metier/menuisier"]').click();
+  await o.attendre(500);
+  verifier(/menuisier avec Alix/.test(await royaume(o)), `Thomas apprend avec Alix (${await royaume(o)})`);
+  await o.page.locator('[data-cle="tete/enfant-1"]').click();
+  await o.attendre(300);
+  verifier(/Enfant de toi et Alix/.test(await royaume(o)), `sa page (${await royaume(o)})`);
+  await tient(o, 'la page de Thomas');
+  await o.photo('la-page-de-thomas');
+  await ecran(o, 'Mon rang', 'Chronique');
+  verifier(/Tu épouses Alix/.test(await royaume(o)) && /Naissance de Rose/.test(await royaume(o)), `la chronique (${await royaume(o)})`);
+  await tient(o, 'la chronique');
+  await o.photo('la-chronique');
+  if (vue === 'portrait') {
+    await o.page.setViewportSize({ width: 360, height: 640 });
+    for (const [r, n] of [['Mon rang', 'Chronique'], ['Gens', 'Ma famille']]) { await ecran(o, r, n); await tient(o, `${n} à 360 px`); await o.photo(`petit-${n === 'Chronique' ? 'chronique' : 'famille'}`); }
+    await o.page.setViewportSize(VUES.portrait);
+  }
+  await o.page.locator('.royaume .retour').first().click();
+  // Sur la carte : le toit ouvert, le berceau, les petits qui jouent.
+  await o.autour({ x: d.o.x + 5, y: d.o.y + 6 }, 6.5);
+  await o.lire(() => { const s = window.jeu.session; const id = s.partie.etat.simulation.lignee.maisonId; if (!s.toits.has(id)) s.basculerToitDe(id); });
+  await o.attendre(2500);
+  await o.photo('la-maisonnee');
+  const jean = await o.lire(() => { const g = window.jeu.gens?.() ?? null; return g; });
+  if (jean) await o.attendre(1);
+  await o.contexte.close();
+  console.log(`Se plaire, se promener, se marier ; une famille de six, ses questions, sa chronique (${vue}).`);
+}
+
+const SPECIALES = ['mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'etages', 'foyer'];
 let echec = null;
 try {
   for (const vue of SPECIALES.includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
@@ -6219,7 +6349,7 @@ try {
   if (!options.vue || options.vue === 'sols') for (const v of ['portrait', 'paysage', 'ordinateur']) await sols(v);
   if (!options.vue || options.vue === 'personnage') for (const v of ['portrait', 'paysage', 'ordinateur']) await personnage(v);
   if (!options.vue || options.vue === 'recolte') for (const v of ['portrait', 'paysage', 'ordinateur']) await recolte(v);
-  for (const [nom, jouer] of [['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['etages', etages], ['foyer', foyer]]) if (!options.vue || options.vue === nom) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
+  for (const [nom, jouer] of [['mafamille', maFamille], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['etages', etages], ['foyer', foyer]]) if (!options.vue || options.vue === nom) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
   if (!options.vue || options.vue === 'tailles') await ecranDesTailles();
   if (options.vue === 'tailles') await petitsEcrans();
   if (!options.vue || options.vue === 'carte') for (const v of ['portrait', 'paysage', 'ordinateur']) await pays(v);

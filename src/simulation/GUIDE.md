@@ -872,7 +872,7 @@ Réglage `simulation.familles`, posé par `peupler` / `activerFamilles`. À l'ad
 - **Une maison du joueur qu'on leur loue** reste dans sa liste et dans son avoir, mais n'offre plus de lit (`maisonsPrises`, lu par `litsBatis`, `couchages`, `lieuDeSommeil`). Vendue, elle sort de l'avoir ; une terre vendue aussi, à proportion. La terre vendue reste dans `carte.possede` : personne d'autre n'y bâtit.
 - **Chez elles, le joueur ne bâtit pas** : `empieteChezEux(avant, apres)` rend la phrase du refus ; `Partie.permis` l'appelle avant chaque pas d'annulation, et `session.annuler` après. Les cases d'un champ, d'un pré ou d'un canal passent par `chezUneFamille`.
 - **Dessin** : bornes, cordeau, toile et fanion dans `src/rendu/familles`, posés par `Vie.lireFamilles` ; la charrette par `figuresCharretteFamille`. L'âge `adolescent` est nouveau dans `src/rendu/personnages`.
-- **Pas encore** (partie B) : les nourrissons, les mariages, la famille du joueur.
+- **Pas encore** (partie B, lot B6) : naissances, mariages et fins de vie dans les familles du village. La famille du joueur : voir plus bas.
 
 ### Ce que vivent les familles installées (lots A3 à A5)
 
@@ -918,6 +918,22 @@ Fichiers : `prets-etat.ts` (types, relecture, `detteDe`), `prets.ts` (prêteurs,
 - **Le moulin à eau** : `versLEau(etat, type, point, angle, peut)` rend la place et l'angle qui mettent la roue dans l'eau.
 - **La ville** (A11) : `uneVille(etat, 35)` (`src/jeu/banc/village.ts`) recopie un village en trente-cinq familles. `node scripts/mesure-familles.mjs --ecran --cas=ville,ville-sans,ville-loin,ville-loin-sans [--format=ordinateur]` la mesure avec quarante ouvriers. À partir de trente personnes à l'écran (`FOULE`, `foule.ts`), qui passe sous un toit ou un arbre avance par pas de 90 ms ; et un morceau de carte n'est repeint que si quelqu'un y a bougé, ou si le bloc a été retouché juste là.
 - **Le marchand** : `prochainPassage(jour, reputation)` saute les passages qu'il ne fera pas quand on est mal vu. Avec 45 ou plus, comme avant.
+
+## Ma famille (chapitre 5, partie B, lots B0 à B4)
+
+Fichiers : `lignee-etat.ts` (types, relecture), `ages.ts` (l'âge de chacun, ce qu'il permet), `lignee.ts` (règles, commandes, temps), `lignee-lire.ts` (lectures, chronique, alertes), `maisonnee-vie.ts` (où sont les petits et l'invité), réglages `donnees/lignee.ts`, façade `facades/lignee.ts`.
+
+- **Seul, rien ne s'écrit.** `simulation.lignee` naît du premier geste du joueur (se promener, offrir, inviter, nommer sa maison) ; `Personne.vie.ne` s'écrit pour tous le jour où un conjoint ou un enfant arrive (`inscrireLesAges`). Avant, l'âge se lit par une formule et ne pèse sur rien ; toi, trente-cinq ans au plus. La lettre d'un parti est aussi une formule (`partiDeLAnnee`). `tests/simulation/ma-famille-identite.test.ts` compare jour par jour quatorze parties aux empreintes du code d'avant : ne les refais que pour une correction voulue ailleurs.
+- **Deux meubles de plus** (`grande_paillasse`, `berceau`) sont dans `MOBILIER.ailleurs` : le marchand tire ses meubles par rang dans la liste, un de plus changerait tout son étal.
+- **L'âge** : `interditParLAge` est appelé par `raisonBlocage` et par `ordonner` : aucun travail n'échappe à la règle. `vie.ouvrage`, `vie.marche`, `vie.faim` sont refaits chaque nuit à 3 h.
+- **La cour** : `promisPossibles`, `barreDe` (baisse d'un point par jour, calculée à la lecture), `sePromener`, `offrirA`, `demanderEnMariage`, `fixerNoces`. Un ouvrier marche avec de vrais ordres ; quelqu'un d'une famille ou l'invité suit une formule (`enPromenade`).
+- **Les noces** (`tenirLesNoces`, 15 h) : une ration par invité, sinon trois jours de plus. La dot sort de la bourse de la famille (`livre.piecesVersees`) ; par lettre, elle vient du dehors (`piecesVenues`). Le conjoint est une `Personne` `solde` sans contrat, avec `parente.conjoint`.
+- **Un lit pour deux** : `litPourDeux` (1,40 m et plus) ; `litsVoulus` compte les lits qu'il faut.
+- **Les enfants** : moins de huit ans dans `lignee.enfants` (une formule, celle des familles : `maisonnee()` les présente à `familles-vie.ts` comme une famille logée chez toi) ; ensuite dans `personnes`, sous le même identifiant. `bouchesDesPetits` : une demi-ration de trois à sept ans, prise à 19 h.
+- **Leur visage** : `Vie.visage` est une graine ; `graineRessemblante` en cherche une qui a la peau d'un parent et les cheveux de l'autre.
+- **Attention** : ces fichiers se chargent en rond avec `monde.ts` et `gens.ts`. Au premier niveau d'un module, n'y lis pas une constante d'un autre fichier de règles (`MINUTES_JOUR` y vaut encore `undefined`).
+- **Lire** : `lireLignee`, `lirePromis`, `lireChronique`, `ageAffiche`, `questionsLignee` (ce qui fait repasser de ×5 à ×1). Alertes : elles portent `maFamille`.
+- **Pas encore** : la succession et la fin de vie (B5 : personne ne meurt), les naissances au village (B6), les couleurs (B7), les maladies douces (B8). Essais : `unFoyer`, `uneFamille`, `vieillir` dans `src/jeu/banc/domaine.ts` ; `npm run essai -- --vue=mafamille`.
 
 ## Aller vite : ce que la simulation retient
 
