@@ -32,6 +32,8 @@ export interface Plan {
   plein?: number;
   /** Quantité de chaque sorte, pour les rangements à casiers. */
   stock?: Readonly<Record<string, number>>;
+  /** Rangement à cases que l'on améliore : le palier qui monte, et où il en est, 0..1. */
+  travaux?: { readonly vers: string; readonly avance: number };
   /**
    * Finition d'origine, celle de la fiche : elle fait partie du meuble. Formes, tissus, motifs, pierre et objets posés s'y
    * réfèrent, et ne changent donc jamais.

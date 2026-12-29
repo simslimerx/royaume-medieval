@@ -92,7 +92,7 @@ describe('améliorer sur place', () => {
     e = donner(donner(e, 'pain', 90, { x: c.x, y: c.y + 8 }), 'bois', 60, { x: c.x + 5, y: c.y + 8 });
     const fiche = ficheDe(e, { meubleId: id });
     const ligne = fiche?.lignes.find((x) => x.id === 'ameliorer');
-    expect(ligne?.detail).toMatch(new RegExp(`^${v.par} en tout\\. Il faut .*Le reste n’en sort pas\\.$`));
+    expect(ligne?.detail).toMatch(new RegExp(`^${v.par} en tout\\. Il faut .*Le contenu reste en place ; les matériaux du chantier peuvent y être pris\\.$`));
     e = ok(S.ameliorerDepot(e, id)).etat;
     e = ok(S.ordonner(e, S.ID_JOUEUR, { genre: 'chantier', chantierId: id })).etat;
     for (let j = 0; j < 70 && e.meubles.find((m) => m.id === id)!.type === de; j++) {

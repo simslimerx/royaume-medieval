@@ -22,8 +22,9 @@ import type { DemandePose, DessinPose } from './registre';
 /**
  * Où en est l'atelier. Ceux des règles : `chantier`, `vide`, `charger` (on l'emplit), `cuire`, `prete` (refroidi, ouvert, le produit visible).
  * En plus, au choix du moteur : `couverte`, la meule fermée et pas encore allumée ; `coulee`, la fin de la cuisson, quand le métal sort.
+ * `ameliorer` : un rangement à cases sur lequel monte le palier suivant (`contenu` : lequel), sans cesser de servir (`depots.ts`).
  */
-export type EtatAtelier = 'chantier' | 'vide' | 'charger' | 'couverte' | 'cuire' | 'coulee' | 'prete' | 'fini';
+export type EtatAtelier = 'chantier' | 'ameliorer' | 'vide' | 'charger' | 'couverte' | 'cuire' | 'coulee' | 'prete' | 'fini';
 export const ETATS_ATELIERS = {
   meule_charbon: ['chantier', 'vide', 'charger', 'couverte', 'cuire', 'prete'],
   meule_briques: ['chantier', 'vide', 'charger', 'cuire', 'prete'],

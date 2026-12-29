@@ -366,7 +366,7 @@ const panaches = new Map<string, Boite>();
 function contenuOuvrage(cle: string, s: Extract<Sujet, { genre: 'exterieur' }> & { ouvrage: Ouvrage }): Contenu {
   const objets = creerExterieur(s.type, 0, 0, s.angle, { ...s, ...s.ouvrage });
   const c = regrouper(cle, objets);
-  for (const g of c.groupes) if (g.objets[0]!.couche === 'exterieurHaut') {
+  for (const g of c.groupes) if (g.objets[0]!.couche === 'exterieurHaut' && s.ouvrage.atelier !== 'ameliorer') {
     const nom = [s.type, s.modele, s.graine, s.angle, s.echelle, s.ouvrage.atelier].join('|');
     let boite = panaches.get(nom);
     if (!boite) {

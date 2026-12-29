@@ -237,6 +237,8 @@ export interface OptionsMeuble {
   feu?: EtatFeu;
   /** Rouet, égouttoir, moule à chandelles : `etape` (0 à 3) et `part` (0 à 1). Râtelier à barres et écrin : quantité de chaque sorte. Absent : `plein` les remplit toutes également. */
   stock?: Readonly<Record<string, number>>;
+  /** Rangement à cases que l'on améliore : le palier qui monte, et où il en est, 0..1. */
+  travaux?: { readonly vers: string; readonly avance: number };
   /** Réserves (catégorie `reserve`, râtelier, écrin) seulement : part remplie, de 0 (vide) à 1, dessinée par huitièmes. Absent = plein, comme avant. */
   plein?: number;
   /**
@@ -268,6 +270,7 @@ function preparer(fiche: FicheMeuble, o: OptionsMeuble): Plan {
     feu: fiche.categorie === 'cuisson' ? o.feu : undefined,
     ...((fiche.categorie === 'reserve' || fiche.id === 'ratelier_barres' || fiche.id === 'ratelier_foin' || fiche.id === 'ecrin_gemmes') && o.plein !== undefined && { plein: huitieme(o.plein) }),
     ...(o.stock && { stock: o.stock }),
+    ...(o.travaux && { travaux: o.travaux }),
     finition: origine,
     bati: garnie || fiche.finitionVisible === false || !o.finition ? origine : offerte,
     // Sculpté, marqueté, doré, serti : crans 1 à 4.

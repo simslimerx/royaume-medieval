@@ -7,7 +7,9 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import { domaine, engagerA, epandre, sansSouci, vider } from '../../src/jeu/banc/entrepots';
 import { type P, avecSim, batiTout, donner } from '../../src/jeu/banc/ferme';
 import { ficheDe } from '../../src/jeu/interface/fiches';
+import { Vie } from '../../src/jeu/moteur/vie';
 import * as M from '../../src/modele';
+import { creerExterieur } from '../../src/rendu/exterieur';
 import * as S from '../../src/simulation';
 import { contenanceCases, placeCases, repartirCases } from '../../src/simulation/cases';
 import { dureeDe } from '../../src/simulation/rangement';
@@ -253,6 +255,26 @@ describe('améliorer sur place', { timeout: 60_000 }, () => {
     expect(garde(e, id)).toMatchObject({ sable: 18, osier: 12 });
     expect(e.simulation!.entrepots![0]!.regles.argile).toEqual({ max: 0 });
     verifierComptes(e);
+  });
+  it('le palier suivant monte sur la carte, étape par étape, et ce que gardent les cases reste montré', () => {
+    const { e: e0, id } = avecAire();
+    let e = epandre(mettre(outille(e0), id, { pierre: 30 }), 'bois', 30, p(24, 20), 40);
+    for (const [i, r] of (['planches', 'paille'] as const).entries()) e = epandre(e, r, 40, p(27 + i * 3, 20), 40);
+    e = ok(S.ameliorerDepot(ok(S.reglerRangementAuto(e, false)).etat, id)).etat;
+    const vu = (x: EtatJeu): ReturnType<Vie['ouvrages']['get']> => { const v = new Vie(); v.suivre(x, 0, 0); expect(v.objets.has(id)).toBe(false); return v.ouvrages.get(id); };
+    expect(vu(e)).toBeUndefined();
+    const crans: number[] = [];
+    for (let h = 0; h < 24 * 20 && e.simulation!.chantiers.length; h++) {
+      const o = vu(e);
+      if (o) { expect(o).toMatchObject({ atelier: 'ameliorer', contenu: 'aire_couverte' }); if (o.avance !== crans.at(-1)) crans.push(o.avance!); }
+      e = S.avancer(e, 1);
+    }
+    expect(crans.length).toBeGreaterThan(2);
+    expect([...crans].sort((a, b) => a - b)).toEqual(crans);
+    expect(vu(e)).toBeUndefined();
+    // Le dessin : l'ancien entier, puis le nouveau par-dessus ; le toit en dernier.
+    const objets = (avance: number): string[] => creerExterieur('aire_depot', 0, 0, 0, { graine: 1, modele: 0, stock: { '0/pierre': 30 }, atelier: 'ameliorer', contenu: 'aire_couverte', avance }).map((o) => o.couche);
+    expect([objets(0.25), objets(0.875)]).toEqual([['exterieurBas', 'exterieurBas'], ['exterieurBas', 'exterieurBas', 'exterieurHaut']]);
   });
   it('y renoncer rend ce qu’on avait apporté, et laisse l’aire comme elle est', () => {
     const { e: e0, id } = avecAire();

@@ -1,4 +1,5 @@
 import type { ObjetScene, Vec } from '../contrat';
+import { MOBILIER, type MobilierPose } from '../../donnees/mobilier';
 import { objet, perche } from '../chantiers/outils';
 import { garnirCase } from '../chantiers/recoltes';
 import { contourEncre, remplir } from '../encre';
@@ -9,7 +10,7 @@ import { PALETTE, alpha, assombrir, eclaircir } from '../palette';
 import { ardoises, bardeaux, carreaux, chaume, tuiles } from '../textures';
 import { biseau, eclairerPan, ombreContact, ombreInterne, ombreSuspendue, ombreVolume } from '../volume';
 import { type Ctx, dans, herbes } from './outils';
-import type { DessinPose } from './registre';
+import type { DemandePose, DessinPose } from './registre';
 
 /**
  * Les rangements à cases : l'aire de dépôt et ses versions couvertes, dehors ; les casiers, dans une maison ou une halle. Une case montre le tas de ce qu'elle garde.
@@ -59,6 +60,14 @@ const COLONNES = 5;
 
 /** Deux rangées de cinq cases. Le toit ne couvre que le fond ; au-dessus des cases, seulement ses chevrons : on voit toujours ce qu'il y a dedans. */
 export const depot: (type: string) => DessinPose = (type) => (d) => {
+  if (d.atelier !== 'ameliorer') return dessiner(type, d);
+  const { atelier: _atelier, avance = 0.5, contenu: vers, ...tel } = d;
+  const fiche = vers !== undefined && vers in MATIERES ? (MOBILIER as Readonly<Record<string, unknown>>)[vers] as MobilierPose : null;
+  // L'ancien reste entier, avec ce qu'il garde ; le nouveau monte par-dessus.
+  return [...dessiner(type, tel), ...(fiche ? dessiner(vers!, { ...tel, fiche, atelier: 'chantier', avance }, true) : [])];
+};
+/** `dessus` : seulement ce que l'on bâtit, sur un rangement qui sert toujours. Les poteaux d'abord, puis les cloisons, puis le toit. */
+function dessiner(type: string, d: DemandePose, dessus = false): ObjetScene[] {
   const m = MATIERES[type]!;
   const { fiche, graine, modele } = d;
   const { l, h, hauteur } = fiche;
@@ -79,13 +88,25 @@ export const depot: (type: string) => DessinPose = (type) => (d) => {
     [0, haut + prof, X * 2, 0, fin], ...Array.from({ length: COLONNES - 1 }, (_, i): [number, number, number, number, number] => [-X + w * (i + 1), (haut + Y) / 2, Y - haut, Math.PI / 2, fin]),
   ];
   const poteaux = Array.from({ length: COLONNES + 1 }, (_, i) => -X + w * i).flatMap((x) => (couvert ? [{ x, y: -Y }, { x, y: Y }] : [{ x, y: haut }, { x, y: haut + prof }, { x, y: Y }]));
-  const posees = barres.slice(0, Math.ceil(barres.length * Math.min(1, fait * 1.4)));
+  const posees = barres.slice(0, Math.ceil(barres.length * (dessus ? Math.max(0, Math.min(1, (fait - 0.25) * 2)) : Math.min(1, fait * 1.4))));
   const debout = poteaux.slice(0, Math.ceil(poteaux.length * Math.min(1, fait * 2)));
   const pierre = m === 'pierre' || m === 'marbre';
   const teintePierre = pierre ? PIERRES[m][modele % 2]! : '';
   const par = fiche.capacite!.quantite / fiche.capacite!.cases!;
   const stock = chantier === null ? contenu(d, par) : (d.stock ?? {});
+  const monter = (ctx: Ctx, garni?: () => void): void => {
+    for (const [i, [x, y, L, a, e]] of posees.entries()) cloison(ctx, m, modele, x, y, L, a, e, d.nuance(bois, 20 + i, 0.1), graine + i * 7);
+    garni?.();
+    for (const [i, p] of debout.entries()) {
+      if (pierre) { const f = rectangle(p.x, p.y, 0.24, 0.24); ombreContact(ctx, f, 0.05, 0.5); remplir(ctx, f, eclaircir(teintePierre, 0.1)); biseau(ctx, f, 0.05, 0.55); contourEncre(ctx, f, { ep: 0.026, graine: graine + i }); }
+      else poteau(ctx, p.x, p.y, m === 'massif' ? 0.2 : m === 'poteaux' ? 0.15 : 0.11, eclaircir(bois, 0.2), graine + i, m !== 'massif' && !!modele);
+    }
+    // Ce qui attend d'être posé.
+    if (dessus) for (let i = 0; i < Math.ceil((1 - fait) * 3); i++) latte(ctx, -0.5 + i * 0.09, Y + 0.24 + i * 0.11, 2.2, 0.1, d.nuance('#c79b61', 60 + i, 0.12), { angle: 0.02 * (i - 1), graine: graine + i, ep: 0.024 });
+    else if (chantier !== null) for (let i = 0; i < Math.ceil((1 - chantier) * 5); i++) latte(ctx, 0.2 + i * 0.04, Y - 0.75 + i * 0.13, 1.7, 0.11, d.nuance('#c79b61', 60 + i, 0.12), { angle: 0.03 * (i - 2), graine: graine + i, ep: 0.024 });
+  };
   const bas = objet('exterieurBas', (ctx, env) => {
+    if (dessus) return monter(ctx);
     if (!((env.climat?.neige ?? 0) > 0.3)) herbes(ctx, aire, graine, 0.35);
     tacheDeSol(ctx, aire, '#80664a', graine, pierre ? 0.5 : 0.85, env.climat);
     if (pierre && chantier === null) {
@@ -93,14 +114,7 @@ export const depot: (type: string) => DessinPose = (type) => (d) => {
       carreaux(ctx, sol, { taille: m === 'marbre' ? 0.27 : 0.36, teinte: m === 'marbre' ? '#e6dfd2' : '#b3a68f', ...(m === 'marbre' && { teinte2: modele ? '#8fa79a' : '#b9968a' }), graine });
       ombreInterne(ctx, sol, 0.16, 0.3);
     } else for (const c of cases) remplir(ctx, onduler(rectangle(c.x, c.y, w * 0.8, prof * 0.8), 0.04, graine + c.x, 0.2), alpha('#5e4832', 0.24));
-    for (const [i, [x, y, L, a, e]] of posees.entries()) cloison(ctx, m, modele, x, y, L, a, e, d.nuance(bois, 20 + i, 0.1), graine + i * 7);
-    garnir(ctx, stock, cases, par, (w - fin) * 0.89, (prof - fin) * 0.89, graine);
-    for (const [i, p] of debout.entries()) {
-      if (pierre) { const f = rectangle(p.x, p.y, 0.24, 0.24); ombreContact(ctx, f, 0.05, 0.5); remplir(ctx, f, eclaircir(teintePierre, 0.1)); biseau(ctx, f, 0.05, 0.55); contourEncre(ctx, f, { ep: 0.026, graine: graine + i }); }
-      else poteau(ctx, p.x, p.y, m === 'massif' ? 0.2 : m === 'poteaux' ? 0.15 : 0.11, eclaircir(bois, 0.2), graine + i, m !== 'massif' && !!modele);
-    }
-    // Ce qui attend d'être posé.
-    if (chantier !== null) for (let i = 0; i < Math.ceil((1 - chantier) * 5); i++) latte(ctx, 0.2 + i * 0.04, Y - 0.75 + i * 0.13, 1.7, 0.11, d.nuance('#c79b61', 60 + i, 0.12), { angle: 0.03 * (i - 2), graine: graine + i, ep: 0.024 });
+    monter(ctx, () => garnir(ctx, stock, cases, par, (w - fin) * 0.89, (prof - fin) * 0.89, graine));
   }, {
     emprise: { x0: -l / 2 - 0.4, y0: -h / 2 - 0.4, x1: l / 2 + 0.4, y1: h / 2 + 0.4 }, graine, neige: { force: 0.8 },
     ombre: (ctx, env) => {
@@ -126,7 +140,7 @@ export const depot: (type: string) => DessinPose = (type) => (d) => {
     contourEncre(ctx, pan, { ep: 0.036, graine });
     if (m === 'marbre') for (const x of [-0.5, 0, 0.5]) { const f = rectangle(x * l * 0.86, pan[2]!.y, 0.3, 0.16); remplir(ctx, f, '#d9b45a'); biseau(ctx, f, 0.04, 0.6); contourEncre(ctx, f, { ep: 0.022, graine }); }
   }, { emprise: { x0: -l / 2 - 0.4, y0: -h / 2 - 0.4, x1: l / 2 + 0.4, y1: h / 2 + 0.4 }, graine, neige: { force: 0.9 }, ombre: (ctx, env) => ombreSuspendue(ctx, pan, hauteur, env) })];
-};
+}
 
 /** Les casiers d'intérieur : des cases d'un mètre, ouvertes au-dessus, que l'on aligne le long d'un mur. */
 export const casiers = (m: 'bois' | 'pierre' | 'marbre') => (p: Plan): ObjetScene[] => {
@@ -134,8 +148,21 @@ export const casiers = (m: 'bois' | 'pierre' | 'marbre') => (p: Plan): ObjetScen
   const w = p.l / n;
   const cases: Case[] = Array.from({ length: n }, (_, i) => ({ x: -p.l / 2 + w * (i + 0.5), y: 0.02 }));
   const bois = p.nuance(p.teinte ?? (p.modele ? '#7f5838' : '#a87b4d'), 1, 0.1);
-  const matiere: Matiere = m === 'bois' ? 'massif' : m;
   const ep = m === 'bois' ? 0.08 : 0.11;
+  const k = p.modele % 2;
+  /** Les cloisons, le fond, puis le devant ; `part` : ce qui en est monté. */
+  const monter = (ctx: Ctx, mat: 'bois' | 'pierre' | 'marbre', part = 1): void => {
+    const matiere: Matiere = mat === 'bois' ? 'massif' : mat;
+    const e = mat === 'bois' ? 0.08 : 0.11;
+    const poses = [
+      ...Array.from({ length: n + 1 }, (_, i) => () => cloison(ctx, matiere, k, Math.max(-p.l / 2 + e / 2 + 0.01, Math.min(p.l / 2 - e / 2 - 0.01, -p.l / 2 + w * i)), 0, p.h - 0.04, Math.PI / 2, e, p.nuance(eclaircir(bois, 0.14), 30 + i, 0.06), p.graine + i * 5)),
+      () => cloison(ctx, matiere, k, 0, -p.h / 2 + e / 2 + 0.01, p.l - 0.02, 0, e, bois, p.graine + 60),
+      // Le devant est plus bas : on y plonge les bras.
+      () => cloison(ctx, matiere, k, 0, p.h / 2 - e * 0.35 - 0.01, p.l - 0.02, 0, e * 0.7, eclaircir(bois, 0.12), p.graine + 61),
+    ];
+    for (const poser of poses.slice(0, Math.ceil(poses.length * part))) poser();
+    if (mat === 'marbre' && part === 1) for (const c of cases) { const f = rectangle(c.x, p.h / 2 - e * 0.35 - 0.01, 0.16, 0.05); remplir(ctx, f, '#d9b45a'); contourEncre(ctx, f, { ep: 0.014, graine: p.graine }); }
+  };
   const par = p.fiche.capacite && 'quantite' in p.fiche.capacite ? p.fiche.capacite.quantite / n : 1;
   const stock = Object.fromEntries(Object.entries(contenu(p, par)).filter(([k]) => Number(k.split('/')[0]) < n));
   const forme = rectangle(0, 0, p.l - 0.02, p.h - 0.02);
@@ -146,11 +173,9 @@ export const casiers = (m: 'bois' | 'pierre' | 'marbre') => (p: Plan): ObjetScen
     } else carreaux(ctx, forme, { taille: 0.25, teinte: assombrir(PIERRES[m][p.modele % 2]!, 0.14), graine: p.graine });
     ombreInterne(ctx, forme, 0.2, 0.5);
     garnir(ctx, stock, cases, par, (w - ep) * 0.9, (p.h - ep * 1.7) * 0.9, p.graine);
-    const k = p.modele % 2;
-    for (let i = 0; i <= n; i++) cloison(ctx, matiere, k, Math.max(-p.l / 2 + ep / 2 + 0.01, Math.min(p.l / 2 - ep / 2 - 0.01, -p.l / 2 + w * i)), 0, p.h - 0.04, Math.PI / 2, ep, p.nuance(eclaircir(bois, 0.14), 30 + i, 0.06), p.graine + i * 5);
-    cloison(ctx, matiere, k, 0, -p.h / 2 + ep / 2 + 0.01, p.l - 0.02, 0, ep, bois, p.graine + 60);
-    // Le devant est plus bas : on y plonge les bras.
-    cloison(ctx, matiere, k, 0, p.h / 2 - ep * 0.35 - 0.01, p.l - 0.02, 0, ep * 0.7, eclaircir(bois, 0.12), p.graine + 61);
-    if (m === 'marbre') for (const c of cases) { const f = rectangle(c.x, p.h / 2 - ep * 0.35 - 0.01, 0.16, 0.05); remplir(ctx, f, '#d9b45a'); contourEncre(ctx, f, { ep: 0.014, graine: p.graine }); }
+    monter(ctx, m);
+    // Le palier suivant monte sur l'ancien, qui sert toujours.
+    const vers = p.travaux?.vers;
+    if (vers !== undefined) monter(ctx, vers.endsWith('marbre') ? 'marbre' : vers.endsWith('pierre') ? 'pierre' : 'bois', Math.min(0.99, p.travaux!.avance));
   })];
 };

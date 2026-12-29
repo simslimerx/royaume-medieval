@@ -64,7 +64,7 @@ export const cleOuvrage = (o: Ouvrage | undefined): string => (o ? `|A${o.atelie
 
 export type Sujet =
   | { genre: 'sol'; largeur: number; hauteur: number; graine: number; ilots?: Ilot[] }
-  | { genre: 'meuble'; type: string; modele: number; graine: number; angle: number; l?: number; h?: number; teinte?: string; decroche?: boolean; /** Foyer éteint : bûches prêtes, ou cendres seules. */ feu?: 'garni' | 'vide'; /** Réserve plus ou moins pleine, 0..1. */ plein?: number; /** Quantité de chaque sorte, barres ou pierres fines. */ stock?: Stocke; /** Outils pendus au râtelier. */ outils?: readonly OutilRange[] }
+  | { genre: 'meuble'; type: string; modele: number; graine: number; angle: number; l?: number; h?: number; teinte?: string; decroche?: boolean; /** Foyer éteint : bûches prêtes, ou cendres seules. */ feu?: 'garni' | 'vide'; /** Réserve plus ou moins pleine, 0..1. */ plein?: number; /** Quantité de chaque sorte, barres ou pierres fines. */ stock?: Stocke; /** Outils pendus au râtelier. */ outils?: readonly OutilRange[]; /** Palier suivant qui monte. */ travaux?: Travaux }
   | { genre: 'exterieur'; type: string; modele: number; graine: number; angle: number; echelle: number; heure?: number; decroche?: boolean; /** Épouvantail renversé. */ couche?: boolean; /** Réserve plus ou moins pleine, 0..1. */ plein?: number; /** Fumoir en service. */ fume?: boolean; /** Meule, four, puits de fortune, ou rangement que l'on bâtit. */ ouvrage?: Ouvrage; /** Quantité de chaque sorte, minerai ou charbon. */ stock?: Stocke; /** Feuilles clouées sur un babillard. */ feuilles?: readonly FeuilletAffiche[]; climat?: Climat }
   | { genre: 'trace'; type: string; modele: number; graine: number; ferme: boolean; trace: Vec[]; climat?: Climat;
       /** Clôture percée, avec ses poteaux mais sans battants. */ portails?: { ou: number; largeur: number; modele: number }[]; usure?: number; /** Bouts couchés, dans le repère du tracé. */ couche?: { a: Vec; b: Vec }[] }
@@ -127,13 +127,16 @@ export interface Garde {
   plein?: number;
   stock?: Stocke;
   outils?: readonly OutilRange[];
+  /** Le palier suivant qui monte sur un rangement à cases. `avance` va par huitièmes. */
+  travaux?: Travaux;
 }
+export interface Travaux { readonly vers: string; readonly avance: number }
 export function poseMeuble(p: PlaceMeuble, feu?: 'garni' | 'vide', garde?: Garde): Pose {
   const { type, modele, graine, l, h, teinte } = p.meuble;
   const angle = arrondirAngle(p.angle);
   const cleSansAngle = `m|${type}|${modele}|${graine}|${l === undefined ? '' : m3(l)}|${h === undefined ? '' : m3(h)}|${teinte ?? ''}${p.decroche ? '|terre' : ''}${feu ? `|${feu}` : ''}`;
   const cle = `${cleSansAngle}|${angle.toFixed(4)}`;
-  const suite = garde ? `|p${garde.plein ?? ''}${garde.outils ? `|${garde.outils.map((o) => `${o.type}${o.qualite}${o.usure ?? 0}`).join()}` : ''}${cleStock(garde.stock)}` : '';
+  const suite = garde ? `|p${garde.plein ?? ''}${garde.outils ? `|${garde.outils.map((o) => `${o.type}${o.qualite}${o.usure ?? 0}`).join()}` : ''}${cleStock(garde.stock)}${garde.travaux ? `|T${garde.travaux.vers}${garde.travaux.avance}` : ''}` : '';
   return { id: `m:${p.meuble.id}`, cle: cle + suite, ...(garde && { fixe: cle }), cleSansAngle: cleSansAngle + suite, sujet: { genre: 'meuble', type, modele, graine, angle, l, h, teinte, ...(p.decroche && { decroche: true }), ...(feu && { feu }), ...garde }, x: p.x, y: p.y, angle: p.angle };
 }
 

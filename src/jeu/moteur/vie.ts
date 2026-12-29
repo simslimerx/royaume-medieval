@@ -1,6 +1,7 @@
 import { COULEURS as COULEURS_FAMILLES } from '../../simulation/donnees/familles';
 import { TEINTES } from '../../simulation/donnees/lignee';
 import { estCouverte } from '../../simulation/bati';
+import { aDesCases } from '../../simulation/stocks';
 import { estDeFamille } from '../../simulation/familles-union';
 import { type PlanMaison, placerOuvertures, segmentsMur } from '../../modele/plan';
 import { boiteMaison } from '../../modele/etat';
@@ -21,7 +22,7 @@ import { ombresDesAppuis } from './appuis';
 import { faconDe } from './facons';
 import type { Figure } from './foule';
 import { type ChargeVue, chargeDe } from './caravane';
-import { type DessinChantier, type Ouvrage, type Pose, type ToitUse, type TraceAbimee, poseCarreau, posePre, posePieces, cleOuvrage, poseRecolte } from './sujets';
+import { type DessinChantier, type Ouvrage, type Pose, type ToitUse, type TraceAbimee, type Travaux, poseCarreau, posePre, posePieces, cleOuvrage, poseRecolte } from './sujets';
 
 /**
  * Ce que la simulation bâtit, cultive et chauffe : maisons, meubles et objets en chantier, feux, champs, oiseaux pillards. Lu
@@ -117,6 +118,8 @@ export class Vie {
   caravane: ChargeVue | null = null;
   /** Meules, fours et puits de fortune, et ce que l'on bâtit à vue : où ils en sont. Vide tant que ces réglages sont éteints. */
   ouvrages: ReadonlyMap<string, Ouvrage> = new Map();
+  /** Casiers d'une maison que l'on améliore. */
+  travaux: ReadonlyMap<string, Travaux> = new Map();
   /** Clôtures vieillies ou en partie couchées, épouvantails renversés, et le petit feu d'un toit. */
   clotures: ReadonlyMap<string, TraceAbimee> = new Map();
   couches: ReadonlySet<string> = new Set();
@@ -143,7 +146,7 @@ export class Vie {
     const { simulation: sim } = etat;
     if (!sim || !etat.carte || !recolteActive(etat)) {
       if (!this.places.size) return [];
-      Object.assign(this, { maisons: new Map(), rallonges: new Map(), ouvrages: new Map(), appuis: [], objets: new Map(), abords: [], eteints: new Map(), cleEteints: '', feuilles: new Map(), toits: new Map(), clotures: new Map(), couches: new Set(), feu: null, caravane: null, carreaux: [], pres: [], bandes: [] });
+      Object.assign(this, { maisons: new Map(), rallonges: new Map(), ouvrages: new Map(), travaux: new Map(), appuis: [], objets: new Map(), abords: [], eteints: new Map(), cleEteints: '', feuilles: new Map(), toits: new Map(), clotures: new Map(), couches: new Set(), feu: null, caravane: null, carreaux: [], pres: [], bandes: [] });
       return this.changer(new Map());
     }
     const zones: Boite[] = [];
@@ -185,6 +188,7 @@ export class Vie {
     const objets = new Map<string, ObjetEnChantier>();
     const abords: Placee[] = [];
     const ouvrages = new Map<string, Ouvrage>();
+    const travaux = new Map<string, Travaux>();
     for (const f of lireFours(etat)?.fours ?? []) if (f.bati && !ATELIERS[f.type].dedans) ouvrages.set(f.objetId, ouvrageDe(f));
     // Chez les familles, un atelier où l'on travaille fume ou tourne ; sinon il attend, vide.
     for (const a of ateliersDesFamilles(etat)) if (a.dehors && a.au && a.type in ATELIERS) ouvrages.set(a.id, { atelier: 'cuire', contenu: a.type === 'four_potier' ? 'poterie' : 'pain' });
@@ -230,6 +234,16 @@ export class Vie {
           ouvree = { surPlace: f.surPlace, sujet: { ...base, quoi: 'facon', type: f.surPlace ? `${f.facon}/${m ? 'meuble' : 'exterieur'}/${chose.type}` : f.facon, modele: f.ton, graine: graineTexte(c.id) % 7, angle: f.surPlace ? p.angle : 0, part: f.facon === 'menuiserie' ? 1 : part } };
           if (ouvree.surPlace) poser(poseRecolte(`b:${c.id}`, p, ouvree.sujet), 3);
         }
+      } else if (c.genre === 'amelioration' && aDesCases(c.type ?? '')) {
+        // Un rangement à cases sert pendant qu'on l'améliore : le palier suivant monte sur lui.
+        const part = cranDe(c.avancement, 8);
+        const m = parIdentifiant(etat.meubles).get(c.id);
+        // Une plus belle finition, pour le même meuble : rien n'y monte.
+        if ((m ?? parIdentifiant(etat.exterieurs).get(c.id))?.type === c.type) continue;
+        if (part > 0 && m) {
+          travaux.set(c.id, { vers: c.type!, avance: part });
+          places.set(`w:${c.id}`, { cle: `${c.type}${part}`, zone: carre(poseMonde(etat, m), 3) });
+        } else if (part > 0) ouvrages.set(c.id, { atelier: 'ameliorer', avance: part, contenu: c.type! });
       } else continue;
       // Ce qu'on a vraiment apporté, en petits tas autour du point de dépôt.
       const apportes = c.materiaux.filter((q) => q.apporte > 0);
@@ -330,7 +344,7 @@ export class Vie {
       panneaux.set(e.id, l);
       places.set(`v:${e.id}`, { cle: JSON.stringify(l), zone: carre(e, 3) });
     }
-    Object.assign(this, { ouvrages, feuilles: panneaux, toits, clotures, couches, feu, appuis, caravane, maisons, rallonges, objets, abords, eteints, cleEteints: [...eteints].map(([id, e]) => id + e).join() });
+    Object.assign(this, { ouvrages, travaux, feuilles: panneaux, toits, clotures, couches, feu, appuis, caravane, maisons, rallonges, objets, abords, eteints, cleEteints: [...eteints].map(([id, e]) => id + e).join() });
   }
 
   /** Les maisons que les familles bâtissent, et ce qu'elles plantent sur leur terre : bornes, cordeau, toile, fanion. */

@@ -64,7 +64,7 @@ import { Recolte } from './recolte';
 import { DUREE_VOL, Vie } from './vie';
 import { A_CONDUIT, type Repartition, contient, enveloppe, repartir, versMonde } from './placement';
 import { distancePolygone } from '../../modele/geometrie';
-import { CRANS_BATTANT, CRANS_HEURE, FERME, type Pose, type Stocke, type Sujet, angleDe, poseExterieur, poseFeuDeToit, poseLieu, poseBattant, poseCaravane, poseChantier, poseEboulis, poseMaison, poseMeuble, poseRallonge, poseMurs, posePont, posePortail, poseRecolte, poseSauvage, poseSol, posesCheminee, posesTraces, saisonner, zoneModifiee } from './sujets';
+import { CRANS_BATTANT, CRANS_HEURE, FERME, type Garde, type Pose, type Stocke, type Sujet, angleDe, poseExterieur, poseFeuDeToit, poseLieu, poseBattant, poseCaravane, poseChantier, poseEboulis, poseMaison, poseMeuble, poseRallonge, poseMurs, posePont, posePortail, poseRecolte, poseSauvage, poseSol, posesCheminee, posesTraces, saisonner, zoneModifiee } from './sujets';
 
 export interface OptionsMoteur {
   /** Plafond de mémoire des images en cache, en Mo. Par défaut 96, ou 64 sur un appareil modeste. */
@@ -2130,7 +2130,7 @@ export class MoteurGl implements MoteurJeu {
       if (!p.maison || (proches && !proches.has(p.maison.id)) || (haut && !affichage.toitsOuverts.includes(p.maison.id))) continue;
       const o = this.toits.get(p.maison.id);
       if (!o || o.t < 1 || this.vie.objets.has(p.meuble.id) || (monde && !ouverts.has(p.maison.id) && this.memoirePleine)) continue;
-      if (!ajouter(poseMeuble(p, this.vie.eteints.get(p.meuble.id), this.recolte.gardes.get(p.meuble.id)), duMeuble(p, 2), { dessous: dessous(p.maison.id) })) prets.set(p.maison.id, false);
+      if (!ajouter(poseMeuble(p, this.vie.eteints.get(p.meuble.id), this.gardeVue(p.meuble.id)), duMeuble(p, 2), { dessous: dessous(p.maison.id) })) prets.set(p.maison.id, false);
     }
     /** Portes et volets d'un bâti, à leur place du moment. `prevoir` : seulement les commander, sous un toit fermé. */
     const battants = (plan: PlanMaison, prevoir?: number): boolean => {
@@ -2214,9 +2214,9 @@ export class MoteurGl implements MoteurJeu {
       }
       const halle = !!p.pieceId && estHalle(p.maison!, p.pieceId);
       // La lanterne d'une halle éclaire l'herbe autour, même quand le toit la cache.
-      if (halle && toit > 0.003 && nuit && !p.decroche && MEUBLES[p.meuble.type]?.lumiere) ajouter(poseMeuble(p, this.vie.eteints.get(p.meuble.id), this.recolte.gardes.get(p.meuble.id)), duMeuble(p, 1.5), { toits: this.toitMonde(p.maison!), part: toit });
+      if (halle && toit > 0.003 && nuit && !p.decroche && MEUBLES[p.meuble.type]?.lumiere) ajouter(poseMeuble(p, this.vie.eteints.get(p.meuble.id), this.gardeVue(p.meuble.id)), duMeuble(p, 1.5), { toits: this.toitMonde(p.maison!), part: toit });
       if (toit < 0.997 || !p.pieceId) {
-        const pose = poseMeuble(p, this.vie.eteints.get(p.meuble.id), this.recolte.gardes.get(p.meuble.id));
+        const pose = poseMeuble(p, this.vie.eteints.get(p.meuble.id), this.gardeVue(p.meuble.id));
         if (p.pieceId) this.logis.set(pose.id, p.maison!.id);
         ajouter(pose, duMeuble(p, 1.5), { salles: p.pieceId && !halle ? this.sallesMonde(p.maison!, p.pieceId) : null, part: 1 - toit });
       }
@@ -2762,6 +2762,11 @@ export class MoteurGl implements MoteurJeu {
   /** Poulaillers et étables dont on a ôté le toit. */
   private poulaillersOuverts: ReadonlySet<string> = new Set();
   /** Ce que montre l'objet de ce qu'il garde ; un poulailler ouvert, les œufs de ses nids. */
+  /** Ce que garde un meuble, et le palier suivant qui monte sur lui si on l'améliore. */
+  private gardeVue(id: string): Garde | undefined {
+    const [garde, travaux] = [this.recolte.gardes.get(id), this.vie.travaux.get(id)];
+    return travaux ? { ...garde, travaux } : garde;
+  }
   private stockVu(etat: EtatJeu, e: EtatJeu['exterieurs'][number]): Stocke | undefined {
     if (e.type !== 'poulailler' || !this.poulaillersOuverts.has(e.id)) return this.recolte.sortes.get(e.id);
     const enclos = etat.simulation?.elevage?.enclos.find((x) => Math.hypot(x.x - e.x, x.y - e.y) < 40);

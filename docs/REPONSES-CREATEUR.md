@@ -686,3 +686,4 @@ Dans une partie déjà commencée : rien n'est perdu ni déplacé. Pendant dix j
 - **Une pièce enlevée puis rebâtie ailleurs** dans la même maison coûte bien moins cher qu'elle ne devrait : à corriger pendant la pause de solidité, pas avant.
 - **Les plans de bâtiments tout prêts** : abandonnés. Rien n'en sera ajouté au jeu.
 - **Triche** : la partie est marquée, avec le nombre de fois. Royaume, Mon rang : « Triche utilisée 3 fois ». Aucun autre effet. Une fois par don, par « Tout remplir » et par effet allumé. Une partie d'avant ce compte où un effet est encore réglé dit seulement « Triche utilisée ».
+- **Améliorer un rangement à cases** se voit sur la carte : des perches attendent devant, puis les poteaux, les cloisons et le toit du palier suivant montent par étapes sur l'ancien, dont le contenu reste visible et utilisable. Les matériaux peuvent être pris dans le rangement lui-même : c'est voulu, et le message le dit.
