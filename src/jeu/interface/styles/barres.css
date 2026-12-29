@@ -189,6 +189,11 @@
 .mode-doigt .ecarter-alerte:not(:focus-visible) { position: absolute; right: 0; opacity: 0; pointer-events: none; }
 .messages-vie:has(> .trace-alerte:not([hidden])) { align-self: stretch; }
 .messages-vie > .trace-alerte { align-self: flex-end; display: grid; place-items: center; width: 44px; padding: 0; border: 2px solid var(--accent); border-radius: 50%; color: var(--accent); }
+.messages-vie > .trace-alerte.douce { border: 1px solid var(--trait); color: var(--encre-douce); }
+/* Un panneau est ouvert : les annonces se replient. Ce que l'on vient de faire se dit au-dessus de « Ce que je fais », jamais dessous ; le petit menu, lui, n'est pas couvert. */
+.annonces:has(> .messages-vie.replie) > .bulle { visibility: hidden; }
+.annonces:has(> .messages-vie.replie.file) > .bulle.visible { visibility: visible; position: fixed; z-index: 5; left: 12px; right: 12px; bottom: calc(var(--bas, 68px) + 10px); margin: 0 auto; width: fit-content; }
+@media (min-width: 620px) { .annonces:has(> .messages-vie.replie.file) > .bulle.visible { left: 254px; right: calc(var(--cote, 74px) + 12px); } }
 .messages-vie > button, .messages-vie .alerte-grave { pointer-events: auto; display: flex; align-items: center; gap: 9px; max-width: 420px; min-height: 44px; padding: 6px 14px; border-radius: 14px; background: var(--carte); border: 1px solid var(--trait); font-size: 14px; line-height: 1.25; text-align: left; }
 .messages-vie .icone { width: 22px; height: 22px; }
 .messages-vie .alerte-grave { border: 2px solid var(--accent); font-weight: 600; }

@@ -224,6 +224,8 @@ describe('demander, suivre, arrêter', () => {
     const avis = t.s.avis.bind(t.s);
     t.s.avis = (x, ...r) => { dites.push(x); avis(x, ...r); };
     t.s.recolte.faire('ramasser');
+    // Le petit menu ouvert, rien ne se dit derrière lui.
+    t.s.roulette.fermer();
     for (let i = 0; i < 14; i++) { heures(t, 1); for (let k = 0; k < 8; k++) t.s.avancer(1); }
     const reserve = dites.filter((x) => /réserve/.test(x));
     expect(reserve.length).toBeGreaterThan(0);

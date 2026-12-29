@@ -659,7 +659,7 @@ export class Recolte {
       this.visiteur = v ? { personneId: v.personneId!, ou: v.ou!, texte: v.id === 'marchand' ? 'Le marchand est là' : `${gens(etat).find((g) => g.id === v.personneId)?.nom} cherche du travail` } : null;
       s.version++;
     }
-    if (!s.visite || s.message || s.ecriture || s.dictee.enCours) return;
+    if (!s.visite || s.panneau || s.message || s.ecriture || s.dictee.enCours) return;
     // Un ordre impossible, ou un trajet quand il est enfermé, se dit déjà par le personnage (`promeneur.ts`).
     const parle = avisJoueur(etat)?.phrase === RAISONS_PROMENADE.enferme;
     // Le nombre de jours change : c'est la cause qui compte. Un travail arrêté, lui, se reconnaît à sa phrase.

@@ -573,7 +573,7 @@ describe('le champ', () => {
   it('se peint, dit ce qu’il nourrit, puis se valide sans pas d’annulation', () => {
     const t = tracer();
     expect(t.s.pinceau.apercu.possible).toBe(true);
-    expect(t.s.pinceau.apercu.resume).toMatch(/m² · nourrit \d+\sjours · \d+\sgraines, tu en as 8/);
+    expect(t.s.pinceau.apercu.resume).toMatch(/m² · environ \d+ paniers de légumes · nourrit \d+\sjours · \d+\sgraines, tu en as 8/);
     expect(contexte(t.s).actions.map((a) => a.id)).toEqual(['valider-zone', 'legumes', 'ble', 'largeur', 'gomme']);
     expect(t.s.affichage().zonePeinte).toBeUndefined();
     t.s.validerPinceau();

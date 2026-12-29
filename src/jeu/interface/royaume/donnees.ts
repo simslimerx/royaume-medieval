@@ -1,3 +1,4 @@
+import { moissonDe } from '../moissons';
 import { basseCour } from '../elevage';
 import { type FileJoueur, lireFile } from '../file';
 import { listerRessources } from '../../../catalogue/ressources';
@@ -365,7 +366,7 @@ function ouvragesDe(etat: EtatJeu, cs: readonly VueChantier[]): Ouvrage[] {
     const nom = c.exterieurId === undefined ? `Champ ${culturesActives(etat) ? deLa(c.nom) : c.culture === 'ble' ? 'de blé' : 'de légumes'}` : nomDe(etat, c.exterieurId);
     const phase = phaseDuChamp(c).texte;
     const avancement = c.phase === 'pousse' ? c.croissance : c.travail?.avancement;
-    return { id: c.id, nom, detail: phase, ou: { x: c.x, y: c.y }, ...(avancement !== undefined && { avancement: cran(avancement) }), ...(c.raison && { raison: c.raison }) };
+    return { id: c.id, nom, detail: [phase, moissonDe(etat, c)?.court].filter(Boolean).join('. '), ou: { x: c.x, y: c.y }, ...(avancement !== undefined && { avancement: cran(avancement) }), ...(c.raison && { raison: c.raison }) };
   });
   const terre = terrassements(etat).map((x): Ouvrage => ({ id: x.id, nom: x.nom, detail: `${x.fait} sur ${x.total} m²${bras(x.gens)}`, avancement: cran(x.fait / Math.max(1, x.total)), ou: x.ou, ...(x.raison && { raison: x.raison }) }));
   // Dix arbres désignés font une seule ligne.

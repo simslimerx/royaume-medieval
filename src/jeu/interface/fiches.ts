@@ -23,6 +23,7 @@ import { ficheBete, ficheCharrette, ligneCaravane, ligneConduire } from './betes
 import { ficheSac } from './sac';
 import { creuxSous } from './creux';
 import { ficheRoche } from './mine';
+import { direPerte, moissonDe } from './moissons';
 import { closAupres, ficheBasseCour, ficheEnclos, fichePre, ficheRatelier, ficheRuche, infosEtable, lignePre, lignesClos, lignesFumier } from './elevage';
 import { type Materiau, abregerPhrase, direAttente, infosMateriaux, materiauxDe } from './materiaux';
 import { lignesReparation, lignesToit } from './entretien';
@@ -104,6 +105,8 @@ export interface Fiche {
   resume?: string;
   /** Un chantier : ses matériaux, et ce qui le retient, en court. Sous le titre du petit menu ; « Détails » a les mêmes en toutes lettres. */
   materiaux?: { liste: Materiau[]; attente: string };
+  /** Une phrase sous le titre du petit menu, sur trois lignes au plus : ce que donnera un champ. */
+  dit?: string;
   /** On y choisit plus qu'on n'y ordonne : « En pause » n'y prend pas la place du titre. */
   sansPause?: true;
   /** Où mène « Détails » : une page du Royaume plutôt que la fiche du bas ; null : rien de plus à lire. */
@@ -311,9 +314,11 @@ function ficheChamp(etat: EtatJeu, c: Champ): Fiche {
   }
   const alerte = alertes(etat).find((a) => a.id === `gel:${c.id}` || a.id === `oiseaux:${c.id}` || a.id === `champ:${c.id}`);
   const recolte = (c.phase === 'pousse' && !c.perdu) || c.phase === 'mure' ? c.recolte.filter(([, q]) => q >= 1) : [];
+  const moisson = moissonDe(etat, c);
   return {
-    titre: c.exterieurId === undefined ? `Champ ${nouveau ? deLa(c.nom) : `de ${NOMS_CULTURE[c.culture][0]}`}` : nomExterieur(etat, c.exterieurId), avance: phaseDuChamp(c), lignes,
+    titre: c.exterieurId === undefined ? `Champ ${nouveau ? deLa(c.nom) : `de ${NOMS_CULTURE[c.culture][0]}`}` : nomExterieur(etat, c.exterieurId), avance: phaseDuChamp(c), lignes, ...(moisson && { dit: moisson.court }),
     infos: [
+      ...(moisson ? [{ texte: moisson.phrase }, ...moisson.pertes.map((x) => ({ texte: `Moins qu’espéré, ${direPerte(x)}`, ton: 'attente' as const }))] : []),
       ...recolte.slice(0, 2).map(([ressource, q]): InfoFiche => ({ ressource, texte: quantiteEnClair(ressource, Math.floor(q)), etat: 'à la récolte' })),
       ...(c.alterne ? [{ texte: 'La terre a changé de culture', etat: `+${Math.round(c.alterne * 100)} %`, ton: 'bon' as const }] : []),
       ...fumier.infos,

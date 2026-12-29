@@ -236,9 +236,14 @@ export class Session implements EcouteurGestes {
   fileOuverte = false;
   /** La loupe d'un tiroir de Construire est ouverte : son champ remplace les onglets. */
   cherche = false;
+  /** Un panneau flotte sur la carte : les annonces se replient, et rien ne passe dessous. */
+  get panneau(): boolean {
+    return this.roulette.ouverte || this.fileOuverte;
+  }
   montrerFile(oui: boolean): void {
     if (oui) {
       this.roulette.fermer();
+      this.menuMeuble?.fermer();
       this.tiroir = null;
     }
     this.fileOuverte = oui;

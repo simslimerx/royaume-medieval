@@ -1,3 +1,5 @@
+import { nombre } from '../../economie';
+import { PARCELLE_TYPE, bouches, moissonAvec, moissonType } from './moissons';
 import { lignePre } from './elevage';
 import type { Saison } from '../../carte/contrat';
 import type { EtatJeu } from '../contrat';
@@ -21,13 +23,16 @@ export function ficheSemer(etat: EtatJeu, pour?: string): Fiche | null {
   const liste = cultures(etat);
   const champ = pour === undefined ? undefined : champs(etat).find((c) => c.id === pour);
   if (!liste.length || (pour !== undefined && !champ)) return null;
+  /** Dans ce champ-là, ou sur cent mètres carrés pour comparer. */
+  const donne = (id: IdCulture) => (champ ? moissonAvec(etat, champ.id, id) : moissonType(etat, id));
+  const enBref = (id: IdCulture): string => { const j = donne(id)?.jours ?? 0; return j ? `${j < 1 ? 'moins d’1' : nombre(Math.floor(j + 0.05))} j de vivres` : 'pas de vivres'; };
   const enValeur = champ ? (champ.ensuite ?? champ.espece) : derniereCulture(etat);
   return {
-    titre: champ ? 'Que mettre ici ?' : 'Que semer ?',
-    infos: liste.map((c) => ({ texte: `${c.nom}. ${c.quand}. ${c.plusTard ?? c.phrase}` })),
+    titre: champ ? 'Que mettre ici ?' : 'Que semer ?', ...(!champ && { dit: `Vivres pour ${bouches(etat) > 1 ? `${bouches(etat)} bouches` : 'toi'}, par ${PARCELLE_TYPE} m² et par récolte.` }),
+    infos: liste.map((c) => ({ texte: `${c.nom}. ${c.quand}. ${((m) => (m ? `${champ ? 'Ici' : `Sur ${PARCELLE_TYPE} m² de bonne terre`}, environ ${m.quoi}${m.vivres ? ` : ${m.vivres}` : ''}. ` : ''))(donne(c.id))}${c.plusTard ?? c.phrase}` })),
     lignes: liste.map((c): LigneFiche => ({
       id: `semer-${c.id}`, nom: c.nom, bouton: 'Semer', detail: c.refus ?? c.plusTard ?? c.phrase, sorte: c.refus ? 'refusee' : 'proposee', geste: 'semer', culture: c.id,
-      ...(c.id === enValeur && { choisie: true as const }), ...(c.plusTard && { pale: true as const }), ...(!c.plusTard && !c.refus && { saisons: c.semis }), ...(c.conseillee && { petit: 'conseillé' }),
+      ...(c.id === enValeur && { choisie: true as const }), ...(c.plusTard && { pale: true as const }), ...(!c.plusTard && !c.refus && { saisons: c.semis }), petit: `${c.conseillee ? 'conseillé, ' : ''}${enBref(c.id)}`,
       court: c.refus ? 'Tisserand' : c.plusTard ? 'À plusieurs' : c.maintenant ? `${c.jours} j` : `Dans ${c.attente} j`,
     })).concat(champ ? [] : lignePre(etat, 'semer-pre')),
   };

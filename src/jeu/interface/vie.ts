@@ -106,8 +106,12 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
       };
     },
   });
-  /** Écartée mais grave : sa trace reste là, et la remontre. */
-  const trace = bouton('trace-alerte', () => s.recolte.remontrer(), iconeRoyaume('alerte'));
+  /** Écartée mais grave, ou repliée tant qu'un panneau est ouvert : sa trace reste là, et la remontre. */
+  const trace = bouton('trace-alerte', () => {
+    s.roulette.fermer();
+    if (s.fileOuverte) s.montrerFile(false);
+    s.recolte.remontrer();
+  }, iconeRoyaume('alerte'));
   trace.hidden = true;
   const lettre = bouton('annonce-lettre', () => { if (s.recolte.lettre) o.lettre(s.recolte.lettre); }, iconeRoyaume('lettre'), h('span', '', 'Une lettre t’attend'));
   const texteVisiteur = h('span', '');
@@ -140,6 +144,18 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
     s.version++;
   }, 'Suivant');
   const messages = h('div', 'messages-vie', alerte, offre, tard, visiteur, lettre, suite, trace);
+  /** Un panneau est ouvert : la trace se met d'un côté ou de l'autre, jamais dessous. */
+  const placerTrace = (): void => {
+    if (trace.hidden || !messages.classList.contains('replie')) {
+      if (trace.style.left) trace.removeAttribute('style');
+      return;
+    }
+    const a = messages.parentElement!.getBoundingClientRect();
+    const b = document.querySelector('.roulette:not([hidden]), .carte-file:not([hidden])')?.getBoundingClientRect();
+    const libre = (x: number): boolean => !b || x + 48 < b.left || x > b.right + 4 || a.top + 48 < b.top || a.top > b.bottom + 4;
+    const x = [a.right - 56, a.left + 12].find(libre);
+    Object.assign(trace.style, { position: 'fixed', left: `${x ?? a.right - 56}px`, top: `${a.top}px`, visibility: x === undefined ? 'hidden' : 'visible' });
+  };
   let lettreLa = false;
   let vu = '';
   let prochain = 0;
@@ -153,8 +169,6 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
       const { grave } = s.recolte;
       alerte.hidden = !libre || !grave;
       if (grave) texteAlerte.textContent = insecables(grave.phrase);
-      trace.hidden = !libre || !s.recolte.cachees.length;
-      if (!trace.hidden) trace.setAttribute('aria-label', `Revoir : ${s.recolte.cachees.map((a) => a.phrase).join(' ')}`);
       annonceAlerte.classList.toggle('douce', grave?.niveau !== 'grave');
       const { aPoser } = s.recolte;
       const remede = remedeDe(s.partie.etat, grave);
@@ -188,6 +202,15 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
       for (const x of noms) annonces[x].hidden = x !== la[rang] && !(x === 'lettre' && avec);
       suite.hidden = la.length < 2;
       suite.textContent = `Suivant (${rang + 1} sur ${la.length})`;
+      // Une réponse attendue sur la carte se dit toujours : rien d'autre n'est ouvert.
+      const replie = libre && s.panneau && !pointage;
+      messages.classList.toggle('replie', replie);
+      messages.classList.toggle('file', replie && s.fileOuverte);
+      if (replie) for (const x of [...noms.map((n) => annonces[n]), suite]) x.hidden = true;
+      const { cachees } = s.recolte;
+      trace.hidden = !libre || !(cachees.length || (replie && la.length));
+      trace.classList.toggle('douce', !cachees.length && !(la.includes('alerte') && presse));
+      if (!trace.hidden) trace.setAttribute('aria-label', cachees.length ? `Revoir : ${cachees.map((a) => a.phrase).join(' ')}` : 'Fermer ce panneau et revoir les annonces');
     },
     ecarter() {
       if (alerte.hidden || !alerte.offsetParent) return false;
@@ -195,6 +218,7 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
       return true;
     },
     suivre(maintenant) {
+      placerTrace();
       if (jauges.hidden || maintenant < prochain) return;
       prochain = maintenant + PAUSE;
       const liste = jaugesDuJoueur(s.partie.etat);

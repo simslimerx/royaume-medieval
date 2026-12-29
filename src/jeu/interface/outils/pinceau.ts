@@ -1,3 +1,4 @@
+import { bouches, enJours, moissonSur } from '../moissons';
 import { type Devis, type ResultatDetaille, agrandirTerrain, casesDuPinceau, debroussailler, devisDebroussaillage, devisTerrain, estAMoi, rendreTerrain } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
 import type { IdRessource } from '../../../donnees/ressources';
@@ -176,11 +177,13 @@ export class Pinceau {
     if (this.travail === 'champ') {
       const t = trierChamp(etat, cases, this.culture);
       const graines = Math.ceil(t.graines);
+      const m = moissonSur(etat, this.culture, t.bonnes);
+      const n = bouches(etat);
       // Des cases bonnes et d'autres non : on dit combien, et pourquoi.
       const refus = t.valide && t.refusees.length && t.raison ? ` · ${nombre(t.refusees.length)}\u00a0m² impossibles : ${t.raison}` : '';
       return {
         acceptees: t.bonnes, refusees: t.refusees, possible: t.valide, ...(t.raison && { raison: t.raison }),
-        resume: t.valide || !t.raison ? `${texteSurface(t.bonnes.length)} · nourrit ${nombre(Math.floor(t.jours))}\u00a0jour${t.jours >= 2 ? 's' : ''} · ${nombre(graines)}\u00a0graine${graines > 1 ? 's' : ''}, tu en as ${nombre(Math.floor(quantiteDe(etat, 'graines_plants')))}${refus}${t.tard ? ` · ${t.tard}` : ''}` : t.raison,
+        resume: t.valide || !t.raison ? `${texteSurface(t.bonnes.length)} · ${m ? `environ ${m.quoi} · ` : ''}${!m?.jours ? '' : `nourrit ${n > 1 ? `tes ${n} bouches ` : ''}${enJours(t.jours / n).replace(/ /g, '\u00a0')} · `}${nombre(graines)}\u00a0graine${graines > 1 ? 's' : ''}, tu en as ${nombre(Math.floor(quantiteDe(etat, 'graines_plants')))}${refus}${t.tard ? ` · ${t.tard}` : ''}` : t.raison,
       };
     }
     if (this.travail === 'pre') {

@@ -9,6 +9,11 @@ import { lireRoyaume } from '../../src/jeu/interface/royaume/donnees';
 import { sansCaravane } from '../../src/jeu/interface/royaume/exemple';
 import { brancherCarte, carteDe, nouvellePartieCarte, poserMeuble } from '../../src/modele';
 import { ID_JOUEUR, commencer, creerChamp, ordonner } from '../../src/simulation';
+import { recolteDe } from '../../src/simulation/champs';
+import type { Parcelle } from '../../src/simulation/contrat';
+import { rationsDe } from '../../src/simulation/stocks';
+import { bouches, enJours, moissonAvec, moissonDe, moissonSur, moissonType, pertesDe } from '../../src/jeu/interface/moissons';
+import { champs } from '../../src/simulation';
 import { periodesSeches } from '../../src/simulation/eau';
 import { telephone } from './outils';
 
@@ -137,4 +142,71 @@ it('il dort : le doigt tenu sur le lit parle du lit ; à côté, de lui', () => 
   const debout = pays({ ...e, simulation: { ...e.simulation!, personnes: e.simulation!.personnes.map((p) => ({ ...p, activite: { ...p.activite, genre: 'attendre' } })) } } as unknown as EtatJeu);
   debout.s.changerOutil('agir');
   expect(debout.s.recolte.sous(couche, 20)).toEqual({ personneId: ID_JOUEUR });
+});
+
+describe('ce que donnera un champ', () => {
+  const seme = (plus: Partial<Parcelle> = {}, culture: 'raves' | 'ble' | 'lin' = 'raves'): EtatJeu => {
+    const e = faire(creerChamp(base, cases(), 'raves'));
+    return { ...e, simulation: { ...e.simulation!, parcelles: e.simulation!.parcelles.map((p) => ({ ...p, culture, phase: 'pousse' as const, croissance: 0.5, sol: 1, ...plus })) } };
+  };
+  const la = (e: EtatJeu) => moissonDe(e, champs(e)[0]!)!;
+  it('le compte et les jours sont ceux de la simulation', () => {
+    const e = seme();
+    const p = e.simulation!.parcelles[0]!;
+    const jours = rationsDe(Object.fromEntries(recolteDe(p)), true);
+    expect(la(e).prevision.jours).toBeCloseTo(jours, 6);
+    expect(la(e).phrase).toBe(`Donnera environ 14 paniers de raves : ${enJours(jours)} de vivres pour toi.`);
+  });
+  it('se partage entre toutes les bouches, pas avec les gens de passage', () => {
+    const e = seme();
+    const [moi] = e.simulation!.personnes;
+    const avec = (statut: 'solde' | 'libre'): EtatJeu => ({ ...e, simulation: { ...e.simulation!, personnes: [moi!, { ...moi!, id: 'x', statut }] } });
+    expect([bouches(avec('solde')), bouches(avec('libre'))]).toEqual([2, 1]);
+    expect(la(avec('solde')).prevision.jours).toBeCloseTo(la(e).prevision.jours / 2, 6);
+    expect(la(avec('solde')).phrase).toMatch(/pour 2 bouches\.$/);
+  });
+  it('dit ce qui la réduit, sans accuser à tort', () => {
+    const p = { soin: 1, sol: 1, herbes: 0 };
+    expect(pertesDe(p)).toEqual([]);
+    expect(pertesDe({ ...p, soin: 0.8, herbes: 0.9 })).toEqual([{ cause: 'mauvaises herbes', part: expect.closeTo(0.2) }]);
+    expect(pertesDe({ ...p, soin: 0.8 })[0]!.cause).toBe('mauvaises herbes ou semis clair');
+    expect(pertesDe({ ...p, soin: 0.94, pille: 1 })).toEqual([{ cause: 'oiseaux', part: expect.closeTo(0.06) }]);
+    expect(la(seme({ soin: 0.8, herbes: 0.9 })).court).toMatch(/\(mauvaises herbes : −20 %\)\.$/);
+  });
+  it('ce qui ne se mange pas ne promet pas de vivres ; le gel, rien du tout', () => {
+    expect(la(seme({}, 'lin')).phrase).toMatch(/coupons? de tissu\.$/);
+    const e = seme({}, 'raves');
+    expect(moissonDe(e, { ...champs(e)[0]!, perdu: true })).toBeNull();
+  });
+  it('le menu du champ, « Que semer ? » et « Changer » le montrent', () => {
+    const e = seme();
+    const t = pays(e);
+    t.s.changerOutil('agir');
+    t.s.recolte.derouler({ parcelleId: e.simulation!.parcelles[0]!.id }, o, { x: 200, y: 400 }, false);
+    expect(t.s.roulette.retient).toBe(la(e).court);
+    expect(ficheDe(e, { parcelleId: e.simulation!.parcelles[0]!.id })!.infos![0]!.texte).toBe(la(e).phrase);
+    t.s.roulette.lancer('changer');
+    const id = e.simulation!.parcelles[0]!.id;
+    expect(t.s.roulette.crans.find((c) => c.id === 'semer-choux')!.petit).toBe(`${Math.floor(moissonAvec(e, id, 'choux')!.jours + 0.05)} j de vivres`);
+    expect(t.s.roulette.crans.find((c) => c.id === 'semer-lin')!.petit).toBe('pas de vivres');
+    expect(ficheDe(base, { semer: null })!.lignes.find((l) => l.id === 'semer-raves')!.petit).toContain(`${Math.floor(moissonType(base, 'raves')!.jours + 0.05)} j de vivres`);
+  });
+  it('au pinceau, la même récolte que celle du champ une fois tracé', () => {
+    const e = faire(creerChamp(base, cases(), 'raves'));
+    expect(moissonSur(base, 'raves', cases())!.jours).toBeCloseTo(la(e).prevision.jours, 6);
+  });
+  it('des jours qui se lisent', () => expect([0.4, 1, 1.5, 2.2, 6.9].map(enJours)).toEqual(['moins d’un jour', '1 jour', '1 jour et demi', '2 jours', '6 jours']));
+});
+
+describe('un seul panneau à la fois', () => {
+  it('le petit menu ferme « Ce que je fais », et inversement', () => {
+    const e = faire(creerChamp(base, cases(), 'raves'));
+    const t = pays(e);
+    t.s.changerOutil('agir');
+    t.s.montrerFile(true);
+    t.s.recolte.derouler({ parcelleId: e.simulation!.parcelles[0]!.id }, o, { x: 200, y: 400 }, false);
+    expect([t.s.roulette.ouverte, t.s.fileOuverte, t.s.panneau]).toEqual([true, false, true]);
+    t.s.montrerFile(true);
+    expect([t.s.roulette.ouverte, t.s.fileOuverte]).toEqual([false, true]);
+  });
 });
