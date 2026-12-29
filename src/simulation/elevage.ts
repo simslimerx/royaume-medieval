@@ -113,6 +113,17 @@ function garnitures(m: Monde, r: Region, mangeoires: ReadonlySet<string>, plus =
   return m.sim.stocks.filter((x) => x.genre !== 'foyer' && !x.baluchon && !x.charrette && x.etage === undefined && x.objetId !== m.sim.caravane?.objetId && loinDe(r, x) <= ENCLOS.longe + plus && (quantite(x.contenu, 'ble') > PETIT || quantite(x.contenu, 'fourrage') > PETIT || quantite(x.contenu, 'paille') > PETIT))
     .sort((a, b) => Number(mangeoires.has(b.id)) - Number(mangeoires.has(a.id)) || loinDe(r, a) - loinDe(r, b));
 }
+/** Ce que des bêtes mangent à même le tas, faute de mangeoire garnie : par tas à terre, les ressources qu'elles y prennent. On ne le leur range pas sous le nez. */
+export function tasDesBetes(m: Monde): ReadonlyMap<string, ReadonlySet<IdRessource>> {
+  const res = new Map<string, Set<IdRessource>>();
+  for (const e of m.sim.elevage?.enclos ?? []) {
+    if (!e.troupes.length) continue;
+    const r = regionDe(m.etat, e);
+    const quoi: IdRessource[] = [...(e.troupes.some((t) => !ELEVAGE[t.espece].herbe) ? ['ble' as const] : []), ...(e.troupes.some((t) => ELEVAGE[t.espece].herbe) ? ['fourrage' as const, 'paille' as const] : [])];
+    for (const s of garnitures(m, r, new Set(), auDela(r, e))) if (s.genre === 'sol') { const x = res.get(s.id) ?? new Set<IdRessource>(); for (const q of quoi) x.add(q); res.set(s.id, x); }
+  }
+  return res;
+}
 const mangeoiresDe = (m: Monde, e: Enclos): Set<string> => new Set([...objetsDeLEnclos(m.etat, e, MANGEOIRE.type).map((x) => `k:${x.id}`), ...etablesDe(m.etat, e.id, etat(m).enclos).flatMap((x) => x.rateliers.map((id) => `k:${id}`))]);
 /** Bottes par jour pour les troupeaux de l'enclos. */
 const appetit = (e: Enclos): number => e.troupes.reduce((n, t) => n + (deLEtable(t) ? ELEVAGE[t.espece].herbe * (t.adultes + petitsDe(t) / 2) : 0), 0);

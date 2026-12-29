@@ -3,7 +3,7 @@ import { type IdRessource, RESSOURCES } from '../../donnees/ressources';
 import type { EtatJeu } from '../contrat';
 import type { NomIcone } from './icones';
 import { deLa } from './vivres';
-import { ATELIERS, type ActionOuvrage, actionDe, type Demande, direOuvrage, type IdRecetteFour, type Ordre, ID_JOUEUR, RECETTES_FOUR, TRAVAUX, lireEtages, lireElevage, lireEntrepots, lireFours, annulerOrdres, annulerTache, champs, chantierDe, chantiers, culturesActives, gens, ordonner, ouvrageDuJoueur, tachesMarquees, voyageDuJoueur } from './lectures';
+import { ATELIERS, type ActionOuvrage, actionDe, type Demande, direOuvrage, type IdRecetteFour, type Ordre, ID_JOUEUR, RECETTES_FOUR, TRAVAUX, lireEtages, lireElevage, lireEntrepots, lireFours, annulerOrdres, annulerTache, champs, chantierDe, chantiers, culturesActives, gens, ordonner, ouvrageDuJoueur, recolteActive, tachesMarquees, voyageDuJoueur } from './lectures';
 import { direNature, vent } from './nature';
 
 /**
@@ -32,6 +32,8 @@ export interface FileJoueur {
   ensuite: LigneFile[];
   /** Sans ordre : dans un ordre qu'il choisit sur le moment. */
   apres: LigneFile[];
+  /** Range-t-il de lui-même ce qui traîne, quand il n'a rien d'autre à faire ? La case à cocher. Absent : il ne sait pas encore ranger. */
+  range?: boolean;
   /** Il va là où on l'a envoyé du doigt : cela s'arrête aussi. */
   voyage: boolean;
   /** Le nombre d'ordres donnés, celui du moment compris. */
@@ -177,7 +179,7 @@ export function lireFile(etat: EtatJeu): FileJoueur | null {
     ...marques.map((m) => ({ ...ligneTache(etat, m.tache, m.avancement), ...(m.raison && { detail: m.raison }) })),
   ].filter((l): l is LigneFile => !!l && !pris.has(l.cle));
   return {
-    maintenant, ensuite: file.filter((l) => l !== suivi), apres: p.autonome ? tout.slice(0, APRES_MAX) : [], ordres: file.length, voyage: !!voyage,
+    maintenant, ensuite: file.filter((l) => l !== suivi), apres: p.autonome ? tout.slice(0, APRES_MAX) : [], ...(p.autonome && recolteActive(etat) && { range: etat.simulation!.rangeSeul !== false }), ordres: file.length, voyage: !!voyage,
     mobile: file.length > 1 && ordresDe(etat).every((o) => refaire(etat, o) !== null),
   };
 }

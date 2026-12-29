@@ -831,6 +831,8 @@ export interface Simulation {
     /** Objets de prestige forgés, par identifiant de `PRESTIGE`. */
     readonly objets: Readonly<Record<string, number>>;
   };
+  /** Le personnage du joueur ne range plus de lui-même ce qui traîne (`reglerRangementAuto`). Absent : il le fait quand il n'a rien d'autre à faire. */
+  rangeSeul?: false;
   /** La triche, pour essayer (`triche-etat.ts`). Absente : on n'y a jamais touché dans ce pays. */
   triche?: EtatTriche;
   /** RÉGLAGE (`activerAttelage`). Présent : l'âne et la charrette travaillent. */

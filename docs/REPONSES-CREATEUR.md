@@ -400,3 +400,17 @@ Choix faits en construisant le troisième lot :
 - Il ne sort l'âne ou la charrette que s'il y gagne du temps ; sinon, il va à pied ou à la brouette.
 - Un charretier peut aussi recevoir une charrette ; il garde son habitude de sortir seul une bête au bât.
 - Un trop-plein sans place nulle part entre dans l'alerte groupée, après un jour : « Plus de place nulle part : pose un rangement de plus. »
+
+### Ranger ce qui traîne (29 décembre)
+
+Demande du créateur : quand son personnage n'a rien à faire, il ramasse de lui-même ce qui est par terre et le range. C'est une option à cocher ou à décocher.
+
+Choix faits en construisant, à changer s'il le souhaite :
+
+- La case « Ranger ce qui traîne quand il n'a rien à faire » est dans la carte « Ce que je fais », sous « Puis, de lui-même », et dans la même liste de la page Royaume. Cochée d'avance, dans les parties commencées aussi.
+- Les vivres d'abord, puis ce que la pluie abîme (paille, foin, laine…), puis le bois, la pierre et le reste. À 250 mètres au plus.
+- Il ne touche pas à ce qu'un chantier, un atelier, un champ à semer ou le feu attend à moins de 40 mètres : une maison en chantier garde donc près d'elle le bois et la paille dont elle a encore besoin. Il laisse aussi en place le tas de grain ou de foin où mangent des bêtes ; les transporteurs font maintenant de même.
+- Ranger passe maintenant après tous ses autres travaux ; avant, il rangeait le bois et la pierre entre deux ouvrages. Les œufs, qui se perdent vite, gardent leur tour d'avant.
+- Décochée, il ne range plus rien de lui-même ; le bouton « Tout ranger » marche toujours.
+- Sans rangement pour une chose, il ne fait rien : l'alerte dit déjà lequel poser (« Pas de réserve pour le bois : pose un bûcher. »).
+- Il ne remplit toujours pas les quantités à garder de lui-même en puisant dans un autre rangement ; mais ce qu'il ramasse par terre va d'abord là où il en manque.

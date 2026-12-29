@@ -32,7 +32,7 @@ import { aArroser, refusArroser } from './eau';
 import { attraitDuRangement, avancerFournee, estGardee, fournees, refusConserver, travailConserver } from './rangement';
 import { CHAMP, DISTANCE_REFERENCE, FRUITIERS, GLANAGE, HEURES_JOURNEE, type IdGlanage, POIDS_IMPORTANCE, PREVOYANCE, REGARNIR, REPOUSSE, TRAVAUX, URGENCE_CHAMP, URGENCE_FAIM, URGENCE_FEU, URGENCE_LIT, VERGER } from './donnees/travaux';
 import { type Monde, MINUTES_JOUR, RIEN, cachetDe, changer, entrees, froideur, grille, memoire, nouvelId, noter, quantite, rangDe, remplacer, retirer, total, ajouterA, version } from './monde';
-import { abordStock, chargeDe, phraseSansPlace, placePour, poserASol, prendre, rationsDe, enTout, foyersDe, stockDe, stocksAvec, tasEtFeux, contenancePour, reservesDe, tientDansLeSac, conteneursDe } from './stocks';
+import { abordStock, chargeDe, phraseSansPlace, placePour, poserASol, prendre, rationsDe, enTout, foyersDe, stockDe, stocksAvec, tasEtFeux, contenancePour, reservesDe, tientDansLeSac, conteneursDe, estNourriture } from './stocks';
 import { affichage, affichages, lecture } from './avis';
 import { litsBatis, meubleDe } from './bati';
 import { DEBUT_HIVER, provisions } from './provisions';
@@ -52,6 +52,7 @@ import { blocageSoif, ouvrerSoif, travailSoif, travauxSoif } from './soif';
 import { blocageElevage, dElevageSurOrdre, ouvrerElevage, placeGardee, travailElevage, travauxElevage } from './elevage';
 import { feuAEteindre } from './usure';
 import { placeReglee, travailEntrepot } from './entrepots';
+import { partLibre } from './ramassage';
 
 /**
  * Tout ce qu'il y a à faire, vu d'une seule façon : ce que le joueur a désigné (`t:`), les champs (`p:`), les arbres fruitiers (`f:`),
@@ -242,7 +243,7 @@ export function tasARanger(m: Monde, p: Vec): Travail | null {
   }
   return mieux;
 }
-/** Ce que le personnage du joueur ne fait que sur ordre, cultures allumées : arroser, fumer, ranger les vivres. Ses gens le font d'eux-mêmes. */
+/** Ce que le personnage du joueur ne fait que sur ordre, cultures allumées : arroser, fumer, ranger les vivres avant le reste. Ses gens le font d'eux-mêmes. */
 const surOrdre = (m: Monde, t: Travail): boolean => (!!m.sim.elevage && dElevageSurOrdre(m, t)) || (!!m.sim.cuisine && (t.genre === 'arroser' || t.genre === 'conserver' || (t.genre === 'ranger' && t.transport?.ressource !== 'oeufs' && estGardee(t.transport?.ressource))));
 /**
  * Les feux que l'on entretient : un par personne, pas ceux des maisons vides. D'abord là où il y a un lit, puis celui qui a déjà du bois :
@@ -733,8 +734,13 @@ export function champDAbord(m: Monde, p: Personne): Travail | null {
 /** Un travail répond-il à un ordre permanent ? */
 export const repondA = (t: Travail, c: Consigne): boolean =>
   c.travaux.includes(t.genre) && (!c.zone || Math.hypot(t.x - c.zone.x, t.y - c.zone.y) <= c.zone.rayon) && (c.parcelleId === undefined || t.cle === `p:${c.parcelleId}` || t.cle === `s:${c.parcelleId}`);
+/** Ranger attend que le personnage du joueur n'ait plus rien à faire (`rangerAuRepos`), sauf les vivres qu'il rentrait déjà entre deux travaux : les œufs, et tous sans le réglage des cultures. Jamais ce qui est promis. */
+const rangeEnPassant = (m: Monde, p: Personne, { cle, transport: r }: Travail): boolean => {
+  const s = m.sim.rangeSeul !== false && r && estNourriture(r.ressource) ? stockDe(m, cle.slice(2)) : undefined;
+  return !!s && partLibre(m, s, r!.ressource, p.id) > 0.01;
+};
 /** La tâche désignée la plus utile pour cette personne : importance, métier, urgence, distance. Null s'il n'y a rien de faisable. */
-export const choisirTravail = (m: Monde, p: Personne): Travail | null => (p.statut === 'libre' || !p.autonome ? null : lePlusUtile(m, p, (t) => p.statut !== 'joueur' || !surOrdre(m, t)));
+export const choisirTravail = (m: Monde, p: Personne): Travail | null => (p.statut === 'libre' || !p.autonome ? null : lePlusUtile(m, p, (t) => p.statut !== 'joueur' || (!surOrdre(m, t) && (t.genre !== 'ranger' || rangeEnPassant(m, p, t)))));
 export function lePlusUtile(m: Monde, p: Personne, voulu: (t: Travail) => boolean): Travail | null {
   const siens = m.sim.personnes.filter((q) => q.statut !== 'libre').length;
   const feu = foyersDe(m).length > 0;

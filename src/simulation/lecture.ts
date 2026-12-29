@@ -1,5 +1,7 @@
 import { attendSonLait } from './fours';
 import type { IdRessource } from '../donnees/ressources';
+import { MOBILIER } from '../donnees/mobilier';
+import { AVEC_ARTICLE, RESERVES_ARTICLE } from './donnees/ressources';
 import type { EtatJeu } from '../jeu/contrat';
 import { graineTexte } from '../rendu/alea';
 import { estHalle, pieceSous } from '../modele';
@@ -25,7 +27,7 @@ import { capaciteDe, conteneursDe, rationsDe, tailleDuSac } from './stocks';
 import { porteUnSac, sacPorte } from './tas';
 import { quantiteEnClair } from '../economie';
 import { deLaCle } from './entrepots';
-import { estPorteur, partitif } from './ramassage';
+import { estPorteur, partitif, rangerAuRepos } from './ramassage';
 import type { Personne as Apparence } from '../rendu/personnages/apparence';
 import type { OptionsPersonne } from '../rendu/personnages/dessin';
 import { type Signe, apparence, couche, croiser, devantSoi, franchit, gesteDeTache, optionsDe, poseDe, regard, remettreLettre, seauDe, signeDe } from './dessin';
@@ -141,7 +143,7 @@ function phraseDe(m: Pick<Monde, 'etat' | 'sim'>, p: Personne, t: Travail | null
     case 'se_chauffer': return enRoute ? 'Va se chauffer' : 'Se chauffe près du feu';
     case 'souffler': return 'Reprend son souffle';
     case 'porter': if (porteUnSac(a)) return a.etape === 'aller' ? 'Va chercher le sac' : 'Porte le sac';
-      return phraseTournee(m, p) ?? (t ? majuscule(faitDuTravail(m, t)) : 'Porte à la réserve');
+      return phraseRangement(m, p) ?? phraseTournee(m, p) ?? (t ? majuscule(faitDuTravail(m, t)) : 'Porte à la réserve');
     case 'travailler': return t?.cle[0] === 'r' ? (enRoute ? 'Accourt avec un seau' : 'Éteint le feu à pleins seaux') : t ? majuscule(faitDuTravail(m, t)) : 'Attend du travail';
     case 'se_deplacer': return p.cherche !== undefined ? 'Cherche son chemin' : p.ordres.some((o) => o.id === a.ordre && o.genre === 'prevenir') ? 'Va donner un ordre' : 'Va où tu l’envoies';
     case 'vaquer': return phraseVocation(p);
@@ -150,6 +152,21 @@ function phraseDe(m: Pick<Monde, 'etat' | 'sim'>, p: Personne, t: Travail | null
   }
 }
 
+/** « Va ranger le bois », « Range le bois au bûcher », « Range les fruits dans la caisse » : le personnage du joueur, de lui-même. Null : ce n'est pas cela. */
+function phraseRangement(m: Pick<Monde, 'etat' | 'sim'>, p: Personne): string | null {
+  const { cle, ordre, ressource, etape, vers } = p.activite;
+  if (p.statut !== 'joueur' || ordre !== undefined || !ressource || (cle !== undefined && !cle.startsWith('g:'))) return null;
+  const quoi = AVEC_ARTICLE[ressource];
+  if (etape === 'aller') return `Va ranger ${quoi}`;
+  const type = vers === undefined ? undefined : conteneursDe(m.etat).get(vers)?.type;
+  const [, article, nom] = /^(un|une|des) (.+)$/.exec(RESERVES_ARTICLE[type ?? ''] ?? '') ?? [];
+  if (!nom) return cle === undefined ? null : `Range ${quoi}`;
+  const elide = article !== 'des' && /^[aeiouyéèêâîôû]/.test(nom);
+  // On dépose au bûcher, à la meule ; on met dans un coffre.
+  const dehors = Object.hasOwn(MOBILIER, type!);
+  const ou = article === 'des' ? (dehors ? 'aux ' : 'dans les ') : elide ? (dehors ? 'à l’' : 'dans l’') : article === 'une' ? (dehors ? 'à la ' : 'dans la ') : dehors ? 'au ' : 'dans le ';
+  return `Range ${quoi} ${ou}${nom}`;
+}
 /** « Rapporte 3 bûches et des fruits », « Ramasse des fruits en passant ». Null : ce n'est pas une tournée. */
 function phraseTournee(m: Pick<Monde, 'sim'>, p: Personne): string | null {
   const a = p.activite;
@@ -542,7 +559,7 @@ export function joursDeNourriture(etat: EtatJeu): number {
   return n ? (rationsDe(inventaire(etat), aDuFeu(etat)) + rationsPretes(etat.simulation)) / n : 0;
 }
 /** Y a-t-il quelque chose à faire pour quelqu'un, tout de suite ? */
-export const aDuTravail = (m: Monde): boolean => m.sim.personnes.some((p) => p.activite.cle !== undefined || p.ordres.length > 0 || p.consignes.length > 0 || choisirTravail(m, p) !== null);
+export const aDuTravail = (m: Monde): boolean => m.sim.personnes.some((p) => p.activite.cle !== undefined || p.ordres.length > 0 || p.consignes.length > 0 || (choisirTravail(m, p) ?? rangerAuRepos(m, p)) !== null);
 /** Travaux arrêtés, avec leur raison. */
 export const bloques = (m: Monde): { travail: Travail; raison: string }[] => {
   /** Quelqu'un va déjà en rapporter : une tâche en donnera. */

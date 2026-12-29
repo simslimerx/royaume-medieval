@@ -378,6 +378,9 @@ export const prioriser = (etat: EtatJeu, id: string, priorite: Priorite): Result
 /** Importance de toute une sorte de travail : 0 l'arrête. */
 export const reglerImportance = (etat: EtatJeu, genre: GenreTravail | GenreTache, importance: 0 | Priorite): ResultatTache =>
   commander(etat, (m) => void (m.sim.importances = { ...m.sim.importances, [genre]: importance }));
+/** « Ranger ce qui traîne quand il n'a rien à faire » : le personnage du joueur seulement. Ce qu'il est en train de ranger, il le finit. */
+export const reglerRangementAuto = (etat: EtatJeu, actif: boolean): ResultatTache =>
+  commander(etat, (m) => void (m.sim.rangeSeul = actif ? undefined : false));
 
 /** Trace un champ sur des cases peintes. Celles qui ne conviennent pas (pas à soi, eau, maison, arbre, chemin peint…) sont laissées. */
 export const creerChamp = (etat: EtatJeu, cases: Iterable<Case>, culture: IdCulture): ResultatTache =>
