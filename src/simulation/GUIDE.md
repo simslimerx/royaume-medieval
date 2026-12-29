@@ -872,7 +872,7 @@ Réglage `simulation.familles`, posé par `peupler` / `activerFamilles`. À l'ad
 - **Une maison du joueur qu'on leur loue** reste dans sa liste et dans son avoir, mais n'offre plus de lit (`maisonsPrises`, lu par `litsBatis`, `couchages`, `lieuDeSommeil`). Vendue, elle sort de l'avoir ; une terre vendue aussi, à proportion. La terre vendue reste dans `carte.possede` : personne d'autre n'y bâtit.
 - **Chez elles, le joueur ne bâtit pas** : `empieteChezEux(avant, apres)` rend la phrase du refus ; `Partie.permis` l'appelle avant chaque pas d'annulation, et `session.annuler` après. Les cases d'un champ, d'un pré ou d'un canal passent par `chezUneFamille`.
 - **Dessin** : bornes, cordeau, toile et fanion dans `src/rendu/familles`, posés par `Vie.lireFamilles` ; la charrette par `figuresCharretteFamille`. L'âge `adolescent` est nouveau dans `src/rendu/personnages`.
-- **Pas encore** (lots suivants) : les prêts, boutiquier, banquier, barbier (A9, A10) ; un ouvrier qui demande à fonder une famille ; les nourrissons (partie B).
+- **Pas encore** (partie B) : les nourrissons, les mariages, la famille du joueur.
 
 ### Ce que vivent les familles installées (lots A3 à A5)
 
@@ -901,6 +901,21 @@ Fichiers : `familles-marche.ts` (prix, courses, marchand, commandes, ouvriers pr
 - **Vendre aux familles** : `reglerEtal(etat, ressource, { prix, garde } | null)`. **Acheter** : `acheterAuVillage`. **Commander** : `commanderMeuble` ; le meuble arrive dans `sim.ranges`. **Prêter un ouvrier** : la famille demande (`village.bras`, alerte `famille_bras:`), `repondreBras`, `rappelerBras` ; il est `autonome: false` pendant ce temps, avec un ordre `aller` chaque matin. Lire : `lireAuVillage(etat)`, `lireFamilles(etat).familles[i].compte.argent`.
 - **La maison** : `ameliorations(etat, famille, budget)` rend une chose de mieux et son prix (la différence de `valeurChezEux`), dans l'ordre des envies. Payée d'abord avec `cote`, puis en pièces à un artisan du village, sinon au dehors. `agrandir` refait le plan avec `versMurs`. Les lits gardent leur identifiant : la journée en dépend. `poserAtelier` met l'atelier du métier dans la cour, s'il y a la place.
 - **Renvoyer, offrir** : `renvoyerFamille` (douze jours, −6 d'estime, −4 de réputation ; pas chez qui possède sa terre), `offrirCadeau` (`OFFRIR` : une chose par goût ; compte double).
+- **L'argent qui reste** : `depenserLeReste`, le jour anniversaire, après la maison (`PLAISIR_DU_RESTE`). Sans lui, un artisan seul entassait ses pièces sans fin.
+- **La planche de vente** : `planchesDeVente(etat)`, de jour, sauf le jour de repos ; dessin `creerPlanche`. **L'atelier au travail** : `ateliersDesFamilles(etat)` dit si le père s'y tient ; `Vie` et `Recolte` en font un four qui cuit, une meule qui tourne.
+
+### Prêts, dettes, boutiquier, barbier, banquier (lots A9 et A10)
+
+Fichiers : `prets-etat.ts` (types, relecture, `detteDe`), `prets.ts` (prêteurs, garanties, temps, lectures), réglages `donnees/prets.ts`. `sim.prets` n'existe qu'après un premier emprunt : sans lui, rien ne tourne.
+
+- **Lire** : `lirePrets(etat)`, `devisPret(etat, preteur, somme, cles)` à chaque changement. **Commander** : `emprunter`, `rendrePret`, `prolongerPret`.
+- **La dette** : somme + intérêts au jour + délais. À 18 h le dernier jour, on prend dans la bourse ; s'il n'y a pas assez, `saisir` prend la garantie la moins chère qui suffit et rend le trop en pièces.
+- **Une chose en gage** ne se vend pas, ne se démolit pas, et l'on ne bâtit pas sur une terre engagée : `toucheAuGage(avant, apres)`, appelé par `Session.permis`. `vendreMeuble` refuse aussi.
+- **Le niveau** : `avoirDe` et `richesseDe` enlèvent la dette. Emprunter ne fait jamais monter.
+- **Dettes des familles** : `compte.dette`, dans `familles-marche.ts` (`chercherUnPret`, `rendreSaDette`). Au joueur bourgeois elle demande (`village.emprunt`, `repondreEmprunt`), sinon elle va au marchand. `effacerDette` vaut un cadeau.
+- **Les trois métiers** : `metierAuVillage(m, metier)` rend la famille, ou `'toi'` si c'est un ouvrier du joueur. Le boutiquier vend sous l'identifiant `BOUTIQUE` dans les offres.
+- **Fonder une famille** : `fonderUneFamille`. Tant que l'ouvrier attend, la famille porte `fondateur` : on ne la dessine pas, c'est lui que l'on voit. Jamais dans une partie sans famille installée.
+- **Le moulin à eau** : `versLEau(etat, type, point, angle, peut)` rend la place et l'angle qui mettent la roue dans l'eau.
 - **Le marchand** : `prochainPassage(jour, reputation)` saute les passages qu'il ne fera pas quand on est mal vu. Avec 45 ou plus, comme avant.
 
 ## Aller vite : ce que la simulation retient

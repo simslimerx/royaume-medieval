@@ -218,7 +218,7 @@ function saisir(m: Monde, p: Pret): void {
   const e = etat(m);
   const rendu = Math.max(0, Math.floor(-du));
   m.sim.pieces += rendu;
-  ecrire(m, { liste: e.liste.filter((x) => x.id !== p.id), livre: { ...e.livre, recu: e.livre.recu + rendu }, rancunes: { ...e.rancunes, [p.preteur]: m.sim.pas + PRET.rancune * MINUTES_JOUR }, dit: { pas: m.sim.pas, quoi: `Ta dette n’est pas rendue : ${PRETEURS[p.preteur].nom.toLowerCase()} a pris ${liste(pris)}${rendu ? `, et te rend ${enPieces(rendu)}` : ''}.`, grave: true } });
+  ecrire(m, { liste: e.liste.filter((x) => x.id !== p.id), livre: { ...e.livre, recu: e.livre.recu + rendu }, rancunes: { ...e.rancunes, [p.preteur]: m.sim.pas + PRET.rancune * MINUTES_JOUR }, dit: { pas: m.sim.pas, quoi: `Ta dette n’est pas rendue : ${PRETEURS[p.preteur].nom.toLowerCase()} a pris ta garantie, ${liste(pris)}${rendu ? `, et te rend ${enPieces(rendu)}` : ''}.`, grave: true } });
   const v = m.sim.familles?.village;
   if (v) m.sim.familles = { ...m.sim.familles!, village: { ...v, reputation: Math.max(0, v.reputation + REPUTATION_EVENEMENTS.dette), journal: [...v.journal, { pas: m.sim.pas, quoi: 'saisie' as const, reputation: REPUTATION_EVENEMENTS.dette }].slice(-12) } };
 }
@@ -284,7 +284,7 @@ export function alertesPrets(m: Monde): Alerte[] {
     const palier = PRET.rappels.filter((x) => j <= x).at(-1)!;
     const du = Math.ceil(detteDe(p, m.sim.pas) - 1e-9);
     const pauvre = m.sim.pieces < du;
-    res.push({ id: `pret:${p.id}:${j ? palier : 0}`, niveau: j <= 1 && pauvre ? 'grave' : pauvre || j <= 6 ? 'attention' : 'info', phrase: `Ta dette de ${enPieces(du)} est à rendre ${j ? `dans ${j} jour${s(j)}` : 'aujourd’hui, avant 18 h'}.${pauvre ? ` Sinon, il prendra ${liste(p.gages.map((g) => decrire(m, g)))}.` : ''}` });
+    res.push({ id: `pret:${p.id}:${j ? palier : 0}`, niveau: j <= 1 && pauvre ? 'grave' : pauvre || j <= 6 ? 'attention' : 'info', phrase: `Ta dette de ${enPieces(du)} est à rendre ${j ? `dans ${j} jour${s(j)}` : 'aujourd’hui, avant 18 h'}.${pauvre ? ` Sinon, il prendra ta garantie : ${liste(p.gages.map((g) => decrire(m, g)))}.` : ''}` });
   }
   return res;
 }

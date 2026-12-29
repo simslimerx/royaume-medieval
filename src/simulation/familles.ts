@@ -737,7 +737,7 @@ function direLoyer(m: Monde, f: Famille): string {
   if (enGrace(s, pas)) return 'Tu leur fais grâce en ce moment.';
   if (f.terre?.facon === 'vendue' || f.terre?.vendue) return f.terre.du ? `Pas de loyer : ils sont chez eux. Ils te doivent encore ${Math.ceil(f.terre.du)} pièces, qu’ils rendent sur leur récolte.` : 'Pas de loyer : ils sont chez eux.';
   if (!Object.keys(tauxPour(f, tauxVoulus(s), m.sim.richesse?.rang ?? 1, pas, false)).length) return 'Tu ne leur prends rien.';
-  return c?.dernier ? `Dernier loyer : ${direDernier(c.dernier)}.` : 'Ils le portent tous les six jours : en pièces s’ils en ont, sinon en grain ou en ouvrage.';
+  return c?.dernier ? `Dernier loyer : ${direDernier(c.dernier)}.` : 'Le loyer se porte tous les six jours : en pièces s’ils en ont, sinon en grain ou en ouvrage.';
 }
 const voir = (m: Monde, f: Famille): VueFamille => {
   const adultes = f.membres.filter((x) => x.metier);

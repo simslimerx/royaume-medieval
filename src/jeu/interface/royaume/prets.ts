@@ -36,9 +36,9 @@ export function creerPrets(o: Outils): Rubrique {
       h('div', 'ligne-r', iconeRoyaume(pres ? 'alerte' : 'savoir'), h('p', '', h('b', '', `${p.nom} : ${enPieces(p.du)}`), h('span', pres && p.manque ? 'manque-r' : 'doux', p.jours ? `À rendre dans ${p.jours} jour${s(p.jours)}` : 'À rendre aujourd’hui'))),
       ...(p.manque ? [ligne(iconeRoyaume('coffre'), 'Il te manque', o.nombre(p.manque), pres ? 'manque-r' : '')] : []),
       ...(o.peutAgir && peut >= 1 ? [h('div', 'ligne-r', icone('commerce'), h('p', '', n < p.du ? 'Rendre une partie' : 'Tout rendre'), o.compteur({ cle: `rendre/${p.id}`, nom: 'Combien rendre', valeur: n, min: 1, max: peut, regler: (k) => { rend.set(p.id, k); o.peindre(); } }))] : []),
-      h('p', 'doux note-r', insecables(`Si tu ne rends pas à temps, il prendra ${liste(p.gages)}, et rien d’autre. Il ne te prêtera plus pendant un an.`)),
+      h('p', 'doux note-r', insecables(`Si tu ne rends pas à temps, il prendra ta garantie : ${liste(p.gages)}. Rien d’autre, mais il ne te prêtera plus pendant un an.`)),
       h('div', 'actions-r', ...(p.delai !== undefined ? [acte(`delai/${p.id}`, `12 jours de plus, +${o.nombre(p.delai)}`, 'plat-r', () => void o.agir((e) => prolongerPret(e, p.id)), o.peutAgir)] : []),
-        acte(`rendre/${p.id}`, `Rendre ${enPieces(n)}`, 'principal', () => { if (o.agir((e) => rendrePret(e, p.id, n))?.ok) rend.delete(p.id); }, o.peutAgir && n >= 1)),
+        ...(n >= 1 ? [acte(`rendre/${p.id}`, `Rendre ${enPieces(n)}`, 'principal', () => { if (o.agir((e) => rendrePret(e, p.id, n))?.ok) rend.delete(p.id); }, o.peutAgir)] : [])),
     ]);
   }
   function nouveau(v: VuePrets): HTMLElement {
@@ -71,7 +71,7 @@ export function creerPrets(o: Outils): Rubrique {
       ])),
       o.section('Ta garantie', v.gages.length ? o.cadre('', montrees.map(garantie)) : o.vide('Tu n’as rien à mettre en garantie pour le moment.')),
       v.gages.length > combien ? h('div', 'actions-r', acte('gages/plus', 'Voir plus', 'plat-r', () => { combien += PAGE; })) : null,
-      pris.length ? h('p', 'manque-r note-r', insecables(`Si tu ne rends pas, ${DE_LUI[p.id]} prendra : ${liste(pris)}. Et rien d’autre.`)) : null,
+      pris.length ? h('p', 'manque-r note-r', insecables(`Si tu ne rends pas, ${DE_LUI[p.id]} prendra ta garantie : ${liste(pris)}. Et rien d’autre.`)) : null,
       d?.raison ? h('p', 'doux note-r', insecables(d.raison)) : null,
       h('div', 'actions-r', acte('pret/emprunter', p.lettre ? `Écrire pour ${enPieces(somme)}` : `Emprunter ${enPieces(somme)}`, 'principal', () => { if (o.agir((e) => emprunter(e, p.id, somme, [...gages]))?.ok) { gages.clear(); qui = null; } }, o.peutAgir && !d?.raison)),
       h('p', 'doux note-r', insecables('Rendre plus tôt coûte moins. Ce qui est en garantie reste chez toi : tu t’en sers, mais tu ne peux ni le vendre ni le démolir.')));

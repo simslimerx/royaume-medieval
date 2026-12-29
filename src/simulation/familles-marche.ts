@@ -385,6 +385,9 @@ function ameliorerLesMaisons(m: Monde): void {
 }
 /** La maison servie, ce qui dépasse encore sa réserve ne dort pas : une fête et des habits, chez les voisins d'abord ; et les plus riches aident le plus pauvre. */
 function depenserLeReste(m: Monde, id: string): void {
+  const avant = relire(m, id);
+  const surplus = Math.max(0, avant.compte.cote - PLAISIR_DU_RESTE.cote) * PLAISIR_DU_RESTE.part;
+  if (surplus > 0) { changer(m, { ...avant, compte: { ...avant.compte, cote: avant.compte.cote - surplus } }); inscrire(m, { besoins: surplus }); }
   const f = relire(m, id);
   const trop = f.bourse - reserveDe(f);
   if (trop < PLAISIR_DU_RESTE.des) return;

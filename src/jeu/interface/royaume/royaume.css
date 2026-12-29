@@ -353,7 +353,7 @@ p.manque-r { font-weight: 600; font-size: 13.5px; }
 .royaume .village-r > p { flex: 1 1 150px; }
 .royaume .village-r > .plat-r { margin-left: auto; }
 .royaume .village-r .prix-r { flex: 0 1 210px; margin: 0 0 0 auto; }
-.royaume .choix-pret { width: 100%; min-height: 48px; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; }
+.royaume .choix-pret { width: 100%; padding-inline: 8px; min-height: 48px; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; }
 .royaume .choix-pret[aria-pressed='true'] { background: color-mix(in srgb, var(--accent) 18%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
 .royaume .choix-pret:disabled { opacity: 0.62; cursor: default; }
 .royaume .gage-r { display: flex; align-items: center; }

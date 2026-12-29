@@ -363,4 +363,18 @@ Réponses recommandées de la conception, appliquées sans redemander. Choix pri
 - Le lin : dès qu'on a un métier à tisser, il se moissonne « à filer ». Cela rapporte toujours plus, donc pas de réglage.
 - Offrir : fleurs, deux pots de teinture ; bois sculpté, trois planches ; bêtes, deux toisons ; lumière, quatre bougies ; jardin, quatre lots de graines et plants.
 - On ne renvoie pas une famille qui possède sa terre ou sa maison.
-- Pas encore fait : un ouvrier qui demande à fonder une famille (question 7), les prêts, le boutiquier, le banquier et le barbier.
+
+### Familles, lots A9 à A11 (prêts, trois métiers, la ville) : choix faits en construisant
+
+Réponses du créateur et réponses recommandées de la conception. Choix pris, à changer s'il le souhaite :
+
+- Le marchand prête dès le début, 400 pièces au plus ; le seigneur dès le niveau 6, 1 500 au plus, par lettre ; le banquier dès le niveau 11, jusqu'à la valeur de la garantie.
+- Le jour dit, à 18 h, le prêteur prend d'abord dans la bourse. S'il faut saisir, il prend la garantie la moins chère qui suffit, et rend en pièces ce qu'elle valait de trop. Il ne prête plus pendant un an ; la réputation perd 6 points.
+- « Plus de temps » : deux fois au plus par prêt.
+- Ne se mettent jamais en garantie : le feu, le lit où l'on dort, un rangement qui n'est pas vide, une maison habitée, une terre où quelque chose est posé.
+- Une maison saisie reste là, à racheter à son prix ; passé un an, une famille peut la prendre.
+- Les familles rendent leur dette en un à deux ans, selon leurs récoltes. Après deux ans, elles vendent un meuble ; un an de plus, elles s'en vont.
+- Boutiquier, barbier et banquier viennent par une annonce, une fois deux ou trois familles installées.
+- Un ouvrier ne demande à fonder une famille que là où au moins une famille vit déjà. Refusé, il redemande un an plus tard.
+- Une fois par an, une famille dépense la moitié des pièces qui dépassent sa réserve en fête et en habits ; les plus riches en donnent une part au plus pauvre.
+- Pièce de plus impossible sur une petite terre : la famille s'offre autre chose, jusqu'aux murs de pierre de taille et aux tuiles vernissées.
