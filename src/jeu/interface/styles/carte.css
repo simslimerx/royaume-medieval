@@ -207,7 +207,7 @@
 :is(.carte-famille, .carte-rencontre) > .tete-crans > button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; }
 :is(.carte-famille, .carte-rencontre) > .tete-crans > button[aria-pressed="true"] { color: var(--accent); }
 :is(.carte-famille, .carte-rencontre) > .tete-crans .icone { width: 18px; height: 18px; }
-.corps-famille { flex: 1 1 auto; min-height: 0; overflow: hidden auto; touch-action: pan-y; }
+:is(.corps-famille, .corps-rencontre) { flex: 1 1 auto; min-height: 0; overflow: hidden auto; touch-action: pan-y; }
 .ligne-famille { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 10px; border-bottom: 1px solid color-mix(in srgb, var(--trait) 45%, transparent); }
 .ligne-famille > .icone { flex: none; width: 18px; height: 18px; color: var(--encre-douce); }
 .ligne-famille > canvas.portrait { flex: none; width: 30px; height: 30px; margin: 2px -2px 2px -4px; border-radius: 50%; }
@@ -218,14 +218,14 @@
 .ligne-famille > .aider { flex: none; min-width: 64px; min-height: 44px; margin: -4px -10px -4px 0; font-size: 13px; font-weight: 700; color: var(--accent); }
 .ligne-famille .jauge-recolte > i.gene { background: #c78a28; }
 .ligne-famille .jauge-recolte > i.mal { background: #a8322a; }
-.pied-famille.demande > button:disabled { opacity: 0.5; }
+:is(.pied-famille, .pied-rencontre).demande > button:disabled { opacity: 0.5; }
 .ligne-famille .jauge-recolte { display: block; width: 100%; height: 5px; margin: 3px 0 0; }
 .mot-famille { margin: 0; padding: 7px 10px; font-size: 12.5px; line-height: 1.3; color: var(--encre-douce); }
-.pied-famille { flex: none; display: flex; border-top: 1px solid var(--trait); }
-.pied-famille:empty { display: none; }
-.pied-famille.demande { gap: 8px; padding: 8px; }
-.pied-famille.demande > button { flex: 1 1 auto; min-height: 44px; padding: 0 8px; white-space: nowrap; border: 1px solid var(--trait); border-radius: 8px; font-weight: 700; }
-.pied-famille > .action-meuble { flex: 1; min-height: 46px; }
+:is(.pied-famille, .pied-rencontre) { flex: none; display: flex; border-top: 1px solid var(--trait); }
+:is(.pied-famille, .pied-rencontre):empty { display: none; }
+:is(.pied-famille, .pied-rencontre).demande { gap: 8px; padding: 8px; }
+:is(.pied-famille, .pied-rencontre).demande > button { flex: 1 1 auto; min-height: 44px; padding: 0 8px; white-space: nowrap; border: 1px solid var(--trait); border-radius: 8px; font-weight: 700; }
+:is(.pied-famille, .pied-rencontre) > .action-meuble { flex: 1; min-height: 46px; }
 :has(> :is(.carte-famille, .carte-rencontre):not([hidden])) > .fluidite { visibility: hidden; }
 @media (orientation: landscape) { :is(.carte-famille, .carte-rencontre) { left: auto; right: calc(var(--cote, 0px) + 8px); bottom: calc(var(--bas, 0px) + 8px); transform: none; max-height: calc(100% - var(--bas, 0px) - 66px); } }
 @media (orientation: landscape) and (min-height: 600px) { :is(.carte-famille, .carte-rencontre) { right: calc(var(--cote, 0px) + 16px); bottom: calc(var(--bas, 0px) + 16px); width: 300px; } }

@@ -12,8 +12,8 @@ export function creerCarteRencontre(session: Session, peintre: Peintre): { eleme
   const titre = h('b', '');
   const fermer = bouton('fermer', () => f.fermer(), icone('croix'));
   fermer.setAttribute('aria-label', 'Fermer');
-  const corps = h('div', 'corps-famille');
-  const pied = h('div', 'pied-famille');
+  const corps = h('div', 'corps-rencontre');
+  const pied = h('div', 'pied-rencontre');
   const element = h('div', 'carte-rencontre', h('div', 'tete-crans', h('p', '', titre), fermer), corps, pied);
   element.hidden = true;
   element.setAttribute('role', 'dialog');
