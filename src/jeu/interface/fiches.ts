@@ -11,7 +11,7 @@ import type { Cible } from '../contrat';
 import {
   type ActionRecolte, type CibleRecolte, type CibleSol, type Champ, type Demande, type VueChantier, type VueStock, type Gens, type IdCulture, type IdOutil, type IdQualite, ABRIS, collets, BABILLARD, BOUQUETS, ID_JOUEUR, MARCHAND, actionsSur, alertes, alternatives, allerA, arreterJoueur, annulerOrdres, annulerTache, annulerTerrassement, babillard, besoinsActifs, caravane, ceQuOnDoit, cuisineDuJour, culturesActives, reserveDe, engager, lireCommerce, payer, champs, changerCulture, chantierDe,
   estCouverte, devisChantier, donnerCeQuiManque, etapeMaison, faitOuvrage, feux, gens, inventaire, jaugeDeSoif, joursDeNourriture, ordonner, ouvrageDuJoueur, peutDeplacerMaison, prioriser, stockDeLObjet, stocks, supprimerChamp, trousse, verbeOuvrage, voyageDuJoueur,
-  ageAffiche, lireMal, lirePierre, peutPlaire, PIERRE,
+  ageAffiche, lireMal, lirePierre, peutPlaire, PIERRE, lireEstime,
 } from './lectures';
 import { MA_FAMILLE_BRANCHEE } from './ajouts';
 import type { Vec } from '../../rendu/contrat';
@@ -396,7 +396,9 @@ export function jaugesDuJoueur(etat: EtatJeu): JaugeFiche[] {
   if (!p) return [];
   const eau = jaugeDeSoif(etat);
   const jauge = (nom: string, icone: JaugeFiche['icone'], x: number): JaugeFiche => ({ nom, icone, part: cran(x) });
-  return [jauge('Humeur', 'humeur', p.moral), jauge('Repas', 'repas', 1 - p.besoins.faim), ...(eau ? [jauge(eau.nom, 'goutte', eau.part)] : []), jauge('Fatigue', 'dodo', lireFatigue(p.besoins).part), jauge('Chaleur', 'chaleur', 1 - p.besoins.froid), jauge('Santé', 'sante', p.sante)];
+  // Ce que pensent de lui ceux qui vivent chez lui ; rien tant qu'aucune famille n'y vit.
+  const village = lireEstime(etat);
+  return [...(village?.vit ? [{ ...jauge('Estime', 'estime', village.estime / 100), teinte: 'or' as const }] : []), jauge('Humeur', 'humeur', p.moral), jauge('Repas', 'repas', 1 - p.besoins.faim), ...(eau ? [jauge(eau.nom, 'goutte', eau.part)] : []), jauge('Fatigue', 'dodo', lireFatigue(p.besoins).part), jauge('Chaleur', 'chaleur', 1 - p.besoins.froid), jauge('Santé', 'sante', p.sante)];
 }
 const repas = (etat: EtatJeu, id: string): InfoFiche[] => { const r = direRepas(etat, id); return r ? [r] : []; };
 const MANGER = { id: 'manger', nom: 'Manger', bouton: 'Manger' };

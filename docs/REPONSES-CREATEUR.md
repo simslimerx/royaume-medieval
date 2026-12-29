@@ -627,3 +627,8 @@ Choix faits en construisant :
 ### Sacs, paniers et pots dans les cases (29 décembre)
 
 - Dans une aire de dépôt et dans un casier, tout ce qui est dans un récipient (sacs, paniers, pots, caisses, ballots) se range maintenant bord à bord, trois de front, depuis le fond. À moitié pleine, la case est couverte à moitié ; pleine, il n'y a plus de vide sur les bords. Une rangée entamée s'étale sur toute la largeur au lieu de rester dans un coin.
+
+### La barre d'estime (29 décembre)
+
+- Une barre jaune, « Estime », s'ajoute tout à gauche des petites barres, avec une étoile : c'est l'estime du village (0 à 100). Elle n'apparaît que lorsqu'une famille vit chez toi. L'ordre : Estime, Humeur, Repas, Eau, Fatigue, Chaleur, Santé. La même jauge est dans la fiche « Toi ».
+- À 50, l'estime est ordinaire : la barre reste jaune. En dessous, elle devient orange, puis rouge sous 25, comme les autres.
