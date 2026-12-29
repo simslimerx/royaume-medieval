@@ -211,12 +211,22 @@ export class Recolte {
   }
   /** Qui était sous le doigt quand il s'est posé : en marche, il fait un bon mètre avant que l'appui soit long. */
   private tenu: { id: string; p: Vec; heure: number } | null = null;
+  /** De même pour une bête sauvage : elle trotte pendant que l'on tient le doigt. */
+  private vue: { id: string; p: Vec; heure: number } | null = null;
+  private gibier(p: Vec): string | null {
+    const { vue, s } = this;
+    if (!CHASSE_BRANCHEE) return null;
+    if (vue && this.heure - vue.heure < TENU && Math.hypot(vue.p.x - p.x, vue.p.y - p.y) < s.camera.metres(SEUIL_GLISSER + 1)) return vue.id;
+    return s.gibierSous(p, s.camera.metres(PORTEE_GIBIER));
+  }
   retenir(p: Vec): void {
-    this.tenu = null;
+    this.tenu = this.vue = null;
     if (!this.active || this.s.dictee.qui) return;
     const lui = this.s.promeneur.ou();
     const id = lui && this.touche(lui, p) ? ID_JOUEUR : this.autreSous(p)?.id;
     if (id) this.tenu = { id, p, heure: this.heure };
+    const g = id ? null : this.gibier(p);
+    if (g) this.vue = { id: g, p, heure: this.heure };
   }
   private touche(g: Vec, p: Vec): boolean {
     return Math.hypot(g.x - p.x, g.y - p.y) < Math.max(PRES_DE_LUI, this.s.camera.metres(PORTEE_LUI));
@@ -256,7 +266,7 @@ export class Recolte {
     if (autre) return permis({ personneId: autre.id });
     const attelee = montre ? null : beteSous(etat, p);
     if (attelee) return attelee;
-    const gibier = CHASSE_BRANCHEE ? s.gibierSous(p, s.camera.metres(PORTEE_GIBIER)) : null;
+    const gibier = this.gibier(p);
     if (gibier && permis({ gibierId: gibier })) return { gibierId: gibier };
     const sac = montre ? null : sacSous(etat, p, s.camera.metres(PORTEE / 2));
     if (sac) return sac;

@@ -4479,6 +4479,162 @@ async function preparerFermes() {
   await v.close();
   return (fermes = { f, cote, ouvrage: texte('La ferme', ouvrage), seuls: texte('La ferme', seuls), achat: texte('La ferme', achat), ete: texte('La ferme', ete), veille: texte('La ferme', veille), hiver: texte('La ferme', hiver) });
 }
+/** Les pays préparés pour la chasse (`src/jeu/banc/chasse.ts`) : peu de parties ont déjà un titre. */
+let chasses = null;
+async function preparerChasses() {
+  if (chasses) return chasses;
+  const v = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  const [M, c, S, F, C] = await Promise.all(['/src/modele/index.ts', '/src/carte/index.ts', '/src/simulation/index.ts', '/src/jeu/banc/ferme.ts', '/src/jeu/banc/chasse.ts'].map((x) => v.ssrLoadModule(x)));
+  M.brancherCarte(c.generateur, c.climatPour);
+  const texte = (e) => JSON.stringify({ nom: 'La chasse', partie: M.serialiser(e) });
+  const pres = (e, g, d = 45) => { const x = C.legroupe(e, g); const j = S.ordonner(e, 'joueur', { genre: 'aller', vers: { x: x.x + d, y: x.y } }); return { x, e: C.poserLeJoueur(e, j.ok ? { x: x.x + d, y: x.y } : { x: x.x - d, y: x.y }) }; };
+  // Un paysan du niveau 11, en été : la petite chasse.
+  const p = C.paysDeChasse({ jour: 20, heure: 6 });
+  const petit = C.annoblir(C.equiper(F.donner(p.e, 'peaux', 2, p.logis), 'fronde', 'filet', 'arc'), 3, 11);
+  const perdrix = pres(petit, 'perdrix');
+  // Un écuyer, en automne, avec deux compagnons : la grande.
+  const q = C.paysDeChasse({ jour: 30, heure: 7, gens: 2, noble: true });
+  const noble = C.equiper(q.e, 'epieu', 'cor', 'arc_long');
+  const sanglier = pres(noble, 'sanglier', 45);
+  const compagnons = { ...sanglier.e, simulation: { ...sanglier.e.simulation, personnes: sanglier.e.simulation.personnes.map((x, i) => (x.id === 'joueur' ? x : { ...x, x: sanglier.e.simulation.personnes[0].x, y: sanglier.x.y + 2 * i, chemin: [] })) } };
+  // Des bêtes à voir de près, chacune à sa place, et un affût sous la neige.
+  const ou = {};
+  for (const g of ['lapin', 'lievre', 'faisan', 'chevreuil', 'renard', 'biche', 'cerf', 'sanglier', 'loup']) ou[g] = C.legroupe(noble, g, 900);
+  const la = C.legroupe(petit, 'chevreuil');
+  const neige = C.avecChasse(F.auJour(petit, 41, 8), { affuts: [{ id: 'affut-1', x: la.x - 14, y: la.y, depuis: 40 * 1440 }] });
+  const trophees = F.avecSim(noble, { ranges: ['bois_cerf', 'hure_sanglier', 'peau_loup', 'peau_ours'].map((type, i) => ({ id: `trophee-${i}`, type, modele: 0, graine: i, finition: 'brut', qualite: 1, offert: true, maisonId: noble.maisons[0].id })) });
+  await v.close();
+  return (chasses = { petit: texte(perdrix.e), perdrix: perdrix.x, noble: texte(compagnons), sanglier: sanglier.x, betes: texte(trophees), ou, neige: texte(C.poserLeJoueur(neige, { x: la.x - 30, y: la.y })), chevreuil: la, logis: q.logis });
+}
+/** La chasse : toucher une bête, choisir son arme, guetter, tirer ; les bêtes qui fuient ; la page Chasse ; puis l'écuyer et le sanglier. */
+async function chasse(vue) {
+  const c = await preparerChasses();
+  const etat = (lire) => lire(() => window.jeu.session.partie.etat.simulation.chasse ?? null);
+  const vitesse = (lire, n) => lire((k) => window.jeu.session.partie.reglerVitesse(k), n);
+  /** Le doigt tenu sur une bête de ce groupe, là où l'écran la montre. */
+  const toucher = async (o, id) => {
+    const ou = await o.lire((x) => window.jeu.moteur.monde.animaux.gibierVu(x), id);
+    verifier(ou.length, `les bêtes de ${id} se voient`);
+    const p = await o.m(ou[0].x, ou[0].y);
+    // À quelques points près : personne ne vise juste.
+    await o.t.derouler({ x: p.x + 9, y: p.y - 8 });
+  };
+  /** La carte va à l'une d'elles : un groupe se promène dans tout son domaine. */
+  const cadrer = async (o, id, d) => {
+    const q = await o.lire((x) => { const { jeu } = window; const [p] = jeu.moteur.gibierVu(jeu.session.partie.etat, x); return p && { x: p.x, y: p.y }; }, id);
+    if (q) await o.autour(q, d);
+    return q;
+  };
+  let o = await paysNeuf(vue, 'chasse-a', undefined, c.petit);
+  let { page, t, lire, photo } = o;
+  await t.bouton('Agir', '.outils');
+  await vitesse(lire, 0);
+  await cadrer(o, c.perdrix.id, 6);
+  await o.attendre(2500);
+  await photo('perdrix');
+  await toucher(o, c.perdrix.id);
+  verifier(/perdrix/i.test(await page.locator('.roulette').innerText()) && /À la fronde.*Au filet.*À l’arc.*Observer/.test((await t.crans()).replace(/\s+/g, ' ')), `le menu des perdrix (${await t.crans()})`);
+  await photo('menu-perdrix');
+  await t.cran('Au filet');
+  await vitesse(lire, 1);
+  verifier((await etat(lire)).sorties.length === 1, 'la partie est commencée');
+  verifier(await o.passer(8, () => (window.jeu.session.partie.etat.simulation.chasse.sorties[0]?.fait ?? 9) > 0.5), 'il guette');
+  await vitesse(lire, 0);
+  await o.autour(await lire(() => { const q = window.jeu.session.partie.etat.simulation.chasse.sorties[0]; return { x: q.x, y: q.y }; }), 5);
+  await o.attendre(2500);
+  await photo('au-filet');
+  await vitesse(lire, 1);
+  verifier(await o.passer(12, () => window.jeu.session.partie.etat.simulation.chasse.essais === 1), 'la partie finit');
+  await vitesse(lire, 0);
+  await o.attendre(900);
+  const finie = await etat(lire);
+  verifier(finie.nouvelle.quoi === 'prise' || finie.nouvelle.quoi === 'bredouille', 'une prise, ou bredouille');
+  await photo('apres-la-partie');
+  // Quelqu'un marche vers elles : elles s'en vont, puis reviennent.
+  const elles = await cadrer(o, c.perdrix.id, 14);
+  await lire(([x, y]) => { const { partie } = window.jeu.session; const e = partie.etat; partie.vivre({ ...e, simulation: { ...e.simulation, personnes: e.simulation.personnes.map((p) => (p.id === 'joueur' ? { ...p, x, y, chemin: [], ordres: [] } : p)) } }); }, [elles.x + 6, elles.y]);
+  await vitesse(lire, 1);
+  await o.attendre(500);
+  await photo('elles-s-envolent');
+  const partis = () => lire(() => [...window.jeu.moteur.monde.animaux.fuites.groupes.values()].some((g) => g.peur));
+  verifier(await partis(), 'elles fuient quand on arrive');
+  // La page Chasse.
+  await vitesse(lire, 0);
+  await t.bouton('Royaume', '.outils');
+  await page.locator('.royaume .onglets button', { hasText: 'Biens' }).click();
+  await o.attendre(300);
+  await page.locator('.royaume .ecrans-r button', { hasText: 'Chasse' }).click();
+  await o.attendre(900);
+  const dit = (await page.locator('.royaume').innerText()).replace(/\s+/g, ' ');
+  verifier(/Ton équipement/.test(dit) && /Permis à tous/.test(dit) && /Avec un titre/.test(dit) && /Écuyer, niveau 21/.test(dit), 'la page Chasse a ses trois parties');
+  const petits = await lire(() => [...document.querySelectorAll('.royaume .contenu button')].filter((b) => b.offsetParent && b.getBoundingClientRect().height < 43.5).map((b) => `${b.textContent} ${b.getBoundingClientRect().height}`));
+  verifier(!petits.length, `des boutons assez hauts (${petits.join(', ')})`);
+  await photo('page');
+  await page.locator('[data-cle="gibier/cerf"]').or(page.locator('.gibiers-r').last()).first().evaluate((x) => x.scrollIntoView({ block: 'center' }));
+  await photo('page-suite');
+  if (vue === 'portrait') { await page.setViewportSize({ width: 360, height: 740 }); await o.attendre(600); verifier(await lire(() => document.querySelector('.royaume .contenu').scrollWidth <= document.querySelector('.royaume .contenu').clientWidth + 1), 'rien ne dépasse à 360'); await photo('page-360'); await page.setViewportSize(VUES.portrait); await o.attendre(300); }
+  // « Voir » mène à la bête, menu ouvert.
+  const voir = page.locator('.royaume button[data-cle^="gibier/"]').first();
+  await voir.evaluate((x) => x.scrollIntoView({ block: 'center' }));
+  await voir.click();
+  await page.waitForSelector('.roulette:visible', { timeout: 5000 });
+  verifier(!(await page.locator('.royaume').isVisible()), 'la page se referme sur la carte');
+  await photo('voir');
+  await lire(() => window.jeu.session.roulette.fermer());
+  const garde = JSON.stringify(await etat(lire));
+  await o.recharger();
+  verifier(JSON.stringify(await etat(lire)) === garde, 'la chasse revient après rechargement');
+  await o.contexte.close();
+  // L'écuyer et ses deux compagnons.
+  o = await paysNeuf(vue, 'chasse-b', undefined, c.noble);
+  ({ page, t, lire, photo } = o);
+  await t.bouton('Agir', '.outils');
+  await vitesse(lire, 0);
+  await cadrer(o, c.sanglier.id, 9);
+  await o.attendre(2500);
+  await toucher(o, c.sanglier.id);
+  verifier(/À l’épieu, seul.*À l’épieu, à deux.*À l’épieu, à trois/.test((await t.crans()).replace(/\s+/g, ' ')) && /Blessure/.test(await page.locator('.roulette').innerText()), `le menu dit le risque (${await t.crans()})`);
+  await photo('menu-sanglier');
+  await t.cran('À l’épieu, à trois');
+  await vitesse(lire, 1);
+  verifier((await etat(lire)).sorties[0]?.avec?.length === 2, 'ils y vont à trois');
+  verifier(await o.passer(20, () => (window.jeu.session.partie.etat.simulation.chasse.sorties[0]?.fait ?? 9) > 1.2), 'ils guettent');
+  await vitesse(lire, 0);
+  await o.autour(await lire(() => { const q = window.jeu.session.partie.etat.simulation.chasse.sorties[0]; return { x: q.x, y: q.y }; }), 7);
+  await o.attendre(2500);
+  await photo('a-l-epieu');
+  await vitesse(lire, 1);
+  verifier(await o.passer(20, () => window.jeu.session.partie.etat.simulation.chasse.essais === 1), 'la battue finit');
+  verifier((await lire(() => window.jeu.session.partie.etat.simulation.personnes.every((p) => p.sante > 0.8))), 'personne n’est en danger');
+  await vitesse(lire, 0);
+  await o.attendre(900);
+  await photo('apres-la-battue');
+  await o.contexte.close();
+  // Les bêtes une à une, telles qu'un téléphone les montre ; les trophées au logis ; l'affût sous la neige.
+  o = await paysNeuf(vue, 'chasse-c', undefined, c.betes);
+  ({ page, t, lire, photo } = o);
+  await vitesse(lire, 0);
+  await t.bouton('Agir', '.outils');
+  for (const [g, x] of Object.entries(c.ou)) {
+    if (!x) continue;
+    await cadrer(o, x.id, vue === 'portrait' ? 5 : 4);
+    await o.attendre(2200);
+    const n = await lire((id) => window.jeu.moteur.monde.animaux.gibierVu(id).length, x.id);
+    if (!n) await o.attendre(4000);
+    verifier((await lire((id) => window.jeu.moteur.monde.animaux.gibierVu(id).length, x.id)) > 0, `${g} se voit`);
+    await photo(`bete-${g}`);
+  }
+  await o.contexte.close();
+  o = await paysNeuf(vue, 'chasse-d', undefined, c.neige);
+  ({ page, t, lire, photo } = o);
+  await vitesse(lire, 0);
+  await t.bouton('Agir', '.outils');
+  await o.autour({ x: c.chevreuil.x - 7, y: c.chevreuil.y }, 9);
+  await o.attendre(2500);
+  await photo('affut-neige');
+  await o.contexte.close();
+  console.log(`La chasse : une bête touchée, un guet, une fuite, la page, et la battue au sanglier (${vue}).`);
+}
 /** Les troupeaux : les acheter, les voir de loin et de près, traire, tondre, l'étable toit ouvert, le fumier, Biens, et l'hiver. */
 async function troupeaux(vue) {
   const { f, achat, ete, veille, hiver } = await preparerFermes();
@@ -5974,7 +6130,7 @@ async function entrepots(vue) {
   console.log(`Les quantités à garder se règlent, se remplissent et se lisent (${vue}).`);
 }
 
-const SPECIALES = ['ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
+const SPECIALES = ['ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'chasse', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
 let echec = null;
 try {
   for (const vue of SPECIALES.includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
@@ -5998,7 +6154,7 @@ try {
   if (!options.vue || options.vue === 'sols') for (const v of ['portrait', 'paysage', 'ordinateur']) await sols(v);
   if (!options.vue || options.vue === 'personnage') for (const v of ['portrait', 'paysage', 'ordinateur']) await personnage(v);
   if (!options.vue || options.vue === 'recolte') for (const v of ['portrait', 'paysage', 'ordinateur']) await recolte(v);
-  for (const [nom, jouer] of [['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots]]) if (!options.vue || options.vue === nom) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
+  for (const [nom, jouer] of [['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots]]) if (!options.vue || options.vue === nom) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
   if (!options.vue || options.vue === 'tailles') await ecranDesTailles();
   if (options.vue === 'tailles') await petitsEcrans();
   if (!options.vue || options.vue === 'carte') for (const v of ['portrait', 'paysage', 'ordinateur']) await pays(v);

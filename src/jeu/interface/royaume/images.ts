@@ -46,8 +46,8 @@ export function imageCulture(peintre: Peintre, id: IdCulture): HTMLCanvasElement
 /** La bête, vue du dessus comme sur la carte, tournée vers la droite ; toutes tiennent dans la case, quelle que soit leur taille. */
 function peindreGibier(ctx: CanvasRenderingContext2D, l: number, haut: number, g: Gibier): void {
   const a = aspectGibier({ id: 'a:1:1:0', espece: g in ANIMAUX ? (g as AnimalSauvage['espece']) : 'lapin' }, g);
-  const e = Math.min(l / (a.longueur * 1.3), haut / (a.longueur * 0.92));
-  ctx.setTransform(e, 0, 0, e, l * 0.52, haut / 2);
+  const e = Math.min(l / (a.longueur * 1.62), haut / (a.longueur * 0.95));
+  ctx.setTransform(e, 0, 0, e, l * 0.56, haut / 2);
   const env = envPourHeure(12, { pxParM: e });
   const pose = { marche: 0, phase: 0, broute: 0, regard: 0, vol: 0, altitude: 0, t: 0 };
   a.ombre(ctx, pose, env, { graine: 4 });

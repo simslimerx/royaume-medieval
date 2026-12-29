@@ -24,7 +24,7 @@ export function creerChasse(o: Outils, image: (g: Gibier) => HTMLCanvasElement, 
   const bete = (g: VueChasse['gibiers'][number]): HTMLElement => {
     const b = g.proche && (chasser ? bouton('plat-r', () => chasser(g.proche!.id, { x: g.proche!.x, y: g.proche!.y }), 'Voir') : o.voir(`gibier/${g.gibier}`, g.nom, g.proche));
     if (b) { b.dataset.cle = `gibier/${g.gibier}`; b.setAttribute('aria-label', `Voir : ${g.nom}`); }
-    return h('div', 'ligne-r', image(g.gibier), texte(g.nom, `${g.pret ? '' : 'Il te faut : '}${g.avec}`, !g.pret, h('span', `doux etat-gibier${g.rare ? ' rare' : ''}`, `${g.etat}${g.proche ? `, à ${Math.max(5, Math.round(g.proche.d / 10) * 10)} m` : ''}${g.prises ? ` · ${g.prises} prise${g.prises > 1 ? 's' : ''}` : ''}`)), b ?? null);
+    return h('div', 'ligne-r', image(g.gibier), texte(g.nom, `${g.pret ? '' : 'Il te faut : '}${g.avec}`, !g.pret, h('span', `doux etat-gibier${g.rare ? ' rare' : ''}`, `${g.etat}${g.proche && !g.rare ? `, à ${Math.max(5, Math.round(g.proche.d / 10) * 10)} m` : ''}${g.prises ? ` · ${g.prises} prise${g.prises > 1 ? 's' : ''}` : ''}`)), b ?? null);
   };
   function corps(): HTMLElement {
     const v = vue;

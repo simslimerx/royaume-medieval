@@ -111,7 +111,7 @@ export * from './facades/sentiers';
 export * from './facades/elevage';
 export * from './facades/chasse';
 export * from './facades/entrepots';
-export { lireChasse, lireGibier, prisesDuGibier, scenesDeChasse } from './lectures';
+export { groupeDe, lireChasse, lireGibier, prisesDuGibier, scenesDeChasse } from './lectures';
 export { lireEntrepot, lireEntrepots, promisA } from './lectures';
 export { candidatEnclos, enclosA, lireElevage, lireRuche, regionEnclos } from './lectures';
 export { lireEtages, lireFours, lireRichesse, lireSentiers, lireSoif } from './lectures';

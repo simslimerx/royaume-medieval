@@ -11,7 +11,7 @@ import { type IdEquipement, type OffreDeChasse, type VueGibier, CHIEN, EQUIPEMEN
 /** Les bêtes sauvages et le chien de chasse dans les petits menus d'Agir. Tout vient des règles (`lireGibier`) ; le risque se dit toujours avant de partir. Sans élément de page. */
 
 const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
-const SUR = [[1, 1], [9, 10], [4, 5], [3, 4], [2, 3], [1, 2], [2, 5], [1, 3], [1, 4], [1, 5], [1, 6], [1, 8], [1, 10], [1, 15], [1, 20]] as const;
+const SUR = [[1, 1], [9, 10], [4, 5], [3, 4], [2, 3], [1, 2], [2, 5], [1, 3], [3, 10], [1, 4], [1, 5], [1, 6], [1, 8], [1, 10], [1, 15], [1, 20]] as const;
 /** 0,34 → « 1 sur 3 ». */
 export function surCombien(x: number): string {
   if (x >= 0.96) return 'presque sûr';
@@ -42,7 +42,7 @@ function ligneFaire(etat: EtatJeu, type: IdEquipement, groupe: string): LigneFic
   const faire = (e: EtatJeu) => (type === 'affut' ? ordonner(e, ID_JOUEUR, demande) : commanderEquipement(e, type));
   const raison = refus(faire(etat));
   const l = { id: `gibier-faire-${type}`, nom: type === 'affut' ? 'Bâtir un affût' : `Faire ${f.un}`, bouton: 'Faire', demande };
-  return raison ? { ...l, sorte: 'refusee', court: /niveau (\d+)/.test(raison) ? `Niv.\u00a0${/niveau (\d+)/.exec(raison)![1]}` : /déjà demandé/.test(raison) ? 'Demandé' : /manque/.test(raison) ? 'Il manque' : 'Pas possible', detail: raison }
+  return raison ? { ...l, sorte: 'refusee', court: /niveau (\d+)/.test(raison) ? `Niv.\u00a0${/niveau (\d+)/.exec(raison)![1]}` : /déjà demandé/.test(raison) ? 'Demandé' : /manque/.test(raison) ? 'Il manque' : /faut un (\w+) pour/.test(raison) ? `Un\u00a0${/faut un (\w+) pour/.exec(raison)![1]}` : 'Pas possible', detail: raison }
     : { ...l, sorte: 'proposee', court: `${f.heures}\u00a0h`, detail: `${f.sert} ${f.heures} h d’ouvrage.`, ordre: faire };
 }
 function ligneOffre(o: OffreDeChasse, v: VueGibier): LigneFiche {
@@ -61,7 +61,8 @@ export function ficheGibier(etat: EtatJeu, id: string): Fiche | null {
   const titre = `${v.nombre > 1 ? `${v.nombre} ` : ''}${v.nombre > 1 ? f.noms : majuscule(f.nom)}`;
   const base = { titre, details: null as null };
   const lignes = v.offres.filter((o) => !o.aFaire).map((o) => ligneOffre(o, v));
-  const faire = [...new Set(v.offres.flatMap((o) => o.aFaire ?? []))].map((t) => ligneFaire(etat, t, id));
+  // Une arme en main suffit : le menu ne parle pas des autres, la page Chasse les montre toutes.
+  const faire = [...new Set(lignes.length ? [] : v.offres.flatMap((o) => o.aFaire ?? []))].map((t) => ligneFaire(etat, t, id));
   if (v.sortie) return { ...base, avance: { texte: 'À l’affût', part: v.sortie.part }, lignes: [{ id: 'gibier-arreter', nom: `Chasser ${f.les}`, bouton: 'Arrêter', sorte: 'demandee', detail: 'Il guette le bon moment.', avancement: v.sortie.part, ordre: (e) => annulerOrdres(e, ID_JOUEUR) }, observer] };
   if (v.titre) return { ...base, lignes: [{ id: 'gibier-titre', nom: 'Il faut un titre', bouton: '', sorte: 'refusee', court: 'Écuyer', detail: v.raison! }, observer] };
   // Hors saison, ou devenu rare : une seule ligne le dit, et l'on peut quand même préparer son arme.

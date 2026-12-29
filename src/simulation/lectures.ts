@@ -199,6 +199,8 @@ const vueChasse = parEtat((etat: EtatJeu): chasse.VueChasse | null => { const m 
 export const lireChasse = sure('lireChasse', () => vueChasse, nul);
 /** Un groupe d'animaux touché (`AnimalSauvage.id`). Null : ce n'est pas du gibier. */
 export const lireGibier = sure('lireGibier', () => (etat: EtatJeu, groupeId: string): chasse.VueGibier | null => { const m = lecture.lire(etat); return m && chasse.vueGibier(m, groupeId); }, nul);
+/** Ce groupe, sa bête et ce qu'il en reste. Null : ce n'est pas du gibier. */
+export const groupeDe = sure('groupeDe', () => chasse.groupeDe, nul);
 /** Pour l'image : les parties en cours et les affûts. Null : personne n'a jamais chassé ici. */
 const scenes = parEtat(chasse.scenesDeChasse);
 export const scenesDeChasse = sure('scenesDeChasse', () => scenes, nul);

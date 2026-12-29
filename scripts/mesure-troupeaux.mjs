@@ -2,6 +2,7 @@
  * Fluidité avec un grand troupeau : soixante grosses bêtes à l'écran, deux cents dans le pays.
  *   node scripts/mesure-troupeaux.mjs                  téléphone portrait (processeur ralenti 4 fois) et ordinateur
  *   node scripts/mesure-troupeaux.mjs --dossier=../autre-copie --cas=vide     la même vue dans une autre version du jeu, qui n'a pas de troupeaux
+ * Cas `gibier` : là où vivent le plus de bêtes sauvages ; `fuite` : les mêmes, et trois personnes au milieu d'elles. Avec `--dossier`, on compare à la version d'avant la chasse.
  * Cas : vide (la ferme sans une bête), poules (soixante volailles), troupeau (60 à l'écran, 200 en tout). Le navigateur d'essai imite la carte graphique avec le processeur :
  * seuls les écarts entre deux cas comptent, pas les nombres eux-mêmes.
  */
@@ -27,6 +28,19 @@ const parties = {
   poules: F.regler(base, { troupes: [t('poule', 40), t('oie', 20)] }),
   troupeau: F.regler(F.regler(F.autreEnclos(base, { x: f.o.x, y: f.o.y + 44 }, 30, 24), { troupes: [t('vache', 20), t('cochon', 20), t('mouton', 20)] }), { troupes: [t('vache', 20), t('mouton', 90), t('chevre', 30)] }, 1),
 };
+// Les bêtes sauvages : tout le pays découvert, et l'endroit où il y en a le plus.
+const lieux = { vide: f.milieu, poules: f.milieu, troupeau: f.milieu };
+if (cas.includes('gibier') || cas.includes('fuite')) {
+  const C = await v.ssrLoadModule('/src/jeu/banc/chasse.ts');
+  const { groupesAutour } = await v.ssrLoadModule('/src/simulation/chasse.ts');
+  parties.gibier = C.decouvrirTout(base);
+  const tous = groupesAutour(parties.gibier, f.milieu, 400).filter((g) => g.nombre);
+  const [, la] = tous.map((g) => [tous.filter((q) => Math.hypot(q.animal.x - g.animal.x, q.animal.y - g.animal.y) < 16).reduce((n, q) => n + q.nombre, 0), g.animal]).sort((a, b) => b[0] - a[0])[0];
+  lieux.gibier = lieux.fuite = { x: la.x, y: la.y };
+  let e = parties.gibier;
+  for (let i = 0; i < 3; i++) e = F.engager(e, 'paysan', { x: la.x - 8 + 8 * i, y: la.y - 6 + 6 * i }, `marcheur-${i}`);
+  parties.fuite = e;
+}
 // Une journée de calcul, sans écran.
 for (const [nom, e] of Object.entries(parties)) if (cas.includes(nom)) {
   S.avancer(e, 24);
@@ -58,7 +72,7 @@ try {
       await page.locator('.dialogue textarea').fill(textes[k]);
       await page.locator('.dialogue .principal').click();
       await page.waitForFunction(() => window.jeu?.moteur, null, { timeout: 90000 });
-      const m = f.milieu;
+      const m = lieux[k];
       await page.evaluate((p) => { const { session: s } = window.jeu; s.camera.recadrer({ x0: p.x - 15, y0: p.y - 15, x1: p.x + 15, y1: p.y + 15 }, { marge: 0, anime: false }); }, m);
       await page.waitForFunction(() => window.jeu.moteur.pret(), null, { timeout: 60000 }).catch(() => {});
       await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: cpu });
@@ -86,7 +100,7 @@ try {
           requestAnimationFrame(pas);
         }), [duree, mode === 'glisser']);
         const tri = [...ecarts].sort((a, b) => a - b);
-        const vues = await page.evaluate(() => { const a = window.jeu.moteur.monde?.animaux; return a ? [...a.individus.values()].filter((i) => /^(volaille|troupeau)\//.test(i.bete.cle) && i.case >= 0).length : 0; });
+        const vues = await page.evaluate(() => { const a = window.jeu.moteur.monde?.animaux; return a ? [...a.individus.values()].filter((i) => /^(volaille\/|troupeau\/|a:)/.test(i.bete.cle) && i.case >= 0).length : 0; });
         const betes = (await page.evaluate(() => window.compte.ms)) / ecarts.length;
         res[k].push({ mode, betes, images: (1000 * ecarts.length) / ecarts.reduce((a, b) => a + b, 0), pire: 1000 / tri[Math.floor(tri.length * 0.95)], vues });
       }

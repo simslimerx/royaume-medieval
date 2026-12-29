@@ -35,9 +35,9 @@ describe('le menu d’une bête', () => {
     expect(noms(annoblir(e, 4, 20), 'cerf')).toEqual(['Il faut un titre (Écuyer)', 'Observer']);
     const p = paysDeChasse({ jour: 30, gens: 2, noble: true }).e;
     const l = lignes(equiper(p, 'epieu', 'cor'), 'sanglier');
-    expect(l.map((x) => x.nom)).toEqual(['À l’épieu, seul', 'À l’épieu, à deux', 'À l’épieu, à trois', 'Faire un épieu d’acier', 'Observer'].filter((n) => l.some((x) => x.nom === n) || n !== 'Faire un épieu d’acier'));
-    expect(l[0]!.petit!.replace(/\u00a0/g, ' ')).toBe('Blessure : 2 sur 5');
-    expect(l[2]!.detail.replace(/\u00a0/g, ' ')).toMatch(/chances? sur .* en 2 h\. Risque d’être blessé : 1 sur 1[05]\./);
+    expect(l.map((x) => x.nom)).toEqual(['À l’épieu, seul', 'À l’épieu, à deux', 'À l’épieu, à trois', 'Observer']);
+    expect(l[0]!.petit!.replace(/\u00a0/g, ' ')).toBe('Blessure : 3 sur 10');
+    expect(l[2]!.detail.replace(/\u00a0/g, ' ')).toMatch(/chances? sur .* en \d h\. Risque d’être blessé : 1 sur 1[05]\./);
   });
   it('hors saison et bête rare : une ligne, avec la raison', () => {
     expect(noms(auJour(equiper(e, 'fronde'), 5, 8), 'perdrix')).toEqual(['Chasser (Hors saison)', 'Observer']);

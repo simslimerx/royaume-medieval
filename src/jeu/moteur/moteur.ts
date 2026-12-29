@@ -10,8 +10,9 @@ import type { PortailPlace } from '../../modele/portails';
 import { espaceDe, estHalle } from '../../modele/halles';
 import { type PlanMaison, contoursExterieurs, estEnMurs, placerOuvertures, segmentsMur } from '../../modele/plan';
 import { contourSalle } from '../../modele/segments-graphe';
-import { type Gens, attelage, gens, lignesTendues, prisesDuGibier, scenesDeChasse, traces } from '../../simulation';
+import { type Gens, attelage, gens, groupeDe, lignesTendues, prisesDuGibier, scenesDeChasse, traces } from '../../simulation';
 import { type Gibier, gibierDe, nombreDe } from '../../carte/gibier';
+import { aspectGibier, positionAnimal } from '../../rendu/nature';
 import type { Couche, Env, Lumiere, Vec } from '../../rendu/contrat';
 import { texteLibreDe } from '../../donnees/mobilier';
 import { ancreTexteTrace } from '../../rendu/mobilier';
@@ -94,7 +95,7 @@ export interface MoteurJeu extends Moteur {
   miniCarte(etat: EtatJeu, cote?: number): HTMLCanvasElement | null;
   /** Le groupe de bêtes sauvages sous ce point (m), à `tolerance` près ; et où l'on voit celles d'un groupe. Absents : on dessine sans carte graphique, les bêtes ne se montrent pas. */
   gibierSous?(p: { x: number; y: number }, tolerance: number): string | null;
-  gibierVu?(groupeId: string): readonly { x: number; y: number; r: number }[];
+  gibierVu?(etat: EtatJeu, groupeId: string): readonly { x: number; y: number; r: number }[];
 }
 
 /** Une chose suivie d'une image à l'autre, par son identifiant dans l'état. */
@@ -2757,8 +2758,15 @@ export class MoteurGl implements MoteurJeu {
     return this.monde && !this.etageVise && this.monde.loin < 1 ? this.monde.animaux.gibierSous(p, tolerance) : null;
   }
 
-  gibierVu(groupeId: string): readonly { x: number; y: number; r: number }[] {
-    return this.monde?.animaux.gibierVu(groupeId) ?? [];
+  gibierVu(etat: EtatJeu, groupeId: string): readonly { x: number; y: number; r: number }[] {
+    const vus = this.monde?.animaux.gibierVu(groupeId) ?? [];
+    if (vus.length || !this.monde) return vus;
+    // Hors de l'écran : on sait quand même où elles en sont de leur promenade.
+    const g = groupeDe(etat, groupeId);
+    if (!g) return [];
+    const aspect = aspectGibier(g.animal, g.gibier);
+    const e = this.monde.animaux.ecartDe(groupeId, this.temps);
+    return Array.from({ length: g.nombre }, (_, k) => { const p = positionAnimal(g.animal, k, this.temps, aspect.fiche); return { x: p.x + e.x, y: p.y + e.y, r: aspect.longueur * 0.62 }; });
   }
 
   private animer(etat: EtatJeu, env: Env, t: number): void {

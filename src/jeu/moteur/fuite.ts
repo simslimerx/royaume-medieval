@@ -40,6 +40,9 @@ export class Fuites {
   ailleurs(id: string): boolean {
     return !!this.groupes.get(id)?.peur;
   }
+  ecartDe(id: string, t: number): Vec {
+    return this.ecart(this.groupes.get(id)?.peur ?? null, t);
+  }
   private ecart(p: Peur | null, t: number): Vec {
     if (!p) return { x: 0, y: 0 };
     const u = doux(Math.max(0, Math.min(1, (t - p.debut) / p.duree)));

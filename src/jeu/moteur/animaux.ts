@@ -95,6 +95,9 @@ export class Animaux {
   zones: Boite[] = [];
   private readonly fuites = new Fuites();
 
+  ecartDe(groupeId: string, temps: number): { x: number; y: number } {
+    return this.fuites.ecartDe(groupeId, temps);
+  }
   gibierVu(groupeId: string): { x: number; y: number; r: number }[] {
     return [...this.individus.values()].filter((i) => i.bete.groupe === groupeId).map((i) => ({ x: i.ou.x, y: i.ou.y, r: i.bete.longueur * 0.62 }));
   }

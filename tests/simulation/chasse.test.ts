@@ -288,6 +288,32 @@ describe('la sauvegarde', () => {
   });
 });
 
+it('un an de chasse, à trois et tout son temps : jamais plus d’un quart des repas', { timeout: 600_000 }, () => {
+  let e = equiper(paysDeChasse({ jour: 12, pain: 1800, gens: 2, noble: true }).e, 'fronde', 'filet', 'arc_long', 'epieu_acier', 'cor');
+  const avant = e.simulation!.bilan.recolte.viande ?? 0;
+  for (let h = 0; h < 48 * 24; h++) {
+    // L'équipement ne s'use pas : on mesure ce que donne le pays, pas l'atelier.
+    e = avecChasse(e, { equipement: chasseDe(e).equipement.map((x) => ({ ...x, usure: 0 })) });
+    const p = e.simulation!.personnes.find((x) => x.id === S.ID_JOUEUR)!;
+    if (!p.ordres.length) {
+      let mieux: { d: S.DemandeChasse; v: number } | null = null;
+      for (const g of groupesAutour(e, p, 220).filter((x) => x.nombre > 0).slice(0, 40)) for (const o of S.lireGibier(e, g.animal.id)?.offres ?? []) {
+        const v = !o.possible ? 0 : (o.chance * (FICHES_GIBIER[g.gibier].donne.viande ?? 0.3) * (1 - o.risque)) / (o.heures + g.d / 60);
+        if (v > (mieux?.v ?? 0)) mieux = { d: { genre: 'chasser', groupe: g.animal.id, moyen: o.moyen, gens: o.gens }, v };
+      }
+      const r = mieux && S.ordonner(e, S.ID_JOUEUR, mieux.d);
+      if (r?.ok) e = r.etat;
+    }
+    e = S.avancer(e, 1);
+  }
+  const viande = (e.simulation!.bilan.recolte.viande ?? 0) - avant;
+  // Un quartier vaut 2,2 rations ; à trois, on en mange 144 par an.
+  expect(viande).toBeGreaterThan(4);
+  expect(viande * 2.2).toBeLessThan(144 / 4);
+  expect(e.simulation!.personnes.every((p) => p.sante > 0.8)).toBe(true);
+  verifierComptes(e);
+});
+
 it('chaque table est entière : une chance pour chaque arme, un nom pour chaque chose', () => {
   for (const g of GIBIERS) {
     const f = FICHES_GIBIER[g];

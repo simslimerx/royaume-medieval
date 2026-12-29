@@ -400,3 +400,21 @@ Choix faits en construisant le troisième lot :
 - Il ne sort l'âne ou la charrette que s'il y gagne du temps ; sinon, il va à pied ou à la brouette.
 - Un charretier peut aussi recevoir une charrette ; il garde son habitude de sortir seul une bête au bât.
 - Un trop-plein sans place nulle part entre dans l'alerte groupée, après un jour : « Plus de place nulle part : pose un rangement de plus. »
+
+## Chapitre 5 : la petite et la grande chasse (lots C6 et C7)
+
+Non demandé au créateur : choix faits en construisant, à changer s'il le veut.
+
+- Le repos du printemps vaut pour tout le gibier, sauf le renard et les collets. Cerf et biche : été et automne. Sanglier et loup : automne et hiver. Le reste : de l'été à l'hiver.
+- « Un titre » veut dire Écuyer, niveau 21. Le chevreuil reste à tous.
+- Le sanglier, le loup et l'ours ne se chassent qu'à l'épieu. On y va seul, à deux ou à trois ; le menu dit chaque fois la chance et le risque de blessure.
+- Un blessé (le personnage ou un compagnon) fait la moitié de l'ouvrage pendant quatre jours, deux avec un soigneur. Sa santé ne baisse pas. Personne ne meurt.
+- L'équipement ne s'achète pas au marchand : on le fait. La fronde, le filet, l'arc et l'affût, seul. Les pointes, les épieux et le cor demandent un homme du métier et une forge ; l'arc long, un menuisier.
+- Comme les autres objets, un équipement se fait jusqu'à trois niveaux en avance.
+- L'affût tient un an. Le collet ne change pas.
+- L'ours est un peu moins rare que prévu : un groupe de sangliers sur quatre au pied des montagnes, au lieu d'un sur dix, parce que des pays entiers n'en auraient eu aucun. Il en vit encore très peu, et une seule bête par an peut être prise. Les petits pays n'ont ni loup ni ours.
+- Chaque prise de cerf, sanglier, loup ou ours donne un trophée, gratuit, à poser chez soi.
+- Le chasseur engagé ne prend seul que le petit gibier ; le renard, le chevreuil et le gros gibier attendent un ordre.
+- Les bêtes fuient quand on approche à moins de douze mètres, et reviennent une fois le calme retrouvé. C'est pour l'œil : cela ne change pas les chances.
+- Repoussés, comme convenu : la meute, le faucon, la chasse à courre et la garenne.
+
