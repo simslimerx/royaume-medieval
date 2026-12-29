@@ -200,7 +200,8 @@ export const lireChasse = sure('lireChasse', () => vueChasse, nul);
 /** Un groupe d'animaux touché (`AnimalSauvage.id`). Null : ce n'est pas du gibier. */
 export const lireGibier = sure('lireGibier', () => (etat: EtatJeu, groupeId: string): chasse.VueGibier | null => { const m = lecture.lire(etat); return m && chasse.vueGibier(m, groupeId); }, nul);
 /** Pour l'image : les parties en cours et les affûts. Null : personne n'a jamais chassé ici. */
-export const scenesDeChasse = sure('scenesDeChasse', () => chasse.scenesDeChasse, nul);
+const scenes = parEtat(chasse.scenesDeChasse);
+export const scenesDeChasse = sure('scenesDeChasse', () => scenes, nul);
 /** Bêtes prises il y a peu, au collet comme à la chasse, par groupe : l'écran en montre autant de moins. */
 export const prisesDuGibier = sure('prisesDuGibier', () => chasse.prisesDuGibier, () => ({}));
 // Les entrepôts et les transporteurs.

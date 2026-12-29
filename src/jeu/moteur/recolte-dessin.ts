@@ -4,7 +4,7 @@ import { ficheExterieur } from '../../donnees/exterieur';
 import type { ObjetScene } from '../../rendu/contrat';
 import type { Boite } from '../../rendu/formes';
 import { RAMASSAGE } from '../../simulation/donnees/travaux';
-import { creerArbreCouche, creerArbreEntame, creerBaiesDeBuisson, creerBaluchon, creerBranchesAuSol, creerCollet, creerFacon, creerHalteMarchand, creerHutte, creerPierresAuSol, creerRocherExploite, creerSouche, creerTasAuSol, creerTerreNue, ETATS_COLLET, type Facon } from '../../rendu/chantiers';
+import { creerAffut, creerFilet, creerArbreCouche, creerArbreEntame, creerBaiesDeBuisson, creerBaluchon, creerBranchesAuSol, creerCollet, creerFacon, creerHalteMarchand, creerHutte, creerPierresAuSol, creerRocherExploite, creerSouche, creerTasAuSol, creerTerreNue, ETATS_COLLET, type Facon } from '../../rendu/chantiers';
 import { essenceDe } from '../../rendu/chantiers/abattage';
 import { placer } from '../../rendu/volume';
 import { boiteChariot, objetsCaravane, piecesATerre } from './caravane-dessin';
@@ -41,6 +41,7 @@ export function boiteRecolte(s: SujetRecolte): Boite {
     case 'pieces': return carre(2.7);
     case 'halte': return carre(3.1);
     case 'collet': return carre(0.95);
+    case 'affut': case 'filet': return carre(1.75);
     case 'eboulis': return carre(3.4 + 0.5 * k);
     case 'branches': return carre(couronneDe(s.type) * 1.2 + 0.6);
     case 'pierres': return carre(rocherDe(s).rayon * 1.12 + 0.65);
@@ -96,6 +97,8 @@ export function objetsRecolte(s: SujetRecolte): ObjetScene[] {
     // Les ânes, qui bougent, sont peints à part (`aneDeCaravane`, `aneDuMarchand`).
     // `part` 1 : pas la place pour sa charrette, rien que la toile et les marchandises.
     case 'halte': return creerHalteMarchand(s.graine).slice(0, s.part ? 1 : 2);
+    case 'affut': return poser(creerAffut(s.graine, s.part), s.vers, 1);
+    case 'filet': return poser(creerFilet(s.graine), s.vers, 1);
     case 'collet': return creerCollet(s.graine, { etat: ETATS_COLLET[s.modele], ...(s.type && { espece: s.type as 'lapin' }) });
     // `fin` : rien que le nuage, qui bouge ; les pierres sont une autre image, qui ne bouge pas. Reprise par l'herbe, il n'en reste rien à voir.
     case 'eboulis': return [{

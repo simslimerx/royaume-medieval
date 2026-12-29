@@ -638,10 +638,18 @@ export function vueChasse(m: Monde): VueChasse | null {
 /** Pour l'image : qui chasse, d'où et vers où, avec quoi ; et les affûts. */
 export interface ScenesDeChasse {
   sorties: readonly { id: string; groupe: string; x: number; y: number; vers: Vec; moyen: Moyen; gens: readonly string[]; chien: boolean; part: number; surPlace: boolean }[];
-  affuts: readonly { id: string; x: number; y: number; part: number }[];
+  /** `vers` : la direction où l'on guette. */
+  affuts: readonly { id: string; x: number; y: number; part: number; vers: number }[];
   /** Change quand une partie vient de finir : la bête a paru là. */
   essais: number;
   fin?: { x: number; y: number };
+}
+const guets = new WeakMap<object, number>();
+/** Vers le chevreuil le plus proche de l'affût. Cherché une fois : la carte ne bouge pas. */
+function guetVers(e: EtatJeu, a: Vec): number {
+  let v = guets.get(a);
+  if (v === undefined) { const g = groupesAutour(e, a, AFFUT.rayon + 20).find((x) => x.gibier === 'chevreuil'); guets.set(a, (v = g ? Math.atan2(g.animal.y - a.y, g.animal.x - a.x) : 0)); }
+  return v;
 }
 export function scenesDeChasse(e: EtatJeu): ScenesDeChasse | null {
   const c = e.simulation?.chasse;
@@ -649,7 +657,7 @@ export function scenesDeChasse(e: EtatJeu): ScenesDeChasse | null {
   const n = c.nouvelle;
   return {
     sorties: c.sorties.map((x) => { const cle = `${CLE}sortie/${x.id}`; const gens = e.simulation!.personnes.filter((p) => p.activite.cle === cle); return { id: x.id, groupe: x.groupe, x: x.x, y: x.y, vers: x.vers, moyen: x.moyen, gens: gens.map((p) => p.id), chien: !!x.chien, part: x.fait / x.heures, surPlace: gens.some((p) => p.activite.etape === 'faire') }; }),
-    affuts: [...c.affuts.map((a) => ({ id: a.id, x: a.x, y: a.y, part: 1 })), ...c.facons.flatMap((f) => (f.ou && f.pris ? [{ id: f.id, ...f.ou, part: f.fait / EQUIPEMENTS_CHASSE[f.type].heures }] : []))],
+    affuts: [...c.affuts.map((a) => ({ id: a.id, x: a.x, y: a.y, part: 1, vers: guetVers(e, a) })), ...c.facons.flatMap((f) => (f.ou && f.pris ? [{ id: f.id, ...f.ou, vers: guetVers(e, f.ou), part: f.fait / EQUIPEMENTS_CHASSE[f.type].heures }] : []))],
     essais: c.essais, ...((n?.quoi === 'prise' || n?.quoi === 'bredouille') && n.x !== undefined && n.y !== undefined && { fin: { x: n.x, y: n.y } }),
   };
 }

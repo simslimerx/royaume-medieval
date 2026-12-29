@@ -139,7 +139,7 @@ const canide = (chien: boolean): Dessin => (c, env, p, g, ep) => {
 
 // ───────────── Perdrix, faisan
 const perdrix: Dessin = (c, env, p, g, ep) => {
-  if (p.vol > 0.05) ailes(c, p, ep, '#8b6a48', '#43301f', 0.95);
+  if (p.vol > 0.05) ailes(c, p, ep, '#8b6a48', '#43301f', 0.78);
   const queue = v([[-0.3, -0.08], [-0.46, -0.08], [-0.49, 0], [-0.46, 0.08], [-0.3, 0.08]]); cerner(c, [queue], ep); plein(c, queue, '#a9562f'); for (const k of [-0.05, 0, 0.05]) trait(c, v([[-0.32, k], [-0.47, k * 1.1]]), alpha('#5a2a18', 0.7), 0.01);
   const corps = symetrique([[-0.36, 0.05], [-0.3, 0.13], [-0.14, 0.205], [0.03, 0.215], [0.15, 0.17], [0.22, 0.1], [0.25, 0.05]]); pelage(c, corps, '#9c8263', g, { ep, meches: 0, force: 0.8 }); plumes(c, corps, 0.055, 0.05, '#4e3826', 0.6, 0.01, '#e2d0ac');
   if (p.vol < 0.4) for (const s of [-1, 1]) { const a = courbe(mir([[0.13, 0.12], [0.07, 0.2], [-0.08, 0.22], [-0.26, 0.15], [-0.36, 0.06], [-0.2, 0.08], [0.02, 0.08], [0.13, 0.12]], s), 5); cerner(c, [a], ep * 0.7); pelage(c, a, '#8b6a48', g, { meches: 0, force: 0.6 }); plumes(c, a, 0.05, 0.045, '#43301f', 0.6, 0.009, '#e8d6b0'); dedansDe(c, a, () => { for (let i = 0; i < 4; i++) { const q = courbe(mir([[0.03 - i * 0.07, 0.15], [0.05 - i * 0.07, 0.185], [0.045 - i * 0.07, 0.225]], s), 3); trait(c, q, '#f0e4cc', 0.034); trait(c, q, '#a34a2a', 0.02); } }); }

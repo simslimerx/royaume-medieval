@@ -1,11 +1,13 @@
 import type { AnimalSauvage } from '../../carte/contrat';
+import type { Gibier } from '../../carte/gibier';
 import { ANIMAUX } from '../../donnees/nature';
 import { graineTexte } from '../../rendu/alea';
 import type { Env } from '../../rendu/contrat';
 import type { Boite } from '../../rendu/formes';
-import { type PoseAnimal, type PositionAnimal, aspectAnimal, positionAnimal } from '../../rendu/nature';
+import { type PoseAnimal, type PositionAnimal, aspectGibier, positionAnimal } from '../../rendu/nature';
 import { seTouchent } from './camera';
 import type { Etape } from './etapes';
+import { type ContexteFuite, FUITE, Fuites } from './fuite';
 import { type Atelier3D, Flux } from './gl';
 import { unir } from './blocs';
 
@@ -26,6 +28,9 @@ const COTE = 1024;
 const BUDGET = 3;
 const PAS_MS = 95;
 
+/** Un groupe de la carte, et la bête que c'est vraiment (`gibierDe`). */
+export interface GroupeVu extends AnimalSauvage { gibier: Gibier | null }
+
 export type CoucheAnimal = 'eau' | 'sol' | 'air';
 
 /** Mètres que doit tenir une case : la plus longue des bêtes de cette bande, tournée. */
@@ -37,6 +42,8 @@ interface Bande { t: number; n: number; libres: number[] }
 /** Une bête à montrer à cet instant, d'où qu'elle vienne. */
 export interface Bete {
   cle: string;
+  /** Le groupe de la carte dont elle est : du gibier, que l'on peut toucher. */
+  groupe?: string;
   ou: PositionAnimal;
   longueur: number;
   hauteur: number;
@@ -86,6 +93,19 @@ export class Animaux {
   /** Sommets : d'abord les ombres, puis les animaux de l'eau, du sol et de l'air. */
   readonly parts: Record<'ombres' | CoucheAnimal, [number, number]> = { ombres: [0, 0], eau: [0, 0], sol: [0, 0], air: [0, 0] };
   zones: Boite[] = [];
+  private readonly fuites = new Fuites();
+
+  /** Le groupe de gibier sous ce point (m), là où l'écran le montre vraiment. `tolerance` : la place d'un doigt. */
+  gibierSous(p: { x: number; y: number }, tolerance: number): string | null {
+    let mieux: string | null = null;
+    let d = Infinity;
+    for (const i of this.individus.values()) {
+      if (!i.bete.groupe || i.case < 0) continue;
+      const q = Math.hypot(i.ou.x - p.x, i.ou.y - p.y);
+      if (q < Math.max(tolerance, i.bete.longueur * 0.6) && q < d) [mieux, d] = [i.bete.groupe, q];
+    }
+    return mieux;
+  }
 
   constructor(private readonly outils: Atelier3D) {
     this.flux = new Flux(outils.gl, 7, [4, 3]);
@@ -108,10 +128,11 @@ export class Animaux {
   /**
    * Fait un pas s'il est temps. `groupes` : ceux des blocs visibles ; `lesAutres` : bêtes de l'élevage, pilleurs, âne de la caravane. Renvoie les zones à repeindre, ou null si rien n'a bougé.
    */
-  avancer(groupes: readonly AnimalSauvage[], estVu: (x: number, y: number) => boolean, zone: Boite, echelle: number, ratio: number, temps: number, t: number, env: Env, climat: Etape, lent: boolean, lesAutres?: () => readonly Bete[]): Boite[] | null {
+  avancer(groupes: readonly GroupeVu[], estVu: (x: number, y: number) => boolean, zone: Boite, echelle: number, ratio: number, temps: number, t: number, env: Env, climat: Etape, lent: boolean, lesAutres?: () => readonly Bete[], lesPeurs?: () => ContexteFuite): Boite[] | null {
     if (t - this.dernier < (lent ? PAS_MS * 2 : PAS_MS)) return null;
     // Demandées seulement quand on fait un pas : entre deux, personne ne bouge, et un grand troupeau ne coûte rien.
     const autres = lesAutres?.() ?? [];
+    const peurs = groupes.length ? lesPeurs?.() : undefined;
     this.dernier = t;
     this.pas++;
     const salies: Boite[] = [];
@@ -144,20 +165,22 @@ export class Animaux {
     }
     const betes: Bete[] = [...autres];
     for (const animal of groupes) {
-      const f = ANIMAUX[animal.espece];
-      // Un lapin sur cinq est un lièvre, plus grand.
-      const aspect = aspectAnimal(animal);
+      const aspect = aspectGibier(animal, animal.gibier);
+      const f = aspect.fiche ?? ANIMAUX[animal.espece];
       if (aspect.longueur * echelle < LISIBLE) continue;
-      const d = animal.domaine + 3;
+      // Un groupe effrayé s'éloigne de chez lui : on le cherche un peu plus loin.
+      const d = animal.domaine + 3 + (peurs && this.fuites.ailleurs(animal.id) ? FUITE.laisse : 0);
       if (!seTouchent({ x0: animal.x - d, y0: animal.y - d, x1: animal.x + d, y1: animal.y + d }, zone)) continue;
-      for (let k = 0; k < animal.nombre; k++) {
-        const ou = positionAnimal(animal, k, temps);
+      const promenade = Array.from({ length: animal.nombre }, (_, k) => positionAnimal(animal, k, temps, aspect.fiche));
+      const places = (peurs && promenade.length && f.allure !== 'poisson' && this.fuites.suivre(animal, f, promenade, temps, peurs)) || promenade;
+      for (const [k, ou] of places.entries()) {
         betes.push({
-          cle: `${animal.id}#${k}`, ou, longueur: aspect.longueur, hauteur: aspect.hauteur, marcheur: f.allure === 'marcheur' || f.allure === 'bondissant', couche: animal.espece === 'poisson' ? 'eau' : ou.pose.altitude > 0.6 ? 'air' : 'sol',
+          cle: `${animal.id}#${k}`, ...(animal.gibier && { groupe: animal.id }), ou, longueur: aspect.longueur, hauteur: aspect.hauteur, marcheur: f.allure === 'marcheur' || f.allure === 'bondissant', couche: animal.espece === 'poisson' ? 'eau' : ou.pose.altitude > 0.6 ? 'air' : 'sol',
           peindre: (ctx, pose, jour, etape) => aspect.dessiner(ctx, pose, jour, { graine: graineTexte(animal.id) + k * 7, climat: etape.climat }),
         });
       }
     }
+    this.fuites.oublierLesAbsents(temps);
     {
       for (const [k, bete] of betes.entries()) {
         const { ou, cle } = bete;
