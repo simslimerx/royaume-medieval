@@ -1,3 +1,4 @@
+import { vivresDAvant } from '../simulation/joueur';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -87,7 +88,7 @@ describe('éteint, c’est la version 3.042 au détail près', () => {
     expect(createHash('sha256').update(JSON.stringify(sansVersion(serialiser(e)))).digest('hex')).toBe(v042.apres48h![nom]);
   });
   it('un pays neuf joué dix jours s’enregistre pareil, sans un seul champ nouveau', { timeout: 120_000 }, () => {
-    const e = avancer(peupler(nouvellePartieCarte({ taille: 'petite', graine: 7 }), false), 240);
+    const e = avancer(vivresDAvant(peupler(nouvellePartieCarte({ taille: 'petite', graine: 7 }), false)), 240);
     expect(champsNouveaux(e)).toEqual([]);
     expect(sansVersion(serialiser(e))).toEqual(sansVersion(v042.parties['pays neuf, dix jours']!));
   });

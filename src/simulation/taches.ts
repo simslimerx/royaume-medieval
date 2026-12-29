@@ -15,7 +15,7 @@ import { attenteDuChamp, autreCulture, retourner, enRangs, enSaison, milieuDe, s
 import type { Consigne, Contenu, GenreTache, GenreTravail, IdCulture, Ordre, Personne, Priorite, Simulation, Stock } from './contrat';
 import { BALUCHON, HABILETES_DEPART, ID_JOUEUR, NOM_JOUEUR, PIECES_DEPART } from './donnees/depart';
 import { REPIT } from './donnees/besoins';
-import { AVEC_ARTICLE } from './donnees/ressources';
+import { AVEC_ARTICLE, SAC_DOUBLE } from './donnees/ressources';
 import { CHAMP, TRAVAUX } from './donnees/travaux';
 import { OISIF, nouvellePersonne } from './gens';
 import { caseLibre, coutCase, grilleDe } from './grille';
@@ -97,7 +97,7 @@ function arriver(etat: EtatJeu, options: { nom?: string }): ResultatDetaille {
   const la = caseLibre(g, { x: ici.x + 2, y: ici.y }) ?? ici;
   const joueur = deja ? { ...sansEntame(sousLesYeux(etat, ouvrir(etat), deja)), chemin: [], activite: OISIF } : nouvellePersonne({ id: ID_JOUEUR, nom: options.nom?.trim() || NOM_JOUEUR, statut: 'joueur', vocation: 'paysan', metiers: HABILETES_DEPART, x: ici.x, y: ici.y });
   const simulation: Simulation = {
-    seulement: 'recolte', pas: avant?.pas ?? 0, personnes: [joueur], ...(avant?.pistes && { pistes: avant.pistes }), ...(avant?.trajets && { trajets: avant.trajets }), stocks: [{ id: 'sol-1', genre: 'sol', x: la.x, y: la.y, contenu: BALUCHON, baluchon: true }], pieces: PIECES_DEPART,
+    seulement: 'recolte', pas: avant?.pas ?? 0, personnes: [joueur], ...(avant?.pistes && { pistes: avant.pistes }), ...(avant?.trajets && { trajets: avant.trajets }), stocks: [{ id: 'sol-1', genre: 'sol', x: la.x, y: la.y, contenu: BALUCHON, baluchon: true, place: SAC_DOUBLE }], pieces: PIECES_DEPART,
     taches: [], parcelles: [], fruitiers: [], marques: [], importances: {}, inaccessibles: {}, enleves: [], chantiers: [], outillage: { fortune: 0, usureFer: 0, usureFortune: 0, taille: 0 }, lettres: [], terrainOffert: 0, bilan: { ...VIDE, depart: BALUCHON }, numero: 1,
   };
   return { ok: true, etat: { ...etat, simulation } };

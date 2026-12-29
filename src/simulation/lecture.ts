@@ -15,13 +15,12 @@ import { type Feu, avancee, feuxDe } from './gens';
 import { grilleDe } from './grille';
 import { MINUTES_JOUR, type Monde, changer, entrees, froideur, ouvrir, quantite, total, vue, parEtat } from './monde';
 import { metierDit, phrasePlainte } from './embauche';
-import { SAC } from './donnees/ressources';
 import { ETAPES_CHANTIER, ETAPES_MAISON, NOMS_ETAPES, type PhaseMaison } from './donnees/chantiers';
 import { estCouverte } from './bati';
 import { type DevisChantier, type LigneDevis, devisChantier, disponible, manqueEnTout, attenteDePose, auMetre, besoinDe, heuresMaison, materiauxAttendus, resteDe } from './chantiers';
 import { faitDuTravail, nomEtape } from './libelles';
 import { nomOuvrage, totalAuMetre } from './ouvrages';
-import { capaciteDe, conteneursDe, rationsDe } from './stocks';
+import { capaciteDe, conteneursDe, rationsDe, tailleDuSac } from './stocks';
 import { porteUnSac, sacPorte } from './tas';
 import type { Personne as Apparence } from '../rendu/personnages/apparence';
 import type { OptionsPersonne } from '../rendu/personnages/dessin';
@@ -467,7 +466,7 @@ export const stocks = parEtat((etat: EtatJeu): readonly VueStock[] => {
   // Le chargement de la charrette se lit et se dessine avec elle (`attelage`).
   return (m?.sim.stocks ?? []).filter((s) => !s.charrette).map((s) => {
     const k = c!.get(s.id);
-    return { ...s, occupe: total(s.contenu), ...(k && { capacite: capaciteDe(k.type)!.quantite }), ...(s.baluchon && { capacite: SAC }), ...(s.baluchon && m!.sim.personnes.some((p) => sacPorte(p) === s.id) && { porte: true as const }) };
+    return { ...s, occupe: total(s.contenu), ...(k && { capacite: capaciteDe(k.type)!.quantite }), ...(s.baluchon && { capacite: tailleDuSac(s) }), ...(s.baluchon && m!.sim.personnes.some((p) => sacPorte(p) === s.id) && { porte: true as const }) };
   });
 });
 /** Contenu d'un meuble ou d'un objet du dehors, ou null s'il ne garde rien. */

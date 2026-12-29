@@ -195,7 +195,7 @@ export function lireSimulation(v: unknown): Simulation | null {
     const genre = parmi(b['genre'], ['reserve', 'foyer', 'sol'] as const, 'sol');
     const objetId = texte(b['objetId']);
     if (!point(b) || (genre !== 'sol' && !objetId)) return null;
-    return { id, genre, ...(objetId && { objetId }), x: b.x, y: b.y, contenu: contenu(b['contenu']), ...(b['baluchon'] === true && { baluchon: true as const }), ...(texte(b['charrette']) && { charrette: texte(b['charrette'])! }), ...etageLu(b['etage']) };
+    return { id, genre, ...(objetId && { objetId }), x: b.x, y: b.y, contenu: contenu(b['contenu']), ...(b['baluchon'] === true && { baluchon: true as const, ...(positif(b['place']) > 0 && { place: positif(b['place']) }) }), ...(texte(b['charrette']) && { charrette: texte(b['charrette'])! }), ...etageLu(b['etage']) };
   });
   const taches = lire<Tache>(v['taches'], (b, id) => {
     const genre = b['genre'] as GenreTache;

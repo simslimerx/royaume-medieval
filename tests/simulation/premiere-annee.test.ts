@@ -3,7 +3,7 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { CHAMP } from '../../src/simulation/donnees/travaux';
-import { type Annee, accueillant, avec, brancher, depart, jouer, maladroit, jours, nouvelle, ok, phrases, pret, rect, suiveur } from './joueur';
+import { type Annee, accueillant, avec, brancher, depart, jouer, maladroit, jours, nouvelle, ok, phrases, pret, rect, suiveur, vivresDAvant } from './joueur';
 import { tracerPiece } from '../modele/outils';
 import { verifierComptes } from './verifier';
 
@@ -96,7 +96,7 @@ describe('le jeu dit quoi faire, et combien', () => {
   });
   it('à l’approche de l’hiver, l’alerte de nourriture donne une quantité ; le champ tracé, elle la compte', () => {
     const { e: e0, d } = avec();
-    const e = pret(auJour(e0, 19));
+    const e = pret(auJour(vivresDAvant(e0), 19));
     const v = S.vivres(e)!;
     expect(v.manque).toBeGreaterThan(5);
     expect(v.aSemer).toBeGreaterThan(20);

@@ -7,7 +7,7 @@ import { Recolte } from '../../src/jeu/moteur/recolte';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { DANS, deposer, maisonAuLit } from './feu-dedans';
-import { ok, phrases, pret, refus } from './joueur';
+import { nouvelle, ok, phrases, pret, refus, vivresDAvant } from './joueur';
 
 S.lecturesSeveres(true);
 const SAC = 'sol-1';
@@ -95,5 +95,25 @@ describe('déplacer le sac du départ', { timeout: 120_000 }, () => {
     expect(sacSous(bache, s)).toBeNull();
     expect(refus(S.ordonner(bache, S.ID_JOUEUR, { genre: 'deplacer_sac', sacId: 'bache-9', point: but }))).toMatch(/plus là/);
     expect(phrases(finir(deplacer(depart, but))).some((p) => /pris sous un mur/.test(p))).toBe(false);
+  });
+});
+
+describe('les vivres du départ, doublés le 29 décembre', () => {
+  it('un pays neuf : deux fois plus à manger, tout tient dans le sac, et rien ne s’y gâte', () => {
+    const e = nouvelle(1);
+    expect(sac(e).contenu).toEqual({ outils: 3, pain: 28, fromage: 4, legumes: 6, graines_plants: 8, bois: 40, pierre: 15, paille: 32 });
+    expect(e.simulation!.pieces).toBe(30);
+    expect(S.joursDeNourriture(e)).toBeCloseTo(24.8, 5);
+    const v = S.stocks(e).find((s) => s.id === SAC)!;
+    // 46 unités de vivres et de graines, et toujours 13 de libres.
+    expect(v.capacite).toBe(59);
+    const relue = ok(M.deserialiser(M.serialiser(e)) as { ok: true; etat: EtatJeu }).etat;
+    expect(relue.simulation).toEqual(e.simulation);
+    expect(S.avancer(e, 24 * 10).simulation!.bilan.perdu.pain ?? 0).toBe(0);
+  });
+  it('une partie commencée avant garde ses vivres et son sac de 40', () => {
+    const e = vivresDAvant(nouvelle(1));
+    expect(S.stocks(e).find((s) => s.id === SAC)!.capacite).toBe(40);
+    expect(S.stocks(ok(M.deserialiser(M.serialiser(e)) as { ok: true; etat: EtatJeu }).etat).find((s) => s.id === SAC)).toMatchObject({ capacite: 40, contenu: { pain: 14 } });
   });
 });

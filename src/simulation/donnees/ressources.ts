@@ -32,8 +32,9 @@ export const NOURRITURE: Readonly<Partial<Record<IdRessource, FicheAliment>>> = 
 };
 /** Un repas mêle jusqu'à tant d'aliments. Chaque aliment différent dans les derniers mangés (`memoire`) ajoute `variete` au plaisir. */
 export const REPAS_VARIE = { melange: 3, memoire: 6, variete: 0.08, plafond: 0.3 };
-/** Place du sac du baluchon, en unités de nourriture et de graines. */
+/** Place du sac du baluchon, en unités de nourriture et de graines : dans les parties d'avant, et (`SAC_DOUBLE`) depuis que l'on arrive avec deux fois plus de vivres ; il y reste les mêmes 13 unités de libres. */
 export const SAC = 40;
+export const SAC_DOUBLE = 59;
 
 /** Charge d'une unité, à comparer à la capacité de portage. Absent : 1. */
 export const POIDS: Readonly<Partial<Record<IdRessource, number>>> = {

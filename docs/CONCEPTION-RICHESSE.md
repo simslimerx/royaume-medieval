@@ -681,6 +681,8 @@ Tout ce qui **dure** compte en entier. Tout ce qui **s'use** compte selon son é
 - **Les outils :** aujourd'hui le baluchon en compte trois ordinaires, à 23 pièces. Avec eux, le total serait plus haut de 29 pièces seulement.
 - **Une petite partie s'en ira :** le fromage se mange, les bûches brûlent ou deviennent une maison, les outils s'usent. Moins de 150 pièces en tout, que le travail remplace en quelques semaines.
 
+Depuis le 29 décembre, les vivres du départ ont doublé (28 pains, 4 fromages, 6 légumes) : le tableau ci-dessus garde les chiffres d'avant. Seul le fromage compte dans l'avoir, soit 12 pièces de plus à l'arrivée.
+
 ### Quatre garde-fous
 
 1. **Les réserves (groupe 3) ne comptent jamais pour plus d'un cinquième de l'avoir, terres non comprises.** Une grosse moisson ou un grand tas de bois ne fait pas sauter des niveaux, et l'hiver qui les vide n'en fait pas perdre beaucoup.

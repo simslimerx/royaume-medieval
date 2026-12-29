@@ -345,3 +345,4 @@ Le créateur a demandé d'appliquer les réponses recommandées sans redemander.
 - « Pourquoi bâtir et non semer » : Planter un arbre, Creuser un puits, Bâtir le reste ; la ligne du moment nomme l'ouvrage.
 - « Ajoute un x10 aussi » : vitesse ×10. La partie est la même qu'à ×1 ; dans une très grande ville, elle va seulement aussi vite que l'appareil le peut.
 - Le sac du départ se déplace, d'un seul voyage et avec TOUT ce qu'il contient (bûches et pierres comprises), et sert de réserve dans la maison même vide. Il ne se replie que vide, et quand un vrai rangement garde les vivres. La bâche de la caravane ne bouge pas.
+- « Tu doubleras les vivres dans le baluchon » : 28 pains, 4 fromages, 6 légumes dans les NOUVELLES parties (environ 25 rations au lieu de 12) ; bois, pierre, paille, graines, outils et pièces inchangés. Le sac passe de 40 à 59 unités. Les parties commencées ne changent pas.

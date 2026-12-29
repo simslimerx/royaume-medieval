@@ -4,10 +4,10 @@ import type { Contenu } from '../contrat';
 /** Le début de partie (décision du créateur) : seul, avec un petit baluchon. */
 export const BALUCHON: Contenu = {
   outils: 3,
-  // Une douzaine de rations, qui se mangent sans feu, dans un sac qui les garde au sec.
-  pain: 14,
-  fromage: 2,
-  legumes: 3,
+  // Vingt-cinq rations (le double d'avant, décision du créateur), qui se mangent sans feu, dans un sac qui les garde au sec.
+  pain: 28,
+  fromage: 4,
+  legumes: 6,
   // Un sachet : de quoi semer un premier carré de légumes et un petit champ de blé.
   graines_plants: 8,
   // Presque tout pour une cabane de 2 m sur 2,50 m et son foyer : il manque du bois, surtout si l'on se fait d'abord une hutte.

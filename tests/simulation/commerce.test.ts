@@ -7,7 +7,7 @@ import { lireSimulation } from '../../src/simulation/sauvegarde';
 import { tracerPiece } from '../modele/outils';
 import { EMPRISE_HALTE, PLACE_CLIENT, PLACE_MARCHAND } from '../../src/rendu/chantiers';
 import { HALTE } from '../../src/simulation/donnees/commerce';
-import { avecAccueil as avec, brancher, jours, ok, phrases, pret, proches, refus } from './joueur';
+import { avecAccueil as avec, brancher, jours, ok, phrases, pret, proches, refus, vivresDAvant } from './joueur';
 import { verifierComptes } from './verifier';
 
 brancher();
@@ -90,7 +90,7 @@ describe('le marchand ambulant', { timeout: 60000 }, () => {
   });
 
   it('refuse, avec sa raison, ce qui ne se peut pas ; et prévient quand la vente entame trop la nourriture', () => {
-    const e = ouvert();
+    const e = vivresDAvant(ouvert());
     expect(refus(S.echanger(jours(e, 2), { bois: 1 }, {}))).toBe('Le marchand n’est pas là.');
     expect(refus(S.echanger(e, {}, {}))).toBe('Choisis ce que tu échanges.');
     expect(refus(S.echanger(e, { bois: 999 }, {}))).toMatch(/^Tu n’as plus assez/);

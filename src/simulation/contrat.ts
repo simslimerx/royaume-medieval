@@ -367,6 +367,8 @@ export interface Stock {
   contenu: Contenu;
   /** Le baluchon du départ : bien emballé, rien ne s'y gâte. */
   baluchon?: true;
+  /** Place de ce sac, en unités de vivres et de graines. Absent : 40, comme dans les parties d'avant. */
+  place?: number;
   /** Le chargement de cette charrette dételée : il l'attend dessus, bâché. Attelée, il est dans `porte` de celui qui la mène. */
   charrette?: string;
   /** −2 à −5. Absent : à la surface, ou au premier étage de la mine. */

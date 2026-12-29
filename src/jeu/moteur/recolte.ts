@@ -191,7 +191,7 @@ export class Recolte {
       const graine = graineTexte(q.id) % 7;
       const base = { type: '', modele: 0, graine, angle: 0, echelle: 1, vers: 0, fin: 0 };
       if (q.baluchon) {
-        liste.push({ pose: poseRecolte(`r:${q.id}`, q, { ...base, quoi: 'baluchon', part: Math.max(0.25, cran(q.occupe / SAC, 4)) }), rayon: 2, suite: [], ...ici });
+        liste.push({ pose: poseRecolte(`r:${q.id}`, q, { ...base, quoi: 'baluchon', part: Math.max(0.25, cran(q.occupe / (q.capacite ?? SAC), 4)) }), rayon: 2, suite: [], ...ici });
         continue;
       }
       // Un tas mêlé montre sa plus grosse part.

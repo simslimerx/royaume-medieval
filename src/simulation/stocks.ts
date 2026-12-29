@@ -171,10 +171,14 @@ export function prendre(m: Monde, s: Stock, r: IdRessource, q: number): void {
 }
 export const deposer = (m: Monde, s: Stock, r: IdRessource, q: number): void => remplacer(m.sim.stocks, { ...s, contenu: changer(s.contenu, r, q) });
 
+/** Ce qu'un contenu a de vivres et de graines, en unités. */
+const auSec = (c: Contenu): number => entrees(c).reduce((n, [r, q]) => n + (tientDansLeSac(r) ? q : 0), 0);
+/** Place de ce sac : écrite sur lui depuis que les vivres du départ ont doublé ; une partie commencée avant garde le sien. */
+export const tailleDuSac = (s: Pick<Stock, 'place'>): number => s.place ?? SAC;
 /** Place libre d'un stock pour une ressource (0 s'il ne la garde pas). */
 export function placePour(etat: EtatJeu, s: Stock, r: IdRessource): number {
   // Le sac du baluchon garde au sec la nourriture et les graines.
-  if (s.baluchon) return tientDansLeSac(r) ? Math.max(0, SAC - entrees(s.contenu).reduce((n, [x, q]) => n + (tientDansLeSac(x) ? q : 0), 0)) : 0;
+  if (s.baluchon) return tientDansLeSac(r) ? Math.max(0, tailleDuSac(s) - auSec(s.contenu)) : 0;
   const k = conteneursDe(etat).get(s.id);
   const c = k && capaciteDe(k.type);
   return c && accepteIci(etat, k.type, r) ? Math.max(0, c.quantite - total(s.contenu)) : 0;
