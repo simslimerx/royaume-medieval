@@ -5169,6 +5169,70 @@ async function soif(vue) {
   console.log(`La soif et les métiers se voient et se commandent (${vue}).`);
 }
 
+/** L'alerte du haut s'écarte d'un geste : elle suit le doigt, revient s'il renonce, et ne reparaît qu'au cran suivant. */
+async function alertes(vue) {
+  const o = await paysNeuf(vue, 'alertes');
+  const { page, lire, photo, t } = o;
+  /** Des vivres pour tant de jours, et rien d'autre à manger : un panier de légumes fait 0,8 jour. */
+  const vivres = (jours) => lire((q) => { const { partie } = window.jeu.session; const e = partie.etat; partie.h = { ...partie.h, present: { ...e, simulation: { ...e.simulation, personnes: e.simulation.personnes.map((p) => ({ ...p, porte: {} })), stocks: e.simulation.stocks.map((s, i) => ({ ...s, contenu: i ? {} : { bois: 30, ...(q && { legumes: q }) } })) } } }; }, jours && (jours + 0.5) / 0.8);
+  const dite = () => lire(() => { const b = document.querySelector('.alerte-grave'); return b?.offsetParent ? b.textContent : ''; });
+  const attendre = (debut) => page.waitForFunction((x) => { const b = document.querySelector('.alerte-grave'); const dit = b?.offsetParent ? b.textContent.replace(/\s/g, ' ') : ''; return x === null ? !/nourriture|manger/.test(dit) : dit.startsWith(x); }, debut, { timeout: 20000 });
+  const boite = () => page.locator('.boite-alerte').boundingBox();
+  /** Où est la carte, et ce qui est ouvert : rien de cela ne doit bouger. */
+  const autour = () => lire(() => { const { session: s } = window.jeu; return JSON.stringify([s.camera.vue.cx.toFixed(2), s.camera.vue.cy.toFixed(2), s.camera.vue.echelle.toFixed(2), s.outil, s.tiroir, !!document.querySelector('.plein:not([hidden])')]); });
+  const ecarter = async (sens = 1) => {
+    if (o.ordi) return o.attendre(200).then(() => page.locator('.ecarter-alerte').click()).then(() => o.attendre(500));
+    const b = await boite();
+    const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+    let suivie = 0;
+    await t.glisser([{ x: x - sens * 60, y }, { x: x + sens * 90, y: y + 4 }], async () => { suivie = (await boite()).x - b.x; if (sens > 0) await photo('sous-le-doigt'); });
+    verifier(suivie * sens > 40, `l’alerte suit le doigt (${suivie})`);
+    await o.attendre(500);
+  };
+  // Couché, la liste des débuts cache les annonces : on la replie, comme un joueur.
+  if (await page.locator('.invite.debuts > .fermer').isVisible()) await taper(o, '.invite.debuts > .fermer');
+  await vivres(5);
+  await attendre('Il reste 5 jours');
+  await photo('cinq-jours');
+  const avant = await autour();
+  if (!o.ordi) {
+    const b = await boite();
+    await t.glisser([{ x: b.x + 80, y: b.y + 20 }, { x: b.x + 112, y: b.y + 21 }, { x: b.x + 100, y: b.y + 21 }]);
+    await o.attendre(300);
+    verifier(/5\sjours/.test(await dite()) && Math.abs((await boite()).x - b.x) < 1, 'renoncer la remet à sa place');
+  }
+  await ecarter();
+  await attendre(null);
+  verifier((await autour()) === avant, `ni la carte ni « Voir » n’ont bougé (${avant}, ${await autour()})`);
+  await photo('ecartee');
+  verifier(!(await page.locator('.trace-alerte').isVisible()), 'pas grave : aucune trace');
+  // Toujours dans Royaume, Aujourd'hui.
+  await t.bouton('Royaume', '.outils');
+  verifier(/Il reste 5\sjours de nourriture/.test(await page.locator('.royaume .contenu').innerText()), 'elle se lit toujours dans Aujourd’hui');
+  await page.locator('.royaume .retour').click();
+  await vivres(4);
+  await o.attendre(2500);
+  verifier(!/nourriture/.test(await dite()), `un jour de moins ne la ramène pas (${await dite()})`);
+  await vivres(3);
+  await attendre('Il reste 3 jours');
+  // Grave : elle s'écarte aussi, mais laisse sa trace.
+  await vivres(1);
+  await attendre('Il reste 1 jour');
+  if (o.ordi) { await page.keyboard.press('Escape'); await o.attendre(500); } else await ecarter(-1);
+  await attendre(null);
+  verifier(await page.locator('.trace-alerte').isVisible(), 'grave : sa trace reste');
+  await photo('trace');
+  await taper(o, '.trace-alerte');
+  await attendre('Il reste 1 jour');
+  verifier(!(await page.locator('.trace-alerte').isVisible()), 'la trace la remontre');
+  await ecarter(-1);
+  await attendre(null);
+  await vivres(0);
+  await attendre('Il n’y a plus rien');
+  await o.contexte.close();
+  console.log(`Une alerte s’écarte, et revient au cran suivant (${vue}).`);
+}
+
 /** Les écrans d'une rubrique : en bas sous le pouce (en haut sur ordinateur), et l'on passe de l'un à l'autre en glissant, ou avec les flèches. On part de « Mon rang » et l'on y revient. */
 async function tournerLesPages(o) {
   const { page, lire, t } = o;
@@ -5614,7 +5678,7 @@ async function foyer(vue) {
   console.log(`Le foyer de l’alerte se pose sur la bonne maison (${vue}).`);
 }
 
-const SPECIALES = ['ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'etages', 'foyer'];
+const SPECIALES = ['ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer'];
 let echec = null;
 try {
   for (const vue of SPECIALES.includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
@@ -5638,7 +5702,7 @@ try {
   if (!options.vue || options.vue === 'sols') for (const v of ['portrait', 'paysage', 'ordinateur']) await sols(v);
   if (!options.vue || options.vue === 'personnage') for (const v of ['portrait', 'paysage', 'ordinateur']) await personnage(v);
   if (!options.vue || options.vue === 'recolte') for (const v of ['portrait', 'paysage', 'ordinateur']) await recolte(v);
-  for (const [nom, jouer] of [['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['etages', etages], ['foyer', foyer]]) if (!options.vue || options.vue === nom) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
+  for (const [nom, jouer] of [['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['etages', etages], ['foyer', foyer]]) if (!options.vue || options.vue === nom) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
   if (!options.vue || options.vue === 'tailles') await ecranDesTailles();
   if (options.vue === 'tailles') await petitsEcrans();
   if (!options.vue || options.vue === 'carte') for (const v of ['portrait', 'paysage', 'ordinateur']) await pays(v);
